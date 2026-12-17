@@ -146,7 +146,10 @@ export const spire = [
     ['Teo', 'I’ve got six fitters here with their hands on the hill bypass. Nobody wants to be the first to turn.', 'teo'],
     ['Mara', 'What if the whole city could hear you give the word?', 'spire-live'],
     ['Teo', 'Then they could follow me. And the court would only need one name.'],
-    ['', s => onRecord(s) ? 'The groove in the wax is two fingers from the middle.' : 'The clerk takes his fingers off the keys.', s => onRecord(s) ? 'spire-needle' : 'spire'],
+    ['', s => {
+      const desk = onRecord(s) ? 'The groove in the wax is two fingers from the middle.' : 'The clerk takes his fingers off the keys.';
+      return desk + (s.flags.key ? ' The ink on your key tag comes off on your thumb.' : ' The authority key hangs from Ines’s belt.');
+    }, s => onRecord(s) ? 'spire-needle' : 'spire'],
     ['Teo', 'You used to tell them it was you who broke the window. Every single time.', 'teo'],
   ], [
     ...split('lead', 'Ask Teo to lead them on air', s => s.bonds.teo >= 1, 'first-turn', 'window', 'He would have to put his name to it.'),
@@ -288,7 +291,9 @@ export const spire = [
   end('voice', 'The woman who gave the order', 'East holding room', '08:12', 'mara', 'hush', [
     ['Mara', 'My name is Mara Venn. Open the hill bypass. Anyone asks, I told you to.', 'spire-live'],
     ['', 'The fitters turn. Seawater pours into the private gardens above Low Bell. Down below, the tram is running by six.', 'spire-crest'],
-    ['', 'They arrest you for assuming an office you do not hold. The woman taking your coat looks at the name on your bag.'],
+    ['', s => s.flags.key
+      ? 'You show your signed key tag. The constable lets all six fitters go. You stay to give evidence. The woman taking your coat reads the name on your bag.'
+      : 'They arrest you for assuming an office you do not hold. The woman taking your coat looks at the name on your bag.'],
     ['Attendant', 'You’re the second Venn we’ve had in this room.'],
     ['', 'You ask her to get a pencil. You have questions about the first.'],
   ]),

@@ -163,7 +163,10 @@ export function readLedger(game, nodes) {
   const records = fieldRecord(entries, game.state.flags);
   const station = entries.find(entry => entry.id.endsWith('-entry'));
   if (station && game.ended) {
-    const title = {living:'The duty tags',rent:'Nell’s envelope',receipt:'The pink copy',empty:'An unsigned release'}[game.state.flags.archive];
+    const title = {
+      living:'The duty tags', rent:'Nell’s envelope', receipt:'The pink copy',
+      empty: game.state.flags.key ? 'On my authority' : 'An unsigned release',
+    }[game.state.flags.archive];
     records.unshift({entry:entries.at(-1),title,text:archiveBeat(station.id,game.state,true)});
   }
   const bookmarks = entries.filter(e => e.id === 'passage' || e.id === 'archive');
