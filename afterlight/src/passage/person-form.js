@@ -1,15 +1,17 @@
 import * as T from 'three';
+import { hands } from './person-hands.js';
 
 // All coordinates are in metres in a standing bind pose. Each profile,
 // strand and fabric panel writes into the same indexed, coloured skin.
 export function personForm(low) {
   const positions = [], colors = [], joints = [], weights = [], triangles = [], uv = [];
   const bones = [], pivots = [];
+  const armScale = .819;
   function joint(name, parent, x, y, z) {
     const bone = new T.Bone();
     bone.name = name;
     const index = bones.length;
-    pivots.push(new T.Vector3(index>=6 ? x*.819 : x,y,z));
+    pivots.push(new T.Vector3(index>=6 ? x*armScale : x,y,z));
     bone.position.copy(pivots[index]);
     if (parent != null) {
       bone.position.sub(pivots[parent]);
@@ -34,14 +36,14 @@ export function personForm(low) {
   const rig = {root,chest,head,jaw,eyes,gaze,arm};
   const paint = new T.Color();
   let pigment;
-  function vertex(bone, color, x, y, z, shade) {
+  function vertex(bone, color, x, y, z, shade, parent=chest, parentWeight=0) {
     if (pigment !== color) {
       paint.setHex(color);
       pigment = color;
     }
     // Broad warm and cool strokes follow the planes of the cloth and skin.
     if (bone>=6) {
-      x*=.819;
+      x*=armScale;
       y-=.024*T.MathUtils.smoothstep(y,1.285,1.462);
     } else if (bone===root || bone===chest) x*=.936;
     const grain = Math.sin(133*x + 39*y - 47*z) * Math.cos(58*y + 85*z);
@@ -50,8 +52,8 @@ export function personForm(low) {
     positions.push(x,y,z);
     if (bone===head || bone===jaw || bone===eyes || bone===gaze) uv.push(.2,.24);
     else uv.push((x+.51*z)*4,(y-.27*z)*4);
-    const blend = bone === root ? T.MathUtils.smoothstep(y,.31,.91) : 0;
-    joints.push(bone,chest,0,0);
+    const blend = bone === root ? T.MathUtils.smoothstep(y,.31,.91) : parentWeight;
+    joints.push(bone,parent,0,0);
     weights.push(1-blend,blend,0,0);
     return positions.length / 3 - 1;
   }
@@ -169,5 +171,6 @@ export function personForm(low) {
     mesh.receiveShadow = true;
     return mesh;
   }
-  return {profile,oval,panel,strand,rig,bones,finish,low};
+  const {hand,gesture} = hands({joint,vertex,count,join,triangles,bones,pivots,low,armScale});
+  return {profile,oval,panel,strand,rig,bones,finish,low,hand,gesture};
 }

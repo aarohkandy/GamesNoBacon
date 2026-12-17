@@ -1,12 +1,13 @@
 import * as T from 'three';
+import { practicals } from './lighting.js';
 import { detailFor } from './inserts.js';
 
 // In conversation both eyelines come from the actual place Mara stopped.
 // Looking around or taking a step hands the shot straight back to the player.
 export function makeCast(scene, camera, makePerson, options) {
   const actors = new Map();
-  const key = new T.PointLight(0xffd3a3,1.5,2.7,2);
-  scene.add(key);
+  const light=practicals(scene,options.quality==='high');
+  let focus=0;
   const pixels=new Uint8Array(48*32*4);
   for (let i=0;i<48*32;i++) {
     const x=(i%48+.5)/24-1, z=(Math.floor(i/48)+.5)/16-1;
@@ -25,6 +26,15 @@ export function makeCast(scene, camera, makePerson, options) {
   function actor(name) {
     if (!actors.has(name)) {
       const person = makePerson(name,options);
+      // Include the nose, jaw and hair in the same local shadow as the
+      // collar. Thin, alpha-tested hairs receive light through their mask.
+      if(options.quality==='high') person.group.traverse(part=>{
+        if(!part.isMesh)return;
+        if(part.name.endsWith('• face') || part.name.startsWith('Hair /')) {
+          part.castShadow=true;
+          part.receiveShadow=true;
+        }
+      });
       actors.set(name,person);
       scene.add(person.group);
     }
@@ -40,7 +50,8 @@ export function makeCast(scene, camera, makePerson, options) {
     if (companion) {
       const [x,z] = point.person || [point.x+.72,point.z-1.64];
       companion.group.position.set(x,0,z);
-      friend.set(x,snapshot.route.actor==='Teo'?1.64:1.56,z);
+      const height={Teo:1.65,Ines:1.54,Sil:1.588}[snapshot.route.actor];
+      friend.set(x,height || 1.57,z);
     }
     mara = snapshot.speaker==='Mara' && companion ? actor('Mara') : null;
   }
@@ -49,7 +60,7 @@ export function makeCast(scene, camera, makePerson, options) {
     const {group} = actor;
     group.visible = true;
     // Shoulders stay half-turned toward the work. The eyes finish the turn.
-    const side = actor===mara ? -.22 : .27;
+    const side = actor===mara ? -.27 : .31;
     group.rotation.y = Math.atan2(look.x-group.position.x,look.z-group.position.z)+side;
     contact.visible=true;
     contact.position.copy(group.position);
@@ -80,12 +91,8 @@ export function makeCast(scene, camera, makePerson, options) {
     }
     const subject = reverse ? eye : friend;
     const observer = reverse ? friend : eye;
-    key.visible = Boolean(talking || (companion && !action));
-    if (key.visible) {
-      key.position.copy(observer).sub(subject).normalize().multiplyScalar(.88).add(subject);
-      key.position.y += .44;
-      key.position.x -= .38;
-    }
+    focus=0;
+    light.update(subject,observer,current,Boolean(companion && !action && !cut),talking);
     if (!cinema) return;
     const narrow = camera.aspect<1.12;
     if (cut) {
@@ -95,13 +102,23 @@ export function makeCast(scene, camera, makePerson, options) {
       camera.position.lerp(aim,rise);
       camera.fov=narrow?Math.min(81,angle*1.53):angle;
     } else if (talking) {
-      across.subVectors(subject,observer).normalize().cross(camera.up);
-      camera.position.copy(observer).addScaledVector(across,reverse?-.35:.35);
-      camera.position.lerp(subject,Math.min(.45,Math.max(0,1-1.75/separation))+rise);
-      const offset = view==='choices' ? (side==='right'?1:-1)*.62 : reverse?.20:-.22;
+      const choosing=view==='choices';
+      const sideSign=reverse?-1:1;
+      const close=current.line>2 || current.node.id==='pump-strap';
+      // Stay on one side of the eyeline. A reply looks across the frame
+      // in the opposite direction. The body and gaze still face the listener.
+      across.subVectors(subject,observer).normalize().cross(camera.up).normalize();
+      camera.position.copy(observer).sub(subject).normalize()
+        .multiplyScalar(Math.min(separation,choosing?1.64:1.18)-rise)
+        .add(subject).addScaledVector(across,sideSign*(choosing?.23:close?.32:.41));
+      camera.position.y=subject.y+(reverse?-.01:.018);
+      const offset=choosing?(side==='right'?1:-1)*.62:-sideSign*(close?.077:.118);
       aim.copy(subject).addScaledVector(across,narrow?0:offset);
-      aim.y -= narrow ? view==='choices'?.59:.33 : .23;
-      camera.fov=narrow?60:view==='choices'?47:current.line>2?35:39;
+      aim.y-=choosing?(narrow?.59:.23):narrow?.235:close?.067:.093;
+      const distance=camera.position.distanceTo(subject);
+      const height=narrow?.88:close?.46:.565;
+      camera.fov=choosing?(narrow?60:47):2*Math.atan(height/(2*distance))*180/Math.PI;
+      focus=distance-.076;
     } else {
       camera.position.copy(eye);
       const [x,y,z] = stop.look || [stop.x,1.1,stop.z-1.5];
@@ -122,9 +139,9 @@ export function makeCast(scene, camera, makePerson, options) {
   }
   return {
     stage,shoot,
+    get focus(){return focus;},
     dispose() {
-      key.removeFromParent();
-      key.dispose();
+      light.dispose();
       contact.removeFromParent();
       contact.geometry.dispose();
       contact.material.dispose();

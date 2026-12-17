@@ -12,32 +12,48 @@ function fixture(t,name,options={}) {
   person.group.updateMatrixWorld(true);
   const meshes = [];
   person.group.traverse(part=>{ if (part.isMesh) meshes.push(part); });
-  assert.equal(meshes.length,1);
-  const [body] = meshes;
-  assert.ok(body.isSkinnedMesh);
+  const skins = meshes.filter(mesh=>mesh.isSkinnedMesh);
+  assert.equal(skins.length,1);
+  const [body] = skins;
+  const face=meshes.find(mesh=>mesh.name.endsWith('• face'));
+  assert.ok(face && face.parent.name==='Head');
   const bone = label=>body.skeleton.getBoneByName(label);
   function advance(count,speaking,target=here) {
     for (let n=0;n<count;n++) person.update(1/60,speaking,target);
     person.group.updateMatrixWorld(true);
   }
-  return {...person,body,bone,advance};
+  return {...person,body,bone,advance,face,meshes};
 }
 
-test('cast occupies one indexed skin per person, grounded and free of collapsed seams', t=>{
+test('one skin plus face, hair and eyes stay grounded within draw and triangle limits', t=>{
   for (const name of names) for (const quality of ['high','low']) {
-    const {group,body} = fixture(t,name,{quality});
-    const {index,attributes,groups} = body.geometry;
-    assert.equal(groups.length,0);
-    assert.ok(index.count/3 < (quality==='low' ? 8000 : 13000),name);
-    for (const attribute of Object.values(attributes)) {
-      assert.ok(attribute.array.every(Number.isFinite));
+    const {group,body,meshes} = fixture(t,name,{quality});
+    // The renderer draws each pupil and the shared brow separately.
+    // There is one merged body, one facial surface and one hair groom.
+    assert.ok(meshes.length<=6,name+' meshes '+meshes.length);
+    let total=0;
+    for (const mesh of meshes) {
+      const g=mesh.geometry;
+      assert.equal(g.groups.length,0);
+      assert.ok(g.index && !Array.isArray(mesh.material));
+      total+=g.index.count/3;
+      assert.ok(g.index.array.every(i=>i<g.attributes.position.count));
+      for (const attribute of Object.values(g.attributes)) {
+        assert.ok(attribute.array.every(Number.isFinite),name+' '+mesh.name);
+      }
+      const v=new T.Vector3();
+      for(let i=0;i<g.attributes.normal.count;i++){
+        assert.ok(v.fromBufferAttribute(g.attributes.normal,i).lengthSq()>.99,
+          name+' unlit vertex '+mesh.name+' '+i);
+      }
     }
-    const {position,normal,skinWeight,skinIndex} = attributes;
+    assert.ok(total<(quality==='low'?21000:31000),name+' total triangles '+total);
+    const {index,attributes} = body.geometry;
+    assert.ok(index.count/3 < (quality==='low' ? 8000 : 13000),name);
+    const {position,skinWeight,skinIndex} = attributes;
     const point = new T.Vector3();
     const shoulders = new T.Box3();
     for (let i=0;i<position.count;i++) {
-      assert.ok(point.fromBufferAttribute(normal,i).lengthSq()>.99,
-        name+' unlit vertex '+i);
       assert.ok(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1)<1e-6);
       if (body.skeleton.bones[skinIndex.getX(i)].name.startsWith('Shoulder')) {
         body.getVertexPosition(i,point);
@@ -49,6 +65,38 @@ test('cast occupies one indexed skin per person, grounded and free of collapsed 
     assert.ok(bounds.max.y>1.62 && bounds.max.y<1.83);
     const width=shoulders.getSize(point).x;
     assert.ok(width>.44 && width<.56,name+' shoulder span '+width);
+  }
+});
+
+test('cast has distinct facial geometry with working eyelids and lower jaw',t=>{
+  const shapes=[];
+  for (const name of names) {
+    const {face,advance}=fixture(t,name);
+    const g=face.geometry;
+    const rest=g.attributes.position;
+    assert.ok(rest.count>4000);
+    assert.ok(g.morphTargetsRelative);
+    const targets=g.morphAttributes.position;
+    assert.equal(targets.length,2);
+    for (const morph of targets) {
+      assert.equal(morph.count,rest.count);
+      assert.ok(morph.array.every(Number.isFinite));
+      const delta=new T.Vector3();
+      let max=0;
+      for(let i=0;i<morph.count;i++){
+        max=Math.max(max,delta.fromBufferAttribute(morph,i).length());
+      }
+      assert.ok(max>.002 && max<.018,name+' deformation '+max);
+    }
+    for (const prior of shapes) assert.ok(rest.array.some((a,i)=>Math.abs(a-prior[i])>.002));
+    shapes.push(rest.array);
+    let blink=0, speech=0;
+    for(let i=0;i<340;i++) {
+      advance(1,true);
+      blink=Math.max(blink,face.morphTargetInfluences[0]);
+      speech=Math.max(speech,face.morphTargetInfluences[1]);
+    }
+    assert.ok(blink>.88 && speech>.7,name);
   }
 });
 
@@ -105,7 +153,7 @@ test('speech moves the jaw and wrist while planted soles stay still',t=>{
 });
 
 test('reduced motion holds a steady pose, and leaving a room disposes its own resources once', t=>{
-  const {group,body,advance,dispose}=fixture(t,'Teo',{motion:false});
+  const {group,body,face,meshes,advance,dispose}=fixture(t,'Teo',{motion:false});
   const scene=new T.Scene();
   scene.add(group);
   advance(1,false);
@@ -113,13 +161,20 @@ test('reduced motion holds a steady pose, and leaving a room disposes its own re
   const start=snapshot();
   advance(240,true);
   assert.deepEqual(snapshot(),start);
+  assert.deepEqual(face.morphTargetInfluences,[0,0]);
   body.skeleton.computeBoneTexture();
+  const resources=new Set([body.skeleton.boneTexture]);
+  for (const {geometry,material} of meshes) {
+    resources.add(geometry);
+    resources.add(material);
+    if (material.map) resources.add(material.map);
+  }
   let released=0;
-  for (const thing of [body.skeleton.boneTexture,body.material,body.material.map,body.geometry]) {
+  for (const thing of resources) {
     thing.addEventListener('dispose',()=>{ released++; });
   }
   dispose();
   dispose();
   assert.equal(group.parent,null);
-  assert.equal(released,4);
+  assert.equal(released,resources.size);
 });

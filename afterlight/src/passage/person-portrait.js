@@ -1,110 +1,159 @@
-import { hair } from './person-hair.js';
-const sides = [-1,1];
-const ink = 0x251c1d;
-const shadow = 0x4a2827;
+import * as T from 'three';
+import { points, quads, seams } from './person-topology.js';
 
-function eye(form,look,s) {
-  const {panel,strand,rig:{head,eyes,gaze}} = form;
-  // The tinted white follows the curve of the cheek into the temple.
-  const lens = x => .1072-5.55*x*x;
-  const lift = look.older ? .0004 : .0014;
-  const edges = [[.017,-.001,.0],[.024,-.003,.003],[.033,-.0037,.0042],
-    [.041,-.0023,.0031],[.047,lift-.001,lift]];
-  panel(eyes,0xb2a08e,edges.map(([x,l,h]) =>
-    [s*x,1.585+h,lens(x),s*x,1.585+l,lens(x),.96]));
-  const iris = (color,width,offset) => {
-    const xs = [-1,-.64,0,.64,1];
-    panel(gaze,color,xs.map(k => {
-      const u = .032+k*width;
-      const y = Math.sqrt(1-k*k)*.0039;
-      return [s*u,1.585+y,lens(u)+offset,s*u,1.585-y,lens(u)+offset,1-.21*k];
-    }));
-  };
-  iris(look.iris,.0051,.001);
-  iris(0x211b1a,.0025,.0019);
-  if (!form.low) strand(gaze,0xe5d6bd,[[s*.03,1.586,.1045,.00085],[s*.0316,1.587,.1042,.00065]],4);
-  strand(eyes,ink,edges.map(([x,,y],i)=>[s*x,1.585+y,lens(x)+.0014,i===0 ? .0005 : .0011]),4);
-  strand(eyes,look.blush,edges.map(([x,y])=>[s*x,1.584+y,lens(x)+.0008,.0013]),4);
-  strand(head,look.skin,[[s*.015,1.588,.104,.002],[s*.028,1.593,.103,.0037],
-    [s*.045,1.592,.095,.0027],[s*.052,1.588,.089,.001]],5);
-  const arch = look.fitter ? .001 : look.older ? .003 : .005;
-  const angle = s>0 && look.skipper ? .003 : s<0 && look.bob ? .002 : 0;
-  strand(head,look.brow,[[s*.013,1.599+arch,.109,.0016],[s*.022,1.6+arch+angle,.108,.0032],
-    [s*.037,1.604+lift+angle,.103,.0031],[s*.048,1.603+angle,.095,.0022],[s*.059,1.598,.082,.0006]],6);
-  if (!form.low && (look.older || look.fitter)) {
-    strand(head,look.blush,[[s*.017,1.576,.103,.0006],[s*.029,1.573,.101,.00055],
-      [s*.043,1.573,.095,.0008],[s*.05,1.579,.09,.0003]],4);
-    if (look.older) {
-      for (const y of [1.578,1.585]) strand(head,look.blush,[[s*.047,y,.095,.0008],
-        [s*.059,y-.004,.084,.0005],[s*.065,y-.008,.076,.00025]],4);
-    }
+// Character proportions in the source mesh's decimetre space. The orbits
+// and temples stay fixed to keep the eyes fitted and the hairline intact.
+const features = {
+  Sil:  {jaw:-.012, chin:.01, cheek:.064, nose:-.08, bridge:.011, mouth:.06, corner:.051, tone:0xdfb297},
+  Teo:  {jaw:.17, chin:-.031, cheek:.026, nose:.14, bridge:.066, mouth:.072, corner:.009, tone:0xe8b18e},
+  Ines: {jaw:.087, chin:-.004, cheek:.085, nose:.28, bridge:-.059, mouth:.158, corner:-.008, tone:0xdbb098},
+  Mara: {jaw:-.073, chin:.056, cheek:-.022, nose:-.122, bridge:-.031, mouth:-.04, corner:.029, tone:0xe4bca4},
+};
+const smooth = T.MathUtils.smoothstep;
+const gaussian = (x,r) => Math.exp(-x*x/(r*r));
+
+// Preserve shared normals where the original UV islands split at the ears,
+// lower lids and lips. Texture coordinates remain independent on each side.
+function joinNormals(geometry) {
+  geometry.computeVertexNormals();
+  const n = geometry.attributes.normal;
+  const a = new T.Vector3(), b = new T.Vector3();
+  for (let i=0;i<seams.length;i+=2) {
+    const p=seams[i], q=seams[i+1];
+    a.fromBufferAttribute(n,p).add(b.fromBufferAttribute(n,q)).normalize();
+    n.setXYZ(p,a.x,a.y,a.z);
+    n.setXYZ(q,a.x,a.y,a.z);
   }
 }
 
-export function portrait(form,look) {
-  const {profile,strand,oval,panel,rig:{head,jaw},low} = form;
-  const {skin,blush,older,fitter,skipper} = look;
-  const width = fitter ? 1.045 : older ? 1.065 : look.bob ? .958 : 1;
-  const cheek = low ? 16 : 24;
-  // Recess the sockets under the brow. The cheekbones, jaw angle and
-  // central chin have separate sections rather than an ellipsoid head.
-  profile(head,skin,[
-    [1.478,.023,.028,0,.058,.65],[1.486,.037,.047,0,.05,.91],
-    [1.499,.051,.065,0,.032,1.07],[1.516,.061,.077,0,.021,.84],
-    [1.533,.065,.083,0,.019,.96],[1.551,.069,.088,0,.016,1.02],
-    [1.566,.076,.09,0,.014,1.13],[1.577,.077,.089,0,.012,.9],
-    [1.587,.076,.09,0,.012,.74],[1.602,.076,.095,0,.012,1.07],
-    [1.62,.077,.099,0,.009,1.12],[1.649,.073,.097,0,.006,1.05],
-    [1.674,.055,.079,0,.004],[1.69,.025,.051,0,.001],
-  ],cheek,.9,(p,a,b,r)=>{
-    p[0]*=width;
-    if (r<6) {
-      p[0]*=(fitter ? 1.12 : older ? 1.095 : look.bob ? 1.025 : 1);
-      p[1]+=(older ? -.004 : look.bob ? .006 : fitter ? -.006 : 0)*(6-r)/6;
-    }
-    if (r===6 && older) p[2]+=.002;
-    if (r>=11) { p[0]*=.94; p[2]*=.9; }
-    if (r<4) p[1] += .014*a*a*(4-r)/4;
-    if (r===6) p[2]+=.004*Math.abs(a)*Math.max(0,b);
-    p[3]*=.8+.2*Math.max(0,b);
-  });
-  const flare = older ? .021 : .017;
-  profile(head,skin,[
-    [1.548,.007,.009,0,.105,.63],[1.551,flare,.013,0,.111,.86],
-    [1.557,.012,.015,0,.113,1.14],[1.564,.009,.014,0,.111,1.17],
-    [1.586,.0075,.009,0,.104,1.08],[1.605,.008,.004,0,.099,1],
-  ],low?8:10,.96);
-  for (const s of sides) {
-    eye(form,look,s);
-    oval(head,shadow,s*.009,1.551,.122,.0037,.0016,.002,6,.6);
-    oval(head,skin,s*.075*width,1.562,.015,.013,.028,.016,low?6:8);
-    strand(head,blush,[[s*.08,1.551,.026,.001],[s*.084,1.566,.028,.003],
-      [s*.08,1.581,.023,.002],[s*.075,1.577,.019,.001]],5);
-    if (!low && skipper) for (let i=0; i<16; i++) {
-      const u=.014+.038*((i*.618+s*.121+1)%1);
-      const v=1.557+.014*((i*.411+.14)%1);
-      const z=.1055-.084*(1-Math.sqrt(1-(u/.076)**2));
-      strand(head,0x794a32,[[s*u,v,z,.0008],[s*u+.001,v+.0007,z,.0007]],3);
-    }
+function faceShape(role) {
+  const f = features[role];
+  const teo = role==='Teo', ines = role==='Ines';
+  const signed = new Int16Array(points.buffer);
+  const n = points.length / 5;
+  const pos = new Float32Array(n*3);
+  const color = new Float32Array(n*3);
+  const uv = new Float32Array(n*2);
+  const blink = new Float32Array(n*3), speak = new Float32Array(n*3);
+
+  for (let i=0;i<n;i++) {
+    const x = signed[i*5]/10000, y = signed[i*5+1]/10000+7, z = signed[i*5+2]/10000;
+    const u = points[i*5+3]/65535, v = points[i*5+4]/65535;
+    const ax = Math.abs(x);
+    const front = smooth(z,.64,1.29);
+    const jaw = gaussian(y-6.45,.35)*smooth(z,.06,.95);
+    const cheek = gaussian(y-7.025,.217)*smooth(ax,.23,.55)*smooth(z,.3,1);
+    const bridge = gaussian(x,.135)*gaussian(y-6.96,.242)*front;
+    const nose = gaussian(x,.182)*gaussian(y-6.87,.14)*front;
+    const lips = gaussian(y-6.606,.17)*gaussian(x,.31)*front;
+    const corner = gaussian(ax-.237,.147)*lips;
+    const chin = gaussian(y-6.22,.26)*front;
+    const throat = (1-smooth(y,5.91,6.45))*(1-smooth(z,.6,1.23));
+
+    // Jaw line, cheeks, nose and expression. Make each mouth asymmetric,
+    // including the resting pose, to avoid mirroring the smile at the corners.
+    const chinSides = gaussian(y-6.304,.2)*gaussian(ax-.26,.22)*front;
+    const bridgeTilt = teo ? -.013*bridge : .005*nose;
+    const sx = bridgeTilt + x*(1+f.jaw*jaw+f.cheek*cheek+f.nose*nose+f.mouth*lips-.38*throat+(teo ? .14 : .018)*chinSides);
+    const sy = y+f.chin*chin+corner*(f.corner+.045*x)
+      -(teo ? .055 : ines ? .034 : .007)*chinSides
+      -(teo ? .24 : .067)*(y-6.61)*lips+(ines ? -.023*cheek : .009*cheek);
+    const sz = z+f.bridge*bridge-(teo ? .082 : .048)*lips+.29*throat
+      +(teo ? .081 : -.009)*chin+(ines ? .058 : .015)*cheek;
+    pos[3*i]=.105*sx;
+    pos[3*i+1]=.09+.1*(sy-7.28415);
+    pos[3*i+2]=.105*(sz-.48)-.018;
+    uv[2*i]=u;
+    uv[2*i+1]=v;
+
+    // The top lid travels down the cornea to meet the lower one. Leave
+    // the upper crease attached and taper the movement at the tear ducts.
+    const lid = smooth(z,1.295,1.378)*smooth(ax,.176,.25)*(1-smooth(ax,.386,.474));
+    const center = 7.266+.042*(ax-.32);
+    const move = (center-y)*lid*(1-smooth(Math.abs(y-7.283),.048,.137));
+    blink[3*i+1]=.1*move;
+    blink[3*i+2]=.033*Math.abs(move);
+    // The lower lip and jaw hinge together. Ease the cheek motion to
+    // zero at the ear and the upper lip, retaining the folded mouth lining.
+    const lower = 1-smooth(y,6.606,6.61);
+    const opening = lower*smooth(z,.25,1.435)*(1-.75*smooth(ax,.081,.287)*lips);
+    speak[3*i+1]=-.0082*opening-.0006*jaw;
+    speak[3*i+2]=-.0026*opening;
+    speak[3*i]=-.003*x*lips;
+
+    const orbit = gaussian(ax-.318,.205)*front;
+    const socket = orbit*gaussian(y-7.304,.13);
+    const browShadow = orbit*gaussian(y-7.375,.076);
+    const rim = lid*gaussian(y-7.328,.014);
+    const fold = orbit*gaussian(y-7.173,.038);
+    const nostril = gaussian(ax-.091,.049)*gaussian(y-6.835,.031)*smooth(z,1.48,1.58);
+    const mouth = y<6.93 && v<.107 && z>.9 ? .14 : 1;
+    const beard = teo ? jaw*smooth(z,.36,1.08)*(1-.79*lips) : 0;
+    const eyeShade = .29*socket + .21*browShadow + .29*rim + (ines ? .15 : .08)*fold;
+    const value = (.98-eyeShade-.46*nostril-.27*throat-.23*beard)*mouth;
+    color[3*i]=value*(1-.14*beard);
+    color[3*i+1]=value;
+    color[3*i+2]=value*(1+.06*beard);
   }
-  const lip = older ? 0x80483f : fitter ? 0x97564a : 0xae6255;
-  const mouth = [-1,-.66,-.25,0,.25,.66,1];
-  const point = u => [
-    u*(fitter?.024:older?.022:.025),
-    1.53+(skipper?.0016:older?-.002:look.bob?-.0004:-.0012)*u*u+(skipper?.0012:-.0005)*u,
-    .1075-.007*u*u];
-  panel(head,0x452625,mouth.map(u=>{
-    const [x,y,z]=point(u);
-    return [x,y+.001,z,x,y-.005*(1-u*u),z-.001];
-  }));
-  strand(head,lip,mouth.map(u=>{
-    const [x,y,z]=point(u);
-    return [x,y+.0018+.0011*Math.sin(Math.abs(u)*Math.PI),z+.0007,.001+.0014*(1-u*u)];
-  }),5);
-  strand(jaw,lip,mouth.map(u=>{
-    const [x,y,z]=point(u);
-    return [x,y-.0027,z+.001,.0008+.0028*(1-u*u)];
-  }),5);
-  if (look.bob) strand(head,0x934f43,[[.047,1.558,.091,.0005],[.058,1.566,.082,.0014],[.064,1.57,.072,.0004]],4);
-  hair(form,look);
+  const triangles = new Uint16Array(quads.length*1.5);
+  for (let i=0,j=0;i<quads.length;i+=4) {
+    const a=quads[i], b=quads[i+1], c=quads[i+2], d=quads[i+3];
+    triangles[j++]=a; triangles[j++]=b; triangles[j++]=c;
+    triangles[j++]=a; triangles[j++]=c; triangles[j++]=d;
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(pos,3));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));
+  g.setAttribute('color',new T.BufferAttribute(color,3));
+  g.setIndex(new T.BufferAttribute(triangles,1));
+  joinNormals(g);
+  g.morphTargetsRelative = true;
+  g.morphAttributes.position = [new T.BufferAttribute(blink,3),new T.BufferAttribute(speak,3)];
+  return g;
+}
+
+export function portrait(head,role,look,low) {
+  const geometry = faceShape(role);
+  const material = new T.MeshStandardMaterial({
+    vertexColors:true, color:look.skin, roughness:.62, metalness:0,
+  });
+  const face = new T.Mesh(geometry,material);
+  face.name = role+' • face';
+  face.receiveShadow = true;
+  head.add(face);
+  let disposed = false;
+  let map;
+  // The same 3D face stays present while its local colour map decodes.
+  // On texture failure the warm skin base and vertex shading remain.
+  if (typeof document!=='undefined') {
+    const url = new URL('../../assets/models/face-'+role.toLowerCase()+'.jpg',import.meta.url);
+    map = new T.TextureLoader().load(url.href,texture=>{
+      if (disposed) return;
+      texture.colorSpace = T.SRGBColorSpace;
+      material.map = texture;
+      if (!low) {
+        material.bumpMap = texture;
+        material.bumpScale = .00026;
+      }
+      const tint = new T.Color(features[role].tone);
+      material.color.setHex(look.skin);
+      material.color.r /= tint.r;
+      material.color.g /= tint.g;
+      material.color.b /= tint.b;
+      material.needsUpdate = true;
+    },undefined,()=>{ /* The mesh remains usable without texture decoding. */ });
+  }
+  return {
+    update(blink,speech) {
+      face.morphTargetInfluences[0] = blink;
+      face.morphTargetInfluences[1] = speech;
+    },
+    dispose() {
+      disposed=true;
+      face.removeFromParent();
+      map?.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
 }

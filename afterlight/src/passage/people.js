@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { personForm } from './person-form.js';
+import { hair, hairDetail } from './person-hair.js';
+import { eyeDetail } from './person-eyes.js';
 import { portrait } from './person-portrait.js';
 import { oilskin } from './person-oilskin.js';
 
@@ -38,7 +40,7 @@ export function createPerson(name, {quality='high', motion=true}={}) {
   const look = cast[role];
   const form = personForm(quality==='low');
   oilskin(form,look);
-  portrait(form,look);
+  hair(form,look);
   const mesh = form.finish(role);
   mesh.scale.set(look.width,look.height,look.width);
   const group = new T.Group();
@@ -46,6 +48,9 @@ export function createPerson(name, {quality='high', motion=true}={}) {
   group.add(mesh);
   const {rig,bones} = form;
   const chest=bones[rig.chest], head=bones[rig.head], jaw=bones[rig.jaw];
+  const face = portrait(head,role,look,form.low);
+  const eyePair = eyeDetail(head,look,form.low);
+  const disposeHair = hairDetail(head,look,form.low);
   const eyes=bones[rig.eyes], gaze=bones[rig.gaze];
   const left=rig.arm[0], right=rig.arm[1];
   const target = new T.Vector3();
@@ -69,7 +74,7 @@ export function createPerson(name, {quality='high', motion=true}={}) {
     const rest = skipper ? -.09 : fitter ? .14 : older ? -.37 : -.862;
     bones[left.shoulder].rotation.set((skipper ? -.20 : older ? -.08 : fitter ? -.12 : -.136)-.047*emphasis,
       (fitter ? -.094 : .027)-.058*emphasis,.024*emphasis);
-    bones[left.elbow].rotation.set(rest-(look.bob?.052:.38)*emphasis-.012*breath,
+    bones[left.elbow].rotation.set(rest-(look.bob ? .052 : .38)*emphasis-.012*breath,
       (skipper ? .17 : older ? .025 : -.12)+.102*emphasis,(fitter ? -.19 : .04)+.16*emphasis);
     bones[left.wrist].rotation.set((skipper ? .35 : older ? -.14 : .04)-.21*emphasis,
       (older ? .17 : -.07)+.16*emphasis,(skipper ? .15 : fitter ? -.38 : older ? .03 : .85)+.32*emphasis+.016*breath);
@@ -77,6 +82,7 @@ export function createPerson(name, {quality='high', motion=true}={}) {
     bones[right.elbow].rotation.set((older ? -1.18 : fitter ? -.72 : skipper ? -.11 : -.45)-.072*emphasis,
       older ? -.55 : -.18,older ? -.11 : 0);
     bones[right.wrist].rotation.z = (older ? -.81 : -.12)-.052*emphasis;
+    form.gesture(emphasis,breath);
     let horizontal=0, vertical=0;
     if (targetWorldPosition && Number.isFinite(targetWorldPosition.x+targetWorldPosition.y+targetWorldPosition.z)) {
       group.worldToLocal(target.copy(targetWorldPosition));
@@ -100,11 +106,17 @@ export function createPerson(name, {quality='high', motion=true}={}) {
     eyes.scale.y = 1-.93*Math.max(0,1-Math.abs(blink-2.15)/.088);
     const syllable = .51+.32*Math.sin(19.1*elapsed)+.17*Math.sin(31.4*elapsed);
     jaw.rotation.x = .066*voice*syllable;
+    const lid = (1-eyes.scale.y)/.93;
+    eyePair.update(lid,limit(horizontal-yaw*.85,-.3,.3),limit(pitch*.84-vertical+nod,-.3,.3));
+    face.update(lid,voice*syllable);
   }
   function dispose() {
     if (disposed) return;
     disposed = true;
     group.removeFromParent();
+    face.dispose();
+    eyePair.dispose();
+    disposeHair();
     mesh.skeleton.dispose();
     mesh.geometry.dispose();
     mesh.material.map.dispose();

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createLens } from './lens.js';
 import { createWalker } from './move.js';
 import { frameBag, makeCast } from './camera.js';
 
@@ -8,6 +9,14 @@ export function makeWalk(scene, options) {
   const layout=build(scene,{...options,node:initial.node,state:initial.state});
   const canvas=renderer.domElement;
   const cast=makeCast(scene,camera,makePerson,options);
+  let optical=options.quality==='high' && renderer.extensions?.has('EXT_color_buffer_float');
+  if (optical) renderer.shadowMap.enabled=true;
+  let lens;
+  function rejectLens() {
+    optical=false;
+    lens?.dispose();
+    lens=null;
+  }
   const flood=initial.node.id==='recording' ? scene.getObjectByName('Flooded intake') : null;
   const wheel=flood && scene.getObjectByName('wheel rotor');
   if(flood) flood.position.y=-.09;
@@ -90,6 +99,20 @@ export function makeWalk(scene, options) {
   }
   return {
     show,update,approach,
+    rejectLens,
+    render() {
+      if(optical && cast.focus) {
+        try {
+          lens??=createLens(renderer);
+          lens.draw(scene,camera,cast.focus);
+          return;
+        } catch {
+          // Incomplete depth targets still allow the normal scene draw.
+          rejectLens();
+        }
+      }
+      renderer.render(scene,camera);
+    },
     inspect(value) { item=value; },
     get position() {const {x,z}=walker.position;return [x,z];},
     setPaused(value) {
@@ -100,6 +123,7 @@ export function makeWalk(scene, options) {
     dispose() {
       events.abort();
       walker.dispose();
+      lens?.dispose();
       cast.dispose();
       layout.dispose();
     },
