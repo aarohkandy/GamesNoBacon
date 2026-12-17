@@ -1,4 +1,4 @@
-// Run from the game root with node --test scripts/test-audio.js.
+// From the game root use python3 ../launcher/one-browser.py node --test scripts/test-audio.js.
 // Uses installed Chrome on macOS, otherwise Playwright's Chromium. No game server required.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,8 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   const browser = await chromium.launch({
     executablePath: existsSync(chrome) ? chrome : undefined,
-    args: ['--autoplay-policy=no-user-gesture-required']
+    headless: true,
+    args: ['--mute-audio']
   })
   t.after(() => browser.close())
   const page = await browser.newPage()
@@ -30,17 +31,21 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   await page.goto('http://crosswind.test/')
   const live = await page.evaluate(async () => {
     const { createAudio } = await import('/client/audio.js')
-    const Native = globalThis.AudioContext
     let context
     let sources = 0
     let stops = 0
     let contexts = 0
-    globalThis.AudioContext = class extends Native {
-      constructor(options) {
-        super(options)
+    // Track scheduling and lifecycle without connecting to a playback device.
+    globalThis.AudioContext = class extends OfflineAudioContext {
+      closed = false
+      constructor() {
+        super(2, 48000, 48000)
         context = this
         contexts++
       }
+      get state() { return this.closed ? 'closed' : 'running' }
+      async resume() {}
+      async close() { this.closed = true }
       createBufferSource() {
         const source = super.createBufferSource()
         sources++
@@ -156,6 +161,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
       }
     }
     const game = createAudio('ridge')
+    game.setVolume(.8)
     await game.unlock()
     game.play('step', { surface: 'snow' })
     clock = 0.25

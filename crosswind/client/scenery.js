@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { boxes } from '../shared/arena.js'
 import { buildCoast, seaLevel } from './scenery-coast.js'
+import { buildGulls } from './scenery-gulls.js'
 import { District } from './scenery-mesh.js'
 import { buildWeather } from './scenery-sky.js'
 
@@ -265,30 +266,11 @@ function weatherInstruments(scene, roofs) {
   }
 }
 
-function seabirds(scene) {
-  const gulls = new District()
-  for (let i = 0; i < 7; i++) {
-    const x = Math.sin(i * 5) * 4, z = i * 2.23, y = Math.cos(i * 2) * 1.16
-    for (const side of [-1, 1]) {
-      const bend = v(x, y + .18 + Math.sin(i) * .14, z + .49 * side)
-      gulls.triangle(v(x - .18, y, z), bend, v(x + .17, y, z), 0xf4eee0)
-      gulls.triangle(v(x + .17, y, z), bend, v(x + .2, y + .035, z + .86 * side), 0x45575b)
-    }
-  }
-  const flock = gulls.finish(scene, 'Gulls above the strait')
-  return time => {
-    const theta = time * .085
-    flock.position.set(-58 + 21 * Math.cos(theta), 14.1 + 1.23 * Math.sin(theta * 1.6), -8 + 29 * Math.sin(theta))
-    flock.rotation.y = theta * -1 + Math.PI / 2
-    flock.rotation.x = .09 * Math.sin(theta * 3)
-  }
-}
-
 export function buildScenery(scene, quality = 'medium') {
   const weather = buildWeather(scene, quality, seaLevel)
   const coast = buildCoast(scene, seededRandom(38601), quality)
-  const flock = seabirds(scene)
   const roofs = new District()
+  const flock = buildGulls(scene, roofs)
   radome(roofs, seededRandom(274))
   equipment(roofs)
   const instruments = weatherInstruments(scene, roofs)
@@ -307,10 +289,10 @@ export function buildScenery(scene, quality = 'medium') {
   vines(greenery, quality)
   greenery.finish(scene, 'Agaves and bougainvillea', true).castShadow = quality !== 'low'
 
-  return time => {
+  return (time, phase, round, shot) => {
     weather(time)
     coast(time)
-    flock(time)
+    flock(time, phase, round, shot)
     instruments(time)
   }
 }

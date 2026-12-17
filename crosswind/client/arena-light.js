@@ -54,10 +54,10 @@ function harbourLight() {
 export function configureCapeLighting(scene, overlay, key, hemi) {
   key.position.copy(capeSun)
   key.color.set(0xffe8c6)
-  key.intensity = 2.94
+  key.intensity = 2.56
   hemi.color.set(0xc2ddff)
   hemi.groundColor.set(0xd3a985)
-  hemi.intensity = 1.38
+  hemi.intensity = 1.18
   if (scene.fog?.isFog) {
     scene.fog.near = 36
     scene.fog.far = 188
@@ -70,7 +70,7 @@ export function configureCapeLighting(scene, overlay, key, hemi) {
     }
   }
   scene.environment = overlay.environment = harbourLight()
-  scene.environmentIntensity = .26
+  scene.environmentIntensity = .22
   overlay.environmentIntensity = .59
 }
 

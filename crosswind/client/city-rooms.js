@@ -163,7 +163,7 @@ function roomSigns(room,world,art) {
   })
 }
 
-function roomInterior(room,world,art,high) {
+function roomInterior(room,world,art,high,lamps) {
   const f = world.frame(room.x,room.z)
   const { w, d, id } = room
   const metal = id==='metro'
@@ -182,12 +182,13 @@ function roomInterior(room,world,art,high) {
     }
     if (i%2===0 || id==='metro') for (const s of [-1,1]) {
       const x=s*w*.224
+      lamps.push({x:room.x+x,y:metal?3.135:3.045,z:room.z+v,
+        w:metal?1.4:.45,d:metal?.22:.45,radius:metal?2.38:id==='bar'?4.21:2.95,cool:metal})
       f.beam([x,3.81,v],[x,3.24,v],.026,black,'iron',5)
       if (metal) {
         f.relief(x,3.27,v+.157,1.55,.151,.312,black,'iron',true)
         f.relief(x,3.183,v+.112,1.4,.091,.221,glow[id],'fixture',true)
       } else pendant(f,x,v,glow[id],id==='gallery')
-      f.horizontal(x,.088,v,4.51,4.36,glow[id],'pool',true,art.grime.tiles[7])
     }
   }
   f.relief(0,3.96,d/2-.13,.22,.27,d-.26,beam,timber,true)
@@ -236,10 +237,12 @@ export function buildRooms(world,art,random,high) {
     }
     if (b.kind==='counter') counter(b,world,art,random,high)
   }
+  const lamps = []
   for (const room of rooms) {
     roomSigns(room,world,art)
-    roomInterior(room,world,art,high)
+    roomInterior(room,world,art,high,lamps)
   }
+  return lamps
 }
 
 export function addInteriorLighting(group,clock) {

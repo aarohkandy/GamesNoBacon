@@ -299,7 +299,7 @@ export function createAudio(arena = 'cape') {
   const alpine = arena === 'ridge'
   let storm
   let ctx, master, world, effects, ambience
-  let volume = 0.8
+  let volume = 0
   let travel = 0
   let side = 1
   let nextBird = Infinity
@@ -319,11 +319,16 @@ export function createAudio(arena = 'cape') {
   function setVolume(value) {
     if (!Number.isFinite(value)) return
     volume = clamp(value, 0, 1)
-    if (master) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.015)
+    if (!master) return
+    if (volume) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.015)
+    else {
+      master.gain.cancelScheduledValues(ctx.currentTime)
+      master.gain.setValueAtTime(0, ctx.currentTime)
+    }
   }
 
   function unlock() {
-    if (closed) return Promise.resolve()
+    if (closed || !volume) return Promise.resolve()
     if (ctx) return ctx.resume()
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
     if (!Context) {
@@ -493,7 +498,7 @@ export function createAudio(arena = 'cape') {
   }
 
   function update(state, dt) {
-    if (!ctx || ctx.state !== 'running' || closed) return
+    if (!ctx || !volume || ctx.state !== 'running' || closed) return
     const now = ctx.currentTime
     const { phase, speed, grounded, walk, alive, device } = state
     if (lastPhase !== phase) {

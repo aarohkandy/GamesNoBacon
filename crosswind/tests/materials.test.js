@@ -4,7 +4,7 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { SCAN_METRES, materialsReady, scanMaps, scannedMaterial } from '../client/materials.js'
 
-const ids = ['asphalt', 'brick', 'cobbles', 'concrete', 'masonry', 'plaster', 'rust', 'slate', 'stone', 'timber']
+const ids = ['asphalt', 'brick', 'cobbles', 'concrete', 'masonry', 'plaster', 'powder', 'rust', 'slate', 'snow', 'stone', 'timber']
 
 // Read the frame header directly so Node tests need no browser or native JPEG library.
 function jpegFrame(bytes) {
@@ -22,7 +22,7 @@ function jpegFrame(bytes) {
   assert.fail('missing JPEG frame header')
 }
 
-test('every storm surface has three offline RGB 1k scans within the transfer budget', async () => {
+test('every scanned surface has three offline RGB 1k scans within the transfer budget', async () => {
   assert.deepEqual(Object.keys(SCAN_METRES).sort(), ids)
   let total = 0
   const files = new Set()
@@ -39,8 +39,8 @@ test('every storm surface has three offline RGB 1k scans within the transfer bud
       assert.deepEqual(jpegFrame(await readFile(source)), [1024, 1024, 3], source.pathname)
     }
   }
-  assert.equal(files.size, 30)
-  assert.ok(total < 8 * 1024 * 1024, 'all 30 local texture maps should fit within 8 MiB')
+  assert.equal(files.size, 36)
+  assert.ok(total < 8 * 1024 * 1024, 'all 36 local texture maps should fit within 8 MiB')
   await materialsReady()
 })
 

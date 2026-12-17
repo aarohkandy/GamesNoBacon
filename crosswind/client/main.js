@@ -10,6 +10,7 @@ import { createInfoReader } from './lobby-info.js'
 import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
+import { syncManifest } from './evacuation.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
@@ -72,7 +73,10 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function settings(s) {
-  audio.setVolume(document.hidden ? 0 : s.volume)
+  // Only the open settings slider can raise volume on this page.
+  const volume = document.hidden ? 0 : s.volume
+  audio.setVolume(volume)
+  if (volume > 0) audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   input.sensitivity(s.sensitivity)
   renderer?.settings(s.quality)
 }
@@ -92,7 +96,6 @@ function play(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   connecting = true
   settings(opts)
-  audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   input.lock()
   connection.join(opts)
 }
@@ -105,10 +108,11 @@ function welcome(state, id, resumed) {
   snapshot(state)
   audio.play('click')
   if (resumed) ui.notify('Reconnected to your match.')
-  else if (!input.locked()) ui.notify('Click the arena to capture your mouse.')
+  else input.mouseHint()
 }
 
 function end(error = '') {
+  syncManifest(null,game)
   audio.dispose().catch(err => console.warn('Could not close match audio.', err))
   audio = createAudio(mapId)
   game = previous = player = predicted = null
@@ -139,7 +143,6 @@ function resume() {
   ui.resume()
   input.clear()
   input.lock()
-  audio.unlock().catch(err => console.warn('Could not resume audio.', err))
   connection.send({ type: 'pause', value: false })
   pulse()
 }
@@ -216,6 +219,7 @@ function snapshot(state) {
     return
   }
   const reset = !previous || game.round !== previous.round || (!oldMe?.alive && player.alive)
+  syncManifest(game,previous)
   if (reset) {
     input.clear()
     input.orient(player)

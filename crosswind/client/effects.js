@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { buildRelay } from './relay.js'
-import { boxes, mapId } from '../shared/arena.js'
+import { mapId } from '../shared/arena.js'
+import { impactSurface, scatterImpact } from './impact.js'
 import { streetHeight } from './rainstreet-height.js'
 import { visible, eyeHeight } from '../shared/physics.js'
 
@@ -44,7 +45,7 @@ function createBatch(root) {
         float r = originWidth.w;
         vec3 a = (modelViewMatrix * vec4(originWidth.xyz, 1.)).xyz;
         vec3 q = a;
-        if (kind < .5) {
+        if (kind < .5 || kind > 3.5) {
           vec3 b = (modelViewMatrix * vec4(endKind.xyz, 1.)).xyz;
           // Clip in camera space before expanding a streak across the screen.
           if (a.z > -.04 && b.z > -.04) { gl_Position = vec4(2., 2., 2., 1.); return; }
@@ -53,7 +54,7 @@ function createBatch(root) {
           vec2 line = b.xy / -b.z - a.xy / -a.z;
           vec2 normal = vec2(-line.y, line.x) / max(length(line), .000001);
           q = mix(a, b, v.x * .5 + .5);
-          q.xy += normal * v.y * max(r, -q.z * .00165);
+          q.xy += normal * v.y * max(r, -q.z * (kind < .5 ? .00165 : .0008));
         } else if (kind < 2.5) {
           q.xy += v * r;
         } else {
@@ -80,6 +81,13 @@ function createBatch(root) {
           c.a *= (1. - smoothstep(.03, .87, d)) + .18 * (1. - smoothstep(0., .08, abs(v.x * v.y)));
         } else if (kind < 2.5) {
           c.a *= 1. - smoothstep(0., 1., d);
+        } else if (kind > 3.5) {
+          // Taper a wood fibre to a point. A paint flake breaks at an angle
+          // across its broader face. Neither has the tracer's glowing core.
+          float edge = kind < 4.5 ? abs(v.y) + .53 * (1. - v.x) :
+            max(abs(v.y + .21 * v.x), abs(v.x - .32 * v.y));
+          c.a *= 1. - smoothstep(.74, 1., edge);
+          c.rgb *= .52 + .48 * smoothstep(-.12, .08, v.y + .19 * v.x);
         } else {
           float angle = atan(v.y, v.x);
           float rim = .52 + .09 * sin(angle * 6.) + .09 * cos(angle * 11.) + .045 * sin(angle * 17.);
@@ -120,32 +128,6 @@ function createBatch(root) {
   }
 }
 
-// A tag reaching open sky has no print. At a seam choose the face that was
-// turned most toward the incoming ray so the decal lies on the correct wall.
-function surfaceNormal(p, dir) {
-  if (Math.abs(p.y) < .025 && dir.y < 0) return UP
-  let normal, best = -.001
-  for (const b of boxes) {
-    const x = p.x - b.x, y = p.y - (b.y || 0), z = p.z - b.z
-    if (Math.abs(x) > b.w / 2 + .025 || Math.abs(z) > b.d / 2 + .025 || y < -.025 || y > b.h + .025) continue
-    const sx = Math.sign(x), sz = Math.sign(z)
-    if (Math.abs(Math.abs(x) - b.w / 2) < .025 && sx * dir.x < best) {
-      normal = new THREE.Vector3(sx, 0, 0)
-      best = sx * dir.x
-    }
-    if (Math.abs(Math.abs(z) - b.d / 2) < .025 && sz * dir.z < best) {
-      normal = new THREE.Vector3(0, 0, sz)
-      best = sz * dir.z
-    }
-    const sy = y < b.h / 2 ? -1 : 1
-    if (Math.min(Math.abs(y), Math.abs(y - b.h)) < .025 && sy * dir.y < best) {
-      normal = new THREE.Vector3(0, sy, 0)
-      best = sy * dir.y
-    }
-  }
-  return normal
-}
-
 function createTags(root) {
   const batch = createBatch(root)
   const shots = [], particles = [], marks = []
@@ -169,14 +151,20 @@ function createTags(root) {
     if (shots.length > 80) shots.shift()
   }
   function burst(s) {
-    const normal = s.hit ? null : surfaceNormal(s.dest, s.dir)
+    const surface = s.hit ? null : impactSurface(s.dest, s.dir)
+    const normal = surface?.normal
     if (!s.hit && !normal) return
-    const start = s.dest.clone().addScaledVector(normal || s.dir, normal ? .014 : -.035)
-    if (normal === UP) start.y += floorHeight(start.x, start.z)
+    const start = s.dest.clone().addScaledVector(normal || s.dir, surface?.offset ?? -.035)
+    if (surface?.ground) start.y += floorHeight(start.x, start.z)
     if (normal) {
       marks.push({ start, normal, color: s.color, size: .083 + Math.random() * .052, age: 0 })
       if (marks.length > 100) marks.shift()
     }
+    if (surface?.material) scatterImpact(particles, start, surface)
+    else pigment(s, normal, start)
+    if (particles.length > 720) particles.splice(0, particles.length - 720)
+  }
+  function pigment(s, normal, start) {
     const count = s.head ? 18 : s.hit ? 12 : 6
     const axis = normal || s.dir.clone().negate()
     for (let i = 0; i < count; i++) {
@@ -186,12 +174,11 @@ function createTags(root) {
       velocity.addScaledVector(axis, .3).multiplyScalar(wisp ? .62 : 1.4 + Math.random() * 2.7)
       velocity.y += wisp ? .55 : .7
       particles.push({
-        start, velocity, wisp, color: !wisp && i % 3 === 1 ? HOT : s.color, age: 0,
+        start, velocity, kind: wisp ? 2 : 0, color: !wisp && i % 3 === 1 ? HOT : s.color, age: 0,
         life: (wisp ? .36 : .17) + Math.random() * .18,
         size: (wisp ? .17 : .013) * (s.hit ? 1.45 : 1)
       })
     }
-    if (particles.length > 720) particles.splice(0, particles.length - 720)
   }
   function update(dt) {
     for (let i = marks.length - 1; i >= 0; i--) {
@@ -220,13 +207,15 @@ function createTags(root) {
       const t = p.age / p.life
       if (t >= 1) { particles.splice(i, 1); continue }
       a.copy(p.start).addScaledVector(p.velocity, p.age * (1 - .4 * t))
-      if (p.wisp) {
+      if (p.kind === 1) {
+        batch.add(a, a, p.size * (1 - .62 * t), 1, p.color, 1 - t * t)
+      } else if (p.kind === 2) {
         batch.add(a, a, p.size * (.45 + 1.6 * t), 2, p.color, .64 * (1 - t) ** 2)
       } else {
         a.y -= 5.4 * p.age ** 2
-        b.copy(a).addScaledVector(p.velocity, -.033 * (1 - t))
+        b.copy(a).addScaledVector(p.velocity, (p.kind === 5 ? -.018 : -.033) * (1 - t))
         b.y += .27 * p.age
-        batch.add(b, a, p.size, 0, p.color, 1 - t * t)
+        batch.add(b, a, p.size, p.kind, p.color, 1 - t * t)
       }
     }
     batch.flush()
@@ -342,21 +331,23 @@ function createLabel(root) {
   root.add(sprite)
   let previous = ''
   function update(p, distance) {
-    const width = THREE.MathUtils.clamp(distance * .17, .28, 5.35)
+    const partner = p.bot === false
+    const width = THREE.MathUtils.clamp(distance * (partner ? .2 : .17), .28, partner ? 6.2 : 5.35)
     sprite.visible = true
     sprite.scale.set(width, width / 4, 1)
     sprite.position.set(p.x, Math.max(p.y, floorHeight(p.x, p.z)) + (p.crouch ? 1.43 : 1.94), p.z)
     sprite.material.opacity = THREE.MathUtils.clamp((43 - distance) / 10, 0, .95)
-    const key = [p.team, p.name, p.hp].join('|')
+    const key = [p.team, p.name, p.hp, partner].join('|')
     if (previous === key) return
     previous = key
     const ink = p.team === 'a' ? '#ff944f' : '#43e6d8'
     ctx.clearRect(0, 0, 320, 80)
     ctx.font = 'bold 32px system-ui'
+    const inset = partner ? 36 : 0
     let name = p.name
-    while (name.length > 1 && ctx.measureText(name).width > 204) name = name.slice(0, -1)
+    while (name.length > 1 && ctx.measureText(name).width > 204 - inset) name = name.slice(0, -1)
     if (name !== p.name) name = name.slice(0, -1) + '…'
-    const left = Math.max(4, Math.round((320 - ctx.measureText(name).width - 109) / 2))
+    const left = Math.max(4, Math.round((320 - ctx.measureText(name).width - inset - 109) / 2))
     const right = 320 - left
     ctx.fillStyle = '#08171de6'
     ctx.beginPath()
@@ -365,7 +356,16 @@ function createLabel(root) {
     ctx.textBaseline = 'middle'
     ctx.textAlign = 'left'
     ctx.fillStyle = '#ffffff'
-    ctx.fillText(name, left + 11, 27, 202)
+    ctx.fillText(name, left + inset + 11, 27, 202 - inset)
+    if (partner) {
+      ctx.fillStyle = ink
+      ctx.beginPath()
+      ctx.arc(left + 24, 19, 8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(left + 24, 43, 14, Math.PI, 2 * Math.PI)
+      ctx.fill()
+    }
     ctx.textAlign = 'right'
     ctx.fillStyle = p.hp <= 25 ? '#ff9475' : ink
     ctx.font = 'bold 31px monospace'
@@ -378,6 +378,7 @@ function createLabel(root) {
     ctx.lineTo(160, 77)
     ctx.closePath()
     ctx.fill()
+    texture.needsUpdate = true
   }
   return { sprite, update }
 }
@@ -401,7 +402,7 @@ export function createEffects(scene) {
       sensor(game.device, view, game.time)
       let used = 0
       for (const p of game.players) {
-        if (p.id === view.id || p.team !== view.team || !p.alive) continue
+        if (p.id === view.id || p.team !== view.team || !p.alive || p.hidden || p.waiting) continue
         const distance = Math.hypot(p.x - view.x, p.z - view.z)
         if (distance >= 43 || distance < .45) continue
         if (!visible(view.x, view.z, p.x, p.z, view.y + eyeHeight(view), p.y + eyeHeight(p))) continue

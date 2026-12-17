@@ -107,13 +107,17 @@ export function graphicAtlas() {
     ['MERIDIAN', 'M A R I N E    S U P P L Y', ink],
     ['LA BRISA', 'C A F É   D E L   P U E R T O', red],
     ['VIVERO', 'P L A N T A S   &   F L O R E S', '#337160'],
-    ['SECTOR 07', 'S O L I S    /    R E S E A R C H', blue],
+    ['SECTOR 07', 'FARO ROJO', blue],
     ['MERCADO', 'L A    T E R R A Z A', '#b66033'],
     ['PONENTE', 'P A S E O    M A R Í T I M O', blue]
   ]) {
     plate(label, () => {
       bg(color)
       outline(white)
+      if (label === 'SECTOR 07') {
+        harbourNotice(g,text,label,sub)
+        return
+      }
       text(label, 248, 91, 79, white, 432)
       g.fillStyle = white
       g.fillRect(83, 139, 330, 3)
@@ -276,4 +280,54 @@ export function graphicAtlas() {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return { texture, loc }
+}
+
+// Observatory harbour plate. The tapered tower and single red band match
+// the actual daymark off Jetty A. A temporary shutter covers the channel.
+function harbourNotice(g,text,sector,beacon) {
+  const paper='#f9edcd', iron='#15333c', red='#c6341b'
+  function polygon(color,points) {
+    g.fillStyle=color
+    g.beginPath()
+    for (const [x,y] of points) g.lineTo(x,y)
+    g.fill()
+  }
+  // Lantern, gallery rails, sector beam and one-fifth stripe on the tower.
+  polygon('#ffa786',[[92,66],[148,37],[148,78]])
+  polygon(paper,[[55,166],[66,86],[95,86],[106,166]])
+  polygon(red,[[59,134],[61,118],[100,118],[102,134]])
+  polygon(red,[[60,55],[77,38],[84,38],[101,55]])
+  g.fillStyle=iron
+  g.fillRect(64,55,33,28)
+  g.fillRect(51,82,59,6)
+  g.fillRect(51,72,59,2)
+  g.fillRect(74,145,12,21)
+  g.fillRect(36,164,89,5)
+  g.fillStyle=paper
+  g.fillRect(79,28,3,12)
+  for (const x of [51,59,100,108]) g.fillRect(x,70,2,12)
+  for (const x of [67,77,87]) g.fillRect(x,57,7,14)
+  g.fillRect(150,24,2,192)
+  text(sector,81,193,21,paper,110)
+  text(beacon,314,42,43,paper,288)
+  text('ÚLTIMA LANCHA',314,153,34,paper,286)
+  text('MUELLE A',314,196,45,paper,264)
+  g.save()
+  g.translate(314,99)
+  g.rotate(-.019)
+  g.fillStyle='#0b1e237f'
+  g.fillRect(-154,-22,313,57)
+  g.fillStyle=red
+  g.fillRect(-157,-28,313,57)
+  g.strokeStyle=paper
+  g.lineWidth=1.7
+  g.strokeRect(-153,-24,305,49)
+  text('CANAL CERRADO',0,0,36,paper,267)
+  for (const x of [-143,142]) {
+    g.fillStyle=iron
+    g.fillRect(x-4,-3,9,9)
+    g.fillStyle='#bdad88'
+    g.fillRect(x-4,-4,8,7)
+  }
+  g.restore()
 }

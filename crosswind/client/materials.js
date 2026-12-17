@@ -4,7 +4,7 @@ import * as THREE from 'three'
 // UVs are projected in the mesh builders, so all users can share one set of maps.
 export const SCAN_METRES = Object.freeze({
   asphalt: 2, plaster: 1.8, stone: 2.5, rust: 2, cobbles: 2,
-  brick: 2, concrete: 2.23, masonry: 1.5, timber: 1.8, slate: 3
+  brick: 2, concrete: 2.23, masonry: 1.5, timber: 1.8, slate: 3, snow: 2, powder: 2
 })
 
 const cache = new Map()

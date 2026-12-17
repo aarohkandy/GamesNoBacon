@@ -2,6 +2,33 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { createAvatar } from '../client/models.js'
+import { roadEdge, streetHeight } from '../client/rainstreet-height.js'
+
+test('each Blackwater boot plants on its own side of a kerb with its contact shadow', () => {
+  for (const [x,z,yaw] of [[roadEdge,17,0],[roadEdge-.02,17,Math.PI],[-roadEdge,12,0],[8,25,0]]) {
+    const actor = createAvatar('b')
+    const { group } = actor
+    group.position.set(x,streetHeight(x,z),z)
+    group.rotation.y = yaw
+    actor.update({ mapId:'storm', yaw, x, y:0, z, alive:true, grounded:true },1/30)
+    group.updateMatrixWorld(true)
+    const contact = group.getObjectByName('Foot contact')
+    const { position, color } = contact.geometry.attributes
+    const floors = new Set()
+    for (const [i,name] of ['Shoe.L','Shoe.R'].entries()) {
+      const sole = group.getObjectByName(name).localToWorld(new Vector3(0,-.088,-.055))
+      const floor = streetHeight(sole.x,sole.z)
+      floors.add(floor)
+      const index = position.count / 3 * (i+1)
+      const shadow = contact.localToWorld(new Vector3().fromBufferAttribute(position,index))
+      assert.ok(Math.abs(sole.y-floor-.005) < .001, name + ' sole at ' + (sole.y-floor))
+      assert.ok(Math.abs(shadow.y-floor-.013) < .001, name + ' shadow at ' + (shadow.y-floor))
+      assert.ok(color.getW(index) > .8)
+    }
+    assert.equal(floors.size,2)
+    actor.dispose()
+  }
+})
 
 test('the two sole shadows follow each shoe independently through a turn and a sprint in one mesh', () => {
   const athlete = createAvatar('a')

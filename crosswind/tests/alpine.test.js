@@ -2,7 +2,46 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { buildAlpine } from '../client/alpine.js'
+import { ground } from '../client/alpine-terrain.js'
 import { boxes, spruceBeds } from '../shared/ridge.js'
+
+test('The outer snow shelf rolls below the tree line without a straight lip above the village', () => {
+  const crest = []
+  for (let z = -45; z <= 45; z += 3) {
+    crest.push(ground(-126, z))
+    assert.ok(ground(-159, z) < ground(-126, z) - 6, 'shelf edge must be hidden behind the crest')
+  }
+  assert.ok(Math.max(...crest) - Math.min(...crest) > 6, 'the upper tree line follows the rolling slope')
+})
+
+function checkCableClearance(scene, tick) {
+  // Sample both directions across the valley. Bin the snow, roofs and
+  // crowns by metre so each cabin only checks obstacles under its footprint.
+  const columns = new Map()
+  for (const name of ['Snow shelf', 'Village on the opposite slope', 'Far tree line',
+    'Spruces at the edge of the pass', 'Glacier and north face']) {
+    const { position } = scene.getObjectByName(name).geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      const x = Math.round(position.getX(i))
+      if (x > 148 || x < -140) continue
+      if (!columns.has(x)) columns.set(x, [])
+      columns.get(x).push({ y: position.getY(i), z: position.getZ(i), name })
+    }
+  }
+  const cars = scene.children.filter(o => o.name === 'Pass gondola')
+  for (let t = 0; t < 34; t += .25) {
+    tick(t)
+    for (const car of cars) {
+      const { x, z } = car.position
+      const floor = new THREE.Box3().setFromObject(car).min.y
+      for (let i = Math.round(x) - 2; i <= Math.round(x) + 2; i++) {
+        for (const point of columns.get(i) ?? []) {
+          if (Math.abs(point.z - z) < 1.45) assert.ok(floor > point.y, 'Gondola clips ' + point.name)
+        }
+      }
+    }
+  }
+}
 
 test('Frostline scenery scales with the preset, uses finite surfaces and stays inside its draw budget', () => {
   let previousFaces = 0, previousSnow = 0
@@ -43,6 +82,7 @@ test('Frostline scenery scales with the preset, uses finite surfaces and stays i
     }
     assert.ok(faces > previousFaces && faces < 65000, quality)
     assert.ok(scene.children.length < 24)
+    checkCableClearance(scene, tick)
     previousFaces = faces
   }
 })
@@ -53,6 +93,12 @@ test('Gondolas move both ways, clear the roofline and stay on shared geometry', 
   const cars = scene.children.filter(object => object.name === 'Pass gondola')
   const peak = Math.max(...boxes.map(b => b.h + b.y))
   assert.equal(cars.length, 8)
+  const { position, normal } = cars[0].geometry.attributes
+  let bevels = 0
+  for (let i = 0; i < position.count; ++i) {
+    if (position.getY(i) < -1.7 && Math.abs(normal.getX(i)) > .4 && Math.abs(normal.getZ(i)) > .4) bevels++
+  }
+  assert.ok(bevels > 20, 'windscreen corners wrap into the sides of the cabin')
   const first = cars.map(car => car.position.clone())
   tick(.25)
   assert.ok(cars[0].position.x > first[0].x && cars[1].position.x < first[1].x)

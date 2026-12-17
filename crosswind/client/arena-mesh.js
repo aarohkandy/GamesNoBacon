@@ -1,12 +1,17 @@
 import * as THREE from 'three'
 import { makeSurfaces, groundOcclusion } from './arena-surfaces.js'
 
+/** @typedef {string | {batch: string, record: (start: number, width: number, height: number) => void}} Surface */
+
 // The architecture is static. Batch the many mouldings and boards into one
 // indexed mesh per material instead of submitting thousands of little meshes.
 export function district(low, maps = makeSurfaces(low), occlusion = groundOcclusion) {
   const batches = new Map()
   const tones = new Map()
   function quad(kind, colour, a, b, c, d, uv = null) {
+    // A finish may tag individual faces while sharing the same draw call.
+    const finish = typeof kind === 'object' ? kind : null
+    if (finish) kind = finish.batch
     let batch = batches.get(kind)
     if (!batch) {
       batch = { positions: [], normals: [], colours: [], indices: [], uvs: [] }
@@ -29,6 +34,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
     const flat = Math.abs(ny) > .7
     const side = Math.abs(nx) > Math.abs(nz)
     const i = batch.positions.length / 3
+    finish?.record(i,Math.hypot(ux,uy,uz),Math.hypot(vx,vy,vz))
     batch.indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
     let j = 0
     for (const [x, y, z] of [a, b, c, d]) {
@@ -44,6 +50,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
   // A local frame runs rightwards along a facade, up, then outwards.
   function frame(x, z, nx = 0, nz = 1) {
     const p = (u, y, v) => [x + u * nz + v * nx, y, z - u * nx + v * nz]
+    /** @param {Surface} [kind] */
     function solid(u, y, v, w, h, depth, color, kind = 'flat') {
       const left = u - w * .5, right = u + w * .5
       const bottom = y - h * .5, top = y + h * .5
@@ -59,10 +66,12 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       quad(kind, color, d, c, g, k)
       if (bottom > .012) quad(kind, color, e, f, b, a)
     }
+    /** @param {Surface} [kind] */
     function face(u, y, v, w, h, color, kind = 'flat', uv = null) {
       const l = u - w / 2, r = u + w / 2, lo = y - h / 2, hi = y + h / 2
       quad(kind, color, p(l, lo, v), p(r, lo, v), p(r, hi, v), p(l, hi, v), uv)
     }
+    /** @param {Surface} [kind] */
     function top(u, y, v, w, depth, color, kind = 'flat', uv = null) {
       const l = u - w / 2, r = u + w / 2, lo = v - depth / 2, hi = v + depth / 2
       quad(kind, color, p(l, y, hi), p(r, y, hi), p(r, y, lo), p(l, y, lo), uv)

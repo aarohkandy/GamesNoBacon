@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { mapId } from '../shared/arena.js'
+import { shelterLight } from './shelter-light.js'
+import { mapId, boxes } from '../shared/arena.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { GEAR, shotSpread, shotRise } from '../shared/gear.js'
 import { materialsReady, setScanQuality } from './materials.js'
@@ -67,16 +68,17 @@ export async function createRenderer(canvas, quality) {
   fill.position.set(-3, 6, 3)
   const ambient = new THREE.HemisphereLight(storm ? 0xa8c3ec : 0xe5f4ff, storm ? 0x655751 : 0xe5c5aa, storm ? 1.16 : 1.75)
   overlay.add(hands, fill, ambient)
-  let weather, district
+  let weather, district, building
   if (storm) {
     const { stageStorm } = await import('./storm-scene.js')
     district = await stageStorm(renderer, scene, camera, overlay, key, hemi, fill, quality)
+    building = district.city
   } else if (alpine) {
     const [{ buildRidge, configureRidgeLighting }, { buildAlpine }] = await Promise.all([
       import('./ridge.js'), import('./alpine.js')
     ])
     setScanQuality(quality)
-    buildRidge(scene, quality)
+    building = buildRidge(scene, quality)
     weather = buildAlpine(scene, quality)
     configureRidgeLighting(scene, overlay, key, hemi, renderer)
     await materialsReady()
@@ -97,13 +99,24 @@ export async function createRenderer(canvas, quality) {
     const [{ buildArena, configureCapeLighting }, { buildScenery }] = await Promise.all([
       import('./arena.js'), import('./scenery.js')
     ])
-    buildArena(scene, quality)
+    building = buildArena(scene, quality)
     weather = buildScenery(scene, quality)
     configureCapeLighting(scene, overlay, key, hemi)
   }
+  const shelter = shelterLight(boxes, building.userData.lamps)
+  shelter.install(building)
+  if (district) shelter.install(district.street)
+  const outside = overlay.environmentIntensity
+  const skyColor = ambient.color.clone()
+  const lampColor = new THREE.Color(0xffb271)
+  const tubeColor = new THREE.Color(0xbadfff)
   const rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
   if (storm) rim.position.set(2, 5, 3)
   else rim.position.set(-4, 2.8, -3.6)
+  const skyRim = rim.position.clone().normalize()
+  const skyTint = rim.color.clone()
+  const lampDirection = new THREE.Vector3()
+  const shoulder = new THREE.Vector3()
   overlay.add(rim)
   const daylight = { key: alpine ? fill.intensity : 2.74, ambient: alpine ? 1.43 : 1.38 }
   const rig = createViewModel(hands)
@@ -127,6 +140,7 @@ export async function createRenderer(canvas, quality) {
     camera.updateProjectionMatrix()
     hands.updateProjectionMatrix()
     district?.resize(currentQuality)
+    if (storm) shelter.install(building)
   }
   function settings(newQuality) {
     const next = presets[newQuality]
@@ -192,13 +206,19 @@ export async function createRenderer(canvas, quality) {
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)
+      if (group.userData.litWeapon !== p.gun) {
+        shelter.install(group)
+        group.userData.litWeapon = p.gun
+      }
       // Keep posing through overlaps so stepping apart resumes the current gait.
       if (avatar.clipsCamera(camera, view.team, eyeHeight(p))) group.visible = false
     }
   }
+  let openingShot = false
   function draw(game, view, dt, look) {
     state.time += dt
-    weather?.(state.time)
+    weather?.(state.time, game?.phase, game?.round, openingShot)
+    openingShot = false
     squad.visible = !!game
     if (!game) {
       state.viewId = -1
@@ -221,7 +241,12 @@ export async function createRenderer(canvas, quality) {
       effects.update(game, view, dt)
     }
     camera.updateMatrixWorld()
-    const flash = district?.update(state.time, camera, game?.tram) ?? 0
+    const pos = camera.position
+    // The hands cross the lintel just ahead of the eye. Keep the sample
+    // inside the player's collision radius even when pressing into cover.
+    camera.getWorldDirection(shoulder).multiplyScalar(.3).add(pos)
+    const {sky,lamp,warm,cool} = shelter.at(shoulder.x,shoulder.y-.18,shoulder.z,lampDirection)
+    const flash = district?.update(state.time, camera, game?.tram, sky) ?? 0
     if (game && state.time >= shadowAt) {
       renderer.shadowMap.needsUpdate = true
       shadowAt = state.time + (currentQuality === 'low' ? .095 : currentQuality === 'medium' ? .045 : .018)
@@ -234,12 +259,17 @@ export async function createRenderer(canvas, quality) {
     if (game && view.alive) {
       // Move the world-space key into the camera-local first-person rig.
       fill.position.copy(key.position).transformDirection(camera.matrixWorldInverse)
-      const pos = camera.position
       const lit = visible(pos.x, pos.z, pos.x + key.position.x, pos.z + key.position.z, pos.y, pos.y + key.position.y)
-      openSky = damp(openSky, lit ? 1 : .22, 9, dt)
-      fill.intensity = (storm ? 1.7 + flash * 2.8 : daylight.key) * openSky
-      ambient.intensity = storm ? 1.45 + flash * .9 : daylight.ambient * (.78 + openSky * .22)
-      if (!storm) rim.intensity = .36 + .55 * openSky
+      const bounce = .105 + .895 * sky
+      openSky = damp(openSky, lit ? 1 : .12, 9, dt)
+      fill.intensity = (storm ? 1.7 + flash * 2.8 : daylight.key) * openSky * bounce
+      ambient.color.copy(skyColor).lerp(lampColor, .78 * warm).lerp(tubeColor, .76 * cool)
+      ambient.intensity = (storm ? 1.45 + flash * .9 : daylight.ambient * (.78 + openSky * .22)) * bounce + lamp * .36
+      const weight = Math.min(1,lamp*2)
+      rim.position.copy(skyRim).lerp(lampDirection.transformDirection(camera.matrixWorldInverse),weight)
+      rim.color.copy(skyTint).lerp(lampColor,weight).lerp(tubeColor,Math.min(1,cool*2))
+      rim.intensity = (storm ? .68 : .36 + .55 * openSky) * bounce + lamp * .86
+      overlay.environmentIntensity = outside * bounce + .036 * lamp
       overlay.environmentRotation.setFromRotationMatrix(camera.matrixWorldInverse)
       renderer.clearDepth()
       renderer.render(overlay, hands)
@@ -247,6 +277,8 @@ export async function createRenderer(canvas, quality) {
 
   }
   function shot(e, local) {
+    // The renderer only receives revealed shots. Distant sounds stay private.
+    openingShot ||= e.type === 'shot'
     effects.shot(e, local)
     if (local) state.kick = Math.min(.018, state.kick + GEAR[e.gun].kick * .42)
   }

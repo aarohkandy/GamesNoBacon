@@ -38,7 +38,12 @@ class AudioNodeStub {
   constructor() {
     for (const id of ['gain', 'frequency', 'playbackRate', 'pan', 'delayTime', 'threshold', 'ratio',
       'knee', 'attack', 'release']) {
-      this[id] = { value: 1, setTargetAtTime(value) { this.value = value } }
+      this[id] = {
+        value: 1,
+        setTargetAtTime(value) { this.value = value },
+        cancelScheduledValues() { this.cancelled = true },
+        setValueAtTime(value) { this.value = value }
+      }
     }
   }
   connect(node) { this.next = node; return node }
@@ -47,12 +52,17 @@ class AudioNodeStub {
 async function mixer(t) {
   const previous = globalThis.AudioContext
   const starts = []
+  let master
   globalThis.AudioContext = class {
     currentTime = 0
     state = 'running'
     sampleRate = 16000
     destination = new AudioNodeStub()
-    createGain() { return new AudioNodeStub() }
+    createGain() {
+      const gain = new AudioNodeStub()
+      master ??= gain
+      return gain
+    }
     createDynamicsCompressor() { return new AudioNodeStub() }
     createStereoPanner() { return new AudioNodeStub() }
     createBiquadFilter() { return new AudioNodeStub() }
@@ -75,9 +85,10 @@ async function mixer(t) {
     else delete globalThis.AudioContext
     await audio.dispose()
   })
+  audio.setVolume(.8)
   await audio.unlock()
   starts.length = 0
-  return { audio, starts }
+  return { audio, starts, master }
 }
 
 test('footsteps and landings have separate material cues, with an anonymous default', async t => {
@@ -122,4 +133,18 @@ test('site radio confirmations are brief and distinguish both site and intent', 
     assert.ok(starts[i].buffer.duration < 0.2)
     assert.ok(starts[i].playbackRate.value < starts[i + 1].playbackRate.value)
   }
+})
+
+test('returning the volume to zero silences the mixer and stops new cues', async t => {
+  const { audio, starts, master } = await mixer(t)
+  assert.equal(master.gain.value, .8)
+  audio.play('click')
+  assert.equal(starts.length, 1)
+  audio.setVolume(0)
+  assert.ok(master.gain.cancelled)
+  assert.equal(master.gain.value, 0)
+  await audio.unlock()
+  audio.play('fire')
+  audio.update({ phase: 'live', device: { remaining: 2 }, flash: 1, weatherTime: 20 }, .05)
+  assert.equal(starts.length, 1)
 })

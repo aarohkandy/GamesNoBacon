@@ -5,7 +5,7 @@ const gold = 0xffc75b, warm = 0xffd69b, white = 0xffffff, slate = 0x384b52
 
 // These details sit on the existing floor, facade or roof surfaces. All solid
 // cover and every walkable floor are still supplied by the shared level plan.
-export function dressStation(frame, loc, low) {
+export function dressStation(frame, loc, low, lights) {
   const world = frame(0,0)
   let seed = 407
   const rand = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
@@ -39,18 +39,22 @@ export function dressStation(frame, loc, low) {
   // Vary each bank's depth, top height and lip independently. The edge runs
   // down to an almost-flat plane well inside the player's collision radius.
   function windrow(f,width,scale) {
-    const n=Math.max(3,Math.ceil(width/(low?1.32:.74)))
+    const n=Math.max(4,Math.ceil(width/(low?1.18:.7)))
+    const phase=rand()*Math.PI*2
     let previous
     for (let i=0;i<=n;i++) {
       const u=(i/n-.5)*width
-      const size=(i===0 || i===n ? .08 : .64+rand()*.68)*scale
-      const h=.21*size, r=.56*size
-      // Start inside the footing and feather into the ground at both ends.
-      const row=[f.p(u,h,-.006),f.p(u,h*.87,r*.23),f.p(u,h*.34,r*.64),f.p(u,.002,r)]
+      const taper=Math.min(1,.28+Math.min(i,n-i)*.45)
+      const size=(.91+.21*Math.sin(u*2.7+phase)+.23*rand())*scale*taper
+      const h=Math.min(.334,(.23+.051*rand())*size)
+      const r=size*(.57+.19*rand())
+      // The snow curls against the wall before settling into the packed lane.
+      const row=[f.p(u,h*.86,-.014),f.p(u,h,r*.15),
+        f.p(u,h*.57,r*.46),f.p(u,h*.116,r*.77),f.p(u,-.012,r)]
       if (previous) {
-        f.quad('plaster',0xbacddd,previous[1],row[1],row[0],previous[0])
-        f.quad('plaster',0xdce9f4,previous[2],row[2],row[1],previous[1])
-        f.quad('plaster',0xe4edf5,previous[3],row[3],row[2],previous[2])
+        for (let k=1;k<row.length;k++) {
+          f.quad('plaster',0xf0f6fd,previous[k],row[k],row[k-1],previous[k-1])
+        }
       }
       previous=row
     }
@@ -73,8 +77,6 @@ export function dressStation(frame, loc, low) {
 
   // Rubber anti-slip mats at exposed waiting points and just outside the
   // gallery doors keep route breaks legible in the otherwise continuous snow.
-  traction(-2.48,24.1,3.25,1.62)
-  traction(4.5,-26.95,3.53,1.54,Math.PI)
   traction(-3.23,8.38,3.43,1.42)
   traction(4.46,8.38,3.42,1.42)
   traction(20.7,1.15,3.19,1.36)
@@ -82,43 +84,15 @@ export function dressStation(frame, loc, low) {
   traction(13.15,-10.5,3.25,1.31,-Math.PI/2)
   traction(-22.15,22.32,2.91,1.31)
 
-  function path(x0,z0,x1,z1,vehicle=false) {
-    const length=Math.hypot(x1-x0,z1-z0)
-    const theta=Math.atan2(x1-x0,z1-z0)
-    const f=frame((x0+x1)*.5,(z0+z1)*.5,Math.sin(theta),Math.cos(theta))
-    const count=Math.ceil(length/(vehicle?1.35:.64))
-    const size=length/count
-    for (let i=0;i<count;i++) {
-      const v=(i+.5-count*.5)*size
-      if (vehicle) {
-        f.top(0,.004,v,2.87,size+.012,white,'weather',loc.track)
-      } else {
-        const u=(i%2?-.116:.116)+Math.sin(i*.6)*.15 + .06*(rand()-.5)
-        if (rand()>.12) f.top(u,.007,v,.45,.42,white,'weather',loc.sole)
-      }
-      if (i%4===0 && !low) f.top((rand()-.5)*.55,.003,v,1.66+rand(),2.4+rand(),white,'weather',loc.scuff)
-    }
-  }
-  path(-24,27.13,19,27.13,true)
-  path(-26,-28.26,26,-28.26,true)
-  path(-31.88,23,-31.88,4.9,true)
-  path(31.42,17.6,31.42,-6.4,true)
-  path(-3.78,29.8,-2.93,8.5)
-  path(-8,28.85,-1.5,22.75)
-  path(.62,30,-8.65,22.23)
-  path(-10.2,27,-14,24)
-  path(4.11,-30.3,9.3,-22.48)
-  path(1.53,-29.8,-4.2,-21.5)
-  path(-20.2,-28,-13.4,-19.7)
-  path(-30,-23.7,-29,-5)
-  path(16.1,26.5,20.4,10.3)
-  path(27,2.34,20.2,1.5)
-  path(-24,23,-22,12.25)
-  path(-19.5,14,-19.33,-5.3)
-
   function fixture(f,u,y,width) {
     f.solid(u,y,.131,width,.17,.257,iron,'metal')
     f.solid(u,y-.048,.244,width-.14,.107,.119,warm,'glow')
+    const [x,h,z] = f.p(u,y-.097,.324)
+    if (boxes.some(b=>b.y>h && Math.abs(x-b.x)<b.w/2 && Math.abs(z-b.z)<b.d/2)) {
+      const alongX = Math.abs(f.p(u+1,y,.324)[0]-x)>.5
+      lights.push({x,y:h,z,w:alongX?width-.14:.12,d:alongX?.12:width-.14,radius:2.18})
+      return
+    }
     f.face(u,y-.224,.278,width*1.5,.93,white,'lightPool',loc.lamp)
     f.top(u,.026,.83,width*2.22,2.12,0x936345,'lightPool',loc.lamp)
   }
@@ -164,15 +138,14 @@ export function dressStation(frame, loc, low) {
   base.face(0,2.991,.062,2.08,.562,white,'graphics',loc.summit)
   for (const s of [-1,1]) base.solid(s*.744,2.61,0,.06,.34,.065,iron,'metal')
 
-  // Compact enamel route plates at the first fork read from standing height,
-  // before the overhead signs in the transfer hall can enter the field of view.
-  /** @type {Array<[number,number,number,number,string,number]>} */
+  // The transfer hall headers are visible from Base Camp. Only the north
+  // approach needs local directions, where the lodge hides the hall.
+  /** @type {Array<[number,number,number,string,number]>} */
   const plates=[
-    [-5.29,21,1,.716,'AL',1.17], [3.13,19.1,1,1.27,'BR',1.54],
-    [5.64,-24,-1,.673,'BL',1.22], [-10.52,-27,-1,1.18,'AR',1.45]
+    [5.64,-24,.673,'BL',1.22], [-10.52,-27,1.18,'AR',1.45]
   ]
-  for (const [x,z,side,y,key,width] of plates) {
-    const f=frame(x,z,0,side)
+  for (const [x,z,y,key,width] of plates) {
+    const f=frame(x,z,0,-1)
     const h=width*.435
     f.solid(0,y,.073,width+.063,h+.062,.117,iron,'metal')
     f.face(0,y,.134,width,h,0xe3dfcc,'graphics',loc[key])
