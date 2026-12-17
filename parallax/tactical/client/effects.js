@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boxes } from '../shared/arena.js'
 import { visible, eyeHeight } from '../shared/physics.js'
 import { createTrail, drawTrail } from './tag-trail.js'
+import { separateLabels } from './label-spacing.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const HOT = new THREE.Color(0xffeba4)
@@ -402,6 +403,7 @@ function createLabel(root) {
     if (name !== p.name) name = name.slice(0, -1) + '…'
     const left = Math.max(4, Math.round((320 - ctx.measureText(name).width - 109) / 2))
     const right = 320 - left
+    sprite.userData.ink = (right - left + 6) / 320
     ctx.fillStyle = '#08171de6'
     ctx.beginPath()
     ctx.roundRect(left, 3, right - left, 54, 8)
@@ -469,6 +471,7 @@ export function createEffects(scene) {
         const label = labels[i] ??= createLabel(transient)
         label.update(p, distance)
       }
+      separateLabels(labels, camera)
     },
     dispose() {
       root.removeFromParent()

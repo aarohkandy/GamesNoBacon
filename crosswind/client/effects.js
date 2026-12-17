@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { separateLabels } from './label-spacing.js'
 import { buildRelay } from './relay.js'
 import { mapId } from '../shared/arena.js'
 import { impactSurface, scatterImpact } from './impact.js'
@@ -349,6 +350,7 @@ function createLabel(root) {
     if (name !== p.name) name = name.slice(0, -1) + '…'
     const left = Math.max(4, Math.round((320 - ctx.measureText(name).width - inset - 109) / 2))
     const right = 320 - left
+    sprite.userData.ink = (right - left + 6) / 320
     ctx.fillStyle = '#08171de6'
     ctx.beginPath()
     ctx.roundRect(left, 3, right - left, 54, 8)
@@ -393,7 +395,7 @@ export function createEffects(scene) {
   let round
   return {
     shot: tags.shot,
-    update(game, view, dt) {
+    update(game, view, dt, camera = null) {
       if (game.round !== round) {
         if (round != null) tags.clear()
         round = game.round
@@ -410,6 +412,7 @@ export function createEffects(scene) {
         labels[used++].update(p, distance)
       }
       for (let i = used; i < labels.length; i++) labels[i].sprite.visible = false
+      separateLabels(labels, camera)
     },
     dispose() {
       root.removeFromParent()

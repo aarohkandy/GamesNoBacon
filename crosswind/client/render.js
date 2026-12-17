@@ -238,7 +238,7 @@ export async function createRenderer(canvas, quality) {
     } else {
       aimCamera(view, dt, look, game.time - view.lastShot)
       drawPlayers(game, view, dt)
-      effects.update(game, view, dt)
+      effects.update(game, view, dt, camera)
     }
     camera.updateMatrixWorld()
     const pos = camera.position
