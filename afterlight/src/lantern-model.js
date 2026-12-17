@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { vennScratches } from './venn-scratches.js';
 
 const TAU = 2 * Math.PI;
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -352,7 +353,7 @@ const LETTERS = {
   N: [[[0,0],[0,1],[1,0],[1,1]]],
 };
 
-function plate(shop, metal) {
+function plate(group, shop, metal) {
   const {add,wire,bead} = shop;
   const {black,bright,brass} = metal;
   const radius=.393, level=-1.071;
@@ -376,19 +377,12 @@ function plate(shop, metal) {
     bead(curved(sign*.211,0,.002),[.012,.012,.006],brass,[0,a,0]);
     wire([curved(sign*.211-.006,-.003,.008),curved(sign*.211+.006,.003,.008)],.0014,black,2);
   }
-  // Two shallow cuts beneath the name, one steady and one hesitant.
-  for (const path of [
-    [[-.058,-.041],[-.044,-.035],[-.032,-.036],[-.017,-.029]],
-    [[.007,-.041],[.016,-.034],[.031,-.038],[.049,-.031],[.058,-.034]],
-  ]) {
-    wire(path.map(([x,y])=>curved(x,y,.0006)),.0012,black,12);
-    wire(path.map(([x,y])=>curved(x,y-.0017,.0005)),.00065,bright,12);
-  }
+  group.add(vennScratches((x,y,z) => curved(x,y-.029,z)));
   // The engraved name is real geometry and remains legible at close range.
   for (const [i,letter] of [...'ODA VENN'].entries()) {
     if (letter === ' ') continue;
     for(const path of LETTERS[letter]) {
-      const points = path.map(([x,y]) => curved((i-3.5)*.046+(x-.5)*.03,(y-.5)*.05,.0009));
+      const points = path.map(([x,y]) => curved((i-3.5)*.046+(x-.5)*.03,.01+(y-.5)*.046,.0009));
       for(let j=1;j<points.length;j++) wire([points[j-1],points[j]],.00265,black,2);
     }
   }
@@ -740,7 +734,7 @@ export function createLantern({ quality = 'high' } = {}) {
   };
   const body = fabricator(group,high);
   reservoir(body,metal);
-  plate(body,metal);
+  plate(group,body,metal);
   crown(body,metal,high);
   cage(body,metal);
   const seal = sealAssembly(group,body,metal,high);

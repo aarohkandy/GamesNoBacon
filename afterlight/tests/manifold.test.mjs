@@ -133,6 +133,10 @@ test('assembled valves meet the floor, align with hall pipes, and expose dial, n
       assert.ok(dial[0].material.transparent,'dial needs a physical glass lens');
       assert.equal(dial.find(obj=>!obj.material.transparent),unit.gauge);
       assert.equal(hits(.479)[0],unit.name);
+      const marks=unit.assembly.getObjectByName('Venn scratches');
+      if(index===2){
+        assert.ok(marks && hits(1.528,-.027).at(0)===marks,'scratches should sit on the old tide bezel');
+      }else assert.equal(marks,undefined);
     }
     let disposals=0;
     for(const g of unique)g.addEventListener('dispose',()=>disposals++);

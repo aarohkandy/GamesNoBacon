@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { metalMap, wheelFinish } from './wheel-finish.js';
+import { vennScratches } from '../venn-scratches.js';
 import { icon } from '../ui.js';
 
 const { sin, cos, PI } = Math;
@@ -453,6 +454,15 @@ function instrument(m, index, high) {
   gauge.name=line.id+' gauge';
   gauge.position.set(0,1.754,.047);
   assembly.add(gauge);
+  if(line.id==='wheel'){
+    // Oda took this brass bezel back to work. The children signed it
+    // just below the place where she drew the tide wheel in pencil.
+    assembly.add(vennScratches((x,y,z)=>{
+      const a=(x+.16*y)/.231, r=.231-y;
+      // Half a millimetre of clearance across the faceted Low bezel.
+      return [r*sin(a),1.754-r*cos(a),.0935+Math.sqrt(.017**2-y*y)+z];
+    }));
+  }
   const name=new T.Mesh(new T.PlaneGeometry(.798,.158),new T.MeshStandardMaterial({
     name:'Stove enamel label',map:nameArt(line,index),color:0xffefce,roughness:.49,emissive:0xffdb9f,emissiveIntensity:.33,
   }));
