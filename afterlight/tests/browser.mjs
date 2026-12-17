@@ -76,8 +76,16 @@ async function journey(page) {
 
   // Begin with the keyboard, then search the satchel before taking the ledger.
   await scene(page, 'returns');
+  await page.locator('.walk-world.ready').waitFor();
   await capture(page, '02-opening');
+  await page.keyboard.down('w');
+  try {
+    await page.waitForFunction(() => Number(document.querySelector('[data-position]')?.dataset.position.split(',')[1])<5.5);
+  } finally {
+    await page.keyboard.up('w');
+  }
   await page.keyboard.press('Space');
+  await page.locator('#screen[data-scene=returns][data-line="1"]').waitFor();
   await capture(page, '03-crossing');
   await page.keyboard.press('n');
   await capture(page, '03-notes');
@@ -204,8 +212,10 @@ async function journey(page) {
   await page.keyboard.press('Escape');
   await page.locator('#overlay').waitFor({ state: 'hidden' });
 
+  await page.locator('.walk-world.ready').waitFor();
   await capture(page, '12-pump');
   await page.keyboard.press('Space');
+  await page.locator('#screen[data-scene=pump-entry][data-line="1"]').waitFor();
   await page.keyboard.press('Space');
   await expectText(page.locator('#screen .spoken'), /\bLen\b|iron stairs/i, 'the duty tags did not reach the pump gate');
   await capture(page, '12-duty-gate');

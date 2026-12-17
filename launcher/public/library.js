@@ -51,8 +51,8 @@ const games = [
     description: 'The breakwater will fail at 2:13. Carry your mother’s last memory through a sinking city and decide who makes it out.',
     guide: {
       Story: [
-        ['Follow Mara', 'Click or press [Space] to advance. Use the number keys to choose a response. Some choices have a time limit.'],
-        ['Set your pace', 'Press [A] for autoplay during dialogue, [N] for field notes or [Esc] to pause. Progress saves in this browser.'],
+        ['Walk the ferry', 'Move with [WASD] and drag to look around. Press [E] or [Space] to approach the next stop and continue.'],
+        ['Make a choice', 'Use the number keys to answer. Some choices are timed. Press [P] for auto-play, [N] for notes or [Esc] to pause.'],
         ['Explore 81 endings', 'Press [C] for the story chart. Replaying a scene replaces your autosave and keeps the paths and endings you’ve discovered.'],
       ],
       Exploration: [

@@ -1,6 +1,7 @@
 import { mergeProgress } from './story/merge.js';
 import { upgradeProgress, completedSummary } from './story/progress.js';
 import { enterWorld, isWorld } from './worlds.js';
+import { createJourney } from './walk/journey.js';
 import { nodes, chapters, summaries } from './story/index.js';
 import { Game } from './engine.js';
 import { loadGame, saveGame, clearGame } from './storage.js';
@@ -40,6 +41,12 @@ const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
 const atChoices = () => game.line === game.node.lines.length && !game.ended;
 const isLinear = () => game.choices.length === 1 && !game.node.interaction && !game.node.seconds;
+const journey = createJourney({stage,surface,screen,advance,fallback(error) {
+  console.warn('Afterlight walking fallback',error);
+  const {node,line} = game;
+  changeScene(view==='satchel' ? 'light' : artFor(node.lines[Math.min(line,node.lines.length-1)]),node.mood,true);
+  weather.setPaused(suspended());
+}});
 
 function warn(message, error = null) {
   if (error) console.error(error);
@@ -206,7 +213,7 @@ function header() {
       <span class="eyebrow">${chapters[node.chapter]}</span><span class="place">${place} <b>·</b> <time>${node.time}</time></span>
     </div></div>
     <div class="tools">
-    ${!condensed && view === 'line' ? tool('auto',auto ? 'pause' : 'play',auto ? 'Stop automatic dialogue (A)' : 'Play dialogue automatically (A)') : ''}
+    ${!condensed && view === 'line' ? tool('auto',auto ? 'pause' : 'play',auto ? 'Stop automatic dialogue (P)' : 'Play dialogue automatically (P)') : ''}
     ${speaker}
     ${voiced && view === 'line' ? tool('voices',prefs.voices ? 'voice' : 'silent',prefs.voices ? 'Mute dialogue (V)' : 'Enable dialogue (V)') : ''}
     ${tool('notes','notes','Field notes (N)')}
@@ -218,6 +225,7 @@ function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
 }
 function menu() {
+  journey.reset();
   clearView();
   auto = false;
   screenMode('title');
@@ -241,6 +249,7 @@ function menu() {
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
 }
 function startNew() {
+  journey.reset();
   if (invalidSave) {
     try { clearGame(); } catch (error) { warn('This device is blocking local saves.',error); }
   }
@@ -266,6 +275,7 @@ function take(choiceId) {
 }
 function advance() {
   if (suspended() || view !== 'line') return;
+  if (journey.approach()) return;
   const previousChapter = game.node.chapter;
   const firstEnding = game.node.ending && game.line + 1 === game.node.lines.length &&
     !game.endings.includes(game.node.id);
@@ -299,7 +309,7 @@ function scheduleAuto() {
 function dialogue() {
   const {node,line} = game;
   const [speaker] = node.lines[line];
-  let label = node.id === 'returns' && line === 0 ? 'Click or press Space' : 'Continue';
+  let label = 'Continue';
   if (line === node.lines.length - 1) {
     if (node.ending) label = 'View ending';
     else if (isLinear()) label = game.choices[0].label;
@@ -380,15 +390,30 @@ function render(cut = false,firstEnding = false) {
   screen.dataset.line = String(line);
   screenMode(game.ended ? 'end' : atChoices() ? node.interaction || 'choices' : 'line');
   header();
-  changeScene(art,node.mood, Boolean(node.interaction && atChoices()));
+  const dedicated = view==='end' || isWorld(view);
+  if (dedicated) {
+    journey.clear();
+    changeScene(art,node.mood,Boolean(node.interaction && atChoices()));
+  } else if (music!==node.mood) {
+    music=node.mood;
+    sound.scene(music);
+  }
+  function stageStory() {
+    const words = node.lines[line];
+    if (!journey.show({node,line,view,state:game.state,quality:prefs.quality,motion:prefs.motion,
+      speaker:words?.[0],duration:words ? Math.max(1.6,textFor(words).length*.058) : 0})) {
+      changeScene(art,node.mood);
+    }
+    journey.setPaused(suspended());
+    weather.setPaused(suspended() || journey.active);
+  }
   if (cut && node.cue && !line) sound.cue(node.cue);
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
     readLine();
     dialogue();
-    const next = line + 1 < node.lines.length ? artFor(node.lines[line+1]) : node.epilogue;
-    if (next && next !== art) { const preload = new Image(); preload.src = artURL(next); }
+    stageStory();
     return;
   }
   const seconds = prefs.timers === 'off' ? 0 : (node.seconds || 0) * (prefs.timers === 'long' ? 2 : 1);
@@ -416,10 +441,11 @@ function render(cut = false,firstEnding = false) {
   else if (view === 'tuner') interaction = mountTuner(screen,opts);
   else if (view === 'bell') interaction = mountBell(screen,opts);
   else if (view === 'satchel') interaction = mountSatchel(screen,{
-    ...opts, onInspect:shot => changeScene(shot,node.mood),
+    ...opts, onInspect:shot => journey.active ? journey.inspect(shot) : changeScene(shot,node.mood),
   });
   else if (view === 'stations') interaction = mountSwitchboard(screen,opts);
   else decision(art);
+  if (!dedicated) stageStory();
   if (seconds && view !== 'tuner') startClock(seconds);
   syncPause();
 }
@@ -454,7 +480,8 @@ function syncPause() {
   if (document.hidden) audio.stopReplay();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
-  weather.setPaused(paused || isWorld(view));
+  journey.setPaused(paused);
+  weather.setPaused(paused || isWorld(view) || journey.active);
   sound.setPaused(document.hidden);
   cancelAnimationFrame(frame);
   if (clock && !paused) {
@@ -483,6 +510,7 @@ function replay(id) {
   const question = node.chapter === 7 && !game.endings.includes(id)
     ? 'Revisit this unfinished ending?' : 'Revisit “' + node.title + '”?';
   confirmAction(question, 'This replaces your current autosave with the start of this scene. All discovered paths and endings stay on your chart.', 'Revisit scene', () => {
+    journey.reset();
     game.replay(id);
     save();
     auto = false;
@@ -596,7 +624,7 @@ function toggleAuto() {
   if (next) {
     if (auto) { reminder = next.innerHTML; next.innerHTML = 'Auto ' + icon('play'); }
     else if (reminder) next.innerHTML = reminder;
-    else dialogue();
+    else next.innerHTML = 'Continue ' + icon('chevron');
   }
 }
 function command(id) {
@@ -704,7 +732,7 @@ window.addEventListener('keydown',event => {
   }
   if (interaction) { interaction.key?.(event); return; }
   if (key === 'v' && view === 'line') { command('voices'); return; }
-  if (key === 'a' && view === 'line') { toggleAuto(); return; }
+  if ((key === 'p' || (key === 'a' && !journey.active)) && view === 'line') { toggleAuto(); return; }
   if (view === 'choices' && /^[1-9]$/.test(key)) {
     const action = game.choices.filter(c => !c.timeout)[Number(key)-1];
     if (action) take(action.id);
@@ -712,7 +740,7 @@ window.addEventListener('keydown',event => {
   }
   if (key.startsWith('arrow') && view !== 'line') { navigateButtons(event); return; }
   if (target.closest('button,input') && !target.closest('.dialogue')) return;
-  if (['enter',' ','arrowright'].includes(key)) {
+  if (['enter',' ','arrowright'].includes(key) && !(journey.active && key==='arrowright')) {
     if (view === 'line') { event.preventDefault(); advance(); }
     else if (view === 'title') { event.preventDefault(); command(hasStory ? 'resume' : 'new'); }
     else if (view === 'end') { event.preventDefault(); command('chart'); }

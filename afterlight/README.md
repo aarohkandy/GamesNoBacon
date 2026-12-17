@@ -14,15 +14,18 @@ npm start
 
 Open [Afterlight on this Mac](http://127.0.0.1:4782/). Keep the terminal open while playing. The server binds only to IPv4 loopback. Close it with Control-C. The production copy is rebuilt from local files at start. All game assets, fonts, music, effects and the Three.js runtime ship locally. No package installation or network connection is needed to play with Node already installed.
 
-Use a current desktop browser with WebGL 2. High renders real-time reflections and the greatest scene detail. Low limits the render budget. Minimal also removes atmospheric overlays. Graphics changes apply as you enter a scene. Reduced motion, larger subtitles and double or unlimited decision time are in Settings. If WebGL fails, the regular choice view still lets the story continue.
+Use a current desktop browser with WebGL 2. High renders real-time reflections and the greatest scene detail. Low limits the render budget. Minimal also removes atmospheric overlays. Graphics changes apply as you enter a scene. Reduced motion, larger subtitles and double or unlimited decision time are in Settings. If WebGL is unavailable, illustrated scenes and the regular choice controls let you finish the story.
 
 ## Find your way
 
 | Action | Controls |
 | --- | --- |
-| Advance a line | Click, Space, Enter or Right Arrow |
+| Walk and look | WASD to move, drag to look. Up and Down move, Left and Right turn. |
+| Walk on touchscreens | Tap the floor, or drag on the left to move and the right to look |
+| Approach and interact | E, Space, Enter, the destination marker or the subtitle |
+| Leave a cinematic shot | Move or drag to look around |
 | Choose a response | Click or press its number |
-| Auto-advance dialogue until a decision | A |
+| Auto-walk and advance dialogue until a decision | P |
 | Pause, back or close | Escape |
 | Field notes and transcript | N |
 | Story chart | C |
@@ -43,7 +46,7 @@ The autosave follows each line and committed decision in this browser profile. I
 
 The story is an acyclic graph with immutable relationship and event state. Each save records decisions, witnessed routes and completed ending paths. The engine replays them against the authored rules when loading. Ending names stay hidden until all their lines have been read. The 81 terminal scenes comprise 27 endings per route. Alternative lines within an ending never increase this count.
 
-The visual production combines original photographic-style stills and authored weather, practical lighting, responsive sound and seven interactive WebGL sets. The people in the close-ups are illustrated with original ImageGen film stills. They do not use facial animation. The [speech production notes](scripts/voice-sources.md) identify the synthetic cast, licenses and optional build tools.
+Explore the Quince, the quays, the service halls, the vault, the pump room and the signal tower on foot. Dialogue uses in-engine shots of the cast. Move freely during a line, or use the approach control to walk to the next encounter. Seven dedicated WebGL activities bring instruments and clues into reach. Original illustrated stills remain on the title, in the archive, in ending summaries and as a fallback. The [speech production notes](scripts/voice-sources.md) identify the synthetic cast, licenses and optional build tools.
 
 ## Development and verification
 

@@ -52,13 +52,14 @@ try {
   await page.locator('#confirm button[value=ok]').click();
   await scene('returns');
   await page.keyboard.press('Space');
+  await page.locator('#screen[data-scene=returns][data-line="1"]').waitFor();
   const voiced = await page.locator('[data-do=voices]').count();
   if (voiced) {
     await page.keyboard.press('v');
     await page.keyboard.press('v');
   }
-  await page.keyboard.press('a');
-  await page.keyboard.press('a');
+  await page.keyboard.press('p');
+  await page.keyboard.press('p');
   await assertSilent(page);
   await page.getByRole('button',{name:'Enable sound',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.testContexts.length),1);
@@ -192,7 +193,10 @@ try {
   for (const [tab, choice] of [[first,'palm'], [second,'mark']]) {
     await tab.locator('[data-choice="'+choice+'"]').click();
     const ending = nodes.find(node=>node.id==='pump-'+choice);
-    for (let i=0; i<ending.lines.length; i++) await tab.keyboard.press('Space');
+    for (let i=0; i<ending.lines.length; i++) {
+      await tab.locator('#screen[data-scene="'+ending.id+'"][data-line="'+i+'"]').waitFor();
+      await tab.keyboard.press('Space');
+    }
     await tab.locator('.finale h1').filter({hasText:ending.title}).waitFor();
   }
   await first.reload();
@@ -238,6 +242,7 @@ try {
   await fresh.locator('[data-do=new]').click();
   await fresh.locator('#notice').filter({hasText:'Autosave unavailable'}).waitFor();
   await fresh.locator('#screen .dialogue').click();
+  await fresh.locator('#screen[data-scene=returns][data-line="1"]').waitFor();
   await fresh.locator('#screen .dialogue').click();
   const line = fresh.locator('#screen[data-scene="returns"][data-line="2"] .spoken');
   const words = await line.textContent();
