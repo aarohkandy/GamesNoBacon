@@ -1,7 +1,7 @@
 // Crosswind's server-side players only know their own squad, the uplink state,
 // and contacts acquired through sight, sound, or a delayed teammate report.
 import { bounds, nav, sites, spawns, tramShift } from './arena.js'
-import { clearPath, visible } from './physics.js'
+import { clearPath, eyeHeight, visible } from './physics.js'
 import { GEAR } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
@@ -32,7 +32,8 @@ const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const trackState = () => tramShift === 0 ? 0 : tramShift < TRAM_DISTANCE ? 1 : 2
 const free = (a, b, r = .45) => clearPath(a.x, a.z, b.x, b.z, r, trackState() === 1)
-const eye = p => (p.y || 0) + (p.crouch ? 1.02 : 1.55)
+const eye = p => (p.y || 0) + eyeHeight(p)
+const reloading = p => p.reload > 0 || (!p.ammo && p.reserve > 0)
 const point = ({ x, z }) => ({ x, z })
 
 // Cache each map's graph. Blackwater has just three layouts. While the tram
@@ -215,7 +216,7 @@ function perceive(game, p, b, radio, skill) {
     const height = visible(p.x, p.z, foe.x, foe.z, sourceY, chest) ? chest : top
     const elapsed = recent ? Math.max(.04, now - previous.time) : 1
     const record = {
-      ...point(foe), height, time: now, id: foe.id,
+      ...point(foe), height, eyeY: top, time: now, id: foe.id,
       ready: recent ? previous.ready : now + skill.reaction * (.87 + .28 * b.random()),
       vx: recent ? clamp((foe.x - previous.x) / elapsed, -6, 6) : 0,
       vz: recent ? clamp((foe.z - previous.z) / elapsed, -6, 6) : 0,
@@ -282,10 +283,15 @@ function watchPosition(device, preferred, previous, posts) {
 }
 
 function findCover(p, target) {
+  // Test against the eye position sampled at contact. A chest-height ray
+  // can be blocked while a standing opponent still sees our helmet.
+  const height = eyeHeight({ crouch: reloading(p) })
+  const sheltered = n => !visible(n.x, n.z, target.x, target.z, (n.y || 0) + height, target.eyeY)
+  if (sheltered(p)) return point(p)
   let best = null, limit = 8
   for (const n of navigation().nodes) {
     const d = dist(p, n)
-    if (d < limit && free(p, n, .37) && !visible(n.x, n.z, target.x, target.z, 1.25, target.height)) {
+    if (d < limit && free(p, n, .37) && sheltered(n)) {
       best = n
       limit = d
     }
@@ -335,6 +341,8 @@ function deadlineTarget(game, p, called) {
 function decide(game, p, b, radio, skill, elapsed) {
   const now = game.time
   b.think = now + skill.decision * (.78 + .48 * b.random())
+  // Losing sight after ducking is expected. Finish this reload in shelter.
+  if (b.retreat && p.reload > 0 && !b.focus && dist(p, b.retreat) < .6) return b.retreat
   b.retreat = null
   if (b.focus && (p.reload > 0 || !p.ammo || p.hp < 30) && b.random() < .45 + skill.accuracy * .55) {
     b.retreat = findCover(p, b.focus)
@@ -566,6 +574,8 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
     }
     u.crouch = d > 8 && b.stand && skill.accuracy > .3 && !p.reload
     u.walk = d > 11 && !p.reload
+  } else if (!waypoint && b.retreat) {
+    u.crouch = reloading(p)
   } else if (!waypoint && p.team === 'b' && skill.accuracy > .4) {
     u.crouch = b.crouchBias > .5
   }
