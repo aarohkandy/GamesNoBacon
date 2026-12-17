@@ -1,17 +1,17 @@
 const games = [
   {
-    id: 'parallax', title: 'Parallax', genre: 'Motion control', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Aim with your hands or a mouse. Fight for the uplink aboard Aphelion or in the streets of Rain District.',
+    id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · Solo or LAN', lan: true,
+    description: 'Someone is using Captain Vale’s voice to turn rescuers away. Fight for the uplink with a mouse or your hands.',
     guide: {
+      '5v5': [
+        ['Gear and aim', 'Press [B] to buy. Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
+        ['Win five rounds', 'Stand still and hold [E]. Ember links at A or B for three seconds. Tide needs four seconds at the device to disconnect it.'],
+        ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. In Rain District, open the Relay passage and refill your reserves.'],
+      ],
       Camera: [
         ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],
         ['Walk and tag', 'Raise your left hand to walk, higher to run, lower to stop. Steer with your right hand. Open it, then pinch to tag.'],
-        ['Enter the match', 'Hold your left hand on your right shoulder. Press [T] to steer by leaning, [H] for hints, [V] to mirror or [L] to recalibrate.'],
-      ],
-      '5v5': [
-        ['Left hand to right shoulder', 'Hold for 1.2 seconds during the buy phase to accept the kit. At a site, hold the same pose to link or disconnect.'],
-        ['Win five rounds', 'Ember links at A or B for three seconds and protects the upload. Tide holds the device for four seconds to disconnect it.'],
-        ['Keyboard and mouse', 'Move with [WASD], click to tag and right-click to focus. Press [B] to buy and [R] to reload. Hold [E] to link or disconnect.'],
+        ['Enter the match', 'Lower your left hand in view, then hold it on your right shoulder. Repeat to buy a kit or use a console. Press [T] to steer by leaning or [L] to recalibrate.'],
       ],
       LAN: [
         ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],
@@ -26,12 +26,12 @@ const games = [
     },
   },
   {
-    id: 'crosswind', title: 'Crosswind', genre: 'Tactical sport', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Send Tram 17 across Blackwater to change the fight. Pick one of three arenas and ten levels of bots.',
+    id: 'crosswind', title: 'Crosswind', genre: 'Tactical shooter', players: '5v5 · Solo or LAN', lan: true,
+    description: 'Someone crossed the last tram off the timetable. Take control of Blackwater, Frostline or Cape Solis and decide who gets out.',
     guide: {
       Basics: [
         ['First purchase', 'Choose an arena, team and bot level. Press [Q] for the suggested kit or [B] to shop. Vector and full armor cost 2,950 of your 3,200 credits.'],
-        ['Move and tag', 'Click the arena to capture the mouse. Move with [WASD], click to tag, right-click to focus and press [R] to reload.'],
+        ['Move and tag', 'Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
         ['Win five rounds', 'Stand still and hold [E]. Ember needs three seconds at A or B to link. Tide needs four seconds at the device to disconnect it.'],
       ],
       Teamwork: [
@@ -51,7 +51,7 @@ const games = [
     description: 'The breakwater will fail at 2:13. Carry your mother’s last memory through a sinking city and decide who makes it out.',
     guide: {
       Story: [
-        ['Walk the ferry', 'Move with [WASD] and drag to look around. Press [E] or [Space] to approach the next stop and continue.'],
+        ['Walk the ferry', 'Walk toward Sil with [WASD] and drag to look. Press [E] or [Space] to approach the mailbag. Move during a conversation to look around again.'],
         ['Make a choice', 'Use the number keys to answer. Some choices are timed. Press [P] for auto-play, [N] for notes or [Esc] to pause.'],
         ['Explore 81 endings', 'Press [C] for the story chart. Replaying a scene replaces your autosave and keeps the paths and endings you’ve discovered.'],
       ],
@@ -188,11 +188,11 @@ function select(game, animate = true) {
   }
   updateView()
 }
-function step(direction) {
+function step(direction, keyboard = false) {
   const index = (games.indexOf(selected) + direction + games.length) % games.length
   select(games[index])
-  // Enter after arrow navigation should launch the game, even after muting.
-  if (tiles.includes(document.activeElement) || document.activeElement === $('#audio')) {
+  // Arrow keys move focus off the last control, including a dismissed guide.
+  if (keyboard) {
     tiles[index].focus({ preventScroll: true })
   }
 }
@@ -201,7 +201,7 @@ $('#next-game').onclick = () => step(1)
 document.addEventListener('keydown', event => {
   if (modal.open || guide.open || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-    step(event.key === 'ArrowRight' ? 1 : -1)
+    step(event.key === 'ArrowRight' ? 1 : -1, true)
   } else if (event.key === 'Enter') {
     const tile = tiles.indexOf(document.activeElement)
     if (tile >= 0 && selected !== games[tile]) return

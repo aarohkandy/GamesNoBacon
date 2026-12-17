@@ -83,3 +83,25 @@ test('library sounds require explicit opt-in on every visit', async ({ page, bas
   expect(await counts()).toEqual([0, 0]);
   expect(errors).toEqual([]);
 });
+
+test('arrow selection followed by Enter launches the chosen game after closing the guide', async ({ page, baseURL }) => {
+  if (process.env.QA_STUB === '1') await serveLibrary(page, baseURL);
+  const launches = [];
+  await page.route('**/api/*/start', route => {
+    launches.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 409, json: { error: 'Launch captured' } });
+  });
+  await page.goto('/');
+  await page.locator('#learn').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('body')).toHaveAttribute('data-game', 'parallax');
+  await page.keyboard.press('Escape');
+  for (const game of ['crosswind', 'afterlight', 'parallax']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('body')).toHaveAttribute('data-game', game);
+    await expect(page.locator('.tile[aria-pressed="true"]')).toBeFocused({ timeout: 2000 });
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#report')).toHaveText('Launch captured');
+  }
+  expect(launches).toEqual(['/api/crosswind/start', '/api/afterlight/start', '/api/parallax/start']);
+});
