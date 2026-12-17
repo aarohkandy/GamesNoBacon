@@ -1,34 +1,14 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
+import { fieldHarness, fieldHelmet, kits, rainKits, sleeveMark } from './crew-apparel.js';
+import { streetHeight } from './rainstreet-height.js';
 
 // The bind pose for every joint is identity. Vertices are authored in joint
 // space, so the whole athlete can share a single draw call and shadow pass.
-const kits = {
-  a: {
-    shell: 0xe45b22, highlight: 0xff893f, shade: 0x9c381c, panel: 0x522d26,
-    pants: 0x373943, patch: 0xffdc87, glass: 0x713222, tint: 0xf79539, rim: 0xffcb60,
-  },
-  b: {
-    shell: 0x127397, highlight: 0x28aac0, shade: 0x194762, panel: 0x163853,
-    pants: 0x202d42, patch: 0x7bf7e0, glass: 0x0a394e, tint: 0x18abc9, rim: 0x6eead8,
-  },
-};
 const ink = 0x111b27, rubber = 0x202933, textile = 0x303c49, piping = 0x556777;
-const aluminum = 0x9daeb5, white = 0xf3edd8;
+const aluminum = 0x9daeb5;
 const sides = [-1, 1];
 const geometryCache = new Map();
-// Keep the team cues in the yoke, helmet band and radio ID. Rain shells
-// use a darker coated fabric so their seams stay readable in blue light.
-const rainKits = {
-  a: {
-    shell: 0xb85432, highlight: 0xdc6939, shade: 0x65403b, panel: 0x343338,
-    pants: 0x29303a, patch: 0xf9bf71, glass: 0x40251e, tint: 0xf19c4e, rim: 0xfbd195,
-  },
-  b: {
-    shell: 0x23637c, highlight: 0x3896ac, shade: 0x284659, panel: 0x1c303d,
-    pants: 0x252f40, patch: 0x8ddfd6, glass: 0x0e293d, tint: 0x52b6d2, rim: 0xacfff6,
-  },
-};
 
 function repeatMap(data, width, height, channel = 0) {
   const map = new THREE.DataTexture(data, width, height);
@@ -62,9 +42,12 @@ function kitMaterial(wet) {
       const i = x + y * n;
       const thread = ((x + y) & 3) === 0 ? 1 : 0;
       const grain = random();
-      const value = 251 - thread * 12 - grain * 14 - (x % 16 === 0 || y % 16 === 0 ? 9 : 0);
+      const crease = Math.max(0, Math.cos((x + 3 * y) * Math.PI / 24 + 1.2 * Math.sin(x * Math.PI / 16))) ** 6;
+      const scuff = Math.sin((x + y) * Math.PI / 16) * Math.sin(y * Math.PI / 24);
+      const value = Math.min(255, 255 - thread * 24 - grain * 31
+        - (x % 24 === 0 || y % 24 === 0 ? 27 : 0) - crease * 34 + scuff * 22);
       weave.set([value, value, value, 255], i * 4);
-      relief[i] = (thread * 0.09 + grain * 0.07) * (wet ? 0.6 : 1);
+      relief[i] = (thread * 0.16 + grain * 0.12 + crease * 0.22) * (wet ? 0.6 : 1);
       const water = Math.sin((x + y) * Math.PI / 12) * Math.cos(y * Math.PI / 16)
         + Math.sin((x - y) * Math.PI / 24) * 0.74 + Math.cos(x * Math.PI / 8) * 0.44;
       for (let f = 0; f < 4; f++) {
@@ -104,7 +87,7 @@ function kitMaterial(wet) {
     envMapIntensity: wet ? 1.14 : 0.83,
   });
   material.name = wet ? 'Rain shell' : 'Ripstop';
-  material.normalScale.setScalar(wet ? 0.53 : 0.23);
+  material.normalScale.setScalar(wet ? 0.6 : 0.38);
   return material;
 }
 const cloth = kitMaterial(false);
@@ -147,24 +130,30 @@ function buildKit(team, rig) {
   const weather = new Map(Object.keys(kit).map(key => [kit[key], rainKits[team][key]]));
   const unitBox = new THREE.BoxGeometry();
   const point = new THREE.Vector3(), tilt = new THREE.Euler();
-  let finish = 0;
+  let finish = 0, fabric = false;
 
   function surface(bone, color) {
+    fabric = color === kit.yoke || color === kit.panel || color === kit.jacket
+      || color === kit.pants || color === kit.webbing || (team === 'a' && color === kit.helmet);
     paint.setHex(color);
-    const dome = bone === head && color === kit.shell;
-    wetPaint.setHex(dome ? 0x38434f : (weather.get(color) ?? color));
+    wetPaint.setHex(weather.get(color) ?? color);
+    // Keep reflective tape responsive to street and sky light in rain.
+    if (color === kit.patch) wetPaint.multiplyScalar(1.75);
     if (color === kit.glass || color === kit.tint || color === kit.rim || color === aluminum) finish = 3;
-    else if (bone === head && color !== rubber && color !== ink) finish = 2;
+    else if (bone === head && (color === kit.shell || (color === kit.helmet && team === 'b'))) finish = 2;
     else if (color === rubber || color === ink || color === piping) finish = 1;
     else finish = 0;
   }
 
   function vertex(bone, v, shade, u, t) {
-    // The helmet sits above a narrow gaiter. Its visor still covers the
-    // simulation's eye pivot while leaving the neck visible in silhouette.
+    // Helmet and glasses share the same pivot as the simulation eye.
     if (bone === head) positions.push(v.x * 0.763, v.y * 0.814 + 0.029, v.z * 0.819);
     else positions.push(v.x, v.y, v.z);
-    colors.push(paint.r * shade, paint.g * shade, paint.b * shade);
+    // Localized fading stays locked to the cloth through every pose.
+    const rub = fabric ? Math.sin(v.x * 76 + v.y * 45 + v.z * 16) * Math.cos(v.z * 43 - v.x * 25) : 0;
+    const bleach = 0.06 * Math.max(0, rub) ** 3;
+    shade *= 1 + 0.23 * rub;
+    colors.push(paint.r * shade + 0.4 * bleach, paint.g * shade + 0.33 * bleach, paint.b * shade + 0.23 * bleach);
     // Mud dries first at exposed ridges on the shins and sole edges.
     const boot = bone.name.startsWith('Shoe');
     const shin = bone.name.startsWith('Shin');
@@ -180,7 +169,8 @@ function buildKit(team, rig) {
       : bone === pack ? THREE.MathUtils.smoothstep(v.y, 0.217, 0.477) : 0;
     indices.push(bone.userData.paletteIndex, bone === pack ? torso.userData.paletteIndex : 0, 0, 0);
     weights.push(1 - blend, blend, 0, 0);
-    uv.push(u * 7.5, t * 7.5);
+    const repeat = fabric ? 4 : 7.5;
+    uv.push(u * repeat, t * repeat);
     const strip = Math.max(0.035, Math.min(0.965, (u + 0.46) * 0.493));
     finishUV.push((finish + strip) * 0.25, t * 2.21);
     return positions.length / 3 - 1;
@@ -206,17 +196,19 @@ function buildKit(team, rig) {
   // side vertices let light roll across a sleeve or helmet. The separate cap
   // vertices preserve the hard edge on the bottom of a cuff or boot.
   function loft(bone, color, rows, count = 10, exponent = 0.88, open = false) {
-    surface(bone, color);
     const curve = a => Math.sign(a) * Math.pow(Math.abs(a), exponent);
     const first = positions.length / 3;
     const width = Math.max(...rows.map(row => row[1])) * Math.PI;
     const caps = [[], []];
     for (let r = 0; r < rows.length; r++) {
-      const [y, w, d, x = 0, z = 0, crease = 0, shade = 1] = rows[r];
+      const [y, w, d, x = 0, z = 0, crease = 0, shade = 1, bias = 0, trim = color] = rows[r];
+      // Bind raised seams to the same vertices as the sleeve beneath them.
+      surface(bone, trim);
       for (let i = 0; i < count; i++) {
         const a = (i + 0.5) * Math.PI * 2 / count;
         const fold = crease * (0.57 * Math.sin(a * 2 + r * 0.7) + 0.43 * Math.cos(a * 3 - r));
-        point.set(x + curve(Math.sin(a)) * (w / 2 + fold), y + 0.67 * fold, z - curve(Math.cos(a)) * (d / 2 + fold));
+        const seam = y + 0.67 * fold + bias * Math.sin(a);
+        point.set(x + curve(Math.sin(a)) * (w / 2 + fold), seam, z - curve(Math.cos(a)) * (d / 2 + fold));
         const edge = r === 0 ? 0.82 : (r === rows.length - 1 ? 0.94 : 1);
         vertex(bone, point, shade * edge * (1 + 3 * fold), i / count * width, y);
         if (!open && (r === 0 || r === rows.length - 1)) caps[r === 0 ? 0 : 1].push(point.clone());
@@ -226,6 +218,9 @@ function buildKit(team, rig) {
         faces.push(a0, a0 + count, b0 + count, a0, b0 + count, b0);
       }
     }
+    // Open seams have no cap vertices. A fan here would index the next panel.
+    if (open) return;
+    surface(bone, color);
     for (const [top, cap] of caps.entries()) {
       const start = positions.length / 3;
       for (const v of cap) vertex(bone, v, top ? 1 : 0.72, v.x, v.z);
@@ -251,63 +246,69 @@ function buildKit(team, rig) {
     }
   }
 
+  const apparel = { kit, rescue: team === 'b', loft, box, tape };
   // A broad, slightly squared belt line runs under the gathered hem. The
   // uneven rows include a deep fold where the two straps pull the shell in.
   loft(root, kit.pants, [[-0.115, 0.294, 0.212], [-0.056, 0.382, 0.265, 0, 0.008, 0.006],
     [0.005, 0.395, 0.276, 0, 0.005, 0.007], [0.09, 0.36, 0.248]], 12, 0.76);
-  loft(root, ink, [[0.012, 0.397, 0.281], [0.052, 0.399, 0.283], [0.087, 0.388, 0.275]], 12, 0.72);
-  box(root, aluminum, 0, 0.045, -0.14, 0.081, 0.045, 0.017);
-  box(root, ink, 0, 0.045, -0.151, 0.039, 0.024, 0.008);
-  loft(torso, kit.shell, [
+  loft(root, kit.panel, [
+    [0.01, 0.4, 0.281], [0.019, 0.41, 0.292], [0.028, 0.402, 0.285, 0, 0, 0, 0.57],
+    [0.057, 0.407, 0.292], [0.071, 0.403, 0.286], [0.084, 0.384, 0.259],
+  ], 12, 0.68);
+  box(root, piping, 0, 0.045, -0.148, 0.084, 0.046, 0.019);
+  box(root, ink, 0, 0.045, -0.158, 0.064, 0.028, 0.007);
+  box(root, 0x958873, -0.016, 0.045, -0.163, 0.043, 0.009, 0.005);
+  for (const s of sides) {
+    box(root, kit.webbing, s * 0.083, 0.044, -0.139, 0.027, 0.073, 0.018, 0, -s * 0.19);
+    box(root, ink, s * 0.083, 0.055, -0.15, 0.016, 0.009, 0.004, 0, -s * 0.19);
+  }
+  // Cinch the folds under the vest and match its cross section so the
+  // waist can twist without poking through the outer layer.
+  loft(torso, kit.jacket, [
     [0.057, 0.382, 0.259], [0.083, 0.396, 0.282, 0, 0.005, 0.005],
     [0.101, 0.413, 0.294, -0.003, 0.007, 0.011], [0.117, 0.393, 0.27, 0, 0.003, 0.012, 0.7],
-    [0.143, 0.409, 0.29, 0.002, 0.006, 0.014], [0.163, 0.385, 0.269, 0, 0.004, 0.011, 0.78],
-    [0.189, 0.402, 0.279, -0.003, 0.003, 0.009], [0.242, 0.386, 0.257, 0, 0, 0.01, 0.8],
-    [0.33, 0.417, 0.278], [0.393, 0.447, 0.298, 0, -0.009, 0.006],
+    [0.143, 0.409, 0.29, 0.002, 0.006, 0.014], [0.163, 0.376, 0.262, 0, 0.004, 0.005, 0.78],
+    [0.189, 0.36, 0.248, 0, 0.003], [0.242, 0.368, 0.247, 0, 0, 0, 0.8],
+    [0.33, 0.398, 0.269], [0.393, 0.407, 0.272, 0, -0.003],
     [0.477, 0.448, 0.268], [0.537, 0.275, 0.214],
-  ], 14, 0.75);
+  ], 12, 0.74);
   loft(torso, kit.shade, [[0.059, 0.389, 0.279, 0, 0.003], [0.079, 0.406, 0.289, 0, 0.005, 0.004]],
     12, 0.72, true);
-  loft(torso, kit.highlight, [[0.431, 0.448, 0.294], [0.476, 0.46, 0.295, 0, -0.005, 0.007],
+  loft(torso, kit.yoke, [[0.431, 0.448, 0.294], [0.476, 0.46, 0.295, 0, -0.005, 0.007],
     [0.511, 0.399, 0.271, 0, 0, 0.005], [0.543, 0.258, 0.21]], 12, 0.8, true);
   loft(torso, kit.panel, [[0.172, 0.388, 0.265, 0, 0.007, 0.004, 0.72],
     [0.198, 0.416, 0.295, 0, 0.005, 0.006], [0.23, 0.406, 0.288, 0, 0, 0.008, 0.78],
     [0.282, 0.421, 0.309, 0, 0, 0.009], [0.357, 0.453, 0.321, 0, 0, 0.007],
     [0.399, 0.45, 0.318, 0, -0.003, 0.009], [0.446, 0.404, 0.282, 0, -0.008, 0.006]],
-    12, 0.74, true);
-  loft(torso, textile, [[0.502, 0.242, 0.213], [0.525, 0.239, 0.205], [0.548, 0.193, 0.186, 0, -0.012]], 10, 0.88, true);
+    12, 0.74);
+  loft(torso, kit.webbing, [[0.502, 0.242, 0.213], [0.525, 0.239, 0.205], [0.548, 0.193, 0.186, 0, -0.012]], 10, 0.88, true);
   loft(torso, ink, [[0.516, 0.18, 0.179], [0.549, 0.157, 0.169, 0, -0.012, 0.006],
     [0.564, 0.164, 0.173, 0, -0.013, 0.005, 0.8], [0.577, 0.156, 0.162, 0, -0.02],
     [0.598, 0.15, 0.163, 0, -0.024, 0.006], [0.672, 0.147, 0.166, 0, -0.036]], 12, 0.88, true);
   loft(torso, kit.shade, [[0.514, 0.252, 0.217], [0.535, 0.217, 0.207, 0, -0.01, 0.004]], 10, 0.88, true);
   // A folded hood sits behind the narrow collar and above the radio.
-  loft(torso, kit.panel, [[0.465, 0.216, 0.079, 0, 0.112], [0.486, 0.29, 0.115, 0, 0.099, 0.009],
+  loft(torso, kit.jacket, [[0.465, 0.216, 0.079, 0, 0.112], [0.486, 0.29, 0.115, 0, 0.099, 0.009],
     [0.512, 0.279, 0.123, 0, 0.085, 0.012], [0.529, 0.232, 0.104, 0, 0.079, 0.008, 0.76],
     [0.551, 0.212, 0.084, 0, 0.071, 0.007]], 12);
   tape(torso, piping, [[-0.106, 0.52, 0.128], [-0.058, 0.512, 0.149], [0, 0.507, 0.158],
     [0.058, 0.512, 0.149], [0.106, 0.52, 0.128]], 0.005);
   box(torso, ink, 0, 0.39, -0.161, 0.264, 0.171, 0.035, -0.054);
-  box(torso, kit.shade, 0, 0.393, -0.183, 0.223, 0.118, 0.019, -0.054);
-  box(torso, kit.shell, 0, 0.408, -0.195, 0.202, 0.067, 0.008, -0.054);
-  // The crest appears on the bib, pack, helmet, and shoulder guards.
+  fieldHarness(rig, apparel);
   for (const s of sides) {
-    box(torso, white, s * 0.031, 0.411, -0.201, 0.065, 0.016, 0.004, 0, 0, s * 0.395);
-    box(torso, rubber, s * 0.124, 0.453, -0.137, 0.058, 0.183, 0.038, 0.181, 0, -s * 0.077);
-    box(torso, rubber, s * 0.126, 0.526, -0.019, 0.058, 0.042, 0.224, 0.096);
+    box(torso, kit.webbing, s * 0.124, 0.453, -0.137, 0.058, 0.183, 0.038, 0.181, 0, -s * 0.077);
+    box(torso, kit.webbing, s * 0.126, 0.526, -0.019, 0.058, 0.042, 0.224, 0.096);
     box(torso, aluminum, s * 0.129, 0.466, -0.161, 0.059, 0.023, 0.011);
     box(torso, ink, s * 0.141, 0.334, -0.14, 0.04, 0.159, 0.041, -0.166, 0, s * 0.085);
     box(torso, kit.panel, s * 0.124, 0.252, -0.149, 0.092, 0.139, 0.061, -0.073);
-    box(torso, textile, s * 0.124, 0.294, -0.184, 0.093, 0.052, 0.015, -0.073);
+    box(torso, kit.webbing, s * 0.124, 0.294, -0.184, 0.093, 0.052, 0.015, -0.073);
     box(torso, piping, s * 0.124, 0.275, -0.195, 0.025, 0.04, 0.009);
     box(root, textile, s * 0.182, 0.024, 0.043, 0.064, 0.133, 0.119, 0.04, 0, s * 0.115);
     box(root, rubber, s * 0.206, 0.055, 0.043, 0.023, 0.047, 0.124);
     box(root, kit.highlight, s * 0.219, 0.051, 0.045, 0.009, 0.015, 0.074);
   }
-  box(torso, rubber, 0, 0.248, -0.155, 0.133, 0.116, 0.054, -0.05);
-  for (let i = 0; i < 3; i++) box(torso, piping, 0, 0.218 + 0.032 * i, -0.185, 0.121, 0.011, 0.009);
   // Soft pannier with an inset lid, a convex marked pocket and offsets
   // along the seams where the loaded fabric bulges around the webbing.
-  loft(pack, 0x293440, [
+  loft(pack, kit.panel, [
     [0.173, 0.178, 0.081, 0, 0.154], [0.19, 0.229, 0.117, 0, 0.153, 0.005, 0.83],
     [0.224, 0.264, 0.148, 0.002, 0.149, 0.006], [0.27, 0.25, 0.135, 0, 0.151, 0.006, 0.76],
     [0.328, 0.263, 0.146, -0.002, 0.148, 0.006], [0.381, 0.248, 0.135, 0, 0.147, 0.005],
@@ -316,13 +317,11 @@ function buildKit(team, rig) {
   loft(pack, kit.shade, [[0.227, 0.148, 0.044, 0, 0.198], [0.251, 0.207, 0.068, 0, 0.2, 0.005],
     [0.314, 0.216, 0.073, 0, 0.201, 0.004], [0.391, 0.195, 0.061, 0, 0.196, 0.005],
     [0.424, 0.156, 0.042, 0, 0.184]], 10, 0.66, true);
-  loft(pack, kit.shell, [[0.249, 0.155, 0.036, 0, 0.213], [0.269, 0.184, 0.052, 0, 0.219, 0.005],
+  loft(pack, kit.yoke, [[0.249, 0.155, 0.036, 0, 0.213], [0.269, 0.184, 0.052, 0, 0.219, 0.005],
     [0.294, 0.194, 0.05, 0, 0.22, 0.003, 0.87], [0.34, 0.195, 0.056, 0, 0.221, 0.003],
     [0.385, 0.181, 0.046, 0, 0.215], [0.402, 0.166, 0.037, 0, 0.206]], 12, 0.8, true);
-  loft(pack, textile, [[0.393, 0.18, 0.06, 0, 0.199], [0.412, 0.214, 0.081, 0, 0.188, 0.004],
+  loft(pack, kit.webbing, [[0.393, 0.18, 0.06, 0, 0.199], [0.412, 0.214, 0.081, 0, 0.188, 0.004],
     [0.438, 0.202, 0.073, 0, 0.166, 0.005], [0.459, 0.162, 0.056, 0, 0.144]], 10, 0.72);
-  tape(pack, white, [[-0.068, 0.354, 0.244], [-0.035, 0.34, 0.252], [0, 0.327, 0.253],
-    [0.035, 0.34, 0.252], [0.068, 0.354, 0.244]], 0.017);
   tape(pack, piping, [[-0.089, 0.412, 0.221], [-0.049, 0.405, 0.23], [0, 0.404, 0.233],
     [0.049, 0.405, 0.23], [0.089, 0.412, 0.221]], 0.006);
   for (const s of sides) {
@@ -365,77 +364,7 @@ function buildKit(team, rig) {
     [0.454, 0.044, 0.056, -0.149, 0.124], [0.472, 0.035, 0.042, -0.149, 0.119]], 8, 0.69);
   box(torso, rubber, -0.152, 0.53, 0.122, 0.008, 0.126, 0.009, -0.119);
 
-  // A soft neck gaiter under a hard-shell helmet and a wraparound visor.
-  loft(head, rubber, [
-    [-0.131, 0.149, 0.17, 0, -0.013], [-0.092, 0.207, 0.223, 0, -0.008],
-    [0.012, 0.243, 0.246], [0.128, 0.232, 0.221],
-  ], 10);
-  loft(head, kit.shade, [[-0.123, 0.168, 0.169, 0, -0.036], [-0.084, 0.216, 0.197, 0, -0.039],
-    [-0.031, 0.229, 0.189, 0, -0.038]], 8);
-  box(head, ink, 0, -0.071, -0.137, 0.101, 0.061, 0.027, -0.153);
-  for (let i = 0; i < 3; i++) box(head, piping, 0, -0.088 + i * 0.016, -0.153, 0.07, 0.006, 0.008);
-  loft(head, ink, [[-0.037, 0.243, 0.195, 0, -0.059], [-0.008, 0.286, 0.214, 0, -0.057],
-    [0.079, 0.291, 0.218, 0, -0.05]], 10, 0.61);
-  // One curved lens with a dark gasket and a graduated mirror coating. The
-  // reflection from the scene probe follows the actor's pitch and bearing.
-  const visor = [
-    [-0.037, 0.089, kit.glass, 0.36], [-0.022, 0.121, kit.glass, 0.58],
-    [-0.004, 0.137, kit.glass, 0.95], [0.017, 0.139, kit.tint, 0.34],
-    [0.031, 0.139, kit.tint, 0.82], [0.052, 0.136, kit.glass, 1.13],
-    [0.068, 0.124, kit.glass, 0.44],
-  ];
-  const seal = [], lensColumns = 17;
-  for (const [row, [y, w, color, shade]] of visor.entries()) {
-    surface(head, color);
-    for (let i = 0; i < lensColumns; i++) {
-      const v = 2 * i / (lensColumns - 1) - 1;
-      const x = w * Math.sin(v * 1.36);
-      const depth = -0.181 + 0.107 * (1 - Math.cos(v * 1.36)) + 2.9 * (y - 0.014) ** 2;
-      point.set(x, y - 0.005 * v * v, depth);
-      if (!row) seal.push([x, point.y, depth - 0.001]);
-      const j = vertex(head, point, shade * (1 - 0.37 * v * v), x, y);
-      if (row && i) {
-        const k = j - lensColumns;
-        faces.push(k - 1, j - 1, j, k - 1, j, k);
-      }
-    }
-  }
-  tape(head, rubber, seal, 0.009, true);
-  tape(head, kit.rim, [[-0.067, 0.046, -0.167], [-0.043, 0.045, -0.176],
-    [-0.018, 0.045, -0.181]], 0.0025, true);
-  loft(head, ink, [[0.062, 0.306, 0.33], [0.102, 0.315, 0.336]], 12);
-  loft(head, kit.shell, [
-    [0.081, 0.322, 0.347], [0.115, 0.324, 0.349, 0, 0.003],
-    [0.145, 0.313, 0.337, 0, 0.006], [0.178, 0.291, 0.313, 0, 0.011],
-    [0.206, 0.251, 0.269, 0, 0.014], [0.228, 0.19, 0.213, 0, 0.017],
-    [0.242, 0.111, 0.133, 0, 0.019], [0.247, 0.046, 0.062, 0, 0.019],
-  ], 20, 0.95);
-  loft(head, kit.highlight, [[0.074, 0.319, 0.357, 0, -0.006], [0.096, 0.327, 0.365, 0, -0.007]], 12);
-  box(head, kit.panel, 0, 0.1, -0.167, 0.217, 0.036, 0.065, 0.032);
-  box(head, kit.patch, 0, 0.101, -0.202, 0.084, 0.014, 0.007);
-  if (team === 'a') {
-    box(head, kit.patch, 0, 0.235, 0.006, 0.049, 0.02, 0.157, 0.01);
-    box(head, kit.patch, 0, 0.193, -0.106, 0.049, 0.021, 0.115, -0.765);
-    box(head, kit.patch, 0, 0.139, -0.159, 0.049, 0.066, 0.013, -0.282);
-  } else {
-    box(head, kit.panel, 0, 0.083, -0.184, 0.251, 0.021, 0.117, -0.058);
-    for (const s of sides) box(head, kit.highlight, s * 0.049, 0.232, 0.016, 0.031, 0.027, 0.166);
-  }
-  for (const s of sides) {
-    loft(head, ink, [[-0.047, 0.037, 0.053, s * 0.126, 0.03], [-0.018, 0.056, 0.108, s * 0.125, 0.027],
-      [0.044, 0.059, 0.111, s * 0.126, 0.021], [0.085, 0.041, 0.069, s * 0.12, 0.018]]);
-    loft(head, kit.panel, [[-0.037, 0.023, 0.055, s * 0.15, 0.03], [0.003, 0.041, 0.099, s * 0.147, 0.026],
-      [0.038, 0.039, 0.096, s * 0.147, 0.021], [0.067, 0.028, 0.055, s * 0.144, 0.018]]);
-    box(head, kit.highlight, s * 0.166, 0.017, 0.026, 0.011, 0.049, 0.053, -0.137);
-    box(head, ink, s * 0.172, 0.014, 0.026, 0.008, 0.027, 0.025);
-    box(head, kit.panel, s * 0.153, 0.127, -0.004, 0.029, 0.036, 0.131);
-    for (let i = 0; i < 3; i++) {
-      box(head, kit.shade, s * 0.131, 0.171, -0.041 + 0.042 * i, 0.031, 0.012, 0.018, 0, 0, -s * 0.753);
-    }
-    box(head, kit.patch, s * 0.076, 0.113, 0.152, 0.036, 0.023, 0.016, 0, s * 0.47);
-    tape(head, kit.shade, [[s * 0.051, 0.205, 0.138], [s * 0.086, 0.172, 0.146],
-      [s * 0.111, 0.146, 0.129]], 0.01);
-  }
+  fieldHelmet(rig, apparel);
 
   for (const { side: s, thigh, shin, foot, upper, lower, hand } of rig.limbs) {
     // Tapered ripstop trousers, outer thigh pocket, compact knee guards.
@@ -443,11 +372,11 @@ function buildKit(team, rig) {
       [-0.353, 0.147, 0.166, 0, -0.004, 0.009, 0.76], [-0.317, 0.166, 0.196, 0, -0.009, 0.013],
       [-0.285, 0.158, 0.182, 0, -0.003, 0.005, 0.77], [-0.219, 0.181, 0.216, 0, -0.006, 0.007],
       [-0.152, 0.205, 0.226, 0, -0.002, 0.009], [-0.06, 0.202, 0.222, 0, 0.006, 0.009],
-      [0.028, 0.18, 0.199, 0, 0.006], [0.066, 0.136, 0.164]], 12);
-    loft(thigh, kit.panel, [[-0.295, 0.167, 0.197, 0, -0.004], [-0.261, 0.185, 0.211, 0, -0.006]]);
+      [0.028, 0.18, 0.199, 0, 0.006], [0.066, 0.136, 0.164]], 10);
+    loft(thigh, kit.panel, [[-0.295, 0.167, 0.197, 0, -0.004], [-0.261, 0.185, 0.211, 0, -0.006]], 10, 0.88, true);
     box(thigh, piping, s * 0.078, -0.319, 0.007, 0.008, 0.08, 0.008, 0.08, 0, -s * 0.066);
     box(thigh, rubber, s * 0.078, -0.193, 0.001, 0.055, 0.171, 0.142, 0.045);
-    box(thigh, textile, s * 0.107, -0.151, 0.002, 0.025, 0.074, 0.144, 0.045);
+    box(thigh, kit.webbing, s * 0.107, -0.151, 0.002, 0.025, 0.074, 0.144, 0.045);
     box(thigh, kit.shell, s * 0.121, -0.137, -0.001, 0.007, 0.023, 0.124, 0.045);
     box(thigh, piping, s * 0.109, -0.208, 0.008, 0.01, 0.058, 0.033, 0.045);
     tape(thigh, textile, [[-s * 0.061, -0.152, 0.096], [0, -0.166, 0.111],
@@ -457,21 +386,19 @@ function buildKit(team, rig) {
       [-0.307, 0.137, 0.142, 0, 0.012, 0.009, 0.72], [-0.276, 0.151, 0.154, 0, 0.019, 0.012],
       [-0.245, 0.144, 0.153, 0, 0.018, 0.008, 0.82], [-0.176, 0.155, 0.182, 0, 0.023, 0.009],
       [-0.128, 0.16, 0.184, 0, 0.016, 0.009], [-0.081, 0.146, 0.161, 0, 0, 0.007],
-      [0.02, 0.154, 0.15], [0.055, 0.135, 0.12]], 12);
+      [0.02, 0.154, 0.15], [0.055, 0.135, 0.12]], 10);
     loft(shin, rubber, [[-0.103, 0.144, 0.162], [-0.083, 0.157, 0.178],
       [-0.007, 0.161, 0.178], [0.041, 0.149, 0.157], [0.068, 0.109, 0.12]]);
-    loft(shin, piping, [[-0.083, 0.161, 0.181], [-0.072, 0.163, 0.182]]);
+    loft(shin, piping, [[-0.083, 0.161, 0.181], [-0.072, 0.163, 0.182]], 10, 0.88, true);
     box(shin, textile, s * 0.071, -0.186, -0.001, 0.014, 0.117, 0.021, 0.131);
-    for (let i = 0; i < 4; i++) box(shin, piping, s * 0.08, -0.222 + i * 0.023,
-      -0.005 + 0.003 * i, 0.003, 0.012, 0.004, 0.131);
     loft(shin, textile, [[-0.1, 0.116, 0.054, 0, -0.066], [-0.033, 0.162, 0.092, 0, -0.068],
       [0.042, 0.147, 0.07, 0, -0.063], [0.077, 0.111, 0.05, 0, -0.051]], 8, 0.53);
     box(shin, kit.shade, 0, -0.023, -0.116, 0.091, 0.032, 0.011);
-    box(shin, kit.highlight, 0, -0.021, -0.124, 0.064, 0.009, 0.005);
+    box(shin, kit.webbing, 0, -0.021, -0.124, 0.064, 0.009, 0.005);
     tape(shin, 0x696c6d, [[-0.041, -0.057, -0.103], [-0.017, -0.062, -0.106],
       [0.022, -0.057, -0.107]], 0.003, true);
     tape(shin, kit.patch, [[-0.044, -0.068, 0.081], [0, -0.072, 0.093], [0.044, -0.068, 0.081]], 0.009);
-    loft(shin, kit.shade, [[-0.335, 0.136, 0.142, 0, 0.009], [-0.301, 0.144, 0.15, 0, 0.016]]);
+    loft(shin, kit.shade, [[-0.335, 0.136, 0.142, 0, 0.009], [-0.301, 0.144, 0.15, 0, 0.016]], 10, 0.88, true);
     loft(foot, ink, [[-0.091, 0.125, 0.272, 0, -0.054], [-0.08, 0.14, 0.295, 0, -0.059],
       [-0.063, 0.148, 0.306, 0, -0.061], [-0.047, 0.146, 0.294, 0, -0.06]], 12, 0.62);
     loft(foot, 0x55534e, [[-0.067, 0.15, 0.302, 0, -0.059], [-0.056, 0.151, 0.307, 0, -0.062]], 12, 0.62);
@@ -479,37 +406,49 @@ function buildKit(team, rig) {
       [0.013, 0.143, 0.223, 0, -0.034], [0.039, 0.134, 0.175, 0, -0.009],
       [0.089, 0.134, 0.158, 0, 0.002], [0.11, 0.141, 0.149, 0, 0.002]], 12, 0.7);
     box(foot, kit.shade, 0, 0.012, 0.073, 0.096, 0.057, 0.02);
-    box(foot, kit.highlight, s * 0.074, -0.014, -0.07, 0.008, 0.018, 0.105, 0.227);
+    box(foot, kit.webbing, s * 0.074, -0.014, -0.07, 0.008, 0.018, 0.105, 0.227);
     for (let i = 0; i < 3; i++) box(foot, piping, 0, 0.039 - 0.014 * i, -0.082 - 0.023 * i, 0.085, 0.011, 0.014, 0.528);
 
-    // Windbreaker sleeves and layered foam gloves. Both arms point down in
-    // local coordinates; the pose solver rotates them toward the tagger.
-    loft(upper, kit.shell, [[-0.317, 0.119, 0.123], [-0.28, 0.142, 0.147, 0, 0, 0.01],
-      [-0.255, 0.13, 0.137, 0, 0.005, 0.006, 0.75], [-0.227, 0.151, 0.164, 0, 0, 0.012],
+    // Bias the jacket folds towards the inner elbow on each arm.
+    loft(upper, kit.jacket, [[-0.317, 0.119, 0.123], [-0.28, 0.142, 0.147, 0, 0, 0.01],
+      [-0.255, 0.13, 0.137, 0, 0.005, 0.006, 0.65, -s * 0.014], [-0.227, 0.153, 0.165, 0, 0, 0.012, 1, -s * 0.007],
       [-0.196, 0.141, 0.157, 0, -0.002, 0.007, 0.86], [-0.155, 0.153, 0.166, 0, 0, 0.006],
-      [-0.067, 0.173, 0.182, 0, 0, 0.005], [0.01, 0.173, 0.181],
-      [0.042, 0.152, 0.161], [0.066, 0.098, 0.112]], 12);
-    loft(upper, kit.highlight, [[-0.057, 0.177, 0.185], [-0.015, 0.181, 0.19],
-      [0.02, 0.171, 0.178], [0.053, 0.134, 0.15], [0.071, 0.085, 0.096], [0.077, 0.044, 0.052]], 12);
-    loft(upper, kit.shade, [[-0.197, 0.155, 0.163], [-0.128, 0.164, 0.179]]);
-    loft(upper, kit.patch, [[-0.173, 0.164, 0.174], [-0.154, 0.166, 0.179]]);
-    tape(upper, kit.shade, [[-s * 0.062, -0.048, 0.066], [0, -0.041, 0.094],
-      [s * 0.051, -0.036, 0.08], [s * 0.08, -0.019, 0.048]], 0.012);
-    tape(upper, kit.patch, [[-s * 0.066, -0.061, 0.065], [0, -0.055, 0.094],
-      [s * 0.053, -0.049, 0.081], [s * 0.081, -0.031, 0.049]], 0.006);
-    box(upper, kit.panel, s * 0.079, -0.087, 0, 0.022, 0.091, 0.099);
-    for (const t of sides) box(upper, white, s * 0.092, -0.078, t * 0.019, 0.006, 0.015, 0.044, -t * 0.425);
-    loft(lower, kit.shell, [[-0.273, 0.089, 0.094], [-0.236, 0.117, 0.125, 0, 0, 0.006],
-      [-0.209, 0.115, 0.119, 0, 0, 0.009, 0.73], [-0.178, 0.131, 0.138, 0, -0.004, 0.01],
-      [-0.141, 0.129, 0.138, 0, 0, 0.006, 0.79], [-0.093, 0.147, 0.145, 0, 0, 0.01],
-      [-0.052, 0.143, 0.151], [0.03, 0.125, 0.127]]);
-    loft(lower, kit.panel, [[-0.141, 0.139, 0.145], [-0.09, 0.154, 0.16],
-      [-0.014, 0.153, 0.155], [0.033, 0.132, 0.14], [0.054, 0.085, 0.097]]);
+      [-0.105, 0.142, 0.149]], 10);
+    // End the lining inside the armband. A second full sleeve breaks
+    // through at the crown when the outer fabric gathers at the seam.
+    loft(upper, kit.yoke, [
+      [-0.127, 0.173, 0.183, 0, 0, 0.004, 0.72, s * 0.009],
+      [-0.102, 0.181, 0.189, 0, 0, 0.005, 1.08, s * 0.01],
+      [-0.087, 0.171, 0.177, 0, 0, 0.003, 0.68, s * 0.012],
+      [-0.076, 0.18, 0.193, 0, 0, 0.007, 1, s * 0.009],
+      [-0.053, 0.186, 0.192, 0, 0, 0.006, 1.12, -s * 0.01],
+      [-0.039, 0.179, 0.183, 0, 0, 0.003, 0.69, -s * 0.014],
+      [-0.035, 0.19, 0.197, 0, 0, 0.002, 0.84, -s * 0.015, kit.shade],
+      [-0.025, 0.19, 0.197, 0, 0, 0.002, 1, -s * 0.015, kit.shade],
+      [-0.022, 0.192, 0.199, 0, 0, 0.001, 1.3, -s * 0.015, kit.webbing],
+      [-0.016, 0.186, 0.19, 0, 0, 0.003, 0.66, -s * 0.013],
+      [0.006, 0.18, 0.192, 0, 0, 0.005, 0.87, -s * 0.007],
+      [0.04, 0.16, 0.164, 0, 0, 0.006], [0.068, 0.1, 0.115, -s * 0.01, 0, 0.005],
+      [0.076, 0.062, 0.084, -s * 0.012],
+    ], 10, 0.83);
+    sleeveMark(upper, s, apparel);
+    loft(lower, kit.jacket, [[-0.273, 0.089, 0.094], [-0.236, 0.117, 0.125, 0, 0, 0.006],
+      [-0.209, 0.115, 0.119, 0, 0, 0.009, 0.68, s * 0.012], [-0.178, 0.134, 0.139, 0, -0.004, 0.01, 1, s * 0.006],
+      [-0.158, 0.126, 0.122, 0, 0, 0.005, 0.6, s * 0.007],
+      [-0.145, 0.146, 0.153, 0, 0, 0.007, 1.16], [-0.12, 0.117, 0.127]]);
+    loft(lower, kit.panel, [
+      [-0.141, 0.139, 0.145], [-0.123, 0.155, 0.163, 0, 0, 0.005, 1, s * 0.006, kit.webbing],
+      [-0.107, 0.155, 0.162, 0, 0, 0.003, 0.75, s * 0.008, kit.webbing],
+      [-0.098, 0.144, 0.147, 0, 0, 0.004, 0.58, s * 0.009],
+      [-0.069, 0.159, 0.168, 0, 0, 0.008, 1.2, -s * 0.009],
+      [-0.033, 0.149, 0.151, 0, 0, 0.005, 0.66, -s * 0.014],
+      [-0.014, 0.156, 0.156], [0.033, 0.132, 0.14], [0.054, 0.085, 0.097],
+    ]);
     loft(lower, rubber, [[-0.094, 0.078, 0.105, s * 0.039, 0.023], [-0.052, 0.092, 0.122, s * 0.038, 0.026],
       [-0.005, 0.095, 0.134, s * 0.037, 0.026], [0.034, 0.071, 0.101, s * 0.031, 0.022]]);
     loft(lower, ink, [[-0.294, 0.092, 0.094], [-0.262, 0.103, 0.109], [-0.224, 0.124, 0.129]]);
     box(lower, textile, s * 0.054, -0.22, 0, 0.03, 0.085, 0.1);
-    box(lower, kit.patch, s * 0.072, -0.218, 0, 0.009, 0.046, 0.069);
+    box(lower, kit.shade, s * 0.072, -0.218, 0, 0.009, 0.046, 0.069);
     loft(hand, rubber, [[-0.055, 0.058, 0.073], [-0.037, 0.085, 0.101],
       [0.019, 0.093, 0.11], [0.042, 0.082, 0.101], [0.052, 0.067, 0.083]], 10, 0.72);
     box(hand, textile, s * 0.041, 0.002, 0.004, 0.014, 0.067, 0.073);
@@ -568,15 +507,15 @@ function contactGeometry() {
   return geometry;
 }
 
-function projectShadow(geometry, id, x, z, rx, rz, yaw, alpha) {
+function projectShadow(geometry, id, x, z, rx, rz, yaw, alpha, floor = 0) {
   const center = id * fanSize;
   const { position, color } = geometry.attributes;
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  position.setXYZ(center, x, 0, z);
+  position.setXYZ(center, x, floor, z);
   color.setW(center, alpha);
   for (let i = 0; i < rim.length; i++) {
     const dx = rx * rim[i][0], dz = rz * rim[i][1];
-    position.setXYZ(center + i + 1, x + c * dx + s * dz, 0, z + c * dz - s * dx);
+    position.setXYZ(center + i + 1, x + c * dx + s * dz, floor, z + c * dz - s * dx);
   }
 }
 const down = new THREE.Vector3(0, -1, 0);
@@ -843,6 +782,18 @@ export function createAthlete(team, createTagger) {
       target.y += airborne * (0.145 - 0.082 * side);
       target.z += airborne * (0.214 * side - 0.024 * clamp(state.vy ?? 0, -4, 4));
       target.applyQuaternion(footTurn);
+      const rollThrough = lift * (-0.37 + 0.64 * phase);
+      foot.rotation.set(rollThrough - 0.19 * airborne, -0.16 * side - 0.21 * strafe * gait,
+        0.055 * side * drop - 0.061 * lift * side);
+      // A stance can straddle the kerb. Place each sole on its own
+      // surface before solving the knee, leaving the simulation untouched.
+      let floor = 0;
+      if (storm && alive && shadow.visible && (state.y ?? 0) <= .001) {
+        sole.set(0, -.088, -.055).applyQuaternion(foot.quaternion).applyQuaternion(footTurn)
+          .add(target).applyQuaternion(group.quaternion).add(group.position);
+        floor = streetHeight(sole.x, sole.z) - group.position.y;
+        target.y += floor;
+      }
       target.x -= root.position.x;
       target.z -= root.position.z;
       if (drop > 0) {
@@ -856,9 +807,6 @@ export function createAthlete(team, createTagger) {
       jointBetween(thigh, shin, 0.418, 0.407,
         0.23 * side + 0.197 * gait * strafe + 0.75 * drop * fallSign, Math.sin(drop * Math.PI) * 0.66, -1);
       foot.position.copy(target);
-      const rollThrough = lift * (-0.37 + 0.64 * phase);
-      foot.rotation.set(rollThrough - 0.19 * airborne, -0.16 * side - 0.21 * strafe * gait,
-        0.055 * side * drop - 0.061 * lift * side);
       footTurn.premultiply(inverseRoll);
       if (drop > 0) footTurn.slerp(identity, drop);
       foot.quaternion.premultiply(footTurn);
@@ -867,10 +815,10 @@ export function createAthlete(team, createTagger) {
         sole.set(0, -.088, -.055).applyQuaternion(foot.quaternion).add(foot.position)
           .applyQuaternion(root.quaternion).add(root.position);
         soleHeading.set(0, 0, 1).applyQuaternion(foot.quaternion).applyQuaternion(root.quaternion);
-        const height = Math.max(0, sole.y - .006);
+        const height = Math.max(0, sole.y - floor - .006);
         const strength = .84 * Math.exp(-14 * height) * (1 - drop);
         projectShadow(shadow.geometry, 1 + shoe, sole.x, sole.z, .142 + .34 * height, .242 + .22 * height,
-          Math.atan2(soleHeading.x, soleHeading.z), strength);
+          Math.atan2(soleHeading.x, soleHeading.z), strength, floor);
       }
 
       const right = side > 0;
