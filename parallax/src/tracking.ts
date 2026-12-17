@@ -14,6 +14,8 @@ export type ProjectedHand = {
   x: number
   y: number
   pinch: boolean
+  /** True only for an unambiguous palm with a visible thumb and index gap. */
+  open?: boolean
   /** Mirrored screen radians. Clockwise from up, positive to the right. */
   roll?: number
   /** Positive when the near-facing palm plane turns toward screen right. */

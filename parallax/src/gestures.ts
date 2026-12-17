@@ -379,8 +379,9 @@ export class Gestures {
     const reaching = left && Math.abs(left.x - p.x - p.w / 2) <= p.w * 0.34 &&
       Math.abs(left.y - p.y) <= p.h * 0.63
     if (reaching) {
-      this.reachingSince ??= time
-      state.interact = time - this.reachingSince >= 150
+      const observed = frame.capturedAt ?? time
+      this.reachingSince ??= observed
+      state.interact = observed - this.reachingSince >= 150
       state.strafe = 0
       this.stepUntil = 0
     } else {
@@ -406,6 +407,7 @@ export class Gestures {
 
     if (left) {
       const ratio = trackPalm(frame, p, 15, left, previous.left, dt)
+      left.open = ratio !== undefined && ratio >= 0.54
       left.pinch = ratio !== undefined && ratio < (previous.left?.pinch ? 0.54 : 0.33)
     }
     const ratio = right ? trackPalm(frame, p, 16, right, previous.right, dt) : undefined
@@ -416,7 +418,9 @@ export class Gestures {
       state.aimY = smooth(previous.aimY, 0.5 + 0.5 * deadZone(relativeY, 0.045, 1), dt, 70)
       state.turn = deadZone(state.aimX * 2 - 1, 0.67, 0.96)
       state.look = deadZone(state.aimY * 2 - 1, 0.67, 0.96)
-      if (ratio === undefined) this.canPinch = false
+      // A reach overrides fire from its first observation, including the
+      // debounce interval. Release requires fresh evidence of open fingers.
+      if (reaching || ratio === undefined) this.canPinch = false
       else if (ratio >= 0.54) this.canPinch = true
       right.pinch = this.canPinch && ratio !== undefined && ratio < (previous.fire ? 0.54 : 0.33)
       state.fire = right.pinch && !reaching

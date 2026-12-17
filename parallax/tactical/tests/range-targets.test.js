@@ -6,6 +6,19 @@ import { activateMap, spawns } from '../shared/arena.js'
 import { visible } from '../shared/physics.js'
 
 const epsilon=1e-6
+test('preparing practice graphics neither exposes a target nor rebuilds it on entry',()=>{
+  const scene=new T.Scene(), range=createRangeTargets(scene)
+  const root=range.prepare()
+  assert.equal(root.visible,false)
+  const pod=root.getObjectByName('Training pod 1')
+  assert.ok(pod)
+  assert.deepEqual(range.targets(),[])
+  assert.equal(range.hit(0),false)
+  range.show({x:1,z:5})
+  assert.equal(root.visible,true)
+  assert.equal(root.getObjectByName('Training pod 1'),pod)
+  assert.equal(range.targets().length,2)
+})
 for(const map of ['cape','ridge']){
   test(map+' pods stay clear of spawn architecture and match their actual motion',()=>{
     activateMap(map)

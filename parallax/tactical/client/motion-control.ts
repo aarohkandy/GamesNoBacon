@@ -117,9 +117,11 @@ export class MotionControl {
     // Keep projecting a resting hand, but ignore it for commands and neutral checks.
     const rise = state.left ? (y-state.left.y)/height : -Infinity
     const left = rise > -1.32 ? state.left : null
+    const observed = frame.capturedAt ?? now
     // A menu, focus loss or spectator interval may span many observations.
     // Never turn a held command from that interval into live match input.
-    if(this.needsNeutral){
+    const resuming = this.needsNeutral
+    if(resuming){
       const raised = [left,state.right].some(hand=>hand&&(hand.pinch||hand.y<y+.62*height))
       const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn : state.forward||state.strafe
       if(raised||moving||state.interact||y>this.shoulders+.27*height)return
@@ -135,7 +137,6 @@ export class MotionControl {
       this.leftRestAt = undefined
     }else if(!this.shoulderArmed){
       if(state.left.x<=center && rise<=-.64){
-        const observed = frame.capturedAt ?? now
         this.leftRestAt ??= observed
         this.shoulderArmed = observed-this.leftRestAt>=120
       }else this.leftRestAt = undefined
@@ -144,10 +145,10 @@ export class MotionControl {
     // Preserve the neutral reference even during a long hold. A quick dip
     // is a jump. A sustained lowered head becomes a crouch instead.
     if(y>this.shoulders+.27*height){
-      if(this.lowSince<0)this.lowSince = now
-      if(now-this.lowSince>340)this.crouched = true
+      if(this.lowSince<0)this.lowSince = observed
+      if(observed-this.lowSince>340)this.crouched = true
     }else if(y<this.shoulders+.13*height){
-      if(this.torsoCommand.jump&&!this.crouched&&!state.interact)this.pending.jump = true
+      if(!resuming&&this.torsoCommand.jump&&!this.crouched&&!state.interact)this.pending.jump = true
       this.lowSince = -1
       this.crouched = false
     }
@@ -172,13 +173,8 @@ export class MotionControl {
       return
     }
     if(!left.pinch){
-      // A pose wrist alone does not establish that open fingers were
-      // visible. Require exactly one nearby hand with a real thumb gap.
-      const span = subject[11].x-subject[12].x
-      const open = frame.hands.filter(h=>h[0]&&h[4]&&h[8]&&h[9]&&
-        Math.hypot(h[0].x-subject[15].x,h[0].y-subject[15].y)<.3*span&&
-        Math.hypot(h[4].x-h[8].x,h[4].y-h[8].y)>.55*Math.hypot(h[0].x-h[9].x,h[0].y-h[9].y))
-      this.leftArmed = open.length===1
+      // Use the same aspect-correct palm and wrist ownership as the pinch.
+      this.leftArmed = !!left.open
       this.stroke = null
       return
     }
@@ -193,8 +189,8 @@ export class MotionControl {
     const stroke = rise>1 ? 'swap' : rise<.72 ? 'reload' : null
     if(stroke!==this.stroke){
       this.stroke = stroke
-      this.strokeAt = now
-    }else if(stroke&&now-this.strokeAt>=275){
+      this.strokeAt = observed
+    }else if(stroke&&observed-this.strokeAt>=275){
       this.pending[stroke] = true
       this.leftArmed = false
       this.stroke = null

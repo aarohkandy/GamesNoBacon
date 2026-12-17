@@ -142,12 +142,16 @@ function optics(group) {
 
 // Relative seconds from closest approach. The skiff drops into the clear
 // apron, slows to scan Transfer, then accelerates up and away over the roofs.
-export function skiffPose(t) {
+export function skiffPose(t,command=false) {
   const x=2.72*t+.13*t**3, vx=2.72+.39*t*t
   const high=Math.exp(-.0038*x*x), aft=Math.exp(-.012*x*x)
   const dydx=.07904*x*high, dzdx=.0468*x*aft
-  return {x, y:2.82+10.4*(1-high),z:25.05+1.95*(1-aft),
-    yaw:-Math.atan(dzdx), pitch:Math.atan2(dydx,Math.hypot(1,dzdx)),
+  // Command has a narrower apron between the blast wall and the crew.
+  // Its compact inspector sweeps in from the other side of the station.
+  const side=command?-1:1
+  return {x:x*side, y:(command?2.76:2.82)+10.4*(1-high),z:side*((command?25.4:25.05)+1.95*(1-aft)),
+    scale:command?.88:1,
+    yaw:(command?Math.PI:0)-Math.atan(dzdx), pitch:Math.atan2(dydx,Math.hypot(1,dzdx)),
     roll:.216+.072*Math.cos(1.7*t),speed:vx*Math.hypot(1,dydx,dzdx)}
 }
 
@@ -175,8 +179,11 @@ export function launchSkiff(scene){
       ?t:T.MathUtils.damp(elapsed,t,26,dt)
     lastTime=time
     round=game.round
-    const p=skiffPose(elapsed)
+    // During the buy phase every listener is fixed on one of two aprons.
+    // Draw and spatialize only their local patrol.
+    const p=skiffPose(elapsed,camera.position.z<0)
     clock.value=elapsed
+    group.scale.setScalar(p.scale)
     group.position.set(p.x,p.y,p.z)
     group.rotation.set(p.roll,p.yaw,p.pitch,'YZX')
     pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)

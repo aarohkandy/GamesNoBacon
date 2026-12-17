@@ -225,7 +225,13 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  // First-use shader compilation can outlast the camera watchdog. Start
+  // while the local models load, before the player has a lock to lose.
+  function prepareCamera(range){
+    void renderer.compileAsync(overlay,hands)
+    if(range)void renderer.compileAsync(pods.prepare(),camera,scene)
+  }
+  return { draw, shot, settings, conserve, practice, prepareCamera, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 

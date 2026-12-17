@@ -100,6 +100,7 @@ async function play(opts) {
   settings(opts)
   audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   if (opts.camera) {
+    renderer.prepareCamera(opts.practice)
     const result=await motion.start()
     if(result==='cancel'){connecting=false;ui.cancelPlay();return}
     if(opts.practice){

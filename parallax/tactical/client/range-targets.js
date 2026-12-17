@@ -137,8 +137,12 @@ export function createRangeTargets(scene) {
       center.radius=t===1?catchRadius:0
     }
   }
-  function show(origin) {
+  function prepare() {
     pods??=assemble(root)
+    return root
+  }
+  function show(origin) {
+    prepare()
     for(const unit of pods)unit.age=resetSeconds
     // Authored ground-level spawn entries omit Y, while live actors carry it.
     root.position.set(origin.x,origin.y??0,origin.z)
@@ -152,5 +156,5 @@ export function createRangeTargets(scene) {
     centers[index].radius=0
     return true
   }
-  return {show,hide:()=>{root.visible=false},update,targets:()=>root.visible?centers:off,hit}
+  return {prepare,show,hide:()=>{root.visible=false},update,targets:()=>root.visible?centers:off,hit}
 }

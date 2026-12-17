@@ -181,6 +181,50 @@ describe('tactical camera input',()=>{
     s.frame()
     expect(s.send().slot).toBe(0)
   })
+  it('does not use a contested open palm to arm a later gear change',()=>{
+    const s = simulation();s.lock()
+    const left:XY=[.36,.21]
+    // Both wrists claim the same open hand. Only the left remains when it closes.
+    s.frame({left,right:[.375,.215]},[fingers(left,false)])
+    for(let i=0;i<8;i++)s.frame({left},[fingers(left,true)])
+    expect(s.send().slot).toBe(0)
+    s.frame({left},[fingers(left,false)])
+    for(let i=0;i<8;i++)s.frame({left},[fingers(left,true)])
+    expect(s.send().slot).toBe(1)
+  })
+  it('counts observed pinching time, excluding delays waiting for inference',()=>{
+    const s=simulation();s.lock()
+    const left:XY=[.35,.41],closed=[fingers(left,true)]
+    s.frame({left},[fingers(left,false)])
+    s.frame({left},closed)
+    s.frame({left},closed,160,80)
+    s.frame({left},closed,160,120)
+    expect(s.send().reload).toBe(false)
+    s.frame({left},closed,100,100)
+    expect(s.send().reload).toBe(true)
+  })
+  it.each([2,6])('requires fresh open fingers after a shoulder reach interrupts fire for %i frames',frames=>{
+    const s=simulation();s.lock()
+    const right:XY=[.69,.36],closed=[fingers(right,true)]
+    s.frame({right},[fingers(right,false)])
+    s.frame({right},closed)
+    expect(s.send().fire).toBe(true)
+    for(let i=0;i<frames;i++)s.frame({left:[.54,.43],right},closed)
+    expect(s.send()).toMatchObject({fire:false,interact:frames===6})
+    s.frame({right},closed)
+    expect(s.send().fire).toBe(false)
+    s.frame({right},[fingers(right,false)])
+    s.frame({right},closed)
+    expect(s.send().fire).toBe(true)
+  })
+  it('will not jump from a dip that happened inside a menu',()=>{
+    const s=simulation();s.lock()
+    s.m.setPlaying(false)
+    for(let i=0;i<4;i++)s.frame({y:.49})
+    s.m.setPlaying(true)
+    s.frame()
+    expect(s.send().jump).toBe(false)
+  })
   it('ignores typing pinches at desk height without blocking seated movement, aim or a neutral return',()=>{
     const s = simulation();s.m.setTorso(true);s.lock()
     const left:XY=[.36,.74],right:XY=[.74,.35]
