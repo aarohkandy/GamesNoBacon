@@ -57,6 +57,27 @@ describe('camera timing under inference load', () => {
     expect(clock.deliver(captured(735), 860).poses).toHaveLength(1)
   })
 
+  it('scales down sustained 10 Hz backpressure before the wrist input expires', () => {
+    const clock = new FrameClock()
+    // A wrist lift on the laptop took 141 and 145 ms to return. Skipping
+    // the next exposure put the following result 303 ms past capture.
+    clock.deliver(captured(1000), 1141)
+    expect(clock.underLoad).toBe(false)
+    clock.deliver(captured(1100), 1245)
+    expect(clock.bitmapOptions(960, 720)).toMatchObject({ resizeWidth: 640, resizeHeight: 480 })
+    expect(clock.limitRendering).toBe(false)
+    for (let i = 0; i < 25; i++) {
+      const time = 1400 + i * 100
+      clock.deliver(captured(time), time + 80)
+    }
+    expect(clock.underLoad).toBe(true)
+    for (let i = 0; i < 24; i++) {
+      const time = 4000 + i * 100
+      clock.deliver(captured(time), time + 60)
+    }
+    expect(clock.underLoad).toBe(false)
+  })
+
   it('restores smooth display motion ahead of full camera resolution',()=>{
     const clock=new FrameClock()
     let time=0

@@ -361,10 +361,17 @@ test('real local inference locks one player and revokes every command on ambigui
     console.log(`Forward travel in live host snapshots: torso ${torsoTravel.toFixed(2)} m, wrist ${wristTravel.toFixed(2)} m. Straight-ahead packets ${JSON.stringify(forward)}.`);
     console.log(`Release: ${settled.length}/${handRelease.length} tracking at rest, ${handRelease.filter(sample => sample.alive).length} alive, ${releaseCommands} commands, round ${afterHandRelease.round}.`);
     if (settled.length < 6 || wristTravel <= 0.25) {
-      const lossIndex = handGesture.findIndex(sample => sample.tracking !== 'tracking');
+      // Loss can precede the scored lift. Include the last accepted exposure
+      // so its age plus the next delivery gap can be compared with input expiry.
+      const wristFrames = await observations(page, [86, scenes.handRelease[1] - 0.5]);
+      const lossIndex = wristFrames.findIndex((sample, i) =>
+        i > 0 && wristFrames[i - 1].tracking === 'tracking' && sample.tracking !== 'tracking');
+      const expiryAge = lossIndex < 0 ? null :
+        Math.round(wristFrames[lossIndex - 1].ageMs + wristFrames[lossIndex].gapMs);
       console.log('Hand diagnostic', JSON.stringify({
+        previousCaptureAgeMs: expiryAge,
         wristRaised: handGesture.filter(sample => sample.raisedWristOnly).length,
-        nearLoss: lossIndex < 0 ? [] : handGesture.slice(Math.max(0, lossIndex - 3), lossIndex + 3)
+        nearLoss: lossIndex < 0 ? [] : wristFrames.slice(Math.max(0, lossIndex - 3), lossIndex + 3)
           .map(({mediaTime, ageMs, gapMs, detected, tracking, reduced}) =>
             ({mediaTime, ageMs: Math.round(ageMs), gapMs: Math.round(gapMs), detected, tracking, reduced})),
         releaseLocked: handRelease.filter(sample => sample.tracking === 'tracking').length,
