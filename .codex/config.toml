@@ -1,0 +1,11 @@
+# Project defaults for a trusted clone. Keep sign-ins and permissions on each Mac.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "ultra"
+# The desktop model catalog calls the Fast service tier "priority".
+service_tier = "priority"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 12
+default_subagent_model = "gpt-6.3-astra"
+default_subagent_reasoning_effort = "ultra"
