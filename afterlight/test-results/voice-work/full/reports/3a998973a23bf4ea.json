@@ -1,0 +1,19 @@
+{
+  "id": "3a998973a23bf4ea",
+  "speaker": "Teo",
+  "text": "I want you here when I take them off.",
+  "phonemes": "aɪ wˈɔnt juː hˈɪɹ wɛn aɪ tˈeɪk ðˌɛm ˈɔf.",
+  "speed": 1.024,
+  "seconds": 2.0414,
+  "elapsed": 2.387,
+  "rss": 698.4,
+  "reused": false,
+  "bytes": 17648,
+  "peak": -5.2,
+  "lufs": -22.1,
+  "wpm": 264.5,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

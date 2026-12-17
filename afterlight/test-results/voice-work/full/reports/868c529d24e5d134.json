@@ -1,0 +1,19 @@
+{
+  "id": "868c529d24e5d134",
+  "speaker": "Mara",
+  "text": "The last time you gave a Venn a key, you let the city bury her with it.",
+  "phonemes": "ðə lˈæst tˈaɪm juː ɡˈeɪv ɐ vˈɛn ɐ kˈiː, juː lˈɛt ðə sˈɪɾi bˈɛɹi hɜː wɪð ɪt.",
+  "speed": 0.951,
+  "seconds": 3.8084,
+  "elapsed": 15.143,
+  "rss": 582.3,
+  "reused": false,
+  "bytes": 33944,
+  "peak": -5.8,
+  "lufs": -21.9,
+  "wpm": 267.8,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

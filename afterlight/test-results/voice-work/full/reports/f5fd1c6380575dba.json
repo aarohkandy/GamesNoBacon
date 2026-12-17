@@ -1,0 +1,17 @@
+{
+  "id": "f5fd1c6380575dba",
+  "speaker": "Mara",
+  "text": "This is Mara at the tower. Tell me what you can see. One at a time.",
+  "phonemes": "ðɪs ɪz mˈɑːɹə æt ðə tˈaʊɚ. tˈɛl mˌiː wʌt juː kæn sˈiː. wˈʌn æɾə tˈaɪm.",
+  "speed": 0.951,
+  "seconds": 3.972,
+  "elapsed": 3.487,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 36024,
+  "peak": -6.6,
+  "lufs": -21.6,
+  "wpm": 241.7,
+  "clipped": 0,
+  "flags": []
+}

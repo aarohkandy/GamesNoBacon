@@ -1,0 +1,11 @@
+{
+  "name": "local-game-launcher",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check server.mjs && node --check test/launcher.test.mjs && /bin/zsh -n 'Play Games.command'"
+  }
+}

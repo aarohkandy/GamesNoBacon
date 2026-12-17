@@ -1,0 +1,14 @@
+{
+  "name": "arcade-acceptance-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:stub": "QA_STUB=1 playwright test",
+    "test:live": "QA_BASE_URL=http://127.0.0.1:4780 playwright test",
+    "test:live:headed": "QA_BASE_URL=http://127.0.0.1:4780 QA_HEADED=1 playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

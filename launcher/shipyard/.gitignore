@@ -1,0 +1,6 @@
+__pycache__/
+*.blend*
+*.log
+
+.venv/
+.ruff_cache/

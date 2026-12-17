@@ -1,0 +1,529 @@
+/* The chart is its own full-screen surface, including during a scene. */
+.ac-root {
+  --ac-ink: #081318;
+  --ac-paper: #f6edd7;
+  --ac-gold: #ffc279;
+  --ac-teal: #91bcb8;
+  --ac-dim: #90a6a8;
+  --ac-stroke: #87b1b033;
+  --ac-hair: 1px solid var(--ac-stroke);
+  --ac-fine: var(--mono, monospace);
+  --ac-text: var(--sans, sans-serif);
+  --ac-display: var(--serif, Georgia, serif);
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-areas: "head head" "chart detail" "tabs detail";
+  grid-template-columns: minmax(0, 1fr) clamp(306px, 25vw, 420px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: var(--ac-ink);
+  color: var(--ac-paper);
+  text-align: left;
+  font: 400 16px/1.46 var(--ac-text);
+  letter-spacing: normal;
+  user-select: none;
+  animation: ac-appear .32s ease both;
+}
+@keyframes ac-appear {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
+.ac-root *, .ac-root *::before, .ac-root *::after { box-sizing: border-box }
+.ac-root :is(h1,h2,h3,p) { margin: 0; padding: 0 }
+.ac-root button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  font: inherit;
+  text-align: inherit;
+  text-transform: none;
+  letter-spacing: inherit;
+  cursor: pointer;
+  transition: color .18s, background-color .18s, border-color .18s;
+  -webkit-tap-highlight-color: transparent;
+}
+.ac-root [hidden] { display: none }
+.ac-root button:focus-visible { outline: 1px solid var(--ac-gold); outline-offset: -2px }
+.ac-root button:hover { color: var(--ac-gold) }
+.ac-root button > * { pointer-events: none }
+.ac-root svg { display: block; width: 20px; height: 20px; flex: none }
+.ac-root .ac-head {
+  grid-area: head;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(16px,3vw,64px);
+  padding: clamp(18px,3.1vh,44px) clamp(24px,3.3vw,72px);
+  border-bottom: var(--ac-hair);
+  background: linear-gradient(100deg,#10272d73,transparent 72%);
+}
+.ac-root .ac-kicker, .ac-root .ac-meta, .ac-root .ac-list-title,
+.ac-root .ac-esc, .ac-root .ac-cta-label, .ac-root .ac-number {
+  font: 500 10px/1.45 var(--ac-fine);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.ac-root .ac-kicker { color: var(--ac-gold); white-space: pre }
+.ac-root .ac-heading {
+  margin-top: 4px;
+  font: 400 clamp(28px, 3vw, 48px)/1.06 var(--ac-display);
+  letter-spacing: -.025em;
+}
+.ac-root .ac-routes {
+  display: flex;
+  gap: 0;
+  margin-left: auto;
+  border-bottom: var(--ac-hair);
+}
+.ac-root .ac-route {
+  padding: 12px 17px;
+  border-bottom: 1px solid transparent;
+  color: var(--ac-dim);
+  font: 500 11px/1.2 var(--ac-fine);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.ac-root .ac-route[aria-pressed="true"] {
+  color: var(--ac-gold);
+  border-color: var(--ac-gold);
+  background: linear-gradient(0deg,#ffbd7214,transparent 82%);
+  box-shadow: 0 1px var(--ac-gold);
+}
+.ac-root .ac-done { gap: 12px; min-height: 42px; margin-left: auto; padding: 0 4px }
+.ac-root .ac-done svg { width: 24px; height: 24px }
+.ac-root .ac-routes:not([hidden]) + .ac-done { margin-left: 0 }
+.ac-root .ac-esc { color: var(--ac-dim); font-size: 11px }
+
+.ac-root .ac-viewport {
+  grid-area: chart;
+  position: relative;
+  min-height: 0;
+  background:
+    radial-gradient(ellipse at 40% 39%, #19383b80, #0c1d2320 68%, transparent),
+    linear-gradient(130deg, #0c1d22, #071016);
+  overflow: hidden;
+  isolation: isolate;
+}
+/* Tidal contours and a fine printed grid behind the hand-pannable graph. */
+.ac-root .ac-viewport::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  z-index: -1;
+  background:
+    repeating-radial-gradient(ellipse 54% 26% at 18% 78%, transparent 0 17px, #5c91951b 18px, transparent 19px 23px),
+    repeating-radial-gradient(ellipse 38% 44% at 86% 22%, transparent 0 19px, #5c919514 20px, transparent 21px 25px);
+  transform: rotate(-19deg) skew(-7deg);
+  mask-image: linear-gradient(102deg,#000,transparent 47%,#000);
+}
+.ac-root .ac-viewport::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg,#061116 0,#061116ed 36px,transparent 87px),radial-gradient(ellipse at center, transparent 55%,#02090f42);
+}
+.ac-root .ac-field {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, #8ab0ac38 .9px, transparent 1.1px);
+  touch-action: none;
+  cursor: grab;
+  overflow: clip;
+}
+.ac-root .ac-field.ac-grabbing, .ac-root .ac-grabbing button { cursor: grabbing }
+.ac-root .ac-stage {
+  position: absolute;
+  top: 0; left: 0;
+  width: 0; height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.ac-root .ac-stage > svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: auto; height: auto;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.ac-root .ac-line {
+  fill: none;
+  stroke: #527078;
+  stroke-width: 1.4;
+  stroke-dasharray: 4 6;
+  vector-effect: non-scaling-stroke;
+}
+.ac-root .ac-line.ac-discovered { stroke: var(--ac-teal); stroke-dasharray: none }
+.ac-root .ac-line.ac-active {
+  stroke: #ffcc87;
+  stroke-width: 2.6;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px #ffac5390);
+}
+.ac-root .ac-node {
+  position: absolute;
+  width: 176px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--ac-teal);
+  outline: none;
+}
+.ac-root .ac-node:focus-visible { outline: none }
+.ac-root .ac-node.ac-run { color: var(--ac-gold) }
+.ac-root .ac-node.ac-unknown { color: #77949a }
+.ac-root .ac-glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #0a1a20;
+  transition: color .2s, border .2s, transform .2s, box-shadow .2s;
+}
+.ac-root .ac-unknown .ac-glyph { width: 31px; height: 31px }
+.ac-root .ac-unknown svg { width: 14px; height: 14px }
+.ac-root .ac-run .ac-glyph {
+  box-shadow: 0 0 0 3px #ffc2791a, 0 0 22px #ffbb6f4d;
+  background: #2b231c;
+  border-width: 2px;
+}
+.ac-root .ac-current .ac-glyph { background: var(--ac-gold); color: #2c2119 }
+.ac-root .ac-glyph::before, .ac-root .ac-glyph::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .22s, transform .22s;
+}
+.ac-root .ac-glyph::before {
+  inset: -7px;
+  border: 1px solid var(--ac-gold);
+  border-radius: 50%;
+  box-shadow: 0 0 18px #ffb65b52, inset 0 0 8px #ffb65b25;
+}
+.ac-root .ac-glyph::after {
+  inset: -10px;
+  border: 1px solid var(--ac-gold);
+  border-radius: 50%;
+  mask-image: conic-gradient(#000 0 4deg,transparent 4deg 86deg,#000 86deg 94deg,transparent 94deg 176deg,#000 176deg 184deg,transparent 184deg 266deg,#000 266deg 274deg,transparent 274deg 356deg,#000 356deg);
+}
+.ac-root .ac-node[aria-pressed="true"] .ac-glyph::before,
+.ac-root .ac-node[aria-pressed="true"] .ac-glyph::after { opacity: 1 }
+.ac-root .ac-node:focus-visible .ac-glyph {
+  outline: 2px solid var(--ac-paper);
+  outline-offset: 2px;
+  background: var(--ac-paper);
+  color: var(--ac-ink);
+}
+.ac-root .ac-node:focus-visible .ac-glyph::before { opacity: 0 }
+.ac-root .ac-node:hover .ac-glyph { transform: scale(1.12); border-color: var(--ac-gold) }
+.ac-root .ac-node-time, .ac-root .ac-node-label {
+  position: absolute;
+  width: 100%;
+  text-shadow: 0 2px 4px #07171e,0 0 6px #07171e,0 0 10px #07171e;
+}
+.ac-root .ac-node-time { bottom: calc(50% + 30px); font: 500 11px/1.2 var(--ac-fine); letter-spacing: .1em }
+.ac-root .ac-node-label {
+  top: calc(50% + 30px);
+  color: var(--ac-paper);
+  font: 600 15px/1.22 var(--ac-text);
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.ac-root .ac-run .ac-node-label { color: #ffe6be; font-weight: 700 }
+.ac-root .ac-node[aria-pressed="true"] .ac-node-label { color: var(--ac-gold) }
+/* At chapter scale, spend the clock's space on titles. The map transforms
+   the markers, so compensate for that transform to keep text near 12px. */
+.ac-root .ac-overview .ac-node-time { display: none }
+.ac-root .ac-overview .ac-node-label {
+  font-size: clamp(15px,calc(12px / var(--ac-zoom)),36px);
+  line-height: 1.12;
+  text-wrap: wrap;
+}
+.ac-root .ac-distant .ac-node-label { -webkit-line-clamp: 1 }
+.ac-root .ac-legend, .ac-root .ac-tools, .ac-root .ac-guide {
+  position: absolute;
+  bottom: clamp(14px,2.3vh,32px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 17px;
+}
+.ac-root .ac-legend { left: clamp(20px,3.3vw,72px); min-height: 36px; pointer-events: none }
+.ac-root .ac-guide {
+  right: calc(clamp(12px,1.8vw,30px) + 182px);
+  min-height: 39px;
+  gap: 20px;
+  pointer-events: none;
+}
+.ac-root .ac-legend span, .ac-root .ac-gesture {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ac-dim);
+  font: 400 11px/1.2 var(--ac-fine);
+}
+.ac-root .ac-gesture { color: #aec4c2 }
+.ac-root .ac-gesture svg { height: 16px; width: 16px; color: var(--ac-teal) }
+.ac-root .ac-legend span::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg) }
+.ac-root .ac-on::before { background: var(--ac-gold); box-shadow: 0 0 7px #ffb56788 }
+.ac-root .ac-seen::before { background: var(--ac-teal) }
+.ac-root .ac-lost::before { border: 1px solid var(--ac-dim) }
+.ac-root .ac-tools { right: clamp(12px,1.8vw,30px); gap: 0; background: #0a171ad9; border: var(--ac-hair) }
+.ac-root .ac-icon { width: 39px; height: 37px; color: #cedcd8 }
+.ac-root .ac-icon svg { width: 18px; height: 18px }
+.ac-root .ac-icon + .ac-icon { border-left: var(--ac-hair) }
+.ac-root .ac-icon:hover { background: #ffc27910 }
+
+.ac-root .ac-detail {
+  --ac-inset: clamp(21px,2vw,40px);
+  grid-area: detail;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: var(--ac-hair);
+  background: linear-gradient(175deg, #10262c, #0b191e 72%);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #617d80 transparent;
+  overscroll-behavior: contain;
+}
+.ac-root .ac-shot {
+  position: relative;
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 95px;
+  height: min(25vh,265px);
+  background: #0b1a20 center 37% / cover no-repeat;
+  mask-image: linear-gradient(black 56%, transparent 100%);
+  animation: ac-appear .32s ease both;
+}
+.ac-root .ac-sealed {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #224047, #0c1d23 72%);
+  color: var(--ac-teal);
+}
+.ac-root .ac-sealed svg { width: 30px; height: 30px; opacity: .7; stroke-width: 1 }
+.ac-root .ac-info { position: relative; margin-top: -8px; padding: 0 var(--ac-inset) 26px; animation: ac-appear .26s ease both }
+.ac-root .ac-meta { color: var(--ac-gold) }
+.ac-root .ac-title {
+  margin-top: 9px;
+  font: 400 clamp(24px,2.12vw,35px)/1.09 var(--ac-display);
+  letter-spacing: -.022em;
+  text-wrap: balance;
+}
+.ac-root .ac-place { margin-top: 11px; font: 400 12px/1.45 var(--ac-fine); color: #aec4c2 }
+.ac-root .ac-decisions { margin-top: clamp(21px,4.5vh,42px); border-top: var(--ac-hair); padding-top: 17px }
+.ac-root .ac-list-title { margin-bottom: 8px; color: var(--ac-dim) }
+.ac-root .ac-choice {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 42px;
+  gap: 11px;
+  padding: 10px 0;
+  border-bottom: var(--ac-hair);
+  color: var(--ac-teal);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ac-root .ac-choice svg { width: 16px; height: 16px }
+.ac-root .ac-choice svg:last-child { margin-left: auto }
+.ac-root .ac-choice.ac-traveled { color: var(--ac-gold) }
+.ac-root .ac-choice:hover { color: var(--ac-paper) }
+.ac-root .ac-unseen, .ac-root .ac-note { margin-top: 14px; color: #9fb5b6; font: 400 13px/1.52 var(--ac-text) }
+.ac-root .ac-unseen { font: 400 11px/1.4 var(--ac-fine) }
+.ac-root .ac-actions { display: grid; gap: 10px; margin-top: auto; padding: 0 var(--ac-inset) var(--ac-inset) }
+.ac-root .ac-actions:empty { display: none }
+.ac-root .ac-play, .ac-root .ac-goto {
+  width: 100%;
+  min-height: 48px;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #ffc27999;
+  background: #ffc27906;
+  color: var(--ac-gold);
+}
+.ac-root .ac-goto { border: var(--ac-hair); color: var(--ac-paper) }
+.ac-root .ac-play:hover, .ac-root .ac-goto:hover { background: var(--ac-gold); color: #141a1a }
+.ac-root .ac-cta-label { font-size: 11px }
+.ac-root .ac-tabs {
+  grid-area: tabs;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: clamp(6px,1vw,20px);
+  min-width: 0;
+  padding: 0 clamp(20px,3.3vw,72px) clamp(20px,3.4vh,44px);
+  background: #061116;
+}
+.ac-root .ac-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 0 0;
+  color: #7e969c;
+}
+.ac-root .ac-tab::before, .ac-root .ac-tab::after {
+  content:"";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: #82a7ac4f;
+}
+.ac-root .ac-tab::after { width: var(--ac-progress); height: 2px; background: var(--ac-teal) }
+.ac-root .ac-tab.ac-visited { color: #b7c9c9 }
+.ac-root .ac-tab[aria-current="step"] { color: var(--ac-gold) }
+.ac-root .ac-tab[aria-current="step"]::before { background: #ffc2798a }
+.ac-root .ac-tab[aria-current="step"]::after { background: var(--ac-gold); box-shadow: 0 0 10px #ffc27950 }
+.ac-root .ac-number { font-size: 12px }
+.ac-root .ac-chapter { width: 100%; font: 500 12px/1.32 var(--ac-text); text-wrap: balance; overflow-wrap: anywhere }
+
+@media (max-width: 1020px) {
+  .ac-root .ac-legend { gap: 13px }
+  .ac-root .ac-legend span { gap: 6px; font-size: 10px }
+  .ac-root .ac-chapter { font-size: 11px }
+  .ac-root .ac-route { padding: 10px 12px }
+}
+@media (max-width: 1020px), (max-height: 610px) {
+  .ac-root .ac-guide { display: none }
+}
+@media (max-width: 835px) and (orientation: portrait) {
+  .ac-root {
+    grid-template-areas: "head" "chart" "tabs" "detail";
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0,1fr) auto min(32dvh,290px);
+  }
+  .ac-root .ac-detail {
+    --ac-inset: 18px;
+    display: grid;
+    grid-template-areas: "shot info" "shot actions";
+    grid-template-columns: 33% minmax(0,1fr);
+    grid-template-rows: 1fr auto;
+    border-left: none;
+    border-top: var(--ac-hair);
+  }
+  .ac-root .ac-shot {
+    grid-area: shot;
+    height: 100%;
+    min-height: 0;
+    background-position: 62% 36%;
+    mask-image: linear-gradient(90deg,#000 40%,transparent);
+  }
+  .ac-root .ac-info { grid-area: info; margin: 0; padding: 20px var(--ac-inset) 10px 0 }
+  .ac-root .ac-title { font-size: 22px; margin-top: 5px }
+  .ac-root .ac-place { margin-top: 6px; font-size: 11px }
+  .ac-root .ac-decisions { margin-top: 12px; padding-top: 10px }
+  .ac-root .ac-list-title { display: none }
+  .ac-root .ac-actions { grid-area: actions; padding-left: 0; padding-bottom: max(14px,env(safe-area-inset-bottom)) }
+  .ac-root .ac-choice { padding: 3px 0; min-height: 34px; font-size: 13px }
+  .ac-root .ac-note, .ac-root .ac-unseen { margin-top: 9px; font-size: 11px }
+  .ac-root .ac-play, .ac-root .ac-goto { min-height: 38px; padding: 8px 10px }
+  .ac-root .ac-tabs { padding-bottom: 12px }
+  .ac-root .ac-tab { padding-top: 10px }
+}
+@media (max-width: 700px) {
+  .ac-root .ac-head {
+    padding: max(16px,env(safe-area-inset-top)) 17px 13px;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .ac-root .ac-heading { font-size: 24px }
+  .ac-root .ac-kicker { font-size: 9px }
+  .ac-root .ac-routes { order: 3; width: 100%; margin: 0; border: 0 }
+  .ac-root .ac-route { padding: 9px 13px 7px; font-size: 10px; flex: 1 }
+  .ac-root .ac-esc { display: none }
+  .ac-root .ac-routes:not([hidden]) + .ac-done { margin-left: auto }
+  .ac-root .ac-done { min-width: 38px; min-height: 38px }
+  .ac-root .ac-legend { left: 14px; bottom: 14px; gap: 12px }
+  .ac-root .ac-tools { gap: 0; bottom: 12px }
+  .ac-root .ac-icon { width: 34px; height: 34px }
+  .ac-root .ac-tabs { padding: 0 14px 10px }
+  .ac-root .ac-tab { align-items: center; min-height: 36px }
+  .ac-root .ac-chapter { display: none }
+  .ac-root .ac-cta-label, .ac-root .ac-meta { font-size: 10px; letter-spacing: .1em }
+}
+@media (max-width: 475px) {
+  .ac-root .ac-legend { flex-direction: column; align-items: flex-start; gap: 4px }
+  .ac-root .ac-legend span { font-size: 9px }
+  .ac-root .ac-detail { grid-template-columns: 26% minmax(0,1fr) }
+  .ac-root .ac-info { padding-top: 14px }
+  .ac-root .ac-title { font-size: 19px }
+  .ac-root .ac-actions { gap: 5px }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  .ac-root { grid-template-columns: minmax(0,1fr) clamp(235px,31vw,310px) }
+  .ac-root .ac-head { padding: 10px 18px; gap: 12px; flex-wrap: nowrap }
+  .ac-root .ac-heading { font-size: 22px; margin-top: 3px }
+  .ac-root .ac-kicker, .ac-root .ac-meta { font-size: 9px; letter-spacing: .09em }
+  .ac-root .ac-routes { width: auto; order: 0; margin-left: auto }
+  .ac-root .ac-route { padding: 8px; font-size: 9px }
+  .ac-root .ac-done { min-width: 28px }
+  .ac-root .ac-esc, .ac-root .ac-chapter, .ac-root .ac-list-title { display: none }
+  .ac-root .ac-detail { --ac-inset: 14px }
+  .ac-root .ac-shot { min-height: 65px; height: 21vh }
+  .ac-root .ac-info { padding-bottom: 12px }
+  .ac-root .ac-title { font-size: 19px; margin-top: 4px }
+  .ac-root .ac-place, .ac-root .ac-unseen, .ac-root .ac-note { font-size: 11px; margin-top: 7px }
+  .ac-root .ac-decisions { margin-top: 10px; padding-top: 5px }
+  .ac-root .ac-choice { font-size: 12px; min-height: 34px; padding: 4px 0 }
+  .ac-root .ac-play, .ac-root .ac-goto { min-height: 36px; padding: 7px 10px }
+  .ac-root .ac-tabs { padding: 0 18px 8px }
+  .ac-root .ac-tab { min-height: 31px; align-items: center; padding-top: 8px }
+  .ac-root .ac-legend { bottom: 5px; left: 13px; gap: 10px }
+  .ac-root .ac-tools { bottom: 7px; right: 12px }
+  .ac-root .ac-icon { width: 31px; height: 31px }
+  .ac-root .ac-legend span { font-size: 9px }
+}
+@media (max-width: 660px) and (orientation: landscape) {
+  .ac-root .ac-legend { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-root, .ac-root *, .ac-root *::before, .ac-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ac-root .ac-still { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 60% 37% }
+.ac-root .ac-result { display: block; margin-top: 2px; color: var(--ac-dim); font: 400 11px/1.4 var(--ac-fine) }
+@media (max-width: 835px) and (orientation: portrait) {
+  .ac-root .ac-still[data-still="mara"] { object-position: 84% 40% }
+  .ac-root .ac-still[data-still="ines"] { object-position: 89% 40% }
+  .ac-root .ac-still[data-still="sil"] { object-position: 30% 40% }
+  .ac-root .ac-still[data-still="teo"] { object-position: 49% 40% }
+}
+.ac-root .ac-synopsis {
+  margin-top: clamp(18px, 2.8vh, 32px);
+  font: 400 calc(clamp(16px,1.22vw,20px) * var(--type-scale,1))/1.5 var(--ac-display);
+  color: #ece5d4;
+  text-wrap: pretty;
+}
+.ac-root .ac-synopsis + .ac-decisions { margin-top: 22px }
+@media (max-height: 610px), (max-width: 835px) and (orientation: portrait) {
+  .ac-root .ac-synopsis { margin-top: 13px; font-size: calc(15px * var(--type-scale,1)); line-height: 1.42 }
+  .ac-root .ac-synopsis + .ac-decisions { margin-top: 13px }
+}

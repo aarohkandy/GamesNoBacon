@@ -1,0 +1,83 @@
+.live-world,.world-loading,.viewfinder,.lamp-ui {position:absolute;inset:0;width:100%;height:100%}
+.live-world {overflow:hidden;opacity:0;transition:opacity .6s}
+.live-world.ready {opacity:1}
+.viewfinder {touch-action:none;outline:none}
+.lantern-world .viewfinder {cursor:grab}
+.world-loading {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:17px;background:#041317ba;color:#ffc685;pointer-events:none;animation:fade-in .24s ease-out}
+.world-loading .glyph {width:42px;height:42px;animation:pulse 1.3s alternate infinite}
+@keyframes pulse {from{opacity:.48}to{opacity:1}}
+.lamp-ui {pointer-events:none;background:linear-gradient(90deg,#020a0dcb,#0311158c 29%,transparent 62%),linear-gradient(180deg,#02090bbb,transparent 18%,transparent 84%,#02090b99)}
+.lamp-ui button {pointer-events:auto}
+.lamp-ui.opening {opacity:0;transition:opacity .45s}
+.light-panel {position:absolute;left:7.35vw;width:min(36vw,620px);top:50%;transform:translateY(-45%);text-shadow:0 2px 15px black}
+.light-panel h2 {font:400 clamp(46px,5.15vw,99px)/1.12 var(--display);letter-spacing:-.04em;margin:.15em 0 .35em}
+.inspect-info {min-height:clamp(129px,19vh,225px);max-width:38ch;padding-bottom:22px}
+.inspect-info h3 {font:400 clamp(20px,1.7vw,30px)/1.35 var(--serif);color:var(--gold);margin-bottom:.45em}
+.inspect-info p {font:500 clamp(15px,1.13vw,20px)/1.58 var(--sans);text-wrap:pretty}
+.lamp-options {display:grid;border-top:var(--hair);width:min(100%,460px)}
+.lamp-options .answer {padding-block:clamp(13px,2.14vh,33px)}
+.lamp-inspect {display:flex;flex-direction:column;align-items:center;position:absolute;left:67%;bottom:4vh;transform:translateX(-50%);width:max-content;max-width:45vw;gap:11px;text-shadow:0 2px 9px black}
+.lamp-inspect > span {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;text-transform:uppercase;letter-spacing:.09em;color:#e6e3d8e6;font:400 clamp(10px,.77vw,14px)/1.3 var(--mono)}
+.lamp-inspect > span > span {white-space:nowrap}
+.detail-controls {display:flex;align-items:center;gap:6px}
+.detail-controls button {font:550 clamp(14px,1.06vw,19px)/1.4 var(--sans);padding:6px 15px 7px;border-bottom:1px solid #e3e3db50;background:#07151ab0;backdrop-filter:blur(8px)}
+.detail-controls button[aria-pressed=true],.detail-controls button:hover {border-color:var(--gold);color:var(--gold)}
+@media(max-aspect-ratio:1.14) {
+  .lamp-ui {background:linear-gradient(180deg,#02090aaa,transparent 18%,transparent 38%,#01070cb0 62%,#061116f9)}
+  .light-panel {left:6vw;top:auto;transform:none;width:88vw;bottom:3%}
+  .light-panel .eyebrow,.light-panel h2 {display:none}
+  .lamp-inspect {bottom:39%;left:50%;max-width:92vw;gap:6px}
+  .inspect-info {min-height:auto;max-width:none;padding-bottom:10px}
+  .inspect-info h3 {margin-bottom:3px}
+  .inspect-info p {font-size:14px;line-height:1.4}
+  .lamp-options .answer {padding-block:9px}
+}
+@media(max-height:570px) and (min-aspect-ratio:1.14) {
+  .light-panel {top:54%;width:41%;left:5%}
+  .light-panel h2 {font-size:32px;margin-block:.15em}
+  .light-panel .eyebrow {display:none}
+  .inspect-info {min-height:auto;padding-bottom:9px}
+  .inspect-info h3 {font-size:18px;margin:3px 0}
+  .inspect-info p {font-size:13px;line-height:1.35}
+  .lamp-options .answer {padding-block:8px}
+  .detail-controls button {font-size:13px;padding:6px 10px}
+}
+@media(max-height:570px) and (pointer:coarse) {
+  .lamp-inspect > span {display:none}
+}
+
+.passage {position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#020a0f7a,transparent 25%,transparent 77%,#020b1082);text-shadow:0 2px 12px #01090c}
+.passage:has(.voyage-status[hidden]) {background:linear-gradient(90deg,#020c12a8 0%,#030c126b 28%,transparent 61%),linear-gradient(0deg,#01080da1 0%,transparent 44%,transparent 82%,#020b1099)}
+.passage button {pointer-events:auto}
+.voyage-start {position:absolute;left:7vw;max-width:min(430px,40vw);bottom:12vh}
+.voyage-start h2 {margin:.2em 0 .23em;font:400 clamp(36px,4.1vw,90px)/1.08 var(--serif);letter-spacing:-.045em}
+.voyage-start p {max-width:35ch;text-wrap:pretty;font:530 clamp(16px,1.24vw,26px)/1.55 var(--sans)}
+.voyage-commands {display:flex;gap:24px;margin-top:2.2vh;align-items:center}
+.voyage-help {display:block;color:#ebe6dacc;margin-top:18px;font:400 clamp(10px,.8vw,16px)/1.45 var(--mono);letter-spacing:.04em}
+.voyage-status {position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center}
+.gate-message {position:absolute;top:16%;text-align:center;color:#fff7e7;background:linear-gradient(90deg,transparent,#0712158f 23%,#0712158f 76%,transparent);padding:12px 22px;left:var(--bearing,50%);transform:translateX(-50%);transition:left .2s linear;font:550 clamp(15px,1.13vw,24px)/1.4 var(--sans);min-width:16em}
+.gate-progress {display:flex;gap:14px;margin-top:12px;justify-content:center}
+.gate-progress i {width:9px;height:9px;transform:rotate(45deg);border:1px solid #eee9d8ad}
+.gate-progress i.passed {background:var(--gold);box-shadow:0 0 10px #ff9749}
+.gate-progress i.missed {background:#e9674a;border-color:#ff8964}
+.rudder {display:flex;align-items:center;justify-content:center;gap:20px;position:absolute;bottom:4vh}
+.rudder button {width:50px;height:50px;border-radius:50%;background:#04101799;color:#ffe1b5;border:1px solid #fff5dc77;touch-action:none}
+.rudder button:active {color:#111013;background:var(--gold)}
+.distance {width:86px;text-align:center;display:grid;gap:4px;font:500 19px/1.2 var(--mono);color:white}
+.distance small {font:500 10px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:#fce3bd}
+.voyage-status [data-pilot] {position:absolute;bottom:4vh;right:var(--pad);background:#04101780}
+.voyage-status [data-pilot]:hover {color:var(--gold)}
+@media(max-width:740px){
+  .voyage-start {max-width:85vw;bottom:9%}
+  .voyage-status [data-pilot] {bottom:14vh;right:50%;transform:translateX(50%)}
+  .gate-message {left:50%;top:18%}
+}
+@media(max-height:480px) and (min-aspect-ratio:1.25){
+  .voyage-start {bottom:6vh;max-width:54vw}
+  .voyage-start h2 {font-size:31px}
+  .voyage-start p {font-size:14px}
+  .voyage-start .voyage-commands {margin-top:6px}
+  .voyage-start .voyage-help {margin-top:8px}
+  .voyage-status [data-pilot] {bottom:4vh;right:var(--pad);transform:none}
+}
+

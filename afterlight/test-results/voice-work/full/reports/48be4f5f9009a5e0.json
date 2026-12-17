@@ -1,0 +1,19 @@
+{
+  "id": "48be4f5f9009a5e0",
+  "speaker": "Sil",
+  "text": "Your office wants you up on the hill. I can take you. Or we do what we used to do.",
+  "phonemes": "jʊɹ ˈɑːfɪs wˈɔnts juː ˌʌp ɔnðə hˈɪl. aɪ kæn tˈeɪk juː. ɔːɹ wiː dˈuː wʌt wiː jˈuːs tə dˈuː.",
+  "speed": 1.006,
+  "seconds": 4.5553,
+  "elapsed": 5.518,
+  "rss": 535.6,
+  "reused": false,
+  "bytes": 40593,
+  "peak": -3.6,
+  "lufs": -22.7,
+  "wpm": 263.4,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080c10">
+  <title>Arcade · Game library</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="art/parallax.jpg" as="image">
+  <link href="library.css" rel="stylesheet">
+  <script type="module" src="library.js"></script>
+</head>
+<body data-game="parallax">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="px" viewBox="0 0 559 64">
+        <path fill-rule="evenodd" d="M0 64V0h42q19 0 19 18v7q0 18-19 18H12v21ZM12 11v21h29q8 0 8-8v-5q0-8-8-8Z"/>
+        <path id="letter-a" transform="translate(59)" d="M0 64 29 0h13l29 64H58L35.5 13 13 64ZM25 50l4.5-10H54l4 10Z"/>
+        <path transform="translate(139)" fill-rule="evenodd" d="M0 64V0h43q19 0 19 18v5q0 16-16 18l19 23H50L32 42H12v22ZM12 11v20h30q8 0 8-8v-4q0-8-8-8Z"/>
+        <use href="#letter-a" x="151"/>
+        <path id="letter-l" transform="translate(290)" d="M0 0h12v53h43l-5 11H0Z"/>
+        <use href="#letter-l" x="64"/><use href="#letter-a" x="352"/>
+        <path transform="translate(486)" d="M0 0h16l20 23L56 0h16L44 32l28 32H56L36 41 16 64H0l28-32Z"/>
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M5.2 4.4a1.6 1.6 0 0 1 2.4-1.39l13 7.6a1.6 1.6 0 0 1 0 2.78l-13 7.6a1.6 1.6 0 0 1-2.4-1.39Z" stroke="none" fill="currentColor"/></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+      <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+      <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
+      <symbol id="guide" viewBox="0 0 24 24"><path d="M2.5 5.5c3-1.1 6.6-1.1 9.5 1 2.9-2.1 6.5-2.1 9.5-1v13c-3-1.1-6.6-1.1-9.5 1-2.9-2.1-6.5-2.1-9.5-1zM12 6.5v13"/></symbol>
+      <symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-35 12 12)"/></symbol>
+      <symbol id="lan" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="7" rx="1.5"/><path d="M12 10v4H5v3m7-3h7v3"/><rect x="2" y="17" width="6" height="4" rx="1"/><rect x="16" y="17" width="6" height="4" rx="1"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/><rect x="9" y="9" width="12" height="12" rx="2"/></symbol>
+      <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+    </defs>
+  </svg>
+  <div class="scenery" aria-hidden="true">
+    <img src="art/parallax.jpg" alt="" fetchpriority="high">
+    <img src="art/crosswind.jpg" alt="">
+    <img src="art/afterlight.jpg" alt="">
+  </div>
+  <header>
+    <div class="brand"><img src="mark.svg" width="41" height="34" alt="">ARCADE</div>
+    <div class="tools">
+      <button class="icon-button" id="audio" type="button" aria-label="Library sounds" aria-pressed="false" title="Turn on library sounds"><svg class="icon"><use href="#mute"/></svg></button>
+      <button class="icon-button" id="fullscreen" type="button" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg class="icon"><use href="#expand"/></svg></button>
+      <time></time>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="game-title">
+      <div id="intro">
+        <div class="kicker"><span id="genre"></span><span class="dot"></span><span id="players"></span></div>
+        <h1 id="game-title"></h1>
+        <p id="synopsis"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="launch" class="primary" disabled><svg class="icon"><use href="#play"/></svg><span>Play game</span></button>
+        <button type="button" id="network" class="secondary" hidden><svg class="icon"><use href="#lan"/></svg><span>Host on LAN</span></button>
+        <button type="button" id="roam" class="secondary" hidden><svg class="icon"><use href="#orbit"/></svg>Free roam</button>
+        <button type="button" id="learn" class="secondary"><svg class="icon"><use href="#guide"/></svg>How to play</button>
+        <button type="button" id="halt" class="secondary" hidden><svg class="icon"><use href="#stop"/></svg>Stop</button>
+      </div>
+      <p id="report" role="status" aria-live="polite"></p>
+    </section>
+    <section class="library" aria-labelledby="library-title">
+      <div class="library-head">
+        <h2 id="library-title">Game library</h2>
+        <div class="stepper">
+          <span class="counter" aria-hidden="true"><b id="index">01</b> / 03</span>
+          <button type="button" class="icon-button" id="previous" aria-label="Previous game" title="Previous game (←)"><svg class="icon"><use href="#back"/></svg></button>
+          <button type="button" class="icon-button" id="next-game" aria-label="Next game" title="Next game (→)"><svg class="icon"><use href="#next"/></svg></button>
+        </div>
+      </div>
+      <div class="games" role="group" aria-label="Choose a game"></div>
+    </section>
+  </main>
+  <dialog id="guide-panel" aria-labelledby="guide-title">
+    <div class="dialog-banner">
+      <img id="preview" alt="">
+      <span id="caption"></span>
+      <button class="icon-button dismiss" type="button" aria-label="Close guide" autofocus><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <div class="panel-body">
+      <h2 id="guide-title">How to play</h2>
+      <div id="guide-tabs" role="tablist" aria-label="Guide topics"></div>
+      <div id="guide-topics"></div>
+    </div>
+  </dialog>
+  <dialog id="session" aria-labelledby="session-title">
+    <div class="panel-body">
+      <button class="icon-button dismiss" type="button" aria-label="Close" autofocus><svg class="icon"><use href="#close"/></svg></button>
+      <div class="kicker" id="session-game"></div>
+      <h2 id="session-title"></h2>
+      <p id="session-info"></p>
+      <div id="addresses"></div>
+      <p id="session-report" role="status"></p>
+      <div class="actions">
+        <button class="primary" type="button" id="confirm"></button>
+        <button class="secondary dismiss" type="button" id="cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+  <noscript>This game library requires JavaScript.</noscript>
+</body>
+</html>

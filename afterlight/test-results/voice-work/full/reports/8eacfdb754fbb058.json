@@ -1,0 +1,19 @@
+{
+  "id": "8eacfdb754fbb058",
+  "speaker": "Sil",
+  "text": "You don’t get to spend my boat for me.",
+  "phonemes": "juː dˈoʊnt ɡɛt tə spˈɛnd maɪ bˈoʊt fɔːɹ mˌiː.",
+  "speed": 1.006,
+  "seconds": 1.9797,
+  "elapsed": 2.193,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 18244,
+  "peak": -6.7,
+  "lufs": -22.1,
+  "wpm": 272.8,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

@@ -1,0 +1,35 @@
+.authority-ui {position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#04090ed6,transparent 17%,transparent 80%,#03090fa8),linear-gradient(90deg,#030c10eb,rgba(4,14,19,.61) 23%,transparent 54%);transition:opacity .38s ease}
+.authority-ui button {pointer-events:auto}
+.auth-survey {position:absolute;left:6.7%;top:49%;transform:translateY(-45%);width:31%;max-width:565px;text-shadow:0 3px 18px #000}
+.auth-survey h2 {font:400 clamp(32px,3.85vw,79px)/1.08 var(--display);letter-spacing:-.04em;margin:.4em 0 .6em;text-wrap:balance}
+.auth-choices {display:grid;border-top:var(--hair);max-width:450px}
+.auth-choices .answer {padding-block:clamp(11px,2.3vh,35px)}
+.authority-ui:not([data-mode=survey]) {background:linear-gradient(180deg,#03090dbd,transparent 17%,transparent 70%,#040a0ebf 88%,#03090fea)}
+.authority-ui:not([data-mode=survey]) .auth-survey,
+.authority-ui[data-mode=survey] .auth-toolbar,
+.authority-ui[data-mode=writing] [data-take-key],
+.authority-ui[data-mode=signed] [data-write] {display:none}
+.authority-ui.leaving {opacity:0}
+.auth-toolbar {position:absolute;left:6.7%;right:6.7%;bottom:5%;display:grid;grid-template-columns:1fr 1.8fr 1fr;align-items:center;gap:20px}
+.auth-toolbar .action {justify-self:end}
+.auth-toolbar .text-link {justify-self:start}
+.auth-hint {font:500 clamp(15px,1.18vw,23px)/1.5 var(--sans);text-align:center;color:var(--ivory,#fff9e8);text-shadow:0 1px 5px black}
+.auth-hint kbd {font:500 .91em/1 var(--mono);border:1px solid #e7cf9c85;padding:.17em .45em;border-radius:3px;color:var(--gold)}
+@media(max-aspect-ratio:1.15){
+  .auth-survey {top:auto;transform:none;bottom:6%;width:87%;max-width:none}
+  .auth-choices {max-width:none}
+  .auth-survey h2 {font-size:clamp(28px,5.6vw,48px)}
+  .auth-survey h2 br {display:none}
+  .authority-ui[data-mode=survey] {background:linear-gradient(180deg,#021019cd,transparent 20%,transparent 43%,#041317d1 59%,#061118)}
+  .auth-toolbar {grid-template-columns:1fr 1fr;gap:18px 8px}
+  .auth-hint {grid-row:1;grid-column:1/-1}
+  .auth-toolbar .action {white-space:nowrap;padding:.85em;font-size:14px}
+}
+@media(max-height:560px) and (min-aspect-ratio:1.15){
+  .auth-survey {left:5%;width:37%}
+  .auth-choices .answer {padding-block:8px}
+  .auth-survey h2 {font-size:clamp(22px,6.4vh,34px);margin:.24em 0 .35em}
+  .auth-toolbar {left:4%;right:4%;bottom:3%;gap:10px;grid-template-columns:auto 1fr auto}
+  .auth-toolbar button {font-size:13px;padding:.8em}
+  .auth-hint {font-size:13px}
+}

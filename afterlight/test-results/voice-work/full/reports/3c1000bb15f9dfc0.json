@@ -1,0 +1,17 @@
+{
+  "id": "3c1000bb15f9dfc0",
+  "speaker": "Ines",
+  "text": "Ten pounds. I can find the eight shillings on Monday.",
+  "phonemes": "tˈɛn pˈaʊndz. aɪ kæn fˈaɪnd ðɪ ˈeɪt ʃˈɪlɪŋz ˌɔn mˈʌndeɪ.",
+  "speed": 0.94,
+  "seconds": 3.7406,
+  "elapsed": 6.193,
+  "rss": 551.5,
+  "reused": false,
+  "bytes": 35147,
+  "peak": -5.5,
+  "lufs": -22.0,
+  "wpm": 160.4,
+  "clipped": 0,
+  "flags": []
+}

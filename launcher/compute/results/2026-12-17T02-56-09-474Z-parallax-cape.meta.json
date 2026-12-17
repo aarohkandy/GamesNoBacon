@@ -1,0 +1,59 @@
+{
+  "startedAt": "2026-12-17T02:56:40.692Z",
+  "finishedAt": "2026-12-17T02:57:13.540Z",
+  "game": "parallax",
+  "map": "cape",
+  "vm": "render-1",
+  "node": "v24.18.0",
+  "host": {
+    "name": "render-1",
+    "user": "azureuser",
+    "cpus": 80,
+    "node": "v24.18.0",
+    "freeGiB": 311,
+    "load": 2.34,
+    "idleOff": "active"
+  },
+  "commands": [
+    [
+      "--workers",
+      "40",
+      "--pairs",
+      "20",
+      "--rounds",
+      "3",
+      "--seed",
+      "2718",
+      "--map",
+      "cape",
+      "--mode",
+      "self"
+    ],
+    [
+      "--workers",
+      "40",
+      "--pairs",
+      "20",
+      "--rounds",
+      "3",
+      "--seed",
+      "2718",
+      "--map",
+      "cape",
+      "--mode",
+      "paired"
+    ]
+  ],
+  "bundleSha256": "14b1764c7fa2a40690fc9c4006c10f2b2c2aba8555db222dc43f95914a0820a3",
+  "packetSha256": "ecea33480c9ac95e26dc7ea42d7e3affda85ef5caa0212f2e88f55f9884c13ce",
+  "sourceSha256": {
+    "arena.js": "6e11f4f8803b99c71eed69b97d73f7465ffb370d68b36b5d37569ea6e19cecea",
+    "bots.js": "58608e5001472328350b230914513efc41e1e9c6a1ad5366f6e1846cd6176ff9",
+    "cape.js": "699a63fca9579778b0cef07ac696644ce6771236fdcb8e10287167b4fd3217d1",
+    "extensions.js": "0529d2a81ba9b6786b847b7e6d1a4c7ca48d4a0507e304ced505d8633b4e6d97",
+    "game.js": "48051158a2759cccb8b7faea4c3ec1bb534d65fa5fcffee40d6b1bd0265c7de0",
+    "gear.js": "3f7fd49f0c80914a226fb7d6cbc58d5ab596b89e6d4a82b09363948393a7e2a6",
+    "physics.js": "5b1901f05f66d48283413fa57214ea5d56712e6d34d06f25cb580601f222b7a0",
+    "ridge.js": "6574f119a6d3eb347523b023e8144eca4a4d408d47e39122b8d0c23e4ecfee0a"
+  }
+}

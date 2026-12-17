@@ -1,0 +1,17 @@
+{
+  "id": "c4eea5522d8722d9",
+  "speaker": "Mara",
+  "text": "Can you walk it first? See if anyone’s inside?",
+  "phonemes": "kæn juː wˈɔːk ɪt fˈɜːst? sˈiː ɪf ˈɛnɪwˌʌnz ɪnsˈaɪd?",
+  "speed": 0.951,
+  "seconds": 2.8733,
+  "elapsed": 4.29,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 26638,
+  "peak": -5.4,
+  "lufs": -22.0,
+  "wpm": 187.9,
+  "clipped": 0,
+  "flags": []
+}

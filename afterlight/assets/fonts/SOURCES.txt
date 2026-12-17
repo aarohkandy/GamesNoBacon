@@ -1,0 +1,14 @@
+Unmodified Latin WOFF2 releases from Fontsource, distributed under the SIL Open
+Font License 1.1. Each family's license accompanies the font files.
+
+Bodoni Moda (normal, standard variable)
+https://www.npmjs.com/package/@fontsource-variable/bodoni-moda/v/5.3.1
+
+Fraunces (normal, standard variable)
+https://www.npmjs.com/package/@fontsource-variable/fraunces/v/5.3.2
+
+IBM Plex Mono (regular and medium)
+https://www.npmjs.com/package/@fontsource/ibm-plex-mono/v/5.3.2
+
+Manrope (normal, variable weight)
+https://www.npmjs.com/package/@fontsource-variable/manrope/v/5.3.2

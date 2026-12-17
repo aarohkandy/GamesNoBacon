@@ -1,0 +1,26 @@
+{
+  "name": "parallax-guest",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "check": "node --check guest.mjs && node --check package.mjs && zsh -n 'Join Parallax.command'",
+    "bundle": "node package.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc"
+  },
+  "engines": {
+    "node": ">=24.2"
+  },
+  "dependencies": {
+    "ws": "8.23.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "eslint": "^10.17.0",
+    "typescript": "^6.0.3"
+  }
+}

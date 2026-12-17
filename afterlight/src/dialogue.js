@@ -1,0 +1,140 @@
+import { dialogueId } from './dialogue-id.js';
+
+// One short file per utterance. A cut invalidates every delayed play promise
+// and every event from the previous speaker, including a late media error.
+export class DialogueTrack {
+  #catalog;
+  #create;
+  #clip = null;
+  #error;
+  #onActivity;
+  #speaking = false;
+  #paused = false;
+  #volume = .72;
+  #stamp = 0;
+  #watchdog;
+
+  constructor(catalog, {create = url => new Audio(url), onActivity, onError}) {
+    this.#catalog = catalog;
+    this.#create = create;
+    this.#onActivity = onActivity;
+    this.#error = onError;
+  }
+
+  get available() { return Object.keys(this.#catalog).length > 0; }
+  get speaking() { return this.#speaking; }
+  get remaining() {
+    if (!this.#clip) return 0;
+    return Math.max(0, this.#clip.duration - this.#clip.audio.currentTime);
+  }
+
+  #activity(value) {
+    if (this.#speaking === value) return;
+    this.#speaking = value;
+    this.#onActivity(value);
+  }
+
+  setVolume(value) {
+    this.#volume = Math.max(0,Math.min(1,value));
+    if (this.#clip) this.#clip.audio.volume = this.#volume;
+    this.#activity(Boolean(this.#clip && this.#volume && !this.#paused));
+  }
+
+  setPaused(value) {
+    if (value === this.#paused) return;
+    this.#paused = value;
+    if (!this.#clip) return;
+    if (value) {
+      this.#stamp++;
+      clearTimeout(this.#watchdog);
+      this.#clip.audio.pause();
+      this.#activity(false);
+    } else this.#play();
+  }
+
+  #play() {
+    if (!this.#clip || this.#paused) return;
+    const stamp = ++this.#stamp;
+    this.#activity(this.#volume > 0);
+    // An interrupted fetch must never hold the score or auto-play indefinitely.
+    this.#watchdog = setTimeout(() => {
+      if (stamp !== this.#stamp) return;
+      this.stop();
+      this.#error(new Error('Voice playback stalled'));
+    }, Math.ceil(this.remaining * 1000) + 5000);
+    this.#clip.audio.play().catch(error => {
+      if (stamp !== this.#stamp) return;
+      this.stop();
+      this.#error(error);
+    });
+  }
+
+  start(speaker, text) {
+    this.stop();
+    if (!speaker) return;
+    const id = dialogueId(speaker,text);
+    const duration = this.#catalog[id];
+    if (!(duration > 0)) return;
+    const audio = this.#create('./assets/voices/' + id + '.m4a');
+    this.#clip = {audio,duration};
+    audio.volume = this.#volume;
+    audio.onended = () => { if (this.#clip?.audio === audio) this.stop(); };
+    audio.onerror = () => {
+      if (this.#clip?.audio !== audio) return;
+      const error = audio.error || new Error('Could not decode line ' + id);
+      this.stop();
+      this.#error(error);
+    };
+    this.#play();
+  }
+
+  stop() {
+    this.#stamp++;
+    clearTimeout(this.#watchdog);
+    if (!this.#clip) return;
+    const {audio} = this.#clip;
+    this.#clip = null;
+    audio.onended = audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    this.#activity(false);
+  }
+}
+
+// The story clip stays paused at its exact playback time behind field notes.
+// A transcript audition owns a separate track and cannot advance the story.
+export function createReplay(catalog,options) {
+  let notify = null;
+  const preview = new DialogueTrack(catalog,{
+    ...options,
+    onActivity(active) {
+      options.onActivity(active);
+      if (!active) finish();
+    },
+    onError(error) { finish(); options.onError(error); },
+  });
+  function finish() {
+    const callback = notify;
+    notify = null;
+    callback?.();
+  }
+  function stop() {
+    preview.stop();
+    finish();
+  }
+  const has = (speaker,text) => Boolean(speaker && catalog[dialogueId(speaker,text)] > 0);
+  return {
+    has,stop,
+    play(speaker,text,onFinish) {
+      stop();
+      if (!has(speaker,text)) { onFinish(); return; }
+      notify = onFinish;
+      preview.start(speaker,text);
+    },
+    setVolume(value) {
+      if (!value) stop();
+      preview.setVolume(value);
+    },
+  };
+}

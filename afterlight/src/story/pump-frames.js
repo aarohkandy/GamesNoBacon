@@ -1,0 +1,32 @@
+// The same frame must hold for both fates of Oda’s lantern after the rack lift.
+export const pumpFrames = {
+  'pump-ninety': 'ep-pump-hooks',
+  'pump-palm': 'ep-pump-palm',
+  'pump-mark': 'ep-pump-mark',
+  'pump-lots': 'ep-pump-lots',
+  'pump-jam': 'ep-pump-jam',
+  'pump-street': 'ep-pump-street',
+  'pump-ledge': 'ep-pump-ledge',
+  'pump-seven': 'ep-pump-seven',
+  'pump-stew': 'ep-pump-roof',
+
+  'pump-porter': 'ep-pump-porter',
+  'pump-first': 'ep-pump-first',
+  'pump-cellar': 'ep-pump-launch',
+  'pump-scales': 'ep-pump-scales',
+  'pump-ice': 'ep-pump-ice',
+  'pump-bones': 'ep-pump-wake',
+  'pump-waltz': 'ep-pump-waltz',
+  'pump-hem': 'ep-pump-wake',
+  'pump-mattresses': 'ep-pump-roof',
+
+  'pump-socks': 'ep-pump-kin',
+  'pump-blue': 'ep-pump-wake',
+  'pump-brake': 'ep-pump-roof',
+  'pump-almanac': 'ep-pump-wake',
+  'pump-backward': 'ep-pump-roof',
+  'pump-winter': 'ep-pump-launch',
+  'pump-eighth': 'ep-pump-kin',
+  'pump-refusal': 'ep-pump-launch',
+  'pump-grove': 'ep-pump-launch',
+}

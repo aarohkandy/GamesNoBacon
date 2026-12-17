@@ -1,0 +1,17 @@
+{
+  "id": "131b9a5d37416334",
+  "speaker": "Teo",
+  "text": "Pump room standing by. Awaiting instructions.",
+  "phonemes": "pˈʌmp ɹˈuːm stˈændɪŋ bˈaɪ. ɐwˈeɪɾɪŋ ɪnstɹˈʌkʃənz.",
+  "speed": 1.024,
+  "seconds": 3.0526,
+  "elapsed": 6.436,
+  "rss": 592.6,
+  "reused": false,
+  "bytes": 27551,
+  "peak": -6.5,
+  "lufs": -22.4,
+  "wpm": 117.9,
+  "clipped": 0,
+  "flags": []
+}

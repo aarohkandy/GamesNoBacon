@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111b1f">
+  <title>Crosswind · Blackwater</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23121c20'/%3E%3Cpath fill='%23dfff45' d='M5 11h26L20 21H10zm34 0h5L30 25l7 12H26l-5-9-10 9H4z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/client/ui.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 80 50">
+      <path fill="currentColor" d="M0 2h49L34 16H8zm63 0h16L48 29l12 19H40l-7-11-13 11H2z"/>
+      <path fill="currentColor" opacity=".65" d="M58 25h17L64 37z"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v3Z"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.2M9.5 9h.2m4.5 0h.2M19 9h.2M5 12.5h.2M9.5 12.5h.2m4.5 0h.2m4.6 0h.2M8 16h8"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="m9 4 1-2h4l1 2 2 .9 2.2-.3 2 3.4-1.3 2v4l1.3 2-2 3.4-2.2-.3-2 .9-1 2h-4l-1-2-2-.9-2.2.3-2-3.4 1.3-2v-4L2.8 8l2-3.4 2.2.3Z"/></symbol>
+    <symbol id="i-lan" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="6"/><rect x="2" y="15.5" width="7" height="6"/><rect x="15" y="15.5" width="7" height="6"/><path d="M12 8.5V12m-6.5 3.5V12h13v3.5"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5M3 21h18"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3 5v6q1 7 9 11 8-4 9-11V5z"/></symbol>
+    <symbol id="i-health" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6z"/></symbol>
+    <symbol id="i-credit" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM16 9h-6l-2 6h6"/></symbol>
+    <symbol id="i-switch" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" fill="#d6c6ff" stroke="#10191d" stroke-width="2"/><path fill="#10191d" stroke="none" d="M12 4 6 13h5l-2 7L19 9h-5l3-5Z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M5 4a11 11 0 0 0 0 16M19 4a11 11 0 0 1 0 16M8 7a7 7 0 0 0 0 10M16 7a7 7 0 0 1 0 10"/><circle cx="12" cy="12" r="1.8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="i-ember" viewBox="0 0 22 22"><path fill="currentColor" stroke="none" d="m2 20 3-6 5-1-3-2 5-10 9 19h-7l-3-6-3 6z"/></symbol>
+    <symbol id="i-tide" viewBox="0 0 22 22"><path fill="currentColor" stroke="none" d="M1 3h20l-2 5H5Zm5 8h12l-3 5h-5Zm5 7h4l-2 3z"/></symbol>
+  </svg>
+  <canvas id="game" aria-label="Crosswind 3D arena"></canvas>
+  <main id="menu" class="surface">
+    <div class="menu-nav">
+      <button id="guide-button" class="utility" data-open="guide"><svg class="icon"><use href="#i-keyboard"/></svg>Controls</button>
+      <button id="settings-button" class="utility" data-open="settings"><svg class="icon"><use href="#i-gear"/></svg>Settings</button>
+    </div>
+    <section id="lobby">
+      <header class="brand">
+        <h1><svg class="wordmark"><use href="#i-brand"/></svg><span>Crosswind</span></h1>
+        <div class="kicker"><span>5v5</span><i></i> Tactical sport <i></i> Uplink</div>
+      </header>
+      <form id="match-form">
+        <div class="tabs" role="group" aria-label="Match type">
+          <button type="button" id="mode-solo" aria-pressed="true"><svg class="icon"><use href="#i-person"/></svg>Solo</button>
+          <button type="button" id="mode-lan" aria-pressed="false"><svg class="icon"><use href="#i-lan"/></svg>Private LAN</button>
+        </div>
+        <div class="fields">
+          <label class="name-field"><span class="label">Callsign</span><span class="name-edit"><input id="name" name="playerName" autocomplete="off" spellcheck="false" aria-label="Callsign" maxlength="16" placeholder="Rookie"><svg class="icon"><use href="#i-pen"/></svg></span></label>
+          <div class="team-field">
+            <div class="team-heading"><div class="label" id="team-label">Team</div><span id="team-role"></span></div>
+            <div role="group" aria-labelledby="team-label" id="team">
+              <button type="button" data-team="auto" aria-pressed="true">Auto</button>
+              <button type="button" data-team="a" aria-pressed="false"><svg class="icon ember"><use href="#i-ember"/></svg>Ember</button>
+              <button type="button" data-team="b" aria-pressed="false"><svg class="icon tide"><use href="#i-tide"/></svg>Tide</button>
+            </div>
+          </div>
+          <div class="difficulty">
+            <div class="row"><label class="label" for="level" id="level-label">Bot difficulty</label><output for="level" id="level-text"></output></div>
+            <div class="scale"><div id="level-bars" aria-hidden="true"></div><input id="level" aria-label="Bot difficulty" type="range" min="1" max="10" step="1" value="4"></div>
+          </div>
+        </div>
+        <div id="lan-guide" hidden></div>
+        <div id="guest-wait" hidden>
+          <p id="guest-message" role="status"></p>
+          <button id="take-over" type="button">Take over hosting</button>
+        </div>
+        <p id="setup-note" role="status" hidden></p>
+        <p id="menu-error" role="alert" hidden></p>
+        <button id="play" type="submit" class="primary"><span id="play-label">Play solo</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+      </form>
+    </section>
+    <aside class="place" aria-label="Choose arena">
+      <div class="kicker"><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 03</span></div>
+      <h2 id="map-name">Blackwater</h2>
+      <div class="map-actions">
+        <p>First to 5 rounds</p>
+        <button id="map-prev" aria-label="Previous arena"><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <button id="map-next" aria-label="Next arena"><svg class="icon"><use href="#i-arrow"/></svg></button>
+      </div>
+    </aside>
+  </main>
+  <section id="hud" class="surface" hidden>
+    <div id="damage"></div>
+    <div id="map-block">
+      <canvas id="radar" width="360" height="360" aria-label="Tactical radar"></canvas>
+      <div id="location"></div>
+      <div id="site-keys" hidden>Call <kbd>Z</kbd> A <kbd>X</kbd> B</div>
+      <div id="site-call" role="status" hidden>
+        <span id="call-by" dir="auto"></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><strong id="call-site"></strong>
+        <span id="call-ack" hidden></span>
+      </div>
+    </div>
+    <div class="scorebug">
+      <div class="squad ember"><div class="squad-label"><div><svg class="icon"><use href="#i-ember"/></svg>Ember</div><div id="alive-a" class="pips"></div></div><strong id="score-a">0</strong></div>
+      <div class="clock"><div id="stage" class="mono">Round 1</div><div id="timer">0:00</div></div>
+      <div class="squad tide"><strong id="score-b">0</strong><div class="squad-label"><div>Tide<svg class="icon"><use href="#i-tide"/></svg></div><div id="alive-b" class="pips"></div></div></div>
+    </div>
+    <div id="phase-note" hidden></div>
+    <div id="await-partner" role="status" hidden>
+      <strong><svg class="icon"><use href="#i-lan"/></svg>Waiting for player 2</strong>
+      <div><span><kbd>Enter</kbd> Start with bots</span><span><kbd>Esc</kbd> Invite</span></div>
+    </div>
+    <div id="feed"></div>
+    <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+    <div id="banner" hidden>
+      <div class="kicker" id="outcome"></div>
+      <strong id="result"></strong>
+      <p id="personal-result" hidden><span id="personal-context" class="mono"></span> <span id="personal-stats"></span></p>
+      <span id="reason"></span>
+      <div id="match-actions" hidden>
+        <span><kbd>Enter</kbd> Rematch now</span>
+        <span><kbd>M</kbd> <span id="setup-label"></span></span>
+      </div>
+    </div>
+    <div id="interaction" hidden><div id="prompt"></div><div id="interact-track"><div id="progress"></div></div></div>
+    <div id="queued" role="status" hidden>Queued for the next round</div>
+    <div id="spectating" hidden>
+      <div class="kicker"><svg class="icon"><use href="#i-eye"/></svg> Spectating</div>
+      <strong id="spectator-name"></strong>
+      <div id="spectator-controls">
+        <span id="spectator-switch">Click to switch</span>
+        <span id="spectator-fast" hidden>Hold F · 4× speed</span>
+      </div>
+    </div>
+    <div id="vitals" class="bottom-widget">
+      <div class="vital-row"><svg class="icon"><use href="#i-health"/></svg><strong id="health">100</strong><div class="shield"><svg class="icon"><use href="#i-shield"/></svg><span id="armor">0</span></div></div>
+      <div id="health-track"><div id="health-fill"></div></div>
+      <div class="wallet-line"><span class="credits"><svg class="icon"><use href="#i-credit"/></svg><span id="wallet"></span></span><span id="my-team"></span></div>
+    </div>
+    <div id="loadout" class="bottom-widget">
+      <div id="gear-display"><div id="gun-icon"></div><span id="gun-name"></span></div>
+      <div><div class="ammo-count"><strong id="ammo">0</strong><span id="reserve"></span></div><div id="reload-label"></div></div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+  </section>
+  <div class="overlay" id="scores" hidden>
+    <section class="panel scoreboard">
+      <header><div><div class="kicker"><span id="score-map">Blackwater</span> <i></i> Uplink</div><h2>Scoreboard</h2></div><div id="scores-detail"></div></header>
+      <div id="team-scores"></div>
+    </section>
+  </div>
+  <div class="overlay" id="buy" role="dialog" aria-label="Loadout" aria-modal="true" hidden>
+    <section class="panel buy-panel">
+      <header><div><div class="kicker" id="buy-phase">Buy phase</div><h2>Loadout</h2></div><div class="credits"><svg class="icon"><use href="#i-credit"/></svg><span id="credits"></span></div></header>
+      <div id="shop"></div>
+      <footer>
+        <span><kbd>1</kbd> Primary &nbsp; <kbd>2</kbd> Pulse</span>
+        <span id="tram-tip" hidden><svg class="icon"><use href="#i-switch"/></svg>Hold <kbd>E</kbd> at an amber switch to move Tram 17.</span>
+        <button type="button" class="utility" id="buy-close">Back to match <kbd>B</kbd></button>
+      </footer>
+    </section>
+  </div>
+  <div class="overlay" id="pause" role="dialog" aria-label="Match menu" aria-modal="true" hidden>
+    <section class="panel pause-panel">
+      <div id="pause-mode" class="kicker"></div>
+      <h2>Match menu</h2>
+      <p id="pause-copy"></p>
+      <div id="pause-lan" hidden></div>
+      <button id="resume" class="primary">Resume <svg class="icon"><use href="#i-arrow"/></svg></button>
+      <div class="paired"><button class="utility" data-open="guide"><svg class="icon"><use href="#i-keyboard"/></svg>Controls</button><button class="utility" data-open="settings"><svg class="icon"><use href="#i-gear"/></svg>Settings</button></div>
+      <div class="exit-actions">
+        <button id="change-match" class="text-button" hidden>Change match</button>
+        <button id="leave" class="text-button">Leave match</button>
+      </div>
+    </section>
+  </div>
+  <dialog id="setup-confirm" class="panel" aria-labelledby="confirm-title">
+    <div class="kicker">Private LAN</div>
+    <h2 id="confirm-title">Change match?</h2>
+    <p>This ends the current match and sends everyone back to setup. Scores will reset.</p>
+    <div class="paired">
+      <button class="utility" id="cancel-setup" data-close autofocus>Cancel</button>
+      <button class="utility" id="confirm-setup">Send all to setup</button>
+    </div>
+  </dialog>
+  <dialog class="panel settings-panel" id="settings">
+    <header><h2>Settings</h2><button class="close" data-close aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button></header>
+    <label for="quality" class="label">Graphics quality</label>
+    <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+    <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
+    <div class="adjust"><div class="row"><label for="volume" class="label">Sound volume</label><output for="volume" id="volume-text"></output></div><input id="volume" type="range" min="0" max="1" step=".01"></div>
+    <button class="primary" data-close>Done <svg class="icon"><use href="#i-arrow"/></svg></button>
+  </dialog>
+  <dialog class="panel guide-panel" id="guide">
+    <header><div><div class="kicker">Uplink <i></i> First to 5</div><h2>How to play</h2></div><button class="close" data-close aria-label="Close controls"><svg class="icon"><use href="#i-x"/></svg></button></header>
+    <div class="objectives">
+      <p><b class="ember"><svg class="icon"><use href="#i-ember"/></svg>Ember</b>Hold <kbd>E</kbd> at A or B for 3 seconds. Protect the link until the upload completes.</p>
+      <p><b class="tide"><svg class="icon"><use href="#i-tide"/></svg>Tide</b>Defend both sites. If Ember links, hold <kbd>E</kbd> at the device for 4 seconds to disconnect.</p>
+    </div>
+    <div id="tram-guide" hidden>
+      <svg class="icon"><use href="#i-switch"/></svg>
+      <div><b>Blackwater &nbsp; / &nbsp; Tram 17</b><p>Look for the violet lightning markers near the center of the radar. Once per round, hold <kbd>E</kbd> at either amber rail switch to move the tram east and open the middle lane.</p></div>
+    </div>
+    <dl class="controls">
+      <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div>
+      <div><dt>Tag / Focus</dt><dd><kbd>LMB</kbd><kbd>RMB</kbd></dd></div>
+      <div><dt>Walk</dt><dd><kbd>Shift</kbd></dd></div>
+      <div><dt>Reload</dt><dd><kbd>R</kbd></dd></div>
+      <div><dt>Crouch</dt><dd><kbd>Ctrl</kbd> or <kbd>C</kbd></dd></div>
+      <div><dt>Primary / Sidearm</dt><dd><kbd>1</kbd><kbd>2</kbd></dd></div>
+      <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>Buy gear</dt><dd><kbd>B</kbd> Menu · <kbd>Q</kbd> Quick buy</dd></div>
+      <div><dt id="use-label">Link / Unlink</dt><dd>Hold <kbd>E</kbd></dd></div>
+      <div><dt>Scores</dt><dd>Hold <kbd>Tab</kbd></dd></div>
+      <div><dt>Call site A / B</dt><dd><kbd>Z</kbd> A · <kbd>X</kbd> B</dd></div>
+      <div><dt>Look</dt><dd>Mouse or arrow keys</dd></div>
+      <div><dt>Spectating</dt><dd><kbd>LMB</kbd> Switch</dd></div>
+      <div><dt>Match menu</dt><dd><kbd>Esc</kbd></dd></div>
+      <div id="guide-ready" hidden><dt>Skip buy countdown</dt><dd><kbd>Enter</kbd> Ready</dd></div>
+      <div id="guide-fast" hidden><dt>Spectate at 4×</dt><dd>Hold <kbd>F</kbd></dd></div>
+    </dl>
+  </dialog>
+  <div id="loading" class="surface" role="status" aria-live="polite" hidden>
+    <div class="load-lockup">
+      <div class="load-brand"><svg class="wordmark" aria-hidden="true"><use href="#i-brand"/></svg><span>Crosswind</span></div>
+      <div class="load-line" aria-hidden="true"></div>
+      <div class="kicker" id="load-label"></div>
+    </div>
+  </div>
+  <noscript>Crosswind requires JavaScript and WebGL 2.</noscript>
+  <script type="module" src="/client/main.js"></script>
+</body>
+</html>

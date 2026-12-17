@@ -1,0 +1,244 @@
+import * as THREE from 'three'
+import { mapId } from '../shared/arena.js'
+import { eyeHeight } from '../shared/physics.js'
+import { GEAR } from '../shared/gear.js'
+import { createScenery } from './scenery.js'
+import { createRangeTargets } from './range-targets.js'
+import { createFilm } from './film.js'
+import { buildAtmospherics } from './volumetrics.js'
+import { buildRelayShutter } from './relay-shutter.js'
+import { createPowerRig } from './power-rig.js'
+import { createRelay } from './relay.js'
+import { dockTern } from './tern.js'
+import { launchKestrel } from './kestrel.js'
+import { buildDeck } from './orbital-deck.js'
+import { imageLight, reactiveLight } from './lighting.js'
+import { createAvatar, createViewModel } from './models.js'
+import { createEffects } from './effects.js'
+
+const { damp, lerp } = THREE.MathUtils
+const presets = {
+  low: { density: .8, shadow: 1024, budget: 1280 * 800 },
+  medium: { density: 1.15, shadow: 2048, budget: 1920 * 1080 },
+  high: { density: 1.75, shadow: 4096, budget: 2560 * 1440 }
+}
+const city = mapId === 'ridge'
+const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+
+export function createRenderer(canvas, quality, notify = _message => {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.autoClear = false
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+  renderer.info.autoReset = false
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(72, 1, .055, 1100)
+  camera.rotation.order = 'YXZ'
+  scene.background = new THREE.Color(city ? 0x40516c : 0x12253b)
+  scene.fog = new THREE.FogExp2(city ? 0x40516c : 0x294560, city ? .0107 : .0084)
+  scene.environment = imageLight(renderer, city)
+  scene.environmentIntensity = city ? .63 : .69
+  const key = new THREE.DirectionalLight(city ? 0xcaddff : 0xffdbb2, city ? 1.96 : 3.45)
+  if (city) key.position.set(-47, 78, 33)
+  else key.position.set(-64,45,-78)
+  key.castShadow = true
+  Object.assign(key.shadow.camera, { left: -51, right: 51, top: 56, bottom: -56, near: 1, far: 202 })
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.bias = -.00016
+  key.shadow.normalBias = .028
+  key.shadow.radius = 1.55
+  const hemi=new THREE.HemisphereLight(city ? 0xc5d6fc : 0xc7e8ff, city ? 0x72574e : 0x856953, city ? .84 : .91)
+  const rim=new THREE.DirectionalLight(city ? 0x84caff : 0x79c6ff,city?.36:.59)
+  rim.position.set(36,17,38)
+  scene.add(key, key.target, hemi, rim)
+  const scenery=createScenery(scene,mapId,quality)
+  const film=createFilm(renderer,city)
+  const carrier=city?null:launchKestrel(scene)
+  const recovery=city?null:dockTern(scene,quality)
+  const relay=createRelay(scene,mapId,notify)
+  const powerRig=createPowerRig(scene,mapId)
+  const relayGate=city?buildRelayShutter(scene,quality):null
+  const pods=createRangeTargets(scene)
+  let deck=buildDeck(scene,quality,mapId)
+  const vapor=buildAtmospherics(scene,quality,mapId)
+  const light=reactiveLight(scene,city)
+  const overlay = new THREE.Scene()
+  overlay.environment=scene.environment
+  overlay.environmentIntensity=.67
+  const hands = new THREE.PerspectiveCamera(68, 1, .01, 5)
+  const fill = new THREE.DirectionalLight(0xfff5de, 2)
+  fill.position.set(-3, 6, 3)
+  overlay.add(hands, fill, new THREE.HemisphereLight(0xe5f4ff, 0xe5c5aa, 2))
+  const rig = createViewModel(hands)
+  const squad = new THREE.Group()
+  scene.add(squad)
+  const avatars = []
+  const effects = createEffects(squad)
+  const frustum = new THREE.Frustum()
+  const matrix = new THREE.Matrix4()
+  const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
+  const state = { time: 0, viewId: -1, height: 1.55, footY: 0, kick: 0, roll: 0, stride: 0, bob: 0, zoom: 0 }
+  let currentQuality=quality, reduced=false
+  let preset
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight
+    const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt((reduced ? 650000 : preset.budget) / (w * h)))
+    renderer.setPixelRatio(pixelRatio)
+    renderer.setSize(w, h, false)
+    camera.aspect = hands.aspect = w / h
+    camera.updateProjectionMatrix()
+    hands.updateProjectionMatrix()
+  }
+  function settings(newQuality) {
+    const next = presets[newQuality]
+    if (next === preset) return
+    scenery.setQuality(newQuality)
+    if ((newQuality==='low') !== (currentQuality==='low')) {
+      const nextDeck=buildDeck(scene,newQuality,mapId)
+      deck.dispose()
+      deck=nextDeck
+    }
+    preset = next
+    currentQuality=newQuality
+    key.shadow.mapSize.set(preset.shadow, preset.shadow)
+    if (key.shadow.map) {
+      key.shadow.map.dispose()
+      key.shadow.map = null
+    }
+    renderer.shadowMap.needsUpdate = true
+    resize()
+  }
+  settings(quality)
+  window.addEventListener('resize', resize)
+  function aimCamera(view, dt, look, age, motion) {
+    const direct = state.viewId !== view.id
+    if (direct) {
+      state.kick = state.roll = 0
+      state.height = eyeHeight(view)
+      state.viewId = view.id
+    }
+    const speed = Math.hypot(view.vx, view.vz)
+    const side = Math.cos(view.yaw) * view.vx - Math.sin(view.yaw) * view.vz
+    state.stride += speed * dt * 1.92
+    state.bob = damp(state.bob, view.grounded ? speed * .0028 : 0, 14, dt)
+    state.height = damp(state.height, eyeHeight(view), 18, dt)
+    state.zoom = damp(state.zoom, view.aim && !view.reload && !view.interact ? 1 : 0, 20, dt)
+    state.kick = damp(state.kick, 0, 16, dt)
+    state.roll = damp(state.roll, -side * .00165, 13, dt)
+    const fov = lerp(72, view.gun === 'prism' ? 33 : 58, state.zoom)
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    // Smooth each riser underfoot. Airborne arcs, respawns and spectator cuts are exact.
+    state.footY = direct || !view.grounded || Math.abs(state.footY-view.y) > .62
+      ? view.y : damp(state.footY,view.y,19,dt)
+    camera.position.set(view.x, state.footY + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
+    camera.rotation.set(view.pitch + state.kick, view.yaw, state.roll, 'YXZ')
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    rig.update({
+      ...view, motion, speed, fireAge: age, reloadTime: GEAR[view.gun].reload,
+      time: state.time, swayX: look.x, swayY: look.y
+    }, dt)
+  }
+  function drawPlayers(game, view, dt) {
+    for(let i=game.players.length;i<avatars.length;i++)avatars[i].group.visible=false
+    for (const [i, p] of game.players.entries()) {
+      const avatar = avatars[i] ??= createAvatar(p.team,p.id)
+      const group = avatar.group
+      if (!group.parent) squad.add(group)
+      body.center.set(p.x, p.y + .9, p.z)
+      group.visible = p.id !== view.id && !p.hidden && !p.waiting && frustum.intersectsSphere(body) &&
+        (p.alive || game.time - p.eliminatedAt < 4)
+      if (!group.visible) continue
+      const speed = Math.hypot(p.vx, p.vz)
+      group.position.set(p.x, p.y, p.z)
+      group.rotation.y = p.yaw
+      avatar.update({
+        ...p, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
+        strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
+      }, dt)
+    }
+  }
+  function draw(game, view, dt, look, motion = null, interact = false, controlling = false) {
+    state.time += dt
+    renderer.info.reset()
+    squad.visible = !!game
+    if (!game) {
+      if(state.viewId!==-1)effects.reset()
+      state.viewId = -1
+      const drift = Math.sin(state.time * .068)
+      if (city) {
+        camera.position.set(2.5 + drift * 2, 3.1 + Math.sin(state.time * .17) * .24, 32.8 - drift * 1.5)
+        camera.lookAt(-7, 5.5, 14)
+      } else {
+        camera.position.set(5.3 + drift * 1.56, 2.42 + Math.sin(state.time * .19) * .15, 33.68 - drift * .83)
+        const approach=Math.exp(-Math.pow(((state.time+35)%80-40)/8.2,2))
+        camera.lookAt(-2, 5.16 + approach*4.14, 19.5)
+      }
+      camera.fov = 59
+      camera.updateProjectionMatrix()
+    } else {
+      aimCamera(view, dt, look, game.time - view.lastShot, motion)
+      drawPlayers(game, view, dt)
+      effects.update(game, view, dt)
+    }
+    camera.updateMatrixWorld()
+    scenery.update(state.time,camera,reduced)
+    relay(state.time,dt,view,camera,interact,controlling && game?.phase==='live',!!motion?.webcam)
+    powerRig(state.time,game?.power)
+    relayGate?.(state.time,game?.power)
+    const flypast=carrier?.(state.time,game,camera)
+    recovery?.(state.time)
+    light.update(state.time,dt)
+    const effectsQuality=reduced?'low':currentQuality
+    vapor(state.time,camera,effectsQuality)
+    deck(state.time,camera,renderer,effectsQuality)
+    film.begin(effectsQuality)
+    renderer.clear()
+    renderer.render(scene, camera)
+    film.finish()
+    if (game && view.alive) {
+      renderer.clearDepth()
+      renderer.render(overlay, hands)
+    }
+    return flypast
+  }
+  function shot(e, local) {
+    effects.shot(e, local)
+    light.tag(e)
+    if (local) state.kick = Math.min(.043, state.kick + GEAR[e.gun].kick)
+  }
+  function conserve(value){
+    if(value===reduced)return
+    reduced=value
+    resize()
+  }
+  function practice(origin){
+    effects.reset()
+    pods.show(origin)
+    return pods
+  }
+  return { draw, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+    width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
+}
+
+// Smooth remote motion between 30 Hz snapshots without delaying local look.
+export function interpolate(previous, game, amount, myId) {
+  if (!previous || previous.round !== game.round || amount >= 1) return game
+  const players = game.players.map((p, i) => {
+    const q = previous.players[i]
+    if (p.hidden || q?.hidden || p.id === myId || q?.id !== p.id || q.alive !== p.alive) return p
+    return {
+      ...p, x: lerp(q.x, p.x, amount), y: lerp(q.y, p.y, amount), z: lerp(q.z, p.z, amount),
+      yaw: q.yaw + angleDelta(q.yaw, p.yaw) * amount, pitch: lerp(q.pitch, p.pitch, amount)
+    }
+  })
+  return { ...game, players }
+}

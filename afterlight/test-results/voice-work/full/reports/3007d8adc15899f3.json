@@ -1,0 +1,17 @@
+{
+  "id": "3007d8adc15899f3",
+  "speaker": "Mara",
+  "text": "This is the Quince. We’re looking for anyone who can float a door.",
+  "phonemes": "ðɪs ɪz ðə kwˈɪns. wɪɹ lˈʊkɪŋ fɔːɹ ˈɛnɪwˌʌn hˌuː kæn flˈoʊt ɐ dˈɔːɹ.",
+  "speed": 0.951,
+  "seconds": 3.6596,
+  "elapsed": 4.489,
+  "rss": 548.8,
+  "reused": false,
+  "bytes": 33829,
+  "peak": -3.9,
+  "lufs": -21.8,
+  "wpm": 213.1,
+  "clipped": 0,
+  "flags": []
+}

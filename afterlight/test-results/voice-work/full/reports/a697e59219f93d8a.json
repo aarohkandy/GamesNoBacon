@@ -1,0 +1,19 @@
+{
+  "id": "a697e59219f93d8a",
+  "speaker": "Mara",
+  "text": "When she was cross with us, she used to get us the wrong way round.",
+  "phonemes": "wˌɛn ʃiː wʌz kɹˈɔs wɪð ˌʌs, ʃiː jˈuːs tə ɡɛt ˌʌs ðə ɹˈɔŋ wˈeɪ ɹˈaʊnd.",
+  "speed": 0.951,
+  "seconds": 3.4382,
+  "elapsed": 3.827,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 30139,
+  "peak": -6.5,
+  "lufs": -21.6,
+  "wpm": 261.8,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

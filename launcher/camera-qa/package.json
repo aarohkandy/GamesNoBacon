@@ -1,0 +1,20 @@
+{
+  "name": "parallax-camera-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fixtures": "node scripts/prepare-fixtures.mjs",
+    "fixtures:tactical": "node scripts/prepare-tactical-fixture.mjs",
+    "serve": "node fixture-server.mjs",
+    "serve:tactical": "node scripts/serve-tactical-snapshot.mjs",
+    "test:fixture": "npm run fixtures && playwright test tests/mediapipe-fixture.spec.mjs",
+    "test:parallax": "npm run fixtures && playwright test tests/parallax-camera.spec.mjs",
+    "test:tactical": "npm run fixtures:tactical && playwright test tests/tactical-camera.spec.mjs --workers=1",
+    "test": "npm run fixtures && playwright test"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@playwright/test": "1.57.0"
+  }
+}
+

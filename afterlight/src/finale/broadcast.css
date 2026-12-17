@@ -1,0 +1,101 @@
+/* The buttons have no printed face of their own. Their frames follow the
+   three-dimensional keycaps, guards and tuning knob under the camera. */
+.broadcast-desk {
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  pointer-events:none;color:var(--paper);text-shadow:0 2px 15px #000,0 1px 5px #000;
+  background:linear-gradient(180deg,#030a0d8f,transparent 20%),
+      linear-gradient(0deg,#02090dfa 0%,#030c11d6 10%,#020b0e65 18%,transparent 26%);
+  box-shadow:inset 0 0 17vmin #02090e77;
+}
+.broadcast-desk button {pointer-events:auto}
+.broadcast-desk[data-stage=live] button {pointer-events:none}
+.broadcast-contact {
+  position:absolute;transform:translate(-50%,-50%);
+  touch-action:none;outline-offset:0;border-radius:6px;
+  font:500 12px/1 var(--mono);
+}
+.broadcast-contact:is([data-cycle],[data-tune],[data-replay]) {border-radius:100%}
+/* Give the lower switch bank priority where enlarged touch targets meet. */
+.broadcast-contact:is([data-line],[data-transmit]) {z-index:1;min-width:43px;min-height:44px}
+.broadcast-contact[data-mic] {border-radius:34%}
+.broadcast-contact[data-tune] {cursor:grab}
+.broadcast-contact[data-tune]:active {cursor:grabbing}
+.broadcast-contact:hover {
+  background:radial-gradient(ellipse,#ffd99417,#ffc7580a 61%,transparent 80%);
+}
+.broadcast-contact:focus-visible {
+  outline:1px solid #ffe3b0;
+  box-shadow:0 0 15px #ffc56c78;
+}
+.broadcast-caption,.broadcast-hints {
+  width:90%;max-width:min(1070px,85vw);
+  position:absolute;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;text-align:center;
+}
+.broadcast-caption {
+  bottom:7.3vh;flex-direction:column;gap:clamp(4px,.7vh,11px);
+}
+.broadcast-caption .eyebrow {
+  display:flex;align-items:center;gap:.88em;color:#ffcf8b;
+  font:500 clamp(10px,.8vw,16px)/1.3 var(--mono);letter-spacing:.18em;
+}
+.broadcast-caption .eyebrow::before,.broadcast-caption .eyebrow::after {
+  content:"";height:1px;width:clamp(20px,2.4vw,54px);background:linear-gradient(90deg,transparent,#e7c598a9);
+}
+.broadcast-caption .eyebrow::after {transform:rotate(180deg)}
+.broadcast-caption b {font-weight:400;color:#c59864}
+.broadcast-caption h2 {
+  font:375 calc(clamp(21px,1.92vw,43px) * min(1.15,var(--type-scale)))/1.23 var(--serif);
+  text-wrap:balance;letter-spacing:-.012em;
+}
+.broadcast-desk[data-stage=listen] h2 {
+  font:420 calc(clamp(17px,1.47vw,30px) * min(1.14,var(--type-scale)))/1.32 var(--serif);
+  max-width:68ch;
+}
+.broadcast-hints {
+  bottom:2.8vh;min-height:24px;gap:clamp(8px,.73vw,15px);
+  font:540 clamp(12px,.95vw,19px)/1.42 var(--sans);color:#ede9dd;
+}
+.broadcast-hints i {display:inline-block;height:11px;width:1px;background:#ffe1a854;margin:0 .28em}
+.broadcast-hints kbd {
+  display:inline-grid;place-items:center;min-width:1.94em;min-height:1.89em;
+  border:1px solid #efd4ac6e;padding:.24em .48em;flex:none;color:#ffdda4;
+  background:#09151a70;border-radius:3px;font:500 .9em/1 var(--mono);letter-spacing:.04em;
+}
+.broadcast-frequency {font:500 .98em/1.4 var(--mono);color:var(--gold)}
+.broadcast-tune-tip {display:inline-flex;align-items:center;gap:.53em}
+.broadcast-cancel {
+  position:absolute;right:var(--pad);bottom:1.9vh;min-height:40px;z-index:2;
+  font:560 clamp(12px,1.02vw,19px)/1.2 var(--sans);
+  color:#fff0d6;text-shadow:0 2px 12px black;
+  text-decoration:underline;text-decoration-color:#ffc5777d;text-underline-offset:.43em;
+}
+.broadcast-cancel:hover {color:var(--gold)}
+.broadcast-desk[data-stage=armed] .broadcast-contact[data-transmit] {
+  box-shadow:0 0 19px #ffbb521a,inset 0 0 17px #ffc45114;
+}
+.broadcast-desk[data-stage=live] .eyebrow {color:#ff966c}
+@media(max-aspect-ratio:5/4) {
+  .broadcast-desk {
+    background:linear-gradient(180deg,#040c0fbc,transparent 20%),
+      linear-gradient(0deg,#02090dfa 0%,#030c11eb 14%,#020b0e65 25%,transparent 33%);
+  }
+  .broadcast-caption,.broadcast-hints {max-width:none;width:91%}
+  .broadcast-caption {bottom:11vh}
+  .broadcast-caption h2 {font-size:clamp(20px,5.1vw,28px)}
+  .broadcast-desk[data-stage=listen] h2 {font-size:clamp(16px,3.67vw,22px)}
+  .broadcast-hints {bottom:4.6vh;line-height:1.25;gap:7px;flex-wrap:wrap}
+  .broadcast-hints i {height:9px}
+  .broadcast-desk[data-stage=armed] .broadcast-hints {bottom:6.4vh}
+  .broadcast-cancel {left:50%;right:auto;bottom:.7vh;transform:translateX(-50%);min-width:135px}
+}
+@media(max-height:590px) and (min-aspect-ratio:5/4) {
+  .broadcast-desk {background:linear-gradient(0deg,#020b10f7,#020b10c9 12%,transparent 24%)}
+  .broadcast-caption {bottom:8.2vh;gap:3px;max-width:96vw;width:96vw}
+  .broadcast-caption h2 {font-size:18px}
+  .broadcast-caption .eyebrow {font-size:9px}
+  .broadcast-desk[data-stage=listen] .eyebrow {display:none}
+  .broadcast-desk[data-stage=listen] h2 {font-size:14px;line-height:1.21;max-width:82ch}
+  .broadcast-hints {bottom:1.2vh;font-size:11px}
+  .broadcast-cancel {bottom:0;font-size:11px;min-height:34px}
+}

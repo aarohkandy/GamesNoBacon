@@ -1,0 +1,8 @@
+.DS_Store
+/Play Arcade.app/
+/Play Arcade Mac.zip
+/Parallax Guest Mac.zip
+node_modules/
+.env
+.env.*
+!.env.example

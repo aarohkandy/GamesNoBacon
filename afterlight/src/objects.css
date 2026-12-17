@@ -1,0 +1,69 @@
+.satchel, .bell-action {position:absolute;inset:0;overflow:hidden;isolation:isolate;--pull:0}
+.satchel::before,.bell-action::before {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#01090bf5 0%,#01090bba 14%,transparent 44%)}
+.satchel:has([aria-pressed=true])::before {background:linear-gradient(0deg,#010809fc 1%,#01090cde 20%,transparent 48%)}
+.bag-frame {position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw);transform:translate(-50%,-50%)}
+.object {position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:55px;height:56px;isolation:isolate}
+.point,.grip {position:relative;display:grid;place-items:center;width:35px;aspect-ratio:1;border-radius:100%;background:#03131885;border:1px solid #fff6d9ce;box-shadow:0 0 22px #070809aa;transition:all .3s}
+.point::before,.grip::before {content:"";position:absolute;inset:-7px;border-radius:100%;border:1px solid #fff4d98a;animation:ripple 3.2s infinite cubic-bezier(.23,.48,.37,1)}
+@keyframes ripple { 0% {transform:scale(.84);opacity:0}20% {opacity:.9}100%{transform:scale(1.55);opacity:0} }
+.point i {display:block;width:8px;height:8px;transform:rotate(45deg);background:var(--gold)}
+.object:is(:hover,:focus-visible,[aria-pressed=true]) .point {background:var(--gold);border-color:white;box-shadow:0 0 30px #ffac4877;transform:scale(1.15)}
+.object:is(:hover,:focus-visible,[aria-pressed=true]) .point i {background:var(--ink)}
+.object.seen:not([aria-pressed=true]) .point i {background:none;border:1px solid var(--gold)}
+.object .tag {position:absolute;top:50px;text-transform:uppercase;letter-spacing:.15em;font:500 clamp(10px,.77vw,13px)/1.5 var(--mono);white-space:nowrap;display:flex;gap:.6em;align-items:center;padding:.22em .54em;background:#03101599;text-shadow:0 1px 3px #000}
+.object .tag b {color:var(--gold);font-weight:500}
+.inspect-copy,.ring-instruction {position:absolute;bottom:clamp(30px,6vh,90px);left:50%;transform:translateX(-50%);width:min(720px,92vw);text-align:center;pointer-events:none;text-shadow:0 2px 8px #000}
+.inspect-copy h2,.ring-instruction h2 {font:380 clamp(26px,2.45vw,46px)/1.15 var(--serif);margin:7px 0}
+.inspect-copy p,.ring-instruction p {margin:8px auto;max-width:56ch;text-wrap:balance;color:#ecedeb;font:500 clamp(15px,1.12vw,20px)/1.44 var(--sans)}
+.inspection-actions {display:flex;align-items:center;justify-content:center;gap:28px;margin-top:15px}
+.inspect-copy button,.ring-instruction button {pointer-events:auto}
+.bell-action::before {background:linear-gradient(0deg,#010809fa,#01090cb5 19%,transparent 43%)}
+.rope {position:absolute;top:62%;left:48.5%;width:clamp(136px,15vw,290px);height:38%;transform:translate(-50%,-50%);display:grid;place-items:center;cursor:grab;touch-action:none}
+.grip {width:64px;background:conic-gradient(#ffcb82 calc(1turn * var(--pull)),#041217b0 0);transform:translateY(calc(12.5vh * var(--pull)));color:white}
+.grip .glyph {width:32px;height:32px;filter:drop-shadow(0 1px 4px black)}
+.rope:active {cursor:grabbing}
+.rope:is(:hover,:focus-visible) .grip {border-color:var(--gold);box-shadow:0 0 30px #ffac4866}
+.ring-instruction button {margin-top:8px}
+.ring-instruction kbd {display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;border:1px solid #ffda9c80;border-radius:4px;font:500 .8em/1 var(--mono);color:var(--gold);margin-right:.35em}
+@media(max-aspect-ratio: 5/4) {
+  #game[data-view="satchel"] .shot {object-fit:contain;object-position:50% 37%}
+  .bag-frame {width:100vw;height:56.25vw;top:calc(37% + 7.3125vw)}
+  .satchel::before,.satchel:has([aria-pressed=true])::before {background:linear-gradient(0deg,#041116 10%,transparent 44%)}
+  .object .tag {font-size:9px;letter-spacing:.06em;top:46px}
+  .point {width:30px}
+  .inspect-copy {bottom:5vh}
+  .inspection-actions {flex-wrap:wrap;gap:6px 22px}
+}
+@media(max-height:590px) {
+  .inspect-copy,.ring-instruction {bottom:3vh}
+  .inspect-copy h2,.ring-instruction h2 {font-size:22px;margin:2px 0}
+  .inspect-copy p,.ring-instruction p {font-size:14px;margin:4px auto;max-width:70ch}
+  .inspection-actions {margin:4px 0}
+  .inspect-copy .eyebrow,.ring-instruction .eyebrow {display:none}
+  .object .tag {font-size:9px;top:45px}
+  .grip {width:42px}
+  .ring-instruction button {margin:0}
+}
+
+/* Cut to the hand insert while an item is held. Keep taps on objects and
+   the caption mutually exclusive even on displays with a tall viewport. */
+.satchel.examining .bag-frame {display:none}
+.satchel.examining::before {background:linear-gradient(90deg,#030a0eee,rgba(2,9,12,.72) 28%,transparent 69%),linear-gradient(#03111688,transparent 18%)}
+.satchel.examining .inspect-copy {left:7.6vw;top:50%;bottom:auto;transform:translateY(-44%);width:min(38vw,600px);text-align:left}
+.satchel.examining .inspect-copy h2 {font:400 clamp(42px,4.45vw,94px)/1.06 var(--display);letter-spacing:-.04em;margin:.27em 0 .4em;text-wrap:balance}
+.satchel.examining .inspect-copy p {margin:0;max-width:39ch;font:400 clamp(18px,1.42vw,29px)/1.48 var(--serif);text-wrap:pretty}
+.satchel.examining .inspection-actions {flex-wrap:wrap;justify-content:flex-start;gap:18px 26px;margin-top:clamp(20px,4vh,55px)}
+.satchel.examining .action {text-align:left}
+@media(max-aspect-ratio:5/4) {
+  #game[data-view=satchel] .shot[data-art^=inspect-] {object-fit:cover;object-position:70% 50%}
+  .satchel.examining::before {background:linear-gradient(0deg,#01090bf7 6%,#01090bca 28%,transparent 70%)}
+  .satchel.examining .inspect-copy {left:6vw;right:6vw;width:auto;bottom:6vh;top:auto;transform:none}
+  .satchel.examining .inspect-copy h2 {font-size:clamp(33px,7vw,69px)}
+  .satchel.examining .inspection-actions {gap:14px 20px;margin-top:18px}
+}
+@media(max-height:540px) {
+  .satchel.examining .inspect-copy {width:min(52vw,520px);top:52%}
+  .satchel.examining .inspect-copy h2 {font-size:32px}
+  .satchel.examining .inspect-copy p {font-size:16px}
+  .satchel.examining .inspection-actions {gap:10px 20px;margin-top:14px}
+}

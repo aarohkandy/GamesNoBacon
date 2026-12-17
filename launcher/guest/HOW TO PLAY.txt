@@ -1,0 +1,45 @@
+PARALLAX
+Join a friend from a second Mac
+
+Use an Apple Silicon Mac and a trusted private Wi-Fi network. This folder
+includes the game, camera models and runtime. No npm install is needed.
+
+On the host Mac
+1. Open Play Games.command, select Parallax and choose Host on LAN.
+2. Allow incoming connections for the game if macOS asks and you trust
+   the network. Never expose the port to the internet.
+3. Choose Private LAN, select an arena and enter the match. Give your
+   guest the LAN link for that arena, including the part after the ?.
+   Keep the host server open.
+
+On the second Mac
+1. Connect to the same Wi-Fi. Unzip the entire archive. Leave the Runtime
+   folder beside Join Parallax.command.
+2. Double-click Join Parallax.command. Paste the host's LAN link when
+   Terminal asks and press Return. Keep Terminal open.
+3. The game opens at a 127.0.0.1 address, which means this Mac. If the
+   default browser has trouble, copy the printed address into Chrome.
+4. Confirm Private LAN and the same arena as the host. Choose the same
+   team to play together or different teams to play against each other.
+5. Click Join with camera. Allow camera access when your browser asks.
+   Center your shoulders and head, relax your hands, and follow the
+   calibration prompt. Use the Camera guide for gestures. Keyboard and
+   mouse also work. If the round is underway you may join on the next one.
+6. To stop, leave the match, close the tab and press Control-C in Terminal.
+
+If the host sent only an IP address, enter it and choose the same arena
+manually. The host decides the difficulty. Reopen the helper to change
+hosts. If a match fails to connect, check that the host selected LAN,
+both computers use the same game build, and your Wi-Fi allows devices
+to communicate. Hotel, school and guest networks may isolate devices.
+
+The browser processes camera frames locally. The helper sends only the
+game controls and player choices allowed by Parallax to the selected IPv4
+address on port 4783. The LAN match is unencrypted. Use a trusted network.
+No camera access is needed to play with the keyboard. If the camera is
+unavailable, check the browser's site permission and the browser's camera
+permission under macOS System Settings > Privacy & Security > Camera.
+
+This is a local, unsigned game launcher. Use a copy from someone you
+trust. If your Mac prohibits it, you can still open the host's plain LAN
+URL in your browser for keyboard play. Do not disable security protections.

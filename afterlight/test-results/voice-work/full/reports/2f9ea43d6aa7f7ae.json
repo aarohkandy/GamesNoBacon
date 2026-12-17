@@ -1,0 +1,19 @@
+{
+  "id": "2f9ea43d6aa7f7ae",
+  "speaker": "Ines",
+  "text": "I can get you the names of the ones who made it.",
+  "phonemes": "aɪ kæn ɡɛt juː ðə nˈeɪmz ʌvðə wˈʌnz hˌuː mˈeɪd ɪt.",
+  "speed": 0.94,
+  "seconds": 2.7481,
+  "elapsed": 3.151,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 25514,
+  "peak": -4.2,
+  "lufs": -22.7,
+  "wpm": 262.0,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

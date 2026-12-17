@@ -1,0 +1,138 @@
+/* Motion calibration uses the same local video element at every size. */
+#px-motion {
+  --mint:#70f8e4; --orange:#ffad63; --pale:#eff9fa; --dim:#adc6d0;
+  --line:rgba(174,221,233,.23);
+  position:fixed; inset:0; z-index:80; display:grid; place-items:center;
+  background:radial-gradient(ellipse at 48% 40%,rgb(8 25 37/.84),rgb(3 10 18/.97));
+  padding:clamp(15px,4vw,66px); color:var(--pale);
+  font:500 clamp(14px,1vw,17px)/1.43 Archivo,system-ui,sans-serif;
+  text-align:left; overflow:auto;
+}
+#px-motion[hidden],#px-motion [hidden] { display:none !important }
+#px-motion * { box-sizing:border-box }
+#px-motion .mx-content { width:min(990px,100%); min-width:0 }
+#px-motion :is(header,.mx-id,.mx-tools,.mx-actions,.mx-modes,button) { display:flex;align-items:center;gap:10px }
+#px-motion header {
+  justify-content:space-between; border-bottom:1px solid var(--line); padding:0 0 17px;
+  margin-bottom:clamp(18px,4vh,44px); gap:14px;
+}
+#px-motion :is(.mx-id,small,dt,.mx-frame-tag,.mx-privacy) {
+  color:var(--mint); font:400 .82em/1.4 Plex,ui-monospace,monospace;
+  letter-spacing:.105em; text-transform:uppercase;
+}
+#px-motion .mx-id i {
+  width:7px;height:7px; flex:none;background:currentColor;
+  transform:rotate(45deg);box-shadow:0 0 9px currentColor
+}
+#px-motion .mx-body { display:grid; grid-template-columns:minmax(0,1.06fr) minmax(0,1fr); align-items:center; gap:clamp(20px,4vw,70px) }
+#px-motion .mx-frame {
+  position:relative; width:100%; aspect-ratio:4/3; max-height:64vh;
+  background:#07151e; overflow:hidden; border:1px solid #4c6978;
+}
+#px-motion video { display:block; width:100%;height:100%;object-fit:contain;transform:scaleX(-1) }
+#px-motion .mx-guide { position:absolute;inset:5% 0 7%;display:grid;place-items:center;pointer-events:none }
+#px-motion .mx-guide svg { height:100%;max-width:100%;stroke:var(--mint);stroke-width:1.15;opacity:.79;filter:drop-shadow(0 1px 2px #000) }
+#px-motion .mx-setup small { color:var(--orange) }
+#px-motion .mx-copy h2 { font:800 clamp(33px,3.95vw,57px)/.98 Barlow,Impact,sans-serif;text-transform:uppercase;letter-spacing:.003em;margin:.21em 0 .28em }
+#px-motion p { margin:0 }
+#px-motion [data-part="hint"] { font-size:1.05em;color:var(--mint) }
+#px-motion [data-part="error"] { color:#ffe6d8;max-width:44em;line-height:1.55 }
+#px-motion .mx-tools { gap:5px }
+#px-motion button {
+  display:inline-flex;justify-content:center;gap:.52em;padding:.58em .85em;min-height:36px;
+  color:var(--pale);border:1px solid var(--line);font-size:.9em;
+  background:rgb(14 36 47/.8);letter-spacing:.01em;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+#px-motion button:is(:hover,:focus-visible) { color:white;border-color:var(--mint);background:#18454d }
+#px-motion button[aria-pressed=true] { color:var(--mint);border-color:#57baaf70;background:#18434e }
+#px-motion button:focus-visible { outline:2px solid var(--mint); outline-offset:3px }
+#px-motion kbd { border-color:#aeced855;font:400 .92em/1.15 Plex,monospace;color:inherit;padding:.15em .34em;margin:0 }
+#px-motion .mx-brief { margin:1.13em 0 0 }
+#px-motion dl {
+  display:grid;grid-template-columns:auto 1fr;gap:.65em 1.05em;
+  padding:1em 0;border-bottom:1px solid var(--line);margin:0;
+}
+#px-motion dd { color:#d3e4eb;font-size:.94em;line-height:1.36;margin:0 }
+#px-motion dt { padding-top:.13em;color:var(--dim) }
+#px-motion :is(.mx-frame-tag,.mx-meter,.mx-wrist,.mx-center) { position:absolute }
+#px-motion .mx-frame-tag { left:12px;bottom:15px;background:#06151cec;color:white;padding:6px 10px;font-size:.72em }
+#px-motion .mx-meter { left:0;right:0;bottom:0; height:5px;background:#2c5263 }
+#px-motion .mx-meter div { height:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--mint);transition:transform 80ms linear }
+#px-motion .mx-actions { flex-wrap:wrap;padding-top:1.15em }
+#px-motion .mx-actions button { min-height:42px }
+#px-motion .mx-actions [data-motion="keyboard"] { color:#071e27;background:var(--mint);border-color:var(--mint) }
+#px-motion .mx-actions [data-motion="keyboard"]:hover { background:#d0fff6 }
+#px-motion .mx-privacy { font-size:.69em;color:var(--dim);margin-top:1.2em;letter-spacing:.035em;text-transform:none }
+#px-motion :is(.mx-inround,.mx-extra,[data-motion="retry"],[data-motion="recalibrate"]) { display:none }
+#px-motion[data-guide=true] .mx-extra { display:block }
+#px-motion[data-phase=error] .mx-body { display:block;width:min(500px,100%);margin:auto }
+#px-motion[data-phase=error] :is(.mx-frame,.mx-brief,.mx-extra,.mx-tools,[data-part="hint"]),
+#px-motion[data-initial=false] [data-motion="cancel"],
+#px-motion[data-phase=starting] .mx-guide { display:none }
+#px-motion[data-phase=error] [data-motion="retry"],
+#px-motion:is([data-phase=lost],[data-phase=match]) [data-motion="recalibrate"] { display:inline-flex }
+#px-motion:is([data-phase=lost],[data-phase=error]) :is(.mx-id,[data-part="hint"]) { color:var(--orange) }
+#px-motion .mx-wrist,#px-motion .mx-center {
+  transform:translate(-50%,-50%);height:8px;width:8px;
+  background:var(--mint);box-shadow:0 0 0 1.5px #091f30,0 0 9px var(--mint);border-radius:50%;
+}
+#px-motion .mx-left { background:var(--orange) }
+#px-motion .mx-center { width:20%;height:auto;aspect-ratio:1;border:1px dashed #d9fffa;background:transparent;box-shadow:none;opacity:.8 }
+#px-motion .mx-wrist.mx-closed { box-shadow:0 0 0 2px white,0 0 12px white }
+#px-motion:not([data-phase=match]) :is(.mx-wrist,.mx-center) { display:none }
+
+/* Leave the radar, team score, objective, and gear readout unobstructed. */
+#px-motion[data-phase=match] {
+  z-index:3;inset:50% var(--edge,22px) auto auto;transform:translateY(-46%);
+  width:clamp(172px,14.5vw,235px);max-height:62vh;display:block;padding:0;
+  background:#051420d9;border:1px solid #acd8de38;border-top:2px solid var(--mint);
+  font-size:clamp(11px,.8vw,13px);overflow:auto;scrollbar-width:thin;
+}
+/* Spectators still need a route to turn off their camera. */
+body:has(:is(#menu,#pause,#buy,#scores):not([hidden])) #px-motion[data-phase=match].mx-blocked { display:none }
+#px-motion[data-phase=match] .mx-body { display:block }
+#px-motion[data-phase=match] header { flex-wrap:wrap;gap:0;padding:8px 9px;margin:0 }
+#px-motion[data-phase=match] .mx-id { font-size:.91em }
+#px-motion[data-phase=match] .mx-tools { margin:6px 0 0;display:grid;grid-template-columns:1fr 1fr;width:100% }
+#px-motion[data-phase=match] .mx-copy { padding:8px 9px }
+#px-motion[data-phase=match] .mx-frame { border:none;min-height:0;max-height:23vh }
+#px-motion[data-phase=match] :is(.mx-setup,.mx-frame-tag,.mx-privacy,.mx-meter,.mx-guide,.mx-brief) {display:none}
+#px-motion[data-phase=match][data-mirror=false] .mx-frame { position:absolute;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none }
+#px-motion[data-phase=match] [data-part="hint"] { line-height:1.25;font-size:.97em }
+#px-motion[data-phase=match] button { padding:4px;font-size:.88em;min-height:23px;gap:.38em }
+#px-motion[data-phase=match] .mx-actions { gap:5px;padding-top:8px }
+#px-motion[data-phase=match] .mx-actions button { width:100%;font-size:.91em }
+#px-motion[data-phase=match] .mx-actions [data-motion="keyboard"] { color:#bcd2db;background:transparent;border-color:transparent;min-height:18px }
+#px-motion[data-phase=match] .mx-actions [data-motion="keyboard"]:hover { color:var(--mint) }
+#px-motion[data-phase=match] .mx-inround {display:grid;gap:.2em;margin-top:7px;color:#dbe6ec;font-size:.94em}
+#px-motion[data-phase=match][data-guide=true] { width:clamp(220px,21vw,312px) }
+#px-motion[data-phase=match][data-guide=true] :is(.mx-inround,.mx-frame) {position:absolute;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none}
+#px-motion[data-phase=match][data-guide=true] .mx-brief { display:block }
+@media (max-height:690px) {
+  #px-motion:not([data-phase=match]) { font-size:13px;padding:15px }
+  #px-motion:not([data-phase=match]) header { margin-bottom:14px;padding-bottom:10px }
+  #px-motion[data-phase=match] { top:46%;max-height:58vh }
+  #px-motion[data-phase=match] .mx-frame { max-height:16vh }
+}
+@media (max-width:760px) {
+  #px-motion:not([data-phase=match]) .mx-body { grid-template-columns:1fr;gap:12px }
+  #px-motion:not([data-phase=match]) .mx-frame { width:min(75vw,340px);margin:auto;max-height:30vh }
+  #px-motion:not([data-phase=match]) { font-size:13px }
+  #px-motion .mx-tools button { font-size:.79em;padding:.36em }
+  #px-motion[data-phase=match] { width:154px;right:6px }
+}
+
+/* Prevent duplicate keyboard actions or a tab stop behind setup/error UI. */
+body:has(#px-motion[data-initial=true]:not([hidden])) #menu { visibility:hidden }
+
+#px-motion[data-phase=match] .mx-rest { margin-top: 4px; color: #c4e9f2; border-color: #61879273 }
+#px-motion[data-phase=match] .mx-rest[aria-pressed=true] { color: var(--mint); background: #15413d; border-color: #63e8da }
+
+#px-motion:is([data-initial=true],[data-phase=match]) [data-motion="options"],
+body:has(#pause:not([hidden])) #px-motion:not([data-initial=true]) { display:none }
+
+#px-motion:not([data-phase=match]) [data-motion="mirror"] { display:none }
+#px-motion .mx-seated { margin-bottom:.9em;color:var(--pale) }
+#px-motion .mx-extra p { margin-top:.8em;line-height:1.4 }
+
+body:has(#px-motion[data-initial=true]:not([hidden])) #pause { visibility:hidden }

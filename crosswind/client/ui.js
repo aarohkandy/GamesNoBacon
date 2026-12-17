@@ -1,0 +1,669 @@
+import { callouts, mapId } from '../shared/arena.js'
+import { BOT_LEVELS } from '../shared/bots.js'
+import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
+import { gearIcon } from './ui-gear.js'
+import { arenaHref, launcherMode } from './launcher-mode.js'
+
+const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
+const arenaOrder = Object.keys(ARENAS)
+const currentIndex = arenaOrder.indexOf(mapId)
+const padded = n => String(n).padStart(2, '0')
+const arenaName = ARENAS[mapId]
+const TEAM = { a: 'Ember', b: 'Tide' }
+const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
+const key = 'crosswind.preferences.v1'
+const credits = new Intl.NumberFormat('en-US')
+const difficultyTag = level => level === 10 ? ' · Extreme' : ''
+const byId = id => document.getElementById(id)
+const input = id => /** @type {HTMLInputElement} */ (byId(id))
+const dialog = id => /** @type {HTMLDialogElement} */ (byId(id))
+const button = id => /** @type {HTMLButtonElement} */ (byId(id))
+const children = (selector, fn) => document.querySelectorAll(selector).forEach(fn)
+const setNodeText = (node, value) => {
+  const text = String(value)
+  if (node.textContent !== text) node.textContent = text
+}
+const setVisible = (node, visible) => {
+  const hidden = !visible
+  if (node.hidden !== hidden) node.hidden = hidden
+}
+const setText = (id, value) => setNodeText(byId(id), value)
+const show = (id, visible) => setVisible(byId(id), visible)
+const element = (tag, text, className = '') => {
+  const el = document.createElement(tag)
+  el.textContent = text
+  el.className = className
+  return el
+}
+const icon = symbol => `<svg class="icon" aria-hidden="true"><use href="#i-${symbol}"/></svg>`
+const clock = seconds => {
+  const s = Math.max(0, Math.ceil(seconds))
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
+}
+function loadPreferences() {
+  const prefs = { ...defaults }
+  try {
+    const saved = JSON.parse(localStorage.getItem(key))
+    if (!saved) return prefs
+    if (typeof saved.name === 'string') prefs.name = saved.name.slice(0, 16)
+    if (['a', 'b', 'auto'].includes(saved.team)) prefs.team = saved.team
+    if (['low', 'medium', 'high'].includes(saved.quality)) prefs.quality = saved.quality
+    if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
+    if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
+    if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
+  } catch (err) {
+    console.warn('Crosswind could not read preferences.', err)
+  }
+  return prefs
+}
+
+function renderLAN(id, server) {
+  const host = byId(id)
+  host.replaceChildren()
+  if (!server.lan) {
+    host.innerHTML = 'Private LAN is off. Stop the solo server and run <code>npm run lan</code> in the game folder. Players on the same Wi-Fi can then join from their browsers.'
+    return
+  }
+  if (server.map) {
+    const count = server.players === 1 ? '1 player' : server.players + ' players'
+    host.append(element('b', ARENAS[server.map] + '  ·  ' + count + '  ·  Level ' + server.level + difficultyTag(server.level), 'room-info'))
+  }
+  const guidance = id === 'pause-lan'
+    ? 'To invite another player, share this link on the same Wi-Fi.'
+    : !server.map
+      ? 'Host a match and share this link on the same Wi-Fi. The timer waits for player 2.'
+      : server.map !== mapId
+        ? 'Switch arenas to join the active match. Your callsign and team will carry over.'
+        : 'Join the active match or share this link with players on the same Wi-Fi.'
+  host.append(element('p', guidance))
+  for (const base of server.urls) {
+    const invite = new URL(base)
+    invite.searchParams.set('arena', server.map || mapId)
+    invite.searchParams.set('mode', 'lan')
+    const url = invite.href
+    const row = element('div', '', 'address')
+    const address = element('code', url)
+    const copy = element('button', 'Copy')
+    copy.type = 'button'
+    copy.addEventListener('click', async () => {
+      // LAN addresses use HTTP. Browsers may only expose clipboard.writeText on localhost.
+      try {
+        if (!navigator.clipboard) throw new Error('Clipboard unavailable')
+        await navigator.clipboard.writeText(url)
+        copy.textContent = 'Copied'
+      } catch {
+        const range = document.createRange()
+        range.selectNodeContents(address)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        copy.textContent = /mac/i.test(navigator.platform) ? 'Press ⌘C' : 'Press Ctrl+C'
+      }
+      setTimeout(() => { copy.textContent = 'Copy' }, 2250)
+    })
+    row.append(address, copy)
+    host.append(row)
+  }
+  if (!server.urls.length) host.append(element('p', 'No network address detected. Connect to a local network and refresh this page.'))
+}
+
+function locationName(p) {
+  let nearest = arenaName
+  let min = Infinity
+  for (const place of callouts) {
+    const d = (p.x - Number(place.x)) ** 2 + (p.z - Number(place.z)) ** 2
+    if (d < min) {
+      min = d
+      nearest = String(place.name)
+    }
+  }
+  return nearest
+}
+
+function scoreTable(game, team, me) {
+  const table = element('table', '', TEAM[team].toLowerCase())
+  const tr = table.insertRow()
+  for (const title of [TEAM[team] + '  /  ' + game.score[team], 'Alive', 'K', 'A', 'D']) {
+    tr.append(element('th', title))
+  }
+  const squad = game.players.filter(p => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
+  for (const p of squad) {
+    const row = table.insertRow()
+    row.classList.toggle('local', p.id === me.id)
+    row.classList.toggle('out', !p.alive)
+    const name = row.insertCell()
+    name.textContent = p.name
+    if (p.bot || p.id === me.id) name.append(element('span', p.bot ? 'BOT' : 'YOU', 'bot'))
+    for (const stat of [p.alive ? '●' : '×', p.kills, p.assists, p.deaths]) row.insertCell().textContent = stat
+  }
+  return table
+}
+
+// The server decides which call is active and which teammate can see it.
+export function updateSiteCall(nodes, game, canCall) {
+  const planning = !game.device && (game.phase === 'buy' || game.phase === 'live')
+  const call = planning ? game.call : null
+  setVisible(nodes.keys, canCall && game.phase === 'buy' && planning && !call)
+  setVisible(nodes.panel, call)
+  setNodeText(nodes.caller, call?.by ?? '')
+  setNodeText(nodes.site, call ? 'Site ' + call.site : '')
+  setNodeText(nodes.ack, call?.ack ? '✓ ' + call.ack + ' responding' : '')
+  setVisible(nodes.ack, call?.ack)
+}
+
+export function buyPrompt(me, inArena, mode = 'lan') {
+  const kit = inArena ? recommendedKit(me) : null
+  const hint = kit
+    ? `<span id="quick-kit"><kbd>Q</kbd> ${kit.label} · ${credits.format(kit.price)}</span><i></i>`
+    : `<b class="${TEAM[me.team].toLowerCase()}">${TEAM[me.team]}</b>`
+  const goal = me.team === 'a' ? 'Link A or B' : 'Defend A and B'
+  const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
+  return `<kbd>B</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
+}
+
+function makeShop(onBuy) {
+  const items = [
+    ...Object.values(GEAR),
+    { id: 'armor', name: 'Armor', price: 0, description: 'Pay only for the armor you need.' }
+  ]
+  return items.map(item => {
+    const row = document.createElement('button')
+    row.dataset.buy = item.id
+    row.className = 'shop-row'
+    row.innerHTML = gearIcon(item.id)
+    const info = document.createElement('div')
+    const stats = element('span', '', 'gear-stats')
+    if ('damage' in item) {
+      stats.textContent = item.damage + ' damage   ·   ' + item.mag + ' mag   ·   ' + (item.auto ? 'Auto' : 'Single')
+    }
+    const warning = element('span', '', 'swap-note')
+    info.append(element('b', item.name), warning, element('p', item.description), stats)
+    const price = element('span', '', 'price')
+    row.append(info, price)
+    row.addEventListener('click', () => onBuy(item.id))
+    byId('shop').append(row)
+    return { row, item, price, stats, warning }
+  })
+}
+
+function owns(me, id) {
+  return id === 'pulse' || id === me.primary || (id === 'armor' && me.armor >= 100)
+}
+
+function paintShop(game, me, shop, pending) {
+  setText('credits', credits.format(me.money))
+  setText('buy-phase', game.awaitPartner ? 'Waiting for player 2' : 'Buy phase  /  ' + clock(game.remaining))
+  for (const { row, item, price, stats, warning } of shop) {
+    const owned = owns(me, item.id)
+    const cost = item.id === 'armor' ? armorCost(me.armor) : item.price
+    const replace = me.primary && !owned && item.id !== 'armor' ? 'Replaces ' + GEAR[me.primary].name : ''
+    if (warning.textContent !== replace) warning.textContent = replace
+    if (item.id === 'armor') {
+      const detail = me.armor + ' current   ·   100 maximum'
+      if (stats.textContent !== detail) stats.textContent = detail
+    }
+    const disabled = !!pending || owned || me.money < cost
+    if (row.disabled !== disabled) row.disabled = disabled
+    row.classList.toggle('owned', owned)
+    const text = pending?.id === item.id ? 'Buying…' : owned
+      ? (item.id === 'pulse' ? 'Sidearm' : 'Equipped') : credits.format(cost)
+    if (price.textContent !== text) price.textContent = text
+  }
+}
+
+function paintFeed(feed, me) {
+  const rows = feed.map(hit => {
+    const row = element('div', '', 'feed-row')
+    row.classList.toggle('involved', hit.killer === me.name || hit.victim === me.name)
+    const gear = element('span', '', 'feed-icon')
+    gear.innerHTML = gearIcon(hit.gun)
+    const killer = element('span', hit.killer, TEAM[hit.team].toLowerCase())
+    const victim = element('span', hit.victim, hit.team === 'a' ? 'tide' : 'ember')
+    row.append(killer, gear)
+    if (hit.head) row.append(element('span', '◎', 'head-tag'))
+    row.append(victim)
+    return row
+  })
+  byId('feed').replaceChildren(...rows)
+}
+
+function animate(id, property, from, duration) {
+  const node = byId(id)
+  for (const animation of node.getAnimations()) animation.cancel()
+  node.animate([{ [property]: from }, { [property]: 0 }], { duration, easing: 'ease-out' })
+}
+
+export function setupAction(game) {
+  if (game.mode === 'solo') return 'change'
+  if (!game.host) return 'leave'
+  return game.awaitPartner || game.phase === 'finished' ? 'change' : 'confirm'
+}
+
+export function personalResult(game) {
+  if (!game.summary || (game.phase !== 'end' && game.phase !== 'finished')) return null
+  const { tags, assists, damage, earned } = game.summary
+  return [
+    tags + (tags === 1 ? ' tag' : ' tags'),
+    assists + (assists === 1 ? ' assist' : ' assists'),
+    damage + ' damage',
+    '+' + credits.format(earned) + ' CR'
+  ].join(' · ')
+}
+
+export function lobbyAction(mode, server, waitingForHost, currentMap) {
+  if (mode === 'solo') return 'solo'
+  if (waitingForHost && !server.map) return 'wait'
+  if (!server.lan) return 'offline'
+  if (!server.map) return 'host'
+  return server.map === currentMap ? 'join' : 'switch'
+}
+
+const playLabels = {
+  solo: 'Play solo', wait: 'Waiting for host', offline: 'LAN offline',
+  host: 'Host match', join: 'Join match'
+}
+
+export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSetup }) {
+  const settings = loadPreferences()
+  let mode = launcherMode(window.location), screen = 'menu', connecting = false
+  let waitingForHost = false
+  document.documentElement.dataset.arena = mapId
+  document.title = 'Crosswind · ' + arenaName
+  setText('map-name', arenaName)
+  setText('score-map', arenaName)
+  show('tram-guide', mapId === 'storm')
+  show('tram-tip', mapId === 'storm')
+  if (mapId === 'storm') setText('use-label', 'Link / Unlink / Rail switch')
+  setText('map-number', padded(currentIndex + 1) + ' / ' + padded(arenaOrder.length))
+  /** @type {{lan: boolean, urls: string[], map?: string, level?: number, players?: number}} */
+  let server = { lan: false, urls: [] }
+  const entry = () => lobbyAction(mode, server, waitingForHost, mapId)
+  let game, me, lastGun, lastFeed, lastPrompt, lastPhaseNote
+  let toastTimer, setupTimer, pauseKey, scoreboardTime = -Infinity
+  const siteCall = {
+    keys: byId('site-keys'), panel: byId('site-call'), caller: byId('call-by'),
+    site: byId('call-site'), ack: byId('call-ack')
+  }
+  let pending
+  const shop = makeShop(id => {
+    if (pending || screen !== 'buy' || !me.alive || game.phase !== 'buy') return
+    pending = { id, round: game.round, acknowledged: false }
+    paintShop(game, me, shop, pending)
+    onBuy(id)
+  })
+  // A reply and its corresponding inventory snapshot can arrive in either order.
+  function purchaseResult(id, ok) {
+    if (pending?.id !== id) return
+    if (!ok || owns(me, id)) pending = null
+    else pending.acknowledged = true
+    if (screen === 'buy') paintShop(game, me, shop, pending)
+  }
+  const bars = Array.from({ length: 10 }, () => byId('level-bars').appendChild(document.createElement('i')))
+  const pips = { a: [], b: [] }
+  for (const team of ['a', 'b']) {
+    pips[team] = Array.from({ length: 5 }, () => byId('alive-' + team).appendChild(document.createElement('i')))
+  }
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify(settings)) }
+    catch (err) { console.warn('Crosswind could not save preferences.', err) }
+  }
+  function switchMap(target) {
+    settings.name = input('name').value.trim() || defaults.name
+    save()
+    onMapChange(target, arenaHref(window.location, target, mode))
+  }
+  for (const id of ['map-prev', 'map-next']) {
+    const direction = id === 'map-next' ? 1 : -1
+    const next = arenaOrder[(currentIndex + direction + arenaOrder.length) % arenaOrder.length]
+    button(id).title = ARENAS[next]
+    button(id).addEventListener('click', () => switchMap(next))
+  }
+  function renderMode() {
+    const action = entry()
+    const waiting = action === 'wait'
+    const active = action === 'switch' || action === 'join'
+    button('mode-solo').setAttribute('aria-pressed', String(mode === 'solo'))
+    button('mode-lan').setAttribute('aria-pressed', String(mode === 'lan'))
+    show('lan-guide', mode === 'lan' && !waiting)
+    show('guest-wait', waiting)
+    show('guide-fast', mode === 'solo')
+    show('guide-ready', mode === 'solo')
+    // Arena navigation reloads the page. Keep the host's choices locked
+    // until a room appears or this guest deliberately takes over.
+    button('map-prev').disabled = button('map-next').disabled = waiting
+    input('level').disabled = active || waiting
+    input('level').value = String(active ? server.level : settings.level)
+    setText('level-label', active ? 'Host difficulty' : waiting ? 'Last bot level' : 'Bot difficulty')
+    levelChanged()
+    button('play').disabled = connecting || waiting || action === 'offline'
+    const label = action === 'switch' ? 'Switch to ' + ARENAS[server.map] : playLabels[action]
+    setText('play-label', connecting ? 'Connecting…' : label)
+  }
+  function selectTeam(team) {
+    settings.team = team
+    setText('team-role', team === 'a' ? 'Attack' : team === 'b' ? 'Defend' : 'Either side')
+    children('[data-team]', el => el.setAttribute('aria-pressed', String(el.dataset.team === team)))
+  }
+  function levelChanged() {
+    const level = input('level').valueAsNumber
+    if (!input('level').disabled) settings.level = level
+    const label = BOT_LEVELS[level - 1].name + difficultyTag(level) + ' / ' + level + ' of 10'
+    setText('level-text', label)
+    byId('level-text').classList.toggle('extreme', level === 10)
+    input('level').setAttribute('aria-valuetext', label)
+    bars.forEach((bar, i) => {
+      bar.classList.toggle('active', i < level)
+      bar.classList.toggle('current', i === level - 1)
+    })
+  }
+  function settingsLabels() {
+    setText('sensitivity-text', settings.sensitivity.toFixed(2) + '×')
+    setText('volume-text', Math.round(100 * settings.volume) + '%')
+  }
+  function changeScreen(next) {
+    screen = next
+    show('menu', screen === 'menu')
+    show('hud', screen !== 'menu')
+    show('pause', screen === 'pause')
+    show('buy', screen === 'buy')
+    show('scores', false)
+    show('await-partner', screen === 'play' && game?.awaitPartner)
+    if (screen === 'play' && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    if (screen === 'pause') button('resume').focus({ preventScroll: true })
+    if (screen === 'buy') (shop.find(option => !option.row.disabled)?.row || button('buy-close')).focus({ preventScroll: true })
+  }
+  function loading(active) {
+    show('loading', active)
+    byId('menu').inert = active
+    if (active) setText('load-label', 'Preparing ' + arenaName)
+  }
+  function showMenu(error = '') {
+    loading(false)
+    for (const id of ['settings', 'guide', 'setup-confirm']) dialog(id).close()
+    clearTimeout(setupTimer)
+    show('setup-note', false)
+    game = me = pending = undefined
+    connecting = false
+    changeScreen('menu')
+    show('menu-error', !!error)
+    setText('menu-error', error)
+    show('toast', false)
+    renderMode()
+  }
+  function setup(team, level, message, host = true) {
+    selectTeam(team)
+    settings.level = level
+    waitingForHost = mode === 'lan' && !host
+    // Discard the dissolved room before waiting for the next server poll.
+    if (mode === 'lan') setServer({ lan: server.lan, urls: server.urls, players: 0 })
+    else renderMode()
+    save()
+    clearTimeout(setupTimer)
+    if (waitingForHost) {
+      show('setup-note', false)
+      setText('guest-message', message || 'Choose a side and join when the host starts a match.')
+      return
+    }
+    setText('setup-note', message || 'Choose an arena, team and bot level.')
+    show('setup-note', true)
+    setupTimer = setTimeout(() => show('setup-note', false), 6000)
+  }
+  function enterGame() {
+    connecting = false
+    lastGun = lastFeed = lastPrompt = lastPhaseNote = pending = undefined
+    scoreboardTime = -Infinity
+    changeScreen('play')
+  }
+  function renderPause() {
+    const lan = (game?.mode || mode) === 'lan'
+    const players = game?.players.filter(p => !p.bot).length
+    const action = game ? setupAction(game) : 'leave'
+    const next = [lan, game?.awaitPartner, game?.level, players, action].join('/')
+    if (next === pauseKey) return
+    pauseKey = next
+    setText('pause-mode', arenaName + '  /  ' + (lan ? 'Private LAN' : 'Solo'))
+    const message = game?.awaitPartner
+      ? 'Waiting for player 2. The countdown starts when they join.'
+      : 'The match continues while this menu is open.'
+    setText('pause-copy', lan ? message : 'Resume to return to the arena.')
+    show('change-match', action !== 'leave')
+    if (action === 'leave') dialog('setup-confirm').close()
+    show('pause-lan', lan)
+    if (lan && game) renderLAN('pause-lan', { ...server, map: mapId, level: game.level, players })
+  }
+  function pause() {
+    if (screen === 'menu') return
+    pauseKey = undefined
+    renderPause()
+    changeScreen('pause')
+  }
+  function resume() {
+    if (screen !== 'menu') changeScreen('play')
+  }
+  function notify(message) {
+    if (screen === 'menu') {
+      show('menu-error', true)
+      setText('menu-error', message)
+      return
+    }
+    clearTimeout(toastTimer)
+    show('toast', true)
+    setText('toast', message)
+    toastTimer = setTimeout(() => show('toast', false), 2700)
+  }
+  function closeBuy() {
+    if (screen === 'buy') changeScreen('play')
+  }
+  function toggleBuy() {
+    if (screen === 'buy') { closeBuy(); onResume(); return }
+    if (screen !== 'play' || !game || !me.alive) return
+    if (game.phase !== 'buy') { notify('Buy gear at the start of the next round.'); return }
+    paintShop(game, me, shop, pending)
+    changeScreen('buy')
+  }
+  function showScores(visible) {
+    show('scores', visible && screen === 'play' && !!game)
+    if (!byId('scores').hidden) renderScores()
+  }
+  function renderScores() {
+    const label = me.waiting
+      ? 'Queued for next round'
+      : 'Round ' + game.round + '  /  Bots ' + game.level + ' of 10' + difficultyTag(game.level)
+    setText('scores-detail', label)
+    byId('team-scores').replaceChildren(scoreTable(game, me.team, me), scoreTable(game, me.team === 'a' ? 'b' : 'a', me))
+    scoreboardTime = game.time
+  }
+  function setServer(info) {
+    server = info
+    if (server.map) waitingForHost = false
+    renderLAN('lan-guide', server)
+    renderLAN('pause-lan', server)
+    renderMode()
+  }
+  function hit(kill = false) {
+    byId('hitmark').classList.toggle('kill', kill)
+    animate('hitmark', 'opacity', 1, kill ? 370 : 225)
+  }
+  function damage() { animate('damage', 'opacity', 1, 490) }
+
+  input('name').value = settings.name
+  selectTeam(settings.team)
+  input('level').value = String(settings.level)
+  levelChanged()
+  settingsLabels()
+  setServer(server)
+  for (const id of ['quality', 'sensitivity', 'volume']) {
+    const el = input(id)
+    el.value = String(settings[id])
+    el.addEventListener('input', () => {
+      settings[id] = id === 'quality' ? el.value : el.valueAsNumber
+      settingsLabels()
+      save()
+      onSettings({ ...settings })
+    })
+  }
+  for (const type of ['solo', 'lan']) {
+    byId('mode-' + type).addEventListener('click', () => {
+      mode = type
+      show('menu-error', false)
+      renderMode()
+    })
+  }
+  button('take-over').addEventListener('click', () => {
+    if (entry() !== 'wait') return
+    waitingForHost = false
+    renderMode()
+  })
+  children('[data-team]', el => el.addEventListener('click', () => selectTeam(el.dataset.team)))
+  input('level').addEventListener('input', levelChanged)
+  children('[data-open]', el => el.addEventListener('click', () => dialog(el.dataset.open).showModal()))
+  children('[data-close]', el => el.addEventListener('click', () => el.closest('dialog').close()))
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return
+    const active = document.querySelector('dialog[open]')
+    if (active instanceof HTMLDialogElement) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      active.close()
+    }
+  }, true)
+  byId('match-form').addEventListener('submit', async e => {
+    e.preventDefault()
+    const action = entry()
+    if (button('play').disabled || action === 'wait') return
+    if (action === 'switch') {
+      switchMap(server.map)
+      return
+    }
+    settings.name = input('name').value.trim() || defaults.name
+    input('name').value = settings.name
+    save()
+    show('menu-error', false)
+    connecting = true
+    renderMode()
+    try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber }) }
+    catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
+  })
+  byId('leave').addEventListener('click', () => { showMenu(); onLeave() })
+  byId('change-match').addEventListener('click', () => {
+    if (screen !== 'pause' || !game) return
+    const action = setupAction(game)
+    if (action === 'confirm') dialog('setup-confirm').showModal()
+    if (action === 'change') onSetup()
+  })
+  byId('confirm-setup').addEventListener('click', () => {
+    const confirmation = dialog('setup-confirm')
+    if (!confirmation.open || screen !== 'pause' || !game || setupAction(game) === 'leave') return
+    confirmation.close()
+    onSetup()
+  })
+  byId('resume').addEventListener('click', () => { resume(); onResume() })
+  byId('buy-close').addEventListener('click', () => { closeBuy(); onResume() })
+
+  function update(state, self, view = self) {
+    game = state
+    me = self
+    if (screen === 'menu' || !me || !view) return
+    if (screen === 'pause') renderPause()
+    show('await-partner', screen === 'play' && game.awaitPartner)
+    if (pending && (game.phase !== 'buy' || game.round !== pending.round || (pending.acknowledged && owns(me, pending.id)))) pending = null
+    if (screen === 'buy') {
+      if (game.phase !== 'buy' || !me.alive) { closeBuy(); onResume() }
+      else paintShop(game, me, shop, pending)
+    }
+    if (!byId('scores').hidden && game.time - scoreboardTime >= .25) renderScores()
+    const done = game.phase === 'end' || game.phase === 'finished'
+    const buy = game.phase === 'buy'
+    const device = !done && game.device
+    const linked = !!device
+    for (const team of ['a', 'b']) {
+      const alive = game.players.reduce((sum, p) => sum + (p.team === team && p.alive ? 1 : 0), 0)
+      setText('score-' + team, game.score[team])
+      pips[team].forEach((pip, i) => pip.classList.toggle('alive', i < alive))
+      byId('alive-' + team).parentElement.parentElement.classList.toggle('mine', me.team === team)
+    }
+    setText('stage', linked ? 'Link ' + device.site : 'Round ' + game.round)
+    setText('timer', clock(linked ? device.remaining : game.remaining))
+    byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
+    const phaseNote = done || (buy && !me.alive) ? '' : buy
+      ? buyPrompt(me, screen === 'play' && !pending, game.mode)
+      : linked ? icon('link') + ' ' + (me.team === 'a' ? 'Protect ' : 'Unlink ') + device.site : ''
+    if (phaseNote !== lastPhaseNote) {
+      byId('phase-note').innerHTML = phaseNote
+      byId('phase-note').classList.toggle('linked', linked)
+      show('phase-note', !!phaseNote)
+      lastPhaseNote = phaseNote
+    }
+    show('banner', done)
+    show('match-actions', game.phase === 'finished')
+    const personal = personalResult(game)
+    show('personal-result', !!personal)
+    if (done) {
+      const match = game.phase === 'finished'
+      const won = me.team === game.winner
+      setText('outcome', TEAM[game.winner] + '  /  ' + game.reason)
+      setText('result', (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
+      if (personal) {
+        setText('personal-context', match ? 'This round' : 'You')
+        setText('personal-stats', personal)
+      }
+      setText('reason', (match ? 'Automatic rematch' : 'Next round') + ' in ' + Math.ceil(game.remaining) + 's')
+      if (match) setText('setup-label', setupAction(game) === 'leave' ? 'Return to setup alone' : 'Change arena, side and level')
+      byId('banner').classList.toggle('lost', !won)
+    }
+    const feed = game.feed.filter(e => game.time - e.time < 5.5)
+    const feedKey = feed.length + '/' + feed.at(-1)?.time
+    if (lastFeed !== feedKey) {
+      paintFeed(feed, me)
+      lastFeed = feedKey
+    }
+    setText('location', locationName(view))
+    updateSiteCall(siteCall, game, me.alive && screen === 'play')
+    setText('health', Math.ceil(view.hp))
+    setText('armor', Math.ceil(view.armor))
+    setText('wallet', credits.format(view.money))
+    const teamTag = byId('my-team')
+    if (teamTag.textContent !== TEAM[me.team]) {
+      teamTag.textContent = TEAM[me.team]
+      teamTag.className = TEAM[me.team].toLowerCase()
+    }
+    byId('health-fill').style.width = Math.max(0, view.hp) + '%'
+    byId('vitals').classList.toggle('critical', view.hp <= 30)
+    setText('ammo', view.ammo)
+    setText('reserve', '/ ' + view.reserve)
+    setText('reload-label', view.reload > 0 ? 'Reloading' : !view.ammo && view.reserve ? '[R] Reload' : !view.ammo ? 'Empty' : '')
+    byId('ammo').classList.toggle('urgent', view.ammo <= Math.ceil(GEAR[view.gun].mag * .2))
+    if (view.gun !== lastGun) {
+      setText('gun-name', GEAR[view.gun].name)
+      byId('gun-icon').innerHTML = gearIcon(view.gun)
+      lastGun = view.gun
+    }
+    show('crosshair', !done && view.alive && screen === 'play')
+    show('interaction', !done && me.alive && !!me.action)
+    if (me.action && me.action !== lastPrompt) {
+      const prompt = byId('prompt')
+      prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', 'E'), document.createTextNode('  ' + me.action))
+      lastPrompt = me.action
+    }
+    byId('progress').style.transform = 'scaleX(' + me.interact + ')'
+    const queued = !!(me.waiting || game.waitingPlayer)
+    show('queued', queued)
+    const spectating = !done && !me.alive
+    show('spectating', spectating)
+    show('spectator-switch', spectating && view.alive)
+    show('spectator-fast', spectating && game.mode === 'solo')
+    if (spectating) {
+      setText('spectator-name', view.alive ? view.name : 'Team out')
+      setText('spectator-fast', game.fastForward ? '4× playback' : 'Hold F · 4× speed')
+      byId('spectator-fast').classList.toggle('active', !!game.fastForward)
+    }
+    show('vitals', me.alive || view.alive)
+    show('loadout', me.alive || view.alive)
+  }
+  return {
+    get settings() { return { ...settings } },
+    get blocked() { return screen !== 'play' || !byId('loading').hidden },
+    get buyOpen() { return screen === 'buy' },
+    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer, purchaseResult, loading
+  }
+}

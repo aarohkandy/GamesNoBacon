@@ -1,0 +1,19 @@
+{
+  "id": "1834abd09d50dc41",
+  "speaker": "Sil",
+  "text": "We could put the Quince in that hole. Get them up to the hill.",
+  "phonemes": "wiː kʊd pˌʊt ðə kwˈɪns ɪn ðæt hˈoʊl. ɡɛt ðˌɛm ˌʌp tə ðə hˈɪl.",
+  "speed": 1.006,
+  "seconds": 2.9575,
+  "elapsed": 3.8,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 26147,
+  "peak": -6.2,
+  "lufs": -22.5,
+  "wpm": 284.0,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

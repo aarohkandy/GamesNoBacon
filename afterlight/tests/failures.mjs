@@ -1,0 +1,195 @@
+// Exercise recoverable failures in a real browser. The damaged data is local
+// to this new, isolated Playwright profile. Never load a player's save.
+import { once } from 'node:events';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { Game } from '../src/engine.js';
+import { nodes } from '../src/story/index.js';
+import { createGameServer } from '../scripts/server.mjs';
+
+function until(id = null) {
+  const game = new Game(nodes);
+  for (let i=0; i<40 && !game.ended; i++) {
+    while(game.line < game.node.lines.length) game.advance();
+    if (id === null ? game.ended : game.node.id === id) return {...game.serialize(),edition:2};
+    if (game.ended) break;
+    game.choose(game.choices[0].id);
+  }
+  throw new Error('Unable to reach ' + id);
+}
+
+const server=createGameServer(resolve(import.meta.dirname,'../dist'));
+server.listen(0,'127.0.0.1');
+await once(server,'listening');
+let browser;
+try {
+  browser=await chromium.launch({channel:'chrome',headless:true});
+  const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  page.setDefaultTimeout(11000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    const clips = [];
+    window.testVoices = clips;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+      if (this.src.includes('/assets/voices/')) clips.push(this);
+      return play.call(this);
+    };
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(kind,...args) {
+      return kind === 'webgl2' ? null : get.call(this,kind,...args);
+    };
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('afterlight.game.v1','{broken');
+      sessionStorage.setItem('seeded','yes');
+    }
+    localStorage.setItem('afterlight.settings.v1',JSON.stringify({muted:true,motion:false,quality:'off'}));
+  });
+  const scene=id=>page.locator('#screen[data-scene="'+id+'"]').waitFor();
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.locator('.bad-save').waitFor();
+  await page.locator('[data-do=new]').click();
+  await page.locator('#confirm button[value=cancel]').click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('afterlight.game.v1')),'{broken');
+  await page.locator('[data-do=new]').click();
+  await page.locator('#confirm button[value=ok]').click();
+  await scene('returns');
+  await page.keyboard.press('Space');
+  const voiced = await page.locator('[data-do=voices]').count();
+  let plays = 0;
+  if (voiced) {
+    await page.waitForFunction(()=>window.testVoices.at(-1)?.currentTime > .04);
+    await page.keyboard.press('Escape');
+    plays = await page.evaluate(()=>window.testVoices.length);
+    const sil = await page.evaluateHandle(()=>window.testVoices.at(-1));
+    assert.equal(await sil.evaluate(clip=>clip.paused),true);
+    await page.locator('#overlay [data-do=settings]').click();
+    await page.locator('[data-pref=voices][data-val=true][aria-pressed=true]').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#overlay [aria-label=Paused]').waitFor();
+    assert.equal(await page.evaluate(()=>window.testVoices.length),plays,'settings restarted paused speech');
+    assert.equal(await sil.evaluate(clip=>clip.paused),true);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>window.testVoices.at(-1)?.paused === false);
+    assert.equal(await page.evaluate(()=>window.testVoices.length),plays+1);
+    assert.equal(await sil.evaluate(clip=>clip===window.testVoices.at(-1)),true,'resume replaced the Sil take');
+
+    // Simulate a decode failure on the active line. The next take should
+    // still play without the player having to turn speech back on.
+    await sil.evaluate(clip=>clip.dispatchEvent(new Event('error')));
+    assert.equal(await sil.evaluate(clip=>clip.paused),true);
+    await sil.dispose();
+    assert.equal(await page.getByRole('button',{name:'Mute dialogue (V)',exact:true}).isEnabled(),true);
+  } else if (process.env.EXPECT_VOICES) assert.fail('Missing speech controls');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Space');
+  if (voiced) {
+    await page.locator('#screen[data-scene=returns][data-line="3"] .speaker').filter({hasText:'Mara'}).waitFor();
+    await page.waitForFunction(count=>window.testVoices.length > count && window.testVoices.at(-1)?.currentTime > .04,plays+1);
+    await page.keyboard.press('v');
+    assert.equal(await page.evaluate(()=>window.testVoices.at(-1).paused),true);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.settings.v1')).voices),false);
+    await page.locator('[data-do=voices]').click();
+    await page.waitForFunction(()=>window.testVoices.at(-1)?.currentTime > .04);
+    console.log('Decoded local speech, retained the paused take through settings, recovered after a failed line, muted and re-enabled dialogue.');
+  }
+  await page.keyboard.press('Space');
+  await page.locator('.satchel').waitFor();
+  for (const key of ['4','Enter','1','Enter']) await page.keyboard.press(key);
+  await scene('notebook');
+  await page.reload();
+  await page.locator('[data-do=chart]').click();
+  await page.locator('.ac-play[aria-label="Return to story"]').click();
+  await scene('notebook');
+
+  async function restore(id) {
+    await page.evaluate(save=>localStorage.setItem('afterlight.game.v1',JSON.stringify(save)),until(id));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('[data-do=resume]').click();
+    await scene(id);
+  }
+  await restore('wick');
+  await page.locator('#notice').filter({hasText:'3D graphics unavailable'}).waitFor();
+  await page.locator('[data-choice=keep]').click();
+  await scene('sealed');
+  await page.clock.install();
+  await restore('stairs');
+  await page.locator('.decision-timer').waitFor();
+  await page.keyboard.press('ArrowDown');
+  await scene('stairs');
+  await page.keyboard.press('Escape');
+  await page.locator('#overlay [aria-label=Paused]').waitFor();
+  await page.clock.fastForward(17000);
+  await scene('stairs');
+  await page.keyboard.press('Escape');
+  await page.clock.fastForward(15000);
+  await scene('undertow');
+  const readSave = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.game.v1')));
+  const local = await readSave();
+  assert.equal(local.path.at(-1), 'late');
+
+  // Simulate a different window ringing the bell and finishing the story
+  // while this window is still reading the missed-bell scene.
+  const other = until();
+  assert.equal(other.endings.length,1);
+  assert.ok(other.path.includes('pull'));
+  await page.evaluate(save=>localStorage.setItem('afterlight.game.v1',JSON.stringify(save)),other);
+  await page.locator('#screen .dialogue').click();
+  await page.locator('#screen[data-scene=undertow][data-line="1"]').waitFor();
+  const merged = await readSave();
+  assert.deepEqual(merged.path,local.path);
+  assert.equal(merged.line,1);
+  const restored = new Game(nodes,merged);
+  assert.deepEqual(restored.discoveries.stairs.sort(),['late','pull']);
+  assert.deepEqual(restored.endings,other.endings);
+  assert.deepEqual(restored.serialize().endingPaths,other.endingPaths);
+  console.log('A second window’s completed route survived while the active window advanced in Undertow.');
+  assert.deepEqual(errors,[]);
+  console.log('Recovered corrupt save, keyboard investigation, chart resume, WebGL fallback, paused timer and missed-bell outcome all passed.');
+  await page.close();
+
+  // A fresh profile may support reads but reject every autosave. Returning to
+  // the title must not discard this window's only copy of the current line.
+  const fresh = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  fresh.setDefaultTimeout(11000);
+  fresh.on('pageerror',e=>errors.push(e.message));
+  await fresh.addInitScript(()=>{
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key,value) {
+      if (this === localStorage && key === 'afterlight.game.v1') {
+        throw new DOMException('No room for autosave','QuotaExceededError');
+      }
+      return write.call(this,key,value);
+    };
+  });
+  await fresh.goto('http://127.0.0.1:'+server.address().port+'/');
+  assert.equal(await fresh.evaluate(()=>localStorage.getItem('afterlight.game.v1')),null);
+  await fresh.locator('[data-do=new]').click();
+  await fresh.locator('#notice').filter({hasText:'Autosave unavailable'}).waitFor();
+  await fresh.locator('#screen .dialogue').click();
+  await fresh.locator('#screen .dialogue').click();
+  const line = fresh.locator('#screen[data-scene="returns"][data-line="2"] .spoken');
+  const words = await line.textContent();
+  const resume = fresh.locator('#screen [data-do=resume]').filter({hasText:'Continue'});
+  async function returnToMenu() {
+    await fresh.locator('#hud [data-do=pause]').click();
+    await fresh.locator('#overlay [data-do=home]').click();
+    await resume.waitFor();
+  }
+  await returnToMenu();
+  await resume.click();
+  assert.equal(await line.textContent(),words);
+  await returnToMenu();
+  await fresh.locator('#screen [data-do=new]').click();
+  await fresh.locator('#confirm[open] button[value=cancel]').click();
+  await resume.click();
+  assert.equal(await line.textContent(),words);
+  assert.equal(await fresh.evaluate(()=>localStorage.getItem('afterlight.game.v1')),null);
+  assert.deepEqual(errors,[]);
+  console.log('With autosave blocked, Continue and canceling New story both preserved the exact line.');
+} finally {
+  await browser?.close();
+  await new Promise(done=>server.close(done));
+}

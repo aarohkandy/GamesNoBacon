@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#071626">
+    <meta name="description" content="An orbital mystery in Port Meridian. Play locally with a camera or keyboard.">
+    <title>Parallax · Port Meridian</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml">
+    <style>
+      html,body{background:#06101b;color:#eaf5fa;margin:0;overflow:hidden;width:100%;height:100%}
+      #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+      #boot{position:fixed;inset:0;background:#06101b;display:grid;place-content:center;text-align:center;z-index:100;font:500 11px/1.7 ui-monospace,monospace;letter-spacing:.22em;padding:12%}
+      #boot strong{font:300 clamp(28px,5vw,68px)/1.5 system-ui;letter-spacing:.32em;margin-left:.32em}
+      #boot p{color:#88dbd9}
+    </style>
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="Parallax first-person game"></canvas>
+    <div id="boot" role="status"><strong>PARALLAX</strong><p>APPROACHING PORT MERIDIAN</p></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

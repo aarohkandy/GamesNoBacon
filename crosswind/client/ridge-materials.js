@@ -1,0 +1,150 @@
+import * as THREE from 'three'
+import { scanMaps, SCAN_METRES } from './materials.js'
+import { lodgeGlass } from './ridge-windows.js'
+
+// All three layers describe the same four-metre tile. Heights in millimetres
+// let both presets use the same physical slope at a different sample density.
+export function snowLayers(low) {
+  let seed = 2983
+  const random = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
+  const size = low ? 256 : 512, count = size*size
+  const height = new Float32Array(count)
+  const smooth = t => t*t*(3-2*t)
+
+  // Wind streaks are skewed by an integer number of cells so the edges wrap.
+  for (const [cols,rows,skew,mm] of [
+    [3,5,1,46], [5,13,3,19], [11,29,6,9], [22,47,10,5],
+    [51,86,18,3.2], [121,158,27,2.1], [217,230,41,1.4]
+  ]) {
+    const cells = Float32Array.from({length:rows*cols},()=>random()-.5)
+    for (let x=0;x<size;x++) {
+      const p=x*cols/size, l=Math.floor(p), r=(l+1)%cols, u=smooth(p-l)
+      for (let y=0;y<size;y++) {
+        const q=(y*rows+x*skew)/size, row=Math.floor(q), v=smooth(q-row)
+        const a=(row%rows)*cols, b=((row+1)%rows)*cols
+        const north = cells[a+l]*(1-u)+cells[a+r]*u
+        const south = cells[b+l]*(1-u)+cells[b+r]*u
+        height[x+y*size] += (north*(1-v)+south*v)*mm
+      }
+    }
+  }
+  const albedo = new Uint8ClampedArray(count*4)
+  const slope = new Uint8ClampedArray(count*4)
+  const packed = new Uint8ClampedArray(count*4)
+  const mask = size-1
+  for (let i=0;i<count;i++) {
+    const x = i&mask, row = i-x, j=i*4
+    const dx = (height[row+((x-1)&mask)]-height[row+((x+1)&mask)])*size/8000
+    const dy = (height[(i-size+count)%count]-height[(i+size)%count])*size/8000
+    const inverse = 127.5 / Math.hypot(dx,dy,1)
+    slope[j] = 127.5 + dx*inverse
+    slope[j+1] = 127.5 + dy*inverse
+    slope[j+2] = 127.5 + inverse
+    const grit = random()+random()-1
+    const value = 239+height[i]*.51+grit*29
+    albedo[j] = value-3
+    albedo[j+1] = value
+    albedo[j+2] = value+6
+    packed[j] = 255
+    packed[j+1] = 206+height[i]*1.54+43*grit
+    slope[j+3] = albedo[j+3] = packed[j+3] = 255
+  }
+  function layer(data, name) {
+    const tile = new THREE.DataTexture(new Uint8Array(data.buffer),size,size)
+    tile.name = 'Frostline / snow '+name
+    tile.wrapS = tile.wrapT = THREE.RepeatWrapping
+    tile.anisotropy = low ? 2 : 4
+    tile.generateMipmaps = true
+    tile.minFilter = THREE.LinearMipmapLinearFilter
+    tile.magFilter = THREE.LinearFilter
+    tile.needsUpdate = true
+    return tile
+  }
+  const map = layer(albedo,'albedo')
+  map.colorSpace = THREE.SRGBColorSpace
+  return {map,normalMap:layer(slope,'relief'),roughnessMap:layer(packed,'compaction')}
+}
+
+// Bake the overhead strips and ground-floor window spill into a single UV1
+// irradiance field. Light positions come directly from the modeled fixtures.
+export function bakeStationLight(group, lights, low) {
+  const size=low ? 512 : 1024
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=size
+  const g=canvas.getContext('2d')
+  g.fillStyle='#000000'
+  g.fillRect(0,0,size,size)
+  g.globalCompositeOperation='lighter'
+  for (const {x,z,radius,ceiling} of lights) {
+    const u=(x+38)*size/76, v=(z+38)*size/76, r=radius*size/76
+    const light=g.createRadialGradient(u,v,0,u,v,r)
+    light.addColorStop(0,ceiling?'#ffa463':'#bc6d2d')
+    light.addColorStop(.39,ceiling?'#a46135':'#723c12')
+    light.addColorStop(1,'#000000')
+    g.fillStyle=light
+    g.fillRect(u-r,v-r,r*2,r*2)
+  }
+  const map=new THREE.CanvasTexture(canvas)
+  map.name='Frostline / station irradiance'
+  map.colorSpace=THREE.SRGBColorSpace
+  map.channel=1
+  const deck=group.getObjectByName('Frostline / deck')
+  const paving=group.getObjectByName('Frostline / paving')
+  const banks=group.getObjectByName('Frostline / plaster')
+  for (const mesh of [deck,banks]) {
+    const position=mesh.geometry.getAttribute('position')
+    const uv=new Float32Array(position.count*2)
+    for (let i=0;i<position.count;i++) {
+      // Snow caps share the bank batch. Sample an unshaded corner of the
+      // ground map above drift height so roofs never inherit their own AO.
+      const ground=position.getY(i)<=.35
+      uv[i*2]=ground ? (position.getX(i)+38)/76 : 0
+      uv[i*2+1]=ground ? (38-position.getZ(i))/76 : 1
+    }
+    mesh.geometry.setAttribute('uv1',new THREE.BufferAttribute(uv,2))
+    mesh.material.aoMap=paving.material.aoMap
+    mesh.material.aoMapIntensity=.93
+  }
+  deck.material.lightMap=map
+  deck.material.lightMapIntensity=2.25
+  paving.material.lightMap=map
+  paving.material.lightMapIntensity=1.29
+}
+
+// Keep the painted station colours in the vertex stream. The tint compensates
+// for the dark raw scans, so relief comes from the source grain and mortar.
+export function finishRidgeMaterial(mesh, name, snow, atlas) {
+  const paint=mesh.material
+  if (name==='paving' || name==='plaster') {
+    Object.assign(paint,snow)
+    paint.normalScale.setScalar(name==='paving' ? 1.38 : .86)
+    paint.roughness = .93
+  } else if (name==='metal' || name==='deck') {
+    const scan=scanMaps('rust')
+    paint.normalMap=scan.normalMap
+    paint.roughnessMap=scan.roughnessMap
+    paint.aoMap=scan.aoMap
+    paint.aoMapIntensity=.53
+    paint.normalScale.setScalar(.48)
+    paint.metalness=.33
+    paint.roughness=.8
+  } else if (name==='timber' || name==='stone') {
+    Object.assign(paint,scanMaps(name))
+    const wood = name==='timber'
+    if (wood) paint.color.setRGB(3.72,5.23,6.31)
+    else paint.color.setRGB(5.4,6.55,8.35)
+    paint.normalScale.setScalar(wood ? .87 : .75)
+    paint.roughness = .95
+    paint.aoMapIntensity = .76
+    const uv=mesh.geometry.getAttribute('uv')
+    const scale=(wood?2:4)/SCAN_METRES[name]
+    for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*scale,uv.getY(i)*scale)
+  } else if (name==='glazing') {
+    mesh.material=lodgeGlass(atlas)
+    paint.dispose()
+    mesh.castShadow=false
+  } else if (name==='glow') {
+    paint.emissive.set(0xffb348)
+    paint.emissiveIntensity=.85
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "cc5cd0c6ce25da4f",
+  "speaker": "Teo",
+  "text": "Six thousand and twelve. Wait. Someone put the phone back.",
+  "phonemes": "sˈɪks θˈaʊzənd ænd twˈɛlv. wˈeɪt. sˈʌmwʌn pˌʊt ðə fˈoʊn bˈæk.",
+  "speed": 1.024,
+  "seconds": 3.8347,
+  "elapsed": 5.385,
+  "rss": 596.0,
+  "reused": false,
+  "bytes": 33937,
+  "peak": -6.3,
+  "lufs": -22.7,
+  "wpm": 156.5,
+  "clipped": 0,
+  "flags": []
+}

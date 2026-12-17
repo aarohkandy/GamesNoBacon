@@ -1,0 +1,17 @@
+{
+  "id": "3ad941af00e7f983",
+  "speaker": "Teo",
+  "text": "Please tell me the water on the stairs is coming from a tap.",
+  "phonemes": "plˈiːz tˈɛl mˌiː ðə wˈɔːɾɚɹ ɔnðə stˈɛɹz ɪz kˈʌmɪŋ fɹʌm ɐ tˈæp.",
+  "speed": 0.94208,
+  "seconds": 3.7395,
+  "elapsed": 0.053,
+  "rss": 551.5,
+  "reused": true,
+  "bytes": 33983,
+  "peak": -5.7,
+  "lufs": -22.8,
+  "wpm": 208.6,
+  "clipped": 0,
+  "flags": []
+}

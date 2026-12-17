@@ -1,0 +1,5083 @@
+{
+  "11b4afcf3b930d20": {
+    "speaker": "Sil",
+    "text": "Mara Venn. Nine years I’ve been running this boat. First time I’ve had a parcel for the postwoman.",
+    "uses": [
+      {
+        "scene": "returns",
+        "line": 1
+      }
+    ]
+  },
+  "0e9ffc878ae63cdb": {
+    "speaker": "Mara",
+    "text": "That’s how my mother used to come in.",
+    "uses": [
+      {
+        "scene": "returns",
+        "line": 3
+      }
+    ]
+  },
+  "0fe074df37aac6eb": {
+    "speaker": "Mara",
+    "text": "“Low Bell sea gate. Open on the order of Director Voss.” There’s her signature. And Mum’s underneath.",
+    "uses": [
+      {
+        "scene": "notebook",
+        "line": 1
+      }
+    ]
+  },
+  "125e95890f07eb3f": {
+    "speaker": "Sil",
+    "text": "The inquest said your mother did it alone. My father went to his grave believing that.",
+    "uses": [
+      {
+        "scene": "notebook",
+        "line": 2
+      }
+    ]
+  },
+  "f397457067a95f28": {
+    "speaker": "Mara",
+    "text": "Eight years’ storage, payable on delivery. Sil, I buried my mother nine years ago.",
+    "uses": [
+      {
+        "scene": "postage",
+        "line": 1
+      }
+    ]
+  },
+  "b47022de00a61bd0": {
+    "speaker": "Sil",
+    "text": "I remember. You wore my good shoes.",
+    "uses": [
+      {
+        "scene": "postage",
+        "line": 2
+      }
+    ]
+  },
+  "0ffbc708af1b8ef8": {
+    "speaker": "Sil",
+    "text": "You can play her as often as you like. But the first time spends the charge. Right now she could start a ferry.",
+    "uses": [
+      {
+        "scene": "wick",
+        "line": 1
+      }
+    ]
+  },
+  "177a5135b103828d": {
+    "speaker": "Mara",
+    "text": "Teo was eighteen when she died. We said we’d listen together.",
+    "uses": [
+      {
+        "scene": "wick",
+        "line": 2
+      }
+    ]
+  },
+  "f37847ec464f2954": {
+    "speaker": "Sil",
+    "text": "And if this is the last quiet minute you get?",
+    "uses": [
+      {
+        "scene": "wick",
+        "line": 3
+      }
+    ]
+  },
+  "cc9d7f0b80b82b1a": {
+    "speaker": "Oda",
+    "text": "My children live down there.",
+    "uses": [
+      {
+        "scene": "recording",
+        "line": 1
+      },
+      {
+        "scene": "pump-palm",
+        "line": 4
+      }
+    ]
+  },
+  "636d81ef458c8ca3": {
+    "speaker": "Ines",
+    "text": "I know their names. Open Low Bell.",
+    "uses": [
+      {
+        "scene": "recording",
+        "line": 2
+      }
+    ]
+  },
+  "3a339212ba006e7b": {
+    "speaker": "Oda",
+    "text": "Teo. If you get the chance, be an awful swimmer.",
+    "uses": [
+      {
+        "scene": "recording",
+        "line": 4
+      }
+    ]
+  },
+  "bab633724fe87897": {
+    "speaker": "Mara",
+    "text": "When we were little we had these two cups. White china, gold rims. For special occasions.",
+    "uses": [
+      {
+        "scene": "sealed",
+        "line": 0
+      }
+    ]
+  },
+  "9a2bdeb84f1cf78d": {
+    "speaker": "Sil",
+    "text": "I remember those. You could see the light through them.",
+    "uses": [
+      {
+        "scene": "sealed",
+        "line": 1
+      }
+    ]
+  },
+  "969bf548685f1aa6": {
+    "speaker": "Mara",
+    "text": "Teo and I smashed them the week after the flood. We’d never had a drink out of either one.",
+    "uses": [
+      {
+        "scene": "sealed",
+        "line": 2
+      }
+    ]
+  },
+  "fc029d889d9e545a": {
+    "speaker": "Sil",
+    "text": "Listen to the harbor.",
+    "uses": [
+      {
+        "scene": "wake",
+        "line": 0
+      }
+    ]
+  },
+  "32150455f9302507": {
+    "speaker": "Harbor master",
+    "text": "Breach expected at two thirteen. Emergency berth for Works crews only.",
+    "uses": [
+      {
+        "scene": "wake",
+        "line": 2
+      }
+    ]
+  },
+  "48be4f5f9009a5e0": {
+    "speaker": "Sil",
+    "text": "Your office wants you up on the hill. I can take you. Or we do what we used to do.",
+    "uses": [
+      {
+        "scene": "wake",
+        "line": 3
+      }
+    ]
+  },
+  "aaa7d0a7cc84da59": {
+    "speaker": "Mara",
+    "text": "Get each other into trouble?",
+    "uses": [
+      {
+        "scene": "wake",
+        "line": 4
+      }
+    ]
+  },
+  "53021fdffd4175a3": {
+    "speaker": "Sil",
+    "text": "You know you still get post at my place?",
+    "uses": [
+      {
+        "scene": "home",
+        "line": 0
+      }
+    ]
+  },
+  "3d498c107b3c1a3b": {
+    "speaker": "Mara",
+    "text": "I know. I put it there.",
+    "uses": [
+      {
+        "scene": "home",
+        "line": 1
+      }
+    ]
+  },
+  "32cfbf0ce4f5b1e3": {
+    "speaker": "Sil",
+    "text": "My wheelhouse is yours. Wake the boats up.",
+    "uses": [
+      {
+        "scene": "home",
+        "line": 3
+      }
+    ]
+  },
+  "a5747409dfe26e15": {
+    "speaker": "Sil",
+    "text": "Well. There’s the first thing you’ve signed for me in two years.",
+    "uses": [
+      {
+        "scene": "uniform",
+        "line": 1
+      }
+    ]
+  },
+  "84a0052d2d1fee65": {
+    "speaker": "Sil",
+    "text": "Go on, then. Call up your fleet.",
+    "uses": [
+      {
+        "scene": "uniform",
+        "line": 3
+      }
+    ]
+  },
+  "ce0e0e24e12d8c3d": {
+    "speaker": "Sil",
+    "text": "Six four two zero. That’s where the little boats talk to each other.",
+    "uses": [
+      {
+        "scene": "call",
+        "line": 0
+      }
+    ]
+  },
+  "e593ac834aaf8a7e": {
+    "speaker": "Mara",
+    "text": "Will they come out in this?",
+    "uses": [
+      {
+        "scene": "call",
+        "line": 1
+      }
+    ]
+  },
+  "8bb55afd2988ef07": {
+    "speaker": "Sil",
+    "text": "If you can catch them before we go under the bridge.",
+    "uses": [
+      {
+        "scene": "call",
+        "line": 2
+      }
+    ]
+  },
+  "3007d8adc15899f3": {
+    "speaker": "Mara",
+    "text": "This is the Quince. We’re looking for anyone who can float a door.",
+    "uses": [
+      {
+        "scene": "answer",
+        "line": 0
+      }
+    ]
+  },
+  "dc6b92674e153ad3": {
+    "speaker": "Sil",
+    "text": "Tell her we’ll keep her in reserve.",
+    "uses": [
+      {
+        "scene": "answer",
+        "line": 2
+      }
+    ]
+  },
+  "1023863f1f8a128f": {
+    "speaker": "Mara",
+    "text": "Half those people live on their boats. I won’t ask them to bring their kids out in this.",
+    "uses": [
+      {
+        "scene": "quiet",
+        "line": 0
+      }
+    ]
+  },
+  "ec960be374448ca8": {
+    "speaker": "Sil",
+    "text": "Fair enough. Just you and me, then.",
+    "uses": [
+      {
+        "scene": "quiet",
+        "line": 1
+      }
+    ]
+  },
+  "31b874ce9fb69d24": {
+    "speaker": "Mara",
+    "text": "Quince calling. Did anyone get that?",
+    "uses": [
+      {
+        "scene": "static",
+        "line": 1
+      }
+    ]
+  },
+  "f6abf82a06e9148f": {
+    "speaker": "Sil",
+    "text": "Your turn at the wheel. Keep the amber lights in pairs, one either side of us.",
+    "uses": [
+      {
+        "scene": "passage",
+        "line": 0
+      }
+    ]
+  },
+  "520094eadd1bab99": {
+    "speaker": "Sil",
+    "text": "If we run outside the markers, I’ll have to turn the little boats back.",
+    "uses": [
+      {
+        "scene": "passage",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true
+          }
+        }
+      }
+    ]
+  },
+  "a376ecd96613f4a9": {
+    "speaker": "Sil",
+    "text": "Catch a cable and we’ll have a long swim to the market.",
+    "uses": [
+      {
+        "scene": "passage",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false
+          }
+        }
+      }
+    ]
+  },
+  "94327fcc0f977316": {
+    "speaker": "Sil",
+    "text": "There they are. Every last little light.",
+    "uses": [
+      {
+        "scene": "mooring",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true
+          }
+        }
+      }
+    ]
+  },
+  "46575b8a3dc15a26": {
+    "speaker": "Sil",
+    "text": "Well, that’s one boat they can count on.",
+    "uses": [
+      {
+        "scene": "mooring",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false
+          }
+        }
+      }
+    ]
+  },
+  "2e6400e828eebd98": {
+    "speaker": "Sil",
+    "text": "Everyone behind us, turn back. There’s wire in the channel.",
+    "uses": [
+      {
+        "scene": "cables",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true
+          }
+        }
+      }
+    ]
+  },
+  "7522093931706f4a": {
+    "speaker": "Sil",
+    "text": "Take the slack out of that line. I’ll get us off.",
+    "uses": [
+      {
+        "scene": "cables",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false
+          }
+        }
+      }
+    ]
+  },
+  "343fc50e0193200f": {
+    "speaker": "Sil",
+    "text": "Pull that bell and the turnstiles spring open. The roof comes down if the crowd runs.",
+    "uses": [
+      {
+        "scene": "stairs",
+        "line": 1
+      }
+    ]
+  },
+  "ef79f4db4dcbbcfb": {
+    "speaker": "Watchman",
+    "text": "I’ve got six families on the stairs already. Let me get them clear first.",
+    "uses": [
+      {
+        "scene": "stairs",
+        "line": 2
+      }
+    ]
+  },
+  "b89d4349f9af0198": {
+    "speaker": "Sil",
+    "text": "Easy now. Easy. Take my arm.",
+    "uses": [
+      {
+        "scene": "rush",
+        "line": 1
+      }
+    ]
+  },
+  "665ddca996c32d29": {
+    "speaker": "Sil",
+    "text": "They can get on the arcade roof. We’ll have to come back with boats.",
+    "uses": [
+      {
+        "scene": "line",
+        "line": 1
+      }
+    ]
+  },
+  "458973f1a07bb71c": {
+    "speaker": "Sil",
+    "text": "The whole market’s stranded. Up on the roof, everyone. Up!",
+    "uses": [
+      {
+        "scene": "undertow",
+        "line": 2
+      }
+    ]
+  },
+  "3ad941af00e7f983": {
+    "speaker": "Teo",
+    "text": "Please tell me the water on the stairs is coming from a tap.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 0
+      }
+    ]
+  },
+  "32ae507d8256a85b": {
+    "speaker": "Mara",
+    "text": "They’re clear. The stairs are full of people.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true
+          }
+        }
+      }
+    ]
+  },
+  "5b3b45b45463bc43": {
+    "speaker": "Mara",
+    "text": "I’m looking for boats. We’ve still got people on the market roof.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": false
+          }
+        }
+      }
+    ]
+  },
+  "258c959b3fc086b6": {
+    "speaker": "Teo",
+    "text": "We’re down to one start on the sump. Voss wants me to open Low Bell if it fails. Just like Mum.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 2
+      }
+    ]
+  },
+  "71e9ed7336e32be9": {
+    "speaker": "Mara",
+    "text": "I have her light, Teo. I heard what Voss said to her.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true
+          }
+        }
+      }
+    ]
+  },
+  "6e600bf84049c087": {
+    "speaker": "Mara",
+    "text": "I have Mum’s light. Seal’s still on it.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 0,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true
+          }
+        }
+      }
+    ]
+  },
+  "394af25a99d5128b": {
+    "speaker": "Teo",
+    "text": "Did you ever think she did it? Opened the gate on her own, I mean.",
+    "uses": [
+      {
+        "scene": "little",
+        "line": 4
+      }
+    ]
+  },
+  "4245adb07f616d50": {
+    "speaker": "Teo",
+    "text": "Good. I thought it was just me.",
+    "uses": [
+      {
+        "scene": "truth",
+        "line": 0
+      }
+    ]
+  },
+  "0da7a122673e920b": {
+    "speaker": "Mara",
+    "text": "We slept with a wall between us for seven years. We could have knocked.",
+    "uses": [
+      {
+        "scene": "truth",
+        "line": 1
+      }
+    ]
+  },
+  "4aef991b4a0857c1": {
+    "speaker": "Teo",
+    "text": "Go through the returns tunnel. Look at the dates, Mara. All the way to the back.",
+    "uses": [
+      {
+        "scene": "truth",
+        "line": 3
+      }
+    ]
+  },
+  "ee126bc03c8476b1": {
+    "speaker": "Teo",
+    "text": "Right. I’ll see you at the end of my shift.",
+    "uses": [
+      {
+        "scene": "silence",
+        "line": 0
+      }
+    ]
+  },
+  "765cb85744e32c44": {
+    "speaker": "Mara",
+    "text": "When’s that?",
+    "uses": [
+      {
+        "scene": "silence",
+        "line": 1
+      }
+    ]
+  },
+  "e55ca96756a4faca": {
+    "speaker": "Teo",
+    "text": "Nine years ago.",
+    "uses": [
+      {
+        "scene": "silence",
+        "line": 2
+      }
+    ]
+  },
+  "eda68bcd646b62be": {
+    "speaker": "Ines",
+    "text": "Miss Venn? I can see you from my window. My office is straight ahead.",
+    "uses": [
+      {
+        "scene": "archive",
+        "line": 1
+      }
+    ]
+  },
+  "8f7c05ec93b472fb": {
+    "speaker": "Mara",
+    "text": "My brother’s alive. I just spoke to him. What’s he doing on a hook?",
+    "uses": [
+      {
+        "scene": "advance-tag",
+        "line": 0
+      }
+    ]
+  },
+  "db8df9e5a974c7c4": {
+    "speaker": "Ines",
+    "text": "Those are for the men we expect to lose tonight. They have to stay at the pumps until someone signs them out.",
+    "uses": [
+      {
+        "scene": "advance-tag",
+        "line": 1
+      }
+    ]
+  },
+  "3ce438e8a9d88a8c": {
+    "speaker": "Mara",
+    "text": "Show me where.",
+    "uses": [
+      {
+        "scene": "advance-tag",
+        "line": 2
+      }
+    ]
+  },
+  "985f900e9229b7ad": {
+    "speaker": "Mara",
+    "text": "Nell Ward has been feeding your staff every Friday for eight years. How many fish does it take to get a husband back?",
+    "uses": [
+      {
+        "scene": "sixpence",
+        "line": 0
+      }
+    ]
+  },
+  "3c1000bb15f9dfc0": {
+    "speaker": "Ines",
+    "text": "Ten pounds. I can find the eight shillings on Monday.",
+    "uses": [
+      {
+        "scene": "sixpence",
+        "line": 2
+      }
+    ]
+  },
+  "0772d9d0513b77e8": {
+    "speaker": "Mara",
+    "text": "Someone signed my name to say I got my mother back. Eight years ago.",
+    "uses": [
+      {
+        "scene": "backhand",
+        "line": 0
+      }
+    ]
+  },
+  "aec7ae2af1a92f3e": {
+    "speaker": "Ines",
+    "text": "Your predecessor. Each undelivered light came out of his wages.",
+    "uses": [
+      {
+        "scene": "backhand",
+        "line": 1
+      }
+    ]
+  },
+  "39dbbf839600fbb6": {
+    "speaker": "Mara",
+    "text": "So he passed the bill to me.",
+    "uses": [
+      {
+        "scene": "backhand",
+        "line": 2
+      }
+    ]
+  },
+  "9fd28fc1fa3e0671": {
+    "speaker": "Ines",
+    "text": "I can tell you what every one of those lights is running. This row here keeps the maternity ward warm.",
+    "uses": [
+      {
+        "scene": "rent",
+        "line": 1
+      }
+    ]
+  },
+  "2287f3b87125e3b3": {
+    "speaker": "Mara",
+    "text": "I’ve taken storage money from women who wash my clothes for a living.",
+    "uses": [
+      {
+        "scene": "rent",
+        "line": 2
+      }
+    ]
+  },
+  "4c871a49d9c180be": {
+    "speaker": "Ines",
+    "text": "I know. I signed the order. Both orders.",
+    "uses": [
+      {
+        "scene": "rent",
+        "line": 3
+      }
+    ]
+  },
+  "01cd14a7ff258dba": {
+    "speaker": "Ines",
+    "text": "Fourteen thousand on the hill. The hospital. Two schools on winter terms.",
+    "uses": [
+      {
+        "scene": "number",
+        "line": 0
+      }
+    ]
+  },
+  "93512192ac0b5e48": {
+    "speaker": "Mara",
+    "text": "And how many of us did it cost you?",
+    "uses": [
+      {
+        "scene": "number",
+        "line": 1
+      }
+    ]
+  },
+  "f735c7adc6ac130f": {
+    "speaker": "Ines",
+    "text": "Six hundred and eleven. The figure on the plaque is wrong. Two sisters were born on the roof.",
+    "uses": [
+      {
+        "scene": "number",
+        "line": 2
+      }
+    ]
+  },
+  "873cf6f7a53fb5f6": {
+    "speaker": "Ines",
+    "text": "Oda Venn. Fitter first class. Two children. She wore a pencil behind her ear.",
+    "uses": [
+      {
+        "scene": "name",
+        "line": 0
+      }
+    ]
+  },
+  "f354f35725b0c171": {
+    "speaker": "Mara",
+    "text": "I didn’t ask you to read the file.",
+    "uses": [
+      {
+        "scene": "name",
+        "line": 1
+      }
+    ]
+  },
+  "0c28bebfc44018d3": {
+    "speaker": "Ines",
+    "text": "She used to sleep on my sofa after a double. There’s a burn on the arm where she dropped her cigarette.",
+    "uses": [
+      {
+        "scene": "name",
+        "line": 2
+      }
+    ]
+  },
+  "97dea97eb482a097": {
+    "speaker": "Ines",
+    "text": "At two thirteen the sea clears the wall. By then we can power one station. Pump, tower or ferry berth.",
+    "uses": [
+      {
+        "scene": "authority",
+        "line": 0
+      }
+    ]
+  },
+  "197f1c0253af78b7": {
+    "speaker": "Mara",
+    "text": "And if we do nothing?",
+    "uses": [
+      {
+        "scene": "authority",
+        "line": 1
+      }
+    ]
+  },
+  "38311acfd7f729a4": {
+    "speaker": "Ines",
+    "text": "The gates open under their own weight. Low Bell goes first.",
+    "uses": [
+      {
+        "scene": "authority",
+        "line": 2
+      }
+    ]
+  },
+  "c6a590725cc807ea": {
+    "speaker": "Ines",
+    "text": "Take it and every order you give is legal. They’ll still come for you in the morning.",
+    "uses": [
+      {
+        "scene": "authority",
+        "line": 4
+      }
+    ]
+  },
+  "6c80096533fd1a3f": {
+    "speaker": "Ines",
+    "text": "I’ll answer if you call. Even if it’s to ask what I’d do.",
+    "uses": [
+      {
+        "scene": "signature",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "67a04017fc60aca9": {
+    "speaker": "Ines",
+    "text": "Give it back to me when we’re through. I’ll see that your name comes off.",
+    "uses": [
+      {
+        "scene": "signature",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": -1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "7a90546c6f956769": {
+    "speaker": "Mara",
+    "text": "No. Leave my name where it is.",
+    "uses": [
+      {
+        "scene": "signature",
+        "line": 2
+      }
+    ]
+  },
+  "868c529d24e5d134": {
+    "speaker": "Mara",
+    "text": "The last time you gave a Venn a key, you let the city bury her with it.",
+    "uses": [
+      {
+        "scene": "refusal",
+        "line": 0
+      }
+    ]
+  },
+  "d68d9be5a10df7f7": {
+    "speaker": "Ines",
+    "text": "You can still call on me. I mean it.",
+    "uses": [
+      {
+        "scene": "refusal",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": false
+          }
+        }
+      }
+    ]
+  },
+  "70ac00ea9e8d8384": {
+    "speaker": "Ines",
+    "text": "Then you’ll have to get people to listen the way the rest of us do.",
+    "uses": [
+      {
+        "scene": "refusal",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": -1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": false
+          }
+        }
+      }
+    ]
+  },
+  "41dbf388047df8e0": {
+    "speaker": "Teo",
+    "text": "I’ve got the sump ready, Mar. Bring your good boots.",
+    "uses": [
+      {
+        "scene": "switch",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "131b9a5d37416334": {
+    "speaker": "Teo",
+    "text": "Pump room standing by. Awaiting instructions.",
+    "uses": [
+      {
+        "scene": "switch",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": -1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "ac0f058498d8de00": {
+    "speaker": "Sil",
+    "text": "The little boats are here. Light the berth and we’ll lead them in.",
+    "uses": [
+      {
+        "scene": "switch",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "75c662df6ee6c0f7": {
+    "speaker": "Sil",
+    "text": "I’ve still got a ferry, Mara. Give me the berth and I’ll get people out.",
+    "uses": [
+      {
+        "scene": "switch",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "ed70ab4f7d2406c6": {
+    "speaker": "Ines",
+    "text": "Or give me the signal tower. We can put your voice in every home in the city.",
+    "uses": [
+      {
+        "scene": "switch",
+        "line": 3
+      }
+    ]
+  },
+  "e20eef100e7fe5ed": {
+    "speaker": "Teo",
+    "text": "We get one start. If you’re going to tell me what to do, come stand where I stand.",
+    "uses": [
+      {
+        "scene": "pump-entry",
+        "line": 1
+      }
+    ]
+  },
+  "96448841f51538a0": {
+    "speaker": "Teo",
+    "text": "You got to hear her first. Can I at least hold her?",
+    "uses": [
+      {
+        "scene": "pump-entry",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "5a22276e75fb201a": {
+    "speaker": "Teo",
+    "text": "Can I hold her? I won’t break the seal.",
+    "uses": [
+      {
+        "scene": "pump-entry",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true
+          }
+        }
+      }
+    ]
+  },
+  "aeefd7eef5aa8932": {
+    "speaker": "Teo",
+    "text": "Your V. My V. We did this to every bit of brass she brought home.",
+    "uses": [
+      {
+        "scene": "pump-hands",
+        "line": 1
+      }
+    ]
+  },
+  "4e24aa12ad75ff4b": {
+    "speaker": "Mara",
+    "text": "I thought it would stop her taking things back to work.",
+    "uses": [
+      {
+        "scene": "pump-hands",
+        "line": 2
+      }
+    ]
+  },
+  "806a55dfb0a5ca5d": {
+    "speaker": "Teo",
+    "text": "God, you were an optimist.",
+    "uses": [
+      {
+        "scene": "pump-hands",
+        "line": 3
+      }
+    ]
+  },
+  "7fef23630efd9edb": {
+    "speaker": "Mara",
+    "text": "I’ve got a receipt for her. If anything happens, they can come for the flat.",
+    "uses": [
+      {
+        "scene": "pump-strap",
+        "line": 0
+      }
+    ]
+  },
+  "17666f58f7e7dd30": {
+    "speaker": "Teo",
+    "text": "Do you know what she’d call you if she could hear that?",
+    "uses": [
+      {
+        "scene": "pump-strap",
+        "line": 1
+      }
+    ]
+  },
+  "1fcc1bf9983fd411": {
+    "speaker": "Mara",
+    "text": "Employed.",
+    "uses": [
+      {
+        "scene": "pump-strap",
+        "line": 2
+      }
+    ]
+  },
+  "21b4104e2b580ad2": {
+    "speaker": "Teo",
+    "text": "The sump can keep up if we empty the vault into it. You know what that means for the families.",
+    "uses": [
+      {
+        "scene": "pump-ways",
+        "line": 0
+      }
+    ]
+  },
+  "be2afad9293b0fdf": {
+    "speaker": "Mara",
+    "text": "Or we open the hill. Give the sea a nice garden to sit in.",
+    "uses": [
+      {
+        "scene": "pump-ways",
+        "line": 1
+      }
+    ]
+  },
+  "e2476fc5b2978a94": {
+    "speaker": "Teo",
+    "text": "You’ve seen how many people live up there now.",
+    "uses": [
+      {
+        "scene": "pump-ways",
+        "line": 2
+      }
+    ]
+  },
+  "c1914bad425fc795": {
+    "speaker": "Teo",
+    "text": "Mum used to run the little pump off the tide. Catch it just right, you could lift half the bay.",
+    "uses": [
+      {
+        "scene": "pump-ways",
+        "line": 4
+      }
+    ]
+  },
+  "0de2e2b9cf30ec4a": {
+    "speaker": "Ines",
+    "text": "Whichever you pick, I need the other two branches shut. I can hold the pressure for one.",
+    "uses": [
+      {
+        "scene": "pump-ways",
+        "line": 5
+      }
+    ]
+  },
+  "d334944900a6ad3a": {
+    "speaker": "Teo",
+    "text": "Six thousand for a full start. The machine takes the nearest ones first.",
+    "uses": [
+      {
+        "scene": "pump-draw",
+        "line": 1
+      }
+    ]
+  },
+  "56183f33e5ad76a3": {
+    "speaker": "Mara",
+    "text": "Could we ask? Tell people what one light buys?",
+    "uses": [
+      {
+        "scene": "pump-draw",
+        "line": 3
+      }
+    ]
+  },
+  "cd877b8d8479d6be": {
+    "speaker": "Teo",
+    "text": "We’ve got a phone in every stairwell. Or we take our chances with the sorter.",
+    "uses": [
+      {
+        "scene": "pump-draw",
+        "line": 4
+      }
+    ]
+  },
+  "0661d2b8f95bda41": {
+    "speaker": "Mara",
+    "text": "If you want to give a light, lift the receiver off its hook. Leave it off. That’s all.",
+    "uses": [
+      {
+        "scene": "pump-names",
+        "line": 0
+      }
+    ]
+  },
+  "cc5cd0c6ce25da4f": {
+    "speaker": "Teo",
+    "text": "Six thousand and twelve. Wait. Someone put the phone back.",
+    "uses": [
+      {
+        "scene": "pump-names",
+        "line": 2
+      }
+    ]
+  },
+  "6725bc09ba99126c": {
+    "speaker": "Mara",
+    "text": "Then take them off the list.",
+    "uses": [
+      {
+        "scene": "pump-names",
+        "line": 3
+      }
+    ]
+  },
+  "6e288158500d625a": {
+    "speaker": "Teo",
+    "text": "I used to rig this sorter. You’d give me a shilling and your husband would come out with the hill. Last in line.",
+    "uses": [
+      {
+        "scene": "pump-lot",
+        "line": 0
+      }
+    ]
+  },
+  "189078e71aa28465": {
+    "speaker": "Mara",
+    "text": "What did you spend it on?",
+    "uses": [
+      {
+        "scene": "pump-lot",
+        "line": 1
+      }
+    ]
+  },
+  "f082f4adee3f690d": {
+    "speaker": "Teo",
+    "text": "Lunch. Mostly.",
+    "uses": [
+      {
+        "scene": "pump-lot",
+        "line": 2
+      }
+    ]
+  },
+  "3a998973a23bf4ea": {
+    "speaker": "Teo",
+    "text": "I want you here when I take them off.",
+    "uses": [
+      {
+        "scene": "pump-lot",
+        "line": 4
+      }
+    ]
+  },
+  "6c1623dc7d1e7ae9": {
+    "speaker": "Mrs Pike",
+    "text": "I’ve come for the men off the salt boat. Seven lights. Paid the rent on Friday.",
+    "uses": [
+      {
+        "scene": "pump-hooks",
+        "line": 0
+      }
+    ]
+  },
+  "595c186c920ece93": {
+    "speaker": "Teo",
+    "text": "They told you those lights were out for cleaning, didn’t they?",
+    "uses": [
+      {
+        "scene": "pump-hooks",
+        "line": 2
+      }
+    ]
+  },
+  "c829ab8ce4b03842": {
+    "speaker": "Mrs Pike",
+    "text": "They were very civil.",
+    "uses": [
+      {
+        "scene": "pump-hooks",
+        "line": 3
+      }
+    ]
+  },
+  "c033f0cf9d65b884": {
+    "speaker": "Teo",
+    "text": "Keep her talking. I know where they are.",
+    "uses": [
+      {
+        "scene": "pump-hooks",
+        "line": 5
+      }
+    ]
+  },
+  "cb7745d1ff5e9aea": {
+    "speaker": "Teo",
+    "text": "Needs one more. One that hasn’t been played.",
+    "uses": [
+      {
+        "scene": "pump-pilot",
+        "line": 1
+      }
+    ]
+  },
+  "17f3cff5f67696fa": {
+    "speaker": "Mara",
+    "text": "Mum’s will only trickle now. What if I wind the starter by hand?",
+    "uses": [
+      {
+        "scene": "pump-pilot",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "0c6a151ac480beed": {
+    "speaker": "Mara",
+    "text": "Ours would do it. We could give ours.",
+    "uses": [
+      {
+        "scene": "pump-pilot",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "14f81b9c87a497ee": {
+    "speaker": "Teo",
+    "text": "Then you have to stand inside it when it goes.",
+    "uses": [
+      {
+        "scene": "pump-pilot",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "5c9c7188d9ddba15": {
+    "speaker": "Teo",
+    "text": "I want to know what happened to her. But I won’t stop you.",
+    "uses": [
+      {
+        "scene": "pump-pilot",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "9ed95464007d8e06": {
+    "speaker": "Ines",
+    "text": "An order to level the draw is an order against the hill. They’ll know whose key you used.",
+    "uses": [
+      {
+        "scene": "pump-lottery",
+        "line": 1
+      }
+    ]
+  },
+  "30338d56b08d9536": {
+    "speaker": "Teo",
+    "text": "You’ve got her key. Are you going to let her take the whole charge?",
+    "uses": [
+      {
+        "scene": "pump-lottery",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "0623c73d668654f3": {
+    "speaker": "Teo",
+    "text": "No key. I could wedge the doors with lead. If it gets in the contacts, we could lose the whole vault.",
+    "uses": [
+      {
+        "scene": "pump-lottery",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": false,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "2900636eaa58c6ce": {
+    "speaker": "Teo",
+    "text": "Still here! I’ve got them!",
+    "uses": [
+      {
+        "scene": "pump-lift",
+        "line": 1
+      }
+    ]
+  },
+  "81382e9da3e68936": {
+    "speaker": "Mara",
+    "text": "Drop through. I can see the ledge from here.",
+    "uses": [
+      {
+        "scene": "pump-lift",
+        "line": 3
+      }
+    ]
+  },
+  "a6aaded159462f07": {
+    "speaker": "Teo",
+    "text": "I can’t see it. But if you can, I’ll jump. Count me in, Mare.",
+    "uses": [
+      {
+        "scene": "pump-lift",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "91c2d89b630d03f8": {
+    "speaker": "Teo",
+    "text": "I can’t see it. You want me to take your word for it? I can’t. Get me out.",
+    "uses": [
+      {
+        "scene": "pump-lift",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": false
+          }
+        }
+      }
+    ]
+  },
+  "b100b2542f7321dc": {
+    "speaker": "Ines",
+    "text": "There’s a roof over the garden now. We put beds under it last winter.",
+    "uses": [
+      {
+        "scene": "pump-garden",
+        "line": 1
+      }
+    ]
+  },
+  "6648b03260e9aa33": {
+    "speaker": "Mara",
+    "text": "You put people in a spillway?",
+    "uses": [
+      {
+        "scene": "pump-garden",
+        "line": 2
+      }
+    ]
+  },
+  "5e120a4b86a3927f": {
+    "speaker": "Ines",
+    "text": "I got them through the winter. There’s an overflow down the fish arcade. Or the floating bridge can come out.",
+    "uses": [
+      {
+        "scene": "pump-garden",
+        "line": 3
+      }
+    ]
+  },
+  "8b4aaba4d7ae3b09": {
+    "speaker": "Teo",
+    "text": "If we pull that bridge, the surge goes straight to the reed beds. So does anybody still on it.",
+    "uses": [
+      {
+        "scene": "pump-garden",
+        "line": 4
+      }
+    ]
+  },
+  "e5c88a6256e55ee8": {
+    "speaker": "Porter",
+    "text": "They took our stairs away. We go up in the cage now. I’d need all three lifts.",
+    "uses": [
+      {
+        "scene": "pump-sleepers",
+        "line": 1
+      }
+    ]
+  },
+  "f0e911112efd3df6": {
+    "speaker": "Ines",
+    "text": "I can put the hill on emergency current. It means cutting the hospital laundry and the whole of the exchange.",
+    "uses": [
+      {
+        "scene": "pump-sleepers",
+        "line": 2
+      }
+    ]
+  },
+  "a40f1aba3c532306": {
+    "speaker": "Mara",
+    "text": "And the council can see who did it.",
+    "uses": [
+      {
+        "scene": "pump-sleepers",
+        "line": 3
+      }
+    ]
+  },
+  "0c10bd38c107dc46": {
+    "speaker": "Ines",
+    "text": "Yes. I’ve had a long time to think about what they can see.",
+    "uses": [
+      {
+        "scene": "pump-sleepers",
+        "line": 4
+      }
+    ]
+  },
+  "a4216142a4872de2": {
+    "speaker": "Teo",
+    "text": "Dad used to tell us it was real. Just very slow.",
+    "uses": [
+      {
+        "scene": "pump-arcade",
+        "line": 1
+      }
+    ]
+  },
+  "4b64bdeaee8760f0": {
+    "speaker": "Mara",
+    "text": "He used to tell you that.",
+    "uses": [
+      {
+        "scene": "pump-arcade",
+        "line": 2
+      }
+    ]
+  },
+  "3bcbde9305123e47": {
+    "speaker": "Teo",
+    "text": "Both get it away from the beds. One puts half our grandparents in the sea.",
+    "uses": [
+      {
+        "scene": "pump-arcade",
+        "line": 4
+      }
+    ]
+  },
+  "9f7e13daf2566ed5": {
+    "speaker": "Sil",
+    "text": "You still have time to get me to the bridge. Say the word.",
+    "uses": [
+      {
+        "scene": "pump-arcade",
+        "line": 5
+      }
+    ]
+  },
+  "c1cee8291161fad1": {
+    "speaker": "Sil",
+    "text": "Wedding party halfway across. It’s the only stretch their old people can do without steps.",
+    "uses": [
+      {
+        "scene": "pump-span",
+        "line": 0
+      }
+    ]
+  },
+  "64071f666f592af1": {
+    "speaker": "Teo",
+    "text": "We need that bridge ninety degrees round. Tow it, or let it swing up against the houses.",
+    "uses": [
+      {
+        "scene": "pump-span",
+        "line": 2
+      }
+    ]
+  },
+  "6481766ab54abc77": {
+    "speaker": "Sil",
+    "text": "It’s a quarter mile of wet timber, love. Let me count how many engines I’ve got.",
+    "uses": [
+      {
+        "scene": "pump-span",
+        "line": 3
+      }
+    ]
+  },
+  "97032ea2768b7835": {
+    "speaker": "Porter",
+    "text": "One hundred and nine with me. I’ve put the little ones in the first lift.",
+    "uses": [
+      {
+        "scene": "pump-cage",
+        "line": 0
+      }
+    ]
+  },
+  "bd2cac65c612fc10": {
+    "speaker": "Ines",
+    "text": "Stay on the line with me if I do this.",
+    "uses": [
+      {
+        "scene": "pump-cage",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "651a1ac5ccb9bbc6": {
+    "speaker": "Ines",
+    "text": "How do I know you won’t let the water in as soon as my phones go dead?",
+    "uses": [
+      {
+        "scene": "pump-cage",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": -1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "138be459da3406c5": {
+    "speaker": "Teo",
+    "text": "Or I can shut the garden off again. We send it back down here. All of it.",
+    "uses": [
+      {
+        "scene": "pump-cage",
+        "line": 2
+      }
+    ]
+  },
+  "e45fd2dd3d87ba02": {
+    "speaker": "Teo",
+    "text": "If we take the terraces, do you know which row goes first?",
+    "uses": [
+      {
+        "scene": "pump-terraces",
+        "line": 1
+      }
+    ]
+  },
+  "43f8490c671d945f": {
+    "speaker": "Mara",
+    "text": "Yes.",
+    "uses": [
+      {
+        "scene": "pump-terraces",
+        "line": 2
+      }
+    ]
+  },
+  "de2fde5d7342b45d": {
+    "speaker": "Sil",
+    "text": "Volunteer boats on both sides. Say when.",
+    "uses": [
+      {
+        "scene": "pump-tow",
+        "line": 0,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "2e1b80d6c3150450": {
+    "speaker": "Sil",
+    "text": "Just the Quince. If it swings broadside, it’ll drag me under with it.",
+    "uses": [
+      {
+        "scene": "pump-tow",
+        "line": 0,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "1c4a3f732876b51e": {
+    "speaker": "Teo",
+    "text": "The other way, we let it hit the houses. A whole street of them.",
+    "uses": [
+      {
+        "scene": "pump-tow",
+        "line": 1
+      }
+    ]
+  },
+  "17150d469f694730": {
+    "speaker": "Sil",
+    "text": "Mara. My rope’s going tight.",
+    "uses": [
+      {
+        "scene": "pump-tow",
+        "line": 3
+      }
+    ]
+  },
+  "ffefa459f87bfdbd": {
+    "speaker": "Teo",
+    "text": "She’d count under her breath. One, two, three, kick. On four it always stuck.",
+    "uses": [
+      {
+        "scene": "pump-wheel",
+        "line": 1
+      }
+    ]
+  },
+  "4fe4ac9aa9a15e20": {
+    "speaker": "Mara",
+    "text": "You used to do it in your sleep.",
+    "uses": [
+      {
+        "scene": "pump-wheel",
+        "line": 2
+      }
+    ]
+  },
+  "df370f8eccb7d092": {
+    "speaker": "Teo",
+    "text": "Somebody has to go in. Unless we find her timing marks, or get a boat to pull us through the bad tooth.",
+    "uses": [
+      {
+        "scene": "pump-wheel",
+        "line": 4
+      }
+    ]
+  },
+  "a2163e7763269ab8": {
+    "speaker": "Mara",
+    "text": "These were yours.",
+    "uses": [
+      {
+        "scene": "pump-pit",
+        "line": 1
+      }
+    ]
+  },
+  "79fd5ae5d860bb36": {
+    "speaker": "Teo",
+    "text": "She used to make me sit up on that beam while she worked. I was terrified of getting my socks wet.",
+    "uses": [
+      {
+        "scene": "pump-pit",
+        "line": 2
+      }
+    ]
+  },
+  "e7154c38cf1eeddd": {
+    "speaker": "Mara",
+    "text": "She left you a message. “Teo. If you get the chance, be an awful swimmer.”",
+    "uses": [
+      {
+        "scene": "pump-pit",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "30fc04345d424ccc": {
+    "speaker": "Mara",
+    "text": "She always said you’d have a happier life if you couldn’t swim.",
+    "uses": [
+      {
+        "scene": "pump-pit",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "4e794c9007486830": {
+    "speaker": "Teo",
+    "text": "I know. The city never lets a good one leave.",
+    "uses": [
+      {
+        "scene": "pump-pit",
+        "line": 4
+      }
+    ]
+  },
+  "154383c2efba6d8e": {
+    "speaker": "Teo",
+    "text": "One for winter. One for summer. They moved the tide clock when they built the wall.",
+    "uses": [
+      {
+        "scene": "pump-marks",
+        "line": 1
+      }
+    ]
+  },
+  "2b4345aa9fe2d8d1": {
+    "speaker": "Mara",
+    "text": "And tonight’s the last night of winter.",
+    "uses": [
+      {
+        "scene": "pump-marks",
+        "line": 2
+      }
+    ]
+  },
+  "aae444646908cc39": {
+    "speaker": "Ines",
+    "text": "I can give you the official setting. It’s been nine years since anyone’s tried it.",
+    "uses": [
+      {
+        "scene": "pump-marks",
+        "line": 4
+      }
+    ]
+  },
+  "7d2b6641db14d11f": {
+    "speaker": "Sil",
+    "text": "I’ve got a line through the wheel. Had to move the orchard.",
+    "uses": [
+      {
+        "scene": "pump-hawser",
+        "line": 0
+      }
+    ]
+  },
+  "0f410157ba71385c": {
+    "speaker": "Mara",
+    "text": "You kept the pear.",
+    "uses": [
+      {
+        "scene": "pump-hawser",
+        "line": 2
+      }
+    ]
+  },
+  "701fe9d4fdf6740a": {
+    "speaker": "Sil",
+    "text": "You said it takes eight years for fruit. It’s been seven.",
+    "uses": [
+      {
+        "scene": "pump-hawser",
+        "line": 3
+      }
+    ]
+  },
+  "2da31eebf81852f2": {
+    "speaker": "Teo",
+    "text": "Don’t come in! I’ve got a grip!",
+    "uses": [
+      {
+        "scene": "pump-breath",
+        "line": 1
+      }
+    ]
+  },
+  "f9359331e024d1c8": {
+    "speaker": "Mara",
+    "text": "Teo, look at me.",
+    "uses": [
+      {
+        "scene": "pump-breath",
+        "line": 3
+      }
+    ]
+  },
+  "cfb11624bca32b6b": {
+    "speaker": "Teo",
+    "text": "Mum set that clock herself. She always liked a head start.",
+    "uses": [
+      {
+        "scene": "pump-arrows",
+        "line": 1
+      }
+    ]
+  },
+  "e499aef21e83602f": {
+    "speaker": "Ines",
+    "text": "Use the winter arrow. The only other record is in her hand.",
+    "uses": [
+      {
+        "scene": "pump-arrows",
+        "line": 2
+      }
+    ]
+  },
+  "92265e98baa76121": {
+    "speaker": "Sil",
+    "text": "One more pull and I lose the stern.",
+    "uses": [
+      {
+        "scene": "pump-pull",
+        "line": 1
+      }
+    ]
+  },
+  "6a131391a2d16c89": {
+    "speaker": "Mara",
+    "text": "Can you get off?",
+    "uses": [
+      {
+        "scene": "pump-pull",
+        "line": 2
+      }
+    ]
+  },
+  "621e8c940aa538cf": {
+    "speaker": "Sil",
+    "text": "I’d have to leave her running. It’s a long jump.",
+    "uses": [
+      {
+        "scene": "pump-pull",
+        "line": 3
+      }
+    ]
+  },
+  "a95dba73e761a48c": {
+    "speaker": "Teo",
+    "text": "I thought there’d be a sound. I thought we might get one word.",
+    "uses": [
+      {
+        "scene": "pump-ninety",
+        "line": 2
+      }
+    ]
+  },
+  "2a4aaa531aa756f3": {
+    "speaker": "Mara",
+    "text": "We’ve got the order in her writing. We can start there.",
+    "uses": [
+      {
+        "scene": "pump-ninety",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "a697e59219f93d8a": {
+    "speaker": "Mara",
+    "text": "When she was cross with us, she used to get us the wrong way round.",
+    "uses": [
+      {
+        "scene": "pump-ninety",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": false,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "b3229be2df9abd63": {
+    "speaker": "Teo",
+    "text": "They want to shake your hand. I told them to come back in April.",
+    "uses": [
+      {
+        "scene": "pump-palm",
+        "line": 2
+      }
+    ]
+  },
+  "03294b13ed7a8de7": {
+    "speaker": "Girl",
+    "text": "He used to do the buttons up wrong. That’s how I want to see him.",
+    "uses": [
+      {
+        "scene": "pump-mark",
+        "line": 2
+      }
+    ]
+  },
+  "31164c43f35871a5": {
+    "speaker": "Mara",
+    "text": "I knew someone would come. I did it anyway.",
+    "uses": [
+      {
+        "scene": "pump-mark",
+        "line": 4
+      }
+    ]
+  },
+  "057fa89d06cf0559": {
+    "speaker": "Ines",
+    "text": "They’ve taken my office. I’d like my key back for the walk down.",
+    "uses": [
+      {
+        "scene": "pump-lots",
+        "line": 2
+      }
+    ]
+  },
+  "77175f65c2475683": {
+    "speaker": "Mara",
+    "text": "I did. Get a chair. She’s going to tell you about the last one.",
+    "uses": [
+      {
+        "scene": "pump-lots",
+        "line": 4
+      }
+    ]
+  },
+  "22a57a538dd77811": {
+    "speaker": "Teo",
+    "text": "There was a boy in Temple Street. I took his coin this morning.",
+    "uses": [
+      {
+        "scene": "pump-jam",
+        "line": 2
+      }
+    ]
+  },
+  "d315b941bec204b1": {
+    "speaker": "Teo",
+    "text": "You could let them send somebody else.",
+    "uses": [
+      {
+        "scene": "pump-street",
+        "line": 2
+      }
+    ]
+  },
+  "5a8ed2300020e599": {
+    "speaker": "Mara",
+    "text": "Somebody else would put them through the slot.",
+    "uses": [
+      {
+        "scene": "pump-street",
+        "line": 3
+      }
+    ]
+  },
+  "60794da64b50d018": {
+    "speaker": "Mrs Pike",
+    "text": "There’s only enough for seven. You’ll have to share.",
+    "uses": [
+      {
+        "scene": "pump-ledge",
+        "line": 2
+      }
+    ]
+  },
+  "ca89d282d37bf4b0": {
+    "speaker": "Teo",
+    "text": "I shut my eyes when you said to jump. I don’t know why that helped.",
+    "uses": [
+      {
+        "scene": "pump-ledge",
+        "line": 4
+      }
+    ]
+  },
+  "f095dde2655c2806": {
+    "speaker": "Mrs Pike",
+    "text": "You can sit here as long as you like, love. Nobody’s taking this table.",
+    "uses": [
+      {
+        "scene": "pump-seven",
+        "line": 4
+      }
+    ]
+  },
+  "f8e086aa58a95166": {
+    "speaker": "Mrs Pike",
+    "text": "What I have is a very large pot.",
+    "uses": [
+      {
+        "scene": "pump-stew",
+        "line": 3
+      }
+    ]
+  },
+  "0705589a7974410e": {
+    "speaker": "Porter",
+    "text": "One hundred and ten. I’ve done it twice. It comes to one more than I started with.",
+    "uses": [
+      {
+        "scene": "pump-porter",
+        "line": 1
+      }
+    ]
+  },
+  "86d74b585a6f1451": {
+    "speaker": "Ines",
+    "text": "Is she up there with you, love? You can tell him about her now.",
+    "uses": [
+      {
+        "scene": "pump-porter",
+        "line": 3
+      }
+    ]
+  },
+  "8e40381c3df7daf3": {
+    "speaker": "Porter",
+    "text": "I can see them up there. Tell them I went home, will you?",
+    "uses": [
+      {
+        "scene": "pump-first",
+        "line": 2
+      }
+    ]
+  },
+  "28f6754ab57876a7": {
+    "speaker": "Mara",
+    "text": "I know your name. I’m going to tell them your name.",
+    "uses": [
+      {
+        "scene": "pump-first",
+        "line": 4
+      }
+    ]
+  },
+  "da8430d20a6fe3b9": {
+    "speaker": "Teo",
+    "text": "I always wanted to see where this went.",
+    "uses": [
+      {
+        "scene": "pump-cellar",
+        "line": 1
+      }
+    ]
+  },
+  "baa9a7409dc73207": {
+    "speaker": "Mara",
+    "text": "Yes, you can keep the dog. Bring him in.",
+    "uses": [
+      {
+        "scene": "pump-cellar",
+        "line": 4
+      }
+    ]
+  },
+  "a6d6fec282c056d9": {
+    "speaker": "Teo",
+    "text": "Found something you’ll want.",
+    "uses": [
+      {
+        "scene": "pump-scales",
+        "line": 2
+      }
+    ]
+  },
+  "db89332b3353a0ad": {
+    "speaker": "Teo",
+    "text": "Ask them who’ll open the market tomorrow.",
+    "uses": [
+      {
+        "scene": "pump-ice",
+        "line": 3
+      }
+    ]
+  },
+  "03971b0dddbdd3ab": {
+    "speaker": "Teo",
+    "text": "How will we know which bits are ours?",
+    "uses": [
+      {
+        "scene": "pump-bones",
+        "line": 2
+      }
+    ]
+  },
+  "b099d3f934f05635": {
+    "speaker": "Mara",
+    "text": "We won’t.",
+    "uses": [
+      {
+        "scene": "pump-bones",
+        "line": 3
+      }
+    ]
+  },
+  "8d849f06fa243e78": {
+    "speaker": "Sil",
+    "text": "They’ve asked if we could keep going. Apparently his mother’s on the other side.",
+    "uses": [
+      {
+        "scene": "pump-waltz",
+        "line": 1
+      }
+    ]
+  },
+  "c92ceea07cf6ff7b": {
+    "speaker": "Teo",
+    "text": "Four in the morning. Dry feet. I said yes.",
+    "uses": [
+      {
+        "scene": "pump-waltz",
+        "line": 4
+      }
+    ]
+  },
+  "e79b76c3edb7d717": {
+    "speaker": "Bride",
+    "text": "I’m sorry. I couldn’t get the mud out of it.",
+    "uses": [
+      {
+        "scene": "pump-hem",
+        "line": 3
+      }
+    ]
+  },
+  "1f4126286e2be66c": {
+    "speaker": "Sil",
+    "text": "Come look at this. You can see straight into everybody’s life.",
+    "uses": [
+      {
+        "scene": "pump-mattresses",
+        "line": 2
+      }
+    ]
+  },
+  "bbc6da95865683a5": {
+    "speaker": "Teo",
+    "text": "Have you got my shoes?",
+    "uses": [
+      {
+        "scene": "pump-socks",
+        "line": 2
+      }
+    ]
+  },
+  "ecc360604e77985c": {
+    "speaker": "Mara",
+    "text": "I’ll tell them you sank like a stone.",
+    "uses": [
+      {
+        "scene": "pump-socks",
+        "line": 4
+      }
+    ]
+  },
+  "ab6d8ef7e2489e45": {
+    "speaker": "Mara",
+    "text": "That was the last one.",
+    "uses": [
+      {
+        "scene": "pump-blue",
+        "line": 4
+      }
+    ]
+  },
+  "c3250912c87a9205": {
+    "speaker": "Teo",
+    "text": "That thing cost the city a fortune.",
+    "uses": [
+      {
+        "scene": "pump-brake",
+        "line": 2
+      }
+    ]
+  },
+  "3bbfbcc54bf9098c": {
+    "speaker": "Mara",
+    "text": "So did you.",
+    "uses": [
+      {
+        "scene": "pump-brake",
+        "line": 3
+      }
+    ]
+  },
+  "9cef8678289b915f": {
+    "speaker": "Teo",
+    "text": "They made us play it three times. They all knew who it was.",
+    "uses": [
+      {
+        "scene": "pump-almanac",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "54ee8064d2459f94": {
+    "speaker": "Teo",
+    "text": "They didn’t even break the seal.",
+    "uses": [
+      {
+        "scene": "pump-almanac",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 2
+          },
+          "flags": {
+            "ledger": true,
+            "light": "sealed",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "teoCarries": true
+          }
+        }
+      }
+    ]
+  },
+  "2c5c68ada6094ed2": {
+    "speaker": "Teo",
+    "text": "You should see the inside of a pipe. Little white trees, all along the seam.",
+    "uses": [
+      {
+        "scene": "pump-backward",
+        "line": 2
+      }
+    ]
+  },
+  "2f9ea43d6aa7f7ae": {
+    "speaker": "Ines",
+    "text": "I can get you the names of the ones who made it.",
+    "uses": [
+      {
+        "scene": "pump-winter",
+        "line": 2
+      }
+    ]
+  },
+  "7bf44fa0f57ffe50": {
+    "speaker": "Mara",
+    "text": "And the ones down here?",
+    "uses": [
+      {
+        "scene": "pump-winter",
+        "line": 3
+      }
+    ]
+  },
+  "5e162b8667637ff8": {
+    "speaker": "Sil",
+    "text": "I’m going to need a patch of dirt. Somewhere above the waterline.",
+    "uses": [
+      {
+        "scene": "pump-eighth",
+        "line": 2
+      }
+    ]
+  },
+  "df977f2f80804ad8": {
+    "speaker": "Mara",
+    "text": "I’ve got a roof.",
+    "uses": [
+      {
+        "scene": "pump-eighth",
+        "line": 3
+      }
+    ]
+  },
+  "8eacfdb754fbb058": {
+    "speaker": "Sil",
+    "text": "You don’t get to spend my boat for me.",
+    "uses": [
+      {
+        "scene": "pump-refusal",
+        "line": 0
+      }
+    ]
+  },
+  "e9b68387c78b625f": {
+    "speaker": "Sil",
+    "text": "Keep the stub. There’s a free ride back when the water goes.",
+    "uses": [
+      {
+        "scene": "pump-refusal",
+        "line": 4
+      }
+    ]
+  },
+  "891564e7ad8b308b": {
+    "speaker": "Teo",
+    "text": "Where are we taking them?",
+    "uses": [
+      {
+        "scene": "pump-grove",
+        "line": 2
+      }
+    ]
+  },
+  "97ca5c741fd21649": {
+    "speaker": "Mara",
+    "text": "Anywhere that’ll let us put down the trees.",
+    "uses": [
+      {
+        "scene": "pump-grove",
+        "line": 3
+      }
+    ]
+  },
+  "40af064a59cf73a8": {
+    "speaker": "Ines",
+    "text": "Black cord for the gate crews. Green for incoming calls. Red goes out to every kitchen in Bellweather.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": 1
+      }
+    ]
+  },
+  "21711bf6723b17c3": {
+    "speaker": "Mara",
+    "text": "How long do I have?",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": 2
+      }
+    ]
+  },
+  "4f79e407f673dc88": {
+    "speaker": "Ines",
+    "text": "Until two thirteen. Then we’re a room with a view.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": 3
+      }
+    ]
+  },
+  "4527bf4072398307": {
+    "speaker": "Mara",
+    "text": "Nine years ago, this office said my mother opened the sea gate on her own.",
+    "uses": [
+      {
+        "scene": "spire-needle",
+        "line": 0
+      }
+    ]
+  },
+  "869060e0dacf14b1": {
+    "speaker": "Mara",
+    "text": "They’re going to open it again tonight. Same desk. Same hand.",
+    "uses": [
+      {
+        "scene": "spire-needle",
+        "line": 1
+      }
+    ]
+  },
+  "450fa754fb1d9211": {
+    "speaker": "Teo",
+    "text": "Mara, I’ll talk to them. Just don’t put us in a cabinet where anyone can come and take us out.",
+    "uses": [
+      {
+        "scene": "spire-needle",
+        "line": 3
+      }
+    ]
+  },
+  "5c0a970b0011c3ef": {
+    "speaker": "Clerk",
+    "text": "Ten seconds to the top of the disc, Miss Venn.",
+    "uses": [
+      {
+        "scene": "spire-needle",
+        "line": 4
+      }
+    ]
+  },
+  "1f8102ef850e6584": {
+    "speaker": "Sil",
+    "text": "I can take one more. A nurse with a case of dry dressings, or the boy who knows these channels.",
+    "uses": [
+      {
+        "scene": "spire-jack",
+        "line": 1
+      }
+    ]
+  },
+  "1fe140e17e0d5a9e": {
+    "speaker": "Sil",
+    "text": "Last time we did this run I had a chart. The chart’s under four feet of water.",
+    "uses": [
+      {
+        "scene": "spire-jack",
+        "line": 2
+      }
+    ]
+  },
+  "58a2736dd823b167": {
+    "speaker": "Nurse",
+    "text": "I know the way to the fever ward. Thirty people in there and all their beds are on wheels.",
+    "uses": [
+      {
+        "scene": "spire-jack",
+        "line": 3
+      }
+    ]
+  },
+  "00fa6276bfe21ca0": {
+    "speaker": "Sil",
+    "text": "You can see the whole bay, Mara. Pick for me.",
+    "uses": [
+      {
+        "scene": "spire-jack",
+        "line": 4
+      }
+    ]
+  },
+  "ae0f126572375489": {
+    "speaker": "Ines",
+    "text": "There’s no time for a council. Two signatures will get a new order down to the gates. Mine and a witness.",
+    "uses": [
+      {
+        "scene": "spire-pledge",
+        "line": 0
+      }
+    ]
+  },
+  "65473d9d272738f9": {
+    "speaker": "Mara",
+    "text": "The only thing on this paper is an order to drown my street.",
+    "uses": [
+      {
+        "scene": "spire-pledge",
+        "line": 1
+      }
+    ]
+  },
+  "651e0ee6401c8995": {
+    "speaker": "Ines",
+    "text": "If you sign, I can amend it. You have my word.",
+    "uses": [
+      {
+        "scene": "spire-pledge",
+        "line": 2
+      }
+    ]
+  },
+  "b42b17d9db488c3c": {
+    "speaker": "Clerk",
+    "text": "For those just joining us, Mara Venn is speaking from the tower.",
+    "uses": [
+      {
+        "scene": "spire-case",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 0
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spireRecord": true
+          }
+        }
+      }
+    ]
+  },
+  "44400d98051d09de": {
+    "speaker": "Clerk",
+    "text": "You’re live, Miss Venn. Our disc has run out. What do you know about the last flood?",
+    "uses": [
+      {
+        "scene": "spire-case",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spirePatch": "exchange",
+            "spireRecord": false
+          }
+        }
+      }
+    ]
+  },
+  "7a004960ab175bae": {
+    "speaker": "Mara",
+    "text": "I know who gave the order. She’s sitting here beside me.",
+    "uses": [
+      {
+        "scene": "spire-case",
+        "line": 2
+      }
+    ]
+  },
+  "27ff9893ea658e60": {
+    "speaker": "Ines",
+    "text": "Every hand on every wheel has stopped to listen to you. Use that.",
+    "uses": [
+      {
+        "scene": "spire-case",
+        "line": 3
+      }
+    ]
+  },
+  "f5fd1c6380575dba": {
+    "speaker": "Mara",
+    "text": "This is Mara at the tower. Tell me what you can see. One at a time.",
+    "uses": [
+      {
+        "scene": "spire-calls",
+        "line": 1
+      }
+    ]
+  },
+  "78c57a6b50ea6dd1": {
+    "speaker": "Pilot station",
+    "text": "Nothing. Every light on the crossing just went out.",
+    "uses": [
+      {
+        "scene": "spire-calls",
+        "line": 2
+      }
+    ]
+  },
+  "d64b12d8793cf3db": {
+    "speaker": "Market porter",
+    "text": "The tide’s backing up behind the market shutters.",
+    "uses": [
+      {
+        "scene": "spire-calls",
+        "line": 3
+      }
+    ]
+  },
+  "10cb7b44b47915ba": {
+    "speaker": "Sil",
+    "text": "Mara. I can see people on the hospital stairs. More every time I look.",
+    "uses": [
+      {
+        "scene": "spire-calls",
+        "line": 4
+      }
+    ]
+  },
+  "e81fa8289fe18547": {
+    "speaker": "Gatekeeper",
+    "text": "We need a course for the water. Once it hits the fork, there’s no calling it back.",
+    "uses": [
+      {
+        "scene": "spire-orders",
+        "line": 1
+      }
+    ]
+  },
+  "2eb331b8db3e393b": {
+    "speaker": "Ines",
+    "text": "The reservoir would take the crest. But the hill has its own locks, its own officials.",
+    "uses": [
+      {
+        "scene": "spire-orders",
+        "line": 2
+      }
+    ]
+  },
+  "cf43aaa1b17e57e9": {
+    "speaker": "Teo",
+    "text": "Or put us through to the crews. We can divide the flow by hand if we can keep talking past the cut.",
+    "uses": [
+      {
+        "scene": "spire-orders",
+        "line": 3
+      }
+    ]
+  },
+  "e804f630856d7bc3": {
+    "speaker": "Mara",
+    "text": "And if we tell the crews who gave the last order?",
+    "uses": [
+      {
+        "scene": "spire-orders",
+        "line": 4
+      }
+    ]
+  },
+  "05622f136b26af85": {
+    "speaker": "Ines",
+    "text": "Then I doubt they’ll take another one from me.",
+    "uses": [
+      {
+        "scene": "spire-orders",
+        "line": 5
+      }
+    ]
+  },
+  "d5e9abac76572d4b": {
+    "speaker": "Magistrate",
+    "text": "I have the director’s dispatch. Show me the fitter’s copy of that old order and I can send tonight’s crest into the hill reservoir.",
+    "uses": [
+      {
+        "scene": "spire-stay",
+        "line": 0
+      }
+    ]
+  },
+  "bcf17c4484cefc36": {
+    "speaker": "Mara",
+    "text": "The fitter was my mother. She kept a book. Red boards. A thumbprint in grease on every page.",
+    "uses": [
+      {
+        "scene": "spire-stay",
+        "line": 1
+      }
+    ]
+  },
+  "bf7f1a95052fcb53": {
+    "speaker": "Ines",
+    "text": "Or let me put a correction on the air. I’ll clear her name if you let the crews get on with their work.",
+    "uses": [
+      {
+        "scene": "spire-stay",
+        "line": 3
+      }
+    ]
+  },
+  "0c5862655e288675": {
+    "speaker": "Magistrate",
+    "text": "If you petition and fail, the director’s order goes through at once. Decide.",
+    "uses": [
+      {
+        "scene": "spire-stay",
+        "line": 4
+      }
+    ]
+  },
+  "1a71e4ef66eacf99": {
+    "speaker": "Teo",
+    "text": "I’ve got six fitters here with their hands on the hill bypass. Nobody wants to be the first to turn.",
+    "uses": [
+      {
+        "scene": "spire-brother",
+        "line": 0
+      }
+    ]
+  },
+  "2c1f6eba02fb9103": {
+    "speaker": "Mara",
+    "text": "What if the whole city could hear you give the word?",
+    "uses": [
+      {
+        "scene": "spire-brother",
+        "line": 1
+      }
+    ]
+  },
+  "75affd909fcbcb2f": {
+    "speaker": "Teo",
+    "text": "Then they could follow me. And the court would only need one name.",
+    "uses": [
+      {
+        "scene": "spire-brother",
+        "line": 2
+      }
+    ]
+  },
+  "758a6db66fd04c1e": {
+    "speaker": "Teo",
+    "text": "You used to tell them it was you who broke the window. Every single time.",
+    "uses": [
+      {
+        "scene": "spire-brother",
+        "line": 4
+      }
+    ]
+  },
+  "d10630d24512d425": {
+    "speaker": "Clerk",
+    "text": "The sump’s short a hundred and nine lights. That’s the last rack. Every family on it is at the vault asking for theirs back.",
+    "uses": [
+      {
+        "scene": "spire-claims",
+        "line": 0
+      }
+    ]
+  },
+  "34473fcc7d4fb368": {
+    "speaker": "Mara",
+    "text": "Take their claims over the wire. A name and a next of kin. I can witness.",
+    "uses": [
+      {
+        "scene": "spire-claims",
+        "line": 1
+      }
+    ]
+  },
+  "bdd6544faf131e56": {
+    "speaker": "Clerk",
+    "text": "If we can keep a copy. The second the current goes, every disputed light becomes fuel.",
+    "uses": [
+      {
+        "scene": "spire-claims",
+        "line": 2
+      }
+    ]
+  },
+  "ae605878ddf8d1eb": {
+    "speaker": "Ines",
+    "text": "If they take those lights home, the sump stalls. Ask for volunteers. Tell them exactly what a light will buy.",
+    "uses": [
+      {
+        "scene": "spire-claims",
+        "line": 4
+      }
+    ]
+  },
+  "36e41953ce1dce43": {
+    "speaker": "Pilot station",
+    "text": "The crossing’s full of little boats. They’re going round and round by the sound of their own engines.",
+    "uses": [
+      {
+        "scene": "spire-bells",
+        "line": 0
+      }
+    ]
+  },
+  "4ed4e47e4b27a7a5": {
+    "speaker": "Mara",
+    "text": "Post a boat at every turn. Have them ring their bells one after the other.",
+    "uses": [
+      {
+        "scene": "spire-bells",
+        "line": 1
+      }
+    ]
+  },
+  "fdd2b0d276f54f12": {
+    "speaker": "Pilot station",
+    "text": "Or we tow the old chain boom across and let them grab on. It’ll close the port for months.",
+    "uses": [
+      {
+        "scene": "spire-bells",
+        "line": 3
+      }
+    ]
+  },
+  "cc6895bfffaf9c49": {
+    "speaker": "Market porter",
+    "text": "If I lift both shutters the tide’ll go straight through the arcade and out to the old salt pans.",
+    "uses": [
+      {
+        "scene": "spire-shutters",
+        "line": 0
+      }
+    ]
+  },
+  "c4eea5522d8722d9": {
+    "speaker": "Mara",
+    "text": "Can you walk it first? See if anyone’s inside?",
+    "uses": [
+      {
+        "scene": "spire-shutters",
+        "line": 1
+      }
+    ]
+  },
+  "ebd32df25c2791ff": {
+    "speaker": "Market porter",
+    "text": "It’s half a mile of stalls, love. I’ve got three minutes.",
+    "uses": [
+      {
+        "scene": "spire-shutters",
+        "line": 2
+      }
+    ]
+  },
+  "3aa23e12ca01f100": {
+    "speaker": "Ines",
+    "text": "The other way out is through the records hall. Your office, Mara. Every deed in Low Bell.",
+    "uses": [
+      {
+        "scene": "spire-shutters",
+        "line": 4
+      }
+    ]
+  },
+  "b24b3be6a4b02b76": {
+    "speaker": "Sil",
+    "text": "They’re bringing them out on mattresses. Even the ones who can walk are shaking too hard.",
+    "uses": [
+      {
+        "scene": "spire-bridge",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spirePassenger": "pilot"
+          }
+        }
+      }
+    ]
+  },
+  "4974b6dd54e872ed": {
+    "speaker": "Sil",
+    "text": "Your nurse has the whole ward on the steps. We’ve got them down this far.",
+    "uses": [
+      {
+        "scene": "spire-bridge",
+        "line": 1,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spirePassenger": "nurse"
+          }
+        }
+      }
+    ]
+  },
+  "a156e1c62067c9be": {
+    "speaker": "Mara",
+    "text": "The Quince is eleven yards long. If you put her across the gap, they could walk straight over.",
+    "uses": [
+      {
+        "scene": "spire-bridge",
+        "line": 2
+      }
+    ]
+  },
+  "0e6aa69a90709897": {
+    "speaker": "Sil",
+    "text": "The minute she goes broadside she’s scrap. That’s my house, Mara. My trees.",
+    "uses": [
+      {
+        "scene": "spire-bridge",
+        "line": 3
+      }
+    ]
+  },
+  "9c0306b6df171cd4": {
+    "speaker": "Hill keeper",
+    "text": "I won’t open the reservoir on a voice. Send the director’s seal down the wire.",
+    "uses": [
+      {
+        "scene": "spire-seal",
+        "line": 0
+      }
+    ]
+  },
+  "5259b0ed0e8a57e7": {
+    "speaker": "Ines",
+    "text": "There’s a public way in. Ask the gardeners to cut the banks. Salt water will take the whole orchard.",
+    "uses": [
+      {
+        "scene": "spire-seal",
+        "line": 3
+      }
+    ]
+  },
+  "ed93c6ac275016dc": {
+    "speaker": "Teo",
+    "text": "When the power goes I need another ninety seconds of voice. Three crews, opening in turn.",
+    "uses": [
+      {
+        "scene": "spire-reserve",
+        "line": 0
+      }
+    ]
+  },
+  "2df109c3a6911944": {
+    "speaker": "Ines",
+    "text": "We can fall back on the hand clocks. If one runs slow, the lower crew will be caught between gates.",
+    "uses": [
+      {
+        "scene": "spire-reserve",
+        "line": 3
+      }
+    ]
+  },
+  "9ee9a6e8b1719b96": {
+    "speaker": "Teo",
+    "text": "I’m on the lower crew. Just so you know.",
+    "uses": [
+      {
+        "scene": "spire-reserve",
+        "line": 4
+      }
+    ]
+  },
+  "8294847548c50788": {
+    "speaker": "Mara",
+    "text": "Tell them whose order it was. Ask the gate crews to elect someone. You have three minutes.",
+    "uses": [
+      {
+        "scene": "spire-office",
+        "line": 0
+      }
+    ]
+  },
+  "e19d9ea560760e39": {
+    "speaker": "Ines",
+    "text": "You know what I remember about your mother? She’d split a sandwich down to the last currant. Two equal halves.",
+    "uses": [
+      {
+        "scene": "spire-office",
+        "line": 1
+      }
+    ]
+  },
+  "ed85b1f981884841": {
+    "speaker": "Ines",
+    "text": "I could never do it. I always knew which half was mine.",
+    "uses": [
+      {
+        "scene": "spire-office",
+        "line": 2
+      }
+    ]
+  },
+  "dad2fa7312bdeed1": {
+    "speaker": "Mara",
+    "text": "There’s another way. You could just hand the office to me.",
+    "uses": [
+      {
+        "scene": "spire-office",
+        "line": 4
+      }
+    ]
+  },
+  "a492621750c65bc6": {
+    "speaker": "Ines",
+    "text": "I can name you acting director. There’s one channel you could open alone. The depot. It’ll save Low Bell and sink the whole ferry fleet.",
+    "uses": [
+      {
+        "scene": "spire-office",
+        "line": 5
+      }
+    ]
+  },
+  "8a464f4cf4c8fbe7": {
+    "speaker": "Magistrate",
+    "text": "Stay granted. Open the reservoir. Bring me the director.",
+    "uses": [
+      {
+        "scene": "spire-injunction",
+        "line": 1
+      }
+    ]
+  },
+  "66ab33e398cfd043": {
+    "speaker": "Magistrate",
+    "text": "A memory of a page is not a page, Miss Venn. Proceed.",
+    "uses": [
+      {
+        "scene": "spire-dismissed",
+        "line": 0
+      }
+    ]
+  },
+  "22404f4356ebc512": {
+    "speaker": "Mara",
+    "text": "I’ve got the backs of some envelopes.",
+    "uses": [
+      {
+        "scene": "spire-dismissed",
+        "line": 3
+      }
+    ]
+  },
+  "557812d3f093dc7f": {
+    "speaker": "Ines",
+    "text": "Oda Venn acted under my express direction. The finding against her is withdrawn.",
+    "uses": [
+      {
+        "scene": "spire-correction",
+        "line": 0
+      }
+    ]
+  },
+  "8bcf358cb513212c": {
+    "speaker": "Teo",
+    "text": "There. We got what we came for.",
+    "uses": [
+      {
+        "scene": "spire-correction",
+        "line": 3
+      }
+    ]
+  },
+  "40158a0e0a845dcc": {
+    "speaker": "Teo",
+    "text": "This is Teo Venn. On my count. One. Two.",
+    "uses": [
+      {
+        "scene": "spire-first-turn",
+        "line": 0
+      }
+    ]
+  },
+  "204aad0f3df61d63": {
+    "speaker": "Teo",
+    "text": "She’s just gone back to get a bigger car.",
+    "uses": [
+      {
+        "scene": "spire-first-turn",
+        "line": 4
+      }
+    ]
+  },
+  "9afea7484c26ccde": {
+    "speaker": "Teo",
+    "text": "You picked a hell of a time to stop taking the blame.",
+    "uses": [
+      {
+        "scene": "spire-window",
+        "line": 0
+      }
+    ]
+  },
+  "7cfbb44602d4a68d": {
+    "speaker": "Teo",
+    "text": "Hold this end.",
+    "uses": [
+      {
+        "scene": "spire-window",
+        "line": 4
+      }
+    ]
+  },
+  "5a37019db211269b": {
+    "speaker": "Mara",
+    "text": "My name is Mara Venn. Open the hill bypass. Anyone asks, I told you to.",
+    "uses": [
+      {
+        "scene": "spire-voice",
+        "line": 0
+      }
+    ]
+  },
+  "4cfb243ec4fc7a32": {
+    "speaker": "Attendant",
+    "text": "You’re the second Venn we’ve had in this room.",
+    "uses": [
+      {
+        "scene": "spire-voice",
+        "line": 3
+      }
+    ]
+  },
+  "ec0e25efaf44b711": {
+    "speaker": "Old man",
+    "text": "I’d forgotten how little my father weighed.",
+    "uses": [
+      {
+        "scene": "spire-homecoming",
+        "line": 3
+      }
+    ]
+  },
+  "1086822275414262": {
+    "speaker": "Mara",
+    "text": "One unplayed light gives the sump a turn. It won’t come back. Please only bring your own.",
+    "uses": [
+      {
+        "scene": "spire-donors",
+        "line": 0
+      }
+    ]
+  },
+  "155f1336e48f388f": {
+    "speaker": "Sil",
+    "text": "I’m going to pay that kid a proper wage.",
+    "uses": [
+      {
+        "scene": "spire-carillon",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spirePassenger": "pilot"
+          }
+        }
+      }
+    ]
+  },
+  "2a0f5dd496277918": {
+    "speaker": "Sil",
+    "text": "We got the nurse to the ward. You should see the knots she ties with one hand.",
+    "uses": [
+      {
+        "scene": "spire-carillon",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spirePassenger": "nurse"
+          }
+        }
+      }
+    ]
+  },
+  "400990fe2e97eda9": {
+    "speaker": "Sil",
+    "text": "That awful one at the end? That’s us. That’s the Quince.",
+    "uses": [
+      {
+        "scene": "spire-carillon",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "spirePatch": "calls"
+          }
+        }
+      }
+    ]
+  },
+  "2dd6fd9015cd2bdb": {
+    "speaker": "Sil",
+    "text": "The boy’s marked a path across the mud. Step where he stepped.",
+    "uses": [
+      {
+        "scene": "spire-missing-bell",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false,
+            "evacuated": true,
+            "key": true,
+            "spirePassenger": "pilot"
+          }
+        }
+      }
+    ]
+  },
+  "f35a72d3bce3c3c8": {
+    "speaker": "Sil",
+    "text": "Your nurse is out on the mud with a bag of dressings. I need every pair of hands.",
+    "uses": [
+      {
+        "scene": "spire-missing-bell",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false,
+            "evacuated": true,
+            "key": true,
+            "spirePassenger": "nurse"
+          }
+        }
+      }
+    ]
+  },
+  "524bd3e3b6722162": {
+    "speaker": "Sil",
+    "text": "I’ve tied a rope to the pier. Hold on to it. The mud’s deep.",
+    "uses": [
+      {
+        "scene": "spire-missing-bell",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 1,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false,
+            "evacuated": true,
+            "key": true,
+            "spirePatch": "calls"
+          }
+        }
+      }
+    ]
+  },
+  "d865acae4208c3df": {
+    "speaker": "Mara",
+    "text": "I know where the hill keeps its winter wheat.",
+    "uses": [
+      {
+        "scene": "spire-chain",
+        "line": 3
+      }
+    ]
+  },
+  "b4337f895331f7d8": {
+    "speaker": "Sil",
+    "text": "Start at the high end. Otherwise, love, you’re going to be here forever.",
+    "uses": [
+      {
+        "scene": "spire-salt",
+        "line": 3
+      }
+    ]
+  },
+  "d3c4089a2e906680": {
+    "speaker": "Trader",
+    "text": "Now you go and tell those two families. Then you come back and do the others with me.",
+    "uses": [
+      {
+        "scene": "spire-aprons",
+        "line": 3
+      }
+    ]
+  },
+  "ef4a97c33e4ed535": {
+    "speaker": "Mara",
+    "text": "We’ll start at the water and work uphill. Who knows who lived at number one?",
+    "uses": [
+      {
+        "scene": "spire-paper",
+        "line": 3
+      }
+    ]
+  },
+  "0edae7bb0dabcd84": {
+    "speaker": "Sil",
+    "text": "Get the trees off first. They’re in tubs. Anyone can lift one.",
+    "uses": [
+      {
+        "scene": "spire-orchard",
+        "line": 0
+      }
+    ]
+  },
+  "a4203cff3d712378": {
+    "speaker": "Mara",
+    "text": "I’ve got a spare room.",
+    "uses": [
+      {
+        "scene": "spire-orchard",
+        "line": 3
+      }
+    ]
+  },
+  "81611fab0683bf7a": {
+    "speaker": "Sil",
+    "text": "I know. I painted it.",
+    "uses": [
+      {
+        "scene": "spire-orchard",
+        "line": 4
+      }
+    ]
+  },
+  "bddec90acb628ec4": {
+    "speaker": "Sil",
+    "text": "You remember the length of my boat. Do you remember where I sleep?",
+    "uses": [
+      {
+        "scene": "spire-eleven-yards",
+        "line": 0
+      }
+    ]
+  },
+  "a95d91ab67ad594c": {
+    "speaker": "Sil",
+    "text": "I want you to keep that list, Mara. Both sides of it.",
+    "uses": [
+      {
+        "scene": "spire-triage",
+        "line": 3
+      }
+    ]
+  },
+  "c8a75945f103f11c": {
+    "speaker": "Mara",
+    "text": "I used to climb the wall just to see those.",
+    "uses": [
+      {
+        "scene": "spire-lilies",
+        "line": 3
+      }
+    ]
+  },
+  "59d2a8be2fae4b7b": {
+    "speaker": "Girl",
+    "text": "You can have it. I know where there’s hundreds.",
+    "uses": [
+      {
+        "scene": "spire-lilies",
+        "line": 4
+      }
+    ]
+  },
+  "e92c3a08fba2420e": {
+    "speaker": "Hill keeper",
+    "text": "The real one rings at both ends, miss.",
+    "uses": [
+      {
+        "scene": "spire-impostor",
+        "line": 1
+      }
+    ]
+  },
+  "7815e031a134e307": {
+    "speaker": "Sil",
+    "text": "Here. Your mother used to buy this one.",
+    "uses": [
+      {
+        "scene": "spire-pears",
+        "line": 4
+      }
+    ]
+  },
+  "3fc4bfe81926cbad": {
+    "speaker": "Teo",
+    "text": "Upper crew, hold. Middle, now. Lower, with me.",
+    "uses": [
+      {
+        "scene": "spire-ninety",
+        "line": 1
+      }
+    ]
+  },
+  "7f507d970d9ac1ac": {
+    "speaker": "Teo",
+    "text": "Tell me one about her I haven’t heard.",
+    "uses": [
+      {
+        "scene": "spire-ninety",
+        "line": 4
+      }
+    ]
+  },
+  "9689b0c9a06be6ea": {
+    "speaker": "Mara",
+    "text": "No. Give him to me as he is.",
+    "uses": [
+      {
+        "scene": "spire-trickle",
+        "line": 4
+      }
+    ]
+  },
+  "fc2a10cddd024170": {
+    "speaker": "Teo",
+    "text": "Turns out I’m an awful swimmer.",
+    "uses": [
+      {
+        "scene": "spire-seconds",
+        "line": 3
+      }
+    ]
+  },
+  "278febe5bb6711ae": {
+    "speaker": "Ines",
+    "text": "Oda told me her children lived down there. I told her I knew their names. I resign as of this minute.",
+    "uses": [
+      {
+        "scene": "spire-caucus",
+        "line": 0
+      }
+    ]
+  },
+  "3f25e7f8c00cadd1": {
+    "speaker": "Ines",
+    "text": "This office will remain open throughout the emergency. All crews are to hold their posts.",
+    "uses": [
+      {
+        "scene": "spire-office-hours",
+        "line": 0
+      }
+    ]
+  },
+  "c1916b7076f6b579": {
+    "speaker": "Courier",
+    "text": "My children live down there.",
+    "uses": [
+      {
+        "scene": "spire-successor",
+        "line": 4
+      }
+    ]
+  },
+  "0f174fc439ea0c7f": {
+    "speaker": "Sil",
+    "text": "Thought we’d get them in the ground this spring.",
+    "uses": [
+      {
+        "scene": "ferry-entry",
+        "line": 1
+      }
+    ]
+  },
+  "9167162598b9c297": {
+    "speaker": "Sil",
+    "text": "Tip the trees and we can take twenty more on deck. Or give me a minute to lash those tubs into a raft.",
+    "uses": [
+      {
+        "scene": "ferry-entry",
+        "line": 3
+      }
+    ]
+  },
+  "46fda0a43a017704": {
+    "speaker": "Mara",
+    "text": "A minute’s about what we’ve got. Here comes the undertow.",
+    "uses": [
+      {
+        "scene": "ferry-entry",
+        "line": 4
+      }
+    ]
+  },
+  "70b7cc4fd3746a04": {
+    "speaker": "Sil",
+    "text": "That’s where the water will be. Once we have people aboard, no turning back. Even if one of us goes over.",
+    "uses": [
+      {
+        "scene": "ferry-promise",
+        "line": 2
+      }
+    ]
+  },
+  "9cf29c1d6f349b26": {
+    "speaker": "Mara",
+    "text": "You used to turn that thing around if I lost a glove.",
+    "uses": [
+      {
+        "scene": "ferry-promise",
+        "line": 3
+      }
+    ]
+  },
+  "357fe8cde3709687": {
+    "speaker": "Sil",
+    "text": "I still have the one with the little red birds. I need you to say it, Mara.",
+    "uses": [
+      {
+        "scene": "ferry-promise",
+        "line": 4
+      }
+    ]
+  },
+  "f833de5af5846606": {
+    "speaker": "Sil",
+    "text": "Good. Keep both hands on the wheel, then.",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": 0,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "55c7df6cb219627c": {
+    "speaker": "Sil",
+    "text": "That’s why I never let you take the wheel on a night crossing.",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": 0,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "return"
+          }
+        }
+      }
+    ]
+  },
+  "50bf2e4b52644990": {
+    "speaker": "Teo",
+    "text": "Salt Baths is calling for a hospital boat. The footbridge is six yards short of the hill. People are jumping.",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": 2
+      }
+    ]
+  },
+  "0b156449843a9285": {
+    "speaker": "Ines",
+    "text": "Dock Nine has lost its tug. The debt ship is still full. I can give you the channel, Mara. Pick one.",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": 3
+      }
+    ]
+  },
+  "cd959da14d17c684": {
+    "speaker": "Sil",
+    "text": "Listen. Someone’s doing scales.",
+    "uses": [
+      {
+        "scene": "ferry-baths",
+        "line": 1
+      }
+    ]
+  },
+  "e1c4ef0c54583fcd": {
+    "speaker": "Teo",
+    "text": "We laid Mum out on that ward. I remember the floor moving under my feet.",
+    "uses": [
+      {
+        "scene": "ferry-baths",
+        "line": 4
+      }
+    ]
+  },
+  "f8d60f6ce48b762e": {
+    "speaker": "Sil",
+    "text": "Which lot are we going in for?",
+    "uses": [
+      {
+        "scene": "ferry-baths",
+        "line": 5
+      }
+    ]
+  },
+  "1834abd09d50dc41": {
+    "speaker": "Sil",
+    "text": "We could put the Quince in that hole. Get them up to the hill.",
+    "uses": [
+      {
+        "scene": "ferry-bridge",
+        "line": 2
+      }
+    ]
+  },
+  "f4383b972551eb20": {
+    "speaker": "Mara",
+    "text": "Or take them in at Customs. The parcel steps come right down to the water.",
+    "uses": [
+      {
+        "scene": "ferry-bridge",
+        "line": 3
+      }
+    ]
+  },
+  "1e7b37f28dcdf65e": {
+    "speaker": "Sil",
+    "text": "There’s the freight line, too. Tow the whole bridge round to the market viaduct.",
+    "uses": [
+      {
+        "scene": "ferry-bridge",
+        "line": 4
+      }
+    ]
+  },
+  "f9e83605a119e9f3": {
+    "speaker": "Sil",
+    "text": "My dad did two winters there. I used to pass him oranges through the laundry hatch.",
+    "uses": [
+      {
+        "scene": "ferry-nine",
+        "line": 2
+      }
+    ]
+  },
+  "1eb06d1e3095d813": {
+    "speaker": "Keeper",
+    "text": "We have a standing order to stay moored. If I let them walk ashore, their families inherit the debt. Plus interest.",
+    "uses": [
+      {
+        "scene": "ferry-nine",
+        "line": 3
+      }
+    ]
+  },
+  "295655cb35c45eab": {
+    "speaker": "Mara",
+    "text": "Even if the ship goes down?",
+    "uses": [
+      {
+        "scene": "ferry-nine",
+        "line": 4
+      }
+    ]
+  },
+  "21e4d9ab63994a89": {
+    "speaker": "Keeper",
+    "text": "In that case the account is closed.",
+    "uses": [
+      {
+        "scene": "ferry-nine",
+        "line": 5
+      }
+    ]
+  },
+  "00adaf715e1c52d6": {
+    "speaker": "Teo",
+    "text": "I can bring the cage down on the service line. But that kills the lights in my tunnel.",
+    "uses": [
+      {
+        "scene": "ferry-lift",
+        "line": 1
+      }
+    ]
+  },
+  "706b0c431ca843c7": {
+    "speaker": "Mara",
+    "text": "You’d have to feel your way out. Twenty flights.",
+    "uses": [
+      {
+        "scene": "ferry-lift",
+        "line": 2
+      }
+    ]
+  },
+  "9fa317f7a0d55d2f": {
+    "speaker": "Teo",
+    "text": "Tell me where to put my feet, like you did on the breakwater. Stay on the line.",
+    "uses": [
+      {
+        "scene": "ferry-lift",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "e6862d291b1df5b0": {
+    "speaker": "Teo",
+    "text": "You’ve left me in the dark once tonight. I can’t go down those stairs on your word.",
+    "uses": [
+      {
+        "scene": "ferry-lift",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": -1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "2397d789409a88b8": {
+    "speaker": "Sil",
+    "text": "Or lift me up there. We can get some out through the floor. The narrow beds first.",
+    "uses": [
+      {
+        "scene": "ferry-lift",
+        "line": 4
+      }
+    ]
+  },
+  "8675ae1171953201": {
+    "speaker": "Teo",
+    "text": "The last flight’s got sixteen steps, not fifteen. I’ve got a bruise like a pear.",
+    "uses": [
+      {
+        "scene": "ferry-count",
+        "line": 3
+      }
+    ]
+  },
+  "738d4ef090cd5f92": {
+    "speaker": "Teo",
+    "text": "I’ve got forty fitters in this tunnel, Mara. I have to take them out.",
+    "uses": [
+      {
+        "scene": "ferry-note",
+        "line": 0
+      }
+    ]
+  },
+  "3cb2cd8a561c5ac9": {
+    "speaker": "Sil",
+    "text": "I can take one side. Just. We’d have to put the little ones in the cabin if we take the far side.",
+    "uses": [
+      {
+        "scene": "ferry-roof",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "704a94ce8c986863": {
+    "speaker": "Sil",
+    "text": "Even with that deck clear I can’t take both lots. Get the little ones in the cabin, we could do the far side alone.",
+    "uses": [
+      {
+        "scene": "ferry-roof",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "seats",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "27a7675d1dc4b757": {
+    "speaker": "Mara",
+    "text": "The volunteers can take the far side. But they’ll have to cross the wash from the breach.",
+    "uses": [
+      {
+        "scene": "ferry-roof",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "80b9359865774e7c": {
+    "speaker": "Mara",
+    "text": "There’s a harbor launch on the far bank. I could signal her to take the nursery. I don’t see anyone at the wheel.",
+    "uses": [
+      {
+        "scene": "ferry-roof",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": false,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "8f643708e580479e": {
+    "speaker": "Sil",
+    "text": "Put me down for the second. She can have my boat till then.",
+    "uses": [
+      {
+        "scene": "ferry-tea",
+        "line": 3
+      }
+    ]
+  },
+  "8f2ceec95edf88eb": {
+    "speaker": "Sil",
+    "text": "That one’s Pip. The two in blue are both called Cricket. Don’t you know anybody?",
+    "uses": [
+      {
+        "scene": "ferry-roll",
+        "line": 3
+      }
+    ]
+  },
+  "8407218f3c472803": {
+    "speaker": "Sil",
+    "text": "The boom winch takes a sealed light. All the ones in the ward have been played.",
+    "uses": [
+      {
+        "scene": "ferry-ward",
+        "line": 1
+      }
+    ]
+  },
+  "232a7faf5f9d06d0": {
+    "speaker": "Teo",
+    "text": "Or turn the ward loose in the basin. Take who you can. The old hull might ride it out.",
+    "uses": [
+      {
+        "scene": "ferry-ward",
+        "line": 3
+      }
+    ]
+  },
+  "873b321022e76fd4": {
+    "speaker": "Teo",
+    "text": "I was going to ask if she sounded scared.",
+    "uses": [
+      {
+        "scene": "ferry-orchard",
+        "line": 2
+      }
+    ]
+  },
+  "22c1f04db7ada46a": {
+    "speaker": "Sil",
+    "text": "They’ve sent us a shopping list. Bread, candles, a midwife. And six hundred feet of stairs.",
+    "uses": [
+      {
+        "scene": "ferry-island",
+        "line": 2
+      }
+    ]
+  },
+  "1a0f4c5cfde97487": {
+    "speaker": "Sil",
+    "text": "Current’s twisting us out. I need the stern against that post.",
+    "uses": [
+      {
+        "scene": "ferry-gap",
+        "line": 1
+      }
+    ]
+  },
+  "ccc0a64552dbdf1c": {
+    "speaker": "Mara",
+    "text": "Give me the throttle. I’ll put you close enough to throw a loop.",
+    "uses": [
+      {
+        "scene": "ferry-gap",
+        "line": 2
+      }
+    ]
+  },
+  "daeb18cfc7c83c07": {
+    "speaker": "Sil",
+    "text": "I’ll be out of sight. Once I’m over the rail you keep her hard astern. Whatever you hear.",
+    "uses": [
+      {
+        "scene": "ferry-gap",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "1f41867251623a0c": {
+    "speaker": "Sil",
+    "text": "I know you. One sound from me and you’ll ease off. We’ll take the whole bridge with us.",
+    "uses": [
+      {
+        "scene": "ferry-gap",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "return"
+          }
+        }
+      }
+    ]
+  },
+  "fd8434dd63115f0a": {
+    "speaker": "Mara",
+    "text": "I haven’t got anything to cut you out with.",
+    "uses": [
+      {
+        "scene": "ferry-glove",
+        "line": 2
+      }
+    ]
+  },
+  "0e48381dc31ca28c": {
+    "speaker": "Sil",
+    "text": "Then you’ll have to put your hand up here with mine.",
+    "uses": [
+      {
+        "scene": "ferry-glove",
+        "line": 3
+      }
+    ]
+  },
+  "6f022621b7608cb2": {
+    "speaker": "Sil",
+    "text": "No. You throw. I’ll hold.",
+    "uses": [
+      {
+        "scene": "ferry-following",
+        "line": 0
+      }
+    ]
+  },
+  "a4157175a171507f": {
+    "speaker": "Mara",
+    "text": "You said you wouldn’t.",
+    "uses": [
+      {
+        "scene": "ferry-following",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "return"
+          }
+        }
+      }
+    ]
+  },
+  "8eeed1e2f5e9726b": {
+    "speaker": "Mara",
+    "text": "You made me promise.",
+    "uses": [
+      {
+        "scene": "ferry-following",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "2fbedd8472e97031": {
+    "speaker": "Sil",
+    "text": "I know.",
+    "uses": [
+      {
+        "scene": "ferry-following",
+        "line": 4
+      }
+    ]
+  },
+  "ba75b4127726e148": {
+    "speaker": "Sil",
+    "text": "That was the only place I ever wanted to live.",
+    "uses": [
+      {
+        "scene": "ferry-keel",
+        "line": 2
+      }
+    ]
+  },
+  "a1bb0629398497fd": {
+    "speaker": "Clerk",
+    "text": "You can bring them through on a Works bond. I’ll need one name to answer for everything that goes missing tonight.",
+    "uses": [
+      {
+        "scene": "ferry-customs",
+        "line": 1
+      }
+    ]
+  },
+  "9d247fdf24460c73": {
+    "speaker": "Sil",
+    "text": "Or the packing hall. We could go straight through that glass with the bow. You’ll never get her back out.",
+    "uses": [
+      {
+        "scene": "ferry-customs",
+        "line": 3
+      }
+    ]
+  },
+  "c52a5e1d21b4dfdd": {
+    "speaker": "Ines",
+    "text": "Someone’s taken a grand piano.",
+    "uses": [
+      {
+        "scene": "ferry-surety",
+        "line": 2
+      }
+    ]
+  },
+  "548579d62581e020": {
+    "speaker": "Mara",
+    "text": "I know. We’re using it to keep the door open.",
+    "uses": [
+      {
+        "scene": "ferry-surety",
+        "line": 3
+      }
+    ]
+  },
+  "9f660213dbb9f635": {
+    "speaker": "Sil",
+    "text": "I got them to put your bunk by the water. There’s a hatch there.",
+    "uses": [
+      {
+        "scene": "ferry-installments",
+        "line": 2
+      }
+    ]
+  },
+  "e2b6b780a21292a2": {
+    "speaker": "Sil",
+    "text": "You got any more room in that bag of yours?",
+    "uses": [
+      {
+        "scene": "ferry-cargo",
+        "line": 3
+      }
+    ]
+  },
+  "bfd2cc7a295b2afa": {
+    "speaker": "Mara",
+    "text": "Straight through the arcade. The viaduct’s at the top.",
+    "uses": [
+      {
+        "scene": "ferry-arcade",
+        "line": 1
+      }
+    ]
+  },
+  "9d50e4aef507c9fe": {
+    "speaker": "Sil",
+    "text": "Good thing you cleared it. I can see all the way up to the clock. Let them run.",
+    "uses": [
+      {
+        "scene": "ferry-arcade",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "b673f11851061a92": {
+    "speaker": "Sil",
+    "text": "Look at those barrows. The traders are trying to get out this way. They’ll meet head on.",
+    "uses": [
+      {
+        "scene": "ferry-arcade",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": false,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "c2aef333b66ffda9": {
+    "speaker": "Sil",
+    "text": "Ever ridden out past the orchards?",
+    "uses": [
+      {
+        "scene": "ferry-clock",
+        "line": 2
+      }
+    ]
+  },
+  "08d9da6d7dcbc5d9": {
+    "speaker": "Mara",
+    "text": "I’ve never ridden out past anything.",
+    "uses": [
+      {
+        "scene": "ferry-clock",
+        "line": 3
+      }
+    ]
+  },
+  "154bc2a113d9d649": {
+    "speaker": "Sil",
+    "text": "We’re going to need this thing again tomorrow.",
+    "uses": [
+      {
+        "scene": "ferry-catch",
+        "line": 3
+      }
+    ]
+  },
+  "038b9208369ce6a8": {
+    "speaker": "Keeper",
+    "text": "There’s an old exemption for losses by order of Works. Prove the gate was opened on orders and the whole column comes out.",
+    "uses": [
+      {
+        "scene": "ferry-account",
+        "line": 1
+      }
+    ]
+  },
+  "2d147d0b71faa493": {
+    "speaker": "Sil",
+    "text": "There’s another way. He’ll take the Quince at book value. It’ll buy out the people with the smallest debts.",
+    "uses": [
+      {
+        "scene": "ferry-account",
+        "line": 3
+      }
+    ]
+  },
+  "562fd6b41ddc3687": {
+    "speaker": "Keeper",
+    "text": "Sixty-three. You can check the addition.",
+    "uses": [
+      {
+        "scene": "ferry-account",
+        "line": 4
+      }
+    ]
+  },
+  "9305024e8a1fcb81": {
+    "speaker": "Teo",
+    "text": "Did you see what she wrote in the margin? By the washer?",
+    "uses": [
+      {
+        "scene": "ferry-margin",
+        "line": 2
+      }
+    ]
+  },
+  "923c9ed391f33283": {
+    "speaker": "Sil",
+    "text": "They’re asking their families to stop paying rent. All at once.",
+    "uses": [
+      {
+        "scene": "ferry-stay",
+        "line": 2
+      }
+    ]
+  },
+  "99406a754139f8ec": {
+    "speaker": "Sil",
+    "text": "I put him ashore with the rest of them. Quick, before he gets round to missing his boat.",
+    "uses": [
+      {
+        "scene": "ferry-deed",
+        "line": 4
+      }
+    ]
+  },
+  "cb8082e200183208": {
+    "speaker": "Ines",
+    "text": "The mooring order bears my seal. If I revoke it on this frequency, every ship on the list goes free. Even the ones in dry dock.",
+    "uses": [
+      {
+        "scene": "ferry-order",
+        "line": 1
+      }
+    ]
+  },
+  "c731a5e8247c95e5": {
+    "speaker": "Mara",
+    "text": "How many ships?",
+    "uses": [
+      {
+        "scene": "ferry-order",
+        "line": 2
+      }
+    ]
+  },
+  "6edbbe74d2a77890": {
+    "speaker": "Ines",
+    "text": "Eleven. I can live with eleven. You’ll have to answer for me when they come for the seal.",
+    "uses": [
+      {
+        "scene": "ferry-order",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "caeeadce36d194fb": {
+    "speaker": "Ines",
+    "text": "Eleven. I can’t put eleven ships on your conscience. I don’t know what that’s worth to you.",
+    "uses": [
+      {
+        "scene": "ferry-order",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": -1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "db025ffac3b5dc0c": {
+    "speaker": "Sil",
+    "text": "I know her call sign. You could pass yourself off as Ines, clear just the Mercy. They’ll have your voice on wax.",
+    "uses": [
+      {
+        "scene": "ferry-order",
+        "line": 4
+      }
+    ]
+  },
+  "3406eb0acd45a441": {
+    "speaker": "Ines",
+    "text": "By the authority vested in me, I release you from your moorings. I release you from your debts.",
+    "uses": [
+      {
+        "scene": "ferry-eleven",
+        "line": 0
+      }
+    ]
+  },
+  "df5260a9f37d4c52": {
+    "speaker": "Ines",
+    "text": "I wish I’d known, the first time, how little breath it takes.",
+    "uses": [
+      {
+        "scene": "ferry-eleven",
+        "line": 3
+      }
+    ]
+  },
+  "6046573965249f81": {
+    "speaker": "Mara",
+    "text": "Works to Dock Nine. Mercy, you are clear to go. Your accounts are settled. Repeat, settled.",
+    "uses": [
+      {
+        "scene": "ferry-forgery",
+        "line": 0
+      }
+    ]
+  },
+  "9678d5190a81fade": {
+    "speaker": "Ines",
+    "text": "You flatten your vowels when you’re frightened. I do it too.",
+    "uses": [
+      {
+        "scene": "ferry-forgery",
+        "line": 3
+      }
+    ]
+  },
+  "8bf263db35970381": {
+    "speaker": "Sil",
+    "text": "Under the pier there’s a stair straight up to the hill. Half a yard of water over the stone. Too shallow for us.",
+    "uses": [
+      {
+        "scene": "ferry-hatch",
+        "line": 1
+      }
+    ]
+  },
+  "d9c00267c757fad4": {
+    "speaker": "Mara",
+    "text": "Our tubs will fit. Rig a line through the hatch, they can pull themselves across.",
+    "uses": [
+      {
+        "scene": "ferry-hatch",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "09fcf500c09d352e": {
+    "speaker": "Mara",
+    "text": "We lost the tubs. We’d have to swim a line across and get them to pull themselves along it.",
+    "uses": [
+      {
+        "scene": "ferry-hatch",
+        "line": 2,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "seats",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "e43ed59eda8de56c": {
+    "speaker": "Sil",
+    "text": "Or we take the whole ship off her post. Let the tide swing her into the pier. If the pier goes, that’s the end of Dock Nine.",
+    "uses": [
+      {
+        "scene": "ferry-hatch",
+        "line": 3
+      }
+    ]
+  },
+  "afa1ae9d326c68dc": {
+    "speaker": "Sil",
+    "text": "I found a place with a room big enough for both of us. Two rooms, if you’d rather.",
+    "uses": [
+      {
+        "scene": "ferry-roots",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "2d92c4f7d0d045d2": {
+    "speaker": "Sil",
+    "text": "I found a place up here. I think I’d like to have a door that only opens for me.",
+    "uses": [
+      {
+        "scene": "ferry-roots",
+        "line": 3,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "return"
+          }
+        }
+      }
+    ]
+  },
+  "6ded49dd26f33c3c": {
+    "speaker": "Mara",
+    "text": "Just the one. I’d like a window on the trees.",
+    "uses": [
+      {
+        "scene": "ferry-roots",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 2,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "go"
+          }
+        }
+      }
+    ]
+  },
+  "76a7cbad5e8c6197": {
+    "speaker": "Mara",
+    "text": "I’ll leave your letters in the box, then. Same as the rest of the street.",
+    "uses": [
+      {
+        "scene": "ferry-roots",
+        "line": 4,
+        "exampleState": {
+          "bonds": {
+            "ines": 1,
+            "sil": 0,
+            "teo": 1
+          },
+          "flags": {
+            "ledger": true,
+            "light": "played",
+            "fleet": true,
+            "evacuated": true,
+            "key": true,
+            "ferryLoad": "raft",
+            "ferryPromise": "return"
+          }
+        }
+      }
+    ]
+  },
+  "a9caeb904cfa7837": {
+    "speaker": "Sil",
+    "text": "Dad used to say you’d have to take the place down around their ears.",
+    "uses": [
+      {
+        "scene": "ferry-breach",
+        "line": 3
+      }
+    ]
+  }
+}

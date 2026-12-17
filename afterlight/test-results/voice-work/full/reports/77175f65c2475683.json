@@ -1,0 +1,19 @@
+{
+  "id": "77175f65c2475683",
+  "speaker": "Mara",
+  "text": "I did. Get a chair. She’s going to tell you about the last one.",
+  "phonemes": "aɪ dˈɪd. ɡɛt ɐ tʃˈɛɹ. ʃiːz ɡˌoʊɪŋ tə tˈɛl juː ɐbˌaʊt ðə lˈæst wˌʌn.",
+  "speed": 0.951,
+  "seconds": 3.2385,
+  "elapsed": 4.507,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 28879,
+  "peak": -7.8,
+  "lufs": -21.9,
+  "wpm": 259.4,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

@@ -1,0 +1,158 @@
+import { icon } from './ui.js';
+
+const objects = [
+  {
+    id: 'pencil', x: 33, y: 53, name: 'Red pencil', title: 'The carpenter’s mark',
+    note: 'Oda shaved her pencils flat on one side so they wouldn’t roll off the pipes. There’s a book stitched into the lining beneath this one.',
+    action: 'Take the notebook', choice: 'seam',
+  },
+  {
+    id: 'key', x: 48.5, y: 42, name: 'Post key', title: 'Number fourteen',
+    note: 'Your own key to the night bag. It stuck in the lock again. One more winter of salt and it will break off in your hand.',
+  },
+  {
+    id: 'lamp', x: 69, y: 31, name: 'Lantern', title: 'Oda Venn',
+    note: 'Your mother’s name is pressed into the brass. The seal is intact. Lifting the light out will send the bag back down the chute.',
+    action: 'Take the light and return the bag', choice: 'brass',
+  },
+  {
+    id: 'letters', x: 67, y: 65, name: 'Letters', title: 'Past due',
+    note: 'Rent notices for your own street. You wrote them left-handed, turning the paper so the ink wouldn’t smudge. Venn first, then Mara. Always.',
+  },
+];
+
+export function mountSatchel(container, { sound, onChoice, onInspect }) {
+  const root = document.createElement('section');
+  root.className = 'satchel';
+  root.innerHTML = `<div class="bag-frame">${objects.map((o,i) => `
+    <button class="object" style="left:${o.x}%;top:${o.y}%" data-object="${o.id}" aria-label="Inspect ${o.name}" aria-keyshortcuts="${i+1}" aria-pressed="false">
+      <span class="point"><i></i></span><span class="tag"><b>${i+1}</b> ${o.name}</span>
+    </button>`).join('')}</div>
+    <div class="inspect-copy" aria-live="polite"></div>`;
+  container.append(root);
+  const copy = root.querySelector('.inspect-copy');
+  const pins = /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('button.object')]);
+  let paused = false;
+  let active = -1;
+  function putBack() {
+    const previous = active;
+    inspect(-1);
+    pins[previous]?.focus({ preventScroll:true });
+  }
+  function inspect(i) {
+    if (paused) return;
+    active = i;
+    for (const [index, el] of pins.entries()) el.setAttribute('aria-pressed', String(i === index));
+    const o = objects[i];
+    root.classList.toggle('examining',Boolean(o));
+    onInspect(o ? 'inspect-' + o.id : 'light');
+    if (!o) {
+      copy.innerHTML = '<span class="eyebrow">The night bag</span><h2>Inspect the delivery</h2><p>Click an object or press 1–4 to inspect it. Enter confirms.</p>';
+      return;
+    }
+    sound.cue(o.choice ? 'reveal' : 'open');
+    pins[i].classList.add('seen');
+    copy.innerHTML = `<span class="eyebrow">${o.name}</span><h2>${o.title}</h2><p>${o.note}</p>
+      <div class="inspection-actions">
+        ${o.choice ? `<button class="action" data-take="${o.choice}">${o.action} ${icon('arrow')}</button>` : ''}
+        <button class="text-link" data-search>Keep looking</button>
+      </div>`;
+    const action = /** @type {HTMLButtonElement} */ (copy.querySelector('[data-take]'));
+    const search = /** @type {HTMLButtonElement} */ (copy.querySelector('[data-search]'));
+    if (action) action.addEventListener('click', () => { if (!paused) onChoice(o.choice); });
+    search.addEventListener('click', putBack);
+    (action || search).focus({ preventScroll:true });
+  }
+  pins.forEach((pin,i) => pin.addEventListener('click', () => inspect(active === i ? -1 : i)));
+  inspect(-1);
+  return {
+    setPaused(value) { paused = value; },
+    key(event) {
+      if (event.key === 'Backspace' && active >= 0) {
+        event.preventDefault();
+        putBack();
+        return;
+      }
+      if (/^[1-4]$/.test(event.key)) { event.preventDefault(); inspect(Number(event.key) - 1); }
+      if (event.key === 'Enter' && !event.target.closest('button')) {
+        event.preventDefault();
+        if (active < 0) inspect(0);
+        else copy.querySelector('button')?.click();
+      }
+    },
+    destroy() { root.remove(); },
+  };
+}
+
+export function mountBell(container, { onChoice }) {
+  const root = document.createElement('section');
+  root.className = 'bell-action';
+  root.innerHTML = `<button class="rope" aria-label="Pull the bell rope" aria-keyshortcuts="Space"><span class="grip">${icon('down')}</span></button>
+    <div class="ring-instruction"><span class="eyebrow">The market gates</span>
+    <h2>Pull down to ring the bell</h2><p>Drag the loop or hold Space to open the gates.</p>
+    <button class="text-link" data-wait aria-keyshortcuts="W"><kbd aria-hidden="true">W</kbd> Give the watchman time ${icon('chevron')}</button></div>`;
+  container.append(root);
+  const rope = /** @type {HTMLButtonElement} */ (root.querySelector('button.rope'));
+  let start = null;
+  let held = 0;
+  let frame = 0;
+  let paused = false;
+  function pull(fraction) {
+    if (paused) return;
+    root.style.setProperty('--pull',String(Math.min(1, Math.max(0, fraction))));
+    if (fraction >= 1) {
+      paused = true;
+      onChoice('pull');
+    }
+  }
+  function cancel() {
+    start = null;
+    held = 0;
+    cancelAnimationFrame(frame);
+    root.style.setProperty('--pull','0');
+  }
+  function tick() {
+    if (paused || !held) return;
+    pull((performance.now() - held)/850);
+    if (!paused) frame = requestAnimationFrame(tick);
+  }
+  function begin() {
+    if (paused || held) return;
+    held = performance.now();
+    tick();
+  }
+  rope.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    rope.setPointerCapture(e.pointerId);
+    start = e.clientY;
+    begin();
+  });
+  rope.addEventListener('pointermove', e => {
+    if (start === null || e.clientY < start + 6) return;
+    held = 0;
+    pull((e.clientY - start) / Math.max(46,innerHeight * .125));
+  });
+  for (const name of ['pointercancel','pointerup','lostpointercapture']) rope.addEventListener(name, cancel);
+  rope.addEventListener('click', e => { if (!e.detail) pull(1); });
+  const wait = () => { if (!paused) onChoice('wait'); };
+  root.querySelector('[data-wait]').addEventListener('click', wait);
+  const release = e => { if (e.code === 'Space') cancel(); };
+  window.addEventListener('keyup', release);
+  window.addEventListener('blur', cancel);
+  return {
+    key(event) {
+      if (event.code === 'Space' && !event.target.closest('[data-wait]')) {
+        event.preventDefault(); begin();
+      }
+      if (event.key.toLowerCase() === 'w' && !event.repeat) { event.preventDefault(); wait(); }
+    },
+    setPaused(value) { paused = value; cancel(); },
+    destroy() {
+      paused = true;
+      cancel();
+      window.removeEventListener('keyup', release);
+      window.removeEventListener('blur', cancel);
+      root.remove();
+    },
+  };
+}

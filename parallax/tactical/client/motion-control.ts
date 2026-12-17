@@ -1,0 +1,283 @@
+import { Gestures } from '../../src/gestures'
+import { TorsoControls } from '../../src/torso'
+import type { ProjectedHand, TrackingFrame, TrackingState } from '../../src/tracking'
+
+type TacticalInput = {
+  focus:boolean; forward:number; strafe:number; jump:boolean; walk:boolean; crouch:boolean
+  interact:boolean; fire:boolean; aim:boolean; slot:number; reload:boolean
+}
+type Player = { gun?:string }
+type Extra = { jump:boolean; reload:boolean; swap:boolean }
+type Body = ReturnType<TorsoControls['update']>
+export type MotionSample = TrackingState & Extra & { crouch:boolean; aim:boolean }
+const empty = ():Extra=>({jump:false,reload:false,swap:false})
+const zero = () => ({ yaw:0, pitch:0 })
+const releaseHint = 'Lower your left hand in view, then touch your right shoulder.'
+const clamp = (x:number) => Math.max(-1,Math.min(1,x))
+const response = (position:number, dead:number) => {
+  const x = position*2-1
+  const speed = Math.max(0,(Math.abs(x)-dead)/(1-dead))
+  return Math.sign(x) * speed * (.17 + .83*speed**.72)
+}
+const atRest = () => ({ left:null, right:null, aimX:.5, aimY:.5, webcam:false, firing:false })
+const disengage = (input:TacticalInput) => {
+  input.forward = input.strafe = input.slot = 0
+  input.crouch = input.walk = input.reload = input.jump = false
+  input.fire = input.aim = input.interact = input.focus = false
+}
+
+/** Keep unmirrored landmarks in the tracking layer, never in a gameplay packet.
+ * One-shot controls survive client prediction until one network tick consumes
+ * them. Losing the lock revokes both held and queued commands immediately. */
+export class MotionControl {
+  readonly tracker = new Gestures()
+  private readonly body = new TorsoControls()
+  private torsoCommand?:Body
+  private pending = empty()
+  private responding = false
+  private needsNeutral = false
+  private stroke:'reload'|'swap'|null = null
+  private strokeAt = 0
+  private shoulderArmed = false
+  private leftRestAt?:number
+  private leftArmed = false
+  private leftPinch = false
+  private fireArmed = false
+  private lowSince = -1
+  private crouched = false
+  private shoulders = 0
+  private focus = false
+  private activeHand = false
+  private nextSlot = 2
+  private lastPing = -Infinity
+  private lastSeenCount = 0
+  private hasTracked = false
+  private lastPitch = 0
+  private lastYaw = 0
+  private torsoMode = false
+
+  get torso(){ return this.torsoMode }
+  get shoulderReady(){ return this.shoulderArmed }
+  get lockedOnce(){ return this.hasTracked }
+  get awaitingNeutral(){ return this.needsNeutral&&this.responding }
+
+  reset(){
+    this.tracker.reset()
+    this.body.reset()
+    this.torsoCommand = undefined
+    this.hasTracked = false
+    this.needsNeutral = false
+    this.lastSeenCount = 0
+    this.lastPing = -Infinity
+    this.shoulders = 0
+    this.nextSlot = 2
+    this.revoke()
+  }
+  setTorso(enabled:boolean) {
+    if(enabled===this.torsoMode)return
+    this.torsoMode = enabled
+    this.body.reset()
+    this.torsoCommand = undefined
+    this.revoke()
+  }
+  setPlaying(enabled:boolean) {
+    if(enabled===this.responding)return
+    this.responding = enabled
+    // Calibration can finish while spectating, before the first active frame.
+    if(this.hasTracked)this.needsNeutral = true
+    this.revoke()
+  }
+  private revoke(){
+    this.shoulderArmed = false
+    this.leftRestAt = undefined
+    this.leftPinch = this.leftArmed = this.fireArmed = this.focus = this.activeHand = this.crouched = false
+    this.lastPitch = this.lastYaw = 0
+    this.lowSince = -1
+    this.stroke = null
+    this.pending = empty()
+  }
+  receive(frame:TrackingFrame) {
+    const now = frame.time
+    if(!Number.isFinite(now)||now<=this.lastPing)return
+    this.lastPing = now
+    this.lastSeenCount = frame.poses.length
+    const state = this.tracker.update(frame)
+    const subject = this.tracker.subject
+    this.torsoCommand = this.body.update(subject, now)
+    if(state.status!=='locked'||!subject){
+      this.revoke()
+      return
+    }
+    const y = (subject[11].y+subject[12].y)/2
+    const height = y-subject[0].y
+    if(!this.hasTracked)this.shoulders = y
+    this.hasTracked = true
+    if(!this.responding)return
+    // The focus band ends 1.32 nose-to-shoulder lengths below the shoulders.
+    // Keep projecting a resting hand, but ignore it for commands and neutral checks.
+    const rise = state.left ? (y-state.left.y)/height : -Infinity
+    const left = rise > -1.32 ? state.left : null
+    // A menu, focus loss or spectator interval may span many observations.
+    // Never turn a held command from that interval into live match input.
+    if(this.needsNeutral){
+      const raised = [left,state.right].some(hand=>hand&&(hand.pinch||hand.y<y+.62*height))
+      const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn : state.forward||state.strafe
+      if(raised||moving||state.interact||y>this.shoulders+.27*height)return
+      this.needsNeutral = false
+    }
+
+    // The reach recognizer also reports false during its initial debounce.
+    // Only a visible release can arm a link, kit purchase or practice exit.
+    // Missing wrists never gate ordinary movement or torso controls.
+    const center = 1-(subject[11].x+subject[12].x)/2
+    if(!state.left){
+      this.shoulderArmed = false
+      this.leftRestAt = undefined
+    }else if(!this.shoulderArmed){
+      if(state.left.x<=center && rise<=-.64){
+        const observed = frame.capturedAt ?? now
+        this.leftRestAt ??= observed
+        this.shoulderArmed = observed-this.leftRestAt>=120
+      }else this.leftRestAt = undefined
+    }
+
+    // Preserve the neutral reference even during a long hold. A quick dip
+    // is a jump. A sustained lowered head becomes a crouch instead.
+    if(y>this.shoulders+.27*height){
+      if(this.lowSince<0)this.lowSince = now
+      if(now-this.lowSince>340)this.crouched = true
+    }else if(y<this.shoulders+.13*height){
+      if(this.torsoCommand.jump&&!this.crouched&&!state.interact)this.pending.jump = true
+      this.lowSince = -1
+      this.crouched = false
+    }
+
+    // The shoulder acts as a self-scaling analog stick. A relaxed arm
+    // disengages the stick immediately even if a previous sample was moving.
+    const right = state.right
+    this.activeHand = !!right && right.y<y+.62*height
+    if(!state.fire)this.fireArmed = true
+    this.leftPinch = !!left?.pinch
+    const onLeft = left && left.x < center
+    this.focus = false
+    if(state.interact){
+      this.pending = empty()
+      this.stroke = null
+      this.fireArmed = this.leftArmed = false
+      return
+    }
+    if(!left || !onLeft){
+      this.leftArmed = false
+      this.stroke = null
+      return
+    }
+    if(!left.pinch){
+      // A pose wrist alone does not establish that open fingers were
+      // visible. Require exactly one nearby hand with a real thumb gap.
+      const span = subject[11].x-subject[12].x
+      const open = frame.hands.filter(h=>h[0]&&h[4]&&h[8]&&h[9]&&
+        Math.hypot(h[0].x-subject[15].x,h[0].y-subject[15].y)<.3*span&&
+        Math.hypot(h[4].x-h[8].x,h[4].y-h[8].y)>.55*Math.hypot(h[0].x-h[9].x,h[0].y-h[9].y))
+      this.leftArmed = open.length===1
+      this.stroke = null
+      return
+    }
+    if(!this.leftArmed)return
+    // Separate the deliberate gestures with an inactive band so hand jitter
+    // cannot repeatedly equip different items at the forehead boundary.
+    if(rise<-.66){
+      this.focus = true
+      this.stroke = null
+      return
+    }
+    const stroke = rise>1 ? 'swap' : rise<.72 ? 'reload' : null
+    if(stroke!==this.stroke){
+      this.stroke = stroke
+      this.strokeAt = now
+    }else if(stroke&&now-this.strokeAt>=275){
+      this.pending[stroke] = true
+      this.leftArmed = false
+      this.stroke = null
+    }
+  }
+
+  sample(now:number):MotionSample {
+    const state = this.tracker.sample(now)
+    const command = this.torsoCommand
+    if(state.status!=='locked'){
+      this.revoke()
+      return {...state,...this.pending,crouch:false,aim:false}
+    }
+    const blocked = state.interact && !this.shoulderArmed
+    if(this.needsNeutral)return {...state,...empty(),forward:0,strafe:0,run:false,fire:false,
+      interact:false,turn:0,look:0,crouch:false,aim:false,hint:blocked?releaseHint:'Relax your arms and center to resume.'}
+    const fire = this.fireArmed && state.fire && !this.stroke
+    const still = state.interact || !!this.stroke || this.leftPinch && !this.focus
+    const forward = still ? 0 : this.torsoMode ? command?.forward??0 : state.forward
+    const strafe = still || this.torsoMode ? 0 : state.strafe
+    const turn = this.activeHand && !still ? response(state.aimX,.115) : 0
+    const look = this.activeHand && !still ? response(state.aimY,.14) : 0
+    const hint = blocked ? releaseHint : state.interact ? 'Holding objective' : this.crouched ? 'Crouched' :
+      this.stroke==='swap' ? 'Hold pinch to swap' : this.stroke==='reload' ? 'Hold pinch to reload' :
+      this.focus ? 'Focus' : fire ? 'Tagging' : this.torsoMode && !this.activeHand ? command?.hint || 'Rest your shoulders.' :
+      this.activeHand ? state.hint : 'Raise right hand to aim.'
+    return {...state,...this.pending,forward,strafe,fire,turn,look,hint,interact:state.interact&&this.shoulderArmed,
+      run:this.torsoMode?!!command?.run:state.run,crouch:this.crouched,aim:this.focus}
+  }
+
+  steer(dt:number, state:MotionSample) {
+    if(!this.responding||this.needsNeutral||state.status!=='locked'||state.interact)return zero()
+    const bodyTurn = this.torsoMode ? this.torsoCommand?.turn??0 : 0
+    const precision = state.aim ? .43 : state.fire ? .54 : 1
+    const speed = 1-Math.exp(-Math.min(dt,.075)*25)
+    const turn = clamp(state.turn*precision + bodyTurn*.83)
+    const look = state.look*precision
+    this.lastYaw = turn ? this.lastYaw + (turn-this.lastYaw)*speed : 0
+    this.lastPitch = look ? this.lastPitch + (look-this.lastPitch)*speed : 0
+    return { yaw:this.lastYaw ? -2.23*this.lastYaw*dt : 0, pitch:this.lastPitch ? -1.42*this.lastPitch*dt : 0 }
+  }
+
+  apply(input:TacticalInput,send:boolean,now:number,player?:Player) {
+    const state = this.sample(now)
+    if(!this.responding||!input.focus||state.status!=='locked'){
+      this.pending = empty()
+      if(state.status!=='locked')disengage(input)
+      return input
+    }
+    input.forward = clamp(input.forward+state.forward)
+    input.strafe = clamp(input.strafe+state.strafe)
+    input.walk ||= state.forward!==0&&!state.run&&!this.torsoMode
+    input.interact ||= state.interact
+    input.crouch ||= state.crouch
+    input.fire ||= state.fire
+    input.aim ||= state.aim
+    input.jump ||= state.jump
+    input.reload ||= state.reload
+    if(state.swap&&!input.slot){
+      input.slot = player?.gun ? player.gun==='pulse'?1:2 : this.nextSlot
+      if(send)this.nextSlot = input.slot===1?2:1
+    }
+    if(send)this.pending = empty()
+    return input
+  }
+
+  hands(state:MotionSample):{
+    left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean
+  } {
+    if(!this.responding||state.status!=='locked')return atRest()
+    return {left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire}
+  }
+  snapshot(now:number){
+    const state = this.sample(now)
+    const calibrated = state.status==='locked'
+    const active = calibrated && this.responding && !this.needsNeutral
+    return {
+      calibrated,subjects:now-this.lastPing<285?this.lastSeenCount:0,
+      primaryIsCenter:this.tracker.primaryIsCenter,
+      tracking:calibrated?'tracking':this.hasTracked?'lost':'idle',
+      cameraMotionActive:!!(active && (state.forward||state.strafe||state.turn||state.look||state.jump||
+        state.crouch||this.torsoMode&&this.torsoCommand?.turn)),
+      cameraActionActive:!!(active && (state.fire||state.interact||state.swap||state.reload||state.aim)),
+    }
+  }
+}

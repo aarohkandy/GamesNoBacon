@@ -1,0 +1,17 @@
+{
+  "id": "28f6754ab57876a7",
+  "speaker": "Mara",
+  "text": "I know your name. I’m going to tell them your name.",
+  "phonemes": "aɪ nˈoʊ jʊɹ nˈeɪm. aɪm ɡˌoʊɪŋ tə tˈɛl ðˌɛm jʊɹ nˈeɪm.",
+  "speed": 0.951,
+  "seconds": 2.6082,
+  "elapsed": 4.36,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 22678,
+  "peak": -1.9,
+  "lufs": -21.7,
+  "wpm": 253.0,
+  "clipped": 0,
+  "flags": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "3fc4bfe81926cbad",
+  "speaker": "Teo",
+  "text": "Upper crew, hold. Middle, now. Lower, with me.",
+  "phonemes": "ˌʌpɚ kɹˈuː, hˈoʊld. mˈɪdəl, nˈaʊ. lˈoʊɚ, wɪð mˌiː.",
+  "speed": 1.024,
+  "seconds": 2.6955,
+  "elapsed": 6.781,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 23211,
+  "peak": -4.9,
+  "lufs": -22.3,
+  "wpm": 178.1,
+  "clipped": 0,
+  "flags": []
+}

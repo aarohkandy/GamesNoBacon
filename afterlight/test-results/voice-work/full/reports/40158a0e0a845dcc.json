@@ -1,0 +1,17 @@
+{
+  "id": "40158a0e0a845dcc",
+  "speaker": "Teo",
+  "text": "This is Teo Venn. On my count. One. Two.",
+  "phonemes": "ðɪs ɪz tˈeɪoʊ vˈɛn. ˌɔn maɪ kˈaʊnt. wˌʌn. tˈuː.",
+  "speed": 1.024,
+  "seconds": 2.9253,
+  "elapsed": 5.42,
+  "rss": 754.2,
+  "reused": false,
+  "bytes": 26745,
+  "peak": -5.1,
+  "lufs": -22.4,
+  "wpm": 184.6,
+  "clipped": 0,
+  "flags": []
+}

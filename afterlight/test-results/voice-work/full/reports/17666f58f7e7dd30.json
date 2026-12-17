@@ -1,0 +1,19 @@
+{
+  "id": "17666f58f7e7dd30",
+  "speaker": "Teo",
+  "text": "Do you know what she’d call you if she could hear that?",
+  "phonemes": "dˈuː juː nˈoʊ wʌt ʃiːd kˈɔːl juː ɪf ʃiː kʊd hˈɪɹ ðˈæt?",
+  "speed": 1.024,
+  "seconds": 2.4682,
+  "elapsed": 5.634,
+  "rss": 592.6,
+  "reused": false,
+  "bytes": 22150,
+  "peak": -6.8,
+  "lufs": -22.4,
+  "wpm": 291.7,
+  "clipped": 0,
+  "flags": [
+    "pace"
+  ]
+}

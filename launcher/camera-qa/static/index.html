@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parallax camera fixture probe</title>
+  <style>
+    body { margin: 0; background: #08131a; color: #ddf7ff; font: 16px system-ui; }
+    main { display: grid; place-items: center; min-height: 100vh; gap: 1rem; }
+    video { width: min(90vw, 960px); border: 1px solid #4cf0cc; }
+  </style>
+</head>
+<body>
+  <main>
+    <strong id="status">idle</strong>
+    <video id="camera" autoplay muted playsinline></video>
+  </main>
+  <script type="module" src="/probe.mjs"></script>
+</body>
+</html>
+

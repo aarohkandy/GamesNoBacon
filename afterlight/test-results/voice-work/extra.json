@@ -1,0 +1,92 @@
+{
+  "8282dea977e77ce7": {
+    "speaker": "Hospital porter",
+    "text": "The lift’s stuck between floors. I’ve got twelve beds up here. Can you get underneath us?",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": -1
+      }
+    ]
+  },
+  "fa18086f1d0abca6": {
+    "speaker": "Bridge warden",
+    "text": "Two boats tore loose. There’s a hole in the bridge and people are jumping.",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": -1
+      }
+    ]
+  },
+  "293b53186600232d": {
+    "speaker": "Aboard the Mercy",
+    "text": "The Mercy’s chained to the quay. There are a hundred and six of us down here.",
+    "uses": [
+      {
+        "scene": "ferry-landings",
+        "line": -1
+      }
+    ]
+  },
+  "595045d28518c038": {
+    "speaker": "Night clerk",
+    "text": "Every kitchen in Bellweather is on this line. Give me a name, Miss Venn.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": -1
+      }
+    ]
+  },
+  "808a28ed399b6894": {
+    "speaker": "Night clerk",
+    "text": "I kept the inquest disc. I always wondered why they only put one name on it.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": -1
+      }
+    ]
+  },
+  "3326bb79fcf876c0": {
+    "speaker": "Sil",
+    "text": "Mara, can you hear me? Two people on the jetty. I’ve got room for one.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": -1
+      }
+    ]
+  },
+  "14c7a0cba510d860": {
+    "speaker": "Nurse",
+    "text": "There’s a whole ward up there. If I can just get to them before the stairs go.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": -1
+      }
+    ]
+  },
+  "cbe73fa19f39624e": {
+    "speaker": "Gatekeeper",
+    "text": "I can feel the sea on the other side of this wheel. Who’s giving the orders tonight?",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": -1
+      }
+    ]
+  },
+  "dc0cb2f34b235e1d": {
+    "speaker": "Gatekeeper",
+    "text": "I know that voice. Last time it was your mother on the line. I was here then, too.",
+    "uses": [
+      {
+        "scene": "spire-entry",
+        "line": -1
+      }
+    ]
+  }
+}
