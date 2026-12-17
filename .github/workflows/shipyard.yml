@@ -1,0 +1,52 @@
+name: Render Parallax ships
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/shipyard.yml'
+      - 'launcher/shipyard/*.py'
+      - 'parallax/public/models/*.glb'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            parallax/public/models
+            launcher/shipyard
+      - name: Validate the two in-game meshes in a clean review folder
+        run: |
+          mkdir review
+          cp launcher/shipyard/{check_export,preview,validate}.py review/
+          cp parallax/public/models/{kestrel,tern}.glb review/
+          cd review
+          sha256sum *.glb
+          python3 validate.py --self-test kestrel.glb
+          python3 validate.py --tender tern.glb
+      - name: Fetch verified Blender 5.1.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 https://download.blender.org/release/Blender5.1/blender-5.1.2-linux-x64.tar.xz -o blender.tar.xz
+          echo 'aaccb355f50183979b698bcce7467103a76261b5fa59f4972295842662a285fb  blender.tar.xz' | sha256sum --check
+          tar -xf blender.tar.xz
+      - name: Import GLBs and render three CPU views
+        working-directory: review
+        run: |
+          blender="$RUNNER_TEMP/blender-5.1.2-linux-x64/blender"
+          "$blender" -b -t 2 --factory-startup --python-exit-code 1 -P check_export.py -- --preview
+          "$blender" -b -t 2 --factory-startup --python-exit-code 1 -P check_export.py -- --preview --tender
+          sha256sum kestrel.jpg stern.jpg tern.jpg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parallax-shipyard
+          path: review/*.jpg
+          retention-days: 1
+          if-no-files-found: error
