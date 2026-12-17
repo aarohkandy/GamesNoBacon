@@ -62,20 +62,20 @@ function contacts(root: T.SkinnedMesh) {
 // lower lip follow the jaw while both corners stay attached to the cheeks.
 // Height, half width, forward plane, jaw influence, local relief.
 const profile: [number, number, number, number, number[]?][] = [
-  [1497,17,94,1],[1503,35,101,1],[1516,54,104,.98],[1529,65,101,.96],
-  [1536,69,101,.94,[4,4,3,1.6,-1]],[1540,71,101,.92,[5,5,4,2,-1]],
-  [1541.5,72,101,.87,[3,3,2.5,1,-1]],[1543,72.5,101,.09,[3,3,2.5,1,-1]],
-  [1546.5,74,101,.03,[5,6,4,2,-1]],[1556,76,102,0,[.4,2,.2,-.5]],
-  [1563,78,102,0,[6,3,2,1]],[1567,79,102,0,[13,8,4,4]],
-  [1574,80,102,0,[23,20,12,7,1]],[1582,81,103,0,[21,16,8,3]],
-  [1595,82,105,0,[13,10,4]],[1606,82,106,0,[11,8,3]],
-  [1617,82,106,0,[7,5,2]],[1631,82,110,0,[4,3,1]],[1645,82,111,0],[1686,80,105,0],
+  [1497,21,93,1],[1503,36,99,1],[1516,54,103,.98],[1529,64,100,.96],
+  [1536,68,101,.94,[4,5,3,1.6,-1]],[1540,70,101,.92,[7,7,5,2,-1]],
+  [1541.5,71,101,.87,[4,4,2.5,1,-1]],[1543,71.5,101,.09,[4,4,2.5,1,-1]],
+  [1546.5,73,101,.03,[7,8,6,3,-1]],[1556,75,102,0,[2,4,1,-.5]],
+  [1563,77,102,0,[7,4,2,1]],[1567,78,102,0,[15,8,5,4]],
+  [1574,80,102,0,[25,22,12,8,1]],[1582,81,103,0,[24,16,7,2]],
+  [1595,82,105,0,[14,10,4,0,-1,-1]],[1606,82,106,0,[10,8,3,-1,-3,-2]],
+  [1617,82,106,0,[6,4,1,-1,-3,-2]],[1631,82,110,0,[4,3,2,2,2]],[1645,82,111,0],[1686,80,105,0],
 ]
 function pilotFace(suit: Outfit, head: number, face: number, lip: number) {
   const jaw = suit.pivot([0,1.58,.005],head)
   suit.joint = head
-  const skinTone = new T.Color(face), rose = new T.Color(0xc5614d), shadow = new T.Color(0x572922)
-  const upper = new T.Color(lip), lower = new T.Color(0xc77a65)
+  const skinTone = new T.Color(face), rose = new T.Color(0xc25944), shadow = new T.Color(0x3f1919)
+  const upper = new T.Color(lip), lower = new T.Color(0xd97c69)
   const span = [0,.08,.16,.242,.34,.47,.64,.84,1]
   suit.portrait(profile.map(([y,width,front,hinge,relief = []]) =>
     Array.from({ length: 20 }, (_, i) => {
@@ -83,24 +83,48 @@ function pilotFace(suit: Outfit, head: number, face: number, lip: number) {
       const u = rear ? Math.cos((j-8)*Math.PI/4) : span[j]
       const x = (i > 10 ? -1 : 1) * width * u
       const side = 10 + 62 * Math.exp(-(y-1497)/25)
-      const cheek = Math.exp(-(((y-1586)/21)**2 + ((u-.61)/.25)**2))
+      const cheek = Math.exp(-(((y-1584)/20)**2 + ((u-.61)/.25)**2))
+      const orbit = Math.exp(-(((y-1617)/13)**2 + ((u-.415)/.24)**2))
+      const nose = Math.exp(-(((y-1576)/13)**2 + (u/.15)**2))
       const z = rear ? side - 95 * Math.min(1,width/82) * Math.sin((j-8)*Math.PI/4)
         : side + (front-side) * Math.sqrt(1-u*u) + 5*cheek + (relief[j] ?? 0)
       let height = y + (rear ? 1 : u**3) * 12 * Math.max(0,1-((y-1540)/43)**2)
-      const tint = skinTone.clone().lerp(rose,rear ? 0 : .32*cheek)
+      const tint = skinTone.clone().lerp(rose,rear ? 0 : .5*cheek+.24*nose)
+      tint.lerp(shadow,.48*orbit)
       if (j <= 4 && y >= 1536 && y <= 1547) {
-        height += (1542-y)*[0,.02,.08,.28,.71][j] + [0,.67,.8,.26,-.44][j]
+        height += (1542-y)*[0,-.15,.08,.28,.71][j] + [0,1.1,.8,.46,.74][j] + x*.024
         const pigment = y === 1541.5 || y === 1543 ? shadow : y < 1542 ? lower : upper
         tint.lerp(pigment,[1,1,.97,.88,.39][j])
       }
       if (y === 1567 && j <= 3) tint.lerp(shadow,[.1,.52,.93,.27][j])
       // Warm quay bounce on the lit cheek with softer sockets under the cap.
-      const fill = 1.24 + .24*x/width + .19*cheek - .34*Math.exp(-(((y-1621)/11)**2))
-      const shade = .53 + .47*T.MathUtils.smoothstep(y,1497,1528)
+      const fill = 1.41 + .25*x/width + .29*cheek + .33*nose - .33*orbit
+      const shade = (.46 + .54*T.MathUtils.smoothstep(y,1497,1521))*(1-.47*T.MathUtils.smoothstep(y,1644,1684))
+      if (!rear && y === 1529) tint.multiplyScalar(.68+.32*u)
+      if (!rear && y === 1563) tint.multiplyScalar(.62+.38*T.MathUtils.smoothstep(u,0,.31))
       const weight = hinge * (rear ? .05 : 1-T.MathUtils.smoothstep(u,.16,.92))
       return { point: new T.Vector3(x,height,z).multiplyScalar(.001), tint: tint.multiplyScalar(fill*shade), weight }
     })), jaw)
   return jaw
+}
+
+// Sweep the fringe over the temples with a break above her right brow.
+function fringe(suit: Outfit, hair: number) {
+  const shape = new T.BufferGeometry(), points: number[] = [], indices: number[] = []
+  for (const [x,y] of [[-85,1583],[-77,1607],[-70,1642],[-60,1651],[-51,1657],[-55,1641],
+    [-40,1654],[-17,1662],[9,1678],[17,1679],[32,1666],[47,1660],[62,1656],[73,1638],[80,1609],[85,1594]]) {
+    const i = points.length / 3
+    for (const p of [0,.43,1]) {
+      const u = x+(1-Math.abs(x)/85)*p*11
+      const z = 9+(104+6*Math.sin(p*Math.PI)-6*p)*Math.sqrt(1-(u/86)**2)
+      points.push(u*.001,(y+(1699-y)*p)*.001,z*.001)
+    }
+    if (i) for (const a of [i-3,i-2]) indices.push(a,a+3,a+1,a+1,a+3,a+4)
+  }
+  shape.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  shape.setIndex(indices)
+  shape.computeVertexNormals()
+  suit.append(shape,hair)
 }
 
 function crewModel(role: Role, swatch: number) {
@@ -221,7 +245,8 @@ function crewModel(role: Role, swatch: number) {
       [.81,.047,.055,-.024],[.897,.055,.066,-.024],[.98,.066,.075,-.024],
       [1.031,.069,.078,-.025],[1.06,.064,.068,-.019],[1.094,.071,.077,-.017],
       [1.152,.067,.077,-.01],[1.229,.072,.083,-.005],[1.307,.081,.087,0,0,0,-.006*s],
-      [1.345,.08,.083,0,-.008*s,0,-.017*s],[1.383,.065,.065,0,-.026*s,0,-.024*s],
+      [1.344,.079,.083,0,-.008*s,0,-.017*s],[1.368,.075,.076,0,-.016*s,0,-.018*s],
+      [1.387,.062,.065,0,-.028*s,0,-.019*s],
       [1.404,.037,.049,0,-.052*s,0,-.016*s],
     ],cloth,8,false,{joint:elbow,weight:y=>1-T.MathUtils.smoothstep(y,.99,1.131)})
     else suit.loft(x, 0, [
@@ -240,7 +265,7 @@ function crewModel(role: Role, swatch: number) {
     ],labor ? dark : cloth,8,true)
     suit.loft(x,-.024, [[.791,.045,.05],[.834,.056,.061],[.855,.057,.061]],belt,8,true)
     suit.loft(x,-.02, [[.705,.037,.048],[.745,.044,.06],[.801,.038,.044]],rubber,7,true)
-    if (pilot) suit.loft(x-s*.012,-.02,[[.672,.018,.028],[.698,.023,.046],[.738,.033,.047]],ink,6)
+    if (pilot && s < 0) suit.loft(x-s*.012,-.02,[[.672,.018,.028],[.698,.023,.046],[.738,.033,.047]],ink,6)
     else for(let i=0;i<4;i++) {
       const z=.016-i*.023
       suit.tube([x,.731,z],[x-s*(.023-.006*i),.668+.011*Math.abs(i-1),z+.006],.014,.012,ink,4)
@@ -264,10 +289,11 @@ function crewModel(role: Role, swatch: number) {
     if (!pilot && !labor) suit.oval([s*.082,1.589,.002],[.012,.026,.016],face)
     if (pilot) {
       const brow = new T.BufferGeometry(), points: number[] = [], indices: number[] = []
-      for (const [x,y,z,h] of [[.012,1.638,.112,.002],[.021,1.639,.11,.0035],
-        [.038,1.642,.102,.003],[.049,1.64,.094,.002],[.059,1.635,.083,.0004]]) {
+      for (const [x,y,z,h] of [[.012,1.64,.114,.0011],[.021,1.64,.111,.003],
+        [.038,1.641,.103,.0026],[.049,1.639,.094,.002],[.059,1.634,.083,.0004]]) {
         const i = points.length / 3
-        points.push(x*s,y-h,z,x*s,y+h,z)
+        const lift = (s > 0 ? .002 : -.001) * Math.sin(x*53)
+        points.push(x*s,y-h+lift,z,x*s,y+h+lift,z)
         if (i) indices.push(i-2,i,i-1,i,i+1,i-1)
       }
       brow.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -286,8 +312,11 @@ function crewModel(role: Role, swatch: number) {
   suit.loft(0,-.062, [[1.528,.05,.039],[1.579,.079,.047],[1.679,.089,.055]],hair,pilot ? 8 : 10)
   if (!pilot && !labor) for(const s of side) suit.loft(s*.075,.003, [[1.595,.009,.022],[1.64,.014,.051],[1.69,.013,.056]],hair,7)
   if (pilot || archive || swatch % 3 === 2) {
-    suit.oval([-.029,1.682,.075],[.059,.025,.036],hair,[.13,.43,.24])
-    suit.oval([.052,1.678,.065],[.041,.021,.029],hair,[0,.5,-.39])
+    if (pilot) fringe(suit,hair)
+    else {
+      suit.oval([-.029,1.682,.075],[.059,.025,.036],hair,[.13,.43,.24])
+      suit.oval([.052,1.678,.065],[.041,.021,.029],hair,[0,.5,-.39])
+    }
     suit.oval([-.019,1.617,-.116],[.067,.077,.07],hair)
     if (pilot) suit.loft(-.02,-.138, [[1.434,.032,.024,-.058],[1.522,.04,.049,-.035],[1.616,.045,.046]],hair,8)
   }
@@ -299,8 +328,9 @@ function crewModel(role: Role, swatch: number) {
       suit.tube([s*.099,1.634,0],[s*.089,1.715,0],.009,.008,ink,6)
     }
     if (pilot) {
-      suit.loft(0,0, [[1.681,.096,.117],[1.702,.099,.122],[1.744,.083,.11],[1.769,.032,.047]],dark,12)
-      suit.box([0,1.709,.12],[.036,.019,.008],brass)
+      suit.loft(0,0, [[1.675,.096,.121,0,0,.004,-.006],[1.703,.102,.122,0,-.004,0,-.004],
+        [1.743,.087,.101,-.009,-.01],[1.762,.039,.053,-.024,-.019]],dark,12)
+      suit.box([-.006,1.705,.12],[.034,.015,.007],brass,[0,0,-.07])
       suit.tube([.113,1.595,.011],[.097,1.552,.117],.005,.004,rubber,6)
       suit.tube([.097,1.552,.117],[.048,1.551,.131],.004,.004,rubber,6)
       suit.oval([.05,1.551,.132],[.021,.009,.01],ink)
@@ -325,13 +355,16 @@ function crewModel(role: Role, swatch: number) {
     suit.oval([0,1.675,.096],[.093,.007,.067],dark,[.08,0,0])
   }
 
-  const eyes = suit.pivot([0,1.615,.102],head)
+  const eyes = suit.pivot([0,1.615,.102],head), gaze = pilot ? suit.pivot([0,1.615,.102],eyes) : eyes
   for (const s of side) {
     const x = s * .034, yaw = s * .395
-    suit.append(eye,hair,[x,1.617,.102],[.0175,.0066,1],[0,yaw,-s*.03])
-    suit.append(eye,0xe2d3bd,[x,1.615,.1027],[.015,.005,1],[0,yaw,-s*.03])
-    suit.append(eye,ink,[x,1.616,.1036],[.0062,.0056,1],[0,yaw,0])
-    suit.append(eye,stone,[x-.001,1.618,.1047],[.0014,.0014,1],[0,yaw,0])
+    suit.joint = eyes
+    suit.append(eye,hair,[x,pilot ? 1.616 : 1.617,.102],pilot ? [.0186,.0075,1] : [.0175,.0066,1],[0,yaw,s*(pilot ? .067 : -.03)])
+    suit.append(eye,pilot ? 0xf2dfc8 : 0xe2d3bd,[x,1.615,.1027],pilot ? [.0164,.0057,1] : [.015,.005,1],[0,yaw,s*(pilot ? .064 : -.03)])
+    suit.joint = gaze
+    if (pilot) suit.append(eye,0x4c3228,[x,1.615,.104],[.007,.0061,1],[0,yaw,0])
+    suit.append(eye,ink,[x,1.616,pilot ? .105 : .1036],pilot ? [.0048,.0048,1] : [.0062,.0056,1],[0,yaw,0])
+    suit.append(eye,pilot ? pearl : stone,[x-.001,1.618,pilot ? .106 : .1047],[.0014,.0014,1],[0,yaw,0])
   }
   const mouth = pilot ? jaw : suit.pivot([0,1.542,.102],head)
   if (!pilot) {
@@ -339,7 +372,7 @@ function crewModel(role: Role, swatch: number) {
     suit.append(eye,lip,[0,1.54,.103],[.02,.0037,1])
     suit.append(eye,0x542d2c,[0,1.544,.104],[.018,.0015,1])
   }
-  return { model: suit.finish(), arms, legs, chest, head, eyes, mouth, brows }
+  return { model: suit.finish(), arms, legs, chest, head, eyes, gaze, mouth, brows }
 }
 
 const crew = new Map<string, ReturnType<typeof crewModel>>()
@@ -374,7 +407,7 @@ export function makePerson(role: Role, seed: number) {
     character = crewModel(role, swatch)
     crew.set(key, character)
   }
-  const { model, arms, legs, chest, head, eyes, mouth, brows } = character
+  const { model, arms, legs, chest, head, eyes, gaze, mouth, brows } = character
   const { mesh: root, bones } = rig(model)
   if (role === 'pilot') {
     bones[mouth].name = 'Jaw'
@@ -418,13 +451,15 @@ export function makePerson(role: Role, seed: number) {
     if (role === 'pilot') {
       bones[mouth].rotation.x = .086 * (speech?.jaw ?? 0)
       bones[brows].position.y = .148 + .003 * (speech?.thought ?? 0) + .002 * (speech?.ask ?? 0)
+      const recall = speech?.thought ?? 0
+      bones[gaze].position.set(-.0022*recall,-.0013*recall,0)
     } else bones[mouth].scale.y = speech ? 1 + speech.jaw : talking ? 1 + .9 * Math.sin(t * 11.4) ** 2 * Math.max(0, nod + .4) : 1
     if (speech) {
       const { thought, ask } = speech
       bones[chest].rotation.set(.04 + .01*breath, -.13 + .018*breath, .024)
       bones[head].rotation.set(-.048 + .065*thought - .02*ask + .011*nod,
         .126 - .047*thought + .009*breath, -.055 - .025*ask + .013*breath)
-      bones[eyes].scale.y *= .94 - .21*thought + .045*ask
+      bones[eyes].scale.y *= (role === 'pilot' ? .85 : .94) - .19*thought + .045*ask
     }
     for (let i = 0; i < 2; i++) {
       const s = side[i]
@@ -447,10 +482,10 @@ export function makePerson(role: Role, seed: number) {
       contact(i, x, z, lift)
       const greeting = talking && i === 1
       if (speech) {
-        const reach = i === 1
-        bones[shoulder].rotation.set(reach ? -.17-.047*speech.thought : .021,
-          reach ? -.32 : .11, s*(reach ? .075 : .068) + .011*breath)
-        bones[elbow].rotation.x = reach ? -1.02 - .07*breath - .24*speech.thought : -.37 + .04*breath
+        const reach = i === 1, touch = role === 'pilot' ? speech.thought ** .25 : 0
+        bones[shoulder].rotation.set(reach ? -.17-.73*touch : .021,
+          reach ? -.32-.83*touch : .11, s*(reach ? .075-.225*touch : .068) + .011*breath)
+        bones[elbow].rotation.x = reach ? -1.02 - .055*breath*(1-touch) - .855*touch : -.37 + .04*breath
         continue
       }
       bones[shoulder].rotation.set(

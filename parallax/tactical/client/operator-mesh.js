@@ -5,16 +5,16 @@ import * as THREE from 'three'
 export const FABRIC = 0, PLATE = 1, RUBBER = 2, ALLOY = 3, GLASS = 4, GOLD = 5, CYAN = 6, WEB = 7
 const width = 256, height = 256
 const types = [
-  [0.91, 0.015], [0.45, 0.29], [0.77, 0.03], [0.38, 0.66],
-  [0.23, 0.32], [0.35, 0.1], [0.35, 0.1], [0.87, 0.025],
+  [0.93, 0], [0.62, 0.09], [0.81, 0], [0.42, 0.62],
+  [0.26, 0.27], [0.75, 0], [0.75, 0], [0.88, 0],
 ]
 
 function atlas() {
   const base = new Uint8Array(width * height * 4)
   const pbr = new Uint8Array(base.length)
   const light = new Uint8Array(8 * 4)
-  light.set([255, 125, 17, 255], GOLD * 4)
-  light.set([18, 213, 255, 255], CYAN * 4)
+  light.set([244, 147, 48, 255], GOLD * 4)
+  light.set([53, 164, 221, 255], CYAN * 4)
   let seed = 974151
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -48,8 +48,11 @@ function atlas() {
         finish += .1 * scuff - .2 * wear
         bump -= .25 * wear
       } else if (surface === WEB) {
-        value = 0.79 + 0.12 * Math.sin(v * 2.45) + 0.12 * grit
-        bump += 0.21 * Math.sin(v * 2.45)
+        // Bound selvedge and intermittent thread catch light at the seam.
+        const hem = Math.min(v - 4, 59 - v)
+        const thread = hem === 4 && u % 6 < 4 ? .24 : 0
+        value = .87 + .095 * Math.sin(v * 2.45) + .09 * grit + thread - .29 * Math.exp(-.32 * hem * hem)
+        bump += .18 * Math.sin(v * 2.45) + thread
       } else if (surface === GLASS) {
         const horizon = 0.46 + 0.058 * Math.cos(u * 0.1)
         value = 0.18 + (v / 64 > horizon ? 0.45 : 0) + 0.33 * Math.exp(-(((v / 64 - horizon) * 7) ** 2))
@@ -75,7 +78,7 @@ function atlas() {
   return new THREE.MeshStandardMaterial({
     name: 'Operator / ceramic, ripstop, optical glass', vertexColors: true, roughness: 1, metalness: 1,
     map: texture(base), roughnessMap: finish, metalnessMap: finish, bumpMap: finish, bumpScale: 0.00048,
-    emissive: 0xffffff, emissiveMap: emission, emissiveIntensity: 0.88,
+    emissive: 0xffffff, emissiveMap: emission, emissiveIntensity: .14,
   })
 }
 
@@ -87,7 +90,7 @@ uniform.onBeforeCompile = shader => {
     float shellEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
     float skyWrap = clamp(0.64 + 0.42 * normal.y - 0.16 * normal.x, 0.0, 1.0);
     outgoingLight += diffuseColor.rgb * vec3(.12, .15, .19) * (.21 + .95 * skyWrap);
-    outgoingLight += vec3(.055, .099, .15) * shellEdge * shellEdge * skyWrap * (1.25 - roughnessFactor);
+    outgoingLight += vec3(.042, .055, .064) * shellEdge * shellEdge * skyWrap * (1.25 - roughnessFactor);
     #include <opaque_fragment>
   `)
 }

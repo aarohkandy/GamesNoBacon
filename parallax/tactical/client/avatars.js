@@ -143,7 +143,7 @@ export function createAthlete(team, createTagger, id = 0) {
 
   function update(state, dt) {
     // The renderer reuses a slot across LAN reconnects and bot substitutions.
-    const wrist = state.bot === false;
+    const wrist = state.wrist === true;
     if ((state.id != null && state.id !== kit.seed) || wrist !== kit.wrist) {
       kit = profile(team, rig, state.id ?? kit.seed, wrist);
       body.geometry = kit.geometry;

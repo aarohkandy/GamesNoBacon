@@ -208,7 +208,7 @@ export function metroMaterials(low) {
   glass.userData.reflectFixtures = true
   setGlassShader(glass,rand)
   const clock={value:0}
-  const displays=luminous(atlas,1.18)
+  const displays=luminous(atlas,.72)
   displays.onBeforeCompile=shader=>{
     shader.uniforms.metroTime=clock
     shader.fragmentShader='uniform float metroTime;\n'+shader.fragmentShader
@@ -226,7 +226,7 @@ export function metroMaterials(low) {
   }
   const glow=new T.DataTexture(flare,64,64)
   glow.needsUpdate=true;glow.magFilter=T.LinearFilter
-  const haze=new T.MeshBasicMaterial({vertexColors:true,map:glow,transparent:true,opacity:.36,
+  const haze=new T.MeshBasicMaterial({vertexColors:true,map:glow,transparent:true,opacity:.21,
     depthWrite:false,blending:T.AdditiveBlending})
   const [sheet,grain]=brushedSheet(low?128:256,rand)
   const grille=standard(.43,.39,.003)
@@ -234,9 +234,9 @@ export function metroMaterials(low) {
   grille.roughnessMap=grain
   if(!low)grille.bumpMap=grain
   return {loc,clock,materials:{
-    shell:standard(.46,.2,.012), steel:standard(.38,.31,.006),trim:standard(.31,.44,.002),
+    shell:standard(.71,.09,.012), steel:standard(.55,.25,.006),trim:standard(.31,.44,.002),
     concrete:standard(.74,.08,.022),grille,
-    glass,haze,screen:displays,sign:luminous(atlas,1.16),led:luminous(null,1.74),
+    glass,haze,screen:displays,sign:luminous(atlas,.72),led:luminous(null,1.06),
   }}
 }
 

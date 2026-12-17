@@ -5,12 +5,12 @@ import { createAvatar } from '../client/models.js'
 import { createGauntlet } from '../client/gloves.js'
 import { buildGlove } from '../../src/gloveModel.ts'
 
-test('a player joining a bot slot carries the selected wrist coil and fires from the right index',()=>{
+test('in tracked mode, a player joining a bot slot carries the selected wrist coil and fires from the right index',()=>{
   const actor=createAvatar('a',1)
   const mount=actor.group.getObjectByName('Tagger mount')
   const hand=actor.group.getObjectByName('Glove.R')
   const point=()=>hand.worldToLocal(actor.muzzle.getWorldPosition(new T.Vector3()))
-  const tick=(bot,gun,extra={})=>actor.update({id:bot?1:11,bot,gun,alive:true,fireAge:.02,...extra},1/60)
+  const tick=(bot,gun,extra={})=>actor.update({id:bot?1:11,bot,wrist:!bot,gun,alive:true,fireAge:.02,...extra},1/60)
   tick(true,'vector')
   const gun=actor.muzzle.parent
   for(const id of ['vector','prism','gust','pulse']){

@@ -15,7 +15,8 @@ import { dockTern } from './tern.js'
 import { launchKestrel } from './kestrel.js'
 import { buildDeck } from './orbital-deck.js'
 import { gloveLighting, imageLight, reactiveLight } from './lighting.js'
-import { createAvatar, createViewModel } from './models.js'
+import { createAvatar } from './models.js'
+import { createFieldView } from './field-view.js'
 import { createEffects } from './effects.js'
 
 const { damp, lerp } = THREE.MathUtils
@@ -41,10 +42,10 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const camera = new THREE.PerspectiveCamera(72, 1, .055, 1100)
   camera.rotation.order = 'YXZ'
   scene.background = new THREE.Color(city ? 0x40516c : 0x12253b)
-  scene.fog = new THREE.FogExp2(city ? 0x40516c : 0x294560, city ? .0107 : .0084)
+  scene.fog = new THREE.FogExp2(city ? 0x626965 : 0x394555, city ? .0107 : .0084)
   scene.environment = imageLight(renderer, city)
   scene.environmentIntensity = city ? .63 : .69
-  const key = new THREE.DirectionalLight(city ? 0xcaddff : 0xffdbb2, city ? 1.96 : 3.45)
+  const key = new THREE.DirectionalLight(city ? 0xf0eee6 : 0xffe6c8, city ? 2.63 : 3.77)
   if (city) key.position.set(-47, 78, 33)
   else key.position.set(-64,45,-78)
   key.castShadow = true
@@ -53,8 +54,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   key.shadow.bias = -.00016
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
-  const hemi=new THREE.HemisphereLight(city ? 0xc5d6fc : 0xc7e8ff, city ? 0x72574e : 0x856953, city ? .84 : .91)
-  const rim=new THREE.DirectionalLight(city ? 0x84caff : 0x79c6ff,city?.36:.59)
+  const hemi=new THREE.HemisphereLight(city ? 0xd9e2e6 : 0xd6e0eb, city ? 0x887b70 : 0x837566, city ? 1.01 : .86)
+  const rim=new THREE.DirectionalLight(city ? 0xbac7d1 : 0xadc6de,city?.14:.32)
   rim.position.set(36,17,38)
   scene.add(key, key.target, hemi, rim)
   const shelter=createShelter(mapId)
@@ -81,9 +82,9 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const shadeGloves = gloveLighting(overlay, city, key)
   const hands = new THREE.PerspectiveCamera(68, 1, .01, 5)
   overlay.add(hands)
-  const rig = createViewModel(hands)
+  const rig = createFieldView(hands)
   shelter.shade(rig.group, camera)
-  let handGear = 'pulse'
+  let handGear = 'pulse', trackedHands = false
   const wrist = new THREE.Vector3()
   const lightAt = position => shelter.exposure(wrist.copy(position).applyMatrix4(camera.matrixWorld))
   const squad = new THREE.Group()
@@ -160,7 +161,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       ...view, motion, speed, lightAt, fireAge: age, reloadTime: GEAR[view.gun].reload,
       time: state.time, swayX: look.x, swayY: look.y
     }, dt)
-    if (handGear !== view.gun) {
+    if (handGear !== view.gun || trackedHands !== (motion != null)) {
+      trackedHands = motion != null
       shelter.shade(rig.group, camera)
       handGear = view.gun
     }
@@ -186,12 +188,15 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       const speed = Math.hypot(p.vx, p.vz)
       group.position.set(p.x, p.y, p.z)
       group.rotation.y = p.yaw
+      // The server sends gear and poses only. Match local presentation
+      // without transmitting anyone's camera choice to other players.
+      const wrist = trackedHands && p.bot === false
       avatar.update({
-        ...p, speed, exposure: shelter.exposure(body.center), fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        ...p, wrist, speed, exposure: shelter.exposure(body.center), fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)
-      const loadout = p.bot === false ? p.gun + '/wrist' : p.gun
+      const loadout = wrist ? p.gun + '/wrist' : p.gun
       if (equipped[i] !== loadout) {
         shelter.shade(group, null, true)
         equipped[i] = loadout

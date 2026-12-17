@@ -3,16 +3,16 @@ import { ALLOY, CYAN, FABRIC, GLASS, GOLD, PLATE, RUBBER, WEB, tailor } from './
 
 const kits = {
   a: {
-    cloth: 0x8b6550, pants: 0x514a47, panel: 0x6f5747, shell: 0x947a5e, edge: 0xbaa689,
-    harness: 0x392f2b, visor: 0xc48643, marking: 0xf37920, signal: 0xffab42, lamp: GOLD,
+    cloth: 0x867156, pants: 0x534d42, panel: 0x635747, shell: 0x635947, edge: 0x92836d,
+    harness: 0x37332d, visor: 0x765937, marking: 0xc97232, signal: 0xefbb69, lamp: GOLD,
   },
   b: {
-    cloth: 0x476b80, pants: 0x34465a, panel: 0x3d6379, shell: 0x7795a1, edge: 0x92afc1,
-    harness: 0x263745, visor: 0x3497b8, marking: 0x21bdcd, signal: 0x72e4f2, lamp: CYAN,
+    cloth: 0x43576b, pants: 0x323c46, panel: 0x364553, shell: 0x47535c, edge: 0x748187,
+    harness: 0x232b32, visor: 0x364d5b, marking: 0x3285a4, signal: 0x8bc7d6, lamp: CYAN,
   },
 }
 const ink = 0x11171d, gasket = 0x1c242b, graphite = 0x303942, alloy = 0x727c81
-const stitch = 0xbcc1bb, glass = 0x101e2a, sides = [-1, 1]
+const stitch = 0x888578, glass = 0x101e2a, sides = [-1, 1]
 
 function jacket({ loft, box }, k, pelvis, spine, variant) {
   loft(pelvis, k.pants, [
@@ -100,8 +100,9 @@ function jacket({ loft, box }, k, pelvis, spine, variant) {
     loft(spine,k.panel,[[.496,.241,.219,0,-.008,.5],[.558,.214,.223,0,-.018,1,.012]],14)
   }
   for (const s of sides) {
-    box(spine, k.marking, s * .072, .437, -.194, .108, .041, .012, -.14, -s * .14, s * .25)
-    box(spine, k.signal, s * .072, .443, -.201, .077, .009, .005, -.14, -s * .14, s * .25)
+    // One identification tab on the lead strap, webbing on its mate.
+    box(spine, k.harness, s * .072, .437, -.194, .108, .036, .012, -.14, -s * .14)
+    box(spine, s < 0 ? k.marking : k.panel, s * .072, .437, -.201, .083, .021, .005, -.14, -s * .14)
   }
 }
 
@@ -117,8 +118,8 @@ function powerPack({ loft, box, seam }, k, spine, variant) {
   ], 8, 0.59)
   for (const s of sides) {
     box(spine, graphite, s * 0.099, 0.306, 0.24, 0.024, 0.134, 0.022, 0, 0, -s * 0.069)
-    box(spine, k.marking, s * .044, .383, .252, .091, .034, .011, 0, 0, s * .33)
-    box(spine, k.signal, s * .044, .383, .259, .069, .01, .006, 0, 0, s * .33)
+    box(spine, k.harness, s * .044, .383, .252, .088, .039, .011)
+    box(spine, k.marking, s * .044, .383, .259, .077, .024, .006)
     seam(spine, ink, [s * 0.155, 0.262, 0.172], [s * 0.149, 0.426, 0.154], 0.011)
   }
   if (variant === 1) {
@@ -139,7 +140,7 @@ function powerPack({ loft, box, seam }, k, spine, variant) {
     for (const s of sides) {
       loft(spine, k.edge, [[.219,.047,.047,s*.154,.179],[.236,.074,.074,s*.154,.179],
         [.432,.074,.074,s*.154,.179],[.454,.045,.045,s*.154,.179]], 8)
-      box(spine, k.marking, s * .154, .325, .218, .054, .098, .014)
+      box(spine, k.harness, s * .154, .325, .218, .054, .098, .014)
     }
   } else if (variant === 2) {
     box(spine, k.panel, .115, .418, .167, .079, .12, .111)
@@ -232,8 +233,8 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
       [-.055,.031,.111,s*.082],[-.038,.016,.075,s*.08],
     ], 8,.6)
   }
-  box(upper,k.marking,s*.098,-.089,0,.009,.047,.073)
-  box(upper,k.signal,s*.103,-.089,0,.003,.011,.052)
+  box(upper,k.panel,s*.098,-.089,0,.009,.047,.073)
+  box(upper,k.harness,s*.103,-.089,0,.003,.014,.052)
   oval(lower, gasket, [0, -0.006, 0], [0.073, 0.079, 0.075])
   loft(lower, k.cloth, [
     [-0.287, 0.101, 0.112], [-0.181, 0.128, 0.14], [-0.122, 0.149, 0.155],
@@ -298,16 +299,16 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
 export function buildKit(team, rig, variant = 0, wrist = false) {
   const k = { ...kits[team], skin: variant === 0 ? 0x96583e : 0xd69473 }
   if (variant === 0) {
-    k.cloth = team === 'a' ? 0x5c5050 : 0x394d68
-    k.pants = team === 'a' ? 0x7c6c58 : 0x556572
+    k.cloth = team === 'a' ? 0x726355 : 0x394e62
+    k.pants = team === 'a' ? 0x786b53 : 0x505b65
   } else if (variant === 2) {
-    k.cloth = team === 'a' ? 0xac4b25 : 0x207f8d
-    k.pants = 0x323c48
+    k.cloth = team === 'a' ? 0x916749 : 0x405f70
+    k.pants = team === 'a' ? 0x49463a : 0x303940
   }
   const mesh = tailor(new Map([
-    [k.skin, RUBBER], [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, PLATE], [k.shell, PLATE], [k.edge, ALLOY],
+    [k.skin, RUBBER], [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, WEB], [k.shell, PLATE], [k.edge, ALLOY],
     [k.harness, WEB], [gasket, RUBBER], [ink, RUBBER], [graphite, PLATE], [alloy, ALLOY],
-    [k.signal, k.lamp], [k.visor, GLASS], [glass, GLASS], [k.marking, PLATE],
+    [k.signal, k.lamp], [k.visor, GLASS], [glass, GLASS], [k.marking, WEB],
   ]))
   jacket(mesh, k, rig.root, rig.torso, variant)
   powerPack(mesh, k, rig.pack, variant)

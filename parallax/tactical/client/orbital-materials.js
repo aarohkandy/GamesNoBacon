@@ -313,12 +313,12 @@ export function shipMaterials(low){
   const atlas=graphics(low)
   const maps=hullFinish(low?256:512,true)
   const stock={vertexColors:true,...maps,metalnessMap:maps.roughnessMap}
-  const hull=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.69,.69),metalness:.81,roughness:.92})
+  const hull=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.69,.69),metalness:.48,roughness:.96})
   const trim=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.37,.37),metalness:.91,roughness:.72})
   const glass=new THREE.MeshStandardMaterial({map:atlas.map,vertexColors:true,metalness:.37,roughness:.16,
-    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.92})
+    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.58})
   const marking=new THREE.MeshStandardMaterial({map:atlas.map,vertexColors:true,roughness:.61,metalness:.15,
-    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.19,alphaTest:.43})
+    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.105,alphaTest:.43})
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
   const crystal=new THREE.MeshStandardMaterial({color:0x82bdcc,opacity:.18,transparent:true,metalness:.6,
     roughness:.09,depthWrite:false,side:THREE.DoubleSide})
