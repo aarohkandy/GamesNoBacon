@@ -32,11 +32,11 @@ function sleeves(form,look) {
   const {coat,seam,fitter} = look;
   for (const arm of rig.arm) {
     const {shoulder,elbow,side:s} = arm;
-    const n = low ? 8 : 11;
+    const n = low ? 10 : 15;
     const z = s<0?.028:-.01;
     // Horizontal sections let the crown of the sleeve follow the sloping
     // shoulder. The sleeve gathers diagonally on the inside of the elbow.
-    profile(shoulder,coat,[
+    const cut=[
       [1.068,.043,.049,s*.246,z,.59],
       [1.092,.061,.064,s*.247,z,.81,.003],
       [1.123,.068,.068,s*.246,z,.93,.003],
@@ -50,7 +50,18 @@ function sleeves(form,look) {
       [1.406,.061,.072,s*.195,-.002,1.01,.001],
       [1.427,.043,.051,s*.179,-.005,.96,.001],
       [1.436,.019,.027,s*.157,-.006,.79],
-    ],n,.93,(p,a,b,i)=>{
+    ];
+    if (fitter) {
+      // The faded arm band shares vertices with both edges of the sleeve.
+      // Follow the same bias at its hems to keep the stripe continuous.
+      cut.splice(7,1,
+        [1.269,.068,.077,s*.23,z*.28,.78],
+        [1.274,.07,.079,s*.23,z*.28,.91,0,0x8c7352],
+        [1.295,.071,.082,s*.226,z*.21,1.04,0,0xac9570],
+        [1.299,.069,.081,s*.225,z*.21,.84]);
+    }
+    profile(shoulder,coat,cut,low?12:20,.93,(p,a,b,row)=>{
+      const i=fitter && row>=7 ? Math.max(7,row-3) : row;
       const outside=s*a;
       if (i>7) p[1]-=(i-7)*.003*outside;
       else if (i>0) p[1]+=outside*(.011+.006*Math.sin(i*1.4))+.008*b*Math.cos(i*.83);
@@ -67,13 +78,6 @@ function sleeves(form,look) {
       1.105-(s<0?.09:.244)*t, z+(s<0?.219:.083)*t,
       r,d,shade,color];
     if (fitter) {
-      // Short faded safety band sewn over the work sleeve. The upper
-      // edge turns down towards the inside of each arm.
-      strand(shoulder,0xac9570,[[s*.226,1.306,.005,.075,.084,.64,coat],
-        [s*.226,1.302,.005,.076,.084,.82],[s*.227,1.283,.004,.075,.082,1],
-        [s*.227,1.28,.004,.074,.081,.64,coat]],n,false);
-      strand(shoulder,seam,[[s*.25,1.347,.074,.002],[s*.274,1.353,.044,.005],
-        [s*.28,1.342,.019,.004],[s*.29,1.321,-.008,.001]],4);
       strand(elbow,look.skin,[fore(-.07,.046,.051,.73,look.skin),fore(.29,.048,.056,1,look.skin),
         fore(.65,.036,.04,1.06,look.skin),fore(1,.026,.03,1,look.skin)],n);
       strand(elbow,seam,[fore(-.15,.064,.069,.67,seam),fore(.02,.076,.078,1.12,seam),
@@ -132,7 +136,7 @@ function workShirt({rig:{chest},strand,profile,panel,oval,low},look) {
   profile(chest,knit,[[1.21,.022,.015,0,.141,.65],[1.265,.052,.021,0,.133,.92,.003],
     [1.314,.077,.027,0,.124,.8,.003],[1.353,.092,.031,0,.114,1.08,.003],
     [1.392,.097,.037,0,.094,.82,.003],[1.421,.088,.039,0,.075,1,.002],
-    [1.443,.071,.042,0,.052,.83,.001]],low?10:14,.9);
+    [1.434,.071,.036,0,.048,.83,.001]],low?10:14,.9);
   // One rolled neckband surrounds the entire throat. It overlaps the top
   // of the bib so only unbroken cloth is visible below the crew's chin.
   profile(chest,0x44423d,[[1.408,.087,.092,0,.02,.61],
@@ -177,9 +181,10 @@ function workShirt({rig:{chest},strand,profile,panel,oval,low},look) {
 }
 
 export function oilskin(form,look) {
+  form.skinColor = look.skin;
   const {rig:{chest},profile,panel,strand,low} = form;
   const {coat,seam,skin,fitter,older} = look;
-  const n = low ? 10 : 16;
+  const n = low ? 14 : 24;
   bootsAndTrousers(form,look);
   const hem = fitter ? .841 : older ? .567 : look.skipper ? .704 : .734;
   profile(chest,coat,[
@@ -190,7 +195,7 @@ export function oilskin(form,look) {
     [1.11,.169,.135,0,-.006,.88,.007],[1.19,.177,.14,0,-.003,1.04,.006],
     [1.261,.191,.147,0,.002,1.09,.006],[1.298,.195,.14,0,0,.95,.005],
     [1.36,.2,.126,0,0,.9,.004],[1.401,.188,.113,0,-.004,1.01,.002],
-    [1.424,.145,.097,0,-.008,.96,.001],[1.458,.076,.081,0,-.009,.79],
+    [1.424,.145,.097,0,-.008,.96,.001],[1.438,.072,.066,0,-.016,.79],
   ],n,.83,(p,a,b,r)=>{
     if (r<3) {
       p[1]+=.021*a+.009*Math.sin(9*a);
@@ -209,8 +214,24 @@ export function oilskin(form,look) {
       }
     }
   });
-  profile(chest,skin,[[1.393,.069,.071,0,-.004,.66],[1.455,.055,.062,0,.005,.7],
-    [1.493,.052,.057,0,.017,.79],[1.56,.058,.067,0,.019,.7]],n);
+  // The neck flares toward the shoulders, curving behind the jaw. Follow
+  // the tendons from either side of the throat up to the ear and shade
+  // their inner edges where the chin cuts off light from the practicals.
+  profile(chest,skin,[[1.393,.069,.071,0,-.004,.52],
+    [1.432,.061,.066,0,.001,.64],[1.451,.056,.061,0,.004,.69],
+    [1.466,.053,.058,0,.008,.72],[1.483,.052,.057,0,.011,.65],
+    [1.502,.052,.057,0,.014,.51],[1.523,.054,.058,0,.016,.46],
+    [1.55,.056,.061,0,.018,.43]],low?18:36,1,(p,a,b)=>{
+    const t=(p[1]-1.435)/.108;
+    const slope=Math.abs(a)-(.34+.73*t);
+    const muscle=Math.exp(-39*slope*slope);
+    const hollow=Math.exp(-38*(slope+.23)**2);
+    const front=Math.max(0,b);
+    const tendon=.0038*muscle-.0027*hollow;
+    p[0]+=a*tendon*front;
+    p[2]+=front*(tendon+.003*Math.exp(-44*a*a-26*(t-.42)**2));
+    p[3]*=1+front*(.07*muscle-.14*hollow-.27*Math.max(0,t));
+  });
   if (fitter) workShirt(form,look);
   else stormCollar(form,look);
   for (const s of sides) {

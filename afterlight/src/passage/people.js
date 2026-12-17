@@ -2,7 +2,7 @@ import * as T from 'three';
 import { personForm } from './person-form.js';
 import { hair, hairDetail } from './person-hair.js';
 import { eyeDetail } from './person-eyes.js';
-import { portrait } from './person-portrait.js';
+import { incisors, portrait } from './person-portrait.js';
 import { oilskin } from './person-oilskin.js';
 
 // Cloth, hair and complexion are keyed to the original Afterlight stills.
@@ -41,6 +41,7 @@ export function createPerson(name, {quality='high', motion=true}={}) {
   const form = personForm(quality==='low');
   oilskin(form,look);
   hair(form,look);
+  incisors(form,role);
   const mesh = form.finish(role);
   mesh.scale.set(look.width,look.height,look.width);
   const group = new T.Group();

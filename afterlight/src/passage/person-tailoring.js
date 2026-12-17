@@ -17,7 +17,7 @@ function button({rig:{chest},panel,low},x,y,z,r,metal=brass){
     }
     panel(chest,color,rows);
   }
-  disc(1.26,-.0007,lining);
+  disc(1.14,-.0007,lining);
   disc(1,.0009,metal);
   if(!low)disc(.52,.0013,0x816342);
 }
@@ -31,33 +31,37 @@ function facing({rig:{chest},panel,low},rows,cloth,edge) {
       ...sample(row,t0,start),...sample(row,t1,end),shade*row[6],
     ]));
   }
-  strip(lining,-.074,0,-.001,.001,.78);
-  strip(edge,0,.055,.001,.0035,.95);
-  strip(cloth,.055,.28,.0035,.006,1.13);
-  strip(cloth,.28,.94,.006,0,1);
-  strip(cloth,.94,1,0,-.004,.74);
-  if(!low){
-    strip(lining,1,1.06,-.004,-.006,.55);
-    strip(edge,.805,.826,.002,.002,1.17);
+  strip(cloth,-.028,0,-.001,.001,.62);
+  strip(edge,0,.032,.001,.0025,.96);
+  strip(cloth,.032,.23,.0025,.004,1.09);
+  // The thread lies in the return fold itself. Integrating it into the
+  // surface keeps it continuous even on the foreshortened far shoulder.
+  if(low)strip(cloth,.23,.962,.004,0,1);
+  else {
+    strip(cloth,.23,.864,.004,.001,1);
+    strip(edge,.864,.886,.001,.001,.92);
+    strip(cloth,.886,.962,.001,0,.96);
   }
+  strip(cloth,.962,1,0,-.002,.84);
+  strip(cloth,1,1.025,-.002,-.005,.59);
 }
 
 function wool({rig:{chest},profile,panel,low},look) {
   const color=look.older?0xa59a85:look.skipper?0x423e34:0x33373b;
-  const n=low?10:16;
+  const n=low?14:22;
   // A turned welt follows the neck and dips below the chin.
-  profile(chest,color,[[1.385,.078,.078,0,.028,.68],[1.424,.078,.078,0,.017,.89,.002],
-    [1.445,.074,.073,0,.009,.84,.001],[1.454,.079,.078,0,.009,1.19,.001],
-    [1.466,.076,.075,0,.009,.92,.001],[1.468,.062,.062,0,.009,.54]],n,.9,
+  profile(chest,color,[[1.385,.073,.075,0,.023,.68],[1.424,.071,.071,0,.015,.89,.002],
+    [1.445,.07,.071,0,.009,.84,.001],[1.454,.074,.076,0,.009,1.19,.001],
+    [1.466,.07,.072,0,.009,.92,.001],[1.468,.062,.062,0,.009,.54]],n,.9,
     (p,a,b)=>{p[1]-=.021*Math.max(b,0)**2+.003*a;});
   const rows=[
     [1.208,.024,.154,.005,.62],
     [1.263,.051,.157,.009,.87],
     [1.316,.069,.157,.011,1.02],
     [1.36,.078,.146,.012,.84],
-    [1.401,.084,.126,.016,1.04],
-    [1.427,.079,.105,.019,.88],
-    [1.448,.063,.084,.016,.72],
+    [1.401,.072,.123,.014,1.04],
+    [1.419,.065,.103,.013,.88],
+    [1.433,.052,.084,.01,.72],
   ];
   // Knit columns disappear beneath the folded plackets. A single wave
   // across their front gives the wool a little slack at the base of the neck.
@@ -77,7 +81,7 @@ function wool({rig:{chest},profile,panel,low},look) {
 export function stormCollar(form,look){
   const {rig:{chest},profile,low}=form;
   const {older,skipper,seam,coat,edge}=look;
-  const n=low?10:16;
+  const n=low?14:22;
   const rise=skipper?.024:older?-.017:0;
   // Gather the hood at the back. The inside rim curls down towards the
   // nape, with a shallower stand collar on Ines's wool overcoat.
@@ -89,6 +93,7 @@ export function stormCollar(form,look){
     [1.468+rise,.099,.103,0,-.023,.52,.003],[1.416,.069,.081,0,-.021,.46],
   ],n,.94,(p,a,b,r)=>{
     p[1]-=Math.max(0,b)*.058*r/7+.005*a;
+    p[2]-=.023*Math.max(0,b)**2;
     if(older)p[0]*=.82;
   });
   wool(form,look);
@@ -100,17 +105,17 @@ export function stormCollar(form,look){
       [.015*s,1.266,.164,.058*s,1.275,.162,.95],
       [.035*s,1.322,.162,.096*s,1.333,.149,1.05],
       [.052*s,1.362,.152,.127*s,1.378,.129,.98],
-      [.063*s,1.394,.137,.115*s,1.396,.121,.66],
-      [.07*s,1.425+lean,.116,.121*s,1.418,.094,.76],
-      [.068*s,1.449+lean,.086,.105*s,1.431,.061,.82],
+      [.066*s,1.392,.129,.112*s,1.388,.115,.66],
     ];
     facing(form,front,older?seam:coat,edge);
     const collar=[
       [.073*s,1.364+lean,.156,.084*s,1.366+lean,.155,.79],
-      [.056*s,1.39+lean,.15,.129*s,1.399+lean,.128,1.03],
-      [.062*s,1.427+lean,.122,.126*s,1.429,.096,1.17],
-      [.06*s,1.454+lean,.085,.101*s,1.449,.056,1.06],
-      [.064*s,1.464+rise,.041,.106*s,1.459,.018,.91],
+      [.058*s,1.39+lean,.15,.129*s,1.399+lean,.128,1.03],
+      [.058*s,1.412+lean,.137,.132*s,1.413,.116,1.11],
+      [.059*s,1.427+lean,.122,.126*s,1.429,.101,1.14],
+      [.059*s,1.445+lean,.108,.114*s,1.44,.079,1.09],
+      [.058*s,1.456+lean,.097,.105*s,1.45,.058,1.04],
+      [.061*s,1.464+rise,.048,.106*s,1.458,.021,.93],
       [.065*s,1.448+rise,-.061,.102*s,1.441,-.079,.83],
     ];
     if(older)for(const row of collar)row[0]*=.91;
@@ -119,7 +124,7 @@ export function stormCollar(form,look){
   }
 }
 
-// A courier's strap is a broad strap of saddle leather with a brass slide.
+// Mara wears the mailbag on saddle leather with a brass slide.
 // The edge stitching runs through the bend where the strap bears on the coat.
 export function mailStrap(form){
   const {panel,rig:{chest},low}=form;
@@ -129,8 +134,8 @@ export function mailStrap(form){
     [.055,1.089,.16,.095,1.121,.153,.93],
     [-.026,1.18,.178,.009,1.217,.174,1.03],
     [-.097,1.274,.168,-.061,1.301,.179,.95],
-    [-.142,1.346,.125,-.1,1.367,.157,.86],
-    [-.161,1.396,.083,-.124,1.418,.112,1.02],
+    [-.149,1.346,.121,-.109,1.367,.147,.86],
+    [-.165,1.396,.079,-.13,1.418,.091,1.02],
     [-.161,1.413,.027,-.118,1.432,.03,1.08],
     [-.157,1.405,-.037,-.111,1.421,-.044,.86],
     [-.128,1.322,-.108,-.083,1.351,-.131,.72],

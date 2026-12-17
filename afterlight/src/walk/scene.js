@@ -101,7 +101,9 @@ export function makeWalk(scene, options) {
     show,update,approach,
     rejectLens,
     render() {
-      if(optical && cast.focus) {
+      // Keep the same target and material shaders through every camera cut.
+      // Walking uses the sharp pass, conversations add depth of field.
+      if(optical) {
         try {
           lens??=createLens(renderer);
           lens.draw(scene,camera,cast.focus);

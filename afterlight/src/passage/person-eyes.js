@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { browDepth } from './person-portrait.js';
 
 // Eye centres and brow ridge sampled from MakeHuman hm08 (CC0). All
 // measurements below use its decimetre coordinates until conversion to bone
@@ -43,6 +44,16 @@ function globe(look, low) {
       if (row<rings.length-1) indices.push(k,j+count,k+count);
     }
   }
+  // A very small curved patch in the tear film catches the broad port
+  // reflection even when the key light itself lies above the upper lid.
+  // Lit with the same material as the eye so it vanishes in the dark.
+  const base=points.length/3;
+  for (const [dx,dy,gain] of [[0,0,1.64],[-.006,-.003,.11],[.003,-.005,.18],
+    [.007,.001,.21],[.004,.005,.28],[-.005,.004,.14]]) {
+    points.push((-.019+dx)*.105,(.009+dy)*.1,(.153+.14*dx-.06*dy)*.105);
+    shades.push(gain*.84,gain,gain*1.12);
+  }
+  for (let i=0;i<5;i++) indices.push(base,base+1+i,base+1+(i+1)%5);
   return surface(points,shades,indices);
 }
 
@@ -57,21 +68,25 @@ function eyebrows(look,low) {
   const add=(sign,t,off,thickness,light)=>{
     const s=Math.min(9.999,Math.max(0,t*10)), k=Math.floor(s);
     const x=.116+.426*t;
-    const raise=(look.older?.011:look.skipper?.006:0)+.004*sign*(1-t);
+    const arch=Math.sin(t*Math.PI);
+    const raise=(look.older ? .009-.011*arch : look.skipper ? .012*(1-t) :
+      look.fitter ? -.011+.005*arch : .014*arch)+.006*sign*(1-t);
     const y=7.409+.031*Math.sin(t*2.75)-.038*t**5+off+raise;
-    const z=T.MathUtils.lerp(ridge[k],ridge[k+1],s-k)+thickness+(.39-.49*t)*(off+raise);
+    const z=T.MathUtils.lerp(ridge[k],ridge[k+1],s-k)+thickness+(.39-.49*t)*(off+raise)
+      +browDepth(x,y,look.fitter);
     points.push(sign*px(x),py(y),pz(z));
     shades.push(pigment.r*light,pigment.g*light,pigment.b*light);
   };
-  const extent=t=>(look.skipper?.025:.031)*Math.sin(Math.PI*t)**.37*(1.16-.76*t);
+  const density=look.skipper ? .023 : look.fitter ? .039 : look.older ? .027 : .025;
+  const extent=t=>density*Math.sin(Math.PI*t)**.45*(1.17-.79*t);
   for(const sign of [-1,1]) {
     // Dense growth at the root, tapering to individually combed outer hairs.
     for(let i=0;i<=24;i++) {
       const t=i/24;
-      const h=extent(t)+.0008;
+      const h=extent(t)*.78+.0008;
       const j=points.length/3;
-      add(sign,t,-h,.007,1.13);
-      add(sign,t,h,.007,1.42);
+      add(sign,t,-h,.007,1.32);
+      add(sign,t,h,.007,1.71);
       if(i) indices.push(j-2,j,j-1,j,j+1,j-1);
     }
     for(let i=0;i<n;i++) {
@@ -80,8 +95,8 @@ function eyebrows(look,low) {
       const base=-h*(.53+random()*.84);
       const dx=.024+.088*t+.015*random();
       const dy=h*(1.24+random()*1.1);
-      const width=(low?.020:.012)*(.65+.65*random());
-      const tone=.69+1.1*random();
+      const width=(low ? .020 : .012)*(.65+.65*random());
+      const tone=.69+1.47*random();
       const start=points.length/3;
       for (const f of [0,.48,1]) {
         for(const side of [-1,1]) {
@@ -116,6 +131,9 @@ export function eyeDetail(head,look,low) {
   return {
     update(blink=0,lookX=0,lookY=0) {
       const pitch=-lookY-.018+.045*blink;
+      const shade=T.MathUtils.smoothstep(blink,.54,.99);
+      wet.color.setScalar(1-.965*shade);
+      wet.roughness=.31+.58*shade;
       pair[0].rotation.set(pitch,lookX+.009,0,'YXZ');
       pair[1].rotation.set(pitch,lookX-.009,0,'YXZ');
       brow.position.y=.002*lookY-.00055*blink;

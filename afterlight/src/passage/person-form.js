@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { hands } from './person-hands.js';
+import { hairUV, oilcloth, skinUV } from './person-weave.js';
 
 // All coordinates are in metres in a standing bind pose. Each profile,
 // strand and fabric panel writes into the same indexed, coloured skin.
@@ -34,6 +35,7 @@ export function personForm(low) {
     arm.push({side,shoulder,elbow,wrist});
   }
   const rig = {root,chest,head,jaw,eyes,gaze,arm};
+  const isWrist = index => arm[0].wrist===index || arm[1].wrist===index;
   const paint = new T.Color();
   let pigment;
   function vertex(bone, color, x, y, z, shade, parent=chest, parentWeight=0) {
@@ -41,17 +43,17 @@ export function personForm(low) {
       paint.setHex(color);
       pigment = color;
     }
-    // Broad warm and cool strokes follow the planes of the cloth and skin.
     if (bone>=6) {
       x*=armScale;
       y-=.024*T.MathUtils.smoothstep(y,1.285,1.462);
     } else if (bone===root || bone===chest) x*=.936;
     const grain = Math.sin(133*x + 39*y - 47*z) * Math.cos(58*y + 85*z);
-    const value = shade * (1 + .064*grain);
-    colors.push(paint.r*value,paint.g*value,paint.b*value*(1-.036*grain));
+    const value = shade * (1 + .028*grain);
+    colors.push(paint.r*value,paint.g*value,paint.b*value*(1-.015*grain));
     positions.push(x,y,z);
-    if (bone===head || bone===jaw || bone===eyes || bone===gaze) uv.push(.2,.24);
-    else uv.push((x+.51*z)*4,(y-.27*z)*4);
+    if (bone===head || bone===jaw || bone===eyes || bone===gaze) uv.push(...hairUV);
+    else if (color===form.skinColor || isWrist(bone) || isWrist(parent)) uv.push(...skinUV);
+    else uv.push((x+.51*z)*5,(y-.27*z)*5);
     const blend = bone === root ? T.MathUtils.smoothstep(y,.31,.91) : parentWeight;
     joints.push(bone,parent,0,0);
     weights.push(1-blend,blend,0,0);
@@ -142,25 +144,10 @@ export function personForm(low) {
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setIndex(triangles);
     geometry.computeVertexNormals();
-    const n = 96, data = new Uint8Array(n*n*4);
-    let seed=471;
-    for (let y=0;y<n;y++) for (let x=0;x<n;x++) {
-      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-      const a=x*2*Math.PI/n, b=y*2*Math.PI/n;
-      const grain = Math.sin(6*a+b+Math.sin(b*4))*Math.sin(5*b-a);
-      const wash = Math.sin(3*a+b)*Math.cos(5*a-2*b);
-      const stroke = Math.sin(13*a+3*b+.9*Math.cos(4*b));
-      const value=Math.min(255,231+grain*20+wash*29+stroke*14-(seed/4294967296)*37);
-      data.set([value,value,Math.min(255,value+4*grain),255],4*(x+n*y));
-    }
-    const map = new T.DataTexture(data,n,n);
-    map.wrapS=map.wrapT=T.RepeatWrapping;
-    map.magFilter=T.LinearFilter;
-    map.minFilter=T.LinearMipmapLinearFilter;
-    map.generateMipmaps=true;
-    map.needsUpdate=true;
+    const map = oilcloth(low);
     const material = new T.MeshStandardMaterial({
-      map,vertexColors:true,roughness:.72,metalness:.025,side:T.DoubleSide,
+      map,bumpMap:low ? null : map,bumpScale:.00052,
+      vertexColors:true,roughness:.72,metalness:.025,side:T.DoubleSide,
     });
     const mesh = new T.SkinnedMesh(geometry,material);
     mesh.name = name+' • figure';
@@ -172,5 +159,6 @@ export function personForm(low) {
     return mesh;
   }
   const {hand,gesture} = hands({joint,vertex,count,join,triangles,bones,pivots,low,armScale});
-  return {profile,oval,panel,strand,rig,bones,finish,low,hand,gesture};
+  const form = {profile,oval,panel,strand,rig,bones,finish,low,hand,gesture,skinColor:null};
+  return form;
 }

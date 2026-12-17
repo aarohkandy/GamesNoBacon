@@ -207,6 +207,56 @@ test('on Quince, walking from the mailbag toward Sil slides around the occupied 
   assert.ok(walker.position.z < z-.51);
 });
 
+test('walking and the first conversation share a render target, with blur only on the actor shot', t => {
+  const {win,canvas,camera,key} = inputs();
+  const previous = globalThis.window;
+  globalThis.window = win;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const scene=new Scene(), frames=[];
+  let active=null;
+  const renderer={
+    domElement:canvas,shadowMap:{},extensions:{has:()=>true},
+    getDrawingBufferSize:size=>size.set(800,450),
+    getContext:()=>({FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>1}),
+    getRenderTarget:()=>active,
+    setRenderTarget:target=>{ active=target; },
+    render(object) {
+      if(object===scene) frames.push({target:active,blur:active?.texture.mipmapsAutoUpdate});
+      else frames.at(-1).focus=object.material.uniforms.focus.value;
+    },
+  };
+  const world=makeWalk(scene,{
+    camera,renderer,motion:false,quality:'high',
+    initial:{node:{id:'returns'},route:{stop:0,actor:'Sil'},view:'line',line:0,speaker:'Sil'},
+    build:()=>({...stern,dispose(){}}),
+    makePerson:()=>({group:new Group(),update(){},dispose(){}}),
+    notify(){},onUse(){},
+  });
+  t.after(world.dispose);
+  function frame() {
+    world.update(0,1/30);
+    world.render();
+    assert.equal(active,null);
+  }
+  frame();
+  const target=frames[0].target;
+  assert.ok(target?.depthTexture);
+  assert.ok(world.approach());
+  for (let i=0;i<90;i++) world.update(i/30,1/30);
+  frame();
+  key('s');
+  frame();
+  assert.deepEqual(frames.map(f=>f.blur),[false,true,false]);
+  assert.deepEqual(frames.map(f=>f.focus>0),[false,true,false]);
+  assert.ok(frames.every(f=>f.target===target));
+  world.rejectLens();
+  frame();
+  assert.equal(frames.at(-1).target,null);
+});
+
 test('holding W into E and pausing on Quince still delivers one arrival', async t => {
   const {win,canvas,camera,key} = inputs();
   const previous = globalThis.window;

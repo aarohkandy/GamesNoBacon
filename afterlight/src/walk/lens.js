@@ -21,8 +21,7 @@ const fragmentShader=`
   float distanceAt(vec2 uv) {
     return clipping.x*clipping.y / mix(clipping.y,clipping.x,texture2D(depthMap,uv).x);
   }
-  void main() {
-    vec3 source=texture2D(image,point).rgb;
+  vec3 portrait(vec3 source) {
     float z=distanceAt(point);
     float unfocused=smoothstep(.15,1.7,z-focus);
     vec3 color=source;
@@ -51,7 +50,11 @@ const fragmentShader=`
     color*=mix(vec3(1.,1.,1.),vec3(.83,.93,1.07),shade);
     color=max(vec3(0.),color-.0045);
     color=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),.075);
-    gl_FragColor=vec4(color,1.);
+    return color;
+  }
+  void main() {
+    vec3 source=textureLod(image,point,0.).rgb;
+    gl_FragColor=vec4(focus>0. ? portrait(source) : source,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -77,6 +80,9 @@ export function createLens(renderer) {
     renderer.getDrawingBufferSize(size);
     if(target.width!==size.x || target.height!==size.y)checked=false;
     target.setSize(size.x,size.y);
+    // Wide shots read level zero directly. Only the portrait blur needs
+    // a fresh mip chain, which is built from this frame's colour buffer.
+    target.texture.mipmapsAutoUpdate=focus>0;
     uniforms.pixel.value.set(1/size.x,1/size.y);
     uniforms.clipping.value.set(camera.near,camera.far);
     uniforms.focus.value=focus;

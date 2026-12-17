@@ -36,6 +36,7 @@ test('one skin plus face, hair and eyes stay grounded within draw and triangle l
       const g=mesh.geometry;
       assert.equal(g.groups.length,0);
       assert.ok(g.index && !Array.isArray(mesh.material));
+      if(mesh.name.startsWith('Hair /'))assert.ok(g.index.count/3<(quality==='low'?2000:6000));
       total+=g.index.count/3;
       assert.ok(g.index.array.every(i=>i<g.attributes.position.count));
       for (const attribute of Object.values(g.attributes)) {
@@ -78,6 +79,12 @@ test('cast has distinct facial geometry with working eyelids and lower jaw',t=>{
     assert.ok(g.morphTargetsRelative);
     const targets=g.morphAttributes.position;
     assert.equal(targets.length,2);
+    assert.equal(g.morphAttributes.normal.length,targets.length);
+    for(const normal of g.morphAttributes.normal) {
+      assert.equal(normal.count,rest.count);
+      assert.ok(normal.array.every(Number.isFinite));
+      assert.ok(normal.array.some(value=>Math.abs(value)>.05));
+    }
     for (const morph of targets) {
       assert.equal(morph.count,rest.count);
       assert.ok(morph.array.every(Number.isFinite));
@@ -97,6 +104,31 @@ test('cast has distinct facial geometry with working eyelids and lower jaw',t=>{
       speech=Math.max(speech,face.morphTargetInfluences[1]);
     }
     assert.ok(blink>.88 && speech>.7,name);
+  }
+});
+
+test('both lids cover the eye from tear duct to outer corner and the brow sits above the skin', t=>{
+  for (const name of names) {
+    const {face}=fixture(t,name,{motion:false});
+    const [left,right,brow]=face.parent.children.find(part=>part.name==='Gaze').children;
+    const ray=new T.Raycaster();
+    const hit=(x,y,feature)=>{
+      const origin=face.localToWorld(new T.Vector3(x,y,.18));
+      const near=face.localToWorld(new T.Vector3(x,y,0));
+      ray.set(origin,near.sub(origin).normalize());
+      return ray.intersectObjects([face,feature],false)[0]?.object;
+    };
+    for (const eye of [left,right]) {
+      const {x,y}=eye.position;
+      face.morphTargetInfluences[0]=0;
+      assert.ok(hit(x,y,eye)===eye,name+' open eye');
+      face.morphTargetInfluences[0]=1;
+      for(const dx of [-.011,-.006,0,.006,.011]) {
+        for(const dy of [0,-.0025])assert.ok(hit(x+dx,y+dy,eye)===face,name+' lid '+dx+','+dy);
+      }
+      face.morphTargetInfluences[0]=0;
+      for(const dx of [-.007,0,.007])assert.ok(hit(x+dx,y+.015,brow)===brow,name+' brow '+dx);
+    }
   }
 });
 
@@ -177,4 +209,54 @@ test('reduced motion holds a steady pose, and leaving a room disposes its own re
   dispose();
   assert.equal(group.parent,null);
   assert.equal(released,resources.size);
+});
+
+test('local face assets exist and a delayed relief map cannot turn skin reflective',async t=>{
+  const { readFile }=await import('node:fs/promises');
+  const maps=new Map();
+  // Node has no DOM. Intercept only the image loader to exercise the
+  // browser path with a delayed decode and a late callback after leaving.
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'document',{value:{},configurable:true});
+  t.after(()=>{
+    if (prior) Object.defineProperty(globalThis,'document',prior);
+    else delete globalThis.document;
+  });
+  t.mock.method(T.TextureLoader.prototype,'load',(url,loaded)=>{
+    const texture=new T.Texture();
+    const key=new URL(url).pathname.split('/').pop();
+    assert.ok(!maps.has(key),'redundant load of '+key);
+    maps.set(key,{url,texture,decode(){
+      texture.image={width:2048,height:2048};
+      loaded(texture);
+    }});
+    return texture;
+  });
+  const cast=names.map(name=>fixture(t,name));
+  assert.equal(maps.size,5);
+  for (const {url} of maps.values()) {
+    const bytes=await readFile(new URL(url));
+    assert.equal(bytes.readUInt16BE(0),0xffd8);
+    assert.equal(bytes.readUInt16BE(bytes.length-2),0xffd9);
+  }
+  const relief=maps.get('face-surface.jpg');
+  const late=cast.pop();
+  late.dispose();
+  for (const name of names) maps.get('face-'+name.toLowerCase()+'.jpg').decode();
+  assert.equal(late.face.material.map,null);
+  for (const {face} of cast) {
+    assert.ok(face.material.map);
+    assert.equal(face.material.roughnessMap,null);
+    assert.ok(face.material.roughness>.5);
+  }
+  relief.decode();
+  let released=0;
+  relief.texture.addEventListener('dispose',()=>released++);
+  for (const {face,dispose} of cast) {
+    assert.equal(face.material.bumpMap,relief.texture);
+    assert.equal(face.material.roughnessMap,relief.texture);
+    assert.equal(released,0);
+    dispose();
+  }
+  assert.equal(released,1);
 });

@@ -29,6 +29,12 @@ export function hands({joint,vertex,count,join,triangles,bones,pivots,low,armSca
       [17,33,20,1,.97,.1],[34,39,20,3,1,0],[54,40,17,1,.99,0],
       [65,39,15,0,1.03,0],[74,38,13,0,.99,0],[82,36,10,0,.94,0],
     ];
+    // Teo's rolled sleeves leave the join visible. Keep its two inner
+    // sections inside the exposed forearm even when his wrist is bent.
+    if (look.fitter) {
+      palm[0] = [-38,17,13,0,.91,1];
+      palm[1] = [-13,21,16,0,.94,.78];
+    }
     const rows = low ? [palm[0],palm[2],palm[4],palm[6],palm[7],palm[8]] : palm;
     // The last palm loop splits into four loops with shared webbing. A
     // finger cannot separate from the hand when its first joint flexes.

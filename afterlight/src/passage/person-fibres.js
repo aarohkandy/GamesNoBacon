@@ -17,10 +17,10 @@ function filaments() {
   const rnd=seeded(71614)
   const w=128, h=256, pixels=new Uint8Array(w*4*h*4)
   for(let band=0;band<4;band++){
-    const threads=[114,61,31,67][band]
+    const threads=[151,85,24,98][band]
     for(let i=0;i<threads;i++){
       const u=.12+.76*rnd(), group=Math.floor(u*6)
-      const start=rnd()*.108, end=.789+.21*rnd()
+      const start=rnd()*.089, end=.748+.251*rnd()
       const bend=5.3+3.4*rnd(), drift=rnd()*.138-.069
       const phase=rnd()*2*PI, width=.71+rnd()*(band===2?.6:1.25)
       const tone=.192+.63*rnd()**1.7+.16*cos(13*u+3)
@@ -29,7 +29,7 @@ function filaments() {
         const loose=sin(v*PI)
         const wave=.037*sin(bend*v+phase)+drift*v
         const ridge=.024*cos(v*9.8+group*1.1)
-        const spread=.84+.18*loose-.26*smoothstep(v,.52,1)
+        const spread=.86+.19*loose-.14*smoothstep(v,.52,1)
         const center=.5+(u-.5)*spread+(wave+ridge)*loose
           +.054*sin(v*(band===3?20.1:11.3)+group*.26)
         const x=center*w
@@ -129,7 +129,9 @@ export function groom(head,look,low) {
     map.needsUpdate=true
     const mat=new T.MeshStandardMaterial({
       map,vertexColors:true,roughness:look.older?.76:.696,metalness:0,
-      side:T.DoubleSide,alphaTest:.08,transparent:true,depthWrite:true,forceSinglePass:true,
+      // Write the surviving strands into the focus buffer. Without depth,
+      // the background lens blur leaks across the silhouette of the hair.
+      side:T.DoubleSide,alphaTest:.095,transparent:true,depthWrite:true,forceSinglePass:true,
     })
     const mesh=new T.Mesh(geo,mat)
     mesh.name='Hair / combed fibres'

@@ -111,7 +111,7 @@ export function createJourney({stage,surface,screen,advance,fallback}) {
       .then(([{mountWorld},{makeWalk},{build},{createPerson}])=>{
         if(!valid())return;
         const position=last?.room===route.room?last.position:null;
-        const opts={kind:'walk',quality:info.quality,motion:info.motion,room:route.room,screen,
+        const opts={kind:'walk',quality:info.quality==='high'?'high':'low',motion:info.motion,room:route.room,screen,
           initial:current,makePerson:createPerson,build,onUse:use,notify:note,position,onError:fail};
         world=mountWorld(layer,(scene,params)=>(live=makeWalk(scene,params)),opts);
         world.setPaused(paused);
