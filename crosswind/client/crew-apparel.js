@@ -1,3 +1,5 @@
+import { fieldFace } from './crew-face.js';
+
 // All dimensions are in the avatar's bind space. Sew the equipment into the
 // existing indexed skin so neither team needs an accessory draw or material.
 const ink = 0x111b27, rubber = 0x202933, metal = 0x9daeb5;
@@ -31,67 +33,26 @@ export const rainKits = {
   },
 };
 
-export function fieldHelmet({ head }, { kit, rescue, loft, box, tape }) {
-  // The helmet bone has its own scale. The cheekbones are 15 cm apart
-  // after binding, with the two eyes centred 64 mm apart under the brow.
-  loft(head, 0xb27c5b, [
-    [-0.106, 0.135, 0.185, 0, -0.021], [-0.064, 0.18, 0.217, 0, -0.014, 0, 0.69],
-    [-0.04, 0.205, 0.226, 0, -0.012, 0, 1.1], [-0.023, 0.197, 0.219, 0, -0.009, 0, 0.78],
-    [-0.006, 0.19, 0.215, 0, -0.008, 0, 0.69], [0.017, 0.202, 0.236, 0, -0.007],
-    [0.035, 0.201, 0.242, 0, -0.005], [0.079, 0.199, 0.229, 0, 0.004],
-  ], 12, 0.91, true);
-  loft(head, 0xa16f52, [[-0.048, 0.052, 0.042, 0, -0.128], [-0.032, 0.038, 0.048, 0, -0.133],
-    [-0.011, 0.023, 0.037, 0, -0.126], [0.021, 0.025, 0.03, 0, -0.114]], 6, 0.75, true);
-  // The mask rides up over the bridge and dips under each cheekbone.
-  // The jaw tapers on the way down to the folded neck seal.
-  loft(head, kit.panel, [
-    [-0.144, 0.151, 0.17, 0, -0.024], [-0.128, 0.153, 0.202, 0, -0.025, 0.005, 0.87, 0.004],
-    [-0.115, 0.146, 0.204, 0, -0.027, 0.003, 0.64, -0.004],
-    [-0.088, 0.186, 0.229, 0, -0.023, 0.006, 1.12, -0.005],
-    [-0.07, 0.193, 0.23, 0, -0.021, 0.003, 0.71, 0.003],
-    [-0.054, 0.209, 0.237, 0, -0.015, 0.002, 1.13, 0.002, kit.webbing],
-    [-0.046, 0.21, 0.235, 0, -0.014, 0.002, 0.77, 0.002, ink],
-  ], 14, 0.94, true, (p, side, front, row) => {
-    const bridge = Math.max(0, front) ** 11;
-    const fit = Math.min(1, row / 5);
-    p.y += fit * (0.04 * bridge - 0.019 * Math.max(0, front) + 0.016 * side * side);
-    p.z -= fit * (0.037 * bridge + 0.004 * front);
-  });
-  tape(head, kit.webbing, [[0, -0.116, -0.136], [0, -0.085, -0.156],
-    [0, -0.058, -0.163], [0, -0.041, -0.165]], 0.006, true);
-
-  // Slim smoke lenses sit close to the eye socket. Shape the brow, the
-  // shadow under it and a reflected sliver of skylight on the same shell.
-  box(head, rubber, 0, 0.004, -0.14, 0.031, 0.01, 0.009);
+export function fieldHelmet({ head }, apparel) {
+  const { kit, rescue, loft, box, tape } = apparel;
+  fieldFace(head, apparel);
   for (const s of sides) {
-    const x = s * 0.051;
-    loft(head, kit.glass, [
-      [-0.032, 0.044, 0.013, x, -0.132, 0, 0.74, 0, rubber],
-      [-0.026, 0.068, 0.019, x, -0.135, 0, 1.1, 0, kit.tint],
-      [-0.011, 0.088, 0.021, x, -0.136, 0, 0.88, 0, kit.tint],
-      [0.003, 0.096, 0.021, x, -0.136], [0.01, 0.099, 0.024, x, -0.136, 0, 0.82, 0, ink],
-      [0.016, 0.087, 0.022, x, -0.134, 0, 1, 0, rubber],
-    ], 8, 0.8, true, p => {
-      p.y += (s * p.x - 0.043) * 0.16;
-      p.z += 4.3 * p.x * p.x;
-    });
-    const glass = (u, y, depth) => [s * u, y + (u - 0.043) * 0.16, depth + 4.3 * u * u];
-    tape(head, rescue ? 0x899696 : 0xb49f82, [glass(0.022, -0.01, -0.149),
-      glass(0.043, -0.008, -0.15), glass(0.065, -0.009, -0.149)], 0.008, true);
-    tape(head, ink, [glass(0.042, -0.014, -0.151), glass(0.042, -0.002, -0.151)], 0.013, true);
-    tape(head, kit.tint, [glass(0.026, -0.003, -0.152), glass(0.049, 0.001, -0.152),
-      glass(0.084, 0.004, -0.151)], 0.003, true);
-
     // Tapered temple arms feed into the ear cups and their angled yokes.
-    box(head, ink, s * 0.106, 0.012, -0.068, 0.012, 0.014, 0.09, 0.095, s * 0.21);
+    loft(head, ink, [[0.003, 0.012, 0.088, s * 0.105, -0.06],
+      [0.016, 0.011, 0.091, s * 0.105, -0.06]], 6, 0.55, false, p => {
+      const offset = p.z + 0.06;
+      p.x += s * (offset * 0.18 - 1.1 * offset ** 2);
+      p.y -= offset * (p.y < 0.01 ? 0.109 : 0.025);
+    });
     loft(head, rubber, [[-0.054, 0.033, 0.058, s * 0.117, 0.015],
       [-0.024, 0.065, 0.102, s * 0.12, 0.015], [0.029, 0.072, 0.119, s * 0.12, 0.027],
       [0.061, 0.039, 0.085, s * 0.116, 0.03]], 8, 0.83);
     box(head, kit.webbing, s * 0.152, 0.003, 0.018, 0.013, 0.052, 0.062, 0.25);
     box(head, ink, s * 0.154, 0.039, 0.031, 0.017, 0.091, 0.021, 0.45, 0, s * 0.11);
   }
-  box(head, rubber, -0.106, -0.043, -0.083, 0.009, 0.009, 0.165, -0.31, 0.5);
-  box(head, ink, -0.064, -0.07, -0.156, 0.034, 0.019, 0.021, 0, 0.22);
+  // Rotate in toward the cheek so the boom actually meets the capsule.
+  box(head, rubber, -0.096, -0.043, -0.086, 0.008, 0.008, 0.172, -0.31, -0.41);
+  box(head, ink, -0.064, -0.07, -0.159, 0.034, 0.019, 0.021, 0, 0.22);
 
   // A high forward brow leaves space for the glasses, with a lower tail
   // behind the ears. The shell narrows and shifts back towards its crest.
@@ -223,7 +184,7 @@ export function fieldHarness({ torso, pack }, { kit, rescue, box, loft, tape }) 
   }
 }
 
-export function sleeveMark(upper, s, { kit, rescue, box, loft, tape }) {
+export function sleeveMark(upper, s, { kit, rescue, patch, loft, tape }) {
   // Short runs of topstitch across the sloping front and back join.
   for (const z of sides) {
     for (let i = -2; i <= 2; i++) {
@@ -239,10 +200,19 @@ export function sleeveMark(upper, s, { kit, rescue, box, loft, tape }) {
   } else {
     loft(upper, kit.highlight, [[-0.187, 0.171, 0.179], [-0.133, 0.177, 0.189]], 10, 0.86, true);
   }
-  box(upper, kit.panel, s * 0.081, -0.078, 0, 0.019, 0.084, 0.099);
+  // Wrap the badge around the deltoid. Turn the two short edges into
+  // the seam so the patch has no exposed block projecting from the arm.
+  const strip = (y, h, depth, slant = 0, dye = 1) => [-1,-.5,0,.5,1].map(t=>{
+    const z = s * t * h;
+    return [s * (depth - 5.1 * z * z), y + slant * z + .003 * t * t, z, dye * (1-.15*t*t)];
+  });
+  patch(upper,kit.panel,[strip(-.118,.041,.084,0,.51),strip(-.109,.049,.097),
+    strip(-.06,.048,.1,0,1.18),strip(-.05,.042,.084,0,.7)]);
   if (rescue) {
-    for (const y of [-0.063, -0.094]) box(upper, kit.patch, s * 0.093, y, 0, 0.005, 0.013, 0.069);
+    for (const y of [-.101,-.078]) patch(upper,kit.patch,[
+      strip(y,.035,.101),strip(y+.012,.035,.102)
+    ]);
   } else {
-    box(upper, kit.patch, s * 0.093, -0.079, 0, 0.005, 0.064, 0.021, -s * 0.54);
+    patch(upper,kit.patch,[strip(-.09,.031,.102,s*.45),strip(-.073,.031,.103,s*.45)]);
   }
 }

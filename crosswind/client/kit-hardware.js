@@ -102,33 +102,6 @@ export function emitterSocket(p, s) {
   p.rod(new THREE.Color(s.light).multiplyScalar(0.22), 0.006, 0.002, 0, 0, z + 0.008, 'z', 12, 'light')
 }
 
-// Remote kit shares one rigid batch. Keep the front edge of the optic
-// and the prominent cutouts that read from across a room.
-export function fieldHardware(p, gun, hood) {
-  const { radius, y, z, depth } = hood
-  turned(p, zinc, y, z - depth * 0.5, [
-    [radius + 0.004, 0.003], [radius, -0.006], [radius - 0.007, -0.006], [radius - 0.007, 0.002],
-  ])
-  p.rod(blued, 0.016, 0.023, -radius - 0.006, y, z, 'x')
-  const [width, start, step, slant] = {
-    pulse: [0.115, -0.1, 0.014, 0.38],
-    gust: [0.146, -0.17, 0.021, -0.42],
-    vector: [0.123, -0.343, 0.034, -0.4],
-    prism: [0.151, -0.147, 0.021, -0.45],
-  }[gun]
-  for (let i = 0; i < 4; i++) {
-    p.box(0x13191d, width, 0.031, step * 0.58, 0, 0.014, start + i * step, 0, [slant, 0, 0])
-  }
-  if (gun === 'vector') {
-    p.box(blued, 0.066, 0.017, 0.234, 0, 0.057, -0.25)
-    p.box(rubber, 0.142, 0.026, 0.082, 0, 0.02, 0.054)
-    p.box(zinc, 0.126, 0.015, 0.158, 0, 0.031, -0.286)
-  } else if (gun === 'pulse') {
-    p.box(rubber, 0.117, 0.028, 0.108, 0, 0.016, 0.011)
-    p.box(zinc, 0.088, 0.009, 0.024, 0, 0.07, -0.093)
-  }
-}
-
 // A strip follows the real bevel or cylindrical lip. Vary both margins of
 // the worn edge to leave short, uneven breaks in the coating at contact points.
 function rub(p, color, width, point, finish = 'alloy') {

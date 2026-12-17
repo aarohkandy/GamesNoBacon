@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { contactWear, emitterSocket, fieldHardware, pulseHardware, vectorHardware } from './kit-hardware.js'
+import { contactWear, emitterSocket, pulseHardware, vectorHardware } from './kit-hardware.js'
+import { fieldHardware } from './field-receiver.js'
 import { Parts } from './model-parts.js'
 import { hoodDimensions, instrumentHood } from './instrument-glass.js'
 
@@ -67,11 +68,11 @@ function rearGrip(p, spec) {
 
 function pulseBody(p, s) {
   p.fairing(carbon, [
-    [-0.151, 0.077, 0.07], [-0.132, 0.099, 0.101],
+    [p.simple ? -.112 : -.151, .077, .07], [p.simple ? -.091 : -.132, .099, .101],
     [0.156, 0.099, 0.103], [0.183, 0.083, 0.08, 0.003],
   ])
   p.fairing(s.shell, [
-    [-0.132, 0.098, 0.069, 0.015], [-0.107, 0.111, 0.085, 0.017, 0.016],
+    [p.simple ? -.108 : -.132, .098, .069, .015], [p.simple ? -.085 : -.107, .111, .085, .017, .016],
     [0.089, 0.111, 0.085, 0.017, 0.016], [0.133, 0.102, 0.059, 0.028, 0.012],
   ])
   p.fairing(s.trim, [
@@ -109,7 +110,7 @@ function pulseBody(p, s) {
 
 function gustBody(p, s) {
   p.fairing(s.dark, [
-    [-0.294, 0.089, 0.09], [-0.27, 0.119, 0.12],
+    [p.simple ? -.249 : -.294, .089, .09], [p.simple ? -.224 : -.27, .119, .12],
     [0.128, 0.119, 0.12], [0.196, 0.1, 0.089, 0.002],
   ])
   p.fairing(s.shell, [
@@ -139,11 +140,11 @@ function gustBody(p, s) {
 
 function vectorBody(p, s) {
   p.fairing(carbon, [
-    [-0.441, 0.083, 0.067], [-0.329, 0.103, 0.098],
+    [p.simple ? -.375 : -.441, .083, .067], [-0.329, 0.103, 0.098],
     [0.135, 0.116, 0.121], [0.245, 0.087, 0.088, -0.003],
   ])
   p.fairing(s.dark, [
-    [-0.403, 0.104, 0.082, -0.002], [-0.348, 0.116, 0.098, 0.002, 0.017],
+    [p.simple ? -.367 : -.403, .104, .082, -.002], [-0.348, 0.116, 0.098, 0.002, 0.017],
     [-0.156, 0.121, 0.106, 0.006, 0.014], [-0.105, 0.111, 0.081, 0.01],
   ])
   p.fairing(s.shell, [
@@ -185,7 +186,7 @@ function vectorBody(p, s) {
 
 function prismBody(p, s) {
   p.fairing(s.dark, [
-    [-0.55, 0.092, 0.068], [-0.394, 0.111, 0.089],
+    [p.simple ? -.488 : -.55, .092, .068], [-0.394, 0.111, 0.089],
     [0.162, 0.132, 0.137, 0.002, 0.019], [0.307, 0.089, 0.091, -0.011],
   ])
   p.fairing(s.shell, [
@@ -199,8 +200,8 @@ function prismBody(p, s) {
   p.box(s.trim, 0.148, 0.013, 0.324, 0, -0.026, -0.029, 0.004)
   p.box(s.dark, 0.153, 0.058, 0.123, 0, 0.011, 0.057, 0.009)
   for (const sign of [-1, 1]) {
-    p.box(s.shell, 0.038, 0.079, 0.303, sign * 0.053, 0.005, -0.423, 0.01)
-    p.box(inset, 0.012, 0.012, 0.252, sign * 0.07, 0.012, -0.423, 0.002, null, 'alloy')
+    p.box(s.shell, 0.038, 0.079, p.simple ? .199 : .303, sign * 0.053, 0.005, p.simple ? -.371 : -.423, 0.01)
+    p.box(inset, 0.012, 0.012, p.simple ? .158 : .252, sign * 0.07, 0.012, p.simple ? -.371 : -.423, 0.002, null, 'alloy')
     if (p.simple) continue
     for (let i = 0; i < 4; i++) {
       p.box(s.dark, 0.012, 0.04, 0.008, sign * 0.073, 0.012, -0.138 + i * 0.021, 0.002, [-0.45, 0, 0])
@@ -325,10 +326,12 @@ function build(gun, simple) {
   const p = new Parts(simple)
   rearGrip(p, s)
   bodies[gun](p, s)
-  if (simple) fieldHardware(p, gun, hoodDimensions(s, gun))
-  else panelFinish(p, s, gun)
-  emitters(p, s, gun === 'pulse')
-  const glass = instrumentHood(p, s, gun)
+  if (simple) fieldHardware(p, s, gun, hoodDimensions(s, gun))
+  else {
+    panelFinish(p, s, gun)
+    emitters(p, s, gun === 'pulse')
+  }
+  const glass = !simple && instrumentHood(p, s, gun)
   const meter = !simple && telemetry(p, s, gun)
   const cell = powerCell(p, s, gun === 'pulse')
   const model = p.build('tagger/' + gun)
