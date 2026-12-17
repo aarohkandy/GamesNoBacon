@@ -12,6 +12,7 @@ const pane = 0x203743
 // A moulded hull built from transverse station lines. Its flared bow,
 // narrower waterline and sheer remain visible from the high lobby camera.
 function hull(mesh, paint) {
+  /** @type {[number, number, number][]} */
   const sections = [
     [-3, .56, .67], [-2.6, .81, .63], [-1.6, .98, .59], [-.32, 1.02, .59],
     [.7, .95, .63], [1.49, .74, .68], [2.22, .43, .78], [3, .025, .92]

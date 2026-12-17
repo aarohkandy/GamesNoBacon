@@ -29,7 +29,8 @@ const shots = {
     ['platform',-23,-4.5,.38,.1], ['north',...start(ridgeSpawns.b[0])], ['pass',-9.3,13.2,0,-.1], ['clock-hall',-4.8,5.7,-.82,.02]
   ],
   cape: [
-    ['start',...start(capeSpawns.a[0])], ['sea',-35,-6,1.1,0], ['bridge',0,18,.12,.06],
+    ['start',...start(capeSpawns.a[0])], ['sea',-35,-6,1.1,0], ['beacon',-35,-10,.74,.27],
+    ['moorings',-35.4,9,1.4,-.19], ['bridge',0,18,.12,.06],
     ['jetty',-23,-6,.4,.05], ['atrium',26,-7,.25,0], ['north',...start(capeSpawns.b[0])], ['market',31.6,11.6,0,.22]
   ]
 }
@@ -136,7 +137,7 @@ async function inspect(check) {
     console.log('Inspected', label)
   }
   await snapshot('lobby')
-  const views = turnStudy ? shots[check].filter(([name]) => name === 'bar-door') : shots[check]
+  const views = turnStudy && check === 'storm' ? shots[check].filter(([name]) => name === 'bar-door') : shots[check]
   for (const [name, ...args] of views) {
     await page.evaluate(vals => window.inspectArena(...vals), args)
     if (name === 'start') {
