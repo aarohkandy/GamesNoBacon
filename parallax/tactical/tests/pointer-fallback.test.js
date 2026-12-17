@@ -16,7 +16,8 @@ function setup(t, requestPointerLock) {
     })
   }
   const packets = [], hints = []
-  const ui = { blocked: false, showScores() {}, notify: text => hints.push(text) }
+  const ui = { blocked: false, showScores() {}, notify: text => hints.push(text),
+    drag: null, setDragMode(on) { this.drag = on } }
   const motion = { enabled: false, apply: sample => sample }
   const input = createInput(canvas, ui, {
     hasMatch: () => true, current: () => ({}), spectate: () => false, motion,
@@ -33,7 +34,8 @@ function setup(t, requestPointerLock) {
 }
 
 test('without mouse capture, clicks fire and held drags turn from client coordinates', t => {
-  const { input, press, release, move, packets } = setup(t)
+  const { input, press, release, move, packets, ui } = setup(t)
+  assert.equal(ui.drag, true)
   move(800, 400)
   assert.equal(input.sample().yaw, 0)
   press(0)
@@ -52,12 +54,14 @@ test('without mouse capture, clicks fire and held drags turn from client coordin
 
 test('rejected capture allows aimed drags, firing and independent release without retrying every click', async t => {
   let attempts = 0
-  const { input, press, release, move, hints, packets, emit } = setup(t, async () => {
+  const { input, press, release, move, hints, packets, emit, ui, doc, canvas } = setup(t, async () => {
     attempts++
     throw new DOMException('Denied', 'NotAllowedError')
   })
+  assert.equal(ui.drag, false)
   await input.lock()
   emit('pointerlockerror')
+  assert.equal(ui.drag, true)
   press(2)
   move(100, 80)
   const sample = input.sample()
@@ -70,6 +74,9 @@ test('rejected capture allows aimed drags, firing and independent release withou
   assert.deepEqual(packets.map(p => [p.aim, p.fire]), [[true, false], [true, true], [true, false], [false, false]])
   assert.equal(attempts, 1)
   assert.deepEqual(hints, [input.mouseHint()])
+  doc.pointerLockElement = canvas
+  emit('pointerlockchange')
+  assert.equal(ui.drag, false)
 })
 
 test('event-only capture denial keeps F and arrows usable and blur stops held controls', t => {

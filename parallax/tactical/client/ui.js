@@ -545,6 +545,11 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
+    setDragMode(drag) {
+      setText('look-method', drag ? 'Drag or arrow keys' : 'Mouse or arrow keys')
+      setText('capture-label', drag ? 'Aim and turn' : 'Capture mouse')
+      setText('capture-method', drag ? 'Right-click and drag' : 'Click the arena')
+    },
     arenaReady, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

@@ -17,6 +17,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     ? 'Drag to look. Left click fires. Right click aims.'
     : 'Click the arena to capture your mouse.'
   const active = () => hasMatch() && !ui.blocked
+  ui.setDragMode?.(dragMode())
   function clear() {
     down.clear()
     fire = aim = tap = jump = reload = false
@@ -32,6 +33,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     if (!requested || locked()) return
     requested = false
     denied = true
+    ui.setDragMode?.(true)
     if (active() && !motion.enabled) ui.notify(mouseHint())
   }
   async function lock() {
@@ -48,7 +50,10 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
   document.addEventListener('pointerlockerror', lockFailed)
   document.addEventListener('pointerlockchange', () => {
     requested = false
-    if (locked()) denied = false
+    if (locked()) {
+      denied = false
+      ui.setDragMode?.(false)
+    }
     else if (active()) pause()
   })
   window.addEventListener('blur', () => {
