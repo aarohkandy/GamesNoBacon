@@ -2,6 +2,7 @@ import type { Capture, InferenceMessage } from './inference-protocol'
 import { FrameClock, type DeliveredFrame } from './camera-timing'
 
 const TARGET_FPS = 24
+const SAMPLE_MS = 1000 / TARGET_FPS
 const FRAME_TIMEOUT = 4000
 const INITIALIZATION_TIMEOUT = 25000
 
@@ -87,6 +88,7 @@ export class LocalCamera {
       let suspendedAt = -Infinity
       let running = false
       let busy = false
+      let pendingAt = -Infinity
       let lastSent = -Infinity
       let frameTimer = 0
       let ready!: () => void
@@ -107,6 +109,7 @@ export class LocalCamera {
       track.addEventListener('ended', () => fail('Camera disconnected. Reconnect and calibrate again.'), { signal })
       window.addEventListener('pagehide', () => this.stop(), { signal })
       const suspend = () => {
+        pendingAt = -Infinity
         suspendedAt = performance.now()
         if (running) this.onFrame({ time: suspendedAt, capturedAt: suspendedAt, poses: [], hands: [] })
       }
@@ -130,6 +133,9 @@ export class LocalCamera {
         busy = false
         if (!track.muted && !document.hidden && data.frame.time > suspendedAt) {
           this.onFrame(clock.deliver(data.frame, performance.now()))
+          // A new exposure can arrive just before inference finishes. One
+          // missed 10 Hz callback can push the next result past input expiry.
+          if (pendingAt > suspendedAt && performance.now() - pendingAt <= SAMPLE_MS) capture(pendingAt)
         }
       }
 
@@ -142,8 +148,8 @@ export class LocalCamera {
       window.clearTimeout(frameTimer)
       running = true
 
-      // Keep at most one image in flight. Dropping intermediate frames instead
-      // of queueing them avoids replaying old gestures when the CPU is busy.
+      // Keep one bitmap in flight. Remember only the most recent callback
+      // time while busy so a late read never extends the life of an input.
       let callback = 0
       let lastVideoTime = -1
       const schedule = () => {
@@ -155,16 +161,22 @@ export class LocalCamera {
         if (signal.aborted) return
         schedule()
         const time = performance.now()
-        if (busy || track.muted || document.hidden || video.readyState < 2 ||
-            video.currentTime === lastVideoTime || time - lastSent < 1000 / TARGET_FPS) return
+        if (track.muted || document.hidden || video.readyState < 2 ||
+            video.currentTime === lastVideoTime || time - lastSent < SAMPLE_MS) return
         lastVideoTime = video.currentTime
-        lastSent = time
+        if (busy) pendingAt = time
+        else capture(time)
+      }
+      const capture = (time: number) => {
+        pendingAt = -Infinity
+        if (signal.aborted || track.muted || document.hidden || video.readyState < 2) return
+        lastSent = performance.now()
         busy = true
         frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), FRAME_TIMEOUT)
         createImageBitmap(video, clock.bitmapOptions(video.videoWidth, video.videoHeight)).then(image => {
           if (signal.aborted) return image.close()
-          const capture: Capture = { image, time }
-          worker.postMessage(capture, [image])
+          const message: Capture = { image, time }
+          worker.postMessage(message, [image])
         }).catch(error => {
           if (signal.aborted) return
           console.error('Camera image capture failed', error)
