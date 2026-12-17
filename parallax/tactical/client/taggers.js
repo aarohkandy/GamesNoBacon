@@ -434,10 +434,10 @@ export function createFlash(gun) {
     color: spec.light, blending: THREE.AdditiveBlending, transparent: true,
     depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
   })
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.071, 0.082, 24), mat)
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.045, .05, 24), mat)
   const rays = new THREE.Mesh(new THREE.OctahedronGeometry(1), mat)
-  rays.scale.set(0.044, 0.044, 0.166)
-  rays.position.z = -0.101
+  rays.scale.set(.024, .024, .077)
+  rays.position.z = -.05
   group.add(ring, rays)
   group.visible = false
   return group
@@ -478,6 +478,7 @@ function powerDeck(p, s, spec, id) {
     p.box(color, rail + .0015, h * .32, .019, x, end, .007, .003, [0, 0, sign * .09])
     p.box(rubber, rail * .67, h * .52, .004, x, .004, .016, .0015)
     p.box(s.light, .0014, h * .45, .0017, x + sign * .0013, .005, .0181, 0, null, 'light')
+    if (p.simple) continue
     for (let i = 0; i < spec.vents; i++) {
       const y = (.18 - i / spec.vents * .42) * h
       p.box(metal, rail * .77, .0028, .0028, x, y, .0186, .0006, [0, 0, sign * .35], 'alloy')
@@ -495,6 +496,14 @@ function powerDeck(p, s, spec, id) {
   }
   const count = id === 'prism' ? 8 : id === 'gust' ? 12 : 36
   const y = .007
+  if (p.simple) {
+    p.rod(metal, r + .0042, .006, 0, y, .021)
+    p.rod(rubber, r, .007, 0, y, .023)
+    p.add(new THREE.RingGeometry(.54 * r, .77 * r, 12), s.light, 0, y, .027, null, 'light')
+    p.rod(s.light, .31 * r, .002, 0, y, .0275, 'z', 6, 'light')
+    p.box(s.leading, .027, .011, .013, 0, -.46 * h, .01)
+    return
+  }
   p.rod(metal, r + .0042, .006, 0, y, .021, 'z', count)
   p.rod(rubber, r + .0022, .007, 0, y, .022, 'z', count)
   p.rod(s.dark, r - .0012, .007, 0, y, .023, 'z', count)
@@ -560,6 +569,24 @@ function wristModule(id) {
 export function createWristModule(id) {
   const key = id + '/wrist'
   if (!cache.has(key)) cache.set(key, wristModule(id))
+  return cache.get(key).clone()
+}
+
+// Remote players wear the same instrument as the first-person hand. Keep the
+// two existing world material batches, with no per-peer dial or lens passes.
+export function peerWrist(id) {
+  const key = id + '/peer'
+  if (!cache.has(key)) {
+    const p = new Parts(true)
+    powerDeck(p, equipment[id], modules[id], id)
+    const deck = p.build('Peer coil')
+    deck.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'ZXY')
+    deck.position.set(.052, 0, -.002)
+    const frame = new THREE.Group()
+    frame.name = 'Wrist / ' + id
+    frame.add(deck)
+    cache.set(key, frame)
+  }
   return cache.get(key).clone()
 }
 

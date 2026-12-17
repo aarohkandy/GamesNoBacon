@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { buildGlove } from '../../src/gloveModel.ts'
-import { dressSkin, loft, Parts } from './model-parts.js'
+import { dressSkin, loft, Parts, shadeGauges } from './model-parts.js'
+import { tailorFingers } from './glove-wear.js'
 
 const ink = 0x0b141c, seal = 0x172330, steel = 0x647985, titanium = 0xb0bec0
 const kit = {
-  a: { paint: 0xe45b22, light: 0xffcb60 },
-  b: { paint: 0x127397, light: 0x6eead8 },
+  a: { paint: 0xb54823, light: 0xffbf67 },
+  b: { paint: 0x20647b, light: 0x65d6d0 },
 }
 const up = new THREE.Vector3(0, 1, 0)
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
@@ -106,27 +107,35 @@ function seamGuards() {
 
 // Preserve the shading baked into each articulated piece. Paint and EL strips
 // get team colours once on a side change, never when a new frame arrives.
-function teamFinish(mesh) {
-  const color = mesh.geometry.getAttribute('color')
-  const pixels = color.array.slice()
-  const paint = new THREE.Color(), glow = new THREE.Color()
+function teamFinish(mesh, left) {
   const emissive = mesh.material.isMeshBasicMaterial
-  if (!emissive) dressSkin(mesh)
+  const painted = mesh.geometry.attributes.color.count
+  if (!emissive) tailorFingers(mesh, left)
+  const color = mesh.geometry.getAttribute('color')
+  const pixels = color.array.slice(0, painted * 3)
+  const paint = new THREE.Color(), glow = new THREE.Color()
+  if (!emissive) {
+    dressSkin(mesh)
+    // The tan repair and the dark knuckle folds use the same matte weave.
+    const { finish } = mesh.geometry.attributes
+    for (let i = painted; i < color.count; i++) finish.setXYZW(i, 1, .89, 0, 0)
+  }
   return team => {
     paint.setHex(kit[team].paint)
     glow.setHex(kit[team].light)
-    for (let i = 0; i < color.count; i++) {
+    for (let i = 0; i < painted; i++) {
       const r = pixels[3 * i], g = pixels[3 * i + 1], b = pixels[3 * i + 2]
       if (emissive && Math.max(r, g, b) > .36 && (r < g * .6 || g < r * .68)) {
         color.setXYZ(i, glow.r, glow.g, glow.b)
       } else if (!emissive && r > .3 && g < .3 * r) {
         color.setXYZ(i, paint.r * r, paint.g * r, paint.b * r)
       } else if (!emissive && g > .34 && b > .28) {
-        color.setXYZ(i, r * .34, g * .39, b * .43)
+        color.setXYZ(i, r * .24, g * .28, b * .3)
       } else if (!emissive) {
         color.setXYZ(i, r * .61, g * .64, b * .64)
       }
     }
+    if (emissive && !left) shadeGauges(mesh)
     color.needsUpdate = true
   }
 }
@@ -216,7 +225,7 @@ export function createGauntlet(left) {
   const thumbMid = thumbEnd.parent, thumbBase = thumbMid.parent
   const fingers = glove.hand.children.filter(child => child instanceof THREE.Bone && child !== thumbBase)
   const articulate = fingerDriver(glove, thumbBase, fingers, left)
-  const finish = skin.map(teamFinish)
+  const finish = skin.map(mesh => teamFinish(mesh, left))
   const frame = new THREE.Group()
   frame.name = left ? 'supportGlove' : 'gripGlove'
   const metric = new THREE.Group()
@@ -274,7 +283,6 @@ export function createGauntlet(left) {
     yaw = approach(yaw, lerp(yawTarget, .09, limit), 29)
     pitch = approach(pitch, lerp(pitchTarget, -1.07, limit), 29)
     glove.hand.rotation.set(pitch + s.kick * (1 - limit), yaw, turn, 'ZXY')
-    glove.lights.color.setScalar(1 + s.flash * .9)
     // The rig's authoring units are millimetres. Compute the fingertip in
     // overlay metres, independently of any world transform on the camera.
     const contact = Math.max(pinch, s.grab ?? 0)
@@ -286,11 +294,19 @@ export function createGauntlet(left) {
     thumbBase.rotation.x -= (left ? .2 : .12) * relaxed
     thumbMid.rotation.z -= (left ? .15 : .18) * relaxed
     thumbEnd.rotation.x -= (left ? .22 : .27) * relaxed
-    if (left) {
-      for (let i = 1; i < fingers.length; i++) {
-        fingers[i].rotation.z -= i * .046 * relaxed
-        fingers[i].rotation.x += i * .039 * relaxed
-      }
+    // At rest the fingers close progressively toward the little finger.
+    // Leave the firing index out of that curl. The support hand opens to
+    // receive a cell and both hands yield to a tracked wrist.
+    const rest = (1 - reach) * relaxed
+    thumbBase.rotation.z -= (left ? .065 : .26) * rest
+    thumbMid.rotation.z -= (left ? .08 : .21) * rest
+    for (let i = left ? 0 : 1; i < fingers.length; i++) {
+      const base = fingers[i], mid = base.children[0], end = mid.children[0]
+      const curl = (i ? .16 + .052 * i + .07 * s.clench : .095) * rest
+      base.rotation.z *= 1 - .62 * rest
+      base.rotation.x -= curl
+      mid.rotation.x -= 1.46 * curl
+      end.rotation.x -= .64 * curl
     }
     const pads = articulate(tracked?.curls, contact, settled ? 0 : step)
     if (tracked) fitReach(frame.position, pads, camera.aspect, h)
@@ -306,6 +322,9 @@ export function createGauntlet(left) {
     const length = axis.length()
     glove.cuff.quaternion.setFromUnitVectors(up, axis.normalize())
     glove.sleeve.scale.y = Math.max(.72, (length - .024) / .37)
+    const exposure = s.lightAt?.(frame.position) ?? s.exposure
+    glove.lights.color.setScalar(.12 + .27 * exposure + s.flash * .52)
+    return exposure
   }
 
   function dispose() {

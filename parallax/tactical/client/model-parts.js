@@ -1,8 +1,77 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-// Small, deterministic swatches give close-up gloves a woven nap and the
-// polymer shells fine scuffs. Only the first-person kit samples these maps.
+// Lay out the parts in millimetres on the alpha channel. Neutral grey keeps
+// the coating, dark values shade recesses and light values expose bare metal.
+const span = 160
+function contactMap(pixels, size, skin) {
+  const scale = size / span, half = size / 2
+  function stroke(x, y, endX, endY, radius, depth, feather = .5) {
+    const dx = endX - x, dy = endY - y
+    const reach = radius + feather
+    const min = a => Math.max(0, Math.floor(half + (a - reach) * scale))
+    const max = a => Math.min(size, Math.ceil(half + (a + reach) * scale))
+    const left = min(Math.min(x, endX)), right = max(Math.max(x, endX))
+    const top = max(Math.max(y, endY))
+    for (let j = min(Math.min(y, endY)); j < top; j++) {
+      for (let i = left; i < right; i++) {
+        const u = (i + .5 - half) / scale - x, v = (j + .5 - half) / scale - y
+        const t = THREE.MathUtils.clamp((u * dx + v * dy) / (dx * dx + dy * dy || 1), 0, 1)
+        const d = Math.sqrt((u - t * dx) ** 2 + (v - t * dy) ** 2)
+        if (d >= reach) continue
+        const k = 4 * (j * size + i) + 3
+        pixels[k] = Math.round(THREE.MathUtils.lerp(pixels[k], 128 + depth * 127,
+          1 - THREE.MathUtils.smoothstep(d, radius - feather, reach)))
+      }
+    }
+  }
+  function scrape(x, y, dx, dy, width) {
+    // A contact leaves a dark primer shoulder and an uneven polished land.
+    stroke(x, y, x + dx, y + dy, width + .65, -.68, .8)
+    stroke(x, y + .3, x + dx * .67, y + dy * .67, width, .98)
+    stroke(x + dx * .72, y + dy * .72, x + dx, y + dy, width * .47, .76)
+  }
+  if (skin) {
+    // Back plate under the 19 mm dial and cuff shoulders, in bind space.
+    stroke(1, 41, 1, 41, 20.5, -.94, 3.6)
+    for (const sign of [-1, 1]) {
+      stroke(36 * sign, -64, 36 * sign, -26, 10, -.8, 4)
+      stroke(26 * sign, -58, 26 * sign, -33, 5, -.56, 3)
+    }
+    scrape(20, 19, 9, 10, 1.24)
+    scrape(21, 23, 3.7, 4.6, .54)
+    scrape(-27, 30, -6.5, 14, .9)
+    scrape(-32, 39, -2.6, 5.8, .48)
+    scrape(28, 65, -9, 2.9, 1.35)
+    scrape(-17, 60, -4.5, -1.8, .78)
+    scrape(46, -55, 1, 6, .94)
+    scrape(-43, -60, -4, .6, .87)
+    return
+  }
+  // Cuff rails below the atlas centre, interchangeable emitter above it.
+  // Bolt spacing registers all four housings to the same service marks.
+  for (const sign of [-1, 1]) {
+    const rail = 39 * sign
+    stroke(rail, -52, rail, -38, 5.6, -.77, 1.4)
+    for (const [x, y, r] of [[rail, -60, 3.6], [rail, -30, 3.6], [24 * sign, 12, 3], [24 * sign, 64, 3]]) {
+      stroke(x, y, x, y, r + 1.25, -.96, 1.15)
+      stroke(x, y, x, y, r - .12, .8, .38)
+      stroke(x, y, x, y, r * .58, -.6, .4)
+    }
+  }
+  scrape(-42, -61, -1.2, -5, 1.1)
+  scrape(41, -27, 2.3, 3.2, .9)
+  scrape(35, -52, -.3, 8, .74)
+  scrape(-27, 9, -3.8, -2.3, 1.12)
+  scrape(27.5, 10.7, 2.6, -.6, .78)
+  scrape(27.5, 65.6, 2.5, 3.4, .81)
+  scrape(-38, 52, 1.6, 13, 1.42)
+  scrape(38, 19, -1, 8, 1.16)
+  scrape(15, 3, -11, -.8, 1.14)
+  scrape(-12, 72, 7, 1.2, .89)
+}
+
+// One read gives us twill, moulded grain, brushed metal and the contact map.
 function swatch(woven) {
   const size = 256
   const pixels = new Uint8Array(size * size * 4)
@@ -11,34 +80,27 @@ function swatch(woven) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
+  const angle = 2 * Math.PI / size
   for (let y = 0; y < size; y++) {
+    const v = angle * y
+    const brush = 214 + random() * 24 + 6 * Math.sin(16 * v)
     for (let x = 0; x < size; x++) {
       const offset = (y * size + x) * 4
-      // Four bundles per repeat, each with its own curved strand highlight.
-      const horizontal = (((x >> 2) - (y >> 2)) & 3) < 2
-      const strand = (horizontal ? y : x) & 3
-      const curl = (horizontal ? x + 2 * y : y - 2 * x) * Math.PI / 8
-      const surface = woven
-        ? 177 + [3, 35, 47, 26][strand] + 11 * Math.cos(curl) + random() * 16
-        : 229 + 7 * Math.cos(y * Math.PI / 2) + 18 * random()
-      pixels.fill(surface, offset, offset + 3)
-      pixels[offset + 3] = 255
+      const u = angle * x
+      // Offset each pick by one bundle. A longer warp than weft keeps the
+      // nap running down the sleeve at grazing angles.
+      const warp = (((x >> 2) - (y >> 3)) & 3) < 3
+      const strand = warp ? x & 3 : (y >> 1) & 3
+      const nap = [155, 202, 239, 211][strand] + 8 * Math.cos(16 * u - 8 * v)
+      pixels[offset] = nap + random() * 8
+      pixels[offset+1] = 217 + random() * 26
+      pixels[offset+2] = brush + 8 * Math.cos(7 * u + 37 * v) + random() * 3
+      pixels[offset+3] = 128
     }
   }
-  if (!woven) {
-    for (let i = 0; i < 58; i++) {
-      const start = random() * size, row = random() * size
-      const length = 2 + random() * 15, slope = random() * 0.58 - 0.29
-      for (let step = 0; step < length; step++) {
-        const x = Math.floor(start + step) % size
-        const y = Math.floor(row + step * slope + size) % size
-        const shade = 224 + 12 * Math.cos(step / length * Math.PI * 2)
-        const offset = (y * size + x) * 4
-        pixels.fill(shade, offset, offset + 3)
-      }
-    }
-  }
+  contactMap(pixels, size, woven)
   const map = new THREE.DataTexture(pixels, size, size)
+  map.name = woven ? 'Glove / compression twill' : 'Glove / protective shell'
   map.wrapS = map.wrapT = THREE.RepeatWrapping
   map.magFilter = THREE.LinearFilter
   map.minFilter = THREE.LinearMipmapLinearFilter
@@ -51,14 +113,90 @@ function swatch(woven) {
 const polymer = swatch(false)
 const weave = swatch(true)
 
+// A single material program covers the rigid kit. The skinned mesh uses the
+// same finish after deformation, with no additional passes or bump reads.
+function finishShader(shader) {
+  const varying = 'varying vec4 vFinish;\n'
+  shader.vertexShader = varying + 'attribute vec4 finish;\n' + shader.vertexShader
+    .replace('#include <color_vertex>', '#include <color_vertex>\n vFinish = finish;')
+  shader.fragmentShader = varying + shader.fragmentShader
+    .replace('#include <map_fragment>', `
+      vec4 grain = texture2D(map, vMapUv);
+      float nap = mix(mix(grain.g, grain.b, vFinish.z), grain.r, step(.9, vFinish.x));
+      float contact = (1. - abs(2. * vFinish.x - 1.)) * (grain.a * 2. - 1.);
+      float exposed = smoothstep(.02, .92, contact);
+      float recess = max(-contact, 0.);
+      float polish = vFinish.w * (1. - recess);
+      diffuseColor.rgb *= nap * (1. - .81 * recess);
+      diffuseColor.rgb += vec3(.060,.063,.065) * polish * polish;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74,.72,.66) * grain.b, exposed);
+    `)
+    .replace('#include <roughnessmap_fragment>', `
+      float roughnessFactor = clamp(vFinish.y + .22 * (nap - .9)
+        + .24 * recess - .105 * polish - .22 * exposed, .21, .94);
+    `)
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.z, .68, exposed);')
+}
+
+function material(map, roughness, metalness) {
+  const result = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness, metalness })
+  result.onBeforeCompile = finishShader
+  return result
+}
+
 // A whole rigid part becomes one draw per finish, regardless of the number
 // of seams, inserts, or panels. All the colour is baked into its vertices.
 const finishes = {
   remote: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.13 }),
-  shell: new THREE.MeshStandardMaterial({ vertexColors: true, map: polymer, roughness: 0.39, metalness: 0.29 }),
-  soft: new THREE.MeshStandardMaterial({ vertexColors: true, map: weave, roughness: 0.77, bumpMap: weave, bumpScale: 0.00031 }),
-  alloy: new THREE.MeshStandardMaterial({ vertexColors: true, map: polymer, roughness: 0.29, metalness: 0.55 }),
+  shell: material(polymer, .445, .055),
+  soft: material(weave, .88, 0),
+  alloy: material(polymer, .345, .69),
   light: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+}
+
+// The original blue/green ratios identify the authored fabric, rubber, metal
+// and paint even where the artist has darkened a joint. Read them once before
+// team paint replaces the colours. No changes to the skeleton or skin weights.
+const rubber = { roughness: .77, metalness: 0 }
+function skinFinish(color, i) {
+  const blue = color.getZ(i), green = color.getY(i)
+  if (blue < green * 1.1) return finishes.shell
+  if (blue < green * 1.8) return finishes.alloy
+  return blue < green * 2.2 ? finishes.soft : rubber
+}
+
+function finishVertices(geometry, uniform = null, mount = null) {
+  const { normal, color, position, skinIndex, uv } = geometry.attributes
+  const values = new Uint8Array(normal.count * 4)
+  for (let i = 0; i < normal.count; i++) {
+    let m = uniform || skinFinish(color, i)
+    const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i)
+    // A cuff rail, its gasket and its fastener share one rigid draw.
+    if (mount && color.getY(i) < .021 && color.getX(i) < .017) m = rubber
+    else if (mount?.cuff && color.getY(i) > .15) m = finishes.alloy
+    const cloth = m === finishes.soft
+    const bone = skinIndex?.getX(i)
+    const plate = (bone === 0 || bone === 2) && m === finishes.shell
+    const fixture = mount && m !== rubber && !cloth
+    const mapped = plate ? position.getZ(i) > 0 : fixture && nz > 0 && (!mount.cuff || position.getZ(i) < .0485)
+    // Keep UVs continuous where the mask fades out onto a return edge.
+    if (plate || fixture) {
+      const x = position.getX(i), y = position.getY(i)
+      const u = mount ? x * mount.scaleX : x
+      const v = mount ? y * mount.scaleY + mount.origin : y
+      uv.setXY(i, .5 + u / span, .5 + v / span)
+    }
+    // The raised bevels on the back of the hand take the scuffing. Recessed
+    // flats keep the grain, and the rubber seals and fabric stay unpolished.
+    const bevel = Math.min(1, 3.6 * (1 - Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz))))
+    const worn = cloth || m === rubber ? 0 : (.13 + .87 * bevel) * (.69 + .31 * nz)
+    // The first byte selects plain, contact-mapped, or woven material.
+    values[i*4] = cloth ? 255 : mapped ? 128 : 0
+    values[i*4+1] = Math.round(255 * m.roughness)
+    values[i*4+2] = Math.round(255 * m.metalness)
+    values[i*4+3] = Math.round(255 * worn)
+  }
+  geometry.setAttribute('finish', new THREE.BufferAttribute(values, 4, true))
 }
 
 // The shared articulated rig is authored in millimetres and in bone space.
@@ -71,15 +209,37 @@ export function dressSkin(mesh) {
     uv[2 * i + 1] = (pos.getY(i) + 0.62 * pos.getZ(i)) * 0.0056
   }
   mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  finishVertices(mesh.geometry)
   Object.assign(mesh.material, {
-    map: weave, bumpMap: weave, bumpScale: 0.00022, roughness: 0.53, metalness: 0.26,
+    map: weave, onBeforeCompile: finishShader,
   })
+}
+
+// Apply once after each team repaint. The three inset lenses on the right
+// cuff have a shaded lower lip and a brighter, slightly desaturated top face.
+export function shadeGauges(mesh) {
+  if (mesh.parent?.name !== 'Right wrist' || !mesh.material.isMeshBasicMaterial) return
+  const { position, skinIndex, normal, color } = mesh.geometry.attributes
+  const c = Math.cos(.3), s = Math.sin(.3)
+  for (let i = 0; i < position.count; i++) {
+    if (skinIndex.getX(i) !== 0 || Math.abs(Math.abs(position.getZ(i) - 49.5) - .75) > .001) continue
+    // Undo the tile's rake around its own centre. Match the 8 x 13 mm
+    // corners exactly so the wrist strip and the finger lights stay intact.
+    const x = position.getX(i), dx = x - 13 * Math.round(x / 13), dy = position.getY(i) + 46
+    const u = dx * c - dy * s, v = dx * s + dy * c
+    if (Math.abs(Math.abs(u) - 4) > .001 || Math.abs(Math.abs(v) - 6.5) > .001) continue
+    const front = normal.getZ(i) > .99
+    const gain = front ? (v > 0 ? 1.65 : .47) - u * .044 : normal.getY(i) > .9 ? .85 : .14
+    const glint = front && v > 0 ? (u < 0 ? .32 : .07) : 0
+    color.setXYZ(i, gain * color.getX(i) + glint, gain * color.getY(i) + glint, gain * color.getZ(i) + glint)
+  }
 }
 
 export class Parts {
   constructor(simple = false) {
     this.simple = simple
     this.batches = new Map()
+    this.bolts = []
   }
 
   add(geometry, color, x = 0, y = 0, z = 0, rotation = null, finish = 'shell') {
@@ -123,6 +283,11 @@ export class Parts {
   }
 
   rod(color, r, h, x, y, z, axis = 'z', sides = 10, finish = 'alloy') {
+    // Only off-axis metal fasteners register the plates. The small central
+    // lens on the Gust has a similar diameter.
+    if (!this.simple && finish === 'alloy' && axis === 'z' && x && y && sides >= 10 && r >= .0025 && r < .004) {
+      this.bolts.push([x, y])
+    }
     const geo = new THREE.CylinderGeometry(r, r, h, this.simple ? 6 : sides)
     if (axis === 'z') geo.rotateX(Math.PI / 2)
     if (axis === 'x') geo.rotateZ(Math.PI / 2)
@@ -151,18 +316,28 @@ export class Parts {
         [-a, y + b - k, z], [-a, y - b + k, z],
       ]
     })
-    this.add(loft(rings), color, 0, 0, 0, null, finish)
+    this.add(loft(rings, false, !this.simple), color, 0, 0, 0, null, finish)
   }
 
   build(name) {
     const group = new THREE.Group()
     group.name = name
+    // Register the four screw centres, independent of emitter width and length.
+    let mount = null
+    if (name === 'Locking cuff') mount = { cuff: true, scaleX: 1000, scaleY: 1000, origin: 0 }
+    else if (name.startsWith('tagger/') && this.bolts.length === 4) {
+      const [x, y] = this.bolts[0]
+      mount = { scaleX: 24 / Math.abs(x), scaleY: 26 / Math.abs(y), origin: 38 }
+    }
     for (const [finish, data] of this.batches) {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.v, 3))
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.n, 3))
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(data.c, 3))
-      if (data.uv.length) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2))
+      if (data.uv.length) {
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2))
+        finishVertices(geometry, finishes[finish], mount)
+      }
       geometry.setIndex(data.i)
       geometry.computeBoundingSphere()
       const mesh = new THREE.Mesh(geometry, finishes[finish])
@@ -171,11 +346,12 @@ export class Parts {
       group.add(mesh)
     }
     this.batches.clear()
+    this.bolts.length = 0
     return group
   }
 }
 
-export function loft(rings, smooth = false) {
+export function loft(rings, smooth = false, rolled = false) {
   const points = rings.flat(2)
   const count = rings[0].length
   const last = (rings.length - 1) * count
@@ -195,5 +371,31 @@ export function loft(rings, smooth = false) {
   const result = smooth ? indexed : indexed.toNonIndexed()
   if (!smooth) indexed.dispose()
   result.computeVertexNormals()
+  if (rolled && !smooth) rollEdges(result, rings, indices)
   return result
+}
+
+// A shallow crown on the broad faces lets a reflection travel across the
+// plate as the hand turns. Use the contour bisector at each corner so the
+// highlight stays independent of the triangles used to close the cap.
+function rollEdges(geometry, rings, indices) {
+  const contour = []
+  for (let j = 0; j < rings.length; j++) {
+    const ring = rings[j]
+    const axial = j === 0 ? -1 : j === rings.length - 1 ? 1 : 0
+    const sides = ring.map(([x, y], i) => {
+      const next = ring[(i + 1) % ring.length]
+      return new THREE.Vector2(next[1] - y, x - next[0]).normalize()
+    })
+    for (let i = 0; i < ring.length; i++) {
+      const bisector = sides[i].clone().add(sides[(i + ring.length - 1) % ring.length]).normalize()
+      contour.push(new THREE.Vector3(bisector.x, bisector.y, axial))
+    }
+  }
+  const normals = geometry.getAttribute('normal'), n = new THREE.Vector3()
+  for (let i = 0; i < normals.count; i++) {
+    n.fromBufferAttribute(normals, i)
+    n.addScaledVector(contour[indices[i]], Math.abs(n.z) > .94 ? .086 : .24).normalize()
+    normals.setXYZ(i, n.x, n.y, n.z)
+  }
 }

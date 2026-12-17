@@ -53,7 +53,7 @@
         </h1>
         <div class="kicker"><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
       </header>
-      <form id="match-form" inert>
+      <form id="match-form" inert aria-busy="true">
         <div class="tabs" role="group" aria-label="Match type">
           <button type="button" id="mode-solo" aria-pressed="true"><svg class="icon"><use href="#i-person"/></svg>Solo vs bots</button>
           <button type="button" id="mode-lan" aria-pressed="false"><svg class="icon"><use href="#i-lan"/></svg>Private LAN</button>
@@ -76,18 +76,18 @@
         <div id="lan-guide" hidden></div>
         <p id="menu-error" role="alert" hidden></p>
         <div class="launch">
-          <button id="play" data-do="keyboard" type="submit" class="primary"><svg class="icon"><use href="#i-keyboard"/></svg><span id="play-label">Play with keyboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
-          <button id="play-camera" data-do="camera" type="submit" class="primary camera-button"><svg class="icon"><use href="#i-camera"/></svg><span id="camera-label">Start with camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+          <button id="play" disabled data-do="keyboard" type="submit" class="primary"><svg class="icon"><use href="#i-keyboard"/></svg><span id="play-label">Play with keyboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+          <button id="play-camera" disabled data-do="camera" type="submit" class="primary camera-button"><svg class="icon"><use href="#i-camera"/></svg><span id="camera-label">Start with camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
         </div>
-        <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>On-device only. No recording.</span><button id="camera-practice" type="submit">Practice with camera</button><button type="button" data-open="guide" data-guide="camera">Guide</button></div>
+        <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>On-device only. No recording.</span><button id="camera-practice" disabled type="submit">Practice with camera</button><button type="button" data-open="guide" data-guide="camera">Guide</button></div>
       </form>
     </section>
     <aside class="place" aria-label="Choose arena">
-      <div id="arena-load" role="status">Preparing arena…</div>
-      <div class="kicker"><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 02</span></div>
-      <h2 id="map-name">Aphelion</h2>
-      <div class="map-actions">
-        <p id="map-detail">Orbital megacarrier</p>
+      <div id="arena-load" role="status">Preparing the first frame…</div>
+      <div class="kicker" id="arena-position" hidden><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 02</span></div>
+      <h2 id="map-name" hidden>Aphelion</h2>
+      <div class="map-actions" id="map-actions" hidden>
+        <p id="map-detail">A stolen voice<br>keeps Kestrel circling.</p>
         <button id="map-prev" aria-label="Previous arena"><svg class="icon"><use href="#i-arrow"/></svg></button>
         <button id="map-next" aria-label="Next arena"><svg class="icon"><use href="#i-arrow"/></svg></button>
       </div>
@@ -119,7 +119,7 @@
     <div id="feed"></div>
     <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
-    <div id="banner" hidden><div class="kicker" id="outcome"></div><strong id="result"></strong><span id="reason"></span></div>
+    <div id="banner" hidden><div class="kicker" id="outcome"></div><strong id="result"></strong><span id="route-result" hidden></span><span id="reason"></span></div>
     <div id="interaction" hidden><div id="prompt"></div><div id="interact-track"><div id="progress"></div></div></div>
     <div id="queued" role="status" hidden>Queued for the next round</div>
     <div id="spectating" hidden><div class="kicker"><svg class="icon"><use href="#i-eye"/></svg> Spectating</div><strong id="spectator-name"></strong><span>Click to switch</span></div>
@@ -171,8 +171,8 @@
   <dialog class="panel guide-panel" id="guide">
     <header><div><div class="kicker">Uplink <i></i> First to 5</div><h2>How to play</h2></div><button class="close" data-close aria-label="Close controls"><svg class="icon"><use href="#i-x"/></svg></button></header>
     <div class="objectives">
-      <p><b class="ember"><svg class="icon"><use href="#i-ember"/></svg>Ember</b>Hold <kbd>E</kbd> at A or B for 3 seconds. Protect the link until the upload completes.</p>
-      <p><b class="tide"><svg class="icon"><use href="#i-tide"/></svg>Tide</b>Defend both sites. If Ember links, hold <kbd>E</kbd> at the device for 4 seconds to disconnect.</p>
+      <p><b class="ember"><svg class="icon"><use href="#i-ember"/></svg>Ember</b>Beat rescuers to Morrow’s recorder. Hold <kbd>E</kbd> at A or B for 3 seconds to upload Captain Vale’s stolen voice. Guard the upload.</p>
+      <p><b class="tide"><svg class="icon"><use href="#i-tide"/></svg>Tide</b>Restore the rescue route to Morrow. Defend both sites. Hold <kbd>E</kbd> at Ember’s device for 4 seconds to disconnect it.</p>
     </div>
     <div class="tabs guide-tabs" role="group" aria-label="Control scheme">
       <button type="button" data-guide-tab="keyboard" aria-pressed="true"><svg class="icon"><use href="#i-keyboard"/></svg>Keyboard &amp; mouse</button>

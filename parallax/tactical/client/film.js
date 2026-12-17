@@ -86,7 +86,7 @@ function buffers(samples, city) {
   const source = { value: frame.texture }
   const gather = pass(extract, { source, pixel: { value: new T.Vector2() } })
   const blur = pass(diffuse, { source: { value: a.texture }, axis: { value: new T.Vector2() } })
-  const output = pass(grade, { source, glow: { value: a.texture }, scatter: { value: city ? .134 : .108 } }, true)
+  const output = pass(grade, { source, glow: { value: a.texture }, scatter: { value: city ? .088 : .077 } }, true)
   const quad = new FullScreenQuad(gather)
   return {
     frame,

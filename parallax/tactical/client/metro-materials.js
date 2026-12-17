@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { brushedSheet } from './case-lid.js'
 import { interior, setGlassShader } from './metro-rooms.js'
 
 const names = [
@@ -10,8 +11,8 @@ const names = [
   ['23','NORTHBOUND','#b9ecff','#1a2938'],
   ['MX','MATRIX   TAXI','#ffd438','#302318'],
   ['07','NIGHT  MARKET','#ff9e73','#371b25'],
-  ['A','FOUNDRY   /   A','#ffbf60','#642516'],
-  ['B','CONCOURSE   /   B','#90fdff','#123e60'],
+  ['A','FOUNDRY','#ffbf60','#642516'],
+  ['B','CONCOURSE','#90fdff','#123e60'],
   ['N°','NOVA  OPTICS','#e998ff','#231529'],
   ['9','NINE   ROOMS','#feca89','#2a2422'],
   ['TR','R A I N   L I N E','#f0f5ff','#1b3141'],
@@ -19,17 +20,15 @@ const names = [
   ['KT','KATO    MOTORS','#ff5044','#391c26'],
 ]
 const spots = [
-  ['PULSE','08', '#ff5820','#710a32','#fff4bb'],
+  ['','','#cf4436','#ffac58','#ffe3a0'],
   ['ORBIT','LIFE', '#1365b8','#0d1e41','#94f6ff'],
   ['NOVA','16', '#ab346d','#251548','#ffe6aa'],
   ['MIZU','H₂O', '#1ae2d3','#045b78','#f0fefd'],
   ['A','01', '#ce5914','#571d14','#ffe09e'],
   ['B','02', '#125682','#09344a','#8bffff'],
   ['VESTA','HOTEL', '#e6516e','#2b182c','#ffe8b8'],
-  ['METRO','23', '#f4ba39','#9a4819','#202632'],
+  ['','','#213843','#152430','#dbdace'],
 ]
-export const retailCount=names.length
-
 export function metroMaterials(low) {
   let seed = 770133
   const rand = () => (seed = Math.imul(seed,1664525)+1013904223>>>0)/4294967296
@@ -67,13 +66,30 @@ export function metroMaterials(low) {
   }
   names.forEach(([number,label,pigment,back],i)=>tile('s'+i,(i%4)*512,Math.floor(i/4)*128,512,128,()=>{
     rect(0,0,512,128,back)
-    rect(0,4,512,3,pigment)
-    rect(0,119,512,2,pigment)
-    rect(15,17,92,91,pigment)
-    text(number,61,65,61,back,78,900)
-    text(label,308,57,48,pigment,360,750)
-    text(i===8||i===9?'G A T E     /     R E L A Y':'R A I N     D I S T R I C T    +    M E T R O',306,96,13,pigment,360,500)
-    rect(113,17,2,91,pigment)
+    if([0,5,8,9,12].includes(i)){
+      // Only the transit authority uses numbered stops and backlit enamel.
+      rect(15,17,92,94,pigment)
+      text(number,61,69,65,back,78,900)
+      text(label,308,68,54,pigment,347,750)
+    }else if(i===6){
+      for(const x of [12,424])for(let k=0;k<9;k++){
+        if(k%2===0)rect(x+k%3*26,27+Math.floor(k/3)*26,26,26,pigment)
+      }
+      text('MATRIX TAXI',256,68,55,pigment,292,900)
+    }else if(i===14){
+      c.save();c.transform(1,0,-.28,1,18,0)
+      for(const x of [28,52,76])rect(x,29,14,70,pigment)
+      text(label,291,68,52,pigment,352,900)
+      c.restore()
+    }else{
+      c.font='52px Georgia, serif'
+      c.fillStyle=pigment;c.textAlign='center';c.textBaseline='middle'
+      c.fillText(label,256,68,403)
+    }
+    for(let k=0;k<46;k++){
+      const x=(k*193+i*37)%512
+      rect(x,0,2+k%3,12+(x*17)%74,'rgba(5,14,23,.13)')
+    }
     for(let j=0;j<512;j+=4)rect(j,0,.65,128,'rgba(0,0,0,.18)')
   }))
   // Two independently addressable half-panels let opposing entrances reverse
@@ -82,18 +98,63 @@ export function metroMaterials(low) {
     tile('route'+id,1536+256*i,384,256,128,()=>{
       const ink=i?'#8cf7ff':'#ffc373',wall=i?'#0c3449':'#4b2318'
       rect(0,0,256,128,wall)
-      rect(0,4,256,3,ink)
-      rect(0,119,256,2,ink)
       rect(10,17,86,92,ink)
       text(id,53,68,79,wall,76,900)
-      text(i?'CONCOURSE':'FOUNDRY',174,57,28,ink,140,800)
-      text(i?'E A S T  /  0 2':'W E S T  /  0 1',173,90,14,ink,134,550)
+      text(i?'CONCOURSE':'FOUNDRY',174,67,28,ink,140,800)
     })
   }
   spots.forEach(([title,side,top,bottom,ink],i)=>tile('a'+i,i*256,512,256,512,()=>{
     const grad=c.createLinearGradient(0,0,155,512)
     grad.addColorStop(0,top);grad.addColorStop(1,bottom)
     rect(0,0,256,512,grad)
+    if(i===0){
+      // A railway travel print. Match the silhouette of the elevated line
+      // outside the exchange and carry its warm reflections into the street.
+      circle(153,154,79,ink)
+      for(const [x,y,w] of [[0,90,99],[95,102,30],[177,162,79],[135,168,55],[0,211,126]]){
+        rect(x,y,w,3,'rgba(255,222,156,.63)')
+      }
+      const hills=['#c05a50','#983d4c','#592c4a','#2d2039']
+      hills.forEach((tint,j)=>{
+        for(let x=0;x<256;x++){
+          const y=211+56*j+Math.sin(.017*x+3*j)*45+Math.sin(.068*x+j)*6+Math.sin(.35*x)*2
+          rect(x,Math.round(y),1,512-y,tint)
+        }
+      })
+      c.save();c.translate(0,284);c.rotate(-.21)
+      const rail='#201929'
+      for(const x of [24,196]){
+        rect(x,5,12,192,rail)
+        rect(x-13,6,38,9,rail)
+      }
+      rect(-18,0,295,9,rail)
+      for(let x=-18;x<187;x+=69){
+        rect(x,-21,67,20,rail)
+        for(let j=0;j<6;j++)rect(x+5+10*j,-17,7,8,ink)
+      }
+      c.restore()
+      text('RAIN LINE',128,447,39,'#edbb87',203,800)
+      for(let j=0;j<512;j+=4)rect(0,j,256,.65,'rgba(18,9,18,.25)')
+      return
+    }
+    if(i===7){
+      // A sheltered station timetable with a paper notice taped to the glass.
+      text('Departures',128,46,32,ink,198,700)
+      const stops=['North Quay','Night Market','Foundry','Concourse']
+      for(let row=0;row<8;row++){
+        const y=88+row*38
+        rect(14,y-17,228,1,'#566168')
+        text(stops[row%4],90,y,18,ink,131,500)
+        text('20:'+String(4+row*7).padStart(2,'0'),196,y,18,'#eeb973',55)
+      }
+      c.save();c.translate(125,421);c.rotate(-.072)
+      rect(-88,-47,176,94,'#ccc6aa')
+      text('Lost keys?',0,-13,24,'#522f24',138)
+      text('Ask at the counter',0,17,15,'#313437',133,500)
+      for(const x of [-79,48])rect(x,-54,33,16,'rgba(180,165,122,.75)')
+      c.restore()
+      return
+    }
     if(i===4||i===5){
       for(let y=0;y<512;y+=12)rect(0,y,256,1,'rgba(20,25,32,.25)')
       rect(7,10,242,3,ink);rect(7,499,242,3,ink)
@@ -125,10 +186,7 @@ export function metroMaterials(low) {
       text(side,0,0,78,ink,155)
     }
     c.restore()
-    text('M E R I D I A N    /    2 2 0 4',128,29,13,ink,226,600)
     text(title,128,86,63,ink,224,900)
-    text(i%3===0?'PURE    CURRENT':'THE  NEXT  LIGHT',128,431,26,ink,223)
-    for(let j=0;j<62;j++)rect(31+rand()*194,463,.5+rand()*2,20,ink)
     for(let j=0;j<512;j+=4)rect(0,j,256,.75,'rgba(19,9,26,.22)')
   }))
   for(let i=0;i<8;i++)tile('w'+i,(i%4)*512,1024+Math.floor(i/4)*512,512,512,()=>{
@@ -147,9 +205,10 @@ export function metroMaterials(low) {
     return m
   }
   const glass=luminous(atlas,1)
+  glass.userData.reflectFixtures = true
   setGlassShader(glass,rand)
   const clock={value:0}
-  const displays=luminous(atlas,1.65)
+  const displays=luminous(atlas,1.18)
   displays.onBeforeCompile=shader=>{
     shader.uniforms.metroTime=clock
     shader.fragmentShader='uniform float metroTime;\n'+shader.fragmentShader
@@ -169,10 +228,15 @@ export function metroMaterials(low) {
   glow.needsUpdate=true;glow.magFilter=T.LinearFilter
   const haze=new T.MeshBasicMaterial({vertexColors:true,map:glow,transparent:true,opacity:.36,
     depthWrite:false,blending:T.AdditiveBlending})
+  const [sheet,grain]=brushedSheet(low?128:256,rand)
+  const grille=standard(.43,.39,.003)
+  grille.map=sheet
+  grille.roughnessMap=grain
+  if(!low)grille.bumpMap=grain
   return {loc,clock,materials:{
     shell:standard(.46,.2,.012), steel:standard(.38,.31,.006),trim:standard(.31,.44,.002),
-    concrete:standard(.74,.08,.022),grille:standard(.53,.18,.009),
-    glass,haze,screen:displays,sign:luminous(atlas,1.45),led:luminous(null,2.65),
+    concrete:standard(.74,.08,.022),grille,
+    glass,haze,screen:displays,sign:luminous(atlas,1.16),led:luminous(null,1.74),
   }}
 }
 

@@ -1,19 +1,20 @@
+import { headgear } from './operator-head.js'
 import { ALLOY, CYAN, FABRIC, GLASS, GOLD, PLATE, RUBBER, WEB, tailor } from './operator-mesh.js'
 
 const kits = {
   a: {
-    cloth: 0x746963, pants: 0x555150, panel: 0x8b7763, shell: 0xc2aa89, edge: 0xe1c9ad,
-    harness: 0x4e4441, visor: 0xb97e44, marking: 0xf38327, signal: 0xffab42, lamp: GOLD,
+    cloth: 0x8b6550, pants: 0x514a47, panel: 0x6f5747, shell: 0x947a5e, edge: 0xbaa689,
+    harness: 0x392f2b, visor: 0xc48643, marking: 0xf37920, signal: 0xffab42, lamp: GOLD,
   },
   b: {
-    cloth: 0x536d7b, pants: 0x405465, panel: 0x658295, shell: 0x94bccc, edge: 0xc4dfeb,
-    harness: 0x394855, visor: 0x3c829d, marking: 0x26b7ca, signal: 0x72e4f2, lamp: CYAN,
+    cloth: 0x476b80, pants: 0x34465a, panel: 0x3d6379, shell: 0x7795a1, edge: 0x92afc1,
+    harness: 0x263745, visor: 0x3497b8, marking: 0x21bdcd, signal: 0x72e4f2, lamp: CYAN,
   },
 }
 const ink = 0x11171d, gasket = 0x1c242b, graphite = 0x303942, alloy = 0x727c81
 const stitch = 0xbcc1bb, glass = 0x101e2a, sides = [-1, 1]
 
-function jacket({ loft, box }, k, pelvis, spine) {
+function jacket({ loft, box }, k, pelvis, spine, variant) {
   loft(pelvis, k.pants, [
     [-0.099, 0.276, 0.2], [-0.047, 0.371, 0.271, 0, 0.016],
     [0.039, 0.374, 0.255, 0, 0.009], [0.105, 0.333, 0.226],
@@ -24,10 +25,10 @@ function jacket({ loft, box }, k, pelvis, spine) {
   box(pelvis, alloy, 0, 0.044, -0.148, 0.066, 0.031, 0.009)
   box(pelvis, ink, 0, 0.044, -0.154, 0.037, 0.016, 0.004)
   loft(spine, k.cloth, [
-    [0.056, 0.35, 0.244], [0.089, 0.367, 0.264, 0, 0, 0.71],
-    [0.117, 0.382, 0.269], [0.14, 0.361, 0.252, 0, 0, 0.8],
-    [0.165, 0.374, 0.259], [0.211, 0.35, 0.25], [0.385, 0.457, 0.29, 0, -0.009],
-    [0.465, 0.489, 0.269], [0.497, 0.465, 0.242], [0.556, 0.232, 0.19, 0, -0.012],
+    [0.056, 0.35, 0.244], [0.089, 0.356, 0.258, 0, 0, 0.63],
+    [0.117, 0.357, 0.256], [0.14, 0.32, 0.216, 0, 0, 0.6],
+    [0.165, 0.345, 0.241], [0.211, 0.35, 0.25], [0.385, 0.427, 0.29, 0, -0.009],
+    [0.452, 0.466, 0.269], [0.497, 0.416, 0.242], [0.556, 0.232, 0.19, 0, -0.012],
   ], 16)
   // A curved carrier follows the rib cage. The front and back shells have
   // stepped, chamfered edges, with a recessed channel between the two halves.
@@ -46,19 +47,25 @@ function jacket({ loft, box }, k, pelvis, spine) {
       [0.467, 0.096, 0.026, s * 0.061, -0.154],
     ], 8, 0.53)
     box(spine, k.harness, s * 0.143, 0.456, -0.141, 0.054, 0.169, 0.039, 0.25, -s * 0.32, s * 0.143)
-    box(spine, k.harness, s * 0.134, 0.525, -0.012, 0.055, 0.036, 0.243, 0.084, 0, -s * 0.18)
+    box(spine, k.harness, s * 0.134, 0.525, -0.018, 0.055, 0.036, 0.255, 0.084, 0, -s * 0.18)
     box(spine, graphite, s * 0.148, 0.452, -0.165, 0.057, 0.048, 0.017, 0.25, -s * 0.32, s * 0.143)
     box(spine, alloy, s * 0.148, 0.456, -0.176, 0.039, 0.009, 0.006, 0.25, -s * 0.32, s * 0.143)
-    for (let i = 0; i < 3; i++) {
-      box(spine, k.panel, s * 0.19, 0.21 + i * 0.037, 0, 0.035, 0.024, 0.181)
-      box(spine, k.harness, s * 0.207, 0.21 + i * 0.037, 0, 0.008, 0.013, 0.168)
+    const rib = s * .192
+    loft(spine, k.harness, [
+      [.185,.039,.135,rib,0,.4],[.207,.054,.177,rib,0,.9],[.268,.052,.185,rib],
+      [.287,.031,.153,rib,0,.58],
+    ], 8, .67)
+    box(spine, k.panel, s * .216, .232, 0, .008, .037, .167)
+    // Only the dominant side carries the rigid holster. Leave the opposing
+    // hip loose, so that the waist follows the loaded leg.
+    if (s === 1) {
+      loft(pelvis, k.harness, [
+        [-.073,.036,.075,.187,.022],[-.05,.056,.108,.18,.02],
+        [.043,.059,.12,.177,.025],[.067,.046,.092,.173,.03],
+      ], 8, .6)
+      box(pelvis, k.panel, .206,.028,.03,.012,.052,.098,0,0,.095)
+      box(pelvis, ink,.214,.012,.03,.007,.033,.023)
     }
-    loft(pelvis, k.harness, [
-      [-0.073, 0.045, 0.093, s * 0.187, 0.03], [-0.052, 0.076, 0.132, s * 0.184, 0.03],
-      [0.046, 0.075, 0.13, s * 0.178, 0.03], [0.069, 0.053, 0.105, s * 0.179, 0.03],
-    ], 8, 0.46)
-    box(pelvis, k.panel, s * 0.219, 0.026, 0.03, 0.014, 0.061, 0.111, 0, 0, s * 0.095)
-    box(pelvis, ink, s * 0.229, 0.01, 0.03, 0.011, 0.036, 0.033)
   }
   // Individually stitched utility sleeves and elastic pull tabs.
   for (let i = -1; i <= 1; i++) {
@@ -75,13 +82,23 @@ function jacket({ loft, box }, k, pelvis, spine) {
   box(spine, k.signal, -0.084, 0.388, -0.205, 0.051, 0.008, 0.003)
   for (let i = 0; i < 3; i++) box(spine, stitch, 0.046 + i * 0.014, 0.405, -0.197, 0.007, 0.023, 0.006, 0, 0, -0.33)
 
-  // Collar folds seal the gap below the helmet when tracking overhead.
-  loft(spine, gasket, [
-    [0.504, 0.218, 0.204, 0, -0.023], [0.537, 0.242, 0.233, 0, -0.023],
-    [0.568, 0.216, 0.219, 0, -0.032], [0.577, 0.208, 0.207, 0, -0.033, 0.64],
-    [0.591, 0.21, 0.205, 0, -0.036], [0.664, 0.143, 0.163, 0, -0.043],
+  // A visible neck between the jaw and the shoulders. An offset scarf
+  // hangs lower on the lead shoulder, clear of the stock.
+  loft(spine, variant === 2 ? k.skin : gasket, [
+    [.493,.206,.182,0,-.019,.36],[.541,.168,.161,0,-.022,.66],
+    [.596,.138,.14,0,-.031,.85],[.649,.154,.156,0,-.043,.37],
   ], 12)
-  loft(spine, k.panel, [[0.519, 0.267, 0.249, 0, -0.019], [0.55, 0.258, 0.238, 0, -0.025]], 12)
+  if (variant !== 1) {
+    const hood = variant === 2
+    loft(spine, hood ? k.cloth : k.panel, [
+      [.441,.269,.184,0,.044,.42,-.063,.031],[.475,.329,.27,0,.057,.65,-.062,.021],
+      [.501,.349,.299,0,.054,1,-.049,.021],[.508,.313,.299,0,.044,.48,-.036,.018],
+      [.536,.302,.298,0,.028,1,-.041,-.011],[.545,.267,.268,0,.02,.65,-.038,-.008],
+      [.559,.232,.221,0,.007,1,-.033,.002],[.567,.197,.21,0,.005,.48,-.033],
+    ],14,.91)
+  } else {
+    loft(spine,k.panel,[[.496,.241,.219,0,-.008,.5],[.558,.214,.223,0,-.018,1,.012]],14)
+  }
   for (const s of sides) {
     box(spine, k.marking, s * .072, .437, -.194, .108, .041, .012, -.14, -s * .14, s * .25)
     box(spine, k.signal, s * .072, .443, -.201, .077, .009, .005, -.14, -s * .14, s * .25)
@@ -94,19 +111,29 @@ function powerPack({ loft, box, seam }, k, spine, variant) {
     [0.429, 0.286, 0.146, 0, 0.157], [0.49, 0.242, 0.101, 0, 0.151],
     [0.507, 0.177, 0.071, 0, 0.147],
   ], 10, 0.58)
-  loft(spine, k.shell, [
-    [0.191, 0.18, 0.053, 0, 0.212], [0.237, 0.253, 0.063, 0, 0.216],
-    [0.397, 0.24, 0.054, 0, 0.222], [0.457, 0.167, 0.05, 0, 0.205],
+  loft(spine, variant === 1 ? k.shell : k.panel, [
+    [0.191, 0.157, 0.053, 0, 0.212, .46], [0.237, 0.245, 0.063, 0, 0.216, .73],
+    [0.397, 0.24, 0.054, 0, 0.222], [0.457, 0.145, 0.05, 0, 0.205, .7],
   ], 8, 0.59)
   for (const s of sides) {
     box(spine, graphite, s * 0.099, 0.306, 0.24, 0.024, 0.134, 0.022, 0, 0, -s * 0.069)
-    box(spine, k.marking, s * .046, .383, .252, .099, .049, .011, 0, 0, s * .33)
-    box(spine, k.signal, s * .046, .383, .259, .082, .016, .006, 0, 0, s * .33)
+    box(spine, k.marking, s * .044, .383, .252, .091, .034, .011, 0, 0, s * .33)
+    box(spine, k.signal, s * .044, .383, .259, .069, .01, .006, 0, 0, s * .33)
     seam(spine, ink, [s * 0.155, 0.262, 0.172], [s * 0.149, 0.426, 0.154], 0.011)
   }
-  for (let i = 0; i < 4; i++) box(spine, gasket, 0, 0.254 + i * 0.021, 0.249, 0.129, 0.012, 0.01)
+  if (variant === 1) {
+    for (let i = 0; i < 4; i++) box(spine, gasket, 0, .254 + i * .021, .249, .129, .012, .01)
+  } else {
+    loft(spine, k.harness, [
+      [.184,.145,.049,0,.219,.42],[.211,.184,.067,0,.225],
+      [.274,.188,.066,0,.232],[.303,.18,.065,0,.228],[.323,.157,.037,0,.227],
+    ], 10,.55)
+    box(spine, k.panel, 0,.3,.262,.155,.049,.011,-.13)
+    box(spine, ink, 0,.285,.271,.025,.056,.011)
+    box(spine, alloy, 0,.279,.279,.027,.018,.006)
+  }
   box(spine, ink, -0.16, 0.38, 0.142, 0.047, 0.145, 0.081)
-  seam(spine, graphite, [-.164, .44, .148], [-.183, variant === 2 ? .754 : .61, .176], .006)
+  seam(spine, graphite, [-.164, .44, .148], [-.186, variant === 2 ? .568 : .61, .176], .006)
   if (variant === 1) {
     // Paired sealed battery cartridges, with contrasting ceramic guards.
     for (const s of sides) {
@@ -115,9 +142,8 @@ function powerPack({ loft, box, seam }, k, spine, variant) {
       box(spine, k.marking, s * .154, .325, .218, .054, .098, .014)
     }
   } else if (variant === 2) {
-    box(spine, k.panel, .115, .435, .167, .088, .154, .115)
-    box(spine, k.marking, .115, .493, .17, .092, .025, .118)
-    seam(spine, graphite, [.119, .5, .161], [.146, .688, .191], .007)
+    box(spine, k.panel, .115, .418, .167, .079, .12, .111)
+    box(spine, k.marking, .115, .461, .17, .081, .016, .113)
     box(spine, k.signal, .115, .421, .227, .049, .021, .007)
   } else {
     box(spine, k.panel, 0, .185, .177, .286, .094, .117)
@@ -125,111 +151,31 @@ function powerPack({ loft, box, seam }, k, spine, variant) {
   }
 }
 
-function helmet({ loft, box, seam, rim, visor }, k, head, variant) {
-  loft(head, gasket, [
-    [-0.084, 0.128, 0.167, 0, -0.019], [-0.043, 0.177, 0.218, 0, -0.009],
-    [0.046, 0.206, 0.244], [0.14, 0.199, 0.226], [0.185, 0.145, 0.158],
-  ], 14)
-  // Cheek contours taper into a narrow chin. The brow projects just above
-  // the curved smoked lens, with a single transparent-display reference rim.
-  loft(head, k.panel, [
-    [-0.083, 0.118, 0.084, 0, -0.072], [-0.052, 0.167, 0.13, 0, -0.061],
-    [-0.018, 0.194, 0.124, 0, -0.062], [0.029, 0.206, 0.117, 0, -0.052],
-  ], 12, 0.72)
-  loft(head, ink, [
-    [-0.012, 0.137, 0.092, 0, -0.093], [0.008, 0.207, 0.141, 0, -0.071],
-    [0.067, 0.233, 0.159, 0, -0.053], [0.11, 0.228, 0.158, 0, -0.051],
-  ], 16, 0.69)
-  visor(head, k.visor)
-  loft(head, graphite, [
-    [-0.073, 0.076, 0.049, 0, -0.106], [-0.047, 0.114, 0.059, 0, -0.109],
-    [-0.017, 0.104, 0.051, 0, -0.114], [0.015, 0.05, 0.033, 0, -0.121],
-  ], 8, 0.54)
-  for (let i = 0; i < 3; i++) box(head, ink, 0, -0.052 + i * 0.012, -0.14, 0.067 - 0.008 * i, 0.005, 0.006)
-  seam(head, k.signal, [-0.061, 0.074, -0.151], [-0.031, 0.074, -0.16], 0.0018)
-  seam(head, k.signal, [-0.031, 0.074, -0.16], [0.011, 0.074, -0.163], 0.0018)
-  rim(head, k.signal, [0.058, 0.048, -0.153], 0.013, [0, -0.39, 0])
-  loft(head, ink, [[0.089, 0.253, 0.294, 0, -0.005], [0.112, 0.255, 0.297, 0, -0.002]], 16)
-  loft(head, k.shell, [
-    [0.101, 0.26, 0.3, 0, -0.002, 0.68], [0.123, 0.26, 0.293],
-    [0.159, 0.244, 0.269, 0, 0.005], [0.192, 0.19, 0.223, 0, 0.011],
-    [0.21, 0.133, 0.165, 0, 0.011], [0.218, 0.058, 0.092, 0, 0.013],
-  ], 16, 0.93)
-  // Ceramic visor lip, twin optical pods or a clipped monocular sight.
-  loft(head, k.marking, [[.092,.256,.297,0,-.005],[.108,.265,.307,0,-.004]], 16, .72)
-  if (variant === 0) {
-    box(head, k.panel, 0, .119, -.146, .216, .024, .076, -.085)
-    box(head, k.edge, 0, .111, -.181, .205, .008, .012)
-  } else if (variant === 1) {
-    for (const s of sides) {
-      box(head, graphite, s * .046, .129, -.157, .064, .063, .069, -.11)
-      box(head, k.visor, s * .046, .131, -.193, .049, .039, .009, -.11)
-      box(head, k.signal, s * .046, .139, -.2, .034, .006, .006)
-    }
-  } else {
-    box(head, graphite, -.104, .085, -.106, .061, .105, .065, 0, .11, -.14)
-    box(head, k.marking, -.107, .084, -.14, .059, .076, .009, 0, .11, -.14)
-    box(head, glass, -.108, .081, -.146, .047, .049, .008, 0, .11, -.14)
-    box(head, k.signal, -.108, .092, -.152, .033, .012, .005)
-  }
-  // Inset optical bridge, split side rails and two sections of helmet trim.
-  loft(head, graphite, [
-    [0.095, 0.086, 0.046, 0, -0.139], [0.115, 0.099, 0.049, 0, -0.136],
-    [0.15, 0.07, 0.035, 0, -0.128], [0.164, 0.06, 0.024, 0, -0.119],
-  ], 8, 0.48)
-  box(head, glass, 0, 0.124, -0.162, 0.058, 0.019, 0.009)
-  box(head, k.signal, -0.018, 0.124, -0.168, 0.013, 0.006, 0.003)
-  for (const s of sides) {
-    const crown = [[0.042, 0.138, -0.128], [0.043, 0.178, -0.098], [0.043, 0.207, -0.05],
-      [0.038, 0.215, 0.012], [0.039, 0.204, 0.08], [0.043, 0.169, 0.12]]
-    for (let j = 1; j < crown.length; j++) {
-      const [ax, ay, az] = crown[j - 1], [bx, by, bz] = crown[j]
-      seam(head, variant === 2 ? k.edge : k.marking, [s * ax, ay, az], [s * bx, by, bz], .008)
-    }
-    for (let j = 0; j < 3; j++) {
-      box(head, graphite, s * 0.123, 0.148, -0.03 + 0.032 * j, 0.012, 0.011, 0.019, 0, 0, s * 0.43)
-    }
-    loft(head, ink, [
-      [-0.023, 0.041, 0.073, s * 0.111, 0.019], [0.011, 0.055, 0.108, s * 0.11, 0.018],
-      [0.079, 0.048, 0.106, s * 0.111, 0.009], [0.1, 0.039, 0.074, s * 0.108, 0.009],
-    ], 8, 0.62)
-    loft(head, k.panel, [
-      [-0.007, 0.021, 0.063, s * 0.132, 0.018], [0.024, 0.024, 0.086, s * 0.134, 0.016],
-      [0.074, 0.02, 0.073, s * 0.133, 0.008],
-    ], 8, 0.62)
-    box(head, k.marking, s * 0.146, 0.038, 0.012, 0.006, 0.014, 0.054, -0.13)
-    box(head, graphite, s * 0.122, 0.119, 0.003, 0.021, 0.024, 0.126, -0.09)
-    box(head, alloy, s * 0.133, 0.119, -0.034, 0.004, 0.012, 0.012)
-    box(head, alloy, s * 0.133, 0.119, 0.043, 0.004, 0.012, 0.012)
-    seam(head, k.harness, [s * 0.101, 0.035, -0.035], [s * 0.068, -0.044, -0.109], 0.012)
-    box(head, k.signal, s * 0.055, 0.111, 0.136, 0.039, 0.011, 0.011, 0, s * 0.39)
-  }
-  seam(head, ink, [-0.126, 0.022, 0.002], [-0.116, -0.047, -0.096], 0.005)
-  seam(head, gasket, [-0.116, -0.047, -0.096], [-0.074, -0.053, -0.134], 0.007)
-}
-
-function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }) {
+function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }, variant) {
   // Compression folds at the hip, above and below the kneecap and inside
   // the boot gaiter break up the contour without floating joint covers.
   loft(thigh, k.pants, [
-    [-0.433, 0.124, 0.129], [-0.383, 0.159, 0.155], [-0.346, 0.17, 0.168, 0, 0.004],
-    [-0.328, 0.166, 0.163, 0, 0, 0.69], [-0.302, 0.181, 0.182, 0, -0.005],
-    [-0.227, 0.187, 0.199, 0, -0.007], [-0.125, 0.207, 0.234],
+    [-0.433, 0.124, 0.129], [-0.383, 0.149, 0.155], [-0.346, 0.164, 0.168, 0, 0.004],
+    [-0.328, 0.151, 0.158, 0, 0, 0.55], [-0.302, 0.178, 0.182, 0, -0.005],
+    [-0.227, 0.187, 0.199, 0, -0.007, .56], [-0.125, 0.202, 0.228],
     [-0.071, 0.21, 0.226, 0, 0.011], [-0.043, 0.19, 0.213, 0, 0.011, 0.76],
     [0.019, 0.198, 0.21, 0, 0.016], [0.065, 0.157, 0.164],
   ], 12, 0.91)
-  loft(thigh, k.harness, [[-0.271, 0.196, 0.212], [-0.233, 0.198, 0.218]], 12)
-  loft(thigh, k.panel, [
-    [-0.272, 0.041, 0.111, s * 0.092, 0.013], [-0.254, 0.064, 0.149, s * 0.09, 0.009],
-    [-0.129, 0.076, 0.144, s * 0.094, 0], [-0.114, 0.058, 0.113, s * 0.094, -0.004],
-  ], 8, 0.49)
-  box(thigh, k.harness, s * 0.131, -0.146, 0, 0.015, 0.056, 0.127, 0.043, 0, -s * 0.07)
-  box(thigh, alloy, s * 0.14, -0.174, 0, 0.012, 0.027, 0.025)
+  if (s < 0 || variant === 1) {
+    loft(thigh, k.harness, [[-.262,.208,.229],[-.241,.211,.232]],12)
+    loft(thigh, k.pants, [
+      [-.267,.037,.089,s*.093,.012,.55],[-.251,.055,.134,s*.093,.009],
+      [-.201,.062,.131,s*.097,.004],[-.145,.058,.129,s*.096],
+      [-.119,.031,.101,s*.094,-.004,.58],
+    ], 8,.63)
+    box(thigh,k.harness,s*.124,-.153,0,.011,.046,.11,.043,0,-s*.07)
+    box(thigh,alloy,s*.13,-.168,0,.008,.014,.018)
+  }
   oval(shin, gasket, [0, 0.005, -0.005], [0.084, 0.094, 0.082])
   loft(shin, k.pants, [
-    [-0.413, 0.121, 0.137], [-0.339, 0.14, 0.137, 0, 0.014],
-    [-0.273, 0.143, 0.16, 0, 0.018], [-0.176, 0.16, 0.182, 0, 0.016],
-    [-0.133, 0.166, 0.179, 0, 0.007], [-0.109, 0.157, 0.168, 0, 0.006, 0.65],
+    [-0.413, 0.121, 0.137], [-0.339, 0.129, 0.137, 0, 0.014],
+    [-0.273, 0.135, 0.147, 0, 0.018], [-0.176, 0.155, 0.182, 0, 0.024],
+    [-0.133, 0.153, 0.17, 0, 0.013], [-0.109, 0.147, 0.153, 0, 0.006, 0.52],
     [-0.09, 0.17, 0.161], [-0.014, 0.153, 0.148], [0.034, 0.141, 0.134],
   ], 12, 0.9)
   loft(shin, k.harness, [[-0.095, 0.17, 0.186], [0.03, 0.172, 0.168]], 12)
@@ -238,15 +184,10 @@ function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }) {
     [-0.008, 0.169, 0.078, 0, -0.069], [0.042, 0.152, 0.069, 0, -0.062],
     [0.071, 0.098, 0.04, 0, -0.054],
   ], 10, 0.64)
-  loft(shin, k.shell, [
+  if (variant === 1) loft(shin, k.shell, [
     [-0.066, 0.074, 0.028, 0, -0.104], [-0.017, 0.141, 0.043, 0, -0.098],
     [0.024, 0.129, 0.038, 0, -0.096], [0.048, 0.092, 0.025, 0, -0.084],
   ], 8, 0.56)
-  for (const side of sides) {
-    box(shin, k.panel, side * 0.045, 0.01, -0.112, 0.013, 0.041, 0.009, 0.084, -side * 0.27, side * 0.175)
-    box(shin, alloy, side * 0.045, 0.016, -0.118, 0.008, 0.008, 0.005)
-  }
-  box(shin, graphite, 0, -0.031, -0.119, 0.067, 0.012, 0.006, -0.12)
   loft(shin, gasket, [
     [-0.381, 0.138, 0.166], [-0.321, 0.151, 0.162, 0, 0.006],
     [-0.284, 0.16, 0.166, 0, 0.015], [-0.256, 0.154, 0.172, 0, 0.016],
@@ -265,27 +206,34 @@ function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }) {
   for (let i = 0; i < 4; i++) box(foot, graphite, 0, 0.056 - 0.015 * i, -0.093 - 0.018 * i, 0.081, 0.009, 0.013, 0.51)
 }
 
-function arms({ loft, box, oval, seam }, k, { upper, lower, hand, side: s }) {
+function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, variant, wrist) {
+  // The sleeve grows out of the shoulder seam. Its last rings turn
+  // inward, avoiding a flat exposed cap when the upper arm comes forward.
   loft(upper, k.cloth, [
-    [-0.333, 0.111, 0.129], [-0.289, 0.144, 0.142],
-    [-0.251, 0.156, 0.161], [-0.23, 0.144, 0.149, 0, 0, 0.63],
-    [-0.202, 0.16, 0.172], [-0.131, 0.166, 0.176],
-    [-0.061, 0.19, 0.193], [0.014, 0.172, 0.177], [0.061, 0.121, 0.128],
-  ], 12, 0.94)
-  loft(upper, k.harness, [[-0.194, 0.169, 0.18], [-0.135, 0.178, 0.19]], 12)
-  loft(upper, k.marking, [[-.207, .175, .189], [-.14, .185, .198]], 12)
-  loft(upper, k.signal, [[-.205, .176, .191], [-.195, .18, .196]], 12)
-  loft(upper, k.shell, [
-    [-0.143, 0.069, 0.118, s * 0.065], [-0.103, 0.133, 0.19, s * 0.042],
-    [-0.05, 0.17, 0.216, s * 0.023], [0.015, 0.185, 0.199],
-    [0.052, 0.158, 0.163, -s * 0.008], [0.076, 0.098, 0.109, -s * 0.014],
-  ], 12, 0.87)
-  loft(upper, k.panel, [[-0.038, 0.189, 0.214, s * 0.018], [-0.029, 0.19, 0.214, s * 0.016]], 12)
-  for (let i = 0; i < 3; i++) {
-    box(upper, graphite, s * 0.094, 0.003, -0.025 + 0.026 * i, 0.009, 0.029, 0.011, 0, 0, s * 0.23)
+    [-.332,.107,.12,0,0,.45],[-.298,.143,.14],[-.268,.159,.155,0,.005],
+    [-.249,.142,.147,0,.004,.64],[-.231,.158,.162,0,.011],
+    [-.185,.143,.15,0,.002],[-.124,.167,.183],[-.061,.19,.193],
+    [-.012,.183,.18,-s*.006,.002],[.028,.152,.153,-s*.015],
+    [.054,.099,.103,-s*.026,.002],[.067,.049,.052,-s*.033],
+  ], 14,.95)
+  loft(upper,k.marking,[[-.204,.186,.202,0,.006,.67,0,s*.006],
+    [-.194,.188,.204,0,.005],[-.154,.189,.205,0,.004,1,0,-s*.004]],12)
+  loft(upper,k.signal,[[-.193,.191,.207,0,.005],[-.186,.191,.207,0,.005]],12)
+  if (variant === 1) {
+    // Only the armoured runner has a hard guard. Its lip hugs the sleeve.
+    loft(upper,k.shell,[
+      [-.136,.036,.103,s*.074,0,.52],[-.116,.064,.151,s*.065],
+      [-.064,.078,.186,s*.062],[-.017,.083,.172,s*.056],
+      [.021,.067,.137,s*.048],[.041,.037,.098,s*.034],
+    ],10,.78)
+  } else {
+    loft(upper, k.harness, [
+      [-.139,.015,.089,s*.08,0,.53],[-.12,.028,.103,s*.079],
+      [-.055,.031,.111,s*.082],[-.038,.016,.075,s*.08],
+    ], 8,.6)
   }
-  box(upper, k.marking, s * .104, -.079, 0, .014, .069, .127)
-  for (const a of sides) box(upper, k.signal, s * 0.112, -0.077, a * 0.018, 0.005, 0.011, 0.042, -a * 0.42)
+  box(upper,k.marking,s*.098,-.089,0,.009,.047,.073)
+  box(upper,k.signal,s*.103,-.089,0,.003,.011,.052)
   oval(lower, gasket, [0, -0.006, 0], [0.073, 0.079, 0.075])
   loft(lower, k.cloth, [
     [-0.287, 0.101, 0.112], [-0.181, 0.128, 0.14], [-0.122, 0.149, 0.155],
@@ -303,33 +251,70 @@ function arms({ loft, box, oval, seam }, k, { upper, lower, hand, side: s }) {
 
   // Joined palm, thumb and four separate curled fingers.
   loft(hand, gasket, [
-    [-0.06, 0.064, 0.082], [-0.038, 0.09, 0.112], [0.031, 0.097, 0.126],
-    [0.056, 0.069, 0.098],
+    [-.055,.059,.071,s*.008,.01], [-.028,.079,.097,s*.009,.004],
+    [.023,.085,.106,s*.008,.002], [.049,.065,.084,s*.011,.005],
   ], 10, 0.68)
   loft(hand, graphite, [
     [-0.039, 0.021, 0.061, s * 0.041], [-0.017, 0.028, 0.095, s * 0.041],
     [0.032, 0.025, 0.085, s * 0.041], [0.04, 0.012, 0.074, s * 0.038],
   ], 8, 0.62)
-  seam(hand, gasket, [-s * 0.034, 0.021, 0.044], [-s * 0.053, 0.053, -0.031], 0.019)
+  digit(hand, gasket, [
+    [-s*.018,.003,.038,.018],[-s*.033,.026,.033,.021],
+    [-s*.043,.045,.016,.018],[-s*.047,.053,-.007,.016],
+    [-s*.044,.052,-.032,.014],[-s*.039,.049,-.041,.007],
+  ])
   for (let i = 0; i < 4; i++) {
-    const y = 0.034 - 0.023 * i, z = -0.058 + i * 0.003
-    oval(hand, i % 2 ? gasket : ink, [0, y, z], [0.048 - i * 0.002, 0.013, 0.024], [0, -s * 0.22, 0])
+    const index = i === 0 && s > 0
+    const y = .032 - .022 * i + (index ? .009 : 0)
+    const z = -.068 + .0016 * i * i - (index ? .012 : 0)
+    const r = .013 - .00051 * i
+    if (wrist && index) {
+      digit(hand, gasket, [
+        [.038,y,-.014,.013], [.037,y+.002,-.045,.015], [.029,y,-.079,.012],
+        [.024,y-.001,-.104,.011], [.021,y,-.127,.01], [.021,y,-.136,.007],
+      ])
+      digit(hand, k.panel, [[.042,y,-.046,.012],[.037,y,-.074,.011],[.035,y,-.081,.009]])
+      digit(hand, k.signal, [[.021,y,-.126,.011],[.021,y,-.135,.01],[.021,y,-.138,.005]])
+      continue
+    }
+    if (wrist && s < 0) {
+      // Curl the support fingers independently around the empty palm.
+      const tip = z - .055 + .014 * i
+      digit(hand, gasket, [
+        [-.036,y,-.012,r], [-.037,y,-.042,r*1.1], [-.025,y,tip+.024,r],
+        [-.01,y,tip+.003,r*.96], [.008,y-.003,tip,r*.8], [.015,y-.004,tip+.005,r*.45],
+      ])
+      if (!i) digit(hand, k.marking, [[-.034,y,-.057,.014],[-.03,y,-.071,.014]])
+      continue
+    }
+    digit(hand, gasket, [
+      [s*.038,y,-.014,r], [s*.043,y+.002,z+.023,r*1.17],
+      [s*.025,y+.003,z+.003,r], [s*.001,y,z,r*.97],
+      [-s*.024,y-.003,z+.009,r*.91], [-s*.029,y-.004,z+.024,r*.48],
+    ])
   }
 }
 
-export function buildKit(team, rig, variant = 0) {
-  const k = kits[team]
+export function buildKit(team, rig, variant = 0, wrist = false) {
+  const k = { ...kits[team], skin: variant === 0 ? 0x96583e : 0xd69473 }
+  if (variant === 0) {
+    k.cloth = team === 'a' ? 0x5c5050 : 0x394d68
+    k.pants = team === 'a' ? 0x7c6c58 : 0x556572
+  } else if (variant === 2) {
+    k.cloth = team === 'a' ? 0xac4b25 : 0x207f8d
+    k.pants = 0x323c48
+  }
   const mesh = tailor(new Map([
-    [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, PLATE], [k.shell, PLATE], [k.edge, ALLOY],
+    [k.skin, RUBBER], [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, PLATE], [k.shell, PLATE], [k.edge, ALLOY],
     [k.harness, WEB], [gasket, RUBBER], [ink, RUBBER], [graphite, PLATE], [alloy, ALLOY],
     [k.signal, k.lamp], [k.visor, GLASS], [glass, GLASS], [k.marking, PLATE],
   ]))
-  jacket(mesh, k, rig.root, rig.torso)
+  jacket(mesh, k, rig.root, rig.torso, variant)
   powerPack(mesh, k, rig.pack, variant)
-  helmet(mesh, k, rig.head, variant)
+  headgear(mesh, k, rig.head, variant)
   for (const limb of rig.limbs) {
-    legs(mesh, k, limb)
-    arms(mesh, k, limb)
+    legs(mesh, k, limb, variant)
+    arms(mesh, k, limb, variant, wrist)
   }
   return mesh.finish()
 }

@@ -2,9 +2,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boxes } from '../shared/arena.js'
 import { visible, eyeHeight } from '../shared/physics.js'
+import { createTrail, drawTrail } from './tag-trail.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
-const TEAM = { a: new THREE.Color(0xff7228), b: new THREE.Color(0x10dedc) }
 const HOT = new THREE.Color(0xffeba4)
 const MAX_QUADS = 1024
 
@@ -51,8 +51,12 @@ function createBatch(root) {
           vec2 line = b.xy / -b.z - a.xy / -a.z;
           vec2 normal = vec2(-line.y, line.x) / max(length(line), .000001);
           q = mix(a, b, v.x * .5 + .5);
-          q.xy += normal * v.y * max(r, -q.z * .00165);
+          // Keep a fine thread at the finger, even through the Prism zoom.
+          float width = kind < -.5 ? -q.z * r * .49 / projectionMatrix[1][1] : clamp(r, -q.z * .00165, -q.z * .009 / projectionMatrix[1][1]);
+          q.xy += normal * v.y * width;
         } else if (kind < 2.5) {
+          // Cap incoming impact discs when players meet at arm's length.
+          if (kind < 1.5) r = min(r, max(.0, -q.z) * .053 / projectionMatrix[1][1]);
           q.xy += v * r;
         } else {
           vec3 n = endKind.xyz;
@@ -72,7 +76,8 @@ function createBatch(root) {
         if (kind < .5) {
           float edge = abs(v.y);
           c.rgb = mix(c.rgb, vec3(1.), .94 * (1. - smoothstep(.02, .38, edge)));
-          c.a *= (1. - smoothstep(.25, 1., edge)) * smoothstep(-1., .3, v.x);
+          float tail = kind < -.5 ? .78 : smoothstep(-1., .3, v.x);
+          c.a *= (1. - smoothstep(.21, 1., edge)) * tail;
         } else if (kind < 1.5) {
           c.rgb = mix(c.rgb, vec3(1.), 1. - smoothstep(.04, .44, d));
           c.a *= (1. - smoothstep(.03, .87, d)) + .18 * (1. - smoothstep(0., .08, abs(v.x * v.y)));
@@ -150,21 +155,8 @@ function createTags(root) {
   const shots = [], particles = [], marks = []
   const a = new THREE.Vector3(), b = new THREE.Vector3()
   function shot(event, firstPerson) {
-    const src = new THREE.Vector3(event.x, event.y, event.z)
-    const dest = new THREE.Vector3(event.tx, event.ty, event.tz)
-    const distance = src.distanceTo(dest)
-    if (!Number.isFinite(distance) || distance < .001) return
-    const dir = dest.clone().sub(src).normalize()
-    const side = new THREE.Vector3().crossVectors(dir, UP).normalize()
-    const up = new THREE.Vector3().crossVectors(side, dir)
-    const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
-    src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    const color = TEAM[event.team]
-    shots.push({
-      src, dest, dir, color, hit: event.hit != null, head: event.head, age: 0,
-      width: event.gun === 'prism' ? .033 : .019,
-      travel: Math.min(.108, .021 + distance * .00145)
-    })
+    const trail = createTrail(event, firstPerson)
+    if (trail) shots.push(trail)
     if (shots.length > 80) shots.shift()
   }
   function burst(s) {
@@ -191,7 +183,7 @@ function createTags(root) {
     }
     if (particles.length > 720) particles.splice(0, particles.length - 720)
   }
-  function update(dt) {
+  function update(dt, view, camera, tip, muzzle) {
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i]
       m.age += dt
@@ -201,16 +193,15 @@ function createTags(root) {
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]
       const prev = s.age
+      // Freeze the remote launch point at the actual pose on the firing
+      // frame. Shots from hidden or unrendered actors keep their fallback.
+      if (!prev && !s.firstPerson) muzzle?.(s.owner)?.getWorldPosition(s.src)
       s.age += Math.min(dt, .035)
       if (s.age >= s.travel && prev < s.travel) burst(s)
       const end = Math.min(1, s.age / s.travel)
       const start = Math.max(0, (s.age - .055) / s.travel)
       if (start >= 1) { shots.splice(i, 1); continue }
-      a.lerpVectors(s.src, s.dest, start)
-      b.lerpVectors(s.src, s.dest, end)
-      const alpha = 1 - Math.max(0, s.age - s.travel) / .055
-      batch.add(a, b, s.width, 0, s.color, alpha)
-      batch.add(b, b, s.width * (s.hit && end === 1 ? 9 : 4), 1, s.color, alpha)
+      drawTrail(batch, s, start, end, view, camera, tip, a, b)
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
@@ -459,12 +450,12 @@ export function createEffects(scene) {
   }
   return {
     reset, shot: tags.shot,
-    update(game, view, dt) {
+    update(game, view, dt, camera = null, tip = null, muzzle = null) {
       if (game.round !== round) {
         if (round != null) tags.clear()
         round = game.round
       }
-      tags.update(dt)
+      tags.update(dt, view, camera, tip, muzzle)
       sensor(game.device, view, game.time)
       // The server keeps roster slots stable across bot substitutions. Occlusion
       // in one slot must not reassign every other teammate's canvas.

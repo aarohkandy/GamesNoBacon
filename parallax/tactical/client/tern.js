@@ -71,7 +71,7 @@ function serviceTower(f,side,low) {
 
 // The parked ship is above and beyond the 1.04 m south pressure rail. Its
 // apron has no colliders, and the aft dry dock is visible through the gantry.
-export function dockTern(scene,quality='medium') {
+export function dockTern(scene,quality='medium',manager=undefined) {
   const low=quality==='low'
   const root=new THREE.Group()
   root.name='Tern / south recovery apron'
@@ -118,7 +118,7 @@ export function dockTern(scene,quality='medium') {
   fixture.rotation.y=yaw
   fixture.name='Tern / berth 04'
   root.add(fixture)
-  new GLTFLoader().load('/models/tern.glb',model=>{
+  new GLTFLoader(manager).load('/models/tern.glb',model=>{
     model.scene.traverse(m=>{
       if(!(m instanceof THREE.Mesh))return
       m.material.envMapIntensity=1.11

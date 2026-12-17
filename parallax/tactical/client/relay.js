@@ -6,13 +6,80 @@ import { visible } from '../shared/physics.js'
 // the last is bolted to the aisle-facing side of the club's east server rack.
 export const receiverSites = {
   cape: [
-    { name: 'Hull Rail upstairs', x: -35.78, y: 4.32, z: 8.15, yaw: Math.PI/2, post: true },
+    { name: 'Hull Rail upstairs', x: -35.78, y: 4.32, z: 8.15, yaw: Math.PI/2, post: true, clue: 'cup' },
     { name: 'Lift perimeter', x: 35.81, y: 1.48, z: 1.42, yaw: -Math.PI/2 }
   ],
   ridge: [
-    { name: 'Skywalk', x: -30.29, y: 1.49, z: 2.22, yaw: Math.PI/2 },
+    { name: 'Skywalk', x: -30.29, y: 1.49, z: 2.22, yaw: Math.PI/2, clue: 'ticket' },
     { name: 'East Promenade upstairs', x: 35.16, y: 4.16, z: -5.04, yaw: -Math.PI/2 }
   ]
+}
+
+// The spoon rests against the rim of Vale's cup, between the aerials.
+// Both keepsakes are baked into the receiver's single static mesh.
+function coffeeCup(part) {
+  const ceramic = 0xfff2d7, glaze = 0x117e88, spoon = 0xe4edfa
+  const x = -.018, z = -.044
+  part(new T.CylinderGeometry(.059,.046,.12,16,1,true),x,.27,z,ceramic)
+  part(new T.CylinderGeometry(.058,.057,.009,16,1,true),x,.309,z,glaze)
+  part(new T.TorusGeometry(.059,.0035,4,16).rotateX(Math.PI/2),x,.33,z,ceramic)
+  part(new T.CircleGeometry(.0585,16).rotateX(-Math.PI/2),x,.3265,z,0x472519)
+  part(new T.TorusGeometry(.032,.007,4,11,Math.PI*1.24).rotateZ(-Math.PI*.62),x+.056,.271,z,ceramic)
+  return {
+    before() {
+      part(new T.CylinderGeometry(.0035,.0025,.105,6).rotateZ(.33),x-.06,.351,z,spoon)
+      part(new T.SphereGeometry(1,8,4).scale(.007,.018,.0035).rotateZ(.33),x-.077,.4,z,spoon)
+    },
+    rescued() {
+      // The spoon can no longer tap against the side of the cup.
+      part(new T.CylinderGeometry(.0035,.0025,.143,6).rotateZ(Math.PI/2),x,.338,z,spoon)
+      part(new T.SphereGeometry(1,8,4).scale(.018,.009,.004),x-.078,.339,z,spoon)
+    }
+  }
+}
+
+// The lost-property ticket has a child's whale over the fare and three
+// unused rides. Clip it across the speaker, clear of the tuning ring.
+function whaleTicket(part) {
+  const paper = 0xffedbc, ink = 0x064270, foil = 0xf79748
+  const angle = .065, c = Math.cos(angle), s = Math.sin(angle)
+  function print(g,x,y,z,tint) {
+    part(g.rotateZ(angle),.185+x*c-y*s,.054+x*s+y*c,.087+z,tint)
+  }
+  const card = new T.Shape()
+  card.moveTo(-.068,-.109)
+  card.lineTo(-.068,.109)
+  card.lineTo(.068,.109)
+  card.lineTo(.068,-.109)
+  card.closePath()
+  const punch = new T.Path()
+  punch.absarc(-.041,-.077,.014,0,2*Math.PI,false)
+  card.holes.push(punch)
+  print(new T.ShapeGeometry(card,6),0,0,.0025,paper)
+  print(new T.PlaneGeometry(.136,.015),0,.089,.0035,foil)
+  print(new T.PlaneGeometry(.136,.005),0,-.046,.0035,ink)
+  function stamp(x) {
+    print(new T.CircleGeometry(.0144,12),x,-.077,.0035,ink)
+    print(new T.CircleGeometry(.01,12),x,-.077,.005,foil)
+  }
+  stamp(0)
+  stamp(.041)
+  const whale = new T.Shape()
+  whale.moveTo(-.052,.012)
+  whale.bezierCurveTo(-.05,.062,-.004,.03,.025,.017)
+  whale.quadraticCurveTo(.039,.012,.038,.028)
+  whale.quadraticCurveTo(.02,.035,.024,.052)
+  whale.lineTo(.042,.04)
+  whale.lineTo(.057,.052)
+  whale.quadraticCurveTo(.061,.034,.046,.028)
+  whale.bezierCurveTo(.044,-.025,-.05,-.038,-.052,.012)
+  print(new T.ShapeGeometry(whale,6),0,0,.004,ink)
+  print(new T.CircleGeometry(.004,8),-.035,.017,.0055,paper)
+  for (const sign of [-1,1]) {
+    print(new T.CircleGeometry(1,8).scale(.0035,.009,1).rotateZ(sign*.56),-.03-sign*.008,.056,.004,ink)
+  }
+  part(new T.BoxGeometry(.044,.042,.02),.179,.165,.091,0xb4c9d3)
+  return { before: () => stamp(-.041) }
 }
 
 function receiver(scene, site) {
@@ -47,7 +114,20 @@ function receiver(scene, site) {
   for(let k=0;k<6;k++)box(.14,k*.038-.094,.071,.066,.013,.007,silver)
   part(new T.TorusGeometry(.138,.012,5,36),-.043,0,.073,bronze)
   part(new T.TorusGeometry(.084,.005,5,32),-.043,0,.073,silver)
-  const chassis = new T.Mesh(mergeGeometries(pieces),new T.MeshStandardMaterial({
+  const clue = site.clue === 'cup' ? coffeeCup(part) : site.clue === 'ticket' ? whaleTicket(part) : null
+  // Pack the two poses on either side of the shared indices. A win switches
+  // the visible interval once. Neither the mesh nor its buffers change.
+  function variant(build) {
+    const start = pieces.length
+    build?.()
+    return pieces.splice(start)
+  }
+  const before = variant(clue?.before), rescued = variant(clue?.rescued)
+  const count = batch => batch.reduce((n,g)=>n+g.index.count,0)
+  const start = count(before), common = count(pieces), extra = count(rescued)
+  const casing = mergeGeometries([...before,...pieces,...rescued])
+  casing.setDrawRange(0,start+common)
+  const chassis = new T.Mesh(casing,new T.MeshStandardMaterial({
     vertexColors:true,roughness:.37,metalness:.65
   }))
   const light = new T.MeshBasicMaterial({color:0xffcd69,toneMapped:false})
@@ -59,6 +139,9 @@ function receiver(scene, site) {
   scene.add(group)
   return {
     group,
+    resolve(rescued) {
+      casing.setDrawRange(rescued ? start : 0, common + (rescued ? extra : start))
+    },
     indicate(time, done, amount, nearby) {
       light.color.setHex(done ? 0x74ffe8 : amount>0 ? 0xe2f7ff : 0xffc565)
       marker.scale.setScalar(done ? .75 : (nearby ? 1.75 : 1)+.28*Math.sin(time*4))
@@ -187,7 +270,12 @@ export function createRelay(scene, mapId, notify) {
     }
   }
   let found=discoveries(), held=0, target=-1, lastPrompt=-Infinity, lastHint=-Infinity, reveal, start=0
-  return (time, dt, player, camera, interact, playing, webcam=false)=>{
+  let rescued=false
+  return (time, dt, player, camera, interact, playing, webcam=false, winner=null)=>{
+    if (rescued !== (winner === 'b')) {
+      rescued = winner === 'b'
+      radios[0].resolve(rescued)
+    }
     const eye = camera.position
     const active = playing && player?.alive && !player.waiting && !player.action && !player.interact
     let aimed = -1

@@ -74,6 +74,60 @@ test('airborne operators lose sole contact and their floor penumbra fades with e
   actor.dispose()
 })
 
+test('both arenas trade the sky cast for a compact leg shadow under cover in the same batch', () => {
+  for (const map of ['cape', 'ridge']) {
+    activateMap(map)
+    const actor = createAvatar('a')
+    try {
+      const { group, update } = actor
+      group.position.set(2.5, 0, 30.5)
+      const mesh = group.getObjectByName('Foot contact')
+      const { geometry } = mesh
+      function sample(exposure) {
+        update({ grounded: true, exposure }, 0)
+        const patches = footprints(mesh)
+        assert.equal(mesh.geometry, geometry)
+        assert.equal(patches.length, 4)
+        const { position } = geometry.attributes
+        const extent = Math.hypot(position.getX(14) - position.getX(12), position.getZ(14) - position.getZ(12))
+        const { center, opacity } = patches[3]
+        return { base: patches.slice(0, 3), offset: center.distanceTo(group.position), extent, opacity }
+      }
+      const sun = sample(1), door = sample(.5), shade = sample(.02)
+      assert.deepEqual(sample(undefined), sun)
+      assert.deepEqual(shade.base, sun.base)
+      assert.ok(shade.offset < .05 && shade.offset < door.offset && door.offset < sun.offset)
+      assert.ok(shade.extent < door.extent && door.extent < sun.extent)
+      assert.ok(shade.opacity > .07 && shade.opacity < door.opacity && door.opacity < sun.opacity)
+    } finally {
+      actor.dispose()
+      activateMap('cape')
+    }
+  }
+})
+
+test('sheltered leg shadow favours the supporting boot and releases at takeoff', () => {
+  const { group, update, dispose } = createAvatar('b')
+  group.position.set(2.5, 0, 30.5)
+  const mesh = group.getObjectByName('Foot contact')
+  let checked = 0
+  for (let i = 0; i < 60; i++) {
+    group.rotation.y = i * .07
+    update({ grounded: true, speed: 5.8, exposure: 0 }, 1 / 60)
+    const [left, right, , leg] = footprints(mesh)
+    const [plant, swing] = left.opacity > right.opacity ? [left, right] : [right, left]
+    if (plant.opacity < .85 || swing.opacity > .12) continue
+    const load = plant.center.sub(group.position).setY(0)
+    assert.ok(leg.center.sub(group.position).dot(load) > .001)
+    checked++
+  }
+  assert.ok(checked > 10)
+  group.position.y = .3
+  update({ grounded: false, exposure: 0 }, 1 / 60)
+  assert.equal(footprints(group.getObjectByName('Airborne occlusion')).length, 1)
+  dispose()
+})
+
 for (const map of ['cape', 'ridge']) {
   test(map + ' clips the two boots to their own stair treads and keeps upper shadows off the street', () => {
     activateMap(map)

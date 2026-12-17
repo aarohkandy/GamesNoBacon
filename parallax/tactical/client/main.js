@@ -70,10 +70,28 @@ function paintKit(kit){
   if(kitName.textContent!==kit.label)kitName.textContent=kit.label
   kitMeter.style.transform='scaleX('+kit.progress+')'
 }
-function settings(s) {
-  audio.setVolume(s.volume)
+// A cold WebKit draw can block longer than the host's handshake window.
+// Keep every launch route unavailable until a real frame has been submitted.
+// No requestAnimationFrame dependency: a hidden native host can throttle it.
+function warmArena() {
+  renderer.prepareMatch()
+  // Refresh the deck after the preview, beyond its 25 Hz capture interval.
+  renderer.draw(null, null, .05, { x: 0, y: 0 })
+  lastFrame = lastRender = performance.now()
+  ui.arenaReady(true)
+}
+
+function settings(s, changed = '') {
+  if (changed === 'volume') {
+    audio.setVolume(s.volume)
+    if (s.volume > 0) audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
+  }
   input.sensitivity(s.sensitivity)
-  renderer?.settings(s.quality)
+  if (renderer && changed === 'quality' && !game && !connecting) {
+    ui.arenaReady(false)
+    renderer.settings(s.quality)
+    warmArena()
+  } else renderer?.settings(s.quality)
 }
 
 async function serverInfo() {
@@ -98,7 +116,6 @@ async function play(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   connecting = true
   settings(opts)
-  audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   if (opts.camera) {
     renderer.prepareCamera(opts.practice)
     const result=await motion.start()
@@ -120,7 +137,7 @@ function welcome(state, id, resumed) {
   snapshot(state)
   audio.play('click')
   if (resumed) ui.notify('Reconnected to your match.')
-  else if (!input.locked() && !motion.enabled) ui.notify('Click the arena to capture your mouse.')
+  else if (!input.locked() && !motion.enabled) ui.notify(input.mouseHint())
 }
 
 function end(error = '') {
@@ -160,7 +177,6 @@ function resume() {
   ui.resume()
   input.clear()
   if(!motion.enabled)input.lock()
-  audio.unlock().catch(err => console.warn('Could not resume audio.', err))
   connection.send({ type: 'pause', value: false })
   pulse()
 }
@@ -366,8 +382,13 @@ async function boot() {
   try {
     // Let the HTML shell and the arena status reach the screen before generating the mesh batches.
     await new Promise(resolve=>setTimeout(resolve,20))
-    renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
-    document.getElementById('match-form').inert = false
+    const arena = createRenderer(canvas, ui.settings.quality, ui.notify)
+    // Settings can change during asset decode. Publish the renderer only
+    // after that wait, so a quality change cannot open the launch routes.
+    if (arena.flightReady) await arena.flightReady
+    renderer = arena
+    renderer.settings(ui.settings.quality)
+    warmArena()
     publishDiagnostics()
     requestAnimationFrame(frame)
   } catch (err) {

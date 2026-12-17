@@ -19,6 +19,7 @@ export function buildDeck(scene, quality='medium', mapId='cape') {
     uniforms.deckTime.value=time
     reflect(time,camera,renderer,currentQuality)
   }
+  update.refreshOmissions=reflect.refreshOmissions
   update.dispose=()=>{
     floor.removeFromParent()
     floor.geometry.dispose()

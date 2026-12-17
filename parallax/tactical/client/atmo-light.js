@@ -154,7 +154,7 @@ export function lightVolumes(anchors, jets, uniforms) {
       cones.index.push(n,next,next+1, n,next+1,n+1)
       if(i>0&&i<slices-1)cones.index.push(first,next,n,first+1,n+1,next+1)
     }
-    if(end.y<.25)pool(end.x,end.z,radius*1.36,radius*1.29,c,intensity*1.62)
+    // Static spill is traced on the receiving surfaces. Only live jets need decals.
   }
   for(const {origin,velocity,phase} of jets){
     pool(origin[0]+velocity[0]*.45,origin[2]+velocity[2]*.45,1.9,2.28,[3.4,.68,.048],.46,phase)

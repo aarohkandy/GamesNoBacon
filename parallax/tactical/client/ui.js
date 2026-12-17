@@ -2,12 +2,14 @@ import { callouts, mapId } from '../shared/arena.js'
 import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
+import { routeStory } from './route-story.js'
 import { gearIcon } from './ui-gear.js'
 
 const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
 const arenaName = ARENAS[mapId]
+const route = routeStory(mapId)
 const TEAM = { a: 'Ember', b: 'Tide' }
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
+const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: 0 }
 const key = 'parallax.tactical.preferences.v1'
 const credits = new Intl.NumberFormat('en-US')
 const byId = id => document.getElementById(id)
@@ -45,7 +47,7 @@ function loadPreferences() {
     if (['low', 'medium', 'high'].includes(saved.quality)) prefs.quality = saved.quality
     if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
     if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
-    if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
+    // Sound is a per-page choice. Ignore the volume saved by older builds.
   } catch (err) {
     console.warn('Parallax could not read preferences.', err)
   }
@@ -200,13 +202,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const settings = loadPreferences()
   let mode = previousMode(), screen = 'menu', connecting = false
   document.title = 'Parallax · ' + arenaName + ' · Tactical 5v5'
-  setText('map-detail', mapId === 'cape' ? 'Orbital megacarrier' : 'Neon rail exchange')
+  const [cause, effect] = route.setup.split('\n')
+  byId('map-detail').replaceChildren(cause, document.createElement('br'), effect)
   setText('map-name', arenaName)
   setText('score-map', arenaName)
   setText('map-number', mapId === 'cape' ? '01 / 02' : '02 / 02')
   /** @type {{lan: boolean, urls: string[], map?: string, level?: number, players?: number}} */
   let server = { lan: false, urls: [] }
-  let camera = false
+  let camera = false, ready = false
   let game, me, lastGun, lastFeed, lastPrompt, lastPhaseNote
   let toastTimer, scoreboardTime = -Infinity
   const shop = makeShop(onBuy)
@@ -216,7 +219,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     pips[team] = Array.from({ length: 5 }, () => byId('alive-' + team).appendChild(document.createElement('i')))
   }
   function save() {
-    try { localStorage.setItem(key, JSON.stringify(settings)) }
+    try { localStorage.setItem(key, JSON.stringify({ ...settings, volume: undefined })) }
     catch (err) { console.warn('Parallax could not save preferences.', err) }
   }
   function switchMap(target) {
@@ -229,6 +232,18 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   for (const id of ['map-prev', 'map-next']) {
     button(id).addEventListener('click', () => switchMap(mapId === 'cape' ? 'ridge' : 'cape'))
   }
+  function showArenaSelector(visible) {
+    show('arena-load', !visible)
+    for (const id of ['arena-position','map-name','map-actions']) show(id, visible)
+  }
+  function arenaReady(value) {
+    ready = value
+    const form = byId('match-form')
+    form.inert = !ready
+    form.setAttribute('aria-busy', String(!ready))
+    showArenaSelector(ready)
+    renderMode()
+  }
   function renderMode() {
     button('mode-solo').setAttribute('aria-pressed', String(mode === 'solo'))
     button('mode-lan').setAttribute('aria-pressed', String(mode === 'lan'))
@@ -240,8 +255,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     input('level').value = String(active ? server.level : settings.level)
     setText('level-label', active ? 'Host difficulty' : 'Bot difficulty')
     levelChanged()
-    button('play').disabled = connecting || offline
-    button('play-camera').disabled = connecting || offline || !window.isSecureContext
+    button('play').disabled = !ready || connecting || offline
+    button('play-camera').disabled = !ready || connecting || offline || !window.isSecureContext
     button('camera-practice').disabled = button('play-camera').disabled
     const buttonLabel = offline ? 'LAN offline' : wrongMap ? 'Switch to ' + ARENAS[server.map] : ''
     const playLabel = mode === 'solo' ? 'Play with keyboard' : 'Join with keyboard'
@@ -250,6 +265,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   function selectTeam(team) {
     settings.team = team
+    setText('team-label', team === 'a' ? 'Hijack' : team === 'b' ? 'Rescue' : 'Team')
     children('[data-team]', el => el.setAttribute('aria-pressed', String(el.dataset.team === team)))
   }
   function levelChanged() {
@@ -290,6 +306,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     changeScreen('menu')
     show('menu-error', !!error)
     setText('menu-error', error)
+    if (error) showArenaSelector(true)
     show('toast', false)
     renderMode()
   }
@@ -369,11 +386,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   for (const id of ['quality', 'sensitivity', 'volume']) {
     const el = input(id)
     el.value = String(settings[id])
-    el.addEventListener('input', () => {
+    el.addEventListener('input', event => {
+      if (id === 'volume' && !event.isTrusted) return
       settings[id] = id === 'quality' ? el.value : el.valueAsNumber
       settingsLabels()
       save()
-      onSettings({ ...settings })
+      onSettings({ ...settings }, id)
     })
   }
   for (const type of ['solo', 'lan']) {
@@ -407,7 +425,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }, true)
   byId('match-form').addEventListener('submit', async e => {
     e.preventDefault()
-    if (button('play').disabled) return
+    if (!ready || button('play').disabled) return
     if (mode === 'lan' && server.map && server.map !== mapId) {
       switchMap(server.map)
       return
@@ -460,12 +478,15 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       show('phase-note', !!phaseNote)
       lastPhaseNote = phaseNote
     }
+    if (done && byId('banner').hidden) show('toast', false)
     show('banner', done)
     if (done) {
       const match = game.phase === 'finished'
       const won = me.team === game.winner
       setText('outcome', TEAM[game.winner] + '  /  ' + game.reason)
       setText('result', (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
+      show('route-result', match)
+      if (match) setText('route-result', route[game.winner])
       setText('reason', (match ? 'New match' : 'Next round') + ' in ' + Math.ceil(game.remaining) + 's')
       byId('banner').classList.toggle('lost', !won)
     }
@@ -524,6 +545,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    arenaReady, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

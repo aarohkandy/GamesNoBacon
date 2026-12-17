@@ -2,9 +2,11 @@ import * as T from 'three'
 import { boxes,sites } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { streetscape, eachFace } from './metro-kit.js'
-import { metroMaterials, retailCount } from './metro-materials.js'
+import { metroMaterials } from './metro-materials.js'
 import { addDistrictDetails } from './metro-detail.js'
 import { courier } from './metro-cab.js'
+import { caseLid } from './case-lid.js'
+import { galleryLights } from './fixture-lights.js'
 
 const white = 0xffffff, ink = 0x152431, steel = 0x526575, gunmetal = 0x364f61
 const brass = 0xc09a69, aluminum = 0x99acb4, ceramic = 0xb0bcc0, glass = 0x294558
@@ -26,7 +28,7 @@ export function buildMetro(scene,quality='medium'){
   }
   function panel(f,key,x,y,z,w,h,bright=true){
     f.box(x,y,z-.062,w+.14,h+.13,.107,ink,'trim')
-    f.face(x,y,z+.007,w,h,white,bright?'screen':'sign',loc[key])
+    f.face(x,y,z+.007,w,h,bright?white:0xc6c9ca,bright?'screen':'sign',loc[key])
   }
   function vent(f,x,y,z,w,h){
     f.face(x,y,z,w,h,ink)
@@ -124,7 +126,7 @@ export function buildMetro(scene,quality='medium'){
       const n=Math.max(1,Math.round((width-.56)/2.3))
       const cell=(width-.58)/n
       const activeFace=(nx>0&&x<0)||(nx<0&&x>0)||(nz>0&&z<0)||(nz<0&&z>0)
-      const ad=Math.min(width-.65,4.2)
+      const ad=Math.min(width-.65,3.55)
       const portal=hasArcade&&nx!==0
       if(portal){
         const u=(z-relayShutter.z)*nx
@@ -133,18 +135,14 @@ export function buildMetro(scene,quality='medium'){
         vent(f,u+nx*(relayShutter.d/2+.612),3.345,.113,.65,.461)
       }else if(ad>1.5){
         f.face(0,3.365,.067,width-.09,.63,ink)
-        if(activeFace||width>5)panel(f,'s'+label,0,3.36,.198,ad,.65,false)
+        if(activeFace)panel(f,'s'+label,0,3.36,.198,ad,.61,false)
         else vent(f,0,3.37,.101,width-.58,.45)
-      }
-      if(!portal){
-        f.face(0,2.835,.14,width-.13,.045,light,'led')
-        halo(f,0,2.78,.19,width*1.18,.87,light)
       }
       if(activeFace&&width>3.6) {
         f.box(0,2.98,.39,width-.14,.11,.89,gunmetal)
         f.box(0,2.95,.85,width-.18,.075,.071,ink,'trim')
-        f.face(0,2.937,.89,width-.3,.024,light,'led')
-        f.box(0,2.898,.617,width-.38,.021,.08,0xffcd8b,'led')
+        f.face(0,2.937,.89,ad,.029,light,'led')
+        halo(f,0,2.88,.9,ad*1.14,.68,light)
         for(const s of [-1,1])f.beam(s*(width*.5-.22),3.2,s*(width*.5-.22),2.94,.8,.044,.043,steel)
       }
       for(let j=0;j<n;j++){
@@ -160,7 +158,8 @@ export function buildMetro(scene,quality='medium'){
             f.box(u,1.36,.11,.042,2.41,.08,ink,'trim')
             for(const s of [-1,1])f.box(u+s*.101,1.13,.164,.03,.55,.041,brass,'trim')
             f.box(u,.085,.077,cell,.16,.15,steel,'trim')
-            f.face(u,2.53,.12,cell*.48,.022,sky,'led')
+            f.face(u,2.53,.12,cell*.48,.022,aluminum,'trim')
+            if(activeFace)f.box(u,2.898,.617,cell*.73,.026,.088,0xffcd8b,'led')
           }else{
             f.box(u,.37,.085,cell-.037,.1,.205,aluminum,'trim')
             f.face(u,.28,.145,cell-.12,.042,brass,'trim')
@@ -295,10 +294,10 @@ export function buildMetro(scene,quality='medium'){
     if(b.w>4.4&&b.h>2&&b.z>16)return courier(kit,b,loc,low)
     const {x,z,w,h,d,tone}=b
     const trim=[0xbc6839,0x3d7e83,0x9b654f][tone%3]
-    world.box(x,h*.5,z,w,h,d,gunmetal)
+    world.box(x,(h-.034)*.5,z,w,h-.034,d,gunmetal)
     world.box(x,.13,z,w+.053,.23,d+.053,ink)
     world.box(x,h-.102,z,w+.029,.166,d+.029,aluminum,'steel')
-    world.box(x,h-.04,z,w-.11,.079,d-.11,ink,'trim')
+    caseLid(kit,b)
     eachFace(b,kit,(f,width)=>{
       if(width<.33)return
       const panels=Math.max(1,Math.round(width/1.4))
@@ -335,11 +334,10 @@ export function buildMetro(scene,quality='medium'){
         f.box(side*(width*.5-.044),h*.5,.042,.09,h-.09,.085,ink,'trim')
         f.face(side*(width*.5-.044),h*.74,.09,.039,h*.17,amber,'led')
       }
-      if(h>1.7&&width>2.4&&index%2===1)panel(f,'s'+((index+3)%retailCount),0,mid,.137,Math.min(1.23,width-.41),.32)
     })
   }
   function directions(f,width,y,nz){
-    const span=width-.58,body=span*.39,h=body*.5
+    const span=(width-.58)*.82,body=span*.39,h=body*.5
     f.box(0,y,.105,span+.07,h+.16,.11,ink,'trim')
     for(const side of [-1,1]){
       const west=side*nz<0
@@ -349,7 +347,7 @@ export function buildMetro(scene,quality='medium'){
       for(const direction of [-1,1]){
         f.beam(x-.102*side,y+direction*h*.255,x+.1*side,y,.175,.074,.025,color,'led')
       }
-      halo(f,x,y,.191,.76,1.13,color)
+      halo(f,x,y,.191,.58,.76,color)
     }
   }
   function facade(b,index){
@@ -362,7 +360,7 @@ export function buildMetro(scene,quality='medium'){
       if(width<1.17){
         if(width>.49){
           f.box(0,h/2,.057,width*.42,h-.1,.092,gunmetal)
-          f.face(-width*.17,h/2,.109,.04,h-.39,tone?amber:sky,'led')
+          f.face(-width*.17,h-.67,.109,.04,.53,tone?amber:sky,'led')
         }
         return
       }
@@ -371,23 +369,21 @@ export function buildMetro(scene,quality='medium'){
         const count=Math.max(1,Math.round(width/1.81)),step=(width-.51)/count
         for(let j=0;j<count;j++){
           const u=(j-(count-1)/2)*step
-          if(j===0&&index%3===0) {
-            panel(f,'a'+((index%3)+1),u,1.63,.162,step-.14,2.46)
-          }else streetGlass(f,u,1.68,.041,step-.062,2.48,(index+j)%4)
+          const station=Math.abs(x)<9
+          if(j===0&&station&&nz&&nz*z>0&&x*nz<0) {
+            panel(f,'a7',u,1.62,.162,Math.min(step-.14,1.07),1.97,false)
+          }else streetGlass(f,u,1.68,.041,step-.062,2.48,station?4+(index+j)%4:(index+j)%4)
         }
         vent(f,0,h-.51,.043,width-.5,.5)
         f.box(0,3.057,.062,width-.16,.139,.21,steel,'trim')
-        f.face(0,3.054,.172,width-.31,.053,tone?amber:sky,'led')
-        halo(f,0,3.06,.192,width-.11,.88,tone?amber:sky)
+        f.face(0,3.054,.172,Math.min(1.35,width-.31),.041,tone?amber:sky,'led')
+        halo(f,0,3.06,.192,Math.min(2,width-.11),.64,tone?amber:sky)
       }else if(width>2.4){
         const approach=(Math.abs(z-10.7)<.01&&nz>0)||(Math.abs(z+23.15)<.01&&nz<0)
         f.face(0,h*.5,.038,width-.36,h-.63,ink)
-        if(approach)directions(f,width,h*.59,nz)
-        else{
-          const key=z<-20?'s5':x>29?'s9':'s'+((index+5)%retailCount)
-          panel(f,key,0,h*.59,.156,width-.55,Math.min(h*.49,width*.227))
-        }
-        for(const side of [-1,1])f.face(side*(width*.5-.241),h*.5,.162,.031,h-.36,nx?sky:amber,'led')
+        if(approach)directions(f,width,h*.66,nz)
+        else if(x>29&&nx<0)panel(f,'s9',0,h*.59,.156,2.8,.65,false)
+        else shutter(f,0,h*.59,.084,width-.77,h*.49)
         vent(f,0,.48,.05,width-.68,.23)
       } else vent(f,0,h*.5,.039,width-.41,h-.61)
     })
@@ -401,20 +397,21 @@ export function buildMetro(scene,quality='medium'){
     for(let i=0;i<rails;i++){
       const px=x+w*((i+.5)/rails-.5)
       world.box(px,y-.034,z,.16,.081,d-.05,ink,'trim')
-      world.box(px,y-.084,z,.072,.023,d-.42,i%3===0?sky:0xffce92,'led')
+      const lamp=galleryLights.find(([[lx,,lz]])=>Math.abs(lx-px)<.01&&Math.abs(lz-z)<.01)
+      if(lamp||d<10)world.box(px,y-.084,z,.072,.023,Math.min(2.18,d-.42),lamp?.[3]??0xffce92,'led')
     }
     for(let i=0;i<Math.floor(d/3);i++)world.box(x,y-.03,z+d*((i+.5)/Math.floor(d/3)-.5),w,.062,.13,gunmetal)
     eachFace(b,kit,(f,width,nx,nz)=>{
       const light=tone?amber:sky
-      f.face(0,y+.23,.043,width,.038,light,'led')
+      if(nx)f.face(0,y+.23,.043,width*.44,.033,light,'led')
       if(h>1.4){
         const count=Math.ceil(width/1.54),step=width/count
         for(let i=0;i<count;i++){
           const u=(i-(count-1)/2)*step
           streetGlass(f,u,y+h*.52,.033,step-.07,h-.68,4+(i+tone)%4)
         }
-        if(nz)panel(f,'s0',0,y+.35,.34,7.05,1.02)
-        if(nx)panel(f,'s12',0,y+.44,.37,5.1,.71)
+        if(nz)panel(f,'s0',0,y+.35,.34,5.48,.92)
+        if(nx)panel(f,'s12',0,y+.44,.37,3.96,.67)
       }
       if(w>12&&h<1.4&&width>8)panel(f,'s9',0,y+.345,.231,4.56,.75)
     })
@@ -449,7 +446,7 @@ export function buildMetro(scene,quality='medium'){
     else throw new Error('Unmapped footprint: '+b.kind)
   }
   // The elevated signs face both approaches, outside the branching paths.
-  for(const [i,site] of sites.entries()){
+  for(const i of sites.keys()){
     const px=i?26.77:-22.6,pz=i?-17.25:-16
     const sy=i?5.95:6.28
     for(const side of [-1,1]){
@@ -460,8 +457,6 @@ export function buildMetro(scene,quality='medium'){
     }
     world.box(px,sy+1.27,pz,2.05,3.97,.24,ink)
     for(const sign of [-1,1])world.box(px+sign*.74,sy-.13,pz,.13,2.83,.13,steel)
-    const target=kit.frame(site.x,site.z+1.7,0,-1)
-    if(i)target.box(0,4.57,0,1.68,.143,.42,sky,'led')
   }
   addDistrictDetails(kit,loc,low)
   const group=kit.finish('Rain District',materials)

@@ -1,50 +1,9 @@
 import * as T from 'three'
 import { lightVolumes } from './atmo-light.js'
 import { droplets, flecks } from './atmo-vapor.js'
+import { fixtureLights } from './fixture-lights.js'
 
-const gold=0xffb45f, ice=0x6bdfff, frost=0xc9e3ff, copper=0xff7b3c
 const silver=[.75,.86,1.03], blue=[.43,.73,.96], warm=[1.05,.64,.35]
-
-// Surveyed against the actual emitter bars, pressure valves and canopy soffits.
-// The high bay and arrival plaza keep clear sight lines at eye height.
-const hangar=[
-  [[-3.15,3.86,21.85],[-2.62,.08,23.85],1.67,gold,.285],
-  [[3.15,3.86,21.85],[2.62,.08,23.85],1.67,gold,.285],
-  [[-8,3.17,22.37],[-8,.07,24.52],1.56,frost,.235],
-  [[9,3.17,23.87],[9.2,.07,26],1.56,gold,.24],
-  [[-3.28,3.54,19.5],[-2.76,.07,19.5],1.39,ice,.15],
-  [[3.28,3.54,19.5],[2.76,.07,19.5],1.39,ice,.15],
-  [[-22.35,5.32,-18.13],[-22.8,.08,-15.26],2.51,gold,.26],
-  [[23,5.32,-19.63],[23.4,.08,-16.83],2.55,ice,.24],
-  [[-23.25,3.54,19],[-23.25,.08,17.87],1.5,frost,.2],
-  [[-17,3.54,.25],[-17,.08,1.5],1.31,copper,.21],
-  [[18.27,3.54,6.6],[18.27,.07,8.1],1.57,ice,.2],
-  [[29,3.54,8],[29,.07,6.54],1.72,gold,.17],
-  [[-2.91,3.54,-13.25],[-1.72,.08,-13.25],1.63,gold,.19],
-  [[2.43,3.54,-13.25],[1.62,.08,-13.25],1.34,ice,.19],
-  [[-18.5,3.17,-31.72],[-18.5,.08,-29.67],1.48,frost,.23],
-  [[18.5,3.17,-30.72],[18.5,.08,-28.65],1.62,gold,.23],
-  [[-8,3.17,16.7],[-7.58,.08,14.12],1.7,frost,.19],
-  [[12.22,3.17,9.29],[12.22,.08,11.28],1.5,copper,.21]
-]
-const street=[
-  [[7.72,2.86,21],[5.82,.07,22],1.7,gold,.29],
-  [[-10.23,2.86,20],[-8.51,.07,20.43],1.71,ice,.275],
-  [[-3,4.04,7.45],[-3.68,.07,8.83],1.97,gold,.28],
-  [[4.45,4.04,7.45],[5.19,.07,8.53],1.9,ice,.245],
-  [[-22.6,4.9,-15.8],[-23.27,.07,-13.67],2.21,gold,.29],
-  [[26.77,4.6,-17.07],[25.52,.07,-14.66],2.31,ice,.26],
-  [[-22.5,3.61,19.5],[-22.5,.07,21],1.86,gold,.24],
-  [[-19.25,3.55,4.8],[-19.25,.07,3.04],1.78,ice,.23],
-  [[-2.4,4.03,-4.32],[-2.03,.07,-6.11],1.96,ice,.26],
-  [[18.9,3.65,11.42],[18.6,.08,12.22],1.86,copper,.235],
-  [[-12.04,2.86,1],[-10.31,.07,1.03],1.43,gold,.23],
-  [[18.8,2.88,-31.22],[18.93,.07,-29.1],1.46,frost,.21],
-  [[-19,2.88,-31.22],[-19,.07,-28.85],1.46,copper,.23],
-  [[-6.65,2.87,-21.12],[-7.32,.07,-23.25],1.91,ice,.22],
-  [[4.46,2.87,-12.52],[2.11,.07,-12.52],1.5,gold,.2],
-  [[-15.5,2.87,24.71],[-15.5,.07,26.47],1.92,copper,.21]
-]
 
 function fogTexture(random) {
   // Two seamless turbulence fields, baked once. Smooth interpolation survives
@@ -128,7 +87,7 @@ export function buildAtmospherics(scene,quality,mapId) {
     torch([-20,.59,-18.05],[-.14,.05,1.21],.29,.52),
     torch([9,7.9,19.25],[.12,1.34,.18],.6,.19)
   ]
-  const [shafts,pools]=lightVolumes(city?street:hangar,jets.filter(j=>j.origin[1]<2),uniforms)
+  const [shafts,pools]=lightVolumes(fixtureLights(city),jets.filter(j=>j.origin[1]<2),uniforms)
   const {haze:ground,fumes,flames}=droplets(uniforms,mist,steam,jets)
   const sparks=flecks(uniforms,jets,random)
   group.add(pools,shafts,ground,fumes,flames,sparks)

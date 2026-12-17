@@ -182,7 +182,7 @@ const music = {
 export function createAudio(arena = mapId) {
   const rain = arena === 'ridge'
   let ctx, master, world, effects, ambience
-  let volume = 0.8
+  let volume = 0
   let travel = 0
   let side = 1
   let nextTick = 0
@@ -207,20 +207,8 @@ export function createAudio(arena = mapId) {
     if (master) master.gain.setTargetAtTime(globalThis.document?.hidden ? 0 : volume, ctx.currentTime, 0.015)
   }
 
-  // The menu can receive focus before the player joins a game. Never start on page load.
-  function activate(event) {
-    if (!event.isTrusted || event.repeat) return
-    unlock().catch(error => console.warn('Menu audio could not start.', error))
-  }
-
-  function detachActivation() {
-    globalThis.document?.removeEventListener('pointerdown', activate, true)
-    globalThis.document?.removeEventListener('keydown', activate, true)
-  }
-
   async function unlock() {
-    if (closed) return Promise.resolve()
-    detachActivation()
+    if (closed || !volume) return
     if (ctx) return ctx.resume()
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
     if (!Context) {
@@ -394,13 +382,10 @@ export function createAudio(arena = mapId) {
     }
   }
 
-  globalThis.document?.addEventListener('pointerdown', activate, true)
-  globalThis.document?.addEventListener('keydown', activate, true)
   globalThis.document?.addEventListener('visibilitychange', applyVolume)
 
   function dispose() {
     closed = true
-    detachActivation()
     globalThis.document?.removeEventListener('visibilitychange', applyVolume)
     bank.clear()
     voices.clear()

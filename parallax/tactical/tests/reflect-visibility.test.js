@@ -30,7 +30,7 @@ function fixture() {
     }
   }
   const step = reflectionPass(scene, floor, uniforms)
-  return { scene, camera, floor, uniforms, driver, calls, frame: time => step(time, camera, driver, 'medium') }
+  return { scene, camera, floor, uniforms, driver, calls, step, frame: time => step(time, camera, driver, 'medium') }
 }
 
 test('the last half metre of deck falls outside an outward view, before allocating a target', () => {
@@ -131,4 +131,18 @@ test('a same-numbered new match inherits no uplink, tags, decals or names', t =>
   effects.update({ ...game, device: null, players: [me] }, me, .016)
   assert.ok(!label.visible && !batch.visible && !sensor.visible)
   assert.equal(activate().label, label, 'pool can be reused after returning from the title')
+})
+
+test('a new teammate is reflected immediately without a second shadow under the deck', () => {
+  const { scene, calls, step, frame } = fixture()
+  frame(1)
+  const body = new T.Group(), shadow = new T.Mesh()
+  shadow.userData.skipDeckReflection = true
+  body.add(shadow)
+  scene.add(body)
+  step.refreshOmissions()
+  frame(1.05)
+  assert.ok(calls[1].has(body))
+  assert.ok(!calls[1].has(shadow))
+  assert.ok(shadow.visible)
 })

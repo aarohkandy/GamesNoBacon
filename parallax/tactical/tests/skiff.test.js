@@ -17,6 +17,44 @@ function fixture() {
 }
 const buy=(remaining=9)=>({phase:'buy',remaining,round:1})
 
+test('brushed shell has consistent surface normals and the moving optics stay batched',t=>{
+  const {group,hull}=fixture()
+  const {geometry,material}=hull
+  const {position,normal,uv}=geometry.attributes
+  assert.equal(material.map.colorSpace,T.SRGBColorSpace)
+  assert.equal(material.normalMap.colorSpace,T.NoColorSpace)
+  assert.equal(material.roughnessMap,material.metalnessMap)
+  assert.equal(material.flatShading,false)
+  for(const attr of [normal,uv]){
+    assert.equal(attr.count,position.count)
+    assert.ok(attr.array.every(Number.isFinite))
+  }
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3()
+  const indices=geometry.index.array
+  let curved=0
+  for(let i=0;i<indices.length;i+=3){
+    a.fromBufferAttribute(position,indices[i])
+    b.fromBufferAttribute(position,indices[i+1])
+    c.fromBufferAttribute(position,indices[i+2])
+    const face=b.sub(a).cross(c.sub(a)).normalize()
+    for(let j=0;j<3;j++){
+      n.fromBufferAttribute(normal,indices[i+j])
+      assert.ok(Math.abs(n.length()-1)<.0001)
+      assert.ok(n.dot(face)>.9,'normal follows outward winding')
+      if(n.dot(face)<.999)curved++
+    }
+  }
+  assert.ok(curved>300,'nacelles have curved shading')
+  const optics=group.children[1]
+  const triangles=(indices.length+optics.geometry.index.count)/3
+  t.diagnostic(triangles+' triangles across '+group.children.length+' skiff meshes')
+  assert.ok(triangles<3000)
+  assert.equal(optics.material.depthWrite,false)
+  assert.equal(optics.material.forceSinglePass,true)
+  assert.deepEqual([...new Set(optics.geometry.attributes.mode.array)],[0,1,2,3])
+  assert.equal(group.children.length,2)
+})
+
 for(const team of ['a','b']){
   const side=team==='a'?'Arrivals':'Command'
   test(side+' patrol crosses each spawn view between the score and reticle',()=>{

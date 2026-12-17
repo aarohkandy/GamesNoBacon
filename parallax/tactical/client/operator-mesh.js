@@ -5,7 +5,7 @@ import * as THREE from 'three'
 export const FABRIC = 0, PLATE = 1, RUBBER = 2, ALLOY = 3, GLASS = 4, GOLD = 5, CYAN = 6, WEB = 7
 const width = 256, height = 256
 const types = [
-  [0.91, 0.015], [0.53, 0.23], [0.77, 0.03], [0.38, 0.66],
+  [0.91, 0.015], [0.45, 0.29], [0.77, 0.03], [0.38, 0.66],
   [0.23, 0.32], [0.35, 0.1], [0.35, 0.1], [0.87, 0.025],
 ]
 
@@ -29,9 +29,24 @@ function atlas() {
       const twill = Math.sin((u + 2 * v) * 1.58)
       const seam = (u % 17 === 0 || v % 16 === 0) ? 0.09 : 0
       let value = 0.94 + 0.072 * grit, bump = 0.5 + 0.092 * grit
+      let finish = roughness + 0.075 * grit
       if (surface === FABRIC) {
-        value = 0.801 + 0.1 * twill + 0.16 * grit - seam
-        bump += 0.25 * twill - seam
+        // Compression creases run diagonally from the side seams. Keep their
+        // wider shadows in the mip chain after individual threads disappear.
+        const bias = v + 3.7 * Math.sin(.092 * u + .071 * v) + .16 * u
+        const fold = Math.sin(.57 * bias + .76 * Math.sin(.25 * bias))
+        const crease = ((1 - fold) * .5) ** 4
+        value = .81 + .08 * twill + .12 * grit - seam - .34 * crease
+        bump += .12 * twill - seam - .28 * crease
+      } else if (surface === PLATE) {
+        // Abrasion is strongest on exposed rims. Worn spots have a tighter
+        // highlight, with the same coordinates used for the paint and relief.
+        const edge = Math.min(u - 5, 122 - u, v - 4, 59 - v)
+        const wear = Math.max(0, 1 - Math.abs(edge) / 3) * (.52 + grit)
+        const scuff = Math.sin(.23 * u + .38 * v) * Math.sin(.031 * u - .16 * v)
+        value = .84 + .13 * grit + .07 * scuff + .29 * wear
+        finish += .1 * scuff - .2 * wear
+        bump -= .25 * wear
       } else if (surface === WEB) {
         value = 0.79 + 0.12 * Math.sin(v * 2.45) + 0.12 * grit
         bump += 0.21 * Math.sin(v * 2.45)
@@ -40,9 +55,9 @@ function atlas() {
         value = 0.18 + (v / 64 > horizon ? 0.45 : 0) + 0.33 * Math.exp(-(((v / 64 - horizon) * 7) ** 2))
         bump = 0.5
       }
-      const tint = Math.round(255 * value)
+      const tint = Math.min(255, Math.round(255 * value))
       base.set([tint, tint, tint, 255], at)
-      pbr.set([255 * bump, 255 * (roughness + 0.075 * grit), metal * 255, 255], at)
+      pbr.set([255 * Math.max(0, bump), 255 * finish, metal * 255, 255], at)
     }
   }
   const texture = data => {
@@ -71,15 +86,14 @@ uniform.onBeforeCompile = shader => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
     float shellEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
     float skyWrap = clamp(0.64 + 0.42 * normal.y - 0.16 * normal.x, 0.0, 1.0);
-    outgoingLight += diffuseColor.rgb * vec3(0.29, 0.32, 0.36) * (0.6 + 0.55 * skyWrap);
-    outgoingLight += vec3(0.064, 0.115, 0.175) * shellEdge * shellEdge * skyWrap;
+    outgoingLight += diffuseColor.rgb * vec3(.12, .15, .19) * (.21 + .95 * skyWrap);
+    outgoingLight += vec3(.055, .099, .15) * shellEdge * shellEdge * skyWrap * (1.25 - roughnessFactor);
     #include <opaque_fragment>
   `)
 }
 const block = new THREE.BoxGeometry()
 const pebble = new THREE.SphereGeometry(1, 8, 5)
 const tube = new THREE.CylinderGeometry(1, 1, 1, 7)
-const torus = new THREE.TorusGeometry(1, 0.126, 4, 12)
 const up = new THREE.Vector3(0, 1, 0)
 const zero = [0, 0, 0]
 
@@ -139,21 +153,53 @@ export function tailor(surfaces) {
     const q = new THREE.Quaternion().setFromUnitVectors(up, v.normalize())
     primitive(tube, bone, color, p.toArray(), [radius, length, radius], q)
   }
-  function rim(bone, color, at, radius, angles = zero) {
-    primitive(torus, bone, color, at, [radius, radius, radius], angles)
+  // Sweep a padded finger around the handle. A cross section at each
+  // joint lets the inside of the glove narrow as the finger closes.
+  function digit(bone, color, path) {
+    dye(color)
+    const start = points.length / 3, sides = 6
+    const tangent = new THREE.Vector3(), across = new THREE.Vector3(), high = new THREE.Vector3()
+    const centres = path.map(row => new THREE.Vector3().fromArray(row))
+    const last = path.length - 1
+    for (let i = 0; i <= last; i++) {
+      tangent.subVectors(centres[Math.min(last, i + 1)], centres[Math.max(0, i - 1)]).normalize()
+      across.crossVectors(up, tangent).normalize()
+      high.crossVectors(tangent, across)
+      const radius = path[i][3]
+      for (let j = 0; j < sides; j++) {
+        const angle = (j + .5) * Math.PI * 2 / sides
+        n.copy(across).multiplyScalar(Math.cos(angle)).addScaledVector(high, Math.sin(angle))
+        v.copy(centres[i]).addScaledVector(n, radius)
+        vertex(bone, v, n, j / sides, i / last, .84 + .23 * n.y)
+        if (i === last) continue
+        const a = start + i * sides + j, b = start + i * sides + (j + 1) % sides
+        faces.push(a, b, a + sides, b, b + sides, a + sides)
+      }
+    }
+    const end = start + last * sides
+    for (let j = 1; j < sides - 1; j++) {
+      faces.push(start, start + j + 1, start + j, end, end + j, end + j + 1)
+    }
   }
-
   // Tailored sections, specified as [height, width, depth, centerX, centerZ,
-  // ambient shading]. Shared ring normals keep silhouette edges and folds soft.
+  // ambient shading, fore-aft rake, lateral rake]. Shared ring normals keep silhouette edges and folds soft.
   function loft(bone, color, rows, count = 10, exponent = 0.79) {
     dye(color)
     const start = points.length / 3
     const curve = a => Math.sign(a) * Math.pow(Math.abs(a), exponent)
-    const rings = rows.map(([y, w, d, x = 0, z = 0]) => {
+    const drape = tile === FABRIC && rows.length > 4
+    const rings = rows.map(([y, w, d, x = 0, z = 0, , rake = 0, tilt = 0], j) => {
       const ring = []
+      const spacing = drape && j && j < rows.length - 1
+        ? Math.min(.045, y - rows[j - 1][0], rows[j + 1][0] - y) : 0
       for (let i = 0; i < count; i++) {
         const a = (i + 0.5) * Math.PI * 2 / count
-        ring.push(new THREE.Vector3(x + curve(Math.sin(a)) * w / 2, y, z - curve(Math.cos(a)) * d / 2))
+        // Offset the cloth across each compression ring, keeping the end
+        // seams fixed to the underlying joint and the existing mesh budget.
+        const wave = spacing ? Math.sin(3 * a + 1.83 * j + bone.userData.paletteIndex) : 0
+        const pleat = .22 * spacing * wave
+        ring.push(new THREE.Vector3(x + curve(Math.sin(a)) * (w / 2 + pleat),
+          y - rake * Math.cos(a) + tilt * Math.sin(a) + spacing * .37 * wave, z - curve(Math.cos(a)) * (d / 2 + pleat)))
       }
       return ring
     })
@@ -164,7 +210,20 @@ export function tailor(surfaces) {
         const across = v.subVectors(rings[j][(k + 1) % count], rings[j][(k + count - 1) % count])
         const along = p.subVectors(rings[Math.min(j + 1, last)][k], rings[Math.max(j - 1, 0)][k])
         n.crossVectors(along, across).normalize()
-        vertex(bone, rings[j][k], n, i / count, j / last, rows[j][5] ?? 1)
+        // The cloth darkens inside its own folds and along the inner thigh.
+        // Bake this once, with more room for the coarse silhouette at distance.
+        const point = rings[j][k]
+        let shade = rows[j][5] ?? 1
+        if (drape) {
+          const inner = bone.name.endsWith('.L') ? n.x : -n.x
+          if (bone.name.startsWith('Thigh') || bone.name.startsWith('Sleeve')) shade *= 1 - .44 * Math.max(0, inner)
+          if (j > 0 && j < last) {
+            const prev = rings[j - 1][k], next = rings[j + 1][k]
+            const crease = (prev.x + next.x - 2 * point.x) * n.x + (prev.z + next.z - 2 * point.z) * n.z
+            shade *= 1 - THREE.MathUtils.clamp(crease * 17, -.19, .51)
+          }
+        }
+        vertex(bone, point, n, i / count, j / last, shade)
         if (i < count && j < last) {
           const a = start + (count + 1) * j + i, b = a + count + 1
           faces.push(a, b, b + 1, a, b + 1, a + 1)
@@ -183,6 +242,79 @@ export function tailor(surfaces) {
       for (let i = 1; i < count - 1; i++) {
         if (j) faces.push(first, first + i + 1, first + i)
         else faces.push(first, first + i, first + i + 1)
+      }
+    }
+  }
+
+  // Closed rings with non-uniform spacing let small contours share vertices
+  // with the surrounding skin. The same smooth tile covers the entire surface.
+  function sculpt(bone, material, rings) {
+    dye(material)
+    const start = points.length / 3, count = rings[0].length, last = rings.length - 1
+    const smooth = new THREE.Vector3()
+    for (let j = 0; j <= last; j++) {
+      const row = rings[j]
+      for (let i = 0; i < count; i++) {
+        const next = (i + 1) % count
+        const { point, tint } = row[i]
+        v.subVectors(row[next].point, row[(i + count - 1) % count].point)
+        p.subVectors(rings[Math.min(j + 1, last)][i].point, rings[Math.max(0, j - 1)][i].point)
+        n.crossVectors(p, v).normalize()
+        // Use a broader derivative across the cheek. Tightly spaced lip
+        // and nose contours otherwise carry long ridges out to the ears.
+        const cheek = THREE.MathUtils.smoothstep(Math.abs(point.x), .014, .031)
+        if (cheek) {
+          smooth.set(0, 0, 0)
+          for (let k = 0; k < last; k++) {
+            const a = rings[k][i].point, b = rings[k + 1][i].point
+            const dy = ((a.y + b.y) * .5 - point.y) / .012
+            if (Math.abs(dy) < 3) smooth.addScaledVector(p.subVectors(b, a), Math.exp(-dy * dy))
+          }
+          if (smooth.lengthSq()) n.lerp(smooth.cross(v).normalize(), cheek).normalize()
+        }
+        paint.copy(tint)
+        vertex(bone, point, n, .5 + 4 * point.x, .4 + 3.7 * point.y)
+        if (j === last) continue
+        const a = start + count * j + i, b = start + count * j + next
+        faces.push(a, a + count, b + count, a, b + count, b)
+      }
+    }
+    const top = start + count * last
+    for (let i = 1; i < count - 1; i++) {
+      faces.push(start, start + i, start + i + 1, top, top + i + 1, top + i)
+    }
+  }
+
+  // Build a single tapered cap from the hairline to the crown. The
+  // hairline drops around each ear and leaves an exposed, curved nape.
+  function scalp(bone, color, tied) {
+    dye(color)
+    const start = points.length / 3
+    const slices = tied ? 28 : 32, bands = tied ? 9 : 11
+    for (let j = 0; j <= bands; j++) {
+      const v = j / bands
+      for (let i = 0; i <= slices; i++) {
+        const a = i * 2 * Math.PI / slices
+        const s = Math.sin(a), c = Math.cos(a)
+        const hairline = tied ? .038 * Math.sin(3 * a + .6) - .09 * Math.exp(-((c - .4) ** 2) * 65) : 0
+        const edge = -.41 + .55 * c - .18 * s * s + hairline
+        const b = THREE.MathUtils.lerp(edge, Math.PI / 2, v)
+        const radius = Math.cos(b), rise = Math.sin(b)
+        const texture = tied ? .31 * Math.sin(9 * a + 2.6 * b)
+          : Math.sin(8 * a + 2.7 * b) * Math.cos(11 * b - 2 * a) + .43 * Math.sin(12 * a - 8 * b)
+        const curls = THREE.MathUtils.smoothstep(v, .37, .63) * texture
+        const r = radius * (1 + .065 * curls)
+        const root = j === 0 ? .8 : 1
+        const x = s * r * .11 * root
+        const y = .081 + rise * (tied ? .123 : .145) + .009 * radius * curls
+        const z = .008 - c * r * .125 * root + (tied ? .018 : .006) * rise
+        n.set(s * radius, rise * .81 + curls * .12, -c * radius).normalize()
+        vertex(bone, p.set(x, y, z), n, i / slices, v, .76 + .26 * curls + .15 * rise)
+        if (i < slices && j < bands) {
+          const left = start + (slices + 1) * j + i, right = left + slices + 1
+          faces.push(left, right + 1, left + 1)
+          if (j < bands - 1) faces.push(left, right, right + 1)
+        }
       }
     }
   }
@@ -221,5 +353,5 @@ export function tailor(surfaces) {
     geometry.setIndex(faces)
     return geometry
   }
-  return { loft, box, oval, seam, rim, visor, finish }
+  return { loft, box, oval, seam, digit, visor, sculpt, scalp, finish }
 }

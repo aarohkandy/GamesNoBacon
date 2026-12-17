@@ -70,16 +70,17 @@ function field(tint) {
         float scale=smoothstep(.2,.52,cos(32.*a)) * band(r,.182,.011);
         float sweep=smoothstep(-.48,-.29,cos(4.*a+1.35*clock));
         float arcs=band(r,.394,.006)*sweep;
-        float flare=1.-smoothstep(.02,.28,impact);
+        float flare=1.-smoothstep(.02,.23,impact);
         float wave=.12+.67*(1.-pow(1.-impact,2.));
         float shell=band(r,wave,.006+.015*(1.-impact));
         float trail=exp(-24.*abs(r-wave));
         float sparks=pow(max(0.,cos(17.*a+2.*impact)),6.)*band(r,.82*wave,.034);
-        float glow=.68*exp(-r*9.)+.18*exp(-abs(r-.258)*24.);
-        vec3 light=tint*(glow*(.77+.17*beat)+idle*(core+edge+.6*scale+arcs));
-        light+=vec3(.93,.98,1.)*(core*.75+band(r,.114,.003)*.52)*idle;
-        light+=mix(tint,vec3(1.),.57)*(1.-impact)*(shell*2.+trail*.74+sparks);
-        light+=vec3(.74,1.,.94)*(1.-smoothstep(.18,.48,r))*flare*2.;
+        float glow=.21*exp(-r*9.)+.085*exp(-abs(r-.258)*24.);
+        vec3 light=tint*(glow*(.77+.17*beat)+idle*(.52*core+.67*edge+.36*scale+.4*arcs));
+        light+=vec3(.93,.98,1.)*(core*.18+band(r,.114,.003)*.26)*idle;
+        // Keep the metal rim and the player's aim visible through impact.
+        light+=mix(tint,vec3(1.),.15)*(1.-impact)*(shell*.84+trail*.22+sparks*.58);
+        light+=tint*band(r,.258,.025)*flare*.48;
         gl_FragColor=vec4(light,1.);
         #include <colorspace_fragment>
       }`

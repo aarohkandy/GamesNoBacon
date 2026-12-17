@@ -172,6 +172,9 @@ export function reflectionPass(scene, ground, uniforms) {
       busy = false
     }
   }
+  // A new roster can add ten sets of boot shadows between routine scans.
+  // Coalesce all attachments into one refresh at the next mirror capture.
+  update.refreshOmissions = () => { lastScan = -Infinity }
   ground.material.addEventListener('dispose', dispose)
   return update
 }

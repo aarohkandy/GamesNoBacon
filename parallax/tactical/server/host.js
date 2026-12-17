@@ -72,7 +72,10 @@ export function queueInput(inputs, player, msg, now) {
       const deadline = prev.tapDeadlines?.[key] ?? prev.until
       if (input[key] || !prev[key] || deadline <= now) continue
       input[key] = prev[key]
-      if (Number.isFinite(deadline)) (input.tapDeadlines ??= {})[key] = deadline
+      // Keyboard input has an infinite deadline. A released tap still needs
+      // the one-tick limit in stepRoom, even if the next client frame stalls.
+      input.tapDeadlines ??= {}
+      input.tapDeadlines[key] = deadline
     }
   }
   inputs.set(player.id, input)

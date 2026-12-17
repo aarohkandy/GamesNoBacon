@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFlash } from './taggers.js';
+import { createFlash, peerWrist } from './taggers.js';
 import { buildKit } from './operator-kit.js';
 import { uniform } from './operator-mesh.js';
 import { operatorContact } from './operator-contact.js';
@@ -27,6 +27,7 @@ function makeRig() {
     const label = side < 0 ? 'L' : 'R';
     return {
       side,
+      plant: { held: false, x: 0, z: 0, dx: 0, dz: 0 },
       thigh: joint('Thigh.' + label, root), shin: joint('Shin.' + label, root),
       foot: joint('Shoe.' + label, root), upper: joint('Sleeve.' + label, torso),
       lower: joint('Forearm.' + label, torso), hand: joint('Glove.' + label, torso),
@@ -38,7 +39,40 @@ function makeRig() {
 const down = new THREE.Vector3(0, -1, 0);
 const direction = new THREE.Vector3(), segment = new THREE.Vector3(), bend = new THREE.Vector3();
 const origin = new THREE.Vector3(), target = new THREE.Vector3(), middle = new THREE.Vector3();
-const clamp = THREE.MathUtils.clamp;
+const { clamp, damp, smoothstep } = THREE.MathUtils;
+const turn = Math.PI * 2;
+
+// Correct small differences between the interpolated character transform and
+// the velocity reported by the server. Release the correction during toe-off.
+function holdFoot(plant, position, c, s, airbornePhase, canPlant) {
+  if (!canPlant) {
+    plant.held = false;
+    plant.dx = plant.dz = 0;
+    return;
+  }
+  if (airbornePhase > 0) {
+    plant.held = false;
+    const fade = 1 - smoothstep(airbornePhase, 0, .36);
+    target.x += plant.dx * fade;
+    target.z += plant.dz * fade;
+    return;
+  }
+  const x = position.x + target.x * c + target.z * s;
+  const z = position.z + target.z * c - target.x * s;
+  const dx = plant.x - x, dz = plant.z - z;
+  if (!plant.held || dx * dx + dz * dz > .0144) {
+    // A fresh contact, teleport or abrupt turn starts a new support point.
+    plant.x = x;
+    plant.z = z;
+    plant.held = true;
+    plant.dx = plant.dz = 0;
+  } else {
+    plant.dx = c * dx - s * dz;
+    plant.dz = s * dx + c * dz;
+    target.x += plant.dx;
+    target.z += plant.dz;
+  }
+}
 
 function poseSegment(bone, from, to, length) {
   segment.subVectors(to, from);
@@ -62,7 +96,7 @@ function jointBetween(first, second, upper, lower, poleX, poleY, poleZ) {
   poseSegment(second, middle, target, lower);
 }
 
-function profile(team, rig, id) {
+function profile(team, rig, id, wrist = false) {
   // Neighbouring spawn slots have different lead legs and breathing cycles.
   // Geometry is still pooled into three field kits per team.
   const seed = id >>> 0;
@@ -71,9 +105,9 @@ function profile(team, rig, id) {
   const pace = 1 + .063 * Math.sin(phase * 1.618);
   const stance = Math.cos(phase);
   const weight = Math.sin(phase);
-  const key = team + variant;
-  if (!geometryCache.has(key)) geometryCache.set(key, buildKit(team, rig, variant));
-  return { seed, phase, pace, stance, weight, geometry: geometryCache.get(key) };
+  const key = team + variant + (wrist ? '/wrist' : '');
+  if (!geometryCache.has(key)) geometryCache.set(key, buildKit(team, rig, variant, wrist));
+  return { seed, phase, pace, stance, weight, wrist, geometry: geometryCache.get(key) };
 }
 
 export function createAthlete(team, createTagger, id = 0) {
@@ -101,15 +135,24 @@ export function createAthlete(team, createTagger, id = 0) {
   const fallSign = team === 'a' ? -1 : 1;
   const carry = new THREE.Vector3();
   const inverseRoll = new THREE.Quaternion();
+  const inverseSpine = new THREE.Quaternion();
+  head.scale.set(.838, 1, .865);
   let airborne = 0, focus = 0, deploying = 0;
+  let gaitX = 0, gaitZ = 0, lastX = 0, lastZ = 0, lastTravel = -1;
+  let hipYaw = 0, lead = 1;
 
   function update(state, dt) {
     // The renderer reuses a slot across LAN reconnects and bot substitutions.
-    if (state.id != null && state.id !== kit.seed) {
-      kit = profile(team, rig, state.id);
+    const wrist = state.bot === false;
+    if ((state.id != null && state.id !== kit.seed) || wrist !== kit.wrist) {
+      kit = profile(team, rig, state.id ?? kit.seed, wrist);
       body.geometry = kit.geometry;
       group.name = 'Operator ' + team + '/' + kit.seed;
       stride = kit.phase;
+      gaitX = gaitZ = hipYaw = 0;
+      lead = 1;
+      lastTravel = -1;
+      for (const leg of limbs) leg.plant.held = false;
     }
     const { phase, pace, stance, weight } = kit;
     const step = clamp(dt, 0, 0.1);
@@ -120,16 +163,19 @@ export function createAthlete(team, createTagger, id = 0) {
     const pitch = clamp(state.pitch ?? 0, -1.18, 1.18);
     focus = THREE.MathUtils.damp(focus, state.aim ? 1 : 0, 18, step);
     deploying = THREE.MathUtils.damp(deploying, state.interact > 0 ? 1 : 0, 16, step);
-    const reload = state.reload > 0 && state.reloadTime > 0
-      ? Math.sin(Math.PI * clamp(state.reload / state.reloadTime, 0, 1)) : 0;
+    const reloadProgress = state.reload > 0 && state.reloadTime > 0
+      ? clamp(1 - state.reload / state.reloadTime, 0, 1) : 0;
+    const reload = Math.sin(Math.PI * reloadProgress);
     const fireAge = state.fireAge ?? 10;
-    const kick = fireAge < 0.18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0;
-    if (state.gun && state.gun !== gun) {
-      gun = state.gun;
+    const kick = fireAge >= 0 && fireAge < .18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0;
+    const equipmentKey = wrist ? state.gun + '/wrist' : state.gun;
+    if (state.gun && equipmentKey !== gun) {
+      gun = equipmentKey;
       if (current) current.visible = false;
       if (!rack.has(gun)) {
-        const tagger = createTagger(gun, true);
-        const flash = createFlash(gun);
+        const tagger = wrist ? peerWrist(state.gun) : createTagger(state.gun, true);
+        const flash = createFlash(state.gun);
+        if (wrist) flash.position.set(.021, .041, -.14);
         tagger.add(flash);
         flashes.set(gun, flash);
         rack.set(gun, tagger);
@@ -146,59 +192,131 @@ export function createAthlete(team, createTagger, id = 0) {
         flash.rotation.z = fireAge * 46;
       }
     }
-    if (alive && !prevAlive) { crouch = state.crouch ? 1 : 0; moving = 0; }
+    if (alive && !prevAlive) {
+      crouch = state.crouch ? 1 : 0;
+      moving = gaitX = gaitZ = hipYaw = 0;
+      lead = 1;
+    }
     prevAlive = alive;
     fall = alive ? 0 : Math.min(1, fall + step * 2.15);
     const drop = THREE.MathUtils.smoothstep(fall, 0, 1);
     const requested = state.crouch ? 1 : 0;
     airborne = THREE.MathUtils.damp(airborne, alive && state.grounded === false ? 1 : 0, 22, step);
-    shadow.begin(state.grounded !== false);
+    shadow.begin(state.grounded !== false, state.exposure);
     crouch = THREE.MathUtils.damp(crouch, requested, 20, step);
     moving = THREE.MathUtils.damp(moving, Math.min(1, speed / 4.8), 13, step);
-    stride += step * (5.6 + speed * 1.45) * Math.min(1, speed * 2) * pace;
+    // Set cadence from horizontal velocity. While a foot supports the body
+    // its local speed must be exactly opposite the operator's travel speed.
+    gaitX = damp(gaitX, speed * clamp(state.strafe ?? 0, -1, 1), 23, step);
+    gaitZ = damp(gaitZ, -speed * clamp(state.forward ?? 1, -1, 1), 23, step);
+    const gaitSpeed = Math.hypot(gaitX, gaitZ);
+    const cadence = (.91 + .215 * gaitSpeed) * pace * Math.min(1, gaitSpeed);
+    const cycleTime = cadence > .001 ? 1 / cadence : 0;
+    const length = gaitSpeed * cycleTime;
+    const support = Math.min(.56, (.59 - .135 * crouch) / Math.max(.01, length));
+    stride = (stride + step * turn * cadence) % turn;
+    const walking = smoothstep(gaitSpeed, .05, 1.25);
+    const sprint = smoothstep(gaitSpeed, 2.8, 5.8) * (1 - crouch) * (1 - airborne);
+    const lateral = gaitX / Math.max(1, gaitSpeed);
+    const forward = -gaitZ / Math.max(1, gaitSpeed);
+    // Reverse the lead leg on a diagonal retreat. Keep it through a pure
+    // sidestep so small direction changes cannot flip the pelvis each frame.
+    if (Math.abs(forward) > .2) lead = Math.sign(forward);
+    hipYaw = damp(hipYaw, -lead * lateral * (.56 + .36 * sprint), 18, step);
     const sway = Math.sin(stride) * moving;
-    const rest = (1 - drop) * (1 - focus) * (1 - moving) * (1 - deploying) * (1 - airborne)
-      * THREE.MathUtils.smoothstep(fireAge, .13, .6);
+    const load = Math.cos(stride) * moving * (1 - airborne);
+    const relaxed = state.aim ? 0 : (1 - focus) * (1 - deploying) * (1 - airborne)
+      * (1 - drop) * smoothstep(fireAge, .15, .56);
+    const rest = relaxed * (1 - moving) * (1 - reload);
+    const tuck = relaxed * sprint * (1 - reload);
     const clock = time * pace + phase;
     const breath = Math.sin(clock * 2.26) * .004 * (1 - moving);
-    const shift = rest * (.022 * weight + .012 * Math.sin(clock * .79));
-    const hipHeight = 0.898 - crouch * 0.4814
+    const shift = rest * (.035 * weight + .021 * Math.sin(clock * .79));
+    const planted = (1 - crouch) * (1 - moving) * (1 - airborne) * (1 - drop);
+    // Sit into the planted leg and bring the chest forward over the lead
+    // knee. The opposing shifts keep the visor over the server's hit volume.
+    const settle = planted * (.044 + .009 * stance + .012 * focus);
+    const hipHeight = 0.898 - crouch * 0.4814 - .42 * settle
       - moving * (1 - 0.63 * crouch) * (0.036 + 0.025 * Math.cos(stride * 2)) + breath;
-    root.position.set(0.026 * sway + shift, THREE.MathUtils.lerp(hipHeight, 0.248, drop), 0.085 * crouch);
-    root.rotation.set(0.089 * drop, 0.103 * sway + .079 * stance * rest, fallSign * drop * 1.533);
+    const transfer = (.038 + .015 * Math.abs(lateral)) * load + shift - .029 * planted * (1 - rest)
+      - (.067 + .017 * stance) * crouch * (1 - .55 * moving) * (1 - drop);
+    root.position.set(transfer, THREE.MathUtils.lerp(hipHeight, 0.248, drop), .063 * crouch + settle);
+    root.rotation.set(0.089 * drop, hipYaw - .135 * sway * forward + .079 * stance * rest, fallSign * drop * 1.533);
     inverseRoll.copy(root.quaternion).invert();
-    const lean = (0.054 + 0.021 * focus) * (1 - crouch) * (1 - moving) * (1 - drop);
-    torso.rotation.set(-lean - 0.31 * crouch - 0.134 * moving * (1 - 0.75 * crouch) - 0.14 * deploying + 0.132 * pitch + 0.035 * kick,
-      -0.107 * sway - 0.041 - .031 * stance * rest, -0.049 * sway + 0.035 * reload + shift * .88);
+    const lean = .05 * planted + 1.4 * settle;
+    torso.position.y = .54 * settle;
+    // Stagger the shoulders to seat the stock in the right shoulder pocket.
+    // Open up while sprinting and draw the leading elbow in when sighting.
+    const pistol = wrist || gun === 'pulse';
+    const brace = (.235 + .078 * focus + .072 * stance - (pistol ? .091 : 0))
+      * (1 - .44 * moving) * (1 - drop);
+    const drive = sprint * (.061 + .018 * weight);
+    torso.rotation.set(-lean - .31 * crouch - .117 * moving * (1 - .75 * crouch) - drive * forward
+      - .14 * deploying + .132 * pitch + .035 * kick,
+      -.86 * hipYaw + (.15 + .083 * relaxed) * sway * forward - brace,
+      .063 * load - .065 * lateral + .035 * reload + shift * .88 - .033 * focus, 'YXZ');
     // The harness follows the spine, but the pack lags each foot strike.
     pack.position.set(-.007 * sway, -.011 * moving * Math.cos(2 * stride - .65), .006 * moving);
     pack.rotation.set(.025 * moving * Math.sin(2 * stride - .38), .029 * sway, .017 * sway);
-    head.position.set(0.012, 0.652, -0.058);
-    head.rotation.set(0.78 * pitch - torso.rotation.x - 0.41 * deploying - 0.23 * reload,
-      -root.rotation.y - torso.rotation.y + .125 * rest * Math.sin(clock * .91),
-      -0.18 * fallSign * drop + .027 * rest * Math.cos(clock * .57));
+    // Stabilize the head and weapon against the compound lean of the hips
+    // and shoulders. Let the eyes lead a lateral step when out of combat.
+    inverseSpine.copy(torso.quaternion).invert().multiply(inverseRoll);
+    head.position.set(.007 + .014 * focus, .652, -.042);
+    const glance = rest * (.21 * Math.sin(clock * .91) + .084 * Math.sin(clock * 1.78 + phase))
+      - .165 * lateral * relaxed;
+    head.rotation.set(.78 * pitch - .41 * deploying - .23 * reload - .043 * rest * Math.sin(clock * 1.26),
+      glance, -.18 * fallSign * drop + .046 * rest * Math.cos(clock * .57)
+        - (pistol ? .026 : .078) * focus * (1 + .52 * stance), 'YXZ');
+    if (!drop) head.quaternion.premultiply(inverseSpine);
 
     // Pitch around the shoulder, with a slight right offset in an open stance.
-    const aim = focus;
-    const aimAngle = pitch - torso.rotation.x - 0.46 * reload - 0.77 * deploying + 0.13 * kick
-      - rest * (.16 + .086 * weight + .018 * Math.sin(clock * 1.65));
-    socket.rotation.set(aimAngle, 0.041 - 0.3 * reload, 0.51 * reload - 0.055 * moving - 0.43 * deploying, 'YXZ');
-    carry.set(0, -0.017, -0.347 + 0.046 * reload + 0.074 * kick).applyQuaternion(socket.quaternion);
-    socket.position.set(0.103 - 0.043 * aim, 0.504 + 0.054 * aim - 0.095 * deploying, -0.012).add(carry);
+    // Cradle the fore-end diagonally across the ribs on a run. Aiming or a
+    // shot restores the true sightline immediately, even mid-stride.
+    const dropBarrel = tuck * (.51 + .068 * weight + .057 * Math.cos(2 * stride - .8));
+    const aimAngle = pitch - .38 * reload - .77 * deploying - dropBarrel
+      - rest * (.23 + .113 * weight + .018 * Math.sin(clock * 1.65));
+    socket.rotation.set(aimAngle, -.22 * reload + tuck * (.47 + .076 * sway + .06 * stance),
+      .51 * reload - .055 * moving - .43 * deploying - .108 * rest - .16 * tuck + .16 * kick + .064 * focus * weight, 'YXZ');
+    if (!drop) socket.quaternion.premultiply(inverseSpine);
+    // Rifles are seated at the shoulder. A pistol can extend much farther
+    // from the rib cage, with the support hand cupped under the firing hand.
+    const extension = pistol ? (.09 + .135 * Math.max(focus, 1 - smoothstep(fireAge, .15, .56)) + .012 * weight)
+      * (1 - .65 * tuck) * (1 - deploying) * (1 - reload) : 0;
+    carry.set(0, -.017, -.347 - extension + .033 * tuck + .046 * reload + .074 * kick).applyQuaternion(socket.quaternion);
+    socket.position.set(.103 - .043 * focus + .041 * tuck, .504 + .054 * focus - .095 * deploying
+      - tuck * (.044 + .015 * load), -.012).add(carry);
     socket.visible = drop < 0.74;
 
-    const strafe = clamp(state.strafe ?? 0, -1, 1);
-    const forward = clamp(state.forward ?? 1, -1, 1);
-    for (const { side, thigh, shin, foot, upper, lower, hand } of limbs) {
-      const swing = side * Math.sin(stride);
-      const lift = Math.max(0, Math.cos(stride) * side) * moving;
-      const travel = swing * moving * (0.276 - 0.123 * crouch);
+    const c = Math.cos(group.rotation.y), s = Math.sin(group.rotation.y);
+    const displaced = (group.position.x - lastX) ** 2 + (group.position.z - lastZ) ** 2;
+    // A 60 Hz renderer can see the same 30 Hz server position twice.
+    if (displaced > 1e-9) lastTravel = displaced < .36 ? elapsed : -1;
+    const canPlant = alive && state.grounded !== false && walking > .5 && elapsed - lastTravel < .05;
+    lastX = group.position.x;
+    lastZ = group.position.z;
+    const spread = .107 + .04 * Math.abs(lateral) + .055 * crouch;
+    const width = THREE.MathUtils.lerp(.157 + .074 * crouch + .022 * stance + .021 * planted,
+      spread * Math.cos(hipYaw), walking);
+    const stagger = THREE.MathUtils.lerp(.112 + .079 * crouch + .043 * weight,
+      .012 + .037 * crouch - spread * Math.sin(hipYaw), walking);
+    for (const { side, thigh, shin, foot, upper, lower, hand, plant } of limbs) {
+      const cycle = (stride / turn + .5 * support + (side < 0 ? .5 : 0)) % 1;
+      const swing = Math.max(0, (cycle - support) / (1 - support));
+      // Cubic recovery joins the constant-speed ground stroke at both ends.
+      // The heel comes up early and rolls forward under the advancing knee.
+      const travel = (.5 * support - cycle + smoothstep(swing, 0, 1)) * cycleTime * walking;
+      const lift = Math.sin(Math.PI * swing) * walking;
+      const heel = Math.cos(Math.PI * swing);
+      const clearance = lift * (.108 - .045 * crouch + sprint * (.089 + .058 * heel));
       origin.set(0.093 * side, -0.007, 0);
       target.set(
-        side * (0.157 + 0.074 * crouch + .022 * stance * rest) + travel * strafe - 0.026 * sway - shift,
-        0.093 - hipHeight + lift * (0.141 - 0.057 * crouch),
-        side * (0.112 - 0.044 * moving + 0.079 * crouch + .068 * weight * rest) - travel * forward - 0.102 * crouch,
+        side * width + travel * gaitX,
+        .093 - hipHeight + clearance,
+        side * stagger + travel * gaitZ - .017 * crouch,
       );
+      holdFoot(plant, group.position, c, s, clearance > .002 ? swing : 0, canPlant);
+      target.x -= transfer;
+      target.z -= root.position.z;
       target.y += airborne * (0.145 - 0.082 * side);
       target.z += airborne * (0.214 * side - 0.024 * clamp(state.vy ?? 0, -4, 4));
       if (drop > 0) {
@@ -207,32 +325,55 @@ export function createAthlete(team, createTagger, id = 0) {
         target.x = THREE.MathUtils.lerp(target.x, 0.677 * fallSign + 0.055 * side, drop);
         target.y = 0.105 - root.position.y + 0.073 * drop + lift * 0.141 * (1 - drop);
         target.z = THREE.MathUtils.lerp(target.z, -0.17 + side * 0.206, THREE.MathUtils.smoothstep(drop, 0, 0.44));
-        target.applyQuaternion(inverseRoll);
       }
+      target.applyQuaternion(inverseRoll);
       shadow.foot(root, target, side, lift, drop);
-      jointBetween(thigh, shin, 0.418, 0.407, 0.23 * side + 0.75 * drop * fallSign, Math.sin(drop * Math.PI) * 0.66, -1);
+      const roll = lift * (-.21 - .26 * sprint - (.27 + .17 * sprint) * heel) * forward;
+      const toeYaw = hipYaw - root.rotation.y - .16 * side;
+      // The contact patch is centred 54 mm ahead of the ankle and 91 mm
+      // below it. Retract the ankle as the boot rolls over this point.
+      const pivot = .091 * Math.sin(roll) + .054 * (Math.cos(roll) - 1);
+      target.x += Math.sin(toeYaw) * pivot;
+      target.z += Math.cos(toeYaw) * pivot;
+      jointBetween(thigh, shin, 0.418, 0.407, (.23 + .24 * planted) * side + 0.75 * drop * fallSign, Math.sin(drop * Math.PI) * 0.66, -1);
       foot.position.copy(target);
-      foot.rotation.set(-0.35 * lift - 0.19 * airborne, -0.16 * side, 0.055 * side * drop);
+      foot.rotation.set(roll - .19 * airborne, toeYaw, .055 * side * drop, 'YXZ');
 
       const right = side > 0;
       origin.set(side * (0.213 - 0.031 * drop), 0.475, 0);
-      if (right) target.set(0.014, -0.105, 0.11);
-      else if (gun === 'pulse') target.set(-0.043, -0.096, 0.063);
+      if (right) target.set(.012, -.105, .12);
+      else if (wrist) target.set(-.205 + .086 * focus, -.207 + .073 * focus, .127 + .04 * tuck);
+      else if (pistol) target.set(-.045, -.129, .091);
       else target.set(-0.019, -0.075, -0.2);
+      // Keep the coil and its flash in the same hand frame as the rig.
+      const wristRoll = wrist ? (right ? .97 : -.74) : !right && pistol ? -.46 : side * .19;
+      if (wrist && right && current) {
+        current.position.copy(target);
+        current.rotation.z = wristRoll;
+      }
       target.applyQuaternion(socket.quaternion).add(socket.position);
+      if (!right && reloadProgress > 0) {
+        // The support palm drops to the belt, pushes the cell into the
+        // socket under the receiver, then wraps around the fore-end again.
+        const belt = smoothstep(reloadProgress, .02, .31) * (1 - smoothstep(reloadProgress, .35, .68));
+        const cell = smoothstep(reloadProgress, .35, .68) * (1 - smoothstep(reloadProgress, .78, .98));
+        if (wrist) carry.set(-.048, -.035, .21);
+        else carry.set(-.025, pistol ? -.105 : -.151, -.048);
+        carry.applyQuaternion(socket.quaternion).add(socket.position);
+        target.lerp(carry, cell);
+        target.lerp(carry.set(-.185, .113, -.194), belt);
+      }
       if (!right) {
-        target.x -= 0.143 * reload + 0.123 * deploying;
-        target.y -= 0.128 * reload + 0.083 * deploying;
-        target.z += 0.247 * reload;
+        target.x -= .123 * deploying;
+        target.y -= .083 * deploying;
       }
       hand.position.copy(target);
       hand.quaternion.copy(socket.quaternion);
-      hand.rotateZ(side * 0.19);
-      if (!right) hand.rotateX(-0.44 * (gun !== 'pulse' ? 1 : 0));
-      target.x += side * 0.032;
-      target.y -= 0.022;
-      target.z += 0.032;
-      jointBetween(upper, lower, 0.305, 0.291, side * (0.56 - 0.49 * drop), -1, 0.47);
+      hand.rotateZ(wristRoll);
+      if (!right) hand.rotateX(pistol ? .13 : -.44);
+      // Solve to the wrist in the rotated glove frame, including reload cant.
+      target.set(side * .032, -.022, .038).applyQuaternion(hand.quaternion).add(hand.position);
+      jointBetween(upper, lower, .305, .291, side * (.45 - .38 * drop - .13 * focus - .12 * tuck), -1, .47);
     }
     shadow.end(drop, moving);
   }
@@ -254,5 +395,5 @@ export function createAthlete(team, createTagger, id = 0) {
     flashes.clear();
     rack.clear();
   }
-  return { group, update, dispose };
+  return { group, update, dispose, get muzzle() { return flashes.get(gun); } };
 }
