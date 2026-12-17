@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // Small, deterministic swatches give close-up gloves a woven nap and the
-// polymer shells fine scuffs. Only the first-person kit samples these maps.
+// polymer shells fine scuffs. These tiles sit under the rain film.
 function swatch(woven) {
   const size = woven ? 128 : 256
   const pixels = new Uint8Array(size * size * 4)
@@ -148,10 +148,16 @@ function drySurface(kind) {
   return { map: tile(color), normalMap: tile(normal), roughnessMap: tile(rough) }
 }
 
+// Share the alloy tiles with the compact receivers. A gentler normal
+// response keeps their small details stable at the far end of a lane.
+const alloy = drySurface('alloy')
+
 // A whole rigid part becomes one draw per finish, regardless of the number
 // of seams, inserts, or panels. All the colour is baked into its vertices.
 export const finishes = {
-  remote: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.13 }),
+  remote: new THREE.MeshStandardMaterial({
+    ...alloy, vertexColors: true, roughness: 0.78, metalness: 0.28, normalScale: new THREE.Vector2(0.52, 0.52),
+  }),
   shell: new THREE.MeshStandardMaterial({
     ...drySurface('shell'), vertexColors: true, roughness: 0.81, metalness: 0.21, envMapIntensity: 0.91,
   }),
@@ -159,7 +165,7 @@ export const finishes = {
     ...drySurface('soft'), vertexColors: true, roughness: 0.96, normalScale: new THREE.Vector2(0.79, 0.79),
   }),
   alloy: new THREE.MeshStandardMaterial({
-    ...drySurface('alloy'), vertexColors: true, roughness: 0.62, metalness: 0.55, envMapIntensity: 1.07,
+    ...alloy, vertexColors: true, roughness: 0.62, metalness: 0.55, envMapIntensity: 1.07,
   }),
   glass: new THREE.MeshPhysicalMaterial({
     vertexColors: true, transparent: true, depthWrite: false,
@@ -250,7 +256,8 @@ function wetFinishes() {
   glass.envMapIntensity = 1.9
   return {
     remote: new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.34, metalness: 0.33, color: 0xb9c9d0,
+      ...wet, map: polymer, normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.57, metalness: 0.33, color: 0xb9c9d0,
     }),
     shell: new THREE.MeshPhysicalMaterial({
       ...wet, color: 0xd2d8da, map: polymer, metalness: 0.28, roughness: 0.72,

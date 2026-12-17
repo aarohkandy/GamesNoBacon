@@ -1,9 +1,14 @@
 // Crosswind's server-side players only know their own squad, the uplink state,
 // and contacts acquired through sight, sound, or a delayed teammate report.
-import { bounds, nav, sites, spawns, tramShift } from './arena.js'
+import { nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, eyeHeight, visible } from './physics.js'
 import { GEAR } from './gear.js'
-import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
+import { PANELS, tramControl } from './tram.js'
+import {
+  dist, heading, trackState, free, reloading, point, nearestTo, nearAnchor,
+  lane, entryRoute, holdPosition, watchPosition, findCover, leaveTrack, nextStep,
+} from './bot-navigation.js'
+export { botRoute } from './bot-navigation.js'
 
 const names = ['Rookie', 'Cadet', 'Patrol', 'Scout', 'Regular', 'Specialist', 'Veteran', 'Elite', 'Ace', 'Tempest']
 // Small changes to individual ability compound across a five-player side.
@@ -26,110 +31,19 @@ export const BOT_LEVELS = names.map((name, i) => {
   })
 })
 
-const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-const heading = (a, b) => Math.atan2(a.x - b.x, a.z - b.z)
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
-const trackState = () => tramShift === 0 ? 0 : tramShift < TRAM_DISTANCE ? 1 : 2
-const free = (a, b, r = .45) => clearPath(a.x, a.z, b.x, b.z, r, trackState() === 1)
 const eye = p => (p.y || 0) + eyeHeight(p)
-const reloading = p => p.reload > 0 || (!p.ammo && p.reserve > 0)
-const point = ({ x, z }) => ({ x, z })
-
-// Cache each map's graph. Blackwater has just three layouts. While the tram
-// is in motion, exclude its entire path so all intermediate positions can
-// share one graph even when two simultaneous rooms have different progress.
-const graphs = new WeakMap()
-function navigation() {
-  const layout = trackState()
-  const variants = graphs.get(nav) || []
-  if (variants[layout]) return variants[layout]
-  const nodes = []
-  function add(p) {
-    if (free(p, p) && !nodes.some(n => Math.abs(n.x - p.x) < .25 && Math.abs(n.z - p.z) < .25)) {
-      nodes.push({ ...point(p), id: nodes.length, links: [] })
-    }
-  }
-  for (const p of [...nav, ...sites, ...spawns.a, ...spawns.b]) add(p)
-  for (let x = bounds.minX + 1.5; x < bounds.maxX; x += 2.5) {
-    for (let z = bounds.minZ + 1.5; z < bounds.maxZ; z += 2.5) add({ x, z })
-  }
-  for (const a of nodes) {
-    for (let i = a.id + 1; i < nodes.length; i++) {
-      const b = nodes[i]
-      if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) continue
-      const d = dist(a, b)
-      if (d <= 6 && free(a, b)) {
-        a.links.push({ to: b, d })
-        b.links.push({ to: a, d })
-      }
-    }
-  }
-  variants[layout] = { nodes, anchors: layout ? nav.filter(n => free(n, n)) : nav }
-  graphs.set(nav, variants)
-  return variants[layout]
-}
-
-function nearest(p) {
-  const { nodes } = navigation()
-  let best = null, limit = Infinity
-  for (const n of nodes) {
-    const d = (p.x - n.x) ** 2 + (p.z - n.z) ** 2
-    if (d < limit && n.links.length && free(p, n, .38)) {
-      best = n
-      limit = d
-    }
-  }
-  // An actor pressed against a wall can have just .36m of clearance.
-  if (!best) {
-    for (const n of nodes) {
-      const d = dist(p, n)
-      if (d < limit && n.links.length && free(p, n, .35)) { best = n; limit = d }
-    }
-  }
-  return best
-}
-
-// A* with line-of-sight string pulling. Waypoints are copied so a caller can
-// safely retain the result while a tracked contact or an ally is moving.
-export function botRoute(from, to) {
-  if (free(from, to)) return [point(to)]
-  const start = nearest(from), end = nearest(to)
-  if (!start || !end) return []
-  const open = [start], g = new Map([[start, 0]]), parent = new Map()
-  const score = n => g.get(n) + dist(n, end)
-  while (open.length) {
-    let best = 0
-    for (let i = 1; i < open.length; i++) if (score(open[i]) < score(open[best])) best = i
-    const node = open.splice(best, 1)[0]
-    if (node === end) {
-      const path = [point(to)]
-      for (let n = node; n; n = parent.get(n)) path.unshift(point(n))
-      const result = []
-      for (let i = 0; i < path.length;) {
-        const prev = result.at(-1) || from
-        let j = path.length - 1
-        while (j > i && !free(prev, path[j])) j--
-        result.push(path[j])
-        i = j + 1
-      }
-      return result
-    }
-    for (const { to: next, d } of node.links) {
-      const cost = g.get(node) + d
-      if (cost >= (g.get(next) ?? Infinity)) continue
-      parent.set(next, node)
-      g.set(next, cost)
-      if (!open.includes(next)) open.push(next)
-    }
-  }
-  return []
-}
 
 // Slots are stable even after a squadmate is eliminated. Each squad has an
 // independent radio, so a sighting never leaks across teams.
 const roles = ['runner', 'inside', 'flank', 'support', 'scout']
 const matches = new WeakMap()
+function roleSlot(game, p, radio) {
+  const order = p.index ?? game.players.filter(q => q.team === p.team).indexOf(p)
+  return (order + radio.rotation) % 5
+}
+
 function squadFor(game, p) {
   let state = matches.get(game)
   const rematch = game.rematch ?? 0
@@ -152,8 +66,7 @@ function squadFor(game, p) {
   }
   let b = state.minds.get(p)
   if (!b) {
-    const order = game.players.filter(q => q.team === p.team).indexOf(p)
-    const slot = (order + state[p.team].rotation) % 5
+    const slot = roleSlot(game, p, state[p.team])
     let seed = state.plan ^ (173 * (slot + 1))
     for (const c of String(p.id)) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619)
     const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296)
@@ -237,68 +150,6 @@ function perceive(game, p, b, radio, skill) {
   }
 }
 
-const nearestTo = (list, goal) => list.reduce((a, b) => dist(a, goal) < dist(b, goal) ? a : b)
-const nearAnchor = (x, z) => nearestTo(tramShift ? navigation().anchors : nav, { x, z })
-// Locate lane entrances in the active map's own anchor set. The outer
-// approaches line up with their site and the central route joins both bases.
-function lane(depth, flank = null) {
-  const from = spawns.a[0], to = spawns.b[0]
-  const x = flank ? flank.x : from.x + (to.x - from.x) * depth
-  return nearAnchor(x, from.z + (to.z - from.z) * depth)
-}
-
-function entryRoute(role, site) {
-  switch (role) {
-    case 'flank': return [nearAnchor(Math.sign(site.x) * 32, 12)]
-    case 'inside': return [lane(.22), trackState() === 2 ? nearAnchor(0, -3.25) : nearAnchor(site.x * .3, -1)]
-    case 'support': return [lane(.22), nearAnchor(site.x * .68, 9)]
-    default: return [lane(.055, site)]
-  }
-}
-
-function holdPosition(site, slot, attacking) {
-  // Watch different approaches from the service alley, cargo and side arches.
-  const direction = site.x < 0 ? -1 : 1
-  const offsets = attacking
-    ? [[5, -4], [-4, 3], [3, 2], [-8, 3], [0, -6]]
-    : [[4, -2], [-4, 3], [-9, 3], [3, -6], [-2, -4]]
-  const [dx, dz] = offsets[slot % offsets.length]
-  return nearAnchor(site.x + dx * direction, site.z + dz)
-}
-
-// Pick a place that actually overlooks this placement, not just the site centre.
-function watchPosition(device, preferred, previous, posts) {
-  let post = preferred, best = Infinity
-  for (const n of navigation().nodes) {
-    const d = dist(n, device)
-    if (d < 3 || d > 10 || (previous && dist(n, previous) < 4)) continue
-    const crowded = posts.some(other => dist(n, other) < 2.4)
-    const score = dist(n, preferred) + .22 * Math.abs(6 - d) + (crowded ? 8 : 0)
-    if (score < best && visible(n.x, n.z, device.x, device.z, 1.55, .44)) {
-      best = score
-      post = n
-    }
-  }
-  return post
-}
-
-function findCover(p, target) {
-  // Test against the eye position sampled at contact. A chest-height ray
-  // can be blocked while a standing opponent still sees our helmet.
-  const height = eyeHeight({ crouch: reloading(p) })
-  const sheltered = n => !visible(n.x, n.z, target.x, target.z, (n.y || 0) + height, target.eyeY)
-  if (sheltered(p)) return point(p)
-  let best = null, limit = 8
-  for (const n of navigation().nodes) {
-    const d = dist(p, n)
-    if (d < limit && free(p, n, .37) && sheltered(n)) {
-      best = n
-      limit = d
-    }
-  }
-  return best
-}
-
 // Inside runners can open Clock Avenue. A defending scout can instead
 // obstruct the Gallery approach. Leave human operators and allies on the
 // track alone, and abandon the diversion when contact or an uplink takes priority.
@@ -327,6 +178,23 @@ function choosePanel(game, p, b, radio, skill, elapsed) {
 const onObjective = (game, q) => q.alive && q.interact > 0 && !(game.tram && tramControl(q))
 const holdSeconds = game => game.device ? 4 : 3
 
+// Team progress is public to the squad. Reassign posts immediately when
+// the operator changes, including a lost hold near the end of the clock.
+function trackOperator(game, p, b, radio) {
+  const operator = (p.team === 'b') === !!game.device
+    ? game.players.find(q => q !== p && q.team === p.team && onObjective(game, q))
+    : undefined
+  if (b.operator === operator) return
+  b.operator = operator
+  b.route = []
+  b.retryAt = b.think = 0
+  b.coverPost = null
+  radio.guards?.delete(p.id)
+  if (operator && !game.device) {
+    radio.deploy = { site: nearestTo(sites, operator), time: game.time, by: operator.id }
+  }
+}
+
 function deadlineTarget(game, p, called) {
   const remaining = game.device?.remaining ?? game.remaining
   if ((p.team === 'b') !== !!game.device || remaining > 20) return null
@@ -334,7 +202,6 @@ function deadlineTarget(game, p, called) {
   // Budget for the hold, a run at slightly below top speed and time to brake.
   const needed = holdSeconds(game) + dist(p, called || target) / 5 + 1.5
   if (remaining > Math.max(game.device ? 9 : 6, needed)) return null
-  if (game.players.some(q => q !== p && q.team === p.team && onObjective(game, q))) return null
   return target
 }
 
@@ -349,11 +216,18 @@ function decide(game, p, b, radio, skill, elapsed) {
     if (b.retreat) return b.retreat
   }
   const allies = game.players.filter(q => q.team === p.team && q.alive)
-  const helping = allies.find(q => !q.bot && onObjective(game, q))
-  if (helping && !game.device) {
-    radio.deploy = { site: nearestTo(sites, helping), time: now, by: helping.id }
+  if (b.operator) {
+    if (!b.coverPost) {
+      // Pick a nearby angle on the actual placement. The first guard
+      // stays close enough to take over if the operator falls.
+      radio.guards ??= new Map()
+      const target = game.device || b.operator
+      b.coverPost = watchPosition(target, p, null, [...radio.guards.values()], true)
+      radio.guards.set(p.id, b.coverPost)
+    }
+    return b.coverPost
   }
-  if (!b.focus && b.role === 'support' && !helping && game.remaining > 12) {
+  if (!b.focus && b.role === 'support' && game.remaining > 12) {
     const injured = allies.find(q => q !== p && now - q.lastHurt > skill.scan &&
       now - q.lastHurt < skill.memory && dist(p, q) > 4 && dist(p, q) < 28 &&
       (!game.device || dist(q, game.device) < 10))
@@ -364,7 +238,7 @@ function decide(game, p, b, radio, skill, elapsed) {
     now - report.time < skill.memory && now - report.time > skill.scan
   if (game.device) {
     const site = sites.find(s => s.id === game.device.site) || nearestTo(sites, game.device)
-    if (p.team === 'b' && !helping) {
+    if (p.team === 'b') {
       // A nearby human might be covering the approach, not unlinking.
       const closest = nearestTo(allies.filter(q => q.bot), game.device)
       if (closest === p || game.device.remaining < 10 || dist(closest, game.device) > 7) return game.device
@@ -385,18 +259,30 @@ function decide(game, p, b, radio, skill, elapsed) {
     return b.post
   }
   if (p.team === 'b') {
-    let assigned = sites[(b.slot + (game.round % 2)) % sites.length]
+    const bots = allies.filter(q => q.bot)
+    const side = slot => sites[(slot + game.round) % sites.length]
+    let assigned = side(b.slot)
     if (b.called) {
-      const bots = allies.filter(q => q.bot)
-      const spotter = bots.find(q => (q.index + radio.rotation) % 5 === 4) || bots.at(-1)
+      const spotter = bots.find(q => roleSlot(game, q, radio) === 4) || bots.at(-1)
       assigned = bots.length > 1 && spotter === p ? sites.find(s => s !== b.called) : b.called
+    } else if (bots.length > 1 && bots.every(q => side(roleSlot(game, q, radio)) === assigned)) {
+      // Losing every guard on one side leaves a gap in the opening plan.
+      const vacant = sites.find(s => s !== assigned)
+      if (nearestTo(bots, vacant) === p) assigned = vacant
     }
     const last = b.contact && now - b.contact.time < skill.memory ? b.contact : help ? report : null
     if (last && dist(p, last) > 4 && (b.slot >= 2 || dist(last, assigned) < 15 || allies.length < 3)) return last
-    if (b.called) {
-      if (assigned === b.called) acknowledge(game, p, b)
-      return holdPosition(assigned, b.slot, false)
+    if (assigned === b.called) acknowledge(game, p, b)
+    if (bots.length === 2) {
+      // The last pair guard the actual rings, one on each side.
+      if (b.guardSite !== assigned) {
+        b.guardSite = assigned
+        b.anchor = watchPosition(assigned, holdPosition(assigned, b.slot, false), null, [])
+      }
+      return b.anchor
     }
+    b.guardSite = null
+    if (b.called) return holdPosition(assigned, b.slot, false)
     if (b.role === 'scout' && elapsed < 17) return lane(.64)
     if (allies.length === 1 && elapsed > 25) return holdPosition(sites[Math.floor(elapsed / 12) % 2], 0, false)
     return holdPosition(assigned, Math.floor(b.slot / 2), false)
@@ -405,8 +291,7 @@ function decide(game, p, b, radio, skill, elapsed) {
   const main = b.called || radio.main
   // The outer pair advances along the quay, two use the centre and one
   // pressures the other site. An ally entering a site calls the rest in.
-  const regroup = radio.deploy && now - radio.deploy.time < 6 &&
-    (!b.called || radio.deploy.site === b.called || allies.some(q => q.id === radio.deploy.by && onObjective(game, q)))
+  const regroup = radio.deploy && now - radio.deploy.time < 6 && (!b.called || radio.deploy.site === b.called)
   const site = regroup ? radio.deploy.site :
     (b.role === 'scout' && allies.length > 2 && elapsed < 16 ? sites.find(s => s !== main) : main)
   if (site === b.called) acknowledge(game, p, b)
@@ -415,8 +300,6 @@ function decide(game, p, b, radio, skill, elapsed) {
     while (b.entry < entry.length && dist(p, entry[b.entry]) < 2.5) b.entry++
     if (b.entry < entry.length) return entry[b.entry]
   }
-  if (regroup && radio.deploy.by !== p.id && dist(p, site) < 8 &&
-      allies.some(q => q.id === radio.deploy.by && onObjective(game, q))) return holdPosition(site, b.slot, true)
   if (help && dist(report, site) < 10 && dist(p, report) > 9 && b.role === 'support') return report
   return site
 }
@@ -435,11 +318,10 @@ function operate(game, p, b, radio) {
   const now = game.time
   // Yield to human teammates unless dropping our progress would lose the round.
   if (!p.interact && radio.deploy && radio.deploy.by !== p.id && now - radio.deploy.time < .15) return false
-  const human = game.players.find(q => !q.bot && q.team === p.team && onObjective(game, q))
   const remaining = game.device?.remaining ?? game.remaining
-  const mustFinish = human && p.interact > human.interact &&
-    remaining <= (1 - human.interact) * holdSeconds(game) + .2
-  if (human && !mustFinish) {
+  const mustFinish = b.operator && p.interact > b.operator.interact &&
+    remaining <= (1 - b.operator.interact) * holdSeconds(game) + .2
+  if (b.operator && !mustFinish) {
     b.working = null
     return false
   }
@@ -452,42 +334,6 @@ function operate(game, p, b, radio) {
   b.working ??= now
   radio.deploy = { site, time: now, by: p.id }
   return true
-}
-
-// A player on the track at activation must leave it using live collision,
-// before the cached graph's full swept-area exclusion can apply.
-function leaveTrack(p, u) {
-  if (free(p, p, .35) || !clearPath(p.x, p.z, p.x, p.z, .35)) return false
-  let exit, limit = Infinity
-  for (const n of navigation().nodes) {
-    const d = dist(n, p)
-    if (d < limit && clearPath(p.x, p.z, n.x, n.z, .35)) { limit = d; exit = n }
-  }
-  if (!exit) return false
-  const turn = heading(p, exit) - p.yaw
-  u.forward = Math.cos(turn)
-  u.strafe = -Math.sin(turn)
-  return true
-}
-
-function nextStep(b, p, now, goal) {
-  if (!goal || dist(goal, p) < .6) return null
-  if (now >= b.check) {
-    const stuck = b.last && b.moving && dist(p, b.last) < .33
-    if (stuck) b.route = []
-    b.last = point(p)
-    b.check = now + .72 + b.random() * .14
-  }
-  if (!b.route.length || dist(b.route.at(-1), goal) > .85) {
-    if (now < b.retryAt) return null
-    b.route = botRoute(p, goal)
-    // A contact may be on a raised prop or otherwise unreachable. Avoid
-    // re-running A* at tick rate while waiting for the next observation.
-    if (!b.route.length) b.retryAt = now + .25
-  }
-  while (b.route.length > 1 && free(p, b.route[1], .425)) b.route.shift()
-  if (b.route.length > 1 && dist(p, b.route[0]) < .24 && free(p, b.route[1], .37)) b.route.shift()
-  return b.route[0]
 }
 
 function aim(game, p, b, skill, waypoint, u, dt) {
@@ -526,7 +372,7 @@ function aim(game, p, b, skill, waypoint, u, dt) {
   } else if (waypoint && !focus) {
     yaw = heading(p, waypoint)
   } else if (!focus) {
-    const guard = game.device && p.team === 'a' ? game.device : spawns[p.team === 'a' ? 'b' : 'a'][0]
+    const guard = b.operator || (game.device ? game.device : b.guardSite) || spawns[p.team === 'a' ? 'b' : 'a'][0]
     yaw = heading(p, guard) + Math.sin(now * .88 + b.slot) * .76
   }
   const maxTurn = Math.max(0, dt) * skill.turn
@@ -577,7 +423,8 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
   } else if (!waypoint && b.retreat) {
     u.crouch = reloading(p)
   } else if (!waypoint && p.team === 'b' && skill.accuracy > .4) {
-    u.crouch = b.crouchBias > .5
+    const watch = game.device || b.guardSite
+    u.crouch = b.crouchBias > .5 && (!watch || visible(p.x, p.z, watch.x, watch.z, 1.02, .44))
   }
   const n = Math.max(1, Math.hypot(dx, dz))
   u.forward = (-Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz) / n
@@ -604,12 +451,13 @@ export function botInput(game, p, dt) {
   if (layout === 1 && leaveTrack(p, u)) return u
   if (now >= b.scan) perceive(game, p, b, radio, skill)
   hearCall(game, p, b, skill, elapsed)
+  trackOperator(game, p, b, radio)
   if (operate(game, p, b, radio)) {
     u.interact = true
     return u
   }
-  const urgent = deadlineTarget(game, p, b.called)
-  const panel = choosePanel(game, p, b, radio, skill, elapsed)
+  const urgent = !b.operator && deadlineTarget(game, p, b.called)
+  const panel = b.operator ? null : choosePanel(game, p, b, radio, skill, elapsed)
   if (panel !== b.panel) {
     b.panel = panel
     b.think = 0
@@ -632,7 +480,8 @@ export function botInput(game, p, dt) {
   } else if (now >= b.think || !!game.device !== b.planted) {
     b.planted = !!game.device
     b.goal = decide(game, p, b, radio, skill, elapsed)
-    if (layout && !free(b.goal, b.goal, .35)) b.goal = nearAnchor(b.goal.x, b.goal.z)
+    // Reported contacts can be standing on furniture above the ground graph.
+    if (!free(b.goal, b.goal, .35)) b.goal = nearAnchor(b.goal.x, b.goal.z)
   }
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)

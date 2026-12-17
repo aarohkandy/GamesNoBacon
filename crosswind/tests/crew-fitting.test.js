@@ -17,7 +17,7 @@ test('the loaded sleeve tapers in towards the neck and remains sewn at both wris
       const sleeve = body.skeleton.getBoneByName('Sleeve.' + end).userData.paletteIndex
       const glove = body.skeleton.getBoneByName('Glove.' + end).userData.paletteIndex
       let crown = -Infinity, bicep = 0
-      const knuckles = new Set()
+      const knuckles = new Map()
       for (let i = 0; i < position.count; i++) {
         const joint = skinIndex.getX(i), y = position.getY(i)
         const x = sign * position.getX(i)
@@ -26,12 +26,18 @@ test('the loaded sleeve tapers in towards the neck and remains sewn at both wris
           if (y < -.06 && y > -.13) bicep = Math.max(bicep, x)
         }
         if (joint === glove && position.getZ(i) < -.053 && Math.abs(x) < .01) {
-          knuckles.add(Math.round((.033 - y) / .021))
+          // The trigger finger reaches farther and curves up above its
+          // centre. Measure the tallest row against that raised centre.
+          const centre = end === 'R' && y > .0225 ? .0353 : .033
+          const digit = Math.round((centre - y) / .021)
+          knuckles.set(digit, Math.max(knuckles.get(digit) ?? 0, -position.getZ(i)))
         }
       }
       assert.ok(crown > .005 && crown < bicep - .03)
       assert.ok(bicep > .06 && bicep < .085)
-      assert.deepEqual([...knuckles].sort(), [0, 1, 2, 3])
+      assert.deepEqual([...knuckles.keys()].sort(), [0, 1, 2, 3])
+      const reach = knuckles.get(0) - knuckles.get(1)
+      assert.ok(end === 'R' ? reach > .01 && reach < .014 : Math.abs(reach) < .001)
     }
     // The glove stays on the weapon mount through the two grip poses.
     for (const gun of ['vector', 'pulse']) {
