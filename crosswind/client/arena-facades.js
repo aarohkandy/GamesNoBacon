@@ -46,9 +46,17 @@ function flowerBox(f, u, y, v, pattern) {
       else f.quad('flat',color,l,r,mid,tip)
     }
     if (k%2 === 0) {
-      const color = pattern % 3 === 0 ? 0xf4b648 : 0xd83361
-      f.face(x,h+.063,d+.047,.084,.083,color)
-      f.face(x+.045,h+.022,d+.063,.067,.074,0xee786e)
+      // The sill is at eye level in the Quay. Give the flower heads a
+      // stem and folded petals that catch the sun at different angles.
+      const red = pattern % 3 === 0 ? 0xf4b648 : 0xc92758
+      const tip=x+.055*Math.cos(a)
+      f.quad('flat',0x566336,f.p(x,y+.1,d),f.p(x+.009,y+.1,d),f.p(tip+.009,h+.046,d+.046),f.p(tip,h+.046,d+.046))
+      const petal=(r,t,p) => f.p(tip+r*Math.cos(t),h+.045+r*Math.sin(t),d+p)
+      for (let i=0;i<5;i++) {
+        const t=a+i*Math.PI*.4
+        f.quad('flat',i%3 ? red : 0xef6c62,petal(0,0,.054),petal(.047,t-.71,.06),
+          petal(.063,t,.084),petal(.048,t+.68,.065))
+      }
     }
   }
 }
@@ -58,7 +66,6 @@ export function facadeDetails(loc, low) {
     const bays = Math.max(1, Math.ceil(span / 4.4))
     for (let i = 0; i < bays; i++) {
       const u = (i+.5)*span / bays - span / 2
-      f.face(u,1.22,.008,span/bays,1.11,0xffffff,'weather',loc.erosion)
       if (!low) f.face(u,h-.706,.01,span/bays,.79,0xffffff,'weather',loc.drip)
     }
     if (low || span < 4 || !clear(f, 0, 3.24)) return

@@ -11,6 +11,7 @@ import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { syncManifest } from './evacuation.js'
+import { materialsReady, setScanQuality } from './materials.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
@@ -78,6 +79,7 @@ function settings(s) {
   audio.setVolume(volume)
   if (volume > 0) audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   input.sensitivity(s.sensitivity)
+  if (mapId==='cape') setScanQuality(s.quality)
   renderer?.settings(s.quality)
 }
 
@@ -308,6 +310,7 @@ async function boot() {
     ui.loading(true)
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     renderer = await createRenderer(canvas, ui.settings.quality)
+    if (mapId==='cape') await materialsReady()
     renderer.draw(null, null, 0, {x: 0, y: 0})
     ui.loading(false)
     requestAnimationFrame(frame)
