@@ -42,6 +42,7 @@ export class MotionControl {
   private leftRestAt?:number
   private leftArmed = false
   private leftPinch = false
+  private pinchedAtRest = false
   private fireArmed = false
   private lowSince = -1
   private crouched = false
@@ -90,6 +91,7 @@ export class MotionControl {
   private revoke(){
     this.shoulderArmed = false
     this.leftRestAt = undefined
+    this.pinchedAtRest = false
     this.leftPinch = this.leftArmed = this.fireArmed = this.focus = this.activeHand = this.crouched = false
     this.lastPitch = this.lastYaw = 0
     this.lowSince = -1
@@ -158,6 +160,10 @@ export class MotionControl {
     const right = state.right
     this.activeHand = !!right && right.y<y+.62*height
     if(!state.fire)this.fireArmed = true
+    // A lift can pass through the chest reload band with fingers still
+    // together. Distinguish a new step from holding a high gear gesture.
+    if (!left?.pinch || state.interact) this.pinchedAtRest = false
+    else if (!this.leftPinch) this.pinchedAtRest = !state.forward && rise < -.14
     this.leftPinch = !!left?.pinch
     const onLeft = left && left.x < center
     this.focus = false
@@ -209,7 +215,9 @@ export class MotionControl {
       interact:false,turn:0,look:0,crouch:false,aim:false,hint:blocked?releaseHint:'Relax your arms and center to resume.'}
     const fire = this.fireArmed && state.fire && !this.stroke
     const still = state.interact || !!this.stroke || this.leftPinch && !this.focus
-    const forward = still ? 0 : this.torsoMode ? command?.forward??0 : state.forward
+    const freshLift = this.pinchedAtRest && !this.leftArmed && !this.stroke && !this.torsoMode &&
+      !state.interact && state.forward > 0
+    const forward = still && !freshLift ? 0 : this.torsoMode ? command?.forward??0 : state.forward
     const strafe = still || this.torsoMode ? 0 : state.strafe
     const turn = this.activeHand && !still ? response(state.aimX,.115) : 0
     const look = this.activeHand && !still ? response(state.aimY,.14) : 0

@@ -192,6 +192,34 @@ describe('tactical camera input',()=>{
     for(let i=0;i<8;i++)s.frame({left},[fingers(left,true)])
     expect(s.send().slot).toBe(1)
   })
+  it('walks on a fresh lift after a chest pinch without repeating a kit command',()=>{
+    const s=simulation();s.lock()
+    const chest:XY=[.35,.49], shoulder:XY=[.35,.4]
+    s.frame({left:chest},[fingers(chest,false)])
+    for(let i=0;i<4;i++)s.frame({left:chest},[fingers(chest,true)],100)
+    expect(s.send()).toMatchObject({forward:0,reload:true})
+    for(let i=0;i<4;i++){
+      s.frame({left:shoulder},[fingers(shoulder,true)],100)
+      expect(s.send()).toMatchObject({forward:1,walk:true,reload:false,slot:0})
+    }
+    s.frame({left:chest},[fingers(chest,true)])
+    expect(s.send().forward).toBe(0)
+    s.absent()
+    expect(s.send()).toMatchObject({focus:false,forward:0})
+  })
+  it.each([.41,.19])('stays still while holding a deliberate kit pinch at height %f',y=>{
+    const s=simulation();s.lock()
+    const left:XY=[.35,y]
+    s.frame({left},[fingers(left,false)])
+    const actions=[]
+    for(let i=0;i<12;i++){
+      s.frame({left},[fingers(left,true)],100)
+      const packet=s.send()
+      expect(packet.forward).toBe(0)
+      if(packet.reload||packet.slot)actions.push(packet)
+    }
+    expect(actions).toHaveLength(1)
+  })
   it('counts observed pinching time, excluding delays waiting for inference',()=>{
     const s=simulation();s.lock()
     const left:XY=[.35,.41],closed=[fingers(left,true)]
