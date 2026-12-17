@@ -11,9 +11,10 @@ function district(node,state) {
   const bridge=/bridge|thread|gap|glove|keel|following/i.test(area)
   const customs=/customs|surety|installments|cargo/i.test(area)
   const nine=/nine|account|order|hatch|margin|deed|spoon|forgery|roots|current|breach/i.test(area)
+  const site=ward?'baths':bridge?'thread':nine?'mercy':''
   const kind=ward?'ward':bridge||customs||nine?'goods':'market'
   return {
-    kind, jam:id==='line', buckled:id==='rush', cut:id==='undertow',
+    kind, site, time:/^\d{1,2}:\d{2}$/.test(node.time)?node.time:'01:23', jam:id==='line', buckled:id==='rush', cut:id==='undertow',
     open:id==='rush'||id==='line'||!!state?.flags?.evacuated,
     fleet:!!state?.flags?.fleet, dawn:!!node.ending || node.mood==='dawn',
     name:ward?'SALT BATHS':bridge?'THE THREAD':customs?'CUSTOMS':nine?'DOCK NINE':'FISH MARKET',
@@ -47,6 +48,15 @@ function landing(b) {
   }
   box('iron',iron,.148,-.036,-.049,10.29,.074,.034)
   box('stone',ivory,-4.97,-.59,.51,.26,1.2,19.47)
+  for(const x of [-3.86,3.04]) {
+    // Iron grates and worn curb paint follow the seams of the cobbles.
+    for(let j=0;j<8;j++) {
+      const z=-.591-1.053*j
+      box('iron',0x141c20,x,.002,z,.185,.006,1.041)
+      for(const dx of [-.086,.086])box('iron',0x667072,x+dx,.007,z,.019,.011,1.041)
+      for(let k=0;k<11;k++)box('iron',0x505c5b,x,.007,z+.091*(k-5),.162,.009,.026)
+    }
+  }
   for(let i=0;i<6;i++) {
     const x=-4.67+1.881*i
     post('iron',iron,x,.53,9.97,.06,1.06)
@@ -82,7 +92,7 @@ function lamps(root,b,dawn) {
 
 export function build(scene,{quality,motion,camera,node,state}) {
   const route=district(node,state)
-  const {dawn,fleet}=route
+  const {dawn,site}=route
   const root=new T.Group()
   root.name='Low Bell / waterfront'
   const previous={fog:scene.fog,background:scene.background}
@@ -99,7 +109,7 @@ export function build(scene,{quality,motion,camera,node,state}) {
   const pull=marketBell(b)
   const gate=arcade(b,route)
   lamps(root,b,dawn)
-  const channel=waterfront(root,b,scene,{camera,motion,quality,dawn,fleet})
+  const channel=waterfront(root,b,scene,{camera,motion,quality,route})
   b.flush()
   const blocks=[[-4.35,-3.51,4.55,6.39],[3.35,4.35,-.06,3],[3.63,4.35,6.67,9.34],
     [3.63,4.35,-7.25,-4.62],[-2.26,-.93,-3.93,-3.08]]
@@ -114,12 +124,23 @@ export function build(scene,{quality,motion,camera,node,state}) {
       {x:-.05,z:-2.5,label:route.cut?'The cut rope':'The bell rope',person:[.72,-4.08],look:[-1.36,1.76,-3.55]},
       {x:1.55,z:-6.35,label:route.kind==='market'?'The hill stairs':'The upper gate',person:[2.3,-8.02],look:[.89,2.04,-9.31]},
   ]
-  function setNode(next) {
+  if(site==='thread') {
+    stops[2].label='The freight line'
+    stops[2].look=[-11,1.09,-3.97]
+  } else if(site==='mercy') {
+    stops[0].label='The Mercy'
+    stops[0].look=[-12.1,2.17,-6.46]
+  } else if(site==='baths') {
+    stops[1].label='The stretcher lift'
+    stops[1].look=[-11.1,2.16,-4.7]
+    stops[3].look=[-12.9,3.76,-3.7]
+  }
+  function setNode(next,nextState=state) {
     if(disposed)return
-    const location=district(next,state)
+    const location=district(next,nextState)
     pull.visible=!location.cut
     gate(location)
-    stops[2].label=location.cut?'The bare bell':'The bell rope'
+    if(site!=='thread')stops[2].label=location.cut?'The bare bell':'The bell rope'
   }
   setNode(node)
   return {

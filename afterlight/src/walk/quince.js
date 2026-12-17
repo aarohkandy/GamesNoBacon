@@ -30,7 +30,7 @@ const stops=[
   {x:-.33,z:-2.3,label:'The chart table',person:[.33,-3.85],look:[-1.56,.92,-3.45]},
   {x:.36,z:-1.91,label:'The shortwave',person:[-.31,-3.49],look:[1.44,1.16,-2.2]},
   {x:.35,z:-2.97,label:'The wheel',person:[-.905,-3.93],look:[0,1.28,-4.55]},
-  {x:-.805,z:4.61,label:'Sil’s orchard',person:[-.07,6.14],look:[-1.95,1.1,4.56]},
+  {x:-.805,z:4.61,label:'Sil’s orchard',person:[-.07,6.14],look:[-1.95,1.44,4.56]},
   {x:.43,z:-2.79,label:'The distress bells',person:[-.81,-3.85],look:[1.8,1.49,-3.77]},
 ]
 
@@ -59,26 +59,50 @@ export function build(scene,{quality,motion,camera,renderer,node,state}){
   const blocks=[
     [1.19,2.36,1.5,3.56],[-2.4,-1.19,-4.3,-1.12],[1.19,2.4,-4.3,-1.12],
     [-2.4,-1.02,-1.15,-.89],[1.02,2.4,-1.15,-.89],
+    [-2.4,-1.49,4.18,7.38],[1.49,2.4,4.18,7.38],
   ]
   deck(fittings)
-  bridge(fittings,node)
-  mailbag(fittings)
-  const docked=!node?.id?.startsWith('ferry-')
-  if(docked)southQuay(fittings)
-  const load=state?.flags?.ferryLoad
-  if(load==='raft')orchard(fittings.local(0,-.97,11.12),true)
-  else if(load!=='seats' && load!=='adrift'){
-    orchard(fittings,false)
-    blocks.push([-2.4,-1.49,4.23,7.38],[1.49,2.4,4.23,7.38])
-  }
+  bridge(fittings)
+  const clear=fittings.checkpoint()
+  orchard(fittings,false)
+  const crossing=fittings.checkpoint()
+  const early=['returns','notebook','postage','wick','sealed']
+  if(early.includes(node?.id))southQuay(fittings)
+  const quay=fittings.checkpoint()
+  if(node?.id==='returns'||node?.id==='notebook')mailbag(fittings)
+  const sorting=fittings.checkpoint()
   fittings.finish()
   const lantern=createLantern({quality:'low'})
   lantern.group.scale.setScalar(.20)
   root.add(lantern.group)
-  function setNode(next){
-    const onBag=['returns','notebook','postage'].includes(next?.id)
-    const [x,y,z]=onBag?lampOnBag:[-1.55,.9,-1.93]
-    lantern.group.rotation.y=(onBag?-1:1)*Math.PI/2
+  // Only make a tow when the player and Sil actually lash one together.
+  let raft, grease, underway=false
+  function setNode(next,current=state){
+    const id=next?.id
+    const load=current?.flags?.ferryLoad
+    const bag=id==='returns'||id==='notebook'
+    underway=!early.includes(id)
+    if(load)clear()
+    else if(underway)crossing()
+    else if(bag)sorting()
+    else quay()
+    if(load && !grease){
+      grease=new T.Group()
+      root.add(grease)
+      fittings.tube(fittings.m.ink,[[-1.16,1.843,-5.031],[-.47,1.831,-5.031],[.21,1.844,-5.031],[1.08,1.841,-5.031]],.004)
+      fittings.finish(grease)
+    }
+    if(grease)grease.visible=!!load
+    if(load==='raft'&&!raft){
+      raft=new T.Group()
+      raft.name='Quince / towed orchard'
+      root.add(raft)
+      orchard(fittings.local(0,-.97,11.12),true)
+      fittings.finish(raft)
+    }
+    if(raft)raft.visible=load==='raft'
+    const [x,y,z]=bag?lampOnBag:id==='postage'?[1.73,.9,2.176]:[-1.55,.9,-1.93]
+    lantern.group.rotation.y=(bag||id==='postage'?-1:1)*Math.PI/2
     lantern.group.position.set(x,y+.2398,z)
   }
   setNode(node)
@@ -86,8 +110,9 @@ export function build(scene,{quality,motion,camera,renderer,node,state}){
   function update(time){
     if(disposed)return
     const t=motion?time:0
+    if(raft?.visible)raft.position.y=.058*Math.sin(1.73*t)
     storm.update(t,3.8,0,0)
-    water.update(t,-3.45,0,0)
+    water.update(t,-3.45,0,underway?1.8:0)
     city.update(t,0)
     boat.update(t+1.6,0,0)
     lantern.update(t)

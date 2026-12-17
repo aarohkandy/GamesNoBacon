@@ -5,6 +5,7 @@ export async function walkToSil(page, artifactDir) {
   const deck = page.locator('[data-stop][data-position]').filter({ has: page.locator('.walk-world canvas') });
   const screen = page.locator('#screen');
   await expect(deck).toBeVisible();
+  await expect(deck.locator('.walk-world.ready')).toHaveCSS('opacity', '1');
   await expect(screen).toHaveAttribute('data-scene', 'returns');
   await expect(screen).toHaveAttribute('data-line', '0');
   const position = async () => (await deck.getAttribute('data-position')).split(',').map(Number);

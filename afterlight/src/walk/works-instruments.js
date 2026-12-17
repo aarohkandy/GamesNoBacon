@@ -20,6 +20,16 @@ function gauge(k,x,y,z,r,unit,reading) {
     cylinder(m.bright,0,0,.195,.039*r,.014,half);
     const lens=new T.SphereGeometry(r*.975,32,8,0,Math.PI*2,0,half);
     add(lens.scale(1,.061/r,1),m.glass,0,0,.174,half);
+    // The top of the convex cover catches two bands of window light.
+    for(const [inner,outer,start,arc] of [[.78,.873,1.53,1.03],[.706,.735,1.78,.75]]){
+      const strip=new T.RingGeometry(inner*r,outer*r,24,1,start,arc);
+      const p=strip.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        const d=Math.hypot(p.getX(i),p.getY(i))/(r*.975);
+        p.setZ(i,.061*Math.sqrt(1-d*d));
+      }
+      add(strip,m.reflection,0,0,.175);
+    }
     for(let i=0;i<4;i++){
       const a=i*half+Math.PI/4;
       cylinder(m.bright,1.031*r*Math.cos(a),1.031*r*Math.sin(a),.16,.013,.018,half,8);
@@ -33,6 +43,10 @@ function frame(k,title,h=2.38) {
   box(m.black,0,.109,0,1.62,.218,.75,.037);
   box(m.green,0,h/2,0,1.48,h,.658,.052);
   box(m.oak,0,h*.54,.331,1.296,h*.86,.044,.019);
+  // The rear plate and its vents face Mara during reverse shots.
+  box(m.iron,0,1.254,-.333,1.277,1.916,.035,.016);
+  box(m.green,0,1.254,-.351,1.225,1.878,.024);
+  rearPanel(k,title);
   for(const s of sides) {
     box(m.brass,s*.693,h/2,.342,.054,h-.073,.051,.013);
     for(const y of [.17,.49,1.85,2.19])cylinder(m.bright,s*.692,y,.374,.019,.016,half,8);
@@ -44,6 +58,21 @@ function frame(k,title,h=2.38) {
   box(m.iron,0,h+.136,.186,.737,.173,.694,.026);
   box(m.lit,0,h+.032,.452,.59,.036,.146);
   plane(amber,0,h-.106,.54,1.42,.55);
+}
+
+function rearPanel(k,title) {
+  const {at,m,box,sign,cylinder}=k;
+  at(0,0,-.364,Math.PI,()=>{
+    sign(title,0,1.885,.004,.923);
+    for(const s of sides){
+      for(const y of [.411,1.244,2.08])cylinder(m.brass,.541*s,y,.011,.031,.028,half,6);
+      for(let i=0;i<8;i++){
+        const y=.65+i*.118;
+        box(m.black,.238*s,y,.01,.418,.056,.029);
+        box(m.brass,.238*s,y+.032,.013,.433,.023,.048);
+      }
+    }
+  });
 }
 
 function operator(k) {
@@ -62,13 +91,13 @@ function operator(k) {
     cylinder(m.brass,0,0,0,.236,.074,half,36);
     ring(m.bright,0,0,.037,.23,.012);
     cylinder(m.black,0,0,.041,.198,.018,half,32);
-    cylinder(m.ivory,0,0,.053,.098,.018,half);
-    sign('17',0,0,.064,.132,.067);
+    sign('17',0,0,.053,.392,.392,'rotary');
+    ring(m.brass,0,0,.06,.097,.012);
     for(let i=0;i<10;i++){
-      const a=-1.2+i*.535,x=.161*Math.cos(a),y=.161*Math.sin(a);
-      cylinder(m.brass,x,y,.059,.037,.018,half,12);
-      cylinder(m.black,x,y,.07,.027,.011,half,12);
+      const a=.64+i*.52,x=.152*Math.cos(a),y=.152*Math.sin(a);
+      ring(m.brass,x,y,.062,.032,.006,0,14);
     }
+    rod(m.bright,[.213,-.069,.04],[.145,-.064,.085],.015);
   });
   // Receiver handle, flared ear cups, cradle and a cloth-wrapped cord.
   rod(m.brass,[-.32,1.347,.48],[-.546,1.347,.597],.037);
@@ -78,10 +107,17 @@ function operator(k) {
     cylinder(m.black,-.476,y,.607,.103,.162,half,18,.125);
     ring(m.brass,-.476,y,.687,.111,.011);
     cylinder(m.black,-.476,y,.694,.081,.025,half);
+    cylinder(m.brass,-.476,y,.71,.069,.011,half);
+    for(let j=0;j<=8;j++){
+      const a=j*Math.PI/4,r=j===8?0:.042;
+      cylinder(m.black,-.476+r*Math.cos(a),y+r*Math.sin(a),.716,.011,.008,half,8);
+    }
   }
-  curve(m.black,[[-.475,1.12,.52],[-.59,.89,.58],[-.506,.485,.541],[-.16,.412,.466],[.321,.78,.469]],.016,30);
-  box(m.oak,0,.706,.47,1.34,.061,.422,.022);
-  box(m.brass,0,.68,.67,1.35,.045,.03);
+  curve(m.black,[[-.475,1.12,.52],[-.618,.873,.58],[-.676,.706,.563],[-.565,.457,.541],
+    [-.226,.374,.51],[.166,.56,.412]],.016,30);
+  cylinder(m.brass,.166,.56,.385,.047,.094,half);
+  box(m.oak,.062,.706,.47,1.18,.061,.422,.022);
+  box(m.brass,.062,.68,.67,1.19,.045,.03);
 }
 
 function handwheel(k,x,y,z,r,mat) {
@@ -143,12 +179,13 @@ function recordShelf(k,drawers,flags) {
   const {m,box,sign,ball,rod}=k;
   frame(k,drawers?'ACCOUNTS':'DUTY REGISTER');
   if(drawers){
+    const entries=['A · B','C · D','E · G','H · J','K · L','M · O','P · R','S · U','V · W','X · Z','LEDGER','PETTY CASH'];
     for(const s of sides)for(let i=0;i<6;i++){
       const y=.425+.283*i;
       box(m.black,.311*s,y,.363,.615,.27,.038);
       box(m.oak,.311*s,y,.385,.585,.25,.046,.012);
       box(m.brass,.311*s,y+.05,.415,.283,.095,.019);
-      box(m.ivory,.311*s,y+.05,.428,.244,.066,.009);
+      sign(entries[(5-i)*2+(s>0?1:0)],.311*s,y+.05,.427,.252,.07);
       rod(m.brass,[.311*s-.073,y-.039,.469],[.311*s+.073,y-.039,.469],.018);
       for(const dx of [-.074,.074])rod(m.brass,[.311*s+dx,y-.039,.4],[.311*s+dx,y-.039,.469],.017);
     }
@@ -207,7 +244,11 @@ export function switchboard(k) {
   }
   box(m.green,0,.409,.77,4.34,.122,.639,.017);
   // The cloth lead hangs from the live feed to its unconnected brass jack.
-  curve(m.black,[[-2.22,1.93,.683],[-2.193,1.325,.945],[-2.045,.354,1.207],[-1.429,.15,1.293],
+  cylinder(m.brass,-2.282,1.972,.623,.106,.093,half);
+  cylinder(m.black,-2.282,1.972,.689,.079,.061,half);
+  ball(m.black,-2.282,1.972,.735,.061);
+  ring(m.bright,-2.282,1.972,.672,.092,.012);
+  curve(m.black,[[-2.282,1.972,.735],[-2.281,1.921,.791],[-2.193,1.325,.945],[-2.045,.354,1.207],[-1.429,.15,1.293],
     [-.943,.424,1.219],[-.72,.535,.94],[-.404,.536,.914]],.047,42);
   rod(m.black,[-.404,.536,.914],[.08,.536,.914],.076,16);
   rod(m.brass,[.08,.536,.914],[.4,.536,.914],.039,16);

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { createStorm } from '../harbor/storm.js'
 import { createBoat } from '../harbor/boat.js'
-import { cold, gold, iron, ivory, oxide, seeded } from './quays-craft.js'
+import { ferryTraffic } from './quays-ferry.js'
+import { cold, gold, iron, ivory, seeded } from './quays-craft.js'
 
 // Low Bell's lamps form broken columns of reflected light. The horizon and
 // the close swell share a sea level, below the bottom course of the landing.
@@ -23,9 +24,9 @@ function tide(root, ripple, dawn, high) {
       uniform vec3 sky;
       uniform float time;
       float streak(vec3 ray, vec3 lamp) {
-        vec3 light = lamp - world;
-        vec2 slope = normalize(light).xz - ray.xz;
-        return pow(.012 / (.012 + dot(slope,slope)),1.8);
+        vec3 slope = normalize(lamp-world) - ray;
+        float beam = .0045 / (.0045 + dot(slope,slope));
+        return beam*beam;
       }
       void main() {
         vec3 v = normalize(cameraPosition-world);
@@ -35,12 +36,16 @@ function tide(root, ripple, dawn, high) {
         vec3 normal = normalize(vec3(n.x*.41,1.,n.y*.39+.06*sin(uv.y*2.8-time*3.1)));
         vec3 ray = reflect(-v,normal);
         float fresnel = pow(1. - clamp(dot(v,normal),0.,1.),3.);
-        vec3 light = mix(vec3(.005,.025,.03),sky,.16+.66*fresnel);
-        float shine = streak(ray,vec3(-4.7,3.65,5.6)) + streak(ray,vec3(-4.7,3.65,-4.5))
-          + streak(ray,vec3(-9.1,1.8,1.)) + .6*streak(ray,vec3(-22.,4.,-16.));
-        float nearest = floor((world.z + ray.z * abs(world.x + 29.) / max(.01,-ray.x))/6. + .5);
-        shine += .62*streak(ray, vec3(-29.,3.5,nearest*6.));
-        light += shine * vec3(1.25,.54,.116);
+        vec3 light = mix(vec3(.005,.021,.028),sky,.12+.53*fresnel);
+        float shine = streak(ray,vec3(-3.57,3.16,5.6)) + streak(ray,vec3(-22.,4.,-16.));
+        // The closest lamp in each row only reflects within its own quay.
+        float west = world.z + ray.z * (world.x+24.) / max(.01,-ray.x);
+        float north = world.x + ray.x * (world.z+19.) / max(.01,-ray.z);
+        float row = clamp(floor(west/6.+.5),-4.,4.);
+        float col = clamp(floor((north+3.)/10.+.5),-2.,1.);
+        shine += streak(ray, vec3(-24.,3.5,row*6.));
+        shine += streak(ray, vec3(col*10.-3.,7.11,-19.35));
+        light += shine * vec3(1.27,.53,.128);
         float wave = smoothstep(-.60,-.535,world.y);
         float foam = max(0.,1. - 1.5*abs(uv.x+5.)) * max(0.,.5+n.x);
         light += (wave*.09+foam*.16)*vec3(.59,.83,.87);
@@ -75,17 +80,44 @@ function skyline(b, dawn) {
       const x = across ? -d : j*6, z = across ? j*6 : (bank===1?-d:d)
       const height = 5.6 + Math.floor(rnd()*5)*2.6
       const w=5.7+rnd()*.6
-      const color = [0x354349,0x454f51,0x3b4242,0x2f3f46][j+6 & 3]
-      box('paint',color,x,height/2-1,z,across?6:w,height+2,across?w:6)
+      const color = [0xa4b3b3,0xc2b6a3,0x869795,0x7d8884][(j+6)&3]
+      box(j%2?'stone':'brick',color,x,height/2-1,z,across?6:w,height+2,across?w:6)
       box('iron',iron,x,height,z,across?6.35:w+.16,.31,across?w+.16:6.35)
       if (rnd()>.3) post('iron',iron,x+1,height+.84,z,.27,2.2,.23,7)
-      for (let y=1.55;y<height-.9;y+=2.55) for(let k=-2;k<=2;k++) {
-        if(rnd()>.46) continue
+      // Seawall, cornices, recessed sash frames and telegraph stacks
+      // give the mills a silhouette even between the spans of the bridge.
+      const toward=across?1:-Math.sign(z)
+      function front(key,c,u,y,dist,w,h,d) {
+        const depth=toward*(3+dist)
+        box(key,c,x+(across?depth:u),y,z+(across?u:depth),across?d:w,h,across?w:d)
+      }
+      front('stone',0x849293,0,.07,.37,w,1.49,.84)
+      front('stone',ivory,0,.749,.4,w,.14,1.17)
+      front('iron',0x526063,0,height-.53,.074,w,.128,.195)
+      for (let y=1.91;y<height-.83;y+=2.55) for(let k=-1;k<=1;k++) {
+        const u=k*1.68
+        front('iron',iron,u,y,.039,1.089,1.54,.085)
+        if(rnd()>.62)continue
         const shade=lights[Math.floor(rnd()*lights.length)]
-        box('lit',shade,across?x+3.04:x+k*1.12,y,across?z+k*1.12:z-Math.sign(z)*3.04,
-          across?.04:.54,.86,across?.54:.04)
+        front('window',shade,u,y,.098,.905,1.335,.037)
+        front('iron',iron,u,y+.17,.129,.91,.062,.029)
+        front('iron',iron,u,y,.132,.062,1.34,.03)
       }
     }
+  }
+  // Breakwater at the foot of the mills, with a ladder at each mooring.
+  box('stone',0xb2c0b7,-27.55,-.561,0,6.83,1.89,52.21)
+  box('stone',ivory,-24.18,.357,0,.68,.154,52.31)
+  for(let j=-4;j<=4;j++) {
+    const z=j*6
+    post('iron',iron,-24,1.92,z,.083,3.19)
+    post('paint',ivory,-24,.513,z,.167,.224)
+    post('lit',gold,-24,3.55,z,.136,.375,.176)
+    post('iron',iron,-24,3.851,z,.261,.225,.046)
+    post('timber',0x746257,-23.7,-.23,z+1,.23,2.25)
+    if(j%2)continue
+    for(const s of [-1,1])post('brass',ivory,-23.81,-.06,z-1.82+s*.37,.042,2.5)
+    for(let i=0;i<5;i++)rod('brass',ivory,[-23.81,i*.31-.49,z-2.19],[-23.81,i*.31-.49,z-1.45],.037)
   }
   // River-side signal tower on the skyline above the stairs.
   const x=-4.8,z=-32
@@ -96,13 +128,24 @@ function skyline(b, dawn) {
   }
   post('iron',iron,x,27.4,z,.36,4,.08)
   b.ball('lit',[2,.08,.025],x,29.45,z,.12)
-  // Suspension viaduct and industrial gantries establish a working port.
+  // The iron viaduct carries the hill railway over the shipping lane.
   box('iron',iron,-8,6.3,-21,46,1.12,3.1)
+  box('iron',0x727a73,-8,7.69,-19.55,46,.079,.08)
+  for(let j=0;j<39;j++){
+    const x=-30+j*1.17
+    post('iron',iron,x,7.23,-19.55,.047,.95,.047,6)
+    box('iron',0x667475,x,6.3,-19.415,.063,.91,.156)
+  }
   for(let k=-2;k<=1;k++) {
     const a=k*10-3
     box('stone',0x757e7c,a,3.1,-21,1.35,8.5,3.8)
     for(const side of [-1,1])rod('iron',iron,[a,3.9,-19.65],[a+side*3.1,5.9,-19.65],.25)
-    box('lit',gold,a,7.05,-19.35,.28,.43,.12)
+    box('stone',ivory,a,5.74,-21,1.91,.32,4.22)
+    box('window',gold,a,7.11,-19.35,.28,.43,.12)
+    if(k<1){
+      const arch=[[a,3.05,-19.29],[a+1.18,4.79,-19.29],[a+3.1,5.48,-19.29],[a+6.9,5.48,-19.29],[a+8.82,4.79,-19.29],[a+10,3.05,-19.29]]
+      b.rope('iron',0x45595a,arch,.18,20)
+    }
   }
   for(const z of [-16,18]) {
     const x=-22
@@ -114,7 +157,7 @@ function skyline(b, dawn) {
   }
 }
 
-function slip(b, fleet) {
+function slip(b) {
   const {box,post,rod,rope,add}=b
   for(let i=0;i<5;i++) {
     const z=-8+i*4.4
@@ -143,23 +186,13 @@ function slip(b, fleet) {
   for(let i=0;i<5;i++)add('cloth',0xa28661,new T.TorusGeometry(.19+i*.041,.019,5,26),x,.025+i*.006,5.93,[Math.PI/2,0,0])
   box('timber',0xb0a58f,-5.49,.012,6.65,1.5,.105,1.32,[0,0,-.09])
   for(const s of [-1,1])box('iron',iron,-5.49,.115,6.65+s*.64,1.53,.14,.092,[0,0,-.09])
-  for(let i=0;i<(fleet?6:2);i++){
-    const x=-10-i*2.3,z=-6-(i%3)*3.25
-    for(const s of [-1,1]) {
-      box('paint',i%2?oxide:0x336160,x+s*.85,-.33,z,.11,.68,3.4)
-      box('timber',ivory,x+s*.64,-.33,z-2.45,.11,.68,1.59,[0,s*.28,0])
-    }
-    box('iron',iron,x,-.32,z+1.64,1.6,.61,.1)
-    box('timber',ivory,x,-.48,z,1.68,.31,3.6)
-    box('timber',ivory,x,-.11,z,1.7,.1,.46)
-    rod('iron',iron,[x,-.33,z+1.4],[x,1.55,z+1.4],.033)
-    b.ball('lit',gold,x,1.54,z+1.4,.1)
-  }
 }
 
-export function waterfront(root,b,scene,{camera,motion,quality,dawn,fleet}) {
+export function waterfront(root,b,scene,{camera,motion,quality,route}) {
+  const {dawn}=route
   skyline(b,dawn)
-  slip(b,fleet)
+  slip(b)
+  ferryTraffic(b,route)
   const animated = motion !== false
   const browser = typeof document !== 'undefined'
   const sea = tide(root,b.water,dawn,quality==='high')

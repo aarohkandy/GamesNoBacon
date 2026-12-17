@@ -50,8 +50,11 @@ function threshold(k,kind,doors){
       sign(name,0,h,.242,2.783,.494);
       for(const x of [-1.574,1.574])box(m.lit,x,h,.205,.053,.317,.018);
     }
-    // Mechanical wall clock with the authored scene time.
-    const y=kind==='office'?4.07:6.56;
+  });
+  // Keep the clock visible beside the row of pendant lamps.
+  at(kind==='distribution'?2.61:2.14,0,-7.49,0,()=>{
+    const y=4.198;
+    cylinder(m.iron,0,y,-.28,.493,.413,Math.PI/2,32);
     cylinder(m.black,0,y,0,.799,.31,Math.PI/2,48);
     cylinder(m.ivory,0,y,.162,.727,.036,Math.PI/2,48);
     ring(m.brass,0,y,.192,.735,.05,0,48);
@@ -148,7 +151,7 @@ export function build(scene,options) {
     k.at(0,0,-7.287,0,()=>switchboard(k));
   }else if(kind==='office'){
     blocks.push([-2.024,.709,-7.33,-5.079],[-2.53,1.226,-7.37,-6.75]);
-    stops[3].look=[-.49,.975,-5.782];
+    stops[3].look=[-.62,.87,-5.944];
     desk=directorDesk(k);
   }
   k.finish();

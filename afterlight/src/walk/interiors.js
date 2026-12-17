@@ -55,14 +55,16 @@ export function build(scene,options) {
   const animate=bank ? dressPump(kit,bank) : null;
   if (tower) dressTower(kit);
   kit.finishSet();
-  animate?.(0);
+  animate?.setBeat({node:node||{},state:options.state,line:options.initial?.line||0});
+  animate?.update(0);
   let closed=false;
   return {
     ...(tower?towerFloor():pumpFloor()),
+    setBeat:animate?.setBeat,
     update(time,dt) {
       if (closed) return;
       set.update(time,dt);
-      if (motion) animate?.(time);
+      if (motion) animate?.update(time);
     },
     dispose() {
       if (closed) return;

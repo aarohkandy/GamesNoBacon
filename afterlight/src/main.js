@@ -558,7 +558,7 @@ function options() {
     ${segment('text','Dialogue size',{normal:'Normal',large:'Large',larger:'XL'})}
     ${segment('effects','Consequence cues',{true:'Show',false:'Hide'})}
     <div class="preference"><span>Screen</span><button class="text-link" data-do="full">${document.fullscreenElement ? 'Windowed' : 'Full screen'} ${icon('full')}</button></div>
-    </div><div class="key-guide"><span>Space / Click &nbsp; Advance</span><span>Number keys &nbsp; Choose</span><span>Esc &nbsp; Pause</span><span>A &nbsp; Auto-play</span><span>N &nbsp; Notes</span><span>C &nbsp; Chart</span></div>`);
+    </div><div class="key-guide"><span>WASD &nbsp; Walk</span><span>Drag &nbsp; Look</span><span>E / Space &nbsp; Approach or interact</span><span>Number keys &nbsp; Choose</span><span>Esc &nbsp; Pause</span><span>P &nbsp; Auto-play</span><span>N &nbsp; Notes</span><span>C &nbsp; Chart</span></div>`);
 }
 function credits() {
   panelTemplate('Credits', `<div class="credits">
@@ -622,9 +622,11 @@ function toggleAuto() {
   scheduleAuto();
   const next = screen.querySelector('.next');
   if (next) {
-    if (auto) { reminder = next.innerHTML; next.innerHTML = 'Auto ' + icon('play'); }
+    if (auto) { reminder = next.dataset.original || next.innerHTML; next.innerHTML = 'Auto ' + icon('play'); }
     else if (reminder) next.innerHTML = reminder;
     else next.innerHTML = 'Continue ' + icon('chevron');
+    next.dataset.original = next.innerHTML;
+    delete next.dataset.walk;
   }
 }
 function command(id) {

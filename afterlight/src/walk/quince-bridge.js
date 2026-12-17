@@ -147,7 +147,7 @@ function bells(b) {
   }
 }
 
-export function bridge(b,node) {
+export function bridge(b) {
   const m=b.m
   // Open aft doors, roof camber and a low, clear view straight over the bow.
   b.box(m.sea,0,2.777,-2.943,4.63,.15,4.62,.066)
@@ -174,7 +174,6 @@ export function bridge(b,node) {
     table(back,3.316,.741)
   }
   b.box(m.glass,0,1.92,-5.044,3.934,1.485,.013)
-  if(node?.id==='ferry-promise')b.tube(m.ink,[[-1.16,1.843,-5.031],[-.47,1.831,-5.031],[.21,1.844,-5.031],[1.08,1.841,-5.031]],.004)
   for(const side of [-1,1]){
     const a=b.local(side*1.624,1.704,-.933)
     a.hoop(m.black,0,0,0,.331,.084)

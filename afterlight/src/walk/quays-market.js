@@ -65,12 +65,19 @@ export function marketFront(b,route) {
     }
     for (const end of sides) {
       box('stone',0xb2b6af,5.26,1.91,z+end*2.04,.34,3.06,.27)
+      // Rainwater heads into cast shoes at the base of each downpipe.
+      if(end===1) {
+        const dz=z+2.175
+        post('iron',0x46524c,5.035,height*.5,dz,.065,height)
+        for(let k=0;k<5;k++)post('brass',ivory,5.035,.28+1.81*k,dz,.077,.049)
+        rod('iron',iron,[5.035,.26,dz],[4.815,.077,dz],.064)
+      }
       for(const y of [1.78,5.05,7.56]){
         const dz=z+end*.96
         box('iron',iron,5.225,y,dz,.32,1.96,1.54)
         const lit = rnd()>.26 || y<2
-        const light = lit ? [1.65,.73+.18*rnd(),.24] : [.04,.07,.086]
-        box('lit',light,5.045,y,dz,.035,1.76,1.359)
+        const light = !lit ? [.04,.07,.086] : y>3&&rnd()<.27 ? [.51,.97,1.27] : [2.35,.87+.25*rnd(),.28]
+        box('window',light,5.045,y,dz,.035,1.76,1.359)
         for(const k of [-1,0,1]) {
           box('paint',iron,5.003,y,dz+.337*k,.076,1.79,.042)
           box('paint',iron,5.004,y+k*.44,dz,.068,.048,1.4)
@@ -107,6 +114,24 @@ export function marketFront(b,route) {
     }
   }
   fishStall(b,4.05,1.48,route)
+}
+
+function stationClock(b,time) {
+  const x=-.11,y=4.81,z=-8.71
+  for(const side of sides)b.rod('iron',iron,[x+side*.43,5.23,z],[x+side*.43,5.54,-9.07],.043)
+  b.rod('iron',iron,[x,y,z-.212],[x,y,z],.715,44)
+  b.rod('lit',[1.63,1.1,.55],[x,y,z],[x,y,z+.028],.639,44)
+  b.add('brass',ivory,new T.TorusGeometry(.663,.04,7,44),x,y,z+.017)
+  for(let i=0;i<60;i++){
+    const a=Math.PI*i/30, r=i%5?.559:.51
+    b.rod('iron',iron,[x+r*Math.sin(a),y+r*Math.cos(a),z+.043],
+      [x+.605*Math.sin(a),y+.605*Math.cos(a),z+.043],i%5?.008:.021,5)
+  }
+  const [h,m]=time.split(':').map(Number)
+  for(const [a,r,w] of [[Math.PI*(h+m/60)/6,.337,.033],[Math.PI*m/30,.495,.019]]) {
+    b.rod('iron',iron,[x,y,z+.065],[x+r*Math.sin(a),y+r*Math.cos(a),z+.065],w)
+  }
+  b.ball('brass',ivory,x,y,z+.072,.061)
 }
 
 function threshold(b,route) {
@@ -212,6 +237,7 @@ function trusses(b) {
 // the same UVs keeps each panel attached to its framing on both sides.
 export function arcade(b,route) {
   const roof=b.assembly('Market / glazed roof',()=>trusses(b))
+  stationClock(b,route.time)
   const gate=threshold(b,route)
   let bowed=false
   return next=>{

@@ -119,11 +119,16 @@ export function personForm(low) {
   }
   // Paired edge points for a turned lapel, a pocket flap or an eyelid.
   function panel(bone,color,rows) {
-    for (let r=0; r<rows.length; r++) {
-      const [x,y,z,u,v,w,shade=1] = rows[r];
+    let left=-1, right=-1;
+    for (const [x,y,z,u,v,w,shade=1] of rows) {
       const a = vertex(bone,color,x,y,z,shade*.88);
-      vertex(bone,color,u,v,w,shade);
-      if (r) triangles.push(a-2,a-1,a,a,a-1,a+1);
+      // The ends of an iris meet at a single point. Two coincident
+      // vertices would leave an empty triangle and an unlit normal.
+      const b = x===u && y===v && z===w ? a : vertex(bone,color,u,v,w,shade);
+      if (left!==right) triangles.push(left,right,a);
+      if (right>=0 && a!==b) triangles.push(a,right,b);
+      left=a;
+      right=b;
     }
   }
   function finish(name) {

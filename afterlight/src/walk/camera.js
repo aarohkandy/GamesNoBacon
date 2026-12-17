@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { detailFor } from './inserts.js';
 
 // In conversation both eyelines come from the actual place Mara stopped.
 // Looking around or taking a step hands the shot straight back to the player.
@@ -20,7 +21,7 @@ export function makeCast(scene, camera, makePerson, options) {
   scene.add(contact);
   const eye = new T.Vector3(), friend = new T.Vector3();
   const aim = new T.Vector3(), across = new T.Vector3();
-  let companion, mara, current, stop, elapsed = 0;
+  let companion, mara, current, stop, insert, elapsed = 0;
   function actor(name) {
     if (!actors.has(name)) {
       const person = makePerson(name,options);
@@ -32,6 +33,7 @@ export function makeCast(scene, camera, makePerson, options) {
   function stage(snapshot,point) {
     current = snapshot;
     stop = point;
+    insert = detailFor(snapshot);
     elapsed = 0;
     for (const player of actors.values()) player.group.visible = false;
     companion = snapshot.route.actor ? actor(snapshot.route.actor) : null;
@@ -46,7 +48,9 @@ export function makeCast(scene, camera, makePerson, options) {
   function position(actor,look,speaking,dt) {
     const {group} = actor;
     group.visible = true;
-    group.rotation.y = Math.atan2(look.x-group.position.x,look.z-group.position.z);
+    // Shoulders stay half-turned toward the work. The eyes finish the turn.
+    const side = actor===mara ? -.22 : .27;
+    group.rotation.y = Math.atan2(look.x-group.position.x,look.z-group.position.z)+side;
     contact.visible=true;
     contact.position.copy(group.position);
     contact.position.y+=.023;
@@ -59,15 +63,16 @@ export function makeCast(scene, camera, makePerson, options) {
     const action = view!=='line' && view!=='choices';
     eye.set(p.x,1.57,p.z);
     const separation = companion ? friend.distanceTo(eye) : 0;
-    const reverse = cinema && Boolean(mara) && separation>1.15 && !action;
+    const cut = cinema && insert;
+    const reverse = cinema && Boolean(mara) && separation>1.15 && !action && !cut;
     const talking = cinema && companion && !action && separation>1.15 &&
-      (speaker || view==='choices' || !stop.look);
+      (speaker===current.route.actor || reverse || view==='choices' || !stop.look);
     elapsed += dt;
     const rise = options.motion ? .035*Math.min(1,elapsed/4) : 0;
     if (mara) mara.group.visible = false;
     if (companion) {
       companion.group.visible = false;
-      if (!reverse && !action && separation>.48) position(companion,eye,speaker===current.route.actor,dt);
+      if (!reverse && !action && !cut && separation>.48) position(companion,eye,speaker===current.route.actor,dt);
     }
     if (reverse) {
       mara.group.position.set(p.x,0,p.z);
@@ -83,19 +88,31 @@ export function makeCast(scene, camera, makePerson, options) {
     }
     if (!cinema) return;
     const narrow = camera.aspect<1.12;
-    if (talking) {
+    if (cut) {
+      const [from,to,angle]=cut;
+      camera.position.fromArray(from);
+      aim.fromArray(to);
+      camera.position.lerp(aim,rise);
+      camera.fov=narrow?Math.min(81,angle*1.53):angle;
+    } else if (talking) {
       across.subVectors(subject,observer).normalize().cross(camera.up);
-      camera.position.copy(observer).addScaledVector(across,.18);
+      camera.position.copy(observer).addScaledVector(across,reverse?-.35:.35);
       camera.position.lerp(subject,Math.min(.45,Math.max(0,1-1.75/separation))+rise);
       const offset = view==='choices' ? (side==='right'?1:-1)*.62 : reverse?.20:-.22;
       aim.copy(subject).addScaledVector(across,narrow?0:offset);
       aim.y -= narrow ? view==='choices'?.59:.33 : .23;
-      camera.fov=narrow?60:view==='choices'?47:39;
+      camera.fov=narrow?60:view==='choices'?47:current.line>2?35:39;
     } else {
       camera.position.copy(eye);
       const [x,y,z] = stop.look || [stop.x,1.1,stop.z-1.5];
       aim.set(x,y,z);
       camera.fov=narrow?70:action?48:55;
+      if(!action) {
+        // Alternate wide and closer views along a single, unobstructed ray.
+        // Long phone calls and epilogues have no second body on this floor.
+        const tighten=(!companion && current.line>1 && current.line%2===0) ? .19 : 0;
+        camera.position.lerp(aim,tighten+rise);
+      }
       if (view==='bell') {
         aim.set(-1.4,1.47,-3.55);
         camera.fov=narrow?75:62;

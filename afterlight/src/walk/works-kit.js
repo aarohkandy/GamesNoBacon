@@ -39,7 +39,8 @@ function printShop(high) {
     return plates.get(key);
   }
   function face(text,style,w,h) {
-    const height = style==='dial'?512:style==='paper'?336:112;
+    const round=style==='dial'||style==='rotary';
+    const height = round?512:style==='paper'?336:112;
     const [u,v] = tile(style+text,height,ctx=>{
       const dial = style==='dial', paper=style==='paper';
       const gradient = ctx.createLinearGradient(0,0,512,height);
@@ -51,7 +52,24 @@ function printShop(high) {
       ctx.textAlign='center';
       ctx.textBaseline='middle';
       ctx.fillStyle=ctx.strokeStyle=dial||paper?'#43291b':'#ffe2a5';
-      if(dial){
+      if(style==='rotary'){
+        ctx.translate(256,256);
+        ctx.fillStyle='#f6dfae';
+        ctx.beginPath(); ctx.arc(0,0,123,0,tau); ctx.fill();
+        for(let i=0;i<10;i++){
+          const angle=.64+i*.52;
+          const x=196*Math.cos(angle),y=-196*Math.sin(angle);
+          ctx.fillStyle='#ffeac4';
+          ctx.beginPath(); ctx.arc(x,y,39,0,tau); ctx.fill();
+          ctx.fillStyle='#312219';
+          ctx.font='bold 52px Georgia,serif';
+          ctx.fillText(String((i+1)%10),x,y+2);
+        }
+        ctx.font='bold 33px Georgia,serif';
+        ctx.fillText('WORKS',0,-43);
+        ctx.font='bold 86px Georgia,serif';
+        ctx.fillText(text,0,25);
+      } else if(dial){
         ctx.translate(256,256);
         for(let i=0;i<=50;i++) {
           const a=(i-25)*.091;
@@ -94,7 +112,7 @@ function printShop(high) {
         }
       }
     });
-    const geometry = style==='dial'?new T.CircleGeometry(w/2,48):new T.PlaneGeometry(w,h);
+    const geometry = round?new T.CircleGeometry(w/2,48):new T.PlaneGeometry(w,h);
     const uv=geometry.attributes.uv;
     for(let i=0;i<uv.count;i++)uv.setXY(i,(u+4+504*uv.getX(i))/2048,1-(v+4+(height-8)*(1-uv.getY(i)))/2048);
     return geometry;
@@ -149,6 +167,8 @@ export function workshop(scene, high) {
     lit:keep(new T.MeshBasicMaterial({name:'Hot filaments',color:new T.Color(5,2.3,.76)})),
     glass:keep(new T.MeshStandardMaterial({name:'Gauge glass',color:0x8bdfec,roughness:.15,metalness:.26,
       transparent:true,opacity:.16,depthWrite:false})),
+    reflection:keep(new T.MeshBasicMaterial({name:'Glass highlights',color:0xdfffff,
+      transparent:true,opacity:.19,depthWrite:false,blending:T.AdditiveBlending})),
   };
   const bloom=keep(softSpot());
   function glow(name,color,opacity,add=true) {
@@ -162,8 +182,9 @@ export function workshop(scene, high) {
   function at(x,y,z,yaw,build) {
     const last=basis;
     basis=new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z).premultiply(last);
-    build();
+    const result=build();
     basis=last;
+    return result;
   }
   function add(g,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
     if(rx)g.rotateX(rx);
@@ -193,18 +214,18 @@ export function workshop(scene, high) {
     add(sheet.face(text,style,w,h),sheet.material,x,y,z,rx);
   }
   const shadow=(x,z,w,d)=>plane(shade,x,.006,z,w,d,-Math.PI/2);
-  function light(x,y,z,power,radius,color=0xffb469) {
-    const lamp=new T.PointLight(color,power,radius,2);
-    lamp.position.set(x,y,z).applyMatrix4(basis);
-    root.add(lamp);
-    return lamp;
-  }
-  function pivot(name,g,material,x,y,z,animate) {
-    const item=new T.Mesh(keep(g),material);
-    item.name=name;
+  function mount(item,x=0,y=0,z=0) {
     item.position.set(x,y,z);
     item.applyMatrix4(basis);
     root.add(item);
+    return item;
+  }
+  function light(x,y,z,power,radius,color=0xffb469) {
+    return mount(new T.PointLight(color,power,radius,2),x,y,z);
+  }
+  function pivot(name,g,material,x,y,z,animate) {
+    const item=mount(new T.Mesh(keep(g),material),x,y,z);
+    item.name=name;
     if(animate)updates.push(time=>animate(item,time));
     return item;
   }
@@ -219,7 +240,7 @@ export function workshop(scene, high) {
     }
     batches.clear();
   }
-  return {root,m,high,random,surface,keep,glow,amber,at,add,box,plane,cylinder,ring,ball,rod,curve,sign,shadow,light,pivot,finish,
+  return {root,m,high,random,surface,keep,glow,amber,at,add,mount,box,plane,cylinder,ring,ball,rod,curve,sign,shadow,light,pivot,finish,
     update(time){for(const run of updates)run(time);},
     dispose(){root.removeFromParent();root.clear();for(const item of resources)item.dispose();resources.clear();},
   };

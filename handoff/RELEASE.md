@@ -57,6 +57,8 @@ curl -fsS "$base/api/status"
 
 Check the reported ports and confirm QA-owned games stopped. The live run covers the library, API, all three games and Parallax free roam. Both browser runs use muted headless Chrome and a fake camera. The library test checks that old sound preferences, navigation and reloads cannot turn on audio. Run the [separate tracking checks](PARALLAX.md) for inference.
 
+The live Afterlight check starts a new story, walks across the 3D ferry deck with W, approaches the mailbag with E and waits for Sil to speak. Compare `afterlight-ferry.png` with `afterlight-gameplay-laptop.png` in the artifact folder. The fixture run only tests the launcher interface.
+
 Inspect `launcher/qa/artifacts/report.json`, screenshots and per-game evidence before another run overwrites them. Check skipped cases after a serial failure. `QA_SKIP_LAN=1` skips the intentional network-hosting test. Omit it only for an authorized check on trusted Wi-Fi.
 
 ## Build a matching pair

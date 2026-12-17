@@ -4,6 +4,7 @@ import { createDesk } from '../authority/desk.js';
 import { createAuthorityKey } from '../authority/key.js';
 import { createTag } from '../authority/tag.js';
 import { workshop } from './works-kit.js';
+import { loanOffice } from './works-loan.js';
 
 const half=Math.PI/2;
 
@@ -51,13 +52,21 @@ export function archive(scene,options) {
     {x:-1.14,z:-13,label:'Returns',person:[-.4,-14.6],look:[-2.78,1.22,-13]},
     {x:0,z:-17.76,label:'The office door',person:[.74,-19.36],look:[0,1.78,-20.26]},
   ];
-  evidence(k,-1,1,'TEO VENN',0);
-  evidence(k,1,-6,'IVO WARD',1);
-  evidence(k,-1,-13,'ODA VENN',2);
+  const loan=options.node?.id?.startsWith('pump-')?loanOffice(k,stops,motion):null;
+  if(loan)loan.setNode(options.node);
+  else{
+    evidence(k,-1,1,'TEO VENN',0);
+    evidence(k,1,-6,'IVO WARD',1);
+    evidence(k,-1,-13,'ODA VENN',2);
+  }
   k.finish();
   return {
     spawn:[-1.14,4.35],bounds:[-2.36,2.36,-20.03,8.41],blocks:[],stops,
-    update(time){hall.update(motion===false?0:time);},
+    setNode(node){loan?.setNode(node);},
+    update(time){
+      hall.update(motion===false?0:time);
+      loan?.update(time);
+    },
     dispose(){k.dispose();hall.dispose();},
   };
 }

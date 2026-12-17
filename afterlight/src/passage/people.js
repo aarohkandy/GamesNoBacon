@@ -13,13 +13,13 @@ const cast = {
   },
   Teo: {
     fitter:true, height:1.04, width:1.02, phase:1.6, lean:.082, turn:-.08,
-    coat:0xa74236, seam:0xbb5b45, edge:0xd89a78, pants:0x7c372f,
+    coat:0x983f34, seam:0xa94e3d, edge:0xbb8061, pants:0x7c372f,
     skin:0xbd7e59, blush:0x85472d, hair:0x241e20, shine:0x493429, brow:0x342826, iris:0x533224,
   },
   Ines: {
     older:true, height:.973, width:1.023, phase:3.21, lean:.014, turn:.067,
     coat:0x303f57, seam:0x46576a, edge:0x86919a, pants:0x393b42,
-    skin:0x92573b, blush:0x673d2e, hair:0x938879, shine:0xd6c8ad, brow:0x4c3b34, iris:0x493329,
+    skin:0x92573b, blush:0x673d2e, hair:0x77736f, shine:0xb2ada5, brow:0x4c3b34, iris:0x493329,
   },
   Mara: {
     bob:true, height:.986, width:.933, phase:4.8, lean:.052, turn:-.103,

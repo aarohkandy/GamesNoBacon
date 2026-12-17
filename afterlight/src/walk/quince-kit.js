@@ -134,24 +134,24 @@ export function outfit(root, high) {
       }
     }
   }
-  function finish(){
+  function finish(parent=root){
     for(const [mat,parts] of bins){
       const geometry=mergeGeometries(parts)
       if(!geometry)throw new Error('Incompatible ferry geometry '+mat.name)
       const mesh=new T.Mesh(geometry,mat)
       mesh.name='The Quince / '+mat.name
-      batches.set(mat,mesh)
-      root.add(mesh)
+      if(parent===root)batches.set(mat,mesh)
+      parent.add(mesh)
       for(const part of parts)part.dispose()
     }
     bins.clear()
   }
   function dispose(){
     root.removeFromParent()
-    for(const part of root.children){
+    root.traverse(part=>{
       if(part instanceof T.Mesh)part.geometry.dispose()
       if(part instanceof T.Light)part.dispose()
-    }
+    })
     textures.forEach(t=>t.dispose())
     materials.forEach(m=>m.dispose())
     batches.clear()

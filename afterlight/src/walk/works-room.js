@@ -5,9 +5,9 @@ const sides=[-1,1];
 
 function flags(k,wet) {
   const {m,add,box,surface,random,plane,glow}=k;
-  const paving=surface('Salt-stained pavers',0xa7b7b3,wet?.28:.46,.1,'vault-slate',.045);
+  const paving=surface('Salt-stained pavers',0xa7b7b3,wet?.28:.53,.1,'vault-slate',.045);
   const joints=surface('Grout',0x172425);
-  const pool=glow('Lamplight on slate',0xffa957,.32);
+  const pool=glow('Lamplight on slate',0xffa957,wet?.5:.39);
   const dusk=glow('Blue light on the landing',0x589cc0,.23);
   box(joints,0,-.088,0,12,.15,16);
   paving.vertexColors=true;
@@ -49,33 +49,44 @@ function flags(k,wet) {
 function glasshouse(k) {
   const {m,root,add,at,box,rod,plane,random,keep,glow,high}=k;
   const canvas=document.createElement('canvas');
-  canvas.width=512;canvas.height=768;
+  // A continuous shoreline crosses all four windows on each side.
+  canvas.width=1536;canvas.height=768;
   const c=canvas.getContext('2d'), sky=c.createLinearGradient(0,0,0,768);
-  sky.addColorStop(0,'#173347');sky.addColorStop(.6,'#83acb7');sky.addColorStop(1,'#183546');
-  c.fillStyle=sky;c.fillRect(0,0,512,768);
-  for(let i=0;i<14;i++){
-    const x=45*i-23,y=322+random()*241;
-    c.fillStyle=i%2?'#152e3a':'#365669';
-    c.fillRect(x,y,64,760-y);
+  sky.addColorStop(0,'#152e42');sky.addColorStop(.6,'#76a2af');sky.addColorStop(1,'#183546');
+  c.fillStyle=sky;c.fillRect(0,0,canvas.width,768);
+  for(let i=0;i<36;i++){
+    const x=45*i-23,y=317+random()*226;
+    c.fillStyle=i%2?'#142c39':'#2b4b5e';
+    c.fillRect(x,y,64,768-y);
+    c.fillRect(x+9,y-21,8,22);
+    if(i%3===1){
+      c.fillRect(x+8,y-35,29,36);
+      c.fillRect(x+14,y-51,17,18);
+      c.fillRect(x+21,y-97,2,48);
+    }
     for(let j=0;j<18;j++){
       c.fillStyle=random()>.56?'#f2ba78':'#193848';
       c.fillRect(x+8+(j%3)*11,y+22+Math.floor(j/3)*24,5,10);
     }
   }
-  for(let i=0;i<2800;i++){
-    const x=random()*512,y=random()*768,len=1+random()**6*127;
-    c.fillStyle='#cee7f859';c.fillRect(x,y,.72+random(),len);
+  for(let i=0;i<7300;i++){
+    const x=random()*canvas.width,y=random()*768,len=1+random()**6*127;
+    c.fillStyle='#cee7f846';c.fillRect(x,y,.72+random(),len);
     c.fillStyle='#0a223647';c.fillRect(x+1.6,y,.9,len);
   }
   const map=keep(new T.CanvasTexture(canvas));
   map.colorSpace=T.SRGBColorSpace;
   const glass=keep(new T.MeshBasicMaterial({map,name:'Rain on the upper windows',color:new T.Color(1.7,2.04,2.32)}));
   const mist=glow('Window light',0x95d2ff,.28);
-  const rays=glow('Salt in the air',0x7dc4ed,.093);
+  const rays=glow('Salt in the air',0x7dc4ed,.138);
   for(const s of sides){
     for(const z of [-6,-2,2,6]){
       at(s*5.82,0,z,-s*half,()=>{
-        plane(glass,0,3.61,0,2.91,3.68);
+        const window=new T.PlaneGeometry(2.91,3.68);
+        const uv=window.attributes.uv;
+        const bay=(s*z+6)/4;
+        for(let i=0;i<uv.count;i++)uv.setX(i,(bay+uv.getX(i))/4);
+        add(window,glass,0,3.61,0);
         for(const x of [-1.48,-.739,0,.739,1.48])box(m.iron,x,3.61,.063,x===0?.13:.069,3.75,.14);
         for(const h of [1.8,2.97,4.19,5.44])box(m.iron,0,h,.075,3.07,.073,.133);
         box(m.brass,0,1.73,.091,3.28,.081,.267);
@@ -88,7 +99,7 @@ function glasshouse(k) {
           const p=pane.attributes.position;
           for(let i=0;i<p.count;i++){
             const upper=p.getY(i)>.0;
-            p.setXYZ(i,d+p.getX(i)*(upper?1.5:3.4),upper?5.42:.02,upper?.31:5.94);
+            p.setXYZ(i,d+p.getX(i)*(upper?1.5:3.4),upper?5.42:.02,upper?.31:4.12);
           }
           add(pane,rays);
         }
@@ -160,11 +171,22 @@ function vaulting(k) {
       rod(m.iron,[5.43*Math.cos(a),5.42+2.76*Math.sin(a),z],[5.83*Math.cos(a),5.43+2.98*Math.sin(a),z],.041);
     }
   }
-  // Light spills from the adjoining floor at the seam of the quay doors.
+  // The quay doors seen behind Mara in the reverse shot.
   const doors=surface('Service doors',0xffe8bc,.49,.15,'vault-doors');
   doors.emissiveMap=doors.map;
   doors.emissive.setRGB(.19,.114,.063);
-  plane(doors,0,1.74,7.61,2.65,3.48,0,Math.PI);
+  at(0,0,7.61,Math.PI,()=>{
+    plane(doors,0,1.74,0,2.65,3.48);
+    box(m.iron,0,3.542,-.074,3.268,.257,.443);
+    box(m.black,0,1.722,.007,.019,3.444,.014);
+    for(const s of sides){
+      box(m.iron,s*1.464,1.722,-.074,.304,3.444,.443);
+      box(m.brass,s*1.398,1.722,.155,.069,3.444,.037);
+      box(m.black,s*.22,1.098,.017,.128,.643,.034);
+      rod(m.brass,[s*.22,.851,.151],[s*.22,1.348,.151],.035,12);
+      for(const y of [.862,1.339])rod(m.brass,[s*.22,y,.026],[s*.22,y,.151],.042,12);
+    }
+  });
   return doors;
 }
 

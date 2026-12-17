@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { teaMug } from './tea.js';
 import { vennScratches } from '../venn-scratches.js';
 
 const half = Math.PI / 2;
@@ -38,7 +39,8 @@ function landing({m,box,post,ring,shade}) {
   shade(0,3.44,7.68,14.69,8.8,5.6);
 }
 
-function teaGauge({root,m,box,post,ring,wire,add,own,finish,print}) {
+function teaGauge(kit) {
+  const {root,m,box,post,ring,wire,add,own,print}=kit;
   const x=-2.633, z=3.603;
   box(m.case,x,.075,z,.57,.15,.558,.025);
   post(m.paint,x,.617,z,.097,1.12);
@@ -77,25 +79,17 @@ function teaGauge({root,m,box,post,ring,wire,add,own,finish,print}) {
   post(m.brass,x,1.421,z+.151,.024,.026,half);
 
   // The enamel mug hangs from the gauge's lower right casing screw.
-  const enamel=finish(0xf5e3c9,.1,.25), tea=finish(0x883410,.06,.18);
-  const mx=x+.346, mz=z+.176;
+  const mz=z+.176;
   post(m.brass,x+.235,1.266,mz-.105,.017,.28,half);
   post(m.steel,x+.235,1.266,mz+.035,.026,.017,half);
-  wire(enamel,.013,[[mx-.064,1.263,mz],[mx-.123,1.292,mz],[mx-.161,1.246,mz],
-    [mx-.141,1.194,mz],[mx-.066,1.173,mz]]);
-  post(enamel,mx,1.214,mz,.079,.165,0,.09);
-  ring(m.paint,mx,1.296,mz,.087,.006,half);
-  ring(m.paint,mx,1.147,mz,.08,.004,half);
-  post(tea,mx,1.298,mz,.081,.003);
-  const drop=new T.Mesh(own(new T.SphereGeometry(.008,8,6)),tea);
-  drop.scale.y=1.8;
-  drop.position.set(mx+.035,1.25,mz+.093);
-  root.add(drop);
-  return time=>{
-    const phase=(time*.68)%1;
-    needle.rotation.z=-.48+.23*Math.exp(-phase*8)*Math.cos(phase*35)+.019*Math.sin(27*time);
-    drop.visible=phase>.065 && phase<.395;
-    drop.position.y=1.28-4.91*((phase-.065)/.68)**2;
+  const cup=teaMug(kit,{x:x+.235,z:mz});
+  return {
+    setBeat:cup.setBeat,
+    update(time) {
+      const phase=(time*.68)%1;
+      needle.rotation.z=-.48+.23*Math.exp(-phase*8)*Math.cos(phase*35)+.019*Math.sin(27*time);
+      cup.swing(phase);
+    },
   };
 }
 
@@ -133,11 +127,12 @@ export function dressPump(kit,bank) {
   landing(kit);
   lampBench(kit);
   const pulse=teaGauge(kit);
-  return time=>{
-    pulse(time);
+  function update(time) {
+    pulse.update(time);
     for (const [i,line] of bank.stations.entries()) {
       line.needle.rotation.z=.93-i*.78+.038*Math.sin(3.18*time+i);
       line.lamp.material.emissiveIntensity=.37+.042*Math.cos(4.97*time+i);
     }
-  };
+  }
+  return {update,setBeat:pulse.setBeat};
 }

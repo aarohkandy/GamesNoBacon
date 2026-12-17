@@ -62,15 +62,10 @@ export function deck(b){
   const uv=deck.getAttribute('uv')
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3.1,uv.getY(i)*3.5)
   b.add(m.deck,deck,0,-.06,1.34)
-  for(let i=-8;i<=8;i++){
-    const x=.275*i
-    b.box(m.black,x,.0001,1.34,.004,.0005,12.84)
-    for(let j=0;j<4;j++){
-      const z=3.218*j+sin(5.839*i)*.914-3.71
-      b.box(m.black,x+.137,.0001,z,.271,.0005,.006)
-      if(Math.abs(x)<1.4)for(const side of [-1,1])b.post(m.black,x+.043,.0008,z+side*.045,.008,.001,.008,7)
-    }
-  }
+  // The deck scan already contains the seams and nail heads. A second
+  // set of fine lines on top breaks up at grazing angles.
+  anchoredBoat(b.local(1.55,-1.28,56,.19),false)
+  anchoredBoat(b.local(-17.5,-1.28,78,-.84),true)
   for(const side of [-1,1]){
     rail(b.local(2.405*side,0,3.341),8.669,7)
     // Join the foredeck guard rails to the taller return around the saloon.
@@ -78,6 +73,15 @@ export function deck(b){
     b.line(m.wood,[side*2.422,.661,-1.45],[side*2.405,1.027,-.982],.039)
     b.line(m.black,[side*2.422,.192,-1.45],[side*2.405,.575,-.982],.022)
     b.box(m.sea,side*2.405,.119,-1.222,.092,.243,.506,.02)
+    // Cradles for the orchard double as benches once the tubs come off.
+    const seat=b.local(side*1.926,0,5.77)
+    seat.pool(0,0,0,1.317,4.78)
+    for(let i=-2;i<=2;i++)seat.box(m.oak,i*.166,.315,0,.16,.06,3.163,.014)
+    for(const z of [-1.423,0,1.423]){
+      seat.box(m.sea,0,.148,z,.733,.295,.096,.019)
+      seat.pool(0,.001,z,1.116,.359)
+    }
+    for(const x of [-.4,.4])seat.box(m.brass,x,.309,0,.023,.062,3.189,.009)
     b.box(m.wood,2.438*side,-.24,1.366,.117,.167,12.781,.03)
     b.box(m.oxide,2.413*side,-.822,1.366,.056,.136,12.684)
     for(const z of [.11,3.77,6.01]){
@@ -97,6 +101,47 @@ export function deck(b){
   mooring.tube(m.rope,[[.11,.422,0],[.138,.743,-.165],[.032,1.109,-.294],[-.162,.866,-.331],[-.28,-.451,-.344]],.021)
 }
 
+// Two low working boats shelter off the stern. Only a few cabin windows
+// are lit. The taut bow lines lead the eye down to the mooring barrels.
+function anchoredBoat(b,far){
+  const m=b.m, paint=far?m.oxide:m.sea
+  const profile=new T.Shape()
+  profile.moveTo(-6.1,1.04)
+  profile.lineTo(-5.19,-.51)
+  profile.lineTo(5.01,-.51)
+  profile.lineTo(6.31,1.12)
+  profile.lineTo(3.56,.858)
+  profile.lineTo(-4.24,.858)
+  profile.closePath()
+  b.add(m.black,new T.ExtrudeGeometry(profile,{depth:2.43,bevelEnabled:false}),0,0,-1.215)
+  b.box(paint,0,.821,0,11.93,.162,2.49)
+  b.box(paint,-.47,1.536,0,8.777,1.344,2.129)
+  b.box(m.black,-.47,2.233,0,9.035,.166,2.294)
+  b.box(m.ivory,-.47,2.151,0,8.963,.072,2.257)
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++){
+      const x=-3.832+i*1.351
+      b.box(m.black,x,1.64,side*1.072,1.084,.748,.052)
+      if(i===1||i===2||(!far&&i===5)){
+        for(const offset of [-.236,.236]){
+          b.box(i===5?m.hot:m.shade,x+offset,1.64,side*1.106,.419,.589,.022)
+        }
+      }
+    }
+    b.box(m.black,side*5.484,1.137,0,.113,.327,1.24)
+    b.box(m.wood,side*5.484,1.34,0,.157,.091,1.31)
+  }
+  b.post(m.black,-3.82,2.814,0,.151,1.106)
+  b.post(m.black,-3.82,3.387,0,.216,.104)
+  b.post(m.wood,3.359,3.462,0,.062,2.721,.042,7)
+  b.post(m.hot,3.359,4.931,0,.096,.183,.096,6)
+  b.line(m.black,[3.359,4.69,0],[5.467,1.36,0],.023)
+  b.line(m.black,[-4.822,2.314,0],[3.359,4.69,0],.021)
+  b.line(m.rope,[5.5,1.273,-.568],[8.37,.209,-1.302],.026)
+  b.post(m.oxide,8.37,.172,-1.302,.403,.529,.198,8)
+  b.post(m.ivory,8.37,.463,-1.302,.172,.126,.186,8)
+}
+
 function sapling(b,seed,fruit){
   const m=b.m
   b.pool(0,0,0,.99,1.025)
@@ -108,7 +153,7 @@ function sapling(b,seed,fruit){
     b.line(m.wood,[.266*cos(a),.041,.266*sin(a)],[.339*cos(a),.58,.339*sin(a)],.006,.006,5)
   }
   const sway=sin(seed*3.81)*.135
-  const crown=1.57+.24*cos(seed*3.42)
+  const crown=1.405+.17*cos(seed*3.42)
   const trunk=new T.CatmullRomCurve3([[0,.592,0],[.036,.83,.042],[sway,1.23,-.006],[sway*.6,crown,.041]].map(p=>new T.Vector3(...p)))
   b.add(m.bark,new T.TubeGeometry(trunk,11,.026,7))
   b.post(m.rope,-.081,1.025,-.061,.013,.947,.009,7)
@@ -191,7 +236,7 @@ export function orchard(b,raft){
   }
   for(const side of [-1,1])for(let i=0;i<4;i++){
     const x=(raft?.376:1.926)*side,z=(raft?-1.2:4.57)+.8*i
-    sapling(b.local(x,0,z,side*.718*i),i+side*8,i===0&&side<0)
+    sapling(b.local(x,raft?0:.345,z,side*.718*i),i+side*8,i===0&&side<0)
   }
 }
 

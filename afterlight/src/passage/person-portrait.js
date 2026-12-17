@@ -1,3 +1,4 @@
+import { hair } from './person-hair.js';
 const sides = [-1,1];
 const ink = 0x251c1d;
 const shadow = 0x4a2827;
@@ -37,94 +38,6 @@ function eye(form,look,s) {
       for (const y of [1.578,1.585]) strand(head,look.blush,[[s*.047,y,.095,.0008],
         [s*.059,y-.004,.084,.0005],[s*.065,y-.008,.076,.00025]],4);
     }
-  }
-}
-
-function hair(form, look) {
-  const {profile,strand,rig:{head},low} = form;
-  const {skipper,older,fitter,bob,hair,shine} = look;
-  const count = low ? 12 : 18;
-  // Raise the hairline over the forehead, keeping the nape behind the ears.
-  profile(head,hair,[
-    [1.544,.072,.092,0,-.005,.6],[1.581,.085,.109,0,-.004,.85],
-    [1.624,.093,.117,0,-.001,1,.0015],[1.654,.089,.114,0,-.002,.97,.003],
-    [1.682,.073,.094,0,-.002,1.13,.004],[1.699,.049,.064,-.003,-.007,1.18,.004],
-    [1.709,.027,.038,-.006,-.007,1.08,.003],[1.715,.009,.016,-.007,-.007,1.06,.002],
-  ],count,.94,(p,a,b,row)=>{
-    const curve = Math.max(0,b)**1.9;
-    p[1] += [1,.7,.25,.07,0,0,0,0][row]*(.089*curve+.007*a);
-    p[0] -= (skipper ? .017 : .004)*row/7;
-  });
-  if (bob) {
-    for (const s of sides) {
-      for (let i=0;i<(low?6:10);i++) {
-        const a = (i+.3)/(low?6:10), x=s*Math.sin(a*1.79), z=-Math.cos(a*1.79);
-        strand(head,i%3?hair:shine,[[x*.066,1.669,z*.081,.016],
-          [x*.087,1.613,z*.11,.024],[x*.094,1.532,z*.111,.024],
-          [x*.089,1.473,z*.105+.026,.021],[x*.073,1.446+.009*Math.sin(i),z*.093+.04,.006]],5);
-      }
-      const hoop = Array.from({length:10},(_,i) => {
-        const a = i*Math.PI*2/9;
-        return [s*(.077+.005*Math.sin(a)),1.533+.012*Math.cos(a),.03+.009*Math.sin(a),.0014];
-      });
-      strand(head,0xd6a646,hoop,4);
-    }
-  }
-  if (older) {
-    for (let i=0; i<(low?26:54); i++) {
-      const a=i*2.39996, lift=(i+.5)/(low?26:54), radius=Math.sqrt(1-lift*lift);
-      const x=Math.sin(a)*radius*.089, z=Math.cos(a)*radius*.111;
-      const y=1.609+.099*lift+.023*Math.max(0,Math.cos(a))*(1-lift);
-      const curl = Array.from({length:7},(_,j) => {
-        const t=j*1.08;
-        return [x+.016*Math.sin(t),y+.012*Math.cos(t),z+.014*Math.cos(t+.61),.0068+.003*Math.sin(t*.55)];
-      });
-      strand(head,i%5 ? hair : shine,curl,4);
-    }
-    return;
-  }
-  // Distinct, tapered locks. Sil has a copper sweep over a clipped right
-  // temple. Teo's damp hair splits into two curtains over his brow.
-  for (const s of sides) {
-    for (let i=0;i<(low?4:7);i++) {
-      const a=i*(low?.51:.28)-1.14, x=s*Math.cos(a), z=Math.sin(a);
-      const l=skipper && s>0 ? .72 : 1;
-      strand(head,i%4===0 ? shine:hair,[[x*.02,1.7,z*.035,.013],
-        [x*.054,1.681+.006*Math.cos(i),z*.091,.016],
-        [x*.076,1.649,z*.111,.016],[x*.086,1.62,z*.115,.011*l],
-        [x*.082,1.595-.013*Math.cos(1.8*i),z*.113,.002]],5);
-    }
-  }
-  const locks = low ? 11 : 19;
-  for (let i=0; i<locks; i++) {
-    const t = i/(locks-1), v = 2*t-1;
-    const x = skipper ? -.081+.103*t : bob ? .078*v+.007 : .073*v;
-    const s = skipper ? -1 : bob ? Math.sign(v+.2) : Math.sign(x);
-    const y = 1.647+.006*Math.sin(1.9*i)-(skipper ? .035*(1-t) : .032*Math.abs(v));
-    const z = .109-.046*v*v;
-    const arch = Math.sqrt(1-v*v);
-    const path = [
-      [x*.48,1.662,-.068,.008],[x*.61-s*.018,1.683+.019*arch,.002,.012],
-      [x*.83-s*.021,1.68+.023*arch+.005*Math.cos(i),.033,.012],
-      [x*.97-s*.006,1.661+.026*arch+.011*Math.sin(i),.08-.027*v*v,.013],
-      [x,1.65+.003*Math.cos(i),z,.008],[x+s*.012,y-.003,z+.005,.004],
-      [x+s*.015,y-.019-.005*Math.sin(i),z-.008,.0009],
-    ];
-    strand(head,i%4===0 ? shine : hair,path,low?4:6);
-    if (!low && i%2===0) {
-      strand(head,shine,path.slice(3).map(([x,y,z],j)=>[x+.004,y+.006,z+.01,.0017-j*.0004]),4);
-    }
-  }
-  if (skipper || bob) {
-    for (const i of [-1,1]) {
-      strand(head,shine,[[-.048,1.669,.083,.004],[-.059+i*.006,1.63,.092,.003],
-        [-.072,1.598,.073+i*.006,.002],[-.062+i*.004,1.566,.087,.0015],
-        [-.066,1.539+i*.016,.076,.0005]],4);
-    }
-  }
-  if (fitter) for (const s of sides) {
-    strand(head,hair,[[s*.002,1.545,.113,.002],[s*.013,1.542,.111,.0031],
-      [s*.023,1.538,.106,.003],[s*.029,1.534,.101,.001]],5);
   }
 }
 

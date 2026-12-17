@@ -26,7 +26,7 @@ export function routeFor(node) {
   if (id==='recording') return at('interiors',2,'','pump');
   if (id==='rent') return at('works',1,'Ines','vault');
   if (Object.hasOwn(deck,id)) return at('quince',deck[id],'Sil');
-  if (Object.hasOwn(market,id)) return at('quays',market[id],'Sil',market[id]===3?id:'quays');
+  if (Object.hasOwn(market,id)) return at('quays',market[id],'Sil');
   if (['little','truth','silence'].includes(id)) return at('works',id==='little'?0:3,'','landing');
   if (Object.hasOwn(office,id)) return at('works',office[id],'Ines','office');
   if (id==='switch') return at('works',3,'Ines','distribution');
@@ -37,14 +37,19 @@ export function routeFor(node) {
   if (id.startsWith('spire-') && (!node.ending || place.startsWith('Signal tower'))) {
     return at('interiors',stations[id] ?? 2,'Ines','tower');
   }
-  if (id.startsWith('pump-') && (/Sump|gallery|wheel|tide house|pit|bench|lift|Sorting|station/i.test(place))) {
+  if (id==='spire-trickle') return at('interiors',2,'','pump');
+  if (id.startsWith('pump-') && /\b(Sump|gallery|wheel|tide house|pit|bench|lift|Sorting|station)\b/i.test(place)) {
     return at('interiors',stations[id] ?? 1,'Teo','pump');
   }
-  if (/Office|court|Records|Holding|canteen|infirmary|ward|reception|room|customs|vault|desk/i.test(place)) {
+  // These calls are made from the ship, looking across to the ward or store.
+  if (['ferry-baths','ferry-customs','ferry-account'].includes(id)) {
+    return at('quays',1,'Sil','waterfront/'+id);
+  }
+  if (/Office|court|Records|Holding|canteen|infirmary|ward|reception|room|vault|desk/i.test(place)) {
     return at('works',node.ending?2:1,'','office');
   }
   const quay = /stair|terrace|roof|hill|school|upper|gate/i.test(place) ? 3
-    : /market|garden|house|street|district|orchard|arcade|reservoir|sal[t]|pier/i.test(place) ? 1
+    : /market|garden|house|street|district|orchard|arcade|reservoir|salt|pier/i.test(place) ? 1
     : /bridge|thread|wall|basin|mud|bed|lift|tower|duct/i.test(place) ? 2 : 0;
   const companion = id.startsWith('pump-') ? 'Teo' : id.startsWith('ferry-') ? 'Sil' : 'Ines';
   const here = node.lines.some(line => line[0]===companion);

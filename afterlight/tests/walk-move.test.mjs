@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { createWalker } from '../src/walk/move.js';
+import { makeWalk } from '../src/walk/scene.js';
 
 const ahead = {x:0, z:-4, label:'Bow'};
 const near = (a, b) => assert.ok(Math.abs(a-b) < 1e-6, `${a} should equal ${b}`);
 
-function setup(t, changes = {}, motion = false) {
+function inputs() {
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), {defaultView:win, hidden:false});
   const captures = new Set();
@@ -19,20 +20,26 @@ function setup(t, changes = {}, motion = false) {
     releasePointerCapture: id => captures.delete(id),
   });
   const camera = new PerspectiveCamera(64,800/450,.05,100);
-  const layout = {spawn:[0,0], bounds:[-5,5,-6,6], blocks:[], stops:[ahead], ...changes};
-  const uses = [];
-  const walker = createWalker({camera,canvas,layout,motion,onUse:() => uses.push(walker.distance)});
-  t.after(() => walker.dispose());
   const send = (target, type, data) => target.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),data));
   const key = (key, type = 'keydown', detail = {}) => send(win,type,{key,...detail});
   const pointer = (type, x, y, id = 0) => send(canvas,type,{
     pointerId:id, button:0, pointerType:id ? 'touch' : 'mouse', clientX:x, clientY:y,
   });
+  return {camera,canvas,win,doc,captures,key,pointer};
+}
+
+function setup(t, changes = {}, motion = false) {
+  const control = inputs();
+  const {camera,canvas} = control;
+  const layout = {spawn:[0,0], bounds:[-5,5,-6,6], blocks:[], stops:[ahead], ...changes};
+  const uses = [];
+  const walker = createWalker({camera,canvas,layout,motion,onUse:() => uses.push(walker.distance)});
+  t.after(() => walker.dispose());
   let time = 0;
   const tick = (count=1, dt=1/60) => {
     for (let i=0; i<count; i++) walker.update(time+=dt,dt);
   };
-  return {walker,camera,canvas,win,doc,captures,uses,key,pointer,tick};
+  return {...control,walker,uses,tick};
 }
 
 test('camera-relative diagonal walking is normalized, with keyboard turning and no reduced-motion bob', t => {
@@ -175,6 +182,61 @@ test('an actor between the tower desk and chair leaves Mara on the walkable side
   assert.ok(walker.walkTo(stop));
   tick(120);
   near(walker.distance,.3);
+});
+
+const mailbag = {x:.72,z:3.22,person:[.14,1.59],label:'The mailbag'};
+const stern = {
+  spawn:[-.62,6.28],bounds:[-2.34,2.34,-4.24,7.55],stops:[mailbag],
+  blocks:[[1.19,2.36,1.5,3.56],[-2.4,-1.49,4.23,7.38],[1.49,2.4,4.23,7.38]],
+};
+
+test('on Quince, walking from the mailbag toward Sil slides around the occupied space', t => {
+  const {walker,key,tick} = setup(t,{...stern,spawn:[mailbag.x,mailbag.z]});
+  const [x,z] = mailbag.person;
+  walker.occupant(mailbag.person);
+  walker.target({x,z},true);
+  key('w');
+  tick(31);
+  near(walker.position.z,z+.51);
+  assert.ok(Math.abs(walker.position.x-x)<.51);
+  for (let i=0; i<50; i++) {
+    tick();
+    const p = walker.position;
+    assert.ok(Math.max(Math.abs(p.x-x),Math.abs(p.z-z)) >= .509999);
+  }
+  assert.ok(walker.position.z < z-.51);
+});
+
+test('holding W into E and pausing on Quince still delivers one arrival', async t => {
+  const {win,canvas,camera,key} = inputs();
+  const previous = globalThis.window;
+  globalThis.window = win;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  let advances = 0, distance;
+  const world = makeWalk(new Scene(),{
+    camera,renderer:{domElement:canvas},motion:false,
+    initial:{node:{id:'returns'},route:{stop:0,actor:'Sil'},view:'line',line:0,speaker:'Sil'},
+    build:() => ({...stern,dispose(){}}),
+    makePerson:() => ({group:new Group(),update(){},dispose(){}}),
+    notify:info => { distance = info.distance; },
+    onUse:() => { if (!world.approach()) advances++; },
+  });
+  t.after(() => world.dispose());
+  key('w');
+  world.update(0,1/30);
+  key('e');
+  world.update(1/30,1/30);
+  world.setPaused(true);
+  world.setPaused(false);
+  key('w','keydown',{repeat:true});
+  key('w','keyup');
+  for (let i=2; i<90; i++) world.update(i/30,1/30);
+  await Promise.resolve();
+  near(distance,.3);
+  assert.equal(advances,1);
 });
 
 test('ground taps use the actual canvas viewport and camera lens, ignoring the sky', t => {

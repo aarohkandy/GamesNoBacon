@@ -94,6 +94,25 @@ export function workshop(parent, quality) {
   finish('paving', .49, .08, 'city-stone', 3.1, true)
   finish('paint', .53, .1, 'boat-enamel', 1.95)
   materials.set('lit', new T.MeshBasicMaterial({ vertexColors:true }))
+  const pane = remember(painted(256,256,ctx=>{
+    const glass=ctx.createRadialGradient(154,91,9,131,117,174)
+    glass.addColorStop(0,'#fffdf6')
+    glass.addColorStop(.54,'#dbd0b7')
+    glass.addColorStop(1,'#715543')
+    ctx.fillStyle=glass
+    ctx.fillRect(0,0,256,256)
+    const rnd=seeded(713)
+    for(let j=0;j<700;j++){
+      const x=rnd()*256,y=rnd()*256
+      ctx.fillStyle=j%2?'#fffcdf1d':'#3c312a1c'
+      ctx.fillRect(x,y,.7+rnd(),1+31*rnd()**6)
+    }
+    for(let j=0;j<10;j++){
+      ctx.fillStyle='#33262365'
+      ctx.fillRect(rnd()*227,232-rnd()**3*45,6+18*rnd(),71)
+    }
+  }))
+  materials.set('window',new T.MeshBasicMaterial({map:pane, vertexColors:true}))
   materials.set('glass', new T.MeshStandardMaterial({
     vertexColors:true, roughness:.17, metalness:.5, opacity:.44, transparent:true,
     depthWrite:false, side:T.DoubleSide, forceSinglePass:true,

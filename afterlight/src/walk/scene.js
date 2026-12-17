@@ -9,6 +9,7 @@ export function makeWalk(scene, options) {
   const canvas=renderer.domElement;
   const cast=makeCast(scene,camera,makePerson,options);
   const flood=initial.node.id==='recording' ? scene.getObjectByName('Flooded intake') : null;
+  const wheel=flood && scene.getObjectByName('wheel rotor');
   if(flood) flood.position.y=-.09;
   const pointFor=s=>layout.stops[s.route.stop] || layout.stops[0];
   const origin=pointFor(initial);
@@ -33,6 +34,7 @@ export function makeWalk(scene, options) {
     const changed=current?.node.id!==snapshot.node.id;
     current=snapshot;
     if (changed) layout.setNode?.(snapshot.node,snapshot.state);
+    layout.setBeat?.(snapshot);
     stop=pointFor(snapshot);
     if (!stop) throw new Error('Missing walking destination for '+snapshot.node.id);
     queued=false;
@@ -69,7 +71,9 @@ export function makeWalk(scene, options) {
     if(flood) {
       // Oda's final ninety seconds. The intake submerges the same grating
       // the player can cross on the present-day South Sump route.
-      const level=[-.09,.03,.075,.15,.31,.46][current.line] ?? .46;
+      const level=[-.09,-.09,-.03,.17,.34,.46][current.line] ?? .46;
+      const turn=current.line>=3?-2.48:0;
+      if(wheel)wheel.rotation.z=motion?T.MathUtils.damp(wheel.rotation.z,turn,2.8,dt):turn;
       flood.position.y=motion?T.MathUtils.damp(flood.position.y,level,1.6,dt):level;
     }
     layout.update?.(t,dt);
