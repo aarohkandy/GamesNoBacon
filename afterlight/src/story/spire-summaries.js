@@ -32,6 +32,8 @@ export const spireSummaries = {
   'spire-caucus': 'You trusted Ines to surrender command. The crews elected their own chief, flooded the hill tunnels, and voted to end one-person rule.',
   'spire-office-hours': state => state.flags.spireSigned
     ? 'You had signed Ines’s flood order. She read your name on air as Low Bell filled, and its dispossessed climbed the hill to confront you.'
-    : 'You left the order unsigned. Ines burned the vault lights to feed the sump, and 300 families came to reclaim memories that were gone.',
+    : state.flags.spirePatch === 'director'
+      ? 'Ines took the microphone when your ten seconds ran out. She burned the vault lights to feed the sump. Three hundred families carried your words to her door.'
+      : 'You tore off the witness line. On the back, Ines ordered the vault lights burned to feed the sump. Three hundred families came to reclaim memories that were gone.',
   'spire-successor': 'You took Ines’s chair and drowned the depot and ferry fleet to save Low Bell. A year later, another parent brought you the same plea.',
 };
