@@ -22,6 +22,7 @@ for (let i=0; i<40 && game.node.id!==target; i++) {
   while (game.line < game.node.lines.length) game.advance();
   const circuit = {spire:'air',pump:'engine',ferry:'water'}[target.split('-')[0]];
   const choice = game.choices.find(c=>c.to === target) ||
+    (target==='authority' && game.node.id==='archive' && game.choices.find(c=>c.id==='receipt')) ||
     (game.node.id === 'switch' && game.choices.find(c=>c.id === circuit)) || game.choices[0];
   game.choose(choice.id);
 }
@@ -66,6 +67,8 @@ try {
     const desk = page.locator('.authority-ui');
     await page.locator('[data-choice="sign"]').click();
     await page.locator('.authority-ui[data-mode="writing"]').waitFor({state:'attached'});
+    assert.ok(await page.locator('.auth-hint').evaluate(el=>el===document.activeElement),
+      'Space pressed immediately after pickup must reach the pen');
     await page.keyboard.down('Space');
     try {
       await page.waitForFunction(() => Number(document.querySelector('.authority-ui')?.dataset.progress) > 0);
@@ -84,11 +87,24 @@ try {
     }
     await page.locator('[data-write]').click();
     await page.locator('.authority-ui[data-mode="signed"]').waitFor({state:'attached'});
+    assert.match(await page.locator('.auth-hint').textContent(),/Venn first/);
     await capture('live-signed');
     await page.locator('[data-put-back]').click();
     await page.locator('.authority-ui[data-mode="survey"]').waitFor({state:'attached'});
+    await page.keyboard.press('1');
+    await page.locator('.authority-ui[data-mode="writing"]').waitFor({state:'attached'});
+    await capture('live-writing');
+    await page.mouse.move(width*.29,height*.55);
+    await page.mouse.down();
+    await page.mouse.move(width*.72,height*.68,{steps:10});
+    await page.mouse.up();
+    await page.locator('.authority-ui[data-mode="signed"]').waitFor({state:'attached'});
+    await capture('live-drag');
+    await page.keyboard.press('Backspace');
+    await page.locator('[data-choice="sign"]:focus').waitFor();
     await page.locator('[data-choice="refuse"]').click();
     await page.locator('#screen[data-scene="refusal"]').waitFor();
+    console.log('Receipt pause, assisted signing, drag, put-back and refusal passed.');
   }
   if(game.node.interaction === 'harbor' && process.env.MANUAL) {
     await page.locator('[data-sail]').click();

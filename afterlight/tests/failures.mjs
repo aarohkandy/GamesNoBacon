@@ -150,6 +150,36 @@ try {
   console.log('Recovered corrupt save, keyboard investigation, chart resume, WebGL fallback, paused timer and missed-bell outcome all passed.');
   await page.close();
 
+  // Two real tabs resume the same last decision. Completing a different
+  // ending in each must keep both discoveries across a fresh load.
+  const shared = await browser.newContext({reducedMotion:'reduce'});
+  const first = await shared.newPage();
+  const second = await shared.newPage();
+  const origin = 'http://127.0.0.1:'+server.address().port+'/';
+  await first.goto(origin);
+  await first.evaluate(save=>localStorage.setItem('afterlight.game.v1',JSON.stringify(save)),until('pump-pilot'));
+  for (const tab of [first, second]) {
+    tab.on('pageerror',e=>errors.push(e.message));
+    await tab.goto(origin);
+    await tab.locator('[data-do=resume]').click();
+    await tab.locator('#screen[data-scene="pump-pilot"] .answers').waitFor();
+  }
+  for (const [tab, choice] of [[first,'palm'], [second,'mark']]) {
+    await tab.locator('[data-choice="'+choice+'"]').click();
+    const ending = nodes.find(node=>node.id==='pump-'+choice);
+    for (let i=0; i<ending.lines.length; i++) await tab.keyboard.press('Space');
+    await tab.locator('.finale h1').filter({hasText:ending.title}).waitFor();
+  }
+  await first.reload();
+  await first.locator('[data-do=resume]').click();
+  await first.locator('.ending-progress').filter({hasText:'02 / 81'}).waitFor();
+  const both = new Game(nodes, await first.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.game.v1'))));
+  assert.deepEqual(both.discoveries['pump-pilot'].sort(),['mark','palm']);
+  assert.deepEqual(both.endings.sort(),['pump-mark','pump-palm']);
+  assert.equal(both.node.id,'pump-mark');
+  await shared.close();
+  console.log('Two Chrome tabs kept both final decisions and restored the latest ending.');
+
   // A fresh profile may support reads but reject every autosave. Returning to
   // the title must not discard this window's only copy of the current line.
   const fresh = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});

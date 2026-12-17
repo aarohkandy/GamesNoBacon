@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { createGameServer } from '../scripts/server.mjs';
+import { createGameServer, gamePort } from '../scripts/server.mjs';
 
 const projectRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let fixtureRoot;
@@ -63,6 +63,14 @@ after(async () => {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
   if (fixtureRoot) await rm(fixtureRoot, { force: true, recursive: true });
+});
+
+test('uses the launcher port and retains the standalone default', () => {
+  assert.equal(gamePort(),4782);
+  assert.equal(gamePort('4892'),4892);
+  for (const value of ['0','-1','65536','12.5','4892oops','/tmp/server.sock']) {
+    assert.throws(() => gamePort(value), /PORT/);
+  }
 });
 
 test('serves the game root and supports HEAD requests', async () => {

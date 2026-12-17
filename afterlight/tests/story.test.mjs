@@ -43,10 +43,17 @@ async function findArtFile(key) {
 test('each completed ending has an authored final shot in the shipped art directory', async () => {
   const ends = nodes.filter(n => n.ending);
   assert.deepEqual(Object.keys(epilogues).sort(),ends.map(n => n.id).sort());
-  assert.ok(new Set(Object.values(epilogues)).size >= 18);
+  assert.ok(new Set(Object.values(epilogues)).size >= 47);
   for (const node of ends) {
     assert.equal(node.epilogue,epilogues[node.id]);
     assert.ok(await findArtFile(node.epilogue),node.id);
+  }
+});
+
+test('each ending with its own film still uses it for the final shot', async () => {
+  for (const node of nodes.filter(node => node.ending)) {
+    const shot = 'ep-' + node.id;
+    if (await findArtFile(shot)) assert.equal(node.epilogue, shot, node.id);
   }
 });
 

@@ -2,8 +2,8 @@
 // fate of a particular family, the Quince or the people on the lower crew.
 export const spireFrames = {
   'spire-injunction': 'ep-spire-injunction',
-  'spire-dismissed': 'ep-spire-witness',
-  'spire-correction': 'ep-spire-soundings',
+  'spire-dismissed': 'ep-spire-dismissed',
+  'spire-correction': 'ep-spire-correction',
 
   'spire-first-turn': 'ep-spire-shift',
   'spire-window': 'ep-spire-window',
