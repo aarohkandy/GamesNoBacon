@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { metalMap, wheelFinish } from './wheel-finish.js';
 import { icon } from '../ui.js';
 
 const { sin, cos, PI } = Math;
@@ -218,18 +219,7 @@ function foundry(high) {
       relief[idx+1]=Math.max(44,relief[idx+1]-75*scratch);
     }
   }
-  function image(pixels,srgb) {
-    const t=new T.DataTexture(pixels,size,size);
-    if(srgb)t.colorSpace=T.SRGBColorSpace;
-    t.wrapS=t.wrapT=T.RepeatWrapping;
-    t.anisotropy=4;
-    t.minFilter=T.LinearMipmapLinearFilter;
-    t.magFilter=T.LinearFilter;
-    t.generateMipmaps=true;
-    t.needsUpdate=true;
-    return t;
-  }
-  const map=image(color,true), wear=image(relief,false);
+  const map=metalMap(color,size,size,true), wear=metalMap(relief,size,size);
   function cast(name,color,metalness,roughness) {
     return new T.MeshStandardMaterial({
       name,color,map,metalness,roughness,metalnessMap:wear,roughnessMap:wear,bumpMap:wear,
@@ -243,7 +233,6 @@ function foundry(high) {
     bronze:cast('Bell bronze',0xcd9553,.9,.7),
     dark:cast('Blackened iron',0x2b2927,.79,.72),
     copper:cast('Steam pipe',0xb86137,.86,.67),
-    grip:cast('Bakelite',0x3b2419,.25,.58),
     wheels:LINES.map(line=>cast(line.slug+' handwheel',line.color,.58,.69)),
     glass:new T.MeshPhysicalMaterial({
       name:'Gauge glass',color:0xb0c9c7,metalness:.09,roughness:.11,clearcoat:high?.54:0,
@@ -258,6 +247,7 @@ function casting(group, high, build) {
   const bins=new Map();
   const n=high?36:20;
   function add(mat, geo, x=0, y=0, z=0, rotation=[0,0,0]) {
+    if(typeof mat==='function')mat=mat(geo);
     const g=geo.index?geo.toNonIndexed():geo;
     if(g!==geo) geo.dispose();
     g.rotateX(rotation[0]);g.rotateY(rotation[1]);g.rotateZ(rotation[2]);
@@ -408,39 +398,39 @@ function pedestal(m,high) {
 
 function handWheel(m, index, high) {
   const line=LINES[index], paint=m.wheels[index];
+  const twist=[.23,-.16,.035][index], marker=HALF+twist;
+  const finish=wheelFinish(line,paint,high,marker+.54);
   const rotor=new T.Group();
   rotor.name=line.id+' rotor';
   rotor.position.set(0,HEIGHT,FACE);
   casting(rotor,high,({rod,lathe,tube,ring,dome,n})=>{
     // Cast spokes sweep gently back from the hub. Their shape and number
     // distinguish the three branches even without color.
-    ring(paint,0,0,0,GRIP,.034,[0,0,0],high?74:44);
-    ring(paint,0,0,-.014,GRIP-.008,.026,[0,0,0],high?74:44);
+    ring(finish.rim,0,0,0,GRIP,.034,[0,0,0],high?74:44);
+    ring(finish.rim,0,0,-.014,GRIP-.008,.026,[0,0,0],high?74:44);
     const polar=(r,a,z)=>[r*cos(a),r*sin(a),z];
     for(let i=0;i<line.spokes;i++){
       const a=i*TAU/line.spokes+HALF;
-      const twist=[.23,-.16,.035][index];
-      tube(paint,[polar(.055,a,-.012),polar(.13,a+twist*.23,-.02),polar(.237,a+twist*.92,-.024),
+      tube(finish.spoke(i),[polar(.055,a,-.012),polar(.13,a+twist*.23,-.02),polar(.237,a+twist*.92,-.024),
         polar(.316,a+twist,-.012),polar(GRIP,a+twist,0)],index===2?.014:.021,14);
       const [x,y]=polar(.337,a+twist,0);
       dome(paint,x,y,-.006,.026,.027,.023);
       if(index===1)rod(paint,polar(.139,a+twist*.23,-.022),polar(.324,a+twist+.22,-.008),.011);
     }
-    lathe(paint,0,0,0,[[.001,-.049],[.078,-.046],[.094,-.029],[.099,.024],
+    lathe(finish.hub,0,0,0,[[.001,-.049],[.078,-.046],[.094,-.029],[.099,.024],
       [.091,.038],[.072,.041],[.059,.057],[.034,.059],[.001,.059]]);
     ring(m.bronze,0,0,.041,.074,.006);
     rod(m.steel,[0,0,.052],[0,0,.082],.045,.045,6);
     rod(m.dark,[0,0,.082],[0,0,.091],.028,.028,n);
     rod(m.steel,[-.014,-.006,.092],[.014,.006,.092],.002);
     // Brass witness marks and a spinner handle make the rotation readable.
-    const a=HALF+[.23,-.16,.035][index];
     for(const offset of [-.041,0,.041]){
-      const [x,y]=polar(GRIP,a+offset,0);
-      ring(m.bronze,x,y,0,.0345,.0038,[-HALF,0,a+offset],16);
+      const [x,y]=polar(GRIP,marker+offset,0);
+      ring(m.bronze,x,y,0,.0345,.0038,[-HALF,0,marker+offset],16);
     }
-    const [x,y]=polar(GRIP,a+.54,0);
+    const [x,y]=polar(GRIP,marker+.54,0);
     rod(m.bronze,[x,y,-.015],[x,y,.128],.022,.019);
-    lathe(m.grip,x,y,0,[[.009,.044],[.027,.045],[.031,.052],[.032,.069],[.025,.134],
+    lathe(finish.handle,x,y,0,[[.009,.044],[.027,.045],[.031,.052],[.032,.069],[.025,.134],
       [.035,.166],[.032,.179],[.019,.19],[.001,.192]],forward,20);
     ring(m.bronze,x,y,.054,.031,.004,[0,0,0],20);
     dome(m.steel,x,y,.19,.012,.012,.005);

@@ -142,6 +142,51 @@ test('assembled valves meet the floor, align with hall pipes, and expose dial, n
   }
 });
 
+test('polished rims, greasy hub seams and painted spokes share the original rotor draw budget', t => {
+  fixture(t);
+  for(const quality of ['high','low']) {
+    const bank=createValveBank(quality);
+    const finishes=new Set();
+    for(const {wheel} of bank.stations) {
+      assert.equal(wheel.children.length,5);
+      const weld=wheel.children.find(mesh=>mesh.material.name.endsWith('handwheel'));
+      const contact=wheel.children.find(mesh=>mesh.material.name.endsWith('contact'));
+      assert.ok(contact && contact.material.map!==weld.material.map,'the long rim needs its own wear pattern');
+      const {position,uv}=contact.geometry.attributes;
+      let spokes=0;
+      for(let i=0;i<position.count;i++){
+        const radius=Math.hypot(position.getX(i),position.getY(i));
+        if(radius<.13||radius>.29)continue;
+        assert.ok(uv.getY(i)>.6 && uv.getX(i)>.5 && uv.getX(i)<.75);
+        spokes++;
+      }
+      assert.ok(spokes,'spokes need their own portion of the finish');
+      const {map,roughnessMap,metalnessMap,bumpMap}=contact.material;
+      assert.equal(roughnessMap,metalnessMap);
+      assert.equal(roughnessMap,bumpMap);
+      assert.equal(map.colorSpace,T.SRGBColorSpace);
+      assert.equal(map.image.width,quality==='high'?1024:512);
+      const mean=(image,u,v,channel)=>{
+        const {width,height,data}=image;
+        const y=Math.floor(v*height), end=Math.floor(u*width);
+        let sum=0;
+        for(let x=0;x<end;x++)sum+=data[4*(y*width+x)+channel];
+        return sum/end;
+      };
+      const packed=roughnessMap.image;
+      assert.ok(mean(packed,1,.6*.2,1)+25 < mean(packed,1,.6*.7,1),'grips polish the crown');
+      assert.ok(mean(map.image,.5,.6+.4*.625,0) < mean(map.image,.5,.6+.4*.5,0)*.72,'grease collects at the hub ring');
+      finishes.add(map);
+      finishes.add(roughnessMap);
+    }
+    let disposed=0;
+    for(const texture of finishes)texture.addEventListener('dispose',()=>disposed++);
+    bank.dispose();
+    bank.dispose();
+    assert.equal(disposed,finishes.size);
+  }
+});
+
 test('drag, reselect, keyboard, assisted turning, pausing and explicit confirmation work together', t => {
   const {scene,opts,elements,answers,sounds}=fixture(t);
   const world=createManifold(scene,opts);
