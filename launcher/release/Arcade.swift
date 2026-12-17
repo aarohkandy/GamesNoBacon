@@ -81,8 +81,16 @@ private func runtime() -> Process {
     return process
 }
 
+private func libraryStartup(_ message: String) -> (address: URL, started: Bool)? {
+    let fields = message.split(separator: " ")
+    guard fields.count == 2, fields[0] == "READY" || fields[0] == "REUSED",
+          let port = UInt16(fields[1]), port > 1024,
+          let address = URL(string: "http://localhost:\(port)/") else { return nil }
+    return (address, fields[0] == "READY")
+}
+
 private final class Arcade: NSObject, NSApplicationDelegate {
-    private let library = URL(string: "http://localhost:4780/")!
+    private var library: URL?
     private let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Play Arcade")
     private var status: NSStatusItem?
     private var stateItem: NSMenuItem?
@@ -155,23 +163,24 @@ private final class Arcade: NSObject, NSApplicationDelegate {
             let message = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             DispatchQueue.main.async {
                 guard !self.quitting else { return }
-                guard message == "READY" || message == "REUSED" else {
+                guard let startup = libraryStartup(message) else {
                     self.fail(message.hasPrefix("ERROR ") ? String(message.dropFirst(6)) : "The library could not start. See launcher.log in ~/Library/Logs/Play Arcade.")
                     return
                 }
+                self.library = startup.address
                 self.ready = true
-                self.stateItem?.title = message == "READY" ? "Arcade is running" : "Using an existing library"
+                self.stateItem?.title = startup.started ? "Arcade is running" : "Using an existing library"
                 self.openLibrary()
             }
         }
     }
 
     @objc private func openLibrary() {
-        guard ready else { return }
+        guard ready, let library = library else { return }
         let workspace = NSWorkspace.shared
         if let chrome = workspace.urlForApplication(withBundleIdentifier: "com.google.Chrome") {
             workspace.open([library], withApplicationAt: chrome, configuration: .init()) { [weak self] _, error in
-                if error != nil, let self = self { workspace.open(self.library) }
+                if error != nil, self != nil { workspace.open(library) }
             }
         } else { workspace.open(library) }
     }
@@ -212,20 +221,22 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--iconset" {
 } else if CommandLine.arguments.contains("--check-runtime") {
     // Exercise the native controller's exact helper path and pipe without a GUI.
     let process = runtime()
-    process.arguments?.append("--check-runtime")
+    process.arguments?.append(contentsOf: CommandLine.arguments.dropFirst())
     let input = Pipe()
     let output = Pipe()
     process.standardInput = input
     process.standardOutput = output
     try process.run()
     let status = String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
     input.fileHandleForWriting.closeFile()
     process.waitUntilExit()
-    guard process.terminationStatus == 0 && status.hasPrefix("READY") else {
+    guard process.terminationStatus == 0, let startup = libraryStartup(status),
+          startup.started || CommandLine.arguments.count == 4 else {
         print("Native runtime failed: " + status)
         exit(1)
     }
-    print("Native controller started and stopped the contained runtime.")
+    print(status)
 } else {
     let app = NSApplication.shared
     let delegate = Arcade()

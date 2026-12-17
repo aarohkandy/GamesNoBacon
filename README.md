@@ -23,7 +23,7 @@ npm ci --prefix afterlight
 node launcher/server.mjs --open
 ```
 
-On macOS the **Play Games.command** shortcut also opens the launcher once dependencies are installed. The local library uses port 4780. Hosting on a trusted private network is optional. Camera tracking needs browser permission and a local or secure origin.
+On macOS the **Play Games.command** shortcut also opens the launcher once dependencies are installed. The library uses port 4780 and Afterlight uses 4782. If another app occupies either port, that service switches to 4880 or 4882 respectively. Crosswind and Parallax keep ports 4781 and 4783. Hosting on a trusted private network is optional. Camera tracking needs browser permission and a local or secure origin.
 
 ## Snapshot notes
 

@@ -60,6 +60,8 @@ test('positive-duration recordings are required and validated, explicit silences
 test('a preview catalog cannot replace the full author-approved catalog', async t => {
   const { root, put } = await fixture(t);
   const source = join(root, 'source');
+  await put('source/scripts/voices.mjs', 'export function voiceManifest() { return { "' + id + '": {} }; }');
+  await put('source/scripts/transmissions.mjs', 'export function transmissions() { return {}; }');
   await put(index, catalog({ [id]: 1.5 }));
   await put(voice, m4a());
   await put('source/' + index, catalog({}));
@@ -73,6 +75,28 @@ test('a preview catalog cannot replace the full author-approved catalog', async 
   replacement[200] = 1;
   await put('source/' + voice, replacement);
   await assert.rejects(checkVoices(root, source), /Stale Afterlight recording/);
+});
+
+test('a release checks both live story and call IDs even when installed and staged catalogs match', async t => {
+  const { root, put } = await fixture(t);
+  const source = join(root, 'source');
+  const call = '0123456789abcdef';
+  await put('source/scripts/voices.mjs', 'export function voiceManifest() { return { "' + id + '": {} }; }');
+  await put('source/scripts/transmissions.mjs', 'export function transmissions() { return { "' + call + '": {} }; }');
+  const callFile = 'assets/voices/' + call + '.m4a';
+  for (const dir of ['', 'source/']) {
+    await put(dir + voice, m4a());
+    await put(dir + callFile, m4a());
+  }
+  for (const missing of [call, id]) {
+    const entries = { [id]: 1.5, [call]: 2 };
+    delete entries[missing];
+    for (const dir of ['', 'source/']) await put(dir + index, catalog(entries));
+    assert.equal((await checkVoices(root)).length, 1, 'Previews allow a partial bank');
+    await assert.rejects(checkVoices(root, source), new RegExp('Missing.*' + missing));
+  }
+  for (const dir of ['', 'source/']) await put(dir + index, catalog({ [id]: 1.5, [call]: 2 }));
+  assert.deepEqual(await checkVoices(root, source), [voice, callFile]);
 });
 
 test('the staged copy needs every dist file with matching bytes', async t => {
