@@ -8,7 +8,8 @@ import { chromium } from 'playwright';
 import { Game } from '../src/engine.js';
 import { isWorld } from '../src/worlds.js';
 import { nodes } from '../src/story/index.js';
-import { createGameServer } from '../scripts/server.mjs';
+import { createGameServer, gamePort } from '../scripts/server.mjs';
+import { observeAudio, assertSilent } from './silence.mjs';
 
 const root=resolve(import.meta.dirname,'..');
 const target=process.argv[2] || 'wick';
@@ -29,13 +30,14 @@ for (let i=0; i<40 && game.node.id!==target; i++) {
 assert.equal(game.node.id,target,'Unable to reach this scene along the first-choice path');
 while(game.line<game.node.lines.length) game.advance();
 const server=createGameServer(resolve(root,'dist'));
-server.listen(0,'127.0.0.1');
+server.listen(process.env.PORT ? gamePort(process.env.PORT) : 0,'127.0.0.1');
 await once(server,'listening');
 let browser;
 try {
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
   const page=await context.newPage();
+  await observeAudio(page);
   page.setDefaultTimeout(22000);
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
@@ -46,7 +48,7 @@ try {
   page.on('response',r=>{if (r.status()>=400) errors.push(r.url());});
   await page.addInitScript(({save,quality})=>{
     localStorage.setItem('afterlight.game.v1',JSON.stringify(save));
-    localStorage.setItem('afterlight.settings.v1',JSON.stringify({quality,muted:true}));
+    localStorage.setItem('afterlight.settings.v1',JSON.stringify({quality,muted:false,volume:100,voices:true}));
   },{save:{...game.serialize(),edition:2}, quality:process.env.QUALITY || 'high'});
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.locator('[data-do=resume]').click();
@@ -182,15 +184,20 @@ try {
     await page.locator('#screen[data-scene="spire-pledge"]').waitFor();
   }
   if (game.node.interaction === 'manifold') {
-    await page.keyboard.press('3');
+    await page.locator('.mf-option[data-line=draw]').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('2');
+    await page.keyboard.press('ArrowRight');
+    await page.locator('.mf-option[data-line=wheel]:focus').waitFor();
     await capture('live-seawheel',1000);
     await page.keyboard.down('Space');
-    try { await page.locator('.mf-send:enabled').waitFor(); }
+    try { await page.locator('[data-send-pressure]:enabled').waitFor(); }
     finally { await page.keyboard.up('Space'); }
     await capture('live-seawheel-pressure',220);
-    await page.locator('.mf-send').click();
+    await page.keyboard.press('Enter');
     await page.locator('#screen[data-scene="pump-wheel"]').waitFor();
   }
+  await assertSilent(page);
   assert.deepEqual(errors,[]);
 } finally {
   await browser?.close();

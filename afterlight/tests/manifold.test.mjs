@@ -76,6 +76,7 @@ function fixture(t) {
     hasPointerCapture(id){return this.captured===id;}
     releasePointerCapture(){this.captured=-1;}
     focus(){document.activeElement=this;}
+    closest(selector){return selector==='button'?this:null;}
     remove(){this.removed=true;}
     send(type,values={}){this.dispatchEvent(Object.assign(new Event(type),values));}
   }
@@ -161,7 +162,7 @@ test('drag, reselect, keyboard, assisted turning, pausing and explicit confirmat
     assert.ok(parseFloat(target['--mf-w'])>10);
   }
   sendAt('pointerdown',0);sendAt('pointerup',0);tick();
-  const send=elements.get('.mf-send');
+  const send=elements.get('[data-send-pressure]');
   assert.equal(elements.get('.mf-option-draw')['aria-pressed'],'true');
   sendAt('pointerdown',0);
   for(let i=1;i<11;i++)sendAt('pointermove',i*.45);
@@ -197,6 +198,54 @@ test('drag, reselect, keyboard, assisted turning, pausing and explicit confirmat
   assert.equal(opts.container.children[0].removed,true);
 });
 
+test('switching valves by keyboard keeps Enter on the line that was just primed', t => {
+  const {scene,opts,elements,answers}=fixture(t);
+  const world=createManifold(scene,opts);
+  t.after(()=>world.dispose());
+  const vault=elements.get('.mf-option-draw'), spillway=elements.get('.mf-option-garden');
+  function press(key) {
+    const target=document.activeElement;
+    let prevented=false;
+    world.key({key,target,preventDefault(){prevented=true;}});
+    if(key==='Enter'&&!prevented)target.send('click');
+  }
+  vault.focus();
+  press('Enter');
+  press('3');
+  assert.equal(document.activeElement,elements.get('.mf-option-wheel'));
+  press('ArrowLeft');
+  assert.equal(document.activeElement,spillway);
+  assert.equal(spillway['aria-pressed'],'true');
+  press(' ');
+  for(let i=0;i<120;i++)world.update(i/60,1/60);
+  window.send('keyup',{code:'Space'});
+  assert.equal(elements.get('[data-send-pressure]').disabled,false);
+  assert.deepEqual(answers,[]);
+  press('Enter');
+  world.update(2,1/60);
+  assert.deepEqual(answers,['garden']);
+});
+
+test('Space leaves focused buttons available for their own actions', t => {
+  const {scene,opts,elements}=fixture(t);
+  const world=createManifold(scene,opts);
+  t.after(()=>world.dispose());
+  elements.get('.mf-option-draw').send('click');
+  for(const selector of ['.mf-back','.mf-turn','.mf-option-wheel']) {
+    const target=elements.get(selector);
+    target.focus();
+    world.key({key:' ',target,preventDefault(){assert.fail('Space captured on '+selector);}});
+    world.update(0,1/60);
+    assert.equal(elements.get('.mf-meter')['aria-valuenow'],'0.0');
+  }
+  const turn=elements.get('.mf-turn'), send=elements.get('[data-send-pressure]');
+  turn.focus();
+  turn.send('click');
+  for(let i=0;i<120;i++)world.update(i/60,1/60);
+  assert.equal(document.activeElement,send);
+  world.key({key:' ',target:send,preventDefault(){assert.fail('Space captured on Send pressure');}});
+});
+
 test('an animated pressure release pauses safely and sends the final choice only once', t => {
   const {scene,opts,elements,answers}=fixture(t);
   const world=createManifold(scene,{...opts,motion:true});
@@ -208,7 +257,7 @@ test('an animated pressure release pauses safely and sends the final choice only
   const bleed=scene.getObjectByName('Bleed valve condensate');
   assert.equal(bleed.visible,true);
   assert.ok(bleed.geometry.attributes.position.array.every(Number.isFinite));
-  assert.equal(elements.get('.mf-send').disabled,false);
+  assert.equal(elements.get('[data-send-pressure]').disabled,false);
   world.key({key:'Enter',preventDefault(){}});
   tick(8);
   world.setPaused(true);

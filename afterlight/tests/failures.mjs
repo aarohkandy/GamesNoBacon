@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { Game } from '../src/engine.js';
 import { nodes } from '../src/story/index.js';
-import { createGameServer } from '../scripts/server.mjs';
+import { createGameServer, gamePort } from '../scripts/server.mjs';
+import { observeAudio, assertSilent } from './silence.mjs';
 
 function until(id = null) {
   const game = new Game(nodes);
@@ -20,32 +21,26 @@ function until(id = null) {
 }
 
 const server=createGameServer(resolve(import.meta.dirname,'../dist'));
-server.listen(0,'127.0.0.1');
+server.listen(process.env.PORT ? gamePort(process.env.PORT) : 0,'127.0.0.1');
 await once(server,'listening');
 let browser;
 try {
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
   const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
   page.setDefaultTimeout(11000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  await observeAudio(page);
   await page.addInitScript(()=>{
-    const clips = [];
-    window.testVoices = clips;
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function() {
-      if (this.src.includes('/assets/voices/')) clips.push(this);
-      return play.call(this);
-    };
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(kind,...args) {
       return kind === 'webgl2' ? null : get.call(this,kind,...args);
     };
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem('afterlight.game.v1','{broken');
+      localStorage.setItem('afterlight.settings.v1',JSON.stringify({muted:false,volume:97,voices:true,motion:false,quality:'off'}));
       sessionStorage.setItem('seeded','yes');
     }
-    localStorage.setItem('afterlight.settings.v1',JSON.stringify({muted:true,motion:false,quality:'off'}));
   });
   const scene=id=>page.locator('#screen[data-scene="'+id+'"]').waitFor();
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
@@ -58,9 +53,19 @@ try {
   await scene('returns');
   await page.keyboard.press('Space');
   const voiced = await page.locator('[data-do=voices]').count();
+  if (voiced) {
+    await page.keyboard.press('v');
+    await page.keyboard.press('v');
+  }
+  await page.keyboard.press('a');
+  await page.keyboard.press('a');
+  await assertSilent(page);
+  await page.getByRole('button',{name:'Enable sound',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.testContexts.length),1);
   let plays = 0;
   if (voiced) {
     await page.waitForFunction(()=>window.testVoices.at(-1)?.currentTime > .04);
+    assert.equal(await page.evaluate(()=>window.testVoices.at(-1).volume),.97);
     await page.keyboard.press('Escape');
     plays = await page.evaluate(()=>window.testVoices.length);
     const sil = await page.evaluateHandle(()=>window.testVoices.at(-1));
@@ -93,6 +98,23 @@ try {
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.settings.v1')).voices),false);
     await page.locator('[data-do=voices]').click();
     await page.waitForFunction(()=>window.testVoices.at(-1)?.currentTime > .04);
+    await page.keyboard.press('n');
+    await page.locator('.an-section[aria-label="Transcript"]').click();
+    const replay = page.locator('.an-replay').first();
+    await replay.click();
+    assert.equal(await replay.getAttribute('aria-pressed'),'true');
+    await replay.click();
+    assert.equal(await replay.getAttribute('aria-pressed'),'false');
+    await replay.click();
+    // History restoration can reuse the same document and the same audio graph.
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    await page.getByRole('button',{name:'Enable sound',exact:true}).waitFor();
+    assert.ok(await page.evaluate(()=>window.testVoices.every(clip=>clip.paused)));
+    await page.getByRole('button',{name:'Enable sound',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.testContexts.length),1);
     console.log('Decoded local speech, retained the paused take through settings, recovered after a failed line, muted and re-enabled dialogue.');
   }
   await page.keyboard.press('Space');
@@ -103,6 +125,8 @@ try {
   await page.locator('[data-do=chart]').click();
   await page.locator('.ac-play[aria-label="Return to story"]').click();
   await scene('notebook');
+  await assertSilent(page);
+  console.log('Loud legacy settings, keyboard input and reload stayed silent until explicit opt-in.');
 
   async function restore(id) {
     await page.evaluate(save=>localStorage.setItem('afterlight.game.v1',JSON.stringify(save)),until(id));
@@ -126,6 +150,7 @@ try {
   await page.keyboard.press('Escape');
   await page.clock.fastForward(15000);
   await scene('undertow');
+  await assertSilent(page);
   const readSave = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.game.v1')));
   const local = await readSave();
   assert.equal(local.path.at(-1), 'late');
@@ -183,6 +208,7 @@ try {
   // A fresh profile may support reads but reject every autosave. Returning to
   // the title must not discard this window's only copy of the current line.
   const fresh = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  await observeAudio(fresh);
   fresh.setDefaultTimeout(11000);
   fresh.on('pageerror',e=>errors.push(e.message));
   await fresh.addInitScript(()=>{
@@ -196,6 +222,19 @@ try {
   });
   await fresh.goto('http://127.0.0.1:'+server.address().port+'/');
   assert.equal(await fresh.evaluate(()=>localStorage.getItem('afterlight.game.v1')),null);
+  await assertSilent(fresh);
+  await fresh.locator('[data-do=sound]').click();
+  await fresh.getByRole('button',{name:'Mute sound',exact:true}).click();
+  await fresh.reload();
+  await fresh.locator('[data-do=settings]').click();
+  const slider = fresh.getByRole('slider',{name:'Volume'});
+  assert.equal(await slider.inputValue(),'0');
+  await assertSilent(fresh);
+  await slider.press('ArrowRight');
+  assert.equal(await fresh.evaluate(()=>window.testContexts.length),1);
+  await slider.press('Home');
+  await fresh.keyboard.press('Escape');
+  await fresh.getByRole('button',{name:'Enable sound',exact:true}).waitFor();
   await fresh.locator('[data-do=new]').click();
   await fresh.locator('#notice').filter({hasText:'Autosave unavailable'}).waitFor();
   await fresh.locator('#screen .dialogue').click();

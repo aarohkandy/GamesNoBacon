@@ -27,7 +27,10 @@ Use a current desktop browser with WebGL 2. High renders real-time reflections a
 | Field notes and transcript | N |
 | Story chart | C |
 | Full screen | F |
+| Enable sound for this visit | Select the speaker or raise Volume in Settings |
 | Mute or enable recorded dialogue | V during a line |
+
+The game starts silent on every load. The dialogue switch only controls which voices play once sound is enabled.
 
 The autosave follows each line and committed decision in this browser profile. It resumes at the start of an unfinished physical interaction. Use the same hostname and port each time. Clearing site data deletes the local record. A new story keeps discoveries. Confirming a replay replaces the current path from the selected scene while keeping other discovered routes and completed endings on the chart.
 

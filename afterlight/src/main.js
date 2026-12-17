@@ -4,9 +4,7 @@ import { enterWorld, isWorld } from './worlds.js';
 import { nodes, chapters, summaries } from './story/index.js';
 import { Game } from './engine.js';
 import { loadGame, saveGame, clearGame } from './storage.js';
-import { Soundscape } from './audio.js';
-import { DialogueTrack, createReplay } from './dialogue.js';
-import { voiceCatalog } from './voice-catalog.js';
+import { createSoundSession } from './sound-session.js';
 import { Weather } from './weather.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
@@ -19,26 +17,14 @@ const $ = id => document.getElementById(id);
 const app = $('game'), surface = $('surface'), screen = $('screen'), hud = $('hud');
 const overlay = $('overlay'), stage = $('stage'), echo = $('echo');
 const modal = /** @type {HTMLDialogElement} */ ($('confirm'));
-const sound = new Soundscape();
-const voice = new DialogueTrack(voiceCatalog,{
-  onActivity:active => sound.setSpeaking(active),
-  onError(error) {
-    console.warn('Afterlight speech', error);
-    if (prefs.voices && !prefs.muted && prefs.volume) {
-      warn('This line could not be played. The next voice will try again.');
-    }
-  },
-});
+const audio = createSoundSession(warn);
+const {sound,voice} = audio;
 const voiced = voice.available;
-const replayAudio = createReplay(voiceCatalog,{
-  onActivity:active => sound.setSpeaking(active),
-  onError(error) { warn('Could not replay this line. The transcript is still available.',error); },
-});
 const weather = new Weather(/** @type {HTMLCanvasElement} */ ($('weather')));
 const endings = nodes.filter(n => n.chapter === 7);
 const byId = new Map(nodes.map(n => [n.id, n]));
 const SETTINGS_KEY = 'afterlight.settings.v1';
-const defaults = {volume:72, muted:false, voices:true, quality:'high', timers:'normal', text:'normal',
+const defaults = {volume:72, voices:true, quality:'high', timers:'normal', text:'normal',
   motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches, effects:true};
 let prefs = {...defaults};
 let game = new Game(nodes);
@@ -46,7 +32,7 @@ let hasStory = false, invalidSave = false, unsaved = false;
 let panelInvoker = null;
 let baseline = null, lastStored = 'null';
 let view = 'title', panel = '', lastPanel = '', cleanup = null, interaction = null;
-let audioReady = false, hideWarning = 0, eventTimer = 0;
+let hideWarning = 0, eventTimer = 0;
 let frame = 0, epoch = 0, picture = 'title', music = '', reminder = '';
 let clock = null;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
@@ -114,11 +100,7 @@ function save() {
   }
 }
 function applyOptions(store = false) {
-  const volume = prefs.muted ? 0 : prefs.volume / 100;
-  sound.setVolume(volume);
-  voice.setVolume(volume);
-  replayAudio.setVolume(volume);
-  if (!prefs.voices) voice.stop();
+  audio.setVoices(prefs.voices);
   weather.setQuality(prefs.motion ? prefs.quality : 'off');
   app.classList.toggle('still', !prefs.motion);
   app.dataset.text = prefs.text;
@@ -127,10 +109,15 @@ function applyOptions(store = false) {
     catch (error) { warn('Changes will only apply in this window.', error); }
   }
 }
-async function unlock() {
-  if (audioReady) return;
-  audioReady = await sound.start();
-  if (!audioReady && !document.hidden) warn('Sound is unavailable. Check this browser’s audio permissions.');
+function setSound(value) {
+  const enabling = value > 0 && !audio.volume;
+  audio.setVolume(value);
+  if (value && prefs.volume !== value) {
+    prefs.volume = value;
+    applyOptions(true);
+  }
+  if (enabling) readLine();
+  header();
 }
 function changeScene(art, mood, instant = false) {
   if (music !== mood) { music = mood; sound.scene(mood); }
@@ -141,6 +128,8 @@ function changeScene(art, mood, instant = false) {
   shot.className = 'shot';
   shot.alt = '';
   shot.dataset.art = art;
+  // Keep Sil at the helm in frame when narrow screens crop the two-shot.
+  if (art === 'crossing') shot.style.objectPosition = '31% center';
   shot.onload = () => {
     if (token !== epoch) return;
     const old = stage.querySelector('.shown');
@@ -202,9 +191,10 @@ function respond(choice) {
 }
 function header() {
   const {node} = game;
+  const speaker = tool('sound',audio.volume ? 'sound' : 'mute',audio.volume ? 'Mute sound' : 'Enable sound');
   if (view === 'title') {
     hud.innerHTML = `<div class="tools">
-      ${tool('sound',prefs.muted || !prefs.volume ? 'mute' : 'sound',prefs.muted || !prefs.volume ? 'Enable sound' : 'Mute sound')}
+      ${speaker}
       ${document.fullscreenEnabled ? tool('full',document.fullscreenElement ? 'exit' : 'full',document.fullscreenElement ? 'Exit full screen' : 'Full screen') : ''}
     </div>`;
     return;
@@ -217,6 +207,7 @@ function header() {
     </div></div>
     <div class="tools">
     ${!condensed && view === 'line' ? tool('auto',auto ? 'pause' : 'play',auto ? 'Stop automatic dialogue (A)' : 'Play dialogue automatically (A)') : ''}
+    ${speaker}
     ${voiced && view === 'line' ? tool('voices',prefs.voices ? 'voice' : 'silent',prefs.voices ? 'Mute dialogue (V)' : 'Enable dialogue (V)') : ''}
     ${tool('notes','notes','Field notes (N)')}
     ${tool('chart','map','Story chart (C)')}
@@ -287,10 +278,10 @@ function advance() {
 function textFor(line) { return dynamic(line[1],game.state); }
 function artFor(line) { return dynamic(line?.[2] || game.node.art,game.state); }
 function readLine() {
-  if (!voiced || !prefs.voices || view !== 'line') return;
+  if (view !== 'line') return;
   const line = game.node.lines[game.line];
   voice.setPaused(suspended());
-  voice.start(line[0],textFor(line));
+  audio.speak(line[0],textFor(line));
 }
 function scheduleAuto() {
   clearTimeout(nextLine);
@@ -407,7 +398,7 @@ function render(cut = false,firstEnding = false) {
     echo.classList.remove('visible');
     interaction = enterWorld(screen,{...opts,kind:view, state:game.state,
       onVoice(speaker, words) {
-        if (renderCount === token && voiced && prefs.voices) voice.start(speaker, words);
+        if (renderCount === token) audio.speak(speaker, words);
       },
       quality:prefs.quality === 'high' ? 'high' : 'low',motion:prefs.motion,
       fallback(error) {
@@ -460,7 +451,7 @@ function startClock(seconds) {
 function syncPause() {
   const paused = suspended();
   scheduleEnding();
-  if (document.hidden) replayAudio.stop();
+  if (document.hidden) audio.stopReplay();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
   weather.setPaused(paused || isWorld(view));
@@ -531,7 +522,7 @@ function segment(id, label, labels, note = '') {
 function options() {
   panelTemplate('Settings', `<div class="preferences">
     <label class="preference volume"><span>Volume</span>
-    <div><input aria-label="Volume" type="range" min="0" max="100" value="${prefs.muted ? 0 : prefs.volume}"><output>${prefs.muted ? 0 : prefs.volume}%</output></div></label>
+    <div><input aria-label="Volume" type="range" min="0" max="100" value="${audio.volume}"><output>${audio.volume}%</output></div></label>
     ${voiced ? segment('voices','Spoken dialogue',{true:'On',false:'Off'},'Synthetic voices · Subtitles always on · V') : ''}
     ${segment('quality','Graphics',{high:'High',low:'Low',off:'Minimal'},'Weather, reflections and 3D detail. Applies on scene entry.')}
     ${segment('motion','Motion',{true:'Full',false:'Reduced'},'Reduced motion stops the weather')}
@@ -576,8 +567,7 @@ function openPanel(name, initialSection = 0, returning = false) {
     return;
   }
   if (name === 'notes') {
-    const replay = voiced && prefs.voices && !prefs.muted && prefs.volume ? replayAudio : null;
-    cleanup = mountNotes(overlay,{...common,game,replay,initialSection});
+    cleanup = mountNotes(overlay,{...common,game,replay:audio.replay,initialSection});
     return;
   }
   if (name === 'settings') options();
@@ -610,7 +600,7 @@ function toggleAuto() {
   }
 }
 function command(id) {
-  if (id !== 'advance') sound.cue(id === 'back' ? 'close' : 'select');
+  if (id !== 'advance' && id !== 'sound') sound.cue(id === 'back' ? 'close' : 'select');
   switch (id) {
     case 'advance': advance(); break;
     case 'reveal': revealEnding(); break;
@@ -634,10 +624,7 @@ function command(id) {
       header();
       break;
     case 'sound':
-      if (!prefs.volume) { prefs.volume = 65; prefs.muted = false; }
-      else prefs.muted = !prefs.muted;
-      applyOptions(true);
-      header();
+      setSound(audio.volume ? 0 : prefs.volume || defaults.volume);
       break;
     case 'notes': case 'chart': case 'credits': case 'settings': case 'pause': openPanel(id); break;
   }
@@ -651,8 +638,6 @@ function navigateButtons(event) {
   event.preventDefault();
   sound.cue('hover');
 }
-document.addEventListener('pointerdown',unlock,{once:true});
-document.addEventListener('keydown', unlock, {once:true});
 document.addEventListener('click', event => {
   const target = /** @type {HTMLElement} */ (event.target);
   const b = target.closest('button');
@@ -677,11 +662,8 @@ overlay.addEventListener('input',e => {
   if (panel !== 'settings') return;
   const input = /** @type {HTMLInputElement} */ (e.target);
   if (input.type !== 'range') return;
-  prefs.volume = Number(input.value);
-  prefs.muted = false;
-  overlay.querySelector('output').textContent = prefs.volume + '%';
-  applyOptions(true);
-  header();
+  setSound(Number(input.value));
+  overlay.querySelector('output').textContent = audio.volume + '%';
 });
 document.addEventListener('pointerover', event => {
   const target = /** @type {HTMLElement} */ (event.target);
@@ -735,6 +717,14 @@ window.addEventListener('keydown',event => {
     else if (view === 'title') { event.preventDefault(); command(hasStory ? 'resume' : 'new'); }
     else if (view === 'end') { event.preventDefault(); command('chart'); }
   }
+});
+// A back/forward cache restore reuses this document, including its audio graph.
+window.addEventListener('pagehide', () => {
+  if (!audio.volume) return;
+  audio.setVolume(0);
+  header();
+  if (panel === 'settings') options();
+  if (panel === 'notes') closePanel(false);
 });
 document.addEventListener('visibilitychange',syncPause);
 document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings') options(); });

@@ -3,10 +3,43 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { setImmediate as flush, setTimeout as delay } from 'node:timers/promises';
 import { Soundscape } from '../src/audio.js';
+import { DialogueTrack } from '../src/dialogue.js';
+import { createSoundSession } from '../src/sound-session.js';
 
 const moods = ['title', 'rain', 'warm', 'machine', 'tension', 'storm', 'hush', 'dawn', 'grief'];
 const effects = ['horn', 'door', 'radio', 'phone', 'lantern', 'splash', 'bell', 'rotate', 'buoy', 'thunder', 'brass'];
 const voyage = ['diesel', 'wind', 'wake'];
+
+test('spoken lines, calls and music wait for an explicit volume in each game window', async t => {
+  const start = t.mock.method(Soundscape.prototype,'start',async () => true);
+  const speak = t.mock.method(DialogueTrack.prototype,'start',() => {});
+  const session = createSoundSession(assert.fail);
+  session.setVoices(false);
+  session.setVoices(true);
+  session.sound.scene('rain');
+  session.sound.cue('select');
+  session.sound.voyage(.3);
+  session.speak('Sil','Here.');
+  assert.equal(session.replay,null);
+  assert.equal(start.mock.callCount(),0);
+  assert.equal(speak.mock.callCount(),0);
+  await session.setVolume(33);
+  await session.setVolume(41);
+  session.speak('Sil','There.');
+  assert.equal(start.mock.callCount(),1);
+  assert.equal(speak.mock.callCount(),1);
+  session.setVoices(false);
+  session.speak('Sil','Quiet.');
+  await session.setVolume(0);
+  session.setVoices(true);
+  session.speak('Sil','Quiet.');
+  assert.equal(session.replay,null);
+  assert.equal(speak.mock.callCount(),1);
+  const next = createSoundSession(assert.fail);
+  next.speak('Sil','Quiet.');
+  assert.equal(next.volume,0);
+  assert.equal(speak.mock.callCount(),1);
+});
 
 test('the local score, ambience and foley collections contain complete AAC files', async () => {
   for (const [directory, names] of Object.entries({ score: moods, field: ['rain', 'tide', 'pump'], foley: effects, voyage })) {
@@ -19,7 +52,7 @@ test('the local score, ambience and foley collections contain complete AAC files
   }
 });
 
-test('audio stays inert before a gesture, and gracefully handles missing Web Audio', async () => {
+test('audio stays inert before opt-in, and gracefully handles missing Web Audio', async () => {
   const sound = new Soundscape();
   sound.scene('hush');
   sound.setPaused(true);
@@ -148,6 +181,8 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   assert.ok(cancelRelease.some(event => event.kind === 'cancel' && event.time === 4.02), 'new speech should cancel a scheduled release');
   assert.ok(cancelRelease.some(event => event.kind === 'linear' && event.value === .36 && Math.abs(event.time - 4.065) < 1e-9));
   sound.setVolume(0);
+  assert.equal(ctx.master.gain.value, 0);
+  assert.equal(ctx.master.gain.events.at(-1).time, ctx.currentTime, 'mute must finish before a page can freeze');
   assert.equal(ctx.bed.gain.value, .36, 'muting should preserve the ducked program bed');
   sound.setVolume(.32);
   sound.setPaused(true);

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { icon } from '../ui.js';
 
 const { sin, cos, PI } = Math;
 const { lerp, clamp } = T.MathUtils;
@@ -622,7 +623,7 @@ function overlay() {
       </div>
       <p class="mf-guide" role="status"></p>
       <button class="mf-turn" type="button">Turn valve for me</button>
-      <button class="mf-send" type="button" hidden disabled>Send pressure <span aria-hidden="true">→</span></button>
+      <button class="action" data-send-pressure type="button" hidden disabled>Send pressure ${icon('arrow')}</button>
     </div>
     <nav class="mf-options" aria-label="Select a pressure line">
       ${LINES.map((line,i)=>`<button type="button" class="mf-option" data-line="${line.id}"
@@ -640,7 +641,7 @@ export function createManifold(scene, {renderer,camera,quality,motion,container,
   container.append(root);
   const part=name=>/** @type {HTMLElement} */ (root.querySelector('.mf-'+name));
   const focus=part('focus'),overview=part('overview'),turn=part('turn');
-  const send=/** @type {HTMLButtonElement} */ (part('send'));
+  const send=/** @type {HTMLButtonElement} */ (root.querySelector('[data-send-pressure]'));
   const buttons=[.../** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll('.mf-option'))];
   const meter=part('meter'), reading=part('reading'), guide=part('guide');
   const events=new AbortController();
@@ -708,7 +709,10 @@ export function createManifold(scene, {renderer,camera,quality,motion,container,
   }
 
   function examine(index) {
-    if(paused||disposed||outcome||interlock.selected===index)return;
+    if(paused||disposed||outcome)return;
+    // Enter must not click the previous line and vent the newly primed valve.
+    if(index>=0)buttons[index].focus({preventScroll:true});
+    if(interlock.selected===index)return;
     releaseGrip();
     sound.cue(index<0?'close':interlock.stroke>0?'brass':'open');
     interlock.select(index);
@@ -827,19 +831,20 @@ export function createManifold(scene, {renderer,camera,quality,motion,container,
   function key(event) {
     if(paused||disposed||outcome||event.altKey||event.ctrlKey||event.metaKey)return;
     const index=interlock.selected;
+    const button=event.target?.closest?.('button');
     if(/^[123]$/.test(event.key))examine(Number(event.key)-1);
     else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
       const step=event.key==='ArrowLeft'?-1:1;
       if(!event.repeat)examine(index<0?(step<0?2:0):(index+step+3)%3);
     }else if(event.key==='Home')examine(-1);
     else if(index>=0&&(event.key===' '||event.code==='Space')){
+      if(button&&button!==buttons[index])return;
       if(!interlock.ready){
         interlock.assisted=false;
         interlock.holding=true;
         refresh();
       }
     }else if(event.key==='Enter'&&interlock.ready){
-      const button=event.target?.closest?.('button');
       if(button&&button!==send&&button!==buttons[index])return;
       confirm();
     }
