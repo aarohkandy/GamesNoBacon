@@ -5,11 +5,10 @@ import { movePlayer, eyeHeight, traceShot, visible } from './physics.js'
 import {
   POWER_HOLD, powerSites, freshPower, tickPower, canActivatePower, activatePower, jumpBoost, inPowerField
 } from './power.js'
+import { RULES } from './rules.js'
 
-export const RULES = Object.freeze({
-  buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 4,
-  signal: 35, wins: 5, startMoney: 3200, maxMoney: 12000, teamSize: 5
-})
+export { RULES }
+
 const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay', 'Sora', 'Reef']
 const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 const capped = amount => Math.min(RULES.maxMoney, amount)

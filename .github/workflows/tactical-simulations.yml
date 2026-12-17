@@ -34,6 +34,7 @@ jobs:
           npm run build --prefix launcher/bot-trials
           node launcher/compute/maps.mjs --tactical --dry-run
           node launcher/bot-trials/smoke.mjs
+          node launcher/bot-trials/objectives.mjs
       - name: Play a mirrored pair per bot level in every arena
         working-directory: launcher/bot-trials
         run: |

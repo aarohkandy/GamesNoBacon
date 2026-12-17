@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { nav, sites } from '../shared/arena.js'
 import { createGame, joinGame, leaveGame, step } from '../shared/game.js'
 import { botInput } from '../shared/bots.js'
-import { movePlayer, visible } from '../shared/physics.js'
+import { eyeHeight, movePlayer, visible } from '../shared/physics.js'
 
 const dt = 1 / 30
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -27,17 +27,18 @@ function retake(map, index, human = false) {
 
 for (const map of ['cape', 'ridge', 'storm']) {
   for (const index of [0, 1]) {
-    test(map + ' ' + 'AB'[index] + ' covers a late unlink without piling onto the operator', () => {
+    test(map + ' ' + 'AB'[index] + ' guards take separate posts during a late unlink', () => {
       for (const human of [false, true]) {
         const { game, site, operator, cover, inputs } = retake(map, index, human)
         for (let i = 0; i < 105; i++) step(game, inputs, dt)
         assert.ok(operator.interact > .85)
         assert.ok(cover.every(p => !p.interact), 'only one player should be working')
         for (const p of cover) {
+          assert.ok(cover.every(q => q === p || distance(p, q) > 2), 'guards need separate angles')
           const d = distance(p, site)
           assert.ok(d > 2.5 && d < 11, p.name + ' is ' + d.toFixed(2) + ' m from the signal')
         }
-        assert.ok(cover.filter(p => visible(p.x, p.z, site.x, site.z, 1.55, .44)).length >= 3)
+        assert.ok(cover.filter(p => visible(p.x, p.z, site.x, site.z, eyeHeight(p), .44)).length >= 3)
         for (let i = 0; i < 15; i++) step(game, inputs, dt)
         assert.equal(game.reason, 'Signal unlinked')
         assert.equal(game.events.find(e => e.type === 'unlink').id, operator.id)
@@ -77,7 +78,7 @@ test('two surviving Tide guards cover both sites after losing their opposite num
       for (const site of sites) {
         assert.ok(guards.some(p => distance(p, site) < 11 &&
           Math.cos(p.yaw - Math.atan2(p.x - site.x, p.z - site.z)) > .45 &&
-          visible(p.x, p.z, site.x, site.z, p.crouch ? 1.02 : 1.55, 1.55)),
+          visible(p.x, p.z, site.x, site.z, eyeHeight(p), 1.55)),
         map + ' ' + site.id + ' left uncovered by slots ' + slots)
       }
     }

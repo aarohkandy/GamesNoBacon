@@ -86,13 +86,15 @@ export function visible(x1, z1, x2, z2, y1 = 1.55, y2 = 1.55) {
   return true
 }
 
-export function clearPath(x1, z1, x2, z2, radius = 0.38) {
+// Raised stand-ins can walk off the object supporting their feet. Test
+// headroom at the same height and leave the actual drop to movePlayer.
+export function clearPath(x1, z1, x2, z2, radius = 0.38, floor = 0) {
   if (Math.min(x1, x2) < bounds.minX + radius || Math.max(x1, x2) > bounds.maxX - radius ||
       Math.min(z1, z2) < bounds.minZ + radius || Math.max(z1, z2) > bounds.maxZ - radius) return false
   const dx = x2 - x1, dz = z2 - z1
   const lengthSq = dx * dx + dz * dz
   for (const b of candidates(x1, z1, x2, z2, radius)) {
-    const t = entry(b, x1, 0, z1, dx, 0, dz, 1, radius)
+    const t = entry(b, x1, floor > 0 ? floor + EPS : 0, z1, dx, 0, dz, 1, radius)
     if (t > 1) continue
     if (radius === 0) return false
 
