@@ -1,8 +1,71 @@
 import { expect, it } from 'vitest'
-import { Mesh, Vector3 } from 'three'
+import { Mesh, PerspectiveCamera, Vector3 } from 'three'
 import { makePerson } from '../src/actorPeople'
+import type { Soundscape } from '../src/audio'
+import { Encounters } from '../src/encounters'
+import { World } from '../src/world'
 
 const roles = ['pilot', 'worker', 'archivist', 'commuter'] as const
+it('seats the pilot jaw in the continuous skin without a second draw', () => {
+  const { root } = makePerson('pilot', 0)
+  const { skinWeight, skinIndex, normal } = root.geometry.attributes
+  const jaw = root.skeleton.bones.findIndex(b => b.name === 'Jaw')
+  expect(jaw).toBeGreaterThan(0)
+  const n = new Vector3()
+  let blended = 0
+  for (let i = 0; i < skinWeight.count; i++) {
+    if (skinIndex.getY(i) !== jaw) continue
+    expect(skinWeight.getX(i) + skinWeight.getY(i)).toBeCloseTo(1)
+    expect(n.fromBufferAttribute(normal, i).length()).toBeCloseTo(1)
+    if (skinWeight.getY(i) > 0 && skinWeight.getX(i) > 0) blended++
+  }
+  expect(blended).toBeGreaterThan(15)
+  expect(root.geometry.groups).toHaveLength(0)
+})
+
+it('holds a still portrait when the local clock is stopped and pauses between phrases', () => {
+  const { root, update } = makePerson('pilot',0)
+  const jaw = root.getObjectByName('Jaw')!, brow = root.getObjectByName('Brows')!
+  const line = 'Home. My mother is aboard.'
+  const rest = brow.position.y
+  update(0,.4,line,0)
+  const neutral = root.skeleton.bones.map(b => [...b.quaternion.toArray(), ...b.position.toArray()])
+  update(85,.4,line,0)
+  expect(root.skeleton.bones.map(b => [...b.quaternion.toArray(), ...b.position.toArray()])).toEqual(neutral)
+  let opening = 0, lift = 0
+  for (let frame = 0; frame < 72; frame++) {
+    const t = frame / 24
+    update(85,.4,line,t)
+    opening = Math.max(opening,jaw.rotation.x)
+    lift = Math.max(lift,brow.position.y - rest)
+    if (t > .58 && t < .9) expect(jaw.rotation.x).toBe(0)
+  }
+  expect(opening).toBeGreaterThan(.06)
+  expect(lift).toBeGreaterThan(.002)
+  update(85,.4,line,15)
+  expect(jaw.rotation.x).toBe(0)
+  update(85,0)
+  expect(brow.position.y).toBe(rest)
+})
+
+it('advances the speaker alone while the port is paused', () => {
+  const world = new World(), camera = new PerspectiveCamera()
+  const cast = new Encounters(world, {} as Soundscape, () => {})
+  const player = { x: 0, y: 0, z: 8 }
+  camera.position.set(0,1.65,8)
+  const pilot = cast.conversationSubject(player)!
+  const passer = world.scene.children.find(child => child.name === 'Meridian / commuter')!
+  const jaw = pilot.getObjectByName('Jaw')!
+  cast.tick(9,0,player,camera,false,pilot,0)
+  const frozen = passer.position.clone()
+  expect(jaw.rotation.x).toBe(0)
+  cast.tick(9,0,player,camera,false,pilot,.35)
+  expect(jaw.rotation.x).toBeGreaterThan(.05)
+  expect(passer.position).toEqual(frozen)
+  cast.tick(9,0,player,camera,false)
+  expect(jaw.rotation.x).toBe(0)
+})
+
 it('keeps adult scale, a single textured skin and a sub-4,000 triangle silhouette for every wardrobe', () => {
   const outfits = new Set()
   for (const role of roles) {

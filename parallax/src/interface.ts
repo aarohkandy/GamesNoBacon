@@ -144,7 +144,7 @@ function panel(kind: NonNullable<Panel>, mode: Mode, s: UIState) {
       <button data-do="camera-guide" aria-pressed="${mode === 'camera'}">${icon('camera')}Camera</button>
       <button data-do="keyboard-guide" aria-pressed="${mode === 'keyboard'}">${icon('keyboard')}Keyboard</button>
     </div>${mode === 'camera' ? torsoRow : ''}${bindings(mode, s.torso)}
-    <p class="px-note">${mode === 'camera' ? (s.torso ? 'Sit or stand naturally with your shoulders in view. After calibration, you can navigate with your arms at rest.' : 'Face the camera with relaxed arms and your head and shoulders in view. Hold still for one second. Movement stops if tracking is lost.') : 'Click the game to capture the mouse. You can also play entirely with the keyboard.'}</p>` :
+    <p class="px-note">${mode === 'camera' ? (s.torso ? 'Sit or stand naturally with your shoulders in view. After calibration, you can navigate with your arms at rest.' : 'Face the camera with relaxed arms and your head and shoulders in view. Hold still for one second. Movement stops if tracking is lost.') : 'Click to tag. Drag to look around, or use the arrow keys.'}</p>` :
     `<div class="px-option"><div><h3>Graphics</h3><p>Lower the detail level for smoother motion.</p></div>
       <div class="px-toggle">${(['low', 'medium', 'high'] as const).map(level => `<button data-do="${level}" id="px-${level}">${level}</button>`).join('')}</div>
     </div>
@@ -202,7 +202,7 @@ function play(mode: Mode, torso: boolean) {
     <div class="px-cues">
       <div id="px-toast" role="status"></div>
       <div id="px-prompt"><kbd>${cam ? 'Left hand to right shoulder' : 'E'}</kbd><span id="px-prompt-label"></span></div>
-      <span id="px-mouse">Click to look around, or use the arrow keys</span>
+      <span id="px-mouse">Drag to look around, or use the arrow keys</span>
     </div>
     <div class="px-keybar"><span class="px-journal-key"><kbd>J</kbd> Journal</span><span><kbd>M</kbd> Chart</span><span><kbd>Esc</kbd> Pause</span></div>
     <div class="px-tips" id="px-tips">${cam && torso ?

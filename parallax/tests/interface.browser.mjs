@@ -31,7 +31,7 @@ async function loadInterface(page) {
       get: (_, name) => (...args) => events.push([name, ...args]),
     }))
     const base = {
-      screen: 'title', mode: 'keyboard', muted: false, mirror: true,
+      screen: 'title', mode: 'keyboard', muted: true, mirror: true,
       hasSave: false, torso: false, saveError: '', challenge: '',
       graphics: 'medium', error: 'Camera access was denied.', tracking: null,
       district: 'Port Meridian', chapter: 'Signal lost', objective: 'Meet the pilot on the promenade',
@@ -77,6 +77,7 @@ export async function checkInterface(page) {
   await click('torso')
   assert.deepEqual(await actions(), [['toggleTorso']])
   await click('low')
+  assert.equal(await page.locator('#px-sound').getAttribute('aria-pressed'), 'false')
   await click('sound')
   await click('mirror')
   await click('back')
@@ -182,7 +183,7 @@ export async function checkInterface(page) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const browser = await chromium.launch({ channel: process.env.PARALLAX_BROWSER_CHANNEL || 'chrome' })
+  const browser = await chromium.launch({ headless: true, args: ['--mute-audio'], channel: process.env.PARALLAX_BROWSER_CHANNEL || 'chrome' })
   try {
     await checkInterface(await browser.newPage())
     console.log('Interface passed: 11 screens, save confirmation, camera and torso controls, HUD, choices, responsive fit.')

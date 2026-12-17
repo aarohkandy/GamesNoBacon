@@ -8,7 +8,7 @@ const source = ts.transpileModule(await readFile(new URL('../src/audio.ts', impo
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
 }).outputText
 
-const browser = await chromium.launch({ channel: process.env.PARALLAX_BROWSER_CHANNEL || 'chrome' })
+const browser = await chromium.launch({ headless: true, args: ['--mute-audio'], channel: process.env.PARALLAX_BROWSER_CHANNEL || 'chrome' })
 try {
   const page = await browser.newPage()
   const errors = []
@@ -32,11 +32,12 @@ try {
     live.update(0.1, p, 4, 0, false)
     live.play('ui')
     live.note(69)
-    const beforeUnlock = realContexts.length
+    live.unlock()
     live.setMuted(true)
     live.unlock()
-    live.unlock()
+    const beforeUnlock = realContexts.length
     live.setMuted(false)
+    live.unlock()
     live.play('ui')
     await realContexts[0].resume()
     const started = realContexts[0].state
@@ -63,8 +64,9 @@ try {
     ctx.resume = ctx.close = () => Promise.resolve()
     window.AudioContext = function () { return ctx }
     const audio = new Soundscape()
-    audio.setMuted(true)
+    audio.setMuted(false)
     audio.unlock()
+    audio.setMuted(true)
     const cues = ['tag', 'hit', 'clear', 'talk', 'advance', 'secret', 'jump', 'land', 'hurt', 'ui']
     const stops = Array.from({ length: 110 }, (_, i) => ctx.suspend(0.1 * (i + 1)))
     const rendering = ctx.startRendering()

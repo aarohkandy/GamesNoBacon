@@ -18,14 +18,14 @@ const phrases = [
   { chord: [33, 52, 57, 64], melody: [0, 62, 0, 61, 0, 0] },
 ]
 
-/** No audio resources or permissions are requested until a user gesture. */
+/** Only the Sound control can opt this page into audio. */
 export class Soundscape {
   private mixer?: HarborMix
-  private muted = false
+  private muted = true
   private unavailable = false
 
   unlock(): void {
-    if (this.unavailable) return
+    if (this.muted || this.unavailable) return
     if (!this.mixer) {
       try {
         this.mixer = new HarborMix(new AudioContext({ latencyHint: 'interactive' }))
