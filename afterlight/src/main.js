@@ -621,7 +621,7 @@ function toggleAuto() {
   header();
   scheduleAuto();
   const next = screen.querySelector('.next');
-  if (next) {
+  if (next instanceof HTMLElement) {
     if (auto) { reminder = next.dataset.original || next.innerHTML; next.innerHTML = 'Auto ' + icon('play'); }
     else if (reminder) next.innerHTML = reminder;
     else next.innerHTML = 'Continue ' + icon('chevron');
