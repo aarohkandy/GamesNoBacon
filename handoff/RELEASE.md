@@ -82,26 +82,38 @@ The packagers read existing builds. They check the staged app on temporary ports
 
 ## Check the packaged games
 
-Extract the new app ZIP into a separate directory. In terminal one, set `app` to the extracted app and start its bundled server on loopback ports 4970 through 4973. The helper defaults to the app in the clone root when `QA_PORTABLE_APP` is omitted.
+Extract the new app ZIP into a separate directory. In terminal one, print the extracted app path and start its bundled server on loopback ports 4970 through 4973. The helper defaults to the app in the clone root when `QA_PORTABLE_APP` is omitted.
 
 ```sh
 unpacked=$(mktemp -d) &&
 ditto -x -k "Play Arcade Mac.zip" "$unpacked" &&
 app="$unpacked/Play Arcade.app" &&
+printf 'app="%s"\n' "$app" &&
 QA_PORTABLE_APP="$app" \
   "$app/Contents/Helpers/node" launcher/qa/support/start-portable.mjs
 ```
 
-In terminal two, check the printed library URL and its game ports before and after the run. If those ports are busy, set `QA_LAUNCHER_PORT` and `QA_FIRST_GAME_PORT` in terminal one to a free library port and the first of three free consecutive game ports. Match `base` to the new library port.
+In terminal two, paste the printed `app="..."` assignment first. Match `base` to the printed library URL. If those ports are busy, set `QA_LAUNCHER_PORT` and `QA_FIRST_GAME_PORT` in terminal one to a free library port and the first of three free consecutive game ports.
 
 ```sh
 base=http://127.0.0.1:4970
+evidence=$(mktemp -d) &&
 curl -fsS "$base/api/status" &&
+python3 launcher/one-browser.py "$app/Contents/MacOS/PlayArcade" \
+  --check-webkit "$base/" "$evidence" &&
+printf '%s\n' "$evidence/webkit-library.png" &&
 python3 launcher/one-browser.py env QA_BASE_URL="$base" QA_SKIP_LAN=1 npm --prefix launcher/qa test
 curl -fsS "$base/api/status"
 ```
 
-Stop the portable server with Control-C. For a manual menu-bar check, quit any source launcher first so the app starts its own library. Open the extracted app, confirm each game starts and verify that quitting releases its listeners. The portable test logs go to `launcher/qa/artifacts/portable-logs/`. Native app logs go to `~/Library/Logs/Play Arcade/`.
+The native check runs WebKit off-screen with temporary storage, suspended media and camera access denied. Inspect the PNG for three complete game covers and readable actions. WebGL 2 and pointer-lock results describe API availability. The separate browser test exercises game routes in headless Chrome. Stop the portable server with Control-C. Logs are in `launcher/qa/artifacts/portable-logs/` and `~/Library/Logs/Play Arcade/`.
+
+### Manual Mac window check
+
+1. Quit any source launcher and open the extracted **Play Arcade.app**. Confirm the library opens in one Mac window and starts silent.
+2. Launch each game and Parallax Free roam. Check that gameplay starts silent, try movement and aiming, and use **Command-L** to return. Check full screen with **Control-Command-F** and zoom with **Command-Plus**, **Command-Minus** and **Command-0**.
+3. Close the window and use **Show Play Arcade** in the menu bar to reopen it. Hosted matches stay available while the app runs.
+4. Quit with **Command-Q** and verify that owned listeners close. Reopen and check story or exploration progress. The app saves locally per game address, including its port. **Open Library in Browser** uses separate browser storage.
 
 ## Two Macs on a trusted private LAN
 

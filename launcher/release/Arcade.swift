@@ -68,7 +68,7 @@ private func writeIcons(to folder: URL) throws {
     }
 }
 
-private func runtime() -> Process {
+func runtime() -> Process {
     let contents = Bundle.main.bundleURL.appendingPathComponent("Contents")
     let server = contents.appendingPathComponent("Resources/Suite/launcher/arcade.mjs")
     let process = Process()
@@ -81,7 +81,7 @@ private func runtime() -> Process {
     return process
 }
 
-private func libraryStartup(_ message: String) -> (address: URL, started: Bool)? {
+func libraryStartup(_ message: String) -> (address: URL, started: Bool)? {
     let fields = message.split(separator: " ")
     guard fields.count == 2, fields[0] == "READY" || fields[0] == "REUSED",
           let port = UInt16(fields[1]), port > 1024,
@@ -89,7 +89,9 @@ private func libraryStartup(_ message: String) -> (address: URL, started: Bool)?
     return (address, fields[0] == "READY")
 }
 
+@MainActor
 private final class Arcade: NSObject, NSApplicationDelegate {
+    private var gameWindow: ArcadeWindow?
     private var library: URL?
     private let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Play Arcade")
     private var status: NSStatusItem?
@@ -106,7 +108,10 @@ private final class Arcade: NSObject, NSApplicationDelegate {
             let item = menu.addItem(withTitle: title, action: selector, keyEquivalent: key)
             item.target = self
         }
-        add("Open Game Library", #selector(openLibrary), "o")
+        add("Show Play Arcade", #selector(present), "o")
+        add("Game Library", #selector(openLibrary), "l")
+        add("Open Library in Browser", #selector(openBrowser), "")
+        menu.addItem(.separator())
         add("Show Logs", #selector(showLogs), "")
         menu.addItem(.separator())
         add("Quit Play Arcade", #selector(quit), "q")
@@ -117,6 +122,29 @@ private final class Arcade: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let root = main.addItem(withTitle: "Play Arcade", action: nil, keyEquivalent: "")
         root.submenu = menu()
+        let edit = NSMenu(title: "Edit")
+        main.addItem(withTitle: edit.title, action: nil, keyEquivalent: "").submenu = edit
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let view = NSMenu(title: "View")
+        main.addItem(withTitle: view.title, action: nil, keyEquivalent: "").submenu = view
+        for (label, key, action) in [("Zoom In", "+", #selector(zoomIn)),
+                                     ("Zoom Out", "-", #selector(zoomOut)),
+                                     ("Actual Size", "0", #selector(actualSize))] {
+            view.addItem(withTitle: label, action: action, keyEquivalent: key).target = self
+        }
+        view.addItem(.separator())
+        let fullscreen = view.addItem(withTitle: "Toggle Full Screen", action: #selector(toggleFullScreen), keyEquivalent: "f")
+        fullscreen.target = self
+        fullscreen.keyEquivalentModifierMask = [.command, .control]
+        let windows = NSMenu(title: "Window")
+        main.addItem(withTitle: windows.title, action: nil, keyEquivalent: "").submenu = windows
+        windows.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windows.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        windows.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.windowsMenu = windows
         NSApp.mainMenu = main
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let badge = NSImage(size: NSSize(width: 20, height: 17), flipped: false) { rect in
@@ -170,19 +198,33 @@ private final class Arcade: NSObject, NSApplicationDelegate {
                 self.library = startup.address
                 self.ready = true
                 self.stateItem?.title = startup.started ? "Arcade is running" : "Using an existing library"
-                self.openLibrary()
+                Task { await self.openNativeWindow(startup.address) }
             }
         }
     }
 
-    @objc private func openLibrary() {
+    private func openNativeWindow(_ address: URL) async {
+        do {
+            let routes = try await ArcadeRoutes.discover(address, checking: false)
+            let rules = try await routes.contentRules()
+            guard !quitting else { return }
+            gameWindow = ArcadeWindow(routes: routes, rules: rules)
+            present()
+        } catch {
+            fail("The native game view could not load. " + error.localizedDescription)
+        }
+    }
+
+    @objc private func present() { gameWindow?.present() }
+    @objc private func openLibrary() { gameWindow?.openLibrary() }
+    @objc private func zoomIn() { gameWindow?.zoomBy(0.1) }
+    @objc private func zoomOut() { gameWindow?.zoomBy(-0.1) }
+    @objc private func actualSize() { gameWindow?.zoomBy(0) }
+    @objc private func toggleFullScreen() { gameWindow?.toggleFullScreen() }
+
+    @objc private func openBrowser() {
         guard ready, let library = library else { return }
-        let workspace = NSWorkspace.shared
-        if let chrome = workspace.urlForApplication(withBundleIdentifier: "com.google.Chrome") {
-            workspace.open([library], withApplicationAt: chrome, configuration: .init()) { [weak self] _, error in
-                if error != nil, self != nil { workspace.open(library) }
-            }
-        } else { workspace.open(library) }
+        NSWorkspace.shared.open(library)
     }
 
     @objc private func showLogs() { NSWorkspace.shared.open(logs) }
@@ -196,18 +238,22 @@ private final class Arcade: NSObject, NSApplicationDelegate {
         alert.informativeText = message
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Show Logs")
-        if alert.runModal() == .alertSecondButtonReturn { showLogs() }
+        if ready && child?.isRunning == true { alert.addButton(withTitle: "Open Library in Browser") }
+        let result = alert.runModal()
+        if result == .alertThirdButtonReturn { openBrowser(); return }
+        if result == .alertSecondButtonReturn { showLogs() }
         quit()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openLibrary()
+        present()
         return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let child = child, child.isRunning else { return .terminateNow }
         quitting = true
+        gameWindow?.detach()
+        guard let child = child, child.isRunning else { return .terminateNow }
         control.fileHandleForWriting.closeFile()
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
             if child.isRunning { child.terminate() }
@@ -216,31 +262,38 @@ private final class Arcade: NSObject, NSApplicationDelegate {
     }
 }
 
-if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--iconset" {
-    try writeIcons(to: URL(fileURLWithPath: CommandLine.arguments[2]))
-} else if CommandLine.arguments.contains("--check-runtime") {
-    // Exercise the native controller's exact helper path and pipe without a GUI.
-    let process = runtime()
-    process.arguments?.append(contentsOf: CommandLine.arguments.dropFirst())
-    let input = Pipe()
-    let output = Pipe()
-    process.standardInput = input
-    process.standardOutput = output
-    try process.run()
-    let status = String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-    input.fileHandleForWriting.closeFile()
-    process.waitUntilExit()
-    guard process.terminationStatus == 0, let startup = libraryStartup(status),
-          startup.started || CommandLine.arguments.count == 4 else {
-        print("Native runtime failed: " + status)
-        exit(1)
+@main
+struct PlayArcade {
+    @MainActor static func main() throws {
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--iconset" {
+            try writeIcons(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+        } else if CommandLine.arguments.contains("--check-webkit") {
+            checkWebKit()
+        } else if CommandLine.arguments.contains("--check-runtime") {
+            // Exercise the native controller's exact helper path and pipe without a GUI.
+            let process = runtime()
+            process.arguments?.append(contentsOf: CommandLine.arguments.dropFirst())
+            let input = Pipe()
+            let output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            try process.run()
+            let status = String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            input.fileHandleForWriting.closeFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0, let startup = libraryStartup(status),
+                  startup.started || CommandLine.arguments.count == 4 else {
+                print("Native runtime failed: " + status)
+                exit(1)
+            }
+            print(status)
+        } else {
+            let app = NSApplication.shared
+            let delegate = Arcade()
+            app.setActivationPolicy(.regular)
+            app.delegate = delegate
+            withExtendedLifetime(delegate) { app.run() }
+        }
     }
-    print(status)
-} else {
-    let app = NSApplication.shared
-    let delegate = Arcade()
-    app.setActivationPolicy(.regular)
-    app.delegate = delegate
-    withExtendedLifetime(delegate) { app.run() }
 }

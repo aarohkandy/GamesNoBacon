@@ -13,7 +13,9 @@ const archiveName = 'Play Arcade Mac.zip';
 const marker = 'Play Arcade • portable production build v1\n';
 const release = process.argv.includes('--release');
 const fixture = process.argv.includes('--fixture');
+const webkit = process.argv.includes('--webkit');
 if (fixture && release) throw Error('Test fixtures cannot replace a production release.');
+if (webkit && !fixture) throw Error('Use --webkit with --fixture through launcher/one-browser.py.');
 if (process.platform !== 'darwin' || process.arch !== 'arm64') throw Error('Build on an Apple Silicon Mac.');
 const run = (cmd, args, options = {}) =>
   execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], ...options }).toString().trim();
@@ -40,20 +42,34 @@ async function native(contents) {
   await copy(process.execPath, helper);
   verifyNode(helper);
   await copy(resolve(process.execPath, '../../LICENSE'), join(resources, 'Licenses/Node-LICENSE.txt'));
-  // Reuse only local, unmodified native artifacts when refreshing game content.
-  const source = join(here, 'Arcade.swift');
-  const fingerprint = createHash('sha256').update(await readFile(source)).digest('hex');
-  const cache = join(output, 'native-' + fingerprint);
+  // Hash every controller source, build flag and toolchain. Only publish a
+  // complete binary/icon pair so two staging runs can share the cache safely.
+  const flags = ['-swift-version', '5', '-O', '-whole-module-optimization', '-j', '1',
+    '-target', 'arm64-apple-macosx13.5'];
+  const sources = (await readdir(here)).filter(name => name.endsWith('.swift')).sort();
+  const fingerprint = createHash('sha256').update(JSON.stringify(flags))
+    .update(run('/usr/bin/xcrun', ['swiftc', '-version'], { stdio: ['ignore', 'pipe', 'pipe'] }))
+    .update(run('/usr/bin/xcrun', ['--show-sdk-version']));
+  for (const name of sources) fingerprint.update(name).update('\0').update(await readFile(join(here, name)));
+  const cache = join(output, 'native-' + fingerprint.digest('hex'));
   const cached = join(cache, 'PlayArcade');
   const icns = join(cache, 'Arcade.icns');
-  if (!await exists(icns) || !await exists(cached)) {
-    await mkdir(cache, { recursive: true });
-    const icons = join(cache, 'Arcade.iconset');
-    await mkdir(icons, { recursive: true });
-    run('/usr/bin/nice', ['-n', '15', '/usr/bin/xcrun', 'swiftc', '-swift-version', '5', '-j', '1',
-      '-target', 'arm64-apple-macosx13.5', source, '-o', cached]);
-    run(cached, ['--iconset', icons]);
-    run('/usr/bin/iconutil', ['-c', 'icns', '-o', icns, icons]);
+  if (!await exists(cache)) {
+    const temp = await mkdtemp(join(output, 'compile-'));
+    try {
+      const icons = join(temp, 'Arcade.iconset');
+      const controller = join(temp, 'PlayArcade');
+      await mkdir(icons);
+      run('/usr/bin/nice', ['-n', '15', '/usr/bin/xcrun', 'swiftc', ...flags,
+        ...sources.map(name => join(here, name)), '-o', controller]);
+      run(controller, ['--iconset', icons]);
+      run('/usr/bin/iconutil', ['-c', 'icns', '-o', join(temp, 'Arcade.icns'), icons]);
+      await rm(icons, { recursive: true });
+      try { await rename(temp, cache); }
+      catch (error) { if (!['EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error; }
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
   }
   await copy(cached, binary);
   await copy(icns, join(resources, 'Arcade.icns'));
@@ -103,6 +119,7 @@ async function stageApp(app) {
   if (fixture) {
     const { fixtures } = await import('./fixtures.mjs');
     await fixtures(join(resources, 'Suite'));
+    if (webkit) await tree(join(here, '../public'), join(launcher, 'public'));
   } else {
     await tree(join(here, '../public'), join(launcher, 'public'));
     for (const id of ['crosswind', 'afterlight', 'parallax']) await copyGame(id, resources);
@@ -114,6 +131,12 @@ async function stageApp(app) {
   run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', app]);
   verifyApp(app);
   console.log(run(join(contents, 'MacOS/PlayArcade'), ['--check-runtime'], { timeout: 20000 }));
+  if (webkit) {
+    const evidence = await mkdtemp(join(output, 'webkit-'));
+    execFileSync(join(contents, 'MacOS/PlayArcade'), ['--check-webkit', '--fixture', evidence],
+      { timeout: 45000, stdio: ['ignore', 'inherit', 'inherit'] });
+    console.log('WebKit screenshot', join(evidence, 'webkit-library.png'));
+  }
   const helper = join(contents, 'Helpers/node');
   verifyNode(helper);
   console.log(run(helper, [join(here, 'check.mjs'), app, fixture ? 'fixture' : 'production'], {
@@ -142,7 +165,7 @@ async function publish(app, stage) {
     verifyNode(join(unpacked, appName, 'Contents/Helpers/node'));
     await writeFile(join(stage, 'next.sha256'), await digest(archive));
   }
-  // Replace only previously generated output. Save files live in the browser.
+  // Replace only generated output. Game saves live in the user's web data store.
   if (await exists(target)) {
     const identifier = run('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', join(target, 'Contents/Info.plist')]);
     if (!(await lstat(target)).isDirectory() || identifier !== 'local.playarcade.library' ||

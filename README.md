@@ -10,6 +10,16 @@ Three original games share a local arcade launcher. Solo play needs no cloud ser
 
 [Watch the four gameplay recordings](Gameplay/)
 
+## Play on Apple Silicon
+
+Extract **Play Arcade Mac.zip** and open **Play Arcade.app** on macOS 13.5 or later. The app includes all three games and their local servers. The library and games share one native Mac window.
+
+- Choose a game and press **Play**. The library and each game start silent. Use the speaker button or the game's audio settings to enable sound for that visit.
+- Press **Command-L** to return to the library, **Control-Command-F** for full screen or **Command-Q** to quit. Closing the window leaves the menu-bar controls and hosted matches available.
+- Reopen the app to continue saved progress on this Mac. Saves belong to the app and the game's local address, including its port. **Open Library in Browser** uses the chosen browser's separate saves.
+
+See the [Mac controls and verification guide](launcher/release/README.md) for shortcuts, camera controls and packaging.
+
 ## Run from source
 
 Use Node.js 24.2 or newer and npm. Run from the root of a fresh clone.
