@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import { Parts, loft } from './model-parts.js'
 
-const cloth = 0x263441
-const leather = 0x151f2a
-const piping = 0x46545a
-const rubber = 0x0e1821
-const shell = 0x394852
-const stitch = 0x82959c
-const marker = 0xf69450
+const cloth = 0x3a4143
+const leather = 0x262625
+const piping = 0x5c605a
+const rubber = 0x181c1e
+const shell = 0x474f50
+const stitch = 0x9e987e
+const marker = 0xaa6847
 const shapes = new Map()
 
 function sharedPart(key, create) {
@@ -35,7 +35,7 @@ function cradle() {
   for (let i = 0; i < 4; i++) {
     const z = -0.056 + i * 0.031
     const reach = [0.059, 0.064, 0.061, 0.053][i]
-    const color = i % 2 ? cloth : 0x202e3b
+    const color = i % 2 ? cloth : 0x2e3539
     p.bridge(color, [-0.074, -0.027, z], [-0.025, -0.058, z], 0.033, 0.033, 0.013, 'soft')
     fabric(p, color, 0.094, 0.033, 0.033, 0.011, -0.058, z, 0.014)
     fabric(p, leather, 0.033, 0.066, 0.032, reach, -0.036, z, 0.014, [0, 0, -0.18])
@@ -119,10 +119,11 @@ function patch(p, rings, color, from, to, first, last, lift) {
 
 function sleeve(team, wet) {
   const p = new Parts()
-  const teamColor = team === 'a' ? 0xa34c30 : 0x225c69
-  const jacket = wet ? 0x33404d : teamColor
-  const shadow = team === 'a' ? 0x813c29 : 0x194255
-  const accent = team === 'a' ? 0xf8b966 : 0x7fc9cf
+  const ember = team === 'a'
+  const teamColor = ember ? 0x9d513a : 0x376e80
+  const jacket = wet ? 0x414b50 : ember ? 0x706c56 : 0x52616a
+  const shadow = ember ? 0x514c3d : 0x39454e
+  const accent = ember ? 0xb79462 : 0x81a3a6
   // Uneven cross-sections suggest compressed fabric along the bent arm.
   const sections = [
     [0, 0.045], [0.042, 0.049], [0.064, 0.05], [0.078, 0.057],
@@ -141,10 +142,12 @@ function sleeve(team, wet) {
   p.add(loft(rings, true), jacket, 0, 0, 0, null, 'soft')
   patch(p, rings, wet ? 0x212c36 : shadow, 4, 15, 0, 5, 0.0011)
   patch(p, rings, cloth, 6, 14, 1, 5, 0.0022)
-  patch(p, rings, accent, 6, 7, 1, 5, 0.003)
-  patch(p, rings, piping, 9, 10, 1, 5, 0.003)
-  patch(p, rings, accent, 10, 11, 1, 5, 0.003)
-  patch(p, rings, teamColor, 8, 13, 1, 2, 0.004)
+  // A small field identifier on the cuff, with a loop of webbing at the fold.
+  patch(p, rings, piping, 6, 7, 1, 5, 0.003)
+  patch(p, rings, leather, 7, 10, 1, 5, 0.003)
+  patch(p, rings, teamColor, 8, 9, 2, 4, 0.004)
+  patch(p, rings, shadow, 11, 12, 1, 5, 0.003)
+  patch(p, rings, piping, 11, 12, 2, 4, 0.005)
   // Stitch the two sides of the reinforcement strip to the same surface
   // used for its panels, so the seam follows every bend of the cloth.
   const seam = (row, side, lift) => {
@@ -157,30 +160,41 @@ function sleeve(team, wet) {
       const start = seam(i, side, 0.0044), end = seam(i + 1, side, 0.0044)
       const n = Math.max(1, Math.round(start.distanceTo(end) / 0.0095))
       for (let j = 0; j < n; j++) {
-        p.bridge(0x84918e, start.clone().lerp(end, (j + 0.1) / n).toArray(),
+        p.bridge(0x958f78, start.clone().lerp(end, (j + 0.1) / n).toArray(),
           start.clone().lerp(end, (j + 0.66) / n).toArray(), 0.0015, 0.0015, 0, 'soft')
       }
     }
   }
   for (let j = 0; j < 3; j++) {
-    const a = seam(8, 2, 0.0048).lerp(seam(9, 2, 0.0048), 0.18 + j * 0.29)
-    const b = seam(8, 3, 0.0048).lerp(seam(9, 3, 0.0048), 0.05 + j * 0.29)
-    p.bridge(j === 2 ? accent : stitch, a.toArray(), b.toArray(), 0.005, 0.003, 0.001, 'soft')
+    const a = seam(8, 2, 0.006).lerp(seam(9, 2, 0.006), 0.18 + j * 0.29)
+    const b = seam(8, 3, 0.006).lerp(seam(9, 3, 0.006), 0.05 + j * 0.29)
+    p.bridge(j === 2 ? accent : stitch, a.toArray(), b.toArray(), 0.003, 0.002, 0, 'soft')
+  }
+  for (const side of [2, 4]) {
+    // Split the crossed stitches at the crown to follow the wrist's curve.
+    const mid = seam(11, 3, 0.0065).lerp(seam(12, 3, 0.0065), 0.5)
+    for (const [row, end] of [[11, side], [12, 6 - side]]) {
+      p.bridge(stitch, seam(row, end, 0.0065).toArray(), mid.toArray(), 0.0013, 0.0013, 0, 'soft')
+    }
   }
   p.rod(leather, 0.054, 0.084, 0, 0, 0.019, 'z', 20, 'soft')
   p.rod(cloth, 0.056, 0.031, 0, 0, 0.032, 'z', 20, 'soft')
   p.rod(piping, 0.0565, 0.003, 0, 0, 0.047, 'z', 20)
   p.rod(rubber, 0.0562, 0.006, 0, 0, 0.014, 'z', 20, 'soft')
   p.rod(shadow, 0.062, 0.017, 0, 0, 0.078, 'z', 20, 'soft')
-  p.rod(accent, 0.0627, 0.004, 0, 0, 0.076, 'z', 20, 'soft')
+  p.rod(teamColor, 0.0627, 0.004, 0, 0, 0.076, 'z', 20, 'soft')
   for (let i = 0; i < 20; i++) {
     const a = i / 20 * Math.PI * 2
     fabric(p, stitch, 0.007, 0.001, 0.0015, -Math.sin(a) * 0.0563, Math.cos(a) * 0.0563, 0.023, 0, [0, 0, a])
   }
   fabric(p, rubber, 0.054, 0.017, 0.048, 0, 0.053, 0.028, 0.004)
   p.box(shell, 0.047, 0.012, 0.035, 0, 0.064, 0.028, 0.004)
-  p.box(0x132128, 0.039, 0.005, 0.026, 0, 0.069, 0.028, 0.002)
-  p.box(accent, 0.015, 0.003, 0.004, 0, 0.072, 0.027, 0.001, [0, 0.44, 0])
+  p.box(rubber, 0.039, 0.005, 0.026, 0, 0.069, 0.028, 0.002)
+  fabric(p, shadow, 0.022, 0.006, 0.04, 0, 0.071, 0.028, 0.002)
+  p.box(0x88897c, 0.033, 0.005, 0.007, 0, 0.074, 0.027, 0.001)
+  for (let i = -2; i <= 2; i++) {
+    fabric(p, stitch, 0.002, 0.001, 0.001, i * 0.004, 0.0742, 0.04, 0)
+  }
   for (const side of [-1, 1]) {
     p.rod(stitch, 0.0024, 0.003, 0.016 * side, 0.071, 0.028, 'y', 7, 'shell')
   }
