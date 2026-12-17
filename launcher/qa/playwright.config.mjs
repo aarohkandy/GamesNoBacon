@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 const useStub = process.env.QA_STUB === '1';
 const stubPort = process.env.QA_STUB_PORT || '4870';
-const baseURL = process.env.QA_BASE_URL || (useStub ? `http://127.0.0.1:${stubPort}` : 'http://127.0.0.1:4780');
+const baseURL = useStub ? `http://127.0.0.1:${stubPort}` : process.env.QA_BASE_URL || 'http://127.0.0.1:4780';
 
 export default defineConfig({
   testDir: './tests',
@@ -27,6 +27,7 @@ export default defineConfig({
     permissions: ['camera'],
     launchOptions: {
       args: [
+        '--mute-audio',
         '--use-fake-device-for-media-stream',
         '--use-fake-ui-for-media-stream',
         '--autoplay-policy=no-user-gesture-required',

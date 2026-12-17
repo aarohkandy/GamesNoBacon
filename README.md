@@ -1,8 +1,6 @@
 # GamesNoBacon
 
-**Continuing on another Mac?** Start with [the handoff](HANDOFF.md) and [agent instructions](AGENTS.md). Run `bash handoff/check-mac.sh` for a read-only local check. The handoff includes the December 16, 2026, 9:30 p.m. Pacific target, the latest unfinished work and the separate [server guide](handoff/COMPUTE.md).
-
-Three original games and a local arcade launcher. This is a work-in-progress snapshot taken when development stopped on December 16, 2026.
+Three original games share a local arcade launcher. Solo play needs no cloud server.
 
 | Game | What to play | Details |
 | --- | --- | --- |
@@ -14,19 +12,23 @@ Three original games and a local arcade launcher. This is a work-in-progress sna
 
 ## Run from source
 
-Use Node.js 24 and npm. From the root of a fresh clone run the following commands.
+Use Node.js 24.2 or newer and npm. Run from the root of a fresh clone.
 
 ```sh
-npm ci --prefix crosswind
-npm ci --prefix parallax
-npm ci --prefix afterlight
+npm ci --prefix crosswind &&
+npm ci --prefix parallax &&
+npm ci --prefix afterlight &&
 node launcher/server.mjs --open
 ```
 
-On macOS the **Play Games.command** shortcut also opens the launcher once dependencies are installed. The library uses port 4780 and Afterlight uses 4782. If another app occupies either port, that service switches to 4880 or 4882 respectively. Crosswind and Parallax keep ports 4781 and 4783. Hosting on a trusted private network is optional. Camera tracking needs browser permission and a local or secure origin.
+On macOS, **Play Games.command** also opens the library after installation. Use the URL printed in Terminal. If another app occupies port 4780, the library tries 4880. Afterlight independently tries 4882 when 4782 is busy. Crosswind keeps 4781 and Parallax keeps 4783. Browser saves are specific to the profile and game origin, including the port.
 
-## Snapshot notes
+Library sounds start muted on each visit. Use the speaker button to enable them for that visit. Keep Terminal open during play. Control-C stops the launcher and games it started. Host only on a trusted private network. Camera tracking needs browser permission and a local or secure origin.
 
-The last coastline, camera-control and signing-desk changes were saved before a final integrated test. Some authoring and capture tools are unfinished. The voice job stopped after 320 of 404 main recordings, with nine additional calls pending. The [work in progress](afterlight/test-results/voice-work/) includes the takes, manifests and timing data. The completed voice bank has not been installed in the source game.
+## Local verification · December 16, 2026
 
-See the [Mac packaging notes](launcher/release/README.md), [guest setup](launcher/guest/README.md) and [voice authoring notes](afterlight/scripts/voice-sources.md). Dependencies, local environments, downloaded authoring models, caches and machine logs are excluded. No cloud server is required for gameplay.
+Afterlight includes all 404 spoken story recordings and nine radio calls. All 413 decoded and matched the [duration catalog](afterlight/src/voice-catalog.js). Local tests exercised all three games, including multiplayer reconnects on one Mac. A physical webcam and two Macs on Wi-Fi still need verification.
+
+See [Mac release and two-player checks](handoff/RELEASE.md) for browser tests, packaging and [guest setup](launcher/guest/README.md). The Apple Silicon app uses an ad hoc signature and is unnotarized.
+
+**Continuing development?** Read the [agent instructions](AGENTS.md) and [original handoff](HANDOFF.md). Its unfinished-work list describes the earlier snapshot. Run `bash handoff/check-mac.sh` for a read-only local check. See the [server guide](handoff/COMPUTE.md) and [voice authoring notes](afterlight/scripts/voice-sources.md) for optional development tools.

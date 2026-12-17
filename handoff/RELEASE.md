@@ -1,8 +1,10 @@
 # Mac release and two-player checks
 
-**Demo target · December 16, 2026 at 9:30 pm Pacific.** Use the current source if the app fails its release checks. The GitHub draft release holds backup ZIPs from **18:47** (Play Arcade) and **18:42** (Parallax Guest) Pacific. Both predate the final edits. Keep them separate from the new outputs and avoid pairing an old guest with a new host.
+**December 16, 2026 source status.** All 413 Afterlight recordings are installed and decoded successfully. The [original handoff](../HANDOFF.md) and the earlier draft ZIPs predate these changes. Keep those backups separate. Build the host and guest together and verify the exact archives before distribution.
 
-Git contains the launchers, lockfiles, previews, camera models, WASM, both ship models and the packaging and test scripts. A clone has no built app, ZIPs, game `dist/` folders, dependencies, browser evidence or generated camera fixtures. Run each block from the **clone root**. Stop on the first error.
+Local checks covered the native launcher on fallback ports, synthetic camera input and two isolated clients on one Mac. Both clients saw the same Rain District round score after a reconnect. Physical webcam tracking, camera permissions and play across two Macs on Wi-Fi remain unverified.
+
+Run each block from the **clone root**. Stop on the first error. Build outputs and dependencies are local to each checkout.
 
 ## Start from source
 
@@ -12,14 +14,23 @@ Use Node 24.2+ with npm. Install development dependencies too. The root and `lau
 npm ci --prefix crosswind &&
 npm ci --prefix parallax &&
 npm ci --prefix afterlight &&
-node launcher/server.mjs --open
+node launcher/server.mjs
 ```
 
-Keep that terminal open. The library at [localhost:4780](http://localhost:4780/) starts and builds each game on demand. Crosswind uses 4781, Afterlight 4782 and Parallax 4783. Afterlight can run with text, score and effects while dialogue is unfinished. Check `launcher/logs/<game>.log` for startup errors. Control-C stops the launcher and games it owns. Stop separately started games in their original terminals.
+Keep that terminal open. For interactive play, add `--open` or use **Play Games.command** after installing dependencies. The library builds each game on demand.
+
+| Service | Default port | If another app occupies it |
+| --- | --- | --- |
+| Library | 4780 | Tries 4880 |
+| Crosswind | 4781 | Requires 4781 |
+| Afterlight | 4782 | Tries 4882 |
+| Parallax | 4783 | Requires 4783 for guest compatibility |
+
+Source and packaged launches select the library and Afterlight ports independently. Use the printed or opened URL. The library can reuse a running launcher. If a port conflict persists, check Terminal and leave unrelated services alone. For game startup failures, check `launcher/logs/<game>.log`. Control-C stops the source launcher and games it owns. Stop separately started games in their original terminals.
 
 ## Check the launcher and guest
 
-Use Python 3 and installed Google Chrome. Keep browser jobs serial through `launcher/one-browser.py`. Run long-lived servers outside the lock. In a second terminal, with the source library running and its games stopped, run
+Use Python 3 and installed Google Chrome. Keep automated browser jobs serial through `launcher/one-browser.py`. Start long-lived servers outside the lock. In a second terminal, with the source library running and its games stopped, install the test dependencies and check the harness. The stub uses loopback port 4870 by default. If busy, set `QA_STUB_PORT` to a free port for the stub command.
 
 ```sh
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --prefix launcher/qa &&
@@ -32,31 +43,36 @@ npm --prefix launcher/guest run check &&
 npm --prefix launcher/guest run lint &&
 npm --prefix launcher/guest run typecheck &&
 npm --prefix launcher/guest test &&
-python3 launcher/one-browser.py npm --prefix launcher/qa run test:stub &&
-python3 launcher/one-browser.py env QA_SKIP_LAN=1 npm --prefix launcher/qa run test:live
+python3 launcher/one-browser.py npm --prefix launcher/qa run test:stub
 ```
 
-The stub checks the harness. The live run checks the library, API, all three games and Parallax free roam. Chrome uses a fake camera. Run the [separate tracking checks](PARALLAX.md) for inference. Inspect `launcher/qa/artifacts/report.json`, screenshots and per-game evidence before another run overwrites them. Check skipped cases after a serial failure. Compare [launcher status](http://127.0.0.1:4780/api/status) before and after testing to confirm QA-owned games stopped. For an intentional LAN check on trusted Wi-Fi only, repeat the live command without `QA_SKIP_LAN=1`. It starts both shooters in LAN mode in turn.
+Set `base` to the actual library port, using `http://127.0.0.1:4880` if the launcher selected 4880. Use `test` with `QA_BASE_URL` because `test:live` forces 4780.
+
+```sh
+base=http://127.0.0.1:4780
+curl -fsS "$base/api/status" &&
+python3 launcher/one-browser.py env QA_BASE_URL="$base" QA_SKIP_LAN=1 npm --prefix launcher/qa test
+curl -fsS "$base/api/status"
+```
+
+Check the reported ports and confirm QA-owned games stopped. The live run covers the library, API, all three games and Parallax free roam. Both browser runs use muted headless Chrome and a fake camera. The library test checks that old sound preferences, navigation and reloads cannot turn on audio. Run the [separate tracking checks](PARALLAX.md) for inference.
+
+Inspect `launcher/qa/artifacts/report.json`, screenshots and per-game evidence before another run overwrites them. Check skipped cases after a serial failure. `QA_SKIP_LAN=1` skips the intentional network-hosting test. Omit it only for an authorized check on trusted Wi-Fi.
 
 ## Build a matching pair
 
 Both packagers need native Apple Silicon Node from the official signed distribution, with `LICENSE` next to `bin/`. Both verify the runtime signer. The app also needs Xcode's Swift compiler and targets macOS 13.5 or newer. Quit Play Arcade from its menu bar, stop source servers and move any downloaded backups out of the clone root. The guest release command replaces its ZIP. The app packager refuses a changed archive or one without its matching local `launcher/release/out/release.zip.sha256` receipt.
 
-**Afterlight blocks the app.** The tracked `afterlight/src/voice-catalog.js` is empty. The authoring folder `afterlight/test-results/voice-work/full/` holds 320 of 404 main takes. Nine extra calls are pending. [Install approved takes](AFTERLIGHT.md) in `afterlight/assets/voices/<id>.m4a` with the matching duration catalog before the final build. Even a non-fixture preview requires a nonempty bank. The release check compares staged IDs, durations and bytes with installed files. Verify coverage separately because a matching partial catalog can pass.
+**Afterlight coverage.** The installed [catalog](../afterlight/src/voice-catalog.js) covers 404 story IDs and nine calls in `afterlight/assets/voices/`. The older `afterlight/test-results/voice-work/` directory is authoring history. The `--release` check requires every current story and call ID and compares staged durations and recording bytes with the installed bank. A preview can pass with a partial bank.
 
-Build the guest independently if dialogue is still pending. Use the same Parallax build for both outputs.
+Build all three games once. Use that same Parallax build for both outputs. The `--check-only` rehearsal creates a disposable app.
 
 ```sh
 npm --prefix parallax run build &&
-npm --prefix launcher/guest run bundle -- --release
-```
-
-With the approved bank installed, finish the app and verify the pair.
-
-```sh
 npm --prefix crosswind run build &&
 npm --prefix afterlight run build &&
 node launcher/release/package.mjs --release --check-only &&
+npm --prefix launcher/guest run bundle -- --release &&
 node launcher/release/package.mjs --release --zip &&
 codesign --verify --deep --strict "Play Arcade.app" &&
 shasum -a 256 "Play Arcade Mac.zip" "Parallax Guest Mac.zip"
@@ -66,22 +82,26 @@ The packagers read existing builds. They check the staged app on temporary ports
 
 ## Check the packaged games
 
-In terminal one, override the hardcoded old checkout in `start-portable.mjs` and start the bundled server on loopback ports 4970–4973.
+Extract the new app ZIP into a separate directory. In terminal one, set `app` to the extracted app and start its bundled server on loopback ports 4970 through 4973. The helper defaults to the app in the clone root when `QA_PORTABLE_APP` is omitted.
 
 ```sh
-app="$PWD/Play Arcade.app"
-QA_PORTABLE_APP="$app" QA_PORTABLE_LOGS="$PWD/launcher/qa/artifacts/portable-logs" \
+unpacked=$(mktemp -d) &&
+ditto -x -k "Play Arcade Mac.zip" "$unpacked" &&
+app="$unpacked/Play Arcade.app" &&
+QA_PORTABLE_APP="$app" \
   "$app/Contents/Helpers/node" launcher/qa/support/start-portable.mjs
 ```
 
-In terminal two, use `test` because `test:live` forces port 4780.
+In terminal two, check the printed library URL and its game ports before and after the run. If those ports are busy, set `QA_LAUNCHER_PORT` and `QA_FIRST_GAME_PORT` in terminal one to a free library port and the first of three free consecutive game ports. Match `base` to the new library port.
 
 ```sh
-python3 launcher/one-browser.py env QA_BASE_URL=http://127.0.0.1:4970 QA_SKIP_LAN=1 \
-  npm --prefix launcher/qa test
+base=http://127.0.0.1:4970
+curl -fsS "$base/api/status" &&
+python3 launcher/one-browser.py env QA_BASE_URL="$base" QA_SKIP_LAN=1 npm --prefix launcher/qa test
+curl -fsS "$base/api/status"
 ```
 
-Stop the portable server with Control-C. Open the extracted app normally with port 4780 free. Otherwise it can reuse the source library. Confirm the menu bar opens the library, all three games start, a voiced line plays and quitting the app releases its listeners. Logs are in `~/Library/Logs/Play Arcade/`.
+Stop the portable server with Control-C. For a manual menu-bar check, quit any source launcher first so the app starts its own library. Open the extracted app, confirm each game starts and verify that quitting releases its listeners. The portable test logs go to `launcher/qa/artifacts/portable-logs/`. Native app logs go to `~/Library/Logs/Play Arcade/`.
 
 ## Two Macs on a trusted private LAN
 

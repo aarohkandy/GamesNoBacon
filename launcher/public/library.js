@@ -64,19 +64,18 @@ const games = [
   },
 ]
 const $ = selector => document.querySelector(selector)
-// Private browser contexts can disable both Web Storage APIs. Playback still works.
-function preference(storage, key, value) {
+// Remember the selected game only. Sound is opt-in for each library visit.
+function selection(value) {
   try {
-    if (value === undefined) return window[storage].getItem(key)
-    window[storage].setItem(key, value)
+    if (value === undefined) return sessionStorage.getItem('arcade.selection')
+    sessionStorage.setItem('arcade.selection', value)
   } catch (error) {
     console.warn('Library preferences are unavailable:', error.message)
   }
 }
-const storageKey = 'arcade.selection'
-const previous = preference('sessionStorage', storageKey)
+const previous = selection()
 let selected = games.find(game => game.id === previous) ?? games[0]
-let soundOn = preference('localStorage', 'arcade.sound') === 'on'
+let soundOn = false
 let context
 let pending = null
 let pollTimer
@@ -114,12 +113,21 @@ function setToggle(button, active, icon, title) {
 function soundIcon() {
   setToggle($('#audio'), soundOn, soundOn ? 'volume' : 'mute', soundOn ? 'Mute library sounds' : 'Turn on library sounds')
 }
-$('#audio').onclick = () => {
-  soundOn = !soundOn
-  preference('localStorage', 'arcade.sound', soundOn ? 'on' : 'off')
+function muteLibrary() {
+  soundOn = false
+  context?.close()
+  context = undefined
+  soundIcon()
+}
+$('#audio').onclick = event => {
+  if (!event.isTrusted) return
+  if (soundOn) return muteLibrary()
+  soundOn = true
   soundIcon()
   chime(515)
 }
+// Back navigation may restore this same document with its JavaScript intact.
+window.addEventListener('pagehide', muteLibrary)
 soundIcon()
 $('#fullscreen').hidden = !document.fullscreenEnabled
 $('#fullscreen').onclick = async () => {
@@ -166,7 +174,7 @@ function select(game, animate = true) {
     if (pending) pending.follow = false
   }
   selected = game
-  preference('sessionStorage', storageKey, game.id)
+  selection(game.id)
   document.body.dataset.game = game.id
   $('#genre').textContent = game.genre
   $('#players').textContent = game.players
@@ -183,7 +191,10 @@ function select(game, animate = true) {
 function step(direction) {
   const index = (games.indexOf(selected) + direction + games.length) % games.length
   select(games[index])
-  if (tiles.includes(document.activeElement)) tiles[index].focus({ preventScroll: true })
+  // Enter after arrow navigation should launch the game, even after muting.
+  if (tiles.includes(document.activeElement) || document.activeElement === $('#audio')) {
+    tiles[index].focus({ preventScroll: true })
+  }
 }
 $('#previous').onclick = () => step(-1)
 $('#next-game').onclick = () => step(1)

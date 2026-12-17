@@ -1,0 +1,85 @@
+import { test, expect } from '@playwright/test';
+import { join } from 'node:path';
+
+// The stub has its own menu. Exercise the real library against its fake API.
+async function serveLibrary(page, baseURL) {
+  const root = join(import.meta.dirname, '../../public');
+  await page.route(new URL('/**', baseURL).href, route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.startsWith('/api/') || pathname.startsWith('/previews/')) return route.continue();
+    return route.fulfill({ path: join(root, pathname === '/' ? 'index.html' : pathname) });
+  });
+}
+
+test('library sounds require explicit opt-in on every visit', async ({ page, baseURL }) => {
+  if (process.env.QA_STUB === '1') await serveLibrary(page, baseURL);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    // Exercise the actual sound graph without connecting it to a speaker.
+    window.contexts = 0;
+    window.chimes = 0;
+    window.AudioContext = class extends OfflineAudioContext {
+      constructor() { super(1, 24000, 24000); window.contexts++; }
+      createOscillator() { window.chimes++; return super.createOscillator(); }
+      async close() {}
+    };
+  });
+  const audio = page.getByRole('button', { name: 'Library sounds' });
+  const muted = async () => {
+    await expect(audio).toHaveAttribute('aria-pressed', 'false');
+    await expect(audio.locator('use')).toHaveAttribute('href', '#mute');
+  };
+  const counts = () => page.evaluate(() => [window.contexts, window.chimes]);
+  await page.goto('/');
+  await muted();
+  await page.evaluate(() => document.querySelector('#audio').click());
+  await muted();
+  await page.locator('#next-game').click();
+  expect(await counts()).toEqual([0, 0]);
+
+  await page.evaluate(() => localStorage.setItem('arcade.sound', 'on'));
+  await page.reload();
+  await muted();
+  await page.keyboard.press('ArrowRight');
+  await page.locator('.tile').first().click();
+  await page.locator('#learn').click();
+  await page.keyboard.press('Escape');
+  // A Play click must stay silent. Keep test traffic out of live game servers.
+  await page.route('**/api/*/start', route => route.fulfill({
+    status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'QA launch intercepted' }),
+  }));
+  await page.locator('#launch').click();
+  await expect(page.locator('#report')).toHaveText('QA launch intercepted');
+  await page.locator('#next-game').click();
+  await muted();
+  expect(await counts()).toEqual([0, 0]);
+  await page.screenshot({ path: join(import.meta.dirname, '../artifacts/library-muted.png'), animations: 'disabled' });
+
+  await audio.click();
+  await expect(audio).toHaveAttribute('aria-pressed', 'true');
+  expect(await counts()).toEqual([1, 1]);
+  await audio.click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#report')).toHaveText('QA launch intercepted');
+  await page.locator('#previous').click();
+  await muted();
+  expect(await counts()).toEqual([1, 1]);
+
+  await audio.click();
+  // Simulate a back-forward cache restoration that keeps the page's JS heap.
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await muted();
+  await page.keyboard.press('ArrowLeft');
+  expect((await counts())[1]).toBe(2);
+  await audio.click();
+  await page.reload();
+  await page.locator('#next-game').click();
+  await muted();
+  expect(await counts()).toEqual([0, 0]);
+  expect(errors).toEqual([]);
+});
