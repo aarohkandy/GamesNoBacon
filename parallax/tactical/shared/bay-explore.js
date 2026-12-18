@@ -114,7 +114,13 @@ for(const x of [-18.3,13.5]){
 for(const x of [-46.6,45.8]) {
   for(const z of [-108,-99,-91])pier('winch',x-1.06,z-1.02,x+1.06,z+1.02,1.55)
 }
-pier('lighthouse',-46.2,-132.1,-40.4,-126.3,11.22)
+// A stepped footprint keeps visitors close to the circular plinth and
+// outside both the masonry and the projecting entrance fittings.
+pier('lighthouse',-45.83,-131.73,-40.77,-126.67,11.22)
+for(const [x,z] of [[3.49,1.08],[3.12,1.94],[1.94,3.12],[1.08,3.49]]){
+  solid('harbor','plinth',-43.3-x,-129.2-z,-43.3+x,-129.2+z,0,2.38)
+}
+solid('harbor','door',-44.09,-125.81,-42.51,-125.45,0,2.35)
 pier('shed',35,-132,43.7,-125.8,4.2)
 pier('lens',14,-134.2,16,-132.3,1.24)
 pier('lens',-17,-130.7,-15,-129.1,1.24)

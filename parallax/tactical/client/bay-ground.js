@@ -66,12 +66,12 @@ function streetPaint(low) {
       rect(sign===1?2.1:-6.25,z+2.3,4.15,.23,white)
     }
     for(const x of [-22,23]) for(let k=0;k<4;k++) rect(x+sign*2.5,36.69+k*1.34,2,.41,white)
-    for(let z=-21;z<38;z+=14) {
-      const x=sign*3.6
-      ring(x,z,.4,.085,'#131318c9')
-      ring(x,z,.3,.12,'#333135eb')
-    }
+    // The old concrete grips sink into a dark joint under the setts.
+    rect(sign*1.46-.068,-10,.14,51.31,'#231e1aa6')
+    rect(sign*1.54-.072,-10,.12,51.31,'#34281d59')
   }
+  ring(0,45,3.836,.32,'#2d231c68')
+  ring(0,45,3.81,.093,'#241c189f')
   for(const [x,z,x2,z2] of pads) {
     const w=x2-x,d=z2-z
     rect(x-.1,z-.1,w+.2,.16,'#32201774')

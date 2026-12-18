@@ -33,9 +33,9 @@ function brickwork(kit,b,uv,low){
       f.face(0,3.186,.233,width+.323,.076,yellow,'trim')
       for(const j of sides){
         const u=j*(width*.5+.182)
-        f.box(u,1.628,.128,.286,3.256,.317,iron)
-        f.face(u,1.545,.294,.167,2.771,yellow,'trim')
-        for(let k=0;k<4;k++)f.face(u,.596+k*.572,.306,.17,.25,dark,'trim')
+        f.box(u,1.628,.093,.286,3.256,.317,iron)
+        f.face(u,1.545,.259,.167,2.771,yellow,'trim')
+        for(let k=0;k<4;k++)f.face(u,.596+k*.572,.271,.17,.25,dark,'trim')
       }
     }
     f.box(0,3.717,.097,width,.187,.252,stone,'concrete')
@@ -75,7 +75,7 @@ function hall(kit,uv,low){
     aisle.face(0,eave-.02,.915,7.328,1.769,white,'trade',uv.quay0)
     for(const j of sides){
       aisle.face(j*5.777,eave-.032,.919,1.794,1.784,white,'trade',uv.sardine)
-      aisle.box(j*14.868,4.28,.051,.553,8.564,.629,stone,'concrete')
+      aisle.box(j*14.812,4.28,.003,.516,8.564,.471,stone,'concrete')
     }
     const p=(u,v)=>f.p(s*u,crown+.123-u*.194,v)
     const a=-15.62*s,b=15.62*s

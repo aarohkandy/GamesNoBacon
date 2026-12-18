@@ -22,8 +22,8 @@ function podium(kit,b,uv,open){
       if(i===2||i===3)f.box(u,1.43,-.02,.09,.917,.197,0xb8986b,'trim')
       if(open) {
         const a=u-pitch*.5, c=u+pitch*.5
-        f.beam(a,.23,c,height-.06,.08,.386,.491,cream,'concrete')
-        f.beam(c,.23,a,height-.06,.104,.386,.493,cream,'concrete')
+        f.beam(a,.23,c,height-.06,.047,.386,.403,cream,'concrete')
+        f.beam(c,.23,a,height-.06,.066,.386,.411,cream,'concrete')
       }else f.box(u+.5*pitch,height*.5,.03,.266,height,.345,0x8e8f88,'steel')
     }
     f.box(0,height-.5,.004,width,.56,.47,ash)

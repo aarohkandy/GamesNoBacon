@@ -23,7 +23,7 @@ function entry(f,w,tone,uv,sign,low) {
     f.face(u,y,.029,pitch-.16,height-.15,0xc3c9c0,'glass',uv['room'+(tone+i*3)%8])
     f.box(u,2.65,.071,pitch-.03,.078,.091,trim,'trim')
     f.box(u-pitch*.5,1.827,.09,.163,3.425,.207,trim)
-    if(tone===1||tone===9)f.box(u-pitch*.5,1.913,.171,.29,3.684,.28,ivory,'concrete')
+    if(tone===1||tone===9)f.box(u-pitch*.5,1.913,.137,.29,3.684,.23,ivory,'concrete')
     if(open||!low){
       f.box(u,y,.05,.054,height,.077,trim,'trim')
       if(open){

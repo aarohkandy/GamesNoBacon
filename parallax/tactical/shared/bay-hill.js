@@ -130,6 +130,7 @@ for(const x of [-42.36,-23.64])for(const z of [170.14,177.89]){
   part('column',x-.269,z-.269,x+.269,z+.269,summit,4.42)
 }
 part('fare',-3.87,168.31,3.87,171.64,summit,3.77)
+part('ticketShelf',-1.74,167.77,1.74,168.31,summit,1.08)
 part('depot',20,174,32,182,summit,8.11)
 part('depot',40,168,49,182,summit,6.41,1)
 for(const x of [-15.5,10.5,18.4,35.3]){

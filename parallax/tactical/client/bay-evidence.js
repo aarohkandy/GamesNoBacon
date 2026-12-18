@@ -60,7 +60,7 @@ function cordage(kit) {
 }
 
 function oilskin(kit){
-  const f=kit.frame(21,-45.67,1,0)
+  const f=kit.frame(20.967,-45.67,1,0)
   const yellow=0xd09024, shadow=0x966018
   f.box(0,1.983,.094,.94,.093,.132,0x613924,'wood')
   for(const x of [-.379,0,.379])f.pipe(x,1.961,.177,.028,.14,brass,'trim')

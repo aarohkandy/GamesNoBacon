@@ -61,8 +61,9 @@ function signal(kit,x,z,s,uv,key){
   f.box(1.277,4.792,0,1.64,.431,.122,blue)
   f.face(1.277,4.792,.067,1.606,.4,paper,'paint',uv['street'+key])
   const side=kit.frame(x,z,s,0)
-  side.box(-.613,3.381,0,1.26,.348,.097,blue)
-  side.face(-.613,3.381,.053,1.235,.307,paper,'paint',uv.street0)
+  side.box(0,4.146,.326,.098,.085,.665,blue)
+  side.box(-.613,3.984,.654,1.26,.348,.097,blue)
+  side.face(-.613,3.984,.707,1.235,.307,paper,'paint',uv.street0)
 }
 
 function festoon(f,a,b,drop,count,rand,low,flags=false) {

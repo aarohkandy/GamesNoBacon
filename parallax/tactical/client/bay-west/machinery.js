@@ -19,7 +19,7 @@ function gate(kit,b,uv){
       side.box(0,5.279,.326,.677,1.26,.104,dark)
       for(const y of [4.964,5.61])side.box(0,y,.427,.521,.286,.187,light,'light')
       const jamb=Math.sign(tideBay.x-b.x)*s
-      side.box(1.19*jamb,3.264,.217,.216,6.538,.244,brass)
+      side.box(1.19*jamb,3.264,.176,.216,6.538,.174,brass)
     }else{
       side.box(0,3.491,.116,b.w,.595,.236,dark)
       for(let i=0;i<10;i++){

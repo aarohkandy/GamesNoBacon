@@ -43,7 +43,7 @@ function ticketWindow(f,u,width,uv,i) {
   f.box(u,.472,.139,width-.081,.922,.213,green)
   f.face(u,.481,.25,width-.295,.657,iron,'trim')
   f.face(u,.481,.256,width-.369,.599,dark,'trim')
-  f.box(u,.974,.181,width,.1,.41,enamel)
+  f.box(u,.974,.139,width,.1,.295,enamel)
   f.box(u,2.64,.067,width,.135,.137,dark)
   f.box(u,2.26,.063,width,.073,.121,green)
   if(i===0){
@@ -53,8 +53,8 @@ function ticketWindow(f,u,width,uv,i) {
     }
     for(let j=-4;j<=4;j++)f.box(u+j*.111,1.83,.083,.024,.84,.047,gold,'trim')
     f.box(u,1.399,.089,1.06,.05,.054,iron)
-    f.box(u+.312,1.033,.284,.28,.018,.153,0x484341,'trim')
-    for(let k=0;k<4;k++)f.pipe(u+.33-k*.05,1.046+k*.003,.254+.027*(k%3),.029,.007,gold,'trim',8)
+    f.box(u+.312,1.033,.219,.28,.018,.126,0x484341,'trim')
+    for(let k=0;k<4;k++)f.pipe(u+.33-k*.05,1.046+k*.003,.182+.027*(k%3),.029,.007,gold,'trim',8)
     f.face(u,2.45,.156,1.04,.434,ivory,'print',uv.ticket)
     f.face(u,.492,.261,1.22,.62,ivory,'print',uv.pier)
   } else {

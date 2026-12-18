@@ -1,3 +1,4 @@
+import { powellTrack } from './bay-powell/track.js'
 import { tram } from './bay-transit.js'
 import { palm } from './bay-palms.js'
 import { delivery } from './bay-delivery.js'
@@ -6,7 +7,7 @@ import { extensions } from '../shared/extensions.js'
 import { faces } from './bay-buildings.js'
 import { seeded } from './bay-surfaces.js'
 
-const gold=0xd99b48, rubber=0x201e1c, brass=0xcd9761
+const gold=0xd99b48, brass=0xcd9761
 const iron=0x4a4844, milk=0xe2e1da, dark=0x333632
 const sides=[-1,1]
 function crates(kit,b,uv,low) {
@@ -49,21 +50,6 @@ export function promenade(kit,b,low) {
   }
 }
 
-function rails(f) {
-  for(const s of [-1,0,1]){
-    f.box(s*.765,.008,17.24,.167,.016,54.48,rubber)
-    f.box(s*.765,.021,17.24,.068,.018,54.48,0xaba79b)
-  }
-  for(let i=0;i<56;i++){
-    const angle=Math.PI*i/28
-    const x=3.71*Math.cos(angle),z=45+3.71*Math.sin(angle)
-    const t=(i+1)*Math.PI/28
-    const p=(a,r)=>[r*Math.cos(a),.034,45+r*Math.sin(a)]
-    f.quad('steel',dark,p(angle,3.58),p(t,3.58),p(t,3.76),p(angle,3.76))
-    f.box(x,.039,z,.087,.014,.087,brass,'trim')
-  }
-}
-
 function elevated(f,b) {
   const {role,x,y,z,w,d,h}=b
   const stair=role==='stair'
@@ -94,5 +80,5 @@ export function street(kit,uv,low) {
   }
   const f=kit.frame()
   for(const b of extensions.bay)elevated(f,b)
-  rails(f)
+  powellTrack(f,uv,low)
 }

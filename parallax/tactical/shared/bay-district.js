@@ -29,6 +29,10 @@ for(const {x,z,north} of flights){
     if(north)solid(role,x+left,z-end,x+right,z-start,h,tone,y)
     else solid(role,x+start,z+left,x+end,z+right,h,tone,y)
   }
+  for(const side of [-1,1]){
+    const u=2.242*side
+    part('lampPost',-.393,.292,u-.28,u+.28,2.25)
+  }
   for(let step=0;step<64;step++){
     const rank=Math.floor(step/16)
     const s=step*tread+rank*1.2
