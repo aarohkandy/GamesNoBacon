@@ -93,7 +93,7 @@ function terminal(site) {
     ctx.fillRect(0, 0, 512, 256)
     ctx.fillStyle = tint
     ctx.fillRect(0, 0, 512, 7)
-    line(lift ? 'APHELION   /   07' : 'RELAY CLUB   /   09', 20, 38, 21, tint)
+    line(lift ? 'APHELION   /   07' : site === powerSites.bay ? 'PIER 43   /   03' : 'RELAY CLUB   /   09', 20, 38, 21, tint)
     line(active ? 'LIVE' : used ? 'OFFLINE' : 'READY', 395, 38, 21, tint)
     line(site.name.toUpperCase(), 18, 96, 50, '#f1faff')
     line(lift ? 'HIGH JUMP   /   GO WEST' : '2X RELOAD   /   RESUPPLY', 20, 136, 29, tint)

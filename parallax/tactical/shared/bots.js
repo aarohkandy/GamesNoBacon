@@ -46,6 +46,13 @@ const upperRoutes = {
       { x: -34.8, z: -6.58 }, { x: -32.45, z: -6.58 },
     ],
   },
+  bay: {
+    site: 'A', top: 3.42, overlook: { x: -35.48, y: 4.82, z: -11.1 },
+    cover: {}, path: [
+      { x: -36.26, z: 13.55 }, { x: -39, z: 13.55 },
+      { x: -39, z: -22.5 }, { x: -36.5, z: -22.5 },
+    ]
+  },
   ridge: {
     site: 'B', top: 2.73, overlook: { x: 26.82, y: 4.13, z: -4.52 },
     cover: { a: { x: 22, z: 26.8 } }, path: [
@@ -55,11 +62,19 @@ const upperRoutes = {
   },
 }
 
-function upperPlan(p, time, towardSouth, joining = false) {
-  const path = upperRoutes[mapId].path.slice()
+const ferryGallery = {
+  site: 'B', top: 2.85, overlook: { x: 39.2, y: 4.25, z: -7.6 },
+  cover: {}, path: [
+    { x: 41.95, z: 12.86 }, { x: 39.6, z: 12.86 },
+    { x: 39.6, z: -16.5 }, { x: 37.2, z: -16.5 }
+  ]
+}
+
+function upperPlan(p, time, towardSouth, route, joining = false) {
+  const path = route.path.slice()
   if (towardSouth) path.reverse()
-  const cover = upperRoutes[mapId].cover[p.team]
-  return { path, cover, index: joining ? 2 : 0, check: time + 1, last: point(p), leaving: joining }
+  const cover = route.cover[p.team]
+  return { path, cover, top: route.top, index: joining ? 2 : 0, check: time + 1, last: point(p), leaving: joining }
 }
 
 // Slots are stable even after a squadmate is eliminated. Each squad has an
@@ -97,8 +112,9 @@ function squadFor(game, p) {
     // draw, and never divert a replacement bot joining away from spawn.
     if (b.role === 'flank' && !game.device && game.time - state.start < 1 && dist(p, spawns[p.team][0]) < 9) {
       const assigned = p.team === 'a' ? state.a.main : sites[(slot + game.round) % sites.length]
-      if (upperRoutes[mapId].site === assigned.id) {
-        b.flank = upperPlan(p, game.time, p.team === 'b')
+      const route = mapId === 'bay' && assigned.id === 'B' ? ferryGallery : upperRoutes[mapId]
+      if (route.site === assigned.id) {
+        b.flank = upperPlan(p, game.time, p.team === 'b', route)
         // Rotate the exposed lift approach with the covered stair climb.
         if (mapId === 'cape' && p.team === 'a' && (state.plan & 0x2000) && game.power) {
           b.flank.pad = powerSites.cape
@@ -184,7 +200,7 @@ function upperStep(game, p, b, radio, elapsed) {
   const threatened = b.focus && (dist(p, b.focus) < 7.5 || now - p.lastHurt < 1)
   const alarm = game.device || b.operator || threatened || assist || stalled || game.remaining < 16
   if (!f.index) {
-    if (alarm || elapsed > 13) return stop()
+    if (alarm || elapsed > (mapId === 'bay' ? 16 : 13)) return stop()
     if (f.cover && dist(p, f.cover) > 1.2) return nextStep(b, p, now, f.cover)
     f.cover = null
     if (f.pad && !game.power.used && dist(p, f.pad) > .61) return nextStep(b, p, now, f.pad)
@@ -196,7 +212,7 @@ function upperStep(game, p, b, radio, elapsed) {
   // burst. Low health, a link or a blocked stair still calls for an exit.
   if (threatened && !f.leaving && !game.device && game.remaining > 16 && !stalled &&
       f.index === 2 && dist(p, f.path[1]) < 9 && p.hp > 50 && !p.reload && p.y > 1.5) {
-    if (p.y < upperRoutes[mapId].top) return f.path[2]
+    if (p.y < f.top) return f.path[2]
     f.holdUntil ??= now + .85
     if (now < f.holdUntil) {
       f.check = now + 1
@@ -220,7 +236,7 @@ function upperStep(game, p, b, radio, elapsed) {
 // Scan a fixed, visible architectural feature on a staggered patrol rhythm.
 // Opponents must still enter the ordinary view cone and pass reaction delay.
 function checkOverlook(game, p, b) {
-  const post = upperRoutes[mapId].overlook
+  const post = mapId === 'bay' && p.x > 0 ? ferryGallery.overlook : upperRoutes[mapId].overlook
   if (p.y > .4 || game.device?.remaining < 10 || (game.time + b.slot * 1.17) % 5.6 > 1.55 ||
       dist(p, post) > 15 || !visible(p.x, p.z, post.x, post.z, eye(p), post.y)) return null
   return post
@@ -379,7 +395,7 @@ function usePower(game, p, b, radio, skill, u, dt) {
     const gear = GEAR[p.gun]
     const holding = p.action === 'power' && p.interact > 0
     if (!holding && p.reserve > gear.reserve - gear.mag) {
-      if (p.team !== 'a' || b.role !== 'flank' || radio.main.id !== 'B') return false
+      if (mapId !== 'ridge' || p.team !== 'a' || b.role !== 'flank' || radio.main.id !== 'B') return false
       if (!game.players.some(q => q !== p && q.team === p.team && q.alive &&
           q.x > 4 && q.x < relayShutter.x && q.z > -2.5 && q.z < relayShutter.z + 6)) return false
     }
@@ -415,9 +431,11 @@ export function botInput(game, p, dt) {
   // A human can disconnect on a stair. Route the substitute to the closer
   // foot rather than asking the street graph to start inside a solid riser.
   if (!b.flank && p.grounded && p.y > .08) {
-    const [, south, north] = upperRoutes[mapId].path
-    if (Math.abs(p.x - south.x) < 1.3 && p.z < south.z && p.z > north.z) {
-      b.flank = upperPlan(p, now, dist(p, south) < dist(p, north), true)
+    const route = mapId === 'bay' && p.x > 0 ? ferryGallery : upperRoutes[mapId]
+    const [, south, north] = route.path
+    const width = mapId === 'bay' ? 2 : 1.3
+    if (Math.abs(p.x - south.x) < width && p.z < south.z && p.z > north.z) {
+      b.flank = upperPlan(p, now, dist(p, south) < dist(p, north), route, true)
     }
   }
   let waypoint
@@ -433,7 +451,7 @@ export function botInput(game, p, dt) {
   steer(game, p, b, skill, waypoint, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2
-  const charging = mapId === 'ridge' && inPowerField(game.power, mapId, p)
+  const charging = powerSites[mapId].effect === 'charge' && inPowerField(game.power, mapId, p)
   const low = p.ammo <= GEAR[p.gun].mag * (charging ? .75 : .34)
   const safe = !b.focus && (!b.contact || now - b.contact.time > 1.2)
   u.reload = !p.reload && p.reserve > 0 && (!p.ammo || (low && safe))

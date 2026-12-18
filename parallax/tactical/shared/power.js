@@ -12,6 +12,10 @@ export const powerSites = {
     name: 'Hull Rail lift', effect: 'lift', x: -32.2, z: 10.9, radius: 1.52,
     console: { x: -30.795, y: 1.38, z: 10.9, yaw: -Math.PI / 2 }
   },
+  bay: {
+    name: 'Shore power', effect: 'charge', x: 13, z: 8, radius: 6,
+    console: { x: 14.79, y: 1.38, z: 8, yaw: -Math.PI / 2 }
+  },
   ridge: {
     name: 'Relay capacitor', effect: 'charge', x: 31, z: 5.6, radius: 6,
     console: { x: 32.78, y: 1.38, z: 5.6, yaw: -Math.PI / 2 }

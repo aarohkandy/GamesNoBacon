@@ -269,7 +269,7 @@ function equipment(g, p, input, dt) {
     event(g, { type: 'swap', id: p.id, gun: p.gun })
   }
   if (p.reload > 0) {
-    const charged = g.map === 'ridge' && inPowerField(g.power, g.map, p)
+    const charged = powerSites[g.map].effect === 'charge' && inPowerField(g.power, g.map, p)
     p.reload = Math.max(0, p.reload - dt * (charged ? 2 : 1))
     if (!p.reload) {
       const count = Math.min(GEAR[p.gun].mag - p.ammo, p.reserve)
