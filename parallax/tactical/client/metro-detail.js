@@ -1,9 +1,12 @@
+import { marketSign } from './seattle-market.js'
+
 // Raised structures are supported on existing collision roofs. The horizontal
 // cues in the platform signs line up with the foundry and concourse entrances.
 const ink=0x152530,slate=0x486172,silver=0x9faeb2,brass=0xb18f61
 const orange=0xff6d37,cyan=0x54e0fa,pearl=0xffcd89
 
 export function addDistrictDetails(kit,loc,low){
+  marketSign(kit)
   const f=kit.frame()
   function billboard(x,z,y,angle,width,height,id) {
     const face=kit.frame(x,z,Math.sin(angle),Math.cos(angle))

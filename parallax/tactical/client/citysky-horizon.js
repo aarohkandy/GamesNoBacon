@@ -1,3 +1,4 @@
+import { buildNeedle } from './seattle-center.js'
 import * as T from 'three'
 import { buildLoft } from './citysky-loft.js'
 
@@ -293,7 +294,7 @@ function transportSpine(g,axis,sign,limit,y) {
 // A split toroidal observatory sits on the weather side of the district. Its
 // bridge, turbine ring and suspended service floors read clearly through rain.
 function stratosphere(g) {
-  const x=-17,z=-72,y=38
+  const x=39,z=70,y=38
   for(const side of [-1,1]){
     buildLoft(g,x+side*10.3,z,10.55,13.4,43+(side===1?5:0),side===1?2:4,side===1?284:286,true)
     for(let j=0;j<3;j++){
@@ -313,17 +314,24 @@ function stratosphere(g) {
 }
 
 export function buildHorizon(scene,quality,random,flash) {
+  buildNeedle(scene,quality==='low')
   const material=cityMaterial(flash)
   let serial=1
   for(let side=0;side<4;side++) {
     const axis=side%2===0
     const sign=side<2?-1:1
     const g=new Facade()
-    transportSpine(g,axis,sign,45.5+side*.8,side===1?12:side===0?7.3:9.6)
-    if(side===0){
-      stratosphere(g)
-      buildLoft(g,12.2,-61.7,17.7,14.5,37.6,1,351,true)
+    if(side===1) {
+      g.shell(-40,-11,0,5,10,77,.17,alloy)
+      g.shell(-42,-4,0,4,.63,77,.12,steel)
     }
+    if(side!==1)transportSpine(g,axis,sign,45.5+side*.8,side===0?7.3:9.6)
+    if(side===0){
+      // The northern end of the elevated highway meets this short terminal.
+      buildLoft(g,-11,-71,14,13.7,20.4,1,351,true)
+      tower(g,-27,-111,13,17,33,5,92,true)
+    }
+    if(side===2)stratosphere(g)
     if(side===2)buildLoft(g,1,67,21,14,49,2,373,true)
     for(let row=0;row<(quality==='low'?2:3);row++){
       const count=row===0?8:row===1?13:17
@@ -332,12 +340,20 @@ export function buildHorizon(scene,quality,random,flash) {
         const u=(j-(count-1)/2)*gap+(random()-.5)*3.2
         const v=sign*([59,95,145][row]+random()*(row?16:4))
         if(side===0 && row===0 && u>-40 && u<26)continue
-        if(side===2 && row===0 && Math.abs(u)<17)continue
+        if(side===2 && row===0 && u>-17 && u<64)continue
         if(side===3 && row===0 && Math.abs(u)<11)continue
         if(row===0 && Math.abs(u)>60)continue
         const w=gap*(.61+random()*.25),d=gap*(.56+random()*.38)
         const h= row===0 ? 17+random()**1.5*34 : row===1 ? 28+random()**1.8*58 : 36+random()**1.3*94
         const px=axis?u:v,pz=axis?v:u,style=Math.floor(random()*12)
+        // Elliott Bay opens down the entire west side. Reserve a wedge of
+        // open sky behind the Needle, including when crossing the district.
+        if(side===1)continue
+        if(side!==3 && px < -47)continue
+        if(side===0 && px < 17 && px < -v*.16){
+          if(px>-23)buildLoft(g,px,pz,w,d,28+serial%7,0,serial++,false)
+          continue
+        }
         // Keep taller sculpted towers clear of the transit shafts and offset
         // the two opposing skylines, including their low skyline gaps.
         const close=row===0

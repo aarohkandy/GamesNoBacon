@@ -41,12 +41,17 @@ function bulbs(scene,flash) {
     const u=j*18
     light(u,8.86,-43.34,3.2,0xfd8d42,.59)
     light(u,11.16,44.94,3,0x6ee6ff,.44)
-    light(-44.1,13.62,u,2.9,0xf89b62,.54)
+    light(-42,-3.3,u,2.9,0xf89b62,.54)
     light(45.72,11.22,u,2.8,0x59e6ff,.49)
   }
   for(let i=0;i<16;i++){
     const a=Math.PI*2*i/16
-    light(-17+6.24*Math.cos(a),38+6.24*Math.sin(a),-63.23,2.15,0x8cf5ff,.65)
+    light(39+6.24*Math.cos(a),38+6.24*Math.sin(a),78.77,2.15,0x8cf5ff,.65)
+  }
+  light(-132,180.5,-262,14,0xff3528,1.45)
+  for(let j=0;j<25;j++){
+    const a=j*Math.PI*2/25
+    light(-132+24*Math.cos(a),145,-262+24*Math.sin(a),23,0xffc683,.67)
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -88,7 +93,7 @@ function turbine(scene) {
   // The canopy's interior is actually open. Light from the storm passes
   // between the rotating stator blades and the nearest lamp strip.
   const rotor=new T.Group()
-  rotor.position.set(-17,38,-63.76)
+  rotor.position.set(39,38,78.24)
   rotor.name='Rain District / crown turbine'
   const bronze=new T.MeshStandardMaterial({color:0xa78a68,roughness:.37,metalness:.79})
   const cool=new T.MeshBasicMaterial({color:new T.Color(0x6adff4).multiplyScalar(2.1)})

@@ -1,3 +1,4 @@
+import { waterfront } from './elliott-pier.js'
 import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
 import { buildSignals } from './citysky-signal.js'
@@ -55,7 +56,7 @@ function buildClouds(scene,uniforms) {
       void main(){
         vec3 d=normalize(ray);
         float v=max(0.,d.y);
-        vec3 focus=normalize(vec3(-.35,.36,-.84));
+        vec3 focus=normalize(vec3(-.11,.32,-.84));
         float scatter=max(0.,dot(d,focus));
         float rim=pow(scatter,7.);
         float high=smoothstep(.03,1.,v);
@@ -79,6 +80,10 @@ function buildClouds(scene,uniforms) {
         color+=glow+vec3(.087,.040,.035)*pow(max(dot(d,normalize(vec3(-1.,.08,.1))),0.),9.);
         float lowMist=1.-smoothstep(.025,.44,v);
         color=mix(color,vec3(.127,.201,.298)+vec3(.075,.11,.12)*rim,.8*lowMist);
+        float amber=max(dot(d,normalize(vec3(-1.,.098,-.17))),0.);
+        float breakInClouds=pow(amber,4.)*exp(-7.6*abs(v-.115));
+        color+=vec3(.78,.294,.125)*breakInClouds*(1.15-.51*coverage);
+        color+=vec3(1.62,.82,.43)*pow(amber,214.)*(1.-coverage*.7);
         color+=vec3(.058,.075,.12)*flash;
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
@@ -224,11 +229,13 @@ export function buildCitySky(scene,quality) {
   const uniforms={time:{value:0},field:{value:cloudMap(random)},flash:{value:0}}
   buildClouds(scene,uniforms)
   buildHorizon(scene,quality,random,uniforms.flash)
+  const harbour=waterfront(scene,quality,uniforms)
   const rain=buildRain(scene,uniforms,quality,random)
   buildMist(scene,uniforms)
   const traffic=buildCityExpress(scene,quality)
   const signals=buildSignals(scene,uniforms,random)
   return (time,_camera,reduced=false)=>{
+    harbour(time)
     rain(reduced)
     traffic(time,reduced)
     uniforms.time.value=time

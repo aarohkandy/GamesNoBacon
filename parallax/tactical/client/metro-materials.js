@@ -3,30 +3,30 @@ import { brushedSheet } from './case-lid.js'
 import { interior, setGlassShader } from './metro-rooms.js'
 
 const names = [
-  ['03','RAIL EXCHANGE','#ffae60','#152431'],
-  ['01','KITE  COFFEE','#ffd58d','#281920'],
-  ['VS','VESTA  HOTEL','#ff6e75','#321724'],
-  ['LW','LUMEN  WORKS','#62eeff','#102c3d'],
-  ['16','STUDIO   16','#b3ffd1','#162f36'],
+  ['03','PIKE  PLACE','#ffae60','#152431'],
+  ['01','SOUND  COFFEE','#ffd58d','#281920'],
+  ['VS','BELLTOWN  INN','#ff6e75','#321724'],
+  ['LW','PIER  FISH  CO.','#62eeff','#102c3d'],
+  ['16','CEDAR  STREET','#b3ffd1','#162f36'],
   ['23','NORTHBOUND','#b9ecff','#1a2938'],
-  ['MX','MATRIX   TAXI','#ffd438','#302318'],
+  ['MX','SEATTLE TAXI','#ffd438','#302318'],
   ['07','NIGHT  MARKET','#ff9e73','#371b25'],
   ['A','FOUNDRY','#ffbf60','#642516'],
   ['B','CONCOURSE','#90fdff','#123e60'],
-  ['N°','NOVA  OPTICS','#e998ff','#231529'],
-  ['9','NINE   ROOMS','#feca89','#2a2422'],
-  ['TR','R A I N   L I N E','#f0f5ff','#1b3141'],
+  ['N°','SEATTLE  ART','#e998ff','#231529'],
+  ['9','ELLIOTT  BAY','#feca89','#2a2422'],
+  ['TR','M O N O R A I L','#f0f5ff','#1b3141'],
   ['04','EAST  ARCADE','#79f5e7','#113239'],
-  ['KT','KATO    MOTORS','#ff5044','#391c26'],
+  ['KT','AUTO    SERVICE','#ff5044','#391c26'],
 ]
 const spots = [
   ['','','#cf4436','#ffac58','#ffe3a0'],
   ['ORBIT','LIFE', '#1365b8','#0d1e41','#94f6ff'],
-  ['NOVA','16', '#ab346d','#251548','#ffe6aa'],
+  ['PIER','57', '#ab346d','#251548','#ffe6aa'],
   ['MIZU','H₂O', '#1ae2d3','#045b78','#f0fefd'],
   ['A','01', '#ce5914','#571d14','#ffe09e'],
   ['B','02', '#125682','#09344a','#8bffff'],
-  ['VESTA','HOTEL', '#e6516e','#2b182c','#ffe8b8'],
+  ['SEATTLE','HOTEL', '#e6516e','#2b182c','#ffe8b8'],
   ['','','#213843','#152430','#dbdace'],
 ]
 export function metroMaterials(low) {
@@ -75,7 +75,7 @@ export function metroMaterials(low) {
       for(const x of [12,424])for(let k=0;k<9;k++){
         if(k%2===0)rect(x+k%3*26,27+Math.floor(k/3)*26,26,26,pigment)
       }
-      text('MATRIX TAXI',256,68,55,pigment,292,900)
+      text('SEATTLE TAXI',256,68,55,pigment,292,900)
     }else if(i===14){
       c.save();c.transform(1,0,-.28,1,18,0)
       for(const x of [28,52,76])rect(x,29,14,70,pigment)
@@ -133,7 +133,7 @@ export function metroMaterials(low) {
         for(let j=0;j<6;j++)rect(x+5+10*j,-17,7,8,ink)
       }
       c.restore()
-      text('RAIN LINE',128,447,39,'#edbb87',203,800)
+      text('SEATTLE',128,447,39,'#edbb87',203,800)
       for(let j=0;j<512;j+=4)rect(0,j,256,.65,'rgba(18,9,18,.25)')
       return
     }
