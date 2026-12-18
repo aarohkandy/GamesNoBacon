@@ -364,3 +364,69 @@ describe('lifting the aiming hand from a desk',()=>{
     expect(low.pitch).toBeLessThan(-.035)
   })
 })
+
+describe('private follow-view leg cues', () => {
+  it.each([false,true])('reports anatomical side with either aiming hand (lefty %s), no extra game fields', lefty => {
+    const s = replay({feet:0,lefty},20)
+    const pose = (player:Player) => s.control.hands(s.frame(player).state)
+    expect(pose({}).step).toBeUndefined()
+    expect(pose({feet:.31}).step?.lift).toBeGreaterThan(.42)
+    s.hold({feet:.31},.20)
+    s.hold({feet:0},.10)
+    const gesture = s.frame({lift:-.43})
+    const measured = s.control.hands(gesture.state).step!
+    expect(measured.lift).toBeLessThan(-.67)
+    expect(measured.cadence).toBeCloseTo(500/350)
+    expect(gesture.command).not.toHaveProperty('step')
+    expect(s.control.snapshot(0)).not.toHaveProperty('step')
+    expect(pose({knees:false}).step).toBeUndefined()
+    expect(pose({lift:-.45}).step).toBeUndefined()
+  })
+
+  it('gates on the existing confirmed step and suppresses hints on reset, ambiguity, crouch or seated input', () => {
+    const s = replay()
+    const posed = (player:Player) => s.control.hands(s.frame(player).state).step
+    expect(posed({lift:.16})).toBeUndefined()
+    expect(posed({lift:.16})?.lift).toBeGreaterThan(0)
+    const held = s.hold({lift:.52},.8)
+    expect(held.command.forward).toBe(0)
+    expect(s.control.hands(held.state).step?.lift).toBe(1)
+    expect(posed({lift:.42,reach:true})).toBeUndefined()
+    expect(posed({})).toBeUndefined()
+    expect(posed({lift:-.48})?.lift).toBeLessThan(-.8)
+    const crouch = s.hold({lift:-.48,dip:.37},.56)
+    expect(crouch.state.crouch).toBe(true)
+    expect(s.control.hands(crouch.state).step).toBeUndefined()
+    s.control.setTorso(true)
+    expect(posed({lift:.35})).toBeUndefined()
+    s.control.setTorso(false)
+    expect(posed({lift:.4,second:true})).toBeUndefined()
+    s.control.reset()
+    expect(posed({lift:.35})).toBeUndefined()
+  })
+})
+
+it('keeps a high single-leg lift visible near the lower edge after a calibrated two-foot stance', () => {
+  const control = new MotionControl()
+  control.setPlaying(true)
+  let time = 0
+  function frame(left=1,right=1) {
+    const raw=observation({span:.24,shoulders:.43})
+    const p=raw.poses[0]
+    p[0].y=.281
+    p[23].y=p[24].y=.67
+    p[25].y=.67+.144*left; p[26].y=.67+.144*right
+    p[27].y=.814+.144*left; p[28].y=.814+.144*right
+    control.receive({...raw,time:time+=66})
+    return control.sample(time)
+  }
+  for(let i=0;i<30;i++)frame()
+  expect(frame().stride).toBe('ready')
+  const high=frame(1,.39)
+  expect(high.stride).toBe('walk')
+  expect(control.hands(high).step?.lift).toBe(1)
+  for(let i=0;i<10;i++)frame(1,.39)
+  expect(frame(1,.39).forward).toBe(0)
+  expect(frame(.58,.41).stride).toBe('hidden')
+  expect(frame(.39,1).stride).toBe('hidden')
+})

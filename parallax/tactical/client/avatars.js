@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
 import { followPulse, strike, wristBounce } from './finger-pulse.js';
+import { stepRhythm, footTravel } from './operator-stride.js';
 import { createBalance, adjustStance } from './operator-balance.js';
 import { mirroredArm, seatCoil, crossing } from './operator-mirror.js';
 import { waveLift, raisePalm } from './operator-wave.js';
@@ -67,7 +68,9 @@ function holdFoot(plant, position, c, s, airbornePhase, canPlant) {
   const x = position.x + target.x * c + target.z * s;
   const z = position.z + target.z * c - target.x * s;
   const dx = plant.x - x, dz = plant.z - z;
-  if (!plant.held || dx * dx + dz * dz > .0144) {
+  // The 30 Hz simulation can advance by .193 m between samples during
+  // a sprint. Allow one full tick of correction during a cadence change.
+  if (!plant.held || dx * dx + dz * dz > .0441) {
     // A fresh contact, teleport or abrupt turn starts a new support point.
     plant.x = x;
     plant.z = z;
@@ -134,6 +137,7 @@ export function createAthlete(team, createTagger, id = 0) {
   group.add(body);
   const shadow = operatorContact(group);
   const balance = createBalance();
+  const rhythm = stepRhythm();
   let bounce;
 
   const rack = new Map();
@@ -162,6 +166,7 @@ export function createAthlete(team, createTagger, id = 0) {
       body.updateMorphTargets();
       group.name = 'Operator ' + team + '/' + kit.seed;
       balance.reset();
+      rhythm.reset();
       stride = kit.phase;
       gaitX = gaitZ = hipYaw = 0;
       lead = 1;
@@ -239,11 +244,15 @@ export function createAthlete(team, createTagger, id = 0) {
     gaitX = damp(gaitX, speed * clamp(state.strafe ?? 0, -1, 1), 23, step);
     gaitZ = damp(gaitZ, -speed * clamp(state.forward ?? 1, -1, 1), 23, step);
     const gaitSpeed = Math.hypot(gaitX, gaitZ);
-    const cadence = (.91 + .215 * gaitSpeed) * pace * Math.min(1, gaitSpeed);
+    const rate = (.91 + .215 * gaitSpeed) * pace * Math.min(1, gaitSpeed);
+    const stepping = wrist && alive && state.motion?.webcam && state.grounded !== false && !state.crouch && !state.interact;
+    if (!stepping) rhythm.reset();
+    rhythm.update(stepping ? state.motion.step : null, stride, rate, gaitSpeed, step);
+    const { cadence } = rhythm;
     const cycleTime = cadence > .001 ? 1 / cadence : 0;
     const length = gaitSpeed * cycleTime;
     const support = Math.min(.56, (.59 - .135 * crouch) / Math.max(.01, length));
-    stride = (stride + step * turn * cadence) % turn;
+    stride = (rhythm.stride + step * turn * cadence) % turn;
     const walking = smoothstep(gaitSpeed, .05, 1.25);
     balance.update(step, group.rotation.y, state, walking);
     const landing = balance.impact * (1 - .85 * crouch);
@@ -269,7 +278,8 @@ export function createAthlete(team, createTagger, id = 0) {
     const settle = planted * (.044 + .009 * stance + .012 * focus);
     const hipHeight = 0.898 - crouch * 0.4814 - .42 * settle - .069 * landing
       - moving * (1 - 0.63 * crouch) * (0.036 + 0.025 * Math.cos(stride * 2)) + breath;
-    const transfer = (.038 + .015 * Math.abs(lateral)) * load + shift + balance.shift - .029 * planted * (1 - rest)
+    const heldKnee = rhythm.lift * (1 - walking);
+    const transfer = -.085 * heldKnee + (.038 + .015 * Math.abs(lateral)) * load + shift + balance.shift - .029 * planted * (1 - rest)
       - (.067 + .017 * stance) * crouch * (1 - .55 * moving) * (1 - drop);
     root.position.set(transfer, THREE.MathUtils.lerp(hipHeight, 0.248, drop), .063 * crouch + settle);
     root.rotation.set(0.089 * drop, hipYaw + balance.hip - .135 * sway * forward + .079 * stance * rest, fallSign * drop * 1.533);
@@ -335,15 +345,20 @@ export function createAthlete(team, createTagger, id = 0) {
       const swing = Math.max(0, (cycle - support) / (1 - support));
       // Cubic recovery joins the constant-speed ground stroke at both ends.
       // The heel comes up early and rolls forward under the advancing knee.
-      const travel = (.5 * support - cycle + smoothstep(swing, 0, 1)) * cycleTime * walking;
-      const lift = Math.sin(Math.PI * swing) * walking;
+      const travel = footTravel(cycle, swing, support, cycleTime, gaitSpeed) * walking;
+      // Lift a parked foot directly. During travel, bend the measured leg
+      // only as it swings. The weight-bearing sole stays on the surface.
+      const held = Math.max(0, side * heldKnee);
+      const effort = Math.max(0, side * rhythm.lift);
+      const recovery = Math.sin(Math.PI * swing) * walking;
+      const lift = recovery + held;
       const heel = Math.cos(Math.PI * swing);
-      const clearance = lift * (.108 - .045 * crouch + sprint * (.089 + .058 * heel));
+      const clearance = recovery * (.108 - .045 * crouch + sprint * (.089 + .058 * heel) + .103 * effort) + .27 * held;
       origin.set(0.093 * side, -0.007, 0);
       target.set(
         side * width + travel * gaitX,
         .093 - hipHeight + clearance,
-        side * stagger + travel * gaitZ - .017 * crouch,
+        side * stagger + travel * gaitZ - .017 * crouch - .095 * held,
       );
       const pivotStep = side < 0 ? balance.left : balance.right;
       adjustStance(target, pivotStep);
@@ -364,10 +379,15 @@ export function createAthlete(team, createTagger, id = 0) {
       target.applyQuaternion(inverseRoll);
       const toeYaw = hipYaw + pivotStep.yaw - root.rotation.y - .16 * side;
       shadow.foot(root, target, side, lift, drop, toeYaw);
-      const roll = lift * (-.21 - .26 * sprint - (.27 + .17 * sprint) * heel) * forward;
+      // At a quick cadence change the body can outrun the trailing leg.
+      // Rock onto the toe 186 mm in front of the ankle, preserving that
+      // world-space point while the shoe clears the floor.
+      const tip = stepping && target.z > .18 ? clamp((target.distanceTo(origin) - .838) * 5.6, 0, .50) : 0;
+      if (tip) target.y += .091 * (Math.cos(tip) - 1) + .186 * Math.sin(tip);
+      const roll = -tip - .28 * held + recovery * (-.21 - .26 * sprint - (.27 + .17 * sprint) * heel) * forward;
       // The contact patch is centred 54 mm ahead of the ankle and 91 mm
       // below it. Retract the ankle as the boot rolls over this point.
-      const pivot = .091 * Math.sin(roll) + .054 * (Math.cos(roll) - 1);
+      const pivot = .091 * Math.sin(roll) + .054 * (Math.cos(roll) - 1) + .132 * (Math.cos(tip) - 1);
       target.x += Math.sin(toeYaw) * pivot;
       target.z += Math.cos(toeYaw) * pivot;
       jointBetween(thigh, shin, 0.418, 0.407, (.23 + .24 * planted) * side + 0.75 * drop * fallSign, Math.sin(drop * Math.PI) * 0.66, -1);

@@ -1,7 +1,7 @@
 import { Greeting } from './greeting'
 import { Gestures } from '../../src/gestures'
 import { TorsoControls } from '../../src/torso'
-import type { Stride } from '../../src/stride'
+import type { StepCue, Stride } from '../../src/stride'
 import { ShoulderAim } from './shoulder-aim'
 import type { ProjectedHand, TrackingFrame, TrackingState } from '../../src/tracking'
 
@@ -290,12 +290,13 @@ export class MotionControl {
   }
 
   hands(state:MotionSample):{
-    left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean; sighting:boolean; triggerReady:boolean
+    step?:StepCue; left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean; sighting:boolean; triggerReady:boolean
   } {
     const leftHanded = this.leftHanded
     if(!this.responding||state.status!=='locked')return {...atRest(),leftHanded}
     const sighting = state.aimingHand && !state.interact && !this.tracker.reaching
-    return {left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded,sighting,triggerReady:state.triggerReady}
+    const step = state.stride==='hidden'||state.crouch||state.interact||this.tracker.reaching ? undefined : this.tracker.step
+    return {step,left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded,sighting,triggerReady:state.triggerReady}
   }
   snapshot(now:number){
     const state = this.sample(now)

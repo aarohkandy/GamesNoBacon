@@ -240,6 +240,7 @@ export class Gestures {
   }
 
   get stride() { return this.steps.current }
+  get step() { return this.steps.step }
   get triggerReady() { return this.contact.ready }
   get reaching() { return this.reachingSince !== undefined }
 
