@@ -1,8 +1,7 @@
-import { district } from '../../shared/bay-district.js'
+import { district, overhead } from '../../shared/bay-district.js'
 import { cord } from '../bay-lines.js'
 import { tram, promenade } from '../bay-street.js'
 import { delivery } from '../bay-delivery.js'
-import { cypress } from '../bay-cypress.js'
 
 const ink=0x282821, iron=0x2f423d, ivory=0xe6dec9, oak=0x794a32
 const brass=0xc89c5a, red=0x913b27, green=0x364832
@@ -16,6 +15,16 @@ function shelter(kit,b,uv){
   f.box(0,h-.314,0,w+.427,.326,d+.53,ivory)
   f.box(0,h-.136,0,w+.47,.091,d+.65,color)
   for(const s of sides){
+    const end=kit.frame(x+s*w*.5,z,s,0)
+    end.box(0,1.742,.06,d-.413,1.753,.117,ivory,'shell')
+    end.face(0,1.742,.122,d-.608,1.56,ink,'trim')
+    end.face(0,1.742,.125,d-.749,1.464,0xd3cdbc,'glass',uv.room2)
+    end.box(0,1.746,.179,.094,1.531,.105,iron)
+    const key=s>0?uv.post1:uv.post0
+    end.face(-.717,1.714,.134,.784,1.22,0xffe9c0,'paint',key)
+    end.box(0,2.814,.212,d-.211,.231,.616,iron,'steel')
+    end.box(0,.841,.278,d-.332,.157,.631,oak,'wood')
+    end.box(0,2.71,.383,d-.471,.062,.074,0xffd89f,'light')
     const g=kit.frame(x,z+s*d*.5,0,s)
     g.box(0,2.921,.075,w-.35,.79,.127,brass)
     g.face(0,2.921,.151,w-.473,.66,ivory,'paint',uv['shop'+(tone===1?8:9)])
@@ -68,13 +77,31 @@ function sculpture(kit,b){
   f.face(0,.232,1.534,.71,.341,brass,'trim')
 }
 
+function turntable(f,center) {
+  const radius=3.936
+  const at=(r,t,h)=>f.p(center+Math.cos(t)*r,h,16+Math.sin(t)*r)
+  for(let j=0;j<48;j++){
+    const a=Math.PI*j/24,b=Math.PI*(j+1)/24
+    for(const [r,d,mat,tint,h] of /** @type {[number,number,string,number,number][]} */ ([
+      [0,radius-.164,'wood',0x87765f,.024],[radius-.164,.217,'steel',0x343231,.036],
+      [radius-.118,.064,'trim',0x958e7d,.043]
+    ])){
+      if(!r)f.quad(mat,tint,at(d,a,h),at(0,a,h),at(d,b,h),at(d,b,h))
+      else f.quad(mat,tint,at(r+d,a,h),at(r,a,h),at(r,b,h),at(r+d,b,h))
+    }
+    const [x,y,z]=at(radius-.136,a,.047)
+    f.box(x,y,z,.067,.012,.056,brass,'trim')
+  }
+}
 function catenary(kit,uv,low) {
   const f=kit.frame()
+  turntable(f,57.15)
+  turntable(f,124.81)
   for(const s of [-1,0,1]){
-    f.box(91,.012,16+s*.765,78,.024,.17,ink)
-    f.box(91,.03,16+s*.765,78,.018,.071,0xafa399)
+    f.box(91,.016,16+s*.765,75.63,.032,.17,ink)
+    f.box(91,.037,16+s*.765,75.73,.018,.071,0xafa399)
   }
-  const locations=[54.44,69,92,112,128.964]
+  const locations=overhead
   for(let i=0;i<locations.length;i++){
     const x=locations[i]
     for(const side of sides) {
@@ -89,6 +116,13 @@ function catenary(kit,uv,low) {
       if(!low||i===1){
         p.box(-.383,3.554,0,1.16,.343,.068,ivory)
         p.face(-.383,3.554,.042,1.115,.308,ivory,'district',uv.downtown16)
+        const other=kit.frame(x,z,side,0)
+        other.face(.383,3.554,.042,1.115,.308,ivory,'district',uv.downtown16)
+        if(i===1){
+          const cross=kit.frame(x,z,0,-side)
+          cross.box(.452,3.129,0,1.26,.33,.077,iron)
+          cross.face(.452,3.129,.044,1.22,.309,ivory,'district',uv.downtown17)
+        }
       }
     }
     cord(f,[x,5.68,10.516],[x,5.68,21.484],.023,.49,ink)
@@ -117,15 +151,5 @@ export function avenue(kit,uv,low){
       case 'tram':tram(rotator(kit,b,-1),{...b,x:0,z:0,w:b.d,d:b.w},uv,low,true);break
       case 'cityRail':case 'seaRail':promenade(kit,b,low);break
     }
-  }
-}
-
-export function avenueTrees(f,tiles,rand) {
-  for(const b of district){
-    if(b.role!=='tree')continue
-    const grove=b.x>101&&b.z<10
-    const h=grove?16.21+rand()*5.98:6.68+rand()*4.12
-    cypress(f,tiles,b.x,.625,b.z,grove?3.7:3.1,h,rand)
-    f.pipe(b.x,.48+.175*h,b.z,.187,.36*h,0x513923,'stone',6)
   }
 }

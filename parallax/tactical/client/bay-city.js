@@ -22,8 +22,8 @@ export function bayCity(scene,quality){
   california(kit,materials,uv,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
-    if(mesh.name.endsWith('/ leaf'))mesh.userData.skipDeckReflection=true
-    if(['brick','wood','leaf','bark','district'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
+    if(mesh.name.endsWith('/ leaf')||mesh.name.endsWith('/ grove'))mesh.userData.skipDeckReflection=true
+    if(['brick','wood','leaf','bark','district','grove'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
   }
   scene.add(group)
   const gates=boardingGates(scene,materials,low)

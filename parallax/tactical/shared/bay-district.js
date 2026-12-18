@@ -6,6 +6,7 @@ export const signalRoof=12.16
 export const district=[]
 export const districtNames=[]
 function solid(role,l,t,r,b,h,tone=0,y=0) {
+  if(role==='tree')h=3.4
   const p={kind:'district',role,x:(l+r)*.5,z:(t+b)*.5,w:r-l,d:b-t,h,tone,y}
   if(role==='stair')p.step=true
   district.push(p)
@@ -75,6 +76,11 @@ solid('tree',104,-1,106,1,.91)
 solid('tree',108,6,110,8,.91)
 solid('seat',88,4,90.7,5.25,1)
 solid('seat',110,-3,111.1,.11,1)
+export const overhead=[54.44,66.19,91.34,112,128.94]
+for(const x of overhead)for(const s of [-1,1]){
+  const z=16+s*5.484
+  solid('catenary',x-.149,z-.149,x+.149,z+.149,6.06)
+}
 solid('van',77,11.4,82.1,13.4,2.28,0)
 
 // California Street is the long cross-town sightline. One working line

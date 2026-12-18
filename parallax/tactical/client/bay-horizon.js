@@ -1,4 +1,3 @@
-import { avenueTrees } from './bay-quarter/avenue.js'
 import { boatyard } from './bay-boatyard.js'
 import { marina, harborTug } from './bay-marina.js'
 import { gates } from '../shared/bay-explore.js'
@@ -7,7 +6,6 @@ import { headlands } from './bay-headlands.js'
 import * as T from 'three'
 import { streetscape } from './metro-kit.js'
 import { goldenGate } from './bay-bridge.js'
-import { seeded } from './bay-surfaces.js'
 import { bayCoast } from './bay-coast.js'
 
 function shoreline(f) {
@@ -19,11 +17,10 @@ function shoreline(f) {
 }
 
 export function baySky(scene,quality) {
-  const low=quality==='low', rand=seeded(13019)
+  const low=quality==='low'
   const kit=streetscape(low), world=kit.frame()
   goldenGate(kit.frame(-9,-205,-.177,.984),low)
   const {material:terrace,tiles}=terraces(world,low)
-  avenueTrees(world,tiles,rand)
   const tideline=headlands(scene,low,world,tiles)
   const sky=bayCoast(scene,low,tideline)
   shoreline(world)

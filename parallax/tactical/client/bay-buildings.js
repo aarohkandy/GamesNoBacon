@@ -1,3 +1,4 @@
+import { cord } from './bay-lines.js'
 import { warehouseSign } from './bay-archive.js'
 import { shopFitout, bladeFor, flowerBox } from './bay-shops.js'
 import { ferryTerminal } from './bay-ferry-terminal.js'
@@ -64,14 +65,20 @@ function escape(f,u,w,h,levels,low) {
     const y=3.92+stride*k
     f.box(u,y,.64,w,.093,1.24,iron)
     for(const a of [.4,.88])f.box(u,y+a,1.24,w,.046,.041,iron)
-    for(let i=0;i<=12;i++)f.box(u-w*.5+i*w/12,y+.45,1.24,.027,.9,.03,iron,'trim')
+    for(let i=0;i<=12;i++){
+      const a=u-w*.5+i*w/12
+      cord(f,f.p(a,y,1.24),f.p(a,y+.9,1.24),.015,0,iron)
+    }
     for(const s of [-1,1]) {
       f.box(u+s*w*.49,y+.89,.65,.065,.08,1.24,iron)
       f.box(u+s*w*.49,y+.44,.67,.036,.036,1.16,iron,'trim')
     }
     const x=u+w*.3
     for(const a of [-.31,.31])f.box(x+a,y+stride*.5,.88,.036,stride,.047,iron)
-    if(!low)for(let i=0;i<11;i++)f.box(x,y+i*stride/11,.88,.64,.032,.032,iron,'trim')
+    if(!low)for(let i=0;i<11;i++){
+      const h=y+i*stride/11
+      cord(f,f.p(x-.32,h,.88),f.p(x+.32,h,.88),.016,0,iron)
+    }
   }
 }
 
@@ -187,7 +194,7 @@ function roofPlant(f,b,i) {
     f.box(u,h+.42,v,1.34,.76,1.57,0x827b6f)
     f.pipe(u,h+.878,v,.474,.151,tar,'steel')
     f.pipe(u,h+.966,v,.346,.024,ash)
-    for(let j=-2;j<3;j++)f.box(u,h+.415+j*.114,v+.8,1.17,.04,.04,iron,'trim')
+    for(let j=-2;j<3;j++)f.face(u,h+.415+j*.114,v+.82,1.17,.04,iron,'trim')
   }
   if(i%3===0){
     f.pipe(x,h+1.38,z,.045,2.76,iron)
