@@ -88,6 +88,7 @@ const ocean=/* glsl */`
   uniform float time;
   uniform sampler2D field;
   uniform sampler2D quay;
+  uniform sampler2D tideline;
   uniform vec4 tender;
   uniform sampler2D deckMirror;
   uniform float deckBlend;
@@ -162,6 +163,10 @@ const ocean=/* glsl */`
     float wash=tail*max(propeller*smoothstep(8.1,11.4,aft),breakers*smoothstep(-9.2,-7.2,aft));
     float eddy=smoothstep(.34,.69,harbour.y)*smoothstep(.45,.91,froth)*.47;
     rgb=mix(rgb,vec3(.72,.76,.654),max(eddy,wash*power*froth));
+    vec2 shoreUv=vec2(.5+p.x/804.,(-p.z-82.)/362.);
+    float beach=texture2D(tideline,shoreUv+ripple*.006).r;
+    float whitecap=smoothstep(.14,.58,beach)*smoothstep(.28,.84,froth);
+    rgb=mix(rgb,vec3(.63,.641,.562),.8*whitecap);
     float air=1.-exp(-.0000082*d*d);
     gl_FragColor=vec4(mix(rgb,vec3(.85,.69,.54),air),1.);
     #include <tonemapping_fragment>
@@ -169,12 +174,12 @@ const ocean=/* glsl */`
   }
 `
 
-export function bayCoast(scene,low) {
+export function bayCoast(scene,low,tideline) {
   const ready={value:0}
   const hdr=new HDRLoader().load('/bay/evening_road_01_puresky_2k.hdr',()=>{ ready.value=1 })
   hdr.wrapS=T.RepeatWrapping
   const uniforms={ deckMirror:{value:null}, deckBlend:{value:0}, deckProject:{value:new T.Matrix4()},
-    quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
+    tideline:{value:tideline},quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
   const sky=new T.Mesh(new T.SphereGeometry(817,40,18),new T.ShaderMaterial({
     uniforms, side:T.BackSide,depthWrite:false,
     vertexShader:`

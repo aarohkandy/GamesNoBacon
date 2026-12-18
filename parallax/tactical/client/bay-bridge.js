@@ -5,7 +5,13 @@ const red=0xc04724, shaded=0x872718, vermilion=0xe25526
 const stone=0x777472, deck=0x4b3b30
 
 function tower(f,x,h) {
-  f.box(x,1,0,6.66,5.6,19.1,stone)
+  for(const [w,b,t,d,tint] of [
+    [8.74,-2,-.84,20.67,0x3b3633],[8.3,-.84,-.17,20.13,0x5a5043],
+    [7.57,-.17,.14,19.81,0x6f6154],[6.66,.14,3.67,19.1,stone]
+  ])f.box(x,(b+t)*.5,0,w,t-b,d,tint)
+  for(const s of [-1,1])for(let k=-3;k<=3;k++){
+    f.box(x+s*3.37,1.84,k*2.75,.09,3.48,.27,0x65574a)
+  }
   f.box(x,3.88,0,5.81,.68,17.51,0xb4997d)
   for(const s of [-1,1]) {
     const z=6.37*s
@@ -52,8 +58,14 @@ export function goldenGate(f,low) {
           f.box(x,y+1.87,s*5.91,.23,.178,.18,0xffd790,'light')
         }
       }
-      if(!main&&j%8===0){
-        f.box(x,(y-2)*.5,0,1.24,y+1,9.5,shaded)
+      if(!main&&j>0&&j%8===0){
+        f.box(x,-.95,0,2.68,3.4,12.71,0x796d5a)
+        f.box(x,.71,0,2.84,.35,12.94,0xb89c7d)
+        for(const sign of [-1,1]){
+          f.box(x,(y-.5)*.5,sign*4.81,1.24,y-.91,1.86,red)
+          f.box(x,1.26,sign*4.81,1.62,.86,2.37,shaded)
+        }
+        for(const t of [.42,.73,.91])f.box(x,y*t,0,1.25,.65,10,shaded)
       }
     }
   }

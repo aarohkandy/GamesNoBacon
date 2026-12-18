@@ -152,5 +152,5 @@ export function terraces(f,low) {
   f.box(0,-1,108,266,1.91,112,0x5a5648,'stone')
   f.box(146,-1,3,188,1.91,119,0x665f4d,'stone')
 
-  return material
+  return {material,tiles}
 }

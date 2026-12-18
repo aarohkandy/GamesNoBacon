@@ -52,12 +52,12 @@ function shoreline(f) {
 
 export function baySky(scene,quality) {
   const low=quality==='low', rand=seeded(13019)
-  const sky=bayCoast(scene,low)
   const kit=streetscape(low), world=kit.frame()
   goldenGate(kit.frame(-9,-205,-.177,.984),low)
-  headlands(scene,low)
   financial(world,rand,low)
-  const terrace=terraces(world,low)
+  const {material:terrace,tiles}=terraces(world,low)
+  const tideline=headlands(scene,low,world,tiles)
+  const sky=bayCoast(scene,low,tideline)
   shoreline(world)
   marina(kit,low)
   const tug=harborTug(scene,low)

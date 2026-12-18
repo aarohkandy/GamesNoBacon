@@ -3,8 +3,8 @@
 export const sunset = [-87, 24.64, -109]
 
 export function bayLighting(scene, key, hemi, rim) {
-  scene.fog.color.setHex(0xe7c2a7)
-  scene.fog.density = .00342
+  scene.fog.color.setHex(0xe0bfa7)
+  scene.fog.density = .00307
   scene.background.setHex(0x95afc9)
   scene.environmentIntensity = .66
   key.position.set(...sunset).multiplyScalar(1.52)
