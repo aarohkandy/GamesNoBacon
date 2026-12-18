@@ -38,8 +38,8 @@ export const galleryLights=[
 ]
 /** @type {Fixture[]} */
 const street=[
-  [[7.72,2.86,21],[5.82,.07,22],1.7,gold,.29],
-  [[-10.23,2.86,20],[-8.51,.07,20.43],1.71,ice,.275],
+  [[7.19,2.61,21],[5.82,.07,22],1.7,gold,.36],
+  [[-9.67,2.61,20],[-8.51,.07,20.43],1.71,0xff995c,.41],
   [[-3,4.04,7.45],[-3.68,.07,8.83],1.97,gold,.28],
   [[4.45,4.04,7.45],[5.19,.07,8.53],1.9,ice,.245],
   [[-22.6,4.9,-15.8],[-23.27,.07,-13.67],2.21,gold,.29],
@@ -82,7 +82,19 @@ function windowBars(boxes) {
 // radiance is stored, so they add no geometry or draw calls per frame.
 export function areaLights(city, boxes) {
   const lamps = fixtureLights(city).slice()
-  if (city) lamps.push(...windowBars(boxes))
+  if (city) {
+    lamps.push(...windowBars(boxes))
+    // The fishmonger's counter, florist's window and market clock spill.
+    lamps.push(
+      [[-9.86,2.54,22.6],[-10.6,.55,22.69],1.56,0xffb765,.82],
+      [[-9.84,2.56,18.9],[-10.77,.58,19.31],1.52,0xff9e60,.73],
+      [[7.35,2.55,22.8],[8.29,.62,22.86],1.38,0xffbd83,.67],
+      [[7.33,2.55,19.8],[8.21,.45,19.56],1.37,0xffb568,.74],
+      [[-7.08,4.39,20.26],[-6.87,1.13,20.43],1.52,0xff9a38,.57],
+      [[4.66,4.16,20.26],[4.57,1.61,19.94],1.35,0x9fc4dc,.28],
+      [[-.41,6.07,8.44],[-.63,1.67,9.13],3.83,0xff3512,.285]
+    )
+  }
   else for (const sign of [-1,1]) {
     const z = 19.5 + sign * .93
     lamps.push([[0,3.51,z],[0,.07,z],1.18,frost,.042])

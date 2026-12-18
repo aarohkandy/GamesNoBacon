@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { bindAsphalt, rainHeaders, rainRelief, wetSignal } from './rain-surface.js'
 
 function dataImage(data,size,name,tile=false) {
   const t = new THREE.DataTexture(data,size,size)
@@ -153,6 +154,8 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     deckMirror:{ value:null }, deckProject:{ value:new THREE.Matrix4() },
     deckBlend:{ value:0 }, deckTime:{ value:0 }
   }
+  const releaseRoad=city?bindAsphalt(uniforms,atlas.image.width===1024):undefined
+  material.customProgramCacheKey=()=>city?'Pike rain':'Transfer steel'
   material.onBeforeCompile = program => {
     Object.assign(program.uniforms,uniforms)
     program.vertexShader = vary+'uniform mat4 deckProject;\n'+program.vertexShader
@@ -161,20 +164,21 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
         deckUV=uv;
         deckClip=deckProject*modelMatrix*vec4(transformed,1.);
       `)
-    program.fragmentShader = vary+`
+    program.fragmentShader = vary+(releaseRoad?rainHeaders:'')+`
       uniform sampler2D deckSurvey,deckMicro,deckMirror,deckStencil;
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
       uniform float deckBlend,deckTime;
     `+program.fragmentShader.replace('#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\n'+materialMask)
+      '#include <roughnessmap_fragment>\n'+materialMask+(releaseRoad?rainRelief:''))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));
       `)
-      .replace('#include <opaque_fragment>',wetLight+'\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>',wetLight+(releaseRoad?wetSignal:'')+'\n#include <opaque_fragment>')
   }
   material.addEventListener('dispose',()=>{
+    releaseRoad?.()
     atlas.dispose()
     stencil.dispose()
     fields.micro.dispose()
