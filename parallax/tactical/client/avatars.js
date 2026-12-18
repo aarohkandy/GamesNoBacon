@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
-import { followPulse, strike } from './finger-pulse.js';
+import { followPulse, strike, wristBounce } from './finger-pulse.js';
 import { createBalance, adjustStance } from './operator-balance.js';
 import { mirroredArm, seatCoil, crossing } from './operator-mirror.js';
 import { waveLift, raisePalm } from './operator-wave.js';
 import { bendSeams } from './operator-joints.js';
 import { buildKit } from './operator-kit.js';
-import { uniform } from './operator-mesh.js';
+import { uniform, coatKit } from './operator-mesh.js';
 import { operatorContact } from './operator-contact.js';
 
 // The bind pose for every joint is identity. Vertices are authored in joint
@@ -134,6 +134,7 @@ export function createAthlete(team, createTagger, id = 0) {
   group.add(body);
   const shadow = operatorContact(group);
   const balance = createBalance();
+  let bounce;
 
   const rack = new Map();
   const flashes = new Map();
@@ -156,6 +157,8 @@ export function createAthlete(team, createTagger, id = 0) {
     if ((state.id != null && (state.id >>> 0) !== kit.seed) || wrist !== kit.wrist) {
       kit = profile(team, rig, state.id ?? kit.seed, wrist);
       body.geometry = kit.geometry;
+      if (wrist && !bounce) bounce = wristBounce(team, uniform, coatKit);
+      body.material = wrist ? bounce.material : uniform;
       body.updateMorphTargets();
       group.name = 'Operator ' + team + '/' + kit.seed;
       balance.reset();
@@ -419,12 +422,14 @@ export function createAthlete(team, createTagger, id = 0) {
       jointBetween(upper, lower, .305, .291, bend.x, bend.y, bend.z);
     }
     bendSeams(limbs);
+    if (wrist) bounce.light(body, flashes.get(gun));
     shadow.end(drop, moving);
   }
 
   update({ alive: true }, 0);
   function dispose() {
     body.skeleton.dispose();
+    bounce?.material.dispose();
     shadow.dispose();
     // The taggers and athlete geometry are shared. Flashes belong only to
     // this rig, with one material shared between each flash's two elements.

@@ -109,7 +109,7 @@ function atlas() {
 export const uniform = atlas()
 // A broad camera-side bounce keeps shielded cloth legible in both hangars.
 // The glazed silhouette catches cool skylight along grazing angles only.
-uniform.onBeforeCompile = shader => {
+export function coatKit(shader) {
   weaveShader(shader)
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
     float shellEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
@@ -132,6 +132,7 @@ uniform.onBeforeCompile = shader => {
     #include <opaque_fragment>
   `)
 }
+uniform.onBeforeCompile = coatKit
 const block = new THREE.BoxGeometry()
 const pebble = new THREE.SphereGeometry(1, 8, 4)
 const tube = new THREE.CylinderGeometry(1, 1, 1, 5)
