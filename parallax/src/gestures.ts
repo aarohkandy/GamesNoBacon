@@ -3,6 +3,7 @@
 import type { Landmark as Point, ProjectedHand, TrackingFrame, TrackingState } from './tracking'
 import { measureHandPose } from './hand-pose'
 import { StrideTracker } from './stride'
+import { fingertipGap, TriggerContact } from './finger-contact'
 type Landmarks = readonly Point[]
 
 const clamp = (v: number, min = -1, max = 1) => Math.max(min, Math.min(max, v))
@@ -200,7 +201,9 @@ function trackPalm(
   const pose = measureHandPose(match, previous, dt, aspect)
   if (pose) Object.assign(wrist, pose)
   if (!visible(match[4], 0) || !visible(match[8], 0)) return
-  return distance(match[4], match[8]) / palm
+  const thumb = match[4], indexTip = match[8]
+  const depth = thumb.z !== undefined && indexTip.z !== undefined ? (thumb.z - indexTip.z) / palm : undefined
+  return fingertipGap(distance(thumb, indexTip) / palm, depth)
 }
 
 export class Gestures {
@@ -216,7 +219,7 @@ export class Gestures {
   private lastFrame = -Infinity
   private lastCapture = -Infinity
   private resetRequired = false
-  private canPinch = false
+  private readonly contact = new TriggerContact()
   private aimWithLeft = false
   private reachingSince?: number
   private readonly steps = new StrideTracker()
@@ -225,13 +228,13 @@ export class Gestures {
   setLeftHanded(enabled: boolean) {
     if (this.aimWithLeft === enabled) return
     this.aimWithLeft = enabled
-    this.canPinch = false
+    this.contact.reset()
     this.reachingSince = undefined
     this.steps.reset()
   }
 
   get stride() { return this.steps.current }
-  get triggerReady() { return this.canPinch }
+  get triggerReady() { return this.contact.ready }
   get reaching() { return this.reachingSince !== undefined }
 
   /** Current raw, unmirrored pose. Valid only for the live lock. */
@@ -330,7 +333,7 @@ export class Gestures {
 
   private stop(state: TrackingState): TrackingState {
     this.selected = undefined
-    this.canPinch = false
+    this.contact.reset()
     this.reachingSince = undefined
     this.steps.reset()
     return this.state = state
@@ -438,14 +441,12 @@ export class Gestures {
       state.look = deadZone(state.aimY * 2 - 1, 0.67, 0.96)
       // A reach overrides fire from its first observation, including the
       // debounce interval. Release requires fresh evidence of open fingers.
-      if (reaching || ratio === undefined) this.canPinch = false
-      else if (ratio >= 0.54) this.canPinch = true
-      trigger.open = this.canPinch && ratio !== undefined && ratio >= 0.54
-      trigger.pinch = this.canPinch && ratio !== undefined && ratio < (previous.fire ? 0.54 : 0.33)
+      trigger.pinch = this.contact.update(reaching ? undefined : ratio, trigger.curls, frame.capturedAt ?? time)
+      trigger.open = this.contact.ready && ratio !== undefined && ratio >= 0.54
       state.fire = trigger.pinch && !reaching
-      state.hint = this.canPinch ? 'Pinch to tag.' : 'Show an open ' + aim + ' hand.'
+      state.hint = this.contact.ready ? 'Pinch to tag.' : 'Show an open ' + aim + ' hand.'
     } else {
-      this.canPinch = false
+      this.contact.reset()
     }
     return state
   }
