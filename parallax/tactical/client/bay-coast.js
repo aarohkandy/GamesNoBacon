@@ -28,8 +28,8 @@ function shelter(low){
   const c=canvas.getContext('2d')
   c.fillStyle='black'
   c.fillRect(0,0,canvas.width,canvas.height)
-  c.scale(canvas.width/208,canvas.width/208)
-  c.translate(104,158)
+  c.scale(canvas.width/248,canvas.width/248)
+  c.translate(148,174)
   function shade(x,z,w,d,boat=false){
     for(const [margin,opacity] of [[4.91,.12],[2.67,.17],[1.46,.22],[.81,.28],[.38,.41],[.12,.63],[0,.82]]){
       c.fillStyle='rgba(255,'+(boat?'189':'48')+',26,'+opacity+')'
@@ -108,7 +108,7 @@ const ocean=/* glsl */`
     float fresnel=.07+.86*pow(1.-facing,5.);
     float spread=clamp(.067+d*.0032,0.,.63);
     vec3 sea=mix(vec3(.009,.057,.068),vec3(.026,.093,.091),facing);
-    vec2 mapUv=(p.xz*vec2(1.,-1.)+vec2(104.,50.))/208.;
+    vec2 mapUv=(p.xz*vec2(1.,-1.)+vec2(148.,74.))/248.;
     vec2 harbour=texture2D(quay,mapUv+ripple*.008).rg;
     float contact=harbour.r;
     float sunlit=max(0.,dot(sun,refl));

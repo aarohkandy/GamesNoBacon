@@ -1,3 +1,5 @@
+import { westGates } from '../shared/bay-west.js'
+import { westDeck, westRail } from './bay-west/docks.js'
 import { stalls } from './bay-market.js'
 import { boxes } from '../shared/arena.js'
 import { hillGate } from '../shared/bay-hill.js'
@@ -11,6 +13,7 @@ const brass=0xc89345, red=0x99321d, ivory=0xf9e9c7, blue=0x284a55, light=0xffcf8
 const tints=[red,blue,green]
 
 function deck(f,b,low){
+  if(b.r<=-52)return westDeck(f,b)
   const {l,r,t,b:end,kind}=b
   const width=r-l, depth=end-t, x=(l+r)/2,z=(t+end)/2
   const concrete=kind==='breakwater'
@@ -32,6 +35,7 @@ function fender(f,u,timber,low) {
 }
 
 function railing(kit,b,low) {
+  if(b.x<-52)return westRail(kit,b,low)
   const {x,z,w,d,h}=b
   const along=d>w
   const length=Math.max(w,d), f=kit.frame(x,z,along?-1:0,along?0:1)
@@ -230,6 +234,11 @@ export function boardingGates(scene,materials,low){
   }
   for(const y of [.109,.451,.74,1.021])f.box(0,y,52.108,hillGate*2,.088,.104,y>1?brass:green,'trim')
   for(let k=-hillGate;k<=hillGate;k+=2)f.box(k,.538,52.108,.087,1.076,.105,dark,'trim')
+  const west=kit.frame(-52.108,0,-1,0)
+  for(const [a,b] of westGates){
+    for(const y of [.109,.451,.74,1.021])west.box((a+b)*.5,y,0,b-a,.088,.104,y>1?brass:green,'trim')
+    for(let k=a+.081;k<b;k+=1.62)west.box(k,.538,0,.087,1.076,.105,dark,'trim')
+  }
   const road=kit.frame(52.108,0,-1,0)
   for(const y of [.109,.451,.74,1.021])road.box(0,y,0,104,.079,.114,y>1?brass:green,'trim')
   for(let k=-52;k<=52;k+=2.6)road.box(k,.54,0,.12,1.08,.13,dark,'trim')

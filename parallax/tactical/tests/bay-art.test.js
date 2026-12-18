@@ -185,3 +185,34 @@ test('Bay reflections reproject the waterline, skip inland views and release on 
   assert.equal(deckMirror.value,null)
   ground.dispose()
 })
+
+test('Each tide door rises before reaching the threshold and the can lines run in opposite directions',t=>{
+  const {scene,update,camera}=fixture(t,'low')
+  const doors=scene.getObjectByName('West Wharf / tide gates')
+  const tins=scene.getObjectByName('West Wharf / packing line')
+  const matrix=new T.Matrix4()
+  function position(mesh,id) {
+    mesh.getMatrixAt(id,matrix)
+    return new T.Vector3().setFromMatrixPosition(matrix)
+  }
+  for(const [id,z] of [[0,-70],[1,-94]]){
+    const other=1-id
+    for(const direction of [-1,1]){
+      const height=distance=>{
+        camera.position.set(-107.5,1.58,z+direction*distance)
+        update(0)
+        assert.equal(position(doors,other).y,0)
+        return position(doors,id).y
+      }
+      assert.equal(height(12),0)
+      assert.ok(height(8)>1&&height(8)<2)
+      assert.ok(height(4)>3)
+      assert.ok(height(0)>3)
+    }
+  }
+  const positions=()=>[2,tins.count/2+2].map(i=>position(tins,i).z)
+  const before=positions()
+  update(.5)
+  const after=positions()
+  assert.ok(after[0]<before[0]&&after[1]>before[1])
+})

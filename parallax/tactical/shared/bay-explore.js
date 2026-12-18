@@ -1,13 +1,13 @@
+import { west,westFloors,westGates,westNames,westWorks } from './bay-west.js'
 import { hill, hillNames, south } from './bay-hill.js'
 import { district, districtNames, east } from './bay-district.js'
 import * as bay from './bay.js'
 
 // The arcade, LAN server and radar share the original 104 m arena. Only a
 // local expedition opens the piers, ferry and downtown approaches.
-const bounds={...bay.bounds,minZ:-136,maxX:east,maxZ:south}
-const oldRail=bay.boxes.find(b=>b.kind==='rail'&&b.z<bay.bounds.minZ)
-const boxes=bay.boxes.filter(b=>b!==oldRail&&!(b.kind==='rail'&&(b.x>bay.bounds.maxX||b.z>bay.bounds.maxZ)))
-const callouts=[...bay.callouts]
+const bounds={...bay.bounds,minX:west,minZ:-136,maxX:east,maxZ:south}
+const boxes=bay.boxes.filter(b=>b.kind!=='rail')
+const callouts=bay.callouts.map(c=>c.name==='Cannery'?{...c,name:'Freight Lane'}:c)
 const solid=(kind,role,l,t,r,b,y,h,tone=0)=>{
   const part={kind,role,x:(l+r)/2,z:(t+b)/2,w:r-l,d:b-t,y,h,tone}
   if(role==='stair')part.step=true
@@ -53,6 +53,8 @@ patch(-52,-128,-32,-122)
 patch(31,-128,52,-122)
 patch(-52,-136,52,-128,'breakwater')
 
+floors.push(...westFloors)
+
 function perimeter(){
   const xs=[...new Set(floors.flatMap(p=>[p.l,p.r]))].sort((a,b)=>a-b)
   const zs=[...new Set(floors.flatMap(p=>[p.t,p.b]))].sort((a,b)=>a-b)
@@ -67,7 +69,8 @@ function perimeter(){
         const x=horizontal?end:edge,z=horizontal?edge:end
         const left=horizontal?slab(x,z-.1):slab(x-.1,z)
         const right=slab(x,z)
-        const sign=horizontal&&z===-52?0:!left&&!right||left&&right?0:left?-1:1
+        const opening=horizontal?z===-52&&x>=-52:x===-52&&z>=-52
+        const sign=opening||!!left===!!right?0:left?-1:1
         if(previous!==sign){
           if(enter!==null) {
             const inboard=edge+.059*previous
@@ -82,6 +85,11 @@ function perimeter(){
   }
   sweep(xs,zs,false)
   sweep(zs,xs,true)
+  let start=-52
+  for(const [a,b] of [...westGates,[52,52]]){
+    landings.push(solid('rail','landing',-52.24,start,-52,a,0,1.07))
+    start=b
+  }
   for(const [l,r] of [[-52,-48],[-38,-8],[8,35],[49,52]]){
     landings.push(solid('rail','landing',l,-52.24,r,-52,0,1.07))
   }
@@ -180,6 +188,6 @@ call('Bow light',-43,-125)
 call('Lifeboat house',47,-129)
 call('Breakwater',0,-132)
 
-boxes.push(...district,...hill)
-callouts.push(...districtNames,...hillNames)
+boxes.push(...district,...hill,...westWorks)
+callouts.push(...districtNames,...hillNames,...westNames)
 export const bayExplore={bounds,boxes,callouts}

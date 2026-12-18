@@ -48,7 +48,7 @@ const francisco = {
   name:'San Francisco', ride:'Seaplane', story:'The ghost ferry',
   signals:[
     ['Powell',0,33.5,0,'A cable car bell rang from the middle of the bay.'],
-    ['Cannery',-30,21,0,'A stack of shipping crates is addressed to a ferry that sank in 1926.'],
+    ['Cannery',-91.5,30.63,3.42,'A stack of shipping crates is addressed to a ferry that sank in 1926.'],
     ['Crabwalk',-38,-9,3.42,'You can hear a tugboat whistle from under the pier.'],
     ['Fort Point jetty',-46,-47,0,'A bell rope disappears into the water below the bridge.'],
     ['Lombard kiosk',0,166,19.2,'Someone has been buying fares with century-old coins.'],

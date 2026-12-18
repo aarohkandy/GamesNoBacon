@@ -1,3 +1,4 @@
+import { dockPaint } from './bay-west/docks.js'
 import * as T from 'three'
 import { harbor, vessel, railings } from '../shared/bay-explore.js'
 import { seeded } from './bay-surfaces.js'
@@ -103,10 +104,10 @@ function landingWear(low){
   return map
 }
 
-function saltStains(mat,coating,paint) {
+function saltStains(mat,coating,paint,west=null) {
   // The material owns the extra atlas so scene disposal also retires it
   // when a quality change replaces the whole district.
-  const deck={dockStencil:{value:paint}}
+  const deck={dockStencil:{value:paint},westStencil:{value:west}}
   if(paint)Object.assign(mat,{uniforms:deck})
   mat.customProgramCacheKey=()=>('bay-salt-'+coating)
   mat.onBeforeCompile=shader=>{
@@ -116,12 +117,13 @@ function saltStains(mat,coating,paint) {
         #include <begin_vertex>
         bayPosition=vec4((modelMatrix*vec4(position,1.)).xyz,normal.y);
       `)
-    const header='varying vec4 bayPosition;\n'+(paint?'uniform sampler2D dockStencil;\n':'')
+    const header='varying vec4 bayPosition;\n'+(paint?'uniform sampler2D dockStencil,westStencil;\n':'')
     const mark=`
        #include <map_fragment>
-       if (bayPosition.z<-51.99 && abs(bayPosition.y)<.083 && bayPosition.w>.81) {
+       if ((bayPosition.z<-51.99 || bayPosition.x<-52.) && abs(bayPosition.y)<.083 && bayPosition.w>.81) {
          vec2 p=vec2(bayPosition.x+52.,-bayPosition.z-32.)/104.;
-         vec4 layer=texture2D(dockStencil,p);
+         vec2 q=vec2(bayPosition.x+144.,56.-bayPosition.z)/vec2(96.,192.);
+         vec4 layer=bayPosition.x<-52.?texture2D(westStencil,q):texture2D(dockStencil,p);
          float wear=clamp(diffuseColor.r*3.5+.43,.46,1.07);
          diffuseColor.rgb=mix(diffuseColor.rgb,layer.rgb*wear,layer.a);
        }
@@ -152,9 +154,9 @@ function saltStains(mat,coating,paint) {
 }
 
 export function weathering(materials,low){
-  const paint=landingWear(low)
-  saltStains(materials.concrete,'concrete',paint)
-  saltStains(materials.wood,'wood',paint)
+  const paint=landingWear(low),west=dockPaint(low,railings)
+  saltStains(materials.concrete,'concrete',paint,west)
+  saltStains(materials.wood,'wood',paint,west)
   materials.shell.map=albedo('peeling_painted_wall',low)
   saltStains(materials.shell,'enamel')
   for(const mat of [materials.steel,materials.trim]){

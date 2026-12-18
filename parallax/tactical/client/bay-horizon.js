@@ -1,3 +1,4 @@
+import { westGates } from '../shared/bay-west.js'
 import { westernGulls } from './bay-gulls.js'
 import { boatyard } from './bay-boatyard.js'
 import { marina, harborTug } from './bay-marina.js'
@@ -13,7 +14,7 @@ function shoreline(f) {
   f.box(0,-.72,0,104.1,1.43,104.1,0x615c4d,'stone')
   for(let i=-51;i<52;i+=2.8){
     if(!gates.some(([l,r])=>i>l-.12&&i<r+.12))f.pipe(i,-.53,-52.19,.17,2.76,0x3d3225,'stone',7)
-    f.pipe(-52.2,-.56,i,.19,2.81,0x3c3326,'stone',7)
+    if(!westGates.some(([a,b])=>i>a-.26&&i<b+.26))f.pipe(-52.2,-.56,i,.19,2.81,0x3c3326,'stone',7)
   }
 }
 

@@ -1,10 +1,11 @@
+import { westWharf } from './bay-west/index.js'
 import { bayWind } from './bay-wind.js'
 import { russianHill } from './bay-hill/index.js'
 import { california } from './bay-quarter/index.js'
 import { ferryMotions } from './bay-motions.js'
 import { evidence } from './bay-evidence.js'
 import { boarding, boardingGates } from './bay-boarding.js'
-import { streetscape } from './metro-kit.js'
+import { cityBatch } from './bay-batch.js'
 import { bayMaterials } from './bay-materials.js'
 import { cables } from './bay-lines.js'
 import { buildings } from './bay-buildings.js'
@@ -14,7 +15,7 @@ import { street } from './bay-street.js'
 // can cross the whole island without allocating geometry or texture atlases.
 export function bayCity(scene,quality){
   const low=quality==='low'
-  const kit=streetscape(low)
+  const kit=cityBatch(low)
   const {uv,materials}=bayMaterials(low)
   buildings(kit,uv,low)
   street(kit,uv,low)
@@ -23,6 +24,7 @@ export function bayCity(scene,quality){
   evidence(kit,uv,low)
   california(kit,materials,uv,low)
   russianHill(kit,materials,uv,low)
+  const works=westWharf(kit,scene,materials,uv,low)
   const wind=bayWind(materials,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
@@ -35,6 +37,7 @@ export function bayCity(scene,quality){
   return (time,camera)=>{
     gates()
     wind(time)
+    works(time,camera)
     voyage(time,camera)
   }
 }

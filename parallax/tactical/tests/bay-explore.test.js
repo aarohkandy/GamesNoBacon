@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activateMap, activateExplore, boxes, bounds, callouts } from '../shared/arena.js'
 import { bayExplore, floors, gates, boatDeck } from '../shared/bay-explore.js'
+import { west,westGates,catwalk } from '../shared/bay-west.js'
 import { clearPath, movePlayer } from '../shared/physics.js'
 import { routeFor } from '../client/explore/routes.js'
 
@@ -34,7 +35,7 @@ test('Only a local Bay expedition opens the three seafront gates',()=>{
 test('The pier district covers its exposed edges with a continuous rail',()=>{
   activateExplore('bay')
   const inside=(x,z)=>floors.some(b=>x>b.l&&x<b.r&&z>b.t&&z<b.b)
-  for(let x=-52;x<=52;x++)for(let z=-136;z<-52;z++){
+  for(let x=west;x<=52;x++)for(let z=-136;z<(x<-52?43:-52);z++){
     if(inside(x-.5,z+.5)!==inside(x+.5,z+.5))assert.ok(!clearPath(x,z+.5,x,z+.5))
     if(inside(x+.5,z-.5)!==inside(x+.5,z+.5))assert.ok(!clearPath(x+.5,z,x+.5,z))
   }
@@ -77,4 +78,31 @@ test('The east gates open only in Explore, with two independent runs to Signal H
   walk(q,[[68,40.3],[68,16],[69,16],[69,12],[72,12]])
   activateMap('bay')
   assert.equal(bounds.maxX,52)
+})
+
+test('Only Explore opens each western approach to the Cannery',()=>{
+  for(const [l,r] of westGates){
+    const z=(l+r)*.5,p={x:-50,z}
+    activateMap('bay')
+    for(let k=0;k<82;k++)movePlayer(p,{yaw:Math.PI/2,forward:1},1/60)
+    assert.ok(p.x>-52)
+    activateExplore('bay')
+    assert.equal(bounds.minX,west)
+    walk(p,[[-58,z],[-69,z]])
+  }
+})
+
+test('Walk both gantries, sea-lion circuit, tide lock and return pier in both directions',()=>{
+  activateExplore('bay')
+  const p={x:-49,y:0,z:28}
+  const route=[
+    [-49,28],[-71.61,28],[-71.61,11.74],[-80.21,11.74],[-80.21,29.24,catwalk],
+    [-91.5,29.24,catwalk],[-91.5,30.63,catwalk],[-102.79,30.63,catwalk],[-102.79,11],
+    [-106.7,11],[-106.7,21.54],[-113.86,21.54],[-113.86,1.61],[-121.43,1.61],
+    [-113.86,1.61],[-113.86,27.76],[-141.71,27.76],[-141.71,0],[-141.71,-29],[-109.5,-29],[-109.5,-48],[-107.5,-62],
+    [-107.5,-96],[-135,-96],[-135,-104],[-135,-96],[-107.5,-96],[-107.5,-126.4],
+    [-74,-126.4],[-49,-126.4],[-49,-122.85],[-43,-122.85],[-43,-106.37]
+  ]
+  walk(p,route)
+  walk(p,[...route].reverse())
 })
