@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
 import { followPulse, strike, wristBounce } from './finger-pulse.js';
+import { neckMotion } from './operator-neck.js';
 import { stepRhythm, footTravel } from './operator-stride.js';
 import { createBalance, adjustStance } from './operator-balance.js';
 import { mirroredArm, seatCoil, crossing, armSwing } from './operator-mirror.js';
@@ -138,6 +139,7 @@ export function createAthlete(team, createTagger, id = 0) {
   const shadow = operatorContact(group);
   const balance = createBalance();
   const rhythm = stepRhythm();
+  const neck = neckMotion();
   let bounce;
 
   const rack = new Map();
@@ -167,6 +169,7 @@ export function createAthlete(team, createTagger, id = 0) {
       group.name = 'Operator ' + team + '/' + kit.seed;
       balance.reset();
       rhythm.reset();
+      neck.reset();
       stride = kit.phase;
       gaitX = gaitZ = hipYaw = 0;
       lead = 1;
@@ -308,6 +311,8 @@ export function createAthlete(team, createTagger, id = 0) {
     head.rotation.set(.78 * pitch - .41 * deploying - .23 * reload - .043 * rest * Math.sin(clock * 1.26),
       glance, -.18 * fallSign * drop + .046 * rest * Math.cos(clock * .57)
         - (pistol ? .026 : .078) * focus * (1 + .52 * stance), 'YXZ');
+    if (wrist && alive) neck.pose(head, state.motion?.webcam ? state.motion.head : null, step, focus);
+    else neck.reset();
     if (!drop) head.quaternion.premultiply(inverseSpine);
 
     // Pitch around the shoulder, with a slight right offset in an open stance.

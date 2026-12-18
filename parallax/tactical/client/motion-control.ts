@@ -1,3 +1,4 @@
+import { HeadPose, type HeadHint } from './head-pose'
 import { Greeting } from './greeting'
 import { Gestures } from '../../src/gestures'
 import { TorsoControls } from '../../src/torso'
@@ -33,6 +34,7 @@ export class MotionControl {
   readonly tracker = new Gestures()
   private readonly greeting = new Greeting()
   private readonly body = new TorsoControls()
+  private readonly head = new HeadPose()
   private torsoCommand?:Body
   private pending = empty()
   private responding = false
@@ -97,6 +99,7 @@ export class MotionControl {
   }
   private revoke(){
     this.greeting.reset()
+    this.head.reset()
     this.shoulderArmed = false
     this.supportRestAt = undefined
     this.pinchedAtRest = false
@@ -119,6 +122,7 @@ export class MotionControl {
       this.revoke()
       return
     }
+    this.head.observe(subject,frame.sourceWidth,frame.sourceHeight)
     const y = (subject[11].y+subject[12].y)/2
     const height = y-subject[0].y
     this.hasTracked = true
@@ -290,13 +294,14 @@ export class MotionControl {
   }
 
   hands(state:MotionSample):{
-    step?:StepCue; left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean; sighting:boolean; triggerReady:boolean
+    head?:HeadHint; step?:StepCue; left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean; sighting:boolean; triggerReady:boolean
   } {
     const leftHanded = this.leftHanded
     if(!this.responding||state.status!=='locked')return {...atRest(),leftHanded}
     const sighting = state.aimingHand && !state.interact && !this.tracker.reaching
     const step = state.stride==='hidden'||state.crouch||state.interact||this.tracker.reaching ? undefined : this.tracker.step
-    return {step,left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded,sighting,triggerReady:state.triggerReady}
+    const head = this.needsNeutral ? undefined : this.head.current
+    return {head,step,left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded,sighting,triggerReady:state.triggerReady}
   }
   snapshot(now:number){
     const state = this.sample(now)
