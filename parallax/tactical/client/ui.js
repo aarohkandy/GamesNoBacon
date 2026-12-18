@@ -1,3 +1,4 @@
+import { routes } from './explore/routes.js'
 import { callouts, mapId } from '../shared/arena.js'
 import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
@@ -57,10 +58,10 @@ function loadPreferences() {
 
 function previousMode() {
   try {
-    const mode = sessionStorage.getItem('parallax.tactical.next-mode')
+    const mode = sessionStorage.getItem('parallax.tactical.next-mode') || new URLSearchParams(location.search).get('mode')
     sessionStorage.removeItem('parallax.tactical.next-mode')
     if (!mode && new URLSearchParams(window.location.search).get('mode') === 'lan') return 'lan'
-    return mode === 'lan' ? 'lan' : 'solo'
+    return mode === 'lan' || mode === 'explore' ? mode : 'solo'
   } catch (err) {
     console.warn('Parallax could not restore the previous match type.', err)
     return 'solo'
@@ -203,6 +204,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const settings = loadPreferences()
   let mode = previousMode(), screen = 'menu', connecting = false
   document.title = 'Parallax · ' + arenaName + ' · Tactical 5v5'
+  const tour=routes[mapId]
+  setText('expedition-city',tour.name+' · Free exploration')
+  setText('expedition-title',tour.story)
+  setText('expedition-description','Find '+tour.signals.length+' lost recordings at your own pace. Ride the '+tour.ride.toLowerCase()+' and try to beat your time. No opponents or round timer.')
   const [cause, effect] = route.setup.split('\n')
   byId('map-detail').replaceChildren(cause, document.createElement('br'), effect)
   setText('map-name', arenaName)
@@ -247,6 +252,11 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     renderMode()
   }
   function renderMode() {
+    const explore=mode==='explore'
+    show('team-fields',!explore)
+    show('expedition-note',explore)
+    show('rule-label',!explore)
+    button('mode-explore').setAttribute('aria-pressed',String(explore))
     button('mode-solo').setAttribute('aria-pressed', String(mode === 'solo'))
     button('mode-lan').setAttribute('aria-pressed', String(mode === 'lan'))
     show('lan-guide', mode === 'lan')
@@ -261,9 +271,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     button('play-camera').disabled = !ready || connecting || offline || !window.isSecureContext
     button('camera-practice').disabled = button('play-camera').disabled
     const buttonLabel = offline ? 'LAN offline' : wrongMap ? 'Switch to ' + ARENAS[server.map] : ''
-    const playLabel = mode === 'solo' ? 'Play with keyboard' : 'Join with keyboard'
+    const playLabel = explore ? 'Explore with keyboard' : mode === 'solo' ? 'Play with keyboard' : 'Join with keyboard'
     setText('play-label', connecting && !camera ? 'Connecting…' : buttonLabel || playLabel)
-    setText('camera-label', !window.isSecureContext ? 'Camera needs localhost' : connecting && camera ? 'Connecting…' : buttonLabel || (mode === 'lan' ? 'Join with camera' : 'Start with camera'))
+    setText('camera-label', !window.isSecureContext ? 'Camera needs localhost' : connecting && camera ? 'Connecting…' : buttonLabel || (explore?'Explore with camera':mode === 'lan' ? 'Join with camera' : 'Start with camera'))
   }
   function selectTeam(team) {
     settings.team = team
@@ -325,8 +335,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('swap-controls',window.isSecureContext)
     setText('swap-label',camera?'Switch to keyboard':'Switch to camera')
     byId('swap-controls').querySelector('use').setAttribute('href',camera?'#i-keyboard':'#i-camera')
-    const lan = (game?.mode || mode) === 'lan'
-    setText('pause-mode', arenaName + '  /  ' + (lan ? 'Private LAN' : 'Solo'))
+    const lan = mode === 'lan'
+    setText('pause-mode', arenaName + '  /  ' + (lan ? 'Private LAN' : mode==='explore' ? 'Explore' : 'Solo'))
     setText('pause-copy', lan ? 'The match continues while this menu is open.' : 'Resume to return to the arena.')
     show('pause-lan', lan)
     changeScreen('pause')
@@ -396,7 +406,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       onSettings({ ...settings }, id)
     })
   }
-  for (const type of ['solo', 'lan']) {
+  for (const type of ['solo', 'explore', 'lan']) {
     byId('mode-' + type).addEventListener('click', () => {
       mode = type
       show('menu-error', false)
@@ -438,6 +448,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('menu-error', false)
     const practice = e.submitter === button('camera-practice')
     camera = practice || e.submitter === button('play-camera')
+    byId('range-start').firstChild.textContent=mode==='explore'?'Explore ':'Start match '
     connecting = true
     renderMode()
     try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber, camera, practice }) }

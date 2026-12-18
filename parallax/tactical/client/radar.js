@@ -338,8 +338,19 @@ export function createRadar(canvas) {
       drawHeading(ctx, view)
       ctx.restore()
     }
-    drawPower(ctx, mapId, game.power)
-    drawSites(ctx, game.device, time)
+    if (game.signals) {
+      for (const signal of game.signals) {
+        ctx.fillStyle=signal.found?'#708993':'#79fff1'
+        ctx.strokeStyle='#0b222f'
+        ctx.lineWidth=3
+        circle(ctx,mapX(signal.x),mapZ(signal.z),signal.found?4:8+Math.sin(time*3))
+        ctx.fill()
+        ctx.stroke()
+      }
+    } else {
+      drawPower(ctx, mapId, game.power)
+      drawSites(ctx, game.device, time)
+    }
     for (const [id, contact] of contacts) {
       if (time - contact.time >= memory) contacts.delete(id)
       else drawContact(ctx, contact, time)

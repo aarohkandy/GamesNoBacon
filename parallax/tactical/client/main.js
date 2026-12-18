@@ -1,3 +1,4 @@
+import { startExplore } from './explore/mode.js'
 import { createMotionBudget } from './frame-budget.js'
 import { createPractice } from './practice.js'
 import { createQuickKit } from './quick-kit.js'
@@ -39,6 +40,7 @@ const ui = createUI({
     location.assign(url)
   }
 })
+let expedition
 let game, previous, myId, watched, player, renderer, predicted
 let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
 let lastHUD = 0, previousInfo = '', connecting = false
@@ -127,6 +129,13 @@ async function play(opts) {
     }
   }
   if(!motion.enabled)input.lock()
+  if (opts.mode==='explore') {
+    connecting=false
+    expedition=startExplore({renderer,input,motion,ui,audio,radar})
+    game=expedition.game
+    player=expedition.player
+    return
+  }
   connection.join(opts)
 }
 
@@ -142,6 +151,8 @@ function welcome(state, id, resumed) {
 }
 
 function end(error = '') {
+  expedition?.close()
+  expedition=undefined
   game = previous = player = predicted = null
   activateMap(mapId)
   connecting = false
@@ -195,7 +206,7 @@ function listener(state) {
 }
 
 function pulse(release = false) {
-  if (!game) return
+  if (!game || expedition) return
   const sample = input.sample(true)
   if (motion.enabled || release) {
     const validForMs = release ? 0 : Math.floor(motion.validForMs)
@@ -335,6 +346,7 @@ function frame(now) {
     audio.update({ phase: 'menu' }, dt)
     return
   }
+  if(expedition){expedition.frame(dt,look,controlling);return}
   if(connection.reconnecting) {
     paintKit(quickKit(dt,game,player,false,false))
     audio.update({phase:'menu'},dt)
@@ -369,7 +381,7 @@ function publishDiagnostics(){
     snapshot:()=>motion.snapshot(),
     game:()=>({
       ...renderer?.stats(),fps,cameraUnderLoad:motion.underLoad,renderedAt:lastRender,reload:player?.reload,arena:mapId,practiceTags:practice.hits,screen:practice.active?'practice':game?(ui.buyOpen?'buy':ui.blocked?'pause':'play'):'title',
-      reconnecting:connection.reconnecting,phase:game?.phase, score:game?.score, roster:game?.players.length,round:game?.round,mode:game?.mode,
+      exploration:expedition?.snapshot(),reconnecting:connection.reconnecting,phase:game?.phase, score:game?.score, roster:game?.players.length,round:game?.round,mode:game?.mode,
       level:game?.level, x:player?.x, y:player?.y, z:player?.z, yaw:player?.yaw, pitch:player?.pitch,
       alive:player?.alive,energy:player?.ammo, credits:player?.money,team:player?.team,
       item:player?.gun,armor:player?.armor, remaining:game?.remaining,link:game?.device?.site,power:game?.power,action:player?.action,

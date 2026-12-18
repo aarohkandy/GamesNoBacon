@@ -51,14 +51,19 @@
             <path transform="translate(486)" d="M0 0h16l20 23L56 0h16L44 32l28 32H56L36 41 16 64H0l28-32Z"/>
           </svg>
         </h1>
-        <div class="kicker"><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
+        <div class="kicker" id="rule-label"><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
       </header>
       <form id="match-form" inert aria-busy="true">
         <div class="tabs" role="group" aria-label="Match type">
           <button type="button" id="mode-solo" aria-pressed="true"><svg class="icon"><use href="#i-person"/></svg>Solo vs bots</button>
+          <button type="button" id="mode-explore" aria-pressed="false"><svg class="icon"><use href="#i-pin"/></svg>Explore</button>
           <button type="button" id="mode-lan" aria-pressed="false"><svg class="icon"><use href="#i-lan"/></svg>Private LAN</button>
         </div>
-        <div class="fields">
+        <div id="expedition-note" class="fields" hidden>
+          <div><div class="kicker" id="expedition-city"></div><h2 id="expedition-title" style="margin:.34em 0"></h2></div>
+          <p id="expedition-description"></p>
+        </div>
+        <div class="fields" id="team-fields">
           <label class="name-field"><span class="label">Callsign</span><span class="name-edit"><input id="name" name="playerName" autocomplete="off" spellcheck="false" aria-label="Callsign" maxlength="16" placeholder="Rookie"><svg class="icon"><use href="#i-pen"/></svg></span></label>
           <div class="team-field">
             <div class="label" id="team-label">Team</div>
@@ -76,8 +81,8 @@
         <div id="lan-guide" hidden></div>
         <p id="menu-error" role="alert" hidden></p>
         <div class="launch">
-          <button id="play" disabled data-do="keyboard" type="submit" class="primary"><svg class="icon"><use href="#i-keyboard"/></svg><span id="play-label">Play with keyboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
-          <button id="play-camera" disabled data-do="camera" type="submit" class="primary camera-button"><svg class="icon"><use href="#i-camera"/></svg><span id="camera-label">Start with camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+          <button id="play-camera" disabled data-do="camera" type="submit" class="primary"><svg class="icon"><use href="#i-camera"/></svg><span id="camera-label">Start with camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+          <button id="play" disabled data-do="keyboard" type="submit" class="primary camera-button"><svg class="icon"><use href="#i-keyboard"/></svg><span id="play-label">Play with keyboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
         </div>
         <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>On-device only. No recording.</span><button id="camera-practice" disabled type="submit">Practice with camera</button><button type="button" data-open="guide" data-guide="camera">Guide</button></div>
       </form>
