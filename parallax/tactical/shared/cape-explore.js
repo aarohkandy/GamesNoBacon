@@ -15,11 +15,15 @@ export const launch=[
   {l:-9.75,t:-113,r:9.75,b:-104}
 ]
 export const launchEdge=perimeter(launch,(line,horizontal)=>horizontal&&line===-36)
+export const emergency=block('airlock',-2,-89,2,-86,3.88)
+export const hatch=.974
 export const launchSystems=[
   block('isolation',-3.94,-75,-3.36,-56,3.57),
   block('isolation',3.36,-75,3.94,-56,3.57),
   block('ceiling',-4,-75,4,-56,.48,3.56),
-  block('airlock',-2,-89,2,-86,3.88),
+  block('jamb',-2,-89,-hatch,-86,3.88),
+  block('jamb',hatch,-89,2,-86,3.88),
+  block('lintel',-hatch,-89,hatch,-86,1.152,2.728),
   block('capsule',-6.6,-84,-4.1,-79,2.13),
   block('capsule',4.1,-84,6.6,-79,2.13),
   block('cell',-8.66,-50,-6.4,-47.1,2.48),

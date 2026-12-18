@@ -157,6 +157,6 @@ export function buildCarrierArea(scene,quality='medium') {
     architecture(time,camera)
     landing.visible=boxes===capeExplore.boxes
     lighting.update(time,scan(time))
-    cycle(time)
+    cycle(time,camera)
   }
 }

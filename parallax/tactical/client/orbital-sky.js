@@ -15,7 +15,7 @@ export function buildOrbitalSky(scene, quality = 'medium') {
   Object.assign(paint.uniforms, bakeCarrier(hull, quality))
   const traffic = buildTraffic(scene,paint,lights,quality)
   return function update(time, _camera) {
-    traffic(time)
+    traffic(time,_camera)
     sky.material.uniforms.uTime.value = time
   }
 }

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { createScenery } from '../client/scenery.js'
 import { buildMetro } from '../client/metro.js'
 import { belowRamp,shuttle } from '../shared/tern-ramp.js'
 import { buildCarrierArea } from '../client/orbital-passages.js'
@@ -35,7 +36,7 @@ test('Launch deck and Tern stairs preserve the arena walls between sessions',()=
     const launch=run(0,-34,1,0,890)
     const aft=run(1,34,-1,0,130)
     if(mode===activateExplore){
-      assert.ok(launch.z<-85&&launch.z>-86)
+      assert.ok(launch.z<-111&&launch.z>-112)
       assert.ok(aft.z>42&&aft.z<44)
       assert.equal(aft.y,1.1)
       const back=run(1,41,1,0,94,1.1)
@@ -62,7 +63,7 @@ function assemble(build,id){
       scene.updateMatrixWorld(true)
     }
     tick(1)
-    return {scene,tick}
+    return {scene,tick,camera,update}
   }finally{
     if(backup===undefined)delete globalThis.document
     else globalThis.document=backup
@@ -129,4 +130,65 @@ test('The service path reaches the rescue glove and three lines up the inclined 
     for(let i=0;i<69;i++)movePlayer(p,{yaw:.94,forward:-1},1/60)
     assert.equal(p.y,shuttle.y)
   }
+})
+
+test('Each airlock seal wakes before a trailing camera enters the pressure chamber',()=>{
+  const {scene,tick,camera}=assemble(buildCarrierArea,'cape')
+  const leaf=scene.getObjectByName('Aphelion / pressure leaf')
+  camera.position.set(0,1.55,-74)
+  tick(1)
+  assert.ok(Math.abs(leaf.position.x)<.5)
+  for(const z of [-80.45,-86,-87.5,-90,-94.55]){
+    camera.position.set(.87,2.1,z)
+    tick(2)
+    assert.ok(Math.abs(leaf.position.x)>1.45,'clearance at '+z)
+  }
+  camera.position.set(0,1.55,-100)
+  tick(3)
+  assert.ok(Math.abs(leaf.position.x)<.5)
+})
+
+test('The steerable telescope reprojects the live orbital layer and restores the renderer on capture failure',()=>{
+  let world
+  const {scene,camera,tick}=assemble((parent,quality)=>{
+    world=createScenery(parent,'cape',quality)
+    return world.update
+  },'cape')
+  const display=scene.getObjectByName('Aphelion / optical console')
+  const tube=scene.getObjectByName('Aphelion / survey telescope')
+  assert.equal(display.visible,false)
+  camera.position.set(.4,1.55,-110.71)
+  tick(2)
+  tick(2.1)
+  const capsule=scene.getObjectByName('Aphelion / recovery capsule')
+  assert.ok(display.visible&&capsule.visible)
+  const start=tube.quaternion.clone()
+  camera.rotation.set(-.08,.27,0,'YXZ')
+  tick(2.2)
+  assert.ok(tube.quaternion.angleTo(start)>.24)
+  const active={name:'film'}
+  let current=active,frames=0
+  const output=display.material.uniforms.optics.value
+  const renderer={
+    getRenderTarget:()=>current,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,
+    setRenderTarget:t=>{current=t},clear(){},xr:{enabled:true},shadowMap:{autoUpdate:true},
+    render(group,lens){
+      assert.equal(group.name,'Arena sky')
+      assert.equal(current.texture,output)
+      assert.ok(lens.fov<camera.fov)
+      assert.ok(lens.quaternion.angleTo(tube.quaternion)<1e-7)
+      frames++
+      if(frames===2)throw Error('simulated loss')
+    }
+  }
+  display.onBeforeRender(renderer,scene,camera)
+  assert.equal(current,active)
+  display.onBeforeRender(renderer,scene,camera)
+  assert.equal(frames,1)
+  tick(3)
+  assert.throws(()=>display.onBeforeRender(renderer,scene,camera),/simulated loss/)
+  assert.equal(current,active)
+  assert.ok(renderer.xr.enabled&&renderer.shadowMap.autoUpdate)
+  world.dispose()
+  assert.equal(scene.children.length,0)
 })

@@ -306,8 +306,8 @@ function graphics(low){
   const stations=[
     ['quarantine','QUARANTINE','SUIT SCAN   /   MEDICAL    •    01','#18444a'],
     ['lifeboat','ESCAPE POD','MANUAL RELEASE    •    02','#843511'],
-    ['emergency','EMERGENCY LOCK','PULL   /   TURN    •    03','#912414'],
-    ['telescope','OBSERVATORY','FORWARD   /   OPTICAL    •    04','#1e3641'],
+    ['emergency','EMERGENCY LOCK','AUTO   /   APPROACH    •    03','#912414'],
+    ['telescope','OBSERVATORY','AIM   /   TRACK THE POD    •    04','#1e3641'],
     ['launch','LAUNCH RAILS','ACCESS   /   SERVICE ONLY','#17364a'],
     ['berth','TERN   /   09','RECOVERY   /   CLEAR RAMP','#3f4346'],
     ['hold','CLEAR OF DOORS','PRESSURE DIFFERENTIAL','#784416'],

@@ -1,7 +1,9 @@
+import { telescopeView } from './orbital-scope.js'
+import { pressureDoors } from './orbital-airlock.js'
 import { launchSystems } from '../shared/cape-explore.js'
 
 const tar=0x111820,coal=0x23303a,steel=0x627782,zinc=0x9fa8ac,cream=0xe1d7bd
-const brass=0xab6b32,orange=0xd06025,rust=0x993827,amber=0xff9d3e,red=0xff4127
+const brass=0xab6b32,orange=0xd06025,amber=0xff9d3e
 const blue=0x65cbff,green=0x3fefd0,navy=0x244655
 const sides=[-1,1]
 
@@ -112,48 +114,6 @@ function pod(dock,b) {
   }
 }
 
-function airlock(dock,b){
-  const {x,z,w,d,h}=b,f=dock.frame(x,z)
-  f.box(0,h/2,0,w-.12,h,d-.17,steel,'hull',true)
-  f.box(0,.211,0,w,.438,d,coal,'hull',true)
-  f.box(0,h-.128,0,w,.244,d,tar,'hull',true)
-  for(const side of sides){
-    const face=dock.frame(x,z+side*d*.5,0,side)
-    face.plate(0,1.741,-.126,3.839,3.497,.163,.474,coal)
-    face.plate(0,1.763,.037,3.191,3.219,.079,.556,rust,'hull',1)
-    face.plate(0,1.674,.108,2.739,2.971,.064,.431,tar)
-    for(const s of sides){
-      face.plate(s*.665,1.643,.167,1.298,2.741,.042,.139,steel,'hull',3)
-      face.plate(s*.663,1.853,.208,.947,1.567,.028,.132,coal)
-      face.plate(s*.666,1.986,.233,.843,1.011,.023,.119,zinc,'trim')
-      face.decal('glass4',s*.669,2.138,.259,.636,.321)
-      face.decal('warning',s*.66,.531,.213,1.005,.16)
-      face.box(s*1.696,1.603,.082,.224,2.161,.216,tar,'trim')
-      face.glow(s*1.696,1.996,.193,.114,.922,red,3.37)
-      face.halo(s*1.696,1.934,.228,1.079,red,.234)
-      if(!dock.low)for(let i=0;i<6;i++)face.box(s*1.863,.733+i*.379,.056,.083,.134,.087,steel,'trim')
-    }
-    face.plate(0,3.364,.115,2.891,.742,.078,.126,tar)
-    face.decal('emergency',0,3.374,.199,2.667,.623,cream,1.49)
-    face.box(0,3.797,.149,2.814,.096,.367,tar,'trim',true)
-    face.glow(0,3.797,.336,2.441,.032,0xc1eeff)
-    // Manual wheel and central spindle on each side of the pressure door.
-    face.beam([0,1.341,.201],[0,1.341,.272],.158,coal,'trim',14,true)
-    for(let i=0;i<20;i++) {
-      const point=k=>[.381*Math.sin(k*Math.PI/10),1.341+.381*Math.cos(k*Math.PI/10),.272]
-      face.beam(point(i),point(i+1),.029,orange,'trim',6)
-      if(i%5===0)face.beam([0,1.341,.27],point(i),.039,zinc,'trim',6)
-    }
-    face.beam([0,1.341,.272],[0,1.341,.291],.093,orange,'trim',14,true)
-    const flank=dock.frame(x+side*w*.5,z,side,0)
-    flank.plate(0,h*.49,-.083,d-.049,3.491,.147,.193,steel)
-    flank.plate(0,1.829,.058,d-.41,2.914,.067,.189,coal,'hull',2)
-    flank.decal('fire',0,2.817,.131,1.621,.412)
-    for(let j=0;j<6;j++)flank.box(0,.691+.261*j,.153,2.21,.059,.117,zinc,'trim')
-    flank.decal('monitor0',0,2.361,.131,1.571,.378)
-  }
-}
-
 function telescope(dock,b){
   const {x,z,w,d,h}=b
   const f=dock.frame(x,z)
@@ -169,30 +129,18 @@ function telescope(dock,b){
   }
 }
 
-function optic(f){
-  f.beam([0,.12,0],[0,.61,0],.166,steel,'trim',10,true)
-  for(const side of sides) {
-    f.beam([side*.131,.443,0],[side*.321,.761,0],.071,zinc,'trim',6)
-    f.beam([side*.291,.671,0],[side*.291,1.027,0],.069,steel,'trim',6)
-    f.beam([side*.356,.942,0],[side*.119,.942,0],.094,coal,'trim',8,true)
-  }
-  const pos=t=>[0,.94-.37*t,t]
-  for(const [a,b,r,col] of [[-.941,.29,.229,cream],[-.992,-.736,.291,coal],[-.932,-.65,.303,orange],
-    [-1.014,-.978,.234,blue],[.223,.352,.249,steel],[.354,.421,.196,tar],[.406,.592,.106,coal],[.503,.537,.113,brass]]){
-    f.beam(pos(a),pos(b),r,col,'trim',16,true)
-  }
-}
-
 export function launchMachinery(dock,scene) {
+  const pressure=pressureDoors(dock,scene)
   for(const b of launchSystems){
     dock.locate(b.x,b.z)
     if(b.role==='cell'||b.role==='pump')cell(dock,b)
     if(b.role==='capsule')pod(dock,b)
-    if(b.role==='airlock')airlock(dock,b)
     if(b.role==='scope')telescope(dock,b)
   }
   const b=launchSystems.find(b=>b.role==='scope')
-  const scope=dock.mechanism(scene,'Aphelion / survey telescope',optic)
-  scope.position.set(b.x,b.h,b.z-.143)
-  return time=>{scope.rotation.y=.72*Math.sin(time*.23)}
+  const track=telescopeView(dock,scene,b)
+  return (time,camera)=>{
+    pressure(camera)
+    track(time,camera)
+  }
 }
