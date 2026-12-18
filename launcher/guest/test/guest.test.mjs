@@ -8,7 +8,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { WebSocket } from 'ws'
-import { parseInvite, gameCommand, startGuest, loadAssets } from '../guest.mjs'
+import { parseInvite, gameCommand, startGuest, loadAssets, guestInstructions } from '../guest.mjs'
 import { startHost } from '../../../parallax/tactical/server/host.js'
 import { productionClient } from './production-client.mjs'
 
@@ -234,4 +234,15 @@ test('Explore together keeps invite pinning and accepts only a quantized game po
   }
   assert.equal(gameCommand({type:'scout',flags:4}),null)
   assert.throws(()=>parseInvite('http://192.168.1.100:4783/?arena=quad&mode=trail&name=Aster'))
+})
+
+test('the Terminal instructions match the mode in the host invite',t=>{
+  t.mock.method(os,'networkInterfaces',()=>({en0:[nic('192.168.1.11')]}))
+  const base='http://'+target+':4783/?arena=cape&mode='
+  const shared=guestInstructions(parseInvite(base+'trail'))
+  assert.match(shared,/Explore together.*Explore with camera/)
+  assert.doesNotMatch(shared,/Private LAN/)
+  for(const link of [target, base+'lan']){
+    assert.match(guestInstructions(parseInvite(link)),/Private LAN.*Join with camera/)
+  }
 })

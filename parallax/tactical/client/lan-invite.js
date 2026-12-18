@@ -2,17 +2,17 @@ function renderLAN(id, server, ARENAS, mapId, element, together) {
   const host = document.getElementById(id)
   host.replaceChildren()
   if (!server.lan) {
-    host.innerHTML = 'To host, stop this server and run <code>npm run lan</code> in the game folder. On the same Wi-Fi, open the printed address on both computers and choose Private LAN.'
+    host.innerHTML = 'In Play Arcade, return to the library and select Host on LAN. If running from source, restart Parallax with <code>npm run lan</code>.'
     return
   }
   if (!together && server.map) {
     const count = server.players === 1 ? '1 player' : server.players + ' players'
     host.append(element('b', ARENAS[server.map] + '  ·  ' + count + '  ·  Level ' + server.level, 'room-info'))
+    if (server.map !== mapId) host.append(element('p', 'Switch arenas to join the active match. Your callsign and team will carry over.'))
   }
-  const guidance = together ? 'Share this link on your Wi-Fi. Your crew can recover all 16 recordings together.' : server.map && server.map !== mapId
-    ? 'Switch arenas to join the active match. Your callsign and team will carry over.'
-    : 'On the same Wi-Fi, open this address and choose Private LAN.'
-  host.append(element('p', guidance))
+  if (server.urls.length) {
+    host.append(element('p', 'Share on the same Wi-Fi. For camera play, paste the link into Join Parallax.command on the guest Mac. For keyboard play, open it directly.'))
+  }
   for (const base of server.urls) {
     const invite = new URL(base)
     invite.searchParams.set('arena', together ? mapId : server.map || mapId)

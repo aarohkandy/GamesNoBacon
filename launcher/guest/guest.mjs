@@ -238,6 +238,13 @@ export async function startGuest(invite, assets, { dial=openMatch }={}) {
   }
 }
 
+/** @param {ReturnType<typeof parseInvite>} invite */
+export function guestInstructions(invite) {
+  return invite.tour
+    ? 'Keep Explore together selected, then choose Explore with camera.'
+    : 'Choose Private LAN and the host’s arena, then Join with camera.'
+}
+
 async function main() {
   const root=import.meta.dirname
   const manifest=JSON.parse(await readFile(join(root,'manifest.json'),'utf8'))
@@ -251,7 +258,7 @@ async function main() {
   }
   consoleInput.close()
   const app=await startGuest(invite,assets)
-  console.log('\nChoose Private LAN and the host’s arena, then Join with camera.\n'+app.url+'\n\nKeep this window open to play. Press Control-C here to stop.')
+  console.log('\n'+guestInstructions(invite)+'\n'+app.url+'\n\nKeep this window open to play. Press Control-C here to stop.')
   const open=spawn('/usr/bin/open',[app.url])
   open.on('error',err=>console.error('Open the printed address in your browser.',err.message))
   for(const signal of ['SIGTERM','SIGINT','SIGHUP']) process.once(signal,()=>app.close())

@@ -6,6 +6,7 @@ import os from 'node:os'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import WebSocket from 'ws'
+import { updateParty } from '../client/lan-invite.js'
 import { startHost } from '../server/host.js'
 
 const oldIP = '192.168.20.23', newIP = '192.168.20.47', loopback = '127.0.0.1'
@@ -80,4 +81,29 @@ test('solo hosts never advertise or accept Wi-Fi addresses', async t => {
   assert.equal((await get(newIP)).status, 403)
   assert.equal(await upgrade(newIP), 403)
   assert.equal((await get(loopback)).status, 200)
+})
+
+test('the lobby explains the Mac camera helper and keeps the correct invite mode',t=>{
+  const node=(tag,text='')=>({
+    tag,text,children:[],append(...items){this.children.push(...items)},
+    replaceChildren(){this.children=[]},addEventListener(){},setAttribute(){}
+  })
+  const lobby=node('div'),pause=node('div')
+  const previous=globalThis.document
+  globalThis.document={getElementById:id=>id==='lan-guide'?lobby:pause}
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document})
+  const ui={element:node,button:node,show(){},setText(){}}
+  const server={lan:false,urls:['http://'+oldIP+':4783']}
+  const open=crew=>updateParty({server,crew,explore:crew,together:crew,mapId:'cape',tour:{name:'Aphelion'}},ui)
+  open(false)
+  assert.match(lobby.innerHTML,/Host on LAN.*npm run lan/)
+  server.lan=true
+  for(const crew of [true,false]){
+    open(crew)
+    for(const panel of [lobby,pause]){
+      assert.match(panel.children[0].text,/camera.*Join Parallax\.command.*keyboard/i)
+      const link=panel.children.find(child=>child.tag==='div').children[0].text
+      assert.equal(new URL(link).searchParams.get('mode'),crew?'trail':'lan')
+    }
+  }
 })
