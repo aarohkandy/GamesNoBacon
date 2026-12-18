@@ -1,3 +1,5 @@
+import { promenade } from './seattle-walk.js'
+import { boardwalk } from '../shared/ridge-explore.js'
 import { fishFreight } from './seattle-stalls.js'
 import { heritageShop } from './seattle-arcade.js'
 import { buildTransit } from './rainline.js'
@@ -441,6 +443,10 @@ export function buildMetro(scene,quality='medium'){
   }
   let shopIndex=0
   for(const [i,b] of boxes.entries()){
+    if(b===boardwalk.rail) {
+      for(const part of boardwalk.sections)railing(part)
+      continue
+    }
     if(b.kind==='lodge')shop(b,shopIndex++)
     else if(b.kind==='curb')railing(b)
     else if(b.kind==='bin')cabinet(b,i)
@@ -465,9 +471,11 @@ export function buildMetro(scene,quality='medium'){
   addDistrictDetails(kit,loc,low)
   const group=kit.finish('Rain District',materials)
   scene.add(group)
+  const shore=promenade(scene,materials,loc,low)
   const updater=buildTransit(scene,materials,loc,low)
   return (time,_camera)=>{
     clock.value=time
     updater(time)
+    shore(time)
   }
 }

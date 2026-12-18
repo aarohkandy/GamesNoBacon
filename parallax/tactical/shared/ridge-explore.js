@@ -38,10 +38,10 @@ export const wharfShops=[
   part('baggage',-50.4,19.1,-47.63,20.27,1.18),
   part('baggage',-71.8,-14.7,-68.23,-13.55,1.26,northDeck),
   part('baggage',-83.7,20.5,-82,22.2,1.35),
-  part('bench',-80,6.12,-76.3,6.95,.95),
-  part('bench',-80,30,-76.3,30.72,.95),
-  part('bench',-77.7,-10.18,-74.1,-9.5,.95,northDeck),
-  part('bench',-60.62,20.66,-56.92,21.47,.95)
+  part('bench',-80,6.12,-76.3,6.95,1.07),
+  part('bench',-80,30,-76.3,30.72,1.07),
+  part('bench',-77.7,-10.18,-74.1,-9.5,1.07,northDeck),
+  part('bench',-60.62,20.66,-56.92,21.47,1.07)
 ]
 
 export const ridgeExplore={

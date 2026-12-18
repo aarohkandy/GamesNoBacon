@@ -59,6 +59,9 @@ test('pier cabins hang level while the wheel and the ferry advance independently
   assert.equal(water.material.uniforms.ferry.value,ship.position)
   const start=ship.position.clone()
   const cabins=scene.getObjectByName('Pier 57 / gondolas / steel')
+  const signals=scene.getObjectByName('Pier 57 / gondolas / lit')
+  assert.ok(pier.y-pier.radius-1.24>1.3,'basket clears the boarding dock')
+  const lamp=signals.instanceColor.array.slice()
   const ring=scene.getObjectByName('Seattle / Great Wheel')
   const local=new T.Matrix4(),initial=cabins.instanceMatrix.array.slice()
   assert.equal(cabins.count,42)
@@ -66,6 +69,8 @@ test('pier cabins hang level while the wheel and the ferry advance independently
   assert.ok(start.distanceTo(ship.position)>110)
   assert.notDeepEqual(cabins.instanceMatrix.array,initial)
   for(let i=0;i<42;i++){
+    const signal=signals.instanceColor.array
+    assert.equal(lamp[i*3]!==signal[i*3],i===16,'only cabin 17 pulses')
     cabins.getMatrixAt(i,local)
     const p=new T.Vector3().setFromMatrixPosition(local)
     assert.ok(Math.abs(p.length()-pier.radius)<1e-4)

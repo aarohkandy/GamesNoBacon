@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { buildMetro } from '../client/metro.js'
+import { movePlayer } from '../shared/physics.js'
+import { activateMap, activateExplore } from '../shared/arena.js'
+
+function run(x,z,forward,strafe,frames,y=0) {
+  const player={x,z,y}
+  for(let i=0;i<frames;i++)movePlayer(player,{forward,strafe},1/60)
+  return player
+}
+
+test('Both Seattle seawall spans open for a continuous evening promenade',()=>{
+  activateMap('ridge')
+  for(const z of [8.35,21.95])assert.ok(run(-34,z,0,-1,90).x>-36)
+  activateExplore('ridge')
+  assert.ok(run(-34,8.35,0,-1,550).x<-86)
+  assert.ok(run(-34,21.95,0,-1,190).x<-51)
+  assert.ok(run(-60,8.26,0,1,283).x>-36)
+  const climber=run(-70,6,1,0,330)
+  assert.equal(climber.y,5.1)
+  assert.ok(climber.z<-13)
+  const down=run(-70,-13,-1,0,234,5.1)
+  assert.ok(down.z>7)
+  assert.equal(down.y,0)
+  assert.ok(run(-53,20,1,0,120).z>18.75,'the boardwalk encloses the basin')
+})
+
+test('Launch deck and Tern stairs preserve the arena walls between sessions',()=>{
+  for(const mode of [activateMap,activateExplore,activateMap]){
+    mode('cape')
+    const launch=run(0,-34,1,0,890)
+    const aft=run(1,34,-1,0,130)
+    if(mode===activateExplore){
+      assert.ok(launch.z<-85&&launch.z>-86)
+      assert.ok(aft.z>42&&aft.z<44)
+      assert.equal(aft.y,1.1)
+      const back=run(1,41,1,0,94,1.1)
+      assert.equal(back.y,0)
+      assert.ok(back.z<35)
+    }else{
+      assert.ok(launch.z>-36&&aft.z<36)
+      assert.equal(aft.y,0)
+    }
+  }
+})
+
+function assemble(build,id){
+  const backup=globalThis.document,scene=new T.Scene()
+  const gradient=()=>({addColorStop(){}})
+  const ctx=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient},{get:(o,k)=>o[k]??(()=>{})})
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  try {
+    activateMap(id)
+    const update=build(scene,'medium')
+    const camera=new T.PerspectiveCamera()
+    function tick(time) {
+      update(time,camera)
+      scene.updateMatrixWorld(true)
+    }
+    tick(1)
+    return {scene,tick}
+  }finally{
+    if(backup===undefined)delete globalThis.document
+    else globalThis.document=backup
+  }
+}
+
+test('The carousel turns within its pavilion and removable road blocks match session changes',()=>{
+  const {scene,tick}=assemble(buildMetro,'ridge')
+  const gates=scene.getObjectByName('Seattle / shore gates')
+  const carousel=scene.getObjectByName('Seattle / brass carousel')
+  const promenade=scene.getObjectByName('Seattle / Pier 57 promenade')
+  const limit=new T.Box3(new T.Vector3(-88,-6,-18),new T.Vector3(-35,11,35))
+  assert.ok(limit.containsBox(new T.Box3().setFromObject(promenade)))
+  const angle=carousel.rotation.y
+  assert.ok(gates.visible)
+  activateExplore('ridge')
+  tick(4)
+  assert.ok(!gates.visible)
+  assert.notEqual(carousel.rotation.y,angle)
+  assert.ok(new T.Box3().setFromObject(carousel).getSize(new T.Vector3()).length()<10)
+  activateMap('ridge')
+  tick(6)
+  assert.ok(gates.visible)
+})

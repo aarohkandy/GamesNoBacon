@@ -69,6 +69,10 @@ function greatWheel(scene,low,materials,dock) {
     inst.boundingSphere=new T.Sphere(new T.Vector3(),r+4)
     return inst
   })
+  const signal=cars.find(mesh=>mesh.name.endsWith('/ lit'))
+  const pulse=new T.Color()
+  // Allocate the per-instance color buffer before the material compiles.
+  for(let i=0;i<42;i++)signal.setColorAt(i,pulse)
   const root=new T.Group()
   root.add(wheel,...cars)
   root.position.set(pier.x,pier.y,pier.z)
@@ -77,6 +81,10 @@ function greatWheel(scene,low,materials,dock) {
   const m=new T.Matrix4()
   return time=>{
     wheel.rotation.z=time*tau/221
+    const beat=(.5+.5*Math.sin(time*2.1))**2
+    pulse.setRGB(1.09-beat*.78,1+beat*1.28,1+beat*8.69)
+    signal.setColorAt(16,pulse)
+    signal.instanceColor.needsUpdate=true
     for(let i=0;i<42;i++){
       const a=i*tau/42-wheel.rotation.z
       m.makeTranslation(Math.sin(a)*r,Math.cos(a)*r,0)

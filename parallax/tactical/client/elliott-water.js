@@ -2,7 +2,7 @@ import * as T from 'three'
 import { olympics } from './olympics.js'
 
 export const tide = -3.26
-export const pier = { x:-99, z:39, y:25.6, yaw:1.13, radius:24.85 }
+export const pier = { x:-99, z:39, y:27.7, yaw:1.13, radius:24.85 }
 
 // Long glints track the real ferry course and the wheel. Reconstruct a ray
 // reflected at sea level and sample the projected lights in their own plane.
