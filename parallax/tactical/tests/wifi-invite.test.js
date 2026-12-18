@@ -98,11 +98,14 @@ test('the lobby explains the Mac camera helper and keeps the correct invite mode
   open(false)
   assert.match(lobby.innerHTML,/Host on LAN.*npm run lan/)
   server.lan=true
+  server.urls.unshift('http://169.254.33.7:4783')
   for(const crew of [true,false]){
     open(crew)
     for(const panel of [lobby,pause]){
       assert.match(panel.children[0].text,/camera.*Join Parallax\.command.*keyboard/i)
       const link=panel.children.find(child=>child.tag==='div').children[0].text
+      assert.equal(new URL(link).hostname,oldIP)
+      assert.equal(panel.children.filter(child=>child.tag==='div').length,1)
       assert.equal(new URL(link).searchParams.get('mode'),crew?'trail':'lan')
     }
   }

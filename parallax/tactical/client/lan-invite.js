@@ -10,10 +10,14 @@ function renderLAN(id, server, ARENAS, mapId, element, together) {
     host.append(element('b', ARENAS[server.map] + '  ·  ' + count + '  ·  Level ' + server.level, 'room-info'))
     if (server.map !== mapId) host.append(element('p', 'Switch arenas to join the active match. Your callsign and team will carry over.'))
   }
-  if (server.urls.length) {
+  // A disconnected interface can have a self-assigned address that
+  // the Mac guest cannot join. Prefer a usable Wi-Fi link for the invite.
+  const wifi=server.urls.filter(url=>!url.startsWith('http://169.254.'))
+  if (wifi.length) {
     host.append(element('p', 'Share on the same Wi-Fi. For camera play, paste the link into Join Parallax.command on the guest Mac. For keyboard play, open it directly.'))
   }
-  for (const base of server.urls) {
+  else if (server.urls.length) host.append(element('p', 'Keyboard only. Connect to a private Wi-Fi network for guest camera play.'))
+  for (const base of wifi.length ? wifi : server.urls) {
     const invite = new URL(base)
     invite.searchParams.set('arena', together ? mapId : server.map || mapId)
     invite.searchParams.set('mode', together ? 'trail' : 'lan')
