@@ -39,6 +39,7 @@ function shoes(part:T.Group, ankle:T.Vector3, heel:T.Vector3, toe:T.Vector3) {
 }
 
 type Grip = ReturnType<typeof measure>['grip']
+type Attachment = NonNullable<Grip> & { hand:'left'|'right'; braced:boolean }
 const aim = new T.Quaternion(), front = new T.Vector3(0,0,-1)
 
 // Coordinates in the trainer's local frame. The handle is vertical at the
@@ -123,13 +124,22 @@ function fingers(s:number, group:T.Group) {
       if (useThumb) points[k].lerp(thumb,.56*(k/4)**2)
     }
   }
-  return (j:T.Vector3[], i:number, detailed:Joint[], grip:Grip) => {
-    if (detailed.length === 21) {
-      for (let k = 0; k < 21; k++) points[k].copy(detailed[k])
-    } else if (grip) {
-      curledHand(points,s,grip,j[15+i].z > j[16-i].z)
-      j[15+i].copy(points[0])
-    } else fallback(j,i)
+  return (j:T.Vector3[], i:number, detailed:Joint[], grip:Grip, blend = 1, attached?:Attachment) => {
+    const rear = attached ? attached.hand === (i ? 'right' : 'left') : j[15+i].z > j[16-i].z
+    const locked = attached && (rear || attached.braced)
+    const weight = detailed.length === 21 && !locked ? blend : 0
+    if (weight < 1) {
+      if (locked) curledHand(points,s,attached,rear)
+      else if (grip && !attached) curledHand(points,s,grip,rear)
+      else fallback(j,i)
+    }
+    if (weight > 0) {
+      for (let k = 0; k < 21; k++) {
+        if (weight === 1) points[k].copy(detailed[k])
+        else points[k].lerp(detailed[k], weight)
+      }
+    }
+    j[15+i].copy(points[0])
     mcp.lerpVectors(points[5],points[17],.5).lerp(points[9],.55)
     across.subVectors(points[17],points[5]).multiplyScalar(s)
     palm.scale.x = clamp(across.length() / .063,.74,1.38)
@@ -160,12 +170,12 @@ function limbs(i:number, body:T.Group, arms:T.Group) {
     localRight.copy(worldX).applyQuaternion(spine.quaternion).applyQuaternion(swing)
     span(part,from,to,-size,localRight)
   }
-  return (j:T.Vector3[], details:Joint[], spine:T.Group, hips:T.Vector3, grip:Grip) => {
+  return (j:T.Vector3[], details:Joint[], spine:T.Group, hips:T.Vector3, grip:Grip, blend?:number, attached?:Attachment) => {
     span(femur,j[23+i],j[25+i],-.43,hips)
     span(calf,j[25+i],j[27+i],-.425,hips)
     shoes(boot,j[27+i],j[29+i],j[31+i])
     armFrame(arm,j[11+i],j[13+i],.31,spine)
-    hand(j,i,details,grip)
+    hand(j,i,details,grip,blend,attached)
     armFrame(sleeve,j[13+i],j[15+i],.265,spine)
   }
 }
@@ -183,7 +193,7 @@ export function createAvatar() {
   const base = new T.Vector3(), shoulders = new T.Vector3(), ears = new T.Vector3()
   const hipAxis = new T.Vector3(), across = new T.Vector3(), forward = new T.Vector3()
   const eyes = new T.Vector3(), mouth = new T.Vector3()
-  function update(pose:Pose, firstPerson:boolean, holding = false) {
+  function update(pose:Pose, firstPerson:boolean, holding = false, attached?:Attachment) {
     body.visible = !firstPerson
     if (pose.joints.length < 33) { root.visible = false; return }
     root.visible = true
@@ -210,9 +220,11 @@ export function createAvatar() {
       z.crossVectors(x,y)
       head.quaternion.setFromRotationMatrix(matrix.makeBasis(x,y,z))
     } else head.quaternion.copy(chest.quaternion)
-    const grip = holding && (pose.left.length !== 21 || pose.right.length !== 21) ? measure(pose).grip : undefined
-    left(j,pose.left,chest,hipAxis,grip)
-    right(j,pose.right,chest,hipAxis,grip)
+    const mount = holding ? attached : undefined
+    const grip = holding && !mount && (pose.handBlend || pose.left.length !== 21 || pose.right.length !== 21)
+      ? measure(pose).grip : undefined
+    left(j,pose.left,chest,hipAxis,grip,pose.handBlend?.left,mount)
+    right(j,pose.right,chest,hipAxis,grip,pose.handBlend?.right,mount)
   }
   return {root,update}
 }

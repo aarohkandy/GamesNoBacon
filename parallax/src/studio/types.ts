@@ -5,6 +5,7 @@ export type Pose = {
   joints:Joint[] // MediaPipe indices 0..32
   left:Joint[] // detailed fingers, MediaPipe indices 0..20, [] if unavailable
   right:Joint[]
+  handBlend?:{ left:number; right:number } // Visual transition only. Never used for input.
 }
 export type Travel = {
   speed:number // nonnegative m/s forward
