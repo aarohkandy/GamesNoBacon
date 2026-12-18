@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
+import { createBalance, adjustStance } from './operator-balance.js';
 import { waveLift, raisePalm } from './operator-wave.js';
 import { bendSeams } from './operator-joints.js';
 import { buildKit } from './operator-kit.js';
@@ -130,6 +131,7 @@ export function createAthlete(team, createTagger, id = 0) {
   body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.81, 0), 1.43);
   group.add(body);
   const shadow = operatorContact(group);
+  const balance = createBalance();
 
   const rack = new Map();
   const flashes = new Map();
@@ -153,6 +155,7 @@ export function createAthlete(team, createTagger, id = 0) {
       kit = profile(team, rig, state.id ?? kit.seed, wrist);
       body.geometry = kit.geometry;
       group.name = 'Operator ' + team + '/' + kit.seed;
+      balance.reset();
       stride = kit.phase;
       gaitX = gaitZ = hipYaw = 0;
       lead = 1;
@@ -223,6 +226,8 @@ export function createAthlete(team, createTagger, id = 0) {
     const support = Math.min(.56, (.59 - .135 * crouch) / Math.max(.01, length));
     stride = (stride + step * turn * cadence) % turn;
     const walking = smoothstep(gaitSpeed, .05, 1.25);
+    balance.update(step, group.rotation.y, state, walking);
+    const landing = balance.impact * (1 - .85 * crouch);
     const sprint = smoothstep(gaitSpeed, 2.8, 5.8) * (1 - crouch) * (1 - airborne);
     const lateral = gaitX / Math.max(1, gaitSpeed);
     const forward = -gaitZ / Math.max(1, gaitSpeed);
@@ -243,14 +248,14 @@ export function createAthlete(team, createTagger, id = 0) {
     // Sit into the planted leg and bring the chest forward over the lead
     // knee. The opposing shifts keep the visor over the server's hit volume.
     const settle = planted * (.044 + .009 * stance + .012 * focus);
-    const hipHeight = 0.898 - crouch * 0.4814 - .42 * settle
+    const hipHeight = 0.898 - crouch * 0.4814 - .42 * settle - .069 * landing
       - moving * (1 - 0.63 * crouch) * (0.036 + 0.025 * Math.cos(stride * 2)) + breath;
-    const transfer = (.038 + .015 * Math.abs(lateral)) * load + shift - .029 * planted * (1 - rest)
+    const transfer = (.038 + .015 * Math.abs(lateral)) * load + shift + balance.shift - .029 * planted * (1 - rest)
       - (.067 + .017 * stance) * crouch * (1 - .55 * moving) * (1 - drop);
     root.position.set(transfer, THREE.MathUtils.lerp(hipHeight, 0.248, drop), .063 * crouch + settle);
-    root.rotation.set(0.089 * drop, hipYaw - .135 * sway * forward + .079 * stance * rest, fallSign * drop * 1.533);
+    root.rotation.set(0.089 * drop, hipYaw + balance.hip - .135 * sway * forward + .079 * stance * rest, fallSign * drop * 1.533);
     inverseRoll.copy(root.quaternion).invert();
-    const lean = .05 * planted + 1.4 * settle;
+    const lean = .05 * planted + .077 * landing + 1.4 * settle;
     torso.position.y = .54 * settle;
     // Stagger the shoulders to seat the stock in the right shoulder pocket.
     // Open up while sprinting and draw the leading elbow in when sighting.
@@ -260,11 +265,11 @@ export function createAthlete(team, createTagger, id = 0) {
     const drive = sprint * (.061 + .018 * weight);
     torso.rotation.set(-lean - .31 * crouch - .117 * moving * (1 - .75 * crouch) - drive * forward
       - .14 * deploying + .132 * pitch + .035 * kick,
-      -.86 * hipYaw + (.15 + .083 * relaxed) * sway * forward - brace,
+      -.91 * balance.hip - .86 * hipYaw + (.15 + .083 * relaxed) * sway * forward - brace,
       .063 * load - .065 * lateral + .035 * reload + shift * .88 - .033 * focus, 'YXZ');
     // The harness follows the spine, but the pack lags each foot strike.
-    pack.position.set(-.007 * sway, -.011 * moving * Math.cos(2 * stride - .65), .006 * moving);
-    pack.rotation.set(.025 * moving * Math.sin(2 * stride - .38), .029 * sway, .017 * sway);
+    pack.position.set(-.007 * sway, .024 * (balance.impact - balance.pack) - .011 * moving * Math.cos(2 * stride - .65), .006 * moving);
+    pack.rotation.set(-.07 * balance.pack + .025 * moving * Math.sin(2 * stride - .38), .17 * balance.hip + .029 * sway, .017 * sway);
     // Stabilize the head and weapon against the compound lean of the hips
     // and shoulders. Let the eyes lead a lateral step when out of combat.
     inverseSpine.copy(torso.quaternion).invert().multiply(inverseRoll);
@@ -321,11 +326,15 @@ export function createAthlete(team, createTagger, id = 0) {
         .093 - hipHeight + clearance,
         side * stagger + travel * gaitZ - .017 * crouch,
       );
+      const pivotStep = side < 0 ? balance.left : balance.right;
+      adjustStance(target, pivotStep);
       holdFoot(plant, group.position, c, s, clearance > .002 ? swing : 0, canPlant);
       target.x -= transfer;
       target.z -= root.position.z;
-      target.y += airborne * (0.145 - 0.082 * side);
-      target.z += airborne * (0.214 * side - 0.024 * clamp(state.vy ?? 0, -4, 4));
+      if (state.grounded === false) {
+        target.y += airborne * (0.145 - 0.082 * side);
+        target.z += airborne * (0.214 * side - 0.024 * clamp(state.vy ?? 0, -4, 4));
+      }
       if (drop > 0) {
         // Let the legs slide sideways on landing, keeping both shoes above
         // the floor while the pelvis rolls onto one side.
@@ -334,9 +343,9 @@ export function createAthlete(team, createTagger, id = 0) {
         target.z = THREE.MathUtils.lerp(target.z, -0.17 + side * 0.206, THREE.MathUtils.smoothstep(drop, 0, 0.44));
       }
       target.applyQuaternion(inverseRoll);
-      shadow.foot(root, target, side, lift, drop);
+      const toeYaw = hipYaw + pivotStep.yaw - root.rotation.y - .16 * side;
+      shadow.foot(root, target, side, lift, drop, toeYaw);
       const roll = lift * (-.21 - .26 * sprint - (.27 + .17 * sprint) * heel) * forward;
-      const toeYaw = hipYaw - root.rotation.y - .16 * side;
       // The contact patch is centred 54 mm ahead of the ankle and 91 mm
       // below it. Retract the ankle as the boot rolls over this point.
       const pivot = .091 * Math.sin(roll) + .054 * (Math.cos(roll) - 1);
@@ -344,7 +353,7 @@ export function createAthlete(team, createTagger, id = 0) {
       target.z += Math.cos(toeYaw) * pivot;
       jointBetween(thigh, shin, 0.418, 0.407, (.23 + .24 * planted) * side + 0.75 * drop * fallSign, Math.sin(drop * Math.PI) * 0.66, -1);
       foot.position.copy(target);
-      foot.rotation.set(roll - .19 * airborne, toeYaw, .055 * side * drop, 'YXZ');
+      foot.rotation.set(roll - (state.grounded === false ? .19 * airborne : 0), toeYaw, .055 * side * drop, 'YXZ');
 
       const right = side > 0;
       origin.set(side * (kit.shoulder - .031 * drop), .475, 0);

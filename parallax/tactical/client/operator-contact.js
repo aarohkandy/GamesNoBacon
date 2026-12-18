@@ -114,12 +114,12 @@ export function operatorContact(group) {
     }
   }
 
-  function foot(root, target, side, lift, drop) {
+  function foot(root, target, side, lift, drop, toeYaw = -.16 * side) {
     if (!grounded || drop >= .95) return
     // Target is in pelvis space. Project the centre of the sole, 54 mm in
     // front of the ankle, after the root's yaw and lateral weight transfer.
     projected.copy(target).applyQuaternion(root.quaternion).add(root.position)
-    const yaw = group.rotation.y + root.rotation.y - .16 * side
+    const yaw = group.rotation.y + root.rotation.y + toeYaw
     const x = projected.x * ca + projected.z * sa - .054 * Math.sin(yaw)
     const z = projected.z * ca - projected.x * sa - .054 * Math.cos(yaw)
     let support = -Infinity
