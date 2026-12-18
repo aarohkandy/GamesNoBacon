@@ -335,3 +335,32 @@ describe('local body projection',()=>{
     }
   })
 })
+
+describe('practice target reach',()=>{
+  it.each([-1,1])('reaches either pod before continuous turn begins, preserving fine aim at center (%i)', side=>{
+    const s=replay()
+    // The practice markers are .78 m either side at 3.8 m. Reach their
+    // centres in a short sweep, then stop rotating without releasing.
+    const center = Math.atan2(.78,3.8)
+    const fine=s.hold({wrist:[side*.16,0]},.6)
+    expect(Math.abs(fine.yaw)).toBeLessThan(.022)
+    const reached=s.hold({wrist:[side*.49,0]},.6)
+    expect(-reached.yaw*side).toBeGreaterThan(center)
+    expect(-reached.yaw*side).toBeLessThan(center+.05)
+    const settled=s.hold({wrist:[side*.49,0]},.9)
+    expect(settled.yaw).toBeCloseTo(reached.yaw,5)
+    expect(s.frame({}).yaw).toBe(settled.yaw)
+  })
+})
+
+describe('lifting the aiming hand from a desk',()=>{
+  it('does not pitch into the floor on the way up and accepts an intentional low hold',()=>{
+    const s=replay()
+    expect(s.frame({wrist:[.38,.38],hand:'open'}).pitch).toBe(0)
+    expect(s.frame({wrist:[.38,.24],hand:'open'}).pitch).toBe(0)
+    expect(s.hold({wrist:[.38,.03]},.36).pitch).toBe(0)
+    s.frame()
+    const low=s.hold({wrist:[0,.42]},.35)
+    expect(low.pitch).toBeLessThan(-.035)
+  })
+})

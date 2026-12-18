@@ -13,12 +13,14 @@ class Axis {
   private readonly edge: number
   private readonly travel: number
   private readonly limit: number
+  private readonly extra: number
 
-  constructor(dead: number, edge: number, travel: number, limit: number) {
+  constructor(dead: number, edge: number, travel: number, limit: number, extra = 0) {
     this.dead = dead
     this.edge = edge
     this.travel = travel
     this.limit = limit
+    this.extra = extra
   }
 
   brake(value = 0) {
@@ -28,7 +30,11 @@ class Axis {
 
   private angle(value: number) {
     const distance = Math.max(0, Math.abs(value) - this.dead)
-    return this.travel * Math.sign(value) * distance
+    // Keep the centre fine and reach the 12-degree practice targets
+    // without having to hold the arm out in the repeating turn zone.
+    const t = Math.max(0, clamp((distance - .06) / .29))
+    const gain = this.travel + this.extra * t * t * (3 - 2 * t)
+    return gain * Math.sign(value) * distance
   }
 
   move(raw: number, precision: number, firing: boolean, edgeAllowed: boolean) {
@@ -61,11 +67,12 @@ class Axis {
 }
 
 export class ShoulderAim {
-  private readonly horizontal = new Axis(.097, .56, .32, 3.46)
+  private readonly horizontal = new Axis(.097, .56, .32, 3.46, .22)
   private readonly vertical = new Axis(.135, .70, .215, 1.52)
   private firing = false
   private settleUntil = 0
   private engaged = false
+  private risingUntil = 0
 
   get active() { return this.engaged }
   get turn() { return this.horizontal.intent }
@@ -82,6 +89,7 @@ export class ShoulderAim {
     time: number, fire: boolean, focus: boolean, leftHanded: boolean) {
     // Do not sweep the camera down as the player lifts their arm from a desk.
     if (!hand || hand.y >= y + (this.engaged ? .62 : .19) * height) return this.reset()
+    if (!this.engaged) this.risingUntil = time + 103
     this.engaged = true
     const centerX = x + (leftHanded ? -.48 : .48) * width, centerY = y - .23 * height
     // Leave room for the fingers at both image boundaries. With a close
@@ -105,7 +113,10 @@ export class ShoulderAim {
     }
     const gain = focus ? .44 : fire ? .57 : 1
     this.horizontal.move(u, gain, fire, true)
-    this.vertical.move(v, gain, fire, Math.abs(u) < .7)
+    // Skip downward samples on the way up from the desk. Looking down
+    // remains available as soon as the wrist settles or crosses centre.
+    if (v <= .135) this.risingUntil = 0
+    this.vertical.move(time < this.risingUntil ? 0 : v, gain, fire, Math.abs(u) < .7)
   }
 
   /** Negative yaw turns right. Positive pitch looks up. */
