@@ -13,9 +13,6 @@ https://polyhaven.com/a/roof_slates_02
 Red Bricks 04 by Rob Tuytel
 https://polyhaven.com/a/red_bricks_04
 
-Kloofendal 38d Partly Cloudy (Pure Sky) by Greg Zaal, Jarod Guest
-https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
-
 Red Brick Floor by Charlotte Baglioni
 https://polyhaven.com/a/red_brick_floor
 
@@ -30,3 +27,7 @@ https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122
 https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n48w122/USGS_1_n48w122.tif
 Parallax cropped, rescaled, triangulated and shaded the elevation values.
 The game uses fictional distances, lighting and snow cover. See scripts/build-rainier.py.
+
+Industrial Sunset Pure Sky by Sergej Majboroda, sky edits by Jarod Guest, CC0
+https://polyhaven.com/a/industrial_sunset_puresky
+https://polyhaven.com/license

@@ -1,3 +1,4 @@
+import { mercer } from './mercer.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
@@ -74,6 +75,23 @@ function mountain(group,low){
     }
     mesh.geometry.dispose()
     mesh.geometry=terrain.geometry
+    // The west rim catches the last sun. Cool shadow and distance haze
+    // keep the snow below the brightness of the solar reflection.
+    const rgb=terrain.geometry.getAttribute('color')
+    const pos=terrain.geometry.getAttribute('position')
+    const haze=new T.Color(0xa1999e),ice=new T.Color()
+    for(let i=0;i<rgb.count;i++){
+      const r=rgb.getX(i),g=rgb.getY(i),b=rgb.getZ(i)
+      const exposure=smooth(g,.18,.72)
+      ice.setRGB(r*(.6+.45*exposure),g*(.563+.16*exposure),b*(.665-.136*exposure))
+      const height=pos.getY(i)
+      const glow=Math.exp(-(((pos.getX(i)+92)/130)**2))
+      const mist=.094+.65*(1-smooth(height,5,71))+.27*glow
+      ice.lerp(haze,Math.min(mist,.9))
+      // Packed normalized byte attributes wrap on overbright highlights.
+      rgb.setXYZ(i,Math.min(1,ice.r+.174*glow),Math.min(1,ice.g+.062*glow),Math.min(1,ice.b))
+    }
+    mesh.scale.y=.922
     mesh.material.needsUpdate=true
     mesh.name='Rainier / survey relief'
   }, undefined, ()=>{ /* The procedural ridge remains visible. */ })
@@ -83,26 +101,28 @@ function foothills(group,layer,low){
   const n=low?550:1200
   const rand=noise(662+layer*834)
   const index=[],pos=[],colors=[]
-  const distance=447-layer*92
+  const distance=449-layer*57
   const bands=low?9:19
-  const dark=new T.Color(['#708197','#4f687c','#38515c'][layer])
-  const light=new T.Color(['#c7d7e1','#a1baca','#829eac'][layer])
+  const dark=new T.Color(['#786f75','#625866','#423e55'][layer])
+  const evening=new T.Color(0xfac99c)
+  const light=new T.Color(['#aaa0a3','#a39791','#8f8186'][layer])
   for(let i=0;i<=n;i++){
     const a=i*Math.PI*2/n
     const x=Math.sin(a),z=Math.cos(a)
-    const cut=1-.7*Math.pow(Math.max(0,-z),7)
+    const cut=.78-.42*Math.pow(Math.max(0,-z),5)
     const tall=rand(x*6,z*6)*.28+rand(x*13,z*13)*.23+rand(x*38,z*38)*.11+rand(x*97,z*97)*.05
-    const h=(46-layer*14)*(.92+tall)*cut
+    const h=(36-layer*9)*(.92+tall)*cut
     for(let j=0;j<=bands;j++){
       const t=j/bands
       const r=distance+(t-1)*38+15*rand(x*8,z*9)
       const conifer=rand(x*255+t*19,z*255+t*8)
-      const y=h*Math.pow(t,1.3)+rand(x*15,t*2)*t*3+conifer*t-1.56
+      const y=h*Math.pow(t,1.3)+rand(x*15,t*2)*t*2.1+conifer*t*.62-1.56
       const p=pos.length/3
       pos.push(x*r,y,z*r)
       const weather=rand(x*8+t*.95,z*9-t*2)
       const crags=rand(x*49+t*3,z*73+t*3.5)
       const c=dark.clone().lerp(light,.43+.3*(1-t)+.075*conifer+.16*weather+.078*crags)
+      c.lerp(evening,.32*Math.exp(-(((x+.44)/.38)**2))*Math.max(0,-z))
       colors.push(c.r,c.g,c.b)
       if(i&&j)index.push(p-bands-2,p-1,p,p-bands-2,p,p-bands-1)
     }
@@ -119,4 +139,5 @@ function foothills(group,layer,low){
 export function cascades(group,low){
   for(let layer=0;layer<3;layer++)foothills(group,layer,low)
   mountain(group,low)
+  if(typeof document!=='undefined')mercer(group,low)
 }

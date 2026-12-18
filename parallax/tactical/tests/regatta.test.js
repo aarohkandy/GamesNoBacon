@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { shore } from '../client/quad/mercer.js'
 import { sweep } from '../client/quad/sweep.js'
 import { regatta } from '../client/quad/regatta.js'
 
@@ -70,4 +71,22 @@ test('the ice surface stays behind the entire walkable lake and clears its footh
   assert.ok(g.boundingBox.max.z<-240)
   assert.ok(g.boundingBox.max.y>82 && g.boundingBox.max.y<95)
   assert.ok(g.boundingBox.min.z>-740)
+})
+
+test('the far shore clears both turning circles including blades and bow',()=>{
+  for(let k=0;k<360;k++){
+    const angle=k*Math.PI/180
+    const x=136*Math.sin(angle)
+    const z=-146.9-8.72-26*(1-Math.cos(angle))
+    for(const offset of [-10,0,10]){
+      let previous=Infinity
+      for(let i=0;i<=7;i++){
+        const point=shore(x+offset,i/7)
+        assert.ok(point.every(Number.isFinite))
+        assert.ok(point[2]<z-10)
+        assert.ok(point[2]<previous)
+        previous=point[2]
+      }
+    }
+  }
 })

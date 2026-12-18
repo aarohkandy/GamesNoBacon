@@ -1,3 +1,4 @@
+import { wakeGLSL, wakeUniforms } from './wake-field.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import { reflectionPass } from '../deck-reflection.js'
@@ -41,6 +42,7 @@ function ripples() {
 function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
   const uniforms={time:{value:0},sun:{value:new T.Vector3(...sun).normalize()},
     slope:{value:noise},deckBlend:{value:0},deckProject:{value:new T.Matrix4()},deckMirror:{value:null}}
+  if(mode===0)Object.assign(uniforms,wakeUniforms(scene))
   const surface=new T.Mesh(geometry,new T.ShaderMaterial({
     defines:{BASIN:mode},
     uniforms,
@@ -57,6 +59,7 @@ function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
       uniform mat4 deckProject;
       uniform vec3 sun;
       varying vec3 p;
+      ${mode===0?wakeGLSL:''}
       void main(){
         vec2 a=p.xz*vec2(.066,.148);
         vec2 b=mat2(.87,.494,-.494,.87)*a;
@@ -64,7 +67,19 @@ function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
         vec2 gradient=(texture2D(slope,a+time*vec2(.014,.035)).rg-.5)*.176;
         gradient+=(texture2D(slope,b*2.19+time*vec2(-.012,.044)).rg-.5)*.127;
         gradient+=(texture2D(slope,b*5.82+time*vec2(.11,.061)).rg-.5)*.108;
-        #if BASIN == 1
+        #if BASIN == 0
+          // A long travelled swell tilts small wind-driven ripples. Dark
+          // patches are wind lanes where capillary roughness has risen.
+          float train=sin(dot(p.xz,vec2(.87,2.63))+time*4.76+3.*gradient.x);
+          float swell=sin(dot(p.xz,vec2(.36,-1.62))-time*3.27+6.*gradient.y);
+          float wind=texture2D(slope,p.xz*vec2(.008,.014)+vec2(.001,.004)*time).g;
+          gradient*=vec2(1.19,.89)*(.68+.79*wind);
+          gradient+=vec2(.014*train+.017*swell,.021*train-.016*swell);
+          // Long ripples should stay within the image of the opposite
+          // shore. Filter the wind train at the horizon before reflection.
+          gradient*=1.-.72*smoothstep(17.,96.,dist);
+          gradient+=wakeSlope(p.xz);
+        #elif BASIN == 1
           vec2 pos=p.xz-vec2(0.,-33.);
           float radius=length(pos);
           vec2 radial=normalize(pos+.001);
@@ -93,10 +108,21 @@ function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
         vec4 clip=deckProject*vec4(p,1.);
         vec2 uv=.5+.5*clip.xy/max(.001,clip.w);
         float edge=max(abs(uv.x-.5),abs(uv.y-.5));
-        uv+=gradient*vec2(.19,.48)*smoothstep(.45,5.,dist);
+        #if BASIN == 0
+          vec2 distortion=vec2(.16,.31)*mix(1.,.32,smoothstep(11.,103.,dist));
+          uv+=gradient*distortion*smoothstep(.6,4.,dist);
+        #else
+          uv+=gradient*vec2(.19,.48)*smoothstep(.45,5.,dist);
+        #endif
         vec3 reflectance=texture2D(deckMirror,clamp(uv,.002,.998),.58).rgb;
         vec3 reflection=mix(sky,reflectance,deckBlend*(1.-smoothstep(.44,.5,edge)));
         vec3 base=mix(vec3(.012,.066,.073),vec3(.044,.136,.152),.5+gradient.x*3.);
+        #if BASIN == 0
+          // The water remains deep under the pier. Vary the transition
+          // to sky colour with the viewing angle across the entire inlet.
+          base=vec3(.040,.081,.098)*(.87+2.18*gradient.x+.3*wind);
+          fresnel=.09+.885*pow(clamp(1.-dot(n,v),0.,1.),3.21);
+        #endif
         #if BASIN == 1
           base+=vec3(.56,.61,.63)*boil;
           fresnel=.172+.828*fresnel;
@@ -106,6 +132,16 @@ function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
         #endif
         vec3 tint=mix(base,reflection*vec3(.8,.87,.92),fresnel);
         tint+=vec3(1.,.835,.658)*(pow(spec,310.)*.53+pow(spec,2650.)*14.);
+        #if BASIN == 0
+          // The disc and soft path stay visible at reduced reflection
+          // resolution. Specular energy falls off with the wave slopes.
+          float sheen=clamp(dot(normalize(r.xz+.00001),normalize(sun.xz)),0.,1.);
+          tint*=vec3(.83,.78,.765)*(.91+wind*.15);
+          tint+=vec3(.27,.124,.051)*pow(sheen,49.)*fresnel;
+          tint+=vec3(1.,.78,.52)*pow(spec,1070.)*(.75+wind);
+          tint*=1.-wakeShadow;
+          tint=mix(tint,vec3(.84,.94,1.),wakeFroth);
+        #endif
         tint=mix(tint,vec3(.36,.518,.61),smoothstep(91.,516.,dist)*.53);
         gl_FragColor=vec4(tint,1.);
         #include <tonemapping_fragment>
