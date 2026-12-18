@@ -90,6 +90,7 @@ export class LocalCamera {
       let busy = false
       let pendingAt = -Infinity
       let lastSent = -Infinity
+      let lastVideoTime = -1
       let frameTimer = 0
       let ready!: () => void
       let rejectStartup!: (error: Error) => void
@@ -106,6 +107,19 @@ export class LocalCamera {
         this.stop()
         this.onError(message)
       }
+      // A live track can freeze between callbacks, even before the first
+      // exposure. Cover both the device and worker with one visible-page
+      // deadline. Empty pose results count as healthy video deliveries.
+      const watchFrames = () => {
+        if (!running || signal.aborted) return
+        window.clearTimeout(frameTimer)
+        if (document.hidden) return
+        frameTimer = window.setTimeout(() => {
+          if (!document.hidden) fail(busy
+            ? 'Tracking stopped responding. Restart camera control.'
+            : 'The camera stopped sending video. Check your camera and try again.')
+        }, FRAME_TIMEOUT)
+      }
       track.addEventListener('ended', () => fail('Camera disconnected. Reconnect and calibrate again.'), { signal })
       window.addEventListener('pagehide', () => this.stop(), { signal })
       const suspend = () => {
@@ -116,6 +130,10 @@ export class LocalCamera {
       track.addEventListener('mute', suspend, { signal })
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) suspend()
+        // A suspended tab may return with a different, already stale frame.
+        // Wait for the next exposure before passing input to the tracker.
+        else lastVideoTime = video.currentTime
+        watchFrames()
       }, { signal })
       worker.onerror = event => {
         console.error('Local tracking worker failed', event.message)
@@ -129,9 +147,9 @@ export class LocalCamera {
           console.error('Local inference failed', data.message)
           return fail('Local tracking failed. Restart camera control or play with the keyboard.')
         }
-        window.clearTimeout(frameTimer)
         busy = false
         if (!track.muted && !document.hidden && data.frame.time > suspendedAt) {
+          watchFrames()
           this.onFrame(clock.deliver(data.frame, performance.now()))
           // A new exposure can arrive just before inference finishes. One
           // missed 10 Hz callback can push the next result past input expiry.
@@ -145,13 +163,12 @@ export class LocalCamera {
       signal.addEventListener('abort', () => window.clearTimeout(frameTimer), { once: true })
       await Promise.race([Promise.all([video.play(), models]), timeout, cancelled])
       signal.throwIfAborted()
-      window.clearTimeout(frameTimer)
       running = true
+      watchFrames()
 
       // Keep one bitmap in flight. Remember only the most recent callback
       // time while busy so a late read never extends the life of an input.
       let callback = 0
-      let lastVideoTime = -1
       const schedule = () => {
         callback = video.requestVideoFrameCallback
           ? video.requestVideoFrameCallback(sample)
@@ -172,7 +189,6 @@ export class LocalCamera {
         if (signal.aborted || track.muted || document.hidden || video.readyState < 2) return
         lastSent = performance.now()
         busy = true
-        frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), FRAME_TIMEOUT)
         createImageBitmap(video, clock.bitmapOptions(video.videoWidth, video.videoHeight)).then(image => {
           if (signal.aborted) return image.close()
           const message: Capture = { image, time }
