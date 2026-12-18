@@ -1,5 +1,7 @@
 import * as THREE from 'three'
-import { loft, Parts } from './model-parts.js'
+import { Parts } from './model-parts.js'
+import { fieldHardware } from './field-hardware.js'
+import { fieldOptics } from './field-optics.js'
 
 export const equipment = {
   pulse: {
@@ -28,10 +30,10 @@ const cache = new Map()
 
 // Field receivers use independent finishes from the wrist instruments.
 const fieldFinish = {
-  pulse:  { shell: 0x515458, dark: 0x282b2c, trim: 0x353638, leading: 0x434445 },
-  gust:   { shell: 0x605b4d, dark: 0x302f2a, trim: 0x3b3b35, leading: 0x544e41 },
-  vector: { shell: 0x454b48, dark: 0x292d2c, trim: 0x656253, leading: 0x494b42 },
-  prism:  { shell: 0x4a4d51, dark: 0x25272a, trim: 0x37383b, leading: 0x454545 },
+  pulse:  { shell: 0x777b7c, dark: 0x494c4d, trim: 0x655d4f, leading: 0x575958 },
+  gust:   { shell: 0x887b61, dark: 0x45453c, trim: 0x58584a, leading: 0x6c5e4f },
+  vector: { shell: 0x636c68, dark: 0x3e4543, trim: 0x89836c, leading: 0x686a5c },
+  prism:  { shell: 0x656974, dark: 0x3c3c46, trim: 0x534f51, leading: 0x616466 },
 }
 
 // Each pair is an XY point in the single-stroke engraving alphabet.
@@ -284,94 +286,6 @@ function emitters(p, s, small) {
   }
 }
 
-function targetingFrame(p, s, gun) {
-  const high = gun === 'prism'
-  const small = gun === 'pulse'
-  const y = s.lens
-  const z = high ? 0.074 : small ? 0.115 : 0.049
-  if (small || gun === 'gust') {
-    // Open rear notch, protected post and dull ivory sight inserts.
-    p.box(0x343636, .068, y - .086, .038, 0, (y + .04) / 2, z, .002, null, 'alloy')
-    for (const side of [-1, 1]) {
-      const guard = [[.009,-.026],[.034,-.026],[.034,-.017],[.024,-.006],[.012,-.006]]
-      if (side < 0) guard.reverse()
-      const rings = [-.018,.009,.014].map(d => guard.map(([x, h]) => [
-        x * side, y + h - (d < 0 ? .009 : 0), z + d,
-      ]))
-      p.add(loft(rings, false, true), s.dark, 0, 0, 0, null, 'alloy')
-      p.rod(0xe3dcc2, .0031, .001, side * .018, y - .012, z + .014, 'z', 10)
-    }
-    const post = small ? -.099 : -.202
-    p.box(s.dark, .011, y - .071, .014, 0, (y + .055) / 2, post, .0015, null, 'alloy')
-    p.box(0xe4dbc0, .005, .007, .001, 0, y - .014, post + .0073)
-    return
-  }
-  const r = high ? .054 : .042
-  const depth = high ? .174 : .057
-  p.box(0x292c2c, .079, .026, depth + .026, 0, y - r - .009, z, .003)
-  if (!high) p.box(carbon, .074, .014, .078, 0, .074, z, .002)
-  for (const sign of [-1, 1]) {
-    const offset = z + sign * depth * .37
-    p.box(0x3d4140, .09, .022, .017, 0, y - r - .013, offset, .002, null, 'alloy')
-    insetPin(p, -.045, y - r - .013, offset, .0064)
-  }
-  if (high) p.box(s.dark, 0.108, 0.038, 0.242, 0, 0.078, 0.016, 0.009)
-  // Revolve each hollow housing as a continuous turned part. The two
-  // internal shoulders keep the aperture clear through the full travel.
-  function collar(radius, length, position, color, thickness, finish = 'alloy') {
-    const outside = radius + thickness / 2, inside = radius - thickness / 2
-    const lip = Math.min(.0013, length * .24, thickness * .28)
-    const end = length / 2
-    const section = [
-      [outside, -end + lip], [outside, end - lip], [outside - lip, end],
-      [inside + lip, end], [inside, end - lip], [inside, -end + lip],
-      [inside + lip, -end], [outside - lip, -end], [outside, -end + lip],
-    ].map(([x, y]) => new THREE.Vector2(x, y))
-    const ring = new THREE.LatheGeometry(section, 32)
-    p.add(ring, color, 0, y, position, [Math.PI / 2, 0, 0], finish)
-  }
-  const back = z + depth / 2
-  collar(r, depth, z, 0x272a2a, high ? .012 : .009)
-  collar(r + .004, .016, back - .011, s.dark, .011, 'soft')
-  collar(r - .0035, .003, back + .0008, 0x70716b, .0025)
-  collar(r - .005, .004, back - .006, rubber, .003)
-  if (high) {
-    collar(r + .004, .021, z - depth * .42, s.trim, .014)
-    p.rod(inset, .021, .029, -.062, y, z, 'x', 16)
-    p.rod(s.trim, .017, .005, -.078, y, z, 'x', 16)
-    p.rod(carbon, .012, .007, -.08, y, z, 'x', 16)
-  }
-  // Moulded thumb ridges on the eyepiece and a single stamped zero line.
-  for (let i = 0; i < 28; i++) {
-    const a = 2 * Math.PI * i / 28
-    p.box(i ? rubber : 0xaaa38d, .004, .002, .012, -(r + .0097) * Math.sin(a),
-      y + (r + .0097) * Math.cos(a), back - .011, 0, [0, 0, a], i ? 'soft' : 'alloy')
-  }
-}
-
-// Recessed witness slots read by reflected light. Keep the five original draw ranges.
-function telemetry(p, s, gun) {
-  const y = gun === 'gust' ? 0 : gun === 'prism' ? 0.014 : 0.009
-  const z = s.tail + (gun === 'gust' ? 0.01 : 0.004)
-  p.box(0x262928, .076, .04, .015, 0, y, z, .005, null, 'soft')
-  p.box(0x535650, .065, .027, .005, 0, y, z + .008, .002, null, 'alloy')
-  const bars = new Parts()
-  for (let i = 0; i < 5; i++) {
-    const x = -.018 + i * .009
-    p.box(0x101110, .006, .014, .001, x, y, z + .0107, .0004, null, 'alloy')
-    bars.box(i ? 0xa6a395 : 0x965f41, .003, .009, .0007, x, y + .001, z + .0112, 0, null, 'alloy')
-  }
-  for (const side of [-1, 1]) {
-    for (const [x, height, extent] of [[0.031, y - 0.024, z - 0.004], [0.031, y + 0.024, z - 0.004]]) {
-      p.rod(metal, 0.0041, 0.0042, x * side, height, extent, 'z', 8)
-      p.rod(rubber, 0.0022, 0.0045, x * side, height, extent + 0.0003, 'z', 6)
-    }
-  }
-  const gauge = bars.build('chargeMeter')
-  gauge.children[0].name = 'chargeMeter/light'
-  return gauge
-}
-
 function powerCell(body, s, small) {
   // At arena distance the whole cell can share the athlete's rigid shell.
   const p = body.simple ? body : new Parts()
@@ -399,8 +313,8 @@ function build(gun, simple) {
   rearGrip(p, s)
   bodies[gun](p, s)
   emitters(p, s, gun === 'pulse')
-  targetingFrame(p, s, gun)
-  const meter = !simple && telemetry(p, s, gun)
+  if (!simple) fieldHardware(p, gun, s.lens, insetPin)
+  const meter = fieldOptics(p, s, gun, insetPin)
   const cell = powerCell(p, s, gun === 'pulse')
   const model = p.build('tagger/' + gun)
   if (meter) model.add(meter)

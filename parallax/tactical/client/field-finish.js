@@ -1,22 +1,39 @@
 import * as T from 'three'
+import { relief } from './surface-relief.js'
 
-// One repeating 16 cm swatch. Stronger warp yarn every 8 mm gives the
-// uniform its small ripstop grid. The glove palm uses the reverse face.
-function ripstop() {
+// Ripstop, grained leather, raised palm tread and rolled webbing share one
+// swatch. An 8 mm reinforcing grid runs across the sleeve.
+function swatch() {
   const n = 320, data = new Uint8Array(n * n * 4)
+  let seed = 2498
+  function fiber() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return (seed >>> 24) / 255
+  }
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const k = 4 * (x + y * n)
+      const u = 2*Math.PI*x/n, v = 2*Math.PI*y/n
       const warp = (x >> 1) + (y >> 1) & 1
       const strand = (warp ? x : y) & 1
       const repeat = Math.min(x % 16, y % 16)
-      const cord = repeat === 1 ? 37 : repeat === 0 ? -71 : 0
-      const nap = 186 + 31 * strand + 13 * warp + cord
-      data[k] = data[k+1] = data[k+2] = Math.min(255, nap)
-      data[k+3] = 255
+      const cord = repeat === 1 ? 36 : repeat === 0 ? -77 : 0
+      const twist = 15*Math.cos(4*u - 5*v) + 9*Math.sin(3*u + 7*v)
+      const grain = (fiber() - .5)*55
+      const nap = 174 + 27 * strand + 15 * warp + cord + .59*grain
+      // A compressed vein splits the larger islands of smooth hide.
+      const crease = Math.sin(26*v + 12*u + .9*Math.cos(21*u - 5*v) + .5*Math.sin(6*v))
+      const hide = 191 + grain + 18*Math.cos(48*u+27*v) - 56*crease**12
+      const edge = Math.min((x+y)%16,(x-y+n)%16)
+      const tread = edge < 3 ? 120 : edge < 5 ? 163 : 208
+      data[k] = Math.min(255, nap + twist)
+      data[k+1] = Math.min(255, hide + twist)
+      data[k+2] = Math.min(255, tread + .47*grain + twist)
+      data[k+3] = Math.min(255, 183 + .72*grain + 41*Math.cos(80*v) + .42*twist)
     }
   }
   const texture = new T.DataTexture(data, n, n)
+  texture.name = 'Field / canvas, hide, palm and webbing'
   texture.wrapS = texture.wrapT = T.RepeatWrapping
   texture.minFilter = T.LinearMipmapLinearFilter
   texture.magFilter = T.LinearFilter
@@ -26,23 +43,46 @@ function ripstop() {
   return texture
 }
 
-export function fieldCloth() {
-  return new T.MeshStandardMaterial({ vertexColors: true, roughness: .83, map: ripstop() })
+function shade(shader) {
+  const varying = 'varying float vTextile;\n'
+  shader.vertexShader = varying + 'attribute float textile;\n' + shader.vertexShader
+    .replace('#include <color_vertex>', '#include <color_vertex>\nvTextile = textile;')
+  shader.fragmentShader = varying + shader.fragmentShader
+    .replace('#include <map_fragment>', `
+      vec4 grain = texture2D(map, vMapUv);
+      bool strap = vTextile > 3.5;
+      bool canvas = vTextile < .5;
+      bool worn = abs(vTextile - 2.) < .5;
+      bool grip = abs(vTextile - 3.) < .5;
+      float nap = strap ? grain.a : canvas ? grain.r : grip ? grain.b : grain.g;
+      float sheen = worn ? .55 : grip ? .71 : canvas || strap ? .84 : .64;
+      diffuseColor.rgb *= nap;
+    `)
+    .replace('#include <roughnessmap_fragment>', `
+      float roughnessFactor = clamp(sheen - (nap - .72) * .41, .32, .95);
+    `)
+  relief(shader, 'nap * (grip ? .00135 : canvas ? .00106 : .00069)')
 }
 
-// Keep the yarn direction stable on the folded sleeve as the arm rolls.
+export function fieldCloth() {
+  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .83, map: swatch() })
+  cloth.onBeforeCompile = shade
+  return cloth
+}
+
+// Keep each panel registered to the palm during the reload and aim poses.
 export function dressGrip(mesh, material) {
   mesh.material = material
   const geometry = mesh.geometry
   if (geometry.hasAttribute('uv')) return
-  const { position, color } = geometry.attributes
+  const { position, color, textile } = geometry.attributes
   const uv = new T.BufferAttribute(new Float32Array(position.count * 2), 2)
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
-    const fabric = color.getY(i) > color.getZ(i) * 1.32
-    const frequency = fabric ? 6.25 : 13
+    const id = textile.getX(i)
+    const frequency = id === 0 ? 6.25 : id === 5 ? 9 : 13
     uv.setXY(i, (x + .54 * z) * frequency, (.87 * z - .74 * y) * frequency)
-    const gain = fabric ? 1.18 : 1.66
+    const gain = id === 0 ? 1.24 : id === 5 ? 1.71 : id === 2 ? 2.04 : 2.3
     color.setXYZ(i, color.getX(i) * gain, color.getY(i) * gain, color.getZ(i) * gain)
   }
   geometry.setAttribute('uv', uv)
