@@ -98,3 +98,24 @@ export function wristBounce(team, uniform, coat) {
   }
   return {material,light}
 }
+
+// A server event can outlast a camera frame. Once tracking goes stale,
+// only a new shot may illuminate that hand, even if the wrist reappears.
+export function localShotAge() {
+  let elapsed=Infinity
+  return (motion,age,dt)=>{
+    if(!motion){
+      elapsed=Infinity
+      return age
+    }
+    const trigger=motion.leftHanded?motion.left:motion.right
+    const visible=Number.isFinite(trigger?.x)&&Number.isFinite(trigger?.y)
+    const tracked=Number.isFinite(trigger?.reach?.lateral)&&Number.isFinite(trigger?.reach?.lift)
+    if(!motion.webcam||!(visible||tracked)){
+      elapsed=0
+      return 10
+    }
+    elapsed=motion.firing?Infinity:elapsed+dt
+    return age<elapsed?age:10
+  }
+}

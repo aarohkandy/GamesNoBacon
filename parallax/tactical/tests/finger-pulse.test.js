@@ -102,3 +102,32 @@ test('a wrist discharge lights the nearby cloth on that player only, centred on 
   b.pose(.03,false,false)
   assert.equal(b.body.material,b.field)
 })
+
+test('missing or stale tracking cancels every local hand flash immediately, including unexpired server recoil',t=>{
+  const lens=new T.PerspectiveCamera(68,16/9,.01,5)
+  const rig=createViewModel(lens), actor=createAvatar('a',1)
+  t.after(rig.dispose)
+  t.after(actor.dispose)
+  for(const leftHanded of [true,false])for(const webcam of [true,false]){
+    const side=leftHanded?'left':'right'
+    const motion={webcam:true,leftHanded,firing:true,[side]:{x:.7,y:.4,pinch:true,reach:{lateral:.1,lift:.17}}}
+    const update=age=>{
+      const state={gun:'pulse',wrist:true,alive:true,fireAge:age,motion}
+      rig.update(state,1/60)
+      actor.update(state,1/60)
+    }
+    update(.01)
+    assert.ok(rig.group.getObjectByName('Finger contact').visible)
+    assert.ok(rig.group.getObjectByName('pulseFlash').visible)
+    assert.ok(rig.group.getObjectByName('Emitter spill').intensity>0)
+    assert.ok(actor.muzzle.visible)
+    motion[side]=null
+    motion.firing=false
+    motion.webcam=webcam
+    update(.026)
+    assert.equal(rig.group.getObjectByName('Finger contact').visible,false)
+    assert.equal(rig.group.getObjectByName('pulseFlash').visible,false)
+    assert.equal(rig.group.getObjectByName('Emitter spill').intensity,0)
+    assert.equal(actor.muzzle.visible,false)
+  }
+})

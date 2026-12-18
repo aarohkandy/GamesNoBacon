@@ -235,3 +235,28 @@ test('while steering, neither the crossed sleeve nor the wrist housing can cover
   }
   view.dispose()
 })
+
+test('one missed wrist sample eases the visible glove without moving the opposite hand or retaining a trigger', t=>{
+  const {view,motion,frames,world,screen,object}=sample()
+  t.after(view.dispose)
+  for(const leftHanded of [false,true]){
+    motion.leftHanded=leftHanded
+    const side=leftHanded?'left':'right'
+    const reach=palm(leftHanded?.28:.72,.26,{pitch:.38,roll:.72,yaw:.51,curls:[.48,.93,.85,.16,.77]})
+    motion[side]=reach
+    frames()
+    const start=screen('Right wrist'), stable=world('Left middle')
+    const angle=object('Right palm').quaternion.clone()
+    motion[side]=null
+    frames(3)
+    assert.ok(start.distanceTo(screen('Right wrist'))<.025,'large wrist snap on one missing observation')
+    assert.ok(angle.angleTo(object('Right palm').quaternion)<.07,'palm spun during brief hand loss')
+    assert.ok(stable.distanceTo(world('Left middle'))<.001)
+    motion[side]=reach
+    frames(4)
+    assert.ok(start.distanceTo(screen('Right wrist'))<.008)
+    motion[side]=null
+    frames(14)
+    assert.ok(screen('Right wrist').y>.75)
+  }
+})

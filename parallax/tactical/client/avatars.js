@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
-import { followPulse, strike, wristBounce } from './finger-pulse.js';
+import { followPulse, strike, wristBounce, localShotAge } from './finger-pulse.js';
 import { localFingers } from './operator-fingers.js';
 import { neckMotion } from './operator-neck.js';
 import { stepRhythm, footTravel } from './operator-stride.js';
@@ -142,6 +142,7 @@ export function createAthlete(team, createTagger, id = 0) {
   const rhythm = stepRhythm();
   const neck = neckMotion();
   const fingers = localFingers();
+  const shotAge = localShotAge();
   let bounce;
 
   const rack = new Map();
@@ -193,7 +194,7 @@ export function createAthlete(team, createTagger, id = 0) {
     const reloadProgress = state.reload > 0 && state.reloadTime > 0
       ? clamp(1 - state.reload / state.reloadTime, 0, 1) : 0;
     const reload = Math.sin(Math.PI * reloadProgress);
-    const fireAge = state.fireAge ?? 10;
+    const fireAge = shotAge(wrist ? state.motion : null, state.fireAge ?? 10, step);
     const wave = waveLift(state);
     const trigger = state.motion?.leftHanded ? state.motion.left : state.motion?.right;
     const trackedFire = state.motion?.webcam && state.motion.firing && trigger?.pinch;

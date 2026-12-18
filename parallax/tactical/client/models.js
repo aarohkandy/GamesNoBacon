@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
-import { fingerPulse, strike } from './finger-pulse.js'
+import { fingerPulse, strike, localShotAge } from './finger-pulse.js'
 import { createAthlete } from './avatars.js'
 import { createGauntlet, createTerminal } from './gloves.js'
 import { createCoilGlow, createTagger, createWristFlash, createWristModule } from './taggers.js'
@@ -63,6 +63,7 @@ export function createViewModel(camera) {
   const tip = new THREE.Vector2()
   const lightProbe = new THREE.Vector3()
   const contact = new THREE.Vector3()
+  const shotAge = localShotAge()
   const inverse = new THREE.Quaternion()
   let time = 0, stride = 0, motion = 0, focus = 0, draw = 1
   let lean = 0, link = 0, horizontal = 0, vertical = 0, activeId, current
@@ -104,7 +105,7 @@ export function createViewModel(camera) {
     const firing = !!(right && input.firing && !reload && fraction > 0)
     localAge = !right ? 10 : firing && !wasFiring ? 0 : localAge + step
     wasFiring = firing
-    const age = Math.min(localAge, Math.max(0, state.fireAge ?? 10))
+    const age = shotAge(state.motion, Math.min(localAge, Math.max(0, state.fireAge ?? 10)), step)
     const impulse = age < .27 ? (1 - Math.exp(-125 * age)) * Math.exp(-20 * age) * launch[id] : 0
     const pulse = age < .13 ? 1 - age / .13 : 0
     const team = state.team === 'b' ? 'b' : 'a'
@@ -130,7 +131,7 @@ export function createViewModel(camera) {
     const recoil = impulse * (1 - focus * .53)
     const narrow = clamp(1.65 - camera.aspect, 0, .57)
     const common = {
-      time, team, sighting: input?.sighting, exposure: state.exposure ?? 1,
+      time, team, live: !!input, sighting: input?.sighting, exposure: state.exposure ?? 1,
       lightAt: mirror && state.lightAt
         ? p => state.lightAt(lightProbe.set(-p.x, p.y, p.z)) : state.lightAt,
       aimX: Number.isFinite(input?.aimX) ? (mirror ? 1 - input.aimX : input.aimX) : .5,

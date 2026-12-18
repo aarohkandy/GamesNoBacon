@@ -221,7 +221,7 @@ export function createGauntlet(left) {
   const tip = new THREE.Vector3()
   let team, pinch = 0, reach = 0, turn = left ? .43 : .47
   let x = left ? .205 : .751, y = left ? .875 : .784
-  let pitch = -.4, yaw = .18, elbowX = 0, elbowY = 0
+  let pitch = -.4, yaw = .18, elbowX = 0, elbowY = 0, missing = 1
 
   // Coordinates arrive already mirrored. Apply the camera projection once,
   // then point the forearm back to an elbow just outside the view.
@@ -234,9 +234,13 @@ export function createGauntlet(left) {
     }
     const tracked = s.hand
     const settled = s.snap || step === 0
-    const approach = (a, b, rate) => settled ? b : damp(a, b, rate, step)
+    // A one-frame hand occlusion should not throw the cuff across the
+    // screen. Ease only the rendered joints. Contact releases immediately.
+    missing = tracked ? 0 : s.live ? missing + step : 1
+    const displayStep = step * (tracked ? 1 : .018 + .982 * smoothstep(missing, .05, .109))
+    const approach = (a, b, rate) => settled ? b : damp(a, b, rate, displayStep)
     reach = approach(reach, tracked ? 1 : 0, 20)
-    pinch = approach(pinch, tracked?.pinch ? 1 : 0, 34)
+    pinch = settled ? (tracked?.pinch ? 1 : 0) : damp(pinch, tracked?.pinch ? 1 : 0, 34, step)
     let tx = tracked ? clamp(tracked.x, .035, .965) : s.x
     const ty = tracked ? clamp(tracked.y, .092, .985) : s.y
     if (tracked && s.sighting) {
@@ -301,7 +305,7 @@ export function createGauntlet(left) {
       mid.rotation.x -= 1.46 * curl
       end.rotation.x -= .64 * curl
     }
-    const pads = articulate(tracked?.curls, tracked?.spread, contact, settled ? 0 : step)
+    const pads = articulate(tracked?.curls, tracked?.spread, contact, settled ? 0 : displayStep)
     if (tracked) fitReach(frame.position, pads, camera.aspect, h)
     tip.copy(pads[1]).add(frame.position)
     if (s.grab > 0) {

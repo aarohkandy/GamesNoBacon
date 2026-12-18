@@ -429,3 +429,23 @@ describe('high hand travel and the greeting',()=>{
     expect(s.send()).not.toHaveProperty('wave')
   })
 })
+
+describe('capture-age cutoff',()=>{
+  it.each([0,45,88])('expires an active pinch on the first frame older than 285ms, including %ims inference',delay=>{
+    const s=simulation()
+    s.lock()
+    const right:XY=[.62,.4]
+    s.frame({right},[fingers(right,false)])
+    s.frame({right},[fingers(right,true)],110,delay)
+    const last=s.now()-delay+285
+    const held=s.m.sample(last)
+    expect(held.fire).toBe(true)
+    expect(s.m.hands(held)).toMatchObject({webcam:true,firing:true})
+    const stale=last+.001
+    const cut=s.m.sample(stale)
+    expect(cut).toMatchObject({status:'lost',fire:false,forward:0,strafe:0})
+    expect(s.m.hands(cut)).toMatchObject({webcam:false,left:null,right:null,firing:false,triggerReady:false})
+    expect(s.m.steer(.016,cut)).toEqual({yaw:0,pitch:0})
+    expect(s.m.apply({...controls(),fire:true},true,stale)).toMatchObject({fire:false,focus:false})
+  })
+})
