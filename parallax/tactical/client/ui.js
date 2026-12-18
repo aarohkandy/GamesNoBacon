@@ -2,11 +2,12 @@ import { updateParty } from './lan-invite.js'
 import { arenaPicker, defaults, key, loadPreferences, previousMode } from './preferences.js'
 import { routes } from './explore/routes.js'
 import { callouts, mapId } from '../shared/arena.js'
+import { RULES } from '../shared/rules.js'
 import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
 import { routeStory } from './route-story.js'
-import { gearIcon } from './ui-gear.js'
+import { gearIcon, createTagReadout } from './ui-gear.js'
 
 const ARENAS = { cape: 'Aphelion', ridge: 'Seattle', bay: 'San Francisco', quad: 'UW Quad' }
 const rotation = Object.keys(ARENAS)
@@ -144,12 +145,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   let camera = false, ready = false
   let game, me, lastGun, lastFeed, lastPrompt, lastPhaseNote
   let toastTimer, scoreboardTime = -Infinity
-  const shop = makeShop(onBuy)
+  const shop = makeShop(onBuy), updateTag = createTagReadout()
   const bars = Array.from({ length: 10 }, () => byId('level-bars').appendChild(document.createElement('i')))
-  const pips = { a: [], b: [] }
-  for (const team of ['a', 'b']) {
-    pips[team] = Array.from({ length: 5 }, () => byId('alive-' + team).appendChild(document.createElement('i')))
-  }
+  const teamPips = team => Array.from({ length: RULES.teamSize }, () => byId('alive-' + team).appendChild(document.createElement('i')))
+  const pips = { a: teamPips('a'), b: teamPips('b') }
   function save() {
     try { localStorage.setItem(key, JSON.stringify({ ...settings, volume: undefined })) }
     catch (err) { console.warn('Parallax could not save preferences.', err) }
@@ -442,8 +441,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('health', Math.ceil(view.hp))
     setText('armor', Math.ceil(view.armor))
     setText('wallet', credits.format(view.money))
-    byId('health-fill').style.width = Math.max(0, view.hp) + '%'
-    byId('vitals').classList.toggle('critical', view.hp <= 30)
+    const fraction = Math.max(0, Math.min(1, view.hp / RULES.maxHealth))
+    byId('health-fill').style.width = fraction * 100 + '%'
+    byId('vitals').classList.toggle('critical', fraction <= .3)
     setText('ammo', view.ammo)
     setText('reserve', '/ ' + view.reserve)
     setText('reload-label', view.reload > 0 ? 'Reloading' : !view.ammo && view.reserve ? '[R] Reload' : !view.ammo ? 'Empty' : '')
@@ -474,6 +474,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     }
     byId('progress').style.transform = 'scaleX(' + me.interact + ')'
     const queued = !!(me.waiting || game.waitingPlayer)
+    updateTag(me, queued, done)
     show('queued', queued)
     show('spectating', !done && !me.alive)
     if (!me.alive) {

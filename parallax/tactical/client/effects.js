@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boxes } from '../shared/arena.js'
+import { RULES } from '../shared/rules.js'
 import { visible, eyeHeight } from '../shared/physics.js'
 import { createTrail, drawTrail } from './tag-trail.js'
 import { separateLabels } from './label-spacing.js'
@@ -414,10 +415,11 @@ function createLabel(root) {
     ctx.fillStyle = '#ffffff'
     ctx.fillText(name, left + 11, 27, 202)
     ctx.textAlign = 'right'
-    ctx.fillStyle = !exploring && p.hp <= 25 ? '#ff9475' : ink
+    const fraction = exploring ? 1 : THREE.MathUtils.clamp(p.hp / RULES.maxHealth, 0, 1)
+    ctx.fillStyle = fraction <= .25 ? '#ff9475' : ink
     ctx.font = 'bold 31px monospace'
     ctx.fillText(exploring ? value : String(Math.ceil(p.hp)), right - 11, 29)
-    if(!exploring)ctx.fillRect(left + 5, 52, (right - left - 10) * p.hp / 100, 5)
+    if (!exploring) ctx.fillRect(left + 5, 52, (right - left - 10) * fraction, 5)
     ctx.fillStyle = ink
     ctx.beginPath()
     ctx.moveTo(146, 62)
