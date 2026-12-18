@@ -1,7 +1,8 @@
 import { createFollow } from './explore/follow.js'
 import { campusLighting, campusPreview } from './quad/light.js'
 import * as THREE from 'three'
-import { mapId, spawns } from '../shared/arena.js'
+import { bearingToObjective } from './wrist-navigation.js'
+import { mapId, spawns, sites } from '../shared/arena.js'
 import { createRangeSession } from './practice.js'
 import { eyeHeight } from '../shared/physics.js'
 import { GEAR } from '../shared/gear.js'
@@ -171,7 +172,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     rig.update({
-      ...view, motion, speed, lightAt, fireAge: age, reloadTime: GEAR[view.gun].reload,
+      ...view, motion, speed, lightAt, objectiveBearing: bearingToObjective(game,view,sites), fireAge: age, reloadTime: GEAR[view.gun].reload,
       time: state.time, swayX: look.x, swayY: look.y
     }, dt)
     if (handGear !== view.gun || trackedHands !== (motion != null)) {

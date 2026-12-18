@@ -22,7 +22,15 @@ function terrain(){
   }
   for(const b of solids)if(b.step || b.role==='deck' || b.role==='pad'){
     const y=(b.y||0)+b.h
-    paint(b,.361,i=>height[i+n]=Math.max(y,height[i+n]))
+    // Enter a stair flight over the tread nose. Skirting the side of a
+    // second riser can leave the feet wedged against the next corner.
+    paint(b,.361,i=>{
+      if(b.step){
+        const side = b.w>b.d ? left+i%w*tile-b.x : top+Math.floor(i/w)*tile-b.z
+        if(Math.abs(side)>Math.max(b.w,b.d)/2-.19)return
+      }
+      height[i+n]=Math.max(y,height[i+n])
+    })
   }
   for(const b of solids){
     const lo=b.y||0,hi=lo+b.h

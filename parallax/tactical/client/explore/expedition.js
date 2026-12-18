@@ -35,7 +35,7 @@ export function createExpedition(storage) {
   const id = mapId
   const origin = spawns.a[0]
   const {game:base,player} = createRangeSession(origin)
-  const game = {...base,signals:route.stops,trail:null,follow:false,riding:false,focusDistance:14}
+  const game = {...base,signals:route.stops,trail:null,destination:null,follow:false,riding:false,focusDistance:14}
   Object.assign(game,{mode:'explore',map:id,phase:'explore',round:-1})
   Object.assign(player,{id:-113,ammo:25,gun:'vector',name:'Scout',health:100,armor:100,walk:false,bot:false})
   const saved = savedRoute(storage,id)
@@ -167,6 +167,7 @@ export function createExpedition(storage) {
     const path=(home&&nearStart)||riding?null:directions(player,home?start:stops,mask)
     const target=path?.goal || destination()
     const current=target && readStop(target,player,game.time,camera)
+    game.destination=target
     game.trail=null
     if(current && path && (!current.inSight || Math.abs(target.y-player.y)>.6 || home)){
       game.trail=path.path

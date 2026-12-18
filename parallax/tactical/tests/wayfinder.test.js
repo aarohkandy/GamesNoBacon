@@ -43,3 +43,10 @@ test('finding a recorder updates the field immediately, including the final path
   assert.equal(result.goal,start)
   assert.ok(result.distance>160)
 })
+
+test('Bay arrivals cross the bottom tread before climbing the east mezzanine',()=>{
+  activateExplore('bay')
+  const goal=routeFor('bay').stops.find(s=>s.name==='Eastern mezzanine')
+  const find=wayfinder()
+  for(const [x,z] of [[97.5,5],[122,40],[80,6],[92,19]])walk(find,{x,z},goal)
+})
