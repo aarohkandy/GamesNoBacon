@@ -56,7 +56,7 @@ const francisco = {
     ['Ferry clock',32,-24,0,'Salt in the clockwork. It loses exactly one tide every night.'],
     ['Eastern mezzanine',40,-3,2.85,'A deckhand has filled the logbook with drawings of your street.'],
     ['Substation',13,8,0,'The underwater cable hums with the sound of a crowded deck.'],
-    ['Cable shed',44,28,0,'A brass nameplate comes loose. The bell belongs to the old ferry.'],
+    ['Signal House',90,-28,12.16,'A brass nameplate comes loose. The bell belongs to the old ferry.'],
     ['Fish hall',-41.5,-70,0,'One crate is full of paper boats. Each one carries a passenger’s name.'],
     ['Outer landing',0,-84,0,'A fresh wake but no footprints on the dock.'],
     ['Marine stores',41,-70,0,'The missing roll of piano wire was signed out by a ship’s cook.'],
