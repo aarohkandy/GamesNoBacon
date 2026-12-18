@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
+import { fieldClearance } from './field-clearance.js'
 import { fieldGrip } from './field-grip.js'
 import { createViewModel } from './models.js'
 import { fieldCloth, dressGrip, ocular } from './field-finish.js'
@@ -34,6 +35,7 @@ export function createFieldView(camera) {
   const group = new THREE.Group()
   const carry = new THREE.Group()
   const flashLight = new THREE.PointLight(0xffbe79, 0, .48, 2)
+  const clearance = fieldClearance(carry)
   carry.name = 'Field carry'
   carry.add(flashLight)
   group.add(carry, tracked.group)
@@ -55,6 +57,7 @@ export function createFieldView(camera) {
     tracked.group.visible = state.motion != null
     carry.visible = !tracked.group.visible
     if (tracked.group.visible) {
+      clearance.reset()
       tracked.update(state, dt)
       tip.copy(tracked.tip)
       return
@@ -107,9 +110,12 @@ export function createFieldView(camera) {
       .106 * hip + (sidearm ? .17 : .065) * kick - .29 * drop + .17 * lift + .4 * tilt * hip,
       .204 * hip + .02 * rock - .28 * lift + .52 * pan * hip,
       -.048 * hip - .031 * rock + .62 * lift + .014 * kick, 'YXZ')
+    const ready = smoothstep(age, .13, .43) * (1 - smoothstep(focus, 0, .45)) *
+      (1 - smoothstep(drop + lift, 0, .63))
     // The support palm follows the old magazine down, then seats its replacement.
     support.position.set(-.014 * reach, -.048 * reach - .175 * pull,
       (sidearm ? -.103 : id === 'gust' ? .142 : id === 'vector' ? .201 : .26) * reach)
+    const scale = clearance.fit(state.worldCamera, flash.position.z, support.position, ready, step)
     magazine.position.copy(dock)
     magazine.position.y -= .175 * pull
     gauge.geometry.setDrawRange(0, Math.ceil(clamp((state.ammo ?? spec.mag) / spec.mag, 0, 1) * 5) * 36)
@@ -118,8 +124,9 @@ export function createFieldView(camera) {
     flash.children[0].material.opacity = .77 * pulse
     flashLight.position.copy(flash.position)
     flashLight.position.z += .042
-    flashLight.intensity = .075 * pulse * pulse
-    muzzle.copy(flash.position).applyQuaternion(carry.quaternion).add(carry.position)
+    flashLight.distance = .48 * scale
+    flashLight.intensity = .075 * pulse * pulse * scale * scale
+    muzzle.copy(flash.position).multiplyScalar(scale).applyQuaternion(carry.quaternion).add(carry.position)
     muzzle.applyMatrix4(camera.projectionMatrix)
     tip.set(.5 + .5 * muzzle.x, .5 - .5 * muzzle.y)
   }

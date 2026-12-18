@@ -174,7 +174,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     rig.update({
       ...view, motion, speed, lightAt, objectiveBearing: bearingToObjective(game,view,sites), fireAge: age, reloadTime: GEAR[view.gun].reload,
-      time: state.time, swayX: look.x, swayY: look.y
+      worldCamera: following || riding ? null : camera, time: state.time, swayX: look.x, swayY: look.y
     }, dt)
     // Keep world aim and simulation unchanged while the local arm settles.
     // On a new trigger or focus command, restore it on that very frame.
