@@ -136,6 +136,11 @@ export function bayAtlas(low) {
     for(let i=0;i<119;i++)if(rand()<.61)rect(i*1.8+20,81,rand()*3,42,'#282625')
     word('0  4  6  8  5  7  2  0  5',128,136,13,'#393735',177)
   })
+  tile('plate',1792,1952,256,96,()=>{
+    rect(0,0,256,96,'#f5eee6')
+    word('California',128,21,27,'#bc3929',136,'Georgia')
+    word('9PYH381',128,62,53,'#1e303e',221)
+  })
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=low?2:5
   map.colorSpace=T.SRGBColorSpace

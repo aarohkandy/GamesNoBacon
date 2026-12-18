@@ -1,35 +1,9 @@
+import { headlands } from './bay-headlands.js'
 import * as T from 'three'
 import { streetscape } from './metro-kit.js'
 import { goldenGate } from './bay-bridge.js'
 import { seeded } from './bay-surfaces.js'
 import { bayCoast } from './bay-coast.js'
-
-// Dark brush and folded potrero ridges on the far side of the channel.
-// Fixed geometry gives the nearer rocks real parallax from a seaplane.
-function hills(f,rand) {
-  const colors=[0x4b5143,0x606253,0x494c42,0x3b4643,0x75694a]
-  const hill=(x,z)=>Math.sin(x*.021+z*.023)+Math.cos(x*.033-z*.014)*.44+
-    .24*Math.sin(x*.09+z*.142)+.08*Math.sin(x*.2-z*.3)
-  const base=(x,z)=>39+hill(x,z)*16+12*Math.sin(z*.029)-29*Math.exp(-Math.pow(Math.abs(x)/107,2))
-  const vertex=(i,j)=>{
-    const x=i*7
-    const z=-234-j*16
-    return f.p(x,j===0?-2:base(x,z)*Math.min(1,j/4)+j*1.6,z)
-  }
-  for(let j=0;j<10;j++)for(let i=-74;i<74;i++){
-    const color=colors[Math.floor(rand()*colors.length)]
-    f.quad('ridge',color,vertex(i,j),vertex(i+1,j),vertex(i+1,j+1),vertex(i,j+1))
-  }
-  // Landfalls of the side spans. The near landfall is separated from the
-  // piers by a narrow opening where the ferries pass.
-  for(const s of [-1,1]) {
-    for(let i=0;i<18;i++){
-      const x=s*(169+i*9),z=-195+i*2
-      const h=8+i*1.63+rand()*6
-      f.box(x,h*.5-2,z,14,h,61+rand()*39,colors[i%4],'ridge')
-    }
-  }
-}
 
 function pyramid(f,x,z,h) {
   const points=(a,y,r)=>f.p(x+Math.sin(a*Math.PI/2+Math.PI/4)*r,y,z+Math.cos(a*Math.PI/2+Math.PI/4)*r)
@@ -117,14 +91,14 @@ export function baySky(scene,quality) {
   const sky=bayCoast(scene,low)
   const kit=streetscape(low), world=kit.frame()
   goldenGate(kit.frame(-9,-205,-.177,.984),low)
-  hills(world,rand)
+  headlands(scene,low)
   financial(world,rand,low)
   neighborhoods(world,rand,low)
   shoreline(world,low)
   const material=(roughness,metalness=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness,metalness})
   const group=kit.finish('San Francisco / Marin',{
     steel:material(.5,.29),light:new T.MeshBasicMaterial({ vertexColors:true }),
-    ridge:material(.94),stone:material(.86),glass:material(.27,.43)
+    stone:material(.86),glass:material(.27,.43)
   })
   group.traverse(o=>{o.castShadow=false})
   scene.add(group)

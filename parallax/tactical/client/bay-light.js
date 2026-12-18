@@ -1,12 +1,12 @@
 // Golden hour on the waterfront. The direction here matches the disc in
 // the sky and the glitter path on the bay. Keep the full boardwalk shadowed.
-export const sunset = [-87, 31, -109]
+export const sunset = [-87, 24.64, -109]
 
 export function bayLighting(scene, key, hemi, rim) {
   scene.fog.color.setHex(0xe7c2a7)
-  scene.fog.density = .0032
+  scene.fog.density = .00342
   scene.background.setHex(0x95afc9)
-  scene.environmentIntensity = .48
+  scene.environmentIntensity = .66
   key.position.set(...sunset)
   key.color.setHex(0xffd198)
   key.intensity = 4.8
@@ -15,10 +15,10 @@ export function bayLighting(scene, key, hemi, rim) {
   camera.updateProjectionMatrix()
   key.shadow.radius = 1.25
   hemi.color.setHex(0xc7ddff)
-  hemi.groundColor.setHex(0xd3a68c)
-  hemi.intensity = 1.29
+  hemi.groundColor.setHex(0xcdb199)
+  hemi.intensity = 1.65
   rim.color.setHex(0xffe6cd)
-  rim.intensity = .39
+  rim.intensity = .58
 }
 
 export function bayPreview(camera, time) {

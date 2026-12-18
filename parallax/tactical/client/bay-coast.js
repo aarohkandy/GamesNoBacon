@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { seeded } from './bay-surfaces.js'
 import { sunset } from './bay-light.js'
 
@@ -17,42 +18,34 @@ function weather(low) {
   return t
 }
 
+// Rotate an equirectangular sky about the local Y axis. Its brightest
+// pixel lies at 59.57% longitude and 10 degrees of elevation. Keep the
+// peaked phase of the sun centred on the matched directional light.
+const atmosphere=/* glsl */`
+  uniform vec3 sun;
+  uniform sampler2D skyMap;
+  uniform float ready;
+  vec3 skyLight(vec3 v) {
+    float longitude = atan(v.x,-v.z) - atan(sun.x,-sun.z);
+    float height = asin(clamp(v.y,0.,1.));
+    vec2 uv = vec2(.59570 - longitude*.15915494,.5+height*.31830989);
+    vec3 scan = texture2D(skyMap,vec2(fract(uv.x),uv.y)).rgb;
+    float alignment = max(0.,dot(v,sun));
+    vec3 haze = vec3(1.,.807,.65) + vec3(.91,.452,.12)*pow(alignment,12.);
+    vec3 sunset = mix(haze, vec3(.12,.28,.54), 1.-exp(-6.*height));
+    vec3 rgb = mix(sunset,scan*vec3(.401,.368,.337),ready);
+    rgb += vec3(.829,.263,.045)*pow(alignment,14.);
+    return mix(haze,rgb,smoothstep(.0,.085,height));
+  }
+`
+
 const dome=/* glsl */`
   varying vec3 ray;
-  uniform vec3 sun;
-  uniform float time;
-  uniform sampler2D field;
-  float billow(vec2 p) {
-    mat2 rot = mat2(.79,.61,-.61,.79);
-    float sum=0., weight=.54;
-    for(int i=0;i<5;i++) {
-      sum+=weight*texture2D(field,p).x;
-      p=rot*p*2.16+.132;
-      weight*=.49;
-    }
-    return sum;
-  }
   void main(){
     vec3 v=normalize(ray);
-    float slope=max(.001,v.y),alignment=max(0.,dot(v,sun));
-    vec3 amber=vec3(1.48,.8,.39),mist=vec3(.96,.74,.61);
-    vec3 horizon=mix(mist,amber,pow(alignment,3.9));
-    vec3 high=mix(vec3(.102,.265,.45),vec3(.021,.097,.22),slope);
-    vec3 rgb=mix(horizon,high,1.-exp(-slope*5.48));
-    float glow=pow(alignment,11.)+pow(alignment,113.)*.78;
-    rgb+=glow*vec3(1.,.52,.175);
-    vec2 p=v.xz/max(.054,slope)*vec2(.014,.027)+vec2(time*.00032,0.);
-    float structure=billow(p+vec2(.251,0.));
-    float clouds=billow(p*.84+structure*.043);
-    float density=smoothstep(.43,.657,clouds+.126*(structure-.5));
-    vec3 front=mix(vec3(.45,.423,.461),vec3(.47,.255,.19),alignment);
-    vec3 edge=mix(vec3(.99,.87,.74),vec3(2.2,1.29,.61),pow(alignment,4.));
-    float steel=smoothstep(.52,.74,clouds);
-    vec3 stratus=mix(edge,front,steel)+vec3(1.,.51,.27)*glow;
-    rgb=mix(rgb,stratus,density*smoothstep(.025,.123,slope)*.76);
-    rgb+=vec3(5.8,3.06,1.22)*pow(alignment,854.);
-    rgb+=vec3(31.,21.,9.)*smoothstep(.99991,.99995,alignment);
-    gl_FragColor=vec4(mix(horizon,rgb,smoothstep(.0,.031,slope)),1.);
+    vec3 rgb=skyLight(v);
+    float disc = smoothstep(.99994,.999971,dot(v,sun));
+    gl_FragColor=vec4(rgb+vec3(30.,21.,9.)*disc,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -61,7 +54,6 @@ const dome=/* glsl */`
 const ocean=/* glsl */`
   varying vec3 p;
   uniform float time;
-  uniform vec3 sun;
   uniform sampler2D field;
   void main(){
     float d=length(cameraPosition-p);
@@ -80,10 +72,18 @@ const ocean=/* glsl */`
     vec3 sea=mix(vec3(.012,.071,.083),vec3(.046,.15,.151),facing);
     float sunlit=max(0.,dot(sun,refl));
     vec3 gold=vec3(1.,.56,.25);
-    vec3 sky=mix(vec3(.28,.32,.37),vec3(.105,.24,.33),smoothstep(-.18,.27,refl.y));
+    vec3 sky=mix(vec3(.086,.22,.25),skyLight(refl)*.58,smoothstep(-.04,.32,refl.y));
     sky+=gold*(pow(sunlit,12.)*.63+pow(sunlit,88.)*.97);
     sky+=gold*pow(sunlit,mix(940.,530.,spread))*8.;
-    vec3 rgb=mix(sea,sky,fresnel);
+    // The distant suspension bridge is narrow enough for an analytic
+    // projected reflection. Break it up using the same chop as the sun.
+    float z=(-205.-p.z)/min(-.01,refl.z);
+    vec2 hit=p.xy+refl.xy*z;
+    float tower=min(abs(hit.x+126.),abs(hit.x-91.4));
+    float arch = 1.-smoothstep(1.4,2.6,abs(hit.y-16.));
+    float post = 1.-smoothstep(2.2,4.,tower);
+    float shadow=max(arch,post)*step(hit.y,46.)*step(0.,hit.y)*step(abs(hit.x),223.);
+    vec3 rgb=mix(sea,mix(sky,vec3(.173,.081,.056),shadow*.49),fresnel);
     float air=1.-exp(-.0000082*d*d);
     gl_FragColor=vec4(mix(rgb,vec3(.85,.69,.54),air),1.);
     #include <tonemapping_fragment>
@@ -92,7 +92,10 @@ const ocean=/* glsl */`
 `
 
 export function bayCoast(scene,low) {
-  const uniforms={ sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
+  const ready={value:0}
+  const hdr=new HDRLoader().load('/bay/evening_road_01_puresky_2k.hdr',()=>{ ready.value=1 })
+  hdr.wrapS=T.RepeatWrapping
+  const uniforms={ skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
   const sky=new T.Mesh(new T.SphereGeometry(817,40,18),new T.ShaderMaterial({
     uniforms, side:T.BackSide,depthWrite:false,
     vertexShader:`
@@ -101,7 +104,7 @@ export function bayCoast(scene,low) {
         ray=position;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:dome
+    fragmentShader:atmosphere+dome
   }))
   sky.name='Pacific / headwind'
   sky.renderOrder=10
@@ -113,7 +116,7 @@ export function bayCoast(scene,low) {
         p=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-    fragmentShader:ocean
+    fragmentShader:atmosphere+ocean
   }))
   water.name='Pacific / ebb tide'
   water.rotation.x=-Math.PI/2

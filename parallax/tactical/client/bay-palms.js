@@ -1,0 +1,58 @@
+// Date palm leaflets are tapered folded blades borne on a single rib.
+// Three age bands droop away from the crownshaft at different angles.
+const sides=[-1,1]
+const colors=[0x88703c,0x617238,0x566d36,0x5b7132,0x70813d,0x829453]
+export function palm(kit,b,rand,low) {
+  const f=kit.frame(),{x,z,h,w}=b
+  f.box(x,h*.5,z,w,h,w,0xb8ada2,'concrete')
+  f.box(x,h-.045,z,w+.08,.09,w+.08,0x70675b)
+  f.box(x,h+.001,z,w-.193,.01,w-.193,0x3b3528,'trim')
+  const height=4.97+rand()*3.42
+  f.pipe(x,h+height*.5,z,.172,height,0x8a724c,'wood',9)
+  for(let i=0;i<height/.197;i++){
+    const radius=.178+Math.pow(1-i*.197/height,4)*.087
+    f.pipe(x,h+i*.197,z,radius,.112,0x715236,'trim',8)
+  }
+  for(let i=0;i<8;i++)f.pipe(x,h+height-i*.117,z,.31-.012*i,.127,0x6c5334,'trim')
+  const top=h+height
+  const count=low?15:25, seeds=[]
+  for(let i=0;i<count;i++){
+    const ray=i/count
+    const angle=i*2.3999632
+    const dy=ray*4.27-2.91+(rand()-.5)*.83
+    const length=(1.47+rand()*1.32)*(1-Math.abs(ray-.5)*.65)
+    const shade=ray<.25?0:1+Math.floor(rand()*5)
+    seeds.push({angle,dy,length,shade})
+  }
+  for(const {angle,dy,length,shade} of seeds){
+    const cs=Math.cos(angle),sn=Math.sin(angle)
+    const tint=colors[shade]
+    const vert=(u,v,y)=>[
+      x+cs*u*length-sn*v,
+      top+dy*u+2.77*u*(1-u)-Math.abs(v)*.44+y,
+      z+sn*u*length+cs*v
+    ]
+    const n=low?9:17
+    for(let k=0;k<n;k++){
+      const t=k/n,e=(k+1)/n
+      const w=.014*(1.4-t)
+      f.quad('leaf',tint,vert(t,-w,.01),vert(t,w,.01),vert(e,w,.01),vert(e,-w,.01))
+      const width=.59*Math.pow(Math.max(.001,Math.sin(t*3.1)),.69)+.03
+      for(const s of sides){
+        const m=s*width*(1+.25*Math.sin(angle*4.11+k))
+        const t1=t+.083+.033*Math.cos(k*1.277)
+        const fall=-.18-.15*Math.sin(k*1.319)*s
+        f.quad('leaf',tint,vert(t,0,0),vert(t1,m*.82,fall),
+          vert(t1+.03,m,fall-.040),vert(e-.004,0,0))
+      }
+    }
+  }
+  const n=low?24:60
+  for(let i=0;i<n;i++) {
+    const u=x+(rand()-.5)*1.18,v=z+(rand()-.5)*1.18
+    const a=rand()*6.28,cs=Math.cos(a),sn=Math.sin(a)
+    const w=.037+rand()*.05,d=.16+rand()*.21
+    const tip=[u+cs*d,h+rand()*.18+.08,v+sn*d]
+    f.quad('leaf',colors[i%6],[u,h,v],[u-sn*w,h+.08,v+cs*w],tip,tip)
+  }
+}

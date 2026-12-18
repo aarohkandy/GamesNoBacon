@@ -1,9 +1,11 @@
+import { palm } from './bay-palms.js'
+import { delivery } from './bay-delivery.js'
 import { boxes } from '../shared/bay.js'
 import { extensions } from '../shared/extensions.js'
 import { faces } from './bay-buildings.js'
 import { seeded } from './bay-surfaces.js'
 
-const rubber=0x201e1c, gold=0xd99b48, cream=0xefd6a3, red=0xad3424, brass=0xcd9761
+const gold=0xd99b48, red=0xad3424, rubber=0x201e1c, cream=0xefd6a3, brass=0xcd9761
 const iron=0x4a4844, milk=0xe2e1da, dark=0x333632
 const sides=[-1,1]
 function wheel(f,u,y,v,r,tint,surface='steel',n=20) {
@@ -13,52 +15,6 @@ function wheel(f,u,y,v,r,tint,surface='steel',n=20) {
     const a=j*Math.PI*2/n,b=(j+1)*Math.PI*2/n
     f.quad(surface,tint,c,p(b),p(a),p(a))
   }
-}
-
-function delivery(kit,b,uv,low) {
-  const {x,z,w,h,d,tone}=b
-  const paint=[0xd2d3c9,0x527577,0xc6914b][tone], f=kit.frame(x,z)
-  f.box(0,.61,0,w-.15,.44,d-.12,rubber)
-  f.box(0,1.4,-.8,w,1.66,d-1.6,paint,'shell')
-  f.box(0,1.03,1.71,w-.08,.84,1.64,paint)
-  f.box(0,1.41,2.24,w-.07,.095,.55,paint)
-  f.box(0,h-.06,-.25,w-.06,.12,d-.52,milk)
-  f.box(0,1.83,1.33,w-.12,.715,.79,dark)
-  f.quad('glass',0x99b1be,f.p(-.91,1.45,2.41),f.p(.91,1.45,2.41),
-    f.p(.91,2.2,2),f.p(-.91,2.2,2),uv.room7)
-  for(const s of sides){
-    f.box(.934*s,1.828,1.76,.098,.747,.58,paint)
-    f.box(0,.47,2.52*s,w+.036,.24,.12,dark)
-    f.box(s*.78,1.14,2.539,.264,.23,.051,0xfed896,'light')
-    f.box(s*.93*.93,.94,2.54,.12,.069,.069,0xc55827)
-    const side=kit.frame(x+s*w*.5,z,s,0)
-    side.face(.62*s,1.53,.008,2.39,.49,0xffffe4,'paint',uv['shop'+(tone+7)])
-    side.face(-1.29*s,1.829,.008,1.039,.56,0xacc4c5,'glass',uv.room7)
-    side.box(-1.12*s,1.406,.025,.22,.04,.052,iron)
-    side.box(-1.97*s,1.62,.083,.15,.281,.176,dark)
-    for(const t of sides){
-      const u=1.574*t
-      wheel(side,u,.467,.023,.492,rubber)
-      wheel(side,u,.467,.028,.31,iron)
-      wheel(side,u,.467,.031,.21,milk)
-      wheel(side,u,.467,.034,.12,dark)
-      if(!low)for(let i=0;i<6;i++){
-        const angle=i*Math.PI/3
-        wheel(side,u+.157*Math.sin(angle),.467+.157*Math.cos(angle),.038,.022,iron,'trim',7)
-      }
-    }
-    for(const t of [-1,1])side.box(0,.82+t*.044,.008,w+.47,.035,.014,t<0?gold:cream)
-  }
-  f.box(0,1.087,2.537,1.05,.42,.04,iron)
-  for(let i=0;i<5;i++)f.face(0,.958+.061*i,2.56,.926,.026,rubber,'trim')
-  const rear=kit.frame(x,z-d*.5,0,-1)
-  for(const s of sides) {
-    rear.box(.452*s,1.445,.01,.874,1.46,.04,paint)
-    rear.box(.279*s,1.109,.041,.21,.049,.037,dark)
-    rear.box(.942*s,.872,.023,.12,.367,.071,red)
-    rear.face(.449*s,1.74,.034,.633,.49,0x9ea5a2,'glass',uv.room7)
-  }
-  rear.face(0,.61,.08,.354,.204,milk,'paint',uv.load)
 }
 
 function tram(kit,b,uv,low) {
@@ -139,39 +95,6 @@ function crates(kit,b,uv,low) {
   })
 }
 
-function palm(kit,b,rand,low) {
-  const f=kit.frame(),{x,z,h,w}=b
-  f.box(x,h*.5,z,w,h,w,0xb8ada2,'concrete')
-  f.box(x,h-.045,z,w+.08,.09,w+.08,ash)
-  f.box(x,h+.001,z,w-.193,.01,w-.193,0x3b3528,'trim')
-  const height=5.1+rand()*3.55
-  f.pipe(x,h+height*.5,z,.173,height,0x8a724c,'wood',9)
-  for(let i=0;i<height/.24;i++)f.pipe(x,h+i*.24,z,.181,.038,0x513828,'trim',7)
-  for(let i=0;i<8;i++)f.pipe(x,h+height-i*.104,z,.29-.013*i,.129,0x6c5334,'trim')
-  const top=h+height
-  const count=low?11:17
-  for(let i=0;i<count;i++){
-    const angle=6.28*i/count+rand()*.17
-    const dy=rand()*2.5-1.9,length=1.75+rand()*1.46
-    const tint=[0x776428,0x465b22,0x486031,0x678245,0x98a557][i%5]
-    const vert=(u,v,t)=>[
-      x+Math.cos(angle)*u*length-Math.sin(angle)*v,
-      top+dy*u+2.9*u*(1-u)-Math.abs(v)*.45+t,
-      z+Math.sin(angle)*u*length+Math.cos(angle)*v
-    ]
-    const steps=low?5:10
-    for(let k=0;k<steps;k++){
-      const t=k/steps,e=(k+1)/steps
-      const breadth=.094+Math.sin(t*3.12)*.37
-      for(const s of sides){
-        const m=s*breadth*(.78+rand()*.29)
-        f.quad('leaf',tint,vert(t,0,0),vert(t+.097,m,-.15),vert(e+.061,m*.75,-.19),vert(e,0,0))
-      }
-    }
-  }
-}
-
-const ash=0x70675b
 function promenade(kit,b,low) {
   const {x,z,w,d,h}=b
   const alongZ=d>w

@@ -11,7 +11,7 @@ import { createGame, joinGame, leaveGame, resumeGame, buy, step } from '../share
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.jpg': 'image/jpeg', '.hdr': 'image/vnd.radiance', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.json': 'application/json', '.ttf': 'font/ttf', '.wasm': 'application/wasm',
   '.task': 'application/octet-stream', '.glb': 'model/gltf-binary', '.txt': 'text/plain', '.mjs': 'text/javascript'

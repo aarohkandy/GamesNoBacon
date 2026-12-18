@@ -83,6 +83,14 @@ function streetPaint(low) {
   for (const b of boxes) {
     if(b.y>0)continue
     const x0=b.x-b.w/2,z0=b.z-b.d/2
+    if(['van','tram','goods','palm'].includes(b.kind)){
+      // A static penumbra under the wheel wells and carried freight.
+      // Vary each concentric footprint so the hard edge stays under bodywork.
+      for(let i=0;i<11;i++){
+        const r=.019*i*i
+        rect(x0+.22-r,z0+.13-r,b.w-.44+2*r,b.d-.26+2*r,'rgba(9,10,11,'+(.21-i*.019)+')')
+      }
+    }
     for (const rim of [.55,.28,.13,.04]) {
       rect(x0-rim,z0-rim,b.w+rim*2,b.d+rim*2,'#1d180d14')
     }
@@ -108,9 +116,9 @@ function streetPaint(low) {
 
 function streetMaterial(paint,key,low) {
   const [name,period,roughness,relief,scale] = {
-    street:['asphalt_01',3.45,.87,.82,.94],
-    curb:['concrete',4.2,.96,.6,1.14],
-    timber:['wood_planks',2.46,.79,.68,.95]
+    street:['asphalt_01',3.45,.76,.82,1.31],
+    curb:['concrete',4.2,.92,.6,1.24],
+    timber:['wood_planks',2.46,.8,.68,.97]
   }[key]
   const mat = new T.MeshStandardMaterial({
     ...scan(name,1/period,low,relief),roughness,

@@ -26,11 +26,11 @@ function upperWindows(f,u,y,width,uv,i,low,projected) {
     f.box(u,y,.26,width*.66,2.64,.56,tint,'shell')
     for(const s of [-1,1]) {
       const x=s===-1?l:r
-      const side=(yb,v)=>f.p(x-s*a*v,y+yb,deep*v)
+      const side=(yb,v,relief=0)=>f.p(x-s*a*v,y+yb,deep*v+relief)
       const [A,B]=s===-1?[0,1]:[1,0]
       f.quad('shell',tint,side(-1.31,A),side(-1.31,B),side(1.31,B),side(1.31,A))
       f.quad('glass',0x8a9597,
-        side(-.86,A*.8+.1),side(-.86,B*.8+.1),side(.92,B*.8+.1),side(.92,A*.8+.1),uv['room'+(i%8)])
+        side(-.86,A*.8+.1,.013),side(-.86,B*.8+.1,.013),side(.92,B*.8+.1,.013),side(.92,A*.8+.1,.013),uv['room'+(i%8)])
       f.box(x-s*a,y,deep,.105,2.58,.105,chalk,'trim')
     }
     width*=.62
@@ -237,7 +237,7 @@ function warehouse(kit,b,i,uv,low) {
     }
     if(main||y||nx===-1&&x>0){
       const height=y?y+h*.46:3.55
-      const n=kind==='clock'?13:b.x< -26&&b.z<0?12:signs[tone]
+      const n=kind==='clock'?13:b.x < -26&&b.z<0?(kind==='arch'?11:12):signs[tone]
       side.box(0,height,.078,Math.min(4.78,width-.12),.92,.194,tar)
       side.face(0,height,.18,Math.min(4.7,width-.19),.838,0xfff2e1,'paint',uv['shop'+n])
     }
