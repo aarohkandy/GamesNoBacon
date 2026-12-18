@@ -1,5 +1,6 @@
 import { stalls } from './bay-market.js'
 import { boxes } from '../shared/arena.js'
+import { hillGate } from '../shared/bay-hill.js'
 import { bayExplore, floors, gates, harbor, landings, railings } from '../shared/bay-explore.js'
 import { streetscape } from './metro-kit.js'
 import { cord } from './bay-lines.js'
@@ -227,6 +228,8 @@ export function boardingGates(scene,materials,low){
     for(const y of [.109,.451,.74,1.021])f.box(x,y,-52.104,r-l,.088,.104,y>1?brass:green,'trim')
     for(let k=l+.1;k<r;k+=1.613)f.box(k,.538,-52.104,.087,1.076,.105,dark,'trim')
   }
+  for(const y of [.109,.451,.74,1.021])f.box(0,y,52.108,hillGate*2,.088,.104,y>1?brass:green,'trim')
+  for(let k=-hillGate;k<=hillGate;k+=2)f.box(k,.538,52.108,.087,1.076,.105,dark,'trim')
   const road=kit.frame(52.108,0,-1,0)
   for(const y of [.109,.451,.74,1.021])road.box(0,y,0,104,.079,.114,y>1?brass:green,'trim')
   for(let k=-52;k<=52;k+=2.6)road.box(k,.54,0,.12,1.08,.13,dark,'trim')

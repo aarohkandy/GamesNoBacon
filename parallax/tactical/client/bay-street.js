@@ -90,7 +90,7 @@ export function street(kit,uv,low) {
       case 'van':delivery(kit,b,uv,low);break
       case 'goods':crates(kit,b,uv,low);break
       case 'palm':palm(kit,b,rand,low);break
-      case 'rail':if(b.z>=-52&&b.x<52)promenade(kit,b,low);break
+      case 'rail':if(Math.abs(b.z)<=52&&b.x<52)promenade(kit,b,low);break
     }
   }
   const f=kit.frame()

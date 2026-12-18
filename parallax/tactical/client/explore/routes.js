@@ -51,7 +51,7 @@ const francisco = {
     ['Cannery',-30,21,0,'A stack of shipping crates is addressed to a ferry that sank in 1926.'],
     ['Crabwalk',-38,-9,3.42,'You can hear a tugboat whistle from under the pier.'],
     ['Fort Point jetty',-46,-47,0,'A bell rope disappears into the water below the bridge.'],
-    ['Harbor arcade',1,-21,0,'Someone has been buying fares with century-old coins.'],
+    ['Lombard kiosk',0,166,19.2,'Someone has been buying fares with century-old coins.'],
     ['Pier 43',23,-45,0,'An oilskin coat has been hanging here for weeks. The lining is dry.'],
     ['Ferry clock',32,-24,0,'Salt in the clockwork. It loses exactly one tide every night.'],
     ['Eastern mezzanine',40,-3,2.85,'A deckhand has filled the logbook with drawings of your street.'],

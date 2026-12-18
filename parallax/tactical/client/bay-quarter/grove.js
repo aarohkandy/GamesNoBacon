@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hill } from '../../shared/bay-hill.js'
 import { district } from '../../shared/bay-district.js'
 import { seeded } from '../bay-surfaces.js'
 
@@ -90,13 +91,14 @@ function tuft(f,p,index,reach,depth,angle,low,r){
 export function grove(kit,materials,low){
   const f=kit.frame(),r=seeded(4742431)
   materials.grove=sprays(low,r)
-  for(const b of district){
-    if(b.role!=='tree')continue
-    const fir=b.x>101&&b.z<10
+  for(const b of [...district,...hill]){
+    const park=b.role==='yard'
+    if(!park&&b.role!=='tree')continue
+    const fir=park?b.z>160&&b.x<0:b.x>101&&b.z<10
     const height=fir?14.54+r()*5.74:6.89+r()*2.466
     const lean=r()*.46-.23,spread=fir?2.55:2.239
-    const at=t=>new T.Vector3(b.x+lean*t,.71+height*t,b.z+Math.sin(3*t)*.127)
-    const count=fir?(low?21:36):(low?12:20)
+    const at=t=>new T.Vector3(b.x+lean*t,b.y+.71+height*t,b.z+Math.sin(3*t)*.127)
+    const count=park?(fir?22:14):fir?(low?21:36):(low?12:20)
     const levels=[0,.061,.35,.66,.85,.994]
     for(let i=1;i<levels.length;i++){
       const width=t=>(.023+.189*(1-t)+(t===0?.086:0))*(fir?1.37:1)
@@ -109,7 +111,7 @@ export function grove(kit,materials,low){
       const reach=spread*(.58+.45*r())*(fir?1.1-t*.94:1-.52*t)
       const rise=fir?.57+.14*r():1.236+.324*r()
       const tip=root.clone().add(new T.Vector3(Math.cos(angle)*reach,rise,Math.sin(angle)*reach))
-      if(fir||low) section(f,root,tip,.063-t*.039,.023,4)
+      if(fir||low||park) section(f,root,tip,.063-t*.039,.023,4)
       else{
         const joint=root.clone().lerp(tip,.58)
         joint.y-=.28

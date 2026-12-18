@@ -1,3 +1,4 @@
+import { grade, south } from '../shared/bay-hill.js'
 import { sprays, cypress } from './bay-cypress.js'
 import * as T from 'three'
 import { seeded } from './bay-surfaces.js'
@@ -88,25 +89,6 @@ function rowhouses(low) {
   return { tiles,material:new T.MeshStandardMaterial({map,roughness:.92,vertexColors:true,alphaTest:.43,side:T.DoubleSide}) }
 }
 
-function coit(f,x,z){
-  const stone=0xc2b59d
-  f.pipe(x,36,z,3.33,49,stone,'stone',24)
-  f.pipe(x,61.8,z,4.21,6.65,stone,'stone',24)
-  const pos=(angle,r,y)=>f.p(x+Math.sin(angle)*r,y,z+Math.cos(angle)*r)
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6
-    const foot=pos(a,3.22,40)
-    f.pipe(foot[0],40,foot[2],.24,39.6,0xd8cbb0,'stone',5)
-    const x1=pos(a-.15,4.27,59.7),x2=pos(a+.15,4.27,59.7)
-    const t1=pos(a-.15,4.27,63.1),t2=pos(a+.15,4.27,63.1)
-    const tip=pos(a,4.27,63.81)
-    f.quad('stone',0x47403c,x1,x2,t2,t1)
-    f.quad('stone',0x504440,t1,t2,tip,tip)
-  }
-  for(const y of [58.8,64.8,65.32])f.pipe(x,y,z,4.43,.25,0xd7c8ad,'stone',24)
-  f.pipe(x,67,z,.079,4,0x5b5f56,'stone')
-}
-
 export function terraces(f,low) {
   const {tiles,material}=rowhouses(low)
   const r=seeded(743345)
@@ -116,12 +98,13 @@ export function terraces(f,low) {
     const h=Math.min(1,(z-53)/101)
     return Math.max(0,h*(18+14*Math.cos(x*.041+z*.011)+7*Math.sin(x*.082-z*.067)))
   }
-  for(let j=0;j<10;j++){
+  for(let j=0;j<19;j++){
     let x=-107+r()*3.2
     while(x<92){
       const w=6.48+r()*4.6
       const z=57+j*10.6+Math.cos(x*.073+j*.18)*2+r()*.87
-      const base=climb(x,z), height=8+r()*2.83
+      if(z<south+3&&x+w>-54&&x<54){x+=w+.09;continue}
+      const base=Math.max(grade(z),climb(x,z)),height=8+r()*2.83
       const h=base+height, d=7+r()*1.82
       const park=(Math.cos(.081*x+j*.34)+Math.sin(.33*x+j*.35)>.94&&j>1)||
         Math.hypot(x+39,z-115)<14 || (j>2&&r()<.09)
@@ -143,13 +126,13 @@ export function terraces(f,low) {
         f.quad('stone',tint,p(end,h,z-.16),p(l,h,z-.16),p(l,h+.3,z-.16),p(end,h+.3,z-.16))
         if(r()<.49)f.box(mid-1.3,h+.48,z+d*.64,w*.38,.95,d*.36,sideColor,'stone')
         if(!low&&r()<.33)f.box(end-.72,h+.91,z+1,.87,1.8,.82,0x6f4e3e,'stone')
-        if(r()<.22)cypress(f,tiles,x,base,z-1.4,2.24+r()*2,6.9+r()*4,r)
+        if(r()<.22)cypress(f,tiles,x+.3,base,z+.7,2.24+r()*2,6.9+r()*4,r)
       }
       x+=w+.09
     }
   }
-  coit(f,-39,115)
-  f.box(0,-1,108,266,1.91,112,0x5a5648,'stone')
+  f.box(0,-1,161,266,1.91,218,0x5a5648,'stone')
+  f.box(0,8.74,227,139,19.82,82,0x5a5648,'stone')
   f.box(146,-1,3,188,1.91,119,0x665f4d,'stone')
 
   return {material,tiles}

@@ -41,7 +41,7 @@ function fixture(t,quality){
   }
 }
 
-test('The whole bay, both decks and terrain fit the indexed geometry budget',t=>{
+test('The whole bay, both decks and hilltop neighborhood fit the indexed geometry budget',t=>{
   const costs=[]
   for (const quality of ['low','high']){
     const {scene,ground}=fixture(t,quality)
@@ -60,7 +60,7 @@ test('The whole bay, both decks and terrain fit the indexed geometry budget',t=>
       triangles+=g.index.count/3*(m.isInstancedMesh?m.count:1)
     })
     assert.ok(draws<50,'draws '+draws)
-    assert.ok(triangles<400000,'triangles '+triangles)
+    assert.ok(triangles<450000,'triangles '+triangles)
     costs.push(triangles)
     ground.dispose()
     assert.equal(scene.getObjectByName('San Francisco / waterfront'),undefined)
@@ -90,9 +90,11 @@ test('Boarding gates follow the mode and all player and recorder starts have phy
     ray.far=1.5
     assert.equal(ray.intersectObject(city).length,0)
   }
-  for (const [x,y] of [[-12,0],[-8.4,boatDeck]]){
+  ray.set(new T.Vector3(0,.74,51.5),new T.Vector3(0,0,1))
+  assert.equal(ray.intersectObject(city).length,0)
+  for(const [x,y,z] of [[-12,0,-110],[-8.4,boatDeck,-110],[0,19.2,166],[-33,19.2,167]]){
     ray.far=1
-    ray.set(new T.Vector3(x,y+.75,-110),new T.Vector3(0,-1,0))
+    ray.set(new T.Vector3(x,y+.75,z),new T.Vector3(0,-1,0))
     const hit=ray.intersectObject(city)[0]
     assert.ok(hit && Math.abs(hit.point.y-y)<.05)
   }
