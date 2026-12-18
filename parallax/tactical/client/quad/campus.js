@@ -1,3 +1,4 @@
+import { regatta } from './regatta.js'
 import { collection, foliage } from './botany.js'
 import { closeGarden, glasshouse, glass } from './glasshouse.js'
 import { enamel, steam } from './market.js'
@@ -28,6 +29,7 @@ function surfaces(low){
     oak:std({...scan('wood_planks',.93,low,.51),emissive:0x3b2315}),
     cloth:std({roughness:.83,emissive:0x321b0f}),
     awning:std({side:T.DoubleSide}),
+    enamel:std({roughness:.329,metalness:.17,side:T.DoubleSide}),
     water:std({roughness:.081,metalness:.62,envMapIntensity:2.3}),
     glow:new T.MeshBasicMaterial({vertexColors:true}),
     shell:material('red_bricks_04',1.29,low,{vertexColors:true}),
@@ -70,10 +72,12 @@ export function campus(group,quality){
   group.add(hall,closed,conservatory,tropical)
   const spring=springAir(group,low)
   const rising=steam(group,vapour)
+  const race=regatta(group,low)
   return (time,camera,reduced)=>{
     closed.visible=active!==quadExplore.boxes
     hall.visible=!closed.visible && Math.abs(camera.position.x)<26 && Math.abs(camera.position.z+15)<29
     tropical.visible=camera.position.x>13
+    race(time,camera,reduced)
     rising(time,camera,reduced)
     spring(time,camera,reduced)
   }

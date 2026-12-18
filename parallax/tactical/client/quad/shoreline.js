@@ -1,3 +1,4 @@
+import { moorings } from './rowing-shell.js'
 import { fir } from './evergreen.js'
 import { seeded } from '../bay-surfaces.js'
 import { lake,docks,openings } from '../../shared/quad-explore.js'
@@ -68,21 +69,7 @@ export function lakeside(kit,low){
     root.box((l+r)/2,-.207,(t+b)/2,r-l,.422,b-t,wood,'wood')
     for(let i=t;i<b;i+=.42)root.box((l+r)/2,.004,i,r-l,.008,.02,0x5b5148,'trim')
   }
-  // Stationary crew shells and a rack of oars moored alongside the jetty.
-  for(const x of [-12,-9,10,13,16,19,26,29]){
-    const z=x>16?-91:-119
-    const c=[0x70365b,0xebe1cb,0xb95338,0xe5be56][Math.abs(x)%4]
-    const f=kit.frame(x,z)
-    for(let i=-7;i<=7;i++){
-      const y=-.39+.101*(i/7)**2, r=1.27*(1-.91*(i/7.7)**2)
-      f.box(0,y,i*.997,r,.24,1,c,'steel')
-      if(Math.abs(i)<6&&i%2===0){
-        f.box(0,y+.13,i,.79,.106,.52,metal,'trim')
-        f.box(0,y+.25,i,4.14,.054,.054,wood,'trim')
-        for(const s of [-1,1])f.box(s*2.06,y+.254,i,.69,.058,.27,c,'metal')
-      }
-    }
-  }
+  moorings(kit,low)
 }
 
 export function town(kit,low){

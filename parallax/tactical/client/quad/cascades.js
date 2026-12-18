@@ -1,3 +1,4 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
 
@@ -60,6 +61,22 @@ function mountain(group,low){
   const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}))
   mesh.name='Rainier / ice and volcanic rock'
   group.add(mesh)
+  // A small procedural ridge keeps the horizon intact during startup
+  // and on low graphics. The detailed surface has baked 3DEP relief.
+  if(low || typeof window==='undefined')return
+  new GLTFLoader().load('/quad/rainier.glb',gltf=>{
+    const terrain=gltf.scene.children[0]
+    if(!(terrain instanceof T.Mesh))return
+    terrain.material.dispose()
+    if(!mesh.parent || !group.parent){
+      terrain.geometry.dispose()
+      return
+    }
+    mesh.geometry.dispose()
+    mesh.geometry=terrain.geometry
+    mesh.material.needsUpdate=true
+    mesh.name='Rainier / survey relief'
+  }, undefined, ()=>{ /* The procedural ridge remains visible. */ })
 }
 
 function foothills(group,layer,low){
