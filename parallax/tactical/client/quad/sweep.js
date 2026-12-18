@@ -44,16 +44,31 @@ export function sweep(phase,z,side){
   const pin=v(side*rigger,pinHeight,z)
   const tip=pin.clone().addScaledVector(oar,2.62)
   const hips=v(0,.244,z+.526*slide+.014)
-  const lean=-.371+.842*tilt-(drive?.134:.265)*Math.sin(travel*Math.PI)**2
+  // Work from the two grips back towards the shoulders. Let the back
+  // open as the seat approaches its stop and the elbows begin to fold.
+  const reach=drive?1-smoothstep(travel,.483,.793):smoothstep(travel,.314,.54)
   const swing=side*(.098-.445*tilt*(1-tilt)-.027*tilt)
-  const chest=hips.clone().add(v(swing,.524*Math.cos(lean),.524*Math.sin(lean)))
+  const chest=v()
+  const hands=[pin.clone().addScaledVector(oar,-1.113),pin.clone().addScaledVector(oar,-.877)]
+  const leanRest=-.371+.842*tilt-(drive?.134:.265)*Math.sin(travel*Math.PI)**2
+  let lean=leanRest,twist=0
+  for(let k=0;k<3;k++){
+    const y=hips.y+.524*Math.cos(lean)
+    const far=hands[0],near=hands[1]
+    const back=far.z+Math.sqrt(.68**2-(far.x-swing+.17*side)**2-(far.y-y)**2)
+    const front=near.z+Math.sqrt(.68**2-(near.x-swing-.17*side)**2-(near.y-y)**2)
+    const lift=Math.asin(clamp((.5*(back+front)-hips.z)/.524,-.63,.45))
+    twist=.5*(front-back)*reach
+    lean=leanRest+(lift-leanRest)*reach
+  }
+  chest.set(swing,hips.y+.524*Math.cos(lean),hips.z+.524*Math.sin(lean))
   const head=chest.clone().add(v(-.011*side,.172,-.066))
   const limbs=[-1,1].map(s=>{
     const kneeBase=hips.clone().add(v(.086*s,0,0))
     const foot=v(.099*s,.165,z-.326)
     const knee=joint(kneeBase,foot,.448,.433,v(.055*s,1,0))
-    const shoulder=chest.clone().add(v(.17*s,0,.094*s*side*(1-tilt)))
-    const hand=pin.clone().addScaledVector(oar,s===side?-.877:-1.113)
+    const shoulder=chest.clone().add(v(.17*s,0,twist*s*side))
+    const hand=hands[s===side?1:0]
     const elbow=joint(shoulder,hand,.335,.356,v(1.26*s,.52-.69*tilt,1.18))
     return {kneeBase,knee,foot,shoulder,elbow,hand}
   })

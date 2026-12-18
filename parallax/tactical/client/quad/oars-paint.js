@@ -63,11 +63,14 @@ export function raceFinish(palette) {
       }
       const wing=Math.abs(x-34)
       if(wing<15&&y>=43&&y<54&&((y+wing*.58)%5)<2.3)color=label
-      if(x>42&&x<47&&y>56&&y<61)color=bright
+      if(x>39&&x<48&&y>56&&y<62){
+        const mark=Math.abs(x-43.5)
+        if(Math.abs(y-57-mark*.66)<1.03 || Math.abs(y-60-mark*.43)<.71)color=bright
+      }
       if(y>68&&y<72)color=trim
     }else if(tile===skin){
-      gain=.972+grit*.068
-      rough=.56+.08*grit
+      gain=.972+grit*.074
+      rough=.608+.09*grit
       bump=.51+.042*grit
     }else if(tile===hair){
       const lock=x+2.7*Math.sin(.16*x+.08*y)+1.4*Math.sin(.19*y-.04*x)
@@ -82,7 +85,7 @@ export function raceFinish(palette) {
       // A cool sky band through the mirrored performance lenses.
       const sky=T.MathUtils.smoothstep(y,39,52)
       const glint=Math.max(0,1-Math.abs(y-48-.07*(x-64))/3)
-      color=pixel.setRGB(.035+.145*sky+.34*glint,.061+.31*sky+.42*glint,.073+.48*sky+.42*glint)
+      color=pixel.setRGB(.09+.39*sky+.36*glint,.061+.31*sky+.42*glint,.073+.48*sky+.42*glint)
       metal=.59
       rough=.16
       bump=.5
