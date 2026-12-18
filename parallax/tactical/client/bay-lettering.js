@@ -1,3 +1,4 @@
+import { archive } from './bay-archive.js'
 import * as T from 'three'
 import { seeded } from './bay-surfaces.js'
 
@@ -8,7 +9,8 @@ const marine='#273f4a',white='#fff2cc',red='#842f20'
 // documents. Alpha-tested cuts allow the signs to cast crisp silhouettes.
 export function printShop(uv,low){
   const rand=seeded(789055),canvas=document.createElement('canvas')
-  canvas.width=canvas.height=low?512:1024
+  canvas.width=low?512:1024
+  canvas.height=canvas.width*2
   const c=canvas.getContext('2d')
   if(low)c.scale(.5,.5)
   function tile(key,x,y,w,h,paint){
@@ -23,7 +25,7 @@ export function printShop(uv,low){
     c.globalCompositeOperation='source-atop'
     for(let k=0;k<w*h/27;k++)rect(rand()*w,rand()*h,rand()*3,.8,rand()>.63?'#fff8d65c':'#290a113d')
     c.restore()
-    const l=(x+1)/1024,r=(x+w-1)/1024,b=1-(y+h-1)/1024,t=1-(y+1)/1024
+    const l=(x+1)/1024,r=(x+w-1)/1024,b=1-(y+h-1)/2048,t=1-(y+1)/2048
     uv[key]=[l,b,r,b,r,t,l,t]
   }
   function rect(x,y,w,h,color){
@@ -200,6 +202,7 @@ export function printShop(uv,low){
     print(main,128,49,44,216,white)
     print(detail,128,94,20,212,paper)
   }))
+  archive({c,tile,rect,frame,disc,print,point,word})
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=low?2:6

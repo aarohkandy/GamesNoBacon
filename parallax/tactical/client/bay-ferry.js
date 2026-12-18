@@ -1,3 +1,5 @@
+import { pianoNotes } from './bay-motions.js'
+import { lifeRing } from './bay-market.js'
 import { vessel, boatDeck } from '../shared/bay-explore.js'
 import { cord } from './bay-lines.js'
 
@@ -26,7 +28,7 @@ function hull(f,uv){
       f.pipe(s*27,.617,z,.39,.103,brass,'trim',8)
     }
     const face=(u,y)=>f.p(u*s,y,-110+s*8.13)
-    f.quad('paint',white,face(-3,-.894),face(3,-.894),face(3,-.231),face(-3,-.231),uv.shop15)
+    f.quad('print',white,face(-2.16,-.99),face(2.16,-.99),face(2.16,-.191),face(-2.16,-.191),uv.shipmark)
   }
 }
 
@@ -84,11 +86,11 @@ function piano(kit,b,uv){
   }
   for(let j=0;j<52;j++){
     const u=(j-25.5)*.0464
-    f.box(u,.881,.293,.045,.042,.274,white,'trim')
+    if(!pianoNotes.includes(j))f.box(u,.881,.293,.045,.042,.274,white,'trim')
     if(j<51&&![1,4].includes(j%7))f.box(u+.022,.913,.251,.026,.039,.171,coal,'trim')
   }
   for(let k=-1;k<=1;k++)f.box(k*.087,.093,.213,.049,.029,.266,brass,'trim')
-  f.face(0,1.153,.156,.573,.132,ivory,'paint',uv.shop0)
+  f.face(0,1.153,.156,.573,.132,ivory,'print',uv.shipmark)
   f.face(-.51,1.188,.169,.349,.347,white,'print',uv.log)
 }
 
@@ -133,7 +135,17 @@ function wheelhouse(kit,uv){
     f.box(-11.62,y+.991,z,.13,.011,.019,red,'trim')
   }
   const profile=kit.frame(-11.75,-110,1,0)
-  profile.face(0,y+1.043,.323,.366,.366,white,'print',uv.plate1926)
+  const A=profile.p
+  profile.quad('print',white,A(-.722,y+.907,.361),A(.722,y+.907,.361),
+    A(.722,y+1.262,-.301),A(-.722,y+1.262,-.301),uv.chart)
+  for(const s of sides){
+    profile.box(1.315*s,y+1.131,-.107,.741,.517,.266,mahogany,'wood')
+    profile.face(1.315*s,y+1.131,.034,.48,.48,white,'print',s<0?uv.compass:uv.gauge)
+    profile.box(1.684*s,y+1.978,.036,.203,.211,.126,mahogany,'trim')
+    profile.face(1.684*s,y+1.978,.104,.175,.17,white,'print',uv.gauge)
+  }
+  profile.box(0,y+2.201,.12,1.542,.37,.14,mahogany,'wood')
+  profile.face(0,y+2.201,.201,1.49,.329,white,'print',uv.shipmark)
   f.pipe(-9,7.61,-110,.074,3.69,mahogany,'steel')
   f.box(-9,8.4,-110,.074,.083,3.96,ivory,'trim')
   f.pipe(-9,9.522,-110,.12,.16,night,'light')
@@ -157,7 +169,7 @@ function salon(kit,uv,low){
   }
   const bar=kit.frame(14.41,-110,-1,0)
   bar.face(0,1.533,.014,5.36,2.05,0xd1b695,'glass',uv.room0)
-  bar.face(0,2.416,.083,2.81,.61,ivory,'paint',uv.shop0)
+  bar.face(0,2.416,.083,2.81,.61,ivory,'print',uv.placard)
   bar.box(0,.546,2.051,4.341,1.078,.613,0x764425,'wood')
   bar.box(0,1.052,2.052,4.537,.095,.729,teal)
   if(!low){
@@ -205,6 +217,26 @@ export function passengerFerry(kit,uv,low) {
       case 'stack':stack(kit,b);break
       case 'bench':bench(kit,b);break
     }
+  }
+  for(const s of sides){
+    const outer=kit.frame(0,-110+s*6,0,s)
+    for(const u of [-11,11]){
+      lifeRing(outer,u,boatDeck+.693,.201,.383,low)
+      outer.box(u,boatDeck+.7,.074,.084,.84,.186,mahogany,'wood')
+    }
+    const sign=kit.frame(0,-110+5.477*s,0,s)
+    sign.face(0,2.551,.01,2.69,.389,white,'print',uv.placard)
+  }
+  f.box(-8.91,5.586,-110,6.962,.081,6.443,0xd8b589,'wood')
+  f.box(0,2.76,-110,29.026,.082,10.648,0xe8c7ac,'wood')
+  for(let i=-4;i<=4;i++){
+    const z=-110+i*1.2
+    f.box(0,2.691,z,29.1,.057,.084,mahogany,'wood')
+    if(i%2===0)f.box(-8.9,5.521,z,7.054,.062,.07,brass,'trim')
+  }
+  for(const s of sides){
+    f.box(-8.956,5.48,-110+s*2.107,2.34,.102,.308,teal)
+    f.box(-8.956,5.421,-110+s*2.107,2.191,.022,.208,night,'light')
   }
   salon(kit,uv,low)
   wheelhouse(kit,uv)

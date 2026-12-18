@@ -33,7 +33,7 @@ function fixture(t,quality){
       scene.updateMatrixWorld(true)
     }
     update(3)
-    return {scene,ground,update}
+    return {scene,ground,update,camera}
   } finally {
     if(previous===undefined)delete globalThis.document
     else globalThis.document=previous
@@ -57,7 +57,7 @@ test('The whole bay, both decks and terrain fit the indexed geometry budget',t=>
       }
       assert.ok(g.index.array.every(i=>i<g.attributes.position.count),m.name)
       draws++
-      triangles+=g.index.count/3
+      triangles+=g.index.count/3*(m.isInstancedMesh?m.count:1)
     })
     assert.ok(draws<50,'draws '+draws)
     assert.ok(triangles<400000,'triangles '+triangles)
@@ -99,4 +99,31 @@ test('Boarding gates follow the mode and all player and recorder starts have phy
   activateMap('bay')
   update(12)
   assert.ok(access.visible)
+})
+
+test('The tender stays aligned to its wake and piano keys only respond from inside the saloon',t=>{
+  const {scene,update,camera}=fixture(t,'medium')
+  const tug=scene.getObjectByName('Bay Lines / tender')
+  const water=scene.getObjectByName('Pacific / ebb tide')
+  const light=scene.getObjectByName('Fort Point / beam')
+  const keys=scene.getObjectByName('S.S. Luna / keys')
+  const matrix=new T.Matrix4()
+  const height=()=>{keys.getMatrixAt(0,matrix);return matrix.elements[13]}
+  const idle=height()
+  const start=light.rotation.y
+  camera.position.set(-12,1.55,-110)
+  update(3.81+.17)
+  assert.notEqual(light.rotation.y,start)
+  assert.ok(height()<idle-.01)
+  camera.position.y+=3.04
+  update(3.81+.21)
+  assert.equal(height(),idle)
+  for(let t=0;t<200;t+=.64){
+    update(t)
+    const pose=water.material.uniforms.tender.value
+    assert.ok(Math.abs(tug.position.x-pose.x)<1e-6)
+    assert.ok(Math.abs(tug.position.z-pose.y)<1e-6)
+    assert.ok(tug.position.z<-148&&tug.position.z>-163)
+    assert.ok(Math.hypot(pose.z,pose.w)>.999)
+  }
 })

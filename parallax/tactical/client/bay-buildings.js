@@ -1,3 +1,4 @@
+import { warehouseSign } from './bay-archive.js'
 import { shopFitout, bladeFor, flowerBox } from './bay-shops.js'
 import { ferryTerminal } from './bay-ferry-terminal.js'
 import { boxes } from '../shared/bay.js'
@@ -247,7 +248,9 @@ function warehouse(kit,b,i,uv,low) {
       const height=y?y+h*.46:3.55
       const n=kind==='clock'?13:b.x < -26&&b.z<0?(kind==='arch'?11:12):signs[tone]
       side.box(0,height,.078,Math.min(4.78,width-.12),.92,.194,tar)
-      side.face(0,height,.18,Math.min(4.7,width-.19),.838,0xfff2e1,'paint',uv['shop'+n])
+      const local=warehouseSign(b), standard=local===null
+      side.face(0,height,.18,Math.min(4.7,width-.19),.838,0xfff2e1,standard?'paint':'print',
+        standard?uv['shop'+n]:uv['plaque'+local])
     }
     for(const s of [-1,1]){
       const x=(width*.5-.19)*s

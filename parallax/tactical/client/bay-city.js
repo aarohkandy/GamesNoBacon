@@ -1,3 +1,5 @@
+import { ferryMotions } from './bay-motions.js'
+import { evidence } from './bay-evidence.js'
 import { boarding, boardingGates } from './bay-boarding.js'
 import { streetscape } from './metro-kit.js'
 import { bayMaterials } from './bay-materials.js'
@@ -15,10 +17,16 @@ export function bayCity(scene,quality){
   street(kit,uv,low)
   boarding(kit,uv,low)
   cables(kit,uv,low)
+  evidence(kit,uv,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
     if(['brick','wood','leaf','bark'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
   }
   scene.add(group)
-  return boardingGates(scene,materials,low)
+  const gates=boardingGates(scene,materials,low)
+  const voyage=ferryMotions(scene,low)
+  return (time,camera)=>{
+    gates()
+    voyage(time,camera)
+  }
 }

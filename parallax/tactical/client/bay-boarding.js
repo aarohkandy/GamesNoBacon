@@ -1,3 +1,4 @@
+import { stalls } from './bay-market.js'
 import { boxes } from '../shared/arena.js'
 import { bayExplore, floors, gates, harbor, landings, railings } from '../shared/bay-explore.js'
 import { streetscape } from './metro-kit.js'
@@ -98,12 +99,14 @@ function lighthouse(kit,b,uv,low){
   const pos=(a,r,y)=>f.p(Math.sin(a)*r,y,Math.cos(a)*r)
   for(let i=0;i<n;i++){
     const a=i*Math.PI*2/n, next=(i+1)*Math.PI*2/n
+    const spot=f.p(0,8.44,0)
+    f.quad('steel',dark,pos(next,2.72,8.44),pos(a,2.72,8.44),spot,spot)
     f.pipe(Math.sin(a)*1.605,9.68,Math.cos(a)*1.605,.064,2.23,dark,'steel',5)
     f.pipe(Math.sin(a)*2.66,9.138,Math.cos(a)*2.66,.044,.923,dark,'trim',4)
     cord(f,pos(a,2.66,9.608),pos(next,2.66,9.608),.036)
   }
   f.box(0,1.14,3.58,1.4,2.28,.22,green)
-  f.face(0,1.54,3.7,1.02,.51,ivory,'print',uv.pier)
+  f.face(0,1.54,3.7,1.21,.41,ivory,'print',uv.plaque0)
 }
 
 function canopy(f,b,uv){
@@ -119,10 +122,10 @@ function canopy(f,b,uv){
       f.box(u,y-.073,z+s*d*.29,1.72,.067,.093,light,'light')
       f.box(u,y-.041,z,.093,.086,d,dark)
     }
-    const cut=uv['shop'+[9,7,10][tone]]
+    const cut=[uv.shop9,uv.plaque2,uv.plaque8][tone]
     const face=(u,v)=>f.p(x+s*u,v,edge+s*.168)
     f.box(x,y+.238,edge,5.78,1.13,.314,green)
-    f.quad('paint',ivory,face(-2.78,y-.238),face(2.78,y-.238),face(2.78,y+.74),face(-2.78,y+.74),cut)
+    f.quad(tone?'print':'paint',ivory,face(-2.78,y-.238),face(2.78,y-.238),face(2.78,y+.74),face(-2.78,y+.74),cut)
   }
   // Pitched metal sheets stand proud of the rectangular collision crown.
   const rise=d*.105
@@ -175,6 +178,7 @@ export function boarding(kit,uv,low) {
   for(const b of railings)railing(kit,b,low)
   for(const b of landings)railing(kit,b,low)
   fixtures(kit,uv,low)
+  stalls(kit,uv,low)
   passengerFerry(kit,uv,low)
 }
 

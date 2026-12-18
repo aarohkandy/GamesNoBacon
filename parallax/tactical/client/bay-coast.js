@@ -1,3 +1,5 @@
+import { slips, tugPose } from './bay-marina.js'
+import { floors } from '../shared/bay-explore.js'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { seeded } from './bay-surfaces.js'
@@ -16,6 +18,36 @@ function weather(low) {
   t.generateMipmaps=true
   t.needsUpdate=true
   return t
+}
+
+// World-projected penumbras at water level. Multiple scales leave a
+// distinct contact line under the hull and a wider patch of cool bounce.
+function shelter(low){
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=low?256:512
+  const c=canvas.getContext('2d')
+  c.fillStyle='black'
+  c.fillRect(0,0,canvas.width,canvas.height)
+  c.scale(canvas.width/208,canvas.width/208)
+  c.translate(104,158)
+  function shade(x,z,w,d,boat=false){
+    for(const [margin,opacity] of [[4.91,.12],[2.67,.17],[1.46,.22],[.81,.28],[.38,.41],[.12,.63],[0,.82]]){
+      c.fillStyle='rgba(255,'+(boat?'189':'48')+',26,'+opacity+')'
+      if(boat){
+        c.beginPath()
+        c.ellipse(x,z,w*.53+margin,d*.55+margin,0,0,Math.PI*2)
+        c.fill()
+      }else c.fillRect(x-w*.5-margin,z-d*.5-margin,w+margin*2,d+margin*2)
+    }
+  }
+  shade(0,-3,104,98)
+  for(const {l,r,t,b} of floors)shade((l+r)/2,(t+b)/2,r-l,b-t)
+  for(const [x,z,len,width] of slips)shade(x,z,width*2,len,true)
+  for(const s of [-1,1])shade(26*s,-110,8.15,15.35,true)
+  const texture=new T.CanvasTexture(canvas)
+  texture.minFilter=T.LinearFilter
+  texture.generateMipmaps=false
+  return texture
 }
 
 // Rotate an equirectangular sky about the local Y axis. Its brightest
@@ -55,6 +87,8 @@ const ocean=/* glsl */`
   varying vec3 p;
   uniform float time;
   uniform sampler2D field;
+  uniform sampler2D quay;
+  uniform vec4 tender;
   void main(){
     float d=length(cameraPosition-p);
     vec2 drift=vec2(.0037,.0022)*time;
@@ -69,7 +103,10 @@ const ocean=/* glsl */`
     float facing=clamp(dot(n,view),0.,1.);
     float fresnel=.07+.86*pow(1.-facing,5.);
     float spread=clamp(.067+d*.0032,0.,.63);
-    vec3 sea=mix(vec3(.012,.071,.083),vec3(.046,.15,.151),facing);
+    vec3 sea=mix(vec3(.009,.057,.068),vec3(.026,.093,.091),facing);
+    vec2 mapUv=(p.xz*vec2(1.,-1.)+vec2(104.,50.))/208.;
+    vec2 harbour=texture2D(quay,mapUv+ripple*.008).rg;
+    float contact=harbour.r;
     float sunlit=max(0.,dot(sun,refl));
     vec3 gold=vec3(1.,.56,.25);
     vec3 sky=mix(vec3(.086,.22,.25),skyLight(refl)*.58,smoothstep(-.04,.32,refl.y));
@@ -84,6 +121,26 @@ const ocean=/* glsl */`
     float post = 1.-smoothstep(2.2,4.,tower);
     float shadow=max(arch,post)*step(hit.y,46.)*step(0.,hit.y)*step(abs(hit.x),223.);
     vec3 rgb=mix(sea,mix(sky,vec3(.173,.081,.056),shadow*.49),fresnel);
+    // Contact at the piles, dark reflections of hulls, a short bow wave
+    // and a diverging foam trail that recedes as the tender turns away.
+    vec2 rel=p.xz-tender.xy;
+    float aft=-dot(rel,tender.zw);
+    float across=abs(dot(rel,vec2(tender.w,-tender.z)));
+    float hull=length(vec2(aft*.343,across));
+    float keel=1.-smoothstep(2.7,5.71,hull);
+    float darken=max(contact,keel);
+    rgb=mix(rgb,vec3(.015,.039,.043)+rgb*.169,darken*.87);
+    float froth=clamp(large.y*.73+chop.x*.89+fine.y*.5+.48,0.,1.);
+    float path=clamp(aft+8.7,0.,52.);
+    float breadth=1.42*sqrt(path)+.126*path;
+    float width=1.27+.077*path;
+    float breakers=1.-smoothstep(.02,width,abs(across-breadth+froth-.37));
+    float propeller=1.-smoothstep(.32,3.4+path*.083,across);
+    float tail=1.-smoothstep(17.,46.,path);
+    float power=.33+.67*abs(tender.z);
+    float wash=tail*max(propeller*smoothstep(8.1,11.4,aft),breakers*smoothstep(-9.2,-7.2,aft));
+    float eddy=smoothstep(.34,.69,harbour.y)*smoothstep(.45,.91,froth)*.47;
+    rgb=mix(rgb,vec3(.72,.76,.654),max(eddy,wash*power*froth));
     float air=1.-exp(-.0000082*d*d);
     gl_FragColor=vec4(mix(rgb,vec3(.85,.69,.54),air),1.);
     #include <tonemapping_fragment>
@@ -95,7 +152,7 @@ export function bayCoast(scene,low) {
   const ready={value:0}
   const hdr=new HDRLoader().load('/bay/evening_road_01_puresky_2k.hdr',()=>{ ready.value=1 })
   hdr.wrapS=T.RepeatWrapping
-  const uniforms={ skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
+  const uniforms={ quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
   const sky=new T.Mesh(new T.SphereGeometry(817,40,18),new T.ShaderMaterial({
     uniforms, side:T.BackSide,depthWrite:false,
     vertexShader:`
@@ -125,5 +182,6 @@ export function bayCoast(scene,low) {
   return (time,camera) => {
     sky.position.copy(camera.position)
     uniforms.time.value=time
+    tugPose(time,uniforms.tender.value)
   }
 }
