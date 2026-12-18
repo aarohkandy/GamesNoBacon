@@ -40,7 +40,7 @@ const ui = `
         <p data-part="error" role="alert"></p>
         <div class="mx-brief">
           <p class="mx-seated">Stay facing the screen. Frame your knees to walk in place, or sit and use your hands.</p>
-          <div class="mx-modes" style="flex-wrap:wrap;gap:5px">${button('side','Left hand','J')}${button('torso','Torso','T')}${button('eyes','Eye assist','G')}</div>
+          <div class="mx-modes" style="flex-wrap:wrap;gap:5px">${button('side','Left hand','J')}${button('torso','Torso','T')}${button('eyes','Eye assist','G')}${button('steady','Steady aim','P')}</div>
           <dl>
             <dt>Move</dt><dd data-part="walk"></dd>
             <dt>Aim</dt><dd data-part="aim"></dd>
@@ -56,6 +56,7 @@ const ui = `
             <dt>Focus</dt><dd data-part="focus"></dd>
             <dt>Jump</dt><dd>Dip and rise quickly</dd>
             <dt>Crouch</dt><dd>Stay low</dd>
+            <dt>Steady</dt><dd>Slower on a bot in solo play. P to toggle.</dd>
           </dl>
         </div>
         <div class="mx-inround">
@@ -88,6 +89,7 @@ export class Motion {
   private lostSince?:number
   private mirrored = true
   private guide = false
+  steady = true
   private gameActive = false
   private lastPaint = -Infinity
   private lockedAt = -Infinity
@@ -109,6 +111,7 @@ export class Motion {
     const prefs=readOptions()
     this.tracker.setLeftHanded(prefs.left)
     this.tracker.setTorso(prefs.torso)
+    this.steady=prefs.steady
     if(!prefs.eyes)this.eyes.toggle()
     this.root.id = 'px-motion'
     this.root.hidden = true
@@ -153,7 +156,7 @@ export class Motion {
     window.addEventListener('keydown',event=>{
       if(!this.enabled || event.ctrlKey || event.altKey || event.metaKey)return
       if(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)return
-      const command:Record<string,string> = {KeyJ:'side',KeyG:'eyes',KeyL:'recalibrate',KeyT:'torso',KeyV:'mirror',KeyH:'help'}
+      const command:Record<string,string> = {KeyJ:'side',KeyG:'eyes',KeyP:'steady',KeyL:'recalibrate',KeyT:'torso',KeyV:'mirror',KeyH:'help'}
       if(event.code==='Escape' && this.pending)command.Escape='cancel'
       if(!command[event.code])return
       event.preventDefault()
@@ -190,6 +193,7 @@ export class Motion {
     this.root.querySelectorAll('[data-motion="torso"]').forEach(b=>b.setAttribute('aria-pressed',String(this.tracker.torso)))
     this.el('[data-motion="mirror"]').setAttribute('aria-pressed',String(this.mirrored))
     this.el('[data-motion="help"]').setAttribute('aria-pressed',String(this.guide))
+    this.el('[data-motion="steady"]').setAttribute('aria-pressed',String(this.steady))
     this.el('[data-motion="eyes"]').setAttribute('aria-pressed',String(this.eyes.active))
     this.el('[data-motion="side"]').setAttribute('aria-pressed', String(this.tracker.leftHanded))
     const copy = instructions(this.tracker)
@@ -212,10 +216,11 @@ export class Motion {
       case 'mirror': if(this.phase==='match')this.mirrored = !this.mirrored;break
       case 'torso': this.tracker.setTorso(!this.tracker.torso);this.revoke();break
       case 'side': this.tracker.setLeftHanded(!this.tracker.leftHanded);this.revoke();break
+      case 'steady': this.steady = !this.steady;break
       case 'eyes': this.eyes.toggle();break
       case 'help': this.guide = !this.guide;break
     }
-    if (['side','eyes','torso'].includes(key)) saveOptions(this.tracker.leftHanded,this.eyes.active,this.tracker.torso)
+    if (['side','eyes','torso','steady'].includes(key)) saveOptions(this.tracker.leftHanded,this.eyes.active,this.tracker.torso,this.steady)
     this.options()
   }
   private change(phase:Phase){
@@ -406,7 +411,7 @@ export class Motion {
       : !document.querySelector<HTMLButtonElement>('#play:disabled') || !!document.querySelector('#hud:not([hidden])')
     const now=performance.now(), state=this.tracker.sample(now)
     return {camera:this.status,...this.tracker.snapshot(now),fallbackPlayable,
-      eyesActive:this.eyes.active && !!this.eyes.cue.sample(now), eyesCalibrated:this.eyes.cue.calibrated,
+      steady:this.steady, eyesActive:this.eyes.active && !!this.eyes.cue.sample(now), eyesCalibrated:this.eyes.cue.calibrated,
       aimSide:this.aimSide, stride:state.stride,aimingHand:state.aimingHand,triggerReady:state.triggerReady}
   }
 }

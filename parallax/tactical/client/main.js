@@ -1,3 +1,4 @@
+import { createPrecisionCue } from './precision.js'
 import { startExplore } from './explore/mode.js'
 import { createMotionBudget } from './frame-budget.js'
 import { createPractice } from './practice.js'
@@ -26,6 +27,7 @@ const motion = new Motion(()=>pulse(true),()=>{
   pulse()
   if(!ui.blocked&&!connection.reconnecting)input.lock()
 })
+const precision = createPrecisionCue(document.getElementById('crosshair'))
 const practice = createPractice(motion,audio)
 const motionBudget = createMotionBudget()
 const radar = createRadar(document.getElementById('radar'))
@@ -337,7 +339,11 @@ function frame(now) {
   lastFrame = lastRender = now
   const controlling = !!game && !connection.reconnecting && !ui.blocked && !!player?.alive
   const steering = motion.step(dt, controlling || practice.active)
-  const look = input.step(dt,steering)
+  const steady = controlling && motion.enabled && motion.steady && !expedition &&
+    game.mode === 'solo' && now-received < 150 && motion.controlsReady
+  const me = steady ? {...player,x:predicted?.x ?? player.x,y:predicted?.y ?? player.y,
+    z:predicted?.z ?? player.z,...input.angles} : null
+  const look = input.step(dt,precision(game,me,steady ? motion.hands : null,steering,dt))
   frames++
   if(now-reportAt>1000){fps=Math.round(frames*1000/(now-reportAt));reportAt=now;frames=0}
   if(practice.active){

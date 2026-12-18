@@ -20,10 +20,10 @@ const preference = 'parallax.motion.v1'
 export function readOptions() {
   try {
     const value = JSON.parse(localStorage.getItem(preference) || 'null')
-    return { left: value?.left === true, eyes: value?.eyes !== false, torso: value?.torso === true }
-  } catch { return { left:false, eyes:true, torso:false } }
+    return { left: value?.left === true, eyes: value?.eyes !== false, torso: value?.torso === true, steady: value?.steady !== false }
+  } catch { return { left:false, eyes:true, torso:false, steady:true } }
 }
-export function saveOptions(left: boolean, eyes: boolean, torso: boolean) {
-  try { localStorage.setItem(preference,JSON.stringify({left,eyes,torso})) }
+export function saveOptions(left: boolean, eyes: boolean, torso: boolean, steady = true) {
+  try { localStorage.setItem(preference,JSON.stringify({left,eyes,torso,steady})) }
   catch { /* Optional preferences are kept in memory when storage is blocked. */ }
 }

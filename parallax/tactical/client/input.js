@@ -172,6 +172,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
   }
   return {
     lock, release, clear, sample, orient, step, locked, mouseHint,
+    get angles() { return {yaw,pitch} },
     sensitivity: value => { sensitivity = value }
   }
 }
