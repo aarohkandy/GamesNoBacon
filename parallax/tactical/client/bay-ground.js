@@ -1,3 +1,4 @@
+import { avenuePaint, islands } from './bay-quarter/paving.js'
 import { reflectionPass } from './deck-reflection.js'
 import * as T from 'three'
 import { boxes, sites } from '../shared/bay.js'
@@ -16,7 +17,8 @@ const pads = [
 function streetPaint(low) {
   const n=low?1024:2048, rand=seeded(5099)
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=n
+  canvas.width=n*2
+  canvas.height=n
   const c=canvas.getContext('2d')
   c.scale(n/length,n/length)
   c.translate(52,52)
@@ -106,9 +108,10 @@ function streetPaint(low) {
     c.fillStyle='#f9e4a8df'
     c.fillText(s.id,s.x,s.z+.1)
   }
+  avenuePaint(c,rect,line)
   // Stamp wear across the lettering after all the stencil passes.
   c.globalCompositeOperation='destination-out'
-  for(let i=0;i<32000;i++)rect(rand()*104-52,rand()*104-52,.024+rand()*.14,.018+rand()*.07,'#0007')
+  for(let i=0;i<57000;i++)rect(rand()*208-52,rand()*104-52,.024+rand()*.14,.018+rand()*.07,'#0007')
   const t=new T.CanvasTexture(canvas)
   t.colorSpace=T.SRGBColorSpace
   t.anisotropy=low?2:6
@@ -130,7 +133,7 @@ function streetMaterial(paint,key,low) {
     program.vertexShader = 'varying vec2 siteUv;\n'+program.vertexShader.replace(
       '#include <begin_vertex>',`
         #include <begin_vertex>
-        siteUv = (modelMatrix*vec4(position,1.)).xz*vec2(1.,-1.)/104.+.5;
+        siteUv = (modelMatrix*vec4(position,1.)).xz*vec2(.5,-1.)/104.+vec2(.25,.5);
       `)
     program.fragmentShader = 'uniform sampler2D paintAtlas; varying vec2 siteUv;\n'+program.fragmentShader.replace(
       '#include <map_fragment>', `
@@ -173,8 +176,8 @@ export function bayGround(scene,quality) {
   const group=new T.Group(), paint=streetPaint(low)
   group.name='San Francisco / waterfront'
   for(const [name,regions,h] of [
-    ['street',[[-52,-52,52,52]],0], ['curb',pads,.042],
-    ['timber',[[-52,-52,52,-35.75],[-52,-35.75,-44.2,23]],.018]
+    ['street',[[-52,-52,130,52]],0], ['curb',[...pads,...islands],.042],
+    ['timber',[[-52,-52,52,-35.75],[52,-52,130,-38.62],[-52,-35.75,-44.2,23]],.018]
   ]) {
     const floor = new T.Mesh(patchGeometry(regions,h),streetMaterial(paint,name,low))
     floor.name='Waterfront / '+name

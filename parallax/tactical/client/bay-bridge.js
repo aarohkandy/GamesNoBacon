@@ -37,6 +37,13 @@ function tower(f,x,h) {
 export function goldenGate(f,low) {
   const a=-119,b=102,h=46.65
   tower(f,a,h); tower(f,b,h)
+  // At bridge range the under-deck lacing is much narrower than a
+  // pixel. One two-sided strip per brace keeps the silhouette crisp.
+  function lattice(x,y,u,t,z,w,tint){
+    const h=w*.5/Math.hypot(u-x,t-y)
+    const a=(t-y)*h,b=(x-u)*h
+    f.quad('leaf',tint,f.p(x+a,y+b,z),f.p(u+a,t+b,z),f.p(u-a,t-b,z),f.p(x-a,y-b,z))
+  }
   function span(left,right,length,main){
     const road=u=>16.36+(main?.71*Math.sin(Math.PI*u):-3.4*(left<a?1-u:u))
     const cable=u=>main?h-25.35*4*u*(1-u):14.5+(h-14.5)*Math.pow(left<a?u:1-u,2)
@@ -47,12 +54,12 @@ export function goldenGate(f,low) {
       const top=cable(u),next=cable(v),y=road(u),y2=road(v)
       f.beam(x,y,r,y2,0,.857,11.97,deck)
       for(const s of [-1,1]){
-        f.beam(x,y+.43,r,y2+.43,s*5.96,.32,.214,red)
-        f.beam(x,y-1.92,r,y2-1.92,s*5.55,.26,.19,shaded)
-        f.beam(x,y-.39,(x+r)*.5,y-1.92,s*5.55,.147,.144,red)
-        f.beam((x+r)*.5,y-1.92,r,y2-.39,s*5.55,.147,.144,red)
+        lattice(x,y+.43,r,y2+.43,s*5.96,.32,red)
+        lattice(x,y-1.92,r,y2-1.92,s*5.55,.26,shaded)
+        lattice(x,y-.39,(x+r)*.5,y-1.92,s*5.55,.165,red)
+        lattice((x+r)*.5,y-1.92,r,y2-.39,s*5.55,.165,red)
         f.beam(x,top,r,next,6.37*s,.394,.394,red)
-        if(j>0)f.beam(x,y+.46,x,top,s*6.37,.092,.093,red)
+        if(j>0)lattice(x,y+.46,x,top,s*6.37,.109,red)
         if(!low&&j%3===0){
           f.box(x,y+1.14,s*5.91,.074,1.48,.074,deck)
           f.box(x,y+1.87,s*5.91,.23,.178,.18,0xffd790,'light')

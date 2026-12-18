@@ -6,11 +6,28 @@ const rubber=0x171d20, copper=0xad6436, green=0x284c44
 const sides=[-1,1]
 
 // Counterweights, the downward lip of a bell and a little brass clapper.
-function bell(f,x,y,z,scale){
-  const layers=[[0,.226,.047],[.04,.185,.059],[.098,.143,.181],[.272,.106,.063],[.331,.041,.082]]
-  for(const [h,r,d] of layers)f.pipe(x,y+(h+d/2)*scale,z,r*scale,d*scale,brass,'steel',12)
-  f.pipe(x,y-.035*scale,z,.039*scale,.148*scale,coal,'trim')
-  f.pipe(x,y-.105*scale,z,.073*scale,.069*scale,brass,'trim')
+export function bell(f,x,y,z,scale){
+  const large=scale>2,sides=large?36:12
+  // Sweep a cast profile from the inner mouth up over the raised lip
+  // to the crown. The bronze ribs carry separate tarnish and glint.
+  const profile=[
+    [.196,.017,0x4d3019],[.225,.0,0xa16d38],[.227,.018,brass],
+    [.19,.052,0xf2bf6c],[.184,.066,brass],[.178,.071,0x775024],
+    [.159,.108,brass],[.134,.216,brass],[.123,.277,0xc59242],
+    [.12,.29,0x99622b],[.124,.293,0xe8ae59],[.123,.302,brass],
+    [.109,.319,brass],[.061,.34,0xd5a354],[.033,.341,0x95602b]
+  ]
+  const ring=(k,i)=>{
+    const [r,h]=profile[k],a=i*Math.PI*2/sides
+    return f.p(x+Math.sin(a)*scale*r,y+h*scale,z+Math.cos(a)*scale*r)
+  }
+  for(let j=1;j<profile.length;j++)for(let i=0;i<sides;i++){
+    f.quad('steel',profile[j][2],ring(j-1,i),ring(j-1,i+1),ring(j,i+1),ring(j,i))
+  }
+  f.pipe(x,y+.374*scale,z,.036*scale,.078*scale,brass,'trim',10)
+  f.pipe(x,y+.043*scale,z,.014*scale,.218*scale,coal,'trim',8)
+  f.pipe(x,y-.068*scale,z,.034*scale,.054*scale,brass,'trim',8)
+  f.pipe(x,y-.068*scale,z,.04*scale,.034*scale,0x92512a,'trim',8)
 }
 
 function cordage(kit) {

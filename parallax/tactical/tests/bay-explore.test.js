@@ -53,3 +53,28 @@ test('Walk the market halls, ferry saloon, pilothouse, both stairs and breakwate
     [41,-50],[41,-85.88],[0,-86],[0,-84],[0,-44]
   ])
 })
+
+test('The east gates open only in Explore, with two independent runs to Signal House',()=>{
+  for(const z of [-46,-32.5,16,40.3]){
+    activateMap('bay')
+    const p={x:50,z}
+    for(let k=0;k<82;k++)movePlayer(p,{yaw:-Math.PI/2,forward:1},1/60)
+    assert.ok(p.x<52)
+    activateExplore('bay')
+    assert.equal(bounds.maxX,130)
+    for(let k=0;k<58;k++)movePlayer(p,{yaw:-Math.PI/2,forward:1},1/60)
+    assert.ok(p.x>54,'gate at '+z)
+  }
+  const p={x:50,z:-32.5}
+  const climb=[
+    [57,-32.5],[86,-32.5,12.16],[86,-28,12.16],[90,-28,12.16],
+    [90,-26,12.16],[97.5,-26,12.16],[97.5,6.2],[104,6.2]
+  ]
+  walk(p,climb)
+  walk(p,[...climb].reverse())
+  walk(p,[[51,-32.5]])
+  const q={x:48,z:40.3}
+  walk(q,[[68,40.3],[68,16],[69,16],[69,12],[72,12]])
+  activateMap('bay')
+  assert.equal(bounds.maxX,52)
+})

@@ -1,3 +1,4 @@
+import { california } from './bay-quarter/index.js'
 import { ferryMotions } from './bay-motions.js'
 import { evidence } from './bay-evidence.js'
 import { boarding, boardingGates } from './bay-boarding.js'
@@ -18,10 +19,11 @@ export function bayCity(scene,quality){
   boarding(kit,uv,low)
   cables(kit,uv,low)
   evidence(kit,uv,low)
+  california(kit,materials,uv,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
     if(mesh.name.endsWith('/ leaf'))mesh.userData.skipDeckReflection=true
-    if(['brick','wood','leaf','bark'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
+    if(['brick','wood','leaf','bark','district'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
   }
   scene.add(group)
   const gates=boardingGates(scene,materials,low)

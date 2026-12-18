@@ -17,7 +17,7 @@ function wheel(f,u,y,v,r,tint,surface='steel',n=20) {
   }
 }
 
-function tram(kit,b,uv,low) {
+export function tram(kit,b,uv,low,california=false) {
   const {x,z,w,h,d}=b
   const f=kit.frame(x,z)
   const wine=0x84291c, ochre=0xc58d45, stained=0x79401f
@@ -60,7 +60,7 @@ function tram(kit,b,uv,low) {
       front.box(j*.82,2.34,-.105,.711,.045,.071,wine)
     }
     front.box(0,2.735,-.066,1.838,.406,.13,rubber)
-    front.face(0,2.735,.007,1.802,.361,milk,'neon',uv.shop14)
+    front.face(0,2.735,.007,1.802,.361,milk,california?'district':'neon',california?uv.downtown14:uv.shop14)
     wheel(front,0,1.123,.006,.227,brass)
     wheel(front,0,1.123,.015,.174,0xffd498,'light')
     for(const t of sides) {
@@ -95,7 +95,7 @@ function crates(kit,b,uv,low) {
   })
 }
 
-function promenade(kit,b,low) {
+export function promenade(kit,b,low) {
   const {x,z,w,d,h}=b
   const alongZ=d>w
   const f=kit.frame(x,z,alongZ?-1:0,alongZ?0:1)
@@ -151,7 +151,7 @@ export function street(kit,uv,low) {
       case 'van':delivery(kit,b,uv,low);break
       case 'goods':crates(kit,b,uv,low);break
       case 'palm':palm(kit,b,rand,low);break
-      case 'rail':if(b.z>=-52)promenade(kit,b,low);break
+      case 'rail':if(b.z>=-52&&b.x<52)promenade(kit,b,low);break
     }
   }
   const f=kit.frame()

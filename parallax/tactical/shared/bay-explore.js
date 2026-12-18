@@ -1,10 +1,11 @@
+import { district, districtNames, east } from './bay-district.js'
 import * as bay from './bay.js'
 
 // The arcade, LAN server and radar share the original 104 m arena. Only a
-// local expedition lowers the three gates and walks the extra 84 m of bay.
-const bounds={...bay.bounds,minZ:-136}
+// local expedition opens the piers, ferry and downtown approaches.
+const bounds={...bay.bounds,minZ:-136,maxX:east}
 const oldRail=bay.boxes.find(b=>b.kind==='rail'&&b.z<bay.bounds.minZ)
-const boxes=bay.boxes.filter(b=>b!==oldRail)
+const boxes=bay.boxes.filter(b=>b!==oldRail&&!(b.kind==='rail'&&b.x>bay.bounds.maxX))
 const callouts=[...bay.callouts]
 const solid=(kind,role,l,t,r,b,y,h,tone=0)=>{
   const part={kind,role,x:(l+r)/2,z:(t+b)/2,w:r-l,d:b-t,y,h,tone}
@@ -178,4 +179,6 @@ call('Bow light',-43,-125)
 call('Lifeboat house',47,-129)
 call('Breakwater',0,-132)
 
+boxes.push(...district)
+callouts.push(...districtNames)
 export const bayExplore={bounds,boxes,callouts}

@@ -11,7 +11,7 @@ export function bayLighting(scene, key, hemi, rim) {
   key.color.setHex(0xffd198)
   key.intensity = 4.8
   const camera = key.shadow.camera
-  Object.assign(camera, { left:-135, right:78, top:53, bottom:-49, near:2, far:350 })
+  Object.assign(camera, { left:-128, right:139, top:90, bottom:-49, near:2, far:395 })
   camera.updateProjectionMatrix()
   key.shadow.radius = 1.25
   hemi.color.setHex(0xc7ddff)
