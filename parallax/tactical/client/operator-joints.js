@@ -10,11 +10,11 @@ export function skinSeams(geometry, limbs) {
   const { skinWeight, skinIndex, position, uv } = geometry.attributes
   const zones = new Map()
   for (const limb of limbs) {
-    const bind = (part, seam, start, end, all = false) =>
-      zones.set(part.userData.paletteIndex, { index: seam.userData.paletteIndex, start, end, all })
+    const bind = (part, seam, start, end, all = false, guard = 0) =>
+      zones.set(part.userData.paletteIndex, { index: seam.userData.paletteIndex, start, end, all, guard })
     bind(limb.foot, limb.ankle, .018, .126, true)
     bind(limb.shin, limb.knee, -.101, .025)
-    bind(limb.upper, limb.shoulder, -.117, .056)
+    bind(limb.upper, limb.shoulder, -.117, .056, false, limb.side)
     bind(limb.lower, limb.elbow, -.096, .022)
   }
   for (let i = 0; i < skinWeight.count; i++) {
@@ -22,7 +22,10 @@ export function skinSeams(geometry, limbs) {
     if (!zone) continue
     const tile = Math.floor(uv.getX(i) * 2) + 2 * Math.floor(uv.getY(i) * 4)
     if (!zone.all && tile !== FABRIC && tile !== RUBBER) continue
-    const weight = MathUtils.smoothstep(position.getY(i), zone.start, zone.end)
+    // Fabric under the rigid outer guard moves with the upper arm.
+    // Keep the flexible collar at the neck and across the armpit.
+    const outer = zone.guard ? MathUtils.smoothstep(position.getX(i)*zone.guard,.003,.062) : 0
+    const weight = (1-outer)*MathUtils.smoothstep(position.getY(i), zone.start, zone.end)
     if (weight === 0) continue
     skinIndex.setY(i, zone.index)
     skinWeight.setXY(i, 1 - weight, weight)

@@ -237,6 +237,7 @@ export function tailor(surfaces) {
     dye(color)
     stamp = panel
     const planar = panel && panel !== trim.belt && panel !== trim.sling
+    const outside = planar && bone.name.startsWith('Sleeve.')
     if (tile === FABRIC && rows.length > 5) pattern = denim
     if (tile === WEB) {
       if (bone.name.startsWith('Shoe.')) pattern = boot
@@ -282,7 +283,7 @@ export function tailor(surfaces) {
             shade *= 1 - THREE.MathUtils.clamp(crease * 17, -.19, .51)
           }
         }
-        const acrossPanel = planar ? .5+(point.x-(rows[j][3]??0))/rows[j][1] : i/count
+        const acrossPanel = outside ? .5+point.z/rows[j][2] : planar ? .5+(point.x-(rows[j][3]??0))/rows[j][1] : i/count
         vertex(bone, point, n, i/count, j/last, shade, acrossPanel)
         if (i < count && j < last) {
           const a = start + (count + 1) * j + i, b = a + count + 1

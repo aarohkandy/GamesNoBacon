@@ -225,17 +225,18 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
     // Only the armoured runner has a hard guard. Its lip hugs the sleeve.
     loft(upper,k.shell,[
       [-.136,.036,.103,s*.074,0,.52],[-.116,.064,.151,s*.065],
-      [-.064,.078,.186,s*.062],[-.017,.083,.172,s*.056],
-      [.021,.067,.137,s*.048],[.041,.037,.098,s*.034],
-    ],10,.78)
+      [-.064,.084,.191,s*.063],[-.017,.088,.174,s*.057],
+      [.021,.074,.143,s*.052],[.045,.051,.1,s*.041],
+    ],10,.78,3,trim.forearm)
   } else {
     loft(upper, k.harness, [
       [-.139,.015,.089,s*.08,0,.53],[-.12,.028,.103,s*.079],
       [-.055,.031,.111,s*.082],[-.038,.016,.075,s*.08],
     ], 8,.6)
   }
-  box(upper,k.panel,s*.098,-.089,0,.009,.047,.073,0,0,0,trim.patch)
-  box(upper,k.harness,s*.103,-.089,0,.003,.014,.052)
+  const lip = variant===1 ? .104 : .098
+  box(upper,k.panel,s*lip,-.089,0,.009,.047,.073,0,0,0,trim.patch)
+  box(upper,k.harness,s*(lip+.005),-.089,0,.003,.014,.052)
   oval(lower, k.cloth, [0, -.006, 0], [.068,.073,.067])
   loft(lower, k.cloth, [
     [-0.287, 0.101, 0.112], [-0.181, 0.128, 0.14], [-0.122, 0.149, 0.155],

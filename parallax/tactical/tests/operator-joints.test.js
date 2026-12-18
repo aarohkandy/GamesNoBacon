@@ -64,3 +64,33 @@ test('woven seams reuse the packed finish and retain finite UVs on every moving 
   assert.equal(new Set(data.filter((_,i)=>i%4===3)).size>120,true)
   assert.ok(width<=512)
 })
+
+test('the outside sleeve clears both hard shoulder shells through a cross-body reach', t => {
+  const actor = createAvatar('b',1)
+  t.after(actor.dispose)
+  const body = actor.group.getObjectByName('Athlete')
+  const pose = lateral => ({reach:{lateral,lift:.38,forward:.51}})
+  const motion = {webcam:true,left:pose(.79),right:pose(-.79)}
+  for(let i=0;i<40;i++)actor.update({gun:'pulse',wrist:true,alive:true,motion},1/60)
+  actor.group.updateMatrixWorld(true)
+  const {index,attributes:{skinIndex,uv}} = body.geometry
+  for(const side of [-1,1]) {
+    const bone = actor.group.getObjectByName(side<0?'Sleeve.L':'Sleeve.R')
+    const inv = bone.matrixWorld.clone().invert()
+    const triangles = [[],[]]
+    const vertex = i => body.getVertexPosition(index.getX(i),new T.Vector3()).applyMatrix4(inv)
+    for(let i=0;i<index.count;i+=3) {
+      const k=index.getX(i)
+      if(skinIndex.getX(k)!==bone.userData.paletteIndex)continue
+      const layer = Math.floor(2*uv.getX(k))+2*Math.floor(4*uv.getY(k))
+      if(layer<2)triangles[layer].push([vertex(i),vertex(i+1),vertex(i+2)])
+    }
+    const ray = new T.Ray(new T.Vector3(),new T.Vector3(-side,0,0)), hit = new T.Vector3()
+    const shell = faces => Math.max(...faces.map(f=>(ray.intersectTriangle(...f,false,hit)?.x || 0)*side))
+    for(const y of [-.096,-.06,-.048,-.036,-.03,.039]) for(const z of [-.046,-.023,.009,.029,.048]) {
+      ray.origin.set(.16*side,y,z)
+      const cloth = shell(triangles[0]), plate = shell(triangles[1])
+      assert.ok(plate > .04 && plate-cloth>.0016, 'guard clearance '+(plate-cloth))
+    }
+  }
+})
