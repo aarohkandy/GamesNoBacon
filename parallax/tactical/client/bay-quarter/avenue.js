@@ -1,6 +1,7 @@
 import { district, overhead } from '../../shared/bay-district.js'
 import { cord } from '../bay-lines.js'
-import { tram, promenade } from '../bay-street.js'
+import { tram } from '../bay-transit.js'
+import { promenade } from '../bay-street.js'
 import { delivery } from '../bay-delivery.js'
 
 const ink=0x282821, iron=0x2f423d, ivory=0xe6dec9, oak=0x794a32

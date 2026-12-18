@@ -1,3 +1,4 @@
+import { tram } from './bay-transit.js'
 import { palm } from './bay-palms.js'
 import { delivery } from './bay-delivery.js'
 import { boxes } from '../shared/bay.js'
@@ -5,71 +6,9 @@ import { extensions } from '../shared/extensions.js'
 import { faces } from './bay-buildings.js'
 import { seeded } from './bay-surfaces.js'
 
-const gold=0xd99b48, red=0xad3424, rubber=0x201e1c, cream=0xefd6a3, brass=0xcd9761
+const gold=0xd99b48, rubber=0x201e1c, brass=0xcd9761
 const iron=0x4a4844, milk=0xe2e1da, dark=0x333632
 const sides=[-1,1]
-function wheel(f,u,y,v,r,tint,surface='steel',n=20) {
-  const p=a=>f.p(u+Math.sin(a)*r,y+Math.cos(a)*r,v)
-  const c=f.p(u,y,v)
-  for(let j=0;j<n;j++){
-    const a=j*Math.PI*2/n,b=(j+1)*Math.PI*2/n
-    f.quad(surface,tint,c,p(b),p(a),p(a))
-  }
-}
-
-export function tram(kit,b,uv,low,california=false) {
-  const {x,z,w,h,d}=b
-  const f=kit.frame(x,z)
-  const wine=0x84291c, ochre=0xc58d45, stained=0x79401f
-  f.box(0,.56,0,w-.29,.69,d-.25,dark)
-  f.box(0,1.058,0,w-.07,.936,d-.136,wine,'shell')
-  f.box(0,2.13,0,w-.35,1.16,d-.91,stained)
-  f.box(0,2.81,0,w-.15,.184,d-.15,ochre)
-  f.box(0,2.98,0,w+.19,.17,d+.095,wine,'shell')
-  f.box(0,3.18,0,w-.79,.3,d-1.05,iron)
-  f.box(0,h-.07,0,w-.64,.14,d-.88,0x6d3420,'shell')
-  for(const s of sides){
-    const side=kit.frame(x+s*w*.5,z,s,0)
-    side.box(0,.681,0,d,.11,.12,rubber)
-    side.box(0,.807,0,d-.035,.077,.11,ochre)
-    for(const y of [.944,1.47,2.56,2.86])side.box(0,y,-.007,d-.11,.066,.098,cream)
-    for(let i=-5;i<=5;i++){
-      const u=i*.825
-      side.box(u-.41,2.085,-.087,.071,1.1,.15,ochre)
-      side.face(u,2.081,-.071,.719,.838,0xafbdc3,'glass',uv['room'+((i+12)%5)])
-      side.box(u,2.345,-.055,.73,.056,.065,ochre,'trim')
-      side.face(u,1.194,-.029,.726,.348,0x9e3525,'trim')
-      if(!low)for(let k=-3;k<=3;k++)side.face(u+k*.093,1.194,-.024,.018,.334,wine,'trim')
-    }
-    side.face(0,1.187,.012,2.74,.482,milk,'paint',uv.shop15)
-    for(const t of sides){
-      side.box(t*4.21,.395,.034,1.155,.083,.25,dark)
-      side.pipe(t*4.53,1.626,.134,.04,2.526,cream)
-      for(const offset of [-.469,.469]){
-        wheel(side,t*3.11+offset,.394,-.072,.394,rubber)
-        wheel(side,t*3.11+offset,.394,-.06,.271,iron)
-      }
-    }
-    const front=kit.frame(x,z+s*d*.5,0,s)
-    front.box(0,.568,.006,2.41,.18,.161,dark)
-    front.box(0,.825,-.035,2.614,.096,.164,ochre)
-    front.box(0,1.434,-.074,2.617,.081,.179,ochre)
-    front.box(0,2.084,-.244,2.548,1.2,.176,ochre)
-    for(let j=-1;j<=1;j++){
-      front.face(j*.82,2.063,-.135,.725,1.016,0xbbc8c7,'glass',uv.room5)
-      front.box(j*.82,2.34,-.105,.711,.045,.071,wine)
-    }
-    front.box(0,2.735,-.066,1.838,.406,.13,rubber)
-    front.face(0,2.735,.007,1.802,.361,milk,california?'district':'neon',california?uv.downtown14:uv.shop14)
-    wheel(front,0,1.123,.006,.227,brass)
-    wheel(front,0,1.123,.015,.174,0xffd498,'light')
-    for(const t of sides) {
-      front.pipe(t*1.28,2.09,-.025,.047,1.54,cream)
-      front.face(t*.935,1.165,-.042,.186,.116,red,'light')
-    }
-  }
-}
-
 function crates(kit,b,uv,low) {
   const {x,y,z,w,h,d,tone}=b
   const world=kit.frame()
@@ -158,5 +97,3 @@ export function street(kit,uv,low) {
   for(const b of extensions.bay)elevated(f,b)
   rails(f)
 }
-
-export { wheel }

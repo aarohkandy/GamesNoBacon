@@ -1,3 +1,4 @@
+import { transitPaint } from './bay-transit-paint.js'
 import { albedo, weathering } from './bay-weathering.js'
 import { printShop } from './bay-lettering.js'
 import * as T from 'three'
@@ -171,5 +172,6 @@ export function bayMaterials(low) {
     leaf:material(.82,0,{side:T.DoubleSide})
   }
   weathering(materials,low)
+  transitPaint(materials,uv,low)
   return { materials,uv }
 }

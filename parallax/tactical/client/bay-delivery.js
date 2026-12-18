@@ -43,12 +43,12 @@ function cab(f,uv,paint) {
   // Swept windscreen with compression seal and raised quarter lights.
   for(const {w,z,top,surface,tint} of [
     {w:.934,z:2.02,top:1.45,surface:'steel',tint:dark},
-    {w:.863,z:2.051,top:1.513,surface:'glass',tint:0x94b2bd}
+    {w:.863,z:2.051,top:1.513,surface:'cab',tint:0xb7c4c9}
   ]){
     const y=surface==='steel'?1.18:1.24
     const v=surface==='steel'?2.104:2.037
     f.quad(surface,tint,p(-w,y,z),p(w,y,z),p(w-.066,v,top),
-      p(-w+.066,v,top),surface==='glass'?uv.room7.map((a,i)=>i%2?a:-a):null)
+      p(-w+.066,v,top),surface==='cab'?uv.vehicle9:null)
   }
   for(const s of [-1,1]) {
     f.box(.903*s,1.57,1.416,.058,1.03,.112,paint)
@@ -96,7 +96,7 @@ function sidePanel(f,s,uv,paint,tone,low) {
   const glass=[p(-.523*s,1.226,.023),p(-1.927*s,1.226,.023),
     p(-1.382*s,2.035,.023),p(-.523*s,2.035,.023)]
   if(s>0)glass.reverse()
-  f.quad('glass',tint,...glass,uv.room7)
+  f.quad('cab',tint,...glass,s>0?uv.vehicle8:uv.vehicle10)
   f.beam(-s*1.97,1.211,-s*1.42,2.064,.036,.092,.049,paint)
   f.beam(-s*1.77,1.22,-s*1.272,2.055,.044,.037,.036,dark,'trim')
   f.box(-s*.489,1.64,.055,.061,.844,.039,trim)
