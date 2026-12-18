@@ -26,6 +26,8 @@ export type ProjectedHand = {
   curls?: FingerCurls
   /** Finger angles in the palm plane, positive towards the thumb. */
   spread?: [number, number, number, number, number]
+  /** Wrist relative to its own shoulder, in shoulder widths. Local avatar only. */
+  reach?: { lateral: number; lift: number; forward?: number }
   /** Offset of the elbow from its shoulder. Both axes are bounded to ±1. */
   elbow?: { lateral: number; lift: number }
 }

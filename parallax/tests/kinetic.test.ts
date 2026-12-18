@@ -318,3 +318,20 @@ describe.each([
     expect(s.hold({zoom:.87}, .5).command.forward).toBeLessThan(0)
   })
 })
+
+describe('local body projection',()=>{
+  it('scales reaches to each shoulder while keeping camera geometry out of gameplay commands',()=>{
+    for(const [lefty,span] of [[false,.17],[true,.34]] as const){
+      const capture = replay({lefty, span, shoulders:.39})
+      const {state,command} = capture.frame({wrist:[.48,-.38],hand:'open'})
+      const hands = capture.control.hands(state)
+      const reach = hands[lefty?'left':'right']?.reach
+      expect(reach?.lateral).toBeCloseTo(.64*.48+(lefty?.02:-.02))
+      expect(reach?.lift).toBeCloseTo((.23+.38*.8)*.46)
+      expect(command).not.toHaveProperty('reach')
+      expect(command).not.toHaveProperty('motion')
+      const lost=capture.frame({offscreen:true})
+      expect(capture.control.hands(lost.state)).toMatchObject({left:null,right:null})
+    }
+  })
+})

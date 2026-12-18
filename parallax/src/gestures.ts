@@ -143,6 +143,12 @@ function wrist(player: Player, index: number): ProjectedHand | null {
   if (!visible(point, 0.36)) return null
   const hand: ProjectedHand = { ...mirrored(point), pinch: false }
   const elbow = player.points[index - 2], shoulder = player.points[index - 4]
+  const depth = shoulder.z !== undefined && point.z !== undefined ? (shoulder.z - point.z) / player.w : NaN
+  hand.reach = {
+    lateral: clamp((shoulder.x - point.x) / player.w, -1.4, 1.4),
+    lift: clamp((shoulder.y - point.y) * .46 / player.h, -1.4, 1.4),
+    forward: Number.isFinite(depth) ? clamp(depth, -.2, 1.4) : undefined,
+  }
   const other = player.points[index === 15 ? 14 : 13]
   if (visible(elbow, .62)) {
     // Shoulder-relative elbow excursion is only used in the local sleeve
