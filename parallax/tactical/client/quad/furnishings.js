@@ -1,9 +1,10 @@
+import { kiosk } from './market.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
 import { extensions } from '../../shared/extensions.js'
 
 const light=0xffedd7, stone=0xdacbbb, shade=0x897565
-const iron=0x272931, bronze=0xbe9253, wood=0xc08256,leaf=0x586429, gold=0xe8b760
+const iron=0x272931, bronze=0xbe9253, wood=0xc08256,leaf=0x586429
 
 function bench(f) {
   for(let i=-2;i<=2;i++){
@@ -36,33 +37,6 @@ function lamp(f,side) {
   f.box(side*.47,1.793,0,.94,.034,.049,bronze,'metal')
 }
 
-function kiosk(f,w,d,h,tone){
-  const fabric=[0x66304c,0x2b514b,0x533763][tone]
-  const edge=w/2-.071,back=-d/2+.085
-  f.box(0,.46,0,w,.92,d,wood,'wood')
-  f.box(0,.96,0,w+.06,.1,d+.1,stone,'concrete')
-  for(const s of [-1,1]){
-    for(const z of [back,-back])f.pipe(s*edge,1.3,z,.052,2.6,iron,'trim')
-    f.box(s*edge,1.39,0,.081,.747,d,stone,'wood')
-    f.box(s*.78,2.06,back+.178,1.28,.762,.073,0x272431,'trim')
-    for(let j=0;j<6;j++)f.face(s*.78,2.33-j*.102,back+.219,1.02-(j%3)*.126,.018,light,'trim')
-  }
-  f.box(0,1.54,back,w,1.56,.11,0x795039,'wood')
-  for(const s of [-1,1]){
-    const e=d*.5+.23
-    f.quad('awning',fabric,f.p(-w*.55*s,2.39,e*s),f.p(w*.55*s,2.39,e*s),f.p(w*.55*s,h,0),f.p(-w*.55*s,h,0))
-    f.box(0,2.311,e*s,w*1.1,.173,.041,fabric,'trim')
-    f.box(0,2.244,e*s,w*1.1,.023,.053,gold,'trim')
-  }
-  for(let i=0;i<7;i++){
-    const u=w*(i-3)/9
-    const t=i%3
-    f.pipe(u,1.207,d*.37,.103,.398,[0xe7c899,0x5d3620,0x8c979f][t],'metal',9)
-    f.pipe(u,1.416,d*.37,.119,.052,iron,'metal')
-    f.pipe(u,2.169,d*.45,.049,.086,light,'glow')
-  }
-}
-
 function plinth(f,b){
   const {w,d,h}=b
   const top=b.tone?h*.39:h
@@ -86,7 +60,7 @@ function plinth(f,b){
   }
 }
 
-export function ornaments(kit,b){
+export function ornaments(kit,b,vapour){
   const f=kit.frame(b.x,b.z)
   if(b.kind==='lamp')lamp(f,Math.sign(b.x))
   if(b.kind==='bench')bench(kit.frame(b.x,b.z,-Math.sign(b.x),0))
@@ -99,8 +73,8 @@ export function ornaments(kit,b){
     for(let i=-56;i<=56;i+=4)edge.pipe(i,.57,0,.092,1.13,iron,'trim',6)
   }
   if(b.kind==='stall'){
-    if(b.d>b.w)kiosk(kit.frame(b.x,b.z,-Math.sign(b.x),0),b.d,b.w,b.h,b.tone)
-    else kiosk(f,b.w,b.d,b.h,b.tone)
+    if(b.d>b.w)kiosk(kit.frame(b.x,b.z,-Math.sign(b.x),0),b.d,b.w,b.h,b.tone,vapour)
+    else kiosk(f,b.w,b.d,b.h,b.tone,vapour)
   }
   if(b.kind==='basin'){
     for(const [y,w,h,color] of [[.122,11,.244,shade],[.376,10.59,.53,stone],[.65,10.97,.192,light]]){

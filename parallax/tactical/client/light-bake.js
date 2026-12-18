@@ -209,12 +209,26 @@ export function bakeLightField(mapId) {
     const scale = mapId === 'quad' ? 114 : 106
     const base = mapId === 'quad' ? [...quad.filter(b=>b.kind!=='library'), ...reading] : bay
     const ratio = span/scale
-    const scene = [...base, ...extensions[mapId]].map(b=>({
-      ...b, x:b.x*ratio, z:b.z*ratio, w:b.w*ratio, d:b.d*ratio
-    }))
     const fixtures=base.filter(b=>b.kind==='arch').map(b=>[
       [b.x*ratio,4.2,b.z*ratio],[b.x*ratio,0,b.z*ratio],2.2,0xffb664,.095
     ])
+    // The collision hull of a market stall is solid. Split its light
+    // volume into the counter, rear rack and canopy, leaving air between.
+    const open=base.flatMap(b=>{
+      if(mapId!=='quad'||b.kind!=='stall')return [b]
+      const side=b.d>b.w, nx=side?-Math.sign(b.x):0, nz=side?0:1
+      const depth=Math.min(b.w,b.d), width=Math.max(b.w,b.d)
+      const point=(u,y,v)=>[(b.x+nx*v+nz*u)*ratio,y,(b.z+nz*v-nx*u)*ratio]
+      for(const j of [-1,0,1]){
+        const x=width*.317*j
+        fixtures.push([point(x,2.06,depth*.222),point(x,.97,.16),.77,0xffd595,.57])
+      }
+      return [{...b,h:1},{...b,y:2.4,h:.21},
+        {...b,x:b.x-nx*(depth/2-.08),z:b.z-nz*(depth/2-.08),w:side?.11:b.w,d:side?b.d:.11}]
+    })
+    const scene = [...open, ...extensions[mapId]].map(b=>({
+      ...b, x:b.x*ratio, z:b.z*ratio, w:b.w*ratio, d:b.d*ratio
+    }))
     if (mapId==='quad') {
       // Library pendant pools and pale fill under the clerestory.
       for(const x of [-14,-7,0,7,14]) {

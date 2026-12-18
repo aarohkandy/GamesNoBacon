@@ -1,3 +1,4 @@
+import { enamel, steam } from './market.js'
 import { needleAtlas } from './evergreen.js'
 import { boxes as active } from '../../shared/arena.js'
 import { quadExplore } from '../../shared/quad-explore.js'
@@ -17,7 +18,7 @@ export { campusSky } from './air.js'
 function surfaces(low){
   const std=opt=>new T.MeshStandardMaterial({vertexColors:true,...opt})
   return {
-    banner:banners(),
+    banner:banners(), signs:enamel(low),
     pine:needleAtlas(low),
     pasture:std({roughness:.96}),
     oak:std({...scan('wood_planks',.93,low,.51),emissive:0x3b2315}),
@@ -41,10 +42,11 @@ export function campus(group,quality){
   cherries(group,low)
   const kit=streetscape(low)
   fallen(group,low)
+  const vapour=[]
   for(const b of boxes){
     if(b.kind==='library')library(kit,b,low)
     else if(['hall','bridge','turret'].includes(b.kind))college(kit,b,low)
-    else if(b.kind!=='rail'||b.z>-56)ornaments(kit,b)
+    else if(b.kind!=='rail'||b.z>-56)ornaments(kit,b,vapour)
   }
   terrace(kit)
   const paints=surfaces(low)
@@ -58,9 +60,11 @@ export function campus(group,quality){
   const closed=kit.finish('UW / festival boundary',paints)
   group.add(hall,closed)
   const spring=springAir(group,low)
+  const rising=steam(group,vapour)
   return (time,camera,reduced)=>{
     closed.visible=active!==quadExplore.boxes
     hall.visible=!closed.visible && Math.abs(camera.position.x)<26 && Math.abs(camera.position.z+15)<29
+    rising(time,camera,reduced)
     spring(time,camera,reduced)
   }
 }
