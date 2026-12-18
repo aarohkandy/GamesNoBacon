@@ -245,6 +245,8 @@ test('real local inference locks one player and revokes every command on ambigui
     await expect(page.locator('#level')).toHaveValue('1');
     await page.locator('#play-camera').click();
     await expect.poll(() => state(page), { timeout: 35_000 }).toMatchObject({ camera: 'active' });
+    const motion = page.locator('#px-motion');
+    await expect(motion, 'a fresh profile starts with hands-free travel').toHaveAttribute('data-torso', 'true');
     expect(await videoTime(page)).toBeLessThan(12);
     expect(await page.locator('#px-lens video').evaluate(video => [video.videoWidth, video.videoHeight]))
       .toEqual([960, 720]);
@@ -262,12 +264,10 @@ test('real local inference locks one player and revokes every command on ambigui
     await expect.poll(async () => (await game(page)).fps, { timeout: 10_000 }).toBeGreaterThanOrEqual(15);
     const lockedFps = (await game(page)).fps;
 
-    // Let torso mode settle against the same neutral person before the same
-    // image grows toward the lens. This must create real inferred movement.
-    await waitForVideoTime(page, 18);
-    await page.keyboard.press('KeyT');
-    await expect(page.locator('#px-motion')).toHaveAttribute('data-torso', 'true');
+    // No movement keys or mode switches before the recorded approach.
+    // The default must produce forward travel in a live round.
     await waitForVideoTime(page, scenes.ability[0] - 0.5);
+    await expect(motion).toHaveAttribute('data-torso', 'true');
     await expect.poll(() => game(page)).toMatchObject({ screen: 'play', alive: true });
     const beforeAbility = await game(page);
     stage = 'torso';
@@ -318,15 +318,17 @@ test('real local inference locks one player and revokes every command on ambigui
       calibrated: false, primaryIsCenter: false, tracking: 'lost',
       cameraMotionActive: false, cameraActionActive: false
     });
-    if (await page.locator('#px-motion').getAttribute('data-torso') === 'true') {
-      await page.keyboard.press('KeyT');
-    }
-    await expect(page.locator('#px-motion')).toHaveAttribute('data-torso', 'false');
+    // Losing or recalibrating a subject must preserve the travel mode.
+    // Switch once, then require wrist-only forward travel and a full stop.
+    await expect(motion).toHaveAttribute('data-torso', 'true');
+    await page.keyboard.press('KeyT');
+    await expect(motion).toHaveAttribute('data-torso', 'false');
     await page.keyboard.press('KeyL');
     expect(await waitForLock(page)).toMatchObject({
       calibrated: true, subjects: 1, primaryIsCenter: true, tracking: 'tracking'
     });
     await waitForVideoTime(page, scenes.handGesture[0] - 0.5);
+    await expect(motion, 'wrist travel survives recalibration').toHaveAttribute('data-torso', 'false');
     await page.locator('#resume').click();
     await expect.poll(() => game(page)).toMatchObject({ screen: 'play', phase: 'live', alive: true });
     const beforeHandGesture = await game(page);
@@ -382,6 +384,7 @@ test('real local inference locks one player and revokes every command on ambigui
     expect.soft(single.filter(sample => sample.detected === 1).length, 'first subject visible').toBeGreaterThanOrEqual(8);
     expect.soft(single.some(sample => sample.tracking === 'tracking' && sample.primaryIsCenter)).toBe(true);
     expect.soft(abilityTorso.length).toBeGreaterThanOrEqual(3);
+    expect.soft(abilityTorso.length, 'hands-free throughout approach').toBe(ability.length);
     expect.soft(abilityLocked.length).toBeGreaterThanOrEqual(8);
     expect.soft(abilityMotion.length, 'torso motion').toBeGreaterThanOrEqual(3);
     expect.soft(ability.filter(sample => sample.screen === 'play' && sample.alive && sample.phase === 'live').length)
@@ -406,6 +409,7 @@ test('real local inference locks one player and revokes every command on ambigui
     expect.soft(p90Gap).toBeLessThanOrEqual(500);
     expect.soft(handGesture.filter(sample => sample.tracking === 'tracking' && !sample.torso).length)
       .toBeGreaterThanOrEqual(8);
+    expect.soft([...handGesture, ...handRelease].every(sample => !sample.torso), 'wrist mode through release').toBe(true);
     expect.soft(handGesture.filter(sample => sample.screen === 'play' && sample.alive).length)
       .toBeGreaterThanOrEqual(8);
     expect.soft(handGesture.filter(sample => sample.motion).length, 'hand motion').toBeGreaterThanOrEqual(3);

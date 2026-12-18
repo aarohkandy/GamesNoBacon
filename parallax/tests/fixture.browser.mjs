@@ -1,6 +1,6 @@
 // End-to-end camera QA against the production game and its packaged MediaPipe worker.
 // Public MediaPipe sample images are downloaded into .cache and are never committed.
-// Run with the game serving at http://localhost:4783.
+// Run with the game serving at http://localhost:4783 or set TACTICAL_URL to a loopback host.
 // Free roam: node tests/fixture.browser.mjs
 // Tactical: TACTICAL=1 node tests/fixture.browser.mjs
 // Add CAMERA_TIMING=1 for per-result frame age, cadence and subject counts.
@@ -14,7 +14,10 @@ import { chromium } from 'playwright'
 const root = resolve(import.meta.dirname, '..')
 const fixtureDir = resolve(root, '.cache/fixtures')
 const videoPath = resolve(fixtureDir, 'camera-sequence.y4m')
-const origin = 'http://localhost:4783'
+const host = new URL(process.env.TACTICAL_URL || 'http://localhost:4783/')
+assert.ok(host.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(host.hostname),
+  'The fake-camera test requires a local HTTP game server')
+const origin = host.origin
 const tactical = process.env.TACTICAL === '1'
 const mode = tactical ? 'Tactical' : 'Free roam'
 
@@ -172,7 +175,8 @@ try {
   await page.waitForFunction(() => window.__PARALLAX_TEST__.snapshot().camera === 'active', null, { timeout: 30_000 })
   assert.ok(await time() < 12, 'Model startup consumed the complete blank lead-in')
   await page.waitForTimeout(350)
-  assert.deepEqual(await state(), {
+  // Tactical snapshots also include hand, stride and eye diagnostics.
+  assert.partialDeepStrictEqual(await state(), {
     camera: 'active', calibrated: false, subjects: 0, primaryIsCenter: false,
     tracking: 'idle', cameraMotionActive: false, cameraActionActive: false,
     fallbackPlayable: true,
@@ -201,6 +205,7 @@ try {
     const match = await page.evaluate(() => window.__PARALLAX_TEST__.game())
     assert.equal(match.roster, 10)
     assert.equal(match.mode, 'solo')
+    assert.equal(await page.locator('#px-motion').getAttribute('data-torso'), 'true')
     await page.keyboard.press('KeyV')
     assert.equal(await page.locator('#px-motion').getAttribute('data-mirror'), 'false')
     await page.keyboard.press('KeyV')
