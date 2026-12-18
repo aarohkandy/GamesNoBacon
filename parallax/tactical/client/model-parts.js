@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { relief } from './surface-relief.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Lay out the parts in millimetres on the alpha channel. Neutral grey keeps
@@ -92,10 +93,27 @@ function swatch(woven) {
       const warp = (((x >> 2) - (y >> 3)) & 3) < 3
       const strand = warp ? x & 3 : (y >> 1) & 3
       const nap = [155, 202, 239, 211][strand] + 8 * Math.cos(16 * u - 8 * v)
-      pixels[offset] = nap + random() * 8
-      pixels[offset+1] = 217 + random() * 26
-      pixels[offset+2] = brush + 8 * Math.cos(7 * u + 37 * v) + random() * 3
+      const pick = Math.min(x % 16, y % 16)
+      const warpCord = pick === 0 ? -54 : pick === 1 ? 23 : 0
+      const pressure = 12 * Math.sin(4 * u + 3 * v) * Math.cos(3 * u - v)
+      pixels[offset] = Math.min(255, nap + random() * 13 + warpCord + pressure)
+      pixels[offset+1] = Math.min(255, 208 + random() * 40 + pressure)
+      pixels[offset+2] = Math.min(255, brush + 9 * Math.cos(7 * u + 37 * v) + random() * 4)
       pixels[offset+3] = 128
+    }
+  }
+  // Fine tooling scars and paint chips. The blue channel carries their
+  // depth, allowing the finish to expose bare edges only in contact areas.
+  for (let i = 0; i < 178; i++) {
+    const x = random()*size, y = random()*size
+    const len = 1 + Math.floor(23*random()**3)
+    const a = random()*1.7-.44
+    const depth = 37 + 71*random()
+    for (let j = 0; j < len; j++) {
+      const u = Math.floor(x+Math.cos(a)*j) % size
+      const v = Math.floor(y+Math.sin(a)*j+size) % size
+      const k = 4*(v*size+u)+2
+      pixels[k] = Math.max(0,pixels[k]-depth*(.41+.59*random()))
     }
   }
   contactMap(pixels, size, woven)
@@ -124,18 +142,20 @@ function finishShader(shader) {
       vec4 grain = texture2D(map, vMapUv);
       float nap = mix(mix(grain.g, grain.b, vFinish.z), grain.r, step(.9, vFinish.x));
       float contact = (1. - abs(2. * vFinish.x - 1.)) * (grain.a * 2. - 1.);
-      float exposed = smoothstep(.02, .92, contact);
+      float scuff = (1. - smoothstep(.47, .75, grain.b)) * min(1., vFinish.w * 1.9);
+      float exposed = max(smoothstep(.02, .92, contact), scuff);
       float recess = max(-contact, 0.);
       float polish = vFinish.w * (1. - recess);
       diffuseColor.rgb *= nap * (1. - .81 * recess);
       diffuseColor.rgb += vec3(.060,.063,.065) * polish * polish;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74,.72,.66) * grain.b, exposed);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74,.72,.66) * max(.66,grain.b), exposed);
     `)
     .replace('#include <roughnessmap_fragment>', `
       float roughnessFactor = clamp(vFinish.y + .22 * (nap - .9)
         + .24 * recess - .105 * polish - .22 * exposed, .21, .94);
     `)
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.z, .68, exposed);')
+  relief(shader, 'nap * mix(.00042, .00108, step(.9, vFinish.x)) - .00032 * recess - .00012 * scuff')
 }
 
 function material(map, roughness, metalness) {

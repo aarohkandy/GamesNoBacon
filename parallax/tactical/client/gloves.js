@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { buildGlove } from '../../src/gloveModel.ts'
-import { dressSkin, loft, Parts, shadeGauges } from './model-parts.js'
+import { dressSkin, Parts, shadeGauges } from './model-parts.js'
+import { buildGuard, compressionSleeve, guardFinish } from './sleeve.js'
 import { tailorFingers } from './glove-wear.js'
 
 const ink = 0x0b141c, seal = 0x172330, steel = 0x647985, titanium = 0xb0bec0
@@ -44,46 +45,11 @@ function bracer(left) {
       p.box(steel, .046, .0026, .0022, 0, y, .0498, .0006)
     }
   }
+  const first = p.batches.get('shell').v.length / 3
+  buildGuard(p, left)
   const obj = p.build('Locking cuff')
   obj.scale.setScalar(1000)
-  return obj
-}
-
-// Folded compression fabric beyond the bracer. The inlay and its seams are
-// batched with these folds and deform with the sleeve, not the rigid cuff.
-function sleeveInlay() {
-  const p = new Parts()
-  const sections = [
-    [.178, .064], [.189, .068], [.201, .071], [.213, .067], [.224, .069],
-    [.246, .073], [.261, .068], [.273, .07], [.301, .074], [.315, .069],
-    [.332, .075], [.365, .077], [.398, .076],
-  ]
-  const rings = sections.map(([t, r], j) => Array.from({ length: 24 }, (_, i) => {
-    const a = Math.PI * i / 12
-    const wrinkle = .0018 * Math.sin(3 * a + j * 1.4) + .0012 * Math.cos(a * 7 - j * .52)
-    return [(r + wrinkle) * Math.cos(a), (r + wrinkle) * Math.sin(a) * .96, t + .006 * Math.cos(a * 2 - .45 * j)]
-  }))
-  p.add(loft(rings, true), 0x223347, 0, 0, 0, [Math.PI / 2, 0, 0], 'soft')
-  for (const sign of [-1, 1]) {
-    const x = sign * .024
-    p.bridge(ink, [x, -.052, .059], [x * 1.38, -.119, .0667], .0044, .003, 0, 'soft')
-    for (const y of [.057, .121]) {
-      const z = .058 + .115 * (y - .043)
-      p.box(ink, .01, .008, .002, x, -y, z, .0008, [-.115, 0, 0], 'soft')
-      p.box(steel, .004, .0032, .0023, x, -y, z + .0007, 0, [-.115, 0, .25], 'soft')
-    }
-    for (let i = 0; i < 9; i++) {
-      const d = .064 + i * .006
-      p.box(titanium, .0014, .0027, .0016, sign * (.0273 + .00076 * i), -d,
-        .0592 + (d - .064) * .108, 0, [-.11, 0, sign * .12], 'soft')
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    p.box(ink, .025 - i * .004, .0024, .0022, 0, -.12 - i * .004, .0674 + .00038 * i, 0, [-.115, 0, 0], 'soft')
-  }
-  const obj = p.build('Compression weave')
-  obj.scale.setScalar(1000)
-  return obj
+  return { cuff: obj, coat: guardFinish(obj, first) }
 }
 
 function seamGuards() {
@@ -110,6 +76,10 @@ function seamGuards() {
 function teamFinish(mesh, left) {
   const emissive = mesh.material.isMeshBasicMaterial
   const painted = mesh.geometry.attributes.color.count
+  // The tactical shell replaces the harbour sleeve on bone 1. Every
+  // triangle has a single rigid bone, including the three wrist seals.
+  const g = mesh.geometry
+  g.setIndex(new THREE.BufferAttribute(g.index.array.filter(i => g.attributes.skinIndex.getX(i) !== 1), 1))
   if (!emissive) tailorFingers(mesh, left)
   const color = mesh.geometry.getAttribute('color')
   const pixels = color.array.slice(0, painted * 3)
@@ -232,8 +202,10 @@ export function createGauntlet(left) {
   metric.scale.setScalar(.001)
   frame.add(metric)
   metric.add(glove.root)
-  glove.cuff.add(bracer(left))
-  glove.sleeve.add(sleeveInlay())
+  const { cuff, coat } = bracer(left)
+  const cloth = compressionSleeve()
+  glove.cuff.add(cuff)
+  glove.sleeve.add(cloth)
   glove.hand.add(seamGuards())
   const axis = new THREE.Vector3()
   const adjustment = new THREE.Vector3()
@@ -248,6 +220,7 @@ export function createGauntlet(left) {
     if (team !== s.team) {
       team = s.team
       finish.forEach(apply => apply(team))
+      coat(kit[team].paint)
     }
     const tracked = s.hand
     const settled = s.snap || step === 0
@@ -321,7 +294,7 @@ export function createGauntlet(left) {
     axis.set(sign * frame.position.x - .348 * camera.aspect / 1.78, frame.position.y + .397, .222 - depth)
     const length = axis.length()
     glove.cuff.quaternion.setFromUnitVectors(up, axis.normalize())
-    glove.sleeve.scale.y = Math.max(.72, (length - .024) / .37)
+    cloth.scale.y = 1000 * Math.max(.74, (length - .185) / .232)
     const exposure = s.lightAt?.(frame.position) ?? s.exposure
     glove.lights.color.setScalar(.12 + .27 * exposure + s.flash * .52)
     return exposure
