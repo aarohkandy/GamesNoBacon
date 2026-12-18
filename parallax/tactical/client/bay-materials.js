@@ -21,7 +21,7 @@ const storefronts=[
   ['POWELL  &  HYDE','FISHERMAN’S  WHARF','#181a19','#fff5d0'],
   ['SAN FRANCISCO','M U N I C I P A L    R A I L W A Y','#85351d','#f7e2ab']
 ]
-const letters=['POWELL','FERRY','BAKERY','HOTEL','COFFEE','CANNERY','MARINA','MARKET']
+const letters=['POWELL','FERRY','BAKERY','HOTEL','COFFEE','VINYL','MARINA','MARKET']
 const paper='#ffeccc'
 export function bayAtlas(low) {
   const rand=seeded(834)

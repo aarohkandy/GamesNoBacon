@@ -1,3 +1,4 @@
+import { shopFitout, bladeFor, flowerBox } from './bay-shops.js'
 import { ferryTerminal } from './bay-ferry-terminal.js'
 import { boxes } from '../shared/bay.js'
 
@@ -47,6 +48,7 @@ function upperWindows(f,u,y,width,uv,i,low,projected) {
   f.face(u,y+.22,deep+.081,width,.057,chalk,'trim')
   f.face(u,y,deep+.078,.05,h,chalk,'trim')
   if(!low){
+    if(i%6===2)flowerBox(f,u,y-1.01,deep+.197,width,i)
     f.box(u,y+1.08,deep+.023,width+.25,.122,.2,chalk,'trim')
     f.face(u,y+1.18,deep+.051,width+.38,.052,ash,'trim')
     if(i%4===0)for(let k=0;k<5;k++){
@@ -108,6 +110,7 @@ function shopFace(f,w,inside,i,uv,low,tone) {
     f.box(s*(w*.5-.12),1.59,.123,.28,3.18,.225,chalk,'shell')
     f.box(s*(w*.5-.12),.268,.129,.32,.512,.27,ash)
   }
+  shopFitout(f,w,i,uv,low,tone,count,pitch,inside)
   f.box(0,3.26,.13,w+.08,.866,.33,chalk,'shell')
   f.face(0,3.26,.301,w-.12,.72,tint)
   if(inside)f.face(0,3.26,.309,Math.min(w-.34,4.15),.715,0xffffff,'paint',uv['shop'+tone])
@@ -143,11 +146,12 @@ function victorian(kit,b,i,uv,low) {
   world.box(x,h-.12,z,w+.48,.27,d+.48,chalk,'shell')
   world.box(x,h-.32,z,w+.28,.093,d+.28,eaves[tone],'trim')
   world.box(x,h+.04,z,w-.14,.071,d-.14,0x4a4946,'steel')
+  const tenant=x===12&&z<2?6:tone
   const levels=Math.max(1,Math.round((h-3.8)/3.25))
   faces(kit,b,(f,width,nx,nz,dx,dz)=>{
     const street=Math.abs(dx)<8||Math.abs(dz-35)<3||nx===0
     const courtyard=!street&&(i+tone)%3===2
-    if(street||nx<0)shopFace(f,width,street,i,uv,low,tone)
+    if(street||nx<0)shopFace(f,width,street,i,uv,low,tenant)
     else {
       shutter(f,-width*.18,Math.min(width*.38,3.4),2.58,eaves[tone],low)
       f.face(width*.226,1.47,.066,.72,1.16,0xf6e5c2,'paint',uv['post'+i%2])
@@ -164,7 +168,7 @@ function victorian(kit,b,i,uv,low) {
       }
     }
     if(courtyard||(!low&&street&&i%5===0))escape(f,.25,Math.min(3.6,width-.5),h,levels,low)
-    if(street&&(i%2===1||Math.abs(dx)<8))blade(f,width*.45,5.84,i%8,uv)
+    if(street&&(i%2===1||Math.abs(dx)<8))blade(f,width*.436*(nx>0?-1:1),5.84,bladeFor[tenant],uv)
     f.pipe(-width*.5+.125,h*.5,.131,.063,h,ash)
     if(!low)for(let n=-width*.5+.15;n<width*.5;n+=.36)f.box(n,h-.43,.113,.083,.185,.173,chalk,'trim')
   })

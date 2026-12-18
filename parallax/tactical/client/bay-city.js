@@ -1,5 +1,6 @@
 import { streetscape } from './metro-kit.js'
 import { bayMaterials } from './bay-materials.js'
+import { cables } from './bay-lines.js'
 import { buildings } from './bay-buildings.js'
 import { street } from './bay-street.js'
 
@@ -11,6 +12,7 @@ export function bayCity(scene,quality){
   const {uv,materials}=bayMaterials(low)
   buildings(kit,uv,low)
   street(kit,uv,low)
+  cables(kit,uv,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
     if(['brick','wood','leaf'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true

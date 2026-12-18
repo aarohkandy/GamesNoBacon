@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activateMap, boxes, callouts, nav, sites, spawns } from '../shared/arena.js'
+import { extensions } from '../shared/extensions.js'
 import { clearPath, movePlayer, visible } from '../shared/physics.js'
 import { botInput, botRoute } from '../shared/bots.js'
 import { createGame, step, RULES } from '../shared/game.js'
@@ -76,8 +77,17 @@ for(const bridge of bridges) {
 test('Replacements from stairs and low props can immediately retake either site', () => {
   activateMap(map)
   const origins = boxes.filter(b=>b.h<=1.02&&!b.y).map(({x,z,h})=>({x,z,y:h}))
-  for(const {x,south,north,y} of bridges) origins.push(
-    {x,z:south-4,y:x<0?1.52:1.71}, {x,z:north+4,y:x<0?1.52:1.71}, {x,z:-5,y})
+  for (const b of extensions.bay) {
+    if (!['deck','guard','stair','back'].includes(b.role)) continue
+    // A player's radius can straddle more than one tread. Settle onto the
+    // supported height before handing the position to the replacement.
+    const {players:[p]} = createGame({map})
+    Object.assign(p,{ x:b.x, z:b.z, y:b.y+b.h+.46, grounded:false })
+    for (let i=0;i<24 && !p.grounded;i++) movePlayer(p,{yaw:0,pitch:0},dt)
+    assert.ok(p.grounded && p.y>=b.y+b.h)
+    origins.push({x:p.x,y:p.y,z:p.z})
+  }
+  origins.push({x:-35.53,y:3.42,z:-11.32}, {x:-36.37,y:3.42,z:-8.74})
   for(const origin of origins) for(const site of sites) {
     const g=createGame({map,seed:5,level:5})
     const guard = g.players[5]
