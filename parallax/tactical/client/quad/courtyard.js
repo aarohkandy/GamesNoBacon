@@ -1,3 +1,4 @@
+import { petals,mist } from './spring.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
 import { boxes } from '../../shared/quad.js'
@@ -8,11 +9,12 @@ export function fallen(group,low){
   const pos=[],col=[],idx=[]
   function fleck(x,y,z,angle,width,length,color){
     const a=Math.cos(angle),b=Math.sin(angle),n=pos.length/3
-    for(const [u,v] of [[-width,0],[0,length],[width,0],[0,-length]]){
+    for(const [u,v] of [[-width,0],[-.62*width,.88*length],[.42*width,length],
+      [width,.22*length],[.84*width,-.64*length],[0,-length]]){
       pos.push(x+u*a+v*b,y+rand()*.004,z+u*b-v*a)
       col.push(color.r,color.g,color.b)
     }
-    idx.push(n,n+1,n+2,n,n+2,n+3)
+    idx.push(n,n+1,n+2,n,n+2,n+3,n,n+3,n+4,n,n+4,n+5)
   }
   const pink=new T.Color()
   for(const b of boxes.filter(b=>b.kind==='cherry')){
@@ -36,35 +38,18 @@ export function fallen(group,low){
 }
 
 export function springAir(group,low){
-  const rand=seeded(72420)
-  const count=low?310:1210
-  const points=new T.BufferGeometry()
-  const pos=new Float32Array(count*3),seed=new Float32Array(count*3)
-  for(let i=0;i<count;i++){
-    seed[3*i]=rand()*38-19
-    seed[3*i+1]=rand()*7.1
-    seed[3*i+2]=2+rand()*43
-  }
-  points.setAttribute('position',new T.BufferAttribute(pos,3))
-  const gust=new T.Points(points,new T.PointsMaterial({color:0xffc5d0,size:.038,opacity:.83,transparent:true,depthWrite:false}))
-  gust.frustumCulled=false
-  group.add(gust)
+  const drift=petals(group,low)
   const water=new T.BufferGeometry()
   const drops=new Float32Array((low?1500:4210)*3)
   water.setAttribute('position',new T.BufferAttribute(drops,3))
-  const jets=new T.Points(water,new T.PointsMaterial({color:0xc7eefb,size:.115,transparent:true,opacity:.41,depthWrite:false}))
+  const jets=new T.Points(water,new T.PointsMaterial({map:mist(),color:0xdeefff,size:.133,transparent:true,opacity:.57,depthWrite:false}))
   jets.position.set(0,.772,-33)
   jets.frustumCulled=false
   group.add(jets)
   return (time,camera,reduced)=>{
-    for(let i=0;i<(reduced?count/3:count);i++){
-      const k=i*3,t=time*(.52+i%6*.044),phase=(seed[k+1]+t)%7.1
-      pos[k]=seed[k]+Math.sin(t*2.4+i)*.49+phase*.4
-      pos[k+1]=7.1-phase
-      pos[k+2]=seed[k+2]+Math.sin(t*.42+i)*2.7+Math.cos(t*3.8+i)*.32
-    }
-    points.setDrawRange(0,reduced?count/3|0:count)
-    points.attributes.position.needsUpdate=true
+    drift(time,camera,reduced)
+    jets.visible=Math.abs(camera.position.z+33)<100
+    if(!jets.visible)return
     const n=drops.length/3
     for(let i=0;i<n;i++){
       const a=i*2.399963

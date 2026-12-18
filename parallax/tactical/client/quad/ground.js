@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { scan } from '../bay-surfaces.js'
+import { meadow,shadeSoil } from './turf.js'
 import { water } from './water.js'
 
 export function material(asset,scale,low,options={},relief=.74) {
@@ -56,10 +58,20 @@ export function campusGround(scene,quality) {
       [x-.14,z,.14,h],[x+w,z,.14,h])
   }
   for (const z of [5,15,25,35,45])kerbs.push([-2.93,z,5.86,.14])
-  surfaces(new T.MeshStandardMaterial({color:0xc7ae90,roughness:.72}),kerbs,.029)
+  const bands=[]
+  for(const [x,z,w,d] of kerbs){
+    const n=Math.ceil(Math.max(w,d)/1.07)
+    for(let i=0;i<n;i++)bands.push(w>d?[x+i*w/n,z,w/n-.013,d]:[x,z+i*d/n,w,d/n-.013])
+  }
+  surfaces(new T.MeshStandardMaterial({...scan('concrete',.99,low,.73),color:0xe8dbca,roughness:.85}),bands,.029)
+  shadeSoil(group,low)
+  const turf=low?null:meadow(group,lawns)
   scene.add(group)
   const reflect=water(scene,group)
-  const update=(time,camera,renderer,currentQuality=quality)=>reflect(time,camera,renderer,currentQuality)
+  const update=(time,camera,renderer,currentQuality=quality)=>{
+    turf?.(camera,currentQuality)
+    reflect(time,camera,renderer,currentQuality)
+  }
   update.refreshOmissions=reflect.refreshOmissions
   update.dispose=()=>{
     group.removeFromParent()
