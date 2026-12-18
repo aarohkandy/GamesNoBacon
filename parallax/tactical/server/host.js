@@ -40,13 +40,13 @@ function cleanInput(msg, p) {
     pitch: Number.isFinite(msg.pitch) ? clamp(msg.pitch, -1.54, 1.54) : p.pitch,
     crouch: active && !!msg.crouch, walk: active && !!msg.walk,
     jump: active && !!msg.jump, interact: active && !!msg.interact,
-    fire: active && !!msg.fire, reload: active && !!msg.reload,
+    wave: active && msg.wave === true, fire: active && !!msg.fire, reload: active && !!msg.reload,
     aim: active && !!msg.aim, slot: active && (msg.slot === 1 || msg.slot === 2) ? msg.slot : 0,
     seq: clamp(msg.seq, 0, 2147483647)
   }
 }
 
-const taps = ['fire', 'jump', 'reload', 'slot']
+const taps = ['wave', 'fire', 'jump', 'reload', 'slot']
 
 // The client advances a snapshot's host timestamp by local elapsed time.
 // This deadline can shorten a camera lease in transit, never extend it.
@@ -129,6 +129,7 @@ function playerState(p, hidden = false) {
     gun: p.gun, primary: p.primary, ammo: p.ammo, reserve: p.reserve, reload: p.reload,
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, vx: p.vx, vy: p.vy, vz: p.vz,
     crouch: p.crouch, walk: p.walk, aim: p.aim, grounded: p.grounded,
+    ...(p.wave > 0 ? { wave:p.wave } : {}),
     interact: p.interact, action: p.action, lastShot: p.lastShot, lastSeq: p.lastSeq,
     killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, jumpHeld: p.jumpHeld
   }

@@ -206,8 +206,9 @@ function listener(state) {
 }
 
 function pulse(release = false) {
-  if (!game || expedition) return
+  if (!game || game.mode==='explore') return
   const sample = input.sample(true)
+  if(sample.wave && (game.phase!=='buy'||!player?.alive||release))delete sample.wave
   if (motion.enabled || release) {
     const validForMs = release ? 0 : Math.floor(motion.validForMs)
     // The snapshot is a conservative clock anchor. Outbound queueing cannot
@@ -271,6 +272,7 @@ function snapshot(state) {
     end('Your roster slot expired. Join the match again.')
     return
   }
+  if(player.wave>0 && !oldMe?.wave)ui.notify('You waved to your squad.')
   const reset = !previous || game.round !== previous.round || (!oldMe?.alive && player.alive)
   if (reset) {
     input.clear()
@@ -383,6 +385,7 @@ function publishDiagnostics(){
       ...renderer?.stats(),fps,cameraUnderLoad:motion.underLoad,renderedAt:lastRender,reload:player?.reload,arena:mapId,practiceTags:practice.hits,screen:practice.active?'practice':game?(ui.buyOpen?'buy':ui.blocked?'pause':'play'):'title',
       exploration:expedition?.snapshot(),reconnecting:connection.reconnecting,phase:game?.phase, score:game?.score, roster:game?.players.length,round:game?.round,mode:game?.mode,
       level:game?.level, x:player?.x, y:player?.y, z:player?.z, yaw:player?.yaw, pitch:player?.pitch,
+      wave:player?.wave,otherWaves:game?.players.filter(p=>p.id!==myId&&p.wave>0).length,
       alive:player?.alive,energy:player?.ammo, credits:player?.money,team:player?.team,
       item:player?.gun,armor:player?.armor, remaining:game?.remaining,link:game?.device?.site,power:game?.power,action:player?.action,
     })

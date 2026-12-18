@@ -58,7 +58,7 @@ function resetPlayer(p, fresh) {
     crouch: false, aim: false, hp: 100, alive: true, gun, inventory,
     ...inventory[gun], cooldown: 0, reload: 0, interact: 0, action: '',
     lastShot: -100, lastHurt: -100, bloom: 0, trigger: false, attackers: {},
-    eliminatedAt: -100, killBy: '', lastSeq: 0
+    wave: 0, waveReady: 0, waveHeld: false, replyAt: 0, eliminatedAt: -100, killBy: '', lastSeq: 0
   })
 }
 
@@ -324,7 +324,31 @@ function objective(g, p, input, dt) {
   }
 }
 
+// One short visual greeting during the buy phase. Never replicate the
+// tracking method or any body measurements. A nearby bot can wave back.
+function greet(g,p,input,dt) {
+  if (g.phase !== 'buy' || input.aim || input.fire || input.interact || p.reload) {
+    p.wave=p.replyAt=0
+    p.waveHeld=!!input.wave
+    return
+  }
+  p.wave=Math.max(0,p.wave-dt)
+  const raised=!p.bot && input.wave && !p.waveHeld && g.time>=p.waveReady
+  p.waveHeld=!!input.wave
+  if(raised || (p.bot && p.replyAt && g.time>=p.replyAt)){
+    p.wave=1.6
+    p.replyAt=0
+    p.waveReady=g.time+2.8
+    if(raised && g.mode==='solo'){
+      const neighbor=g.players.filter(q=>q.bot&&q.team===p.team&&q.alive&&g.time>=q.waveReady)
+        .sort((a,b)=>distance(a,p)-distance(b,p))[0]
+      if(neighbor)neighbor.replyAt=g.time+.52
+    }
+  }
+}
+
 function tickPlayer(g, p, input, dt) {
+  if (g.phase==='buy' || p.wave)greet(g,p,input,dt)
   if (!p.alive) return
   if (input.seq != null) p.lastSeq = input.seq
   p.aim = Boolean(input.aim)

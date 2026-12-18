@@ -96,7 +96,7 @@ const commands = {
     // can compare deadlines. Its separate 285 ms lifetime still caps a hold.
     validUntilMs:range(0,Number.MAX_SAFE_INTEGER),
     yaw:Number.isFinite, pitch:Number.isFinite, focus:boolean, crouch:boolean, walk:boolean,
-    jump:boolean, interact:boolean, fire:boolean, reload:boolean, aim:boolean,
+    wave:boolean, jump:boolean, interact:boolean, fire:boolean, reload:boolean, aim:boolean,
     slot:v=>typeof v==='number' && [0,1,2].includes(v)
   },
   buy:{id:v=>typeof v==='string' && ['armor','gust','vector','prism','pulse'].includes(v)},

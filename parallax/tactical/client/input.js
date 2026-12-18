@@ -2,11 +2,11 @@ const down = new Set()
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const heldControls = new Set(['KeyF', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyC',
   'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space'])
-const controls = new Set([...heldControls, 'KeyR', 'KeyB', 'Digit1', 'Digit2',
+const controls = new Set([...heldControls, 'KeyY', 'KeyR', 'KeyB', 'Digit1', 'Digit2',
   'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
 
 export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, motion, current }) {
-  let fire = false, aim = false, tap = false, jump = false, swap = 0, reload = false
+  let wave = false, fire = false, aim = false, tap = false, jump = false, swap = 0, reload = false
   let sensitivity = 1, yaw = 0, pitch = 0, swayX = 0, swayY = 0, seq = 0
   let requested = false, denied = false, dragX = 0, dragY = 0
   const key = k => Number(down.has(k))
@@ -20,7 +20,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
   ui.setDragMode?.(dragMode())
   function clear() {
     down.clear()
-    fire = aim = tap = jump = reload = false
+    wave = fire = aim = tap = jump = reload = false
     swap = 0
     ui.showScores(false)
   }
@@ -123,6 +123,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     down.add(e.code)
     if (e.code === 'Digit1') swap = 1
     if (e.code === 'Digit2') swap = 2
+    if (e.code === 'KeyY') wave = true
     if (e.code === 'KeyR') reload = true
     if (e.code === 'Space') jump = true
     if (e.code === 'KeyF') {
@@ -153,6 +154,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
       jump: jump || !!key('Space'), slot: swap, reload, fire: fire || tap || !!key('KeyF'), aim
     }
     if (send) {
+      if(wave){input.wave=true;wave=false}
       input.seq = ++seq
       tap = jump = reload = false
       swap = 0

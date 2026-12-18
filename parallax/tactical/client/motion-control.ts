@@ -1,3 +1,4 @@
+import { Greeting } from './greeting'
 import { Gestures } from '../../src/gestures'
 import { TorsoControls } from '../../src/torso'
 import type { Stride } from '../../src/stride'
@@ -5,7 +6,7 @@ import { ShoulderAim } from './shoulder-aim'
 import type { ProjectedHand, TrackingFrame, TrackingState } from '../../src/tracking'
 
 type TacticalInput = {
-  focus:boolean; forward:number; strafe:number; jump:boolean; walk:boolean; crouch:boolean
+  wave?:boolean; focus:boolean; forward:number; strafe:number; jump:boolean; walk:boolean; crouch:boolean
   interact:boolean; fire:boolean; aim:boolean; slot:number; reload:boolean
 }
 type Player = { gun?:string }
@@ -30,6 +31,7 @@ const disengage = (input:TacticalInput) => {
  * them. Losing the lock revokes both held and queued commands immediately. */
 export class MotionControl {
   readonly tracker = new Gestures()
+  private readonly greeting = new Greeting()
   private readonly body = new TorsoControls()
   private torsoCommand?:Body
   private pending = empty()
@@ -94,6 +96,7 @@ export class MotionControl {
     this.revoke()
   }
   private revoke(){
+    this.greeting.reset()
     this.shoulderArmed = false
     this.supportRestAt = undefined
     this.pinchedAtRest = false
@@ -141,6 +144,7 @@ export class MotionControl {
     // Only a visible release can arm a link, kit purchase or practice exit.
     // Missing wrists never gate ordinary movement or torso controls.
     const center = 1-(subject[11].x+subject[12].x)/2
+    this.greeting.observe(observed,support,center,Math.abs(subject[11].x-subject[12].x),subject[0].y)
     if(!support){
       this.shoulderArmed = false
       this.supportRestAt = undefined
@@ -263,6 +267,7 @@ export class MotionControl {
     const state = this.sample(now)
     if(!this.responding||!input.focus||state.status!=='locked'){
       this.pending = empty()
+      this.greeting.reset()
       if(state.status!=='locked')disengage(input)
       return input
     }
@@ -279,6 +284,7 @@ export class MotionControl {
       input.slot = player?.gun ? player.gun==='pulse'?1:2 : this.nextSlot
       if(send)this.nextSlot = input.slot===1?2:1
     }
+    if(send&&this.greeting.consume(now))input.wave=true
     if(send)this.pending = empty()
     return input
   }

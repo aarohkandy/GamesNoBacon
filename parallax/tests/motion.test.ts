@@ -363,3 +363,31 @@ describe('tactical camera input',()=>{
     expect(second.m.hands(second.m.sample(second.now()+350))).toMatchObject({webcam:false,left:null,right:null})
   })
 })
+
+describe('Social gesture',()=>{
+  it('sends one discrete wave and never transmits pose or hand coordinates',()=>{
+    const s=simulation()
+    s.lock()
+    for(const x of [.26,.32,.39,.31,.22,.32,.41]){
+      const left:XY=[x,.21]
+      s.frame({left},[fingers(left,false)])
+    }
+    expect(s.send(false)).not.toHaveProperty('wave')
+    const packet=s.send()
+    expect(packet).toHaveProperty('wave',true)
+    expect(Object.keys(packet).sort()).toEqual([...Object.keys(controls()),'wave'].sort())
+    expect(s.send()).not.toHaveProperty('wave')
+  })
+  it('drops the wave on a missing person or a raised pinch',()=>{
+    for(const closed of [false,true]){
+      const s=simulation()
+      s.lock()
+      for(const x of [.26,.32,.39,.31,.22,.32,.41]){
+        const left:XY=[x,.21]
+        s.frame({left},[fingers(left,closed)])
+      }
+      if(!closed)s.absent()
+      expect(s.send()).not.toHaveProperty('wave')
+    }
+  })
+})

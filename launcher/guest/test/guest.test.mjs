@@ -71,6 +71,8 @@ test('allow only the gameplay wire contract, not sensor data or arbitrary payloa
   assert.deepEqual(gameCommand(seat),seat)
   const action={type:'input',seq:1,forward:.9,fire:true,yaw:Math.PI,pitch:0,slot:1,interact:false}
   assert.deepEqual(gameCommand(action),action)
+  assert.deepEqual(gameCommand({...action,wave:true}),{...action,wave:true})
+  assert.equal(gameCommand({...action,wave:[]}),null)
   for (const validForMs of [0,80,285]) assert.deepEqual(gameCommand({...action,validForMs}),{...action,validForMs})
   for (const validForMs of [-1,286,'80',null,NaN]) assert.equal(gameCommand({...action,validForMs}),null)
   const stamped={...action,validForMs:140,validUntilMs:8120800456.125}
