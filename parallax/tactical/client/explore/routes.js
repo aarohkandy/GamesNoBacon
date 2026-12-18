@@ -13,7 +13,7 @@ const aphelion = {
     ['Array',22.6,-10.1,0,'A child counted the stars until the ship went dark.'],
     ['Transfer deck',1.6,5.3,0,'The searchlight keeps passing over a red rescue blanket.'],
     ['Tern shuttle',1,40.2,1.1,'The pilot left the aft ramp down for someone.'],
-    ['Service apron',-6.6,55.1,1.1,'A small glove is caught under the ramp.'],
+    ['Service apron',10.42,57.09,1.1,'A small glove is caught under the ramp.'],
     ['Launch rails',-7.4,-53.2,0,'Headlights in the launch tunnel. A tug came through without clearance.'],
     ['Quarantine',.1,-65.1,0,'A medical scanner counted four lungs in a single suit.'],
     ['Escape pod',3.1,-81,0,'One seat, two safety harnesses. The seal is intact.'],

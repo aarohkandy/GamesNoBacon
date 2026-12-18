@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { buildMetro } from '../client/metro.js'
+import { belowRamp,shuttle } from '../shared/tern-ramp.js'
 import { buildCarrierArea } from '../client/orbital-passages.js'
-import { movePlayer } from '../shared/physics.js'
+import { movePlayer,clearPath } from '../shared/physics.js'
 import { activateMap, activateExplore } from '../shared/arena.js'
 
 function run(x,z,forward,strafe,frames,y=0) {
@@ -115,4 +116,17 @@ test('The aft steps swap with combat seals and the scanner illuminates its physi
   activateMap('cape')
   tick(8)
   assert.ok(seals.visible&&!steps.visible)
+})
+
+test('The service path reaches the rescue glove and three lines up the inclined ramp',()=>{
+  activateExplore('cape')
+  const path=[[1,40.2],[-7.8,40.2],[-7.8,59.7],[9.9,59.7],[10.42,57.09]]
+  for(let i=1;i<path.length;i++)assert.ok(clearPath(...path[i-1],...path[i],.36,shuttle.y))
+  for(const u of [-.88,0,.9]){
+    const p={...belowRamp(u,12.285),y:shuttle.y,grounded:true}
+    for(let i=0;i<67;i++)movePlayer(p,{yaw:.94,forward:1},1/60)
+    assert.ok(p.y>shuttle.y+shuttle.rise-.14&&p.grounded)
+    for(let i=0;i<69;i++)movePlayer(p,{yaw:.94,forward:-1},1/60)
+    assert.equal(p.y,shuttle.y)
+  }
 })

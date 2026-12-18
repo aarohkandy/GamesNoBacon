@@ -1,3 +1,4 @@
+import { boardingSteps,shuttle } from './tern-ramp.js'
 import * as cape from './cape.js'
 import { block, cutRail, perimeter } from './walkway.js'
 
@@ -31,7 +32,7 @@ export const launchSystems=[
 // Tern's existing pad is 1.10 m above street level. The rear pilot ladder,
 // flight surfaces and splayed skids are not axis aligned. A stepped footprint
 // follows the walkable perimeter as far as the two maintenance towers.
-const pad=1.1
+const pad=shuttle.y
 export const recovery=[
   block('pad',-11.39,37.66,13.39,60.34,pad),
   block('bridge',-11.39,37.66,-2,37.84,1.24,pad),
@@ -49,18 +50,20 @@ for(let i=0;i<6;i++){
 const footprint=[
   [-6.45,42.91,-1.21,44.1],[-6.57,44,6.27,45.14],[-6.46,45,7.7,46.17],
   [-6.18,46,9.14,47.13],[-5.56,47,10.43,48.16],[-4.72,48,11.61,50.09],
-  [-2.71,50,11.24,51.16],[-2.48,51,8.22,53.17],[-2.48,53,4.3,54.21],
+  [-2.71,50,11.24,51.16],[-2.48,51,8.22,52.21],[-2.48,52.21,6.44,53.17],[-2.48,53,4.3,54.21],
   [-2.11,54,6.17,55.17],[-1.44,55,5.7,56.13],[-.35,56,5.84,58.12],[1.63,58,5.41,59.04],
   [-10.84,41.83,-8.87,45.73],[10.92,46.23,12.88,50.05]
 ]
 for(const [l,t,r,b] of footprint)recovery.push(block('craft',l,t,r,b,5.98,pad))
+
+recovery.push(...boardingSteps())
 
 export const capeExplore={
   bounds:{...cape.bounds,minZ:-113,maxZ:60.34},
   boxes:[...cape.boxes.filter(b=>b!==fore&&b!==aft),...north.sections,...south.sections,
     ...launchEdge,...launchSystems,...recovery],
   callouts:[...cape.callouts,
-    {name:'Tern berth',x:1,z:41},{name:'Tern service',x:-6,z:55},
+    {name:'Tern berth',x:1,z:41},{name:'Tern service',x:10.42,z:57.09},
     {name:'Launch rails',x:0,z:-43},{name:'Quarantine',x:0,z:-64},
     {name:'Escape pods',x:1,z:-81},{name:'Sun deck',x:0,z:-99},
     {name:'Forward observatory',x:0,z:-109}]

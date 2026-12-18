@@ -1,3 +1,4 @@
+import { rescueRamp } from './orbital-gangway.js'
 import { wardLighting } from './orbital-ward-light.js'
 import { launch,launchEdge,recovery,capeExplore } from '../shared/cape-explore.js'
 import { boxes } from '../shared/arena.js'
@@ -147,6 +148,7 @@ export function buildCarrierArea(scene,quality='medium') {
   fore.userData.skipDeckReflection=true
   const stairs=dockyard(quality,stock)
   approach(stairs)
+  rescueRamp(stairs)
   const landing=stairs.finish(scene)
   landing.name='Aphelion / Tern service stairs'
   landing.userData.skipDeckReflection=true

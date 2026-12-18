@@ -97,10 +97,10 @@ function pod(dock,b) {
   seat.box(0,1.024,.029,2.849,.161,1.369,tar,'hull',true)
   seat.plate(0,1.426,-.559,2.738,.844,.219,.154,navy,'trim')
   seat.box(0,1.112,.026,2.421,.148,.892,navy,'hull',true)
+  seat.plate(0,1.803,-.271,1.876,.159,.081,.063,cream)
   for(const i of [0,1]){
     const u=i?.691:-.534,k=i?.676:1
     seat.plate(u,1.53,-.341,1.041*k,.694*k,.069,.092,tar,'trim')
-    seat.plate(u,1.78,-.271,.474*k,.258*k,.081,.083,cream)
     for(const side of sides){
       const a=[u+side*.336*k,1.723,-.182],b=[u,1.296,-.086]
       seat.beam(a,b,.043*k,i?amber:orange,'trim',5)
