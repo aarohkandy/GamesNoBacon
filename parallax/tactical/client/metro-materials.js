@@ -1,3 +1,4 @@
+import { taxiAtlas,taxiFinishes } from './seattle/taxi-finish.js'
 import * as T from 'three'
 import { streetFinishes } from './seattle-print.js'
 import { brushedSheet } from './case-lid.js'
@@ -207,8 +208,9 @@ export function metroMaterials(low) {
   }
   const glass=luminous(atlas,1)
   glass.userData.reflectFixtures = true
-  setGlassShader(glass,rand)
   const clock={value:0}
+  const fares=taxiAtlas(low,loc)
+  const skyline=setGlassShader(glass,rand,fares,clock)
   const displays=luminous(atlas,.72)
   displays.onBeforeCompile=shader=>{
     shader.uniforms.metroTime=clock
@@ -236,6 +238,7 @@ export function metroMaterials(low) {
   if(!low)grille.bumpMap=grain
   return {loc,clock,materials:{
     ...streetFinishes(low,loc),
+    ...taxiFinishes(skyline,fares,finish,relief,low),
     shell:standard(.71,.09,.012), steel:standard(.55,.25,.006),trim:standard(.31,.44,.002),
     concrete:standard(.74,.08,.022),grille,
     glass,haze,screen:displays,sign:luminous(atlas,.72),led:luminous(null,1.06),

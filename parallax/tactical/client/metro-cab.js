@@ -1,132 +1,200 @@
-// A stopped all-weather transit shuttle occupies the full south service bay.
-// The profile and wheel positions are normalized to the server's freight box.
+import { cabNose,cabRear } from './seattle/taxi-lamps.js'
+import { wheel } from './seattle/taxi-wheels.js'
+
+const mustard=0xf8ac20,gold=0xffba28,ochre=0xd58817,cream=0xffd47d,chrome=0xb8bec1
+const asphalt=0x12181c,black=0x080f13,rubber=0x212424,aluminum=0x8a969e,glass=0xb9c5cd
+const sides=[-1,1]
+
+// A ring of rounded corners follows each change in the sill, beltline and
+// canopy. Front and rear overhangs reference the shared freight footprint.
+function body(f,u,low) {
+  const steps=low?3:6
+  const section=(height,front,rear,width,r)=>{
+    const perimeter=[]
+    for(let i=0;i<4;i++) {
+      const x=i===0||i===3?-u+front+r:u-rear-r
+      const z=i<2?width-r:-width+r
+      for(let j=0;j<=steps;j++) {
+        const t=(i+j/steps)*Math.PI/2
+        perimeter.push(f.p(x-r*Math.cos(t),height,z+r*Math.sin(t)))
+      }
+    }
+    return perimeter
+  }
+  let base=section(.247,.164,.167,.95,.29)
+  function band(y,front,rear,width,r,color,surface='coach'){
+    const next=section(y,front,rear,width,r)
+    for(let i=0;i<base.length;i++) {
+      const j=(i+1)%base.length
+      f.quad(surface,color,base[i],base[j],next[j],next[i])
+    }
+    base=next
+  }
+  f.box(.061,.266,0,u*2-.297,.123,1.814,black)
+  band(.295,.113,.088,1.016,.246,rubber,'steel')
+  band(.379,.052,.041,1.067,.219,ochre)
+  band(.413,.038,.031,1.082,.196,asphalt,'trim')
+  band(.548,.021,.016,1.096,.184,rubber,'steel')
+  band(.605,.008,.011,1.092,.179,mustard)
+  band(.669,.016,.014,1.081,.184,gold)
+  band(.691,.024,.027,1.074,.192,ochre)
+  band(.728,.031,.032,1.08,.177,mustard)
+  band(.97,.051,.039,1.079,.16,gold)
+  band(1.038,.091,.042,1.087,.162,mustard)
+  band(1.115,.118,.045,1.092,.166,gold)
+  band(1.148,.142,.052,1.094,.145,cream)
+  band(1.18,.18,.061,1.088,.112,mustard)
+  band(1.213,.218,.074,1.074,.097,asphalt,'trim')
+  band(1.649,.611,.129,1.008,.108,rubber,'steel')
+  band(1.847,.791,.162,.976,.125,black,'trim')
+  band(1.883,.812,.177,.97,.155,mustard)
+  band(1.917,.868,.204,.948,.171,gold)
+  band(1.94,.939,.26,.903,.19,cream)
+  band(1.968,1.041,.336,.819,.225,mustard)
+  const center=f.p(.29,1.993,0)
+  for(let i=0;i<base.length;i++) {
+    const next=base[(i+1)%base.length]
+    f.quad('coach',mustard,base[i],next,center,center)
+  }
+}
+
+function roof(f,front,back,loc,u){
+  // Two low luggage bars seal the top of the cover silhouette. The
+  // roof number lamp sits on rubber feet above the front seats.
+  for(const s of sides) {
+    f.box(-.821,1.99,s*.271,.305,.093,.091,asphalt)
+    f.box(.391,1.956,s*.802,2.538,.064,.051,rubber,'trim')
+    f.box(.407,1.982,s*.803,2.468,.028,.043,chrome,'trim')
+  }
+  for(const x of [0,.914]){
+    f.box(x,2.029,0,.083,.065,1.656,asphalt)
+    f.box(x,2.064,0,.071,.011,1.659,aluminum,'trim')
+    for(const s of sides)f.box(x,1.992,s*.796,.101,.091,.073,black)
+  }
+  f.box(-.821,2.026,0,.328,.051,.75,black)
+  f.box(-.821,2.112,0,.266,.153,.705,0xb17527)
+  f.box(-.821,2.198,0,.232,.029,.66,asphalt)
+  front.face(0,2.118,-u+.957,.671,.139,0xffedc9,'fares',loc.taxi)
+  back.face(0,2.118,-u-.685,.671,.139,0xffedc9,'fares',loc.taxi)
+  f.pipe(1.532,1.988,.331,.037,.063,rubber)
+  f.pipe(1.532,2.144,.331,.007,.267,black)
+  for(let j=0;j<6;j++)f.box(.346,1.984,(j-2.5)*.202,2.214,.018,.038,ochre,'coach')
+}
+
+function windshield(f,u,smoked,low) {
+  const steps=low?7:15
+  // Centre of the glass projects beyond each A pillar. Quad UVs form one
+  // continuous image across this curve, including the parked wiper blades.
+  const point=(q,t,d)=>f.p(-u+.191+.555*t-.073*(1.-q*q)-d,1.212+.649*t,q*(1.026-.093*t))
+  function ribbon(l,r,t,h,v,color,key='trim',uv=null,slope=0){
+    const coord=j=>l+(r-l)*j/steps
+    for(let i=0;i<steps;i++){
+      const a=coord(i),b=coord(i+1),ta=t+slope*i/steps,tb=t+slope*(i+1)/steps
+      const st=j=>uv[0]+(uv[2]-uv[0])*j/steps
+      const map=uv?[st(i),uv[1],st(i+1),uv[3],st(i+1),uv[5],st(i),uv[7]]:null
+      f.quad(key,color,point(a,ta,v),point(b,tb,v),point(b,tb+h,v),point(a,ta+h,v),map)
+    }
+  }
+  ribbon(-1,1,-.044,1.068,.004,black)
+  ribbon(-.967,.967,.038,.907,.012,glass,'glass',smoked)
+  ribbon(-.981,.981,.954,.023,.016,aluminum)
+  ribbon(-.981,.981,-.037,.018,.017,aluminum)
+  for(const l of [-.91,-.017]){
+    ribbon(l,l+.814,.139,.019,.019,black,'trim',null,-.035)
+    ribbon(l+.374,l+.867,.141,.022,.024,rubber,'trim',null,-.121)
+    ribbon(l+.764,l+.879,.061,.026,.028,black,'trim',null,-.037)
+  }
+  for(const s of sides)ribbon(.986*s-.018,.986*s+.018,-.027,1.019,.021,ochre,'coach')
+}
+
+function doors(f,loc,s){
+  const box=(x,y,z,w,h,d,c,key='steel')=>f.box(x*s,y,z,w,h,d,c,key)
+  const face=(x,y,z,w,h,c,key='steel',uv=null)=>f.face(x*s,y,z,w,h,c,key,uv)
+  const p=(x,t,d)=>f.p(x*s,1.213+.626*t,-.019-.093*t+d)
+  function pane(l,r,a,b,t,h,d,col,key='trim',uv=null){
+    const pts=[p(l,t,d),p(r,t,d),p(b,t+h,d),p(a,t+h,d)]
+    if(s===-1)pts.reverse()
+    const rotated=s===-1&&uv?[uv[0],uv[7],uv[2],uv[5],uv[4],uv[3],uv[6],uv[1]]:uv
+    f.quad(key,col,...pts,rotated)
+  }
+  const windows=[[-1.789,-.399,-1.329,-.399],[-.331,.818,-.331,.818],[.901,1.931,.901,1.859]]
+  for(const [l,r,a,b] of windows){
+    const u=x=>-.501-(x+2)*.061
+    const st=(x,z)=>s>0?[u(x),.003,u(z),.003,u(z),.247,u(x),.247]:[u(-x),.003,u(-z),.003,u(-z),.247,u(-x),.247]
+    pane(l-.024,r+.024,a-.024,b+.024,.022,.952,.011,black)
+    pane(l,r,a,b,.061,.858,.019,0xc5d1dd,'glass',st(l,r))
+    pane(l,r,a,b,.024,.028,.023,aluminum)
+    pane(a,b,a,b,.911,.048,.023,rubber)
+    pane(a,b,a,b,.956,.014,.027,aluminum)
+  }
+  pane(-1.94,-1.808,-1.467,-1.345,-.023,1.014,.024,mustard,'coach')
+  pane(-1.87,-1.801,-1.41,-1.356,.018,.981,.031,rubber)
+  pane(1.94,2.028,1.874,1.938,-.015,1.027,.029,mustard,'coach')
+  box(.104,1.18,-.002,3.762,.029,.036,asphalt,'trim')
+  box(.104,1.19,.014,3.764,.011,.009,chrome,'trim')
+  for(const x of [-.362,.851]){
+    box(x,.796,.006,.008,.772,.013,asphalt,'trim')
+    box(x+.012,.784,.005,.009,.745,.014,cream,'coach')
+  }
+  for(const x of [-.547,-.146]){
+    box(x,1.049,.018,.207,.068,.024,rubber,'trim')
+    box(x,1.064,.041,.179,.032,.047,chrome,'trim')
+    box(x+.016,1.075,.066,.108,.011,.009,0xd3dad5,'trim')
+  }
+  face(.252,.806,.023,1.029,.254,0xefd59f,'fares',loc.soundTaxi)
+  face(-.637,.78,.022,.38,.191,0xd7c082,'fares',loc.cabTag)
+  face(1.281,1.026,.021,.174,.174,0xd7e4f2,'fares',loc.access)
+  for(const x of [-1.314,-.384,.546,1.476])face(x,1.134,.013,.93,.055,0xd9ae64,'fares',loc.checks)
+  box(.015,.578,.011,1.841,.067,.036,asphalt,'trim')
+  face(.006,.598,.032,1.774,.012,aluminum,'trim')
+  box(.204,.346,.021,2.032,.087,.092,rubber)
+  box(.236,.374,.071,1.972,.018,.021,aluminum,'trim')
+  box(-1.738,1.253,.029,.109,.079,.142,asphalt,'trim')
+  box(-1.681,1.357,.142,.117,.191,.194,black,'trim')
+  box(-1.701,1.391,.142,.104,.109,.206,mustard,'coach')
+  box(-1.702,1.337,.246,.091,.023,.01,0xffab36,'led')
+  box(-1.998,.849,.008,.124,.047,.022,0xf4a453,'led')
+  box(1.994,.916,-.02,.079,.41,.036,0xba3d25,'led')
+}
+
 export function courier(kit,b,loc,low) {
-  const {x,z,w,h,d}=b
+  const {x,z,w,d}=b,u=w/2
   const mid=kit.frame(x,z)
-  const bronze=0xa65b24,amber=0xe19634,orange=0xff6836,white=0xc3dde4
-  const rubber=0x09131b,base=0x15222b,light=0x8cdbed,rim=0x536978
-  const u=w*.5,v=d*.5
-  const cabin=[
-    [-u,.49],[-u,1.19],[-u+.14,1.32],[-u+.52,h-.12],[-u+.79,h-.03],
-    [u-.17,h-.03],[u-.019,h-.194],[u-.019,.545],[u-.119,.385],[-u+.075,.385],
-  ]
-  const pt=(i,s)=>mid.p(cabin[i][0],cabin[i][1],s*(v-(i>2&&i<6?.137:.08)))
-  // The shell faces outward. Quads around the waist compress into the roof.
-  for(let i=0;i<cabin.length;i++){
-    const j=(i+1)%cabin.length
-    const tint=([base,bronze,0x2a4a5b,rim,bronze,amber,bronze,base,rubber,rubber])[i]
-    mid.quad('steel',tint,pt(i,-1),pt(i,1),pt(j,1),pt(j,-1))
-  }
-  mid.box(0,.42,0,w-.48,.384,d-.39,base)
-  mid.box(.04,.863,0,w-.19,.783,d-.25,bronze)
-  // A negative U tags vehicle glazing in the shared window batch. Keep the
-  // dash inside the sill, behind the raked windscreen and rubber seals.
+  const front=kit.frame(x-u,z,-1,0),back=kit.frame(x+u,z,1,0)
   const smoked=loc.w6.map((v,i)=>i%2?v:-v)
-  const windshield=(x1,t1,x2,t2,thick,off,tint,surface='trim',uv=null)=>{
-    const p=(x,t)=>mid.p(-u+.14+.38*t-off,1.32+(h-1.44)*t,x*(v-.08-.057*t))
-    mid.quad(surface,tint,p(x1,t1),p(x2,t2),p(x2,t2+thick),p(x1,t1+thick),uv)
+  body(mid,u,low)
+  roof(mid,front,back,loc,u)
+  windshield(mid,u,smoked,low)
+  cabNose(front,loc,low)
+  cabRear(back,loc,smoked)
+  for(const s of sides){
+    const f=kit.frame(x,z+s*(d/2-.206),0,s)
+    doors(f,loc,s)
+    for(const axle of [-1.38,1.397])wheel(f,s*axle,low)
   }
-  windshield(-1,0,1,0,1,.003,rubber)
-  windshield(-.956,.067,.956,.067,.873,.009,0x8da5ba,'glass',smoked)
-  windshield(-1,.94,1,.94,.026,.014,rim)
-  windshield(-1,.018,1,.018,.038,.017,rim)
-  for(const offset of [-.87,.01]){
-    windshield(offset,.167,offset+.73,.109,.033,.023,rubber)
-    windshield(offset+.34,.141,offset+.71,.031,.046,.024,rubber)
+}
+
+// Quads across adjacent fillets share a tangent plane. Preserve hard
+// changes of direction at seals, roof ribs and separate door furniture.
+export function smoothCoach(group) {
+  const mesh=group.children.find(child=>child.name==='Rain District / coach')
+  if(!mesh)return
+  const {position:p,normal:n}=mesh.geometry.attributes
+  const keys=new Map()
+  for(let i=0;i<p.count;i++) {
+    const key=Math.round(1e4*p.getX(i))+','+Math.round(1e4*p.getY(i))+','+Math.round(1e4*p.getZ(i))
+    if(!keys.has(key))keys.set(key,[])
+    keys.get(key).push([i,n.getX(i),n.getY(i),n.getZ(i)])
   }
-  mid.box(.34,h-.047,0,w-.93,.093,d-.217,base)
-  mid.box(.41,h-.031,0,w-.968,.064,d-.31,rim,'steel')
-  mid.box(.783,h-.015,0,1.46,.033,d-.86,0x313f49)
-  for(let i=-4;i<=4;i++)mid.box(.783+i*.135,h+.008,0,.064,.023,d-1,base)
-  for(const sign of [-1,1]){
-    const f=kit.frame(x,z+(v-.076)*sign,0,sign)
-    const rx=t=>t*sign
-    const face=(a,y,offset,width,height,tint,type='steel',uv=null)=>f.face(rx(a),y,offset,width,height,tint,type,uv)
-    const box=(a,y,offset,width,height,depth,tint,type='steel')=>f.box(rx(a),y,offset,width,height,depth,tint,type)
-    const bar=(a,y,c,y2,offset,width,depth,tint,type='steel')=>f.beam(rx(a),y,rx(c),y2,offset,width,depth,tint,type)
-    const sides=(m,n,p,q,tint,material='steel')=>{
-      const pts=[m,n,p,q].map(([a,y,o])=>f.p(rx(a),y,o))
-      if(sign<0)pts.reverse()
-      f.quad(material,tint,...pts)
-    }
-    sides([-u,.57,.01],[u-.019,.53,.01],[u-.019,1.27,.01],[-u,1.24,.01],bronze)
-    sides([-u,1.23,.008],[u-.019,1.26,.008],[u-.17,h-.037,-.06],[-u+.56,h-.037,-.06],amber)
-    sides([-u+.1,1.31,.018],[u-.08,1.33,.018],[u-.25,h-.12,-.018],[-u+.59,h-.12,-.018],base)
-    sides([-u+.168,1.365,.03],[-.757,1.365,.03],[-.757,h-.165,.007],[-u+.645,h-.165,.007],0x244052)
-    sides([-u+.21,1.457,.031],[-.756,1.574,.031],[-.756,1.829,.009],[-u+.605,1.9,.009],0x40647a)
-    for(let k=0;k<3;k++){
-      const px=-.243+k*.929
-      face(px,1.644,.029,.827,.563,0x7290a5,'glass',smoked)
-      face(px,1.913,.032,.835,.018,rim)
-      face(px,1.374,.031,.84,.032,base)
-      face(px,1.818,.036,.771,.019,0x93b1b5)
-    }
-    box(-.708,1.596,.041,.061,.783,.061,base,'trim')
-    box(-u+.485,1.456,.114,.104,.057,.211,base,'trim')
-    box(-u+.461,1.547,.21,.094,.233,.168,rubber,'trim')
-    box(-u+.448,1.613,.207,.093,.079,.171,amber,'trim')
-    face(-u+.457,1.53,.298,.067,.103,rim,'trim')
-    box(-u+.533,1.334,.057,.917,.037,.026,base,'trim')
-    for(let k=0;k<8;k++)bar(-u+.285+k*.065,.622,-u+.33+k*.065,.757,.039,.025,.017,base,'trim')
-    box(.205,1.218,.039,.055,1.508,.029,base,'trim')
-    box(-.257,1.134,.046,.212,.048,.026,base,'trim')
-    box(.494,1.137,.046,.254,.054,.026,base,'trim')
-    face(.23,1.265,.027,w-.659,.047,rubber)
-    face(.23,1.231,.035,w-.662,.016,white)
-    face(-.258,.961,.045,.896,.256,0xf0b678,'sign',loc.s6)
-    for(let k=0;k<5;k++){
-      bar(.53+k*.097,.858,.625+k*.097,1.037,.037,.033,.024,base,'trim')
-    }
-    box(.007,.455,.031,w-.137,.154,.081,rubber)
-    box(-.01,.566,.041,1.752,.074,.083,rim)
-    bar(-u+.037,1.29,-u+.558,h-.097,.04,.054,.07,base,'trim')
-    bar(u-.077,1.118,u-.077,1.83,.018,.115,.096,rim)
-    bar(u-.103,1.144,u-.127,1.797,.075,.029,.053,orange,'led')
-    box(-u+.11,.988,.054,.212,.168,.068,light,'led')
-    box(u-.123,1.067,.057,.217,.185,.062,orange,'led')
-    for(const p of [-1.38,1.397]){
-      const mx=rx(p), my=.474, steps=low?12:24
-      const point=(r,i,a)=>f.p(mx+r*Math.cos(i/steps*2*Math.PI),my+r*Math.sin(i/steps*2*Math.PI),a)
-      const ring=(r0,r1,a,z,color,surface,limit=steps)=>{
-        for(let i=0;i<limit;i++)f.quad(surface,color,point(r0,i,a),point(r1,i,z),point(r1,i+1,z),point(r0,i+1,a))
+  for(const edges of keys.values()){
+    if(edges.length<2)continue
+    for(const [i,a,b,c] of edges){
+      let x=0,y=0,z=0
+      for(const [,l,h,d] of edges){
+        if(a*l+b*h+c*d>.792){x+=l;y+=h;z+=d}
       }
-      ring(.475,.475,-.33,.064,rubber,'steel')
-      ring(.367,.475,.078,.064,0x182630,'steel')
-      ring(.29,.367,.078,.078,rubber,'steel')
-      ring(.27,.29,.088,.078,0xa1b1b7,'trim')
-      ring(.162,.27,.055,.088,base,'trim')
-      ring(.005,.162,.067,.055,rim,'steel')
-      ring(.045,.116,.076,.081,base,'steel')
-      ring(.013,.045,.077,.075,amber,'trim')
-      ring(.46,.571,.092,.057,base,'steel',steps/2)
-      ring(.562,.578,.066,.068,rim,'trim',steps/2)
-      for(let i=0;i<7;i++){
-        const angle=i*Math.PI*2/7
-        const ax=Math.cos(angle),ay=Math.sin(angle)
-        f.beam(mx+.125*ax,my+.125*ay,mx+.253*ax,my+.253*ay,.083,.029,.031,0x657881,'trim')
-      }
+      const inv=1/Math.max(.0001,Math.hypot(x,y,z))
+      n.setXYZ(i,x*inv,y*inv,z*inv)
     }
   }
-  const nose=kit.frame(x-u,z,-1,0)
-  nose.box(0,.589,.013,d-.084,.264,.125,base)
-  nose.face(0,.69,.081,d-.18,.03,rim)
-  nose.face(0,.554,.087,.429,.148,0xebe5de,'enamel',loc.plate)
-  nose.face(0,1.057,.028,d-.223,.168,rubber)
-  nose.face(0,1.071,.039,d-.347,.032,light,'led')
-  nose.face(0,.811,.03,1.05,.183,base)
-  for(let i=-9;i<=9;i++)nose.face(i*.053,.82,.038,.023,.164,0x425361)
-  for(const sign of [-1,1]){
-    nose.box(sign*.903,1.042,.032,.375,.136,.046,white)
-    nose.face(sign*.903,1.045,.059,.347,.094,light,'led')
-    nose.face(sign*.903,1.061,.074,1.15,.59,light,'haze',[0,0,1,0,1,1,0,1])
-    nose.box(sign*.903,.534,.084,.212,.062,.018,amber)
-    nose.beam(sign*1.115,1.258,sign*1.087,1.97,-.33,.076,.071,base)
-  }
-  const back=kit.frame(x+u,z,1,0)
-  back.box(0,.616,.038,d-.151,.267,.139,base)
-  back.face(0,.598,.113,.429,.148,0xebe5de,'enamel',loc.plate)
-  back.face(0,1.399,.02,d-.343,.892,rim)
-  back.face(0,1.402,.026,d-.454,.795,base)
-  back.face(0,1.433,.029,1.503,.453,0xffffff,'sign',loc.s6)
-  back.face(0,.893,.042,d-.363,.063,orange,'led')
 }

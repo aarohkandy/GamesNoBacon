@@ -169,3 +169,32 @@ test('the Concourse lamp is flush with the centre canopy rail over site B',()=>{
   const gap=rail.point.y-lamp.point.y-.023
   assert.ok(Math.abs(gap)<.004,'gap above diffuser in metres: '+gap.toFixed(4))
 })
+
+test('Taxi rain stays local to Seattle and other windows require no carriage clock',async()=>{
+  const {setGlassShader}=await import('../client/metro-rooms.js')
+  const {scene,update}=fixture('medium')
+  const cab=scene.getObjectByName('Rain District / glass').material
+  const shader={...T.ShaderLib.basic,uniforms:{}}
+  cab.onBeforeCompile(shader)
+  assert.ok(shader.uniforms.cabCard.value.isCanvasTexture)
+  update(8.163,new T.PerspectiveCamera())
+  assert.equal(shader.uniforms.glassTime.value,8.163)
+  assert.match(shader.fragmentShader,/beadRandom/)
+  const other=new T.MeshBasicMaterial()
+  const doc=globalThis.document
+  const gradient={addColorStop(){}}
+  const ctx=new Proxy({createLinearGradient:()=>gradient},{get:(o,k)=>o[k]||(()=>{})})
+  try{
+    globalThis.document={createElement:()=>({getContext:()=>ctx})}
+    setGlassShader(other,()=>.5)
+  } finally {
+    if(doc)globalThis.document=doc
+    else delete globalThis.document
+  }
+  const bay={...T.ShaderLib.basic,uniforms:{}}
+  other.onBeforeCompile(bay)
+  assert.notEqual(cab.customProgramCacheKey(),other.customProgramCacheKey())
+  assert.doesNotMatch(bay.fragmentShader,/cabCard|glassTime|beadRandom/)
+  assert.equal(bay.uniforms.glassTime,undefined)
+  assert.ok(bay.uniforms.streetStrip.value.isCanvasTexture)
+})

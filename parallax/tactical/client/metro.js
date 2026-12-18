@@ -12,7 +12,7 @@ import { relayShutter } from '../shared/arena.js'
 import { streetscape, eachFace } from './metro-kit.js'
 import { metroMaterials } from './metro-materials.js'
 import { addDistrictDetails } from './metro-detail.js'
-import { courier } from './metro-cab.js'
+import { courier,smoothCoach } from './metro-cab.js'
 import { caseLid } from './case-lid.js'
 import { galleryLights } from './fixture-lights.js'
 
@@ -458,6 +458,7 @@ export function buildMetro(scene,quality='medium'){
   addDistrictDetails(kit,loc,low)
   lastTrain(kit,loc,low)
   const group=kit.finish('Rain District',materials)
+  smoothCoach(group)
   scene.add(group)
   const east=kingStreet(scene,materials,loc,clock,low)
   const shore=promenade(scene,materials,loc,low)
