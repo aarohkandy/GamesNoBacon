@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fitWave } from './operator-wave.js'
 import { boot, denim, gaiter, helmet, pad, strands, web, weaveAtlas, weaveShader } from './operator-weave.js'
 
 // Material tiles share UVs across albedo, height, roughness, metalness and
@@ -142,7 +143,7 @@ export function tailor(surfaces) {
   const paint = new THREE.Color()
   const v = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3()
   const rotation = new THREE.Quaternion(), tilt = new THREE.Euler()
-  const stitches = []
+  const stitches = [], fingers = []
   let tile = 0, pattern = 0
   function dye(color) {
     pattern = 0
@@ -196,9 +197,10 @@ export function tailor(surfaces) {
   }
   // Sweep a padded finger around the handle. A cross section at each
   // joint lets the inside of the glove narrow as the finger closes.
-  function digit(bone, color, path) {
+  function digit(bone, color, path, waveDigit = undefined) {
     dye(color)
     const start = points.length / 3, sides = path[0][3] < .016 ? 5 : 6
+    if (waveDigit !== undefined) fingers.push({ start, sides, id: waveDigit })
     const tangent = new THREE.Vector3(), across = new THREE.Vector3(), high = new THREE.Vector3()
     const centres = path.map(row => new THREE.Vector3().fromArray(row))
     const last = path.length - 1
@@ -403,6 +405,7 @@ export function tailor(surfaces) {
     geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bones, 4))
     geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4))
     geometry.setIndex(faces)
+    fitWave(geometry, fingers)
     return geometry
   }
   return { loft, box, oval, seam, digit, visor, sculpt, scalp, finish }

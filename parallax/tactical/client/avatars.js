@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
+import { waveLift, raisePalm } from './operator-wave.js';
 import { bendSeams } from './operator-joints.js';
 import { buildKit } from './operator-kit.js';
 import { uniform } from './operator-mesh.js';
@@ -171,6 +172,8 @@ export function createAthlete(team, createTagger, id = 0) {
       ? clamp(1 - state.reload / state.reloadTime, 0, 1) : 0;
     const reload = Math.sin(Math.PI * reloadProgress);
     const fireAge = state.fireAge ?? 10;
+    const wave = waveLift(state);
+    body.morphTargetInfluences[0] = smoothstep(wave,.15,.87);
     const kick = fireAge >= 0 && fireAge < .18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0;
     const equipmentKey = wrist ? state.gun + '/wrist' : state.gun;
     if (state.gun && equipmentKey !== gun) {
@@ -375,9 +378,12 @@ export function createAthlete(team, createTagger, id = 0) {
       hand.quaternion.copy(socket.quaternion);
       hand.rotateZ(wristRoll);
       if (!right) hand.rotateX(pistol ? .13 : -.44);
+      if (!right && wave > 0) raisePalm(hand, state.wave, wave, inverseSpine);
       // Solve to the wrist in the rotated glove frame, including reload cant.
       target.set(side * .032, -.022, .038).applyQuaternion(hand.quaternion).add(hand.position);
-      jointBetween(upper, lower, .305, .291, side * (.45 - .38 * drop - .13 * focus - .12 * tuck), -1, .47);
+      const liftArm = right ? 0 : wave;
+      jointBetween(upper, lower, .305, .291, side * (.45 - .38 * drop - .13 * focus - .12 * tuck + .47 * liftArm),
+        -1, .47 - .66 * liftArm);
     }
     bendSeams(limbs);
     shadow.end(drop, moving);
