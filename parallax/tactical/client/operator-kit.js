@@ -220,7 +220,7 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
   ], 14,.95)
   loft(upper,k.marking,[[-.204,.186,.202,0,.006,.67,0,s*.006],
     [-.194,.188,.204,0,.005],[-.154,.189,.205,0,.004,1,0,-s*.004]],12)
-  loft(upper,k.signal,[[-.193,.191,.207,0,.005],[-.186,.191,.207,0,.005]],12)
+  loft(upper,k.signal,[[-.193,.191,.207,0,.005],[-.186,.191,.207,0,.005]],12,.79,0)
   if (variant === 1) {
     // Only the armoured runner has a hard guard. Its lip hugs the sleeve.
     loft(upper,k.shell,[

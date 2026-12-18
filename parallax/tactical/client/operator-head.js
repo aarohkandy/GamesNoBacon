@@ -1,3 +1,4 @@
+import { strands } from './operator-weave.js'
 import { trim } from './operator-detail.js'
 import { Color, Vector3 } from 'three'
 
@@ -68,8 +69,14 @@ function helmet({ loft, box, seam }, k, head) {
     [.068,.247,.289,0,.003,1,-.039],[.094,.249,.288,0,.006,1,-.031],
   ],16)
   for (const s of sides) {
-    box(head,k.marking,s*.069,.077,.128,.066,.036,.011,-.09,s*.49,-s*.15)
-    box(head,k.signal,s*.069,.08,.134,.048,.008,.006,-.09,s*.49,-s*.15)
+    box(head,carbon,s*.071,.077,.127,.081,.041,.012,-.09,s*.49,-s*.15,trim.sling)
+    box(head,k.marking,s*.074,.078,.134,.061,.028,.003,-.09,s*.49,-s*.15,trim.stripe)
+    box(head,k.signal,s*.075,.079,.136,.045,.004,.002,-.09,s*.49,-s*.15)
+    // Vents and webbing wrap around the occipital band.
+    box(head,k.shell,s*.051,.137,.122,.036,.066,.018,-.46,s*.41,-s*.32,trim.forearm)
+    for (let j=0;j<3;j++) {
+      box(head,carbon,s*(.057-.001*j),.129+.011*j,.137-.0052*j,.022,.005,.004,-.46,s*.41,-s*.32)
+    }
     seam(head,graphite,[s*.11,.073,.011],[s*.104,.126,-.085],.013)
     seam(head,k.harness,[s*.114,.023,-.016],[s*.062,-.052,-.102],.01)
   }
@@ -79,10 +86,26 @@ function helmet({ loft, box, seam }, k, head) {
     box(head,graphite,side*.105,.154,.005,.028,.015,.098,.08,0,-side*.53)
     for(let j=0;j<4;j++) box(head,carbon,side*.108,.157,-.027+j*.021,.032,.013,.009,.08,0,-side*.53)
   }
-  box(head,graphite,0,.05,.149,.062,.054,.024,-.19)
-  box(head,carbon,0,.054,.163,.04,.023,.004,-.19)
-  box(head,carbon,0,.116,-.14,.203,.022,.073,-.08)
-  box(head,k.shell,0,.125,-.143,.164,.012,.069,-.08)
+  // A central tensioner closes the two straps under the battery pack.
+  box(head,k.harness,0,.109,.142,.041,.102,.012,-.199,0,0,trim.sling)
+  loft(head,k.shell,[
+    [.021,.047,.029,0,.144,.57],[.033,.076,.043,0,.144],
+    [.072,.078,.045,0,.143],[.088,.059,.037,0,.142],
+  ],10,.45,3,trim.shell)
+  seam(head,carbon,[0,.052,.163],[0,.052,.171],.016)
+  seam(head,graphite,[0,.052,.17],[0,.052,.174],.012)
+  box(head,k.edge,0,.052,.175,.015,.003,.002,0,0,.61)
+  // A raked lip follows the lens. The central clasp and the spring clips
+  // stand just proud of the carrier.
+  loft(head,carbon,[
+    [.096,.181,.081,0,-.123],[.105,.211,.095,0,-.117],
+    [.12,.204,.094,0,-.109],[.133,.161,.074,0,-.105],
+  ],14,.81)
+  box(head,k.shell,0,.131,-.147,.067,.056,.017,.55,0,0,trim.clasp)
+  for(const s of sides){
+    box(head,graphite,s*.066,.119,-.139,.048,.015,.017,.35,-s*.47,s*.15,trim.stripe)
+    box(head,k.edge,s*.08,.118,-.137,.007,.019,.007,.35,-s*.47,s*.15)
+  }
 }
 
 // Millimetres from the head joint. Each horizontal section specifies height,
@@ -166,8 +189,8 @@ function hair({ loft, oval, scalp }, k, head, tied) {
     [.087,.235,.274,0,.007,.76,-.014],[.093,.236,.275,0,.007,1,-.014],
   ],16)
   if (tied) {
-    oval(head,dark,[.002,.135,.121],[.066,.067,.067])
-    oval(head,warm,[-.009,.142,.144],[.053,.059,.049],[.32,.47,.18])
+    oval(head,dark,[.002,.135,.121],[.066,.067,.067],[.63,-.36,.52],strands)
+    oval(head,warm,[-.009,.142,.144],[.055,.059,.049],[.32,.47,1.18],strands)
   }
 }
 

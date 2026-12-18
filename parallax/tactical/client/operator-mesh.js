@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { trim, detailAtlas } from './operator-detail.js'
+import { laminate, opticalCoating, visorSeal } from './operator-optics.js'
 import { fitWave } from './operator-wave.js'
 import { boot, denim, gaiter, helmet, pad, strands, web, weaveAtlas, weaveShader } from './operator-weave.js'
 
@@ -32,7 +33,7 @@ function atlas() {
       const twill = Math.sin((u + 2 * v) * 1.58)
       const seam = (u % 17 === 0 || v % 16 === 0) ? 0.09 : 0
       let value = 0.94 + 0.072 * grit, bump = 0.5 + 0.092 * grit
-      let finish = roughness + 0.075 * grit
+      let finish = roughness + 0.075 * grit, reflection = metal
       if (surface === FABRIC) {
         // Compression creases run diagonally from the side seams. Keep their
         // wider shadows in the mip chain after individual threads disappear.
@@ -71,17 +72,11 @@ function atlas() {
         value = .96 + .034*grain + .058*grit
         bump += .052*grain
       } else if (surface === GLASS) {
-        const horizon = 0.44 + 0.062 * Math.cos((u-64) * .065)
-        const rim = Math.min(u-5,122-u,v-4,59-v)
-        const level = v / 64 - horizon
-        value = (.21 + (level>0 ? .56 : 0) + .31*Math.exp(-((level * 8)**2))) *
-          (.35+.65*THREE.MathUtils.smoothstep(rim,1,6))
-        finish = .11
-        bump = 0.5
+        [value, finish, bump, reflection] = laminate(u,v,grit)
       }
       const tint = Math.min(255, Math.round(255 * value))
       base.set([tint, tint, tint, 255], at)
-      pbr.set([255 * Math.max(0, bump), 255 * finish, metal * 255, 255], at)
+      pbr.set([255 * Math.max(0, bump), 255 * finish, reflection * 255, 255], at)
     }
   }
   const texture = data => {
@@ -123,11 +118,7 @@ export function coatKit(shader) {
       outgoingLight += vec3(.075,.033,.021) * (.25 + .56*skyWrap + .17*shellEdge);
     }
     if (materialID == 4.) {
-      // A polarized coating picks up a blue-green fringe towards the
-      // temples. The stage probe supplies the moving reflection.
-      float rim = smoothstep(.04,.84,shellEdge);
-      vec3 fringe = vec3(.047,.094,.119);
-      outgoingLight += fringe * rim + vec3(.018,.028,.047) * max(normal.y,0.);
+      ${opticalCoating}
     }
     #include <opaque_fragment>
   `)
@@ -165,9 +156,10 @@ export function tailor(surfaces) {
     weights.push(1, 0, 0, 0)
   }
   /** @param {number[] | THREE.Quaternion} [angles] */
-  function primitive(shape, bone, color, position, scale, angles = zero, panel = 0) {
+  function primitive(shape, bone, color, position, scale, angles = zero, panel = 0, nap = 0) {
     dye(color)
     stamp = panel
+    pattern = nap
     const start = points.length / 3
     if (angles instanceof THREE.Quaternion) rotation.copy(angles)
     else rotation.setFromEuler(tilt.set(angles[0], angles[1], angles[2]))
@@ -190,8 +182,8 @@ export function tailor(surfaces) {
   function box(bone, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, panel = 0) {
     primitive(block, bone, color, [x, y, z], [w, h, d], [rx, ry, rz], panel)
   }
-  function oval(bone, color, at, radius, angles = zero) {
-    primitive(pebble, bone, color, at, radius, angles)
+  function oval(bone, color, at, radius, angles = zero, nap = 0) {
+    primitive(pebble, bone, color, at, radius, angles, 0, nap)
   }
   function seam(bone, color, from, to, radius) {
     p.fromArray(from)
@@ -368,9 +360,9 @@ export function tailor(surfaces) {
           : Math.sin(8 * a + 2.7 * b) * Math.cos(11 * b - 2 * a) + .43 * Math.sin(12 * a - 8 * b)
         const curls = THREE.MathUtils.smoothstep(v, .37, .63) * texture
         const r = radius * (1.045 + .085 * curls)
-        const root = j === 0 ? .8 : 1
-        const x = s * r * .11 * root
-        const y = .081 + rise * (tied ? .113 : .139) + .011 * radius * curls
+        const root = j === 0 ? .84 : 1
+        const x = s * r * .11 * root + (tied ? -.004 : .008)*rise**3
+        const y = .081 + rise * (tied ? .106 : .136) + .011 * radius * curls
         const z = .008 - c * r * .125 * root + (tied ? .018 : .006) * rise
         n.set(s * radius, rise * .81 + curls * .12, -c * radius).normalize()
         vertex(bone, p.set(x, y, z), n, i / slices, v, .76 + .26 * curls + .15 * rise)
@@ -395,8 +387,8 @@ export function tailor(surfaces) {
         const s = Math.sin(angle), c = Math.cos(angle)
         const bottom = 0.001 + 0.021 * Math.abs(s) ** 3 + 0.011 * Math.max(0, 1 - 3 * Math.abs(s))
         const top = 0.096 - 0.014 * s ** 6
-        v.set(0.124 * s, bottom + q * (top - bottom), -0.063 - (0.096 + 0.003 * Math.sin(q * Math.PI)) * c)
-        n.set(s, (q - 0.5) * 0.59, -1.15 * c).normalize()
+        v.set(0.124 * s, bottom + q * (top - bottom), -0.063 - (0.094 + 0.005 * Math.sin(q * Math.PI)) * c)
+        n.set(s, (q - 0.5) * (.29 + .11*c), -1.21 * c).normalize()
         vertex(bone, v, n, i / 20, q, 0.69 + 0.31 * c)
         if (j < 5 && i < 20) {
           const a = start + j * 21 + i
@@ -404,6 +396,9 @@ export function tailor(surfaces) {
         }
       }
     }
+    dye(0x1c242b)
+    tile = RUBBER
+    visorSeal(points,start,faces,(...args)=>vertex(bone,...args))
   }
 
   function finish() {

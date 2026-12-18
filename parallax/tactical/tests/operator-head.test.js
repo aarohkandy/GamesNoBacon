@@ -51,3 +51,80 @@ test('unmasked crew share one closed facial surface and retain one indexed kit d
     }
   }
 })
+
+test('the wraparound shield has a recessed seal and a moving reflection on the original kit material', t=>{
+  const actor=createAvatar('b',1)
+  t.after(actor.dispose)
+  const { material }=actor.group.getObjectByName('Athlete')
+  const { width,data }=material.roughnessMap.image
+  const sample=(x,y)=>Array.from(data.slice(4*(x+width*(256+y)),4*(x+width*(256+y))+3))
+  const centre=sample(128,64), gasket=sample(128,9)
+  assert.ok(gasket[1]-centre[1]>90,'seal should be rougher than the glass')
+  assert.ok(centre[2]-gasket[2]>72,'the gasket reflected as brightly as the lens')
+  const edge=Array.from({length:16},(_,i)=>sample(88,8+i)[0])
+  assert.ok(Math.max(...edge)-Math.min(...edge)>55,'missing recessed lip')
+  const shader={...THREE.ShaderLib.standard,uniforms:{}}
+  material.onBeforeCompile(shader)
+  assert.match(shader.fragmentShader,/reflect\(-normalize\(vViewPosition\), normal\) \* mat3\(viewMatrix\)/)
+})
+
+test('tied hair and the main crown share a strand response independent from the equipment finish',t=>{
+  const actor=createAvatar('a',2)
+  t.after(actor.dispose)
+  const { material,geometry }=actor.group.getObjectByName('Athlete')
+  const { position,seam }=geometry.attributes
+  let bun=0, crown=0
+  for(let i=0;i<position.count;i++){
+    const textile=Math.floor(seam.getX(i)*2)+2*Math.floor(seam.getY(i)*4)
+    if(textile!==5)continue
+    if(position.getZ(i)>.16)bun++
+    if(position.getZ(i)<0)crown++
+  }
+  assert.ok(crown>55 && bun>10,'shared strand UV on crown and knot')
+  const shader={...THREE.ShaderLib.standard,uniforms:{}}
+  material.onBeforeCompile(shader)
+  assert.match(shader.fragmentShader,/strandAxis/)
+})
+
+test('the tinted shield has a physical return to its frame at every edge, including the temples', t=>{
+  const actor=createAvatar('a',2)
+  t.after(actor.dispose)
+  const body=actor.group.getObjectByName('Athlete')
+  const {position,uv,skinIndex}=body.geometry.attributes
+  const helmet=body.skeleton.bones.findIndex(b=>b.name==='Helmet')
+  const glass=[], frame=new Set()
+  for(let i=0;i<position.count;i++){
+    if(skinIndex.getX(i)!==helmet)continue
+    const layer=Math.floor(2*uv.getX(i))+2*Math.floor(4*uv.getY(i))
+    const key=position.getX(i)+','+position.getY(i)+','+position.getZ(i)
+    if(layer!==4)frame.add(key)
+    else if([0,20].includes(glass.length%21) || Math.abs(uv.getY(i)-.625)>.1)glass.push(key)
+    else glass.push(null)
+  }
+  const edge=glass.filter(Boolean)
+  assert.ok(edge.length>=50)
+  assert.ok(edge.every(key=>frame.has(key)),'open edge along the visor')
+})
+
+test('helmet fit hardware and reflective strips wrap onto the rear shell in one draw',t=>{
+  const actor=createAvatar('a',1)
+  t.after(actor.dispose)
+  actor.update({id:1,wrist:true,alive:true},1/60)
+  const {geometry,skeleton}=actor.group.getObjectByName('Athlete')
+  const {position,detail,skinIndex}=geometry.attributes
+  const helmet=skeleton.bones.findIndex(b=>b.name==='Helmet')
+  let left=0, right=0, lock=0
+  for(let i=0;i<position.count;i++){
+    if(skinIndex.getX(i)!==helmet || position.getZ(i)<.11)continue
+    const panel=Math.floor(detail.getX(i)*4)+4*Math.floor(detail.getY(i)*4)
+    if(panel===10){
+      if(position.getX(i)<-.03)left++
+      if(position.getX(i)>.03)right++
+    }
+    if(panel===6 && position.getZ(i)>.149)lock++
+  }
+  assert.ok(left>6 && right>6,'rear reflective tape')
+  assert.ok(lock>8,'moulded retention housing')
+  assert.equal(geometry.groups.length,0)
+  assert.ok(geometry.index.count/3<10000)
+})

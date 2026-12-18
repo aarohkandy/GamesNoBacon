@@ -38,12 +38,16 @@ export function weaveAtlas(data) {
       - .36*ridge((webbing-20)/2) - .35*ridge((thread-14)/2.3)
     store(web, loops + .44*seam(webbing-16,i) + .5*seam(thread-14,j) + .07*grain)
     // Rolled crown of the helmet. Optical glass occupies a separate tile.
-    const crown = (du+v*.09+9)%47
-    const socket = Math.hypot(crown-15,(j+4)%36-19)
-    store(helmet, -.62*ridge((crown-9)/1.15) + .24*ridge((crown-11)/1.32) +
-      .29*ridge((socket-2.1)/.68) - .6*ridge(socket/1.67) - .26*ridge((v+34)/2))
+    const centre = Math.abs(u+7.5)
+    const crown = Math.min(centre,120-centre)
+    const groove = Math.abs(crown - 22 - .054*v)
+    const socket = Math.hypot(groove-6,(j+4)%36-19)
+    const lip = v+34+.15*crown
+    store(helmet,-.68*ridge(groove/1.05) + .28*ridge((groove-2.1)/1.1)
+      +.32*ridge((socket-2.1)/.68)-.6*ridge(socket/1.67)-.26*ridge(lip/2)+.13*grain)
     const curl = u + 1.5*Math.sin(.16*v+.087*u) + 5*Math.sin(.061*v+.046*u) + .87*Math.sin(.24*u+.124*v)
-    store(strands, .23*Math.sin(curl*1.87)+.134*Math.cos(.71*curl+.026*v)+.18*grain+.07)
+    const lock = .054*Math.sin(.44*curl)+.075*Math.cos(.79*curl+.016*v)
+    store(strands,lock+.13*Math.sin(curl*2.23)+.075*Math.sin(curl*1.43+.037*v)+.136*grain+.07)
     const fold = v + 6.8*Math.sin(u*.077) - 2.2*Math.cos(u*.15+v*.057)
     store(gaiter, -.56*ridge(Math.sin(fold*.123)*2.35) + .29*Math.cos(fold*.124) + .08*grain)
     const contour = Math.hypot((du-116)*2,v)
@@ -58,7 +62,10 @@ export function weaveShader(shader) {
   if (shader.vertexShader) shader.vertexShader = varying + 'attribute vec2 seam; attribute vec2 detail;\n' + shader.vertexShader
     .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSeam = seam; vDetail = detail;')
   shader.fragmentShader = varying + shader.fragmentShader.replace('#include <map_fragment>', `
-    diffuseColor.rgb *= texture2D(map, vMapUv).rgb;
+    float fiber = floor(vSeam.x*2.) + 2.*floor(vSeam.y*4.);
+    vec3 baseMap = texture2D(map, vMapUv).rgb;
+    if (fiber == ${strands}. || fiber == ${helmet}.) baseMap = mix(vec3(.91),baseMap,.21);
+    diffuseColor.rgb *= baseMap;
     float grain = texture2D(map, vDetail).a * 2. - 1.;
     float depthCue = texture2D(roughnessMap, vSeam).a * 2. - 1.;
     diffuseColor.rgb *= exp2(depthCue*1.62 + grain*1.75);
@@ -66,4 +73,19 @@ export function weaveShader(shader) {
     diffuseColor.rgb += vec3(.044,.04,.037)*max(0.,depthCue);
   `)
   relief(shader, 'depthCue * .00068 + grain * .0013')
+  // A narrow, directional reflection follows the grain of each lock.
+  // Reuse the same view derivatives as the woven relief and no extra map.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 strandAxis = tx*dFdy(vSeam.x) - ty*dFdx(vSeam.x);
+    if (fiber == ${strands}.) {
+      strandAxis *= inversesqrt(max(dot(strandAxis,strandAxis),1.e-19));
+      vec3 flow = vec3(0.,1.,0.) - normal * normal.y;
+      strandAxis = normalize(flow + .14*sign(dot(flow,strandAxis))*strandAxis + vec3(0.,.0001,0.));
+      vec3 halfWay = normalize(normalize(vViewPosition) + vec3(.38,.77,.49));
+      float along = dot(halfWay,strandAxis)-.13;
+      float catchLight = exp(-6.*along*along) * max(0.,dot(normal,halfWay));
+      outgoingLight += (vColor.rgb*.63+vec3(.018,.016,.014)) * catchLight * (.83+depthCue);
+    }
+    #include <opaque_fragment>
+  `)
 }
