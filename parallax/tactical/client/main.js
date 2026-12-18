@@ -1,6 +1,6 @@
 import { createSoloView, canSwitch } from './solo-view.js'
 import { createPrecisionCue } from './precision.js'
-import { startExplore } from './explore/mode.js'
+import { startExplore, prepareExplore } from './explore/mode.js'
 import { createMotionBudget } from './frame-budget.js'
 import { createPractice } from './practice.js'
 import { createQuickKit } from './quick-kit.js'
@@ -45,7 +45,7 @@ const ui = createUI({
     location.assign(url)
   }
 })
-let expedition
+let expedition, staging
 let game, previous, myId, watched, player, renderer, predicted
 let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
 let lastHUD = 0, previousInfo = '', connecting = false
@@ -126,8 +126,15 @@ async function play(opts) {
   settings(opts)
   if (opts.camera) {
     renderer.prepareCamera(opts.practice)
+    if(opts.mode==='explore' && !opts.practice)staging=prepareExplore(renderer,opts.together)
     const result=await motion.start()
-    if(result==='cancel'){connecting=false;ui.cancelPlay();return}
+    if(result==='cancel'){
+      staging?.cancel()
+      staging=undefined
+      connecting=false
+      ui.cancelPlay()
+      return
+    }
     if(opts.practice){
       const deploy=await practice.open(renderer)
       if(!deploy){end();return}
@@ -136,7 +143,8 @@ async function play(opts) {
   if(!motion.enabled)input.lock()
   if (opts.mode==='explore') {
     connecting=false
-    expedition=startExplore({renderer,input,motion,ui,audio,radar,together:opts.together,onEnd:end})
+    expedition=startExplore({renderer,input,motion,ui,audio,radar,together:opts.together,onEnd:end,prepared:staging})
+    staging=undefined
     game=expedition.game
     player=expedition.player
     return
@@ -157,6 +165,8 @@ function welcome(state, id, resumed) {
 
 function end(error = '') {
   perspective.reset()
+  staging?.cancel()
+  staging=undefined
   expedition?.close()
   expedition=undefined
   game = previous = player = predicted = null
@@ -360,7 +370,8 @@ function frame(now) {
     return
   }
   if (!game) {
-    renderer.draw(null, null, dt, look)
+    if(staging)staging.draw(dt,motion.hands)
+    else renderer.draw(null, null, dt, look)
     audio.update({ phase: 'menu' }, dt)
     return
   }

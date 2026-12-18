@@ -1,19 +1,39 @@
+import { activateMap, mapId } from '../../shared/arena.js'
 import { exploreTogether } from './company.js'
 import { createFieldGuide } from './guide.js'
 import { createExpedition } from './expedition.js'
 import { createRide } from './rides.js'
 
-export function startExplore({renderer,input,motion,ui,audio,radar,together=false,onEnd=null}) {
+// Share the first draw with calibration. No input, network, timer,
+// audio or save operations run until startExplore actually takes over.
+export function prepareExplore(renderer,together=false){
   let storage
   try { storage=window.localStorage } catch { /* Private browsing can limit saves. */ }
   const session=createExpedition(storage,together)
   const {game,player}=session
-  game.follow=motion.enabled
   const ride=createRide(session)
+  renderer.setRide(ride.view)
+  game.follow=true
+  session.data(true)
+  return {
+    session,
+    draw(dt,hands){renderer.draw(game,player,dt,{x:0,y:0},hands)},
+    cancel(){
+      renderer.setRide(null)
+      ride.close()
+      activateMap(mapId)
+    }
+  }
+}
+
+export function startExplore({renderer,input,motion,ui,audio,radar,together=false,onEnd=null,prepared=null}) {
+  const stage=prepared ?? prepareExplore(renderer,together)
+  const {session}=stage
+  const {game,player}=session
+  game.follow=motion.enabled
   const guide=createFieldGuide(session,motion)
   const crew=together ? exploreTogether(session,ui.notify,onEnd) : null
   let lastPaint=-1
-  renderer.setRide(ride.view)
   input.clear()
   input.orient(player)
   ui.enterGame(motion.enabled)
@@ -46,8 +66,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar,together=fals
   }
   function close() {
     crew?.close()
-    renderer.setRide(null)
-    ride.close()
+    stage.cancel()
     guide.dispose()
   }
   function snapshot() {

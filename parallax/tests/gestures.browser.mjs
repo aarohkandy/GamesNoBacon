@@ -71,6 +71,22 @@ try{
   await page.goto(new URL('?qa=1',process.env.TACTICAL_URL || 'http://localhost:4783/').href)
   await until(()=>window.__PARALLAX_TEST__?.game().screen==='title',60000)
   assert.equal(await page.evaluate(()=>window.syntheticWorker),undefined)
+  // Let Explore finish its first draw while the device has no player.
+  // Back must release the camera, keep route saves untouched and allow
+  // switching directly to the match warmup in this same page.
+  await command({absent:true})
+  await page.locator('#mode-explore').click()
+  await page.locator('#play-camera').click()
+  await until(()=>window.syntheticWorker && window.__PARALLAX_TEST__.snapshot().camera==='active')
+  await wait(500)
+  assert.equal((await match()).screen,'title')
+  assert.equal((await match()).exploration,undefined)
+  assert.equal(joined,false)
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('parallax.explore.'))),false)
+  await page.locator('[data-motion="cancel"]').click()
+  await until(()=>!document.querySelector('#play-camera').disabled && !document.querySelector('#px-motion video').srcObject)
+  await page.locator('#mode-solo').click()
+  await command({})
   await page.locator('[data-team="a"]').click()
   await page.locator('#camera-practice').click()
   await until(()=>window.syntheticWorker===true)
