@@ -325,7 +325,12 @@ export function buildHorizon(scene,quality,random,flash) {
       g.shell(-40,-11,0,5,10,77,.17,alloy)
       g.shell(-42,-4,0,4,.63,77,.12,steel)
     }
-    if(side!==1)transportSpine(g,axis,sign,45.5+side*.8,side===0?7.3:9.6)
+    if(side!==1)transportSpine(g,axis,sign,45.5+side*.8,[7.3,0,9.6,4.85][side])
+    if(side===3) {
+      // Bridge 27 enters a terminal above the east end of the monorail.
+      buildLoft(g,68,10.5,18,16,29.8,1,375,true)
+      tower(g,60,-4,17,11,18,2,386,true)
+    }
     if(side===0){
       // The northern end of the elevated highway meets this short terminal.
       buildLoft(g,-11,-71,14,13.7,20.4,1,351,true)
