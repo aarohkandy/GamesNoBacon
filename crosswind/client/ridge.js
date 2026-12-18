@@ -3,6 +3,8 @@ import { ridgeSun } from './alpine-weather.js'
 import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
 import { dressStation } from './ridge-details.js'
+import { caseFinish } from './ridge-cases.js'
+import { bindManifest } from './evacuation.js'
 import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
 
@@ -18,15 +20,15 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
+  renderer.toneMappingExposure = .9
   key.position.copy(ridgeSun)
   key.color.set(0xffdbad)
-  key.intensity = 3.68
+  key.intensity = 2.74
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
   hemi.color.set(0xb1cdff)
   hemi.groundColor.set(0xbfc2cc)
-  hemi.intensity = 1.65
+  hemi.intensity = 1.28
   scene.fog.color.set(0xbbcadc)
   scene.fog.near = 34
   scene.fog.far = 220
@@ -34,7 +36,7 @@ export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
     if (light.isDirectionalLight) {
       light.position.copy(ridgeSun)
       light.color.set(0xffdfc1)
-      light.intensity = 2.78
+      light.intensity = 2.21
     } else if (light.isHemisphereLight) {
       light.color.set(0xc1d8fb)
       light.groundColor.set(0xc6c9d2)
@@ -47,8 +49,9 @@ export function buildRidge(scene, quality = 'high') {
   const low = quality === 'low'
   const surfaces = ridgeSurfaces(low)
   const {frame, build} = district(low,surfaces,() => ridgeOcclusion(low))
-  const {texture,loc} = ridgeSigns()
+  const {texture,loc,updateManifest} = ridgeSigns()
   const world = frame(0,0)
+  const finish = caseFinish()
   const lights = []
   let seed = 40888
   const rand = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
@@ -95,7 +98,7 @@ export function buildRidge(scene, quality = 'high') {
     }
     if (warm && h>1 && y<2) {
       const [x,,z]=f.p(u,0,.43)
-      lights.push({x,z,radius:w*1.12,ceiling:false})
+      lights.push({x,z,radius:w*1.12,window:true})
     }
     f.face(u,y,v+.025,.055,h,trim)
     f.face(u,y+h*.095,v+.026,w,.05,trim)
@@ -230,26 +233,27 @@ export function buildRidge(scene, quality = 'high') {
     const {x,z,w,d,h,tone}=b
     const frameColor=tone===2 ? fir : iron
     const top=boxes.some(o=>o.y>0 && Math.abs(x-o.x)<o.w/2 && Math.abs(z-o.z)<o.d/2)
-    world.solid(x,h*.5,z,w,h,d,cases[tone],tone===2?'timber':'metal')
-    for (const y of [.103,h-.103]) world.solid(x,y,z,w+.034,.155,d+.034,frameColor,'metal')
+    world.solid(x,h*.5,z,w,h,d,cases[tone],tone===2?'timber':finish.panel)
+    for (const y of [.103,h-.103]) world.solid(x,y,z,w+.034,.155,d+.034,frameColor,finish.panel)
     if (!top) world.solid(x,h+.014,z,w+.02,.04,d+.02,snow,'plaster')
     faces(b,(f,span)=>{
       if (!exposed(f,0,h*.5,.16)) return
       for (const side of [-1,1]) {
         const u=side*(span/2-.117)
-        f.solid(u,h*.5,.029,.108,h-.026,.062,frameColor,'metal')
-        f.face(u,h-.11,.065,.165,.173,steel,'metal')
+        f.solid(u,h*.5,.029,.108,h-.026,.062,frameColor,finish.rib)
+        f.face(u,h-.11,.065,.165,.173,steel,finish.hardware)
         f.face(u,h-.11,.066,.081,.061,iron)
         if (!low) {
           // Worn corner castings and the draw latch across the lid joint.
-          f.face(u,.103,.066,.164,.136,slate,'metal')
+          f.face(u,.103,.066,.164,.136,slate,finish.hardware)
           f.face(u,.109,.067,.078,.045,iron)
           f.face(u-side*.038,h*.5,.063,.011,h-.37,0x78888a)
           const lock=side*span*.308
-          f.solid(lock,h-.186,.038,.135,.227,.074,iron,'metal')
-          f.face(lock,h-.175,.078,.09,.181,steel,'metal')
-          f.solid(lock,h-.133,.083,.117,.043,.033,0x9da8a0,'metal')
+          f.solid(lock,h-.186,.038,.135,.227,.074,iron,finish.panel)
+          f.face(lock,h-.175,.078,.09,.181,steel,finish.hardware)
+          f.solid(lock,h-.133,.083,.117,.043,.033,0x9da8a0,finish.hardware)
           f.face(lock,h-.211,.082,.038,.072,iron)
+          f.face(lock,h-.203,.083,.023,.046,0xa7a094,finish.hardware)
         }
       }
       if (tone===2) {
@@ -258,19 +262,23 @@ export function buildRidge(scene, quality = 'high') {
         const ribs=Math.max(2,Math.floor((span-.34)/.32))
         for (let i=0;i<ribs;i++) {
           const u=(i+.5-ribs*.5)*(span-.34)/ribs
-          if (low) f.face(u,h*.5,.012,.026,h-.4,frameColor)
+          if (low) f.face(u,h*.5,.012,.054,h-.4,cases[tone],finish.rib)
           else {
             // Two sloped returns and a crown in the pressed sheet metal.
-            const edge=(l,r,dl,dr,c)=>f.quad('metal',c,
+            const edge=(l,r,dl,dr,part)=>f.quad(part,cases[tone],
               f.p(u+l,.185,dl),f.p(u+r,.185,dr),f.p(u+r,h-.185,dr),f.p(u+l,h-.185,dl))
-            edge(-.063,-.034,.001,.036,frameColor)
-            edge(-.034,.034,.036,.036,cases[tone])
-            edge(.034,.063,.036,.001,cases[tone])
+            edge(-.063,-.034,.001,.036,finish.panel)
+            edge(-.034,.034,.036,.036,finish.rib)
+            edge(.034,.063,.036,.001,finish.panel)
           }
         }
-        f.face(0,h*.5,.041,.48,.156,iron)
+        f.face(0,h*.5,.041,.48,.156,iron,finish.rib)
         f.face(0,h*.5,.044,.405,.104,0x151f24)
-        f.solid(0,h*.5+.039,.064,.352,.045,.055,rock,'metal')
+        f.solid(0,h*.5+.039,.064,.352,.045,.055,rock,finish.hardware)
+        if (!low) for (const s of [-1,1]) {
+          f.solid(s*.17,h*.5+.014,.059,.028,.079,.049,slate,finish.hardware)
+          f.face(s*.169,h*.5+.018,.086,.015,.015,0xc1bdb6,finish.hardware)
+        }
       }
       if (span>1.34) {
         const plate=tone===2 ? .012:.044
@@ -344,8 +352,11 @@ export function buildRidge(scene, quality = 'high') {
       const vMid=v+(d-.35)/(count*2)
       for (const u of hall ? [-w*.29,0,w*.29] : [0]) {
         floor.solid(u,y-.125,vMid,.48,.21,1.9,slate,'metal')
-        floor.solid(u,y-.24,vMid,.37,.045,1.73,amber,'glow')
-        lights.push({x:x+u,z:z+vMid,radius:y*.86,ceiling:true})
+        // Stagger the west and centre strips so players crossing between
+        // cases catch the light. The east supply aisle stays in shadow.
+        const lit = !hall || (u===0 ? j%2===0 : (u<0 && (j===1 || j===3)) || j===count-2)
+        floor.solid(u,y-.24,vMid,.37,.045,1.73,lit?amber:0x766d5e,lit?'glow':'metal')
+        if (lit) lights.push({x:x+u,y:y-.27,z:z+vMid,w:.37,d:1.73,radius:y*.86})
       }
     }
     floor.top(0,.012,0,w-.02,d-.02,hall?0xa7a5a0:0xb8bbc0,'deck')
@@ -453,16 +464,19 @@ export function buildRidge(scene, quality = 'high') {
     }
   }
   stationClock()
-  dressStation(frame, loc, low)
+  dressStation(frame, loc, low, lights)
   for (const site of sites) signal(site)
   const group=build(texture)
   group.name='Frostline / alpine weather station'
   for (const mesh of group.children) {
     const kind=mesh.name.split(' / ').pop()
     mesh.name='Frostline / '+kind
-    if (mesh instanceof Mesh) finishRidgeMaterial(mesh,kind,surfaces.snow,texture)
+    if (mesh instanceof Mesh) finishRidgeMaterial(mesh,kind,texture)
+    if (kind==='metal') finish.install(mesh)
   }
-  bakeStationLight(group,lights,low)
+  bakeStationLight(group,lights.filter(l=>l.window),low)
+  group.userData.lamps = lights.filter(l => !l.window)
+  bindManifest(updateManifest)
   scene.add(group)
   return group
 }

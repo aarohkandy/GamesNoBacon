@@ -1,3 +1,4 @@
+import { GEAR } from '../../parallax/tactical/shared/gear.js';
 import assert from 'node:assert/strict';
 
 // Only observe the same loopback diagnostics as the game's browser tests.
@@ -110,7 +111,7 @@ export async function play(page, arena) {
     await move(['w', 'f'], 490);
     await move([], 90);
     const contact = await state(page);
-    assert.ok(contact.z < 10 && contact.energy < 25, 'No advance or volley in the central lane');
+    assert.ok(contact.z < 10 && contact.energy < GEAR.vector.mag, 'No advance or volley in the central lane');
 
     // Reload in cover, glance across the lane and step out for another burst.
     const back = orbital ? 'a' : 'd';

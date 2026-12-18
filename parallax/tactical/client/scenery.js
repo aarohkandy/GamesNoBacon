@@ -1,5 +1,8 @@
+import { campus, campusSky } from './quad/campus.js'
+import { bayCity } from './bay-city.js'
+import { baySky } from './bay-horizon.js'
 import { Group } from 'three'
-import { buildOrbital } from './orbital.js'
+import { buildCarrierArea } from './orbital-passages.js'
 import { buildOrbitalSky } from './orbital-sky.js'
 import { buildMetro } from './metro.js'
 import { buildCanopy } from './canopy.js'
@@ -9,7 +12,7 @@ import { buildSkyway } from './skyway.js'
 
 function buildStructures(group, quality, mapId) {
   const city = mapId === 'ridge'
-  const architecture = city ? buildMetro(group, quality) : buildOrbital(group, quality)
+  const architecture = city ? buildMetro(group, quality) : buildCarrierArea(group, quality)
   const gardens = city ? buildCanopy(group,quality) : null
   const traffic = city ? buildSkyway(group, quality) : null
   const routes = buildExtensions(group, quality, mapId)
@@ -22,6 +25,8 @@ function buildStructures(group, quality, mapId) {
 }
 
 const builders = {
+  quad: { structures: campus, sky: campusSky },
+  bay: { structures: bayCity, sky: baySky },
   cape: { structures: buildStructures, sky: buildOrbitalSky },
   ridge: { structures: buildStructures, sky: buildCitySky }
 }

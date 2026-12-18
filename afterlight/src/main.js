@@ -1,12 +1,11 @@
 import { mergeProgress } from './story/merge.js';
 import { upgradeProgress, completedSummary } from './story/progress.js';
 import { enterWorld, isWorld } from './worlds.js';
+import { createJourney } from './walk/journey.js';
 import { nodes, chapters, summaries } from './story/index.js';
 import { Game } from './engine.js';
 import { loadGame, saveGame, clearGame } from './storage.js';
-import { Soundscape } from './audio.js';
-import { DialogueTrack, createReplay } from './dialogue.js';
-import { voiceCatalog } from './voice-catalog.js';
+import { createSoundSession } from './sound-session.js';
 import { Weather } from './weather.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
@@ -19,26 +18,14 @@ const $ = id => document.getElementById(id);
 const app = $('game'), surface = $('surface'), screen = $('screen'), hud = $('hud');
 const overlay = $('overlay'), stage = $('stage'), echo = $('echo');
 const modal = /** @type {HTMLDialogElement} */ ($('confirm'));
-const sound = new Soundscape();
-const voice = new DialogueTrack(voiceCatalog,{
-  onActivity:active => sound.setSpeaking(active),
-  onError(error) {
-    console.warn('Afterlight speech', error);
-    if (prefs.voices && !prefs.muted && prefs.volume) {
-      warn('This line could not be played. The next voice will try again.');
-    }
-  },
-});
+const audio = createSoundSession(warn);
+const {sound,voice} = audio;
 const voiced = voice.available;
-const replayAudio = createReplay(voiceCatalog,{
-  onActivity:active => sound.setSpeaking(active),
-  onError(error) { warn('Could not replay this line. The transcript is still available.',error); },
-});
 const weather = new Weather(/** @type {HTMLCanvasElement} */ ($('weather')));
 const endings = nodes.filter(n => n.chapter === 7);
 const byId = new Map(nodes.map(n => [n.id, n]));
 const SETTINGS_KEY = 'afterlight.settings.v1';
-const defaults = {volume:72, muted:false, voices:true, quality:'high', timers:'normal', text:'normal',
+const defaults = {volume:72, voices:true, quality:'high', timers:'normal', text:'normal',
   motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches, effects:true};
 let prefs = {...defaults};
 let game = new Game(nodes);
@@ -46,7 +33,7 @@ let hasStory = false, invalidSave = false, unsaved = false;
 let panelInvoker = null;
 let baseline = null, lastStored = 'null';
 let view = 'title', panel = '', lastPanel = '', cleanup = null, interaction = null;
-let audioReady = false, hideWarning = 0, eventTimer = 0;
+let hideWarning = 0, eventTimer = 0;
 let frame = 0, epoch = 0, picture = 'title', music = '', reminder = '';
 let clock = null;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
@@ -54,6 +41,12 @@ const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
 const atChoices = () => game.line === game.node.lines.length && !game.ended;
 const isLinear = () => game.choices.length === 1 && !game.node.interaction && !game.node.seconds;
+const journey = createJourney({stage,surface,screen,advance,fallback(error) {
+  console.warn('Afterlight walking fallback',error);
+  const {node,line} = game;
+  changeScene(view==='satchel' ? 'light' : artFor(node.lines[Math.min(line,node.lines.length-1)]),node.mood,true);
+  weather.setPaused(suspended());
+}});
 
 function warn(message, error = null) {
   if (error) console.error(error);
@@ -114,11 +107,7 @@ function save() {
   }
 }
 function applyOptions(store = false) {
-  const volume = prefs.muted ? 0 : prefs.volume / 100;
-  sound.setVolume(volume);
-  voice.setVolume(volume);
-  replayAudio.setVolume(volume);
-  if (!prefs.voices) voice.stop();
+  audio.setVoices(prefs.voices);
   weather.setQuality(prefs.motion ? prefs.quality : 'off');
   app.classList.toggle('still', !prefs.motion);
   app.dataset.text = prefs.text;
@@ -127,10 +116,15 @@ function applyOptions(store = false) {
     catch (error) { warn('Changes will only apply in this window.', error); }
   }
 }
-async function unlock() {
-  if (audioReady) return;
-  audioReady = await sound.start();
-  if (!audioReady && !document.hidden) warn('Sound is unavailable. Check this browser’s audio permissions.');
+function setSound(value) {
+  const enabling = value > 0 && !audio.volume;
+  audio.setVolume(value);
+  if (value && prefs.volume !== value) {
+    prefs.volume = value;
+    applyOptions(true);
+  }
+  if (enabling) readLine();
+  header();
 }
 function changeScene(art, mood, instant = false) {
   if (music !== mood) { music = mood; sound.scene(mood); }
@@ -141,6 +135,8 @@ function changeScene(art, mood, instant = false) {
   shot.className = 'shot';
   shot.alt = '';
   shot.dataset.art = art;
+  // Keep Sil at the helm in frame when narrow screens crop the two-shot.
+  if (art === 'crossing') shot.style.objectPosition = '31% center';
   shot.onload = () => {
     if (token !== epoch) return;
     const old = stage.querySelector('.shown');
@@ -202,9 +198,10 @@ function respond(choice) {
 }
 function header() {
   const {node} = game;
+  const speaker = tool('sound',audio.volume ? 'sound' : 'mute',audio.volume ? 'Mute sound' : 'Enable sound');
   if (view === 'title') {
     hud.innerHTML = `<div class="tools">
-      ${tool('sound',prefs.muted || !prefs.volume ? 'mute' : 'sound',prefs.muted || !prefs.volume ? 'Enable sound' : 'Mute sound')}
+      ${speaker}
       ${document.fullscreenEnabled ? tool('full',document.fullscreenElement ? 'exit' : 'full',document.fullscreenElement ? 'Exit full screen' : 'Full screen') : ''}
     </div>`;
     return;
@@ -216,7 +213,8 @@ function header() {
       <span class="eyebrow">${chapters[node.chapter]}</span><span class="place">${place} <b>·</b> <time>${node.time}</time></span>
     </div></div>
     <div class="tools">
-    ${!condensed && view === 'line' ? tool('auto',auto ? 'pause' : 'play',auto ? 'Stop automatic dialogue (A)' : 'Play dialogue automatically (A)') : ''}
+    ${!condensed && view === 'line' ? tool('auto',auto ? 'pause' : 'play',auto ? 'Stop automatic dialogue (P)' : 'Play dialogue automatically (P)') : ''}
+    ${speaker}
     ${voiced && view === 'line' ? tool('voices',prefs.voices ? 'voice' : 'silent',prefs.voices ? 'Mute dialogue (V)' : 'Enable dialogue (V)') : ''}
     ${tool('notes','notes','Field notes (N)')}
     ${tool('chart','map','Story chart (C)')}
@@ -227,6 +225,7 @@ function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
 }
 function menu() {
+  journey.reset();
   clearView();
   auto = false;
   screenMode('title');
@@ -250,6 +249,7 @@ function menu() {
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
 }
 function startNew() {
+  journey.reset();
   if (invalidSave) {
     try { clearGame(); } catch (error) { warn('This device is blocking local saves.',error); }
   }
@@ -275,6 +275,7 @@ function take(choiceId) {
 }
 function advance() {
   if (suspended() || view !== 'line') return;
+  if (journey.approach()) return;
   const previousChapter = game.node.chapter;
   const firstEnding = game.node.ending && game.line + 1 === game.node.lines.length &&
     !game.endings.includes(game.node.id);
@@ -287,10 +288,10 @@ function advance() {
 function textFor(line) { return dynamic(line[1],game.state); }
 function artFor(line) { return dynamic(line?.[2] || game.node.art,game.state); }
 function readLine() {
-  if (!voiced || !prefs.voices || view !== 'line') return;
+  if (view !== 'line') return;
   const line = game.node.lines[game.line];
   voice.setPaused(suspended());
-  voice.start(line[0],textFor(line));
+  audio.speak(line[0],textFor(line));
 }
 function scheduleAuto() {
   clearTimeout(nextLine);
@@ -308,7 +309,7 @@ function scheduleAuto() {
 function dialogue() {
   const {node,line} = game;
   const [speaker] = node.lines[line];
-  let label = node.id === 'returns' && line === 0 ? 'Click or press Space' : 'Continue';
+  let label = 'Continue';
   if (line === node.lines.length - 1) {
     if (node.ending) label = 'View ending';
     else if (isLinear()) label = game.choices[0].label;
@@ -389,15 +390,30 @@ function render(cut = false,firstEnding = false) {
   screen.dataset.line = String(line);
   screenMode(game.ended ? 'end' : atChoices() ? node.interaction || 'choices' : 'line');
   header();
-  changeScene(art,node.mood, Boolean(node.interaction && atChoices()));
+  const dedicated = view==='end' || isWorld(view);
+  if (dedicated) {
+    journey.clear();
+    changeScene(art,node.mood,Boolean(node.interaction && atChoices()));
+  } else if (music!==node.mood) {
+    music=node.mood;
+    sound.scene(music);
+  }
+  function stageStory() {
+    const words = node.lines[line];
+    if (!journey.show({node,line,view,state:game.state,quality:prefs.quality,motion:prefs.motion,
+      speaker:words?.[0],duration:words ? Math.max(1.6,textFor(words).length*.058) : 0})) {
+      changeScene(art,node.mood);
+    }
+    journey.setPaused(suspended());
+    weather.setPaused(suspended() || journey.active);
+  }
   if (cut && node.cue && !line) sound.cue(node.cue);
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
     readLine();
     dialogue();
-    const next = line + 1 < node.lines.length ? artFor(node.lines[line+1]) : node.epilogue;
-    if (next && next !== art) { const preload = new Image(); preload.src = artURL(next); }
+    stageStory();
     return;
   }
   const seconds = prefs.timers === 'off' ? 0 : (node.seconds || 0) * (prefs.timers === 'long' ? 2 : 1);
@@ -407,7 +423,7 @@ function render(cut = false,firstEnding = false) {
     echo.classList.remove('visible');
     interaction = enterWorld(screen,{...opts,kind:view, state:game.state,
       onVoice(speaker, words) {
-        if (renderCount === token && voiced && prefs.voices) voice.start(speaker, words);
+        if (renderCount === token) audio.speak(speaker, words);
       },
       quality:prefs.quality === 'high' ? 'high' : 'low',motion:prefs.motion,
       fallback(error) {
@@ -425,10 +441,11 @@ function render(cut = false,firstEnding = false) {
   else if (view === 'tuner') interaction = mountTuner(screen,opts);
   else if (view === 'bell') interaction = mountBell(screen,opts);
   else if (view === 'satchel') interaction = mountSatchel(screen,{
-    ...opts, onInspect:shot => changeScene(shot,node.mood),
+    ...opts, onInspect:shot => journey.active ? journey.inspect(shot) : changeScene(shot,node.mood),
   });
   else if (view === 'stations') interaction = mountSwitchboard(screen,opts);
   else decision(art);
+  if (!dedicated) stageStory();
   if (seconds && view !== 'tuner') startClock(seconds);
   syncPause();
 }
@@ -460,10 +477,11 @@ function startClock(seconds) {
 function syncPause() {
   const paused = suspended();
   scheduleEnding();
-  if (document.hidden) replayAudio.stop();
+  if (document.hidden) audio.stopReplay();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
-  weather.setPaused(paused || isWorld(view));
+  journey.setPaused(paused);
+  weather.setPaused(paused || isWorld(view) || journey.active);
   sound.setPaused(document.hidden);
   cancelAnimationFrame(frame);
   if (clock && !paused) {
@@ -492,6 +510,7 @@ function replay(id) {
   const question = node.chapter === 7 && !game.endings.includes(id)
     ? 'Revisit this unfinished ending?' : 'Revisit “' + node.title + '”?';
   confirmAction(question, 'This replaces your current autosave with the start of this scene. All discovered paths and endings stay on your chart.', 'Revisit scene', () => {
+    journey.reset();
     game.replay(id);
     save();
     auto = false;
@@ -531,7 +550,7 @@ function segment(id, label, labels, note = '') {
 function options() {
   panelTemplate('Settings', `<div class="preferences">
     <label class="preference volume"><span>Volume</span>
-    <div><input aria-label="Volume" type="range" min="0" max="100" value="${prefs.muted ? 0 : prefs.volume}"><output>${prefs.muted ? 0 : prefs.volume}%</output></div></label>
+    <div><input aria-label="Volume" type="range" min="0" max="100" value="${audio.volume}"><output>${audio.volume}%</output></div></label>
     ${voiced ? segment('voices','Spoken dialogue',{true:'On',false:'Off'},'Synthetic voices · Subtitles always on · V') : ''}
     ${segment('quality','Graphics',{high:'High',low:'Low',off:'Minimal'},'Weather, reflections and 3D detail. Applies on scene entry.')}
     ${segment('motion','Motion',{true:'Full',false:'Reduced'},'Reduced motion stops the weather')}
@@ -539,7 +558,7 @@ function options() {
     ${segment('text','Dialogue size',{normal:'Normal',large:'Large',larger:'XL'})}
     ${segment('effects','Consequence cues',{true:'Show',false:'Hide'})}
     <div class="preference"><span>Screen</span><button class="text-link" data-do="full">${document.fullscreenElement ? 'Windowed' : 'Full screen'} ${icon('full')}</button></div>
-    </div><div class="key-guide"><span>Space / Click &nbsp; Advance</span><span>Number keys &nbsp; Choose</span><span>Esc &nbsp; Pause</span><span>A &nbsp; Auto-play</span><span>N &nbsp; Notes</span><span>C &nbsp; Chart</span></div>`);
+    </div><div class="key-guide"><span>WASD &nbsp; Walk</span><span>Drag &nbsp; Look</span><span>E / Space &nbsp; Approach or interact</span><span>Number keys &nbsp; Choose</span><span>Esc &nbsp; Pause</span><span>P &nbsp; Auto-play</span><span>N &nbsp; Notes</span><span>C &nbsp; Chart</span></div>`);
 }
 function credits() {
   panelTemplate('Credits', `<div class="credits">
@@ -576,8 +595,7 @@ function openPanel(name, initialSection = 0, returning = false) {
     return;
   }
   if (name === 'notes') {
-    const replay = voiced && prefs.voices && !prefs.muted && prefs.volume ? replayAudio : null;
-    cleanup = mountNotes(overlay,{...common,game,replay,initialSection});
+    cleanup = mountNotes(overlay,{...common,game,replay:audio.replay,initialSection});
     return;
   }
   if (name === 'settings') options();
@@ -603,14 +621,16 @@ function toggleAuto() {
   header();
   scheduleAuto();
   const next = screen.querySelector('.next');
-  if (next) {
-    if (auto) { reminder = next.innerHTML; next.innerHTML = 'Auto ' + icon('play'); }
+  if (next instanceof HTMLElement) {
+    if (auto) { reminder = next.dataset.original || next.innerHTML; next.innerHTML = 'Auto ' + icon('play'); }
     else if (reminder) next.innerHTML = reminder;
-    else dialogue();
+    else next.innerHTML = 'Continue ' + icon('chevron');
+    next.dataset.original = next.innerHTML;
+    delete next.dataset.walk;
   }
 }
 function command(id) {
-  if (id !== 'advance') sound.cue(id === 'back' ? 'close' : 'select');
+  if (id !== 'advance' && id !== 'sound') sound.cue(id === 'back' ? 'close' : 'select');
   switch (id) {
     case 'advance': advance(); break;
     case 'reveal': revealEnding(); break;
@@ -634,10 +654,7 @@ function command(id) {
       header();
       break;
     case 'sound':
-      if (!prefs.volume) { prefs.volume = 65; prefs.muted = false; }
-      else prefs.muted = !prefs.muted;
-      applyOptions(true);
-      header();
+      setSound(audio.volume ? 0 : prefs.volume || defaults.volume);
       break;
     case 'notes': case 'chart': case 'credits': case 'settings': case 'pause': openPanel(id); break;
   }
@@ -651,8 +668,6 @@ function navigateButtons(event) {
   event.preventDefault();
   sound.cue('hover');
 }
-document.addEventListener('pointerdown',unlock,{once:true});
-document.addEventListener('keydown', unlock, {once:true});
 document.addEventListener('click', event => {
   const target = /** @type {HTMLElement} */ (event.target);
   const b = target.closest('button');
@@ -677,11 +692,8 @@ overlay.addEventListener('input',e => {
   if (panel !== 'settings') return;
   const input = /** @type {HTMLInputElement} */ (e.target);
   if (input.type !== 'range') return;
-  prefs.volume = Number(input.value);
-  prefs.muted = false;
-  overlay.querySelector('output').textContent = prefs.volume + '%';
-  applyOptions(true);
-  header();
+  setSound(Number(input.value));
+  overlay.querySelector('output').textContent = audio.volume + '%';
 });
 document.addEventListener('pointerover', event => {
   const target = /** @type {HTMLElement} */ (event.target);
@@ -722,7 +734,7 @@ window.addEventListener('keydown',event => {
   }
   if (interaction) { interaction.key?.(event); return; }
   if (key === 'v' && view === 'line') { command('voices'); return; }
-  if (key === 'a' && view === 'line') { toggleAuto(); return; }
+  if ((key === 'p' || (key === 'a' && !journey.active)) && view === 'line') { toggleAuto(); return; }
   if (view === 'choices' && /^[1-9]$/.test(key)) {
     const action = game.choices.filter(c => !c.timeout)[Number(key)-1];
     if (action) take(action.id);
@@ -730,11 +742,19 @@ window.addEventListener('keydown',event => {
   }
   if (key.startsWith('arrow') && view !== 'line') { navigateButtons(event); return; }
   if (target.closest('button,input') && !target.closest('.dialogue')) return;
-  if (['enter',' ','arrowright'].includes(key)) {
+  if (['enter',' ','arrowright'].includes(key) && !(journey.active && key==='arrowright')) {
     if (view === 'line') { event.preventDefault(); advance(); }
     else if (view === 'title') { event.preventDefault(); command(hasStory ? 'resume' : 'new'); }
     else if (view === 'end') { event.preventDefault(); command('chart'); }
   }
+});
+// A back/forward cache restore reuses this document, including its audio graph.
+window.addEventListener('pagehide', () => {
+  if (!audio.volume) return;
+  audio.setVolume(0);
+  header();
+  if (panel === 'settings') options();
+  if (panel === 'notes') closePanel(false);
 });
 document.addEventListener('visibilitychange',syncPause);
 document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings') options(); });

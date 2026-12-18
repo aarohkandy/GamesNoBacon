@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { walkToSil } from '../support/ferry-walk.mjs';
 
 const qaRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const artifactDir = path.join(qaRoot, 'artifacts');
@@ -263,6 +264,10 @@ async function exerciseControls(page, id) {
     beforeHook = await readGameHook(page);
   }
   const before = beforeHook?.inputCount ?? null;
+  if (id === 'afterlight' && process.env.QA_STUB !== '1') {
+    const walk = await walkToSil(page, artifactDir);
+    return { positionVerified: true, walk };
+  }
   if (id === 'afterlight') {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');

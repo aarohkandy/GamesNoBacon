@@ -7,7 +7,8 @@ const TAU = 2 * Math.PI
 const pitch = midi => 440 * 2 ** ((midi - 69) / 12)
 const beat = 60 / 84
 
-export function renderBed(rain, side) {
+export function renderBed(id, side) {
+  const rain=id==='ridge'||id===true
   let seed = side < 0 ? 75049 : 46919
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   const data = new Float32Array(RATE * (side < 0 ? 5.75 : 7.25))
@@ -21,7 +22,13 @@ export function renderBed(rain, side) {
     high += 0.68 * (white - high)
     const edge = Math.min(1, i / 1400, (data.length - 1 - i) / 1400)
     const swell = 0.84 + 0.13 * Math.sin(2.6 * t) + 0.09 * Math.sin(4.32 * t)
-    if (rain) {
+    if(id==='quad'){
+      const gust=.76+.11*Math.sin(1.4*t+side*.3)+.16*Math.sin(2.31*t)
+      data[i]=edge*gust*(.86*low+.56*middle+.083*(high-low))
+    }else if(id==='bay'){
+      const wash=.56+.16*Math.sin(1.04*t)+.25*Math.sin(2.5*t+side*.57)
+      data[i]=edge*(wash*(.73*middle-.25*low+.21*high)+1.14*low)
+    }else if (rain) {
       // Water striking the canopy has a short, pitched tail above the road spray.
       if (random() < 34 / RATE) {
         drop = 0.08 + 0.26 * random()
@@ -54,7 +61,8 @@ const accents = {
   kill: [48], eliminated: [36, 31], win: [36, 43, 52, 60], loss: [36, 34, 31]
 }
 
-export function createAmbience(ctx, output, rain) {
+export function createAmbience(ctx, output, id) {
+  const rain=id==='ridge'
   const weather = ctx.createGain()
   const score = ctx.createGain()
   weather.gain.value = score.gain.value = 0
@@ -64,7 +72,7 @@ export function createAmbience(ctx, output, rain) {
   const color = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.36, 0.13, 0.085, 0.024, 0.019]))
   let bed
   for (const side of [-1, 1]) {
-    const samples = renderBed(rain, side)
+    const samples = renderBed(id, side)
     bed = ctx.createBuffer(1, samples.length, RATE)
     bed.getChannelData(0).set(samples)
     const loop = ctx.createBufferSource()
@@ -76,7 +84,7 @@ export function createAmbience(ctx, output, rain) {
     loop.start(ctx.currentTime, side < 0 ? 0.1 : 2.8)
   }
 
-  const engine=rain?null:createFlypastAudio(ctx,output,bed)
+  const engine=id==='cape'?createFlypastAudio(ctx,output,bed):null
   let active = 0
   let phase = ''
   let urgent = false
@@ -162,7 +170,7 @@ export function createAmbience(ctx, output, rain) {
       phase = nextPhase
       urgent = critical
     }
-    if (!critical && now >= nextEvent) {
+    if ((rain||engine) && !critical && now >= nextEvent) {
       passing(now)
       nextEvent = now + 23 + 19 * Math.random()
     }

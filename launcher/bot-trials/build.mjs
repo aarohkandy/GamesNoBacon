@@ -35,7 +35,12 @@ for (const [name, dir, outfile] of [
         builder.onLoad({ filter: /\/(game|bots)\.js$/ }, async ({ path }) => {
           let code = await readFile(path, 'utf8')
           if (path === simulation) {
-            code = insert(code, 'movePlayer(p, input, dt)', 'noteMovement(g, p, input)')
+            // Keep the exact call guard for each game. Powered routes add a
+            // fourth argument in Parallax, which the audit must leave intact.
+            const move = name === 'parallax'
+              ? 'movePlayer(p, input, dt, jumpBoost(g.power, g.map, p))'
+              : 'movePlayer(p, input, dt)'
+            code = insert(code, move, 'noteMovement(g, p, input)')
             code = insert(code, 'const kill = result.hit ?', 'noteShot(g, p, result)')
           } else if (path === resolve(dir, 'bots.js')) {
             code = insert(code, 'u.fire = true', 'noteAim(game, p, focus, tracked)')

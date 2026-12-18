@@ -24,12 +24,20 @@ async function makePage(browser, url, name) {
   const started = Date.now()
   const guest = name === 'Pax'
   const page = await browser.newPage({ viewport: guest ? { width: 1280, height: 720 } : viewport, deviceScaleFactor: 1 })
-  // Keep two independent WebGL clients affordable on a single 16 GB laptop.
-  if (guest || compact) await page.addInitScript(() => {
+  // Seed a stale loud preference on every navigation. Report any attempt to
+  // create a real mixer, even if the game catches the constructor exception.
+  await page.addInitScript(low => {
     const key = 'crosswind.preferences.v1'
     const settings = JSON.parse(localStorage.getItem(key) || '{}')
-    localStorage.setItem(key, JSON.stringify({ ...settings, quality:'low' }))
-  })
+    if (low) settings.quality = 'low'
+    localStorage.setItem(key, JSON.stringify({ ...settings, volume: 1 }))
+    window.AudioContext = window.webkitAudioContext = class {
+      constructor() {
+        console.error('Unrequested Web Audio context during silent playtest')
+        throw new Error('Sound was never enabled')
+      }
+    }
+  }, guest || compact)
   page.setDefaultTimeout(60000)
   const record = { page, name, snapshots: 0, events: [], game: null, id: 0, welcomes:0 }
   // Keep a handle to the actual browser socket for a deliberate drop. No
@@ -68,6 +76,7 @@ async function makePage(browser, url, name) {
   await page.evaluate(async () => { await document.fonts.ready })
   await page.waitForTimeout(400)
   if (await page.locator('#menu-error').isVisible()) throw new Error(await page.locator('#menu-error').innerText())
+  assert.equal(await page.locator('#volume').inputValue(), '0')
   console.log(name, 'arena loaded in', Date.now()-started, 'ms')
   return record
 }
@@ -91,6 +100,7 @@ async function join(c, team, lan = false) {
   await waitFor(() => me(c))
   assert.equal(me(c).team, team)
   assert.equal(c.game.players.length, 10)
+  assert.equal(await page.locator('#volume').inputValue(), '0')
   console.log('Joined', c.name, c.game.mode, c.game.phase)
 }
 

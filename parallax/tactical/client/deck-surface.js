@@ -1,4 +1,7 @@
+import { coatLanding } from './aphelion/coating.js'
+import { eveningLight,extension } from './seattle/pavement.js'
 import * as THREE from 'three'
+import { bindAsphalt, rainHeaders, rainRelief, wetSignal } from './rain-surface.js'
 
 function dataImage(data,size,name,tile=false) {
   const t = new THREE.DataTexture(data,size,size)
@@ -137,7 +140,12 @@ const wetLight = /* glsl */`
     float spread=clamp(.09+roughnessFactor*2.92-puddle*.24,0.,3.6);
     vec3 reflection=textureLod(deckMirror,clamp(st+smear,vec2(.002),vec2(.998)),spread).rgb;
     float wet=(.06+soaked*.49+puddle*.43)*(1.-paint*.42);
-    float factor=wet*border*fresnel*patina.r;
+    if(deckCarrier>.5) {
+      float service=1.-smoothstep(2.1,8.9,abs(floorXZ.x));
+      wet=.129+wet*.942+.149*service;
+      fresnel+=.044;
+    }
+    float factor=clamp(wet*border*fresnel*patina.r,.0,.747);
     outgoingLight=mix(outgoingLight,reflection,factor);
   }
 `
@@ -153,28 +161,36 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     deckMirror:{ value:null }, deckProject:{ value:new THREE.Matrix4() },
     deckBlend:{ value:0 }, deckTime:{ value:0 }
   }
+  const district=city?eveningLight():null
+  const wear=city?materialMask.replace('  vec4 fine =',extension+'  vec4 fine ='):materialMask
+  const releaseRoad=city?bindAsphalt(uniforms,atlas.image.width===1024):undefined
+  material.customProgramCacheKey=()=>city?'Pike rain':'Transfer steel'
   material.onBeforeCompile = program => {
     Object.assign(program.uniforms,uniforms)
+    if(district)program.uniforms.kingStreet={value:district}
     program.vertexShader = vary+'uniform mat4 deckProject;\n'+program.vertexShader
       .replace('#include <project_vertex>',`
         #include <project_vertex>
         deckUV=uv;
         deckClip=deckProject*modelMatrix*vec4(transformed,1.);
       `)
-    program.fragmentShader = vary+`
-      uniform sampler2D deckSurvey,deckMicro,deckMirror,deckStencil;
+    program.fragmentShader = vary+(releaseRoad?rainHeaders:'')+`
+      uniform sampler2D deckSurvey,deckMicro,deckMirror,deckStencil,kingStreet;
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
       uniform float deckBlend,deckTime;
     `+program.fragmentShader.replace('#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\n'+materialMask)
+      '#include <roughnessmap_fragment>\n'+wear+(releaseRoad?rainRelief:''))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));
       `)
-      .replace('#include <opaque_fragment>',wetLight+'\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>',(city?'outgoingLight+=shopBounce*diffuseColor.rgb*3.7;':'')+wetLight+(releaseRoad?wetSignal:'')+'\n#include <opaque_fragment>')
+    if(!city)coatLanding(program,atlas.image.width===1024)
   }
   material.addEventListener('dispose',()=>{
+    district?.dispose()
+    releaseRoad?.()
     atlas.dispose()
     stencil.dispose()
     fields.micro.dispose()

@@ -1,11 +1,13 @@
+import { rescueStencils } from './orbital-rescue.js'
 import * as THREE from 'three'
+import { weatherPlates } from './orbital-wear.js'
 
 const clamp = x => Math.max(0, Math.min(255, x))
 const seed = n => () => (n = Math.imul(n, 1664525) + 1013904223 >>> 0) / 4294967296
 
 // The brushed surface, tangent-space relief and ORM texture come from the same
 // height field so even hairline scratches catch the carrier's light coherently.
-export function hullFinish(size) {
+export function hullFinish(size,architecture=false) {
   const rng=seed(61483)
   const n=size*size
   const color=new Uint8Array(n*4),normal=new Uint8Array(n*4),orm=new Uint8Array(n*4)
@@ -26,10 +28,13 @@ export function hullFinish(size) {
     const dx=Math.min(x,grid-x),dy=Math.min(y,grid-y)
     const seam=Math.min(dx,dy),bolt=Math.hypot(dx-grid*.04,dy-grid*.04)/grid
     const v=mottle[i],grit=rng()-.5
-    const dirt=12*v+4*lines[a]+9*grit
+    // Recesses collect a narrow band of residue. Keep the flat plate smooth
+    // enough for the deck's broad reflected light to read at eye level.
+    const edge=Math.max(0,1-seam/(grid*.065))
+    const dirt=10*v+3*lines[a]+7*grit-26*edge*edge
     const scratch=bolt<.009||seam<grid*.004
     const ridge=seam>grid*.004&&seam<grid*.014 || (bolt>.009&&bolt<.016)
-    height[i]=v*.18+grit*.035+lines[b]*.012+(scratch?-.95:ridge?.28:0)
+    height[i]=v*.095+grit*.018+lines[b]*.009+(scratch?-.95:ridge?.28:0)
     const shade=clamp(222+dirt+(scratch?-129:ridge?24:0))
     color.set([shade,shade,clamp(shade+2),255],i*4)
     orm.set([255,clamp(164+dirt*2+v*34),clamp(210-dirt*1.4),255],i*4)
@@ -62,6 +67,7 @@ export function hullFinish(size) {
       orm[i*4+1]=105
     }
   }
+  if(architecture)weatherPlates(size,color,orm,height,mottle,rng)
   for(let i=0;i<n;i++){
     const x=i%size,y=(i/size)|0
     const gx=height[((x-1)&size-1)+y*size]-height[((x+1)&size-1)+y*size]
@@ -135,10 +141,11 @@ function graphics(low){
   }
   const paper='#e8e1ca',navy='#11202c',gold='#ffad40',aqua='#93ecff'
   tile('transfer',()=>{
-    box(0,0,512,128,navy);box(0,0,108,128,gold)
-    label('01',54,68,79,navy,96);label('TRANSFER',128,53,59,paper,363,'left')
-    label('APHELION     /     FLIGHT DECK',129,101,22,aqua,345,'left')
-    box(130,80,355,2,'#608093')
+    box(0,0,512,128,'#1a2933')
+    box(22,17,12,94,'#d5772b')
+    label('01',86,69,88,'#c5c9c2',80)
+    label('TRANSFER',153,68,58,'#b6c0bd',238,'left')
+    for(let i=0;i<6;i++)box(438+i*8,22,3,84,'#46545b')
   })
   tile('aft',()=>{
     box(0,0,512,128,'#1a3042');box(4,6,504,4,aqua)
@@ -149,22 +156,17 @@ function graphics(low){
     box(0,0,512,128,navy);box(0,0,36,128,'#c55814')
     label('APHELION',274,63,82,paper,418)
   })
-  tile('counter',()=>{
-    box(0,0,512,128,'#0d1a23')
-    box(5,8,229,5,aqua);box(278,8,229,5,gold)
-    deckArrow(ctx,53,56,-1,aqua);label('B',139,58,83,aqua,97)
-    label('A',373,58,83,gold,97);deckArrow(ctx,459,56,1,gold)
-    label('ARRAY',126,106,20,paper,174)
-    label('TURBINE',386,106,20,paper,174)
-    box(255,16,3,96,'#576773')
-  })
-  tile('junction',()=>{
-    box(0,0,512,128,'#182737')
-    box(5,7,239,5,gold);box(268,7,239,5,aqua)
-    deckArrow(ctx,53,56,-1,gold);label('A',139,58,79,gold,97)
-    label('B',373,58,79,aqua,97);deckArrow(ctx,459,56,1,aqua)
-    label('TURBINE',126,108,20,paper,173);label('ARRAY',386,108,20,paper,173)
-    box(255,16,3,96,'#576773')
+  for(const id of ['counter','junction'])tile(id,()=>{
+    box(0,0,512,128,'#11212b')
+    box(255,21,2,86,'#42505a')
+    for(const side of [-1,1]){
+      const port=(id==='counter'?1:-1)===side
+      const color=port?gold:aqua,x=256+side*107
+      deckArrow(ctx,256+side*211,64,side,color)
+      label(port?'A':'B',x,51,93,color,100)
+      label(port?'TURBINE':'ARRAY',x,104,22,paper,134)
+      for(const y of [13,115])box(254+side*242,y-2,5,5,'#68717a')
+    }
   })
   for(const [name,title,c] of [['A','TURBINE',gold],['B','ARRAY',aqua]]){
     tile(name,()=>{
@@ -302,6 +304,46 @@ function graphics(low){
     label(['PRESSURE TEST','VENT  /  3B','OPEN CIRCUIT','LIFE SUPPORT'][j],20,64,46,paper,375,'left')
     for(let k=0;k<4;k++)box(424+k*21,26,8,73,k===3?gold:paper)
   })
+  const stations=[
+    ['quarantine','QUARANTINE','SUIT SCAN   /   MEDICAL    •    01','#18444a'],
+    ['lifeboat','ESCAPE POD','MANUAL RELEASE    •    02','#843511'],
+    ['emergency','EMERGENCY LOCK','AUTO   /   APPROACH    •    03','#912414'],
+    ['telescope','OBSERVATORY','AIM   /   TRACK THE POD    •    04','#1e3641'],
+    ['launch','LAUNCH RAILS','ACCESS   /   SERVICE ONLY','#17364a'],
+    ['berth','TERN   /   09','RECOVERY   /   CLEAR RAMP','#3f4346'],
+    ['hold','CLEAR OF DOORS','PRESSURE DIFFERENTIAL','#784416'],
+    ['scan','SCAN   /   02','TWO BIOSIGNATURES','#1b4b51'],
+    ['medic','OXYGEN','BREATHING AIR   /   PULL','#2c5459']
+  ]
+  for(const [id,name,sub,color] of stations)tile(id,()=>{
+    box(0,0,512,128,color);box(6,7,7,114,paper)
+    for(let j=0;j<5;j++)box(430+j*13,101,4,13,paper)
+    label(name,252,53,63,paper,450)
+    label(sub,33,102,22,paper,361,'left')
+  })
+  for(const i of [0,1])tile('pulse'+i,()=>{
+    box(0,0,512,128,'#08191b')
+    const color=i?aqua:'#67dda0'
+    label(i?'B  /  02':'A  /  01',18,29,21,color,110,'left')
+    label(i?'118':'74',18,83,69,paper,112,'left')
+    box(141,11,2,104,'#254244')
+    for(let j=0;j<19;j++)box(161+j*18,17,1,91,'#172e2e')
+    for(let j=0;j<6;j++)box(161,17+j*18,326,1,'#172e2e')
+    for(let j=0;j<328;j++) {
+      const a=(j/328*(i?4:3))%1
+      const pulse=(c,w)=>Math.exp(-((a-c)**2)/(w*w))
+      const v=-8*pulse(.15,.05)+6*pulse(.32,.02)-45*pulse(.37,.024)+14*pulse(.414,.022)-14*pulse(.65,.085)
+      box(161+j,68+v+rng()*2,2.3,3.6,color)
+    }
+  },true)
+  tile('thermal',()=>{
+    box(0,0,512,128,'#08242a')
+    label('THERMAL',24,34,28,aqua,198,'left')
+    label('O₂  98%',24,83,44,paper,209,'left')
+    for(let j=0;j<18;j++)box(268+j*12,15,8,93,j<12?'#70b0a6':j<15?gold:'#e96e49')
+  },true)
+  rescueStencils(tile,ctx,box,label)
+  if(index>64)throw Error('Flight deck label atlas overflow')
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
   map.anisotropy=8
@@ -310,14 +352,14 @@ function graphics(low){
 
 export function shipMaterials(low){
   const atlas=graphics(low)
-  const maps=hullFinish(low?256:512)
+  const maps=hullFinish(low?256:512,true)
   const stock={vertexColors:true,...maps,metalnessMap:maps.roughnessMap}
-  const hull=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.57,.57),metalness:.49,roughness:.83})
-  const trim=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.29,.29),metalness:.73,roughness:.61})
+  const hull=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.69,.69),metalness:.48,roughness:.96})
+  const trim=new THREE.MeshStandardMaterial({...stock,normalScale:new THREE.Vector2(.37,.37),metalness:.91,roughness:.72})
   const glass=new THREE.MeshStandardMaterial({map:atlas.map,vertexColors:true,metalness:.37,roughness:.16,
-    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.92})
+    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.58})
   const marking=new THREE.MeshStandardMaterial({map:atlas.map,vertexColors:true,roughness:.61,metalness:.15,
-    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.28,alphaTest:.43})
+    emissiveMap:atlas.map,emissive:0xffffff,emissiveIntensity:.105,alphaTest:.43})
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
   const crystal=new THREE.MeshStandardMaterial({color:0x82bdcc,opacity:.18,transparent:true,metalness:.6,
     roughness:.09,depthWrite:false,side:THREE.DoubleSide})

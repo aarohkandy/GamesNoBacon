@@ -1,3 +1,5 @@
+import { shuttle } from '../shared/tern-ramp.js'
+import { hullFinish } from './orbital-materials.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { dockyard } from './orbital-geometry.js'
@@ -5,7 +7,7 @@ import { dockyard } from './orbital-geometry.js'
 const slate=0x435769, steel=0x8494a0, rubber=0x15222e, iron=0x283b4a
 const ember=0xf5732d, ice=0x90deff, white=0xe9f3ff, yellow=0xffb04d
 const sides=[-1,1]
-const yaw=-Math.PI+.94
+const yaw=shuttle.yaw
 
 // Baked in the shuttle's local frame. Four small skid shadows at the exact
 // strut locations stay sharp even on the smallest directional shadow map.
@@ -69,16 +71,19 @@ function serviceTower(f,side,low) {
   }
 }
 
-// The parked ship is above and beyond the 1.04 m south pressure rail. Its
-// apron has no colliders, and the aft dry dock is visible through the gantry.
-export function dockTern(scene,quality='medium') {
+// The pressure rail secures this apron during matches. Explore replaces
+// its centre span with six metal treads and the Tern's service gangway.
+export function dockTern(scene,quality='medium',manager=undefined) {
   const low=quality==='low'
   const root=new THREE.Group()
   root.name='Tern / south recovery apron'
-  root.position.set(1,1.1,49)
+  root.position.set(shuttle.x,shuttle.y,shuttle.z)
   root.userData.skipDeckReflection=quality!=='high'
   scene.add(root)
-  const hull=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.53,roughness:.52,envMapIntensity:.83})
+  const hull=new THREE.MeshStandardMaterial({
+    ...hullFinish(low?256:512,true),vertexColors:true,metalness:.44,roughness:.78,
+    normalScale:new THREE.Vector2(.58,.58),envMapIntensity:.83
+  })
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
   const beacon=light.clone()
   const dock=dockyard(quality,{hull,light,beacon})
@@ -118,7 +123,7 @@ export function dockTern(scene,quality='medium') {
   fixture.rotation.y=yaw
   fixture.name='Tern / berth 04'
   root.add(fixture)
-  new GLTFLoader().load('/models/tern.glb',model=>{
+  new GLTFLoader(manager).load('/models/tern.glb',model=>{
     model.scene.traverse(m=>{
       if(!(m instanceof THREE.Mesh))return
       m.material.envMapIntensity=1.11

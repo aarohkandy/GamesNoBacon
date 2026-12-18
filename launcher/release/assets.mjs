@@ -1,5 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Keep distribution filtering identical to the packager. Check byte equality,
 // including binaries referenced dynamically after a game or arena loads.
@@ -58,6 +59,19 @@ function completeTake(bytes) {
   return boxes.has('moov') && boxes.has('mdat');
 }
 
+// Only final builds have the story graph and its traversal code. Matching
+// catalogs alone can both omit a new branch or a radio call.
+async function checkDialogueCoverage(installed, clips) {
+  const script = name => import(pathToFileURL(join(installed, 'scripts', name)).href);
+  const { voiceManifest } = await script('voices.mjs');
+  const { transmissions } = await script('transmissions.mjs');
+  const required = new Set([...Object.keys(voiceManifest()), ...Object.keys(transmissions())]);
+  const missing = [...required].filter(id => !clips.has(id));
+  if (missing.length) {
+    throw Error('Missing ' + missing.length + ' of ' + required.size + ' Afterlight recordings, including ' + missing[0]);
+  }
+}
+
 export async function checkVoices(staged, installed) {
   const clips = await readings(staged);
   if (installed) {
@@ -65,6 +79,7 @@ export async function checkVoices(staged, installed) {
     if (clips.size !== approved.size || [...approved].some(([id, duration]) => clips.get(id) !== duration)) {
       throw Error('Rebuild Afterlight. The staged bank differs from the installed voice catalog.');
     }
+    await checkDialogueCoverage(installed, clips);
   }
   const files = [];
   for (const id of clips.keys()) {

@@ -1,9 +1,12 @@
+import { marketSign } from './seattle-market.js'
+
 // Raised structures are supported on existing collision roofs. The horizontal
 // cues in the platform signs line up with the foundry and concourse entrances.
 const ink=0x152530,slate=0x486172,silver=0x9faeb2,brass=0xb18f61
 const orange=0xff6d37,cyan=0x54e0fa,pearl=0xffcd89
 
 export function addDistrictDetails(kit,loc,low){
+  marketSign(kit)
   const f=kit.frame()
   function billboard(x,z,y,angle,width,height,id) {
     const face=kit.frame(x,z,Math.sin(angle),Math.cos(angle))
@@ -33,9 +36,7 @@ export function addDistrictDetails(kit,loc,low){
       face.face(px,y-height*.5-.2,.265,.084,.03,color,'led')
     }
   }
-  billboard(6.17,8.22,6.92,-.27,2.85,5.59,0)
   billboard(-6.14,-5.08,6.34,Math.PI-.22,2.58,4.87,3)
-  billboard(-10.46,21.51,7.42,1.31,2.9,5.56,2)
   billboard(23.04,14.1,7.71,-1.43,2.83,5.45,1)
   billboard(-15.07,-18.66,7.99,1.38,3.08,5.93,3)
   billboard(12.42,-33.83,7.63,-1.14,2.56,4.92,6)
@@ -91,8 +92,16 @@ export function addDistrictDetails(kit,loc,low){
     f.pipe(x,5.5,20.23,.067,1.64,slate)
     f.pipe(x,6.28,20.23,.11,.145,orange,'led')
   }
-  for(const [x,c] of [[-7.08,orange],[4.66,cyan]]) {
-    const y=x<0?4.82:4.59
+  for(const [x,c] of [[-8.344,orange],[4.66,cyan]]) {
+    const u=(x+11.27)/20.23
+    const y=5.91+.14*u-1.47*u*(1-u)*4
+    f.box(x,y,20.23,.079,.094,.354,brass,'trim')
+    for(const s of [-1,1])f.pipe(x,y,20.23+s*.118,.048,.134,ink)
+    f.box(x,y-.366,20.26,.523,.087,.269,slate)
+    f.box(x,y-.542,20.26,1.356,.065,.557,silver,'trim')
+    if(!low)for(let k=-5;k<=5;k++){
+      f.box(x+.104*k,y-.461,20.26,.049,.132,.519,slate,'trim')
+    }
     f.box(x,y-.21,20.26,.04,.45,.06,ink)
     f.box(x,y-.49,20.26,1.31,.21,.49,ink)
     f.box(x,y-.58,20.26,1.12,.062,.423,c,'led')
@@ -105,47 +114,4 @@ export function addDistrictDetails(kit,loc,low){
     f.box(x,y1-.22,z,2.95,.48,3.7,ink)
     for(const i of [-1,1])f.beam(x+i*.42,y0+.14,x+i*1.95,y1-.27,z,.295,1.17,slate)
   }
-  // Concrete-mounted planter palms frame the perimeter routes. Individual
-  // drooping fronds have folded pinnae facing both sides of the street.
-  let seed=21780
-  const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-  function palm(x,z,height,scale){
-    const n=low?8:16
-    const endX=x+rand()*.84-.42
-    const center=t=>x+(endX-x)*Math.sin(t*1.5)
-    for(let i=0;i<n;i++) {
-      const t=i/n,s=(i+1)/n
-      const cx=center(t),bx=center(s),r=.21-.093*t
-      f.beam(cx,.42+t*height,bx,.42+s*height,z,r*2,r*2,i%2?0x645244:0x735c49,'trim')
-      f.pipe(cx,.43+t*height,z,r*1.28,.071,0x453f3b,'trim',7)
-    }
-    const color=[0x1c6053,0x397759,0x337562,0x285f50,0x185345]
-    const span=low?8:13
-    for(let j=0;j<span;j++){
-      const angle=(j+rand()*.5)*2*Math.PI/span
-      const axis=kit.frame(endX,z,Math.sin(angle),Math.cos(angle))
-      const length=(1.55+rand()*1.34)*scale
-      const rise=.92+rand()*.85
-      const fall=1.21+rand()*.85
-      const top=height+.42
-      const point=(t,s=0)=>axis.p(s,top+rise*t*2.4-fall*t*t*2.1,t*length)
-      const steps=low?8:18
-      for(let i=0;i<steps;i++){
-        const a=i/steps,b=(i+1)/steps
-        const left=point(a,-.024),right=point(a,.024),l=point(b,-.021),r=point(b,.021)
-        axis.quad('trim',0x536749,left,l,r,right)
-        axis.quad('trim',0x7b934a,right,r,l,left)
-        for(const side of [-1,1]){
-          const w=Math.sin((a*.95+.047)*Math.PI)*(.25+.17*rand())*scale
-          const tip=axis.p(w*side,point(a+.037)[1]-w*.75,(a+.063)*length)
-          const edge=axis.p((w+.016)*side,tip[1]-.03,(a+.102)*length)
-          const start=point(a,side*.016),end=point(a+.046,side*.016)
-          const tint=color[(i+j+(side>0?1:0))%color.length]
-          axis.quad('trim',tint,start,tip,edge,end)
-          axis.quad('trim',tint,end,edge,tip,start)
-        }
-      }
-    }
-  }
-  for(const [x,z,h,s] of [[-33.2,28.96,5.1,1.05],[-34.65,-21.2,5.31,.97],[-10.68,-34,5.44,.97],[32.42,21.4,4.65,1.03],[9.28,33.6,5.85,1.12],[32.3,-30.2,5.12,.94]])palm(x,z,h,s)
 }

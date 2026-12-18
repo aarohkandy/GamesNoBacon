@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { boxes, nav, sites, spawns } from '../shared/arena.js'
 import { clearPath, visible } from '../shared/physics.js'
 import { buildArena } from '../client/arena.js'
+import { scanMaps } from '../client/materials.js'
 
 test('every start and uplink connects to the same navigable street network', () => {
   const nodes = [...spawns.a, ...spawns.b, ...sites, ...nav]
@@ -27,6 +28,7 @@ test('every start and uplink connects to the same navigable street network', () 
 // Exercise the real mesh generator independently of the browser rasterizer.
 // Canvas drawing is checked in the browser smoke test.
 test('Cape Solis meshes are finite, batched, and less dense on low quality', () => {
+  for (const id of ['concrete','plaster','masonry','stone','timber']) scanMaps(id)
   const previous = globalThis.document
   globalThis.document = {
     createElement() {
@@ -61,9 +63,14 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       const paving = group.getObjectByName('Solis / paving')
       assert.equal(paving.geometry.getAttribute('uv1').count, paving.geometry.getAttribute('uv').count)
       assert.equal(paving.material.aoMap.channel, 1)
-      for (const name of ['paving','stone','timber','plaster']) {
-        const material = group.getObjectByName('Solis / ' + name).material
-        assert.equal(material.bumpMap, quality === 'low' ? null : material.map)
+      for (const name of ['stone','plaster','timber','paving']) {
+        const {material} = group.getObjectByName('Solis / ' + name)
+        const scan=scanMaps(name==='paving' ? 'concrete' : name)
+        const reduced=quality==='low' && name==='timber'
+        assert.ok(material.normalMap===(reduced?null:scan.normalMap), name+' should use the scan normal')
+        assert.ok(material.roughnessMap===(reduced?null:scan.roughnessMap), name+' should use surface roughness')
+        assert.equal(material.bumpMap,null)
+        if (name!=='paving') assert.ok(material.map===scan.map, name+' should use its colour scan')
       }
       // Both routes should be legible from the covered walkway before the
       // player chooses a side of the planter. The sign faces the Quay.

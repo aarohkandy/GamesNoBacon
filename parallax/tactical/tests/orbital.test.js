@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { buildOrbital } from '../client/orbital.js'
 import { transferBridge } from '../client/orbital-infrastructure.js'
 import { deckArrow, hullFinish } from '../client/orbital-materials.js'
+import { plateUV } from '../client/orbital-wear.js'
+import { shutter } from '../client/orbital-workshop.js'
 import { boxes, sites, spawns } from '../shared/cape.js'
 
 function assemble(quality){
@@ -75,6 +77,56 @@ test('Hull finish is deterministic with tangent relief and varied roughness',()=
   assert.ok(channels(a.roughnessMap,1).size>80)
   assert.equal(a.map.colorSpace,THREE.SRGBColorSpace)
   assert.equal(a.normalMap.colorSpace,THREE.NoColorSpace)
+})
+
+test('workshop finishes distinguish bare steel, hand contact, gasket dirt and intact paint',()=>{
+  for(const size of [256,512]){
+    const {map,roughnessMap}=hullFinish(size,true)
+    function patch(tile,l,b,r,t){
+      const [x,y,right,,,top]=plateUV(tile,l,b,r,t)
+      let bright=0,rough=0,metal=0,n=0
+      for(let v=Math.ceil(y*size);v<top*size;v++)for(let u=Math.ceil(x*size);u<right*size;u++){
+        const k=4*(v*size+u)
+        bright+=map.image.data[k+1]
+        rough+=roughnessMap.image.data[k+1]
+        metal+=roughnessMap.image.data[k+2]
+        n++
+      }
+      return {bright:bright/n,rough:rough/n,metal:metal/n}
+    }
+    const paint=patch(2,.24,.26,.8,.68)
+    assert.ok(patch(2,.005,.38,.045,.6).bright<paint.bright*.85)
+    const rub=patch(1,.695,.315,.73,.365)
+    assert.ok(rub.rough<paint.rough*.84)
+    assert.ok(rub.metal>paint.metal+25)
+    assert.ok(patch(2,.695,.315,.73,.365).metal<rub.metal-25,'the other leaf stays painted')
+    const strike=patch(3,.61,.235,.76,.305)
+    assert.ok(strike.metal>paint.metal+14)
+  }
+})
+
+test('a cart strike crosses multiple shutter folds while the two guide tracks stay straight',()=>{
+  const folds=[]
+  const frame=new Proxy({
+    surface(points,_tint,kind,_shade,uv){
+      if(kind==='hull')folds.push({points,uv})
+    }
+  },{get:(o,k)=>o[k]||(()=>{})})
+  shutter(frame,0,3,122,false)
+  const bent=new Set()
+  for(const {points,uv} of folds){
+    for(let j=0;j<2;j++){
+      const [x,y,z]=points[j]
+      const normalizedY=(uv[1]-.5)*2
+      if(Math.abs(x)>1.29)assert.equal(z,.188)
+      if(z<.17){
+        bent.add(normalizedY)
+        assert.ok(y<1.27,'impact should be below the pull')
+        assert.ok(Math.abs(normalizedY-.27)<.11,'damage matches the steel texture')
+      }
+    }
+  }
+  assert.ok(bent.size>=2)
 })
 
 test('The forward pressure window leaves the orbital flyby in sight',()=>{

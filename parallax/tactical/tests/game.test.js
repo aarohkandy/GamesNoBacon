@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import { sites } from '../shared/arena.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
-import { createGame, joinGame, leaveGame, buy, step } from '../shared/game.js'
+import { createGame, joinGame, leaveGame, buy, step, RULES } from '../shared/game.js'
 
 const FRAME = 1 / 60
 
@@ -71,7 +71,7 @@ test('createGame starts a deterministic five-a-side buy phase', () => {
   assert.equal(first.players.filter(({ team }) => team === 'a').length, 5)
   assert.equal(first.players.filter(({ team }) => team === 'b').length, 5)
   assert.equal(new Set(first.players.map(({ id }) => id)).size, 10)
-  assert.ok(first.players.every(({ bot, alive, hp, money }) => bot && alive && hp === 100 && money === 3200))
+  assert.ok(first.players.every(({ bot, alive, hp, money }) => bot && alive && hp === RULES.maxHealth && money === 3200))
   assert.equal(first.phase, 'buy')
   assert.equal(first.remaining, 15)
   assert.equal(first.round, 1)
@@ -169,7 +169,7 @@ test('reload transfers reserve tags and slot switching preserves both magazines'
   enterLive(game)
 
   player.ammo = 7
-  player.reserve = 30
+  player.reserve = GEAR.vector.mag - player.ammo + 12
   step(game, inputFor(player, { reload: true }), FRAME)
   assert.ok(player.reload > 0)
   advance(game, GEAR.vector.reload + 0.05)
@@ -274,7 +274,7 @@ test('elimination resolves a round and the next round restores every player', ()
   assert.equal(game.phase, 'buy')
   assert.equal(game.round, 2)
   assert.equal(game.device, null)
-  assert.ok(game.players.every(({ alive, hp }) => alive && hp === 100))
+  assert.ok(game.players.every(({ alive, hp }) => alive && hp === RULES.maxHealth))
 })
 
 test('first to five enters match end, then resets for a rematch', () => {
@@ -295,5 +295,5 @@ test('first to five enters match end, then resets for a rematch', () => {
   assert.equal(game.phase, 'buy')
   assert.equal(game.round, 1)
   assert.deepEqual(game.score, { a: 0, b: 0 })
-  assert.ok(game.players.every(({ alive, hp }) => alive && hp === 100))
+  assert.ok(game.players.every(({ alive, hp }) => alive && hp === RULES.maxHealth))
 })

@@ -8,7 +8,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { WebSocket } from 'ws'
-import { parseInvite, gameCommand, startGuest, loadAssets } from '../guest.mjs'
+import { parseInvite, gameCommand, startGuest, loadAssets, guestInstructions } from '../guest.mjs'
 import { startHost } from '../../../parallax/tactical/server/host.js'
 import { productionClient } from './production-client.mjs'
 
@@ -71,6 +71,8 @@ test('allow only the gameplay wire contract, not sensor data or arbitrary payloa
   assert.deepEqual(gameCommand(seat),seat)
   const action={type:'input',seq:1,forward:.9,fire:true,yaw:Math.PI,pitch:0,slot:1,interact:false}
   assert.deepEqual(gameCommand(action),action)
+  assert.deepEqual(gameCommand({...action,wave:true}),{...action,wave:true})
+  assert.equal(gameCommand({...action,wave:[]}),null)
   for (const validForMs of [0,80,285]) assert.deepEqual(gameCommand({...action,validForMs}),{...action,validForMs})
   for (const validForMs of [-1,286,'80',null,NaN]) assert.equal(gameCommand({...action,validForMs}),null)
   const stamped={...action,validForMs:140,validUntilMs:8120800456.125}
@@ -150,7 +152,7 @@ test('guest binds only to loopback, rejects unrelated pages and never forwards H
   assert.equal(dials,0)
 })
 
-for (const map of ['cape','ridge']) test(map+' LAN invite supports two players and a guest reconnect',async t=>{
+for (const map of ['cape','ridge','bay', 'quad']) test(map+' LAN invite supports two players and a guest reconnect',async t=>{
   const target=map==='cape'?'192.168.20.255':'192.168.21.0'
   t.mock.method(os,'networkInterfaces',()=>({en0:[nic('192.168.20.23')]}))
   const invite=parseInvite('http://'+target+':4783/?arena='+map+'&mode=lan')
@@ -217,4 +219,30 @@ for (const map of ['cape','ridge']) test(map+' LAN invite supports two players a
   browser.leave()
   await closed
   for (const frame of browser.sent) assert.deepEqual(gameCommand(frame),frame)
+})
+
+test('Explore together keeps invite pinning and accepts only a quantized game pose and progress',t=>{
+  t.mock.method(os,'networkInterfaces',()=>({en0:[nic('192.168.1.11','255.255.255.0')]}))
+  assert.deepEqual(parseInvite('http://192.168.1.100:4783/?arena=quad&mode=trail'),{host:target,arena:'quad',tour:true})
+  const join={type:'join',mode:'trail',map:'quad'}
+  assert.deepEqual(gameCommand(join),join)
+  assert.equal(gameCommand({...join,name:'x'}),null)
+  const move={type:'scout',x:3,y:1.22,z:-46,yaw:-.427,pitch:.17,flags:8,mask:1025}
+  assert.deepEqual(gameCommand(move),move)
+  for(const fields of [{left:[]},{flags:32},{mask:65536},{mask:1.5},{eye:0},{x:null},{y:'5'},{yaw:4},{pitch:2}]){
+    assert.equal(gameCommand({...move,...fields}),null)
+  }
+  assert.equal(gameCommand({type:'scout',flags:4}),null)
+  assert.throws(()=>parseInvite('http://192.168.1.100:4783/?arena=quad&mode=trail&name=Aster'))
+})
+
+test('the Terminal instructions match the mode in the host invite',t=>{
+  t.mock.method(os,'networkInterfaces',()=>({en0:[nic('192.168.1.11')]}))
+  const base='http://'+target+':4783/?arena=cape&mode='
+  const shared=guestInstructions(parseInvite(base+'trail'))
+  assert.match(shared,/Explore together.*Explore with camera/)
+  assert.doesNotMatch(shared,/Private LAN/)
+  for(const link of [target, base+'lan']){
+    assert.match(guestInstructions(parseInvite(link)),/Private LAN.*Join with camera/)
+  }
 })

@@ -1,0 +1,93 @@
+name: Portable game checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/arcade-playable]
+    paths:
+      - '.github/workflows/portable-checks.yml'
+      - 'afterlight/**'
+      - 'crosswind/**'
+      - 'parallax/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.game }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [afterlight, crosswind, parallax]
+    defaults:
+      run:
+        working-directory: ${{ matrix.game }}
+        shell: bash
+    env:
+      GAME: ${{ matrix.game }}
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      NPM_CONFIG_IGNORE_SCRIPTS: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ${{ matrix.game }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - name: Verify Linux Node binary and install locked dependencies
+        id: install
+        run: |
+          # Same Linux x64 binary digest as launcher/compute/render.mjs.
+          echo "41a74efb34cbde5c7632cdac0cf8bd1a14d0b8d73dc1e82755014d9a9ce70f5c  $(command -v node)" | sha256sum --check
+          npm ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm"
+      - name: Lint
+        run: |
+          if [[ "$GAME" == crosswind ]]; then npm run check; else npm run lint; fi
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Node unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          case "$GAME" in
+            afterlight) files=(tests/*.test.mjs) ;;
+            crosswind)  files=(tests/*.test.js) ;;
+            parallax)   files=(tactical/tests/*.test.js) ;;
+          esac
+          # Reserve game hosts, LAN integration and full matches for separate checks.
+          units=()
+          for file in "${files[@]}"; do
+            case "$file" in
+              tests/interfaces.test.js|tests/network.test.js|tests/reconnect.test.js|tests/solo-ready.test.js) continue ;;
+              tactical/tests/network.test.js|tactical/tests/reconnect.test.js|tactical/tests/wifi-invite.test.js|tactical/tests/scrimmage.test.js) continue ;;
+            esac
+            units+=("$file")
+          done
+          (( ${#units[@]} > 0 ))
+          result=0
+          node --test --test-concurrency=1 \
+            --test-reporter=dot --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/node.tap" \
+            "${units[@]}" || result=$?
+          printf '### %s Node tests\n\n' "$GAME" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^# (pass|fail|skipped|todo) [0-9]+$' "$RUNNER_TEMP/node.tap" \
+            | sed 's/^# /- /' | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$result"
+      - name: Parallax roam unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.game == 'parallax' }}
+        run: npm run test:roam -- --reporter=dot --reporter=github-actions
+      - name: Validate build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          npm run build
+          test -s dist/index.html
+          if [[ "$GAME" == parallax ]]; then test -s dist/roam.html; fi
+          if [[ "$GAME" == afterlight ]]; then
+            diff -qr assets/voices dist/assets/voices
+            cmp src/voice-catalog.js dist/src/voice-catalog.js
+          fi

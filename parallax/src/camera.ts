@@ -2,6 +2,7 @@ import type { Capture, InferenceMessage } from './inference-protocol'
 import { FrameClock, type DeliveredFrame } from './camera-timing'
 
 const TARGET_FPS = 24
+const SAMPLE_MS = 1000 / TARGET_FPS
 const FRAME_TIMEOUT = 4000
 const INITIALIZATION_TIMEOUT = 25000
 
@@ -10,7 +11,7 @@ function cameraError(error: unknown): Error {
     switch (error.name) {
       case 'NotAllowedError':
       case 'SecurityError':
-        return new Error('Camera access was denied. Allow camera access in your browser and macOS Privacy settings, or play with the keyboard.')
+        return new Error('Camera access was denied. Allow the camera for localhost, then try again. On Mac, check System Settings › Privacy & Security › Camera.')
       case 'NotFoundError':
       case 'OverconstrainedError':
         return new Error('No camera was found. Connect a camera or play with the keyboard.')
@@ -44,7 +45,7 @@ export class LocalCamera {
   async start(): Promise<void> {
     this.stop()
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.createImageBitmap || !globalThis.OffscreenCanvas) {
-      throw new Error('Use an up-to-date browser on localhost for camera play, or play with the keyboard.')
+      throw new Error('Open this localhost link in Chrome or Safari on your Mac, then enable the camera again.')
     }
     const session = new AbortController()
     const { signal } = session
@@ -87,7 +88,9 @@ export class LocalCamera {
       let suspendedAt = -Infinity
       let running = false
       let busy = false
+      let pendingAt = -Infinity
       let lastSent = -Infinity
+      let lastVideoTime = -1
       let frameTimer = 0
       let ready!: () => void
       let rejectStartup!: (error: Error) => void
@@ -104,15 +107,33 @@ export class LocalCamera {
         this.stop()
         this.onError(message)
       }
+      // A live track can freeze between callbacks, even before the first
+      // exposure. Cover both the device and worker with one visible-page
+      // deadline. Empty pose results count as healthy video deliveries.
+      const watchFrames = () => {
+        if (!running || signal.aborted) return
+        window.clearTimeout(frameTimer)
+        if (document.hidden) return
+        frameTimer = window.setTimeout(() => {
+          if (!document.hidden) fail(busy
+            ? 'Tracking stopped responding. Restart camera control.'
+            : 'The camera stopped sending video. Check your camera and try again.')
+        }, FRAME_TIMEOUT)
+      }
       track.addEventListener('ended', () => fail('Camera disconnected. Reconnect and calibrate again.'), { signal })
       window.addEventListener('pagehide', () => this.stop(), { signal })
       const suspend = () => {
+        pendingAt = -Infinity
         suspendedAt = performance.now()
         if (running) this.onFrame({ time: suspendedAt, capturedAt: suspendedAt, poses: [], hands: [] })
       }
       track.addEventListener('mute', suspend, { signal })
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) suspend()
+        // A suspended tab may return with a different, already stale frame.
+        // Wait for the next exposure before passing input to the tracker.
+        else lastVideoTime = video.currentTime
+        watchFrames()
       }, { signal })
       worker.onerror = event => {
         console.error('Local tracking worker failed', event.message)
@@ -126,10 +147,13 @@ export class LocalCamera {
           console.error('Local inference failed', data.message)
           return fail('Local tracking failed. Restart camera control or play with the keyboard.')
         }
-        window.clearTimeout(frameTimer)
         busy = false
         if (!track.muted && !document.hidden && data.frame.time > suspendedAt) {
+          watchFrames()
           this.onFrame(clock.deliver(data.frame, performance.now()))
+          // A new exposure can arrive just before inference finishes. One
+          // missed 10 Hz callback can push the next result past input expiry.
+          if (pendingAt > suspendedAt && performance.now() - pendingAt <= SAMPLE_MS) capture(pendingAt)
         }
       }
 
@@ -139,13 +163,12 @@ export class LocalCamera {
       signal.addEventListener('abort', () => window.clearTimeout(frameTimer), { once: true })
       await Promise.race([Promise.all([video.play(), models]), timeout, cancelled])
       signal.throwIfAborted()
-      window.clearTimeout(frameTimer)
       running = true
+      watchFrames()
 
-      // Keep at most one image in flight. Dropping intermediate frames instead
-      // of queueing them avoids replaying old gestures when the CPU is busy.
+      // Keep one bitmap in flight. Remember only the most recent callback
+      // time while busy so a late read never extends the life of an input.
       let callback = 0
-      let lastVideoTime = -1
       const schedule = () => {
         callback = video.requestVideoFrameCallback
           ? video.requestVideoFrameCallback(sample)
@@ -155,16 +178,21 @@ export class LocalCamera {
         if (signal.aborted) return
         schedule()
         const time = performance.now()
-        if (busy || track.muted || document.hidden || video.readyState < 2 ||
-            video.currentTime === lastVideoTime || time - lastSent < 1000 / TARGET_FPS) return
+        if (track.muted || document.hidden || video.readyState < 2 ||
+            video.currentTime === lastVideoTime || time - lastSent < SAMPLE_MS) return
         lastVideoTime = video.currentTime
-        lastSent = time
+        if (busy) pendingAt = time
+        else capture(time)
+      }
+      const capture = (time: number) => {
+        pendingAt = -Infinity
+        if (signal.aborted || track.muted || document.hidden || video.readyState < 2) return
+        lastSent = performance.now()
         busy = true
-        frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), FRAME_TIMEOUT)
         createImageBitmap(video, clock.bitmapOptions(video.videoWidth, video.videoHeight)).then(image => {
           if (signal.aborted) return image.close()
-          const capture: Capture = { image, time }
-          worker.postMessage(capture, [image])
+          const message: Capture = { image, time }
+          worker.postMessage(message, [image])
         }).catch(error => {
           if (signal.aborted) return
           console.error('Camera image capture failed', error)

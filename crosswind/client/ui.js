@@ -3,6 +3,7 @@ import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon } from './ui-gear.js'
 import { arenaHref, launcherMode } from './launcher-mode.js'
+import { routes, evacuationResult } from './evacuation.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 const arenaOrder = Object.keys(ARENAS)
@@ -10,7 +11,7 @@ const currentIndex = arenaOrder.indexOf(mapId)
 const padded = n => String(n).padStart(2, '0')
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
+const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: 0 }
 const key = 'crosswind.preferences.v1'
 const credits = new Intl.NumberFormat('en-US')
 const difficultyTag = level => level === 10 ? ' · Extreme' : ''
@@ -40,7 +41,7 @@ const clock = seconds => {
   const s = Math.max(0, Math.ceil(seconds))
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
-function loadPreferences() {
+export function loadPreferences() {
   const prefs = { ...defaults }
   try {
     const saved = JSON.parse(localStorage.getItem(key))
@@ -50,11 +51,16 @@ function loadPreferences() {
     if (['low', 'medium', 'high'].includes(saved.quality)) prefs.quality = saved.quality
     if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
     if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
-    if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
   } catch (err) {
     console.warn('Crosswind could not read preferences.', err)
   }
   return prefs
+}
+
+// Sound is a choice for this page only, including when older saves contain a volume.
+export function savePreferences(settings) {
+  try { localStorage.setItem(key, JSON.stringify({ ...settings, volume: undefined })) }
+  catch (err) { console.warn('Crosswind could not save preferences.', err) }
 }
 
 function renderLAN(id, server) {
@@ -270,6 +276,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   document.documentElement.dataset.arena = mapId
   document.title = 'Crosswind · ' + arenaName
   setText('map-name', arenaName)
+  setText('route-name', routes[mapId].service)
+  setText('route-event', routes[mapId].event)
   setText('score-map', arenaName)
   show('tram-guide', mapId === 'storm')
   show('tram-tip', mapId === 'storm')
@@ -303,13 +311,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   for (const team of ['a', 'b']) {
     pips[team] = Array.from({ length: 5 }, () => byId('alive-' + team).appendChild(document.createElement('i')))
   }
-  function save() {
-    try { localStorage.setItem(key, JSON.stringify(settings)) }
-    catch (err) { console.warn('Crosswind could not save preferences.', err) }
-  }
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
-    save()
+    savePreferences(settings)
     onMapChange(target, arenaHref(window.location, target, mode))
   }
   for (const id of ['map-prev', 'map-next']) {
@@ -397,7 +401,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     // Discard the dissolved room before waiting for the next server poll.
     if (mode === 'lan') setServer({ lan: server.lan, urls: server.urls, players: 0 })
     else renderMode()
-    save()
+    savePreferences(settings)
     clearTimeout(setupTimer)
     if (waitingForHost) {
       show('setup-note', false)
@@ -495,10 +499,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   for (const id of ['quality', 'sensitivity', 'volume']) {
     const el = input(id)
     el.value = String(settings[id])
-    el.addEventListener('input', () => {
+    el.addEventListener('input', event => {
+      if (id === 'volume' && (!event.isTrusted || !dialog('settings').open)) {
+        el.value = String(settings.volume)
+        return
+      }
       settings[id] = id === 'quality' ? el.value : el.valueAsNumber
       settingsLabels()
-      save()
+      savePreferences(settings)
       onSettings({ ...settings })
     })
   }
@@ -537,7 +545,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     }
     settings.name = input('name').value.trim() || defaults.name
     input('name').value = settings.name
-    save()
+    savePreferences(settings)
     show('menu-error', false)
     connecting = true
     renderMode()
@@ -595,6 +603,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       lastPhaseNote = phaseNote
     }
     show('banner', done)
+    const outcome = evacuationResult(mapId,game)
+    show('map-block', !outcome)
+    show('evacuation-result', !!outcome)
+    setText('evacuation-result', outcome)
     show('match-actions', game.phase === 'finished')
     const personal = personalResult(game)
     show('personal-result', !!personal)

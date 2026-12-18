@@ -67,3 +67,32 @@ test('low graphics budget uses fewer vehicles and deterministic compact procedur
   assert.equal(scene.getObjectByName('Aphelion / Lumen and the terminator').material.uniforms.uWeather.value.image.width,256)
   assert.ok(resourceCount(scene).draws<21)
 })
+
+test('The cupola launches a single tender from below the port deck and reuses it on return',()=>{
+  const scene=new THREE.Scene()
+  const update=buildOrbitalSky(scene,'medium')
+  const camera=new THREE.PerspectiveCamera()
+  camera.position.set(-83.5,8.01,-7.81)
+  update(1,camera)
+  const tender=scene.getObjectByName('Aphelion / returning tender')
+  assert.ok(tender.position.y<0)
+  const shell=scene.children.filter(n=>n.isMesh&&n.renderOrder===0)
+  const ray=new THREE.Raycaster(),direction=new THREE.Vector3()
+  const last=tender.position.clone()
+  for(let i=1;i<160;i++){
+    update(1+i/10,camera)
+    direction.subVectors(tender.position,last)
+    ray.far=direction.length()
+    ray.set(last,direction.normalize())
+    assert.equal(ray.intersectObjects(shell,false).length,0)
+    if(i===50)assert.ok(tender.position.y>10&&tender.position.z< -44)
+    last.copy(tender.position)
+  }
+  camera.position.x=0
+  update(18,camera)
+  assert.ok(!tender.visible)
+  camera.position.x=-83.5
+  update(29,camera)
+  assert.equal(scene.getObjectByName('Aphelion / returning tender'),tender)
+  assert.ok(tender.visible&&tender.position.y<0)
+})

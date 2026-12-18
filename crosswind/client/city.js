@@ -52,9 +52,10 @@ export function buildCity(scene,quality='medium') {
   let seed=703239
   const random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   buildFacades(world,art,random,true)
-  buildRooms(world,art,random,true)
+  const lamps = buildRooms(world,art,random,true)
   const materials = finishes(art)
   const group=world.finish(materials)
+  group.userData.lamps = lamps
   const clock=scalableDetail(group)
   group.userData.setQuality(quality)
   addInteriorLighting(group,clock)

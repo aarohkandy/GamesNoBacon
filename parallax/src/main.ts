@@ -4,6 +4,7 @@ import { applyDaylight, createAtmosphere } from './atmosphere'
 import { Soundscape } from './audio'
 import { LocalCamera } from './camera'
 import { Chart } from './chart'
+import { conversationView } from './conversation-view'
 import { buildDistricts } from './districts'
 import { Encounters } from './encounters'
 import { Gestures } from './gestures'
@@ -77,7 +78,7 @@ class Parallax {
   private mode:UIState['mode']='keyboard'
   private graphics:Graphics='medium'
   private mirror=true
-  private muted=false
+  private muted=true
   private error=''
   private cameraStatus:'active'|'inactive'|'denied'|'error'='inactive'
   private subjects=0
@@ -88,6 +89,8 @@ class Parallax {
   private mouseDown=false
   private click=false
   private drag=false
+  private dragX=0
+  private dragY=0
   private jump=false
   private interact=false
   private pinch=false
@@ -112,6 +115,9 @@ class Parallax {
   private renders=0
   private second=0
   private baseFov=70
+  private portrait:ReturnType<typeof conversationView>|null=null
+  private portraitAge=0
+  private readonly stillPortrait=matchMedia('(prefers-reduced-motion: reduce)')
   constructor(){
     const {world:w,renderer:r,camera,sun}=this
     r.autoClear=false
@@ -231,6 +237,13 @@ class Parallax {
     this.renderer.setSize(w,h,false)
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
+    if(this.screen==='dialogue')this.frameConversation()
+  }
+  private frameConversation(){
+    const subject=this.cast.conversationSubject(this.player)
+    const panel=document.querySelector<HTMLElement>('.px-speech')
+    this.portrait=subject&&panel?conversationView(this.world,this.player,subject,
+      this.camera.aspect,panel.offsetTop/Math.max(1,innerHeight)):null
   }
   private notify(text:string,duration=3){this.toastText=text;this.toastTime=this.time+duration}
   private release(){
@@ -245,12 +258,15 @@ class Parallax {
     if(next!=='chart')this.map.hide()
     if(next!=='journal')this.journal.hide()
     this.screen=next
+    this.portrait=null
+    this.portraitAge=0
     if(next==='play'){
       this.hasPlayed=true
       this.routeAt=-10
       canvas.focus({preventScroll:true})
     }
     this.hud()
+    if(next==='dialogue')this.frameConversation()
   }
   private extras(){
     return Object.fromEntries(this.quests.map(q=>[q.key,q.save()]))
@@ -299,7 +315,7 @@ class Parallax {
     this.show('error')
   }
   private async start(mode:UIState['mode']){
-    this.audio.unlock();this.audio.play('ui')
+    this.audio.play('ui')
     if(this.screen==='title'&&!this.hasSave)this.tipTime=this.time+12
     this.stopCamera()
     this.mode=mode
@@ -346,7 +362,7 @@ class Parallax {
   }
   private toggleMirror(){this.mirror=!this.mirror;this.hud()}
   private pause(){if(this.screen==='play')this.show('pause')}
-  private resume(){this.audio.unlock();this.show('play')}
+  private resume(){this.show('play')}
   private chart(){
     if(this.screen==='chart'){this.show(this.beforeMap);return}
     if(this.screen!=='play'&&this.screen!=='pause')return
@@ -409,6 +425,8 @@ class Parallax {
     else{
       if(result==='stay'&&this.cast.story.extra)this.checkpoint(true)
       this.hud()
+      this.portraitAge=0
+      this.frameConversation()
     }
   }
   private bindControls(){
@@ -447,21 +465,30 @@ class Parallax {
     addEventListener('keyup',e=>this.pressed.delete(e.code))
     canvas.addEventListener('mousedown',e=>{
       if(this.screen!=='play'||e.button!==0)return
-      this.audio.unlock()
       this.mouseDown=this.click=true
       if(this.mode==='keyboard'&&!document.pointerLockElement){
         this.drag=true
+        this.dragX=e.clientX
+        this.dragY=e.clientY
         if(canvas.requestPointerLock){
-          const lock=canvas.requestPointerLock()
-          lock?.catch(()=>this.notify('Mouse capture unavailable. Drag to look or use the arrow keys.',4))
+          const fallback=()=>this.notify('Drag to look or use the arrow keys.',4)
+          try{ canvas.requestPointerLock()?.catch(fallback) }
+          catch{ fallback() }
         }
       }
     })
-    addEventListener('mouseup',()=>{this.mouseDown=false;this.drag=false})
+    const releaseMouse=()=>{this.mouseDown=false;this.drag=false}
+    addEventListener('mouseup',releaseMouse)
+    document.addEventListener('mouseleave',()=>{if(!document.pointerLockElement)releaseMouse()})
     addEventListener('mousemove',e=>{
       if(this.screen!=='play'||this.mode!=='keyboard'||(!this.drag&&document.pointerLockElement!==canvas))return
-      this.player.yaw-=e.movementX*.0024
-      this.player.pitch=clamp(this.player.pitch-e.movementY*.00215,-1.34,1.34)
+      const captured=document.pointerLockElement===canvas
+      const dx=captured?e.movementX:e.clientX-this.dragX
+      const dy=captured?e.movementY:e.clientY-this.dragY
+      this.dragX=e.clientX
+      this.dragY=e.clientY
+      this.player.yaw-=dx*.0024
+      this.player.pitch=clamp(this.player.pitch-dy*.00215,-1.34,1.34)
     })
     document.addEventListener('pointerlockchange',()=>{
       if(document.pointerLockElement===canvas){
@@ -603,6 +630,9 @@ class Parallax {
       const a=this.t*.058
       camera.position.set(-17+Math.cos(a)*3,6.5+Math.sin(a)*.37,32+Math.sin(a)*1.6)
       camera.rotation.set(.11,.43+Math.sin(a)*.06,0,'YXZ')
+    }else if(this.portrait){
+      camera.position.copy(this.portrait.position)
+      camera.rotation.set(this.portrait.pitch,this.portrait.yaw,0,'YXZ')
     }else{
       const weight=clamp(p.speed/5.2,0,1)
       camera.position.set(p.x,p.y+1.64+Math.sin(p.stride*2)*.03*weight,p.z)
@@ -610,11 +640,12 @@ class Parallax {
     }
     const fov=title?63:70+clamp((p.speed-5)*1.32,0,6)
     this.baseFov+=(fov-this.baseFov)*(1-Math.exp(-dt*9))
-    camera.fov=this.baseFov
+    camera.fov=this.portrait?.fov??this.baseFov
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     this.atmosphere(this.t,camera)
     this.world.tick(this.t,play||title?dt:0)
-    c.tick(this.t,play||title?dt:0,p,camera,play)
+    if(this.portrait&&!this.stillPortrait.matches)this.portraitAge+=dt
+    c.tick(this.t,play||title?dt:0,p,camera,play,this.portrait?.subject,this.portraitAge)
     if(play){
       for(const quest of this.quests)quest.tick(this.t,dt,p)
       c.aim(camera,this.aimX,this.aimY,this.mode==='camera')

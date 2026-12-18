@@ -15,12 +15,16 @@ function token(value = undefined) {
 
 export function createConnection({ onWelcome, onState, onPurchase, onStatus, onEnd, onLobby }) {
   let socket, opts, resumeToken, retry, watchdog, interrupted
-  let joined = false, resumeAttempt
+  let joined = false, ready = false, resumeAttempt
   function send(message) {
+    // During recovery the old view still samples controls. Discard them
+    // until this socket welcomes the player at the current position.
+    if (!ready && message.type !== 'join' && message.type !== 'leave') return
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
   }
   function retire() {
     clearTimeout(watchdog)
+    ready = false
     const closing = socket
     // Don't wait for a broken connection to finish its closing handshake.
     socket = null
@@ -81,6 +85,7 @@ export function createConnection({ onWelcome, onState, onPurchase, onStatus, onE
       const msg = JSON.parse(e.data)
       switch (msg.type) {
         case 'welcome': {
+          ready = true
           receivedState()
           if (msg.resumeToken) {
             resumeToken = msg.resumeToken

@@ -72,9 +72,9 @@ const skyFragment = `
   }
 `
 
-// Visible slopes have both metre-scale gullies and small bands of stone.
-// Snow settles in the shallow creases, giving the silhouette readable relief
-// even on the inexpensive geometry used for the far ridge.
+// Project the grain in world space so it continues over the radial mesh seam.
+// Screen derivatives recover a surface gradient from the same weather
+// taps that place snow, without a second noise atlas or extra geometry.
 const rockFragment = `
   varying vec3 world;
   varying float ridge;
@@ -84,36 +84,49 @@ const rockFragment = `
   uniform sampler2D weather;
   uniform sampler2D shadeMap;
   void main() {
-    vec3 flatN = normalize(cross(dFdx(world), dFdy(world)));
-    vec3 smoothN = normalize(normalWorld);
-    vec3 n = normalize(mix(flatN, smoothN, .78));
+    vec3 dx = dFdx(world), dy = dFdy(world);
+    vec3 n = normalize(normalWorld);
     vec3 sun = normalize(sunPosition);
-    float face = dot(n, sun);
-    float light = smoothstep(-.37, .79, face);
-    vec2 uv = vec2(world.x * .037 + world.z * .027, world.y * .054 - world.x * .012);
-    float rock = texture2D(weather, uv).r;
-    float seam = texture2D(weather, uv * vec2(.49, 3.61) + .095 * rock).r;
-    float grit = texture2D(weather, uv * vec2(3.78, 5.1)).r;
-    float slope = n.y + .85 * (rock - .49) + .71 * (seam - .5) + .38 * (grit - .5);
-    float level = smoothstep(1., 78., world.y + (rock - .5) * 26.);
-    float snow = smoothstep(.774 - level * .45, .913 - level * .45, slope);
-    vec3 slate = mix(vec3(.077, .124, .18), vec3(.43, .371, .321), light);
-    slate *= .21 + .64 * seam + .68 * rock + .36 * grit;
-    vec3 ice = mix(vec3(.289,.427,.635), vec3(1.,.888,.725), light);
-    ice *= .73 + .19 * rock + .12 * slope + .12 * grit;
+    float fold = texture2D(weather, world.xz * .011).r - .5;
+    vec2 bed = vec2(dot(world.xz, vec2(.76, .65)),
+                    world.y + dot(world.xz, vec2(.21, -.31)));
+    float seam = texture2D(weather, bed * vec2(.022, .083) + fold * .28).r - .5;
+    // Cross-cutting ledges catch snow on otherwise sheer, windswept faces.
+    vec2 ledges = vec2(dot(world.xz, vec2(.67, -.74)), world.y + .2 * bed.x);
+    float shelf = texture2D(weather, ledges * vec2(.037, .114) + vec2(.19 * seam, .52 * fold)).r - .5;
+    vec2 joints = world.xz + vec2(.28, -.14) * world.y + fold * 3.2;
+    float crack = abs(texture2D(weather, joints * .057).r - .49);
+    float grit = texture2D(weather, joints * .165 + seam * .14).r - .5;
+    float relief = fold * 1.8 + seam * .6 + crack * .83 + grit * .25 + shelf * .38;
+    vec3 r1 = cross(dy, n), r2 = cross(n, dx);
+    float det = dot(dx, r1);
+    vec3 gradient = (dFdx(relief) * r1 + dFdy(relief) * r2) * sign(det) / max(abs(det), .0001);
+    vec3 crag = normalize(n - gradient * .68);
+    float elevation = smoothstep(5., 82., world.y + fold * 21.);
+    float cover = mix(n.y, crag.y, .5) + .52 * fold + .53 * seam - .46 * crack + .25 * grit;
+    float snow = smoothstep(.717, .859, cover + elevation * .392 + .73 * shelf);
+    vec3 crust = normalize(n - gradient * .13);
+    float light = smoothstep(-.22, .81, dot(mix(crag, crust, snow), sun));
+    float cleft = smoothstep(.015, .095, crack);
+    vec3 slate = mix(vec3(.046, .075, .128), vec3(.322, .274, .234), light);
+    slate *= max(.36, .71 + .44 * cleft + .82 * seam + .52 * fold + grit + .86 * shelf);
+    vec3 ice = mix(vec3(.238, .374, .587), vec3(1.08, .944, .808), light);
+    ice *= .95 + .15 * fold + .17 * seam + .12 * grit;
     vec3 albedo = mix(slate, ice, snow);
     float heightFog = 1. - smoothstep(-12., 54., world.y);
     float distanceFog = smoothstep(52., 266., length(cameraPosition - world));
     vec3 haze = mix(mist, vec3(.97, .755, .572), .12 + .3 *
       pow(max(0., dot(normalize(world - cameraPosition), sun)), 8.));
-    float veil = min(.9, ridge * .087 + .54 * distanceFog + .36 * heightFog);
+    float veil = min(.84, ridge * .16 + .39 * distanceFog + .25 * heightFog);
     if (ridge < -.5) {
       float shade = texture2D(shadeMap, world.xz / 280. + .5).r;
-      float drift = texture2D(weather, world.xz * .067).r;
+      float drift = texture2D(weather, world.xz * .067).r - .5;
+      light = smoothstep(-.37, .82, dot(normalize(n - gradient * .048), sun));
       vec3 snowfield = mix(vec3(.37,.505,.679), vec3(.965,.904,.816), light);
-      albedo = mix(albedo, snowfield, .77 + .12 * drift);
-      albedo *= .835 + .22 * drift + .08 * grit;
-      albedo *= mix(vec3(1.), vec3(.321, .455, .653), shade);
+      float bank = smoothstep(.46, .81, n.y + .26 * fold + .19 * drift);
+      albedo = mix(albedo, snowfield, .37 + .61 * bank);
+      albedo *= .95 + .24 * drift + .15 * grit + .13 * fold;
+      albedo *= mix(vec3(1.), vec3(.226, .343, .519), shade);
       veil = .49 * distanceFog + .115 * heightFog;
     }
     gl_FragColor = vec4(mix(albedo, haze, veil), 1.);

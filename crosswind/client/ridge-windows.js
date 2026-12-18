@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { readShelter } from './shelter-light.js'
 import { ridgeSun } from './alpine-weather.js'
 
 // The last four cells of the station's existing sign sheet are broad interior
@@ -106,6 +107,7 @@ export function lodgeGlass(atlas) {
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       sheet:{value:atlas},
+      shelterMap:{value:null},
       sunPosition:{value:ridgeSun}
     },
     fog:true,
@@ -129,6 +131,7 @@ export function lodgeGlass(atlas) {
       varying vec3 surface;
       varying vec3 toEye;
       uniform sampler2D sheet;
+      ${readShelter}
       uniform vec3 sunPosition;
       void main(){
         vec3 n=normalize(surface), eye=normalize(toEye);
@@ -153,7 +156,13 @@ export function lodgeGlass(atlas) {
         float fresnel=.18+.67*pow(1.-facing,3.);
         vec2 edge=min(local,1.-local);
         float rim = smoothstep(0.,.074,min(edge.x,edge.y));
-        vec3 light=mix(interior*1.43,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
+        // The interior side of a transom reflects the hall.
+        vec3 world = cameraPosition - toEye;
+        vec4 shelter = shelterAt(world + n*.12);
+        float sky = shelter.r;
+        ambient += vec3(.53,.32,.18)*shelter.g;
+        vec3 light=mix(interior*mix(.28,1.32,sky),ambient*mix(.07,1.,sky),fresnel);
+        light += vec3(1.,.69,.41)*gleam*sky;
         gl_FragColor=vec4(light*(.65+.35*rim),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

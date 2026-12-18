@@ -28,7 +28,7 @@ export function illuminateHull(material){
     `)
   }
 }
-export function launchKestrel(scene){
+export function launchKestrel(scene,manager=undefined){
   const inspect=launchSkiff(scene)
   const shuttle=new THREE.Group()
   shuttle.visible=false
@@ -57,7 +57,7 @@ export function launchKestrel(scene){
     shuttle.add(core,tail)
     plumes.push(tail)
   }
-  new GLTFLoader().load('/models/kestrel.glb',model=>{
+  new GLTFLoader(manager).load('/models/kestrel.glb',model=>{
     model.scene.traverse(mesh=>{
       if(!(mesh instanceof THREE.Mesh))return
       illuminateHull(mesh.material)

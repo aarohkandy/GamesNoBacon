@@ -1,3 +1,5 @@
+import { GEAR } from '../shared/gear.js'
+
 // Each arena item uses the same emblem on the shop, readout and match feed.
 // The negative spaces keep the marks legible even in the 16 px feed.
 const emblems = {
@@ -29,4 +31,19 @@ const emblems = {
 export function gearIcon(id) {
   if (!Object.hasOwn(emblems, id)) throw new RangeError(`Unknown equipment icon: ${id}`)
   return `<svg viewBox="0 0 180 60" fill="currentColor" fill-rule="evenodd" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${emblems[id]}</svg>`
+}
+
+export function createTagReadout() {
+  const line = document.createElement('small')
+  return (me, queued, done) => {
+    if (me.alive || queued || !me.killBy) {
+      if (line.parentElement) line.remove()
+      return
+    }
+    const panel = document.getElementById(done ? 'banner' : 'spectating')
+    const hits = me.hitsTaken && me.hitsTaken + (me.hitsTaken === 1 ? ' hit taken' : ' hits taken')
+    const detail = ['Tagged by ' + me.killBy, GEAR[me.killGun]?.name, hits].filter(Boolean).join(' · ')
+    if (line.textContent !== detail) line.textContent = detail
+    if (line.parentElement !== panel) panel.append(line)
+  }
 }

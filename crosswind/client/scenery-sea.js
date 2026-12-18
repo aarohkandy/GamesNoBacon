@@ -94,8 +94,8 @@ const seaFragment = `
       float span = max(.28, abs(dot(axis, across)));
       float h = along * lift / loa;
       if (h < -.09 || h > 1.68) continue;
-      float height = h + noise.y * (.075 + .18 * h);
-      float x = abs(lateral / loa + noise.x * (.068 + .29 * h));
+      float height = h + noise.y * (.16 + .46 * h);
+      float x = abs(lateral / loa + noise.x * (.17 + .52 * h));
       float hull = softEdge(.49 * span, x, .065) * softEdge(.086, abs(height - .062), .04);
       float sailWidth = max(.013, (.482 - height * .365) * span);
       float sail = softEdge(sailWidth, x, .063) * smoothstep(.08, .24, height)
@@ -125,7 +125,7 @@ const seaFragment = `
       n += (c.gb - .5) * .423;
       chop = mix(chop, c.r, .16);
     #endif
-    vec2 gradient = slope + vec2(.415, .286) * n;
+    vec2 gradient = slope + vec2(.52, .32) * n;
     vec3 normal = normalize(vec3(-gradient.x, 1., -gradient.y));
     float facing = clamp(dot(normal, eye), .016, 1.);
     float fresnel = .035 + .81 * pow(1. - facing, 5.);

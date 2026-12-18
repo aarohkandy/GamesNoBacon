@@ -28,6 +28,7 @@ function end(id, title, place, time, art, mood, lines) {
 
 const onRecord = s => s.flags.spireRecord;
 const wasSigned = s => s.flags.spireSigned;
+const directorTookMic = s => s.flags.spirePatch === 'director';
 const nurseAboard = s => s.flags.spirePassenger === 'nurse';
 const pilotAboard = s => s.flags.spirePassenger === 'pilot';
 const emergency = s => s.flags.spirePatch === 'exchange';
@@ -113,10 +114,10 @@ export const spire = [
   ]),
 
   scene('orders', 'A question of command', '02:02', 'spire', 'machine', [
-    ['', s => s.flags.spirePatch === 'director'
+    ['', s => directorTookMic(s)
       ? 'Your ten seconds go by. Ines draws the microphone to her and asks every gate crew to stand by.'
       : wasSigned(s) ? 'Ines folds your signature safely inside the order. The ink has left a mirror image of your name on hers.'
-        : 'Ines puts the torn edge in her pocket. For a moment you think she might be smiling.', s => s.flags.spirePatch === 'director' ? 'channel' : 'spire'],
+        : 'Ines puts the torn edge in her pocket. For a moment you think she might be smiling.', s => directorTookMic(s) ? 'channel' : 'spire'],
     ['Gatekeeper', 'We need a course for the water. Once it hits the fork, there’s no calling it back.', 'gate'],
     ['Ines', 'The reservoir would take the crest. But the hill has its own locks, its own officials.', 'channel'],
     ['Teo', 'Or put us through to the crews. We can divide the flow by hand if we can keep talking past the cut.', 'teo'],
@@ -146,7 +147,10 @@ export const spire = [
     ['Teo', 'I’ve got six fitters here with their hands on the hill bypass. Nobody wants to be the first to turn.', 'teo'],
     ['Mara', 'What if the whole city could hear you give the word?', 'spire-live'],
     ['Teo', 'Then they could follow me. And the court would only need one name.'],
-    ['', s => onRecord(s) ? 'The groove in the wax is two fingers from the middle.' : 'The clerk takes his fingers off the keys.', s => onRecord(s) ? 'spire-needle' : 'spire'],
+    ['', s => {
+      const desk = onRecord(s) ? 'The groove in the wax is two fingers from the middle.' : 'The clerk takes his fingers off the keys.';
+      return desk + (s.flags.key ? ' The ink on your key tag comes off on your thumb.' : ' The authority key hangs from Ines’s belt.');
+    }, s => onRecord(s) ? 'spire-needle' : 'spire'],
     ['Teo', 'You used to tell them it was you who broke the window. Every single time.', 'teo'],
   ], [
     ...split('lead', 'Ask Teo to lead them on air', s => s.bonds.teo >= 1, 'first-turn', 'window', 'He would have to put his name to it.'),
@@ -288,7 +292,9 @@ export const spire = [
   end('voice', 'The woman who gave the order', 'East holding room', '08:12', 'mara', 'hush', [
     ['Mara', 'My name is Mara Venn. Open the hill bypass. Anyone asks, I told you to.', 'spire-live'],
     ['', 'The fitters turn. Seawater pours into the private gardens above Low Bell. Down below, the tram is running by six.', 'spire-crest'],
-    ['', 'They arrest you for assuming an office you do not hold. The woman taking your coat looks at the name on your bag.'],
+    ['', s => s.flags.key
+      ? 'You show your signed key tag. The constable lets all six fitters go. You stay to give evidence. The woman taking your coat reads the name on your bag.'
+      : 'They arrest you for assuming an office you do not hold. The woman taking your coat looks at the name on your bag.'],
     ['Attendant', 'You’re the second Venn we’ve had in this room.'],
     ['', 'You ask her to get a pencil. You have questions about the first.'],
   ]),
@@ -457,10 +463,14 @@ export const spire = [
     ['Ines', 'This office will remain open throughout the emergency. All crews are to hold their posts.', 'channel'],
     ['', s => wasSigned(s)
       ? 'She unfolds your joint order. Low Bell is full to the tram wires by the time she reads out your name.'
-      : 'She orders the sump fed from the vault. The clerks carry the lights down in laundry baskets, six at a time.', s => wasSigned(s) ? 'storm' : 'vault'],
+      : directorTookMic(s)
+        ? 'She orders the sump fed from the vault. The clerks carry the lights down in laundry baskets, six at a time.'
+        : 'Ines reaches into her pocket. On the back of the witness line you tore off, she writes an order to feed the sump from the vault.', s => wasSigned(s) ? 'storm' : 'vault'],
     ['', s => wasSigned(s)
       ? 'At nine the dispossessed come up the hill with the mud still on their hands.'
-      : 'At nine three hundred families arrive to ask for the final moments of their dead.', 'grief'],
+      : directorTookMic(s)
+        ? 'At nine, three hundred families queue with their keys. Someone’s painted your words on a bedsheet in boot polish. Same desk. Same hand.'
+        : 'At nine, three hundred families arrive to ask for the final moments of their dead.', s => wasSigned(s) ? 'grief' : 'ep-spire-returns'],
     ['', 'You take a numbered ticket and sit down. Through the glass you can see Ines taking off her coat.'],
     ['', 'You have never seen her look so rested.'],
   ]),

@@ -28,7 +28,11 @@ describe('camera timing under inference load', () => {
       const frame = clock.deliver(captured(start), now)
       expect(frame.capturedAt).toBe(start)
       expect(frame.time).toBe(now)
-      gestures.update(frame)
+      const state = gestures.update(frame)
+      // The 337 ms result is stale. Only the following successful detection
+      // may resume the timer, with at most 125 ms of additional observation.
+      if (i === 2) expect(state.progress).toBeCloseTo((starts[1] - starts[0]) / 950)
+      if (i === 3) expect(state.progress).toBeCloseTo((starts[1] - starts[0] + 125) / 950)
       previous = now
     }
     expect(gestures.sample(previous).status).toBe('locked')
@@ -46,6 +50,26 @@ describe('camera timing under inference load', () => {
     expect(gestures.update(captured(900)).progress).toBe(0)
   })
 
+  it('limits the total time across two missed detections even with a responsive worker', () => {
+    const gestures = new Gestures()
+    gestures.update(captured(100))
+    const partial = gestures.update(captured(300)).progress
+    expect(partial).toBeGreaterThan(0)
+    for (const time of [600, 900]) {
+      expect(gestures.update({ time, poses: [], hands: [] }).progress).toBe(partial)
+    }
+    expect(gestures.update(captured(1100))).toMatchObject({status: 'calibrating', progress: 0})
+  })
+
+  it('does not charge a duplicate capture or queue delay toward the neutral hold', () => {
+    const gestures = new Gestures()
+    for (let time = 0; time <= 800; time += 100) gestures.update(captured(time))
+    const delayed = (time: number, capturedAt: number) => gestures.update({...captured(time), capturedAt})
+    expect(delayed(1000, 800).progress).toBeCloseTo(800 / 950)
+    expect(delayed(1100, 850).progress).toBeCloseTo(850 / 950)
+    expect(delayed(1200, 950).status).toBe('locked')
+  })
+
   it('turns late, replayed, malformed and future captures into immediate empty detections', () => {
     const clock = new FrameClock()
     const good = clock.deliver(captured(100), 140)
@@ -55,6 +79,27 @@ describe('camera timing under inference load', () => {
       expect(frame).toMatchObject({ time: now, poses: [], hands: [] })
     }
     expect(clock.deliver(captured(735), 860).poses).toHaveLength(1)
+  })
+
+  it('scales down sustained 10 Hz backpressure before the wrist input expires', () => {
+    const clock = new FrameClock()
+    // A wrist lift on the laptop took 141 and 145 ms to return. Skipping
+    // the next exposure put the following result 303 ms past capture.
+    clock.deliver(captured(1000), 1141)
+    expect(clock.underLoad).toBe(false)
+    clock.deliver(captured(1100), 1245)
+    expect(clock.bitmapOptions(960, 720)).toMatchObject({ resizeWidth: 640, resizeHeight: 480 })
+    expect(clock.limitRendering).toBe(false)
+    for (let i = 0; i < 25; i++) {
+      const time = 1400 + i * 100
+      clock.deliver(captured(time), time + 80)
+    }
+    expect(clock.underLoad).toBe(true)
+    for (let i = 0; i < 24; i++) {
+      const time = 4000 + i * 100
+      clock.deliver(captured(time), time + 60)
+    }
+    expect(clock.underLoad).toBe(false)
   })
 
   it('restores smooth display motion ahead of full camera resolution',()=>{

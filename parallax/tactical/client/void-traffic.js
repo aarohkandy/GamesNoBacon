@@ -1,3 +1,4 @@
+import { recoveryApproach } from './aphelion/approach.js'
 import * as THREE from 'three'
 import { Hull } from './void-hull.js'
 
@@ -116,7 +117,28 @@ export function buildTraffic(scene,paint,lights,quality) {
     scene.add(craft)
     return {craft,origin,delta,duration,phase}
   })
-  function update(time) {
+  // During the last metres of the observation walk a small launch emerges
+  // from orbit. The longer lens and the eye both see the same physical hull.
+  const approach=recoveryApproach(scene,prototype,paint,lights)
+  let capsule
+  function update(time,camera=null) {
+    const p=camera?.position
+    approach(time,camera)
+    const nearby=p&&p.z<-95&&p.y<9
+    if(nearby&&!capsule){
+      capsule=prototype.clone()
+      capsule.name='Aphelion / recovery capsule'
+      scene.add(capsule)
+    }
+    if(capsule){
+      capsule.visible=!!nearby
+      if(nearby){
+        const approach=THREE.MathUtils.smoothstep(-p.z,95,104)
+        capsule.position.set(Math.sin(time*.228)*17.4,22.42+1.76*Math.sin(time*.311),-215.6-225*(1-approach))
+        capsule.scale.setScalar(.89*approach)
+        capsule.rotation.set(.093,2.23+.398*Math.sin(time*.213),.22*Math.sin(time*.421),'YXZ')
+      }
+    }
     for(const {craft,origin,delta,duration,phase} of vessels) {
       const f=(time/duration+phase)%1
       craft.position.copy(origin).addScaledVector(delta,f)

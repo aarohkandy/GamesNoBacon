@@ -1,3 +1,4 @@
+import { waterfront } from './elliott-pier.js'
 import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
 import { buildSignals } from './citysky-signal.js'
@@ -55,7 +56,7 @@ function buildClouds(scene,uniforms) {
       void main(){
         vec3 d=normalize(ray);
         float v=max(0.,d.y);
-        vec3 focus=normalize(vec3(-.35,.36,-.84));
+        vec3 focus=normalize(vec3(-.11,.32,-.84));
         float scatter=max(0.,dot(d,focus));
         float rim=pow(scatter,7.);
         float high=smoothstep(.03,1.,v);
@@ -79,6 +80,10 @@ function buildClouds(scene,uniforms) {
         color+=glow+vec3(.087,.040,.035)*pow(max(dot(d,normalize(vec3(-1.,.08,.1))),0.),9.);
         float lowMist=1.-smoothstep(.025,.44,v);
         color=mix(color,vec3(.127,.201,.298)+vec3(.075,.11,.12)*rim,.8*lowMist);
+        float amber=max(dot(d,normalize(vec3(-1.,.098,-.17))),0.);
+        float breakInClouds=pow(amber,4.)*exp(-7.6*abs(v-.115));
+        color+=vec3(.78,.294,.125)*breakInClouds*(1.15-.51*coverage);
+        color+=vec3(1.62,.82,.43)*pow(amber,214.)*(1.-coverage*.7);
         color+=vec3(.058,.075,.12)*flash;
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
@@ -146,7 +151,10 @@ function buildRain(scene,uniforms,quality,random) {
         xz=mod(xz-cameraPosition.xz+20.,40.)-20.+cameraPosition.xz;
         float y=mod(rainSeed.y*23.-speed*time,23.);
         vec3 p=vec3(xz.x,y,xz.y);
-        float roof=texture2D(shelter,xz/80.+.5).r*25.5;
+        float roof=abs(xz.x)<38.?texture2D(shelter,xz/80.+.5).r*25.5:0.;
+        if(abs(xz.x-47.9)<2.1)roof=6.4;
+        if(abs(xz.x-59.15)<6.3&&abs(xz.y+2.)<4.68)roof=13.48;
+        if(abs(xz.x-68.33)<9.12&&abs(xz.y+26.1)<6.9)roof=5.04;
         if(abs(xz.y-1.)<1.93&&abs(xz.x)<40.)roof=max(roof,8.4);
         vec3 hit=p-cameraPosition;
         float dist=length(hit);
@@ -213,6 +221,8 @@ function buildMist(scene,uniforms) {
   })
   const bank=new T.Mesh(new T.CylinderGeometry(58,57,40,72,1,true),material)
   bank.name='Rain District / low stratus'
+  bank.scale.set(1.87,1,1.4)
+  bank.position.x=-4
   bank.position.y=17.8
   bank.renderOrder=9
   scene.add(bank)
@@ -224,11 +234,13 @@ export function buildCitySky(scene,quality) {
   const uniforms={time:{value:0},field:{value:cloudMap(random)},flash:{value:0}}
   buildClouds(scene,uniforms)
   buildHorizon(scene,quality,random,uniforms.flash)
+  const harbour=waterfront(scene,quality,uniforms)
   const rain=buildRain(scene,uniforms,quality,random)
   buildMist(scene,uniforms)
   const traffic=buildCityExpress(scene,quality)
   const signals=buildSignals(scene,uniforms,random)
   return (time,_camera,reduced=false)=>{
+    harbour(time)
     rain(reduced)
     traffic(time,reduced)
     uniforms.time.value=time

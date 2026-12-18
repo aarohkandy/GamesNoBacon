@@ -1,9 +1,9 @@
 export const ferryFrames = {
-  'ferry-count': 'ep-ferry-ward',
+  'ferry-count': 'ep-ferry-count',
   'ferry-note': 'ep-ferry-note',
-  'ferry-beds': 'ep-ferry-bell',
-  'ferry-tea': 'ep-ferry-steps',
-  'ferry-empty': 'ep-ferry-ward',
+  'ferry-beds': 'ep-ferry-beds',
+  'ferry-tea': 'ep-ferry-tea',
+  'ferry-empty': 'ep-ferry-empty',
   'ferry-roll': 'ep-ferry-bell',
   'ferry-orchard': 'ep-ferry-orchard',
   'ferry-bell': 'ep-ferry-bell',

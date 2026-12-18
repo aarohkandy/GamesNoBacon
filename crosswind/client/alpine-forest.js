@@ -133,5 +133,20 @@ export function forest(scene, quality, random, contact) {
     const h = 5.5 + random() * 10
     far.plant(x, ground(x, z) - 1.65, z, h, h * .251, 2)
   }
+  // Small stands of younger trees shelter the uphill side of the village.
+  // Leave clearings for the church and the western cableway.
+  for (const center of [-56, -22, -13, 14, 23, 41, 53]) {
+    for (let i = 0; i < (low ? 4 : 9); i++) {
+      const x = -109 - random() * 13, z = center + (random() - .5) * 12
+      const h = 4.2 + random() * 5.8
+      far.plant(x, ground(x, z) - 1.3, z, h, h * .27, 2)
+    }
+  }
+  // Leave the lane and the views into the churchyard open between stands.
+  for (const [x, z, h] of [[-98, -16, 5], [-88, -8, 7.2], [-87, -5.6, 4.8],
+    [-99, 6, 5.8], [-98, 11, 7], [-89, 16, 6.8], [-88, 19, 4.3],
+    [-99, 32, 6.3], [-98, 35, 4.6], [-88, 37, 7.2]]) {
+    far.plant(x, ground(x, z) - 1, z, h, h * .235, 2)
+  }
   far.finish()
 }

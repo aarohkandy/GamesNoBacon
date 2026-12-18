@@ -66,6 +66,68 @@ describe('hands-free torso navigation', () => {
     twist[12].z = .08
     for (let i = 0; i < 10; i++) expect(s.frame(twist).forward).toBe(0)
   })
+  it('walks on a small seated lean, accelerates into a run and stops on release', () => {
+    const s = sequence({width: .42, center: .56}, 50)
+    const walk = s.hold({distance: 1.06}, 4)
+    expect(walk[1]).toMatchObject(stopped)
+    expect(walk[3].forward).toBeGreaterThan(.2)
+    expect(walk[3].run).toBe(false)
+    const run = s.hold({distance: 1.155}).at(-1)!
+    expect(run.forward).toBeGreaterThan(.95)
+    expect(run.run).toBe(true)
+    expect(s.hold({distance: 1.03}, 1)[0]).toMatchObject(stopped)
+  })
+  it('keeps the first resting pose when a long lean starts during warm-up', () => {
+    const controls = new TorsoControls()
+    expect(controls.update(pose(), 0)).toMatchObject(stopped)
+    for (let t = 60; t <= 12000; t += 60) {
+      const state = controls.update(pose({distance: 1.105}), t)
+      if (t >= 600) expect(state.forward).toBeGreaterThan(.45)
+    }
+    for (let t = 12060; t <= 12600; t += 60) expect(controls.update(pose(), t)).toMatchObject(stopped)
+  })
+  it.each([11, 12])('ignores one-sided reaches with shoulder %i while the head stays still', shoulder => {
+    const s = sequence()
+    for (const drift of [-.024, .024]) {
+      const reach = pose()
+      reach[shoulder].x += drift
+      reach[shoulder + 4] = {x: reach[shoulder].x, y: .32}
+      for (let i = 0; i < 8; i++) expect(s.frame(reach)).toMatchObject(stopped)
+      expect(s.frame(pose())).toMatchObject(stopped)
+    }
+  })
+  it('allows a seated lean while aiming and turning when the head moves closer too', () => {
+    const controls = new TorsoControls()
+    const sample = (t: number, reach = false, lean = 1) => {
+      const p = pose({distance: lean, width: .42, sway: reach ? .18 : 0})
+      if (t > 0) {
+        p[2] = {x: p[0].x + .034 * lean, y: p[0].y - .03}
+        p[5] = {x: p[0].x - .034 * lean, y: p[0].y - .03}
+      }
+      if (reach) {
+        p[16] = {x: p[12].x, y: .31}
+        p[12].x -= .036
+        p[0].x += .012
+        p[0].y = p[11].y - .42 * .6
+      }
+      return controls.update(p, t)
+    }
+    for (let t = 0; t < 600; t += 60) sample(t)
+    for (let t = 600; t < 1200; t += 60) expect(sample(t, true).forward).toBe(0)
+    for (let t = 1200; t < 1800; t += 60) sample(t, true, 1.06)
+    const aiming = sample(1800, true, 1.06)
+    expect(aiming.turn).toBeGreaterThan(.4)
+    expect(aiming.forward).toBeGreaterThan(.5)
+    expect(sample(1860, true).forward).toBe(0)
+    expect(sample(1920)).toMatchObject(stopped)
+  })
+  it('times the first step using webcam captures even when delivery stalls', () => {
+    const s = sequence()
+    const lean = pose({distance: 1.1})
+    expect(s.controls.update(lean, 800, 790)).toMatchObject(stopped)
+    expect(s.controls.update(lean, 970, 830)).toMatchObject(stopped)
+    expect(s.controls.update(lean, 1010, 940).forward).toBeGreaterThan(0)
+  })
   it('steers smoothly in mirror space and combines turning with forward movement', () => {
     const s = sequence()
     const right = s.hold({sway: .26, distance: 1.12})

@@ -1,6 +1,6 @@
 # Crosswind asset credits
 
-## Blackwater surface scans
+## Surface scans
 
 Poly Haven makes its texture assets available under [Creative Commons CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Its [asset license](https://polyhaven.com/license) permits local distribution and modification. The original photographs and scans remain credited to their creators below.
 
@@ -16,6 +16,8 @@ Poly Haven makes its texture assets available under [Creative Commons CC0 1.0](h
 | masonry | [Rough Plaster Brick](https://polyhaven.com/a/rough_plaster_brick) | Rob Tuytel | 1.50 m |
 | timber | [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | 1.80 m |
 | slate | [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) | Rob Tuytel | 3.00 m |
+| snow | [Snow 01](https://polyhaven.com/a/snow_01) | Rob Tuytel | 2.00 m |
+| powder | [Snow 02](https://polyhaven.com/a/snow_02) | Rob Tuytel | 2.00 m |
 
 The game bundles the 1024 × 1024 diffuse, OpenGL normal and combined ambient occlusion, roughness and metalness textures. Source JPEGs were checked against the MD5 values published by Poly Haven and recompressed as 4:4:4 JPEGs where smaller. Each packed map stores ambient occlusion in red, roughness in green and metalness in blue. All textures load from the local game server.
 

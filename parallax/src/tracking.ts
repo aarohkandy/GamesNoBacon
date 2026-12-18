@@ -14,6 +14,8 @@ export type ProjectedHand = {
   x: number
   y: number
   pinch: boolean
+  /** True only for an unambiguous palm with a visible thumb and index gap. */
+  open?: boolean
   /** Mirrored screen radians. Clockwise from up, positive to the right. */
   roll?: number
   /** Positive when the near-facing palm plane turns toward screen right. */
@@ -22,11 +24,18 @@ export type ProjectedHand = {
   pitch?: number
   /** Thumb to pinky, 0 straight to 1 closed. */
   curls?: FingerCurls
+  /** Finger angles in the palm plane, positive towards the thumb. */
+  spread?: [number, number, number, number, number]
+  /** Wrist relative to its own shoulder, in shoulder widths. Local avatar only. */
+  reach?: { lateral: number; lift: number; forward?: number }
+  /** Offset of the elbow from its shoulder. Both axes are bounded to ±1. */
+  elbow?: { lateral: number; lift: number }
 }
 export type TrackingState = {
   status: 'calibrating' | 'locked' | 'lost' | 'ambiguous'
   hint: string
   progress: number
+  framing?: 'right' | 'left' | 'closer' | 'back' | 'low' | 'rest' | 'hold'
   aimX: number
   aimY: number
   turn: number

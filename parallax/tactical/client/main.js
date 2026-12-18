@@ -1,3 +1,7 @@
+import { cameraEntry } from './camera-entry.js'
+import { createSoloView, canSwitch } from './solo-view.js'
+import { createPrecisionCue } from './precision.js'
+import { startExplore, prepareExplore } from './explore/mode.js'
 import { createMotionBudget } from './frame-budget.js'
 import { createPractice } from './practice.js'
 import { createQuickKit } from './quick-kit.js'
@@ -25,20 +29,27 @@ const motion = new Motion(()=>pulse(true),()=>{
   pulse()
   if(!ui.blocked&&!connection.reconnecting)input.lock()
 })
+const precision = createPrecisionCue(document.getElementById('crosshair'))
+const perspective=createSoloView(document.getElementById('crosshair'),document.getElementById('hitmark'))
 const practice = createPractice(motion,audio)
 const motionBudget = createMotionBudget()
 const radar = createRadar(document.getElementById('radar'))
 const ui = createUI({
+  linkCommand:()=>motion.linkCommand,
   onPlay: play, onBuy: id => connection.send({ type: 'buy', id }),
   onLeave: () => { connection.leave(); end() },
   onResume: resume, onSettings: settings, onSwapControls: swapControls,
-  onMapChange: id => {
+  onMapChange: (id,mode) => {
     const url = new URL(location.href)
     url.searchParams.set('arena', id)
+    url.searchParams.set('mode', mode)
     location.assign(url)
   }
 })
+const dismissCameraEntry=cameraEntry(motion)
+let expedition, staging
 let game, previous, myId, watched, player, renderer, predicted
+let soloPaused = false
 let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
 let lastHUD = 0, previousInfo = '', connecting = false
 const strides = new Map()
@@ -70,10 +81,28 @@ function paintKit(kit){
   if(kitName.textContent!==kit.label)kitName.textContent=kit.label
   kitMeter.style.transform='scaleX('+kit.progress+')'
 }
-function settings(s) {
-  audio.setVolume(s.volume)
+// A cold WebKit draw can block longer than the host's handshake window.
+// Keep every launch route unavailable until a real frame has been submitted.
+// No requestAnimationFrame dependency: a hidden native host can throttle it.
+function warmArena() {
+  renderer.prepareMatch()
+  // Refresh the deck after the preview, beyond its 25 Hz capture interval.
+  renderer.draw(null, null, .05, { x: 0, y: 0 })
+  lastFrame = lastRender = performance.now()
+  ui.arenaReady(true)
+}
+
+function settings(s, changed = '') {
+  if (changed === 'volume') {
+    audio.setVolume(s.volume)
+    if (s.volume > 0) audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
+  }
   input.sensitivity(s.sensitivity)
-  renderer?.settings(s.quality)
+  if (renderer && changed === 'quality' && !game && !connecting) {
+    ui.arenaReady(false)
+    renderer.settings(s.quality)
+    warmArena()
+  } else renderer?.settings(s.quality)
 }
 
 async function serverInfo() {
@@ -98,16 +127,31 @@ async function play(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   connecting = true
   settings(opts)
-  audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   if (opts.camera) {
+    renderer.prepareCamera(opts.practice)
+    if(opts.mode==='explore' && !opts.practice)staging=prepareExplore(renderer,opts.together)
     const result=await motion.start()
-    if(result==='cancel'){connecting=false;ui.cancelPlay();return}
+    if(result==='cancel'){
+      staging?.cancel()
+      staging=undefined
+      connecting=false
+      ui.cancelPlay()
+      return
+    }
     if(opts.practice){
       const deploy=await practice.open(renderer)
       if(!deploy){end();return}
     }
   }
   if(!motion.enabled)input.lock()
+  if (opts.mode==='explore') {
+    connecting=false
+    expedition=startExplore({renderer,input,motion,ui,audio,radar,together:opts.together,onEnd:end,prepared:staging})
+    staging=undefined
+    game=expedition.game
+    player=expedition.player
+    return
+  }
   connection.join(opts)
 }
 
@@ -119,13 +163,18 @@ function welcome(state, id, resumed) {
   snapshot(state)
   audio.play('click')
   if (resumed) ui.notify('Reconnected to your match.')
-  else if (!input.locked() && !motion.enabled) ui.notify('Click the arena to capture your mouse.')
+  else if (!input.locked() && !motion.enabled) ui.notify(input.mouseHint())
 }
 
 function end(error = '') {
+  perspective.reset()
+  staging?.cancel()
+  staging=undefined
+  expedition?.close()
+  expedition=undefined
   game = previous = player = predicted = null
   activateMap(mapId)
-  connecting = false
+  connecting = soloPaused = false
   input.release()
   motion.stop()
   quickKit(0,null,null,false,false)
@@ -134,12 +183,22 @@ function end(error = '') {
   serverInfo()
 }
 
+// Only the solo player owns the room clock. A manual pause can overlap
+// camera recovery. Neither reason should dismiss the other.
+function syncSoloPause() {
+  if(game?.mode!=='solo')return
+  const hold=(ui.blocked && !ui.buyOpen) || motion.recovering
+  if(hold===soloPaused)return
+  soloPaused=hold
+  connection.send({type:'pause',value:hold})
+}
+
 function pause() {
   if (!game || ui.blocked) return
   ui.pause(motion.enabled)
   input.release()
   pulse()
-  connection.send({ type: 'pause', value: true })
+  syncSoloPause()
 }
 
 async function swapControls() {
@@ -159,8 +218,7 @@ function resume() {
   ui.resume()
   input.clear()
   if(!motion.enabled)input.lock()
-  audio.unlock().catch(err => console.warn('Could not resume audio.', err))
-  connection.send({ type: 'pause', value: false })
+  syncSoloPause()
   pulse()
 }
 
@@ -177,8 +235,12 @@ function listener(state) {
 }
 
 function pulse(release = false) {
-  if (!game) return
+  if (!game || game.mode==='explore') return
   const sample = input.sample(true)
+  if(sample.wave && canSwitch(game,player,!release && sample.focus && document.hasFocus() && (!motion.enabled||motion.controlsReady))){
+    ui.notify(perspective.toggle()?'Follow view · Focus for first person':'First person')
+  }
+  if(sample.wave && (game.phase!=='buy'||!player?.alive||release))delete sample.wave
   if (motion.enabled || release) {
     const validForMs = release ? 0 : Math.floor(motion.validForMs)
     // The snapshot is a conservative clock anchor. Outbound queueing cannot
@@ -221,7 +283,7 @@ function cue(e, view) {
     } else if (!local && !distant && passesNear(view, e)) audio.play('pass', { pan: sound.pan })
   } else if(e.type==='power'){
     audio.play(e.effect==='lift'?'lift':'charge')
-    const advantage=e.effect==='lift'?'Jump from the lit pad':'Arcade shortcut open. Double reload speed in the field'
+    const advantage=e.effect==='lift'?'Jump from the lit pad':mapId!=='ridge'?'Double reload speed in the field':'Arcade shortcut open. Double reload speed in the field'
     ui.notify(powerSites[mapId].name+' active. '+advantage+'.')
   } else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
   else if (e.type === 'swap' || e.type === 'reload') {
@@ -242,6 +304,7 @@ function snapshot(state) {
     end('Your roster slot expired. Join the match again.')
     return
   }
+  if(player.wave>0 && !oldMe?.wave)ui.notify('You waved to your squad.')
   const reset = !previous || game.round !== previous.round || (!oldMe?.alive && player.alive)
   if (reset) {
     input.clear()
@@ -255,6 +318,9 @@ function snapshot(state) {
   const view = listener(game)
   for (const e of game.events) cue(e, view)
   ui.update(game, player, view, motion.enabled)
+  if(previous?.phase==='buy' && game.round===1 && canSwitch(game,player,motion.enabled)){
+    ui.notify('Wave your '+motion.supportSide+' hand above your eyes for follow view.')
+  }
 }
 
 // Integrate between snapshots and gently remove error from the authoritative
@@ -305,7 +371,12 @@ function frame(now) {
   lastFrame = lastRender = now
   const controlling = !!game && !connection.reconnecting && !ui.blocked && !!player?.alive
   const steering = motion.step(dt, controlling || practice.active)
-  const look = input.step(dt,steering)
+  syncSoloPause()
+  const steady = controlling && motion.enabled && motion.steady && !expedition &&
+    game.mode === 'solo' && now-received < 150 && motion.controlsReady
+  const me = steady ? {...player,x:predicted?.x ?? player.x,y:predicted?.y ?? player.y,
+    z:predicted?.z ?? player.z,...input.angles} : null
+  const look = input.step(dt,precision(game,me,steady ? motion.hands : null,steering,dt))
   frames++
   if(now-reportAt>1000){fps=Math.round(frames*1000/(now-reportAt));reportAt=now;frames=0}
   if(practice.active){
@@ -313,10 +384,12 @@ function frame(now) {
     return
   }
   if (!game) {
-    renderer.draw(null, null, dt, look)
+    if(staging)staging.draw(dt,motion.hands)
+    else renderer.draw(null, null, dt, look)
     audio.update({ phase: 'menu' }, dt)
     return
   }
+  if(expedition){expedition.frame(dt,look,controlling);return}
   if(connection.reconnecting) {
     paintKit(quickKit(dt,game,player,false,false))
     audio.update({phase:'menu'},dt)
@@ -330,16 +403,18 @@ function frame(now) {
   paintKit(quickKit(elapsed,game,player,!!sample.interact,canBuy))
   if (performance.now() - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
-  const flypast=renderer.draw(state, view, dt, look, motion.enabled ? motion.hands : null, sample.interact, controlling)
+  const local=perspective.state(state,view,myId)
+  const flypast=renderer.draw(local, view, dt, look, motion.enabled ? motion.hands : null, sample.interact, controlling)
+  perspective.afterDraw(renderer,local,view)
   if (now - lastHUD > 32) {
     radar(state, view)
     lastHUD = now
   }
   const device = state.device && { ...state.device, ...spatial(view, state.device) }
-  const paused = ui.blocked && !ui.buyOpen && state.mode === 'solo'
+  const paused = soloPaused
   audio.update({
     phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
-    alive: view.alive, grounded: view.grounded, device, flypast, time: state.time, remaining: state.remaining
+    listener:view, alive: view.alive, grounded: view.grounded, device, flypast, time: state.time, remaining: state.remaining
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)
 }
@@ -347,15 +422,20 @@ function frame(now) {
 let frames=0, fps=0, reportAt=performance.now()
 function publishDiagnostics(){
   if(!['localhost','127.0.0.1'].includes(location.hostname)||new URLSearchParams(location.search).get('qa')!=='1')return
-  Object.defineProperty(window,'__PARALLAX_TEST__',{value:Object.freeze({
+  const probe=Object.freeze({
     snapshot:()=>motion.snapshot(),
     game:()=>({
       ...renderer?.stats(),fps,cameraUnderLoad:motion.underLoad,renderedAt:lastRender,reload:player?.reload,arena:mapId,practiceTags:practice.hits,screen:practice.active?'practice':game?(ui.buyOpen?'buy':ui.blocked?'pause':'play'):'title',
-      reconnecting:connection.reconnecting,phase:game?.phase, score:game?.score, roster:game?.players.length,round:game?.round,mode:game?.mode,
-      level:game?.level, x:player?.x, y:player?.y, z:player?.z, yaw:player?.yaw, pitch:player?.pitch,
+      exploration:expedition?.snapshot(),reconnecting:connection.reconnecting,phase:game?.phase, score:game?.score, roster:game?.players.length,round:game?.round,mode:game?.mode,
+      shoulder:perspective.enabled,level:game?.level, x:player?.x, y:player?.y, z:player?.z, yaw:player?.yaw, pitch:player?.pitch,
+      wave:player?.wave,otherWaves:game?.players.filter(p=>p.id!==myId&&p.wave>0).length,
       alive:player?.alive,energy:player?.ammo, credits:player?.money,team:player?.team,
       item:player?.gun,armor:player?.armor, remaining:game?.remaining,link:game?.device?.site,power:game?.power,action:player?.action,
     })
+  })
+  Object.defineProperty(window,'__PARALLAX_TEST__',{value:probe})
+  Object.defineProperty(window,'render_game_to_text',{value:()=>JSON.stringify({
+    axes:'metres, +x right, +y up, -z forward at yaw 0, angles in radians',...probe.game()
   })})
 }
 async function boot() {
@@ -365,12 +445,18 @@ async function boot() {
   try {
     // Let the HTML shell and the arena status reach the screen before generating the mesh batches.
     await new Promise(resolve=>setTimeout(resolve,20))
-    renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
-    document.getElementById('match-form').inert = false
+    const arena = createRenderer(canvas, ui.settings.quality, ui.notify)
+    // Settings can change during asset decode. Publish the renderer only
+    // after that wait, so a quality change cannot open the launch routes.
+    if (arena.flightReady) await arena.flightReady
+    renderer = arena
+    renderer.settings(ui.settings.quality)
+    warmArena()
     publishDiagnostics()
     requestAnimationFrame(frame)
   } catch (err) {
     console.error(err)
+    dismissCameraEntry()
     ui.showMenu('Could not load the arena. ' + err.message)
   } finally {
     document.getElementById('arena-load').hidden=true

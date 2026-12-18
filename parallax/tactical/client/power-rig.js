@@ -93,14 +93,14 @@ function terminal(site) {
     ctx.fillRect(0, 0, 512, 256)
     ctx.fillStyle = tint
     ctx.fillRect(0, 0, 512, 7)
-    line(lift ? 'APHELION   /   07' : 'RELAY CLUB   /   09', 20, 38, 21, tint)
+    line(lift ? 'APHELION   /   07' : site === powerSites.quad ? 'PAVILION   /   04' : site === powerSites.bay ? 'PIER 43   /   03' : 'RELAY CLUB   /   09', 20, 38, 21, tint)
     line(active ? 'LIVE' : used ? 'OFFLINE' : 'READY', 395, 38, 21, tint)
     line(site.name.toUpperCase(), 18, 96, 50, '#f1faff')
     line(lift ? 'HIGH JUMP   /   GO WEST' : '2X RELOAD   /   RESUPPLY', 20, 136, 29, tint)
     ctx.fillStyle = tint
     ctx.fillRect(17, 153, 478, 55)
     line(active ? 'FIELD ON     '+seconds+' s' : used ? 'CELL SPENT' : 'HOLD  E     '+POWER_HOLD+' s', 35, 193, 38, '#091824')
-    line(active ? 'OPEN TO BOTH TEAMS' : used ? 'RESETS NEXT ROUND' : 'OR LEFT HAND TO RIGHT SHOULDER', 20, 239, 21, '#dae7ec')
+    line(active ? 'OPEN TO BOTH TEAMS' : used ? 'RESETS NEXT ROUND' : 'FREE HAND TO OPPOSITE SHOULDER', 20, 239, 21, '#dae7ec')
     if (active) {
       ctx.fillStyle = tint
       ctx.fillRect(0, 249, 512 * seconds / POWER_DURATION, 7)

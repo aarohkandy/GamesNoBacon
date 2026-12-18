@@ -1,45 +1,48 @@
 PARALLAX
-Join a friend from a second Mac
+Two Macs on the same Wi-Fi
 
-Use an Apple Silicon Mac and a trusted private Wi-Fi network. This folder
-includes the game, camera models and runtime. No npm install is needed.
+Use a trusted private network. Each person needs their own screen, and
+each person using motion controls needs their own camera. This package
+includes the game, camera models and runtime for Apple Silicon.
 
-On the host Mac
-1. Open Play Games.command, select Parallax and choose Host on LAN.
-2. Allow incoming connections for the game if macOS asks and you trust
-   the network. Never expose the port to the internet.
-3. Choose Private LAN, select an arena and enter the match. Give your
-   guest the LAN link for that arena, including the part after the ?.
-   Keep the host server open.
+Host Mac
+1. Open Play Arcade.app and select Parallax.
+2. Choose Host on LAN and confirm Start hosting. If macOS asks about
+   incoming connections, allow them only on a trusted network.
+3. Open Parallax. Select the world by clicking its name.
+4. Choose Private LAN for a match or Explore, then Explore together,
+   for a shared story.
+5. Copy the link shown inside the game and give it to your guest.
+   Keep the host session running.
 
-On the second Mac
-1. Connect to the same Wi-Fi. Unzip the entire archive. Leave the Runtime
-   folder beside Join Parallax.command.
-2. Double-click Join Parallax.command. Paste the host's LAN link when
-   Terminal asks and press Return. Keep Terminal open.
-3. The game opens at a 127.0.0.1 address, which means this Mac. If the
-   default browser has trouble, copy the printed address into Chrome.
-4. Confirm Private LAN and the same arena as the host. Choose the same
-   team to play together or different teams to play against each other.
-5. Click Join with camera. Allow camera access when your browser asks.
-   Center your shoulders and head, relax your hands, and follow the
-   calibration prompt. Use the Camera guide for gestures. Keyboard and
-   mouse also work. If the round is underway you may join on the next one.
-6. To stop, leave the match, close the tab and press Control-C in Terminal.
+Guest Mac
+1. Unzip the entire Parallax Guest Mac archive. Keep the Runtime folder
+   beside Join Parallax.command.
+2. Open Join Parallax.command, paste the complete host link at the prompt
+   and press Return. Keep Terminal open.
+3. Open the printed 127.0.0.1 address in Chrome if needed. That address
+   connects to the guest app on your own Mac.
+4. Check the world and mode. For a match, select the same team to play
+   together or opposite teams to compete. You may join next round.
+5. Choose the camera or keyboard button. For camera play, allow video,
+   face the screen and relax your arms until calibration finishes.
 
-If the host sent only an IP address, enter it and choose the same arena
-manually. The host decides the difficulty. Reopen the helper to change
-hosts. If a match fails to connect, check that the host selected LAN,
-both computers use the same game build, and your Wi-Fi allows devices
-to communicate. Hotel, school and guest networks may isolate devices.
+While playing
+- Aim with small hand movements. Sweep farther to turn. Show an open
+  hand, then pinch thumb and index to shoot. Open to release.
+- Step in place or lift the other hand to walk. Lower it to stop.
+- Press H for the guide and J to change hands. Press T to steer by
+  leaning. Press L to recalibrate.
+- In Explore, wave high with the free hand or press Y to switch views.
+  Hold that hand on the opposite shoulder, or hold E, for a scenic ride.
+- Leave the game, close the guest tab and press Control-C in Terminal
+  when done.
 
-The browser processes camera frames locally. The helper sends only the
-game controls and player choices allowed by Parallax to the selected IPv4
-address on port 4783. The LAN match is unencrypted. Use a trusted network.
-No camera access is needed to play with the keyboard. If the camera is
-unavailable, check the browser's site permission and the browser's camera
-permission under macOS System Settings > Privacy & Security > Camera.
+Only a private IPv4 address on port 4783 is supported. If given a bare
+address, pick the same world and mode manually. Both Macs should have
+the same build. Guest Wi-Fi can prevent computers from seeing each other.
 
-This is a local, unsigned game launcher. Use a copy from someone you
-trust. If your Mac prohibits it, you can still open the host's plain LAN
-URL in your browser for keyboard play. Do not disable security protections.
+Camera frames and tracked body points stay on each player’s Mac. The
+helper forwards match controls and player choices, or virtual scout
+positions, actions and shared finds. The LAN connection is unencrypted.
+The shared story resets when everyone leaves. Solo saves stay separate.

@@ -233,7 +233,6 @@ export function buildArena(scene, quality = 'high') {
       for (const side of [-1,1]) bridge.solid(0,y-.22,side*.19,1.24,.068,.033,0xab8454,'metal')
     }
     bridge.top(0,.009,0,w,d,0xd1c1a8,'paving')
-    bridge.top(0,.017,0,Math.min(3.35,w-.62),Math.min(2.44,d-.25),0xffd5a7,'lightPool',loc.light)
     for (const sign of [-1,1]) bridge.top(sign*(w/2-.26),.012,0,.19,d,0xa76543,'stone')
   }
 
@@ -319,6 +318,7 @@ export function buildArena(scene, quality = 'high') {
   placard(-.25,-11.5,0,1,'LA BRISA',4.75,2.5,.93)
   const group = build(texture)
   finishCapeMaterials(group, low)
+  group.userData.lamps = boxes.filter(b=>b.kind==='arch').map(({x,y,z})=>({x,y:y-.26,z,w:1.19,d:.36,radius:2.45}))
   scene.add(group)
   return group
 }

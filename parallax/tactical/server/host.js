@@ -1,3 +1,4 @@
+import { crews } from '../shared/crew.js'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
@@ -11,7 +12,7 @@ import { createGame, joinGame, leaveGame, resumeGame, buy, step } from '../share
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.jpg': 'image/jpeg', '.hdr': 'image/vnd.radiance', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.json': 'application/json', '.ttf': 'font/ttf', '.wasm': 'application/wasm',
   '.task': 'application/octet-stream', '.glb': 'model/gltf-binary', '.txt': 'text/plain', '.mjs': 'text/javascript'
@@ -40,13 +41,13 @@ function cleanInput(msg, p) {
     pitch: Number.isFinite(msg.pitch) ? clamp(msg.pitch, -1.54, 1.54) : p.pitch,
     crouch: active && !!msg.crouch, walk: active && !!msg.walk,
     jump: active && !!msg.jump, interact: active && !!msg.interact,
-    fire: active && !!msg.fire, reload: active && !!msg.reload,
+    wave: active && msg.wave === true, fire: active && !!msg.fire, reload: active && !!msg.reload,
     aim: active && !!msg.aim, slot: active && (msg.slot === 1 || msg.slot === 2) ? msg.slot : 0,
     seq: clamp(msg.seq, 0, 2147483647)
   }
 }
 
-const taps = ['fire', 'jump', 'reload', 'slot']
+const taps = ['wave', 'fire', 'jump', 'reload', 'slot']
 
 // The client advances a snapshot's host timestamp by local elapsed time.
 // This deadline can shorten a camera lease in transit, never extend it.
@@ -72,7 +73,10 @@ export function queueInput(inputs, player, msg, now) {
       const deadline = prev.tapDeadlines?.[key] ?? prev.until
       if (input[key] || !prev[key] || deadline <= now) continue
       input[key] = prev[key]
-      if (Number.isFinite(deadline)) (input.tapDeadlines ??= {})[key] = deadline
+      // Keyboard input has an infinite deadline. A released tap still needs
+      // the one-tick limit in stepRoom, even if the next client frame stalls.
+      input.tapDeadlines ??= {}
+      input.tapDeadlines[key] = deadline
     }
   }
   inputs.set(player.id, input)
@@ -126,8 +130,9 @@ function playerState(p, hidden = false) {
     gun: p.gun, primary: p.primary, ammo: p.ammo, reserve: p.reserve, reload: p.reload,
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, vx: p.vx, vy: p.vy, vz: p.vz,
     crouch: p.crouch, walk: p.walk, aim: p.aim, grounded: p.grounded,
+    ...(p.wave > 0 ? { wave:p.wave } : {}),
     interact: p.interact, action: p.action, lastShot: p.lastShot, lastSeq: p.lastSeq,
-    killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, jumpHeld: p.jumpHeld
+    hitsTaken: p.hitsTaken, killGun: p.killGun, killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, jumpHeld: p.jumpHeld
   }
 }
 
@@ -188,6 +193,7 @@ export function resolveResume(seats, token, attempt, now) {
 }
 
 export async function startHost({ port = 4783, lan = false, root = join(process.cwd(), 'dist'), resumeGraceMs = 20000 } = {}) {
+  const tours = crews()
   const rooms = new Set()
   // DHCP can change the host address while the match stays open. Use the
   // current private interfaces for both invitations and request validation.
@@ -256,7 +262,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
   }
 
   wss.on('connection', ws => {
-    let room, player, seat
+    let room, player, seat, crew
     let lastEvent = 0, lastInput = 0, lastPong = performance.now()
     let credits = 240, creditTime = lastPong
     const send = msg => {
@@ -307,7 +313,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
       }
     }
     const heartbeat = setInterval(() => {
-      if (!room || performance.now() - lastPong > 16000) ws.terminate()
+      if ((!room && !crew) || performance.now() - lastPong > 16000) ws.terminate()
       else if (ws.readyState === WebSocket.OPEN) ws.ping()
     }, 6000)
     ws.on('pong', () => { lastPong = performance.now() })
@@ -316,6 +322,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
     })
     ws.on('close', () => {
       clearInterval(heartbeat)
+      crew?.leave()
       disconnect(false)
     })
     ws.on('message', data => {
@@ -329,7 +336,20 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
       let msg
       try { msg = JSON.parse(data.toString()) } catch { return reject('Invalid game message.') }
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return reject('Invalid game message.')
+      if (crew) {
+        if(msg.type==='leave'){crew.leave();ws.close(1000,'Left exploration');return}
+        if(!crew.move(msg))reject('Invalid explorer update.')
+        return
+      }
       if (!room) {
+        if(msg.type==='join' && msg.mode==='trail'){
+          if(!lan)return reject('Start the LAN host to explore together.')
+          if(!['cape','ridge','bay','quad'].includes(msg.map)||Object.keys(msg).length!==3)
+            return reject('Choose an exploration world.')
+          crew=tours.join(msg.map,packet=>{if(ws.bufferedAmount<64000)send(packet)})
+          if(!crew)reject('Four explorers are already in this world.')
+          return
+        }
         if (msg.type !== 'join') return reject('Choose a match first.')
         if (!['solo', 'lan'].includes(msg.mode)) return reject('Unknown match type.')
         if (msg.mode === 'lan' && !lan) return reject('LAN hosting is disabled. Start with npm run lan.')
@@ -337,7 +357,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
             (msg.name != null && typeof msg.name !== 'string') ||
             (msg.team != null && !['auto', 'a', 'b'].includes(msg.team))) return reject('Invalid player settings.')
         const map = msg.map ?? 'cape'
-        if (!['cape', 'ridge'].includes(map)) return reject('Unknown arena.')
+        if (!['cape', 'ridge', 'bay', 'quad'].includes(map)) return reject('Unknown arena.')
         let recovery
         if (msg.resumeToken != null) {
           const match = msg.mode === 'lan' && shared &&
@@ -412,6 +432,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
   let previous = performance.now(), accumulated = 0
   const timer = setInterval(() => {
     const now = performance.now()
+    tours.flush(now)
     accumulated += Math.min(0.2, (now - previous) / 1000)
     previous = now
     while (accumulated >= FIXED) {

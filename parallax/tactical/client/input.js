@@ -1,19 +1,26 @@
 const down = new Set()
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
-const controls = new Set(['KeyF', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyB', 'KeyE', 'KeyC',
-  'Digit1', 'Digit2', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight',
-  'Space', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
+const heldControls = new Set(['KeyF', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyC',
+  'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space'])
+const controls = new Set([...heldControls, 'KeyY', 'KeyR', 'KeyB', 'Digit1', 'Digit2',
+  'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
 
 export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, motion, current }) {
-  let fire = false, aim = false, tap = false, jump = false, swap = 0, reload = false
+  let wave = false, fire = false, aim = false, tap = false, jump = false, swap = 0, reload = false
   let sensitivity = 1, yaw = 0, pitch = 0, swayX = 0, swayY = 0, seq = 0
-  let requested = false
+  let requested = false, denied = false, dragX = 0, dragY = 0
   const key = k => Number(down.has(k))
   const locked = () => document.pointerLockElement === canvas
+  const dragMode = () => denied || typeof canvas.requestPointerLock !== 'function'
+  const dragging = () => (fire || aim) && !motion.enabled && dragMode()
+  const mouseHint = () => dragMode()
+    ? 'Drag to look. Left click fires. Right click aims.'
+    : 'Click the arena to capture your mouse.'
   const active = () => hasMatch() && !ui.blocked
+  ui.setDragMode?.(dragMode())
   function clear() {
     down.clear()
-    fire = aim = tap = jump = reload = false
+    wave = fire = aim = tap = jump = reload = false
     swap = 0
     ui.showScores(false)
   }
@@ -22,30 +29,57 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     clear()
     if (locked()) document.exitPointerLock()
   }
+  function lockFailed() {
+    if (!requested || locked()) return
+    requested = false
+    denied = true
+    ui.setDragMode?.(true)
+    if (active() && !motion.enabled) ui.notify(mouseHint())
+  }
   async function lock() {
-    if (locked() || requested || motion.enabled) return
+    if (locked() || requested || motion.enabled || typeof canvas.requestPointerLock !== 'function') return
     requested = true
+    denied = false
     try {
       await canvas.requestPointerLock()
-    } catch (err) {
-      if (hasMatch() && !ui.blocked) ui.notify('Click the arena to capture your mouse.')
-      if (err.name !== 'NotAllowedError' && err.name !== 'SecurityError') console.warn('Mouse capture:', err)
-    } finally {
-      requested = false
+    } catch {
+      lockFailed()
     }
   }
+  // Older engines report success or failure only through document events.
+  document.addEventListener('pointerlockerror', lockFailed)
   document.addEventListener('pointerlockchange', () => {
-    if (!locked() && active()) pause()
+    requested = false
+    if (locked()) {
+      denied = false
+      ui.setDragMode?.(false)
+    }
+    else if (active()) pause()
   })
   window.addEventListener('blur', () => {
     if (active()) pause()
     clear()
   })
   document.addEventListener('contextmenu', e => { if (active()) e.preventDefault() })
+  document.addEventListener('mouseleave', () => {
+    // A button released outside an embedded view may never send mouseup.
+    if (locked() || !dragging()) return
+    fire = aim = false
+    if (active()) pulse()
+  })
   document.addEventListener('mousemove', e => {
-    if (!locked() || !active()) return
+    if (!active()) return
+    let mx = e.movementX, my = e.movementY
+    if (!locked()) {
+      if (!dragging()) return
+      // Embedded views may omit relative movement on an uncaptured drag.
+      mx = e.clientX - dragX || mx || 0
+      my = e.clientY - dragY || my || 0
+      dragX = e.clientX
+      dragY = e.clientY
+    }
     const scale = sensitivity * .00208 * (aim ? .59 : 1)
-    const dx = e.movementX * scale, dy = e.movementY * scale
+    const dx = mx * scale, dy = my * scale
     yaw -= dx
     pitch = clamp(pitch - dy, -1.54, 1.54)
     swayX += dx
@@ -53,16 +87,20 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
   })
   canvas.addEventListener('mousedown', e => {
     if (!active()) return
-    if (!locked() && !motion.enabled) { lock(); return }
+    if (!locked() && !motion.enabled && !dragMode()) { lock(); return }
     if (e.button === 0) {
       if (spectate()) return
       fire = tap = true
     } else if (e.button === 2) aim = true
+    dragX = e.clientX
+    dragY = e.clientY
     pulse()
   })
   document.addEventListener('mouseup', e => {
-    if (e.button === 0) fire = false
-    if (e.button === 2) aim = false
+    if (e.button === 0 && fire) fire = false
+    else if (e.button === 2 && aim) aim = false
+    else return
+    if (active()) pulse()
   })
   document.addEventListener('keydown', e => {
     if (!hasMatch() || !controls.has(e.code) || e.metaKey || e.altKey) return
@@ -85,6 +123,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     down.add(e.code)
     if (e.code === 'Digit1') swap = 1
     if (e.code === 'Digit2') swap = 2
+    if (e.code === 'KeyY') wave = true
     if (e.code === 'KeyR') reload = true
     if (e.code === 'Space') jump = true
     if (e.code === 'KeyF') {
@@ -94,7 +133,9 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     pulse()
   })
   document.addEventListener('keyup', e => {
-    down.delete(e.code)
+    // The host keeps simulating during slow frames. Send the remaining held
+    // controls now so a released trigger or objective cannot run until redraw.
+    if (down.delete(e.code) && heldControls.has(e.code) && active()) pulse()
     if (e.code === 'Tab') ui.showScores(false)
   })
   function orient(p) {
@@ -113,6 +154,7 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
       jump: jump || !!key('Space'), slot: swap, reload, fire: fire || tap || !!key('KeyF'), aim
     }
     if (send) {
+      if(wave){input.wave=true;wave=false}
       input.seq = ++seq
       tap = jump = reload = false
       swap = 0
@@ -129,7 +171,8 @@ export function createInput(canvas, ui, { pause, spectate, pulse, hasMatch, moti
     return look
   }
   return {
-    lock, release, clear, sample, orient, step, locked,
+    lock, release, clear, sample, orient, step, locked, mouseHint,
+    get angles() { return {yaw,pitch} },
     sensitivity: value => { sensitivity = value }
   }
 }

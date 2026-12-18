@@ -4,7 +4,9 @@ export const spireSummaries = {
   'spire-correction': 'You traded the challenge for Oda’s exoneration. Her name was cleared as Low Bell disappeared beneath the flood.',
   'spire-first-turn': 'You trusted Teo with the order. His six fitters flooded the hill baths, kept Low Bell dry, and surrendered together.',
   'spire-window': 'You asked Teo to lead without his trust. The bypass stayed shut, Low Bell filled, and the fitters pulled neighbors onto the roof.',
-  'spire-voice': 'You gave the bypass order yourself. Private gardens flooded, Low Bell survived, and you were arrested in Oda’s old holding room.',
+  'spire-voice': state => state.flags.key
+    ? 'Your order flooded the hill gardens and saved Low Bell. The signed key tag sent six fitters home. You gave evidence in Oda’s old holding room.'
+    : 'You gave the bypass order yourself. Private gardens flooded, Low Bell survived, and you were arrested in Oda’s old holding room.',
   'spire-homecoming': 'You recorded 109 family claims. Their lights came home, the sump stalled, and Low Bell spent the night on the hill.',
   'spire-lost-names': 'You invited claims with nowhere to preserve them. The names vanished at blackout, and the disputed lights fueled a dry morning.',
   'spire-donors': 'You asked families to donate their dead. The gifts drained the tenements, while the flooded workshops cost 300 winter jobs.',
@@ -30,6 +32,8 @@ export const spireSummaries = {
   'spire-caucus': 'You trusted Ines to surrender command. The crews elected their own chief, flooded the hill tunnels, and voted to end one-person rule.',
   'spire-office-hours': state => state.flags.spireSigned
     ? 'You had signed Ines’s flood order. She read your name on air as Low Bell filled, and its dispossessed climbed the hill to confront you.'
-    : 'You left the order unsigned. Ines burned the vault lights to feed the sump, and 300 families came to reclaim memories that were gone.',
+    : state.flags.spirePatch === 'director'
+      ? 'Ines took the microphone when your ten seconds ran out. She burned the vault lights to feed the sump. Three hundred families carried your words to her door.'
+      : 'You tore off the witness line. On the back, Ines ordered the vault lights burned to feed the sump. Three hundred families came to reclaim memories that were gone.',
   'spire-successor': 'You took Ines’s chair and drowned the depot and ferry fleet to save Low Bell. A year later, another parent brought you the same plea.',
 };

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 // A reflected eye with the deck itself as the near plane. The camera is
 // independent of the main view, including its roll, FOV and parent transform.
 const up = new THREE.Vector3(0, 1, 0)
-export function makeMirror() {
+export function makeMirror(level = 0) {
   const eye = new THREE.PerspectiveCamera()
   eye.name = 'Deck reflection'
   const plane = new THREE.Plane(), clip = new THREE.Vector4(), corner = new THREE.Vector4()
@@ -12,12 +12,12 @@ export function makeMirror() {
   function align(source) {
     source.updateWorldMatrix(true, false)
     eye.position.setFromMatrixPosition(source.matrixWorld)
-    if (eye.position.y <= .005) return false
+    if (eye.position.y <= level + .005) return false
     rot.setFromRotationMatrix(source.matrixWorld)
     gaze.set(0, 0, -1).applyQuaternion(rot)
     const halfHeight = Math.atan(1 / source.projectionMatrix.elements[5])
     if (gaze.y >= Math.sin(halfHeight + .08)) return false
-    eye.position.y *= -1
+    eye.position.y = 2 * level - eye.position.y
     eye.up.copy(up).applyQuaternion(rot).reflect(up)
     eye.lookAt(gaze.reflect(up).add(eye.position))
     eye.near = source.near
@@ -31,7 +31,7 @@ export function makeMirror() {
     p.elements[12] *= -1
     // Choose the far clip corner opposite our plane and keep it fixed.
     // Replace the near-plane equation with the world waterline in eye space.
-    plane.set(up, -.008).applyMatrix4(eye.matrixWorldInverse)
+    plane.set(up, -level - .008).applyMatrix4(eye.matrixWorldInverse)
     clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
     corner.set(Math.sign(clip.x), Math.sign(clip.y), 1, 1)
       .applyMatrix4(eye.projectionMatrixInverse.copy(p).invert())
@@ -50,8 +50,8 @@ export function makeMirror() {
   return { eye, project, align }
 }
 
-export function reflectionPass(scene, ground, uniforms) {
-  const mirror = makeMirror()
+export function reflectionPass(scene, ground, uniforms, level = 0, coverage = null) {
+  const mirror = makeMirror(level)
   const size = new THREE.Vector2()
   const clipFromDeck = new THREE.Matrix4(), frustum = new THREE.Frustum()
   // Clipping a convex quad against six planes adds at most six vertices.
@@ -66,7 +66,7 @@ export function reflectionPass(scene, ground, uniforms) {
     if (!ground.geometry.boundingBox) ground.geometry.computeBoundingBox()
     clipFromDeck.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(ground.matrixWorld)
     frustum.setFromProjectionMatrix(clipFromDeck)
-    const { min, max } = ground.geometry.boundingBox
+    const { min, max } = coverage ?? ground.geometry.boundingBox
     front[0].copy(min)
     front[1].set(max.x, min.y, min.z)
     front[2].copy(max)
@@ -172,6 +172,9 @@ export function reflectionPass(scene, ground, uniforms) {
       busy = false
     }
   }
+  // A new roster can add ten sets of boot shadows between routine scans.
+  // Coalesce all attachments into one refresh at the next mirror capture.
+  update.refreshOmissions = () => { lastScan = -Infinity }
   ground.material.addEventListener('dispose', dispose)
   return update
 }

@@ -49,7 +49,7 @@ function candidates(x, z, tx, tz, r) {
 
 // Parametric slab intersection. A stationary axis belongs to the whole
 // interval when inside its slab, including for a zero-length occupancy query.
-function entry(b, x, y, z, dx, dy, dz, limit, r = 0) {
+function entry(b, x, y, z, dx, dy, dz, limit, r = 0, nearPlane = 0) {
   let lo = 0, hi = limit
   if (Math.abs(dx) < EPS) {
     if (x < b.x0 - r || x > b.x1 + r) return Infinity
@@ -68,15 +68,28 @@ function entry(b, x, y, z, dx, dy, dz, limit, r = 0) {
     if (hi < lo) return Infinity
   }
   // A nonzero navigation margin tests an upright walking volume.
-  const bottom = b.y0 - (r > 0 ? 1.82 : 0)
+  const bottom = b.y0 - (nearPlane || (r > 0 ? 1.82 : 0))
+  const top = b.y1 + nearPlane
   if (Math.abs(dy) < EPS) {
-    if (y < bottom || y > b.y1) return Infinity
+    if (y < bottom || y > top) return Infinity
   } else {
-    const a = (bottom - y) / dy, c = (b.y1 - y) / dy
+    const a = (bottom - y) / dy, c = (top - y) / dy
     lo = Math.max(lo, Math.min(a, c))
     hi = Math.min(hi, Math.max(a, c))
   }
   return hi >= lo ? lo : Infinity
+}
+
+// Sweep the view volume from the player out to a shoulder camera. Keeping
+// the near plane clear avoids seeing through walls when backing into a jamb.
+export function cameraTravel(eye, offset, radius = .16) {
+  const {x,y,z}=eye
+  const {x:dx,y:dy,z:dz}=offset
+  let travel=dy < 0 ? Math.min(1,(radius-y)/dy) : 1
+  for (const b of candidates(x,z,x+dx,z+dz,radius)) {
+    travel=Math.min(travel,entry(b,x,y,z,dx,dy,dz,travel,radius,radius))
+  }
+  return Math.max(0, travel)
 }
 
 export function visible(x1, z1, x2, z2, y1 = 1.55, y2 = 1.55) {
@@ -86,13 +99,15 @@ export function visible(x1, z1, x2, z2, y1 = 1.55, y2 = 1.55) {
   return true
 }
 
-export function clearPath(x1, z1, x2, z2, radius = 0.38) {
+// Raised stand-ins can walk off the object supporting their feet. Test
+// headroom at the same height and leave the actual drop to movePlayer.
+export function clearPath(x1, z1, x2, z2, radius = 0.38, floor = 0) {
   if (Math.min(x1, x2) < bounds.minX + radius || Math.max(x1, x2) > bounds.maxX - radius ||
       Math.min(z1, z2) < bounds.minZ + radius || Math.max(z1, z2) > bounds.maxZ - radius) return false
   const dx = x2 - x1, dz = z2 - z1
   const lengthSq = dx * dx + dz * dz
   for (const b of candidates(x1, z1, x2, z2, radius)) {
-    const t = entry(b, x1, 0, z1, dx, 0, dz, 1, radius)
+    const t = entry(b, x1, floor > 0 ? floor + EPS : 0, z1, dx, 0, dz, 1, radius)
     if (t > 1) continue
     if (radius === 0) return false
 

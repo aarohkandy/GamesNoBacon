@@ -14,7 +14,7 @@ function generator(seed) {
 
 // Two lanes run on a shallow catenary between support towers. The moving
 // cabins and the triangulated cables share one path, including its sag.
-const supports = [[-138, 35], [-92, 10], [-46, 21], [47, 24], [98, 32], [146, 48]]
+const supports = [[-138, 50], [-83, 17.5], [-46, 21], [47, 24], [98, 35], [146, 48]]
 const tilt = .31
 const yaw = -Math.atan(tilt)
 function cablePoint(x, lane) {
@@ -35,7 +35,7 @@ function pylon(mesh, x, top) {
   mesh.box(x, top - .91, z, 1.02, .12, 6.4, snow)
   for (const lane of [-1, 1]) {
     const tip = cablePoint(x, lane)
-    mesh.span(v(x, top - 4.46, z), v(x, top - 1.37, tip.z), .16, steel)
+    mesh.span(v(x, top - 4.46, z), v(x, top - 1.37, z + lane * 1.09), .16, steel)
     mesh.box(x, top - .63, tip.z, 2.1, .22, .54, steel, yaw)
     mesh.box(x, top - .94, tip.z, .37, .59, .48, steel)
     for (let i = -1; i <= 1; i++) {
@@ -50,27 +50,69 @@ function pylon(mesh, x, top) {
   mesh.box(x, top + .95, z, .95, .22, .95, snow)
 }
 
+// A pressed shell with chamfered corners and inward-sloping glass. The
+// tinted panes catch a pale strip of sky over the darker reflected valley.
+function cabinShell(cab, frame) {
+  const enamel = 0xb93521
+  function ring(y, x, z, cut) {
+    return [[x - cut, z], [x, z - cut], [x, cut - z], [x - cut, -z],
+      [cut - x, -z], [-x, cut - z], [-x, z - cut], [cut - x, z]].map(([u, w]) => v(u, y, w))
+  }
+  let edge = ring(-2.02, 1.11, .84, .25)
+  function band(y, x, z, cut, paint, base = paint) {
+    const next = ring(y, x, z, cut)
+    const hi = new THREE.Color(paint), lo = new THREE.Color(base)
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8
+      const a = edge[i], b = next[i], c = next[j], d = edge[j]
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize()
+      const p = cab.positions.length / 3
+      for (const vertex of [a, b, c, d]) {
+        const color = vertex === b || vertex === c ? lo : hi
+        cab.positions.push(vertex.x, vertex.y, vertex.z)
+        cab.normals.push(normal.x, normal.y, normal.z)
+        cab.colors.push(color.r, color.g, color.b)
+      }
+      cab.indices.push(p, p + 1, p + 2, p, p + 2, p + 3)
+    }
+    edge = next
+  }
+  for (let i = 1; i < 7; i++) cab.triangle(edge[0], edge[i], edge[i + 1], snow)
+  band(-2.1, 1.27, 1.03, .31, snow)
+  band(-2.22, 1.33, 1.08, .33, 0xe66842, enamel)
+  band(-2.31, 1.25, 1.01, .32, frame)
+  const seals = edge
+  band(-2.6, 1.28, 1.03, .32, 0x304559, 0x7495aa)
+  band(-2.85, 1.31, 1.05, .32, 0x527389, 0x243946)
+  band(-3.47, 1.37, 1.09, .32, 0x15232d, 0x354956)
+  for (let i = 0; i < 8; i++) cab.span(seals[i], edge[i], .043, frame, 4)
+  band(-3.54, 1.39, 1.11, .32, frame)
+  band(-3.62, 1.4, 1.12, .32, 0xf8ddbb)
+  band(-3.98, 1.35, 1.08, .32, 0xdb492c, enamel)
+  band(-4.23, 1.15, .94, .27, enamel, 0x74221a)
+  band(-4.32, 1.11, .9, .24, frame)
+  for (let i = 1; i < 7; i++) cab.triangle(edge[0], edge[i + 1], edge[i], frame)
+}
+
 function cabin(scene) {
-  const cab = new District()
-  const red = 0xe64628, cream = 0xffedcc, glass = 0x234059, frame = 0x252c36
-  // Origin is the hanger's grip. The body hangs beneath and can rock about it.
-  cab.box(0, -.074, 0, 1.03, .23, .22, frame)
-  cab.span(v(.22, -.1, 0), v(-.18, -.88, 0), .08, steel)
-  cab.span(v(-.18, -.88, 0), v(.12, -1.38, 0), .085, steel)
-  cab.box(0, -1.45, 0, 1.61, .22, .6, frame)
-  cab.box(0, -1.65, 0, 2.78, .24, 2.27, red)
-  cab.box(0, -1.48, 0, 2.68, .125, 2.15, snow)
-  cab.box(0, -2.38, 0, 2.6, 1.28, 2.1, glass)
-  cab.box(0, -3.3, 0, 2.66, .66, 2.17, red)
-  cab.box(0, -3.04, 0, 2.69, .13, 2.19, cream)
-  cab.box(0, -3.69, 0, 2.28, .17, 1.96, frame)
+  const cab = new District(), frame = 0x202c35
+  // The grip rides on the line. A swan-neck hanger passes outside the
+  // tower rollers, then turns under the beam to pick up the cabin roof.
+  cab.box(0, .045, 0, .94, .17, .21, frame)
+  cab.span(v(0, .045, 0), v(0, .045, .7), .107, steel)
+  cab.span(v(0, .045, .7), v(0, -.45, 1.12), .107, steel)
+  cab.span(v(0, -.45, 1.12), v(0, -1.73, 1.12), .093, steel)
+  cab.span(v(0, -1.73, 1.12), v(0, -1.92, 0), .102, steel)
+  cab.box(0, -1.96, 0, 1.62, .19, .37, frame)
+  cabinShell(cab, frame)
   for (const side of [-1, 1]) {
-    for (const x of [-1.28, -.56, .56, 1.28]) cab.box(x, -2.36, side * 1.055, .086, 1.31, .092, frame)
-    for (const x of [-.54, .54]) cab.box(x, -3.32, side * 1.093, .035, .57, .025, frame)
-    cab.box(0, -2.01, side * 1.06, 2.47, .043, .055, 0x7999ac)
-    cab.box(1.302 * side, -2.37, 0, .063, 1.31, .097, frame)
-    cab.box(1.344 * side, -3.32, 0, .036, .34, .092, cream)
-    cab.box(1.346 * side, -3.32, 0, .036, .092, .34, cream)
+    for (const x of [-.59, 0, .59]) {
+      cab.span(v(x, -2.31, side * 1.01), v(x, -3.55, side * 1.107), .043, frame, 4)
+      cab.span(v(x, -3.55, side * 1.12), v(x, -3.99, side * 1.086), .018, frame, 4)
+    }
+    cab.span(v(1.25 * side, -2.31, 0), v(1.38 * side, -3.55, 0), .04, frame, 4)
+    cab.box(0, -4.19, side * 1.018, 1.39, .074, .18, steel)
+    cab.box(side * 1.146, -4.24, 0, .09, .096, 1.28, frame)
   }
   return cab.finish(scene, 'Pass gondola')
 }
@@ -106,7 +148,7 @@ function cableway(scene, quality) {
       const u = f < 0 ? f + 1 : f
       const point = cablePoint(start + (end - start) * u, lane)
       car.position.copy(point)
-      car.rotation.set(Math.sin(i + time * 1.25) * .031, yaw, 0, 'YXZ')
+      car.rotation.set(Math.sin(i + time * 1.25) * .025, lane > 0 ? yaw : yaw + Math.PI, 0, 'YXZ')
       car.scale.setScalar(Math.min(1, Math.min(u, 1 - u) * 22))
     }
   }

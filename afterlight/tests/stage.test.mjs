@@ -10,7 +10,10 @@ test('each instrument operates the actual three authored decisions', () => {
     broadcast:['red','green','black'],
     searchlight:['baths','bridge','nine'],
   };
-  assert.equal(nodes.filter(node => isWorld(node.interaction)).length,6);
+  const sets = nodes.filter(node => isWorld(node.interaction)).map(node => node.interaction);
+  assert.deepEqual(sets.sort(), ['lantern','harbor','vault','authority',...Object.keys(decisions)].sort());
+  const desk = nodes.find(node => node.interaction === 'authority');
+  assert.deepEqual(desk.choices.map(c => c.id), ['sign','refuse']);
   for (const [kind,ids] of Object.entries(decisions)) {
     const node = nodes.find(n => n.interaction === kind);
     assert.equal(node.chapter,5);

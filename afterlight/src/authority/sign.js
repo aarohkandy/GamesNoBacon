@@ -35,13 +35,13 @@ export function createSigning(scene,options) {
     </div></div>
     <div class="auth-toolbar">
       <button class="text-link" data-put-back>${icon('back')} Put it back</button>
-      <div aria-live="polite" class="auth-hint"></div>
+      <div aria-live="polite" class="auth-hint" tabindex="-1"></div>
       <button data-write class="action">Write my name ${icon('chevron')}</button>
       <button data-take-key class="action">Take the key ${icon('arrow')}</button>
     </div>`;
   container.append(ui);
   const toolbar=ui.querySelector('.auth-toolbar');
-  const message=toolbar.querySelector('.auth-hint');
+  const message=/** @type {HTMLElement} */ (toolbar.querySelector('.auth-hint'));
   const get=selector=>/** @type {HTMLButtonElement} */ (ui.querySelector(selector));
   const take=get('[data-take-key]'), back=get('[data-put-back]'), write=get('[data-write]');
   const accept=get('[data-choice=sign]'), refuse=get('[data-choice=refuse]');
@@ -52,11 +52,15 @@ export function createSigning(scene,options) {
     if (ui.dataset.mode===hand.mode) return;
     ui.dataset.mode=hand.mode;
     if (hand.mode==='signed') {
-      message.textContent='Every order will bear your name.';
+      message.textContent=options.state.flags.archive==='receipt'
+        ? 'Venn first. This time it’s your hand.'
+        : 'Every order will bear your name.';
       sound.cue('select');
       if (focusAfter) take.focus({preventScroll:true});
     } else if (hand.mode==='writing') {
       message.innerHTML='Drag along the line or hold <kbd>Space</kbd> to sign.';
+      // The hidden pickup button can still receive Space until the next frame.
+      message.focus({preventScroll:true});
     }
   }
   function pickUp(focus=false) {

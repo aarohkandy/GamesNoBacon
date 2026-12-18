@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // Small, deterministic swatches give close-up gloves a woven nap and the
-// polymer shells fine scuffs. Only the first-person kit samples these maps.
+// polymer shells fine scuffs. These tiles sit under the rain film.
 function swatch(woven) {
   const size = woven ? 128 : 256
   const pixels = new Uint8Array(size * size * 4)
@@ -51,29 +51,49 @@ function drySurface(kind) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const tau = 2 * Math.PI / size
+  // A tileable field of long, interrupted tool marks. Several rows of
+  // correlated grain survive the mip levels sampled along a receding tube.
+  function field(width, depth) {
+    const cols = size / width, rows = size / depth
+    const values = Float32Array.from({ length: cols * rows }, () => random() * 2 - 1)
+    return (x, y) => {
+      const u = x / width, v = y / depth
+      const a = Math.floor(u), b = Math.floor(v), next = (a + 1) % cols
+      const lower = b * cols, upper = ((b + 1) % rows) * cols
+      const t = u - a
+      const left = values[lower + a] * (1 - t) + values[lower + next] * t
+      const right = values[upper + a] * (1 - t) + values[upper + next] * t
+      return left + (right - left) * (v - b)
+    }
+  }
+  const worn = field(32, 32), flecks = field(8, 8), strokes = field(64, 4)
   for (let y = 0; y < size; y++) {
-    const brushing = metal ? random() - 0.5 : 0
+    const brushing = random() - 0.5
     for (let x = 0; x < size; x++) {
       const i = y * size + x, k = i * 4
       const noise = random() - 0.5
-      const stain = Math.sin((x * 3 + y * 5) * tau) * Math.cos((x * 7 - y * 2) * tau)
+      const stain = 0.7 * worn(x, y) + 0.3 * flecks(x, y)
       let albedo, finish
       if (fabric) {
-        // Two-over twill. Threads lift where they cross, separated by
-        // narrow shadowed channels, with occasional lighter fibres.
+        // The doubled threads of a ripstop grid stand proud of the twill.
         const over = ((x + (y & ~1)) & 7) < 4
         const crown = (((over ? x : y) + 1) & 3) < 2 ? 1 : 0
         const strand = 0.46 * Number(over) + 0.54 * crown
-        height[i] = 0.25 * strand + 0.092 * noise
-        albedo = 153 + 80 * strand + 37 * noise + 9 * stain
-        finish = 239 - 50 * strand + 24 * noise
+        const grid = Math.min(x & 15, y & 15)
+        const yarn = grid < 2 ? 1 : grid === 2 ? -0.65 : 0
+        height[i] = 0.29 * strand + 0.092 * noise + 0.11 * yarn
+        albedo = 130 + 95 * strand + 40 * noise + 31 * stain + 46 * yarn
+        finish = 246 - 48 * strand + 24 * noise - 30 * yarn - 19 * stain
       } else {
         const pits = random() < (metal ? 0.013 : 0.033) ? random() : 0
-        const grain = metal ? 0.046 * noise + 0.083 * brushing : 0.105 * noise
-        height[i] = grain + 0.049 * stain - 0.19 * pits
-        albedo = 227 + 186 * grain + 11 * stain - 58 * pits
-        finish = 195 + 64 * noise + 45 * brushing + 24 * stain + 37 * pits
+        const milling = strokes(x, y) + 0.75 * brushing
+        const grain = metal ? 0.055 * noise + 0.148 * milling : 0.14 * noise + 0.076 * milling
+        // Burnishing flattens the high spots of the coating, exposing a
+        // lighter, smoother patch where hands or straps have rubbed it.
+        const polish = Math.max(0, stain + 0.21 * noise - 0.19)
+        height[i] = grain * (1 - polish) + 0.12 * stain - 0.19 * pits
+        albedo = 211 + (metal ? 61 : 36) * milling + 40 * noise + 41 * stain + 32 * polish - 58 * pits
+        finish = (metal ? 183 : 211) + 39 * noise + (metal ? 61 : 39) * milling - 89 * polish + 37 * pits
       }
       color.fill(THREE.MathUtils.clamp(albedo, 0, 255), k, k + 3)
       rough.fill(THREE.MathUtils.clamp(finish, 0, 255), k, k + 3)
@@ -114,21 +134,38 @@ function drySurface(kind) {
     normal[k + 2] = 128 + scale
     normal[k + 3] = 255
   }
-  return { map: texture(color, size), normalMap: texture(normal, size), roughnessMap: texture(rough, size) }
+  // Undo the oblique projection's slope along Z for machined surfaces.
+  // Brush strokes now follow the housing and sight, even across the bevels.
+  function tile(pixels) {
+    const map = texture(pixels, size)
+    if (fabric) map.repeat.set(0.74, 0.74)
+    else {
+      map.rotation = -Math.atan2(0.42, 0.74)
+      map.repeat.set(0.94, 0.86)
+    }
+    return map
+  }
+  return { map: tile(color), normalMap: tile(normal), roughnessMap: tile(rough) }
 }
+
+// Share the alloy tiles with the compact receivers. A gentler normal
+// response keeps their small details stable at the far end of a lane.
+const alloy = drySurface('alloy')
 
 // A whole rigid part becomes one draw per finish, regardless of the number
 // of seams, inserts, or panels. All the colour is baked into its vertices.
 export const finishes = {
-  remote: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.13 }),
+  remote: new THREE.MeshStandardMaterial({
+    ...alloy, vertexColors: true, roughness: 0.78, metalness: 0.28, normalScale: new THREE.Vector2(0.52, 0.52),
+  }),
   shell: new THREE.MeshStandardMaterial({
-    ...drySurface('shell'), vertexColors: true, roughness: 0.61, metalness: 0.22, envMapIntensity: 1.08,
+    ...drySurface('shell'), vertexColors: true, roughness: 0.81, metalness: 0.21, envMapIntensity: 0.91,
   }),
   soft: new THREE.MeshStandardMaterial({
     ...drySurface('soft'), vertexColors: true, roughness: 0.96, normalScale: new THREE.Vector2(0.79, 0.79),
   }),
   alloy: new THREE.MeshStandardMaterial({
-    ...drySurface('alloy'), vertexColors: true, roughness: 0.45, metalness: 0.59, envMapIntensity: 1.23,
+    ...alloy, vertexColors: true, roughness: 0.62, metalness: 0.55, envMapIntensity: 1.07,
   }),
   glass: new THREE.MeshPhysicalMaterial({
     vertexColors: true, transparent: true, depthWrite: false,
@@ -209,7 +246,7 @@ function wetFinishes() {
   const film = rainFilm(), polymer = swatch(false), weave = swatch(true)
   const wet = {
     normalMap: film.normal, roughnessMap: film.roughness,
-    vertexColors: true, envMapIntensity: 1.21,
+    vertexColors: true, envMapIntensity: 1.05,
   }
   const glass = finishes.glass.clone()
   glass.normalMap = film.normal
@@ -219,17 +256,20 @@ function wetFinishes() {
   glass.envMapIntensity = 1.9
   return {
     remote: new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.34, metalness: 0.33, color: 0xb9c9d0,
+      ...wet, map: polymer, normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.57, metalness: 0.33, color: 0xb9c9d0,
     }),
     shell: new THREE.MeshPhysicalMaterial({
-      ...wet, color: 0x9caeb8, map: polymer, metalness: 0.34, roughness: 0.61,
-      clearcoat: 0.65, clearcoatRoughness: 0.21, clearcoatNormalMap: film.normal,
+      ...wet, color: 0xd2d8da, map: polymer, metalness: 0.28, roughness: 0.72,
+      clearcoat: 0.48, clearcoatRoughness: 0.36, clearcoatNormalMap: film.normal,
     }),
+    // A broad reflection along brushed edges and a tighter sheen on damp
+    // canvas pick up the local lamps, especially inside the bar.
     alloy: new THREE.MeshStandardMaterial({
-      ...wet, color: 0xd9e3e7, map: polymer, metalness: 0.62, roughness: 0.44,
+      ...wet, color: 0xe9e7df, map: polymer, metalness: 0.43, roughness: 0.65,
     }),
     soft: new THREE.MeshStandardMaterial({
-      ...wet, color: 0xe2e7ea, map: weave, roughness: 0.89, metalness: 0.05,
+      ...wet, color: 0xe2e7ea, map: weave, roughness: 0.69, metalness: 0,
       normalScale: new THREE.Vector2(0.54, 0.54),
     }),
     glass,

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
+const origin=new URL(process.env.TACTICAL_URL || 'http://localhost:4783').origin
+assert.ok(['localhost','127.0.0.1'].includes(new URL(origin).hostname))
 await mkdir('.cache',{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']})
 try{
@@ -20,12 +22,13 @@ try{
     finally{await page.keyboard.up(key)}
     await page.waitForTimeout(140)
   }
-  const home=await page.goto('http://localhost:4783/?qa=1',{timeout:60000})
+  const home=await page.goto(origin+'/?qa=1',{timeout:60000})
   assert.match(home.headers()['content-type'],/charset=utf-8/i)
   await page.waitForFunction(()=>window.__PARALLAX_TEST__?.game().screen==='title',null,{timeout:60000})
   await page.waitForTimeout(1650)
   await shot('carrier-menu')
-  assert.equal((await state()).quality,'medium')
+  const capable=await page.evaluate(()=>navigator.hardwareConcurrency>=10 && /Macintosh/.test(navigator.userAgent))
+  assert.equal((await state()).quality,capable?'high':'medium')
   await click('[data-team="a"]')
   await click('#play')
   await page.waitForFunction(()=>window.__PARALLAX_TEST__.game().screen==='play')

@@ -1,72 +1,11 @@
 import * as THREE from 'three'
 import { scanMaps, SCAN_METRES } from './materials.js'
 import { lodgeGlass } from './ridge-windows.js'
+import { finishDeck } from './ridge-deck.js'
+import { finishSnow } from './ridge-snow.js'
 
-// All three layers describe the same four-metre tile. Heights in millimetres
-// let both presets use the same physical slope at a different sample density.
-export function snowLayers(low) {
-  let seed = 2983
-  const random = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
-  const size = low ? 256 : 512, count = size*size
-  const height = new Float32Array(count)
-  const smooth = t => t*t*(3-2*t)
-
-  // Wind streaks are skewed by an integer number of cells so the edges wrap.
-  for (const [cols,rows,skew,mm] of [
-    [3,5,1,46], [5,13,3,19], [11,29,6,9], [22,47,10,5],
-    [51,86,18,3.2], [121,158,27,2.1], [217,230,41,1.4]
-  ]) {
-    const cells = Float32Array.from({length:rows*cols},()=>random()-.5)
-    for (let x=0;x<size;x++) {
-      const p=x*cols/size, l=Math.floor(p), r=(l+1)%cols, u=smooth(p-l)
-      for (let y=0;y<size;y++) {
-        const q=(y*rows+x*skew)/size, row=Math.floor(q), v=smooth(q-row)
-        const a=(row%rows)*cols, b=((row+1)%rows)*cols
-        const north = cells[a+l]*(1-u)+cells[a+r]*u
-        const south = cells[b+l]*(1-u)+cells[b+r]*u
-        height[x+y*size] += (north*(1-v)+south*v)*mm
-      }
-    }
-  }
-  const albedo = new Uint8ClampedArray(count*4)
-  const slope = new Uint8ClampedArray(count*4)
-  const packed = new Uint8ClampedArray(count*4)
-  const mask = size-1
-  for (let i=0;i<count;i++) {
-    const x = i&mask, row = i-x, j=i*4
-    const dx = (height[row+((x-1)&mask)]-height[row+((x+1)&mask)])*size/8000
-    const dy = (height[(i-size+count)%count]-height[(i+size)%count])*size/8000
-    const inverse = 127.5 / Math.hypot(dx,dy,1)
-    slope[j] = 127.5 + dx*inverse
-    slope[j+1] = 127.5 + dy*inverse
-    slope[j+2] = 127.5 + inverse
-    const grit = random()+random()-1
-    const value = 239+height[i]*.51+grit*29
-    albedo[j] = value-3
-    albedo[j+1] = value
-    albedo[j+2] = value+6
-    packed[j] = 255
-    packed[j+1] = 206+height[i]*1.54+43*grit
-    slope[j+3] = albedo[j+3] = packed[j+3] = 255
-  }
-  function layer(data, name) {
-    const tile = new THREE.DataTexture(new Uint8Array(data.buffer),size,size)
-    tile.name = 'Frostline / snow '+name
-    tile.wrapS = tile.wrapT = THREE.RepeatWrapping
-    tile.anisotropy = low ? 2 : 4
-    tile.generateMipmaps = true
-    tile.minFilter = THREE.LinearMipmapLinearFilter
-    tile.magFilter = THREE.LinearFilter
-    tile.needsUpdate = true
-    return tile
-  }
-  const map = layer(albedo,'albedo')
-  map.colorSpace = THREE.SRGBColorSpace
-  return {map,normalMap:layer(slope,'relief'),roughnessMap:layer(packed,'compaction')}
-}
-
-// Bake the overhead strips and ground-floor window spill into a single UV1
-// irradiance field. Light positions come directly from the modeled fixtures.
+// Outdoor windows warm the snow. Interior fixtures are traced separately,
+// so their spill cannot show through a case or a wall in the floor texture.
 export function bakeStationLight(group, lights, low) {
   const size=low ? 512 : 1024
   const canvas=document.createElement('canvas')
@@ -75,11 +14,11 @@ export function bakeStationLight(group, lights, low) {
   g.fillStyle='#000000'
   g.fillRect(0,0,size,size)
   g.globalCompositeOperation='lighter'
-  for (const {x,z,radius,ceiling} of lights) {
+  for (const {x,z,radius} of lights) {
     const u=(x+38)*size/76, v=(z+38)*size/76, r=radius*size/76
     const light=g.createRadialGradient(u,v,0,u,v,r)
-    light.addColorStop(0,ceiling?'#ffa463':'#bc6d2d')
-    light.addColorStop(.39,ceiling?'#a46135':'#723c12')
+    light.addColorStop(0,'#bc6d2d')
+    light.addColorStop(.39,'#723c12')
     light.addColorStop(1,'#000000')
     g.fillStyle=light
     g.fillRect(u-r,v-r,r*2,r*2)
@@ -105,21 +44,19 @@ export function bakeStationLight(group, lights, low) {
     mesh.material.aoMap=paving.material.aoMap
     mesh.material.aoMapIntensity=.93
   }
-  deck.material.lightMap=map
-  deck.material.lightMapIntensity=2.25
   paving.material.lightMap=map
   paving.material.lightMapIntensity=1.29
 }
 
 // Keep the painted station colours in the vertex stream. The tint compensates
 // for the dark raw scans, so relief comes from the source grain and mortar.
-export function finishRidgeMaterial(mesh, name, snow, atlas) {
+export function finishRidgeMaterial(mesh, name, atlas) {
   const paint=mesh.material
   if (name==='paving' || name==='plaster') {
-    Object.assign(paint,snow)
-    paint.normalScale.setScalar(name==='paving' ? 1.38 : .86)
-    paint.roughness = .93
-  } else if (name==='metal' || name==='deck') {
+    finishSnow(mesh, name==='paving')
+  } else if (name==='deck') {
+    finishDeck(mesh)
+  } else if (name==='metal') {
     const scan=scanMaps('rust')
     paint.normalMap=scan.normalMap
     paint.roughnessMap=scan.roughnessMap

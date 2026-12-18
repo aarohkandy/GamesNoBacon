@@ -54,3 +54,8 @@ test('the nib stays in the signature field and above the paper for the whole nam
     assert.equal(p.y,.045);
   }
 });
+
+test('the real signature starts at the top of the V, unlike the forged receipt', () => {
+  const start = nibPosition(0);
+  assert.ok(start.x < .4 && start.z < .3, 'Venn must come before Mara');
+});

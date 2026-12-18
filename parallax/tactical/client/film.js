@@ -1,3 +1,4 @@
+import { contactShade } from './contact-shade.js'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
@@ -48,13 +49,14 @@ const diffuse = `
 const grade = `
   uniform sampler2D source, glow;
   uniform float scatter;
+  uniform bool economy;
   void main() {
     vec3 c = max(texture2D(source, coord).rgb, vec3(0.));
     float luma = dot(c, vec3(.2126, .7152, .0722));
     float lit = smoothstep(.025, .53, luma);
     c = mix(vec3(luma), c, mix(.944, 1.01, lit));
     c *= mix(vec3(.967, .993, 1.02), vec3(1.028, 1.005, .969), lit);
-    c += texture2D(glow, coord).rgb * scatter * vec3(1.06, 1., .93);
+    if (!economy) c += texture2D(glow, coord).rgb * scatter * vec3(1.06, 1., .93);
     vec2 p = coord * 2. - 1.;
     c *= 1. - .135 * smoothstep(.15, 2., dot(p, p));
     gl_FragColor = vec4(c, 1.);
@@ -73,10 +75,10 @@ function supportedSamples(renderer) {
   return [2, 4].find(n => color.includes(n) && depth.includes(n)) || 0
 }
 
-function buffers(samples, city) {
+function buffers(samples, city, camera) {
   const target = (name, depthBuffer) => {
     const rt = new T.WebGLRenderTarget(1, 1, {
-      type: T.HalfFloatType, depthBuffer, resolveDepthBuffer: false,
+      type: T.HalfFloatType, depthBuffer, resolveDepthBuffer: !!(depthBuffer && camera),
       samples: depthBuffer ? samples : 0, colorSpace: T.LinearSRGBColorSpace
     })
     rt.texture.name = 'Lens / ' + name
@@ -84,14 +86,46 @@ function buffers(samples, city) {
   }
   const frame = target('radiance', true), a = target('bloom', false), b = target('spread', false)
   const source = { value: frame.texture }
+  const depth = camera ? new T.DepthTexture(1,1,T.UnsignedIntType) : null
+  if (depth) frame.depthTexture=depth
+  const optics = {
+    fieldDepth:{value:depth}, inverseFocal:{value:new T.Vector2()},
+    texel:{value:new T.Vector2()}, clipPlanes:{value:new T.Vector2()}
+  }
+  const resolve = camera ? contactShade + grade.replace('float luma =', `
+    if (!economy) {
+      c *= contact(coord);
+      // Small optical contrast boost around masonry and fine metalwork.
+      vec3 ring = texture2D(source,coord+vec2(texel.x,0.)).rgb + texture2D(source,coord-vec2(texel.x,0.)).rgb
+        + texture2D(source,coord+vec2(0.,texel.y)).rgb + texture2D(source,coord-vec2(0.,texel.y)).rgb;
+      c += clamp((c-ring*.25)*.14, -.10*c, .16*c);
+    }
+    float luma =`) : grade
   const gather = pass(extract, { source, pixel: { value: new T.Vector2() } })
   const blur = pass(diffuse, { source: { value: a.texture }, axis: { value: new T.Vector2() } })
-  const output = pass(grade, { source, glow: { value: a.texture }, scatter: { value: city ? .134 : .108 } }, true)
+  const economy = {value:false}
+  const output = pass(resolve, { source, ...optics, economy, glow: { value: a.texture }, scatter: { value: city ? .088 : .077 } }, true)
   const quad = new FullScreenQuad(gather)
   return {
     frame,
-    resize(w, h) {
+    resize(w, h, reduced) {
+      // Switching directly to the screen changes the color space for
+      // every scene program. Keep one linear target and one grade when
+      // tracking is under pressure. Drop MSAA, contact shading and bloom.
+      const count = reduced ? 0 : samples
+      if(frame.samples!==count){
+        if(frame.width===w && frame.height===h)frame.dispose()
+        frame.samples=count
+      }
+      economy.value=reduced
+      output.uniforms.glow.value=reduced?frame.texture:a.texture
       frame.setSize(w, h)
+      if (camera) {
+        const projection=camera.projectionMatrixInverse.elements
+        optics.clipPlanes.value.set(camera.near,camera.far)
+        optics.texel.value.set(1/w,1/h)
+        optics.inverseFocal.value.set(projection[0],projection[5])
+      }
       a.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
       b.setSize(a.width, a.height)
       gather.uniforms.pixel.value.set(1 / w, 1 / h)
@@ -99,18 +133,20 @@ function buffers(samples, city) {
     resolve(renderer) {
       // Three keeps non-XR targets linear. The sole tone map and output-space
       // conversion happen on the final draw to the screen.
-      renderer.setRenderTarget(a)
-      quad.material = gather
-      quad.render(renderer)
-      renderer.setRenderTarget(b)
-      quad.material = blur
-      blur.uniforms.source.value = a.texture
-      blur.uniforms.axis.value.set(1 / a.width, 0)
-      quad.render(renderer)
-      renderer.setRenderTarget(a)
-      blur.uniforms.source.value = b.texture
-      blur.uniforms.axis.value.set(0, 1 / a.height)
-      quad.render(renderer)
+      if(!economy.value){
+        renderer.setRenderTarget(a)
+        quad.material = gather
+        quad.render(renderer)
+        renderer.setRenderTarget(b)
+        quad.material = blur
+        blur.uniforms.source.value = a.texture
+        blur.uniforms.axis.value.set(1 / a.width, 0)
+        quad.render(renderer)
+        renderer.setRenderTarget(a)
+        blur.uniforms.source.value = b.texture
+        blur.uniforms.axis.value.set(0, 1 / a.height)
+        quad.render(renderer)
+      }
       renderer.setRenderTarget(null)
       quad.material = output
       quad.render(renderer)
@@ -122,7 +158,7 @@ function buffers(samples, city) {
 }
 
 // Wrap the arena draw only, after reflections and before the hand camera.
-export function createFilm(renderer, city) {
+export function createFilm(renderer, city, camera = null) {
   const size = new T.Vector2()
   let lens, samples, active = false
   function dispose() {
@@ -132,7 +168,7 @@ export function createFilm(renderer, city) {
     lens = null
   }
   return {
-    begin(quality) {
+    begin(quality, reduced=false) {
       if (quality !== 'high') {
         if (lens) dispose()
         return
@@ -142,8 +178,8 @@ export function createFilm(renderer, city) {
       if (!samples) return
       renderer.getDrawingBufferSize(size)
       if (!(size.x > 0 && size.y > 0)) return
-      lens ??= buffers(samples, city)
-      lens.resize(size.x, size.y)
+      lens ??= buffers(samples, city, camera)
+      lens.resize(size.x, size.y, reduced)
       renderer.setRenderTarget(lens.frame)
       active = true
     },

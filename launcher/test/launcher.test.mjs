@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createLauncher, isLauncher } from '../server.mjs';
+import { createLauncher, isLauncher, localPorts } from '../server.mjs';
 
 async function listen(server, port = 0) {
   server.listen(port, '127.0.0.1');
@@ -171,6 +171,36 @@ test('Parallax keeps the host on localhost and exposes LAN only after explicit o
   assert.deepEqual((await wait('parallax', 'stopped')).lanUrls, []);
   await writeFile(join(home, 'parallax', 'package.json'), JSON.stringify({ scripts: { start: 'node stub.cjs' } }));
   assert.equal((await post('parallax', 'start', 'lan')).status, 409);
+});
+
+test('library and Afterlight avoid unrelated listeners without moving either LAN endpoint', async t => {
+  const { port: library } = await setup(t);
+  const other = createServer((req, res) => res.end('busy'));
+  t.after(() => other.close());
+  const busy = await listen(other);
+  const [free] = await ports();
+  assert.equal((await localPorts(library, free)).port, library);
+  assert.deepEqual(await localPorts(library, busy), {
+    port: library, ports: { crosswind: 4781, afterlight: 4882, parallax: 4783 }
+  });
+  assert.equal((await localPorts(busy, free)).ports.afterlight, free);
+  assert.deepEqual(await localPorts(busy, busy), {
+    port: 4880, ports: { crosswind: 4781, afterlight: 4882, parallax: 4783 }
+  });
+  assert.equal(await (await fetch('http://127.0.0.1:' + busy)).text(), 'busy');
+});
+
+test('a different app answering on IPv6 localhost keeps its port even alongside an IPv4 library', async t => {
+  const { port } = await setup(t);
+  const other = createServer((req, res) => res.end('IPv6 app'));
+  other.listen(port, '::1');
+  await once(other, 'listening');
+  t.after(() => other.close());
+  const [free, fallback] = await ports();
+  assert.equal((await localPorts(port, free, fallback)).port, fallback);
+  await assert.rejects(localPorts(port, free, port), /Another application/);
+  assert.equal(await isLauncher(port), true);
+  assert.equal(await (await fetch('http://[::1]:' + port)).text(), 'IPv6 app');
 });
 
 test('existing unrelated process is never used, replaced or killed', async t => {

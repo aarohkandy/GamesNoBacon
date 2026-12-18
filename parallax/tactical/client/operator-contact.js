@@ -26,6 +26,7 @@ const finish = new THREE.MeshBasicMaterial({
 })
 const floors = new WeakMap()
 const pavement = { x0: -37, x1: 37, z0: -37, z1: 37, y: 0 }
+const bootFalloff = .235
 function surfaces() {
   if (!floors.has(boxes)) {
     floors.set(boxes, [...boxes, ...extensions[mapId]].map(b => ({
@@ -64,9 +65,13 @@ export function operatorContact(group) {
   const origin = group.position
   const projected = new THREE.Vector3()
   let ca = 1, sa = 0, count = 0, grounded = true
+  let direct = 1, legX = 0, legZ = 0, load = 0
 
-  function begin(planted) {
+  function begin(planted, exposure = 1) {
     grounded = planted
+    // Match the squared skylight response on the uniform and gloves.
+    direct = THREE.MathUtils.clamp(exposure, 0, 1) ** 2
+    legX = legZ = load = 0
     const yaw = group.rotation.y
     contact.rotation.y = air.rotation.y = -yaw
     ca = Math.cos(yaw)
@@ -109,12 +114,12 @@ export function operatorContact(group) {
     }
   }
 
-  function foot(root, target, side, lift, drop) {
+  function foot(root, target, side, lift, drop, toeYaw = -.16 * side) {
     if (!grounded || drop >= .95) return
     // Target is in pelvis space. Project the centre of the sole, 54 mm in
     // front of the ankle, after the root's yaw and lateral weight transfer.
     projected.copy(target).applyQuaternion(root.quaternion).add(root.position)
-    const yaw = group.rotation.y + root.rotation.y - .16 * side
+    const yaw = group.rotation.y + root.rotation.y + toeYaw
     const x = projected.x * ca + projected.z * sa - .054 * Math.sin(yaw)
     const z = projected.z * ca - projected.x * sa - .054 * Math.cos(yaw)
     let support = -Infinity
@@ -129,16 +134,29 @@ export function operatorContact(group) {
       projected.y += support - origin.y
     }
     const height = projected.y - .093
-    patch(x, z, height, .195 + .045 * lift, .315 + .048 * lift, yaw, .94 * (1 - drop), .235, origin.y + height + .03)
+    if (direct < 1) {
+      // Weight each lower leg against its own tread. A recovering heel
+      // or a foot hanging over a ledge contributes little to local occlusion.
+      const weight = THREE.MathUtils.clamp(1 - (origin.y + height - support) / bootFalloff, 0, 1) ** 2
+      legX += x * weight
+      legZ += z * weight
+      load += weight
+    }
+    patch(x, z, height, .195 + .045 * lift, .315 + .048 * lift, yaw, .94 * (1 - drop), bootFalloff, origin.y + height + .03)
   }
 
   function end(drop, moving) {
     const city = mapId === 'ridge'
     const strength = grounded ? 1 : .78
     patch(0, 0, 0, .69 + .6 * drop, .62 + .17 * moving, group.rotation.y, .57 * strength, 1.52)
-    // Align the softer penumbra to each arena's main directional source.
-    patch(city ? .21 : .28, city ? -.15 : .33, 0, .42, city ? .74 : .95,
-      city ? -.96 : .69, .37 * strength * (1 - drop), 1.12)
+    // Reuse the sun's penumbra for a softer pool between the supporting
+    // legs indoors. The boot and broad body contacts remain independent.
+    const localWeight = .42 * (1 - direct) / Math.max(1, load)
+    const density = .37 * direct + .15 * (1 - direct) * Math.min(1, load)
+    patch((city ? .21 : .28) * direct + legX * localWeight,
+      (city ? -.15 : .33) * direct + legZ * localWeight, 0,
+      .38 + .04 * direct, .38 + (city ? .36 : .57) * direct, city ? -.96 : .69,
+      density * strength * (1 - drop), .48 + .64 * direct)
     contact.visible = grounded && count > 0
     air.visible = !grounded && count > 0
     geometry.setDrawRange(0, count * 1.5)

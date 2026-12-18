@@ -35,7 +35,7 @@ const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x))
 // Wrapped, irregular fields break up the sediment and scrub without a visible
 // diagonal weave. One mipmapped texture is shared by every coastal range.
 function scrubMap(random) {
-  const size = 128, value = new Float32Array(size * size)
+  const size = 256, value = new Float32Array(size * size)
   for (const n of [4, 8, 16, 32, 64]) {
     const grid = Float32Array.from({ length: n * n }, () => random() - .5)
     for (let y = 0; y < size; y++) {
@@ -52,8 +52,14 @@ function scrubMap(random) {
   }
   const data = new Uint8Array(size * size * 4)
   for (let i = 0; i < value.length; i++) {
-    const luma = 211 + value[i] + (random() - .5) * 40
-    const fleck = Math.min(255, luma < 180 ? luma * .76 : luma)
+    // Parallel bedding planes interrupted by staggered joints in the limestone.
+    const u = (i % size) / size, w = Math.floor(i / size) / size
+    const bed = w * 11 + value[i] * .0027 + .24 * Math.sin(6.283 * u)
+    const split = Math.abs(Math.sin((u * 6 + Math.floor(bed) * .32 + w + value[i] * .002) * Math.PI))
+    const seam = Math.abs(Math.sin(bed * Math.PI))
+    const occlusion = 78 * (1 - smooth(seam * 5)) + 57 * (1 - smooth(split * 7))
+    const luma = 195 + value[i] * 1.32 + (random() - .5) * 44
+    const fleck = Math.max(19, Math.min(255, luma - occlusion))
     data[4*i] = data[4*i+1] = data[4*i+2] = fleck
     data[4*i+3] = 255
   }
@@ -86,31 +92,41 @@ function terrace(mesh, origin, nx, nz) {
 function cottage(mesh, row, k, random, detail) {
   const { point, box, face } = row.frame
   const x = (k - (row.count - 1) / 2) * 4.82 + (random() - .5) * .32
-  const z = (random() - .5) * .49
+  const z = (random() - .5) * 1.28
   const w = 1.67 + .41 * random(), d = 1.39 + .18 * random()
-  const twoStoreys = random() < .34
-  const eave = (twoStoreys ? 4.21 : 2.55) + random() * .34
+  const twoStoreys = (k + row.phase) % 3 === 1 || random() < .19
+  const plinth = .18 + (k + row.phase) % 3 * .32
+  const eave = plinth + (twoStoreys ? 4.41 : 2.37) + random() * .62
   const tile = choose(roofs, random), paint = choose(plaster, random)
   const shutters = choose([0x236567,0x395448,0x5b8287,0x92513c], random)
   box(x,eave/2,z,w*2,eave,d*2,paint)
   const front = z+d+.045
-  face(x,.18,front,2*w,.36,0xb49e80)
+  face(x,plinth/2,front,2*w,plinth,0x9c896d)
+  face(x,plinth,front+.025,2*w,.115,0xe1caa6)
   face(x,eave-.11,front,w*2,.22,0x9a6f51)
-  face(x,.98,front+.035,.68,1.94,shutters)
+  face(x,plinth+.98,front+.035,.68,1.94,shutters)
+  face(x,plinth+.86,front+.054,.49,1.72,0x343c36)
+  if (plinth > .38) box(x,plinth*.44,front+.18,1.06,plinth*.88,.51,0xc8b597)
   const window = (u,y) => {
     face(u,y,front+.03,1.01,1.05,shutters)
     face(u,y,front+.075,.52,.95,0x243b40)
     if (detail) face(u,y-.57,front+.1,.84,.14,0xfff0d0)
   }
   for (const s of [-1,1]) {
-    window(x+s*w*.62,1.3)
-    if (twoStoreys) window(x+s*w*.62,3.21)
+    window(x+s*w*.62,plinth+1.3)
+    if (twoStoreys) window(x+s*w*.62,plinth+3.36)
     if (detail) {
       const side = point(x+s*(w+.042),eave-1.17,z)
       const panel = terrace(mesh,side,s*row.nz,-s*row.nx)
       panel.face(0,0,0,.87,1.04,shutters)
       panel.face(0,0,.045,.45,.97,0x263f42)
     }
+  }
+  if (twoStoreys && detail) {
+    box(x,plinth+2.66,front+.22,w*1.86,.14,.69,0xe7d4af)
+    face(x,plinth+2.53,front+.085,w*1.84,.16,0x795b49)
+    for (const h of [2.87,3.29]) face(x,plinth+h,front+.58,w*1.8,.08,0x3d4945)
+    for (const s of [-1,0,1]) face(x+s*w*.89,plinth+3,front+.58,.078,.6,0x3d4945)
   }
   // Pitched tiled roofs project past the eaves, with the high ridge running
   // parallel to the contour. Shorter hips alternate with gabled end walls.
@@ -146,17 +162,25 @@ function drawVillage(mesh, rows, random, detail) {
   for (const row of rows) {
     const { box, face, point } = row.frame
     const width = row.half * 2
-    box(0,-.97,0,width,1.94,5.41,0x987e60)
+    box(0,-1.25,0,width,2.5,5.41,0x806f5d)
     box(0,-.09,.025,width+.16,.18,5.56,0xe5d3ac)
     face(0,-.35,2.74,width,.21,0x715f4a)
-    if (detail) {
-      for (let i = 1; i < row.count*2; i++) {
-        face(i*width/(row.count*2)-row.half,-.95,2.76,.16,1.53,0xbfa583)
+    // Staggered blocks along the retaining wall and low scrub break the
+    // long lip. Leave an open path along the arcade in front of the doors.
+    for (let i = 0; i < row.count; i++) {
+      const x = (i+.5)*width/row.count-row.half
+      face(x,-1.16,2.715,width/row.count-.08,1.67,choose([0x90785c,0xa99679,0x998571],random))
+      if (detail) {
+        face(x,-.89,2.745,width/row.count,.061,0x665646)
+        face(x-.59,-.66,2.75,.061,.42,0x6f604f)
       }
+      cottage(mesh,row,i,random,detail)
     }
-    for (let k = 0; k < row.count; k++) cottage(mesh,row,k,random,detail)
-    for (const side of [-1,1]) {
-      plant(mesh,point(side*(row.half-.49),0,1.89),2.8+1.7*random(),random,true)
+    const side = row.phase % 2 ? 1 : -1
+    plant(mesh,point(side*(row.half-.54),0,1.89),2.5+1.6*random(),random,true)
+    for (let i = 0; i < 2 + detail; i++) {
+      const p = point(-side*(row.half-.54-i*.79),-.25+random()*.4,2.78)
+      mesh.stone(p.x,p.y,p.z,.85,.45+random()*.54,.74,choose(trees,random),.26)
     }
     if (row.chapel) {
       // A slender tiled bell tower identifies the village above the inlet.
@@ -178,12 +202,12 @@ function settlement(props, spec, seaLevel) {
   const c = Math.cos(angle), s = Math.sin(angle)
   const reach = 1/Math.hypot((nx*c + nz*s)/width, (nz*c - nx*s)/depth)
   const row = (count, back) => {
-    const slope = reach*.61 - (back ? 6.41 : 0)
-    const shift = back ? -1.38 : .89
+    const slope = reach*.57 - (back ? 7.22 + .104*elevation : 0)
+    const shift = back ? -2.3 : 1.28
     const y = seaLevel + elevation * (back ? .679 : .445)
     const p = v(x + slope*nx + shift*nz, y, z + slope*nz - shift*nx)
     return {
-      nx, nz, p, count, half: count*2.41 + .93, frame: terrace(props,p,nx,nz),
+      nx, nz, p, count, phase: Math.abs(x) + Number(back), half: count*2.41 + .93, frame: terrace(props,p,nx,nz),
       chapel: back && x === -90
     }
   }
@@ -199,20 +223,24 @@ function shapeIsland(spec, seaLevel, phase, rows) {
     const fold = Math.sin(u*12.7 - w*3.1 + phase) * Math.cos(w*6.2 - u*1.8)
     const shelf = Math.sin(u*25 + w*9 + phase) * Math.cos(u*7 - w*11)
     const radius = Math.hypot(u,w)
-    const edge = radius * (1.055 + .042*ridge + .033*fold + .022*shelf)
-    // A rolled shoulder and undercut shore keep the profile rocky, without
-    // converging on a single conical summit or a perfectly elliptical beach.
-    const shoulder = 1 - smooth((edge - .74) / .264)
-    const crest = .87 - .44*radius*radius + .113*ridge + .083*fold + .032*shelf
-    let y = seaLevel - 1.58 + elevation*shoulder*crest
-    const ledge = Math.sin((y + 1.3*u + w*.91)*2.3 + phase)
-    y += .24 * ledge * shoulder
+    // Intersect bands of sloping strata and two oblique fault systems.
+    // The submerged edge stays close to the surf map even on coarse grids.
+    const joint = Math.abs(Math.sin(u*19.7 + w*11 + phase))
+    const cut = Math.abs(Math.sin(u*9.1 - w*14.2 + 2*phase + shelf*.63))
+    const edge = radius * (1.022 + .067*ridge + .043*fold + .047*shelf)
+    const shoulder = clamp((.994 - edge) / (.34 + .16*fold))
+    const crest = .79 - .42*radius*radius + .14*ridge + .106*fold + .061*shelf
+    const fracture = .086 * (joint + cut - 1) - .129 * (1-smooth(cut*3.2))
+    let y = seaLevel - 1.8 + elevation * shoulder * (crest + fracture)
+    const bed = y*.53 + u*.97 - w*.66 + phase
+    const t = bed - Math.floor(bed)
+    y += (smooth((t-.24)/.47)-t) * 1.21 * shoulder
     for (const row of rows) {
       const dx = px - row.p.x, dz = pz - row.p.z
       const side = Math.abs(dx*row.nz - dz*row.nx)
       const along = dx*row.nx + dz*row.nz
-      const bank = smooth((row.half + 3.4 - side)/3.2) * smooth((5.18 - Math.abs(along))/2.87)
-      y += (row.p.y - .97 - along*.174 - y) * bank
+      const bank = smooth((row.half + 4.8 - side)/3.2) * smooth((5.9 - Math.abs(along))/2.59)
+      y += (row.p.y - .78 - along*.105 - y) * bank
     }
     return v(px,y,pz)
   }
@@ -222,7 +250,7 @@ function vegetation(mesh, surface, rows, spec, seaLevel, random, detail) {
   // Small families of wind-pruned pines cluster on sheltered ledges. Keep
   // the crests open enough that the cypresses still break the skyline.
   const hero = spec[0] === -132 || spec[0] === -90 || spec[0] === -78
-  const groves = (hero ? 6 : 3) + detail
+  const groves = (hero ? 5 : 3) + detail
   for (let g = 0; g < groves; g++) {
     const u = random()*1.5-.75, w = random()*1.16-.58
     const cypress = random() < .34
@@ -236,11 +264,70 @@ function vegetation(mesh, surface, rows, spec, seaLevel, random, detail) {
         const x = p.x-q.x, z = p.z-q.z
         return Math.abs(x*nz-z*nx) < half+1 && Math.abs(x*nx+z*nz) < 3.55
       })) continue
-      const size = 1.94 + 2.56*random()
+      const size = 1.47 + 2.08*random()
       if (i % 3 === 2) {
         mesh.stone(p.x,p.y,p.z,size*.59,size*.39,size*.46,choose(trees,random),-.2)
       } else plant(mesh,p,size,random,cypress)
     }
+  }
+}
+
+// Erosion leaves buttresses on the exposed side and smaller skerries at
+// their feet. Three rings preserve a dark splash line even at Low. These
+// are part of the existing rock batch and use the same bedding projection.
+function shoreRocks(spec, village, seaLevel, close, detail, buffers, project) {
+  const { xyz, colors, indices } = buffers
+  const [x,z,width,depth,height,angle] = spec
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const facing = Math.atan2((x*s-z*c)*depth,(-x*c-z*s)*width)
+  const count = close ? 13 + detail*3 : 4 + detail
+  // Keep the large shore breaks in place when switching quality.
+  let seed = x*179 + z*37
+  const roll = () => (seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296
+  const base = new THREE.Color(0x423d37), wet = new THREE.Color(0x72604e)
+  const pale = new THREE.Color(0xe6cfaf), oxide = new THREE.Color(0x9a856c)
+  const shade = new THREE.Color()
+  for (let i = 0; i < count; i++) {
+    const theta = facing + ((i*.618034+.13)%1-.5)*3.86
+    const r = .8 + roll()*.215
+    const u = Math.cos(theta), w = Math.sin(theta)
+    const ox = x + r*(width*u*c-depth*w*s), oz = z + r*(width*u*s+depth*w*c)
+    const direction = angle + Math.atan2(w*width,u*depth) + (roll()-.5)*.66
+    const nx = Math.cos(direction), nz = Math.sin(direction)
+    const span = 1.19 + roll()*2.13, reach = .87 + roll()*1.42
+    let h = (.095 + .34*roll()) * height * (1.2 - smooth((r-.81)/.22)*.79)
+    for (const row of village) {
+      const dx = ox-row.p.x, dz = oz-row.p.z
+      if (Math.abs(dx*row.nz-dz*row.nx) < row.half+span && Math.abs(dx*row.nx+dz*row.nz) < 5.4) {
+        h = Math.min(h,row.p.y-seaLevel-1.04)
+      }
+    }
+    const cap = oxide.clone().lerp(pale,roll())
+    const lean = roll()-.5, tilt = .36*(roll()-.5)
+    const start = xyz.length / 3
+    // Counterclockwise viewed from above, with a sheared face on the sea side.
+    const outline = [[-1,.3],[-.52,1],[.73,.83],[1,-.53],[-.58,-1]]
+    for (const [k,[a,b]] of outline.entries()) {
+      const fracture = .71 + roll()*.51
+      const crest = h*(.94+a*tilt+.17*roll())
+      const spray = Math.min(crest*.56,.51+.54*roll())
+      for (let j = 0; j < 3; j++) {
+        const top = j === 2
+        const taper = top ? .79 : j === 1 ? 1 : 1.1
+        const along = (a*taper*fracture + (top ? lean*.48 : 0))*span
+        const out = (b*taper*fracture - (top ? .27 : 0))*reach
+        const y = seaLevel + (top ? crest : j === 1 ? spray : -1.21)
+        const p = v(ox+along*nz+out*nx,y,oz-along*nx+out*nz)
+        xyz.push(p.x,p.y,p.z)
+        project(p)
+        shade.copy(top ? cap : j === 1 ? wet : base).multiplyScalar(.72+.36*roll())
+        colors.push(shade.r,shade.g,shade.b)
+        if (top) continue
+        const m = start + k*3+j, n = start + ((k+1)%5)*3+j
+        indices.push(m,n,n+1,m,n+1,m+1)
+      }
+    }
+    for (let k = 1; k < 4; k++) indices.push(start+2,start+2+k*3,start+5+k*3)
   }
 }
 
@@ -256,18 +343,23 @@ export function buildIslands(scene, seaLevel, random, quality) {
     for (const spec of shapes) {
       // Spend most of the silhouette budget on the hills framing the harbour.
       const close = layer === 2 || spec[0] === -132 || spec[0] === -78
-      const cols = close ? 36 + detail*9 : spec[6] ? 34 + detail*7 : 24 + detail*6
-      const rows = close ? 16 + detail*5 : spec[6] ? 21 + detail*4 : 9 + detail*2
+      const cols = !layer ? 16 + detail*3 : close ? 36 + detail*9 : spec[6] ? 34 + detail*7 : 24 + detail*6
+      const rows = !layer ? 6 + detail : close ? 16 + detail*5 : spec[6] ? 21 + detail*4 : 9 + detail*2
       const phase = spec[0] * .722 + spec[1] * .693
       const village = settlement(props,spec,seaLevel)
       const sample = shapeIsland(spec, seaLevel, phase, village)
       const start = xyz.length / 3
+      const distance = Math.hypot(spec[0],spec[1])
+      // Expose the bedding across the visible cliff and avoid stretching
+      // the overhead scrub down a nearly vertical wall.
+      const project = p => uv.push((p.z*spec[0]-p.x*spec[1])/(distance*11),
+        (p.y + .16*p.x - .072*p.z + .27*Math.sin(p.x*.4+p.z*.12))/8)
       for (let j = 0; j <= rows; j++) {
         for (let i = 0; i <= cols; i++) {
           const u = 2*i/cols-1, w = 2*j/rows-1
           const p = sample(u,w)
           xyz.push(p.x,p.y,p.z)
-          uv.push((u*spec[2] + w*1.6)/8, (w*spec[3] + p.y*.23)/8)
+          project(p)
           if (j < rows && i < cols && u*u + w*w < 1.27) {
             const a = start + j*(cols+1) + i, b = a+cols+1
             indices.push(a,b,a+1,a+1,b,b+1)
@@ -282,16 +374,16 @@ export function buildIslands(scene, seaLevel, random, quality) {
           const l = height(i ? n-1 : n), r = height(i < cols ? n+1 : n)
           const f = height(j ? n-cols-1 : n), b = height(j < rows ? n+cols+1 : n)
           const slope = Math.hypot((l-r)*cols/(4*spec[2]),(f-b)*rows/(4*spec[3]))
-          const cavity = clamp((l+r+f+b-4*y)*.17)
+          const cavity = clamp((l+r+f+b-4*y)*.21)
           const grain = Math.sin(x*.47 + z*.23)*Math.cos(z*.58 - x*.32)
           const cover = clamp(.38 + .24*Math.sin(x*.23 + z*.15) + .34*grain)
-          const rockFace = smooth((slope-.39 + grain*.21)/.68)
+          const rockFace = smooth((slope-.51 + grain*.35)/.94)
           const shore = Math.max(0,y-seaLevel)
           const band = .44 + .31*Math.sin(y*1.74 + x*.14 + z*.076) + .22*grain
-          stone.copy(rock).lerp(chalk,band).lerp(tide,.78*clamp(1.24 - shore*.58))
+          stone.copy(rock).lerp(chalk,band).lerp(tide,.96*clamp(1.38 - shore*.62))
           shade.copy(shrub).lerp(grass,cover)
             .lerp(stone, Math.max(rockFace,clamp(1.72 - shore*.38)))
-            .multiplyScalar((1 - cavity*.44)*(.99 + grain*.096))
+            .multiplyScalar((1 - cavity*.67)*(.99 + grain*.096))
             .lerp(mist,[.69,.23,.06][layer])
           colors.push(shade.r,shade.g,shade.b)
         }
@@ -309,6 +401,7 @@ export function buildIslands(scene, seaLevel, random, quality) {
         p.y = dx+dz <= 1 ? a+dx*(b-a)+dz*(c-a) : d+(1-dx)*(c-d)+(1-dz)*(b-d)
         return p
       }
+      shoreRocks(spec,village,seaLevel,close,detail,{ xyz, colors, indices },project)
       drawVillage(props,village,random,detail)
       vegetation(props,surface,village,spec,seaLevel,random,detail)
     }
@@ -319,8 +412,9 @@ export function buildIslands(scene, seaLevel, random, quality) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
+  const map = scrubMap(random)
   const hills = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
-    map: scrubMap(random), vertexColors: true
+    map, vertexColors: true, bumpMap: detail ? map : null, bumpScale: .31
   }))
   hills.name = 'Sierra del Aire'
   scene.add(hills)

@@ -50,10 +50,10 @@ async function pack() {
   for(const [,url] of html.matchAll(/(?:src|href)="(\/[^"]+)"/g)){
     if(!assets.has(url))throw Error('Build changed while copied. Missing '+url)
   }
-  for(const required of ['vision/NOTICE.txt','vision/LICENSE.txt','vision/RUNTIME-NOTICE.txt','vision/pose_landmarker_lite.task','vision/hand_landmarker.task']){
+  for(const required of ['vision/NOTICE.txt','vision/LICENSE.txt','vision/RUNTIME-NOTICE.txt','vision/pose_landmarker_lite.task','vision/hand_landmarker.task','vision/face_landmarker.task']){
     if(!manifest[required])throw Error('Missing '+required)
   }
-  for(const model of ['pose_landmarker_lite','hand_landmarker']){
+  for(const model of ['pose_landmarker_lite','hand_landmarker','face_landmarker']){
     if(!assets.get('/vision/NOTICE.txt').toString().includes(manifest['vision/'+model+'.task']))throw Error('Camera model does not match the published checksum.')
   }
   await writeFile(join(runtime,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')

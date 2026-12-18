@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLauncher, isLauncher } from './server.mjs';
+import { createLauncher, isLauncher, localPorts } from './server.mjs';
 
 export async function startArcade({
   port = 4780, ports, logs = join(homedir(), 'Library/Logs/Play Arcade')
@@ -27,7 +27,8 @@ export async function startArcade({
 
 export async function supervise(options) {
   try {
-    const server = await startArcade(options);
+    const settings = options ?? await localPorts();
+    const server = await startArcade(settings);
     let closing = false;
     async function close() {
       if (closing) return;
@@ -39,7 +40,7 @@ export async function supervise(options) {
     process.stdin.once('end', close);
     process.stdin.resume();
     for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(signal, close);
-    console.log(server ? 'READY' : 'REUSED');
+    console.log(server ? 'READY ' + server.address().port : 'REUSED ' + settings.port);
   } catch (error) {
     console.log('ERROR ' + error.message);
     process.exitCode = 1;
@@ -47,5 +48,11 @@ export async function supervise(options) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  await supervise(process.argv.includes('--check-runtime') ? { port: 0 } : {});
+  if (process.argv[2] === '--check-runtime') {
+    // The native fixture uses private ports and never starts games.
+    const [preferred, fallback] = process.argv.slice(3).map(Number);
+    await supervise(preferred ? await localPorts(preferred, 0, fallback) : { port: 0 });
+  } else {
+    await supervise();
+  }
 }

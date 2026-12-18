@@ -1,7 +1,14 @@
+import { createFollow } from './explore/follow.js'
+import { campusLighting, campusPreview } from './quad/light.js'
 import * as THREE from 'three'
-import { mapId } from '../shared/arena.js'
+import { bearingToObjective } from './wrist-navigation.js'
+import { mapId, spawns, sites } from '../shared/arena.js'
+import { createRangeSession } from './practice.js'
 import { eyeHeight } from '../shared/physics.js'
+import { RULES } from '../shared/rules.js'
 import { GEAR } from '../shared/gear.js'
+import { createShelter } from './shelter.js'
+import { bayLighting, bayPreview } from './bay-light.js'
 import { createScenery } from './scenery.js'
 import { createRangeTargets } from './range-targets.js'
 import { createFilm } from './film.js'
@@ -12,8 +19,9 @@ import { createRelay } from './relay.js'
 import { dockTern } from './tern.js'
 import { launchKestrel } from './kestrel.js'
 import { buildDeck } from './orbital-deck.js'
-import { imageLight, reactiveLight } from './lighting.js'
-import { createAvatar, createViewModel } from './models.js'
+import { gloveLighting, imageLight, reactiveLight } from './lighting.js'
+import { createAvatar } from './models.js'
+import { createFieldView } from './field-view.js'
 import { createEffects } from './effects.js'
 
 const { damp, lerp } = THREE.MathUtils
@@ -22,7 +30,7 @@ const presets = {
   medium: { density: 1.15, shadow: 2048, budget: 1920 * 1080 },
   high: { density: 1.75, shadow: 4096, budget: 2560 * 1440 }
 }
-const city = mapId === 'ridge'
+const campus = mapId === 'quad', bay = mapId === 'bay', city = mapId !== 'cape'
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 export function createRenderer(canvas, quality, notify = _message => {}) {
@@ -39,10 +47,10 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const camera = new THREE.PerspectiveCamera(72, 1, .055, 1100)
   camera.rotation.order = 'YXZ'
   scene.background = new THREE.Color(city ? 0x40516c : 0x12253b)
-  scene.fog = new THREE.FogExp2(city ? 0x40516c : 0x294560, city ? .0107 : .0084)
+  scene.fog = new THREE.FogExp2(city ? 0x626965 : 0x394555, city ? .0107 : .0084)
   scene.environment = imageLight(renderer, city)
   scene.environmentIntensity = city ? .63 : .69
-  const key = new THREE.DirectionalLight(city ? 0xcaddff : 0xffdbb2, city ? 1.96 : 3.45)
+  const key = new THREE.DirectionalLight(city ? 0xf0eee6 : 0xffe6c8, city ? 2.63 : 3.77)
   if (city) key.position.set(-47, 78, 33)
   else key.position.set(-64,45,-78)
   key.castShadow = true
@@ -51,33 +59,46 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   key.shadow.bias = -.00016
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
-  const hemi=new THREE.HemisphereLight(city ? 0xc5d6fc : 0xc7e8ff, city ? 0x72574e : 0x856953, city ? .84 : .91)
-  const rim=new THREE.DirectionalLight(city ? 0x84caff : 0x79c6ff,city?.36:.59)
+  const hemi=new THREE.HemisphereLight(city ? 0xd9e2e6 : 0xd6e0eb, city ? 0x887b70 : 0x837566, city ? 1.01 : .86)
+  const rim=new THREE.DirectionalLight(city ? 0xbac7d1 : 0xadc6de,city?.14:.32)
   rim.position.set(36,17,38)
+  if (campus) campusLighting(scene,key,hemi,rim)
+  else if (bay) bayLighting(scene,key,hemi,rim)
   scene.add(key, key.target, hemi, rim)
+  const shelter=createShelter(mapId)
   const scenery=createScenery(scene,mapId,quality)
-  const film=createFilm(renderer,city)
-  const carrier=city?null:launchKestrel(scene)
-  const recovery=city?null:dockTern(scene,quality)
+  const film=createFilm(renderer,city,camera)
+  // Include the two local ships in both the eye and mirror shader batches.
+  // A slow optional asset must still be able to arrive after the title.
+  const fleet = city ? null : new THREE.LoadingManager()
+  const flightReady = fleet && new Promise(resolve => {
+    const timeout = setTimeout(resolve, 1200)
+    fleet.onLoad = () => { clearTimeout(timeout); resolve(undefined) }
+  })
+  const carrier=city?null:launchKestrel(scene,fleet)
+  const recovery=city?null:dockTern(scene,quality,fleet)
   const relay=createRelay(scene,mapId,notify)
   const powerRig=createPowerRig(scene,mapId)
-  const relayGate=city?buildRelayShutter(scene,quality):null
+  const relayGate=mapId==='ridge'?buildRelayShutter(scene,quality):null
   const pods=createRangeTargets(scene)
   let deck=buildDeck(scene,quality,mapId)
-  const vapor=buildAtmospherics(scene,quality,mapId)
-  const light=reactiveLight(scene,city)
+  const vapor=bay||campus?null:buildAtmospherics(scene,quality,mapId)
   const overlay = new THREE.Scene()
+  const light=reactiveLight(scene,city,overlay)
   overlay.environment=scene.environment
-  overlay.environmentIntensity=.67
+  const shadeGloves = gloveLighting(overlay, city, key)
   const hands = new THREE.PerspectiveCamera(68, 1, .01, 5)
-  const fill = new THREE.DirectionalLight(0xfff5de, 2)
-  fill.position.set(-3, 6, 3)
-  overlay.add(hands, fill, new THREE.HemisphereLight(0xe5f4ff, 0xe5c5aa, 2))
-  const rig = createViewModel(hands)
+  overlay.add(hands)
+  const rig = createFieldView(hands)
+  shelter.shade(rig.group, camera)
+  let handGear = 'pulse', trackedHands = false
+  const wrist = new THREE.Vector3()
+  const lightAt = position => shelter.exposure(wrist.copy(position).applyMatrix4(camera.matrixWorld))
   const squad = new THREE.Group()
   scene.add(squad)
-  const avatars = []
+  const avatars = [], equipped = []
   const effects = createEffects(squad)
+  const muzzle = id => avatars.find(a => a.group.visible && a.playerId === id)?.muzzle
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
@@ -87,8 +108,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
     const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt((reduced ? 650000 : preset.budget) / (w * h)))
-    renderer.setPixelRatio(pixelRatio)
-    renderer.setSize(w, h, false)
+    renderer.setDrawingBufferSize(w,h,pixelRatio)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
     hands.updateProjectionMatrix()
@@ -102,6 +122,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       deck.dispose()
       deck=nextDeck
     }
+    shelter.shade(scene.getObjectByName('Arena structures'))
+    shelter.shade(scene.getObjectByName(campus ? 'UW / plaza' : bay ? 'San Francisco / waterfront' : city ? 'Rain District / asphalt' : 'Aphelion / launch deck'))
     preset = next
     currentQuality=newQuality
     key.shadow.mapSize.set(preset.shadow, preset.shadow)
@@ -114,7 +136,13 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   }
   settings(quality)
   window.addEventListener('resize', resize)
-  function aimCamera(view, dt, look, age, motion) {
+  const follow=createFollow()
+  let ride, riding=false, following=false
+  function setRide(callback) { ride = callback }
+  function project(x, y, z) {
+    return new THREE.Vector3(x, y, z).project(camera)
+  }
+  function aimCamera(view, dt, look, age, motion, game) {
     const direct = state.viewId !== view.id
     if (direct) {
       state.kick = state.roll = 0
@@ -139,31 +167,64 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       ? view.y : damp(state.footY,view.y,19,dt)
     camera.position.set(view.x, state.footY + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
     camera.rotation.set(view.pitch + state.kick, view.yaw, state.roll, 'YXZ')
+    const trail=game.mode==='explore'&&!game.riding
+    const solo=game.mode==='solo'&&game.phase==='live'&&view.alive
+    following=follow(camera,(trail||solo) && game.follow ? view : null,dt,game.focusDistance,motion?.leftHanded)
+    riding = !!ride?.({ camera, time: state.time, scene })
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     rig.update({
-      ...view, motion, speed, fireAge: age, reloadTime: GEAR[view.gun].reload,
-      time: state.time, swayX: look.x, swayY: look.y
+      ...view, motion, speed, lightAt, objectiveBearing: bearingToObjective(game,view,sites), fireAge: age, reloadTime: GEAR[view.gun].reload,
+      worldCamera: following || riding ? null : camera, time: state.time, swayX: look.x, swayY: look.y
     }, dt)
+    // Keep world aim and simulation unchanged while the local arm settles.
+    // On a new trigger or focus command, restore it on that very frame.
+    const lower=game.mode==='explore' ? game.lookout || 0 : 0
+    rig.group.position.y=-.81*lower
+    rig.group.rotation.x=-.32*lower
+    if (handGear !== view.gun || trackedHands !== (motion != null)) {
+      trackedHands = motion != null
+      shelter.shade(rig.group, camera)
+      handGear = view.gun
+    }
   }
-  function drawPlayers(game, view, dt) {
+  function drawPlayers(game, view, dt, motion) {
     for(let i=game.players.length;i<avatars.length;i++)avatars[i].group.visible=false
-    for (const [i, p] of game.players.entries()) {
+    for (const [i, actor] of game.players.entries()) {
+      // Keep the following camera and its actor on one predicted timeline.
+      const p=following && actor.id===view.id ? view : actor
       const avatar = avatars[i] ??= createAvatar(p.team,p.id)
+      avatar.playerId = p.id
       const group = avatar.group
-      if (!group.parent) squad.add(group)
+      if (!group.parent) {
+        squad.add(group)
+        deck.refreshOmissions()
+      }
       body.center.set(p.x, p.y + .9, p.z)
-      group.visible = p.id !== view.id && !p.hidden && !p.waiting && frustum.intersectsSphere(body) &&
+      // Team movement can overlap. Never draw a squadmate around the
+      // spectator's eyes while crossing paths at arm's length.
+      const overlapping = p.team === view.team && Math.abs(p.y - view.y) < .95 &&
+        (p.x - view.x) ** 2 + (p.z - view.z) ** 2 < .62 ** 2
+      const self = p.id === view.id && following
+      group.visible = (self || (p.id !== view.id && !overlapping)) && !p.hidden && !p.waiting && frustum.intersectsSphere(body) &&
         (p.alive || game.time - p.eliminatedAt < 4)
       if (!group.visible) continue
       const speed = Math.hypot(p.vx, p.vz)
       group.position.set(p.x, p.y, p.z)
       group.rotation.y = p.yaw
+      // The server sends gear and poses only. Match local presentation
+      // without transmitting anyone's camera choice to other players.
+      const wrist = trackedHands && p.bot === false
       avatar.update({
-        ...p, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        ...p, wrist, motion:self ? motion : null, speed, exposure: shelter.exposure(body.center), fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)
+      const loadout = wrist ? p.gun + '/wrist' : p.gun
+      if (equipped[i] !== loadout) {
+        shelter.shade(group, null, true)
+        equipped[i] = loadout
+      }
     }
   }
   function draw(game, view, dt, look, motion = null, interact = false, controlling = false) {
@@ -172,9 +233,12 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     squad.visible = !!game
     if (!game) {
       if(state.viewId!==-1)effects.reset()
+      riding = following = false
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
-      if (city) {
+      if (campus) campusPreview(camera,state.time)
+      else if (bay) bayPreview(camera,state.time)
+      else if (city) {
         camera.position.set(2.5 + drift * 2, 3.1 + Math.sin(state.time * .17) * .24, 32.8 - drift * 1.5)
         camera.lookAt(-7, 5.5, 14)
       } else {
@@ -185,34 +249,44 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       camera.fov = 59
       camera.updateProjectionMatrix()
     } else {
-      aimCamera(view, dt, look, game.time - view.lastShot, motion)
-      drawPlayers(game, view, dt)
-      effects.update(game, view, dt)
+      aimCamera(view, dt, look, game.time - view.lastShot, motion, game)
+      drawPlayers(game, view, dt, motion)
+      effects.update(game, view, dt, camera, rig.tip, muzzle)
     }
     camera.updateMatrixWorld()
+    // Match the far hull while the observation port is above the deck.
+    if (!city && scene.fog instanceof THREE.FogExp2) scene.fog.density = riding ? .0016 : .0084
     scenery.update(state.time,camera,reduced)
-    relay(state.time,dt,view,camera,interact,controlling && game?.phase==='live',!!motion?.webcam)
+    relay(state.time,dt,view,camera,interact,controlling && game?.phase==='live',!!motion?.webcam,
+      game?.phase==='finished' ? game.winner : null)
     powerRig(state.time,game?.power)
     relayGate?.(state.time,game?.power)
     const flypast=carrier?.(state.time,game,camera)
     recovery?.(state.time)
-    light.update(state.time,dt)
+    // Silence the exterior model only for the duration of this draw. Scene
+    // updates retain control of visibility even on a late asset arrival.
+    const hidden = riding ? (city ? [0,1,2].map(i => scene.getObjectByName('Rainline / carriage ' + i))
+      : [scene.getObjectByName('Kestrel / relief flight')]).filter(node => node?.visible) : []
+    for (const node of hidden) node.visible = false
+    light.update(state.time,dt,camera)
     const effectsQuality=reduced?'low':currentQuality
-    vapor(state.time,camera,effectsQuality)
+    vapor?.(state.time,camera,effectsQuality)
     deck(state.time,camera,renderer,effectsQuality)
-    film.begin(effectsQuality)
+    film.begin(currentQuality,reduced)
     renderer.clear()
     renderer.render(scene, camera)
     film.finish()
-    if (game && view.alive) {
+    for (const node of hidden) node.visible = true
+    if (game && view.alive && !riding && !following) {
+      shadeGloves(camera)
       renderer.clearDepth()
       renderer.render(overlay, hands)
     }
     return flypast
   }
   function shot(e, local) {
-    effects.shot(e, local)
-    light.tag(e)
+    effects.shot(e, local && !following)
+    light.tag(e, local)
     if (local) state.kick = Math.min(.043, state.kick + GEAR[e.gun].kick)
   }
   function conserve(value){
@@ -225,8 +299,40 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-    width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
+  // The menu omits skinned uniforms, the wrist lens, nameplates and their
+  // reflection variants. Exercise them before opening a socket. The preview
+  // uses only the existing slot and range pose. It never ticks a game.
+  function prepareMatch() {
+    const { player } = createRangeSession(spawns.a[0])
+    // At five metres the tagger clears the reflected eye's upper clip edge.
+    const teammate = { ...player, id: 1, name: '', hp: RULES.maxHealth, z: player.z - 5 }
+    const preview = { time: 0, round: 0, phase: 'buy', remaining: 9, players: [teammate] }
+    const avatar = avatars[0] ??= createAvatar(teammate.team, teammate.id)
+    avatar.update(teammate, 0)
+    shelter.shade(avatar.group, null, true)
+    renderer.compile(overlay, hands)
+    renderer.compile(avatar.group, camera, scene)
+    const pending = renderer.shadowMap.needsUpdate
+    // Never leave a soldier baked into the static shadow map. Limit writes
+    // to one pixel of the canvas until the real menu view replaces it.
+    renderer.shadowMap.needsUpdate = false
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.setScissorTest(true)
+    try {
+      draw(preview, player, .05, { x: 0, y: 0 })
+    } finally {
+      renderer.setScissorTest(false)
+      renderer.shadowMap.needsUpdate = pending
+    }
+  }
+  // First-use shader compilation can outlast the camera watchdog. Start
+  // while the local models load, before the player has a lock to lose.
+  function prepareCamera(range){
+    void renderer.compileAsync(overlay,hands)
+    if(range)void renderer.compileAsync(pods.prepare(),camera,scene)
+  }
+  return { draw, setRide, project, get following(){return following}, shot, settings, conserve, practice, prepareCamera, prepareMatch, flightReady, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+    width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced,following}) }
 }
 
 // Smooth remote motion between 30 Hz snapshots without delaying local look.

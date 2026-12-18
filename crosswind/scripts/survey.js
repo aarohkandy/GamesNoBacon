@@ -29,7 +29,8 @@ const shots = {
     ['platform',-23,-4.5,.38,.1], ['north',...start(ridgeSpawns.b[0])], ['pass',-9.3,13.2,0,-.1], ['clock-hall',-4.8,5.7,-.82,.02]
   ],
   cape: [
-    ['start',...start(capeSpawns.a[0])], ['sea',-35,-6,1.1,0], ['bridge',0,18,.12,.06],
+    ['start',...start(capeSpawns.a[0])], ['sea',-35,-6,1.1,0], ['beacon',-35,-10,.74,.27],
+    ['moorings',-35.4,9,1.4,-.19], ['bridge',0,18,.12,.06],
     ['jetty',-23,-6,.4,.05], ['atrium',26,-7,.25,0], ['north',...start(capeSpawns.b[0])], ['market',31.6,11.6,0,.22]
   ]
 }
@@ -38,6 +39,7 @@ await mkdir('artifacts', { recursive: true })
 const outDir = await mkdtemp(join(process.cwd(), 'artifacts', 'survey-'))
 const inspection = `
   import { createGame as newSurvey } from '../shared/game.js'
+  import { movePlayer as walkSurvey } from '../shared/physics.js'
   let survey
   window.inspectArena = (x, z, yaw, pitch, shift = 0) => {
     if (!survey) {
@@ -62,6 +64,28 @@ const inspection = `
     if (survey.tram) { survey.tram.shift = shift; survey.tram.activatedBy = shift ? 1 : null }
     predicted = null
     snapshot(survey)
+  }
+  // Run the shared movement and actual player rig across the threshold in
+  // both directions. The camera keeps its heading as the player backs out.
+  window.walkGallery = async (start, goal, direction) => {
+    if (start) {
+      window.inspectArena(20.7,2.72,0,-.035)
+      window.holdInspection = true
+    }
+    const p = survey.players[0], intervals = []
+    let last
+    for (let i=0; (p.z-goal)*direction > 0; i++) {
+      if (i>200) throw new Error('Blocked crossing at '+p.z)
+      const now = await new Promise(resolve => requestAnimationFrame(resolve))
+      if (last) intervals.push(now-last)
+      last = now
+      walkSurvey(p,{forward:direction},1/60)
+      survey.time += 1/60
+      renderer.draw(survey,p,1/60,{x:0,y:0})
+      radar(survey,p)
+    }
+    ui.update(survey,p,p)
+    return {z:p.z, intervals}
   }
   // Advance the actual player rig on fixed 30 Hz steps. Pausing only the
   // inspection build's animation loop lets Chrome capture the exact frame
@@ -135,8 +159,23 @@ async function inspect(check) {
     await page.screenshot({ path:'artifacts/' + check + '-survey-' + label + '.jpg',type:'jpeg',quality:94 })
     console.log('Inspected', label)
   }
+  if (check==='ridge' && process.argv.includes('--walk')) {
+    const frames=[]
+    for (const [name,z,direction] of [['outside',2.5,1],['door',.18,1],['aisle',-4,1],
+      ['deep',-10,1],['return',.16,-1],['outside-again',2.5,-1]]) {
+      const result = await page.evaluate(args => window.walkGallery(...args), [!frames.length,z,direction])
+      if (Math.abs(result.z-z)>.1) throw new Error('Missed gallery checkpoint '+name)
+      frames.push(...result.intervals)
+      await snapshot('walk-'+name)
+      if (errors.length) throw new Error(errors[0])
+    }
+    frames.sort((a,b)=>a-b)
+    console.log('Walk frame intervals / median ms / p90 ms', frames.length, frames[frames.length>>1], frames[Math.floor(frames.length*.9)])
+    await page.close()
+    return
+  }
   await snapshot('lobby')
-  const views = turnStudy ? shots[check].filter(([name]) => name === 'bar-door') : shots[check]
+  const views = turnStudy && check === 'storm' ? shots[check].filter(([name]) => name === 'bar-door') : shots[check]
   for (const [name, ...args] of views) {
     await page.evaluate(vals => window.inspectArena(...vals), args)
     if (name === 'start') {

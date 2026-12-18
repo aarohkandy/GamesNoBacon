@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { botInput } from '../shared/bots.js'
+import { GEAR } from '../shared/gear.js'
 import { createGame, leaveGame, RULES, step } from '../shared/game.js'
 import { movePlayer, traceShot } from '../shared/physics.js'
 import { sites } from '../shared/arena.js'
@@ -235,8 +236,8 @@ test('a live signal, an immediate contact or a full kit rules out a console stop
   game.device = { ...sites[1], site: 'B', remaining: 10 }
   assert.equal(botInput(game, p, dt).interact, false)
   const other = atCharger()
-  other.p.reserve = 56
-  other.p.ammo = 14
+  other.p.reserve = GEAR[other.p.gun].reserve
+  other.p.ammo = GEAR[other.p.gun].mag
   assert.equal(botInput(other.game, other.p, dt).interact, false)
   const threat = atCharger()
   Object.assign(threat.game.players[5], { x: 31, z: 2 })

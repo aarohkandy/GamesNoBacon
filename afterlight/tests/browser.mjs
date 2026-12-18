@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 
-import { createGameServer } from '../scripts/server.mjs';
+import { createGameServer, gamePort } from '../scripts/server.mjs';
+import { observeAudio, assertSilent } from './silence.mjs';
 
 const projectRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = path.join(projectRoot, 'dist');
@@ -65,26 +66,33 @@ async function capture(page, name, settle = 510) {
 }
 
 async function journey(page) {
+  await observeAudio(page);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   assert.equal(await page.evaluate(() => localStorage.length), 0, 'profile was not fresh');
+  await assertSilent(page);
+  assert.equal(await page.locator('[data-do=sound]').getAttribute('aria-label'),'Enable sound');
   await capture(page, '01-title');
   await page.locator('[data-do="new"]').click();
 
   // Begin with the keyboard, then search the satchel before taking the ledger.
   await scene(page, 'returns');
+  await page.locator('.walk-world.ready').waitFor();
   await capture(page, '02-opening');
+  await page.keyboard.down('w');
+  try {
+    await page.waitForFunction(() => Number(document.querySelector('[data-position]')?.dataset.position.split(',')[1])<5.5);
+  } finally {
+    await page.keyboard.up('w');
+  }
   await page.keyboard.press('Space');
+  await page.locator('#screen[data-scene=returns][data-line="1"]').waitFor();
   await capture(page, '03-crossing');
   await page.keyboard.press('n');
   await capture(page, '03-notes');
   if (await page.locator('[data-do=voices]').count()) {
     await page.locator('.an-section[aria-label="Transcript"]').click();
-    const replay = page.locator('.an-replay').first();
-    await replay.click();
-    assert.equal(await replay.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.an-replay').count(),0);
     await capture(page,'03-transcript');
-    await replay.click();
-    assert.equal(await replay.getAttribute('aria-pressed'),'false');
   }
   await page.keyboard.press('Escape');
   await drainDialogue(page, 'returns');
@@ -121,6 +129,7 @@ async function journey(page) {
   assert.equal(saved.line, 0, 'save should be at the first line after tuning');
 
   // A reload must return to the menu and resume at the exact saved line.
+  await assertSilent(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expectText(page.locator('[data-do="resume"]'), /Continue/, 'reload did not offer the save');
   await page.locator('[data-do="resume"]').click();
@@ -203,8 +212,10 @@ async function journey(page) {
   await page.keyboard.press('Escape');
   await page.locator('#overlay').waitFor({ state: 'hidden' });
 
+  await page.locator('.walk-world.ready').waitFor();
   await capture(page, '12-pump');
   await page.keyboard.press('Space');
+  await page.locator('#screen[data-scene=pump-entry][data-line="1"]').waitFor();
   await page.keyboard.press('Space');
   await expectText(page.locator('#screen .spoken'), /\bLen\b|iron stairs/i, 'the duty tags did not reach the pump gate');
   await capture(page, '12-duty-gate');
@@ -217,11 +228,12 @@ async function journey(page) {
   await page.locator('.mf-option[data-line="garden"]').click();
   await page.locator('.mf-back').click();
   await page.locator('.mf-option[data-line="draw"]').click();
-  assert.equal(await page.locator('.mf-send').isEnabled(), false, 'valve started pressurized');
+  assert.equal(await page.locator('[data-send-pressure]').isEnabled(), false, 'valve started pressurized');
   await page.locator('.mf-turn').click();
-  await page.locator('.mf-send:enabled').waitFor();
+  await page.locator('[data-send-pressure]:enabled').waitFor();
+  await page.locator('[data-send-pressure]').hover();
   await capture(page, '12-pressure');
-  await page.locator('.mf-send').click();
+  await page.locator('[data-send-pressure]').click();
   await drainDialogue(page, 'pump-draw');
   await choose(page, 'names');
   await drainDialogue(page, 'pump-names');
@@ -301,6 +313,13 @@ async function journey(page) {
 
   const finalSave = await page.evaluate(() => JSON.parse(localStorage.getItem('afterlight.game.v1')));
   assert.deepEqual(new Set(finalSave.endings), new Set(['pump-palm', 'pump-mark']));
+  await page.locator('.finale [data-do=home]').click();
+  await page.locator('[data-do=new]').click();
+  await page.locator('dialog#confirm[open] button[value=ok]').click();
+  await scene(page,'returns');
+  await page.keyboard.press('Space');
+  await assertSilent(page);
+  console.log('No audio contexts, playback or sound downloads through two endings and restart.');
 }
 
 let browser;
@@ -308,13 +327,13 @@ let server;
 
 try {
   server = createGameServer(dist);
-  server.listen(0, '127.0.0.1');
+  server.listen(process.env.PORT ? gamePort(process.env.PORT) : 0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   const origin = `http://127.0.0.1:${address.port}`;
 
-  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
   const context = await browser.newContext({
     baseURL: origin,
     reducedMotion: process.env.MOTION === 'full' ? 'no-preference' : 'reduce',

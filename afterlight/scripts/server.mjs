@@ -120,7 +120,16 @@ export function createGameServer(directory) {
   });
 }
 
+export function gamePort(value = '4782') {
+  const port = Number(value);
+  if (!/^\d+$/.test(value) || port < 1 || port > 65535) {
+    throw new RangeError('PORT must be an integer from 1 to 65535');
+  }
+  return port;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = gamePort(process.env.PORT);
   const server = createGameServer(join(import.meta.dirname, '..', 'dist'));
-  server.listen(4782, '127.0.0.1', () => console.log('Afterlight is ready at http://127.0.0.1:4782/'));
+  server.listen(port, '127.0.0.1', () => console.log(`Afterlight is ready at http://127.0.0.1:${port}/`));
 }

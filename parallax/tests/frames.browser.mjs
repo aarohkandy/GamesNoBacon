@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, open, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { activateMap } from '../tactical/shared/arena.js'
+import { GEAR } from '../tactical/shared/gear.js'
 import { eyeHeight, visible } from '../tactical/shared/physics.js'
 
 const origin = 'http://localhost:4783'
@@ -172,7 +173,7 @@ function summarize(samples) {
     travel += distance(a, b)
     turns += Math.abs(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)))
     if (b.reload > 0) reloading = true
-    if (reloading && !b.reload && b.energy === 25) recharged = true
+    if (reloading && !b.reload && b.energy === GEAR.vector.mag) recharged = true
   }
   const times = [...intervals].sort((a, b) => a - b)
   const pct = p => round(times[Math.ceil(times.length * p) - 1])
