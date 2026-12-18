@@ -11,7 +11,7 @@ function pose(gesture:Gesture,hand:Hand='right',scale=1){
   const p=sample(0,0).pose
   const sign=hand==='right'?1:-1
   const wrist=p.joints[hand==='right'?16:15]
-  wrist.x=.26*sign
+  wrist.x=.18*sign
   const point=(x:number,y:number,z=0):Joint=>({
     x:wrist.x+x*sign*scale,y:wrist.y+y*scale,z:wrist.z+z*scale,visibility:1,
   })
@@ -106,6 +106,23 @@ describe('camera trigger',()=>{
         }))
         expect(frame(p).down).toBe(false)
       }
+    }
+  })
+
+  it('arms in front of the chest and then allows aiming out to either side',()=>{
+    for(const hand of ['left','right'] as const){
+      const {frame,hold}=rig('trainer',hand)
+      const wide=(gesture:Gesture)=>{
+        const p=pose(gesture,hand)
+        for(const point of p[hand])point.x+=hand==='right'?.12:-.12
+        return p
+      }
+      for(let i=0;i<6;i++)expect(frame(wide('open')).ready).toBe(false)
+      expect(frame(wide('fist')).down).toBe(false)
+      expect(hold('open').at(-1)?.ready).toBe(true)
+      expect(frame(wide('open')).ready).toBe(true)
+      frame(wide('fist'))
+      expect(frame(wide('fist')).down).toBe(true)
     }
   })
 

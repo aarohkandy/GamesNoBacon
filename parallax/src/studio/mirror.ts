@@ -4,12 +4,12 @@ import type { DeliveredFrame } from '../camera-timing'
 const bones=[[7,3,2,1,0,4,5,6,8],[9,10],[11,12,24,23,11],[11,13,15,17,19,15,21],[12,14,16,18,20,16,22],
   [23,25,27,29,31,27],[24,26,28,30,32,28]]
 const fingers=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]]
-export function trace(canvas:HTMLCanvasElement,frame?:DeliveredFrame){
+export function trace(canvas:HTMLCanvasElement,frame?:DeliveredFrame,hand?:'left'|'right',armed=false){
   const ctx=canvas.getContext('2d')!
   ctx.clearRect(0,0,canvas.width,canvas.height)
   if(!frame||frame.poses.length!==1)return
-  canvas.width=640
-  canvas.height=Math.round(640*(frame.sourceHeight||720)/(frame.sourceWidth||960))
+  const h=Math.round(640*(frame.sourceHeight||720)/(frame.sourceWidth||960))
+  if(canvas.width!==640 || canvas.height!==h){canvas.width=640;canvas.height=h}
   const {width,height}=canvas
   function paint(points:Landmark[],paths:number[][],body:boolean){
     ctx.lineJoin=ctx.lineCap='round'
@@ -41,5 +41,19 @@ export function trace(canvas:HTMLCanvasElement,frame?:DeliveredFrame){
     }
   }
   paint(frame.poses[0],bones,true)
-  for(const hand of frame.hands)paint(hand,fingers,false)
+  for(const hand of frame.hands){
+    const points=hand.every(p=>p.visibility===0)?hand.map(p=>({...p,visibility:1})):hand
+    paint(points,fingers,false)
+  }
+  if(!hand)return
+  const wrist=frame.poses[0][hand==='right'?16:15]
+  if(!wrist||(wrist.visibility??1)<.48)return
+  ctx.beginPath()
+  ctx.arc((1-wrist.x)*width,wrist.y*height,23,0,Math.PI*2)
+  ctx.lineWidth=8
+  ctx.strokeStyle='#161e27aa'
+  ctx.stroke()
+  ctx.lineWidth=5
+  ctx.strokeStyle=armed?'#5fffc0':'#ff984d'
+  ctx.stroke()
 }

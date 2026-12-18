@@ -96,6 +96,52 @@ footer{bottom:calc(var(--pad) + 66px)}
 #feed{width:144px;padding:4px}#feed-head{flex-wrap:wrap;margin:3px 3px 5px;letter-spacing:0;font-size:9px}#tracking{display:block;padding-top:3px;font-size:9px}#tracking strong{display:block}
 #notice{top:65px;font-size:13px;padding:10px 15px}
 }
+#labs{position:absolute;left:50%;transform:translateX(-50%);padding:5px;gap:2px}
+#labs button{gap:7px;padding:0 13px;font-size:14px;color:#e4e8ea}
+#labs button:hover{background:#ffffff14}
+#labs [aria-pressed=true],#labs [aria-pressed=true]:hover{background:var(--paper);color:var(--ink)}
+#labs svg{width:17px;height:17px}
+#labs #hand{margin-left:4px;border-left:1px solid #ffffff30;border-radius:0 9px 9px 0;color:#ffbf96;height:30px}
+#hand svg{width:15px}
+#coach{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);bottom:calc(var(--pad) + 68px);padding:10px 15px;gap:12px;width:max-content;max-width:min(95vw,490px);font-size:14px;line-height:1.3}
+#score{color:#ffb483;font:12px Mono,monospace;white-space:nowrap;border-right:1px solid #ffffff40;padding-right:12px}
+#score[data-lit=true]{color:#70f5c3}
+#reticle{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1.5px #101921b0,inset 0 0 0 1px #101921a8;transition:width .07s,height .07s}
+#reticle[data-lock=true]{border-color:#58ffc7;box-shadow:0 0 0 2px #10332d,0 0 18px #30ffd3}
+#reticle[data-fire=true]{width:28px;height:28px}
+@media(min-width:1171px){
+#coach[data-live=true]{font-size:17px;max-width:min(47vw,590px)}
+#coach[data-live=true] #score{font-size:14px}
+}
+@media(max-width:1170px){
+#labs{position:static;transform:none}#labs button{padding:0 9px;font-size:13px}
+#coach{max-width:400px}
+}
+@media(max-width:980px){
+#labs{position:absolute;transform:translateX(-50%);top:63px}
+#notice{top:calc(var(--pad) + 130px)}
+#labs button{height:34px}
+#coach{max-width:360px}
+}
+@media(max-width:935px){
+#coach{bottom:calc(var(--pad) + 136px);max-width:min(360px,calc(100vw - 455px))}
+}
+@media(max-width:795px){
+#coach{bottom:auto;top:calc(var(--pad) + 118px);max-width:93vw}
+}
+@media(max-width:660px),(max-height:525px){
+#labs{top:48px}#labs button{padding:0 8px;font-size:12px;gap:4px}
+#labs #hand{padding:0 5px 0 9px;margin:0}
+#labs svg{width:14px;height:14px}
+#notice,#coach{top:112px;bottom:auto;font-size:12px;max-width:94vw}
+#coach{padding:8px 10px;gap:8px}#score{font-size:10px;padding-right:8px}
+}
+@media(max-width:410px){#labs button>svg,#views button[data-view]>svg{display:none}}
+@media(max-width:365px){.word svg,#camera svg,#sample .tag{display:none}#views button,#labs button{padding:0 6px}#feed{width:126px}}
+@media(max-height:525px) and (min-width:661px){
+#labs{top:0}#labs svg,#expand{display:none}#labs button{padding:0 6px}
+#coach,#notice{top:64px}#feed{width:135px}
+}
 </style>
 </head>
 <body>
@@ -106,18 +152,26 @@ footer{bottom:calc(var(--pad) + 66px)}
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 33 17 6h8L10 33zm12 0L29 6h8L22 33zm12 0 9-16h4l-5 16z"/></svg>
     <div><small>Parallax</small><strong>Motion Lab</strong></div>
   </div>
+  <div id="labs" class="bar" role="group" aria-label="Motion labs">
+    <button data-lab="trainer" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>Range</button>
+    <button data-lab="pulse" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Palm blast</button>
+    <button data-lab="flight" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m2 6 10 3 10-3-3 6-4 1-3 6-3-6-4-1z"/></svg>Flight</button>
+    <button id="hand" title="Switch firing hand (J)"><span id="handLabel">Right hand</span><svg viewBox="0 0 24 24"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg></button>
+  </div>
   <div class="tools">
     <button id="help" class="icon" title="How to move (H)" aria-label="How to move"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.2c-1 .6-1.5 1-1.5 2.1M12 16h.01"/></svg></button>
     <button id="expand" class="icon" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
     <button id="camera"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="M15 10l6-3v10l-6-3"/></svg><span>Start camera</span></button>
   </div>
 </header>
+<div id="reticle" hidden></div>
+<div id="coach" class="bar" hidden><span id="score"></span><span id="hint"></span></div>
 <div id="notice" class="panel" role="status" hidden><strong></strong><small></small><meter min="0" max="1" hidden></meter></div>
 <footer>
   <div class="stats">
     <div class="numbers">
       <div><span>Speed</span><strong id="speed">0.0</strong><small>m/s</small></div>
-      <div><span>Steps</span><strong id="steps">0</strong></div>
+      <div><span id="stepLabel">Steps</span><strong id="steps">0</strong></div>
       <div><span>Lean</span><strong id="angle">0°</strong></div>
     </div>
   </div>
@@ -136,11 +190,12 @@ footer{bottom:calc(var(--pad) + 66px)}
 </footer>
 <dialog id="guide">
   <div class="title"><h2>Move like yourself</h2><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-  <p><b>Start camera.</b> Stand facing the screen with room on each side. Keep your head and both shoes in the mirror. Hold still for a moment.</p>
-  <p><b>Walk in place.</b> Alternate small steps, lifting each foot clear of the floor. Pick up the pace to run. Plant both feet to stop. Step sideways to dodge.</p>
-  <p><b>Try cover.</b> Choose Corner or Low wall above the mirror. Switch to first person. Bend your knees to duck or lean from the waist to peek. Turn your shoulders as you walk to steer.</p>
-  <p><b>Line up the beam.</b> Hold both empty hands at chest height, one a little farther forward. Point at a disc and watch its center light up.</p>
-  <p>Drag to orbit. Scroll to zoom. Press R to reset. Video stays on this device. Depth and hidden joints are estimates.</p>
+  <p><b>Start camera.</b> Face the screen with your head and both shoes in view. Stand tall for a second. Keep your hands empty and leave space to move.</p>
+  <p><b>Walk in place.</b> Alternate small steps. Speed up to run. Plant your feet to stop. Turn your shoulders to steer. Choose Corner above the mirror and lean to peek. The ring on your wrist marks the firing hand.</p>
+  <p><b>Range.</b> Raise your selected hand in front of your chest, just below your shoulder. Open your palm toward the camera for half a second. Move your wrist until the ring turns green. Hold a fist or pinch thumb and index to fire. Open to stop. Your other hand can support the front.</p>
+  <p><b>Palm blast.</b> Spread your fingers in front of your chest to charge. Make a fist for one blast. Open wide to recharge.</p>
+  <p><b>Flight.</b> Stretch both arms out sideways at shoulder height. Lean to steer, lift to climb and drop your arms to land.</p>
+  <p>1 / 2 / 3 switch views. Hold Z in first person to zoom. Drag or scroll in Follow to orbit. J swaps hands. Space fires while aiming. R resets your stance. Video stays here. Depth and hidden joints are estimates.</p>
 </dialog>
 <script type="module" src="/src/studio/main.ts"></script>
 </body></html>

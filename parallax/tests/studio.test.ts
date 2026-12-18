@@ -71,6 +71,16 @@ describe('full body studio tracking',()=>{
     expect(hands.left).toHaveLength(0)
     expect(measure(hands).grip).toBeUndefined()
   })
+  it('accepts unset hand scores but still rejects individual occluded fingers',()=>{
+    const t=new BodyTracker()
+    lock(t)
+    const f=frame(900)
+    const fingers=Array.from({length:21},(_,k)=>({...f.poses[0][16],y:f.poses[0][16].y-k*.003,z:-k*.001,visibility:0}))
+    f.hands=[fingers]
+    expect(t.update(f)!.pose.right[8].visibility).toBe(1)
+    fingers[0].visibility=1
+    expect(t.update({...f,time:1038,capturedAt:1000})!.pose.right[8].visibility).toBe(0)
+  })
   it('rejects stale, duplicated, malformed and multiple poses and requires a fresh stance after overlap',()=>{
     const t=new BodyTracker()
     lock(t)

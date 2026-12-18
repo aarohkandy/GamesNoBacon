@@ -36,13 +36,16 @@ function handsFor(hands:Landmark[][], p:Landmark[], body:Joint[], scale:number, 
   for(const {h,id,i,delta} of options){
     if(used.has(id)||found[i-15].length||delta>.185||visible(p[i])<.35||h.some(q=>!Number.isFinite(q.x+q.y+(q.z??0))))continue
     const wrist=body[i]
+    // The hand model can serialize unused visibility fields as 21 zeros.
+    // Keep real wrist confidence and require each point to be in frame.
+    const unscored=h.every(q=>q.visibility===0)
     const size=Math.hypot((h[9].x-h[0].x)*aspect,h[9].y-h[0].y,(h[9].z??0)*aspect)
     const sizeScale=clamp(.095/Math.max(.001,size),scale*.52,scale*1.3)
     found[i-15]=h.map(q=>({
       x:wrist.x-(q.x-h[0].x)*aspect*sizeScale,
       y:wrist.y-(q.y-h[0].y)*sizeScale,
       z:wrist.z+((q.z??0)-(h[0].z??0))*aspect*sizeScale,
-      visibility:Math.min(wrist.visibility,visible(q))
+      visibility:Math.min(wrist.visibility,visible(unscored?{x:q.x,y:q.y}:q))
     }))
     used.add(id)
   }

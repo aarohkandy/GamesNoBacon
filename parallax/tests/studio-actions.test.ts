@@ -4,6 +4,7 @@ import { aim, discs, settle, type Actions, type Lab } from '../src/studio/aim'
 import { createCourse, Flight } from '../src/studio/flight'
 import { Cover, measure } from '../src/studio/geometry'
 import { blocks } from '../src/studio/room'
+import { StrideView } from '../src/studio/pose-lab'
 import { sample } from '../src/studio/sample'
 import { createTrainer } from '../src/studio/trainer'
 import { createWorld } from '../src/studio/world'
@@ -43,7 +44,7 @@ const room=new Cover(blocks)
 function stance(){
   const p=sample(0,0).pose
   const j=p.joints
-  Object.assign(j[16],{x:.13,y:j[12].y-.047})
+  Object.assign(j[16],{x:.13,y:j[12].y-.073})
   return p
 }
 function action(lab:Lab,now:number,held=false):Actions{
@@ -250,5 +251,22 @@ describe('flight and gate scoring',()=>{
     expect(restart).toMatchObject({gates:0,z:4})
     expect(path.at(-1)!.z).toBeLessThan(4)
     expect(path.at(-1)!.lap).toBe(1)
+  })
+})
+
+describe('forward motion between camera samples',()=>{
+  it.each([30,60,120])('smooths travel at %i Hz without adding distance and discards it on loss',hz=>{
+    const stride=new StrideView()
+    let meters=0
+    for(let i=0;i<hz;i++){
+      meters+=stride.advance(1,1/hz)
+      expect(meters).toBeLessThanOrEqual((i+1)/hz)
+    }
+    expect(meters).toBeGreaterThan(.92)
+    for(let i=0;i<hz;i++)meters+=stride.advance(0,1/hz)
+    expect(meters).toBeCloseTo(1,6)
+    expect(stride.advance(5,1/hz)).toBeLessThan(5/hz)
+    stride.reset()
+    expect(stride.advance(0,1/hz)).toBe(0)
   })
 })

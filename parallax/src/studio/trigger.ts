@@ -84,6 +84,10 @@ export class Trigger {
     if(!h)return reject('Face your '+hand+' palm toward the camera.')
     const pulse=mode==='pulse'
     if(!this.armed){
+      // Begin in front of the chest so a wave beside the face cannot
+      // arm the trainer. Once armed, the whole reach is available to aim.
+      const chest=(j[11].x+j[12].x)*.5
+      if(!seen(j[12-i])||Math.abs(wrist.x-chest)>.22)return reject('Bring your open hand in front of your chest.')
       if(!h.upright)return reject('Point your fingers up to arm.')
       const open=pulse?h.spread:h.open
       if(!open){

@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { discs, type Actions } from './aim'
+import { impactEffect, shotSound } from './effects'
 import type { Cover, measure } from './geometry'
 
 type Grip=ReturnType<typeof measure>['grip']
@@ -7,7 +9,7 @@ const forward=new T.Vector3(0,0,-1)
 const up=new T.Vector3(0,1,0)
 const orange=0xff5a19, ink=0x202932, light=0xf6f2e8
 
-// A two-point optical trainer. No trigger, opponent or match logic.
+// The beam, aiming dot and shot all come from the same cover-tested ray.
 export function createTrainer(scene:T.Scene,cover:Cover){
   const handle=new T.Group(),rail=new T.Group()
   scene.add(handle,rail)
@@ -39,7 +41,8 @@ export function createTrainer(scene:T.Scene,cover:Cover){
   scene.add(dot,line)
 
   // High-contrast discs give the beam a verifiable point in space.
-  const targets=[[-.86,1.43,-4],[2.4,1.65,-4.4],[-3.3,1.6,1],[1.14,1.24,-12.5]].map(([x,y,z])=>{
+  const targets=discs.map(({x,y,z:faceZ})=>{
+    const z=faceZ-.04
     const post=new T.Group()
     post.position.set(x,y,z)
     scene.add(post)
@@ -55,22 +58,53 @@ export function createTrainer(scene:T.Scene,cover:Cover){
       ring.position.z=.034+i*.001
       post.add(ring)
     }
-    return {x,y,z:z+.04,center}
+    return {x,y,z:z+.04,center,post,lit:-Infinity}
   })
 
-  function render(grip:Grip,base:T.Vector3,origin:T.Vector3,rotation:T.Quaternion){
+  const impact=impactEffect(scene)
+  const palm=new T.Group()
+  const ring=new T.Mesh(new T.TorusGeometry(.065,.007,8,28),new T.MeshBasicMaterial({color:0x39f7ff}))
+  const orb=new T.Mesh(new T.SphereGeometry(.031,16,12),new T.MeshBasicMaterial({color:0xb2ffff}))
+  palm.add(ring,orb)
+  scene.add(palm)
+  const point=new T.Vector3()
+  let shots=0,hits=0,burst=-Infinity,hit=-Infinity,wasDown=false,hasDot=false
+  function reset(){
+    hits=shots=0
+    hit=burst=-Infinity
+    wasDown=hasDot=false
+    for(const target of targets)target.lit=-Infinity
+  }
+  function read(){return {point:hasDot?point:undefined,hits,shots,hit,burst}}
+  function render(grip:Grip,base:T.Vector3,origin:T.Vector3,rotation:T.Quaternion,action?:Actions){
+    const now=action?.now??0
+    const pulse=action?.lab==='pulse'
+    const down=!!(grip&&action?.held)
+    const fire=down && (pulse?!wasDown:now-burst>=178)
+    wasDown=down
+    hasDot=false
+    palm.visible=false
+    impact.update(now)
     handle.visible=rail.visible=line.visible=dot.visible=false
-    for(const {center} of targets)center.color.setHex(orange)
+    for(const {center,post,lit} of targets){
+      post.visible=action?.lab!=='flight'
+      center.color.setHex(now-lit<300 ? 0xfffbda:orange)
+    }
     if(!grip)return 'Free hands'
     const axis=grip.axis.clone().applyQuaternion(rotation)
     const rear=grip.rear.clone().applyQuaternion(rotation).add(origin)
-    const length=grip.rear.distanceTo(grip.front)+.19
+    const length=pulse?.105:grip.rear.distanceTo(grip.front)+.19
     const emitter=rear.clone().addScaledVector(axis,length)
     const q=new T.Quaternion().setFromUnitVectors(forward,axis)
-    emitter.add(new T.Vector3(0,.08,0).applyQuaternion(q))
+    emitter.add(new T.Vector3(0,pulse?.037:.08,0).applyQuaternion(q))
     const contact=cover.clip(rear,emitter,.035)
     const obstructed=cover.clip(base,rear,.04).distanceTo(rear)>.01 || contact.distanceTo(emitter)>.01
-    handle.visible=rail.visible=true
+    handle.visible=rail.visible=!pulse
+    palm.visible=pulse&&!obstructed
+    palm.position.copy(emitter)
+    palm.quaternion.copy(q)
+    palm.scale.setScalar((action?.armed?1.16:.76)+.08*Math.cos(now*.009))
+    orb.visible=!!action?.armed
     handle.position.copy(rear)
     rail.position.copy(rear)
     handle.quaternion.copy(q)
@@ -92,15 +126,33 @@ export function createTrainer(scene:T.Scene,cover:Cover){
         }
       }
     }
-    if(active)active.center.color.setHex(0x53ffd0)
+    if(active)active.center.color.setHex(now-active.lit<270 ? 0xffffdc:0x53ffd0)
     if(lengthRay<=0)return 'Behind cover'
+    point.copy(emitter).addScaledVector(axis,lengthRay)
+    hasDot=true
+    if(fire){
+      shots++
+      burst=now
+      if(active){
+        active.lit=hit=now
+        active.center.color.setHex(0xffffdc)
+        hits++
+      }
+      impact.start(now,point,active?0x64ffe3:pulse?0x31dfff:0xff7027,pulse)
+      shotSound(!!active,pulse)
+    }
+    const flash=Math.max(0,1-(now-burst)/(pulse?175:90))
+    const color=pulse?0x32eaff:0xff4311
+    dot.material.color.setHex(color)
+    line.material.color.setHex(color)
+    line.material.opacity=pulse?.28+flash*.72:.83+flash*.17
     line.visible=true
     line.position.copy(emitter).addScaledVector(axis,lengthRay*.5)
-    line.scale.y=lengthRay
+    line.scale.set(1+flash*(pulse?15:5),lengthRay,1+flash*(pulse?15:5))
     line.quaternion.setFromUnitVectors(up,axis)
     dot.visible=lengthRay<21
     dot.position.copy(emitter).addScaledVector(axis,lengthRay)
-    return active?'On target':'Two-hand grip'
+    return active?'On target':pulse?'Palm ready':action?'Aiming':'Two-hand grip'
   }
-  return render
+  return Object.assign(render,{read,reset})
 }

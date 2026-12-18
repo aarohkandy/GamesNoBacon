@@ -110,6 +110,24 @@ describe('studio locomotion', () => {
     gait.reset()
     expect(tick()).toMatchObject({...idle,steps:0,planted:true})
   })
+  it('walks after a wide, off-center calibration with one hidden heel',()=>{
+    const {tick,march,gait}=simulation(15)
+    gait.reset()
+    const ready=pose(0,0,{side:.104,sway:.07})
+    ready[29].visibility=.08
+    expect(tick(ready)).toMatchObject({...idle,planted:true})
+    expect(peak(march(1.25,.03,8))).toBeGreaterThan(.35)
+    expect(tick()).toMatchObject({...idle,planted:true})
+  })
+  it('preserves the neutral stance when changing labs mid-step',()=>{
+    const {march,tick,hold,gait}=simulation()
+    march(2,.1,6)
+    gait.restart()
+    const wide=pose(.04,0,{side:.105})
+    expect(tick(wide)).toMatchObject({...idle,steps:0})
+    hold(pose(),8)
+    expect(peak(march(2,.1,6))).toBeGreaterThan(1)
+  })
   it('ignores one bad starting foot height and recognizes the following shuffle',()=>{
     const {gait,tick,march}=simulation(15)
     gait.reset()
