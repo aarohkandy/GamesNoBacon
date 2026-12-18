@@ -227,7 +227,7 @@ describe.each([true, false])('left-handed preference %s', lefty => {
     const fired = s.frame({wrist: [.42, -.28], hand: 'pinch', walk: true})
     expect(fired.command).toMatchObject({fire: true, walk: true, forward: 1})
     expect(s.control.hands(fired.state)).toMatchObject({
-      firing: true, leftHanded: lefty, [trigger]: {pinch: true}, [support]: {pinch: false},
+      firing: true, sighting: true, leftHanded: lefty, [trigger]: {pinch: true}, [support]: {pinch: false},
     })
     expect(s.hold({reach: true}, .35).command).toMatchObject({interact: true, fire: false})
     expect(s.hold({wrist: [-.95, 0]}, .63).yaw).toBeGreaterThan(.7)

@@ -234,7 +234,16 @@ export function createGauntlet(left) {
     pinch = approach(pinch, tracked?.pinch ? 1 : 0, 34)
     let tx = tracked ? clamp(tracked.x, .035, .965) : s.x
     const ty = tracked ? clamp(tracked.y, .092, .985) : s.y
-    if (tracked) {
+    if (tracked && s.sighting) {
+      // While the player steers, a wrist passing over the centre would put
+      // the opaque forearm between the eye and the target. Compress only
+      // the inside of each reach. Actual aim and elbow data stay unchanged.
+      const offset = sign * (tx - .5) * camera.aspect
+      const radius = .124 + .1 * smoothstep(ty, .43, .63)
+      const inner = radius + .041 * Math.tanh(offset / .18)
+      const correction = Math.max(0, inner - offset) * (1 - smoothstep(ty, .75, .92))
+      tx += sign * correction / camera.aspect
+    } else if (tracked) {
       // Reserve a narrow sightline around the fixed match crosshair, using
       // viewport height for both dimensions so the offset scales with FOV.
       const near = 1 - smoothstep(Math.abs(tx - .5) * camera.aspect, 0, .135)
@@ -243,7 +252,8 @@ export function createGauntlet(left) {
     }
     x = approach(x, tx, tracked ? 26 : 32)
     y = approach(y, ty, tracked ? 26 : 32)
-    const depth = lerp(s.depth, .558 + (left ? .025 : 0), reach)
+    const narrow = 1 - smoothstep(camera.aspect, .45, .95)
+    const depth = lerp(s.depth, .558 + (left ? .025 : 0) + .18 * narrow, reach)
     const h = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2))
     frame.position.set((x - .5) * h * camera.aspect, (.5 - y) * h, -depth)
     const heading = Math.atan2((x - s.aimX) * sign * camera.aspect, y - s.aimY + .3)
@@ -303,7 +313,7 @@ export function createGauntlet(left) {
     const follow = Number.isFinite(elbow?.lateral) && Number.isFinite(elbow?.lift)
     elbowX = approach(elbowX, follow ? sign * clamp(elbow.lateral, -1, 1) : 0, 14)
     elbowY = approach(elbowY, follow ? clamp(elbow.lift, -1, 1) : 0, 14)
-    const anchorX = .348 * camera.aspect / 1.78 + .112 * elbowX * Math.min(1, camera.aspect)
+    const anchorX = Math.max(.153, .348 * camera.aspect / 1.78 + .112 * elbowX * Math.min(1, camera.aspect))
     axis.set(sign * frame.position.x - anchorX, frame.position.y + .397 - elbowY * .116, .222 - depth)
     const length = axis.length()
     glove.cuff.quaternion.setFromUnitVectors(up, axis.normalize())

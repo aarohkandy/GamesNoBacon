@@ -128,7 +128,7 @@ export function createViewModel(camera) {
     const recoil = impulse * (1 - focus * .53)
     const narrow = clamp(1.65 - camera.aspect, 0, .57)
     const common = {
-      time, team, exposure: state.exposure ?? 1,
+      time, team, sighting: input?.sighting, exposure: state.exposure ?? 1,
       lightAt: mirror && state.lightAt
         ? p => state.lightAt(lightProbe.set(-p.x, p.y, p.z)) : state.lightAt,
       aimX: Number.isFinite(input?.aimX) ? (mirror ? 1 - input.aimX : input.aimX) : .5,

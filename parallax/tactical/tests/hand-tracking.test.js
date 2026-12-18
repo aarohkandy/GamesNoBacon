@@ -206,3 +206,32 @@ test('a lifting elbow guides the bracer without dragging the palm or moving the 
   assert.ok(initial.distanceTo(hem()) < 1e-4)
   view.dispose()
 })
+
+test('while steering, neither the crossed sleeve nor the wrist housing can cover a target', () => {
+  const { view, motion, frames, camera, screen } = sample()
+  const ray = new THREE.Raycaster()
+  motion.sighting = true
+  for (const aspect of [16 / 9, 4 / 3, 9 / 16, 21 / 9]) {
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    for (const mirror of [false, true]) {
+      motion.leftHanded = mirror
+      for (const [x,y] of [[.31,.25],[.4,.32],[.45,.42],[.49,.47],[.5,.51],[.56,.58],[.61,.36]]) {
+        const p = palm(mirror ? 1-x : x, y, {
+          pinch: y > .39, spread: [.8,.31,.02,-.12,-.39], elbow: { lateral: -.8, lift: .7 }
+        })
+        motion.left = mirror ? p : null
+        motion.right = mirror ? null : p
+        frames()
+        ray.setFromCamera(new THREE.Vector2(0,0), camera)
+        const visible = []
+        view.group.traverseVisible(node => { if (node.isMesh) visible.push(node) })
+        const hits = ray.intersectObjects(visible, false)
+        assert.equal(hits.length,0,'covered at '+[aspect,mirror,x,y]+' by '+hits[0]?.object.name)
+        assert.ok(view.tip.distanceTo(screen('Tag emitter')) < 1e-6)
+        assert.ok(Math.abs(screen('Right wrist').y-y) < .03)
+      }
+    }
+  }
+  view.dispose()
+})
