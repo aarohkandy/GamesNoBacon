@@ -41,6 +41,6 @@ jobs:
           for map in storm cape ridge; do
             node dist/trials.mjs --map "$map" --mode paired --workers 2 --pairs 1 --rounds 1 --seed 2718
           done
-          for map in cape ridge; do
+          for map in cape ridge bay; do
             node dist/parallax.mjs --map "$map" --mode paired --workers 2 --pairs 1 --rounds 1 --seed 2718
           done

@@ -20,7 +20,7 @@ export function parseOptions(args) {
     }
     seen.add(name)
     if (name === 'map') {
-      if (!['cape', 'ridge', 'storm'].includes(value)) throw new Error('Use --map cape, ridge or storm')
+      if (!['cape', 'ridge', 'storm', 'bay'].includes(value)) throw new Error('Use --map cape, ridge, storm or bay')
       opts.map = value
       continue
     }

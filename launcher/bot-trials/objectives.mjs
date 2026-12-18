@@ -41,7 +41,7 @@ function run(engine, arena, options, slot, target) {
 
 for (const [game, engine, arena, maps] of [
   ['crosswind', crosswind, crosswindArena, ['storm', 'cape', 'ridge']],
-  ['parallax', parallax, parallaxArena, ['cape', 'ridge']]
+  ['parallax', parallax, parallaxArena, ['cape', 'ridge', 'bay']]
 ]) {
   for (const map of maps) {
     const results = []
