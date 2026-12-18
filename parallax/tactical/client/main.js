@@ -49,6 +49,7 @@ const ui = createUI({
 const dismissCameraEntry=cameraEntry(motion)
 let expedition, staging
 let game, previous, myId, watched, player, renderer, predicted
+let soloPaused = false
 let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
 let lastHUD = 0, previousInfo = '', connecting = false
 const strides = new Map()
@@ -173,7 +174,7 @@ function end(error = '') {
   expedition=undefined
   game = previous = player = predicted = null
   activateMap(mapId)
-  connecting = false
+  connecting = soloPaused = false
   input.release()
   motion.stop()
   quickKit(0,null,null,false,false)
@@ -182,12 +183,22 @@ function end(error = '') {
   serverInfo()
 }
 
+// Only the solo player owns the room clock. A manual pause can overlap
+// camera recovery. Neither reason should dismiss the other.
+function syncSoloPause() {
+  if(game?.mode!=='solo')return
+  const hold=(ui.blocked && !ui.buyOpen) || motion.recovering
+  if(hold===soloPaused)return
+  soloPaused=hold
+  connection.send({type:'pause',value:hold})
+}
+
 function pause() {
   if (!game || ui.blocked) return
   ui.pause(motion.enabled)
   input.release()
   pulse()
-  connection.send({ type: 'pause', value: true })
+  syncSoloPause()
 }
 
 async function swapControls() {
@@ -207,7 +218,7 @@ function resume() {
   ui.resume()
   input.clear()
   if(!motion.enabled)input.lock()
-  connection.send({ type: 'pause', value: false })
+  syncSoloPause()
   pulse()
 }
 
@@ -360,6 +371,7 @@ function frame(now) {
   lastFrame = lastRender = now
   const controlling = !!game && !connection.reconnecting && !ui.blocked && !!player?.alive
   const steering = motion.step(dt, controlling || practice.active)
+  syncSoloPause()
   const steady = controlling && motion.enabled && motion.steady && !expedition &&
     game.mode === 'solo' && now-received < 150 && motion.controlsReady
   const me = steady ? {...player,x:predicted?.x ?? player.x,y:predicted?.y ?? player.y,
@@ -399,7 +411,7 @@ function frame(now) {
     lastHUD = now
   }
   const device = state.device && { ...state.device, ...spatial(view, state.device) }
-  const paused = ui.blocked && !ui.buyOpen && state.mode === 'solo'
+  const paused = soloPaused
   audio.update({
     phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
     listener:view, alive: view.alive, grounded: view.grounded, device, flypast, time: state.time, remaining: state.remaining

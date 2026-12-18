@@ -69,7 +69,7 @@ export function createPractice(motion,audio){
   const keys=new Set()
   const hud=node('range')
   function close(result){
-    if(!run)return
+    if(!run || (result && (motion.recovering||document.hidden||!document.hasFocus())))return
     rig.hide()
     keys.clear()
     hud.hidden=true
@@ -81,6 +81,7 @@ export function createPractice(motion,audio){
   window.addEventListener('keydown',e=>{
     if(!run||e.altKey||e.ctrlKey||e.metaKey)return
     if(e.code==='Escape'){e.preventDefault();close(false);return}
+    if(motion.recovering)return
     if(e.code==='Enter'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();close(true);return}
     if(['KeyW','KeyA','KeyS','KeyD','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
       e.preventDefault()
@@ -98,12 +99,15 @@ export function createPractice(motion,audio){
     run=createRangeSession(spawns.a[0])
     rig=renderer.practice(run.player)
     node('menu').hidden=true
+    hud.inert=false
     hud.hidden=false
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
     return new Promise(resolve=>{done=resolve})
   }
   function frame(dt,steering){
     const {game,player}=run
+    if(hud.inert!==motion.recovering)hud.inert=motion.recovering
+    if(motion.recovering)keys.clear()
     const key=code=>Number(keys.has(code))
     const input=motion.apply({
       focus:true,forward:key('KeyW')-key('KeyS'),strafe:key('KeyD')-key('KeyA'),
