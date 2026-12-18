@@ -92,8 +92,16 @@ export function addDistrictDetails(kit,loc,low){
     f.pipe(x,5.5,20.23,.067,1.64,slate)
     f.pipe(x,6.28,20.23,.11,.145,orange,'led')
   }
-  for(const [x,c] of [[-7.08,orange],[4.66,cyan]]) {
-    const y=x<0?4.82:4.59
+  for(const [x,c] of [[-8.344,orange],[4.66,cyan]]) {
+    const u=(x+11.27)/20.23
+    const y=5.91+.14*u-1.47*u*(1-u)*4
+    f.box(x,y,20.23,.079,.094,.354,brass,'trim')
+    for(const s of [-1,1])f.pipe(x,y,20.23+s*.118,.048,.134,ink)
+    f.box(x,y-.366,20.26,.523,.087,.269,slate)
+    f.box(x,y-.542,20.26,1.356,.065,.557,silver,'trim')
+    if(!low)for(let k=-5;k<=5;k++){
+      f.box(x+.104*k,y-.461,20.26,.049,.132,.519,slate,'trim')
+    }
     f.box(x,y-.21,20.26,.04,.45,.06,ink)
     f.box(x,y-.49,20.26,1.31,.21,.49,ink)
     f.box(x,y-.58,20.26,1.12,.062,.423,c,'led')

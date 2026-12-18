@@ -59,6 +59,33 @@ function sign(f,key,loc,u,y,v,w,h) {
   f.face(u,y,v+.062,w,h,white,'labels',loc[key])
 }
 
+function ticketWindow(f,loc,low){
+  f.box(0,.907,.048,.871,.059,.298,bronze,'trim')
+  f.box(0,.942,.053,.776,.016,.247,tar,'trim')
+  for(const s of [-1,1]){
+    f.pipe(s*.324,1.056,.033,.028,.255,bronze)
+    f.face(s*.183,.988,.106,.32,.069,white,'labels',loc.receipt)
+    f.box(s*.318,1.181,.037,.076,.054,.073,tar,'trim')
+  }
+  const n=low?8:16
+  for(let j=0;j<n;j++){
+    const a=j*Math.PI/n,b=(j+1)*Math.PI/n
+    const x=.323*Math.cos(a),y=1.185+.274*Math.sin(a)
+    f.beam(x,y,.323*Math.cos(b),1.185+.274*Math.sin(b),.032,.033,.043,bronze,'trim')
+    if(j>0&&j%2===0)f.pipe(x,(y+1.142)*.5,.034,.008,y-1.139,bronze)
+  }
+  f.box(0,1.14,.039,.635,.021,.022,bronze)
+  // The reel feeds a strip of admission stubs onto the brass counter.
+  f.box(-.526,1.003,.038,.193,.229,.156,green)
+  f.box(-.526,1.092,.061,.152,.039,.134,bronze,'trim')
+  f.box(-.526,1.049,.129,.134,.027,.031,tar)
+  f.face(-.526,1.017,.149,.112,.058,white,'labels',loc.receipt)
+  for(let j=0;j<3;j++){
+    f.pipe(.452+j*.051,.977,.073,.026,.148-.02*j,bone)
+    f.pipe(.452+j*.051,1.048-.01*j,.073,.026,.012,bronze)
+  }
+}
+
 function shed(kit,b,loc,low) {
   const {w,d,x,z,h,role}=b,booth=role==='ticket',slim=role==='shed'
   const cedar=booth?green:slim?0x536a72:red
@@ -97,7 +124,10 @@ function shed(kit,b,loc,low) {
     const center=.869+winH*.5
     for(let j=0;j<steps;j++){
       const u=(j+.5-steps/2)*pitch
-      axis.face(u,center,-.057,pitch-.015,winH+.015,booth?0xf5dea3:0xe7d2a3,'glass',loc['w'+(j%3)])
+      const main=j===Math.floor(steps/2)
+      const filler=booth?['w1','w7','w5','w4']:['w3','w1','w5','w6']
+      const card=slim?'w1':main?(booth?'ticketRoom':'kitchenRoom'):filler[j%4]
+      axis.face(u,center,-.057,pitch-.015,winH+.015,booth?0xf5dea3:0xe7d2a3,'glass',loc[card])
       if(!low)for(const y of [center+.131,center+winH*.29])axis.box(u,y,-.016,pitch,.028,.048,iron)
       axis.box(u,h-.939,.114,pitch*.72,.039,.074,lit,'led')
       if(!low)axis.face(u,h-.968,.163,pitch*1.29,.69,0xff943d,'haze',uv)
@@ -114,8 +144,7 @@ function shed(kit,b,loc,low) {
     if(width>3.36)sign(axis,key,loc,0,h-.504,.119,Math.min(width-.56,4.79),.53)
     if(booth&&nz>0) {
       axis.face(.57,1.37,.022,.48,.75,white,'enamel',loc.busk)
-      for(const side of [-1,1])axis.face(side*.199,1.105,.026,.36,.089,white,'labels',loc.receipt)
-      for(let j=0;j<7;j++)axis.pipe(-.617-j*.056,1.103,.031,.019,.531-j*.014,bronze)
+      ticketWindow(axis,loc,low)
     }
     if(slim&&nz>0){
       axis.face(1.06,1.34,.052,.605,.163,white,'labels',loc.receipt)

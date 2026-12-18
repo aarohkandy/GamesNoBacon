@@ -49,7 +49,7 @@ export const taxiGlass=/* glsl */`
   vec2 upholstery=clamp(st+shift+beads.xy*.116,vec2(.015),vec2(.985));
   vec2 sampleCard=sideWindow?vec2(upholstery.x,.382+.23*upholstery.y)
                            :vec2(upholstery.x,.629+.366*upholstery.y);
-  vec3 inside=texture2D(cabCard,sampleCard).rgb;
+  vec3 inside=texture2D(cabCard,sampleCard*vec2(.5,1.)).rgb;
   float reflection=.38+.31*pow(1.-angle,2.);
   float seal=smoothstep(.0,.042,min(local.y,1.-local.y));
   vec3 dash=inside*vec3(.44,.58,.62);

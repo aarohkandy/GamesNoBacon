@@ -1,8 +1,6 @@
 import { seeded } from './bay-surfaces.js'
 
 const steel=0x718086, charcoal=0x22232a, slate=0x3b525f, eye=0x0a141b
-const lime=0x7c9632,leaf=0x3c692b
-const flowerColors=[0xfeb43c,0xcc4137,0xf8b891,0xd73362,0xdf6558,0xfac464]
 const sides=[-1,1]
 
 function sockeye(f,u,y,v,scale,rand) {
@@ -26,19 +24,49 @@ function sockeye(f,u,y,v,scale,rand) {
   }
 }
 
-function dungeness(f,u,y,v,rand) {
-  const ochre=0xdb6b2d, orange=0xab4221
-  f.pipe(u,y,v,.105,.056,orange)
-  f.pipe(u,y+.037,v,.079,.025,ochre)
+function dungeness(f,u,y,v,rand,low) {
+  const orange=0xbc482a,ochre=0xe66b33,ivory=0xead39e,brick=0x96391f
+  const shell=(x,h,z,width,height,depth,colors,steps)=>{
+    const bands=[[-.61,.63],[-.11,.96],[.28,1],[.71,.77],[1,.24]]
+    const p=(i,j)=>{
+      const a=i*2*Math.PI/steps,[b,r]=bands[j]
+      return f.p(x+r*width*Math.sin(a),h+b*height,z+r*depth*Math.cos(a))
+    }
+    for(let i=0;i<steps;i++){
+      for(let j=0;j<4;j++)f.quad('trim',colors[j],p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1))
+      const center=f.p(x,h+height,z)
+      f.quad('trim',colors[3],p(i,4),p(i+1,4),center,center)
+    }
+  }
+  const toned=[0xe9ae73,orange,0xc44d27,ochre]
+  shell(u,y,v,.127,.061,.079,toned,low?8:14)
   for(const s of sides) {
     for(let j=0;j<4;j++) {
-      const a=u+s*(.125+.059*rand()),depth=v+(j-2)*.044
-      f.beam(u+s*.056,y,a,y+.053,depth,.023,.025,orange)
-      f.beam(a,y+.053,a+s*.031,y-.036,depth,.016,.021,ochre)
+      const x=u+s*(.149+.077*rand()),depth=v+(j-2)*.036
+      const h=y+.012+rand()*.033
+      f.beam(u+s*.083,y+.005,x,h,depth,.018,.018,j%2===0?ochre:orange)
+      const k=x+s*.025
+      f.beam(x,h,k,y-.031,depth,.013,.017,orange)
+      if(!low)f.beam(k,y-.031,k+s*.024,y-.055,depth,.008,.011,ivory)
     }
-    f.beam(u,y,u+s*.117,y+.096,v+.093,.043,.036,ochre)
-    f.pipe(u+.117*s,y+.112,v+.093,.027,.057,orange)
-    f.face(u+s*.051,y+.043,v+.091,.016,.013,eye)
+    // Two folded claws, separate pincers and a pale tip.
+    const x=u+s*(.112+rand()*.024),z=v+.067
+    f.beam(u+s*.087,y-.023,x+s*.042,y+.009,z,.042,.026,brick)
+    f.beam(x+s*.042,y+.009,x,y+.027,z,.027,.024,orange)
+    shell(x,y+.031,z+.011,.041,.029,.031,[ivory,0xe47c4c,orange,ochre],low?5:8)
+    for(const j of [-1,1]){
+      const a=x-s*.021,b=x-s*.056,c=x-s*.078
+      const h=y+.042+j*.017
+      f.beam(a,y+.031+j*.011,b,h,z+.018,.016,.023,j===1?ivory:ochre)
+      f.beam(b,h,c,y+.047+j*.006,z+.021,.01,.014,ivory)
+    }
+    const x0=u+s*.036
+    f.pipe(x0,y+.018,v+.069,.008,.019,brick,'steel',5)
+    f.face(x0,y+.033,v+.078,.011,.012,eye)
+    if(!low)for(let j=0;j<4;j++) {
+      const x=u+s*(.053+j*.013)
+      f.face(x,y+.02+rand()*.018,v+(.071-j*.006),.008,.005,j%2?brick:0xefa25a,'trim')
+    }
   }
 }
 
@@ -48,10 +76,16 @@ export function fishCounter(f,u,step,i,loc,low) {
   f.box(u,1.057,.275,step-.129,.053,.052,steel)
   for(let j=0;j<(low?11:47);j++){
     const x=u+(rand()-.5)*(step-.2)
-    f.box(x,1.064+.026*rand(),.13+rand()*.1,.04+rand()*.091,.06,.07,rand()>.4?0xc2d4d9:0x9eaeb0,'trim')
+    const y=1.052+rand()*.023,z=.102+rand()*.153,r=.017+rand()*.043
+    const a=f.p(x-r,y,z+r*.46),b=f.p(x+r*.45,y,z+r),c=f.p(x+r,y,z-r*.73),d=f.p(x-r*.62,y,z-r)
+    const tip=f.p(x+r*.43,y+.022+rand()*.033,z)
+    f.quad('trim',0xb8d1d6,a,b,tip,tip)
+    f.quad('trim',0xa0b5be,b,c,tip,tip)
+    f.quad('trim',0x9baaaf,c,d,tip,tip)
+    f.quad('trim',0xe4eced,d,a,tip,tip)
   }
   if(i%2){
-    for(let j=-1;j<=1;j++)dungeness(f,u+step*.283*j,1.148,.149,rand)
+    for(let j=-1;j<=1;j++)dungeness(f,u+step*.283*j,1.144,.149,rand,low)
   } else {
     sockeye(f,u-.189*step,1.189,.174,.91*step*.61,rand)
     sockeye(f,u+.216*step,1.179,.18,.68*step*.61,rand)
@@ -59,30 +93,6 @@ export function fishCounter(f,u,step,i,loc,low) {
   f.box(u,1.388,.124,.032,.398,.036,steel)
   f.face(u,1.415,.218,Math.min(.62,step-.25),.245,0xfad294,'enamel',loc['price'+i%2])
   f.box(u,1.415,.164,Math.min(.652,step-.21),.277,.096,charcoal)
-}
-
-export function petals(f,u,y,v,n,seed,low) {
-  const rand=seeded(seed)
-  const tint=flowerColors[seed%6],count=low?Math.ceil(n*.59):n
-  f.pipe(u,y+.109,v,.113,.229,slate)
-  f.pipe(u,y+.223,v,.124,.044,steel)
-  for(let k=0;k<count;k++) {
-    const x=u+(rand()-.5)*.344,top=y+.357+rand()*.32
-    const depth=v+(rand()-.5)*.141,bottom=y+.204
-    const tone=rand()<.18?0xf4d79e:tint
-    f.beam(u,bottom,x,top,depth,.017,.014,leaf)
-    if(!low)f.beam((x+u)*.5,(top+bottom)*.5,x+rand()*.23-.115,top-.058,depth,.039,.021,k%2?lime:leaf)
-    f.pipe(x,top,depth,.038,.062,tone,'trim',5)
-    if(!low)for(const d of sides)f.beam(x,top-.014,x+d*.044,top+.048,depth,.039,.041,tone,'trim')
-  }
-}
-
-export function marketFlowers(f,u,step,i,low) {
-  const n=Math.max(2,Math.floor(step/.36))
-  for(let j=0;j<n;j++) {
-    const x=u+step*.72*((j+.5)/n-.5)
-    petals(f,x,.969,.181,10,i*43+j*13,low)
-  }
 }
 
 // Weathered palettes and insulated boxes occupy the original load-block

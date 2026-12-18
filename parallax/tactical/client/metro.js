@@ -1,3 +1,4 @@
+import { freightMaterial } from './seattle/freight.js'
 import { lastTrain } from './seattle/last-train.js'
 import { kingStreet } from './seattle/lantern-walk.js'
 import { lanternGates } from '../shared/lantern-walk.js'
@@ -29,7 +30,7 @@ export function buildMetro(scene,quality='medium'){
   const low=quality==='low'
   const kit=streetscape(low),world=kit.frame()
   const {loc,clock,materials}=metroMaterials(low)
-  Object.assign(materials,gardenMaterials(low,clock))
+  Object.assign(materials,gardenMaterials(low,clock),{freight:freightMaterial(loc,low)})
   let seed=120972
   const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   function halo(f,x,y,z,w,h,color){
@@ -315,7 +316,7 @@ export function buildMetro(scene,quality='medium'){
       const step=(width-.131)/panels,mid=h/2+.024
       for(let i=0;i<panels;i++){
         const u=(i-(panels-1)*.5)*step,ww=step-.065,hh=h-.46
-        f.face(u,mid,.029,ww,hh,trim,'shell')
+        f.face(u,mid,.029,ww,hh,trim,'freight',loc['freight'+(index+i)%4])
         if((index+i)%3===1&&h>1.5){
           vent(f,u,mid+.06,.045,ww*.81,hh*.58)
         }else{

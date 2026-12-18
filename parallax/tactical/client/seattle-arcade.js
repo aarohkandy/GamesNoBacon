@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { fishCounter, marketFlowers } from './seattle-stalls.js'
+import { fishCounter } from './seattle-stalls.js'
+import { marketFlowers } from './seattle/bouquet.js'
 import { eachFace } from './metro-kit.js'
 
 const coal=0x171916,cast=0x303433,iron=0x4c5354,bronze=0xb18d59,old=0xe3c4a2
@@ -45,8 +46,8 @@ function display(f,loc,width,salmon,low) {
   const wood=salmon?0x502a23:0x173a31
   for(let i=0;i<count;i++){
     const u=(i-(count-1)/2)*step,door=i===Math.floor(count/2)
-    const index=salmon?i%2:(i+1)%3
-    f.face(u,1.71,.045,step-.041,2.14,salmon?0xffe4bf:0xffdfa1,'glass',loc['w'+index])
+    const key=door?(salmon?'w6':'w2'):salmon?['salmonRoom','w1','kitchenRoom'][i%3]:(i%3===1?'w6':'bouquetRoom')
+    f.face(u,1.71,.045,step-.041,2.14,salmon?0xffe4bf:0xffdfa1,'glass',loc[key])
     f.face(u,2.42,.056,step-.091,.112,warm,'led')
     f.face(u,2.38,.111,step*1.34,1.23,salmon?orange:cream,'haze',lightUV)
     f.box(u,2.27,.092,step,.071,.094,wood)
@@ -62,7 +63,8 @@ function display(f,loc,width,salmon,low) {
       f.box(u,.073,.143,step,.07,.22,iron)
       f.box(u+.33,1.16,.2,.036,.58,.04,bronze,'trim')
       for(const y of [.91,1.39])f.box(u+.33,y,.15,.055,.047,.14,bronze,'trim')
-      f.face(u,1.61,.147,.373,.154,old,'poster',loc.ticket)
+      for(const s of sides)f.beam(u+s*.206,1.693,u,1.856,.153,.008,.01,cast,'trim')
+      f.face(u,1.606,.164,.413,.169,0xffdbbf,'fares',loc.welcome)
     }else {
       f.box(u,.461,.093,step-.014,.873,.188,salmon?0x885842:0x418068,'planks')
       f.box(u,.806,.163,step-.064,.111,.172,cast)

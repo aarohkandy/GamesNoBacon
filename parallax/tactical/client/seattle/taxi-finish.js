@@ -1,11 +1,13 @@
 import * as T from 'three'
+import { backrooms } from './backrooms.js'
 
 // Project the upholstery behind the windshield. Deep tint keeps an empty
 // driver's seat visible in silhouette as reflections move across the glass.
 export function taxiAtlas(low,loc) {
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=low?512:1024
-  const c=canvas.getContext('2d'),scale=canvas.width/1024
+  canvas.height=low?512:1024
+  canvas.width=canvas.height*2
+  const c=canvas.getContext('2d'),scale=canvas.height/1024
   c.scale(scale,scale)
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   const ink='#171a1c',paper='#ffefd1',gold='#ffc538',coal='#0a141d',frost='#b4d8e8'
@@ -28,7 +30,7 @@ export function taxiAtlas(low,loc) {
     c.fillStyle=tint;c.fill()
   }
   function tile(key,x,y,w,h,tint,draw){
-    const u=(x+2)/1024,v=1-(y+2)/1024,r=(x+w-2)/1024,b=1-(y+h-2)/1024
+    const u=(x+2)/2048,v=1-(y+2)/1024,r=(x+w-2)/2048,b=1-(y+h-2)/1024
     loc[key]=[u,b,r,b,r,v,u,v]
     c.save()
     c.translate(x,y)
@@ -102,8 +104,13 @@ export function taxiAtlas(low,loc) {
     c.save();c.translate(81,70);c.rotate(-.36)
     rect(0,0,10,35,paper);rect(0,30,20,7,paper);c.restore()
   })
-  tile('checks',384,768,640,128,gold,()=>{
-    for(let x=0;x<20;x++)for(let y=0;y<4;y++)if((x+y)%2===0)rect(x*32,y*32,32,32,ink)
+  tile('checks',384,768,320,128,gold,()=>{
+    for(let x=0;x<20;x++)for(let y=0;y<2;y++)if((x+y)%2===0)rect(x*16,y*64,16,64,ink)
+  })
+  tile('welcome',704,768,320,128,paper,()=>{
+    rect(5,5,310,118,'#952c1c')
+    type('OPEN',160,48,272,69,paper)
+    type('W A L K   I N S   W E L C O M E',160,98,282,19,paper)
   })
   tile('fleet',0,896,512,128,ink,()=>{
     type('017',94,69,146,108,gold)
@@ -117,9 +124,10 @@ export function taxiAtlas(low,loc) {
       for(let k=0;k<8;k++)rect(2+j*22,9+13*k,17,6,'#12181a')
     }
   })
+  backrooms(c,loc)
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace
-  texture.name='Seattle / taxi upholstery and livery'
+  texture.name='Seattle / market interiors and taxi livery'
   texture.anisotropy=low?1:4
   return texture
 }

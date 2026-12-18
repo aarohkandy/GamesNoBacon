@@ -209,6 +209,11 @@ export function setGlassShader(glass,rand,cab=null,clock=null) {
       vec2 local = fract(abs(vMapUv)*4.);
       vec2 shifted = (local-.5)*.81+.5+dir*.27;
       vec3 rear = texture2D(map,(tile+clamp(shifted,.014,.986))*.25).rgb;
+      ${hasCab?`
+      if(vMapUv.x>1.) {
+        vec2 atlas=vec2(.5,0.)+(tile-vec2(4.,0.)+clamp(shifted,.018,.982))*vec2(.25,.5);
+        rear=texture2D(cabCard,atlas).rgb;
+      }`:''}
       // Ray-box distance from the front aperture to either the back wall or
       // a side. The side falloff follows the room, independent of camera yaw.
       vec2 reach = (.5-sign(dir)*(local-.5)) / max(abs(dir),vec2(.001));
