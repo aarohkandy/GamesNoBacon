@@ -28,8 +28,17 @@ export function createRangeSession(origin){
   }
   const game={time:0,round:0,phase:'practice',players:[player]}
   let trigger=false,hold=0,neutral=0,hits=0,moved=false
+  let streak=0, best=0, level=0
+  function hit(){
+    hits++
+    best=Math.max(best,++streak)
+    if(hits>=2)level=Math.min(1,level+.25)
+  }
+  function miss(){
+    streak=0
+    level=Math.max(0,level-.25)
+  }
   function step(dt,input,steer,ready){
-    game.time+=dt
     if(!ready){
       player.vx=player.vz=0
       trigger=true
@@ -37,6 +46,7 @@ export function createRangeSession(origin){
       player.aim=false
       return {fire:false,deploy:false,progress:0}
     }
+    game.time+=dt
     player.aim=input.aim
     movePlayer(player,{...input,yaw:clamp(player.yaw+steer.yaw,-.79,.79),pitch:clamp(player.pitch+steer.pitch,-.45,.49)},dt)
     player.x=clamp(player.x,origin.x-1.42,origin.x+1.42)
@@ -49,7 +59,8 @@ export function createRangeSession(origin){
     else if(neutral>=.26)hold+=Math.min(.08,dt)
     return {fire,deploy:hold>=1.25,progress:Math.min(1,hold/1.25)}
   }
-  return {game,player,step,get hits(){return hits},hit(){hits++},get moved(){return moved}}
+  return {game,player,step,hit,miss,get hits(){return hits},get moved(){return moved},
+    get streak(){return streak},get best(){return best},get level(){return level}}
 }
 
 export function createPractice(motion,audio){
@@ -101,7 +112,7 @@ export function createPractice(motion,audio){
       yaw:steering.yaw+dt*(key('ArrowLeft')-key('ArrowRight')),
       pitch:steering.pitch+dt*.8*(key('ArrowUp')-key('ArrowDown'))
     },ready)
-    rig.update(game.time,dt)
+    rig.update(game.time,ready?dt:0,run.level)
     const ray=aimAt(player,rig.targets())
     if(command.fire){
       const hit=ray.index>=0&&rig.hit(ray.index)
@@ -111,16 +122,18 @@ export function createPractice(motion,audio){
         run.hit()
         audio.play('hit')
         node('range-dot').animate([{transform:'scale(1.8)'},{transform:'scale(1)'}],{duration:240})
-      }
+      }else run.miss()
     }
     const aimed=ray.index>=0&&ready
     node('range-dot').classList.toggle('aimed',aimed)
     node('range-progress').style.transform='scaleX('+command.progress+')'
-    setText('range-score',run.hits+' '+(run.hits===1?'tag':'tags'))
+    const score=run.hits+' '+(run.hits===1?'tag':'tags')
+    setText('range-score',run.hits<2?score:score+' · Streak '+run.streak+' · Best '+run.best)
     setText('range-title',!document.hasFocus()?'Click here to resume practice.':!ready?'Rest your arms and face the camera.':
       !motion.enabled?'Arrow keys to aim. Press F to tag.':
       command.progress>0?'Hold to enter the match…':
-      run.hits>=2?'Your gloves are ready. Keep practicing or start the match.':
+      run.level>0?run.level===1?'Full speed. Keep your streak alive.':'Track the moving rings, or start the match.':
+      run.hits>=2?'Find your rhythm. Tag either ring to speed up.':
       aimed?'Open your '+motion.aimSide+' hand, then pinch to fire.':
       'Aim your '+motion.aimSide+' hand at a lit ring.')
     setText('range-move',!motion.enabled?'Move with WASD.':run.moved?(motion.torso?'Movement detected. Return to center to stop.':'Stand still and lower your '+motion.supportSide+' hand to stop.'):

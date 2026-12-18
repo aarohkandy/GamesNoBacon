@@ -115,18 +115,28 @@ export function createRangeTargets(scene) {
   scene.add(root)
   const off=[]
   const centers=[0,1].map(()=>({x:0,y:0,z:0,radius:catchRadius}))
-  let pods
-  function update(time,dt) {
+  let pods, training=0, arc=0
+  function update(time,dt,level=0) {
     if(!root.visible)return
+    // Blend into pursuit only after the first few tags. The two rings
+    // keep separate lanes as they bank, change height and drift closer.
+    const step=Math.max(0,dt)
+    training=T.MathUtils.damp(training,Math.max(0,Math.min(1,level)),2.1,step)
+    arc+=step*(1.08+training*.84)
     for(let i=0;i<2;i++){
       const unit=pods[i], center=centers[i], side=i*2-1
       const {pod,floor,uniforms}=unit
       unit.age=Math.min(resetSeconds,unit.age+Math.max(0,dt))
       const t=unit.age/resetSeconds, recoil=Math.sin(Math.PI*t)*(1-t)*1.6
       const phase=time*1.84+i*2.2
-      pod.position.set(side*.78+.04*Math.sin(phase*.61),1.52+i*.31+.055*Math.sin(phase)-.045*recoil,
-        -3.8+.028*Math.cos(phase)-.32*recoil)
-      pod.rotation.set(.077*i-.013-.33*recoil,-side*.2+.045*Math.sin(phase*.49),side*.23*recoil,'YXZ')
+      const turn=arc+i*2.48, swing=Math.sin(turn), tilt=Math.cos(turn)
+      const width=.78+training*(.34+.491*swing)
+      const rise=training*.4*Math.cos(1.31*turn)
+      const approach=training*(.28*Math.sin(.87*turn)+.17)
+      pod.position.set(side*width+.04*Math.sin(phase*.61),1.52+i*.31+rise+.055*Math.sin(phase)-.045*recoil,
+        -3.8+.028*Math.cos(phase)-.32*recoil+approach)
+      pod.rotation.set(.077*i-.013-.33*recoil+rise*.235,-side*.2+.045*Math.sin(phase*.49)-side*training*.07,
+        side*(.23*recoil+training*.191*tilt),'YXZ')
       uniforms.clock.value=time+2*i
       uniforms.impact.value=t
       floor.position.set(pod.position.x,.014,pod.position.z)
@@ -144,6 +154,7 @@ export function createRangeTargets(scene) {
   }
   function show(origin) {
     prepare()
+    training=arc=0
     for(const unit of pods)unit.age=resetSeconds
     // Authored ground-level spawn entries omit Y, while live actors carry it.
     root.position.set(origin.x,origin.y??0,origin.z)

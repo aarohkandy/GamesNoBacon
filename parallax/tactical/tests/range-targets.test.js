@@ -107,3 +107,28 @@ test('the two pods share hardware and fit a six-draw, 6k triangle budget',()=>{
   assert.equal(left.geometry,right.geometry)
   assert.equal(left.material,right.material)
 })
+
+test('Full pursuit stays in a comfortable single-screen field from all four starts',()=>{
+  for(const map of ['quad','ridge','bay','cape']){
+    activateMap(map)
+    const origin=spawns.a[0], scene=new T.Scene()
+    const range=createRangeTargets(scene)
+    range.show(origin)
+    let width=0,height=0
+    for(let tick=0;tick<900;tick++){
+      range.update(tick/60,1/60,1)
+      const [a,b]=range.targets()
+      width=Math.max(width,b.x-a.x)
+      height=Math.max(height,Math.abs(b.y-a.y))
+      assert.ok(b.x-a.x>.87)
+      for(const {x,y,z,radius} of [a,b]){
+        assert.ok(Math.abs(x-origin.x)+radius<2.25)
+        assert.ok(y>.98&&y<2.38)
+        for(const edge of [-radius,radius])assert.ok(visible(origin.x,origin.z,x+edge,z,1.55,y+edge))
+      }
+    }
+    assert.ok(width>2.51 && height>.8)
+    range.show(origin)
+    assert.ok(Math.abs(range.targets()[0].x-origin.x+.78)<.005)
+  }
+})
