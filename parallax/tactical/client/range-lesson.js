@@ -30,20 +30,20 @@ export function rangeLesson(){
     if(hands?.firing && !turned)return ['Release','Open your '+aim+' hand.','Separate your fingers between shots.']
     if(walk<.2){
       walk=input.forward>.25?walk+Math.min(dt,.07):0
-      if(walk<.2)return ['Walk',torso?'Lean forward a little.':'Lift your '+free+' hand to walk.',
-        torso?'Keep facing the screen.':'Raise it beside your '+free+' shoulder, or step in place.']
+      if(walk<.2)return ['Walk',torso?'Lean forward a little to walk.':'Lift your '+free+' hand to walk.',
+        torso?'Keep both hands down. You can also step in place.':'Raise it beside your '+free+' shoulder, or step in place.']
     }
     if(!readyToTurn){
       rest=Math.abs(input.forward)<.06?rest+Math.min(dt,.07):0
       if(rest<.25)return ['Stop',torso?'Sit or stand upright again.':'Lower your '+free+' hand to stop.',
-        torso?'Return to your starting position.':'If you’re stepping in place, stand still.']
+        torso?'Return to your starting position or stop stepping.':'If you’re stepping in place, stand still.']
       readyToTurn=true
       heading=run.player.yaw
     }
     if(!turned){
       turned=Math.abs(run.player.yaw-heading)>.17
       if(!turned)return ['Turn',torso?'Lean sideways to turn.':'Reach sideways with your '+aim+' hand.',
-        torso?'Face the screen. Come back to center to stop.':mirrorHint||'Keep looking at the screen. Move past the mirror brackets.']
+        torso?'Keep facing the screen. Center your shoulders to stop.':mirrorHint||'Keep looking at the screen. Move past the mirror brackets.']
     }
     if(input.forward>.1)return ['Moving',torso?'Return to center to stop.':'Lower your '+free+' hand to stop.','You can keep aiming while you walk.']
     return ['Free practice',run.level===1?'Full speed. Keep your streak alive.':'Keep practicing or choose '+cta+'.',

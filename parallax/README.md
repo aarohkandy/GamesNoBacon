@@ -7,7 +7,7 @@ Run `npm ci` once, then `npm start`. Open [localhost:4783](http://localhost:4783
 1. Select **Parallax → Camera setup** in Play Arcade. With the source server running, use [Aphelion camera practice](http://localhost:4783/?arena=cape&mode=solo&setup=1).
 2. Choose the hand you want to aim with. Select **Enable camera** and allow video. Sit or stand facing the screen with your head and shoulders in view. Relax your arms for one second.
 3. Raise your aiming hand to shoulder height. Move your wrist toward the ring. Show your open palm, touch your thumb to your index finger to fire, then separate them to stop.
-4. Lift your free hand or step in place to walk. Lower that hand or stop stepping to stand still. Keep facing the screen. Reach past the mirror brackets with your aiming wrist to turn and bring it back to stop.
+4. Lean a little toward the screen to walk. Lean farther to run. Sit upright to stop. If the camera sees your knees, you can also step in place. Keep facing the screen. Reach past the mirror brackets with your aiming wrist to turn and bring it back to stop.
 5. Select **Start match** when ready. For a hands-free start, lower your free hand in view, then hold it on the opposite shoulder.
 
 Press **L** to recalibrate and **V** to bring back your mirror. If tracking drops during a solo match, the clock and bots pause while you recover. Multiplayer continues. Video processing runs on the device. In the lobby, select **Practice with camera** to try the lesson before exploring or joining a match.
@@ -15,6 +15,8 @@ Press **L** to recalibrate and **V** to bring back your mirror. If tracking drop
 ## Play your first match
 
 Pick an arena and **Solo vs bots**. Click the arena name to switch between San Francisco, Seattle, UW Quad and Aphelion. Choose **Ember** to attack or **Tide** to defend. Start with **Play with keyboard** or **Start with camera**. Choose **Practice with camera** for an untimed warm-up. The two targets start banking after two tags. Each miss lowers their speed. The match begins when you select **Start match** or use the hands-free start.
+
+Everyone starts with **200 HP**. Each hit deals at most 50 damage. Players get at least 1.5 seconds to respond from full health, even in crossfire. After five seconds without a hit, players regain 25 HP per second. Bots stay wounded. The elimination recap counts hits taken since you were last at full health.
 
 Buy during the first 15 seconds. Vector and armor together cost 2,950 of your initial 3,200 credits. Follow A or B on the radar. Ember holds the link command at either site for three seconds, then protects the upload. Tide holds the same command at the active device for four seconds to disconnect it. The first team to five rounds wins.
 
@@ -26,8 +28,8 @@ The table assumes you aim with your right hand. If you choose your left, reverse
 
 | Action | Gesture |
 | --- | --- |
-| Move | Step in place with your knees in view, or raise your left hand to walk. Lift it above eye level to run. Lower it to stop. Shift sideways to strafe. |
-| Rest your arms | Press T for torso navigation. Lean toward the camera to advance, away to retreat and sideways to turn. Return to center to stop. |
+| Move | Lean forward to walk, farther to run, back to retreat and sideways to turn. Return upright to stop. With both knees in view, step in place to walk. |
+| Switch walking styles | Press T for hand controls. Raise your left hand to walk or above your eyes to run. Lower it to stop. Shift sideways to strafe. Press T again to return to lean controls. |
 | Aim and tag | Raise your right hand near your shoulder. Use small movements within the mirror brackets to aim. Reach past them to keep turning. Pull back quickly to stop. Show an open hand, then pinch thumb and index finger. Release and pinch again for single tags. |
 | Focus, reload or swap | Show an open left hand on the left, then hold a pinch at your lower chest to focus, at chest height to reload or above your eyes to switch equipment. Rest it at your desk to disengage. |
 | Follow your body | In a live solo round or Explore, wave your open free hand side to side above eye level to switch views. Focus to see through your sights. In the buy phase the same wave greets the squad. |
@@ -35,7 +37,7 @@ The table assumes you aim with your right hand. If you choose your left, reverse
 | Buy a kit | During the buy phase, hold your left hand on your right shoulder for 1.2 seconds. The offer shows equipment and cost. |
 | Link or unlink | Lower your left hand in view, then hold it on your right shoulder at the site. |
 
-**J** swaps aiming hands. **G** toggles eye assist. Briefly look at the center of the screen after calibration. When both eyes are clear, looking in the same direction as a turn can make that turn faster. Your hand initiates the movement. **P** toggles steady aim, which slows small corrections over a visible bot in solo matches. **V** toggles the mirrored view. **H** opens hints. **L** starts a fresh player lock. After an interruption, relax your arms and return to the center. If someone crosses your position or you leave for too long, recalibrate. The lock uses body position, proportions and continuity. It cannot authenticate identity. **Use keyboard** releases the camera. Press **Esc** during a round to change input methods without giving up your seat or purchases.
+**J** swaps aiming hands. **G** toggles eye assist. Briefly look at the center of the screen after calibration. When both eyes are clear, looking in the same direction as a turn can make that turn faster. Your hand initiates the movement. **P** toggles steady aim, which slows small corrections over a visible bot in solo matches. **V** toggles the mirrored view. **H** opens hints. **L** starts a fresh player lock. After a brief interruption, return to the center and relax your arms for one second to resume automatically. If someone crosses your position or you leave for more than three seconds, press **L** to recalibrate. The lock uses body position, proportions and continuity. It cannot authenticate identity. **Use keyboard** releases the camera. Press **Esc** during a round to change input methods without giving up your seat or purchases.
 
 ### Keyboard and mouse
 

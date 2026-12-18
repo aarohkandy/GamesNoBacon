@@ -187,6 +187,15 @@ describe('framing, gesture ownership and movement', () => {
     expect(s.hold({}, .15).command.forward).toBe(0)
   })
 
+  it('walks in place in lean mode while keeping the support wrist independent',()=>{
+    const s=replay({feet:0})
+    s.control.setTorso(true)
+    expect(s.hold({walk:true},.4).command.forward).toBe(0)
+    s.hold({},.25)
+    expect(s.hold({feet:.21,lift:.085},.17).command.forward).toBeGreaterThan(.5)
+    expect(s.hold({},.24).command.forward).toBe(0)
+  })
+
   it('brakes on knee loss and ignores a frozen knee on re-entry', () => {
     const s = replay()
     expect(s.frame({lift: .44}).command.forward).toBeGreaterThan(0)
@@ -398,7 +407,8 @@ describe('private follow-view leg cues', () => {
     expect(crouch.state.crouch).toBe(true)
     expect(s.control.hands(crouch.state).step).toBeUndefined()
     s.control.setTorso(true)
-    expect(posed({lift:.35})).toBeUndefined()
+    expect(posed({lift:.35})?.lift).toBeGreaterThan(0)
+    expect(posed({knees:false})).toBeUndefined()
     s.control.setTorso(false)
     expect(posed({lift:.4,second:true})).toBeUndefined()
     s.control.reset()

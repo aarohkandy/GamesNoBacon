@@ -2,6 +2,7 @@
 // responses are simulated here. The independent fixture test uses the real worker.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { GEAR } from '../tactical/shared/gear.js'
 import { mkdir } from 'node:fs/promises'
 
 await mkdir('.cache',{recursive:true})
@@ -48,13 +49,17 @@ try{
       }
       postMessage({time,image}){
         image.close()
-        const {left,right,pinch,absent,other}=window.poseCommand
+        const {left,right,pinch,absent,other,zoom=1}=window.poseCommand
         if(this.eyes){
           const eyes=absent||other?undefined:{left:point(.46,.25),right:point(.54,.25),nose:point(.5,.281),horizontal:0}
           if(!this.terminated)this.onmessage({data:{type:'eyes',time,eyes}})
           return
         }
         const poses=absent?[]:[pose(left,right)]
+        for(const p of poses.flat()){
+          p.x=.5+(p.x-.5)*zoom
+          p.y=.5+(p.y-.5)*zoom
+        }
         if(other)poses.push(pose(undefined,undefined,.54))
         const hands=right?[hand(right,pinch)]:[]
         if(!this.terminated)this.onmessage({data:{type:'frame',frame:{time,poses,hands}}})
@@ -147,7 +152,12 @@ try{
   assert.match(await page.locator('#range-score').innerText(),/Streak 2/i)
   await until(()=>document.querySelector('#range-skill').textContent==='Walk')
   await shot('pursuit')
+  assert.equal(await page.locator('#px-motion').getAttribute('data-torso'),'true')
+  assert.match(await page.locator('#range-title').innerText(),/Lean forward/i)
   await command({left:[.38,.36]})
+  await wait(590)
+  assert.equal(await page.locator('#range-skill').textContent(),'Walk','Raising a hand cannot drive hands-free walking')
+  await command({zoom:1.11})
   await until(()=>document.querySelector('#range-skill').textContent==='Stop')
   await shot('walking')
   await command({})
@@ -164,10 +174,20 @@ try{
   await wait(860)
   assert.equal((await match()).screen,'practice')
   assert.equal(joined,false,'Enter behind a recovery dialog cannot start a match')
+  await command({right:[.62,.40],pinch:true})
+  await wait(1100)
+  assert.equal((await tracking()).cameraActionActive,false)
+  assert.match(await page.locator('#px-motion [data-part="heading"]').innerText(),/lower your hands/i)
   await command({})
-  await page.locator('[data-motion="recalibrate"]').click()
+  await until(()=>document.querySelector('#px-motion [data-part="mirror"]').textContent.includes('Resuming'))
+  await shot('auto-resume')
   await until(()=>!document.querySelector('#range').inert && window.__PARALLAX_TEST__.snapshot().calibrated)
   assert.equal((await match()).practiceTags,2)
+  assert.equal(joined,false)
+  await page.keyboard.press('t')
+  assert.equal(await page.locator('#px-motion').getAttribute('data-torso'),'false')
+  await page.keyboard.press('t')
+  assert.equal(await page.locator('#px-motion').getAttribute('data-torso'),'true')
   await command({})
   await wait(420)
   await page.evaluate(()=>{
@@ -213,12 +233,12 @@ try{
   await wait(430)
   await shot('following')
   assert.equal((await match()).shoulder,true)
-  await command({left:[.38,.36]})
+  await command({zoom:1.12})
   await until(()=>window.__PARALLAX_TEST__.game().z<28.3)
   await command({right:[.62,.40]})
   await wait(440)
   await command({right:[.62,.40],pinch:true})
-  await until(()=>window.__PARALLAX_TEST__.game().energy<24)
+  await page.waitForFunction(mag=>window.__PARALLAX_TEST__.game().energy<=mag-2,GEAR.vector.mag,{timeout:5000})
   await shot('pinch')
   await page.keyboard.press('y')
   await until(()=>!window.__PARALLAX_TEST__.game().following && !window.__PARALLAX_TEST__.game().shoulder)

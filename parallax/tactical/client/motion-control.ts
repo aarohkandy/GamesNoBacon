@@ -31,7 +31,7 @@ const disengage = (input:TacticalInput) => {
  * One-shot controls survive client prediction until one network tick consumes
  * them. Losing the lock revokes both held and queued commands immediately. */
 export class MotionControl {
-  readonly tracker = new Gestures()
+  readonly tracker = new Gestures({ recoverSolo: true })
   private readonly greeting = new Greeting()
   private readonly body = new TorsoControls()
   private readonly head = new HeadPose()
@@ -117,6 +117,7 @@ export class MotionControl {
     this.lastSeenCount = frame.poses.length
     const state = this.tracker.update(frame)
     const subject = this.tracker.subject
+    if (state.status==='lost' && state.framing==='hold') this.body.reset()
     this.torsoCommand = this.body.update(subject, now, frame.capturedAt)
     if(state.status!=='locked'||!subject){
       this.revoke()
@@ -139,7 +140,7 @@ export class MotionControl {
     const resuming = this.needsNeutral
     if(resuming){
       const raised = [gear,trigger].some(hand=>hand&&(hand.pinch||hand.y<y+.62*height))
-      const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn : state.forward||state.strafe||retreat
+      const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn||this.tracker.stride==='walk'||this.tracker.stride==='run' : state.forward||state.strafe||retreat
       if(raised||moving||state.interact||dip>.27)return
       this.needsNeutral = false
     }
@@ -241,11 +242,14 @@ export class MotionControl {
     const still = state.interact || !!this.stroke || this.gearPinch && !this.focus
     const freshLift = this.pinchedAtRest && !this.gearArmed && !this.stroke && !this.torsoMode &&
       !state.interact && state.forward > 0
-    const stride = this.torsoMode ? 'hidden' : this.tracker.stride
+    const stride = this.tracker.stride
     const waving = this.greeting.waving && !this.torsoMode
     const onFoot = stride==='walk'||stride==='run'
     const retreat = this.backArmed ? command?.retreat??0 : 0
-    const forward = (still && !freshLift || waving && !onFoot) ? 0 : this.torsoMode ? command?.forward??0 : state.forward||retreat
+    // A real footfall takes precedence over apparent leaning during a step.
+    // An elevated support wrist alone never drives the hands-free mode.
+    const travel = this.torsoMode ? (onFoot ? 1 : command?.forward??0) : state.forward||retreat
+    const forward = (still && !freshLift || waving && !onFoot) ? 0 : travel
     const strafe = still || this.torsoMode ? 0 : state.strafe
     const {turn,look,active:aimingHand} = this.sight
     const triggerReady = this.responding && aimingHand && this.fireArmed && this.tracker.triggerReady
@@ -256,7 +260,7 @@ export class MotionControl {
       triggerReady ? state.hint : 'Show an open '+this.aimSide+' hand.'
     return {...state,...this.pending,forward,strafe,fire,turn,look,hint,aimingHand,triggerReady,stride,
       interact:state.interact&&this.shoulderArmed,
-      run:this.torsoMode?!!command?.run:waving?stride==='run':state.run,crouch:this.crouched,aim:this.focus}
+      run:this.torsoMode?(onFoot?stride==='run':!!command?.run):waving?stride==='run':state.run,crouch:this.crouched,aim:this.focus}
   }
 
   steer(dt:number, state:MotionSample) {
@@ -279,7 +283,7 @@ export class MotionControl {
     }
     input.forward = clamp(input.forward+state.forward)
     input.strafe = clamp(input.strafe+state.strafe)
-    input.walk ||= state.forward!==0&&!state.run&&!this.torsoMode
+    input.walk ||= state.forward!==0&&!state.run
     input.interact ||= state.interact
     input.crouch ||= state.crouch
     input.fire ||= state.fire

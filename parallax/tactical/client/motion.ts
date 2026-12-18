@@ -41,8 +41,8 @@ const ui = `
         <p data-part="hint" role="status"></p>
         <p data-part="error" role="alert"></p>
         <div class="mx-brief">
-          <p class="mx-seated">Stay facing the screen. Frame your knees to walk in place, or sit and use your hands.</p>
-          <div class="mx-modes" style="flex-wrap:wrap;gap:5px">${button('side','Left hand','J')}${button('torso','Torso','T')}${button('eyes','Eye assist','G')}${button('steady','Steady aim','P')}</div>
+          <p class="mx-seated">Stay facing the screen. Sit upright or stand comfortably. Keep both shoulders in view.</p>
+          <div class="mx-modes" style="flex-wrap:wrap;gap:5px">${button('side','Left hand','J')}${button('torso','Lean to walk','T')}${button('eyes','Eye assist','G')}${button('steady','Steady aim','P')}</div>
           <dl>
             <dt>Move</dt><dd data-part="walk"></dd>
             <dt>Aim</dt><dd data-part="aim"></dd>
@@ -202,14 +202,14 @@ export class Motion {
     this.el('[data-motion="eyes"]').setAttribute('aria-pressed',String(this.eyes.active))
     this.el('[data-motion="side"]').setAttribute('aria-pressed', String(this.tracker.leftHanded))
     const copy = instructions(this.tracker)
-    if (this.tracker.torso) copy.walk='Lean in to advance, back to reverse. Shift sideways to turn.'
+    if (this.tracker.torso) copy.walk='Lean forward or step in place. Lean farther to run. Return upright to stop.'
     for(const [part,text] of Object.entries(copy))this.label(part,text)
     const kit = document.querySelector('#kit-offer span')
     if(kit)kit.textContent=this.linkCommand+' to buy'
     document.querySelectorAll<HTMLElement>('#camera-guide [data-role]').forEach(node=>{
       node.textContent=node.dataset.role==='aim'?this.aimSide:this.supportSide
     })
-    this.label('travel',this.tracker.torso?'Torso mode on':'Rest arms · Torso mode')
+    this.label('travel',this.tracker.torso?'Lean to walk':'Hand to walk')
   }
   private action(key:string){
     switch(key){
@@ -357,6 +357,15 @@ export class Motion {
     this.meter.style.transform = 'scaleX('+state.progress+')'
     const playing = this.phase==='match'
     const delayed = this.lagSince!==undefined && now-this.lagSince>650
+    if(this.phase==='lost' && !delayed){
+      const held=state.framing==='hold'
+      const rest=state.framing==='rest'
+      this.label('heading',held?'Hold still':rest?'Lower your hands':'Tracking paused')
+      this.label('hint',held?'Stay upright. Play resumes automatically.':rest?'Rest your hands in your lap or at your sides to resume.':state.hint)
+      this.label('mirror',held?'Resuming  '+Math.round(state.progress*100)+'%':'Mirror')
+      this.lastHint=''
+      return
+    }
     if(this.phase==='calibrating' && !delayed){
       const [heading,hint]=framingCue(state)
       this.label('heading',heading)
@@ -372,7 +381,7 @@ export class Motion {
     const hint = delayed && !playing ? 'Tracking is running slowly. Close other video apps or lower graphics in Settings.' :
       playing && state.status!=='locked' ? 'Holding position…' :
       playing && state.interact ? holding :
-      playing && !this.tracker.awaitingNeutral && (this.tracker.shoulderReady || !state[this.supportSide]) && now-this.lockedAt<2200 ? (this.tracker.torso?'Rest briefly, then lean to move.':'Step in place or lift your '+this.supportSide+' hand.') : state.hint
+      playing && !this.tracker.awaitingNeutral && (this.tracker.shoulderReady || !state[this.supportSide]) && now-this.lockedAt<2200 ? (this.tracker.torso?'Lean forward to walk. Sit upright to stop.':'Step in place or lift your '+this.supportSide+' hand.') : state.hint
     // The range already gives a single instruction above the targets.
     // Keep just the live sensor feedback next to the mirror during practice.
     this.el('[data-part="hint"]').hidden=practicing
@@ -389,7 +398,7 @@ export class Motion {
       this.label('trigger',state.fire?'Open to stop':state.triggerReady?'Pinch to fire':state.aimingHand?'Open hand to arm':'Aim with '+this.aimSide+' hand')
       this.el('[data-part="trigger"]').hidden = practicing || !state.aimingHand || (state.triggerReady && !state.fire && hint.startsWith('Pinch')) || hint===this.el('[data-part="trigger"]').textContent
       this.label('body',state.interact?'Holding link':state.stride==='run'?'Running in place':state.stride==='walk'?'Walking in place':
-        state.stride==='ready'?'Legs ready · Step to walk':this.tracker.torso?'Lean to move':'Lift '+this.supportSide+' hand to walk')
+        state.stride==='ready'?'Legs ready · Step to walk':this.tracker.torso?(state.forward<0?'Backing up':state.forward>0?(state.run?'Running':'Walking'):'Lean forward to walk'):'Lift '+this.supportSide+' hand to walk')
     }
   }
   private check(now:number){

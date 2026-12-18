@@ -60,7 +60,7 @@
           <button id="setup-left" type="button" aria-pressed="false">Left hand</button>
           <button id="setup-right" type="button" aria-pressed="true">Right hand</button>
         </div>
-        <p style="line-height:1.55;color:var(--bone);margin:1.4em 0;text-shadow:0 1px 6px #040810">Sit or stand facing the screen. Keep your head and shoulders in view. Practice at your own pace.</p>
+        <p style="line-height:1.55;color:var(--bone);margin:1.4em 0;text-shadow:0 1px 6px #040810">Sit or stand facing the screen. Rest your hands and keep both shoulders in view. Lean forward to walk. Return upright to stop.</p>
         <button id="setup-start" disabled data-do="camera" type="button" class="primary"><svg class="icon"><use href="#i-camera"/></svg><span>Enable camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
         <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>Video stays on this device.</span><button type="button" id="setup-back">All modes</button></div>
       </section>
@@ -123,7 +123,7 @@
     <div class="range-instructions">
       <div class="kicker"><span id="range-skill">Practice</span> <i></i> <strong id="range-score">0 tags</strong></div>
       <h2 id="range-title">Raise your right hand to aim.</h2>
-      <div id="range-move">Lift your left hand to walk.</div>
+      <div id="range-move">Lean forward a little to walk.</div>
     </div>
     <div id="range-dot"></div>
     <div class="range-actions">
@@ -150,13 +150,13 @@
     <div id="queued" role="status" hidden>Queued for the next round</div>
     <div id="spectating" hidden><div class="kicker"><svg class="icon"><use href="#i-eye"/></svg> Spectating</div><strong id="spectator-name"></strong><span>Click to switch</span></div>
     <div id="vitals" class="bottom-widget">
-      <div class="vital-row"><svg class="icon"><use href="#i-health"/></svg><strong id="health">100</strong><div class="shield"><svg class="icon"><use href="#i-shield"/></svg><span id="armor">0</span></div></div>
+      <div class="vital-row"><svg class="icon"><use href="#i-health"/></svg><strong id="health">200</strong><div class="shield"><svg class="icon"><use href="#i-shield"/></svg><span id="armor">0</span></div></div>
       <div id="health-track"><div id="health-fill"></div></div>
       <span class="credits"><svg class="icon"><use href="#i-credit"/></svg><span id="wallet"></span></span>
     </div>
     <div id="loadout" class="bottom-widget">
       <div id="gear-display"><div id="gun-icon"></div><span id="gun-name"></span></div>
-      <div><div class="ammo-count"><strong id="ammo">0</strong><span id="reserve"></span></div><div id="reload-label"></div></div>
+      <div><div class="ammo-count"><strong id="ammo">24</strong><span id="reserve">/ 120</span></div><div id="reload-label"></div></div>
     </div>
     <div id="toast" role="status" hidden></div>
   </section>
@@ -225,8 +225,8 @@
       <p class="guide-intro">Face the screen. Center your shoulders and rest your arms for a second. Try <b>Practice with camera</b> to learn without a timer.</p>
       <dl class="gesture-list">
         <div><dt>Aim / fire</dt><dd>Raise your <span data-role="aim">right</span> hand by your shoulder. Move inside the brackets to aim. Reach past them to turn. Pull back quickly to stop. Pinch your thumb and index finger to fire. Open to stop.</dd></div>
-        <div><dt>Walk / run</dt><dd>March in place with knees in view. Lean back to reverse. Faster steps run. Seated? Lift your <span data-role="off">left</span> hand to walk, higher to run. Lean sideways to strafe.</dd></div>
-        <div><dt>Torso <kbd>T</kbd></dt><dd>Lean forward to travel, back to reverse. Shift your shoulders sideways to turn.</dd></div>
+        <div><dt>Walk / run</dt><dd>Lean forward to walk, farther to run. Return upright to stop or lean back to reverse. You can also step in place with your knees in view.</dd></div>
+        <div><dt>Movement <kbd>T</kbd></dt><dd>Lean sideways to turn. Press T for hand controls. In that mode lift your <span data-role="off">left</span> hand to walk and shift sideways to strafe.</dd></div>
         <div><dt>Gear</dt><dd>Open your <span data-role="off">left</span> hand, then pinch low to focus, at chest height to reload or above your eyes to swap.</dd></div>
         <div><dt>Jump / crouch</dt><dd>Dip and rise to jump. Stay low to crouch.</dd></div>
         <div><dt>Link / buy</dt><dd>Lower your <span data-role="off">left</span> hand in view, then hold it on your <span data-role="aim">right</span> shoulder. Use this at a site, at a power station or during the buy phase.</dd></div>

@@ -10,8 +10,8 @@ const games = [
       ],
       Camera: [
         ['Try untimed practice', 'Select Camera setup. Pick an aiming hand and enable video. Face the screen and rest your hands for one second.'],
-        ['Walk and tag', 'Step in place or lift your free hand. Aim with small wrist movements. Reach farther to turn. Open your palm, pinch to fire and open to stop. [J] switches hands. [P] toggles steady solo aim.'],
-        ['Enter the match', 'Lower your free hand in view, then hold it on the opposite shoulder. Repeat to buy a kit or use a console. Press [T] to steer by leaning or [L] to recalibrate.'],
+        ['Walk and tag', 'Lean forward or step in place. Return upright to stop. Aim with small wrist movements. Reach farther to turn. Open your palm, pinch to fire and open to stop. [J] switches hands. [P] toggles steady solo aim.'],
+        ['Enter the match', 'Lower your free hand in view, then hold it on the opposite shoulder. Repeat to buy a kit or use a console. Lean sideways to turn. [T] switches to hand travel. [L] recalibrates.'],
       ],
       LAN: [
         ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],

@@ -20,10 +20,12 @@ const preference = 'parallax.motion.v1'
 export function readOptions() {
   try {
     const value = JSON.parse(localStorage.getItem(preference) || 'null')
-    return { left: value?.left === true, eyes: value?.eyes !== false, torso: value?.torso === true, steady: value?.steady !== false }
-  } catch { return { left:false, eyes:true, torso:false, steady:true } }
+    // Legacy settings stored the old default even for a hand or eye change.
+    // Only an explicit choice in the new travel scheme opts into wrist travel.
+    return { left: value?.left === true, eyes: value?.eyes !== false, torso: value?.travel !== 'hand', steady: value?.steady !== false }
+  } catch { return { left:false, eyes:true, torso:true, steady:true } }
 }
 export function saveOptions(left: boolean, eyes: boolean, torso: boolean, steady = true) {
-  try { localStorage.setItem(preference,JSON.stringify({left,eyes,torso,steady})) }
+  try { localStorage.setItem(preference,JSON.stringify({left,eyes,travel:torso?'lean':'hand',steady})) }
   catch { /* Optional preferences are kept in memory when storage is blocked. */ }
 }
