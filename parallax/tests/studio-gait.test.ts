@@ -110,6 +110,37 @@ describe('studio locomotion', () => {
     gait.reset()
     expect(tick()).toMatchObject({...idle,steps:0,planted:true})
   })
+  it('ignores one bad starting foot height and recognizes the following shuffle',()=>{
+    const {gait,tick,march}=simulation(15)
+    gait.reset()
+    const tilted=pose()
+    for(const index of [27,29,31])tilted[index].y+=.052
+    expect(tick(tilted)).toMatchObject(idle)
+    expect(tick()).toMatchObject(idle)
+    const result=march(1.1,.028,8)
+    expect(lastMoving(result).steps).toBe(8)
+    expect(peak(result)).toBeLessThan(.85)
+    expect(tick()).toMatchObject({...idle, planted:true})
+  })
+  it('keeps a confirmed rhythm through a single missed exposure only after a plant',()=>{
+    const {tick,march}=simulation(20)
+    march(2,.095,6)
+    expect(tick([])).toMatchObject({...idle,steps:6})
+    expect(tick(pose(.09))).toMatchObject({...idle,steps:6})
+    expect(tick()).toMatchObject({...idle,planted:true})
+    const resumed=march(2,.09,1)
+    expect(peak(resumed)).toBeGreaterThan(.5)
+    expect(resumed.at(-1)!.steps).toBe(7)
+  })
+  it('stays stopped while shifting weight after planting both feet',()=>{
+    const {tick,march}=simulation()
+    march(2,.09,6)
+    expect(tick()).toMatchObject({...idle,planted:true})
+    for(let i=0;i<50;i++){
+      const p=pose(0,0,{sway:.06*Math.sin(i*.34)})
+      expect(tick(p)).toMatchObject({...idle,steps:6})
+    }
+  })
   it('gives shorter steps less speed at the same frequency and smoothly accelerates', () => {
     const short = simulation().march(2.8,.032,10)
     const {march}=simulation()
