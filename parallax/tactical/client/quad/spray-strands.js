@@ -13,15 +13,19 @@ function fromLip(state,along,age,lift,out){
   out.set(x+along*dx+vx,h+age*(lift-4.905*age)-heave,z+along*dz+vz+age*2.89)
 }
 
-export function strands(trace,lane,low,line){
+export function strandCounts(low){
+  const threads=low?3:6,steps=low?3:5,crests=low?6:11,stations=low?12:27
+  return {threads,steps,crests,stations,limit:8*(threads*steps+crests)+2*stations}
+}
+
+export function strands(trace,lane,counts,line){
   const rand=seeded(2791+lane)
   const prev=new T.Vector3(),curr=new T.Vector3()
-  const count=low?3:6
+  const {threads:count,steps,crests:n,stations}=counts
   const threads=Array.from({length:8},()=>Array.from({length:count},(_,i)=>({
     start:.401+.021*rand(),length:.132+.098*rand(),
     along:.418*((i+rand())/count-.49),r:.004+.008*rand(),lift:.105+.36*rand()
   })))
-  const steps=low?3:5
   function drain(seat){
     for(const {start,length,along,r,lift} of threads[seat]){
       const elapsed=trace.ageOf(seat,start)
@@ -48,7 +52,6 @@ export function strands(trace,lane,low,line){
     const wet=T.MathUtils.smoothstep(depth,0,.108)
     if(wet<=0)return
     const speed=phase*129.83+seat*29.1
-    const n=low?6:11
     for(let k=0;k<=n;k++){
       const u=k/n-.5
       const rise=Math.sin(4.68*k+speed)+.62*Math.cos(2.38*k-speed*.76)
@@ -59,7 +62,29 @@ export function strands(trace,lane,low,line){
       prev.copy(curr)
     }
   }
+  // A narrow wet ridge climbs the curved bow above the mean waterline.
+  // Use the stem section before the sheet peels away into the first wave.
+  function cutwater(side){
+    const {phase,heave}=trace.state
+    const flow=phase*19.2+side*.67
+    for(let i=0;i<=stations;i++){
+      const t=i/stations,d=.026+1.934*t*(.63+.37*t),z=8.38-d
+      const a=z*z/(8.38*8.38),b=a**4
+      const width=.343*(1-.27*a-.704*b)
+      const flutter=Math.sin(18.8*d-flow)+.55*Math.cos(38.3*d-flow*1.71)
+      const crest=(1-.82*t)*Math.min(1,5*d)*(.047+.014*flutter)
+      const peel=.017+.028*d+.045*d*d+.14*crest
+      curr.set(side*(width*(.912-.208*b)+peel),crest-heave,z)
+      if(i>0){
+        const light=(.31+.164*flutter)*(1-.85*t)
+        line(prev,curr,.012+.167*crest,light)
+      }
+      prev.copy(curr)
+    }
+  }
   return ()=>{
+    cutwater(-1)
+    cutwater(1)
     for(let seat=0;seat<8;seat++){
       crest(seat)
       drain(seat)

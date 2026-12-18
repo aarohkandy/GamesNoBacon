@@ -37,7 +37,11 @@ export const wakeGLSL=/* glsl */`
   float shellBeam(float z){
     float t=min(1.,abs(z)/8.38);
     float a=t*t,b=a*a;
-    return .302*(1.-.27*a-.704*b*b);
+    // Intersect the rolled bilge with the lake. The ends ride higher,
+    // leaving a finer footprint in the water than the upper deck.
+    float stem=b*b;
+    float girth=.842-.413*stem-.254*smoothstep(.71,1.,stem);
+    return .343*girth*(1.-.27*a-.704*stem);
   }
 
   void mooredOcclusion(vec2 xz){
@@ -146,7 +150,17 @@ export const wakeGLSL=/* glsl */`
     vec2 g=vec2(sign(p.x),.12)*height*.134;
     float bow=max(front,0.);
     float fade=(1.-smoothstep(9.,33.,bow))*smoothstep(-.22,.4,front);
+    fade*=1.-smoothstep(6.1,8.57,x);
     float spread=.214*sqrt(bow)+.268*bow;
+    // Water piles up on the curved stem, then sheds away on each side.
+    float t=min(bow,2.3);
+    float drift=.022+.062*t+.045*t*t;
+    float edge=gap-drift+.022*grains;
+    float climb=smoothstep(-.02,.22,front)*(1.-smoothstep(.67,2.19,front));
+    float ridge=exp(-abs(edge)*19.)*climb;
+    g+=vec2(sign(p.x),.184)*sign(edge)*ridge*.232;
+    wakeShadow=max(wakeShadow,.49*climb*exp(-abs(edge-.07)*18.));
+    hairs=max(hairs,ridge*(.103+.68*spark));
     float wind=sin(run.x*1.64+.319*p.y+p.x*.41);
     float k=x-spread+.086*grains+.019*min(5.,bow)*wind;
     float lip=exp(-abs(k)*(6.36-.155*min(32.,bow)));

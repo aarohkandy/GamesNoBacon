@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
-import { strands } from './spray-strands.js'
+import { strandCounts, strands } from './spray-strands.js'
 import { bladePose,strokeOffset } from './oars.js'
 
 const gravity=9.81
@@ -38,6 +38,7 @@ const glitter=/* glsl */`
     float d=dot(uvJet,uvJet*vec2(1.,1.-.81*strand));
     float coverage=1.-smoothstep(.085,1.,d);
     float glint=1.-smoothstep(.01,.61,length(uvJet-vec2(.21,.2)));
+    glint=mix(glint,.46*(1.-smoothstep(.06,.83,abs(uvJet.x))),strand);
     vec3 shade=mix(vec3(.46,.69,.79),vec3(2.32,2.52,2.63),glint);
     gl_FragColor=vec4(shade,opacity*coverage);
     #include <tonemapping_fragment>
@@ -129,8 +130,9 @@ export function spray(group,trace,lane,pace,low){
     return {s,delay:rand(),speed:.37+rand()*.81,r:.004+rand()*.008,reach:rand()}
   })
   const limit=bench.reduce((sum,p)=>sum+p.length,sparks.length)
-  const {drop,line,flush}=spriteBatch(group,limit+8*(low?15:41))
-  const ribbon=strands(trace,lane,low,line)
+  const counts=strandCounts(low)
+  const {drop,line,flush}=spriteBatch(group,limit+counts.limit)
+  const ribbon=strands(trace,lane,counts,line)
   return uniforms=>{
     const impacts=uniforms?.wakeDrops.value
     const time=trace.state.phase/trace.state.rate
@@ -167,8 +169,8 @@ export function spray(group,trace,lane,pace,low){
       const age=((time*3.43+delay)%1)*.2915
       const h=.004+age*(speed-.5*gravity*age)
       if(h<0)continue
-      const x=s*(.054+.111*reach+age*(.77+.43*reach))
-      const z=8.18-.646*reach-(pace-1.47)*age
+      const x=s*(.07+.227*reach+age*(.82+.49*reach))
+      const z=8.18-1.05*reach-(pace-1.47)*age
       drop(x,h-trace.state.heave,z,s*.96,speed-gravity*age,1.47,r,.49)
     }
     ribbon()
