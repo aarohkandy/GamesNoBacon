@@ -107,8 +107,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
     const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt((reduced ? 650000 : preset.budget) / (w * h)))
-    renderer.setPixelRatio(pixelRatio)
-    renderer.setSize(w, h, false)
+    renderer.setDrawingBufferSize(w,h,pixelRatio)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
     hands.updateProjectionMatrix()
@@ -267,7 +266,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     const effectsQuality=reduced?'low':currentQuality
     vapor?.(state.time,camera,effectsQuality)
     deck(state.time,camera,renderer,effectsQuality)
-    film.begin(effectsQuality)
+    film.begin(currentQuality,reduced)
     renderer.clear()
     renderer.render(scene, camera)
     film.finish()

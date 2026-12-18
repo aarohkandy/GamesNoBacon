@@ -152,3 +152,40 @@ test('close contacts use the world depth, including when aim or aspect changes',
   assert.deepEqual(uniforms.texel.value.toArray(),[1/1026,1/855])
   film.dispose()
 })
+
+test('camera load keeps the scene in linear space and reuses the output shader across recovery',()=>{
+  const r=recorder()
+  const f=createFilm(r,true,new T.PerspectiveCamera())
+  f.begin('high')
+  const frame=r.target
+  f.finish()
+  const grade=r.draws.at(-1).material
+  let disposed=0
+  grade.addEventListener('dispose',()=>disposed++)
+  for(const width of [940,990]){
+    r.size=[width,570]
+    const start=r.draws.length
+    f.begin('high',true)
+    assert.equal(r.target,frame)
+    assert.equal(r.target.samples,0)
+    assert.equal(r.target.width,width)
+    f.finish()
+    assert.equal(r.draws.length-start,1)
+    assert.equal(r.target,null)
+    const last=r.draws.at(-1)
+    assert.equal(last.material,grade)
+    assert.equal(last.material.uniforms.economy.value,true)
+    assert.equal(last.source,frame.texture)
+  }
+  const before=r.draws.length
+  // Restoring MSAA also handles displays smaller than the reduced budget.
+  f.begin('high',false)
+  assert.equal(r.target.samples,2)
+  f.finish()
+  assert.equal(r.draws.length-before,4)
+  assert.equal(r.draws.at(-1).material,grade)
+  assert.equal(grade.uniforms.economy.value,false)
+  assert.equal(disposed,0)
+  f.dispose()
+  assert.equal(disposed,1)
+})
