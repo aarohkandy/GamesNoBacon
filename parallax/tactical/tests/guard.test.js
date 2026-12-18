@@ -82,3 +82,33 @@ test('the team latch changes colour without repainting the backing or another pl
   assert.ok(changed > 0 && changed < color.count / 8)
   assert.deepEqual(other.array, initial.array)
 })
+
+test('sleeve pleats flatten under tension, keeping both hems closed and their original draw', t => {
+  const { pose, firing, support } = setup(t)
+  for (const { sleeve } of [support, firing]) {
+    const n = 33, g = sleeve.geometry
+    const measure = y => {
+      pose(y)
+      return Array.from({ length:g.attributes.position.count }, (_,i) => sleeve.getVertexPosition(i,new THREE.Vector3()))
+    }
+    const relaxed = measure(.91), high = measure(.17)
+    const radius = p => Math.hypot(p.x,p.z/.96)
+    const pleatHeight = shape => {
+      let total = 0
+      for (let i=0;i<n-1;i++) total += radius(shape[6*n+i])-radius(shape[8*n+i])
+      return total/(n-1)
+    }
+    assert.ok(pleatHeight(high)<pleatHeight(relaxed)*.68, 'fold remained rigid')
+    for(let i=0;i<n;i++) {
+      assert.ok(relaxed[i].distanceTo(high[i])<1e-7)
+      assert.ok(relaxed.at(-i-1).distanceTo(high.at(-i-1))<1e-7)
+      assert.ok(Math.abs(high[i].y)<1e-6)
+    }
+    for(const shape of [relaxed,high,measure(.58)]) {
+      for(let i=n;i<shape.length;i++)assert.ok(shape[i].y < shape[i-n].y)
+      for(let i=0;i<shape.length;i+=n)assert.ok(shape[i].distanceTo(shape[i+n-1])<1e-6)
+    }
+    assert.equal(g.morphAttributes.normal.length,1)
+    assert.equal(g.groups.length,0)
+  }
+})

@@ -214,7 +214,7 @@ export function createGauntlet(left) {
   const { cuff, coat } = bracer(left)
   const cloth = compressionSleeve()
   glove.cuff.add(cuff)
-  glove.sleeve.add(cloth)
+  glove.sleeve.add(cloth.group)
   glove.hand.add(seamGuards())
   const axis = new THREE.Vector3()
   const adjustment = new THREE.Vector3()
@@ -322,7 +322,7 @@ export function createGauntlet(left) {
     axis.set(sign * frame.position.x - anchorX, frame.position.y + .397 - elbowY * .116, .222 - depth)
     const length = axis.length()
     glove.cuff.quaternion.setFromUnitVectors(up, axis.normalize())
-    cloth.scale.y = 1000 * Math.max(.74, (length - .185) / .232)
+    cloth.stretch(length)
     instrument.update(s, frame, glove.cuff)
     const exposure = s.lightAt?.(frame.position) ?? s.exposure
     glove.lights.color.setScalar(.12 + .27 * exposure + s.flash * .52)

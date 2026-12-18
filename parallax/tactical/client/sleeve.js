@@ -166,24 +166,47 @@ export function compressionSleeve() {
   // Duplicate one column on the underside to hide the cylindrical UV seam.
   // The topstitch follows the actual folds at the outside of the elbow.
   const n = 33
-  const rings = sections.map(([d, r], j) => Array.from({ length: n }, (_, i) => {
+  const rings = tension => sections.map(([d, r], j) => Array.from({ length: n }, (_, i) => {
     const a = 2*Math.PI*i/(n-1)-rad
     const fold = 2.8*Math.sin(3*a+j*.9)+1.6*Math.cos(a*7-j*.52)
-    const wrinkle = fold + (i === 18 || i === 20 ? 1.8 : i === 19 ? -1 : 0)
-    return [mm*(r+wrinkle)*Math.cos(a), mm*(r+wrinkle)*Math.sin(a)*.96, mm*(d+8*Math.cos(a*2-.38*j)+3*Math.cos(a*5+j*.6))]
+    // The stitched hems remain fixed. Pulling taut eases the folds
+    // across the forearm, including their shadow and normal profiles.
+    const free = THREE.MathUtils.smoothstep(d,0,23)*(1-THREE.MathUtils.smoothstep(d,181,232))
+    const pull = tension*free
+    const seam = i === 18 || i === 20 ? 1.8 : i === 19 ? -1 : 0
+    const radius = THREE.MathUtils.lerp(r,64+.051*d,pull*.71) + seam + fold*(1-.52*pull)
+    const pleat = 7*Math.cos(a*2-.38*j)+2.4*Math.cos(a*5+j*.6)
+    return [mm*radius*Math.cos(a), mm*radius*Math.sin(a)*.96, mm*(d+free*pleat*(1-.55*pull))]
   }))
-  p.add(loft(rings,true),0x494f52,0,0,0,[rad,0,0],'soft')
+  const gathered = rings(0)
+  p.add(loft(gathered,true),0x494f52,0,0,0,[rad,0,0],'soft')
   const group = p.build('Compression weave')
   const mesh = group.children[0]
   if (!(mesh instanceof THREE.Mesh)) throw new Error('Missing sleeve mesh')
   const { color, uv } = mesh.geometry.attributes
+  const lit = color.clone()
+  const taut = loft(rings(1),true).rotateX(rad)
   for (let i=0; i<color.count; i++) {
     const row = Math.floor(i/n), col = i%n
-    const k = sections[row][2] * (col===19 ? .35 : col===18 || col===20 ? 1.23 : 1)
-    uv.setXY(i, col*4/(n-1), rings[row][col][2]*13.8)
+    const shade = sections[row][2]
+    const thread = col===19 ? .35 : col===18 || col===20 ? 1.23 : 1
+    const k = thread*shade, m = thread*(row ? .51+.44*shade : shade)
+    uv.setXY(i, col*4/(n-1), gathered[row][col][2]*13.8)
+    lit.setXYZ(i,color.getX(i)*m,color.getY(i)*m,color.getZ(i)*m)
     color.setXYZ(i,color.getX(i)*k,color.getY(i)*k,color.getZ(i)*k)
   }
+  const morph = mesh.geometry.morphAttributes
+  morph.position = [taut.attributes.position]
+  morph.normal = [taut.attributes.normal]
+  morph.color = [lit]
+  mesh.updateMorphTargets()
+  const pressure = mesh.morphTargetInfluences
   group.scale.setScalar(1000)
   group.position.y = -154
-  return group
+  function stretch(length) {
+    const scale = Math.max(.74,(length-.185)/.232)
+    group.scale.y = 1000*scale
+    pressure[0] = THREE.MathUtils.smoothstep(scale,.83,2.13)
+  }
+  return {group,stretch}
 }
