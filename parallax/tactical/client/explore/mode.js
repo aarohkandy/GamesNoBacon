@@ -27,7 +27,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar}) {
     }
     if(event.found) {
       ui.hit(false)
-      audio.play('hit')
+      audio.play('recording',{index:event.found.index,count:session.route.stops.filter(s=>s.found).length})
     }
     if(event.boarding||event.landing)audio.play('click')
     if(event.restart)ui.notify('Time trial started. Recover every recorder.')
@@ -38,7 +38,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar}) {
       if(!session.riding)radar(game,player)
       lastPaint=game.time
     }
-    audio.update({phase:active?'live':'menu',speed:Math.hypot(player.vx,player.vz),walk:player.walk||player.crouch,
+    audio.update({listener:player,phase:active?'live':'menu',speed:Math.hypot(player.vx,player.vz),walk:player.walk||player.crouch,
       grounded:player.grounded,alive:true,time:game.time,flypast,remaining:100},dt)
   }
   function close() {

@@ -372,7 +372,7 @@ function frame(now) {
   const paused = ui.blocked && !ui.buyOpen && state.mode === 'solo'
   audio.update({
     phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
-    alive: view.alive, grounded: view.grounded, device, flypast, time: state.time, remaining: state.remaining
+    listener:view, alive: view.alive, grounded: view.grounded, device, flypast, time: state.time, remaining: state.remaining
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)
 }
