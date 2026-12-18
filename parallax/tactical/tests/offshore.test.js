@@ -237,3 +237,22 @@ test('Lanterns, shop drums and window drops share a clock while the eastern shut
   tick(8)
   assert.ok(gate.visible)
 })
+
+test('The rescue trail stays off the competitive routes and returns Vale’s signal',()=>{
+  const {scene,tick}=assemble(buildCarrierArea,'cape')
+  const trail=scene.getObjectByName('Aphelion / second heartbeat')
+  assert.ok(!trail.parent.visible)
+  const pattern=t=>{
+    tick(t)
+    return [1,2,3].map(i=>trail.getObjectByName('Datalink lamp '+i).visible)
+  }
+  activateExplore('cape')
+  assert.deepEqual(pattern(.08),[true,false,false])
+  assert.ok(trail.parent.visible)
+  assert.deepEqual(pattern(.53),[false,true,false])
+  assert.deepEqual(pattern(1.4),[false,false,false])
+  assert.deepEqual(pattern(2.21),[false,false,true])
+  activateMap('cape')
+  tick(3)
+  assert.ok(!trail.parent.visible)
+})

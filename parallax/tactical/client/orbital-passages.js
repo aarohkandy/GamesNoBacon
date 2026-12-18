@@ -1,3 +1,4 @@
+import { rescueTrail,rescueSignal } from './orbital-rescue.js'
 import { rescueRamp } from './orbital-gangway.js'
 import { wardLighting } from './orbital-ward-light.js'
 import { launch,launchEdge,recovery,capeExplore } from '../shared/cape-explore.js'
@@ -150,12 +151,18 @@ export function buildCarrierArea(scene,quality='medium') {
   approach(stairs)
   rescueRamp(stairs)
   const landing=stairs.finish(scene)
+  const fragments=dockyard(quality,stock)
+  rescueTrail(fragments)
+  const trail=fragments.finish(landing)
+  trail.name='Aphelion / second heartbeat'
+  const signal=rescueSignal(trail,fragments)
   landing.name='Aphelion / Tern service stairs'
   landing.userData.skipDeckReflection=true
   landing.visible=boxes===capeExplore.boxes
   return function update(time,camera){
     architecture(time,camera)
     landing.visible=boxes===capeExplore.boxes
+    if(landing.visible)signal(time)
     lighting.update(time,scan(time))
     cycle(time,camera)
   }

@@ -1,3 +1,4 @@
+import { rescueStencils } from './orbital-rescue.js'
 import * as THREE from 'three'
 import { weatherPlates } from './orbital-wear.js'
 
@@ -341,6 +342,7 @@ function graphics(low){
     label('O₂  98%',24,83,44,paper,209,'left')
     for(let j=0;j<18;j++)box(268+j*12,15,8,93,j<12?'#70b0a6':j<15?gold:'#e96e49')
   },true)
+  rescueStencils(tile,ctx,box,label)
   if(index>64)throw Error('Flight deck label atlas overflow')
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
