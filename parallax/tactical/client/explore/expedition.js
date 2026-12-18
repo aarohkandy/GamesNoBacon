@@ -1,3 +1,5 @@
+import { GEAR } from '../../shared/gear.js'
+import { RULES } from '../../shared/rules.js'
 import { wayfinder } from './navigation.js'
 import { routeFor } from './routes.js'
 import { visible, eyeHeight, movePlayer } from '../../shared/physics.js'
@@ -37,7 +39,7 @@ export function createExpedition(storage,together=false) {
   const {game:base,player} = createRangeSession(origin)
   const game = {...base,signals:route.stops,trail:null,destination:null,follow:false,riding:false,focusDistance:14}
   Object.assign(game,{mode:'explore',map:id,phase:'explore',round:-1})
-  Object.assign(player,{id:-113,ammo:25,gun:'vector',name:'Scout',health:100,armor:100,walk:false,bot:false})
+  Object.assign(player,{id:-113,ammo:GEAR.vector.mag,gun:'vector',name:'Scout',health:RULES.maxHealth,armor:100,walk:false,bot:false})
   const saved = together ? {} : savedRoute(storage,id)
   const stops = route.stops
   const directions=wayfinder()

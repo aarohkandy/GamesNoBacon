@@ -1,5 +1,6 @@
 import { rangeLesson, pinchCue } from './range-lesson.js'
 import { practiceCoach } from './first-shot.js'
+import { GEAR } from '../shared/gear.js'
 import { spawns } from '../shared/arena.js'
 import { eyeHeight, movePlayer } from '../shared/physics.js'
 
@@ -26,7 +27,7 @@ export function aimAt(player,targets){
 export function createRangeSession(origin){
   const player={
     id:-77,x:origin.x,y:0,z:origin.z,yaw:0,pitch:0,vx:0,vy:0,vz:0,grounded:true,
-    alive:true,gun:'pulse',ammo:14,team:'a',reload:0,interact:0,lastShot:-100,aim:false,crouch:false,
+    alive:true,gun:'pulse',ammo:GEAR.pulse.mag,team:'a',reload:0,interact:0,lastShot:-100,aim:false,crouch:false,
   }
   const game={time:0,round:0,phase:'practice',players:[player]}
   let trigger=false,hold=0,neutral=0,hits=0,moved=false

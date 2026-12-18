@@ -5,6 +5,7 @@ import { bearingToObjective } from './wrist-navigation.js'
 import { mapId, spawns, sites } from '../shared/arena.js'
 import { createRangeSession } from './practice.js'
 import { eyeHeight } from '../shared/physics.js'
+import { RULES } from '../shared/rules.js'
 import { GEAR } from '../shared/gear.js'
 import { createShelter } from './shelter.js'
 import { bayLighting, bayPreview } from './bay-light.js'
@@ -304,7 +305,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   function prepareMatch() {
     const { player } = createRangeSession(spawns.a[0])
     // At five metres the tagger clears the reflected eye's upper clip edge.
-    const teammate = { ...player, id: 1, name: '', hp: 100, z: player.z - 5 }
+    const teammate = { ...player, id: 1, name: '', hp: RULES.maxHealth, z: player.z - 5 }
     const preview = { time: 0, round: 0, phase: 'buy', remaining: 9, players: [teammate] }
     const avatar = avatars[0] ??= createAvatar(teammate.team, teammate.id)
     avatar.update(teammate, 0)

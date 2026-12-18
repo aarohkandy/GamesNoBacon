@@ -132,7 +132,7 @@ function playerState(p, hidden = false) {
     crouch: p.crouch, walk: p.walk, aim: p.aim, grounded: p.grounded,
     ...(p.wave > 0 ? { wave:p.wave } : {}),
     interact: p.interact, action: p.action, lastShot: p.lastShot, lastSeq: p.lastSeq,
-    killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, jumpHeld: p.jumpHeld
+    hitsTaken: p.hitsTaken, killGun: p.killGun, killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, jumpHeld: p.jumpHeld
   }
 }
 

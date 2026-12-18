@@ -5,6 +5,7 @@ import { movePlayer, eyeHeight, traceShot, visible } from './physics.js'
 import {
   POWER_HOLD, powerSites, freshPower, tickPower, canActivatePower, activatePower, jumpBoost, inPowerField
 } from './power.js'
+import { takeHit, recoverHealth } from './health.js'
 import { RULES } from './rules.js'
 
 export { RULES }
@@ -55,8 +56,9 @@ function resetPlayer(p, fresh) {
   if (p.primary) inventory[gun] = supply(gun)
   Object.assign(p, spawns[p.team][p.index], {
     y: 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, jumpHeld: false, walk: false,
-    crouch: false, aim: false, hp: 100, alive: true, gun, inventory,
+    crouch: false, aim: false, hp: RULES.maxHealth, alive: true, gun, inventory,
     ...inventory[gun], cooldown: 0, reload: 0, interact: 0, action: '',
+    hitsTaken: 0, woundedAt: -100, healing: 0, killGun: '',
     lastShot: -100, lastHurt: -100, bloom: 0, trigger: false, attackers: {},
     wave: 0, waveReady: 0, waveHeld: false, replyAt: 0, eliminatedAt: -100, killBy: '', lastSeq: 0
   })
@@ -205,17 +207,14 @@ function finish(g, winner, reason) {
 }
 
 function tag(g, p, target, head) {
-  const damage = Math.round(GEAR[p.gun].damage * (head ? 2.1 : 1))
-  const shield = Math.min(target.armor, Math.ceil(damage * 0.28))
-  target.armor -= shield
-  target.hp = Math.max(0, target.hp - damage + shield)
-  target.lastHurt = g.time
+  takeHit(target, GEAR[p.gun].damage, head, g.time)
   target.attackers[p.assistId ?? p.id] = g.time
   if (target.hp > 0) return false
   target.alive = false
   target.deaths++
   target.eliminatedAt = g.time
   target.killBy = p.name
+  target.killGun = p.gun
   target.interact = 0
   target.action = ''
   target.vx = target.vz = 0
@@ -380,6 +379,10 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
   }
   if (g.device) g.device.remaining = Math.max(0, g.remaining)
   tickPower(g.power, dt)
+  // Apply recovery before any shots so the order of the players cannot affect it.
+  if (g.phase === 'live') {
+    for (const p of g.players) if (p.alive && !p.bot) recoverHealth(p, g.time, dt)
+  }
   // Rotate the first update so neither team consistently wins same-tick contacts.
   for (let i = 0; i < g.players.length; ++i) {
     const p = g.players[(i + g.ticks) % g.players.length]
