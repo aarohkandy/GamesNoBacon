@@ -87,8 +87,12 @@ export function buildAtmospherics(scene,quality,mapId) {
     torch([-20,.59,-18.05],[-.14,.05,1.21],.29,.52),
     torch([9,7.9,19.25],[.12,1.34,.18],.6,.19)
   ]
-  const [shafts,pools]=lightVolumes(fixtureLights(city),jets.filter(j=>j.origin[1]<2),uniforms)
-  const {haze:ground,fumes,flames}=droplets(uniforms,mist,steam,jets)
+  const lamps=fixtureLights(city)
+  // The four forward fixtures shine through an open, well-ventilated
+  // pressure gate. Reduce scatter while keeping the baked deck light.
+  const suspended=city?lamps:lamps.map(([a,b,w,c,k],i)=>[a,b,w,c,i<4?k*.69:k])
+  const [shafts,pools]=lightVolumes(suspended,jets.filter(j=>j.origin[1]<2),uniforms)
+  const {haze:ground,fumes,flames}=droplets(uniforms,mist,steam,jets,!city)
   const sparks=flecks(uniforms,jets,random)
   group.add(pools,shafts,ground,fumes,flames,sparks)
   scene.add(group)

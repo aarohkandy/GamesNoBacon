@@ -1,3 +1,4 @@
+import { fitTransfer } from './aphelion/transfer.js'
 import { coatWalls } from './aphelion/coating.js'
 import { deckPlan,junctionBoard,intake } from './aphelion/command.js'
 import { serviceBay } from './aphelion/service.js'
@@ -140,7 +141,11 @@ function building(dock,b,id){
 }
 
 function moduleBridge(dock,b,id) {
-  if (b.z===19.5) return transferBridge(dock,b)
+  if (b.z===19.5) {
+    transferBridge(dock,b)
+    fitTransfer(dock)
+    return
+  }
   const f=dock.frame(b.x,b.z)
   f.box(0,b.y+b.h*.5,0,b.w,b.h,b.d,graphite,'hull',true)
   faces(dock,b,(face,w,index)=>{

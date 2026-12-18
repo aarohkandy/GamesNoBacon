@@ -3,3 +3,11 @@ https://polyhaven.com/a/blue_metal_plate
 CC0 1.0 Universal. https://creativecommons.org/publicdomain/zero/1.0/
 The unmodified 1K JPG color, OpenGL normal and packed ARM scans are used
 on Aphelion's painted steel. Geometry and shader work are original.
+
+Earth Clouds, 2K, by Solar System Scope
+https://www.solarsystemscope.com/textures/
+https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The unmodified NASA-derived cloud texture is projected onto Lumen.
+Original shader work changes the projection, colors and lighting in game.

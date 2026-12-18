@@ -74,6 +74,23 @@ export function coatWalls(stock,low) {
           normal=normalize(normal+mat3(viewMatrix)*steelTilt);
         `)
         .replace('#include <opaque_fragment>',`
+          // The cut-off housings leave a cold wash on the underside of
+          // the gantry and a warm reflected edge on the locking jaws.
+          vec3 q=vec3(abs(shellP.x),shellP.y,shellP.z-19.5);
+          if(q.x<4.48 && abs(q.z)<3.72 && q.y<4.76){
+            float lampRow=clamp(floor(.5+q.z/.93),-2.,2.)*.93;
+            vec3 toStrip=vec3(clamp(q.x,.0,2.27),3.53,lampRow)-q;
+            float d2=dot(toStrip,toStrip);
+            float bay=.056/(.093+d2)*(.59+.41*abs(shellN.y));
+            vec3 toFlood=vec3(3.15,3.86,2.35)-q;
+            toFlood.x*=sign(shellP.x);
+            float facing=.14+.86*max(0.,dot(shellN,toFlood)*inversesqrt(.01+dot(toFlood,toFlood)));
+            float lip=.27*facing/(.17+dot(toFlood,toFlood));
+            vec3 spill=vec3(.235,.665,1.)*bay+vec3(1.,.448,.097)*lip;
+            float edge=1.-smoothstep(3.14,3.72,abs(q.z));
+            edge*=1.-smoothstep(4.02,4.48,q.x);
+            outgoingLight+=spill*(.082+1.74*diffuseColor.rgb)*edge;
+          }
           vec3 probeD=shellP-vec3(headXY,23.753);
           float radius2=dot(probeD,probeD);
           if(radius2<1.44) {

@@ -24,8 +24,12 @@ export const aurora=/* glsl */`
     float flux = .55+.45*cos(a*7.-phase*.77);
     float stream = .28+.69*smoothstep(.32,.65,texture2D(uWeather,vec2(a*.312+.51,phase*.013+.352)).r);
     float grains = texture2D(uWeather,vec2(1.551*a+.02*phase,phase*.016+.711)).g;
-    float thread = .84+.16*sin(a*614.+grains*11.73+phase*2.3);
-    float band = delta+.011*(grains-.5);
+    // The thin curtains fold back on themselves. Irregular spacing and
+    // screen-space attenuation keep the rays from forming a picket fence.
+    float fold = a+.00096*sin(74.*a+.77*phase)+.0041*(grains-.5);
+    float fingers = texture2D(uWeather,vec2(8.2*fold-.041*phase,.081+delta*.028)).a;
+    float thread = .94+.51*(fingers-.5);
+    float band = delta+.024*(grains-.5)+.004*sin(46.*fold+.81*phase);
     float shimmer = (.34+.69*grains+.31*flux)*thread*stream;
     float green = exp2(-abs(band+.023*slope)*133.)+.43*exp2(-abs(band+.041*slope)*81.);
     float red = exp2(-abs(band+.074*slope)*58.);

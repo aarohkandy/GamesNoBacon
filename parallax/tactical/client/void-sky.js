@@ -59,6 +59,8 @@ const vertex = /* glsl */`
 
 const fragment = /* glsl */`
   uniform sampler2D uWeather;
+  uniform sampler2D uClouds;
+  uniform float uCloudReady;
   uniform float uTime;
   varying vec3 skyRay;
   const float pi = 3.141592653589793;
@@ -103,6 +105,20 @@ const fragment = /* glsl */`
     vec3 curl = texture2D(uWeather,warped*1.7).rgb;
     vec3 wisps = texture2D(uWeather,warped*4. + .12*curl.bg).rgb;
     return base.r*.27 + curl.g*.41 + wisps.g*.23 + wisps.b*.13;
+  }
+
+  // Sample the satellite field around a tilted axis. Equirectangular
+  // longitude is half the latitude scale. A second offset sample casts
+  // cloud shadows onto the day side and gives the storm banks relief.
+  vec2 fronts(vec3 n,vec3 variation,float dusk) {
+    vec3 axis=vec3(.912*n.x+.410*n.y,.912*n.y-.410*n.x,n.z);
+    vec2 chart=vec2(atan(axis.x,axis.z)*.5,asin(clamp(axis.y,-1.,1.)))/pi;
+    chart+=vec2(.805+.000063*uTime,.5);
+    chart+=(variation.bg-.47)*vec2(.0011,.0019);
+    vec2 sunward=vec2(.0016,-.0021)*(.43+dusk);
+    float mass=texture2D(uClouds,chart).r;
+    float lee=texture2D(uClouds,chart+sunward).r;
+    return vec2(mass,lee);
   }
 
   ${aurora}
@@ -150,22 +166,31 @@ const fragment = /* glsl */`
     // shadows in a shared texture so they survive camera movement.
     vec2 wind = vec2(.076*sin(61.*cloudUV.y),.021*cos(63.*cloudUV.x));
     vec3 cumulus = texture2D(uWeather,(cloudUV+wind*.08)*19.+relief.bg*.21).rgb;
-    float vapor = storm(cloudUV)+.042*(cumulus.g-.48);
-
-    float cirrus = texture2D(uWeather, cloudUV*7.+.19*relief.gb).g;
-    float clouds = smoothstep(.453,.58,vapor+.12*(cirrus-.5));
-    float shadow = 0.;
-    #ifndef ECONOMY
-      shadow = smoothstep(.443,.57,storm(cloudUV-dir*3.));
-    #endif
-    ground *= 1.-.67*shadow;
-    float billow = smoothstep(.48,.67,vapor) + .38*(clouds-shadow);
-    vec3 stormLight = mix(vec3(.073,.16,.26),vec3(.88,.93,1.),clamp(billow+.27,.0,1.));
-    stormLight *= .65+.47*cirrus+.24*cumulus.g;
-    stormLight *= diffuse + .02;
-    stormLight += vec3(.009,.024,.063)*(1.-day);
-    float phaseShade = 1.-smoothstep(-.93,-.28,nl);
-    stormLight *= 1.-.32*phaseShade;
+    float clouds,shadow,billow;
+    float shadowAngle=1.-smoothstep(.0,.58,nl);
+    if(uCloudReady>.5){
+      vec2 pressure=fronts(n,cumulus,shadowAngle);
+      float cover=pressure.x*(.87+.29*cumulus.g);
+      clouds=smoothstep(.031,.671,cover);
+      shadow=smoothstep(.055,.83,pressure.y);
+      billow=.39*cover+.48*(clouds-shadow)+.11*cumulus.g;
+    }else{
+      float vapor=storm(cloudUV)+.042*(cumulus.g-.48);
+      clouds=smoothstep(.453,.58,vapor);
+      #ifdef ECONOMY
+        shadow=0.;
+      #else
+        shadow=smoothstep(.445,.58,storm(cloudUV-dir*3.));
+      #endif
+      billow=smoothstep(.48,.67,vapor)+.38*(clouds-shadow);
+    }
+    ground*=1.-.73*shadow;
+    vec3 stormLight=mix(vec3(.078,.12,.21),vec3(.93,.963,.995),clamp(billow+.37,0.,1.));
+    stormLight*=mix(.99,1.42,clouds)*diffuse;
+    stormLight+=vec3(.009,.016,.038)*(1.-day);
+    stormLight+=vec3(.185,.103,.043)*exp(-abs(nl-.026)*19.)*clouds;
+    float phaseShade=1.-smoothstep(-.93,-.28,nl);
+    stormLight*=1.-.48*phaseShade;
     float shelf = smoothstep(.495,.57,relief.g) * smoothstep(.43,.61,land);
     vec2 street = uv*11. + relief.rg*.023;
     vec4 metropolis = texture2D(uWeather,street);
@@ -200,9 +225,22 @@ const fragment = /* glsl */`
 
 export function createFirmament(quality) {
   const low = quality === 'low'
+  const ready={value:0}
+  // The procedural weather remains available offline and during asset
+  // loading. The compact graphics tier skips the extra texture entirely.
+  const clouds=low||typeof Image==='undefined'?null:new THREE.TextureLoader()
+    .load('/ship/2k_earth_clouds.jpg',()=>{ready.value=1})
+  if(clouds){
+    clouds.wrapS=THREE.RepeatWrapping
+    clouds.anisotropy=4
+    clouds.name='Aphelion / satellite weather'
+  }
   const material = new THREE.ShaderMaterial({
     defines: low ? { ECONOMY: 1 } : {},
-    uniforms: { uWeather: { value: bakeWeather(low ? 256 : 512) }, uTime: { value: 0 } },
+    uniforms: {
+      uWeather: { value: bakeWeather(low ? 256 : 512) }, uTime: { value: 0 },
+      uClouds: {value:clouds}, uCloudReady:ready
+    },
     vertexShader: vertex,
     fragmentShader: fragment,
     depthWrite: false,
