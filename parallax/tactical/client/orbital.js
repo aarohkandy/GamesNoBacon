@@ -1,3 +1,6 @@
+import { boxes as activeBoxes } from '../shared/arena.js'
+import { north,south,capeExplore } from '../shared/cape-explore.js'
+import { shipMaterials } from './orbital-materials.js'
 import { boxes, sites } from '../shared/cape.js'
 import { deckPull, fitBay, shutter, skyline } from './orbital-workshop.js'
 import { navigationBeacons } from './orbital-landmarks.js'
@@ -242,11 +245,20 @@ function cover(dock,b,id) {
   })
 }
 
-export function buildOrbital(scene,quality='medium') {
-  const dock=dockyard(quality)
+export function buildOrbital(scene,quality='medium',materials=shipMaterials(quality==='low')) {
+  const dock=dockyard(quality,materials)
+  const gates=dockyard(quality,materials)
   for(const [index,box] of boxes.entries()){
     dock.locate(box.x,box.z)
-    if(box.kind==='house')building(dock,box,index)
+    if(box===north.rail||box===south.rail){
+      const opening=box===north.rail?north:south
+      for(const section of opening.sections) {
+        dock.locate(section.x,section.z)
+        cover(dock,section,index)
+      }
+      for(const span of opening.gates)cover(gates,span,index)
+    }
+    else if(box.kind==='house')building(dock,box,index)
     else if(box.kind==='arch')moduleBridge(dock,box,index)
     else cover(dock,box,index)
   }
@@ -264,5 +276,11 @@ export function buildOrbital(scene,quality='medium') {
   const group=dock.finish(scene)
   group.traverse(child=>{if(child.name.startsWith('Carrier / trim'))child.userData.skipDeckReflection=true})
   const markers=activeMarkers(group)
-  return function update(time,_camera) {markers(time);machines(time)}
+  const portals=gates.finish(scene)
+  portals.name='Carrier / pressure gates'
+  portals.visible=activeBoxes!==capeExplore.boxes
+  return function update(time,_camera) {
+    portals.visible=activeBoxes!==capeExplore.boxes
+    markers(time);machines(time)
+  }
 }

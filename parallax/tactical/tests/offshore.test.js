@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { buildMetro } from '../client/metro.js'
+import { buildCarrierArea } from '../client/orbital-passages.js'
 import { movePlayer } from '../shared/physics.js'
 import { activateMap, activateExplore } from '../shared/arena.js'
 
@@ -84,4 +85,34 @@ test('The carousel turns within its pavilion and removable road blocks match ses
   activateMap('ridge')
   tick(6)
   assert.ok(gates.visible)
+})
+
+test('The aft steps swap with combat seals and the scanner illuminates its physical track',()=>{
+  const {scene,tick}=assemble(buildCarrierArea,'cape')
+  const seals=scene.getObjectByName('Carrier / pressure gates')
+  const steps=scene.getObjectByName('Aphelion / Tern service stairs')
+  const scanner=scene.getObjectByName('Aphelion / paired scan')
+  const fore=scene.getObjectByName('Aphelion / forward service decks')
+  assert.ok(seals.visible&&!steps.visible)
+  const start=scanner.position.z
+  activateExplore('cape')
+  tick(7)
+  assert.ok(!seals.visible&&steps.visible)
+  assert.notEqual(scanner.position.z,start)
+  const shader={...T.ShaderLib.standard,uniforms:{}}
+  fore.children.find(m=>m.name.includes('hull')).material.onBeforeCompile(shader)
+  assert.equal(shader.uniforms.scannerPlane.value,scanner.position.z)
+  assert.match(shader.fragmentShader,/stripLength/)
+  const limit=new T.Box3(new T.Vector3(-14,-6,-114),new T.Vector3(14,6,-35))
+  assert.ok(limit.containsBox(new T.Box3().setFromObject(fore)))
+  let triangles=0
+  scene.traverse(m=>{
+    if(!m.isMesh)return
+    for(const attr of Object.values(m.geometry.attributes))assert.ok(attr.array.every(Number.isFinite),m.name)
+    triangles+=m.geometry.index.count/3
+  })
+  assert.ok(triangles<380000,triangles+' architectural triangles')
+  activateMap('cape')
+  tick(8)
+  assert.ok(seals.visible&&!steps.visible)
 })

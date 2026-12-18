@@ -303,6 +303,45 @@ function graphics(low){
     label(['PRESSURE TEST','VENT  /  3B','OPEN CIRCUIT','LIFE SUPPORT'][j],20,64,46,paper,375,'left')
     for(let k=0;k<4;k++)box(424+k*21,26,8,73,k===3?gold:paper)
   })
+  const stations=[
+    ['quarantine','QUARANTINE','SUIT SCAN   /   MEDICAL    •    01','#18444a'],
+    ['lifeboat','ESCAPE POD','MANUAL RELEASE    •    02','#843511'],
+    ['emergency','EMERGENCY LOCK','PULL   /   TURN    •    03','#912414'],
+    ['telescope','OBSERVATORY','FORWARD   /   OPTICAL    •    04','#1e3641'],
+    ['launch','LAUNCH RAILS','ACCESS   /   SERVICE ONLY','#17364a'],
+    ['berth','TERN   /   09','RECOVERY   /   CLEAR RAMP','#3f4346'],
+    ['hold','CLEAR OF DOORS','PRESSURE DIFFERENTIAL','#784416'],
+    ['scan','SCAN   /   02','TWO BIOSIGNATURES','#1b4b51'],
+    ['medic','OXYGEN','BREATHING AIR   /   PULL','#2c5459']
+  ]
+  for(const [id,name,sub,color] of stations)tile(id,()=>{
+    box(0,0,512,128,color);box(6,7,7,114,paper)
+    for(let j=0;j<5;j++)box(430+j*13,101,4,13,paper)
+    label(name,252,53,63,paper,450)
+    label(sub,33,102,22,paper,361,'left')
+  })
+  for(const i of [0,1])tile('pulse'+i,()=>{
+    box(0,0,512,128,'#08191b')
+    const color=i?aqua:'#67dda0'
+    label(i?'B  /  02':'A  /  01',18,29,21,color,110,'left')
+    label(i?'118':'74',18,83,69,paper,112,'left')
+    box(141,11,2,104,'#254244')
+    for(let j=0;j<19;j++)box(161+j*18,17,1,91,'#172e2e')
+    for(let j=0;j<6;j++)box(161,17+j*18,326,1,'#172e2e')
+    for(let j=0;j<328;j++) {
+      const a=(j/328*(i?4:3))%1
+      const pulse=(c,w)=>Math.exp(-((a-c)**2)/(w*w))
+      const v=-8*pulse(.15,.05)+6*pulse(.32,.02)-45*pulse(.37,.024)+14*pulse(.414,.022)-14*pulse(.65,.085)
+      box(161+j,68+v+rng()*2,2.3,3.6,color)
+    }
+  },true)
+  tile('thermal',()=>{
+    box(0,0,512,128,'#08242a')
+    label('THERMAL',24,34,28,aqua,198,'left')
+    label('O₂  98%',24,83,44,paper,209,'left')
+    for(let j=0;j<18;j++)box(268+j*12,15,8,93,j<12?'#70b0a6':j<15?gold:'#e96e49')
+  },true)
+  if(index>64)throw Error('Flight deck label atlas overflow')
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
   map.anisotropy=8
