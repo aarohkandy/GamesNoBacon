@@ -1,3 +1,5 @@
+import { ridgeExplore } from './ridge-explore.js'
+import { capeExplore } from './cape-explore.js'
 import { quadExplore } from './quad-explore.js'
 import { bayExplore } from './bay-explore.js'
 import * as quad from './quad.js'
@@ -62,10 +64,8 @@ if (typeof window !== 'undefined') {
 // restores the original geometry and keeps the same routes on every client.
 export function activateExplore(id) {
   activateMap(id)
-  const area = id === 'bay' ? bayExplore : id === 'quad' ? quadExplore : null
-  if (area) {
-    boxes = area.boxes
-    bounds = area.bounds
-    callouts = area.callouts
-  }
+  const area = {cape:capeExplore, ridge:ridgeExplore, bay:bayExplore, quad:quadExplore}[id]
+  boxes = area.boxes
+  bounds = area.bounds
+  callouts = area.callouts
 }

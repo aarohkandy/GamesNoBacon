@@ -11,7 +11,14 @@ const aphelion = {
     ['North airlock',1,-32.8,0,'A dock worker signed the departure form twice.'],
     ['Datalink',27,-27.3,0,'Two taps. One tap back. Someone small is answering Vale.'],
     ['Array',22.6,-10.1,0,'A child counted the stars until the ship went dark.'],
-    ['Transfer deck',1.6,5.3,0,'The searchlight keeps passing over a red rescue blanket.']
+    ['Transfer deck',1.6,5.3,0,'The searchlight keeps passing over a red rescue blanket.'],
+    ['Tern shuttle',1,40.2,1.1,'The pilot left the aft ramp down for someone.'],
+    ['Service apron',-6.6,55.1,1.1,'A small glove is caught under the ramp.'],
+    ['Launch rails',-7.4,-53.2,0,'Headlights in the launch tunnel. A tug came through without clearance.'],
+    ['Quarantine',.1,-65.1,0,'A medical scanner counted four lungs in a single suit.'],
+    ['Escape pod',3.1,-81,0,'One seat, two safety harnesses. The seal is intact.'],
+    ['Emergency lock',0,-90.4,0,'Two short bursts of static. The second is a laugh.'],
+    ['Forward observatory',0,-110.4,0,'A voice asks if you can see their little ship from here.']
   ],
   finish:'The cradle opens on the rescue deck. Both passengers are breathing.'
 }
@@ -26,7 +33,14 @@ const seattle = {
     ['North Quay',3,-27.5,0,'The lost property desk is calling a number on the ticket.'],
     ['Concourse',22,-10,0,'A night cleaner left a voicemail. She needs another ten minutes.'],
     ['Club balcony',27.3,-4,2.73,'A violin case is strapped into the front seat.'],
-    ['Night Market',20,26,0,'The last busker missed her stop three winters ago.']
+    ['Night Market',20,26,0,'The last busker missed her stop three winters ago.'],
+    ['Fish landing',-45.5,21.5,0,'An empty fish crate is still marked with the busker’s tip jar.'],
+    ['Ticket office',-59,17.8,0,'An attendant gives a girl two tickets for the price of one.'],
+    ['Wheel lookout',-82.4,31.8,0,'In cabin 17, someone raises an invisible bow.'],
+    ['Carousel',-75.1,13.8,0,'The organ plays the first four bars of the lost violin tune.'],
+    ['Bainbridge gate',-84.6,8.3,0,'An old ferry worker hums the rest.'],
+    ['North watch',-79.3,-15.1,5.1,'Train lights across the water draw a line back to the Market.'],
+    ['Boat landing',-47.4,9,0,'The last ticket is stamped with the cleaner’s name.']
   ],
   finish:'The cleaner plays a single note. The train finally opens its doors.'
 }
