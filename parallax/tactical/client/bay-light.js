@@ -7,11 +7,11 @@ export function bayLighting(scene, key, hemi, rim) {
   scene.fog.density = .00342
   scene.background.setHex(0x95afc9)
   scene.environmentIntensity = .66
-  key.position.set(...sunset)
+  key.position.set(...sunset).multiplyScalar(1.52)
   key.color.setHex(0xffd198)
   key.intensity = 4.8
   const camera = key.shadow.camera
-  Object.assign(camera, { left:-76, right:76, top:52, bottom:-49, near:1, far:240 })
+  Object.assign(camera, { left:-135, right:78, top:53, bottom:-49, near:2, far:350 })
   camera.updateProjectionMatrix()
   key.shadow.radius = 1.25
   hemi.color.setHex(0xc7ddff)

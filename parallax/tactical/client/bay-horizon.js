@@ -1,3 +1,4 @@
+import { gates } from '../shared/bay-explore.js'
 import { terraces } from './bay-terraces.js'
 import { headlands } from './bay-headlands.js'
 import * as T from 'three'
@@ -40,20 +41,11 @@ function financial(f,rand,low) {
   }
 }
 
-function shoreline(f,low) {
+function shoreline(f) {
   f.box(0,-.72,0,104.1,1.43,104.1,0x615c4d,'stone')
   for(let i=-51;i<52;i+=2.8){
-    f.pipe(i,-.53,-52.19,.17,2.76,0x3d3225,'stone',7)
+    if(!gates.some(([l,r])=>i>l-.12&&i<r+.12))f.pipe(i,-.53,-52.19,.17,2.76,0x3d3225,'stone',7)
     f.pipe(-52.2,-.56,i,.19,2.81,0x3c3326,'stone',7)
-  }
-  for(let i=0;i<5;i++){
-    const x=-42+i*21
-    f.box(x,-.61,-66,2.6,.43,28,0x78604b,'stone')
-    for(let j=0;j<9;j++)for(const s of [-1,1]){
-      const z=-53-j*3.25
-      f.pipe(x+s*1.18,-.83,z,.126,1.83,0x4c3a2a,'stone',6)
-      if(!low)f.pipe(x+s*1.18,.11,z,.13,.22,0xb4aa9c,'stone',6)
-    }
   }
 }
 
@@ -65,7 +57,7 @@ export function baySky(scene,quality) {
   headlands(scene,low)
   financial(world,rand,low)
   const terrace=terraces(world,low)
-  shoreline(world,low)
+  shoreline(world)
   const material=(roughness,metalness=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness,metalness})
   const group=kit.finish('San Francisco / Marin',{
     steel:material(.5,.29),light:new T.MeshBasicMaterial({ vertexColors:true }),
