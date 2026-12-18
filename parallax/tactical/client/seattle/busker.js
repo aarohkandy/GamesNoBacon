@@ -69,6 +69,9 @@ export function busker(kit,loc) {
 export function strappedCase(kit) {
   const f=kit.frame(27.37,-5.936)
   const y=3.603
+  f.box(0,4.787,.625,1.27,.101,.269,leather)
+  f.box(0,4.732,.625,1.147,.032,.188,brass,'led')
+  f.face(0,4.729,.759,2.42,.878,brass,'haze',[0,0,1,0,1,1,0,1])
   f.box(0,y-.026,0,1.67,.074,.407,0x23212b)
   shell(f,y,f.p,.17,0x694331,leather)
   clutch(f,y)

@@ -5,29 +5,30 @@ const { clamp, lerp } = THREE.MathUtils
 // Samples are centred in a voxel and stored in horizontal x,z slices. Keep
 // the CPU path (wrist instruments, foot shadows) aligned to the texture
 // sampler, including its half-texel offset and clamped boundary cells.
-export function lightField({ data, size, layers, height, span }) {
-  const texture = new THREE.Data3DTexture(data, size, size, layers)
+export function lightField({ data, size, layers, height, span, width=size, left=0 }) {
+  const texture = new THREE.Data3DTexture(data, width, size, layers)
   texture.name = 'Sky and practical irradiance'
   texture.minFilter = texture.magFilter = THREE.LinearFilter
   texture.needsUpdate = true
-  const scale = new THREE.Vector3(1 / span, 1 / span, 1 / height)
-  const step = size * size * 4
+  const scale = new THREE.Vector3(size / (width * span), 1 / span, 1 / height)
+  const offset = (size * .5 + left) / width
+  const step = width * size * 4
 
   function sample(point, channel = 0) {
-    const u = clamp((point.x / span + .5) * size - .5, 0, size - 1)
+    const u = clamp((point.x / span + .5) * size + left - .5, 0, width - 1)
     const v = clamp((point.z / span + .5) * size - .5, 0, size - 1)
     const w = clamp(point.y / height * layers - .5, 0, layers - 1)
-    const i = Math.min(size - 2, Math.floor(u))
+    const i = Math.min(width - 2, Math.floor(u))
     const j = Math.min(size - 2, Math.floor(v))
     const k = Math.min(layers - 2, Math.floor(w))
-    const at = (i + j * size) * 4 + k * step + channel
+    const at = (i + j * width) * 4 + k * step + channel
     const plane = a => lerp(
       lerp(data[a], data[a + 4], u - i),
-      lerp(data[a + size * 4], data[a + size * 4 + 4], u - i), v - j)
+      lerp(data[a + width * 4], data[a + width * 4 + 4], u - i), v - j)
     const value = lerp(plane(at), plane(at + step), w - k) / 255
     return lerp(value, channel === 0 ? 1 : 0, THREE.MathUtils.smoothstep(point.y / height, .94, 1.06))
   }
-  return { texture, scale, sample }
+  return { texture, scale, offset, sample }
 }
 
 // World meshes and the separate hand lens are rendered in different spaces.
@@ -37,8 +38,9 @@ const position = 'varying vec3 shelterPosition;\n'
 const header = position + /* glsl */ `
   uniform highp sampler3D shelterMap;
   uniform vec3 shelterScale;
+  uniform float shelterOffset;
   vec4 readLightField(vec3 p) {
-    vec3 coord = p.xzy * shelterScale + vec3(.5, .5, 0.);
+    vec3 coord = p.xzy * shelterScale + vec3(shelterOffset, .5, 0.);
     vec4 value = texture(shelterMap, coord);
     return mix(value, vec4(1.,0.,0.,0.), smoothstep(.94,1.06,coord.z));
   }
@@ -82,6 +84,7 @@ export function lightMaterials(field) {
       previous.call(material, program, renderer)
       program.uniforms.shelterMap = { value: field.texture }
       program.uniforms.shelterScale = { value: field.scale }
+      program.uniforms.shelterOffset = { value: field.offset }
       if (eye) program.uniforms.eyeToWorld = { value: eye.matrixWorld }
       const eyeUniform = eye ? 'uniform mat4 eyeToWorld;\n' : ''
       const world = eye ? '(eyeToWorld * mvPosition).xyz' : 'cameraPosition + mvPosition.xyz * mat3(viewMatrix)'
