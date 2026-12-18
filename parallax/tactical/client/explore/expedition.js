@@ -34,7 +34,7 @@ export function createExpedition(storage) {
   const id = mapId
   const origin = spawns.a[0]
   const {game:base,player} = createRangeSession(origin)
-  const game = {...base,signals:route.stops}
+  const game = {...base,signals:route.stops,follow:false,riding:false,focusDistance:14}
   Object.assign(game,{mode:'explore',map:id,phase:'explore',round:-1})
   Object.assign(player,{id:-113,ammo:25,gun:'vector',name:'Scout',health:100,armor:100,walk:false,bot:false})
   const saved = savedRoute(storage,id)
@@ -70,7 +70,7 @@ export function createExpedition(storage) {
     return open.length ? open.reduce((a,b)=>planar(player,a)<planar(player,b)?a:b) : null
   }
   function land() {
-    riding=false
+    game.riding=riding=false
     trips++
     player.yaw=launchYaw
     player.pitch=launchPitch
@@ -78,7 +78,7 @@ export function createExpedition(storage) {
     persist()
   }
   function takeOff(input) {
-    riding=true
+    game.riding=riding=true
     rideTime=pilotYaw=pilotPitch=0
     launchYaw=input.yaw
     launchPitch=input.pitch
@@ -95,7 +95,7 @@ export function createExpedition(storage) {
     persist()
   }
   function update(dt, input, active, camera=false) {
-    const events = { shot:null, found:null, boarding:false, landing:false, restart:false }
+    const events = { shot:null, found:null, boarding:false, landing:false, restart:false, switched:false }
     if(!active || !input.focus || !(dt>0) || dt>.12) {halt();return events}
     game.time+=dt
     if(racing)elapsed+=dt
@@ -128,12 +128,20 @@ export function createExpedition(storage) {
       if (rideTime>=duration) { land(); events.landing=true }
       return events
     }
+    if(input.wave){
+      game.follow=!game.follow
+      events.switched=true
+    }
     const pulse=!!input.fire&&!trigger
     trigger=!!input.fire
     player.aim=!!input.aim
     movePlayer(player,input,dt)
     const beacons=stops.filter(s=>!s.found).map(s=>readStop(s,player,game.time,camera))
     const close=beacons.find(b=>b.touch)
+    if(game.follow) {
+      const near=beacons.filter(b=>b.inSight && b.d>1 && Math.hypot(b.angle,b.vertical)<.22)
+      game.focusDistance=near.sort((a,b)=>a.d-b.d)[0]?.d || 14
+    }
     const shot=pulse && game.time-player.lastShot>.155
     const hit=shot && beacons.filter(b=>b.aimed).sort((a,b)=>a.d-b.d)[0]
     if(shot) {
@@ -141,7 +149,7 @@ export function createExpedition(storage) {
       const {x,z,yaw,pitch}=player
       const y = player.y+eyeHeight(player)
       const range=26*Math.cos(pitch)
-      events.shot = {x,y,z,team:player.team,gun:player.gun,hit:hit?hit.stop.index+1:null,
+      events.shot = {x,y,z,id:player.id,team:player.team,gun:player.gun,hit:hit?hit.stop.index+1:null,
         tx:hit?hit.x:x-Math.sin(yaw)*range, ty:hit?hit.y:y+26*Math.sin(pitch),tz:hit?hit.z:z-Math.cos(yaw)*range}
     }
     if(hit || close){

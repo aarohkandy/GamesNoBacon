@@ -33,6 +33,7 @@ export function createFieldGuide(session, motion) {
   const action=block(sheet,'div',{...box,bottom:'var(--bottom)',right:'var(--edge)',padding:'.86em 1em',maxWidth:'31vw',fontSize:'clamp(12px,.95vw,17px)'})
   const button=block(action,'strong',{color:'var(--brass)'})
   const tip=block(action,'div',{marginTop:'.25em'})
+  const perspective=block(action,'div',{marginTop:'.32em',color:'var(--fade)',fontSize:'.92em'})
   const meter=block(action,'div',{position:'absolute',bottom:'0',left:'0',height:'4px',width:'100%',transformOrigin:'left',background:'var(--tide)'})
   let found=null, lastTime=-20, oldRide=false
   const center=el('crosshair')
@@ -66,6 +67,8 @@ export function createFieldGuide(session, motion) {
     set(button,riding?'Return to street level':board?'Begin a time trial':'Ride · '+route.ride)
     if(riding && session.game.map==='cape')set(button,'Return to deck')
     set(tip,motion.enabled?'Hold '+motion.linkCommand:'Hold E')
+    const nextView=session.game.follow?'first person':'follow view'
+    set(perspective,riding?'':(motion.enabled?'Wave high':'Y')+' for '+nextView)
     meter.style.transform='scaleX('+data.hold+')'
   }
   function dispose() {

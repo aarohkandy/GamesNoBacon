@@ -7,6 +7,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar}) {
   try { storage=window.localStorage } catch { /* Private browsing can limit saves. */ }
   const session=createExpedition(storage)
   const {game,player}=session
+  game.follow=motion.enabled
   const ride=createRide(session)
   const guide=createFieldGuide(session,motion)
   let lastPaint=-1
@@ -19,6 +20,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar}) {
     const active = playing && document.hasFocus() && (!motion.enabled||motion.controlsReady)
     const event=session.update(dt,sample,active,motion.enabled)
     if(event.landing) input.orient(player)
+    if(event.switched)ui.notify(game.follow?'Follow view · Focus for first person':'First person')
     if(event.shot) {
       renderer.shot(event.shot,true)
       audio.play('fire',{gun:player.gun,distance:0,pan:0})
@@ -46,7 +48,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar}) {
   }
   function snapshot() {
     const {current,selected,count,total,riding,rideTime,best,complete,racing,trips}=session.data(motion.enabled)
-    return {count,total,riding,rideTime,best,trips,complete,racing,selected,
+    return {count,total,riding,follow:game.follow,rideTime,best,trips,complete,racing,selected,
       next:current?.stop.name,distance:current?.d}
   }
   return {game,player,frame,close,snapshot}

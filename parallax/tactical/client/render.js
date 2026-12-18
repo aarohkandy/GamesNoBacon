@@ -1,3 +1,4 @@
+import { createFollow } from './explore/follow.js'
 import { campusLighting, campusPreview } from './quad/light.js'
 import * as THREE from 'three'
 import { mapId, spawns } from '../shared/arena.js'
@@ -134,12 +135,13 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   }
   settings(quality)
   window.addEventListener('resize', resize)
-  let ride, riding=false
+  const follow=createFollow()
+  let ride, riding=false, following=false
   function setRide(callback) { ride = callback }
   function project(x, y, z) {
     return new THREE.Vector3(x, y, z).project(camera)
   }
-  function aimCamera(view, dt, look, age, motion) {
+  function aimCamera(view, dt, look, age, motion, game) {
     const direct = state.viewId !== view.id
     if (direct) {
       state.kick = state.roll = 0
@@ -164,6 +166,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       ? view.y : damp(state.footY,view.y,19,dt)
     camera.position.set(view.x, state.footY + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
     camera.rotation.set(view.pitch + state.kick, view.yaw, state.roll, 'YXZ')
+    following=follow(camera,game.mode==='explore' && game.follow && !game.riding ? view : null,dt,game.focusDistance,motion?.leftHanded)
     riding = !!ride?.({ camera, time: state.time, scene })
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
@@ -177,7 +180,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       handGear = view.gun
     }
   }
-  function drawPlayers(game, view, dt) {
+  function drawPlayers(game, view, dt, motion) {
     for(let i=game.players.length;i<avatars.length;i++)avatars[i].group.visible=false
     for (const [i, p] of game.players.entries()) {
       const avatar = avatars[i] ??= createAvatar(p.team,p.id)
@@ -192,7 +195,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       // spectator's eyes while crossing paths at arm's length.
       const overlapping = p.team === view.team && Math.abs(p.y - view.y) < .95 &&
         (p.x - view.x) ** 2 + (p.z - view.z) ** 2 < .62 ** 2
-      group.visible = p.id !== view.id && !overlapping && !p.hidden && !p.waiting && frustum.intersectsSphere(body) &&
+      const self = p.id === view.id && following
+      group.visible = (self || (p.id !== view.id && !overlapping)) && !p.hidden && !p.waiting && frustum.intersectsSphere(body) &&
         (p.alive || game.time - p.eliminatedAt < 4)
       if (!group.visible) continue
       const speed = Math.hypot(p.vx, p.vz)
@@ -202,7 +206,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       // without transmitting anyone's camera choice to other players.
       const wrist = trackedHands && p.bot === false
       avatar.update({
-        ...p, wrist, speed, exposure: shelter.exposure(body.center), fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        ...p, wrist, motion:self ? motion : null, speed, exposure: shelter.exposure(body.center), fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)
@@ -219,7 +223,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     squad.visible = !!game
     if (!game) {
       if(state.viewId!==-1)effects.reset()
-      riding = false
+      riding = following = false
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
       if (campus) campusPreview(camera,state.time)
@@ -235,8 +239,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       camera.fov = 59
       camera.updateProjectionMatrix()
     } else {
-      aimCamera(view, dt, look, game.time - view.lastShot, motion)
-      drawPlayers(game, view, dt)
+      aimCamera(view, dt, look, game.time - view.lastShot, motion, game)
+      drawPlayers(game, view, dt, motion)
       effects.update(game, view, dt, camera, rig.tip, muzzle)
     }
     camera.updateMatrixWorld()
@@ -263,7 +267,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     renderer.render(scene, camera)
     film.finish()
     for (const node of hidden) node.visible = true
-    if (game && view.alive && !riding) {
+    if (game && view.alive && !riding && !following) {
       shadeGloves(camera)
       renderer.clearDepth()
       renderer.render(overlay, hands)
@@ -271,7 +275,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     return flypast
   }
   function shot(e, local) {
-    effects.shot(e, local)
+    effects.shot(e, local && !following)
     light.tag(e, local)
     if (local) state.kick = Math.min(.043, state.kick + GEAR[e.gun].kick)
   }
@@ -318,7 +322,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     if(range)void renderer.compileAsync(pods.prepare(),camera,scene)
   }
   return { draw, setRide, project, shot, settings, conserve, practice, prepareCamera, prepareMatch, flightReady, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-    width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
+    width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced,following}) }
 }
 
 // Smooth remote motion between 30 Hz snapshots without delaying local look.
