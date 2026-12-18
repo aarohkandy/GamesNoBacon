@@ -101,7 +101,7 @@ async function copyGame(id, resources) {
   if (id === 'parallax') {
     await access(join(dist, 'roam.html'));
     const notices = await readFile(join(dist, 'vision/NOTICE.txt'), 'utf8');
-    for (const model of ['pose_landmarker_lite', 'hand_landmarker']) {
+    for (const model of ['pose_landmarker_lite', 'hand_landmarker', 'face_landmarker']) {
       const hash = createHash('sha256').update(await readFile(join(dist, 'vision', model + '.task'))).digest('hex');
       if (!notices.includes(hash)) throw Error('Unexpected camera model checksum for ' + model);
     }

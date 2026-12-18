@@ -2,6 +2,10 @@ import { STALE_MS } from '../../src/gestures'
 import { LocalCamera } from '../../src/camera'
 import { MotionControl } from './motion-control'
 import type { MotionSample } from './motion-control'
+import { LocalEyes } from '../../src/local-eyes'
+import { assistTurn } from '../../src/iris'
+import { PoseMirror } from './pose-mirror'
+import { instructions, readOptions, saveOptions } from './control-copy'
 import './motion.css'
 
 type Result = 'camera'|'keyboard'|'cancel'
@@ -35,27 +39,28 @@ const ui = `
         <p data-part="hint" role="status"></p>
         <p data-part="error" role="alert"></p>
         <div class="mx-brief">
-          <p class="mx-seated">Sit or stand with your head and shoulders in view. Your knees can stay out of frame.</p>
-          <div class="mx-modes">${button('torso','Torso mode','T')}</div>
+          <p class="mx-seated">Stay facing the screen. Frame your knees to walk in place, or sit and use your hands.</p>
+          <div class="mx-modes" style="flex-wrap:wrap;gap:5px">${button('side','Left hand','J')}${button('torso','Torso','T')}${button('eyes','Eye assist','G')}</div>
           <dl>
             <dt>Move</dt><dd data-part="walk"></dd>
-            <dt>Aim</dt><dd>Lift your right hand by your shoulder. Move it to steer the reticle.</dd>
-            <dt>Tag</dt><dd>Open your right hand, then pinch your thumb and index finger.</dd>
-            <dt>Link</dt><dd>Lower your left hand in view, then rest it on your right shoulder.</dd>
+            <dt>Aim</dt><dd data-part="aim"></dd>
+            <dt>Fire</dt><dd data-part="fire"></dd>
+            <dt>Link</dt><dd data-part="link"></dd>
           </dl>
         </div>
         <div class="mx-extra">
-          <p>Open your left hand on your left side, then hold a pinch.</p>
+          <p data-part="prepare"></p>
           <dl>
-            <dt>Reload</dt><dd>Left pinch at chest</dd>
-            <dt>Swap</dt><dd>Left pinch above eyes</dd>
-            <dt>Focus</dt><dd>Left pinch below chest</dd>
+            <dt>Reload</dt><dd data-part="reload"></dd>
+            <dt>Swap</dt><dd data-part="swap"></dd>
+            <dt>Focus</dt><dd data-part="focus"></dd>
             <dt>Jump</dt><dd>Dip and rise quickly</dd>
             <dt>Crouch</dt><dd>Stay low</dd>
           </dl>
         </div>
         <div class="mx-inround">
-          <span>Right pinch · Tag</span><span>Left hand low, then to right shoulder · Link</span>
+          <span data-part="trigger"></span><span data-part="body">Left hand to right shoulder · Link</span>
+          <span data-part="eyes" style="color:var(--mint)"></span>
           <button type="button" class="mx-rest" data-motion="torso" aria-pressed="false"><kbd>T</kbd><span data-part="travel">Torso controls</span></button>
         </div>
         <div class="mx-actions">${button('recalibrate','Recalibrate','L')}${button('retry','Try again')}${button('keyboard','Use keyboard')}${button('cancel','Back')}${button('options','Match menu','Esc')}</div>
@@ -67,6 +72,8 @@ const ui = `
 export class Motion {
   private readonly root = document.createElement('section')
   private readonly tracker = new MotionControl()
+  private readonly eyes = new LocalEyes()
+  private readonly bones:PoseMirror
   private readonly camera:LocalCamera
   private readonly video:HTMLVideoElement
   private readonly overlay:HTMLElement
@@ -99,6 +106,10 @@ export class Motion {
   }
   get recovering(){return this.enabled && !this.pending && this.phase!=='match'}
   constructor(private readonly onRelease:()=>void,private readonly onOptions:()=>void,private readonly onKeyboard:()=>void){
+    const prefs=readOptions()
+    this.tracker.setLeftHanded(prefs.left)
+    this.tracker.setTorso(prefs.torso)
+    if(!prefs.eyes)this.eyes.toggle()
     this.root.id = 'px-motion'
     this.root.hidden = true
     this.root.setAttribute('aria-label','Camera controls')
@@ -106,6 +117,7 @@ export class Motion {
     document.body.append(this.root)
     this.video = this.el('video')
     this.overlay = this.el('.mx-frame')
+    this.bones = new PoseMirror(this.video)
     this.meter = this.el('.mx-meter > div')
     this.left = this.el('.mx-left')
     this.right = this.el('.mx-right')
@@ -117,6 +129,13 @@ export class Motion {
       this.tracker.sample(now)
       this.tracker.receive(frame)
       const sample=this.check(now)
+      const one = frame.poses.length===1 && now-frame.capturedAt<=STALE_MS
+      const pose = !one ? undefined : sample.status==='locked' ? this.tracker.tracker.subject :
+        this.phase==='calibrating' ? frame.poses[0] : undefined
+      this.eyes.frame(this.video,pose,this.underLoad)
+      if (pose && document.hasFocus() && (this.mirrored || this.phase!=='match'))
+        this.bones.paint(frame,pose,sample,this.eyes.cue.sample(now)?.eyes)
+      else this.bones.clear()
       if(sample.status==='locked' && this.gameActive && Number.isFinite(frame.capturedAt))
         this.expires=frame.capturedAt+STALE_MS
       else this.revoke()
@@ -134,7 +153,7 @@ export class Motion {
     window.addEventListener('keydown',event=>{
       if(!this.enabled || event.ctrlKey || event.altKey || event.metaKey)return
       if(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)return
-      const command:Record<string,string> = {KeyL:'recalibrate',KeyT:'torso',KeyV:'mirror',KeyH:'help'}
+      const command:Record<string,string> = {KeyJ:'side',KeyG:'eyes',KeyL:'recalibrate',KeyT:'torso',KeyV:'mirror',KeyH:'help'}
       if(event.code==='Escape' && this.pending)command.Escape='cancel'
       if(!command[event.code])return
       event.preventDefault()
@@ -149,6 +168,8 @@ export class Motion {
     this.options()
   }
   private suspend(){
+    this.eyes.reset()
+    this.bones.clear()
     this.gameActive=false
     this.tracker.setPlaying(false)
     this.revoke()
@@ -169,9 +190,16 @@ export class Motion {
     this.root.querySelectorAll('[data-motion="torso"]').forEach(b=>b.setAttribute('aria-pressed',String(this.tracker.torso)))
     this.el('[data-motion="mirror"]').setAttribute('aria-pressed',String(this.mirrored))
     this.el('[data-motion="help"]').setAttribute('aria-pressed',String(this.guide))
-    this.label('walk',this.tracker.torso
-      ? 'Lean in to advance, back to reverse. Shift sideways to turn.'
-      : 'Raise your left hand to walk, higher to run. Lower to stop. Lean sideways to strafe.')
+    this.el('[data-motion="eyes"]').setAttribute('aria-pressed',String(this.eyes.active))
+    this.el('[data-motion="side"]').setAttribute('aria-pressed', String(this.tracker.leftHanded))
+    const copy = instructions(this.tracker)
+    if (this.tracker.torso) copy.walk='Lean in to advance, back to reverse. Shift sideways to turn.'
+    for(const [part,text] of Object.entries(copy))this.label(part,text)
+    const kit = document.querySelector('#kit-offer span')
+    if(kit)kit.textContent=this.linkCommand+' to buy'
+    document.querySelectorAll<HTMLElement>('#camera-guide [data-role]').forEach(node=>{
+      node.textContent=node.dataset.role==='aim'?this.aimSide:this.supportSide
+    })
     this.label('travel',this.tracker.torso?'Torso mode on':'Rest arms · Torso mode')
   }
   private action(key:string){
@@ -182,9 +210,12 @@ export class Motion {
       case 'retry': return void this.launch()
       case 'recalibrate': return this.recalibrate()
       case 'mirror': if(this.phase==='match')this.mirrored = !this.mirrored;break
-      case 'torso': this.tracker.setTorso(!this.tracker.torso);break
+      case 'torso': this.tracker.setTorso(!this.tracker.torso);this.revoke();break
+      case 'side': this.tracker.setLeftHanded(!this.tracker.leftHanded);this.revoke();break
+      case 'eyes': this.eyes.toggle();break
       case 'help': this.guide = !this.guide;break
     }
+    if (['side','eyes','torso'].includes(key)) saveOptions(this.tracker.leftHanded,this.eyes.active,this.tracker.torso)
     this.options()
   }
   private change(phase:Phase){
@@ -210,9 +241,12 @@ export class Motion {
     this.label('heading',phase==='starting'?'Starting the camera':phase==='calibrating'?'Center your shoulders':
       phase==='lost'?'Movement stopped':phase==='error'?'Camera unavailable':'')
     this.label('hint',phase==='starting'?'Allow camera access when prompted. Loading local tracking models.':
-      phase==='calibrating'?'Relax your arms and hold still for one second.':'')
+      phase==='calibrating'?'Look at the center of the screen and relax your arms for one second.':'')
     if(phase!=='error')this.label('error','')
   }
+  get aimSide() {return this.tracker.aimSide}
+  get supportSide() {return this.tracker.supportSide}
+  get linkCommand(){ return this.supportSide+' hand to '+this.aimSide+' shoulder' }
   get torso(){return this.tracker.torso}
   get enabled(){ return this.phase!=='off' }
   /** Call only on a user-initiated camera action. Resolves when calibration
@@ -249,6 +283,7 @@ export class Motion {
   }
   private fail(message:string){
     this.suspend()
+    this.eyes.stop()
     this.camera.stop()
     this.tracker.reset()
     this.status = /denied/i.test(message)?'denied':'error'
@@ -266,6 +301,7 @@ export class Motion {
   private close(result:Result){
     ++this.token
     this.suspend()
+    this.eyes.stop()
     this.camera.stop()
     this.tracker.reset()
     this.status = 'inactive'
@@ -291,10 +327,20 @@ export class Motion {
     const hint = delayed && !playing ? 'Tracking is running slowly. Close other video apps or lower graphics in Settings.' :
       playing && state.status!=='locked' ? 'Holding position…' :
       playing && state.interact ? holding :
-      playing && !this.tracker.awaitingNeutral && (this.tracker.shoulderReady || !state.left) && now-this.lockedAt<2200 ? (this.tracker.torso?'Rest briefly, then lean to move.':'Lift your left hand to walk.') : state.hint
+      playing && !this.tracker.awaitingNeutral && (this.tracker.shoulderReady || !state[this.supportSide]) && now-this.lockedAt<2200 ? (this.tracker.torso?'Rest briefly, then lean to move.':'Step in place or lift your '+this.supportSide+' hand.') : state.hint
     if(hint!==this.lastHint){
       this.lastHint = hint
       this.label('hint',hint)
+    }
+    if (playing) {
+      const cue=this.eyes.cue.sample(now)
+      this.label('eyes',!this.eyes.active?'Eye assist off · G':this.eyes.unavailable?'Hand steering only':
+        !cue?'Hand steering':!this.eyes.cue.calibrated?'Look at center briefly':
+        cue.offset<-.4?'Eyes  ◀  Left':cue.offset>.4?'Eyes  ▶  Right':'Eyes  ·  Center')
+      this.label('trigger',state.fire?'Release to stop':state.triggerReady?'Pinch to fire':state.aimingHand?'Open hand to arm':'Aim with '+this.aimSide+' hand')
+      this.el('[data-part="trigger"]').hidden = !state.aimingHand || hint===this.el('[data-part="trigger"]').textContent
+      this.label('body',state.interact?'Holding link':state.stride==='run'?'Running in place':state.stride==='walk'?'Walking in place':
+        state.stride==='ready'?'Legs ready · Step to walk':this.tracker.torso?'Lean to move':'Lift '+this.supportSide+' hand to walk')
     }
     if(!this.mirrored&&playing)return
     for(const [node,hand] of [[this.left,state.left],[this.right,state.right]] as const){
@@ -308,7 +354,7 @@ export class Motion {
     this.target.hidden = !p
     if(p){
       const cy = (p[11].y+p[12].y)*.5
-      this.target.style.left = band(1-(p[11].x+p[12].x)*.5+(p[11].x-p[12].x)*.48)
+      this.target.style.left = band(1-(p[11].x+p[12].x)*.5+(p[11].x-p[12].x)*(this.tracker.leftHanded?-.48:.48))
       this.target.style.top = band(cy-(cy-p[0].y)*.23)
     }
   }
@@ -336,7 +382,11 @@ export class Motion {
     this.tracker.setPlaying(this.gameActive&&this.phase==='match')
     if(!this.gameActive || state.status!=='locked')this.revoke()
     this.root.classList.toggle('mx-blocked',!this.gameActive&&!this.pending&&this.phase==='match')
-    return this.tracker.steer(dt,state)
+    if(state.status!=='locked') this.bones.clear()
+    const steer = this.tracker.steer(dt,state)
+    const cue = this.eyes.cue.sample(performance.now())
+    if(cue && this.gameActive && !this.tracker.torso)steer.yaw = assistTurn(steer.yaw,cue.offset,state)
+    return steer
   }
   apply(input:Parameters<MotionControl['apply']>[0],send:boolean,player?:{gun?:string}){
     if(!this.enabled)return input
@@ -354,6 +404,9 @@ export class Motion {
     const fallbackPlayable = this.enabled
       ? !fallback.disabled && fallback.isConnected && fallback.getClientRects().length>0
       : !document.querySelector<HTMLButtonElement>('#play:disabled') || !!document.querySelector('#hud:not([hidden])')
-    return {camera:this.status,...this.tracker.snapshot(performance.now()),fallbackPlayable}
+    const now=performance.now(), state=this.tracker.sample(now)
+    return {camera:this.status,...this.tracker.snapshot(now),fallbackPlayable,
+      eyesActive:this.eyes.active && !!this.eyes.cue.sample(now), eyesCalibrated:this.eyes.cue.calibrated,
+      aimSide:this.aimSide, stride:state.stride,aimingHand:state.aimingHand,triggerReady:state.triggerReady}
   }
 }

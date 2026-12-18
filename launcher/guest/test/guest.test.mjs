@@ -150,7 +150,7 @@ test('guest binds only to loopback, rejects unrelated pages and never forwards H
   assert.equal(dials,0)
 })
 
-for (const map of ['cape','ridge']) test(map+' LAN invite supports two players and a guest reconnect',async t=>{
+for (const map of ['cape','ridge','bay']) test(map+' LAN invite supports two players and a guest reconnect',async t=>{
   const target=map==='cape'?'192.168.20.255':'192.168.21.0'
   t.mock.method(os,'networkInterfaces',()=>({en0:[nic('192.168.20.23')]}))
   const invite=parseInvite('http://'+target+':4783/?arena='+map+'&mode=lan')

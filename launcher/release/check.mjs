@@ -118,7 +118,7 @@ async function run() {
             .filter(name => /\.(?:js|css)$/.test(name)).map(name => 'assets/' + name);
           if (id === 'parallax') {
             assert.match(await (await get(game.url + 'roam.html')).text(), /<html/i);
-            assets.push('models/tern.glb', 'models/kestrel.glb', 'vision/hand_landmarker.task',
+            assets.push('models/tern.glb', 'models/kestrel.glb', 'vision/hand_landmarker.task', 'vision/face_landmarker.task',
               'vision/pose_landmarker_lite.task', 'vision/wasm/vision_wasm_module_internal.wasm',
               'vision/wasm/vision_wasm_module_internal.js');
           }
