@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
+import { bendSeams } from './operator-joints.js';
 import { buildKit } from './operator-kit.js';
 import { uniform } from './operator-mesh.js';
 import { operatorContact } from './operator-contact.js';
@@ -31,6 +32,8 @@ function makeRig() {
       thigh: joint('Thigh.' + label, root), shin: joint('Shin.' + label, root),
       foot: joint('Shoe.' + label, root), upper: joint('Sleeve.' + label, torso),
       lower: joint('Forearm.' + label, torso), hand: joint('Glove.' + label, torso),
+      ankle: joint('Ankle.' + label, root), knee: joint('Knee.' + label, root),
+      shoulder: joint('Shoulder.' + label, torso), elbow: joint('Elbow.' + label, torso),
     };
   });
   return { bones, root, torso, head, pack, limbs };
@@ -107,7 +110,8 @@ function profile(team, rig, id, wrist = false) {
   const weight = Math.sin(phase);
   const key = team + variant + (wrist ? '/wrist' : '');
   if (!geometryCache.has(key)) geometryCache.set(key, buildKit(team, rig, variant, wrist));
-  return { seed, phase, pace, stance, weight, wrist, geometry: geometryCache.get(key) };
+  const shoulder = variant === 2 ? .196 : .213;
+  return { seed, phase, pace, stance, weight, wrist, shoulder, geometry: geometryCache.get(key) };
 }
 
 export function createAthlete(team, createTagger, id = 0) {
@@ -340,7 +344,7 @@ export function createAthlete(team, createTagger, id = 0) {
       foot.rotation.set(roll - .19 * airborne, toeYaw, .055 * side * drop, 'YXZ');
 
       const right = side > 0;
-      origin.set(side * (0.213 - 0.031 * drop), 0.475, 0);
+      origin.set(side * (kit.shoulder - .031 * drop), .475, 0);
       if (right) target.set(.012, -.105, .12);
       else if (wrist) target.set(-.205 + .086 * focus, -.207 + .073 * focus, .127 + .04 * tuck);
       else if (pistol) target.set(-.045, -.129, .091);
@@ -375,6 +379,7 @@ export function createAthlete(team, createTagger, id = 0) {
       target.set(side * .032, -.022, .038).applyQuaternion(hand.quaternion).add(hand.position);
       jointBetween(upper, lower, .305, .291, side * (.45 - .38 * drop - .13 * focus - .12 * tuck), -1, .47);
     }
+    bendSeams(limbs);
     shadow.end(drop, moving);
   }
 

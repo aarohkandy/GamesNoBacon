@@ -1,12 +1,13 @@
 import * as THREE from 'three'
+import { boot, denim, gaiter, helmet, pad, strands, web, weaveAtlas, weaveShader } from './operator-weave.js'
 
 // Material tiles share UVs across albedo, height, roughness, metalness and
 // emission. The tiny ID-light atlas uses nearest filtering at all distances.
 export const FABRIC = 0, PLATE = 1, RUBBER = 2, ALLOY = 3, GLASS = 4, GOLD = 5, CYAN = 6, WEB = 7
-const width = 256, height = 256
+const width = 512, height = 512
 const types = [
   [0.93, 0], [0.62, 0.09], [0.81, 0], [0.42, 0.62],
-  [0.26, 0.27], [0.75, 0], [0.75, 0], [0.88, 0],
+  [0.14, 0.65], [0.75, 0], [0.75, 0], [0.88, 0],
 ]
 
 function atlas() {
@@ -19,9 +20,9 @@ function atlas() {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const at = (y * width + x) * 4
-      const surface = (x >> 7) + 2 * (y >> 6)
+      const surface = (x >> 8) + 2 * (y >> 7)
       const [roughness, metal] = types[surface]
-      const u = x % 128, v = y % 64
+      const u = (x % 256) * .5, v = (y % 128) * .5
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const grit = seed / 4294967296 - 0.5
       // Fine twill with overlaid ripstop thread. Coarser webbing runs on a
@@ -36,7 +37,8 @@ function atlas() {
         const bias = v + 3.7 * Math.sin(.092 * u + .071 * v) + .16 * u
         const fold = Math.sin(.57 * bias + .76 * Math.sin(.25 * bias))
         const crease = ((1 - fold) * .5) ** 4
-        value = .81 + .08 * twill + .12 * grit - seam - .34 * crease
+        const dye = .065*Math.sin(.32*u-.41*v)*Math.cos(.8*bias) + .05*Math.sin(.18*bias+.32*u)
+        value = .89 + .09 * twill + .15 * grit - seam - .32 * crease + dye
         bump += .12 * twill - seam - .28 * crease
       } else if (surface === PLATE) {
         // Abrasion is strongest on exposed rims. Worn spots have a tighter
@@ -49,13 +51,30 @@ function atlas() {
         bump -= .25 * wear
       } else if (surface === WEB) {
         // Bound selvedge and intermittent thread catch light at the seam.
-        const hem = Math.min(v - 4, 59 - v)
-        const thread = hem === 4 && u % 6 < 4 ? .24 : 0
-        value = .87 + .095 * Math.sin(v * 2.45) + .09 * grit + thread - .29 * Math.exp(-.32 * hem * hem)
-        bump += .18 * Math.sin(v * 2.45) + thread
+        const hem = Math.min(v-4,59-v)
+        const binding = Math.min(hem, u-5, 122-u)
+        const stitch = Math.abs(hem-4)<.65 && u%6 < 4.3
+        const thread = stitch ? .26 : Math.abs(hem-4) < 1.4 ? -.14 : 0
+        value = .95 + .075*Math.sin(v*3.15) + .085*grit + thread - .4*Math.exp(-.23*binding*binding)
+        bump += .15*Math.sin(v*3.15) + thread - .2*Math.exp(-.23*binding*binding)
+      } else if (surface === ALLOY) {
+        const grain = Math.cos(v*2.7+.18*u)
+        const chip = Math.min(v-4,59-v,u-5,122-u)<2 ? .33*(.5+grit) : 0
+        value = .91 + .05*grain + chip + .055*grit
+        finish -= chip*.57
+        bump += .035*grain
+      } else if (surface === RUBBER) {
+        // Fine pebble grain on the glove palm and boot toe.
+        const grain = Math.sin(.9*u+.81*v) * Math.cos(1.2*v-.4*u)
+        value = .96 + .034*grain + .058*grit
+        bump += .052*grain
       } else if (surface === GLASS) {
-        const horizon = 0.46 + 0.058 * Math.cos(u * 0.1)
-        value = 0.18 + (v / 64 > horizon ? 0.45 : 0) + 0.33 * Math.exp(-(((v / 64 - horizon) * 7) ** 2))
+        const horizon = 0.44 + 0.062 * Math.cos((u-64) * .065)
+        const rim = Math.min(u-5,122-u,v-4,59-v)
+        const level = v / 64 - horizon
+        value = (.21 + (level>0 ? .56 : 0) + .31*Math.exp(-((level * 8)**2))) *
+          (.35+.65*THREE.MathUtils.smoothstep(rim,1,6))
+        finish = .11
         bump = 0.5
       }
       const tint = Math.min(255, Math.round(255 * value))
@@ -66,6 +85,7 @@ function atlas() {
   const texture = data => {
     const map = new THREE.DataTexture(data, width, height)
     map.generateMipmaps = true
+    map.anisotropy = 4
     map.minFilter = THREE.LinearMipmapLinearFilter
     map.magFilter = THREE.LinearFilter
     map.needsUpdate = true
@@ -74,6 +94,7 @@ function atlas() {
   const emission = new THREE.DataTexture(light, 2, 4)
   emission.minFilter = emission.magFilter = THREE.NearestFilter
   emission.needsUpdate = true
+  weaveAtlas(pbr)
   const finish = texture(pbr)
   return new THREE.MeshStandardMaterial({
     name: 'Operator / ceramic, ripstop, optical glass', vertexColors: true, roughness: 1, metalness: 1,
@@ -86,17 +107,31 @@ export const uniform = atlas()
 // A broad camera-side bounce keeps shielded cloth legible in both hangars.
 // The glazed silhouette catches cool skylight along grazing angles only.
 uniform.onBeforeCompile = shader => {
+  weaveShader(shader)
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
     float shellEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
     float skyWrap = clamp(0.64 + 0.42 * normal.y - 0.16 * normal.x, 0.0, 1.0);
     outgoingLight += diffuseColor.rgb * vec3(.12, .15, .19) * (.21 + .95 * skyWrap);
     outgoingLight += vec3(.042, .055, .064) * shellEdge * shellEdge * skyWrap * (1.25 - roughnessFactor);
+    vec2 panel = vMapUv * vec2(2., 4.);
+    float materialID = floor(panel.x) + 2. * floor(panel.y);
+    if (materialID == 2. && vColor.r > max(.082, vColor.g * 1.65)) {
+      // Warm light wraps around exposed cheeks and the jaw under the seal.
+      outgoingLight += vec3(.075,.033,.021) * (.25 + .56*skyWrap + .17*shellEdge);
+    }
+    if (materialID == 4.) {
+      // A polarized coating picks up a blue-green fringe towards the
+      // temples. The stage probe supplies the moving reflection.
+      float rim = smoothstep(.04,.84,shellEdge);
+      vec3 fringe = vec3(.047,.094,.119);
+      outgoingLight += fringe * rim + vec3(.018,.028,.047) * max(normal.y,0.);
+    }
     #include <opaque_fragment>
   `)
 }
 const block = new THREE.BoxGeometry()
-const pebble = new THREE.SphereGeometry(1, 8, 5)
-const tube = new THREE.CylinderGeometry(1, 1, 1, 7)
+const pebble = new THREE.SphereGeometry(1, 8, 4)
+const tube = new THREE.CylinderGeometry(1, 1, 1, 5)
 const up = new THREE.Vector3(0, 1, 0)
 const zero = [0, 0, 0]
 
@@ -107,8 +142,10 @@ export function tailor(surfaces) {
   const paint = new THREE.Color()
   const v = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3()
   const rotation = new THREE.Quaternion(), tilt = new THREE.Euler()
-  let tile = 0
+  const stitches = []
+  let tile = 0, pattern = 0
   function dye(color) {
+    pattern = 0
     paint.setHex(color)
     tile = surfaces.get(color) ?? FABRIC
   }
@@ -117,6 +154,7 @@ export function tailor(surfaces) {
     normals.push(normal.x, normal.y, normal.z)
     colors.push(paint.r * shade, paint.g * shade, paint.b * shade)
     uv.push(((tile & 1) + 0.042 + u * 0.916) * 0.5, ((tile >> 1) + 0.065 + v * 0.87) * 0.25)
+    stitches.push(((pattern & 1) + .03125 + u * .9375) * .5, ((pattern >> 1) + .0625 + v * .875) * .25)
     bones.push(bone.userData.paletteIndex, 0, 0, 0)
     weights.push(1, 0, 0, 0)
   }
@@ -160,7 +198,7 @@ export function tailor(surfaces) {
   // joint lets the inside of the glove narrow as the finger closes.
   function digit(bone, color, path) {
     dye(color)
-    const start = points.length / 3, sides = 6
+    const start = points.length / 3, sides = path[0][3] < .016 ? 5 : 6
     const tangent = new THREE.Vector3(), across = new THREE.Vector3(), high = new THREE.Vector3()
     const centres = path.map(row => new THREE.Vector3().fromArray(row))
     const last = path.length - 1
@@ -186,8 +224,15 @@ export function tailor(surfaces) {
   }
   // Tailored sections, specified as [height, width, depth, centerX, centerZ,
   // ambient shading, fore-aft rake, lateral rake]. Shared ring normals keep silhouette edges and folds soft.
-  function loft(bone, color, rows, count = 10, exponent = 0.79) {
+  function loft(bone, color, rows, count = 10, exponent = 0.79, caps = 3) {
     dye(color)
+    if (tile === FABRIC && rows.length > 5) pattern = denim
+    if (tile === WEB) {
+      if (bone.name.startsWith('Shoe.')) pattern = boot
+      if (bone.name.startsWith('Shin.') && rows[0][0] > -.15) pattern = pad
+      if (bone.name === 'Power pack' || bone.name === 'Spine' && rows.length >= 4) pattern = web
+      if (bone.name === 'Helmet') pattern = rows[0][0] < 0 ? gaiter : helmet
+    }
     const start = points.length / 3
     const curve = a => Math.sign(a) * Math.pow(Math.abs(a), exponent)
     const drape = tile === FABRIC && rows.length > 4
@@ -235,7 +280,9 @@ export function tailor(surfaces) {
     }
     // Flat closing caps have their own normals so the last ring never
     // acquires the inflated appearance of a cylinder smoothed over its ends.
+    // Skip buried caps where the plate runs under another rigid layer.
     for (const j of [0, last]) {
+      if (!(caps & (j === 0 ? 1 : 2))) continue
       const first = points.length / 3
       n.set(0, j ? 1 : -1, 0)
       for (const q of rings[j]) {
@@ -292,8 +339,9 @@ export function tailor(surfaces) {
   // hairline drops around each ear and leaves an exposed, curved nape.
   function scalp(bone, color, tied) {
     dye(color)
+    pattern = strands
     const start = points.length / 3
-    const slices = tied ? 28 : 32, bands = tied ? 9 : 11
+    const slices = tied ? 24 : 28, bands = tied ? 8 : 10
     for (let j = 0; j <= bands; j++) {
       const v = j / bands
       for (let i = 0; i <= slices; i++) {
@@ -306,10 +354,10 @@ export function tailor(surfaces) {
         const texture = tied ? .31 * Math.sin(9 * a + 2.6 * b)
           : Math.sin(8 * a + 2.7 * b) * Math.cos(11 * b - 2 * a) + .43 * Math.sin(12 * a - 8 * b)
         const curls = THREE.MathUtils.smoothstep(v, .37, .63) * texture
-        const r = radius * (1 + .065 * curls)
+        const r = radius * (1.045 + .085 * curls)
         const root = j === 0 ? .8 : 1
         const x = s * r * .11 * root
-        const y = .081 + rise * (tied ? .123 : .145) + .009 * radius * curls
+        const y = .081 + rise * (tied ? .113 : .139) + .011 * radius * curls
         const z = .008 - c * r * .125 * root + (tied ? .018 : .006) * rise
         n.set(s * radius, rise * .81 + curls * .12, -c * radius).normalize()
         vertex(bone, p.set(x, y, z), n, i / slices, v, .76 + .26 * curls + .15 * rise)
@@ -335,7 +383,7 @@ export function tailor(surfaces) {
         const bottom = 0.001 + 0.021 * Math.abs(s) ** 3 + 0.011 * Math.max(0, 1 - 3 * Math.abs(s))
         const top = 0.096 - 0.014 * s ** 6
         v.set(0.124 * s, bottom + q * (top - bottom), -0.063 - (0.096 + 0.003 * Math.sin(q * Math.PI)) * c)
-        n.set(s, (q - 0.5) * 0.25, -1.2 * c).normalize()
+        n.set(s, (q - 0.5) * 0.59, -1.15 * c).normalize()
         vertex(bone, v, n, i / 20, q, 0.69 + 0.31 * c)
         if (j < 5 && i < 20) {
           const a = start + j * 21 + i
@@ -350,6 +398,7 @@ export function tailor(surfaces) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('seam', new THREE.Float32BufferAttribute(stitches, 2))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bones, 4))
     geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4))

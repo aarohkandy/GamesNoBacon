@@ -1,3 +1,6 @@
+import { skinSeams } from './operator-joints.js'
+import { shadeKit } from './operator-shade.js'
+import { boot, bootSurfaces } from './operator-boots.js'
 import { headgear } from './operator-head.js'
 import { ALLOY, CYAN, FABRIC, GLASS, GOLD, PLATE, RUBBER, WEB, tailor } from './operator-mesh.js'
 
@@ -16,26 +19,32 @@ const stitch = 0x888578, glass = 0x101e2a, sides = [-1, 1]
 
 function jacket({ loft, box }, k, pelvis, spine, variant) {
   loft(pelvis, k.pants, [
-    [-0.099, 0.276, 0.2], [-0.047, 0.371, 0.271, 0, 0.016],
-    [0.039, 0.374, 0.255, 0, 0.009], [0.105, 0.333, 0.226],
-  ], 12)
-  loft(pelvis, ink, [[0.006, 0.385, 0.278], [0.079, 0.381, 0.257]], 14)
-  loft(pelvis, k.harness, [[0.018, 0.391, 0.279], [0.069, 0.388, 0.269]], 14)
-  box(pelvis, graphite, 0, 0.044, -0.137, 0.095, 0.052, 0.017)
-  box(pelvis, alloy, 0, 0.044, -0.148, 0.066, 0.031, 0.009)
-  box(pelvis, ink, 0, 0.044, -0.154, 0.037, 0.016, 0.004)
+    [-0.099, 0.276, 0.2], [-0.047, 0.361, 0.255, 0, 0.012],
+    [0.039, 0.361, 0.247, 0, 0.005], [0.105, 0.333, 0.226],
+  ], 12, .85, 1)
+  loft(pelvis, ink, [[.001,.412,.303,0,.007,.65],[.081,.39,.281,0,.008]],14)
+  loft(pelvis, k.harness, [[.01,.419,.314,0,.007],[.071,.399,.296,0,.008]],14)
+  for (const s of sides) {
+    box(pelvis,k.panel,s*.094,.044,-.131,.033,.08,.018,0,-s*.37)
+    box(pelvis,k.harness,s*.081,.041,.15,.052,.091,.02,0,s*.34)
+    box(pelvis,k.panel,s*.143,.017,.116,.069,.109,.044,0,s*.7)
+    box(pelvis,graphite,s*.155,.041,.135,.073,.03,.01,0,s*.7)
+  }
+  box(pelvis, graphite, 0, 0.044, -0.148, 0.095, 0.052, 0.017)
+  box(pelvis, alloy, 0, 0.044, -0.159, 0.066, 0.031, 0.009)
+  box(pelvis, ink, 0, 0.044, -0.165, 0.037, 0.016, 0.004)
   loft(spine, k.cloth, [
     [0.056, 0.35, 0.244], [0.089, 0.356, 0.258, 0, 0, 0.63],
     [0.117, 0.357, 0.256], [0.14, 0.32, 0.216, 0, 0, 0.6],
     [0.165, 0.345, 0.241], [0.211, 0.35, 0.25], [0.385, 0.427, 0.29, 0, -0.009],
     [0.452, 0.466, 0.269], [0.497, 0.416, 0.242], [0.556, 0.232, 0.19, 0, -0.012],
-  ], 16)
+  ], 16, .79, 0)
   // A curved carrier follows the rib cage. The front and back shells have
   // stepped, chamfered edges, with a recessed channel between the two halves.
   loft(spine, k.harness, [
     [0.152, 0.354, 0.253], [0.18, 0.391, 0.274], [0.246, 0.397, 0.287],
     [0.39, 0.454, 0.323, 0, -0.005], [0.466, 0.431, 0.304], [0.516, 0.282, 0.265],
-  ], 12, 0.67)
+  ], 12, 0.67, 0)
   for (const s of sides) {
     loft(spine, k.panel, [
       [0.178, 0.104, 0.022, s * 0.056, -0.138], [0.223, 0.151, 0.042, s * 0.08, -0.146],
@@ -47,7 +56,10 @@ function jacket({ loft, box }, k, pelvis, spine, variant) {
       [0.467, 0.096, 0.026, s * 0.061, -0.154],
     ], 8, 0.53)
     box(spine, k.harness, s * 0.143, 0.456, -0.141, 0.054, 0.169, 0.039, 0.25, -s * 0.32, s * 0.143)
-    box(spine, k.harness, s * 0.134, 0.525, -0.018, 0.055, 0.036, 0.255, 0.084, 0, -s * 0.18)
+    // Return the strap over the clavicle, then under the back of the pack.
+    box(spine,k.harness,s*.133,.511,-.11,.057,.032,.101,-.51,0,-s*.18)
+    box(spine,k.harness,s*.133,.531,-.011,.057,.032,.117,.05,0,-s*.18)
+    box(spine,k.harness,s*.133,.504,.081,.057,.032,.096,.56,0,-s*.18)
     box(spine, graphite, s * 0.148, 0.452, -0.165, 0.057, 0.048, 0.017, 0.25, -s * 0.32, s * 0.143)
     box(spine, alloy, s * 0.148, 0.456, -0.176, 0.039, 0.009, 0.006, 0.25, -s * 0.32, s * 0.143)
     const rib = s * .192
@@ -87,7 +99,7 @@ function jacket({ loft, box }, k, pelvis, spine, variant) {
   loft(spine, variant === 2 ? k.skin : gasket, [
     [.493,.206,.182,0,-.019,.36],[.541,.168,.161,0,-.022,.66],
     [.596,.138,.14,0,-.031,.85],[.649,.154,.156,0,-.043,.37],
-  ], 12)
+  ], 12, .79, 0)
   if (variant !== 1) {
     const hood = variant === 2
     loft(spine, hood ? k.cloth : k.panel, [
@@ -95,7 +107,7 @@ function jacket({ loft, box }, k, pelvis, spine, variant) {
       [.501,.349,.299,0,.054,1,-.049,.021],[.508,.313,.299,0,.044,.48,-.036,.018],
       [.536,.302,.298,0,.028,1,-.041,-.011],[.545,.267,.268,0,.02,.65,-.038,-.008],
       [.559,.232,.221,0,.007,1,-.033,.002],[.567,.197,.21,0,.005,.48,-.033],
-    ],14,.91)
+    ],12,.91,2)
   } else {
     loft(spine,k.panel,[[.496,.241,.219,0,-.008,.5],[.558,.214,.223,0,-.018,1,.012]],14)
   }
@@ -152,7 +164,8 @@ function powerPack({ loft, box, seam }, k, spine, variant) {
   }
 }
 
-function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }, variant) {
+function legs(mesh, k, { thigh, shin, foot, side: s }, variant) {
+  const { loft, box, oval } = mesh
   // Compression folds at the hip, above and below the kneecap and inside
   // the boot gaiter break up the contour without floating joint covers.
   loft(thigh, k.pants, [
@@ -160,8 +173,8 @@ function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }, variant) {
     [-0.328, 0.151, 0.158, 0, 0, 0.55], [-0.302, 0.178, 0.182, 0, -0.005],
     [-0.227, 0.187, 0.199, 0, -0.007, .56], [-0.125, 0.202, 0.228],
     [-0.071, 0.21, 0.226, 0, 0.011], [-0.043, 0.19, 0.213, 0, 0.011, 0.76],
-    [0.019, 0.198, 0.21, 0, 0.016], [0.065, 0.157, 0.164],
-  ], 12, 0.91)
+    [0.002, 0.175, 0.198, 0, 0.009], [0.042, 0.136, 0.143],
+  ], 12, 0.91, 0)
   if (s < 0 || variant === 1) {
     loft(thigh, k.harness, [[-.262,.208,.229],[-.241,.211,.232]],12)
     loft(thigh, k.pants, [
@@ -174,37 +187,23 @@ function legs({ loft, box, oval }, k, { thigh, shin, foot, side: s }, variant) {
   }
   oval(shin, gasket, [0, 0.005, -0.005], [0.084, 0.094, 0.082])
   loft(shin, k.pants, [
-    [-0.413, 0.121, 0.137], [-0.339, 0.129, 0.137, 0, 0.014],
-    [-0.273, 0.135, 0.147, 0, 0.018], [-0.176, 0.155, 0.182, 0, 0.024],
+    [-0.368, 0.085, 0.116], [-0.339, 0.097, 0.12, 0, 0.01],
+    [-0.273, 0.122, 0.133, 0, 0.018], [-0.176, 0.155, 0.182, 0, 0.024],
     [-0.133, 0.153, 0.17, 0, 0.013], [-0.109, 0.147, 0.153, 0, 0.006, 0.52],
     [-0.09, 0.17, 0.161], [-0.014, 0.153, 0.148], [0.034, 0.141, 0.134],
-  ], 12, 0.9)
+  ], 12, 0.9, 0)
   loft(shin, k.harness, [[-0.095, 0.17, 0.186], [0.03, 0.172, 0.168]], 12)
   loft(shin, k.panel, [
     [-0.115, 0.085, 0.033, 0, -0.082], [-0.071, 0.138, 0.056, 0, -0.079],
     [-0.008, 0.169, 0.078, 0, -0.069], [0.042, 0.152, 0.069, 0, -0.062],
     [0.071, 0.098, 0.04, 0, -0.054],
   ], 10, 0.64)
-  if (variant === 1) loft(shin, k.shell, [
-    [-0.066, 0.074, 0.028, 0, -0.104], [-0.017, 0.141, 0.043, 0, -0.098],
+  loft(shin, variant === 1 ? k.shell : graphite, [
+    [-0.066, 0.074, 0.028, 0, -0.107,.67], [-0.017, 0.141, 0.043, 0, -0.102],
     [0.024, 0.129, 0.038, 0, -0.096], [0.048, 0.092, 0.025, 0, -0.084],
   ], 8, 0.56)
-  loft(shin, gasket, [
-    [-0.381, 0.138, 0.166], [-0.321, 0.151, 0.162, 0, 0.006],
-    [-0.284, 0.16, 0.166, 0, 0.015], [-0.256, 0.154, 0.172, 0, 0.016],
-  ])
-  loft(shin, k.panel, [[-0.288, 0.162, 0.185, 0, 0.012], [-0.26, 0.162, 0.183, 0, 0.014]])
-  loft(foot, ink, [
-    [-0.091, 0.134, 0.289, 0, -0.054], [-0.074, 0.149, 0.306, 0, -0.056],
-    [-0.048, 0.148, 0.303, 0, -0.057],
-  ], 12, 0.56)
-  loft(foot, gasket, [
-    [-0.053, 0.146, 0.297, 0, -0.056], [-0.016, 0.143, 0.283, 0, -0.058],
-    [0.008, 0.137, 0.239, 0, -0.042], [0.051, 0.13, 0.18, 0, -0.01],
-    [0.127, 0.134, 0.146, 0, 0.005],
-  ], 12, 0.61)
-  box(foot, k.panel, 0, 0.011, 0.077, 0.089, 0.063, 0.018)
-  for (let i = 0; i < 4; i++) box(foot, graphite, 0, 0.056 - 0.015 * i, -0.093 - 0.018 * i, 0.081, 0.009, 0.013, 0.51)
+  box(shin,ink,0,-.019,-.125,.049,.009,.005)
+  boot(mesh,k,shin,foot)
 }
 
 function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, variant, wrist) {
@@ -235,17 +234,17 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
   }
   box(upper,k.panel,s*.098,-.089,0,.009,.047,.073)
   box(upper,k.harness,s*.103,-.089,0,.003,.014,.052)
-  oval(lower, gasket, [0, -0.006, 0], [0.073, 0.079, 0.075])
+  oval(lower, k.cloth, [0, -.006, 0], [.068,.073,.067])
   loft(lower, k.cloth, [
     [-0.287, 0.101, 0.112], [-0.181, 0.128, 0.14], [-0.122, 0.149, 0.155],
     [-0.073, 0.151, 0.146], [-0.051, 0.143, 0.137, 0, 0, 0.72],
     [-0.021, 0.147, 0.144], [0.024, 0.134, 0.133],
-  ], 12)
+  ], 12, .79, 0)
   loft(lower, k.panel, [
     [-0.219, 0.064, 0.092, s * 0.029], [-0.169, 0.098, 0.147, s * 0.027],
-    [-0.078, 0.11, 0.166, s * 0.029], [-0.044, 0.076, 0.128, s * 0.041],
+    [-0.078, 0.118, 0.168, s * 0.031], [-0.044, 0.076, 0.128, s * 0.041],
   ], 10, 0.66)
-  loft(lower, gasket, [[-0.294, 0.11, 0.119], [-0.262, 0.127, 0.126], [-0.214, 0.126, 0.133]])
+  loft(lower, gasket, [[-0.294, 0.11, 0.119], [-0.262, 0.127, 0.126], [-0.214, 0.126, 0.133]],10,.79,2)
   box(lower, graphite, s * 0.061, -0.229, 0, 0.031, 0.067, 0.084)
   box(lower, glass, s * 0.078, -0.229, 0, 0.008, 0.051, 0.069)
   box(lower, k.signal, s * 0.083, -0.234, 0, 0.003, 0.009, 0.051)
@@ -306,6 +305,7 @@ export function buildKit(team, rig, variant = 0, wrist = false) {
     k.pants = team === 'a' ? 0x49463a : 0x303940
   }
   const mesh = tailor(new Map([
+    [bootSurfaces.tread,RUBBER], [bootSurfaces.nubuck,WEB], [bootSurfaces.sole,RUBBER], [bootSurfaces.eyelet,ALLOY],
     [k.skin, RUBBER], [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, WEB], [k.shell, PLATE], [k.edge, ALLOY],
     [k.harness, WEB], [gasket, RUBBER], [ink, RUBBER], [graphite, PLATE], [alloy, ALLOY],
     [k.signal, k.lamp], [k.visor, GLASS], [glass, GLASS], [k.marking, WEB],
@@ -317,5 +317,21 @@ export function buildKit(team, rig, variant = 0, wrist = false) {
     legs(mesh, k, limb, variant)
     arms(mesh, k, limb, variant, wrist)
   }
-  return mesh.finish()
+  const kit = mesh.finish()
+  // Fit the light runner's narrower jacket and sleeve pattern without
+  // scaling the skeleton, sight height, grip locations or ground contacts.
+  if (variant === 2) {
+    const { position, normal, skinIndex } = kit.attributes
+    const width = { Spine:.911, 'Power pack':.911, Pelvis:.964, Sleeve:.91, Forearm:.94, Thigh:.96, Shin:.96 }
+    const sizes = rig.bones.map(bone => width[bone.name.split('.')[0]] ?? 1)
+    for (let i = 0; i < position.count; i++) {
+      const fit = sizes[skinIndex.getX(i)]
+      if (fit === 1) continue
+      position.setX(i, position.getX(i)*fit)
+      const x = normal.getX(i)/fit, y = normal.getY(i), z = normal.getZ(i)
+      const length = Math.hypot(x,y,z)
+      normal.setXYZ(i, x/length, y/length, z/length)
+    }
+  }
+  return skinSeams(shadeKit(kit,variant,wrist), rig.limbs)
 }
