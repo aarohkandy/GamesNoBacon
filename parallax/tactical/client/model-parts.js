@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fitPlates, scorePlates } from './finger-coating.js'
 import { relief } from './surface-relief.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -33,6 +34,7 @@ function contactMap(pixels, size, skin) {
     stroke(x + dx * .72, y + dy * .72, x + dx, y + dy, width * .47, .76)
   }
   if (skin) {
+    scorePlates(stroke,scrape)
     // Back plate under the 19 mm dial and cuff shoulders, in bind space.
     stroke(1, 41, 1, 41, 20.5, -.94, 3.6)
     for (const sign of [-1, 1]) {
@@ -221,7 +223,7 @@ function finishVertices(geometry, uniform = null, mount = null) {
 
 // The shared articulated rig is authored in millimetres and in bone space.
 // Project its fabric there so the weave follows each bending phalanx.
-export function dressSkin(mesh) {
+export function dressSkin(mesh, painted = mesh.geometry.attributes.position.count) {
   const pos = mesh.geometry.getAttribute('position')
   const uv = new Float32Array(pos.count * 2)
   for (let i = 0; i < pos.count; i++) {
@@ -230,6 +232,7 @@ export function dressSkin(mesh) {
   }
   mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   finishVertices(mesh.geometry)
+  fitPlates(mesh.geometry, painted, span)
   Object.assign(mesh.material, {
     map: weave, onBeforeCompile: finishShader,
   })

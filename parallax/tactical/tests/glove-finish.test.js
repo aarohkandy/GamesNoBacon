@@ -152,3 +152,32 @@ test('both hands and all four modules share the two original mipmapped texture s
   }
   hands.forEach(hand => hand.dispose())
 })
+
+test('each of the fifteen finger guards has its own scored contact pattern and bare edges', t => {
+  for(const left of [false,true]) {
+    const glove = createGauntlet(left)
+    t.after(glove.dispose)
+    const mesh = glove.frame.getObjectByProperty('isSkinnedMesh',true)
+    const { skinIndex, finish, uv } = mesh.geometry.attributes
+    const { width, height, data } = mesh.material.map.image
+    const masks = new Set()
+    for(let bone=3;bone<18;bone++) {
+      let minU=1, minV=1, maxU=0, maxV=0, count=0
+      for(let i=0;i<finish.count;i++) {
+        if(skinIndex.getX(i)!==bone || Math.abs(finish.getX(i)-.5)>.01) continue
+        count++
+        minU=Math.min(minU,uv.getX(i)); maxU=Math.max(maxU,uv.getX(i))
+        minV=Math.min(minV,uv.getY(i)); maxV=Math.max(maxV,uv.getY(i))
+      }
+      assert.equal(count,32,'guard vertices on bone '+bone)
+      assert.ok(minU>0 && maxU<1 && minV>0 && maxV<1)
+      const patch = []
+      for(let y=Math.ceil(minV*height);y<maxV*height;y++) {
+        for(let x=Math.ceil(minU*width);x<maxU*width;x++) patch.push(data[4*(x+y*width)+3])
+      }
+      assert.ok(Math.min(...patch)<60 && Math.max(...patch)>205)
+      masks.add(patch.join(','))
+    }
+    assert.equal(masks.size,15)
+  }
+})

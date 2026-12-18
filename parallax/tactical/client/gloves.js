@@ -3,7 +3,7 @@ import { buildGlove } from '../../src/gloveModel.ts'
 import { dressSkin, Parts, shadeGauges } from './model-parts.js'
 import { buildGuard, compressionSleeve, guardFinish } from './sleeve.js'
 import { compass, lamps } from './wrist-instruments.js'
-import { tailorFingers } from './glove-wear.js'
+import { burnish, tailorFingers } from './glove-wear.js'
 
 const ink = 0x0b141c, seal = 0x172330, steel = 0x647985, titanium = 0xb0bec0
 const kit = {
@@ -83,14 +83,15 @@ function teamFinish(mesh, left) {
   g.setIndex(new THREE.BufferAttribute(g.index.array.filter(i => g.attributes.skinIndex.getX(i) !== 1), 1))
   if (!emissive) tailorFingers(mesh, left)
   const color = mesh.geometry.getAttribute('color')
-  const pixels = color.array.slice(0, painted * 3)
   const paint = new THREE.Color(), glow = new THREE.Color()
   if (!emissive) {
-    dressSkin(mesh)
+    dressSkin(mesh, painted)
+    burnish(mesh.geometry.attributes, painted)
     // The tan repair and the dark knuckle folds use the same matte weave.
     const { finish } = mesh.geometry.attributes
     for (let i = painted; i < color.count; i++) finish.setXYZW(i, 1, .89, 0, 0)
   }
+  const pixels = color.array.slice(0, painted * 3)
   return team => {
     paint.setHex(kit[team].paint)
     glow.setHex(kit[team].light)

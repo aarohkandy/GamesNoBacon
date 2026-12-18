@@ -12,8 +12,8 @@ const sizes = [10.5, 10.7, 10.1, 8.9, 13.5]
 
 // The soft inserts between guards collect grime where they fold. The exposed
 // leading edges of the index and thumb polish up against the charge cell.
-function burnish({ skinIndex, color, position }) {
-  for (let i = 0; i < color.count; i++) {
+export function burnish({ skinIndex, color, position }, painted) {
+  for (let i = 0; i < painted; i++) {
     const bone = skinIndex.getX(i)
     if (bone < 3) continue
     const digit = Math.floor((bone - 3) / 3)
@@ -30,7 +30,6 @@ function burnish({ skinIndex, color, position }) {
 
 export function tailorFingers(mesh, left) {
   const original = mesh.geometry
-  burnish(original.attributes)
   const position = [], color = [], index = [], bone = [], weight = []
 
   // Loft a band over the actual padded profile. Each point carries the same
