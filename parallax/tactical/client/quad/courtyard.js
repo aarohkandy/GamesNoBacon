@@ -1,4 +1,5 @@
-import { petals,mist } from './spring.js'
+import { fountain } from './fountain.js'
+import { petals } from './spring.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
 import { boxes } from '../../shared/quad.js'
@@ -39,27 +40,9 @@ export function fallen(group,low){
 
 export function springAir(group,low){
   const drift=petals(group,low)
-  const water=new T.BufferGeometry()
-  const drops=new Float32Array((low?1500:4210)*3)
-  water.setAttribute('position',new T.BufferAttribute(drops,3))
-  const jets=new T.Points(water,new T.PointsMaterial({map:mist(),color:0xdeefff,size:.133,transparent:true,opacity:.57,depthWrite:false}))
-  jets.position.set(0,.772,-33)
-  jets.frustumCulled=false
-  group.add(jets)
+  const spray=fountain(group,low)
   return (time,camera,reduced)=>{
     drift(time,camera,reduced)
-    jets.visible=Math.abs(camera.position.z+33)<100
-    if(!jets.visible)return
-    const n=drops.length/3
-    for(let i=0;i<n;i++){
-      const a=i*2.399963
-      const t=(time*(i%2?.59:.84)+i*.261273)%1
-      const y=4*t*(1-t)
-      const r=i%2?.18+(i%32)/32*t*1.46:2.71-2*t
-      drops[3*i]=r*Math.sin(a)
-      drops[3*i+1]=y*(i%2?6.24+.695*Math.sin(i*79):1.7)
-      drops[3*i+2]=r*Math.cos(a)
-    }
-    water.attributes.position.needsUpdate=true
+    spray(time,camera,reduced)
   }
 }

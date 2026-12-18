@@ -1,3 +1,4 @@
+import { jets } from './fountain.js'
 import { kiosk } from './market.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
@@ -81,8 +82,10 @@ export function ornaments(kit,b,vapour){
       f.box(0,y,0,w,h,w,color,'concrete')
     }
     f.box(0,.749,0,10.32,.023,10.32,0x67aeb5,'water')
-    for(const x of [-1,0,1])for(const z of [-1,0,1]){
-      f.pipe(2.71*x,.773,2.71*z,.213,.064,iron,'metal')
+    for(const {x,z} of jets){
+      f.pipe(x,.773,z,.213,.064,iron,'metal',16)
+      f.pipe(x,.812,z,.157,.038,bronze,'metal',16)
+      f.pipe(x,.835,z,.087,.032,iron,'metal',16)
     }
   }
 }

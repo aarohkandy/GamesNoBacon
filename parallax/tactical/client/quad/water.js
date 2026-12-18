@@ -67,9 +67,15 @@ function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
         #if BASIN == 1
           vec2 pos=p.xz-vec2(0.,-33.);
           float radius=length(pos);
-          float surge=sin(22.*radius-time*13.+gradient.x*19.)*.087;
-          gradient+=normalize(pos+.001)*surge*exp(-.38*radius);
-          float boil=(.55+gradient.y*5.)*(1.-smoothstep(.1,2.21,radius));
+          vec2 radial=normalize(pos+.001);
+          float ring=abs(radius-.82);
+          float offset=gradient.x*7.+sin(pos.x*3.+time)*.57;
+          float crest=sin(22.*ring-time*13.+offset);
+          float surge=sin(11.*ring-time*8.+gradient.y*26.);
+          gradient+=radial*sign(radius-.82)*(crest*.095+surge*.061)*exp(-.44*ring);
+          float foam=texture2D(slope,pos*.302+vec2(time*.02,time*.07)+gradient*.24).x;
+          float boil=smoothstep(.37,.79,foam+surge*.128+crest*.116+.26-ring*.365);
+          boil+=max(0.,foam-.48)*(1.-smoothstep(1.2,2.79,radius));
         #elif BASIN == 2
           gradient*=.29;
           vec2 pos=vec2(abs(p.x-100.)-7.63,p.z+9.);
@@ -92,7 +98,7 @@ function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
         vec3 reflection=mix(sky,reflectance,deckBlend*(1.-smoothstep(.44,.5,edge)));
         vec3 base=mix(vec3(.012,.066,.073),vec3(.044,.136,.152),.5+gradient.x*3.);
         #if BASIN == 1
-          base+=vec3(.36,.46,.5)*max(0.,boil);
+          base+=vec3(.56,.61,.63)*boil;
           fresnel=.172+.828*fresnel;
         #elif BASIN == 2
           fresnel=.354+.646*fresnel;
