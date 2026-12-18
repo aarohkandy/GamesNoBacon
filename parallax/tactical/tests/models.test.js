@@ -110,12 +110,12 @@ test('fire, charge, reload and objective animation track live match state', () =
 test('two first-person views can independently display charge and release their own geometry', () => {
   const first = playerView(), second = playerView()
   first.pose({ gun: 'pulse', ammo: 0 })
-  second.pose({ gun: 'pulse', ammo: 14 })
+  second.pose({ gun: 'pulse', ammo: GEAR.pulse.mag })
   const meterA = first.view.group.getObjectByName('chargeMeter/light').geometry
   const meterB = second.view.group.getObjectByName('chargeMeter/light').geometry
   assert.notEqual(meterA, meterB)
   assert.equal(meterA.drawRange.count, 0)
-  assert.ok(meterB.drawRange.count > 0)
+  assert.equal(meterB.drawRange.count, meterB.index.count)
   let disposed = 0
   meterA.addEventListener('dispose', () => { disposed++ })
   meterB.addEventListener('dispose', () => { disposed++ })

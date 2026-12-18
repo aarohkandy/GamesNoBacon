@@ -31,7 +31,7 @@ function scrimmage(map, seed) {
       if (event.type === 'round') {
         linked = null
         assert.equal(g.phase, 'buy')
-        assert.ok(g.players.every(p => p.bot && p.alive && p.hp === 100 && roster.get(p.id) === p.team))
+        assert.ok(g.players.every(p => p.bot && p.alive && p.hp === RULES.maxHealth && roster.get(p.id) === p.team))
         if (matchOver) {
           assert.equal(g.round, 1)
           assert.deepEqual(g.score, { a: 0, b: 0 })

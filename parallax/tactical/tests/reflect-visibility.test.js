@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { reflectionPass } from '../client/deck-reflection.js'
 import { createEffects } from '../client/effects.js'
+import { RULES } from '../shared/rules.js'
 
 // No WebGL context. The fake driver only records which objects the pass offers
 // to the renderer and catches allocations on views where no deck is visible.
@@ -96,7 +97,7 @@ function match(t) {
   const effects = createEffects(setup.scene)
   t.after(() => effects.dispose())
   const me = { id: 1, x: 0, y: 0, z: 29, team: 'a', alive: true }
-  const ally = { ...me, id: 2, x: 1.6, hp: 100, name: 'Sable' }
+  const ally = { ...me, id: 2, x: 1.6, hp: RULES.maxHealth, name: 'Sable' }
   const game = { players: [me, ally], device: { x: 0, z: 26, site: 'A', remaining: 22 }, time: 1, round: 1 }
   const activate = () => {
     effects.shot({ ...me, y: 1.6, tx: .1, ty: 0, tz: 26 }, true)

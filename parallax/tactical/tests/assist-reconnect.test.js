@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, joinGame, leaveGame, resumeGame, RULES, step } from '../shared/game.js'
+import { GEAR } from '../shared/gear.js'
 
 function setup(mode = 'lan') {
   const game = createGame({ mode, seed: 31415 })
@@ -10,12 +11,14 @@ function setup(mode = 'lan') {
   game.phase = 'live'
   Object.assign(first, { x: -1, z: 29 })
   Object.assign(second, { x: 1, z: 29 })
-  Object.assign(foe, { x: 0, z: 25 })
+  // Keep the assist and elimination one tick apart on a wounded target.
+  const remaining = GEAR.pulse.damage * 2
+  Object.assign(foe, { x: 0, z: 25, hp: remaining })
   const fire = p => step(game, new Map([[p.id, {
     fire: true, aim: true, yaw: Math.atan2(p.x - foe.x, p.z - foe.z), pitch: 0
   }]]))
   fire(first)
-  assert.ok(foe.alive && foe.hp < 100)
+  assert.ok(foe.alive && foe.hp < remaining)
   return { game, first, second, finish: () => {
     fire(second)
     assert.equal(second.kills, 1)
