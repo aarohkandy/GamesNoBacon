@@ -1,3 +1,4 @@
+import { garden } from '../../shared/garden.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
 import { boxes } from '../../shared/quad.js'
@@ -6,15 +7,15 @@ import { lake } from '../../shared/quad-explore.js'
 // Light lost to walls and tree cover persists between cast shadows. Generate
 // a single static irradiance mask in world space, independent of the eye.
 export function shadeSoil(group,low){
-  const width=low?640:1536,height=Math.round(width*138/112)
+  const width=low?1000:2352,height=Math.round(width*138/194)
   const canvas=document.createElement('canvas')
   canvas.width=width
   canvas.height=height
   const ctx=canvas.getContext('2d')
-  ctx.scale(width/112,height/138)
+  ctx.scale(width/194,height/138)
   ctx.translate(56,82)
   ctx.fillStyle='#000'
-  ctx.fillRect(-56,-82,112,138)
+  ctx.fillRect(-56,-82,194,138)
   function shade(x,z,r,tone){
     const g=ctx.createRadialGradient(x,z,0,x,z,r)
     g.addColorStop(0,'rgba(255,255,255,'+tone+')')
@@ -23,7 +24,7 @@ export function shadeSoil(group,low){
     ctx.fillStyle=g
     ctx.fillRect(x-r,z-r,r*2,r*2)
   }
-  for(const b of [...boxes,...lake]){
+  for(const b of [...boxes,...lake,...garden]){
     const {x,z,kind,w,d}=b
     if(z< -82 || b.y>0 || kind==='library'||kind==='rail'||kind==='fence')continue
     if(kind==='cherry'||kind==='pine'){
@@ -42,11 +43,11 @@ export function shadeSoil(group,low){
     }
   }
   const map=new T.CanvasTexture(canvas)
-  const surface=new T.Mesh(new T.PlaneGeometry(112,138),new T.MeshBasicMaterial({
+  const surface=new T.Mesh(new T.PlaneGeometry(194,138),new T.MeshBasicMaterial({
     alphaMap:map,color:0x160f17,transparent:true,opacity:.72,depthWrite:false
   }))
   surface.name='UW / canopy occlusion'
-  surface.position.set(0,.039,-13)
+  surface.position.set(41,.039,-13)
   surface.rotation.x=-Math.PI/2
   surface.renderOrder=-3
   group.add(surface)

@@ -1,3 +1,4 @@
+import { lawns as botany } from '../../shared/garden.js'
 import * as T from 'three'
 import { scan } from '../bay-surfaces.js'
 import { meadow,shadeSoil } from './turf.js'
@@ -43,14 +44,17 @@ export function campusGround(scene,quality) {
     plane.receiveShadow=true
     group.add(plane)
   }
-  surfaces(material('red_brick_floor',.46,low,{color:0xf1d8c9,roughness:.81},1.23),[[-56,-82,112,138]],0)
+  surfaces(material('red_brick_floor',.46,low,{color:0xf1d8c9,roughness:.81},1.23),[[-56,-82,194,138]],0)
   surfaces(material('patterned_brick_floor_02',.453,low,{color:0xffc0a5,roughness:.68},1.09),
     [[-2.73,5,5.46,48],[-56,-53,112,30]],.006)
+  surfaces(material('patterned_brick_floor_02',.39,low,{color:0xd5dcc8,roughness:.53},1.09),
+    [[82,-38,36,60]],.01)
   const lawns=[]
   for(const x of [-16.9,3.08])for(const z of [6,16,26,36])lawns.push([x,z,13.82,7.9])
   for(const x of [-52,31])for(const z of [10,33])lawns.push([x,z,21,10])
   for(const x of [-54,26])lawns.push([x,-53,28,14])
   lawns.push([-55,-81,48,14],[8,-81,46,14],[-48,-65,41,6],[7,-65,42,6])
+  lawns.push(...botany)
   surfaces(material('grass_ground',.28,low,{color:0x9cd768,roughness:1}),lawns,.024)
   const kerbs=[]
   for(const [x,z,w,h] of lawns) {

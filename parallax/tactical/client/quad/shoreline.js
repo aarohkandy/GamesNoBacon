@@ -24,7 +24,7 @@ function tower(f){
   f.box(0,25.4,0,4.84,.31,4.84,stone,'concrete')
   f.pipe(0,27.84,0,.056,4.9,metal,'trim')
 }
-function fence(f,w){
+export function fence(f,w){
   for(const h of [.15,.93,1.076])f.box(0,h,0,w,.074,.096,metal,'steel')
   for(let i=-w/2;i<=w/2;i+=.241)f.box(i,.553,0,.028,.99,.034,metal,'trim')
   for(let i=-w/2;i<=w/2;i+=3.5)f.pipe(i,.611,0,.076,1.2,metal,'trim',6)
@@ -91,13 +91,13 @@ export function town(kit,low){
   f.box(0,-1.4,199,822,1.68,152,0x72834d,'pasture')
   for(const s of [-1,1]){
     f.box(s*202,-1.61,-105,224,2.16,60,0x7f894c,'pasture')
-    f.box(s*63,-.055,2,8,.104,165,0x514e49,'trim')
-    for(let j=0;j<14;j++)f.box(s*63,.007,j*12-77,.13,.014,5,white,'trim')
+    f.box(s>0?145:-63,-.055,2,8,.104,165,0x514e49,'trim')
+    for(let j=0;j<14;j++)f.box(s>0?145:-63,.007,j*12-77,.13,.014,5,white,'trim')
   }
   for(let row=0;row<5;row++){
     for(let j=0;j<22;j++){
       for(const s of [-1,1]){
-        const x=s*(82+row*32+rand()*9), z=-61+j*18.8
+        const x=s*((s>0?164:82)+row*32+rand()*9), z=-61+j*18.8
         const w=12+rand()*8,d=10+rand()*5,h=7+rand()*rand()*(row?42:15)
         f.box(x,h*.5,z,w,h,d,[0xb4a28a,0x878d94,0x916a54,0xa59387][j%4],'trim')
         f.box(x,h-.13,z,w+.46,.36,d+.46,0xc3c1b4,'trim')
@@ -110,7 +110,7 @@ export function town(kit,low){
     }
   }
   for(let i=0;i<(low?106:216);i++){
-    const x=i%4<2?(i%2?1:-1)*(58+rand()*20):rand()*138-69
+    const x=i%4<2?(i%2?140+rand()*20:-58-rand()*20):rand()*212-69
     const z=i%4<2?-73+rand()*199:59+rand()*62
     fir(f,x,z,-.3,7+rand()*13,rand)
   }

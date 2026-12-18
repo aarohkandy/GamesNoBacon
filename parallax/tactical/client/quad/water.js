@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import { reflectionPass } from '../deck-reflection.js'
 import { sun } from './light.js'
@@ -37,12 +38,11 @@ function ripples() {
   return tex
 }
 
-export function water(scene,group){
-  const y=-.49
-  const noise=ripples()
+function reservoir(scene,group,geometry,noise,name,mode,x,y,z){
   const uniforms={time:{value:0},sun:{value:new T.Vector3(...sun).normalize()},
     slope:{value:noise},deckBlend:{value:0},deckProject:{value:new T.Matrix4()},deckMirror:{value:null}}
-  const surface=new T.Mesh(new T.PlaneGeometry(990,510),new T.ShaderMaterial({
+  const surface=new T.Mesh(geometry,new T.ShaderMaterial({
+    defines:{BASIN:mode},
     uniforms,
     vertexShader:`
       varying vec3 p;
@@ -64,6 +64,20 @@ export function water(scene,group){
         vec2 gradient=(texture2D(slope,a+time*vec2(.014,.035)).rg-.5)*.176;
         gradient+=(texture2D(slope,b*2.19+time*vec2(-.012,.044)).rg-.5)*.127;
         gradient+=(texture2D(slope,b*5.82+time*vec2(.11,.061)).rg-.5)*.108;
+        #if BASIN == 1
+          vec2 pos=p.xz-vec2(0.,-33.);
+          float radius=length(pos);
+          float surge=sin(22.*radius-time*13.+gradient.x*19.)*.087;
+          gradient+=normalize(pos+.001)*surge*exp(-.38*radius);
+          float boil=(.55+gradient.y*5.)*(1.-smoothstep(.1,2.21,radius));
+        #elif BASIN == 2
+          gradient*=.29;
+          vec2 pos=vec2(abs(p.x-100.)-7.63,p.z+9.);
+          vec2 splash=pos-vec2(.25,-.83);
+          float radius=length(splash);
+          float t=mod(time,3.7)-radius*.74;
+          gradient+=normalize(splash+.001)*sin(29.*t)*.058*exp(-radius*1.1)*smoothstep(0.,.1,t)*(1.-smoothstep(.12,.71,t));
+        #endif
         vec3 n=normalize(vec3(gradient.x,1.,gradient.y));
         vec3 v=normalize(cameraPosition-p);
         vec3 r=reflect(-v,n);
@@ -77,6 +91,13 @@ export function water(scene,group){
         vec3 reflectance=texture2D(deckMirror,clamp(uv,.002,.998),.58).rgb;
         vec3 reflection=mix(sky,reflectance,deckBlend*(1.-smoothstep(.44,.5,edge)));
         vec3 base=mix(vec3(.012,.066,.073),vec3(.044,.136,.152),.5+gradient.x*3.);
+        #if BASIN == 1
+          base+=vec3(.36,.46,.5)*max(0.,boil);
+          fresnel=.172+.828*fresnel;
+        #elif BASIN == 2
+          fresnel=.354+.646*fresnel;
+          base=vec3(.021,.073,.044)*(.85+gradient.y*3.);
+        #endif
         vec3 tint=mix(base,reflection*vec3(.8,.87,.92),fresnel);
         tint+=vec3(1.,.835,.658)*(pow(spec,310.)*.53+pow(spec,2650.)*14.);
         tint=mix(tint,vec3(.36,.518,.61),smoothstep(91.,516.,dist)*.53);
@@ -86,20 +107,38 @@ export function water(scene,group){
       }
     `
   }))
-  surface.name='UW / waterline'
+  surface.name='UW / '+name
   surface.rotation.x=-Math.PI/2
-  surface.position.set(0,y,-328)
-  surface.material.addEventListener('dispose',()=>noise.dispose())
+  surface.position.set(x,y,z)
+  surface.userData.skipDeckReflection=true
+  if(mode===0)surface.material.addEventListener('dispose',()=>noise.dispose())
   group.add(surface)
   const reflect=reflectionPass(scene,surface,uniforms,y)
+  return {uniforms,reflect}
+}
+
+// Only the local body of water can request a mirror pass. Both lily
+// pools share one plane, one projector and one render target.
+export function water(scene,group){
+  const noise=ripples()
+  const beds=[-7.63,7.63].map(x=>new T.PlaneGeometry(5.305,5.619).translate(x,0,0))
+  const pools=mergeGeometries(beds)
+  for(const bed of beds)bed.dispose()
+  const surfaces=[
+    reservoir(scene,group,new T.PlaneGeometry(990,510),noise,'waterline',0,0,-.49,-328),
+    reservoir(scene,group,new T.PlaneGeometry(10.29,10.29),noise,'fountain',1,0,.771,-33),
+    reservoir(scene,group,pools,noise,'lily pools',2,100,.698,-9)
+  ]
   const update=(time,camera,renderer,quality)=>{
-    uniforms.time.value=time
-    if(camera.position.z> -35){
-      uniforms.deckBlend.value=0
-      return
+    const {x,z}=camera.position
+    const near=Math.abs(x-100)<25&&Math.abs(z+9)<29 ? 2 :
+      Math.abs(x)<26&&Math.abs(z+33)<20 ? 1 : z<-35 ? 0 : -1
+    for(const [i,{uniforms,reflect}] of surfaces.entries()){
+      uniforms.time.value=time
+      if(i===near)reflect(time,camera,renderer,quality)
+      else uniforms.deckBlend.value=0
     }
-    reflect(time,camera,renderer,quality)
   }
-  update.refreshOmissions=reflect.refreshOmissions
+  update.refreshOmissions=()=>{for(const {reflect} of surfaces)reflect.refreshOmissions()}
   return update
 }
