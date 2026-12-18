@@ -102,9 +102,9 @@ const RELOCK_MS = 750
 const CENTER = 'Face the camera with your head and shoulders centered.'
 const RESET = 'Select Recalibrate to lock on again.'
 
-function idle(status: TrackingState['status'], hint: string, progress = 0): TrackingState {
+function idle(status: TrackingState['status'], hint: string, progress = 0, framing?: TrackingState['framing']): TrackingState {
   return {
-    status, hint, progress, left: null, right: null,
+    status, hint, progress, framing, left: null, right: null,
     aimX: 0.5, aimY: 0.5, turn: 0, look: 0, forward: 0, strafe: 0,
     run: false, fire: false, interact: false,
   }
@@ -361,13 +361,20 @@ export class Gestures {
     const candidate = this.candidate
     if (frame.poses.length === 0 && candidate && candidate.misses < 2) {
       candidate.misses++
-      return this.stop(idle('calibrating', 'Hold still, arms relaxed.', candidate.observed / HOLD_STILL_MS))
+      return this.stop(idle('calibrating', 'Hold still, arms relaxed.', candidate.observed / HOLD_STILL_MS,'hold'))
     }
     const centered = players.filter(isCentered)
     const p = centered[0]
     if (!p || p.y > 0.76) {
       this.candidate = undefined
-      return this.stop(idle('calibrating', CENTER))
+      // Give mirror directions only for a single identifiable subject.
+      // These hints never change the identity or stability requirements.
+      const solo=frame.poses.length===1 ? players[0] : undefined
+      const a=frame.poses[0]?.[11], b=frame.poses[0]?.[12]
+      const width=frame.poses.length===1 && visible(a) && visible(b) ? a.x-b.x : 0
+      const cue=solo ? solo.y>.76 ? 'low' : solo.x<.5 ? 'right' : 'left' :
+        width>.80 ? 'back' : width>.03 && width<.095 ? 'closer' : undefined
+      return this.stop(idle('calibrating', CENTER,0,cue))
     }
     if (centered.length > 1 || contested(frame.poses, p)) {
       this.candidate = undefined
@@ -375,13 +382,13 @@ export class Gestures {
     }
     if (handsRaised(p)) {
       this.candidate = undefined
-      return this.stop(idle('calibrating', 'Lower both hands and relax your shoulders.'))
+      return this.stop(idle('calibrating', 'Lower both hands and relax your shoulders.',0,'rest'))
     }
     const shape = proportions(p)
     if (!candidate || !matches(candidate.torso, p, 0.14, 0.16) ||
         changedShape(candidate.shape, shape, candidate.misses > 0)) {
       this.candidate = { torso: snapshot(p), shape, observed: 0, seenAt: now, misses: 0 }
-      return this.stop(idle('calibrating', 'Hold still, arms relaxed.'))
+      return this.stop(idle('calibrating', 'Hold still, arms relaxed.',0,'hold'))
     }
     // Charge only this successful frame's interval, never the time since
     // the last successful detection. Bound credit after a delayed restart.
@@ -391,7 +398,7 @@ export class Gestures {
     candidate.shape = shape
     candidate.torso = blend(candidate.torso, p, 0.18)
     const progress = candidate.observed / HOLD_STILL_MS
-    if (progress < 1) return this.stop(idle('calibrating', 'Hold still, arms relaxed.', progress))
+    if (progress < 1) return this.stop(idle('calibrating', 'Hold still, arms relaxed.', progress,'hold'))
     this.baseline = candidate.torso
     this.candidate = undefined
     return this.accept(frame, players, p, this.baseline, 0)

@@ -35,6 +35,7 @@ export type TrackingState = {
   status: 'calibrating' | 'locked' | 'lost' | 'ambiguous'
   hint: string
   progress: number
+  framing?: 'right' | 'left' | 'closer' | 'back' | 'low' | 'rest' | 'hold'
   aimX: number
   aimY: number
   turn: number

@@ -6,6 +6,7 @@ import test from 'node:test'
 // modules and browser objects, so changes to the readiness checks are tested.
 class Element extends EventTarget {
   dataset = {}
+  style = { removeProperty() {} }
   classList = { toggle() {} }
   get valueAsNumber() { return Number(this.value) }
   appendChild(child) { return child }
@@ -15,8 +16,8 @@ class Element extends EventTarget {
   setAttribute() {}
 }
 
-const blocked = [true, true, true, true]
-const ready = [false, false, false, false]
+const blocked = [true, true, true, true, true]
+const ready = [false, false, false, false, false]
 
 async function loadMenu(t, scenario) {
   const elements = new Map()
@@ -24,9 +25,10 @@ async function loadMenu(t, scenario) {
     if (!elements.has(id)) elements.set(id, new Element())
     return elements.get(id)
   }
+  byId('camera-entry').hidden = true
   const form = byId('match-form')
   form.inert = true
-  const buttons = ['play', 'play-camera', 'camera-practice'].map(byId)
+  const buttons = ['play', 'play-camera', 'camera-practice', 'setup-start'].map(byId)
   const state = () => [form.inert, ...buttons.map(button => button.disabled)]
   const submit = () => form.dispatchEvent(Object.assign(new Event('submit'), { submitter: buttons[0] }))
   const sockets = [], duringDraw = [], frames = []
@@ -50,14 +52,14 @@ async function loadMenu(t, scenario) {
     constructor() { super(); sockets.push(this) }
     send(packet) { this.sent.push(JSON.parse(packet)) }
   }
-  const location = new URL('http://localhost/')
+  const location = new URL('http://localhost/'+(scenario==='failure'?'?setup=1':''))
   const storage = { getItem: () => null, setItem() {}, removeItem() {} }
   const globals = {
     document: Object.assign(new EventTarget(), {
       hidden: true, getElementById: byId, createElement: () => new Element(), querySelectorAll: () => []
     }),
     window: Object.assign(new EventTarget(), { location, isSecureContext: true }),
-    location, sessionStorage: storage, localStorage: storage, WebSocket: Socket,
+    location, history: { replaceState() {} }, sessionStorage: storage, localStorage: storage, WebSocket: Socket,
     requestAnimationFrame: callback => frames.push(callback),
     setInterval: callback => { poll = callback },
     // Change the payload each poll so the real info deduplication cannot
@@ -132,11 +134,14 @@ test('changing quality closes all launch routes during the new draw', async t =>
 
 test('a failed first draw keeps launch blocked through the next server poll', async t => {
   const { state, sockets, byId, poll, start, submit } = await loadMenu(t, 'failure')
+  assert.equal(byId('camera-entry').hidden,false)
   t.mock.method(console, 'error', () => {})
   byId('game').renderer.draw = () => { throw new Error('Shader failure') }
   await start()
   await poll()
   assert.deepEqual(state(), blocked)
+  assert.equal(byId('camera-entry').hidden,true)
+  assert.equal(byId('match-form').hidden,false)
   assert.match(byId('menu-error').textContent, /Shader failure/)
   submit()
   assert.equal(sockets.length, 0)

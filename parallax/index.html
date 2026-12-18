@@ -52,7 +52,18 @@
           </svg>
         </h1>
         <div class="kicker" id="rule-label"><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
+        <div class="kicker" id="setup-label" hidden><span>Camera practice</span><i></i><strong id="setup-name"></strong></div>
       </header>
+      <section id="camera-entry" aria-labelledby="setup-title" hidden>
+        <h2 id="setup-title" style="font:650 clamp(21px,1.75vw,29px)/1.25 Space,sans-serif;margin:0 0 .5em">Which hand do you aim with?</h2>
+        <div class="tabs" role="group" aria-label="Aiming hand">
+          <button id="setup-left" type="button" aria-pressed="false">Left hand</button>
+          <button id="setup-right" type="button" aria-pressed="true">Right hand</button>
+        </div>
+        <p style="line-height:1.55;color:var(--bone);margin:1.4em 0;text-shadow:0 1px 6px #040810">Sit or stand facing the screen. Keep your head and shoulders in view. You’ll try aiming and shooting before you play.</p>
+        <button id="setup-start" disabled data-do="camera" type="button" class="primary"><svg class="icon"><use href="#i-camera"/></svg><span>Enable camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>Video stays on this device.</span><button type="button" id="setup-back">All modes</button></div>
+      </section>
       <form id="match-form" inert aria-busy="true">
         <div class="tabs" role="group" aria-label="Match type">
           <button type="button" id="mode-solo" aria-pressed="true"><svg class="icon"><use href="#i-person"/></svg>Solo vs bots</button>

@@ -89,6 +89,7 @@ try{
   await command({})
   await page.locator('[data-team="a"]').click()
   await page.locator('#camera-practice').click()
+  await page.locator('#setup-start').click()
   await until(()=>window.syntheticWorker===true)
   await until(()=>window.__PARALLAX_TEST__.game().screen==='practice',12000)
   await wait(400)

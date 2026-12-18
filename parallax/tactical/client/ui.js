@@ -195,7 +195,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     levelChanged()
     button('play').disabled = !ready || connecting || offline
     button('play-camera').disabled = !ready || connecting || offline || !window.isSecureContext
-    button('camera-practice').disabled = button('play-camera').disabled
+    button('setup-start').disabled = button('camera-practice').disabled = button('play-camera').disabled
     const buttonLabel = offline ? 'LAN offline' : wrongMap ? 'Switch to ' + ARENAS[server.map] : ''
     const playLabel = explore ? 'Explore with keyboard' : mode === 'solo' ? 'Play with keyboard' : 'Join with keyboard'
     setText('play-label', connecting && !camera ? 'Connecting…' : buttonLabel || playLabel)

@@ -1,3 +1,4 @@
+import { cameraEntry } from './camera-entry.js'
 import { createSoloView, canSwitch } from './solo-view.js'
 import { createPrecisionCue } from './precision.js'
 import { startExplore, prepareExplore } from './explore/mode.js'
@@ -45,6 +46,7 @@ const ui = createUI({
     location.assign(url)
   }
 })
+const dismissCameraEntry=cameraEntry(motion)
 let expedition, staging
 let game, previous, myId, watched, player, renderer, predicted
 let received = 0, lastSent = 0, lastFrame = performance.now(), lastRender = 0
@@ -442,6 +444,7 @@ async function boot() {
     requestAnimationFrame(frame)
   } catch (err) {
     console.error(err)
+    dismissCameraEntry()
     ui.showMenu('Could not load the arena. ' + err.message)
   } finally {
     document.getElementById('arena-load').hidden=true

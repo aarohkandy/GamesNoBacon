@@ -1,3 +1,4 @@
+import { framingCue } from './framing'
 import { STALE_MS } from '../../src/gestures'
 import { LocalCamera } from '../../src/camera'
 import { MotionControl } from './motion-control'
@@ -26,12 +27,15 @@ const ui = `
           <path d="M6 39V8h31m126 0h31v31M6 121v31h31m126 0h31v-31"/>
           <path stroke-dasharray="3 3" d="M34 147l3-24q2-11 20-18l22-9V82q-9-10-9-34C70 8 130 8 130 48q0 24-9 34v14l22 9q18 7 20 18l3 24"/>
         </svg></div>
-        <span class="mx-frame-tag">Mirror &nbsp; / &nbsp; local only</span>
+        <span class="mx-frame-tag" data-part="mirror">Mirror</span>
+        <div data-part="waiting" style="position:absolute;inset:0;display:grid;place-items:center;color:var(--mint)" aria-hidden="true">
+          <svg class="icon" style="height:56px;width:56px"><use href="#i-camera"/></svg>
+        </div>
         <div class="mx-meter"><div></div></div>
       </div>
       <div class="mx-copy">
         <div class="mx-setup">
-          <small>Parallax &nbsp; / &nbsp; Motion control</small>
+          <small data-part="stage">Camera setup</small>
           <h2 data-part="heading"></h2>
         </div>
         <p data-part="hint" role="status"></p>
@@ -127,7 +131,7 @@ export class Motion {
       const sample=this.check(now)
       const one = frame.poses.length===1 && now-frame.capturedAt<=STALE_MS
       const pose = !one ? undefined : sample.status==='locked' ? this.tracker.tracker.subject :
-        this.phase==='calibrating' ? frame.poses[0] : undefined
+        this.phase==='calibrating' && sample.status!=='ambiguous' ? frame.poses[0] : undefined
       this.eyes.frame(this.video,pose,this.underLoad)
       if (pose && document.hasFocus() && (this.mirrored || this.phase!=='match'))
         this.bones.paint(frame,pose,sample,this.tracker.leftHanded,this.eyes.cue.sample(now)?.eyes)
@@ -137,6 +141,13 @@ export class Motion {
       else this.revoke()
     },error=>this.fail(error))
     this.video.addEventListener('loadedmetadata',()=>{
+      if(this.phase==='starting' && this.video.srcObject){
+        this.el('[data-part="waiting"]').hidden=true
+        this.label('id','Camera on')
+        this.label('heading','Finding you')
+        this.label('hint','Look straight ahead and let your hands rest. Tracking is loading on this device.')
+        this.label('mirror','Mirror')
+      }
       if(this.video.videoHeight)this.overlay.style.aspectRatio=this.video.videoWidth+'/'+this.video.videoHeight
     })
     this.root.addEventListener('click',event=>{
@@ -182,6 +193,7 @@ export class Motion {
   private options(){
     this.root.dataset.mirror = String(this.mirrored)
     this.root.dataset.guide = String(this.guide)
+    this.el('.mx-brief').hidden=!this.guide
     this.root.dataset.torso = String(this.tracker.torso)
     this.root.querySelectorAll('[data-motion="torso"]').forEach(b=>b.setAttribute('aria-pressed',String(this.tracker.torso)))
     this.el('[data-motion="mirror"]').setAttribute('aria-pressed',String(this.mirrored))
@@ -229,18 +241,30 @@ export class Motion {
     if(!playing){
       this.root.setAttribute('aria-modal','true')
       this.el('[data-motion="options"]').textContent = document.getElementById('range')?.hidden ? 'Match menu (Esc)' : 'Back to lobby (Esc)'
-      this.el('[data-motion="keyboard"]').focus({preventScroll:true})
+      this.root.tabIndex=-1
+      this.root.focus({preventScroll:true})
     }else{
       this.root.removeAttribute('aria-modal')
       if(this.root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
     }
-    this.label('id',phase==='starting'?'Initializing':phase==='calibrating'?'Center lock':phase==='lost'?'Tracking paused':
-      phase==='error'?'Camera unavailable':'Player locked')
-    this.label('heading',phase==='starting'?'Starting the camera':phase==='calibrating'?'Center your shoulders':
+    this.el('[data-part="waiting"]').hidden=phase!=='starting'
+    const keyboard=this.el('[data-motion="keyboard"]')
+    const retry=this.el('[data-motion="retry"]')
+    keyboard.style.cssText=playing?'':'background:transparent;color:var(--pale);border-color:var(--line)'
+    retry.style.cssText='background:var(--mint);color:#071e27;border-color:var(--mint)'
+    this.label('id',phase==='starting'?'Camera setup':phase==='calibrating'?'Camera on':phase==='lost'?'Tracking paused':
+      phase==='error'?'Camera setup':'Tracking on')
+    this.label('stage',phase==='starting'?'01  /  Camera access':phase==='calibrating'?'02  /  Find your position':
+      phase==='lost'?'Resume tracking':phase==='error'?'Check camera access':'')
+    this.label('mirror',phase==='starting'?'Waiting for camera':'Mirror')
+    this.label('heading',phase==='starting'?'Allow camera access':phase==='calibrating'?'Center yourself':
       phase==='lost'?'Movement stopped':phase==='error'?'Camera unavailable':'')
-    this.label('hint',phase==='starting'?'Allow camera access when prompted. Loading local tracking models.':
-      phase==='calibrating'?'Look at the center of the screen and relax your arms for one second.':'')
+    this.label('hint',phase==='starting'?'Choose Allow if prompted. Your microphone stays off.':
+      phase==='calibrating'?'Face the screen with your hands relaxed.':'')
     if(phase!=='error')this.label('error','')
+  }
+  chooseAimSide(side:'left'|'right') {
+    if(!this.enabled && this.aimSide!==side)this.action('side')
   }
   get aimSide() {return this.tracker.aimSide}
   get supportSide() {return this.tracker.supportSide}
@@ -320,6 +344,15 @@ export class Motion {
     this.meter.style.transform = 'scaleX('+state.progress+')'
     const playing = this.phase==='match'
     const delayed = this.lagSince!==undefined && now-this.lagSince>650
+    if(this.phase==='calibrating' && !delayed){
+      const [heading,hint]=framingCue(state)
+      this.label('heading',heading)
+      this.label('hint',hint)
+      this.label('mirror',state.framing==='hold'?'Hold still  ·  '+Math.round(state.progress*100)+'%':
+        state.framing==='rest'?'Shoulders centered':'Mirror')
+      this.lastHint=hint
+      return
+    }
     const holding = !document.getElementById('range')?.hidden ? 'Hold to start your match' :
       !document.getElementById('kit-offer')?.hidden ? 'Hold to equip your kit' : 'Holding link command'
     const hint = delayed && !playing ? 'Tracking is running slowly. Close other video apps or lower graphics in Settings.' :
@@ -365,7 +398,7 @@ export class Motion {
     this.tracker.setPlaying(this.gameActive&&this.phase==='match')
     if(!this.gameActive || state.status!=='locked')this.revoke()
     this.root.classList.toggle('mx-blocked',!this.gameActive&&!this.pending&&this.phase==='match')
-    if(state.status!=='locked') this.bones.clear()
+    if(state.status!=='locked' && (this.phase!=='calibrating'||state.status==='ambiguous'))this.bones.clear()
     const steer = this.tracker.steer(dt,state)
     const cue = this.eyes.cue.sample(performance.now())
     if(cue && this.gameActive && !this.tracker.torso)steer.yaw = assistTurn(steer.yaw,cue.offset,state)

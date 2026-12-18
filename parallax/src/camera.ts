@@ -11,7 +11,7 @@ function cameraError(error: unknown): Error {
     switch (error.name) {
       case 'NotAllowedError':
       case 'SecurityError':
-        return new Error('Camera access was denied. Allow camera access in your browser and macOS Privacy settings, or play with the keyboard.')
+        return new Error('Camera access was denied. Allow the camera for localhost, then try again. On Mac, check System Settings › Privacy & Security › Camera.')
       case 'NotFoundError':
       case 'OverconstrainedError':
         return new Error('No camera was found. Connect a camera or play with the keyboard.')
@@ -45,7 +45,7 @@ export class LocalCamera {
   async start(): Promise<void> {
     this.stop()
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.createImageBitmap || !globalThis.OffscreenCanvas) {
-      throw new Error('Use an up-to-date browser on localhost for camera play, or play with the keyboard.')
+      throw new Error('Open this localhost link in Chrome or Safari on your Mac, then enable the camera again.')
     }
     const session = new AbortController()
     const { signal } = session

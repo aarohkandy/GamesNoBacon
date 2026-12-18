@@ -55,6 +55,8 @@ try{
     await click('[data-team="a"]')
     if(arena==='cape'){
       await click('#camera-practice')
+      assert.equal(await page.evaluate(()=>window.permissionAttempts),0)
+      await click('#setup-start')
       await page.waitForFunction(()=>window.__PARALLAX_TEST__.snapshot().camera==='denied')
       await click('[data-motion="keyboard"]')
       await screen('practice')
