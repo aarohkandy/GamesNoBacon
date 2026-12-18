@@ -148,7 +148,7 @@ export class MotionControl {
     // Only a visible release can arm a link, kit purchase or practice exit.
     // Missing wrists never gate ordinary movement or torso controls.
     const center = 1-(subject[11].x+subject[12].x)/2
-    this.greeting.observe(observed,support,center,Math.abs(subject[11].x-subject[12].x),subject[0].y)
+    this.greeting.observe(observed,support,center,Math.abs(subject[11].x-subject[12].x),subject[0].y,y+.14*height)
     if(!support){
       this.shoulderArmed = false
       this.supportRestAt = undefined
@@ -241,12 +241,14 @@ export class MotionControl {
     const still = state.interact || !!this.stroke || this.gearPinch && !this.focus
     const freshLift = this.pinchedAtRest && !this.gearArmed && !this.stroke && !this.torsoMode &&
       !state.interact && state.forward > 0
+    const stride = this.torsoMode ? 'hidden' : this.tracker.stride
+    const waving = this.greeting.waving && !this.torsoMode
+    const onFoot = stride==='walk'||stride==='run'
     const retreat = this.backArmed ? command?.retreat??0 : 0
-    const forward = still && !freshLift ? 0 : this.torsoMode ? command?.forward??0 : state.forward||retreat
+    const forward = (still && !freshLift || waving && !onFoot) ? 0 : this.torsoMode ? command?.forward??0 : state.forward||retreat
     const strafe = still || this.torsoMode ? 0 : state.strafe
     const {turn,look,active:aimingHand} = this.sight
     const triggerReady = this.responding && aimingHand && this.fireArmed && this.tracker.triggerReady
-    const stride = this.torsoMode ? 'hidden' : this.tracker.stride
     const hint = blocked ? releaseHint : state.interact ? 'Holding objective' : this.crouched ? 'Crouched' :
       this.stroke==='swap' ? 'Hold pinch to swap' : this.stroke==='reload' ? 'Hold pinch to reload' :
       this.focus ? 'Focus' : fire ? 'Tagging' : forward<0 ? 'Backing up' : this.torsoMode && !aimingHand ? command?.hint || 'Rest your shoulders.' :
@@ -254,7 +256,7 @@ export class MotionControl {
       triggerReady ? state.hint : 'Show an open '+this.aimSide+' hand.'
     return {...state,...this.pending,forward,strafe,fire,turn,look,hint,aimingHand,triggerReady,stride,
       interact:state.interact&&this.shoulderArmed,
-      run:this.torsoMode?!!command?.run:state.run,crouch:this.crouched,aim:this.focus}
+      run:this.torsoMode?!!command?.run:waving?stride==='run':state.run,crouch:this.crouched,aim:this.focus}
   }
 
   steer(dt:number, state:MotionSample) {

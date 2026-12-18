@@ -391,3 +391,41 @@ describe('Social gesture',()=>{
     }
   })
 })
+
+describe('high hand travel and the greeting',()=>{
+  it.each([false,true])('brakes on a lateral wave and waits for a visible release with either support hand (%s)',lefty=>{
+    const s=simulation()
+    s.m.setLeftHanded(lefty)
+    s.lock()
+    const high=(x:number,y=.21)=>{
+      const hand:XY=[lefty?1-x:x,y]
+      return s.frame(lefty?{right:hand}:{left:hand},[fingers(hand,false)])
+    }
+    expect(high(.26)).toMatchObject({forward:1,run:true})
+    for(const x of [.32,.39,.31,.22,.32,.41])expect(high(x)).toMatchObject({forward:0,run:false})
+    expect(s.send(false)).toMatchObject({forward:0})
+    expect(s.send()).toMatchObject({wave:true,forward:0})
+    for(let i=0;i<50;i++)expect(high(.41)).toMatchObject({forward:0,run:false})
+    expect(s.send()).not.toHaveProperty('wave')
+    s.frame(lefty?{right:null}:{left:null})
+    s.frame(lefty?{right:null}:{left:null})
+    expect(high(.4).forward).toBe(0)
+    expect(high(.39,.37).forward).toBe(0)
+    high(.36,.66)
+    expect(high(.36)).toMatchObject({forward:1,run:true})
+  })
+
+  it('starts an ordinary sprint instantly, tolerates jitter and recovers promptly after an aborted sweep',()=>{
+    const s=simulation()
+    s.lock()
+    const high=(x:number)=>s.frame({left:[x,.20],right:[.69,.37]})
+    for(let i=0;i<32;i++)expect(high(.314+.009*Math.sin(i))).toMatchObject({forward:1,run:true})
+    expect(high(.39).forward).toBe(0)
+    expect(s.m.steer(1/60,high(.4)).yaw).toBeLessThan(0)
+    const keyboard=s.m.apply({...controls(),forward:1,strafe:-1},true,s.now())
+    expect(keyboard).toMatchObject({forward:1,strafe:-1})
+    for(let i=0;i<5;i++)high(.4)
+    expect(s.send()).toMatchObject({forward:1,walk:false})
+    expect(s.send()).not.toHaveProperty('wave')
+  })
+})
