@@ -1,3 +1,5 @@
+import { boardwalk, hardware } from './boathouse.js'
+import { banks } from './banks.js'
 import { moorings } from './rowing-shell.js'
 import { fir } from './evergreen.js'
 import { seeded } from '../bay-surfaces.js'
@@ -59,16 +61,10 @@ export function lakeside(kit,low){
     }
     if(b.kind==='edge'){
       const e=w>d?f:kit.frame(x,z,1,0), length=Math.max(w,d)
-      e.box(0,.18,0,length,.16,.13,0x584a42,'wood')
-      for(let k=0;k<length-.1;k+=2.1)e.pipe(-length/2+k,.03,0,.11,2.3,0x4c473b,'wood',7)
-      for(const y of [.53,.96])e.box(0,y,0,length,.035,.04,metal,'trim')
+      hardware(e,length,low)
     }
   }
-  for(const [l,t,r,b] of docks){
-    if(b===-56)continue
-    root.box((l+r)/2,-.207,(t+b)/2,r-l,.422,b-t,wood,'wood')
-    for(let i=t;i<b;i+=.42)root.box((l+r)/2,.004,i,r-l,.008,.02,0x5b5148,'trim')
-  }
+  boardwalk(kit,docks,low)
   moorings(kit,low)
 }
 
@@ -77,10 +73,10 @@ export function town(kit,low){
   f.box(0,-1.65,27,836,3.17,218,0x86905d,'pasture')
   f.box(0,-1.4,199,822,1.68,152,0x72834d,'pasture')
   for(const s of [-1,1]){
-    f.box(s*202,-1.61,-105,224,2.16,60,0x7f894c,'pasture')
     f.box(s>0?145:-63,-.055,2,8,.104,165,0x514e49,'trim')
     for(let j=0;j<14;j++)f.box(s>0?145:-63,.007,j*12-77,.13,.014,5,white,'trim')
   }
+  banks(kit,low)
   for(let row=0;row<5;row++){
     for(let j=0;j<22;j++){
       for(const s of [-1,1]){

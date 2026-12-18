@@ -1,3 +1,4 @@
+import { rowingPlate } from './boathouse.js'
 import { regatta } from './regatta.js'
 import { collection, foliage } from './botany.js'
 import { closeGarden, glasshouse, glass } from './glasshouse.js'
@@ -21,11 +22,12 @@ export { campusSky } from './air.js'
 function surfaces(low){
   const std=opt=>new T.MeshStandardMaterial({vertexColors:true,...opt})
   return {
-    banner:banners(), signs:enamel(low), panes:glass(low),
+    landing:rowingPlate(low),banner:banners(), signs:enamel(low), panes:glass(low),
     palm:material('sakura_bark',.84,low,{vertexColors:true},.92),
     soil:material('grass_ground',.9,low,{color:0x9d7465,roughness:.99}),
     pine:needleAtlas(low), fronds:foliage(low), petal:std({side:T.DoubleSide,roughness:.56}),
     pasture:std({roughness:.96}),
+    bank:material('grass_ground',.21,low,{vertexColors:true,roughness:1}),
     oak:std({...scan('wood_planks',.93,low,.51),emissive:0x3b2315}),
     cloth:std({roughness:.83,emissive:0x321b0f}),
     awning:std({side:T.DoubleSide}),
