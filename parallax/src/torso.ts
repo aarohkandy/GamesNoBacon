@@ -4,11 +4,16 @@ type Command = {
   forward: number; turn: number; run: boolean; jump: boolean; hint: string
   neutral: boolean; dip: number; retreat: number
 }
-type Posture = { center: number; width: number; height: number; shoulders: number; nose: number; twist: number; eyes: number; ears: number }
+type Posture = {
+  center: number; width: number; height: number; shoulders: number; nose: number
+  offset: number; twist: number; eyes: number; ears: number
+}
 
 const stop = (hint: string): Command => ({forward: 0, turn: 0, run: false, jump: false, hint, neutral: false, dip: 0, retreat: 0})
 const gain = (dt: number, tau: number) => 1 - Math.exp(-dt / tau)
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
+// Fractional change from the resting shoulder span.
+const walkStart = .055, runStart = .15
 
 function visible(p?: Landmark): p is Landmark {
   return !!p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 && (p.visibility ?? 1) >= .45
@@ -29,6 +34,7 @@ function measure(points?: readonly Landmark[]): Posture | undefined {
   // constant as an off-center player approaches the camera.
   return {
     center: (.5 - (left.x + right.x) / 2) / width,
+    offset: (nose.x - (left.x + right.x) / 2) / width,
     width, height, shoulders, nose: nose.y, eyes: span(2,5), ears: span(7,8),
     twist: ((left.z ?? 0) - (right.z ?? 0)) / width,
   }
@@ -40,6 +46,7 @@ function measure(points?: readonly Landmark[]): Posture | undefined {
  */
 export class TorsoControls {
   private neutral?: Posture
+  private initialWidth = 0
   private settleAt = 0
   private lastTime = -Infinity
   private interrupted = false
@@ -78,13 +85,22 @@ export class TorsoControls {
     }
     if (!this.neutral) {
       this.neutral = p
+      this.initialWidth = p.width
       this.settleAt = time + 280
     }
     const home = this.neutral
     if (time < this.settleAt) {
-      // Average initial samples only. Re-centering while the player is moving
-      // would turn a sustained lean into an unintended reversal on release.
+      // The player may start walking as soon as tracking locks. Keep the first
+      // resting pose as an anchor so that early movement cannot shift neutral.
+      if (Math.abs(p.width / this.initialWidth - 1) > .035 || Math.abs(p.center - home.center) > .08) {
+        return stop('Relax your shoulders.')
+      }
       for (const key of Object.keys(home) as (keyof Posture)[]) {
+        // A hidden landmark has zero span. Average only visible samples.
+        if (key === 'eyes' || key === 'ears') {
+          if (!p[key]) continue
+          if (!home[key]) home[key] = p[key]
+        }
         home[key] += (p[key] - home[key]) * .28
       }
       return stop('Relax your shoulders.')
@@ -93,7 +109,7 @@ export class TorsoControls {
     const sway = p.center - home.center
     const lean = scale - 1
     if (this.interrupted) {
-      if (Math.abs(lean) > .055 || Math.abs(sway) > .09) this.centeredSince = undefined
+      if (Math.abs(lean) > walkStart || Math.abs(sway) > .09) this.centeredSince = undefined
       else this.centeredSince ??= time
       if (this.centeredSince === undefined || time - this.centeredSince < 120) {
         return stop('Return to center to move.')
@@ -107,19 +123,26 @@ export class TorsoControls {
     // Turning the torso sideways narrows its projected span. Reject that
     // false reverse input when the two shoulders have separated in depth.
     const twisted = Math.abs(p.twist - home.twist) > .38
-    const threshold = this.direction === Math.sign(lean) ? .043 : .066
-    const sign = Math.abs(lean) > threshold && !twisted ? Math.sign(lean) : 0
+    const head = p.eyes > 0 && home.eyes > 0 ? p.eyes/home.eyes :
+      p.ears > 0 && home.ears > 0 ? p.ears/home.ears : 0
+    // Reaching to aim can move one shoulder while the head stays put. When
+    // the span changes mostly on one side, check for a matching depth cue.
+    const headScale = head || p.height / home.height
+    const reaching = Math.abs(p.offset - home.offset) > .32 * Math.abs(lean) &&
+      Math.sign(lean) * (headScale - 1) < .025
+    const threshold = this.direction === Math.sign(lean) ? .043 : lean > 0 ? walkStart : .066
+    const sign = Math.abs(lean) > threshold && !twisted && !reaching ? Math.sign(lean) : 0
     if (sign !== this.direction) {
-      this.movingSince = time
+      this.movingSince = capturedAt
       this.direction = sign
       this.forward = 0
       this.run = false
     }
-    if (sign && time - this.movingSince >= 85) {
-      const speed = .32 + .68 * clamp((Math.abs(lean) - .06) / .075)
-      const target = sign > 0 ? speed : -.8 * speed
+    if (sign && capturedAt - this.movingSince >= 85) {
+      const target = sign > 0 ? .32 + .68 * clamp((lean - walkStart) / (runStart - walkStart)) :
+        -.8 * (.32 + .68 * clamp((-lean - .06) / .075))
       this.forward += (target - this.forward) * gain(dt, 78)
-      this.run = lean > (this.run ? .145 : .17)
+      this.run = lean > (this.run ? .125 : runStart)
     }
 
     // Require the nose AND both shoulders to move down together. Correct for
@@ -130,9 +153,7 @@ export class TorsoControls {
     // In the hand-led mode, shrinking shoulders alone often mean the
     // player is lifting an arm. Only allow reverse if independent head
     // landmarks recede at the same time, without a twist, nod or sidestep.
-    const head = p.eyes > 0 && home.eyes > 0 ? p.eyes/home.eyes :
-      p.ears > 0 && home.ears > 0 ? p.ears/home.ears : 0
-    const neutral = Math.abs(lean) < .055 && Math.abs(sway) < .10 && Math.abs(dip) < .18
+    const neutral = Math.abs(lean) < walkStart && Math.abs(sway) < .10 && Math.abs(dip) < .18
     const backing = scale < .905 && !twisted && head < .945 && Math.abs(head-scale) < .082 &&
       Math.abs(sway) < .13 && Math.abs(shoulders) < .245 && Math.abs(nose) < .255
     if(backing)this.retreatAt ??= capturedAt
