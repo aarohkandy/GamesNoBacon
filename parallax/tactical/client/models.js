@@ -136,7 +136,8 @@ export function createViewModel(camera) {
       clench: motion + impulse + .7 * focus,
     }
     const exposure = grip.update({
-      ...common, hand: right,
+      ...common, hand: right, charge: release > .2 ? 0 : fraction,
+      triggerReady: !progress && !reload && !!right && (firing || input.triggerReady !== false),
       x: .73 - .05 * focus + .018 * narrow + horizontal * .38 + .012 * roll - .075 * lift + .05 * link,
       y: .797 - .055 * focus + .009 * bob + .005 * breath + .33 * vertical + .009 * lean + .042 * landing +
         .34 * lowering + .21 * link + .034 * lift,
@@ -164,6 +165,7 @@ export function createViewModel(camera) {
       .applyQuaternion(mount.quaternion).add(mount.position)
     support.update({
       ...common, hand: left, contact, grab: input ? 0 : grab,
+      mirror, heading: state.yaw, objectiveBearing: state.objectiveBearing,
       x: .284 + .09 * focus - .018 * narrow + horizontal * .27 - .032 * follow + .271 * grab + .141 * link,
       y: .871 - .077 * focus + .059 * swing + .045 * follow + .007 * breath + .25 * vertical + .009 * lean + .073 * landing +
         .088 * lowering - .018 * grab - .184 * link,

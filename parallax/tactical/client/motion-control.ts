@@ -19,7 +19,7 @@ const inactive = {crouch:false,aim:false,stride:'hidden',aimingHand:false,trigge
 const empty = ():Extra=>({jump:false,reload:false,swap:false})
 const zero = () => ({ yaw:0, pitch:0 })
 const clamp = (x:number) => Math.max(-1,Math.min(1,x))
-const atRest = () => ({ left:null, right:null, aimX:.5, aimY:.5, webcam:false, firing:false, sighting:false })
+const atRest = () => ({ left:null, right:null, aimX:.5, aimY:.5, webcam:false, firing:false, sighting:false, triggerReady:false })
 const disengage = (input:TacticalInput) => {
   input.forward = input.strafe = input.slot = 0
   input.crouch = input.walk = input.reload = input.jump = false
@@ -290,12 +290,12 @@ export class MotionControl {
   }
 
   hands(state:MotionSample):{
-    left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean; sighting:boolean
+    left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean; sighting:boolean; triggerReady:boolean
   } {
     const leftHanded = this.leftHanded
     if(!this.responding||state.status!=='locked')return {...atRest(),leftHanded}
     const sighting = state.aimingHand && !state.interact && !this.tracker.reaching
-    return {left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded,sighting}
+    return {left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded,sighting,triggerReady:state.triggerReady}
   }
   snapshot(now:number){
     const state = this.sample(now)

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { buildGlove } from '../../src/gloveModel.ts'
 import { dressSkin, Parts, shadeGauges } from './model-parts.js'
 import { buildGuard, compressionSleeve, guardFinish } from './sleeve.js'
+import { compass, lamps } from './wrist-instruments.js'
 import { tailorFingers } from './glove-wear.js'
 
 const ink = 0x0b141c, seal = 0x172330, steel = 0x647985, titanium = 0xb0bec0
@@ -201,6 +202,8 @@ export function createGauntlet(left) {
   const fingers = glove.hand.children.filter(child => child instanceof THREE.Bone && child !== thumbBase)
   const articulate = fingerDriver(glove, thumbBase, fingers, left)
   const finish = skin.map(mesh => teamFinish(mesh, left))
+  const light = skin.find(mesh => mesh.material.isMeshBasicMaterial)
+  const instrument = left ? compass(light) : lamps(light)
   const frame = new THREE.Group()
   frame.name = left ? 'supportGlove' : 'gripGlove'
   const metric = new THREE.Group()
@@ -226,6 +229,7 @@ export function createGauntlet(left) {
       team = s.team
       finish.forEach(apply => apply(team))
       coat(kit[team].paint)
+      instrument.repaint()
     }
     const tracked = s.hand
     const settled = s.snap || step === 0
@@ -318,6 +322,7 @@ export function createGauntlet(left) {
     const length = axis.length()
     glove.cuff.quaternion.setFromUnitVectors(up, axis.normalize())
     cloth.scale.y = 1000 * Math.max(.74, (length - .185) / .232)
+    instrument.update(s, frame, glove.cuff)
     const exposure = s.lightAt?.(frame.position) ?? s.exposure
     glove.lights.color.setScalar(.12 + .27 * exposure + s.flash * .52)
     return exposure
