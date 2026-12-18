@@ -23,9 +23,9 @@ function fixture(t,quality){
     t.mock.method(HDRLoader.prototype,'load',stub)
     const scene=new T.Scene()
     activateMap('bay')
-    const ground=bayGround(scene,quality)
     const city=bayCity(scene,quality)
     const sky=baySky(scene,quality)
+    const ground=bayGround(scene,quality)
     const camera=new T.PerspectiveCamera(72,16/9,.055,1100)
     function update(time){
       city(time,camera)
@@ -126,4 +126,40 @@ test('The tender stays aligned to its wake and piano keys only respond from insi
     assert.ok(tug.position.z<-148&&tug.position.z>-163)
     assert.ok(Math.hypot(pose.z,pose.w)>.999)
   }
+})
+
+test('Bay reflections reproject the waterline, skip inland views and release on low quality',t=>{
+  const {scene,ground,camera}=fixture(t,'medium')
+  const water=scene.getObjectByName('Pacific / ebb tide')
+  const {deckBlend,deckMirror}=water.material.uniforms
+  let frames=0
+  const renderer={
+    state:{buffers:{depth:{setMask(){}}}},
+    xr:{enabled:false},shadowMap:{},autoClear:true,
+    getDrawingBufferSize:size=>size.set(1366,768),
+    getRenderTarget:()=>null,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,
+    setRenderTarget(){},extensions:{has:()=>false},
+    render:(scene,eye)=>{
+      frames++
+      assert.equal(water.visible,false)
+      const altitude=water.position.y*2-camera.position.y
+      assert.ok(Math.abs(eye.position.y-altitude)<.001)
+    }
+  }
+  camera.position.set(0,1.55,30)
+  ground(1,camera,renderer)
+  assert.equal(frames,0)
+  camera.position.z=-104
+  ground(2,camera,renderer)
+  ground(2.02,camera,renderer)
+  assert.equal(frames,1)
+  assert.equal(water.visible,true)
+  assert.equal(deckBlend.value,1)
+  assert.ok(deckMirror.value)
+  ground(2.2,camera,renderer)
+  assert.equal(frames,2)
+  ground(3,camera,renderer,'low')
+  assert.equal(deckBlend.value,0)
+  assert.equal(deckMirror.value,null)
+  ground.dispose()
 })

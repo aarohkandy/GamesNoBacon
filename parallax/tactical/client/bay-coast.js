@@ -89,6 +89,9 @@ const ocean=/* glsl */`
   uniform sampler2D field;
   uniform sampler2D quay;
   uniform vec4 tender;
+  uniform sampler2D deckMirror;
+  uniform float deckBlend;
+  uniform mat4 deckProject;
   void main(){
     float d=length(cameraPosition-p);
     vec2 drift=vec2(.0037,.0022)*time;
@@ -114,13 +117,31 @@ const ocean=/* glsl */`
     sky+=gold*pow(sunlit,mix(940.,530.,spread))*8.;
     // The distant suspension bridge is narrow enough for an analytic
     // projected reflection. Break it up using the same chop as the sun.
-    float z=(-205.-p.z)/min(-.01,refl.z);
+    vec2 bank=vec2(-.177,.984);
+    float z=dot(vec2(-9.,-205.)-p.xz,bank)/min(-.01,dot(refl.xz,bank));
     vec2 hit=p.xy+refl.xy*z;
     float tower=min(abs(hit.x+126.),abs(hit.x-91.4));
     float arch = 1.-smoothstep(1.4,2.6,abs(hit.y-16.));
     float post = 1.-smoothstep(2.2,4.,tower);
     float shadow=max(arch,post)*step(hit.y,46.)*step(0.,hit.y)*step(abs(hit.x),223.);
     vec3 rgb=mix(sea,mix(sky,vec3(.173,.081,.056),shadow*.49),fresnel);
+    // The same waterline projection samples the ferry, moored launches,
+    // people and stanchions. Surface turbulence spreads the reflected
+    // highlights. At the edges fall back to the analytic sky and bridge.
+    if(deckBlend>.0) {
+      vec4 clip=deckProject*vec4(p,1.);
+      if(clip.w>.02){
+        vec2 st=clip.xy/clip.w*.5+.5;
+        float edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
+        vec2 smear=(ripple+large*.034)*vec2(.172,.52);
+        float level=.76+1.81*min(1.,d/67.);
+        vec3 reflected=textureLod(deckMirror,clamp(st+smear,.002,.998),level).rgb;
+        float grade=mix(.24,.88,clamp(fresnel*1.18,0.,1.));
+        vec3 cool=mix(sea,reflected*vec3(.73,.82,.79),grade);
+        float sunPath=pow(sunlit,473.);
+        rgb=mix(rgb,cool,smoothstep(.002,.108,edge)*deckBlend*.77*(1.-sunPath));
+      }
+    }
     // Contact at the piles, dark reflections of hulls, a short bow wave
     // and a diverging foam trail that recedes as the tender turns away.
     vec2 rel=p.xz-tender.xy;
@@ -152,7 +173,8 @@ export function bayCoast(scene,low) {
   const ready={value:0}
   const hdr=new HDRLoader().load('/bay/evening_road_01_puresky_2k.hdr',()=>{ ready.value=1 })
   hdr.wrapS=T.RepeatWrapping
-  const uniforms={ quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
+  const uniforms={ deckMirror:{value:null}, deckBlend:{value:0}, deckProject:{value:new T.Matrix4()},
+    quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
   const sky=new T.Mesh(new T.SphereGeometry(817,40,18),new T.ShaderMaterial({
     uniforms, side:T.BackSide,depthWrite:false,
     vertexShader:`

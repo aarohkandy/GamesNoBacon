@@ -83,12 +83,35 @@ const paperTint=0xdacba5
 
 function lighthouse(kit,b,uv,low){
   const f=kit.frame(b.x,b.z)
-  const n=low?12:18
-  f.pipe(0,1.14,0,3.6,2.28,ivory,'concrete',n)
-  f.pipe(0,2.42,0,3.77,.28,red,'steel',n)
-  for(let i=0;i<6;i++){
-    const y=2.56+i*.986,r=3.09-i*.19
-    f.pipe(0,y+.497,0,r,.997,i===3||i===4?red:ivory,'shell',n)
+  const n=low?16:24
+  const radius=y=>3.11-(y-2.56)*.169
+  const vertex=(a,y)=>f.p(Math.sin(a)*radius(y),y,Math.cos(a)*radius(y))
+  f.pipe(0,1.146,0,3.51,2.3,ivory,'concrete',n)
+  f.pipe(0,2.339,0,3.765,.197,red,'steel',n)
+  f.pipe(0,.157,0,3.585,.31,dark,'trim',n)
+  f.pipe(0,2.497,0,3.317,.152,ivory,'shell',n)
+  // A continuous tapered wall, raised courses and inset iron casements.
+  for(let i=0;i<12;i++){
+    const y=2.56+i*.495,r=radius(y)
+    for(let j=0;j<n;j++){
+      const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n
+      const tint=i>=5&&i<9?red:ivory
+      f.quad('shell',tint,vertex(a,y),vertex(b,y),vertex(b,y+.495),vertex(a,y+.495))
+    }
+    if(i%4===0)f.pipe(0,y+.019,0,r+.013,.038,i===8?red:ivory,'trim',n)
+  }
+  for(let i=0;i<3;i++){
+    const y=3.709+i*1.72
+    for(let j=0;j<4;j++){
+      const a=(i+j*2.68)*.588+.31
+      const side=kit.frame(b.x,b.z,Math.sin(a),Math.cos(a))
+      const v=radius(y)
+      side.box(0,y,v,.549,.918,.164,dark,'trim')
+      side.face(0,y,v+.097,.401,.743,i===2?0xffd4a8:0x3a4344,i===2?'light':'trim')
+      side.box(0,y-.434,v+.092,.653,.063,.224,brass,'trim')
+      side.face(0,y,v+.104,.042,.761,dark,'trim')
+      side.face(0,y+.122,v+.11,.419,.052,dark,'trim')
+    }
   }
   f.pipe(0,8.57,0,2.72,.27,dark,'steel',n)
   f.pipe(0,9.73,0,1.61,2.1,light,'light',n)
@@ -105,7 +128,20 @@ function lighthouse(kit,b,uv,low){
     f.pipe(Math.sin(a)*2.66,9.138,Math.cos(a)*2.66,.044,.923,dark,'trim',4)
     cord(f,pos(a,2.66,9.608),pos(next,2.66,9.608),.036)
   }
+  for(const s of [-1,1])f.box(.74*s,1.171,3.58,.091,2.34,.281,ivory,'trim')
   f.box(0,1.14,3.58,1.4,2.28,.22,green)
+  f.box(0,2.319,3.764,1.793,.061,.724,green)
+  f.box(-.492,.933,3.739,.082,.239,.114,brass,'trim')
+  for(let j=-2;j<=2;j++)f.face(j*.194,.655,3.709,.146,.898,0x1d3837,'trim')
+  f.box(0,2.257,3.94,.483,.057,.096,light,'light')
+  for(const s of [-1,1]){
+    f.box(3.26,1.23,s*.928,.117,2.486,.119,dark,'trim')
+    f.beam(3.229,2.398,2.3,8.361,s*.248,.054,.056,dark,'trim')
+  }
+  for(let i=0;i<17;i++){
+    const h=2.63+i*.337
+    f.box(3.23-(h-2.4)*.155,h,0,.05,.051,.589,brass,'trim')
+  }
   f.face(0,1.54,3.7,1.21,.41,ivory,'print',uv.plaque0)
 }
 

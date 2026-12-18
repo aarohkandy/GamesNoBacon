@@ -22,7 +22,9 @@ export function bayLighting(scene, key, hemi, rim) {
 }
 
 export function bayPreview(camera, time) {
-  const pan = Math.sin(time*.061)
-  camera.position.set(-34.3+pan*2.5, 4.51+Math.cos(time*.09)*.25, -10.4+pan*1.34)
-  camera.lookAt(-55, 6.5, -43)
+  // A slow dolly from the launch basin toward the wheelhouse. Keep the
+  // bridge tower and the ferry stack visible to the right of the menu.
+  const t = .5-.5*Math.cos(time*.112)
+  camera.position.set(18-9*t+2.3*Math.sin(time*.112),10-3.1*t,-77-12.8*t)
+  camera.lookAt(-34-3*t,3+2.5*t,-111+4*t)
 }

@@ -1,3 +1,4 @@
+import { reflectionPass } from './deck-reflection.js'
 import * as T from 'three'
 import { boxes, sites } from '../shared/bay.js'
 import { scan, seeded } from './bay-surfaces.js'
@@ -181,8 +182,30 @@ export function bayGround(scene,quality) {
     group.add(floor)
   }
   scene.add(group)
-  const update=()=>{}
-  update.refreshOmissions=()=>{}
+  const water=scene.getObjectByName('Pacific / ebb tide')
+  const uniforms=water?.material?.uniforms
+  const mirror=water&&uniforms?reflectionPass(scene,water,uniforms,-1.1):null
+  let last=-Infinity
+  const update=(time,camera,renderer,current=quality)=>{
+    if(!mirror)return
+    // Surface chop hides subframe motion. Reproject the last full scene
+    // between captures and keep the motion camera's low-cost fallback.
+    if(current==='low'){
+      mirror(time,camera,renderer,current)
+      last=-Infinity
+      return
+    }
+    const p=camera.position
+    if(p.y<5&&p.x>-41&&p.z>-35){
+      uniforms.deckBlend.value=0
+      last=-Infinity
+      return
+    }
+    if(time>=last && time-last<1/(current==='high'?24:14))return
+    mirror(time,camera,renderer,current)
+    last=time
+  }
+  update.refreshOmissions=()=>mirror?.refreshOmissions()
   update.dispose=()=>{
     group.removeFromParent()
     for(const mesh of group.children){

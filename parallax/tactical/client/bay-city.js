@@ -20,6 +20,7 @@ export function bayCity(scene,quality){
   evidence(kit,uv,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
+    if(mesh.name.endsWith('/ leaf'))mesh.userData.skipDeckReflection=true
     if(['brick','wood','leaf','bark'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
   }
   scene.add(group)
