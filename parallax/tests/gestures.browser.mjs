@@ -41,13 +41,19 @@ try{
     window.poseCommand={}
     window.Worker=class {
       constructor(url,options){
-        if(!String(url).includes('inference.worker'))return new RealWorker(url,options)
+        this.eyes=String(url).includes('eyes.worker')
+        if(!this.eyes && !String(url).includes('inference.worker'))return new RealWorker(url,options)
         window.syntheticWorker=true
         queueMicrotask(()=>this.onmessage({data:{type:'ready'}}))
       }
       postMessage({time,image}){
         image.close()
         const {left,right,pinch,absent,other}=window.poseCommand
+        if(this.eyes){
+          const eyes=absent||other?undefined:{left:point(.46,.25),right:point(.54,.25),nose:point(.5,.281),horizontal:0}
+          if(!this.terminated)this.onmessage({data:{type:'eyes',time,eyes}})
+          return
+        }
         const poses=absent?[]:[pose(left,right)]
         if(other)poses.push(pose(undefined,undefined,.54))
         const hands=right?[hand(right,pinch)]:[]
@@ -70,6 +76,17 @@ try{
   await until(()=>window.syntheticWorker===true)
   await until(()=>window.__PARALLAX_TEST__.game().screen==='practice',12000)
   await wait(400)
+  await until(()=>window.__PARALLAX_TEST__.snapshot().eyesCalibrated)
+  assert.equal((await tracking()).eyesActive,true)
+  await page.keyboard.press('g')
+  assert.equal((await tracking()).eyesActive,false)
+  await page.keyboard.press('g')
+  await page.keyboard.press('j')
+  await until(()=>window.__PARALLAX_TEST__.snapshot().aimSide==='left')
+  await until(()=>/left/i.test(document.getElementById('range-title').textContent))
+  await page.keyboard.press('j')
+  await until(()=>window.__PARALLAX_TEST__.snapshot().aimSide==='right')
+  await wait(470)
   await shot('range')
   assert.equal(joined,false,'Practice does not open a match socket')
   assert.equal((await match()).roster,undefined)
@@ -126,6 +143,7 @@ try{
   await command({absent:true})
   await until(()=>window.__PARALLAX_TEST__.snapshot().tracking==='lost')
   const stop=await tracking()
+  assert.equal(stop.eyesActive,false)
   assert(!stop.cameraActionActive&&!stop.cameraMotionActive&&!stop.primaryIsCenter)
   await wait(520)
   const empty=await match()
