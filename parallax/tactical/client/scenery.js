@@ -1,3 +1,5 @@
+import { bayCity } from './bay-city.js'
+import { baySky } from './bay-horizon.js'
 import { Group } from 'three'
 import { buildOrbital } from './orbital.js'
 import { buildOrbitalSky } from './orbital-sky.js'
@@ -22,6 +24,7 @@ function buildStructures(group, quality, mapId) {
 }
 
 const builders = {
+  bay: { structures: bayCity, sky: baySky },
   cape: { structures: buildStructures, sky: buildOrbitalSky },
   ridge: { structures: buildStructures, sky: buildCitySky }
 }

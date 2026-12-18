@@ -1,3 +1,4 @@
+import { boxes as bay } from '../shared/bay.js'
 import { Color } from 'three'
 import { boxes as hangar } from '../shared/cape.js'
 import { boxes as district } from '../shared/ridge.js'
@@ -200,6 +201,18 @@ export function traceLightField(solids, fixtures) {
 }
 
 export function bakeLightField(mapId) {
+  if (mapId === 'bay') {
+    // Reuse the same number of probes over a larger region. Horizontal
+    // rescaling also preserves the vertical coverage of the upper decks.
+    const ratio = span/106
+    const scene = [...bay, ...extensions.bay].map(b=>({
+      ...b, x:b.x*ratio, z:b.z*ratio, w:b.w*ratio, d:b.d*ratio
+    }))
+    const fixtures=bay.filter(b=>b.kind==='arch').map(b=>[
+      [b.x*ratio,4.2,b.z*ratio],[b.x*ratio,0,b.z*ratio],2.2,0xffb664,.095
+    ])
+    return { ...traceLightField(scene, fixtures), span:106 }
+  }
   const city = mapId === 'ridge'
   const base = city ? district.flatMap(passage) : hangar
   return traceLightField([...base, ...extensions[mapId]], areaLights(city, base))
