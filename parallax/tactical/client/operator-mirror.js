@@ -11,11 +11,13 @@ const finite = value => Number.isFinite(value) ? clamp(value,-1.4,1.4) : 0
 export function mirroredArm(side) {
   const offset = new Vector3(), bend = new Vector3(), collar = new Vector3()
   const orientation = new Quaternion(), open = new Quaternion(.5,-side*.5,side*.5,.5)
+  let missing = 0
   const state = { amount:0, spread:0, touch:0, pair:0, bend, pose, reset }
 
   function reset() {
     state.amount = state.spread = state.touch = state.pair = 0
     collar.set(0,0,0)
+    missing = 0
   }
 
   function pose(cue, shoulder, glove, invSpine, dt, spacing) {
@@ -23,7 +25,11 @@ export function mirroredArm(side) {
     const valid = Number.isFinite(arm?.lateral) && Number.isFinite(arm?.lift)
     const initial = state.amount < .001
     const alpha = initial ? 1 : 1 - Math.exp(-19*dt)
-    state.amount = damp(state.amount,valid?1:0,21,dt)
+    // Hold only the rendered wrist through a single missed observation.
+    // Contact and the actual game input release on the first missing frame.
+    missing = valid ? 0 : missing+dt
+    if (!valid) state.touch = damp(state.touch,0,36,dt)
+    if (valid || missing>.073) state.amount = damp(state.amount,valid?1:0,valid?21:11.5,dt)
     if (valid) {
       const x = finite(arm.lateral)*.416, y = finite(arm.lift)*.416
       const relaxed = smoothstep(-y,.18,.54)
@@ -89,6 +95,21 @@ export function mirroredArm(side) {
     glove.position.copy(shoulder).add(reach).sub(anchor)
   }
   return state
+}
+
+// When a wrist drops below the camera during travel, let the arm carry
+// through the opposite stride. Tracked poses blend over this relaxed base.
+export function armSwing(glove, side, phase, moving, sprint, grounded) {
+  const amount = grounded*smoothstep(moving,.035,.68)
+  if (!amount) return 0
+  const drive = side*Math.sin(phase-.24)
+  const pull = .117+.051*sprint + (.213+.08*sprint)*drive
+  const lift = .144*Math.max(0,drive) + .063*drive*drive + .075*sprint
+  anchor.set(side*(.252+.029*sprint+.019*drive*drive),-.074+lift,-pull)
+  rotation.setFromEuler(local.set(-1.25+.87*drive+.26*sprint,side*.11,-side*(.24+.18*sprint),'YXZ'))
+  glove.position.lerp(anchor,amount)
+  glove.quaternion.slerp(rotation,amount)
+  return amount
 }
 
 export function crossing(motion) {

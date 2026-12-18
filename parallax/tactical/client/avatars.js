@@ -3,7 +3,7 @@ import { createFlash, peerWrist } from './taggers.js';
 import { followPulse, strike, wristBounce } from './finger-pulse.js';
 import { stepRhythm, footTravel } from './operator-stride.js';
 import { createBalance, adjustStance } from './operator-balance.js';
-import { mirroredArm, seatCoil, crossing } from './operator-mirror.js';
+import { mirroredArm, seatCoil, crossing, armSwing } from './operator-mirror.js';
 import { waveLift, raisePalm } from './operator-wave.js';
 import { bendSeams } from './operator-joints.js';
 import { buildKit } from './operator-kit.js';
@@ -423,13 +423,17 @@ export function createAthlete(team, createTagger, id = 0) {
       hand.rotateZ(wristRoll);
       if (!right) hand.rotateX(pistol ? .13 : -.44);
       if (!right && wave > 0) raisePalm(hand, state.wave, wave, inverseSpine);
+      const swingArm = motion ? armSwing(hand, side, stride, moving, sprint, (1 - airborne) * (1 - crouch)) : 0;
       if (!mirror) arm.reset();
       else if (motion || arm.amount) arm.pose(right ? motion?.right : motion?.left, origin, hand, inverseSpine, step, spacing);
       const index = right ? 1 : 0;
       const greeting = !right && wave ? smoothstep(wave,.15,.87) : 0;
       body.morphTargetInfluences[index] = greeting || arm.amount * arm.spread;
       if (wrist) {
-        const touch = arm.amount * arm.touch;
+        // The trigger index rests half-curled when its wrist leaves the
+        // image during a run. A tracked hand always gets full control.
+        const curl = right ? .55 * swingArm * (1 - arm.amount) : 0;
+        const touch = arm.amount * arm.touch + curl;
         body.morphTargetInfluences[index+2] = greeting || arm.amount * (1-arm.touch) * arm.pair;
         body.morphTargetInfluences[index+4] = touch;
         if (side === triggerSide && current) seatCoil(current,socket,hand,side,flashes.get(gun),touch);

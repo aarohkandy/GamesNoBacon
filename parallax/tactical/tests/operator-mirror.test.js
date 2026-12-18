@@ -152,3 +152,41 @@ test('each shoulder lifts with an overhead reach and rolls forward across the bo
     assert.ok(Math.abs(location(shoulder).y-.475)<.001)
   }
 })
+
+test('a missed observation leaves the visible hand in place while releasing the pinch and then lowering smoothly', t=>{
+  const {frame,body}=track(t)
+  const hand=palm(.41,.61,{pinch:true})
+  const held=frame(null,hand)
+  const missed=frame(null,null,{},3)
+  assert.ok(missed.right.distanceTo(held.right)<.018)
+  assert.ok(body.morphTargetInfluences[5]<.31)
+  const found=frame(null,palm(.41,.61),{},2)
+  assert.ok(found.right.distanceTo(held.right)<.018)
+  const recovered=frame(null,null,{},52)
+  const baseline=frame(null,null,{motion:null})
+  assert.ok(recovered.right.distanceTo(baseline.right)<.001)
+})
+
+test('while walking, unobserved hands swing opposite the feet, leaving each measured wrist independent',t=>{
+  const {frame,bone}=track(t)
+  frame(null,null)
+  let counter=0, frames=0, reach=0
+  const xz = name => bone(name).getWorldPosition(new T.Vector3())
+  for(let i=0;i<125;i++) {
+    const hands=frame(null,null,{speed:3.2,forward:1},1)
+    if(i<15)continue
+    const legs=xz('Shoe.R').z-xz('Shoe.L').z
+    if(Math.abs(legs)>.225) {
+      if((hands.right.z-hands.left.z)*legs<0)counter++
+      frames++
+    }
+    for(const side of ['L','R'])for(const boneName of ['Sleeve','Forearm'])reach=Math.max(reach,bone(boneName+'.'+side).scale.y)
+  }
+  assert.ok(frames>40 && counter/frames>.84,'opposing swing '+counter+'/'+frames)
+  assert.ok(reach<1.035)
+  for(const left of [false,true]) {
+    const raised=palm(left?-.4:.4,.73)
+    const hands=frame(left?raised:null,left?null:raised,{speed:5.8,forward:1})
+    assert.ok((hands.right.y-hands.left.y)*(left?-1:1)>.36)
+  }
+})
