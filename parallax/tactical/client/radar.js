@@ -344,6 +344,20 @@ export function createRadar(canvas) {
       ctx.restore()
     }
     if (game.signals) {
+      if(game.trail?.length){
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(mapX(view.x),mapZ(view.z))
+        for(const point of game.trail)ctx.lineTo(mapX(point.x),mapZ(point.z))
+        ctx.lineJoin='round'
+        ctx.strokeStyle='#092629'
+        ctx.lineWidth=7
+        ctx.stroke()
+        ctx.strokeStyle='#96ffe4'
+        ctx.lineWidth=3
+        ctx.stroke()
+        ctx.restore()
+      }
       for (const signal of game.signals) {
         ctx.fillStyle=signal.found?'#708993':'#79fff1'
         ctx.strokeStyle='#0b222f'

@@ -1,3 +1,4 @@
+import { arenaPicker, defaults, key, loadPreferences, previousMode } from './preferences.js'
 import { routes } from './explore/routes.js'
 import { callouts, mapId } from '../shared/arena.js'
 import { powerSites, inPowerField } from '../shared/power.js'
@@ -11,8 +12,6 @@ const rotation = Object.keys(ARENAS)
 const arenaName = ARENAS[mapId]
 const route = routeStory(mapId)
 const TEAM = { a: 'Ember', b: 'Tide' }
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: 0 }
-const key = 'parallax.tactical.preferences.v1'
 const credits = new Intl.NumberFormat('en-US')
 const byId = id => document.getElementById(id)
 const input = id => /** @type {HTMLInputElement} */ (byId(id))
@@ -39,35 +38,6 @@ const clock = seconds => {
   const s = Math.max(0, Math.ceil(seconds))
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
-function loadPreferences() {
-  const prefs = { ...defaults }
-  try {
-    const saved = JSON.parse(localStorage.getItem(key))
-    if (!saved) return prefs
-    if (typeof saved.name === 'string') prefs.name = saved.name.slice(0, 16)
-    if (['a', 'b', 'auto'].includes(saved.team)) prefs.team = saved.team
-    if (['low', 'medium', 'high'].includes(saved.quality)) prefs.quality = saved.quality
-    if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
-    if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
-    // Sound is a per-page choice. Ignore the volume saved by older builds.
-  } catch (err) {
-    console.warn('Parallax could not read preferences.', err)
-  }
-  return prefs
-}
-
-function previousMode() {
-  try {
-    const mode = sessionStorage.getItem('parallax.tactical.next-mode') || new URLSearchParams(location.search).get('mode')
-    sessionStorage.removeItem('parallax.tactical.next-mode')
-    if (!mode && new URLSearchParams(window.location.search).get('mode') === 'lan') return 'lan'
-    return mode === 'lan' || mode === 'explore' ? mode : 'solo'
-  } catch (err) {
-    console.warn('Parallax could not restore the previous match type.', err)
-    return 'solo'
-  }
-}
-
 function renderLAN(id, server) {
   const host = byId(id)
   host.replaceChildren()
@@ -231,17 +201,16 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
     save()
-    try { sessionStorage.setItem('parallax.tactical.next-mode', mode) }
-    catch (err) { console.warn('Parallax could not save the current match type.', err) }
-    onMapChange(target)
+    onMapChange(target,mode)
   }
+  arenaPicker(byId('map-picker'),ARENAS,mapId,switchMap)
   for (const id of ['map-prev', 'map-next']) {
     const offset = id === 'map-next' ? 1 : -1
     button(id).addEventListener('click', () => switchMap(rotation[(rotation.indexOf(mapId)+offset+rotation.length)%rotation.length]))
   }
   function showArenaSelector(visible) {
     show('arena-load', !visible)
-    for (const id of ['arena-position','map-name','map-actions']) show(id, visible)
+    for (const id of ['arena-position','arena-title','map-actions']) show(id, visible)
   }
   function arenaReady(value) {
     ready = value

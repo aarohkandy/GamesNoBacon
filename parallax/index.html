@@ -90,7 +90,13 @@
     <aside class="place" aria-label="Choose arena">
       <div id="arena-load" role="status">Preparing the first frame…</div>
       <div class="kicker" id="arena-position" hidden><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 04</span></div>
-      <h2 id="map-name" hidden>Aphelion</h2>
+      <h2 id="arena-title" hidden>
+        <label style="position:relative;display:inline-flex;align-items:center;gap:.27em">
+          <span id="map-name">Aphelion</span>
+          <svg width=".43em" height=".43em" viewBox="0 0 20 20" aria-hidden="true" style="color:var(--brass)"><path d="M2 6l8 8 8-8" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>
+          <select id="map-picker" aria-label="Jump to arena" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;font:500 16px Space,sans-serif"></select>
+        </label>
+      </h2>
       <div class="map-actions" id="map-actions" hidden>
         <p id="map-detail">A stolen voice<br>keeps Kestrel circling.</p>
         <button id="map-prev" aria-label="Previous arena"><svg class="icon"><use href="#i-arrow"/></svg></button>

@@ -1,3 +1,4 @@
+import { createTrail } from './trail.js'
 import { mountCabin } from '../ride-cabin.js'
 import * as T from 'three'
 import { rainLine } from '../rainline.js'
@@ -62,11 +63,13 @@ export function viewFor(id, fraction) {
 }
 
 export function createRide(session) {
-  let recorders,cabin
+  let recorders,cabin,trail
   const id=session.game.map
   function view({camera,scene}) {
     recorders??=deployRecorders(scene,session)
     recorders.update(camera)
+    trail??=createTrail(scene)
+    trail.update(session.game,session.player)
     if(!session.riding){cabin?.hide();return false}
     const {rideTime,duration,pilotYaw,pilotPitch}=session.flight
     const {position,yaw,pitch,bank}=viewFor(id,rideTime/duration)
@@ -76,5 +79,5 @@ export function createRide(session) {
     cabin?.update(camera,session.game.time,pilotYaw,pilotPitch)
     return true
   }
-  return { view, close(){cabin?.dispose();recorders?.dispose()} }
+  return { view, close(){cabin?.dispose();recorders?.dispose();trail?.dispose()} }
 }

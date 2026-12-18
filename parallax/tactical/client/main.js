@@ -34,9 +34,10 @@ const ui = createUI({
   onPlay: play, onBuy: id => connection.send({ type: 'buy', id }),
   onLeave: () => { connection.leave(); end() },
   onResume: resume, onSettings: settings, onSwapControls: swapControls,
-  onMapChange: id => {
+  onMapChange: (id,mode) => {
     const url = new URL(location.href)
     url.searchParams.set('arena', id)
+    url.searchParams.set('mode', mode)
     location.assign(url)
   }
 })

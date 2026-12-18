@@ -1,3 +1,4 @@
+import { wayfinder } from './navigation.js'
 import { routeFor } from './routes.js'
 import { visible, eyeHeight, movePlayer } from '../../shared/physics.js'
 import { activateExplore, callouts, mapId, spawns } from '../../shared/arena.js'
@@ -34,11 +35,13 @@ export function createExpedition(storage) {
   const id = mapId
   const origin = spawns.a[0]
   const {game:base,player} = createRangeSession(origin)
-  const game = {...base,signals:route.stops,follow:false,riding:false,focusDistance:14}
+  const game = {...base,signals:route.stops,trail:null,follow:false,riding:false,focusDistance:14}
   Object.assign(game,{mode:'explore',map:id,phase:'explore',round:-1})
   Object.assign(player,{id:-113,ammo:25,gun:'vector',name:'Scout',health:100,armor:100,walk:false,bot:false})
   const saved = savedRoute(storage,id)
   const stops = route.stops
+  const directions=wayfinder()
+  const start=[{...origin,y:0,index:-1,name:'Time trial start'}]
   const full = 2**stops.length-1
   let mask = Number.isInteger(saved.mask) && saved.mask>=0 && saved.mask<=full ? saved.mask : 0
   let best = saved.best>0 && Number.isFinite(saved.best) ? saved.best : 0
@@ -160,13 +163,23 @@ export function createExpedition(storage) {
     return events
   }
   function data(camera=false) {
-    const target=destination()
+    const home=mask===full,nearStart=planar(player,origin)<3
+    const path=(home&&nearStart)||riding?null:directions(player,home?start:stops,mask)
+    const target=path?.goal || destination()
     const current=target && readStop(target,player,game.time,camera)
+    game.trail=null
+    if(current && path && (!current.inSight || Math.abs(target.y-player.y)>.6 || home)){
+      game.trail=path.path
+      const next=path.path.find(p=>planar(p,player)>.37) || target
+      const turn=Math.atan2(player.x-next.x, player.z-next.z)-player.yaw
+      current.angle=Math.atan2(Math.sin(turn),Math.cos(turn))
+      current.d=path.distance
+    }
     const selected=stops.some(s=>!s.found && readStop(s,player,game.time,camera).aimed)
     const place=callouts.reduce((a,b)=>planar(player,a)<planar(player,b)?a:b)
     return { current, selected, location:place.name, mask, best, trips, elapsed, racing, savedLocally,
       count:stops.filter(s=>s.found).length, total:stops.length, hold,
-      complete:mask===full, nearStart:planar(player,origin)<3, sinceFound:game.time-previous,
+      complete:mask===full, nearStart, sinceFound:game.time-previous,
       riding, rideTime, duration, pilotPitch, pilotYaw }
   }
   return {game,player,route,update,data,halt,get riding(){return riding},

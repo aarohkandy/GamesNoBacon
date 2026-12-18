@@ -50,10 +50,11 @@ export function createFieldGuide(session, motion) {
     set(count, riding?Math.ceil(data.duration-data.rideTime)+'s':total+' / '+data.total)
     set(caption,riding?route.name+'  /  Scenic route':data.racing?'Time trial  /  '+time(data.elapsed):route.name+'  /  Recorders')
     set(el('location'),data.location)
-    let target='All signals recovered'
+    let target=board?'Begin another time trial':'All signals recovered'
     if(current) {
       const dir=Math.abs(current.angle)<.28?'↑':Math.abs(current.angle)>2.65?'↓':current.angle>0?'←':'→'
-      const floor=current.stop.y-session.player.y>1.5?' · Upstairs':''
+      const delta=current.stop.y-session.player.y
+      const floor=delta>1?' · Upstairs':delta< -1?' · Downstairs':''
       target=dir+'  '+current.stop.name+floor+'  ·  '+Math.ceil(current.d)+' m'
     }
     set(hint,riding?route.ride:target)
@@ -63,7 +64,7 @@ export function createFieldGuide(session, motion) {
     const best=data.best?'  /  Best '+time(data.best):''
     set(tag,riding?'Passenger view':complete?'Signal restored'+best:fresh?found.name:route.story)
     set(line,riding?(motion.enabled?'Move your aiming hand to look around.':'Look around with your mouse or the arrow keys.'):
-      complete?route.finish:fresh?found.detail:objective)
+      complete && data.sinceFound>8 && !board?'Follow the trail back to the start to race the clock.':complete?route.finish:fresh?found.detail:objective)
     set(button,riding?'Return to street level':board?'Begin a time trial':'Ride · '+route.ride)
     if(riding && session.game.map==='cape')set(button,'Return to deck')
     set(tip,motion.enabled?'Hold '+motion.linkCommand:'Hold E')
