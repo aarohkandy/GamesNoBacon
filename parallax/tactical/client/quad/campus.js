@@ -1,4 +1,5 @@
 import { shellEnamel } from './rowing-shell.js'
+import { pierPaint } from './pier-paint.js'
 import { rowingPlate } from './boathouse.js'
 import { regatta } from './regatta.js'
 import { collection, foliage } from './botany.js'
@@ -22,7 +23,10 @@ export { campusSky } from './air.js'
 
 function surfaces(low){
   const std=opt=>new T.MeshStandardMaterial({vertexColors:true,...opt})
+  const pine=scan('wood_planks',.94,low,.48)
+  const concrete=scan('concrete',.67,low,.67)
   return {
+    ...pierPaint(low,pine,concrete),
     regatta:shellEnamel(low),landing:rowingPlate(low),banner:banners(), signs:enamel(low), panes:glass(low),
     palm:material('sakura_bark',.84,low,{vertexColors:true},.92),
     soil:material('grass_ground',.9,low,{color:0x9d7465,roughness:.99}),
@@ -37,12 +41,12 @@ function surfaces(low){
     glow:new T.MeshBasicMaterial({vertexColors:true}),
     shell:material('red_bricks_04',1.29,low,{vertexColors:true}),
     slate:material('roof_slates_02',.52,low,{vertexColors:true}),
-    concrete:std(scan('concrete',.67,low,.67)),
+    concrete:std(concrete),
     trim:std({roughness:.79}),
     glass:std({roughness:.15,metalness:.66,envMapIntensity:1.6}),
     metal:std({roughness:.422,metalness:.42}),
     steel:std({roughness:.51,metalness:.29}),
-    wood:std(scan('wood_planks',.94,low,.48))
+    wood:std(pine)
   }
 }
 

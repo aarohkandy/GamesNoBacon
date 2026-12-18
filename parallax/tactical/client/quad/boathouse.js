@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pierSpans } from './pier-paint.js'
 import { seeded } from '../bay-surfaces.js'
 
 const canvasColour=0xf1eada,brass=0xd9b878,iron=0x413936,rust=0x82402e
@@ -90,36 +91,87 @@ function buoy(f,low){
   }
 }
 
-export function hardware(e,length,low) {
-  const count=Math.max(1,Math.round(length/2.16))
-  const gap=length/count
-  for(let i=0;i<count;i++){
-    const x=i*gap-length/2
-    e.pipe(x,.03,0,.11,2.3,0x886b54,'wood',8)
-    e.pipe(x,1.162,0,.119,.092,iron,'enamel',8)
-    e.pipe(x,1.21,0,.093,.013,0xa68865,'enamel',8)
-    e.pipe(x,.104,0,.125,.219,0x414344,'enamel',8)
-    if(low)continue
-    for(const h of [.53,.96]){
-      e.pipe(x,h,0,.116,.074,0x58524c,'enamel',8)
-      for(const s of [-1,1])e.box(x,h,.114*s,.023,.023,.018,0xb7b1a5,'enamel')
+// Roll the top of the casting into a narrow polished lip. The compass
+// on every insert points the same way, including along the side arms.
+function piling(f,x,height,fine,low,paint){
+  const n=fine?20:8
+  const foot=(i,r,y)=>f.p(x+r*Math.sin(i*tau/n),y,r*Math.cos(i*tau/n))
+  const course=(r,h,u,v,tint,material='bronze')=>{
+    for(let j=0;j<n;j++){
+      const a=foot(j,r,h),b=foot(j+1,r,h),c=foot(j+1,u,v),d=foot(j,u,v)
+      const uv=material==='wharf'?
+        [0,.47+j*.066/n,0,.47+(j+1)*.066/n,.781,.47+(j+1)*.066/n,.781,.47+j*.066/n]:null
+      f.quad(material,tint,a,b,c,d,uv)
     }
-    // Paired ferrules pick up the sun at each end of the cable.
-    for(const s of [-1,1])e.box(x+.176*s,.96,0,.139,.06,.057,brass,'enamel')
+  }
+  course(.11,-1.12,.11,height,paint,'wharf')
+  course(.119,height-.067,.119,height+.013,0x83766a)
+  course(.119,height+.013,.107,height+.028,0xcfaa73)
+  if(fine)course(.107,height+.028,.094,height+.024,0x624e39)
+  const y=height+(fine?.024:.028),r=fine?.094:.107
+  const centre=f.p(x,y,0)
+  const uv=p=>[100.5+(p[0]-centre[0])/(2*r),.5-(p[2]-centre[2])/(2*r)]
+  for(let j=0;j<n;j++){
+    const a=foot(j,r,y),b=foot(j+1,r,y)
+    f.quad('bronze',0xf3bf77,centre,a,b,b,[...uv(centre),...uv(a),...uv(b),...uv(b)])
+  }
+  if(low)return
+  if(fine)course(.121,height-.044,.121,height-.037,0xb8ad93)
+  for(const h of [.53,.96]){
+    course(.116,h-.039,.116,h+.039,0x887869)
+    for(const s of [-1,1])f.box(x,h,.114*s,.023,.023,.017,0xb7b1a5,'bronze')
+  }
+}
+
+// Six-sided steel cable, brass swage sleeves and slim tensioning nuts.
+// Each cable is continuous. Its couplings and the posts meet at the pin.
+function wire(f,x,y,z,width,r,tint,n=6){
+  const point=(side,j)=>f.p(x+side*width/2,y+r*Math.cos(tau*j/n),z+r*Math.sin(tau*j/n))
+  for(let j=0;j<n;j++)f.quad('bronze',tint,point(-1,j),point(-1,j+1),point(1,j+1),point(1,j))
+}
+
+export function hardware(e,length,low) {
+  const [cx,,cz]=e.p(0,0,0)
+  const span=pierSpans.find(b=>b.x===cx&&b.z===cz)
+  const r=seeded(Math.floor(1261*length))
+  for(const [i,{t:x,x:u,z:v}] of span.posts.entries()){
+    const fine=!low&&Math.abs(u)<20&&v< -87
+    const height=1.176+.017*r()
+    piling(e,x,height,fine,low,i%3===0?0xc49d7e:0xd0ad8c)
+    e.pipe(x,.104,0,.125,.219,0x757171,'bronze',8)
+    if(low)continue
+    for(const s of [-1,1]){
+      if(Math.abs(x+.245*s)>span.length*.5)continue
+      wire(e,x+.172*s,.96,0,.154,.032,brass)
+      if(fine){
+        wire(e,x+.245*s,.96,0,.029,.037,0xa49580)
+        wire(e,x+.16*s,.53,0,.113,.026,0xb6ac9a)
+      }
+    }
     if(i%3===0){
       e.pipe(x,.867,0,.12,.037,rust,'enamel',8)
       e.pipe(x,.831,0,.12,.026,canvasColour,'enamel',8)
     }
   }
-  e.box(0,.18,0,length,.16,.13,0x836e55,'wood')
-  for(const y of [.53,.96])e.box(0,y,0,length,.034,.037,0x717578,'enamel')
+  e.box(0,.18,0,span.length,.16,.13,0xb9a590,'wharf')
+  for(const y of [.53,.96])wire(e,0,y,0,span.length,y>.8?.018:.013,0xb4b6b0)
+}
+
+// Sample whole planks from the timber scan. Align the photographed seams
+// with the real gaps, and vary the starting knot from one cut to another.
+function board(f,x,y,z,w,d,color,rng){
+  const cuts=[0,72,131,193,246,300,363,414,512]
+  const row=Math.floor(rng()*8),a=rng(),b=a+(rng()>.5?1:-1)*w*.46
+  const top=(508-cuts[row])/512,base=(516-cuts[row+1])/512
+  f.quad('wharf',color,f.p(x,y,z),f.p(x,y,z+d-.008),f.p(x+w-.007,y,z+d-.008),f.p(x+w-.007,y,z),
+    [a,top,a,base,b,base,b,top].map(v=>v/.94))
 }
 
 export function boardwalk(kit,docks,low){
-  const f=kit.frame(),r=seeded(4209)
+  const f=kit.frame(),r=seeded(4209),grain=seeded(1172)
   for(const [l,t,right,b] of docks){
     if(b===-56)continue
-    f.box((l+right)/2,-.222,(t+b)/2,right-l,.422,b-t,0x53433d,'wood')
+    f.box((l+right)/2,-.222,(t+b)/2,right-l,.422,b-t,0x53433d,'wharf')
     const rows=Math.ceil((b-t)/.309),d=(b-t)/rows
     for(let i=0;i<rows;i++){
       // Stagger saw cuts so no seam continues across adjacent planks.
@@ -128,7 +180,7 @@ export function boardwalk(kit,docks,low){
         const w=Math.min(right-x,x===l?1.32+3.21*r():3.76+1.79*r())
         const color=[0xc8b09d,0xd6c8b8,0xd3b898,0xd8c7b1,0xc1b1a2,0xd6cfc9][Math.floor(r()*6)]
         const y=.003+.002*r()
-        f.quad('wood',color,f.p(x,y,z),f.p(x,y,z+d-.008),f.p(x+w-.007,y,z+d-.008),f.p(x+w-.007,y,z))
+        board(f,x,y,z,w,d,color,grain)
         if(!low&&w>.11)for(const u of [x+.036,x+w-.043])
           f.box(u,y+.001,z+d*.52,.018,.003,.023,iron,'enamel')
         x+=w
