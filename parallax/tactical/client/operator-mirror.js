@@ -9,12 +9,13 @@ const finite = value => Number.isFinite(value) ? clamp(value,-1.4,1.4) : 0
 // avatar, never the controls. Values are measured in shoulder widths,
 // allowing a close seated player and a distant player the same reach.
 export function mirroredArm(side) {
-  const offset = new Vector3(), bend = new Vector3()
+  const offset = new Vector3(), bend = new Vector3(), collar = new Vector3()
   const orientation = new Quaternion(), open = new Quaternion(.5,-side*.5,side*.5,.5)
   const state = { amount:0, spread:0, touch:0, pair:0, bend, pose, reset }
 
   function reset() {
     state.amount = state.spread = state.touch = state.pair = 0
+    collar.set(0,0,0)
   }
 
   function pose(cue, shoulder, glove, invSpine, dt, spacing) {
@@ -28,6 +29,13 @@ export function mirroredArm(side) {
       const relaxed = smoothstep(-y,.18,.54)
       const estimate = Number.isFinite(arm.forward) ? .18 + .265*finite(arm.forward) : .352
       const distance = clamp(estimate,.196,.48)*(1-.69*relaxed)
+      // The clavicle climbs when the arm rises and rolls forward as
+      // the wrist passes the sternum. These offsets are torso-local.
+      const lift = smoothstep(y,.045,.45)
+      const wrap = smoothstep(-x*side,.065,.33)
+      const extend = smoothstep(distance,.19,.405)
+      anchor.set(-side*(.013*lift+.024*wrap),.048*lift+.008*extend,-.028*extend-.03*wrap)
+      collar.lerp(anchor,alpha)
       reach.set(x,y,-distance)
       // Reach in front of the chin or vest when the wrists cross. Keep
       // relaxed sleeves outside the waist and cap extension short of lock.
@@ -69,7 +77,10 @@ export function mirroredArm(side) {
     }
     glove.quaternion.slerp(orientation,state.amount)
     anchor.set(side*.032,-.022,.038).applyQuaternion(orientation)
-    reach.copy(shoulder).add(offset).sub(anchor)
+    // Absorb most of the motion in the elbow so that the wrist stays
+    // close to the measured target as the shoulder rotates underneath.
+    shoulder.addScaledVector(collar,state.amount)
+    reach.copy(shoulder).add(offset).addScaledVector(collar,-.68*state.amount).sub(anchor)
     glove.position.lerp(reach,state.amount)
     // Interpolating two rotated hand anchors can stretch the sleeve while
     // switching between procedural carry and a near-fully extended reach.

@@ -127,3 +127,28 @@ test('a camera pinch joins the selected thumb and index without dropping the arm
     assert.ok(body.morphTargetInfluences.every(v=>v===0))
   }
 })
+
+test('each shoulder lifts with an overhead reach and rolls forward across the body, independently', t=>{
+  const {frame,bone} = track(t)
+  for(const side of [-1,1]) {
+    const left = side===-1
+    const other = palm(-.25*side,-.94)
+    const location = arm => bone(arm).position.clone()
+    const shoulder = left?'Shoulder.L':'Shoulder.R'
+    const resting = left?'Shoulder.R':'Shoulder.L'
+    const move = (x,y) => {
+      const reaching = palm(x*side,y)
+      frame(left?reaching:other,left?other:reaching)
+      return location(shoulder)
+    }
+    const low = move(.21,-.91), idle = location(resting)
+    const high = move(.19,1.12)
+    assert.ok(high.y-low.y>.039 && high.y-low.y<.068)
+    assert.ok(location(resting).distanceTo(idle)<.002)
+    const forward = move(-.79,.22)
+    assert.ok(forward.z<low.z-.024)
+    assert.ok(Math.abs(forward.x)<Math.abs(low.x)-.01)
+    frame(null,null,{motion:null},55)
+    assert.ok(Math.abs(location(shoulder).y-.475)<.001)
+  }
+})
