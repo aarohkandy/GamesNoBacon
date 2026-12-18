@@ -73,7 +73,7 @@ const quad = {
     ['Cherry walk',0,32,0,'A blossom hangs in the air. Its shadow keeps moving.'],
     ['Arts court',39,22,0,'A student drew the Quad at noon. The clock has thirteen numbers.'],
     ['Coffee cart',22,9,0,'Two coffees wait by the till. The milk in one is frozen solid.'],
-    ['Pavilion',34,-6,0,'A quartet holds the same note for an entire minute.'],
+    ['Lily house',110,-8,4.56,'A water lily unfurls a whole season in a single breath.'],
     ['Rainier walk',33,-45,0,'The snow on the mountain climbs back into the clouds.'],
     ['Drumheller',0,-40,0,'The fountain drops fall upward. One carries a tiny brass key.'],
     ['Bell tower',-29,-36,0,'The key fits a lock beneath a brass pendulum.'],

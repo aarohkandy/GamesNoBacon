@@ -1,10 +1,12 @@
+import { garden, gardenPaths } from './garden.js'
 import * as quad from './quad.js'
 
 // The reading room and lakeside rowing club open after the festival. A
 // continuous waterside trail connects the lookout, lawns and boat slips.
-const bounds={...quad.bounds,minZ:-140}
-const boxes=quad.boxes.filter(b=>b.kind!=='library'&&!(b.kind==='rail'&&b.z < -56))
-const callouts=[...quad.callouts]
+const bounds={...quad.bounds,minZ:-140,maxX:138}
+const boxes=quad.boxes.filter(b=>b.kind!=='library'&&!(b.kind==='rail'&&(b.z < -56||b.x>56)))
+boxes.push(...garden)
+const callouts=[...quad.callouts,...gardenPaths]
 export const lake=[]
 export const reading=[]
 function add(parts,kind,x,z,w,d,h,y=0,tone=0) {
@@ -26,7 +28,7 @@ add(reading,'roof',0,-15,39,12,2.5,14.8)
 export const openings=[[-53,-31],[-12,12],[31,53]]
 for(const [l,r] of [[-56,-53],[-31,-12],[12,31],[53,56]])add(lake,'fence',(l+r)/2,-56,r-l,.24,1.16)
 for(const s of [-1,1]){
-  add(lake,'fence',s*55.9,-69,.21,26,1.16)
+  if(s<0)add(lake,'fence',s*55.9,-69,.21,26,1.16)
   add(lake,'hall',s*27,-68,14,9,10.2,0,2)
   for(const x of [7,14,39,48])add(lake,'pine',s*x,-65,.75,.75,6.3)
   for(const x of [17,37,49])add(lake,'pine',s*x,-76,.67,.67,6.3)
