@@ -194,7 +194,9 @@ export function createAthlete(team, createTagger, id = 0) {
     const reloadProgress = state.reload > 0 && state.reloadTime > 0
       ? clamp(1 - state.reload / state.reloadTime, 0, 1) : 0;
     const reload = Math.sin(Math.PI * reloadProgress);
-    const fireAge = shotAge(wrist ? state.motion : null, state.fireAge ?? 10, step);
+    // Tracking loss cancels the flash without interrupting an accepted shot's recoil.
+    const fireAge = state.fireAge ?? 10;
+    const pulseAge = shotAge(wrist ? state.motion : null, fireAge, step);
     const wave = waveLift(state);
     const trigger = state.motion?.leftHanded ? state.motion.left : state.motion?.right;
     const trackedFire = state.motion?.webcam && state.motion.firing && trigger?.pinch;
@@ -222,7 +224,7 @@ export function createAthlete(team, createTagger, id = 0) {
     if (gun) {
       const flash = flashes.get(gun);
       if (flash.children[0].isSprite) {
-        strike(flash.children[0], team, alive ? fireAge : 10);
+        strike(flash.children[0], team, alive ? pulseAge : 10);
         flash.visible = flash.children[0].visible;
       } else {
         flash.visible = alive && fireAge >= 0 && fireAge < 0.061;
