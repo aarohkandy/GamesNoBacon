@@ -6,7 +6,7 @@ export function instructions({ aimSide: aim, supportSide: off }: Sides) {
   const support = off[0].toUpperCase()+off.slice(1)
   return {
     walk: 'Step in place or lift your '+off+' hand. Lean sideways to strafe.',
-    aim: 'Lift your '+aim+' hand. Move a little to aim, farther to keep turning.',
+    aim: 'Lift your '+aim+' wrist into the brackets. Reach past them to keep turning.',
     fire: 'Open your '+aim+' hand, then pinch thumb and index. Open to stop.',
     link: 'Lower your '+off+' hand in view, then rest it on your '+aim+' shoulder.',
     prepare: 'Open your '+off+' hand to your '+off+', then hold a pinch.',

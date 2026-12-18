@@ -1,3 +1,4 @@
+import { aimField, horizontalEdge, verticalEdge } from './aim-field'
 import type { Landmark, TrackingFrame } from '../../src/tracking'
 import type { Eyes } from '../../src/iris'
 import type { MotionSample } from './motion-control'
@@ -24,7 +25,7 @@ export class PoseMirror {
     this.drawn = false
   }
 
-  paint(frame: TrackingFrame, pose: Landmark[], sample: MotionSample, eyes?: Eyes) {
+  paint(frame: TrackingFrame, pose: Landmark[], sample: MotionSample, leftHanded: boolean, eyes?: Eyes) {
     const ctx = this.ctx
     const w = frame.sourceWidth || 960, h = frame.sourceHeight || 720
     if (!ctx) return
@@ -73,10 +74,74 @@ export class PoseMirror {
       lines(hand,fingers,'#fcffffdd',2.5)
       for (const i of [4,8,12,16,20]) dot(hand[i],i<=8?4:2.8,i<=8?'#ffbb61':'#cffff6')
     }
+    this.aimGuide(ctx,pose,sample,leftHanded,unit)
     if (eyes) {
       for (const eye of [eyes.left, eyes.right]) {
         dot(eye,5.2,'#041625ad')
         dot(eye,3.4,'#90fff2')
+      }
+    }
+  }
+
+  // Draw within the exact same contained picture as the mirror, including
+  // when short viewports leave blank bars either side of a wide webcam.
+  private aimGuide(ctx:CanvasRenderingContext2D,pose:Landmark[],s:MotionSample,leftHanded:boolean,unit:number) {
+    const [nose,a,b]=[pose[0],pose[11],pose[12]]
+    if (![nose,a,b].every(visible)) return
+    const y=(a.y+b.y)*.5
+    const field=aimField(1-(a.x+b.x)*.5,y,a.x-b.x,y-nose.y,leftHanded)
+    const {width:w,height:h}=this.layer
+    const left=(field.cx-horizontalEdge*field.left)*w
+    const right=(field.cx+horizontalEdge*field.right)*w
+    const top=(field.cy-verticalEdge*field.up)*h
+    const bottom=(field.cy+verticalEdge*field.down)*h
+    const trigger=leftHanded?s.left:s.right
+    const support=leftHanded?s.right:s.left
+    const engaged=s.aimingHand && !s.fire
+    const dx=engaged && trigger ? trigger.x*w : field.cx*w
+    const dy=engaged && trigger ? trigger.y*h : field.cy*h
+    const color=s.fire?'#ffb856':s.triggerReady?'#83fff1':'#f0f9ff'
+    const tick=Math.min(17*unit,(right-left)*.31,(bottom-top)*.4)
+    const line=(stroke:string,thickness:number)=>{
+      ctx.strokeStyle='#001724b8'
+      ctx.lineWidth=(thickness+3)*unit
+      ctx.stroke()
+      ctx.strokeStyle=stroke
+      ctx.lineWidth=thickness*unit
+      ctx.stroke()
+    }
+    ctx.beginPath()
+    for(const x of [left,right])for(const y of [top,bottom]){
+      ctx.moveTo(x+(x===left?tick:-tick),y)
+      ctx.lineTo(x,y)
+      ctx.lineTo(x,y+(y===top?tick:-tick))
+    }
+    line(color,5.15)
+    if(dx<left || dx>right || dy<top || dy>bottom){
+      const arrow=(x:number,y:number,u:number,v:number)=>{
+        const d=unit*9
+        ctx.moveTo(x-v*d,y+u*d)
+        ctx.lineTo(x+u*d,y+v*d)
+        ctx.lineTo(x+v*d,y-u*d)
+      }
+      ctx.beginPath()
+      if(dx<left || dx>right)arrow(dx<left?left:right,field.cy*h,dx<left?-1:1,0)
+      if(dy<top || dy>bottom)arrow(field.cx*w,dy<top?top:bottom,0,dy<top?-1:1)
+      line('#ffe58d',4)
+    }
+    for(const hand of [support,trigger]){
+      if(!hand)continue
+      ctx.fillStyle=hand===support?'#ffc677':color
+      ctx.beginPath()
+      ctx.arc(hand.x*w,hand.y*h,unit*9,0,Math.PI*2)
+      ctx.fill()
+      ctx.strokeStyle='#021826'
+      ctx.lineWidth=unit*3
+      ctx.stroke()
+      if(hand.pinch){
+        ctx.beginPath()
+        ctx.arc(hand.x*w,hand.y*h,unit*15,0,Math.PI*2)
+        line('#fff',3)
       }
     }
   }

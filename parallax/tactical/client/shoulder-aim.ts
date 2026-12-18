@@ -1,3 +1,4 @@
+import { aimField, horizontalEdge, verticalEdge } from './aim-field'
 import type { ProjectedHand } from '../../src/tracking'
 
 const clamp = (x: number, limit = 1) => Math.max(-limit, Math.min(limit, x))
@@ -67,8 +68,8 @@ class Axis {
 }
 
 export class ShoulderAim {
-  private readonly horizontal = new Axis(.097, .56, .32, 3.46, .22)
-  private readonly vertical = new Axis(.135, .70, .215, 1.52)
+  private readonly horizontal = new Axis(.097, horizontalEdge, .32, 3.46, .22)
+  private readonly vertical = new Axis(.135, verticalEdge, .215, 1.52)
   private firing = false
   private settleUntil = 0
   private engaged = false
@@ -91,14 +92,10 @@ export class ShoulderAim {
     if (!hand || hand.y >= y + (this.engaged ? .62 : .19) * height) return this.reset()
     if (!this.engaged) this.risingUntil = time + 103
     this.engaged = true
-    const centerX = x + (leftHanded ? -.48 : .48) * width, centerY = y - .23 * height
-    // Leave room for the fingers at both image boundaries. With a close
-    // laptop camera the player's aiming shoulder can be near the frame edge.
-    const margin = hand.x >= centerX ? .95 - centerX : centerX - .05
-    const spanX = Math.max(.18 * width, Math.min(.64 * width, margin))
-    const spanY = hand.y >= centerY ? .8*height : Math.max(.4*height, Math.min(.8*height, centerY-.075))
-    const u = clamp((hand.x - centerX)/spanX)
-    const v = clamp((hand.y - centerY)/spanY)
+    const field = aimField(x, y, width, height, leftHanded)
+    const dx = hand.x - field.cx, dy = hand.y - field.cy
+    const u = clamp(dx / (dx >= 0 ? field.right : field.left))
+    const v = clamp(dy / (dy >= 0 ? field.down : field.up))
 
     // Finger closure moves the wrist landmark. Discard that displacement
     // and settle on the current sightline, then allow precise follow-through.

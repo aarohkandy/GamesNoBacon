@@ -1,3 +1,4 @@
+import { firstShot, practiceCoach } from './first-shot.js'
 import { spawns } from '../shared/arena.js'
 import { eyeHeight, movePlayer } from '../shared/physics.js'
 
@@ -67,6 +68,7 @@ export function createPractice(motion,audio){
   let run,rig,renderer,done
   const keys=new Set()
   const hud=node('range')
+  const coach=practiceCoach(node('range-dot'))
   function close(result){
     if(!run)return
     rig.hide()
@@ -125,6 +127,8 @@ export function createPractice(motion,audio){
       }else run.miss()
     }
     const aimed=ray.index>=0&&ready
+    const hands=motion.enabled?motion.hands:null
+    coach(ready && !aimed && hands?.sighting && !hands.firing && run.hits<2,player,ray.y,rig.targets())
     node('range-dot').classList.toggle('aimed',aimed)
     node('range-progress').style.transform='scaleX('+command.progress+')'
     const score=run.hits+' '+(run.hits===1?'tag':'tags')
@@ -134,13 +138,14 @@ export function createPractice(motion,audio){
       command.progress>0?'Hold to enter the match…':
       run.level>0?run.level===1?'Full speed. Keep your streak alive.':'Track the moving rings, or start the match.':
       run.hits>=2?'Find your rhythm. Tag either ring to speed up.':
-      aimed?'Open your '+motion.aimSide+' hand, then pinch to fire.':
-      'Aim your '+motion.aimSide+' hand at a lit ring.')
-    setText('range-move',!motion.enabled?'Move with WASD.':run.moved?(motion.torso?'Movement detected. Return to center to stop.':'Stand still and lower your '+motion.supportSide+' hand to stop.'):
-      motion.torso?'Lean forward to walk. Shift sideways to turn.':'Step in place or lift your '+motion.supportSide+' hand. T for seated play.')
+      firstShot(motion.aimSide,hands,aimed))
+    setText('range-move',!motion.enabled?'Move with WASD.':(input.forward || input.strafe)?(motion.torso?'Movement detected. Return to center to stop.':'Stand still and lower your '+motion.supportSide+' hand to stop.'):
+      run.hits<2 && !hands?.sighting?'Keep facing forward. Aim inside the brackets in your mirror.':
+      run.hits<2 && !aimed?'Small moves to aim. Reach past the brackets to turn.':
+      motion.torso?'Lean forward to walk. Shift sideways to turn.':'Step in place or raise your '+motion.supportSide+' hand to walk.')
     setText('range-shortcut',motion.enabled?'Or hold '+motion.linkCommand:'Or press Enter')
     audio.update({phase:'menu'},dt)
-    renderer.draw(game,player,dt,{x:-steering.yaw,y:steering.pitch},motion.enabled?{...motion.hands,firing:command.fire}:null)
+    renderer.draw(game,player,dt,{x:-steering.yaw,y:steering.pitch},hands?{...hands,firing:command.fire}:null)
     if(command.deploy)close(true)
   }
   return {open,frame,cancel:()=>close(false),get active(){return !!run},get hits(){return run?.hits??0}}

@@ -11,7 +11,6 @@ import './motion.css'
 type Result = 'camera'|'keyboard'|'cancel'
 type CameraStatus = 'inactive'|'active'|'denied'|'error'
 type Phase = 'off'|'starting'|'calibrating'|'match'|'lost'|'error'
-const band = (n:number) => Math.round(n*1000)/10+'%'
 const button = (key:string,label:string,shortcut='') =>
   `<button type="button" data-motion="${key}" data-do="${key}">${shortcut?'<kbd>'+shortcut+'</kbd> ':''}${label}</button>`
 
@@ -27,7 +26,6 @@ const ui = `
           <path d="M6 39V8h31m126 0h31v31M6 121v31h31m126 0h31v-31"/>
           <path stroke-dasharray="3 3" d="M34 147l3-24q2-11 20-18l22-9V82q-9-10-9-34C70 8 130 8 130 48q0 24-9 34v14l22 9q18 7 20 18l3 24"/>
         </svg></div>
-        <i class="mx-center"></i><i class="mx-wrist mx-left"></i><i class="mx-wrist mx-right"></i>
         <span class="mx-frame-tag">Mirror &nbsp; / &nbsp; local only</span>
         <div class="mx-meter"><div></div></div>
       </div>
@@ -79,9 +77,6 @@ export class Motion {
   private readonly video:HTMLVideoElement
   private readonly overlay:HTMLElement
   private readonly meter:HTMLElement
-  private readonly left:HTMLElement
-  private readonly right:HTMLElement
-  private readonly target:HTMLElement
   private status:CameraStatus = 'inactive'
   private phase:Phase = 'off'
   private pending?: (value:Result)=>void
@@ -122,9 +117,6 @@ export class Motion {
     this.overlay = this.el('.mx-frame')
     this.bones = new PoseMirror(this.video)
     this.meter = this.el('.mx-meter > div')
-    this.left = this.el('.mx-left')
-    this.right = this.el('.mx-right')
-    this.target = this.el('.mx-center')
     this.camera = new LocalCamera(this.video,frame=>{
       const now = performance.now()
       if(now-frame.capturedAt>STALE_MS)this.lagSince ??= now
@@ -137,7 +129,7 @@ export class Motion {
         this.phase==='calibrating' ? frame.poses[0] : undefined
       this.eyes.frame(this.video,pose,this.underLoad)
       if (pose && document.hasFocus() && (this.mirrored || this.phase!=='match'))
-        this.bones.paint(frame,pose,sample,this.eyes.cue.sample(now)?.eyes)
+        this.bones.paint(frame,pose,sample,this.tracker.leftHanded,this.eyes.cue.sample(now)?.eyes)
       else this.bones.clear()
       if(sample.status==='locked' && this.gameActive && Number.isFinite(frame.capturedAt))
         this.expires=frame.capturedAt+STALE_MS
@@ -342,25 +334,10 @@ export class Motion {
       this.label('eyes',!this.eyes.active?'Eye assist off · G':this.eyes.unavailable?'Hand steering only':
         !cue?'Hand steering':!this.eyes.cue.calibrated?'Look at center briefly':
         cue.offset<-.4?'Eyes  ◀  Left':cue.offset>.4?'Eyes  ▶  Right':'Eyes  ·  Center')
-      this.label('trigger',state.fire?'Release to stop':state.triggerReady?'Pinch to fire':state.aimingHand?'Open hand to arm':'Aim with '+this.aimSide+' hand')
-      this.el('[data-part="trigger"]').hidden = !state.aimingHand || hint===this.el('[data-part="trigger"]').textContent
+      this.label('trigger',state.fire?'Open to stop':state.triggerReady?'Pinch to fire':state.aimingHand?'Open hand to arm':'Aim with '+this.aimSide+' hand')
+      this.el('[data-part="trigger"]').hidden = !state.aimingHand || (state.triggerReady && !state.fire && hint.startsWith('Pinch')) || hint===this.el('[data-part="trigger"]').textContent
       this.label('body',state.interact?'Holding link':state.stride==='run'?'Running in place':state.stride==='walk'?'Walking in place':
         state.stride==='ready'?'Legs ready · Step to walk':this.tracker.torso?'Lean to move':'Lift '+this.supportSide+' hand to walk')
-    }
-    if(!this.mirrored&&playing)return
-    for(const [node,hand] of [[this.left,state.left],[this.right,state.right]] as const){
-      node.hidden = !hand
-      if(!hand)continue
-      node.style.left = band(hand.x)
-      node.style.top = band(hand.y)
-      node.classList.toggle('mx-closed',hand.pinch)
-    }
-    const p = this.tracker.tracker.subject
-    this.target.hidden = !p
-    if(p){
-      const cy = (p[11].y+p[12].y)*.5
-      this.target.style.left = band(1-(p[11].x+p[12].x)*.5+(p[11].x-p[12].x)*(this.tracker.leftHanded?-.48:.48))
-      this.target.style.top = band(cy-(cy-p[0].y)*.23)
     }
   }
   private check(now:number){
