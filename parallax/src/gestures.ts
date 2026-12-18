@@ -2,6 +2,7 @@
 // boundary so positive horizontal movement always feels like a mirror.
 import type { Landmark as Point, ProjectedHand, TrackingFrame, TrackingState } from './tracking'
 import { measureHandPose } from './hand-pose'
+import { StrideTracker } from './stride'
 type Landmarks = readonly Point[]
 
 const clamp = (v: number, min = -1, max = 1) => Math.max(min, Math.min(max, v))
@@ -48,12 +49,6 @@ function matches(a: Torso, b: Torso, shift: number, scale: number): boolean {
     Math.abs(a.y - b.y) <= a.h * shift * 1.4 &&
     Math.abs(b.w / a.w - 1) <= scale &&
     Math.abs(b.h / a.h - 1) <= scale + 0.22
-}
-
-function legs(p: Player): number | undefined {
-  const [hipL, hipR, kneeL, kneeR] = p.points.slice(23, 27)
-  if (!visible(hipL) || !visible(hipR) || !visible(kneeL) || !visible(kneeR)) return
-  return ((kneeR.y - hipR.y) - (kneeL.y - hipL.y)) / p.h
 }
 
 const isCentered = (p: Torso) => Math.abs(p.x - 0.5) < 0.135
@@ -208,9 +203,11 @@ export class Gestures {
   private resetRequired = false
   private canPinch = false
   private reachingSince?: number
-  private stepSide = 0
-  private stepUntil = 0
-  private standingLegs?: number
+  private readonly steps = new StrideTracker()
+
+  get stride() { return this.steps.current }
+  get triggerReady() { return this.canPinch }
+  get reaching() { return this.reachingSince !== undefined }
 
   /** Current raw, unmirrored pose. Valid only for the live lock. */
   get subject(): Point[] | undefined {
@@ -228,7 +225,6 @@ export class Gestures {
     this.shape = undefined
     this.nearOther = this.minTime = -Infinity
     this.lastFrame = this.lastSeen = this.lastCapture = -Infinity
-    this.standingLegs = undefined
     this.stop(idle('calibrating', CENTER))
   }
 
@@ -311,7 +307,7 @@ export class Gestures {
     this.selected = undefined
     this.canPinch = false
     this.reachingSince = undefined
-    this.stepSide = this.stepUntil = 0
+    this.steps.reset()
     return this.state = state
   }
 
@@ -363,7 +359,6 @@ export class Gestures {
     if (progress < 1) return this.stop(idle('calibrating', 'Hold still, arms relaxed.', progress))
     this.baseline = candidate.torso
     this.candidate = undefined
-    this.standingLegs = legs(p)
     return this.accept(frame, players, p, this.baseline, 0)
   }
 
@@ -383,25 +378,17 @@ export class Gestures {
       this.reachingSince ??= observed
       state.interact = observed - this.reachingSince >= 150
       state.strafe = 0
-      this.stepUntil = 0
+      this.steps.reset()
     } else {
       this.reachingSince = undefined
       if (left && left.x < p.x + 0.04 * p.w && left.y < p.y + p.h * 0.14) {
         state.forward = 1
         state.run = left.y < p.y - p.h
       }
-      const current = legs(p)
-      if (current !== undefined) {
-        this.standingLegs ??= current
-        const difference = current - this.standingLegs
-        if (Math.abs(difference) < 0.17) this.stepSide = 0
-        if (Math.abs(difference) > 0.38 && Math.sign(difference) !== this.stepSide) {
-          this.stepSide = Math.sign(difference)
-          this.stepUntil = time + 420
-        }
-        if (time < this.stepUntil) state.forward = 1
-      } else {
-        this.stepUntil = 0
+      const stride = this.steps.update(p.points, home.h, frame.capturedAt ?? time)
+      if (stride === 'walk' || stride === 'run') {
+        state.forward = 1
+        state.run ||= stride === 'run'
       }
     }
 
@@ -422,6 +409,7 @@ export class Gestures {
       // debounce interval. Release requires fresh evidence of open fingers.
       if (reaching || ratio === undefined) this.canPinch = false
       else if (ratio >= 0.54) this.canPinch = true
+      right.open = this.canPinch && ratio !== undefined && ratio >= 0.54
       right.pinch = this.canPinch && ratio !== undefined && ratio < (previous.fire ? 0.54 : 0.33)
       state.fire = right.pinch && !reaching
       state.hint = this.canPinch ? 'Pinch to tag.' : 'Show an open right hand.'

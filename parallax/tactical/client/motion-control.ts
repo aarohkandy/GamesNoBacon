@@ -1,5 +1,7 @@
 import { Gestures } from '../../src/gestures'
 import { TorsoControls } from '../../src/torso'
+import type { Stride } from '../../src/stride'
+import { ShoulderAim } from './shoulder-aim'
 import type { ProjectedHand, TrackingFrame, TrackingState } from '../../src/tracking'
 
 type TacticalInput = {
@@ -9,16 +11,14 @@ type TacticalInput = {
 type Player = { gun?:string }
 type Extra = { jump:boolean; reload:boolean; swap:boolean }
 type Body = ReturnType<TorsoControls['update']>
-export type MotionSample = TrackingState & Extra & { crouch:boolean; aim:boolean }
+export type MotionSample = TrackingState & Extra & {
+  crouch:boolean; aim:boolean; stride:Stride; aimingHand:boolean; triggerReady:boolean
+}
+const inactive = {crouch:false,aim:false,stride:'hidden',aimingHand:false,triggerReady:false} as const
 const empty = ():Extra=>({jump:false,reload:false,swap:false})
 const zero = () => ({ yaw:0, pitch:0 })
 const releaseHint = 'Lower your left hand in view, then touch your right shoulder.'
 const clamp = (x:number) => Math.max(-1,Math.min(1,x))
-const response = (position:number, dead:number) => {
-  const x = position*2-1
-  const speed = Math.max(0,(Math.abs(x)-dead)/(1-dead))
-  return Math.sign(x) * speed * (.17 + .83*speed**.72)
-}
 const atRest = () => ({ left:null, right:null, aimX:.5, aimY:.5, webcam:false, firing:false })
 const disengage = (input:TacticalInput) => {
   input.forward = input.strafe = input.slot = 0
@@ -48,13 +48,11 @@ export class MotionControl {
   private crouched = false
   private shoulders = 0
   private focus = false
-  private activeHand = false
+  private readonly sight = new ShoulderAim()
   private nextSlot = 2
   private lastPing = -Infinity
   private lastSeenCount = 0
   private hasTracked = false
-  private lastPitch = 0
-  private lastYaw = 0
   private torsoMode = false
 
   get torso(){ return this.torsoMode }
@@ -92,8 +90,8 @@ export class MotionControl {
     this.shoulderArmed = false
     this.leftRestAt = undefined
     this.pinchedAtRest = false
-    this.leftPinch = this.leftArmed = this.fireArmed = this.focus = this.activeHand = this.crouched = false
-    this.lastPitch = this.lastYaw = 0
+    this.leftPinch = this.leftArmed = this.fireArmed = this.focus = this.crouched = false
+    this.sight.reset()
     this.lowSince = -1
     this.stroke = null
     this.pending = empty()
@@ -155,10 +153,13 @@ export class MotionControl {
       this.crouched = false
     }
 
-    // The shoulder acts as a self-scaling analog stick. A relaxed arm
-    // disengages the stick immediately even if a previous sample was moving.
-    const right = state.right
-    this.activeHand = !!right && right.y<y+.62*height
+    this.actions(state,left,center,rise,observed)
+    const blocked = this.tracker.reaching || this.stroke || this.leftPinch && !this.focus
+    this.sight.observe(blocked ? null : state.right,center,y,subject[11].x-subject[12].x,height,
+      observed,this.fireArmed && state.fire,this.focus)
+  }
+
+  private actions(state:TrackingState,left:ProjectedHand|null,center:number,rise:number,observed:number) {
     if(!state.fire)this.fireArmed = true
     // A lift can pass through the chest reload band with fingers still
     // together. Distinguish a new step from holding a high gear gesture.
@@ -208,37 +209,37 @@ export class MotionControl {
     const command = this.torsoCommand
     if(state.status!=='locked'){
       this.revoke()
-      return {...state,...this.pending,crouch:false,aim:false}
+      return {...state,...this.pending,...inactive}
     }
     const blocked = state.interact && !this.shoulderArmed
     if(this.needsNeutral)return {...state,...empty(),forward:0,strafe:0,run:false,fire:false,
-      interact:false,turn:0,look:0,crouch:false,aim:false,hint:blocked?releaseHint:'Relax your arms and center to resume.'}
+      interact:false,turn:0,look:0,...inactive,hint:blocked?releaseHint:'Relax your arms and center to resume.'}
     const fire = this.fireArmed && state.fire && !this.stroke
     const still = state.interact || !!this.stroke || this.leftPinch && !this.focus
     const freshLift = this.pinchedAtRest && !this.leftArmed && !this.stroke && !this.torsoMode &&
       !state.interact && state.forward > 0
     const forward = still && !freshLift ? 0 : this.torsoMode ? command?.forward??0 : state.forward
     const strafe = still || this.torsoMode ? 0 : state.strafe
-    const turn = this.activeHand && !still ? response(state.aimX,.115) : 0
-    const look = this.activeHand && !still ? response(state.aimY,.14) : 0
+    const {turn,look,active:aimingHand} = this.sight
+    const triggerReady = this.responding && aimingHand && this.fireArmed && this.tracker.triggerReady
+    const stride = this.torsoMode ? 'hidden' : this.tracker.stride
     const hint = blocked ? releaseHint : state.interact ? 'Holding objective' : this.crouched ? 'Crouched' :
       this.stroke==='swap' ? 'Hold pinch to swap' : this.stroke==='reload' ? 'Hold pinch to reload' :
-      this.focus ? 'Focus' : fire ? 'Tagging' : this.torsoMode && !this.activeHand ? command?.hint || 'Rest your shoulders.' :
-      this.activeHand ? state.hint : 'Raise right hand to aim.'
-    return {...state,...this.pending,forward,strafe,fire,turn,look,hint,interact:state.interact&&this.shoulderArmed,
+      this.focus ? 'Focus' : fire ? 'Tagging' : this.torsoMode && !aimingHand ? command?.hint || 'Rest your shoulders.' :
+      aimingHand ? state.hint : 'Raise right hand to aim.'
+    return {...state,...this.pending,forward,strafe,fire,turn,look,hint,aimingHand,triggerReady,stride,
+      interact:state.interact&&this.shoulderArmed,
       run:this.torsoMode?!!command?.run:state.run,crouch:this.crouched,aim:this.focus}
   }
 
   steer(dt:number, state:MotionSample) {
     if(!this.responding||this.needsNeutral||state.status!=='locked'||state.interact)return zero()
+    if(this.tracker.reaching || this.stroke || this.leftPinch && !this.focus || !(dt>0))return zero()
+    const hand = this.sight.step(Math.min(dt,.075))
     const bodyTurn = this.torsoMode ? this.torsoCommand?.turn??0 : 0
-    const precision = state.aim ? .43 : state.fire ? .54 : 1
-    const speed = 1-Math.exp(-Math.min(dt,.075)*25)
-    const turn = clamp(state.turn*precision + bodyTurn*.83)
-    const look = state.look*precision
-    this.lastYaw = turn ? this.lastYaw + (turn-this.lastYaw)*speed : 0
-    this.lastPitch = look ? this.lastPitch + (look-this.lastPitch)*speed : 0
-    return { yaw:this.lastYaw ? -2.23*this.lastYaw*dt : 0, pitch:this.lastPitch ? -1.42*this.lastPitch*dt : 0 }
+    if(!bodyTurn || state.fire)return hand
+    hand.yaw = clamp((hand.yaw/dt - bodyTurn*1.85)/3.46) * 3.46 * dt
+    return hand
   }
 
   apply(input:TacticalInput,send:boolean,now:number,player?:Player) {
