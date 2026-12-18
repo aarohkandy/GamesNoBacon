@@ -31,17 +31,28 @@ export function palm(kit,b,rand,low) {
   for(const {angle,dy,length,shade} of seeds){
     const cs=Math.cos(angle),sn=Math.sin(angle)
     const tint=colors[shade]
+    // Six tapered sections carry all 36 leaflets. Interpolate the arc
+    // between the same control points so the blades sit on the rib even
+    // when the wind bends the tip.
+    const ribs=low?4:6
+    function arch(u){
+      const p=u*ribs,j=Math.floor(p),a=j/ribs,b=(j+1)/ribs
+      return 2.77*(a*(1-a)*(1-p+j)+b*(1-b)*(p-j))
+    }
     const vert=(u,v,y)=>[
       x+cs*u*length-sn*v,
-      top+dy*u+2.77*u*(1-u)-Math.abs(v)*.44+y,
+      top+dy*u+arch(u)-Math.abs(v)*.44+y,
       z+sn*u*length+cs*v
     ]
+    for(let k=0;k<ribs;k++){
+      const t=k/ribs,e=(k+1)/ribs
+      const a=.015*(1.4-t),b=.015*(1.4-e)
+      const flex=[t,0,t,0,e,0,e,0]
+      f.quad('frond',tint,vert(t,-a,.01),vert(t,a,.01),vert(e,b,.01),vert(e,-b,.01),flex)
+    }
     const n=low?11:18
     for(let k=0;k<n;k++){
       const t=k/n,e=(k+1)/n
-      const w=.014*(1.4-t)
-      const flex=[t,0,t,0,e,0,e,0]
-      f.quad('frond',tint,vert(t,-w,.01),vert(t,w,.01),vert(e,w,.01),vert(e,-w,.01),flex)
       const width=.59*Math.pow(Math.max(.001,Math.sin(t*3.1)),.69)+.03
       for(const s of sides){
         const m=s*width*(1+.25*Math.sin(angle*4.11+k))

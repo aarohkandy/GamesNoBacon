@@ -1,7 +1,8 @@
 import { westWorks } from '../../shared/bay-west.js'
+import { seaLions } from './colony.js'
 import { tradeSheet } from './trade.js'
 import { tideLock,machinery } from './machinery.js'
-import { post } from './docks.js'
+import { post,moorings } from './docks.js'
 import { factory } from './factory.js'
 
 const white=0xfffffa,iron=0x324a44,brass=0xd39a44,cream=0xebd397
@@ -53,9 +54,15 @@ export function westWharf(kit,scene,materials,uv,low){
   materials.trade=tradeSheet(uv,low)
   factory(kit,uv,low)
   tideLock(kit,uv,low)
+  moorings(kit.frame(),low)
   for(const b of westWorks){
     if(b.role==='lookout')post(kit,b,uv)
     if(b.role in workshop)tradehouse(kit,b,uv,low)
   }
-  return machinery(scene,materials,uv,low)
+  const line=machinery(scene,materials,uv,low)
+  const colony=seaLions(scene,low)
+  return (time,camera)=>{
+    line(time,camera)
+    colony(time,camera)
+  }
 }

@@ -1,4 +1,5 @@
 import { slips, tugPose } from './bay-marina.js'
+import { floats,floatWidth,floatDepth,swimPath } from './bay-west/floats.js'
 import { floors } from '../shared/bay-explore.js'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
@@ -30,9 +31,9 @@ function shelter(low){
   c.fillRect(0,0,canvas.width,canvas.height)
   c.scale(canvas.width/248,canvas.width/248)
   c.translate(148,174)
-  function shade(x,z,w,d,boat=false){
+  function shade(x,z,w,d,boat=false,pontoon=false){
     for(const [margin,opacity] of [[4.91,.12],[2.67,.17],[1.46,.22],[.81,.28],[.38,.41],[.12,.63],[0,.82]]){
-      c.fillStyle='rgba(255,'+(boat?'189':'48')+',26,'+opacity+')'
+      c.fillStyle='rgba(255,'+(boat?'189':pontoon?'157':'48')+',26,'+opacity+')'
       if(boat){
         c.beginPath()
         c.ellipse(x,z,w*.53+margin,d*.55+margin,0,0,Math.PI*2)
@@ -42,6 +43,7 @@ function shelter(low){
   }
   shade(0,-3,104,98)
   for(const {l,r,t,b} of floors)shade((l+r)/2,(t+b)/2,r-l,b-t)
+  for(const [x,z] of floats)shade(x,z,floatWidth,floatDepth,false,true)
   for(const [x,z,len,width] of slips)shade(x,z,width*2,len,true)
   for(const s of [-1,1])shade(26*s,-110,8.15,15.35,true)
   const texture=new T.CanvasTexture(canvas)
@@ -90,6 +92,7 @@ const ocean=/* glsl */`
   uniform sampler2D quay;
   uniform sampler2D tideline;
   uniform vec4 tender;
+  uniform vec4 swimmer;
   uniform sampler2D deckMirror;
   uniform float deckBlend;
   uniform mat4 deckProject;
@@ -163,6 +166,23 @@ const ocean=/* glsl */`
     float wash=tail*max(propeller*smoothstep(8.1,11.4,aft),breakers*smoothstep(-9.2,-7.2,aft));
     float eddy=smoothstep(.34,.69,harbour.y)*smoothstep(.45,.91,froth)*.47;
     rgb=mix(rgb,vec3(.72,.76,.654),max(eddy,wash*power*froth));
+    // A curved bow wave follows the swimming sea lion. Keep it local
+    // to this basin and let the bubbles disappear as the animal dives.
+    vec2 dr=p.xz-swimmer.xy;
+    if(d<84.&&dot(dr,dr)<16.){
+      vec2 course=vec2(sin(swimmer.w),cos(swimmer.w));
+      float slip=-dot(dr,course);
+      float radius=abs(dot(dr,vec2(course.y,-course.x)));
+      float range=length(vec2(slip*.41,radius));
+      float pressure=smoothstep(-1.622,-1.365,swimmer.z);
+      float bow=1.-smoothstep(.021,.133,abs(radius-.296-.174*slip+.18*(froth-.5)));
+      float taper=smoothstep(-1.12,-.45,slip)*(1.-smoothstep(.95,3.62,slip));
+      float bubbles=1.-smoothstep(.072,.36,abs(radius-.162));
+      float lift=max(taper*bow,taper*bubbles*.48);
+      float contact=1.-smoothstep(.05,.43,range);
+      rgb*=1.-contact*pressure*.65;
+      rgb=mix(rgb,vec3(.68,.74,.68),lift*pressure*pow(froth,1.43)*.82);
+    }
     vec2 shoreUv=vec2(.5+p.x/804.,(-p.z-82.)/362.);
     float beach=texture2D(tideline,shoreUv+ripple*.006).r;
     float whitecap=smoothstep(.14,.58,beach)*smoothstep(.28,.84,froth);
@@ -179,7 +199,7 @@ export function bayCoast(scene,low,tideline) {
   const hdr=new HDRLoader().load('/bay/evening_road_01_puresky_2k.hdr',()=>{ ready.value=1 })
   hdr.wrapS=T.RepeatWrapping
   const uniforms={ deckMirror:{value:null}, deckBlend:{value:0}, deckProject:{value:new T.Matrix4()},
-    tideline:{value:tideline},quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
+    swimmer:{value:new T.Vector4()},tideline:{value:tideline},quay:{value:shelter(low)},tender:{value:new T.Vector4()}, skyMap:{value:hdr},ready, sun:{value:new T.Vector3(...sunset).normalize()}, time:{value:0}, field:{value:weather(low)} }
   const sky=new T.Mesh(new T.SphereGeometry(817,40,18),new T.ShaderMaterial({
     uniforms, side:T.BackSide,depthWrite:false,
     vertexShader:`
@@ -209,6 +229,7 @@ export function bayCoast(scene,low,tideline) {
   return (time,camera) => {
     sky.position.copy(camera.position)
     uniforms.time.value=time
+    swimPath(time,uniforms.swimmer.value)
     tugPose(time,uniforms.tender.value)
   }
 }

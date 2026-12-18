@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { floats,floatWidth } from './floats.js'
 import { westWorks,west,westFloors } from '../../shared/bay-west.js'
 import { seeded } from '../bay-surfaces.js'
 import { cord } from '../bay-lines.js'
@@ -90,8 +91,9 @@ export function westRail(kit,b,low){
   const along=b.d>b.w,length=Math.max(b.w,b.d)
   const f=kit.frame(b.x,b.z,along?-1:0,along?0:1)
   const a=-length*.5,c=length*.5
-  for(const y of [.153,.461,.762])cord(f,f.p(a,y,0),f.p(c,y,0),.033,0,iron)
-  f.box(0,1.104,0,length,.088,.118,bronze,'trim')
+  const lookout=b.x<=-116&&b.x>=-136&&Math.abs(b.z)<=24
+  for(const y of [.153,.461,.762])cord(f,f.p(a,y,0),f.p(c,y,0),lookout?.017:.033,0,iron)
+  f.box(0,1.104,0,length,lookout?.044:.088,lookout?.062:.118,lookout?iron:bronze,'trim')
   const n=Math.ceil(length/(low?3.63:2.77))
   for(let j=0;j<=n;j++){
     const u=a+j*length/n
@@ -146,4 +148,21 @@ export function post(kit,b,uv) {
   }
   f.box(0,2.109,0,1.523,.071,.222,brass,'trim')
   f.box(0,2.161,0,.662,.036,.122,light,'light')
+}
+
+// Pairs of tarred pilings hold each pontoon in place. The collars remain
+// below the gunwale so the deck can ride the waves without clipping them.
+export function moorings(f,low){
+  const n=low?6:9
+  for(const [k,[x,z]] of floats.entries())for(const s of [-1,1]){
+    const u=x+s*(floatWidth*.5+.411),v=z+(k%2?1.68:-1.68)*s
+    const top=-.04+.139*Math.sin(14*k+s)+.14*s
+    f.pipe(u,(top-1.21)*.5,v,.127,top+1.21,0x554131,'wood',n)
+    f.pipe(u,top-.106,v,.142,.143,iron,'trim',n)
+    f.pipe(u,top,v,.134,.076,0xa19474,'trim',n)
+    if(!low){
+      f.pipe(u,-.944,v,.186,.136,slag,'steel',n)
+      f.box(u-s*.171,-.934,v,.241,.084,.179,iron)
+    }
+  }
 }

@@ -60,7 +60,7 @@ test('The whole bay, both decks and hilltop neighborhood fit the indexed geometr
       triangles+=g.index.count/3*(m.isInstancedMesh?m.count:1)
     })
     assert.ok(draws<50,'draws '+draws)
-    assert.ok(triangles<450000,'triangles '+triangles)
+    assert.ok(triangles<475000,'triangles '+triangles)
     costs.push(triangles)
     ground.dispose()
     assert.equal(scene.getObjectByName('San Francisco / waterfront'),undefined)
@@ -215,4 +215,32 @@ test('Each tide door rises before reaching the threshold and the can lines run i
   update(.5)
   const after=positions()
   assert.ok(after[0]<before[0]&&after[1]>before[1])
+})
+
+test('One draw animates the floats and sea lions, with an independent response to a visitor',t=>{
+  const {scene,update,camera}=fixture(t,'high')
+  const mesh=scene.getObjectByName('West Wharf / sea lions')
+  assert.ok(mesh?.isMesh)
+  assert.ok(mesh.material.map)
+  const position=mesh.geometry.getAttribute('position')
+  const frame=(time,x,z)=>{
+    camera.position.set(x,1.55,z)
+    update(time)
+    return position.array.slice()
+  }
+  const distant=frame(17,-91,-4)
+  const watched=frame(17,-123.22,-3.27)
+  const changed=frame(19,-123.22,-3.27)
+  let heads=0,waves=0
+  for(let i=0;i<watched.length;i+=3){
+    const x=watched[i],y=watched[i+1],z=watched[i+2]
+    assert.ok(x>=-136&&x<=-116&&z>=-24&&z<=24)
+    assert.ok(y>=-2.09&&y<.83)
+    assert.ok(x<-124||z<-4||z>3)
+    if(Math.abs(y-changed[i+1])>.015)waves++
+    if(Math.abs(x-distant[i])>.02||Math.abs(z-distant[i+2])>.02)heads++
+  }
+  assert.ok(heads>120&&heads<position.count/3,'head response '+heads)
+  assert.ok(waves>position.count*.3,'wave response '+waves)
+  assert.deepEqual(frame(17,-123.22,-3.27),watched)
 })
