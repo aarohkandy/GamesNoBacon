@@ -54,10 +54,10 @@ export function parseInvite(raw) {
   }
   const query = new URLSearchParams(parts[2])
   if ([...query].some(([key,value])=>query.getAll(key).length!==1 ||
-        !(key==='mode' && value==='lan' || key==='arena' && ['cape','ridge','bay', 'quad'].includes(value)))) {
+        !(key==='mode' && (value==='lan'||value==='trail') || key==='arena' && ['cape','ridge','bay', 'quad'].includes(value)))) {
     throw Error('The link must select a Parallax LAN arena.')
   }
-  return { host, arena:query.get('arena') ?? 'cape' }
+  return { host, arena:query.get('arena') ?? 'cape', ...(query.get('mode')==='trail'?{tour:true}:{}) }
 }
 
 // Never expose a filesystem path or a remote HTTP response to the browser.
@@ -85,10 +85,14 @@ const boolean = v=>typeof v==='boolean'
 /** @type {Record<string,Record<string,(value:unknown)=>boolean>>} */
 const commands = {
   join: {
-    mode:v=>v==='lan', map:v=>v==='cape'||v==='ridge'||v==='bay'||v==='quad', team:v=>typeof v==='string' && ['a','b','auto'].includes(v),
+    mode:v=>v==='lan'||v==='trail', map:v=>v==='cape'||v==='ridge'||v==='bay'||v==='quad', team:v=>typeof v==='string' && ['a','b','auto'].includes(v),
     name:v=>typeof v==='string' && v.length<=18, level:range(1,10),
     resumeToken:v=>v===null || (typeof v==='string' && /^[\w-]{32}$/.test(v)),
     resumeAttempt:v=>typeof v==='string' && /^[0-9a-f]{48}$/.test(v)
+  },
+  scout: {
+    x:range(-300,300),y:range(-80,80),z:range(-300,300),yaw:range(-3.142,3.142),pitch:range(-1.571,1.571),
+    flags:v=>Number.isInteger(v)&&range(0,31)(v), mask:v=>Number.isInteger(v)&&range(0,65535)(v)
   },
   input: {
     seq:range(0,2147483647), forward:range(-1,1), strafe:range(-1,1), validForMs:range(0,285),
@@ -108,7 +112,9 @@ export function gameCommand(msg) {
   if (!msg || typeof msg!=='object' || Array.isArray(msg) ||
       typeof msg.type!=='string' || !Object.hasOwn(commands,msg.type)) return null
   const rules=commands[msg.type]
-  if (msg.type==='join' && (msg.mode!=='lan' || !rules.map(msg.map))) return null
+  if (msg.type==='join' && (!rules.mode(msg.mode) || !rules.map(msg.map))) return null
+  if (msg.type==='join' && msg.mode==='trail' && Object.keys(msg).length!==3)return null
+  if (msg.type==='scout' && Object.keys(msg).length!==8)return null
   if (msg.type==='join' && Object.hasOwn(msg,'resumeAttempt') && typeof msg.resumeToken!=='string') return null
   if (msg.type==='input' && Object.hasOwn(msg,'validUntilMs') && !Object.hasOwn(msg,'validForMs')) return null
   for(const [key,value] of Object.entries(msg)) {
@@ -128,6 +134,7 @@ function receive(data, binary) {
 function relay(local, endpoint, dial) {
   /** @type {WebSocket | undefined} */
   let remote
+  let tour=false
   const ready = setTimeout(()=>fail('No match response. Check the host address and Private LAN mode.'),4500)
   /** @param {string} message */
   function fail(message) {
@@ -144,6 +151,7 @@ function relay(local, endpoint, dial) {
     const msg = gameCommand(receive(bytes,binary))
     if (!msg) return fail('This client only supports Private LAN match commands.')
     if (remote) {
+      if (msg.type!=='leave' && tour!==(msg.type==='scout'))return fail('Invalid command for this room.')
       if (msg.type==='join' || remote.readyState!==WebSocket.OPEN || remote.bufferedAmount>65536) {
         return fail('Lost the game connection. Rejoin the match.')
       }
@@ -151,6 +159,7 @@ function relay(local, endpoint, dial) {
       return
     }
     if (msg.type!=='join') return fail('Choose Private LAN to join the host.')
+    tour=msg.mode==='trail'
     const upstream=remote=dial(endpoint)
     upstream.on('open',()=>upstream.send(JSON.stringify(msg)))
     upstream.on('error',()=>{ if (upstream.readyState!==WebSocket.CLOSED) upstream.terminate() })
@@ -220,7 +229,7 @@ export async function startGuest(invite, assets, { dial=openMatch }={}) {
   const {port}=addressInfo
   address='127.0.0.1:'+port
   return {
-    port, url:'http://'+address+'/?mode=lan&arena='+invite.arena,
+    port, url:'http://'+address+'/?mode='+(invite.tour?'trail':'lan')+'&arena='+invite.arena,
     async close(){
       for(const ws of match.clients)ws.terminate()
       match.close()

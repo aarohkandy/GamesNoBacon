@@ -29,7 +29,7 @@ function readStop(stop, player, time, camera) {
   return {stop,x,y,z,d,angle,vertical,inSight,aimed,touch}
 }
 
-export function createExpedition(storage) {
+export function createExpedition(storage,together=false) {
   activateExplore(mapId)
   const route = routeFor(mapId)
   const id = mapId
@@ -38,7 +38,7 @@ export function createExpedition(storage) {
   const game = {...base,signals:route.stops,trail:null,destination:null,follow:false,riding:false,focusDistance:14}
   Object.assign(game,{mode:'explore',map:id,phase:'explore',round:-1})
   Object.assign(player,{id:-113,ammo:25,gun:'vector',name:'Scout',health:100,armor:100,walk:false,bot:false})
-  const saved = savedRoute(storage,id)
+  const saved = together ? {} : savedRoute(storage,id)
   const stops = route.stops
   const directions=wayfinder()
   const start=[{...origin,y:0,index:-1,name:'Time trial start'}]
@@ -55,6 +55,7 @@ export function createExpedition(storage) {
     for(const stop of stops)stop.found=!!(mask & 2**stop.index)
   }
   function persist() {
+    if(together)return
     try {
       storage?.setItem(stationKey(id),JSON.stringify({mask: racing?full:mask,trips,best}))
       savedLocally=!!storage
@@ -112,7 +113,7 @@ export function createExpedition(storage) {
         hold=0
         latched=true
         if (riding) {land();events.landing=true}
-        else if (mask===full && planar(player,origin)<3 && game.time-finishedAt>1) {
+        else if (!together && mask===full && planar(player,origin)<3 && game.time-finishedAt>1) {
           racing=true
           mask=elapsed=0
           sync()
@@ -164,7 +165,7 @@ export function createExpedition(storage) {
   }
   function data(camera=false) {
     const home=mask===full,nearStart=planar(player,origin)<3
-    const path=(home&&nearStart)||riding?null:directions(player,home?start:stops,mask)
+    const path=(home&&(nearStart||together))||riding?null:directions(player,home?start:stops,mask)
     const target=path?.goal || destination()
     const current=target && readStop(target,player,game.time,camera)
     game.destination=target
@@ -183,7 +184,17 @@ export function createExpedition(storage) {
       complete:mask===full, nearStart, sinceFound:game.time-previous,
       riding, rideTime, duration, pilotPitch, pilotYaw }
   }
-  return {game,player,route,update,data,halt,get riding(){return riding},
+  function combine(bits) {
+    if(!together || !Number.isInteger(bits) || bits<0 || bits>full)return
+    const first=stops.find(s=>!s.found&&(bits & 2**s.index))
+    if(first){
+      mask|=bits
+      previous=game.time
+      sync()
+    }
+    return first
+  }
+  return {game,player,route,update,data,halt,together,combine,get mask(){return mask},get riding(){return riding},
     get flight(){return {rideTime, duration, pilotPitch, pilotYaw}}}
 }
 export { height as signalHeight, readStop }

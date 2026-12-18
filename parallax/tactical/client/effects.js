@@ -385,16 +385,17 @@ function createLabel(root) {
   sprite.renderOrder = 3
   root.add(sprite)
   let team, callsign, health
-  function update(p, distance) {
+  function update(p, distance, exploring) {
     const width = THREE.MathUtils.clamp(distance * .17, .28, 5.35)
     sprite.visible = true
     sprite.scale.set(width, width / 4, 1)
     sprite.position.set(p.x, p.y + (p.crouch ? 1.43 : 1.94), p.z)
     sprite.material.opacity = THREE.MathUtils.clamp((43 - distance) / 10, 0, .95)
-    if (team === p.team && callsign === p.name && health === p.hp) return
+    const value=exploring ? Math.max(1,Math.round(distance))+'m' : p.hp
+    if (team === p.team && callsign === p.name && health === value) return
     team = p.team
     callsign = p.name
-    health = p.hp
+    health = value
     const ink = p.team === 'a' ? '#ff944f' : '#43e6d8'
     ctx.clearRect(0, 0, 320, 80)
     ctx.font = 'bold 32px system-ui'
@@ -413,10 +414,10 @@ function createLabel(root) {
     ctx.fillStyle = '#ffffff'
     ctx.fillText(name, left + 11, 27, 202)
     ctx.textAlign = 'right'
-    ctx.fillStyle = p.hp <= 25 ? '#ff9475' : ink
+    ctx.fillStyle = !exploring && p.hp <= 25 ? '#ff9475' : ink
     ctx.font = 'bold 31px monospace'
-    ctx.fillText(String(Math.ceil(p.hp)), right - 11, 29)
-    ctx.fillRect(left + 5, 52, (right - left - 10) * p.hp / 100, 5)
+    ctx.fillText(exploring ? value : String(Math.ceil(p.hp)), right - 11, 29)
+    if(!exploring)ctx.fillRect(left + 5, 52, (right - left - 10) * p.hp / 100, 5)
     ctx.fillStyle = ink
     ctx.beginPath()
     ctx.moveTo(146, 62)
@@ -469,7 +470,7 @@ export function createEffects(scene) {
         if (distance >= 43 || distance < .45) continue
         if (!visible(view.x, view.z, p.x, p.z, view.y + eyeHeight(view), p.y + eyeHeight(p))) continue
         const label = labels[i] ??= createLabel(transient)
-        label.update(p, distance)
+        label.update(p, distance,game.mode==='explore')
       }
       separateLabels(labels, camera)
     },

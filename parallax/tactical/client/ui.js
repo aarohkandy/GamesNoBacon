@@ -1,3 +1,4 @@
+import { updateParty } from './lan-invite.js'
 import { arenaPicker, defaults, key, loadPreferences, previousMode } from './preferences.js'
 import { routes } from './explore/routes.js'
 import { callouts, mapId } from '../shared/arena.js'
@@ -38,52 +39,6 @@ const clock = seconds => {
   const s = Math.max(0, Math.ceil(seconds))
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
-function renderLAN(id, server) {
-  const host = byId(id)
-  host.replaceChildren()
-  if (!server.lan) {
-    host.innerHTML = 'To host, stop this server and run <code>npm run lan</code> in the game folder. On the same Wi-Fi, open the printed address on both computers and choose Private LAN.'
-    return
-  }
-  if (server.map) {
-    const count = server.players === 1 ? '1 player' : server.players + ' players'
-    host.append(element('b', ARENAS[server.map] + '  ·  ' + count + '  ·  Level ' + server.level, 'room-info'))
-  }
-  const guidance = server.map && server.map !== mapId
-    ? 'Switch arenas to join the active match. Your callsign and team will carry over.'
-    : 'On the same Wi-Fi, open this address and choose Private LAN.'
-  host.append(element('p', guidance))
-  for (const base of server.urls) {
-    const invite = new URL(base)
-    invite.searchParams.set('arena', server.map || mapId)
-    invite.searchParams.set('mode', 'lan')
-    const url = invite.href
-    const row = element('div', '', 'address')
-    const address = element('code', url)
-    const copy = element('button', 'Copy')
-    copy.type = 'button'
-    copy.addEventListener('click', async () => {
-      // LAN addresses use HTTP. Browsers may only expose clipboard.writeText on localhost.
-      try {
-        if (!navigator.clipboard) throw new Error('Clipboard unavailable')
-        await navigator.clipboard.writeText(url)
-        copy.textContent = 'Copied'
-      } catch {
-        const range = document.createRange()
-        range.selectNodeContents(address)
-        const selection = window.getSelection()
-        selection.removeAllRanges()
-        selection.addRange(range)
-        copy.textContent = /mac/i.test(navigator.platform) ? 'Press ⌘C' : 'Press Ctrl+C'
-      }
-      setTimeout(() => { copy.textContent = 'Copy' }, 2250)
-    })
-    row.append(address, copy)
-    host.append(row)
-  }
-  if (!server.urls.length) host.append(element('p', 'No network address detected. Connect to a local network and refresh this page.'))
-}
-
 function locationName(p) {
   let nearest = arenaName
   let min = Infinity
@@ -173,9 +128,10 @@ function animate(id, property, from, duration) {
 export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls, linkCommand }) {
   const settings = loadPreferences()
   let mode = previousMode(), screen = 'menu', connecting = false
+  let together = new URLSearchParams(location.search).get('mode')==='trail'
+  if(together)mode='explore'
   document.title = 'Parallax · ' + arenaName + ' · Tactical 5v5'
   const tour=routes[mapId]
-  setText('expedition-city',tour.name+' · Free exploration')
   setText('expedition-title',tour.story)
   setText('expedition-description','Find '+tour.signals.length+' lost recordings at your own pace. Ride the '+tour.ride.toLowerCase()+' and try to beat your time. No opponents or round timer.')
   const [cause, effect] = route.setup.split('\n')
@@ -201,7 +157,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
     save()
-    onMapChange(target,mode)
+    onMapChange(target,mode==='explore'&&together?'trail':mode)
   }
   arenaPicker(byId('map-picker'),ARENAS,mapId,switchMap)
   for (const id of ['map-prev', 'map-next']) {
@@ -228,8 +184,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     button('mode-explore').setAttribute('aria-pressed',String(explore))
     button('mode-solo').setAttribute('aria-pressed', String(mode === 'solo'))
     button('mode-lan').setAttribute('aria-pressed', String(mode === 'lan'))
-    show('lan-guide', mode === 'lan')
-    const offline = mode === 'lan' && !server.lan
+    const crew = explore && together
+    updateParty({mode,explore,crew,together,server,tour,mapId,arenas:ARENAS},{element,button,setText,show})
+    const offline = (mode === 'lan'||crew) && !server.lan
     const active = mode === 'lan' && !!server.map
     const wrongMap = active && server.map !== mapId
     input('level').disabled = active
@@ -304,9 +261,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('swap-controls',window.isSecureContext)
     setText('swap-label',camera?'Switch to keyboard':'Switch to camera')
     byId('swap-controls').querySelector('use').setAttribute('href',camera?'#i-keyboard':'#i-camera')
-    const lan = mode === 'lan'
-    setText('pause-mode', arenaName + '  /  ' + (lan ? 'Private LAN' : mode==='explore' ? 'Explore' : 'Solo'))
-    setText('pause-copy', lan ? 'The match continues while this menu is open.' : 'Resume to return to the arena.')
+    const crew=mode==='explore'&&together
+    const lan = mode === 'lan'||crew
+    setText('pause-mode', arenaName + '  /  ' + (crew?'Explore together':lan ? 'Private LAN' : mode==='explore' ? 'Explore' : 'Solo'))
+    setText('pause-copy', crew?'Your crew can keep exploring while you pause.':lan ? 'The match continues while this menu is open.' : 'Resume to return to the arena.')
     show('pause-lan', lan)
     changeScreen('pause')
   }
@@ -348,8 +306,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   function setServer(info) {
     server = info
-    renderLAN('lan-guide', server)
-    renderLAN('pause-lan', server)
     renderMode()
   }
   function hit(kill = false) {
@@ -374,6 +330,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       save()
       onSettings({ ...settings }, id)
     })
+  }
+  for(const id of ['explore-alone','explore-together'])button(id).onclick=()=>{
+    together=id==='explore-together'
+    renderMode()
   }
   for (const type of ['solo', 'explore', 'lan']) {
     byId('mode-' + type).addEventListener('click', () => {
@@ -420,7 +380,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('range-cta',mode==='explore'?'Explore':'Start match')
     connecting = true
     renderMode()
-    try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber, camera, practice }) }
+    try { await onPlay({ ...settings, mode, together: mode==='explore'&&together, level: input('level').valueAsNumber, camera, practice }) }
     catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
   })
   byId('swap-controls').addEventListener('click',onSwapControls)

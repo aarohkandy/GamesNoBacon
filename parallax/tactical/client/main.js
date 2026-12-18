@@ -134,7 +134,7 @@ async function play(opts) {
   if(!motion.enabled)input.lock()
   if (opts.mode==='explore') {
     connecting=false
-    expedition=startExplore({renderer,input,motion,ui,audio,radar})
+    expedition=startExplore({renderer,input,motion,ui,audio,radar,together:opts.together,onEnd:end})
     game=expedition.game
     player=expedition.player
     return

@@ -1,3 +1,4 @@
+import { crews } from '../shared/crew.js'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
@@ -192,6 +193,7 @@ export function resolveResume(seats, token, attempt, now) {
 }
 
 export async function startHost({ port = 4783, lan = false, root = join(process.cwd(), 'dist'), resumeGraceMs = 20000 } = {}) {
+  const tours = crews()
   const rooms = new Set()
   // DHCP can change the host address while the match stays open. Use the
   // current private interfaces for both invitations and request validation.
@@ -260,7 +262,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
   }
 
   wss.on('connection', ws => {
-    let room, player, seat
+    let room, player, seat, crew
     let lastEvent = 0, lastInput = 0, lastPong = performance.now()
     let credits = 240, creditTime = lastPong
     const send = msg => {
@@ -311,7 +313,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
       }
     }
     const heartbeat = setInterval(() => {
-      if (!room || performance.now() - lastPong > 16000) ws.terminate()
+      if ((!room && !crew) || performance.now() - lastPong > 16000) ws.terminate()
       else if (ws.readyState === WebSocket.OPEN) ws.ping()
     }, 6000)
     ws.on('pong', () => { lastPong = performance.now() })
@@ -320,6 +322,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
     })
     ws.on('close', () => {
       clearInterval(heartbeat)
+      crew?.leave()
       disconnect(false)
     })
     ws.on('message', data => {
@@ -333,7 +336,20 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
       let msg
       try { msg = JSON.parse(data.toString()) } catch { return reject('Invalid game message.') }
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return reject('Invalid game message.')
+      if (crew) {
+        if(msg.type==='leave'){crew.leave();ws.close(1000,'Left exploration');return}
+        if(!crew.move(msg))reject('Invalid explorer update.')
+        return
+      }
       if (!room) {
+        if(msg.type==='join' && msg.mode==='trail'){
+          if(!lan)return reject('Start the LAN host to explore together.')
+          if(!['cape','ridge','bay','quad'].includes(msg.map)||Object.keys(msg).length!==3)
+            return reject('Choose an exploration world.')
+          crew=tours.join(msg.map,packet=>{if(ws.bufferedAmount<64000)send(packet)})
+          if(!crew)reject('Four explorers are already in this world.')
+          return
+        }
         if (msg.type !== 'join') return reject('Choose a match first.')
         if (!['solo', 'lan'].includes(msg.mode)) return reject('Unknown match type.')
         if (msg.mode === 'lan' && !lan) return reject('LAN hosting is disabled. Start with npm run lan.')
@@ -416,6 +432,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
   let previous = performance.now(), accumulated = 0
   const timer = setInterval(() => {
     const now = performance.now()
+    tours.flush(now)
     accumulated += Math.min(0.2, (now - previous) / 1000)
     previous = now
     while (accumulated >= FIXED) {

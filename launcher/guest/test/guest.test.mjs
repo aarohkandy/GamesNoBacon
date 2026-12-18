@@ -220,3 +220,18 @@ for (const map of ['cape','ridge','bay', 'quad']) test(map+' LAN invite supports
   await closed
   for (const frame of browser.sent) assert.deepEqual(gameCommand(frame),frame)
 })
+
+test('Explore together keeps invite pinning and accepts only a quantized game pose and progress',t=>{
+  t.mock.method(os,'networkInterfaces',()=>({en0:[nic('192.168.1.11','255.255.255.0')]}))
+  assert.deepEqual(parseInvite('http://192.168.1.100:4783/?arena=quad&mode=trail'),{host:target,arena:'quad',tour:true})
+  const join={type:'join',mode:'trail',map:'quad'}
+  assert.deepEqual(gameCommand(join),join)
+  assert.equal(gameCommand({...join,name:'x'}),null)
+  const move={type:'scout',x:3,y:1.22,z:-46,yaw:-.427,pitch:.17,flags:8,mask:1025}
+  assert.deepEqual(gameCommand(move),move)
+  for(const fields of [{left:[]},{flags:32},{mask:65536},{mask:1.5},{eye:0},{x:null},{y:'5'},{yaw:4},{pitch:2}]){
+    assert.equal(gameCommand({...move,...fields}),null)
+  }
+  assert.equal(gameCommand({type:'scout',flags:4}),null)
+  assert.throws(()=>parseInvite('http://192.168.1.100:4783/?arena=quad&mode=trail&name=Aster'))
+})
