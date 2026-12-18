@@ -37,6 +37,9 @@ export function createFieldGuide(session, motion) {
   const meter=block(action,'div',{position:'absolute',bottom:'0',left:'0',height:'4px',width:'100%',transformOrigin:'left',background:'var(--tide)'})
   let found=null, lastTime=-20, oldRide=false
   const center=el('crosshair')
+  const radar=el('map-block')
+  const before=[center,radar].map(node=>({node,opacity:node.style.opacity}))
+  let previousFade=0
   function update(data,event) {
     const {riding,current,complete,nearStart,selected,count:total}=data
     const board=complete && nearStart && !session.together
@@ -59,6 +62,14 @@ export function createFieldGuide(session, motion) {
     }
     set(hint,riding?route.ride:target)
     const fresh=found && session.game.time-lastTime<5
+    // Looking around is still live. Keep the HUD when a recorder is in
+    // the sights or a story is playing. The mirror stays independently live.
+    const fade=riding||selected||fresh||complete||data.racing||session.together ? 0 : session.game.lookout||0
+    if(fade!==previousFade){
+      const alpha=fade===0?'':(1-fade).toFixed(3)
+      sheet.style.opacity=center.style.opacity=radar.style.opacity=alpha
+      previousFade=fade
+    }
     const fire=motion.enabled?'Pinch':'Click'
     const objective=selected?fire+' to recover this recording.':'Walk up to a glowing recorder or '+fire.toLowerCase()+' to shoot it.'
     const best=data.best?'  /  Best '+time(data.best):''
@@ -76,6 +87,7 @@ export function createFieldGuide(session, motion) {
     for(const {node,hidden} of previous)node.toggleAttribute('hidden',hidden)
     el('field-status').hidden=oldField
     center.style.removeProperty('filter')
+    for(const {node,opacity} of before)node.style.opacity=opacity
     sheet.remove()
   }
   return {update,dispose}

@@ -176,6 +176,11 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       ...view, motion, speed, lightAt, objectiveBearing: bearingToObjective(game,view,sites), fireAge: age, reloadTime: GEAR[view.gun].reload,
       time: state.time, swayX: look.x, swayY: look.y
     }, dt)
+    // Keep world aim and simulation unchanged while the local arm settles.
+    // On a new trigger or focus command, restore it on that very frame.
+    const lower=game.mode==='explore' ? game.lookout || 0 : 0
+    rig.group.position.y=-.81*lower
+    rig.group.rotation.x=-.32*lower
     if (handGear !== view.gun || trackedHands !== (motion != null)) {
       trackedHands = motion != null
       shelter.shade(rig.group, camera)

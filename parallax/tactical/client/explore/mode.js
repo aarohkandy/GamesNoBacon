@@ -1,3 +1,4 @@
+import { createLookout } from './lookout.js'
 import { activateMap, mapId } from '../../shared/arena.js'
 import { exploreTogether } from './company.js'
 import { createFieldGuide } from './guide.js'
@@ -31,6 +32,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar,together=fals
   const {session}=stage
   const {game,player}=session
   game.follow=motion.enabled
+  const watch=createLookout()
   const guide=createFieldGuide(session,motion)
   const crew=together ? exploreTogether(session,ui.notify,onEnd) : null
   let lastPaint=-1
@@ -42,6 +44,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar,together=fals
     const active = (!crew || crew.ready) && playing && document.hasFocus() && (!motion.enabled||motion.controlsReady)
     const event=session.update(dt,sample,active,motion.enabled)
     crew?.step(dt,event)
+    watch(session,sample,dt,active,event.found)
     if(event.landing) input.orient(player)
     if(event.switched)ui.notify(game.follow?'Follow view · Focus for first person':'First person')
     if(event.shot) {
@@ -71,7 +74,7 @@ export function startExplore({renderer,input,motion,ui,audio,radar,together=fals
   }
   function snapshot() {
     const {current,selected,count,total,riding,rideTime,best,complete,racing,trips}=session.data(motion.enabled)
-    return {count,total,riding,crew:crew?.name,connected:crew?.ready,companions:game.players.length-1,follow:game.follow,rideTime,best,trips,complete,racing,selected,
+    return {count,total,riding,lookout:game.lookout,crew:crew?.name,connected:crew?.ready,companions:game.players.length-1,follow:game.follow,rideTime,best,trips,complete,racing,selected,
       next:current?.stop.name,distance:current?.d}
   }
   return {game,player,frame,close,snapshot}

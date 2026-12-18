@@ -44,7 +44,7 @@ export function createTrail(scene){
       a=b
     }
     marks.count=count
-    paint.opacity=.84
+    paint.opacity=.84*(1-(game.lookout||0))
     marks.instanceMatrix.needsUpdate=true
     if(marks.instanceColor)marks.instanceColor.needsUpdate=true
   }
