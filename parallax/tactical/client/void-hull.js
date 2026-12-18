@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { carrierLight } from './void-light.js'
 
 // Indexed hard-surface extrusion. The material derives the plane normal from
 // the world-space derivatives, so each machined vertex can serve three sides.
@@ -17,54 +18,90 @@ const surfaceVertex = /* glsl */`
 `
 
 const surfaceFragment = /* glsl */`
-  uniform sampler2D uWeather;
+  ${carrierLight}
+  uniform sampler2D uWeather, uMetal, uFinish, uNormals;
   uniform float uTime;
   varying vec3 world;
   varying vec3 local;
   varying vec4 tint;
+  const vec3 key=vec3(-.5793,.4073,-.7061);
+  const vec3 sun=vec3(1.64,1.27,.92);
+  vec3 paintHull(vec3 face, vec3 eye) {
+    vec3 axis=abs(face);
+    vec2 plane=axis.y>.62?local.xz:(axis.x>.69?local.zy:local.xy);
+    vec2 uv=plane/vec2(2.56,1.17);
+    vec2 cell=floor(uv),st=fract(uv)-.5;
+    vec2 grad=max(fwidth(uv),vec2(.001));
+    float detail=1.-smoothstep(.17,.91,max(grad.x,grad.y));
+    vec3 jointNoise=texture2D(uWeather,(cell+.5)*.0253).rgb;
+    float joint=.5-max(abs(st.x),abs(st.y));
+    float bevel=1.-smoothstep(.003,.021+grad.x*.18,joint);
+    float lightEdge=(abs(st.x)>abs(st.y)?st.x:-st.y)*2.;
+    vec2 bolt=abs(st)-vec2(.418,.384);
+    float fastener=1.-smoothstep(.015,.026+grad.x*.14,length(bolt*vec2(2.,1.)));
+    float occlusion=skyExposure(world,face);
+    float exposed=directShadow(world,face);
+    vec2 tiling=plane*.161+vec2(.1,.07);
+    vec3 finish=texture2D(uFinish,tiling).rgb;
+    vec3 scan=texture2D(uMetal,tiling).rgb;
+    float value=dot(scan,vec3(.19,.68,.13));
+    vec2 normalXY=texture2D(uNormals,tiling).xy*2.-1.;
+    float loaded=step(.008,value);
+    vec3 disturbance=axis.y>.62?vec3(normalXY.x,0.,normalXY.y):(axis.x>.69?vec3(0.,normalXY.yx):vec3(normalXY,0.));
+    vec3 n=normalize(face+disturbance*.66*loaded);
+    float pitting=texture2D(uWeather,plane*vec2(.109,.036)).g;
+    float variation=.78+jointNoise.g*.47+jointNoise.b*.16;
+    float patina=1.+loaded*clamp((value-.21)*3.2,-.44,.68);
+    float weather=mix(1.,finish.r,loaded)*(.62+.71*pitting);
+    vec3 albedo=tint.rgb*patina*weather*variation;
+    float day=clamp(dot(key,n),0.,1.)*exposed;
+    float fade=detail*clamp(.94-.55*grad.x,.0,.97);
+    albedo*=1.-fade*(.74*bevel+.61*fastener);
+    albedo+=fade*bevel*max(.0,lightEdge)*(.038+.24*day);
+    float rough=mix(.39,clamp(.09+finish.g+.1*jointNoise.r,.27,.69),loaded);
+    float fresnel=pow(1.-clamp(dot(eye,n),0.,1.),4.);
+    float spec=pow(max(.0,dot(normalize(eye+key),n)),6.+13./(rough*rough));
+    vec3 r=reflect(-eye,n);
+    vec3 hemi=mix(vec3(.021,.042,.083),vec3(.19,.295,.484),.5+.5*n.y);
+    hemi+=vec3(.039,.086,.146)*max(0.,-n.z);
+    vec3 reflected=mix(vec3(.004,.008,.023),vec3(.054,.115,.226),.5+.5*r.y);
+    float limb=abs(dot(r,normalize(vec3(.108,.082,-.99)))-.831);
+    reflected+=vec3(.25,.51,.78)*exp(-limb*(36.-21.*rough));
+    vec3 color=albedo*(hemi*occlusion+day*sun);
+    color+=occlusion*reflected*(.035+fresnel*.64)*(.9-.5*rough);
+    color+=sun*spec*exposed*(.31+1.6*(1.-rough));
+    return color;
+  }
   void main() {
-    vec3 n = normalize(cross(dFdx(world), dFdy(world)));
-    vec3 eye = cameraPosition-world;
-    float d = length(eye);
-    eye /= max(.001,d);
-    vec3 key = normalize(vec3(-64.,45.,-78.));
-    float day = max(0.,dot(key,n));
-    float edge = pow(1.-max(0.,dot(eye,n)),3.);
-    float spec = pow(max(0.,dot(normalize(key+eye), n)), 33.);
-    vec3 hemi = mix(vec3(.088,.15,.23),vec3(.58,.75,.98),n.y*.5+.5);
-    vec3 albedo = tint.rgb;
-    if (tint.a < .5) {
-      // Different frequencies keep seams and surface pitting legible at
-      // distinct distances. The projection follows each panel's main plane.
-      vec3 axis = abs(n);
-      vec2 uv = axis.y>.62 ? local.xz : (axis.x>.69 ? local.zy : local.xy);
-      uv /= vec2(3.8,1.55);
-      uv.x += floor(uv.y)*.49;
-      vec2 joint = abs(fract(uv)-.5);
-      vec2 grad = max(fwidth(uv),vec2(.001));
-      float seam = 1.-smoothstep(.44,.50,max(joint.x,joint.y));
-      float variation = texture2D(uWeather,(floor(uv)+.5)*.0371).g;
-      float wear = texture2D(uWeather,uv*vec2(.13,.016)).g;
-      float surface = .58+.32*variation+.19*wear +.15*seam;
-      albedo *= mix(surface,1.,smoothstep(.15,.7,max(grad.x,grad.y)));
-    }
-    vec3 color = albedo*(hemi+day*vec3(1.12,1.01,.88));
-    color += vec3(.05,.17,.24)*edge + vec3(1.,.88,.71)*spec*.83;
-    if (tint.a>.5) {
-      float signal = tint.a>8. ? .3+.7*smoothstep(.76,.96,sin(uTime*3.2+floor(local.y))) : 1.;
-      color = albedo*tint.a*signal;
-    }
-    float air = 1.-exp(-.00265*d);
-    color = mix(color,vec3(.041,.074,.131),air*.81);
-    gl_FragColor = vec4(color,1.);
+    vec3 eye=cameraPosition-world;
+    float d=length(eye);
+    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+    vec3 color;
+    if(tint.a>.5) {
+      float signal=tint.a>8.?.3+.7*smoothstep(.76,.96,sin(uTime*3.2+floor(local.y))):1.;
+      color=tint.rgb*tint.a*signal;
+    } else color=paintHull(n,eye/max(.001,d));
+    float air=1.-exp(-.0011*d);
+    color=mix(color,vec3(.032,.073,.147),air*.86);
+    gl_FragColor=vec4(color,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `
 
-export function hullPaint(uniforms) {
+export function hullPaint(uniforms,quality='medium') {
+  function plate(channel) {
+    if(typeof Image==='undefined')return null
+    const t=new THREE.TextureLoader().load('/ship/blue_metal_plate_'+channel+'_1k.jpg')
+    t.wrapS=t.wrapT=THREE.RepeatWrapping
+    t.anisotropy=quality==='low'?1:4
+    return t
+  }
   return new THREE.ShaderMaterial({
-    uniforms, vertexColors:true, side:THREE.DoubleSide,
+    uniforms:{...uniforms,uMetal:{value:plate('diff')},uNormals:{value:plate('nor_gl')},
+      uFinish:{value:plate('arm')}},
+    defines:quality==='low'?{ECONOMY:1}:{},
+    vertexColors:true, side:THREE.DoubleSide,
     vertexShader:surfaceVertex, fragmentShader:surfaceFragment
   })
 }

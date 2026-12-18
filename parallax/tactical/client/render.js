@@ -237,6 +237,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       effects.update(game, view, dt, camera, rig.tip, muzzle)
     }
     camera.updateMatrixWorld()
+    // Match the far hull while the observation port is above the deck.
+    if (!city && scene.fog instanceof THREE.FogExp2) scene.fog.density = riding ? .0016 : .0084
     scenery.update(state.time,camera,reduced)
     relay(state.time,dt,view,camera,interact,controlling && game?.phase==='live',!!motion?.webcam,
       game?.phase==='finished' ? game.winner : null)
