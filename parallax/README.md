@@ -4,7 +4,7 @@ Run `npm ci` once, then `npm start`. Open [localhost:4783](http://localhost:4783
 
 ## Play your first match
 
-Pick an arena and **Solo vs bots**. The arrows by the arena name switch between Aphelion and Rain District. Choose **Ember** to attack or **Tide** to defend. Start with **Play with keyboard** or **Start with camera**. For untimed practice with two holographic targets, choose **Practice with camera**. No opponents or match clock start until you select **Start match** or hold your left hand on your right shoulder.
+Pick an arena and **Solo vs bots**. Click the arena name to switch between San Francisco, Seattle, UW Quad and Aphelion. Choose **Ember** to attack or **Tide** to defend. Start with **Play with keyboard** or **Start with camera**. Choose **Practice with camera** for an untimed warm-up. The two targets start banking after two tags. Each miss lowers their speed. No opponents or match clock start until you select **Start match** or hold your left hand on your right shoulder.
 
 Buy during the first 15 seconds. Vector and armor together cost 2,950 of your initial 3,200 credits. Follow A or B on the radar. Ember holds the link command at either site for three seconds, then protects the upload. Tide holds the same command at the active device for four seconds to disconnect it. The first team to five rounds wins.
 
@@ -22,7 +22,7 @@ Allow video at localhost. Sit or stand facing the screen with your head and shou
 | Buy a kit | During the buy phase, hold your left hand on your right shoulder for 1.2 seconds. The offer shows equipment and cost. |
 | Link or unlink | Lower your left hand in view, then hold it on your right shoulder at the site. |
 
-**V** toggles the mirrored view. **H** opens hints. **L** starts a fresh player lock. After an interruption, relax your arms and return to the center. If someone crosses your position or you leave for too long, recalibrate. The lock uses body position, proportions and continuity. It cannot authenticate identity. **Use keyboard** releases the camera. Press **Esc** during a round to change input methods without giving up your seat or purchases.
+**J** swaps aiming hands. **G** toggles eye assist. Briefly look at the center of the screen after calibration. When both eyes are clear, looking in the same direction as a turn can make that turn faster. Your hand initiates the movement. **P** toggles steady aim, which slows small corrections over a visible bot in solo matches. **V** toggles the mirrored view. **H** opens hints. **L** starts a fresh player lock. After an interruption, relax your arms and return to the center. If someone crosses your position or you leave for too long, recalibrate. The lock uses body position, proportions and continuity. It cannot authenticate identity. **Use keyboard** releases the camera. Press **Esc** during a round to change input methods without giving up your seat or purchases.
 
 ### Keyboard and mouse
 
@@ -32,24 +32,37 @@ Click to capture the pointer. Move with **WASD**, look with the mouse or arrow k
 
 Stop the local server and run `npm run lan` on one Mac. Open localhost on that Mac. Friends on the same private network use the printed local address. Choose **Private LAN** and the same arena on all devices. The first player sets the map and bot level. Bots fill empty seats. New arrivals during live play enter at the next buy phase. Plain HTTP guest addresses use keyboard and mouse.
 
+For a co-op story, use **Explore → Explore together** on the LAN host. Share the full link from inside the game. The [guest helper](../launcher/guest/HOW%20TO%20PLAY.txt) runs a local client on another Apple Silicon Mac so each player can use a camera. A direct Wi-Fi link works for keyboard play. Each world holds up to four explorers. Progress belongs to that group until the last player leaves. Solo saves are independent.
+
 ## Find the power stations
 
 Follow the lightning bolt on the radar. Stand by the panel and hold **E** or your left hand on your right shoulder for 1.2 seconds. Only one charge is available per round. Either team can use the field for 20 seconds.
 
 - **Aphelion** has the Hull Rail lift by the west stairs. Jump on the cyan pad and move west in the air to land on the upper catwalk.
-- **Rain District** has the Relay capacitor outside the club near B. Activation fills your reserves and opens the Arcade passage for the rest of the round. Reload inside the pink field for double speed.
+- **Seattle** has the Relay capacitor outside the club near B. Activation fills your reserves and opens the Arcade passage for the rest of the round. Reload inside the pink field for double speed.
+
+- **San Francisco** has shore power at the substation and **UW Quad** has a pavilion generator. Both restore reserves and speed up reloads in the charged field.
 
 ## Explore
 
-In Aphelion, turn around at Arrivals to see the docked Tern. Watch the service skiff sweep through Transfer during the buy phase. Look up from midfield for the Kestrel flyby. Try the upper Hull Rail on the west side. Rain District has a second-storey Relay Club overlooking B. Each arena hides two radio receivers. Aim at one up close and hold the link command.
+Choose **Explore**. Walk up to each recorder or point and shoot. Your wrist and the trail point toward the next turn, including stairs. The camera starts in follow view. Wave your free hand above your eyes or press **Y** to switch between views. Focus to look down the sights. Hold the free hand on your opposite shoulder, or hold **E**, to board a scenic ride. Repeat the gesture to return early. After finding all 16 recordings in a solo world, return to the start to race your best time.
+
+| World | Places to look for | Ride |
+| --- | --- | --- |
+| [UW Quad](http://localhost:4783/?mode=explore&arena=quad) | Cherry walk, Suzzallo reading room, glasshouse canopy and rowing docks | Petal drift |
+| [Seattle](http://localhost:4783/?mode=explore&arena=ridge) | Waterfront carousel, market, western pier and Kobe Terrace | Monorail |
+| [San Francisco](http://localhost:4783/?mode=explore&arena=bay) | Ferry decks, Signal House and the Lombard switchbacks | Seaplane |
+| [Aphelion](http://localhost:4783/?mode=explore&arena=cape) | Tern shuttle, airlocks and forward observatory | Kestrel flyby |
+
+The layouts are original playable interpretations of each setting. The festival campus and city neighborhoods are fictional.
 
 **Free roam** opens [Port Meridian](http://localhost:4783/roam.html). Walk straight to Iri to begin. Use **E** to talk, **1/2** to answer, **M** for the chart and **J** for the journal. Shift runs in this mode. **C** recalibrates the camera. Progress saves in this browser, and starting over requires confirmation.
 
 ## Local data and checks
 
-The browser runs the bundled MediaPipe pose and hand models in a worker. It neither records nor uploads camera frames. The local host receives conventional game input and handles match simulation. Preferences, discovery flags and Free roam saves stay in local browser storage. LAN reconnect tokens use session storage.
+The browser runs the bundled MediaPipe pose, hand and eye tracking in local workers. It neither records nor uploads camera frames. The host receives conventional match input. Shared exploration exchanges in-world scout positions, orientations, activity and recovery flags. Body landmarks remain on each Mac. Preferences, discovery flags and Free roam saves stay in local browser storage. LAN reconnect tokens use session storage.
 
-Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. With the local server running, `npm run test:browser` checks both tactical arenas and `node tests/game.browser.mjs` checks Free roam. `node tests/lan.browser.mjs` opens two clients against an isolated loopback host. Run browser checks one at a time.
+Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. With the local server running, `npm run test:browser` checks the four tactical arenas and `node tests/game.browser.mjs` checks Free roam. `node tests/lan.browser.mjs` opens two clients against an isolated loopback host. Run browser checks one at a time.
 
 Optional model integration checks use Chrome’s fake camera and FFmpeg. Run `TACTICAL=1 node tests/fixture.browser.mjs`, then omit the variable for Free roam. The test downloads a checksum-pinned, public Google MediaPipe sample once. It never opens the physical camera. Normal play requires no downloads. MediaPipe and font notices ship beside their files.
 

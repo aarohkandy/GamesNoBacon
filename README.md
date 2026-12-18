@@ -5,7 +5,7 @@ Three original games share a local arcade launcher. Solo play needs no cloud ser
 | Game | What to play | Details |
 | --- | --- | --- |
 | Crosswind | A 5v5 tactical shooter with three arenas, ten bot levels and private LAN play | [Controls and maps](crosswind/README.md) |
-| Parallax | A 5v5 shooter with optional hand and body tracking, orbital and city arenas, and an exploration campaign | [Controls and camera](parallax/README.md) |
+| Parallax | 5v5 and four explorable worlds with camera controls, private co-op and 64 story recordings | [Controls and camera](parallax/README.md) |
 | Afterlight | Explore a flooded port on foot, investigate a family secret and choose who gets out across 81 endings | [Story and controls](afterlight/README.md) |
 
 The [original gameplay recordings](Gameplay/) predate the walkable 3D opening in Afterlight and the lighting and equipment changes in both shooters.
@@ -15,6 +15,7 @@ The [original gameplay recordings](Gameplay/) predate the walkable 3D opening in
 Extract **Play Arcade Mac.zip** and open **Play Arcade.app** on macOS 13.5 or later. The app includes all three games and their local servers. The library and games share one native Mac window.
 
 - Choose a game and press **Play**. The library and each game start silent. Use the speaker button or the game's audio settings to enable sound for that visit.
+- In Parallax, select **Practice with camera** to try the motion controls. Choose **Explore** and a world for an untimed walk. Choose **Host on LAN** from the library, then **Explore together** in the game, to share a story. [Guest Mac setup](launcher/guest/HOW%20TO%20PLAY.txt).
 - In Afterlight, select **Begin story**. Walk with **WASD**, drag to look and press **E** to approach the mailbag. Move during a conversation to take control of the camera.
 - Press **Command-L** to return to the library, **Control-Command-F** for full screen or **Command-Q** to quit. Closing the window leaves the menu-bar controls and hosted matches available.
 - Reopen the app to continue saved progress on this Mac. Saves belong to the app and the game's local address, including its port. **Open Library in Browser** uses the chosen browser's separate saves.

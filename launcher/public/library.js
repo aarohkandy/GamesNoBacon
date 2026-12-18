@@ -1,6 +1,6 @@
 const games = [
   {
-    id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · Solo or LAN', lan: true,
+    id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · 1-4 explorers', lan: true,
     description: 'Explore Seattle, San Francisco, the UW Quad and Aphelion, or play a 5v5 match. Play with your camera or a mouse.',
     guide: {
       '5v5': [
@@ -10,13 +10,13 @@ const games = [
       ],
       Camera: [
         ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],
-        ['Walk and tag', 'Step in place or lift your left hand. Aim with your right, reach farther to keep turning, and pinch to fire. Press [J] to switch hands.'],
+        ['Walk and tag', 'Step in place or lift your left hand. Aim with your right. Sweep wider to turn. Open your palm, pinch to fire and open to stop. [J] switches hands. [P] toggles steady solo aim.'],
         ['Enter the match', 'Lower your left hand in view, then hold it on your right shoulder. Repeat to buy a kit or use a console. Press [T] to steer by leaning or [L] to recalibrate.'],
       ],
       LAN: [
         ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],
-        ['Invite the other player', 'Choose Private LAN and share the arena link from the game. Use Parallax Guest Mac on a second Mac for camera play. The direct Wi-Fi link supports keyboard and mouse.'],
-        ['Join the same arena', 'The first player sets the map and bot level. Bots fill open seats. If a round has started, you join when the next shop opens.'],
+        ['Invite the other player', 'Pick Private LAN for 5v5 or Explore together for up to four players. Copy the link inside the game. Open it in Parallax Guest Mac for camera play on a second Mac.'],
+        ['Find your crew', 'In 5v5, choose the same team. In Explore, walk up to a recorder or shoot it to share a discovery. Wave high or press [Y] to switch views. Hold [E] for a scenic ride.'],
       ],
       'Free roam': [
         ['Find Iri', 'Select Free roam in the library. Walk straight to Iri on the waterfront and press [E] to talk. Use [1] or [2] to answer.'],
