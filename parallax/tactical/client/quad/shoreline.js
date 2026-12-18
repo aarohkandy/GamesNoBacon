@@ -1,35 +1,9 @@
-import * as T from 'three'
+import { fir } from './evergreen.js'
 import { seeded } from '../bay-surfaces.js'
 import { lake,docks,openings } from '../../shared/quad-explore.js'
 import { college } from './collegiate.js'
 
 const stone=0xccbaa4,metal=0x3a3d3d,wood=0xd5b495,white=0xf8efd7
-
-function fir(f,x,z,y,h,rand,detail=false){
-  const sides=detail?9:6
-  f.pipe(x,y+h*.35,z,h*.019,h*.7,0x674a38,'wood',sides)
-  const pal=[0x324c39,0x575e33,0x43553d,0x335345,0x586c3c]
-  const shade=pal[Math.floor(rand()*pal.length)]
-  const n=detail?14:6
-  for(let i=0;i<n;i++){
-    const size=1-i/n
-    const width=h*(.04+.14*size)*(.75+rand()*.4)
-    const bottom=y+h*(.23+.65*i/n)
-    const origin=rand()*6.28
-    const point=(a,v,r)=>f.p(x+Math.cos(a)*r,v,z+Math.sin(a)*r)
-    for(let a=0;a<sides;a++){
-      const t=origin+a*6.283/sides,t1=t+6.95/sides
-      const l=point(t,bottom-h*rand()*.037,width)
-      const r=point(t1,bottom-h*rand()*.046,width)
-      const tip=point(t,bottom+h*.17,0)
-      f.quad('pine',shade,r,l,tip,tip)
-      if(detail) {
-        const end=point((t+t1)*.5,bottom-h*.058,width*1.11)
-        f.quad('pine',shade,r,end,l,tip)
-      }
-    }
-  }
-}
 
 function tower(f){
   for(const [level,w,h] of [[.6,7,1.2],[10.2,5,18.4],[19.4,5.6,.42],[19.94,5.25,.49],[23.37,5.7,.36]]){
@@ -140,40 +114,4 @@ export function town(kit,low){
     const z=i%4<2?-73+rand()*199:59+rand()*62
     fir(f,x,z,-.3,7+rand()*13,rand)
   }
-}
-
-export function water(group){
-  const time={value:0}
-  const surface=new T.Mesh(new T.PlaneGeometry(990,510),new T.ShaderMaterial({
-    uniforms:{time},vertexShader:`
-      varying vec3 p;
-      void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}
-    `,fragmentShader:`
-      uniform float time;
-      varying vec3 p;
-      void main(){
-        vec2 u=p.xz;
-        vec2 wave=vec2(.0);
-        for(int i=0;i<6;i++){
-          float k=float(i)+1.;
-          vec2 d=vec2(sin(k*2.9),cos(k*2.9));
-          wave+=.032*cos(dot(u,d)*k*k+time*k*1.5)*d;
-        }
-        vec3 n=normalize(vec3(wave.x,1.,wave.y));
-        vec3 v=normalize(cameraPosition-p);
-        vec3 r=reflect(-v,n);
-        float s=max(0.,dot(r,normalize(vec3(-.63,.52,.74))));
-        vec3 tint=mix(vec3(.021,.095,.112),vec3(.34,.52,.63),pow(1.-max(dot(n,v),0.),3.5));
-        tint+=pow(s,103.)*vec3(3.,2.7,2.);
-        tint=mix(tint,vec3(.66,.78,.81),smoothstep(50.,300.,distance(p,cameraPosition)));
-        gl_FragColor=vec4(tint,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  }))
-  surface.rotation.x=-Math.PI/2
-  surface.position.set(0,-.49,-328)
-  group.add(surface)
-  return t=>{time.value=t}
 }

@@ -64,7 +64,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   scene.add(key, key.target, hemi, rim)
   const shelter=createShelter(mapId)
   const scenery=createScenery(scene,mapId,quality)
-  const film=createFilm(renderer,city)
+  const film=createFilm(renderer,city,camera)
   // Include the two local ships in both the eye and mirror shader batches.
   // A slow optional asset must still be able to arrive after the title.
   const fleet = city ? null : new THREE.LoadingManager()

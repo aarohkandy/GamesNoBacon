@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { water } from './water.js'
 
 export function material(asset,scale,low,options={},relief=.74) {
   const loader=new T.TextureLoader()
@@ -57,8 +58,9 @@ export function campusGround(scene,quality) {
   for (const z of [5,15,25,35,45])kerbs.push([-2.93,z,5.86,.14])
   surfaces(new T.MeshStandardMaterial({color:0xc7ae90,roughness:.72}),kerbs,.029)
   scene.add(group)
-  const update=()=>{}
-  update.refreshOmissions=()=>{}
+  const reflect=water(scene,group)
+  const update=(time,camera,renderer,currentQuality=quality)=>reflect(time,camera,renderer,currentQuality)
+  update.refreshOmissions=reflect.refreshOmissions
   update.dispose=()=>{
     group.removeFromParent()
     for(const mesh of group.children){

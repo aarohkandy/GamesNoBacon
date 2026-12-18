@@ -145,3 +145,15 @@ test('quality limits buffer size and pass rate, excludes expensive effects, reco
   assert.equal(shader.uniforms.deckBlend.value,0)
   update.dispose()
 })
+
+test('lake mirror clips at the waterline below the actual pier, including eye roll',()=>{
+  const mirror=makeMirror(-.49), camera=sourceCamera()
+  assert.ok(mirror.align(camera))
+  assert.equal(mirror.eye.position.y,-2.58)
+  const point = new THREE.Vector3(1,-.49,-7)
+  const real=point.clone().project(camera), virtual=point.clone().applyMatrix4(mirror.project)
+  assert.ok(Math.abs(real.x+virtual.x)<1e-6)
+  assert.ok(Math.abs(real.y-virtual.y)<1e-6)
+  assert.ok(point.setY(-.46).clone().project(mirror.eye).z>-1)
+  assert.ok(point.setY(-.52).clone().project(mirror.eye).z < -1)
+})

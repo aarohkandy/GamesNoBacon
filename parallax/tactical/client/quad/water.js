@@ -1,0 +1,105 @@
+import * as T from 'three'
+import { reflectionPass } from '../deck-reflection.js'
+import { sun } from './light.js'
+import { seeded } from '../bay-surfaces.js'
+
+// A periodic slope texture. Each wave completes an integer number of cycles so
+// the normal and its derivatives agree at both edges, including in mipmaps.
+function ripples() {
+  const n=256,rand=seeded(12761)
+  const pixels=new Uint8Array(n*n*4)
+  const phase=Array.from({length:28},(_,j)=>{
+    const k=3*Math.pow(22,j/28),a=rand()*Math.PI*2
+    const x=Math.round(Math.cos(a)*k),z=Math.round(Math.sin(a)*k)
+    const gain=19/(Math.hypot(x,z)*Math.pow(k/3,.135))
+    return {x,z,gain,o:rand()*n}
+  })
+  const lut=Array.from({length:n},(_,j)=>Math.cos(j*Math.PI*2/n))
+  for(let z=0;z<n;z++)for(let x=0;x<n;x++){
+    let u=0,v=0
+    for(const a of phase){
+      const strength=lut[(x*a.x+z*a.z+a.o+n*256)&255]*a.gain
+      u+=a.x*strength
+      v+=a.z*strength
+    }
+    const i=(x+n*z)*4
+    pixels[i]=T.MathUtils.clamp(Math.round(128+u),0,255)
+    pixels[i+1]=T.MathUtils.clamp(Math.round(128+v),0,255)
+    pixels[i+3]=255
+  }
+  const tex=new T.DataTexture(pixels,n,n)
+  tex.generateMipmaps=true
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.minFilter=T.LinearMipmapLinearFilter
+  tex.magFilter=T.LinearFilter
+  tex.anisotropy=4
+  tex.needsUpdate=true
+  return tex
+}
+
+export function water(scene,group){
+  const y=-.49
+  const noise=ripples()
+  const uniforms={time:{value:0},sun:{value:new T.Vector3(...sun).normalize()},
+    slope:{value:noise},deckBlend:{value:0},deckProject:{value:new T.Matrix4()},deckMirror:{value:null}}
+  const surface=new T.Mesh(new T.PlaneGeometry(990,510),new T.ShaderMaterial({
+    uniforms,
+    vertexShader:`
+      varying vec3 p;
+      void main(){
+        p=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }
+    `,
+    fragmentShader:`
+      uniform float time,deckBlend;
+      uniform sampler2D slope,deckMirror;
+      uniform mat4 deckProject;
+      uniform vec3 sun;
+      varying vec3 p;
+      void main(){
+        vec2 a=p.xz*vec2(.066,.148);
+        vec2 b=mat2(.87,.494,-.494,.87)*a;
+        float dist=distance(cameraPosition,p);
+        vec2 gradient=(texture2D(slope,a+time*vec2(.014,.035)).rg-.5)*.176;
+        gradient+=(texture2D(slope,b*2.19+time*vec2(-.012,.044)).rg-.5)*.127;
+        gradient+=(texture2D(slope,b*5.82+time*vec2(.11,.061)).rg-.5)*.108;
+        vec3 n=normalize(vec3(gradient.x,1.,gradient.y));
+        vec3 v=normalize(cameraPosition-p);
+        vec3 r=reflect(-v,n);
+        float spec=max(0.,dot(r,sun));
+        float fresnel=.037+.93*pow(clamp(1.-dot(n,v),0.,1.),4.26);
+        vec3 sky=mix(vec3(.355,.507,.62),vec3(.072,.159,.315),smoothstep(0.,.7,r.y));
+        vec4 clip=deckProject*vec4(p,1.);
+        vec2 uv=.5+.5*clip.xy/max(.001,clip.w);
+        float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+        uv+=gradient*vec2(.19,.48)*smoothstep(.45,5.,dist);
+        vec3 reflectance=texture2D(deckMirror,clamp(uv,.002,.998),.58).rgb;
+        vec3 reflection=mix(sky,reflectance,deckBlend*(1.-smoothstep(.44,.5,edge)));
+        vec3 base=mix(vec3(.012,.066,.073),vec3(.044,.136,.152),.5+gradient.x*3.);
+        vec3 tint=mix(base,reflection*vec3(.8,.87,.92),fresnel);
+        tint+=vec3(1.,.835,.658)*(pow(spec,310.)*.53+pow(spec,2650.)*14.);
+        tint=mix(tint,vec3(.36,.518,.61),smoothstep(91.,516.,dist)*.53);
+        gl_FragColor=vec4(tint,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `
+  }))
+  surface.name='UW / waterline'
+  surface.rotation.x=-Math.PI/2
+  surface.position.set(0,y,-328)
+  surface.material.addEventListener('dispose',()=>noise.dispose())
+  group.add(surface)
+  const reflect=reflectionPass(scene,surface,uniforms,y)
+  const update=(time,camera,renderer,quality)=>{
+    uniforms.time.value=time
+    if(camera.position.z> -35){
+      uniforms.deckBlend.value=0
+      return
+    }
+    reflect(time,camera,renderer,quality)
+  }
+  update.refreshOmissions=reflect.refreshOmissions
+  return update
+}

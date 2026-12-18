@@ -1,38 +1,9 @@
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { sun } from './light.js'
-import { seeded } from '../bay-surfaces.js'
+import { cascades } from './cascades.js'
 
-// Split distant folds into ridges so each catches a different part of the sky.
-function cascades(group){
-  const rand=seeded(731)
-  const pos=[],colors=[],idx=[]
-  for(let i=0; i<=170; i++){
-    const t=i*.03702, phase=t-1.85
-    const peak=Math.exp(-Math.pow(phase*4.85,2))
-    const high=15+129*peak+10*Math.sin(5*t)+6*Math.cos(21*t)+rand()*5
-    const rough=3+rand()*12
-    for(let k=0;k<=12;k++){
-      const frac=k/12
-      const range=291+86*frac+rough*(1-frac)+6*Math.sin(t*92+k*.24)
-      const y=-8+high*Math.pow(frac,1.6)+6*Math.sin(14*t+3*frac)
-      const n=pos.length/3
-      pos.push(range*Math.sin(t),y,range*Math.cos(t))
-      const snow=y>75+(rand()-.5)*23+Math.sin(t*84)*13
-      const color=new T.Color(snow?0xf8faff:y>52?0x788897:0x324349)
-      color.multiplyScalar(.62+.55*rough/15)
-      colors.push(...color.toArray())
-      if(i&&k)idx.push(n-14,n-13,n,n-14,n,n-1)
-    }
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.setIndex(idx)
-  group.add(new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
-}
-
-export function campusSky(group){
+export function campusSky(group,quality){
   const ready={value:0}
   const hdr=new HDRLoader().load('/quad/kloofendal_38d_partly_cloudy_puresky_2k.hdr',()=>{ready.value=1})
   hdr.wrapS=T.RepeatWrapping
@@ -68,6 +39,6 @@ export function campusSky(group){
   }))
   sky.renderOrder=9
   group.add(sky)
-  cascades(group)
+  cascades(group,quality==='low')
   return (_t,camera)=>sky.position.copy(camera.position)
 }

@@ -128,3 +128,27 @@ test('a failed blur returns control to the screen and does not hide the error', 
   f.finish()
   f.dispose()
 })
+
+test('close contacts use the world depth, including when aim or aspect changes',()=>{
+  const r=recorder()
+  const camera=new T.PerspectiveCamera(72,16/9,.055,1100)
+  const film=createFilm(r,true,camera)
+  film.begin('high')
+  const world=r.target
+  film.finish()
+  const uniforms=r.draws.at(-1).material.uniforms
+  assert.equal(world.resolveDepthBuffer,true)
+  assert.ok(world.depthTexture.isDepthTexture)
+  assert.equal(uniforms.fieldDepth.value,world.depthTexture)
+  assert.deepEqual(uniforms.clipPlanes.value.toArray(),[.055,1100])
+  const wide=uniforms.inverseFocal.value.y
+  camera.fov=42
+  camera.aspect=1.2
+  camera.updateProjectionMatrix()
+  r.size=[1026,855]
+  film.begin('high')
+  film.finish()
+  assert.ok(uniforms.inverseFocal.value.y<wide)
+  assert.deepEqual(uniforms.texel.value.toArray(),[1/1026,1/855])
+  film.dispose()
+})
