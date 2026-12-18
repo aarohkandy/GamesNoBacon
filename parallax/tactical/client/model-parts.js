@@ -261,6 +261,7 @@ export function shadeGauges(mesh) {
 export class Parts {
   constructor(simple = false) {
     this.simple = simple
+    this.rolled = !simple
     this.batches = new Map()
     this.bolts = []
   }
@@ -278,10 +279,12 @@ export class Parts {
     geometry.translate(x, y, z)
     const pos = geometry.getAttribute('position')
     const normals = geometry.getAttribute('normal')
+    const colors = geometry.getAttribute('color')
     for (let k = 0; k < pos.count; k++) {
       v.push(pos.getX(k), pos.getY(k), pos.getZ(k))
       n.push(normals.getX(k), normals.getY(k), normals.getZ(k))
-      c.push(tint.r, tint.g, tint.b)
+      if (colors) c.push(colors.getX(k), colors.getY(k), colors.getZ(k))
+      else c.push(tint.r, tint.g, tint.b)
       if (finishes[finish].map) {
         // A continuous, oblique projection keeps the grain lined up across
         // bevels and folds without a separate UV unwrap per little panel.
@@ -339,7 +342,7 @@ export class Parts {
         [-a, y + b - k, z], [-a, y - b + k, z],
       ]
     })
-    this.add(loft(rings, false, !this.simple), color, 0, 0, 0, null, finish)
+    this.add(loft(rings, false, this.rolled), color, 0, 0, 0, null, finish)
   }
 
   build(name) {

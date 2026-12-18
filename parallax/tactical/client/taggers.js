@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { athleteTagger } from './peer-gear.js'
+import { PeerParts } from './peer-finish.js'
+import { powerDeck, modules } from './power-deck.js'
 import { Parts } from './model-parts.js'
 import { fieldHardware } from './field-hardware.js'
 import { fieldOptics } from './field-optics.js'
@@ -307,7 +310,6 @@ function powerCell(body, s, small) {
 const bodies = { pulse: pulseBody, gust: gustBody, vector: vectorBody, prism: prismBody }
 
 function build(gun, simple) {
-  if (!Object.hasOwn(equipment, gun)) throw new RangeError('Unknown tagger ' + gun)
   const s = { ...equipment[gun], ...fieldFinish[gun] }
   const p = new Parts(simple)
   rearGrip(p, s)
@@ -322,122 +324,10 @@ function build(gun, simple) {
   return model
 }
 
-// At match distance a metre of equipment can occupy fewer than 100 pixels.
-// Gang the side inlays into the same two indexed batches as the shell. Each
-// inlay needs just two faces, including the slanted machined parting lines.
-function inlay(p, color, x, z, y, length, height, rake = 0, lit = false) {
-  const a = length / 2, b = height / 2, d = rake / 2
-  for (const sign of [-1, 1]) {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute([
-      0, -b, -a - d, 0, b, -a + d, 0, b, a + d, 0, -b, a - d,
-    ], 3))
-    g.setIndex(sign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])
-    g.computeVertexNormals()
-    p.add(g, color, sign * x, y, z, null, lit ? 'light' : 'shell')
-  }
-}
-
-function athleteTagger(gun) {
-  if (!Object.hasOwn(equipment, gun)) throw new RangeError('Unknown tagger ' + gun)
-  const { nose, tail } = equipment[gun]
-  const small = gun === 'pulse', heavy = gun === 'prism', short = gun === 'gust'
-  const power = small || short ? 0xffb260 : 0x5cdeed
-  const slate = heavy ? 0x435065 : short ? 0x434748 : 0x3b4b57
-  const steel = 0x738390, edge = 0x526571
-  const p = new Parts(true)
-  const width = small ? .094 : heavy ? .12 : .108
-  const x = width / 2, head = small ? nose + .061 : -.117
-  const back = small ? tail : .173
-
-  // Graphite chassis, sloping rear cover and a separate lower grip cradle.
-  p.fairing(carbon, [
-    [head - .014, width * .74, .064], [head + .012, width, .093],
-    [.101, width, .103, -.004], [back - .015, width * .8, .075, .004],
-    [back, width * .64, .054, .004],
-  ])
-  p.fairing(slate, [
-    [head, width * .91, .053, .018], [head + .025, width + .009, .078, .021, .013],
-    [.095, width + .009, .078, .021, .013], [.126, width, .056, .022],
-  ])
-  const face = x + .005
-  inlay(p, rubber, face, .019, .013, .132, .037, .012)
-  inlay(p, edge, face + .0007, .021, .013, .12, .026, .007)
-  inlay(p, rubber, face + .0014, .019, .013, .111, .017, .004)
-  inlay(p, power, face + .002, .012, .013, .078, .0075, .003, true)
-  inlay(p, steel, face + .002, .063, .013, .009, .009, .003)
-  for (let i = 0; i < 3; i++) {
-    inlay(p, rubber, face, head + .035 + i * .012, .019, .006, .035, -.011)
-  }
-  inlay(p, rubber, face + .0003, .087, .021, .0045, .049, .011)
-  p.box(rubber, width * .66, .015, .16, 0, .064, .009)
-  p.box(edge, width * .77, .008, .075, 0, .071, -.026)
-  p.bridge(rubber, [0, -.028, .102], [0, -.184, .138], .055, .068)
-  p.bridge(slate, [0, -.062, .113], [0, -.164, .137], .059, .055)
-  p.box(carbon, .066, .022, .081, 0, -.184, .137, 0, [-.15, 0, 0])
-  p.box(edge, .067, .005, .071, 0, -.176, .133, 0, [-.15, 0, 0])
-  p.bridge(inset, [0, -.041, -.013], [0, -.093, .016], .038, .021)
-  p.bridge(inset, [0, -.09, .009], [0, -.085, .095], .038, .016)
-
-  if (small) {
-    p.box(inset, .052, .042, .055, 0, .075, .084, 0, [.24, 0, 0])
-    p.box(steel, .056, .012, .049, 0, .096, .087, 0, [.24, 0, 0])
-    p.box(power, .03, .007, .007, 0, .079, .114, 0, null, 'light')
-  } else {
-    // A negative-space shoulder loop and angled lower brace break the long
-    // silhouette up. The forward sleeve meets the support hand on the rig.
-    p.bridge(slate, [0, .026, .131], [0, .016, tail - .012], .071, .038)
-    p.bridge(carbon, [0, -.028, .125], [0, -.074, tail - .011], .053, .023)
-    p.box(rubber, .083, .135, .029, 0, -.022, tail - .012, 0, [.093, 0, 0])
-    p.box(edge, .085, .025, .03, 0, .024, tail - .018, 0, [.093, 0, 0])
-    p.box(slate, .071, .061, .087, 0, -.068, -.039, 0, [.22, 0, 0])
-    p.box(rubber, .078, .035, .09, 0, -.105, -.051, 0, [.22, 0, 0])
-    inlay(p, edge, .0396, -.049, -.106, .067, .008, .002)
-    p.box(rubber, .081, .043, .134, 0, -.053, -.197)
-    p.bridge(inset, [0, -.064, -.238], [0, -.098, -.166], .072, .028)
-    const start = nose + .054, end = head + .014
-    const length = end - start, center = (start + end) / 2
-    p.fairing(inset, [
-      [start - .014, .064, .054], [start + .02, .09, .082],
-      [end - .022, width * .94, .095], [end, width * .72, .073],
-    ])
-    const flank = heavy ? .061 : .051
-    p.box(slate, flank * 2, .054, length * .79, 0, .011, center)
-    inlay(p, rubber, flank + .0005, center, .019, length * .68, .018, -.009)
-    inlay(p, power, flank + .0012, center, .019, length * .57, .007, -.004, true)
-    const cuts = short ? 3 : heavy ? 7 : 5
-    for (let i = 0; i < cuts; i++) {
-      inlay(p, rubber, flank + .0005, center + length * .6 * (i / (cuts - 1) - .5), -.003, .009, .017, .008)
-    }
-    const sensor = heavy ? .16 : short ? .048 : .073
-    p.box(carbon, .059, .031, sensor, 0, .081, .029)
-    p.rod(inset, heavy ? .041 : .03, sensor, 0, .112, .029)
-    p.rod(edge, heavy ? .044 : .033, .014, 0, .112, .029 - sensor * .46)
-    p.rod(power, heavy ? .029 : .019, .003, 0, .112, .029 - sensor * .46 - .008, 'z', 6, 'light')
-  }
-
-  // A dark octagonal emitter lip with a luminous recessed aperture. Side
-  // windows stay readable when an operator turns perpendicular to the view.
-  p.fairing(metal, [
-    [nose, .074, .069, 0, .017], [nose + .012, .088, .079, 0, .018],
-    [nose + .045, .088, .079, 0, .018], [nose + .056, .071, .064, 0, .014],
-  ])
-  p.box(rubber, .092, .055, .011, 0, 0, nose + .041)
-  p.box(power, .093, .035, .007, 0, 0, nose + .038, 0, null, 'light')
-  p.rod(rubber, .033, .004, 0, 0, nose - .001)
-  p.add(new THREE.RingGeometry(.016, .027, 10), power, 0, 0, nose - .0035, [0, Math.PI, 0], 'light')
-  p.rod(0xb1d9db, .008, .002, 0, 0, nose - .004, 'z', 6, 'light')
-  p.rod(rubber, .019, 2 * (face + .003), 0, .006, .104, 'x')
-  for (const sign of [-1, 1]) {
-    p.add(new THREE.RingGeometry(.008, .013, 8), power, sign * (face + .0036), .006, .104,
-      [0, sign * Math.PI / 2, 0], 'light')
-  }
-  return p.build('tagger/' + gun)
-}
-
 export function createTagger(gun, compact = false) {
+  if (!Object.hasOwn(equipment, gun)) throw new RangeError('Unknown tagger ' + gun)
   const key = gun + (compact ? '/athlete' : '/view')
-  if (!cache.has(key)) cache.set(key, compact ? athleteTagger(gun) : build(gun, false))
+  if (!cache.has(key)) cache.set(key, compact ? athleteTagger(gun,equipment[gun],fieldFinish[gun]) : build(gun, false))
   return cache.get(key).clone()
 }
 
@@ -457,93 +347,6 @@ export function createFlash(gun) {
   group.add(ring, rays)
   group.visible = false
   return group
-}
-
-// The close-view field emitter is a knuckle-mounted instrument. Its coil,
-// exchangeable cell and charge readout each move independently from the
-// fixed shell. All four modules use the same mechanical docking footprint.
-const modules = {
-  pulse:  { width: .079, length: .085, radius: .023, vents: 3, lobes: 3, rpm: 1.1 },
-  gust:   { width: .098, length: .091, radius: .021, vents: 7, lobes: 6, rpm: 3.7 },
-  vector: { width: .088, length: .114, radius: .025, vents: 4, lobes: 4, rpm: 1.8 },
-  prism:  { width: .104, length: .12, radius: .031, vents: 5, lobes: 3, rpm: -.62 },
-}
-
-function powerDeck(p, s, spec, id) {
-  const { width: w, length: h, radius: r } = spec
-  const color = id === 'pulse' ? 0xa5b5b6 : id === 'gust' ? 0xe6791e : id === 'vector' ? 0x1b797c : 0x575973
-  // Chamfered and stepped seats keep the seams legible in oblique poses.
-  p.fairing(rubber, [
-    [-.013, w * .73, h * .83, 0, .013], [-.004, w, h, 0, .017],
-    [.005, w, h, 0, .017], [.008, w * .94, h * .91, 0, .011],
-  ])
-  p.fairing(color, [
-    [.005, w * .97, h * .97, 0, .015], [.009, w, h, 0, .018],
-    [.016, w * .87, h * .89, 0, .013], [.017, w * .72, h * .85, 0, .012],
-  ])
-  p.fairing(carbon, [
-    [.015, w * .83, h * .84, .001, .012], [.019, w * .79, h * .8, .001, .013],
-    [.02, w * .69, h * .76, .001, .01],
-  ], 'alloy')
-  for (const sign of [-1, 1]) {
-    const x = sign * (w * .5 - .002)
-    const overhang = id === 'vector' ? .016 : id === 'prism' ? .009 : 0
-    const rail = id === 'gust' ? .017 : .01
-    const end = h * .29 + overhang
-    p.box(s.dark, rail, h * .65 + overhang, .023, x, .004 + overhang / 2, .005, .004)
-    p.box(color, rail + .0015, h * .32, .019, x, end, .007, .003, [0, 0, sign * .09])
-    p.box(rubber, rail * .67, h * .52, .004, x, .004, .016, .0015)
-    p.box(s.light, .0014, h * .45, .0017, x + sign * .0013, .005, .0181, 0, null, 'light')
-    if (p.simple) continue
-    for (let i = 0; i < spec.vents; i++) {
-      const y = (.18 - i / spec.vents * .42) * h
-      p.box(metal, rail * .77, .0028, .0028, x, y, .0186, .0006, [0, 0, sign * .35], 'alloy')
-    }
-    for (const direction of [-1, 1]) {
-      const bx = sign * w * .302, by = direction * h * .342
-      p.rod(0x9ba9af, .003, .0035, bx, by, .018, 'z', 10)
-      p.rod(rubber, .00145, .0014, bx, by, .01945, 'z', 6)
-    }
-    if (id === 'vector' || id === 'prism') {
-      const tip = h * .47 + overhang
-      p.bridge(color, [x, .012, .007], [x * .67, tip, .004], .012, .017, .003)
-      p.bridge(s.light, [x * .91, .026, .0171], [x * .70, tip - .003, .012], .0025, .0035, 0, 'light')
-    }
-  }
-  const count = id === 'prism' ? 8 : id === 'gust' ? 12 : 36
-  const y = .007
-  if (p.simple) {
-    p.rod(metal, r + .0042, .006, 0, y, .021)
-    p.rod(rubber, r, .007, 0, y, .023)
-    p.add(new THREE.RingGeometry(.54 * r, .77 * r, 12), s.light, 0, y, .027, null, 'light')
-    p.rod(s.light, .31 * r, .002, 0, y, .0275, 'z', 6, 'light')
-    p.box(s.leading, .027, .011, .013, 0, -.46 * h, .01)
-    return
-  }
-  p.rod(metal, r + .0042, .006, 0, y, .021, 'z', count)
-  p.rod(rubber, r + .0022, .007, 0, y, .022, 'z', count)
-  p.rod(s.dark, r - .0012, .007, 0, y, .023, 'z', count)
-  p.rod(0x09202a, r - .0047, .008, 0, y, .023, 'z', count)
-  p.add(new THREE.TorusGeometry(r + .0005, .00095, 6, count), titaniumEdge(id), 0, y, .0257, null, 'alloy')
-  for (let i = 0; i < 24; i++) {
-    const angle = i / 24 * Math.PI * 2
-    p.box(i % 3 === 0 ? s.light : metal, .00095, i % 3 ? .0018 : .0033, .001,
-      Math.sin(angle) * (r - .0027), y + Math.cos(angle) * (r - .0027), .027,
-      0, [0, 0, -angle], i % 3 === 0 ? 'light' : 'alloy')
-  }
-  p.rod(s.light, r * .39, .002, 0, y, .0276, 'z', count, 'light')
-  p.rod(0x162e38, r * .32, .002, 0, y, .028, 'z', count)
-  if (id === 'prism') {
-    const crystal = new THREE.OctahedronGeometry(r * .33)
-    crystal.scale(.73, 1.2, .72)
-    p.add(crystal, s.light, 0, y, .03, null, 'light')
-  } else {
-    p.rod(0xe0fff7, r * .18, .002, 0, y, .029, 'z', 16, 'light')
-  }
-}
-
-function titaniumEdge(id) {
-  return id === 'gust' ? 0xcaa36d : id === 'prism' ? 0xbab7ce : 0x9eacaa
 }
 
 function wristModule(id) {
@@ -593,7 +396,7 @@ export function createWristModule(id) {
 export function peerWrist(id) {
   const key = id + '/peer'
   if (!cache.has(key)) {
-    const p = new Parts(true)
+    const p = new PeerParts()
     powerDeck(p, equipment[id], modules[id], id)
     const deck = p.build('Peer coil')
     deck.rotation.set(-Math.PI / 2, 0, -Math.PI / 2, 'ZXY')
