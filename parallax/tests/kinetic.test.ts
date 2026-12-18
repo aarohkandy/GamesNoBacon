@@ -17,6 +17,9 @@ type Player = {
   reach?: boolean
   offscreen?: boolean
   second?: boolean
+  lefty?: boolean
+  support?: number
+  gear?: Player['hand']
 }
 
 // Camera-space coordinates in a mirrored 4:3 preview. Center aim is at the
@@ -31,7 +34,6 @@ function observation(p: Player) {
   pose[0] = point(x, y-height)
   pose[11] = point(x-width/2, y)
   pose[12] = point(x+width/2, y)
-  pose[15] = point(x+(p.reach ? .5 : -.58)*width, y+(p.reach || p.walk ? 0 : 1.5)*height)
   const hip = y+width*1.9, thigh = width*1.54
   for (const side of [0, 1]) {
     const sign = side ? 1 : -1
@@ -43,19 +45,23 @@ function observation(p: Player) {
     }
   }
   const hands: Landmark[][] = []
+  const side = p.lefty ? -1 : 1
+  function wrist(i: number, wx: number, wy: number, shape?: Player['hand']) {
+    pose[i] = point(wx, wy)
+    if (!shape) return
+    const hand = Array.from({length: 21}, () => point(wx, wy))
+    hand[4] = point(wx+(shape === 'open' ? .24 : .02)*width, wy-height)
+    hand[5] = point(wx-width*.08, wy-height*.42)
+    hand[8] = point(wx, wy-height)
+    hand[9] = point(wx, wy-height*.52)
+    hand[17] = point(wx+width*.10, wy-height*.4)
+    hands.push(hand)
+  }
+  wrist(p.lefty ? 16 : 15, x+(p.reach ? .5 : -.58)*width*side,
+    y+(p.support ?? (p.reach || p.walk ? 0 : 1.5))*height, p.gear)
   if (p.wrist) {
     const [rx, ry] = p.wrist
-    const wx = x+(.48+.64*rx)*width, wy = y+(-.23+.8*ry)*height
-    pose[16] = point(wx, wy)
-    if (p.hand) {
-      const hand = Array.from({length: 21}, () => point(wx, wy))
-      hand[4] = point(wx+(p.hand === 'open' ? .24 : .02)*width, wy-height)
-      hand[5] = point(wx-width*.08, wy-height*.42)
-      hand[8] = point(wx, wy-height)
-      hand[9] = point(wx, wy-height*.52)
-      hand[17] = point(wx+width*.10, wy-height*.4)
-      hands.push(hand)
-    }
+    wrist(p.lefty ? 15 : 16, x+(.48*side+.64*rx)*width, y+(-.23+.8*ry)*height, p.hand)
   }
   const poses = p.offscreen ? [] : p.second ? [pose, pose.slice()] : [pose]
   return {poses, hands}
@@ -63,6 +69,7 @@ function observation(p: Player) {
 
 function replay(base: Player = {}, hz = 15, fps = 60) {
   const control = new MotionControl()
+  if (base.lefty) control.setLeftHanded(true)
   control.setPlaying(true)
   const dt = 1000 / hz
   let time = 0, nextRender = dt, yaw = 0, pitch = 0
@@ -192,5 +199,60 @@ describe('framing, gesture ownership and movement', () => {
     expect(reach.command).toMatchObject({forward: 0, fire: false, interact: true})
     expect(reach.state.aimingHand).toBe(false)
     expect(s.frame({lift: -.4}).command.forward).toBe(0)
+  })
+})
+
+describe.each([true, false])('left-handed preference %s', lefty => {
+  it('maps controls to their physical glove and never swaps screen directions', () => {
+    const s = replay({lefty})
+    const trigger = lefty ? 'left' : 'right', support = lefty ? 'right' : 'left'
+    const aim = s.frame({wrist: [.42, -.28], hand: 'open'})
+    expect(aim.state.hint).toMatch(/pinch/i)
+    expect(aim.yaw).toBeLessThan(0)
+    expect(aim.pitch).toBeGreaterThan(0)
+    const fired = s.frame({wrist: [.42, -.28], hand: 'pinch', walk: true})
+    expect(fired.command).toMatchObject({fire: true, walk: true, forward: 1})
+    expect(s.control.hands(fired.state)).toMatchObject({
+      firing: true, leftHanded: lefty, [trigger]: {pinch: true}, [support]: {pinch: false},
+    })
+    expect(s.hold({reach: true}, .35).command).toMatchObject({interact: true, fire: false})
+    expect(s.hold({wrist: [-.95, 0]}, .63).yaw).toBeGreaterThan(.7)
+    s.control.reset()
+    expect(s.control.leftHanded).toBe(lefty)
+  })
+
+  it('binds focus, reload and swap to the support hand only', () => {
+    const s = replay({lefty})
+    for (const [support, command] of [[.89, 'aim'], [.35, 'reload'], [-1.06, 'slot']] as const) {
+      s.frame({support, gear: 'open'})
+      const packets = Array.from({length: 10}, () => s.frame({support, gear: 'pinch'}).command)
+      expect(packets.filter(p => p[command])).toHaveLength(command === 'aim' ? 10 : 1)
+      expect(packets.every(p => !p.fire)).toBe(true)
+    }
+  })
+
+  it('requires new relaxed arms after changing hands in a match', () => {
+    const s = replay({lefty})
+    s.frame({wrist: [0, 0], hand: 'open'})
+    expect(s.frame({wrist: [0, 0], hand: 'pinch'}).command.fire).toBe(true)
+    s.control.setLeftHanded(!lefty)
+    expect(s.control.awaitingNeutral).toBe(true)
+    const held = s.hold({lefty: !lefty, wrist: [.75, 0], hand: 'pinch'}, .4)
+    expect(held.command).toMatchObject({fire: false, forward: 0})
+    expect(held.state.status).toBe('locked')
+    s.frame({lefty: !lefty})
+    expect(s.control.awaitingNeutral).toBe(false)
+    expect(s.frame({lefty: !lefty, wrist: [0, 0]}).state.hint).toContain(lefty ? 'right' : 'left')
+  })
+
+  it('will not fire a palm closing at desk height or during a gear hold', () => {
+    const s = replay({lefty})
+    s.frame({wrist: [0, .89], hand: 'open'})
+    expect(s.frame({wrist: [0, .89], hand: 'pinch'}).command.fire).toBe(false)
+    expect(s.frame({wrist: [0, 0], hand: 'pinch'}).command.fire).toBe(false)
+    s.frame({wrist: [0, 0], hand: 'open', support: .36, gear: 'open'})
+    const held = {wrist: [0, 0] as Pair, hand: 'pinch', support: .36, gear: 'pinch'} as const
+    for (let i = 0; i < 12; i++) expect(s.frame(held).command.fire).toBe(false)
+    expect(s.frame({wrist: [0, 0], hand: 'pinch'}).command.fire).toBe(false)
   })
 })

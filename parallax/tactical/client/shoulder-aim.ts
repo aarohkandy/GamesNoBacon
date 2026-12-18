@@ -79,13 +79,13 @@ export class ShoulderAim {
   }
 
   observe(hand: ProjectedHand | null, x: number, y: number, width: number, height: number,
-    time: number, fire: boolean, focus: boolean) {
+    time: number, fire: boolean, focus: boolean, leftHanded: boolean) {
     // Do not sweep the camera down as the player lifts their arm from a desk.
     if (!hand || hand.y >= y + (this.engaged ? .62 : .19) * height) return this.reset()
     this.engaged = true
-    const centerX = x + .48 * width, centerY = y - .23 * height
+    const centerX = x + (leftHanded ? -.48 : .48) * width, centerY = y - .23 * height
     // Leave room for the fingers at both image boundaries. With a close
-    // laptop camera the player's right shoulder can be near the frame edge.
+    // laptop camera the player's aiming shoulder can be near the frame edge.
     const margin = hand.x >= centerX ? .95 - centerX : centerX - .05
     const spanX = Math.max(.18 * width, Math.min(.64 * width, margin))
     const spanY = hand.y >= centerY ? .8*height : Math.max(.4*height, Math.min(.8*height, centerY-.075))

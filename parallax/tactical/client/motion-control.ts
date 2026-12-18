@@ -17,7 +17,6 @@ export type MotionSample = TrackingState & Extra & {
 const inactive = {crouch:false,aim:false,stride:'hidden',aimingHand:false,triggerReady:false} as const
 const empty = ():Extra=>({jump:false,reload:false,swap:false})
 const zero = () => ({ yaw:0, pitch:0 })
-const releaseHint = 'Lower your left hand in view, then touch your right shoulder.'
 const clamp = (x:number) => Math.max(-1,Math.min(1,x))
 const atRest = () => ({ left:null, right:null, aimX:.5, aimY:.5, webcam:false, firing:false })
 const disengage = (input:TacticalInput) => {
@@ -39,9 +38,9 @@ export class MotionControl {
   private stroke:'reload'|'swap'|null = null
   private strokeAt = 0
   private shoulderArmed = false
-  private leftRestAt?:number
-  private leftArmed = false
-  private leftPinch = false
+  private supportRestAt?:number
+  private gearArmed = false
+  private gearPinch = false
   private pinchedAtRest = false
   private fireArmed = false
   private lowSince = -1
@@ -56,6 +55,9 @@ export class MotionControl {
   private torsoMode = false
 
   get torso(){ return this.torsoMode }
+  get leftHanded(){ return this.tracker.leftHanded }
+  get aimSide(){ return this.leftHanded ? 'left' : 'right' }
+  get supportSide(){ return this.leftHanded ? 'right' : 'left' }
   get shoulderReady(){ return this.shoulderArmed }
   get lockedOnce(){ return this.hasTracked }
   get awaitingNeutral(){ return this.needsNeutral&&this.responding }
@@ -70,6 +72,12 @@ export class MotionControl {
     this.lastPing = -Infinity
     this.shoulders = 0
     this.nextSlot = 2
+    this.revoke()
+  }
+  setLeftHanded(enabled:boolean) {
+    if(this.leftHanded===enabled)return
+    this.tracker.setLeftHanded(enabled)
+    if(this.hasTracked)this.needsNeutral = true
     this.revoke()
   }
   setTorso(enabled:boolean) {
@@ -88,9 +96,9 @@ export class MotionControl {
   }
   private revoke(){
     this.shoulderArmed = false
-    this.leftRestAt = undefined
+    this.supportRestAt = undefined
     this.pinchedAtRest = false
-    this.leftPinch = this.leftArmed = this.fireArmed = this.focus = this.crouched = false
+    this.gearPinch = this.gearArmed = this.fireArmed = this.focus = this.crouched = false
     this.sight.reset()
     this.lowSince = -1
     this.stroke = null
@@ -115,14 +123,15 @@ export class MotionControl {
     if(!this.responding)return
     // The focus band ends 1.32 nose-to-shoulder lengths below the shoulders.
     // Keep projecting a resting hand, but ignore it for commands and neutral checks.
-    const rise = state.left ? (y-state.left.y)/height : -Infinity
-    const left = rise > -1.32 ? state.left : null
+    const support = state[this.supportSide], trigger = state[this.aimSide]
+    const rise = support ? (y-support.y)/height : -Infinity
+    const gear = rise > -1.32 ? support : null
     const observed = frame.capturedAt ?? now
     // A menu, focus loss or spectator interval may span many observations.
     // Never turn a held command from that interval into live match input.
     const resuming = this.needsNeutral
     if(resuming){
-      const raised = [left,state.right].some(hand=>hand&&(hand.pinch||hand.y<y+.62*height))
+      const raised = [gear,trigger].some(hand=>hand&&(hand.pinch||hand.y<y+.62*height))
       const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn : state.forward||state.strafe
       if(raised||moving||state.interact||y>this.shoulders+.27*height)return
       this.needsNeutral = false
@@ -132,14 +141,14 @@ export class MotionControl {
     // Only a visible release can arm a link, kit purchase or practice exit.
     // Missing wrists never gate ordinary movement or torso controls.
     const center = 1-(subject[11].x+subject[12].x)/2
-    if(!state.left){
+    if(!support){
       this.shoulderArmed = false
-      this.leftRestAt = undefined
+      this.supportRestAt = undefined
     }else if(!this.shoulderArmed){
-      if(state.left.x<=center && rise<=-.64){
-        this.leftRestAt ??= observed
-        this.shoulderArmed = observed-this.leftRestAt>=120
-      }else this.leftRestAt = undefined
+      if((this.leftHanded ? support.x>=center : support.x<=center) && rise<=-.64){
+        this.supportRestAt ??= observed
+        this.shoulderArmed = observed-this.supportRestAt>=120
+      }else this.supportRestAt = undefined
     }
 
     // Preserve the neutral reference even during a long hold. A quick dip
@@ -153,39 +162,42 @@ export class MotionControl {
       this.crouched = false
     }
 
-    this.actions(state,left,center,rise,observed)
-    const blocked = this.tracker.reaching || this.stroke || this.leftPinch && !this.focus
-    this.sight.observe(blocked ? null : state.right,center,y,subject[11].x-subject[12].x,height,
-      observed,this.fireArmed && state.fire,this.focus)
+    this.actions(state,gear,center,rise,observed)
+    const blocked = this.tracker.reaching || this.stroke || this.gearPinch && !this.focus
+    this.sight.observe(blocked ? null : trigger,center,y,subject[11].x-subject[12].x,height,
+      observed,this.fireArmed && state.fire,this.focus,this.leftHanded)
+    // A closed hand entering through the bottom of the frame, or held while
+    // exchanging gear, cannot fire until an open palm is seen while aiming.
+    if(!this.sight.active || !this.tracker.triggerReady)this.fireArmed = false
+    else if(trigger?.open)this.fireArmed = true
   }
 
-  private actions(state:TrackingState,left:ProjectedHand|null,center:number,rise:number,observed:number) {
-    if(!state.fire)this.fireArmed = true
+  private actions(state:TrackingState,hand:ProjectedHand|null,center:number,rise:number,observed:number) {
     // A lift can pass through the chest reload band with fingers still
     // together. Distinguish a new step from holding a high gear gesture.
-    if (!left?.pinch || state.interact) this.pinchedAtRest = false
-    else if (!this.leftPinch) this.pinchedAtRest = !state.forward && rise < -.14
-    this.leftPinch = !!left?.pinch
-    const onLeft = left && left.x < center
+    if (!hand?.pinch || state.interact) this.pinchedAtRest = false
+    else if (!this.gearPinch) this.pinchedAtRest = !state.forward && rise < -.14
+    this.gearPinch = !!hand?.pinch
+    const onSide = hand && (this.leftHanded ? hand.x > center : hand.x < center)
     this.focus = false
     if(state.interact){
       this.pending = empty()
       this.stroke = null
-      this.fireArmed = this.leftArmed = false
+      this.fireArmed = this.gearArmed = false
       return
     }
-    if(!left || !onLeft){
-      this.leftArmed = false
+    if(!hand || !onSide){
+      this.gearArmed = false
       this.stroke = null
       return
     }
-    if(!left.pinch){
+    if(!hand.pinch){
       // Use the same aspect-correct palm and wrist ownership as the pinch.
-      this.leftArmed = !!left.open
+      this.gearArmed = !!hand.open
       this.stroke = null
       return
     }
-    if(!this.leftArmed)return
+    if(!this.gearArmed)return
     // Separate the deliberate gestures with an inactive band so hand jitter
     // cannot repeatedly equip different items at the forehead boundary.
     if(rise<-.66){
@@ -199,7 +211,7 @@ export class MotionControl {
       this.strokeAt = observed
     }else if(stroke&&observed-this.strokeAt>=275){
       this.pending[stroke] = true
-      this.leftArmed = false
+      this.gearArmed = false
       this.stroke = null
     }
   }
@@ -212,11 +224,12 @@ export class MotionControl {
       return {...state,...this.pending,...inactive}
     }
     const blocked = state.interact && !this.shoulderArmed
+    const releaseHint = 'Lower your '+this.supportSide+' hand in view, then touch your '+this.aimSide+' shoulder.'
     if(this.needsNeutral)return {...state,...empty(),forward:0,strafe:0,run:false,fire:false,
       interact:false,turn:0,look:0,...inactive,hint:blocked?releaseHint:'Relax your arms and center to resume.'}
     const fire = this.fireArmed && state.fire && !this.stroke
-    const still = state.interact || !!this.stroke || this.leftPinch && !this.focus
-    const freshLift = this.pinchedAtRest && !this.leftArmed && !this.stroke && !this.torsoMode &&
+    const still = state.interact || !!this.stroke || this.gearPinch && !this.focus
+    const freshLift = this.pinchedAtRest && !this.gearArmed && !this.stroke && !this.torsoMode &&
       !state.interact && state.forward > 0
     const forward = still && !freshLift ? 0 : this.torsoMode ? command?.forward??0 : state.forward
     const strafe = still || this.torsoMode ? 0 : state.strafe
@@ -226,7 +239,8 @@ export class MotionControl {
     const hint = blocked ? releaseHint : state.interact ? 'Holding objective' : this.crouched ? 'Crouched' :
       this.stroke==='swap' ? 'Hold pinch to swap' : this.stroke==='reload' ? 'Hold pinch to reload' :
       this.focus ? 'Focus' : fire ? 'Tagging' : this.torsoMode && !aimingHand ? command?.hint || 'Rest your shoulders.' :
-      aimingHand ? state.hint : 'Raise right hand to aim.'
+      !aimingHand ? 'Raise your '+this.aimSide+' hand to aim.' :
+      triggerReady ? state.hint : 'Show an open '+this.aimSide+' hand.'
     return {...state,...this.pending,forward,strafe,fire,turn,look,hint,aimingHand,triggerReady,stride,
       interact:state.interact&&this.shoulderArmed,
       run:this.torsoMode?!!command?.run:state.run,crouch:this.crouched,aim:this.focus}
@@ -234,7 +248,7 @@ export class MotionControl {
 
   steer(dt:number, state:MotionSample) {
     if(!this.responding||this.needsNeutral||state.status!=='locked'||state.interact)return zero()
-    if(this.tracker.reaching || this.stroke || this.leftPinch && !this.focus || !(dt>0))return zero()
+    if(this.tracker.reaching || this.stroke || this.gearPinch && !this.focus || !(dt>0))return zero()
     const hand = this.sight.step(Math.min(dt,.075))
     const bodyTurn = this.torsoMode ? this.torsoCommand?.turn??0 : 0
     if(!bodyTurn || state.fire)return hand
@@ -267,10 +281,11 @@ export class MotionControl {
   }
 
   hands(state:MotionSample):{
-    left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean
+    left:ProjectedHand|null; right:ProjectedHand|null; aimX:number; aimY:number; webcam:boolean; firing:boolean; leftHanded:boolean
   } {
-    if(!this.responding||state.status!=='locked')return atRest()
-    return {left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire}
+    const leftHanded = this.leftHanded
+    if(!this.responding||state.status!=='locked')return {...atRest(),leftHanded}
+    return {left:state.left,right:state.right,aimX:state.aimX,aimY:state.aimY,webcam:true,firing:state.fire,leftHanded}
   }
   snapshot(now:number){
     const state = this.sample(now)

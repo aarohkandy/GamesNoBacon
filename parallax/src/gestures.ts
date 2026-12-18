@@ -202,8 +202,18 @@ export class Gestures {
   private lastCapture = -Infinity
   private resetRequired = false
   private canPinch = false
+  private aimWithLeft = false
   private reachingSince?: number
   private readonly steps = new StrideTracker()
+
+  get leftHanded() { return this.aimWithLeft }
+  setLeftHanded(enabled: boolean) {
+    if (this.aimWithLeft === enabled) return
+    this.aimWithLeft = enabled
+    this.canPinch = false
+    this.reachingSince = undefined
+    this.steps.reset()
+  }
 
   get stride() { return this.steps.current }
   get triggerReady() { return this.canPinch }
@@ -364,15 +374,21 @@ export class Gestures {
 
   private read(frame: TrackingFrame, p: Player, home: Torso, dt: number): TrackingState {
     const { time } = frame
-    const state = idle('locked', 'Raise your right hand to aim.', 1)
-    const left = state.left = wrist(p, 15)
-    const right = state.right = wrist(p, 16)
+    const aim = this.aimWithLeft ? 'left' : 'right'
+    const other = this.aimWithLeft ? 'right' : 'left'
+    const direction = this.aimWithLeft ? -1 : 1
+    const state = idle('locked', 'Raise your ' + aim + ' hand to aim.', 1)
+    // Keep projected gloves anatomical. Only the roles and shoulder anchors
+    // change when the player changes their aiming hand.
+    state.left = wrist(p, 15)
+    state.right = wrist(p, 16)
+    const support = state[other], trigger = state[aim]
     const previous = this.state
     const strafe = deadZone((p.x - home.x) / home.w, 0.11, 0.36)
     if (strafe) state.strafe = smooth(previous.strafe, strafe, dt, 72)
 
-    const reaching = left && Math.abs(left.x - p.x - p.w / 2) <= p.w * 0.34 &&
-      Math.abs(left.y - p.y) <= p.h * 0.63
+    const reaching = support && Math.abs(support.x - p.x - direction * p.w / 2) <= p.w * 0.34 &&
+      Math.abs(support.y - p.y) <= p.h * 0.63
     if (reaching) {
       const observed = frame.capturedAt ?? time
       this.reachingSince ??= observed
@@ -381,9 +397,9 @@ export class Gestures {
       this.steps.reset()
     } else {
       this.reachingSince = undefined
-      if (left && left.x < p.x + 0.04 * p.w && left.y < p.y + p.h * 0.14) {
+      if (support && (support.x - p.x)*direction < 0.04 * p.w && support.y < p.y + p.h * 0.14) {
         state.forward = 1
-        state.run = left.y < p.y - p.h
+        state.run = support.y < p.y - p.h
       }
       const stride = this.steps.update(p.points, home.h, frame.capturedAt ?? time)
       if (stride === 'walk' || stride === 'run') {
@@ -392,15 +408,15 @@ export class Gestures {
       }
     }
 
-    if (left) {
-      const ratio = trackPalm(frame, p, 15, left, previous.left, dt)
-      left.open = ratio !== undefined && ratio >= 0.54
-      left.pinch = ratio !== undefined && ratio < (previous.left?.pinch ? 0.54 : 0.33)
+    if (support) {
+      const ratio = trackPalm(frame, p, this.aimWithLeft ? 16 : 15, support, previous[other], dt)
+      support.open = ratio !== undefined && ratio >= 0.54
+      support.pinch = ratio !== undefined && ratio < (previous[other]?.pinch ? 0.54 : 0.33)
     }
-    const ratio = right ? trackPalm(frame, p, 16, right, previous.right, dt) : undefined
-    if (right && right.y < p.y + 0.62 * p.h) {
-      const relativeX = (right.x - p.x - 0.48 * p.w) / (p.w * 0.64)
-      const relativeY = (right.y - p.y + 0.23 * p.h) / (p.h * 0.8)
+    const ratio = trigger ? trackPalm(frame, p, this.aimWithLeft ? 15 : 16, trigger, previous[aim], dt) : undefined
+    if (trigger && trigger.y < p.y + 0.62 * p.h) {
+      const relativeX = (trigger.x - p.x - direction * 0.48 * p.w) / (p.w * 0.64)
+      const relativeY = (trigger.y - p.y + 0.23 * p.h) / (p.h * 0.8)
       state.aimX = smooth(previous.aimX, 0.5 + 0.5 * deadZone(relativeX, 0.045, 1), dt, 70)
       state.aimY = smooth(previous.aimY, 0.5 + 0.5 * deadZone(relativeY, 0.045, 1), dt, 70)
       state.turn = deadZone(state.aimX * 2 - 1, 0.67, 0.96)
@@ -409,10 +425,10 @@ export class Gestures {
       // debounce interval. Release requires fresh evidence of open fingers.
       if (reaching || ratio === undefined) this.canPinch = false
       else if (ratio >= 0.54) this.canPinch = true
-      right.open = this.canPinch && ratio !== undefined && ratio >= 0.54
-      right.pinch = this.canPinch && ratio !== undefined && ratio < (previous.fire ? 0.54 : 0.33)
-      state.fire = right.pinch && !reaching
-      state.hint = this.canPinch ? 'Pinch to tag.' : 'Show an open right hand.'
+      trigger.open = this.canPinch && ratio !== undefined && ratio >= 0.54
+      trigger.pinch = this.canPinch && ratio !== undefined && ratio < (previous.fire ? 0.54 : 0.33)
+      state.fire = trigger.pinch && !reaching
+      state.hint = this.canPinch ? 'Pinch to tag.' : 'Show an open ' + aim + ' hand.'
     } else {
       this.canPinch = false
     }

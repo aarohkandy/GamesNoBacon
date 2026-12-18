@@ -13,6 +13,13 @@ export function createAvatar(team, id = 0) {
 const { clamp, damp, smoothstep } = THREE.MathUtils
 const launch = { pulse: 1.06, gust: .67, vector: .91, prism: 1.57 }
 const validHand = hand => Number.isFinite(hand?.x) && Number.isFinite(hand?.y) ? hand : null
+// The instrument is built for a right palm. Mirror its entire local rig for
+// left-handed play, including the horizontal components of each hand pose.
+const reflected = hand => hand && {
+  ...hand, x: 1 - hand.x,
+  roll: hand.roll == null ? undefined : -hand.roll,
+  yaw: hand.yaw == null ? undefined : -hand.yaw,
+}
 const toggle = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
 
 function makeInstrument(id) {
@@ -51,6 +58,7 @@ export function createViewModel(camera) {
   const rack = new Map()
   const offset = new THREE.Vector3()
   const tip = new THREE.Vector2()
+  const lightProbe = new THREE.Vector3()
   const contact = new THREE.Vector3()
   const inverse = new THREE.Quaternion()
   let time = 0, stride = 0, motion = 0, focus = 0, draw = 1
@@ -86,7 +94,10 @@ export function createViewModel(camera) {
     const release = toggle(reload, .25, .462, .56, .752)
     const progress = clamp(state.interact ?? 0, 0, 1)
     const input = state.motion?.webcam ? state.motion : null
-    const left = validHand(input?.left), right = validHand(input?.right)
+    const mirror = !!state.motion?.leftHanded
+    group.scale.x = mirror ? -1 : 1
+    const left = mirror ? reflected(validHand(input?.right)) : validHand(input?.left)
+    const right = mirror ? reflected(validHand(input?.left)) : validHand(input?.right)
     const firing = !!(right && input.firing && !reload && fraction > 0)
     localAge = !right ? 10 : firing && !wasFiring ? 0 : localAge + step
     wasFiring = firing
@@ -116,8 +127,10 @@ export function createViewModel(camera) {
     const recoil = impulse * (1 - focus * .53)
     const narrow = clamp(1.65 - camera.aspect, 0, .57)
     const common = {
-      time, team, exposure: state.exposure ?? 1, lightAt: state.lightAt,
-      aimX: Number.isFinite(input?.aimX) ? input.aimX : .5,
+      time, team, exposure: state.exposure ?? 1,
+      lightAt: mirror && state.lightAt
+        ? p => state.lightAt(lightProbe.set(-p.x, p.y, p.z)) : state.lightAt,
+      aimX: Number.isFinite(input?.aimX) ? (mirror ? 1 - input.aimX : input.aimX) : .5,
       aimY: Number.isFinite(input?.aimY) ? input.aimY : .5,
       clench: motion + impulse + .7 * focus,
     }
@@ -191,7 +204,7 @@ export function createViewModel(camera) {
       terminal.fill.scale.x = terminal.fill.scale.z = Math.max(.001, progress)
     }
 
-    offset.copy(grip.tip).applyMatrix4(camera.projectionMatrix)
+    offset.copy(grip.tip).multiply(group.scale).applyMatrix4(camera.projectionMatrix)
     tip.set(.5 + offset.x * .5, .5 - offset.y * .5)
   }
 

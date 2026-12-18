@@ -137,3 +137,35 @@ test('reaching into the top corners and across the reticle keeps the emitter vis
   }
   view.dispose()
 })
+
+test('left trigger mirrors the rig, joint rotations, lighting and muzzle in camera space', () => {
+  const { view, motion, frames, world, screen, object } = sample()
+  motion.leftHanded = true
+  motion.left = palm(.27, .37, { roll: .43, yaw: .34, pitch: .38 })
+  motion.right = null
+  frames()
+  assert.ok(Math.abs(screen('Right wrist').x - .27) < .0002)
+  assert.ok(world('Right middle').x > world('Right wrist').x)
+  assert.ok(world('Right middle').z > world('Right wrist').z)
+  assert.ok(view.tip.distanceTo(screen('Tag emitter')) < 1e-6)
+  assert.ok(view.tip.x < .5)
+  const lighting = []
+  motion.firing = true
+  view.update({
+    motion, gun: 'pulse', time: 0,
+    lightAt: position => { lighting.push(position.x); return 1 },
+  }, 1/60)
+  assert.equal(lighting.length, 2)
+  assert.ok(lighting[0] < 0 && lighting[1] > 0)
+  assert.ok(object('pulseFlash').visible)
+  motion.left = null
+  frames(1)
+  assert.equal(object('pulseFlash').visible, false)
+  motion.webcam = false
+  frames()
+  assert.ok(view.tip.x < .5, 'a lost left hand rests on the same side')
+  motion.leftHanded = false
+  frames()
+  assert.ok(view.tip.x > .5)
+  view.dispose()
+})
