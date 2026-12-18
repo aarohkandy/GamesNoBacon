@@ -291,7 +291,7 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
         [-.036,y,-.012,r], [-.037,y,-.042,r*1.1], [-.025,y,tip+.024,r],
         [-.01,y,tip+.003,r*.96], [.008,y-.003,tip,r*.8], [.015,y-.004,tip+.005,r*.45],
       ], i)
-      if (!i) digit(hand, k.marking, [[-.034,y,-.057,.014],[-.03,y,-.071,.014]], 'tape')
+      if (!i) digit(hand, graphite, [[.005,y-.003,tip,.012],[.017,y-.004,tip+.005,.006]], 'tape')
       continue
     }
     digit(hand, gloveHide, [

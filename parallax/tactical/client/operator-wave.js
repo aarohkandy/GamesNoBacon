@@ -14,7 +14,7 @@ function extended(id) {
     [.018,.003,.038,.018],[.024,.026,.032,.021],[.024,.048,.021,.018],
     [.021,.073,.006,.016],[.014,.087,-.014,.014],[.011,.091,-.023,.007],
   ]
-  if (id === 'tape') return [[-.019,.036,-.052,.014],[-.018,.04,-.067,.014]]
+  if (id === 'tape') return [[-.008,.053,-.12,.012],[-.004,.054,-.134,.006]]
   const y = .032 - id*.022
   const s = [.022,.005,-.009,-.029][id]
   const z = [-.132,-.142,-.133,-.114][id]
@@ -37,7 +37,7 @@ function contact(id) {
     [-.038,.04,-.014,.013],[-.034,.044,-.045,.015],[-.018,.054,-.075,.012],
     [.01,.059,-.086,.011],[.03,.059,-.077,.01],[.042,.059,-.063,.008],
   ]
-  if (id === 'tape') return [[-.031,.046,-.056,.014],[-.022,.051,-.068,.014]]
+  if (id === 'tape') return [[.03,.059,-.078,.011],[.042,.059,-.062,.006]]
   if (id === 'guard') return [
     [-.04,.044,-.046,.012],[-.029,.051,-.067,.011],[-.022,.055,-.077,.009]
   ]
@@ -79,6 +79,7 @@ export function fitWave(geometry, fingers) {
   const fingersOnly = id => id>=1 && id<=3 ? extended(id) : null
   const openPair = id => id===0 || id==='thumb' || id==='tape' ? extended(id) : null
   const wrist = fingers.some(finger=>finger.id==='emitter')
+  if (wrist) geometry.userData.digits = fingers
   const poses = wrist ? [fingersOnly, openPair, contact] : [extended]
   const shapes = poses.flatMap(pose=>[-1,1].map(side=>palmShape(geometry,fingers,side,pose)))
   geometry.morphTargetsRelative = true

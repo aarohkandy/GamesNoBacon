@@ -1,4 +1,5 @@
 import { Vector3, Quaternion, Euler, MathUtils } from 'three'
+import { fingerPose } from './operator-fingers.js'
 
 const { clamp, smoothstep, damp } = MathUtils
 const reach = new Vector3(), elbow = new Vector3(), anchor = new Vector3()
@@ -12,10 +13,11 @@ export function mirroredArm(side) {
   const offset = new Vector3(), bend = new Vector3(), collar = new Vector3()
   const orientation = new Quaternion(), open = new Quaternion(.5,-side*.5,side*.5,.5)
   let missing = 0
-  const state = { amount:0, spread:0, touch:0, pair:0, bend, pose, reset }
+  const state = { amount:0, spread:0, touch:0, pair:0, digits:fingerPose(), bend, pose, reset }
 
   function reset() {
     state.amount = state.spread = state.touch = state.pair = 0
+    state.digits.reset()
     collar.set(0,0,0)
     missing = 0
   }
@@ -70,6 +72,7 @@ export function mirroredArm(side) {
       handRotation.slerp(rotation,low).premultiply(invSpine)
       if (initial) orientation.copy(handRotation)
       else orientation.slerp(handRotation,alpha)
+      state.digits.measure(cue,alpha)
       const curls = cue.curls
       const closed = curls?.length === 5 ? clamp((finite(curls[2])+finite(curls[3])+finite(curls[4]))/3,0,1) : .44
       const openPair = Number.isFinite(curls?.[1]) ? 1-clamp(curls[1],0,1) : .65

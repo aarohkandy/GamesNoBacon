@@ -212,7 +212,7 @@ export function tailor(surfaces) {
         const angle = (j + .5) * Math.PI * 2 / sides
         n.copy(across).multiplyScalar(Math.cos(angle)).addScaledVector(high, Math.sin(angle))
         v.copy(centres[i]).addScaledVector(n, radius)
-        vertex(bone, v, n, j / sides, i / last, .84 + .23 * n.y)
+        vertex(bone, v, n, j / sides, i / last, .84 + .23 * n.y, .5 + .48 * Math.sin(angle))
         if (i === last) continue
         const a = start + i * sides + j, b = start + i * sides + (j + 1) % sides
         faces.push(a, b, a + sides, b, b + sides, a + sides)
@@ -229,7 +229,7 @@ export function tailor(surfaces) {
     dye(color)
     stamp = panel
     const planar = panel && panel !== trim.belt && panel !== trim.sling
-    const outside = planar && bone.name.startsWith('Sleeve.')
+    const outside = planar && (bone.name.startsWith('Sleeve.') || panel === trim.palm)
     if (tile === FABRIC && rows.length > 5) pattern = denim
     if (tile === WEB) {
       if (bone.name.startsWith('Shoe.')) pattern = boot

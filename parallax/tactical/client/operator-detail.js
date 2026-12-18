@@ -33,9 +33,9 @@ export function detailAtlas(data) {
     write(trim.palm,stitch(arch,j)-.43*edge(arch+4,3)+.35*edge(dots,2.9)+grain)
     // One flexible section per phalanx, with a polished crown and folds
     // gathered into the black material on either side of each joint.
-    const flex=grid(y+2.3*Math.cos(.12*x),34)
-    const pad=flex>4?.31-.48*edge(grid(x,30)-8,2.7):-.83
-    write(trim.knuckle,pad+.44*edge(flex-6,1.75)-.37*edge(v-43,5)+grain)
+    const flex=grid(y+.058*u,34)
+    const pad=flex>4?.15-.27*edge(u-39,2.7):-.57
+    write(trim.knuckle,pad+.29*edge(flex-6,1.75)-.31*edge(v-46,5)+grain)
     const corners=rivet(u-39,v-38)
     const ridges = -.7*edge(grid(x,16),3.6)+.38*edge(grid(x-3,16),1.8)
     write(trim.clasp,inset(rim)+corners+(v<26&&u<32?ridges:0)+grain)

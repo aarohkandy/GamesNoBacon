@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
 import { followPulse, strike, wristBounce } from './finger-pulse.js';
+import { localFingers } from './operator-fingers.js';
 import { neckMotion } from './operator-neck.js';
 import { stepRhythm, footTravel } from './operator-stride.js';
 import { createBalance, adjustStance } from './operator-balance.js';
@@ -140,6 +141,7 @@ export function createAthlete(team, createTagger, id = 0) {
   const balance = createBalance();
   const rhythm = stepRhythm();
   const neck = neckMotion();
+  const fingers = localFingers();
   let bounce;
 
   const rack = new Map();
@@ -451,12 +453,14 @@ export function createAthlete(team, createTagger, id = 0) {
       jointBetween(upper, lower, .305, .291, bend.x, bend.y, bend.z);
     }
     bendSeams(limbs);
+    fingers.pose(body, kit.geometry, limbs, state.motion?.webcam && state.motion.leftHanded, flashes.get(gun));
     if (wrist) bounce.light(body, flashes.get(gun));
     shadow.end(drop, moving);
   }
 
   update({ alive: true }, 0);
   function dispose() {
+    fingers.dispose();
     body.skeleton.dispose();
     bounce?.material.dispose();
     shadow.dispose();
