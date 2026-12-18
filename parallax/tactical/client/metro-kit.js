@@ -32,7 +32,13 @@ export function streetscape(low) {
       if (uv) data.t.push(uv[idx++], uv[idx++])
       else data.t.push((side && !flat ? z : x) * rate, (flat ? -z : y) * rate)
     }
-    data.i.push(start, start + 1, start + 2, start, start + 2, start + 3)
+    // Caps and tapered leaves specify a triangle by repeating corner C.
+    // Keep four vertices per panel for shaders that index panel attributes,
+    // while skipping the second triangle when it has no area.
+    data.i.push(start, start + 1, start + 2)
+    if (c[0] !== d[0] || c[1] !== d[1] || c[2] !== d[2]) {
+      data.i.push(start, start + 2, start + 3)
+    }
   }
   function frame(x = 0, z = 0, nx = 0, nz = 1) {
     const p = (u, y, v) => [x + u*nz + v*nx, y, z - u*nx + v*nz]
