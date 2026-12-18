@@ -4,6 +4,7 @@ import { createRangeSession } from './practice.js'
 import { eyeHeight } from '../shared/physics.js'
 import { GEAR } from '../shared/gear.js'
 import { createShelter } from './shelter.js'
+import { bayLighting, bayPreview } from './bay-light.js'
 import { createScenery } from './scenery.js'
 import { createRangeTargets } from './range-targets.js'
 import { createFilm } from './film.js'
@@ -25,7 +26,7 @@ const presets = {
   medium: { density: 1.15, shadow: 2048, budget: 1920 * 1080 },
   high: { density: 1.75, shadow: 4096, budget: 2560 * 1440 }
 }
-const city = mapId === 'ridge'
+const bay = mapId === 'bay', city = mapId !== 'cape'
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 export function createRenderer(canvas, quality, notify = _message => {}) {
@@ -57,6 +58,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const hemi=new THREE.HemisphereLight(city ? 0xd9e2e6 : 0xd6e0eb, city ? 0x887b70 : 0x837566, city ? 1.01 : .86)
   const rim=new THREE.DirectionalLight(city ? 0xbac7d1 : 0xadc6de,city?.14:.32)
   rim.position.set(36,17,38)
+  if (bay) bayLighting(scene,key,hemi,rim)
   scene.add(key, key.target, hemi, rim)
   const shelter=createShelter(mapId)
   const scenery=createScenery(scene,mapId,quality)
@@ -72,10 +74,10 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const recovery=city?null:dockTern(scene,quality,fleet)
   const relay=createRelay(scene,mapId,notify)
   const powerRig=createPowerRig(scene,mapId)
-  const relayGate=city?buildRelayShutter(scene,quality):null
+  const relayGate=mapId==='ridge'?buildRelayShutter(scene,quality):null
   const pods=createRangeTargets(scene)
   let deck=buildDeck(scene,quality,mapId)
-  const vapor=buildAtmospherics(scene,quality,mapId)
+  const vapor=bay?null:buildAtmospherics(scene,quality,mapId)
   const overlay = new THREE.Scene()
   const light=reactiveLight(scene,city,overlay)
   overlay.environment=scene.environment
@@ -117,7 +119,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       deck=nextDeck
     }
     shelter.shade(scene.getObjectByName('Arena structures'))
-    shelter.shade(scene.getObjectByName(city ? 'Rain District / asphalt' : 'Aphelion / launch deck'))
+    shelter.shade(scene.getObjectByName(bay ? 'San Francisco / waterfront' : city ? 'Rain District / asphalt' : 'Aphelion / launch deck'))
     preset = next
     currentQuality=newQuality
     key.shadow.mapSize.set(preset.shadow, preset.shadow)
@@ -130,6 +132,11 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   }
   settings(quality)
   window.addEventListener('resize', resize)
+  let ride, riding=false
+  function setRide(callback) { ride = callback }
+  function project(x, y, z) {
+    return new THREE.Vector3(x, y, z).project(camera)
+  }
   function aimCamera(view, dt, look, age, motion) {
     const direct = state.viewId !== view.id
     if (direct) {
@@ -155,6 +162,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       ? view.y : damp(state.footY,view.y,19,dt)
     camera.position.set(view.x, state.footY + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
     camera.rotation.set(view.pitch + state.kick, view.yaw, state.roll, 'YXZ')
+    riding = !!ride?.({ camera, time: state.time, scene })
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     rig.update({
@@ -209,9 +217,11 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     squad.visible = !!game
     if (!game) {
       if(state.viewId!==-1)effects.reset()
+      riding = false
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
-      if (city) {
+      if (bay) bayPreview(camera,state.time)
+      else if (city) {
         camera.position.set(2.5 + drift * 2, 3.1 + Math.sin(state.time * .17) * .24, 32.8 - drift * 1.5)
         camera.lookAt(-7, 5.5, 14)
       } else {
@@ -234,15 +244,21 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     relayGate?.(state.time,game?.power)
     const flypast=carrier?.(state.time,game,camera)
     recovery?.(state.time)
+    // Silence the exterior model only for the duration of this draw. Scene
+    // updates retain control of visibility even on a late asset arrival.
+    const hidden = riding ? (city ? [0,1,2].map(i => scene.getObjectByName('Rainline / carriage ' + i))
+      : [scene.getObjectByName('Kestrel / relief flight')]).filter(node => node?.visible) : []
+    for (const node of hidden) node.visible = false
     light.update(state.time,dt,camera)
     const effectsQuality=reduced?'low':currentQuality
-    vapor(state.time,camera,effectsQuality)
+    vapor?.(state.time,camera,effectsQuality)
     deck(state.time,camera,renderer,effectsQuality)
     film.begin(effectsQuality)
     renderer.clear()
     renderer.render(scene, camera)
     film.finish()
-    if (game && view.alive) {
+    for (const node of hidden) node.visible = true
+    if (game && view.alive && !riding) {
       shadeGloves(camera)
       renderer.clearDepth()
       renderer.render(overlay, hands)
@@ -296,7 +312,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     void renderer.compileAsync(overlay,hands)
     if(range)void renderer.compileAsync(pods.prepare(),camera,scene)
   }
-  return { draw, shot, settings, conserve, practice, prepareCamera, prepareMatch, flightReady, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, setRide, project, shot, settings, conserve, practice, prepareCamera, prepareMatch, flightReady, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 
