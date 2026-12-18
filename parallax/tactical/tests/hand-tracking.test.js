@@ -169,3 +169,40 @@ test('left trigger mirrors the rig, joint rotations, lighting and muzzle in came
   assert.ok(view.tip.x > .5)
   view.dispose()
 })
+
+test('measured finger spread opens both hands while the index remains the exact shot origin', () => {
+  const { view, motion, frames, world, screen } = sample()
+  motion.left.spread = motion.right.spread = [.7,0,0,0,0]
+  frames()
+  const gap = side => world(ends(side)[1]).distanceTo(world(ends(side)[4]))
+  const before = [gap('Left'), gap('Right')]
+  motion.left.spread = motion.right.spread = [.94,.36,.08,-.21,-.54]
+  frames()
+  assert.ok(gap('Left') - before[0] > .04)
+  assert.ok(gap('Right') - before[1] > .04)
+  assert.ok(view.tip.distanceTo(screen('Tag emitter')) < 1e-6)
+  motion.right.pinch = true
+  frames()
+  assert.ok(world('Right thumb').distanceTo(world('Tag emitter')) < .015)
+  view.dispose()
+})
+
+test('a lifting elbow guides the bracer without dragging the palm or moving the shot', () => {
+  const { view, motion, frames, world, object, screen } = sample()
+  frames()
+  const cuff = object('gripGlove').getObjectByName('Locking cuff/shell')
+  const hem = () => cuff.localToWorld(new THREE.Vector3(0,-.21,0))
+  const initial = hem(), wrist = world('gripGlove'), shot = screen('Tag emitter')
+  motion.right.elbow = { lateral: .98, lift: .96 }
+  frames(1)
+  assert.ok(initial.distanceTo(hem()) < .018)
+  frames()
+  assert.ok(hem().x > initial.x + .018)
+  assert.ok(hem().y > initial.y + .018)
+  assert.ok(wrist.distanceTo(world('gripGlove')) < 1e-5)
+  assert.ok(shot.distanceTo(screen('Tag emitter')) < 1e-5)
+  motion.right.elbow = { lateral: NaN, lift: Infinity }
+  frames()
+  assert.ok(initial.distanceTo(hem()) < 1e-4)
+  view.dispose()
+})

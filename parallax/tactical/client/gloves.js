@@ -119,10 +119,10 @@ function fingerDriver(glove, thumb, fingers, left) {
   const chains = [thumb, ...fingers].map((base, i) => {
     const mid = base.children[0], end = mid.children[0], tip = end.children[0]
     if (i > 1) tip.name = prefix + ['middle', 'ring', 'little'][i - 2]
-    return { base, mid, end, tip, curl: 0, weight: 0 }
+    return { base, mid, end, tip, curl: 0, weight: 0, fan: i ? (2.3 - i) * .119 : .94 }
   })
   const pads = chains.map(() => new THREE.Vector3())
-  return function articulate(curls, contact, step) {
+  return function articulate(curls, spread, contact, step) {
     const k = step === 0 ? 1 : 1 - Math.exp(-35 * step)
     for (let i = 0; i < chains.length; i++) {
       const chain = chains[i]
@@ -134,6 +134,11 @@ function fingerDriver(glove, thumb, fingers, left) {
         chain.curl = chain.weight < .01 ? target : lerp(chain.curl, target, k)
       }
       chain.weight = lerp(chain.weight, valid ? 1 : 0, k)
+      const angle = spread?.[i]
+      const fan = Number.isFinite(angle)
+        ? i === 0 ? clamp(.33 + .91 * angle, .45, 1.38) : clamp(angle, -.57, .46)
+        : i === 0 ? .94 : (2.3 - i) * .119
+      chain.fan = lerp(chain.fan, fan, k)
       const w = chain.weight * (i < 2 ? 1 - contact : 1)
       if (w < .0001) continue
       const c = chain.curl
@@ -141,7 +146,7 @@ function fingerDriver(glove, thumb, fingers, left) {
         // Thumb opposition travels diagonally across the palm.
         base.rotation.x = lerp(base.rotation.x, -.37 - .46 * c, w)
         base.rotation.y = lerp(base.rotation.y, -.09 + .27 * c, w)
-        base.rotation.z = lerp(base.rotation.z, .94 - .62 * c, w)
+        base.rotation.z = lerp(base.rotation.z, chain.fan - .62 * c, w)
         mid.rotation.x = lerp(mid.rotation.x, .13 - .08 * c, w)
         mid.rotation.z = lerp(mid.rotation.z, -.09 - .85 * c, w)
         end.rotation.x = lerp(end.rotation.x, -.05 - .2 * c, w)
@@ -151,7 +156,7 @@ function fingerDriver(glove, thumb, fingers, left) {
         // the four fingers together as their pads approach the palm.
         const amount = i === 4 ? .92 * c : c
         base.rotation.x = lerp(base.rotation.x, -.055 - 1.09 * amount, w)
-        base.rotation.z = lerp(base.rotation.z, (2.3 - i) * .119 * (1 - .8 * c), w)
+        base.rotation.z = lerp(base.rotation.z, chain.fan * (1 - .8 * c), w)
         mid.rotation.x = lerp(mid.rotation.x, -.035 - 1.41 * amount, w)
         end.rotation.x = lerp(end.rotation.x, -.026 - .93 * amount, w)
       }
@@ -212,7 +217,7 @@ export function createGauntlet(left) {
   const tip = new THREE.Vector3()
   let team, pinch = 0, reach = 0, turn = left ? .43 : .47
   let x = left ? .205 : .751, y = left ? .875 : .784
-  let pitch = -.4, yaw = .18
+  let pitch = -.4, yaw = .18, elbowX = 0, elbowY = 0
 
   // Coordinates arrive already mirrored. Apply the camera projection once,
   // then point the forearm back to an elbow just outside the view.
@@ -281,7 +286,7 @@ export function createGauntlet(left) {
       mid.rotation.x -= 1.46 * curl
       end.rotation.x -= .64 * curl
     }
-    const pads = articulate(tracked?.curls, contact, settled ? 0 : step)
+    const pads = articulate(tracked?.curls, tracked?.spread, contact, settled ? 0 : step)
     if (tracked) fitReach(frame.position, pads, camera.aspect, h)
     tip.copy(pads[1]).add(frame.position)
     if (s.grab > 0) {
@@ -291,7 +296,15 @@ export function createGauntlet(left) {
     }
     // The cuff and palm remain rigid. Only the fabric length changes as
     // the user's wrist rises or crosses the midline.
-    axis.set(sign * frame.position.x - .348 * camera.aspect / 1.78, frame.position.y + .397, .222 - depth)
+    // Keep the elbow below the viewport while letting the forearm swing
+    // with the measured joint. A slower follow here leaves the fingertip
+    // and the aim calculations completely independent of elbow jitter.
+    const elbow = tracked?.elbow
+    const follow = Number.isFinite(elbow?.lateral) && Number.isFinite(elbow?.lift)
+    elbowX = approach(elbowX, follow ? sign * clamp(elbow.lateral, -1, 1) : 0, 14)
+    elbowY = approach(elbowY, follow ? clamp(elbow.lift, -1, 1) : 0, 14)
+    const anchorX = .348 * camera.aspect / 1.78 + .112 * elbowX * Math.min(1, camera.aspect)
+    axis.set(sign * frame.position.x - anchorX, frame.position.y + .397 - elbowY * .116, .222 - depth)
     const length = axis.length()
     glove.cuff.quaternion.setFromUnitVectors(up, axis.normalize())
     cloth.scale.y = 1000 * Math.max(.74, (length - .185) / .232)

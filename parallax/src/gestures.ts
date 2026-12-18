@@ -140,7 +140,22 @@ function contested(poses: Point[][], a: Torso, b?: Torso) {
 function wrist(player: Player, index: number): ProjectedHand | null {
   const point = player.points[index]
   if (!visible(point, 0.36)) return null
-  return { ...mirrored(point), pinch: false }
+  const hand: ProjectedHand = { ...mirrored(point), pinch: false }
+  const elbow = player.points[index - 2], shoulder = player.points[index - 4]
+  const other = player.points[index === 15 ? 14 : 13]
+  if (visible(elbow, .62)) {
+    // Shoulder-relative elbow excursion is only used in the local sleeve
+    // animation. Ignore implausible limb lengths and overlapping elbows.
+    const dx = (p: Point) => (p.x - elbow.x) / player.w
+    const dy = (p: Point) => (elbow.y - p.y) * .46 / player.h
+    const separation = (p: Point) => Math.hypot(dx(p), dy(p))
+    const arm = separation(shoulder), forearm = separation(point)
+    if (arm > .12 && arm < 1.15 && forearm > .035 && forearm < 1.24 &&
+        (!visible(other) || separation(other) > .15)) {
+      hand.elbow = { lateral: clamp(dx(shoulder) / .6), lift: clamp((.57 - dy(shoulder)) / .66) }
+    }
+  }
+  return hand
 }
 
 // Assign by wrist proximity, not model handedness (which depends on mirroring).

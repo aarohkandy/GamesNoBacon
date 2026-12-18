@@ -24,6 +24,10 @@ export type ProjectedHand = {
   pitch?: number
   /** Thumb to pinky, 0 straight to 1 closed. */
   curls?: FingerCurls
+  /** Finger angles in the palm plane, positive towards the thumb. */
+  spread?: [number, number, number, number, number]
+  /** Offset of the elbow from its shoulder. Both axes are bounded to ±1. */
+  elbow?: { lateral: number; lift: number }
 }
 export type TrackingState = {
   status: 'calibrating' | 'locked' | 'lost' | 'ambiguous'

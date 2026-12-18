@@ -19,6 +19,7 @@ const reflected = hand => hand && {
   ...hand, x: 1 - hand.x,
   roll: hand.roll == null ? undefined : -hand.roll,
   yaw: hand.yaw == null ? undefined : -hand.yaw,
+  elbow: hand.elbow && { lateral: -hand.elbow.lateral, lift: hand.elbow.lift },
 }
 const toggle = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
 
