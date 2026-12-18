@@ -1,3 +1,4 @@
+import { terraces } from './bay-terraces.js'
 import { headlands } from './bay-headlands.js'
 import * as T from 'three'
 import { streetscape } from './metro-kit.js'
@@ -10,9 +11,9 @@ function pyramid(f,x,z,h) {
   for(let side=0;side<4;side++) {
     for(let k=0;k<34;k++){
       const y=k*h/34, w=(1-k/34)*10.85
-      const v=(u,t)=>points(side+u,y+t*h/34,w-t*10.85/34)
+      const v=(u,t,offset=0)=>points(side+u,y+t*h/34,w-t*10.85/34+offset)
       f.quad('stone',0xc2bdb4,v(0,0),v(1,0),v(1,1),v(0,1))
-      if(k<23)f.quad('glass',0x596977,v(0,.09),v(1,.09),v(1,.46),v(0,.46))
+      if(k<23)f.quad('glass',0x596977,v(0,.09,.045),v(1,.09,.045),v(1,.46,.045),v(0,.46,.045))
     }
   }
   for(const s of [-1,1])f.box(x,h*.29,z+s*4.67,3.09,h*.58,3,0xcac7bb,'stone')
@@ -39,36 +40,6 @@ function financial(f,rand,low) {
   }
 }
 
-function neighborhoods(f,rand,low) {
-  // Steep residential terraces rise above the southern ferry approach.
-  const colors=[0x95a4ad,0xbdb594,0xd6cec1,0xb8765c,0xa0b8bc,0xdec6a7,0xa99e84]
-  for(let j=0;j<10;j++) {
-    const z=65+j*10
-    for(let i=-13;i<19;i++) {
-      if(i%5===0&&j<3)continue
-      const x=i*7.3, h=6.5+j*2.29+(Math.sin(x*.043)+1)*j+rand()*5
-      const w=6.8+rand()*.43,d=8.9
-      f.box(x,h*.5,z,w,h,d,colors[(j+i+21)%7],'stone')
-      f.box(x,h+.11,z,w+.22,.22,d+.33,0xa29382,'stone')
-      for(let row=0;row<(low?1:2);row++){
-        for(let k=-1;k<=1;k++)f.box(x+k*1.94,h-1.75-row*2.71,z-d*.5-.11,1.26,1.65,.3,0x354457,'glass')
-      }
-    }
-  }
-  const x=-39,z=115
-  f.pipe(x,32,z,3.61,64,0xead5b6,'stone',18)
-  f.pipe(x,63,z,4.71,6.33,0xe9d6bf,'stone',18)
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6
-    f.pipe(x+Math.sin(a)*4.6,63,z+Math.cos(a)*4.6,.58,3.8,0x5f5b58,'stone')
-  }
-  f.pipe(x,66.3,z,4.81,.48,0xedd7bb,'stone',18)
-  f.pipe(x,68,z,.079,4,0x5b5f56,'stone')
-  f.box(0,-1,98,360,1.91,92,0x5a5648,'stone')
-  f.box(160,-1,3,216,1.91,119,0x665f4d,'stone')
-  f.box(-90,-1,59,76,1.91,48,0x71675a,'stone')
-}
-
 function shoreline(f,low) {
   f.box(0,-.72,0,104.1,1.43,104.1,0x615c4d,'stone')
   for(let i=-51;i<52;i+=2.8){
@@ -93,12 +64,12 @@ export function baySky(scene,quality) {
   goldenGate(kit.frame(-9,-205,-.177,.984),low)
   headlands(scene,low)
   financial(world,rand,low)
-  neighborhoods(world,rand,low)
+  const terrace=terraces(world,low)
   shoreline(world,low)
   const material=(roughness,metalness=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness,metalness})
   const group=kit.finish('San Francisco / Marin',{
     steel:material(.5,.29),light:new T.MeshBasicMaterial({ vertexColors:true }),
-    stone:material(.86),glass:material(.27,.43)
+    terrace,stone:material(.86),glass:material(.27,.43)
   })
   group.traverse(o=>{o.castShadow=false})
   scene.add(group)

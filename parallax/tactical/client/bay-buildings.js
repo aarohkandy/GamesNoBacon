@@ -1,3 +1,4 @@
+import { ferryTerminal } from './bay-ferry-terminal.js'
 import { boxes } from '../shared/bay.js'
 
 const frame=0x364744, ash=0x696051, tar=0x342e2b, chalk=0xe3d7bb, iron=0x434248, brass=0xc7964c
@@ -211,7 +212,7 @@ function warehouse(kit,b,i,uv,low) {
       side.box(0,.171,.057,width+.09,.36,.116,ash,'concrete')
       if(kind==='kiosk'&&nx===-1) {
         for(const a of [-1,1])shutter(side,a*width*.32,width*.25,2.89,tint,low)
-      }else if(main||width<5.4) {
+      }else if((main||width<5.4)&&!(kind==='kiosk'&&z<0&&nx===0)) {
         shutter(side,0,Math.min(width-.61,4.3),2.97,tint,low)
       } else {
         for(let k=0;k<count;k++){
@@ -235,7 +236,7 @@ function warehouse(kit,b,i,uv,low) {
         side.box(u,y-.8,.063,pitch-.15,.124,.17,chalk,'trim')
       }
     }
-    if(main||y||nx===-1&&x>0){
+    if((main||y||nx===-1&&x>0)&&!(kind==='kiosk'&&z<0)){
       const height=y?y+h*.46:3.55
       const n=kind==='clock'?13:b.x < -26&&b.z<0?(kind==='arch'?11:12):signs[tone]
       side.box(0,height,.078,Math.min(4.78,width-.12),.92,.194,tar)
@@ -247,6 +248,7 @@ function warehouse(kit,b,i,uv,low) {
       if(!low)for(let k=0;k<4;k++)side.face(x,y+h*(k+.5)/4,.171,.13,.039,brass,'trim')
     }
   })
+  if(kind==='kiosk'&&z<0)ferryTerminal(kit,b,uv)
   if(tower)clockTower(kit,b,uv)
   else if(kind==='wharf')roofPlant(f,b,i)
 }

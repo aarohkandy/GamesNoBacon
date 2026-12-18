@@ -1,3 +1,4 @@
+import { printShop } from './bay-lettering.js'
 import * as T from 'three'
 import { interior, setGlassShader } from './metro-rooms.js'
 import { scan, seeded } from './bay-surfaces.js'
@@ -154,6 +155,7 @@ export function bayMaterials(low) {
   const material=(roughness,metalness=0,params={})=>
     new T.MeshStandardMaterial({vertexColors:true,roughness,metalness,...params})
   const materials={
+    print:printShop(uv,low),
     shell:material(.86),
     steel:material(.58,.36),
     trim:material(.71,.12),
