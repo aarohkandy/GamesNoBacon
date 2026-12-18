@@ -110,6 +110,7 @@ export function courier(kit,b,loc,low) {
   const nose=kit.frame(x-u,z,-1,0)
   nose.box(0,.589,.013,d-.084,.264,.125,base)
   nose.face(0,.69,.081,d-.18,.03,rim)
+  nose.face(0,.554,.087,.429,.148,0xebe5de,'enamel',loc.plate)
   nose.face(0,1.057,.028,d-.223,.168,rubber)
   nose.face(0,1.071,.039,d-.347,.032,light,'led')
   nose.face(0,.811,.03,1.05,.183,base)
@@ -123,6 +124,7 @@ export function courier(kit,b,loc,low) {
   }
   const back=kit.frame(x+u,z,1,0)
   back.box(0,.616,.038,d-.151,.267,.139,base)
+  back.face(0,.598,.113,.429,.148,0xebe5de,'enamel',loc.plate)
   back.face(0,1.399,.02,d-.343,.892,rim)
   back.face(0,1.402,.026,d-.454,.795,base)
   back.face(0,1.433,.029,1.503,.453,0xffffff,'sign',loc.s6)

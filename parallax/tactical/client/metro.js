@@ -1,3 +1,4 @@
+import { lastTrain } from './seattle/last-train.js'
 import { kingStreet } from './seattle/lantern-walk.js'
 import { lanternGates } from '../shared/lantern-walk.js'
 import { gardenMaterials,planter } from './seattle/garden.js'
@@ -455,6 +456,7 @@ export function buildMetro(scene,quality='medium'){
     for(const sign of [-1,1])world.box(px+sign*.74,sy-.13,pz,.13,2.83,.13,steel)
   }
   addDistrictDetails(kit,loc,low)
+  lastTrain(kit,loc,low)
   const group=kit.finish('Rain District',materials)
   scene.add(group)
   const east=kingStreet(scene,materials,loc,clock,low)

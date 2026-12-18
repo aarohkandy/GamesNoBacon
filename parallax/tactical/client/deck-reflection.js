@@ -50,7 +50,7 @@ export function makeMirror(level = 0) {
   return { eye, project, align }
 }
 
-export function reflectionPass(scene, ground, uniforms, level = 0) {
+export function reflectionPass(scene, ground, uniforms, level = 0, coverage = null) {
   const mirror = makeMirror(level)
   const size = new THREE.Vector2()
   const clipFromDeck = new THREE.Matrix4(), frustum = new THREE.Frustum()
@@ -66,7 +66,7 @@ export function reflectionPass(scene, ground, uniforms, level = 0) {
     if (!ground.geometry.boundingBox) ground.geometry.computeBoundingBox()
     clipFromDeck.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(ground.matrixWorld)
     frustum.setFromProjectionMatrix(clipFromDeck)
-    const { min, max } = ground.geometry.boundingBox
+    const { min, max } = coverage ?? ground.geometry.boundingBox
     front[0].copy(min)
     front[1].set(max.x, min.y, min.z)
     front[2].copy(max)

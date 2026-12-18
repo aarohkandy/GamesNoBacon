@@ -27,7 +27,10 @@ export function buildDeck(scene, quality='medium', mapId='cape') {
   floor.rotation.x=-Math.PI/2
   floor.receiveShadow=true
   scene.add(floor)
-  const reflect=reflectionPass(scene,floor,uniforms)
+  const boards=city?scene.getObjectByName('Seattle / Pier 57 promenade / boards'):null
+  if(boards instanceof THREE.Mesh)Object.assign(boards.material.userData.pierUniforms,uniforms)
+  const visibleDeck=boards?new THREE.Box3(new THREE.Vector3(-87,-37,0),new THREE.Vector3(79,37,0)):null
+  const reflect=reflectionPass(scene,floor,uniforms,0,visibleDeck)
   const update=(time,camera,renderer,currentQuality=quality)=>{
     uniforms.deckTime.value=time
     reflect(time,camera,renderer,currentQuality)

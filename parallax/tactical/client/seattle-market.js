@@ -63,7 +63,7 @@ function clock(f,cx,cy) {
     const p=point(a,r),q=point(a,1.284)
     f.beam(p[0],p[1],q[0],q[1],.105,i%5===0?.073:.03,.036,i%5===0?hot:cream,'led')
   }
-  for(const [angle,length] of [[-1.85,.73],[.94,1.17]]) {
+  for(const [angle,length] of [[-.375,.73],[1.78,1.17]]) {
     const p=point(angle,-.16),q=point(angle,length)
     f.beam(p[0],p[1],q[0],q[1],.172,.097,.054,cream,'led')
   }

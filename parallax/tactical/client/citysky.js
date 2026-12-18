@@ -221,7 +221,8 @@ function buildMist(scene,uniforms) {
   })
   const bank=new T.Mesh(new T.CylinderGeometry(58,57,40,72,1,true),material)
   bank.name='Rain District / low stratus'
-  bank.scale.x=1.43
+  bank.scale.set(1.87,1,1.4)
+  bank.position.x=-4
   bank.position.y=17.8
   bank.renderOrder=9
   scene.add(bank)

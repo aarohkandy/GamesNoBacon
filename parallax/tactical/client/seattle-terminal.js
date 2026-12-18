@@ -44,6 +44,26 @@ export function station(kit,low) {
   f.box(-56,12.94,-4,11,.97,9,green)
   f.box(-56,13.55,-4,11.83,.48,9.4,tar)
   for(let i=0;i<4;i++)f.box(-56,.96+2.17*i,-4,13.29,.16,14.26,black)
+  const west=kit.frame(-62.503,-4,-1,0)
+  west.box(0,3.173,.15,14.39,.39,.572,green)
+  west.box(0,7.581,.17,14.42,.172,.594,green)
+  west.face(0,7.478,.383,13.95,.049,amber,'lit')
+  for(let i=-4;i<=4;i++){
+    const u=1.507*i
+    for(let j=0;j<3;j++)glazed(west,u,2.019+j*2.181,1.44,1.68,8+i+3*j)
+    west.box(u-.755,4.243,.116,.088,6.953,.182,black)
+    if(i%3===1)west.box(u,2.916,.423,1.31,.064,.142,amber,'lit')
+  }
+  for(const i of [-1,1]){
+    west.box(i*3.111,11.771,.308,.215,.18,.561,frame)
+    west.beam(i*3.16,10.659,i*4.367,11.739,.258,.196,.185,frame)
+    west.box(i*4.447,9.948,.09,.143,3.71,.216,rust)
+  }
+  for(let i=-3;i<=3;i++){
+    const u=1.88*i
+    west.box(u,.253,2.534,.218,1.36,.18,frame)
+    if(i<3)west.box(u+.94,.877,2.534,1.88,.077,.114,zinc)
+  }
   const east=kit.frame(-49.5,-4,1,0)
   for(let i=-4;i<=4;i++){
     const x=i*1.48

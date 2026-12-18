@@ -1,3 +1,4 @@
+import { wetBoards,pierThreshold } from './seattle/boards.js'
 import * as T from 'three'
 import { boardwalk, wharf, ridgeExplore, wharfEdge, lookout, northDeck } from '../shared/ridge-explore.js'
 import { boxes } from '../shared/arena.js'
@@ -27,7 +28,7 @@ function platform(kit,low) {
         const length=(next===l?2.7:4.5)+rand()*(low?8:3.22)
         const width=r-next-length<1.25?r-next:length
         const tone=timber[Math.floor(rand()*timber.length)]
-        f.box(next+width/2,-.048,v,width-.012,.096,depth-.008,tone,'planks')
+        f.box(next+width/2,-.048,v,width-.012,.096,depth-.008,tone,'boards')
         if(!low)for(const side of [-1,1]) {
           const u=next+.056
           const c=v+side*.077
@@ -144,14 +145,17 @@ function lamps(kit,low) {
 export function promenade(scene,materials,loc,low) {
   const kit=streetscape(low)
   platform(kit,low)
+  pierThreshold(kit,boardwalk.gates,low)
   wharfEdge.forEach((b,i)=>rail(kit,b,low,i))
   stairs(kit,low)
   lamps(kit,low)
   const labels=wharfSigns(loc,low)
   pierShops(kit,loc,low)
   const spin=carousel(kit,scene,materials,low)
-  const deck=kit.finish('Seattle / Pier 57 promenade',{...materials,labels})
-  deck.userData.skipDeckReflection=true
+  const deck=kit.finish('Seattle / Pier 57 promenade',{...materials,labels,boards:wetBoards(materials.planks)})
+  for(const m of deck.children){
+    if(m.name.endsWith('/ boards')||m.name.endsWith('/ haze'))m.userData.skipDeckReflection=true
+  }
   scene.add(deck)
   // Two retracting spans in the seawall are the only mode-dependent parts.
   const barrier=streetscape(low)

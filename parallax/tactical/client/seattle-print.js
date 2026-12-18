@@ -92,6 +92,16 @@ function printAtlas(low,loc) {
     rect(41,362,430,6,paper)
     label('6 AM    TO    10 AM',256,424,439,43)
   })
+  tile('lost',0,1056,512,108,'#143747',()=>{
+    label('LOST  PROPERTY',256,39,473,56,paper)
+    label('W E S T L A K E     /     W I N D O W   2',256,84,448,17,old)
+  })
+  tile('plate',0,1164,512,148,'#e6dfce',()=>{
+    label('WASHINGTON',256,22,378,26,red)
+    label('BAY 017',256,88,406,89,blue)
+    label('EVERGREEN STATE',256,135,299,14,blue)
+    for(const x of [25,486])rect(x-9,67,18,16,ink)
+  })
   tile('busk',512,544,512,768,'#dda355',()=>{
     rect(15,15,482,738,'#661c22')
     label('LAST',256,130,424,177,old,serif)
