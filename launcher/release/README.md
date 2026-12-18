@@ -4,6 +4,8 @@ Open **Play Arcade.app** on a Mac with Apple Silicon and macOS 13.5 or newer. To
 
 The library and games open in a single native Mac window. The Swift controller uses AppKit and the system WebKit renderer. Each game runs its own local engine. The library and games start silent, including after an earlier visit with sound enabled. Use the speaker or in-game volume controls for sound during the current visit.
 
+For a first camera session, choose **Parallax → Camera setup**. Pick your aiming hand and select **Enable camera**. The [untimed Aphelion lesson](../../parallax/README.md#start-with-the-camera) takes you from your first shot to walking and steering.
+
 The **Play Arcade** menu and menu-bar icon let you show the window, return to the library, open the library separately in your default browser, see logs or quit.
 
 | Shortcut | Action |

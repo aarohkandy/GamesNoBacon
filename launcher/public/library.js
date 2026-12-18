@@ -1,7 +1,7 @@
 const games = [
   {
     id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · 1-4 explorers', lan: true,
-    description: 'Explore Seattle, San Francisco, the UW Quad and Aphelion, or play a 5v5 match. Play with your camera or a mouse.',
+    description: 'Start with camera practice aboard Aphelion. Play a 5v5 match or explore the ship, San Francisco, UW Quad and Seattle.',
     guide: {
       '5v5': [
         ['Gear and aim', 'Press [B] to buy. Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
@@ -9,9 +9,9 @@ const games = [
         ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. Open the Seattle shortcut or charge up at the waterfront or the UW pavilion.'],
       ],
       Camera: [
-        ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],
-        ['Walk and tag', 'Step in place or lift your left hand. Aim with your right. Sweep wider to turn. Open your palm, pinch to fire and open to stop. [J] switches hands. [P] toggles steady solo aim.'],
-        ['Enter the match', 'Lower your left hand in view, then hold it on your right shoulder. Repeat to buy a kit or use a console. Press [T] to steer by leaning or [L] to recalibrate.'],
+        ['Try untimed practice', 'Select Camera setup. Pick an aiming hand and enable video. Face the screen and rest your hands for one second.'],
+        ['Walk and tag', 'Step in place or lift your free hand. Aim with small wrist movements. Reach farther to turn. Open your palm, pinch to fire and open to stop. [J] switches hands. [P] toggles steady solo aim.'],
+        ['Enter the match', 'Lower your free hand in view, then hold it on the opposite shoulder. Repeat to buy a kit or use a console. Press [T] to steer by leaning or [L] to recalibrate.'],
       ],
       LAN: [
         ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],
@@ -85,6 +85,7 @@ let disconnected = false
 const state = new Map()
 const launcher = $('#launch')
 const host = $('#network')
+const cameraSetup = $('#camera-setup')
 const roam = $('#roam')
 const modal = $('#session')
 const guide = $('#guide-panel')
@@ -240,6 +241,8 @@ function updateView() {
   host.hidden = !selected.lan
   roam.hidden = selected.id !== 'parallax'
   roam.disabled = launcher.disabled
+  cameraSetup.hidden = roam.hidden || isLan
+  cameraSetup.disabled = launcher.disabled
   host.disabled = launcher.disabled
   $('#network span').textContent = isLan ? 'LAN details' : 'Host on LAN'
   $('#halt').hidden = !game?.managed || (!running && !starting)
@@ -269,6 +272,7 @@ function openGame(game, destination) {
   }
   if (destination === 'roam' && game.id === 'parallax') target.pathname = '/roam.html'
   else if (game.mode === 'lan') target.searchParams.set('mode', 'lan')
+  else if (destination === 'camera' && game.id === 'parallax') target.search = '?arena=cape&mode=solo&setup=1'
   window.location.assign(target.href)
 }
 function checkProgress() {
@@ -326,6 +330,7 @@ function play(destination) {
   action(selected.id, 'start', game?.state === 'running' ? game.mode : 'solo', destination)
 }
 launcher.onclick = () => play('game')
+cameraSetup.onclick = () => play('camera')
 roam.onclick = () => play('roam')
 function session(title, info, confirm, onConfirm, cancel = 'Cancel') {
   $('#session-game').textContent = selected.title

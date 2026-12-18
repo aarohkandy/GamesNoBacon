@@ -105,3 +105,26 @@ test('arrow selection followed by Enter launches the chosen game after closing t
   }
   expect(launches).toEqual(['/api/crosswind/start', '/api/afterlight/start', '/api/parallax/start']);
 });
+
+test('camera setup opens solo Aphelion without asking for access in the library', async ({ page, baseURL }) => {
+  if (process.env.QA_STUB === '1') await serveLibrary(page, baseURL);
+  const target = 'http://localhost:4973/';
+  await page.route('**/api/parallax/start', route => route.fulfill({
+    json: { id: 'parallax', port: 4973, state: 'running', url: target, mode: 'solo', available: true }
+  }));
+  await page.route(target + '**', route => route.fulfill({ contentType: 'text/html', body: 'Parallax' }));
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => { throw new Error('Camera requested in the library'); };
+  });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/');
+  const setup = page.locator('#camera-setup');
+  await expect(setup).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(setup).toBeHidden();
+  await page.keyboard.press('ArrowLeft');
+  await setup.click();
+  await expect(page).toHaveURL(target + '?arena=cape&mode=solo&setup=1');
+  expect(errors).toEqual([]);
+});
