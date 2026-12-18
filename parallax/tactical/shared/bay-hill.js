@@ -90,6 +90,9 @@ for(const side of [-1,1]){
     const y=grade(b)+8.67+(tint%4)*.71
     const d=(k===0?9.48:9.41)-.339*(tint%4)
     part('house',Math.min(x,x+side*d),t,Math.max(x,x+side*d),b,0,y,tint)
+    const center=(t+b)*.5,door=center+.219*(b-t-.05)
+    const outer=x-side*.894
+    part('stoop',Math.min(outer,x),door-.86,Math.max(outer,x),door+.86,grade(center)-.38,1.388,tint)
   }
 }
 for(const s of [-1,1]){
@@ -97,6 +100,23 @@ for(const s of [-1,1]){
     part('yard',s*x-.84,54.16,s*x+.84,55.84,0,2.82)
   }
 }
+
+// Each side street carries a phone line and a row of trees between
+// the passing lane and the doors. Cars alternate on the two curbs.
+for(const s of [-1,1]){
+  for(let j=0;j<4;j++){
+    const x=s*31.237,z=70.5+25.76*j
+    part('post',x-.112,z-.112,x+.112,z+.112,grade(z)-.17,7.37,j)
+    const u=s*40.855,v=z+4.917
+    part('yard',u-.528,v-.644,u+.528,v+.644,grade(v)-.062,3.65)
+  }
+  for(let i=0;i<2;i++){
+    const x=s*36+(i===0?-1:1)*s*3.193,z=88+i*44.2+s*3.11
+    part('sedan',x-.943,z-2.312,x+.943,z+2.312,grade(z)-.491,1.987,i+(s>0?2:0))
+  }
+}
+part('visitor',-1.712,64.003,1.712,64.473,0,3.674)
+part('visitor',-18.634,164.863,-15.214,165.326,summit,3.519,1)
 
 // A shaded outdoor gallery wraps a fluted tower. Its roof is deliberately
 // not a walkable third level above the hill.

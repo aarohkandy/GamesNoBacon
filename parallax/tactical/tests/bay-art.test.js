@@ -103,6 +103,26 @@ test('Boarding gates follow the mode and all player and recorder starts have phy
   assert.ok(access.visible)
 })
 
+test('A visitor can read the four hill notes and the mural from the ground',t=>{
+  const {scene,update}=fixture(t,'medium')
+  activateExplore('bay')
+  update(5)
+  const city=scene.getObjectByName('San Francisco / wharf')
+  const ray=new T.Raycaster()
+  const poses=[
+    [0,1.55,61.93,0,1],[-16.98,20.75,162.6,0,1],
+    [-25.46,20.75,174,-1,0],[-40.37,20.75,174,1,0],
+    [-33,20.75,184.65,0,-1]
+  ]
+  ray.far=6
+  for(const [x,y,z,dx,dz] of poses){
+    ray.set(new T.Vector3(x,y,z),new T.Vector3(dx,0,dz))
+    const hit=ray.intersectObject(city)[0]
+    const surface=dz===-1?'painted':'history'
+    assert.ok(hit?.object.name.endsWith('/ '+surface),[x,y,z,hit?.object.name].join(','))
+  }
+})
+
 test('The tender stays aligned to its wake and piano keys only respond from inside the saloon',t=>{
   const {scene,update,camera}=fixture(t,'medium')
   const tug=scene.getObjectByName('Bay Lines / tender')

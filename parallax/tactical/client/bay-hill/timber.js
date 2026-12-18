@@ -1,3 +1,4 @@
+import { nightRun } from './mural.js'
 import * as T from 'three'
 import { seeded } from '../bay-surfaces.js'
 
@@ -192,6 +193,7 @@ export function timber(uv,low){
     word(i?'TELEGRAPH HILL':'THE GOLDEN GATE',256,402,42,chalk,451)
     wear()
   })
+  nightRun(c,tile,rect,line,disc,word,wear,r)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=low?2:5
   return new T.MeshStandardMaterial({map,alphaTest:.41,roughness:.76,vertexColors:true})

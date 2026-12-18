@@ -104,10 +104,11 @@ export function terraces(f,low) {
       const w=6.48+r()*4.6
       const z=57+j*10.6+Math.cos(x*.073+j*.18)*2+r()*.87
       if(z<south+3&&x+w>-54&&x<54){x+=w+.09;continue}
-      const base=Math.max(grade(z),climb(x,z)),height=8+r()*2.83
+      const close=Math.abs(x)<69&&z>62&&z<207
+      const base=Math.max(grade(z),close?Math.min(climb(x,z),grade(z)+.813):climb(x,z)),height=8+r()*2.83
       const h=base+height, d=7+r()*1.82
-      const park=(Math.cos(.081*x+j*.34)+Math.sin(.33*x+j*.35)>.94&&j>1)||
-        Math.hypot(x+39,z-115)<14 || (j>2&&r()<.09)
+      const park=!close&&((Math.cos(.081*x+j*.34)+Math.sin(.33*x+j*.35)>.94&&j>1)||
+        Math.hypot(x+39,z-115)<14 || (j>2&&r()<.09))
       const sideColor=[0x837465,0x5e554a,0x6a5956,0x4a4d48][(r()*4)|0]
       const l=x, end=x+w, mid=x+w/2
       const p=f.p
@@ -118,6 +119,11 @@ export function terraces(f,low) {
       f.quad('stone',park?0x424735:0x736860,p(l,top,z+d),p(end,top,z+d),p(end,top,z),p(l,top,z))
       const topY=park?top:base
       if(topY>.01)f.quad('stone',park?0x414435:0x534a40,p(end,0,z),p(l,0,z),p(l,topY,z),p(end,topY,z))
+      if(close){
+        const strip=tiles[(r()*13)|0]
+        if(x>50)f.quad('terrace',0xcdc0b0,p(l-.01,base,z),p(l-.01,base,z+d),p(l-.01,h,z+d),p(l-.01,h,z),strip)
+        if(end<-50)f.quad('terrace',0xd6cabf,p(end+.01,base,z+d),p(end+.01,base,z),p(end+.01,h,z),p(end+.01,h,z+d),strip)
+      }
       if(park){
         for(let n=0;n<(low?2:5);n++)cypress(f,tiles,x+w*r(),top-.1,z+d*r(),3+r()*3.2,6.3+r()*9.3,r)
       }else{
@@ -126,7 +132,7 @@ export function terraces(f,low) {
         f.quad('stone',tint,p(end,h,z-.16),p(l,h,z-.16),p(l,h+.3,z-.16),p(end,h+.3,z-.16))
         if(r()<.49)f.box(mid-1.3,h+.48,z+d*.64,w*.38,.95,d*.36,sideColor,'stone')
         if(!low&&r()<.33)f.box(end-.72,h+.91,z+1,.87,1.8,.82,0x6f4e3e,'stone')
-        if(r()<.22)cypress(f,tiles,x+.3,base,z+.7,2.24+r()*2,6.9+r()*4,r)
+        if(!close&&r()<.22)cypress(f,tiles,x+.3,base,z+.7,2.24+r()*2,6.9+r()*4,r)
       }
       x+=w+.09
     }

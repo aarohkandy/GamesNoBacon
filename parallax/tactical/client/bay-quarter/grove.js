@@ -95,7 +95,7 @@ export function grove(kit,materials,low){
     const park=b.role==='yard'
     if(!park&&b.role!=='tree')continue
     const fir=park?b.z>160&&b.x<0:b.x>101&&b.z<10
-    const height=fir?14.54+r()*5.74:6.89+r()*2.466
+    const height=fir?(park?10.12:14.54)+r()*5.74:6.89+r()*2.466
     const lean=r()*.46-.23,spread=fir?2.55:2.239
     const at=t=>new T.Vector3(b.x+lean*t,b.y+.71+height*t,b.z+Math.sin(3*t)*.127)
     const count=park?(fir?22:14):fir?(low?21:36):(low?12:20)
@@ -118,9 +118,9 @@ export function grove(kit,materials,low){
         section(f,root,joint,.081-t*.049,.046,5)
         section(f,joint,tip,.046,.02,4)
       }
-      const w=fir?1.342-t*.69:1.425-t*.293
+      const w=fir?2.143-t*1.116:1.425-t*.293
       const cluster=tip.clone().lerp(root,fir?.267:.166)
-      tuft(f,cluster,(fir?2:0)+j%2,w,w*(fir?.61:.91),angle,low,r)
+      tuft(f,cluster,(fir?2:0)+j%2,w,w*(fir?.699:.91),angle,low,r)
     }
     tuft(f,at(.96),fir?2:1,fir?.861:1.55,1.16,lean,low,r)
   }

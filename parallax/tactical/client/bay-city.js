@@ -1,3 +1,4 @@
+import { bayWind } from './bay-wind.js'
 import { russianHill } from './bay-hill/index.js'
 import { california } from './bay-quarter/index.js'
 import { ferryMotions } from './bay-motions.js'
@@ -22,16 +23,18 @@ export function bayCity(scene,quality){
   evidence(kit,uv,low)
   california(kit,materials,uv,low)
   russianHill(kit,materials,uv,low)
+  const wind=bayWind(materials,low)
   const group=kit.finish('San Francisco / wharf',materials)
   for(const mesh of group.children){
-    if(['leaf','grove','bloom'].some(key=>mesh.name.endsWith('/ '+key)))mesh.userData.skipDeckReflection=true
-    if(['brick','wood','leaf','bark','district','grove','bloom','painted'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
+    if(['leaf','grove','bloom','frond'].some(key=>mesh.name.endsWith('/ '+key)))mesh.userData.skipDeckReflection=true
+    if(['brick','wood','leaf','bark','district','grove','bloom','frond','painted','coach'].some(key=>mesh.name.endsWith('/ '+key)))mesh.castShadow=true
   }
   scene.add(group)
   const gates=boardingGates(scene,materials,low)
   const voyage=ferryMotions(scene,low)
   return (time,camera)=>{
     gates()
+    wind(time)
     voyage(time,camera)
   }
 }

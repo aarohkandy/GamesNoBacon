@@ -80,16 +80,21 @@ export function flowerPatch(low){
 }
 
 export function bush(f,x,y,z,r,h,index,rand,low){
+  if(z>155&&z<161){
+    const t=(161-z)/6
+    h*=.384+.616*t
+    r*=.425+.575*t
+  }
   const u=index%4*.25+.002,v=.752-Math.floor(index/4)*.25
   const uv=[u,v,u+.246,v,u+.246,v+.246,u,v+.246]
   const rotation=rand()*Math.PI,tint=[0xffffff,0xe4e4c6,0xd7dccb,0xf7edda][(rand()*4)|0]
   for(let i=0;i<(low?2:3);i++){
     const a=rotation+i*1.571+(i===2?.723:0)
-    const bend=i===2?1.46:.127+rand()*.34
+    const bend=i===2?.594+rand()*.496:.092+rand()*.21
     const c=Math.cos(a),s=Math.sin(a)
     const at=(k,t)=>{
-      const slope=Math.sin(bend)*t*r
-      const height=y+(i===2?.59:.43)*h+t*h*.57*Math.cos(bend)
+      const slope=Math.sin(bend)*t*r*.71
+      const height=y+(i===2?.483:.43)*h+t*h*.61*Math.cos(bend)
       return f.p(x+k*r*c-s*slope,height,z+k*r*s+c*slope)
     }
     f.quad('bloom',tint,at(-1,-1),at(1,-1),at(1,1),at(-1,1),uv)
@@ -119,6 +124,7 @@ export function parterres(kit,materials,low){
       const l=Math.min(...edges.map(b=>b[0])),r=Math.max(...edges.map(b=>b[1]))
       for(let x=s<0?l-1.49:r+1.49;Math.abs(x)<stairEdge-.55;x+=s*(low?2.51:1.86)){
         const v=z+rand()*.62-.31
+        if(v<64.74&&Math.abs(x)<2.06)continue
         const index=rand()<.72?12+Math.floor(rand()*4):Math.floor(rand()*12)
         bush(f,x,grade(v),v,1.126+rand()*.516,.77+rand()*.737,index,rand,low)
         if(x>17||x<-17)break

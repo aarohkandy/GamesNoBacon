@@ -1,4 +1,4 @@
-// Date palm leaflets are tapered folded blades borne on a single rib.
+// Date palm leaflets taper to a point and bend around a single rib.
 // Three age bands droop away from the crownshaft at different angles.
 const sides=[-1,1]
 const colors=[0x88703c,0x617238,0x566d36,0x5b7132,0x70813d,0x829453]
@@ -36,18 +36,21 @@ export function palm(kit,b,rand,low) {
       top+dy*u+2.77*u*(1-u)-Math.abs(v)*.44+y,
       z+sn*u*length+cs*v
     ]
-    const n=low?8:15
+    const n=low?11:18
     for(let k=0;k<n;k++){
       const t=k/n,e=(k+1)/n
       const w=.014*(1.4-t)
-      f.quad('leaf',tint,vert(t,-w,.01),vert(t,w,.01),vert(e,w,.01),vert(e,-w,.01))
+      const flex=[t,0,t,0,e,0,e,0]
+      f.quad('frond',tint,vert(t,-w,.01),vert(t,w,.01),vert(e,w,.01),vert(e,-w,.01),flex)
       const width=.59*Math.pow(Math.max(.001,Math.sin(t*3.1)),.69)+.03
       for(const s of sides){
         const m=s*width*(1+.25*Math.sin(angle*4.11+k))
         const t1=t+.083+.033*Math.cos(k*1.277)
         const fall=-.18-.15*Math.sin(k*1.319)*s
-        f.quad('leaf',tint,vert(t,0,0),vert(t1,m*.82,fall),
-          vert(t1+.03,m,fall-.040),vert(e-.004,0,0))
+        const end=vert(e+.019,0,0)
+        const weight=[t,0,t1,1,e,0,e,0]
+        const hue=(k+Math.floor(angle))%5===0?colors[Math.max(1,shade-1)]:tint
+        f.quad('frond',hue,vert(t-.007,0,0),vert(t1+.031,m,fall-.038),end,end,weight)
       }
     }
   }

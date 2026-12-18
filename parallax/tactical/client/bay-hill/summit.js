@@ -29,9 +29,14 @@ function coit(kit,b,uv,low){
   f.box(0,base+.231,0,b.w+.13,.462,b.d+.13,stone,'concrete')
   for(const [nx,nz] of facings){
     const wall=kit.frame(x+nx*5.287,z+nz*5.287,nx,nz)
-    windowArch(wall,base,2.346,2.58,ink,low)
+    if(nz===1){
+      wall.box(0,base+2.351,.041,8.319,4.005,.11,brass,'trim')
+      wall.face(0,base+2.351,.106,8.149,3.891,white,'painted',uv.nightRun)
+      continue
+    }
+    if(nx===0)windowArch(wall,base,2.346,2.58,ink,low)
     for(const s of sides){
-      wall.face(.571*s,base+1.277,.018,1.114,2.446,white,'painted',uv.door0)
+      if(nx===0)wall.face(.571*s,base+1.277,.018,1.114,2.446,white,'painted',uv.door0)
       wall.box(3.141*s,base+1.939,.082,2.815,2.54,.09,brass,'trim')
       wall.face(3.141*s,base+1.939,.129,2.712,2.427,white,'painted',s>0?uv.journey0:uv.journey1)
       wall.box(2.893*s,base+4.299,1.978,1.63,.134,.251,0xf4c183,'light')
@@ -98,7 +103,7 @@ function fare(kit,b,uv,low){
   for(const s of sides){
     front.box(s*1.649,y+2.849,.334,.194,.328,.193,ink)
     front.box(s*1.649,y+2.707,.333,.131,.164,.136,0xffd181,'light')
-    front.face(s*2.647,y+1.737,.059,1.394,1.394,white,'print',s<0?uv.timetable:uv.menu)
+    front.face(s*2.647,y+1.737,.059,1.394,1.394,white,'painted',s<0?uv.nightTimes:uv.fareBoard)
     front.face(s*2.647,y+1.01,.067,1.409,.049,brass,'trim')
   }
   front.face(0,y+1.738,.016,3.08,1.52,brass,'trim')
@@ -111,7 +116,7 @@ function fare(kit,b,uv,low){
     front.box(i*.141,y+(bottom+2.476)*.5,.067,.029,2.476-bottom,.036,brass,'trim')
   }
   // Objects left after the kiosk closed. Face the old fare counter from
-  // downhill to see the same dates as the Wharf recording.
+  // downhill to see the coins beneath the ticket window.
   if(low)return
   for(const [u,v,n] of [[-.541,.367,5],[-.464,.254,2],[-.378,.329,1],[.328,.376,1],[.473,.229,7]]){
     front.pipe(u,y+1.074+n*.004,v,.045,n*.008,brass,'steel',8)
@@ -139,6 +144,9 @@ function terminus(kit,b,uv){
       side.face(u,y+1.694,.022,span,3.286,iron,'trim')
       side.face(u,y+1.694,.056,span-.156,3.142,0xe3d3b7,door?'painted':'glass',door?uv.door2:uv['room'+k])
       side.box(u,y+2.684,.097,span,.123,.181,brass,'trim')
+    }
+    if(c===1){
+      side.face(0,y+h*.5,.211,width-.271,Math.min(h-.614,(width-.271)*.5),white,'painted',uv.nightRun)
     }
     if(c===-1||a===-1){
       side.box(0,y+3.156,.552,width-.49,.256,1.126,oxblood,'wood')
@@ -175,11 +183,11 @@ export function park(kit,uv,low){
       case 'depot':terminus(kit,b,uv);break
       case 'settee':seat(f,b);break
       case 'yard':
-        f.box(x,y+.346,z,w,.692,d,0xb3a084,'concrete')
+        f.box(x,y+.212,z,w,.96,d,0xb3a084,'concrete')
         f.box(x,y+.667,z,w+.126,.104,d+.126,ivory,'concrete')
         f.box(x,y+.71,z,w-.164,.064,d-.171,0x563f30,'bark')
         for(let j=0;j<4;j++){
-          bush(f,x+(j%2?-.441:.441),y+.73,z+(j<2?.421:-.421),.55,.451,Math.floor(r()*12),r,low)
+          bush(f,x+(j%2?-.228:.228)*w,y+.73,z+(j<2?.223:-.223)*d,.55,.451,Math.floor(r()*12),r,low)
         }
         break
     }

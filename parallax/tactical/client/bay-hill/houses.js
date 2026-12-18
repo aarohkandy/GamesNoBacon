@@ -70,16 +70,21 @@ function portico(f,b,uv,sign,low){
   const doorX=-axis
   f.face(doorX,bottom+1.279,.09,1.654,2.733,molding,'trim')
   f.face(doorX,bottom+1.237,.111,1.359,2.509,0xfff5ea,'painted',uv['door'+i%4])
-  f.box(doorX,bottom-.116,.147,1.734,.227,.383,dark,'concrete')
+  for(let k=0;k<3;k++){
+    const top=bottom-.216*k-.022
+    const foot=ground-.231
+    f.box(doorX,(top+foot)*.5,.146+k*.296,1.734,top-foot,.298,0xb4a38b,'concrete')
+    f.face(doorX,top-.046,.301+k*.296,1.731,.077,dark,'trim')
+  }
   // One front on a grade, one porch on the landing. A continuous plinth
   // below the door absorbs the difference in height along the street.
-  f.face(doorX,bottom-.381,.14,1.74,.386,0xbb9678,'concrete')
+
   f.box(doorX,bottom+2.612,.295,1.984,.182,.593,dark,'wood')
   f.face(doorX+sign*1.054,bottom+1.732,.163,.429,.291,0xffffee,'painted',uv['number'+i%16])
   f.box(doorX+sign*1.024,bottom+1.354,.145,.266,.389,.164,dark,'trim')
   f.face(doorX+sign*1.024,bottom+1.362,.231,.148,.229,0xffdf9a,'light')
-  f.face(axis,bottom+.519,.051,width*.345,3.014,shadow,'trim')
-  f.face(axis,bottom+.567,.068,width*.329,2.869,0xe9dfc1,'painted',uv.cellar)
+  f.face(axis,bottom+.089,.051,width*.345,3.891,shadow,'trim')
+  f.face(axis,bottom+.127,.068,width*.329,3.742,0xe9dfc1,'painted',uv.cellar)
   const top=(h+ledge)*.5
   if(!low||i%2===0)bow(f,axis,top,width*.42,h-ledge-.172,uv,i,color,molding)
   else for(const side of sides)sash(f,axis,top+side*(h-ledge)*.256,.087,1.72,2.11,uv,i,molding)
@@ -122,6 +127,25 @@ function gable(kit,b,uv,nx,low){
   }
 }
 
+function cornice(kit,b,nx,low){
+  const {x,z,w,d,h,tone:i}=b
+  const f=kit.frame(x+nx*w*.5,z,nx,0),molding=trim[i%4]
+  const dark=shades[i%5]
+  f.box(0,h+.093,-w*.5,d+.197,.244,w+.141,dark,'shell')
+  f.box(0,h+.398,.078,d+.24,.493,.337,paints[i],'shell')
+  f.box(0,h+.697,.084,d+.427,.102,.582,molding,'trim')
+  f.box(0,h+.815,.087,d+.507,.107,.683,dark,'steel')
+  const count=low?5:9
+  for(let j=0;j<count;j++){
+    const u=(j/(count-1)-.5)*(d-.21)
+    f.face(u,h+.431,.254,d/(count*1.51),.272,dark,'trim')
+    f.face(u,h+.431,.267,d/(count*1.97),.213,molding,'trim')
+    f.box(u,h-.143,.19,.186,.565,.286,molding,'trim')
+  }
+  for(const s of sides)f.box((d*.5+.018)*s,h+.227,-w*.5,.161,.331,w,paints[i],'shell')
+  f.box(.177*d,h+.571,-w*.55,d*.267,.77,w*.34,roof[i%4],'steel')
+}
+
 export function houses(kit,materials,uv,low){
   materials.painted=timber(uv,low)
   for(const b of hill){
@@ -151,6 +175,7 @@ export function houses(kit,materials,uv,low){
       back.box(0,h-.216,.087,d,.23,.254,trim[i%4],'trim')
       back.face(nx*1.63,grade(z)+.936,.026,2.637,2.984,0xbaa28b,'painted',uv.cellar)
     }
-    gable(kit,b,uv,nx,low)
+    if(i%4===0||i===11)cornice(kit,b,nx,low)
+    else gable(kit,b,uv,nx,low)
   }
 }
