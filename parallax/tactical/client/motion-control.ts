@@ -45,7 +45,7 @@ export class MotionControl {
   private fireArmed = false
   private lowSince = -1
   private crouched = false
-  private shoulders = 0
+  private backArmed = false
   private focus = false
   private readonly sight = new ShoulderAim()
   private nextSlot = 2
@@ -70,7 +70,6 @@ export class MotionControl {
     this.needsNeutral = false
     this.lastSeenCount = 0
     this.lastPing = -Infinity
-    this.shoulders = 0
     this.nextSlot = 2
     this.revoke()
   }
@@ -100,6 +99,7 @@ export class MotionControl {
     this.pinchedAtRest = false
     this.gearPinch = this.gearArmed = this.fireArmed = this.focus = this.crouched = false
     this.sight.reset()
+    this.backArmed = false
     this.lowSince = -1
     this.stroke = null
     this.pending = empty()
@@ -111,14 +111,13 @@ export class MotionControl {
     this.lastSeenCount = frame.poses.length
     const state = this.tracker.update(frame)
     const subject = this.tracker.subject
-    this.torsoCommand = this.body.update(subject, now)
+    this.torsoCommand = this.body.update(subject, now, frame.capturedAt)
     if(state.status!=='locked'||!subject){
       this.revoke()
       return
     }
     const y = (subject[11].y+subject[12].y)/2
     const height = y-subject[0].y
-    if(!this.hasTracked)this.shoulders = y
     this.hasTracked = true
     if(!this.responding)return
     // The focus band ends 1.32 nose-to-shoulder lengths below the shoulders.
@@ -129,11 +128,12 @@ export class MotionControl {
     const observed = frame.capturedAt ?? now
     // A menu, focus loss or spectator interval may span many observations.
     // Never turn a held command from that interval into live match input.
+    const { dip, neutral, retreat } = this.torsoCommand
     const resuming = this.needsNeutral
     if(resuming){
       const raised = [gear,trigger].some(hand=>hand&&(hand.pinch||hand.y<y+.62*height))
-      const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn : state.forward||state.strafe
-      if(raised||moving||state.interact||y>this.shoulders+.27*height)return
+      const moving = this.torsoMode ? this.torsoCommand.forward||this.torsoCommand.turn : state.forward||state.strafe||retreat
+      if(raised||moving||state.interact||dip>.27)return
       this.needsNeutral = false
     }
 
@@ -153,10 +153,10 @@ export class MotionControl {
 
     // Preserve the neutral reference even during a long hold. A quick dip
     // is a jump. A sustained lowered head becomes a crouch instead.
-    if(y>this.shoulders+.27*height){
+    if(dip>.27){
       if(this.lowSince<0)this.lowSince = observed
       if(observed-this.lowSince>340)this.crouched = true
-    }else if(y<this.shoulders+.13*height){
+    }else if(dip<.13){
       if(!resuming&&this.torsoCommand.jump&&!this.crouched&&!state.interact)this.pending.jump = true
       this.lowSince = -1
       this.crouched = false
@@ -164,6 +164,8 @@ export class MotionControl {
 
     this.actions(state,gear,center,rise,observed)
     const blocked = this.tracker.reaching || this.stroke || this.gearPinch && !this.focus
+    if(blocked || state.forward || state.strafe || this.crouched)this.backArmed = false
+    else if(neutral)this.backArmed = true
     this.sight.observe(blocked ? null : trigger,center,y,subject[11].x-subject[12].x,height,
       observed,this.fireArmed && state.fire,this.focus,this.leftHanded)
     // A closed hand entering through the bottom of the frame, or held while
@@ -231,14 +233,15 @@ export class MotionControl {
     const still = state.interact || !!this.stroke || this.gearPinch && !this.focus
     const freshLift = this.pinchedAtRest && !this.gearArmed && !this.stroke && !this.torsoMode &&
       !state.interact && state.forward > 0
-    const forward = still && !freshLift ? 0 : this.torsoMode ? command?.forward??0 : state.forward
+    const retreat = this.backArmed ? command?.retreat??0 : 0
+    const forward = still && !freshLift ? 0 : this.torsoMode ? command?.forward??0 : state.forward||retreat
     const strafe = still || this.torsoMode ? 0 : state.strafe
     const {turn,look,active:aimingHand} = this.sight
     const triggerReady = this.responding && aimingHand && this.fireArmed && this.tracker.triggerReady
     const stride = this.torsoMode ? 'hidden' : this.tracker.stride
     const hint = blocked ? releaseHint : state.interact ? 'Holding objective' : this.crouched ? 'Crouched' :
       this.stroke==='swap' ? 'Hold pinch to swap' : this.stroke==='reload' ? 'Hold pinch to reload' :
-      this.focus ? 'Focus' : fire ? 'Tagging' : this.torsoMode && !aimingHand ? command?.hint || 'Rest your shoulders.' :
+      this.focus ? 'Focus' : fire ? 'Tagging' : forward<0 ? 'Backing up' : this.torsoMode && !aimingHand ? command?.hint || 'Rest your shoulders.' :
       !aimingHand ? 'Raise your '+this.aimSide+' hand to aim.' :
       triggerReady ? state.hint : 'Show an open '+this.aimSide+' hand.'
     return {...state,...this.pending,forward,strafe,fire,turn,look,hint,aimingHand,triggerReady,stride,

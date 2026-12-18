@@ -17,6 +17,9 @@ type Player = {
   reach?: boolean
   offscreen?: boolean
   second?: boolean
+  zoom?: number
+  faceScale?: number
+  twisted?: boolean
   lefty?: boolean
   support?: number
   gear?: Player['hand']
@@ -62,6 +65,17 @@ function observation(p: Player) {
   if (p.wrist) {
     const [rx, ry] = p.wrist
     wrist(p.lefty ? 15 : 16, x+(.48*side+.64*rx)*width, y+(-.23+.8*ry)*height, p.hand)
+  }
+  const faceWidth = (p.faceScale ?? 1) * width
+  pose[2] = point(x-faceWidth*.081, y-height*1.19)
+  pose[5] = point(x+faceWidth*.081, y-height*1.19)
+  if(p.twisted) {
+    pose[11].z = -.29*width
+    pose[12].z = .29*width
+  }
+  if(p.zoom) for(const v of [pose, ...hands].flat()) {
+    v.x = .5+(v.x-.5)*p.zoom
+    v.y = .5+(v.y-.5)*p.zoom
   }
   const poses = p.offscreen ? [] : p.second ? [pose, pose.slice()] : [pose]
   return {poses, hands}
@@ -254,5 +268,53 @@ describe.each([true, false])('left-handed preference %s', lefty => {
     const held = {wrist: [0, 0] as Pair, hand: 'pinch', support: .36, gear: 'pinch'} as const
     for (let i = 0; i < 12; i++) expect(s.frame(held).command.fire).toBe(false)
     expect(s.frame({wrist: [0, 0], hand: 'pinch'}).command.fire).toBe(false)
+  })
+})
+
+describe.each([
+  {span:.14, shoulders:.25, knees:true},
+  {span:.48, shoulders:.57, knees:false},
+])('natural retreat at shoulder width $span', base => {
+  it('steps back with a sustained lean and brakes when upright without crouching', () => {
+    const s = replay(base)
+    expect(s.hold({zoom:.87}, .14).command.forward).toBe(0)
+    const back = s.hold({zoom:.87}, .45)
+    expect(back.command).toMatchObject({walk:true, crouch:false, jump:false})
+    expect(back.command.forward).toBeLessThan(-.4)
+    expect(s.frame().command).toMatchObject({forward:0, crouch:false, jump:false})
+  })
+
+  it('can retreat while aiming on a single screen', () => {
+    const s = replay(base)
+    s.hold({wrist:[0,0], hand:'open'}, .2)
+    const back = s.hold({zoom:.87, wrist:[0,0], hand:'pinch'}, .56)
+    expect(back.command.forward).toBeLessThan(-.4)
+    expect(back.command).toMatchObject({fire:true, crouch:false, jump:false})
+  })
+
+  it('ignores shoulder foreshortening, a twisted pose, and body jitter', () => {
+    const s = replay(base)
+    const wobble = {zoom:.87, faceScale:1/.87, wrist:[.4,.12] as Pair}
+    expect(s.hold(wobble, .43).command.forward).toBe(0)
+    s.hold({}, .3)
+    expect(s.hold({zoom:.87, twisted:true}, .5).command.forward).toBe(0)
+    s.hold({}, .3)
+    for(let i=0; i<20; i++) {
+      const zoom = 1 + .056*Math.sin(i/2)
+      expect(s.frame({zoom}).command.forward).toBe(0)
+    }
+  })
+
+  it('will not reverse through a forward command, pause or stationary return', () => {
+    const s = replay(base)
+    expect(s.hold({zoom:.87, walk:true}, .5).command.forward).toBe(1)
+    expect(s.hold({zoom:.87}, .5).command.forward).toBe(0)
+    s.hold({}, .3)
+    expect(s.hold({zoom:.87}, .5).command.forward).toBeLessThan(0)
+    s.control.setPlaying(false)
+    s.control.setPlaying(true)
+    expect(s.hold({zoom:.87}, .4).command.forward).toBe(0)
+    expect(s.frame().command.forward).toBe(0)
+    expect(s.hold({zoom:.87}, .5).command.forward).toBeLessThan(0)
   })
 })

@@ -1,9 +1,12 @@
 import type { Landmark } from './tracking'
 
-type Command = { forward: number; turn: number; run: boolean; jump: boolean; hint: string }
-type Posture = { center: number; width: number; height: number; shoulders: number; nose: number; twist: number }
+type Command = {
+  forward: number; turn: number; run: boolean; jump: boolean; hint: string
+  neutral: boolean; dip: number; retreat: number
+}
+type Posture = { center: number; width: number; height: number; shoulders: number; nose: number; twist: number; eyes: number; ears: number }
 
-const stop = (hint: string): Command => ({forward: 0, turn: 0, run: false, jump: false, hint})
+const stop = (hint: string): Command => ({forward: 0, turn: 0, run: false, jump: false, hint, neutral: false, dip: 0, retreat: 0})
 const gain = (dt: number, tau: number) => 1 - Math.exp(-dt / tau)
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -18,11 +21,15 @@ function measure(points?: readonly Landmark[]): Posture | undefined {
   const shoulders = (left.y + right.y) / 2
   const height = shoulders - nose.y
   if (width < .09 || height < .03) return
+  const span = (i: number, j: number) => {
+    const a = points?.[i], b = points?.[j]
+    return visible(a) && visible(b) ? Math.abs(a.x-b.x) : 0
+  }
   // Distances from the optical center divided by shoulder span stay nearly
   // constant as an off-center player approaches the camera.
   return {
     center: (.5 - (left.x + right.x) / 2) / width,
-    width, height, shoulders, nose: nose.y,
+    width, height, shoulders, nose: nose.y, eyes: span(2,5), ears: span(7,8),
     twist: ((left.z ?? 0) - (right.z ?? 0)) / width,
   }
 }
@@ -37,6 +44,7 @@ export class TorsoControls {
   private lastTime = -Infinity
   private interrupted = false
   private centeredSince?: number
+  private retreatAt?: number
   private movingSince = 0
   private direction = 0
   private forward = 0
@@ -56,10 +64,10 @@ export class TorsoControls {
   private brake() {
     this.forward = this.turn = this.direction = 0
     this.run = this.dipArmed = false
-    this.dipSince = this.centeredSince = undefined
+    this.retreatAt = this.dipSince = this.centeredSince = undefined
   }
 
-  update(points: readonly Landmark[] | undefined, time: number): Command {
+  update(points: readonly Landmark[] | undefined, time: number, capturedAt = time): Command {
     const p = measure(points)
     const dt = time - this.lastTime
     if (Number.isFinite(time) && dt > 0) this.lastTime = time
@@ -119,6 +127,17 @@ export class TorsoControls {
     const shoulders = ((p.shoulders - .5) / scale - (home.shoulders - .5)) / home.height
     const nose = ((p.nose - .5) / scale - (home.nose - .5)) / home.height
     const dip = Math.min(shoulders, nose)
+    // In the hand-led mode, shrinking shoulders alone often mean the
+    // player is lifting an arm. Only allow reverse if independent head
+    // landmarks recede at the same time, without a twist, nod or sidestep.
+    const head = p.eyes > 0 && home.eyes > 0 ? p.eyes/home.eyes :
+      p.ears > 0 && home.ears > 0 ? p.ears/home.ears : 0
+    const neutral = Math.abs(lean) < .055 && Math.abs(sway) < .10 && Math.abs(dip) < .18
+    const backing = scale < .905 && !twisted && head < .945 && Math.abs(head-scale) < .082 &&
+      Math.abs(sway) < .13 && Math.abs(shoulders) < .245 && Math.abs(nose) < .255
+    if(backing)this.retreatAt ??= capturedAt
+    else this.retreatAt = undefined
+    const retreat = this.retreatAt !== undefined && capturedAt-this.retreatAt >= 175 ? Math.min(this.forward,0) : 0
     let jump = false
     if (dip >= .26 && time - this.lastJump > 850) {
       this.dipSince ??= time
@@ -131,6 +150,6 @@ export class TorsoControls {
     }
     const hint = this.forward < 0 ? 'Backing up' : this.run ? 'Running' : this.forward > 0 ? 'Walking' :
       this.turn ? 'Turning' : 'Lean closer to walk.'
-    return {forward: this.forward, turn: this.turn, run: this.run, jump, hint}
+    return {forward: this.forward, turn: this.turn, run: this.run, jump, hint, neutral, dip, retreat}
   }
 }
