@@ -151,7 +151,10 @@ function buildRain(scene,uniforms,quality,random) {
         xz=mod(xz-cameraPosition.xz+20.,40.)-20.+cameraPosition.xz;
         float y=mod(rainSeed.y*23.-speed*time,23.);
         vec3 p=vec3(xz.x,y,xz.y);
-        float roof=texture2D(shelter,xz/80.+.5).r*25.5;
+        float roof=abs(xz.x)<38.?texture2D(shelter,xz/80.+.5).r*25.5:0.;
+        if(abs(xz.x-47.9)<2.1)roof=6.4;
+        if(abs(xz.x-59.15)<6.3&&abs(xz.y+2.)<4.68)roof=13.48;
+        if(abs(xz.x-68.33)<9.12&&abs(xz.y+26.1)<6.9)roof=5.04;
         if(abs(xz.y-1.)<1.93&&abs(xz.x)<40.)roof=max(roof,8.4);
         vec3 hit=p-cameraPosition;
         float dist=length(hit);
@@ -218,6 +221,7 @@ function buildMist(scene,uniforms) {
   })
   const bank=new T.Mesh(new T.CylinderGeometry(58,57,40,72,1,true),material)
   bank.name='Rain District / low stratus'
+  bank.scale.x=1.43
   bank.position.y=17.8
   bank.renderOrder=9
   scene.add(bank)

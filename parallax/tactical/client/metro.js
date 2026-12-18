@@ -1,3 +1,6 @@
+import { kingStreet } from './seattle/lantern-walk.js'
+import { lanternGates } from '../shared/lantern-walk.js'
+import { gardenMaterials,planter } from './seattle/garden.js'
 import { promenade } from './seattle-walk.js'
 import { boardwalk } from '../shared/ridge-explore.js'
 import { fishFreight } from './seattle-stalls.js'
@@ -25,6 +28,7 @@ export function buildMetro(scene,quality='medium'){
   const low=quality==='low'
   const kit=streetscape(low),world=kit.frame()
   const {loc,clock,materials}=metroMaterials(low)
+  Object.assign(materials,gardenMaterials(low,clock))
   let seed=120972
   const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   function halo(f,x,y,z,w,h,color){
@@ -422,36 +426,18 @@ export function buildMetro(scene,quality='medium'){
       if(w>12&&h<1.4&&width>8)panel(f,'s9',0,y+.345,.231,4.56,.75)
     })
   }
-  function planter(b) {
-    const {x,z,w,h,d}=b
-    world.box(x,h/2,z,w,h,d,steel,'concrete')
-    world.box(x,h-.075,z,w+.029,.13,d+.029,aluminum,'trim')
-    world.box(x,h-.03,z,w-.2,.062,d-.2,0x203c3d,'concrete')
-    eachFace(b,kit,(f,width)=>f.face(0,.175,.031,width-.35,.03,sky,'led'))
-    // Wide folded leaves sit below eye line so the sensing silhouettes stay readable.
-    for(let i=0;i<(low?22:46);i++){
-      const tx=x+(rand()-.5)*(w-.74),tz=z+(rand()-.5)*(d-.74)
-      const a=rand()*Math.PI*2, size=.14+rand()*.25
-      const blade=kit.frame(tx,tz,Math.sin(a),Math.cos(a))
-      const p=blade.p
-      const u=p(0,h,.0),mid=p(0,h+size,.25),tip=p(0,h+size*.72,.46)
-      const l=p(-.14,h+size*.89,.22),r=p(.14,h+size*.89,.22)
-      const tint=[0x387b5e,0x306052,0x468977,0x618674][i%4]
-      blade.quad('trim',tint,u,l,tip,mid)
-      blade.quad('trim',0x46856c,u,mid,tip,r)
-    }
-  }
   let shopIndex=0
   for(const [i,b] of boxes.entries()){
-    if(b===boardwalk.rail) {
-      for(const part of boardwalk.sections)railing(part)
+    if(b===boardwalk.rail||b===lanternGates.rail) {
+      const spans=b===boardwalk.rail?boardwalk:lanternGates
+      for(const part of spans.sections)railing(part)
       continue
     }
     if(b.kind==='lodge')shop(b,shopIndex++)
     else if(b.kind==='curb')railing(b)
     else if(b.kind==='bin')cabinet(b,i)
     else if(b.kind==='panel')facade(b,i)
-    else if(b.kind==='spruce')planter(b)
+    else if(b.kind==='spruce')planter(kit,b,low)
     else if(b.kind==='canopy')roof(b)
     else throw new Error('Unmapped footprint: '+b.kind)
   }
@@ -471,11 +457,13 @@ export function buildMetro(scene,quality='medium'){
   addDistrictDetails(kit,loc,low)
   const group=kit.finish('Rain District',materials)
   scene.add(group)
+  const east=kingStreet(scene,materials,loc,clock,low)
   const shore=promenade(scene,materials,loc,low)
   const updater=buildTransit(scene,materials,loc,low)
   return (time,_camera)=>{
     clock.value=time
     updater(time)
     shore(time)
+    east()
   }
 }

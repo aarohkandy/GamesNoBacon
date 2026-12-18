@@ -14,6 +14,15 @@ export function buildDeck(scene, quality='medium', mapId='cape') {
   const city=mapId==='ridge', arena=city?ridge:cape
   const {material,uniforms}=wetMaterial(paintDeck(arena,city,quality),deckFields(arena,city),city)
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(74,74),material)
+  if(city){
+    // Continue the same reflected plane under King Street. The central
+    // district keeps its world-space UV and identical painted coordinates.
+    const {position,uv}=floor.geometry.attributes
+    for(let i=0;i<position.count;i++)if(position.getX(i)>0){
+      position.setX(i,79)
+      uv.setX(i,116/74)
+    }
+  }
   floor.name=city?'Rain District / asphalt':'Aphelion / launch deck'
   floor.rotation.x=-Math.PI/2
   floor.receiveShadow=true

@@ -274,13 +274,16 @@ function transportSpine(g,axis,sign,limit,y) {
     const [x,py,z]=point(u,h,sign*(limit+v))
     g.shell(x,py,z,axis?len:width,rise,axis?width:len,0,c,style,12)
   }
-  bar(0,y,0,164,1.4,4.1,graphite)
-  bar(0,y-.47,0,164,.47,2.8,steel)
+  const span=axis?192:164,offset=axis?14:0
+  bar(offset,y,0,span,1.4,4.1,graphite)
+  bar(offset,y-.47,0,span,.47,2.8,steel)
   for(const dir of [-1,1]){
-    bar(0,y+1.3,dir*1.82,164,.8,.24,alloy)
-    bar(0,y+1.68,dir*1.95,164,.12,.09,dir>0?amber:cyan,7)
+    bar(offset,y+1.3,dir*1.82,span,.8,.24,alloy)
+    bar(offset,y+1.68,dir*1.95,span,.12,.09,dir>0?amber:cyan,7)
   }
-  for(let i=-4;i<=4;i++){
+  for(let i=-4;i<=(axis?5:4);i++){
+    // The east portal and real supporting piers belong to the walkable street.
+    if(!axis&&sign===1&&Math.abs(i)<=2)continue
     bar(i*18,y-27,0,1.8,26.8,2.35,pewter)
     bar(i*18,y-2.4,0,4,1.95,3.15,alloy)
     for(const dir of [-1,1]){
@@ -328,8 +331,20 @@ export function buildHorizon(scene,quality,random,flash) {
     if(side!==1)transportSpine(g,axis,sign,45.5+side*.8,[7.3,0,9.6,4.85][side])
     if(side===3) {
       // Bridge 27 enters a terminal above the east end of the monorail.
-      buildLoft(g,68,10.5,18,16,29.8,1,375,true)
-      tower(g,60,-4,17,11,18,2,386,true)
+      buildLoft(g,100,10.5,18,16,29.8,1,375,true)
+      tower(g,93,-4,17,11,18,2,386,true)
+      // Carry the viaduct into real abutments beyond the eastern gardens.
+      for(const sign of [-1,1]){
+        g.shell(68,-9,sign*41.2,53,7.64,7.1,.81,steel,2,388)
+        g.shell(68,-1.41,sign*41.2,53.46,.26,7.5,.83,alloy)
+        for(let i=0;i<7;i++){
+          const x=44+i*8.38
+          g.shell(x,-1.14,sign*42.1,6.1,.51+i%3*1.25,4.31,.24,graphite,2,407+i)
+          g.shell(x,-.5+i%3*1.25,sign*42.1,6.25,.16,4.54,.26,steel)
+        }
+      }
+      g.shell(82.88,-12,0,6.72,11.46,79,.76,alloy,2,388)
+      g.shell(82.88,-.53,0,6.72,.317,79,.76,steel)
     }
     if(side===0){
       // The northern end of the elevated highway meets this short terminal.
@@ -350,7 +365,7 @@ export function buildHorizon(scene,quality,random,flash) {
         if(row===0 && Math.abs(u)>60)continue
         const w=gap*(.61+random()*.25),d=gap*(.56+random()*.38)
         const h= row===0 ? 17+random()**1.5*34 : row===1 ? 28+random()**1.8*58 : 36+random()**1.3*94
-        const px=axis?u:v,pz=axis?v:u,style=Math.floor(random()*12)
+        const px=axis?u:v+(side===3?32:0),pz=axis?v:u,style=Math.floor(random()*12)
         // Elliott Bay opens down the entire west side. Reserve a wedge of
         // open sky behind the Needle, including when crossing the district.
         if(side===1)continue

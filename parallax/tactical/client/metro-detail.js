@@ -106,47 +106,4 @@ export function addDistrictDetails(kit,loc,low){
     f.box(x,y1-.22,z,2.95,.48,3.7,ink)
     for(const i of [-1,1])f.beam(x+i*.42,y0+.14,x+i*1.95,y1-.27,z,.295,1.17,slate)
   }
-  // Concrete-mounted planter palms frame the perimeter routes. Individual
-  // drooping fronds have folded pinnae facing both sides of the street.
-  let seed=21780
-  const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-  function palm(x,z,height,scale){
-    const n=low?8:16
-    const endX=x+rand()*.84-.42
-    const center=t=>x+(endX-x)*Math.sin(t*1.5)
-    for(let i=0;i<n;i++) {
-      const t=i/n,s=(i+1)/n
-      const cx=center(t),bx=center(s),r=.21-.093*t
-      f.beam(cx,.42+t*height,bx,.42+s*height,z,r*2,r*2,i%2?0x645244:0x735c49,'trim')
-      f.pipe(cx,.43+t*height,z,r*1.28,.071,0x453f3b,'trim',7)
-    }
-    const color=[0x1c6053,0x397759,0x337562,0x285f50,0x185345]
-    const span=low?8:13
-    for(let j=0;j<span;j++){
-      const angle=(j+rand()*.5)*2*Math.PI/span
-      const axis=kit.frame(endX,z,Math.sin(angle),Math.cos(angle))
-      const length=(1.55+rand()*1.34)*scale
-      const rise=.92+rand()*.85
-      const fall=1.21+rand()*.85
-      const top=height+.42
-      const point=(t,s=0)=>axis.p(s,top+rise*t*2.4-fall*t*t*2.1,t*length)
-      const steps=low?8:18
-      for(let i=0;i<steps;i++){
-        const a=i/steps,b=(i+1)/steps
-        const left=point(a,-.024),right=point(a,.024),l=point(b,-.021),r=point(b,.021)
-        axis.quad('trim',0x536749,left,l,r,right)
-        axis.quad('trim',0x7b934a,right,r,l,left)
-        for(const side of [-1,1]){
-          const w=Math.sin((a*.95+.047)*Math.PI)*(.25+.17*rand())*scale
-          const tip=axis.p(w*side,point(a+.037)[1]-w*.75,(a+.063)*length)
-          const edge=axis.p((w+.016)*side,tip[1]-.03,(a+.102)*length)
-          const start=point(a,side*.016),end=point(a+.046,side*.016)
-          const tint=color[(i+j+(side>0?1:0))%color.length]
-          axis.quad('trim',tint,start,tip,edge,end)
-          axis.quad('trim',tint,end,edge,tip,start)
-        }
-      }
-    }
-  }
-  for(const [x,z,h,s] of [[-33.2,28.96,5.1,1.05],[-34.65,-21.2,5.31,.97],[-10.68,-34,5.44,.97],[32.42,21.4,4.65,1.03],[9.28,33.6,5.85,1.12],[32.3,-30.2,5.12,.94]])palm(x,z,h,s)
 }

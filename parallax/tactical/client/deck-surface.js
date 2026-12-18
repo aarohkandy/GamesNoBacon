@@ -1,3 +1,4 @@
+import { eveningLight,extension } from './seattle/pavement.js'
 import * as THREE from 'three'
 import { bindAsphalt, rainHeaders, rainRelief, wetSignal } from './rain-surface.js'
 
@@ -154,10 +155,13 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     deckMirror:{ value:null }, deckProject:{ value:new THREE.Matrix4() },
     deckBlend:{ value:0 }, deckTime:{ value:0 }
   }
+  const district=city?eveningLight():null
+  const wear=city?materialMask.replace('  vec4 fine =',extension+'  vec4 fine ='):materialMask
   const releaseRoad=city?bindAsphalt(uniforms,atlas.image.width===1024):undefined
   material.customProgramCacheKey=()=>city?'Pike rain':'Transfer steel'
   material.onBeforeCompile = program => {
     Object.assign(program.uniforms,uniforms)
+    if(district)program.uniforms.kingStreet={value:district}
     program.vertexShader = vary+'uniform mat4 deckProject;\n'+program.vertexShader
       .replace('#include <project_vertex>',`
         #include <project_vertex>
@@ -165,19 +169,20 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
         deckClip=deckProject*modelMatrix*vec4(transformed,1.);
       `)
     program.fragmentShader = vary+(releaseRoad?rainHeaders:'')+`
-      uniform sampler2D deckSurvey,deckMicro,deckMirror,deckStencil;
+      uniform sampler2D deckSurvey,deckMicro,deckMirror,deckStencil,kingStreet;
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
       uniform float deckBlend,deckTime;
     `+program.fragmentShader.replace('#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\n'+materialMask+(releaseRoad?rainRelief:''))
+      '#include <roughnessmap_fragment>\n'+wear+(releaseRoad?rainRelief:''))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));
       `)
-      .replace('#include <opaque_fragment>',wetLight+(releaseRoad?wetSignal:'')+'\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>',(city?'outgoingLight+=shopBounce*diffuseColor.rgb*3.7;':'')+wetLight+(releaseRoad?wetSignal:'')+'\n#include <opaque_fragment>')
   }
   material.addEventListener('dispose',()=>{
+    district?.dispose()
     releaseRoad?.()
     atlas.dispose()
     stencil.dispose()

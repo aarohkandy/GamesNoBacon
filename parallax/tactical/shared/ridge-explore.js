@@ -1,3 +1,4 @@
+import { corners, eastLimit, lanternGates, lanternWalk } from './lantern-walk.js'
 import * as ridge from './ridge.js'
 import { block, cutRail, perimeter } from './walkway.js'
 
@@ -45,9 +46,9 @@ export const wharfShops=[
 ]
 
 export const ridgeExplore={
-  bounds:{...ridge.bounds,minX:-87},
-  boxes:[...ridge.boxes.filter(b=>b!==quay),...boardwalk.sections,...wharfEdge,...lookout,...wharfShops],
-  callouts:[...ridge.callouts,
+  bounds:{...ridge.bounds,minX:-87,maxX:eastLimit},
+  boxes:[...ridge.boxes.filter(b=>b!==quay&&b!==lanternGates.rail),...boardwalk.sections,...wharfEdge,...lookout,...wharfShops,...lanternWalk],
+  callouts:[...ridge.callouts,...corners,
     {name:'Ticket office',x:-57,z:18},{name:'Boat landing',x:-46,z:8},
     {name:'Fisherman’s pier',x:-44,z:21},{name:'Pier 57',x:-81,z:28},
     {name:'Carousel',x:-76,z:16},{name:'North lookout',x:-75,z:-11},

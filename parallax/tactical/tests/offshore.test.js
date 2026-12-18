@@ -192,3 +192,48 @@ test('The steerable telescope reprojects the live orbital layer and restores the
   world.dispose()
   assert.equal(scene.children.length,0)
 })
+
+test('Three King Street crossings and twin stairways route through both levels of the terrace',()=>{
+  for(const mode of [activateMap,activateExplore,activateMap]){
+    mode('ridge')
+    for(const z of [-27,2.81,26.71]){
+      const p=run(34.4,z,0,1,79)
+      if(mode===activateMap)assert.ok(p.x<36,'combat parapet at '+z)
+      else assert.ok(p.x>40,'open crossing at '+z)
+    }
+  }
+  activateExplore('ridge')
+  for(const x of [62.19,74.38]){
+    const top=run(x,-7.1,1,0,162)
+    assert.equal(top.y,5.04)
+    assert.ok(top.z<-21.5)
+    const bottom=run(x,-22.55,-1,0,186,5.04)
+    assert.equal(bottom.y,0)
+    assert.ok(bottom.z>-6)
+  }
+  const under=run(65.4,-13,1,0,188)
+  assert.ok(under.z<-30)
+  assert.equal(under.y,0)
+})
+
+test('Lanterns, shop drums and window drops share a clock while the eastern shutters follow the ruleset',()=>{
+  const {scene,tick}=assemble(buildMetro,'ridge')
+  const gate=scene.getObjectByName('Seattle / King Street shutters')
+  const lanes=scene.getObjectByName('Seattle / King Street')
+  assert.ok(gate.visible)
+  activateExplore('ridge')
+  tick(7)
+  assert.ok(!gate.visible)
+  for(const [surface,uniform] of [['lantern','leeWind'],['silk','washCycle'],['pane','shopTime']]){
+    const shader={...T.ShaderLib.basic,uniforms:{}}
+    const mesh=lanes.getObjectByName(lanes.name+' / '+surface)
+    mesh.material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms[uniform].value,7)
+    assert.ok(!shader.fragmentShader.includes('undefined'))
+  }
+  const ray=new T.Raycaster(new T.Vector3(71.8,5.1,-30.05),new T.Vector3(0,-1,0))
+  assert.ok(Math.abs(ray.intersectObject(lanes)[0].point.y-5.04)<.016)
+  activateMap('ridge')
+  tick(8)
+  assert.ok(gate.visible)
+})

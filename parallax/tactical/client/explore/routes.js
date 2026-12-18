@@ -33,7 +33,7 @@ const seattle = {
     ['North Quay',3,-27.5,0,'The lost property desk is calling a number on the ticket.'],
     ['Concourse',22,-10,0,'A night cleaner left a voicemail. She needs another ten minutes.'],
     ['Club balcony',27.3,-4,2.73,'A violin case is strapped into the front seat.'],
-    ['Night Market',20,26,0,'The last busker missed her stop three winters ago.'],
+    ['Kobe Terrace',71.8,-30.05,5.04,'The Night Market busker missed her stop three winters ago.'],
     ['Fish landing',-45.5,21.5,0,'An empty fish crate is still marked with the busker’s tip jar.'],
     ['Ticket office',-59,17.8,0,'An attendant gives a girl two tickets for the price of one.'],
     ['Wheel lookout',-82.4,31.8,0,'In cabin 17, someone raises an invisible bow.'],
