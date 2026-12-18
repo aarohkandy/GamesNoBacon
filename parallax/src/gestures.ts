@@ -1,6 +1,8 @@
 // MediaPipe emits unmirrored image coordinates. Convert once at the input
 // boundary so positive horizontal movement always feels like a mirror.
 import type { Landmark as Point, ProjectedHand, TrackingFrame, TrackingState } from './tracking'
+import { blend, changedShape, contested, handsRaised, isCentered, matches, measure, proportions,
+  snapshot, visible, type Player, type Proportions, type Torso } from './player-shape'
 import { measureHandPose } from './hand-pose'
 import { StrideTracker } from './stride'
 import { fingertipGap, TriggerContact } from './finger-contact'
@@ -12,79 +14,8 @@ const smooth = (from: number, to: number, dt: number, tau: number) =>
 const deadZone = (v: number, edge: number, max: number) =>
   Math.sign(v) * clamp((Math.abs(v) - edge) / (max - edge), 0, 1)
 
-function visible(p: Point | undefined, threshold = 0.45): p is Point {
-  return !!p && (p.visibility ?? 1) >= threshold &&
-    p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1
-}
-
 function mirrored(p: Point) {
   return { x: 1 - p.x, y: p.y }
-}
-
-// Use shoulder width for horizontal distances and nose-to-shoulder height
-// for vertical ones. These units adapt to build, lens aspect and distance.
-type Torso = { x: number; y: number; w: number; h: number }
-type Player = Torso & { points: Point[] }
-
-function measure(points: Point[]): Player | undefined {
-  const nose = points[0], left = points[11], right = points[12]
-  if (!visible(nose) || !visible(left) || !visible(right)) return
-  const x = 1 - (left.x + right.x) * 0.5, y = (left.y + right.y) * 0.5
-  const w = left.x - right.x, h = y - nose.y
-  if (w < 0.095 || w > 0.8 || h < 0.035 || h > 1.45 * w ||
-      Math.abs(left.y - right.y) > 1.2 * h || Math.abs(1 - nose.x - x) > 0.65 * w) return
-  return { points, x, y, w, h }
-}
-
-function blend(a: Torso, b: Torso, f: number): Torso {
-  return {
-    x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f,
-    w: a.w + (b.w - a.w) * f, h: a.h + (b.h - a.h) * f,
-  }
-}
-
-// Require both an enduring match to the calibration and continuity with
-// the most recent accepted frame. Never track a drifting nearest centroid.
-function matches(a: Torso, b: Torso, shift: number, scale: number): boolean {
-  return Math.abs(a.x - b.x) <= a.w * shift &&
-    Math.abs(a.y - b.y) <= a.h * shift * 1.4 &&
-    Math.abs(b.w / a.w - 1) <= scale &&
-    Math.abs(b.h / a.h - 1) <= scale + 0.22
-}
-
-const isCentered = (p: Torso) => Math.abs(p.x - 0.5) < 0.135
-const handsRaised = (p: Player) => [15, 16].some(i =>
-  visible(p.points[i], 0.36) && p.points[i].y < p.y + 0.62 * p.h)
-
-// Keep a compact geometric snapshot for continuity. No image, landmark array
-// or player profile is kept after losing the live subject.
-function snapshot({ x, y, w, h }: Torso): Torso {
-  return { x, y, w, h }
-}
-
-function proportions(p: Player) {
-  const [a, b] = [p.points[23], p.points[24]]
-  const hips = visible(a, 0.7) && visible(b, 0.7)
-  const span = (i: number, j: number) => {
-    const a = p.points[i], b = p.points[j]
-    if (visible(a, 0.7) && visible(b, 0.7)) return Math.abs(a.x - b.x) / p.w
-  }
-  return {
-    hips: span(23, 24), trunk: hips ? ((a.y + b.y) / 2 - p.y) / p.w : undefined,
-    ears: span(7, 8), eyes: span(2, 5),
-  }
-}
-
-type Proportions = ReturnType<typeof proportions>
-function changedShape(a: Proportions, b: Proportions, interrupted: boolean) {
-  let changes = 0
-  for (const key of ['hips', 'trunk', 'ears', 'eyes'] as const) {
-    const before = a[key], after = b[key]
-    if (before === undefined || after === undefined || before < 0.06) continue
-    if (Math.abs(after / before - 1) > (interrupted ? 0.27 : 0.39)) changes++
-  }
-  // Never use a single unstable landmark pair to reject normal movement.
-  return changes >= 2
 }
 
 type Calibration = {
@@ -92,6 +23,7 @@ type Calibration = {
   shape: Proportions
   observed: number
   seenAt: number
+  capturedAt: number
   misses: number
 }
 
@@ -99,6 +31,7 @@ const HOLD_STILL_MS = 950
 const MAX_CALIBRATION_GAP_MS = 450
 export const STALE_MS = 285
 const RELOCK_MS = 750
+const SOLO_ABSENCE_MS = 3000
 const CENTER = 'Face the camera with your head and shoulders centered.'
 const RESET = 'Select Recalibrate to lock on again.'
 
@@ -108,34 +41,6 @@ function idle(status: TrackingState['status'], hint: string, progress = 0, frami
     aimX: 0.5, aimY: 0.5, turn: 0, look: 0, forward: 0, strafe: 0,
     run: false, fire: false, interact: false,
   }
-}
-
-function overlaps(a: Torso, b: Torso): boolean {
-  return Math.abs(a.x - b.x) < (a.w + b.w) * 0.56 &&
-    Math.abs(a.y - b.y) < (a.h + b.h) * 0.9
-}
-
-// An occluded person may fail measure() entirely. A reliable head, shoulder
-// or hip entering the locked torso still makes a second detection unsafe.
-function occupies(points: Landmarks, p: Torso): boolean {
-  for (const i of [0, 2, 5, 7, 8, 11, 12, 23, 24]) {
-    const q = points[i]
-    if (!visible(q, 0.2)) continue
-    const dx = Math.abs(1 - q.x - p.x) / p.w
-    const dy = (q.y - p.y) / p.h
-    if (dx < 0.56 && dy > -1.85 && dy < (i >= 23 ? 3.6 : 1.25)) return true
-  }
-  return false
-}
-
-function contested(poses: Point[][], a: Torso, b?: Torso) {
-  let count = 0
-  for (const points of poses) {
-    const other = measure(points)
-    const near = (p: Torso) => other ? overlaps(p, other) : occupies(points, p)
-    if ((near(a) || (b && near(b))) && ++count > 1) return true
-  }
-  return false
 }
 
 function wrist(player: Player, index: number): ProjectedHand | null {
@@ -221,14 +126,20 @@ export class Gestures {
   private shape?: Proportions
   private nearOther = -Infinity
   private minTime = -Infinity
+  // A clear torso is evidence that the player stayed in view even while
+  // a raised arm keeps commands disarmed. Never renew input from this clock.
+  private lastPresent = -Infinity
   private lastSeen = -Infinity
   private lastFrame = -Infinity
   private lastCapture = -Infinity
   private resetRequired = false
+  private recentering = false
   private readonly contact = new TriggerContact()
   private aimWithLeft = false
   private reachingSince?: number
   private readonly steps = new StrideTracker()
+
+  constructor(private readonly options: { recoverSolo?: boolean } = {}) {}
 
   get leftHanded() { return this.aimWithLeft }
   setLeftHanded(enabled: boolean) {
@@ -256,19 +167,20 @@ export class Gestures {
   reset(): void {
     this.baseline = this.last = undefined
     this.candidate = undefined
-    this.resetRequired = false
+    this.resetRequired = this.recentering = false
     this.shape = undefined
     this.nearOther = this.minTime = -Infinity
-    this.lastFrame = this.lastSeen = this.lastCapture = -Infinity
+    this.lastFrame = this.lastPresent = this.lastSeen = this.lastCapture = -Infinity
     this.stop(idle('calibrating', CENTER))
   }
 
   // Call every render, including when the inference worker or video stalls.
   sample(now: number): TrackingState {
     this.minTime = Math.max(this.minTime, now - STALE_MS)
-    const expiry = this.baseline ? STALE_MS : MAX_CALIBRATION_GAP_MS
+    const live = !!this.baseline && !this.recentering
+    const expiry = live ? STALE_MS : MAX_CALIBRATION_GAP_MS
     // A result arriving late does not buy another full interval of held input.
-    const timedOut = now - this.lastFrame > expiry || (!!this.baseline && now - this.lastCapture > STALE_MS)
+    const timedOut = now - this.lastFrame > expiry || (live && now - this.lastCapture > STALE_MS)
     if (!this.resetRequired && timedOut) {
       if (this.baseline) return this.lose(now)
       this.candidate = undefined
@@ -279,18 +191,27 @@ export class Gestures {
 
   update(frame: TrackingFrame): TrackingState {
     const { time, poses } = frame
-    if (this.resetRequired || !Number.isFinite(time) || time < this.minTime || time <= this.lastFrame) return this.state
+    if (this.resetRequired) return this.state
+    if (!Number.isFinite(time) || time < this.minTime || time <= this.lastFrame) {
+      return this.recentering ? this.lose(this.lastFrame) : this.state
+    }
     const gap = time - this.lastFrame
     this.lastFrame = time
-    this.lastCapture = frame.capturedAt ?? time
-    if (this.baseline && time - this.lastCapture > STALE_MS) return this.lose(time)
+    const capture = frame.capturedAt ?? time
+    if (!Number.isFinite(capture) || capture <= this.lastCapture || time < capture || time - capture > STALE_MS) {
+      if (this.baseline) return this.lose(time)
+      // A single late frame pauses the setup timer without providing
+      // landmarks or adding time toward a lock.
+      return this.calibrate({ ...frame, poses: [], hands: [] }, [], gap)
+    }
+    this.lastCapture = capture
     const players = poses.map(measure).filter((p): p is Player => !!p)
     if (!this.baseline || !this.last) {
       return this.calibrate(frame, players, gap)
     }
 
     const elapsed = time - this.lastSeen
-    if (elapsed > RELOCK_MS) return this.lose(time)
+    if (this.expired(time)) return this.lose(time)
     const previous = this.last
     const baseline = this.baseline
     const interrupted = this.state.status === 'lost' || elapsed > STALE_MS
@@ -298,6 +219,13 @@ export class Gestures {
     const current = players.find(p =>
       matches(baseline, p, 0.68, 0.3) && matches(previous, p, motion, interrupted ? 0.095 : 0.195))
     if (contested(poses, previous, current)) return this.ambiguous('Players overlap.')
+    const multipleAtLoss = (interrupted || !current) && poses.length > 1
+    if (multipleAtLoss || (interrupted && this.lastSeen - this.nearOther <= RELOCK_MS)) {
+      return this.ambiguous('Multiple possible players.')
+    }
+    if (this.options.recoverSolo && interrupted && (!current || elapsed > RELOCK_MS || this.recentering)) {
+      return this.recenter(frame, players, gap, previous, baseline)
+    }
     if (!current) return this.lose(time)
 
     // A detector may collapse two bodies to one without an empty frame.
@@ -310,18 +238,37 @@ export class Gestures {
       return this.ambiguous('Player identity uncertain.')
     }
     if (interrupted) {
-      if (time - this.nearOther <= RELOCK_MS || players.length > 1) {
-        return this.ambiguous('Multiple possible players.')
-      }
       // A brief gap is recoverable only at the last known location, with
       // consistent scale and a neutral pose. Never resume a held gesture.
-      if (handsRaised(current) || Math.abs(current.h / previous.h - 1) > 0.18) return this.lose(time)
+      if (Math.abs(current.h / previous.h - 1) > 0.18) return this.lose(time)
+      if (handsRaised(current)) {
+        if (this.options.recoverSolo) this.lastPresent = time
+        return this.stop(idle('lost', 'Lower your hands to resume.', 0, 'rest'))
+      }
       this.stop(idle('lost', ''))
     }
     return this.accept(frame, players, current, baseline, Math.min(elapsed, 150))
   }
 
+  // A short stall or a small posture shift needs stronger evidence than
+  // the fast return. Compare to fixed anchors, then repeat the full neutral
+  // hold. Never use the recovery candidate as a moving identity anchor.
+  private recenter(frame: TrackingFrame, players: Player[], gap: number, last: Torso, home: Torso) {
+    const p = players[0]
+    if (!p || !isCentered(p) || p.y > .76 || !matches(home, p, .4, .21) ||
+        !matches(last, p, .32, .18) || Math.abs(p.h / last.h - 1) > .29) return this.lose(frame.time)
+    if (this.shape && changedShape(this.shape, proportions(p), true)) return this.ambiguous('Player identity uncertain.')
+    // Any interruption restarts this hold. Keep the requirement even when
+    // the next observation qualifies for an ordinary fast return.
+    this.recentering = true
+    this.lastPresent = frame.time
+    const next = this.calibrate(frame, players, gap)
+    if (next.status === 'locked') return next
+    return this.stop(idle('lost', next.hint, next.progress, next.framing))
+  }
+
   private accept(frame: TrackingFrame, players: Player[], p: Player, home: Torso, dt: number) {
+    this.recentering = false
     if (players.some(other => p !== other && Math.abs(other.w / p.w - 1) < 0.4 &&
       Math.abs(p.x - other.x) < p.w * 1.9 && Math.abs(p.y - other.y) < p.h * 1.6)) {
       this.nearOther = frame.time
@@ -329,7 +276,7 @@ export class Gestures {
     this.selected = p
     this.last = snapshot(p)
     this.shape = proportions(p)
-    this.lastSeen = frame.time
+    this.lastPresent = this.lastSeen = frame.time
     return this.state = this.read(frame, p, home, dt)
   }
 
@@ -346,14 +293,26 @@ export class Gestures {
     return this.state = state
   }
 
+  private expired(now: number) {
+    const windowMs = this.options.recoverSolo ? SOLO_ABSENCE_MS : RELOCK_MS
+    return now - this.lastPresent > windowMs
+  }
+
   private lose(now: number): TrackingState {
-    if (now - this.lastSeen > RELOCK_MS || now - this.nearOther <= RELOCK_MS) this.resetRequired = true
-    return this.stop(idle('lost', this.resetRequired ? RESET : 'Tracking paused. Return with arms relaxed.'))
+    this.candidate = undefined
+    if (this.expired(now) || this.lastSeen - this.nearOther <= RELOCK_MS) this.resetRequired = true
+    return this.stop(idle('lost', this.resetRequired ? RESET : 'Face the screen and relax your arms to resume.'))
   }
 
   private calibrate(frame: TrackingFrame, players: Player[], gap: number): TrackingState {
     const now = frame.time
-    if (this.candidate && now - this.candidate.seenAt > MAX_CALIBRATION_GAP_MS) this.candidate = undefined
+    // A delayed result can separate two valid detections by more than one
+    // inference interval. Only initial setup may bridge that brief gap.
+    if (this.candidate) {
+      const limit = this.candidate.misses ? RELOCK_MS : MAX_CALIBRATION_GAP_MS
+      if (gap > MAX_CALIBRATION_GAP_MS || now - this.candidate.seenAt > limit ||
+          this.lastCapture - this.candidate.capturedAt > limit) this.candidate = undefined
+    }
 
     // A blank inference result provides no evidence of either movement or
     // stability. Pause the initial timer for at most two such frames. Any
@@ -387,14 +346,16 @@ export class Gestures {
     const shape = proportions(p)
     if (!candidate || !matches(candidate.torso, p, 0.14, 0.16) ||
         changedShape(candidate.shape, shape, candidate.misses > 0)) {
-      this.candidate = { torso: snapshot(p), shape, observed: 0, seenAt: now, misses: 0 }
+      this.candidate = { torso: snapshot(p), shape, observed: 0, seenAt: now, capturedAt: this.lastCapture, misses: 0 }
       return this.stop(idle('calibrating', 'Hold still, arms relaxed.',0,'hold'))
     }
-    // Charge only this successful frame's interval, never the time since
-    // the last successful detection. Bound credit after a delayed restart.
-    candidate.observed += candidate.misses ? Math.min(gap, 125) : gap
+    // Delivery lag is not time spent holding still. Count camera time, with
+    // at most one short interval of credit after a missed setup sample.
+    const exposureGap = this.lastCapture - candidate.capturedAt
+    candidate.observed += candidate.misses ? Math.min(exposureGap, gap, 125) : exposureGap
     candidate.misses = 0
     candidate.seenAt = now
+    candidate.capturedAt = this.lastCapture
     candidate.shape = shape
     candidate.torso = blend(candidate.torso, p, 0.18)
     const progress = candidate.observed / HOLD_STILL_MS
