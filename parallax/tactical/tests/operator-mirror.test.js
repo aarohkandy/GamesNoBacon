@@ -93,3 +93,37 @@ test('two hands projected onto the same chest point maintain space for both glov
     assert.ok(p.left.distanceTo(p.right)>.099,'crossed gloves overlapped at '+p.left.distanceTo(p.right))
   }
 })
+
+test('a camera pinch joins the selected thumb and index without dropping the arm or closing the other fingers',t=>{
+  const {body,frame,bone} = track(t,-113)
+  for(const leftHanded of [true,false]) {
+    const motion = { webcam:true,leftHanded,left:palm(-.37,.22),right:palm(.47,.38) }
+    const side = leftHanded ? 'left' : 'right'
+    const index = leftHanded ? 0 : 1
+    const hand = bone(leftHanded ? 'Glove.L':'Glove.R')
+    const before = frame(null,null,{motion})
+    motion[side].pinch = true
+    motion.firing = true
+    const pressed = frame(null,null,{motion,trigger:true,fireAge:.04})
+    assert.ok(pressed[side].distanceTo(before[side])<.02,'arm moved off the tracked wrist')
+    const tip = hand.worldToLocal(bone('pulseFlash').getWorldPosition(new T.Vector3()))
+    assert.ok(Math.abs(tip.x)>.034 && tip.z>-.08 && tip.z<-.04)
+    assert.ok(body.morphTargetInfluences[index]>.8)
+    assert.ok(body.morphTargetInfluences[index+4]>.96)
+    assert.equal(body.morphTargetInfluences[5-index],0)
+    const shape = body.geometry.morphAttributes.position[index+4]
+    const { skinIndex,position } = body.geometry.attributes
+    let atContact = 0
+    for(let i=0;i<shape.count;i++) {
+      const delta = new T.Vector3().fromBufferAttribute(shape,i)
+      if(delta.length()<.0001) continue
+      assert.equal(body.skeleton.bones[skinIndex.getX(i)],hand)
+      const contact = delta.add(new T.Vector3().fromBufferAttribute(position,i))
+      if(contact.distanceTo(tip)<.015) atContact++
+    }
+    assert.ok(atContact>=8,'pads missed the launch point')
+    frame(null,null,{motion:null,wrist:false})
+    assert.equal(body.morphTargetInfluences.length,2)
+    assert.ok(body.morphTargetInfluences.every(v=>v===0))
+  }
+})

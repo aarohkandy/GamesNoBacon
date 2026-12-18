@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
+import { followPulse, strike } from './finger-pulse.js';
 import { createBalance, adjustStance } from './operator-balance.js';
 import { mirroredArm, seatCoil, crossing } from './operator-mirror.js';
 import { waveLift, raisePalm } from './operator-wave.js';
@@ -155,6 +156,7 @@ export function createAthlete(team, createTagger, id = 0) {
     if ((state.id != null && (state.id >>> 0) !== kit.seed) || wrist !== kit.wrist) {
       kit = profile(team, rig, state.id ?? kit.seed, wrist);
       body.geometry = kit.geometry;
+      body.updateMorphTargets();
       group.name = 'Operator ' + team + '/' + kit.seed;
       balance.reset();
       stride = kit.phase;
@@ -180,8 +182,10 @@ export function createAthlete(team, createTagger, id = 0) {
     const reload = Math.sin(Math.PI * reloadProgress);
     const fireAge = state.fireAge ?? 10;
     const wave = waveLift(state);
-    const mirror = wrist && alive && !state.aim && !state.interact && !state.reload && !state.trigger &&
-      !state.fire && (fireAge > .22 || state.motion?.webcam) && !wave;
+    const trigger = state.motion?.leftHanded ? state.motion.left : state.motion?.right;
+    const trackedFire = state.motion?.webcam && state.motion.firing && trigger?.pinch;
+    const mirror = wrist && alive && !state.aim && !state.interact && !state.reload &&
+      (trackedFire || !state.trigger && !state.fire) && (fireAge > .22 || state.motion?.webcam) && !wave;
     const motion = mirror && state.motion?.webcam ? state.motion : null;
     const spacing = crossing(motion);
     const triggerSide = state.motion?.leftHanded ? -1 : 1;
@@ -192,8 +196,7 @@ export function createAthlete(team, createTagger, id = 0) {
       if (current) current.visible = false;
       if (!rack.has(gun)) {
         const tagger = wrist ? peerWrist(state.gun) : createTagger(state.gun, true);
-        const flash = createFlash(state.gun);
-        if (wrist) flash.position.set(.021, .041, -.14);
+        const flash = wrist ? followPulse(team) : createFlash(state.gun);
         tagger.add(flash);
         flashes.set(gun, flash);
         rack.set(gun, tagger);
@@ -204,10 +207,15 @@ export function createAthlete(team, createTagger, id = 0) {
     }
     if (gun) {
       const flash = flashes.get(gun);
-      flash.visible = alive && fireAge >= 0 && fireAge < 0.061;
-      if (flash.visible) {
-        flash.scale.setScalar(1.1 - fireAge * 8);
-        flash.rotation.z = fireAge * 46;
+      if (flash.children[0].isSprite) {
+        strike(flash.children[0], team, alive ? fireAge : 10);
+        flash.visible = flash.children[0].visible;
+      } else {
+        flash.visible = alive && fireAge >= 0 && fireAge < 0.061;
+        if (flash.visible) {
+          flash.scale.setScalar(1.1 - fireAge * 8);
+          flash.rotation.z = fireAge * 46;
+        }
       }
     }
     if (alive && !prevAlive) {
@@ -394,9 +402,15 @@ export function createAthlete(team, createTagger, id = 0) {
       if (!right && wave > 0) raisePalm(hand, state.wave, wave, inverseSpine);
       if (!mirror) arm.reset();
       else if (motion || arm.amount) arm.pose(right ? motion?.right : motion?.left, origin, hand, inverseSpine, step, spacing);
-      if (wrist && side === triggerSide && current) seatCoil(current, socket, hand, side);
-      const opening = !right && wave ? smoothstep(wave,.15,.87) : arm.amount * arm.spread;
-      body.morphTargetInfluences[right ? 1 : 0] = opening;
+      const index = right ? 1 : 0;
+      const greeting = !right && wave ? smoothstep(wave,.15,.87) : 0;
+      body.morphTargetInfluences[index] = greeting || arm.amount * arm.spread;
+      if (wrist) {
+        const touch = arm.amount * arm.touch;
+        body.morphTargetInfluences[index+2] = greeting || arm.amount * (1-arm.touch) * arm.pair;
+        body.morphTargetInfluences[index+4] = touch;
+        if (side === triggerSide && current) seatCoil(current,socket,hand,side,flashes.get(gun),touch);
+      }
       // Solve to the wrist in the rotated glove frame, including reload cant.
       target.set(side * .032, -.022, .038).applyQuaternion(hand.quaternion).add(hand.position);
       const liftArm = right ? 0 : wave;
@@ -417,7 +431,7 @@ export function createAthlete(team, createTagger, id = 0) {
     for (const flash of flashes.values()) {
       const materials = new Set();
       for (const child of flash.children) {
-        child.geometry.dispose();
+        if (!child.isSprite) child.geometry.dispose();
         materials.add(child.material);
       }
       for (const material of materials) material.dispose();

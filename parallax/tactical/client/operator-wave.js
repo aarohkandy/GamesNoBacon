@@ -25,13 +25,35 @@ function extended(id) {
   ]
 }
 
-function palmShape(geometry, fingers, side) {
+// The fingertip bends under its upper guard. The thumb rotates across the
+// palm, meeting the pad just beyond the side of the module. Profiles are
+// in left-glove space and use the same stations as the neutral grip.
+function contact(id) {
+  if (id === 'thumb') return [
+    [.018,.003,.038,.018],[.029,.027,.031,.021],[.037,.046,.015,.018],
+    [.043,.055,-.007,.016],[.044,.059,-.033,.014],[.042,.059,-.048,.008],
+  ]
+  if (id === 'index' || id === 0) return [
+    [-.038,.04,-.014,.013],[-.034,.044,-.045,.015],[-.018,.054,-.075,.012],
+    [.01,.059,-.086,.011],[.03,.059,-.077,.01],[.042,.059,-.063,.008],
+  ]
+  if (id === 'tape') return [[-.031,.046,-.056,.014],[-.022,.051,-.068,.014]]
+  if (id === 'guard') return [
+    [-.04,.044,-.046,.012],[-.029,.051,-.067,.011],[-.022,.055,-.077,.009]
+  ]
+  if (id === 'emitter') return [
+    [.03,.059,-.078,.011],[.039,.059,-.068,.01],[.042,.059,-.062,.006]
+  ]
+}
+
+function palmShape(geometry, fingers, side, shape) {
   const src = geometry.attributes
   const positions = new THREE.BufferAttribute(new Float32Array(src.position.count*3),3)
   const normals = new THREE.BufferAttribute(new Float32Array(src.normal.count*3),3)
   for (const { start, sides, id, hand } of fingers) {
     if (hand !== side) continue
-    const path = extended(id)
+    const path = shape(id)
+    if(!path) continue
     if (side > 0) for (const point of path) point[0] = -point[0]
     const centres = path.map(row => new THREE.Vector3().fromArray(row))
     for (let j=0; j<path.length; j++) {
@@ -52,13 +74,16 @@ function palmShape(geometry, fingers, side) {
 }
 
 export function fitWave(geometry, fingers) {
-  // Hand shapes are shared by every rig. Only their two influences change
-  // per player, so a wave and a local mirror can use the same skin batch.
-  const left = palmShape(geometry,fingers,-1)
-  const right = palmShape(geometry,fingers,1)
+  // The field grip needs only a wave. Wrist equipment lets the remaining
+  // three fingers stay open independently as the thumb and index close.
+  const fingersOnly = id => id>=1 && id<=3 ? extended(id) : null
+  const openPair = id => id===0 || id==='thumb' || id==='tape' ? extended(id) : null
+  const wrist = fingers.some(finger=>finger.id==='emitter')
+  const poses = wrist ? [fingersOnly, openPair, contact] : [extended]
+  const shapes = poses.flatMap(pose=>[-1,1].map(side=>palmShape(geometry,fingers,side,pose)))
   geometry.morphTargetsRelative = true
-  geometry.morphAttributes.position = [left.positions,right.positions]
-  geometry.morphAttributes.normal = [left.normals,right.normals]
+  geometry.morphAttributes.position = shapes.map(shape=>shape.positions)
+  geometry.morphAttributes.normal = shapes.map(shape=>shape.normals)
 }
 
 export function waveLift(state) {

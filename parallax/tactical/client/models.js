@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
+import { fingerPulse, strike } from './finger-pulse.js'
 import { createAthlete } from './avatars.js'
 import { createGauntlet, createTerminal } from './gloves.js'
 import { createCoilGlow, createTagger, createWristFlash, createWristModule } from './taggers.js'
@@ -52,9 +53,10 @@ export function createViewModel(camera) {
   terminal.panel.traverse(part => {
     if (part instanceof THREE.Mesh && part.material.isMeshBasicMaterial) part.material = part.material.clone()
   })
+  const sparkle = fingerPulse('a')
   const discharge = new THREE.PointLight(0xffffff, 0, .32, 2)
   discharge.name = 'Emitter spill'
-  group.add(support.frame, grip.frame, mount, terminal.panel, discharge)
+  group.add(support.frame, grip.frame, mount, terminal.panel, discharge, sparkle)
   camera.add(group)
   const rack = new Map()
   const offset = new THREE.Vector3()
@@ -187,6 +189,7 @@ export function createViewModel(camera) {
     glow.scale.setScalar(glow.userData.radius * (3.65 + 2.6 * pulse))
     current.dial.color.setScalar(.117 + .255 * exposure + .29 * pulse)
     glow.material.opacity = .033 + .056 * fraction * exposure + .012 * Math.sin(time * 3.2) + .27 * pulse
+    strike(sparkle, team, right ? age : 10, grip.tip)
     discharge.position.copy(grip.tip)
     discharge.position.z += .058
     discharge.color.copy(glow.material.color)
@@ -213,6 +216,7 @@ export function createViewModel(camera) {
 
   function dispose() {
     group.removeFromParent()
+    sparkle.material.dispose()
     support.dispose()
     grip.dispose()
     for (const { flash, glow, meter, dial } of rack.values()) {

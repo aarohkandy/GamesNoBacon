@@ -11,10 +11,10 @@ const finite = value => Number.isFinite(value) ? clamp(value,-1.4,1.4) : 0
 export function mirroredArm(side) {
   const offset = new Vector3(), bend = new Vector3()
   const orientation = new Quaternion(), open = new Quaternion(.5,-side*.5,side*.5,.5)
-  const state = { amount:0, spread:0, bend, pose, reset }
+  const state = { amount:0, spread:0, touch:0, pair:0, bend, pose, reset }
 
   function reset() {
-    state.amount = state.spread = 0
+    state.amount = state.spread = state.touch = state.pair = 0
   }
 
   function pose(cue, shoulder, glove, invSpine, dt, spacing) {
@@ -58,8 +58,10 @@ export function mirroredArm(side) {
       else orientation.slerp(handRotation,alpha)
       const curls = cue.curls
       const closed = curls?.length === 5 ? clamp((finite(curls[2])+finite(curls[3])+finite(curls[4]))/3,0,1) : .44
-      const extension = cue.pinch ? .11 : 1-closed
-      state.spread += (extension-state.spread)*alpha
+      const openPair = Number.isFinite(curls?.[1]) ? 1-clamp(curls[1],0,1) : .65
+      state.spread += (1-closed-state.spread)*alpha
+      state.pair += (openPair-state.pair)*alpha
+      state.touch = damp(state.touch,cue.pinch?1:0,36,dt)
     }
     if (state.amount < .001) {
       reset()
@@ -87,7 +89,9 @@ export function crossing(motion) {
 
 // Move the module from the selected glove frame into mount space. The
 // left-handed setting mirrors the hardware along the local thumb axis.
-export function seatCoil(module, socket, glove, side) {
+const contact = new Vector3(-.042,.059,-.056)
+export function seatCoil(module, socket, glove, side, muzzle, touch) {
+  muzzle.position.set(.021,.041,-.14).lerp(contact,touch)
   module.scale.x = side
   rotation.copy(socket.quaternion).invert()
   module.position.copy(glove.position).sub(socket.position).applyQuaternion(rotation)
