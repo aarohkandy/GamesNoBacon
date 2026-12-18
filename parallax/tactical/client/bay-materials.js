@@ -1,3 +1,4 @@
+import { albedo, weathering } from './bay-weathering.js'
 import { printShop } from './bay-lettering.js'
 import * as T from 'three'
 import { interior, setGlassShader } from './metro-rooms.js'
@@ -166,7 +167,9 @@ export function bayMaterials(low) {
     paint:material(.66,0,{map}),
     neon:new T.MeshBasicMaterial({vertexColors:true,map,color:new T.Color(1.54,1.26,1.06)}),
     light:new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(2.5,2,1.7)}),
+    bark:material(.93,0,{map:albedo('palm_bark',low),color:new T.Color(1.45,1.23,.98)}),
     leaf:material(.82,0,{side:T.DoubleSide})
   }
+  weathering(materials,low)
   return { materials,uv }
 }

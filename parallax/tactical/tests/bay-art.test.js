@@ -1,0 +1,102 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { bayCity } from '../client/bay-city.js'
+import { baySky } from '../client/bay-horizon.js'
+import { bayGround } from '../client/bay-ground.js'
+import { routeFor } from '../client/explore/routes.js'
+import { activateMap, activateExplore } from '../shared/arena.js'
+import { gates, boatDeck } from '../shared/bay-explore.js'
+import { spawns, sites } from '../shared/bay.js'
+
+// Use the actual geometry and shader bindings without reading a filesystem
+// texture in a DOM-less test. Browser proof exercises the shaders separately.
+function fixture(t,quality){
+  const previous=globalThis.document
+  const gradient=()=>({addColorStop(){}})
+  const ctx=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient},{get:(o,k)=>o[k]??(()=>{})})
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  try {
+    const stub=()=>new T.Texture()
+    t.mock.method(T.TextureLoader.prototype,'load',stub)
+    t.mock.method(HDRLoader.prototype,'load',stub)
+    const scene=new T.Scene()
+    activateMap('bay')
+    const ground=bayGround(scene,quality)
+    const city=bayCity(scene,quality)
+    const sky=baySky(scene,quality)
+    const camera=new T.PerspectiveCamera(72,16/9,.055,1100)
+    function update(time){
+      city(time,camera)
+      sky(time,camera)
+      scene.updateMatrixWorld(true)
+    }
+    update(3)
+    return {scene,ground,update}
+  } finally {
+    if(previous===undefined)delete globalThis.document
+    else globalThis.document=previous
+    t.mock.restoreAll()
+  }
+}
+
+test('The whole bay, both decks and terrain fit the indexed geometry budget',t=>{
+  const costs=[]
+  for (const quality of ['low','high']){
+    const {scene,ground}=fixture(t,quality)
+    let triangles=0,draws=0
+    scene.traverse(m=>{
+      if(!m.isMesh)return
+      const g=m.geometry
+      g.computeBoundingSphere()
+      assert.ok(Number.isFinite(g.boundingSphere.radius)&&g.boundingSphere.radius>0,m.name)
+      for(const a of Object.values(g.attributes)){
+        assert.equal(a.count,g.attributes.position.count)
+        assert.ok(a.array.every(Number.isFinite),m.name)
+      }
+      assert.ok(g.index.array.every(i=>i<g.attributes.position.count),m.name)
+      draws++
+      triangles+=g.index.count/3
+    })
+    assert.ok(draws<50,'draws '+draws)
+    assert.ok(triangles<400000,'triangles '+triangles)
+    costs.push(triangles)
+    ground.dispose()
+    assert.equal(scene.getObjectByName('San Francisco / waterfront'),undefined)
+  }
+  assert.ok(costs[0]<costs[1])
+})
+
+test('Boarding gates follow the mode and all player and recorder starts have physical clearance',t=>{
+  const {scene,update}=fixture(t,'medium')
+  const access=scene.getObjectByName('Pier 43 / access gates')
+  assert.ok(access.visible)
+  activateExplore('bay')
+  update(10)
+  assert.equal(access.visible,false)
+  const city=scene.getObjectByName('San Francisco / wharf')
+  const ray=new T.Raycaster()
+  for(const p of [...spawns.a,...spawns.b,...sites,...routeFor('bay').stops]){
+    const at=new T.Vector3(p.x,(p.y??0)+1.55,p.z)
+    ray.far=.35
+    for(const direction of [[1,0,0],[-1,0,0],[0,0,-1],[0,0,1]]){
+      ray.set(at,new T.Vector3(...direction))
+      assert.equal(ray.intersectObject(city).length,0,p.name||p.id||JSON.stringify(p))
+    }
+  }
+  for(const [l,r] of gates){
+    ray.set(new T.Vector3((l+r)*.5,.7,-51.5),new T.Vector3(0,0,-1))
+    ray.far=1.5
+    assert.equal(ray.intersectObject(city).length,0)
+  }
+  for (const [x,y] of [[-12,0],[-8.4,boatDeck]]){
+    ray.far=1
+    ray.set(new T.Vector3(x,y+.75,-110),new T.Vector3(0,-1,0))
+    const hit=ray.intersectObject(city)[0]
+    assert.ok(hit && Math.abs(hit.point.y-y)<.05)
+  }
+  activateMap('bay')
+  update(12)
+  assert.ok(access.visible)
+})

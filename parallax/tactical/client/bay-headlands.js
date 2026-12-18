@@ -22,7 +22,7 @@ function ground(x,z) {
 
 export function headlands(scene,low) {
   const pos=[],indices=[],color=[]
-  const columns=low?159:258,rows=low?71:106
+  const columns=low?137:211,rows=low?64:82
   for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
     const x=(i/columns-.5)*879, z=-74-j/rows*377
     const y=ground(x,z)

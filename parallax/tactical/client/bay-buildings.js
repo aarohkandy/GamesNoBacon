@@ -119,7 +119,10 @@ function shopFace(f,w,inside,i,uv,low,tone) {
     const span=(w-.5)/n
     for(let j=0;j<n;j++){
       const x=-w*.5+.25+j*span, c=j%2===0&&tone%2===0?0xe2caa6:tint
-      f.quad('shell',c,f.p(x,2.61,1.28),f.p(x+span,2.61,1.28),f.p(x+span,2.96,.13),f.p(x,2.96,.13))
+      const left=f.p(x,2.61,1.28),right=f.p(x+span,2.61,1.28)
+      const highLeft=f.p(x,2.96,.13),highRight=f.p(x+span,2.96,.13)
+      f.quad('shell',c,left,right,highRight,highLeft)
+      f.quad('shell',c,right,left,highLeft,highRight)
       f.face(x+span*.5,2.51,1.28,span,.207,c,'shell')
     }
     f.box(0,2.58,1.22,w-.49,.053,.067,iron)
@@ -170,7 +173,7 @@ function victorian(kit,b,i,uv,low) {
     if(courtyard||(!low&&street&&i%5===0))escape(f,.25,Math.min(3.6,width-.5),h,levels,low)
     if(street&&(i%2===1||Math.abs(dx)<8))blade(f,width*.436*(nx>0?-1:1),5.84,bladeFor[tenant],uv)
     f.pipe(-width*.5+.125,h*.5,.131,.063,h,ash)
-    if(!low)for(let n=-width*.5+.15;n<width*.5;n+=.36)f.box(n,h-.43,.113,.083,.185,.173,chalk,'trim')
+    if(!low)for(let n=-width*.5+.15;n<width*.5;n+=.36)f.face(n,h-.43,.144,.083,.185,chalk,'trim')
   })
   roofPlant(world,b,i)
 }

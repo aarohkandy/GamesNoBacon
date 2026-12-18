@@ -8,12 +8,16 @@ export function palm(kit,b,rand,low) {
   f.box(x,h-.045,z,w+.08,.09,w+.08,0x70675b)
   f.box(x,h+.001,z,w-.193,.01,w-.193,0x3b3528,'trim')
   const height=4.97+rand()*3.42
-  f.pipe(x,h+height*.5,z,.172,height,0x8a724c,'wood',9)
-  for(let i=0;i<height/.197;i++){
-    const radius=.178+Math.pow(1-i*.197/height,4)*.087
-    f.pipe(x,h+i*.197,z,radius,.112,0x715236,'trim',8)
+  const lathe=low?7:10
+  const profile=[[0,.277],[.38,.225],[height*.48,.164],[height-.74,.16],[height,.302]]
+  for(let j=1;j<profile.length;j++)for(let k=0;k<lathe;k++){
+    const [a,r0]=profile[j-1],[b,r1]=profile[j]
+    const bark=(i,y,r)=>f.p(x+Math.sin(i*Math.PI*2/lathe)*r,h+y,z+Math.cos(i*Math.PI*2/lathe)*r)
+    const u=k/lathe,v=(k+1)/lathe
+    f.quad('bark',0xfff3e1,bark(k,a,r0),bark(k+1,a,r0),bark(k+1,b,r1),bark(k,b,r1),
+      [u,a*.57,v,a*.57,v,b*.57,u,b*.57])
   }
-  for(let i=0;i<8;i++)f.pipe(x,h+height-i*.117,z,.31-.012*i,.127,0x6c5334,'trim')
+  for(let i=0;i<5;i++)f.pipe(x,h+height-i*.136,z,.324-.023*i,.114,0x664c30,'trim',7)
   const top=h+height
   const count=low?15:25, seeds=[]
   for(let i=0;i<count;i++){
@@ -32,7 +36,7 @@ export function palm(kit,b,rand,low) {
       top+dy*u+2.77*u*(1-u)-Math.abs(v)*.44+y,
       z+sn*u*length+cs*v
     ]
-    const n=low?9:17
+    const n=low?8:15
     for(let k=0;k<n;k++){
       const t=k/n,e=(k+1)/n
       const w=.014*(1.4-t)
