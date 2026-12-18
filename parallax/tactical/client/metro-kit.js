@@ -21,8 +21,8 @@ export function streetscape(low) {
     const start = data.p.length / 3
     const side = Math.abs(nx) > Math.abs(nz)
     const flat = Math.abs(ny) > length * .7
-    const physical = ['shell', 'steel', 'trim', 'concrete'].includes(surface)
-    const rate = surface === 'shell' ? .29 : .62
+    const physical = ['shell', 'steel', 'trim', 'concrete', 'brick', 'planks', 'mortar'].includes(surface)
+    const rate = surface === 'shell' ? .29 : surface==='brick' ? .591 : surface==='mortar' ? .43 : .62
     let idx = 0
     for (const [x, y, z] of [a, b, c, d]) {
       data.p.push(x, y, z)
@@ -88,7 +88,7 @@ export function streetscape(low) {
       const object = new THREE.Mesh(geo,mat)
       object.name = name+' / '+key
       object.receiveShadow = mat.isMeshStandardMaterial
-      object.castShadow = key==='shell'||key==='concrete'||key==='steel'
+      object.castShadow = key==='shell'||key==='concrete'||key==='steel'||key==='brick'||key==='mortar'
       if(key==='trim'||key==='grille')object.userData.skipDeckReflection=true
       collection.add(object)
     }

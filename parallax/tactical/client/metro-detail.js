@@ -36,9 +36,7 @@ export function addDistrictDetails(kit,loc,low){
       face.face(px,y-height*.5-.2,.265,.084,.03,color,'led')
     }
   }
-  billboard(6.17,8.22,6.92,-.27,2.85,5.59,0)
   billboard(-6.14,-5.08,6.34,Math.PI-.22,2.58,4.87,3)
-  billboard(-10.46,21.51,7.42,1.31,2.9,5.56,2)
   billboard(23.04,14.1,7.71,-1.43,2.83,5.45,1)
   billboard(-15.07,-18.66,7.99,1.38,3.08,5.93,3)
   billboard(12.42,-33.83,7.63,-1.14,2.56,4.92,6)

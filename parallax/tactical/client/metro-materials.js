@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { streetFinishes } from './seattle-print.js'
 import { brushedSheet } from './case-lid.js'
 import { interior, setGlassShader } from './metro-rooms.js'
 
@@ -234,6 +235,7 @@ export function metroMaterials(low) {
   grille.roughnessMap=grain
   if(!low)grille.bumpMap=grain
   return {loc,clock,materials:{
+    ...streetFinishes(low,loc),
     shell:standard(.71,.09,.012), steel:standard(.55,.25,.006),trim:standard(.31,.44,.002),
     concrete:standard(.74,.08,.022),grille,
     glass,haze,screen:displays,sign:luminous(atlas,.72),led:luminous(null,1.06),

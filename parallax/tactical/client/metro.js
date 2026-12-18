@@ -1,3 +1,5 @@
+import { fishFreight } from './seattle-stalls.js'
+import { heritageShop } from './seattle-arcade.js'
 import { buildTransit } from './rainline.js'
 import { boxes,sites } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
@@ -105,6 +107,7 @@ export function buildMetro(scene,quality='medium'){
     }
   }
   function shop(b,index){
+    if((b.x===-15.5||b.x===13.75)&&b.z>19)return heritageShop(kit,b,loc,low)
     const {x,z,w,d,h,tone}=b
     const tint=shells[tone],light=accent[tone]
     const label=signs[index%signs.length]
@@ -237,6 +240,7 @@ export function buildMetro(scene,quality='medium'){
     }
   }
   function railing(b) {
+    if(b.x<0&&b.z===19.5)return fishFreight(kit,b,loc,low)
     const {x,z,w,h,d,tone}=b
     const curbside=w<8&&d<8
     if(curbside){
