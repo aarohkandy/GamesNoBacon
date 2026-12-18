@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { streetscape } from './metro-kit.js'
+import { lifeRing } from './bay-market.js'
+import { cabinTile } from './bay-boatyard.js'
 import { cord } from './bay-lines.js'
 
 const ivory=0xe6d5ae, teal=0x254843, red=0xab4029, brass=0xc88f43, coal=0x22292a
@@ -45,7 +47,7 @@ function hull(f,length,beam,bottom,tint,low){
       }
       cord(f,[l[0],l[1]+.424,l[2]],[r[0],r[1]+.424,r[2]],.024,0,coal)
     }
-    f.quad('stone',0xa4825d,point(-1,i,5),point(1,i,5),point(1,i-1,5),point(-1,i-1,5))
+    f.quad('boat',0xe1c9aa,point(-1,i,5),point(1,i,5),point(1,i-1,5),point(-1,i-1,5),cabinTile(6))
   }
   for(const s of sides){
     const k=s>0?port.length-1:0
@@ -53,32 +55,92 @@ function hull(f,length,beam,bottom,tint,low){
   }
 }
 
-function cabin(f,length,beam,y,tint,tug,low){
-  const d=length*.341,w=beam*1.49,v=length*.031
-  f.box(0,y+1.271,v,w,1.47,d,ivory,'stone')
-  f.box(0,y+2.369,v,w*.966,.78,d*.98,0x304151,'glass')
+function cabin(f,length,beam,y,tint,tug,low,index) {
+  const d=length*(tug?.34:.263+.026*(index%3))
+  const h=beam*(tug?.67:.607)
+  const l=d/2, v=length*(tug?.04:.062)
+  const edge=tint===ivory?(index%2?0x315760:0x6d3025):tint
+  const white=0xffffff
+  // Taper each side of the wheelhouse toward a chamfered bow. Narrow
+  // mullions and the wiper belong to a single panel of laminated glass.
+  const cuts=[[-h,-l],[-h,l*.71],[-h*.62,l],[h*.62,l],[h,l*.71],[h,-l]]
+  const segments=[4,1,3,1,4,3]
+  for(let k=0;k<cuts.length;k++){
+    const [x,z]=cuts[k],[x1,z1]=cuts[(k+1)%cuts.length]
+    const count=segments[k]
+    function point(t,dy,r=1) {
+      return f.p((x+(x1-x)*t)*r,y+dy,v+(z+(z1-z)*t)*r)
+    }
+    function board(t,u,a,b,start,end,color,surface='stone',cell=null) {
+      f.quad(surface,color,point(t,a,start),point(u,a,start),point(u,b,end),point(t,b,end),cell)
+    }
+    board(0,1,.87,1.88,1.076,1,ivory)
+    board(0,1,1.8,1.96,1.042,1.036,edge)
+    board(0,1,1.952,2.684,1,.967,ivory)
+    board(0,1,2.591,2.73,.982,1.08,0x4b3929)
+    board(0,1,2.72,2.857,1.08,1.08,edge)
+    board(0,1,2.854,2.911,1.084,1.047,ivory)
+    const a=point(1,2.905,1.049),b=point(0,2.905,1.049)
+    const crown=f.p(0,y+3.084,v)
+    f.quad('stone',index%2?0xcabda5:0xe5d9c4,b,a,crown,crown)
+    for(let i=0;i<count;i++) {
+      board((i+.039)/count,(i+.961)/count,1.968,2.622,1.012,.979,white,'boat',cabinTile((i+k+index)%4))
+    }
+    if(k===0||k===4){
+      const begin=k===0?.26:.15
+      board(begin,begin+.59,1.227,1.717,1.067,1.029,white,'boat',cabinTile(index+7))
+      const u=k===0?.126:.74
+      board(u-.066,u+.066,1.24,1.72,1.067,1.03,white,'boat',cabinTile(4))
+      const door=k===0?.173:.825
+      cord(f,point(door,1.101,1.08),point(door,2.705,1.017),.028,0,brass)
+    }
+    if(k===2)for(const u of [.24,.76]){
+      board(u-.133,u+.133,1.237,1.72,1.067,1.03,white,'boat',cabinTile(4))
+    }
+  }
+  lifeRing(f,0,y+1.538,v-l*1.126,.383,true,'stone')
   for(const s of sides){
-    for(let j=-2;j<=2;j++)f.box(s*w*.49,y+2.384,v+j*d*.237,.084,.753,.085,ivory,'stone')
-    for(let j=-2;j<=2;j++)f.box(j*w*.231,y+2.384,v+s*d*.489,.082,.747,.073,ivory,'stone')
-    f.box(s*w*.48,y+2.007,v,.17,.106,d+.088,teal,'stone')
-    f.box(0,y+1.613,v+s*d*.5,w-.48,.317,.034,0x495759,'glass')
     if(!low)for(let j=-2;j<=1;j++) {
       // Rubber fenders hang from the rail and kiss the waterline.
       const z=length*j*.127
       f.pipe(s*beam*.994,y+.641,z,.14,.49,coal,'stone',6)
+      cord(f,f.p(s*beam*.994,y+.87,z),f.p(s*beam*.968,y+1.497,z),.018,0,0x9a8561)
+    }
+    f.box(s*h,y+2.981,v,.2,.13,.149,s===1?0x6becb5:0xf04d29,'light')
+    cord(f,f.p(s*h*.91,y+2.91,v-.076),f.p(s*h*.96,y+2.95,v+.46),.056,0,coal)
+    if(tug)cord(f,f.p(s*h*1.07,y+2.15,v-l),f.p(s*h*1.07,y+2.15,v+.61*l),.028,0,brass)
+  }
+  const radius=tug?.498:.155
+  f.pipe(0,y+3.262,v-d*.36,radius,.8,coal,'stone')
+  f.pipe(0,y+3.389,v-d*.36,radius+.016,.198,red,'stone')
+  f.pipe(0,y+3.691,v-d*.36,radius+.034,.081,coal,'stone')
+  f.box(0,y+3.041,v+l*.409,h*.83,.174,l*.497,0x604a31,'stone')
+  f.box(0,y+3.126,v+l*.409,h*.78,.041,l*.46,0x3e5966,'glass')
+  return h*2
+}
+
+function crabPots(f,length,beam,low,index){
+  const pots=index%2 ?[-.49,.49]:[0]
+  const r=Math.min(beam*.38,.65),steps=low?6:9
+  for(const x of pots){
+    const z=-length*.309,u=x*beam
+    const high=index%2===0?2:1
+    const at=(i,y)=>f.p(u+Math.sin(i*Math.PI*2/steps)*r,y,z+Math.cos(i*Math.PI*2/steps)*r)
+    for(let j=0;j<high;j++){
+      const a=sea+1.093+j*.55,b=a+.55
+      for(let k=0;k<steps;k++){
+        const panel=(p,q,c,d)=>f.quad('boat',0xe9d1ab,p,q,c,d,cabinTile(5))
+        panel(at(k,a),at(k+1,a),at(k+1,b),at(k,b))
+        if(j===high-1)panel(at(k,b),at(k+1,b),f.p(u,b,z),f.p(u,b,z))
+        cord(f,at(k,b),at(k+1,b),.032,0,coal)
+      }
+      f.pipe(u,a+.29,z,.182,.483,j%2?red:brass,'stone',5)
     }
   }
-  f.box(0,y+2.799,v,w+.39,.143,d+.26,tint===ivory?teal:tint,'stone')
-  f.box(0,y+2.904,v,w+.24,.067,d+.15,ivory,'stone')
-  const radius=tug?.548:.196
-  f.pipe(0,y+2.84,v-d*.43,radius,1.68,coal,'stone')
-  f.pipe(0,y+3.389,v-d*.43,radius+.016,.245,red,'stone')
-  f.pipe(0,y+3.691,v-d*.43,radius+.034,.081,coal,'stone')
-  for(const s of sides){
-    f.box(s*(w+.14)*.5,y+2.989,v,.133,.13,.149,s===1?0x65dba3:0xf04d29,'light')
-    if(tug)f.box(s*(w+.16)*.5,y+2.361,v,.069,.226,d*.95,0xffcb87,'light')
-  }
-  return w
+  const fore=length*.299
+  f.box(0,sea+1.162,fore,1.02,.19,length*.118,ivory,'stone')
+  f.box(0,sea+1.271,fore,.914,.077,length*.107,0x465052,'glass')
+  for(const x of [-.291,0,.291])f.box(x,sea+1.317,fore,.051,.057,length*.108,brass,'stone')
 }
 
 function mast(f,w,y,h,tug,low){
@@ -104,7 +166,7 @@ export function marina(kit,low){
     const sign=index%2?1:-1
     const f=kit.frame(x,z,0,sign)
     hull(f,length,beam,sea,tint,low)
-    const w=cabin(f,length,beam,sea,tint,false,low)
+    const w=cabin(f,length,beam,sea,tint,false,low,index)
     mast(f,w,sea,index%3?6.481:7.683,false,low)
     for(const s of sides){
       const anchorX=[-31,-8,8,31,-38,35,-52,52][index]
@@ -112,15 +174,15 @@ export function marina(kit,low){
       const edge=kit.frame().p(anchorX,.48,z+s*length*.454)
       cord(f,f.p(side*sign*beam*.792,sea+1.078,s*length*.29),edge,.039,.343,0x977452)
     }
-    for(const s of sides)f.box(s*.627,sea+1.389,-length*.301,.996,.75,1.03,index%2?red:teal,'stone')
+    crabPots(f,length,beam,low,index)
   }
 }
 
-export function harborTug(scene,low){
+export function harborTug(scene,low,boat){
   const kit=streetscape(low)
   const f=kit.frame()
   hull(f,18.37,3.148,0,teal,low)
-  const w=cabin(f,18.37,3.148,0,red,true,low)
+  const w=cabin(f,18.37,3.148,0,red,true,low,8)
   mast(f,w,0,5.597,true,low)
   for(const s of sides) {
     f.pipe(s*1.091,1.322,-6.07,.51,.692,brass,'stone')
@@ -128,7 +190,7 @@ export function harborTug(scene,low){
   }
   const stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.71})
   const tug=kit.finish('Bay Lines / tender',{
-    stone, glass:stone, leaf:stone, light:new T.MeshBasicMaterial({vertexColors:true})
+    boat, stone, glass:stone, leaf:stone, light:new T.MeshBasicMaterial({vertexColors:true})
   })
   const pose=new T.Vector4()
   scene.add(tug)

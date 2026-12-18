@@ -6,14 +6,14 @@ const dark=0x1c2c2c, metal=0x647170, brass=0xb78647, rope=0xbd995f
 const ink=0x27333a, white=0xffeccc, red=0xb74421, sea=0x38605e
 const sides=[-1,1]
 
-export function lifeRing(f,u,y,v,r,low){
+export function lifeRing(f,u,y,v,r,low,surface='trim'){
   const n=low?12:20
   const at=(angle,reach)=>[u+Math.sin(angle)*r*reach,y+Math.cos(angle)*r*reach]
   for(let j=0;j<n;j++){
     const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n
     const [x1,y1]=at(a,.85),[x2,y2]=at(b,.85)
     const strapping=j%(n/4)===0
-    f.beam(x1,y1,x2,y2,v,r*.32,r*.33,strapping?white:red,'trim')
+    f.beam(x1,y1,x2,y2,v,r*.32,r*.33,strapping?white:red,surface)
     if(!low){
       const [u,t]=at(a,strapping?.93:1.12),[q,m]=at(b,1.083)
       cord(f,f.p(u,t,v+r*.16),f.p(q,m,v+r*.16),.012,0,rope)

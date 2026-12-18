@@ -1,3 +1,4 @@
+import { boatyard } from './bay-boatyard.js'
 import { marina, harborTug } from './bay-marina.js'
 import { gates } from '../shared/bay-explore.js'
 import { terraces } from './bay-terraces.js'
@@ -60,12 +61,13 @@ export function baySky(scene,quality) {
   const sky=bayCoast(scene,low,tideline)
   shoreline(world)
   marina(kit,low)
-  const tug=harborTug(scene,low)
+  const boat=boatyard(low)
+  const tug=harborTug(scene,low,boat)
   const material=(roughness,metalness=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness,metalness})
   const group=kit.finish('San Francisco / Marin',{
     steel:material(.5,.29),light:new T.MeshBasicMaterial({ vertexColors:true }),
     leaf:new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.71}),
-    terrace,stone:material(.86),glass:material(.27,.43)
+    boat,terrace,stone:material(.86),glass:material(.27,.43)
   })
   group.traverse(o=>{o.castShadow=false})
   scene.add(group)
