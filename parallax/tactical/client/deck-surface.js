@@ -1,3 +1,4 @@
+import { coatLanding } from './aphelion/coating.js'
 import { eveningLight,extension } from './seattle/pavement.js'
 import * as THREE from 'three'
 import { bindAsphalt, rainHeaders, rainRelief, wetSignal } from './rain-surface.js'
@@ -139,7 +140,12 @@ const wetLight = /* glsl */`
     float spread=clamp(.09+roughnessFactor*2.92-puddle*.24,0.,3.6);
     vec3 reflection=textureLod(deckMirror,clamp(st+smear,vec2(.002),vec2(.998)),spread).rgb;
     float wet=(.06+soaked*.49+puddle*.43)*(1.-paint*.42);
-    float factor=wet*border*fresnel*patina.r;
+    if(deckCarrier>.5) {
+      float service=1.-smoothstep(2.1,8.9,abs(floorXZ.x));
+      wet=.129+wet*.942+.149*service;
+      fresnel+=.044;
+    }
+    float factor=clamp(wet*border*fresnel*patina.r,.0,.747);
     outgoingLight=mix(outgoingLight,reflection,factor);
   }
 `
@@ -180,6 +186,7 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));
       `)
       .replace('#include <opaque_fragment>',(city?'outgoingLight+=shopBounce*diffuseColor.rgb*3.7;':'')+wetLight+(releaseRoad?wetSignal:'')+'\n#include <opaque_fragment>')
+    if(!city)coatLanding(program,atlas.image.width===1024)
   }
   material.addEventListener('dispose',()=>{
     district?.dispose()

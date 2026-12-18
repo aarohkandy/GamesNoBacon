@@ -1,3 +1,4 @@
+import { plate } from './aphelion/coating.js'
 import * as THREE from 'three'
 import { carrierLight } from './void-light.js'
 
@@ -90,16 +91,10 @@ const surfaceFragment = /* glsl */`
 `
 
 export function hullPaint(uniforms,quality='medium') {
-  function plate(channel) {
-    if(typeof Image==='undefined')return null
-    const t=new THREE.TextureLoader().load('/ship/blue_metal_plate_'+channel+'_1k.jpg')
-    t.wrapS=t.wrapT=THREE.RepeatWrapping
-    t.anisotropy=quality==='low'?1:4
-    return t
-  }
+  const low=quality==='low'
   return new THREE.ShaderMaterial({
-    uniforms:{...uniforms,uMetal:{value:plate('diff')},uNormals:{value:plate('nor_gl')},
-      uFinish:{value:plate('arm')}},
+    uniforms:{...uniforms,uMetal:{value:plate('diff',low)},uNormals:{value:plate('nor_gl',low)},
+      uFinish:{value:plate('arm',low)}},
     defines:quality==='low'?{ECONOMY:1}:{},
     vertexColors:true, side:THREE.DoubleSide,
     vertexShader:surfaceVertex, fragmentShader:surfaceFragment

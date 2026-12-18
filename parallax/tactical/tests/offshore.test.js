@@ -310,3 +310,17 @@ test('The port shield reveals the planet while its mirror and instruments share 
   tick(8)
   assert.ok(!habitat.visible)
 })
+
+test('The arrival arm keeps two rigid links and sweeps the pressure seal above standing height',()=>{
+  const {scene,tick}=assemble(buildCarrierArea,'cape')
+  const get=id=>scene.getObjectByName('Arrival / '+id).position
+  const shoulder=get('shoulder drive'),elbow=get('elbow drive'),head=get('pressure head')
+  const xy=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+  for(let t=0;t<21;t+=.17){
+    tick(t)
+    assert.ok(Math.abs(xy(shoulder,elbow)-1.626)<1e-7)
+    assert.ok(Math.abs(xy(elbow,head)-1.774)<1e-7)
+    assert.ok(head.y>2.6)
+    assert.ok(Math.abs(xy(head,{x:5.708,y:3.026})-.335)<.0011)
+  }
+})

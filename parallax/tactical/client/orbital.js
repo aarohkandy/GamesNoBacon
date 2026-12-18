@@ -1,3 +1,6 @@
+import { coatWalls } from './aphelion/coating.js'
+import { deckPlan,junctionBoard,intake } from './aphelion/command.js'
+import { serviceBay } from './aphelion/service.js'
 import { port } from '../shared/cupola.js'
 import { boxes as activeBoxes } from '../shared/arena.js'
 import { north,south,capeExplore } from '../shared/cape-explore.js'
@@ -91,7 +94,9 @@ function building(dock,b,id){
       }else{
         f.plate(u,1.82,.01,step-.072,2.61,.091,.216,palette)
         f.plate(u,1.8,.098,step-.315,2.15,.037,.152,accent,'hull',(seed+i)%4)
-        fitBay(f,u,step-.29,seed+i*11,dock.low)
+        // The two arrival panels carry a live pressure rig and a readout.
+        const arrival=face===0&&((b.x===-8&&b.z===19.5&&i===n-1)||(b.x===9&&b.z===19.25&&i===0))
+        if(!arrival)fitBay(f,u,step-.29,seed+i*11,dock.low)
         if(!dock.low){
           for(const side of sides)for(const h of [.68,2.957]){
             const x=u+side*(step*.5-.226)
@@ -163,8 +168,9 @@ function moduleBridge(dock,b,id) {
   }
 }
 
-function junction(f,w,h,north,low) {
+function junction(f,w,h,north,fan) {
   const wide=w>8
+  if(wide)junctionBoard(f)
   const signWidth=wide?2.58:2.93,center=h-.77
   f.plate(0,center,.133,signWidth+.195,.854,.076,.112,iron)
   f.plate(0,center,.209,signWidth+.09,.773,.043,.067,coal)
@@ -180,25 +186,14 @@ function junction(f,w,h,north,low) {
     f.glow(x,center,.255,.062,.43,c,2.05)
     f.halo(x,center,.266,.511,c,.08)
     if(wide){
-      const a=2.949*s
-      f.plate(a,1.455,.12,2.253,2.279,.059,.175,graphite)
-      // The shutter banks flank a single route board above eye level.
-      // Raked blades give each recess a shaded pocket and a worn metal lip.
-      f.panel(a,1.47,.182,1.908,1.875,coal)
-      for(let j=0;j<8;j++){
-        const y=.64+j*.23
-        f.surface([[a-.93,y,.26],[a+.93,y,.26],[a+.93,y+.148,.188],[a-.93,y+.148,.188]],iron)
-        if(!low)f.panel(a,y,.262,1.86,.014,steel,'trim')
-      }
-      f.box(a+.55*s,1.47,.271,.081,1.901,.032,graphite,'trim')
-      if(!low)f.decal('chart'+(s<0?1:2),a-.62*s,.431,.184,.54,.129)
+      fan(f,s,north,c)
     }else{
       f.decal('chart'+(s>0?1:2),s*1.064,1.055,.124,.817,.253)
     }
   }
 }
 
-function cover(dock,b,id) {
+function cover(dock,b,id,fan) {
   const cargo=b.kind==='cargo',rim=b.kind==='wall'&&Math.max(b.w,b.d)>40
   const h=b.h,metal=cargo?[blueGrey,rust,0x85745b][b.tone%3]:b.kind==='planter'?iron:slate
   const core=dock.frame(b.x,b.z)
@@ -241,13 +236,16 @@ function cover(dock,b,id) {
       }
     }
     if(b.kind==='wall'&&w>5.5&&!rim&&h>2.5&&(face===0||face===2)){
-      junction(f,w,h,face===2,dock.low)
+      junction(f,w,h,face===2,fan)
     }
   })
 }
 
 export function buildOrbital(scene,quality='medium',materials=shipMaterials(quality==='low')) {
-  const dock=dockyard(quality,materials)
+  const plan=deckPlan(quality==='low')
+  const dock=dockyard(quality,{...materials,telemetry:plan.material})
+  const fans=[]
+  const register=(f,s,north,c)=>fans.push(intake(scene,dock,f,s,north,c))
   const gates=dockyard(quality,materials)
   for(const [index,box] of boxes.entries()){
     dock.locate(box.x,box.z)
@@ -255,13 +253,13 @@ export function buildOrbital(scene,quality='medium',materials=shipMaterials(qual
     if(opening){
       for(const section of opening.sections) {
         dock.locate(section.x,section.z)
-        cover(dock,section,index)
+        cover(dock,section,index,register)
       }
-      for(const span of opening.gates)cover(gates,span,index)
+      for(const span of opening.gates)cover(gates,span,index,register)
     }
     else if(box.kind==='house')building(dock,box,index)
     else if(box.kind==='arch')moduleBridge(dock,box,index)
-    else cover(dock,box,index)
+    else cover(dock,box,index,register)
   }
   for(const site of sites){
     const A=site.id==='A'
@@ -273,6 +271,8 @@ export function buildOrbital(scene,quality='medium',materials=shipMaterials(qual
   }
   pressureSystems(dock,boxes)
   skyline(dock,boxes)
+  const scanner=coatWalls(materials,dock.low)
+  const service=serviceBay(scene,dock,scanner)
   const machines=navigationBeacons(dock,scene)
   const group=dock.finish(scene)
   group.traverse(child=>{if(child.name.startsWith('Carrier / trim'))child.userData.skipDeckReflection=true})
@@ -282,6 +282,8 @@ export function buildOrbital(scene,quality='medium',materials=shipMaterials(qual
   portals.visible=activeBoxes!==capeExplore.boxes
   return function update(time,_camera) {
     portals.visible=activeBoxes!==capeExplore.boxes
-    markers(time);machines(time)
+    markers(time);machines(time);service(time)
+    plan.clock.value=time
+    for(const fan of fans)fan(time)
   }
 }
