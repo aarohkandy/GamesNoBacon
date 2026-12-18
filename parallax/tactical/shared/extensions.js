@@ -81,4 +81,17 @@ for(const z of [-5.7,.1,5.9]){
   pier.add('strut',44.62,z,44.92,z+.3,0,6.3)
 }
 
-export const extensions = { cape: hull.solids, ridge: club.solids, bay: pier.solids }
+// Covered reading terrace west of the court.
+const walk = route()
+walk.flight(-43,-39.8,9,3,3.04,16)
+walk.flight(-43,-39.8,-18,-12,3.04,16)
+walk.add('deck',-43,-12,-39.8,3,2.76,.28)
+walk.add('deck',-39.8,-9,-36.8,-5,2.76,.28)
+walk.add('guard',-36.97,-9,-36.8,-6.2,3.04,.84)
+walk.add('back',-43,-12,-42.83,3,3.04,.82)
+for (const z of [-12,-5,2.6]){
+  walk.add('strut',-43,z,-42.6,z+.4,0,2.76)
+  walk.add('strut',-40.2,z,-39.8,z+.4,0,2.76)
+}
+
+export const extensions = { quad: walk.solids, cape: hull.solids, ridge: club.solids, bay: pier.solids }

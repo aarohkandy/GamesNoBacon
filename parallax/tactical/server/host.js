@@ -340,7 +340,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
             (msg.name != null && typeof msg.name !== 'string') ||
             (msg.team != null && !['auto', 'a', 'b'].includes(msg.team))) return reject('Invalid player settings.')
         const map = msg.map ?? 'cape'
-        if (!['cape', 'ridge', 'bay'].includes(map)) return reject('Unknown arena.')
+        if (!['cape', 'ridge', 'bay', 'quad'].includes(map)) return reject('Unknown arena.')
         let recovery
         if (msg.resumeToken != null) {
           const match = msg.mode === 'lan' && shared &&

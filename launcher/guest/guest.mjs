@@ -54,7 +54,7 @@ export function parseInvite(raw) {
   }
   const query = new URLSearchParams(parts[2])
   if ([...query].some(([key,value])=>query.getAll(key).length!==1 ||
-        !(key==='mode' && value==='lan' || key==='arena' && ['cape','ridge','bay'].includes(value)))) {
+        !(key==='mode' && value==='lan' || key==='arena' && ['cape','ridge','bay', 'quad'].includes(value)))) {
     throw Error('The link must select a Parallax LAN arena.')
   }
   return { host, arena:query.get('arena') ?? 'cape' }
@@ -85,7 +85,7 @@ const boolean = v=>typeof v==='boolean'
 /** @type {Record<string,Record<string,(value:unknown)=>boolean>>} */
 const commands = {
   join: {
-    mode:v=>v==='lan', map:v=>v==='cape'||v==='ridge'||v==='bay', team:v=>typeof v==='string' && ['a','b','auto'].includes(v),
+    mode:v=>v==='lan', map:v=>v==='cape'||v==='ridge'||v==='bay'||v==='quad', team:v=>typeof v==='string' && ['a','b','auto'].includes(v),
     name:v=>typeof v==='string' && v.length<=18, level:range(1,10),
     resumeToken:v=>v===null || (typeof v==='string' && /^[\w-]{32}$/.test(v)),
     resumeAttempt:v=>typeof v==='string' && /^[0-9a-f]{48}$/.test(v)

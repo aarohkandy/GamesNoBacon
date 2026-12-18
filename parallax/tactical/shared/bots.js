@@ -39,6 +39,13 @@ const eye = p => (p.y || 0) + (p.crouch ? 1.02 : 1.55)
 // and the stair centreline are authored. Aim midway between the first riser
 // and the end wall so the bot can approach from either angle.
 const upperRoutes = {
+  quad: {
+    site: 'A', top: 3.04, overlook: { x:-37.5, y:4.44, z:-7 },
+    cover: {}, path: [
+      { x:-38.5, z:10.3 }, { x:-41.4, z:10.3 },
+      { x:-41.4, z:-19.5 }, { x:-38.5, z:-19.5 }
+    ]
+  },
   cape: {
     site: 'A', top: 3.04, overlook: { x: -31.12, y: 4.44, z: 4.1 },
     cover: { b: { x: -29.5, z: -23 } }, path: [
@@ -434,7 +441,11 @@ export function botInput(game, p, dt) {
     const route = mapId === 'bay' && p.x > 0 ? ferryGallery : upperRoutes[mapId]
     const [, south, north] = route.path
     const width = mapId === 'bay' ? 2 : 1.3
-    if (Math.abs(p.x - south.x) < width && p.z < south.z && p.z > north.z) {
+    // The west trestle projects over the wharf beyond the stair width.
+    // A replacement there must back away from the solid guard first.
+    const onPier = mapId === 'bay' && route === upperRoutes.bay &&
+      p.y >= route.top && dist(p, route.overlook) < 4
+    if (onPier || (Math.abs(p.x - south.x) < width && p.z < south.z && p.z > north.z)) {
       b.flank = upperPlan(p, now, dist(p, south) < dist(p, north), route, true)
     }
   }

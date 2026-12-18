@@ -5,7 +5,7 @@ import { auditTotals } from './audit.mjs'
 
 // Exactly one real opening round per arena, sequential, in a single worker.
 for (const [game, file, map] of [['crosswind', 'trials', 'storm'], ['parallax', 'parallax', 'cape'],
-  ['parallax', 'parallax', 'ridge'], ['parallax', 'parallax', 'bay']]) {
+  ['parallax', 'parallax', 'ridge'], ['parallax', 'parallax', 'bay'], ['parallax', 'parallax', 'quad']]) {
   const opts = parseOptions(['--map', map, '--workers', '1', '--mode', 'paired'])
   const work = schedule(opts)
   const [row] = await parallel(new URL('./dist/' + file + '.mjs', import.meta.url), [work[8]], opts)

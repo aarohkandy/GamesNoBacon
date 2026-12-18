@@ -1,3 +1,4 @@
+import * as quad from './quad.js'
 import * as bay from './bay.js'
 import * as cape from './cape.js'
 import * as ridge from './ridge.js'
@@ -34,7 +35,7 @@ function openArcade() {
 const openRidge = openArcade()
 // Each browser renders one arena. The server updates the current bindings
 // synchronously at the start of each room's independent simulation tick.
-const maps = { cape, ridge, bay }
+const maps = { cape, ridge, bay, quad }
 export let mapId = 'cape'
 export let { boxes, bounds, sites, spawns, nav, callouts } = cape
 export function activateMap(id, power = null) {
