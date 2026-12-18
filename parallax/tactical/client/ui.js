@@ -6,7 +6,7 @@ import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
 import { routeStory } from './route-story.js'
 import { gearIcon } from './ui-gear.js'
 
-const ARENAS = { cape: 'Aphelion', ridge: 'Seattle', bay: 'San Francisco' }
+const ARENAS = { cape: 'Aphelion', ridge: 'Seattle', bay: 'San Francisco', quad: 'UW Quad' }
 const rotation = Object.keys(ARENAS)
 const arenaName = ARENAS[mapId]
 const route = routeStory(mapId)
@@ -212,7 +212,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('map-detail').replaceChildren(cause, document.createElement('br'), effect)
   setText('map-name', arenaName)
   setText('score-map', arenaName)
-  setText('map-number', String(Object.keys(ARENAS).indexOf(mapId)+1).padStart(2,'0')+' / 03')
+  setText('map-number', String(Object.keys(ARENAS).indexOf(mapId)+1).padStart(2,'0')+' / '+String(Object.keys(ARENAS).length).padStart(2,'0'))
   /** @type {{lan: boolean, urls: string[], map?: string, level?: number, players?: number}} */
   let server = { lan: false, urls: [] }
   let camera = false, ready = false
@@ -448,7 +448,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('menu-error', false)
     const practice = e.submitter === button('camera-practice')
     camera = practice || e.submitter === button('play-camera')
-    byId('range-start').firstChild.textContent=mode==='explore'?'Explore ':'Start match '
+    setText('range-cta',mode==='explore'?'Explore':'Start match')
     connecting = true
     renderMode()
     try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber, camera, practice }) }

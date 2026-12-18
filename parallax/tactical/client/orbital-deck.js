@@ -1,3 +1,4 @@
+import { campusGround } from './quad/ground.js'
 import { bayGround } from './bay-ground.js'
 import * as THREE from 'three'
 import * as cape from '../shared/cape.js'
@@ -7,6 +8,7 @@ import { deckFields, wetMaterial } from './deck-surface.js'
 import { reflectionPass } from './deck-reflection.js'
 
 export function buildDeck(scene, quality='medium', mapId='cape') {
+  if(mapId==='quad') return campusGround(scene,quality)
   if(mapId==='bay') return bayGround(scene,quality)
   if(mapId!=='cape' && mapId!=='ridge') throw new RangeError('Unrecognized deck: '+mapId)
   const city=mapId==='ridge', arena=city?ridge:cape

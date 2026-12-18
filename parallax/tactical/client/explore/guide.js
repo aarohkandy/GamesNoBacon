@@ -15,7 +15,7 @@ export function createFieldGuide(session, motion) {
   const {route}=session
   const hud=el('hud')
   const previous = Array.from(hud.children, node=>({node,hidden:node.hasAttribute('hidden')}))
-  for(const {node} of previous)node.toggleAttribute('hidden', !['map-block','crosshair','hitmark','toast'].includes(node.id))
+  for(const {node} of previous)node.toggleAttribute('hidden', !['map-block','crosshair','hitmark'].includes(node.id))
   const oldField=el('field-status').hidden
   el('field-status').hidden=true
   const sheet=block(hud,'section',{position:'absolute',inset:'0',pointerEvents:'none'})

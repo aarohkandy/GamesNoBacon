@@ -1,3 +1,5 @@
+import { quadExplore } from './quad-explore.js'
+import { bayExplore } from './bay-explore.js'
 import * as quad from './quad.js'
 import * as bay from './bay.js'
 import * as cape from './cape.js'
@@ -54,4 +56,16 @@ export function activateMap(id, power = null) {
 if (typeof window !== 'undefined') {
   const requested = new URLSearchParams(window.location.search).get('arena')
   if (requested && Object.hasOwn(maps, requested)) activateMap(requested)
+}
+
+// Only local Explore sessions use these outer districts. Competitive play
+// restores the original geometry and keeps the same routes on every client.
+export function activateExplore(id) {
+  activateMap(id)
+  const area = id === 'bay' ? bayExplore : id === 'quad' ? quadExplore : null
+  if (area) {
+    boxes = area.boxes
+    bounds = area.bounds
+    callouts = area.callouts
+  }
 }

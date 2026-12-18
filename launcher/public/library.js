@@ -1,12 +1,12 @@
 const games = [
   {
     id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Control the uplink in Seattle, San Francisco or aboard Aphelion. Play with your camera or a mouse.',
+    description: 'Explore Seattle, San Francisco, the UW Quad and Aphelion, or play a 5v5 match. Play with your camera or a mouse.',
     guide: {
       '5v5': [
         ['Gear and aim', 'Press [B] to buy. Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
         ['Win five rounds', 'Stand still and hold [E]. Ember links at A or B for three seconds. Tide needs four seconds at the device to disconnect it.'],
-        ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. Open the Seattle shortcut or charge up on the San Francisco waterfront.'],
+        ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. Open the Seattle shortcut or charge up at the waterfront or the UW pavilion.'],
       ],
       Camera: [
         ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],

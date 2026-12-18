@@ -1,3 +1,4 @@
+import { mountCabin } from '../ride-cabin.js'
 import * as T from 'three'
 import { rainLine } from '../rainline.js'
 import { flightPose } from '../kestrel.js'
@@ -12,6 +13,11 @@ const plane = route([
   [-23,9,-162],[22,13,-157],[50,20,-113],[38,35,-75],[6,32,-46],
   [-30,30,-37],[-59,20,-27],[-74,14,7]
 ])
+const breeze=route([
+  [0,2.8,48],[0,3.3,32],[.4,4.1,14],[-2,9,3],[-12,15,3],
+  [-24,23,4],[-40,31,-14],[-27,32,-39],[0,26,-44],
+  [26,33,-35],[36,32,-7],[26,30,24],[7,21,38],[1,12,25]
+])
 const rail=rainLine()
 const deckPass = route([
   [-94,46,-100],[-75,47,-60],[-40,34,-18],[-18,27,18],
@@ -20,6 +26,14 @@ const deckPass = route([
 
 export function viewFor(id, fraction) {
   const t = Math.min(1,Math.max(0,fraction))
+  if(id==='quad'){
+    const position=breeze.getPointAt(t)
+    const target=breeze.getPointAt(Math.min(1,t+.055))
+    target.lerp(new T.Vector3(0,7,-8),T.MathUtils.smoothstep(t,.09,.34))
+    const delta=position.clone().sub(target)
+    return {position,yaw:Math.atan2(delta.x,delta.z),
+      pitch:-Math.atan2(delta.y,Math.hypot(delta.x,delta.z)),bank:.045*Math.sin(t*tau*2)}
+  }
   if(id==='ridge'){
     const f = (89 - 84*t)/rail.getLength()
     const position=rail.getPointAt(f)
@@ -48,17 +62,19 @@ export function viewFor(id, fraction) {
 }
 
 export function createRide(session) {
-  let recorders
+  let recorders,cabin
   const id=session.game.map
   function view({camera,scene}) {
     recorders??=deployRecorders(scene,session)
     recorders.update(camera)
-    if(!session.riding)return false
+    if(!session.riding){cabin?.hide();return false}
     const {rideTime,duration,pilotYaw,pilotPitch}=session.flight
     const {position,yaw,pitch,bank}=viewFor(id,rideTime/duration)
     camera.position.copy(position)
     camera.rotation.set(T.MathUtils.clamp(pitch+pilotPitch,-1.48,1.48),yaw+pilotYaw,bank,'YXZ')
+    if(id!=='quad')cabin??=mountCabin(scene,id)
+    cabin?.update(camera,session.game.time,pilotYaw,pilotPitch)
     return true
   }
-  return { view, close(){recorders?.dispose()} }
+  return { view, close(){cabin?.dispose();recorders?.dispose()} }
 }

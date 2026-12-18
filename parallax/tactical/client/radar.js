@@ -10,7 +10,8 @@ const colors = { a: '#ff864f', b: '#49d8d6' }
 const size = 360
 const margin = 18
 const span = size - margin * 2
-const scale = span / Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+const mapScale = () => span / Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+let scale = mapScale()
 const mapX = x => size / 2 + (x - (bounds.minX + bounds.maxX) / 2) * scale
 const mapZ = z => size / 2 + (z - (bounds.minZ + bounds.maxZ) / 2) * scale
 const tau = Math.PI * 2
@@ -21,7 +22,7 @@ function circle(ctx, x, y, r) {
   ctx.arc(x, y, r, 0, tau)
 }
 
-function paintMap(canvas) {
+function paintMap(canvas, field = false) {
   const floor = canvas.ownerDocument.createElement('canvas')
   floor.width = floor.height = size
   const ctx = floor.getContext('2d')
@@ -65,7 +66,7 @@ function paintMap(canvas) {
     ctx.strokeRect(x, y, w, h)
   }
   paintUpperDeck(ctx,mapId)
-  for (const site of sites) {
+  for (const site of field ? [] : sites) {
     const x = mapX(site.x)
     const y = mapZ(site.z)
     circle(ctx, x, y, site.r * scale)
@@ -297,12 +298,15 @@ export function drawPower(ctx, arena, power) {
 
 export function createRadar(canvas) {
   const ctx = canvas.getContext('2d')
+  scale = mapScale()
   const floor = paintMap(canvas)
+  let fieldFloor
   const contacts = new Map()
   let lastScan = -Infinity
   let round
   let team
   return function draw(game, view) {
+    scale = mapScale()
     const { time, players } = game
     if (round !== game.round || team !== view.team || time < lastScan) {
       contacts.clear()
@@ -328,7 +332,8 @@ export function createRadar(canvas) {
     ctx.save()
     ctx.setTransform(canvas.width / size, 0, 0, canvas.height / size, 0, 0)
     ctx.clearRect(0, 0, size, size)
-    ctx.drawImage(floor, 0, 0)
+    if(game.signals)fieldFloor??=paintMap(canvas,true)
+    ctx.drawImage(game.signals?fieldFloor:floor, 0, 0)
     drawPassage(ctx,mapId,game.power)
     if (view.alive) {
       ctx.save()

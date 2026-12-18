@@ -1,6 +1,6 @@
 import { routeFor } from './routes.js'
 import { visible, eyeHeight, movePlayer } from '../../shared/physics.js'
-import { callouts, mapId, spawns } from '../../shared/arena.js'
+import { activateExplore, callouts, mapId, spawns } from '../../shared/arena.js'
 import { createRangeSession } from '../practice.js'
 
 const planar = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
@@ -29,6 +29,7 @@ function readStop(stop, player, time, camera) {
 }
 
 export function createExpedition(storage) {
+  activateExplore(mapId)
   const route = routeFor(mapId)
   const id = mapId
   const origin = spawns.a[0]
@@ -43,7 +44,7 @@ export function createExpedition(storage) {
   let best = saved.best>0 && Number.isFinite(saved.best) ? saved.best : 0
   let trips = Number.isInteger(saved.trips) && saved.trips>0 ? saved.trips : 0
   let racing=false, elapsed=0, previous=0, finishedAt=-100
-  let threshold=.28, hold=0, latched=false, trigger=false
+  let threshold=.28, hold=0, latched=true, trigger=true
   let riding=false, rideTime=0, launchYaw=0, launchPitch=0, pilotYaw=0, pilotPitch=0
   let savedLocally=true
   const duration = id==='ridge'?15:id==='cape'?23:29

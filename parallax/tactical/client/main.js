@@ -250,7 +250,7 @@ function cue(e, view) {
     } else if (!local && !distant && passesNear(view, e)) audio.play('pass', { pan: sound.pan })
   } else if(e.type==='power'){
     audio.play(e.effect==='lift'?'lift':'charge')
-    const advantage=e.effect==='lift'?'Jump from the lit pad':mapId==='bay'?'Double reload speed in the field':'Arcade shortcut open. Double reload speed in the field'
+    const advantage=e.effect==='lift'?'Jump from the lit pad':mapId!=='ridge'?'Double reload speed in the field':'Arcade shortcut open. Double reload speed in the field'
     ui.notify(powerSites[mapId].name+' active. '+advantage+'.')
   } else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
   else if (e.type === 'swap' || e.type === 'reload') {
@@ -377,7 +377,7 @@ function frame(now) {
 let frames=0, fps=0, reportAt=performance.now()
 function publishDiagnostics(){
   if(!['localhost','127.0.0.1'].includes(location.hostname)||new URLSearchParams(location.search).get('qa')!=='1')return
-  Object.defineProperty(window,'__PARALLAX_TEST__',{value:Object.freeze({
+  const probe=Object.freeze({
     snapshot:()=>motion.snapshot(),
     game:()=>({
       ...renderer?.stats(),fps,cameraUnderLoad:motion.underLoad,renderedAt:lastRender,reload:player?.reload,arena:mapId,practiceTags:practice.hits,screen:practice.active?'practice':game?(ui.buyOpen?'buy':ui.blocked?'pause':'play'):'title',
@@ -386,6 +386,10 @@ function publishDiagnostics(){
       alive:player?.alive,energy:player?.ammo, credits:player?.money,team:player?.team,
       item:player?.gun,armor:player?.armor, remaining:game?.remaining,link:game?.device?.site,power:game?.power,action:player?.action,
     })
+  })
+  Object.defineProperty(window,'__PARALLAX_TEST__',{value:probe})
+  Object.defineProperty(window,'render_game_to_text',{value:()=>JSON.stringify({
+    axes:'metres, +x right, +y up, -z forward at yaw 0, angles in radians',...probe.game()
   })})
 }
 async function boot() {

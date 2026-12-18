@@ -5,6 +5,10 @@ import { visible } from '../shared/physics.js'
 // Front of each receiver is local +Z. The first sits on the upper hull rail,
 // the last is bolted to the aisle-facing side of the club's east server rack.
 export const receiverSites = {
+  quad: [
+    { name:'Reading terrace', x:-42.56, y:4.46, z:-4, yaw:Math.PI/2, post:true, clue:'cup' },
+    { name:'Arts court', x:45.61, y:1.48, z:23, yaw:-Math.PI/2 }
+  ],
   cape: [
     { name: 'Hull Rail upstairs', x: -35.78, y: 4.32, z: 8.15, yaw: Math.PI/2, post: true, clue: 'cup' },
     { name: 'Lift perimeter', x: 35.81, y: 1.48, z: 1.42, yaw: -Math.PI/2 }
@@ -321,7 +325,7 @@ export function createRelay(scene, mapId, notify) {
         if(found!==3)notify('Radio 1/2 · Next signal near '+sites[1-aimed].name)
         else {
           start=time
-          notify(mapId==='bay' ? 'Glasswing online · Look above the waterfront' : city ? 'Glasswing online · Look up over Central Exchange' : 'Solar sail deployed · Look up over Flight Deck')
+          notify(mapId==='quad' ? 'Glasswing online · Look up over the Quad' : mapId==='bay' ? 'Glasswing online · Look above the waterfront' : city ? 'Glasswing online · Look up over Central Exchange' : 'Solar sail deployed · Look up over Flight Deck')
         }
       }
     }

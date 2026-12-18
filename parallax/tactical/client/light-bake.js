@@ -1,3 +1,5 @@
+import { reading } from '../shared/quad-explore.js'
+import { boxes as quad } from '../shared/quad.js'
 import { boxes as bay } from '../shared/bay.js'
 import { Color } from 'three'
 import { boxes as hangar } from '../shared/cape.js'
@@ -201,17 +203,26 @@ export function traceLightField(solids, fixtures) {
 }
 
 export function bakeLightField(mapId) {
-  if (mapId === 'bay') {
+  if (mapId === 'bay' || mapId === 'quad') {
     // Reuse the same number of probes over a larger region. Horizontal
     // rescaling also preserves the vertical coverage of the upper decks.
-    const ratio = span/106
-    const scene = [...bay, ...extensions.bay].map(b=>({
+    const scale = mapId === 'quad' ? 114 : 106
+    const base = mapId === 'quad' ? [...quad.filter(b=>b.kind!=='library'), ...reading] : bay
+    const ratio = span/scale
+    const scene = [...base, ...extensions[mapId]].map(b=>({
       ...b, x:b.x*ratio, z:b.z*ratio, w:b.w*ratio, d:b.d*ratio
     }))
-    const fixtures=bay.filter(b=>b.kind==='arch').map(b=>[
+    const fixtures=base.filter(b=>b.kind==='arch').map(b=>[
       [b.x*ratio,4.2,b.z*ratio],[b.x*ratio,0,b.z*ratio],2.2,0xffb664,.095
     ])
-    return { ...traceLightField(scene, fixtures), span:106 }
+    if (mapId==='quad') {
+      // Library pendant pools and pale fill under the clerestory.
+      for(const x of [-14,-7,0,7,14]) {
+        fixtures.push([[x*ratio,8.8,-15*ratio],[x*ratio,0,-15*ratio],2.78,0xffddab,1.6])
+        fixtures.push([[x*ratio,6.3,-19.9*ratio],[x*ratio,0,-16*ratio],2.7,0xb9d9ff,.84])
+      }
+    }
+    return { ...traceLightField(scene, fixtures), span:scale }
   }
   const city = mapId === 'ridge'
   const base = city ? district.flatMap(passage) : hangar

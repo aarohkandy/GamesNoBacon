@@ -1,3 +1,4 @@
+import { campus, campusSky } from './quad/campus.js'
 import { bayCity } from './bay-city.js'
 import { baySky } from './bay-horizon.js'
 import { Group } from 'three'
@@ -24,6 +25,7 @@ function buildStructures(group, quality, mapId) {
 }
 
 const builders = {
+  quad: { structures: campus, sky: campusSky },
   bay: { structures: bayCity, sky: baySky },
   cape: { structures: buildStructures, sky: buildOrbitalSky },
   ridge: { structures: buildStructures, sky: buildCitySky }

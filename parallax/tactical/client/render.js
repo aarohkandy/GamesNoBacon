@@ -1,3 +1,4 @@
+import { campusLighting, campusPreview } from './quad/light.js'
 import * as THREE from 'three'
 import { mapId, spawns } from '../shared/arena.js'
 import { createRangeSession } from './practice.js'
@@ -26,7 +27,7 @@ const presets = {
   medium: { density: 1.15, shadow: 2048, budget: 1920 * 1080 },
   high: { density: 1.75, shadow: 4096, budget: 2560 * 1440 }
 }
-const bay = mapId === 'bay', city = mapId !== 'cape'
+const campus = mapId === 'quad', bay = mapId === 'bay', city = mapId !== 'cape'
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 export function createRenderer(canvas, quality, notify = _message => {}) {
@@ -58,7 +59,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const hemi=new THREE.HemisphereLight(city ? 0xd9e2e6 : 0xd6e0eb, city ? 0x887b70 : 0x837566, city ? 1.01 : .86)
   const rim=new THREE.DirectionalLight(city ? 0xbac7d1 : 0xadc6de,city?.14:.32)
   rim.position.set(36,17,38)
-  if (bay) bayLighting(scene,key,hemi,rim)
+  if (campus) campusLighting(scene,key,hemi,rim)
+  else if (bay) bayLighting(scene,key,hemi,rim)
   scene.add(key, key.target, hemi, rim)
   const shelter=createShelter(mapId)
   const scenery=createScenery(scene,mapId,quality)
@@ -77,7 +79,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const relayGate=mapId==='ridge'?buildRelayShutter(scene,quality):null
   const pods=createRangeTargets(scene)
   let deck=buildDeck(scene,quality,mapId)
-  const vapor=bay?null:buildAtmospherics(scene,quality,mapId)
+  const vapor=bay||campus?null:buildAtmospherics(scene,quality,mapId)
   const overlay = new THREE.Scene()
   const light=reactiveLight(scene,city,overlay)
   overlay.environment=scene.environment
@@ -119,7 +121,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       deck=nextDeck
     }
     shelter.shade(scene.getObjectByName('Arena structures'))
-    shelter.shade(scene.getObjectByName(bay ? 'San Francisco / waterfront' : city ? 'Rain District / asphalt' : 'Aphelion / launch deck'))
+    shelter.shade(scene.getObjectByName(campus ? 'UW / plaza' : bay ? 'San Francisco / waterfront' : city ? 'Rain District / asphalt' : 'Aphelion / launch deck'))
     preset = next
     currentQuality=newQuality
     key.shadow.mapSize.set(preset.shadow, preset.shadow)
@@ -220,7 +222,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       riding = false
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
-      if (bay) bayPreview(camera,state.time)
+      if (campus) campusPreview(camera,state.time)
+      else if (bay) bayPreview(camera,state.time)
       else if (city) {
         camera.position.set(2.5 + drift * 2, 3.1 + Math.sin(state.time * .17) * .24, 32.8 - drift * 1.5)
         camera.lookAt(-7, 5.5, 14)

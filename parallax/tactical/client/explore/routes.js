@@ -42,12 +42,40 @@ const francisco = {
     ['Ferry clock',32,-24,0,'Salt in the clockwork. It loses exactly one tide every night.'],
     ['Eastern mezzanine',40,-3,2.85,'A deckhand has filled the logbook with drawings of your street.'],
     ['Substation',13,8,0,'The underwater cable hums with the sound of a crowded deck.'],
-    ['Cable shed',44,28,0,'A brass nameplate comes loose. The bell belongs to the old ferry.']
+    ['Cable shed',44,28,0,'A brass nameplate comes loose. The bell belongs to the old ferry.'],
+    ['Fish hall',-41.5,-70,0,'One crate is full of paper boats. Each one carries a passenger’s name.'],
+    ['Outer landing',0,-84,0,'A fresh wake but no footprints on the dock.'],
+    ['Marine stores',41,-70,0,'The missing roll of piano wire was signed out by a ship’s cook.'],
+    ['Saloon piano',-12,-110,0,'The keys move under your fingers. The same four notes as the bell.'],
+    ['Pilothouse',-8.4,-110,3.04,'The captain left a map of every slip except this one.'],
+    ['Breakwater light',-43,-124,0,'A beam sweeps the mist. The ferry’s name glows through a hundred coats of paint.']
   ],
   finish:'The bell goes quiet. A hundred voices spill onto the pier.'
 }
 
-export const routes = {cape:aphelion,ridge:seattle,bay:francisco}
+const quad = {
+  name:'UW Quad', ride:'Petal drift', story:'The thirteenth bell',
+  signals:[
+    ['Cherry walk',0,32,0,'A blossom hangs in the air. Its shadow keeps moving.'],
+    ['Arts court',39,22,0,'A student drew the Quad at noon. The clock has thirteen numbers.'],
+    ['Coffee cart',22,9,0,'Two coffees wait by the till. The milk in one is frozen solid.'],
+    ['Pavilion',34,-6,0,'A quartet holds the same note for an entire minute.'],
+    ['Rainier walk',33,-45,0,'The snow on the mountain climbs back into the clouds.'],
+    ['Drumheller',0,-40,0,'The fountain drops fall upward. One carries a tiny brass key.'],
+    ['Bell tower',-29,-36,0,'The key fits a lock beneath a brass pendulum.'],
+    ['Reading terrace',-41,-7,3.04,'Someone wrote in the margin. Please give us one more hour of spring.'],
+    ['Cloister',-22.7,-16,0,'Footsteps echo through the arch before you take a step.'],
+    ['Suzzallo',0,-6,0,'One last chime. The library doors start to breathe.'],
+    ['Memorial gate',0,50,0,'The last page of a thesis is warm from the printer.'],
+    ['Reading room',15.2,-18,0,'A green lamp is still on. The notes beside it are dated tomorrow.'],
+    ['Campanile',-42,-76,0,'A flock of starlings slips back inside the tower.'],
+    ['Fisher’s pier',-40,-94,0,'The lake reflects stars in the middle of the afternoon.'],
+    ['Rowing club',35,-91,0,'Eight oars hit the water in perfect time. No boat.'],
+    ['Lake lookout',0,-137,0,'Beyond the dock, a second hand draws circles in the water.']
+  ],
+  finish:'The clock strikes one. A student runs across the lawn, just in time.'
+}
+export const routes = {cape:aphelion,ridge:seattle,bay:francisco,quad}
 export function routeFor(id) {
   const route = routes[id]
   const stops = route.signals.map(([name,x,z,y,detail], index) =>

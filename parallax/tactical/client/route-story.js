@@ -16,7 +16,14 @@ const bay = {
   b: 'Shore power restored. The real ferry flashes its lights.'
 }
 
+const festival = {
+  setup: 'The clock struck thirteen.\nThe campus fell silent.',
+  a: 'A thousand petals lift off the lawn. The bell rings again.',
+  b: 'The clock winds backwards. Music returns to the Quad.'
+}
+
 export function routeStory(mapId) {
+  if (mapId === 'quad') return festival
   if (mapId === 'bay') return bay
   return mapId === 'ridge' ? rainDistrict : aphelion
 }
