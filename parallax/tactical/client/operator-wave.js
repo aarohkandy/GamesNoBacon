@@ -25,12 +25,14 @@ function extended(id) {
   ]
 }
 
-export function fitWave(geometry, fingers) {
+function palmShape(geometry, fingers, side) {
   const src = geometry.attributes
   const positions = new THREE.BufferAttribute(new Float32Array(src.position.count*3),3)
   const normals = new THREE.BufferAttribute(new Float32Array(src.normal.count*3),3)
-  for (const { start, sides, id } of fingers) {
+  for (const { start, sides, id, hand } of fingers) {
+    if (hand !== side) continue
     const path = extended(id)
+    if (side > 0) for (const point of path) point[0] = -point[0]
     const centres = path.map(row => new THREE.Vector3().fromArray(row))
     for (let j=0; j<path.length; j++) {
       axis.subVectors(centres[Math.min(path.length-1,j+1)], centres[Math.max(0,j-1)]).normalize()
@@ -46,9 +48,17 @@ export function fitWave(geometry, fingers) {
       }
     }
   }
+  return {positions,normals}
+}
+
+export function fitWave(geometry, fingers) {
+  // Hand shapes are shared by every rig. Only their two influences change
+  // per player, so a wave and a local mirror can use the same skin batch.
+  const left = palmShape(geometry,fingers,-1)
+  const right = palmShape(geometry,fingers,1)
   geometry.morphTargetsRelative = true
-  geometry.morphAttributes.position = [positions]
-  geometry.morphAttributes.normal = [normals]
+  geometry.morphAttributes.position = [left.positions,right.positions]
+  geometry.morphAttributes.normal = [left.normals,right.normals]
 }
 
 export function waveLift(state) {

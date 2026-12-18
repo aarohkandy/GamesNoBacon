@@ -200,7 +200,7 @@ export function tailor(surfaces) {
   function digit(bone, color, path, waveDigit = undefined) {
     dye(color)
     const start = points.length / 3, sides = path[0][3] < .016 ? 5 : 6
-    if (waveDigit !== undefined) fingers.push({ start, sides, id: waveDigit })
+    if (waveDigit !== undefined) fingers.push({ start, sides, id: waveDigit, hand: bone.name === 'Glove.L' ? -1 : 1 })
     const tangent = new THREE.Vector3(), across = new THREE.Vector3(), high = new THREE.Vector3()
     const centres = path.map(row => new THREE.Vector3().fromArray(row))
     const last = path.length - 1

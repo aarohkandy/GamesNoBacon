@@ -262,7 +262,7 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
     [-s*.018,.003,.038,.018],[-s*.033,.026,.033,.021],
     [-s*.043,.045,.016,.018],[-s*.047,.053,-.007,.016],
     [-s*.044,.052,-.032,.014],[-s*.039,.049,-.041,.007],
-  ], s < 0 ? 'thumb' : undefined)
+  ], 'thumb')
   for (let i = 0; i < 4; i++) {
     const index = i === 0 && s > 0
     const y = .032 - .022 * i + (index ? .009 : 0)
@@ -291,7 +291,7 @@ function arms({ loft, box, oval, digit }, k, { upper, lower, hand, side: s }, va
       [s*.038,y,-.014,r], [s*.043,y+.002,z+.023,r*1.17],
       [s*.025,y+.003,z+.003,r], [s*.001,y,z,r*.97],
       [-s*.024,y-.003,z+.009,r*.91], [-s*.029,y-.004,z+.024,r*.48],
-    ], s < 0 ? i : undefined)
+    ], i)
   }
 }
 

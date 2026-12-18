@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createFlash, peerWrist } from './taggers.js';
 import { createBalance, adjustStance } from './operator-balance.js';
+import { mirroredArm, seatCoil, crossing } from './operator-mirror.js';
 import { waveLift, raisePalm } from './operator-wave.js';
 import { bendSeams } from './operator-joints.js';
 import { buildKit } from './operator-kit.js';
@@ -29,7 +30,7 @@ function makeRig() {
   const limbs = sides.map(side => {
     const label = side < 0 ? 'L' : 'R';
     return {
-      side,
+      side, mirror: mirroredArm(side),
       plant: { held: false, x: 0, z: 0, dx: 0, dz: 0 },
       thigh: joint('Thigh.' + label, root), shin: joint('Shin.' + label, root),
       foot: joint('Shoe.' + label, root), upper: joint('Sleeve.' + label, torso),
@@ -151,7 +152,7 @@ export function createAthlete(team, createTagger, id = 0) {
   function update(state, dt) {
     // The renderer reuses a slot across LAN reconnects and bot substitutions.
     const wrist = state.wrist === true;
-    if ((state.id != null && state.id !== kit.seed) || wrist !== kit.wrist) {
+    if ((state.id != null && (state.id >>> 0) !== kit.seed) || wrist !== kit.wrist) {
       kit = profile(team, rig, state.id ?? kit.seed, wrist);
       body.geometry = kit.geometry;
       group.name = 'Operator ' + team + '/' + kit.seed;
@@ -160,7 +161,10 @@ export function createAthlete(team, createTagger, id = 0) {
       gaitX = gaitZ = hipYaw = 0;
       lead = 1;
       lastTravel = -1;
-      for (const leg of limbs) leg.plant.held = false;
+      for (const leg of limbs) {
+        leg.plant.held = false;
+        leg.mirror.reset();
+      }
     }
     const { phase, pace, stance, weight } = kit;
     const step = clamp(dt, 0, 0.1);
@@ -176,7 +180,11 @@ export function createAthlete(team, createTagger, id = 0) {
     const reload = Math.sin(Math.PI * reloadProgress);
     const fireAge = state.fireAge ?? 10;
     const wave = waveLift(state);
-    body.morphTargetInfluences[0] = smoothstep(wave,.15,.87);
+    const mirror = wrist && alive && !state.aim && !state.interact && !state.reload && !state.trigger &&
+      !state.fire && (fireAge > .22 || state.motion?.webcam) && !wave;
+    const motion = mirror && state.motion?.webcam ? state.motion : null;
+    const spacing = crossing(motion);
+    const triggerSide = state.motion?.leftHanded ? -1 : 1;
     const kick = fireAge >= 0 && fireAge < .18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0;
     const equipmentKey = wrist ? state.gun + '/wrist' : state.gun;
     if (state.gun && equipmentKey !== gun) {
@@ -238,7 +246,7 @@ export function createAthlete(team, createTagger, id = 0) {
     const sway = Math.sin(stride) * moving;
     const load = Math.cos(stride) * moving * (1 - airborne);
     const relaxed = state.aim ? 0 : (1 - focus) * (1 - deploying) * (1 - airborne)
-      * (1 - drop) * smoothstep(fireAge, .15, .56);
+      * (1 - drop) * (motion ? 1 : smoothstep(fireAge, .15, .56));
     const rest = relaxed * (1 - moving) * (1 - reload);
     const tuck = relaxed * sprint * (1 - reload);
     const clock = time * pace + phase;
@@ -311,7 +319,7 @@ export function createAthlete(team, createTagger, id = 0) {
       spread * Math.cos(hipYaw), walking);
     const stagger = THREE.MathUtils.lerp(.112 + .079 * crouch + .043 * weight,
       .012 + .037 * crouch - spread * Math.sin(hipYaw), walking);
-    for (const { side, thigh, shin, foot, upper, lower, hand, plant } of limbs) {
+    for (const { side, thigh, shin, foot, upper, lower, hand, plant, mirror: arm } of limbs) {
       const cycle = (stride / turn + .5 * support + (side < 0 ? .5 : 0)) % 1;
       const swing = Math.max(0, (cycle - support) / (1 - support));
       // Cubic recovery joins the constant-speed ground stroke at both ends.
@@ -363,10 +371,6 @@ export function createAthlete(team, createTagger, id = 0) {
       else target.set(-0.019, -0.075, -0.2);
       // Keep the coil and its flash in the same hand frame as the rig.
       const wristRoll = wrist ? (right ? .97 : -.74) : !right && pistol ? -.46 : side * .19;
-      if (wrist && right && current) {
-        current.position.copy(target);
-        current.rotation.z = wristRoll;
-      }
       target.applyQuaternion(socket.quaternion).add(socket.position);
       if (!right && reloadProgress > 0) {
         // The support palm drops to the belt, pushes the cell into the
@@ -388,11 +392,17 @@ export function createAthlete(team, createTagger, id = 0) {
       hand.rotateZ(wristRoll);
       if (!right) hand.rotateX(pistol ? .13 : -.44);
       if (!right && wave > 0) raisePalm(hand, state.wave, wave, inverseSpine);
+      if (!mirror) arm.reset();
+      else if (motion || arm.amount) arm.pose(right ? motion?.right : motion?.left, origin, hand, inverseSpine, step, spacing);
+      if (wrist && side === triggerSide && current) seatCoil(current, socket, hand, side);
+      const opening = !right && wave ? smoothstep(wave,.15,.87) : arm.amount * arm.spread;
+      body.morphTargetInfluences[right ? 1 : 0] = opening;
       // Solve to the wrist in the rotated glove frame, including reload cant.
       target.set(side * .032, -.022, .038).applyQuaternion(hand.quaternion).add(hand.position);
       const liftArm = right ? 0 : wave;
-      jointBetween(upper, lower, .305, .291, side * (.45 - .38 * drop - .13 * focus - .12 * tuck + .47 * liftArm),
-        -1, .47 - .66 * liftArm);
+      const poleX = side * (.45 - .38 * drop - .13 * focus - .12 * tuck + .47 * liftArm);
+      bend.set(poleX,-1,.47 - .66 * liftArm).multiplyScalar(.28).lerp(arm.bend,arm.amount);
+      jointBetween(upper, lower, .305, .291, bend.x, bend.y, bend.z);
     }
     bendSeams(limbs);
     shadow.end(drop, moving);
