@@ -1,3 +1,4 @@
+import { westernGulls } from './bay-gulls.js'
 import { boatyard } from './bay-boatyard.js'
 import { marina, harborTug } from './bay-marina.js'
 import { gates } from '../shared/bay-explore.js'
@@ -27,6 +28,7 @@ export function baySky(scene,quality) {
   marina(kit,low)
   const boat=boatyard(low)
   const tug=harborTug(scene,low,boat)
+  const gulls=westernGulls(scene,low)
   const material=(roughness,metalness=0)=>new T.MeshStandardMaterial({vertexColors:true,roughness,metalness})
   const group=kit.finish('San Francisco / Marin',{
     steel:material(.5,.29),light:new T.MeshBasicMaterial({ vertexColors:true }),
@@ -38,5 +40,6 @@ export function baySky(scene,quality) {
   return (time,camera)=>{
     sky(time,camera)
     tug(time)
+    gulls(time)
   }
 }
