@@ -1,3 +1,4 @@
+import { recoveryApproach } from './aphelion/approach.js'
 import * as THREE from 'three'
 import { Hull } from './void-hull.js'
 
@@ -118,9 +119,11 @@ export function buildTraffic(scene,paint,lights,quality) {
   })
   // During the last metres of the observation walk a small launch emerges
   // from orbit. The longer lens and the eye both see the same physical hull.
+  const approach=recoveryApproach(scene,prototype,paint,lights)
   let capsule
   function update(time,camera=null) {
     const p=camera?.position
+    approach(time,camera)
     const nearby=p&&p.z<-95&&p.y<9
     if(nearby&&!capsule){
       capsule=prototype.clone()

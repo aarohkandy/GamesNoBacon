@@ -94,7 +94,7 @@ export function buildDome(scene,dock,uniforms){
     const p=camera?.position
     const dt=last===null?0:Math.min(.115,Math.max(0,time-last))
     last=time
-    if(p&&p.y<16&&Math.abs(p.x-center)<(active?14:5.91)&&p.z< (active?7.6:2.82)&&p.z> -23){
+    if(p&&p.y<16&&Math.abs(p.x-center)<(active?14:5.91)&&p.z< (active?7.6:-.52)&&p.z> -23){
       active=true
     }else active=false
     amount=Math.max(0,Math.min(1,amount+dt*(active?.57:-.44)))

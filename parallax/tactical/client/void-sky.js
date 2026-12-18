@@ -1,3 +1,4 @@
+import { aurora } from './aphelion/aurora.js'
 import * as THREE from 'three'
 
 /** A periodic weather field. R is elevation, G is a denser cloud octave stack,
@@ -104,6 +105,7 @@ const fragment = /* glsl */`
     return base.r*.27 + curl.g*.41 + wisps.g*.23 + wisps.b*.13;
   }
 
+  ${aurora}
   vec3 waterWorld(vec3 d, vec3 space) {
     vec3 centre = normalize(vec3(.108,.082,-.99));
     const float radius = .556;
@@ -123,7 +125,7 @@ const fragment = /* glsl */`
     vec3 n = normalize(v/radius-d*sqrt(max(0.,1.-r*r)));
     float nl = dot(n,sun);
     float day = smoothstep(-.17,.23,nl);
-    float diffuse = .056 + 1.12 * pow(max(0.,nl),.68);
+    float diffuse = .047 + 1.18 * pow(max(0.,nl),.68);
     vec2 uv = vec2(atan(n.x,n.z),asin(clamp(n.y,-1.,1.)))/pi;
     uv.x += .000058*uTime + .173;
     vec2 dir = vec2(-.0013,.001);
@@ -144,7 +146,12 @@ const fragment = /* glsl */`
     vec2 swirl = cloudUV - vec2(.29,.545);
     float cyclone = exp(-dot(swirl,swirl)*57.)*2.7;
     cloudUV += mat2(cos(cyclone)-1.,sin(cyclone),-sin(cyclone),cos(cyclone)-1.)*swirl;
-    float vapor = storm(cloudUV);
+    // Shear high-altitude wisps around the storm centre. Keep fine cloud
+    // shadows in a shared texture so they survive camera movement.
+    vec2 wind = vec2(.076*sin(61.*cloudUV.y),.021*cos(63.*cloudUV.x));
+    vec3 cumulus = texture2D(uWeather,(cloudUV+wind*.08)*19.+relief.bg*.21).rgb;
+    float vapor = storm(cloudUV)+.042*(cumulus.g-.48);
+
     float cirrus = texture2D(uWeather, cloudUV*7.+.19*relief.gb).g;
     float clouds = smoothstep(.453,.58,vapor+.12*(cirrus-.5));
     float shadow = 0.;
@@ -154,9 +161,11 @@ const fragment = /* glsl */`
     ground *= 1.-.67*shadow;
     float billow = smoothstep(.48,.67,vapor) + .38*(clouds-shadow);
     vec3 stormLight = mix(vec3(.073,.16,.26),vec3(.88,.93,1.),clamp(billow+.27,.0,1.));
-    stormLight *= .82+.33*cirrus;
+    stormLight *= .65+.47*cirrus+.24*cumulus.g;
     stormLight *= diffuse + .02;
-    stormLight += vec3(.013,.033,.081)*(1.-day);
+    stormLight += vec3(.009,.024,.063)*(1.-day);
+    float phaseShade = 1.-smoothstep(-.93,-.28,nl);
+    stormLight *= 1.-.32*phaseShade;
     float shelf = smoothstep(.495,.57,relief.g) * smoothstep(.43,.61,land);
     vec2 street = uv*11. + relief.rg*.023;
     vec4 metropolis = texture2D(uWeather,street);
@@ -167,6 +176,9 @@ const fragment = /* glsl */`
     float airMass = pow(1.-max(0.,dot(-d,n)),2.7);
     globe += (.026+.24*day)*vec3(.06,.27,.61);
     globe = mix(globe,skyBlue,airMass*.71);
+    #ifndef ECONOMY
+      globe += magneticOval(n,d,day,max(.0,dot(n,-d)));
+    #endif
     globe += vec3(.7,1.3,2.)*exp(-300.*abs(edge))*(.25+litRim);
     return mix(space,globe,smoothstep(-aa,aa,edge)) + halo;
   }
