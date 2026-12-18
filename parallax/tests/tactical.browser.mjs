@@ -4,7 +4,8 @@ import { mkdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 
-const origin='http://localhost:4783'
+const origin=new URL(process.env.TACTICAL_URL || 'http://localhost:4783').origin
+assert.ok(['localhost','127.0.0.1'].includes(new URL(origin).hostname))
 await mkdir('.cache',{recursive:true})
 // A queued check may start during npm start's build before the HTTP listener exists.
 for(let attempts=0;;attempts++){
