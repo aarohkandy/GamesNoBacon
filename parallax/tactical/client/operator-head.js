@@ -1,3 +1,4 @@
+import { trim } from './operator-detail.js'
 import { Color, Vector3 } from 'three'
 
 const carbon = 0x11171d, graphite = 0x303942, lining = 0x1c242b
@@ -26,7 +27,7 @@ function headset({ loft, box, seam, digit }, k, head, open) {
       [-.004,.027,.049,s*.123,.011], [.022,.031,.073,s*.123,.007],
       [.062,.025,.064,s*.123,-.001], [.076,.016,.042,s*.119,-.006],
     ], 8, .64)
-    box(head,k.marking,s*.138,.033,.004,.006,.048,.021,-.22)
+    box(head,k.marking,s*.138,.033,.004,.006,.048,.021,-.22,0,0,trim.headset)
     seam(head,lining,[s*.115,.065,-.016],[s*.092,.099,-.093],.008)
   }
   // Boom folds underneath the left cheek.

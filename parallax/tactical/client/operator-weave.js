@@ -54,14 +54,16 @@ export function weaveAtlas(data) {
 }
 
 export function weaveShader(shader) {
-  const varying = 'varying vec2 vSeam;\n'
-  if (shader.vertexShader) shader.vertexShader = varying + 'attribute vec2 seam;\n' + shader.vertexShader
-    .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSeam = seam;')
+  const varying = 'varying vec2 vSeam; varying vec2 vDetail;\n'
+  if (shader.vertexShader) shader.vertexShader = varying + 'attribute vec2 seam; attribute vec2 detail;\n' + shader.vertexShader
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\nvSeam = seam; vDetail = detail;')
   shader.fragmentShader = varying + shader.fragmentShader.replace('#include <map_fragment>', `
-    #include <map_fragment>
+    diffuseColor.rgb *= texture2D(map, vMapUv).rgb;
+    float grain = texture2D(map, vDetail).a * 2. - 1.;
     float depthCue = texture2D(roughnessMap, vSeam).a * 2. - 1.;
-    diffuseColor.rgb *= exp2(depthCue*1.62);
+    diffuseColor.rgb *= exp2(depthCue*1.62 + grain*1.75);
+    diffuseColor.rgb += vec3(.11,.102,.088)*max(0., grain-.08);
     diffuseColor.rgb += vec3(.044,.04,.037)*max(0.,depthCue);
   `)
-  relief(shader, 'depthCue * .00068')
+  relief(shader, 'depthCue * .00068 + grain * .0013')
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { trim, detailAtlas } from './operator-detail.js'
 import { fitWave } from './operator-wave.js'
 import { boot, denim, gaiter, helmet, pad, strands, web, weaveAtlas, weaveShader } from './operator-weave.js'
 
@@ -96,6 +97,7 @@ function atlas() {
   emission.minFilter = emission.magFilter = THREE.NearestFilter
   emission.needsUpdate = true
   weaveAtlas(pbr)
+  detailAtlas(base)
   const finish = texture(pbr)
   return new THREE.MeshStandardMaterial({
     name: 'Operator / ceramic, ripstop, optical glass', vertexColors: true, roughness: 1, metalness: 1,
@@ -143,25 +145,28 @@ export function tailor(surfaces) {
   const paint = new THREE.Color()
   const v = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3()
   const rotation = new THREE.Quaternion(), tilt = new THREE.Euler()
-  const stitches = [], fingers = []
-  let tile = 0, pattern = 0
+  const stitches = [], fingers = [], detail = []
+  let tile = 0, pattern = 0, stamp = 0
   function dye(color) {
-    pattern = 0
+    pattern = stamp = 0
     paint.setHex(color)
     tile = surfaces.get(color) ?? FABRIC
   }
-  function vertex(bone, point, normal, u, v, shade = 1) {
+  function vertex(bone, point, normal, u, v, shade = 1, across = u) {
     points.push(point.x, point.y, point.z)
     normals.push(normal.x, normal.y, normal.z)
     colors.push(paint.r * shade, paint.g * shade, paint.b * shade)
     uv.push(((tile & 1) + 0.042 + u * 0.916) * 0.5, ((tile >> 1) + 0.065 + v * 0.87) * 0.25)
     stitches.push(((pattern & 1) + .03125 + u * .9375) * .5, ((pattern >> 1) + .0625 + v * .875) * .25)
+    const x = THREE.MathUtils.clamp(across,0,1), y = THREE.MathUtils.clamp(v,0,1)
+    detail.push(Math.round(((stamp&3)*128+8+112*x)*128),Math.round(((stamp>>2)*128+8+112*y)*128))
     bones.push(bone.userData.paletteIndex, 0, 0, 0)
     weights.push(1, 0, 0, 0)
   }
   /** @param {number[] | THREE.Quaternion} [angles] */
-  function primitive(shape, bone, color, position, scale, angles = zero) {
+  function primitive(shape, bone, color, position, scale, angles = zero, panel = 0) {
     dye(color)
+    stamp = panel
     const start = points.length / 3
     if (angles instanceof THREE.Quaternion) rotation.copy(angles)
     else rotation.setFromEuler(tilt.set(angles[0], angles[1], angles[2]))
@@ -181,8 +186,8 @@ export function tailor(surfaces) {
     }
     for (const index of shape.index.array) faces.push(start + index)
   }
-  function box(bone, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
-    primitive(block, bone, color, [x, y, z], [w, h, d], [rx, ry, rz])
+  function box(bone, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, panel = 0) {
+    primitive(block, bone, color, [x, y, z], [w, h, d], [rx, ry, rz], panel)
   }
   function oval(bone, color, at, radius, angles = zero) {
     primitive(pebble, bone, color, at, radius, angles)
@@ -199,6 +204,7 @@ export function tailor(surfaces) {
   // joint lets the inside of the glove narrow as the finger closes.
   function digit(bone, color, path, waveDigit = undefined) {
     dye(color)
+    if (bone.name.startsWith('Glove.') && tile === RUBBER) stamp = trim.knuckle
     const start = points.length / 3, sides = path[0][3] < .016 ? 5 : 6
     if (waveDigit !== undefined) fingers.push({ start, sides, id: waveDigit, hand: bone.name === 'Glove.L' ? -1 : 1 })
     const tangent = new THREE.Vector3(), across = new THREE.Vector3(), high = new THREE.Vector3()
@@ -226,8 +232,10 @@ export function tailor(surfaces) {
   }
   // Tailored sections, specified as [height, width, depth, centerX, centerZ,
   // ambient shading, fore-aft rake, lateral rake]. Shared ring normals keep silhouette edges and folds soft.
-  function loft(bone, color, rows, count = 10, exponent = 0.79, caps = 3) {
+  function loft(bone, color, rows, count = 10, exponent = 0.79, caps = 3, panel = 0) {
     dye(color)
+    stamp = panel
+    const planar = panel && panel !== trim.belt && panel !== trim.sling
     if (tile === FABRIC && rows.length > 5) pattern = denim
     if (tile === WEB) {
       if (bone.name.startsWith('Shoe.')) pattern = boot
@@ -273,7 +281,8 @@ export function tailor(surfaces) {
             shade *= 1 - THREE.MathUtils.clamp(crease * 17, -.19, .51)
           }
         }
-        vertex(bone, point, n, i / count, j / last, shade)
+        const acrossPanel = planar ? .5+(point.x-(rows[j][3]??0))/rows[j][1] : i/count
+        vertex(bone, point, n, i/count, j/last, shade, acrossPanel)
         if (i < count && j < last) {
           const a = start + (count + 1) * j + i, b = a + count + 1
           faces.push(a, b, b + 1, a, b + 1, a + 1)
@@ -400,6 +409,7 @@ export function tailor(surfaces) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('detail', new THREE.Uint16BufferAttribute(detail, 2, true))
     geometry.setAttribute('seam', new THREE.Float32BufferAttribute(stitches, 2))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bones, 4))
