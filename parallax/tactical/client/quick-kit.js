@@ -71,7 +71,7 @@ export function createQuickKit(buy) {
     }
     if (neutral < .15) {
       neutral = 0
-      return { label: 'Lower your left hand first', progress: 0 }
+      return { label: 'Lower your free hand first', progress: 0 }
     }
     held += dt
     if (held + 1e-9 < holdTime) return { label: kit.label, progress: held / holdTime }

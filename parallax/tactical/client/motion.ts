@@ -218,7 +218,12 @@ export class Motion {
       case 'options': return this.onOptions()
       case 'retry': return void this.launch()
       case 'recalibrate': return this.recalibrate()
-      case 'mirror': if(this.phase==='match')this.mirrored = !this.mirrored;break
+      case 'mirror':
+        if(this.phase==='match'){
+          this.mirrored = this.mirrorHidden
+          this.guide = false
+        }
+        break
       case 'torso': this.tracker.setTorso(!this.tracker.torso);this.revoke();break
       case 'side': this.tracker.setLeftHanded(!this.tracker.leftHanded);this.revoke();break
       case 'steady': this.steady = !this.steady;break
@@ -231,6 +236,7 @@ export class Motion {
   private change(phase:Phase){
     this.phase = phase
     this.root.dataset.phase = phase
+    this.el('[data-part="hint"]').hidden=false
     this.root.dataset.initial = String(!!this.pending)
     this.root.hidden = phase==='off'
     this.lastPaint = -Infinity
@@ -268,6 +274,13 @@ export class Motion {
   }
   get aimSide() {return this.tracker.aimSide}
   get supportSide() {return this.tracker.supportSide}
+  get mirrorHidden(){ return this.guide || !this.mirrored }
+  showPracticeMirror(){
+    this.mirrored = true
+    this.guide = false
+    this.options()
+  }
+  get shoulderReady(){ return this.tracker.shoulderReady }
   get linkCommand(){ return this.supportSide+' hand to '+this.aimSide+' shoulder' }
   get torso(){return this.tracker.torso}
   get enabled(){ return this.phase!=='off' }
@@ -353,12 +366,17 @@ export class Motion {
       this.lastHint=hint
       return
     }
-    const holding = !document.getElementById('range')?.hidden ? 'Hold to start your match' :
+    const practicing=playing && !document.getElementById('range')?.hidden
+    const holding = practicing ? 'Hold to start' :
       !document.getElementById('kit-offer')?.hidden ? 'Hold to equip your kit' : 'Holding link command'
     const hint = delayed && !playing ? 'Tracking is running slowly. Close other video apps or lower graphics in Settings.' :
       playing && state.status!=='locked' ? 'Holding position…' :
       playing && state.interact ? holding :
       playing && !this.tracker.awaitingNeutral && (this.tracker.shoulderReady || !state[this.supportSide]) && now-this.lockedAt<2200 ? (this.tracker.torso?'Rest briefly, then lean to move.':'Step in place or lift your '+this.supportSide+' hand.') : state.hint
+    // The range already gives a single instruction above the targets.
+    // Keep just the live sensor feedback next to the mirror during practice.
+    this.el('[data-part="hint"]').hidden=practicing
+    this.el('[data-part="body"]').hidden=practicing
     if(hint!==this.lastHint){
       this.lastHint = hint
       this.label('hint',hint)
@@ -369,7 +387,7 @@ export class Motion {
         !cue?'Hand steering':!this.eyes.cue.calibrated?'Look at center briefly':
         cue.offset<-.4?'Eyes  ◀  Left':cue.offset>.4?'Eyes  ▶  Right':'Eyes  ·  Center')
       this.label('trigger',state.fire?'Open to stop':state.triggerReady?'Pinch to fire':state.aimingHand?'Open hand to arm':'Aim with '+this.aimSide+' hand')
-      this.el('[data-part="trigger"]').hidden = !state.aimingHand || (state.triggerReady && !state.fire && hint.startsWith('Pinch')) || hint===this.el('[data-part="trigger"]').textContent
+      this.el('[data-part="trigger"]').hidden = practicing || !state.aimingHand || (state.triggerReady && !state.fire && hint.startsWith('Pinch')) || hint===this.el('[data-part="trigger"]').textContent
       this.label('body',state.interact?'Holding link':state.stride==='run'?'Running in place':state.stride==='walk'?'Walking in place':
         state.stride==='ready'?'Legs ready · Step to walk':this.tracker.torso?'Lean to move':'Lift '+this.supportSide+' hand to walk')
     }

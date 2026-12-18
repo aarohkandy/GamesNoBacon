@@ -2,9 +2,19 @@
 
 Run `npm ci` once, then `npm start`. Open [localhost:4783](http://localhost:4783/) in Chrome with hardware acceleration on. The game builds automatically, works offline after installation and needs no account. Use **Settings → Low** if motion feels sluggish.
 
+## Start with the camera
+
+1. Select **Parallax → Camera setup** in Play Arcade. With the source server running, use [Aphelion camera practice](http://localhost:4783/?arena=cape&mode=solo&setup=1).
+2. Choose the hand you want to aim with. Select **Enable camera** and allow video. Sit or stand facing the screen with your head and shoulders in view. Relax your arms for one second.
+3. Raise your aiming hand to shoulder height. Move your wrist toward the ring. Show your open palm, touch your thumb to your index finger to fire, then separate them to stop.
+4. Lift your free hand or step in place to walk. Lower that hand or stop stepping to stand still. Keep facing the screen. Reach past the mirror brackets with your aiming wrist to turn and bring it back to stop.
+5. Select **Start match** when ready. For a hands-free start, lower your free hand in view, then hold it on the opposite shoulder.
+
+Press **L** to recalibrate and **V** to bring back your mirror. If tracking drops during a solo match, the clock and bots pause while you recover. Multiplayer continues. Video processing runs on the device. In the lobby, select **Practice with camera** to try the lesson before exploring or joining a match.
+
 ## Play your first match
 
-Pick an arena and **Solo vs bots**. Click the arena name to switch between San Francisco, Seattle, UW Quad and Aphelion. Choose **Ember** to attack or **Tide** to defend. Start with **Play with keyboard** or **Start with camera**. Choose **Practice with camera** for an untimed warm-up. The two targets start banking after two tags. Each miss lowers their speed. No opponents or match clock start until you select **Start match** or hold your left hand on your right shoulder.
+Pick an arena and **Solo vs bots**. Click the arena name to switch between San Francisco, Seattle, UW Quad and Aphelion. Choose **Ember** to attack or **Tide** to defend. Start with **Play with keyboard** or **Start with camera**. Choose **Practice with camera** for an untimed warm-up. The two targets start banking after two tags. Each miss lowers their speed. The match begins when you select **Start match** or use the hands-free start.
 
 Buy during the first 15 seconds. Vector and armor together cost 2,950 of your initial 3,200 credits. Follow A or B on the radar. Ember holds the link command at either site for three seconds, then protects the upload. Tide holds the same command at the active device for four seconds to disconnect it. The first team to five rounds wins.
 
@@ -12,9 +22,11 @@ Buy during the first 15 seconds. Vector and armor together cost 2,950 of your in
 
 Allow video at localhost. Sit or stand facing the screen with your head and shoulders visible. Knees and relaxed hands can stay out of frame. Center yourself with arms relaxed for about a second. Use a well-lit room and give your hands space to move in front of your body. Adjust your distance if the guide cannot find your shoulders.
 
+The table assumes you aim with your right hand. If you choose your left, reverse the hands.
+
 | Action | Gesture |
 | --- | --- |
-| Move | Raise your left hand to walk. Lift it above eye level to run. Lower it to stop. Shift sideways to strafe. |
+| Move | Step in place with your knees in view, or raise your left hand to walk. Lift it above eye level to run. Lower it to stop. Shift sideways to strafe. |
 | Rest your arms | Press T for torso navigation. Lean toward the camera to advance, away to retreat and sideways to turn. Return to center to stop. |
 | Aim and tag | Raise your right hand near your shoulder. Use small movements within the mirror brackets to aim. Reach past them to keep turning. Pull back quickly to stop. Show an open hand, then pinch thumb and index finger. Release and pinch again for single tags. |
 | Focus, reload or swap | Show an open left hand on the left, then hold a pinch at your lower chest to focus, at chest height to reload or above your eyes to switch equipment. Rest it at your desk to disengage. |
@@ -37,7 +49,7 @@ For a co-op story, use **Explore → Explore together** on the LAN host. Share t
 
 ## Find the power stations
 
-Follow the lightning bolt on the radar. Stand by the panel and hold **E** or your left hand on your right shoulder for 1.2 seconds. Only one charge is available per round. Either team can use the field for 20 seconds.
+Follow the lightning bolt on the radar. Stand by the panel and hold **E** or your free hand on the opposite shoulder for 1.2 seconds. Only one charge is available per round. Either team can use the field for 20 seconds.
 
 - **Aphelion** has the Hull Rail lift by the west stairs. Jump on the cyan pad and move west in the air to land on the upper catwalk.
 - **Seattle** has the Relay capacitor outside the club near B. Activation fills your reserves and opens the Arcade passage for the rest of the round. Reload inside the pink field for double speed.

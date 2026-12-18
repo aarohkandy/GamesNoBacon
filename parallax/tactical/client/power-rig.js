@@ -100,7 +100,7 @@ function terminal(site) {
     ctx.fillStyle = tint
     ctx.fillRect(17, 153, 478, 55)
     line(active ? 'FIELD ON     '+seconds+' s' : used ? 'CELL SPENT' : 'HOLD  E     '+POWER_HOLD+' s', 35, 193, 38, '#091824')
-    line(active ? 'OPEN TO BOTH TEAMS' : used ? 'RESETS NEXT ROUND' : 'OR LEFT HAND TO RIGHT SHOULDER', 20, 239, 21, '#dae7ec')
+    line(active ? 'OPEN TO BOTH TEAMS' : used ? 'RESETS NEXT ROUND' : 'FREE HAND TO OPPOSITE SHOULDER', 20, 239, 21, '#dae7ec')
     if (active) {
       ctx.fillStyle = tint
       ctx.fillRect(0, 249, 512 * seconds / POWER_DURATION, 7)

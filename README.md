@@ -15,7 +15,7 @@ The [original gameplay recordings](Gameplay/) predate the walkable 3D opening in
 Extract **Play Arcade Mac.zip** and open **Play Arcade.app** on macOS 13.5 or later. The app includes all three games and their local servers. The library and games share one native Mac window.
 
 - Choose a game and press **Play**. The library and each game start silent. Use the speaker button or the game's audio settings to enable sound for that visit.
-- In Parallax, select **Practice with camera** to try the motion controls. Choose **Explore** and a world for an untimed walk. Choose **Host on LAN** from the library, then **Explore together** in the game, to share a story. [Guest Mac setup](launcher/guest/HOW%20TO%20PLAY.txt).
+- Select **Parallax → Camera setup** to practice aboard Aphelion. Pick your aiming hand, enable the camera and follow the prompts. Use **Practice with camera** in the game lobby for other worlds. Choose **Explore** and a world for an untimed walk. Choose **Host on LAN** from the library, then **Explore together** in the game, to share a story. [Guest Mac setup](launcher/guest/HOW%20TO%20PLAY.txt).
 - In Afterlight, select **Begin story**. Walk with **WASD**, drag to look and press **E** to approach the mailbag. Move during a conversation to take control of the camera.
 - Press **Command-L** to return to the library, **Control-Command-F** for full screen or **Command-Q** to quit. Closing the window leaves the menu-bar controls and hosted matches available.
 - Reopen the app to continue saved progress on this Mac. Saves belong to the app and the game's local address, including its port. **Open Library in Browser** uses the chosen browser's separate saves.

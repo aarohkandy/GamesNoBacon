@@ -1,5 +1,13 @@
 # Parallax · Tactical 5v5 and Free roam
 
+## December 17, 2026
+
+- The Mac library's **Camera setup** opens [Aphelion practice](http://localhost:4783/?arena=cape&mode=solo&setup=1) on the game server. Pick a hand and choose **Enable camera**. Practice includes a mirrored framing guide, a pinch cue, walking, stopping and turning. Camera loss pauses a solo match.
+- **Explore** has 16 recordings each in Aphelion, San Francisco, UW Quad and Seattle. Up to four players can explore together. A browser player on one Mac and a scripted teammate on a second Mac completed UW's 16 recordings over a restricted tunnel.
+- Prerecorded footage in a local match produced 3.18 m of torso-controlled travel and 1.52 m of wrist-controlled travel. All 75 resting samples sent zero movement commands. All 150 two-person samples blocked control. Physical webcam play and simultaneous human players remain unverified.
+
+## Earlier build notes
+
 **19:17 Pacific.** Run `npm start` for [Tactical](http://localhost:4783/), or `npm run lan` on port **4783** for private play. Both build production assets first. Choose **Private LAN** on both computers, the same arena, and the host's printed private address. Use keyboard for plain HTTP LAN guests. Host camera access uses localhost. /roam.html opens the saved Port Meridian exploration campaign.
 
 - Tactical runs from an independent snapshot of our own Crosswind engine at 657d12b. Its local WebSocket server owns bot tactics, 10 difficulty levels, 5v5 scoring, round economy, equipment and player movement. No sibling project is required at runtime. Shared authoritative collision and prediction now include the Hull Rail and gallery routes. New 3D stairwells, gallery and catwalk surfaces are connected. A flanker can now use each elevated path.

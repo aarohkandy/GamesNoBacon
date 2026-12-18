@@ -1,4 +1,5 @@
-import { firstShot, practiceCoach } from './first-shot.js'
+import { rangeLesson, pinchCue } from './range-lesson.js'
+import { practiceCoach } from './first-shot.js'
 import { spawns } from '../shared/arena.js'
 import { eyeHeight, movePlayer } from '../shared/physics.js'
 
@@ -65,11 +66,12 @@ export function createRangeSession(origin){
 }
 
 export function createPractice(motion,audio){
-  let run,rig,renderer,done,coach
+  let run,rig,renderer,done,coach,teach,showPinch
   const keys=new Set()
   const hud=node('range')
   function close(result){
     if(!run || (result && (motion.recovering||document.hidden||!document.hasFocus())))return
+    showPinch(false)
     rig.hide()
     keys.clear()
     hud.hidden=true
@@ -94,6 +96,9 @@ export function createPractice(motion,audio){
     if(event.target instanceof Element&&event.target.closest('[data-motion="keyboard"]'))keys.clear()
   },true)
   function open(view){
+    if(motion.enabled)motion.showPracticeMirror()
+    teach=rangeLesson()
+    showPinch??=pinchCue(node('range-title').parentElement)
     coach??=practiceCoach(node('range-dot'))
     renderer=view
     run=createRangeSession(spawns.a[0])
@@ -132,22 +137,19 @@ export function createPractice(motion,audio){
     }
     const aimed=ray.index>=0&&ready
     const hands=motion.enabled?motion.hands:null
-    coach(ready && !aimed && hands?.sighting && !hands.firing && run.hits<2,player,ray.y,rig.targets())
+    coach(ready && !aimed && hands?.sighting && !hands.firing && !run.hits,player,ray.y,rig.targets())
     node('range-dot').classList.toggle('aimed',aimed)
     node('range-progress').style.transform='scaleX('+command.progress+')'
     const score=run.hits+' '+(run.hits===1?'tag':'tags')
     setText('range-score',run.hits<2?score:score+' · Streak '+run.streak+' · Best '+run.best)
-    setText('range-title',!document.hasFocus()?'Click here to resume practice.':!ready?'Rest your arms and face the camera.':
-      !motion.enabled?'Arrow keys to aim. Press F to tag.':
-      command.progress>0?'Hold to enter the match…':
-      run.level>0?run.level===1?'Full speed. Keep your streak alive.':'Track the moving rings, or start the match.':
-      run.hits>=2?'Find your rhythm. Tag either ring to speed up.':
-      firstShot(motion.aimSide,hands,aimed))
-    setText('range-move',!motion.enabled?'Move with WASD.':(input.forward || input.strafe)?(motion.torso?'Movement detected. Return to center to stop.':'Stand still and lower your '+motion.supportSide+' hand to stop.'):
-      run.hits<2 && !hands?.sighting?'Keep facing forward. Aim inside the brackets in your mirror.':
-      run.hits<2 && !aimed?'Small moves to aim. Reach past the brackets to turn.':
-      motion.torso?'Lean forward to walk. Shift sideways to turn.':'Step in place or raise your '+motion.supportSide+' hand to walk.')
-    setText('range-shortcut',motion.enabled?'Or hold '+motion.linkCommand:'Or press Enter')
+    const [skill,title,detail,pinch]=teach(dt,run,motion,hands,aimed,input,command.progress,ready,
+      document.hasFocus(),node('range-cta').textContent)
+    setText('range-skill',skill)
+    setText('range-title',title)
+    setText('range-move',detail)
+    showPinch(pinch,motion.aimSide,game.time)
+    setText('range-shortcut',!motion.enabled?'Or press Enter':motion.shoulderReady?'Or hold '+motion.linkCommand:
+      'Hands-free start · Lower your '+motion.supportSide+' hand in view first')
     audio.update({phase:'menu'},dt)
     renderer.draw(game,player,dt,{x:-steering.yaw,y:steering.pitch},hands?{...hands,firing:command.fire}:null)
     if(command.deploy)close(true)
