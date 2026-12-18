@@ -65,10 +65,9 @@ export function createRangeSession(origin){
 }
 
 export function createPractice(motion,audio){
-  let run,rig,renderer,done
+  let run,rig,renderer,done,coach
   const keys=new Set()
   const hud=node('range')
-  const coach=practiceCoach(node('range-dot'))
   function close(result){
     if(!run)return
     rig.hide()
@@ -94,6 +93,7 @@ export function createPractice(motion,audio){
     if(event.target instanceof Element&&event.target.closest('[data-motion="keyboard"]'))keys.clear()
   },true)
   function open(view){
+    coach??=practiceCoach(node('range-dot'))
     renderer=view
     run=createRangeSession(spawns.a[0])
     rig=renderer.practice(run.player)

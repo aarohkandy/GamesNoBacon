@@ -1,3 +1,4 @@
+import { createSoloView, canSwitch } from './solo-view.js'
 import { createPrecisionCue } from './precision.js'
 import { startExplore } from './explore/mode.js'
 import { createMotionBudget } from './frame-budget.js'
@@ -28,6 +29,7 @@ const motion = new Motion(()=>pulse(true),()=>{
   if(!ui.blocked&&!connection.reconnecting)input.lock()
 })
 const precision = createPrecisionCue(document.getElementById('crosshair'))
+const perspective=createSoloView(document.getElementById('crosshair'),document.getElementById('hitmark'))
 const practice = createPractice(motion,audio)
 const motionBudget = createMotionBudget()
 const radar = createRadar(document.getElementById('radar'))
@@ -154,6 +156,7 @@ function welcome(state, id, resumed) {
 }
 
 function end(error = '') {
+  perspective.reset()
   expedition?.close()
   expedition=undefined
   game = previous = player = predicted = null
@@ -211,6 +214,9 @@ function listener(state) {
 function pulse(release = false) {
   if (!game || game.mode==='explore') return
   const sample = input.sample(true)
+  if(sample.wave && canSwitch(game,player,!release && sample.focus && document.hasFocus() && (!motion.enabled||motion.controlsReady))){
+    ui.notify(perspective.toggle()?'Follow view · Focus for first person':'First person')
+  }
   if(sample.wave && (game.phase!=='buy'||!player?.alive||release))delete sample.wave
   if (motion.enabled || release) {
     const validForMs = release ? 0 : Math.floor(motion.validForMs)
@@ -289,6 +295,9 @@ function snapshot(state) {
   const view = listener(game)
   for (const e of game.events) cue(e, view)
   ui.update(game, player, view, motion.enabled)
+  if(previous?.phase==='buy' && game.round===1 && canSwitch(game,player,motion.enabled)){
+    ui.notify('Wave your '+motion.supportSide+' hand above your eyes for follow view.')
+  }
 }
 
 // Integrate between snapshots and gently remove error from the authoritative
@@ -369,7 +378,9 @@ function frame(now) {
   paintKit(quickKit(elapsed,game,player,!!sample.interact,canBuy))
   if (performance.now() - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
-  const flypast=renderer.draw(state, view, dt, look, motion.enabled ? motion.hands : null, sample.interact, controlling)
+  const local=perspective.state(state,view,myId)
+  const flypast=renderer.draw(local, view, dt, look, motion.enabled ? motion.hands : null, sample.interact, controlling)
+  perspective.afterDraw(renderer,local,view)
   if (now - lastHUD > 32) {
     radar(state, view)
     lastHUD = now
@@ -391,7 +402,7 @@ function publishDiagnostics(){
     game:()=>({
       ...renderer?.stats(),fps,cameraUnderLoad:motion.underLoad,renderedAt:lastRender,reload:player?.reload,arena:mapId,practiceTags:practice.hits,screen:practice.active?'practice':game?(ui.buyOpen?'buy':ui.blocked?'pause':'play'):'title',
       exploration:expedition?.snapshot(),reconnecting:connection.reconnecting,phase:game?.phase, score:game?.score, roster:game?.players.length,round:game?.round,mode:game?.mode,
-      level:game?.level, x:player?.x, y:player?.y, z:player?.z, yaw:player?.yaw, pitch:player?.pitch,
+      shoulder:perspective.enabled,level:game?.level, x:player?.x, y:player?.y, z:player?.z, yaw:player?.yaw, pitch:player?.pitch,
       wave:player?.wave,otherWaves:game?.players.filter(p=>p.id!==myId&&p.wave>0).length,
       alive:player?.alive,energy:player?.ammo, credits:player?.money,team:player?.team,
       item:player?.gun,armor:player?.armor, remaining:game?.remaining,link:game?.device?.site,power:game?.power,action:player?.action,

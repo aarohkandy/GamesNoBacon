@@ -16,8 +16,9 @@ Allow video at localhost. Sit or stand facing the screen with your head and shou
 | --- | --- |
 | Move | Raise your left hand to walk. Lift it above eye level to run. Lower it to stop. Shift sideways to strafe. |
 | Rest your arms | Press T for torso navigation. Lean toward the camera to advance, away to retreat and sideways to turn. Return to center to stop. |
-| Aim and tag | Raise your right hand near your shoulder. Move it to steer. Show an open hand, then pinch thumb and index finger. Release and pinch again for single tags. |
+| Aim and tag | Raise your right hand near your shoulder. Use small movements within the mirror brackets to aim. Reach past them to keep turning. Pull back quickly to stop. Show an open hand, then pinch thumb and index finger. Release and pinch again for single tags. |
 | Focus, reload or swap | Show an open left hand on the left, then hold a pinch at your lower chest to focus, at chest height to reload or above your eyes to switch equipment. Rest it at your desk to disengage. |
+| Follow your body | In a live solo round or Explore, wave your open free hand side to side above eye level to switch views. Focus to see through your sights. In the buy phase the same wave greets the squad. |
 | Jump or crouch | Dip and rise promptly to jump. Stay lowered to crouch. |
 | Buy a kit | During the buy phase, hold your left hand on your right shoulder for 1.2 seconds. The offer shows equipment and cost. |
 | Link or unlink | Lower your left hand in view, then hold it on your right shoulder at the site. |
@@ -26,7 +27,7 @@ Allow video at localhost. Sit or stand facing the screen with your head and shou
 
 ### Keyboard and mouse
 
-Click to capture the pointer. Move with **WASD**, look with the mouse or arrow keys, tag with left click or **F** and focus with right click. **B** buys gear, **1/2** switch equipment, **R** reloads and **E** links. Hold **Shift** to walk quietly or **C** to crouch. **Space** jumps. Hold **Tab** for scores. **Esc** opens the match menu. Solo play pauses, LAN play continues.
+Click to capture the pointer. Move with **WASD**, look with the mouse or arrow keys, tag with left click or **F** and focus with right click. **B** buys gear, **1/2** switch equipment, **R** reloads and **E** links. Hold **Shift** to walk quietly or **C** to crouch. **Space** jumps. Press **Y** in live solo rounds or Explore to change views. Hold **Tab** for scores. **Esc** opens the match menu. Solo play pauses, LAN play continues.
 
 ### Private LAN
 

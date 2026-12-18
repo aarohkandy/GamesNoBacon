@@ -167,7 +167,9 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       ? view.y : damp(state.footY,view.y,19,dt)
     camera.position.set(view.x, state.footY + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
     camera.rotation.set(view.pitch + state.kick, view.yaw, state.roll, 'YXZ')
-    following=follow(camera,game.mode==='explore' && game.follow && !game.riding ? view : null,dt,game.focusDistance,motion?.leftHanded)
+    const trail=game.mode==='explore'&&!game.riding
+    const solo=game.mode==='solo'&&game.phase==='live'&&view.alive
+    following=follow(camera,(trail||solo) && game.follow ? view : null,dt,game.focusDistance,motion?.leftHanded)
     riding = !!ride?.({ camera, time: state.time, scene })
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
@@ -183,7 +185,9 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   }
   function drawPlayers(game, view, dt, motion) {
     for(let i=game.players.length;i<avatars.length;i++)avatars[i].group.visible=false
-    for (const [i, p] of game.players.entries()) {
+    for (const [i, actor] of game.players.entries()) {
+      // Keep the following camera and its actor on one predicted timeline.
+      const p=following && actor.id===view.id ? view : actor
       const avatar = avatars[i] ??= createAvatar(p.team,p.id)
       avatar.playerId = p.id
       const group = avatar.group
@@ -322,7 +326,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     void renderer.compileAsync(overlay,hands)
     if(range)void renderer.compileAsync(pods.prepare(),camera,scene)
   }
-  return { draw, setRide, project, shot, settings, conserve, practice, prepareCamera, prepareMatch, flightReady, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, setRide, project, get following(){return following}, shot, settings, conserve, practice, prepareCamera, prepareMatch, flightReady, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced,following}) }
 }
 

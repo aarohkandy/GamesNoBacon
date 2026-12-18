@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { cameraTravel, eyeHeight } from '../../shared/physics.js'
 
-// Explore only. The character owns the ray, so zooming, changing shoulders
+// The character owns the ray. Zooming, changing shoulders
 // and rounding a wall cannot change where a shot lands.
 export function createFollow() {
   const offset=new T.Vector3(), start=new T.Vector3(), aim=new T.Vector3()

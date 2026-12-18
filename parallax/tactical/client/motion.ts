@@ -54,6 +54,7 @@ const ui = `
             <dt>Focus</dt><dd data-part="focus"></dd>
             <dt>Jump</dt><dd>Dip and rise quickly</dd>
             <dt>Crouch</dt><dd>Stay low</dd>
+            <dt>View</dt><dd>Wave your free hand high in Explore or live solo play.</dd>
             <dt>Steady</dt><dd>Slower on a bot in solo play. P to toggle.</dd>
           </dl>
         </div>
