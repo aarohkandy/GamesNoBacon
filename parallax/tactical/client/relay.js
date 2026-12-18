@@ -9,6 +9,10 @@ export const receiverSites = {
     { name: 'Hull Rail upstairs', x: -35.78, y: 4.32, z: 8.15, yaw: Math.PI/2, post: true, clue: 'cup' },
     { name: 'Lift perimeter', x: 35.81, y: 1.48, z: 1.42, yaw: -Math.PI/2 }
   ],
+  bay: [
+    { name: 'Crabwalk upstairs', x: -40.18, y: 4.82, z: -7.5, yaw: Math.PI/2, post: true, clue: 'ticket' },
+    { name: 'Cable shed', x: 44.8, y: 1.48, z: 28, yaw: -Math.PI/2 }
+  ],
   ridge: [
     { name: 'Skywalk', x: -30.29, y: 1.49, z: 2.22, yaw: Math.PI/2, clue: 'ticket' },
     { name: 'East Promenade upstairs', x: 35.16, y: 4.16, z: -5.04, yaw: -Math.PI/2 }
@@ -259,7 +263,7 @@ export function createRelay(scene, mapId, notify) {
   const radios = sites.map(site=>receiver(scene,site))
   const gaze = new T.Vector3(), delta = new T.Vector3()
   const key = 'parallax.relay.v1.'+mapId
-  const city = mapId==='ridge'
+  const city = mapId!=='cape'
   function discoveries() {
     try {
       const value = window.localStorage.getItem(key)
@@ -303,7 +307,7 @@ export function createRelay(scene, mapId, notify) {
     if(aimed!==target || !interact)held=0
     if(aimed>=0){
       if(aimed!==target && time-lastPrompt>4 && !interact){
-        notify(webcam ? 'Hold your left hand on your right shoulder to tune this radio' :
+        notify(webcam ? 'Hold your free hand on the opposite shoulder to tune this radio' :
           'Hold E to tune this radio')
         lastPrompt=time
       }
@@ -317,7 +321,7 @@ export function createRelay(scene, mapId, notify) {
         if(found!==3)notify('Radio 1/2 · Next signal near '+sites[1-aimed].name)
         else {
           start=time
-          notify(city ? 'Glasswing online · Look up over Central Exchange' : 'Solar sail deployed · Look up over Flight Deck')
+          notify(mapId==='bay' ? 'Glasswing online · Look above the waterfront' : city ? 'Glasswing online · Look up over Central Exchange' : 'Solar sail deployed · Look up over Flight Deck')
         }
       }
     }

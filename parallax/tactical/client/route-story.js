@@ -10,6 +10,13 @@ const rainDistrict = {
   b: 'The gate opens. Two rides left on the whale ticket.'
 }
 
+const bay = {
+  setup: 'The last ferry left.\nIts horn is still calling.',
+  a: 'The foghorn sounds twice. A second ferry answers.',
+  b: 'Shore power restored. The real ferry flashes its lights.'
+}
+
 export function routeStory(mapId) {
+  if (mapId === 'bay') return bay
   return mapId === 'ridge' ? rainDistrict : aphelion
 }

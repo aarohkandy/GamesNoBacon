@@ -5,7 +5,8 @@ import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
 import { routeStory } from './route-story.js'
 import { gearIcon } from './ui-gear.js'
 
-const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
+const ARENAS = { cape: 'Aphelion', ridge: 'Seattle', bay: 'San Francisco' }
+const rotation = Object.keys(ARENAS)
 const arenaName = ARENAS[mapId]
 const route = routeStory(mapId)
 const TEAM = { a: 'Ember', b: 'Tide' }
@@ -198,7 +199,7 @@ function animate(id, property, from, duration) {
   node.animate([{ [property]: from }, { [property]: 0 }], { duration, easing: 'ease-out' })
 }
 
-export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls }) {
+export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls, linkCommand }) {
   const settings = loadPreferences()
   let mode = previousMode(), screen = 'menu', connecting = false
   document.title = 'Parallax · ' + arenaName + ' · Tactical 5v5'
@@ -206,7 +207,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('map-detail').replaceChildren(cause, document.createElement('br'), effect)
   setText('map-name', arenaName)
   setText('score-map', arenaName)
-  setText('map-number', mapId === 'cape' ? '01 / 02' : '02 / 02')
+  setText('map-number', String(Object.keys(ARENAS).indexOf(mapId)+1).padStart(2,'0')+' / 03')
   /** @type {{lan: boolean, urls: string[], map?: string, level?: number, players?: number}} */
   let server = { lan: false, urls: [] }
   let camera = false, ready = false
@@ -230,7 +231,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     onMapChange(target)
   }
   for (const id of ['map-prev', 'map-next']) {
-    button(id).addEventListener('click', () => switchMap(mapId === 'cape' ? 'ridge' : 'cape'))
+    const offset = id === 'map-next' ? 1 : -1
+    button(id).addEventListener('click', () => switchMap(rotation[(rotation.indexOf(mapId)+offset+rotation.length)%rotation.length]))
   }
   function showArenaSelector(visible) {
     show('arena-load', !visible)
@@ -526,7 +528,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const key=(camera?'camera':'keys')+message
     if (me.action && key !== lastPrompt) {
       const prompt = byId('prompt')
-      const command=camera?document.createTextNode('left hand to right shoulder'):element('kbd', 'E')
+      const command=camera?document.createTextNode(linkCommand()):element('kbd', 'E')
       prompt.replaceChildren(document.createTextNode('Hold '),command,document.createTextNode('  ·  '+message))
       lastPrompt = key
     }

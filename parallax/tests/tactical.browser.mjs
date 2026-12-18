@@ -15,7 +15,7 @@ for(let attempts=0;;attempts++){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']})
 try{
-  for(const arena of process.env.ARENA ? [process.env.ARENA] : ['cape','ridge']){
+  for(const arena of process.env.ARENA ? [process.env.ARENA] : ['cape','ridge','bay']){
     const page=await browser.newPage({viewport:{width:1440,height:810},deviceScaleFactor:1})
     const errors=[],external=[]
     const shot=async name=>{

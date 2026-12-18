@@ -121,11 +121,11 @@ export function createPractice(motion,audio){
       !motion.enabled?'Arrow keys to aim. Press F to tag.':
       command.progress>0?'Hold to enter the match…':
       run.hits>=2?'Your gloves are ready. Keep practicing or start the match.':
-      aimed?'Open your right hand, then pinch to tag.':
-      'Raise your right hand. Steer the reticle onto a lit ring.')
-    setText('range-move',!motion.enabled?'Move with WASD.':run.moved?(motion.torso?'Movement detected. Return to center to stop.':'Lower your left hand to stop walking.'):
-      motion.torso?'Lean forward to walk. Shift sideways to turn.':'Lift your left hand to walk. Press T for seated torso controls.')
-    setText('range-shortcut',motion.enabled?'Or hold left hand to right shoulder':'Or press Enter')
+      aimed?'Open your '+motion.aimSide+' hand, then pinch to fire.':
+      'Aim your '+motion.aimSide+' hand at a lit ring.')
+    setText('range-move',!motion.enabled?'Move with WASD.':run.moved?(motion.torso?'Movement detected. Return to center to stop.':'Stand still and lower your '+motion.supportSide+' hand to stop.'):
+      motion.torso?'Lean forward to walk. Shift sideways to turn.':'Step in place or lift your '+motion.supportSide+' hand. T for seated play.')
+    setText('range-shortcut',motion.enabled?'Or hold '+motion.linkCommand:'Or press Enter')
     audio.update({phase:'menu'},dt)
     renderer.draw(game,player,dt,{x:-steering.yaw,y:steering.pitch},motion.enabled?{...motion.hands,firing:command.fire}:null)
     if(command.deploy)close(true)

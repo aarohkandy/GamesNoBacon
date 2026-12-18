@@ -1,21 +1,21 @@
 const games = [
   {
     id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Someone is using Captain Vale’s voice to turn rescuers away. Fight for the uplink with a mouse or your hands.',
+    description: 'Control the uplink in Seattle, San Francisco or aboard Aphelion. Play with your camera or a mouse.',
     guide: {
       '5v5': [
         ['Gear and aim', 'Press [B] to buy. Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
         ['Win five rounds', 'Stand still and hold [E]. Ember links at A or B for three seconds. Tide needs four seconds at the device to disconnect it.'],
-        ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. In Rain District, open the Relay passage and refill your reserves.'],
+        ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. Open the Seattle shortcut or charge up on the San Francisco waterfront.'],
       ],
       Camera: [
         ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],
-        ['Walk and tag', 'Raise your left hand to walk, higher to run, lower to stop. Steer with your right hand. Open it, then pinch to tag.'],
+        ['Walk and tag', 'Step in place or lift your left hand. Aim with your right, reach farther to keep turning, and pinch to fire. Press [J] to switch hands.'],
         ['Enter the match', 'Lower your left hand in view, then hold it on your right shoulder. Repeat to buy a kit or use a console. Press [T] to steer by leaning or [L] to recalibrate.'],
       ],
       LAN: [
         ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],
-        ['Invite the other player', 'Choose Private LAN and share the arena link from the game. Guests joining over HTTP need a keyboard and mouse.'],
+        ['Invite the other player', 'Choose Private LAN and share the arena link from the game. Use Parallax Guest Mac on a second Mac for camera play. The direct Wi-Fi link supports keyboard and mouse.'],
         ['Join the same arena', 'The first player sets the map and bot level. Bots fill open seats. If a round has started, you join when the next shop opens.'],
       ],
       'Free roam': [

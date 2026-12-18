@@ -11,7 +11,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 /** @type {Record<string, string>} */
 const MIME = {
   '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
-  '.mjs':'text/javascript', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg',
+  '.mjs':'text/javascript', '.hdr':'image/vnd.radiance', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg',
   '.svg':'image/svg+xml', '.woff2':'font/woff2', '.woff':'font/woff', '.ttf':'font/ttf',
   '.wasm':'application/wasm', '.glb':'model/gltf-binary', '.task':'application/octet-stream',
   '.txt':'text/plain', '.json':'application/json', '.ico':'image/x-icon'

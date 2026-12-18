@@ -29,6 +29,7 @@ const practice = createPractice(motion,audio)
 const motionBudget = createMotionBudget()
 const radar = createRadar(document.getElementById('radar'))
 const ui = createUI({
+  linkCommand:()=>motion.linkCommand,
   onPlay: play, onBuy: id => connection.send({ type: 'buy', id }),
   onLeave: () => { connection.leave(); end() },
   onResume: resume, onSettings: settings, onSwapControls: swapControls,
@@ -238,7 +239,7 @@ function cue(e, view) {
     } else if (!local && !distant && passesNear(view, e)) audio.play('pass', { pan: sound.pan })
   } else if(e.type==='power'){
     audio.play(e.effect==='lift'?'lift':'charge')
-    const advantage=e.effect==='lift'?'Jump from the lit pad':'Arcade shortcut open. Double reload speed in the field'
+    const advantage=e.effect==='lift'?'Jump from the lit pad':mapId==='bay'?'Double reload speed in the field':'Arcade shortcut open. Double reload speed in the field'
     ui.notify(powerSites[mapId].name+' active. '+advantage+'.')
   } else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
   else if (e.type === 'swap' || e.type === 'reload') {
