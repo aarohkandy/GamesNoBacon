@@ -2,6 +2,19 @@
 
 Run `npm ci` once, then `npm start`. Open [localhost:4783](http://localhost:4783/) in Chrome with hardware acceleration on. The game builds automatically, works offline after installation and needs no account. Use **Settings → Low** if motion feels sluggish.
 
+## Motion Lab
+
+Run `npm run studio` and open the localhost link it prints. The independent build includes the camera models and a block room. It starts in an animated demo. Use the motion picker to preview two-hand aim, walking, running, peeking, ducking and sidesteps. The game server also exposes [Motion Lab](http://localhost:4783/studio.html) after a regular build.
+
+1. Select **Start camera**. Face the screen with your head and both shoes in view. Stand upright for about a second.
+2. Lift each foot alternately to walk in place. Increase your pace to run. Plant both feet to stop. Shift sideways to sidestep.
+3. Choose **Corner** or **Low wall** above the mirror. In first person, lean to peek, duck down or hold both empty hands at chest level with one farther forward to aim a beam.
+4. Drag to orbit or scroll to zoom. Use **1**, **2** and **3** for the three views, **R** to recenter, **H** for help and **F** for fullscreen. **Stop camera** releases the device.
+
+The mirror shows observed body and hand points. Hz measures processed frames and ms measures time from the capture request to the processed result. Body scale, depth and occluded joints are estimates from a single camera. The display uses a normalized standing height. A gap over 285 ms stops movement. After a longer absence or multiple people, stand still again to recenter.
+
+Run `node tests/studio.browser.mjs` against the independent build on port 4896. For the optional model replay, set `STUDIO_SQUATS` to a local Y4M of the squat fixture from the camera QA suite, padded to keep both shoes in frame. Automated tests use a simulated camera.
+
 ## Start with the camera
 
 1. Select **Parallax → Camera setup** in Play Arcade. With the source server running, use [Aphelion camera practice](http://localhost:4783/?arena=cape&mode=solo&setup=1).
