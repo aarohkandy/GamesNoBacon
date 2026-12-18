@@ -5,7 +5,7 @@ const aphelion = {
   signals:[
     ['Flight line',0,23.5,0,'The flight log lists one pilot. Two heartbeats made it through.'],
     ['Berth 09',2,33.2,0,'A second oxygen hose is still warm.'],
-    ['Port tanks',-32.65,17.2,0,'Someone emptied the reserve tanks into a flight suit.'],
+    ['Reserve tanks',-71.12,-1.69,6.46,'Someone emptied the reserve tanks into a flight suit.'],
     ['Hull observation',-34.94,9.8,3.04,'Through the glass, a tiny handprint under a larger one.'],
     ['Turbine',-25,-11,0,'The mechanic hid a pressure cradle behind the vanes.'],
     ['North airlock',1,-32.8,0,'A dock worker signed the departure form twice.'],

@@ -248,5 +248,17 @@ function distantPier() {
   h.box(tip[0],tip[1]+1,tip[2],2.1,4.83,3.7,steel)
   h.flare(tip[0]+1.3,tip[1]+3,tip[2]+1.94,red,-10.9)
   h.box(tip[0]+1.13,tip[1]+3,tip[2]+1.94,.66,.72,.61,red,10.5)
+  // The outboard crane grows out of the port keel, far to one side of the
+  // cupola's viewing axis. A taper and a pair of service tunnels anchor it.
+  h.beam([-123,-9,pier],[-113,-47,pier+11],34,28,slate,0,.63,8)
+  h.beam([-113,-47,pier+11],[-21,-46,-97],23,18,graphite,0,.92,8)
+  h.beam([-21,-46,-97],[66,-28,-46],21,16,steel,0,.57,8)
+  for(let j=0;j<8;j++){
+    const x=-113+j*11.5,z=-162+j*8.125
+    h.box(x,-37,z,8,2.2,7.5,slate)
+    h.box(x,-35.8,z,6.51,.43,1.8,j%2?white:sodium,2.5)
+  }
+  for(let i=0;i<h.position.length;i+=3)h.position[i]-=136
+  for(let i=0;i<h.beacons.length;i+=3)h.beacons[i]-=136
   return h
 }

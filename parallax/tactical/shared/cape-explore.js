@@ -1,3 +1,4 @@
+import { port,habitat,crewCalls } from './cupola.js'
 import { boardingSteps,shuttle } from './tern-ramp.js'
 import * as cape from './cape.js'
 import { block, cutRail, perimeter } from './walkway.js'
@@ -63,10 +64,10 @@ for(const [l,t,r,b] of footprint)recovery.push(block('craft',l,t,r,b,5.98,pad))
 recovery.push(...boardingSteps())
 
 export const capeExplore={
-  bounds:{...cape.bounds,minZ:-113,maxZ:60.34},
-  boxes:[...cape.boxes.filter(b=>b!==fore&&b!==aft),...north.sections,...south.sections,
-    ...launchEdge,...launchSystems,...recovery],
-  callouts:[...cape.callouts,
+  bounds:{...cape.bounds,minX:-99,minZ:-113,maxZ:60.34},
+  boxes:[...cape.boxes.filter(b=>b!==fore&&b!==aft&&b!==port.rail),...north.sections,...south.sections,
+    ...port.sections,...habitat,...launchEdge,...launchSystems,...recovery],
+  callouts:[...cape.callouts,...crewCalls,
     {name:'Tern berth',x:1,z:41},{name:'Tern service',x:10.42,z:57.09},
     {name:'Launch rails',x:0,z:-43},{name:'Quarantine',x:0,z:-64},
     {name:'Escape pods',x:1,z:-81},{name:'Sun deck',x:0,z:-99},

@@ -1,3 +1,4 @@
+import { upperMirror } from './aphelion/floor.js'
 import { campusGround } from './quad/ground.js'
 import { bayGround } from './bay-ground.js'
 import * as THREE from 'three'
@@ -31,11 +32,13 @@ export function buildDeck(scene, quality='medium', mapId='cape') {
   if(boards instanceof THREE.Mesh)Object.assign(boards.material.userData.pierUniforms,uniforms)
   const visibleDeck=boards?new THREE.Box3(new THREE.Vector3(-87,-37,0),new THREE.Vector3(79,37,0)):null
   const reflect=reflectionPass(scene,floor,uniforms,0,visibleDeck)
+  const upper=city?null:upperMirror(scene)
   const update=(time,camera,renderer,currentQuality=quality)=>{
     uniforms.deckTime.value=time
-    reflect(time,camera,renderer,currentQuality)
+    if(upper?.(time,camera,renderer,currentQuality))uniforms.deckBlend.value=0
+    else reflect(time,camera,renderer,currentQuality)
   }
-  update.refreshOmissions=reflect.refreshOmissions
+  update.refreshOmissions=()=>{reflect.refreshOmissions();upper?.refreshOmissions()}
   update.dispose=()=>{
     floor.removeFromParent()
     floor.geometry.dispose()

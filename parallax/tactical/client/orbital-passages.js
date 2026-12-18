@@ -1,3 +1,4 @@
+import { habitat } from './aphelion/habitat.js'
 import { rescueTrail,rescueSignal } from './orbital-rescue.js'
 import { rescueRamp } from './orbital-gangway.js'
 import { wardLighting } from './orbital-ward-light.js'
@@ -138,6 +139,7 @@ function approach(dock) {
 export function buildCarrierArea(scene,quality='medium') {
   const stock=shipMaterials(quality==='low')
   const architecture=buildOrbital(scene,quality,stock)
+  const gallery=habitat(scene,stock,quality)
   const lighting=wardLighting(stock)
   const dock=dockyard(quality,lighting.materials)
   for(const b of launch)bridge(dock,b,stock.stencil)
@@ -161,6 +163,7 @@ export function buildCarrierArea(scene,quality='medium') {
   landing.visible=boxes===capeExplore.boxes
   return function update(time,camera){
     architecture(time,camera)
+    gallery(time,camera)
     landing.visible=boxes===capeExplore.boxes
     if(landing.visible)signal(time)
     lighting.update(time,scan(time))

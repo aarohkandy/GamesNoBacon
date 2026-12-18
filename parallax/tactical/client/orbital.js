@@ -1,3 +1,4 @@
+import { port } from '../shared/cupola.js'
 import { boxes as activeBoxes } from '../shared/arena.js'
 import { north,south,capeExplore } from '../shared/cape-explore.js'
 import { shipMaterials } from './orbital-materials.js'
@@ -250,8 +251,8 @@ export function buildOrbital(scene,quality='medium',materials=shipMaterials(qual
   const gates=dockyard(quality,materials)
   for(const [index,box] of boxes.entries()){
     dock.locate(box.x,box.z)
-    if(box===north.rail||box===south.rail){
-      const opening=box===north.rail?north:south
+    const opening=[north,south,port].find(c=>c.rail===box)
+    if(opening){
       for(const section of opening.sections) {
         dock.locate(section.x,section.z)
         cover(dock,section,index)

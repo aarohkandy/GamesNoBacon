@@ -1,0 +1,6 @@
+export const shell=0xc6c6bb,pearl=0xebe4d4,wax=0xdccc9d
+export const slate=0x536775,blue=0x204257,deep=0x192835,carbon=0x101819,tar=0x08131b
+export const bronze=0x915124,copper=0xbc7039,gilt=0xe2af6e,amber=0xffaa46
+export const teal=0x286f79,cyan=0x89e8ef,ice=0xeaf7ff,red=0xe04521,rose=0xc6634a
+export const zinc=0x8e9eac,olive=0x485d4c
+export const sides=[-1,1]
