@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import { botInput, BOT_LEVELS, botRoute } from '../shared/bots.js'
 import { spawns, sites, nav, activateMap, mapId } from '../shared/arena.js'
 import { clearPath, visible, movePlayer } from '../shared/physics.js'
+import { RULES } from '../shared/rules.js'
+import { GEAR } from '../shared/gear.js'
 
 const actor = (id, team, at) => ({
-  id, team, bot: true, alive: true, hp: 100, gun: 'vector', cooldown: 0, ammo: 24, reserve: 48,
+  id, team, bot: true, alive: true, hp: RULES.maxHealth, gun: 'vector', cooldown: 0,
+  ammo: GEAR.vector.mag, reserve: GEAR.vector.reserve,
   crouch: false, reload: 0, yaw: 0, pitch: 0, ...at,
 })
 const match = (players, level = 5) => ({

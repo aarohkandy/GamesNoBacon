@@ -53,7 +53,12 @@ function mountains(scene, quality, random, material) {
         const y = -19 * (1 - t) + edge * (t ** 1.38) + slope * (
           4.3 * Math.sin(k * 23 + t * 2.1) + 5.1 * Math.sin(k * 10) +
           1.7 * Math.sin(k * 52 - t * 3.1) + 2.4 * (random() - .5))
-        xyz.push(Math.sin(angle) * r, y, -Math.cos(angle) * r)
+        const x = Math.sin(angle) * r, z = -Math.cos(angle) * r
+        // Sink the toe of the rock face beneath the village snowfield on
+        // every radial grid. The terrain on either side stays exposed.
+        const basin = smooth(55, 71, -x) * (1 - smooth(111, 130, -x)) *
+          smooth(-44, -28, z) * (1 - smooth(46, 61, z))
+        xyz.push(x, y - 4.5 * basin, z)
         layers.push(far ? 1 : 0)
         if (j === bands) continue
         const p = offset + i * (bands + 1) + j
@@ -83,8 +88,14 @@ export function ground(x, z) {
   const valley = -16.5 * smooth(0, 22, -x - 36) + Math.max(0, -x - 68) * .58 +
     .53 * Math.cos(z * .133) + .066 * Math.abs(z)
   const west = smooth(0, 9, -x - 36) * (1 - smooth(44, 91, Math.abs(z)))
+  // Roll the back of the shelf down into the rock mesh. Its open outer
+  // edge used to cut a straight line across the skyline at the lookout.
+  const edge = Math.max(Math.abs(x), Math.abs(z))
+  const crest = smooth(104, 125, edge) * (2.9 * Math.sin(z * .18 + x * .07) +
+    1.6 * Math.cos(x * .25 - z * .39) + 2.35 * Math.sin(x * .12 + z * .065))
+  const descent = 36 * smooth(125, 158, edge)
   return -.14 + smooth(.1, 9, out) *
-    ((foothill + roll) * (1 - west) + (valley + roll * .12) * west)
+    ((foothill + roll) * (1 - west) + (valley + roll * .12) * west) + crest - descent
 }
 
 function groundMesh(scene, random, quality, material) {
@@ -270,20 +281,80 @@ function chalet(mesh, x, z, size, paint, style, bell, contact, low) {
   }
 }
 
+// Each lot follows a bend in the hillside. The chapel has a small yard
+// with a clear view from the lookout. Keep the cable corridor open below it.
+// Centre x/z, gable width, roof style, wall stain, yaw, optional bell tower.
+/** @type {Array<[number, number, number, number, number, number, boolean?]>} */
+const hamlet = [
+  [-101, 43, 5.2, 2, 0, -.12], [-105, 35, 4.5, 0, 4, .58],
+  [-100, 27, 4.1, 4, 1, .11], [-102, 20, 5.3, 0, 2, .31],
+  [-105, 8, 4, 1, 3, -.48], [-102, -.4, 6, 2, 1, .09, true],
+  [-100, -9, 4.8, 0, 3, -.28], [-104, -16.4, 4.3, 3, 0, -.11],
+  [-101, -24, 5, 4, 4, -.46],
+  [-85, 43, 4.6, 3, 1, -.12], [-81, 34, 5.4, 4, 2, .63],
+  [-85.4, 26, 5.2, 0, 3, .11], [-82.5, 18, 3.7, 2, 4, .42],
+  [-83, 9, 5.2, 0, 1, -.1], [-86, 1, 4.2, 4, 0, -.54],
+  [-82, -12, 5.2, 2, 3, .12], [-84.8, -20, 5, 4, 2, -.09],
+  [-73, 28, 4.7, 1, 1, -.41], [-75, -4, 5.4, 0, 0, .07]
+]
+
+// Follow the contour between the houses. The uphill edge disappears into
+// the bank, while a stone retaining wall carries the downhill edge.
+function villageLane(mesh, contact, low) {
+  function face(a, b, c, d, paint) {
+    mesh.triangle(a, b, c, paint)
+    mesh.triangle(a, c, d, paint)
+  }
+  const lamp = new THREE.Color(0xffcb80).multiplyScalar(1.38)
+  let previous
+  for (let i = 0; i <= 30; i++) {
+    const z = -27 + i * 2.4
+    const x = -93 - 1.22 * Math.cos(z * .19) + .91 * Math.sin(z * .31)
+    const y = ground(x, z) + .39
+    const point = (out, offset) => v(x + out, y + offset, z)
+    const outer = x + 1.12
+    contact(outer + .45, z, 1.86, .87, .74)
+    if (previous) {
+      const p = previous
+      face(p(-1.32, 0), point(-1.32, 0), point(1.12, 0), p(1.12, 0), 0x95a7b6)
+      face(p(1.12, 0), point(1.12, 0), point(1.12, -2.1), p(1.12, -2.1), i % 3 ? 0x766e68 : 0x605853)
+      face(p(1.14, .13), point(1.14, .13), point(1.14, -.04), p(1.14, -.04), snow)
+      face(p(.72, .13), point(.72, .13), point(1.14, .13), p(1.14, .13), snow)
+      if (i % 9 !== 4 && i % 9 !== 5) {
+        mesh.span(p(1, .81), point(1, .81), .072, oak, 4)
+        if (!low) mesh.span(p(1, .46), point(1, .46), .047, oak, 4)
+      }
+    }
+    if (i % 9 !== 4) mesh.box(outer - .12, y + .43, z, .13, .93, .13, oak)
+    if (i % 6 === 2) {
+      mesh.box(outer, y + 1.54, z, .14, 3.2, .14, 0x333944)
+      mesh.box(outer, y + 3.21, z, .33, .47, .33, lamp)
+      mesh.post(outer, y + 3.44, z, .39, .29, 0x364150, .05, 4)
+    }
+    previous = point
+  }
+}
+
 function village(scene, random, contact, stone, low) {
   const mesh = new District()
   const plaster = [0xe2ba92, 0xf6e8cf, 0xb26c51, 0x956045, 0x76615b]
-  for (let row = 0; row < 3; row++) {
-    for (let i = -5; i <= 5; i++) {
-      if ((i !== 0 || row !== 2) && random() < .27) continue
-      const x = -77 - row * 13 + random() * 3.5
-      const z = i * 9 + row * 2 + random() * 2
-      const bell = row === 2 && i === 0
-      const size = bell ? 6 : 3.5 + random() * 2.1
-      const style = (i + 5 + row * 2) % 5
-      chalet(mesh, x, z, size, plaster[Math.floor(random() * plaster.length)], style, bell, contact, low)
+  for (const [x, z, size, style, paint, angle, bell] of hamlet) {
+    const c = Math.cos(angle), s = Math.sin(angle), start = mesh.positions.length
+    function shadow(u, w, radius, h, shade) {
+      contact(x + c * (u - x) + s * (w - z), z - s * (u - x) + c * (w - z), radius, h, shade)
+    }
+    chalet(mesh, x, z, size, plaster[paint], style, bell, shadow, low)
+    // Transform the new range in place to preserve one indexed draw.
+    for (let i = start; i < mesh.positions.length; i += 3) {
+      const u = mesh.positions[i] - x, w = mesh.positions[i + 2] - z
+      const nx = mesh.normals[i], nz = mesh.normals[i + 2]
+      mesh.positions[i] = x + c * u + s * w
+      mesh.positions[i + 2] = z - s * u + c * w
+      mesh.normals[i] = c * nx + s * nz
+      mesh.normals[i + 2] = c * nz - s * nx
     }
   }
+  villageLane(mesh, contact, low)
   mesh.finish(scene, 'Village on the opposite slope')
   const boulders = new District()
   // Large rock outcrops run into the slope. Noise and the same slope-driven

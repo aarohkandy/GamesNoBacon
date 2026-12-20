@@ -10,7 +10,7 @@ const distance=(a:Pos,b:Pos)=>Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y)
 const cast=new THREE.Vector3()
 const clamp=THREE.MathUtils.clamp
 const colormint=0x87fff2
-type Model={root:THREE.Object3D;update:(t:number,activity:number)=>void}
+type Model={root:THREE.Object3D;update:(t:number,activity:number,text?:string,age?:number)=>void}
 type Surveyor={model:Model;flight:Flight;id:number;anchor:Pos;next:number}
 type Pulse={mesh:THREE.Mesh; velocity:THREE.Vector3; ttl:number}
 const rumors:Record<Place,string>={
@@ -40,6 +40,7 @@ export class Encounters {
   private bursts:{mesh:THREE.Mesh;ttl:number}[]=[]
   private active:Surveyor|null=null
   private gaze=new THREE.Vector3()
+  private portraitLine=new THREE.Line3()
   private ray=new THREE.Raycaster()
   private portal=new THREE.Group()
   private glow=new THREE.MeshBasicMaterial({color:colormint,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false})
@@ -142,6 +143,10 @@ export class Encounters {
     }
     return closest
   }
+  conversationSubject(p:Pos){
+    const member=this.nearby(p)
+    return member&&(member.key==='pilot'||member.key==='market'||member.key==='archive')?member.model.root:null
+  }
   prompt(p:Pos){
     const nearby=this.nearby(p)
     if(!nearby)return ''
@@ -241,7 +246,7 @@ export class Encounters {
     }
     if(t-this.hurtAt>3.5)this.shield=Math.min(1,this.shield+.09*dt)
   }
-  tick(t:number,dt:number,p:Pos,camera:THREE.PerspectiveCamera,play:boolean) {
+  tick(t:number,dt:number,p:Pos,camera:THREE.PerspectiveCamera,play:boolean,subject?:THREE.Object3D,age=0) {
     this.fired=false
     this.beam.visible=t-this.lastTag<.105
     this.beam.material.opacity=Math.max(0,1-(t-this.lastTag)/.105)
@@ -262,15 +267,24 @@ export class Encounters {
       model.root.visible=shadow.visible=d<75
       if(d>75)continue
       const moving=key==='pilot'&&Math.abs(model.root.position.x-(this.story.stage?3.05:0))>.15
-      model.root.rotation.y=moving?Math.PI/2:Math.atan2(p.x-model.root.position.x,p.z-home.z)
+      const viewer=subject===model.root?camera.position:p
+      model.root.rotation.y=moving?Math.PI/2:Math.atan2(viewer.x-model.root.position.x,viewer.z-home.z)
       const powered=this.story.complete||key==='ferry'&&this.story.stage>5||key==='garden'&&this.story.stage>6
-      model.update(t,moving||powered&&['ferry','garden','gate'].includes(key)?1:d<4?.4:0)
+      const line=subject===model.root?this.dialogue?.text:undefined
+      model.update(t,moving||powered&&['ferry','garden','gate'].includes(key)?1:d<4?.4:0,line,age)
+    }
+    // The clock stops during dialogue. Keep a crossing pedestrian from
+    // blocking the entire conversation, including the path through the archive.
+    if(subject){
+      this.portraitLine.set(camera.position,subject.position)
+      this.portraitLine.start.y=subject.position.y
     }
     this.passers.forEach(({model,shadow,a,b,period},i)=>{
       const k=(t/period+i*.726)%2, f=k<1?k:2-k
       const point=model.root.position
       point.set(a.x+(b.x-a.x)*f,a.y,a.z+(b.z-a.z)*f)
-      model.root.visible=shadow.visible=distance(point,camera.position)<55
+      const clear=!subject||this.portraitLine.closestPointToPoint(point,true,cast).distanceToSquared(point)>.54**2
+      model.root.visible=shadow.visible=clear&&distance(point,camera.position)<55
       if(!model.root.visible)return
       model.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)+(k>1?Math.PI:0)
       model.update(t,1)

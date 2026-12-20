@@ -14,7 +14,51 @@ const tile = 0xc96142
 const cliff = [0xaca18d, 0xbfa98c, 0x988879, 0xc3ac91, 0xd1b496]
 const shutters = [0x476766, 0x405e65, 0x41787d, 0x4e6358]
 
-function lightStation(mesh, random) {
+// A single tapered wall replaces five stacked sections. Keep the colour
+// band at the middle fifth, directly below the gallery, even on Low.
+function paintedDaymark(scene, x, z, low) {
+  const size = low ? 256 : 512
+  const data = new Uint8Array(size * size * 4)
+  let seed = 14057
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const stains = Float32Array.from({ length: 94 }, () => rand() ** 3)
+  for (let i = 0; i < size; i++) {
+    const v = (i + .5) / size
+    const band = v >= .4 && v < .6
+    const course = v * 35
+    const mortar = course % 1 < .075 ? 16 : 0
+    for (let j = 0; j < size; j++) {
+      const u = (j + .5) / size
+      const drip = u * stains.length
+      const runoff = THREE.MathUtils.lerp(stains[Math.floor(drip)], stains[Math.ceil(drip) % stains.length], drip % 1)
+      const seam = (u * 26 + (Math.floor(course) % 2) * .5) % 1 < .05
+      const salt = 30 * (1 - v) ** 6 + (24 + 48 * runoff) * v ** 5
+      const wear = Math.max(mortar, seam ? 13 : 0) + salt + rand() * 19
+      const k = 4 * (i * size + j)
+      data[k] = (band ? 235 : 255) - wear
+      data[k + 1] = (band ? 82 : 242) - wear * .8
+      data[k + 2] = (band ? 52 : 218) - wear * .54
+      data[k + 3] = 255
+    }
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.wrapS = THREE.RepeatWrapping
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  const paint = new THREE.MeshStandardMaterial({ map, roughness: .91, bumpMap: low ? null : map, bumpScale: .085 })
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.735, 2.7, 13.45, 24), paint)
+  tower.name = 'Solis / painted daymark'
+  tower.position.set(x, 1.24 + 13.45 / 2, z)
+  scene.add(tower)
+}
+
+function lightStation(mesh, scene, random, quality) {
   const x = -48, z = -26.5
   const red = 0xe64e30
   // The red sector of the beacon lines up with the breakwater at Jetty A.
@@ -37,9 +81,9 @@ function lightStation(mesh, random) {
   mesh.box(x + 4.79, 2.68, z - 2.7, .32, .1, 1.48, cream)
   mesh.post(x, .1, z, 2.94, .6, 0xc6b89f, 2.87, 24)
   mesh.post(x, .7, z, 2.76, .54, 0x58646a, 2.71, 24)
+  paintedDaymark(scene, x, z, quality === 'low')
   for (let i = 0; i < 5; i++) {
     const r = 2.7 - i * .193
-    mesh.post(x, 1.24 + 2.69 * i, z, r, 2.695, i === 2 ? red : cream, r - .193, 24)
     const theta = i % 2 ? .67 : 1.18
     const p = polar(x, 2.6 + 2.69 * i, z, theta, r - .11)
     mesh.box(p.x, p.y, p.z, .107, .87, .41, rail, -theta)
@@ -139,7 +183,7 @@ export function buildCoast(scene, random, quality) {
   village.finish(scene, 'Orchard terraces')
 
   const harbour = new District()
-  lightStation(harbour, random)
+  lightStation(harbour, scene, random, quality)
   // The cliff itself closes the underside of the playable plateau.
   harbour.box(0, seaLevel / 2 - .15, 0, 73.4, -seaLevel, 73.5, limestone)
   for (let i = 0; i < 39; i++) {

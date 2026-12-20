@@ -84,6 +84,39 @@ test('LAN snapshot watchdog replaces a silent socket without waiting for close',
   assert.equal(sockets.length, 2)
 })
 
+test('a reconnect discards controls from the old view until the replacement welcome', t => {
+  const { connection, sockets, tick } = fixture(t)
+  connection.join(settings)
+  sockets[0].open()
+  sockets[0].welcome('seat')
+  const stale = { type: 'input', round: 1, seq: 12, forward: 1, fire: true, interact: true }
+  connection.send(stale)
+  assert.deepEqual(sockets[0].sent.at(-1), stale)
+  sockets[0].dropped()
+  tick(900)
+  const replacement = sockets[1]
+  replacement.open()
+  connection.send(stale)
+  connection.send({ type: 'buy', id: 'kit' })
+  connection.send({ type: 'call', site: 'A', round: 1 })
+  assert.deepEqual(replacement.sent.map(m => m.type), ['join'])
+  replacement.welcome('rotated')
+  const fresh = { ...stale, seq: 13, forward: 0, fire: false, interact: false }
+  connection.send(fresh)
+  assert.deepEqual(replacement.sent.slice(1), [{ type: 'resumeAck' }, fresh])
+})
+
+test('an explicit leave can still release a seat while awaiting the replacement welcome', t => {
+  const { connection, sockets, storage, tick } = fixture(t, 'saved')
+  connection.join(settings)
+  sockets[0].open()
+  connection.leave()
+  assert.deepEqual(sockets[0].sent.map(m => m.type), ['join', 'leave'])
+  assert.equal(storage.size, 0)
+  tick(30000)
+  assert.equal(sockets.length, 1)
+})
+
 test('manual LAN join retries an expired saved seat once with the selected settings', t => {
   const { connection, sockets, storage, errors, welcomes } = fixture(t, 'old')
   connection.join(settings)

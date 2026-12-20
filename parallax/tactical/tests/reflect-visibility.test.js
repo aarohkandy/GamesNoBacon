@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { reflectionPass } from '../client/deck-reflection.js'
 import { createEffects } from '../client/effects.js'
+import { RULES } from '../shared/rules.js'
 
 // No WebGL context. The fake driver only records which objects the pass offers
 // to the renderer and catches allocations on views where no deck is visible.
@@ -30,7 +31,7 @@ function fixture() {
     }
   }
   const step = reflectionPass(scene, floor, uniforms)
-  return { scene, camera, floor, uniforms, driver, calls, frame: time => step(time, camera, driver, 'medium') }
+  return { scene, camera, floor, uniforms, driver, calls, step, frame: time => step(time, camera, driver, 'medium') }
 }
 
 test('the last half metre of deck falls outside an outward view, before allocating a target', () => {
@@ -96,7 +97,7 @@ function match(t) {
   const effects = createEffects(setup.scene)
   t.after(() => effects.dispose())
   const me = { id: 1, x: 0, y: 0, z: 29, team: 'a', alive: true }
-  const ally = { ...me, id: 2, x: 1.6, hp: 100, name: 'Sable' }
+  const ally = { ...me, id: 2, x: 1.6, hp: RULES.maxHealth, name: 'Sable' }
   const game = { players: [me, ally], device: { x: 0, z: 26, site: 'A', remaining: 22 }, time: 1, round: 1 }
   const activate = () => {
     effects.shot({ ...me, y: 1.6, tx: .1, ty: 0, tz: 26 }, true)
@@ -131,4 +132,18 @@ test('a same-numbered new match inherits no uplink, tags, decals or names', t =>
   effects.update({ ...game, device: null, players: [me] }, me, .016)
   assert.ok(!label.visible && !batch.visible && !sensor.visible)
   assert.equal(activate().label, label, 'pool can be reused after returning from the title')
+})
+
+test('a new teammate is reflected immediately without a second shadow under the deck', () => {
+  const { scene, calls, step, frame } = fixture()
+  frame(1)
+  const body = new T.Group(), shadow = new T.Mesh()
+  shadow.userData.skipDeckReflection = true
+  body.add(shadow)
+  scene.add(body)
+  step.refreshOmissions()
+  frame(1.05)
+  assert.ok(calls[1].has(body))
+  assert.ok(!calls[1].has(shadow))
+  assert.ok(shadow.visible)
 })

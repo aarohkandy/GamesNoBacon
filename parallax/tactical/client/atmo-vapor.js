@@ -37,6 +37,14 @@ const vaporVertex = /* glsl */`
       center.x+=age*(.53*cos(eddy)+.29*sin(eddy*2.73));
       center.z+=age*.41*sin(eddy*2.);
       radii=shape.xyz*(.21+age*.99);
+      #ifdef CONDENSATE
+        // Cold purge gas leaves the valve as a narrow turbulent sheet.
+        // The trailing edge widens and rolls over as it warms and rises.
+        center.x+=.28*age*sin(2.*eddy+6.*age);
+        center.y+=.11*age*sin(eddy+age*12.);
+        radii*=vec3(.66+.42*age,.69+.26*age,1.22);
+        weight*=.71;
+      #endif
       weight*=smoothstep(.002,.065,age)*(1.-smoothstep(.25,1.,age));
       weight*=.26+.74*smoothstep(.19,.56,.5+.5*sin(6.28*phase.y+clockS*1.2-age*2.));
     }else{
@@ -82,6 +90,12 @@ const vaporFragment = /* glsl */`
     vec3 delta=ray*radii*.44*sqrt(w);
     float f=.43*fogField(mid-delta)+.57*fogField(mid+delta);
     float clouds=smoothstep(.255,.74,f)*1.4;
+    #ifdef CONDENSATE
+      vec2 whorl=mid.xy*vec2(.71,.89)+mid.z*.34+vec2(.18,-.31)*clockS;
+      vec2 curls=texture2D(field,whorl+vec2(f*.47,-f*.31)).rg;
+      float billow=.63*f+.25*curls.x+.12*curls.y;
+      clouds=smoothstep(.325,.641,billow)*1.21;
+    #endif
     float density=clouds*w*w;
     float alpha=(1.-exp(-density*vapor.w))*near;
     vec3 light=mix(vapor.rgb*(.63+.74*f),vapor.rgb+vec3(1.4,.89,.24)*w*w,heat);
@@ -91,7 +105,7 @@ const vaporFragment = /* glsl */`
   }
 `
 
-export function droplets(uniforms, mist, steam, jets) {
+export function droplets(uniforms, mist, steam, jets, coolant=false) {
   const base=new T.SphereGeometry(1,12,8)
   function batch(items,kind,count,name) {
     const g=new T.InstancedBufferGeometry()
@@ -116,6 +130,7 @@ export function droplets(uniforms, mist, steam, jets) {
     const mat=new T.ShaderMaterial({
       transparent:true,depthWrite:false,
       blending:kind===2?T.AdditiveBlending:T.NormalBlending,
+      defines:coolant&&kind===1?{CONDENSATE:1}:{},
       uniforms,vertexShader:vaporVertex,fragmentShader:vaporFragment
     })
     const m=new T.Mesh(g,mat)

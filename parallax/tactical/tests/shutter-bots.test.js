@@ -4,14 +4,14 @@ import { activateMap, relayShutter, spawns } from '../shared/arena.js'
 import { botInput, botRoute } from '../shared/bots.js'
 import { clearPath, movePlayer } from '../shared/physics.js'
 import { freshPower, powerSites, POWER_HOLD } from '../shared/power.js'
-import { createGame, step } from '../shared/game.js'
+import { createGame, step, RULES } from '../shared/game.js'
 import { GEAR } from '../shared/gear.js'
 
 const dt = 1 / 30
 const west = { x: 21.5, z: relayShutter.z }
 const east = { x: 31, z: relayShutter.z }
 const actor = (id, team, at) => ({
-  id, team, bot: true, alive: true, grounded: true, hp: 100, gun: 'vector', cooldown: 0,
+  id, team, bot: true, alive: true, grounded: true, hp: RULES.maxHealth, gun: 'vector', cooldown: 0,
   ammo: GEAR.vector.mag, reserve: GEAR.vector.reserve, crouch: false, reload: 0,
   yaw: 0, pitch: 0, y: 0, ...at,
 })

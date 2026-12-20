@@ -1,22 +1,22 @@
 const games = [
   {
-    id: 'parallax', title: 'Parallax', genre: 'Motion control', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Aim with your hands or a mouse. Fight for the uplink aboard Aphelion or in the streets of Rain District.',
+    id: 'parallax', title: 'Parallax', genre: 'Tactical shooter', players: '5v5 · 1-4 explorers', lan: true,
+    description: 'Start with camera practice aboard Aphelion. Play a 5v5 match or explore the ship, San Francisco, UW Quad and Seattle.',
     guide: {
-      Camera: [
-        ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],
-        ['Walk and tag', 'Raise your left hand to walk, higher to run, lower to stop. Steer with your right hand. Open it, then pinch to tag.'],
-        ['Enter the match', 'Hold your left hand on your right shoulder. Press [T] to steer by leaning, [H] for hints, [V] to mirror or [L] to recalibrate.'],
-      ],
       '5v5': [
-        ['Left hand to right shoulder', 'Hold for 1.2 seconds during the buy phase to accept the kit. At a site, hold the same pose to link or disconnect.'],
-        ['Win five rounds', 'Ember links at A or B for three seconds and protects the upload. Tide holds the device for four seconds to disconnect it.'],
-        ['Keyboard and mouse', 'Move with [WASD], click to tag and right-click to focus. Press [B] to buy and [R] to reload. Hold [E] to link or disconnect.'],
+        ['Gear and aim', 'Press [B] to buy. Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
+        ['Win five rounds', 'Stand still and hold [E]. Ember links at A or B for three seconds. Tide needs four seconds at the device to disconnect it.'],
+        ['Power a route', 'Hold [E] at the console. On Aphelion, jump from the powered Hull Rail lift. Open the Seattle shortcut or charge up at the waterfront or the UW pavilion.'],
+      ],
+      Camera: [
+        ['Try untimed practice', 'Select Camera setup. Pick an aiming hand and enable video. Face the screen and rest your hands for one second.'],
+        ['Walk and tag', 'Lean forward or step in place. Return upright to stop. Aim with small wrist movements. Reach farther to turn. Open your palm, pinch to fire and open to stop. [J] switches hands. [P] toggles steady solo aim.'],
+        ['Enter the match', 'Lower your free hand in view, then hold it on the opposite shoulder. Repeat to buy a kit or use a console. Lean sideways to turn. [T] switches to hand travel. [L] recalibrates.'],
       ],
       LAN: [
         ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],
-        ['Invite the other player', 'Choose Private LAN and share the arena link from the game. Guests joining over HTTP need a keyboard and mouse.'],
-        ['Join the same arena', 'The first player sets the map and bot level. Bots fill open seats. If a round has started, you join when the next shop opens.'],
+        ['Invite the other player', 'Pick Private LAN for 5v5 or Explore together for up to four players. Copy the link inside the game. Open it in Parallax Guest Mac for camera play on a second Mac.'],
+        ['Find your crew', 'In 5v5, choose the same team. In Explore, walk up to a recorder or shoot it to share a discovery. Wave high or press [Y] to switch views. Hold [E] for a scenic ride.'],
       ],
       'Free roam': [
         ['Find Iri', 'Select Free roam in the library. Walk straight to Iri on the waterfront and press [E] to talk. Use [1] or [2] to answer.'],
@@ -26,12 +26,12 @@ const games = [
     },
   },
   {
-    id: 'crosswind', title: 'Crosswind', genre: 'Tactical sport', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Send Tram 17 across Blackwater to change the fight. Pick one of three arenas and ten levels of bots.',
+    id: 'crosswind', title: 'Crosswind', genre: 'Tactical shooter', players: '5v5 · Solo or LAN', lan: true,
+    description: 'Someone crossed the last tram off the timetable. Take control of Blackwater, Frostline or Cape Solis and decide who gets out.',
     guide: {
       Basics: [
         ['First purchase', 'Choose an arena, team and bot level. Press [Q] for the suggested kit or [B] to shop. Vector and full armor cost 2,950 of your 3,200 credits.'],
-        ['Move and tag', 'Click the arena to capture the mouse. Move with [WASD], click to tag, right-click to focus and press [R] to reload.'],
+        ['Move and tag', 'Move with [WASD], click to fire and right-click to focus. If the mouse stays free, hold right-click and drag to turn. Press [R] to reload.'],
         ['Win five rounds', 'Stand still and hold [E]. Ember needs three seconds at A or B to link. Tide needs four seconds at the device to disconnect it.'],
       ],
       Teamwork: [
@@ -51,8 +51,8 @@ const games = [
     description: 'The breakwater will fail at 2:13. Carry your mother’s last memory through a sinking city and decide who makes it out.',
     guide: {
       Story: [
-        ['Follow Mara', 'Click or press [Space] to advance. Use the number keys to choose a response. Some choices have a time limit.'],
-        ['Set your pace', 'Press [A] for autoplay during dialogue, [N] for field notes or [Esc] to pause. Progress saves in this browser.'],
+        ['Walk the ferry', 'Walk toward Sil with [WASD] and drag to look. Press [E] or [Space] to approach the mailbag. Move during a conversation to look around again.'],
+        ['Make a choice', 'Use the number keys to answer. Some choices are timed. Press [P] for auto-play, [N] for notes or [Esc] to pause.'],
         ['Explore 81 endings', 'Press [C] for the story chart. Replaying a scene replaces your autosave and keeps the paths and endings you’ve discovered.'],
       ],
       Exploration: [
@@ -64,19 +64,18 @@ const games = [
   },
 ]
 const $ = selector => document.querySelector(selector)
-// Private browser contexts can disable both Web Storage APIs. Playback still works.
-function preference(storage, key, value) {
+// Remember the selected game only. Sound is opt-in for each library visit.
+function selection(value) {
   try {
-    if (value === undefined) return window[storage].getItem(key)
-    window[storage].setItem(key, value)
+    if (value === undefined) return sessionStorage.getItem('arcade.selection')
+    sessionStorage.setItem('arcade.selection', value)
   } catch (error) {
     console.warn('Library preferences are unavailable:', error.message)
   }
 }
-const storageKey = 'arcade.selection'
-const previous = preference('sessionStorage', storageKey)
+const previous = selection()
 let selected = games.find(game => game.id === previous) ?? games[0]
-let soundOn = preference('localStorage', 'arcade.sound') === 'on'
+let soundOn = false
 let context
 let pending = null
 let pollTimer
@@ -86,6 +85,7 @@ let disconnected = false
 const state = new Map()
 const launcher = $('#launch')
 const host = $('#network')
+const cameraSetup = $('#camera-setup')
 const roam = $('#roam')
 const modal = $('#session')
 const guide = $('#guide-panel')
@@ -114,12 +114,21 @@ function setToggle(button, active, icon, title) {
 function soundIcon() {
   setToggle($('#audio'), soundOn, soundOn ? 'volume' : 'mute', soundOn ? 'Mute library sounds' : 'Turn on library sounds')
 }
-$('#audio').onclick = () => {
-  soundOn = !soundOn
-  preference('localStorage', 'arcade.sound', soundOn ? 'on' : 'off')
+function muteLibrary() {
+  soundOn = false
+  context?.close()
+  context = undefined
+  soundIcon()
+}
+$('#audio').onclick = event => {
+  if (!event.isTrusted) return
+  if (soundOn) return muteLibrary()
+  soundOn = true
   soundIcon()
   chime(515)
 }
+// Back navigation may restore this same document with its JavaScript intact.
+window.addEventListener('pagehide', muteLibrary)
 soundIcon()
 $('#fullscreen').hidden = !document.fullscreenEnabled
 $('#fullscreen').onclick = async () => {
@@ -166,7 +175,7 @@ function select(game, animate = true) {
     if (pending) pending.follow = false
   }
   selected = game
-  preference('sessionStorage', storageKey, game.id)
+  selection(game.id)
   document.body.dataset.game = game.id
   $('#genre').textContent = game.genre
   $('#players').textContent = game.players
@@ -180,17 +189,20 @@ function select(game, animate = true) {
   }
   updateView()
 }
-function step(direction) {
+function step(direction, keyboard = false) {
   const index = (games.indexOf(selected) + direction + games.length) % games.length
   select(games[index])
-  if (tiles.includes(document.activeElement)) tiles[index].focus({ preventScroll: true })
+  // Arrow keys move focus off the last control, including a dismissed guide.
+  if (keyboard) {
+    tiles[index].focus({ preventScroll: true })
+  }
 }
 $('#previous').onclick = () => step(-1)
 $('#next-game').onclick = () => step(1)
 document.addEventListener('keydown', event => {
   if (modal.open || guide.open || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-    step(event.key === 'ArrowRight' ? 1 : -1)
+    step(event.key === 'ArrowRight' ? 1 : -1, true)
   } else if (event.key === 'Enter') {
     const tile = tiles.indexOf(document.activeElement)
     if (tile >= 0 && selected !== games[tile]) return
@@ -229,6 +241,8 @@ function updateView() {
   host.hidden = !selected.lan
   roam.hidden = selected.id !== 'parallax'
   roam.disabled = launcher.disabled
+  cameraSetup.hidden = roam.hidden || isLan
+  cameraSetup.disabled = launcher.disabled
   host.disabled = launcher.disabled
   $('#network span').textContent = isLan ? 'LAN details' : 'Host on LAN'
   $('#halt').hidden = !game?.managed || (!running && !starting)
@@ -258,6 +272,7 @@ function openGame(game, destination) {
   }
   if (destination === 'roam' && game.id === 'parallax') target.pathname = '/roam.html'
   else if (game.mode === 'lan') target.searchParams.set('mode', 'lan')
+  else if (destination === 'camera' && game.id === 'parallax') target.search = '?arena=cape&mode=solo&setup=1'
   window.location.assign(target.href)
 }
 function checkProgress() {
@@ -315,6 +330,7 @@ function play(destination) {
   action(selected.id, 'start', game?.state === 'running' ? game.mode : 'solo', destination)
 }
 launcher.onclick = () => play('game')
+cameraSetup.onclick = () => play('camera')
 roam.onclick = () => play('roam')
 function session(title, info, confirm, onConfirm, cancel = 'Cancel') {
   $('#session-game').textContent = selected.title

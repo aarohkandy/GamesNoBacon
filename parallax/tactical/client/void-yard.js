@@ -1,3 +1,5 @@
+import { habitat, derrick } from './void-foundry.js'
+import { carrierHull } from './void-keel.js'
 import { Hull } from './void-hull.js'
 
 const slate = 0x344653, alloy = 0x667484, steel = 0x4b5b6c
@@ -67,7 +69,8 @@ function breakwater(s,quality) {
         h.flare(hull,height+mastH+2.7,z,red,-5.2)
       }
     }
-    if(quality!=='low'){
+    habitat(h,hull,skin,height,z,i,quality,tall)
+    if(quality!=='low'&&!tall&&i%3){
       for(let j=0;j<5;j++) {
         const a=rand()*6-3, b=rand()*7-3.5
         h.box(hull+a,height+.7,z+b,.7+rand()*2,.62+rand(),.7+rand()*1.9,palette[Math.floor(rand()*7)])
@@ -79,7 +82,7 @@ function breakwater(s,quality) {
 
 // Two rail cranes and their support spines define a deep vanishing point.
 // The high launch corridor at z=-75, y>50 stays free for passing craft.
-function dock(x,z,height,s,seed) {
+function dock(x,z,height,s,seed,quality) {
   const h=new Hull()
   const rand=random(seed)
   const edge = x-s*6.5
@@ -141,6 +144,7 @@ function dock(x,z,height,s,seed) {
   h.flare(endX-s*1.35,height-4,z+1.87,sodium,8)
   h.tube([endX,height-7.5,z],[endX,height-15.3,z],.18,steel)
   h.box(endX,height-15.7,z,1.3,.94,1.35,orange)
+  derrick(h,x,height,z,s,quality)
   return h
 }
 
@@ -189,12 +193,13 @@ function cradle(quality) {
 function xyz(point) {return [point[0],point[1],point[2]]}
 
 export function buildYard(scene,paint,lights,quality) {
+  carrierHull(scene,paint,lights,quality)
   for(const s of [-1,1]) {
     breakwater(s,quality).build(scene,paint,lights,s<0?'Port habitation spine':'Starboard habitation spine')
   }
-  dock(-61,-53,29,-1,6675).build(scene,paint,lights,'Fore magnetic recovery frame')
-  dock(65,-26,33,1,3362).build(scene,paint,lights,'Starboard launch crane')
-  dock(-71,32,39,-1,4888).build(scene,paint,lights,'Outer approach tower')
+  dock(-61,-53,29,-1,6675,quality).build(scene,paint,lights,'Fore magnetic recovery frame')
+  dock(65,-26,33,1,3362,quality).build(scene,paint,lights,'Starboard launch crane')
+  dock(-71,32,39,-1,4888,quality).build(scene,paint,lights,'Outer approach tower')
   cradle(quality).build(scene,paint,lights,'Aft orbital dry dock')
   if(quality!=='low')distantPier().build(scene,paint,lights,'Tidal recovery arm')
 }
@@ -243,5 +248,17 @@ function distantPier() {
   h.box(tip[0],tip[1]+1,tip[2],2.1,4.83,3.7,steel)
   h.flare(tip[0]+1.3,tip[1]+3,tip[2]+1.94,red,-10.9)
   h.box(tip[0]+1.13,tip[1]+3,tip[2]+1.94,.66,.72,.61,red,10.5)
+  // The outboard crane grows out of the port keel, far to one side of the
+  // cupola's viewing axis. A taper and a pair of service tunnels anchor it.
+  h.beam([-123,-9,pier],[-113,-47,pier+11],34,28,slate,0,.63,8)
+  h.beam([-113,-47,pier+11],[-21,-46,-97],23,18,graphite,0,.92,8)
+  h.beam([-21,-46,-97],[66,-28,-46],21,16,steel,0,.57,8)
+  for(let j=0;j<8;j++){
+    const x=-113+j*11.5,z=-162+j*8.125
+    h.box(x,-37,z,8,2.2,7.5,slate)
+    h.box(x,-35.8,z,6.51,.43,1.8,j%2?white:sodium,2.5)
+  }
+  for(let i=0;i<h.position.length;i+=3)h.position[i]-=136
+  for(let i=0;i<h.beacons.length;i+=3)h.beacons[i]-=136
   return h
 }

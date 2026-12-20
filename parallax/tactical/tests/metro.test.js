@@ -132,3 +132,69 @@ test('Both approaches point toward the correct objective in world space',()=>{
   }
   assert.deepEqual(panels.sort(),['northA','northB','southA','southB'])
 })
+
+test('the brushed case sheets cover the steel body, with polish concentrated by the pulls',()=>{
+  const {scene}=fixture('medium')
+  const world=scene.getObjectByName('Rain District')
+  const sheet=scene.getObjectByName('Rain District / grille')
+  const {map,roughnessMap,bumpMap}=sheet.material
+  assert.equal(roughnessMap,bumpMap)
+  assert.ok(map.generateMipmaps&&roughnessMap.generateMipmaps)
+  const {data,width:n}=roughnessMap.image
+  function meanRoughness(y0,y1) {
+    let sum=0,count=0
+    for(let y=Math.ceil(y0*n);y<y1*n;y++)for(let x=Math.ceil(.43*n);x<.57*n;x++){
+      sum+=data[(x+y*n)*4+1]
+      count++
+    }
+    return sum/count
+  }
+  assert.ok(meanRoughness(.06,.11)+30<meanRoughness(.46,.54))
+  // Both sides of the middle seal should be above the old, flat case body.
+  for(const z of [.28,1.74]){
+    const ray=new T.Raycaster(new T.Vector3(-2.72,1.55,z),new T.Vector3(0,-1,0))
+    const hit=ray.intersectObject(world)[0]
+    assert.equal(hit.object.name,sheet.name)
+    assert.ok(Math.abs(hit.point.y-1.28)<.005)
+    assert.ok(hit.face.normal.y>.99)
+  }
+})
+
+test('the Concourse lamp is flush with the centre canopy rail over site B',()=>{
+  const {scene}=fixture('low')
+  const {x,z}=sites[1]
+  const beam=new T.Raycaster(new T.Vector3(x,1.55,z+1.7),new T.Vector3(0,1,0))
+  const lamp=beam.intersectObject(scene.getObjectByName('Rain District / led'))[0]
+  const rail=beam.intersectObject(scene.getObjectByName('Rain District / trim'))[0]
+  const gap=rail.point.y-lamp.point.y-.023
+  assert.ok(Math.abs(gap)<.004,'gap above diffuser in metres: '+gap.toFixed(4))
+})
+
+test('Taxi rain stays local to Seattle and other windows require no carriage clock',async()=>{
+  const {setGlassShader}=await import('../client/metro-rooms.js')
+  const {scene,update}=fixture('medium')
+  const cab=scene.getObjectByName('Rain District / glass').material
+  const shader={...T.ShaderLib.basic,uniforms:{}}
+  cab.onBeforeCompile(shader)
+  assert.ok(shader.uniforms.cabCard.value.isCanvasTexture)
+  update(8.163,new T.PerspectiveCamera())
+  assert.equal(shader.uniforms.glassTime.value,8.163)
+  assert.match(shader.fragmentShader,/beadRandom/)
+  const other=new T.MeshBasicMaterial()
+  const doc=globalThis.document
+  const gradient={addColorStop(){}}
+  const ctx=new Proxy({createLinearGradient:()=>gradient},{get:(o,k)=>o[k]||(()=>{})})
+  try{
+    globalThis.document={createElement:()=>({getContext:()=>ctx})}
+    setGlassShader(other,()=>.5)
+  } finally {
+    if(doc)globalThis.document=doc
+    else delete globalThis.document
+  }
+  const bay={...T.ShaderLib.basic,uniforms:{}}
+  other.onBeforeCompile(bay)
+  assert.notEqual(cab.customProgramCacheKey(),other.customProgramCacheKey())
+  assert.doesNotMatch(bay.fragmentShader,/cabCard|glassTime|beadRandom/)
+  assert.equal(bay.uniforms.glassTime,undefined)
+  assert.ok(bay.uniforms.streetStrip.value.isCanvasTexture)
+})

@@ -13,7 +13,6 @@ const run = promisify(execFile);
 const filename = fileURLToPath(import.meta.url);
 const rootDir = dirname(filename);
 const host = '127.0.0.1';
-const launcherPort = 4780;
 const launcherId = 'local-game-suite';
 const defaults = { crosswind: 4781, afterlight: 4782, parallax: 4783 };
 const mime = {
@@ -335,30 +334,44 @@ export function createLauncher({ root = rootDir, ports = defaults, timeout = 120
 
 export async function isLauncher(port) {
   try {
-    const response = await fetch('http://' + host + ':' + port + '/api/health', {
-      signal: AbortSignal.timeout(1200), redirect: 'error'
-    });
-    return response.ok && (await response.json()).launcher === launcherId;
+    const data = await probe('http://' + host + ':' + port + '/api/health', 'application/json', 4096);
+    return Boolean(data && JSON.parse(data.toString('utf8'))?.launcher === launcherId);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError || error.name === 'TimeoutError') return false;
     throw error;
   }
 }
 
+// Keep stable browser origins across restarts. The two shooters retain their
+// advertised LAN ports, especially the port validated by the Parallax guest.
+export async function localPorts(port = 4780, afterlight = defaults.afterlight, fallback = 4880) {
+  // The library binds IPv4. Browsers can prefer an unrelated IPv6 listener on localhost.
+  if (await occupied(port, '::1') || (await occupied(port, host) && !await isLauncher(port))) {
+    if (await occupied(fallback, '::1')) throw Error('Another application is using port ' + fallback + '.');
+    port = fallback;
+  }
+  if (afterlight && (await occupied(afterlight, host) || await occupied(afterlight, '::1')) &&
+      !await existingGame(afterlight, join(rootDir, '..', 'afterlight'))) {
+    afterlight = 4882;
+  }
+  return { port, ports: { ...defaults, afterlight } };
+}
+
 async function main() {
-  const server = createLauncher();
-  const url = 'http://localhost:' + launcherPort + '/';
+  const { port, ports } = await localPorts();
+  const server = createLauncher({ ports });
+  const url = 'http://localhost:' + port + '/';
   const open = process.argv.includes('--open');
   function show() {
     console.log('Play games at ' + url);
     if (open) run('/usr/bin/open', [url]).catch(error => console.error('Open the URL above. ' + error.message));
   }
   server.on('error', async error => {
-    if (error.code === 'EADDRINUSE' && await isLauncher(launcherPort)) return show();
-    console.error(error.code === 'EADDRINUSE' ? 'Another app is using port 4780. Close it and try again.' : error);
+    if (error.code === 'EADDRINUSE' && await isLauncher(port)) return show();
+    console.error(error.code === 'EADDRINUSE' ? 'Another app is using port ' + port + '.' : error);
     process.exitCode = 1;
   });
-  server.listen(launcherPort, host, () => {
+  server.listen(port, host, () => {
     show();
     console.log('Keep this window open. Press Control-C to stop the launcher and its games.');
     const stop = () => server.shutdown().catch(error => { console.error(error); process.exitCode = 1; });

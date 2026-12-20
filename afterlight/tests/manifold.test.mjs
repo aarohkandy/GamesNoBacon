@@ -76,6 +76,7 @@ function fixture(t) {
     hasPointerCapture(id){return this.captured===id;}
     releasePointerCapture(){this.captured=-1;}
     focus(){document.activeElement=this;}
+    closest(selector){return selector==='button'?this:null;}
     remove(){this.removed=true;}
     send(type,values={}){this.dispatchEvent(Object.assign(new Event(type),values));}
   }
@@ -132,12 +133,61 @@ test('assembled valves meet the floor, align with hall pipes, and expose dial, n
       assert.ok(dial[0].material.transparent,'dial needs a physical glass lens');
       assert.equal(dial.find(obj=>!obj.material.transparent),unit.gauge);
       assert.equal(hits(.479)[0],unit.name);
+      const marks=unit.assembly.getObjectByName('Venn scratches');
+      if(index===2){
+        assert.ok(marks && hits(1.528,-.027).at(0)===marks,'scratches should sit on the old tide bezel');
+      }else assert.equal(marks,undefined);
     }
     let disposals=0;
     for(const g of unique)g.addEventListener('dispose',()=>disposals++);
     dispose();dispose();
     assert.equal(group.parent,null);
     assert.equal(disposals,unique.size);
+  }
+});
+
+test('polished rims, greasy hub seams and painted spokes share the original rotor draw budget', t => {
+  fixture(t);
+  for(const quality of ['high','low']) {
+    const bank=createValveBank(quality);
+    const finishes=new Set();
+    for(const {wheel} of bank.stations) {
+      assert.equal(wheel.children.length,5);
+      const weld=wheel.children.find(mesh=>mesh.material.name.endsWith('handwheel'));
+      const contact=wheel.children.find(mesh=>mesh.material.name.endsWith('contact'));
+      assert.ok(contact && contact.material.map!==weld.material.map,'the long rim needs its own wear pattern');
+      const {position,uv}=contact.geometry.attributes;
+      let spokes=0;
+      for(let i=0;i<position.count;i++){
+        const radius=Math.hypot(position.getX(i),position.getY(i));
+        if(radius<.13||radius>.29)continue;
+        assert.ok(uv.getY(i)>.6 && uv.getX(i)>.5 && uv.getX(i)<.75);
+        spokes++;
+      }
+      assert.ok(spokes,'spokes need their own portion of the finish');
+      const {map,roughnessMap,metalnessMap,bumpMap}=contact.material;
+      assert.equal(roughnessMap,metalnessMap);
+      assert.equal(roughnessMap,bumpMap);
+      assert.equal(map.colorSpace,T.SRGBColorSpace);
+      assert.equal(map.image.width,quality==='high'?1024:512);
+      const mean=(image,u,v,channel)=>{
+        const {width,height,data}=image;
+        const y=Math.floor(v*height), end=Math.floor(u*width);
+        let sum=0;
+        for(let x=0;x<end;x++)sum+=data[4*(y*width+x)+channel];
+        return sum/end;
+      };
+      const packed=roughnessMap.image;
+      assert.ok(mean(packed,1,.6*.2,1)+25 < mean(packed,1,.6*.7,1),'grips polish the crown');
+      assert.ok(mean(map.image,.5,.6+.4*.625,0) < mean(map.image,.5,.6+.4*.5,0)*.72,'grease collects at the hub ring');
+      finishes.add(map);
+      finishes.add(roughnessMap);
+    }
+    let disposed=0;
+    for(const texture of finishes)texture.addEventListener('dispose',()=>disposed++);
+    bank.dispose();
+    bank.dispose();
+    assert.equal(disposed,finishes.size);
   }
 });
 
@@ -161,7 +211,7 @@ test('drag, reselect, keyboard, assisted turning, pausing and explicit confirmat
     assert.ok(parseFloat(target['--mf-w'])>10);
   }
   sendAt('pointerdown',0);sendAt('pointerup',0);tick();
-  const send=elements.get('.mf-send');
+  const send=elements.get('[data-send-pressure]');
   assert.equal(elements.get('.mf-option-draw')['aria-pressed'],'true');
   sendAt('pointerdown',0);
   for(let i=1;i<11;i++)sendAt('pointermove',i*.45);
@@ -197,6 +247,54 @@ test('drag, reselect, keyboard, assisted turning, pausing and explicit confirmat
   assert.equal(opts.container.children[0].removed,true);
 });
 
+test('switching valves by keyboard keeps Enter on the line that was just primed', t => {
+  const {scene,opts,elements,answers}=fixture(t);
+  const world=createManifold(scene,opts);
+  t.after(()=>world.dispose());
+  const vault=elements.get('.mf-option-draw'), spillway=elements.get('.mf-option-garden');
+  function press(key) {
+    const target=document.activeElement;
+    let prevented=false;
+    world.key({key,target,preventDefault(){prevented=true;}});
+    if(key==='Enter'&&!prevented)target.send('click');
+  }
+  vault.focus();
+  press('Enter');
+  press('3');
+  assert.equal(document.activeElement,elements.get('.mf-option-wheel'));
+  press('ArrowLeft');
+  assert.equal(document.activeElement,spillway);
+  assert.equal(spillway['aria-pressed'],'true');
+  press(' ');
+  for(let i=0;i<120;i++)world.update(i/60,1/60);
+  window.send('keyup',{code:'Space'});
+  assert.equal(elements.get('[data-send-pressure]').disabled,false);
+  assert.deepEqual(answers,[]);
+  press('Enter');
+  world.update(2,1/60);
+  assert.deepEqual(answers,['garden']);
+});
+
+test('Space leaves focused buttons available for their own actions', t => {
+  const {scene,opts,elements}=fixture(t);
+  const world=createManifold(scene,opts);
+  t.after(()=>world.dispose());
+  elements.get('.mf-option-draw').send('click');
+  for(const selector of ['.mf-back','.mf-turn','.mf-option-wheel']) {
+    const target=elements.get(selector);
+    target.focus();
+    world.key({key:' ',target,preventDefault(){assert.fail('Space captured on '+selector);}});
+    world.update(0,1/60);
+    assert.equal(elements.get('.mf-meter')['aria-valuenow'],'0.0');
+  }
+  const turn=elements.get('.mf-turn'), send=elements.get('[data-send-pressure]');
+  turn.focus();
+  turn.send('click');
+  for(let i=0;i<120;i++)world.update(i/60,1/60);
+  assert.equal(document.activeElement,send);
+  world.key({key:' ',target:send,preventDefault(){assert.fail('Space captured on Send pressure');}});
+});
+
 test('an animated pressure release pauses safely and sends the final choice only once', t => {
   const {scene,opts,elements,answers}=fixture(t);
   const world=createManifold(scene,{...opts,motion:true});
@@ -208,7 +306,7 @@ test('an animated pressure release pauses safely and sends the final choice only
   const bleed=scene.getObjectByName('Bleed valve condensate');
   assert.equal(bleed.visible,true);
   assert.ok(bleed.geometry.attributes.position.array.every(Number.isFinite));
-  assert.equal(elements.get('.mf-send').disabled,false);
+  assert.equal(elements.get('[data-send-pressure]').disabled,false);
   world.key({key:'Enter',preventDefault(){}});
   tick(8);
   world.setPaused(true);

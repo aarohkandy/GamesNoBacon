@@ -92,7 +92,9 @@ describe('tactical camera input',()=>{
     s.frame({left:[.38,.36]})
     expect(s.send()).toMatchObject({forward:1,walk:true})
     s.frame({left:[.38,.24],center:.55})
-    expect(s.send()).toMatchObject({forward:1,walk:false})
+    const running=s.send()
+    expect(running.forward).toBeGreaterThan(.95)
+    expect(running.walk).toBe(false)
     expect(s.send().strafe).toBeGreaterThan(0)
     for(let i=0;i<7;i++)s.frame({left:[.62,.43],right:[.76,.36]})
     const hold = s.send()
@@ -181,6 +183,78 @@ describe('tactical camera input',()=>{
     s.frame()
     expect(s.send().slot).toBe(0)
   })
+  it('does not use a contested open palm to arm a later gear change',()=>{
+    const s = simulation();s.lock()
+    const left:XY=[.36,.21]
+    // Both wrists claim the same open hand. Only the left remains when it closes.
+    s.frame({left,right:[.375,.215]},[fingers(left,false)])
+    for(let i=0;i<8;i++)s.frame({left},[fingers(left,true)])
+    expect(s.send().slot).toBe(0)
+    s.frame({left},[fingers(left,false)])
+    for(let i=0;i<8;i++)s.frame({left},[fingers(left,true)])
+    expect(s.send().slot).toBe(1)
+  })
+  it('walks on a fresh lift after a chest pinch without repeating a kit command',()=>{
+    const s=simulation();s.lock()
+    const chest:XY=[.35,.49], shoulder:XY=[.35,.4]
+    s.frame({left:chest},[fingers(chest,false)])
+    for(let i=0;i<4;i++)s.frame({left:chest},[fingers(chest,true)],100)
+    expect(s.send()).toMatchObject({forward:0,reload:true})
+    for(let i=0;i<4;i++){
+      s.frame({left:shoulder},[fingers(shoulder,true)],100)
+      expect(s.send()).toMatchObject({forward:1,walk:true,reload:false,slot:0})
+    }
+    s.frame({left:chest},[fingers(chest,true)])
+    expect(s.send().forward).toBe(0)
+    s.absent()
+    expect(s.send()).toMatchObject({focus:false,forward:0})
+  })
+  it.each([.41,.19])('stays still while holding a deliberate kit pinch at height %f',y=>{
+    const s=simulation();s.lock()
+    const left:XY=[.35,y]
+    s.frame({left},[fingers(left,false)])
+    const actions=[]
+    for(let i=0;i<12;i++){
+      s.frame({left},[fingers(left,true)],100)
+      const packet=s.send()
+      expect(packet.forward).toBe(0)
+      if(packet.reload||packet.slot)actions.push(packet)
+    }
+    expect(actions).toHaveLength(1)
+  })
+  it('counts observed pinching time, excluding delays waiting for inference',()=>{
+    const s=simulation();s.lock()
+    const left:XY=[.35,.41],closed=[fingers(left,true)]
+    s.frame({left},[fingers(left,false)])
+    s.frame({left},closed)
+    s.frame({left},closed,160,80)
+    s.frame({left},closed,160,120)
+    expect(s.send().reload).toBe(false)
+    s.frame({left},closed,100,100)
+    expect(s.send().reload).toBe(true)
+  })
+  it.each([2,6])('requires fresh open fingers after a shoulder reach interrupts fire for %i frames',frames=>{
+    const s=simulation();s.lock()
+    const right:XY=[.69,.36],closed=[fingers(right,true)]
+    s.frame({right},[fingers(right,false)])
+    s.frame({right},closed)
+    expect(s.send().fire).toBe(true)
+    for(let i=0;i<frames;i++)s.frame({left:[.54,.43],right},closed)
+    expect(s.send()).toMatchObject({fire:false,interact:frames===6})
+    s.frame({right},closed)
+    expect(s.send().fire).toBe(false)
+    s.frame({right},[fingers(right,false)])
+    s.frame({right},closed)
+    expect(s.send().fire).toBe(true)
+  })
+  it('will not jump from a dip that happened inside a menu',()=>{
+    const s=simulation();s.lock()
+    s.m.setPlaying(false)
+    for(let i=0;i<4;i++)s.frame({y:.49})
+    s.m.setPlaying(true)
+    s.frame()
+    expect(s.send().jump).toBe(false)
+  })
   it('ignores typing pinches at desk height without blocking seated movement, aim or a neutral return',()=>{
     const s = simulation();s.m.setTorso(true);s.lock()
     const left:XY=[.36,.74],right:XY=[.74,.35]
@@ -225,6 +299,24 @@ describe('tactical camera input',()=>{
     expect(s.send()).toMatchObject({crouch:true,jump:false})
     s.frame()
     expect(s.send()).toMatchObject({crouch:false,jump:false})
+  })
+  it('keeps the free hand independent of walking and lets a seated player change pace',()=>{
+    const s = simulation()
+    s.m.setTorso(true)
+    s.lock()
+    for(let i=0;i<12;i++)s.frame({left:[.38,.32]})
+    expect(s.send().forward).toBe(0)
+    for(let i=0;i<8;i++)s.frame({width:.262})
+    const walking=s.send()
+    expect(walking.forward).toBeGreaterThan(0)
+    expect(walking.walk).toBe(true)
+    for(let i=0;i<8;i++)s.frame({width:.285})
+    const running=s.send()
+    expect(running.forward).toBeGreaterThan(.95)
+    expect(running.walk).toBe(false)
+    s.frame({width:.26})
+    s.frame()
+    expect(s.send().forward).toBe(0)
   })
   it('provides torso travel and retreat without a raised arm',()=>{
     const s = simulation();s.m.setTorso(true);s.lock()
@@ -289,5 +381,93 @@ describe('tactical camera input',()=>{
     second.frame({left:[.38,.36]})
     expect(second.m.snapshot(second.now()+350)).toMatchObject({subjects:0,calibrated:false,cameraMotionActive:false})
     expect(second.m.hands(second.m.sample(second.now()+350))).toMatchObject({webcam:false,left:null,right:null})
+  })
+})
+
+describe('Social gesture',()=>{
+  it('sends one discrete wave and never transmits pose or hand coordinates',()=>{
+    const s=simulation()
+    s.lock()
+    for(const x of [.26,.32,.39,.31,.22,.32,.41]){
+      const left:XY=[x,.21]
+      s.frame({left},[fingers(left,false)])
+    }
+    expect(s.send(false)).not.toHaveProperty('wave')
+    const packet=s.send()
+    expect(packet).toHaveProperty('wave',true)
+    expect(Object.keys(packet).sort()).toEqual([...Object.keys(controls()),'wave'].sort())
+    expect(s.send()).not.toHaveProperty('wave')
+  })
+  it('drops the wave on a missing person or a raised pinch',()=>{
+    for(const closed of [false,true]){
+      const s=simulation()
+      s.lock()
+      for(const x of [.26,.32,.39,.31,.22,.32,.41]){
+        const left:XY=[x,.21]
+        s.frame({left},[fingers(left,closed)])
+      }
+      if(!closed)s.absent()
+      expect(s.send()).not.toHaveProperty('wave')
+    }
+  })
+})
+
+describe('high hand travel and the greeting',()=>{
+  it.each([false,true])('brakes on a lateral wave and waits for a visible release with either support hand (%s)',lefty=>{
+    const s=simulation()
+    s.m.setLeftHanded(lefty)
+    s.lock()
+    const high=(x:number,y=.21)=>{
+      const hand:XY=[lefty?1-x:x,y]
+      return s.frame(lefty?{right:hand}:{left:hand},[fingers(hand,false)])
+    }
+    expect(high(.26)).toMatchObject({forward:1,run:true})
+    for(const x of [.32,.39,.31,.22,.32,.41])expect(high(x)).toMatchObject({forward:0,run:false})
+    expect(s.send(false)).toMatchObject({forward:0})
+    expect(s.send()).toMatchObject({wave:true,forward:0})
+    for(let i=0;i<50;i++)expect(high(.41)).toMatchObject({forward:0,run:false})
+    expect(s.send()).not.toHaveProperty('wave')
+    s.frame(lefty?{right:null}:{left:null})
+    s.frame(lefty?{right:null}:{left:null})
+    expect(high(.4).forward).toBe(0)
+    expect(high(.39,.37).forward).toBe(0)
+    high(.36,.66)
+    expect(high(.36)).toMatchObject({forward:1,run:true})
+  })
+
+  it('starts an ordinary sprint instantly, tolerates jitter and recovers promptly after an aborted sweep',()=>{
+    const s=simulation()
+    s.lock()
+    const high=(x:number)=>s.frame({left:[x,.20],right:[.69,.37]})
+    for(let i=0;i<32;i++)expect(high(.314+.009*Math.sin(i))).toMatchObject({forward:1,run:true})
+    expect(high(.39).forward).toBe(0)
+    expect(s.m.steer(1/60,high(.4)).yaw).toBeLessThan(0)
+    const keyboard=s.m.apply({...controls(),forward:1,strafe:-1},true,s.now())
+    expect(keyboard).toMatchObject({forward:1,strafe:-1})
+    for(let i=0;i<5;i++)high(.4)
+    const running=s.send()
+    expect(running.forward).toBeGreaterThan(.95)
+    expect(running.walk).toBe(false)
+    expect(s.send()).not.toHaveProperty('wave')
+  })
+})
+
+describe('capture-age cutoff',()=>{
+  it.each([0,45,88])('expires an active pinch on the first frame older than 285ms, including %ims inference',delay=>{
+    const s=simulation()
+    s.lock()
+    const right:XY=[.62,.4]
+    s.frame({right},[fingers(right,false)])
+    s.frame({right},[fingers(right,true)],110,delay)
+    const last=s.now()-delay+285
+    const held=s.m.sample(last)
+    expect(held.fire).toBe(true)
+    expect(s.m.hands(held)).toMatchObject({webcam:true,firing:true})
+    const stale=last+.001
+    const cut=s.m.sample(stale)
+    expect(cut).toMatchObject({status:'lost',fire:false,forward:0,strafe:0})
+    expect(s.m.hands(cut)).toMatchObject({webcam:false,left:null,right:null,firing:false,triggerReady:false})
+    expect(s.m.steer(.016,cut)).toEqual({yaw:0,pitch:0})
+    expect(s.m.apply({...controls(),fire:true},true,stale)).toMatchObject({fire:false,focus:false})
   })
 })

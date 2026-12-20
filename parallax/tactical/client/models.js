@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
+import { fingerPulse, strike, localShotAge } from './finger-pulse.js'
 import { createAthlete } from './avatars.js'
 import { createGauntlet, createTerminal } from './gloves.js'
 import { createCoilGlow, createTagger, createWristFlash, createWristModule } from './taggers.js'
@@ -13,19 +14,32 @@ export function createAvatar(team, id = 0) {
 const { clamp, damp, smoothstep } = THREE.MathUtils
 const launch = { pulse: 1.06, gust: .67, vector: .91, prism: 1.57 }
 const validHand = hand => Number.isFinite(hand?.x) && Number.isFinite(hand?.y) ? hand : null
+// The instrument is built for a right palm. Mirror its entire local rig for
+// left-handed play, including the horizontal components of each hand pose.
+const reflected = hand => hand && {
+  ...hand, x: 1 - hand.x,
+  roll: hand.roll == null ? undefined : -hand.roll,
+  yaw: hand.yaw == null ? undefined : -hand.yaw,
+  elbow: hand.elbow && { lateral: -hand.elbow.lateral, lift: hand.elbow.lift },
+}
 const toggle = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
 
 function makeInstrument(id) {
   const model = createWristModule(id)
   const flash = createWristFlash(id)
   const glow = createCoilGlow(id)
+  // Keep each player's instrument brightness independent of remote weapons.
+  const dial = model.getObjectByName('chargeMeter/light').material.clone()
+  model.traverse(part => {
+    if (part.material?.isMeshBasicMaterial) part.material = dial
+  })
   model.add(flash, glow)
   const cell = model.getObjectByName('powerCell')
   const rotor = model.getObjectByName('inductionRotor')
   const meter = model.getObjectByName('chargeMeter/light')
   // Each view owns its draw range. The rest of the rigid kit stays cached.
   meter.geometry = meter.geometry.clone()
-  return { model, flash, glow, cell, rotor, meter, dock: cell.position.clone() }
+  return { model, flash, glow, dial, cell, rotor, meter, dock: cell.position.clone() }
 }
 
 export function createViewModel(camera) {
@@ -35,16 +49,25 @@ export function createViewModel(camera) {
   mount.name = 'Carry'
   const support = createGauntlet(true), grip = createGauntlet(false)
   const terminal = createTerminal()
-  group.add(support.frame, grip.frame, mount, terminal.panel)
+  // Isolate the local panel from the remote weapons' world-space shader.
+  terminal.panel.traverse(part => {
+    if (part instanceof THREE.Mesh && part.material.isMeshBasicMaterial) part.material = part.material.clone()
+  })
+  const sparkle = fingerPulse('a')
+  const discharge = new THREE.PointLight(0xffffff, 0, .32, 2)
+  discharge.name = 'Emitter spill'
+  group.add(support.frame, grip.frame, mount, terminal.panel, discharge, sparkle)
   camera.add(group)
   const rack = new Map()
   const offset = new THREE.Vector3()
   const tip = new THREE.Vector2()
+  const lightProbe = new THREE.Vector3()
   const contact = new THREE.Vector3()
+  const shotAge = localShotAge()
   const inverse = new THREE.Quaternion()
   let time = 0, stride = 0, motion = 0, focus = 0, draw = 1
   let lean = 0, link = 0, horizontal = 0, vertical = 0, activeId, current
-  let localAge = 10, wasFiring = false
+  let localAge = 10, wasFiring = false, landing = 0, descent = 0
 
   function equip(id) {
     if (current) current.model.visible = false
@@ -75,11 +98,14 @@ export function createViewModel(camera) {
     const release = toggle(reload, .25, .462, .56, .752)
     const progress = clamp(state.interact ?? 0, 0, 1)
     const input = state.motion?.webcam ? state.motion : null
-    const left = validHand(input?.left), right = validHand(input?.right)
+    const mirror = !!state.motion?.leftHanded
+    group.scale.x = mirror ? -1 : 1
+    const left = mirror ? reflected(validHand(input?.right)) : validHand(input?.left)
+    const right = mirror ? reflected(validHand(input?.left)) : validHand(input?.right)
     const firing = !!(right && input.firing && !reload && fraction > 0)
     localAge = !right ? 10 : firing && !wasFiring ? 0 : localAge + step
     wasFiring = firing
-    const age = Math.min(localAge, Math.max(0, state.fireAge ?? 10))
+    const age = shotAge(state.motion, Math.min(localAge, Math.max(0, state.fireAge ?? 10)), step)
     const impulse = age < .27 ? (1 - Math.exp(-125 * age)) * Math.exp(-20 * age) * launch[id] : 0
     const pulse = age < .13 ? 1 - age / .13 : 0
     const team = state.team === 'b' ? 'b' : 'a'
@@ -90,28 +116,36 @@ export function createViewModel(camera) {
     lean = damp(lean, state.crouch ? 1 : 0, 10, step)
     horizontal = damp(horizontal, clamp(state.swayX ?? 0, -.059, .059), 12, step)
     vertical = damp(vertical, clamp(state.swayY ?? 0, -.052, .052), 12, step)
-    stride += step * (5.8 + speed * 1.3) * Math.min(1, speed * 2)
+    stride += step * speed * 1.92
+    if (state.grounded && descent > 0) landing = Math.min(1, descent / 6)
+    descent = state.grounded === false ? Math.max(0, -state.vy || 0) : 0
+    landing = damp(landing, 0, 13, step)
 
     const free = 1 - focus
-    const roll = motion * Math.sin(stride) * free
-    const bob = motion * Math.cos(stride * 2) * free
+    const swing = motion * free * (1 - grab) * (1 - link)
+    const roll = swing * Math.sin(stride)
+    const bob = swing * Math.cos(stride * 2)
+    const follow = swing * Math.sin(stride - .51)
     const breath = (1 - .62 * motion) * Math.sin(time * 2.63) * free
     const lowering = smoothstep(draw, 0, 1)
     const recoil = impulse * (1 - focus * .53)
     const narrow = clamp(1.65 - camera.aspect, 0, .57)
     const common = {
-      time, team,
-      aimX: Number.isFinite(input?.aimX) ? input.aimX : .5,
+      time, team, live: !!input, sighting: input?.sighting, exposure: state.exposure ?? 1,
+      lightAt: mirror && state.lightAt
+        ? p => state.lightAt(lightProbe.set(-p.x, p.y, p.z)) : state.lightAt,
+      aimX: Number.isFinite(input?.aimX) ? (mirror ? 1 - input.aimX : input.aimX) : .5,
       aimY: Number.isFinite(input?.aimY) ? input.aimY : .5,
       clench: motion + impulse + .7 * focus,
     }
-    grip.update({
-      ...common, hand: right,
-      x: .749 - .052 * focus + .074 * narrow + horizontal * .38 + .011 * roll - .094 * lift + .05 * link,
-      y: .781 - .028 * focus + .012 * bob + .005 * breath + .33 * vertical + .009 * lean +
+    const exposure = grip.update({
+      ...common, hand: right, charge: release > .2 ? 0 : fraction,
+      triggerReady: !progress && !reload && !!right && (firing || input.triggerReady !== false),
+      x: .73 - .05 * focus + .018 * narrow + horizontal * .38 + .012 * roll - .075 * lift + .05 * link,
+      y: .797 - .055 * focus + .009 * bob + .005 * breath + .33 * vertical + .009 * lean + .042 * landing +
         .34 * lowering + .21 * link + .034 * lift,
       depth: .394 + .035 * focus + .012 * roll - .045 * recoil - .011 * lift,
-      roll: .51 - .16 * focus + .04 * roll - .59 * lift + .39 * lowering,
+      roll: .52 - .13 * focus + .065 * roll - .6 * lift + .39 * lowering,
       pitch: -.56 - .27 * focus + .035 * breath + .13 * lift - .45 * lowering,
       twist: .17 - .36 * lift, kick: .21 * recoil, flash: pulse,
     }, camera, step)
@@ -134,13 +168,14 @@ export function createViewModel(camera) {
       .applyQuaternion(mount.quaternion).add(mount.position)
     support.update({
       ...common, hand: left, contact, grab: input ? 0 : grab,
-      x: .253 + .043 * focus - .074 * narrow + horizontal * .27 + .008 * roll + .302 * grab + .172 * link,
-      y: .868 - .035 * focus + .012 * bob + .007 * breath + .25 * vertical + .009 * lean +
+      mirror, heading: state.yaw, objectiveBearing: state.objectiveBearing,
+      x: .284 + .09 * focus - .018 * narrow + horizontal * .27 - .032 * follow + .271 * grab + .141 * link,
+      y: .871 - .077 * focus + .059 * swing + .045 * follow + .007 * breath + .25 * vertical + .009 * lean + .073 * landing +
         .088 * lowering - .018 * grab - .184 * link,
-      depth: .444 + .067 * focus - .014 * roll - .075 * grab + .016 * link,
-      roll: .39 + .05 * roll + .77 * grab - .42 * link,
-      pitch: -.38 - .2 * focus + .029 * breath + .02 * grab + .24 * link,
-      twist: .2 - .49 * grab - .19 * link, kick: 0, flash: 0,
+      depth: .444 + .045 * focus - .039 * roll - .075 * grab + .016 * link,
+      roll: .73 - .12 * roll + .43 * grab - .76 * link,
+      pitch: -.33 - .21 * focus + .029 * breath - .03 * grab + .19 * link,
+      twist: .46 - .75 * grab - .45 * link, kick: 0, flash: 0,
     }, camera, step)
 
     if (input && release > 0) {
@@ -152,13 +187,19 @@ export function createViewModel(camera) {
     rotor.scale.setScalar(.93 + .07 * fraction + .055 * Math.sin(time * 2.4) + .12 * pulse)
     rotor.visible = fraction > 0 || release > .3
     glow.visible = rotor.visible || pulse > 0
-    glow.scale.setScalar(glow.userData.radius * (4.4 + 3.9 * pulse))
-    glow.material.opacity = .19 + .09 * fraction + .046 * Math.sin(time * 3.2) + .62 * pulse
+    glow.scale.setScalar(glow.userData.radius * (3.65 + 2.6 * pulse))
+    current.dial.color.setScalar(.117 + .255 * exposure + .29 * pulse)
+    glow.material.opacity = .033 + .056 * fraction * exposure + .012 * Math.sin(time * 3.2) + .27 * pulse
+    strike(sparkle, team, right ? age : 10, grip.tip)
+    discharge.position.copy(grip.tip)
+    discharge.position.z += .058
+    discharge.color.copy(glow.material.color)
+    discharge.intensity = .032 * pulse * pulse
     flash.visible = pulse > 0
     if (flash.visible) {
-      flash.scale.setScalar(.98 + (1 - pulse) * 1.72)
+      flash.scale.setScalar(.92 + (1 - pulse) * .84)
       flash.rotation.z = time * 23
-      flash.children[0].material.opacity = pulse * .92
+      flash.children[0].material.opacity = pulse * .33
     }
     meter.visible = release < .2
     terminal.panel.visible = link > .03
@@ -170,22 +211,26 @@ export function createViewModel(camera) {
       terminal.fill.scale.x = terminal.fill.scale.z = Math.max(.001, progress)
     }
 
-    offset.copy(grip.tip).applyMatrix4(camera.projectionMatrix)
+    offset.copy(grip.tip).multiply(group.scale).applyMatrix4(camera.projectionMatrix)
     tip.set(.5 + offset.x * .5, .5 - offset.y * .5)
   }
 
   function dispose() {
     group.removeFromParent()
+    sparkle.material.dispose()
     support.dispose()
     grip.dispose()
-    for (const { flash, glow, meter } of rack.values()) {
+    for (const { flash, glow, meter, dial } of rack.values()) {
+      dial.dispose()
       glow.material.dispose()
       meter.geometry.dispose()
       flash.children[0].material.dispose()
       for (const child of flash.children) child.geometry.dispose()
     }
     terminal.panel.traverse(child => {
-      if (child instanceof THREE.Mesh) child.geometry.dispose()
+      if (!(child instanceof THREE.Mesh)) return
+      child.geometry.dispose()
+      if (child.material.isMeshBasicMaterial) child.material.dispose()
     })
   }
 

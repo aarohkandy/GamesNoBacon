@@ -1,5 +1,6 @@
 import { GEAR } from '../shared/gear.js'
 import { mapId } from '../shared/arena.js'
+import { localAudio, landmarkMix } from './local-sound.js'
 import { createAmbience } from './ambience.js'
 
 // Original synthesized sports gear, arena cues and local ambience.
@@ -181,8 +182,9 @@ const music = {
 
 export function createAudio(arena = mapId) {
   const rain = arena === 'ridge'
-  let ctx, master, world, effects, ambience
-  let volume = 0.8
+  let ctx, master, world, effects, ambience, local, indoor=false
+  const walls=[]
+  let volume = 0
   let travel = 0
   let side = 1
   let nextTick = 0
@@ -207,20 +209,8 @@ export function createAudio(arena = mapId) {
     if (master) master.gain.setTargetAtTime(globalThis.document?.hidden ? 0 : volume, ctx.currentTime, 0.015)
   }
 
-  // The menu can receive focus before the player joins a game. Never start on page load.
-  function activate(event) {
-    if (!event.isTrusted || event.repeat) return
-    unlock().catch(error => console.warn('Menu audio could not start.', error))
-  }
-
-  function detachActivation() {
-    globalThis.document?.removeEventListener('pointerdown', activate, true)
-    globalThis.document?.removeEventListener('keydown', activate, true)
-  }
-
   async function unlock() {
-    if (closed) return Promise.resolve()
-    detachActivation()
+    if (closed || !volume) return
     if (ctx) return ctx.resume()
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
     if (!Context) {
@@ -252,9 +242,11 @@ export function createAudio(arena = mapId) {
       pos.pan.value = pan
       const gain = ctx.createGain()
       gain.gain.value = rain ? amount * 0.55 : amount
+      walls.push({gain,amount:gain.gain.value})
       air.connect(echo).connect(pos).connect(gain).connect(effects)
     }
-    ambience = createAmbience(ctx, effects, rain)
+    ambience = createAmbience(ctx, effects, arena)
+    local = localAudio(ctx,effects,arena)
     return ready
   }
 
@@ -300,9 +292,10 @@ export function createAudio(arena = mapId) {
     return source
   }
 
-  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number}} [opts] */
+  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, index?:number, count?:number}} [opts] */
   function play(name, opts = {}) {
     if (!ctx || !volume || closed || globalThis.document?.hidden) return
+    if(name==='recording'){local.recover(opts.index,opts.count);return}
     ambience.accent(name)
     const { pan = 0, distance = 0, gun = 'pulse', head = false } = opts
     if (reloadSounds.size && !distance && ['reload', 'swap', 'eliminated', 'fire', 'start'].includes(name)) {
@@ -368,6 +361,12 @@ export function createAudio(arena = mapId) {
     const now = ctx.currentTime
     const { phase, speed, grounded, walk, alive, device } = state
     ambience.update(phase, device, state.flypast)
+    const sheltered=!!landmarkMix(arena,state.listener)?.inside
+    if(indoor!==sheltered){
+      indoor=sheltered
+      for(const {gain,amount} of walls)gain.gain.setTargetAtTime(amount*(indoor?2.35:1),now,.17)
+    }
+    local.update(state)
     if (lastPhase !== phase) {
       if (phase !== 'live') cancelReload()
       lastPhase = phase
@@ -394,13 +393,10 @@ export function createAudio(arena = mapId) {
     }
   }
 
-  globalThis.document?.addEventListener('pointerdown', activate, true)
-  globalThis.document?.addEventListener('keydown', activate, true)
   globalThis.document?.addEventListener('visibilitychange', applyVolume)
 
   function dispose() {
     closed = true
-    detachActivation()
     globalThis.document?.removeEventListener('visibilitychange', applyVolume)
     bank.clear()
     voices.clear()

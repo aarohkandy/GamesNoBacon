@@ -1,6 +1,7 @@
 // South Sump. Measurements are in metres, with the operator's deck at y = 0.
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { attachDeckShadows } from './deck-shadows.js'
 
 const { PI, sin, cos, sqrt } = Math
 const tau = 2 * PI
@@ -38,9 +39,9 @@ function surfaces(loader, high) {
     oxide: pbr('Red lead', 0xe66436, .38, .38, iron),
     stripe: pbr('Ochre stripe', 0xe6ac57, .36, .45, concrete),
     glow: lit(8, 3.8, .86),
-    blue: lit(.2, .59, .67),
-    amber: lit(1.9, .63, .145),
-    glass: lit(.062, .152, .194),
+    blue: lit(.014, .036, .048),
+    amber: lit(.088, .043, .012),
+    glass: lit(.003, .009, .014),
   }
 }
 
@@ -113,7 +114,11 @@ function workshop(high) {
       }
       groups.clear()
     }
-    return { box, post, member, arc, add, pipe, finish }
+    // Retain just the deck's transforms for shadow rays, then keep batching
+    // its fittings together with the rest of the static hall.
+    const snapshot = () => Array.from(groups.values(), ({ g, list }) =>
+      ({ geometry: g, transforms: new Float32Array(list) }))
+    return { box, post, member, arc, add, pipe, finish, snapshot }
   }
   return { shape, batch, frame, high }
 }
@@ -134,25 +139,25 @@ function sleeve(b, m, x, y, z, radius, axis = 'y', count = 12) {
   }
 }
 
-function platform(b, m) {
+function platform(b, m, deck) {
   // Open bar grating. The lower water and passing pool light are visible
   // through the gaps, including between the feet of each console.
   b.box(m.iron, 0, -.107, 7.21, 7.25, .21, 4)
   for (let i = -64; i <= 64; i++) {
-    b.box(m.iron, i * .056, -.039, 1.98, .021, .077, 6.55)
+    b.box(deck.iron, i * .056, -.039, 1.98, .021, .077, 6.55)
   }
-  for (let i = 0; i < 62; i++) b.box(m.rim, 0, -.026, -1.28 + i * .107, 7.22, .046, .013)
+  for (let i = 0; i < 62; i++) b.box(deck.rim, 0, -.026, -1.28 + i * .107, 7.22, .046, .013)
   for (const x of [-3.62, -2.05, -.68, .68, 2.05, 3.62]) {
-    b.box(m.iron, x, -.142, 1.98, .147, .27, 6.62)
-    b.box(m.rim, x, -.013, 1.98, .115, .035, 6.62)
+    b.box(deck.iron, x, -.142, 1.98, .147, .27, 6.62)
+    b.box(deck.rim, x, -.013, 1.98, .115, .035, 6.62)
     for (let i = 0; i < 12; i++) b.post(m.steel, x, .005, -.89 + .49 * i, .021, .015, undefined, 6)
   }
   for (const z of [-1.32, .53, 2.51, 4.56]) {
-    b.box(m.oil, 0, -.18, z, 7.46, .36, .16)
-    b.box(m.iron, 0, -.022, z, 7.46, .042, .14)
+    b.box(deck.oil, 0, -.18, z, 7.46, .36, .16)
+    b.box(deck.iron, 0, -.022, z, 7.46, .042, .14)
   }
   for (const x of [-1.36, 0, 1.36]) {
-    b.box(m.oil, x, -.007, 0, 1.24, .013, 1.01)
+    b.box(deck.oil, x, -.007, 0, 1.24, .013, 1.01)
     b.post(m.enamel, x, .45, -1.28, .13, 1.06, belt)
     sleeve(b, m, x, .45, -1.14, .13, 'z', 8)
     b.arc(m.enamel, x, -.04, -1.81, .49, .13,
@@ -297,7 +302,8 @@ function architecture(b, m, high) {
       for (let row = 0; row < 7; row++) {
         for (let col = 0; col < 5; col++) {
           const chip = Math.abs(31 * row + 17 * col + 23 * j + tier * 5)
-          const pane = chip % 17 === 0 ? m.iron : chip % 7 === 0 ? m.glass : j === -1 && tier === 0 ? m.amber : m.blue
+          const pane = chip % 17 === 0 ? m.iron : chip % 7 === 0 ? m.glass :
+            j === -1 && tier === 0 ? m.amber : tier || j === 1 ? m.blue : m.glass
           b.box(pane, x + .549 * (col - 2), h + .696 * (row - 3), rear + .49, .503, .64, .043)
         }
       }
@@ -445,20 +451,21 @@ function bloomMap() {
   return tex
 }
 
-function illuminate(root, b, m, high) {
+function illuminate(root, b, m, high, deckLights) {
   const halo = new T.SpriteMaterial({
     map: bloomMap(), blending: T.AdditiveBlending, depthWrite: false, fog: false,
     transparent: true, color: 0xff954a, opacity: .38, toneMapped: false,
   })
-  function lamp(x, y, z, length) {
+  function lamp(x, y, z, length, powered = true) {
     b.post(m.oil, x, y + length / 2 + .25, z, .025, length + .08)
     b.post(m.copper, x, y + .18, z, .205, .093)
     b.post(m.iron, x, y + .267, z, .13, .09)
-    b.post(m.glow, x, y, z, .113, .295)
+    b.post(powered ? m.glow : m.glass, x, y, z, .113, .295)
     b.post(m.rim, x, y - .17, z, .145, .05)
     for (let i = 0; i < 6; i++) {
       b.post(m.iron, x + .126 * cos(i * PI / 3), y, z + .126 * sin(i * PI / 3), .008, .33, undefined, 6)
     }
+    if (!powered) return
     const bloom = new T.Sprite(halo)
     bloom.name = 'Condensation halo'
     bloom.position.set(x, y, z + .14)
@@ -467,9 +474,9 @@ function illuminate(root, b, m, high) {
   }
   for (const side of [-1, 1]) {
     lamp(side * 3.16, 2.97, -2.87, 1.31)
-    lamp(side * 8.16, 2.7, -5.84, 8.54)
-    lamp(side * 5.44, 1.77, -14.65, .46)
-    lamp(side * 8.39, 7.44, -16.34, .46)
+    lamp(side * 8.16, 2.7, -5.84, 8.54, false)
+    lamp(side * 5.44, 1.77, -14.65, .46, side < 0)
+    lamp(side * 8.39, 7.44, -16.34, .46, false)
   }
   // Cable trays and brass couplers under the overhead traveling crane.
   for (const z of [-10.91, -6.55]) {
@@ -480,7 +487,7 @@ function illuminate(root, b, m, high) {
       b.post(m.steel, i * .787 + .21, 6.79, z + .096, .042, .035, belt, 6)
     }
   }
-  lamp(-1.92, 4.83, -11.16, 1.51)
+  lamp(-1.92, 4.83, -11.16, 1.51, false)
   lamp(2.16, 3.33, -10.82, 2.99)
   const point = (color, intensity, range, x, y, z) => {
     const light = new T.PointLight(color, intensity, range, 2)
@@ -488,24 +495,27 @@ function illuminate(root, b, m, high) {
     root.add(light)
     return light
   }
-  const sky = new T.HemisphereLight(0x95c9d3, 0x3c3630, .74)
-  const back = new T.DirectionalLight(0xa4e5fa, 2.25)
+  // A shaded work lamp reaches the three handwheels, then cuts out at
+  // the edge of the deck. The pumps catch only the lamps on their pipes.
+  const key = new T.SpotLight(0xffdab0, 23, 4.6, .95, .72, 2)
+  key.position.set(-.83, 3.22, 1.73)
+  key.target.position.set(.05, 1.04, .26)
+  const sky = new T.HemisphereLight(0x95c9d3, 0x3c3630, .13)
+  const back = new T.DirectionalLight(0xa4e5fa, .39)
   back.position.set(6, 9, -13)
-  const face = new T.DirectionalLight(0x95bdd1, .52)
-  face.position.set(5, 3, 4)
-  root.add(sky, back, face)
-  const key = point(0xffb465, 22, 7, -1.63, 3.18, 1.14)
-  point(0x87e3fd, 21, 7.2, 2.7, 3.42, -1.57)
-  const workLight = point(0xff9241, 44, 9.4, -3.1, 3.22, -3.28)
-  point(0xffb266, 80, 11, 1.96, 3.18, -10.44)
+  root.add(key, key.target, sky, back)
+  const workLight = point(0xff9a48, 16, 4.35, -3.16, 2.97, -2.87)
+  const right = point(0xffb361, 11, 3.95, 3.16, 2.97, -2.87)
+  deckLights.push(key, back, workLight, right)
+  point(0xffa05a, 8.4, 4.2, 2.16, 3.33, -10.82)
   if (high) {
-    point(0x6edbf3, 93, 10.4, 8.44, 5.92, -5.21)
-    point(0x79c0c4, 15, 6.8, -.78, -.89, -3.85)
+    point(0xffb266, 7.2, 3.9, -5.44, 1.77, -14.65)
+    point(0x9cc9df, 12, 5.6, 8.44, 5.92, -5.21)
   }
   return time => {
     const strain = .5 * sin(time * 1.24) + .32 * sin(time * 7.9) + .13 * cos(time * 31.4)
-    workLight.intensity = 43 + 2.73 * strain
-    key.intensity = 22 + strain * .37
+    workLight.intensity = 16 + 1.08 * strain
+    key.intensity = 23 + strain * .37
   }
 }
 
@@ -535,7 +545,7 @@ function lightWells(root) {
       float slats = .87 + .09 * sin(57. * coord.x) + .04 * sin(126. * coord.x);
       float core = (1. - smoothstep(.045, .5, d)) * slats;
       float alpha = smoothstep(.01, .56, coord.y) * core;
-      gl_FragColor = vec4(tint, alpha * .117);
+      gl_FragColor = vec4(tint, alpha * .026);
       ${display}
     }
   `
@@ -604,7 +614,7 @@ function steam(root, high, clock) {
         vec2 q = st + vec2(.14 * sin(5.24 * st.y + id + clock), .14 * sin(st.x * 7. - id));
         float field = 1. - smoothstep(.02, .93, length(q));
         float billow = .73 + .27 * cos(4.5 * q.x - 6.2 * q.y + clock + id);
-        gl_FragColor = vec4(.28, .38, .39, opacity * field * billow * ${high ? '.105' : '.18'});
+        gl_FragColor = vec4(.28, .38, .39, opacity * field * billow * ${high ? '.051' : '.094'});
         ${display}
       }
     `,
@@ -634,8 +644,11 @@ function sea(root, clock, high) {
       uniform float clock;
       varying vec3 world;
       float spec(vec3 lamp, vec3 V, vec3 N) {
-        vec3 H = normalize(normalize(lamp - world) + V);
-        return pow(max(dot(H,N), 0.), 240.);
+        vec3 offset = lamp - world;
+        vec3 H = normalize(normalize(offset) + V);
+        float d2 = dot(offset, offset);
+        float spill = 1. - smoothstep(24., 96., d2);
+        return pow(max(dot(H,N), 0.), 240.) * spill * 20. / d2;
       }
       void main() {
         vec2 p = world.xz;
@@ -643,11 +656,11 @@ function sea(root, clock, high) {
         float a = sin(12. * p.x - 7.7 * p.y + clock * 3.1);
         float b = sin(8.1 * p.x + 23. * p.y - clock * 4.1);
         vec3 N = normalize(vec3(.108 * a + .061 * b, 1., .129 * b + .03 * a + .09 * sin(4.73 * p.y - clock)));
-        float amber = spec(vec3(-3.15, 3., -3.), V, N) + spec(vec3(2., 3., -11.), V, N);
-        float cold = spec(vec3(6., 6., -7.), V, N) + spec(vec3(-5., 5., -16.), V, N);
+        float amber = spec(vec3(-3.16, 2.97, -2.87), V, N) + spec(vec3(3.16, 2.97, -2.87), V, N);
+        amber += .5 * spec(vec3(2.16, 3.33, -10.82), V, N);
         float f = pow(1. - max(dot(V,N), 0.), 3.);
-        vec3 color = vec3(.004, .014, .016) + vec3(.032, .09, .1) * f;
-        color += vec3(.93, .34, .049) * amber + vec3(.26, .6, .79) * cold;
+        vec3 color = vec3(.001, .003, .004) + vec3(.007, .018, .024) * f;
+        color += vec3(.78, .30, .068) * amber;
         gl_FragColor = vec4(color, 1.);
         ${display}
       }
@@ -665,20 +678,25 @@ function sea(root, clock, high) {
  */
 export function createPlant(scene, { quality = 'high', motion = true, textureLoader = new T.TextureLoader() } = {}) {
   const high = quality === 'high'
-  const previous = { fog: scene.fog, background: scene.background }
+  const previous = { fog: scene.fog, background: scene.background, environmentIntensity: scene.environmentIntensity }
   const shop = workshop(high)
   const root = shop.frame('South Sump · engine room', scene)
   const m = surfaces(textureLoader, high)
   const b = shop.batch(root)
   const clock = { value: 0 }
-  scene.fog = new T.FogExp2(0x233c40, .048)
-  scene.background = new T.Color(0x101e22)
-  platform(b, m)
+  scene.fog = new T.FogExp2(0x091217, .049)
+  scene.background = new T.Color(0x070c0f)
+  scene.environmentIntensity = .057
+  const deck = { iron: m.iron.clone(), oil: m.oil.clone(), rim: m.rim.clone() }
+  platform(b, m, deck)
+  const fittings = b.snapshot()
   architecture(b, m, high)
   service(b, m, high)
   const port = engine(shop, root, b, m, -5.33, 2.02, -6.81, 3.07, .7, .64)
   const starboard = engine(shop, root, b, m, 5.84, 2.53, -7.32, 3.73, 4.3, -.53)
-  const lights = illuminate(root, b, m, high)
+  const deckLights = []
+  const lights = illuminate(root, b, m, high, deckLights)
+  const releaseShadows = attachDeckShadows(scene, fittings, deck, deckLights, high)
   b.finish()
   sea(root, clock, high)
   steam(root, high, clock)
@@ -696,9 +714,11 @@ export function createPlant(scene, { quality = 'high', motion = true, textureLoa
   function dispose() {
     if (disposed) return
     disposed = true
+    releaseShadows()
     root.removeFromParent()
     scene.fog = previous.fog
     scene.background = previous.background
+    scene.environmentIntensity = previous.environmentIntensity
     const shapes = new Set()
     const materials = new Set()
     for (const material of Object.values(m)) materials.add(material)

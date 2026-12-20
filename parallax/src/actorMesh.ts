@@ -78,9 +78,11 @@ const smallRound = new SphereGeometry(1, 7, 5)
 const vertical = new Vector3(0, 1, 0)
 
 type Pivot = { at: Point, parent: number }
+type Blend = { joint: number, weight: (y: number) => number }
+type Sample = { point: Vector3, tint: Color, weight: number }
 export type Model = { geometry: BufferGeometry, joints: Pivot[] }
 
-/** Build rigidly weighted parts in the shared rest pose. Vertex paint avoids material groups. */
+/** Build weighted parts in the shared rest pose. Vertex paint avoids material groups. */
 export class Outfit {
   private positions: number[] = []
   private normals: number[] = []
@@ -99,7 +101,8 @@ export class Outfit {
     return this.joint
   }
 
-  append(shape: BufferGeometry, paint: Paint, at: Point = origin, size: Point = unit, rotation: Point | Quaternion = origin) {
+  append(shape: BufferGeometry, paint: Paint, at: Point = origin, size: Point = unit,
+    rotation: Point | Quaternion = origin, blend?: Blend) {
     const quat = rotation instanceof Quaternion ? rotation : new Quaternion().setFromEuler(new Euler(...rotation))
     const matrix = new Matrix4().compose(new Vector3(...at), quat, new Vector3(...size))
     const normalMatrix = new Matrix3().getNormalMatrix(matrix)
@@ -112,6 +115,7 @@ export class Outfit {
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(matrix)
       this.positions.push(v.x, v.y, v.z)
+      const weight = blend ? blend.weight(v.y) : 0
       v.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix)
       this.normals.push(v.x, v.y, v.z)
       this.colors.push(color.r, color.g, color.b)
@@ -121,8 +125,8 @@ export class Outfit {
         const texV = Math.min(1, Math.max(0, uv?.getY(i) ?? .5))
         this.surfaceUV.push(((tile & 3) + .043 + .914 * texU) / 4, ((tile >> 2) + .043 + .914 * texV) / 2)
       }
-      this.bones.push(this.joint, 0, 0, 0)
-      this.weights.push(1, 0, 0, 0)
+      this.bones.push(this.joint, blend?.joint ?? 0, 0, 0)
+      this.weights.push(1 - weight, weight, 0, 0)
     }
     if (shape.index) {
       for (const i of shape.index.array) this.indices.push(i + base)
@@ -151,15 +155,18 @@ export class Outfit {
     this.append(new TorusGeometry(radius, width, 5, segments, arc), paint, at, scale, rotation)
   }
 
-  // Horizontal elliptical cross-sections, with independent fore-aft offsets for tailoring.
-  loft(x: number, z: number, rings: [y: number, rx: number, rz: number, dz?: number][], paint: Paint, sides = 12, open = false) {
+  // Offset sections along the limb and rake the front or side of each seam.
+  loft(x: number, z: number, rings: [y: number, rx: number, rz: number, dz?: number, dx?: number,
+    frontRise?: number, sideRise?: number][], paint: Paint,
+    sides = 12, open = false, blend?: Blend) {
     const coords: number[] = []
     const tex: number[] = []
     const indices: number[] = []
-    for (const [y, rx, rz, dz = 0] of rings) {
+    for (const [y, rx, rz, dz = 0, dx = 0, frontRise = 0, sideRise = 0] of rings) {
       for (let k = 0; k < sides; k++) {
         const theta = k / sides * 2 * Math.PI
-        coords.push(x + rx * Math.sin(theta), y, z + dz + rz * Math.cos(theta))
+        const s = Math.sin(theta), c = Math.cos(theta)
+        coords.push(x + dx + rx * s, y + frontRise * c + sideRise * s, z + dz + rz * c)
         if (this.textiles) tex.push((k / sides + .5) % 1, (y - rings[0][0]) / (rings[rings.length - 1][0] - rings[0][0]))
       }
     }
@@ -177,7 +184,36 @@ export class Outfit {
     if (this.textiles) shape.setAttribute('uv', new Float32BufferAttribute(tex, 2))
     shape.setIndex(indices)
     shape.computeVertexNormals()
-    this.append(shape, paint)
+    this.append(shape, paint, origin, unit, origin, blend)
+  }
+
+  // A single skin surface wraps around the head. Contours share normals,
+  // pigmentation and jaw weights all the way across the cheek.
+  portrait(rows: Sample[][], jaw: number) {
+    const base = this.positions.length / 3, count = rows[0].length, last = rows.length - 1
+    const across = new Vector3(), along = new Vector3(), normal = new Vector3()
+    for (const [j, row] of rows.entries()) {
+      for (const [i, { point, tint, weight }] of row.entries()) {
+        const next = (i + 1) % count
+        across.subVectors(row[next].point, row[(i + count - 1) % count].point)
+        along.subVectors(rows[Math.min(last, j + 1)][i].point, rows[Math.max(0, j - 1)][i].point)
+        normal.crossVectors(across, along).normalize()
+        this.positions.push(point.x, point.y, point.z)
+        this.normals.push(normal.x, normal.y, normal.z)
+        this.colors.push(tint.r, tint.g, tint.b)
+        this.uvs.push(.5 / 8, .5)
+        this.surfaceUV.push((.5 + 4.2 * point.x) / 4, (1.5 + 3.6 * (point.y - 1.599)) / 2)
+        this.bones.push(this.joint, jaw, 0, 0)
+        this.weights.push(1 - weight, weight, 0, 0)
+        if (j === last) continue
+        const a = base + j * count + i, b = base + j * count + next
+        this.indices.push(a, b, a + count, b, b + count, a + count)
+      }
+    }
+    const top = base + last * count
+    for (let i = 1; i < count - 1; i++) {
+      this.indices.push(base, base + i + 1, base + i, top, top + i, top + i + 1)
+    }
   }
 
   finish(): Model {

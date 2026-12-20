@@ -2,8 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { buildWeather } from '../client/scenery-sky.js'
-import { buildAnchorage, moorings, swellAt } from '../client/scenery-boats.js'
+import { buildAnchorage } from '../client/scenery-boats.js'
+import { moorings, swellAt } from '../client/scenery-moorings.js'
 import { buildCoast, seaLevel } from '../client/scenery-coast.js'
+
+test('sky and sea share one clock and a periodic two-axis ripple field', () => {
+  const scene = new THREE.Scene()
+  const tick = buildWeather(scene, 'medium', seaLevel)
+  const sky = scene.getObjectByName('High pressure').material.uniforms
+  const waters = scene.children.filter(o => o.name === 'The strait')
+  assert.equal(waters.length, 1)
+  const sea = waters[0].material.uniforms
+  assert.equal(sea.time, sky.time)
+  assert.equal(sea.weather, sky.weather)
+  tick(1.25)
+  assert.equal(sea.time.value, 1.25)
+  const { data, width, height } = sea.weather.value.image
+  assert.equal(data.length, width * height * 4)
+  for (const channel of [1, 2]) {
+    assert.ok(data.some((v, i) => i % 4 === channel && v < 100))
+    assert.ok(data.some((v, i) => i % 4 === channel && v > 155))
+  }
+})
 
 test('each Solis boat and its reflection share a mooring and ride the swell', () => {
   const scene = new THREE.Scene()

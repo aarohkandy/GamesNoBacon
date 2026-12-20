@@ -1,0 +1,46 @@
+name: Tactical simulations
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/tactical-simulations.yml'
+      - 'crosswind/shared/**'
+      - 'parallax/tactical/shared/**'
+      - 'launcher/bot-trials/**'
+      - 'launcher/compute/*.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          package-manager-cache: false
+      - name: Test both engines and validate Azure payloads offline
+        run: |
+          npm ci --prefix launcher/bot-trials --no-audit
+          npm run check --prefix launcher/bot-trials
+          npm test --prefix launcher/bot-trials
+          node --test launcher/compute/*.test.mjs
+          npm run build --prefix launcher/bot-trials
+          node launcher/compute/maps.mjs --tactical --dry-run
+          node launcher/bot-trials/smoke.mjs
+          node launcher/bot-trials/objectives.mjs
+      - name: Play a mirrored pair per bot level in every arena
+        working-directory: launcher/bot-trials
+        run: |
+          for map in storm cape ridge; do
+            node dist/trials.mjs --map "$map" --mode paired --workers 2 --pairs 1 --rounds 1 --seed 2718
+          done
+          for map in cape ridge bay quad; do
+            node dist/parallax.mjs --map "$map" --mode paired --workers 2 --pairs 1 --rounds 1 --seed 2718
+          done

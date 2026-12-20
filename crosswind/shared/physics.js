@@ -97,7 +97,7 @@ export function visible(x1, z1, x2, z2, y1 = 1.55, y2 = 1.55) {
   return true
 }
 
-export function clearPath(x1, z1, x2, z2, radius = 0.38, avoidTramSweep = false) {
+export function clearPath(x1, z1, x2, z2, radius = 0.38, avoidTramSweep = false, feetY = 0) {
   if (Math.min(x1, x2) < bounds.minX + radius || Math.max(x1, x2) > bounds.maxX - radius ||
       Math.min(z1, z2) < bounds.minZ + radius || Math.max(z1, z2) > bounds.maxZ - radius) return false
   const dx = x2 - x1, dz = z2 - z1
@@ -105,7 +105,10 @@ export function clearPath(x1, z1, x2, z2, radius = 0.38, avoidTramSweep = false)
   const geometry = currentGeometry()
   for (const solid of candidates(x1, z1, x2, z2, radius, geometry)) {
     const b = avoidTramSweep && solid === geometry.tram ? geometry.track : solid
-    const t = entry(b, x1, 0, z1, dx, 0, dz, 1, radius)
+    // A substitute may be standing on a planter or low counter. Use
+    // the same floor tolerance as the player's horizontal sweep.
+    if (feetY > 0 && b.y1 <= feetY + EPS) continue
+    const t = entry(b, x1, feetY, z1, dx, 0, dz, 1, radius)
     if (t > 1) continue
     if (radius === 0) return false
 

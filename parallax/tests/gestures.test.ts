@@ -66,6 +66,24 @@ function expectStopped(state: ReturnType<Gestures['sample']>) {
 }
 
 describe('calibration and continuous player lock', () => {
+  it('coaches in mirror coordinates without moving the lock or crediting a bad frame', () => {
+    const sim=simulator()
+    for(const [player,cue] of [
+      [pose({x:.24}),'right'], [pose({x:.74}),'left'], [pose({y:.78}),'low'],
+      [pose({width:.08}),'closer'],[pose({width:.83}),'back'],
+      [pose({right:[.64,.31]}),'rest'],[pose(),'hold'],
+    ] as const){
+      const state=sim.tick([player])
+      expect(state.framing).toBe(cue)
+      expect(state.progress).toBe(0)
+      expectStopped(state)
+    }
+    expect(sim.tick([pose({x:.29}),pose({x:.84})]).framing).toBeUndefined()
+    expect(sim.tick([]).framing).toBeUndefined()
+    sim.lock()
+    expect(sim.sample().framing).toBeUndefined()
+  })
+
   it('requires a stable, centered, neutral player', () => {
     const sim = simulator()
     for (let i = 0; i < 22; i++) {

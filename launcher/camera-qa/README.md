@@ -4,26 +4,26 @@ This isolated harness checks that the shipped MediaPipe model can see a real ful
 
 The fixture is Google's own MediaPipe test image, `male_full_height_hands.jpg`, fetched from `https://storage.googleapis.com/mediapipe-assets/male_full_height_hands.jpg`. The upstream MediaPipe tests identify that file as their full-body pose fixture. The downloaded image and generated Y4M streams live under `tmp/`, which is ignored by Git. They are test inputs and are never copied into the game.
 
-Run the model and fake-camera checks with:
+Run these commands from `launcher/camera-qa/`. Keep the server in a separate terminal and run each browser check through the shared lock.
 
 ```sh
-npm install
-npm run test:fixture
+npm ci
+python3 ../one-browser.py npm run test:fixture
 ```
 
-Once Parallax is running on port 4783, run its end-to-end checks with:
+For the standalone free-roam camera checks on port 4783, run
 
 ```sh
-npm run test:parallax
+python3 ../one-browser.py npm run test:parallax
 ```
 
 If the free-roam game is mounted below the tactical launcher, point the same tests at it explicitly:
 
 ```sh
-PARALLAX_URL=http://127.0.0.1:4783/roam.html npm run test:parallax
+PARALLAX_URL=http://127.0.0.1:4783/roam.html python3 ../one-browser.py npm run test:parallax
 ```
 
-The best neutral calibration fixture found so far is Google's checksum-pinned `walking_pair.jpg`. Crop the right half (`185:334:185:0`), scale it inside a 960 × 720 frame, and precede it with a long blank lead-in so model startup cannot consume the calibration segment. Parallax currently generates that sequence at `/Users/aaroh/Downloads/csgo/parallax/.cache/fixtures/camera-sequence.y4m` from `/Users/aaroh/Downloads/csgo/parallax/tests/fixture.browser.mjs`. The original `male_full_height_hands.jpg` is useful for proving model inference, but its detection flickers in the complete game and cannot reliably satisfy the one-second continuous calibration hold.
+The neutral calibration fixture uses Google's checksum-pinned `walking_pair.jpg`. Crop the right half (`185:334:185:0`), scale it inside a 960 × 720 frame, and precede it with a blank lead-in so model startup cannot consume the calibration segment. The short [game test](../../parallax/tests/fixture.browser.mjs) generates that sequence in `parallax/.cache/fixtures/`. The original `male_full_height_hands.jpg` is useful for proving model inference, but its detection flickers in the complete game and cannot reliably satisfy the one-second continuous calibration hold.
 
 Parallax should expose `window.__PARALLAX_TEST__.snapshot()` only on a loopback host when `?qa=1` is present. The snapshot contract is:
 
@@ -44,18 +44,23 @@ The game must start the camera only after an explicit player action. A denied pe
 
 ## Tactical root
 
-The tactical application uses the same private camera worker through its `Motion` adapter. Snapshot the current production files and start an isolated authoritative host with:
+The tactical application uses the same private camera worker through its `Motion` adapter. Build Parallax, snapshot the production files and start an isolated authoritative host. Restart this snapshot after each game rebuild.
 
 ```sh
+npm --prefix ../../parallax run build
 npm run serve:tactical
 ```
 
-Then run the two serial Chrome checks with one explicitly closed context at a time:
+Run the two serial Chrome checks in a separate terminal. FFmpeg and Chrome are required. The first run fetches two public samples and creates a local 1.24 GiB Y4M file.
 
 ```sh
-npm run test:tactical
+python3 ../one-browser.py npm run test:tactical
 ```
 
-The test derives a private extended sequence from checksum-pinned Google MediaPipe and TensorFlow fixtures. Generate it with `npm run fixtures:tactical`. At 960 × 720 and 5 fps it holds blank warmup, neutral single player, a gradual 25% same-player torso approach, separated pair, loss, re-entry, and a second official subject whose natural arms-down frame is held for calibration and release around a slowed real arms-raised motion. Each scene lasts 12–16 seconds. It never ships with the game.
+The 128-second sequence uses checksum-pinned Google MediaPipe and TensorFlow fixtures. The fake camera plays 960 × 720 frames at 10 Hz. After the blank lead-in and neutral lock, an 11% zoom into a still image simulates a torso approach during live play. A separated pair, blank interval and returning subject exercise loss and explicit relock.
+
+The test uses solo play on Aphelion, Tide defender spawn and level 1 bots. The spawn wall provides cover while the player moves. The match uses a fresh host seed with nine bots. The test pauses through the loss and calibration scenes, resumes for the recorded gesture and checks the player survives release. The harness rejects remote game URLs and checks both tests for requests outside the local host.
+
+For hand mode, a 720 × 620 crop follows the subject vertically by 125 pixels. TensorFlow's `pose_squats.mp4` contains a wrist lift at frames 52 through 57, counted from zero. The fixture plays those six original exposures at their recorded speed, then in reverse for release. It holds frame 52 for calibration and rest. The harness requires timed forward packets with zero strafe and measures travel along the player's facing direction while the wrist is raised and a leg step cannot be detected. It checks maximum drift during settled release. This verifies the local model and match over prerecorded input. Live webcam accuracy and latency still need a physical test.
 
 The tactical run records pose counts, result timing and atomic lock state inside the page after each real worker result. It covers permission rejection, keyboard fallback, actual local pose inference, center lock, real inferred movement, repeated two-person ambiguity, prolonged loss, refusal to silently acquire the returning person, explicit recalibration, command revocation, game and inference performance, and local-only requests. Tactical gesture-to-command behavior is also covered by the fast deterministic `tests/motion.test.ts` suite in the Parallax project.

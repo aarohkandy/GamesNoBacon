@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { buildIslands, capeIslandFootprints } from '../client/scenery-islands.js'
+import { moorings } from '../client/scenery-moorings.js'
 
 const seaLevel = -6.4
 
@@ -39,6 +40,15 @@ test('Cape islands retain two draw batches, stable shorelines and tiered geometr
       assert.ok(crest?.point.y > seaLevel, 'missing island at ' + [x,z])
     }
     assert.ok(position.count < 16000)
+    assert.equal(hills.material.bumpMap,quality === 'low' ? null : hills.material.map)
+    // Allow the hulls to ride down through the full two-wave trough.
+    for (const { x, z, yaw, length } of moorings) {
+      for (const t of [-.55,0,.55]) {
+        const origin = new THREE.Vector3(x+t*length*Math.sin(yaw),100,z+t*length*Math.cos(yaw))
+        const [rock] = new THREE.Raycaster(origin,new THREE.Vector3(0,-1,0)).intersectObject(hills)
+        assert.ok(!rock || rock.point.y < seaLevel-.2, quality + ' rock at mooring ' + [x,z,t])
+      }
+    }
     totals.push(count)
     verifyTerraces(scene,quality)
   }
@@ -66,6 +76,13 @@ function verifyTerraces(scene,quality) {
     const [ground] = ray.intersectObject(hills)
     const support = center.y - ground?.point.y
     assert.ok(support >= 0 && support <= 1.94, quality + ' terrace at ' + center.toArray() + ' clearance ' + support)
+    // A supported midpoint can hide several metres of open air at the ends.
+    for (let n = 0; n < 4; n++) {
+      const corner = new THREE.Vector3().fromBufferAttribute(position,i+n)
+      ray.ray.origin.copy(corner).setY(100)
+      const [rock] = ray.intersectObject(hills)
+      assert.ok(corner.y - rock?.point.y <= 2.5, quality + ' unsupported wall at ' + corner.toArray())
+    }
     terraces++
     i += 3
   }

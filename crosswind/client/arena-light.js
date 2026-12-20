@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { finishMasonry } from './cape-masonry.js'
+import { finishTimber } from './cape-wood.js'
+import { finishPaving } from './cape-paving.js'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
 export const capeSun = new THREE.Vector3(45, 49, 24)
@@ -54,10 +57,10 @@ function harbourLight() {
 export function configureCapeLighting(scene, overlay, key, hemi) {
   key.position.copy(capeSun)
   key.color.set(0xffe8c6)
-  key.intensity = 2.94
+  key.intensity = 2.56
   hemi.color.set(0xc2ddff)
   hemi.groundColor.set(0xd3a985)
-  hemi.intensity = 1.38
+  hemi.intensity = 1.18
   if (scene.fog?.isFog) {
     scene.fog.near = 36
     scene.fog.far = 188
@@ -70,25 +73,21 @@ export function configureCapeLighting(scene, overlay, key, hemi) {
     }
   }
   scene.environment = overlay.environment = harbourLight()
-  scene.environmentIntensity = .26
+  scene.environmentIntensity = .22
   overlay.environmentIntensity = .59
 }
 
-// Preserve the existing batches and reuse their hand-laid courses as relief.
-// The low setting skips the derivative samples and uses the same colour maps.
+// Keep the original material batches, UV1 ground shadows and route colours.
 export function finishCapeMaterials(group, low) {
-  const relief = { plaster: .24, paving: .42, stone: .37, timber: .32 }
   for (const mesh of group.children) {
     const kind = mesh.name.slice('Solis / '.length)
     const mat = mesh.material
-    if (!low && relief[kind]) {
-      mat.bumpMap = mat.map
-      mat.bumpScale = relief[kind]
-    }
+    if (kind === 'stone' || kind === 'plaster') finishMasonry(mesh,kind,low)
+    if (kind === 'timber') finishTimber(mesh,low)
     if (kind === 'metal') {
       mat.roughness = .42
       mat.metalness = .32
     }
-    if (kind === 'paving') mat.roughness = .81
+    if (kind === 'paving') finishPaving(mesh,low)
   }
 }

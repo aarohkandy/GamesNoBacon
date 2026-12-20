@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { GEAR } from '../tactical/shared/gear.js'
+import { RULES } from '../tactical/shared/rules.js'
 
-const origin='http://localhost:4783'
+const origin=new URL(process.env.TACTICAL_URL || 'http://localhost:4783').origin
+assert.ok(['localhost','127.0.0.1'].includes(new URL(origin).hostname))
 await mkdir('.cache',{recursive:true})
 // A queued check may start during npm start's build before the HTTP listener exists.
 for(let attempts=0;;attempts++){
@@ -15,7 +18,7 @@ for(let attempts=0;;attempts++){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--mute-audio']})
 try{
-  for(const arena of process.env.ARENA ? [process.env.ARENA] : ['cape','ridge']){
+  for(const arena of process.env.ARENA ? [process.env.ARENA] : ['cape','ridge','bay', 'quad']){
     const page=await browser.newPage({viewport:{width:1440,height:810},deviceScaleFactor:1})
     const errors=[],external=[]
     const shot=async name=>{
@@ -55,6 +58,8 @@ try{
     await click('[data-team="a"]')
     if(arena==='cape'){
       await click('#camera-practice')
+      assert.equal(await page.evaluate(()=>window.permissionAttempts),0)
+      await click('#setup-start')
       await page.waitForFunction(()=>window.__PARALLAX_TEST__.snapshot().camera==='denied')
       await click('[data-motion="keyboard"]')
       await screen('practice')
@@ -74,6 +79,9 @@ try{
     assert.equal(initial.roster,10)
     assert.equal(initial.phase,'buy')
     assert.equal(initial.team,'a')
+    assert.equal(initial.energy,GEAR.pulse.mag)
+    assert.equal(await page.locator('#health').textContent(),String(RULES.maxHealth))
+    assert.equal(await page.locator('#reserve').textContent(),'/ '+GEAR.pulse.reserve)
     await shot('spawn')
     await press('b')
     await screen('buy')
@@ -85,6 +93,8 @@ try{
     await screen('play')
     await wait(250)
     assert.equal((await state()).item,'vector')
+    assert.equal((await state()).energy,GEAR.vector.mag)
+    assert.equal(await page.locator('#reserve').textContent(),'/ '+GEAR.vector.reserve)
     await shot('vector')
     await page.keyboard.down('Tab')
     await page.locator('#scores').waitFor({state:'visible'})
@@ -113,11 +123,11 @@ try{
     await shot('squad')
     await page.keyboard.up('w')
     await page.keyboard.down('f')
-    await page.waitForFunction(()=>window.__PARALLAX_TEST__.game().energy<=22,null,{timeout:3500})
+    await page.waitForFunction(mag=>window.__PARALLAX_TEST__.game().energy<=mag-3,GEAR.vector.mag,{timeout:3500})
     await shot('action')
     await page.keyboard.up('f')
     await press('r')
-    await page.waitForFunction(()=>window.__PARALLAX_TEST__.game().energy===25,null,{timeout:5500})
+    await page.waitForFunction(mag=>window.__PARALLAX_TEST__.game().energy===mag,GEAR.vector.mag,{timeout:5500})
     await shot('live')
     await page.keyboard.down('ArrowRight')
     await page.waitForFunction(()=>window.__PARALLAX_TEST__.game().yaw< -2.78,null,{timeout:5000})

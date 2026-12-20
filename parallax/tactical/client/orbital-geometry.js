@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { shipMaterials } from './orbital-materials.js'
+import { plateUV } from './orbital-wear.js'
 
 const V = (a, b) => [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
 const unit = v => {
@@ -69,7 +70,7 @@ export function dockyard(quality,sharedMaterials=null) {
       if(b>.018)quad(a,e,f,bb,col,kind,.61)
     }
     // Sloped bezel, closed face and a narrow rim catch key light at grazing angles.
-    function plate(u,y,v,w,h,d,cut,col,kind='hull') {
+    function plate(u,y,v,w,h,d,cut,col,kind='hull',tile=null) {
       const edge=Math.min(cut,.44*h,.44*w)
       const bevel=Math.min(edge*.46,d*.61,.052)
       const shape=(inset,depth)=>{
@@ -78,7 +79,15 @@ export function dockyard(quality,sharedMaterials=null) {
           .map(([l,t])=>p(u+l,y+t,depth))
       }
       const front=shape(bevel,v+d),back=shape(0,v)
-      polygon(front,col,kind)
+      let uv=null
+      if(tile!==null){
+        const [left,bottom]=plateUV(tile)
+        uv=front.flatMap(([xx,yy,zz])=>[
+          left+.25+((xx-x)*nz-(zz-z)*nx-u)*.5/(w-2*bevel),
+          bottom+.25+(yy-y)*.5/(h-2*bevel)
+        ])
+      }
+      polygon(front,col,kind,uv)
       for(let i=0;i<8;i++)quad(front[(i+1)%8],front[i],back[i],back[(i+1)%8],col,kind,i<3?.68:1.05)
     }
     function beam(a,b,r,col,kind='trim',sides=6,cap=false) {
@@ -103,8 +112,8 @@ export function dockyard(quality,sharedMaterials=null) {
     }
     const glow=(u,y,v,w,h,c,brightness=3)=>panel(u,y,v,w,h,c,'light',brightness)
     const halo=(u,y,v,r,c,k=.4)=>halos.push({p:p(u,y,v),r,c:paint(c),k})
-    function surface(points,col,kind='trim',factor=1){
-      polygon(points.map(a=>p(...a)),col,kind,null,factor)
+    function surface(points,col,kind='trim',factor=1,uv=null){
+      polygon(points.map(a=>p(...a)),col,kind,uv,factor)
     }
     return {p,panel,box,plate,beam,decal,glow,halo,surface}
   }

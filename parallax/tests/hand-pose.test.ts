@@ -7,13 +7,13 @@ import type { Landmark } from '../src/tracking'
 
 type Pose = {
   x?: number; y?: number; roll?: number; yaw?: number; pitch?: number
-  mirror?: boolean; closed?: number[]; scale?: number; aspect?: number
+  mirror?: boolean; closed?: number[]; scale?: number; aspect?: number; spread?: number[]
 }
 
 // Build a planar open hand with known joint angles, rotate it in 3D and
 // project back to the unmirrored image coordinates emitted by MediaPipe.
 function hand({ x = 0.38, y = 0.46, roll = 0, yaw = 0, pitch = 0, mirror = false,
-  closed = [], scale = 0.06, aspect = 4 / 3 }: Pose = {}): Landmark[] {
+  closed = [], scale = 0.06, aspect = 4 / 3, spread }: Pose = {}): Landmark[] {
   const points: Landmark[] = []
   function add(u: number, v: number, w: number) {
     const a = u * Math.cos(yaw) + w * Math.sin(yaw)
@@ -34,8 +34,8 @@ function hand({ x = 0.38, y = 0.46, roll = 0, yaw = 0, pitch = 0, mirror = false
       add(u, v - 0.22, -0.36)
       add(u, v - 0.25, -0.12)
     } else {
-      const spread = i === 0 ? -0.23 : 0
-      for (let j = 1; j <= 3; j++) add(u + j * spread, v + j * 0.3, 0)
+      const a = spread?.[i] ?? (i === 0 ? Math.atan2(.23,.3) : 0)
+      for (let j = 1; j <= 3; j++) add(u - .3 * j * Math.sin(a), v + .3 * j * Math.cos(a), 0)
     }
   }
   return points
@@ -70,6 +70,26 @@ describe('palm measurements', () => {
       const result = measureHandPose(source, undefined, 60)
       expect(result?.curls).toEqual(Array.from({ length: 5 }, (_, i) => Number(i === index)))
     }
+  })
+
+  it('recovers the spread of each digit in palm space after mirroring, tilting and changing aspect', () => {
+    const spread = [.91, .24, .04, -.16, -.41]
+    for (const mirror of [true, false]) for (const aspect of [4/3, 16/9]) {
+      const points = hand({ spread, mirror, aspect, yaw: -.61, pitch: .37, roll: 1.14 })
+      const measurement = measureHandPose(points, undefined, 40, aspect)
+      expect(measurement?.curls).toEqual([0, 0, 0, 0, 0])
+      spread.forEach((a, i) => expect(measurement?.spread?.[i]).toBeCloseTo(a))
+    }
+  })
+
+  it('bounds impossible crossings and discards spread on missing landmarks', () => {
+    const points = hand({ spread: [.7,-.8,.6,-.74,.67] })
+    const measured = measureHandPose(points, undefined, 50)
+    for (let i = 2; i <= 4; i++) {
+      expect(measured!.spread![i] - measured!.spread![i-1]).toBeLessThan(.04)
+    }
+    points[11].z = NaN
+    expect(measureHandPose(points, measured, 40)?.spread).toBeUndefined()
   })
 
   it('suppresses jitter and eases large changes without generating impossible angles', () => {
@@ -140,6 +160,29 @@ function actor(raised = false) {
 }
 
 describe('owned hand data in the game controls', () => {
+  it('measures each elbow against its own shoulder and rejects occlusion, overlap and broken limbs', () => {
+    const controls = new Gestures()
+    for (let time = 0; time <= 1100; time += 50) controls.update({ time, poses: [actor()], hands: [] })
+    const points = actor(true)
+    points[13] = { x: .69, y: .60, visibility: .99 }
+    points[14] = { x: .27, y: .41, visibility: .99 }
+    const frame = (time: number) => controls.update({ time, poses: [points], hands: [] })
+    const state = frame(1150)
+    expect(state.left?.elbow?.lateral).toBeLessThan(-.25)
+    expect(state.right?.elbow?.lateral).toBeGreaterThan(.25)
+    expect(state.right?.elbow?.lift).toBeGreaterThan(state.left!.elbow!.lift)
+    expect(state.fire).toBe(false)
+    points[13].visibility = .12
+    points[14].x = .99
+    const clipped = frame(1200)
+    expect(clipped.left?.elbow).toBeUndefined()
+    expect(clipped.right?.elbow).toBeUndefined()
+    points[14] = points[13] = { x: .5, y: .6, visibility: .99 }
+    const overlap = frame(1250)
+    expect(overlap.left?.elbow).toBeUndefined()
+    expect(overlap.right?.elbow).toBeUndefined()
+  })
+
   it('ties each palm to its own wrist, suppresses ambiguity, and clears both on loss', () => {
     const controls = new Gestures()
     for (let time = 0; time <= 1100; time += 50) controls.update({ time, poses: [actor()], hands: [] })

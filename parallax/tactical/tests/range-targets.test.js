@@ -6,6 +6,19 @@ import { activateMap, spawns } from '../shared/arena.js'
 import { visible } from '../shared/physics.js'
 
 const epsilon=1e-6
+test('preparing practice graphics neither exposes a target nor rebuilds it on entry',()=>{
+  const scene=new T.Scene(), range=createRangeTargets(scene)
+  const root=range.prepare()
+  assert.equal(root.visible,false)
+  const pod=root.getObjectByName('Training pod 1')
+  assert.ok(pod)
+  assert.deepEqual(range.targets(),[])
+  assert.equal(range.hit(0),false)
+  range.show({x:1,z:5})
+  assert.equal(root.visible,true)
+  assert.equal(root.getObjectByName('Training pod 1'),pod)
+  assert.equal(range.targets().length,2)
+})
 for(const map of ['cape','ridge']){
   test(map+' pods stay clear of spawn architecture and match their actual motion',()=>{
     activateMap(map)
@@ -93,4 +106,29 @@ test('the two pods share hardware and fit a six-draw, 6k triangle budget',()=>{
   const [left,right]=['Training pod 1','Training pod 2'].map(k=>scene.getObjectByName(k).children[0])
   assert.equal(left.geometry,right.geometry)
   assert.equal(left.material,right.material)
+})
+
+test('Full pursuit stays in a comfortable single-screen field from all four starts',()=>{
+  for(const map of ['quad','ridge','bay','cape']){
+    activateMap(map)
+    const origin=spawns.a[0], scene=new T.Scene()
+    const range=createRangeTargets(scene)
+    range.show(origin)
+    let width=0,height=0
+    for(let tick=0;tick<900;tick++){
+      range.update(tick/60,1/60,1)
+      const [a,b]=range.targets()
+      width=Math.max(width,b.x-a.x)
+      height=Math.max(height,Math.abs(b.y-a.y))
+      assert.ok(b.x-a.x>.87)
+      for(const {x,y,z,radius} of [a,b]){
+        assert.ok(Math.abs(x-origin.x)+radius<2.25)
+        assert.ok(y>.98&&y<2.38)
+        for(const edge of [-radius,radius])assert.ok(visible(origin.x,origin.z,x+edge,z,1.55,y+edge))
+      }
+    }
+    assert.ok(width>2.51 && height>.8)
+    range.show(origin)
+    assert.ok(Math.abs(range.targets()[0].x-origin.x+.78)<.005)
+  }
 })

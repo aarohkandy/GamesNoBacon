@@ -65,15 +65,16 @@ export async function checkUI(page) {
   await page.keyboard.press('Tab')
   assert.equal(await el('#quality').evaluate(node => document.activeElement === node), true)
   assert.equal(await el('#quality option').count(), 3)
-  for (const field of ['sensitivity', 'volume']) {
-    const range = el('#' + field)
-    const previous = await range.inputValue()
-    const direction = Number(previous) > .5 ? 'ArrowLeft' : 'ArrowRight'
-    await range.press(direction)
-    assert.notEqual(await range.inputValue(), previous)
-    await range.press(direction === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft')
-    assert.equal(await range.inputValue(), previous)
-  }
+  const range = el('#sensitivity')
+  const previous = await range.inputValue()
+  const direction = Number(previous) > .5 ? 'ArrowLeft' : 'ArrowRight'
+  await range.press(direction)
+  assert.notEqual(await range.inputValue(), previous)
+  await range.press(direction === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft')
+  assert.equal(await range.inputValue(), previous)
+  assert.equal(await el('#volume').inputValue(), '0')
+  await el('#volume').press('Home')
+  assert.equal(await el('#volume-text').textContent(), '0%')
   await click('#settings .primary')
   assert.equal(await el('#settings').isVisible(), false)
   await click('#mode-lan')

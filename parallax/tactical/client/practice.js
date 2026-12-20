@@ -1,3 +1,6 @@
+import { rangeLesson, pinchCue } from './range-lesson.js'
+import { practiceCoach } from './first-shot.js'
+import { GEAR } from '../shared/gear.js'
 import { spawns } from '../shared/arena.js'
 import { eyeHeight, movePlayer } from '../shared/physics.js'
 
@@ -24,12 +27,21 @@ export function aimAt(player,targets){
 export function createRangeSession(origin){
   const player={
     id:-77,x:origin.x,y:0,z:origin.z,yaw:0,pitch:0,vx:0,vy:0,vz:0,grounded:true,
-    alive:true,gun:'pulse',ammo:14,team:'a',reload:0,interact:0,lastShot:-100,aim:false,crouch:false,
+    alive:true,gun:'pulse',ammo:GEAR.pulse.mag,team:'a',reload:0,interact:0,lastShot:-100,aim:false,crouch:false,
   }
   const game={time:0,round:0,phase:'practice',players:[player]}
   let trigger=false,hold=0,neutral=0,hits=0,moved=false
+  let streak=0, best=0, level=0
+  function hit(){
+    hits++
+    best=Math.max(best,++streak)
+    if(hits>=2)level=Math.min(1,level+.25)
+  }
+  function miss(){
+    streak=0
+    level=Math.max(0,level-.25)
+  }
   function step(dt,input,steer,ready){
-    game.time+=dt
     if(!ready){
       player.vx=player.vz=0
       trigger=true
@@ -37,6 +49,7 @@ export function createRangeSession(origin){
       player.aim=false
       return {fire:false,deploy:false,progress:0}
     }
+    game.time+=dt
     player.aim=input.aim
     movePlayer(player,{...input,yaw:clamp(player.yaw+steer.yaw,-.79,.79),pitch:clamp(player.pitch+steer.pitch,-.45,.49)},dt)
     player.x=clamp(player.x,origin.x-1.42,origin.x+1.42)
@@ -49,15 +62,17 @@ export function createRangeSession(origin){
     else if(neutral>=.26)hold+=Math.min(.08,dt)
     return {fire,deploy:hold>=1.25,progress:Math.min(1,hold/1.25)}
   }
-  return {game,player,step,get hits(){return hits},hit(){hits++},get moved(){return moved}}
+  return {game,player,step,hit,miss,get hits(){return hits},get moved(){return moved},
+    get streak(){return streak},get best(){return best},get level(){return level}}
 }
 
 export function createPractice(motion,audio){
-  let run,rig,renderer,done
+  let run,rig,renderer,done,coach,teach,showPinch
   const keys=new Set()
   const hud=node('range')
   function close(result){
-    if(!run)return
+    if(!run || (result && (motion.recovering||document.hidden||!document.hasFocus())))return
+    showPinch(false)
     rig.hide()
     keys.clear()
     hud.hidden=true
@@ -69,6 +84,7 @@ export function createPractice(motion,audio){
   window.addEventListener('keydown',e=>{
     if(!run||e.altKey||e.ctrlKey||e.metaKey)return
     if(e.code==='Escape'){e.preventDefault();close(false);return}
+    if(motion.recovering)return
     if(e.code==='Enter'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();close(true);return}
     if(['KeyW','KeyA','KeyS','KeyD','KeyF','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
       e.preventDefault()
@@ -81,16 +97,23 @@ export function createPractice(motion,audio){
     if(event.target instanceof Element&&event.target.closest('[data-motion="keyboard"]'))keys.clear()
   },true)
   function open(view){
+    if(motion.enabled)motion.showPracticeMirror()
+    teach=rangeLesson()
+    showPinch??=pinchCue(node('range-title').parentElement)
+    coach??=practiceCoach(node('range-dot'))
     renderer=view
     run=createRangeSession(spawns.a[0])
     rig=renderer.practice(run.player)
     node('menu').hidden=true
+    hud.inert=false
     hud.hidden=false
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
     return new Promise(resolve=>{done=resolve})
   }
   function frame(dt,steering){
     const {game,player}=run
+    if(hud.inert!==motion.recovering)hud.inert=motion.recovering
+    if(motion.recovering)keys.clear()
     const key=code=>Number(keys.has(code))
     const input=motion.apply({
       focus:true,forward:key('KeyW')-key('KeyS'),strafe:key('KeyD')-key('KeyA'),
@@ -101,7 +124,7 @@ export function createPractice(motion,audio){
       yaw:steering.yaw+dt*(key('ArrowLeft')-key('ArrowRight')),
       pitch:steering.pitch+dt*.8*(key('ArrowUp')-key('ArrowDown'))
     },ready)
-    rig.update(game.time,dt)
+    rig.update(game.time,ready?dt:0,run.level)
     const ray=aimAt(player,rig.targets())
     if(command.fire){
       const hit=ray.index>=0&&rig.hit(ray.index)
@@ -111,23 +134,25 @@ export function createPractice(motion,audio){
         run.hit()
         audio.play('hit')
         node('range-dot').animate([{transform:'scale(1.8)'},{transform:'scale(1)'}],{duration:240})
-      }
+      }else run.miss()
     }
     const aimed=ray.index>=0&&ready
+    const hands=motion.enabled?motion.hands:null
+    coach(ready && !aimed && hands?.sighting && !hands.firing && !run.hits,player,ray.y,rig.targets())
     node('range-dot').classList.toggle('aimed',aimed)
     node('range-progress').style.transform='scaleX('+command.progress+')'
-    setText('range-score',run.hits+' '+(run.hits===1?'tag':'tags'))
-    setText('range-title',!document.hasFocus()?'Click here to resume practice.':!ready?'Rest your arms and face the camera.':
-      !motion.enabled?'Arrow keys to aim. Press F to tag.':
-      command.progress>0?'Hold to enter the match…':
-      run.hits>=2?'Your gloves are ready. Keep practicing or start the match.':
-      aimed?'Open your right hand, then pinch to tag.':
-      'Raise your right hand. Steer the reticle onto a lit ring.')
-    setText('range-move',!motion.enabled?'Move with WASD.':run.moved?(motion.torso?'Movement detected. Return to center to stop.':'Lower your left hand to stop walking.'):
-      motion.torso?'Lean forward to walk. Shift sideways to turn.':'Lift your left hand to walk. Press T for seated torso controls.')
-    setText('range-shortcut',motion.enabled?'Or hold left hand to right shoulder':'Or press Enter')
+    const score=run.hits+' '+(run.hits===1?'tag':'tags')
+    setText('range-score',run.hits<2?score:score+' · Streak '+run.streak+' · Best '+run.best)
+    const [skill,title,detail,pinch]=teach(dt,run,motion,hands,aimed,input,command.progress,ready,
+      document.hasFocus(),node('range-cta').textContent)
+    setText('range-skill',skill)
+    setText('range-title',title)
+    setText('range-move',detail)
+    showPinch(pinch,motion.aimSide,game.time)
+    setText('range-shortcut',!motion.enabled?'Or press Enter':motion.shoulderReady?'Or hold '+motion.linkCommand:
+      'Hands-free start · Lower your '+motion.supportSide+' hand in view first')
     audio.update({phase:'menu'},dt)
-    renderer.draw(game,player,dt,{x:-steering.yaw,y:steering.pitch},motion.enabled?{...motion.hands,firing:command.fire}:null)
+    renderer.draw(game,player,dt,{x:-steering.yaw,y:steering.pitch},hands?{...hands,firing:command.fire}:null)
     if(command.deploy)close(true)
   }
   return {open,frame,cancel:()=>close(false),get active(){return !!run},get hits(){return run?.hits??0}}

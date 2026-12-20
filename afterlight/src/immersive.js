@@ -82,7 +82,8 @@ export function mountWorld(container, build, options) {
     try {
       world.update(elapsed, dt);
       if (closed) return;
-      renderer.render(scene,camera);
+      if (world.render) world.render();
+      else renderer.render(scene,camera);
       if (++draws === 2) root.classList.add('ready');
       if (draws > 25 && diff > 0 && diff < .5) {
         sample += diff;
@@ -114,6 +115,10 @@ export function mountWorld(container, build, options) {
     renderer.shadowMap.enabled = high && kind === 'lantern';
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.debug.onShaderError = (gl, prog, vertex, fragment) => {
+      if (world?.rejectLens && gl.getShaderSource(fragment)?.includes('AFTERLIGHT_PORTRAIT')) {
+        queueMicrotask(world.rejectLens);
+        return;
+      }
       const log = [gl.getProgramInfoLog(prog),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join(' ');
       queueMicrotask(() => fail(new Error('Unable to draw this scene. ' + log)));
     };

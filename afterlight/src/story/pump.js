@@ -303,7 +303,7 @@ const vaultEndings = [
     ['', 'The starter takes the weak charge, then the skin of your right palm. The pump makes speed just as Teo drags you clear.'],
     ['', 'At dawn the ward fills with people in dry slippers who have walked here from Low Bell.', 'dawn'],
     ['Teo', 'They want to shake your hand. I told them to come back in April.', 'teo'],
-    ['', 'The first thing you learn to do with your left is wind Oda’s light for a roomful of witnesses.'],
+    ['', 'You brace Oda’s light between your knees and wind it one-handed for a roomful of witnesses.'],
     ['Oda', 'My children live down there.', 'light'],
   ]),
 

@@ -1,5 +1,13 @@
+import { fitTransfer } from './aphelion/transfer.js'
+import { coatWalls } from './aphelion/coating.js'
+import { deckPlan,junctionBoard,intake } from './aphelion/command.js'
+import { serviceBay } from './aphelion/service.js'
+import { port } from '../shared/cupola.js'
+import { boxes as activeBoxes } from '../shared/arena.js'
+import { north,south,capeExplore } from '../shared/cape-explore.js'
+import { shipMaterials } from './orbital-materials.js'
 import { boxes, sites } from '../shared/cape.js'
-import { fitBay, shutter, skyline } from './orbital-workshop.js'
+import { deckPull, fitBay, shutter, skyline } from './orbital-workshop.js'
 import { navigationBeacons } from './orbital-landmarks.js'
 import { dockyard } from './orbital-geometry.js'
 import { pressureSystems, transferBridge, activeMarkers } from './orbital-infrastructure.js'
@@ -32,11 +40,13 @@ function door(f,u,w,seed,low,section){
   const half=(w-.34)/2
   for(const s of sides){
     const x=u+s*(half*.5+.02)
-    f.plate(x,1.36,.164,half,2.5,.039,.165,seed%3===0?blueGrey:slate)
+    const tile=s<0?1:2
+    f.plate(x,1.36,.164,half,2.5,.039,.165,seed%3===0?0x617b8a:0x697d85,'hull',tile)
     f.plate(x,1.71,.202,half*.85,1.1,.022,.14,graphite)
-    f.plate(x,1.71,.224,half*.79,.99,.017,.13,iron)
+    f.plate(x,1.71,.224,half*.79,.99,.017,.13,0x879797,'hull',2)
     f.panel(x,1.88,.243,half*.58,.25,coal)
     f.decal('glass'+(seed%6),x,1.88,.246,half*.54,.19)
+    deckPull(f,u+s*.276,1.128,true,low)
     f.panel(x,.41,.207,half*.8,.23,graphite)
     f.decal('warning',x,.41,.209,half*.76,.13)
     f.box(u+s*(w/2-.155),1.3,.17,.105,1.84,.08,coal,'trim')
@@ -84,8 +94,10 @@ function building(dock,b,id){
         opening(f,u,Math.min(3.72,step-.18),seed,dock.low,section)
       }else{
         f.plate(u,1.82,.01,step-.072,2.61,.091,.216,palette)
-        f.plate(u,1.8,.098,step-.315,2.15,.037,.152,accent)
-        fitBay(f,u,step-.29,seed+i*11,dock.low)
+        f.plate(u,1.8,.098,step-.315,2.15,.037,.152,accent,'hull',(seed+i)%4)
+        // The two arrival panels carry a live pressure rig and a readout.
+        const arrival=face===0&&((b.x===-8&&b.z===19.5&&i===n-1)||(b.x===9&&b.z===19.25&&i===0))
+        if(!arrival)fitBay(f,u,step-.29,seed+i*11,dock.low)
         if(!dock.low){
           for(const side of sides)for(const h of [.68,2.957]){
             const x=u+side*(step*.5-.226)
@@ -129,7 +141,11 @@ function building(dock,b,id){
 }
 
 function moduleBridge(dock,b,id) {
-  if (b.z===19.5) return transferBridge(dock,b)
+  if (b.z===19.5) {
+    transferBridge(dock,b)
+    fitTransfer(dock)
+    return
+  }
   const f=dock.frame(b.x,b.z)
   f.box(0,b.y+b.h*.5,0,b.w,b.h,b.d,graphite,'hull',true)
   faces(dock,b,(face,w,index)=>{
@@ -157,41 +173,32 @@ function moduleBridge(dock,b,id) {
   }
 }
 
-function junction(f,w,h,north,low) {
+function junction(f,w,h,north,fan) {
   const wide=w>8
-  const signWidth=north?3.05:3.356,center=north?1.79:1.84
-  f.plate(0,center,.133,signWidth+.195,1.062,.076,.149,steel)
-  f.plate(0,center,.209,signWidth+.09,.986,.043,.067,graphite)
-  f.decal(north?'counter':'junction',0,center,.257,signWidth,.917)
+  if(wide)junctionBoard(f)
+  const signWidth=wide?2.58:2.93,center=h-.77
+  f.plate(0,center,.133,signWidth+.195,.854,.076,.112,iron)
+  f.plate(0,center,.209,signWidth+.09,.773,.043,.067,coal)
+  f.decal(north?'counter':'junction',0,center,.257,signWidth,.692)
   f.box(0,h-.212,.122,w-.22,.122,.173,graphite,'trim')
-  f.glow(0,h-.22,.216,signWidth*.743,.043,north?blue:amber,2.89)
+  f.glow(0,h-.22,.216,signWidth*.42,.026,light,1.12)
   for(const s of sides){
     const direct=(north?-1:1)*s
     const c=direct<0?amber:blue
     const x=s*(w*.5-.378)
     f.plate(x,h*.502,.121,.482,h*.778,.07,.091,graphite)
     f.box(x,h*.483,.212,.267,h*.613,.077,coal,'trim')
-    for(let j=0;j<5;j++){
-      f.glow(x,h*.298+j*.223,.255,.071,.161,c,j>2?2.34:1.31)
-    }
-    f.halo(x,h*.602,.266,.714,c,.11)
+    f.glow(x,center,.255,.062,.43,c,2.05)
+    f.halo(x,center,.266,.511,c,.08)
     if(wide){
-      const a=2.949*s
-      f.plate(a,1.455,.12,2.253,2.279,.059,.175,graphite)
-      f.decal(direct>0?'B':'A',a,2.085,.184,1.991,.599)
-      for(let j=0;j<7;j++){
-        const u=a+s*(j-3)*.239
-        f.box(u,1.095,.215,.125,1.08,.082,j%3===0?steel:iron,'trim')
-      }
-      f.box(a,1.068,.257,1.79,.153,.051,coal,'trim')
-      if(!low)f.decal('chart'+(s<0?1:2),a,1.056,.286,.64,.129)
+      fan(f,s,north,c)
     }else{
       f.decal('chart'+(s>0?1:2),s*1.064,1.055,.124,.817,.253)
     }
   }
 }
 
-function cover(dock,b,id) {
+function cover(dock,b,id,fan) {
   const cargo=b.kind==='cargo',rim=b.kind==='wall'&&Math.max(b.w,b.d)>40
   const h=b.h,metal=cargo?[blueGrey,rust,0x85745b][b.tone%3]:b.kind==='planter'?iron:slate
   const core=dock.frame(b.x,b.z)
@@ -222,7 +229,7 @@ function cover(dock,b,id) {
         }
       }else{
         f.box(x,h*.58,.085,step*.83,.145,.059,coal)
-        f.glow(x,h*.58,.117,step*.47,.043,(i+id)%3===0?amber:blue,1.94)
+        if(rim||w<5.5||h<=2.5)f.glow(x,h*.58,.117,step*.31,.033,(i+id)%3===0?amber:blue,1.47)
         if(!dock.low&&h>1.6){
           f.decal('warning',x,h*.22,.102,step*.61,.14)
           f.panel(x,h*.78,.098,step*.82,.11,steel)
@@ -234,18 +241,30 @@ function cover(dock,b,id) {
       }
     }
     if(b.kind==='wall'&&w>5.5&&!rim&&h>2.5&&(face===0||face===2)){
-      junction(f,w,h,face===2,dock.low)
+      junction(f,w,h,face===2,fan)
     }
   })
 }
 
-export function buildOrbital(scene,quality='medium') {
-  const dock=dockyard(quality)
+export function buildOrbital(scene,quality='medium',materials=shipMaterials(quality==='low')) {
+  const plan=deckPlan(quality==='low')
+  const dock=dockyard(quality,{...materials,telemetry:plan.material})
+  const fans=[]
+  const register=(f,s,north,c)=>fans.push(intake(scene,dock,f,s,north,c))
+  const gates=dockyard(quality,materials)
   for(const [index,box] of boxes.entries()){
     dock.locate(box.x,box.z)
-    if(box.kind==='house')building(dock,box,index)
+    const opening=[north,south,port].find(c=>c.rail===box)
+    if(opening){
+      for(const section of opening.sections) {
+        dock.locate(section.x,section.z)
+        cover(dock,section,index,register)
+      }
+      for(const span of opening.gates)cover(gates,span,index,register)
+    }
+    else if(box.kind==='house')building(dock,box,index)
     else if(box.kind==='arch')moduleBridge(dock,box,index)
-    else cover(dock,box,index)
+    else cover(dock,box,index,register)
   }
   for(const site of sites){
     const A=site.id==='A'
@@ -257,9 +276,19 @@ export function buildOrbital(scene,quality='medium') {
   }
   pressureSystems(dock,boxes)
   skyline(dock,boxes)
+  const scanner=coatWalls(materials,dock.low)
+  const service=serviceBay(scene,dock,scanner)
   const machines=navigationBeacons(dock,scene)
   const group=dock.finish(scene)
   group.traverse(child=>{if(child.name.startsWith('Carrier / trim'))child.userData.skipDeckReflection=true})
   const markers=activeMarkers(group)
-  return function update(time,_camera) {markers(time);machines(time)}
+  const portals=gates.finish(scene)
+  portals.name='Carrier / pressure gates'
+  portals.visible=activeBoxes!==capeExplore.boxes
+  return function update(time,_camera) {
+    portals.visible=activeBoxes!==capeExplore.boxes
+    markers(time);machines(time);service(time)
+    plan.clock.value=time
+    for(const fan of fans)fan(time)
+  }
 }

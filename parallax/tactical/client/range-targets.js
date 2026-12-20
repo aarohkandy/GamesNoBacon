@@ -70,16 +70,17 @@ function field(tint) {
         float scale=smoothstep(.2,.52,cos(32.*a)) * band(r,.182,.011);
         float sweep=smoothstep(-.48,-.29,cos(4.*a+1.35*clock));
         float arcs=band(r,.394,.006)*sweep;
-        float flare=1.-smoothstep(.02,.28,impact);
+        float flare=1.-smoothstep(.02,.23,impact);
         float wave=.12+.67*(1.-pow(1.-impact,2.));
         float shell=band(r,wave,.006+.015*(1.-impact));
         float trail=exp(-24.*abs(r-wave));
         float sparks=pow(max(0.,cos(17.*a+2.*impact)),6.)*band(r,.82*wave,.034);
-        float glow=.68*exp(-r*9.)+.18*exp(-abs(r-.258)*24.);
-        vec3 light=tint*(glow*(.77+.17*beat)+idle*(core+edge+.6*scale+arcs));
-        light+=vec3(.93,.98,1.)*(core*.75+band(r,.114,.003)*.52)*idle;
-        light+=mix(tint,vec3(1.),.57)*(1.-impact)*(shell*2.+trail*.74+sparks);
-        light+=vec3(.74,1.,.94)*(1.-smoothstep(.18,.48,r))*flare*2.;
+        float glow=.21*exp(-r*9.)+.085*exp(-abs(r-.258)*24.);
+        vec3 light=tint*(glow*(.77+.17*beat)+idle*(.52*core+.67*edge+.36*scale+.4*arcs));
+        light+=vec3(.93,.98,1.)*(core*.18+band(r,.114,.003)*.26)*idle;
+        // Keep the metal rim and the player's aim visible through impact.
+        light+=mix(tint,vec3(1.),.15)*(1.-impact)*(shell*.84+trail*.22+sparks*.58);
+        light+=tint*band(r,.258,.025)*flare*.48;
         gl_FragColor=vec4(light,1.);
         #include <colorspace_fragment>
       }`
@@ -114,18 +115,28 @@ export function createRangeTargets(scene) {
   scene.add(root)
   const off=[]
   const centers=[0,1].map(()=>({x:0,y:0,z:0,radius:catchRadius}))
-  let pods
-  function update(time,dt) {
+  let pods, training=0, arc=0
+  function update(time,dt,level=0) {
     if(!root.visible)return
+    // Blend into pursuit only after the first few tags. The two rings
+    // keep separate lanes as they bank, change height and drift closer.
+    const step=Math.max(0,dt)
+    training=T.MathUtils.damp(training,Math.max(0,Math.min(1,level)),2.1,step)
+    arc+=step*(1.08+training*.84)
     for(let i=0;i<2;i++){
       const unit=pods[i], center=centers[i], side=i*2-1
       const {pod,floor,uniforms}=unit
       unit.age=Math.min(resetSeconds,unit.age+Math.max(0,dt))
       const t=unit.age/resetSeconds, recoil=Math.sin(Math.PI*t)*(1-t)*1.6
       const phase=time*1.84+i*2.2
-      pod.position.set(side*.78+.04*Math.sin(phase*.61),1.52+i*.31+.055*Math.sin(phase)-.045*recoil,
-        -3.8+.028*Math.cos(phase)-.32*recoil)
-      pod.rotation.set(.077*i-.013-.33*recoil,-side*.2+.045*Math.sin(phase*.49),side*.23*recoil,'YXZ')
+      const turn=arc+i*2.48, swing=Math.sin(turn), tilt=Math.cos(turn)
+      const width=.78+training*(.34+.491*swing)
+      const rise=training*.4*Math.cos(1.31*turn)
+      const approach=training*(.28*Math.sin(.87*turn)+.17)
+      pod.position.set(side*width+.04*Math.sin(phase*.61),1.52+i*.31+rise+.055*Math.sin(phase)-.045*recoil,
+        -3.8+.028*Math.cos(phase)-.32*recoil+approach)
+      pod.rotation.set(.077*i-.013-.33*recoil+rise*.235,-side*.2+.045*Math.sin(phase*.49)-side*training*.07,
+        side*(.23*recoil+training*.191*tilt),'YXZ')
       uniforms.clock.value=time+2*i
       uniforms.impact.value=t
       floor.position.set(pod.position.x,.014,pod.position.z)
@@ -137,8 +148,13 @@ export function createRangeTargets(scene) {
       center.radius=t===1?catchRadius:0
     }
   }
-  function show(origin) {
+  function prepare() {
     pods??=assemble(root)
+    return root
+  }
+  function show(origin) {
+    prepare()
+    training=arc=0
     for(const unit of pods)unit.age=resetSeconds
     // Authored ground-level spawn entries omit Y, while live actors carry it.
     root.position.set(origin.x,origin.y??0,origin.z)
@@ -152,5 +168,5 @@ export function createRangeTargets(scene) {
     centers[index].radius=0
     return true
   }
-  return {show,hide:()=>{root.visible=false},update,targets:()=>root.visible?centers:off,hit}
+  return {prepare,show,hide:()=>{root.visible=false},update,targets:()=>root.visible?centers:off,hit}
 }

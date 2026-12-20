@@ -1,3 +1,5 @@
+import { plateUV } from './orbital-wear.js'
+
 // Equipment on Aphelion is grouped into serviceable bays rather than random
 // trim. Long pipes terminate in junctions, observation decks have railings,
 // and each pressure lock carries its own indicator and emergency release.
@@ -106,17 +108,64 @@ export function fitBay(f,u,w,seed,low) {
   return locker(f,u,w,seed,low)
 }
 
-// A rolled service shutter is visually distinct from the personnel locks.
+// A dark pocket behind each pull, powder-coated feet and a polished centre
+// where gloves have worn the coating away. Max projection stays under 30 cm.
+export function deckPull(f,x,y,vertical,low) {
+  const point=(t,v)=>[x+(vertical?0:t),y+(vertical?t:0),v]
+  const span=vertical?.167:.262
+  const w=vertical?.186:.71,h=vertical?.51:.204
+  const base=vertical?.19:.166
+  if(low)f.box(x,y,(base+.245)/2,w,h,.245-base,0x727d7d,'trim')
+  else f.plate(x,y,base,w,h,.245-base,.04,0x727d7d,'trim')
+  f.panel(x,y,.246,w-.043,h-.045,0x0e161a)
+  for(const s of signs) {
+    const [u,v]=point(span*s,0)
+    f.box(u,v,.267,.071,.074,.039,0x995129,'trim')
+    if(!low)f.panel(u,v,.287,.018,.018,silver,'trim')
+    if(!low)f.beam(point(s*span,.276),point(s*span*.62,.276),.022,0xca773a,'trim',6)
+  }
+  const grip=low?span:.62*span
+  f.beam(point(-grip,.276),point(grip,.276),.021,0xcad3cf,'trim',low?4:6)
+}
+
+// The tracks keep the ends straight. In the middle the folded steel yields
+// around a cart-height strike. The same crease crosses neighbouring slats.
+function rolledSteel(f,u,w,seed,low) {
+  const n=low?10:16
+  const tile=seed%2?0:3
+  const hit=tile===0?.28:.69, level=tile===0?.32:.27
+  const straight=[0,1],dented=low?[0,hit,1]:[0,hit-.172,hit-.043,hit+.037,hit+.185,1]
+  const tint=seed%2?0x8a9ca2:0x748e99
+  function point(x,t,v) {
+    const dent=Math.max(0,1-Math.abs(x-hit)*4.8)*Math.max(0,1-Math.abs(t-level)*6.6)
+    return [u+(x-.5)*w,.189+t*2.48-.029*dent,v-.033*dent]
+  }
+  for(let i=0;i<n;i++){
+    const bottom=i/n,fold=(i+.124)/n,top=(i+.934)/n
+    const shade=.95+.054*Math.sin(i*79+seed)
+    // Beyond the impact all five strips are coplanar. Keep one span there.
+    const stops=bottom>level+1/6.6||(i+1)/n<level-1/6.6?straight:dented
+    for(let j=1;j<stops.length;j++){
+      const a=stops[j-1],b=stops[j]
+      const lb=point(a,bottom,.152),rb=point(b,bottom,.152)
+      const lf=point(a,fold,.188),rf=point(b,fold,.188)
+      const lt=point(a,top,.169),rt=point(b,top,.169)
+      f.surface([lb,rb,rf,lf],0x3b484d,'trim',.77,plateUV(tile,a,bottom,b,fold))
+      f.surface([lf,rf,rt,lt],tint,'hull',shade,plateUV(tile,a,fold,b,top))
+      if(!low){
+        const lip=(i+.995)/n
+        f.surface([lt,rt,point(b,lip,.146),point(a,lip,.146)],0xb2bab5,'trim',.98,plateUV(tile,a,top,b,lip))
+      }
+    }
+  }
+}
+
 export function shutter(f,u,w,seed,low){
   const rim=seed%2?dark:old
   f.plate(u,1.49,.025,w,2.919,.082,.14,charcoal)
-  f.plate(u,1.47,.107,w-.28,2.77,.038,.127,haze)
-  const n=low?10:16
-  for(let j=0;j<n;j++){
-    const y=.249+j*2.31/(n-1)
-    f.panel(u,y,.15,w-.41,.026,charcoal)
-    if(!low)f.box(u,y+.031,.164,w-.443,.027,.044,rim,'trim')
-  }
+  f.plate(u,1.47,.107,w-.28,2.77,.005,.127,0x0b1218)
+  rolledSteel(f,u,w-.398,seed,low)
+  deckPull(f,u,1.13,false,low)
   for(const s of signs){
     const x=u+s*(w*.5-.117)
     f.box(x,1.53,.13,.193,2.85,.139,silver,'trim')
@@ -184,7 +233,9 @@ export function skyline(dock,blocks){
       duct(f,side*(b.w*.5-1.62),h,-b.d*.5+.887,2.71,1.31,low)
     }
     if(i%5===2&&b.w>6.4){
-      antenna(f,-b.w*.5+1.03,h,-b.d*.5+1.58,4.46+i%3,low)
+      // The outbound Arrivals patrol crosses the north lip of this roof.
+      const setback=b.x===32&&b.z===31 ? 3.98 : 1.58
+      antenna(f,-b.w*.5+1.03,h,-b.d*.5+setback,4.46+i%3,low)
     }
     if(i%4===2&&b.d>5.8){
       const bed=dock.frame(b.x,b.z+b.d*.5)

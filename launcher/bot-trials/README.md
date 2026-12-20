@@ -82,3 +82,14 @@ test. It leaves the game repositories untouched.
 - `through` rechecks the segment to an actual credited hit from the firing
   position against the game's solid-cover visibility test. It excludes misses
   that strike a wall. It cannot detect errors shared by both collision systems.
+
+## Check every solo assignment
+
+Run `node objectives.mjs` here for 500 controlled cases using the current
+shared game code. The two opening seeds (1 and 4) target A and B across all
+five maps, ten skill levels and five starting slots per side. One Ember bot
+has to reach the target and finish a link while the defender waits out of
+sight. The drill then removes the attacker and starts the Tide bot at its
+own spawn to reach the actual device and finish the unlink. Each case checks
+both operators' IDs, the site and the round result. A shot invalidates the
+drill. Use the paired tournament separately to measure contested play.

@@ -90,13 +90,8 @@ export function drawPrint(c, index, w, h, random) {
     c.textAlign='left'
     c.fillText(invert?'DÉPARTS  /  TRAMWAY':'PLAN  DU  RÉSEAU',19,23,425)
     c.fillRect(18,42,475,1.8)
-    if (invert) {
-      c.font='bold 16px monospace'
-      for (const [j,line] of ['08    QUAI DU NORD        20.15     3','03    GARE CENTRALE       20.19     1',
-        '12    RUE DU MUSÉE        20.22     2','05    PLACE DU MARCHÉ     20.27     4','02    PORT EST            20.34     1'].entries()) {
-        c.fillText(line,23,62+25*j,450)
-      }
-    } else {
+    if (invert) departures(c)
+    else {
       for (const [j,colour] of ['#ac4534','#327584','#464947'].entries()) {
         c.strokeStyle=colour
         c.lineJoin='round'
@@ -131,6 +126,60 @@ export function drawPrint(c, index, w, h, random) {
     ? ['CHOCOLAT NOIR   ·   CAFÉ CRÈME','BRIOCHE   &   CONFITURE','THÉ À LA MENTHE']
     : ['VENDREDI   •   21 H','PIANO ET CONTREBASSE','ENTRÉE LIBRE']
   for (let i=0;i<3;i++) c.fillText(specials[i],w/2,84+i*33,443)
+}
+
+// The tram carries an amber SOUTH PIER destination. A red grease-pencil
+// stroke on the glass cancels the run, leaving the stopped clock time clear.
+function departures(c) {
+  c.font='bold 16px Arial, sans-serif'
+  c.fillText('VOIE',310,24)
+  c.fillText('HEURE',412,24)
+  const services = [
+    ['17','SOUTH PIER','SECOURS','20:09'],
+    ['08','QUAI DU NORD','3','20:15'],
+    ['03','GARE CENTRALE','1','20:19'],
+    ['12','RUE DU MUSÉE','2','20:22']
+  ]
+  for (const [i,[route,stop,track,time]] of services.entries()) {
+    const y = i ? 78+i*29 : 69
+    const half = i ? 13 : 21
+    c.fillStyle='#0b2024'
+    c.fillRect(18,y-half,475,half*2)
+    c.fillStyle='#e5c99535'
+    c.fillRect(18,y+half,475,1)
+    c.fillStyle=i ? '#eadbbd' : '#ffbd5e'
+    c.font=i ? 'bold 21px monospace' : 'bold 35px monospace'
+    c.fillText(route,26,y)
+    c.fillText(time,397,y,89)
+    c.font=i ? 'bold 19px Arial, sans-serif' : '900 31px Arial, sans-serif'
+    c.fillText(stop,80,y,185)
+    if (i) c.fillText(track,325,y)
+    else {
+      c.fillStyle='#f8c676'
+      c.fillRect(279,55,102,28)
+      c.fillStyle='#321e17'
+      c.font='bold 18px Arial, sans-serif'
+      c.fillText(track,284,y,92)
+    }
+    c.fillStyle='#10110d42'
+    c.fillRect(18,y,475,1)
+  }
+  c.lineCap='round'
+  c.strokeStyle='#f54225'
+  c.lineWidth=4.7
+  c.beginPath()
+  c.moveTo(20,75)
+  c.lineTo(84,72)
+  c.lineTo(165,67)
+  c.lineTo(271,63)
+  c.stroke()
+  c.strokeStyle='#ff8065'
+  c.lineWidth=1.25
+  c.beginPath()
+  c.moveTo(43,77)
+  c.lineTo(149,71)
+  c.lineTo(268,63)
+  c.stroke()
 }
 
 // Three works in the collection use different silhouettes and colour studies.

@@ -43,7 +43,7 @@ function paving(group, mirror, uniforms) {
   panels('quays','cobbles',paving,.69,0x999fac)
   for (const r of rooms) {
     const rect = [[r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2,roomHeight]]
-    if (r.id === 'bar') panels(r.id,'timber',rect,.084,0x9e7050)
+    if (r.id === 'bar') panels(r.id,'timber',rect,.084,0xe5bd98)
     else if (r.id === 'gallery') panels(r.id,'concrete',rect,.31,0xebe7d8,true)
     else panels(r.id,'concrete',rect,.21,0x8493a7,true)
   }
@@ -201,6 +201,7 @@ export function buildRainStreet(scene, quality = 'medium') {
     vertexColors:true, roughness:.65, metalness:.13
   }))
   function update(time, _camera) { mirror.uniforms.rainTime.value = time }
+  update.group = group
   update.setQuality = mirror.setQuality
   update.dispose = () => {
     group.removeFromParent()

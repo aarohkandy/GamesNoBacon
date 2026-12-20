@@ -21,8 +21,8 @@ export function streetscape(low) {
     const start = data.p.length / 3
     const side = Math.abs(nx) > Math.abs(nz)
     const flat = Math.abs(ny) > length * .7
-    const physical = ['shell', 'steel', 'trim', 'concrete'].includes(surface)
-    const rate = surface === 'shell' ? .29 : .62
+    const physical = ['shell', 'steel', 'trim', 'concrete', 'brick', 'planks', 'mortar'].includes(surface)
+    const rate = surface === 'shell' ? .29 : surface==='brick' ? .591 : surface==='mortar' ? .43 : .62
     let idx = 0
     for (const [x, y, z] of [a, b, c, d]) {
       data.p.push(x, y, z)
@@ -32,7 +32,13 @@ export function streetscape(low) {
       if (uv) data.t.push(uv[idx++], uv[idx++])
       else data.t.push((side && !flat ? z : x) * rate, (flat ? -z : y) * rate)
     }
-    data.i.push(start, start + 1, start + 2, start, start + 2, start + 3)
+    // Caps and tapered leaves specify a triangle by repeating corner C.
+    // Keep four vertices per panel for shaders that index panel attributes,
+    // while skipping the second triangle when it has no area.
+    data.i.push(start, start + 1, start + 2)
+    if (c[0] !== d[0] || c[1] !== d[1] || c[2] !== d[2]) {
+      data.i.push(start, start + 2, start + 3)
+    }
   }
   function frame(x = 0, z = 0, nx = 0, nz = 1) {
     const p = (u, y, v) => [x + u*nz + v*nx, y, z - u*nx + v*nz]
@@ -88,7 +94,7 @@ export function streetscape(low) {
       const object = new THREE.Mesh(geo,mat)
       object.name = name+' / '+key
       object.receiveShadow = mat.isMeshStandardMaterial
-      object.castShadow = key==='shell'||key==='concrete'||key==='steel'
+      object.castShadow = key==='shell'||key==='concrete'||key==='steel'||key==='brick'||key==='mortar'
       if(key==='trim'||key==='grille')object.userData.skipDeckReflection=true
       collection.add(object)
     }

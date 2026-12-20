@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import signal
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,10 +17,13 @@ class BrowserLockTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.cwd = Path(temp.name)
+        # Exercise real lock contention without competing with a running game
+        # test for the suite's global lock and its unpredictable queue time.
+        self.script = shutil.copy2(SCRIPT, self.cwd)
 
     def launch(self, code, *args):
         proc = subprocess.Popen(
-            [sys.executable, str(SCRIPT), sys.executable, "-c", code, *args],
+            [sys.executable, str(self.script), sys.executable, "-c", code, *args],
             env={**os.environ, "QA_MARKER": "preserved"},
             cwd=self.cwd,
             stdout=subprocess.PIPE,

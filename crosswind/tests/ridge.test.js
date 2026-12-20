@@ -7,6 +7,7 @@ import { clearPath, visible, traceShot } from '../shared/physics.js'
 import { buildRidge, configureRidgeLighting } from '../client/ridge.js'
 import { buildSky } from '../client/alpine-weather.js'
 import { scanMaps } from '../client/materials.js'
+import { shelterLight } from '../client/shelter-light.js'
 
 test('Frostline spawns, flanks and both relay centres share a connected walkable plan', () => {
   const previous = mapId
@@ -47,7 +48,7 @@ test('Frostline spawns, flanks and both relay centres share a connected walkable
 
 test('Frostline generates finite batched geometry, scaled details and contact shading', () => {
   // Resolve headless scan handles before installing the canvas-only test DOM.
-  for (const id of ['timber','stone','rust']) scanMaps(id)
+  for (const id of ['timber','stone','rust','powder','snow']) scanMaps(id)
   const previous = globalThis.document
   globalThis.document = {
     createElement() {
@@ -80,6 +81,48 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       counts.push(triangles)
       const glass = group.getObjectByName('Frostline / glazing')
       assert.equal(glass.material.uniforms.sheet.value,group.getObjectByName('Frostline / graphics').material.map)
+      const lighting = shelterLight(boxes,group.userData.lamps)
+      lighting.install(group)
+      assert.equal(glass.material.uniforms.shelterMap.value,lighting.map)
+      const steel = group.getObjectByName('Frostline / metal')
+      const {casePart,caseEdges,position}=steel.geometry.attributes
+      assert.equal(casePart.count,position.count)
+      assert.equal(caseEdges.count,position.count)
+      assert.ok(caseEdges.array.every(n=>n>=0 && Number.isFinite(n)))
+      // Rivets and rolled edges share the steel batch, with distinct tags
+      // for untouched station steel, paint, raised ribs and latch hardware.
+      assert.deepEqual(new Set(casePart.array),new Set([0,1,2,3]))
+      const coat={uniforms:{},vertexShader:'#include <project_vertex>',
+        fragmentShader:'#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_end>'}
+      steel.material.onBeforeCompile(coat)
+      assert.match(coat.fragmentShader,/vCaseEdges/)
+      assert.match(coat.fragmentShader,/shelterAt/)
+      // The actual fixture layout must light the route between the two crates,
+      // even though little daylight reaches B. Leave the east wall in shade.
+      const shade = lighting.at(27.6,1.55,-10)
+      assert.ok(shade.sky < .08 && shade.lamp < .08)
+      // A crossing teammate and a defender at the B sign both need an
+      // overhead source at shoulder height, separate from the dark flank.
+      const toward = new THREE.Vector3()
+      for (const [x,z] of [[19.55,-8.2],[21.85,-11.8]]) {
+        assert.ok(lighting.at(x,1.4,z,toward).lamp>.55)
+        assert.ok(toward.y>.8)
+      }
+      for (let z=-3;z>=-11;z-=.25) {
+        assert.ok(lighting.at(20.7,1.55,z).lamp>.21, 'Unlit central lane at '+z)
+      }
+      const site = lighting.at(sites[1].x,1.55,sites[1].z)
+      assert.ok(site.sky < .1 && site.lamp > .7)
+      // Compare the same point on the shaded side with the actual red case
+      // in place and removed. Keep every ceiling strip at its real position.
+      const red = boxes.find(b=>b.kind==='bin' && b.x>23 && b.x<26 && b.z<-5 && b.z>-8)
+      assert.ok(red && red.h>2)
+      const unobstructed = shelterLight(boxes.filter(b=>b!==red),group.userData.lamps)
+      const behind = lighting.at(25.25,.12,-8.125)
+      const clear = unobstructed.at(25.25,.12,-8.125)
+      assert.ok(behind.warm < .55 * clear.warm && clear.warm > .04)
+      assert.ok(lighting.at(24.625,.12,-5.25).warm > .4)
+      assert.ok(lighting.at(24.625,1.5,-5.25).warm > lighting.at(24.625,.12,-5.25).warm)
       const paneUV = glass.geometry.getAttribute('uv')
       const rooms = new Set()
       for (let i=0;i<paneUV.count;i++) {
@@ -92,10 +135,18 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       assert.equal(snow.material.aoMap.channel,1)
       const deck=group.getObjectByName('Frostline / deck')
       assert.equal(deck.geometry.getAttribute('uv1').count,deck.geometry.getAttribute('position').count)
-      assert.equal(snow.material.lightMap,deck.material.lightMap)
-      assert.equal(deck.material.lightMap.channel,1)
+      assert.equal(snow.material.lightMap.channel,1)
+      assert.equal(deck.material.lightMap,null,'No unoccluded ceiling lights stamped on the interior floor')
       assert.equal(deck.material.aoMap,snow.material.aoMap)
-      assert.equal(snow.material.normalMap.image.width,quality==='low'?256:512)
+      assert.equal(snow.material.normalMap,scanMaps('powder').normalMap)
+      const shader = {vertexShader:'#include <project_vertex>',
+        fragmentShader:'#include <map_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_end>',uniforms:{}}
+      snow.material.onBeforeCompile(shader)
+      assert.equal(shader.uniforms.packedColor.value, scanMaps('snow').map)
+      assert.equal(shader.uniforms.packedRelief.value, scanMaps('snow').normalMap)
+      assert.equal(shader.uniforms.packedSurface.value, scanMaps('snow').roughnessMap)
+      assert.match(shader.fragmentShader,/texture2D\(packedRelief/)
+      assert.match(shader.fragmentShader,/texture2D\(aoMap, vAoMapUv\)/)
       assert.equal(snow.material.map.colorSpace,THREE.SRGBColorSpace)
       assert.equal(snow.material.roughnessMap.colorSpace,THREE.NoColorSpace)
       const banks=group.getObjectByName('Frostline / plaster')
@@ -128,10 +179,10 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       // Regression for the roof fascia cutting through the clock in both the
       // first-person south start and the lobby establishing shot.
       group.updateMatrixWorld()
-      // Initial sightlines to the fork plates must beat the container or
-      // retaining wall behind them. The hall exits also need visible headers.
+      // The station headers now give both directions from the south fork.
+      // The north fork has an intervening building and needs its own plates.
       for (const [x,z,tx,ty,tz] of [
-        [-3,29,-5.29,.716,21.134],[-3,29,3.13,1.27,19.234],
+        [-3,29,-4.38,3.74,7.693],[-3,29,4.62,3.74,7.693],
         [4,-29,5.64,.673,-24.134],[4,-29,-10.52,1.18,-27.134],
         [-5,1.25,-7.615,3.52,1.25],[5,1.25,7.615,3.52,1.25],
         [-4.8,5.7,7.615,3.52,1.25],

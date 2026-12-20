@@ -22,7 +22,7 @@ export function makeSurfaces(low = false, skipPaving = false) {
     ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'
   }
   // Layer wrapped value noise over hand-laid courses. The same seed is used on
-  // every machine, so broken paver edges and plaster stains stay put.
+  // every machine, so broken paver edges stay put.
   function grain(ctx, strength, flake) {
     const size = ctx.canvas.width
     const image = ctx.getImageData(0, 0, size, size)
@@ -56,10 +56,10 @@ export function makeSurfaces(low = false, skipPaving = false) {
     ctx.putImageData(image, 0, 0)
     return finish(ctx)
   }
-  function masonry(rows, cols, size, flagstone) {
+  function masonry(rows, cols, size) {
     const ctx = canvas(size)
     const w = size / cols, h = size / rows
-    neutral(ctx, flagstone ? 162 : 179)
+    neutral(ctx, 162)
     ctx.fillRect(0, 0, size, size)
     let previous = 0
     for (let j = 0; j < rows; j++) {
@@ -99,32 +99,6 @@ export function makeSurfaces(low = false, skipPaving = false) {
     }
     return grain(ctx, 15, true)
   }
-  const stucco = canvas(512)
-  neutral(stucco, 240)
-  stucco.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 4500; i++) {
-    neutral(stucco, 160 + 95 * rand())
-    stucco.fillRect(rand() * 512, rand() * 512, .25 + rand() * 2, .3 + rand() * 1.5)
-  }
-  const wood = canvas(512)
-  for (let i = 0; i < 10; i++) {
-    const x = i * 51.2
-    neutral(wood, 185 + 65 * rand())
-    wood.fillRect(x, 0, 52, 512)
-    neutral(wood, 106)
-    wood.fillRect(x, 0, 2, 512)
-    neutral(wood, 246)
-    wood.fillRect(x + 2, 0, 1, 512)
-    for (let j = 0; j < 85; j++) {
-      const u = x + 4 + rand() * 44, v = rand() * 512
-      wood.strokeStyle = rand() > .5 ? 'rgba(87,55,25,.19)' : 'rgba(255,245,230,.24)'
-      wood.lineWidth = rand() * 1.8
-      wood.beginPath()
-      wood.moveTo(u, v)
-      wood.bezierCurveTo(u + rand() * 4, v + 20, u - 3, v + 55, u, v + 75 + rand() * 100)
-      wood.stroke()
-    }
-  }
   const metal = canvas(256)
   neutral(metal, 243)
   metal.fillRect(0, 0, 256, 256)
@@ -133,11 +107,10 @@ export function makeSurfaces(low = false, skipPaving = false) {
     metal.fillRect(rand() * 256, rand() * 256, .4 + rand() * .9, rand() * 2 + .5)
   }
   return {
-    plaster: grain(stucco, 14, true),
-    timber: grain(wood, 11, false),
+    // Wall and joinery batches take their maps from the local scans.
+    plaster: null, timber: null, stone: null,
     metal: grain(metal, 10, false),
-    paving: skipPaving ? null : masonry(14, 8, low ? 512 : 1024, true),
-    stone: masonry(11, 6, 512, false)
+    paving: skipPaving ? null : masonry(14, 8, low ? 512 : 1024)
   }
 }
 

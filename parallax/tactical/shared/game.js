@@ -5,11 +5,11 @@ import { movePlayer, eyeHeight, traceShot, visible } from './physics.js'
 import {
   POWER_HOLD, powerSites, freshPower, tickPower, canActivatePower, activatePower, jumpBoost, inPowerField
 } from './power.js'
+import { takeHit, recoverHealth } from './health.js'
+import { RULES } from './rules.js'
 
-export const RULES = Object.freeze({
-  buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 4,
-  signal: 35, wins: 5, startMoney: 3200, maxMoney: 12000, teamSize: 5
-})
+export { RULES }
+
 const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay', 'Sora', 'Reef']
 const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 const capped = amount => Math.min(RULES.maxMoney, amount)
@@ -56,14 +56,18 @@ function resetPlayer(p, fresh) {
   if (p.primary) inventory[gun] = supply(gun)
   Object.assign(p, spawns[p.team][p.index], {
     y: 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, jumpHeld: false, walk: false,
-    crouch: false, aim: false, hp: 100, alive: true, gun, inventory,
+    crouch: false, aim: false, hp: RULES.maxHealth, alive: true, gun, inventory,
     ...inventory[gun], cooldown: 0, reload: 0, interact: 0, action: '',
+    hitsTaken: 0, woundedAt: -100, healing: 0, killGun: '',
     lastShot: -100, lastHurt: -100, bloom: 0, trigger: false, attackers: {},
-    eliminatedAt: -100, killBy: '', lastSeq: 0
+    wave: 0, waveReady: 0, waveHeld: false, replyAt: 0, eliminatedAt: -100, killBy: '', lastSeq: 0
   })
 }
 
 function beginRound(g, fresh = false) {
+  if (g.phase === 'finished') g.roundOffset += g.round
+  // A linked terminal still present at round end was lost by the defense.
+  g.breachedSite = fresh ? null : g.device?.site ?? null
   g.phase = 'buy'
   g.remaining = RULES.buy
   g.device = null
@@ -83,7 +87,7 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape' } 
   activateMap(map)
   const game = {
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))),
-    time: 0, phase: 'buy', remaining: RULES.buy, round: 1,
+    time: 0, phase: 'buy', remaining: RULES.buy, round: 1, roundOffset: 0,
     score: { a: 0, b: 0 }, winner: null, reason: '', device: null,
     players: names.map((name, i) => ({
       name, id: i + 1, team: i < RULES.teamSize ? 'a' : 'b',
@@ -206,17 +210,14 @@ function finish(g, winner, reason) {
 }
 
 function tag(g, p, target, head) {
-  const damage = Math.round(GEAR[p.gun].damage * (head ? 2.1 : 1))
-  const shield = Math.min(target.armor, Math.ceil(damage * 0.28))
-  target.armor -= shield
-  target.hp = Math.max(0, target.hp - damage + shield)
-  target.lastHurt = g.time
+  takeHit(target, GEAR[p.gun].damage, head, g.time)
   target.attackers[p.assistId ?? p.id] = g.time
   if (target.hp > 0) return false
   target.alive = false
   target.deaths++
   target.eliminatedAt = g.time
   target.killBy = p.name
+  target.killGun = p.gun
   target.interact = 0
   target.action = ''
   target.vx = target.vz = 0
@@ -270,7 +271,7 @@ function equipment(g, p, input, dt) {
     event(g, { type: 'swap', id: p.id, gun: p.gun })
   }
   if (p.reload > 0) {
-    const charged = g.map === 'ridge' && inPowerField(g.power, g.map, p)
+    const charged = powerSites[g.map].effect === 'charge' && inPowerField(g.power, g.map, p)
     p.reload = Math.max(0, p.reload - dt * (charged ? 2 : 1))
     if (!p.reload) {
       const count = Math.min(GEAR[p.gun].mag - p.ammo, p.reserve)
@@ -325,7 +326,31 @@ function objective(g, p, input, dt) {
   }
 }
 
+// One short visual greeting during the buy phase. Never replicate the
+// tracking method or any body measurements. A nearby bot can wave back.
+function greet(g,p,input,dt) {
+  if (g.phase !== 'buy' || input.aim || input.fire || input.interact || p.reload) {
+    p.wave=p.replyAt=0
+    p.waveHeld=!!input.wave
+    return
+  }
+  p.wave=Math.max(0,p.wave-dt)
+  const raised=!p.bot && input.wave && !p.waveHeld && g.time>=p.waveReady
+  p.waveHeld=!!input.wave
+  if(raised || (p.bot && p.replyAt && g.time>=p.replyAt)){
+    p.wave=1.6
+    p.replyAt=0
+    p.waveReady=g.time+2.8
+    if(raised && g.mode==='solo'){
+      const neighbor=g.players.filter(q=>q.bot&&q.team===p.team&&q.alive&&g.time>=q.waveReady)
+        .sort((a,b)=>distance(a,p)-distance(b,p))[0]
+      if(neighbor)neighbor.replyAt=g.time+.52
+    }
+  }
+}
+
 function tickPlayer(g, p, input, dt) {
+  if (g.phase==='buy' || p.wave)greet(g,p,input,dt)
   if (!p.alive) return
   if (input.seq != null) p.lastSeq = input.seq
   p.aim = Boolean(input.aim)
@@ -357,6 +382,10 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
   }
   if (g.device) g.device.remaining = Math.max(0, g.remaining)
   tickPower(g.power, dt)
+  // Apply recovery before any shots so the order of the players cannot affect it.
+  if (g.phase === 'live') {
+    for (const p of g.players) if (p.alive && !p.bot) recoverHealth(p, g.time, dt)
+  }
   // Rotate the first update so neither team consistently wins same-tick contacts.
   for (let i = 0; i < g.players.length; ++i) {
     const p = g.players[(i + g.ticks) % g.players.length]

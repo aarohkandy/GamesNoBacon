@@ -1,0 +1,33 @@
+Surface scans from Poly Haven (CC0)
+https://polyhaven.com/license
+
+Sakura Bark by Charlotte Baglioni
+https://polyhaven.com/a/sakura_bark
+
+Grass Ground by Charlotte Baglioni
+https://polyhaven.com/a/grass_ground
+
+Roof Slates 02 by Rob Tuytel
+https://polyhaven.com/a/roof_slates_02
+
+Red Bricks 04 by Rob Tuytel
+https://polyhaven.com/a/red_bricks_04
+
+Red Brick Floor by Charlotte Baglioni
+https://polyhaven.com/a/red_brick_floor
+
+Patterned Brick Floor 02 by Charlotte Baglioni
+https://polyhaven.com/a/patterned_brick_floor_02
+
+Rainier terrain data from the U.S. Geological Survey, The National Map, 3D Elevation Program.
+1 arc-second DEM tiles, August 13, 2025, public domain in the United States.
+https://www.usgs.gov/3d-elevation-program/about-3dep-products-services
+https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122/USGS_1_n47w122.tif
+https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n48w122/USGS_1_n48w122.tif
+Parallax cropped, rescaled, triangulated and shaded the elevation values.
+The game uses fictional distances, lighting and snow cover. See scripts/build-rainier.py.
+
+Industrial Sunset Pure Sky by Sergej Majboroda, sky edits by Jarod Guest, CC0
+https://polyhaven.com/a/industrial_sunset_puresky
+https://polyhaven.com/license

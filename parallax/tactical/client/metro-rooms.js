@@ -1,3 +1,4 @@
+import { droplets,taxiGlass } from './seattle/taxi-glass.js'
 import * as T from 'three'
 
 // Painted interior light cards are projected onto virtual rooms by the window
@@ -136,7 +137,7 @@ export function interior(index, c, rand, rect, circle) {
 
 // A tiny surrounding radiance strip supplies distorted street reflections.
 // The actual asphalt mirror is a separate world-space render in the deck pass.
-function streetRadiance(rand){
+function streetRadiance(rand,seattle){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=256
   const c=canvas.getContext('2d')
@@ -160,24 +161,44 @@ function streetRadiance(rand){
     }
     x+=w+rand()*9
   }
+  // Contact wires, awnings and an overhead rail give sloping glass a skyline.
+  if(seattle)for(let i=0;i<11;i++){
+    c.beginPath()
+    c.moveTo(0,36+i*6.23)
+    c.bezierCurveTo(257,17+i*4.47,654,119-i*6.63,1024,36+i*6.23)
+    c.strokeStyle=i%4?'rgba(29,43,62,.59)':'rgba(25,34,47,.83)'
+    c.lineWidth=i%4?.89:3.48
+    c.stroke()
+  }
+  if(seattle)for(let i=0;i<8;i++){
+    const x=12+i*127
+    c.fillStyle='#46586b';c.fillRect(x,12+i*2,8,66)
+    c.fillStyle='#f2bea1';c.fillRect(x+1,39+i*2,6,3)
+  }
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=T.RepeatWrapping
   return tex
 }
 
-export function setGlassShader(glass,rand) {
-  const street=streetRadiance(rand)
+export function setGlassShader(glass,rand,cab=null,clock=null) {
+  const hasCab=Boolean(cab&&clock)
+  const street=streetRadiance(rand,hasCab)
+  glass.customProgramCacheKey=()=>hasCab?'Pike glass':'Bay glass'
   glass.addEventListener('dispose',()=>street.dispose())
   glass.onBeforeCompile=shader=>{
     shader.uniforms.streetStrip={value:street}
+    if(hasCab){
+      shader.uniforms.cabCard={value:cab}
+      shader.uniforms.glassTime=clock
+    }
     shader.vertexShader='varying vec3 wallN; varying vec3 eyeDir;\n'+shader.vertexShader
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       wallN = normalize(mat3(modelMatrix)*normal);
       eyeDir = cameraPosition - (modelMatrix*vec4(position,1.)).xyz;
     `)
-    shader.fragmentShader='uniform sampler2D streetStrip; varying vec3 wallN; varying vec3 eyeDir;\n'+shader.fragmentShader
+    shader.fragmentShader=(hasCab?droplets:'')+'uniform sampler2D streetStrip; varying vec3 wallN; varying vec3 eyeDir;\n'+shader.fragmentShader
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec3 V = normalize(eyeDir);
       vec3 N = normalize(wallN);
@@ -188,6 +209,11 @@ export function setGlassShader(glass,rand) {
       vec2 local = fract(abs(vMapUv)*4.);
       vec2 shifted = (local-.5)*.81+.5+dir*.27;
       vec3 rear = texture2D(map,(tile+clamp(shifted,.014,.986))*.25).rgb;
+      ${hasCab?`
+      if(vMapUv.x>1.) {
+        vec2 atlas=vec2(.5,0.)+(tile-vec2(4.,0.)+clamp(shifted,.018,.982))*vec2(.25,.5);
+        rear=texture2D(cabCard,atlas).rgb;
+      }`:''}
       // Ray-box distance from the front aperture to either the back wall or
       // a side. The side falloff follows the room, independent of camera yaw.
       vec2 reach = (.5-sign(dir)*(local-.5)) / max(abs(dir),vec2(.001));
@@ -208,10 +234,13 @@ export function setGlassShader(glass,rand) {
       float exposure = mix(1.31,.96,step(1.,tile.y));
       vec3 glazing = mix(room*exposure,street,reflectivity)*awning*rim;
       if (vMapUv.x<0.) {
-        vec3 dash = vec3(.012,.025,.04)+room*.12;
-        glazing = mix(dash,street,.62+.24*pow(1.-angle,2.))*rim;
+        ${hasCab?taxiGlass:`
+          vec3 dash = vec3(.012,.025,.04)+room*.12;
+          glazing = mix(dash,street,.62+.24*pow(1.-angle,2.))*rim;
+        `}
       }
       diffuseColor.rgb *= glazing;
     `)
   }
+  return street
 }

@@ -24,7 +24,7 @@ test('ground tags and uplink instruments honor raised thresholds only in Blackwa
       const raised = map === 'storm' ? streetHeight(x,z) : 0
       const scene = new THREE.Scene(), fx = createEffects(scene)
       const view = { id:1, team:'a', alive:true, x, y:0, z:z+1 }
-      const player = { id:2, name:'Tagger', team:'a', alive:true, x, y:0, z }
+      const player = { id:2, name:'Tagger', team:'a', bot:false, hp:100, alive:true, x, y:0, z }
       const state = { round:1, players:[view,player], device:{ x,z,remaining:33,site:'B' }, time:12 }
       fx.shot({ id:1, team:'a', gun:'pulse', x, y:1.55, z:z+1, tx:x, ty:0, tz:z, hit:null },true)
       for (let i=0; i<4; i++) fx.update(state,view,.03)
@@ -44,6 +44,22 @@ test('ground tags and uplink instruments honor raised thresholds only in Blackwa
       const label = scene.getObjectByName('Teammate label')
       assert.equal(label.layers.mask,2)
       assert.equal(label.position.y,1.94 + raised)
+      const texture = label.material.map
+      const version = texture.version
+      fx.update(state,view,.03)
+      assert.equal(texture.version,version,'an unchanged label stays cached')
+      player.hp = 19
+      fx.update(state,view,.03)
+      assert.equal(texture.version,version+1,'health loss must reach the GPU')
+      player.bot = true
+      fx.update(state,view,.03)
+      assert.equal(texture.version,version+2,'the human marker must clear for a substitute')
+      player.name = 'Cove'
+      fx.update(state,view,.03)
+      assert.equal(texture.version,version+3,'a reused label must show its new owner')
+      player.hidden = true
+      fx.update(state,view,.03)
+      assert.equal(label.visible,false)
       fx.dispose()
       assert.equal(scene.children.length,0)
     }

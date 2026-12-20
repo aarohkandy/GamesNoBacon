@@ -9,6 +9,7 @@ const MAX_CAPTURE_AGE_MS = 500
  * A stalled or invalid result is a loss event, never a delayed input. */
 export class FrameClock {
   private lastCapture = -Infinity
+  private late = 0
   private slow = 0
   private fast = 0
   private reduced = false
@@ -20,20 +21,23 @@ export class FrameClock {
     const valid = Number.isFinite(age) && age >= 0 && capturedAt > this.lastCapture
     if (valid) {
       this.lastCapture = capturedAt
+      // At 10 Hz two results over 100 ms can drop the next exposure and
+      // exhaust the 285 ms input budget. Reduce capture load before capping
+      // rendering. Require sustained headroom before restoring full size.
+      this.late = age > 100 ? this.late + 1 : 0
+      this.fast = age < 70 ? this.fast + 1 : 0
+      if (this.late >= 2) this.reduced = true
+      if (this.fast >= 24) this.reduced = false
       this.slow = age > 150 ? this.slow + 1 : 0
-      this.fast = age < 85 ? this.fast + 1 : 0
       if (this.slow >= 2) {
-        this.reduced = true
         this.renderHold=8
       } else if (this.renderHold>0) {
         if(age<120)this.renderHold--
         else this.renderHold=8
       }
-      if (this.fast >= 24) this.reduced = false
     }
     if (!valid || age > MAX_CAPTURE_AGE_MS) return { time: now, capturedAt, poses: [], hands: [] }
-    const { sourceWidth, sourceHeight, poses, hands } = frame
-    return { time: now, capturedAt, sourceWidth, sourceHeight, poses, hands }
+    return { ...frame, time: now, capturedAt }
   }
 
   get underLoad() { return this.reduced }

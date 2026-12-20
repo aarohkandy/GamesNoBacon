@@ -1,23 +1,25 @@
 import * as THREE from 'three'
+import { contactWear, emitterSocket, pulseHardware, vectorHardware } from './kit-hardware.js'
+import { fieldHardware } from './field-receiver.js'
 import { Parts } from './model-parts.js'
 import { hoodDimensions, instrumentHood } from './instrument-glass.js'
 
 export const equipment = {
   pulse: {
-    name: 'P-04', nose: -0.163, tail: 0.183, lens: 0.109, leading: 0xcf6944,
-    shell: 0xb9c5c0, dark: 0x303d4e, trim: 0xcf573d, light: 0xffb978,
+    name: 'P-04', nose: -0.163, tail: 0.183, lens: 0.109, leading: 0x75684d,
+    shell: 0x66737a, dark: 0x343f48, trim: 0x887655, light: 0xffb978,
   },
   gust: {
-    name: 'G-16', nose: -0.318, tail: 0.279, lens: 0.135, leading: 0xefa739,
-    shell: 0xc56c2e, dark: 0x29363c, trim: 0xe1b87b, light: 0xc1ff7d,
+    name: 'G-16', nose: -0.318, tail: 0.279, lens: 0.135, leading: 0x8d7956,
+    shell: 0x93714e, dark: 0x29363c, trim: 0xb09a75, light: 0xc1ff7d,
   },
   vector: {
-    name: 'VX-7', nose: -0.478, tail: 0.326, lens: 0.14, leading: 0x23968e,
-    shell: 0xb4c2bc, dark: 0x215358, trim: 0xe37745, light: 0x78fff1,
+    name: 'VX-7', nose: -0.478, tail: 0.326, lens: 0.14, leading: 0x646657,
+    shell: 0x898674, dark: 0x37454b, trim: 0x70644e, light: 0x78fff1,
   },
   prism: {
-    name: 'PR-8', nose: -0.596, tail: 0.335, lens: 0.158, leading: 0xaa9be4,
-    shell: 0x5f5f75, dark: 0x303044, trim: 0xb8a6da, light: 0xf1baff,
+    name: 'PR-8', nose: -0.596, tail: 0.335, lens: 0.158, leading: 0x716e81,
+    shell: 0x737582, dark: 0x3a404b, trim: 0xa29d92, light: 0xf1baff,
   },
 }
 
@@ -28,10 +30,10 @@ const carbon = 0x19232d
 const rubber = 0x10181f
 const metal = 0x52606a
 const inset = 0x26333c
-const pale = 0xd7e5e3
+const pale = 0xbab5a0
 const cache = new Map()
 
-// Small recessed race number, drawn as geometry so it stays sharp offline.
+// Stamped equipment number, drawn as geometry so it stays sharp offline.
 const alphabet = {
   P: ['110','101','110','100','100'], G: ['111','100','101','101','111'],
   V: ['101','101','101','101','010'], X: ['101','101','010','101','101'],
@@ -66,11 +68,11 @@ function rearGrip(p, spec) {
 
 function pulseBody(p, s) {
   p.fairing(carbon, [
-    [-0.151, 0.077, 0.07], [-0.132, 0.099, 0.101],
+    [p.simple ? -.112 : -.151, .077, .07], [p.simple ? -.091 : -.132, .099, .101],
     [0.156, 0.099, 0.103], [0.183, 0.083, 0.08, 0.003],
   ])
   p.fairing(s.shell, [
-    [-0.132, 0.098, 0.069, 0.015], [-0.107, 0.111, 0.085, 0.017, 0.016],
+    [p.simple ? -.108 : -.132, .098, .069, .015], [p.simple ? -.085 : -.107, .111, .085, .017, .016],
     [0.089, 0.111, 0.085, 0.017, 0.016], [0.133, 0.102, 0.059, 0.028, 0.012],
   ])
   p.fairing(s.trim, [
@@ -91,23 +93,24 @@ function pulseBody(p, s) {
     for (let i = 0; i < 7; i++) {
       const z = -0.069 + i * 0.015
       for (const side of [-1, 1]) {
-        p.box(metal, 0.015, 0.006, 0.005, side * 0.029, 0.071, z, 0.001, [0, side * 0.34, 0], 'alloy')
+        p.box(metal, 0.015, 0.006, 0.005, side * 0.029, 0.071, z, 0, [0, side * 0.34, 0], 'alloy')
       }
     }
     p.box(inset, 0.033, 0.005, 0.055, 0, 0.055, 0.143, 0.002, [0.17, 0, 0])
     p.rod(metal, 0.0136, 0.005, -0.056, 0.016, 0.145, 'x', 18)
     p.rod(rubber, 0.0107, 0.0055, -0.057, 0.016, 0.145, 'x', 16)
     p.rod(0x707f84, 0.0054, 0.006, -0.0575, 0.016, 0.145, 'x', 7)
-    p.box(s.trim, 0.008, 0.006, 0.086, 0, 0.072, -0.033, 0.002)
+    p.box(rubber, 0.014, 0.004, 0.086, 0, 0.072, -0.033, 0.001)
     p.box(s.dark, 0.057, 0.016, 0.026, 0, 0.064, -0.096, 0.005)
-    p.box(s.light, 0.009, 0.012, 0.01, 0, 0.071, -0.085, 0.001, null, 'light')
-    serial(p, s.name, -0.0561, 0.015, 0.027, 0.019, s.dark)
+    p.box(0xbfb791, 0.006, 0.007, 0.007, 0, 0.072, -0.085, 0.001)
+    pulseHardware(p, s)
+    serial(p, s.name, -0.06, 0.016, 0.027, 0.013, pale)
   }
 }
 
 function gustBody(p, s) {
   p.fairing(s.dark, [
-    [-0.294, 0.089, 0.09], [-0.27, 0.119, 0.12],
+    [p.simple ? -.249 : -.294, .089, .09], [p.simple ? -.224 : -.27, .119, .12],
     [0.128, 0.119, 0.12], [0.196, 0.1, 0.089, 0.002],
   ])
   p.fairing(s.shell, [
@@ -137,11 +140,11 @@ function gustBody(p, s) {
 
 function vectorBody(p, s) {
   p.fairing(carbon, [
-    [-0.441, 0.083, 0.067], [-0.329, 0.103, 0.098],
+    [p.simple ? -.375 : -.441, .083, .067], [-0.329, 0.103, 0.098],
     [0.135, 0.116, 0.121], [0.245, 0.087, 0.088, -0.003],
   ])
   p.fairing(s.dark, [
-    [-0.403, 0.104, 0.082, -0.002], [-0.348, 0.116, 0.098, 0.002, 0.017],
+    [p.simple ? -.367 : -.403, .104, .082, -.002], [-0.348, 0.116, 0.098, 0.002, 0.017],
     [-0.156, 0.121, 0.106, 0.006, 0.014], [-0.105, 0.111, 0.081, 0.01],
   ])
   p.fairing(s.shell, [
@@ -155,26 +158,14 @@ function vectorBody(p, s) {
   p.box(inset, 0.119, 0.125, 0.034, 0, -0.029, 0.311, 0.012, [0.1, 0, 0], 'soft')
   p.box(carbon, 0.095, 0.029, 0.308, 0, 0.061, -0.008, 0.008)
   p.box(s.dark, 0.142, 0.046, 0.18, 0, -0.028, 0.022, 0.008)
-  p.box(s.trim, 0.14, 0.099, 0.024, 0, 0.01, -0.081, 0.006, [-0.33, 0, 0])
+  p.box(inset, 0.14, 0.099, 0.016, 0, 0.009, -0.081, 0.004, [-0.33, 0, 0])
   if (p.simple) return
+  vectorHardware(p, s)
   for (const side of [-1, 1]) {
-    p.box(inset, 0.008, 0.017, 0.197, side * 0.059, 0.015, -0.271, 0.003)
-    p.box(s.light, 0.004, 0.0045, 0.169, side * 0.064, 0.016, -0.277, 0.001, null, 'light')
-    p.box(s.trim, 0.012, 0.012, 0.036, side * 0.057, 0.015, 0.23, 0.003)
     p.box(inset, 0.006, 0.029, 0.075, side * 0.0675, 0.022, 0.055, 0.004)
-    p.box(s.dark, 0.005, 0.008, 0.017, side * 0.069, 0.022, -0.02, 0.001, [0.52, 0, 0])
-    p.box(s.dark, 0.005, 0.008, 0.017, side * 0.069, 0.006, -0.03, 0.001, [0.52, 0, 0])
-    for (let i = 0; i < 5; i++) {
-      p.box(0x1a484d, 0.009, 0.024, 0.007, side * 0.056, -0.002, 0.187 + i * 0.015, 0.002, [-0.44, 0, 0])
-    }
+    p.box(metal, 0.002, 0.002, 0.066, side * 0.07, 0.034, 0.055, 0, null, 'alloy')
   }
-  p.box(carbon, 0.076, 0.017, 0.146, 0, 0.044, 0.228, 0.006, [0.156, 0, 0])
-  p.box(0x496568, 0.067, 0.011, 0.137, 0, 0.051, 0.228, 0.004, [0.156, 0, 0])
-  for (let i = 0; i < 4; i++) {
-    p.box(inset, 0.04, 0.006, 0.009, 0, 0.065 - 0.0033 * i, 0.181 + i * 0.021, 0.002, [0.156, 0, 0])
-  }
-  p.box(s.trim, 0.023, 0.006, 0.012, 0, 0.05, 0.273, 0.002, [0.156, 0, 0])
-  serial(p, s.name, -0.0712, 0.022, 0.055, 0.016, pale)
+  serial(p, s.name, -0.0712, 0.022, 0.055, 0.013, pale)
   // The split drainage channel is inset between two raised wear strips.
   p.box(inset, 0.071, 0.017, 0.233, 0, 0.058, -0.249, 0.006)
   p.box(rubber, 0.046, 0.009, 0.207, 0, 0.065, -0.246, 0.003)
@@ -183,19 +174,19 @@ function vectorBody(p, s) {
     for (let i = 0; i < 9; i++) {
       const z = -0.333 + i * 0.022
       p.box(0x5a686c, 0.023, 0.008, 0.007, side * 0.011, 0.069, z,
-        0.001, [0, -side * 0.27, 0], 'alloy')
+        0, [0, -side * 0.27, 0], 'alloy')
     }
   }
-  p.box(0x31494c, 0.007, 0.033, 0.136, -0.072, -0.026, 0.018, 0.002)
+  p.box(0x303a3e, 0.007, 0.033, 0.136, -0.072, -0.026, 0.018, 0.002)
   for (let i = 0; i < 6; i++) {
-    p.box(0x52686a, 0.006, 0.021, 0.005, -0.075, -0.026, -0.028 + i * 0.016,
-      0.001, [-0.38, 0, 0], 'alloy')
+    p.box(0x5d6361, 0.006, 0.021, 0.005, -0.075, -0.026, -0.028 + i * 0.016,
+      0, [-0.38, 0, 0], 'alloy')
   }
 }
 
 function prismBody(p, s) {
   p.fairing(s.dark, [
-    [-0.55, 0.092, 0.068], [-0.394, 0.111, 0.089],
+    [p.simple ? -.488 : -.55, .092, .068], [-0.394, 0.111, 0.089],
     [0.162, 0.132, 0.137, 0.002, 0.019], [0.307, 0.089, 0.091, -0.011],
   ])
   p.fairing(s.shell, [
@@ -209,8 +200,8 @@ function prismBody(p, s) {
   p.box(s.trim, 0.148, 0.013, 0.324, 0, -0.026, -0.029, 0.004)
   p.box(s.dark, 0.153, 0.058, 0.123, 0, 0.011, 0.057, 0.009)
   for (const sign of [-1, 1]) {
-    p.box(s.shell, 0.038, 0.079, 0.303, sign * 0.053, 0.005, -0.423, 0.01)
-    p.box(s.light, 0.012, 0.007, 0.252, sign * 0.07, 0.012, -0.423, 0.002, null, 'light')
+    p.box(s.shell, 0.038, 0.079, p.simple ? .199 : .303, sign * 0.053, 0.005, p.simple ? -.371 : -.423, 0.01)
+    p.box(inset, 0.012, 0.012, p.simple ? .158 : .252, sign * 0.07, 0.012, p.simple ? -.371 : -.423, 0.002, null, 'alloy')
     if (p.simple) continue
     for (let i = 0; i < 4; i++) {
       p.box(s.dark, 0.012, 0.04, 0.008, sign * 0.073, 0.012, -0.138 + i * 0.021, 0.002, [-0.45, 0, 0])
@@ -218,7 +209,7 @@ function prismBody(p, s) {
   }
   p.box(s.trim, 0.155, 0.093, 0.021, 0, 0.005, -0.191, 0.005)
   if (!p.simple) {
-    p.box(0x3f4255, 0.082, 0.015, 0.101, 0, 0.058, 0.243, 0.005, [0.065, 0, 0])
+    p.box(0x494d55, 0.082, 0.015, 0.101, 0, 0.058, 0.243, 0.005, [0.065, 0, 0])
     for (const sign of [-1, 1]) {
       p.box(s.trim, 0.006, 0.006, 0.07, 0.028 * sign, 0.066, 0.242, 0.002, [0.065, 0, 0])
       p.box(inset, 0.021, 0.05, 0.098, 0.058 * sign, -0.004, 0.254, 0.006)
@@ -231,13 +222,13 @@ function prismBody(p, s) {
 function emitters(p, s, small) {
   const z = s.nose
   p.fairing(inset, [
-    [z, 0.078, 0.072], [z + 0.01, 0.095, 0.085],
-    [z + 0.038, 0.095, 0.085], [z + 0.046, 0.082, 0.075],
+    [z + 0.01, 0.076, 0.071, 0, 0.018], [z + 0.027, 0.094, 0.084, 0, 0.018],
+    [z + 0.046, 0.082, 0.075],
   ], 'alloy')
-  p.box(s.leading, 0.098, 0.084, 0.011, 0, 0, z + 0.032, 0.005)
-  for (const sign of [-1, 1]) {
-    p.box(s.light, 0.046, 0.009, 0.003, 0, 0.011 * sign, z - 0.001, 0.002, null, 'light')
-  }
+  p.fairing(s.leading, [
+    [z + 0.028, 0.096, 0.086, 0, 0.018], [z + 0.035, 0.096, 0.086, 0, 0.018],
+  ])
+  emitterSocket(p, s)
   if (small) return
   p.box(rubber, 0.104, 0.048, 0.156, 0, -0.053, -0.208, 0.014, null, 'soft')
   if (!p.simple) for (let i = 0; i < 7; i++) {
@@ -250,17 +241,18 @@ function telemetry(p, s, gun) {
   const y = gun === 'gust' ? 0 : gun === 'prism' ? 0.014 : 0.009
   const z = s.tail + (gun === 'gust' ? 0.01 : 0.004)
   p.box(rubber, 0.075, 0.04, 0.015, 0, y, z, 0.005)
-  p.box(0x143037, 0.065, 0.027, 0.005, 0, y, z + 0.008, 0.002)
+  p.box(0x252a2a, 0.065, 0.027, 0.005, 0, y, z + 0.008, 0.002)
   const bars = new Parts()
   const { bottom, back } = hoodDimensions(s, gun)
   for (let i = 0; i < 5; i++) {
     // Pair each charge LED with its repeat on the upper instrument pod.
     // One draw range lights the same number of segments on both panels.
-    const tint = new THREE.Color(i === 0 ? s.trim : s.light)
-    bars.box(tint, 0.0055, 0.0055, 0.0008, -0.0172 + i * 0.0086,
+    const tint = new THREE.Color(i === 0 ? 0xba7647 : 0xb0b9a3)
+    p.rod(rubber, 0.003, 0.001, -0.0172 + i * 0.0086, bottom - 0.007, back + 0.0199, 'z', 8, 'shell')
+    bars.box(tint, 0.0033, 0.0033, 0.0008, -0.0172 + i * 0.0086,
       bottom - 0.007, back + 0.0202, 0, null, 'light')
-    bars.box(tint.multiplyScalar(0.57), 0.0062, 0.008, 0.001, -0.02 + i * 0.01,
-      y, z + 0.011, 0, [0, 0, -0.16], 'light')
+    bars.box(tint.multiplyScalar(0.64), 0.0036, 0.0042, 0.001, -0.02 + i * 0.01,
+      y, z + 0.011, 0, null, 'light')
   }
   for (const side of [-1, 1]) {
     for (const [x, height, extent] of [[0.031, y - 0.024, z - 0.004], [0.031, y + 0.024, z - 0.004]]) {
@@ -282,7 +274,7 @@ function powerCell(body, s, small) {
   p.box(carbon, 0.081, 0.014, 0.11, 0, y - h / 2 - 0.003, z, 0.005)
   if (body.simple) return null
   for (const side of [-1, 1]) {
-    p.box(s.light, 0.003, 0.009, 0.046, side * 0.038, h / 2 - 0.015, -0.01, 0.001, null, 'light')
+    p.box(s.trim, 0.003, 0.007, 0.035, side * 0.038, h / 2 - 0.015, -0.01, 0.001)
   }
   const group = p.build('powerCell')
   group.position.set(0, dockY, dockZ)
@@ -299,8 +291,8 @@ function panelFinish(p, s, gun) {
     vector: [-0.068, -0.004, 0.043, -0.097, 0.118, 0.096, -0.037],
     prism: [-0.073, -0.033, 0.044, -0.196, 0.113, -0.029, -0.066],
   }[gun]
-  const trim = gun === 'prism' ? 0x9a9aac : 0x536465
-  const gap = gun === 'gust' ? 0x78432f : 0x39444b
+  const trim = gun === 'prism' ? 0x9a9aac : 0x8b8e82
+  const gap = gun === 'gust' ? 0x453729 : 0x2b3134
   const face = x - 0.00055
   const centre = (start + stop) * 0.5
   p.box(gap, 0.0013, 0.0014, stop - start, face, high, centre)
@@ -308,15 +300,16 @@ function panelFinish(p, s, gun) {
   p.box(gap, 0.0017, high - low, 0.0017, face, (high + low) * 0.5, owner, 0, [-0.07, 0, 0])
   for (const [height, z] of [[high - 0.008, start + 0.011], [high - 0.008, stop - 0.01]]) {
     p.rod(gap, 0.0056, 0.002, face, height, z, 'x', 12, 'shell')
-    p.rod(0x9daba9, 0.0037, 0.0023, face - 0.0004, height, z, 'x', 9)
+    p.rod(0x989e97, 0.0037, 0.0023, face - 0.0004, height, z, 'x', 9)
     p.rod(carbon, 0.0018, 0.0025, face - 0.0006, height, z, 'x', 6)
   }
   for (let i = 0; i < 8; i++) {
     const h = i % 4 === 0 ? 0.005 : 0.0028
     p.box(trim, 0.001, h, 0.0012, face, low + 0.003 + h * 0.5, tab + i * 0.0032)
   }
-  const wear = gun === 'prism' ? 0xaaa8b0 : 0xe2ddd0
-  for (let i = 0; i < 21; i++) {
+  contactWear(p, gun, hoodDimensions(s, gun), x, start, stop)
+  const wear = gun === 'prism' ? 0xaaa8b0 : 0xb5b1a2
+  for (let i = 0; i < 13; i++) {
     const t = 0.5 + 0.48 * Math.sin(i * 13.72)
     const length = 0.0015 + 0.008 * (1 + Math.cos(i * 8.46)) * 0.5
     const height = (i % 3 ? high + 0.0017 : low + 0.0021) + 0.0012 * Math.cos(i * 19.57)
@@ -333,9 +326,12 @@ function build(gun, simple) {
   const p = new Parts(simple)
   rearGrip(p, s)
   bodies[gun](p, s)
-  if (!simple) panelFinish(p, s, gun)
-  emitters(p, s, gun === 'pulse')
-  const glass = instrumentHood(p, s, gun)
+  if (simple) fieldHardware(p, s, gun, hoodDimensions(s, gun))
+  else {
+    panelFinish(p, s, gun)
+    emitters(p, s, gun === 'pulse')
+  }
+  const glass = !simple && instrumentHood(p, s, gun)
   const meter = !simple && telemetry(p, s, gun)
   const cell = powerCell(p, s, gun === 'pulse')
   const model = p.build('tagger/' + gun)

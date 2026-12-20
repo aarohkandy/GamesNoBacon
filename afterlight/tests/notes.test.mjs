@@ -98,6 +98,26 @@ test('each vault document develops line by line and remains distinct from Oda’
   assert.equal(record(notes(game),'backhand'), undefined);
 });
 
+test('the cash in Nell’s envelope agrees with Ines and the account book', () => {
+  const game = follow(archive(),'rent','count');
+  const ledger = notes(game);
+  assert.match(profile(ledger,'ines').note,/ten pounds/i);
+  assert.match(record(ledger,'sixpence'),/ten pounds/i);
+});
+
+test('only signing after finding the forged receipt recalls the order of Mara’s names', () => {
+  const game = follow(archive(),'receipt','slips','cost','ask');
+  assert.equal(record(notes(game),'authority'),undefined);
+  follow(game,'sign');
+  assert.match(record(notes(game),'authority'),/Venn first, then Mara/);
+  game.replay('authority');
+  follow(game,'refuse');
+  assert.doesNotMatch(record(notes(game),'authority'),/Venn first/);
+  game.replay('archive');
+  follow(game,'empty','cost','ask','sign');
+  assert.doesNotMatch(record(notes(game),'authority'),/Venn first/);
+});
+
 test('all scene markers fit their chapter and route with no duplicate or colliding targets', () => {
   const seen = new Set();
   for (let chapter = 1; chapter <= 7; chapter++) {

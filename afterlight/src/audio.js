@@ -77,7 +77,7 @@ function paperTexture(ctx) {
   return buffer;
 }
 
-/** Call start from a pointer or keyboard gesture. Settings may be applied first. */
+/** Start only when the player explicitly enables sound. */
 export class Soundscape {
   #ctx;
   #master;
@@ -140,7 +140,10 @@ export class Soundscape {
   setVolume(volume) {
     if (!Number.isFinite(volume)) throw new TypeError('Audio volume must be a finite number.');
     this.#volume = Math.min(1, Math.max(0, volume));
-    if (this.#ctx && !this.#paused) {
+    if (this.#ctx && !this.#volume) {
+      // A frozen page can suspend the audio clock before a fade completes.
+      ramp(this.#master.gain, 0, this.#ctx.currentTime, 0);
+    } else if (this.#ctx && !this.#paused) {
       ramp(this.#master.gain, this.#volume, this.#ctx.currentTime, .05);
     }
   }

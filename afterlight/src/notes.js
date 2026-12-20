@@ -82,7 +82,7 @@ function profiles(entries, state) {
       : 'She saw me from the office window before I could see her.',
     note: flags.key === true ? 'I signed for her authority key. My name belongs beside hers now.'
       : flags.key === false ? 'I left the key with her. This time she can keep the responsibility, too.'
-      : reached('sixpence', 4) ? 'She found twelve pounds for Nell in the petty cash drawer. It took eight years to open it.'
+      : reached('sixpence', 4) ? 'She found ten pounds for Nell in the petty cash drawer. It took eight years to open it.'
       : reached('backhand', 4) ? 'She voided my receipt. A whole drawer of pink slips was waiting behind it.'
       : reached('advance-tag', 2) ? 'She had tags ready for the men she expected to lose tonight.'
       : reached('rent', 2) ? 'She looks at a row of names and sees a ward full of children.'
@@ -144,9 +144,11 @@ function fieldRecord(entries, flags) {
     if (id === 'rent') add('Municipal vault', lines.length >= 5 && !flags.ledger
       ? 'Ten thousand lights from Low Bell. Voss showed me the carbon copy of the order to open the gate.'
       : 'Ten thousand lanterns. All from Low Bell, with the names I put on overdue notices.');
-    if (id === 'authority' && action) add('Authority key', flags.key
-      ? 'Signed out to Mara Venn. The city will hold me to the orders I give.'
-      : 'Left with Director Voss. I’ll have to ask people to listen.');
+    if (id === 'authority' && action) add('Authority key', !flags.key
+      ? 'Left with Director Voss. I’ll have to ask people to listen.'
+      : flags.archive === 'receipt'
+        ? 'Venn first, then Mara. This time the signature is mine. So are the orders.'
+        : 'Signed out to Mara Venn. The city will hold me to the orders I give.');
     if (id === 'switch' && action) add('Live circuit', `I sent the remaining power to the ${action.label.toLowerCase()}.`);
     if (entry.chapter >= 5 && action && (action.set || action.bond || action.timeout || entry.chapter === 6)) {
       add(entry.title, action.timeout ? 'Time ran out. ' + action.label + '.' : action.label);
@@ -161,7 +163,10 @@ export function readLedger(game, nodes) {
   const records = fieldRecord(entries, game.state.flags);
   const station = entries.find(entry => entry.id.endsWith('-entry'));
   if (station && game.ended) {
-    const title = {living:'The duty tags',rent:'Nell’s envelope',receipt:'The pink copy',empty:'An unsigned release'}[game.state.flags.archive];
+    const title = {
+      living:'The duty tags', rent:'Nell’s envelope', receipt:'The pink copy',
+      empty: game.state.flags.key ? 'On my authority' : 'An unsigned release',
+    }[game.state.flags.archive];
     records.unshift({entry:entries.at(-1),title,text:archiveBeat(station.id,game.state,true)});
   }
   const bookmarks = entries.filter(e => e.id === 'passage' || e.id === 'archive');

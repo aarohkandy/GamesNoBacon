@@ -14,7 +14,7 @@ import { createOptics } from './optics.js'
 
 export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.15
+  renderer.toneMappingExposure = 1.05
   scene.background = new THREE.Color(0x56647a)
   scene.fog = new THREE.Fog(scene.background, 13, 110)
   camera.position.set(0, 1.55, 29)
@@ -40,7 +40,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   overlay.add(light)
   const optics = createOptics(renderer)
   const audio = { flash: 0, weatherTime: 0, fireDist: 100, firePan: 0, sheltered: false }
-  function update(t, eye, tram = null) {
+  function update(t, eye, tram = null, sky = 1) {
     wrecks.userData.setTram?.(tram?.shift || 0, !!tram?.moving, t)
     wrecks.userData.tick?.(t, eye)
     skyline(t, eye)
@@ -55,6 +55,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     key.intensity = 1.2 + flash * 3.4
     hemisphere.intensity = 1.10 + flash * .84
     syncFireLight(light, eye, fire.lights)
+    light.intensity *= sky
     audio.weatherTime = t
     audio.flash = flash
     audio.sheltered = sheltered(eye.position)
@@ -80,7 +81,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   scene.environmentIntensity = .48
   overlay.environmentIntensity = .77
   return {
-    audio, update, streetHeight,
+    audio, update, streetHeight, city, street:street.group,
     resize(preset) {
       setScanQuality(preset)
       city.userData.setQuality(preset)

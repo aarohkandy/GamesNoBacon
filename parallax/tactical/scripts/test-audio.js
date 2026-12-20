@@ -83,9 +83,9 @@ test('procedural activation, map selection, phase changes, stingers and device p
     activateMap(id)
     const n = contexts
     const audio = createAudio()
-    listeners.get('keydown')({ isTrusted: false })
+    await audio.unlock()
     assert.equal(contexts, n)
-    listeners.get('pointerdown')({ isTrusted: true })
+    audio.setVolume(.48)
     await audio.unlock()
     assert.equal(contexts, n + 1)
     assert.equal(listeners.size, 1)
@@ -129,7 +129,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   const browser = await chromium.launch({
     executablePath: existsSync(chrome) ? chrome : undefined,
-    args: ['--autoplay-policy=no-user-gesture-required']
+    headless:true, args: ['--mute-audio','--autoplay-policy=no-user-gesture-required']
   })
   t.after(() => browser.close())
   const page = await browser.newPage()
@@ -142,8 +142,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<title>Audio test</title>' })
-    if (!['/client/audio.js', '/client/ambience.js', '/shared/gear.js',
-      '/shared/arena.js', '/shared/cape.js', '/shared/ridge.js'].includes(path)) return route.abort()
+    if (!/^\/(client|shared)\/[a-z0-9-]+\.js$/.test(path))return route.abort()
     return route.fulfill({ path: fileURLToPath(new URL('..' + path, import.meta.url)) })
   })
   await page.goto('http://parallax.test/')
@@ -277,6 +276,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
     const { activateMap } = await import('/shared/arena.js')
     activateMap('ridge')
     const game = createAudio()
+    game.setVolume(1)
     await game.unlock()
     game.play('step')
     clock = 0.25
