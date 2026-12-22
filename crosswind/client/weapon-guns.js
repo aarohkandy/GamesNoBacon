@@ -56,10 +56,11 @@ export class Build {
     const shape = new THREE.Shape()
     points.forEach((p, i) => {
       if (!i) shape.moveTo(p[0], p[1])
-      else if (p.length === 4) shape.quadraticCurveTo(...p)
+      else if (p.length === 4) shape.quadraticCurveTo(p[0], p[1], p[2], p[3])
       else shape.lineTo(p[0], p[1])
     })
     const b = this.simple ? 0 : Math.min(bevel, width * 0.45)
+    /** @type {THREE.BufferGeometry} */
     let g = new THREE.ExtrudeGeometry(shape, {
       depth: width - 2 * b, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b, bevelOffset: -b,
       bevelSegments: 3, curveSegments: this.simple ? 3 : 10,
@@ -73,6 +74,7 @@ export class Build {
   // Turned part around an axis parallel to z. Stations are [z, radius].
   turn(material, stations, x = 0, y = 0, segments = 24, rotation = null, z = 0) {
     const profile = stations.map(([sz, r]) => new THREE.Vector2(r, sz))
+    /** @type {THREE.BufferGeometry} */
     let g = new THREE.LatheGeometry(profile, this.simple ? 7 : segments)
     g.rotateX(Math.PI / 2)
     g = toCreasedNormals(g.toNonIndexed(), 0.6)

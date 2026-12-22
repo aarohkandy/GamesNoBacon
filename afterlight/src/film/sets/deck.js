@@ -67,7 +67,7 @@ export default async function deck(kit) {
   });
 
   const moon = new T.DirectionalLight(0x7fb6d4, 1.3);
-  moon.position.set(-9, 8, -8);
+  moon.position.set(-6, 11, -2);
   group.add(moon, new T.HemisphereLight(0x315f70, 0x11100e, 1.5));
   // Warm spill from the wheelhouse lamp keys both faces and throws soft shadows.
   const key = L.createSpotKey({ intensity: 26, distance: 12, angle: 1 });

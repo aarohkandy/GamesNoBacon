@@ -194,6 +194,7 @@ export function createLens(renderer, options = {}) {
       mips: Array.from({ length: LEVELS }, (_, i) => target(2 ** (i + 1)))
     }
     burnAge = 9
+    pass(burnPass, targets.burn) // compile now, so the first shot does not hitch
   }
   function pass(material, to) {
     quad.material = material

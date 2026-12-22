@@ -172,8 +172,8 @@ export function buildFerry(kit, batch, group, models, { glow = 1, lights = true,
 
   // Practicals: the lamp over the saloon door, the bow storm lamp, the warm glass.
   batch.add('iron', box(.46, .03, .03), { p: [S.to + .23, 2.22, .62] });
-  lettering(kit, batch, 'QUINCE', [mid + 1.3, 2.14, S.half + .03], 1.5, .3);
-  lettering(kit, batch, 'QUINCE', [mid + 1.3, 2.14, -S.half - .03], 1.5, .3, Math.PI);
+  lettering(kit, batch, 'QUINCE', [mid + 1.3, 2.14, S.half + .03], 1.9, .38);
+  lettering(kit, batch, 'QUINCE', [mid + 1.3, 2.14, -S.half - .03], 1.9, .38, Math.PI);
   const practicals = [
     lantern(kit, batch, group, [S.to + .45, 2.02, .62], { power: 6 * glow, distance: 11, light: lights }),
     lantern(kit, batch, group, [-8.6, 1.6, .9], { power: 7 * glow, distance: 10, light: false }),
@@ -190,7 +190,7 @@ function lettering(kit, batch, text, p, w, h, turn = 0) {
     kit.std('lettering', {
       transparent: true, depthWrite: false, roughness: .45,
       map: kit.own(canvasTexture(640, 128, (g, W, H) => {
-        g.fillStyle = '#6e1f17';
+        g.fillStyle = '#3d0c08';
         g.font = '700 104px Georgia, serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';

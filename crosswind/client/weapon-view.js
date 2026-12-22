@@ -105,10 +105,10 @@ function scopeView() {
   return mesh
 }
 
-export function casingGeometry(length = 0.033, radius = 0.0068) {
+export function casingGeometry(length = 0.028, radius = 0.0056) {
   const b = new Build()
   b.turn('brass', [[0, 0], [0, radius * 1.1], [0.002, radius * 1.1], [0.0025, radius], [length * 0.7, radius], [length * 0.8, radius * 0.78], [length, radius * 0.78], [length, 0.001]], 0, 0, 10)
-  return b.build('casing').children[0]
+  return /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>} */ (b.build('casing').children[0])
 }
 
 export function createPeriodView(camera) {
@@ -423,7 +423,7 @@ export function createPeriodView(camera) {
     for (const wisp of wisps) wisp.sprite.material.dispose()
     scope.geometry.dispose()
     scope.material.dispose()
-    for (const part of flash.children) {
+    for (const part of /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]} */ (flash.children)) {
       part.geometry.dispose()
       part.material.map.dispose()
       part.material.dispose()

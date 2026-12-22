@@ -177,8 +177,8 @@ export function weaponMaterials() {
     bright: metal(0x8f8d86, 0.42),
     brass: metal(0xb98f4a, 0.46, { envMapIntensity: 1.5 }),
     walnut: new THREE.MeshPhysicalMaterial({
-      ...walnut, color: 0xc9bbb2, roughness: 0.66, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
-      normalScale: new THREE.Vector2(0.45, 0.45), ...wet(0.3),
+      ...walnut, color: 0xc9bbb2, roughness: 0.72, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
+      normalScale: new THREE.Vector2(0.45, 0.45), ...wet(0.2),
     }),
     bakelite: new THREE.MeshPhysicalMaterial({
       color: 0x2a140c, map: steel.map, roughnessMap: steel.roughnessMap, roughness: 0.45, metalness: 0,

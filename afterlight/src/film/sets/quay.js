@@ -164,11 +164,11 @@ export default async function quay(kit) {
   });
 
   const moon = new T.DirectionalLight(0x79aecb, 1.0);
-  moon.position.set(6, 9, -14);
+  moon.position.set(-4, 11, 4);
   group.add(moon, new T.HemisphereLight(0x2c5868, 0x0b0d0e, 1.25));
   // A soft cool edge from across the water keeps silhouettes off the black.
-  const rim = new T.DirectionalLight(0x4791a8, .5);
-  rim.position.set(9, 11, 1);
+  const rim = new T.DirectionalLight(0x4791a8, .35);
+  rim.position.set(11, 8, 6);
   group.add(rim);
 
   // The one shadow caster follows whichever quay lamp the camera is looking past.
