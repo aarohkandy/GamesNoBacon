@@ -1,0 +1,149 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { createCrew } from '../client/crew.js'
+import { clearPath } from '../shared/physics.js'
+
+// Down the ridge spawn street: the player at z=30, the crew up the road.
+const player = { x: -3, y: 1.55, z: 30 }
+const origin = new THREE.Vector3(player.x, player.y, player.z)
+const at = (x, z, y = 1.2) => new THREE.Vector3(x, y, z).sub(origin).normalize()
+const lights = { spark: { cone: 18, range: 10 }, lance: { cone: 8, range: 28 }, big: { cone: 45, range: 18 } }
+const shoot = (crew, tier, x, z) => crew.burst({ origin, dir: at(x, z), tier, ...lights[tier] })
+
+function run(crew, seconds, options = {}) {
+  const events = []
+  for (let t = 0; t < seconds; t += 1 / 30) events.push(...crew.update(1 / 30, { player, ...options }))
+  return events
+}
+function one(type, z = 22) {
+  const crew = createCrew(new THREE.Scene())
+  crew.update(0, { player })
+  crew.spawn(type, -3, z)
+  return crew
+}
+const count = (events, type) => events.filter(e => e.type === type).length
+
+test('the street used here is open', () => assert.ok(clearPath(-3, 31, -3, 16, .3)))
+
+test('prybar: walks up, winds up 1.2 s with a sound, strikes; any spark stops him, light beside him does not', () => {
+  const crew = one('prybar')
+  const events = run(crew, 9)
+  const windup = events.findIndex(e => e.name === 'windup'), hit = events.findIndex(e => e.type === 'hit')
+  assert.ok(windup >= 0 && hit > windup, 'windup comes before the blow')
+  crew.burst({ origin, dir: new THREE.Vector3(1, 0, 0), tier: 'spark', ...lights.spark })
+  assert.equal(crew.alive(), 1)
+  assert.equal(shoot(crew, 'spark', -3, crew.members()[0].z), 1)
+  assert.equal(crew.alive(), 0)
+  assert.equal(count(run(crew, 3), 'hit'), 0)
+  run(crew, 3)
+  assert.equal(crew.members().length, 0, 'sat 4 s and faded')
+})
+
+test('the windup is readable: at least 1.2 s from its sound to the blow, longer for camera play', () => {
+  for (const [slow, least] of [[false, 1.2], [true, 1.5]]) {
+    const crew = one('prybar', 28.7)
+    let start, t = 0
+    for (; t < 5; t += 1 / 60) {
+      const events = crew.update(1 / 60, { player, slow })
+      if (events.some(e => e.name === 'windup')) start = t
+      if (events.some(e => e.type === 'hit')) break
+    }
+    assert.ok(t - start >= least - .03, `${t - start}`)
+  }
+})
+
+test('visor: a spark rings off the mask, a lance stops him', () => {
+  const crew = one('visor')
+  assert.equal(shoot(crew, 'spark', -3, 22), 0)
+  assert.ok(crew.update(0, { player }).some(e => e.name === 'ring'))
+  assert.equal(shoot(crew, 'lance', -3, 22), 1)
+})
+
+test('thrower: stands off and lobs; spark is too short, a lance stops her', () => {
+  const crew = one('thrower', 18)
+  assert.equal(shoot(crew, 'spark', -3, 18), 0)
+  const events = run(crew, 8)
+  assert.ok(count(events, 'lamp-hit') >= 1)
+  assert.equal(count(events, 'hit'), 0)
+  assert.equal(crew.members()[0].z, 18)
+  assert.equal(shoot(crew, 'lance', -3, 18), 1)
+})
+
+// Run until a lamp is `left` seconds from the player and hand back the direction to it.
+function lampAt(left) {
+  const crew = one('thrower', 18)
+  for (let t = 0; t < 8; t += 1 / 120) {
+    crew.update(1 / 120, { player })
+    const lamp = crew.lamps.flying()[0]
+    if (lamp && lamp.seconds - lamp.t <= left) return { crew, dir: lamp.group.position.clone().sub(origin).normalize() }
+  }
+  assert.fail('nothing thrown')
+}
+
+test('catch: early misses, inside the window takes it, a wrong aim or a late hand does not', () => {
+  let { crew, dir } = lampAt(.7)
+  assert.equal(crew.tryCatch(dir), false)
+  ;({ crew, dir } = lampAt(.2))
+  assert.equal(crew.tryCatch(new THREE.Vector3(1, 0, 0)), false)
+  assert.equal(crew.tryCatch(dir), true)
+  const events = run(crew, .5)
+  assert.equal(count(events, 'catch'), 1)
+  assert.equal(count(events, 'lamp-hit'), 0)
+  ;({ crew, dir } = lampAt(.01))
+  run(crew, .05)
+  assert.equal(crew.tryCatch(dir), false)
+  ;({ crew, dir } = lampAt(.38))
+  assert.equal(crew.tryCatch(dir), false, 'mouse window is .3 s')
+  assert.equal(crew.tryCatch(dir, .4), true, 'camera window is .4 s')
+})
+
+test('shield facing the thrower blocks the lamp, facing away does not', () => {
+  for (const [dir, blocked] of [[at(-3, 18), 1], [new THREE.Vector3(0, 0, 1), 0]]) {
+    const { crew } = lampAt(.3)
+    crew.shield(true, dir)
+    const events = run(crew, .5)
+    assert.equal(count(events, 'blocked'), blocked)
+    assert.equal(count(events, 'lamp-hit'), 1 - blocked)
+  }
+})
+
+test('stripped: quick, heard, and stopped by any light that reaches him', () => {
+  const crew = one('stripped', 16)
+  const events = run(crew, 3)
+  assert.ok(events.filter(e => e.name === 'step').length > 4)
+  assert.ok(crew.members()[0].z > 20)
+  assert.equal(shoot(crew, 'spark', 3, 24), 0, 'aimed beside him')
+  assert.equal(shoot(crew, 'spark', -3, crew.members()[0].z), 1)
+})
+
+test('frightened: a burst scares and costs, a slow gift leaves them lit', () => {
+  let crew = one('frightened')
+  assert.equal(crew.alive(), 0, 'not an enemy')
+  shoot(crew, 'spark', -3, 22)
+  assert.equal(count(crew.update(0, { player }), 'scared'), 1)
+  crew = one('frightened')
+  const aim = { origin, dir: at(-3, 22) }
+  assert.equal(crew.receiver(aim.origin, aim.dir), true)
+  assert.equal(crew.give(aim, .5), true)
+  assert.equal(crew.give(aim, 1), true)
+  assert.equal(count(crew.update(0, { player }), 'lit'), 1)
+  assert.equal(shoot(crew, 'spark', -3, 22), 0)
+})
+
+test('never more than four up, two winding up, and windups .8 s apart', () => {
+  const crew = createCrew(new THREE.Scene())
+  crew.update(0, { player })
+  for (let i = 0; i < 6; i++) crew.spawn('prybar', -5 + i, 26)
+  assert.equal(crew.members().length, 4)
+  assert.equal(crew.alive(), 6)
+  const starts = []
+  for (let t = 0; t < 12; t += 1 / 30) {
+    for (const e of crew.update(1 / 30, { player })) if (e.name === 'windup') starts.push(t)
+    assert.ok(crew.members().filter(m => m.state === 'windup').length <= 2)
+  }
+  assert.ok(starts.length > 3)
+  for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= .79)
+  crew.reset()
+  assert.equal(crew.alive(), 0)
+})

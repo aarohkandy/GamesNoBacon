@@ -1,12 +1,13 @@
 import { spawns, sites, activateMap } from './arena.js'
 import { botInput } from './bots.js'
-import { GEAR, armorCost, recommendedKit, shotSpread, shotRise } from './gear.js'
+import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { movePlayer, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
   buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 4,
-  signal: 35, wins: 5, startMoney: 3200, maxMoney: 12000, teamSize: 5
+  signal: 35, wins: 5, startMoney: 800, maxMoney: 12000, teamSize: 5,
+  winPay: 3000, lossPay: 1900, lossStep: 500, lossCap: 2900, killPay: 300, linkPay: 400
 })
 const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay', 'Sora', 'Reef']
 const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
@@ -41,19 +42,20 @@ function select(p, id) {
   p.ammo = p.inventory[id].ammo
   p.reserve = p.inventory[id].reserve
   p.reload = 0
+  p.burst = 0
   p.bloom = p.inventory[id].bloom
   p.cooldown = Math.max(p.cooldown, 0.2)
 }
 
 const emptyRound = () => ({ tags:0, assists:0, damage:0, earned:0 })
-function resetProfile(p) {
+function resetProfile(p, money) {
   p.kills = p.deaths = p.assists = 0
-  p.money = RULES.startMoney
+  p.money = money
 }
 
-function resetPlayer(p, fresh) {
+function resetPlayer(g, p, fresh) {
   const survivor = !fresh && p.alive
-  if (fresh) resetProfile(p)
+  if (fresh) resetProfile(p, g.money)
   if (!survivor) {
     p.primary = null
     p.armor = 0
@@ -65,17 +67,32 @@ function resetPlayer(p, fresh) {
     y: 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, jumpHeld: false, walk: false,
     crouch: false, aim: false, hp: 100, alive: true, gun, inventory,
     ...inventory[gun], cooldown: 0, reload: 0, interact: 0, action: '',
-    lastShot: -100, lastHurt: -100, bloom: 0, trigger: false, attackers: {},
+    lastShot: -100, lastHurt: -100, bloom: 0, burst: 0, trigger: false, attackers: {},
     roundStats: emptyRound(),
     eliminatedAt: -100, killBy: '', lastSeq: 0
   })
 }
 
+// Every change of arena goes through here, so the city never forgets by accident.
+export function activate(g) {
+  activateMap(g.map, g.tram?.shift, g.city.mask)
+}
+
 function beginRound(g, fresh = false) {
-  activateMap(g.map)
   if (fresh && g.phase === 'finished') g.rematch++
   g.calls = {}
-  g.tram = g.map === 'storm' ? tramState() : null
+  if (fresh) {
+    g.city = { mask: g.startMask, hp: [] }
+    g.ledger = []
+    g.streak = { a: 0, b: 0 }
+    g.tram = g.map === 'storm' ? tramState() : null
+    if (g.tram && g.startTram) g.tram.activatedBy = -1
+  }
+  // A tram that was sent east stays east.
+  if (g.tram?.activatedBy != null) {
+    Object.assign(g.tram, { shift: TRAM_DISTANCE, transition: 1, moving: false })
+  }
+  activate(g)
   g.phase = 'buy'
   g.remaining = RULES.buy
   g.device = null
@@ -84,13 +101,15 @@ function beginRound(g, fresh = false) {
   g.winner = null
   g.reason = ''
   g.feed.length = 0
-  for (const p of g.players) resetPlayer(p, fresh)
+  for (const p of g.players) resetPlayer(g, p, fresh)
   event(g, { type: 'round', round: g.round })
 }
 
-export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape' } = {}) {
+export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', mask = 0,
+  tram = false, botWait = 0, wins = RULES.wins, money = RULES.startMoney, gear = Object.keys(GEAR), live = RULES.live } = {}) {
   activateMap(map)
   const game = {
+    startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))),
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -132,15 +151,15 @@ export function joinGame(g, { team = 'auto', name = '' } = {}, reserved = []) {
   // finishes its round, while its incoming owner has a separate spectator view.
   if (g.mode === 'lan' && g.phase !== 'buy') {
     return { ...p, name: unique, id, bot: false, alive: false, waiting: true, hp: 0,
-      kills: 0, deaths: 0, assists: 0, money: RULES.startMoney, action: '', interact: 0 }
+      kills: 0, deaths: 0, assists: 0, money: g.money, action: '', interact: 0 }
   }
   if (g.mode === 'lan') {
-    activateMap(g.map)
-    resetPlayer(p, true)
+    activate(g)
+    resetPlayer(g, p, true)
   } else {
     // A direct solo substitution keeps the physical state. The new player
     // starts with an independent score and contribution record.
-    resetProfile(p)
+    resetProfile(p, g.money)
     p.roundStats = emptyRound()
   }
   return takeSlot(g, p, id, unique)
@@ -152,8 +171,8 @@ export function resumeGame(g, owner) {
   if (!p?.bot) return null
   if (owner.waiting) {
     // This is the player's first round. Never grant a bot's previous earnings.
-    activateMap(g.map)
-    resetPlayer(p, true)
+    activate(g)
+    resetPlayer(g, p, true)
   }
   // A disconnected player takes back the exact slot the substitute played,
   // including any damage, elimination, spending or progress since the drop.
@@ -182,7 +201,7 @@ export function callSite(g, p, site) {
 export function buy(g, p, id) {
   if (!p?.alive || g.phase !== 'buy' || !g.players.includes(p)) return false
   if (id === 'kit') {
-    const kit = recommendedKit(p)
+    const kit = recommendedKit(p, g.gear)
     if (!kit) return false
     if (kit.primary && !buy(g, p, kit.primary)) return false
     return !kit.armor || buy(g, p, 'armor')
@@ -194,7 +213,7 @@ export function buy(g, p, id) {
     p.money -= cost
     return true
   }
-  if (!Object.hasOwn(GEAR, id) || id === 'pulse' || id === p.primary) return false
+  if (!Object.hasOwn(GEAR, id) || !g.gear.includes(id) || id === 'pulse' || id === p.primary) return false
   const gear = GEAR[id]
   if (p.money < gear.price) return false
   p.money -= gear.price
@@ -208,12 +227,14 @@ export function buy(g, p, id) {
 function buyForBots(g) {
   for (const p of g.players) {
     if (!p.bot) continue
-    if (!p.primary) {
+    // Short of an SMG, save: armour only.
+    if (!p.primary && p.money >= GEAR.gust.price) {
       const roll = random(g)
       const budget = p.money - armorCost(p.armor)
       if (roll < 0.14 && budget >= GEAR.prism.price) buy(g, p, 'prism')
       else if (roll < 0.68 && budget >= GEAR.vector.price) buy(g, p, 'vector')
-      else buy(g, p, 'gust')
+      // buy() refuses whatever this match doesn't issue.
+      if (!p.primary && !buy(g, p, 'gust') && budget >= GEAR.prism.price) buy(g, p, 'prism')
     }
     buy(g, p, 'armor')
   }
@@ -224,10 +245,13 @@ function finish(g, winner, reason) {
   ++g.score[winner]
   g.winner = winner
   g.reason = reason
-  g.phase = g.score[winner] >= RULES.wins ? 'finished' : 'end'
+  g.phase = g.score[winner] >= g.wins ? 'finished' : 'end'
   g.remaining = RULES[g.phase]
+  const loser = winner === 'a' ? 'b' : 'a'
+  g.streak[winner] = 0
+  const lossPay = Math.min(RULES.lossCap, RULES.lossPay + RULES.lossStep * g.streak[loser]++)
   for (const p of g.players) {
-    award(p, p.team === winner ? 2800 : 1950)
+    award(p, p.team === winner ? RULES.winPay : lossPay)
     p.interact = 0
     p.action = ''
     p.vx = p.vz = 0
@@ -236,9 +260,15 @@ function finish(g, winner, reason) {
   event(g, { type: 'result', winner, reason })
 }
 
+// Who did what to the city, and when. The match report reads this back.
+function remember(g, p, change) {
+  g.ledger.push({ round: g.round, name: p.name, team: p.team, change })
+}
+
 function tag(g, p, target, head) {
-  const damage = Math.round(GEAR[p.gun].damage * (head ? 2.1 : 1))
-  const shield = Math.min(target.armor, Math.ceil(damage * 0.28))
+  const damage = Math.round(GEAR[p.gun].damage * (head ? GEAR[p.gun].head : 1))
+  // A waistcoat does nothing for a head.
+  const shield = head ? 0 : Math.min(target.armor, Math.ceil(damage * 0.28))
   target.armor -= shield
   const removed = Math.min(target.hp, damage - shield)
   p.roundStats.damage += removed
@@ -257,7 +287,7 @@ function tag(g, p, target, head) {
   target.vx = target.vz = 0
   p.kills++
   p.roundStats.tags++
-  award(p, 300)
+  award(p, RULES.killPay)
   for (const ally of g.players) {
     if (ally !== p && ally.team === p.team && g.time - target.attackers[ally.creditId] < 8) {
       ally.assists++
@@ -277,8 +307,10 @@ function shoot(g, p) {
   p.lastShot = g.time
   const offset = Math.sqrt(random(g)) * shotSpread(p)
   const theta = random(g) * 2 * Math.PI
-  const result = traceShot(p, g.players, p.yaw + Math.sin(theta) * offset,
-    p.pitch + Math.cos(theta) * offset + shotRise(p.bloom))
+  const kick = recoil(p)
+  ++p.burst
+  const result = traceShot(p, g.players, p.yaw + kick.yaw + Math.sin(theta) * offset,
+    p.pitch + kick.pitch + Math.cos(theta) * offset)
   p.bloom = Math.min(0.036, p.bloom + gear.kick * 0.56)
   const kill = result.hit ? tag(g, p, result.hit, result.head) : false
   event(g, {
@@ -292,11 +324,13 @@ function load(g, p) {
   const gear = GEAR[p.gun]
   if (p.reload > 0 || p.ammo >= gear.mag || p.reserve <= 0) return
   p.reload = gear.reload
+  p.burst = 0
   event(g, { type: 'reload', id: p.id, gun: p.gun })
 }
 
 function equipment(g, p, input, dt) {
   p.cooldown = Math.max(0, p.cooldown - dt)
+  if (g.time - p.lastShot > 0.35) p.burst = 0
   // Each tagger settles on its own clock, including while holstered.
   const recovery = dt * 0.046
   p.bloom = Math.max(0, p.bloom - recovery)
@@ -327,7 +361,7 @@ function objective(g, p, input, dt) {
   const s = p.team === 'a' && p.y <= 0.02 && !g.device && sites.find(site => distance(p, site) <= site.r)
   const canUnlink = p.team === 'b' && g.device && distance(p, g.device) <= 2.5 &&
     visible(p.x, p.z, g.device.x, g.device.z, p.y + eyeHeight(p), 0.44)
-  const panel = g.tram && !g.tram.activatedBy && tramControl(p)
+  const panel = g.tram && g.tram.activatedBy == null && tramControl(p)
   p.action = s ? 'Link ' + s.id : canUnlink ? 'Unlink ' + g.device.site : panel ? 'Move tram east' : ''
   if (!p.action || !p.grounded || !input.interact || Math.hypot(p.vx, p.vz) > 1.15) {
     p.interact = 0
@@ -341,10 +375,11 @@ function objective(g, p, input, dt) {
   if (panel) {
     g.tram.activatedBy = p.id
     g.tram.moving = true
+    remember(g, p, 'tram')
     event(g, { type: 'tram', id: p.id })
     return
   }
-  award(p, 400)
+  award(p, RULES.linkPay)
   if (s) {
     g.calls = {}
     g.device = { x: p.x, z: p.z, site: s.id, remaining: RULES.signal }
@@ -379,7 +414,7 @@ function moveTram(g, dt) {
   // Smooth acceleration, then a short, controlled stop at the east platform.
   const u = tram.transition
   tram.shift = TRAM_DISTANCE * u * u * (3 - 2 * u)
-  activateMap(g.map, tram.shift)
+  activate(g)
   for (const p of g.players) if (p.alive) displaceTram(p, previous, tram.shift)
   if (u === 1) {
     tram.moving = false
@@ -389,7 +424,7 @@ function moveTram(g, dt) {
 
 export function step(g, inputs = new Map(), dt = 1 / 60) {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new RangeError('Expected a 0–100 ms step')
-  activateMap(g.map, g.tram?.shift)
+  activate(g)
   g.time += dt
   g.ticks++
   g.remaining -= dt
@@ -400,7 +435,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
   if (g.phase === 'buy' && g.remaining <= 1e-8) {
     buyForBots(g)
     g.phase = 'live'
-    g.remaining = RULES.live
+    g.remaining = g.live
     event(g, { type: 'start' })
   }
   if (g.phase === 'live') moveTram(g, dt)
@@ -409,7 +444,9 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
   for (let i = 0; i < g.players.length; ++i) {
     const p = g.players[(i + g.ticks) % g.players.length]
     if (!p.alive) continue
-    let input = p.bot && g.phase === 'live' ? botInput(g, p, dt) : inputs.get(p.id)
+    // A first lesson: round one's bots can be told to hold their breath.
+    const waiting = g.round === 1 && g.live - g.remaining < g.botWait
+    let input = p.bot && g.phase === 'live' ? (waiting ? null : botInput(g, p, dt)) : inputs.get(p.id)
     if (!input) input = { ...zero, yaw: p.yaw, pitch: p.pitch }
     tickPlayer(g, p, input, dt)
     if (g.phase === 'end' || g.phase === 'finished') return

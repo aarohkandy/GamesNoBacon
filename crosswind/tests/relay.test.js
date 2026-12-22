@@ -43,7 +43,8 @@ test('the deployed instrument keeps its footprint, geometry budget and local wea
     const housing = sensor.getObjectByName('Uplink chassis')
     assert.ok(housing, 'missing instrument chassis')
     const material = housing.getObjectByName('Uplink chassis/alloy').material
-    assert.equal(!!material.normalMap, arena === 'storm')
+    // Dry finishes carry their own normal maps; only the storm swaps the set.
+    assert.equal(material !== finishes.alloy, arena === 'storm')
     const size = new THREE.Box3().setFromObject(housing).getSize(new THREE.Vector3())
     assert.ok(size.x <= .99 && size.z <= .99 && size.y <= 1.16 && size.y >= 1.10)
     let draws = 0, triangles = 0

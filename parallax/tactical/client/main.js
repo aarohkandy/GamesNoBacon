@@ -13,6 +13,17 @@ import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { setReducedFlashes } from './flash.js'
+import { createCampaign, loadSave } from './campaign.js'
+import { createMouseSource } from './mouse-light.js'
+import { createSound } from './sound.js'
+import { PLACES } from './places.js'
+
+// Built by other hands; the glob keeps the build whole until a file lands.
+const optional = /** @type {Record<string, () => Promise<any>>} */ (import.meta.glob(['./crew.js']))
+const noCrew = { spawn() {}, update: () => [], burst() {}, alive: () => 0, reset() {} }
+/** @type {any} */
+let story = null
+let crew = null, sound = null
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const audio = createAudio()
@@ -33,6 +44,7 @@ const ui = createUI({
   onPlay: play, onBuy: id => connection.send({ type: 'buy', id }),
   onLeave: () => { connection.leave(); end() },
   onResume: resume, onSettings: settings, onSwapControls: swapControls,
+  onStory: startStory, onStoryResume: () => pauseStory(false), onStoryLeave: endStory,
   onMapChange: id => {
     const url = new URL(location.href)
     url.searchParams.set('arena', id)
@@ -76,7 +88,89 @@ function settings(s) {
   input.sensitivity(s.sensitivity)
   setReducedFlashes(s.reduceFlashes)
   renderer?.settings(s.quality)
+  sound?.setVolume(s.volume)
+  if (story) audio.setVolume(0)
 }
+
+async function startStory(opts) {
+  if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
+  if (story || connecting) return
+  connecting = true
+  try {
+    settings(opts)
+    sound ??= createSound()
+    sound.setVolume(opts.volume)
+    sound.unlock()
+    const { scene, flash } = renderer.world
+    crew ??= (await optional['./crew.js']?.())?.createCrew(scene, flash) ?? noCrew
+    await crew.ready
+    const source = opts.camera ? await cameraSource() : createMouseSource()
+    audio.setVolume(0)
+    ui.storyStart()
+    story = { source, paused: false }
+    story.run = createCampaign({
+      places: PLACES, storage: localStorage, source, crew, flash, sound,
+      camera: opts.camera, say: ui.say,
+      onReload(place) {
+        const url = new URL(location.href)
+        url.searchParams.set('arena', place.map)
+        url.searchParams.set('carry', opts.camera ? 'camera' : 'mouse')
+        location.assign(url)
+      },
+      onDone: () => endStory()
+    })
+    sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
+  } finally {
+    connecting = false
+  }
+}
+
+async function cameraSource() {
+  const fist = /** @type {any} */ (await import('./fist.ts'))
+  if (!fist.createCameraSource) throw new Error('Camera play is not ready yet. Choose Play with mouse.')
+  const { F, O } = loadSave(localStorage)
+  return fist.createCameraSource({
+    profile: F === null ? null : { F, O },
+    receiver: aim => !!story?.run.receiver(aim),
+    targets: () => story?.run.targets() ?? []
+  })
+}
+
+function pauseStory(paused) {
+  if (!story || story.paused === paused) return
+  story.paused = paused
+  if (!paused) story.source.reset?.()
+  sound.setVolume(paused ? 0 : ui.settings.volume)
+  ui.storyPause(paused)
+}
+
+function endStory() {
+  if (!story) return
+  story.source.dispose()
+  story = null
+  crew.reset()
+  renderer.world.flash.reset()
+  sound.scene('off')
+  audio.setVolume(ui.settings.volume)
+  ui.showMenu()
+}
+
+function storyFrame(dt, now) {
+  if (story.paused) return
+  const view = story.run.update(dt, now)
+  // The run may have finished and put the title back up.
+  if (!story) return
+  renderer.walk(view.pose, dt, view.light)
+  sound.listen(view.pose, view.pose.yaw)
+  sound.frame(view.light, dt)
+  const line = ui.paintStory(dt, view)
+  if (line) sound.radio(line.text, line.who)
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && story && !e.repeat) pauseStory(!story.paused)
+})
+window.addEventListener('blur', () => pauseStory(true))
 
 async function serverInfo() {
   if (game || connecting) return
@@ -298,13 +392,18 @@ function footsteps(state, view, dt) {
 function frame(now) {
   requestAnimationFrame(frame)
   if (document.hidden) return
-  const cap = motion.limitRendering ? (game || practice.active ? 30 : 15) : game ? (motion.enabled ? 60 : 120) : practice.active ? 60 : 30
+  const cap = story ? 60 : motion.limitRendering ? (game || practice.active ? 30 : 15) : game ? (motion.enabled ? 60 : 120) : practice.active ? 60 : 30
   if(now-lastRender < 1000/cap-1)return
   const slowView = motionBudget(now-lastFrame,motion.enabled && (!!game || practice.active))
   renderer.conserve(motion.underLoad || slowView)
   const elapsed = (now - lastFrame) / 1000
   const dt = Math.max(.0001, Math.min(.067, elapsed))
   lastFrame = lastRender = now
+  if (story) {
+    frames++
+    storyFrame(dt, now)
+    return
+  }
   const controlling = !!game && !connection.reconnecting && !ui.blocked && !!player?.alive
   const steering = motion.step(dt, controlling || practice.active)
   const look = input.step(dt,steering)
@@ -369,8 +468,17 @@ async function boot() {
     await new Promise(resolve=>setTimeout(resolve,20))
     renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
     document.getElementById('match-form').inert = false
+    for (const id of ['carry', 'carry-mouse']) document.getElementById(id).removeAttribute('disabled')
     publishDiagnostics()
     requestAnimationFrame(frame)
+    // A place on the other map reloads the page and carries straight on.
+    const url = new URL(location.href)
+    const carry = url.searchParams.get('carry')
+    if (carry) {
+      url.searchParams.delete('carry')
+      history.replaceState(null, '', url)
+      startStory({ ...ui.settings, camera: carry === 'camera' }).catch(err => ui.showMenu(err.message))
+    }
   } catch (err) {
     console.error(err)
     ui.showMenu('Could not load the arena. ' + err.message)

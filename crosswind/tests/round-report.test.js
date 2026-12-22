@@ -23,7 +23,7 @@ function place(player, x, z) {
 }
 
 test('round report is private, award-accurate, reconnect-safe and reset for the rematch', () => {
-  const game = createGame({ mode: 'lan', map: 'cape', seed: 31 })
+  const game = createGame({ mode: 'lan', map: 'cape', seed: 31, money: 3200 })
   let owner = joinGame(game, { name: 'Robin', team: 'a' })
   const assistant = joinGame(game, { name: 'Pax', team: 'a' })
   const capped = joinGame(game, { name: 'Vale', team: 'a' })
@@ -74,15 +74,15 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   assert.equal(game.phase, 'finished')
 
   assert.deepEqual(snapshot(game, 0, owner).summary, {
-    tags: 1, assists: 0, damage: 17, earned: 3500
+    tags: 1, assists: 0, damage: 17, earned: 3700
   })
   assert.deepEqual(snapshot(game, 0, assistant).summary, {
-    tags: 0, assists: 1, damage: 18, earned: 2900
+    tags: 0, assists: 1, damage: 18, earned: 3100
   })
   assert.deepEqual(snapshot(game, 0, capped).summary, {
     tags: 0, assists: 0, damage: 0, earned: 50
   })
-  assert.equal(assistant.money, spentBalance + 2900, 'spending is excluded from earned credits')
+  assert.equal(assistant.money, spentBalance + 3100, 'spending is excluded from earned credits')
   assert.equal(snapshot(game, 0, waiting).summary, undefined)
 
   game.remaining = 0
@@ -98,6 +98,6 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   step(game, new Map(), FRAME)
   assert.equal(game.phase, 'end')
   assert.deepEqual(snapshot(game, 0, owner).summary, {
-    tags: 0, assists: 0, damage: 0, earned: 2800
+    tags: 0, assists: 0, damage: 0, earned: 3000
   })
 })

@@ -35,7 +35,7 @@ test('either rail panel can open the avenue exactly once, interrupting a hold ca
       run(g, TRAM_HOLD + .1, [p])
       assert.equal(g.tram.activatedBy, p.id)
       assert.equal(g.tram.moving, true)
-      assert.equal(p.money, 3200)
+      assert.equal(p.money, 800)
       run(g, TRAM_SECONDS * .5)
       assert.ok(tramShift > 5 && tramShift < 8)
       assert.equal(snapshot(g, 0, p).tram.shift, tramShift)
@@ -50,8 +50,16 @@ test('either rail panel can open the avenue exactly once, interrupting a hold ca
       g.remaining = .015
       run(g, 5.1)
       assert.equal(g.phase, 'buy')
-      assert.equal(g.tram.activatedBy, null)
-      assert.equal(g.tram.shift, 0)
+      assert.equal(g.tram.activatedBy, p.id)
+      assert.equal(g.tram.shift, TRAM_DISTANCE)
+      assert.equal(g.tram.moving, false)
+      assert.equal(clearPath(0, 4, 0, -3), true)
+      assert.deepEqual(g.ledger.map(e => [e.round, e.name, e.change]), [[1, p.name, 'tram']])
+      g.phase = 'finished'
+      g.remaining = .01
+      step(g)
+      assert.equal(g.tram.shift, 0, 'a rematch puts the tram back')
+      assert.equal(g.ledger.length, 0)
       assert.equal(clearPath(0, 4, 0, -3), false)
     }
   } finally {

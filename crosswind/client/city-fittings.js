@@ -13,6 +13,17 @@ export function turned(f,u,y,v,rings,tint,mat,sides=10) {
   }
 }
 
+// A swan-necked enamel lamp reaching out over a sign board. A dead one keeps
+// its shade and a dull bulb.
+export function gooseneck(f,u,y,v,reach,on) {
+  const neck=[[0,.02],[.07,reach*.45],[.085,reach*.75],[.03,reach]]
+  for (let i=1;i<neck.length;i++) {
+    f.beam([u,y+neck[i-1][0],v+neck[i-1][1]],[u,y+neck[i][0],v+neck[i][1]],.017,black,'iron',5)
+  }
+  turned(f,u,y-.1,v+reach,[[0,.135],[.02,.14],[.078,.078],[.12,.036],[.132,.001]],0x2e4a40,'iron',12)
+  turned(f,u,y-.1,v+reach,[[-.04,.001],[-.022,.042],[.012,.05]],on?0xffc477:0x4a4a46,on?'fixture':'glass',8)
+}
+
 export function clockFace(f,art,height,radius,metal) {
   const uv=art.signs.tiles[32]
   const pt=(a,r,z)=>f.pt(Math.cos(a)*r,height+Math.sin(a)*r,z)

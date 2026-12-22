@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { sites } from '../shared/arena.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
 import { createGame, joinGame, leaveGame, buy, step } from '../shared/game.js'
+import { matchOptions } from '../server/host.js'
 
 const FRAME = 1 / 60
 
@@ -71,7 +72,7 @@ test('createGame starts a deterministic five-a-side buy phase', () => {
   assert.equal(first.players.filter(({ team }) => team === 'a').length, 5)
   assert.equal(first.players.filter(({ team }) => team === 'b').length, 5)
   assert.equal(new Set(first.players.map(({ id }) => id)).size, 10)
-  assert.ok(first.players.every(({ bot, alive, hp, money }) => bot && alive && hp === 100 && money === 3200))
+  assert.ok(first.players.every(({ bot, alive, hp, money }) => bot && alive && hp === 100 && money === 800))
   assert.equal(first.phase, 'buy')
   assert.equal(first.remaining, 15)
   assert.equal(first.round, 1)
@@ -105,6 +106,8 @@ test('joining replaces a bot and leaving restores the five-a-side roster', () =>
 test('purchases debit money, equip gear, and are restricted to the buy phase', () => {
   const game = quiet(createGame({ seed: 3 }))
   const player = game.players[0]
+  assert.equal(buy(game, player, 'vector'), false, 'round one cannot buy a carbine')
+  player.money = 3200
   const startingMoney = player.money
 
   assert.equal(buy(game, player, 'vector'), true)
@@ -163,7 +166,7 @@ test('tags apply damage to opponents without friendly fire', () => {
 })
 
 test('reload transfers reserve tags and slot switching preserves both magazines', () => {
-  const game = quiet(createGame({ seed: 32 }))
+  const game = quiet(createGame({ seed: 32, money: 3200 }))
   const player = game.players[0]
   assert.equal(buy(game, player, 'vector'), true)
   enterLive(game)
@@ -307,4 +310,33 @@ test('armor refills cost only the missing protection, rounded up', () => {
   assert.equal(p.money, 0)
   assert.equal(p.armor, 100)
   assert.equal(buy(g, p, 'armor'), false)
+})
+
+test('the economy: a third straight loss pays 2900, and match options hold', () => {
+  const g = quiet(createGame({ seed: 8, wins: 4, money: 2400, gear: ['gust'], live: 75 }))
+  assert.equal(g.players[0].money, 2400)
+  assert.equal(buy(g, g.players[0], 'vector'), false)
+  assert.equal(buy(g, g.players[0], 'gust'), true)
+  const paid = []
+  for (let round = 0; round < 4; round++) {
+    g.remaining = .01
+    step(g)
+    assert.equal(g.remaining, 75)
+    const loser = g.players[5]
+    loser.money = 0
+    g.remaining = .01
+    step(g)
+    assert.equal(g.winner, 'b', 'time expired')
+    const beaten = g.players[0]
+    paid.push(beaten.roundStats.earned)
+    assert.equal(loser.money, 3000)
+    if (g.phase === 'finished') break
+    g.remaining = .01
+    step(g)
+  }
+  assert.deepEqual(paid, [1900, 2400, 2900, 2900])
+  assert.equal(g.phase, 'finished', 'first to four')
+  assert.equal(matchOptions({ money: 1e9 }), null)
+  assert.equal(matchOptions({ gear: ['toString'] }), null)
+  assert.deepEqual(matchOptions({ mask: 3, name: 'x' }), { mask: 3 })
 })

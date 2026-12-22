@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame, joinGame, step } from '../shared/game.js'
+import {
+  MATCHES, SAVE_KEY, newSave, loadSave, storeSave, matchOptions, finishMatch
+} from '../shared/campaign.js'
+
+const storage = () => {
+  const data = new Map()
+  return { getItem: k => data.get(k) ?? null, setItem: (k, v) => { data.set(k, String(v)) } }
+}
+// Bits follow CHANGES.storm: hydrant 1, chandlery 2, crane 4, fusebox 8, and the tram 16.
+const report = (winner, mask, ledger = []) => ({ winner, city: { mask }, ledger })
+
+test('match 1 damage carries into match 2, and a loss replays the same city', () => {
+  const start = newSave()
+  const first = matchOptions(start)
+  assert.equal(first.mask, 0)
+  assert.equal(first.team, 'a')
+
+  const lost = finishMatch(start, report('b', 18))
+  assert.equal(lost.match, 0)
+  assert.deepEqual(matchOptions(lost), first)
+
+  const ledger = [{ round: 2, name: 'Osei', team: 'a', change: 'tram' }, { round: 3, name: 'Kite', team: 'a', change: 'chandlery' }]
+  const won = finishMatch(lost, report('a', 18, ledger))
+  assert.equal(won.match, 1)
+  assert.deepEqual(won.changes.map(c => [c.id, c.name, c.round]), [['tram', 'Osei', 2], ['chandlery', 'Kite', 3]])
+
+  const second = matchOptions(won)
+  assert.equal(second.team, 'b')
+  assert.equal(second.mask, 16 | 2 | 1, 'tram east, chandlery open, standpipe starts broken')
+  const game = createGame(second)
+  assert.equal(game.city.mask, 19)
+  assert.equal(game.tram.shift, 12)
+})
+
+test('the last night keeps only the three newest marks', () => {
+  const save = {
+    ...newSave(), match: 6, maskByMap: { storm: 31 },
+    changes: ['hydrant', 'chandlery', 'tram', 'fusebox', 'crane'].map((id, i) => ({ match: i % 3, map: 'storm', id, name: '', round: 1 }))
+  }
+  const last = matchOptions(save)
+  assert.equal(last.mask, 4 | 8 | 16)
+})
+
+test('all seven matches run a round', () => {
+  for (const [match, config] of MATCHES.entries()) {
+    const options = matchOptions({ ...newSave(), match })
+    const g = createGame({ ...options, seed: 7 + match })
+    assert.ok(joinGame(g, { team: options.team, name: 'Striker' }), config.title)
+    assert.equal(g.map, config.map)
+    assert.equal(g.level, config.level)
+    assert.equal(g.wins, config.wins)
+    for (let i = 0; i < 4000 && g.phase !== 'end'; ++i) step(g, new Map(), 1 / 30)
+    assert.equal(g.phase, 'end', config.title)
+  }
+})
+
+test('a reload resumes the same night', () => {
+  const store = storage()
+  assert.deepEqual(loadSave(store), newSave())
+  const save = finishMatch(newSave(), report('a', 8))
+  storeSave(store, save)
+  assert.deepEqual(loadSave(store), save)
+  assert.equal(matchOptions(loadSave(store)).mask, 8 | 1)
+  store.setItem(SAVE_KEY, '{broken')
+  assert.deepEqual(loadSave(store), newSave())
+})

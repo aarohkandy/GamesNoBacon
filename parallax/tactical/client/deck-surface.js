@@ -134,9 +134,10 @@ const setts = /* glsl */`
   vec3 sett = texture2D(settColor,settUV).rgb;
   float paintMask = smoothstep(.16,.36,max(diffuseColor.r,diffuseColor.g)) * smoothstep(.2,.75,worn.a+.3*fine.a);
   float wide = texture2D(deckMicro,deckUV*3.1+.4).a;
-  diffuseColor.rgb = sett*mix(.34,.74,wide)*mix(1.,.45,soaked)*patina.r;
-  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.30,.27,.18)*(.4+2.2*sett.g),paintMask*.72);
-  roughnessFactor = mix(texture2D(settRough,settUV).g*.8,.09,clamp(soaked*.55+puddle,0.,1.));
+  puddle = smoothstep(.585,.71,rainfall);
+  diffuseColor.rgb = sett*mix(.13,.34,wide)*mix(1.,.5,soaked)*(1.-.7*puddle)*patina.r;
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.17,.15,.10)*(.4+2.2*sett.g),paintMask*.45*(1.-puddle));
+  roughnessFactor = mix(texture2D(settRough,settUV).g*.72,.06,clamp(soaked*.45+puddle,0.,1.));
   vec2 settBump = texture2D(settNormal,settUV).rg*2.-1.;
   bumps = vec2(settBump.x,-settBump.y)*mix(.75,.04,puddle) + wave + (aggregate.rg-.5)*.05*(1.-puddle);
 `
@@ -152,6 +153,7 @@ const wetLight = /* glsl */`
     vec3 reflection=textureLod(deckMirror,clamp(st+smear,vec2(.002),vec2(.998)),spread).rgb;
     float wet=(.06+soaked*.49+puddle*.43)*(1.-paint*.42);
     float factor=wet*border*fresnel*patina.r;
+    factor=max(factor,puddle*(1.-deckCarrier)*border*(.14+.62*grazing*grazing)*patina.r); // standing water mirrors
     outgoingLight=mix(outgoingLight,reflection,factor);
   }
 `

@@ -47,19 +47,22 @@ async function initialize() {
   })
 
   const cadence = new HandCadence()
+  let count = 0
   self.onmessage = ({ data }: MessageEvent<Capture>) => {
-    const { image, time } = data
+    const { image, time, campaign } = data
     try {
       // Browser negotiation and adaptive resizing can change the input size.
       // Read the actual bitmap before either model consumes it.
       const { width: sourceWidth, height: sourceHeight } = image
-      const body = pose.detectForVideo(image, time)
+      // Campaign: hands never wait on a pose, and pose (for lean) only runs every 4th frame.
+      const body = !campaign || count++ % 4 === 0 ? pose.detectForVideo(image, time) : undefined
       try {
-        const fingers = cadence.shouldRun(body.landmarks, time)
+        const poses = body?.landmarks ?? []
+        const fingers = campaign || cadence.shouldRun(poses, time)
           ? hands.detectForVideo(image, time).landmarks : []
-        send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses: body.landmarks, hands: fingers } })
+        send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: fingers } })
       } finally {
-        body.close()
+        body?.close()
       }
     } catch (error) {
       report(error)

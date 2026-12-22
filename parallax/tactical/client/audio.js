@@ -2,7 +2,7 @@ import { GEAR } from '../shared/gear.js'
 import { mapId } from '../shared/arena.js'
 import { createAmbience } from './ambience.js'
 
-// Original synthesized flashguns, arena cues and local ambience.
+// Original synthesized light bursts, arena cues and local ambience.
 // The short mono sounds are rendered once, then shared by every player.
 const TAU = Math.PI * 2
 const RATE = 32000
@@ -57,33 +57,27 @@ function soundBuffer(ctx, seconds, draw) {
 }
 
 const gear = {
-  // body thump, crack brightness, recharge time, strength
-  pulse: [150, 9800, 0.19, 0.82],
-  gust: [190, 11500, 0.07, 0.62],
-  vector: [120, 9000, 0.11, 0.9],
-  prism: [72, 7600, 0.62, 1.15],
+  // body thump, crack brightness, thump length, strength
+  pulse: [95, 9800, 0.05, 0.82],
+  gust: [120, 11500, 0.035, 0.62],
+  vector: [85, 9000, 0.06, 0.9],
+  prism: [62, 7600, 0.11, 1.15],
 }
 
-// A flashbulb crack, the glass ring after it, then the capacitor whining back up.
+// A dry crack and a sub thump: no ring and no rising tone.
 function tag(ctx, gun) {
-  const [thump, bright, charge, force] = gear[gun]
-  return soundBuffer(ctx, 0.1 + charge * 1.3, (note, brush) => {
+  const [thump, bright, body, force] = gear[gun]
+  return soundBuffer(ctx, 0.04 + body * 5, (note, brush) => {
     brush(0, 3.2 * force, 1800, bright, 0.0035, 0.0001)
     brush(0.001, 1.7 * force, 500, bright * 0.7, 0.016)
-    note(0, 0.75 * force, thump, gun === 'prism' ? 0.085 : 0.032, thump * 2.2, 0.007)
-    brush(0.004, 0.75 * force, 90, 1100, gun === 'prism' ? 0.12 : 0.038)
-    note(0.003, 0.11 * force, 3650, 0.024)
-    note(0.003, 0.07 * force, 5870, 0.016)
-    // Rising tone: starts low and climbs toward 7 kHz as the charge fills.
-    note(0.02, 0.05, 7000, charge * 0.6, -5200, charge * 0.55, charge * 0.12)
-    brush(0.014, 0.18, 2600, 6200, charge * 0.3, charge * 0.2)
+    note(0, 0.95 * force, thump * 0.55, body, thump * 1.6, 0.012)
+    brush(0.004, 0.75 * force, 90, 1100, body)
   })
 }
 
 const samples = {
   pass: [0.26, (n, b) => {
     b(0, 0.9, 730, 8300, 0.041, 0.028)
-    n(0, 0.22, 463, 0.047, 1560, 0.032, 0.024)
     b(0.034, 0.77, 140, 2200, 0.049, 0.017)
   }],
   step: [0.23, (n, b) => {
@@ -112,10 +106,6 @@ const samples = {
     b(0, 1.12, 42, 820, 0.066)
     b(0.038, 0.81, 180, 3400, 0.072)
     b(0.11, 0.3, 1700, 4600, 0.052, 0.012)
-  }],
-  whine: [0.62, (n) => {
-    n(0, 0.2, 7200, 0.17, -5600, 0.2, 0.12)
-    n(0, 0.05, 3600, 0.17, -2800, 0.2, 0.12)
   }],
   latch: [0.17, (n, b) => {
     b(0, 0.76, 1500, 10100, 0.008)
@@ -327,7 +317,6 @@ export function createAudio(arena = mapId) {
         part('slide', 0.54, 1.1, 0.16)
         part('latch', 0.67, 0.72, 0.6)
         part('slide', 0.6, 1.34, 0.76)
-        part('whine', 0.5, 1, 0.8)
         break
       }
       case 'swap':

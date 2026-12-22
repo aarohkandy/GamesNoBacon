@@ -9,7 +9,8 @@ renderer.autoClear = false
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 document.body.append(renderer.domElement)
-const lens = createLens(renderer, { tonemap: 'aces', grade: { saturation: .95 }, ao: { intensity: .7, radius: .06 },
+const lens = createLens(renderer, { tonemap: 'aces', grade: { saturation: .95 }, ao: { intensity: 0, radius: .035 }, // the lens AO bands on a face this close; skin.js has its own cavity term
+ 
   bloom: { strength: .05, threshold: 1.2 }, grain: .022, vignette: .3 })
 lens.setQuality('high')
 const loader = new GLTFLoader()
@@ -22,7 +23,8 @@ const urls = {
 let stage
 
 async function build(spec) {
-  const key = spec.who + (spec.raw ? ':raw' : '') + (spec.hide ?? '')
+  const key = spec.who + (spec.raw ? ':raw' : '') + (spec.hide ?? '') + JSON.stringify(spec.face ?? '')
+  if (spec.ao !== undefined) lens.set({ ao: { intensity: spec.ao } })
   if (stage?.key === key) return stage
   const gltf = cache.get(spec.who) ?? await loader.loadAsync(spec.url ?? urls[spec.who])
   cache.set(spec.who, gltf)
@@ -39,7 +41,7 @@ async function build(spec) {
   scene.updateMatrixWorld(true)
   const eyes = ['eye_L', 'eye_R'].map(n => model.getObjectByName(n).getWorldPosition(new THREE.Vector3()))
   const mid = eyes[0].clone().add(eyes[1]).multiplyScalar(.5)
-  const face = spec.raw ? null : createFace(model, { renderer })
+  const face = spec.raw ? null : createFace(model, { ...spec.face, base: new URL(spec.url ?? urls[spec.who], location.href).href })
   const rig = createLanternRig(scene, { head: mid.clone().add(new THREE.Vector3(0, -.03, -.05)), renderer })
   face?.lamp(rig.lamp)
   return stage = { key, scene, model, face, rig, mid }

@@ -156,7 +156,7 @@ function cityMaterial(flash) {
       float heightBlur=smoothstep(32.,102.,vCityPosition.y);
       float mist=1.-exp(-.0052*max(cityDistance-34.,0.));
       mist=mix(mist,.91,heightBlur*.39);
-      vec3 vapor=mix(vec3(.022,.032,.052),vec3(.030,.044,.070),heightBlur);
+      vec3 vapor=mix(vec3(.022,.032,.052),vec3(.030,.044,.070),heightBlur)*.3;
       float bright=pow(max(dot(normalize(cityRay),normalize(vec3(-.35,.36,-.84))),0.),8.);
       vapor+=vec3(.016,.024,.038)*bright;
       outgoingLight+=vec3(.032,.061,.092)*cityFlash*(.25+.75*bright);

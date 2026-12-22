@@ -71,6 +71,8 @@ export function launchKestrel(scene){
     shuttle.position.set(pose.x,pose.y,pose.z)
     shuttle.rotation.set(.058,pose.yaw,pose.bank,'YXZ')
     for(const tail of plumes)tail.scale.x=19+Math.sin(time*35)*1.2+Math.cos(time*13)*.5
-    return inspect(time,game,camera)
+    const flight=inspect(time,game,camera)
+    // Blacked out: the relief flight is gone, and so is its roar.
+    return scene.userData.blackout ? undefined : flight
   }
 }

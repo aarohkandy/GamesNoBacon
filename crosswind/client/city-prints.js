@@ -88,12 +88,12 @@ export function drawPrint(c, index, w, h, random) {
     c.fillStyle=ink
     c.font='bold 25px Arial, sans-serif'
     c.textAlign='left'
-    c.fillText(invert?'DÉPARTS  /  TRAMWAY':'PLAN  DU  RÉSEAU',19,23,425)
+    c.fillText(invert?'DEPARTURES  /  TRAMS':'TRAMWAY  SYSTEM',19,23,425)
     c.fillRect(18,42,475,1.8)
     if (invert) {
       c.font='bold 16px monospace'
-      for (const [j,line] of ['08    QUAI DU NORD        20.15     3','03    GARE CENTRALE       20.19     1',
-        '12    RUE DU MUSÉE        20.22     2','05    PLACE DU MARCHÉ     20.27     4','02    PORT EST            20.34     1'].entries()) {
+      for (const [j,line] of ['08    NORTH QUAY          20.15     3','03    CENTRAL STATION     20.19     1',
+        '12    MUSEUM STREET       20.22     2','05    MARKET PLACE        20.27     4','02    EAST DOCK           20.34     1'].entries()) {
         c.fillText(line,23,62+25*j,450)
       }
     } else {
@@ -125,11 +125,11 @@ export function drawPrint(c, index, w, h, random) {
   c.strokeRect(10,10,w-20,h-20)
   c.fillStyle='#f8dcaa'
   c.font='italic bold 36px Georgia, serif'
-  c.fillText(index===30 ? 'Au comptoir' : 'Le salon',w/2,39,440)
+  c.fillText(index===30 ? 'At the Counter' : 'The Snug',w/2,39,440)
   c.font='bold 18px Georgia, serif'
   const specials=index===30
-    ? ['CHOCOLAT NOIR   ·   CAFÉ CRÈME','BRIOCHE   &   CONFITURE','THÉ À LA MENTHE']
-    : ['VENDREDI   •   21 H','PIANO ET CONTREBASSE','ENTRÉE LIBRE']
+    ? ['COCOA   ·   TEA   ·   COFFEE','TEACAKES   &   JAM','HOT PIES']
+    : ['FRIDAY   •   9 O’CLOCK','PIANO AND BASS','NO CHARGE']
   for (let i=0;i<3;i++) c.fillText(specials[i],w/2,84+i*33,443)
 }
 
@@ -221,14 +221,14 @@ function drawRoomDetail(c,index,w,h,random) {
       if (i%5===0) c.fillText(String(i?i/5:12),Math.sin(a)*65,-Math.cos(a)*65)
     }
     c.font='10px Georgia, serif'
-    c.fillText('ASTRÉE',0,-28)
+    c.fillText('ASTORIA',0,-28)
     c.restore()
   } else if (index===33) {
     c.fillStyle='#d3c6aa'
     c.fillRect(0,0,w,h)
     c.fillStyle='#25252b'
     c.font='bold 36px Georgia, serif'
-    c.fillText('La Gazette du Port',w/2,28)
+    c.fillText('The Harbour Gazette',w/2,28)
     c.fillRect(13,51,w-26,3)
     for (let j=0;j<5;j++) for (let i=0;i<17;i++) {
       c.fillRect(j*99+14,i*7+62,69+random()*23,2)
@@ -244,16 +244,16 @@ function drawRoomDetail(c,index,w,h,random) {
     c.strokeStyle=c.fillStyle='#d7cfac'
     c.strokeRect(13,13,w-26,h-26)
     c.font='bold 71px Arial, sans-serif'
-    c.fillText('SORTIE',w*.5,h*.53,430)
+    c.fillText('WAY  OUT',w*.5,h*.53,430)
   } else {
     c.fillStyle='#2c3735'
     c.fillRect(0,0,w,h)
     c.fillStyle='#d6c8a5'
     c.font='bold 36px Georgia, serif'
-    c.fillText('MUSÉE  DU  PORT',w*.5,47,458)
+    c.fillText('HARBOUR  MUSEUM',w*.5,47,458)
     c.fillRect(26,82,w-52,2)
     c.font='25px Georgia, serif'
-    c.fillText('Huile sur toile   •   Collection 1894',w*.5,127,455)
+    c.fillText('Oil on canvas   •   Collection 1894',w*.5,127,455)
   }
 }
 
@@ -281,8 +281,8 @@ export function drawPoster(c,i,w,h) {
   box(0,0,w,h,paper)
   box(12,11,w-24,h-22,ink)
   box(17,16,w-34,h-32,paper)
-  const a=['GARE','NOUVELLE','TRAMWAY','LE'][i], b=['CENTRALE','SAISON','DE  NUIT','THÉÂTRE'][i]
-  const annotation=['HORAIRES  D’HIVER','OPÉRA  DU  PORT','SERVICE  08','MINUIT  AU  PORT'][i]
+  const a=['CENTRAL','NEW','NIGHT','THE'][i], b=['STATION','SEASON','TRAMS','PALACE'][i]
+  const annotation=['WINTER  TIMETABLE','HARBOUR  OPERA','ROUTE  8','MIDNIGHT  ON  THE  QUAY'][i]
   c.fillStyle=ink
   c.font='bold 46px Georgia, serif'
   c.fillText(a,158,54,241)

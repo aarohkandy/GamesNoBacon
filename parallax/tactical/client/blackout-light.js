@@ -21,7 +21,7 @@ const placed = [
   // Candles behind glass: baked glow only, no fixture.
   [-20.4,4.5,32-.45,.16,4,0xffa850,false], [12.1,4.6,24.4,.14,4,0xffa850,false],
 ]
-export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true]) => ({ x, y, z, power, range, color: new T.Color(color), fixture }))
+export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, lit: !fixture || i%2 === 0 }))
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
@@ -62,50 +62,92 @@ export function bakedLight() {
   const solids = [...cut.filter(b => b.kind !== 'curb' && b.kind !== 'spruce'), ...extensions.ridge.filter(b => b.role === 'deck' || b.role === 'roof')]
     .map(b => [b.x-b.w/2, b.y||0, b.z-b.d/2, b.x+b.w/2, (b.y||0)+b.h, b.z+b.d/2])
   const near = (x, z, r) => solids.filter(s => s[0] < x+r && s[3] > x-r && s[2] < z+r && s[5] > z-r)
-  const active = lamps.map(l => ({ ...l, solids: near(l.x, l.z, l.range) }))
-  const color = new Uint8Array(NX*NY*NZ*4), dir = new Uint8Array(NX*NY*NZ*4)
+  const active = lamps.map(l => ({ ...l, solids: near(l.x, l.z, l.range), hits: [] }))
+  const sky = new Uint8Array(NX*NY*NZ)
   const skyRays = [[0,8,0], [3,4,0], [-3,4,0], [0,4,3], [0,4,-3]]
   for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
     const x = origin.x + (i+.5)*size.x/NX, z = origin.z + (k+.5)*size.z/NZ
     const around = near(x, z, 4)
     for (let j = 0; j < NY; j++) {
-      const y = (j+.5)*size.y/NY, n = (i + j*NX + k*NX*NY)*4
-      let r = 0, g = 0, b = 0, vx = 0, vy = 0, vz = 0, sum = 0, open = 0
+      const y = (j+.5)*size.y/NY, n = i + j*NX + k*NX*NY
+      let open = 0
       for (const l of active) {
         const dx = l.x-x, dy = l.y-y, dz = l.z-z, d2 = dx*dx+dy*dy+dz*dz
         if (d2 > l.range*l.range) continue
         if (blocked(l.solids, x, y, z, l.x, l.y, l.z)) continue
         const window = 1 - (d2/(l.range*l.range))**2
-        // Lamps are shaded from above: the pool falls downward.
+        // Lamps are shaded from above: the pool falls downward, then dies fast.
         const hood = dy > -.3 ? 1 : .3
-        const e = l.power * window*window * hood / (1 + d2*.1)
-        r += l.color.r*e; g += l.color.g*e; b += l.color.b*e
+        const e = l.power * window*window * hood / (1 + d2*.16)
         const inv = e/Math.sqrt(d2+.01)
-        vx += dx*inv; vy += dy*inv; vz += dz*inv; sum += e
+        l.hits.push(n, e, dx*inv, dy*inv, dz*inv)
       }
       for (const [ox,oy,oz] of skyRays) if (!blocked(around, x, y, z, x+ox, y+oy, z+oz)) open += .2
-      // Square-root encoding keeps the dim end smooth in eight bits.
-      color[n] = 255*Math.min(1, Math.sqrt(r)); color[n+1] = 255*Math.min(1, Math.sqrt(g))
-      color[n+2] = 255*Math.min(1, Math.sqrt(b)); color[n+3] = 255*open
-      const len = Math.hypot(vx, vy, vz) || 1
-      dir[n] = 127.5 + 127*vx/len; dir[n+1] = 127.5 + 127*vy/len; dir[n+2] = 127.5 + 127*vz/len
-      dir[n+3] = sum ? 255*Math.min(1, len/sum) : 0
+      sky[n] = 255*open
     }
   }
   const volume = data => {
     const map = new T.Data3DTexture(data, NX, NY, NZ)
     map.magFilter = map.minFilter = T.LinearFilter
     map.unpackAlignment = 1
-    map.needsUpdate = true
     return map
   }
-  bakeUniforms.bakeColor.value = volume(color)
-  bakeUniforms.bakeDir.value = volume(dir)
+  baked = { hits: active.map(l => Float32Array.from(l.hits)), sky }
+  bakeUniforms.bakeColor.value = volume(new Uint8Array(NX*NY*NZ*4))
+  bakeUniforms.bakeDir.value = volume(new Uint8Array(NX*NY*NZ*4))
+  compose()
 }
+
+// Sum the lit lamps into the grid. A few ms, so a place change never rebakes.
+let baked = null
+function compose() {
+  const { hits, sky } = baked
+  const acc = new Float32Array(sky.length*7)
+  lamps.forEach(({ lit, color: c }, lamp) => {
+    if (!lit) return
+    const h = hits[lamp]
+    for (let i = 0; i < h.length; i += 5) {
+      const v = h[i]*7, e = h[i+1]
+      acc[v] += c.r*e; acc[v+1] += c.g*e; acc[v+2] += c.b*e
+      acc[v+3] += h[i+2]; acc[v+4] += h[i+3]; acc[v+5] += h[i+4]; acc[v+6] += e
+    }
+  })
+  const color = bakeUniforms.bakeColor.value.image.data, dir = bakeUniforms.bakeDir.value.image.data
+  for (let m = 0; m < sky.length; m++) {
+    const v = m*7, n = m*4, sum = acc[v+6]
+    // Square-root encoding keeps the dim end smooth in eight bits.
+    for (let c = 0; c < 3; c++) color[n+c] = 255*Math.min(1, Math.sqrt(acc[v+c]))
+    color[n+3] = sky[m]
+    const len = Math.hypot(acc[v+3], acc[v+4], acc[v+5]) || 1
+    for (let c = 0; c < 3; c++) dir[n+c] = 127.5 + 127*acc[v+3+c]/len
+    dir[n+3] = sum ? 255*Math.min(1, len/sum) : 0
+  }
+  bakeUniforms.bakeColor.value.needsUpdate = bakeUniforms.bakeDir.value.needsUpdate = true
+}
+
+/** Which sodium lamps burn. Takes a PLACES entry (one lamp at the spawn and each
+ * stop, every other one far away), a Set/array of indices into `lamps` (saved
+ * lamps included), or nothing for the default half-dark town. Candle windows stay. */
+export function setLampMask(mask) {
+  let pick = i => i%2 === 0
+  if (mask?.stops) {
+    const points = [mask.spawn, ...mask.stops.map(s => s.look)].filter(Boolean)
+    const far = (l, p) => Math.hypot(l.x-p.x, l.z-p.z)
+    const chosen = new Set(points.map(p => lamps.reduce((best, l, i) => l.fixture && (best < 0 || far(l, p) < far(lamps[best], p)) ? i : best, -1)))
+    pick = i => chosen.has(i) || (i%2 === 0 && points.every(p => far(lamps[i], p) > 14))
+  } else if (mask) {
+    const set = new Set(mask)
+    pick = i => set.has(i)
+  }
+  lamps.forEach((l, i) => { l.lit = !l.fixture || pick(i) })
+  if (baked) compose()
+  lampState.version++
+}
+export const lampState = { version: 0 }
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */
-export function lampLit(material, { gain = 4.2, grime = true } = {}) {
+export function lampLit(material, { gain = 6.5, grime = true, glass = false } = {}) {
   bakedLight()
   const before = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
@@ -133,6 +175,12 @@ export function lampLit(material, { gain = 4.2, grime = true } = {}) {
         float splash = smoothstep(.02, .95, lampPos.y + (blotch-.5)*.8);
         diffuseColor.rgb *= mix(.55, 1.12, blotch) * mix(.72, 1.05, streak) * mix(.48, 1., splash);
         roughnessFactor = clamp(roughnessFactor * mix(.55, 1.05, smoothstep(.2, .8, streak*blotch*1.6)) * mix(.5, 1., splash), .16, 1.);
+        // Rain: tops and run-off streaks go dark and glossy.
+        vec3 faceN = normalize(cross(dFdx(lampPos), dFdy(lampPos)));
+        float run = grimeNoise(vec2((lampPos.x + lampPos.z)*7., lampPos.y*.6 + blotch*2.));
+        float wet = max(smoothstep(.7, .95, faceN.y), smoothstep(.56, .84, run) * (1.-abs(faceN.y)));
+        diffuseColor.rgb *= mix(1., .6, wet);
+        roughnessFactor = mix(roughnessFactor, .24, wet*.8);
       ` : '#include <roughnessmap_fragment>')
       .replace('#include <lights_fragment_end>', `
         #include <lights_fragment_end>
@@ -140,13 +188,34 @@ export function lampLit(material, { gain = 4.2, grime = true } = {}) {
         vec3 lampUv = (lampPos + lampN*.45 - bakeOrigin) / bakeSize;
         vec4 lampC = texture(bakeColor, lampUv), lampD = texture(bakeDir, lampUv);
         float facing = mix(.5, clamp(dot(lampN, normalize(lampD.xyz*2.-1.))*.8 + .25, 0., 1.), lampD.a);
-        reflectedLight.directDiffuse += lampC.rgb*lampC.rgb * ${gain.toFixed(2)} * facing * diffuseColor.rgb;
+        vec3 lampE = lampC.rgb*lampC.rgb * ${gain.toFixed(2)};
+        reflectedLight.directDiffuse += lampE * facing * diffuseColor.rgb;
+        // The dominant lamp again as a highlight, so wet things shine in the dark.
+        vec3 lampL = normalize(lampD.xyz*2.-1.), lampV = normalize(cameraPosition - lampPos);
+        vec3 lampH = normalize(lampL + lampV);
+        float a2 = pow(max(roughnessFactor, .2), 4.), nh = max(dot(lampN, lampH), 0.);
+        float q = nh*nh*(a2-1.) + 1.;
+        vec3 lampF = mix(vec3(mix(.04, 1., pow(1.-max(dot(lampV, lampH), 0.), 5.))), diffuseColor.rgb, metalnessFactor);
+        reflectedLight.directSpecular += lampE * lampF * (lampD.a * max(dot(lampN, lampL), 0.) * min(a2/(q*q+1e-6), 30.) * .25);
+        ${glass ? `
+        // Panes show the lit street: look up the lamp grid along the mirror ray.
+        vec3 ray = reflect(-lampV, lampN);
+        ray.y += (grimeNoise(vec2((lampPos.x+lampPos.z)*11., lampPos.y*1.3)) - .5)*.35;
+        vec3 seen = vec3(0.);
+        for (int i = 1; i <= 3; i++) {
+          vec3 c = texture(bakeColor, (lampPos + ray*(float(i)*1.7) - bakeOrigin)/bakeSize).rgb;
+          seen += c*c;
+        }
+        // Uneven with grime and run-off, never a flat lit panel.
+        float smear = smoothstep(.25, .85, grimeNoise(vec2((lampPos.x+lampPos.z)*3.1, lampPos.y*.9)));
+        reflectedLight.directSpecular += seen * smear * (.045 + .7*pow(1.-clamp(dot(lampN, lampV), 0., 1.), 4.));
+        ` : ''}
         float sky = mix(.2, 1., lampC.a);
         reflectedLight.indirectDiffuse *= sky;
         reflectedLight.indirectSpecular *= mix(.35, 1., lampC.a);
         reflectedLight.directDiffuse *= mix(.45, 1., lampC.a);
       `)
   }
-  material.customProgramCacheKey = () => 'blackout-' + gain + grime + before.toString().length
+  material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + before.toString().length
   return material
 }

@@ -1,22 +1,27 @@
 import * as THREE from 'three'
 import { drawPrint, drawPoster } from './city-prints.js'
 
-// Trade names and interior curtains are painted into two atlases. Keeping
-// the illumination in the artwork preserves individual lamps at a distance.
+// Trade names and interior curtains are painted into two atlases. Shop signs
+// are enamel boards under gooseneck lamps: the lamp pools are painted into the
+// board, so no sign needs a real light and a dead lamp stays dark.
 const trades = [
-  ['LE  MERCURE','CAFÉ  •  BRASSERIE','#342421','#ffd697'],
-  ['HÔTEL  ASTRÉE','CHAMBRES   ✦   SUITES','#41242b','#ffce94'],
-  ['GALERIE  SAINT-CLAIR','EXPOSITIONS  •  SALON','#213539','#e6e2ca'],
-  ['MÉTRO','ENTRÉE   /   TRAM  08','#163c3d','#efd58b'],
-  ['PHARMACIE','DE  LA  GARE','#123e35','#d4f7db'],
-  ['LE  JOURNAL','PRESSE   •   TABAC','#38362b','#f5e3be'],
-  ['VERRERIE  DU  NORD','MAISON   FONDÉE   EN  1889','#373436','#f9e5c9'],
-  ['BOULANGERIE','PAINS   •   PÂTISSERIE','#432e25','#ffcc91'],
-  ['AU  RENARD','VINS   &   SPIRITUEUX','#302227','#edca86'],
-  ['CAISSE  DE  CRÉDIT','BUREAU  CENTRAL','#242f34','#dbd9c2'],
-  ['FLEURS  DE  MAI','ATELIER   FLORAL','#324437','#e6e3c4'],
-  ['GRANDE  POSTE','SERVICES   DU   PORT','#313532','#ffe7b0']
+  ['THE  MERMAID','ALES   •   STOUT   •   ROOMS','#3a1d1a','#e8d3a4'],
+  ['ASTORIA  HOTEL','ROOMS   •   BOARD','#22322c','#e9dcc0'],
+  ['ST  CLARE  GALLERY','PICTURES   •   FRAMING','#1f2c38','#e2dcc6'],
+  ['TRAM  STATION','UNDERGROUND   /   ROUTE  8','#17393a','#e9d9a8'],
+  ['CHEMIST','STATION   DISPENSARY','#163a2c','#e4ecd8'],
+  ['NEWSAGENT','PAPERS   •   TOBACCO','#3b3426','#eadcb6'],
+  ['NORTHERN  GLASS','ESTABLISHED   1889','#2b2a2e','#e8ddc4'],
+  ['BAKERY','BREAD   •   PIES','#4a2f20','#f0d8a8'],
+  ['THE  FOX','WINES   &   SPIRITS','#39191d','#e3c58a'],
+  ['SAVINGS  BANK','HEAD   OFFICE','#1d2a33','#d9d6c2'],
+  ['MAY’S  FLOWERS','FLORIST','#2c4030','#e4e0c4'],
+  ['POST  OFFICE','HARBOUR   SERVICES','#4d1f1a','#f0e0b8']
 ]
+// Which of a board's two lamps still burn. Unlisted boards have both.
+const failed = { 3:[true,false], 6:[false,true], 10:[false,false] }
+export const signLamps = tile => failed[tile] || [true,true]
+export const lampSpread = .27
 
 function atlas(cols, rows, width, height, draw) {
   const canvas = document.createElement('canvas')
@@ -53,48 +58,36 @@ export function makeCityPaint() {
       const [title,sub,base,ink] = trades[i]
       c.fillStyle = base
       c.fillRect(0,0,w,h)
-      const halo = c.createLinearGradient(0,0,0,h)
-      halo.addColorStop(0,'#0000008a')
-      halo.addColorStop(.3,'#ffb76d22')
-      halo.addColorStop(.72,'#ffc78306')
-      halo.addColorStop(1,'#00000075')
-      c.fillStyle = halo
-      c.fillRect(0,0,w,h)
+      c.strokeStyle = c.fillStyle = ink
+      c.lineWidth = 5
+      c.strokeRect(12,11,w-24,h-22)
       c.lineWidth = 2
-      c.strokeStyle = ink + 'a6'
-      c.strokeRect(13,12,w-26,h-24)
-      c.lineWidth = 1
-      c.strokeRect(19,18,w-38,h-36)
+      c.strokeRect(22,21,w-44,h-42)
+      c.font = 'bold 64px Georgia, serif'
+      c.fillStyle = '#00000080'
+      c.fillText(title,w/2+3,84,448)
       c.fillStyle = ink
-      c.shadowColor = ink
-      c.shadowBlur = 4
-      c.font = 'bold 62px Georgia, serif'
-      c.fillText(title,w/2,80,442)
-      c.font = '600 22px Arial, sans-serif'
-      c.fillText(sub,w/2,135,400)
-      c.shadowBlur = 0
-      for (const x of [23, w-23]) for (const y of [22,h-22]) {
-        c.fillStyle = '#0e171c'
-        c.fillRect(x-3,y-2,6,6)
-        c.fillStyle = '#e2c498'
-        c.fillRect(x-3,y-3,6,2)
-      }
+      c.fillText(title,w/2,81,448)
+      c.font = '600 24px Georgia, serif'
+      c.fillText(sub,w/2,140,420)
+      chips(c,w,h,random)
+      wash(c,w,h,signLamps(i).flatMap((on,k) => on ? [[w*(k ? 1-lampSpread : lampSpread),-24]] : []),270)
     } else if (i < 16) {
       c.save()
       c.translate(w/2,h/2)
       c.rotate(-Math.PI/2)
-      const label = ['HÔTEL','CAFÉ','MÉTRO','POSTE'][i-12]
-      c.fillStyle = ['#601820','#302426','#173839','#563614'][i-12]
+      const label = ['HOTEL','ALES','TRAMS','POST'][i-12]
+      c.fillStyle = ['#4a1c1c','#22322c','#17393a','#4d1f1a'][i-12]
       c.fillRect(-h/2,-w/2,h,w)
-      c.strokeStyle = '#ff9b55'
+      c.strokeStyle = c.fillStyle = '#e8d8b0'
       c.lineWidth = 6
       c.strokeRect(-h/2+14,-w/2+13,h-28,w-26)
-      c.shadowBlur = 14
-      c.shadowColor = '#ff9941'
-      c.fillStyle = '#ffdfa1'
-      c.font = 'bold 85px Georgia, serif'
+      c.font = 'bold 86px Georgia, serif'
       for (let j = 0; j < label.length; ++j) c.fillText(label[j],0,(j-(label.length-1)/2) * 87,125)
       c.restore()
+      chips(c,w,h,random)
+      // The top of a hanging board is the left of its tile.
+      wash(c,w,h,[[-30,h/2]],520)
     } else if (i < 20) {
       const station = i % 2 === 0
       c.fillStyle = station ? '#762c19' : '#114454'
@@ -183,6 +176,46 @@ export function makeCityPaint() {
     }
   })
   return { signs, windows, grime }
+}
+
+// Fired enamel chips to black iron at the fixings, and rust bleeds down.
+function chips(c,w,h,random) {
+  for (let j=0;j<46;j++) {
+    const edge = j%4
+    const x = edge===0 ? random()*10 : edge===1 ? w-random()*10 : random()*w
+    const y = edge===2 ? random()*9 : edge===3 ? h-random()*9 : random()*h
+    c.fillStyle = j%3 ? '#1a120d' : '#6d3a1c'
+    c.beginPath()
+    c.ellipse(x,y,1+random()*(j<8?9:4),1+random()*3,random()*3,0,Math.PI*2)
+    c.fill()
+    if (j%5===0) {
+      c.fillStyle = '#5a2f1650'
+      c.fillRect(x-1,y,2+random()*3,12+random()*50)
+    }
+  }
+}
+
+function wash(c,w,h,pools,radius) {
+  // Tile-sized mask: the atlas context is already translated and clipped.
+  const mask = document.createElement('canvas')
+  mask.width = w
+  mask.height = h
+  const m = mask.getContext('2d')
+  m.fillStyle = '#3b3f4a'
+  m.fillRect(0,0,w,h)
+  m.globalCompositeOperation = 'lighter'
+  for (const [x,y] of pools) {
+    const g = m.createRadialGradient(x,y,0,x,y,radius)
+    g.addColorStop(0,'#ffe9bc')
+    g.addColorStop(.45,'#a3875a')
+    g.addColorStop(1,'#00000000')
+    m.fillStyle = g
+    m.fillRect(0,0,w,h)
+  }
+  c.save()
+  c.globalCompositeOperation = 'multiply'
+  c.drawImage(mask,0,0)
+  c.restore()
 }
 
 // Lit, intact and broken panes occupy different runs in the atlas. Keeping

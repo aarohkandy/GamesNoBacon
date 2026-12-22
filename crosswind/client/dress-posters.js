@@ -5,12 +5,12 @@ const W = 256, H = 384, COLS = 4, ROWS = 3
 const ink = '#1d1a17', red = '#8e2a1e', paper = '#d8cbaa'
 // [headline lines, sub lines, paper, accent]
 const bills = /** @type {[string[], string[], string, string][]} */ ([
-  [['GRÈVE', 'DES', 'TRAMWAYS'], ['ASSEMBLÉE GÉNÉRALE', 'CE SOIR  20 H', 'SALLE SAINTE-ANNE'], paper, red],
-  [['TOUS', 'AU', 'DÉPÔT'], ['TRAMINOTS  ·  DOCKERS', 'NE LAISSEZ PAS', 'SORTIR LES VOITURES'], '#a8392a', paper],
-  [['DU PAIN', 'ET DES', 'SALAIRES'], ['SYNDICAT DES TRANSPORTS', 'SECTION DU PORT', '1947'], paper, ink],
-  [['AVIS'], ['LE SERVICE DES LIGNES', '8 ET 17 EST SUSPENDU', 'JUSQU’À NOUVEL ORDRE', '', 'LE PRÉFET'], '#cfd0c4', ink],
-  [['CAISSE', 'DE', 'GRÈVE'], ['SOUPE À 7 HEURES', 'DONS AU COMPTOIR'], '#c9b27a', ink],
-  [['ON', 'TIENT !'], ['11e JOUR', 'PAS UN TRAM NE ROULE'], paper, red]
+  [['TRAM', 'STRIKE'], ['GENERAL MEETING', 'TONIGHT  8 O’CLOCK', 'ST ANNE’S HALL'], paper, red],
+  [['ALL OUT', 'TO THE', 'DEPOT'], ['TRAMMEN  ·  DOCKERS', 'LET NO CAR', 'LEAVE THE YARD'], '#a8392a', paper],
+  [['BREAD', 'AND FAIR', 'WAGES'], ['TRANSPORT WORKERS’ UNION', 'HARBOUR BRANCH', '1947'], paper, ink],
+  [['NOTICE'], ['SERVICES ON ROUTES', '8 AND 17 ARE SUSPENDED', 'UNTIL FURTHER NOTICE', '', 'THE TOWN CLERK'], '#cfd0c4', ink],
+  [['STRIKE', 'FUND'], ['SOUP AT 7 O’CLOCK', 'GIFTS AT THE COUNTER'], '#c9b27a', ink],
+  [['WE', 'STAY', 'OUT'], ['11th DAY', 'NOT ONE TRAM MOVES'], paper, red]
 ])
 
 let shared

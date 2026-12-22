@@ -674,9 +674,77 @@ def clip_aim(p, t):
     p.curl("r", 48, .4)
     p.curl("l", 28, .3)
 
+# ---- still-ish poses (6 s breathing loops). Rotations only plus a pelvis drop: no IK.
+def breathe(p, t, lean=0.0, nod=0.0):
+    br = math.sin(4 * math.pi * t)
+    sway = math.sin(2 * math.pi * t)
+    p.rot("spine_01", qx(lean * .4) @ qy(.4 * sway))
+    p.rot("spine_02", qx(lean * .35 + 1.0 * br))
+    p.rot("spine_03", qx(lean * .25 - 1.5 * br))
+    p.rot("neck_01", qx(nod * .35 + .6 * br))
+    p.rot("head", qx(nod * .65 + .8 * math.sin(2 * math.pi * t + 2)) @ qz(1.5 * sway))
+    for s, sx in (("l", 1), ("r", -1)):
+        p.rot("clavicle_" + s, qy(-sx * 1.1 * br))
+    return br
+
+def arm(p, s, upper, lower, hand, palm, curl, thumb=.4):
+    """directions for the LEFT arm (x mirrored for the right)"""
+    sx = 1 if s == "l" else -1
+    for bone, d in (("upperarm_", upper), ("lowerarm_", lower), ("hand_", hand)):
+        p.point(bone + s, (sx * d[0], d[1], d[2]))
+    p.twist_palm(s, (sx * palm[0], palm[1], palm[2]))
+    p.curl(s, curl, thumb)
+
+def thigh_len(p):
+    b = p.rig.data.bones
+    return (b["calf_l"].head_local - b["thigh_l"].head_local).length
+
+def clip_sit(p, t):
+    """hips over the origin, feet forward; seat top = calf length + ankle (about .47 m)"""
+    p.loc["pelvis"] = (0, 0, -thigh_len(p) + .015)
+    breathe(p, t, 4, 6)
+    for s, sx in (("l", 1), ("r", -1)):
+        p.rot("thigh_" + s, qz(sx * 6) @ qx(-87))
+        p.rot("calf_" + s, qx(84 if s == "l" else 90))
+        p.rot("foot_" + s, qx(3 if s == "l" else -3))
+        arm(p, s, (.14, -.2, -1), (-.16, -1, -.42), (-.14, -1, -.2), (0, 0, -1), 18)
+
+def clip_hold(p, t):
+    """lantern at the chest in two hands: its base sits between hand_l and hand_r"""
+    br = breathe(p, t, 2, 14)
+    p.rot("thigh_r", qx(-3)); p.rot("calf_r", qx(6)); p.rot("foot_r", qx(-3))
+    for s in "lr":
+        arm(p, s, (.2, -.22, -.95), (-.5, -.83, .26 + .008 * br), (-.42, -.9, .06), (-1, .1, .35), 34, .3)
+
+def clip_bowed(p, t):
+    breathe(p, t, 20, 46)
+    p.loc["pelvis"] = (0, .025, -.012)
+    for s in "lr":
+        arm(p, s, (.1, -.1, -1), (.03, -.2, -1), (0, -.16, -1), (-1, .2, 0), 30)
+
+def clip_rail(p, t):
+    """right hand out, closed on a rail about 1.05 m up and .45 m ahead"""
+    br = breathe(p, t, 7, 4)
+    p.loc["pelvis"] = (0, -.02, -.01)
+    p.rot("thigh_l", qx(-10)); p.rot("calf_l", qx(9)); p.rot("foot_l", qx(1))
+    p.rot("thigh_r", qx(6)); p.rot("calf_r", qx(3)); p.rot("foot_r", qx(-9))
+    arm(p, "r", (.14, -.62, -.77), (0, -.96, -.28 + .006 * br), (-.04, -1, -.06), (0, 0, -1), 62, .7)
+    arm(p, "l", (.14, .03, -1), (.07, -.16, -1), (.03, -.1, -1), (-1, .15, 0), 28)
+
+def clip_kneel(p, t):
+    """right knee on the floor, left foot planted ahead, forearm resting on the left knee"""
+    b = p.rig.data.bones
+    p.loc["pelvis"] = (0, 0, thigh_len(p) + .065 - b["thigh_l"].head_local.z)
+    breathe(p, t, 8, 12)
+    p.rot("thigh_l", qz(5) @ qx(-86)); p.rot("calf_l", qx(87)); p.rot("foot_l", qx(-1))
+    p.rot("thigh_r", qx(4)); p.rot("calf_r", qx(86)); p.rot("foot_r", qx(10)); p.rot("ball_r", qx(-55))
+    arm(p, "l", (.1, -.45, -.89), (-.35, -.88, -.3), (-.45, -.8, -.4), (0, 0, -1), 24)
+    arm(p, "r", (.14, -.05, -1), (.05, -.2, -1), (0, -.14, -1), (-1, .2, 0), 30)
+
 def animate(rig):
     ad = rig.animation_data_create()
-    for name, fn, frames, step in (("idle", clip_idle, 180, 6), ("walk", clip_walk, 32, 2), ("run", clip_run, 22, 1), ("aim", clip_aim, 90, 9)):
+    for name, fn, frames, step in (("idle", clip_idle, 180, 6), ("walk", clip_walk, 32, 2), ("run", clip_run, 22, 1), ("aim", clip_aim, 90, 9),
+                                    ("sit", clip_sit, 180, 12), ("hold", clip_hold, 180, 12), ("bowed", clip_bowed, 180, 12), ("rail", clip_rail, 180, 12), ("kneel", clip_kneel, 180, 12)):
         act = bpy.data.actions.new(name)
         ad.action = act
         for f in list(range(0, frames, step)) + [frames]:
@@ -880,7 +948,7 @@ def build(name):
     spec["_eye"] = (0, float(centers["eye_L"][1]), float(centers["eye_L"][2]))
     iris = os.path.join(SYS, "eyes", "materials", spec.get("eyes", "brownlight") + "_eye.png")
     ia = pixels(iris, 512)
-    ia[..., :3] = ia[..., :3] * .6 + (ia[..., :3] @ np.array([.3, .59, .11], np.float32))[..., None] * .4
+    ia[..., :3] = (ia[..., :3] * .6 + (ia[..., :3] @ np.array([.3, .59, .11], np.float32))[..., None] * .4) * spec.get("iris_mul", .78)
     eye_m = material("eyes_" + tag, save_img(tag + "_eye", ia, alpha=True), rough=.08, cut=.3)
 
     skin = skin_material(tag, spec, base)

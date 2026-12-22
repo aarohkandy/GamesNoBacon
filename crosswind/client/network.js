@@ -120,7 +120,9 @@ export function createConnection({ onWelcome, onState, onPurchase, onStatus, onE
     stop()
     opts = {
       name: options.name, team: options.team, level: options.level, mode: options.mode,
-      waitForPartner: options.mode === 'lan'
+      waitForPartner: options.mode === 'lan',
+      // Strike Night: the carried city and this match's rules.
+      ...options.match
     }
     resumeToken = opts.mode === 'lan' ? token() : null
     connect()

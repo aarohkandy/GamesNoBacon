@@ -146,6 +146,34 @@ function lidContour(bodies, centre, radius) {
   return columns
 }
 
+// least squares sphere through the eyeball shell
+function sphereCentre(geometry) {
+  geometry.computeBoundingBox()
+  const mid = geometry.boundingBox.getCenter(V()), p = geometry.attributes.position
+  const m = new Float64Array(16), r = new Float64Array(4), v = V()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).sub(mid).multiplyScalar(100) // centimetres keep the system well conditioned
+    const row = [2 * v.x, 2 * v.y, 2 * v.z, 1], y = v.lengthSq()
+    for (let a = 0; a < 4; a++) { r[a] += row[a] * y; for (let b = 0; b < 4; b++) m[a * 4 + b] += row[a] * row[b] }
+  }
+  const x = new THREE.Vector4(...r).applyMatrix4(new THREE.Matrix4().set(...m).invert())
+  return V(x.x, x.y, x.z).multiplyScalar(.01).add(mid)
+}
+
+// the lids were modelled to rest on the eyeball: its radius is how close they come
+function lidRadius(bodies, centre) {
+  const d = [], v = V()
+  for (const mesh of bodies) {
+    const p = mesh.geometry.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i)
+      if (v.z > centre.z + .004 && v.distanceTo(centre) < .022) d.push(v.distanceTo(centre))
+    }
+  }
+  d.sort((a, b) => a - b)
+  return d.length ? clamp(d[Math.floor(d.length * .03)] - .0001, .0105, .0145) : .012
+}
+
 // least squares y = a + b x + c x²
 function quadratic(points) {
   const s = [0, 0, 0, 0, 0], t = [0, 0, 0]
@@ -182,14 +210,14 @@ function splitMorphs(mesh) {
 // ---------------------------------------------------------------- shared shader pieces
 const patchShadows = (shader, fn) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>',
-    THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible[^;]*);/g, `directLight.color *= ${fn}( $1 );`))
+    THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible[^;]*);/g, `directLight.color *= ${fn}( $1, dot( nonPerturbedNormal, directLight.direction ) );`))
 }
 
 // ---------------------------------------------------------------- skin
 const SKIN_PARS = /* glsl */`
 uniform sampler2D uDetail;
 uniform vec3 uEye, uNose, uMouth, uEar;
-uniform float uSpace, uAge, uWet, uBrow, uKnit, uFrown, uTears;
+uniform float uSpace, uAge, uWet, uBrow, uKnit, uFrown, uTears, uFreckle;
 uniform vec3 uTint;
 varying vec3 vRest, vRestN;
 varying float vCav;
@@ -222,27 +250,30 @@ float wrinkles(vec2 q){
   h-=line(d,.0016)*.00045*(uFrown*.8+uAge*.5);
   return h;
 }
-vec3 skinShadow(float s){ return pow(vec3(s), vec3(.62,1.,1.18)); }
+float gHard = 1.; // highlights keep the true shadow even where diffuse ignores it
+vec3 skinShadow(float s, float facing){ float soft = mix(1., s, smoothstep(.02,.34,facing)); gHard = s/max(soft,1e-3); return pow(vec3(soft), vec3(.86,1.,1.05)); }
 void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   ReflectedLight one = ReflectedLight( vec3(0.), vec3(0.), vec3(0.), vec3(0.) );
-  RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, one );
+  IncidentLight hard = directLight;
+  hard.color *= gHard; gHard = 1.;
+  RE_Direct_Physical( hard, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, one );
   float cav = 1. - clamp(vCav*2.6,0.,.6);
   reflectedLight.directSpecular += one.directSpecular * cav * cav;
   vec3 L = directLight.direction;
   // light scatters sideways: red sees a smooth surface, blue sees the pores
   vec3 ndl = vec3( dot(normalize(mix(geometryNormal,gSmooth,.9)),L), dot(normalize(mix(geometryNormal,gSmooth,.55)),L), dot(normalize(mix(geometryNormal,gSmooth,.2)),L) );
-  vec3 w = vec3(.42,.17,.09) * (1. + gThin);
+  vec3 w = vec3(.18,.11,.08) * (1. + gThin);
   vec3 d = pow( clamp((ndl+w)/(1.+w), 0., 1.), 1.+w );
   reflectedLight.directDiffuse += directLight.color * d * BRDF_Lambert( material.diffuseContribution ) * .97 * mix(1.,cav,.6);
   float back = pow( saturate( dot(geometryViewDir, -L) ), 2. );
-  reflectedLight.directDiffuse += directLight.color * gThin * (.25+.75*back) * saturate(.55-dot(gSmooth,L)) * vec3(.34,.055,.022) * (.3+back);
+  reflectedLight.directDiffuse += directLight.color * gThin * (.25+.75*back) * saturate(.55-dot(gSmooth,L)) * vec3(.2,.06,.03) * (.25+back);
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Skin
 `
 
 const SKIN_ALBEDO = /* glsl */`
-#include <map_fragment>
+diffuseColor *= texture2D(map, vMapUv, uFreckle*1.6); // baked dots are all one size: blur them away
 vec3 q = vRest - uEye, m = mirrored(vRest);
 vec3 bw = pow(abs(normalize(vRestN)), vec3(4.)); bw /= bw.x+bw.y+bw.z;
 #define TRI(s) (texture(uDetail,vRest.zy*(s))*bw.x + texture(uDetail,vRest.xz*(s))*bw.y + texture(uDetail,vRest.xy*(s))*bw.z)
@@ -259,13 +290,13 @@ lipQ.y += .25*lipQ.x*lipQ.x; // corners drop
 float lip = smoothstep(1.15,.72,length(lipQ)) * smoothstep(.17,.3,(diffuseColor.r-diffuseColor.g)/max(diffuseColor.r,.01));
 vec3 base = diffuseColor.rgb * uTint;
 float g = dot(base, vec3(.3,.59,.11));
-base = mix(vec3(g), base, .94);
+base = mix(vec3(g), base, .84);
 // blood and pigment unevenness, the thing flat skin lacks
 base *= mix(vec3(1.), vec3(1.07,.88,.86), smoothstep(.45,.75,mid.b) * .8);
 base *= mix(vec3(1.), vec3(.95,1.,.9), smoothstep(.5,.75,broad.a) * .8);
 base *= .86 + .28*mix(broad.a, mid.b, .5);
 base *= mix(vec3(1.), vec3(1.1,.77,.76), clamp(noseRed*(.75+uTears*.8) + cheek*.5 + ear*.6 + chin*.25,0.,1.));
-base *= mix(vec3(1.), vec3(1.03,.84,.84), lid*(.55+uTears));
+base *= mix(vec3(1.), vec3(1.01,.91,.91), lid*(.45+uTears*1.2));
 base *= mix(vec3(1.), vec3(.88,.82,.88), under*(.55+uAge*.4));
 base *= mix(vec3(1.), vec3(1.02,1.,.9), brow*.7);
 base = mix(base, base*vec3(.93,.66,.68), lip*.55);
@@ -273,6 +304,15 @@ base = mix(base, base*vec3(.93,.66,.68), lip*.55);
 float spots = smoothstep(.7,.8,TRI(3.7).b) * smoothstep(.55,.75,TRI(57.).b);
 base *= mix(vec3(1.), vec3(.66,.5,.4), spots*(.35+uAge*.65));
 base *= mix(vec3(1.), vec3(1.05,.78,.76), smoothstep(.66,.82,TRI(73.).b)*(noseRed+cheek)*(.5+uAge));
+if(uFreckle>0.){
+  // two sizes, clumped, thickest over nose and cheeks, each a different strength
+  float where = (ball(vRest, uNose+vec3(0.,.012,-.006), vec3(.022,.026,.03)) + ball(m, vec3(uSpace+.012,uNose.y+.014,uNose.z-.035), vec3(.034,.026,.035)) + .25*brow + .12) * (.35+1.3*smoothstep(.35,.7,TRI(21.).a));
+  vec4 a = TRI(2.9), b = TRI(6.7);
+  float big = smoothstep(.66,.74,a.b) * smoothstep(.3,.7,mid.a);
+  float small = smoothstep(.69,.78,b.b) * smoothstep(.25,.75,TRI(13.).b);
+  base = mix(base, base*vec3(.72,.52,.38), saturate((big*.75+small*.55)*where*uFreckle));
+}
+base *= 1. + .3*(TRI(93.).b-.5) + .16*(TRI(37.).b-.5); // pigment grain
 float creaseH = wrinkles(q.xy);
 float front = smoothstep(uEye.z-.07, uEye.z-.02, vRest.z);
 base *= 1. + creaseH*front*330.;
@@ -283,8 +323,9 @@ gThin = clamp(ear*1.2 + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,
 
 const SKIN_ROUGH = /* glsl */`
 float oil = clamp(noseRed*1.2 + brow*.55 + chin*.4 + cheek*.25, 0., 1.);
-float roughnessFactor = .56 - .14*oil + .12*(mid.b-.5) + .16*smoothstep(.25,.0,length(diffuseColor.rgb)) + uAge*.05;
-roughnessFactor = mix(roughnessFactor, .3, lip);
+float speck = TRI(57.).b - .5, patchy = TRI(17.).b - .5;
+float roughnessFactor = .6 - .15*oil + .5*speck + .22*patchy + .16*smoothstep(.25,.0,length(diffuseColor.rgb)) + uAge*.05;
+roughnessFactor = mix(roughnessFactor, .36 + .7*speck, lip);
 roughnessFactor -= uWet*.08;
 `
 
@@ -295,12 +336,14 @@ gSmooth = nonPerturbedNormal;
   vec3 grad = vec3(0.);
   #define SLOPE(s,k) { vec2 ax=texture(uDetail,vRest.zy*(s)).rg*2.-1., ay=texture(uDetail,vRest.xz*(s)).rg*2.-1., az=texture(uDetail,vRest.xy*(s)).rg*2.-1.; \
     grad += (k)*(bw.x*vec3(0.,ax.y,ax.x) + bw.y*vec3(ay.x,0.,ay.y) + bw.z*vec3(az.x,az.y,0.)); }
-  float pore = .3 + .22*noseRed + .1*cheek + .1*uAge - .2*lip - .15*lid;
-  SLOPE(47., pore)
-  SLOPE(143., .17)
+  float pore = .55 + .3*noseRed + .18*cheek + .15*uAge - .45*lip - .3*lid;
+  pore *= .35 + 1.3*smoothstep(.3,.7,mid.a);
+  SLOPE(37., pore)
+  SLOPE(113., .24)
+  SLOPE(13., .07+.08*uAge)
   // fine skin lines: stretched sideways, stronger on lips (vertical) and with age
   vec2 cr = texture(uDetail, vRest.xy*vec2(70.,9.)).rg*2.-1.;
-  grad += lip*.75*vec3(cr.x*1.4, 0., 0.);
+  grad += lip*1.25*vec3(cr.x*1.5, cr.y*.15, 0.);
   float e=.0004, h0=wrinkles(q.xy);
   grad += front*vec3(wrinkles(q.xy+vec2(e,0.))-h0, wrinkles(q.xy+vec2(0.,e))-h0, 0.)/e;
   vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition);
@@ -316,7 +359,7 @@ const SKIN_LOBES = /* glsl */`
 #ifdef USE_CLEARCOAT
 {
   // second, tighter lobe: sweat, oil, rain
-  material.clearcoat = saturate(.14 + .2*oil + .5*lip + uWet*.3);
+  material.clearcoat = saturate((.08 + .2*oil + .35*lip + uWet*.3) * saturate(.5 + 3.5*speck + 2.*patchy));
   material.clearcoatRoughness = clamp(.3 - .14*uWet - .1*lip + .1*(mid.b-.5), .08, 1.);
   float tear = uTears * ball(m, vec3(uSpace,uEye.y-.011,uEye.z+.012), vec3(.014,.004,.02));
   material.clearcoat = saturate(material.clearcoat + tear);
@@ -418,14 +461,14 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   vec3 hit = vEye + r*max(0., (plane - vEye.z)/min(r.z,-.05));
   float rr = length(hit.xy)/irisR, a = atan(hit.y, hit.x)/6.2831853;
   float fibre = texture(uDetail, vec2(a*9., rr*.35)).b*.6 + texture(uDetail, vec2(a*23.+.3, rr*.9)).b*.4;
-  vec3 iris = uIris * (.25 + 2.2*smoothstep(.3,.72,fibre));
+  vec3 iris = uIris * (.4 + 2.8*smoothstep(.3,.72,fibre));
   iris = mix(iris, vec3(.2,.11,.035)*(.5+fibre), smoothstep(.62,.38,rr)*.6); // amber collar round the pupil
   iris *= 1. + .5*line2(rr-.46,.05);
   iris *= mix(1., .16, smoothstep(.74,1.,rr)); // limbal ring
   iris *= smoothstep(uPupil-.035, uPupil+.035, rr);
   iris *= 1. + .55*clamp(dot(hit.xy/irisR, vec2(-.35,-.8)),-1.,1.); // light pools opposite the source
   float side = abs(vEye.x)/uR;
-  vec3 white = vec3(.46,.42,.39) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
+  vec3 white = vec3(.56,.52,.49) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
   white = mix(white, vec3(.36,.2,.16), smoothstep(.45,.95,side)*.6);
   float v1 = texture(uDetail, vec2(vEye.x*26., vEye.y*95.)+vec2(texture(uDetail,vEye.xy*55.).a*.35)).b;
   white = mix(white, vec3(.3,.07,.055), smoothstep(.028,.0, abs(v1-.5)) * smoothstep(.35,.9,side) * (.3+uRed));
@@ -438,7 +481,7 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   float x = vFixed.x;
   float top = uTop.x + uTop.y*x + uTop.z*x*x, bottom = uBottom.x + uBottom.y*x + uBottom.z*x*x;
   float lidY = mix(top, bottom, uBlink);
-  gLid = mix(.2, 1., smoothstep(-.0006, .0042, lidY - vFixed.y)) * mix(.62, 1., smoothstep(-.0003,.0016, vFixed.y - bottom));
+  gLid = mix(.34, 1., smoothstep(-.0006, .0036, lidY - vFixed.y)) * mix(.82, 1., smoothstep(-.0003,.0016, vFixed.y - bottom));
   gLid *= mix(1., .45, smoothstep(.55,1., abs(x)/uR));
   diffuseColor.rgb *= gLid;
 }`)
@@ -447,8 +490,10 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   vec3 L = normalize(vCatch + vViewPosition);
   vec3 R = reflect(-normalize(vViewPosition), normal);
   float d = dot(R, L);
-  float glint = smoothstep(.9945,.9975,d) + .1*smoothstep(.95,.999,d);
-  outgoingLight = outgoingLight*mix(.55,1.,gLid) + uCatchColor*glint*gLid;
+  float glint = smoothstep(.993,.9965,d) + .08*smoothstep(.95,.999,d);
+  vec3 sky = normalize(vec3(-.45,.55,.7));
+  float glint2 = smoothstep(.994,.998,dot(R, sky));
+  outgoingLight = outgoingLight*mix(.55,1.,gLid) + (uCatchColor*glint + vec3(.12,.18,.28)*glint2)*mix(.45,1.,gLid);
 }
 #include <opaque_fragment>`)
       .replace('void main() {', 'float line2(float d,float w){ return exp(-d*d/(w*w)); }\nvoid main() {')
@@ -458,13 +503,17 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
 }
 
 // ---------------------------------------------------------------- hair
-function hairMaterial(source, color, strands) {
+function hairMaterial(source, color, strands, eye, hd = false, aux = null) {
   const material = new THREE.MeshStandardMaterial({
     map: strands ? null : source.map, color: strands ? 0xffffff : source.color, vertexColors: strands,
     roughness: .6, side: THREE.DoubleSide, alphaToCoverage: true, envMapIntensity: .15
   })
+  material.userData = source.userData
   material.name = source.name
   material.onBeforeCompile = shader => {
+    shader.uniforms.uFringe = { value: eye ?? V(0, -99, 0) }
+    if (aux) { shader.uniforms.uAux = { value: aux }; shader.fragmentShader = '#define HAIR_AUX\nuniform sampler2D uAux;\n' + shader.fragmentShader }
+    if (hd) shader.fragmentShader = '#define HAIR_HD\n' + shader.fragmentShader
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aFlow; varying vec3 vFlow; varying vec3 vHairRest;')
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
@@ -475,7 +524,7 @@ vec3 flow = aFlow;
 vFlow = normalMatrix*flow; vHairRest = position;`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
-varying vec3 vFlow; varying vec3 vHairRest; float gStrand;
+varying vec3 vFlow; varying vec3 vHairRest; uniform vec3 uFringe; float gStrand;
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 N = geometryNormal, L = directLight.direction, H = normalize(L + geometryViewDir);
   vec3 T = normalize(vFlow - N*dot(vFlow,N));
@@ -498,14 +547,37 @@ gStrand = .5;
   gStrand = mix(a,b,.5);
   float level = max(0., log2(length(fwidth(vMapUv*vec2(textureSize(map,0))))));
   float solid = smoothstep(.55,.98,diffuseColor.a);
+#ifdef HAIR_HD
+  diffuseColor.a = saturate(diffuseColor.a*(1.+level*.12));
+  #ifdef HAIR_AUX
+    vec4 extra = texture2D(uAux, vMapUv);
+    gStrand = extra.b; // the colour map already carries occlusion
+  #endif
+#else
   diffuseColor.a = saturate(diffuseColor.a*(1.+level*.18) * mix(.25+1.5*a, 1., solid));
   diffuseColor.rgb *= .6 + .8*gStrand;
+#endif
+  vec3 f = vHairRest - uFringe; // ragged ends where the fringe was cut
+  float infront = smoothstep(-.016,-.004,f.z) * smoothstep(.068,.05,abs(f.x)) * step(-.1,f.y);
+  diffuseColor.a *= 1. - infront*smoothstep(.031+.012*a, .026+.012*a, f.y);
 }
 #endif`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (dot(normal, vViewPosition) < 0.) normal = -normal;')
   }
-  material.customProgramCacheKey = () => 'face-hair-1' + strands
+  material.customProgramCacheKey = () => 'face-hair-1' + strands + hd + !!aux
   return material
+}
+
+// a close-up must see both eyes: drop hair cards hanging below the brows in front of the face
+function trimFringe(geometry, E) {
+  const p = geometry.attributes.position, src = geometry.index.array, keep = [], a = V(), sum = V()
+  for (let t = 0; t < src.length; t += 3) {
+    sum.set(0, 0, 0)
+    for (let k = 0; k < 3; k++) sum.add(a.fromBufferAttribute(p, src[t + k]))
+    sum.divideScalar(3)
+    if (!(sum.z > E.z - .006 && Math.abs(sum.x - E.x) < .056 && sum.y < E.y + .019 && sum.y > E.y - .1)) keep.push(src[t], src[t + 1], src[t + 2])
+  }
+  geometry.setIndex(keep)
 }
 
 // strand direction = the V axis of the card UVs
@@ -600,7 +672,7 @@ const FALLBACK = { browInnerUp: 'browInner', browOuterUpLeft: 'browUpL', browOut
   browDownRight: 'browDownR', mouthSmileLeft: 'smileL', mouthSmileRight: 'smileR', mouthFrownLeft: 'frownL', mouthFrownRight: 'frownR',
   eyeBlinkLeft: 'blinkL', eyeBlinkRight: 'blinkR' }
 const MOODS = {
-  neutral: { browInnerUp: .05, mouthSmileLeft: .06, mouthSmileRight: .02 },
+  neutral: { browInnerUp: .05, browOuterUpRight: .12, browDownLeft: .05, mouthSmileLeft: .09, mouthFrownRight: .04, eyeSquintRight: .08 },
   grief: { browInnerUp: 1, browDownLeft: .12, browDownRight: .2, mouthFrownLeft: .55, mouthFrownRight: .4, mouthShrugLower: .5,
     mouthPressLeft: .25, mouthPressRight: .15, mouthPucker: .1, eyeSquintLeft: .35, eyeSquintRight: .25, lids: .16, down: .09, jawOpen: .035, tears: 1 },
   rain: { browDownLeft: .1, browDownRight: .16, eyeSquintLeft: .25, eyeSquintRight: .3, lids: .07 },
@@ -672,7 +744,7 @@ function expression(meshes, R) {
 }
 
 // ---------------------------------------------------------------- face
-export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
+export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } = {}) { // base: URL of the GLB, for its extra maps
   const R = random(seed)
   model.updateMatrixWorld(true)
   const skinned = [], bones = {}
@@ -703,11 +775,8 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
     return b.geometry.boundingBox.min.x - a.geometry.boundingBox.min.x
   })
   for (const mesh of eyeSides) {
-    mesh.geometry.computeBoundingBox()
-    const box = mesh.geometry.boundingBox, c = box.getCenter(V()), size = box.getSize(V())
-    const r = size.x / 2
-    c.z = box.min.z + r
-    centres.push(c); radii.push(r)
+    const c = sphereCentre(mesh.geometry)
+    centres.push(c); radii.push(lidRadius(bodies, c))
   }
   const E = centres[0].clone().add(centres[1]).multiplyScalar(.5)
   const spacing = Math.abs(centres[0].x - centres[1].x) / 2
@@ -716,7 +785,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
   const shared = {
     uDetail: { value: detailTexture() }, uEye: { value: A.E }, uNose: { value: A.nose }, uMouth: { value: A.mouth }, uEar: { value: A.ear },
     uSpace: { value: spacing }, uAge: { value: age }, uWet: { value: wet }, uBrow: { value: 0 }, uKnit: { value: 0 }, uFrown: { value: 0 },
-    uTears: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }
+    uTears: { value: 0 }, uFreckle: { value: /sil/i.test(tag) ? 1 : 0 }, uTint: { value: new THREE.Color(1, 1, 1) }
   }
   for (const mesh of bodies) {
     splitMorphs(mesh)
@@ -734,14 +803,14 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
   const eyeState = centres.map((c, side) => {
     const bone = bones[side === 0 ? 'eyel' : 'eyer']
     const mesh0 = eyeSides[side]
-    const R0 = radii[side] * .985
+    const R0 = radii[side]
     const columns = lidContour(bodies, c, R0)
     const top = columns.length > 4 ? quadratic(columns.map(k => [k.x, k.hi])) : V(.0045, 0, -40)
     const bottom = columns.length > 4 ? quadratic(columns.map(k => [k.x, k.lo])) : V(-.004, 0, 30)
     const uniforms = {
       uDetail: shared.uDetail, uR: { value: R0 }, uBlink: { value: 0 }, uPupil: { value: .34 }, uRed: { value: 0 },
       uIris: { value: iris }, uTop: { value: top }, uBottom: { value: bottom }, uGaze: { value: new THREE.Matrix3() },
-      uCatch: catchUniform, uCatchColor: { value: new THREE.Color(3.2, 2.4, 1.5) }
+      uCatch: catchUniform, uCatchColor: { value: new THREE.Color(5., 3.9, 2.6) }
     }
     const h = holder(mesh0, bone, c)
     const ball = new THREE.Mesh(own(eyeGeometry(R0)), own(eyeMaterial(uniforms)))
@@ -767,9 +836,17 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
   for (const mesh of hairs) {
     const g = mesh.geometry = mesh.geometry.clone()
     g.setAttribute('aFlow', flowAttribute(g))
-    const source = mesh.material, sample = pixelsOf(source.map)
-    mesh.material = own(hairMaterial(source, source.color, false))
+    const source = mesh.material, hd = !!source.userData.hdHair
+    if (!hd) trimFringe(g, A.E)
+    let aux = null
+    if (hd && base && source.userData.hdMaps?.aux) {
+      aux = own(new THREE.TextureLoader().load(new URL(source.userData.hdMaps.aux, base).href))
+      aux.flipY = false
+    }
+    mesh.material = own(hairMaterial(source, source.color, false, hd ? undefined : A.E, hd, aux))
     mesh.castShadow = mesh.receiveShadow = true
+    if (hd) continue
+    const sample = pixelsOf(source.map)
     // flyaways: single hairs leaving the surface, what breaks the helmet
     const h = holder(mesh, head, A.E)
     const flow = g.attributes.aFlow, normals = g.attributes.normal
@@ -787,7 +864,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
       const c = new THREE.Color().setRGB(s.texel[0], s.texel[1], s.texel[2], THREE.SRGBColorSpace).multiply(source.color)
       return { root: s.point.clone().addScaledVector(n, .0004).sub(A.E), normal: n, dir, length: .012 + R() * .026,
         bend: V((R() - .5) * .35, -.22 * R(), (R() - .5) * .35), color: [c.r, c.g, c.b] }
-    }).filter(s => !(s.root.z > -.012 && s.root.y < .03)) // never across the face
+    }).filter(s => !(s.root.z > -.04 && s.root.y < .085 && Math.abs(s.root.x) < .072)) // never across the face
     const fly = new THREE.Mesh(own(ribbons(list, .00016, 5)), own(hairMaterial(source, null, true)))
     h.add(fly)
   }
@@ -799,12 +876,12 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
   const browStrands = []
   for (const mesh of named('brows_')) {
     const source = mesh.material, sample = pixelsOf(source.map), g = mesh.geometry
-    const picked = scatter(mesh, 1100, .45, R, sample)
+    const picked = scatter(mesh, 2200, .4, R, sample)
     if (!picked.length) continue
     const normals = g.attributes.normal
     const c = new THREE.Color()
     for (const s of picked) { c.r += s.texel[0]; c.g += s.texel[1]; c.b += s.texel[2] }
-    c.multiplyScalar(1 / picked.length).convertSRGBToLinear().multiply(source.color).multiplyScalar(.9)
+    c.multiplyScalar(1 / picked.length).convertSRGBToLinear().multiply(source.color).multiplyScalar(1.15).add(new THREE.Color(.022, .012, .006))
     const top = Math.max(...picked.map(s => s.point.y))
     const list = picked.map(s => {
       const n = V()
@@ -813,13 +890,13 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
       if (n.z < 0) n.negate()
       const sx = Math.sign(s.point.x - A.E.x), ax = Math.abs(s.point.x - A.E.x)
       const inner = 1 - smoothstep(ax, .012, .03)
-      const dir = V(sx * (1 - inner * .75), inner * .9 + (top - s.point.y) * 20 - .12 + (R() - .5) * .35, 0)
+      const dir = V(sx * (1 - inner * .75), inner * .9 + (top - s.point.y) * 20 - .12 + (R() - .5) * .75, 0)
       dir.addScaledVector(n, -dir.dot(n)).normalize().addScaledVector(n, .12).normalize()
-      const shade = .7 + .6 * R()
-      return { root: s.point.clone().addScaledVector(n, .0005).sub(A.E), normal: n, dir, length: .0035 + R() * .005,
+      const shade = .55 + R() * R() * 1.3
+      return { root: s.point.clone().addScaledVector(n, .0005).sub(A.E), normal: n, dir, length: (.0024 + R() * .0042) * (1 - inner * .25),
         bend: V(0, -.18 * R(), 0), color: [c.r * shade, c.g * shade, c.b * shade], source: s }
     })
-    const geometry = own(ribbons(list, .00016, 3))
+    const geometry = own(ribbons(list, .00011, 3))
     // strands ride the brow morphs: each takes its root's blend of the card deltas
     const morphs = g.morphAttributes.position ?? []
     const per = geometry.attributes.position.count / list.length
@@ -841,7 +918,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1 } = {}) {
     browStrands.push(strands)
     // the card stays as soft under-colour
     mesh.material = own(new THREE.MeshStandardMaterial({ map: source.map, color: source.color.clone().multiplyScalar(.8), roughness: .8,
-      transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide }))
+      transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide }))
     mesh.material.name = source.name
   }
 
@@ -910,19 +987,24 @@ export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0,
     if (light.target) group.add(light.target)
     return light
   }
-  const key = place(new THREE.SpotLight(0xffaa62, 6.2 * intensity, 4, .27, .7, 2), .78, 1.15, .36)
+  const key = place(new THREE.SpotLight(0xffd0a8, 4.6 * intensity, 4, .22, .6, 2), .68, 1.15, .24)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
   key.shadow.camera.near = .5
   key.shadow.camera.far = 2.2
   key.shadow.bias = -.0002
-  key.shadow.normalBias = .0035
-  key.shadow.radius = 5
-  const rim = place(new THREE.SpotLight(0x8fb4d4, 9 * intensity, 4, .4, .8, 2), -2.45, 1.0, .25)
+  key.shadow.normalBias = .007
+  key.shadow.radius = 3.2
+  const rim = place(new THREE.SpotLight(0x8fb4d4, 2.4 * intensity, 4, .4, .9, 2), -2.55, 1.0, .25)
+  rim.castShadow = true
+  rim.shadow.mapSize.set(512, 512)
+  rim.shadow.camera.near = .4
+  rim.shadow.camera.far = 2
+  rim.shadow.normalBias = .004
   const extras = []
   if (fill) {
-    extras.push(place(new THREE.PointLight(0x6c8298, .22 * intensity, 4, 2), -.9, 1.2, -.05))
-    const sky = new THREE.HemisphereLight(0x22303c, 0x1c120a, .35 * intensity)
+    extras.push(place(new THREE.PointLight(0x8aa6c6, .5 * intensity, 4, 2), -.9, 1.2, -.05))
+    const sky = new THREE.HemisphereLight(0x5c7690, 0x1a130e, .42 * intensity)
     group.add(sky)
     extras.push(sky)
   }

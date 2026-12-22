@@ -1,8 +1,10 @@
 import { mapId, activateMap } from '../shared/arena.js'
 import { GEAR } from '../shared/gear.js'
 import { eyeHeight } from '../shared/physics.js'
+import { radioLine } from '../shared/bots.js'
 import { predictMotion } from './prediction.js'
 import { createUI } from './ui.js'
+import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
 import { createInput } from './input.js'
@@ -10,12 +12,17 @@ import { createInfoReader } from './lobby-info.js'
 import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
+import { createHitFX, bearingTo, killNotes, lastStanding, inChange } from './hitfx.js'
+import './hitfx.css'
+import { createCampaign } from './campaign-ui.js'
+import './campaign.css'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')
 let lastGap
 let audio = createAudio(mapId)
 const radar = createRadar(document.getElementById('radar'))
+const hitfx = createHitFX()
 const ui = createUI({
   onPlay: play, onBuy: id => connection.send({ type: 'buy', id }),
   onLeave: () => { connection.leave(); end() },
@@ -48,9 +55,13 @@ const input = createInput(canvas, ui, {
   begin: () => {
     if (game?.awaitPartner || (game?.mode === 'solo' && game.phase === 'buy')) {
       connection.send({ type: 'begin', round: game.round })
-    } else if (game?.phase === 'finished') connection.send({ type: 'rematch' })
+    } else if (game?.phase === 'finished' && !campaign.active) connection.send({ type: 'rematch' })
   },
-  changeMatch: () => { if (game?.phase === 'finished') setup() }
+  changeMatch: () => { if (game?.phase === 'finished' && !campaign.active) setup() }
+})
+const campaign = createCampaign({
+  start: opts => play({ ...ui.settings, ...opts, mode: 'solo' }),
+  leave: () => { connection.leave(); end() }
 })
 const connection = createConnection({
   onLobby({ team, level, host }) {
@@ -62,8 +73,8 @@ const connection = createConnection({
     ui.purchaseResult(id, ok)
     if (ok) {
       audio.play('buy')
-      ui.notify(id === 'kit' ? 'Loadout equipped' : (GEAR[id]?.name || 'Armor') + ' equipped')
-    } else ui.notify('Purchase unavailable. Check your credits and the round timer.')
+      ui.notify(id === 'kit' ? 'Kit taken' : gearName(id, GEAR[id]?.name) + ' taken')
+    } else ui.notify('Not sold. Check your money and the round timer.')
   }
 })
 
@@ -111,8 +122,10 @@ function welcome(state, id, resumed) {
 function end(error = '') {
   audio.dispose().catch(err => console.warn('Could not close match audio.', err))
   audio = createAudio(mapId)
+  hitfx.clear()
   game = previous = player = predicted = null
   connecting = false
+  campaign.stop()
   input.release()
   ui.showMenu(error)
   readInfo(true)
@@ -190,24 +203,46 @@ function cue(e, view) {
     if (!distant) renderer.shot(e, local)
     audio.play('fire', { gun: e.gun, ...sound })
     if (e.hit === myId) {
-      ui.damage()
-      audio.play(e.kill ? 'eliminated' : 'hurt')
+      hitfx.hurt(distant ? e.bearing : bearingTo(view, e), view.yaw)
+      audio.play(e.kill ? 'eliminated' : 'hurt', { head: e.head })
     } else if (e.id === myId && e.hit) {
-      ui.hit(e.kill)
-      audio.play(e.kill ? 'kill' : 'hit', { head: e.head })
-    } else if (!local && !distant && passesNear(view, e)) audio.play('pass', { pan: sound.pan })
+      landed(e)
+    } else if (!distant) {
+      // Another man's hit is heard where he stands.
+      if (e.hit) audio.play('struck', { head: e.head, ...spatial(view, { x: e.tx, z: e.tz }) })
+      else if (!local && passesNear(view, e)) audio.play('pass', { pan: sound.pan })
+    }
+  } else if (e.type === 'crush') {
+    if (e.hit === myId) audio.play('eliminated')
+    else if (e.id === myId && e.hit) landed({ ...e, kill: true })
   } else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
   else if (e.type === 'swap' || e.type === 'reload') {
     if (local) audio.play(e.type, { gun: e.gun })
   } else if (e.type === 'link' || e.type === 'unlink' || e.type === 'start') audio.play(e.type)
-  else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))
+  else if (e.type === 'change' || e.type === 'tram') {
+    const call = radioLine(game, e, player.team)
+    if (call) ui.notify(call)
+  } else if (e.type === 'join' || e.type === 'leave') ui.notify(e.name + (e.type === 'join' ? ' joined the match.' : ' left the match.'))
+}
+
+// My shot (or falling load) found someone.
+function landed(e) {
+  hitfx.hit(e.head, e.kill)
+  audio.play(e.kill ? 'kill' : 'hit', { head: e.head })
+  if (!e.kill) return
+  const name = game.players.find(p => p.id === e.hit)?.name ?? 'Unknown'
+  hitfx.kill(name, killNotes(game, e))
+  audio.play('ticket')
 }
 
 function snapshot(state) {
   const oldMe = player
   previous = game
   game = state
-  activateMap(game.map, game.tram?.shift)
+  // The city remembers: collision follows the server's change mask.
+  const mask = game.city?.mask
+  activateMap(game.map, game.tram?.shift, mask)
+  if (previous && mask !== previous.city?.mask) predicted = null
   received = performance.now()
   player = game.players.find(p => p.id === myId) || game.waitingPlayer
   if (!player) {
@@ -222,16 +257,24 @@ function snapshot(state) {
     watched = myId
     strides.clear()
     predicted = null
+    hitfx.clear()
+    audio.duck(false)
   }
-  if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: surfaceAt(mapId,player.x,player.z) })
+  if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
   if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) spectate()
   const view = listener(game)
   for (const e of game.events) cue(e, view)
+  for (const team of lastStanding(previous, game)) {
+    hitfx.last(team)
+    audio.duck(true)
+    audio.play('lastBell')
+  }
   if (game.call) {
     if (game.call.site !== previous?.call?.site || game.call.at !== previous?.call?.at) audio.play('siteCall', { site: game.call.site })
     else if (game.call.ack && !previous?.call?.ack) audio.play('siteAck', { site: game.call.site })
   }
   ui.update(game, player, view)
+  campaign.update(game, player)
 }
 
 function predict(me, control, dt, age) {
@@ -244,7 +287,9 @@ function predict(me, control, dt, age) {
 
 function footsteps(state, view, dt) {
   for (const p of state.players) {
-    if (!p.alive || p.hidden || p.id === view.id || !p.grounded || p.crouch || p.walk) {
+    // Walking is quiet, except through standing water or over ice.
+    const wet = inChange(state, p, 'flood'), loud = wet || inChange(state, p, 'ice')
+    if (!p.alive || p.hidden || p.id === view.id || !p.grounded || p.crouch || (p.walk && !loud)) {
       strides.delete(p.id)
       continue
     }
@@ -252,7 +297,7 @@ function footsteps(state, view, dt) {
     strides.set(p.id, travel % 1.88)
     if (travel < 1.88) continue
     const sound = spatial(view, p)
-    if (sound.distance < 23) audio.play('step', { ...sound, surface:surfaceAt(mapId,p.x,p.z) })
+    if (sound.distance < (wet ? 46 : 23)) audio.play('step', { ...sound, surface: wet ? 'puddle' : surfaceAt(mapId,p.x,p.z) })
   }
 }
 
@@ -276,6 +321,7 @@ function frame(now) {
   if (now - lastSent >= 15 && (!ui.blocked || ui.buyOpen)) pulse()
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
   renderer.draw(state, view, dt, look)
+  hitfx.update(view.yaw)
   const { sensitivity, gap } = renderer.aimInfo
   input.focusScale(sensitivity)
   if (gap !== lastGap) {
@@ -290,7 +336,7 @@ function frame(now) {
   const tramSound = state.tram && spatial(view, { x: .1 + state.tram.shift, z: .5 })
   const paused = ui.blocked && !ui.buyOpen && state.mode === 'solo'
   audio.update({
-    ...renderer.weather, surface:surfaceAt(mapId,view.x,view.z), tram: state.tram, tramPan: tramSound?.pan, tramDist: tramSound?.distance, phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
+    ...renderer.weather, surface: inChange(state, view, 'flood') ? 'puddle' : surfaceAt(mapId,view.x,view.z), tram: state.tram, tramPan: tramSound?.pan, tramDist: tramSound?.distance, phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
     alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)
@@ -307,6 +353,7 @@ async function boot() {
     renderer.draw(null, null, 0, {x: 0, y: 0})
     ui.loading(false)
     requestAnimationFrame(frame)
+    campaign.resume()
   } catch (err) {
     console.error(err)
     ui.showMenu('Could not load the arena. ' + err.message)

@@ -104,7 +104,7 @@ export function finishWear(material, rust, clock, glazing=false) {
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         float thermal = .97 + .098*sin(heatTime*12.6) + .047*sin(heatTime*26.7 + 4.*vMapUv.y);
-        vec3 bounce = vec3(.232,.059,.014) * bodyWear.z * thermal * (.65+.46*runoff);
+        vec3 bounce = vec3(.042,.011,.003) * bodyWear.z * thermal * (.65+.46*runoff);
         totalEmissiveRadiance += bounce * (1.-.46*exposure);
       `)
   }

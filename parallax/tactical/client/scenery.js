@@ -1,10 +1,10 @@
 import { Group } from 'three'
 import { buildOrbital } from './orbital.js'
-import { buildOrbitalSky } from './orbital-sky.js'
 import { buildBlackout } from './blackout.js'
 import { buildCitySky } from './citysky.js'
 import { buildExtensions } from './extensions.js'
 import { buildSkyway } from './skyway.js'
+import { blackoutShip } from './night.js'
 
 function buildStructures(group, quality, mapId) {
   const city = mapId === 'ridge'
@@ -19,7 +19,8 @@ function buildStructures(group, quality, mapId) {
 }
 
 const builders = {
-  cape: { structures: buildStructures, sky: buildOrbitalSky },
+  // The ship is blacked out: no sky, stars or traffic.
+  cape: { structures: buildStructures, sky: () => () => {} },
   ridge: { structures: buildStructures, sky: buildCitySky }
 }
 
@@ -56,7 +57,7 @@ export function createScenery(scene, mapId, quality, build = builders[mapId]) {
   const root = new Group()
   root.name = 'Arena scenery'
   const layers = new Map()
-  let disposed = false
+  let disposed = false, powered = mapId === 'cape'
 
   function setQuality(next) {
     if (disposed) throw new Error('Cannot change disposed scenery')
@@ -86,9 +87,12 @@ export function createScenery(scene, mapId, quality, build = builders[mapId]) {
       root.add(layer.group)
       layers.set(name, layer)
     }
+    powered = mapId === 'cape'
   }
 
   function update(time, camera, reduced = false) {
+    // First frame after a build: the renderer has added everything by now.
+    if (powered) { blackoutShip(scene); powered = false }
     for (const layer of layers.values()) layer.update(time, camera, reduced)
   }
   function dispose() {

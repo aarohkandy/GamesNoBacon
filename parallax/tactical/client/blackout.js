@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
-import { lamps, lampLit } from './blackout-light.js'
+import { lamps, lampLit, lampState } from './blackout-light.js'
 import { textured } from './blackout-textures.js'
 
 const SKIN = .24
@@ -28,19 +28,19 @@ function materials() {
     material.userData.tile = scale
     return lampLit(material)
   }
-  const flat = options => lampLit(new T.MeshStandardMaterial({ vertexColors: true, ...options }), { grime: false })
+  const flat = (options, extra) => lampLit(new T.MeshStandardMaterial({ vertexColors: true, ...options }), { grime: false, ...extra })
   return {
     brick: solid('brick', 2.2),
     plaster: solid('plaster', 2.8),
-    concrete: solid('concrete', 2.6),
+    concrete: solid('concrete', 2.6, { normalScale: new T.Vector2(1.7, 1.7) }),
     stone: solid('cobble', 1.7, { roughness: .9 }),
     iron: solid('iron', 1.9, { metalness: .22 }),
     planks: solid('planks', 1.5),
     trim: flat({ color: 0x3a3d40, roughness: .42, metalness: .72 }),
-    glass: flat({ color: 0x2a3a48, roughness: .08, metalness: .9, envMapIntensity: 2.6 }),
+    glass: flat({ color: 0x2a3a48, roughness: .08, metalness: .9, envMapIntensity: 2.6 }, { glass: true }),
     paint: flat({ roughness: .3, metalness: .45, envMapIntensity: 1.3 }),
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
-    lamp: new T.MeshBasicMaterial({ color: new T.Color(0xff9a3a).multiplyScalar(5) }),
+    lamp: new T.MeshBasicMaterial({ vertexColors: true }),
     candle: new T.MeshBasicMaterial({ vertexColors: true }),
     hazard: new T.MeshBasicMaterial({ color: 0x000000 }),
   }
@@ -173,6 +173,10 @@ export function buildBlackout(group, quality = 'medium') {
         for (const k of [2.66, 3.14]) f.put('concrete', u, k, .09, w+.38, .07, .18, 0x9a958c, .015)
         // Merchandise shelves barely visible behind the pane.
         for (const k of [1.05, 1.65]) f.put('planks', u, k, -SKIN+.04, w-.25, .04, .03, 0x6a5238)
+        for (let i = 0; i < 9; i++) {
+          const n = (i*37 + index*13 + Math.round(u*7)) % 29 + 29, tall = .09 + (n%7)*.035
+          f.put('paint', u - w*.4 + w*.1*i, (i%3 ? 1.07 : 1.67) + tall/2, -SKIN+.05, .05 + (n%5)*.022, tall, .03, [0x6b5a40,0x3f4a48,0x5a3128,0x77705c][n%4])
+        }
       } else if (kind === 'shutter') {
         const slats = Math.round(oh/.13)
         for (let i = 0; i < slats; i++) f.put('iron', u, y0 + oh*(i+.5)/slats, -.1 - (i%2)*.022, w, oh/slats-.008, .03, index%2 ? 0x6e7370 : 0x7c6a58)
@@ -351,7 +355,7 @@ export function buildBlackout(group, quality = 'medium') {
       if (long) g.rotateY(Math.PI/2)
       const u = -span/2 + len*(i+.5)
       g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
-      add('concrete', g, [0xbab5a8,0xa5a197,0xb0a898][i%3])
+      add('concrete', g, [0x8e8a80,0x7b786f,0x847d70][i%3])
       // Faded hazard paint on the crest.
       for (let k = -1; k <= 1; k++) box('paint', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
     }
@@ -485,10 +489,12 @@ export function buildBlackout(group, quality = 'medium') {
   }
 
   // Sodium bulkhead lamps: a bracket, a cast hood and a caged bowl you can see.
+  const bulbs = []
   for (const l of lamps) {
     if (!l.fixture) continue
     const { x, y, z } = l
     add('lamp', new T.SphereGeometry(.09, 10, 8).scale(1, .75, 1).translate(x, y, z), 0xffffff, false)
+    bulbs.push(l)
     add('trim', new T.ConeGeometry(.24, .15, 10).translate(x, y+.11, z), 0x666055)
     for (let i = 0; i < 4; i++) {
       const a = i*Math.PI/2 + .78
@@ -540,10 +546,11 @@ export function buildBlackout(group, quality = 'medium') {
       void main(){
         float soft = pow(abs(dot(normalize(vN), normalize(vE))), 2.5);
         float near = smoothstep(.6, 3.5, length(vE));
-        gl_FragColor = vec4(vec3(1., .46, .12)*soft*vFade*vFade*near*.11, 1.);
+        gl_FragColor = vec4(vec3(1., .46, .12)*soft*vFade*vFade*near*.13, 1.);
       }`
   })
-  const cones = lamps.filter(l => l.fixture && l.power >= .5).map(l => {
+  const hazed = lamps.filter(l => l.fixture && l.power >= .5)
+  const cones = hazed.map(l => {
     const drop = l.y - .05
     const g = new T.ConeGeometry(Math.min(1.9, drop*.62), drop, 20, 1, true).translate(l.x, l.y-drop/2, l.z)
     const p = g.attributes.position
@@ -562,16 +569,49 @@ export function buildBlackout(group, quality = 'medium') {
   hazardLight.position.set(1.6, 1, 19.6)
   group.add(...pool, hazardLight)
   const real = lamps.filter(l => l.fixture)
+  // Unlit lamps lose their bulb and haze. Merged meshes, so rewrite their ranges.
+  const bulbColor = root.getObjectByName('Rain District / lamp').geometry.attributes.color
+  const fade = cone.geometry.attributes.fade, full = fade.array.slice()
+  const glowing = new T.Color(0xff9a3a).multiplyScalar(5)
+  let version = -1
+  function relight() {
+    version = lampState.version
+    const each = bulbColor.count/bulbs.length, per = fade.count/hazed.length
+    bulbs.forEach((l, i) => {
+      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, ...(l.lit ? [glowing.r, glowing.g, glowing.b] : [.004, .002, .001]))
+    })
+    hazed.forEach((l, i) => { for (let k = i*per; k < (i+1)*per; k++) fade.array[k] = l.lit ? full[k] : 0 })
+    bulbColor.needsUpdate = fade.needsUpdate = true
+  }
+  // Grid down: almost no sky. night.js set the scene for a moonlit city; take it to black.
+  function darken() {
+    let scene = group
+    while (scene.parent) scene = scene.parent
+    if (!scene.isScene) return false
+    for (const light of scene.children) {
+      if (light.isHemisphereLight) light.intensity = .15
+      else if (light.isDirectionalLight) light.intensity = light.castShadow ? .16 : .06
+    }
+    scene.environmentIntensity = .3
+    scene.background?.set(0x04060a)
+    scene.fog?.color.set(0x05080d)
+    if (scene.fog) scene.fog.density = .019
+    return true
+  }
+  let dark = false
   return (time, camera) => {
+    if (!dark) dark = darken()
+    if (version !== lampState.version) relight()
     const eye = camera?.position
     if (eye) {
-      const sorted = real.map(l => ({ l, d2: (l.x-eye.x)**2 + (l.z-eye.z)**2 })).sort((a, b) => a.d2-b.d2)
-      const edge = sorted[pool.length].d2
+      const sorted = real.filter(l => l.lit).map(l => ({ l, d2: (l.x-eye.x)**2 + (l.z-eye.z)**2 })).sort((a, b) => a.d2-b.d2)
+      const edge = sorted[pool.length]?.d2 ?? 1e4
       pool.forEach((light, i) => {
+        if (!sorted[i]) return void (light.intensity = 0)
         const { l, d2 } = sorted[i]
         light.position.set(l.x, l.y-.15, l.z)
         // Fade to nothing where the next lamp would take over, so none pops.
-        light.intensity = 7 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
+        light.intensity = 10 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
       })
     }
     const on = time % 1.05 < .52

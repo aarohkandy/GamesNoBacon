@@ -5,8 +5,8 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
 import { createActor } from './cast.js';
-import { setFor, castFor, shotFor } from './shots.js';
-import { places, slide, walkUI } from './walk.js';
+import { setFor, castFor, shotFor, daylight, tide } from './shots.js';
+import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
 
 const UP = T.Object3D.DEFAULT_UP;
@@ -22,6 +22,16 @@ const gate = {
 const damp = T.MathUtils.damp;
 const vec = p => new T.Vector3(...p);
 const flat = v => v.setY(0).normalize();
+// A set still being built, or one that failed, borrows its neighbour.
+const borrow = {vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck'};
+// Where each person stands in the sets that already have marks. Elsewhere an anchor
+// named after them is used, or a clear spot beside the first person.
+const spots = {
+  deck:{mara:'mara', sil:'sil', teo:'rail_mara', ines:'bow', oda:'rail_sil'},
+  wheelhouse:{mara:'mara_door', sil:'sil_helm', teo:'mara_radio', ines:'mara_radio'},
+  quay:{mara:'gangway', sil:'sil'},
+  memory:{oda:'oda', ines:'ines', mara:'oda'},
+};
 
 // Loudness of a voice take, sixty values a second, for the mouth.
 async function envelope(url) {
@@ -106,14 +116,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
-      walk:() => null, pins() {}};
+      walk:() => null, pins() {}, consider() {}, preload() {}};
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
   const ray = new T.Raycaster();
   const sets = new Map();
   const events = new AbortController();
-  let current = null, shot = null, token = 0, walking = null, pinned = null;
+  let current = null, shot = null, token = 0, walking = null, pinned = null, face = null, shown = [];
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0, shotTime = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
@@ -123,7 +133,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   function loadSet(name) {
     if (sets.has(name)) return sets.get(name);
-    const made = (async () => {
+    let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
@@ -151,15 +161,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const a = data.anchors[id] ?? Object.values(data.anchors)[0];
         return {p:vec(a.p), yaw:a.yaw ?? 0};
       };
-      const actors = {};
-      const names = name === 'memory' ? ['oda', 'ines', 'mara'] : ['mara', 'sil'];
-      for (const who of names) {
-        const model = who === 'oda' ? 'mara' : who === 'ines' ? 'sil' : who;
-        const actor = await createActor(model, {silhouette:who === 'oda' || who === 'ines'});
-        actor.name = who;
-        actors[who] = actor;
-        scene.add(actor.root);
-      }
       let props = null;
       if (name === 'deck' || name === 'wheelhouse') {
         props = delivery(quality);
@@ -170,11 +171,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
         props.bag.visible = name === 'deck';
         scene.add(props.group);
       }
-      const set = {name, data, scene, key, rim, flame, actors, props, anchor, floor};
+      const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       await renderer.compileAsync(scene, camera);
       warm.push(set);
       return set;
     })();
+    if (borrow[name]) made = made.catch(error => {
+      console.warn('Afterlight set unavailable', name, error);
+      return loadSet(borrow[name]);
+    });
     made.catch(error => {
       console.warn('Afterlight set failed', name, error);
       sets.delete(name);
@@ -183,26 +188,63 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return made;
   }
 
+  function person(set, who) {
+    return set.loading[who] ??= (async () => {
+      // the night nine years ago is silhouettes against the gate light
+      let actor;
+      try { actor = await createActor(who, {silhouette:set.name === 'memory' && who !== 'mara'}); }
+      catch (error) {
+        console.warn('Afterlight person missing', who, error);
+        actor = await createActor(who === 'oda' ? 'mara' : 'sil', {silhouette:true});
+      }
+      actor.name = who;
+      actor.root.visible = false;
+      set.actors[who] = actor;
+      set.scene.add(actor.root);
+      return actor;
+    })();
+  }
+
+  /** The set, with everyone in `cast` loaded and their shaders compiled. */
+  async function stage(name, cast) {
+    const set = await loadSet(name);
+    const fresh = cast.some(who => !set.actors[who]);
+    await Promise.all(cast.map(who => person(set, who)));
+    if (fresh) await renderer.compileAsync(set.scene, camera);
+    return set;
+  }
+
   function place(set, cast, art) {
     for (const [who, actor] of Object.entries(set.actors)) actor.root.visible = cast.includes(who);
-    const put = (who, id, toward) => {
-      const actor = set.actors[who];
-      if (!actor) return;
-      const a = set.anchor(id);
-      let yaw = a.yaw;
-      if (toward) {
-        const b = set.anchor(toward).p;
-        yaw = Math.atan2(b.x - a.p.x, b.z - a.p.z);
+    const marks = new Map(), taken = [];
+    const {anchors, walk} = set.data;
+    for (const who of cast) {
+      let id = spots[set.name]?.[who] ?? (anchors[who] ? who : null);
+      if (set.name === 'wheelhouse' && who === 'mara' && /^radio|teo|^spire/.test(art)) id = 'mara_radio';
+      if (set.name === 'wheelhouse' && who === 'ines' && marks.get('mara') === 'mara_radio') id = 'mara_door';
+      let spot = id && anchors[id] ? set.anchor(id) : null;
+      if (!spot) {
+        const base = taken[0] ?? set.anchor(anchors.mara ? 'mara' : Object.keys(anchors)[0]);
+        const f = tmp.set(Math.sin(base.yaw), 0, Math.cos(base.yaw));
+        const beside = [[1.2, .1], [1, .8], [1, -.8], [0, 1], [0, -1], [-1, .5]].map(([ahead, right]) =>
+          base.p.clone().add(new T.Vector3(f.x * ahead + f.z * right, 0, f.z * ahead - f.x * right)));
+        const p = taken.length ? beside.find(q => (!walk?.polygon || canStand(walk, q.x, q.z)) &&
+          taken.every(t => t.p.distanceTo(q) > .7)) ?? beside[0] : base.p.clone();
+        spot = {p, yaw:base.yaw};
       }
-      actor.place(a.p, yaw);
-    };
-    if (set.name === 'deck') { put('mara', 'mara', 'sil'); put('sil', 'sil', 'mara'); }
-    else if (set.name === 'wheelhouse') {
-      const mara = /^radio|teo|^spire/.test(art) ? 'mara_radio' : 'mara_door';
-      put('mara', mara, 'sil_helm');
-      put('sil', 'sil_helm', mara);
-    } else if (set.name === 'memory') { put('oda', 'oda', 'ines'); put('ines', 'ines', 'oda'); put('mara', 'oda', 'water'); }
-    else { put('mara', 'gangway', 'sil'); put('sil', 'sil', 'gangway'); }
+      marks.set(who, id);
+      taken.push({...spot, who});
+    }
+    // two or three people face one another; one keeps the anchor's facing
+    for (const {who, p, yaw} of taken) {
+      const others = taken.filter(o => o.who !== who);
+      let turn = yaw;
+      if (others.length) {
+        const c = others.reduce((sum, o) => sum.add(o.p), new T.Vector3()).divideScalar(others.length);
+        if (Math.hypot(c.x - p.x, c.z - p.z) > .2) turn = Math.atan2(c.x - p.x, c.z - p.z);
+      }
+      set.actors[who]?.place(p, turn);
+    }
   }
 
   // How far the camera can stand before something in the set is in the way.
@@ -230,7 +272,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
 
   // One setup from the shot list, as camera position, target and lens.
-  function frame(set, want, art) {
+  function frame(set, want, cast) {
     const mark = set.name === 'memory' && gate[want.key];
     if (mark) { // silhouettes against hard light, never a face
       const [from, to, fov] = mark;
@@ -241,10 +283,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.rim.intensity = 30;
       return {pos, target, fov, aperture:.5, focus:pos.distanceTo(target)};
     }
-    const cast = castFor(set.name, art);
-    const who = set.actors[want.on] ?? set.actors.mara;
-    const otherName = cast.find(n => n !== want.on) ?? (want.on === 'mara' ? 'sil' : 'mara');
-    const other = set.actors[otherName]?.root.visible ? set.actors[otherName] : null;
+    const who = set.actors[want.on] ?? set.actors[cast[0]];
+    const otherName = cast.find(n => n !== who.name);
+    const other = otherName ? set.actors[otherName] : null;
     const A = who.head(new T.Vector3());
     const B = other ? other.head(new T.Vector3())
       : A.clone().add(tmp.set(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y)).multiplyScalar(1.6));
@@ -273,11 +314,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       fov = 27; aperture = .8;
     } else if (want.kind === 'insert') {
       const radio = want.on === 'radio';
-      if (radio) target.copy(set.anchor('radio').p);
-      else if (want.on === 'lantern' && set.props) set.props.mark('lamp', target);
-      else if (want.on === 'hands' && set.actors.sil) set.actors.sil.hand(target);
+      const holder = set.actors[cast.includes('sil') && want.on === 'hands' ? 'sil' : cast[0]];
+      if (want.on === 'lantern' && set.props) set.props.mark('lamp', target);
       else if (set.data.anchors[want.on]) target.copy(set.anchor(want.on).p);
-      else set.actors.mara.hand(target);
+      else holder.hand(target);
       if (want.on === 'water' || want.on === 'wheel') {
         at(target, [side, 1.7], [face, .4], [UP, want.on === 'water' ? .75 : .25]);
         fov = 34;
@@ -358,6 +398,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return t < line.length ? Math.max(0, Math.sin(t * 11) * .3 + Math.sin(t * 4.7) * .2 + .2) : 0;
   }
 
+  function express(actor, {brow = 0, smile = 0, frown = 0}) {
+    const values = {browUp:Math.max(0, brow), browDown:Math.max(0, -brow), smile, frown};
+    actor.root.traverse((/** @type {any} */ mesh) => {
+      for (const [key, value] of Object.entries(values)) {
+        const i = mesh.morphTargetDictionary?.[key];
+        if (i !== undefined) mesh.morphTargetInfluences[i] = value;
+      }
+    });
+  }
+
   function draw(now) {
     if (dead) return;
     tick = 0;
@@ -380,7 +430,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const other = Object.values(set.actors).find(a => a !== actor && a.root.visible);
         if (other && (!walking || other.root.position.distanceTo(actor.root.position) < 3)) look = other.head(lookAt);
       }
+      const weighed = face?.on === who;
+      if (weighed && face.eyesDown) {
+        look = actor.head(lookAt);
+        look.x += Math.sin(actor.root.rotation.y);
+        look.z += Math.cos(actor.root.rotation.y);
+        look.y -= .55;
+      }
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood});
+      if (weighed) express(actor, face);
     }
     if (!walking && shot) {
       // slow push-in and a breathing, hand-held frame; still for reduced motion
@@ -396,7 +454,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.props.mark('lamp', set.flame.position).y += .02;
       set.flame.intensity = .55 * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     } else {
-      set.actors.mara.hand(set.flame.position);
       set.flame.intensity = 0;
     }
     set.data.update?.(time, dt, camera);
@@ -432,22 +489,25 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** Stage one moment. Returns false when it has to be a black card. */
     show(spec) {
       if (dead) return false;
-      const {id = '', art = '', speaker = '', text = '', mood = 'rain'} = spec;
-      const set = spec.title ? 'quay' : setFor(id, art);
+      const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
+      const set = spec.title ? 'quay' : setFor(node, art);
+      const cast = spec.title ? ['mara', 'sil'] : castFor(set, art, node.lines?.map(l => l[0]));
       const who = speaker.toLowerCase();
       const key = speaker + '|' + text;
       if (key !== line.key) line = {key, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
       line.mood = mood;
-      if (!set) { this.black(); return false; }
-      const same = JSON.stringify([set, spec.title, id, art, spec.line, spec.choosing, spec.insert]);
+      const same = JSON.stringify([set, cast, spec.title, node.id, art, spec.line, spec.choosing, spec.insert]);
       if (same === lastSpec && current) { canvas.style.visibility = 'visible'; run(); return true; }
       lastSpec = same;
+      face = null;
       const request = ++token;
-      loadSet(set).then(loaded => {
+      // the person who was speaking a moment ago must not linger into the next set
+      stage(set, cast).then(loaded => {
         if (request !== token || dead) return;
         if (walking) return;
-        const cast = castFor(set, art);
         place(loaded, cast, art);
+        loaded.data.light?.(spec.title ? 'night' : daylight(node.time));
+        loaded.data.water?.(spec.title ? 0 : tide(node.time));
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
         enter(loaded);
@@ -458,9 +518,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const item = ['pencil', 'key', 'lamp', 'letters'].includes(spec.insert) && loaded.props;
           if (spec.insert === 'bag' && loaded.props) want = {kind:'bag', on:'mara', key:'bag'};
           else if (spec.insert) want = {kind:'insert', on:item ? 'lantern' : spec.insert, key:'insert:' + spec.insert};
-          else want = shotFor({set, art, speaker, line:spec.line, prev:this.shotKey, choosing:spec.choosing});
+          else want = shotFor({set:loaded.name, art, speaker, cast, line:spec.line, prev:this.shotKey, choosing:spec.choosing});
           this.shotKey = want.key;
-          cut(loaded, frame(loaded, want, art));
+          cut(loaded, frame(loaded, want, cast));
           if (item) {
             loaded.props.mark(spec.insert, shot.target);
             shot.pos.copy(shot.target).add(tmp.set(.12, .34, .42));
@@ -470,7 +530,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
             cut(loaded, shot);
           }
         }
-        canvas.dataset.ready = set;
+        shown = cast;
+        canvas.dataset.ready = loaded.name;
+        canvas.dataset.cast = cast.join(' ');
         run();
       }).catch(error => {
         console.warn('Afterlight film shot failed', error);
@@ -478,10 +540,22 @@ export function createFilm(host, {quality = 'high'} = {}) {
       });
       return true;
     },
+    /**
+     * Cut to the person a choice will cost, while the player weighs it.
+     * {on, brow, smile, frown, eyesDown}; on is a name or 'lantern'.
+     */
+    consider(want) {
+      if (dead || !current || walking || !want) return;
+      const lantern = want.on === 'lantern';
+      const on = !lantern && shown.includes(want.on) ? want.on : shown.includes('mara') ? 'mara' : shown[0];
+      face = lantern ? null : {...want, on};
+      // profile until the faces hold up straight on
+      cut(current, frame(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown));
+    },
     shotKey:'',
     /** Warm up sets one after another, so a cut never waits on a load. */
     preload(...names) {
-      names.reduce((before, name) => before.then(() => dead || loadSet(name)), Promise.resolve()).catch(() => {});
+      names.reduce((before, name) => before.then(() => dead || stage(name, ['mara'])), Promise.resolve()).catch(() => {});
     },
     black() {
       token++;
@@ -608,7 +682,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      Promise.all(['quay', 'deck', 'wheelhouse', 'memory'].map(loadSet)).then(([set]) => {
+      Promise.all([stage('quay', ['mara', 'sil']), stage('deck', ['mara', 'sil']), stage('wheelhouse', ['mara', 'sil']),
+        stage('memory', ['mara', 'oda', 'ines'])]).then(([set]) => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara', 'sil'], '');

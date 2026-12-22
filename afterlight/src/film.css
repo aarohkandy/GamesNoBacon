@@ -18,6 +18,8 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 #game[data-film=set][data-view=choices] .answer:nth-child(2) {animation-delay:-2.5s}
 #game[data-film=set][data-view=choices] .answer:is(:hover,:focus-visible) {border-color:var(--gold);background:#1a1208aa}
 #game[data-film=set][data-view=choices] .answer .glyph {display:none}
+#game[data-view=choices] .dilemma.decided .answer {pointer-events:none;transition:opacity .3s}
+#game[data-view=choices] .dilemma.decided .answer:not(.chosen),#game[data-view=choices] .dilemma.decided .decision-line {opacity:0;transition:opacity .3s}
 @keyframes hover-choice {from {translate:0 -3px} to {translate:0 4px}}
 @media(max-width:760px) {
   #game[data-film=set][data-view=choices] .answers {flex-direction:column;gap:8px}

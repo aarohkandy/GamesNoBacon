@@ -12,7 +12,8 @@ import * as THREE from 'three'
 const HEAD = 'varying vec2 vUv;\n'
 const DEPTH = `uniform sampler2D tDepth; uniform vec2 lensProj; uniform vec2 clip; // lensProj = P00,P11; clip = near,far
 float viewZ(vec2 uv){ float d=textureLod(tDepth,uv,0.).x; return clip.x*clip.y/(clip.y-d*(clip.y-clip.x)); }
-vec3 viewPos(vec2 uv){ float z=viewZ(uv); return vec3((uv*2.-1.)/lensProj.xy*z,-z); }
+// snap to the depth texel: half-res pixel centres fall between texels and band the floor
+vec3 viewPos(vec2 uv){ vec2 s=vec2(textureSize(tDepth,0)); uv=(floor(uv*s+.25)+.5)/s; float z=viewZ(uv); return vec3((uv*2.-1.)/lensProj.xy*z,-z); }
 `
 const LUMA = 'float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\n'
 

@@ -34,7 +34,7 @@ test('all ten tiers can still buy all three primary types at full-kit budgets', 
 })
 
 test('a surviving bot retains its primary and pays only for missing armor without rolling', () => {
-  const game = createGame({ seed: 1 })
+  const game = createGame({ seed: 1, money: 3200 })
   const [survivor, ...others] = game.players
   for (const p of others) p.bot = false
   assert.ok(buy(game, survivor, 'prism'))

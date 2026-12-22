@@ -46,8 +46,7 @@ function finishes(art) {
     zinc:scanned('rust',2.01,.67), slate:scanned('slate',1.18,.58),
     concrete:scanned('concrete',1.33,.82), timber:scanned('timber',2.95,.67),
     glass:glossy(.22,.39), tile, iron,
-    pane:lit(art.windows,.83,.19), sign:lit(art.signs,1.37,.52),
-    light:lit(art.signs,3.62,.44), print:lit(art.signs,.24,.78),
+    pane:lit(art.windows,.83,.19), sign:lit(art.signs,.95,.34), print:lit(art.signs,.24,.78),
     fixture:new THREE.MeshBasicMaterial({ vertexColors:true,color:new THREE.Color(3.8,3.8,3.8) }),
     stain:new THREE.MeshBasicMaterial({ map:art.grime.texture, transparent:true,opacity:.54,depthWrite:false })
   }

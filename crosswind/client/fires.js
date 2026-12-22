@@ -80,14 +80,22 @@ const premultiplied = {
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor
 }
 
-function source(scene, spec, index, profile, flow, clock) {
+// Set by the flood (city-changes.js): 0 burning, 1 drowned.
+export const fireOut = fires.map(() => 0)
+
+function wreckLayout(spec) {
   const car = vehicles.filter(v => v.burning)
     .sort((a, b) => Math.hypot(a.x - spec.x, a.z - spec.z) - Math.hypot(b.x - spec.x, b.z - spec.z))[0]
   const turn = car.yaw + Math.PI
   const offset = (car.x - spec.x) * Math.sin(turn) + (car.z - spec.z) * Math.cos(turn)
+  return { turn, offset, y: streetHeight(car.x, car.z), rows: tongues, floor: beds }
+}
+
+function source(scene, spec, index, profile, flow, clock, layout = wreckLayout(spec)) {
+  const { turn, offset, rows, floor } = layout
   const group = new THREE.Group()
   group.name = 'Hotspot ' + (index + 1)
-  group.position.set(spec.x, streetHeight(car.x, car.z), spec.z)
+  group.position.set(spec.x, layout.y, spec.z)
   group.rotation.y = turn
   const flicker = { value: 1 }
   // Number of flame sheets drawn this view: the puddle mirror needs fewer.
@@ -105,28 +113,40 @@ function source(scene, spec, index, profile, flow, clock) {
     group.add(mesh)
     return mesh
   }
-  add('burning bed', sheets(beds, offset), shaders(bedVertex, bedFragment, uniforms,
+  add('burning bed', sheets(floor, offset), shaders(bedVertex, bedFragment, uniforms,
     { ...premultiplied, polygonOffset: true, polygonOffsetFactor: -2 }), 19)
   const smoke = add('billowing smoke', parcels(profiles.high.puffs, 37121 + index, 12),
     shaders(smokeVertex, smokeFragment, uniforms), 20)
-  const flame = add('hot vapour', sheets(tongues, offset),
+  const flame = add('hot vapour', sheets(rows, offset),
     shaders(flameVertex, flameFragment, uniforms, premultiplied), 21)
   const sparks = add('cinders', parcels(profiles.high.sparks, 1337 + index, 8),
     shaders(sparksVertex, sparksFragment, uniforms, { blending: THREE.AdditiveBlending }), 23)
   sparks.layers.set(1)
   flame.onBeforeRender = (_renderer, _scene, camera) => {
-    sheetCount.value = camera.name === 'Blackwater reflected view' ? active.reflected : active.tongues
+    sheetCount.value = Math.min(rows.length, camera.name === 'Blackwater reflected view' ? active.reflected : active.tongues)
     flame.geometry.instanceCount = sheetCount.value
   }
   scene.add(group)
   function configure(next) {
     active = next
-    sheetCount.value = flame.geometry.instanceCount = next.tongues
+    sheetCount.value = flame.geometry.instanceCount = Math.min(next.tongues, rows.length)
     smoke.geometry.instanceCount = next.puffs
     sparks.geometry.instanceCount = next.sparks
   }
   configure(profile)
-  return { flicker, configure }
+  return { flicker, configure, group, flame, sparks }
+}
+
+// The same fire away from a wreck: a paraffin drum, a burning shop passage.
+export function buildBlaze(spec, rows, floor) {
+  const root = new THREE.Group()
+  const clock = { value: 0 }
+  const flicker = source(root, spec, 7, profiles.medium, { value: turbulentField(32) }, clock,
+    { turn: 0, offset: 0, y: 0, rows, floor })
+  return { root, tick(time) {
+    clock.value = time
+    flicker.flicker.value = 1 + .14 * Math.sin(time * 5.95) + .1 * Math.sin(time * 10.17) + .07 * Math.sin(time * 17.4)
+  } }
 }
 
 export function buildFires(scene, quality = 'medium') {
@@ -153,12 +173,13 @@ export function buildFires(scene, quality = 'medium') {
       const value = 1 + .13 * Math.sin(t * 5.95) * Math.sin(t * 1.37 + 1) + .11 * Math.sin(t * 10.17 + .23) +
         .065 * Math.sin(t * 17.4) + .045 * Math.cos(t * 26.93 - .19)
       sources[i].flicker.value = value
+      sources[i].flame.visible = sources[i].sparks.visible = fireOut[i] < .5
       const light = lights[i]
       if (!light) continue
       light.position.set(fire.x + fire.size * .19 * Math.sin(2.945 * t),
         fire.y + fire.size * (1.12 + .18 * Math.sin(4.75 * t) + .18 * value),
         fire.z + fire.size * .28 * Math.cos(3.16 * t))
-      light.intensity = 88 * fire.size * fire.size * value
+      light.intensity = 88 * fire.size * fire.size * value * (1 - fireOut[i])
       light.color.setRGB(1, .19 + .12 * (value - 1), .018)
     }
   }

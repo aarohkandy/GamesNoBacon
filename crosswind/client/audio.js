@@ -55,39 +55,6 @@ function soundBuffer(ctx, seconds, draw) {
   return buffer
 }
 
-const gear = {
-  // low resonance, air band, pitch sweep, tail, strength
-  pulse: [105, 3100, 600, 0.056, 0.78],
-  gust: [138, 5100, 830, 0.034, 0.69],
-  vector: [82, 3900, 395, 0.073, 0.93],
-  prism: [64, 2400, 265, 0.114, 1.12],
-}
-
-function tag(ctx, gun) {
-  const [base, air, chirp, tail, force] = gear[gun]
-  return soundBuffer(ctx, 0.16 + tail * 5, (note, brush) => {
-    brush(0, 1.3 * force, 670, 10800, 0.012)
-    note(0, force, base, tail, 260, 0.011)
-    note(0.001, 0.45, base * 1.95, tail * 0.61, 420, 0.008)
-    brush(0.002, 1.18 * force, 90, air, tail * 0.62)
-    note(0.004, 0.3, chirp * 0.55, 0.031, chirp * 1.63, 0.019)
-    brush(0.016, 0.58, 1250, 8300, 0.011)
-    brush(0.028, 0.52, 130, 1370, tail * 1.12, 0.012)
-    if (gun === 'prism') {
-      note(0.023, 0.15, 630, 0.118, 490, 0.041)
-      note(0.032, 0.1, 945, 0.085, 735, 0.041)
-      brush(0.061, 0.5, 300, 5100, 0.076)
-    } else if (gun === 'vector') {
-      note(0.021, 0.21, 235, 0.036, 220, 0.018)
-      brush(0.041, 0.53, 410, 7400, 0.021)
-    } else if (gun === 'pulse') {
-      note(0.035, 0.14, 531, 0.052, 335, 0.034)
-    } else {
-      note(0.013, 0.17, 1145, 0.023, -440, 0.016)
-    }
-  })
-}
-
 // Blackwater's 1947 arms: muzzle crack, chest thump, the action working and
 // a slap off the brick across the street.
 const reports = {
@@ -124,11 +91,21 @@ function report(ctx, gun) {
 }
 
 const signals = {
-  hit: [0.16, (n, b) => {
-    b(0, 1.5, 260, 2600, 0.02)
-    n(0, 0.55, 165, 0.032, 120, 0.01)
-    b(0, 0.7, 3200, 11000, 0.005)
-    n(0.003, 0.3, 1480, 0.02)
+  // Body hit: a boot-heel thud into a wet greatcoat. No ring, no top end.
+  hit: [0.22, (n, b) => {
+    b(0, 3.2, 90, 850, 0.022, 0.002)
+    b(0.004, 1.5, 250, 1500, 0.03, 0.004)
+    n(0, 0.85, 92, 0.04, 110, 0.012)
+  }],
+  // Head hit: the crack of bone and a struck brass cap badge that rings on.
+  head: [0.75, (n, b) => {
+    b(0, 3.4, 900, 14000, 0.0028, 0.0001)
+    b(0.002, 1.3, 300, 3200, 0.016)
+    n(0, 0.6, 140, 0.024, 190, 0.008)
+    n(0.004, 0.42, 2093, 0.13)
+    n(0.004, 0.24, 2101, 0.17)
+    n(0.004, 0.22, 3361, 0.082)
+    n(0.004, 0.14, 5236, 0.05)
   }],
   // Tram conductor's double ding.
   kill: [0.9, (n, b) => {
@@ -138,6 +115,22 @@ const signals = {
       n(at, 0.16, hz * 2.41, 0.07)
       n(at, 0.12, hz * 1.005, 0.21)
     }
+  }],
+  // The conductor's punch going through card.
+  ticket: [0.22, (n, b) => {
+    b(0, 0.55, 2500, 9000, 0.022, 0.012)
+    b(0.07, 1.6, 700, 6500, 0.006)
+    n(0.07, 0.3, 940, 0.012)
+    b(0.105, 1.1, 1500, 8000, 0.004)
+  }],
+  // One slow tram bell for the last one standing.
+  lastBell: [3.6, (n, b) => {
+    b(0, 0.7, 500, 4000, 0.008)
+    n(0, 0.32, 523, 0.75, 0, 0.02, 0.002)
+    n(0, 0.2, 526.5, 0.9)
+    n(0, 0.2, 1247, 0.42)
+    n(0, 0.1, 2093, 0.2)
+    n(0, 0.16, 262, 0.8)
   }],
 }
 
@@ -307,7 +300,6 @@ const music = {
   win: [-12, -5, 0, 4, 7],
   loss: [0, -2, -5, -12],
   start: [-12, -5],
-  kill: [7, 12],
   buy: [0, 7],
 }
 
@@ -359,6 +351,8 @@ export function createAudio(arena = 'cape') {
   let nextBell = Infinity
   let nextTick = 0
   let lastPhase = ''
+  let take = 0
+  let hush
   let closed = false
   const bank = new Map()
   const voices = new Set()
@@ -413,7 +407,8 @@ export function createAudio(arena = 'cape') {
     ambience = ctx.createGain()
     ambience.gain.value = 0
     ambience.gain.setTargetAtTime(0.055, ctx.currentTime, 0.7)
-    ambience.connect(effects)
+    hush = ctx.createGain()
+    ambience.connect(hush).connect(effects)
     if (arena === 'storm') {
       storm = createStorm(ctx, ambience)
     } else {
@@ -428,13 +423,14 @@ export function createAudio(arena = 'cape') {
   function emit(id, amount, pitch = 1, delay = 0, pan = 0, distance = 0, spatial = false) {
     // Preserve local feedback when all ten players fire at once.
     if (distance > 5 && voices.size >= 45) return
-    if (!bank.has(id)) {
-      const period = arena === 'storm'
-      bank.set(id, Object.hasOwn(gear, id) ? (period ? report : tag)(ctx, id)
-        : soundBuffer(ctx, ...(period && signals[id] || samples[id])))
+    const gun = Object.hasOwn(reports, id)
+    // Three takes of each gun, so a burst is not one sample stuttering.
+    const key = gun ? id + (take = (take + 1) % 3) : id
+    if (!bank.has(key)) {
+      bank.set(key, gun ? report(ctx, id) : soundBuffer(ctx, ...(signals[id] || samples[id])))
     }
     const source = ctx.createBufferSource()
-    source.buffer = bank.get(id)
+    source.buffer = bank.get(key)
     source.playbackRate.value = pitch
     const gain = ctx.createGain()
     gain.gain.value = amount / (1 + distance * 0.105)
@@ -479,7 +475,7 @@ export function createAudio(arena = 'cape') {
     const pitch = between(0.955, 1.052)
     switch (name) {
       case 'fire':
-        emit(Object.hasOwn(gear, gun) ? gun : 'pulse', 0.83, pitch, 0, pan, distance, true)
+        emit(Object.hasOwn(reports, gun) ? gun : 'pulse', 0.83, pitch, 0, pan, distance, true)
         break
       case 'pass':
         emit('pass', 0.63, between(0.83, 1.18), 0, pan, 0, true)
@@ -530,20 +526,29 @@ export function createAudio(arena = 'cape') {
         emit('ping', 0.3, 1.58)
         break
       case 'hit':
-        emit(head ? 'head' : 'hit', 0.75, pitch)
+        emit(head ? 'head' : 'hit', head ? 0.85 : 0.75, pitch)
+        break
+      case 'struck':
+        emit(head ? 'head' : 'hit', 0.55, pitch, 0, pan, distance, true)
+        break
+      case 'ticket':
+        emit('ticket', 0.5, 1, 0.14)
+        break
+      case 'lastBell':
+        emit('lastBell', 0.42, 1, 0.1)
         break
       case 'hurt':
       case 'eliminated':
+        if (head) emit('head', 0.6, 0.86)
         emit(name, 0.85, pitch, 0, pan)
         break
       default: {
-        if (name === 'kill' && arena === 'storm') {
-          if (head) emit('head', 0.48)
-          return void emit('kill', 0.72)
+        if (name === 'kill') {
+          emit(head ? 'head' : 'hit', head ? 0.85 : 0.75, pitch)
+          return void emit('kill', 0.62, 1, 0.07)
         }
         if (!Object.hasOwn(music, name)) return
-        const quick = name === 'kill' || name === 'buy'
-        if (name === 'kill' && head) emit('head', 0.48)
+        const quick = name === 'buy'
         music[name].forEach((semitone, i) => {
           emit('key', quick ? 0.48 : 0.59, 2 ** (semitone / 12), i * (quick ? 0.065 : 0.138))
         })
@@ -591,6 +596,11 @@ export function createAudio(arena = 'cape') {
     }
   }
 
+  // Last man standing: the city holds its breath (ambience down 6 dB).
+  function duck(on) {
+    hush?.gain.setTargetAtTime(on ? 0.5 : 1, ctx.currentTime, on ? 0.12 : 0.6)
+  }
+
   function dispose() {
     closed = true
     bank.clear()
@@ -600,5 +610,5 @@ export function createAudio(arena = 'cape') {
     return ctx && ctx.state !== 'closed' ? ctx.close() : Promise.resolve()
   }
 
-  return { unlock, setVolume, play, update, dispose }
+  return { unlock, setVolume, play, duck, update, dispose }
 }

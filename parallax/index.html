@@ -33,7 +33,7 @@
   <canvas id="game" aria-label="Parallax tactical arena"></canvas>
   <main id="menu" class="surface">
     <nav class="menu-nav" aria-label="Game options">
-      <a class="utility free-roam" href="/roam.html"><svg class="icon"><use href="#i-orbit"/></svg><span>Free roam</span></a>
+      <a class="utility free-roam" href="/roam.html" hidden><svg class="icon"><use href="#i-orbit"/></svg><span>Free roam</span></a>
       <button id="guide-button" class="utility" aria-label="Controls" data-open="guide"><svg class="icon"><use href="#i-keyboard"/></svg>Controls</button>
       <button id="settings-button" class="utility" aria-label="Settings" data-open="settings"><svg class="icon"><use href="#i-gear"/></svg>Settings</button>
     </nav>
@@ -51,9 +51,18 @@
             <path transform="translate(486)" d="M0 0h16l20 23L56 0h16L44 32l28 32H56L36 41 16 64H0l28-32Z"/>
           </svg>
         </h1>
-        <div class="kicker"><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
+        <div class="kicker" id="match-kicker" hidden><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
       </header>
-      <form id="match-form" inert>
+      <div id="title-menu">
+        <button type="button" id="carry" class="primary camera-button" disabled><svg class="icon"><use href="#i-camera"/></svg><span id="carry-label">Carry it home</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <button type="button" id="carry-mouse" class="primary" disabled><svg class="icon"><use href="#i-keyboard"/></svg><span>Play with mouse</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <button type="button" id="versus" class="utility"><svg class="icon"><use href="#i-person"/></svg>5v5 match</button>
+        <button type="button" id="start-over" class="text-button" hidden>Start over</button>
+        <p class="title-note">The camera stays on this computer. Nothing is recorded.</p>
+      </div>
+      <p id="menu-error" role="alert" hidden></p>
+      <form id="match-form" inert hidden>
+        <button type="button" id="to-title" class="text-button">Back</button>
         <div class="tabs" role="group" aria-label="Match type">
           <button type="button" id="mode-solo" aria-pressed="true"><svg class="icon"><use href="#i-person"/></svg>Solo vs bots</button>
           <button type="button" id="mode-lan" aria-pressed="false"><svg class="icon"><use href="#i-lan"/></svg>Private LAN</button>
@@ -74,7 +83,6 @@
           </div>
         </div>
         <div id="lan-guide" hidden></div>
-        <p id="menu-error" role="alert" hidden></p>
         <div class="launch">
           <button id="play" data-do="keyboard" type="submit" class="primary"><svg class="icon"><use href="#i-keyboard"/></svg><span id="play-label">Play with keyboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
           <button id="play-camera" data-do="camera" type="submit" class="primary camera-button"><svg class="icon"><use href="#i-camera"/></svg><span id="camera-label">Start with camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
@@ -82,7 +90,7 @@
         <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>On-device only. No recording.</span><button id="camera-practice" type="submit">Practice with camera</button><button type="button" data-open="guide" data-guide="camera">Guide</button></div>
       </form>
     </section>
-    <aside class="place" aria-label="Choose arena">
+    <aside class="place" aria-label="Choose arena" hidden>
       <div id="arena-load" role="status">Preparing arena…</div>
       <div class="kicker"><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 02</span></div>
       <h2 id="map-name">Aphelion</h2>
@@ -93,6 +101,17 @@
       </div>
     </aside>
   </main>
+  <section id="story" aria-label="Carry it home" hidden>
+    <div id="story-dim"></div>
+    <h2 id="story-card"></h2>
+    <p id="subtitle" role="status" aria-live="polite" hidden><b></b><span></span></p>
+    <p id="hands-lost" role="status" hidden>Show me your hands</p>
+    <div id="story-pause" role="dialog" aria-label="Paused" aria-modal="true" hidden>
+      <button type="button" id="story-resume" class="primary"><span>Resume</span></button>
+      <button type="button" class="utility" data-open="settings">Settings</button>
+      <button type="button" id="story-leave" class="text-button">Back to the title</button>
+    </div>
+  </section>
   <section id="range" class="surface" aria-label="Camera practice" hidden>
     <div class="range-instructions">
       <div class="kicker">Glove practice <i></i> <strong id="range-score">0 tags</strong></div>

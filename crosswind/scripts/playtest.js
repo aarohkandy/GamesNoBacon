@@ -82,7 +82,8 @@ const waitFor = async (predicate, seconds = 8) => {
 }
 async function join(c, team, lan = false) {
   const page = c.page
-  await page.fill('#name', c.name)
+  await page.locator('#options').evaluate(node => { node.open = true })
+    await page.fill('#name', c.name)
   await page.click('[data-team=' + team + ']')
   if (lan) await page.click('#mode-lan')
   c.game = null
@@ -327,7 +328,7 @@ try {
       assert.ok(!client.completed.players.some(p => p.roundStats || p.summary))
     }
     await p.locator('#personal-result').waitFor({ state:'visible', timeout:4500 })
-    assert.match(await p.locator('#personal-stats').innerText(), /damage.*CR/)
+    assert.match(await p.locator('#personal-stats').innerText(), /damage.*£/)
     await capture(p, 'round')
     console.log('Full round', left.completed.score, left.completed.reason, left.snapshots, right.snapshots)
     if (changeMatch) await switchArena(left, right)

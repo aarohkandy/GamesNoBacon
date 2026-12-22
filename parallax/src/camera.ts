@@ -33,6 +33,8 @@ export class LocalCamera {
     private readonly video: HTMLVideoElement,
     private readonly onFrame: (frame: DeliveredFrame) => void,
     private readonly onError: (message: string) => void,
+    // Campaign (BLACKOUT) cadence: 30 fps, 640 px, hands on every frame, no pose gate.
+    private readonly options: { campaign?: boolean } = {},
   ) {}
 
   stop() {
@@ -82,6 +84,9 @@ export class LocalCamera {
       const worker = new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
       signal.addEventListener('abort', () => worker.terminate(), { once: true })
 
+      const { campaign } = this.options
+      // A little under the frame period, so timer jitter does not halve a 30 fps camera.
+      const interval = campaign ? 1000 / 30 - 6 : 1000 / TARGET_FPS
       const clock = new FrameClock()
       this.clock = clock
       let suspendedAt = -Infinity
@@ -156,14 +161,18 @@ export class LocalCamera {
         schedule()
         const time = performance.now()
         if (busy || track.muted || document.hidden || video.readyState < 2 ||
-            video.currentTime === lastVideoTime || time - lastSent < 1000 / TARGET_FPS) return
+            video.currentTime === lastVideoTime || time - lastSent < interval) return
         lastVideoTime = video.currentTime
         lastSent = time
         busy = true
         frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), FRAME_TIMEOUT)
-        createImageBitmap(video, clock.bitmapOptions(video.videoWidth, video.videoHeight)).then(image => {
+        const { videoWidth: width, videoHeight: height } = video
+        const size: ImageBitmapOptions = campaign && width > 640
+          ? { resizeWidth: 640, resizeHeight: Math.round(height * 640 / width), resizeQuality: 'low' }
+          : clock.bitmapOptions(width, height)
+        createImageBitmap(video, size).then(image => {
           if (signal.aborted) return image.close()
-          const capture: Capture = { image, time }
+          const capture: Capture = { image, time, campaign }
           worker.postMessage(capture, [image])
         }).catch(error => {
           if (signal.aborted) return

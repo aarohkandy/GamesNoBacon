@@ -4,10 +4,10 @@ import { extname, join } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
-import { activateMap } from '../shared/arena.js'
 import { advanceRoom, setFastForward } from '../shared/fast-forward.js'
 import { eyeHeight, visible } from '../shared/physics.js'
-import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, step } from '../shared/game.js'
+import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, step, activate } from '../shared/game.js'
+import { GEAR } from '../shared/gear.js'
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -45,6 +45,24 @@ function cleanInput(msg, p) {
     aim: active && !!msg.aim, slot: active && (msg.slot === 1 || msg.slot === 2) ? msg.slot : 0,
     seq: clamp(msg.seq, 0, 2147483647)
   }
+}
+
+// Campaign match settings sent with the first join. Absent fields keep the
+// game's defaults; anything out of range is refused.
+const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
+const limits = {
+  mask: n => whole(n, 0, 31), tram: v => typeof v === 'boolean', botWait: n => whole(n, 0, 30), wins: n => whole(n, 1, 13), money: n => whole(n, 0, 12000),
+  live: n => whole(n, 30, 600),
+  gear: list => Array.isArray(list) && list.length <= 8 && list.every(id => typeof id === 'string' && Object.hasOwn(GEAR, id))
+}
+export function matchOptions(msg) {
+  const options = {}
+  for (const [key, valid] of Object.entries(limits)) {
+    if (msg[key] == null) continue
+    if (!valid(msg[key])) return null
+    options[key] = msg[key]
+  }
+  return options
 }
 
 export function queueInput(room, player, msg) {
@@ -124,7 +142,7 @@ function playerState(p, hidden = false) {
     x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, vx: p.vx, vy: p.vy, vz: p.vz,
     crouch: p.crouch, walk: p.walk, aim: p.aim, grounded: p.grounded,
     interact: p.interact, action: p.action, lastShot: p.lastShot, lastSeq: p.lastSeq,
-    killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, jumpHeld: p.jumpHeld
+    killBy: p.killBy, eliminatedAt: p.eliminatedAt, bloom: p.bloom, burst: p.burst, jumpHeld: p.jumpHeld
   }
 }
 
@@ -163,7 +181,7 @@ function coarseSound(source, listener) {
 }
 
 export function snapshot(g, since, owner, watched = undefined) {
-  activateMap(g.map, g.tram?.shift)
+  activate(g)
   const allies = g.players.filter(p => p.team === owner.team && p.alive)
   const listener = owner.alive ? owner : allies.find(p => p.id === watched) || allies[0] || owner
   const friendly = id => g.players.some(p => p.id === id && p.team === owner.team)
@@ -199,6 +217,10 @@ export function snapshot(g, since, owner, watched = undefined) {
     ? { ...g.tram, activatedBy: 0 } : g.tram
   return {
     time: g.time, mode: g.mode, map: g.map, phase: g.phase, round: g.round, score: g.score,
+    wins: g.wins, gear: g.gear, city: g.city,
+    // Who did it stays secret from the other side until the night is over.
+    ledger: g.mode === 'lan' && g.phase !== 'finished'
+      ? g.ledger.map(entry => entry.team === owner.team ? entry : { ...entry, name: null, crushed: undefined }) : g.ledger,
     call: g.calls?.[owner.team] ?? null, awaitPartner: !!g.awaitPartner, remaining: g.remaining, level: g.level, winner: g.winner, reason: g.reason,
     device: g.device, tram, feed: g.feed, events,
     summary: !owner.waiting && (g.phase === 'end' || g.phase === 'finished') ? { ...owner.roundStats } : undefined,
@@ -380,6 +402,8 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
             (msg.team != null && !['auto', 'a', 'b'].includes(msg.team))) return reject('Invalid player settings.')
         const map = msg.map ?? 'cape'
         if (!['storm', 'cape', 'ridge'].includes(map)) return reject('Unknown arena.')
+        const options = matchOptions(msg)
+        if (!options) return reject('Invalid match settings.')
         const attempt = typeof msg.resumeAttempt === 'string' &&
           /^[0-9a-f]{32}$/.test(msg.resumeAttempt) ? msg.resumeAttempt : null
         if (msg.resumeToken != null) {
@@ -397,7 +421,7 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
         }
         if (msg.mode === 'lan' && shared) room = shared
         else {
-          const game = createGame({ map, mode: msg.mode, level: msg.level, seed: randomBytes(4).readUInt32LE() })
+          const game = createGame({ ...options, map, mode: msg.mode, level: msg.level, seed: randomBytes(4).readUInt32LE() })
           game.awaitPartner = msg.mode === 'lan' && msg.waitForPartner === true
           room = { game, lobbyFlush: 0, inputs: new Map(), clients: new Set(), seats: new Map(), paused: false }
           rooms.add(room)

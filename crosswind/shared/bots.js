@@ -1,19 +1,20 @@
 // Crosswind's server-side players only know their own squad, the uplink state,
 // and contacts acquired through sight, sound, or a delayed teammate report.
-import { bounds, nav, sites, spawns, tramShift } from './arena.js'
+import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
-import { GEAR } from './gear.js'
+import { CHANGES, changed } from './changes.js'
+import { GEAR, recoil } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
 const names = ['Rookie', 'Cadet', 'Patrol', 'Scout', 'Regular', 'Specialist', 'Veteran', 'Elite', 'Ace', 'Tempest']
 // Small changes to individual ability compound across a five-player side.
-// Narrow the spacing around Regular so adjacent tiers stay competitive.
-const ability = [0, .217, .288, .349, 4 / 9, .49, .533, .591, .645, 1]
+// Levels 1-3 are slow and loose so a new player wins early; 7 and up are hard.
+const ability = [0, .1, .18, .28, .42, .55, .7, .79, .88, 1]
 export const BOT_LEVELS = names.map((name, i) => {
   const t = ability[i]
   return Object.freeze({
     name,
-    reaction: .78 - .595 * t,
+    reaction: .92 - .735 * t,
     scan: .25 - .184 * t,
     decision: .97 - .76 * t,
     memory: 1.25 + 4.25 * t,
@@ -41,7 +42,7 @@ const point = ({ x, z }) => ({ x, z })
 const graphs = new WeakMap()
 function navigation() {
   const layout = trackState()
-  const variants = graphs.get(nav) || []
+  const variants = graphs.get(boxes) || []
   if (variants[layout]) return variants[layout]
   const nodes = []
   function add(p) {
@@ -64,8 +65,8 @@ function navigation() {
       }
     }
   }
-  variants[layout] = { nodes, anchors: layout ? nav.filter(n => free(n, n)) : nav }
-  graphs.set(nav, variants)
+  variants[layout] = { nodes, anchors: nav.filter(n => free(n, n)) }
+  graphs.set(boxes, variants)
   return variants[layout]
 }
 
@@ -144,8 +145,9 @@ function squadFor(game, p) {
     plan = (plan + Math.imul(rematch, 0x9e3779b9)) >>> 0
     state = {
       round: game.round, rematch, start: game.time, nav, minds: new WeakMap(), plan,
-      a: { rotation: (plan >>> 2) % 5, main: sites[plan % sites.length], switchRoll: (plan >>> 13) % 100 },
-      b: { rotation: (plan >>> 8) % 5, switchRoll: (plan >>> 20) % 100 },
+      mask: game.city?.mask ?? 0, burns: [],
+      a: { rotation: (plan >>> 2) % 5, main: sites[plan % sites.length], switchRoll: (plan >>> 13) % 100, changeRoll: (plan >>> 5) % 100 },
+      b: { rotation: (plan >>> 8) % 5, switchRoll: (plan >>> 20) % 100, changeRoll: (plan >>> 25) % 100 },
     }
     matches.set(game, state)
   }
@@ -163,7 +165,42 @@ function squadFor(game, p) {
     }
     state.minds.set(p, b)
   }
-  return [b, state[p.team], game.time - state.start]
+  // A freshly burned shopfront stays hot for 12 s. Keep bots out of it.
+  const mask = game.city?.mask ?? 0
+  if (mask !== state.mask) {
+    for (const [i, c] of (CHANGES[game.map] || []).entries()) {
+      if (mask & ~state.mask & (1 << i) && c.kind === 'open' && c.trigger.shoot) {
+        state.burns.push({ x: c.trigger.shoot.x, z: c.trigger.shoot.z, until: game.time + 12 })
+      }
+    }
+    state.mask = mask
+  }
+  return [b, state[p.team], game.time - state.start, state]
+}
+
+const activeChanges = game => (CHANGES[game.map] || []).filter(c => changed(game.city?.mask ?? 0, game.map, c.id))
+const inZone = (zone, p) => !!zone && p.x >= zone.minX && p.x <= zone.maxX && p.z >= zone.minZ && p.z <= zone.maxZ
+
+// Water and ice give walkers away. 'flood' also carries twice as far; null is dry.
+export function loudGround(game, p) {
+  return activeChanges(game).find(c => (c.kind === 'flood' || c.kind === 'ice') && inZone(c.zone, p))?.kind ?? null
+}
+
+const CALLS = {
+  tram: ["they've moved the tram!", "tram's moving."],
+  hydrant: ["they've broken the standpipe!", "standpipe's open. Street's flooding."],
+  chandlery: ["they've opened the chandlery!", "chandlery's burned through."],
+  crane: ["they've dropped the load! Dock Lane's shut.", "load's down. Dock Lane's shut."],
+  fusebox: ["they've killed the avenue lights!", "avenue's dark."]
+}
+// The squad's radio line for a 'change' or 'tram' event, as heard by one team.
+export function radioLine(game, e, team) {
+  const id = e.type === 'tram' ? 'tram' : e.id
+  const actor = e.type === 'tram' ? e.id : e.by
+  const by = e.team ?? game.players.find(p => p.id === actor)?.team
+  const speaker = game.players.find(p => p.team === team && p.alive && p.bot && p.id !== actor)
+  const text = CALLS[id]?.[by === team ? 1 : 0] ?? CHANGES[game.map]?.find(c => c.id === id)?.line
+  return speaker && text ? speaker.name + ': ' + text : ''
 }
 
 // Read only this squad's radio. Keep following the previous call until the
@@ -201,21 +238,23 @@ function perceive(game, p, b, radio, skill) {
     const previous = b.memory.get(foe.id)
     const recent = previous && now - previous.time < .55
     const heard = now - foe.lastShot < .35 && d < skill.hearing
-    const footsteps = !foe.walk && !foe.crouch && d < skill.hearing * .32 &&
-      Math.hypot(foe.vx, foe.vz) > 3.4 && (!b.sound || now - b.sound.time > .38)
+    const ground = loudGround(game, foe)
+    const footsteps = !foe.crouch && (ground || !foe.walk) && d < skill.hearing * (ground === 'flood' ? .64 : .32) &&
+      Math.hypot(foe.vx, foe.vz) > (ground ? 1.5 : 3.4) && (!b.sound || now - b.sound.time > .38)
     if ((heard && (!b.sound || b.sound.time < foe.lastShot)) || footsteps) {
       // Hearing draws attention to a general direction, including around corners.
       b.sound = { x: foe.x + (b.random() - .5) * 4, z: foe.z + (b.random() - .5) * 4, time: now }
     }
     const halfArc = Math.min(Math.PI * .45, skill.fov + (recent ? .11 : 0))
     if (Math.abs(angle(heading(p, foe) - p.yaw)) > halfArc) continue
+    if (d > 12 && activeChanges(game).some(c => c.kind === 'dark' && inZone(c.zone, foe))) continue
     const top = eye(foe)
     if (!visible(p.x, p.z, foe.x, foe.z, sourceY, top)) continue
     const chest = top - (foe.crouch ? .22 : .31)
     const height = visible(p.x, p.z, foe.x, foe.z, sourceY, chest) ? chest : top
     const elapsed = recent ? Math.max(.04, now - previous.time) : 1
     const record = {
-      ...point(foe), height, time: now, id: foe.id,
+      ...point(foe), height, top: top + .05, time: now, id: foe.id,
       ready: recent ? previous.ready : now + skill.reaction * (.87 + .28 * b.random()),
       vx: recent ? clamp((foe.x - previous.x) / elapsed, -6, 6) : 0,
       vz: recent ? clamp((foe.z - previous.z) / elapsed, -6, 6) : 0,
@@ -237,7 +276,7 @@ function perceive(game, p, b, radio, skill) {
 }
 
 const nearestTo = (list, goal) => list.reduce((a, b) => dist(a, goal) < dist(b, goal) ? a : b)
-const nearAnchor = (x, z) => nearestTo(tramShift ? navigation().anchors : nav, { x, z })
+const nearAnchor = (x, z) => nearestTo(navigation().anchors, { x, z })
 // Locate lane entrances in the active map's own anchor set. The outer
 // approaches line up with their site and the central route joins both bases.
 function lane(depth, flank = null) {
@@ -265,6 +304,32 @@ function holdPosition(site, slot, attacking) {
   return nearAnchor(site.x + dx * direction, site.z + dz)
 }
 
+// The furthest point still in view along the enemy's way in: the corner to pre-aim.
+function approach(p, from) {
+  let seen = from
+  const route = botRoute(p, from)
+  for (const n of route) {
+    if (!visible(p.x, p.z, n.x, n.z, 1.55, 1.55)) break
+    seen = n
+  }
+  return seen
+}
+
+// Shift a hold a few steps so low cover hides the legs while the eyes still see in.
+function coverPost(post, from) {
+  const watch = approach(post, from)
+  let best = post, limit = 4.5
+  for (const n of navigation().nodes) {
+    const d = dist(n, post)
+    if (d < limit && !visible(watch.x, watch.z, n.x, n.z, 1.55, .7) &&
+        visible(n.x, n.z, watch.x, watch.z) && free(post, n)) {
+      best = n
+      limit = d
+    }
+  }
+  return best
+}
+
 // Pick a place that actually overlooks this placement, not just the site centre.
 function watchPosition(device, preferred, previous, posts) {
   let post = preferred, best = Infinity
@@ -281,8 +346,8 @@ function watchPosition(device, preferred, previous, posts) {
   return post
 }
 
-function findCover(p, target) {
-  let best = null, limit = 8
+function findCover(p, target, reach = 8) {
+  let best = null, limit = reach
   for (const n of navigation().nodes) {
     const d = dist(p, n)
     if (d < limit && free(p, n, .37) && !visible(n.x, n.z, target.x, target.z, 1.25, target.height)) {
@@ -293,19 +358,23 @@ function findCover(p, target) {
   return best
 }
 
+function wantsTram(p, radio, skill) {
+  const eastPressure = p.team === 'a' ? radio.main.id === 'B' : radio.report?.x > 0
+  return radio.switchRoll < 16 + skill.teamwork * 23 + (eastPressure ? 12 : 0)
+}
+
 // Inside runners can open Clock Avenue. A defending scout can instead
 // obstruct the Gallery approach. Leave human operators and allies on the
 // track alone, and abandon the diversion when contact or an uplink takes priority.
 function choosePanel(game, p, b, radio, skill, elapsed) {
-  if (!game.tram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
+  if (game.level <= 3 || !game.tram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
       game.device || (b.called && !p.interact) || elapsed < 2.7 || elapsed > 14 || game.remaining < 24 ||
       b.focus || p.hp < 35 || !p.ammo || p.reload > 0 || game.time - p.lastHurt < 2 ||
       (b.contact && game.time - b.contact.time < 1.6) ||
       (radio.deploy && game.time - radio.deploy.time < 5)) return null
   const attack = p.team === 'a'
   if (b.role !== (attack ? 'inside' : 'scout')) return null
-  const eastPressure = attack ? radio.main.id === 'B' : radio.report?.x > 0
-  if (radio.switchRoll >= 16 + skill.teamwork * 23 + (eastPressure ? 12 : 0)) return null
+  if (radio.used || !wantsTram(p, radio, skill)) return null
   const panel = PANELS[attack ? 0 : 1]
   if (dist(p, panel) > 11) return null
   for (const q of game.players) {
@@ -316,6 +385,59 @@ function choosePanel(game, p, b, radio, skill, elapsed) {
     if (clearPath(q.x, q.z, q.x, q.z, .35) && !clearPath(q.x, q.z, q.x, q.z, .35, true)) return null
   }
   return panel
+}
+
+// One bot a side a round puts a mark on the city: attackers open and darken,
+// defenders flood and shut. The crane also works as a trap on whoever is under it.
+function chooseChange(game, p, b, radio, skill, elapsed) {
+  const now = game.time
+  if (game.level <= 3 || b.focus || !p.ammo || p.reload > 0 || p.hp < 30 || now - p.lastHurt < 1.5) return null
+  const attack = p.team === 'a'
+  const spent = radio.used || game.ledger?.some(e => e.round === game.round && e.team === p.team) ||
+    (game.tram && game.tram.activatedBy == null && elapsed <= 14 && wantsTram(p, radio, skill))
+  for (const c of CHANGES[game.map] || []) {
+    if (changed(game.city?.mask ?? 0, game.map, c.id)) continue
+    const t = c.trigger.shoot || c.trigger.hold
+    const d = dist(p, t)
+    const sees = () => !c.trigger.shoot || (d < 30 && visible(p.x, p.z,
+      t.x + (p.x - t.x) * .7 / Math.max(d, 1), t.z + (p.z - t.z) * .7 / Math.max(d, 1), eye(p), t.y))
+    if (game.level >= 5 && c.kind === 'close' && c.trigger.shoot) {
+      const under = [b.sound, radio.report].some(r => r && now - r.time < 1.5 && inZone(c.zone, r))
+      if (under && !game.players.some(q => q.alive && q.team === p.team && inZone(c.zone, q)) && sees()) return c
+    }
+    if (radio.claim && now < radio.claim.until) {
+      if (radio.claim.by === p.id && radio.claim.id === c.id && sees()) return c
+      continue
+    }
+    if (spent || game.device || b.called || elapsed < 2.7 || elapsed > 14 || (b.contact && now - b.contact.time < 1.6) ||
+        attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 14 : 11) ||
+        radio.changeRoll >= 30 + skill.teamwork * 40 || !sees()) continue
+    radio.claim = { id: c.id, by: p.id, until: now + (c.trigger.shoot ? 4 : 7) }
+    radio.used = true
+    return c
+  }
+  return null
+}
+
+// Tap the brass tag (or walk up and hold the wheel). Slow taps need no recoil control.
+function work(p, b, skill, change, u, dt, now) {
+  const t = change.trigger.shoot || change.trigger.hold
+  const d = Math.max(.3, dist(p, t))
+  const turn = skill.turn * dt
+  const yaw = heading(p, t)
+  u.yaw = p.yaw + clamp(angle(yaw - p.yaw), -turn, turn)
+  if (change.trigger.hold) {
+    if (d < 1.2) u.interact = true
+    else return false
+    return true
+  }
+  const pitch = Math.atan2(t.y - eye(p), d)
+  u.pitch = p.pitch + clamp(pitch - p.pitch, -turn, turn)
+  if (now >= b.pause && p.cooldown <= 0 && Math.abs(angle(yaw - u.yaw)) < .2 / d && Math.abs(pitch - u.pitch) < .2 / d) {
+    u.fire = true
+    b.pause = now + .42
+  }
+  return true
 }
 
 const onObjective = (game, q) => q.alive && q.interact > 0 && !(game.tram && tramControl(q))
@@ -391,9 +513,16 @@ function decide(game, p, b, radio, skill, elapsed) {
     }
     if (b.role === 'scout' && elapsed < 17) return lane(.64)
     if (allies.length === 1 && elapsed > 25) return holdPosition(sites[Math.floor(elapsed / 12) % 2], 0, false)
-    return holdPosition(assigned, Math.floor(b.slot / 2), false)
+    const post = holdPosition(assigned, Math.floor(b.slot / 2), false)
+    return skill.accuracy > .25 ? coverPost(post, spawns.a[0]) : post
   }
 
+  // Two or three down and the push has stalled: a sharp squad switches sites once.
+  radio.peak = Math.max(radio.peak ?? 0, allies.length)
+  if (!radio.rotated && radio.peak >= 4 && allies.length <= 3 && elapsed > 18 && radio.switchRoll < skill.teamwork * 50) {
+    radio.rotated = true
+    radio.main = sites.find(s => s !== radio.main)
+  }
   const main = b.called || radio.main
   // The outer pair advances along the quay, two use the centre and one
   // pressures the other site. An ally entering a site calls the rest in.
@@ -498,18 +627,30 @@ function aim(game, p, b, skill, waypoint, u, dt) {
       b.noiseX = (b.random() * 2 - 1) * skill.error
       b.noiseY = (b.random() * 2 - 1) * skill.error * .67
     }
-    yaw = heading(p, tracked) + b.noiseX
-    pitch = Math.atan2(focus.height - eye(p), range) + b.noiseY
+    // The offset the server will add to the next bullet. Better bots pull against more of it.
+    const kick = recoil({ gun: p.gun, bloom: p.bloom || 0, burst: now - p.lastShot > .35 ? 0 : p.burst })
+    yaw = heading(p, tracked) + b.noiseX - kick.yaw * skill.accuracy
+    pitch = Math.atan2((b.head ? focus.top : focus.height) - eye(p), range) + b.noiseY - kick.pitch * skill.accuracy
     if (now >= focus.ready && p.ammo > 0 && !p.reload && p.cooldown <= 0 &&
         now >= b.pause && Math.abs(angle(yaw - p.yaw)) < .012 + .3 / range &&
         Math.abs(pitch - p.pitch) < .022 + .31 / range &&
         visible(p.x, p.z, tracked.x, tracked.z, eye(p), focus.height)) {
       if (b.burst <= 0) {
+        // Only the sharp tiers go for the one-tap head.
+        b.head = b.random() < (skill.accuracy - .45) * .8
         b.burst = range < 11 ? 5 + Math.floor(b.random() * 4) : 2 + Math.floor(b.random() * 3)
       }
       u.fire = true
       b.burst--
-      if (!b.burst) b.pause = now + .56 - .34 * skill.accuracy + .17 * b.random()
+      if (!b.burst) {
+        b.pause = now + .62 - .4 * skill.accuracy + .17 * b.random()
+        // Peek: duck back behind near cover between bursts, then swing out again.
+        if (skill.accuracy > .4 && range > 8 && b.random() < skill.accuracy * .7) {
+          b.hide = findCover(p, focus, 2.6)
+          b.peek = b.hide && point(p)
+          b.hideUntil = b.pause
+        }
+      }
     }
   } else if (memory && !focus) {
     yaw = heading(p, memory)
@@ -518,8 +659,12 @@ function aim(game, p, b, skill, waypoint, u, dt) {
   } else if (waypoint && !focus) {
     yaw = heading(p, waypoint)
   } else if (!focus) {
-    const guard = game.device && p.team === 'a' ? game.device : spawns[p.team === 'a' ? 'b' : 'a'][0]
-    yaw = heading(p, guard) + Math.sin(now * .88 + b.slot) * .76
+    // Settled: hold one angle on the way in, with a slow check either side.
+    if (!b.watch || dist(p, b.watch.from) > 1.5) {
+      b.watch = { from: point(p), at: approach(p, spawns[p.team === 'a' ? 'b' : 'a'][0]) }
+    }
+    const guard = game.device && p.team === 'a' ? game.device : b.watch.at
+    yaw = heading(p, guard) + Math.sin(now * .88 + b.slot) * (.62 - .4 * skill.accuracy)
   }
   const maxTurn = Math.max(0, dt) * skill.turn
   u.yaw = p.yaw + clamp(angle(yaw - p.yaw) * Math.min(1, dt * (7 + 13 * skill.accuracy)), -maxTurn, maxTurn)
@@ -549,7 +694,13 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
       dz = sz
     }
   }
-  if (b.focus && now >= b.focus.ready && !b.retreat && !urgent) {
+  const duck = !urgent && b.hide && now < b.hideUntil ? b.hide
+    : !urgent && b.peek && now - b.hideUntil < .7 ? b.peek : null
+  if (duck && dist(p, duck) > .25) {
+    const d = dist(p, duck)
+    dx = (duck.x - p.x) / d
+    dz = (duck.z - p.z) / d
+  } else if (b.focus && now >= b.focus.ready && !b.retreat && !urgent) {
     if (now >= b.dodgeAt) {
       b.dodge = b.random() < .5 ? -1 : 1
       b.dodgeAt = now + .5 + b.random() * .82
@@ -569,11 +720,17 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
   } else if (!waypoint && p.team === 'b' && skill.accuracy > .4) {
     u.crouch = b.crouchBias > .5
   }
+  // Near a known enemy, cross water and ice without a sound.
+  if (game.level >= 5 && !urgent && !b.focus && b.contact && now - b.contact.time < 4 &&
+      dist(p, b.contact) < 20 && loudGround(game, p)) u.crouch = true
   const n = Math.max(1, Math.hypot(dx, dz))
   u.forward = (-Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz) / n
   u.strafe = (Math.cos(u.yaw) * dx - Math.sin(u.yaw) * dz) / n
   b.moving = Math.abs(u.forward) + Math.abs(u.strafe) > .25
 }
+
+// Whether this bot asked to move on its last tick; the match check looks for stuck ones.
+export const botMoving = (game, p) => !!matches.get(game)?.minds.get(p)?.moving
 
 export function botInput(game, p, dt) {
   const u = {
@@ -582,23 +739,37 @@ export function botInput(game, p, dt) {
   }
   if (!p.alive || game.phase !== 'live') return u
   const skill = BOT_LEVELS[clamp(Math.round(game.level) - 1, 0, 9)]
-  const [b, radio, elapsed] = squadFor(game, p)
+  const [b, radio, elapsed, state] = squadFor(game, p)
   const now = game.time
   const layout = trackState()
-  if (b.layout !== layout) {
+  if (b.layout !== layout || b.boxes !== boxes) {
     b.layout = layout
+    b.boxes = boxes
     b.route = []
-    b.post = null
+    b.post = b.watch = b.hide = b.peek = null
     b.think = b.retryAt = 0
   }
   if (layout === 1 && leaveTrack(p, u)) return u
   if (now >= b.scan) perceive(game, p, b, radio, skill)
   hearCall(game, p, b, skill, elapsed)
   if (operate(game, p, b, radio)) {
+    b.moving = false
     u.interact = true
     return u
   }
   const urgent = deadlineTarget(game, p, b.called)
+  // Shot from somewhere unseen: get behind something instead of standing there.
+  if (!b.focus && !urgent && skill.accuracy > .2 && now - p.lastHurt < .1 && b.sound && now - b.sound.time < .5 &&
+      !(b.hide && now < b.hideUntil)) {
+    b.hide = findCover(p, { ...b.sound, height: 1.4 }, 5)
+    b.peek = null
+    b.hideUntil = now + 1.3
+  }
+  const change = !urgent && chooseChange(game, p, b, radio, skill, elapsed)
+  if (change && work(p, b, skill, change, u, dt, now)) {
+    b.moving = false
+    return u
+  }
   const panel = choosePanel(game, p, b, radio, skill, elapsed)
   if (panel !== b.panel) {
     b.panel = panel
@@ -609,6 +780,9 @@ export function botInput(game, p, dt) {
     b.retreat = null
     b.goal = urgent
     b.think = 0
+  } else if (change) {
+    // A wheel or lever: walk up to it first.
+    b.goal = point(change.trigger.hold)
   } else if (panel) {
     b.goal = { x: panel.x, z: panel.z + panel.side }
     b.entry = Math.max(1, b.entry)
@@ -616,6 +790,7 @@ export function botInput(game, p, dt) {
       const turn = skill.turn * dt
       u.yaw += clamp(angle(heading(p, panel) - p.yaw), -turn, turn)
       u.pitch += clamp(-.21 - p.pitch, -turn, turn)
+      b.moving = false
       u.interact = true
       return u
     }
@@ -627,6 +802,13 @@ export function botInput(game, p, dt) {
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
+  for (const fire of state.burns) {
+    if (now >= fire.until || dist(p, fire) > 2.6) continue
+    const d = Math.max(.01, dist(p, fire)), dx = (p.x - fire.x) / d, dz = (p.z - fire.z) / d
+    u.forward = -Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz
+    u.strafe = Math.cos(u.yaw) * dx - Math.sin(u.yaw) * dz
+    b.moving = true
+  }
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2
   const low = p.ammo <= GEAR[p.gun].mag * .34

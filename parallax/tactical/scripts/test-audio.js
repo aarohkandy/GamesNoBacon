@@ -142,7 +142,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<title>Audio test</title>' })
-    if (!['/client/audio.js', '/client/ambience.js', '/shared/gear.js',
+    if (!['/client/audio.js', '/client/ambience.js', '/client/flypast-audio.js', '/shared/gear.js',
       '/shared/arena.js', '/shared/cape.js', '/shared/ridge.js'].includes(path)) return route.abort()
     return route.fulfill({ path: fileURLToPath(new URL('..' + path, import.meta.url)) })
   })

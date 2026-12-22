@@ -1,6 +1,7 @@
 import { walls } from './city-mesh.js'
 import { buildYard, yardStyle } from './city-courtyards.js'
-import { selectPane } from './city-paint.js'
+import { selectPane, signLamps, lampSpread } from './city-paint.js'
+import { gooseneck } from './city-fittings.js'
 import { bayOverlap, dormers, landmarks } from './city-landmarks.js'
 import { boxes } from '../shared/storm.js'
 
@@ -197,6 +198,7 @@ function groundShop(f, art, w, tone, random, high, shop) {
   f.relief(0,3.44,.02,w-.31,1.33,.34,surround,'timber')
   f.relief(0,3.215,.115,inner+.12,.81,.105,iron,'iron')
   f.plane(0,3.22,.123,Math.min(5.55,inner),.746,0xffffff,'sign',art.signs.tiles[shop])
+  signLamps(shop).forEach((on,k) => gooseneck(f,(k?1:-1)*Math.min(5.55,inner)*(.5-lampSpread),3.86,.28,.3,on))
   f.relief(0,2.799,.157,inner+.17,.087,.207,brass,'zinc')
   f.relief(0,3.67,.244,w-.1,.154,.31,surround,'timber')
   f.relief(0,3.93,.29,w+.12,.247,.40,light,'concrete')
@@ -213,7 +215,8 @@ function marquee(f, art, u, title) {
     const face = f.child(u,.9,side*Math.PI/2)
     const uv = art.signs.tiles[title]
     const upright = [uv[2],uv[3],uv[4],uv[5],uv[6],uv[7],uv[0],uv[1]]
-    face.plane(0,6.44,.121,1.02,height-.06,0xffffff,'light',upright)
+    face.plane(0,6.44,.121,1.02,height-.06,0xffffff,'sign',upright)
+    gooseneck(face,0,8.5,.05,.42,true)
   }
 }
 

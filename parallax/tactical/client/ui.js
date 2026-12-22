@@ -3,6 +3,7 @@ import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
 import { gearIcon } from './ui-gear.js'
+import { loadSave, freshSave, writeSave } from './campaign.js'
 
 const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
 const arenaName = ARENAS[mapId]
@@ -197,10 +198,10 @@ function animate(id, property, from, duration) {
   node.animate([{ [property]: from }, { [property]: 0 }], { duration, easing: 'ease-out' })
 }
 
-export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls }) {
+export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls, onStory, onStoryResume, onStoryLeave }) {
   const settings = loadPreferences()
   let mode = previousMode(), screen = 'menu', connecting = false
-  document.title = 'Parallax · ' + arenaName + ' · Tactical 5v5'
+  document.title = 'Parallax · Carry it home'
   setText('map-detail', mapId === 'cape' ? 'Orbital megacarrier' : 'Neon rail exchange')
   setText('map-name', arenaName)
   setText('score-map', arenaName)
@@ -219,6 +220,59 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function save() {
     try { localStorage.setItem(key, JSON.stringify(settings)) }
     catch (err) { console.warn('Parallax could not save preferences.', err) }
+  }
+  // The title is the story; the match form sits behind "5v5 match".
+  const query = new URLSearchParams(window.location.search)
+  let versus = mode === 'lan' || query.get('qa') === '1'
+  let subtitle = null, subtitleLeft = 0
+  const lines = []
+  function renderTitle() {
+    const save = loadSave(localStorage)
+    const going = save.place > 0 && save.place < 9
+    setText('carry-label', going ? 'Continue' : 'Carry it home')
+    show('start-over', !versus && save.place > 0)
+    show('title-menu', !versus)
+    show('match-form', versus)
+    show('match-kicker', versus)
+    show('guide-button', versus)
+    document.querySelector('.place').toggleAttribute('hidden', !versus)
+  }
+  function showVersus(value) {
+    versus = value
+    show('menu-error', false)
+    renderTitle()
+  }
+  function storyStart() {
+    for (const id of ['settings', 'guide']) dialog(id).close()
+    lines.length = 0
+    subtitle = null
+    changeScreen('story')
+    show('story-pause', false)
+    show('subtitle', false)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+  function say(line) { if (line?.text) lines.push(line) }
+  function paintStory(dt, { dim = 0, card = '', waiting = false } = {}) {
+    let spoken = null
+    subtitleLeft -= dt
+    if (subtitle && subtitleLeft <= 0) { subtitle = null; show('subtitle', false) }
+    if (!subtitle && lines.length) {
+      subtitle = lines.shift()
+      subtitleLeft = 1.8 + .3 * subtitle.text.split(' ').length
+      const node = byId('subtitle')
+      node.firstElementChild.textContent = subtitle.who || ''
+      node.lastElementChild.textContent = subtitle.text
+      show('subtitle', true)
+      spoken = subtitle
+    }
+    byId('story-dim').style.opacity = String(dim)
+    setText('story-card', card)
+    show('hands-lost', waiting)
+    return spoken
+  }
+  function storyPause(paused) {
+    show('story-pause', paused)
+    if (paused) button('story-resume').focus({ preventScroll: true })
   }
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
@@ -271,7 +325,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function changeScreen(next) {
     screen = next
     show('menu', screen === 'menu')
-    show('hud', screen !== 'menu')
+    show('story', screen === 'story')
+    show('hud', screen !== 'menu' && screen !== 'story')
     show('pause', screen === 'pause')
     show('buy', screen === 'buy')
     show('scores', false)
@@ -293,6 +348,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('menu-error', error)
     show('toast', false)
     renderMode()
+    renderTitle()
   }
   function enterGame(usingCamera = camera) {
     connecting = false
@@ -431,6 +487,24 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber, camera, practice }) }
     catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
   })
+  byId('versus').addEventListener('click', () => showVersus(true))
+  byId('to-title').addEventListener('click', () => showVersus(false))
+  for (const [id, camera] of [['carry', true], ['carry-mouse', false]]) {
+    byId(id).addEventListener('click', async () => {
+      show('menu-error', false)
+      try { await onStory({ ...settings, camera }) }
+      catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
+    })
+  }
+  byId('start-over').addEventListener('click', () => {
+    if (!window.confirm('Start the night over? The windows you lit go dark.')) return
+    const { F, O, seenIntro } = loadSave(localStorage)
+    writeSave(localStorage, { ...freshSave(), F, O, seenIntro })
+    renderTitle()
+  })
+  byId('story-resume').addEventListener('click', onStoryResume)
+  byId('story-leave').addEventListener('click', onStoryLeave)
+  renderTitle()
   byId('swap-controls').addEventListener('click',onSwapControls)
   byId('leave').addEventListener('click', () => { showMenu(); onLeave() })
   byId('resume').addEventListener('click', () => { resume(); onResume() })
@@ -532,6 +606,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    storyStart, say, paintStory, storyPause, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

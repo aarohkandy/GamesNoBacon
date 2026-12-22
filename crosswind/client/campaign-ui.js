@@ -1,0 +1,223 @@
+// Strike Night screens: the telegram briefing, the signs shown in a match and the
+// debrief. No DOM access at import time, so ui.js can import openCampaign freely.
+import { mapId } from '../shared/arena.js'
+import {
+  MATCHES, FINAL, newSave, loadSave, storeSave, matchOptions, finishMatch, changesIn, changeText, ledgerLine
+} from '../shared/campaign.js'
+import { arenaHref } from './launcher-mode.js'
+import { createTutorial } from './tutorial.js'
+
+const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
+const REOPEN = 'crosswind.campaign.open'
+let api
+
+/** Entry point for the menu's "Strike Night" button. */
+export function openCampaign() { api?.open() }
+
+const element = (tag, className = '', text = '') => {
+  const el = document.createElement(tag)
+  el.className = className
+  el.textContent = text
+  return el
+}
+
+function telegram(lines) {
+  const paper = element('div', 'telegram')
+  paper.append(element('small', '', 'Blackwater Telegraphs'))
+  for (const line of lines) paper.append(element('p', '', line))
+  paper.append(element('small', 'sender', 'Ferris, Strike Hall'))
+  return paper
+}
+
+function damage(heading, rows) {
+  const plate = element('div', 'damage-list')
+  plate.append(element('h3', '', heading))
+  const list = element('ul')
+  for (const row of rows.length ? rows : ['Nothing. Not one window.']) list.append(element('li', '', row))
+  plate.append(list)
+  return plate
+}
+
+/** start(options) joins a solo match; leave() drops it and returns to the menu. */
+export function createCampaign({ start, leave }) {
+  let dialog, sign, lesson, signTimer, debriefTimer, tutorial
+  let active = null, round = 0, seenLedger = 0, ended = false, plate = null
+
+  function build() {
+    if (dialog) return
+    dialog = /** @type {HTMLDialogElement} */ (element('dialog', 'campaign'))
+    sign = element('div', 'enamel night-sign')
+    lesson = element('div', 'enamel night-lesson')
+    sign.hidden = lesson.hidden = true
+    document.body.append(dialog, sign, lesson)
+  }
+
+  function screen(parts, actions) {
+    build()
+    const bar = element('div', 'campaign-actions')
+    for (const [label, fn, quiet] of actions) {
+      const button = element('button', quiet ? 'quiet' : 'go', label)
+      button.type = 'button'
+      button.addEventListener('click', fn)
+      bar.append(button)
+    }
+    const card = element('div', 'enamel card')
+    card.append(...parts, bar)
+    dialog.replaceChildren(card)
+    if (!dialog.open) dialog.showModal()
+    bar.querySelector('button').focus({ preventScroll: true })
+  }
+
+  function heading(kicker, title, detail) {
+    const head = element('header')
+    head.append(element('small', '', kicker), element('h2', '', title))
+    if (detail) head.append(element('p', '', detail))
+    return head
+  }
+
+  const close = () => dialog?.close()
+
+  function restart() {
+    storeSave(localStorage, newSave())
+    open()
+  }
+
+  function open() {
+    const save = loadSave(localStorage)
+    if (save.match >= MATCHES.length) return finale(save)
+    const match = MATCHES[save.match]
+    const options = matchOptions(save)
+    const week = element('ol', 'week')
+    MATCHES.forEach((m, i) => week.append(element('li', i < save.match ? 'done' : i === save.match ? 'now' : '', m.day.slice(0, 3))))
+    const goal = match.side === 'attack' ? 'Raise the wire' : 'Hold the street'
+    const left = changesIn(match.map, options.mask).map(changeText)
+    const here = match.map === mapId
+    const parts = [
+      week,
+      heading('Strike Night  ·  ' + match.day, match.title, ARENAS[match.map] + '  ·  ' + goal + '  ·  First to ' + match.wins),
+      telegram(save.won[save.match] === false ? [...match.lost.slice(0, 1), ...match.before.slice(1)] : match.before)
+    ]
+    if (left.length) parts.push(damage('As you left it', left))
+    screen(parts, [
+      [here ? 'Report for duty' : 'Take the night tram to ' + ARENAS[match.map], () => {
+        if (!here) {
+          try { sessionStorage.setItem(REOPEN, '1') } catch (err) { console.warn('Campaign travel flag lost.', err) }
+          location.assign(arenaHref(window.location, match.map, 'solo'))
+          return
+        }
+        close()
+        begin(save, options)
+      }],
+      ['Not yet', close, true],
+      ...(save.match ? [['Start the week again', restart, true]] : [])
+    ])
+  }
+
+  function begin(save, options) {
+    const { map, team, level, ...match } = options
+    try {
+      start({ team, level, match })
+    } catch (err) {
+      screen([heading('Strike Night', 'Not ready', err.message)], [['Back', close, true]])
+      return
+    }
+    active = { index: save.match, map, team }
+    tutorial = save.match === 0 ? createTutorial() : null
+    document.body.dataset.campaign = String(save.match + 1)
+  }
+
+  function finale(save) {
+    const rows = save.changes.map(c => MATCHES[c.match].day + '. ' + ledgerLine({ ...c, change: c.id }))
+    screen([
+      heading('Strike Night  ·  Monday again', 'What the night did to Blackwater'),
+      damage('Every mark you lived through', rows),
+      telegram(FINAL)
+    ], [['Close', close], ['Begin again', restart, true]])
+  }
+
+  function debrief(state, index) {
+    const save = loadSave(localStorage)
+    const match = MATCHES[index]
+    const won = save.won[index]
+    const parts = [
+      heading(match.day + '  ·  ' + match.title, won ? 'You held the night' : 'The night went to them',
+        state.score.a + ' : ' + state.score.b),
+      telegram(won ? match.won : match.lost),
+      damage('What the night did to ' + ARENAS[match.map], (state.ledger || []).map(ledgerLine))
+    ]
+    screen(parts, [[save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open], ['Back to the menu', close, true]])
+  }
+
+  function showSign(title, lines, seconds) {
+    build()
+    sign.replaceChildren(element('small', '', title), ...lines.map(line => element('p', '', line)))
+    sign.hidden = false
+    clearTimeout(signTimer)
+    if (seconds) signTimer = setTimeout(() => { sign.hidden = true }, seconds * 1000)
+  }
+
+  function update(state, me) {
+    build()
+    const ledger = state.ledger || []
+    if (state.phase === 'finished') {
+      if (ended) return
+      ended = true
+      lesson.hidden = true
+      if (!active) {
+        if (ledger.length) showSign('What the night did to ' + ARENAS[state.map], ledger.map(ledgerLine))
+        return
+      }
+      const index = active.index
+      const save = finishMatch(loadSave(localStorage), state)
+      storeSave(localStorage, save)
+      // Leave before the server's automatic rematch wipes the city.
+      debriefTimer = setTimeout(() => { leave(); debrief(state, index) }, 5000)
+      return
+    }
+    ended = false
+    if (state.round !== round) {
+      round = state.round
+      if (round === 1) seenLedger = 0
+      sign.hidden = true
+      const newest = ledger.at(-1)
+      const carried = changesIn(state.map, state.city?.mask ?? 0)
+      if (newest && ledger.length > seenLedger) showSign('The city remembers', [ledgerLine(newest)], 3)
+      else if (round === 1 && carried.length) showSign('As you left it', [changeText(carried.at(-1))], 4)
+      seenLedger = ledger.length
+    }
+    if (!tutorial) return
+    const save = loadSave(localStorage)
+    const next = tutorial(save.tutorial, state, me)
+    if (next.step !== save.tutorial) storeSave(localStorage, { ...save, tutorial: next.step })
+    if (next.text !== plate) {
+      plate = next.text
+      lesson.innerHTML = plate || ''
+    }
+    lesson.hidden = !plate
+  }
+
+  // The match is gone, however it ended. The save already holds what counts.
+  function stop() {
+    clearTimeout(debriefTimer)
+    clearTimeout(signTimer)
+    active = tutorial = plate = null
+    round = seenLedger = 0
+    ended = false
+    if (sign) sign.hidden = lesson.hidden = true
+    delete document.body.dataset.campaign
+  }
+
+  // Changing arena reloads the page; come back to the same telegram.
+  function resume() {
+    try {
+      if (!sessionStorage.getItem(REOPEN)) return
+      sessionStorage.removeItem(REOPEN)
+    } catch {
+      return
+    }
+    open()
+  }
+
+  api = { open }
+  return { update, stop, resume, get active() { return !!active } }
+}

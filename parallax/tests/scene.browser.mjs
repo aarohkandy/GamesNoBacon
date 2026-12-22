@@ -43,6 +43,9 @@ const views={
     directory:[[33.69,4.28,-6.68],[35.15,4.133,-6.68]],
     radio:[[34.66,4.28,-5.04],[35.16,4.16,-5.04]],
     away:[[0,1.55,-30],[0,2,5]],
+    cover:[[-3,1.55,17],[-9,.7,7]],
+    shops:[[-3,1.55,26],[-13,1.6,21]],
+    under:[[18,1.55,-2],[27,1.7,-10]],
   }
 }
 await mkdir('.cache',{recursive:true})
@@ -50,7 +53,10 @@ const result=await build({configFile:false,publicDir:false,logLevel:'error',buil
   write:false,lib:{entry:resolve('tests/scene-entry.mjs'),name:'inspect',formats:['iife']}
 }})
 const script=(Array.isArray(result)?result[0]:result).output.find(file=>file.type==='chunk').code
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']})
+// BURST=1 adds during/after frames per view; PERF=1 times each view with four crew standing.
+const tag=process.env.TAG?process.env.TAG+'-':''
+const crew=[[-3.4,20,3.14],[-1,14,3],[-6,23,2.6],[0,24,3.3]]
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio',...(process.env.PERF?['--disable-frame-rate-limit','--disable-gpu-vsync']:[])]})
 try{
   for(const arena of (process.env.ARENA?[process.env.ARENA]:Object.keys(views))){
     const errors=[]
@@ -71,10 +77,20 @@ try{
     await page.waitForTimeout(440)
     for(const [name,[eye,target,seconds,remaining]] of Object.entries(views[arena])){
       if(process.env.VIEWS&&!process.env.VIEWS.split(',').includes(name))continue
+      await page.evaluate(spots=>{window.hold(false);window.stand(spots)},arena==='ridge'?crew:[])
       const stats=await page.evaluate(options=>window.inspectView(options),{eye,target,seconds,remaining,powered:['powered','shortcut','corridor','open'].includes(name)})
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
       const prefix=process.env.QUALITY==='high'?'-hdr-':'-study-'
-      await page.screenshot({path:'.cache/'+arena+prefix+name+'.jpg',quality:94})
+      const file='.cache/'+arena+prefix+tag+name
+      await page.screenshot({path:file+'.jpg',quality:94})
+      if(process.env.PERF)console.log(name,JSON.stringify(await page.evaluate(()=>window.timeFrames(300))))
+      if(process.env.BURST){
+        await page.evaluate(()=>{window.burst();return window.step(1)})
+        await page.screenshot({path:file+'-during.jpg',quality:94})
+        await page.evaluate(()=>window.step(24))
+        await page.screenshot({path:file+'-after.jpg',quality:94})
+        await page.evaluate(()=>window.step(90))
+      }
       console.log(arena,name,stats.calls+' draws',stats.triangles+' triangles')
       assert.deepEqual(errors,[])
     }

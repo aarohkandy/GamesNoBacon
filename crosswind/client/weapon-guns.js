@@ -293,7 +293,33 @@ function prism(b, moving, mag) {
   return { sight: 0.092, rear: 0.154, muzzle: [0, 0.028, -0.71], port: [0.026, 0.045, -0.015] }
 }
 
-const designs = { pulse, gust, vector, prism }
+// Coach gun: two blued barrels over a walnut stock. `moving` is everything
+// that breaks open about COACH_HINGE; `mag` is the pair of shells.
+function coach(b, moving, mag) {
+  b.side('walnut', [[-0.02, 0.02], [0.11, 0.014], [0.15, 0.03, 0.2, 0.024], [0.43, 0.012],
+    [0.438, -0.104], [0.41, -0.112], [0.26, -0.064, 0.18, -0.044], [0.15, -0.078, 0.122, -0.076], [0.11, -0.03, 0.05, -0.028], [-0.02, -0.026]], 0.044, 0.016)
+  b.side('steel', [[0.428, 0.014], [0.446, 0.01], [0.45, -0.102], [0.432, -0.11]], 0.046, 0.004)
+  b.side('steel', [[-0.09, -0.028], [0.06, -0.028], [0.09, -0.012], [0.082, 0.026], [0.03, 0.036], [-0.09, 0.034]], 0.052, 0.008)
+  trigger(b, 0.062, -0.028)
+  b.wire('bright', [[0, -0.026, 0.078], [0, -0.04, 0.08], [0, -0.05, 0.072]], 0.0028, 10)
+  for (const s of [-1, 1]) {
+    b.side('steel', [[0.01, 0.028], [0.034, 0.03], [0.046, 0.044], [0.032, 0.043], [0.022, 0.036]], 0.008, 0.002, s * 0.017)
+    screw(b, s * 0.027, 0.004, -0.045, 0.006)
+    screw(b, s * 0.027, -0.008, 0.045, 0.005)
+    moving.rod('steel', 0.0128, -0.56, -0.091, s * 0.0132, 0.022)
+    moving.rod('dark', 0.009, -0.5605, -0.55, s * 0.0132, 0.022)
+    mag.rod('brass', 0.0096, -0.155, -0.089, s * 0.0132, 0.022)
+  }
+  moving.box('steel', 0.008, 0.006, 0.465, 0, 0.0345, -0.325, 0.001)
+  moving.ball('brass', 0.0042, 0, 0.0425, -0.548)
+  moving.side('walnut', [[-0.34, 0.014], [-0.115, 0.014], [-0.11, -0.018], [-0.16, -0.026], [-0.32, -0.016]], 0.05, 0.016)
+  moving.side('steel', [[-0.115, 0.012], [-0.09, 0.012], [-0.09, -0.022], [-0.112, -0.022]], 0.036, 0.003)
+  return { sight: 0.047, rear: 0.04, muzzle: [0, 0.022, -0.57], port: [0, 0.045, -0.08] }
+}
+
+export const COACH_HINGE = [-0.02, -0.1]
+
+const designs = { pulse, gust, vector, prism, coach }
 const cache = new Map()
 
 // Returns a fresh instance: { model, moving, mag, sight, rear, muzzle, port }.

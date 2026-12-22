@@ -45,7 +45,7 @@ async function hostFor(t, options = {}) {
 
 test('resuming a closed tab preserves the seat and purchases, including after the last LAN client drops', async t => {
   const host = await hostFor(t)
-  const first = await open(host, { name: 'Mistral', team: 'b', level: 8 })
+  const first = await open(host, { name: 'Mistral', team: 'b', level: 8, money: 3200 })
   const { resumeToken, id } = first.first
   assert.match(resumeToken, /^[\w-]{24,}$/)
   first.send({ type: 'buy', id: 'vector' })
@@ -140,7 +140,7 @@ test('queued mid-round player cannot take over a live bot, then gets a clean nex
   assert.equal(p.id, queued.id)
   assert.equal(p.name, 'Sol')
   assert.ok(!p.bot && !p.waiting && p.alive)
-  assert.equal(p.money, 3200)
+  assert.equal(p.money, 800)
   assert.equal(g.players.filter(q => q.team === 'a').length, 5)
 })
 
@@ -243,7 +243,7 @@ test('a substitute losing a live slot cannot be undone with a reconnect', () => 
 
 test('a fresh LAN owner starts clean during any buy phase, including a first-round rejoin', () => {
   for (const round of [1, 4]) {
-    const game = createGame({ mode: 'lan', map: 'ridge' })
+    const game = createGame({ mode: 'lan', map: 'ridge', money: 3200 })
     game.round = round
     const slot = round === 1 ? joinGame(game, { name: 'Wind', team: 'a' }) : game.players[0]
     assert.ok(simulation.buy(game, slot, 'vector'))
@@ -256,7 +256,7 @@ test('a fresh LAN owner starts clean during any buy phase, including a first-rou
     const owner = joinGame(game, { name: 'Wind', team: 'a' })
     assert.equal(owner.index, 0)
     assert.notEqual(owner.id, id)
-    assert.equal(owner.money, simulation.RULES.startMoney)
+    assert.equal(owner.money, 3200)
     assert.deepEqual([owner.kills, owner.assists, owner.deaths], [0, 0, 0])
     assert.equal(owner.armor, 0)
     assert.equal(owner.primary, null)
@@ -269,7 +269,7 @@ test('a fresh LAN owner starts clean during any buy phase, including a first-rou
 
 test('browser LAN host can take time buying before a sibling arrives', async t => {
   const host = await hostFor(t)
-  const first = await open(host, { map:'storm', team:'a', waitForPartner:true })
+  const first = await open(host, { map:'storm', team:'a', waitForPartner:true, money:3200 })
   assert.equal(first.first.game.awaitPartner,true)
   const budget = first.first.game.remaining
   first.send({ type:'buy', id:'vector' })

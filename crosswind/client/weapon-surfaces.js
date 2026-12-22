@@ -2,6 +2,7 @@
 // Bakelite, worn leather and greatcoat wool. All maps are generated in code.
 import * as THREE from 'three'
 import { rainFilm } from './equipment-surfaces.js'
+import { mapId } from '../shared/arena.js'
 
 const { clamp, smoothstep } = THREE.MathUtils
 let seed = 4177
@@ -135,10 +136,10 @@ function leatherMaps() {
     map: data(size, (u, v, x, y) => {
       const wear = smoothstep(blotch(u, v), 0.5, 0.82)
       const s = 0.9 + 0.1 * at(x, y) + 0.24 * (grit(u, v) - 0.5) + 0.34 * wear
-      return [52 * s, 36 * s, 26 * s]
+      return [44 * s, 38 * s, 36 * s]
     }, true),
     roughnessMap: data(size, (u, v, x, y) => {
-      const r = 196 + 14 * (1 - at(x, y)) - 56 * smoothstep(blotch(u, v), 0.5, 0.82)
+      const r = 178 + 14 * (1 - at(x, y)) - 40 * smoothstep(blotch(u, v), 0.5, 0.82)
       return [r, r, r]
     }),
     normalMap: normalFrom(size, (u, v, x, y) => at(x, y) * 0.1 + crease(u, v) * 1.7 + 0.12 * grit(u, v), 0.55),
@@ -162,8 +163,11 @@ let cache
 export function weaponMaterials() {
   if (cache) return cache
   const steel = steelMaps(), walnut = walnutMaps(), leather = leatherMaps(), wool = woolMaps(), rain = rainFilm()
-  // Beads of rain sit on the oil: they only perturb the clear coat.
-  const wet = (amount) => ({ clearcoat: amount, clearcoatRoughness: 0.08, clearcoatNormalMap: rain.normal, clearcoatNormalScale: new THREE.Vector2(0.5, 0.5) })
+  // Beads of rain sit on the oil: they only perturb the clear coat. The other
+  // maps are dry, so the coat there is a thin smooth oil.
+  const wet = (amount) => mapId === 'storm'
+    ? { clearcoat: amount, clearcoatRoughness: 0.08, clearcoatNormalMap: rain.normal, clearcoatNormalScale: new THREE.Vector2(0.5, 0.5) }
+    : { clearcoat: amount * 0.4, clearcoatRoughness: 0.2 }
   const metal = (color, roughness, extra = {}) => new THREE.MeshPhysicalMaterial({
     ...steel, color, roughness, metalness: 1, vertexColors: true, envMapIntensity: 1.9,
     normalScale: new THREE.Vector2(0.6, 0.6), ...wet(0.28), ...extra,
@@ -177,7 +181,7 @@ export function weaponMaterials() {
     bright: metal(0x8f8d86, 0.42),
     brass: metal(0xb98f4a, 0.46, { envMapIntensity: 1.5 }),
     walnut: new THREE.MeshPhysicalMaterial({
-      ...walnut, color: 0xc9bbb2, roughness: 0.72, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
+      ...walnut, color: 0xc9bbb2, roughness: 0.72, metalness: 0, vertexColors: true, envMapIntensity: 0.7,
       normalScale: new THREE.Vector2(0.45, 0.45), ...wet(0.2),
     }),
     bakelite: new THREE.MeshPhysicalMaterial({
@@ -185,8 +189,8 @@ export function weaponMaterials() {
       vertexColors: true, envMapIntensity: 1.3, ...wet(0.6),
     }),
     leather: new THREE.MeshPhysicalMaterial({
-      ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.75,
-      normalScale: new THREE.Vector2(0.5, 0.5), specularIntensity: 0.6,
+      ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
+      normalScale: new THREE.Vector2(0.75, 0.75), specularIntensity: 0.5,
     }),
     wool: cloth(0x3a3d43),
     armA: cloth(0xc2491d, 0xff9a62),

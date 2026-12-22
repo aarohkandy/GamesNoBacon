@@ -6,8 +6,6 @@ import { visible, eyeHeight } from '../shared/physics.js'
 
 const floorHeight = (x, z) => mapId === 'storm' ? streetHeight(x, z) : 0
 const UP = new THREE.Vector3(0, 1, 0)
-const TEAM = { a: new THREE.Color(0xff7228), b: new THREE.Color(0x10dedc) }
-const HOT = new THREE.Color(0xffeba4)
 const MAX_QUADS = 1024
 
 // Draw every streak, glittering tip, wisp and pigment print in a single batch.
@@ -146,9 +144,8 @@ function surfaceNormal(p, dir) {
   return normal
 }
 
-// Blackwater fires lead, not paint: one warm tracer, stone chips and dust, a
+// The guns fire lead, not paint: one warm tracer, stone chips and dust, a
 // dark pock in the wall and a flash that lights the street for a few frames.
-const period = () => mapId === 'storm'
 const TRACER = new THREE.Color(3.2, 1.9, 0.8)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
@@ -176,7 +173,7 @@ function createGunlight(host) {
 function createTags(root) {
   const batch = createBatch(root)
   // Added to the scene itself so the light count never changes mid-match.
-  const gunlight = period() ? createGunlight(root.parent?.parent ?? root) : null
+  const gunlight = createGunlight(root.parent?.parent ?? root)
   const shots = [], particles = [], marks = []
   const a = new THREE.Vector3(), b = new THREE.Vector3()
   function shot(event, firstPerson) {
@@ -189,11 +186,10 @@ function createTags(root) {
     const up = new THREE.Vector3().crossVectors(side, dir)
     const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
     src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    const color = gunlight ? TRACER : TEAM[event.team]
-    gunlight?.fire(src, event.gun === 'prism' ? 20 : 12)
+    gunlight.fire(src, event.gun === 'prism' ? 20 : 12)
     shots.push({
-      src, dest, dir, color, hit: event.hit != null, head: event.head, age: 0,
-      width: gunlight ? (event.gun === 'prism' ? .014 : .008) : event.gun === 'prism' ? .033 : .019,
+      src, dest, dir, color: TRACER, hit: event.hit != null, head: event.head, age: 0,
+      width: event.gun === 'prism' ? .014 : .008,
       travel: Math.min(.108, .021 + distance * .00145)
     })
     if (shots.length > 80) shots.shift()
@@ -204,7 +200,7 @@ function createTags(root) {
     const start = s.dest.clone().addScaledVector(normal || s.dir, normal ? .014 : -.035)
     if (normal === UP) start.y += floorHeight(start.x, start.z)
     if (normal) {
-      marks.push({ start, normal, color: gunlight ? HOLE : s.color, size: gunlight ? .026 + Math.random() * .016 : .083 + Math.random() * .052, age: 0 })
+      marks.push({ start, normal, color: HOLE, size: .026 + Math.random() * .016, age: 0 })
       if (marks.length > 100) marks.shift()
     }
     const count = s.head ? 18 : s.hit ? 12 : 6
@@ -216,7 +212,7 @@ function createTags(root) {
       velocity.addScaledVector(axis, .3).multiplyScalar(wisp ? .62 : 1.4 + Math.random() * 2.7)
       velocity.y += wisp ? .55 : .7
       particles.push({
-        start, velocity, wisp, color: gunlight ? (wisp ? DUST : SPARK) : !wisp && i % 3 === 1 ? HOT : s.color, age: 0,
+        start, velocity, wisp, color: wisp ? DUST : SPARK, age: 0,
         life: (wisp ? .36 : .17) + Math.random() * .18,
         size: (wisp ? .17 : .013) * (s.hit ? 1.45 : 1)
       })
@@ -260,12 +256,12 @@ function createTags(root) {
       }
     }
     batch.flush()
-    gunlight?.update(dt)
+    gunlight.update(dt)
   }
   return {
     shot, update,
     clear() { shots.length = particles.length = marks.length = 0 },
-    dispose: () => gunlight?.dispose()
+    dispose: () => gunlight.dispose()
   }
 }
 

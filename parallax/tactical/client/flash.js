@@ -1,10 +1,14 @@
 // The flashgun's light (BLACKOUT, Rain District): every shot is a hard white camera flash.
 // fire(e, local): e = shot event {id,team,gun,hit,x,y,z,tx,ty,tz}
+// burst({origin,dir,cone,range,big}): the bare-hand flash (light-events.js). cone = degrees half-angle,
+//   origin/dir in world space. Returns false when the 3/s gate refused it (dim, but it still hits).
+// ember: the hand rig writes the gather here (charge seconds, camera-local position) every frame.
 // update(dt, camera, renderer): call once per frame before the world draw.
 // imprint(): afterimage strength (0..1) for this frame's picture, else 0.
 // retroShader(shader, maskGLSL): make part of a material retroreflective.
 // Lights stay in the scene at intensity 0, so programs never recompile.
 import * as THREE from 'three'
+import { TIERS } from './light-events.js'
 
 // Photosensitivity: never more than `limit` full-strength flashes per `span` seconds.
 export function createFlashGate(limit = 3, span = 1) {
@@ -19,6 +23,8 @@ export function createFlashGate(limit = 3, span = 1) {
 
 let reduced = false
 export function setReducedFlashes(value) { reduced = !!value }
+
+export const ember = { charge: 0, at: new THREE.Vector3(.17, -.14, -.5) }
 
 // Tape returns light to its source: it only blazes for a flash fired from near the viewer.
 export const retro = {
@@ -41,6 +47,14 @@ export function retroShader(shader, maskGLSL = '1.0') {
       float cone = smoothstep(.68, .88, dot(-ray, retroDir));
       float back = smoothstep(.95, .992, dot(ray, normalize(cameraPosition - vRetroPos)));
       totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * clamp(1.4 - away / 45., 0., 1.);
+    }`)
+  // Exposure for whoever stands close: inverse square from the hand turns black wool pale grey inside 7 m.
+  // The include stays literal so a material's own patch of this chunk still finds it.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    {
+      float nearK = mix(1., clamp(pow(length(retroPos - vRetroPos) / 7., 2.2), .07, 1.), clamp(retroPower * 4., 0., 1.));
+      reflectedLight.directDiffuse *= nearK;
+      reflectedLight.directSpecular *= nearK;
     }`)
 }
 
@@ -72,17 +86,20 @@ export function createFlash(scene, overlay) {
   spot.shadow.autoUpdate = false
   spot.shadow.needsUpdate = true
   const spill = new THREE.PointLight(0xdfe8ff, 0, 16, 1.7)
-  scene.add(spot, spot.target, spill)
+  const red = new THREE.PointLight(0xff3a18, 0, 6, 1.2)
+  scene.add(spot, spot.target, spill, red)
 
   // The viewmodel has its own scene. Make it night there too, and let the flash rim it.
+  let key = null
   const glow = new THREE.PointLight(WHITE, 0, 2.5, 2)
   glow.position.set(.08, .05, -.52)
   if (overlay) {
     for (const light of overlay.children) {
-      if (light instanceof THREE.HemisphereLight) { light.color.set(0xa9bad8); light.groundColor.set(0x4a3628); light.intensity = 2.2 }
-      else if (light instanceof THREE.DirectionalLight) { light.color.set(0xffd2a6); light.intensity = 2.6 }
+      // Hands in a blackout: a low cold fill, and one sodium lamp behind and to the side to rim them.
+      if (light instanceof THREE.HemisphereLight) { light.color.set(0x8fa0c4); light.groundColor.set(0x33261d); light.intensity = .85 }
+      else if (light instanceof THREE.DirectionalLight) { light.color.set(0xffb267); light.intensity = 2; light.position.set(-3, 1.6, -2.2); key = light }
     }
-    overlay.environmentIntensity = .7
+    overlay.environmentIntensity = .25
     overlay.add(glow)
   }
 
@@ -108,7 +125,14 @@ export function createFlash(scene, overlay) {
     return sprite
   })
 
+  // The source in the palm: the hand stands black against it.
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({
+    map, opacity: 0, color: WHITE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false
+  }))
+  if (overlay) overlay.add(flare)
+
   const gate = createFlashGate()
+  let pending = null, bare = false, peak = PEAK
   const queue = [], held = []
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3()
   const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3()
@@ -121,7 +145,7 @@ export function createFlash(scene, overlay) {
     up.crossVectors(side, dir)
     for (let i = 0; i < DROPS; i++) {
       const d = 1.8 + Math.random() ** 1.4 * 9
-      const r = Math.sqrt(Math.random()) * .62 * d, a = Math.random() * Math.PI * 2
+      const r = Math.sqrt(Math.random()) * Math.max(.25, Math.min(1, Math.tan(spot.angle) * .8)) * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
       const w = .0017 + Math.random() * .0019
       matrix.compose(at, spin, size.set(w, w * (2.5 + Math.random() * 4), w))
@@ -144,19 +168,53 @@ export function createFlash(scene, overlay) {
       dir.set(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize()
       from.addScaledVector(dir, .8)
     }
-    full = gate(now)
-    own = local
+    const ok = gate(now)
+    bare = false
+    peak = PEAK
+    spot.distance = 55
+    spill.distance = 16
+    flare.position.set(0, 0, 1)
     if (!local) {
       const sprite = bursts[nextBurst++ % bursts.length]
       sprite.position.copy(from)
       sprite.userData.age = 0
-      sprite.userData.size = Math.min(5, .5 + from.distanceTo(camera.position) * .09) * (full && !reduced ? 1 : .3)
+      sprite.userData.size = Math.min(5, .5 + from.distanceTo(camera.position) * .09) * (ok && !reduced ? 1 : .3)
     }
+    ignite(ok, local, ok ? (reduced ? .6 : .8) : .3, renderer, now)
+  }
+
+  // A burst from the player's own hand. The gate has already ruled on it.
+  function release(shot, camera, renderer, now) {
+    from.copy(shot.origin)
+    dir.copy(shot.dir).normalize()
+    // An origin at the eye casts no visible shadow: put it in the hand it was aimed with.
+    at.copy(from)
+    camera.worldToLocal(at)
+    if (at.length() < .3) {
+      side.set(1, 0, 0).applyQuaternion(camera.quaternion)
+      at.set(side.dot(dir) < -.2 ? -.17 : .17, -.12, -.5)
+      from.copy(at).applyMatrix4(camera.matrixWorld)
+    }
+    flare.position.set(shot.big ? 0 : at.x, at.y + .02, at.z - .09)
+    bare = true
+    peak = PEAK * THREE.MathUtils.clamp(shot.range / 16, .9, 2.2) * (shot.big ? 1.5 : 1)
+    spot.distance = shot.range * 1.5
+    spill.distance = 32
+    flare.material.color.setScalar(reduced ? 1.1 : 3.4)
+    // Hot core on the hit cone, with a wide soft skirt so the street still reads around a narrow beam.
+    const angle = Math.min(1.1, shot.cone * Math.PI / 180 * 1.2 + .28)
+    ignite(shot.full, true, reduced ? Math.min(.6, angle) : angle, renderer, now)
+  }
+
+  function ignite(ok, local, angle, renderer, now) {
+    full = ok
+    own = local
     age = 0
     spot.position.copy(from)
     spot.target.position.copy(from).addScaledVector(dir, 10)
     spot.target.updateMatrixWorld()
-    spot.angle = full ? (reduced ? .6 : .8) : .3
+    spot.angle = angle
+    spot.penumbra = bare ? .75 : .6
     spill.position.copy(from).addScaledVector(dir, .3)
     retro.retroPos.value.copy(from)
     retro.retroDir.value.copy(dir)
@@ -181,12 +239,30 @@ export function createFlash(scene, overlay) {
 
   return {
     fire(e, local) { if (queue.length < 24) queue.push({ e, local }) },
+    burst({ origin, dir: aim, cone = TIERS.spark.cone, range = TIERS.spark.range, big = false }) {
+      const ok = gate(performance.now() / 1000)
+      // A refused burst never steals the frame from a full one.
+      if (ok || !pending?.full)
+        pending = { origin: { x: origin.x, y: origin.y, z: origin.z }, dir: { x: aim.x, y: aim.y, z: aim.z }, cone, range, big, full: ok }
+      return ok
+    },
     update(dt, camera, renderer) {
       for (const node of held) node.shadow.autoUpdate = true
       held.length = 0
       age += dt
       rain += dt
-      if (queue.length) {
+      const glowK = Math.min(1, ember.charge / TIERS.full.min)
+      red.position.copy(ember.at).applyMatrix4(camera.matrixWorld)
+      red.intensity = 6 * glowK
+      red.distance = 2 + 4 * glowK
+      // The sodium rim gives way as the hand fills with its own light.
+      if (key) key.intensity = 2 - 1.3 * glowK
+      ember.charge = 0
+      if (pending) {
+        release(pending, camera, renderer, performance.now() / 1000)
+        pending = null
+        queue.length = 0
+      } else if (queue.length) {
         const now = performance.now() / 1000
         // Own shot wins the one spotlight, then the nearest other.
         const mine = queue.find(q => q.local)
@@ -197,9 +273,14 @@ export function createFlash(scene, overlay) {
       }
       const envelope = age > LENGTH ? 0 : age < HOLD ? 1 : Math.exp(-(age - HOLD) / FADE)
       level = envelope * (full ? 1 : .07) * (reduced ? .28 : 1)
-      spot.intensity = level * PEAK
-      spill.intensity = full ? level * (own ? 5 : 14) : 0
-      glow.intensity = own ? level * 1.3 : 0
+      spot.intensity = level * peak
+      spill.intensity = full ? level * (own ? (bare ? 34 : 5) : 14) : 0
+      glow.intensity = own ? level * (bare ? 1.2 : 1.3) : 0
+      if (bare) glow.position.set(flare.position.x, flare.position.y + .05, flare.position.z - .04)
+      else glow.position.set(.08, .05, -.52)
+      flare.material.opacity = bare ? Math.min(1, level * 1.1) : 0
+      flare.visible = flare.material.opacity > 0 || warm > 0
+      flare.scale.setScalar(.4 + age * 1.6)
       retro.retroPower.value = level
       drops.visible = rain < FROZEN || warm > 0
       drops.material.opacity = rain < FROZEN ? .5 * (1 - (rain / FROZEN) ** 2) : 0
@@ -221,8 +302,11 @@ export function createFlash(scene, overlay) {
     },
     reset() {
       queue.length = 0
+      pending = null
+      ember.charge = 0
       age = rain = 1
-      burn = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
+      flare.visible = false
+      burn = red.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
       drops.visible = false
       for (const sprite of bursts) { sprite.visible = false; sprite.userData.age = 1 }
     }

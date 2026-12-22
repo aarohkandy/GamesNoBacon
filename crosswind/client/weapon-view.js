@@ -2,7 +2,7 @@
 // recoil, bolt cycle, magazine change, flash, smoke and ejected brass.
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
-import { Build, createPeriodGun } from './weapon-guns.js'
+import { Build, createPeriodGun, COACH_HINGE } from './weapon-guns.js'
 import { createHands, createHandset, createSleeve } from './weapon-hands.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
@@ -13,10 +13,11 @@ const zAxis = new THREE.Vector3(0, 0, 1)
 // back, radians up, decay. grip: firing hand [y, z]. fore: [z, underside,
 // half width, finger top]. magHand: support hand travel to the magazine.
 const poses = {
-  pulse: { hip: [0.085, -0.08, -0.49], eye: 0.45, elbow: [-0.27, -0.43, -0.33], kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], trigger: [-0.02, 0.045], magHand: [0.035, -0.07, 0.03] },
+  pulse: { hip: [0.085, -0.055, -0.5], eye: 0.45, oneHand: true, elbow: [-0.3, -0.44, -0.3], kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], trigger: [-0.02, 0.045], magHand: [0.035, -0.07, 0.03] },
   gust: { hip: [0.12, -0.125, -0.47], eye: 0.33, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.115], trigger: [-0.02, 0.055], fore: [-0.2, -0.042, 0.023, 0.006], magHand: [0, -0.15, 0.15] },
   vector: { hip: [0.125, -0.138, -0.47], eye: 0.37, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.068, 0.118], trigger: [-0.035, 0.052], fore: [-0.23, -0.022, 0.025, 0.026], magHand: [0, -0.15, 0.17] },
   prism: { hip: [0.125, -0.148, -0.47], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.055, 0.14], trigger: [-0.034, 0.062], fore: [-0.24, -0.03, 0.024, 0.02], magHand: [0, -0.055, 0.22] },
+  coach: { hip: [0.125, -0.135, -0.47], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.052, 0.138], trigger: [-0.028, 0.062], fore: [-0.23, -0.024, 0.027, 0.012], magHand: [0, 0.02, 0.16] },
 }
 
 function alphaTexture(size, paint) {
@@ -130,7 +131,10 @@ export function createPeriodView(camera) {
   edge.position.set(-0.45, 0.25, -0.55)
   const bounce = new THREE.PointLight(0xff9a52, 0.2, 3, 2)
   bounce.position.set(0.55, -0.05, -0.75)
-  group.add(edge, bounce)
+  // A soft key over the shoulder models the knuckles and the receiver flats.
+  const key = new THREE.PointLight(0xc8d4ff, 0.3, 2, 2)
+  key.position.set(-0.12, 0.2, -0.08)
+  group.add(edge, bounce, key)
   const scope = scopeView()
   group.add(scope)
   const signal = createHandset()
@@ -211,6 +215,22 @@ export function createPeriodView(camera) {
   function place(hand, x, y, z) {
     hand.quaternion.copy(mount.quaternion)
     hand.position.set(x, y, z).applyQuaternion(mount.quaternion).add(mount.position)
+  }
+
+  // Barrels and shells tip about the hinge pin; spent shells fly, fresh ones slide in.
+  function breakOpen(gun, open, out) {
+    const angle = -0.62 * open, [hy, hz] = COACH_HINGE
+    const y = hy - (hy * Math.cos(angle) - hz * Math.sin(angle))
+    const z = hz - (hy * Math.sin(angle) + hz * Math.cos(angle))
+    for (const part of [gun.moving, gun.mag]) {
+      part.rotation.set(angle, 0, 0)
+      part.position.set(0, y, z)
+    }
+    // Slide along the tipped barrel axis, out of the breech and back.
+    gun.mag.position.y -= Math.sin(angle) * 0.11 * out
+    gun.mag.position.z += Math.cos(angle) * 0.11 * out
+    if (open > 0.8 && !ejected) { eject(gun); eject(gun); ejected = true }
+    if (!open) ejected = false
   }
 
   function update(state, dt) {
@@ -322,11 +342,14 @@ export function createPeriodView(camera) {
 
     gun.mag.position.set(-0.05 * out, -0.34 * out, 0.06 * out)
     gun.mag.rotation.set(-0.25 * out, 0, 0.5 * out)
+    if (id === 'coach') breakOpen(gun, window4(reload, 0.05, 0.2, 0.76, 0.9), out)
 
     // Hands: the trigger hand works the bolt; the support hand swaps boxes.
     place(rightHand, 0.032 * handOn + 0.012 * lift, 0.072 * handOn + 0.024 * lift, -0.035 * handOn + stroke * handOn)
     const [mx, my, mz] = pose.magHand
-    place(leftHand, mx * reach - 0.05 * out, my * reach - 0.34 * out, mz * reach + 0.06 * out)
+    // A one-handed hold keeps the free hand low until it has work to do.
+    const away = pose.oneHand ? 1 - reach : 0
+    place(leftHand, mx * reach - 0.05 * out - 0.1 * away, my * reach - 0.34 * out - 0.32 * away, mz * reach + 0.06 * out + 0.08 * away)
     if (link > 0.001) {
       temp.set(-0.085, -0.105 + Math.sin(time * 4) * 0.003, -0.34)
       signal.panel.position.copy(temp)
@@ -342,22 +365,25 @@ export function createPeriodView(camera) {
       signal.needle.rotation.z = lerp(0.9, -0.9, progress) + 0.03 * Math.sin(time * 23)
     }
     signal.panel.visible = link > 0.03
-    dress(rightArm, rightHand, hands.right.wrist, 0.36, -0.52, 0.02)
+    // The lone firing arm reaches out far enough to show its armband.
+    if (pose.oneHand) dress(rightArm, rightHand, hands.right.wrist, 0.37, -0.31, -0.2)
+    else dress(rightArm, rightHand, hands.right.wrist, 0.36, -0.52, 0.02)
     const [ex, ey, ez] = pose.elbow ?? [-0.3, -0.42, -0.19]
     dress(leftArm, leftHand, hands.left.wrist, ex - 0.04 * reach, ey - 0.1 * out, ez)
 
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0
     scope.visible = scoped > 0.01
     scope.material.uniforms.opacity.value = scoped
-    mount.visible = rightHand.visible = leftHand.visible = rightArm.visible = leftArm.visible = scoped < 0.6
+    mount.visible = rightHand.visible = rightArm.visible = scoped < 0.6
+    leftHand.visible = leftArm.visible = scoped < 0.6 && (!pose.oneHand || reload > 0.03 || link > 0.03)
 
     if (fired) {
       ejected = false
       heat = Math.min(1, heat + 0.3)
       smoke(gun, 0.14 + heat * 0.1)
-      if (id !== 'prism') eject(gun)
+      if (id !== 'prism' && id !== 'coach') eject(gun)
       flash.userData.roll = Math.random() * 6.28
-      flash.userData.size = (id === 'prism' ? 1.5 : id === 'pulse' ? 0.8 : 1) * (0.8 + Math.random() * 0.45)
+      flash.userData.size = (id === 'coach' ? 1.8 : id === 'prism' ? 1.5 : id === 'pulse' ? 0.8 : 1) * (0.8 + Math.random() * 0.45)
     }
     flash.visible = age < 0.05 && before !== undefined && !scope.visible
     glare.intensity = 0

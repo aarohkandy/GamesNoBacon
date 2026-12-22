@@ -9,7 +9,7 @@ const up = new THREE.Vector3(0, 1, 0)
 
 // A tapered, capped tube through the points with an elliptical section.
 // sizes: one [across, tall] pair per control point.
-function limb(b, points, sizes, material = 'leather', tint = 1) {
+function limb(b, points, sizes, material = 'leather', tint = 1, across = null) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
   const steps = 6 * (points.length - 1), sides = 14
   const vertices = [], index = []
@@ -59,11 +59,20 @@ function limb(b, points, sizes, material = 'leather', tint = 1) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
   g.setIndex(index)
   g.computeVertexNormals()
-  b.add(g, material, 0, 0, 0, null, false, tint)
+  const added = b.add(g, material, 0, 0, 0, null, false, tint)
+  if (!across) return
+  const { normal, color } = added.attributes
+  for (let i = 0; i < color.count; i++) {
+    const facing = Math.abs(normal.getX(i) * across[0] + normal.getY(i) * across[1] + normal.getZ(i) * across[2])
+    const shade = 1 - 0.75 * THREE.MathUtils.smoothstep(facing, 0.35, 0.95)
+    color.setXYZ(i, color.getX(i) * shade, color.getY(i) * shade, color.getZ(i) * shade)
+  }
 }
 
-const finger = (b, points, r = 0.0112) => limb(b, points,
-  points.map((_, i) => { const s = r * (1.06 - 0.3 * i / (points.length - 1)); return [s, s] }))
+// Slimmer than the spacing, so daylight and shadow show between fingers.
+// across: the direction neighbouring fingers lie in.
+const finger = (b, points, r = 0.0112, across = null) => limb(b, points,
+  points.map((_, i) => { const s = r * 0.9 * (1.08 - 0.3 * i / (points.length - 1)); return [s, s] }), 'leather', 1, across)
 
 function seam(b, points, radius = 0.001) {
   b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 16, radius, 4),
@@ -90,7 +99,7 @@ function firing(spec) {
   for (let i = 0; i < 3; i++) {
     const y = gy + 0.008 - i * 0.0215, z = gz - 0.009 + i * 0.007
     finger(b, [[w + 0.012, y + 0.004, z + 0.004], [w + 0.01, y, z - d - 0.008], [0, y - 0.002, z - d - 0.016],
-      [-w - 0.009, y - 0.001, z - d - 0.005], [-w - 0.008, y + 0.001, z - 0.006]], 0.0116 - i * 0.0006)
+      [-w - 0.009, y - 0.001, z - d - 0.005], [-w - 0.008, y + 0.001, z - 0.006]], 0.0116 - i * 0.0006, [0, 1, 0])
   }
   const ty = spec.trigger[0], tz = spec.trigger[1]
   finger(b, [[w + 0.012, gy + 0.024, gz - 0.012], [w + 0.009, ty, (gz + tz) / 2 - 0.012], [0.015, ty - 0.004, tz - 0.012], [0.003, ty - 0.008, tz - 0.001]], 0.0108)
@@ -114,7 +123,7 @@ function cradle(spec) {
   for (let i = 0; i < 4; i++) {
     const z = fz - 0.033 + i * 0.022, r = [0.0108, 0.0116, 0.0113, 0.0098][i]
     finger(b, [[-0.006, bottom - 0.015, z + 0.006], [w * 0.75, bottom - 0.012, z], [w + 0.01, bottom + 0.008, z - 0.002],
-      [w + 0.008, (bottom + top) / 2 + 0.008, z - 0.004], [w - 0.002, top, z - 0.006]], r)
+      [w + 0.008, (bottom + top) / 2 + 0.008, z - 0.004], [w - 0.002, top, z - 0.006]], r, [0, 0, 1])
   }
   finger(b, [[-0.034, bottom - 0.014, fz + 0.046], [-w - 0.016, bottom + 0.014, fz + 0.022], [-w - 0.013, top, fz - 0.012],
     [-w - 0.004, top + 0.012, fz - 0.052]], 0.0142)
@@ -125,19 +134,20 @@ function cradle(spec) {
   return { mesh: b.build('glove/support'), wrist }
 }
 
-// Two-handed pistol hold: the free hand closes over the firing fingers.
+// The pistol is fired one-handed, as issued in 1947. This is the free hand
+// that brings the fresh magazine up.
 function cup(spec) {
   const b = new Build()
-  const [gy, gz] = spec.grip, w = 0.018, d = 0.022
+  const [gy, gz] = spec.grip, w = 0.018
   const wrist = [-0.058, gy - 0.072, gz + 0.066]
   limb(b, [wrist, [-0.042, gy - 0.04, gz + 0.03], [-w - 0.017, gy - 0.016, gz + 0.004], [-w - 0.016, gy - 0.012, gz - 0.024]],
     [[0.026, 0.026], [0.019, 0.036], [0.015, 0.04], [0.012, 0.035]])
   for (let i = 0; i < 4; i++) {
-    const y = gy - 0.004 - i * 0.019, z = gz - 0.014 + i * 0.007
-    finger(b, [[-w - 0.017, y, z - 0.002], [-w - 0.012, y - 0.003, z - d - 0.018], [0.002, y - 0.004, z - d - 0.031],
-      [w + 0.01, y - 0.002, z - d - 0.022], [w + 0.022, y, z - d - 0.001]], 0.0112 - i * 0.0005)
+    const y = gy - 0.03 - i * 0.02, z = gz + 0.004 + i * 0.004
+    finger(b, [[-w - 0.017, y, z - 0.002], [-w - 0.008, y - 0.004, z - 0.022], [0.004, y - 0.006, z - 0.03], [w + 0.006, y - 0.004, z - 0.022]],
+      0.0112 - i * 0.0005, [0, 1, 0])
   }
-  finger(b, [[-w - 0.014, gy, gz + 0.022], [-w - 0.013, gy + 0.022, gz - 0.008], [-w - 0.01, gy + 0.027, gz - 0.052]], 0.0135)
+  finger(b, [[-w - 0.014, gy - 0.016, gz + 0.03], [-0.006, gy - 0.022, gz + 0.034], [0.014, gy - 0.026, gz + 0.022]], 0.0135)
   cuff(b, wrist, [-0.29, gy - 0.24, gz + 0.13])
   return { mesh: b.build('glove/cup'), wrist }
 }

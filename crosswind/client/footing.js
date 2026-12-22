@@ -15,6 +15,9 @@ const drains = [
 const lids = [[-.14,26.5],[3.9,11.1],[-4.6,-5.6],[.1,-24.7],[12,1.1],[-12,.4]]
 const curbDrains = [-31,-20,-8,6.1,17.4,23.7,32.2]
 
+// The open hydrant (city-changes.js) puts ankle water on this stretch.
+export const flood = { zone: null }
+
 function falloff(inner, outer, d) {
   const t = Math.max(0, Math.min(1, (d - inner) / (outer - inner)))
   return 1 - t * t * (3 - 2 * t)
@@ -50,6 +53,7 @@ export function surfaceAt(mapId, x, z) {
     return 'stone'
   }
   if (mapId !== 'storm') throw new RangeError('Unknown arena: ' + mapId)
+  if (flood.zone && x > flood.zone.minX && x < flood.zone.maxX && z > flood.zone.minZ && z < flood.zone.maxZ) return 'puddle'
   for (const room of rooms) {
     if (inside(room, x, z)) return room.id === 'bar' ? 'wood' : 'stone'
   }

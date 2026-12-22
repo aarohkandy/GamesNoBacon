@@ -276,7 +276,7 @@ describe('opt-in LAN host', () => {
 
   test('processes buys authoritatively and broadcasts the purchased loadout', async () => {
     const buyer = await connect(host.port, {
-      mode: 'lan', name: 'Buyer', team: 'auto', level: 4
+      mode: 'lan', name: 'Buyer', team: 'auto', level: 4, money: 3200
     })
     sockets.push(buyer.socket)
     assert.equal(buyer.first.type, 'welcome')

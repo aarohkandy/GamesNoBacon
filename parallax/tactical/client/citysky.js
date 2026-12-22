@@ -78,7 +78,7 @@ function buildClouds(scene,uniforms) {
         float lowMist=1.-smoothstep(.025,.44,v);
         color=mix(color,vec3(.036,.050,.078)+vec3(.02,.028,.04)*rim,.8*lowMist);
         color+=vec3(.058,.075,.12)*flash;
-        gl_FragColor=vec4(color,1.);
+        gl_FragColor=vec4(color*.3,1.); // blackout: the sky gives nothing
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

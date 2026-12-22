@@ -49,7 +49,7 @@ async function barrier(client, t) {
 
 test('solo Enter starts the purchased round, while stale, paused and live requests do nothing', async t => {
   const host = await fixture(t)
-  const client = await open(host, { mode: 'solo', name: 'Robin', team: 'a', level: 4 })
+  const client = await open(host, { mode: 'solo', name: 'Robin', team: 'a', level: 4, money: 3200 })
   assert.equal(client.first.type, 'welcome')
   const { id } = client.first
   const round = client.first.game.round
@@ -58,7 +58,7 @@ test('solo Enter starts the purchased round, while stale, paused and live reques
   assert.equal((await client.receive(message => message.type === 'purchase')).ok, true)
   const purchased = await client.receive(message => message.type === 'state' &&
     message.game.players.find(player => player.id === id)?.gun === 'vector')
-  const balance = RULES.startMoney - GEAR.vector.price
+  const balance = 3200 - GEAR.vector.price
   assert.equal(purchased.game.phase, 'buy')
   assert.equal(purchased.game.players.find(player => player.id === id).money, balance)
 

@@ -52,7 +52,7 @@ let baseline = null, lastStored = 'null';
 let view = 'title', panel = '', lastPanel = '', cleanup = null, interaction = null;
 let audioReady = false, hideWarning = 0, eventTimer = 0;
 let frame = 0, music = '', reminder = '', walked = false;
-let clock = null;
+let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
@@ -141,11 +141,14 @@ async function unlock() {
 // where the story has no set.
 function changeScene(mood, spec) {
   if (music !== mood) { music = mood; sound.scene(mood); }
-  app.dataset.film = film.show({...spec, mood}) ? 'set' : 'black';
+  app.dataset.film = film.show({node:game.node, ...spec, mood}) ? 'set' : 'black';
 }
 function screenMode(mode) { view = mode; app.dataset.view = mode; }
 function clearView() {
   clearTimeout(endTimer);
+  clearTimeout(committing);
+  clearTimeout(weighTimer);
+  committing = 0;
   voice.stop();
   clearTimeout(nextLine);
   cancelAnimationFrame(frame);
@@ -169,17 +172,19 @@ function feedback(text, glyph = 'lantern') {
   echo.classList.add('visible');
   eventTimer = window.setTimeout(() => echo.classList.remove('visible'), 3400);
 }
-function respond(choice) {
-  if (choice.timeout) { feedback('The moment passed', 'clock'); return; }
-  const note = {
-    seam:'Oda’s ledger found', listen:'Oda’s voice recovered', keep:'The seal is intact',
-    signal:'Volunteer boats mustered', pull:'Market gates opened', sign:'Authority key received',
-  };
-  const bonds = Object.entries(choice.bond || {});
-  if (bonds.length) {
-    const [name, delta] = bonds[0];
-    feedback(name[0].toUpperCase() + name.slice(1) + (Number(delta) > 0 ? ' trusts you more' : ' pulls away'), delta > 0 ? 'up' : 'down');
-  } else if (note[choice.id] && game.node.chapter <= 4) feedback(note[choice.id]);
+// The person a choice will cost, and how their face takes it.
+function faceFor(choice) {
+  const [bond, delta = 0] = Object.entries(choice.bond || {})[0] || [];
+  const on = bond || /\b(Sil|Teo|Ines|Oda)\b/.exec(choice.label)?.[1].toLowerCase() ||
+    (/lantern/i.test(choice.label) ? 'lantern' : 'mara');
+  const up = Number(delta) > 0, down = Number(delta) < 0;
+  return {on, brow:up ? .35 : down ? -.3 : 0, smile:up ? .15 : 0, frown:down ? .3 : 0, eyesDown:down};
+}
+function weigh(id) {
+  clearTimeout(weighTimer);
+  if (view !== 'choices' || committing || suspended()) return;
+  const choice = game.choices.find(c => c.id === id);
+  if (choice) weighTimer = window.setTimeout(() => film.consider(faceFor(choice)),150);
 }
 function header() {
   const {node} = game;
@@ -249,15 +254,30 @@ function begin() {
     'This replaces your current autosave. Your discovered scenes and endings stay on the story chart.', 'Start over', startNew);
 }
 function take(choiceId) {
-  if (suspended() || !atChoices()) return;
+  if (suspended() || committing || !atChoices()) return;
   const choice = game.choices.find(c => c.id === choiceId);
   if (!choice) return;
   sound.cue(choice.timeout ? 'timeout' : 'select');
   if (view === 'bell' && choice.id === 'pull') sound.cue('bell');
-  respond(choice);
-  game.choose(choiceId);
-  save();
-  render(true);
+  if (choice.timeout) feedback('The moment passed','clock');
+  const commit = () => {
+    if (suspended()) { committing = window.setTimeout(commit,200); return; }
+    committing = 0;
+    game.choose(choiceId);
+    save();
+    render(true);
+  };
+  // Decided. Stay on their face, in silence, before the film moves on.
+  if (view === 'choices' && !choice.timeout && app.dataset.film === 'set') {
+    clearTimeout(weighTimer);
+    voice.stop();
+    cancelAnimationFrame(frame);
+    clock = null;
+    film.consider(faceFor(choice));
+    screen.querySelector('.dilemma')?.classList.add('decided');
+    screen.querySelector(`[data-choice="${choice.id}"]`)?.classList.add('chosen');
+    committing = window.setTimeout(commit,1200);
+  } else commit();
 }
 function advance() {
   if (suspended() || view !== 'line') return;
@@ -385,7 +405,7 @@ function render(cut = false,firstEnding = false) {
   screenMode(game.ended ? 'end' : atChoices() ? node.interaction || 'choices' : 'line');
   header();
   const spoken = !game.ended && line < node.lines.length;
-  changeScene(node.mood,{id:node.id, art, line, choosing:atChoices(),
+  changeScene(node.mood,{art, line, choosing:atChoices(),
     speaker:spoken ? node.lines[line][0] : '', text:spoken ? textFor(node.lines[line]) : '',
     insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : undefined});
   if (cut && node.cue && !line) sound.cue(node.cue);
@@ -423,7 +443,7 @@ function render(cut = false,firstEnding = false) {
   else if (view === 'bell') interaction = mountBell(screen,opts);
   else if (view === 'satchel') {
     interaction = mountSatchel(screen,{...opts, onInspect:shot => changeScene(node.mood,
-      {id:node.id, art:'light', insert:shot === 'light' ? 'bag' : shot.replace('inspect-','')})});
+      {art:'light', insert:shot === 'light' ? 'bag' : shot.replace('inspect-','')})});
     film.pins(screen);
   }
   else if (view === 'stations') interaction = mountSwitchboard(screen,opts);
@@ -683,6 +703,10 @@ overlay.addEventListener('input',e => {
   overlay.querySelector('output').textContent = prefs.volume + '%';
   applyOptions(true);
   header();
+});
+for (const type of ['pointerover','focusin']) screen.addEventListener(type, event => {
+  const answer = /** @type {HTMLElement} */ (event.target).closest('.answer');
+  if (answer instanceof HTMLElement && answer.dataset.choice) weigh(answer.dataset.choice);
 });
 document.addEventListener('pointerover', event => {
   const target = /** @type {HTMLElement} */ (event.target);

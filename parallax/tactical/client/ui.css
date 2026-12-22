@@ -464,3 +464,14 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 .settings-panel .check { display: flex; gap: 10px; align-items: center; margin: 14px 0; cursor: pointer; }
 .settings-panel .check input { width: 18px; height: 18px; accent-color: #ffb45a; }
 .settings-panel .check small { display: block; opacity: .62; }
+
+/* Title and story. No HUD in the campaign: subtitles, a place card and black. */
+#title-menu { display: grid; gap: 10px }
+.title-note { margin-top: .4rem; color: var(--fade); font-size: .82rem }
+#story { position: fixed; inset: 0; z-index: 3; pointer-events: none; cursor: none }
+#story-dim { position: absolute; inset: 0; background: #000; opacity: 0 }
+#story-card { position: absolute; inset: 0; display: grid; place-content: center; font: 800 clamp(2rem, 5vw, 3.6rem)/1 Barlow, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--bone); text-shadow: 0 2px 18px #000 }
+#subtitle, #hands-lost { position: absolute; left: 50%; bottom: 8vh; transform: translateX(-50%); width: max-content; max-width: min(90vw, 46rem); text-align: center; font-size: clamp(1.05rem, 1.7vw, 1.45rem); color: #f2efe6; text-shadow: 0 1px 3px #000, 0 0 16px #000 }
+#subtitle b { margin-right: .7em; color: var(--brass); font-weight: 650 }
+#hands-lost { bottom: 45vh }
+#story-pause { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; background: rgb(0 0 0 / .72); pointer-events: auto; cursor: auto }

@@ -1,8 +1,8 @@
 import { rooms, boxes, sites } from '../shared/storm.js'
 import { serviceDetails } from './city-landmarks.js'
 import { walls } from './city-mesh.js'
-import { selectPane } from './city-paint.js'
-import { turned, pendant, clockFace, ticketReader } from './city-fittings.js'
+import { selectPane, signLamps, lampSpread } from './city-paint.js'
+import { turned, pendant, clockFace, ticketReader, gooseneck } from './city-fittings.js'
 import * as THREE from 'three'
 import { interiorWall, billWall, photograph, coats, barRail, barTop, caseTop, furnish } from './dress-interiors.js'
 
@@ -149,6 +149,7 @@ function roomSigns(room,world,art) {
     f.relief(0,3.28,.173,w+.058,.103,.52,brass,'iron',true)
     f.relief(0,4.006,.29,w+.18,.205,.61,cream,'concrete',true)
     f.plane(0,3.625,.042,Math.min(w-.43,6.12),.57,0xffffff,'sign',art.signs.tiles[shop])
+    signLamps(shop).forEach((on,k) => gooseneck(f,(k?1:-1)*Math.min(w-.43,6.12)*(.5-lampSpread),4.06,.29,.22,on))
     if (w>8.3) {
       for (const side of [-1,1]) {
         const x = (w/2-1.36)*side

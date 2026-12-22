@@ -1,45 +1,74 @@
-// The shot list: which set an art key plays on, who is in it, and which camera
+// The shot list: which set a scene plays on, who is in it, and which camera
 // setup a line gets. Pure data and functions so it can be tested without WebGL.
 
-// The opening is staged scene by scene. Everything later follows its art key.
-const staged = {
-  returns:'deck', notebook:'deck', postage:'deck', wick:'wheelhouse', sealed:'deck',
-  wake:'deck', home:'wheelhouse', uniform:'wheelhouse', call:'wheelhouse', answer:'wheelhouse',
-  quiet:'wheelhouse', static:'wheelhouse', passage:'deck',
-};
-/** @type {[RegExp, string][]} */
-const byArt = [
-  [/^(memory|oldgate|pump|ep-pump|echo-pump)/,'memory'],
-  [/^(title|market|bell|storm|dawn|gate|ines-morning)/,'quay'],
-  [/^(quince-home|sil-helm|radio|mara-phone|mara-office|teo|order|spire|ep-spire|echo-spire)/,'wheelhouse'],
-  [/^(quince|crossing|hands|sil|mara|ferry|light|grief|inspect|siblings|ep-ferry|echo-ferry)/,'deck'],
+// First match wins, on the scene's place.
+/** @type {[string, RegExp][]} */
+const rooms = [
+  ['memory', /nine years ago/],
+  ['wheelhouse', /wheelhouse|wireless/],
+  ['tower', /^Signal tower/],
+  ['vault', /vault|Records hall|Burial|bonded|counting room|gangway/],
+  ['office', /Office|office|intake desk|court|canteen|reception|holding room|infant room|gymnasium|Customs|Dock Nine · pay/],
+  ['ward', /sick bay|Fever ward|Palm house$|goods lift|upper floor|infirmary/],
+  ['sump', /Sump|Starter|Sorting|Rack lift|tide house|Wheel pit|Fitter|service landing|distribution|Pump gallery|Engine house|culvert|Intake yard/],
+  ['heights', /Thread|bridge|viaduct|Reed|tiled roof|Palm house roof|chimney|The hill$|High road|bypass|Upper|reservoir|salt pans|Mud flats|Bridge Street|Garden/],
+  ['deck', /Quince|channel|Tow basin|moorings|Mercy|Harbor|[Oo]ld basin|Salt pier|Off Bellweather|Outlet|Under the pier|Dock Nine|Hospital quay|crossing/],
 ];
 
-/** null means there is no set for this picture: play it on a plain black card. */
-export function setFor(id, art) {
-  const home = staged[id];
-  if (home && !(home === 'wheelhouse' && /^(ferry|storm)$/.test(art))) return home;
-  return byArt.find(([pattern]) => pattern.test(art))?.[1] ?? null;
+export function setFor({id = '', place = ''}, art = '') {
+  if (/^(ines|mara)-office$/.test(art)) return 'office';
+  // She boards at the end of the walk, so the rest of the scene is on the Quince.
+  if (id === 'returns') return 'deck';
+  if (/^Pillar Bridge/.test(place)) return /^(radio|sil-helm|mara)/.test(art) ? 'wheelhouse' : 'deck';
+  const set = rooms.find(([, pattern]) => pattern.test(place))?.[0] ?? 'quay';
+  // Teo on the line from somewhere else: cut to where he is.
+  if (art === 'teo-phone' || (art === 'teo' && /^(tower|wheelhouse)$/.test(set))) return 'sump';
+  return set;
 }
 
-export function castFor(set, art) {
-  if (set === 'memory') return /^(memory|oldgate)/.test(art) ? ['oda','ines'] : ['mara'];
-  if (set === 'wheelhouse' && /^(mara-|teo|spire|order)/.test(art)) return ['mara'];
-  return ['mara','sil'];
+export const people = ['mara', 'sil', 'teo', 'ines', 'oda'];
+
+/** Who stands in the picture: Mara and whoever the scene names, three at most. */
+export function castFor(set, art = '', speakers = []) {
+  if (set === 'memory') return /^(memory|oldgate)/.test(art) ? ['oda', 'ines'] : ['mara'];
+  if (art === 'teo-phone' || (art === 'teo' && set === 'sump' && !speakers.includes('Mara'))) return ['teo'];
+  if (art === 'mara-phone') return ['mara'];
+  const named = [...art.split('-'), ...speakers.map(s => s.toLowerCase())];
+  if (named.includes('siblings')) named.push('teo');
+  // in the tower and the wheelhouse Teo is only ever a voice
+  const here = named.filter(n => people.includes(n) && !(n === 'teo' && /^(tower|wheelhouse)$/.test(set)));
+  return [...new Set(['mara', ...here])].slice(0, 3);
+}
+
+/** Seconds of the port's night as the light in the sky: night, first light, then overcast day. */
+export function daylight(time = '') {
+  const m = /^(\d\d):(\d\d)/.exec(time);
+  if (!m) return 'day';
+  const minutes = +m[1] * 60 + +m[2];
+  return minutes < 270 ? 'night' : minutes <= 390 ? 'first' : 'day';
+}
+
+/** How far the water has risen, in metres: +0 at 01:06, +0.3 at 01:50, +0.9 from 02:10. */
+export function tide(time = '') {
+  const m = /^(\d\d):(\d\d)/.exec(time);
+  const t = m ? +m[1] * 60 + +m[2] : 130;
+  if (t <= 66) return 0;
+  if (t <= 110) return (t - 66) / 44 * .3;
+  return Math.min(.9, .3 + (t - 110) / 20 * .6);
 }
 
 /** A setup is {kind, on, key}. Never the same key twice in a row while someone talks. */
-export function shotFor({set, art = '', speaker = '', line = 0, prev = '', choosing = false}) {
-  const cast = castFor(set, art);
+export function shotFor({set, art = '', speaker = '', line = 0, prev = '', choosing = false, cast = castFor(set, art, [speaker])}) {
   const who = speaker.toLowerCase();
-  const make = (kind, on = cast[0]) => ({kind, on, key:kind + ':' + on});
+  const lead = cast.includes('mara') ? 'mara' : cast[0];
+  const make = (kind, on = lead) => ({kind, on, key:kind + ':' + on});
   if (set === 'memory' && cast.includes('oda')) {
     if (who === 'oda') return make(line % 2 ? 'profile' : 'ots','oda');
     if (who === 'ines') return make('ots','ines');
     if (/^mara/.test(art)) return make('wide','oda');
     return make('insert', line % 2 ? 'water' : 'wheel');
   }
-  if (choosing) return make(cast.includes('sil') && line % 2 ? 'ots' : 'cu','mara');
+  if (choosing) return make(cast.length > 1 && line % 2 ? 'ots' : 'cu');
   if (who && cast.includes(who)) {
     const first = make(line % 2 ? 'cu' : 'ots', who);
     if (first.key !== prev) return first;
@@ -47,13 +76,13 @@ export function shotFor({set, art = '', speaker = '', line = 0, prev = '', choos
   }
   if (who) { // a voice from somewhere else: hold on whoever is listening
     if (set === 'wheelhouse' && !prev.startsWith('insert')) return make('insert','radio');
-    return make('cu','mara');
+    return make('cu');
   }
   if (/^(light|grief|inspect)/.test(art)) return make('insert','lantern');
   if (art === 'hands') return make('insert','hands');
-  if (art === 'radio') return make('insert','radio');
-  if (/^mara/.test(art)) return make('cu','mara');
+  if (art === 'radio' && set === 'wheelhouse') return make('insert','radio');
+  if (/^mara/.test(art)) return make('cu');
   if (/^sil/.test(art) && cast.includes('sil')) return make('cu','sil');
-  if (!line || /^(storm|ferry|quince-arrival|dawn|market|gate)/.test(art)) return make('wide','mara');
-  return make(cast.includes('sil') ? 'two' : 'profile','mara');
+  if (!line || /^(storm|ferry|quince-arrival|dawn|market|gate)/.test(art)) return make('wide');
+  return make(cast.length > 1 ? 'two' : 'profile');
 }

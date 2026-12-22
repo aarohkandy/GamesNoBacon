@@ -1,0 +1,50 @@
+/* Strike Night: vitreous enamel tramway signs and buff telegram forms. */
+.enamel {
+  color: #f1ead6;
+  background: linear-gradient(168deg, #1d3a4e, #132a3a 58%, #10222f);
+  border: 3px solid #e9dfc4;
+  border-radius: 5px;
+  box-shadow: 0 0 0 4px #10222f, 0 14px 40px #000a, inset 0 0 0 1px #0006, inset 0 1px 14px #ffffff14;
+}
+.enamel small { font: 400 .72rem/1.3 Plex, monospace; text-transform: uppercase; letter-spacing: .2em; color: #d9b867 }
+
+dialog.campaign { border: 0; padding: 10px; background: transparent; color: inherit; max-width: 100vw; max-height: 100dvh; overflow: auto }
+dialog.campaign::backdrop { background: #05090dd9; backdrop-filter: blur(5px) }
+.campaign .card { width: min(92vw, 640px); max-height: calc(100dvh - 36px); overflow: auto; padding: 26px 34px 24px; margin: 6px; display: grid; gap: 18px }
+.campaign header { display: grid; gap: 6px; text-align: center }
+.campaign h2 { margin: 0; font: 800 clamp(2.2rem, 6.4vh, 3.6rem)/1 var(--display); text-transform: uppercase; letter-spacing: .05em }
+.campaign header p { margin: 0; font-weight: 600; font-size: .9rem; color: #cbd6d3 }
+
+.week { display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none }
+.week li { flex: 1; text-align: center; padding-bottom: 6px; border-bottom: 3px solid #e9dfc426; font: 400 .7rem/1 Plex, monospace; text-transform: uppercase; letter-spacing: .12em; color: #8ba0a8 }
+.week li.done { border-color: #d9b867; color: #d9b867 }
+.week li.now { border-color: #f1ead6; color: #f1ead6 }
+
+.telegram {
+  display: grid; gap: 7px; padding: 14px 22px 12px; color: #2b241a;
+  background: linear-gradient(176deg, #e6d6ac, #d8c492); box-shadow: 0 3px 12px #0007, inset 0 0 34px #7a5a2a38;
+  transform: rotate(-.6deg);
+}
+.telegram small { color: #7d3b26; border-bottom: 1px solid #7d3b2655; padding-bottom: 5px }
+.telegram p { margin: 0; font: 400 .95rem/1.45 Plex, monospace; letter-spacing: .03em }
+.telegram .sender { border: 0; text-align: right; padding: 4px 0 0 }
+
+.damage-list h3 { margin: 0 0 6px; font: 800 1.15rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .09em; color: #d9b867 }
+.damage-list ul { margin: 0; padding: 0; list-style: none }
+.damage-list li { padding: 5px 0; border-top: 1px solid #e9dfc42b; font-size: .92rem }
+
+.campaign-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px }
+.campaign-actions .go { width: 100%; min-height: 56px; border-radius: 3px; background: #e9dfc4; color: #132a3a; font: 800 1.6rem/1 var(--display); text-transform: uppercase; letter-spacing: .08em }
+.campaign-actions .go:hover { color: #132a3a; background: #fff6da }
+.campaign-actions .quiet { min-height: 34px; color: #b9c8c6; font-size: .88rem }
+.campaign-actions button:focus-visible { outline-color: #d9b867 }
+
+.night-sign, .night-lesson { position: fixed; left: 50%; translate: -50% 0; z-index: 3; pointer-events: none; text-align: center; max-width: min(86vw, 560px) }
+.night-sign { top: 17vh; padding: 12px 30px 14px; animation: sign-drop .28s ease-out }
+.night-sign p { margin: 4px 0 0; font: 800 1.5rem/1.15 var(--display); text-transform: uppercase; letter-spacing: .04em }
+.night-lesson { bottom: 31vh; padding: 10px 24px; font-weight: 700; font-size: 1.05rem; width: max-content; animation: sign-drop .22s ease-out }
+.night-lesson kbd { background: #e9dfc4; color: #132a3a; border-color: #e9dfc4 }
+@keyframes sign-drop { from { opacity: 0; transform: translateY(-10px) } }
+
+/* The campaign never rematches on its own; the debrief takes over. */
+body[data-campaign] #reason, body[data-campaign] #match-actions { display: none }

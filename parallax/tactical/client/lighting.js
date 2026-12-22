@@ -1,35 +1,7 @@
 import * as THREE from 'three'
 
-/** A small HDR light stage gives brushed alloys, rain and clearcoat different reflections.
- * Baked once. The detailed close-range reflection comes from the floor's planar camera. */
-export function imageLight(renderer) {
-  const stage = new THREE.Scene()
-  stage.background = new THREE.Color(0x172943)
-  const panel = (x,y,z,w,h,color,power) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w,h),
-      new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(power),side:THREE.DoubleSide}))
-    mesh.position.set(x,y,z)
-    mesh.lookAt(0,0,0)
-    stage.add(mesh)
-  }
-  panel(0,9,-3,21,14,0xb1d6ff,1.4)
-  panel(-7,4,-9,5,2,0xffe0b4,5.5)
-  panel(4,2,7,14,.9,0xffbc83,2.45)
-  panel(-9,1,0,3,10,0xff962e,1.8)
-  panel(9,2,0,6,7,0x73c8ff,1.12)
-  panel(-4,-7,1,19,19,0x5a667b,.28)
-  for(let i=-2;i<=2;i++)panel(i*1.9,3,8,.38,4.5,0xd5f3fe,2.3)
-  const generator=new THREE.PMREMGenerator(renderer)
-  const target=generator.fromScene(stage,.045,.05,32,{size:128})
-  stage.children.forEach(m=>{
-    if(m instanceof THREE.Mesh){m.geometry.dispose();m.material.dispose()}
-  })
-  generator.dispose()
-  return target.texture
-}
-
 /** Keep a fixed-size pool so a pulse never recompiles the scene's lighting programs. */
-export function reactiveLight(scene,city) {
+export function reactiveLight(scene) {
   const lights=[0,1,2].map(()=>{
     const lamp=new THREE.PointLight(0xffa151,0,6,2)
     scene.add(lamp)
@@ -42,22 +14,17 @@ export function reactiveLight(scene,city) {
     entry.age=0
     entry.power=power
   }
-  // The blacked out city has only its own lamps (blackout.js).
-  const accent=new THREE.PointLight(0xff902e,26,8,2)
-  accent.position.set(3.42,3.05,23.8)
-  if(!city)scene.add(accent)
   return {
     tag(e) {
-      const color=e.team==='a'?0xff8634:0x56edff
+      const color=e.team==='a'?0xff8634:0xe8ecff
       emit(e.x,e.y,e.z,color,12)
       emit(e.tx,e.ty,e.tz,color,22)
     },
-    update(time,dt){
+    update(_time,dt){
       for(const slot of lights){
         slot.age+=dt
         slot.lamp.intensity=slot.age>.24?0:slot.power*Math.exp(-slot.age*22)
       }
-      accent.intensity=25*(1+.08*Math.sin(time*4.5)+.03*Math.cos(time*25))
     }
   }
 }

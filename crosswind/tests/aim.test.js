@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGame, buy, step } from '../shared/game.js'
-import { GEAR, shotSpread, shotRise } from '../shared/gear.js'
+import { GEAR, shotSpread, shotRise, recoil } from '../shared/gear.js'
 import { createAimFeedback } from '../client/render.js'
 import { createInput } from '../client/input.js'
 
@@ -10,7 +10,7 @@ const close = (actual, expected, epsilon = 1e-7) =>
   assert.ok(Math.abs(actual - expected) <= epsilon, `${actual} differs from ${expected}`)
 
 function burst() {
-  const game = createGame()
+  const game = createGame({ money: 3200 })
   const p = game.players[0]
   for (const actor of game.players) actor.bot = false
   assert.ok(buy(game, p, 'vector'))
@@ -47,8 +47,8 @@ test('switching to Pulse preserves the Vector recovery clock without sharing its
 
 test('spread and rise use the same movement and burst values seen by the server', () => {
   const { p, tick } = burst()
-  close(shotSpread(p), 0.04)
-  close(shotRise(p.bloom), 0.036 * 0.38)
+  close(shotSpread(p), 0.004 + 0.036 * 0.15)
+  close(recoil(p).pitch, 3.2 * Math.PI / 180)
   for (let i = 0; i < 48; i++) tick()
   close(shotSpread(p), GEAR.vector.spread)
   close(shotRise(p.bloom), 0)
@@ -61,7 +61,7 @@ test('screen-space focus stays consistent through zoom, burst expansion and reco
   const { p } = burst()
   for (const base of [65, 72]) {
     const aim = createAimFeedback(base)
-    const still = { ...p, bloom: 0 }
+    const still = { ...p, bloom: 0, burst: 0 }
     aim.update(still, base, 1080, dt, true)
     const resting = aim.info.gap
     close(aim.info.sensitivity, 1)
@@ -71,7 +71,7 @@ test('screen-space focus stays consistent through zoom, burst expansion and reco
       close(aim.info.sensitivity * screenScale, 1)
     }
     const rise = aim.update(p, base, 1080, dt)
-    assert.ok(rise > 0 && rise <= shotRise(p.bloom))
+    assert.ok(rise > 0 && rise <= recoil(p).pitch)
     assert.ok(aim.info.gap > resting)
     for (let i = 0; i < 24; i++) aim.update(p, base, 1080, dt)
     close(aim.info.gap, Math.tan(shotSpread(p)) * 540 / Math.tan(base * Math.PI / 360), 0.26)
@@ -108,4 +108,46 @@ test('the input scale follows the displayed FOV and focus release is immediate',
   input.focusScale(0.8)
   move()
   close(input.sample().yaw, -0.00208 * 10 * (0.4 + 0.8))
+})
+
+test('two sprays share one learnable path, and one carbine round to the head ends it', () => {
+  const spray = seed => {
+    const game = createGame({ seed, money: 9000 })
+    const p = game.players[0]
+    for (const actor of game.players) actor.bot = false
+    assert.ok(buy(game, p, 'vector'))
+    Object.assign(p, { x: 0, z: 29, yaw: 0, pitch: 0, cooldown: 0 })
+    game.phase = 'live'
+    const shots = []
+    for (let i = 0; i < 120 && shots.length < 12; i++) {
+      const last = game.eventId
+      step(game, new Map([[p.id, { fire: true, yaw: 0, pitch: 0 }]]), dt)
+      for (const e of game.events) if (e.n > last && e.type === 'shot') {
+        const dx = e.tx - e.x, dy = e.ty - e.y, dz = e.tz - e.z
+        shots.push([Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))])
+      }
+    }
+    assert.equal(shots.length, 12)
+    return shots
+  }
+  const a = spray(1), b = spray(99), deg = Math.PI / 180
+  for (let i = 0; i < 12; i++) {
+    const path = recoil({ gun: 'vector', burst: i })
+    for (const shot of [a[i], b[i]]) {
+      close(shot[0], path.yaw, .5 * deg)
+      close(shot[1], path.pitch, .5 * deg)
+    }
+  }
+  assert.ok(a[8][1] > 2.6 * deg, 'the muzzle climbs')
+
+  const game = createGame({ money: 9000 })
+  const [p, target] = [game.players[0], game.players[5]]
+  for (const actor of game.players) Object.assign(actor, { bot: false, x: 30, z: 30 })
+  assert.ok(buy(game, p, 'vector'))
+  Object.assign(p, { x: 0, y: 0, z: 29, cooldown: 0, yaw: 0, pitch: 0 })
+  Object.assign(target, { x: 0, y: 0, z: 25, yaw: 0, armor: 100 })
+  game.phase = 'live'
+  step(game, new Map([[p.id, { fire: true, yaw: 0, pitch: 0 }]]), dt)
+  assert.equal(target.alive, false)
+  assert.equal(target.armor, 100)
 })

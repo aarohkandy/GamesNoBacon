@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { mapId } from '../shared/arena.js'
 import { eyeHeight, visible } from '../shared/physics.js'
-import { GEAR, shotSpread, shotRise } from '../shared/gear.js'
+import { GEAR, shotSpread, recoil } from '../shared/gear.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createAvatar, createViewModel } from './models.js'
+import { loadHumans } from './avatars.js'
 import { createEffects } from './effects.js'
+import { buildMemory } from './memory.js'
+import { createCapSpin } from './hitfx.js'
 
 const { damp, lerp } = THREE.MathUtils
 const presets = {
@@ -20,7 +23,7 @@ const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 // transition. The dot stays fixed while the four arms show the spread.
 export function createAimFeedback(baseFov) {
   const base = Math.tan(baseFov * Math.PI / 360)
-  const info = { gap: 5, sensitivity: 1 }
+  const info = { gap: 5, sensitivity: 1, turn: 0 }
   let gap = info.gap, rise = 0
   function update(view, fov, height, dt, snap = false) {
     const scale = Math.tan(fov * Math.PI / 360)
@@ -29,8 +32,9 @@ export function createAimFeedback(baseFov) {
     const target = Math.max(3.5, Math.min(36, height * .032, radius))
     gap = snap ? target : damp(gap, target, target > gap ? 38 : 22, dt)
     info.gap = Math.round(gap * 2) / 2
-    const offset = shotRise(view.bloom)
-    rise = snap ? offset : damp(rise, offset, 40, dt)
+    const kick = recoil(view)
+    rise = snap ? kick.pitch : damp(rise, kick.pitch, 40, dt)
+    info.turn = snap ? kick.yaw : damp(info.turn, kick.yaw, 40, dt)
     return rise
   }
   return { info, update }
@@ -101,6 +105,7 @@ export async function createRenderer(canvas, quality) {
     weather = buildScenery(scene, quality)
     configureCapeLighting(scene, overlay, key, hemi)
   }
+  await loadHumans()
   const rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
   if (storm) rim.position.set(2, 5, 3)
   else rim.position.set(-4, 2.8, -3.6)
@@ -111,6 +116,12 @@ export async function createRenderer(canvas, quality) {
   scene.add(squad)
   const avatars = []
   const effects = createEffects(squad)
+  // The city remembers: caps of the dead everywhere, Blackwater's changes on storm.
+  const memory = buildMemory(scene, district?.streetHeight)
+  const city = storm ? await Promise.all([import('./city-changes.js'), import('./lamps.js')]) : null
+  const changes = city?.[0].buildCityChanges(scene)
+  const caps = createCapSpin(squad)
+  let capRound
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
@@ -167,7 +178,7 @@ export async function createRenderer(canvas, quality) {
       camera.updateProjectionMatrix()
     }
     camera.position.set(view.x, view.y + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
-    camera.rotation.set(view.pitch + rise + state.kick * aim.info.sensitivity, view.yaw, state.roll, 'YXZ')
+    camera.rotation.set(view.pitch + rise + state.kick * aim.info.sensitivity, view.yaw + aim.info.turn, state.roll, 'YXZ')
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     rig.update({
@@ -219,8 +230,13 @@ export async function createRenderer(canvas, quality) {
       aimCamera(view, dt, look, game.time - view.lastShot)
       drawPlayers(game, view, dt)
       effects.update(game, view, dt)
+      if (game.round !== capRound) caps.clear()
+      capRound = game.round
+      caps.update(dt)
     }
     camera.updateMatrixWorld()
+    memory(game, view)
+    if (changes) city[1].setAvenueLamps(!changes(game, state.time, camera, viewportHeight * renderer.getPixelRatio()))
     const flash = district?.update(state.time, camera, game?.tram) ?? 0
     if (game && state.time >= shadowAt) {
       renderer.shadowMap.needsUpdate = true
@@ -248,6 +264,7 @@ export async function createRenderer(canvas, quality) {
   }
   function shot(e, local) {
     effects.shot(e, local)
+    if (e.head && e.hit) caps.spin(e, camera.position)
     if (local) state.kick = Math.min(.018, state.kick + GEAR[e.gun].kick * .42)
   }
   return {

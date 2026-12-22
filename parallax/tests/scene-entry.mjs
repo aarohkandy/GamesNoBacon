@@ -22,9 +22,34 @@ window.inspectView=({eye,target,seconds,powered,remaining})=>{
   if(seconds>time){renderer.draw(game,player,seconds-time,look);time=seconds}
   return renderer.stats()
 }
+// Lighting proofs: freeze the loop, then step by hand through a burst.
+let held=false
+window.stand=spots=>game.players.forEach((p,i)=>{
+  if(!i)return
+  const s=spots[i-1]
+  p.hidden=!s
+  if(s)Object.assign(p,{x:s[0],y:0,z:s[1],yaw:s[2]||0,alive:true})
+})
+window.burst=()=>{held=true;renderer.world.flash.fire({},true)}
+window.hold=value=>{held=value}
+window.step=(frames,dt=1/60)=>new Promise(done=>requestAnimationFrame(()=>{
+  for(let i=0;i<frames;i++){renderer.draw(game,player,dt,look);time+=dt}
+  requestAnimationFrame(()=>done(true))
+}))
+window.timeFrames=count=>new Promise(done=>{
+  const gaps=[]
+  let last
+  const sample=now=>{
+    if(last!==undefined)gaps.push(now-last)
+    last=now
+    if(gaps.length<count)return requestAnimationFrame(sample)
+    gaps.sort((a,b)=>a-b)
+    done({median:gaps[count>>1],p95:gaps[Math.floor(count*.95)],max:gaps[count-1],...renderer.stats()})
+  }
+  requestAnimationFrame(sample)
+})
 function tick(){
-  renderer.draw(game,player,1/60,look)
-  time+=1/60
+  if(!held){renderer.draw(game,player,1/60,look);time+=1/60}
   requestAnimationFrame(tick)
 }
 tick()

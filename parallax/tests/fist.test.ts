@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest'
+import { createFistDetector, type Frame, type LightEvent, type FistOptions } from '../tactical/client/fist'
+import type { Landmark } from '../src/tracking'
+
+const ASPECT = 4 / 3, S = .12 // wrist to middle knuckle, in frame heights
+let seed = 1
+const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+const gauss = (sd: number) => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random()) * sd
+
+type Pose = {
+  x?: number; y?: number            // palm centre, mirrored frame coords (what the player sees)
+  o?: number | number[]             // openness, or one value per finger
+  roll?: number                     // degrees from upright
+  size?: number
+}
+/** A 21-point hand whose openness is exactly `o` before noise. */
+function hand({ x = .66, y = .6, o = 1.8, roll = 0, size = S }: Pose = {}, noise = .004): Landmark[] {
+  const ratios = Array.isArray(o) ? o : [o, o, o, o]
+  const local: [number, number][] = Array.from({ length: 21 }, () => [0, 0])
+  const bases = [[-.42, -.93], [0, -1], [.38, -.95], [.7, -.82]]
+  bases.forEach(([bx, by], f) => {
+    const mcp = 5 + f * 4
+    for (let j = 0; j < 4; j++) {
+      const k = 1 + (ratios[f] - 1) * j / 3
+      local[mcp + j] = [bx * k, by * k]
+    }
+  })
+  for (let j = 1; j <= 4; j++) local[j] = [-.3 - .15 * j, -.2 - .12 * j]
+  const palm = [0, 5, 9, 13, 17].reduce((a, i) => [a[0] + local[i][0] / 5, a[1] + local[i][1] / 5], [0, 0])
+  const c = Math.cos(roll * Math.PI / 180), s = Math.sin(roll * Math.PI / 180)
+  return local.map(([lx, ly]) => {
+    const dx = (lx - palm[0]) * size, dy = (ly - palm[1]) * size
+    return {
+      x: 1 - x + (dx * c - dy * s) / ASPECT + gauss(noise),
+      y: y + dx * s + dy * c + gauss(noise),
+      z: 0,
+    }
+  })
+}
+
+type Script = (t: number) => Landmark[][]
+/** Run a script of `ms` milliseconds at `fps`, with timestamp jitter and dropped frames. */
+function run(script: Script, ms: number, { fps = 30, jitter = 4, drop = 0, options = {} as FistOptions, detector = createFistDetector(options), start = 1000 } = {}) {
+  const events: (LightEvent & { at: number })[] = []
+  let frames = 0
+  for (let t = 0; t <= ms; t += 1000 / fps) {
+    if (drop && random() < drop) continue
+    const time = start + t + (random() - .5) * 2 * jitter
+    const frame: Frame = { time, hands: script(t), sourceWidth: 640, sourceHeight: 480 }
+    for (const event of detector.push(frame)) events.push({ ...event, at: t })
+    frames++
+  }
+  return { events, detector, frames }
+}
+const bursts = (events: (LightEvent & { at: number })[]) =>
+  events.filter(e => e.type === 'burst') as (Extract<LightEvent, { type: 'burst' }> & { at: number })[]
+const ramp = (t: number, from: number, to: number, a: number, b: number) =>
+  from + (to - from) * Math.max(0, Math.min(1, (t - a) / (b - a)))
+/** open hand, close at 300, hold, snap open at `at` over `snap` ms */
+const snap = (at = 900, snapMs = 60, pose: Pose = {}, noise = .004): Script => t =>
+  [hand({ ...pose, o: t < 300 ? 1.8 : t < at ? 1.0 : ramp(t, 1.0, 1.85, at, at + snapMs) }, noise)]
+
+function measureSnaps(fps: number, count: number, extra: { drop?: number; jitter?: number; noise?: number } = {}) {
+  let fired = 0, early = 0, doubles = 0
+  const late: number[] = []
+  for (let i = 0; i < count; i++) {
+    seed = 77 + i * 13
+    const at = 800 + Math.floor(random() * 600), length = 20 + random() * 90
+    // first frame time on which the true openness is past the open threshold
+    const crossing = at + length * (1.45 - 1.0) / .85
+    const { events } = run(snap(at, length, { o: 0, x: .5 + random() * .2 }, extra.noise ?? .004), at + 700, { fps, ...extra })
+    const shots = bursts(events)
+    if (shots.length) fired++
+    if (shots.length > 1) doubles++
+    if (shots[0]) {
+      if (shots[0].at < at) early++
+      late.push(shots[0].at - crossing)
+    }
+  }
+  late.sort((a, b) => a - b)
+  return { fired, early, doubles, median: late[late.length >> 1], p95: late[Math.floor(late.length * .95)], max: late[late.length - 1] }
+}
+
+/** Ten minutes of things that are not a fist opening. */
+function idle(kind: string): Script {
+  return t => {
+    const s = t / 1000
+    switch (kind) {
+      case 'waving': return [hand({ x: .6 + .2 * Math.sin(s * 9), y: .5, o: 1.75 + .15 * Math.sin(s * 5), roll: 25 * Math.sin(s * 9) })]
+      case 'pointing': return [hand({ x: .6 + .1 * Math.sin(s), o: Math.sin(s * 1.7) > 0 ? [1.9, 1.0, 1.0, 1.0] : 1.8 })]
+      case 'pinching': return [hand({ o: Math.sin(s * 4) > 0 ? [1.3, 1.85, 1.85, 1.85] : 1.8 })]
+      case 'scratching': return [hand({ x: .55 + .03 * Math.sin(s * 17), y: .35 + .03 * Math.sin(s * 23), o: 1.45 + .15 * Math.sin(s * 13), roll: 40 })]
+      case 'dropouts': return Math.sin(s * 3.1) > .4 ? [] : [hand({ o: 1.6 + .3 * Math.sin(s * 2) })]
+      case 'relaxed two hands': return [hand({ x: .34, y: .7, o: 1.5 + .1 * Math.sin(s) }), hand({ x: .66, y: .7, o: 1.45 + .1 * Math.cos(s * 1.3) })]
+      default: return [hand({ o: 1.0 })]
+    }
+  }
+}
+
+describe('fist bursts', () => {
+  it('fires every snap on the first open frame at 30 fps', () => {
+    const r = measureSnaps(30, 100, { jitter: 4 })
+    process.stdout.write(String(['30fps snaps', JSON.stringify(r)]) + "\n")
+    expect([r.fired, r.early, r.doubles]).toEqual([100, 0, 0])
+    expect(r.p95).toBeLessThan(40)
+  })
+  it('still fires at 15 fps, with dropped frames and heavier noise', () => {
+    const slow = measureSnaps(15, 100, { jitter: 12 })
+    const rough = measureSnaps(30, 100, { jitter: 12, drop: .2, noise: .006 })
+    process.stdout.write(String(['15fps snaps', JSON.stringify(slow), '\nrough snaps', JSON.stringify(rough)]) + "\n")
+    expect([slow.fired, slow.early, slow.doubles]).toEqual([100, 0, 0])
+    expect(slow.p95).toBeLessThan(80)
+    expect(rough.fired).toBeGreaterThanOrEqual(98)
+    expect([rough.early, rough.doubles]).toEqual([0, 0])
+  })
+  it('charges into the tiers, and a flick still sparks', () => {
+    for (const [hold, tier] of [[100, 'spark'], [1000, 'lance'], [1800, 'full']] as const) {
+      expect(bursts(run(snap(300 + hold), 2600).events)[0]?.tier).toBe(tier)
+    }
+  })
+  it('keeps the charge through one finger going wrong (occlusion)', () => {
+    let fired = 0, falseShots = 0
+    for (let i = 0; i < 50; i++) {
+      seed = 500 + i
+      const script: Script = t => {
+        const o = t < 300 ? 1.8 : t < 1200 ? 1.0 : 1.85
+        const finger = Math.floor(t / 33) % 4
+        return [hand({ o: [0, 1, 2, 3].map(f => f === finger && random() < .2 ? o + (random() - .5) * .8 : o) })]
+      }
+      const shots = bursts(run(script, 1600).events)
+      if (shots.some(s => s.at >= 1200)) fired++
+      falseShots += shots.filter(s => s.at < 1200).length
+    }
+    process.stdout.write(String(['occlusion fired', fired, 'false', falseShots]) + "\n")
+    expect(fired).toBeGreaterThanOrEqual(48)
+    expect(falseShots).toBe(0)
+  })
+  it('does not fire in ten minutes each of things that are not the gesture', () => {
+    const result: Record<string, number> = {}
+    for (const kind of ['waving', 'pointing', 'pinching', 'scratching', 'dropouts', 'relaxed two hands', 'holding a fist']) {
+      for (const fps of [30, 15]) {
+        seed = 9
+        result[`${kind} @${fps}`] = bursts(run(idle(kind), 600000, { fps, jitter: 8, drop: .03 }).events).length
+      }
+    }
+    process.stdout.write(String(['false fires per 10 min', JSON.stringify(result)]) + "\n")
+    expect(Object.values(result).every(n => n === 0)).toBe(true)
+  })
+  it('never fires on loss, forgives a short one, fizzles a long one', () => {
+    const lost = (back: number, o: number): Script => t => t < 800 ? snap(9999)(t) : t < back ? [] : [hand({ o })]
+    expect(bursts(run(lost(99999, 1.8), 2000).events)).toEqual([])
+    expect(run(lost(99999, 1.8), 2000).events.map(e => e.type)).toEqual(['close', 'fizzle'])
+    expect(bursts(run(lost(1050, 1.85), 2000).events)).toHaveLength(1)
+    expect(bursts(run(lost(1500, 1.85), 2000).events)).toEqual([])
+  })
+  it('gives to a receiver on a slow open, bursts at everyone else and on a snap', () => {
+    const slow = snap(900, 900)
+    const given = run(slow, 2400, { options: { receiver: () => true } }).events
+    expect(bursts(given)).toEqual([])
+    const open = given.filter(e => e.type === 'give').map(e => (e as { open: number }).open)
+    expect(open.length).toBeGreaterThan(8)
+    expect(open.at(-1)).toBeGreaterThan(.9)
+    expect(bursts(run(slow, 2400).events)).toHaveLength(1)
+    expect(bursts(run(snap(), 1600, { options: { receiver: () => true } }).events)).toHaveLength(1)
+  })
+  it('joins two fists into one big burst, even if they then read as one hand', () => {
+    const two = (at: number, merged: boolean): Script => t => {
+      if (t < 300) return [hand({ x: .45 }), hand({ x: .55 })]
+      if (t < at) return [hand({ x: .43, o: 1.0 }), hand({ x: .57, o: 1.0 })]
+      return merged ? [hand({ x: .5, o: 1.9, size: .2 })] : [hand({ x: .4, o: 1.85 }), hand({ x: .6, o: 1.85 })]
+    }
+    for (const merged of [false, true]) {
+      const shots = bursts(run(two(1600, merged), 2200).events)
+      expect(shots.map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
+    }
+  })
+  it('raises a shield for a flat still upright palm and drops it on a fist', () => {
+    const { events } = run(t => [hand({ y: .5, o: t < 1500 ? 1.85 : 1.0 })], 2000)
+    const shield = events.filter(e => e.type === 'shield')
+    expect(shield.map(e => (e as { on: boolean }).on)).toEqual([true, false])
+    expect(shield[0].at).toBeLessThan(600)
+    for (const pose of [{ y: .75 }, { roll: 60 }]) expect(run(() => [hand({ o: 1.85, y: .5, ...pose })], 1500).events).toEqual([])
+    expect(run(t => [hand({ o: 1.85, y: .5, x: .5 + .2 * Math.sin(t / 150) })], 1500).events).toEqual([])
+  })
+  it('aims where the hand was just before it opened, and snaps to a chest', () => {
+    const at = bursts(run(snap(900, 40, { x: .77 }), 1500).events)[0].aim
+    expect(at.yaw * 180 / Math.PI).toBeCloseTo(20, -1)
+    expect(Math.abs(at.pitch)).toBeLessThan(.05)
+    const chest = { yaw: at.yaw + .1, pitch: 0 }
+    expect(bursts(run(snap(900, 40, { x: .77 }), 1500, { options: { targets: () => [chest] } }).events)[0].aim).toEqual(chest)
+  })
+  it('leans from the shoulders and reports time since a hand was seen', () => {
+    const detector = createFistDetector()
+    const body = (x: number) => {
+      const p = Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: 1 }))
+      p[0] = { x: 1 - x, y: .3, visibility: 1 }
+      p[11] = { x: .65, y: .55, visibility: 1 }
+      p[12] = { x: .35, y: .55, visibility: 1 }
+      return [p]
+    }
+    const push = (t: number, x: number) => detector.push({ time: t, hands: t < 500 ? [hand()] : [], poses: body(x), sourceWidth: 640, sourceHeight: 480 })
+    for (let t = 0; t < 600; t += 133) push(t, .5)
+    push(700, .65)
+    expect(detector.state(700).lean).toBe(1)
+    push(800, .5)
+    expect(detector.state(1500).lean).toBe(0)
+    expect(detector.state(1500).lostMs).toBeGreaterThan(900)
+  })
+})

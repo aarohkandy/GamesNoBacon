@@ -1,3 +1,4 @@
+import { gooseneck } from './city-fittings.js'
 // The west exchange and the cart entrances behind the shops use solid
 // street-level collision like the buildings they replace. Their deep reveals
 // sit entirely within the building footprint, backstopped by oak or bronze.
@@ -87,6 +88,7 @@ function exchange(f,art,w,b,hero) {
   if (hero) {
     f.relief(0,3.797,.188,4.36,.437,.191,bronze,'iron')
     f.plane(0,3.799,.195,4.28,.394,stone,'sign',art.signs.tiles[9])
+    for (const side of [-1,1]) gooseneck(f,side*1.05,4.2,.31,.2,true)
   }
 }
 

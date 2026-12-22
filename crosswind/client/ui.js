@@ -1,8 +1,9 @@
 import { callouts, mapId } from '../shared/arena.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
-import { gearIcon } from './ui-gear.js'
+import { gearIcon, gearName, gearNote } from './ui-gear.js'
 import { arenaHref, launcherMode } from './launcher-mode.js'
+import { openCampaign } from './campaign-ui.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 const arenaOrder = Object.keys(ARENAS)
@@ -12,7 +13,11 @@ const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
 const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
 const key = 'crosswind.preferences.v1'
-const credits = new Intl.NumberFormat('en-US')
+const number = new Intl.NumberFormat('en-US')
+export const pounds = value => '£' + number.format(value)
+// The rules speak of uplinks; the street speaks of the strike wire.
+const REASONS = { 'Uplink complete': 'The wire got through', 'Signal unlinked': 'The wire was cut' }
+const plain = text => text.replace('Unlink ', 'Cut the wire at ').replace(/^Link /, 'Run the wire at ')
 const difficultyTag = level => level === 10 ? ' · Extreme' : ''
 const byId = id => document.getElementById(id)
 const input = id => /** @type {HTMLInputElement} */ (byId(id))
@@ -123,7 +128,7 @@ function locationName(p) {
 function scoreTable(game, team, me) {
   const table = element('table', '', TEAM[team].toLowerCase())
   const tr = table.insertRow()
-  for (const title of [TEAM[team] + '  /  ' + game.score[team], 'Alive', 'K', 'A', 'D']) {
+  for (const title of [TEAM[team] + '  ' + game.score[team], 'Up', 'Kills', 'Aided', 'Fell']) {
     tr.append(element('th', title))
   }
   const squad = game.players.filter(p => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
@@ -153,10 +158,11 @@ export function updateSiteCall(nodes, game, canCall) {
 
 export function buyPrompt(me, inArena, mode = 'lan') {
   const kit = inArena ? recommendedKit(me) : null
+  const label = kit && [kit.primary && gearName(kit.primary), kit.armor && (kit.primary ? 'waistcoat' : 'Waistcoat')].filter(Boolean).join(' + ')
   const hint = kit
-    ? `<span id="quick-kit"><kbd>Q</kbd> ${kit.label} · ${credits.format(kit.price)}</span><i></i>`
+    ? `<span id="quick-kit"><kbd>Q</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
     : `<b class="${TEAM[me.team].toLowerCase()}">${TEAM[me.team]}</b>`
-  const goal = me.team === 'a' ? 'Link A or B' : 'Defend A and B'
+  const goal = me.team === 'a' ? 'Wire A or B' : 'Hold A and B'
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>B</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }
@@ -164,7 +170,7 @@ export function buyPrompt(me, inArena, mode = 'lan') {
 function makeShop(onBuy) {
   const items = [
     ...Object.values(GEAR),
-    { id: 'armor', name: 'Armor', price: 0, description: 'Pay only for the armor you need.' }
+    { id: 'armor', name: 'Waistcoat', price: 0 }
   ]
   return items.map(item => {
     const row = document.createElement('button')
@@ -174,10 +180,10 @@ function makeShop(onBuy) {
     const info = document.createElement('div')
     const stats = element('span', '', 'gear-stats')
     if ('damage' in item) {
-      stats.textContent = item.damage + ' damage   ·   ' + item.mag + ' mag   ·   ' + (item.auto ? 'Auto' : 'Single')
+      stats.textContent = item.damage + ' damage  ·  ' + item.mag + ' rounds  ·  ' + (item.auto ? 'Auto' : 'Single')
     }
     const warning = element('span', '', 'swap-note')
-    info.append(element('b', item.name), warning, element('p', item.description), stats)
+    info.append(element('b', gearName(item.id, item.name)), warning, element('p', gearNote(item.id, 'description' in item ? String(item.description) : '')), stats)
     const price = element('span', '', 'price')
     row.append(info, price)
     row.addEventListener('click', () => onBuy(item.id))
@@ -191,22 +197,22 @@ function owns(me, id) {
 }
 
 function paintShop(game, me, shop, pending) {
-  setText('credits', credits.format(me.money))
+  setText('credits', pounds(me.money))
   setText('buy-phase', game.awaitPartner ? 'Waiting for player 2' : 'Buy phase  /  ' + clock(game.remaining))
   for (const { row, item, price, stats, warning } of shop) {
     const owned = owns(me, item.id)
     const cost = item.id === 'armor' ? armorCost(me.armor) : item.price
-    const replace = me.primary && !owned && item.id !== 'armor' ? 'Replaces ' + GEAR[me.primary].name : ''
+    const replace = me.primary && !owned && item.id !== 'armor' ? 'Replaces ' + gearName(me.primary) : ''
     if (warning.textContent !== replace) warning.textContent = replace
     if (item.id === 'armor') {
-      const detail = me.armor + ' current   ·   100 maximum'
+      const detail = 'Worn ' + me.armor + ' of 100'
       if (stats.textContent !== detail) stats.textContent = detail
     }
     const disabled = !!pending || owned || me.money < cost
     if (row.disabled !== disabled) row.disabled = disabled
     row.classList.toggle('owned', owned)
     const text = pending?.id === item.id ? 'Buying…' : owned
-      ? (item.id === 'pulse' ? 'Sidearm' : 'Equipped') : credits.format(cost)
+      ? (item.id === 'pulse' ? 'Sidearm' : 'Carried') : pounds(cost)
     if (price.textContent !== text) price.textContent = text
   }
 }
@@ -220,17 +226,11 @@ function paintFeed(feed, me) {
     const killer = element('span', hit.killer, TEAM[hit.team].toLowerCase())
     const victim = element('span', hit.victim, hit.team === 'a' ? 'tide' : 'ember')
     row.append(killer, gear)
-    if (hit.head) row.append(element('span', '◎', 'head-tag'))
+    if (hit.head) row.append(element('span', 'head', 'head-tag'))
     row.append(victim)
     return row
   })
   byId('feed').replaceChildren(...rows)
-}
-
-function animate(id, property, from, duration) {
-  const node = byId(id)
-  for (const animation of node.getAnimations()) animation.cancel()
-  node.animate([{ [property]: from }, { [property]: 0 }], { duration, easing: 'ease-out' })
 }
 
 export function setupAction(game) {
@@ -243,10 +243,10 @@ export function personalResult(game) {
   if (!game.summary || (game.phase !== 'end' && game.phase !== 'finished')) return null
   const { tags, assists, damage, earned } = game.summary
   return [
-    tags + (tags === 1 ? ' tag' : ' tags'),
+    tags + ' down',
     assists + (assists === 1 ? ' assist' : ' assists'),
     damage + ' damage',
-    '+' + credits.format(earned) + ' CR'
+    '+' + pounds(earned)
   ].join(' · ')
 }
 
@@ -259,7 +259,7 @@ export function lobbyAction(mode, server, waitingForHost, currentMap) {
 }
 
 const playLabels = {
-  solo: 'Play solo', wait: 'Waiting for host', offline: 'LAN offline',
+  solo: 'Play', wait: 'Waiting for host', offline: 'LAN offline',
   host: 'Host match', join: 'Join match'
 }
 
@@ -273,7 +273,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   setText('score-map', arenaName)
   show('tram-guide', mapId === 'storm')
   show('tram-tip', mapId === 'storm')
-  if (mapId === 'storm') setText('use-label', 'Link / Unlink / Rail switch')
+  if (mapId === 'storm') setText('use-label', 'Wire / Cut / Rail switch')
+  // A reload that chose an arena or mode keeps the setup drawer open.
+  const options = /** @type {HTMLDetailsElement} */ (byId('options'))
+  if (/[?&](arena|mode)=/.test(window.location.search) || mode === 'lan') options.open = true
   setText('map-number', padded(currentIndex + 1) + ' / ' + padded(arenaOrder.length))
   /** @type {{lan: boolean, urls: string[], map?: string, level?: number, players?: number}} */
   let server = { lan: false, urls: [] }
@@ -335,6 +338,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     input('level').value = String(active ? server.level : settings.level)
     setText('level-label', active ? 'Host difficulty' : waiting ? 'Last bot level' : 'Bot difficulty')
     levelChanged()
+    if (mode === 'lan') options.open = true
     button('play').disabled = connecting || waiting || action === 'offline'
     const label = action === 'switch' ? 'Switch to ' + ARENAS[server.map] : playLabels[action]
     setText('play-label', connecting ? 'Connecting…' : label)
@@ -421,7 +425,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const next = [lan, game?.awaitPartner, game?.level, players, action].join('/')
     if (next === pauseKey) return
     pauseKey = next
-    setText('pause-mode', arenaName + '  /  ' + (lan ? 'Private LAN' : 'Solo'))
+    setText('pause-mode', arenaName + '  ·  ' + (lan ? 'Private LAN' : 'Solo'))
     const message = game?.awaitPartner
       ? 'Waiting for player 2. The countdown starts when they join.'
       : 'The match continues while this menu is open.'
@@ -457,7 +461,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function toggleBuy() {
     if (screen === 'buy') { closeBuy(); onResume(); return }
     if (screen !== 'play' || !game || !me.alive) return
-    if (game.phase !== 'buy') { notify('Buy gear at the start of the next round.'); return }
+    if (game.phase !== 'buy') { notify('The stores open at the start of the next round.'); return }
     paintShop(game, me, shop, pending)
     changeScreen('buy')
   }
@@ -468,7 +472,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function renderScores() {
     const label = me.waiting
       ? 'Queued for next round'
-      : 'Round ' + game.round + '  /  Bots ' + game.level + ' of 10' + difficultyTag(game.level)
+      : 'Round ' + game.round + '  ·  Bots ' + game.level + ' of 10' + difficultyTag(game.level)
     setText('scores-detail', label)
     byId('team-scores').replaceChildren(scoreTable(game, me.team, me), scoreTable(game, me.team === 'a' ? 'b' : 'a', me))
     scoreboardTime = game.time
@@ -480,12 +484,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     renderLAN('pause-lan', server)
     renderMode()
   }
-  function hit(kill = false) {
-    byId('hitmark').classList.toggle('kill', kill)
-    animate('hitmark', 'opacity', 1, kill ? 370 : 225)
-  }
-  function damage() { animate('damage', 'opacity', 1, 490) }
-
   input('name').value = settings.name
   selectTeam(settings.team)
   input('level').value = String(settings.level)
@@ -509,6 +507,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       renderMode()
     })
   }
+  button('campaign').addEventListener('click', openCampaign)
   button('take-over').addEventListener('click', () => {
     if (entry() !== 'wait') return
     waitingForHost = false
@@ -582,12 +581,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       pips[team].forEach((pip, i) => pip.classList.toggle('alive', i < alive))
       byId('alive-' + team).parentElement.parentElement.classList.toggle('mine', me.team === team)
     }
-    setText('stage', linked ? 'Link ' + device.site : 'Round ' + game.round)
+    setText('stage', linked ? 'Wire ' + device.site : 'Round ' + game.round)
     setText('timer', clock(linked ? device.remaining : game.remaining))
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
       ? buyPrompt(me, screen === 'play' && !pending, game.mode)
-      : linked ? icon('link') + ' ' + (me.team === 'a' ? 'Protect ' : 'Unlink ') + device.site : ''
+      : linked ? icon('link') + ' ' + (me.team === 'a' ? 'Guard the wire at ' : 'Cut the wire at ') + device.site : ''
     if (phaseNote !== lastPhaseNote) {
       byId('phase-note').innerHTML = phaseNote
       byId('phase-note').classList.toggle('linked', linked)
@@ -601,7 +600,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (done) {
       const match = game.phase === 'finished'
       const won = me.team === game.winner
-      setText('outcome', TEAM[game.winner] + '  /  ' + game.reason)
+      setText('outcome', TEAM[game.winner] + '  ·  ' + (REASONS[game.reason] || game.reason))
       setText('result', (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
       if (personal) {
         setText('personal-context', match ? 'This round' : 'You')
@@ -621,7 +620,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     updateSiteCall(siteCall, game, me.alive && screen === 'play')
     setText('health', Math.ceil(view.hp))
     setText('armor', Math.ceil(view.armor))
-    setText('wallet', credits.format(view.money))
+    setText('wallet', pounds(view.money))
     const teamTag = byId('my-team')
     if (teamTag.textContent !== TEAM[me.team]) {
       teamTag.textContent = TEAM[me.team]
@@ -634,7 +633,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('reload-label', view.reload > 0 ? 'Reloading' : !view.ammo && view.reserve ? '[R] Reload' : !view.ammo ? 'Empty' : '')
     byId('ammo').classList.toggle('urgent', view.ammo <= Math.ceil(GEAR[view.gun].mag * .2))
     if (view.gun !== lastGun) {
-      setText('gun-name', GEAR[view.gun].name)
+      setText('gun-name', gearName(view.gun, GEAR[view.gun].name))
       byId('gun-icon').innerHTML = gearIcon(view.gun)
       lastGun = view.gun
     }
@@ -642,7 +641,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('interaction', !done && me.alive && !!me.action)
     if (me.action && me.action !== lastPrompt) {
       const prompt = byId('prompt')
-      prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', 'E'), document.createTextNode('  ' + me.action))
+      prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', 'E'), document.createTextNode('  ' + plain(me.action)))
       lastPrompt = me.action
     }
     byId('progress').style.transform = 'scaleX(' + me.interact + ')'
@@ -664,6 +663,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
-    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer, purchaseResult, loading
+    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, setServer, purchaseResult, loading
   }
 }

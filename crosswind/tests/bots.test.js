@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { botInput, BOT_LEVELS, botRoute } from '../shared/bots.js'
+import { botInput, BOT_LEVELS, botRoute, loudGround, radioLine } from '../shared/bots.js'
+import { CHANGES } from '../shared/changes.js'
 import { spawns, sites, nav, activateMap, mapId } from '../shared/arena.js'
 import { callSite, createGame, step } from '../shared/game.js'
 import { PANELS, TRAM_DISTANCE, TRAM_HOLD, tramControl, tramState } from '../shared/tram.js'
@@ -622,3 +623,93 @@ test('simultaneous match calls receive independent in-team replies on live ticks
     activateMap(previous)
   }
 })
+
+const bit = id => 1 << CHANGES.storm.findIndex(c => c.id === id)
+function onStorm(run) {
+  const previous = mapId
+  try {
+    activateMap('storm')
+    run()
+  } finally {
+    activateMap(previous)
+  }
+}
+const storm = (players, level = 10, mask = 0) => ({ ...match(players, level), map: 'storm', city: { mask, hp: [] } })
+
+test('one attacker a round shoots a brass tag, and the lowest tiers never start it', () => onStorm(() => {
+  const shoots = (level, seed, mask = 0) => {
+    const p = actor(1, 'a', { x: -13, z: 10.2 })
+    const g = { ...storm([p], level, mask), seed }
+    botInput(g, p, dt)
+    g.time += 3
+    for (let i = 0; i < 45; i++) {
+      const u = botInput(g, p, dt)
+      p.yaw = u.yaw
+      p.pitch = u.pitch
+      if (u.fire) return true
+      g.time += dt
+    }
+    return false
+  }
+  const seeds = Array.from({ length: 12 }, (_, i) => i + 1)
+  const keen = seeds.filter(seed => shoots(10, seed))
+  assert.ok(keen.length > 3 && keen.length < 12, 'a chance, not a certainty: ' + keen.length)
+  assert.ok(seeds.every(seed => !shoots(3, seed)))
+  const all = CHANGES.storm.reduce((m, c) => m | bit(c.id), 0)
+  assert.ok(seeds.every(seed => !shoots(10, seed, all)), 'nothing left to change')
+}))
+
+test('wading gives a walker away, and crouching does not', () => onStorm(() => {
+  const turn = (mask, crouch) => {
+    const p = actor(1, 'a', { x: 0, z: 26 })
+    const foe = actor(7, 'b', { x: 5, z: 14, walk: true, crouch, vx: 3.2, vz: 0 })
+    p.yaw = Math.PI
+    return botInput(storm([p, foe], 10, mask), p, dt).yaw - p.yaw
+  }
+  assert.equal(loudGround({ map: 'storm', city: { mask: bit('hydrant') } }, { x: 0, z: 14 }), 'flood')
+  assert.notEqual(turn(bit('hydrant'), false), turn(0, false))
+  assert.equal(turn(bit('hydrant'), true), turn(0, true))
+}))
+
+test('a dead fusebox hides an enemy more than twelve metres away', () => onStorm(() => {
+  const fires = (mask, z) => {
+    const p = actor(1, 'a', { x: 1.5, z: -14 })
+    const foe = actor(7, 'b', { x: 1.5, z })
+    p.yaw = face(p, foe)
+    const g = storm([p, foe], 10, mask)
+    assert.ok(visible(p.x, p.z, foe.x, foe.z))
+    for (let i = 0; i < 45; i++) {
+      const u = botInput(g, p, dt)
+      p.yaw = u.yaw
+      p.pitch = u.pitch
+      if (u.fire) return true
+      g.time += dt
+    }
+    return false
+  }
+  assert.ok(fires(0, -28))
+  assert.ok(!fires(bit('fusebox'), -28))
+  assert.ok(fires(bit('fusebox'), -24))
+}))
+
+test('skilled bots pull the muzzle down against the spray', () => {
+  const pitch = burst => {
+    const p = actor(1, 'a', spawns.a[0])
+    const foe = actor(7, 'b', { x: p.x, z: p.z - 9 })
+    Object.assign(p, { burst, lastShot: 29.9, bloom: 0 })
+    const g = match([p, foe], 10)
+    let u
+    for (let i = 0; i < 15; i++) {
+      u = botInput(g, p, dt)
+      p.pitch = u.pitch
+    }
+    return u.pitch
+  }
+  assert.ok(pitch(8) < pitch(0) - .04, 'eight shots in, the aim sits well below')
+})
+
+test('the squad radios a change in its own words', () => onStorm(() => {
+  const g = storm([{ ...actor(3, 'a', spawns.a[0]), name: 'Kite' }])
+  assert.equal(radioLine(g, { type: 'change', id: 'chandlery', by: 9, team: 'b' }, 'a'), "Kite: they've opened the chandlery!")
+  assert.ok(!radioLine(g, { type: 'change', id: 'chandlery', by: 9, team: 'b' }, 'b'))
+}))

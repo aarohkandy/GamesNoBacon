@@ -19,6 +19,8 @@ export async function checkUI(page) {
   await el('#level-bars i').first().waitFor({ state: 'attached' })
   await el('#loading').waitFor({ state: 'hidden', timeout: 30000 })
   await visible('#menu')
+  await visible('#play')
+  await el('#options').evaluate(node => { node.open = true })
   await visible('#map-next')
   const maps = ['Blackwater', 'Cape Solis', 'Frostline']
   const current = new URL(page.url()).searchParams.get('arena') || 'storm'
@@ -31,7 +33,7 @@ export async function checkUI(page) {
   assert.equal(await el('#shop .gear-stats').count(), 5)
   for (const id of ['pulse', 'gust', 'vector', 'prism']) {
     const stats = await el('[data-buy=' + id + '] .gear-stats').textContent()
-    assert.match(stats, /[0-9]+ damage.*[0-9]+ mag.*(Auto|Single)/)
+    assert.match(stats, /[0-9]+ damage.*[0-9]+ rounds.*(Auto|Single)/)
   }
   const initialURL = page.url()
   const viewport = page.viewportSize()
@@ -52,7 +54,7 @@ export async function checkUI(page) {
   assert.match(await el('#guide').textContent(), /Q Quick buy/)
   assert.equal(await el('#tram-guide').isVisible(), current === 'storm')
   if (current === 'storm') {
-    assert.match(await el('#tram-guide').textContent(), /violet lightning markers.*Once per round.*amber rail switch.*east/)
+    assert.match(await el('#tram-guide').textContent(), /brass switch marks.*rail switch.*Tram 17 east/)
     assert.match(await el('#use-label').textContent(), /Rail switch/)
   }
   assert.match(await el('#guide .controls').textContent(), /Call site A \/ B/)
@@ -109,7 +111,7 @@ export async function checkUI(page) {
   assert.equal(await level.inputValue(), String(initialLevel))
   await el('#level').blur()
   await pressed('#mode-solo')
-  assert.equal(await el('#play-label').textContent(), 'Play solo')
+  assert.equal(await el('#play-label').textContent(), 'Play')
   assert.equal(page.url(), initialURL)
   if (viewport) await page.setViewportSize(viewport)
 }
@@ -152,5 +154,5 @@ export async function checkShop(page, layoutOnly = false) {
   assert.ok(rows.every(row => row.stats > 0))
   assert.ok(rows.find(row => row.id === 'pulse').disabled)
   assert.ok(!rows.find(row => row.id === 'vector').disabled)
-  assert.match(rows.find(row => row.id === 'armor').price, /^[0-9,]+$/)
+  assert.match(rows.find(row => row.id === 'armor').price, /^£[0-9,]+$/)
 }

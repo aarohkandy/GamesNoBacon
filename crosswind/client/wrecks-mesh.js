@@ -5,6 +5,7 @@ import { streetHeight } from './rainstreet-height.js'
 import { finishWear, vehicleAnimation } from './wrecks-weather.js'
 import { transitAtlas } from './wrecks-tram.js'
 import { scanMaps } from './materials.js'
+import { dressMaterial } from './dress-kit.js'
 
 const pi = Math.PI
 const unitCube = new T.BoxGeometry(1,1,1)
@@ -83,7 +84,8 @@ function finishes(clock) {
     sign: new T.MeshBasicMaterial({ side: T.DoubleSide, map: transitAtlas(), vertexColors: true }),
     hot: new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
     traction: new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
-    fluorescent: new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
+    fluorescent: new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true }),
+    canvas: dressMaterial('hessian_230', { side: T.DoubleSide, gain: 1.15, roughness: .94, bump: .8 })
   }
   for (const category of ['paint', 'glass', 'char']) {
     finishWear(result[category], rust, clock, category === 'glass')
@@ -105,7 +107,8 @@ export class Coachwork {
     this.normalMatrix = new T.Matrix3()
     this.burning = false
     this.onAxle = false
-    this.soot = new T.Color(0x35251f)
+    this.soot = new T.Color(0x0b0a0a)
+    this.ash = new T.Color(0x6a6560)
     this.randomSeed = 74231
   }
 
@@ -125,6 +128,7 @@ export class Coachwork {
   }
 
   batch(id) {
+    if (this.burning && !this.onAxle && (id === 'paint' || id === 'trim')) id = 'char'
     // Body, tyres and exposed trim share a decal/bump pass. The fourth
     // wear component controls the physically distinct material responses.
     const key = id === 'rubber' || id === 'trim' ? 'paint' : id
@@ -156,18 +160,22 @@ export class Coachwork {
     const surface = buf.id !== 'hot' && buf.id !== 'sign' && buf.id !== 'fluorescent' && buf.id !== 'traction'
     if (surface) {
       const occlusion = .67 + .24 * Math.min(1, Math.max(0, y * 1.35)) + .12 * n.y
-      const paint = buf.id === 'paint' || buf.id === 'trim'
-      if (this.burning && paint) {
-        const burn = T.MathUtils.smoothstep(.85*y + .19*z + Math.sin(x*7+z*3)*.09, .5, 1.22)
-        shade.lerp(this.soot, burn * .51)
+      if (this.burning && buf.id === 'char') {
+        // Soot everywhere the fire reached, pale ash in blotches, a little of
+        // the old paint surviving low on the panels.
+        const blotch = Math.sin(x*5.1+z*3.7)*Math.sin(y*6.3+z*2.2+x)
+        const burn = .72 + .26*T.MathUtils.smoothstep(y + .14*Math.sin(x*7+z*3), .25, .75)
+        shade.lerp(this.soot, burn)
+        if (blotch > .42) shade.lerp(this.ash, (blotch - .42) * .9)
       }
       value *= occlusion * (.975 + .025 * Math.sin(x * 17.55 + y * 2.82 + z * 19.6))
     }
     buf.c.push(shade.r*value, shade.g*value, shade.b*value)
     if (surface) {
       const dirt = 1 - T.MathUtils.smoothstep(y,.18,1.34)
-      const soot = this.burning ? .42+.55*T.MathUtils.smoothstep(z+.45*y,-1,1.55) : this.tram ? .48 : .26
+      const soot = this.burning ? .1+.22*T.MathUtils.smoothstep(z+.45*y,-1,1.55) : this.tram ? .48 : .26
       const medium = buf.id === 'rubber' ? .24 : buf.id === 'trim' ? .68 : 1
+      // Only a low ember glow: the flames light the shell, it does not glow tan.
       const reflected = this.burning ? medium * (.28 + .56*T.MathUtils.smoothstep(y,.16,.94)) *
         (.40+.6*T.MathUtils.smoothstep(z,-1.58,.61)) : 0
       buf.w.push(soot * medium,dirt,reflected,buf.id === 'rubber' ? 2 : buf.id === 'trim' ? 1 : 0)

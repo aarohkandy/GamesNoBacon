@@ -86,6 +86,10 @@ for glb in glbs:
     if "aim" in views:
         pose("aim", 0)
         shot("aim", (0, 0, h / 2), h * 2.1, .5)
+    for clip, az in (("sit", 1.1), ("hold", .6), ("bowed", 1.1), ("rail", 1.1), ("kneel", 1.0)):
+        if clip in views:
+            pose(clip, 0)
+            shot(clip, (0, 0, h * .46), h * 2.0, az)
     if "morph" in views:
         pose("idle", 0)
         def setm(vals):

@@ -15,7 +15,7 @@ function mouseFixture(t, gear = '') {
     if (oldWindow === undefined) delete globalThis.window
     else globalThis.window = oldWindow
   })
-  const game = createGame()
+  const game = createGame({ money: 3200 })
   for (const p of game.players) p.bot = false
   const player = game.players[0]
   if (gear) {

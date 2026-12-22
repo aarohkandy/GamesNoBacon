@@ -133,7 +133,7 @@ function graphics(low){
     }
     ctx.restore()
   }
-  const paper='#e8e1ca',navy='#11202c',gold='#ffad40',aqua='#93ecff'
+  const paper='#e8e1ca',navy='#11202c',gold='#ffad40',aqua='#d6cfbd'
   tile('transfer',()=>{
     box(0,0,512,128,navy);box(0,0,108,128,gold)
     label('01',54,68,79,navy,96);label('TRANSFER',128,53,59,paper,363,'left')

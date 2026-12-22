@@ -24,7 +24,7 @@ test('Q purchase matches the advertised price for every budget threshold', () =>
 })
 
 test('a kit preserves surviving gear and only debits partial armor during buy', () => {
-  const g = createGame()
+  const g = createGame({ money: 3200 })
   const p = joinGame(g)
   assert.ok(buy(g,p,'prism'))
   p.armor = 91

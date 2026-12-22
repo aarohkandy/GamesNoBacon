@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fires } from '../shared/storm.js'
+import { fires, rooms } from '../shared/storm.js'
 import { buildCity } from './city.js'
 import { buildFires, syncFireLight } from './fires.js'
 import { buildWrecks } from './wrecks.js'
@@ -7,24 +7,27 @@ import { buildRainStreet, streetHeight } from './rainstreet.js'
 import { buildSkyline, stormFlash } from './skyline.js'
 import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
-import { buildLamps } from './lamps.js'
+import { buildLamps, setAvenueLamps, avenueLit } from './lamps.js'
+import { bakeGI } from './gi.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
 
 export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.15
-  scene.background = new THREE.Color(0x56647a)
+  renderer.toneMappingExposure = 1.2
+  scene.background = new THREE.Color(0x141b28)
   scene.fog = new THREE.Fog(scene.background, 13, 110)
   camera.position.set(0, 1.55, 29)
   camera.updateMatrixWorld()
   key.position.set(-20, 50, -38)
   key.color.set(0xc8dbff)
-  key.intensity = 1.2
-  hemisphere.color.set(0xc3daff)
-  hemisphere.groundColor.set(0x635f61)
-  hemisphere.intensity = 1.1
+  // Moonlight only separates rooflines. The baked probes carry the fill, so the
+  // hemisphere is a floor that keeps enemies from going to pure black.
+  key.intensity = .5
+  hemisphere.color.set(0x9db8e6)
+  hemisphere.groundColor.set(0x4a4038)
+  hemisphere.intensity = .12
   fill.color.set(0xc2d9ff)
   setScanQuality(quality)
   const street = buildRainStreet(scene, quality)
@@ -52,8 +55,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     fire(t, eye)
     const flash = stormFlash(t)
     weather.update(t, flash)
-    key.intensity = 1.2 + flash * 3.4
-    hemisphere.intensity = 1.10 + flash * .84
+    key.intensity = .5 + flash * 3.4
+    hemisphere.intensity = .12 + flash * .8
+    gi?.set(avenueLit() ? 'lit' : 'dark')
     syncFireLight(light, eye, fire.lights)
     audio.weatherTime = t
     audio.flash = flash
@@ -69,6 +73,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     }
     return flash
   }
+  let gi
   await materialsReady()
   update(0, camera)
   // Bake the actual avenue once, from beside the tram line, so glass and wet
@@ -77,8 +82,10 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   const probe = pmrem.fromScene(scene, 0, .12, 220, { size: 256, position: new THREE.Vector3(0, 2.25, 22) })
   pmrem.dispose()
   scene.environment = overlay.environment = probe.texture
-  scene.environmentIntensity = .48
-  overlay.environmentIntensity = .77
+  scene.environmentIntensity = .22
+  overlay.environmentIntensity = .6
+  gi = await bakeBlackwater(renderer, scene, lamps)
+  console.info('Blackwater bounce light', gi.stats)
   return {
     audio, update, streetHeight,
     resize(preset) {
@@ -91,4 +98,33 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     },
     draw(time) { optics.draw(scene, camera, time, audio.flash) }
   }
+}
+
+// Practical lamps the runtime cannot all afford as real lights.
+const pendants = [
+  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, y: 2.72, z, color: 0xffc98e, power: 16 }))),
+  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, y: 2.72, z, color: 0xffdfb0, power: 14 }))),
+  ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => ({ x, y: 2.86, z, color: 0xc4d4c0, power: 8 })))
+]
+
+function bakeBlackwater(renderer, scene, lamps) {
+  const hide = [...lamps.lights]
+  scene.traverse(o => {
+    if (o.isPoints || o.geometry?.isInstancedBufferGeometry && !o.name.startsWith('Fire /') ||
+        o.name === 'Blackwater / pooled interior light') hide.push(o)
+  })
+  // One box for the street and an inset box per room, so lamplight stays on its side of the wall.
+  const inside = rooms.map(r => ({
+    min: [r.x - r.w / 2 + .4, -.1, r.z - r.d / 2 + .4], max: [r.x + r.w / 2 - .4, 4.2, r.z + r.d / 2 - .4],
+    spacing: [2.4, 1.45, 2.4], states: ['lit']
+  }))
+  return bakeGI(renderer, scene, {
+    volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [4.5, 2.7, 4.5] }, ...inside],
+    states: { lit: null, dark: on => setAvenueLamps(!on) },
+    emitters: [...pendants, ...lamps.bulbs.map(b => ({
+      x: b.at.x, y: b.at.y - .34, z: b.at.z, color: 0xffb25e,
+      power: 52 * b.strength * b.scale, only: b.avenue ? 'lit' : undefined
+    }))],
+    hide
+  })
 }

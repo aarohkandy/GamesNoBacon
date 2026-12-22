@@ -1,21 +1,51 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setFor, shotFor } from '../src/film/shots.js';
+import { castFor, daylight, setFor, shotFor, tide } from '../src/film/shots.js';
 import { canStand, slide } from '../src/film/walk.js';
 import { nodes } from '../src/story/index.js';
 
-test('every line of the opening is staged on a set, never a black card', () => {
-  const opening = ['returns','notebook','postage','wick','recording','sealed','wake','home','uniform','call','answer','quiet','static','passage'];
-  for (const node of nodes.filter(n => opening.includes(n.id))) {
+const sets = ['quay','deck','wheelhouse','memory','sump','office','vault','ward','heights','tower'];
+// An art that depends on the save (a found document) is tried with each thing it can be.
+const artsOf = (node, line) => {
+  const art = line[2] || node.art;
+  if (typeof art !== 'function') return [art];
+  const out = [];
+  for (const id of ['seam','listen','compare','fold','lantern','ferry','pump','spire','oda','ines','ledger','key']) {
+    try { out.push(art({flags:{archive:id, document:id}, bonds:{teo:1, sil:1, ines:1}})); } catch { /* not a state this one knows */ }
+  }
+  return out.length ? out : [node.art];
+};
+
+test('every scene, every line and every ending has a room, a cast and a setup, never a black card', () => {
+  const count = {};
+  const bump = (set, ending) => { count[set] ??= [0, 0]; count[set][0]++; if (ending) count[set][1]++; };
+  for (const node of nodes) {
+    bump(setFor(node, node.art), node.ending);
+    const speakers = node.lines.map(l => l[0]);
     node.lines.forEach((line, i) => {
-      const art = line[2] || node.art;
-      const set = setFor(node.id, art);
-      assert.ok(set, node.id + ' line ' + i);
-      assert.ok(shotFor({set, art, speaker:line[0], line:i}).kind);
+      for (const art of [...artsOf(node, line), ...(node.epilogue ? [node.epilogue] : [])]) {
+        const set = setFor(node, art);
+        assert.ok(sets.includes(set), node.id + ' ' + i + ' ' + art + ' ' + set);
+        const cast = castFor(set, art, speakers);
+        assert.ok(cast.length >= 1 && cast.length <= 3, node.id + ' ' + cast);
+        for (const choosing of [false, true]) {
+          const shot = shotFor({set, art, speaker:line[0], line:i, cast, choosing});
+          assert.ok(shot.kind, node.id);
+          if (shot.kind !== 'insert') assert.ok(cast.includes(shot.on), node.id + ' ' + i + ' looks at ' + shot.on);
+        }
+      }
     });
   }
-  assert.equal(setFor('recording', 'memory'), 'memory');
-  assert.equal(setFor('archive', 'vault'), null);
+  console.log('scenes [endings] per set', Object.entries(count).map(([k, [n, e]]) => `${k} ${n}[${e}]`).join(', '));
+  console.log('on the quay:', nodes.filter(n => setFor(n, n.art) === 'quay').map(n => n.id + ' (' + n.place + ')').join(', '));
+  assert.equal(setFor({id:'recording', place:'Low Bell · nine years ago'}, 'mara'), 'memory');
+  assert.equal(setFor({id:'x', place:'Signal tower'}, 'teo-phone'), 'sump');
+  assert.equal(setFor({id:'x', place:'Works · service landing'}, 'mara-phone'), 'sump');
+});
+
+test('the light and the water follow the clock', () => {
+  assert.deepEqual(['01:06', '04:29', '04:30', '06:30', '06:31', 'later'].map(daylight), ['night','night','first','first','day','day']);
+  assert.deepEqual(['01:06', '01:50', '02:10', '09:00'].map(t => Math.round(tide(t) * 10) / 10), [0, .3, .9, .9]);
 });
 
 test('the camera does not repeat a setup while one person keeps talking', () => {

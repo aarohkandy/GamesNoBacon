@@ -10,8 +10,14 @@ const tau = Math.PI*2
 
 // One batch for the ironwork, one for hot glass. The profile rings, scrolls and
 // catenary stay in world metres, including in the mirrored pavement camera.
+// The Crosswind fusebox: every avenue standard (and the torn hanging lantern)
+// goes out together. Wall sconces stay, so the dark avenue is still readable.
+let avenueOn=true
+export function setAvenueLamps(on) { avenueOn=on }
+export const avenueLit=() => avenueOn
+
 function hardware(root, low, bulbs, faults) {
-  const metal=new District(), glass=new District()
+  const metal=new District(), glass=new District(), avenueGlass=new District()
   const sides=low?8:12
   const solid=(a,b,r,tint=iron,n=5) => metal.span(a,b,r,tint,low?4:n)
   function curve(path,n,r,tint=lead) {
@@ -30,7 +36,7 @@ function hardware(root, low, bulbs, faults) {
     metal.post(p.x,p.y-.14,p.z,.039,.29,lead)
     for(let i=0;i<3;i++) metal.post(p.x,p.y-.105+i*.09,p.z,.083,.046,0xa5a999,.057,6)
   }
-  function lamp(x,y,z,r,strength,pavement,phase) {
+  function lamp(x,y,z,r,strength,pavement,phase,avenue=false) {
     // Double lip, domed enamel shade, amber diffuser and the cap above it.
     const k=r/.485
     const cap=(h,rad0,rad1,d,c) => metal.post(x,y+h*k,z,r*rad0,d*k,c,r*rad1,sides)
@@ -41,7 +47,7 @@ function hardware(root, low, bulbs, faults) {
     cap(.32,.27,.22,.095,brass)
     cap(.411,.166,.166,.147,lead)
     const active=strength>0
-    const shell=active ? glass:metal
+    const shell=active ? (avenue?avenueGlass:glass):metal
     shell.post(x,y-.078*k,z,r*.46,.1*k,active?0xffedb6:0x615a50,r*.81,sides)
     shell.post(x,y-.125*k,z,r*.19,.047*k,active?0xfff5d5:0x786c5d,r*.48,sides)
     if (!low) for (let i=0;i<6;i++) {
@@ -49,7 +55,7 @@ function hardware(root, low, bulbs, faults) {
       solid(point(x+r*.89*Math.cos(a),y+.135*k,z+r*.89*Math.sin(a)),
         point(x+r*.22*Math.cos(a),y+.36*k,z+r*.22*Math.sin(a)),.011*k,brass)
     }
-    if (active) bulbs.push({ at:point(x,y-.116*k,z), scale:k, strength, pavement, phase })
+    if (active) bulbs.push({ at:point(x,y-.116*k,z), scale:k, strength, pavement, phase, avenue })
   }
   function standard(post,i) {
     const {x,z}=post
@@ -97,7 +103,7 @@ function hardware(root, low, bulbs, faults) {
     ring(h+.348,.087,.625,.058,verdigris)
     ring(h+.95,.111,.125,.087,brass)
     ring(h+1.074,.094,.26,.008,iron)
-    lamp(x+s*u,h,z+aim,.491,damaged ? .54 : 1,.022,2.3*i)
+    lamp(x+s*u,h,z+aim,.491,damaged ? .54 : 1,.022,2.3*i,true)
   }
   for (const [i,p] of lamps.entries()) standard(p,i)
 
@@ -170,7 +176,7 @@ function hardware(root, low, bulbs, faults) {
       solid(hinge,hanging,.032,oxide)
       solid(hinge,point(-1.68,4.91,2.96),.032,lead)
       cable(hanging,point(-1.36,4.26,3.08),.33,.023)
-      lamp(hanging.x,4.14,hanging.z,.36,.53,.022,9.32)
+      lamp(hanging.x,4.14,hanging.z,.36,.53,.022,9.32,true)
       const near=point(1.91,4.79,2.4), far=point(2.053,4.605,2.503)
       cable(right,near,.43,.031)
       cable(far,point(2.93,3.44,1.03),.29,.026)
@@ -221,9 +227,14 @@ function hardware(root, low, bulbs, faults) {
     roughnessMap:surface.roughnessMap, aoMap:surface.aoMap, aoMapIntensity:.63,
     normalMap:low?null:surface.normalMap, normalScale:new THREE.Vector2(.34,.34)
   })
-  const globes=/** @type {THREE.Mesh<THREE.BufferGeometry,THREE.Material>} */ (glass.finish(root,'Blackwater / opaline glass'))
-  globes.material.dispose()
-  globes.material=new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false, side:THREE.DoubleSide })
+  const [,avenueGlobes]=[glass,avenueGlass].map((batch,i) => {
+    const globes=/** @type {THREE.Mesh<THREE.BufferGeometry,THREE.Material>} */ (batch.finish(root,'Blackwater / opaline glass'+(i?' / avenue':'')))
+    globes.material.dispose()
+    // Brighter than white so bloom and the bounce bake both read them as lamps.
+    globes.material=new THREE.MeshBasicMaterial({ vertexColors:true, color:new THREE.Color(2.4,2.4,2.4), side:THREE.DoubleSide })
+    return globes
+  })
+  return /** @type {THREE.MeshBasicMaterial} */ (avenueGlobes.material)
 }
 
 // The halo, mist column, narrow optical streak and contact pool share one
@@ -322,7 +333,7 @@ function atmosphere(root, bulbs, low) {
   batch.frustumCulled=false
   batch.renderOrder=3
   root.add(batch)
-  return material.uniforms.seconds
+  return batch
 }
 
 function faultArc(root, ends, low) {
@@ -390,8 +401,8 @@ export function buildLamps(scene,quality='medium') {
   scene.add(group)
   const low=quality==='low'
   const bulbs=[], faults=[]
-  hardware(group,low,bulbs,faults)
-  const seconds=atmosphere(group,bulbs,low)
+  const avenueGlass=hardware(group,low,bulbs,faults)
+  const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue),low))
   const animate=faults.map(ends=>faultArc(group,ends,low))
   const lights=Array.from({length:2},()=>{
     const light=new THREE.PointLight(0xffb96a,0,11.25,2)
@@ -399,13 +410,20 @@ export function buildLamps(scene,quality='medium') {
     group.add(light)
     return light
   })
-  return function updateLamps(time,camera) {
-    seconds.value=time
+  let shown=true
+  function updateLamps(time,camera) {
+    for(const halo of halos) halo.material.uniforms.seconds.value=time
     for(const run of animate) run(time)
+    if(shown!==avenueOn) {
+      shown=avenueOn
+      halos[1].visible=shown
+      avenueGlass.color.setScalar(shown?2.4:.025)
+    }
     const eye=camera.position
     let first,second
     let d0=Infinity,d1=Infinity,d2=Infinity
     for(const bulb of bulbs) {
+      if(bulb.avenue && !avenueOn) continue
       const d=eye.distanceToSquared(bulb.at)
       if(d<d0) { second=first; first=bulb; d2=d1; d1=d0; d0=d }
       else if(d<d1) { second=bulb; d2=d1; d1=d }
@@ -418,7 +436,10 @@ export function buildLamps(scene,quality='medium') {
       const strength=(1-THREE.MathUtils.smoothstep(distance,72,324))*fade
       light.position.copy(b.at)
       light.position.y-=.157
-      light.intensity=42*b.strength*b.scale*strength
+      light.intensity=56*b.strength*b.scale*strength
     }
   }
+  updateLamps.bulbs=bulbs
+  updateLamps.lights=lights
+  return updateLamps
 }
