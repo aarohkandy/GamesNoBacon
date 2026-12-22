@@ -4,18 +4,22 @@
   farm.py clip <game> <driver.mjs> <out.mp4> [--seconds 10] [--size 1280x720]
   farm.py bake <script.py|file.blend> [more.py] [-- script args]
   farm.py sim  <game> --seeds 1-64 -- node scripts/matches.js {seed} 4
+  farm.py setup --box NAME                       once per new box
 Options (before --): --out DIR, --no-build, --timeout SECONDS, --box NAME.
 SERVER FRAMES ARE FOR LOOKS AND LAYOUT ONLY (software WebGL on CPU). They say NOTHING about Mac frame rate.
 Your command runs in the game folder on a fresh copy of the Mac's working tree, at the SAME absolute paths,
 so scripts in your scratchpad work unchanged; do not wrap them in slot.py. playwright launches are redirected
 to the box's Chromium. New images, video, json and bake outputs come back to the path they would have on the Mac.
-Each job gets 8 cores, its own network (fixed ports never clash) and is killed, children included, when it ends.
+Each capture gets 8 cores, its own network (fixed ports never clash) and is killed, children included, when it ends.
 driver.mjs: export default async (page, url) => {menu clicks, waits}; optional export async function frame(page,i,t).
 clip steps the page and game server 16 ms per frame (62.5 fps, real speed). Audio clocks and CSS animation do not step.
 """
 import fcntl, glob, io, os, re, shlex, subprocess, sys, tarfile, tempfile, time, uuid
 
-BOXES = {"render-1": "HOMEBASE-RG"}  # one line per box; addresses live in the ssh config, never here
+BOXES = {  # name: (Azure resource group, first core we may use, how many). Addresses live in the ssh config.
+    "render-1": ("HOMEBASE-RG", 0, 80),
+    "render-2": ("HOMEBASE-RG", 64, 16),  # shared with voice work
+}
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = next((p for p in (os.path.join(os.path.dirname(HERE), "GamesNoBacon"), os.path.dirname(HERE))
              if os.path.isdir(os.path.join(p, "crosswind"))), None)
@@ -28,7 +32,7 @@ KEEP = "jpg jpeg png webp gif mp4 webm json txt csv log exr hdr glb gltf bin ktx
 
 SHIM = r"""// redirect every playwright launch to the box's own Chromium and software GL
 const Module = require('module'), load = Module._load, gl = process.env.FARM_GL.split(' ')
-const fix = o => ({ ...o, channel: 'chromium', executablePath: undefined,
+const fix = o => ({ ...o, channel: undefined, executablePath: process.env.FARM_CHROME,
   args: [...(o.args || []).filter(a => !/--use-angle|--use-gl|--enable-gpu|swiftshader/.test(a)), ...gl] })
 Module._load = function (...a) {
   const m = load.apply(this, a), c = m && typeof m === 'object' && m.chromium
@@ -102,7 +106,7 @@ def wake(box):
         return
     az = os.path.expanduser("~/.local/bin/az")
     print(f"farm: {box} not answering, starting it", flush=True)
-    r = subprocess.run([az if os.path.exists(az) else "az", "vm", "start", "-g", BOXES[box], "-n", box],
+    r = subprocess.run([az if os.path.exists(az) else "az", "vm", "start", "-g", BOXES[box][0], "-n", box],
                        capture_output=True, text=True)
     for _ in range(24):
         if ssh(box, "true", tries=1).returncode == 0:
@@ -142,14 +146,28 @@ def externals(cmd, cwd):
             dirs[:] = [x for x in dirs if x != "node_modules" and d[len(root):].count(os.sep) < 3]
             for n in names:
                 f = os.path.join(d, n)
-                if n.endswith((".mjs", ".js", ".cjs", ".py", ".json", ".sh", ".ts")) and os.path.isfile(f) and os.path.getsize(f) < 2e6:
+                if n.endswith((".mjs", ".js", ".cjs", ".py", ".json", ".sh", ".ts")) and os.path.isfile(f) and os.path.getsize(f) < 3e5:
                     files.add(f)
     return files
 
 
+def remote_url():
+    try:
+        m = re.search(r"url = (https://github\.com/\S+)", open(os.path.join(REPO, ".git", "config")).read())
+        return m.group(1) if m else None
+    except OSError:
+        return None
+
+
 def sync(box):
+    url = remote_url()
+    if url:  # the box pulls what GitHub already has; rsync then only sends what differs
+        ssh(box, f"""M=$HOME/gamesnobacon/mirror/GamesNoBacon; mkdir -p $M && cd $M || exit 0
+[ -d .git ] || {{ git init -q && git remote add origin {shlex.quote(url)}; }}
+git fetch -q --depth 1 origin full-games || exit 0
+[ "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse -q --verify HEAD)" ] || git checkout -qf FETCH_HEAD""")
     skip = "node_modules dist .git test-results artifacts Gameplay .cache handoff __pycache__ .DS_Store".split()
-    base = ["rsync", "-a", "--delete", "-e", shlex.join(SSH)] + [f"--exclude={x}" for x in skip]
+    base = ["rsync", "-az", "--delete", "-e", shlex.join(SSH)] + [f"--exclude={x}" for x in skip]
     for src, name, extra in ((REPO, "GamesNoBacon", ["--exclude=/kit"]),
                              (os.path.join(GB, "kit"), "kit", ["--exclude=out", "--exclude=.slot*", "--exclude=face-test"])):
         for n in range(3):
@@ -161,9 +179,25 @@ def sync(box):
             die("rsync failed: " + r.stderr[-400:])
 
 
+SETUP = r"""set -e
+B=$HOME/gamesnobacon; mkdir -p $B/{tools/node,jobs,lock,pw,mirror}
+command -v ffmpeg >/dev/null && command -v rsync >/dev/null || { sudo apt-get update -q; sudo apt-get install -y -q ffmpeg rsync; }
+if [ ! -x $B/tools/node/bin/node ]; then
+  cd $B/tools; S=https://nodejs.org/dist/latest-v22.x; curl -fsSLO $S/SHASUMS256.txt
+  f=$(awk '/linux-x64.tar.xz$/{print $2}' SHASUMS256.txt); curl -fsSLO $S/$f
+  grep " $f\$" SHASUMS256.txt | sha256sum -c; tar -xJf $f -C node --strip-components=1; rm $f
+fi"""
+BROWSER = r"""set -e
+B=$HOME/gamesnobacon; export PATH=$B/tools/node/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=$B/pw
+cd $B/mirror/GamesNoBacon/crosswind
+[ -d node_modules ] || { npm ci --no-audit --no-fund; sha1sum < package-lock.json > node_modules/.farm-lock; }
+ls $B/pw/chromium-*/chrome-linux64/chrome >/dev/null 2>&1 || {
+  npx playwright install --no-shell chromium; sudo env PATH=$PATH npx playwright install-deps chromium; }"""
+
+
 def main():
     argv = sys.argv[1:]
-    if not argv or argv[0] not in ("shot", "clip", "bake", "sim"):
+    if not argv or argv[0] not in ("shot", "clip", "bake", "sim", "setup"):
         sys.exit(__doc__)
     if not REPO:
         die("game repo not found next to kit/")
@@ -171,7 +205,7 @@ def main():
     cut = argv.index("--") if "--" in argv else len(argv)
     head, tail = argv[:cut], argv[cut + 1:]
     opt = {"--out": None, "--timeout": "1800" if mode in ("bake", "sim") else "900", "--box": next(iter(BOXES)),
-           "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": "64"}
+           "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None}
     build, pos = True, []
     while head:
         a = head.pop(0)
@@ -188,12 +222,21 @@ def main():
     box, job = opt["--box"], time.strftime("%H%M%S-") + uuid.uuid4().hex[:6]
     if box not in BOXES:
         die("unknown box " + box)
-    cores = None  # None = take one 8-core slot
+    _, first, ncores = BOXES[box]
+    if mode == "setup":
+        wake(box)
+        for step in (SETUP, None, BROWSER):
+            if step is None:
+                sync(box)
+            elif ssh(box, step, out=None).returncode:
+                die("setup failed")
+        print(f"farm: {box} ready")
+        return
 
     if mode == "bake":
         if not pos:
             die("bake needs a .py or .blend")
-        cwd, build, cores = REPO, False, "all"
+        cwd, build = REPO, False
         paths = [os.path.realpath(p) for p in pos]
         blend = [p for p in paths if p.endswith(".blend")]
         scripts = [x for p in paths if p.endswith(".py") for x in ("-P", p)]
@@ -220,11 +263,12 @@ def main():
 
     J = f"$HOME/gamesnobacon/jobs/{job}"
     lines = [f"cd {shlex.quote(cwd)}",
-             "export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=$HOME/gamesnobacon/pw",
+             "export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH",
+             "export FARM_CHROME=$(ls $HOME/gamesnobacon/pw/chromium-*/chrome-linux64/chrome | sort -V | tail -1)",
              f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs LP_NUM_THREADS=8"]
     if mode in ("shot", "clip"):  # queue for 8 free cores, then pin everything to them
-        lines.append("""n=$(($(nproc)/8)); while :; do for ((i=0;i<n;i++)); do exec 9>$HOME/gamesnobacon/lock/cpu$i
-  flock -n 9 && break 2; done; sleep 1; done; taskset -pc $((i*8))-$((i*8+7)) $$ >/dev/null""")
+        lines.append(f"""while :; do for ((i=0;i<{ncores // 8};i++)); do exec 9>$HOME/gamesnobacon/lock/cpu$i
+  flock -n 9 && break 2; done; sleep 1; done; taskset -pc $(({first}+i*8))-$(({first}+i*8+7)) $$ >/dev/null""")
     if build:
         lines.append("npm run --silent --if-present build || exit 90")
     if mode == "bake":
@@ -236,7 +280,7 @@ def main():
         logs = os.path.join(GB, "kit", "out", "sim-" + job)
         todo = "\n".join(f"{shlex.join([t.replace('{seed}', str(s)) for t in cmd])} > {shlex.quote(logs)}/seed-{s}.log 2>&1; "
                          f"echo {s} $? >> {shlex.quote(logs)}/status.txt" for s in seeds)
-        lines += [f"mkdir -p {shlex.quote(logs)}", f"xargs -d '\\n' -P {int(opt['--jobs'])} -n 1 bash -c <<'TODO'\n{todo}\nTODO",
+        lines += [f"mkdir -p {shlex.quote(logs)}", f"xargs -d '\\n' -P {int(opt['--jobs'] or ncores)} -n 1 bash -c <<'TODO'\n{todo}\nTODO",
                   f"cd {shlex.quote(logs)}; echo \"sim: $(grep -c ' 0$' status.txt)/{len(seeds)} seeds passed\"",
                   "for s in $(awk '$2!=0{print $1}' status.txt | head -5); do echo \"--- seed $s failed\"; tail -5 seed-$s.log; done",
                   "! grep -qv ' 0$' status.txt"]
@@ -247,7 +291,7 @@ def main():
     wake(box)
     pads = [arc(p) for p in glob.glob("/private/tmp/claude-*/*/*/scratchpad")]
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w") as tar:
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         def add(name, text):
             info = tarfile.TarInfo(name)
             info.size, info.mtime = len(text), int(t0)
@@ -265,13 +309,14 @@ def main():
         game_dir = os.path.relpath(cwd, REPO)
         prep = f"""set -e; B=$HOME/gamesnobacon; J={J}
 find $B/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
-export PATH=$B/tools/node/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=$B/pw
+export PATH=$B/tools/node/bin:$PATH
 cd $B/mirror/GamesNoBacon/{shlex.quote(game_dir)}
 if [ -f package-lock.json ] && [ "$(sha1sum < package-lock.json)" != "$(cat node_modules/.farm-lock 2>/dev/null)" ]; then
-  npm ci --no-audit --no-fund >&2; npx playwright install chromium >&2; sha1sum < package-lock.json > node_modules/.farm-lock; fi
+  npm ci --no-audit --no-fund >&2; sha1sum < package-lock.json > node_modules/.farm-lock; fi
 mkdir -p $J/gb $J/private/tmp {' '.join('$J/' + shlex.quote(p) for p in pads)}
-cp -a $B/mirror/. $J/gb/
-tar -xf - -C $J
+cp -al $B/mirror/. $J/gb/
+rm -rf $J/gb/GamesNoBacon/.git
+tar -xzf - -C $J
 touch $J/stamp"""
         r = ssh(box, prep, data=buf.getvalue())
         if r.returncode:
@@ -280,7 +325,7 @@ touch $J/stamp"""
 
     start = f"""J={J}; [ -e $J/started ] && exit 0; touch $J/started
 sudo -n systemd-run --quiet --collect --unit=farm-{job} --uid=$(id -u) --gid=$(id -g) --setenv=HOME=$HOME \
- -p BindPaths="$J/gb:{GB} $J/private:/private" -p PrivateNetwork=yes -p PrivateTmp=yes -p RuntimeMaxSec={int(opt['--timeout'])} \
+ -p BindPaths="$J/gb:{GB} $J/private:/private" -p Nice=5 -p AllowedCPUs={first}-{first + ncores - 1} -p PrivateNetwork=yes -p PrivateTmp=yes -p RuntimeMaxSec={int(opt['--timeout'])} \
  -p StandardOutput=file:$J/log -p StandardError=file:$J/log /bin/bash $J/job.sh"""
     r = ssh(box, start)
     if r.returncode:

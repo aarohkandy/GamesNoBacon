@@ -113,6 +113,7 @@ export function createBatch(kit) {
   const n = V(), a = V(), b = V(), c = V();
   const tintColor = new T.Color();
 
+  /** @param {any} name @param {any} geometry @param {any} [options] */
   function add(name, geometry, { p, r, s, tint = 0xffffff, grime = 0, keepUV = false, matrix } = {}) {
     const material = typeof name === 'string' ? kit.materials[name] : name;
     let g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
@@ -163,6 +164,7 @@ export function createBatch(kit) {
   }
 
   // Place a loaded glTF, keeping its own maps and UVs.
+  /** @param {any} scene @param {any} [options] */
   function model(scene, { p = [0, 0, 0], r = [0, 0, 0], s = 1, tint } = {}) {
     const place = new T.Matrix4().compose(V(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), V(s, s, s));
     scene.traverse(o => {
@@ -230,7 +232,7 @@ export function pierced(width, height, depth, holes) {
 // Window infill: recessed pane, timber frame and glazing bars. `lit` 0 = dark glass.
 export function windowUnit(batch, { x, y, w, h, z, lit = 0, frame = 'timber', tint = 0x6a6258, bars = [1, 1], matrix }) {
   const put = (name, g, p, extra = {}) => {
-    const local = new T.Matrix4().makeTranslation(...p);
+    const local = new T.Matrix4().makeTranslation(p[0], p[1], p[2]);
     batch.add(name, g, { ...extra, matrix: matrix ? matrix.clone().multiply(local) : local });
   };
   const cx = x + w / 2, cy = y + h / 2;
@@ -444,7 +446,7 @@ export function lampUniforms(practicals) {
   return { lampPos: { value: pos }, lampCol: { value: col } };
 }
 
-export function createWater(kit, { y, size = 900, time, lamps, mirror, fog, sky = [0x0a1b21, 0x02080b], swell = 1 }) {
+export function createWater(kit, { y, size = 900, time, lamps, mirror = undefined, fog, sky = [0x0a1b21, 0x02080b], swell = 1 }) {
   const material = kit.own(new T.ShaderMaterial({
     name: 'water',
     uniforms: {
