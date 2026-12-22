@@ -402,7 +402,7 @@ def skirt(name, srcs, rig, z_top, z_bot, flare, gap, mat, pad=.014):
         if prev is not None:
             r = np.maximum(r, prev + flare / nz)
         prev = r
-        fold = .006 * t * np.sin(np.arange(n) * 2 * math.pi / n * 11)
+        fold = .009 * t * np.sin(np.arange(n) * 2 * math.pi / n * 11)
         rows.append((z, r + fold))
     def w(v):
         t = min(max((z_top - v[2]) / (z_top - z_bot) * 1.6 - .1, 0), 1)
@@ -596,7 +596,7 @@ def arms_down(p, swing_l=0, swing_r=0, elbow=12, out=.13):
         p.point("lowerarm_" + s, qx(sw - elbow - max(-sw, 0) * .6) @ V((sx * out * .55, -.02, -1)))
         p.point("hand_" + s, qx(sw - elbow - 2) @ V((sx * .03, -.04, -1)))
         p.twist_palm(s, (-sx, .15, 0))
-        p.curl(s, 18, .35)
+        p.curl(s, 28, .4)
 
 def clip_idle(p, t):
     w = 2 * math.pi * t
@@ -722,7 +722,7 @@ def reset():
 
 def skin_material(tag, spec, base):
     folder = os.path.join(SYS, "skins", spec["skin"])
-    png = [f for f in os.listdir(folder) if f.endswith("diffuse.png")][0]
+    png = [f for f in os.listdir(folder) if f.endswith(".png") and "diffuse" in f][0]
     a = pixels(os.path.join(folder, png))
     h, w = a.shape[:2]
     rng = random.Random(7)
@@ -736,15 +736,15 @@ def skin_material(tag, spec, base):
             if c.y < eye[1] + .03 and eye[2] - .06 < c.z < eye[2] + .055 and abs(c.x) < .062 and not (abs(c.z - eye[2]) < .016 and abs(abs(c.x) - .031) < .022) and p.normal.y < -.2:
                 weight = p.area * (3.0 if c.z < eye[2] - .008 else .8)  # cheeks and nose
                 faces.append((p, weight))
-        picks = rng.choices([f for f, _ in faces], [wt for _, wt in faces], k=1100)
+        picks = rng.choices([f for f, _ in faces], [wt for _, wt in faces], k=650)
         col = np.array((.52, .27, .16), np.float32)
         for p in picks:
             r1, r2 = math.sqrt(rng.random()), rng.random()
             li = list(p.loop_indices)
             tri = [li[0], li[1], li[2]] if rng.random() < .5 or len(li) < 4 else [li[0], li[2], li[3]]
             u = uv[tri[0]].uv * (1 - r1) + uv[tri[1]].uv * (r1 * (1 - r2)) + uv[tri[2]].uv * (r1 * r2)
-            px, py, rad = u.x * w, u.y * h, rng.uniform(.6, 1.7)
-            alpha = rng.uniform(.2, .6)
+            px, py, rad = u.x * w, u.y * h, rng.uniform(.5, 1.2)
+            alpha = rng.uniform(.18, .45)
             for yy in range(int(py - rad - 1), int(py + rad + 2)):
                 for xx in range(int(px - rad - 1), int(px + rad + 2)):
                     d = math.hypot(xx + .5 - px, yy + .5 - py)
@@ -879,7 +879,9 @@ def build(name):
     centers = add_eye_bones(rig, eyes)
     spec["_eye"] = (0, float(centers["eye_L"][1]), float(centers["eye_L"][2]))
     iris = os.path.join(SYS, "eyes", "materials", spec.get("eyes", "brownlight") + "_eye.png")
-    eye_m = material("eyes_" + tag, save_img(tag + "_eye", pixels(iris, 512), alpha=True), rough=.08, cut=.3)
+    ia = pixels(iris, 512)
+    ia[..., :3] = ia[..., :3] * .6 + (ia[..., :3] @ np.array([.3, .59, .11], np.float32))[..., None] * .4
+    eye_m = material("eyes_" + tag, save_img(tag + "_eye", ia, alpha=True), rough=.08, cut=.3)
 
     skin = skin_material(tag, spec, base)
     set_mat(base, skin)
@@ -894,6 +896,20 @@ def build(name):
         set_mat(ASSETS[kind][0], material(f"{kind}_{tag}", save_img(f"{tag}_{kind}", a[..., :3] * .85), rough=rough))
     if spec.get("hair"):
         set_mat(ASSETS["hair"][0], alpha_mat(tag, "hair", hc, spec.get("hair_cut", .35), spec.get("hair_rough", .5)))
+    if "hair" in ASSETS:
+        h = ASSETS["hair"][0]
+        nn = np.array([v.normal for v in h.data.vertices], np.float32)
+        h.data.vertices.foreach_set("co", (co_of(h) + nn * spec.get("hair_lift", .0035)).astype(np.float32).ravel())
+    if spec.get("part_hair"):  # sweep the fringe off the eyes
+        h = ASSETS["hair"][0]
+        _, ey, ez = spec["_eye"]
+        co = co_of(h)
+        x, y, z = co[:, 0], co[:, 1], co[:, 2]
+        k = np.clip((ez + .05 - z) / .035, 0, 1) * (y < ey + .02) * (np.abs(x) < .07)
+        side = np.where(x > -.012, 1.0, -1.0)
+        co[:, 0] = x + (side * .07 - x) * k
+        co[:, 1] = y + k * .012
+        h.data.vertices.foreach_set("co", co.ravel())
     outfit, shoes = ASSETS["outfit"][0], ASSETS["shoes"][0]
     hips = rig.data.bones["pelvis"].head_local.z
     dress(tag, outfit, "outfit", spec.get("colors", (None, None)), hips - .06, spec.get("cloth_rough", .8))
@@ -904,10 +920,15 @@ def build(name):
     budget = spec.get("budget", 15000)
     src = surface(base)
     head_w = group_weights(base, lambda n: n in ("head", "neck_01"))
-    for kind, lim in (("teeth", spec.get("teeth_tris", 1100)), ("tongue", 150), ("hair", spec.get("hair_tris", 2200)), ("shoes", spec.get("shoe_tris", 600)), ("outfit", spec.get("outfit_tris", 3600)), ("lashes", 500), ("brows", 300)):
+    for kind, lim in (("teeth", spec.get("teeth_tris", 2000)), ("tongue", 150), ("hair", spec.get("hair_tris", 2200)), ("shoes", spec.get("shoe_tris", 600)), ("outfit", spec.get("outfit_tris", 3600)), ("lashes", 500), ("brows", 300)):
         if kind not in ASSETS:
             continue
         o = ASSETS[kind][0]
+        if kind == "teeth":  # molars are never seen
+            y = co_of(o)[:, 1]
+            back = y > y.min() + .021
+            pdelta[kind] = {k: d[~back] for k, d in pdelta[kind].items()}
+            delete_verts(o, back)
         if tris(o) > lim:
             psrc = surface(o) if kind in pdelta else None
             decimate(o, lim / tris(o))

@@ -17,8 +17,8 @@ export default async function quay(kit) {
   const batch = L.createBatch(kit);
   const r = rng(12);
   const time = { value: 0 };
-  const groundMirror = kit.quality === 'low' ? null : L.createMirror(kit, 0, 720, 405);
-  const seaMirror = kit.quality === 'low' ? null : L.createMirror(kit, WATER, 512, 288);
+  const groundMirror = L.createMirror(kit, 0, kit.quality === 'low' ? 480 : 720, kit.quality === 'low' ? 270 : 405);
+  const seaMirror = L.createMirror(kit, WATER, kit.quality === 'low' ? 384 : 512, kit.quality === 'low' ? 216 : 288);
   const fog = new T.FogExp2(0x07141a, .017);
 
   // Setts, wet, with puddles that mirror the lamps.
@@ -88,6 +88,9 @@ export default async function quay(kit) {
   batch.add('timber', cyl(.19, .22, 4, 12), { p: [3.85, .3, -17], tint: 0x6a6258 });
   batch.add('redPaint', cyl(.2, .2, .09, 12, true), { p: [3.85, 1.62, -17], tint: 0xff6a5a });
   for (let y = .2; y < 1.5; y += .2) batch.add('whitePaint', box(.02, .025, .16), { p: [3.64, y, -17] });
+  // A storm lamp on the flood post, so the mark and the drowned stair can be read.
+  rod(batch, 'iron', [3.85, 2.2, -17], [3.45, 2.25, -16.7], .016);
+  const floodLamp = L.lantern(kit, batch, group, [3.45, 2.06, -16.7], { power: 6, distance: 7, size: .8 });
   sign(kit, batch, 'LOW BELL', [3.63, 1.86, -17], -PI / 2, .72, .2);
 
   // Return post: stacked mail sacks under the wall lamp.
@@ -124,7 +127,7 @@ export default async function quay(kit) {
   // The ferry, moored across the end of the quay, and her lines.
   const ferryAt = new T.Matrix4().makeTranslation(-3, .8, -29.9);
   batch.base.copy(ferryAt);
-  const ferryLamps = buildFerry(kit, batch, group, models, {});
+  const ferryLamps = buildFerry(kit, batch, group, models, { railLight: false });
   batch.base.identity();
   rod(batch, 'rope', [2.4, .34, -25.2], [5.3, 1.2, -28], .022);
   batch.add('rope', tube([[-6, .4, -25.8], [-7.6, .2, -26.6], [-9.4, 1.15, -27.6]], .026, 20));
@@ -150,7 +153,7 @@ export default async function quay(kit) {
     batch.add('iron', tube([[-5.2, 3.1, z], [-4.95, 3.22, z], [-4.62, 3.08, z]], .022, 12));
     lamps.push(L.lantern(kit, batch, group, [-4.6, 2.84, z], { power: 13, distance: 11 }));
   }
-  const practicals = [...lamps, ...ferryLamps];
+  const practicals = [...lamps, floodLamp, ...ferryLamps];
 
   batch.build(group);
   L.blockers(kit, group, [
@@ -160,7 +163,8 @@ export default async function quay(kit) {
   ]);
   L.createCity(kit, group, {
     waterY: WATER,
-    arcs: [[8, -92, 130, 0, 3], [75, -18, 90, -PI / 2, 3], [-48, -20, 70, PI / 2, 2], [10, 85, 120, PI, 2]],
+    arcs: [[8, -92, 130, 0, 3], [75, -18, 90, -PI / 2, 3], [-48, -20, 70, PI / 2, 2], [10, 85, 120, PI, 2],
+      [72, -80, 55, -PI / 4, 2], [-55, -75, 55, PI / 4, 2], [70, 55, 55, -3 * PI / 4, 1]],
   });
 
   const moon = new T.DirectionalLight(0x79aecb, 1.0);

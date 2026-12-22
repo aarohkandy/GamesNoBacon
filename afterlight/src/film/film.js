@@ -10,6 +10,15 @@ import { places, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
 
 const UP = T.Object3D.DEFAULT_UP;
+// The sea gate is one place seen from a few fixed marks: [camera, target, fov].
+const gate = {
+  'insert:wheel':[[.95, 1.42, .75], [-.15, 1.1, -.9], 30],
+  'insert:water':[[1.5, 1.35, 1.5], [.1, .15, -.7], 34],
+  'profile:oda':[[-2.3, 1.45, -.15], [.15, 1.3, -.7], 30],
+  'ots:oda':[[1.25, 1.55, 1.9], [0, 1.15, -.9], 32],
+  'ots:ines':[[-.85, 1.68, .55], [1.45, 1.35, -2.4], 30],
+  'wide:oda':[[.7, 1.6, 3], [.4, 1.15, -1.6], 36],
+};
 const damp = T.MathUtils.damp;
 const vec = p => new T.Vector3(...p);
 const flat = v => v.setY(0).normalize();
@@ -108,6 +117,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0, shotTime = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
+  const warm = [], warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
   const factory = () => import('./sets/index.js');
 
@@ -162,6 +172,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       const set = {name, data, scene, key, rim, flame, actors, props, anchor, floor};
       await renderer.compileAsync(scene, camera);
+      warm.push(set);
       return set;
     })();
     made.catch(error => {
@@ -216,11 +227,20 @@ export function createFilm(host, {quality = 'high'} = {}) {
     rim.position.copy(subject).addScaledVector(face, -1.1).addScaledVector(side, .75).addScaledVector(UP, .75);
     rim.target.position.copy(subject).addScaledVector(UP, -.2);
     rim.intensity = 9 * strength;
-    if (set.name === 'memory') { key.intensity = 0; rim.intensity = 14; }
   }
 
   // One setup from the shot list, as camera position, target and lens.
   function frame(set, want, art) {
+    const mark = set.name === 'memory' && gate[want.key];
+    if (mark) { // silhouettes against hard light, never a face
+      const [from, to, fov] = mark;
+      const pos = vec(from), target = vec(to);
+      set.key.intensity = 0;
+      set.rim.position.copy(target).addScaledVector(flat(target.clone().sub(pos)), 1.6).add(tmp.set(.6, 1.8, 0));
+      set.rim.target.position.copy(target);
+      set.rim.intensity = 30;
+      return {pos, target, fov, aperture:.5, focus:pos.distanceTo(target)};
+    }
     const cast = castFor(set.name, art);
     const who = set.actors[want.on] ?? set.actors.mara;
     const otherName = cast.find(n => n !== want.on) ?? (want.on === 'mara' ? 'sil' : 'mara');
@@ -240,8 +260,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       for (const [v, k] of parts) pos.addScaledVector(v, k);
     };
     if (want.kind === 'cu' || want.kind === 'profile') {
-      const angle = want.kind === 'profile' ? 1.3 : .62;
-      at(A, [face, Math.cos(angle) * 1.55], [side, Math.sin(angle) * 1.55], [UP, -.02]);
+      // three quarters or profile: never a face straight down the lens
+      const angle = want.kind === 'profile' ? 1.3 : .78;
+      at(A, [face, Math.cos(angle) * 1.7], [side, Math.sin(angle) * 1.7], [UP, -.02]);
       target.copy(A).addScaledVector(face, .2).addScaledVector(UP, -.07);
       fov = 22; aperture = .9;
     } else if (want.kind === 'ots') {
@@ -319,7 +340,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     canvas.style.top = Math.round((full - height) / 2) + 'px';
     canvas.style.height = height + 'px';
     const dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.25 : 1,
-      Math.sqrt((quality === 'high' ? 1_500_000 : 900_000) / (width * height)));
+      Math.sqrt((quality === 'high' ? 1_200_000 : 800_000) / (width * height)));
     renderer.setSize(Math.round(width * dpr), Math.round(height * dpr), false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -379,9 +400,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.flame.intensity = 0;
     }
     set.data.update?.(time, dt, camera);
+    // drawn and overdrawn in the same task, so only the current set is ever seen
+    const next = warm.shift();
+    if (next && next !== set) {
+      const first = next.anchor(Object.keys(next.data.anchors)[0]).p;
+      warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
+      warmer.lookAt(first);
+      next.data.update?.(time, dt, warmer);
+      lens.render(next.scene, warmer, null, null, dt);
+    }
     renderer.toneMappingExposure = set.data.exposure ?? 1;
-    renderer.info.autoReset = false;
-    renderer.info.reset();
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
@@ -497,6 +525,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const signal = new AbortController();
       const position = new T.Vector3(), camAt = new T.Vector3(), camTarget = new T.Vector3();
       let heading = 0, yaw = 0, ready = false, stopped = false, drag = null, near = null, spoken = null, finished = false;
+      const seen = new Set();
       const ui = walkUI(container, {onSkip:() => finish(), onUse:() => use()});
       const finish = () => { if (!finished) { finished = true; onDone(); } };
       function speak(entry) {
@@ -511,6 +540,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (spoken && spoken.index >= spoken.lines.length && spoken.place === near) { spoken = null; ui.say(); return; }
         if (!near) return;
         if (near.board) { finish(); return; }
+        seen.add(near);
         spoken = {place:near, lines:near.lines, index:0};
         speak(spoken);
       }
@@ -560,6 +590,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const d = Math.hypot(p.x - position.x, p.z - position.z) / (place.reach ?? 1.8);
           if (d < best) { best = d; near = place; }
         }
+        places.forEach((place, i) => {
+          tmp.copy(set.anchor(place.anchor).p);
+          tmp.y += place.anchor === 'sil' ? 2 : 1.25;
+          const away = tmp.distanceTo(position);
+          tmp.project(camera);
+          const shown = !seen.has(place) && !place.board && away < 14 && tmp.z < 1 && Math.abs(tmp.x) < .95 && Math.abs(tmp.y) < .9;
+          ui.mark(i, shown ? {x:(tmp.x + 1) / 2 * canvas.clientWidth, y:canvas.offsetTop + (1 - tmp.y) / 2 * canvas.clientHeight} : null);
+        });
         ui.offer(spoken && spoken.index < spoken.lines.length - 1 ? 'Go on' : spoken?.place === near ? null : near?.label);
         if (spoken && time > spoken.until) {
           if (++spoken.index < spoken.lines.length) speak(spoken);
@@ -567,8 +605,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
         }
       };
       walking = {update};
-      loadSet('quay').then(set => {
-        if (request !== token || stopped || dead) return;
+      // everything the opening cuts to is loaded now, never during play
+      const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
+      loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
+      Promise.all(['quay', 'deck', 'wheelhouse', 'memory'].map(loadSet)).then(([set]) => {
+        loading.remove();
+        if (request !== token || dead) return;
         place(set, ['mara', 'sil'], '');
         const start = set.anchor('start'), sil = set.anchor('sil'), goal = set.anchor('gangway');
         position.copy(start.p);
@@ -585,6 +627,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         run();
       }).catch(error => {
         console.warn('Afterlight walk unavailable', error);
+        loading.remove();
         finish();
       });
       const release = event => held.delete(event.key.toLowerCase());

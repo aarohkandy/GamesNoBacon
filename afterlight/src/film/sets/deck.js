@@ -19,8 +19,8 @@ export default async function deck(kit) {
   const r = rng(44);
   const time = { value: 0 };
   const low = kit.quality === 'low';
-  const deckMirror = low ? null : L.createMirror(kit, 0, 720, 405);
-  const seaMirror = low ? null : L.createMirror(kit, WATER, 512, 288);
+  const deckMirror = L.createMirror(kit, 0, low ? 480 : 720, low ? 270 : 405);
+  const seaMirror = L.createMirror(kit, WATER, low ? 384 : 512, low ? 216 : 288);
   const fog = new T.FogExp2(0x07141a, .016);
   L.wet(kit.materials.deck, { time }, deckMirror, { puddles: .9 });
 
@@ -54,16 +54,17 @@ export default async function deck(kit) {
   for (const z of [1.4, .5, -.5]) batch.model(models.Barrel_01, { p: [7.6, .15, z - 4], tint: 0x4a4440 });
   batch.model(models.wooden_crate_02, { p: [7.8, .15, 1], r: [0, .4, 0] });
   // A lantern on a bent stanchion by the port rail keys the two faces from the side.
-  rod(batch, 'iron', [-2.28, 0, -1.95], [-2.28, 2.05, -1.95], .025);
-  batch.add('iron', tube([[-2.28, 2.05, -1.95], [-2.18, 2.2, -1.9], [-1.9, 2.18, -1.82], [-1.82, 2.02, -1.8]], .014, 14));
-  const railLamp = L.lantern(kit, batch, group, [-1.82, 1.84, -1.8], { power: 6, distance: 8 });
+  rod(batch, 'iron', [-1.85, 0, -2.45], [-1.85, 2.55, -2.45], .025);
+  batch.add('iron', tube([[-1.85, 2.55, -2.45], [-1.75, 2.72, -2.4], [-1.5, 2.7, -2.33], [-1.45, 2.56, -2.3]], .014, 14));
+  const railLamp = L.lantern(kit, batch, group, [-1.45, 2.38, -2.3], { power: 9, distance: 9, size: .85 });
   const practicals = [quayLamp, railLamp, ...ferryLamps];
 
   batch.build(group);
   L.blockers(kit, group, [[3.7, 2.4, 9.6, 0, 1.2, 7.3], [2.7, 1.9, 2.5, 0, 3.4, 4.2]]);
   L.createCity(kit, group, {
     waterY: WATER, seed: 9,
-    arcs: [[-58, -20, 120, PI / 2, 3], [-8, -82, 110, 0, 3], [44, -24, 80, -PI / 2, 2], [-6, 70, 110, PI, 2]],
+    arcs: [[-58, -20, 120, PI / 2, 3], [-8, -82, 110, 0, 3], [44, -24, 80, -PI / 2, 2], [-6, 70, 110, PI, 2],
+      [-60, -76, 45, PI / 4, 2], [46, -74, 50, -PI / 4, 2], [46, 52, 45, -3 * PI / 4, 2], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
   const moon = new T.DirectionalLight(0x7fb6d4, 1.3);

@@ -4,7 +4,6 @@ import { eyeHeight } from '../shared/physics.js'
 import { GEAR } from '../shared/gear.js'
 import { createScenery } from './scenery.js'
 import { createRangeTargets } from './range-targets.js'
-import { createFilm } from './film.js'
 import { buildAtmospherics } from './volumetrics.js'
 import { buildRelayShutter } from './relay-shutter.js'
 import { createPowerRig } from './power-rig.js'
@@ -42,8 +41,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   camera.rotation.order = 'YXZ'
   const { key } = setNight(scene, renderer, city)
   const scenery=createScenery(scene,mapId,quality)
-  const film=city?null:createFilm(renderer,city)
-  const lens=city?createLens(renderer):null
+  const lens=createLens(renderer)
   const carrier=city?null:launchKestrel(scene)
   const recovery=city?null:dockTern(scene,quality)
   const relay=createRelay(scene,mapId,notify)
@@ -65,7 +63,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   scene.add(squad)
   const avatars = []
   const effects = createEffects(squad)
-  const flash = city ? createFlash(scene, overlay) : null
+  const flash = createFlash(scene, overlay)
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
@@ -189,28 +187,35 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     const effectsQuality=reduced?'low':currentQuality
     vapor(state.time,camera,effectsQuality)
     deck(state.time,camera,renderer,effectsQuality)
-    const holding = game && view.alive
-    if (lens) {
-      flash.update(dt, camera, renderer)
-      const burn = flash.imprint()
-      if (burn) lens.imprint(burn)
-      lens.render(scene, camera, holding ? overlay : null, hands, dt)
-    } else {
-      film.begin(effectsQuality)
-      renderer.clear()
-      renderer.render(scene, camera)
-      film.finish()
-      if (holding) {
-        renderer.clearDepth()
-        renderer.render(overlay, hands)
-      }
-    }
+    present(game && view.alive, dt)
     return flypast
+  }
+  function present(holding, dt) {
+    flash.update(dt, camera, renderer)
+    const burn = flash.imprint()
+    if (burn) lens.imprint(burn)
+    lens.render(scene, camera, holding ? overlay : null, hands, dt)
+  }
+  // Campaign and practice: no match. pose = {x,y,z,yaw,pitch,roll}; y is eye height. light = LightState.
+  function walk(pose, dt, light) {
+    state.time += dt
+    state.viewId = -1
+    renderer.info.reset()
+    squad.visible = false
+    camera.position.set(pose.x, pose.y, pose.z)
+    camera.rotation.set(pose.pitch || 0, pose.yaw || 0, pose.roll || 0, 'YXZ')
+    if (camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix() }
+    camera.updateMatrixWorld()
+    scenery.update(state.time, camera, reduced)
+    const effectsQuality = reduced ? 'low' : currentQuality
+    vapor(state.time, camera, effectsQuality)
+    deck(state.time, camera, renderer, effectsQuality)
+    rig.update({ light, time: state.time, alive: true }, dt)
+    present(!!light, dt)
   }
   function shot(e, local) {
     effects.shot(e, local)
-    if (flash) flash.fire(e, local)
-    else light.tag(e)
+    flash.fire(e, local)
     if (local) state.kick = Math.min(.043, state.kick + GEAR[e.gun].kick)
   }
   function conserve(value){
@@ -223,7 +228,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, walk, world: { scene, camera, overlay, flash }, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 

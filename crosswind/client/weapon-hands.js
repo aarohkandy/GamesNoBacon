@@ -138,7 +138,7 @@ function cup(spec) {
       [w + 0.01, y - 0.002, z - d - 0.022], [w + 0.022, y, z - d - 0.001]], 0.0112 - i * 0.0005)
   }
   finger(b, [[-w - 0.014, gy, gz + 0.022], [-w - 0.013, gy + 0.022, gz - 0.008], [-w - 0.01, gy + 0.027, gz - 0.052]], 0.0135)
-  cuff(b, wrist, [-0.22, gy - 0.26, gz + 0.2])
+  cuff(b, wrist, [-0.29, gy - 0.24, gz + 0.13])
   return { mesh: b.build('glove/cup'), wrist }
 }
 

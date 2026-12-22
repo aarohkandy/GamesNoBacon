@@ -40,7 +40,7 @@ export function outline(y, inset = 0, from = -9, to = 9.5) {
   return xs.map(x => [x, y, Math.max(.05, halfBeam(x) - inset)]);
 }
 
-export function buildFerry(kit, batch, group, models, { glow = 1, lights = true, wheelhouse = true } = {}) {
+export function buildFerry(kit, batch, group, models, { glow = 1, lights = true, railLight = lights, wheelhouse = true } = {}) {
   const r = rng(31);
   const both = fn => { fn(1); fn(-1); };
 
@@ -177,7 +177,7 @@ export function buildFerry(kit, batch, group, models, { glow = 1, lights = true,
   const practicals = [
     lantern(kit, batch, group, [S.to + .45, 2.02, .62], { power: 6 * glow, distance: 11, light: lights }),
     lantern(kit, batch, group, [-8.6, 1.6, .9], { power: 7 * glow, distance: 10, light: false }),
-    lantern(kit, batch, group, [3.4, 1.55, -halfBeam(3.4) + .12], { power: 5 * glow, distance: 8, light: lights, size: .85 }),
+    lantern(kit, batch, group, [3.4, 1.55, -halfBeam(3.4) + .12], { power: 5 * glow, distance: 8, light: railLight, size: .85 }),
   ];
   rod(batch, 'iron', [-8.6, 0, .9], [-8.6, 1.45, .9], .02);
   rod(batch, 'iron', [3.4, .3, -halfBeam(3.4) + .08], [3.4, 1.42, -halfBeam(3.4) + .12], .016);

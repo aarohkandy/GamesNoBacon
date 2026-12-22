@@ -20,7 +20,6 @@ export default async function wheelhouse(kit) {
   kit.pbr('walnut', 'dark_wood', .9, { color: 0x8f877c, roughness: .46, normal: .8 }).userData.noShadow = false;
   kit.pbr('floor', 'weathered_brown_planks', 1.6, { color: 0x6a5a4a, roughness: .45 });
   kit.std('enamel', { color: 0xb9c2b8, roughness: .25, metalness: .1 });
-  kit.basic('dial', { color: new T.Color(1.7, .95, .4) });
 
   batch.base.makeTranslation(0, -2.52, 1.32).multiply(new T.Matrix4().makeRotationY(PI / 2));
   const ferryLamps = buildFerry(kit, batch, group, models, { glow: .8, wheelhouse: false });
@@ -106,7 +105,6 @@ export default async function wheelhouse(kit) {
   batch.add('walnut', box(.44, .05, .95), { p: [HW - .2, .9, .1] });
   for (const z of [-.3, .5]) rod(batch, 'brass', [HW - .02, .55, z], [HW - .36, .88, z], .012);
   batch.model(models.vintage_radio_transceiver, { p: [HW - .2, 1.035, .1], r: [0, -PI / 2, 0] });
-  batch.add('dial', new T.PlaneGeometry(.1, .035), { p: [HW - .43, 1.1, .02], r: [0, -PI / 2, 0] });
   batch.add('tar', tube([[HW - .3, .93, .42], [HW - .42, .7, .5], [HW - .25, .75, .62], [HW - .05, 1.1, .6]], .008, 30, 5));
 
   // Chart table to port, with the chart spread under weights.
@@ -157,8 +155,8 @@ export default async function wheelhouse(kit) {
         float lane = floor(m.x * 24.), speed = .06 + .2 * h(vec2(lane, 2.));
         float x = fract(m.x * 24.) - .5 + sin(m.y * 17. + lane) * .12;
         float head = fract(m.y * .55 + wetTime * speed + h(vec2(lane, 9.)));
-        float run = step(.55, h(vec2(lane, 5.))) * smoothstep(.13, .02, abs(x)) * pow(head, 7.) ;
-        glint += run * 1.3; shade += run;
+        float run = step(.7, h(vec2(lane, 5.))) * smoothstep(.13, .02, abs(x)) * pow(head, 7.) ;
+        glint += run * .6; shade += run * .6;
         float side = .5 + .5 * sin(wPos.x * 2.3 + wPos.z * 1.7);
         vec3 light = mix(vec3(.16, .34, .42), vec3(.85, .46, .16), side * side);
         float alpha = clamp(.05 + shade * .2 + glint * .45, 0., .85);
@@ -177,7 +175,8 @@ export default async function wheelhouse(kit) {
 
   L.createCity(kit, group, {
     waterY: -3.92, seed: 21,
-    arcs: [[0, -75, 130, 0, 3], [-60, -10, 110, PI / 2, 2], [58, -16, 90, -PI / 2, 2], [0, 70, 110, PI, 2]],
+    arcs: [[0, -75, 130, 0, 3], [-60, -10, 110, PI / 2, 2], [58, -16, 90, -PI / 2, 2], [0, 70, 110, PI, 2],
+      [-55, -65, 45, PI / 4, 2], [55, -62, 45, -PI / 4, 2], [55, 55, 45, -3 * PI / 4, 1], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
   group.add(new T.HemisphereLight(0x35606e, 0x1a100a, .8));

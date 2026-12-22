@@ -27,6 +27,10 @@ export function canvasTexture(width, height, draw, { color = true, repeat = fals
   return texture;
 }
 
+// Sets share decoded scans and models, so preloading four of them uploads each file once.
+// Disposing one only frees GPU memory; three.js uploads again if another set still draws it.
+const textureCache = new Map(), modelCache = new Map();
+
 // One kit per set, so dispose() can free everything that set created.
 export function createKit(renderer, quality = 'medium') {
   const owned = new Set();
@@ -37,13 +41,20 @@ export function createKit(renderer, quality = 'medium') {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   function map(file, color) {
-    let ready;
-    pending.push(new Promise((resolve, reject) => { ready = { resolve, reject }; }));
-    const t = own(loader.load(ASSETS + 'textures/' + file + '.jpg', ready.resolve, undefined, ready.reject));
-    t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.anisotropy = aniso;
-    if (color) t.colorSpace = T.SRGBColorSpace;
-    return t;
+    let entry = textureCache.get(file);
+    if (!entry) {
+      entry = {};
+      entry.ready = new Promise((resolve, reject) => {
+        entry.texture = loader.load(ASSETS + 'textures/' + file + '.jpg', resolve, undefined, reject);
+      });
+      const t = entry.texture;
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.anisotropy = aniso;
+      if (color) t.colorSpace = T.SRGBColorSpace;
+      textureCache.set(file, entry);
+    }
+    pending.push(entry.ready);
+    return own(entry.texture);
   }
 
   // PBR scan. `tile` is the size in metres of one texture repeat.
@@ -70,7 +81,8 @@ export function createKit(renderer, quality = 'medium') {
     const gltf = new GLTFLoader();
     const out = {};
     await Promise.all(ids.map(async id => {
-      const { scene } = await gltf.loadAsync(`${ASSETS}models/sets/${id}/${id}.gltf`);
+      if (!modelCache.has(id)) modelCache.set(id, gltf.loadAsync(`${ASSETS}models/sets/${id}/${id}.gltf`));
+      const { scene } = await modelCache.get(id);
       scene.updateMatrixWorld(true);
       scene.traverse(o => {
         if (!o.isMesh) return;
@@ -245,8 +257,18 @@ export function blockers(kit, group, boxes) {
 }
 
 // Old marine paint: a pale ground with a scan's rust showing only faintly through it.
+let painted;
 function paint(kit, material, base, rust) {
-  const texture = material.map;
+  if (painted) {
+    material.map = kit.own(painted);
+    return;
+  }
+  const source = material.map;
+  const texture = painted = kit.own(new T.Texture());
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = source.anisotropy;
+  material.map = texture;
   kit.ready().then(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1024;
@@ -254,7 +276,7 @@ function paint(kit, material, base, rust) {
     g.fillStyle = base;
     g.fillRect(0, 0, 1024, 1024);
     g.globalAlpha = rust;
-    g.drawImage(texture.image, 0, 0, 1024, 1024);
+    g.drawImage(source.image, 0, 0, 1024, 1024);
     texture.image = canvas;
     texture.needsUpdate = true;
   });
@@ -631,8 +653,8 @@ export function createCity(kit, group, { waterY, arcs, seed = 5 }) {
         for (let i = r() * 7 - 3.2; i > 0; i--) {
           const lx = (r() - .5) * (w - 1), ly = .8 + Math.floor(r() * (h / 1.5)) * 1.3;
           const lp = at.clone().addScaledVector(along, lx).addScaledVector(back, -d / 2 - .05);
-          const warm = .5 + r() * 2.2;
-          near.add('farLight', new T.PlaneGeometry(.28, .42), { p: [lp.x, lp.y + ly, lp.z], r: [0, angle, 0], tint: new T.Color(warm, warm * .5, warm * .17) });
+          const warm = .3 + r() * 1.2;
+          near.add('farLight', new T.PlaneGeometry(.19, .3), { p: [lp.x, lp.y + ly, lp.z], r: [0, angle, 0], tint: new T.Color(warm, warm * .5, warm * .17) });
         }
         s += w + (r() < .15 ? 3 : .2);
       }

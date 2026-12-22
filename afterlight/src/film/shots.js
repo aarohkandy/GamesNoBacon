@@ -3,7 +3,7 @@
 
 // The opening is staged scene by scene. Everything later follows its art key.
 const staged = {
-  returns:'deck', notebook:'deck', postage:'deck', wick:'wheelhouse', recording:'memory', sealed:'deck',
+  returns:'deck', notebook:'deck', postage:'deck', wick:'wheelhouse', sealed:'deck',
   wake:'deck', home:'wheelhouse', uniform:'wheelhouse', call:'wheelhouse', answer:'wheelhouse',
   quiet:'wheelhouse', static:'wheelhouse', passage:'deck',
 };

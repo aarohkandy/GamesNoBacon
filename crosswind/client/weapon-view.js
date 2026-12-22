@@ -13,7 +13,7 @@ const zAxis = new THREE.Vector3(0, 0, 1)
 // back, radians up, decay. grip: firing hand [y, z]. fore: [z, underside,
 // half width, finger top]. magHand: support hand travel to the magazine.
 const poses = {
-  pulse: { hip: [0.09, -0.083, -0.44], eye: 0.4, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], trigger: [-0.02, 0.045], magHand: [0.035, -0.07, 0.03] },
+  pulse: { hip: [0.085, -0.08, -0.49], eye: 0.45, elbow: [-0.27, -0.43, -0.33], kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], trigger: [-0.02, 0.045], magHand: [0.035, -0.07, 0.03] },
   gust: { hip: [0.12, -0.125, -0.47], eye: 0.33, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.115], trigger: [-0.02, 0.055], fore: [-0.2, -0.042, 0.023, 0.006], magHand: [0, -0.15, 0.15] },
   vector: { hip: [0.125, -0.138, -0.47], eye: 0.37, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.068, 0.118], trigger: [-0.035, 0.052], fore: [-0.23, -0.022, 0.025, 0.026], magHand: [0, -0.15, 0.17] },
   prism: { hip: [0.125, -0.148, -0.47], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.055, 0.14], trigger: [-0.034, 0.062], fore: [-0.24, -0.03, 0.024, 0.02], magHand: [0, -0.055, 0.22] },
@@ -343,7 +343,8 @@ export function createPeriodView(camera) {
     }
     signal.panel.visible = link > 0.03
     dress(rightArm, rightHand, hands.right.wrist, 0.36, -0.52, 0.02)
-    dress(leftArm, leftHand, hands.left.wrist, -0.3 - 0.04 * reach, -0.42 - 0.1 * out, -0.19)
+    const [ex, ey, ez] = pose.elbow ?? [-0.3, -0.42, -0.19]
+    dress(leftArm, leftHand, hands.left.wrist, ex - 0.04 * reach, ey - 0.1 * out, ez)
 
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0
     scope.visible = scoped > 0.01

@@ -36,5 +36,7 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 .walk-skip {position:absolute;right:var(--pad);bottom:2.6vh;gap:9px;min-height:40px;font:550 clamp(13px,1vw,17px)/1.3 var(--sans);color:#f3ecdd}
 .walk-skip:hover {color:var(--gold)}
 
+.walk-mark {position:absolute;left:-5px;top:-5px;width:10px;height:10px;rotate:45deg;border:1px solid #ffe1ae;background:#ffb75955;box-shadow:0 0 12px #ffab4a;pointer-events:none}
+
 /* Generated stills never sit beside the 3D picture. */
 .ac-root .ac-shot:has(img),.an-root .an-photo {display:none}

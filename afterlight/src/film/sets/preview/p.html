@@ -28,5 +28,5 @@ function frame(dt){t+=dt;renderer.info.reset();set.update(t,dt,camera);comp.rend
 renderer.info.autoReset=false;
 window.shot=v=>{view(v);for(let i=0;i<30;i++)frame(1/30);frame(1/30);return {calls:renderer.info.render.calls,tris:renderer.info.render.triangles};};
 window.bench=(v,n=180)=>new Promise(res=>{view(v);const times=[];let last=performance.now(),i=0;(function loop(){requestAnimationFrame(now=>{times.push(now-last);last=now;frame(1/60);if(++i<n)loop();else{times.splice(0,20);times.sort((a,b)=>a-b);res({med:times[times.length>>1],p95:times[times.length*.95|0],max:times.at(-1)});}})})()});
-window.loadMs=performance.now()-t0;window.anchors=set.anchors;window.ready=true;
+window.count=()=>{const o=[];set.group.traverse(m=>{if(m.isMesh&&m.geometry.attributes.position)o.push([m.name,(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3|0,m.castShadow])});return o.sort((a,b)=>b[1]-a[1])};window.loadMs=performance.now()-t0;window.anchors=set.anchors;window.ready=true;
 </script>

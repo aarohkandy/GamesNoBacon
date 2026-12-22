@@ -116,7 +116,7 @@ export default async function memory(kit) {
     return mesh;
   });
 
-  const mirror = kit.quality === 'low' ? null : L.createMirror(kit, .2, 640, 360);
+  const mirror = L.createMirror(kit, .2, kit.quality === 'low' ? 480 : 640, kit.quality === 'low' ? 270 : 360);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .35 })));
   const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x020a0e, 0x010406] });
   // Water sheeting off the gantry.
@@ -131,14 +131,14 @@ export default async function memory(kit) {
     exposure: 1.1,
     envIntensity: .6,
     envAt: [0, 1.5, .5],
-    mirrors: mirror ? [mirror] : [],
+    mirrors: [mirror],
     hide: [water, rain, splashes, ...shafts],
     tick(t) {
       since ??= t;
       const level = Math.min(.52, .06 + (t - since) * .018);
       water.position.y = level + .02 * Math.sin(t * 1.7);
       splashes.material.uniforms.origin.value.y = water.position.y + .01;
-      if (mirror) mirror.height = water.position.y;
+      mirror.height = water.position.y;
       wheel.rotation.z = -.35 * Math.min(12, t - since) - .06 * Math.sin(t * 2.1);
     },
     anchors: {
