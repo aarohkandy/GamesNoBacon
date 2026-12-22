@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { boxes, rooms, sites } from '../shared/storm.js'
-import { masonryBatch, walls } from './city-mesh.js'
+import { masonryBatch } from './city-mesh.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
+import { buildCover } from './dress-cover.js'
 
 const tau = 2*Math.PI
-const calcite = 0xece8df, dark = 0x3a454a, copper = 0xb58b6e
+const dark = 0x3a454a
 const concrete = 'concrete', plate = 'plate', iron = 'rust', wood = 'timber'
 
 // Shared curb and threshold elevations from the street paving.
@@ -94,150 +95,6 @@ function drum(frame,x,y,z,random) {
     }
   }
   f.beam([.17,y+h-.01,.05],[.17,y+h+.017,.05],.041,dark,plate,9)
-}
-
-function abutment(b,frame,low) {
-  const alongX=b.w>b.d
-  const len=alongX?b.w:b.d, depth=alongX?b.d:b.w
-  const y=floorAt(b.x,b.z), h=b.h-y
-  const f=frame(b.x,b.z,alongX?0:1,alongX?1:0)
-  // Tapered concrete section with a cast foot and recessed formwork slots.
-  const lip=depth*.47, neck=depth*.265
-  const levels=[[0,lip],[.19,lip],[h*.53,neck],[h-.04,neck],[h,neck-.04]]
-  for (const sign of [-1,1]) {
-    const side=f.child(0,0,sign<0?Math.PI:0)
-    for (let i=1;i<levels.length;i++) {
-      const [lo,d0]=levels[i-1], [hi,d1]=levels[i]
-      const point = (x,a,d) => side.pt(x,a+y,d)
-      const u = len/2
-      side.quad(concrete,calcite,point(-u,lo,d0),point(u,lo,d0),point(u,hi,d1),point(-u,hi,d1))
-      side.quad(concrete,0xc9c7be,point(u,lo,d0),point(u,lo,-d0),point(u,hi,-d1),point(u,hi,d1))
-    }
-    const height=y+h*.77, size=Math.min(.24,h*.24)
-    side.plane(0,height,neck+.004,len-.16,size,dark,plate)
-    const stripCount=Math.floor((len-.28)/.33)
-    for (let i=0;i<stripCount;i++) {
-      const x=(i-(stripCount-1)/2)*.33
-      const stripe=(u,v)=>side.pt(x+u,height+v,neck+.008)
-      side.quad(plate,i%4===1?0xe4aa4b:0xd9b965,stripe(-.155,-size/2),stripe(.008,-size/2),
-        stripe(.155,size/2),stripe(-.008,size/2))
-    }
-    for (const u of [-len*.31,len*.31]) {
-      side.plane(u,y+.06,lip+.006,.22,.119,0x242528,plate)
-      if (!low) side.plane(u,y+.18,lip+.007,.106,.018,copper,plate)
-    }
-    if (!low) side.plane((len-.26)/2,y+h-.106,neck+.009,.098,.056,0xff5b27,'light')
-  }
-  f.horizontal(0,b.h,0,len,2*neck-.08,0xfffdf0,concrete)
-  if (low) return
-  for (const x of [-len*.3,len*.3]) {
-    const start=[x-.086,b.h-.026,0], left=[x-.063,b.h+.07,0], right=[x+.063,b.h+.07,0]
-    f.beam(start,left,.014,dark,plate)
-    f.beam(left,right,.014,dark,plate)
-    f.beam(right,[x+.086,b.h-.026,0],.014,dark,plate)
-  }
-}
-
-// Hasp plates sit proud of the tie bands. Oxide collects beneath each keeper,
-// while the pin and lip retain a narrow strip of exposed metal.
-function buckle(side,x,y) {
-  side.relief(x,y,.024,.092,.137,.04,0xc1afa0,iron)
-  side.plane(x,y-.003,.025,.065,.091,0x1f282b,plate)
-  side.relief(x,y+.01,.042,.043,.077,.019,0x777468,plate)
-  side.plane(x,y+.046,.044,.077,.018,0xab9369,plate)
-  side.plane(x,y-.024,.044,.04,.008,0x504830,plate)
-  side.plane(x,y-.087,.016,.023,.03,0x856446,iron)
-}
-
-function freightMark(side,base,ht,metal,rand) {
-  // Local transit depot route plate or twin handling arrows. Vary their
-  // placement by crate, keeping labels out of the steel tie-down channels.
-  const x=(rand()-.5)*.14, y=base+ht*(.48+rand()*.19)
-  const depth=metal?-.028:-.055
-  const ink=rand()<.5?0xa69773:0x979983
-  const line=(u,v,w,h)=>side.plane(x+u,y+v,depth+.004,w,h,ink,plate)
-  if (rand()<.58) {
-    side.plane(x,y-.006,depth-.002,.298,.148,0x252c28,plate)
-    side.plane(x,y,depth,.282,.133,0x98a09a,iron)
-    line(-.041,0,.019,.086)
-    line(-.055,.027,.027,.017)
-    line(.036,.034,.066,.018)
-    side.quad(plate,ink,side.pt(x+.009,y-.044,depth+.004),side.pt(x+.03,y-.044,depth+.004),
-      side.pt(x+.069,y+.029,depth+.004),side.pt(x+.05,y+.029,depth+.004))
-    for (const s of [-1,1]) side.plane(x+s*.116,y,depth+.004,.013,.013,0x76634b,plate)
-  } else {
-    for (const s of [-1,1]) {
-      const u=s*.045
-      line(u,-.008,.018,.09)
-      const tip=side.pt(x+u,y+.076,depth+.004)
-      side.quad(plate,ink,side.pt(x+u-.041,y+.024,depth+.004),
-        side.pt(x+u+.041,y+.024,depth+.004),tip,tip)
-    }
-    line(0,-.071,.177,.015)
-  }
-}
-
-function freight(b, frame, low) {
-  const y=floorAt(b.x,b.z), h=b.h-y
-  const f=frame(b.x,b.z)
-  const metal=b.tone===1
-  const m=metal?iron:wood
-  const hue=metal?0xbbc4bf:0xe3c7a5
-  const layers=h>1.55 && b.w>1.45 && b.d>1.45?2:1
-  let seed=(b.x*9859+b.z*5107)|0
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  for (let j=0;j<layers;j++) {
-    const ht=h/layers, base=y+j*ht
-    f.relief(0,base+ht*.5,b.d/2-.06,b.w-.12,ht-.08,b.d-.12,hue,m,true)
-    walls(b,frame,(side,w)=>{
-      const pw=w-.09, ph=ht-.1
-      const strap=metal?0x515d5c:0x41494a
-      const keeper=base+ht*(.35+rand()*.05)
-      for (const p of [-1,1]) {
-        const edge=p*(pw/2-.051)
-        const u=p*pw*.26
-        side.relief(0,base+ht/2+p*ph/2,.002,pw,.088,.1,metal?0xbab9ad:0xccb9a4,m)
-        side.relief(edge,base+ht/2,.003,.098,ph,.1,metal?0xa19b8b:0xdac6ac,m)
-        side.relief(u,base+ht/2,.013,.052,ht-.008,.084,strap,plate)
-        if (low) {
-          side.plane(u,keeper,.015,.079,.11,0x9f9c89,iron)
-          continue
-        }
-        buckle(side,u,keeper)
-        // Folded return plates, peened heads and a chipped, narrow steel lip.
-        for (const n of [-1,1]) {
-          const v=base+ht/2+n*(ph/2-.033)
-          side.plane(edge-p*.043,v,.007,.182,.134,0x9e9d90,iron)
-          side.plane(edge-p*.043,v+n*.054,.009,.166,.008,0x888476,plate)
-          side.plane(edge,v,.009,.021,.022,0x636a64,plate)
-          side.plane(edge,v+.003,.011,.011,.005,0x292e2e,plate)
-        }
-        const high=base+ht-.097, length=.066+rand()*.175
-        const x=u+p*.051
-        const depth=metal?-.029:-.056
-        side.quad(m,0x99806b,side.pt(x-.008,high-length,depth),side.pt(x+.006,high-length,depth),
-          side.pt(x+.029,high,depth),side.pt(x-.023,high,depth),null,[.58,.66,.36,.4])
-        // Offset abrasion slivers on the strap edge and worn lower rail.
-        side.plane(u+p*.021,base+ht*(.52+.23*rand()),.015,.005,.036+.103*rand(),0x858476,plate)
-        side.plane(p*pw*(.14+.07*rand()),base+.059,.005,.027+.124*rand(),.006,0x8c806e,plate)
-      }
-      if (metal) {
-        const count=Math.floor(w/.24)
-        for (let i=0;i<count;i++) {
-          const u=(i-(count-1)/2)*.22
-          side.relief(u,base+ht/2,-.033,.108,ph-.13,.03,0xc4d7d2,m)
-        }
-      } else {
-        const n=Math.floor(ht/.21)
-        for (let i=1;i<n;i++) side.plane(0,base+ht*i/n,-.058,w-.16,.012,dark,plate)
-      }
-      if (!low && w>1.25) freightMark(side,base,ht,metal,rand)
-    })
-    for (const p of [-1,1]) {
-      f.horizontal(p*(b.w-.09)*.26,base+ht-.025,0,.052,b.d-.008,dark,plate)
-      f.horizontal(0,base+ht-.023,p*(b.d-.09)*.26,b.w-.008,.052,dark,plate)
-    }
-  }
 }
 
 function parapet(b, frame, low) {
@@ -371,13 +228,12 @@ export function buildStreetProps(scene,quality='medium') {
   const world=frame(0,0)
   for (const b of boxes) {
     switch (b.kind) {
-      case 'barrier': abutment(b,frame,low); break
-      case 'crate': freight(b,frame,low); break
       case 'rubble': rubble(b,frame,random,low); break
       case 'edge': parapet(b,frame,low); break
     }
   }
   gutters(frame,random,low)
+  buildCover(scene,floorAt,low)
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
   light.color.setScalar(2.15)
   const materials={

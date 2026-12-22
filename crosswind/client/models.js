@@ -4,11 +4,16 @@ import { createAthlete } from './avatars.js'
 import { setWeatherFinish } from './equipment-surfaces.js'
 import { alignSleeve, anchor, createGlove, createSleeve, createTerminal } from './gloves.js'
 import { createTagger, createFlash, equipment, kitScale } from './taggers.js'
+import { mapId } from '../shared/arena.js'
+import { createPeriodGun } from './weapon-guns.js'
+import { createPeriodView } from './weapon-view.js'
 
 export { createTagger } from './taggers.js'
 
 export function createAvatar(team) {
-  const athlete = createAthlete(team, createTagger)
+  // Blackwater athletes carry the 1947 arms; other maps keep the sport kit.
+  const athlete = createAthlete(team, (id, compact) =>
+    mapId === 'storm' ? createPeriodGun(id, true).model : createTagger(id, compact))
   let gun, storm
   return {
     ...athlete,
@@ -28,9 +33,20 @@ export function createAvatar(team) {
         storm = wet
         gun = state.gun
         setWeatherFinish(athlete.group, storm)
+        if (mapId === 'storm') periodFlash(athlete.group, gun)
       }
     },
   }
+}
+
+// The athlete rig hangs a sport burst on each gun: warm it and seat it on the
+// real muzzle.
+function periodFlash(root, id) {
+  const gun = root.getObjectByName('period/' + id)
+  const flash = gun?.getObjectByName('pulseFlash')
+  if (!flash) return
+  flash.position.z = createPeriodGun(id, true).muzzle[2] - 0.02
+  flash.children[0].material.color.setHex(0xffb35a)
 }
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
@@ -62,6 +78,8 @@ function makeArms(group, wet) {
 }
 
 export function createViewModel(camera) {
+  // Each page renders one arena, so the kit is chosen when it is built.
+  if (mapId === 'storm') return createPeriodView(camera)
   const group = new THREE.Group()
   group.name = 'First person'
   const mount = new THREE.Group()

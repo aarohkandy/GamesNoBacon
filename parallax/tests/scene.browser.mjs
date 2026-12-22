@@ -62,10 +62,12 @@ try{
       if(path==='/inspect')return r.fulfill({contentType:'text/html',body:'<html><meta charset="utf-8"><body style="margin:0"><canvas id="scene"></canvas><script src="/scene.js"></script></body></html>'})
       if(path==='/scene.js')return r.fulfill({contentType:'application/javascript; charset=utf-8',body:script})
       if(['/models/kestrel.glb','/models/tern.glb'].includes(path))return r.fulfill({contentType:'model/gltf-binary',path:resolve('public'+path)})
+      if(/^\/textures\/[\w-]+\.jpg$/.test(path))return r.fulfill({contentType:'image/jpeg',path:resolve('public'+path)})
       return r.fulfill({status:404})
     })
     await page.goto('http://localhost:4783/inspect?arena='+arena+'&quality='+(process.env.QUALITY||'medium'),{timeout:55000})
     await page.waitForFunction(()=>!!window.inspectView,null,{timeout:25000})
+    await page.waitForLoadState('networkidle')
     await page.waitForTimeout(440)
     for(const [name,[eye,target,seconds,remaining]] of Object.entries(views[arena])){
       if(process.env.VIEWS&&!process.env.VIEWS.split(',').includes(name))continue

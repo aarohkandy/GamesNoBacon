@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { createAthlete } from '../client/avatars.js'
-import { createTagger } from '../client/taggers.js'
+import { createTagger } from '../client/models.js'
 
 function pose(athlete, state, frames = 45) {
   for (let i = 0; i < frames; i++) athlete.update({ gun: 'vector', time: 0, ...state }, 1 / 60)
@@ -44,28 +44,15 @@ test('both kits have one independently posed skin and match standing and crouchi
   }
 })
 
-test('the mount reuses each tagger and disposes only the per-athlete flashes', () => {
+test('the mount reuses one flashgun per gear and hides the others', () => {
   const actor = createAthlete('a', createTagger)
   const mount = actor.group.getObjectByName('Tagger mount')
-  let geometries = 0, materials = 0
   for (const gun of ['pulse', 'gust', 'vector', 'prism', 'pulse']) {
     pose(actor, { gun, fireAge: 0.03 }, 1)
-    const active = mount.children.filter(item => item.visible)
-    assert.equal(active.length, 1)
-    const flash = active[0].getObjectByName('pulseFlash')
-    assert.equal(flash.visible, true)
-    pose(actor, { gun, fireAge: 0.1 }, 1)
-    assert.equal(flash.visible, false)
+    assert.equal(mount.children.filter(item => item.visible).length, 1)
   }
   assert.equal(mount.children.length, 4)
-  for (const tagger of mount.children) {
-    const flash = tagger.getObjectByName('pulseFlash')
-    for (const child of flash.children) child.geometry.addEventListener('dispose', () => { geometries++ })
-    flash.children[0].material.addEventListener('dispose', () => { materials++ })
-  }
   actor.dispose()
-  assert.equal(geometries, 8)
-  assert.equal(materials, 4)
 })
 
 test('run, jump, reload, interaction, fall and respawn keep animated poses finite', () => {
@@ -143,10 +130,9 @@ test('woven fabric, visor and team lights have local atlas data and normalized s
       assert.ok(Math.abs(n.fromBufferAttribute(normal, i).lengthSq() - 1) < 0.001)
       tiles.add(Math.floor(u * 2) + 2 * Math.floor(v * 4))
     }
-    assert.ok(tiles.has(team === 'a' ? 5 : 6))
-    assert.equal(tiles.has(team === 'a' ? 6 : 5), false)
+    assert.ok(tiles.has(5) && tiles.has(6), 'retroreflective tape and one lamp')
     assert.equal(tiles.size, 7)
-    for (const name of ['map', 'roughnessMap', 'metalnessMap', 'bumpMap', 'emissiveMap']) {
+    for (const name of ['map', 'roughnessMap', 'metalnessMap', 'bumpMap']) {
       const map = body.material[name]
       assert.ok(map.isDataTexture)
       assert.equal(map.image.data.length, map.image.width * map.image.height * 4)

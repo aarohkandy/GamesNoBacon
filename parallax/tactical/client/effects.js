@@ -4,11 +4,14 @@ import { boxes } from '../shared/arena.js'
 import { visible, eyeHeight } from '../shared/physics.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
-const TEAM = { a: new THREE.Color(0xff7228), b: new THREE.Color(0x10dedc) }
-const HOT = new THREE.Color(0xffeba4)
+// A shot is light, not a coloured beam: white-hot streak, sparks, wet dust, soot.
+const HOT = new THREE.Color(0xfff6e2)
+const SPARK = new THREE.Color(0xffc070)
+const DUST = new THREE.Color(0x767c86)
+const SOOT = new THREE.Color(0x0c0c0e)
 const MAX_QUADS = 1024
 
-// Draw every streak, glittering tip, wisp and pigment print in a single batch.
+// Draw every streak, spark, dust puff and scorch mark in a single batch.
 // End points are in world space. Only the ribbon width faces the viewer.
 function createBatch(root) {
   const geometry = new THREE.InstancedBufferGeometry()
@@ -159,10 +162,9 @@ function createTags(root) {
     const up = new THREE.Vector3().crossVectors(side, dir)
     const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
     src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    const color = TEAM[event.team]
     shots.push({
-      src, dest, dir, color, hit: event.hit != null, head: event.head, age: 0,
-      width: event.gun === 'prism' ? .033 : .019,
+      src, dest, dir, hit: event.hit != null, head: event.head, age: 0,
+      width: event.gun === 'prism' ? .012 : .006,
       travel: Math.min(.108, .021 + distance * .00145)
     })
     if (shots.length > 80) shots.shift()
@@ -172,7 +174,7 @@ function createTags(root) {
     if (!s.hit && !normal) return
     const start = s.dest.clone().addScaledVector(normal || s.dir, normal ? .014 : -.035)
     if (normal) {
-      marks.push({ start, normal, color: s.color, size: .083 + Math.random() * .052, age: 0 })
+      marks.push({ start, normal, size: .035 + Math.random() * .025, age: 0 })
       if (marks.length > 100) marks.shift()
     }
     const count = s.head ? 18 : s.hit ? 12 : 6
@@ -184,9 +186,9 @@ function createTags(root) {
       velocity.addScaledVector(axis, .3).multiplyScalar(wisp ? .62 : 1.4 + Math.random() * 2.7)
       velocity.y += wisp ? .55 : .7
       particles.push({
-        start, velocity, wisp, color: !wisp && i % 3 === 1 ? HOT : s.color, age: 0,
-        life: (wisp ? .36 : .17) + Math.random() * .18,
-        size: (wisp ? .17 : .013) * (s.hit ? 1.45 : 1)
+        start, velocity, wisp, color: wisp ? DUST : i % 3 === 1 ? HOT : SPARK, age: 0,
+        life: (wisp ? .55 : .17) + Math.random() * .18,
+        size: (wisp ? .15 : .006) * (s.hit ? 1.45 : 1)
       })
     }
     if (particles.length > 720) particles.splice(0, particles.length - 720)
@@ -196,7 +198,7 @@ function createTags(root) {
       const m = marks[i]
       m.age += dt
       if (m.age > 8) marks.splice(i, 1)
-      else batch.add(m.start, m.normal, m.size, 3, m.color, .87 * Math.min(1, (8 - m.age) / 3))
+      else batch.add(m.start, m.normal, m.size, 3, SOOT, .8 * Math.min(1, (8 - m.age) / 3))
     }
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]
@@ -209,8 +211,8 @@ function createTags(root) {
       a.lerpVectors(s.src, s.dest, start)
       b.lerpVectors(s.src, s.dest, end)
       const alpha = 1 - Math.max(0, s.age - s.travel) / .055
-      batch.add(a, b, s.width, 0, s.color, alpha)
-      batch.add(b, b, s.width * (s.hit && end === 1 ? 9 : 4), 1, s.color, alpha)
+      batch.add(a, b, s.width, 0, HOT, .3 * alpha)
+      if (end === 1) batch.add(b, b, s.hit ? .11 : .07, 1, HOT, .8 * alpha)
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
@@ -219,7 +221,7 @@ function createTags(root) {
       if (t >= 1) { particles.splice(i, 1); continue }
       a.copy(p.start).addScaledVector(p.velocity, p.age * (1 - .4 * t))
       if (p.wisp) {
-        batch.add(a, a, p.size * (.45 + 1.6 * t), 2, p.color, .64 * (1 - t) ** 2)
+        batch.add(a, a, p.size * (.45 + 1.6 * t), 2, p.color, .4 * (1 - t) ** 2)
       } else {
         a.y -= 5.4 * p.age ** 2
         b.copy(a).addScaledVector(p.velocity, -.033 * (1 - t))
@@ -403,7 +405,7 @@ function createLabel(root) {
     team = p.team
     callsign = p.name
     health = p.hp
-    const ink = p.team === 'a' ? '#ff944f' : '#43e6d8'
+    const ink = p.team === 'a' ? '#ffb45a' : '#b4d2ff'
     ctx.clearRect(0, 0, 320, 80)
     ctx.font = 'bold 32px system-ui'
     let name = p.name

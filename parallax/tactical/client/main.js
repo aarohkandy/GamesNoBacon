@@ -12,6 +12,7 @@ import { createInput } from './input.js'
 import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
+import { setReducedFlashes } from './flash.js'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const audio = createAudio()
@@ -73,6 +74,7 @@ function paintKit(kit){
 function settings(s) {
   audio.setVolume(s.volume)
   input.sensitivity(s.sensitivity)
+  setReducedFlashes(s.reduceFlashes)
   renderer?.settings(s.quality)
 }
 

@@ -2,7 +2,7 @@ import { GEAR } from '../shared/gear.js'
 import { mapId } from '../shared/arena.js'
 import { createAmbience } from './ambience.js'
 
-// Original synthesized sports gear, arena cues and local ambience.
+// Original synthesized flashguns, arena cues and local ambience.
 // The short mono sounds are rendered once, then shared by every player.
 const TAU = Math.PI * 2
 const RATE = 32000
@@ -57,35 +57,26 @@ function soundBuffer(ctx, seconds, draw) {
 }
 
 const gear = {
-  // low resonance, air band, pitch sweep, tail, strength
-  pulse: [105, 3100, 600, 0.056, 0.78],
-  gust: [138, 5100, 830, 0.034, 0.69],
-  vector: [82, 3900, 395, 0.073, 0.93],
-  prism: [64, 2400, 265, 0.114, 1.12],
+  // body thump, crack brightness, recharge time, strength
+  pulse: [150, 9800, 0.19, 0.82],
+  gust: [190, 11500, 0.07, 0.62],
+  vector: [120, 9000, 0.11, 0.9],
+  prism: [72, 7600, 0.62, 1.15],
 }
 
+// A flashbulb crack, the glass ring after it, then the capacitor whining back up.
 function tag(ctx, gun) {
-  const [base, air, chirp, tail, force] = gear[gun]
-  return soundBuffer(ctx, 0.16 + tail * 5, (note, brush) => {
-    brush(0, 1.3 * force, 670, 10800, 0.012)
-    note(0, force, base, tail, 260, 0.011)
-    note(0.001, 0.45, base * 1.95, tail * 0.61, 420, 0.008)
-    brush(0.002, 1.18 * force, 90, air, tail * 0.62)
-    note(0.004, 0.3, chirp * 0.55, 0.031, chirp * 1.63, 0.019)
-    brush(0.016, 0.58, 1250, 8300, 0.011)
-    brush(0.028, 0.52, 130, 1370, tail * 1.12, 0.012)
-    if (gun === 'prism') {
-      note(0.023, 0.15, 630, 0.118, 490, 0.041)
-      note(0.032, 0.1, 945, 0.085, 735, 0.041)
-      brush(0.061, 0.5, 300, 5100, 0.076)
-    } else if (gun === 'vector') {
-      note(0.021, 0.21, 235, 0.036, 220, 0.018)
-      brush(0.041, 0.53, 410, 7400, 0.021)
-    } else if (gun === 'pulse') {
-      note(0.035, 0.14, 531, 0.052, 335, 0.034)
-    } else {
-      note(0.013, 0.17, 1145, 0.023, -440, 0.016)
-    }
+  const [thump, bright, charge, force] = gear[gun]
+  return soundBuffer(ctx, 0.1 + charge * 1.3, (note, brush) => {
+    brush(0, 3.2 * force, 1800, bright, 0.0035, 0.0001)
+    brush(0.001, 1.7 * force, 500, bright * 0.7, 0.016)
+    note(0, 0.75 * force, thump, gun === 'prism' ? 0.085 : 0.032, thump * 2.2, 0.007)
+    brush(0.004, 0.75 * force, 90, 1100, gun === 'prism' ? 0.12 : 0.038)
+    note(0.003, 0.11 * force, 3650, 0.024)
+    note(0.003, 0.07 * force, 5870, 0.016)
+    // Rising tone: starts low and climbs toward 7 kHz as the charge fills.
+    note(0.02, 0.05, 7000, charge * 0.6, -5200, charge * 0.55, charge * 0.12)
+    brush(0.014, 0.18, 2600, 6200, charge * 0.3, charge * 0.2)
   })
 }
 
@@ -121,6 +112,10 @@ const samples = {
     b(0, 1.12, 42, 820, 0.066)
     b(0.038, 0.81, 180, 3400, 0.072)
     b(0.11, 0.3, 1700, 4600, 0.052, 0.012)
+  }],
+  whine: [0.62, (n) => {
+    n(0, 0.2, 7200, 0.17, -5600, 0.2, 0.12)
+    n(0, 0.05, 3600, 0.17, -2800, 0.2, 0.12)
   }],
   latch: [0.17, (n, b) => {
     b(0, 0.76, 1500, 10100, 0.008)
@@ -332,7 +327,7 @@ export function createAudio(arena = mapId) {
         part('slide', 0.54, 1.1, 0.16)
         part('latch', 0.67, 0.72, 0.6)
         part('slide', 0.6, 1.34, 0.76)
-        part('ping', 0.23, 0.75, 0.95)
+        part('whine', 0.5, 1, 0.8)
         break
       }
       case 'swap':

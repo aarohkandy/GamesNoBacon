@@ -88,6 +88,59 @@ function tag(ctx, gun) {
   })
 }
 
+// Blackwater's 1947 arms: muzzle crack, chest thump, the action working and
+// a slap off the brick across the street.
+const reports = {
+  // body Hz, tail seconds, strength, buffer seconds
+  pulse: [128, 0.07, 0.8, 0.8], gust: [112, 0.055, 0.74, 0.7],
+  vector: [86, 0.11, 0.98, 1], prism: [58, 0.19, 1.2, 1.5],
+}
+
+function report(ctx, gun) {
+  const [base, tail, force, seconds] = reports[gun]
+  return soundBuffer(ctx, seconds, (note, brush) => {
+    brush(0, 3.4 * force, 1100, 15000, 0.0045, 0.0001)
+    brush(0.001, 2.3 * force, 140, 3800, 0.022)
+    note(0, 1.15 * force, base, tail * 0.75, 240, 0.011)
+    note(0.002, 0.6 * force, base * 0.52, tail, 60, 0.03)
+    brush(0.014, 1.05 * force, 55, 760, tail, 0.006)
+    brush(0.094, 0.36 * force, 240, 2300, 0.055, 0.004)
+    brush(0.19, 0.2 * force, 160, 1400, tail * 1.25, 0.018)
+    brush(0.052, 0.5, 1700, 9000, 0.005)
+    note(0.053, 0.1, 2250, 0.011)
+    if (gun === 'prism') {
+      // Bolt up and back, then forward and down.
+      for (const [at, hz] of [[0.25, 1500], [0.34, 980], [0.45, 1250], [0.55, 1750]]) {
+        brush(at, 0.62, 900, 7200, 0.009)
+        note(at, 0.11, hz, 0.014)
+      }
+    }
+    // The spent case rings on the cobbles.
+    for (const [at, gain] of [[0.47, 0.07], [0.56, 0.035]]) {
+      note(at, gain, 3900, 0.028)
+      note(at, gain * 0.7, 5870, 0.02)
+    }
+  })
+}
+
+const signals = {
+  hit: [0.16, (n, b) => {
+    b(0, 1.5, 260, 2600, 0.02)
+    n(0, 0.55, 165, 0.032, 120, 0.01)
+    b(0, 0.7, 3200, 11000, 0.005)
+    n(0.003, 0.3, 1480, 0.02)
+  }],
+  // Tram conductor's double ding.
+  kill: [0.9, (n, b) => {
+    b(0, 0.9, 90, 1100, 0.03)
+    for (const [at, hz] of [[0, 1318], [0.11, 1760]]) {
+      n(at, 0.34, hz, 0.17)
+      n(at, 0.16, hz * 2.41, 0.07)
+      n(at, 0.12, hz * 1.005, 0.21)
+    }
+  }],
+}
+
 // Anonymous steps always use the neutral sole. Only visible players supply a
 // ground material, so a sound behind a wall cannot identify a particular room.
 const footfalls = {
@@ -376,7 +429,9 @@ export function createAudio(arena = 'cape') {
     // Preserve local feedback when all ten players fire at once.
     if (distance > 5 && voices.size >= 45) return
     if (!bank.has(id)) {
-      bank.set(id, Object.hasOwn(gear, id) ? tag(ctx, id) : soundBuffer(ctx, ...samples[id]))
+      const period = arena === 'storm'
+      bank.set(id, Object.hasOwn(gear, id) ? (period ? report : tag)(ctx, id)
+        : soundBuffer(ctx, ...(period && signals[id] || samples[id])))
     }
     const source = ctx.createBufferSource()
     source.buffer = bank.get(id)
@@ -482,6 +537,10 @@ export function createAudio(arena = 'cape') {
         emit(name, 0.85, pitch, 0, pan)
         break
       default: {
+        if (name === 'kill' && arena === 'storm') {
+          if (head) emit('head', 0.48)
+          return void emit('kill', 0.72)
+        }
         if (!Object.hasOwn(music, name)) return
         const quick = name === 'kill' || name === 'buy'
         if (name === 'kill' && head) emit('head', 0.48)

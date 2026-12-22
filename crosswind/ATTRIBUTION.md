@@ -19,6 +19,29 @@ Poly Haven makes its texture assets available under [Creative Commons CC0 1.0](h
 
 The game bundles the 1024 × 1024 diffuse, OpenGL normal and combined ambient occlusion, roughness and metalness textures. Source JPEGs were checked against the MD5 values published by Poly Haven and recompressed as 4:4:4 JPEGs where smaller. Each packed map stores ambient occlusion in red, roughness in green and metalness in blue. All textures load from the local game server.
 
+## Blackwater set dressing
+
+Poly Haven CC0 assets used in `public/dress`, fetched from the Poly Haven API with published MD5 values checked, then resized (512 px for props, 1024 px for surfaces and the bust).
+
+| Asset | Poly Haven source | Artist |
+| --- | --- | --- |
+| painted_plaster_wall | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Amal Kumar |
+| dark_wood | [Dark Wood](https://polyhaven.com/a/dark_wood) | Dario Barresi, Dimitrios Savva, Rico Cilliers |
+| herringbone_parquet | [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet) | Jenelle van Heerden, Sergej Majboroda |
+| hessian_230 | [Hessian 230](https://polyhaven.com/a/hessian_230) | colormass, Rico Cilliers |
+| painted_wooden_chair_01 | [Painted Wooden Chair 01](https://polyhaven.com/a/painted_wooden_chair_01) | Kuutti Siitonen |
+| wooden_table_02 | [Wooden Table 02](https://polyhaven.com/a/wooden_table_02) | Serhii Khromov |
+| bar_chair_round_01 | [Bar Chair Round 01](https://polyhaven.com/a/bar_chair_round_01) | Dairon Sanchez |
+| barrel_stove | [Barrel Stove](https://polyhaven.com/a/barrel_stove) | MP |
+| wine_barrel_01 | [Wine Barrel 01](https://polyhaven.com/a/wine_barrel_01) | James Ray Cock |
+| marble_bust_01 | [Marble Bust 01](https://polyhaven.com/a/marble_bust_01) | Rico Cilliers |
+| ceramic_vase_01 | [Ceramic Vase 01](https://polyhaven.com/a/ceramic_vase_01) | James Ray Cock |
+| painted_wooden_bench | [Painted Wooden Bench](https://polyhaven.com/a/painted_wooden_bench) | Kirill Sannikov |
+| vintage_suitcase | [Vintage Suitcase](https://polyhaven.com/a/vintage_suitcase) | Maximilian Schuster |
+| wooden_bucket_01 | [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) | James Ray Cock |
+
+Strike handbills and port photographs are drawn by `client/dress-posters.js`; they are original.
+
 ## Interface typography
 
 The local font files are distributed with their license notices in the fonts directory.

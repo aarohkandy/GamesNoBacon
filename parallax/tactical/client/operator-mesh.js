@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { retroShader } from './flash.js'
 
-// Material tiles share UVs across albedo, height, roughness, metalness and
-// emission. The tiny ID-light atlas uses nearest filtering at all distances.
-export const FABRIC = 0, PLATE = 1, RUBBER = 2, ALLOY = 3, GLASS = 4, GOLD = 5, CYAN = 6, WEB = 7
+// Material tiles share UVs across albedo, height, roughness and metalness.
+// TAPE is retroreflective and LAMP glows; the shader finds both by their tile.
+export const FABRIC = 0, PLATE = 1, RUBBER = 2, ALLOY = 3, GLASS = 4, TAPE = 5, LAMP = 6, WEB = 7
 const width = 256, height = 256
 const types = [
   [0.91, 0.015], [0.53, 0.23], [0.77, 0.03], [0.38, 0.66],
@@ -12,9 +13,6 @@ const types = [
 function atlas() {
   const base = new Uint8Array(width * height * 4)
   const pbr = new Uint8Array(base.length)
-  const light = new Uint8Array(8 * 4)
-  light.set([255, 125, 17, 255], GOLD * 4)
-  light.set([18, 213, 255, 255], CYAN * 4)
   let seed = 974151
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -53,26 +51,27 @@ function atlas() {
     map.needsUpdate = true
     return map
   }
-  const emission = new THREE.DataTexture(light, 2, 4)
-  emission.minFilter = emission.magFilter = THREE.NearestFilter
-  emission.needsUpdate = true
   const finish = texture(pbr)
   return new THREE.MeshStandardMaterial({
     name: 'Operator / ceramic, ripstop, optical glass', vertexColors: true, roughness: 1, metalness: 1,
     map: texture(base), roughnessMap: finish, metalnessMap: finish, bumpMap: finish, bumpScale: 0.00048,
-    emissive: 0xffffff, emissiveMap: emission, emissiveIntensity: 0.88,
   })
 }
 
 export const uniform = atlas()
-// A broad camera-side bounce keeps shielded cloth legible in both hangars.
-// The glazed silhouette catches cool skylight along grazing angles only.
+// Unlit, a faint cold rim and a dim sheen on the tape keep a silhouette
+// readable. Lit by a flash from near the viewer, the tape blazes.
+const tile = (x, y) => `step(abs(vMapUv.x - ${x}), .25) * step(abs(vMapUv.y - ${y}), .125)`
+const tape = tile('.75', '.625'), lamp = tile('.25', '.875')
 uniform.onBeforeCompile = shader => {
+  retroShader(shader, tape)
+  // Wet black cotton: without this a flash at close range turns it pale grey.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
+    '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.15;\nreflectedLight.directDiffuse *= 0.55;')
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
     float shellEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-    float skyWrap = clamp(0.64 + 0.42 * normal.y - 0.16 * normal.x, 0.0, 1.0);
-    outgoingLight += diffuseColor.rgb * vec3(0.29, 0.32, 0.36) * (0.6 + 0.55 * skyWrap);
-    outgoingLight += vec3(0.064, 0.115, 0.175) * shellEdge * shellEdge * skyWrap;
+    outgoingLight += vec3(0.085, 0.13, 0.2) * shellEdge * shellEdge * shellEdge;
+    outgoingLight += vColor.rgb * (${tape} * 0.15 + ${lamp} * 3.2);
     #include <opaque_fragment>
   `)
 }

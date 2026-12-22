@@ -2,14 +2,15 @@ import { rooms, boxes, sites } from '../shared/storm.js'
 import { serviceDetails } from './city-landmarks.js'
 import { walls } from './city-mesh.js'
 import { selectPane } from './city-paint.js'
-import { turned, pendant, clockFace, cup, ticketReader, coatRail } from './city-fittings.js'
+import { turned, pendant, clockFace, ticketReader } from './city-fittings.js'
 import * as THREE from 'three'
+import { interiorWall, billWall, photograph, coats, barRail, barTop, caseTop, furnish } from './dress-interiors.js'
 
 const cream=0xebdebf, brass=0xc4a167, walnut=0xc39161, black=0x21272a
 const script = { bar:0, gallery:2, metro:3 }
 const cafeExitZ = (14.2+17.7)/2 // East door jambs in shared/storm.js
 const enamel = { bar:0x513626, gallery:0x384b4d, metro:0x1d454b }
-const glow = { bar:0xffaa52, gallery:0xffdb9c, metro:0xaddef8 }
+const glow = { bar:0xffc98e, gallery:0xffdfb0, metro:0xc4b8a2 }
 
 function backBar(f,w,high,random) {
   const span = Math.min(w-.34,4)
@@ -42,7 +43,6 @@ function hanging(f,art,u,w,image) {
   f.plane(u,1.98,.098,w,height,0xfff8ec,'print',art.signs.tiles[image])
   f.relief(u,2.17+height/2,.164,w*.42,.051,.16,brass,'iron')
   f.plane(u,2.127+height/2,.163,w*.36,.034,cream,'fixture')
-  f.plane(u,2.13,.105,w+.5,height+.46,0xc6965a,'pool',art.grime.tiles[7])
   if (museum) {
     f.relief(u+w/2+.297,1.59,.053,.324,.165,.057,brass,'iron')
     f.plane(u+w/2+.297,1.59,.057,.29,.131,cream,'print',art.signs.tiles[35])
@@ -63,6 +63,10 @@ function exhibits(f,w,room,art,random,high) {
     else if (f.nx===1 && w>5) hanging(f,art,0,2.61,25)
     else if (f.nx===-1 && w>7) hanging(f,art,0,3.81,26)
     else if (f.nz===1 && w<2.5 && Math.abs(f.z-room.z)<4) hanging(f,art,-.12,1.73,27)
+    else {
+      const seed=Math.abs(Math.round(f.x*7+f.z*3))
+      for (let i=0,n=Math.min(3,Math.floor(w/1.25));i<n;i++) photograph(f,art,(i-(n-1)/2)*1.12,2.0,seed+i)
+    }
   } else if (room.id==='metro') {
     if (f.nz===1 && w>5) hanging(f,art,0,2.86,29)
     else if (f.nz===-1 && w>5) hanging(f,art,0,2.67,28)
@@ -72,7 +76,8 @@ function exhibits(f,w,room,art,random,high) {
     else if (f.nx===1 && Math.abs(f.x-room.x)<1) clockFace(f,art,2.19,.68,false)
     else if (f.nz===1 && w>4) hanging(f,art,0,2.12,30)
     else if (f.nz===-1 && w>5) hanging(f,art,0,2.01,31)
-    else if (f.nx===-1 && w>5) coatRail(f,w)
+    else if (f.nx===-1 && w>5) coats(f,w)
+    else billWall(f,art,w)
   }
 }
 
@@ -114,6 +119,10 @@ function wallSection(f,w,b,room,art,random,high) {
     return
   }
   if (w<.91) {
+    if (id!=='metro') {
+      interiorWall(f,w,id)
+      return
+    }
     f.relief(0,2.05,.026,w*.72,3.04,.04,enamel[id],'iron')
     f.relief(0,3.26,.115,w,.241,.14,cream,'concrete')
     f.plane(0,1.244,.037,w*.8,.085,brass,'iron')
@@ -128,12 +137,7 @@ function wallSection(f,w,b,room,art,random,high) {
       for (let y=.22;y<2.41;y+=.19) f.plane(0,y,.026,w,.009,0x464d4a,'iron')
       for (let x=.2;x<w;x+=.39) f.plane(x-w*.5,1.29,.027,.011,2.28,0x454c47,'iron')
     }
-  } else {
-    f.relief(0,.577,.041,w,.93,.057,id==='bar'?walnut:0x52635d,'timber')
-    f.relief(0,1.07,.082,w,.073,.096,brass,'iron')
-    const n = Math.floor(w/.6)
-    for (let i=0;i<n;++i) f.relief((i+.5-n*.5)*w/n,.604,.073,.043,.81,.038,0x6a5443,'timber')
-  }
+  } else interiorWall(f,w,id)
   exhibits(f,w,room,art,random,high)
 }
 
@@ -167,9 +171,9 @@ function roomInterior(room,world,art,high) {
   const f = world.frame(room.x,room.z)
   const { w, d, id } = room
   const metal = id==='metro'
-  const timber = metal ? 'iron' : 'timber'
-  const beam = metal ? 0x5a6666 : 0xb29472
-  f.horizontal(0,4.142,0,w,d,id==='bar'?0xc69f7f:cream,id==='bar'?'timber':'concrete',false)
+  const timber = metal ? 'iron' : 'walnut'
+  const beam = metal ? 0x5a6666 : 0x9a8270
+  f.horizontal(0,4.142,0,w,d,id==='bar'?0x8d7c66:metal?cream:0x8f8a7d,metal?'concrete':'limewash',false)
   const span = Math.max(3,Math.floor(d/3))
   for (let i=0; i<span; ++i) {
     const v=(i+.5-span/2)*d/span
@@ -187,7 +191,6 @@ function roomInterior(room,world,art,high) {
         f.relief(x,3.27,v+.157,1.55,.151,.312,black,'iron',true)
         f.relief(x,3.183,v+.112,1.4,.091,.221,glow[id],'fixture',true)
       } else pendant(f,x,v,glow[id],id==='gallery')
-      f.horizontal(x,.088,v,4.51,4.36,glow[id],'pool',true,art.grime.tiles[7])
     }
   }
   f.relief(0,3.96,d/2-.13,.22,.27,d-.26,beam,timber,true)
@@ -201,34 +204,36 @@ function roomInterior(room,world,art,high) {
 function counter(b,world,art,random,high) {
   const f=world.frame(b.x,b.z)
   const club = b.room==='bar'
-  const surface = club ? 0xca9b79 : 0xd1cebd
-  f.relief(0,b.h/2,b.d/2,b.w,b.h,b.d,club?walnut:cream,club?'timber':'concrete',true)
-  f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,surface,club?'timber':'stone',true)
+  const metro = b.room==='metro'
+  const body = metro ? 'concrete' : 'walnut'
+  f.relief(0,b.h/2,b.d/2,b.w,b.h,b.d,metro?cream:0xa18975,body,true)
+  f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,metro?0xd1cebd:0xd2b298,metro?'stone':'walnut',true)
   walls(b,world.frame,(face,w) => {
     face.relief(0,b.h-.119,.014,w,.046,.029,brass,'iron')
     face.relief(0,.139,.015,w,.158,.052,black,'iron')
     const count = Math.floor(w/.58)
     for (let i=0;i<count;++i) {
       const u=(i+.5-.5*count)*w/count
-      face.relief(u,.516,.014,w/count-.12,.537,.018,club?0x846243:0xb9bdbe,club?'timber':'concrete')
+      face.relief(u,.516,.014,w/count-.12,.537,.018,metro?0xb9bdbe:0xc3a68c,body)
     }
+    if (club) barRail(face,w)
   })
+  if (!metro) {
+    if (club) barTop(f,b,art)
+    else caseTop(f,b,art)
+    return
+  }
   if (high) f.detail(() => {
     for (let i=0;i<6;i++) {
       const x=(random()-.5)*b.w*.83, z=(random()-.5)*b.d*.77
       const p = f.child(x,z,random()*.6-.3)
       p.relief(0,b.h+.037+i*.001,.103,.151,.002,.206,0xe0d3b7,'tile',true)
     }
-    if (club) {
-      cup(f,b.w*.195,b.h+.033,b.d*.21,random()*6.28)
-      cup(f,-b.w*.22,b.h+.033,b.d*.09,random()*6.28)
-      f.child(-b.w*.16,-b.d*.19,.12).horizontal(0,b.h+.046,0,.46,.33,cream,'print',true,art.signs.tiles[33])
-    } else if (b.room==='metro') ticketReader(f,-b.w*.26,b.h+.034,0)
-    else f.child(.12,-.12,-.2).horizontal(0,b.h+.046,0,.52,.37,cream,'print',true,art.signs.tiles[33])
+    ticketReader(f,-b.w*.26,b.h+.034,0)
   })
 }
 
-export function buildRooms(world,art,random,high) {
+export function buildRooms(world,art,random,high,scene) {
   for (const b of boxes) {
     if (b.kind==='wall') {
       const room = rooms.find(s => s.id===b.room)
@@ -240,10 +245,11 @@ export function buildRooms(world,art,random,high) {
     roomSigns(room,world,art)
     roomInterior(room,world,art,high)
   }
+  furnish(world.frame(0,0),art,scene)
 }
 
 export function addInteriorLighting(group,clock) {
-  const light = new THREE.PointLight(0xffc380,0,10.2,2)
+  const light = new THREE.PointLight(0xffd4a4,0,7.8,2)
   light.name = 'Blackwater / pooled interior light'
   group.add(light)
   let room
@@ -271,6 +277,6 @@ export function addInteriorLighting(group,clock) {
     }
     if (!room) { light.intensity=0; return }
     const fade=THREE.MathUtils.smoothstep(other-distance,0,1.35)
-    light.intensity = (room.id==='bar'?28:33)*fade*(1-THREE.MathUtils.smoothstep(distance,2,7))
+    light.intensity = (room.id==='bar'?17:24)*fade*(1-THREE.MathUtils.smoothstep(distance,0,1.6))
   }
 }

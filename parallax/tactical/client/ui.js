@@ -7,7 +7,7 @@ import { gearIcon } from './ui-gear.js'
 const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
+const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65, reduceFlashes: false }
 const key = 'parallax.tactical.preferences.v1'
 const credits = new Intl.NumberFormat('en-US')
 const byId = id => document.getElementById(id)
@@ -36,7 +36,7 @@ const clock = seconds => {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
 function loadPreferences() {
-  const prefs = { ...defaults }
+  const prefs = { ...defaults, reduceFlashes: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches }
   try {
     const saved = JSON.parse(localStorage.getItem(key))
     if (!saved) return prefs
@@ -46,6 +46,7 @@ function loadPreferences() {
     if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
     if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
     if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
+    if (typeof saved.reduceFlashes === 'boolean') prefs.reduceFlashes = saved.reduceFlashes
   } catch (err) {
     console.warn('Parallax could not read preferences.', err)
   }
@@ -376,6 +377,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       onSettings({ ...settings })
     })
   }
+  const calm = input('reduce-flashes')
+  calm.checked = settings.reduceFlashes
+  calm.addEventListener('input', () => {
+    settings.reduceFlashes = calm.checked
+    save()
+    onSettings({ ...settings })
+  })
   for (const type of ['solo', 'lan']) {
     byId('mode-' + type).addEventListener('click', () => {
       mode = type

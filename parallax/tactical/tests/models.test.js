@@ -14,12 +14,12 @@ function playerView(aspect = 16 / 9) {
   return { camera, view, pose }
 }
 
-test('each sport tagger has an independent transform, cached mesh and compact athlete model', () => {
+test('each flashgun has an independent transform, cached mesh and compact athlete model', () => {
   const lengths = new Set()
   for (const id of Object.keys(GEAR)) {
     const a = createTagger(id, true), b = createTagger(id, true)
     const box = new THREE.Box3().setFromObject(a, true)
-    lengths.add(box.getSize(new THREE.Vector3()).z.toFixed(2))
+    lengths.add(box.getSize(new THREE.Vector3()).toArray().map(n => n.toFixed(2)).join())
     assert.notEqual(a, b)
     assert.equal(a.children[0].geometry, b.children[0].geometry)
     let draws = 0, triangles = 0
@@ -33,10 +33,10 @@ test('each sport tagger has an independent transform, cached mesh and compact at
     assert.ok(triangles < 800)
   }
   assert.equal(lengths.size, Object.keys(GEAR).length)
-  assert.throws(() => createTagger('invalid'), /Unknown tagger/)
+  assert.throws(() => createTagger('invalid'), /Unknown flashgun/)
 })
 
-test('first-person fabric and polymer maps have finite texture coordinates and local pixels', () => {
+test('first-person leather and enamel maps have finite texture coordinates and local pixels', () => {
   const { view, pose } = playerView()
   const textures = new Set()
   pose({ gun: 'vector' })
@@ -49,7 +49,7 @@ test('first-person fabric and polymer maps have finite texture coordinates and l
     assert.equal(image.data.length, image.width * image.height * 4)
     textures.add(mesh.material.map)
   })
-  assert.equal(textures.size, 2)
+  assert.ok(textures.size >= 3)
   view.dispose()
 })
 
@@ -74,51 +74,48 @@ test('idle and fully focused equipment leave the crosshair unobstructed on diffe
   }
 })
 
-test('fire, charge, reload and objective animation track live match state', () => {
+test('fire, recharge, reload and objective animation track live match state', () => {
   const { view, pose } = playerView()
   const carry = view.group.getObjectByName('Carry')
   for (const [gun, gear] of Object.entries(GEAR)) {
     pose({ gun, ammo: gear.mag })
-    const active = view.group.getObjectByName('tagger/' + gun)
+    const active = view.group.getObjectByName('flashgun/' + gun)
     assert.equal(active.visible, true)
-    assert.equal(carry.children.filter(item => item.visible && item.name.startsWith('tagger/')).length, 1)
-    const meter = active.getObjectByName('chargeMeter/light')
+    assert.equal(carry.children.filter(item => item.visible).length, 1)
+    const lamp = active.getObjectByName('chargeLamp').material.color
     const cell = active.getObjectByName('powerCell')
     const rest = cell.position.clone()
     const home = carry.position.clone()
-    assert.equal(meter.geometry.drawRange.count, meter.geometry.index.count)
-    pose({ gun, fireAge: 0.024, ammo: 1 }, 1)
-    assert.equal(active.getObjectByName('pulseFlash').visible, true)
-    assert.ok(carry.position.distanceTo(home) > 0.01)
-    assert.equal(meter.geometry.drawRange.count, meter.geometry.index.count / 5)
+    const charged = lamp.r
+    pose({ gun, fireAge: 0.024, ammo: gear.mag - 1 }, 1)
+    assert.equal(active.getObjectByName('lensFlare').visible, true)
+    assert.ok(carry.position.distanceTo(home) > 0.005)
+    assert.ok(lamp.r < charged / 3, 'the capacitor lamp should go dark on discharge')
     pose({ gun, reload: gear.reload / 2, ammo: 0 }, 1)
-    assert.equal(meter.geometry.drawRange.count, 0)
-    assert.equal(meter.visible, false)
-    assert.ok(cell.position.distanceTo(rest) > 0.2)
+    assert.ok(cell.position.distanceTo(rest) > 0.1)
+    assert.equal(view.group.getObjectByName('supportGlove').visible, true)
     pose({ gun, interact: 0.63 })
     assert.ok(cell.position.distanceTo(rest) < 1e-6)
-    assert.equal(active.getObjectByName('pulseFlash').visible, false)
-    assert.equal(view.group.getObjectByName('fieldTerminal').visible, true)
-    assert.equal(view.group.getObjectByName('linkProgress').scale.z, 0.63)
+    assert.equal(active.getObjectByName('lensFlare').visible, false)
+    assert.ok(carry.position.y < home.y - .08, 'the strobe should drop out of the way')
+    pose({ gun })
+    assert.equal(view.group.getObjectByName('supportGlove').visible, false)
     pose({ gun, crouch: true, speed: 5.1, swayX: 0.12, swayY: -0.21 })
-    assert.equal(view.group.getObjectByName('fieldTerminal').visible, false)
     view.group.traverse(item => assert.ok(item.matrixWorld.elements.every(Number.isFinite)))
   }
   view.dispose()
 })
 
-test('two first-person views can independently display charge and release their own geometry', () => {
+test('two first-person views show their own charge and release their own lamp', () => {
   const first = playerView(), second = playerView()
   first.pose({ gun: 'pulse', ammo: 0 })
   second.pose({ gun: 'pulse', ammo: 14 })
-  const meterA = first.view.group.getObjectByName('chargeMeter/light').geometry
-  const meterB = second.view.group.getObjectByName('chargeMeter/light').geometry
-  assert.notEqual(meterA, meterB)
-  assert.equal(meterA.drawRange.count, 0)
-  assert.ok(meterB.drawRange.count > 0)
+  const lampA = first.view.group.getObjectByName('chargeLamp')
+  const lampB = second.view.group.getObjectByName('chargeLamp')
+  assert.ok(lampA.material.color.r < lampB.material.color.r / 3)
   let disposed = 0
-  meterA.addEventListener('dispose', () => { disposed++ })
-  meterB.addEventListener('dispose', () => { disposed++ })
+  lampA.geometry.addEventListener('dispose', () => { disposed++ })
+  lampB.geometry.addEventListener('dispose', () => { disposed++ })
   first.view.dispose()
   assert.equal(disposed, 1)
   second.view.dispose()
@@ -189,7 +186,7 @@ test('one-hand pinches articulate independently and an absent wrist eases back t
   view.dispose()
 })
 
-test('gear has distinct dorsal profiles and animated inductors that follow the right hand', () => {
+test('gear has distinct head profiles that follow the right hand', () => {
   const { camera, view, pose } = playerView()
   const profiles = new Set()
   const motion = {
@@ -198,49 +195,28 @@ test('gear has distinct dorsal profiles and animated inductors that follow the r
   }
   for (const gun of Object.keys(GEAR)) {
     pose({ motion, gun })
-    const model = view.group.getObjectByName('tagger/' + gun)
-    const geo = model.getObjectByName('tagger/' + gun + '/shell').geometry
+    const geo = view.group.getObjectByName('flashgun/' + gun + '/shell').geometry
     geo.computeBoundingBox()
     profiles.add(geo.boundingBox.getSize(new THREE.Vector3()).toArray().map(n => n.toFixed(3)).join(','))
-    const rotor = model.getObjectByName('inductionRotor')
-    const before = rotor.rotation.z
     const start = viewport(camera, view, 'Carry')
     motion.right.x -= .25
     motion.firing = true
     pose({ motion, gun }, 1)
-    assert.notEqual(rotor.rotation.z, before)
-    assert.equal(model.getObjectByName('pulseFlash').visible, true)
+    assert.equal(view.group.getObjectByName('flashgun/' + gun).getObjectByName('lensFlare').visible, true)
     motion.firing = false
     pose({ motion, gun })
-    assert.ok(start.x - viewport(camera, view, 'Carry').x > .19)
-    assert.equal(model.getObjectByName('pulseFlash').visible, false)
+    assert.ok(start.x - viewport(camera, view, 'Carry').x > .17)
     motion.right.x += .25
   }
   assert.equal(profiles.size, Object.keys(GEAR).length)
   view.dispose()
 })
 
-test('team trim switches on the same skeleton without changing a second player', () => {
-  const first = playerView(), second = playerView()
-  const strips = rig => rig.view.group.getObjectByName('gripGlove').getObjectByProperty('isSkinnedMesh', true)
-    .geometry.getAttribute('color').array
-  first.pose({ team: 'a' })
-  second.pose({ team: 'a' })
-  const amber = strips(first).slice()
-  first.pose({ team: 'b' })
-  assert.notDeepEqual(strips(first), amber)
-  assert.deepEqual(strips(second), amber)
-  first.pose({ team: 'a' })
-  assert.deepEqual(strips(first), amber)
-  first.view.dispose()
-  second.view.dispose()
-})
-
 test('the support hand holds the cell throughout its exchange path', () => {
   const { view, pose } = playerView()
   for (const [gun, spec] of Object.entries(GEAR)) {
     pose({ gun })
-    const cell = view.group.getObjectByName('tagger/' + gun).getObjectByName('powerCell')
+    const cell = view.group.getObjectByName('flashgun/' + gun).getObjectByName('powerCell')
     for (const t of [.25, .32, .44, .5, .65, .75]) {
       pose({ gun, reload: spec.reload * (1 - t) }, 1)
       const center = cell.getWorldPosition(new THREE.Vector3())
@@ -248,15 +224,5 @@ test('the support hand holds the cell throughout its exchange path', () => {
       assert.ok(point(view, 'Left thumb').distanceTo(center) < .018)
     }
   }
-  view.dispose()
-})
-
-test('the resting compass face clears the bottom-left vitals panel at desktop width', () => {
-  const { camera, view, pose } = playerView()
-  pose({ gun: 'pulse' })
-  const cuff = view.group.getObjectByName('supportGlove').getObjectByName('Locking cuff')
-  const dial = cuff.localToWorld(new THREE.Vector3(0, -.044, .052)).project(camera)
-  assert.ok(.5 + dial.x * .5 > .18)
-  assert.ok(.5 - dial.y * .5 < .94)
   view.dispose()
 })

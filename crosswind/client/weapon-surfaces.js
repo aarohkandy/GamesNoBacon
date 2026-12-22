@@ -1,0 +1,202 @@
+// Blackwater 1947 materials: blued and bright steel, oiled walnut, brass,
+// Bakelite, worn leather and greatcoat wool. All maps are generated in code.
+import * as THREE from 'three'
+import { rainFilm } from './equipment-surfaces.js'
+
+const { clamp, smoothstep } = THREE.MathUtils
+let seed = 4177
+const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+
+// Tileable value noise: integer lattice periods for each axis.
+function noise(px, py) {
+  const grid = Float32Array.from({ length: px * py }, random)
+  return (u, v) => {
+    const x = (u - Math.floor(u)) * px, y = (v - Math.floor(v)) * py
+    const i = x | 0, j = y | 0, fx = x - i, fy = y - j
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const r0 = (j % py) * px, r1 = ((j + 1) % py) * px, i0 = i % px, i1 = (i + 1) % px
+    const top = grid[r0 + i0] + (grid[r0 + i1] - grid[r0 + i0]) * sx
+    const low = grid[r1 + i0] + (grid[r1 + i1] - grid[r1 + i0]) * sx
+    return top + (low - top) * sy
+  }
+}
+
+function data(size, paint, srgb = false) {
+  const pixels = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const [r, g, b] = paint(x / size, y / size, x, y)
+    const k = (y * size + x) * 4
+    pixels[k] = clamp(r, 0, 255); pixels[k + 1] = clamp(g, 0, 255); pixels[k + 2] = clamp(b, 0, 255)
+    pixels[k + 3] = 255
+  }
+  const t = new THREE.DataTexture(pixels, size, size)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.magFilter = THREE.LinearFilter
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 8
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace
+  t.needsUpdate = true
+  return t
+}
+
+function normalFrom(size, height, strength) {
+  const h = new Float32Array(size * size)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = height(x / size, y / size, x, y)
+  const m = size - 1
+  return data(size, (u, v, x, y) => {
+    const dx = (h[y * size + ((x - 1) & m)] - h[y * size + ((x + 1) & m)]) * strength
+    const dy = (h[((y - 1) & m) * size + x] - h[((y + 1) & m) * size + x]) * strength
+    const f = 127 / Math.hypot(dx, dy, 1)
+    return [128 + dx * f, 128 + dy * f, 128 + f]
+  })
+}
+
+function walnutMaps() {
+  const warp = noise(5, 7), fine = noise(14, 96), pore = noise(96, 384), figure = noise(3, 9)
+  // The three maps share one field, so each texel is worked out once.
+  const seen = new Map()
+  const grain = (u, v) => {
+    const key = v * 65536 + u
+    let hit = seen.get(key)
+    if (!hit) seen.set(key, hit = sample(u, v))
+    return hit
+  }
+  const sample = (u, v) => {
+    const bent = v + 0.11 * warp(u, v) + 0.035 * figure(u * 3, v)
+    const rings = 0.5 + 0.5 * Math.sin(bent * Math.PI * 2 * 17 + 4 * warp(u * 2, v * 2))
+    return { rings: rings ** 3, streak: fine(u, bent), pores: smoothstep(pore(u, bent), 0.62, 0.8), flame: figure(u, v) }
+  }
+  return {
+    map: data(256, (u, v) => {
+      const g = grain(u, v)
+      const tone = clamp(0.3 + 0.55 * g.flame + 0.35 * (g.streak - 0.5) - 0.34 * g.rings, 0, 1)
+      const dark = 1 - 0.34 * g.pores
+      return [(38 + 92 * tone) * dark, (19 + 50 * tone) * dark, (10 + 24 * tone) * dark]
+    }, true),
+    roughnessMap: data(256, (u, v) => {
+      const g = grain(u, v)
+      const r = 150 + 60 * g.pores + 40 * g.rings - 30 * g.flame
+      return [r, r, r]
+    }),
+    normalMap: normalFrom(256, (u, v) => {
+      const g = grain(u, v)
+      return -0.6 * g.pores - 0.25 * g.rings
+    }, 0.55),
+  }
+}
+
+function steelMaps() {
+  const cloud = noise(6, 6), blot = noise(17, 17), grit = noise(128, 128), draw = noise(4, 220)
+  const scratches = new Float32Array(256 * 256)
+  for (let n = 0; n < 240; n++) {
+    let x = random() * 256, y = random() * 256
+    const angle = (random() - 0.5) * (n % 5 ? 0.35 : 3), length = 3 + random() ** 3 * 44, level = 0.3 + random() * 0.7
+    for (let s = 0; s < length; s++) {
+      x += Math.cos(angle); y += Math.sin(angle)
+      scratches[((y & 255) * 256) + (x & 255)] = level * Math.sin(Math.PI * s / length)
+    }
+  }
+  const at = (u, v) => scratches[((v * 256) & 255) * 256 + ((u * 256) & 255)]
+  return {
+    map: data(256, (u, v) => {
+      const s = 196 + 60 * (cloud(u, v) - 0.5) + 30 * (blot(u, v) - 0.5) + 22 * (grit(u, v) - 0.5) + 150 * at(u, v)
+      // A breath of brown patina in the low blotches.
+      const rust = smoothstep(blot(u + 0.37, v + 0.11), 0.68, 0.86)
+      return [s + 5 * rust, s - 5 * rust, s - 12 * rust]
+    }, true),
+    roughnessMap: data(256, (u, v) => {
+      const r = 176 + 100 * (cloud(u, v) - 0.5) + 70 * (blot(u, v) - 0.5) + 40 * (draw(u, v) - 0.5) - 90 * at(u, v)
+      return [r, r, r]
+    }),
+    normalMap: normalFrom(256, (u, v) => 0.25 * grit(u, v) + 0.2 * blot(u, v) + 0.16 * draw(u, v) - 0.6 * at(u, v), 0.45),
+  }
+}
+
+function leatherMaps() {
+  const cells = []
+  for (let j = 0; j < 22; j++) for (let i = 0; i < 22; i++) cells.push([(i + random()) / 22, (j + random()) / 22])
+  const crease = noise(8, 8), blotch = noise(5, 5), grit = noise(128, 128)
+  const size = 256, field = new Float32Array(size * size)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size, ci = (u * 22) | 0, cj = (v * 22) | 0
+    let first = 9, second = 9
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const [px, py] = cells[((cj + dj + 22) % 22) * 22 + ((ci + di + 22) % 22)]
+      let dx = Math.abs(px - u), dy = Math.abs(py - v)
+      dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy)
+      const d = dx * dx + dy * dy
+      if (d < first) { second = first; first = d } else if (d < second) second = d
+    }
+    field[y * size + x] = smoothstep((Math.sqrt(second) - Math.sqrt(first)) * 22, 0, 0.35)
+  }
+  const at = (x, y) => field[y * size + x]
+  return {
+    map: data(size, (u, v, x, y) => {
+      const wear = smoothstep(blotch(u, v), 0.5, 0.82)
+      const s = 0.62 + 0.38 * at(x, y) + 0.2 * (grit(u, v) - 0.5) + 0.42 * wear
+      return [74 * s, 47 * s, 30 * s]
+    }, true),
+    roughnessMap: data(size, (u, v, x, y) => {
+      const r = 182 + 34 * (1 - at(x, y)) - 62 * smoothstep(blotch(u, v), 0.5, 0.82)
+      return [r, r, r]
+    }),
+    normalMap: normalFrom(size, (u, v, x, y) => at(x, y) * 0.3 + crease(u, v) * 1.6 + 0.2 * grit(u, v), 0.55),
+  }
+}
+
+// Dense twill with a heather of grey fibres standing off it.
+function woolMaps() {
+  const fuzz = noise(128, 128), slub = noise(40, 40), damp = noise(5, 5)
+  const weave = (x, y) => (((x + y) % 6) < 3 ? 1 : 0) * 0.5 + 0.5 * Math.sin((x - y) * Math.PI / 3) ** 2
+  return {
+    map: data(256, (u, v, x, y) => {
+      const s = 0.72 + 0.34 * weave(x, y) + 0.75 * (fuzz(u, v) - 0.5) + 0.4 * (slub(u, v) - 0.5) - 0.22 * damp(u, v)
+      return [215 * s, 218 * s, 224 * s]
+    }, true),
+    normalMap: normalFrom(256, (u, v, x, y) => weave(x, y) * 0.7 + fuzz(u, v) * 1.2 + slub(u, v), 1.3),
+  }
+}
+
+let cache
+export function weaponMaterials() {
+  if (cache) return cache
+  const steel = steelMaps(), walnut = walnutMaps(), leather = leatherMaps(), wool = woolMaps(), rain = rainFilm()
+  // Beads of rain sit on the oil: they only perturb the clear coat.
+  const wet = (amount) => ({ clearcoat: amount, clearcoatRoughness: 0.08, clearcoatNormalMap: rain.normal, clearcoatNormalScale: new THREE.Vector2(0.5, 0.5) })
+  const metal = (color, roughness, extra = {}) => new THREE.MeshPhysicalMaterial({
+    ...steel, color, roughness, metalness: 1, vertexColors: true, envMapIntensity: 1.9,
+    normalScale: new THREE.Vector2(0.6, 0.6), ...wet(0.28), ...extra,
+  })
+  const cloth = (color, sheen = 0x555b66) => new THREE.MeshPhysicalMaterial({
+    ...wool, color, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.45,
+    sheen: 0.55, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.75,
+  })
+  cache = {
+    steel: metal(0x34404f, 0.5),
+    bright: metal(0x8f8d86, 0.42),
+    brass: metal(0xb98f4a, 0.46, { envMapIntensity: 1.5 }),
+    walnut: new THREE.MeshPhysicalMaterial({
+      ...walnut, color: 0xc9bbb2, roughness: 0.66, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
+      normalScale: new THREE.Vector2(0.45, 0.45), ...wet(0.3),
+    }),
+    bakelite: new THREE.MeshPhysicalMaterial({
+      color: 0x2a140c, map: steel.map, roughnessMap: steel.roughnessMap, roughness: 0.45, metalness: 0,
+      vertexColors: true, envMapIntensity: 1.3, ...wet(0.6),
+    }),
+    leather: new THREE.MeshPhysicalMaterial({
+      ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.75,
+      normalScale: new THREE.Vector2(0.5, 0.5), specularIntensity: 0.6,
+    }),
+    wool: cloth(0x3a3d43),
+    armA: cloth(0xc2491d, 0xff9a62),
+    armB: cloth(0x12808c, 0x6fe3e8),
+    dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.75, metalness: 0.3, vertexColors: true }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: 0x0b1820, roughness: 0.04, metalness: 0.9, vertexColors: true, envMapIntensity: 2.6,
+      iridescence: 0.7, iridescenceIOR: 1.6,
+    }),
+  }
+  for (const [name, material] of Object.entries(cache)) material.name = 'period-' + name
+  return cache
+}

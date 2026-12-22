@@ -12,7 +12,7 @@ function cabinet(site, display, lamps) {
   const f = kit.frame()
   const {x, y, z, yaw} = site.console
   const lift = site.effect === 'lift'
-  const enamel = lift ? 0xbdc9c9 : 0x674963
+  const enamel = lift ? 0xbdc9c9 : 0x55503f
   f.box(0, .95, -.101, 1.16, 1.9, .17, black)
   f.box(0, 1.02, -.024, 1.105, 1.7, .03, gunmetal)
   f.box(0, y, -.008, 1.04, .58, .014, black)
@@ -153,7 +153,7 @@ function projector(site, uniforms) {
         float energy = .22 * exp(-r * 1.3) + .09 * exp(-abs(r-.8)*7.);
         energy += .63 * dial + outer * mix(.19,.79,strength);
         energy += strength * (.25 * smoothstep(.79,1.,wave) + .21 * exp(-abs(radius-r)*2.));
-        gl_FragColor = vec4(tint, min(1.,energy));
+        gl_FragColor = vec4(tint, min(1.,energy) * (lift ? 1. : .4));
         #include <colorspace_fragment>
       }`
   })
@@ -220,7 +220,7 @@ export function createPowerRig(scene, mapId) {
   const field = projector(site, uniforms)
   const sparks = motes(site, uniforms)
   scene.add(cabinet(site, display.texture, lamps), field, sparks)
-  const liveTint = site.effect === 'lift' ? '#69f6ff' : '#fe91f4'
+  const liveTint = site.effect === 'lift' ? '#69f6ff' : '#ffb054'
   let previous
   function update(time, power) {
     const active = !!power?.active && power.remaining > 0

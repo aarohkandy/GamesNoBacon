@@ -2,10 +2,43 @@ import * as T from 'three'
 import { isShutterOpen, relayShutter } from '../shared/arena.js'
 import { powerSites } from '../shared/power.js'
 import { streetscape } from './metro-kit.js'
-import { relayLivery } from './metro-materials.js'
+import { lampLit } from './blackout-light.js'
+import { textured } from './blackout-textures.js'
 
 const {x,z,w,h,d}=relayShutter
-const black=0x0d1b26,slate=0x405b72,steel=0x7894a3,brass=0xf5a345
+const black=0x14140f,slate=0x3f4240,steel=0x6c6e69,brass=0x8a6a28
+
+// Stencilled paint on the steel: route plates and the lock notice.
+function relayLivery(low){
+  const canvas=document.createElement('canvas')
+  canvas.width=low?512:1024
+  canvas.height=canvas.width/4
+  const c=canvas.getContext('2d')
+  c.scale(canvas.width/1024,canvas.width/1024)
+  const cells={}
+  function tile(name,x,y,w,h,lines){
+    const l=(x+2)/1024,r=(x+w-2)/1024,t=1-(y+2)/256,b=1-(y+h-2)/256
+    cells[name]=[l,b,r,b,r,t,l,t]
+    c.fillStyle='#24251f'
+    c.fillRect(x,y,w,h)
+    c.fillStyle='#b9b2a0'
+    c.textAlign='center'
+    c.textBaseline='middle'
+    for(const [text,dy,size] of lines){
+      c.font='bold '+size+'px Arial, sans-serif'
+      c.fillText(text,x+w/2,y+dy,w-48)
+    }
+  }
+  for(const side of [0,1]){
+    tile('way'+side,side*512,0,512,112,[[side?'ARCADE':'RELAY ALLEY',58,58]])
+    tile('lock'+side,side*512,112,512,144,[['POWER LOCK',52,52],
+      [side?'FOLLOW THE CABLE TO THE RELAY':'CHARGE RELAY IN EAST ALLEY',108,23]])
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  return {cells,map}
+}
 
 function shutter(f,cells,side,low){
   // Both skins meet the actual collision plane. The back of the tunnel is
@@ -14,7 +47,7 @@ function shutter(f,cells,side,low){
   const count=low?10:16
   for(let i=0;i<count;i++){
     const y=(i+.5)*h/count
-    f.face(0,y,.005,d-.08,h/count-.014,i%4===2?0x34516b:0x2e465a)
+    f.face(0,y,.005,d-.08,h/count-.014,i%4===2?0x55584f:0x494c45)
     f.face(0,y+h/count*.36,.008,d-.11,.011,steel)
     for(const s of [-1,1])f.face(1.26*s,y,.009,.041,.045,black)
   }
@@ -54,32 +87,9 @@ function electricTrim(kit) {
     distance=strip(start,end,n,.088,distance)
   }
   for(const s of [-1,1]){
-    // Amber during lockout. The outward pulse runs down both return lines
-    // after activation, revealing the opening all the way to the other side.
-    for(const y of [.056,.643,h-.644,h-.059]){
-      const v=z+s*(d/2-.019)
-      strip([x+w/2,y,v],[x-w/2,y,v],[0,1,0],.038,distance)
-    }
+    // The power cable stays on the floor, running through both mouths.
     const v=z+s*(d/2-.18)
     strip([x+w/2,.02,v],[x-w/2,.02,v],[0,0,1],.105,distance)
-    strip([x+w/2,.018,v],[x-w/2,.018,v],[0,0,1],.59,distance,dim)
-    const end=x+s*(w/2+.244)
-    for(const side of [-1,1]){
-      const u=z+side*(d/2+.136)
-      strip([end,.13,u],[end,h+.091,u],[0,0,1],.083,distance+side*.18)
-      strip([end,.13,u],[end,h+.091,u],[0,0,1],.31,distance+side*.18,dim)
-      for(let i=0;i<4;i++){
-        const r=.07+i*.26
-        strip([end,h+.108,z+side*(.38+r)],[end,h+.108,z+side*(.55+r)],[0,1,0],.047,distance+r)
-      }
-    }
-    for(let j=-3;j<=3;j++){
-      const u=x+j*.793
-      strip([u,h-.012,z+s*.14],[u,h-.012,z+s*1.55],[1,0,0],.072,distance+u-x)
-    }
-    // Indirect color at the mouths fades into the rain-darkened sidewalk.
-    const front=x+s*w/2
-    strip([front-.76*s,.012,z],[front+1.14*s,.012,z],[0,0,1],1.79,distance,0x575757)
   }
 }
 
@@ -103,9 +113,9 @@ function circuit(){
         float heat=pow(1.-d,2.)+.52*core;
         float phase=fract(traceData.x*.48-clock*mix(-.67,1.19,unlocked));
         float pulse=pow(1.-abs(phase-.5)*2.,4.);
-        float k=heat*(.61+1.42*pulse+.86*burst)*traceData.z;
-        vec3 tint=mix(vec3(1.,.26,.025),vec3(.025,.99,.80),unlocked);
-        gl_FragColor=vec4(mix(tint,vec3(1.),.28*core+.21*burst),min(k,1.));
+        float k=heat*(.1+.45*pulse+.86*burst)*traceData.z*.14;
+        vec3 tint=mix(vec3(1.,.2,.015),vec3(1.,.62,.2),unlocked);
+        gl_FragColor=vec4(mix(tint,vec3(1.),.08*core+.21*burst),min(k,1.));
         #include <colorspace_fragment>
       }`
   })
@@ -118,12 +128,11 @@ export function buildRelayShutter(scene,quality='medium'){
     const px=x+s*w/2
     shutter(leaves.frame(px,z,s,0),cells,i,low)
     fixed.frame(px,z,s,0).face(0,h+.517,.266,d+.36,.621,0xffffff,'graphics',cells['way'+i])
-    const mural=fixed.frame(x,z-s*d/2,0,s)
-    mural.face(0,h/2,.015,w-.44,1.46,0xffffff,'graphics',cells.mural)
   }
   electricTrim(fixed)
-  const graphics=new T.MeshBasicMaterial({map,toneMapped:false})
-  const steelSkin=new T.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.6})
+  const graphics=lampLit(new T.MeshStandardMaterial({map,roughness:.6,metalness:.2}))
+  const scan=textured('iron')
+  const steelSkin=lampLit(new T.MeshStandardMaterial({vertexColors:true,color:0xd8d4cc,map:scan.map,normalMap:scan.normalMap,roughnessMap:scan.roughnessMap,roughness:.85,metalness:.55}))
   const trace=circuit()
   const doors=leaves.finish('Relay / shutters',{steel:steelSkin,graphics})
   const arcade=fixed.finish('Relay / gallery',{graphics,trace})

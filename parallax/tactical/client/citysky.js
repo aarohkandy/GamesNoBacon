@@ -1,7 +1,5 @@
 import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
-import { buildSignals } from './citysky-signal.js'
-import { buildCityExpress } from './citysky-express.js'
 import { buildHorizon } from './citysky-horizon.js'
 
 // One stationary, tileable noise field feeds the independently advected cloud
@@ -59,7 +57,7 @@ function buildClouds(scene,uniforms) {
         float scatter=max(0.,dot(d,focus));
         float rim=pow(scatter,7.);
         float high=smoothstep(.03,1.,v);
-        vec3 shade=mix(vec3(.110,.178,.280),vec3(.019,.038,.081),high);
+        vec3 shade=mix(vec3(.030,.045,.072),vec3(.006,.010,.022),high);
         vec2 wind=vec2(.050,.008)*time;
         vec2 plane=vec2(2.,3.3)*d.xz/(.135+v);
         vec2 vapor=shape(plane-wind);
@@ -69,16 +67,16 @@ function buildClouds(scene,uniforms) {
         float edges=1.-smoothstep(.04,.30,abs(thickness-.43));
         float storm=pow(max(dot(d,normalize(vec3(.27,.43,-.97))),0.),7.);
         float bloom=pow(scatter,70.);
-        vec3 sky=shade+vec3(.32,.40,.52)*rim+vec3(.84,.65,.47)*bloom;
-        vec3 cloud=mix(vec3(.115,.187,.256),vec3(.015,.025,.055),thickness);
+        vec3 sky=shade+vec3(.07,.095,.14)*rim+vec3(.09,.10,.13)*bloom;
+        vec3 cloud=mix(vec3(.066,.092,.135),vec3(.009,.014,.030),thickness);
         cloud*=.49+.73*body.x;
         cloud+=edges*vec3(.083,.109,.155)*rim;
         cloud+=vec3(.42,.53,.70)*storm*flash*(body.y+.2);
         vec3 color=mix(sky,cloud,coverage*.9);
-        vec3 glow=vec3(.026,.055,.083)*pow(max(dot(d,normalize(vec3(.5,.17,.75))),0.),12.);
-        color+=glow+vec3(.087,.040,.035)*pow(max(dot(d,normalize(vec3(-1.,.08,.1))),0.),9.);
+        vec3 glow=vec3(.010,.018,.030)*pow(max(dot(d,normalize(vec3(.5,.17,.75))),0.),12.);
+        color+=glow+vec3(.030,.014,.006)*pow(max(dot(d,normalize(vec3(-1.,.08,.1))),0.),9.);
         float lowMist=1.-smoothstep(.025,.44,v);
-        color=mix(color,vec3(.127,.201,.298)+vec3(.075,.11,.12)*rim,.8*lowMist);
+        color=mix(color,vec3(.036,.050,.078)+vec3(.02,.028,.04)*rim,.8*lowMist);
         color+=vec3(.058,.075,.12)*flash;
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
@@ -147,11 +145,10 @@ function buildRain(scene,uniforms,quality,random) {
         float y=mod(rainSeed.y*23.-speed*time,23.);
         vec3 p=vec3(xz.x,y,xz.y);
         float roof=texture2D(shelter,xz/80.+.5).r*25.5;
-        if(abs(xz.y-1.)<1.93&&abs(xz.x)<40.)roof=max(roof,8.4);
         vec3 hit=p-cameraPosition;
         float dist=length(hit);
         intensity=smoothstep(1.15,3.3,dist)*(1.-smoothstep(14.,20.,dist))
-                  *smoothstep(roof,roof+.33,y)*(.09+.24*rainSeed.w);
+                  *smoothstep(roof,roof+.33,y)*(.07+.19*rainSeed.w);
         vec3 velocity=vec3(1.95,-speed,-.83);
         vec3 side=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
         float width=clamp(.00078*dist,.006,.026);
@@ -208,7 +205,7 @@ function buildMist(scene,uniforms) {
         float b=texture2D(field,(q*1.3+.5)/256.).g;
         float mist=smoothstep(.28,.78,.73*a+.27*b);
         float edge=smoothstep(0.,7.,wp.y+2.)*(1.-smoothstep(11.,36.,wp.y));
-        gl_FragColor=vec4(.48,.65,.80,.121*edge*mist*(1.+.53*flash));
+        gl_FragColor=vec4(.07,.095,.14,.16*edge*mist*(1.+.53*flash));
       }`,
   })
   const bank=new T.Mesh(new T.CylinderGeometry(58,57,40,72,1,true),material)
@@ -226,15 +223,11 @@ export function buildCitySky(scene,quality) {
   buildHorizon(scene,quality,random,uniforms.flash)
   const rain=buildRain(scene,uniforms,quality,random)
   buildMist(scene,uniforms)
-  const traffic=buildCityExpress(scene,quality)
-  const signals=buildSignals(scene,uniforms,random)
   return (time,_camera,reduced=false)=>{
     rain(reduced)
-    traffic(time,reduced)
     uniforms.time.value=time
     const phase=time%38.4
     const burst=(start,width)=>Math.max(0,1-Math.abs(phase-start)/width)**2
     uniforms.flash.value=burst(9,.25)*.72+burst(9.43,.52)+burst(30.2,.33)*.61
-    signals(time)
   }
 }

@@ -226,9 +226,40 @@ function makePalm(p: Parts, root: THREE.Group, right: boolean) {
   return hand
 }
 
+// The tactical game's plain work glove: worn leather, stitching, dark wool coat.
+const hide = 0x3d2f23, hideDark = 0x241c16, patch = 0x4d3a2b, thread = 0x8f7b60
+const wool = 0x23252a, woolDark = 0x17191d, brass = 0x9c7c46
+
+function makeWorkSleeve(p: Parts, root: THREE.Group) {
+  const cuff = p.attach(root)
+  p.shape(hide, [[-72, 45, 37], [-60, 47, 39], [-34, 41, 34], [-12, 38, 31], [4, 34, 26]], 0.82, 18)
+  p.shape(hideDark, [[-34, 42.5, 35.5], [-20, 41, 34]], 0.82, 18)
+  p.tile(brass, [0, -27, 36], [13, 11, 4])
+  p.tile(hideDark, [0, -27, 38.5], [7, 5, 2])
+  p.shape(thread, [[-61, 47.6, 39.6], [-59.4, 47.5, 39.5]], 0.82, 18)
+  const sleeve = p.attach(cuff, 0, -65, 0)
+  p.shape(wool, [[-389, 60, 56], [-300, 56, 53], [-262, 58, 54], [-228, 52, 49], [-170, 53, 50], [-138, 48, 45],
+    [-108, 52, 48], [-70, 45, 42], [-44, 48, 45], [-8, 46, 42], [6, 43, 39, 0, 0, 0.6]], 0.86, 18)
+  p.shape(woolDark, [[-24, 50, 46], [-19, 51.5, 47.5], [2, 50, 46], [8, 45, 41]], 0.86, 18)
+  p.tile(woolDark, [0, -52, 48], [22, 58, 5])
+  p.disc(hideDark, [0, -34, 51], 7, 4)
+  return { cuff, sleeve }
+}
+
+function makeWorkPalm(p: Parts, root: THREE.Group) {
+  const hand = p.attach(root)
+  p.shape(hide, [[-11, 31, 22, 0, 0, 0.55], [2, 35, 23], [25, 42, 24, -2], [53, 46, 22, -1], [74, 45, 19], [86, 34, 13, -4, 0, 0.8]], 0.76, 18)
+  p.shape(hideDark, [[4, 25, 11, -2, -13], [26, 38, 15, -2, -11], [62, 41, 13, 0, -10], [76, 32, 9, -2, -7]], 0.8, 14)
+  p.shape(patch, [[10, 22, 4, 0, 21], [20, 31, 5, 0, 21], [56, 37, 5, -1, 18], [66, 30, 3, -3, 17]], 0.45, 14)
+  for (const x of [-18, -2, 14]) p.wire(thread, [x, 14, 26.5], [x * 1.25 - 1, 66, 22.5], 0.7)
+  p.pad(patch, [-1, 74, 14], [39, 9, 8])
+  p.pad(hide, [-27, 30, -4], [16, 24, 17])
+  return hand
+}
+
 type Finger = { base: THREE.Bone, mid: THREE.Bone, end: THREE.Bone, tip: THREE.Object3D }
 
-function digit(p: Parts, parent: THREE.Bone, origin: Point, lengths: Point, radius: number, id: number, right: boolean): Finger {
+function digit(p: Parts, parent: THREE.Bone, origin: Point, lengths: Point, radius: number, id: number, right: boolean, work: boolean): Finger {
   let jointParent = parent
   const joints: THREE.Bone[] = []
   for (let i = 0; i < 3; i++) {
@@ -237,6 +268,14 @@ function digit(p: Parts, parent: THREE.Bone, origin: Point, lengths: Point, radi
     const b = i === 0 ? p.attach(jointParent, ...origin) : p.attach(jointParent, 0, lengths[i - 1], 0)
     joints.push(b)
     jointParent = b
+    if (work) {
+      const w = r * 1.06
+      p.pad(hide, [0, 0, 0], [w * .97, w, w * .97])
+      p.shape(hide, [[-r * 0.2, w, w, 0, 0, 0.72], [length * 0.45, w * 1.02, w * 1.02], [length - 1, w * 0.93, w * 0.9, 0, 0, 0.8]], 0.86, 12)
+      if (i < 2) p.shape(patch, [[2, r * 0.6, r * 0.3, 0, r * 0.86], [length * 0.55, r * 0.68, r * 0.34, 0, r * 0.88], [length - 4, r * 0.45, r * 0.2, 0, r * 0.86]], 0.6, 10)
+      else p.pad(hideDark, [0, length - 3, 0], [w * 0.97, w * 0.8, w * 0.96])
+      continue
+    }
     p.pad(rubber, [0, 0, 0], [r * 1.01, r * 1.03, r * 1.04])
     p.shape(joint, [[-r * 0.2, r, r, 0, 0, 0.6], [length * 0.4, r * 1.01, r * 1.03], [length - 2, r * 0.92, r * 0.87, 0, 0, 0.69]], 0.78, 8)
     if (i === 2) p.pad(rubber, [0, length - 2.5, 0], [r * 0.92, r * 0.76, r * 0.95])
@@ -268,19 +307,19 @@ const fingers: [Point, Point, number][] = [
   [[35, 75, -3], [31, 20, 16], 8.9],
 ]
 
-export function buildGlove(right: boolean) {
+export function buildGlove(right: boolean, work = false) {
   const p = new Parts()
   const root = new THREE.Group()
   root.name = right ? 'Right wrist' : 'Left wrist'
   root.scale.x = right ? 1 : -1
-  const { cuff, sleeve } = makeSleeve(p, root, right)
-  const hand = makePalm(p, root, right)
-  const digits = fingers.map(([origin, lengths, r], i) => digit(p, hand, origin, lengths, r, i, right))
-  const thumb = digit(p, hand, [-29, 34, -7], [36, 30, 25], 13.5, 4, right)
+  const { cuff, sleeve } = work ? makeWorkSleeve(p, root) : makeSleeve(p, root, right)
+  const hand = work ? makeWorkPalm(p, root) : makePalm(p, root, right)
+  const digits = fingers.map(([origin, lengths, r], i) => digit(p, hand, origin, lengths, r, i, right, work))
+  const thumb = digit(p, hand, [-29, 34, -7], [36, 30, 25], 13.5, 4, right, work)
   const rig = new THREE.Skeleton(p.bones, p.bones.map(() => new THREE.Matrix4()))
   p.shell.bind(root, rig, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.59, metalness: 0.18 }))
   const lights = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
-  p.light.bind(root, rig, lights)
+  if (!work) p.light.bind(root, rig, lights)
   const tip = digits[0].tip
   tip.name = right ? 'Tag emitter' : 'Left index'
   thumb.tip.name = right ? 'Right thumb' : 'Left thumb'

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { createScenery } from '../client/scenery.js'
-import { setGlassShader } from '../client/metro-rooms.js'
 
 // Tiny layers exercise real Three disposal events without building a second city.
 function fixture(mapId) {
@@ -84,25 +83,6 @@ test('a failed rebuild frees the staging groups and leaves the old scene animate
   assert.deepEqual(built.map(layer => layer.ticks), [1, 1, 0, 0])
   for (const layer of built.slice(2)) assert.ok(layer.released.every(count => count === 1))
   finish()
-})
-
-test('retiring street windows releases the reflection strip held in the material compile hook', () => {
-  const previous = globalThis.document
-  const context = { createLinearGradient: () => ({ addColorStop() {} }), fillRect() {} }
-  globalThis.document = { createElement: () => ({ getContext: () => context }) }
-  try {
-    const glass = new T.MeshBasicMaterial()
-    setGlassShader(glass, () => .5)
-    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
-    glass.onBeforeCompile(shader)
-    let count = 0
-    shader.uniforms.streetStrip.value.addEventListener('dispose', () => count++)
-    glass.dispose()
-    assert.equal(count, 1)
-  } finally {
-    if (previous === undefined) delete globalThis.document
-    else globalThis.document = previous
-  }
 })
 
 test('runtime pressure reaches both city layers without a quality rebuild',()=>{

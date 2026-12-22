@@ -23,30 +23,8 @@ button:active:not(:disabled) {filter:brightness(1.22)}
 a {color:inherit}
 p,h1,h2,h3 {margin:0}
 .glyph {display:block;flex:none;width:1.27em;height:1.27em}
-#stage,#surface,#screen,#weather,#shade,#overlay,.shot {position:absolute;inset:0}
+#stage,#surface,#screen,#shade,#overlay {position:absolute;inset:0}
 #stage {overflow:hidden;background:#02090d}
-.shot {width:100%;height:100%;object-fit:cover;object-position:center;pointer-events:none}
-.shot[data-art=title] {object-position:76% 35%}
-.shot:is([data-art=mara],[data-art=ines]) {object-position:78% 30%}
-.shot[data-art=teo] {object-position:48% 30%}
-.shot[data-art=sil] {object-position:30% 30%}
-.shot[data-art=siblings] {object-position:50% 15%}
-.shot[data-art=channel] {object-position:33% 30%}
-.shot[data-art=quince-arrival] {object-position:70% 42%}
-.shot[data-art=quince-wake] {object-position:70% 32%}
-.shot[data-art=quince-home] {object-position:55% 36%}
-.shot[data-art=sil-helm] {object-position:34% 27%}
-.shot[data-art=sil-rescue] {object-position:42% 21%}
-.shot[data-art=sil-morning] {object-position:45% 30%}
-.shot[data-art=mara-phone] {object-position:28% 27%}
-.shot[data-art=mara-office] {object-position:67% 19%}
-.shot[data-art=mara-morning] {object-position:62% 29%}
-.shot[data-art=teo-phone],.shot[data-art=teo-strain] {object-position:74% 32%}
-.shot[data-art=teo-relief] {object-position:68% 27%}
-.shot[data-art=ines-office] {object-position:80% 30%}
-.shot[data-art=ines-morning] {object-position:61% 30%}
-.shot[data-art^=ep-] {object-position:70% 47%}
-#weather {width:100%;height:100%;pointer-events:none}
 #shade {pointer-events:none;box-shadow:inset 0 0 10vmin #0004;background:linear-gradient(180deg,#02090b99,transparent 19%)}
 #game[data-view=title] #shade {background:linear-gradient(90deg,#040c0e5c,transparent 67%),linear-gradient(0deg,#030b1055,transparent 25%)}
 #game[data-view=line] #shade {background:linear-gradient(180deg,#02080b82,transparent 18%),linear-gradient(0deg,#010608d9 0%,#01060843 21%,transparent 37%)}

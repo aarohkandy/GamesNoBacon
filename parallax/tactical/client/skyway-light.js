@@ -87,8 +87,8 @@ export function skywayMaterials(low){
   }
   return {
     steel,trim,paint:metal(.31,.28),glass:metal(.13,.76),
-    signs:new T.MeshBasicMaterial({map:directionPanels(low),color:new T.Color().setScalar(1.32)}),
-    lights:new T.MeshBasicMaterial({vertexColors:true,color:new T.Color().setScalar(2),toneMapped:false,side:T.DoubleSide}),
+    signs:new T.MeshBasicMaterial({map:directionPanels(low),color:new T.Color().setScalar(.012)}),
+    lights:new T.MeshBasicMaterial({vertexColors:true,color:new T.Color().setScalar(.07),toneMapped:false,side:T.DoubleSide}),
   }
 }
 
@@ -136,7 +136,7 @@ export function lampHalos(){
         shader.fragmentShader='varying float vSodium;\n'+shader.fragmentShader
           .replace('#include <emissivemap_fragment>',`
             #include <emissivemap_fragment>
-            totalEmissiveRadiance+=vec3(.003,.005,.008)+vec3(.152,.052,.012)*vSodium;
+            totalEmissiveRadiance+=vec3(.001,.0016,.0026)+vec3(.006,.002,.0005)*vSodium;
           `)
       }
     }
@@ -170,7 +170,7 @@ export function lampHalos(){
           float lens=length(r*vec2(1.45,1.));
           float star=exp(-42.*abs(r.y))*max(0.,1.-abs(r.x));
           float a=.36*exp(-lens*4.)+.59*exp(-lens*13.)+.13*star;
-          gl_FragColor=vec4(tint,a);
+          gl_FragColor=vec4(tint,a*.06);
         }`,
     }))
     mesh.name='Skyway / amber halos'

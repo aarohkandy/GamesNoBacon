@@ -51,5 +51,5 @@ export function activateMap(id, power = null) {
 
 if (typeof window !== 'undefined') {
   const requested = new URLSearchParams(window.location.search).get('arena')
-  if (requested && Object.hasOwn(maps, requested)) activateMap(requested)
+  activateMap(Object.hasOwn(maps, requested ?? '') ? requested : 'ridge')
 }

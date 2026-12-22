@@ -1,98 +1,91 @@
-// Each volume sheds smoke parcels. They move through world space and share a
-// continuous 3D turbulence field even though their light is integrated on cards.
+// Soot, cinders and the burning bed under each wreck. Smoke puffs are few and
+// eroded by the shared 3D field; their undersides take the light of the fire.
 export const smokeVertex = /* glsl */`
   attribute vec4 parcel;
-  uniform float uTime, uSeed;
+  uniform float uTime, uSeed, uSize;
   varying vec2 vCoord;
   varying vec3 vPoint;
-  varying float vAge;
+  varying float vAge, vSeed, vFade;
   void main() {
-    float age = fract(parcel.x + uTime * (.103 + parcel.y * .025));
-    float h = .95 + age * (11.9 + parcel.y * 1.78);
-    // Rising soot is sheltered by the wreck, then curls into the same
-    // crosswind as the street rain once it clears the bodywork.
-    vec2 drift = vec2(.172, -.045) * h * (1. + .116 * h);
-    drift.x -= .21;
-    drift += (parcel.zw - .5) * (.79 + age * 2.14);
-    drift += vec2(sin(h * 1.36 - 1.7 * uTime + uSeed),sin(h * 1.67 - uTime)) * .36;
-    vec3 center = vec3(drift.x, h, drift.y);
-    float r = (.81 + 2.52 * sqrt(age)) * (.87 + .25 * parcel.y);
-    vec3 right = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0]));
+    float age = fract(parcel.x + uTime * (.085 + parcel.y * .012));
+    float h = 1.7 + age * (8.4 + parcel.y * 1.6) * mix(1., uSize, .5);
+    // Sheltered by the wreck at first, then bent into the street crosswind.
+    vec2 drift = vec2(.19, -.05) * h * (.25 + .13 * h) - vec2(.1, 0.);
+    drift += (parcel.zw - .5) * (.6 + age * 1.6);
+    drift += vec2(sin(h * 1.3 - 1.6 * uTime + uSeed), sin(h * 1.6 - uTime)) * .25 * age;
+    vec3 world = (modelMatrix * vec4(0., h, 0., 1.)).xyz + vec3(drift.x, 0., drift.y);
+    float radius = (.5 + 1.9 * sqrt(age)) * (.8 + .4 * parcel.y) * mix(1., uSize, .6);
+    vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     vec2 p = position.xy * 2.;
-    vec3 point = center + r * (p.x * right + vec3(0., p.y * 1.11, 0.));
-    vPoint = point;
-    vAge = age;
+    world += radius * (p.x * right + p.y * up);
     vCoord = p;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.);
+    vPoint = world;
+    vAge = age;
+    vSeed = parcel.w * 7.;
+    vFade = smoothstep(.6, 3.2, distance(cameraPosition, world - radius * (p.x * right + p.y * up)));
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
   }
 `
 
 export const smokeFragment = /* glsl */`
   uniform highp sampler3D uFlow;
   uniform vec3 uCenter;
-  uniform float uTime, uSeed, uFlicker, uOpacity;
+  uniform float uTime, uFlicker, uOpacity;
   varying vec2 vCoord;
   varying vec3 vPoint;
-  varying float vAge;
+  varying float vAge, vSeed, vFade;
   void main() {
-    float radial = dot(vCoord,vCoord);
-    if (radial > 1.) discard;
-    float age = vAge;
-    float h = vPoint.y;
-    vec3 advect = vec3(-.084, -.187, .019) * uTime;
-    vec3 query = vPoint * vec3(.179, .157, .165) + advect + uSeed * .341;
-    vec3 broad = texture(uFlow, query).rgb - .5;
-    vec3 curl = texture(uFlow, query * 2.63 + broad * .38 + .18 * advect).rgb - .5;
-    float fine = texture(uFlow, query * 6.75 + curl * .25).r - .5;
-    float density = .635 - .89 * radial + broad.r * 1.20 + curl.b * .69 + fine * .28;
-    float edge = smoothstep(-.077, .38, density) * (1. - smoothstep(.37, 1., radial));
-    float shape = smoothstep(.004, .124, age) * (1. - smoothstep(.53, 1., age));
-    float opacity = edge * shape * uOpacity * 1.27 * smoothstep(.68, 2.57, h);
-    if (opacity < .008) discard;
-    // Cool skylight catches the outside of each billow. An incandescent
-    // underside picks up a decreasing contribution from the vehicle below.
-    float sun = clamp(.21 + broad.g * .83 + curl.g * .52 +
-      .41 * vCoord.y + .32 * vCoord.x - .51 * density, 0., 1.);
-    vec3 shade = mix(vec3(.003,.0026,.0034), vec3(.093,.102,.121), sun);
-    float farMist = smoothstep(16., 66., length(cameraPosition - uCenter));
-    shade = mix(shade, vec3(.105,.146,.211), min(.69, age * age * .23 + .42 * farMist));
-    float warm = exp(-max(0.,h-1.2) * 1.18) * uFlicker;
-    // Intermittent hot eddies catch on pockets of fresh smoke. Do not
-    // flood the entire plume with orange light above the flame front.
-    float hotCell = smoothstep(.21, .51, .76 * broad.b + .51 * curl.g + .28 * fine);
-    float hotLayer = smoothstep(1.6, 3.25, h) * (1. - smoothstep(3.6, 6.85, h));
-    shade += vec3(.74,.085,.006) * warm * (.61 + .65 * curl.r + .53 * broad.b);
-    shade += vec3(.81, .081, .003) * hotLayer * hotCell * uFlicker;
-    gl_FragColor = vec4(shade, opacity);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    float radial = dot(vCoord, vCoord);
+    float shape = smoothstep(.0, .14, vAge) * (1. - smoothstep(.5, 1., vAge)) * vFade;
+    if (radial > 1. || shape < .01) discard;
+    vec3 q = vPoint * .21 + vSeed * .13;
+    q.y -= uTime * .19;
+    vec3 a = texture(uFlow, q).rgb - .5;
+    vec3 b = texture(uFlow, q * 2.7 + a * .4 + vec3(0., -uTime * .11, 0.)).rgb - .5;
+    float density = .78 - radial * .9 + a.r * 1.7 + b.r * .8;
+    float alpha = smoothstep(.0, .5, density) * (1. - smoothstep(.6, 1., radial)) * shape * uOpacity;
+    if (alpha < .008) discard;
+    float lit = clamp(.45 + vCoord.y * .35 + a.g * 1.4 + b.g, 0., 1.);
+    vec3 color = mix(vec3(.002, .0018, .002), vec3(.022, .027, .04), lit);
+    // Firelight from below falls off quickly and catches the lumpy underside.
+    float height = max(0., vPoint.y - uCenter.y - .9);
+    float under = clamp(.55 - vCoord.y * .7 + b.b * 1.8 + a.b, 0., 1.);
+    color += vec3(.5, .09, .008) * exp(-height * 1.6) * under * under * uFlicker;
+    gl_FragColor = vec4(color, alpha);
   }
 `
 
-export const hazeVertex = /* glsl */`
-  varying vec2 vCoord;
+// Charred bed with glowing seams: cabin floor, engine bay and spilled fuel.
+export const bedVertex = /* glsl */`
+  attribute vec4 spot;
+  attribute vec3 form;
+  varying vec2 vCoord, vPlace;
+  varying float vDark;
   void main() {
+    vec3 local = spot.xyz + vec3(position.x * form.x, 0., -position.y * form.y);
     vCoord = position.xy * 2.;
-    vec3 right = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0]));
-    vec3 local = vec3(0., 1.55 + vCoord.y * 3.8, 0.) + vCoord.x * right * 3.4;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(local,1.);
+    vPlace = local.xz;
+    vDark = form.z;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
   }
 `
 
-export const hazeFragment = /* glsl */`
-  uniform float uFlicker, uSeed, uTime;
-  uniform vec3 uCenter;
-  varying vec2 vCoord;
+export const bedFragment = /* glsl */`
+  uniform highp sampler3D uFlow;
+  uniform float uTime, uFlicker, uSeed;
+  varying vec2 vCoord, vPlace;
+  varying float vDark;
   void main() {
-    vec2 p = vCoord;
-    p.x += .051 * sin(2.8 * uTime + uSeed) * p.y;
-    float d = dot(p,p);
-    float strength = max(0., exp(-4.3 * d) - .017);
-    float range = length(cameraPosition - uCenter);
-    float fog = (.123 + .033 * sin(uTime * 4.37)) * strength * smoothstep(.42, 2.8, range);
-    gl_FragColor = vec4(vec3(1.51, .125, .004) * uFlicker, fog);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    vec3 a = texture(uFlow, vec3(vPlace * .42 + uSeed * .2, uTime * .045)).rgb - .5;
+    vec3 b = texture(uFlow, vec3(vPlace * 1.35, uTime * .11 + uSeed)).rgb - .5;
+    float mask = 1. - smoothstep(.35, 1., length(vCoord) + a.r * 1.3 + b.r * .5);
+    if (mask <= 0.) discard;
+    float seam = smoothstep(.025, .0, abs(b.g + a.g * .5)) * smoothstep(-.02, .14, a.b);
+    float pool = smoothstep(.16, .34, a.b + b.b * .7);
+    float heat = mask * mask * (seam * .7 + pool) * (.7 + .3 * sin(uTime * 3.1 + a.g * 40.)) * uFlicker;
+    vec3 glow = mix(vec3(.35, .016, .001), vec3(2.6, .5, .02), smoothstep(.35, 1.1, heat)) * heat;
+    gl_FragColor = vec4(glow, mask * vDark);
   }
 `
 
@@ -102,26 +95,25 @@ export const sparksVertex = /* glsl */`
   varying vec2 vCoord;
   varying float vAge, vHeat;
   vec3 drift(float t, vec4 seed) {
-    float sway = (seed.z - .5) * 1.35;
     float phase = seed.y * 32. + uSeed;
-    vec3 initial = vec3(sway, .34 + .86 * seed.w, (seed.y - .5) * 1.65);
-    vec3 rise = vec3(1.75 * t + sway * 1.6, (3.85 + 3.73 * seed.w) * (1.37 - .33*t),
-      (seed.x - .5) * 2.82 - .55);
+    vec3 initial = vec3((seed.z - .5) * 1.5, .85 + .7 * seed.w, (fract(seed.y * 7.31) - .5) * 2.8 + .1);
+    vec3 rise = vec3(1.9 * t + (seed.z - .5) * 1.4, (2.6 + 4.6 * seed.w * seed.w) * (1.3 - .35 * t),
+      (seed.x - .5) * 1.8 - .4);
     vec3 swirl = vec3(sin(t * 13.3 + phase), sin(t * 9.84 + phase), cos(t * 11.35 + phase));
-    return initial + t * rise + (.055 + .14 * t) * swirl;
+    return initial + t * rise + (.04 + .22 * t) * swirl;
   }
   void main() {
-    float t = fract(parcel.x + uTime * (.398 + .423 * parcel.z));
-    vec4 pos = modelViewMatrix * vec4(drift(t, parcel), 1.);
-    vec4 prev = modelViewMatrix * vec4(drift(t - .014, parcel), 1.);
+    float t = fract(parcel.x + uTime * (.33 + .36 * parcel.z));
+    vec4 pos = viewMatrix * vec4(modelMatrix[3].xyz + drift(t, parcel), 1.);
+    vec4 prev = viewMatrix * vec4(modelMatrix[3].xyz + drift(t - .012, parcel), 1.);
     vec2 direction = normalize((pos.xy - prev.xy) + vec2(.0, .0001));
     vec2 perp = vec2(direction.y, -direction.x);
     vec2 p = position.xy * 2.;
     vCoord = p;
     vAge = t;
-    vHeat = parcel.y;
-    float width = (.0051 + parcel.w * .011) * (1. + .026 * max(0., -pos.z));
-    pos.xy += perp * p.x * width + direction * p.y * (.013 + .053 * parcel.y);
+    vHeat = parcel.y * (.6 + .4 * sin(uTime * 17. + parcel.w * 60.));
+    float width = (.004 + parcel.w * parcel.w * .009) * (1. + .05 * max(0., -pos.z));
+    pos.xy += perp * p.x * width + direction * p.y * (.012 + .045 * parcel.y);
     gl_Position = projectionMatrix * pos;
   }
 `
@@ -131,11 +123,9 @@ export const sparksFragment = /* glsl */`
   varying float vAge, vHeat;
   void main() {
     float t = vAge;
-    float bright = smoothstep(.01, .12, t) * (1. - smoothstep(.51, .99, t));
-    float alpha = (1. - smoothstep(.045, 1., dot(vCoord,vCoord))) * bright;
-    vec3 ember = vec3(4.44, mix(.056, .92, vHeat * (1. - t)), .003);
+    float bright = smoothstep(.01, .09, t) * (1. - smoothstep(.5, .98, t));
+    float alpha = (1. - smoothstep(.1, 1., dot(vCoord, vCoord))) * bright;
+    vec3 ember = mix(vec3(1.6, .09, .004), vec3(8., 3.2, .5), clamp(vHeat * (1. - t), 0., 1.));
     gl_FragColor = vec4(ember, alpha);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
   }
 `

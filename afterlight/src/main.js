@@ -7,13 +7,13 @@ import { loadGame, saveGame, clearGame } from './storage.js';
 import { Soundscape } from './audio.js';
 import { DialogueTrack, createReplay } from './dialogue.js';
 import { voiceCatalog } from './voice-catalog.js';
-import { Weather } from './weather.js';
+import { createFilm } from './film/film.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
-import { artURL, dynamic, icon, mark, num, tool } from './ui.js';
+import { dynamic, icon, mark, num, tool } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const app = $('game'), surface = $('surface'), screen = $('screen'), hud = $('hud');
@@ -21,6 +21,11 @@ const overlay = $('overlay'), stage = $('stage'), echo = $('echo');
 const modal = /** @type {HTMLDialogElement} */ ($('confirm'));
 const sound = new Soundscape();
 const voice = new DialogueTrack(voiceCatalog,{
+  create(url) {
+    const audio = new Audio(url);
+    film.listen(audio,url);
+    return audio;
+  },
   onActivity:active => sound.setSpeaking(active),
   onError(error) {
     console.warn('Afterlight speech', error);
@@ -34,7 +39,6 @@ const replayAudio = createReplay(voiceCatalog,{
   onActivity:active => sound.setSpeaking(active),
   onError(error) { warn('Could not replay this line. The transcript is still available.',error); },
 });
-const weather = new Weather(/** @type {HTMLCanvasElement} */ ($('weather')));
 const endings = nodes.filter(n => n.chapter === 7);
 const byId = new Map(nodes.map(n => [n.id, n]));
 const SETTINGS_KEY = 'afterlight.settings.v1';
@@ -47,7 +51,7 @@ let panelInvoker = null;
 let baseline = null, lastStored = 'null';
 let view = 'title', panel = '', lastPanel = '', cleanup = null, interaction = null;
 let audioReady = false, hideWarning = 0, eventTimer = 0;
-let frame = 0, epoch = 0, picture = 'title', music = '', reminder = '';
+let frame = 0, music = '', reminder = '', walked = false;
 let clock = null;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 const reduced = () => !prefs.motion;
@@ -89,6 +93,7 @@ try {
   invalidSave = true;
   console.error(error);
 }
+const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'});
 function save() {
   // A blocked write must never make an active story disappear from the menu.
   hasStory = true;
@@ -119,7 +124,7 @@ function applyOptions(store = false) {
   voice.setVolume(volume);
   replayAudio.setVolume(volume);
   if (!prefs.voices) voice.stop();
-  weather.setQuality(prefs.motion ? prefs.quality : 'off');
+  film.motion = prefs.motion;
   app.classList.toggle('still', !prefs.motion);
   app.dataset.text = prefs.text;
   if (store) {
@@ -132,36 +137,11 @@ async function unlock() {
   audioReady = await sound.start();
   if (!audioReady && !document.hidden) warn('Sound is unavailable. Check this browser’s audio permissions.');
 }
-function changeScene(art, mood, instant = false) {
+// Music follows the mood; the picture is staged in 3D, or cuts to black
+// where the story has no set.
+function changeScene(mood, spec) {
   if (music !== mood) { music = mood; sound.scene(mood); }
-  if (picture === art) { weather.setScene(art,mood); return; }
-  picture = art;
-  const token = ++epoch;
-  const shot = new Image();
-  shot.className = 'shot';
-  shot.alt = '';
-  shot.dataset.art = art;
-  shot.onload = () => {
-    if (token !== epoch) return;
-    const old = stage.querySelector('.shown');
-    stage.insertBefore(shot,$('weather'));
-    weather.setScene(art,mood);
-    const time = instant || reduced() ? 0 : view === 'title' ? 760 : 370;
-    shot.classList.add('shown');
-    if (old) {
-      old.classList.remove('shown');
-      if (time) {
-        const transition = shot.animate([{opacity:0},{opacity:1}], {duration:time,easing:'ease-in-out'});
-        transition.onfinish = () => old.remove();
-      } else old.remove();
-    }
-  };
-  shot.onerror = () => {
-    if (token !== epoch) return;
-    picture = '';
-    warn('This shot could not be loaded. The story can continue.', new Error('Missing artwork ' + art));
-  };
-  shot.src = artURL(art);
+  app.dataset.film = film.show({...spec, mood}) ? 'set' : 'black';
 }
 function screenMode(mode) { view = mode; app.dataset.view = mode; }
 function clearView() {
@@ -172,6 +152,7 @@ function clearView() {
   interaction?.destroy();
   interaction = null;
   clock = null;
+  film.pins(null);
   screen.replaceChildren();
   screen.removeAttribute('class');
   screen.removeAttribute('data-side');
@@ -230,8 +211,10 @@ function menu() {
   clearView();
   auto = false;
   screenMode('title');
-  weather.setPaused(false);
-  changeScene('title','title');
+  changeScene('title',{title:true, art:'title'});
+  film.setPaused(false);
+  film.setActive(true);
+  film.preload?.('quay','deck','wheelhouse','memory');
   header();
   echo.classList.remove('visible');
   hud.classList.remove('compact');
@@ -254,6 +237,9 @@ function startNew() {
     try { clearGame(); } catch (error) { warn('This device is blocking local saves.',error); }
   }
   game.restart();
+  // the opening plays as one film; A takes the pace back
+  auto = true;
+  walked = false;
   save();
   render(true);
 }
@@ -380,24 +366,35 @@ function summary(firstEnding) {
 }
 function render(cut = false,firstEnding = false) {
   clearView();
-  weather.setPaused(false);
   const {node, line} = game;
   const art = game.ended ? node.epilogue :
     atChoices() && node.interaction === 'satchel' ? 'light' :
     artFor(node.lines[Math.min(line,node.lines.length-1)]);
   screen.dataset.scene = node.id;
   screen.dataset.line = String(line);
+  if (node.id === 'returns' && !line && !walked && film.ok) {
+    screenMode('walk');
+    header();
+    if (music !== node.mood) { music = node.mood; sound.scene(node.mood); }
+    if (cut && node.cue) sound.cue(node.cue);
+    app.dataset.film = 'set';
+    interaction = film.walk(screen,{onDone:() => { walked = true; render(); }});
+    syncPause();
+    return;
+  }
   screenMode(game.ended ? 'end' : atChoices() ? node.interaction || 'choices' : 'line');
   header();
-  changeScene(art,node.mood, Boolean(node.interaction && atChoices()));
+  const spoken = !game.ended && line < node.lines.length;
+  changeScene(node.mood,{id:node.id, art, line, choosing:atChoices(),
+    speaker:spoken ? node.lines[line][0] : '', text:spoken ? textFor(node.lines[line]) : '',
+    insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : undefined});
   if (cut && node.cue && !line) sound.cue(node.cue);
-  if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); sound.cue('end'); return; }
+  if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
+    syncPause();
     readLine();
     dialogue();
-    const next = line + 1 < node.lines.length ? artFor(node.lines[line+1]) : node.epilogue;
-    if (next && next !== art) { const preload = new Image(); preload.src = artURL(next); }
     return;
   }
   const seconds = prefs.timers === 'off' ? 0 : (node.seconds || 0) * (prefs.timers === 'long' ? 2 : 1);
@@ -424,9 +421,11 @@ function render(cut = false,firstEnding = false) {
   }
   else if (view === 'tuner') interaction = mountTuner(screen,opts);
   else if (view === 'bell') interaction = mountBell(screen,opts);
-  else if (view === 'satchel') interaction = mountSatchel(screen,{
-    ...opts, onInspect:shot => changeScene(shot,node.mood),
-  });
+  else if (view === 'satchel') {
+    interaction = mountSatchel(screen,{...opts, onInspect:shot => changeScene(node.mood,
+      {id:node.id, art:'light', insert:shot === 'light' ? 'bag' : shot.replace('inspect-','')})});
+    film.pins(screen);
+  }
   else if (view === 'stations') interaction = mountSwitchboard(screen,opts);
   else decision(art);
   if (seconds && view !== 'tuner') startClock(seconds);
@@ -463,7 +462,8 @@ function syncPause() {
   if (document.hidden) replayAudio.stop();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
-  weather.setPaused(paused || isWorld(view));
+  film.setActive(!isWorld(view));
+  film.setPaused(paused);
   sound.setPaused(document.hidden);
   cancelAnimationFrame(frame);
   if (clock && !paused) {
@@ -495,6 +495,7 @@ function replay(id) {
     game.replay(id);
     save();
     auto = false;
+    walked = false;
     render(true);
   });
 }

@@ -84,10 +84,10 @@ test('pinch contact takes precedence over curl estimates and clears immediately 
   const stable = world('Left middle')
   motion.firing = true
   frames(1)
-  assert.ok(object('pulseFlash').visible)
+  assert.ok(object('lensFlare').visible)
   motion.right = null
   frames(1)
-  assert.equal(object('pulseFlash').visible, false)
+  assert.equal(object('lensFlare').visible, false)
   const returning = screen('Right wrist')
   assert.ok(returning.y > .33 && returning.y < .77)
   frames(12)

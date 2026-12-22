@@ -3,6 +3,8 @@ import { extensions } from '../shared/extensions.js'
 import { directory, kiosk } from './xroute-chart.js'
 import { streetscape } from './metro-kit.js'
 import { placard, routeMaterials, spill } from './xroute-surfaces.js'
+import { lampLit } from './blackout-light.js'
+import { textured } from './blackout-textures.js'
 
 const rubber=0x10181e, black=0x202c36, iron=0x465966, silver=0x94a8ad
 const copper=0xb77542, ice=0x8ceafd, amber=0xff9f3d, rose=0xff466c, jade=0x47f3de
@@ -228,28 +230,6 @@ function clubInterior(kit,b) {
   placard(marquee,0,4.36,.18,2.62,1)
   const lower=kit.frame(30.28,-8.04,-1,0)
   placard(lower,0,2.276,.068,1.95,3)
-  // Concentric hoops under the soffit throw tinted highlights into the room.
-  for(let i=0;i<3;i++){
-    const r=.55+i*.223
-    for(let j=0;j<26;j++){
-      const p=j*Math.PI/13,q=(j+1)*Math.PI/13
-      const x=33.06,z=-4.54
-      const from=[x+r*Math.cos(p),z+r*Math.sin(p)]
-      const to=[x+r*Math.cos(q),z+r*Math.sin(q)]
-      const dy=5.16-i*.078
-      const a=[from[0],dy,from[1]],c=[to[0],dy,to[1]]
-      const d=[from[0],dy+.045,from[1]],e=[to[0],dy+.045,to[1]]
-      f.quad('pulse',i%2?rose:jade,a,c,e,d)
-      f.quad('led',i%2?rose:jade,c,a,d,e)
-      const underside=t=>[x+(r-.042)*Math.cos(t),dy,z+(r-.042)*Math.sin(t)]
-      f.quad('led',i%2?rose:jade,a,c,underside(q),underside(p))
-      if(j===0||j===9||j===17) {
-        const length=5.329-dy
-        f.pipe(from[0],dy+length/2,from[1],.016,length,iron,'trim',6)
-        f.pipe(from[0],dy+.058,from[1],.041,.072,silver,'trim',6)
-      }
-    }
-  }
 }
 
 function hullTrim(kit,low) {
@@ -286,6 +266,26 @@ function hullTrim(kit,low) {
   spill(f,-31,3.056,2.61,1.52,2.85,0xb45512)
 }
 
+// The Rain District routes are plain weathered steel and concrete with the power
+// out: no lit strips, pools or signage. Geometry still matches the collision solids.
+function blackout(materials) {
+  const scan=(name,tint,metalness)=>{
+    const {map,normalMap,roughnessMap}=textured(name)
+    return lampLit(new T.MeshStandardMaterial({vertexColors:true,color:tint,map,normalMap,roughnessMap,roughness:.9,metalness}))
+  }
+  const skins={shell:scan('concrete',0xc4c0b8,0),steel:scan('iron',0xe4e0d8,.25),trim:scan('concrete',0x8a867e,.1),grille:scan('iron',0x77746e,.3)}
+  for(const [key,material] of Object.entries(materials)) {
+    if(skins[key]){material.dispose();materials[key]=skins[key]}
+    else if(key!=='directory'){material.visible=!material.transparent;material.vertexColors=false;material.color?.setScalar(material.transparent?0:.025)}
+    else material.color?.setScalar(.1)
+  }
+  for(const key of Object.keys(skins)){
+    materials[key]??=skins[key]
+    // The painted tones were chosen for lit neon rooms; lift them for lamp light.
+    materials[key].color.multiplyScalar(2.4)
+  }
+}
+
 export function buildExtensions(scene,quality,mapId) {
   const low = quality==='low', city=mapId==='ridge'
   const kit=streetscape(low), f=kit.frame(), solids=extensions[mapId]
@@ -303,6 +303,7 @@ export function buildExtensions(scene,quality,mapId) {
   const terminal=solids.find(b=>b.role==='directory')
   kiosk(kit,city,terminal)
   const materials={...routeMaterials(city,low),directory:directory(city,low,terminal)}
+  if(city)blackout(materials)
   const group=kit.finish(city?'Rain / Relay Club':'Aphelion / Hull Rail',materials)
   for(const mesh of group.children) {
     if(mesh instanceof T.Mesh && mesh.material.transparent)mesh.userData.skipDeckReflection=true
@@ -311,6 +312,6 @@ export function buildExtensions(scene,quality,mapId) {
   return time=>{
     if(!group.visible)return
     const intensity=city?1.76+.61*Math.sin(time*3.71)+.26*Math.cos(time*7.42):1.57+.68*Math.sin(time*1.86)
-    materials.pulse.color.setScalar(intensity)
+    materials.pulse.color.setScalar(city?intensity*.02:intensity)
   }
 }

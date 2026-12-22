@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { buildMetro } from '../client/metro.js'
+import { buildBlackout } from '../client/blackout.js'
 import { buildRelayShutter } from '../client/relay-shutter.js'
 import { activateMap, isShutterOpen, relayShutter } from '../shared/arena.js'
 import { freshPower, powerSites } from '../shared/power.js'
@@ -17,7 +17,7 @@ function fixture(quality,city=true){
   globalThis.document={createElement:()=>({getContext:()=>context})}
   const scene=new T.Scene()
   try{
-    if(city)buildMetro(scene,quality)
+    if(city)buildBlackout(scene,quality)
     const update=buildRelayShutter(scene,quality)
     scene.updateMatrixWorld(true)
     const doors=scene.getObjectByName('Relay / shutters')

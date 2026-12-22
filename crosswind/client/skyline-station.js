@@ -191,7 +191,7 @@ export function buildTerminus(frame, low) {
     }
   }
   dial(f,0,21.11,3.774,low)
-  windRose(f, low)
+  buttressWings(frame, f, low)
   stationCanopy(f, low)
   f.relief(0,27.146,.59,12.24,.283,11.3,0x534236,'bronze',true)
   roof(f,12.3,11.91,27.2,4.33,4.16,.66)
@@ -214,61 +214,33 @@ export function buildTerminus(frame, low) {
   }
 }
 
-// A pair of stepped, pierced railway wings frame the anemometer. The clear
-// gaps between ribs read against the storm even from the far end of the road.
-function windRose(f, low) {
-  const y = 21.11
-  const metal = 0x917447, edge = 0xb7955c, aged = 0x55756e
-  const segments = low ? 32 : 56
-  for (const [r,w,z,c] of [[4.26,.19,.39,aged],[4.57,.108,.39,metal],[4.88,.154,.4,aged]]) {
-    arc(f,'bronze',c,0,y,z,r,r+w,0,tau,segments)
-  }
-  for (let i = 0; i < 24; ++i) {
-    const a = i*tau/24
-    const x = Math.cos(a), v = Math.sin(a)
-    const r = i % 6 ? 5.04 : 5.36
-    f.beam([4.32*x,y+4.32*v,.425],[r*x,y+r*v,.425],i%3 ? .043 : .097,metal,'bronze',4)
-  }
+// Stone shoulders close the gap between clock shaft and belfries, and a flying
+// buttress on each side carries the eye up to the dial.
+function buttressWings(frame, f, low) {
   for (const s of [-1,1]) {
-    const behind = .39
-    const strip = (a,b,t,c,z = .512) => {
-      const dx = b[0]-a[0], dy = b[1]-a[1], k = t/Math.hypot(dx,dy)
-      const pt = (p,d) => f.pt(s*(p[0]-dy*d*k),p[1]+dx*d*k,z)
-      f.quad('bronze',c,pt(a,-s),pt(b,-s),pt(b,s),pt(a,s))
+    const g = frame(s*6.6,-39.05)
+    g.relief(0,8.45,0,2.5,16.9,2.9,0xaeaca4,'brick',true)
+    for (const y of [.48,3.9,9.15,15.57,16.9]) {
+      g.relief(0,y,.24,2.56,.3,3.14,coping,'trim',true)
+      g.relief(0,y-.25,.13,2.52,.16,3,cornice,'trim',true)
     }
-    // The upper and lower rails form a cantilever from the clock to each
-    // belfry. Light catches only the top skin of the weathered bronze.
-    for (let i = 0; i < 5; ++i) {
-      const a = [4.43 + .07*i, 21.74 - i*.53]
-      const b = [8.6 - i*.41, 24.72 - i*1.19]
-      const c = [7.28 - i*.33, b[1]-.16]
-      strip(a,c,.197,aged,.53)
-      strip(c,b,.18,metal,.54)
-      strip([a[0],a[1]+.172],[c[0],c[1]+.172],.037,edge,.548)
-      if (i<4) strip([c[0],c[1]-.07],[c[0]-.33,c[1]-1.19],.077,aged,behind)
+    lancet(g,0,4.7,1.25,3.9,false,2,low)
+    lancet(g,0,9.9,1.25,4.9,false,2,low)
+    for (const x of [-.85,0,.85]) g.relief(x,17.45,.05,.45,.85,.6,coping,'trim',true)
+    // Sloped stone flyer with a curved soffit and a pinnacle pier.
+    const top = t => [s*(5.45+2.45*t),24.3-4.4*t,-.55]
+    const under = t => [s*(5.45+2.45*t),20.2*(1-t)*(1-t)+2*22.3*t*(1-t)+18.9*t*t,-.55]
+    for (let i=0;i<8;i++) {
+      const a=i/8, b=(i+1)/8
+      f.beam(top(a),top(b),.21,0x8d877b,'trim',4)
+      f.beam(under(a),under(b),.17,0x6f6a61,'trim',4)
+      if (i%2) f.beam(top(a),under(a),.085,0x6f6a61,'trim',4)
     }
-    f.beam([s*5.03,16.03,.42],[s*9.85,15.93,-.858],.158,copper,'bronze')
-    f.beam([s*5.12,16.03,.42],[s*8.35,19.48,.42],.135,metal,'bronze')
-    f.beam([s*8.35,19.48,.42],[s*9.85,15.93,-.858],.143,aged,'bronze')
-    arc(f,'bronze',metal,s*7.03,18.33,.43,1.32,1.48,0,tau,22)
-    arc(f,'bronze',aged,s*7.03,18.33,.48,.97,1.054,0,tau,22)
-    arc(f,'bronze',edge,s*4.85,y,.60,.35,.62,0,tau,18)
-    arc(f,'lit',0xffbc64,s*4.85,y,.62,0,.278,0,tau,16)
-    if (!low) {
-      for (let i = 0; i < 8; ++i) {
-        const a = i*tau/8
-        f.beam([s*7.03+Math.cos(a)*.36,18.33+Math.sin(a)*.36,.43],
-          [s*7.03+Math.cos(a)*1.37,18.33+Math.sin(a)*1.37,.43],.044,metal,'bronze',4)
-      }
-      arc(f,'lit',0xde8548,s*7.03,18.33,.525,0,.21,0,tau,12)
-    }
+    f.relief(s*8.05,18.4,-.25,.66,3.6,.66,ashlar,'brick',true)
+    f.relief(s*8.05,20.3,-.16,.86,.24,.86,coping,'trim',true)
+    roof(f.child(s*8.05,-.25),.74,.66,20.4,1.9,.06,0)
+    finial(f,s*8.05,22.3,-.58,.3)
   }
-  // Crown over the north point of the rose.
-  for (const s of [-1,1]) {
-    f.beam([0,27.26,.58],[s*1.58,25.62,.58],.113,metal,'bronze')
-    f.beam([0,25.4,.53],[s*.83,26.17,.53],.077,edge,'bronze')
-  }
-  f.relief(0,26.11,.73,.25,1.67,.33,edge,'bronze')
 }
 
 function stationCanopy(f, low) {

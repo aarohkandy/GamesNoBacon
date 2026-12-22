@@ -460,3 +460,7 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 #field-status.inside { color: #071721; background: var(--tide); border-color: #c9fbff }
 
 #swap-controls { width:100%;justify-content:center;margin-bottom:.85rem }
+
+.settings-panel .check { display: flex; gap: 10px; align-items: center; margin: 14px 0; cursor: pointer; }
+.settings-panel .check input { width: 18px; height: 18px; accent-color: #ffb45a; }
+.settings-panel .check small { display: block; opacity: .62; }

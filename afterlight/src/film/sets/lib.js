@@ -1,0 +1,719 @@
+// Shared set dressing: PBR materials, a merging batcher with true-scale UVs, wet ground,
+// water, planar mirrors, rain, splashes, sky, distant city and lamps.
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const ASSETS = new URL('../../../assets/', import.meta.url).href;
+export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+export const WARM = 0xffa44e;
+
+export function rng(seed = 1) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+export function canvasTexture(width, height, draw, { color = true, repeat = false } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d'), width, height);
+  const texture = new T.CanvasTexture(canvas);
+  if (color) texture.colorSpace = T.SRGBColorSpace;
+  if (repeat) texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// One kit per set, so dispose() can free everything that set created.
+export function createKit(renderer, quality = 'medium') {
+  const owned = new Set();
+  const own = x => (owned.add(x), x);
+  const loader = new T.TextureLoader();
+  const pending = [];
+  const materials = {};
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  function map(file, color) {
+    let ready;
+    pending.push(new Promise((resolve, reject) => { ready = { resolve, reject }; }));
+    const t = own(loader.load(ASSETS + 'textures/' + file + '.jpg', ready.resolve, undefined, ready.reject));
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = aniso;
+    if (color) t.colorSpace = T.SRGBColorSpace;
+    return t;
+  }
+
+  // PBR scan. `tile` is the size in metres of one texture repeat.
+  function pbr(name, id, tile, options = {}) {
+    const { normal = 1, ...rest } = options;
+    const material = own(new T.MeshStandardMaterial({
+      name, map: map(id + '_diff', true), normalMap: map(id + '_nor'), roughnessMap: map(id + '_rough'),
+      vertexColors: true, roughness: 1, metalness: 0, ...rest,
+    }));
+    material.normalScale.setScalar(normal);
+    material.userData.tile = tile;
+    return (materials[name] = material);
+  }
+
+  function std(name, params) {
+    return (materials[name] = own(new T.MeshStandardMaterial({ name, vertexColors: true, ...params })));
+  }
+
+  function basic(name, params) {
+    return (materials[name] = own(new T.MeshBasicMaterial({ name, vertexColors: true, ...params })));
+  }
+
+  async function models(ids) {
+    const gltf = new GLTFLoader();
+    const out = {};
+    await Promise.all(ids.map(async id => {
+      const { scene } = await gltf.loadAsync(`${ASSETS}models/sets/${id}/${id}.gltf`);
+      scene.updateMatrixWorld(true);
+      scene.traverse(o => {
+        if (!o.isMesh) return;
+        own(o.geometry);
+        own(o.material);
+        for (const value of Object.values(o.material)) if (value?.isTexture) own(value);
+      });
+      out[id] = scene;
+    }));
+    return out;
+  }
+
+  return {
+    renderer, quality, materials, own, pbr, std, basic, map, models,
+    ready: () => Promise.all(pending),
+    dispose() {
+      owned.forEach(x => x.dispose?.());
+      owned.clear();
+    },
+  };
+}
+
+// Collects geometry by material and merges it, so a whole set is a few dozen draws.
+export function createBatch(kit) {
+  const bins = new Map();
+  const base = new T.Matrix4();
+  const q = new T.Quaternion(), e = new T.Euler(), m = new T.Matrix4();
+  const n = V(), a = V(), b = V(), c = V();
+  const tintColor = new T.Color();
+
+  function add(name, geometry, { p, r, s, tint = 0xffffff, grime = 0, keepUV = false, matrix } = {}) {
+    const material = typeof name === 'string' ? kit.materials[name] : name;
+    let g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    for (const key of Object.keys(g.attributes)) {
+      if (key !== 'position' && key !== 'normal' && key !== 'uv') g.deleteAttribute(key);
+    }
+    g.morphAttributes = {};
+    if (matrix) g.applyMatrix4(matrix);
+    else {
+      q.setFromEuler(e.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0));
+      g.applyMatrix4(m.compose(V(...(p ?? [0, 0, 0])), q, Array.isArray(s) ? V(...s) : V(1, 1, 1).multiplyScalar(s ?? 1)));
+    }
+    g.applyMatrix4(base);
+    const position = g.attributes.position;
+    const count = position.count;
+    const tile = material.userData.tile;
+    if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(count * 2), 2));
+    if (tile && !keepUV) {
+      // Box projection at true scale, so a 20 cm brick stays 20 cm on every surface.
+      const uv = g.attributes.uv;
+      for (let i = 0; i < count; i += 3) {
+        a.fromBufferAttribute(position, i);
+        b.fromBufferAttribute(position, i + 1);
+        c.fromBufferAttribute(position, i + 2);
+        n.copy(c).sub(b).cross(a.clone().sub(b));
+        const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+        for (let k = 0; k < 3; k++) {
+          const v = k === 0 ? a : k === 1 ? b : c;
+          if (ay >= ax && ay >= az) uv.setXY(i + k, v.x / tile, v.z / tile);
+          else if (ax >= az) uv.setXY(i + k, v.z / tile, v.y / tile);
+          else uv.setXY(i + k, v.x / tile, v.y / tile);
+        }
+      }
+    }
+    // Vertex colour carries the tint plus damp and dirt gathering near the ground.
+    tintColor.set(tint);
+    const color = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const y = position.getY(i);
+      const k = grime ? 1 - grime * Math.max(0, 1 - y / 1.6) : 1;
+      color[i * 3] = tintColor.r * k;
+      color[i * 3 + 1] = tintColor.g * k;
+      color[i * 3 + 2] = tintColor.b * k;
+    }
+    g.setAttribute('color', new T.BufferAttribute(color, 3));
+    if (!bins.has(material)) bins.set(material, []);
+    bins.get(material).push(g);
+  }
+
+  // Place a loaded glTF, keeping its own maps and UVs.
+  function model(scene, { p = [0, 0, 0], r = [0, 0, 0], s = 1, tint } = {}) {
+    const place = new T.Matrix4().compose(V(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), V(s, s, s));
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      o.material.vertexColors = true;
+      add(o.material, o.geometry, { matrix: place.clone().multiply(o.matrixWorld), keepUV: true, tint });
+    });
+  }
+
+  function build(group, { shadows = true } = {}) {
+    for (const [material, list] of bins) {
+      const merged = kit.own(mergeGeometries(list, false));
+      list.forEach(g => g.dispose());
+      const mesh = new T.Mesh(merged, material);
+      mesh.name = material.name;
+      const lit = !material.isMeshBasicMaterial;
+      mesh.castShadow = shadows && lit && !material.userData.noShadow;
+      mesh.receiveShadow = lit;
+      mesh.matrixAutoUpdate = false;
+      // Callers raycast the set for camera collision every frame; testing merged detail
+      // triangle by triangle would cost milliseconds. They hit the blocker boxes instead.
+      mesh.raycast = () => {};
+      group.add(mesh);
+    }
+    bins.clear();
+  }
+
+  return { add, model, build, base };
+}
+
+export const box = (w, h, d) => new T.BoxGeometry(w, h, d);
+export const cyl = (r1, r2, h, seg = 10, open = false) => new T.CylinderGeometry(r1, r2, h, seg, 1, open);
+export const tube = (points, radius, seg = 24, radial = 6, closed = false) =>
+  new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => V(...p)), closed), seg, radius, radial, closed);
+
+// A rod between two points.
+export function rod(batch, name, from, to, radius, options = {}) {
+  const a = V(...from), b = V(...to), d = b.clone().sub(a);
+  const g = cyl(radius, radius, d.length(), options.seg ?? 6, true);
+  g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
+  const mid = a.add(b).multiplyScalar(.5);
+  batch.add(name, g, { ...options, p: [mid.x, mid.y, mid.z] });
+}
+
+// A wall slab (front face at z = 0, body behind it) pierced with real window openings.
+export function pierced(width, height, depth, holes) {
+  const shape = new T.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(width, 0);
+  shape.lineTo(width, height);
+  shape.lineTo(0, height);
+  for (const [x, y, w, h] of holes) {
+    const hole = new T.Path();
+    hole.moveTo(x, y);
+    hole.lineTo(x, y + h);
+    hole.lineTo(x + w, y + h);
+    hole.lineTo(x + w, y);
+    shape.holes.push(hole);
+  }
+  const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  g.translate(-width / 2, 0, -depth);
+  return g;
+}
+
+// Window infill: recessed pane, timber frame and glazing bars. `lit` 0 = dark glass.
+export function windowUnit(batch, { x, y, w, h, z, lit = 0, frame = 'timber', tint = 0x6a6258, bars = [1, 1], matrix }) {
+  const put = (name, g, p, extra = {}) => {
+    const local = new T.Matrix4().makeTranslation(...p);
+    batch.add(name, g, { ...extra, matrix: matrix ? matrix.clone().multiply(local) : local });
+  };
+  const cx = x + w / 2, cy = y + h / 2;
+  if (lit) put('glassLit', new T.PlaneGeometry(w, h), [cx, cy, z], { tint: new T.Color(0xffffff).multiplyScalar(lit), keepUV: true });
+  else put('glassDark', new T.PlaneGeometry(w, h), [cx, cy, z]);
+  const f = .065;
+  put(frame, box(w, f, .08), [cx, y + f / 2, z + .03], { tint });
+  put(frame, box(w, f, .08), [cx, y + h - f / 2, z + .03], { tint });
+  put(frame, box(f, h, .08), [x + f / 2, cy, z + .03], { tint });
+  put(frame, box(f, h, .08), [x + w - f / 2, cy, z + .03], { tint });
+  for (let i = 1; i <= bars[0]; i++) put(frame, box(.035, h, .04), [x + w * i / (bars[0] + 1), cy, z + .02], { tint });
+  for (let i = 1; i <= bars[1]; i++) put(frame, box(w, .035, .04), [cx, y + h * i / (bars[1] + 1), z + .02], { tint });
+}
+
+// Invisible boxes [w, h, d, x, y, z] that stand in for walls when a camera is placed.
+export function blockers(kit, group, boxes) {
+  const none = kit.own(new T.MeshBasicMaterial({ visible: false }));
+  for (const [w, h, d, x, y, z] of boxes) {
+    const mesh = new T.Mesh(kit.own(new T.BoxGeometry(w, h, d)), none);
+    mesh.position.set(x, y, z);
+    mesh.name = 'blocker';
+    group.add(mesh);
+  }
+}
+
+// Old marine paint: a pale ground with a scan's rust showing only faintly through it.
+function paint(kit, material, base, rust) {
+  const texture = material.map;
+  kit.ready().then(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1024;
+    const g = canvas.getContext('2d');
+    g.fillStyle = base;
+    g.fillRect(0, 0, 1024, 1024);
+    g.globalAlpha = rust;
+    g.drawImage(texture.image, 0, 0, 1024, 1024);
+    texture.image = canvas;
+    texture.needsUpdate = true;
+  });
+}
+
+// The materials every exterior set shares.
+export function commonMaterials(kit) {
+  kit.pbr('brick', 'brick_wall_006', 2.4, { color: 0x776a64, roughness: .72, normal: 1.3 });
+  kit.pbr('plaster', 'plastered_wall_04', 2.6, { color: 0x77756b, roughness: .85 });
+  kit.pbr('slate', 'roof_slates_02', 2.2, { color: 0x57626a, roughness: .5 });
+  kit.pbr('stone', 'rustic_stone_wall_02', 2.0, { color: 0x6e6a62, roughness: .6, normal: 1.5 });
+  kit.pbr('planks', 'weathered_brown_planks', 1.9, { color: 0x8a7a68, roughness: .55 });
+  kit.pbr('timber', 'dark_wood', 1.1, { roughness: .6 });
+  paint(kit, kit.pbr('whitePaint', 'rusty_metal_02', 3.4, { color: 0xc4c6bc, roughness: .5 }), '#d8d6c8', .34);
+  kit.pbr('redPaint', 'rusty_painted_metal', 2.4, { color: 0x9a6a60, roughness: .5 });
+  kit.pbr('iron', 'rusty_metal_02', 1.2, { color: 0x2b2a28, roughness: .5, metalness: .55 });
+  kit.pbr('burlap', 'hessian_230', .55, { color: 0xd6cbb4, roughness: 1, normal: 1.6 });
+  for (const name of ['brick', 'plaster', 'slate', 'stone']) kit.materials[name].userData.noShadow = true;
+  kit.std('tar', { color: 0x0c0e0f, roughness: .45 });
+  kit.std('rope', { color: 0x6b5a3e, roughness: .9 });
+  kit.std('rubber', { color: 0x111213, roughness: .55 });
+  kit.std('brass', { color: 0x9a7436, roughness: .32, metalness: .9 });
+  kit.std('glassDark', { color: 0x05090b, roughness: .06, metalness: .4 });
+  // Lamp-lit rooms behind glass: brighter low and to one side, with curtains.
+  const lit = kit.own(canvasTexture(64, 96, (g, w, h) => {
+    const glow = g.createRadialGradient(w * .68, h * .7, 2, w * .55, h * .55, h * .85);
+    glow.addColorStop(0, '#ffd08a');
+    glow.addColorStop(.45, '#a8581f');
+    glow.addColorStop(1, '#22100a');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(20,8,4,.72)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(w * .42, 0); g.quadraticCurveTo(w * .3, h * .5, w * .08, h); g.lineTo(0, h); g.fill();
+    g.fillRect(w * .15, h * .78, w * .28, h * .22);
+  }));
+  kit.basic('glassLit', { map: lit, color: new T.Color(1.5, 1.4, 1.3) });
+  kit.basic('bulb', { color: new T.Color(9, 4.6, 1.7), toneMapped: true });
+}
+
+const NOISE = /* glsl */`
+  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
+  // Expanding rings from raindrops striking standing water, as an xz slope.
+  vec2 drops(vec2 p, float t){
+    vec2 sum = vec2(0.);
+    for (int k = 0; k < 2; k++) {
+      vec2 q = p * (2.6 + float(k) * 1.3) + float(k) * 7.3, cell = floor(q);
+      float phase = fract(t * (.9 + .3 * h21(cell)) + h21(cell + 3.1));
+      vec2 d = fract(q) - .5 - (vec2(h21(cell + 1.7), h21(cell + 9.2)) - .5) * .4;
+      float r = length(d), wave = (r - phase * .46) * 38.;
+      float amp = (1. - phase) * smoothstep(.07, 0., abs(r - phase * .46));
+      sum += d / max(r, .02) * cos(wave) * amp;
+    }
+    return sum;
+  }
+`;
+
+// Planar mirror across y = height, rendered into a mip-chained HDR target.
+export function createMirror(kit, height, width = 720, tall = 405) {
+  const target = kit.own(new T.WebGLRenderTarget(width, tall, {
+    type: T.HalfFloatType, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true,
+  }));
+  const lens = new T.PerspectiveCamera();
+  const uniforms = { mirrorMap: { value: target.texture }, mirrorVP: { value: new T.Matrix4() } };
+  const bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
+  const plane = new T.Plane(), clip = new T.Vector4(), corner = new T.Vector4();
+  const forward = V(), up = V();
+
+  const api = { uniforms, height, render };
+
+  function render(scene, camera, hidden) {
+    const height = api.height;
+    camera.updateWorldMatrix(true, false);
+    lens.position.setFromMatrixPosition(camera.matrixWorld);
+    if (lens.position.y <= height + .05) return;
+    camera.getWorldDirection(forward);
+    up.setFromMatrixColumn(camera.matrixWorld, 1);
+    lens.position.y = 2 * height - lens.position.y;
+    forward.y *= -1;
+    up.y *= -1;
+    lens.up.copy(up);
+    lens.lookAt(forward.add(lens.position));
+    lens.updateMatrixWorld();
+    lens.projectionMatrix.copy(camera.projectionMatrix);
+    uniforms.mirrorVP.value.multiplyMatrices(bias, lens.projectionMatrix).multiply(lens.matrixWorldInverse);
+    // Oblique near plane: nothing below the mirror leaks into the reflection.
+    plane.setFromNormalAndCoplanarPoint(V(0, 1, 0), V(0, height - .02, 0)).applyMatrix4(lens.matrixWorldInverse);
+    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const p = lens.projectionMatrix.elements;
+    corner.set((Math.sign(clip.x) + p[8]) / p[0], (Math.sign(clip.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]);
+    clip.multiplyScalar(2 / clip.dot(corner));
+    p[2] = clip.x; p[6] = clip.y; p[10] = clip.z + 1; p[14] = clip.w;
+
+    const renderer = kit.renderer;
+    const old = renderer.getRenderTarget();
+    const shadows = renderer.shadowMap.autoUpdate;
+    const xr = renderer.xr.enabled;
+    hidden.forEach(o => { o.visible = false; });
+    renderer.shadowMap.autoUpdate = false;
+    renderer.xr.enabled = false;
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(scene, lens);
+    renderer.setRenderTarget(old);
+    renderer.shadowMap.autoUpdate = shadows;
+    renderer.xr.enabled = xr;
+    hidden.forEach(o => { o.visible = true; });
+  }
+
+  return api;
+}
+
+// Turns a PBR ground material into wet stone or planking with standing puddles.
+export function wet(material, { time }, mirror, { puddles = 1, rain = 1 } = {}) {
+  material.defines = { ...(mirror ? { MIRROR: 1 } : {}) };
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, mirror?.uniforms, { wetTime: time, puddleAmount: { value: puddles }, rainAmount: { value: rain } });
+    shader.vertexShader = 'varying vec3 wetPos;\n' + shader.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\n wetPos = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    shader.fragmentShader = `varying vec3 wetPos;
+      uniform float wetTime, puddleAmount, rainAmount;
+      #ifdef MIRROR
+        uniform sampler2D mirrorMap; uniform mat4 mirrorVP;
+      #endif
+      ${NOISE}\n` + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float pool = vnoise(wetPos.xz * .42) * .68 + vnoise(wetPos.xz * 1.7) * .32;
+        pool = smoothstep(.5, .62, pool + (puddleAmount - 1.) * .3);
+        roughnessFactor = max(mix(roughnessFactor * .7, .13, pool), .13);
+        diffuseColor.rgb *= mix(.7, .34, pool);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 ring = drops(wetPos.xz, wetTime) * pool * rainAmount;
+        vec3 flatN = normalize((viewMatrix * vec4(-ring.x * .5, 1., -ring.y * .5, 0.)).xyz);
+        vec3 stoneN = normal;
+        normal = normalize(mix(normal, flatN, pool * .93));`)
+      .replace('#include <opaque_fragment>', `
+        #ifdef MIRROR
+          vec4 m = mirrorVP * vec4(wetPos, 1.);
+          vec3 bumpW = inverseTransformDirection(stoneN, viewMatrix);
+          vec2 uvw = m.xy / m.w + ring * .022 + bumpW.xz * mix(.05, .006, pool);
+          float lod = mix(3.4, .3, pool);
+          vec3 seen = textureLod(mirrorMap, uvw, lod).rgb * .5
+            + textureLod(mirrorMap, uvw + vec2(0., .018 * (1. - pool)), lod + .6).rgb * .25
+            + textureLod(mirrorMap, uvw - vec2(0., .018 * (1. - pool)), lod + .6).rgb * .25;
+          float fres = .03 + .97 * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 4.);
+          outgoingLight += seen * fres * mix(.55, 1.35, pool);
+        #endif
+        #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => 'wet' + !!mirror;
+  material.userData.noShadow = true;
+  return material;
+}
+
+// Uniform block shared by water and rain: the lamps they should catch.
+export function lampUniforms(practicals) {
+  const pos = Array.from({ length: 8 }, () => V(0, -100, 0));
+  const col = Array.from({ length: 8 }, () => V());
+  practicals.slice(0, 8).forEach(({ p, color = WARM, power = 1 }, i) => {
+    pos[i].set(...p);
+    const c = new T.Color(color);
+    col[i].set(c.r, c.g, c.b).multiplyScalar(power);
+  });
+  return { lampPos: { value: pos }, lampCol: { value: col } };
+}
+
+export function createWater(kit, { y, size = 900, time, lamps, mirror, fog, sky = [0x0a1b21, 0x02080b], swell = 1 }) {
+  const material = kit.own(new T.ShaderMaterial({
+    name: 'water',
+    uniforms: {
+      ...lamps, ...(mirror?.uniforms ?? {}), wetTime: time, swell: { value: swell },
+      fogColor: { value: fog.color }, fogDensity: { value: fog.density },
+      skyLow: { value: new T.Color(sky[0]) }, skyHigh: { value: new T.Color(sky[1]) },
+    },
+    defines: mirror ? { MIRROR: 1 } : {},
+    vertexShader: `varying vec3 wPos; void main(){ wPos = (modelMatrix * vec4(position,1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(wPos,1.); }`,
+    fragmentShader: `
+      uniform float wetTime, swell, fogDensity; uniform vec3 fogColor, skyLow, skyHigh;
+      uniform vec3 lampPos[8], lampCol[8];
+      #ifdef MIRROR
+        uniform sampler2D mirrorMap; uniform mat4 mirrorVP;
+      #endif
+      varying vec3 wPos;
+      ${NOISE}
+      float height(vec2 p){
+        float t = wetTime;
+        return vnoise(p * .55 + vec2(t * .21, t * .33)) * .55 + vnoise(mat2(.8,-.6,.6,.8) * p * 1.37 - vec2(t * .5, t * .12)) * .3
+             + vnoise(mat2(.28,.96,-.96,.28) * p * 3.4 + vec2(t * .7, -t * .6)) * .1;
+      }
+      void main(){
+        vec2 p = wPos.xz;
+        float range = distance(cameraPosition, wPos), e = .12;
+        float h = height(p);
+        vec2 slope = vec2(height(p + vec2(e, 0.)) - h, height(p + vec2(0., e)) - h) / e * .34 * swell;
+        slope *= 1. / (1. + range * .022);
+        slope += drops(p, wetTime) * .09 * smoothstep(22., 4., range);
+        vec3 N = normalize(vec3(-slope.x, 1., -slope.y));
+        vec3 view = normalize(cameraPosition - wPos);
+        float fres = .03 + .97 * pow(1. - clamp(dot(N, view), 0., 1.), 4.);
+        vec3 R = reflect(-view, N);
+        vec3 refl = mix(skyLow, skyHigh, smoothstep(0., .5, R.y));
+        #ifdef MIRROR
+          vec4 m = mirrorVP * vec4(wPos, 1.);
+          vec2 uv = m.xy / m.w + vec2(slope.x * .09, slope.y * .2);
+          refl = textureLod(mirrorMap, uv, 1.).rgb * .6 + textureLod(mirrorMap, uv + vec2(0., .025 + slope.y * .12), 2.5).rgb * .4 + refl * .25;
+        #endif
+        vec3 color = mix(vec3(.0015, .006, .008), refl, fres);
+        for (int i = 0; i < 8; i++) {
+          vec3 L = lampPos[i] - wPos; float d2 = dot(L, L);
+          vec3 H = normalize(view + L * inversesqrt(d2));
+          float spec = pow(max(dot(N, H), 0.), 260.);
+          color += lampCol[i] * spec * 90. / (14. + d2);
+        }
+        vec3 moon = normalize(vec3(-.45, .35, -1.));
+        color += vec3(.05, .11, .14) * pow(max(dot(N, normalize(moon + view)), 0.), 120.);
+        float f = 1. - exp(-pow(range * fogDensity, 2.));
+        gl_FragColor = vec4(mix(color, fogColor, f), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const mesh = new T.Mesh(kit.own(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2)), material);
+  mesh.position.y = y;
+  mesh.name = 'water';
+  return mesh;
+}
+
+// Particle geometry whose real vertices all sit at the origin: override materials used by
+// post passes then draw nothing, and only our vertex shader spreads them out.
+function particles(kit, count, seed) {
+  const r = rng(seed);
+  const g = kit.own(new T.InstancedBufferGeometry());
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(12), 3));
+  g.setAttribute('corner', new T.BufferAttribute(new Float32Array([-1, 0, 1, 0, 1, 1, -1, 1]), 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('seed', new T.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, r), 4));
+  g.instanceCount = count;
+  return g;
+}
+
+function sprayMesh(kit, geometry, uniforms, vertexShader, fragmentShader, name) {
+  const mesh = new T.Mesh(geometry, kit.own(new T.ShaderMaterial({
+    name, uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  })));
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  mesh.renderOrder = 5;
+  mesh.name = name;
+  return mesh;
+}
+
+const LIT = /* glsl */`
+  uniform vec3 lampPos[8], lampCol[8];
+  vec3 lampLight(vec3 p){
+    vec3 sum = vec3(.028, .048, .058);
+    for (int i = 0; i < 8; i++) { vec3 d = lampPos[i] - p; sum += lampCol[i] * .85 / (1. + dot(d, d) * .75); }
+    return sum;
+  }
+`;
+
+// `dry` is a box [minx,miny,minz,maxx,maxy,maxz] the rain cannot enter.
+export function createRain(kit, { time, lamps, count = 2600, area = 26, height = 11, floor = -1.4, dry }) {
+  const uniforms = {
+    ...lamps, wetTime: time,
+    dryMin: { value: V(...(dry?.slice(0, 3) ?? [0, 0, 0])) }, dryMax: { value: V(...(dry?.slice(3) ?? [0, 0, 0])) },
+  };
+  return sprayMesh(kit, particles(kit, count, 77), uniforms, `
+    attribute vec2 corner; attribute vec4 seed; uniform float wetTime; uniform vec3 dryMin, dryMax;
+    varying vec3 vColor; varying vec2 vUv;
+    ${LIT}
+    void main(){
+      vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+      vec3 centre = cameraPosition + fwd * ${(area * .38).toFixed(2)};
+      vec3 p;
+      p.xz = centre.xz + mod(seed.xz * ${area.toFixed(1)} + vec2(.7, .25) * wetTime - centre.xz, ${area.toFixed(1)}) - ${(area / 2).toFixed(2)};
+      p.y = ${floor.toFixed(2)} + mod(seed.y * ${height.toFixed(1)} - wetTime * (8.5 + seed.w * 3.), ${height.toFixed(1)});
+      vec3 dir = normalize(vec3(.075, 1., .028));
+      vec3 side = normalize(cross(dir, cameraPosition - p));
+      float len = .16 + seed.w * .22;
+      float dist = distance(cameraPosition, p);
+      float width = max(.0016, dist * .00055);
+      vec3 w = p + dir * len * corner.y + side * corner.x * width;
+      vec3 lit = lampLight(p) * smoothstep(.5, 1.8, dist) * smoothstep(${area.toFixed(1)}, 5., dist);
+      vColor = lit * .5; vUv = corner;
+      if (all(greaterThan(p, dryMin)) && all(lessThan(p, dryMax))) w = vec3(0., -999., 0.);
+      gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+    }`, `
+    varying vec3 vColor; varying vec2 vUv;
+    void main(){
+      float a = (1. - abs(vUv.x)) * sin(vUv.y * 3.14159);
+      gl_FragColor = vec4(vColor * a, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, 'rain');
+}
+
+// Tiny crowns thrown up where drops land. `rects` = [x0, x1, z0, z1, y].
+export function createSplashes(kit, { time, lamps, rect, count = 500 }) {
+  const [x0, x1, z0, z1, y] = rect;
+  const uniforms = { ...lamps, wetTime: time, origin: { value: V(x0, y, z0) }, extent: { value: new T.Vector2(x1 - x0, z1 - z0) } };
+  return sprayMesh(kit, particles(kit, count, 191), uniforms, `
+    attribute vec2 corner; attribute vec4 seed; uniform float wetTime; uniform vec3 origin; uniform vec2 extent;
+    varying vec3 vColor; varying vec2 vUv; varying float vAge;
+    ${LIT}
+    void main(){
+      float t = wetTime * (2.4 + seed.w) + seed.y * 9.;
+      vAge = fract(t);
+      vec2 jump = fract(seed.xz + floor(t) * vec2(.618, .414));
+      vec3 p = origin + vec3(jump.x * extent.x, 0., jump.y * extent.y);
+      vec3 side = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
+      float s = .018 + .04 * vAge;
+      vec3 w = p + side * corner.x * s + vec3(0., corner.y * s * .8, 0.);
+      vColor = lampLight(p) * (1. - vAge) * .8; vUv = corner;
+      gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+    }`, `
+    varying vec3 vColor; varying vec2 vUv; varying float vAge;
+    void main(){
+      float r = length(vec2(vUv.x, vUv.y - .1));
+      float a = smoothstep(.22, 0., abs(r - .55 - vAge * .35)) * step(.35, fract(vUv.x * 4.3 + vUv.y * 3.1));
+      gl_FragColor = vec4(vColor * a, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, 'splashes');
+}
+
+export function createSky(kit, { low = 0x1a3b44, high = 0x03090d, glow = 0x2a1a10 } = {}) {
+  const material = kit.own(new T.ShaderMaterial({
+    name: 'sky', side: T.BackSide, depthWrite: false,
+    uniforms: { low: { value: new T.Color(low) }, high: { value: new T.Color(high) }, glow: { value: new T.Color(glow) } },
+    vertexShader: `varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader: `uniform vec3 low, high, glow; varying vec3 dir; ${NOISE}
+      void main(){
+        vec3 d = normalize(dir);
+        vec2 uv = d.xz / (max(d.y, 0.) + .16);
+        float cloud = vnoise(uv * 1.1) * .55 + vnoise(uv * 2.7) * .3 + vnoise(uv * 6.3) * .15;
+        vec3 c = mix(low, high, smoothstep(0., .42, d.y));
+        c *= .45 + 1.15 * cloud * cloud;
+        c += glow * exp(-abs(d.y) * 11.) * (.4 + cloud);
+        gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const mesh = new T.Mesh(kit.own(new T.SphereGeometry(400, 24, 14)), material);
+  mesh.name = 'sky';
+  mesh.renderOrder = -10;
+  mesh.onBeforeRender = (r, s, camera) => { mesh.position.copy(camera.position); mesh.updateMatrixWorld(); };
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// The city across the water: stepped roofs, chimneys, cranes and a few lit panes.
+export function createCity(kit, group, { waterY, arcs, seed = 5 }) {
+  const r = rng(seed);
+  const near = createBatch(kit);
+  if (!kit.materials.far) {
+    kit.basic('far', { color: 0x03090c, fog: true });
+    kit.basic('farLight', { color: 0xffffff, fog: false });
+  }
+  for (const [cx, cz, length, angle, rows = 3] of arcs) {
+    const along = V(Math.cos(angle), 0, -Math.sin(angle)), back = V(-Math.sin(angle), 0, -Math.cos(angle));
+    for (let row = 0; row < rows; row++) {
+      for (let s = -length / 2; s < length / 2;) {
+        const w = 3 + r() * 6, h = 2.5 + r() * 5 + row * 4.2, d = 5;
+        const at = V(cx, waterY, cz).addScaledVector(along, s + w / 2).addScaledVector(back, row * 9 + r() * 3);
+        near.add('far', box(w, h, d), { p: [at.x, at.y + h / 2, at.z], r: [0, angle, 0] });
+        if (r() < .7) {
+          const roof = cyl(.01, w * .72, 1 + r() * 2, 4);
+          roof.rotateY(Math.PI / 4);
+          near.add('far', roof, { p: [at.x, at.y + h + .7, at.z], r: [0, angle, 0], s: [1, 1, .6] });
+        }
+        if (r() < .4) near.add('far', box(.6, 2.2, .6), { p: [at.x + w * .25, at.y + h + 1, at.z], r: [0, angle, 0] });
+        for (let i = r() * 7 - 3.2; i > 0; i--) {
+          const lx = (r() - .5) * (w - 1), ly = .8 + Math.floor(r() * (h / 1.5)) * 1.3;
+          const lp = at.clone().addScaledVector(along, lx).addScaledVector(back, -d / 2 - .05);
+          const warm = .5 + r() * 2.2;
+          near.add('farLight', new T.PlaneGeometry(.28, .42), { p: [lp.x, lp.y + ly, lp.z], r: [0, angle, 0], tint: new T.Color(warm, warm * .5, warm * .17) });
+        }
+        s += w + (r() < .15 ? 3 : .2);
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const at = V(cx, waterY, cz).addScaledVector(along, (r() - .5) * length).addScaledVector(back, 6);
+      const top = 17 + r() * 8;
+      for (const off of [-1.6, 1.6]) rod(near, 'far', [at.x + off, waterY, at.z], [at.x, waterY + top, at.z], .22);
+      const jib = [at.x + (r() - .5) * 18, waterY + top + 2 + r() * 5, at.z];
+      rod(near, 'far', [at.x, waterY + top, at.z], jib, .18);
+      rod(near, 'far', [at.x, waterY + top + 3, at.z], jib, .07);
+      rod(near, 'far', [at.x, waterY + top, at.z], [at.x, waterY + top + 3, at.z], .12);
+      near.add('farLight', box(.2, .2, .2), { p: [at.x, waterY + top + 3.2, at.z], tint: new T.Color(2.5, .12, .05) });
+    }
+  }
+  near.build(group, { shadows: false });
+}
+
+let haloMap;
+function halo(kit, color, size, opacity) {
+  haloMap ??= canvasTexture(64, 64, g => {
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(.18, 'rgba(255,255,255,.38)');
+    grad.addColorStop(.5, 'rgba(255,255,255,.07)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+  });
+  const sprite = new T.Sprite(kit.own(new T.SpriteMaterial({
+    map: haloMap, color, opacity, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  })));
+  sprite.scale.setScalar(size);
+  sprite.renderOrder = 6;
+  return sprite;
+}
+
+// A caged glass lamp with its hood; returns the practical entry. Bulb sits at p.
+export function lantern(kit, batch, group, p, { power = 14, distance = 16, light = true, size = 1 } = {}) {
+  const [x, y, z] = p;
+  batch.add('bulb', new T.SphereGeometry(.055 * size, 8, 6), { p, s: [1, 1.35, 1] });
+  batch.add('iron', cyl(.05 * size, .19 * size, .11 * size, 12), { p: [x, y + .15 * size, z] });
+  batch.add('iron', cyl(.09 * size, .07 * size, .05 * size, 8), { p: [x, y - .13 * size, z] });
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    rod(batch, 'iron', [x + Math.cos(a) * .085 * size, y - .12 * size, z + Math.sin(a) * .085 * size],
+      [x + Math.cos(a) * .085 * size, y + .1 * size, z + Math.sin(a) * .085 * size], .007 * size, { seg: 4 });
+  }
+  const glow = halo(kit, 0xff9a45, 1.5 * size, .5);
+  const world = V(x, y, z).applyMatrix4(batch.base);
+  glow.position.copy(world);
+  group.add(glow);
+  let point = null;
+  if (light) {
+    point = new T.PointLight(WARM, power, distance, 2);
+    point.position.copy(world).y -= .05;
+    group.add(point);
+  }
+  return { p: [world.x, world.y, world.z], light: point, glow, power: power / 14 };
+}
+
+export function createSpotKey({ color = WARM, intensity = 60, distance = 18, angle = 1.15, size = 1024 } = {}) {
+  const key = new T.SpotLight(color, intensity, distance, angle, .7, 2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(size, size);
+  key.shadow.camera.near = .2;
+  key.shadow.camera.far = distance;
+  key.shadow.bias = -.0006;
+  key.shadow.normalBias = .03;
+  key.shadow.radius = 5;
+  return key;
+}
+
+// Capture the finished set into a PMREM so wet and metal surfaces reflect it.
+export function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
+  const scene = new T.Scene();
+  scene.background = new T.Color(fogColor);
+  scene.add(group);
+  const pmrem = new T.PMREMGenerator(kit.renderer);
+  const target = kit.own(pmrem.fromScene(scene, .02, .1, 420, { position: V(...at), size: 128 }));
+  pmrem.dispose();
+  scene.remove(group);
+  return target.texture;
+}

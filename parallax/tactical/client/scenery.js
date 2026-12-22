@@ -1,22 +1,19 @@
 import { Group } from 'three'
 import { buildOrbital } from './orbital.js'
 import { buildOrbitalSky } from './orbital-sky.js'
-import { buildMetro } from './metro.js'
-import { buildCanopy } from './canopy.js'
+import { buildBlackout } from './blackout.js'
 import { buildCitySky } from './citysky.js'
 import { buildExtensions } from './extensions.js'
 import { buildSkyway } from './skyway.js'
 
 function buildStructures(group, quality, mapId) {
   const city = mapId === 'ridge'
-  const architecture = city ? buildMetro(group, quality) : buildOrbital(group, quality)
-  const gardens = city ? buildCanopy(group,quality) : null
+  const architecture = city ? buildBlackout(group, quality) : buildOrbital(group, quality)
   const traffic = city ? buildSkyway(group, quality) : null
   const routes = buildExtensions(group, quality, mapId)
   return (time, camera, reduced) => {
     architecture(time, camera)
     traffic?.(time, camera, reduced)
-    gardens?.(time, camera)
     routes(time)
   }
 }

@@ -42,5 +42,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const lines = JSON.parse(await readFile(resolve(work,'manifest.json'),'utf8'));
   const known = {...lines,...transmissions()};
   const target = preview ? resolve(project,'dist') : project;
-  console.log(await installVoices(resolve(work,'full'),target,known,preview));
+  // --partial ships whatever takes are finished; captions cover the rest.
+  const partial = preview || process.argv.includes('--partial');
+  console.log(await installVoices(resolve(work,'full'),target,known,partial));
 }

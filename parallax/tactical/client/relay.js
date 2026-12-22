@@ -115,7 +115,7 @@ function skySignal(scene, city) {
           float vein = grid.y + .24*sin(abs(grid.x)*4.);
           float ribs = .5+.5*cos(vein*67.-age*1.45);
           line = pow(ribs,10.)*.62 + pow(1.-grid.y,11.) + .45*pow(grid.y,8.);
-          rgb = mix(vec3(.08,.85,1.),vec3(.68,.29,1.),abs(grid.x));
+          rgb = mix(vec3(.55,.66,.8),vec3(.9,.66,.34),abs(grid.x))*.45;
         #else
           float rib = abs(fract(grid.x*8.)-.5)*2.;
           line = pow(rib,22.) + pow(grid.y,35.) + .24*pow(.5+.5*cos(grid.y*110.),7.);

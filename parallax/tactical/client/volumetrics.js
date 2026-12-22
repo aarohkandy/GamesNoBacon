@@ -27,23 +27,10 @@ const hangar=[
   [[-8,3.17,16.7],[-7.58,.08,14.12],1.7,frost,.19],
   [[12.22,3.17,9.29],[12.22,.08,11.28],1.5,copper,.21]
 ]
+// Rain caught in two sodium lamps. The fixtures and their haze live in blackout.js.
 const street=[
-  [[7.72,2.86,21],[5.82,.07,22],1.7,gold,.29],
-  [[-10.23,2.86,20],[-8.51,.07,20.43],1.71,ice,.275],
-  [[-3,4.04,7.45],[-3.68,.07,8.83],1.97,gold,.28],
-  [[4.45,4.04,7.45],[5.19,.07,8.53],1.9,ice,.245],
-  [[-22.6,4.9,-15.8],[-23.27,.07,-13.67],2.21,gold,.29],
-  [[26.77,4.6,-17.07],[25.52,.07,-14.66],2.31,ice,.26],
-  [[-22.5,3.61,19.5],[-22.5,.07,21],1.86,gold,.24],
-  [[-19.25,3.55,4.8],[-19.25,.07,3.04],1.78,ice,.23],
-  [[-2.4,4.03,-4.32],[-2.03,.07,-6.11],1.96,ice,.26],
-  [[18.9,3.65,11.42],[18.6,.08,12.22],1.86,copper,.235],
-  [[-12.04,2.86,1],[-10.31,.07,1.03],1.43,gold,.23],
-  [[18.8,2.88,-31.22],[18.93,.07,-29.1],1.46,frost,.21],
-  [[-19,2.88,-31.22],[-19,.07,-28.85],1.46,copper,.23],
-  [[-6.65,2.87,-21.12],[-7.32,.07,-23.25],1.91,ice,.22],
-  [[4.46,2.87,-12.52],[2.11,.07,-12.52],1.5,gold,.2],
-  [[-15.5,2.87,24.71],[-15.5,.07,26.47],1.92,copper,.21]
+  [[-6.6,3.15,8.15],[-6.6,.07,9.3],1.6,copper,.1],
+  [[18.6,3.15,28.3],[18,.07,26.9],1.6,copper,.1],
 ]
 
 function fogTexture(random) {
@@ -88,18 +75,18 @@ export function buildAtmospherics(scene,quality,mapId) {
   const uniforms={field:{value:fogTexture(random)},clockS:{value:0},reach:{value:46}}
   const haze=(x,z,y,tint)=>({
     origin:[x,y,z],velocity:[6.7,.06,2.3],tint,
-    size:[3.2,.5,1.72],life:8+random()*4,opacity:.215,phase:random(),lift:0
+    size:[3.2,.5,1.72],life:8+random()*4,opacity:city?.075:.215,phase:random(),lift:0
   })
   const vent=(origin,velocity,lift,phase,tint=silver)=>({
-    origin,velocity,lift,phase,tint,size:[1.27,.85,1.08],life:2.65,opacity:.42
+    origin,velocity,lift,phase,tint,size:[1.27,.85,1.08],life:2.65,opacity:city?.09:.42
   })
   const torch=(origin,velocity,lift,phase)=>({
     origin,velocity,lift,phase,size:[.29,.36,.44],tint:[4.2,.43,.016],life:.49,opacity:1.37
   })
   const mist=city?[
-    haze(-8.2,17.25,.18,blue),haze(7.6,24.6,.23,warm),haze(-3.6,-6.51,.3,silver),
-    haze(13.14,-17.38,.19,blue),haze(-18.41,-5.2,.15,silver),haze(19.8,6.97,.25,warm),
-    haze(-13.75,-29.21,.26,blue),haze(10,-21.45,.19,silver)
+    haze(-8.2,17.25,.18,silver),haze(7.6,24.6,.23,silver),haze(-3.6,-6.51,.3,silver),
+    haze(13.14,-17.38,.19,silver),haze(-18.41,-5.2,.15,silver),haze(19.8,6.97,.25,silver),
+    haze(-13.75,-29.21,.26,silver),haze(10,-21.45,.19,silver)
   ]:[
     haze(-6.3,23.32,.19,blue),haze(7.72,25.23,.17,warm),haze(-1.33,15.08,.21,silver),
     haze(-23.43,-16.36,.12,warm),haze(22.18,-17.44,.21,blue),haze(12,11.4,.27,blue),
@@ -108,9 +95,9 @@ export function buildAtmospherics(scene,quality,mapId) {
   ]
   const steam=city?[
     vent([-8.68,2.5,4.6],[-1.6,.6,.12],.8,.35),
-    vent([15.17,1.3,-4.7],[1.2,.44,.22],1.12,.56,blue),
+    vent([15.17,1.3,-4.7],[1.2,.44,.22],1.12,.56),
     vent([-11.21,.09,16.78],[1.1,.33,.32],1.45,.73),
-    vent([7.66,.12,23.4],[-.77,.29,1.17],1.27,.22,warm),
+    vent([7.66,.12,23.4],[-.77,.29,1.17],1.27,.22),
     vent([10.84,.09,-20.78],[-.84,.43,-.42],1.77,.94)
   ]:[
     vent([-5.15,.59,22.42],[-.18,.14,1.96],1.16,.77),
@@ -122,7 +109,7 @@ export function buildAtmospherics(scene,quality,mapId) {
     vent([-11.5,9.1,1.35],[.43,2.14,.19],1.62,.88),
     vent([7.55,9.85,-12.5],[.77,2.26,.19],1.67,.42),
   ]
-  const jets=city?[torch([15.17,1.3,-4.7],[.33,.26,.12],.13,.58)]:[
+  const jets=city?[]:[
     torch([-5.15,.59,22.46],[-.09,.07,1.47],.53,.88),
     torch([10.5,.59,23.95],[.07,.05,1.38],.39,.034),
     torch([-20,.59,-18.05],[-.14,.05,1.21],.29,.52),

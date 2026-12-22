@@ -1,15 +1,49 @@
 import * as THREE from 'three'
-import { fires } from '../shared/storm.js'
+import { fires, vehicles } from '../shared/storm.js'
 import { visible } from '../shared/physics.js'
+import { streetHeight } from './rainstreet-height.js'
 import { turbulentField, flameVertex, flameFragment } from './fires-field.js'
 import {
-  smokeVertex, smokeFragment, hazeVertex, hazeFragment, sparksVertex, sparksFragment
+  smokeVertex, smokeFragment, bedVertex, bedFragment, sparksVertex, sparksFragment
 } from './fires-plume.js'
 
 const profiles = {
-  low: { steps: 11, reflected: 6, clouds: 12, sparks: 39, opacity: .73, noise: 32 },
-  medium: { steps: 19, reflected: 9, clouds: 18, sparks: 86, opacity: .61, noise: 64 },
-  high: { steps: 28, reflected: 13, clouds: 24, sparks: 128, opacity: .49, noise: 64 }
+  low: { tongues: 12, reflected: 8, puffs: 9, sparks: 40, noise: 32 },
+  medium: { tongues: 18, reflected: 10, puffs: 14, sparks: 80, noise: 64 },
+  high: { tongues: 20, reflected: 12, puffs: 20, sparks: 130, noise: 64 }
+}
+
+// Wagon coordinates: metres from the middle of the car, +z towards the bonnet.
+// [x, y, z, width, height, heat]. The most important sheets come first.
+const tongues = [
+  [-.3, .84, .62, .95, 2.15, 1.05], [.15, .76, 1.6, .95, 1.3, 1.04], [-.15, 1.28, -.05, .65, 1.9, 1],
+  [.32, .84, -.45, 1, 1.15, .92], [-.6, .82, 1.2, .6, 1.15, .95], [.6, .9, .7, .6, 1.6, .95],
+  [.36, 1.26, -.95, .5, .9, .9], [-.88, .9, -.05, .45, .95, .92], [.9, .9, .15, .45, .8, .92],
+  [-.62, .86, .45, .7, 1.15, .95], [-.4, .84, -.95, .85, .95, .85], [1.16, 0, 1.15, .85, .6, .92],
+  [.98, .22, 1.48, .55, .75, .9], [.42, .84, -1.5, .7, .8, .8], [.4, .78, 1.95, .6, .7, .9],
+  [-1.14, 0, .35, .65, .45, .85], [.45, 0, 2.55, .75, .38, .85], [1.32, 0, .5, .4, .28, .8],
+  [-.1, .88, .12, .9, 1.1, 1], [-1.05, 0, 1.75, .45, .34, .8]
+]
+// [x, y, z, width, length, darkness]
+const beds = [
+  [.1, .018, .35, 4.4, 6.6, .82], [0, .846, -.45, 1.66, 2.85, .7], [0, .815, 1.6, 1.15, 1.3, .8]
+]
+
+function sheets(rows, offset) {
+  const geometry = new THREE.InstancedBufferGeometry()
+  const plane = new THREE.PlaneGeometry(1, 1)
+  geometry.setIndex(plane.index)
+  geometry.setAttribute('position', plane.getAttribute('position'))
+  const spot = new Float32Array(rows.length * 4), form = new Float32Array(rows.length * 3)
+  rows.forEach(([x, y, z, ...shape], i) => {
+    spot.set([x, y, z + offset, (i * .61803398875 % 1) * 5], i * 4)
+    form.set(shape, i * 3)
+  })
+  geometry.setAttribute('spot', new THREE.InstancedBufferAttribute(spot, 4))
+  geometry.setAttribute('form', new THREE.InstancedBufferAttribute(form, 3))
+  geometry.instanceCount = rows.length
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 4.8)
+  return geometry
 }
 
 function parcels(count, seed, radius) {
@@ -41,19 +75,28 @@ function shaders(vertexShader, fragmentShader, uniforms, settings = {}) {
   return material
 }
 
+// Premultiplied: light adds, and the burning sheet or soot hides what is behind.
+const premultiplied = {
+  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor
+}
+
 function source(scene, spec, index, profile, flow, clock) {
-  const center = new THREE.Vector3(spec.x, spec.y, spec.z)
+  const car = vehicles.filter(v => v.burning)
+    .sort((a, b) => Math.hypot(a.x - spec.x, a.z - spec.z) - Math.hypot(b.x - spec.x, b.z - spec.z))[0]
+  const turn = car.yaw + Math.PI
+  const offset = (car.x - spec.x) * Math.sin(turn) + (car.z - spec.z) * Math.cos(turn)
   const group = new THREE.Group()
   group.name = 'Hotspot ' + (index + 1)
-  group.position.copy(center)
-  group.scale.setScalar(spec.size)
-  let active = profile
+  group.position.set(spec.x, streetHeight(car.x, car.z), spec.z)
+  group.rotation.y = turn
   const flicker = { value: 1 }
-  const steps = { value: profile.steps }
+  // Number of flame sheets drawn this view: the puddle mirror needs fewer.
+  const sheetCount = { value: profile.tongues }
+  let active = profile
   const uniforms = {
     uTime: clock, uFlow: flow, uSeed: { value: 1.327 + 2.37 * index },
-    uCenter: { value: center }, uSize: { value: spec.size }, uFlicker: flicker,
-    uOpacity: { value: profile.opacity }, uSteps: steps
+    uCenter: { value: group.position }, uSize: { value: spec.size }, uFlicker: flicker,
+    uOpacity: { value: .94 }, uSteps: sheetCount
   }
   function add(name, geo, mat, layer) {
     const mesh = new THREE.Mesh(geo, mat)
@@ -62,27 +105,24 @@ function source(scene, spec, index, profile, flow, clock) {
     group.add(mesh)
     return mesh
   }
-  const bounds = new THREE.BoxGeometry(3.88, 4.84, 4.06).translate(0, 2.30, 0)
-  const flame = add('hot vapour', bounds, shaders(flameVertex, flameFragment, uniforms,
-    { defines: { STEPS: profiles.high.steps } }), 21)
-  flame.onBeforeRender = (_renderer, _scene, camera) => {
-    steps.value = camera.name === 'Blackwater reflected view' ? active.reflected : active.steps
-  }
-  const smoke = add('billowing smoke', parcels(profiles.high.clouds, 37121 + index, 12.4),
+  add('burning bed', sheets(beds, offset), shaders(bedVertex, bedFragment, uniforms,
+    { ...premultiplied, polygonOffset: true, polygonOffsetFactor: -2 }), 19)
+  const smoke = add('billowing smoke', parcels(profiles.high.puffs, 37121 + index, 12),
     shaders(smokeVertex, smokeFragment, uniforms), 20)
-  const quad = new THREE.PlaneGeometry(1, 1)
-  quad.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.55, 0), 5.2)
-  const additive = { blending: THREE.AdditiveBlending }
-  add('illuminated drizzle', quad, shaders(hazeVertex, hazeFragment, uniforms, additive), 22)
-  const sparks = add('cinders', parcels(profiles.high.sparks, 1337 + index, 7.7),
-    shaders(sparksVertex, sparksFragment, uniforms, additive), 23)
+  const flame = add('hot vapour', sheets(tongues, offset),
+    shaders(flameVertex, flameFragment, uniforms, premultiplied), 21)
+  const sparks = add('cinders', parcels(profiles.high.sparks, 1337 + index, 8),
+    shaders(sparksVertex, sparksFragment, uniforms, { blending: THREE.AdditiveBlending }), 23)
   sparks.layers.set(1)
+  flame.onBeforeRender = (_renderer, _scene, camera) => {
+    sheetCount.value = camera.name === 'Blackwater reflected view' ? active.reflected : active.tongues
+    flame.geometry.instanceCount = sheetCount.value
+  }
   scene.add(group)
   function configure(next) {
     active = next
-    steps.value = next.steps
-    uniforms.uOpacity.value = next.opacity
-    smoke.geometry.instanceCount = next.clouds
+    sheetCount.value = flame.geometry.instanceCount = next.tongues
+    smoke.geometry.instanceCount = next.puffs
     sparks.geometry.instanceCount = next.sparks
   }
   configure(profile)
@@ -109,15 +149,17 @@ export function buildFires(scene, quality = 'medium') {
     for (let i = 0; i < fires.length; ++i) {
       const fire = fires[i]
       const t = time + i * 12.31
-      const value = 1.02 + .117 * Math.sin(t * 5.95) + .104 * Math.sin(t * 10.17 + .23) +
-        .047 * Math.sin(t * 17.4) + .031 * Math.cos(t * 26.93 - .19)
+      // Slow gusts carry faster gutter; the same value lights flame, soot and street.
+      const value = 1 + .13 * Math.sin(t * 5.95) * Math.sin(t * 1.37 + 1) + .11 * Math.sin(t * 10.17 + .23) +
+        .065 * Math.sin(t * 17.4) + .045 * Math.cos(t * 26.93 - .19)
       sources[i].flicker.value = value
       const light = lights[i]
       if (!light) continue
       light.position.set(fire.x + fire.size * .19 * Math.sin(2.945 * t),
         fire.y + fire.size * (1.12 + .18 * Math.sin(4.75 * t) + .18 * value),
         fire.z + fire.size * .28 * Math.cos(3.16 * t))
-      light.intensity = 121 * fire.size * fire.size * value
+      light.intensity = 88 * fire.size * fire.size * value
+      light.color.setRGB(1, .19 + .12 * (value - 1), .018)
     }
   }
   tick.setQuality = preset => {

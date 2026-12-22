@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createFlash } from './taggers.js';
 import { buildKit } from './operator-kit.js';
 import { uniform } from './operator-mesh.js';
 import { operatorContact } from './operator-contact.js';
@@ -93,7 +92,6 @@ export function createAthlete(team, createTagger, id = 0) {
   const shadow = operatorContact(group);
 
   const rack = new Map();
-  const flashes = new Map();
   const socket = new THREE.Group();
   socket.name = 'Tagger mount';
   torso.add(socket);
@@ -129,22 +127,12 @@ export function createAthlete(team, createTagger, id = 0) {
       if (current) current.visible = false;
       if (!rack.has(gun)) {
         const tagger = createTagger(gun, true);
-        const flash = createFlash(gun);
-        tagger.add(flash);
-        flashes.set(gun, flash);
+        tagger.position.set(.01, -.1, .11);
         rack.set(gun, tagger);
         socket.add(tagger);
       }
       current = rack.get(gun);
       current.visible = true;
-    }
-    if (gun) {
-      const flash = flashes.get(gun);
-      flash.visible = alive && fireAge >= 0 && fireAge < 0.061;
-      if (flash.visible) {
-        flash.scale.setScalar(1.1 - fireAge * 8);
-        flash.rotation.z = fireAge * 46;
-      }
     }
     if (alive && !prevAlive) { crouch = state.crouch ? 1 : 0; moving = 0; }
     prevAlive = alive;
@@ -217,8 +205,7 @@ export function createAthlete(team, createTagger, id = 0) {
       const right = side > 0;
       origin.set(side * (0.213 - 0.031 * drop), 0.475, 0);
       if (right) target.set(0.014, -0.105, 0.11);
-      else if (gun === 'pulse') target.set(-0.043, -0.096, 0.063);
-      else target.set(-0.019, -0.075, -0.2);
+      else target.set(-0.043, -0.096, 0.063);
       target.applyQuaternion(socket.quaternion).add(socket.position);
       if (!right) {
         target.x -= 0.143 * reload + 0.123 * deploying;
@@ -228,7 +215,6 @@ export function createAthlete(team, createTagger, id = 0) {
       hand.position.copy(target);
       hand.quaternion.copy(socket.quaternion);
       hand.rotateZ(side * 0.19);
-      if (!right) hand.rotateX(-0.44 * (gun !== 'pulse' ? 1 : 0));
       target.x += side * 0.032;
       target.y -= 0.022;
       target.z += 0.032;
@@ -241,17 +227,6 @@ export function createAthlete(team, createTagger, id = 0) {
   function dispose() {
     body.skeleton.dispose();
     shadow.dispose();
-    // The taggers and athlete geometry are shared. Flashes belong only to
-    // this rig, with one material shared between each flash's two elements.
-    for (const flash of flashes.values()) {
-      const materials = new Set();
-      for (const child of flash.children) {
-        child.geometry.dispose();
-        materials.add(child.material);
-      }
-      for (const material of materials) material.dispose();
-    }
-    flashes.clear();
     rack.clear();
   }
   return { group, update, dispose };

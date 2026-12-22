@@ -12,7 +12,10 @@ import { createRelay } from './relay.js'
 import { dockTern } from './tern.js'
 import { launchKestrel } from './kestrel.js'
 import { buildDeck } from './orbital-deck.js'
-import { imageLight, reactiveLight } from './lighting.js'
+import { reactiveLight } from './lighting.js'
+import { setNight } from './night.js'
+import { createLens } from './lens.js'
+import { createFlash } from './flash.js'
 import { createAvatar, createViewModel } from './models.js'
 import { createEffects } from './effects.js'
 
@@ -30,7 +33,6 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   renderer.autoClear = false
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
   renderer.info.autoReset = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -38,25 +40,10 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, 1, .055, 1100)
   camera.rotation.order = 'YXZ'
-  scene.background = new THREE.Color(city ? 0x40516c : 0x12253b)
-  scene.fog = new THREE.FogExp2(city ? 0x40516c : 0x294560, city ? .0107 : .0084)
-  scene.environment = imageLight(renderer, city)
-  scene.environmentIntensity = city ? .63 : .69
-  const key = new THREE.DirectionalLight(city ? 0xcaddff : 0xffdbb2, city ? 1.96 : 3.45)
-  if (city) key.position.set(-47, 78, 33)
-  else key.position.set(-64,45,-78)
-  key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -51, right: 51, top: 56, bottom: -56, near: 1, far: 202 })
-  key.shadow.camera.updateProjectionMatrix()
-  key.shadow.bias = -.00016
-  key.shadow.normalBias = .028
-  key.shadow.radius = 1.55
-  const hemi=new THREE.HemisphereLight(city ? 0xc5d6fc : 0xc7e8ff, city ? 0x72574e : 0x856953, city ? .84 : .91)
-  const rim=new THREE.DirectionalLight(city ? 0x84caff : 0x79c6ff,city?.36:.59)
-  rim.position.set(36,17,38)
-  scene.add(key, key.target, hemi, rim)
+  const { key } = setNight(scene, renderer, city)
   const scenery=createScenery(scene,mapId,quality)
-  const film=createFilm(renderer,city)
+  const film=city?null:createFilm(renderer,city)
+  const lens=city?createLens(renderer):null
   const carrier=city?null:launchKestrel(scene)
   const recovery=city?null:dockTern(scene,quality)
   const relay=createRelay(scene,mapId,notify)
@@ -78,6 +65,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   scene.add(squad)
   const avatars = []
   const effects = createEffects(squad)
+  const flash = city ? createFlash(scene, overlay) : null
   const frustum = new THREE.Frustum()
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
@@ -97,6 +85,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     const next = presets[newQuality]
     if (next === preset) return
     scenery.setQuality(newQuality)
+    lens?.setQuality(newQuality)
     if ((newQuality==='low') !== (currentQuality==='low')) {
       const nextDeck=buildDeck(scene,newQuality,mapId)
       deck.dispose()
@@ -171,7 +160,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     renderer.info.reset()
     squad.visible = !!game
     if (!game) {
-      if(state.viewId!==-1)effects.reset()
+      if(state.viewId!==-1){effects.reset();flash?.reset()}
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
       if (city) {
@@ -200,19 +189,28 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     const effectsQuality=reduced?'low':currentQuality
     vapor(state.time,camera,effectsQuality)
     deck(state.time,camera,renderer,effectsQuality)
-    film.begin(effectsQuality)
-    renderer.clear()
-    renderer.render(scene, camera)
-    film.finish()
-    if (game && view.alive) {
-      renderer.clearDepth()
-      renderer.render(overlay, hands)
+    const holding = game && view.alive
+    if (lens) {
+      flash.update(dt, camera, renderer)
+      const burn = flash.imprint()
+      if (burn) lens.imprint(burn)
+      lens.render(scene, camera, holding ? overlay : null, hands, dt)
+    } else {
+      film.begin(effectsQuality)
+      renderer.clear()
+      renderer.render(scene, camera)
+      film.finish()
+      if (holding) {
+        renderer.clearDepth()
+        renderer.render(overlay, hands)
+      }
     }
     return flypast
   }
   function shot(e, local) {
     effects.shot(e, local)
-    light.tag(e)
+    if (flash) flash.fire(e, local)
+    else light.tag(e)
     if (local) state.kick = Math.min(.043, state.kick + GEAR[e.gun].kick)
   }
   function conserve(value){

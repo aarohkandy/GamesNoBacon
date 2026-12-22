@@ -10,7 +10,7 @@ test('each instrument operates the actual three authored decisions', () => {
     broadcast:['red','green','black'],
     searchlight:['baths','bridge','nine'],
   };
-  assert.equal(nodes.filter(node => isWorld(node.interaction)).length,6);
+  assert.equal(nodes.filter(node => isWorld(node.interaction)).length,7);
   for (const [kind,ids] of Object.entries(decisions)) {
     const node = nodes.find(n => n.interaction === kind);
     assert.equal(node.chapter,5);

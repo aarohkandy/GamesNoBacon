@@ -1,0 +1,40 @@
+/* The 3D film, the walk, and choices that sit inside the picture. */
+#stage {background:#000}
+canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#game:not([data-view=title]) #shade {box-shadow:none}
+/* subtitles sit just inside the 2.39 frame */
+#game[data-film=set][data-view=line] #shade {background:linear-gradient(0deg,transparent 12%,#0008 13%,#0004 24%,transparent 36%)}
+#game[data-film=set] .subtitle {bottom:max(9.25%,calc(50vh - 20.92vw + 1.6vh))}
+#game[data-view=walk] #shade {background:linear-gradient(180deg,#000a,transparent 20%),linear-gradient(0deg,#000a,transparent 24%)}
+#game[data-film=black] #shade {background:#000}
+#game[data-film=black] .subtitle {bottom:50%;transform:translate(-50%,50%);font-family:var(--serif);font-weight:380}
+
+#game[data-film=set]:is([data-view=choices]) #shade {background:linear-gradient(0deg,#000e 3%,#000a 24%,transparent 52%),linear-gradient(180deg,#0008,transparent 16%);transform:none}
+#game[data-film=set][data-view=choices] .dilemma {left:50%;right:auto;bottom:5.5vh;width:min(1180px,90vw);max-width:none;max-height:56%;translate:-50% 0;text-align:center}
+#game[data-film=set][data-view=choices] .decision-line {margin-bottom:clamp(10px,2vh,28px)}
+#game[data-film=set][data-view=choices] .decision-line h2 {font-size:clamp(20px,1.7vw,34px);max-width:54ch;margin-inline:auto}
+#game[data-film=set][data-view=choices] .answers {display:flex;justify-content:center;align-items:stretch;gap:clamp(14px,4vw,90px);border:0}
+#game[data-film=set][data-view=choices] .answer {flex:0 1 400px;border:1px solid #fff3db30;border-radius:2px;background:#05101466;backdrop-filter:blur(5px);padding:clamp(11px,1.8vh,24px) 18px;animation:hover-choice 5s ease-in-out infinite alternate}
+#game[data-film=set][data-view=choices] .answer:nth-child(2) {animation-delay:-2.5s}
+#game[data-film=set][data-view=choices] .answer:is(:hover,:focus-visible) {border-color:var(--gold);background:#1a1208aa}
+#game[data-film=set][data-view=choices] .answer .glyph {display:none}
+@keyframes hover-choice {from {translate:0 -3px} to {translate:0 4px}}
+@media(max-width:760px) {
+  #game[data-film=set][data-view=choices] .answers {flex-direction:column;gap:8px}
+  #game[data-film=set][data-view=choices] .answer {flex:none}
+}
+
+/* Walking the quay */
+.walk-ui {position:absolute;inset:0;cursor:grab;touch-action:none;text-shadow:0 1px 3px #000,0 2px 12px #000}
+.walk-ui:active {cursor:grabbing}
+.walk-goal {position:absolute;left:var(--pad);top:calc(var(--edge) + 76px);display:flex;flex-direction:column;gap:3px;font:500 clamp(13px,1.02vw,19px)/1.4 var(--sans)}
+.walk-said {position:absolute;left:50%;translate:-50% 0;bottom:17%;width:min(72vw,60ch);text-align:center;font:560 calc(clamp(19px,1.55vw,31px) * var(--type-scale))/1.44 var(--sans)}
+.walk-said .speaker {justify-content:center;margin-bottom:8px}
+.walk-use {position:absolute;left:50%;translate:-50% 0;bottom:8.5%;gap:12px;padding:10px 18px;background:#05101488;border:1px solid #fff3db38;font:560 clamp(14px,1.1vw,20px)/1.4 var(--sans)}
+.walk-ui kbd {display:inline-grid;place-items:center;min-width:1.8em;height:1.7em;padding:0 .4em;border:1px solid #ffda9c90;border-radius:3px;color:var(--gold);font:500 .85em/1 var(--mono)}
+.walk-keys {position:absolute;left:var(--pad);bottom:3.4vh;color:#dfe3dfb0;font:400 clamp(10px,.75vw,13px)/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.walk-skip {position:absolute;right:var(--pad);bottom:2.6vh;gap:9px;min-height:40px;font:550 clamp(13px,1vw,17px)/1.3 var(--sans);color:#f3ecdd}
+.walk-skip:hover {color:var(--gold)}
+
+/* Generated stills never sit beside the 3D picture. */
+.ac-root .ac-shot:has(img),.an-root .an-photo {display:none}

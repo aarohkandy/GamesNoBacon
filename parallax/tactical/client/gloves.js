@@ -1,135 +1,13 @@
 import * as THREE from 'three'
 import { buildGlove } from '../../src/gloveModel.ts'
-import { dressSkin, loft, Parts } from './model-parts.js'
+import { dressSkin } from './model-parts.js'
 
-const ink = 0x0b141c, seal = 0x172330, steel = 0x647985, titanium = 0xb0bec0
-const kit = {
-  a: { paint: 0xe45b22, light: 0xffcb60 },
-  b: { paint: 0x127397, light: 0x6eead8 },
-}
 const up = new THREE.Vector3(0, 1, 0)
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
-
-// A flexible gasket and two machined shoulder plates straddle the wrist.
-// The gasket travels with the cuff, independently of the telescoping sleeve.
-function bracer(left) {
-  const p = new Parts()
-  for (const side of [-1, 1]) {
-    p.box(ink, .021, .051, .016, side * .035, -.045, .037, .005)
-    p.box(steel, .012, .048, .016, side * .039, -.045, .039, .003)
-    p.box(seal, .011, .023, .004, side * .039, -.045, .047, .002)
-    for (const y of [-.06, -.03]) {
-      p.rod(titanium, .0036, .0018, side * .039, y, .047, 'z', 12, 'shell')
-      p.rod(ink, .0018, .0019, side * .039, y, .0472, 'z', 6, 'shell')
-    }
-    for (let j = 0; j < 4; j++) {
-      p.box(steel, .006, .0016, .0013, side * .039, -.052 + j * .0045, .0494, 0, [0, 0, -.32])
-    }
-    for (let j = 0; j < 9; j++) {
-      p.box(titanium, .0024, .0011, .001, side * (.004 + j * .0037), -.012, .0361 - j * j * .000126)
-    }
-  }
-  if (left) {
-    // A short raised rim protects the compass glass.
-    const rim = new THREE.TorusGeometry(.028, .0014, 6, 40)
-    p.add(rim, titanium, 0, -.044, .051)
-    for (let i = 0; i < 32; i++) {
-      const a = i * Math.PI / 16
-      p.box(i % 4 ? steel : titanium, .001, .0026, .0015,
-        .0296 * Math.sin(a), -.044 + .0296 * Math.cos(a), .049, 0, [0, 0, -a])
-    }
-  } else {
-    for (const y of [-.057, -.035]) {
-      p.box(steel, .046, .0026, .0022, 0, y, .0498, .0006)
-    }
-  }
-  const obj = p.build('Locking cuff')
-  obj.scale.setScalar(1000)
-  return obj
-}
-
-// Folded compression fabric beyond the bracer. The inlay and its seams are
-// batched with these folds and deform with the sleeve, not the rigid cuff.
-function sleeveInlay() {
-  const p = new Parts()
-  const sections = [
-    [.178, .064], [.189, .068], [.201, .071], [.213, .067], [.224, .069],
-    [.246, .073], [.261, .068], [.273, .07], [.301, .074], [.315, .069],
-    [.332, .075], [.365, .077], [.398, .076],
-  ]
-  const rings = sections.map(([t, r], j) => Array.from({ length: 24 }, (_, i) => {
-    const a = Math.PI * i / 12
-    const wrinkle = .0018 * Math.sin(3 * a + j * 1.4) + .0012 * Math.cos(a * 7 - j * .52)
-    return [(r + wrinkle) * Math.cos(a), (r + wrinkle) * Math.sin(a) * .96, t + .006 * Math.cos(a * 2 - .45 * j)]
-  }))
-  p.add(loft(rings, true), 0x223347, 0, 0, 0, [Math.PI / 2, 0, 0], 'soft')
-  for (const sign of [-1, 1]) {
-    const x = sign * .024
-    p.bridge(ink, [x, -.052, .059], [x * 1.38, -.119, .0667], .0044, .003, 0, 'soft')
-    for (const y of [.057, .121]) {
-      const z = .058 + .115 * (y - .043)
-      p.box(ink, .01, .008, .002, x, -y, z, .0008, [-.115, 0, 0], 'soft')
-      p.box(steel, .004, .0032, .0023, x, -y, z + .0007, 0, [-.115, 0, .25], 'soft')
-    }
-    for (let i = 0; i < 9; i++) {
-      const d = .064 + i * .006
-      p.box(titanium, .0014, .0027, .0016, sign * (.0273 + .00076 * i), -d,
-        .0592 + (d - .064) * .108, 0, [-.11, 0, sign * .12], 'soft')
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    p.box(ink, .025 - i * .004, .0024, .0022, 0, -.12 - i * .004, .0674 + .00038 * i, 0, [-.115, 0, 0], 'soft')
-  }
-  const obj = p.build('Compression weave')
-  obj.scale.setScalar(1000)
-  return obj
-}
-
-function seamGuards() {
-  const p = new Parts()
-  for (const [x, y, z] of [[-.028, .084, 0], [-.006, .087, 0], [.016, .083, -.001], [.035, .075, -.003]]) {
-    p.box(ink, .0184, .023, .011, x, y - .012, z + .013, .004)
-    p.box(steel, .0164, .018, .009, x, y - .011, z + .017, .003)
-    p.box(seal, .0128, .003, .002, x, y - .007, z + .0216, .0006)
-    p.box(titanium, .0092, .001, .0016, x, y - .011, z + .0215)
-  }
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      p.box(steel, .0012, .0026, .0014, sign * (.027 + .00124 * i),
-        .015 + .0036 * i, .0209, 0, [0, 0, -.29 * sign])
-    }
-  }
-  const obj = p.build('Knuckle bearings')
-  obj.scale.setScalar(1000)
-  return obj
-}
-
-// Preserve the shading baked into each articulated piece. Paint and EL strips
-// get team colours once on a side change, never when a new frame arrives.
-function teamFinish(mesh) {
-  const color = mesh.geometry.getAttribute('color')
-  const pixels = color.array.slice()
-  const paint = new THREE.Color(), glow = new THREE.Color()
-  const emissive = mesh.material.isMeshBasicMaterial
-  if (!emissive) dressSkin(mesh)
-  return team => {
-    paint.setHex(kit[team].paint)
-    glow.setHex(kit[team].light)
-    for (let i = 0; i < color.count; i++) {
-      const r = pixels[3 * i], g = pixels[3 * i + 1], b = pixels[3 * i + 2]
-      if (emissive && Math.max(r, g, b) > .36 && (r < g * .6 || g < r * .68)) {
-        color.setXYZ(i, glow.r, glow.g, glow.b)
-      } else if (!emissive && r > .3 && g < .3 * r) {
-        color.setXYZ(i, paint.r * r, paint.g * r, paint.b * r)
-      } else if (!emissive && g > .34 && b > .28) {
-        color.setXYZ(i, r * .34, g * .39, b * .43)
-      } else if (!emissive) {
-        color.setXYZ(i, r * .61, g * .64, b * .64)
-      }
-    }
-    color.needsUpdate = true
-  }
-}
+// Holding a pistol grip: knuckles forward, thumb on top, back of the hand outward.
+const gripPose = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)))
+const gripCurls = [.15, .42, .9, .95, 1]
 
 // The shared skeleton starts each frame in its authored idle/pinch pose.
 // Blend in the measured flexion independently for each digit. The two pads
@@ -208,38 +86,36 @@ function fitReach(position, pads, aspect, height) {
   position.y = clamp(position.y, loY, hiY)
 }
 
-export function createGauntlet(left) {
+export function createHand(left) {
   const sign = left ? -1 : 1
-  const glove = buildGlove(!left)
+  const glove = buildGlove(!left, true)
   const skin = glove.root.children.filter(child => child instanceof THREE.SkinnedMesh)
   const thumbEnd = glove.hand.getObjectByName(left ? 'Left thumb' : 'Right thumb').parent
   const thumbMid = thumbEnd.parent, thumbBase = thumbMid.parent
   const fingers = glove.hand.children.filter(child => child instanceof THREE.Bone && child !== thumbBase)
   const articulate = fingerDriver(glove, thumbBase, fingers, left)
-  const finish = skin.map(teamFinish)
+  for (const mesh of skin) {
+    dressSkin(mesh)
+    Object.assign(mesh.material, { roughness: .66, metalness: .02, bumpScale: .0007 })
+  }
   const frame = new THREE.Group()
   frame.name = left ? 'supportGlove' : 'gripGlove'
   const metric = new THREE.Group()
   metric.scale.setScalar(.001)
   frame.add(metric)
   metric.add(glove.root)
-  glove.cuff.add(bracer(left))
-  glove.sleeve.add(sleeveInlay())
-  glove.hand.add(seamGuards())
+  const palm = new THREE.Vector3()
+  const tracking = new THREE.Quaternion()
   const axis = new THREE.Vector3()
   const adjustment = new THREE.Vector3()
   const tip = new THREE.Vector3()
-  let team, pinch = 0, reach = 0, turn = left ? .43 : .47
+  let pinch = 0, reach = 0, turn = left ? .43 : .47
   let x = left ? .205 : .751, y = left ? .875 : .784
   let pitch = -.4, yaw = .18
 
   // Coordinates arrive already mirrored. Apply the camera projection once,
   // then point the forearm back to an elbow just outside the view.
   function update(s, camera, step) {
-    if (team !== s.team) {
-      team = s.team
-      finish.forEach(apply => apply(team))
-    }
     const tracked = s.hand
     const settled = s.snap || step === 0
     const approach = (a, b, rate) => settled ? b : damp(a, b, rate, step)
@@ -256,7 +132,7 @@ export function createGauntlet(left) {
     }
     x = approach(x, tx, tracked ? 26 : 32)
     y = approach(y, ty, tracked ? 26 : 32)
-    const depth = lerp(s.depth, .558 + (left ? .025 : 0), reach)
+    const depth = lerp(s.depth, .66 + (left ? .025 : 0), reach)
     const h = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2))
     frame.position.set((x - .5) * h * camera.aspect, (.5 - y) * h, -depth)
     const heading = Math.atan2((x - s.aimX) * sign * camera.aspect, y - s.aimY + .3)
@@ -274,7 +150,6 @@ export function createGauntlet(left) {
     yaw = approach(yaw, lerp(yawTarget, .09, limit), 29)
     pitch = approach(pitch, lerp(pitchTarget, -1.07, limit), 29)
     glove.hand.rotation.set(pitch + s.kick * (1 - limit), yaw, turn, 'ZXY')
-    glove.lights.color.setScalar(1 + s.flash * .9)
     // The rig's authoring units are millimetres. Compute the fingertip in
     // overlay metres, independently of any world transform on the camera.
     const contact = Math.max(pinch, s.grab ?? 0)
@@ -292,9 +167,17 @@ export function createGauntlet(left) {
         fingers[i].rotation.x += i * .039 * relaxed
       }
     }
-    const pads = articulate(tracked?.curls, contact, settled ? 0 : step)
+    const holding = !left && s.holding
+    if (holding && reach < 1) {
+      // Untracked right hand wraps the flashgun; a live hand takes over its pose.
+      tracking.copy(glove.hand.quaternion)
+      glove.hand.quaternion.copy(gripPose).slerp(tracking, reach)
+    }
+    const pads = articulate(tracked ? tracked.curls : holding ? gripCurls : undefined, contact, settled ? 0 : step)
     if (tracked) fitReach(frame.position, pads, camera.aspect, h)
     tip.copy(pads[1]).add(frame.position)
+    palm.set(0, .056, -.029).applyQuaternion(glove.hand.quaternion)
+    palm.x *= sign > 0 ? 1 : -1
     if (s.grab > 0) {
       adjustment.subVectors(s.contact, tip).multiplyScalar(s.grab)
       frame.position.add(adjustment)
@@ -315,29 +198,5 @@ export function createGauntlet(left) {
       if (mesh instanceof THREE.SkinnedMesh && !Array.isArray(mesh.material)) mesh.material.dispose()
     })
   }
-  return { frame, hand: glove.hand, cuff: glove.cuff, update, dispose, tip }
-}
-
-// Field terminal unfolds from the left wrist during objective play.
-export function createTerminal() {
-  const p = new Parts()
-  p.box(ink, .15, .086, .012, 0, 0, 0, .005)
-  p.box(steel, .144, .081, .008, 0, 0, .005, .004)
-  p.box(0x062531, .137, .073, .005, 0, 0, .009, .002)
-  p.box(0x164952, .112, .009, .002, 0, -.019, .012)
-  for (let i = 0; i < 5; i++) {
-    p.box(0x9bf5e5, .006, .006 + i * .004, .001, -.052 + i * .012, .008 + i * .002, .012, 0, null, 'light')
-  }
-  for (const sign of [-1, 1]) {
-    p.box(0xfcc268, .016, .004, .002, sign * .049, .029, .012, 0, null, 'light')
-    p.box(0x4f959a, .024, .002, .002, sign * .04, -.029, .012, 0, null, 'light')
-  }
-  const panel = p.build('fieldTerminal')
-  const bar = new Parts()
-  bar.box(0x67ffe0, .112, .006, .001, .056, 0, 0, 0, null, 'light')
-  const fill = bar.build('linkProgress')
-  fill.position.set(-.056, -.019, .014)
-  panel.add(fill)
-  panel.visible = false
-  return { panel, fill }
+  return { frame, hand: glove.hand, update, dispose, tip, palm, get reach() { return reach } }
 }

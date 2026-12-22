@@ -106,5 +106,8 @@ export function scannedMaterial(id, overrides = {}) {
 
 // Call after scene construction when a fully textured first frame is required.
 export function materialsReady() {
-  return Promise.all(scans.map(scan => scan.ready))
+  return Promise.all([...scans.map(scan => scan.ready), ...extras])
 }
+const extras = []
+// Set dressing (dress-kit.js) joins the same first-frame gate.
+export function alsoWait(promise) { extras.push(promise) }

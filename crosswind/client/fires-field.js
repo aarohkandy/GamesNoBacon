@@ -59,94 +59,71 @@ export function turbulentField(side = 64) {
   return texture
 }
 
-// The convex proxy bounds a participating medium. Integrate from the first
-// intersection to the last, terminating as soon as the hot core is opaque.
-// Local coordinates are in metres at the reference vehicle's scale.
+// Each tongue is a camera-turned sheet. Its outline is eroded by two octaves of
+// the 3D field, sampled where the pixel sits beside the car, so the pattern
+// belongs to the fire and not to the sheet as the viewer walks around it.
 export const flameVertex = /* glsl */`
-  varying vec3 vWorld;
+  attribute vec4 spot;
+  attribute vec3 form;
+  uniform float uTime, uSize;
+  varying vec2 vCoord;
+  varying vec3 vPoint;
+  varying float vSeed, vHeat, vFade;
   void main() {
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vWorld = w.xyz;
-    gl_Position = projectionMatrix * viewMatrix * w;
+    float s = mix(1., uSize, .72);
+    vec3 base = (modelMatrix * vec4(spot.xyz, 1.)).xyz;
+    vec3 toEye = cameraPosition - base;
+    vec3 right = normalize(vec3(toEye.z, 0., -toEye.x) + vec3(1.e-5, 0., 0.));
+    vec3 up = normalize(mix(vec3(0., 1., 0.), normalize(cross(toEye, right)), .45));
+    float seed = spot.w;
+    float breathe = 1. + .17 * sin(uTime * (4.3 + seed) + seed * 7.) +
+      .11 * sin(uTime * (9.7 + seed * 2.) + seed * 3.);
+    float y = mix(-.12, 1., position.y + .5);
+    vec3 world = base + right * (position.x * form.x * s * 1.3) + up * (y * form.y * s * breathe);
+    vCoord = vec2(position.x * 2., y);
+    vPoint = world - modelMatrix[3].xyz;
+    vSeed = seed + uSize * 3.1;
+    vHeat = form.z;
+    vFade = smoothstep(.25, 1.25, length(toEye));
+    gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
   }
 `
 
 export const flameFragment = /* glsl */`
   uniform highp sampler3D uFlow;
-  uniform vec3 uCenter;
-  uniform float uTime, uSize, uSeed, uFlicker;
-  uniform int uSteps;
-  varying vec3 vWorld;
-  const vec3 cellMin = vec3(-1.94, -.12, -2.03);
-  const vec3 cellMax = vec3( 1.94, 4.72,  2.03);
+  uniform float uTime, uFlicker;
+  varying vec2 vCoord;
+  varying vec3 vPoint;
+  varying float vSeed, vHeat, vFade;
   void main() {
-    vec3 ray = normalize(vWorld - cameraPosition);
-    vec3 eye = (cameraPosition - uCenter) / uSize;
-    vec3 inverseRay = 1. / (ray + vec3(1.e-6));
-    vec3 lo = (cellMin - eye) * inverseRay;
-    vec3 hi = (cellMax - eye) * inverseRay;
-    vec3 front = min(lo, hi);
-    vec3 back = max(lo, hi);
-    float entry = max(max(front.x, front.y), front.z);
-    float leave = min(min(back.x, back.y), back.z);
-    if ((entry > .045) != gl_FrontFacing || leave <= max(entry, .0)) discard;
-    entry = max(entry, .0);
-    float stride = (leave - entry) / float(uSteps);
-    vec3 p = eye + ray * (entry + stride * .5);
-    vec3 stepRay = ray * stride;
-    float time = uTime * (1.02 + .03 * uSeed) + uSeed;
-    float pulse = .995 + .22 * (uFlicker - 1.);
-    vec3 sum = vec3(0.);
-    float alpha = 0.;
-    for (int i = 0; i < STEPS; ++i) {
-      if (i >= uSteps) break;
-      float y = max(0., p.y);
-      float h = y * .216;
-      // Slowly swaying convection cells carry much finer, faster filaments.
-      vec3 cell = p * vec3(.325, .141, .30);
-      cell.y -= time * .242;
-      cell.x -= time * .041;
-      vec3 flow = texture(uFlow, cell + uSeed * .079).rgb - .5;
-      vec3 filament = p * vec3(1.02, .422, .728) + flow * .61;
-      filament.y -= time * .63;
-      filament.z += time * .071;
-      vec3 fleck = texture(uFlow, filament).rgb - .5;
-      vec2 lane = p.xz + flow.gb * (.81 + 1.46 * h) + fleck.gb * .26;
-      lane.x += -h * h * .41 + .33 * sin(2.74 * y - 4.2 * time + p.z) * h;
-      lane.y += h * .18;
-      // Three unequal lobes emerge between the bonnet, seats and windows.
-      float mainCore = length(lane * vec2(1.14, .91)) + h * .74;
-      float leftCore = length((lane - vec2(-.53, .48)) * vec2(1.83, 1.18)) + h * .99 + .045;
-      float rearCore = length((lane - vec2(.42, -.67)) * vec2(1.91, 1.06)) + h * 1.09 + .075;
-      float contour = min(mainCore, min(leftCore, rearCore));
-      float turbulence = flow.r * .97 + fleck.r * .604 + fleck.g * .332;
-      // Colliding streams along the bonnet split the base into
-      // intermittent hot sheets and darker spaces between them.
-      float voids = smoothstep(.042, .31, abs(flow.g + .47 * fleck.r));
-      float wake = .18 * voids * (1. - smoothstep(.1, .7, h));
-      float flame = .815 * pulse - contour - h * h * .274 + turbulence - wake;
-      float edge = smoothstep(-.042, .133, flame);
-      edge *= (1. - smoothstep(.865, 1., h)) * smoothstep(-.12, .10, p.y);
-      float heat = clamp(.058 + .998 * flame + flow.b * .78 + fleck.b * .64 - .165 * h, 0., 1.);
-      // Linear radiance. Thin outer sheets are red, deeper regions orange,
-      // and small oxygen-rich pockets have a near-white core.
-      vec3 ember = vec3(.92, .004, .0001);
-      vec3 gold = vec3(3.64, .397, .001);
-      vec3 core = vec3(8.1, 4.4, .41);
-      vec3 color = mix(ember, gold, smoothstep(.115, .72, heat));
-      color = mix(color, core, smoothstep(.58, .889, heat));
-      color *= (.59 + .39 * uFlicker) * (.73 + .27 * edge);
-      float optical = 1. - exp(-edge * (1.54 + 3.91 * heat) * stride);
-      sum += color * (1. - alpha) * optical;
-      alpha += (1. - alpha) * optical;
-      if (alpha > .991) break;
-      p += stepRay;
-    }
-    if (alpha < .009) discard;
-    float nearFade = smoothstep(.12, .94, length(eye.xz));
-    float distanceFade = 1. - .38 * smoothstep(24., 74., length(cameraPosition - uCenter));
-    gl_FragColor = vec4(sum / alpha, alpha * nearFade * distanceFade);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
+    float y = max(0., vCoord.y);
+    // Cheap rejection of the sheet corners before any texture reads.
+    float frame = (1. - smoothstep(.7, .98, abs(vCoord.x))) *
+      (1. - smoothstep(.8, 1., vCoord.y)) * smoothstep(-.12, .05, vCoord.y);
+    if (frame <= 0. || abs(vCoord.x) > 1.02 - .28 * y) discard;
+    vec3 q = vPoint * vec3(.66, .36, .66) + vSeed * .173;
+    q.y -= uTime * .93;
+    vec3 a = texture(uFlow, q).rgb - .5;
+    vec3 r = vPoint * vec3(1.85, 1.02, 1.85) + a * .3 + vSeed * .41;
+    r.y -= uTime * 2.25;
+    vec3 b = texture(uFlow, r).rgb - .5;
+    float x = vCoord.x + a.g * (.55 + 1.6 * y) + b.g * (.25 + .7 * y);
+    float core = max(-1.5, 1. - abs(x) / mix(.66, .08, y));
+    float d = core * .48 + (1. - y) * .5 - .45 + a.r * (.8 + 1.5 * y) + b.r * (.75 + 1.1 * y);
+    float edge = smoothstep(0., .06, d) * frame;
+    if (edge < .01) discard;
+    // Dark red at the torn rim, orange through the body, and a yellow to
+    // near-white throat only low down where the fuel is.
+    float fuel = 1. - smoothstep(.02, .34, y);
+    float heat = d * .9 + .2 * (1. - y) - .28 * y + b.b * .9 + (vHeat - 1.) * .5 + .17 * fuel;
+    vec3 color = mix(vec3(.16, .007, .001), vec3(.95, .12, .003), smoothstep(.02, .3, heat));
+    color = mix(color, vec3(2.5, .62, .018), smoothstep(.34, .66, heat));
+    color = mix(color, vec3(8.5, 5.6, 2.3), smoothstep(.66, .96, heat) * (1. - smoothstep(.1, .46, y)));
+    // Folds in the burning sheet read as dark lanes between bright tongues.
+    float lane = smoothstep(.11, .0, abs(b.b + a.b * .7));
+    color *= (1. - .72 * lane) * (.62 + .36 * uFlicker);
+    float alpha = edge * vFade;
+    // The cool torn rim stays thin, so it never reads as a dark red cut-out.
+    gl_FragColor = vec4(color * alpha * vHeat * .84, alpha * mix(.2, .82, smoothstep(.0, .42, heat)));
   }
 `

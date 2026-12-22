@@ -1,17 +1,16 @@
-import { ALLOY, CYAN, FABRIC, GLASS, GOLD, PLATE, RUBBER, WEB, tailor } from './operator-mesh.js'
+import { ALLOY, FABRIC, GLASS, LAMP, PLATE, RUBBER, TAPE, tailor } from './operator-mesh.js'
 
+// Dark workwear. Team colour lives only on retroreflective tape and one lamp.
+const work = {
+  cloth: 0x1c1f23, pants: 0x15171b, panel: 0x24211d, shell: 0x2a2a27, edge: 0x35352f,
+  harness: 0x0f1011, visor: 0x1c2228, marking: 0x1a1b1e,
+}
 const kits = {
-  a: {
-    cloth: 0x746963, pants: 0x555150, panel: 0x8b7763, shell: 0xc2aa89, edge: 0xe1c9ad,
-    harness: 0x4e4441, visor: 0xb97e44, marking: 0xf38327, signal: 0xffab42, lamp: GOLD,
-  },
-  b: {
-    cloth: 0x536d7b, pants: 0x405465, panel: 0x658295, shell: 0x94bccc, edge: 0xc4dfeb,
-    harness: 0x394855, visor: 0x3c829d, marking: 0x26b7ca, signal: 0x72e4f2, lamp: CYAN,
-  },
+  a: { ...work, signal: 0xff9d2e },
+  b: { ...work, cloth: 0x191e27, pants: 0x13161d, signal: 0x9cc6ff },
 }
 const ink = 0x11171d, gasket = 0x1c242b, graphite = 0x303942, alloy = 0x727c81
-const stitch = 0xbcc1bb, glass = 0x101e2a, sides = [-1, 1]
+const glass = 0x101e2a, sides = [-1, 1]
 
 function jacket({ loft, box }, k, pelvis, spine) {
   loft(pelvis, k.pants, [
@@ -60,20 +59,8 @@ function jacket({ loft, box }, k, pelvis, spine) {
     box(pelvis, k.panel, s * 0.219, 0.026, 0.03, 0.014, 0.061, 0.111, 0, 0, s * 0.095)
     box(pelvis, ink, s * 0.229, 0.01, 0.03, 0.011, 0.036, 0.033)
   }
-  // Individually stitched utility sleeves and elastic pull tabs.
-  for (let i = -1; i <= 1; i++) {
-    const x = i * 0.093, z = -0.172 + 0.011 * Math.abs(i)
-    loft(spine, k.panel, [
-      [0.178, 0.073, 0.048, x, z], [0.19, 0.088, 0.063, x, z],
-      [0.289, 0.087, 0.065, x, z - 0.014], [0.303, 0.081, 0.06, x, z - 0.013],
-    ], 8, 0.44)
-    box(spine, k.harness, x, 0.272, z - 0.049, 0.084, 0.053, 0.012, -0.09)
-    box(spine, graphite, x, 0.252, z - 0.055, 0.019, 0.036, 0.009)
-    box(spine, alloy, x, 0.253, z - 0.061, 0.014, 0.009, 0.004)
-  }
   box(spine, ink, -0.073, 0.388, -0.198, 0.088, 0.034, 0.011)
   box(spine, k.signal, -0.084, 0.388, -0.205, 0.051, 0.008, 0.003)
-  for (let i = 0; i < 3; i++) box(spine, stitch, 0.046 + i * 0.014, 0.405, -0.197, 0.007, 0.023, 0.006, 0, 0, -0.33)
 
   // Collar folds seal the gap below the helmet when tracking overhead.
   loft(spine, gasket, [
@@ -319,10 +306,11 @@ function arms({ loft, box, oval, seam }, k, { upper, lower, hand, side: s }) {
 
 export function buildKit(team, rig, variant = 0) {
   const k = kits[team]
+  const lamp = k.signal - 1 // one lamp: its own id, the same colour to the eye
   const mesh = tailor(new Map([
-    [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, PLATE], [k.shell, PLATE], [k.edge, ALLOY],
-    [k.harness, WEB], [gasket, RUBBER], [ink, RUBBER], [graphite, PLATE], [alloy, ALLOY],
-    [k.signal, k.lamp], [k.visor, GLASS], [glass, GLASS], [k.marking, PLATE],
+    [k.cloth, FABRIC], [k.pants, FABRIC], [k.panel, FABRIC], [k.shell, PLATE], [k.edge, ALLOY],
+    [k.harness, RUBBER], [gasket, RUBBER], [ink, RUBBER], [graphite, PLATE], [alloy, ALLOY],
+    [k.signal, TAPE], [lamp, LAMP], [k.visor, GLASS], [glass, GLASS], [k.marking, PLATE],
   ]))
   jacket(mesh, k, rig.root, rig.torso)
   powerPack(mesh, k, rig.pack, variant)
@@ -330,6 +318,13 @@ export function buildKit(team, rig, variant = 0) {
   for (const limb of rig.limbs) {
     legs(mesh, k, limb)
     arms(mesh, k, limb)
+    // Retroreflective bands, the way a road crew wears them.
+    mesh.loft(limb.upper, k.signal, [[-.178, .186, .198], [-.14, .19, .202]], 8)
+    mesh.loft(limb.lower, k.signal, [[-.2, .14, .163], [-.168, .145, .165]], 8)
+    mesh.loft(limb.shin, k.signal, [[-.236, .17, .195, 0, .013], [-.196, .176, .2, 0, .012]], 8)
   }
+  mesh.loft(rig.torso, k.signal, [[.262, .428, .326, 0, -.012], [.308, .456, .34, 0, -.012]], 10)
+  for (const s of sides) mesh.box(rig.torso, k.signal, s * .118, .43, -.18, .032, .15, .008, .22, -s * .2, 0)
+  mesh.box(rig.torso, lamp, -.13, .475, -.19, .034, .034, .022)
   return mesh.finish()
 }

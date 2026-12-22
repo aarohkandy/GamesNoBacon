@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { textured } from './blackout-textures.js'
+import { lampLit } from './blackout-light.js'
 
 function dataImage(data,size,name,tile=false) {
   const t = new THREE.DataTexture(data,size,size)
@@ -126,6 +128,18 @@ const materialMask = /* glsl */`
   float wave = .011*sin(deckTime*2.9+deckUV.x*980.+deckUV.y*1670.)*puddle;
   vec2 bumps = ripple*mix(.44,.08,soaked) + wave + seamTilt + (aggregate.rg-.5)*mix(.16,.045,puddle);
 `
+// Blackout: wet granite setts everywhere, the painted markings worn onto them.
+const setts = /* glsl */`
+  vec2 settUV = floorXZ/1.9;
+  vec3 sett = texture2D(settColor,settUV).rgb;
+  float paintMask = smoothstep(.16,.36,max(diffuseColor.r,diffuseColor.g)) * smoothstep(.2,.75,worn.a+.3*fine.a);
+  float wide = texture2D(deckMicro,deckUV*3.1+.4).a;
+  diffuseColor.rgb = sett*mix(.34,.74,wide)*mix(1.,.45,soaked)*patina.r;
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.30,.27,.18)*(.4+2.2*sett.g),paintMask*.72);
+  roughnessFactor = mix(texture2D(settRough,settUV).g*.8,.09,clamp(soaked*.55+puddle,0.,1.));
+  vec2 settBump = texture2D(settNormal,settUV).rg*2.-1.;
+  bumps = vec2(settBump.x,-settBump.y)*mix(.75,.04,puddle) + wave + (aggregate.rg-.5)*.05*(1.-puddle);
+`
 const wetLight = /* glsl */`
   if(deckBlend>0. && deckClip.w>.05){
     vec2 st = .5+.5*deckClip.xy/deckClip.w;
@@ -153,6 +167,10 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     deckMirror:{ value:null }, deckProject:{ value:new THREE.Matrix4() },
     deckBlend:{ value:0 }, deckTime:{ value:0 }
   }
+  if(city){
+    const scan=textured('cobble')
+    Object.assign(uniforms,{settColor:{value:scan.map},settNormal:{value:scan.normalMap},settRough:{value:scan.roughnessMap}})
+  }
   material.onBeforeCompile = program => {
     Object.assign(program.uniforms,uniforms)
     program.vertexShader = vary+'uniform mat4 deckProject;\n'+program.vertexShader
@@ -166,8 +184,8 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
       uniform float deckBlend,deckTime;
-    `+program.fragmentShader.replace('#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\n'+materialMask)
+    `+(city?'uniform sampler2D settColor,settNormal,settRough;\n':'')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\n'+materialMask+(city?setts:''))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));
@@ -180,5 +198,6 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     fields.micro.dispose()
     fields.survey.dispose()
   })
+  if(city)lampLit(material,{grime:false,gain:3.4})
   return { material, uniforms }
 }

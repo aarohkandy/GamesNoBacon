@@ -14,7 +14,8 @@ const types = {
   '.js': 'text/javascript; charset=utf-8', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.json': 'application/json', '.ttf': 'font/ttf'
+  '.json': 'application/json', '.ttf': 'font/ttf',
+  '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream'
 }
 const FIXED = 1 / 60
 const clamp = (n, min, max) => Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0

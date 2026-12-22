@@ -21,6 +21,10 @@ const selected = [
   'postprocessing/RenderPass.js',
   'postprocessing/ShaderPass.js',
   'postprocessing/UnrealBloomPass.js',
+  'lighting/LightProbeGridWebGL.js',
+  'loaders/GLTFLoader.js',
+  'postprocessing/GTAOPass.js',
+  'utils/SkeletonUtils.js',
   'utils/BufferGeometryUtils.js',
 ];
 

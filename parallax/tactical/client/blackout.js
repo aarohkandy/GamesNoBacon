@@ -1,0 +1,582 @@
+// Rain District with the grid down. Every collision footprint gets believable
+// masonry, steel and timber; geometry is merged into one mesh per material.
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
+import { boxes } from '../shared/ridge.js'
+import { relayShutter } from '../shared/arena.js'
+import { lamps, lampLit } from './blackout-light.js'
+import { textured } from './blackout-textures.js'
+
+const SKIN = .24
+const insideAny = (x, y, z) => boxes.some(b => Math.abs(x-b.x) < b.w/2 && Math.abs(z-b.z) < b.d/2 && y >= (b.y||0) && y < (b.y||0)+b.h)
+
+// A chamfered block in 44 triangles.
+function chamfer(w, h, d, r) {
+  const points = []
+  for (const x of [-1,1]) for (const y of [-1,1]) for (const z of [-1,1]) for (let axis = 0; axis < 3; axis++)
+    points.push(new T.Vector3(x*(w/2 - (axis === 0 ? 0 : r)), y*(h/2 - (axis === 1 ? 0 : r)), z*(d/2 - (axis === 2 ? 0 : r))))
+  const g = new ConvexGeometry(points)
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count*2), 2))
+  return g
+}
+
+function materials() {
+  const solid = (name, scale, options) => {
+    const { map, normalMap, roughnessMap } = textured(name)
+    const material = new T.MeshStandardMaterial({ vertexColors: true, map, normalMap, roughnessMap, roughness: 1, metalness: 0, ...options })
+    material.userData.tile = scale
+    return lampLit(material)
+  }
+  const flat = options => lampLit(new T.MeshStandardMaterial({ vertexColors: true, ...options }), { grime: false })
+  return {
+    brick: solid('brick', 2.2),
+    plaster: solid('plaster', 2.8),
+    concrete: solid('concrete', 2.6),
+    stone: solid('cobble', 1.7, { roughness: .9 }),
+    iron: solid('iron', 1.9, { metalness: .22 }),
+    planks: solid('planks', 1.5),
+    trim: flat({ color: 0x3a3d40, roughness: .42, metalness: .72 }),
+    glass: flat({ color: 0x2a3a48, roughness: .08, metalness: .9, envMapIntensity: 2.6 }),
+    paint: flat({ roughness: .3, metalness: .45, envMapIntensity: 1.3 }),
+    leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
+    lamp: new T.MeshBasicMaterial({ color: new T.Color(0xff9a3a).multiplyScalar(5) }),
+    candle: new T.MeshBasicMaterial({ vertexColors: true }),
+    hazard: new T.MeshBasicMaterial({ color: 0x000000 }),
+  }
+}
+
+// World-space UVs at true scale, so every scan tiles in metres.
+function worldUV(g, tile) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i))
+    const u = ay >= ax && ay >= az ? p.getX(i) : ax > az ? -p.getZ(i)*Math.sign(n.getX(i)) : p.getX(i)*Math.sign(n.getZ(i))
+    const v = ay >= ax && ay >= az ? p.getZ(i) : p.getY(i)
+    uv.setXY(i, u/tile, v/tile)
+  }
+}
+
+export function buildBlackout(group, quality = 'medium') {
+  const low = quality === 'low', mats = materials()
+  const batches = new Map(), color = new T.Color()
+  let seed = 91733
+  const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+
+  function add(key, geometry, tint = 0xffffff, map = true) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry
+    if (map && mats[key].userData.tile) worldUV(g, mats[key].userData.tile)
+    color.set(tint)
+    const c = new Float32Array(g.attributes.position.count*3)
+    for (let i = 0; i < c.length; i += 3) color.toArray(c, i)
+    g.setAttribute('color', new T.BufferAttribute(c, 3))
+    for (const name of Object.keys(g.attributes)) if (!['position','normal','uv','color'].includes(name)) g.deleteAttribute(name)
+    if (!batches.has(key)) batches.set(key, [])
+    batches.get(key).push(g)
+  }
+  function box(key, x, y, z, w, h, d, tint, bevel = 0) {
+    if (w <= .001 || h <= .001 || d <= .001) return
+    const r = Math.min(bevel, w*.45, h*.45, d*.45)
+    const g = r > .004 ? chamfer(w, h, d, r) : new T.BoxGeometry(w, h, d)
+    add(key, g.translate(x, y, z), tint)
+  }
+  function rod(key, a, b, radius, tint, sides = 6) {
+    const from = new T.Vector3(...a), to = new T.Vector3(...b), d = to.clone().sub(from)
+    const g = new T.CylinderGeometry(radius, radius, d.length(), sides, 1, true)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0), d.normalize()))
+    add(key, g.translate((a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2), tint)
+  }
+  // A wall face: u runs along it, y up, v out of the building.
+  function face(cx, cz, nx, nz) {
+    const at = (u, y, v) => [cx + u*nz + v*nx, y, cz - u*nx + v*nz]
+    const put = (key, u, y, v, w, h, depth, tint, bevel) => {
+      const [x,,z] = at(u, y, v)
+      box(key, x, y, z, nx ? depth : w, h, nx ? w : depth, tint, bevel)
+    }
+    return { at, put }
+  }
+
+  function windowAt(f, u, y0, ow, oh, style) {
+    const mid = y0 + oh/2, v = -SKIN + .015
+    if (style === 'candle') {
+      // A lit room behind half drawn cloth.
+      const g = new T.PlaneGeometry(ow, oh, 6, 6)
+      const n = f.at(1, 0, 0), o = f.at(0, 0, 0)
+      g.rotateY(Math.atan2(o[2]-n[2], n[0]-o[0]))
+      const [x,,z] = f.at(u, mid, v)
+      g.translate(x, mid, z)
+      const flat = g.toNonIndexed(), p = flat.attributes.position
+      const tints = new Float32Array(p.count*3)
+      for (let i = 0; i < p.count; i++) {
+        const along = Math.hypot(p.getX(i)-x, p.getZ(i)-z), rise = p.getY(i)-mid
+        const e = Math.max(.02, 1 - Math.hypot(along*1.5, (rise+oh*.3)*1.1)*1.05)
+        tints.set([1.5*e*e+.035, .62*e*e+.012, .18*e*e*e], i*3)
+      }
+      flat.setAttribute('color', new T.BufferAttribute(tints, 3))
+      if (!batches.has('candle')) batches.set('candle', [])
+      batches.get('candle').push(flat)
+      f.put('planks', u - ow*.34, mid, v+.04, ow*.3, oh, .02, 0x241a14)
+    } else f.put('glass', u, mid, v, ow, oh, .02, 0xffffff)
+    for (const s of [-1,0,1]) f.put('planks', u + s*(ow/2-.03), mid, v+.05, .06, oh, .06, 0x55524c)
+    for (const k of [.03, oh*.64, oh-.03]) f.put('planks', u, y0+k, v+.055, ow, .06, .06, 0x55524c)
+  }
+
+  // Masonry skin over one band of a face, with real openings (bays of equal width).
+  function band(f, key, tint, u0, u1, y0, y1, openings) {
+    const depth = SKIN, v = -SKIN/2
+    let from = u0
+    for (const o of openings) {
+      const left = o.u - o.w/2, right = o.u + o.w/2
+      f.put(key, (from+left)/2, (y0+y1)/2, v, left-from, y1-y0, depth, tint)
+      f.put(key, o.u, (y0+o.y0)/2, v, o.w, o.y0-y0, depth, tint)
+      f.put(key, o.u, (o.y1+y1)/2, v, o.w, y1-o.y1, depth, tint)
+      from = right
+    }
+    f.put(key, (from+u1)/2, (y0+y1)/2, v, u1-from, y1-y0, depth, tint)
+  }
+
+  function facade(f, u0, u1, h, key, tint, index, { ground = 0, nx }) {
+    const width = u1-u0
+    if (width < .3) return
+    const n = Math.max(1, Math.floor(width/2.15)), bay = width/n
+    const lower = [], upper = []
+    const top = h - .24
+    const split = Math.min(3.25, h)
+    for (let j = 0; j < n; j++) {
+      const u = u0 + bay*(j+.5)
+      const [px,,pz] = f.at(u, 1.5, .3)
+      if (ground === 0 && !insideAny(px, 1.5, pz) && bay > 1.3) {
+        const roll = rand()
+        const kind = roll < .42 ? 'shop' : roll < .66 ? 'shutter' : roll < .82 ? 'door' : 'window'
+        const o = kind === 'shop' ? { u, w: bay-.42, y0: .55, y1: 2.6 }
+          : kind === 'shutter' ? { u, w: bay-.5, y0: .02, y1: 2.6 }
+          : kind === 'door' ? { u, w: 1.12, y0: .02, y1: 2.55 }
+          : { u, w: Math.min(1.1, bay-.6), y0: 1.05, y1: 2.45 }
+        lower.push({ ...o, kind })
+      }
+      if (top - split > 1.25 && bay > 1.2) {
+        const [qx,,qz] = f.at(u, split+.9, .3)
+        if (!insideAny(qx, split+.9, qz)) {
+          const y0 = split + .55, oh = Math.min(1.55, top - y0 - .3)
+          upper.push({ u, w: Math.min(1.02, bay-.55), y0, y1: y0+oh })
+        }
+      }
+    }
+    if (ground < split) band(f, key, tint, u0, u1, ground, split, lower)
+    band(f, key, tint, u0, u1, Math.max(split, ground), h, upper)
+    for (const o of lower) {
+      const { u, w, y0, y1, kind } = o, oh = y1-y0
+      if (kind === 'shop') {
+        windowAt(f, u, y0, w, oh)
+        f.put('planks', u, .29, .025, w+.12, .5, .05, [0x2e3b33,0x3b2622,0x222b38,0x3a352b][index%4], .012)
+        f.put('planks', u, 2.9, .06, w+.3, .42, .1, [0x34473c,0x4a2a22,0x27344a,0x4d4534][index%4], .02)
+        for (const k of [2.66, 3.14]) f.put('concrete', u, k, .09, w+.38, .07, .18, 0x9a958c, .015)
+        // Merchandise shelves barely visible behind the pane.
+        for (const k of [1.05, 1.65]) f.put('planks', u, k, -SKIN+.04, w-.25, .04, .03, 0x6a5238)
+      } else if (kind === 'shutter') {
+        const slats = Math.round(oh/.13)
+        for (let i = 0; i < slats; i++) f.put('iron', u, y0 + oh*(i+.5)/slats, -.1 - (i%2)*.022, w, oh/slats-.008, .03, index%2 ? 0x6e7370 : 0x7c6a58)
+        f.put('trim', u, y1+.11, -.03, w+.16, .24, .2, 0xffffff, .03)
+        for (const s of [-1,1]) f.put('trim', u+s*(w/2-.03), y0+oh/2, -.07, .06, oh, .1, 0xffffff)
+        f.put('trim', u, .1, -.05, .34, .05, .05, 0xffffff, .012)
+      } else if (kind === 'door') {
+        for (const s of [-1,1]) {
+          f.put('planks', u+s*w*.25, 1.1, -SKIN+.06, w*.5-.015, 2.18, .07, [0x46332a,0x283a35,0x39302c][index%3], .012)
+          for (const k of [.55, 1.6]) f.put('planks', u+s*w*.25, k, -SKIN+.105, w*.5-.2, .72, .02, [0x3c2c25,0x21312d,0x302825][index%3], .01)
+          f.put('trim', u+s*.09, 1.1, -SKIN+.14, .035, .22, .035, 0xc9a46a, .01)
+        }
+        windowAt(f, u, 2.2, w-.05, .34)
+        f.put('concrete', u, .05, .09, w+.3, .1, .32, 0x8d8a83, .02)
+        for (const s of [-1,1]) f.put('concrete', u+s*(w/2+.09), 1.3, .035, .18, 2.6, .07, 0xa39e93, .018)
+        f.put('concrete', u, 2.68, .07, w+.46, .17, .14, 0xa39e93, .025)
+      } else {
+        windowAt(f, u, y0, w, oh)
+        f.put('concrete', u, y0-.05, .03, w+.2, .1, .16, 0x9b968c, .02)
+        for (let i = 0; i < 6; i++) f.put('trim', u - w/2 + w*(i+.5)/6, y0+oh/2, -.06, .025, oh, .025, 0x777777)
+      }
+    }
+    for (const [j, o] of upper.entries()) {
+      const { u, w, y0, y1 } = o, oh = y1-y0
+      const lit = (index*7 + j*5 + (nx ? 2 : 0)) % 11 === 3
+      windowAt(f, u, y0, w, oh, lit ? 'candle' : 'glass')
+      f.put('concrete', u, y0-.045, .035, w+.2, .09, .17, 0xa8a297, .02)
+      f.put('concrete', u, y1+.07, .02, w+.24, .15, .1, 0x989287, .02)
+      const open = rand()
+      if (open < .3) for (const s of [-1,1]) {
+        if (open < .1 && s > 0) continue
+        const su = u + s*(w*.75+.04)
+        f.put('planks', su, y0+oh/2, .045, w*.46, oh, .045, [0x3d5148,0x533a30,0x3a4658][index%3], .01)
+        for (let i = 1; i < 9; i++) f.put('planks', su, y0 + oh*i/9, .075, w*.36, .035, .02, 0x22201e)
+      }
+    }
+    // Cornice, string course and a dark stone plinth.
+    f.put('concrete', (u0+u1)/2, h-.11, .02, width+.06, .22, .2, 0x8f8a80, .03)
+    if (ground === 0 && h > 3.6) f.put('concrete', (u0+u1)/2, split+.1, .01, width, .14, .11, 0x85817a, .02)
+    if (ground === 0) {
+      let from = u0
+      for (const o of [...lower.filter(o => o.y0 < .3), { u: u1, w: 0 }]) {
+        const to = o.u - o.w/2
+        f.put('concrete', (from+to)/2, .17, -.005, to-from, .34, .07, 0x55524e, .012)
+        from = o.u + o.w/2
+      }
+    }
+  }
+
+  function fireEscape(f, u, y, nx) {
+    const w = 2.5, depth = .72
+    f.put('trim', u, y, depth/2, w, .05, depth, 0x8a7a6a)
+    for (let i = 0; i <= 8; i++) f.put('trim', u - w/2 + w*i/8, y+.5, depth, .025, 1, .025, 0x8a7a6a)
+    f.put('trim', u, y+1, depth, w, .045, .045, 0xb08a6a)
+    for (const s of [-1,1]) {
+      f.put('trim', u+s*w/2, y+1, depth/2, .045, .045, depth, 0xb08a6a)
+      rod('trim', f.at(u+s*(w/2-.15), y-.85, 0), f.at(u+s*(w/2-.15), y, depth-.05), .025, 0x8a7a6a)
+    }
+    const lu = u + (nx ? .7 : -.7)
+    for (const s of [-1,1]) rod('trim', f.at(lu+s*.22, y-.75, depth+.03), f.at(lu+s*.22, y+.05, depth+.03), .02, 0x9a8470)
+    for (let k = y-.65; k < y; k += .22) rod('trim', f.at(lu-.22, k, depth+.03), f.at(lu+.22, k, depth+.03), .014, 0x9a8470)
+  }
+
+  function building(b, index) {
+    const { x, z, w, d, h } = b
+    const key = ['brick','plaster','brick','concrete'][(index + b.tone) % 4]
+    const tint = key === 'brick' ? [0x8b9698,0x737a82,0xa3a6a0][index%3] : key === 'plaster' ? [0x8d8a7c,0x75858a,0x9a8169,0x8a776f][index%4] : 0x8a8a86
+    const arcade = x === relayShutter.x && w === relayShutter.w && Math.abs(z-relayShutter.z) < d/2
+    const lo = relayShutter.z - relayShutter.d/2, hi = relayShutter.z + relayShutter.d/2
+    if (arcade) {
+      // The shutter passage stays exactly as wide and high as the host's opening.
+      for (const [a, c] of [[z-d/2, lo], [hi, z+d/2]]) {
+        const za = a === z-d/2 ? a+SKIN : a, zc = c === z+d/2 ? c-SKIN : c
+        box(key, x, h/2, (za+zc)/2, w-SKIN*2, h, zc-za, tint)
+      }
+      box(key, x, (h+relayShutter.h)/2, relayShutter.z, w-SKIN*2, h-relayShutter.h, relayShutter.d, tint)
+      box('concrete', x, relayShutter.h+.004, relayShutter.z, w-SKIN*2, .008, relayShutter.d, 0x6a6863)
+    } else box(key, x, h/2, z, w-SKIN*2, h, d-SKIN*2, tint)
+    for (const [nx, nz] of [[0,1],[1,0],[0,-1],[-1,0]]) {
+      const width = nx ? d : w, depth = nx ? w : d
+      const cx = x + nx*depth/2, cz = z + nz*depth/2
+      const f = face(cx, cz, nx, nz)
+      const outer = Math.max(Math.abs(cx), Math.abs(cz)) > 36.05
+      // Corners belong to the z faces; x faces stop short of them.
+      const half = width/2 - (nx ? SKIN : 0)
+      if (outer) { f.put(key, 0, h/2, -SKIN/2, half*2, h, SKIN, tint); continue }
+      const options = { nx }
+      if (arcade && nx) {
+        const a = (lo - cz) * -nx, c = (hi - cz) * -nx
+        const u0 = Math.min(a, c), u1 = Math.max(a, c)
+        facade(f, -half, u0, h, key, tint, index, options)
+        facade(f, u1, half, h, key, tint, index+1, options)
+        facade(f, u0, u1, h, key, tint, index, { ...options, ground: relayShutter.h })
+      } else facade(f, -half, half, h, key, tint, index, options)
+      const front = !insideAny(...f.at(0, 1.5, .5))
+      if (front && width > 5.5 && (index + nx + nz*2 + 8) % 4 === 1 && h > 4.6) fireEscape(f, width*.18, 3.36, nx)
+      if (front) for (const s of [-1, 1]) {
+        if (!nz || (s > 0) !== (index%2 === 0)) continue
+        const u = s*(width/2-.16)
+        if (arcade && nx) continue
+        rod('iron', f.at(u, .25, .085), f.at(u, h-.3, .085), .06, 0x77746c, 8)
+        rod('iron', f.at(u, .26, .085), f.at(u+.02, .08, .26), .06, 0x77746c, 8)
+        for (let y = .8; y < h; y += 1.4) f.put('trim', u, y, .05, .19, .05, .1, 0xffffff)
+      }
+    }
+    // Parapet, chimneys, vents and the odd water tank.
+    box('concrete', x, h+.05, z, w+.1, .1, d+.1, 0x77736c, .025)
+    for (let i = 0; i < 3; i++) {
+      const px = x + (rand()-.5)*(w-1.6), pz = z + (rand()-.5)*(d-1.6)
+      const tall = .5 + rand()*.9
+      box(i ? 'brick' : 'iron', px, h+tall/2, pz, .5+rand()*.7, tall, .5+rand()*.5, i ? 0x8a7a72 : 0x7c807e, .03)
+      if (i) for (const s of [-1,1]) rod('trim', [px+s*.13, h+tall, pz], [px+s*.13, h+tall+.34, pz], .08, 0xb27a5a)
+      else rod('trim', [px, h+tall, pz], [px, h+tall+1.7, pz], .018, 0xffffff)
+    }
+  }
+
+  function crates(b) {
+    const { x, z, w, h, d } = b
+    const nx = Math.max(1, Math.round(w/1.15)), ny = Math.max(1, Math.round(h/.72)), nz = Math.max(1, Math.round(d/1.15))
+    const sw = w/nx, sh = h/ny, sd = d/nz
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+      const cx = x - w/2 + sw*(i+.5), cy = sh*(j+.5), cz = z - d/2 + sd*(k+.5)
+      const tint = [0xc7a67e,0xa98c6c,0xd4b58a,0x8f7a64][(i*3+j*5+k*7)%4]
+      box('planks', cx, cy, cz, sw-.07, sh-.05, sd-.07, tint, .02)
+      // Battens stand proud of the boards on every edge.
+      for (const a of [-1,1]) for (const c of [-1,1]) {
+        box('planks', cx+a*(sw/2-.07), cy, cz+c*(sd/2-.07), .11, sh-.02, .11, 0x80684e, .018)
+        box('planks', cx, cy+a*(sh/2-.065), cz+c*(sd/2-.04), sw-.16, .1, .07, 0x80684e, .016)
+        box('planks', cx+c*(sw/2-.04), cy+a*(sh/2-.065), cz, .07, .1, sd-.16, 0x80684e, .016)
+      }
+      for (const c of [-1,1]) rod('planks', [cx-sw*.36, cy-sh*.34, cz+c*(sd/2-.032)], [cx+sw*.36, cy+sh*.34, cz+c*(sd/2-.032)], .028, 0x80684e, 4)
+    }
+  }
+
+  function skip(b, index) {
+    const { x, z, w, h, d } = b
+    const tint = [0x5f7468, 0x7d5442, 0x56687a, 0x8a7440][index%4]
+    box('iron', x, h/2+.03, z, w-.14, h-.14, d-.14, tint)
+    // Pressed ribs, rolled rim, corner posts and skids.
+    for (const s of [-1,1]) {
+      for (let u = -w/2+.42; u < w/2-.3; u += .62) box('iron', x+u, h/2, z+s*(d/2-.055), .14, h-.3, .07, tint, .025)
+      for (let u = -d/2+.42; u < d/2-.3; u += .62) box('iron', x+s*(w/2-.055), h/2, z+u, .07, h-.3, .14, tint, .025)
+      box('iron', x, h-.07, z+s*(d/2-.06), w, .14, .12, 0x4a4540, .045)
+      box('iron', x+s*(w/2-.06), h-.07, z, .12, .14, d, 0x4a4540, .045)
+      box('iron', x, .11, z+s*(d/2-.06), w, .12, .12, 0x3a3734, .03)
+      for (const t of [-1,1]) box('iron', x+s*(w/2-.07), h/2, z+t*(d/2-.07), .14, h-.04, .14, 0x4a4540, .04)
+    }
+    box('iron', x, h-.04, z, w-.2, .05, d-.2, 0x55504a, .015)
+  }
+
+  function blocks(b) {
+    const { x, z, w, h, d } = b
+    const courses = Math.max(1, Math.round(h/.52)), ch = h/courses
+    const long = w >= d, span = long ? w : d
+    for (let j = 0; j < courses; j++) {
+      const n = Math.max(1, Math.round(span/1.25))
+      for (let i = 0; i < n + (j%2); i++) {
+        const step = span/n, a = Math.max(0, (i - (j%2)*.5)*step), c = Math.min(span, (i+1 - (j%2)*.5)*step)
+        const u = (a+c)/2 - span/2, len = c-a-.025
+        box('concrete', x + (long ? u : 0), ch*(j+.5), z + (long ? 0 : u), long ? len : w-rand()*.04, ch-.018, long ? d-rand()*.04 : len, [0xa09c92,0x8b8982,0x989086][(i+j)%3], .045)
+      }
+    }
+  }
+
+  function barrier(b) {
+    const { x, z, w, h, d } = b
+    const long = w >= d, span = long ? w : d, deep = long ? d : w
+    const half = deep/2
+    const shape = new T.Shape()
+    const profile = [[-half,0],[half,0],[half,h*.14],[half*.52,h*.36],[half*.4,h],[-half*.4,h],[-half*.52,h*.36],[-half,h*.14]]
+    profile.forEach(([px,py], i) => i ? shape.lineTo(px,py) : shape.moveTo(px,py))
+    const n = Math.max(1, Math.round(span/1.9)), len = span/n
+    for (let i = 0; i < n; i++) {
+      const g = new T.ExtrudeGeometry(shape, { depth: len-.09, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 1, bevelOffset: -.025 })
+      g.translate(0, 0, -(len-.09)/2)
+      if (long) g.rotateY(Math.PI/2)
+      const u = -span/2 + len*(i+.5)
+      g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
+      add('concrete', g, [0xbab5a8,0xa5a197,0xb0a898][i%3])
+      // Faded hazard paint on the crest.
+      for (let k = -1; k <= 1; k++) box('paint', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
+    }
+  }
+
+  function parapet(b) {
+    const { x, z, w, h, d } = b
+    box('stone', x, (h-.12)/2, z, w-.06, h-.12, d-.06, 0x8d877d)
+    box('concrete', x, h-.06, z, w+.05, .12, d+.05, 0x99948a, .035)
+    const long = w > d, span = long ? w : d
+    for (let u = -span/2+.3; u <= span/2; u += 4.4) box('concrete', x+(long?u:0), h/2, z+(long?0:u), long?.5:w+.04, h, long?d+.04:.5, 0x8a857c, .03)
+  }
+
+  function wall(b, index) {
+    const { x, z, w, h, d } = b
+    const long = w >= d, span = long ? w : d, deep = long ? d : w
+    const key = h > 3 ? (index%3 ? 'brick' : 'concrete') : 'brick'
+    box(key, x, h/2, z, w-.05, h-.08, d-.05, key === 'brick' ? 0x858e92 : 0x97958e)
+    box('concrete', x, h-.06, z, w+.06, .12, d+.06, 0xa19c92, .03)
+    box('concrete', x, .14, z, w+.02, .28, d+.02, 0x5d5a55, .015)
+    const n = Math.max(1, Math.round(span/2.6))
+    for (let i = 0; i <= n; i++) {
+      const u = -span/2 + .17 + (span-.34)*i/n
+      box('concrete', x+(long?u:0), h/2, z+(long?0:u), long?.34:deep+.03, h-.04, long?deep+.03:.34, 0x8f8b83, .025)
+    }
+    if (h > 3) for (const s of [-1,1]) {
+      const off = s*(deep/2+.045), a = -span/2+.4, c = span/2-.4
+      rod('iron', [x+(long?a:off), h-.55, z+(long?off:a)], [x+(long?c:off), h-.55, z+(long?off:c)], .045, 0x6a6258)
+      for (let u = -span/2+1.3; u < span/2-.8; u += 2.6) {
+        box('iron', x+(long?u:s*(deep/2+.03)), 1.5, z+(long?s*(deep/2+.03):u), long?.5:.06, .66, long?.06:.5, 0x777d7a, .012)
+        rod('trim', [x+(long?u:off), 1.83, z+(long?off:u)], [x+(long?u:off), h-.55, z+(long?off:u)], .018, 0xffffff)
+      }
+    }
+  }
+
+  // Covered halls: cast slab, deep joists and ducting overhead; the taller one carries a floor of flats.
+  function hall(b, index) {
+    const { x, y, z, w, h, d } = b
+    box('concrete', x, y+.14, z, w, .28, d, 0x6f6c66)
+    box(h > 1.4 ? 'concrete' : 'iron', x, y+h-.06, z, w+.12, .12, d+.12, 0x77736c, .03)
+    for (let u = -w/2+.35; u < w/2; u += 1.75) box('concrete', x+u, y-.015, z, .22, .06, d-.1, 0x8a867e, .012)
+    for (const s of [-1,1]) {
+      box('concrete', x, y+.12, z+s*(d/2+.02), w+.1, .34, .12, 0x8d897f, .025)
+      box('concrete', x+s*(w/2+.02), y+.12, z, .12, .34, d+.1, 0x8d897f, .025)
+    }
+    rod('iron', [x-w/2+.2, y-.16, z-d*.22], [x+w/2-.2, y-.16, z-d*.22], .13, 0x8b9092, 8)
+    for (const k of [.18,.24]) rod('trim', [x-w/2+.2, y-.07, z+d*k], [x+w/2-.2, y-.07, z+d*k], .025, 0xffffff)
+    for (let u = -w/2+1.2; u < w/2; u += 2.6) for (const s of [-1,1]) rod('trim', [x+u+s*.13, y, z-d*.22], [x+u+s*.13, y-.16, z-d*.22], .012, 0xffffff)
+    // Dead fluorescent fittings.
+    for (let u = -w/2+2; u < w/2-1; u += 3.4) {
+      box('trim', x+u, y-.07, z+d*.02, 1.3, .09, .24, 0xaaaaaa, .02)
+      box('glass', x+u, y-.12, z+d*.02, 1.2, .03, .14, 0xffffff)
+    }
+    if (h <= 1.4) return
+    const key = 'plaster', tint = index%2 ? 0x76848a : 0x93836e
+    box(key, x, y+h/2+.1, z, w-SKIN*2, h-.32, d-SKIN*2, tint)
+    for (const [nx,nz] of [[0,1],[1,0],[0,-1],[-1,0]]) {
+      const width = nx ? d : w, depth = nx ? w : d
+      const f = face(x+nx*depth/2, z+nz*depth/2, nx, nz)
+      const half = width/2 - (nx ? SKIN : 0), n = Math.floor(half*2/2.1), bay = half*2/n
+      const open = Array.from({ length: n }, (_, j) => ({ u: -half+bay*(j+.5), w: 1.05, y0: y+.75, y1: y+h-.55 }))
+      band(f, key, tint, -half, half, y+.28, y+h-.12, open)
+      for (const [j,o] of open.entries()) {
+        windowAt(f, o.u, o.y0, o.w, o.y1-o.y0, (j+nx*2+nz) === 1 ? 'candle' : 'glass')
+        f.put('concrete', o.u, o.y0-.045, .03, o.w+.2, .09, .15, 0xa8a297, .02)
+      }
+    }
+  }
+
+  function planter(b) {
+    const { x, z, w, h, d } = b
+    for (const s of [-1,1]) {
+      box('stone', x, h/2, z+s*(d/2-.14), w, h, .28, 0xa19a8e, .045)
+      box('stone', x+s*(w/2-.14), h/2, z, .28, h, d-.56, 0x978f84, .045)
+    }
+    box('concrete', x, h-.14, z, w-.5, .14, d-.5, 0x2b2119)
+    for (let i = 0; i < (low ? 18 : 34); i++) {
+      const g = new T.IcosahedronGeometry(.13 + rand()*.2, 1)
+      const p = g.attributes.position
+      for (let k = 0; k < p.count; k++) {
+        const wobble = .65 + .7*Math.abs(Math.sin(p.getX(k)*91 + p.getY(k)*53 + p.getZ(k)*37))
+        p.setXYZ(k, p.getX(k)*wobble, p.getY(k)*wobble*.8, p.getZ(k)*wobble)
+      }
+      g.translate(x + (rand()-.5)*(w-1), h + rand()*.16, z + (rand()-.5)*(d-1))
+      add('leaf', g, [0x1d2b1c,0x27331f,0x182419,0x353523][i%4])
+    }
+  }
+
+  // The stalled taxi fills the large cover footprint in the arrivals lane.
+  function taxi(b) {
+    const { x, z, w, h, d } = b
+    const yellow = 0x8a6a1c
+    box('paint', x, .72, z, w, .82, d, yellow, .2)
+    box('paint', x-.38, 1.3, z, w-.86, .42, d-.04, yellow, .1)
+    box('glass', x-.38, 1.66, z, w-.98, .42, d-.1, 0xffffff, .09)
+    box('glass', x+w/2-.62, 1.35, z, .46, .46, d-.16, 0xffffff, .16)
+    box('paint', x-.45, h-.1, z, w-1.02, .19, d-.08, yellow, .09)
+    for (const u of [-w/2+.14, -.75, .6, w/2-.99]) box('paint', x+u, 1.66, z, .11, .46, d-.06, yellow, .03)
+    box('trim', x, .42, z, w+.05, .2, d+.02, 0x555555, .06)
+    box('trim', x-.4, h+.07, z, .55, .15, .3, 0x999999, .05)
+    for (const s of [-1,1]) {
+      for (const u of [-w*.31, w*.31]) {
+        const side = z + s*(d/2-.11)
+        rod('trim', [x+u, .4, side-.14*s], [x+u, .4, side+.14*s], .4, 0x1c1c1c, 16)
+        add('trim', new T.CircleGeometry(.4, 16).rotateY(s > 0 ? 0 : Math.PI).translate(x+u, .4, side+.14*s), 0x141414)
+        add('paint', new T.CircleGeometry(.22, 14).rotateY(s > 0 ? 0 : Math.PI).translate(x+u, .4, side+.145*s), 0x777770)
+      }
+      for (let i = 0; i < 12; i++) box('paint', x-1.2+i*.19, .98, z+s*(d/2+.004), .095, .095, .008, i%2 ? 0xbbbbaa : 0x111111)
+      for (const u of [-.9, .55]) box('trim', x+u, 1.2, z+s*(d/2+.012), .2, .04, .025, 0x999999, .01)
+      for (const u of [-w/2-.005, w/2+.005]) box('hazard', x+u, .86, z+s*(d/2-.3), .03, .13, .24, 0xffffff, .012)
+      box('hazard', x+w*.36, .92, z+s*(d/2+.008), .2, .08, .014, 0xffffff)
+    }
+    for (let i = 0; i < 4; i++) box('trim', x+w/2+.008, .55+i*.09, z, .012, .045, d*.42, 0x888888)
+  }
+
+  let house = 0
+  for (const [i, b] of boxes.entries()) {
+    if (b.kind === 'lodge') building(b, house++)
+    else if (b.kind === 'curb') (Math.max(b.w, b.d) > 12 ? parapet : barrier)(b)
+    else if (b.kind === 'bin') {
+      if (b.w > 4.4 && b.h > 2 && b.z > 16) taxi(b)
+      else if (b.tone === 1) crates(b)
+      else if (b.tone === 2 && b.h < 1.6) blocks(b)
+      else skip(b, i)
+    } else if (b.kind === 'panel') {
+      if (b.h < 2.7 && Math.min(b.w, b.d) > 1.1 && b.tone === 2) blocks(b)
+      else wall(b, i)
+    } else if (b.kind === 'spruce') planter(b)
+    else if (b.kind === 'canopy') hall(b, i)
+    else throw new Error('Unmapped footprint: ' + b.kind)
+  }
+
+  // Sodium bulkhead lamps: a bracket, a cast hood and a caged bowl you can see.
+  for (const l of lamps) {
+    if (!l.fixture) continue
+    const { x, y, z } = l
+    add('lamp', new T.SphereGeometry(.09, 10, 8).scale(1, .75, 1).translate(x, y, z), 0xffffff, false)
+    add('trim', new T.ConeGeometry(.24, .15, 10).translate(x, y+.11, z), 0x666055)
+    for (let i = 0; i < 4; i++) {
+      const a = i*Math.PI/2 + .78
+      rod('trim', [x+Math.cos(a)*.14, y+.07, z+Math.sin(a)*.14], [x+Math.cos(a)*.07, y-.12, z+Math.sin(a)*.07], .008, 0xffffff, 4)
+    }
+    rod('trim', [x, y+.18, z], [x, y+.34, z], .025, 0xffffff)
+  }
+
+  // Sagging service cables strung between roofs.
+  /** @type {[number[], number[], number][]} */
+  const cables = [
+    [[-15,4.9,32.4],[17,5.9,30],1.3], [[-11,4.8,20],[8.5,5.5,20],.8], [[-12.5,5.1,2],[-8.5,5.6,4],.35],
+    [[8.5,5.6,3],[12,4.5,7],.3], [[-9.45,5.9,-14],[-17,5.8,-18],.5], [[-3.85,6,-18],[3.7,5,-16],.45],
+    [[10.45,4.9,-9],[14,4.9,-9],.2], [[-23,4.1,-32],[13,5.6,-32.5],2], [[-27,4.5,6],[-21,3.7,19],.7], [[16.75,4.6,9],[8.5,5.7,19],.6],
+    [[-25,4,13],[-17.5,5.2,8],.5],
+  ]
+  for (const [a, c, sag] of cables) {
+    const points = Array.from({ length: 17 }, (_, i) => {
+      const t = i/16
+      return new T.Vector3(a[0]+(c[0]-a[0])*t, a[1]+(c[1]-a[1])*t - sag*4*t*(1-t), a[2]+(c[2]-a[2])*t)
+    })
+    add('trim', new T.TubeGeometry(new T.CatmullRomCurve3(points), 32, .018, 4), 0x222222)
+  }
+
+  const root = new T.Group()
+  root.name = 'Rain District'
+  for (const [key, list] of batches) {
+    const geometry = mergeGeometries(list)
+    for (const g of list) g.dispose()
+    geometry.computeBoundingSphere()
+    const mesh = new T.Mesh(geometry, mats[key])
+    mesh.name = 'Rain District / ' + key
+    mesh.castShadow = !['lamp','candle','hazard','glass'].includes(key)
+    mesh.receiveShadow = mesh.material.isMeshStandardMaterial
+    mesh.matrixAutoUpdate = false
+    root.add(mesh)
+  }
+  for (const [key, mat] of Object.entries(mats)) if (!batches.has(key)) mat.dispose()
+  group.add(root)
+
+  // Halos around the fixtures and soft cones of lit rain below them: two draws.
+  const glow = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true,
+    vertexShader: `
+      attribute float fade; varying float vFade; varying vec3 vN, vE;
+      void main(){ vFade = fade; vec4 p = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vE = -p.xyz; gl_Position = projectionMatrix*p; }`,
+    fragmentShader: `
+      varying float vFade; varying vec3 vN, vE;
+      void main(){
+        float soft = pow(abs(dot(normalize(vN), normalize(vE))), 2.5);
+        float near = smoothstep(.6, 3.5, length(vE));
+        gl_FragColor = vec4(vec3(1., .46, .12)*soft*vFade*vFade*near*.11, 1.);
+      }`
+  })
+  const cones = lamps.filter(l => l.fixture && l.power >= .5).map(l => {
+    const drop = l.y - .05
+    const g = new T.ConeGeometry(Math.min(1.9, drop*.62), drop, 20, 1, true).translate(l.x, l.y-drop/2, l.z)
+    const p = g.attributes.position
+    g.setAttribute('fade', new T.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => (p.getY(i)-(l.y-drop))/drop), 1))
+    return g
+  })
+  const cone = new T.Mesh(mergeGeometries(cones), glow)
+  cone.name = 'Rain District / lamp haze'
+  cone.renderOrder = 12
+  cone.userData.skipDeckReflection = true
+  group.add(cone)
+
+  // Dynamic lights: four follow the lamps nearest the eye (avatars, wet glints), one is the taxi's hazards.
+  const pool = Array.from({ length: 4 }, () => new T.PointLight(0xff8a2a, 0, 9, 2))
+  const hazardLight = new T.PointLight(0xff8c10, 0, 7, 2)
+  hazardLight.position.set(1.6, 1, 19.6)
+  group.add(...pool, hazardLight)
+  const real = lamps.filter(l => l.fixture)
+  return (time, camera) => {
+    const eye = camera?.position
+    if (eye) {
+      const sorted = real.map(l => ({ l, d2: (l.x-eye.x)**2 + (l.z-eye.z)**2 })).sort((a, b) => a.d2-b.d2)
+      const edge = sorted[pool.length].d2
+      pool.forEach((light, i) => {
+        const { l, d2 } = sorted[i]
+        light.position.set(l.x, l.y-.15, l.z)
+        // Fade to nothing where the next lamp would take over, so none pops.
+        light.intensity = 7 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
+      })
+    }
+    const on = time % 1.05 < .52
+    mats.hazard.color.setRGB(on ? 4 : .12, on ? 1.5 : .045, on ? .1 : .005)
+    hazardLight.intensity = on ? 7 : 0
+    mats.candle.color.setScalar(.92 + .09*Math.sin(time*9.7) + .06*Math.sin(time*23.3))
+  }
+}

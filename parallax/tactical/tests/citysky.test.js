@@ -52,24 +52,17 @@ test('all four exterior sectors clear the playable map and cover the spawn skyli
   assert.ok(triangles<140000,`unexpected geometry cost: ${triangles}`)
 })
 
-test('storm field, airborne traffic, turbine and distant lightning evolve in real time',()=>{
+test('overcast, rain and stratus keep evolving while the grid is down',()=>{
   const {tick,camera,find}=world()
-  const sky=find('cold front'), storm=sky.material.uniforms
-  const taxi=find('taxi hulls'),bus=find('airbus hulls')
-  const a=taxi.instanceMatrix.array.slice(),b=bus.instanceMatrix.array.slice()
-  assert.equal(find('sheet lightning').visible,false)
+  const storm=find('cold front').material.uniforms
   assert.equal(storm.flash.value,0)
   tick(9.43,camera)
   assert.equal(storm.flash.value,1)
-  assert.equal(find('sheet lightning').visible,true)
-  assert.notDeepEqual(taxi.instanceMatrix.array,a)
-  assert.notDeepEqual(bus.instanceMatrix.array,b)
-  assert.equal(find('crown turbine').rotation.z,-9.43*.38)
   tick(12,camera)
-  assert.equal(find('sheet lightning').visible,false)
   assert.equal(storm.time.value,12)
   assert.equal(find('windblown rain').material.uniforms.time,storm.time)
   assert.equal(find('low stratus').material.uniforms.field,storm.field)
+  assert.equal(find('taxi hulls'),undefined)
 })
 
 test('rain is cheaper on low graphics and clears the physical transit gallery',()=>{
@@ -89,7 +82,7 @@ test('facade shader patches match this Three.js version and hold a shared flash 
   const shader={vertexShader:reference.vertexShader,fragmentShader:reference.fragmentShader,uniforms:{}}
   find('skyline sector 0').material.onBeforeCompile(shader)
   assert.ok(shader.vertexShader.includes('vCity=vec4(uv,cladding)'))
-  assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance+=indoor'))
+  assert.ok(shader.fragmentShader.includes('beacon'))
   assert.ok(shader.fragmentShader.includes('vapor*(1.+.34*cityFlash)'))
   assert.equal(shader.uniforms.cityFlash,find('cold front').material.uniforms.flash)
 })
@@ -114,44 +107,19 @@ test('rounded towers carry finite, varied curtain wall normals and real projecti
   assert.ok(tapered>glazed*.45)
   assert.ok(angles.size>170)
   assert.ok(lights>500)
-  assert.ok(find('coronas').geometry.attributes.position.count>300)
 })
 
-test('a moving camera can shed and restore rain and flyovers in the same buffers',()=>{
+test('a moving camera can shed and restore rain in the same buffers',()=>{
   const {tick,find,camera}=world('high')
   const rain=find('windblown rain'),geometry=rain.geometry
   const indices=geometry.index
   assert.equal(rain.userData.skipDeckReflection,true)
-  const routes=['taxi','airbus'].map(type=>['hulls','lamps','wakes'].map(part=>find(type+' '+part)))
   tick(3.21,camera,false)
-  const counts=routes.map(([hulls])=>hulls.count)
-  const poses=routes.map(([hulls])=>hulls.instanceMatrix.array.slice())
   assert.equal(geometry.drawRange.count,indices.count)
   tick(3.21,camera,true)
   assert.equal(geometry.drawRange.count%6,0)
   assert.ok(geometry.drawRange.count>0&&geometry.drawRange.count<indices.count*.32)
-  for(const [i,[hulls,lamps,wakes]] of routes.entries()){
-    assert.ok(hulls.count>0&&hulls.count<=counts[i]*.6)
-    assert.equal(hulls.count,lamps.count)
-    assert.equal(wakes.visible,false)
-    assert.deepEqual(hulls.instanceMatrix.array.slice(0,hulls.count*16),poses[i].slice(0,hulls.count*16))
-    const lanes=new Set()
-    for(let j=0;j<hulls.count;j++){
-      const m=hulls.instanceMatrix.array,x=m[j*16],z=m[j*16+2]
-      lanes.add(Math.abs(x)>Math.abs(z)?'x'+Math.sign(x):'z'+Math.sign(z))
-    }
-    assert.equal(lanes.size,4)
-  }
-  tick(6.1,camera,true)
+  tick(6.1,camera)
   assert.equal(geometry.index,indices)
-  assert.notDeepEqual(routes[0][0].instanceMatrix.array,poses[0])
-  tick(3.21,camera)
   assert.equal(geometry.drawRange.count,indices.count)
-  for(const [i,[hulls,lamps,wakes]] of routes.entries()){
-    for(const part of [hulls,lamps,wakes]){
-      assert.equal(part.visible,true)
-      assert.equal(part.count,counts[i])
-      assert.deepEqual(part.instanceMatrix.array,poses[i])
-    }
-  }
 })

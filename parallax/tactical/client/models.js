@@ -1,31 +1,33 @@
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
+import { mapId } from '../shared/arena.js'
 import { createAthlete } from './avatars.js'
-import { createGauntlet, createTerminal } from './gloves.js'
-import { createCoilGlow, createTagger, createWristFlash, createWristModule } from './taggers.js'
+import { createHand } from './gloves.js'
+import { createFlashgun, createViewFlashgun, LAMP } from './flashgun.js'
+import { retro } from './flash.js'
 
-export { createTagger } from './taggers.js'
+export { createFlashgun as createTagger }
 
 export function createAvatar(team, id = 0) {
-  return createAthlete(team, createTagger, id)
+  return createAthlete(team, createFlashgun, id)
 }
 
-const { clamp, damp, smoothstep } = THREE.MathUtils
+const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
 const launch = { pulse: 1.06, gust: .67, vector: .91, prism: 1.57 }
 const validHand = hand => Number.isFinite(hand?.x) && Number.isFinite(hand?.y) ? hand : null
 const toggle = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
 
-function makeInstrument(id) {
-  const model = createWristModule(id)
-  const flash = createWristFlash(id)
-  const glow = createCoilGlow(id)
-  model.add(flash, glow)
-  const cell = model.getObjectByName('powerCell')
-  const rotor = model.getObjectByName('inductionRotor')
-  const meter = model.getObjectByName('chargeMeter/light')
-  // Each view owns its draw range. The rest of the rigid kit stays cached.
-  meter.geometry = meter.geometry.clone()
-  return { model, flash, glow, cell, rotor, meter, dock: cell.position.clone() }
+// Light spilling round the back of the head when the tube fires.
+function flareTexture() {
+  const size = 64, data = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const d = Math.hypot((i % size + .5) / size - .5, (Math.floor(i / size) + .5) / size - .5) * 2
+    data.set([255, 255, 255, 255 * Math.max(0, 1 - d) ** 2], i * 4)
+  }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
 }
 
 export function createViewModel(camera) {
@@ -33,11 +35,12 @@ export function createViewModel(camera) {
   group.name = 'First person'
   const mount = new THREE.Group()
   mount.name = 'Carry'
-  const support = createGauntlet(true), grip = createGauntlet(false)
-  const terminal = createTerminal()
-  group.add(support.frame, grip.frame, mount, terminal.panel)
+  mount.rotation.order = 'YXZ'
+  const support = createHand(true), grip = createHand(false)
+  group.add(support.frame, grip.frame, mount)
   camera.add(group)
   const rack = new Map()
+  const map = flareTexture()
   const offset = new THREE.Vector3()
   const tip = new THREE.Vector2()
   const contact = new THREE.Vector3()
@@ -49,7 +52,13 @@ export function createViewModel(camera) {
   function equip(id) {
     if (current) current.model.visible = false
     if (!rack.has(id)) {
-      const entry = makeInstrument(id)
+      const entry = createViewFlashgun(id)
+      entry.flare = new THREE.Sprite(new THREE.SpriteMaterial({
+        map, color: 0xf3f6ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+      }))
+      entry.flare.name = 'lensFlare'
+      entry.flare.position.set(0, .108, entry.model.userData.front - .02)
+      entry.model.add(entry.flare)
       rack.set(id, entry)
       mount.add(entry.model)
     }
@@ -64,9 +73,8 @@ export function createViewModel(camera) {
     time = state.time ?? time + step
     const id = state.gun ?? 'pulse'
     if (id !== activeId) equip(id)
-    const { cell, dock, flash, glow, rotor, meter, model } = current
+    const { cell, dock, flare, lamp, model } = current
     const fraction = clamp((state.ammo ?? GEAR[id].mag) / GEAR[id].mag, 0, 1)
-    meter.geometry.setDrawRange(0, Math.ceil(fraction * 5) * (meter.geometry.index.count / 5))
     const speed = clamp(state.speed ?? 0, 0, 6)
     const timing = state.reloadTime || GEAR[id].reload
     const reload = state.reload > 0 ? clamp(1 - state.reload / timing, 0, 1) : 0
@@ -80,67 +88,68 @@ export function createViewModel(camera) {
     localAge = !right ? 10 : firing && !wasFiring ? 0 : localAge + step
     wasFiring = firing
     const age = Math.min(localAge, Math.max(0, state.fireAge ?? 10))
-    const impulse = age < .27 ? (1 - Math.exp(-125 * age)) * Math.exp(-20 * age) * launch[id] : 0
-    const pulse = age < .13 ? 1 - age / .13 : 0
-    const team = state.team === 'b' ? 'b' : 'a'
-    draw = Math.max(0, draw - step * 3.6)
+    const impulse = age < .3 ? (1 - Math.exp(-90 * age)) * Math.exp(-16 * age) * launch[id] : 0
+    const pulse = age < .09 ? 1 - age / .09 : 0
+    draw = Math.max(0, draw - step * 3.2)
     link = damp(link, progress > 0 ? 1 : 0, 14, step)
-    focus = damp(focus, state.aim && !progress && !reload ? 1 : 0, 17, step)
-    motion = damp(motion, Math.min(1, speed / 5.4), 11, step)
+    focus = damp(focus, state.aim && !progress && !reload ? 1 : 0, 15, step)
+    motion = damp(motion, Math.min(1, speed / 5.4), 9, step)
     lean = damp(lean, state.crouch ? 1 : 0, 10, step)
-    horizontal = damp(horizontal, clamp(state.swayX ?? 0, -.059, .059), 12, step)
-    vertical = damp(vertical, clamp(state.swayY ?? 0, -.052, .052), 12, step)
+    // The strobe is heavy: it trails the view and settles late.
+    horizontal = damp(horizontal, clamp(state.swayX ?? 0, -.059, .059), 7, step)
+    vertical = damp(vertical, clamp(state.swayY ?? 0, -.052, .052), 7, step)
     stride += step * (5.8 + speed * 1.3) * Math.min(1, speed * 2)
 
     const free = 1 - focus
     const roll = motion * Math.sin(stride) * free
     const bob = motion * Math.cos(stride * 2) * free
-    const breath = (1 - .62 * motion) * Math.sin(time * 2.63) * free
+    const breath = (1 - .62 * motion) * Math.sin(time * 1.9) * free
     const lowering = smoothstep(draw, 0, 1)
-    const recoil = impulse * (1 - focus * .53)
+    const recoil = impulse * (1 - focus * .45)
     const narrow = clamp(1.65 - camera.aspect, 0, .57)
     const common = {
-      time, team,
+      time,
       aimX: Number.isFinite(input?.aimX) ? input.aimX : .5,
       aimY: Number.isFinite(input?.aimY) ? input.aimY : .5,
       clench: motion + impulse + .7 * focus,
     }
     grip.update({
-      ...common, hand: right,
-      x: .749 - .052 * focus + .074 * narrow + horizontal * .38 + .011 * roll - .094 * lift + .05 * link,
-      y: .781 - .028 * focus + .012 * bob + .005 * breath + .33 * vertical + .009 * lean +
-        .34 * lowering + .21 * link + .034 * lift,
-      depth: .394 + .035 * focus + .012 * roll - .045 * recoil - .011 * lift,
-      roll: .51 - .16 * focus + .04 * roll - .59 * lift + .39 * lowering,
-      pitch: -.56 - .27 * focus + .035 * breath + .13 * lift - .45 * lowering,
-      twist: .17 - .36 * lift, kick: .21 * recoil, flash: pulse,
+      ...common, hand: right, holding: true,
+      x: .795 - .08 * focus + .074 * narrow + horizontal * .6 + .016 * roll - .1 * lift + .02 * link,
+      y: .945 - .045 * focus + .018 * bob + .006 * breath + .5 * vertical + .012 * lean +
+        .42 * lowering + .26 * link - .17 * lift - .016 * recoil,
+      depth: .43 + .03 * focus + .012 * roll - .055 * recoil,
+      roll: .35, pitch: -.6, twist: .17 - .36 * lift, kick: .2 * recoil,
     }, camera, step)
-    // The instrument is keyed to the rigid dorsal plate, not to the moving
-    // fingertip. The hand remains free to close a pinch beneath the field.
-    mount.quaternion.copy(grip.hand.quaternion)
-    mount.position.set(0, .041, .0325).applyQuaternion(mount.quaternion).add(grip.frame.position)
-    model.position.z = .012 * lowering + .006 * impulse
-    model.rotation.y = .28 * lowering
 
-    // Build the exchange path in module space. A free support hand follows
-    // the cell, while an actual tracked hand always owns its wrist position.
+    // The strobe rides in the fist. A tracked hand steers it, within reason.
+    const held = grip.reach
+    mount.position.copy(grip.frame.position).add(grip.palm)
+    mount.position.z += .014 * recoil
+    mount.rotation.set(
+      .06 + .24 * recoil + .22 * lift - .55 * lowering - .5 * link - vertical * 1.1 + .012 * bob +
+        held * clamp(right?.pitch || 0, -1, 1) * .35,
+      lerp(.34 - .14 * focus, .14 + clamp(right?.yaw || 0, -1, 1) * .35, held) + horizontal * 1.6 - .2 * lift,
+      lerp(-.07, clamp(-(right?.roll || 0), -1.2, 1.2) * .55, held) + .045 * roll - .62 * lift + .4 * lowering,
+    )
+
+    // The spent cell drops from the butt; the other hand slaps a fresh one home.
     cell.position.copy(dock)
-    cell.position.z += .044 * release
-    cell.position.y += .014 * release
-    cell.position.x -= .208 * release
-    cell.rotation.y = -.94 * release
-    cell.rotation.z = .36 * release
+    cell.position.y -= .085 * release
+    cell.position.x -= .11 * release
+    cell.position.z += .02 * release
+    cell.rotation.z = -.8 * release
     contact.copy(cell.position).applyQuaternion(model.quaternion).add(model.position)
       .applyQuaternion(mount.quaternion).add(mount.position)
+    support.frame.visible = !!left || support.reach > .02 || reload > 0 || link > .03
     support.update({
       ...common, hand: left, contact, grab: input ? 0 : grab,
-      x: .253 + .043 * focus - .074 * narrow + horizontal * .27 + .008 * roll + .302 * grab + .172 * link,
-      y: .868 - .035 * focus + .012 * bob + .007 * breath + .25 * vertical + .009 * lean +
-        .088 * lowering - .018 * grab - .184 * link,
-      depth: .444 + .067 * focus - .014 * roll - .075 * grab + .016 * link,
-      roll: .39 + .05 * roll + .77 * grab - .42 * link,
-      pitch: -.38 - .2 * focus + .029 * breath + .02 * grab + .24 * link,
-      twist: .2 - .49 * grab - .19 * link, kick: 0, flash: 0,
+      x: .27 + horizontal * .27 + .008 * roll + .22 * lift + .14 * link,
+      y: 1.3 - .25 * lift - .46 * link + .012 * bob + .25 * vertical,
+      depth: .45 - .05 * grab,
+      roll: .39 + .77 * grab - .42 * link,
+      pitch: -.38 + .02 * grab + .24 * link,
+      twist: .2 - .49 * grab - .19 * link, kick: 0,
     }, camera, step)
 
     if (input && release > 0) {
@@ -148,27 +157,13 @@ export function createViewModel(camera) {
       contact.sub(model.position).applyQuaternion(inverse.copy(model.quaternion).invert())
       cell.position.copy(dock).lerp(contact, release)
     }
-    rotor.rotation.z += step * model.userData.rpm * (1 + 8 * pulse + 4 * release)
-    rotor.scale.setScalar(.93 + .07 * fraction + .055 * Math.sin(time * 2.4) + .12 * pulse)
-    rotor.visible = fraction > 0 || release > .3
-    glow.visible = rotor.visible || pulse > 0
-    glow.scale.setScalar(glow.userData.radius * (4.4 + 3.9 * pulse))
-    glow.material.opacity = .19 + .09 * fraction + .046 * Math.sin(time * 3.2) + .62 * pulse
-    flash.visible = pulse > 0
-    if (flash.visible) {
-      flash.scale.setScalar(.98 + (1 - pulse) * 1.72)
-      flash.rotation.z = time * 23
-      flash.children[0].material.opacity = pulse * .92
-    }
-    meter.visible = release < .2
-    terminal.panel.visible = link > .03
-    if (terminal.panel.visible) {
-      offset.set(.001, .053, .058).applyQuaternion(support.hand.quaternion)
-      terminal.panel.position.copy(support.frame.position).add(offset)
-      terminal.panel.rotation.set(-.19, .15, -.1 + .025 * Math.sin(time * 2.2))
-      terminal.panel.scale.setScalar(Math.max(.01, link))
-      terminal.fill.scale.x = terminal.fill.scale.z = Math.max(.001, progress)
-    }
+    // The amber lamp goes dark on discharge and swells as the capacitor refills.
+    const charge = fraction > 0 ? smoothstep(age / GEAR[id].interval, .15, 1) : 0
+    lamp.material.color.setHex(LAMP).multiplyScalar(.08 + charge * (1.25 + .08 * Math.sin(time * 7)) * (1 - release))
+    const level = mapId === 'ridge' ? retro.retroPower.value : pulse * .6
+    flare.visible = pulse > 0
+    flare.material.opacity = .8 * level
+    flare.scale.setScalar(.13 + .07 * pulse)
 
     offset.copy(grip.tip).applyMatrix4(camera.projectionMatrix)
     tip.set(.5 + offset.x * .5, .5 - offset.y * .5)
@@ -178,15 +173,12 @@ export function createViewModel(camera) {
     group.removeFromParent()
     support.dispose()
     grip.dispose()
-    for (const { flash, glow, meter } of rack.values()) {
-      glow.material.dispose()
-      meter.geometry.dispose()
-      flash.children[0].material.dispose()
-      for (const child of flash.children) child.geometry.dispose()
+    map.dispose()
+    for (const { flare, lamp } of rack.values()) {
+      flare.material.dispose()
+      lamp.material.dispose()
+      lamp.geometry.dispose()
     }
-    terminal.panel.traverse(child => {
-      if (child instanceof THREE.Mesh) child.geometry.dispose()
-    })
   }
 
   update({ gun: 'pulse' }, 0)

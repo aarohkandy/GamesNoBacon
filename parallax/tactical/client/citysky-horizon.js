@@ -102,7 +102,7 @@ class Facade {
 
 function cityMaterial(flash) {
   const material=new T.MeshStandardMaterial({
-    vertexColors:true, metalness:.56, roughness:.43, fog:false, envMapIntensity:.58,
+    vertexColors:true, metalness:.56, roughness:.43, fog:false, envMapIntensity:.25,
   })
   // The window pattern is procedural in local facade metres. Lighting is PBR
   // on every pane. Its tinted blinds depend on both a room and a floor mask.
@@ -134,52 +134,20 @@ function cityMaterial(flash) {
       vec2 cell = floor(panel);
       vec2 f = fract(panel);
       vec2 outer = abs(f-.5);
+      // Blackout: dead glass, a very few battery lit rooms, aircraft lamps only.
       if(zone>.5 && zone<4.5) {
-        float floorSeed=suite(vec2(cell.y,number));
         float light=suite(cell+number);
-        float bay=suite(floor(cell*vec2(.34,1.))+number);
-        float wide=float(zone>1.5);
-        vec2 lip=vec2(.456,.326+.063*wide);
-        vec2 inset=1.-smoothstep(lip-aa*.53,lip+aa*.53,outer);
+        vec2 inset=1.-smoothstep(vec2(.34,.28)-aa*.53,vec2(.34,.28)+aa*.53,outer);
         float pane=inset.x*inset.y;
-        float transom=1.-smoothstep(.028,.028+aa.y*.6,abs(f.y-.594));
-        float storey=step(.61,floorSeed);
-        float blind=mix(1.,.32,step(.61,light)*step(.41+bay*.33,f.y));
-        float room=smoothstep(.43,.65,light*.28+floorSeed*.34+bay*.38);
-        float office=suite(floor(cell*vec2(.145,.50))+number);
-        vec3 indoor=mix(vec3(.38,.64,.92),vec3(1.,.63,.315),step(.45,office));
-        indoor=mix(indoor,vec3(.82,.92,1.),smoothstep(.74,.94,bay));
-        vec3 tenant=mix(vec3(.007,.016,.024),vec3(.028,.071,.109),bay);
-        // A moving grazing reflection uses the actual camera and the varying
-        // glass normal, rather than painting stripes into a static window.
-        vec3 facadeNormal=normalize(cross(dFdx(vCityPosition),dFdy(vCityPosition)));
-        vec3 reflectedSky=reflect(normalize(vCityPosition-cameraPosition),facadeNormal);
-        float fluting=.5+.5*sin(vCity.x*.47+number+reflectedSky.x*6.4);
-        float fresnel=pow(1.-abs(dot(facadeNormal,normalize(cameraPosition-vCityPosition))),3.);
-        float shine=smoothstep(.21,.94,reflectedSky.y)*.061+fresnel*.085;
-        float facing=.5+.5*clamp(dot(facadeNormal,normalize(vec3(.82,.3,-.38))),-1.,1.);
-        vec3 glass=tenant*(.44+.76*fluting)*(.72+floorSeed*.40);
-        float louver=1.-smoothstep(.27,.27+aa.y*4.,abs(fract(f.y*5.)-.5));
-        float grille=mix(1.,.65+.35*louver,float(zone>2.5));
-        diffuseColor.rgb=mix(diffuseColor.rgb,glass,pane)*grille;
-        diffuseColor.rgb*=mix(.32,1.,smoothstep(.006,.058+aa.y,f.y));
-        roughnessFactor=mix(.56,.11+.078*light,pane);
-        metalnessFactor=mix(.54,.45,pane);
-        float stripLight=1.-smoothstep(.035,.052+aa.y*.5,abs(f.y-(.708+.056*light)));
-        float officeSpine=1.-smoothstep(.018,.033+aa.x*.36,abs(f.x-.47));
-        float occlusion=mix(.25,1.,smoothstep(.13,.44,f.y+bay*.12));
-        float frame=(1.-.81*transom)*(1.-.54*officeSpine);
-        totalEmissiveRadiance+=indoor*(.032+.14*light+.21*stripLight+.068*storey)
-          *room*blind*pane*frame*occlusion;
-        totalEmissiveRadiance+=vec3(.20,.46,.71)*pane*shine*(.45+.65*fluting);
-        totalEmissiveRadiance+=vec3(.008,.020,.034)*pane*facing*bay;
-        float gasket=1.-smoothstep(.012,.022+aa.y*.4,abs(f.y-.049));
-        totalEmissiveRadiance+=gasket*mix(vec3(.043,.080,.12),vec3(.18,.098,.032),office)*(.22+.75*storey);
+        diffuseColor.rgb=mix(diffuseColor.rgb*.3,vec3(.006,.01,.017),pane);
+        roughnessFactor=mix(.7,.16,pane);
+        metalnessFactor=.4;
+        totalEmissiveRadiance+=vec3(.9,.42,.13)*pane*step(.992,light)*(.25+.5*suite(cell*1.7+number));
       }
       if(zone>4.5){
-        float dropout=zone>6.5?smoothstep(.03,.07,abs(fract(vCity.x*.27)-.5)):1.;
-        totalEmissiveRadiance+=diffuseColor.rgb*dropout*(zone>5.5?3.1:1.24);
-        diffuseColor.rgb*=.18;
+        float beacon=step(5.5,zone)*(1.-step(6.5,zone));
+        totalEmissiveRadiance+=diffuseColor.rgb*beacon*2.6;
+        diffuseColor.rgb*=.08;
         metalnessFactor=.06;
       }
     `).replace('#include <opaque_fragment>',`
@@ -188,15 +156,15 @@ function cityMaterial(flash) {
       float heightBlur=smoothstep(32.,102.,vCityPosition.y);
       float mist=1.-exp(-.0052*max(cityDistance-34.,0.));
       mist=mix(mist,.91,heightBlur*.39);
-      vec3 vapor=mix(vec3(.080,.134,.201),vec3(.109,.163,.234),heightBlur);
+      vec3 vapor=mix(vec3(.022,.032,.052),vec3(.030,.044,.070),heightBlur);
       float bright=pow(max(dot(normalize(cityRay),normalize(vec3(-.35,.36,-.84))),0.),8.);
-      vapor+=vec3(.057,.084,.12)*bright;
+      vapor+=vec3(.016,.024,.038)*bright;
       outgoingLight+=vec3(.032,.061,.092)*cityFlash*(.25+.75*bright);
       outgoingLight=mix(outgoingLight,vapor*(1.+.34*cityFlash),min(mist,.96));
       #include <opaque_fragment>
     `)
   }
-  material.customProgramCacheKey=()=> 'rain-district-facades-4'
+  material.customProgramCacheKey=()=> 'rain-district-blackout-1'
   return material
 }
 
