@@ -22,7 +22,7 @@ const urls = {
 let stage
 
 async function build(spec) {
-  const key = spec.who + (spec.raw ? ':raw' : '')
+  const key = spec.who + (spec.raw ? ':raw' : '') + (spec.hide ?? '')
   if (stage?.key === key) return stage
   const gltf = cache.get(spec.who) ?? await loader.loadAsync(spec.url ?? urls[spec.who])
   cache.set(spec.who, gltf)
@@ -32,6 +32,7 @@ async function build(spec) {
   scene.background = new THREE.Color(0x05080b)
   scene.add(model)
   model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false } })
+  for (const name of spec.hide ?? []) model.traverse(o => { if (o.name === name) o.visible = false })
   const mixer = new THREE.AnimationMixer(model)
   const idle = gltf.animations.find(a => /idle/i.test(a.name))
   if (idle) { mixer.clipAction(idle).play(); mixer.update(.01) }

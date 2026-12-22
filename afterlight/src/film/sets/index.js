@@ -11,12 +11,18 @@ const sets = {
   deck: () => import('./deck.js'),
   wheelhouse: () => import('./wheelhouse.js'),
   memory: () => import('./memory.js'),
+  sump: () => import('./sump.js'),
+  office: () => import('./office.js'),
+  vault: () => import('./office.js'),
+  ward: () => import('./office.js'),
+  heights: () => import('./heights.js'),
+  tower: () => import('./tower.js'),
 };
 
 export async function createSet(name, { renderer, quality = 'medium' }) {
   const kit = createKit(renderer, quality);
   const { default: build } = await sets[name]();
-  const set = await build(kit);
+  const set = await build(kit, name);
   await kit.ready();
   // Lamps breathe a little; each keeps its own rhythm.
   const flames = set.practicals.filter(x => x.light).map(x => ({ light: x.light, base: x.light.intensity }));
