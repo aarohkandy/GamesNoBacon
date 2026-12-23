@@ -660,7 +660,7 @@ function operate(game, p, b, radio) {
   // Yield to human teammates unless dropping our progress would lose the round.
   if (!p.interact && radio.deploy && radio.deploy.by !== p.id && now - radio.deploy.time < .15) return false
   if (p.team === 'b' && site.remaining < RULES.unlink * (1 - (p.interact || 0))) return false
-  const human = game.players.find(q => !q.bot && q.team === p.team && onObjective(game, q))
+  const human = game.players.find(q => q !== p && !q.bot && q.team === p.team && onObjective(game, q))
   const remaining = game.device?.remaining ?? game.remaining
   const mustFinish = human && p.interact > human.interact &&
     remaining <= (1 - human.interact) * holdSeconds(game) + .2

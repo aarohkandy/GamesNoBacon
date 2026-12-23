@@ -219,7 +219,8 @@ function createTags(root) {
   function burst(s) {
     const normal = s.hit ? null : surfaceNormal(s.dest, s.dir)
     if (!s.hit && !normal) return
-    const start = s.dest.clone().addScaledVector(normal || s.dir, normal ? .014 : -.035)
+    // On a man it starts clear of his coat, which stands well outside the hit box.
+    const start = s.dest.clone().addScaledVector(normal || s.dir, normal ? .014 : -.22)
     if (normal === UP) start.y += floorHeight(start.x, start.z)
     if (normal) {
       marks.push({ start, normal, color: HOLE, size: .026 + Math.random() * .016, age: 0 })
@@ -251,9 +252,9 @@ function createTags(root) {
         .multiplyScalar(wisp ? .55 : 1.1 + Math.random() * 1.6)
       velocity.y += wisp ? .2 : .6
       particles.push({
-        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .72 : .85, age: 0,
+        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .8 : .9, age: 0,
         life: wisp ? .45 + Math.random() * .25 : .2 + Math.random() * .18,
-        size: wisp ? .3 : .02
+        size: wisp ? .46 : .024
       })
     }
   }
