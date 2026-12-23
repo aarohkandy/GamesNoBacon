@@ -66,7 +66,7 @@ function survey(model, neck, head) {
   const axisZ = y => lerp(N.z, H.z, clamp((y - N.y) / (H.y - N.y), 0, 1))
   const BINS = 72, DY = .005, DR = .005, Y0 = H.y - .34, NY = 72, NR = 56
   const skin = new Float32Array(BINS * NY), cloth = new Float32Array(BINS * NY), top = new Float32Array(BINS * NR).fill(-1)
-  const chin = [], worn = [] // worn: the clothes, whose own raised collars get tucked under the new piece
+  const chin = [], worn = [] // worn: the clothes, whose own raised collars get pressed under the new piece
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3()
   model.traverse(o => {
     if (!o.isMesh || !o.visible) return
@@ -139,38 +139,6 @@ function survey(model, neck, head) {
     for (let i = -3; i <= 3; i++) { const q = ((s + i) % SEG + SEG) % SEG; low[q] = Math.min(low[q], y) }
   }
   return { N, H, axisZ, worn, inverse, neckRadius, skinRadius: (theta, y) => Math.min(.09, radius(skin, theta, y, 1)), surface, clothRadius: (theta, y) => radius(cloth, theta, y), chinLimit: low }
-}
-
-// The coats and jumpers keep their torn, raised necklines; pressed down here so they lie under the new piece.
-// Vertices only move, so no new holes open.
-function tuck({ worn, inverse, axisZ, H }, profiles, from) {
-  const top = H.y - .088 // above every shoulder: the drape was laid on whatever is lower than this
-  const p = new THREE.Vector3(), down = new THREE.Vector3(), toLocal = new THREE.Matrix3()
-  for (const { mesh, P, under: flesh } of worn) {
-    let moved = null
-    toLocal.setFromMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld).invert())
-    for (let i = 0; i < P.length / 3; i++) {
-      p.fromArray(P, i * 3)
-      const z = p.z - axisZ(p.y), r = Math.hypot(p.x, z)
-      const profile = profiles[((Math.round((Math.atan2(p.x, z) / TAU + .5) * SEG) % SEG) + SEG) % SEG]
-      const drape = profile.slice(from, -3), reach = drape.at(-1)[0]
-      // only the raised, torn neckline of a coat is pressed down; its shoulders are never moved
-      if (r > reach + (flesh ? .06 : .025) || (!flesh && p.y < top)) continue
-      // the height of the new piece at this distance out
-      let under = drape[0][1]
-      for (let k = 1; k < drape.length; k++) if (r > drape[k - 1][0]) {
-        const [r0, y0] = drape[k - 1], [r1, y1] = drape[k]
-        under = lerp(y0, y1, clamp((r - r0) / Math.max(1e-5, r1 - r0), 0, 1))
-      }
-      const drop = p.y - (flesh ? under - .032 : Math.max(under - .012, top - .025)) // skin stays well under the cloth
-      if (drop <= 0) continue
-      moved ??= movable(mesh.geometry)
-      down.set(0, -drop, 0).applyMatrix3(toLocal)
-      const position = moved.attributes.position
-      position.setXYZ(i, position.getX(i) + down.x, position.getY(i) + down.y, position.getZ(i) + down.z)
-    }
-    if (moved) { moved.computeBoundingSphere(); mesh.geometry = moved }
-  }
 }
 
 // The head mesh stops at the base of the neck in a stepped edge. Its open rim is drawn down and in,
@@ -460,9 +428,8 @@ export function fitCollar(model, who) {
     skinIndex.set([0, 1, 2, 0], i * 4)
     skinWeight.set([...weightAt(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2], follow[i] ?? 0), 0], i * 4)
   }
-  // the clothes underneath give way to the new piece (Sil's coat only needs its neckline pressed down)
-  if (who === 'sil') tuck(body, profiles, LIP + 2 + WALL)
-  else press(body, profiles, 2 + (LIP >> 1), (x, y, z, row) => weightAt(x, y, z, hugs(row)), style.wraps)
+  // the clothes underneath give way to the new piece
+  press(body, profiles, 2 + (LIP >> 1), (x, y, z, row) => weightAt(x, y, z, hugs(row)), style.wraps)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))

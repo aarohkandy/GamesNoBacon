@@ -171,7 +171,11 @@ col = col + (lipc - col) * np.clip(lips * 1.15, 0, 1)[:, None]
 col = mix(col, (.30, .13, .12), inner.astype(np.float32) * .6)
 col = mix(col, tuple(np.float32(ROLES[role]['brow']) ** .45), brow * (.30 + .45 * n4))
 d, r = worley(P, .11, 50)
-col = mix(col, tuple(np.float32(ROLES[role]['brow']) ** .42), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
+grey = role in ('ines', 'oda')  # brown under grey hair read as dirt
+col = mix(col, (.45, .43, .40) if grey else tuple(np.float32(ROLES[role]['brow']) ** .42), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1) * (.3 if grey else 1))
+if 'headscarf' in ROLES[role]:  # the small shadow the rolled hem throws on the forehead and temples
+    hem = hairline(P, by) + .4 - .15 * np.sin(P[:, 0] * 1.3) * np.sin(P[:, 2] * .9)
+    col = col * (1 - .34 * smooth(-1.1, -.15, hem) * (P[:, 1] > -3.0))[:, None]
 
 # ---- height (cm)
 h = (vnoise(P, .8, 6) - .5) * .012 + (vnoise(P, .24, 7) - .5) * .007 + (n4 - .5) * .0028

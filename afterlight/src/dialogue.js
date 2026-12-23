@@ -57,11 +57,18 @@ export class DialogueTrack {
     const stamp = ++this.#stamp;
     this.#activity(this.#volume > 0);
     // An interrupted fetch must never hold the score or auto-play indefinitely.
-    this.#watchdog = setTimeout(() => {
+    // A set compiling can block the page past the limit while the voice plays on: that is no stall.
+    const arm = from => this.#watchdog = setTimeout(() => {
       if (stamp !== this.#stamp) return;
-      this.stop();
-      this.#error(new Error('Voice playback stalled'));
+      const {audio} = this.#clip;
+      if (audio.ended) this.stop();
+      else if (audio.currentTime > from) arm(audio.currentTime);
+      else {
+        this.stop();
+        this.#error(new Error('Voice playback stalled'));
+      }
     }, Math.ceil(this.remaining * 1000) + 5000);
+    arm(this.#clip.audio.currentTime || 0);
     this.#clip.audio.play().catch(error => {
       if (stamp !== this.#stamp) return;
       this.stop();

@@ -77,6 +77,8 @@ export async function wearHead(name, model, load, lite = false) {
   }
   const jaw = head.getObjectByName('jaw');
   if (jaw) top.attach(jaw);
+  // the headscarf covers the ear, and the pencil tucked behind it showed through as a red dot
+  if (meshes.some(mesh => mesh.name === 'headscarf')) model.traverse(o => { if (/^pencil_/.test(o.name)) o.visible = false; });
   for (const mesh of meshes) {
     if (mesh.name === 'hair' && groomFile) continue; // export-time cards, only a fallback without a groom
     const bones = mesh.skeleton.bones.map(b => model.getObjectByName(b.name) ?? b);

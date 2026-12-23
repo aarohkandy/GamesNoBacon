@@ -130,9 +130,8 @@ async function startStory(opts) {
     sound ??= soundscape.wrap(createSound())
     sound.setVolume(opts.volume)
     sound.unlock()
-    const { scene, flash } = renderer.world
-    crew ??= (await optional['./crew.js']?.())?.createCrew(scene, flash) ?? noCrew
-    await crew.ready
+    const { flash } = renderer.world
+    await createNightCrew()
     source = opts.camera ? await cameraSource() : createMouseSource()
     if (mine !== attempt) return source.dispose()
     // The title hands throw their light, then the district goes black.
@@ -173,7 +172,8 @@ async function startStory(opts) {
       onDone: () => endStory()
     })
     sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
-    warmUp()
+    // The night's own lamps are in the scene now; take their stand-ins out so the count stays the same.
+    for (const light of standIns.splice(0)) renderer.world.scene.remove(light)
   } catch (err) {
     source?.dispose()
     thrown = false
@@ -184,13 +184,24 @@ async function startStory(opts) {
   }
 }
 
-// One of each of the crew, a burst and a shield, drawn once before the night starts.
-function warmUp() {
-  const { pose } = story.run.state, ahead = [-Math.sin(pose.yaw), -Math.cos(pose.yaw)]
+// How many lamps are in the scene is part of every shader. These hold the places of the three the story
+// adds, so the title and the loading screen compile the same shaders the night uses.
+const standIns = []
+
+async function createNightCrew() {
+  const { scene, flash } = renderer.world
+  crew ??= (await optional['./crew.js']?.())?.createCrew(scene, flash) ?? noCrew
+  await crew.ready
+}
+
+// Behind the loading screen: everyone, a burst and a shield are drawn once, so nothing is left to compile
+// after Start.
+function warmUp(pose) {
+  const ahead = [-Math.sin(pose.yaw), -Math.cos(pose.yaw)]
   const { flash, scene } = renderer.world
   if (crew.alive?.()) return
-  ;['prybar', 'prybar', 'prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line'].forEach((kind, i) =>
-    crew.spawn(kind, pose.x + ahead[0] * 6 + (i - 4) * .6 * ahead[1], pose.z + ahead[1] * 6 - (i - 4) * .6 * ahead[0]))
+  ;['prybar', 'prybar', 'prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line', 'torch'].forEach((kind, i) =>
+    crew.spawn(kind, pose.x + ahead[0] * 6 + (i - 4) * .6 * ahead[1], pose.z + ahead[1] * 6 - (i - 4) * .6 * ahead[0], true))
   crew.update(.016, { player: pose, slow: 1 })
   flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
   // The people met at the end of a place wear kits the crew does not: build each of them once too.
@@ -737,6 +748,10 @@ async function boot() {
       renderer.world.scene.add(spill)
     }
     document.getElementById('match-form').inert = false
+    await createNightCrew()
+    for (let i = 0; i < 3; i++) standIns.push(new THREE.PointLight(0xffffff, 0, 1))
+    renderer.world.scene.add(...standIns)
+    warmUp(TITLE)
     for (const id of ['carry', 'carry-mouse']) document.getElementById(id).removeAttribute('disabled')
     publishDiagnostics()
     requestAnimationFrame(frame)

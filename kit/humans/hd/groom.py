@@ -826,7 +826,7 @@ def cap_mesh(head, ext=0.0, nu=60, nv=13):
             p, n = (pole, up) if j == nv else head.ray(dir_of(th, ph))  # one point at the top, so it welds
             verts.append(p + n * .0024)
             nrms.append((n + (p - O).normalized()).normalized())
-            uvs.append((i / nu, t ** 1.25))
+            uvs.append((i / nu, .012 + .976 * t ** 1.25))  # off the map's ends: mips wrap them into a dashed line
     for i in range(nu):
         for j in range(nv):
             a = i * (nv + 1) + j

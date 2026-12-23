@@ -38,12 +38,12 @@ async function initialize() {
   }) : undefined
   // Initializing a task consumes the loader's global ModuleFactory. A distinct
   // module URL runs its initializer again while reusing the same WASM binary.
-  const makeHands = (delegate: 'CPU' | 'GPU') => HandLandmarker.createFromOptions({
-    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands-' + delegate,
+  const makeHands = (delegate: 'CPU' | 'GPU', numHands = 2) => HandLandmarker.createFromOptions({
+    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands-' + delegate + numHands,
   }, {
     baseOptions: { modelAssetPath: '/vision/hand_landmarker.task', delegate },
     runningMode: 'VIDEO',
-    numHands: 2,
+    numHands,
     minHandDetectionConfidence: 0.45,
     minHandPresenceConfidence: 0.45,
     minTrackingConfidence: 0.5,
@@ -56,10 +56,32 @@ async function initialize() {
     tracker = 'CPU'
     return makeHands(tracker)
   })
+  // With fewer hands in view than it may find, the model searches the whole picture for palms again on
+  // every frame. So while only one hand is up, a one-hand tracker takes over, and the two-hand one looks
+  // for the other hand a few times a second (soon enough for a burst with both fists).
+  const ALONE = 500, LOOK = 250
+  type Choice = { delegate: 'CPU' | 'GPU'; numHands: number }
+  const loaded = new Map<string, HandLandmarker>()
+  if (hands) loaded.set(tracker + 2, hands)
+  const load = async ({ delegate, numHands }: Choice) => {
+    if (!loaded.has(delegate + numHands)) loaded.set(delegate + numHands, await makeHands(delegate, numHands))
+  }
+  let forced: Choice | undefined // only for measuring on a real machine
+  let alone = -1, looked = -Infinity
   function track(image: ImageBitmap, time: number) {
+    const one = loaded.get(tracker + 1)
+    const single = !!one && alone >= 0 && time - alone >= ALONE && time - looked < LOOK
+    if (!single) looked = time
+    const by = forced?.delegate ?? tracker
+    const hunting = forced?.numHands ?? (single ? 1 : 2)
+    const task = forced ? loaded.get(by + hunting)! : single ? one : hands!
     const start = performance.now()
-    const found = hands!.detectForVideo(image, time)
-    return { landmarks: found.landmarks, worldLandmarks: found.worldLandmarks, tracker, ms: performance.now() - start }
+    const found = task.detectForVideo(image, time)
+    const ms = performance.now() - start
+    const count = found.landmarks?.length ?? 0
+    if (count !== 1) alone = -1
+    else if (alone < 0) alone = time
+    return { landmarks: found.landmarks, worldLandmarks: found.worldLandmarks, tracker: by, ms, looked: hunting }
   }
 
   const cadence = new HandCadence()
@@ -73,7 +95,7 @@ async function initialize() {
         const poses = body?.landmarks ?? []
         const found = hands && (campaign || cadence.shouldRun(poses, time)) ? track(image, time) : undefined
         send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: found?.landmarks ?? [],
-          world: found?.worldLandmarks, tracker: found?.tracker, ms: found?.ms } })
+          world: found?.worldLandmarks, tracker: found?.tracker, ms: found?.ms, looked: found?.looked } })
       } finally {
         body?.close()
       }
@@ -106,18 +128,23 @@ async function initialize() {
     }
   }
 
-  self.onmessage = ({ data }: MessageEvent<Capture | Feed | { width: number }>) => {
+  self.onmessage = ({ data }: MessageEvent<Capture | Feed | { width: number } | { force: Choice | undefined }>) => {
     if ('frames' in data) return void pull(data).catch(report)
     if ('width' in data) return void (inputWidth = data.width)
+    if ('force' in data) {
+      const { force } = data
+      return void (force ? load(force) : Promise.resolve()).then(() => { forced = force; send({ type: 'ready' }) }, report)
+    }
     const { image, time, campaign = false, body = true } = data
     run(image, time, campaign, body)
   }
+  if (role === 'hands' || role === 'hands-gpu') await load({ delegate: tracker, numHands: 1 }).catch(error => console.warn('One-hand tracking unavailable', error))
   // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
   // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
   try {
     const blank = new OffscreenCanvas(64, 48)
     blank.getContext('2d')
-    hands?.detectForVideo(blank, 0)
+    for (const task of loaded.values()) task.detectForVideo(blank, 0)
   } catch (error) {
     console.warn('Hand warm-up skipped', error)
   }

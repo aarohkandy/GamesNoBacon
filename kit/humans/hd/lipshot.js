@@ -69,7 +69,12 @@ window.face = async spec => {
   }
   if (!s.fill) s.scene.add(s.fill = new T.DirectionalLight(0xd4deee, 0), s.fill.target)
   s.fill.intensity = spec.fill ?? 0; s.fill.position.copy(camera.position); s.fill.target.position.copy(target)
+  s.set.group.visible = !spec.bare_set; s.scene.background = spec.bare_set ? new T.Color(0x39414f) : s.set.background
   for (let i = 0; i < 3; i++) { s.set.update(1 + i / FPS, 1 / FPS, camera); lens.render(s.scene, camera, null, null, 1 / FPS) }
+  if (spec.pick) { // which mesh is under this pixel
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(spec.pick[0] / W * 2 - 1, 1 - spec.pick[1] / H * 2), camera)
+    console.warn('pick', ray.intersectObject(s.actor.root, true).slice(0, 4).map(h => `${h.object.name}/${h.object.material.name}@${h.distance.toFixed(3)} rgb ${h.object.material.color?.getHexString()}`).join(' | '))
+  }
   const copy = taken[spec.name] = Object.assign(document.createElement('canvas'), { width: W, height: H })
   copy.getContext('2d').drawImage(renderer.domElement, 0, 0)
   if (!spec.zoom) return renderer.domElement.toDataURL('image/jpeg', .95)

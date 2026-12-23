@@ -354,12 +354,15 @@ const RAYS = async () => {
       };
       const speaker = set.actors[m.speaker.toLowerCase()];
       const object = m.insert || /insert|bag/.test(out.kind);
+      let aimed = shot.target; // what the picture is of, for how far away is "in front of it"
+      let self = null;
       if (m.ending) { // the object is the subject
         const prop = set.scene.children.find(o => o.userData.radius && o.visible);
         if (prop) {
           const at = prop.position.clone().add(new T.Vector3(0, prop.userData.height / 2, 0));
           const index = things.filter(t => { for (let o = t; o; o = o.parent) if (o === prop) return true; return false; });
           for (const t of index) things.splice(things.indexOf(t), 1);
+          aimed = at;
           out.blocked = blocked(at, Math.min(.12, prop.userData.radius * .5));
           if (out.blocked >= .34) flag('ending object blocked');
         }
@@ -377,6 +380,7 @@ const RAYS = async () => {
         if (!subject) { flag('nobody in the picture'); }
         else {
           const head = subject.head(new T.Vector3()), p = place(head);
+          aimed = head; self = subject.name;
           out.subject = subject.name;
           out.head = +p.ry.toFixed(3); // half height in -1..1 is the whole head as a share of picture height
           out.blocked = +blocked(head, .07, subject.name).toFixed(2);
@@ -385,7 +389,7 @@ const RAYS = async () => {
           if (out.blocked >= .34) flag((spoken ? 'speaker' : subject.name) + ' head blocked');
           else if (out.chest >= .67 && out.kind !== 'ots') flag('chest blocked');
           if (!p.front || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) flag((spoken ? 'speaker' : subject.name) + ' head outside the frame');
-          else if (Math.abs(p.x) + p.rx > 1.02 || Math.abs(p.y) + p.ry > 1.02) flag('head cut by the frame edge');
+          else if (Math.abs(p.x) + p.rx * .7 > 1 || Math.abs(p.y) + p.ry * .7 > 1) flag('face cut by the frame edge');
           if (spoken && ['cu', 'ots', 'tight', 'choose', 'profile'].includes(out.kind) && p.ry < .09) flag('head tiny in a close shot');
           if (p.ry > .8) flag('head fills the picture');
           if (speaker && !speaker.root.visible && m.cast.includes(speaker.name)) flag('speaker is hidden');
@@ -403,6 +407,29 @@ const RAYS = async () => {
         if (in3(-1, -1 / 3)) flag(a.name + ' face in the left third while choosing');
         if (in3(1 / 3, 1)) flag(a.name + ' face in the right third while choosing');
       }
+      // how much of the picture is something standing well in front of what it is a picture of
+      {
+        const far = eye.distanceTo(aimed) * .6;
+        let n = 0;
+        const fill = new Map();
+        for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) {
+          ray.setFromCamera(new T.Vector2((i - 4) * .22, (j - 2) * .4), camera);
+          ray.near = .08; ray.far = far; ray.camera = camera;
+          const hit = ray.intersectObjects(things, false)[0];
+          let first = hit ? hit.distance : Infinity, name = hit?.object ?? null;
+          // over a shoulder, the listener in front is the point
+          if (out.kind !== 'ots') for (const [who, parts] of baked) {
+            if (who === self) continue;
+            for (const part of parts) { const d = personHit(part, far); if (d < first) { first = d; name = who; } }
+          }
+          if (name) { n++; fill.set(name, (fill.get(name) ?? 0) + 1); }
+        }
+        out.foreground = +(n / 45).toFixed(2);
+        if (out.foreground >= .3 && !object) {
+          flag(`foreground covers ${Math.round(out.foreground * 100)}% of the frame`);
+          for (const [b, k] of fill) blockers.set(b, (blockers.get(b) ?? 0) + k);
+        }
+      }
       // is the lens inside something, or nearly touching it
       let closest = .15, touching = null;
       const all = [...things.map(o => ({mesh:o})), ...[...baked.values()].flat().map(p => ({part:p}))];
@@ -416,7 +443,11 @@ const RAYS = async () => {
         for (let i = 0; i < p.count; i += 3) {
           read(i, tri.a); read(i + 1, tri.b); read(i + 2, tri.c);
           const d = tri.closestPointToPoint(eye, near).distanceTo(eye);
-          if (d < closest) { closest = d; touching = part ? part.name : mesh; }
+          if (d < closest) {
+            const seen = near.clone().project(camera);
+            const inView = Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1 && near.clone().applyMatrix4(camera.matrixWorldInverse).z < -.08;
+            if (inView) { closest = d; touching = part ? part.name : mesh; } else out.beside = Math.min(out.beside ?? 1, +d.toFixed(3));
+          }
         }
       }
       if (touching) { out.near = +closest.toFixed(3); blockers.set(touching, (blockers.get(touching) ?? 0)); flag(`surface ${Math.round(closest * 100)} cm from the lens`); }
@@ -472,13 +503,21 @@ async function rays() {
   const kinds = {};
   for (const m of flagged) for (const f of new Set(m.flags.map(f => f.replace(/^(mara|sil|teo|ines|oda|speaker) /, '').replace(/ \d+ cm/, '').replace(/inside .*/, 'inside a mesh')))) kinds[f] = (kinds[f] ?? 0) + 1;
   console.log('\n==== RAY PASS ====');
+  const lines = new Map();
   for (const m of flagged) {
-    console.log(`RAY | ${m.node}:${m.line} | ${m.set} | ${m.kind} ${m.subject ?? ''}${m.choosing ? ' choosing' : ''} | ${m.flags.join(', ')}` +
-      ` | blocked ${m.blocked ?? '-'} head ${m.head ?? '-'}${m.by ? ' | by ' + m.by.join('; ') : ''}`);
+    const key = [m.node, m.line, m.set, m.kind, m.subject, m.choosing, m.insert, m.flags.map(f => f.replace(/\d+/g, '')).join()].join('|');
+    const had = lines.get(key);
+    if (!had) lines.set(key, {...m, times:1});
+    else lines.set(key, {...((m.blocked ?? 0) + (m.foreground ?? 0) > (had.blocked ?? 0) + (had.foreground ?? 0) ? m : had), times:had.times + 1});
+  }
+  for (const m of lines.values()) {
+    console.log(`RAY | ${m.node}:${m.line} | ${m.set} | ${m.kind} ${m.subject ?? ''}${m.choosing ? ' choosing' : ''}${m.insert ? ' ' + m.insert : ''} | ${m.flags.join(', ')}` +
+      ` | blocked ${m.blocked ?? '-'} head ${m.head ?? '-'} x${m.times}${m.by ? ' | by ' + m.by.join('; ') : ''}`);
   }
   console.log(JSON.stringify(kinds));
   console.log(`${measured.length}/${all.length} cameras measured in ${Math.round((Date.now() - started) / 1000)} s, ${flagged.length} flagged, ` +
-    `${new Set(flagged.map(m => m.node + ':' + m.line)).size} scene lines.`);
+    `${new Set(flagged.map(m => m.node + ':' + m.line + ':' + m.set)).size} of ${new Set(measured.map(m => m.node + ':' + m.line + ':' + m.set)).size} moments` +
+    ` (${new Set(flagged.filter(m => m.flags.some(f => !/while choosing/.test(f))).map(m => m.node + ':' + m.line + ':' + m.set)).size} leaving out faces in a side third while choosing).`);
 
   if (process.env.RENDER === '0') return flagged.length;
   // picture only what was flagged: one per scene, shot and complaint

@@ -4,6 +4,7 @@
 // balance:[r,g,b] is the camera's white balance, before the tone curve (default suits warm lamps; [1,1,1] = off).
 // lens.setQuality('low'|'medium'|'high')   low = grade only; medium/high add AO + bloom.
 // lens.set(partialOptions)                 change any option at runtime; dof:null turns depth of field off (default).
+//                                          small:true runs AO and depth of field at half their usual size.
 // lens.imprint(0..1) before render()       burns what THIS frame's flash lit into the eye: a ~0.9 s afterimage.
 // lens.render(scene, camera, overlay|null, overlayCamera, dt)   draws to the screen, sizes itself from the drawing buffer.
 // lens.use(createFrame(renderer)|null)  temporal AA + upscaling + dynamic resolution from kit/frame.js.
@@ -158,7 +159,7 @@ export function createLens(renderer, options = {}) {
     lift: new THREE.Vector3(.004, .006, .012), invGamma: new THREE.Vector3(1, 1, 1), gain: new THREE.Vector3(1.01, 1, .985)
   })
   const u = final.uniforms, threshold = { value: 1.6 }
-  let samples = 4, effects = true, dof = null, targets = null, pending = 0, burnStrength = 0, burnAge = 9, time = 0
+  let samples = 4, effects = true, small = false, dof = null, targets = null, pending = 0, burnStrength = 0, burnAge = 9, time = 0
   const size = new THREE.Vector2()
   let frame = null
 
@@ -179,6 +180,7 @@ export function createLens(renderer, options = {}) {
     num(u.vignette, next.vignette)
     num(ao.uniforms.intensity, next.ao?.intensity)
     num(ao.uniforms.radius, next.ao?.radius)
+    if ('small' in next && !!next.small !== small) { small = !!next.small; dispose() }
     num(u.strength, next.bloom?.strength)
     num(threshold, next.bloom?.threshold)
     if (next.dof !== undefined) dof = next.dof && { focus: 3, aperture: 1, ...dof, ...next.dof }
@@ -206,7 +208,7 @@ export function createLens(renderer, options = {}) {
     }
     const hdr = inner(1, { depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(rw, rh) })
     targets = {
-      w, h, rw, rh, all, hdr, ao: inner(2), ao2: inner(2), dof: target(2), burn: target(4), burn2: target(4),
+      w, h, rw, rh, all, hdr, ao: inner(small ? 4 : 2), ao2: inner(small ? 4 : 2), dof: target(small ? 4 : 2), burn: target(4), burn2: target(4),
       mips: Array.from({ length: LEVELS }, (_, i) => target(2 ** (i + 1)))
     }
     burnAge = 9

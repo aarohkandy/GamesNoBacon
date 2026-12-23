@@ -322,7 +322,7 @@ export function createLens(renderer, options = {}) {
     imprint(strength) { if (strength > 0) pending = Math.min(1, strength) },
     setQuality(quality) {
       effects = quality !== 'low'
-      const next = quality === 'low' ? 2 : 4
+      const next = quality === 'high' ? 4 : 2
       if (next !== samples) { samples = next; dispose() }
     }
   }

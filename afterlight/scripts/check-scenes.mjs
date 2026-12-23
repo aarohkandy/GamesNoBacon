@@ -128,8 +128,11 @@ const cameras = new Map();
 let chain = {};
 function camera(node, state, line, art, speaker, choosing, set, cast, last, insert) {
   if (chain.node !== node.id || chain.state !== state || line === 0) chain = {node:node.id, state, prev:''};
+  // what was carried moves people: one camera for every way they end up standing
+  const carried = inFrame(state);
+  const apart = ['sil', 'teo', 'ines'].map(who => cast.includes(who) && cast.includes('mara') ? carried[who + 'Dist'] : 0).join();
   const add = (prev, extra) => {
-    const key = [node.id, line, set, cast, art, speaker, choosing, prev, extra, JSON.stringify(inFrame(state))].join('|');
+    const key = [node.id, line, set, cast, art, speaker, choosing, prev, extra, apart].join('|');
     if (!cameras.has(key)) cameras.set(key, {node:node.id, line, set, cast, art, speaker, choosing, prev, state, ending:Boolean(last),
       insert:extra, text:read(node.lines[line]?.[1], state) ?? ''});
   };

@@ -661,6 +661,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.rim.target.position.copy(next.look);
     }
     if (next.look) { set.key.intensity *= .35; set.rim.intensity = next.kind === 'choose' ? 14 : set.rim.intensity * DIM; }
+    canvas.dataset.cam = [next.pos, next.target].map(v => v?.toArray().map(n => +n.toFixed(2)).join()).join(' ');
     camera.fov = next.fov;
     camera.updateProjectionMatrix();
     if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture * SOFT} : null});
@@ -729,9 +730,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       // turned toward us while chosen about: eyes follow the turn, not the person beside
       if (shot?.kind === 'choose' && actor === speaking) {
+        // ...and go from one answer to the other
+        const yaw = actor.root.rotation.y, aside = Math.floor(time / 1.5) % 2 ? .6 : -.6;
         look = actor.head(lookAt);
-        look.x += Math.sin(actor.root.rotation.y) * 1.5;
-        look.z += Math.cos(actor.root.rotation.y) * 1.5;
+        look.x += Math.sin(yaw) * 1.5 + Math.cos(yaw) * aside;
+        look.z += Math.cos(yaw) * 1.5 - Math.sin(yaw) * aside;
       }
       const weighed = face?.on === who;
       if (weighed && face.eyesDown) {
@@ -804,6 +807,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
     if (set.data.lean) lamps(set);
+    lens.set({small:!!set.data.lean});
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
@@ -838,7 +842,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const early = spec.line < {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
         'pump-backward':1, 'pump-scales':2, 'pump-ice':2}[node.id];
       // single lines whose words are somewhere else
-      const moved = {'pump-terraces:0':'market', 'ferry-clock:0':'market', 'ferry-bridge:5':'market'}[node.id + ':' + spec.line];
+      const moved = {'pump-terraces:0':'market', 'ferry-clock:0':'market', 'ferry-bridge:5':'market',
+        'ferry-count:0':'deck', 'ferry-count:1':'deck', 'ferry-gap:0':'deck', 'ferry-gap:1':'deck', 'ferry-gap:2':'deck',
+        'ferry-gap:3':'deck', 'ferry-gap:4':'deck', 'ferry-gap:5':'deck'}[node.id + ':' + spec.line];
       const row = !spec.title && !spec.pov && !early && !moved && endings[node.id];
       const last = row && spec.line >= node.lines.length - 1;
       const set = spec.title ? 'quay' : moved ?? (row ? row.set : setFor(node, art));
@@ -873,6 +879,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.data.water?.(water);
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
         if (loaded.props) loaded.props.group.visible = !last;
+        // on the Quince they stand with the weight on one leg, arms hanging
+        if (loaded.name === 'deck' || loaded.name === 'wheelhouse') for (const who of ['mara', 'sil']) {
+          loaded.actors[who]?.play('idle_heavy');
+          loaded.actors[who]?.update(.5); // past the cross-fade, so the cut opens on the pose
+        }
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
         enter(loaded);

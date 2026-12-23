@@ -69,7 +69,7 @@ function seams() {
   }
   const [root, next] = chain('thumb').map(b => glove.bone[b])
   stitches.push(ring(root.clone().lerp(next, 0.55), next.clone().sub(root).normalize(), 0.028))
-  for (const y of [0.008, 0.016]) stitches.push(ring(V(0, y, 0), V(0, 1, 0), 0.045))
+  for (const y of [0.008, 0.016]) stitches.push(ring(V(0, y, 0), V(0, 1, 0), 0.036))
   stitches = stitches.map(line => line.filter(Boolean)).filter(line => line.length > 1)
   return stitches
 }
@@ -341,7 +341,9 @@ export function createSleeve() {
     const merged = parts => new THREE.Mesh(mergeGeometries(parts.map(p => p.geometry)), parts[0].material)
     sleeveParts = [
       // Smooth along the forearm, bunched only where the elbow bends.
-      merged([cloth(0.028, 0.62, bulk, 'wool', z => 0.0007 + 0.0065 * Math.exp(-(((z - 0.29) / 0.085) ** 2)), 150),
+      // The first piece fills the cuff, so a bent wrist never shows daylight.
+      merged([cloth(-0.006, 0.036, () => 0.027, 'wool', () => 0, 4),
+      cloth(0.028, 0.62, bulk, 'wool', z => 0.0007 + 0.0065 * Math.exp(-(((z - 0.29) / 0.085) ** 2)), 150),
       // Turned-back cuff with stitched welts.
       cloth(0.026, 0.074, z => bulk(z) + 0.0018, 'wool', () => 0.0005, 10),
       cloth(0.025, 0.03, z => bulk(z) + 0.0028, 'wool', () => 0, 2),

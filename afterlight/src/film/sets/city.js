@@ -10,13 +10,17 @@ const UP = V(0, 1, 0);
 const TONES = [[1, .52, .24], [1, .7, .42], [1, .4, .13], [.92, .78, .56]];
 
 // The colour of the air over the water, from the fog: much lifted at night, barely by day.
-const AIR = `uniform vec3 fogColor; uniform float base;
+const AIR = `uniform vec3 fogColor; uniform float base, haze;
   vec3 air(){ return fogColor * mix(3.6, 1.45, smoothstep(.01, .16, dot(fogColor, vec3(.3,.6,.1)))); }`;
 
-/** smoke: [arc, place along it -.5..5] of the working chimney. ferries: [arc, start -.5..5] each. */
-export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smoke: stack = [0, .09], ferries = [[0, -.1], [1, .2]] }) {
+/** smoke: [arc, place along it -.5..5] of the working chimney. ferries: [arc, start -.5..5] each.
+ * haze: lighter air where the houses meet the water. Returns reflect(water), which lays each column
+ * of lit windows into that set's water as a broken warm streak. */
+export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smoke: stack = [0, .09], ferries = [[0, -.1], [1, .2]], haze = 0 }) {
   const r = rng(seed);
-  const uniforms = { fogColor: { value: fog.color }, base: { value: waterY }, time };
+  const uniforms = { fogColor: { value: fog.color }, base: { value: waterY }, haze: { value: haze }, time };
+  // Lit window columns along each shore: one texture line per row of houses.
+  const BINS = 256, columns = new Float32Array(arcs.length * 3 * BINS * 3), span = arcs.map(a => a[2] + 24);
   const solid = [];
   const add = (geometry, depth, at, angle = 0, turn = null) => {
     if (turn) geometry.applyQuaternion(turn); else geometry.rotateY(angle);
@@ -73,6 +77,11 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
             if (r() < .18) continue;
             const p = at.clone().addScaledVector(along, x0 + i * .7).addScaledVector(back, -d / 2 - .06);
             lights.add('farLight', new T.PlaneGeometry(.42, .62), { p: [p.x, waterY + y0 + j * .95, p.z], r: [0, angle, 0], tint: new T.Color(...tone).multiplyScalar(power) });
+            const bin = (p.clone().sub(centre).dot(along) / span[arc] + .5) * BINS, wideBins = .5 * BINS / span[arc];
+            for (let b = Math.max(0, Math.floor(bin - wideBins * 3)); b < Math.min(BINS, bin + wideBins * 3); b++) {
+              const k = Math.exp(-(((b + .5 - bin) / wideBins) ** 2)) * power;
+              for (let c = 0; c < 3; c++) columns[((arc * 3 + row) * BINS + b) * 3 + c] += tone[c] * k;
+            }
           }
         }
         s += w + (r() < .15 ? 3 : .2);
@@ -105,6 +114,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
         // mist lies on the water and swallows the feet of each row
         float low = 1. - smoothstep(0., 3.5 + far * 4., wPos.y - base);
         c = mix(c, sky * 1.2, low * (.3 + far * .45));
+        c = mix(c, sky * 1.5, (1. - smoothstep(0., 2.8, wPos.y - base)) * haze);
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -182,4 +192,54 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
     group.add(boat);
     sail();
   });
+
+  return {
+    /** @param {T.Mesh} water the set's water from createWater, at waterY, before its first frame */
+    reflect(water) {
+      const material = /** @type {T.ShaderMaterial} */ (water.material);
+      const data = new Uint8Array(arcs.length * 3 * BINS * 4);
+      for (let i = 0; i < data.length / 4; i++) for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.min(255, columns[i * 3 + c] * 85);
+      const map = kit.own(new T.DataTexture(data, BINS, arcs.length * 3));
+      map.magFilter = map.minFilter = T.LinearFilter;
+      map.needsUpdate = true;
+      Object.assign(material.uniforms, {
+        cityColumns: { value: map }, citySpan: { value: span },
+        cityShore: { value: arcs.map(([cx, cz, , angle]) => new T.Vector4(cx, cz, Math.cos(angle), -Math.sin(angle))) },
+      });
+      material.fragmentShader = material.fragmentShader
+        .replace('void main(){\n        vec2 p = wPos.xz;', `uniform sampler2D cityColumns;
+      uniform vec4 cityShore[${arcs.length}]; uniform float citySpan[${arcs.length}];
+      void main(){
+        vec2 p = wPos.xz;`)
+        .replace('float f = 1. - exp(', `vec3 town = vec3(0.);
+        {
+          vec2 dir = -view.xz; float flatLength = max(length(dir), 1e-4); dir /= flatLength;
+          float rise = view.y / flatLength, best = 1e5; int hit = -1;
+          for (int i = 0; i < ${arcs.length}; i++) {
+            vec2 along = cityShore[i].zw, back = vec2(along.y, -along.x), rel = p - cityShore[i].xy;
+            float facing = dot(dir, back);
+            if (facing < .25) continue;
+            float t = (-.5 - dot(rel, back)) / facing;
+            if (t <= 0. || t >= best || abs(dot(rel + dir * t, along)) > citySpan[i] * .5) continue;
+            best = t; hit = i;
+          }
+          if (hit >= 0) {
+            vec2 along = cityShore[hit].zw, back = vec2(along.y, -along.x), rel = p - cityShore[hit].xy;
+            for (int row = 0; row < 3; row++) {
+              float t = best + float(row) * 15. / dot(dir, back);
+              float s = dot(rel + dir * t, along) + slope.x * min(t, 40.) * .22;
+              // rise * t: how high above the water is the thing mirrored here; the ripples draw it out
+              town += texture(cityColumns, vec2(s / citySpan[hit] + .5, (float(hit * 3 + row) + .5) / ${arcs.length * 3}.)).rgb
+                * exp(-max(rise * t - 3., 0.) / 7.);
+            }
+            float ripple = vnoise(vec2(dot(p, vec2(-dir.y, dir.x)) * .8, dot(p, dir) * .42 - wetTime * .5));
+            town *= .34 * mix(.12, 1.6, smoothstep(.34, .7, ripple));
+            color = mix(color, fogColor * 2.6, exp(-best / 9.) * .55);
+          }
+        }
+        float f = 1. - exp(`)
+        .replace('gl_FragColor = vec4(mix(color, fogColor, f), 1.);', 'gl_FragColor = vec4(mix(color, fogColor, f) + town * (1. - f * .6), 1.);');
+      if (!material.fragmentShader.includes('town * (1. - f * .6)') || !material.fragmentShader.includes('uniform vec4 cityShore')) throw new Error('city: the water shader has changed');
+    },
+  };
 }

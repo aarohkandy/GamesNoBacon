@@ -100,7 +100,8 @@ export default async function office(kit, name = 'office') {
   const sky = {
     night: { pane: [.6, .8, 1.15], spill: 22, fill: 1.55, lamps: 1, exposure: 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
-    day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3 },
+    // warm by day: a blue key and a blue fill together turned skin grey
+    day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3, key: 0xffdcb8, air: 0xa09a9a, floor: 0x54402e },
   };
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
   const shade = kit.materials.greenGlass;
@@ -126,6 +127,11 @@ export default async function office(kit, name = 'office') {
       shade.emissiveIntensity = s.lamps * .55;
       view?.outside.color.setRGB(...s.pane);
       daylight.intensity = vault ? 42 : s.spill;
+      if (!vault) {
+        daylight.color.set(s.key ?? 0x8fb4d0);
+        fill.color.set(s.air ?? 0x7890a8);
+        fill.groundColor.set(s.floor ?? 0x343438);
+      }
       fill.intensity = vault ? 1.9 : s.fill;
       set.exposure = s.exposure;
     },

@@ -90,14 +90,15 @@ const clock = () => group(
   mesh(new THREE.BoxGeometry(.22, .018, .1), walnut, 0, -.083, 0))
 // A knitted watch cap, pulled down: ribbed, with a turned-up band. The kit heads need one, their hair
 // stops short of the crown.
-const knit = [0x1b222c, 0x2b2a28, 0x35201a, 0x6a221b].map(color => new THREE.MeshStandardMaterial({ color, roughness: .92 }))
+const knit = [0x131920, 0x1e1d1b, 0x251611, 0x45150f].map(color => new THREE.MeshStandardMaterial({ color, roughness: .92 }))
 function watchCap(width, depth, material) {
   const crown = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI * .5)
   const p = crown.attributes.position
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rib = 1 + .022 * Math.sin(Math.atan2(z, x) * 20)
-    // The slack of the crown slumps to the back.
-    p.setXYZ(i, x * width * rib, y * .08 + Math.max(0, -z) * y * .02, z * depth * rib)
+    // Low and uneven, the slack of the crown slumped to the back: wool, not a helmet.
+    const slump = 1 + .08 * Math.sin(Math.atan2(z, x) * 3 + 1.3) * y
+    p.setXYZ(i, x * width * rib, y * .082 * slump, (z - .16 * y * y) * depth * rib)
   }
   crown.computeVertexNormals()
   const band = new THREE.CylinderGeometry(1, 1.02, .034, 40, 1, true)
@@ -256,7 +257,8 @@ const unrim = '{ float edge = 1. - abs(dot(normal, normalize(vViewPosition))); r
 const wool = shader => {
   retroShader(shader, '0.0')
   // A grazing edge from the night's fill lights reads as a plastic doll: only the street's own lamps make one.
-  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', unrim + '#include <lights_fragment_end>')
+  // The sky's sheen is only added inside that chunk, so it is turned down after it.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', unrim + '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= .25;')
 }
 
 // Skin as on the Crosswind players: stubble, lips, sockets and the cap's shade painted into the vertices,
@@ -322,12 +324,16 @@ const cloth = shader => {
     return mix(mix(mix(grain(i), grain(i + vec3(1,0,0)), f.x), mix(grain(i + vec3(0,1,0)), grain(i + vec3(1,1,0)), f.x), f.y),
       mix(mix(grain(i + vec3(0,0,1)), grain(i + vec3(1,0,1)), f.x), mix(grain(i + vec3(0,1,1)), grain(i + vec3(1,1,1)), f.x), f.y), f.z); }
   // Rain settles on the shoulders and wicks up from the hem.
-  float soaked() { return (1. - vMatte) * max(smoothstep(.05, .65, vUp) * step(1.05, vCloth.y), 1. - smoothstep(.55, .95, vCloth.y)); }
+  float close = 1.; // how much of the finest weave one pixel can still hold
+  float soaked() { return (1. - min(vMatte, 1.)) * max(smoothstep(-.1, .5, vUp) * smoothstep(1.15, 1.35, vCloth.y), 1. - smoothstep(.55, .95, vCloth.y)); }
   // Height of the cloth in metres: long upright folds, creases, then the weave.
-  float nap() { return .016 * mottle(vCloth * vec3(17., 3.5, 17.)) * (1. - vMatte) + .006 * mottle(vCloth * vec3(9., 24., 9.)) + .0022 * mottle(vCloth * 130.); }
+  float nap() { return .016 * mottle(vCloth * vec3(17., 3.5, 17.)) * (1. - min(vMatte, 1.)) + .006 * mottle(vCloth * vec3(9., 24., 9.)) + .0022 * close * mottle(vCloth * 130.) + .006 * step(1.5, vMatte) * mottle(vCloth * 60.); }
 ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  diffuseColor.rgb *= (.72 + .38 * mottle(vCloth * 14.) + .24 * grain(vCloth * 190.)) * (1. - .55 * soaked());`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * (.82 + .3 * mottle(vCloth * 23.)) * (1. - .3 * soaked()) + .12 * vMatte, 0., 1.);')
+  close = 1. - smoothstep(.003, .009, length(fwidth(vCloth)));
+  diffuseColor.rgb *= (.72 + .38 * mottle(vCloth * 14.) + .24 * mix(.5, grain(vCloth * 190.), close)) * (1. - .55 * soaked());
+  diffuseColor.rgb *= 1. - .48 * (1. - min(vMatte, 1.)) * (1. - smoothstep(.28, .68, mottle(vCloth * vec3(17., 3.5, 17.))));
+  diffuseColor.rgb *= 1. + step(1.5, vMatte) * (mottle(vCloth * 75.) - .5) * 1.1 * close;`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * (.82 + .3 * mottle(vCloth * 23.)) * (1. - .3 * soaked()) + .12 * min(vMatte, 1.), 0., 1.);')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     float h = nap();
@@ -395,7 +401,7 @@ function part(node, base, skeleton, bone, keepUv) {
   geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
-  const matte = knit.includes(material) || scarfCloth.includes(material) ? 1 : 0
+  const matte = knit.includes(material) ? 2 : scarfCloth.includes(material) || /^(skin|hair|eyes)_/.test(material.name) ? 1 : 0
   geometry.setAttribute('matte', new THREE.BufferAttribute(new Float32Array(count).fill(matte), 1))
   if (keepUv) geometry.setAttribute('uv', uv.clone())
   geometry.setIndex(source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i))
@@ -429,9 +435,9 @@ function merge(model, key, skip) {
   // The wet ground gets one plain copy of the whole person instead: layer 1 is seen only by the mirror.
   const whole = []
   const gather = (node, bone) => {
-    if (!node.visible) return
+    if (!node.visible || skip.includes(node) || node.material === band) return
     if (node.isBone) bone = node
-    if (node.isMesh && !Array.isArray(node.material) && node.material.isMeshStandardMaterial && !node.material.transparent && !/^(eyes|brows|lashes)_/.test(node.material.name)
+    if (node.isMesh && !Array.isArray(node.material) && node.material.isMeshStandardMaterial && !node.material.transparent && !/^(brows|lashes)_/.test(node.material.name)
       && (node.isSkinnedMesh ? node.skeleton.bones.every(b => skeleton.bones.includes(b)) : bone && skeleton.bones.includes(bone))) whole.push([node, bone])
     for (const child of node.children) gather(child, bone)
   }
@@ -442,6 +448,7 @@ function merge(model, key, skip) {
   copy.name = 'mirror_copy'
   copy.frustumCulled = false
   copy.layers.set(1)
+  copy.receiveShadow = true
   copy.bind(skeleton, base.bindMatrix)
   model.parent.add(copy)
   model.userData.skipDeckReflection = true
@@ -498,6 +505,24 @@ const from = v(), to = v(), want = v(), local = v()
 const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
 const UP = v().set(0, 1, 0), identity = new THREE.Quaternion()
 let dealt = 0
+function oneDraw(tool, key) {
+  const lots = new Map()
+  tool.updateMatrixWorld(true)
+  tool.traverse(node => { if (node.isMesh && !node.name && !node.children.length && !Array.isArray(node.material) && !node.material.transparent) lots.set(node.material, [...lots.get(node.material) || [], node]) })
+  const back = tool.matrixWorld.clone().invert()
+  let n = 0
+  for (const [material, list] of lots) {
+    const id = `tool ${key} ${n++}`
+    if (list.length < 2) continue
+    if (!wardrobe.has(id)) wardrobe.set(id, mergeGeometries(list.map(node => node.geometry.clone().applyMatrix4(back.clone().multiply(node.matrixWorld)))))
+    const whole = new THREE.Mesh(wardrobe.get(id), material)
+    whole.castShadow = list.some(node => node.castShadow)
+    whole.receiveShadow = list.some(node => node.receiveShadow)
+    tool.add(whole)
+    for (const node of list) node.removeFromParent()
+  }
+  return tool
+}
 
 export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (kits.size) dressWorn()
@@ -505,9 +530,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (kind === 'tarpline' && kits.size) return tarpLine()
   const root = new THREE.Group()
   root.name = 'crew ' + kind
-  const tool = look.tool ? tools[look.tool]() : null
-  if (tool) root.add(tool)
   const deal = look.crew ? (look.deal ?? dealt++) : -1
+  const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
+  if (tool) root.add(tool)
   const file = look.file === 'coat' ? (deal % 3 === 1 ? 'coat_female' : 'coat_male') : look.file
   const gltf = kits.get(file)
   if (!gltf) return fallback(kind, look, root, tool)
@@ -624,7 +649,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       const head = bones.head.getWorldPosition(from)
       const wide = skull.wide + .006, depth = (skull.front - skull.back) / 2 + .006, z = (skull.front + skull.back) / 2 * scale[2] - head.z
       const cap = knit[typeof look.knit === 'number' ? look.knit : (deal + 1) % knit.length]
-      wear(watchCap(wide * .95, depth * .95, cap), 'head', 0, (skull.top - .07 * size) * scale[1] - head.y, z)
+      wear(watchCap(wide * .99, depth, cap), 'head', 0, (skull.top - .064 * size) * scale[1] - head.y, z)
     }
     if (deal >= 0) {
       // A scarf, wound once, one end down the front.
@@ -682,11 +707,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     if (!shared) shared = own
     else if (own.bones.length === shared.bones.length && own.bones.every((bone, i) => bone === shared.bones[i] && own.boneInverses[i].equals(shared.boneInverses[i]))) node.skeleton = shared
   })
+  let far = null
+  const masks = []
   if (deal >= 0) {
     // The welder's mask stays its own group: the story takes it off a head.
-    const masks = []
     root.traverse((/** @type {any} */ n) => { if (n.isGroup && n.userData.mask) masks.push(n) })
-    merge(model, `${file}|${kind}|${deal % 30}|${look.hue || 0}|${look.load ?? ''}|`, masks)
+    far = merge(model, `${file}|${kind}|${deal % 30}|${look.hue || 0}|${look.load ?? ''}|`, masks).find(m => m.name === 'mirror_copy')
   }
   const clips = captured ? motionClips(model, captured) : gltf.animations
   const clip = name => THREE.AnimationClip.findByName(clips, name) || THREE.AnimationClip.findByName(gltf.animations, name)
@@ -699,8 +725,10 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   const hurry = deal < 0 ? 1 : .82 + (deal * .29 % 1) * .42
   const turned = []
   const mate = deal >= 0 && deal % 3 === 2 ? (deal % 2 ? .6 : -.6) : 0
-  const fine = []
-  model.traverse((/** @type {any} */ node) => { if (node.isMesh && node.visible && /^(brows|eye_)/.test(node.name)) fine.push(node) })
+  // What the far copy stands in for. Without one, only the smallest things go.
+  const detail = [], worn = node => masks.some(mask => { let n = node; while (n && n !== mask) n = n.parent; return !!n })
+  model.traverse((/** @type {any} */ node) => { if (node.isMesh && node.visible && (far ? node.material !== band && !worn(node) : /^(brows|eye_)/.test(node.name))) detail.push(node) })
+  let close = true
   let odd = false, owed = 0
 
   // Turn a bone so that it points at its child along `dir` (body space), by weight w.
@@ -804,10 +832,18 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       }
     }
     root.updateMatrixWorld(true)
-    if (watched && fine.length) {
+    if (watched) {
       root.getWorldPosition(from)
-      const near = from.distanceToSquared(seen) < 110
-      for (const node of fine) node.visible = near
+      const near = from.distanceToSquared(seen) < (close ? 72 : 60)
+      if (near !== close) {
+        close = near
+        for (const node of detail) node.visible = near
+        if (far) {
+          far.layers.set(1)
+          if (!near) far.layers.enable(0)
+          far.castShadow = !near
+        }
+      }
     }
     const held = root.getObjectByName('held')
     // Only when the arms are posed to hold it: a standing crowd is not forty people with clocks.
@@ -830,9 +866,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   const seen = new THREE.Vector3()
   let watched = false, life = Math.random() * 4
   const every = 2.4 + Math.random() * 2.4
-  model.traverse((/** @type {any} */ node) => {
-    if (node.isMesh && node.name === 'body') node.onBeforeRender = (_r, _s, camera) => { camera.getWorldPosition(seen); watched = true }
-  })
+  const noticed = (_r, _s, camera) => { if (camera.name !== 'Deck reflection') { camera.getWorldPosition(seen); watched = true } }
+  model.traverse((/** @type {any} */ node) => { if (node.isMesh && node.name === 'body') node.onBeforeRender = noticed })
+  if (far) far.onBeforeRender = noticed
   const morph = (name, value) => {
     for (const m of morphs) {
       const i = m.morphTargetDictionary[name]

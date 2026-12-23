@@ -18,7 +18,7 @@
 const rows = {
   'pump-ninety': ['sump', 'first', 0, 'push', 'cup', 0xb08a48, 1, 'mara teo', true],
   'pump-palm': ['ward', 'first', .2, 'top', 'bandage', 0xd8d0c0, 1, 'mara teo', true],
-  'pump-mark': ['office', 'day', .4, 'push', 'coat', 0x6e3f3a, 1, 'mara', true],
+  'pump-mark': ['office', 'day', .4, 'push', 'book', 0x6e3f3a, 1, 'mara', true],
   'pump-lots': ['heights', 'first', .5, 'crane', 'cloth', 0x1a1719, 1, 'mara ines', true],
   'pump-jam': ['deck', 'day', 1.2, 'low', 'shoes', 0x4a3526, 1, 'mara teo', true],
   'pump-street': ['quay', 'day', 0, 'door', 'hook', 0xb08a48, 6, 'mara', true],
@@ -29,7 +29,7 @@ const rows = {
   'pump-first': ['ward', 'night', .9, 'push', 'receiver', 0x1d1b1a, 1, 'mara', true],
   'pump-cellar': ['heights', 'first', .2, 'door', 'blanket', 0x6d5a48, 1, 'mara teo', true],
   'pump-scales': ['office', 'day', .3, 'crane', 'eye', 0x3f9a62, 1, 'mara teo', true],
-  'pump-ice': ['office', 'day', .8, 'low', 'apron', 0xd9d5c8, 3, 'mara teo', true],
+  'pump-ice': ['office', 'day', .8, 'push', 'paper', 0xe2ddcc, 3, 'mara teo', true],
   'pump-bones': ['heights', 'day', .9, 'top', 'sieve', 0x8d6c46, 3, 'mara teo', true],
   'pump-waltz': ['heights', 'first', .3, 'crane', 'rail', 0xe6e0d2, 1, 'mara teo sil', true],
   'pump-hem': ['quay', 'first', .4, 'top', 'basin', 0xe4ded0, 1, 'mara', true],

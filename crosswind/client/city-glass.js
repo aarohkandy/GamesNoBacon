@@ -62,11 +62,19 @@ export function installGlass(material) {
       float hole = broken*(1.-smoothstep(.005,.012,runoff.b));
       vec3 paneFilm = mix(glassBack,runoff,mix(.13,.89,broken));
       paneFilm += (1.-hole)*(mirrored*(.34+pow(1.-min(1.,face),3.)) + drip*vec3(.13,.18,.23));
+      // Up close the compartment trace and the streaks magnify into a grey sheet: darken the pane
+      // and let it hold a dim reflection of the lit windows across the street.
+      float away = smoothstep(.9,3.2,distance(cameraPosition,paneWorld));
+      vec2 look = vec2(atan(RR.x,RR.z)*14.,RR.y*16.);
+      vec2 across = floor(look), inside = abs(fract(look)-.5);
+      float soft = (1.-smoothstep(.1,.5,inside.x))*(1.-smoothstep(.15,.5,inside.y));
+      float lit = step(.86,fract(sin(dot(across,vec2(12.99,78.23)))*43758.55));
+      paneFilm = paneFilm*mix(.3,1.,away) + (1.-away)*(1.-hole)*lit*soft*vec3(.035,.022,.01);
       diffuseColor.rgb *= paneFilm;
     `).replace('#include <emissivemap_fragment>', `
       totalEmissiveRadiance *= paneFilm;
     `)
   }
-  material.customProgramCacheKey = () => 'blackwater-glass-v2'
+  material.customProgramCacheKey = () => 'blackwater-glass-v4'
   return clock
 }

@@ -9,16 +9,25 @@ Re-run after the set's geometry or lights change: a mesh whose vertex count or s
     cp kit/bake/apply.js GamesNoBacon/afterlight/src/film/baked.js
     cp -R kit/bake/maps/afterlight/<set> GamesNoBacon/afterlight/assets/bake/
 A set with no maps keeps its live lighting. A set where any mesh no longer matches also stays wholly live, with a warning.
+wheelhouse, quay and deck are fully lit from the bake; vault, office, ward, memory, sump, heights and tower are
+`aoOnly` (live light, plus contact shadow). market is not baked.
 
-## Hook up (Crosswind, Blackwater: done, in storm-scene.js after `pools(scene)`)
+## Hook up (Crosswind, Blackwater: done, in storm-scene.js)
     cp kit/bake/apply.js GamesNoBacon/crosswind/client/baked.js
     cp kit/bake/maps/crosswind/blackwater/{bake.json,uv.bin,ao.webp} GamesNoBacon/crosswind/public/light/blackwater/
 
-    import { applyBake } from './baked.js'
-    if (!new URLSearchParams(location.search).has('nobake')) await applyBake({ group: scene }, '/light/blackwater/', renderer)
+    import { applyBake, loadBake } from './baked.js'
+    // early, so the files arrive while the street is built
+    const bakeFiles = !new URLSearchParams(location.search).has('nobake') && loadBake('/light/blackwater/')
+    // after materialsReady(), before the first render or compile
+    if (bakeFiles) await applyBake({ group: scene, inPlace: true }, '/light/blackwater/', renderer, bakeFiles)
+
+`inPlace` patches the scene's own materials, so no extra shader program is compiled. Leave it off where materials are
+shared between scenes (Afterlight).
 
 On by default. Off: `?nobake` in the address, or delete `public/light/blackwater`. `config.aoOnly` in bake.json: the game
-keeps all its own light; the path-traced occlusion only darkens indirect light (three's `aoMap`), so nothing is added,
+keeps all its own light; the path-traced occlusion only darkens indirect light (its own sampler and `bakeUv` attribute,
+on top of any `aoMap` the material already has), so nothing is added,
 nothing is counted twice and the fusebox blackout needs no code. Not in the bake, because a match changes them:
 everything `city-changes.js` builds (chandlery walls and boards, burnt passage, paraffin drum, crane crates and slings,
 flood water, fusebox and dock lamp), plus the tram, rail signals and fires.
@@ -32,6 +41,7 @@ flood water, fusebox and dock lamp), plus the tram, rail signals and fires.
   Rebake only when a light or wall moves.
 - `light('first'|'day')` turns the bake off (only night is baked).
 - People: one THREE.LightProbe, read from a path-traced grid at what the camera looks at.
+- A double-sided sheet wound towards the surface under it (the patch on the lorry canvas) is turned round before baking.
 
 ## Wet ground
 `shadeOnly` (material name regex) + `shade` (0..1): those meshes keep live light and reflections and are only darkened

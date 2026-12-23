@@ -212,8 +212,8 @@ export default async function wheelhouse(kit) {
 
   const shore = new T.Group();
   group.add(shore);
-  createCity(kit, shore, {
-    waterY: -3.92, seed: 21, fog, time,
+  const city = createCity(kit, shore, {
+    waterY: -3.92, seed: 21, fog, time, haze: .4,
     arcs: [[0, -75, 130, 0], [-60, -10, 110, PI / 2], [58, -16, 90, -PI / 2], [0, 70, 110, PI],
       [-55, -65, 45, PI / 4], [55, -62, 45, -PI / 4], [55, 55, 45, -3 * PI / 4], [-55, 55, 45, 3 * PI / 4]],
   });
@@ -240,11 +240,42 @@ export default async function wheelhouse(kit) {
   // the first four are windows across the water, for their reflections
   const lampSet = L.lampUniforms([{ p: [-9, -1.5, -66], power: 40 }, { p: [12, -1, -64], power: 30 }, { p: [-28, 0, -52], power: 26 }, { p: [34, -1, -12], power: 22 }, ...ferryLamps, { p: [-14, 1, -40], power: 16 }, { p: [18, 0, -34], power: 14 }, { p: [-30, 1, -10], power: 14 }]);
   const water = L.createWater(kit, { y: -3.92, time, lamps: lampSet, fog, swell: 1.3 });
+  city.reflect(water);
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 2600, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
   group.add(water, rain, L.createSky(kit, { low: 0x6d86a6, high: 0x1b2a40 }));
 
+  // The chart lamp hangs at head height, and in the close shots its shade fills a quarter of the frame.
+  // It is merged into meshes the baked light is keyed to, so it cannot be moved: its triangles are
+  // folded to a point while a camera is near, and its light stays.
+  const lamp = new T.Vector3(-1.22, 1.55, .5);
+  let parts = null, folded = false;
+  const lampParts = () => {
+    const found = [], v = new T.Vector3();
+    group.traverse(o => {
+      if (!(o instanceof T.Mesh) || !/^(brass|iron|bulb)$/.test(o.name)) return;
+      const position = o.geometry.attributes.position, at = [];
+      for (let i = 0; i < position.count; i += 3) {
+        if ([0, 1, 2].every(k => v.fromBufferAttribute(position, i + k).x < -1
+          && Math.abs(v.y - 1.59) < .24 && Math.abs(v.z - lamp.z) < .17)) at.push(i, i + 1, i + 2);
+      }
+      if (at.length) found.push({ position, at, saved: at.map(i => new T.Vector3().fromBufferAttribute(position, i)) });
+    });
+    return found;
+  };
+  const fold = camera => {
+    const near = camera.position.distanceTo(lamp) < 2.2;
+    if (near === folded) return;
+    folded = near;
+    parts ??= lampParts();
+    for (const { position, at, saved } of parts) {
+      at.forEach((i, j) => { const to = near ? lamp : saved[j]; position.setXYZ(i, to.x, to.y, to.z); });
+      position.needsUpdate = true;
+    }
+  };
+
   return {
     group, fog, time, practicals,
+    tick: (_time, _dt, camera) => fold(camera),
     // not a practical (the baked lamp tint follows those), so film.js eases it on faces by name
     closeKey: { light: key, base: key.intensity },
     background: new T.Color(0x111c28),

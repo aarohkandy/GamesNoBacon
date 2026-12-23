@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { heads } from '../src/film/acting/heads.js';
 
 test('the installed heads are the compressed ones, not the 14 MB masters', () => {
@@ -29,7 +31,7 @@ test('all five people build with their face and collar', async () => {
   console.warn = (...args) => warnings.push(args.map(String).join(' '));
   try {
     const {createActor} = await import('../src/film/cast.js');
-    for (const name of Object.keys(HEADS)) {
+    for (const name of heads) {
       const actor = await createActor(name);
       assert.ok(actor.root.getObjectByName('collar_fit'), name + ': collar missing');
       actor.dispose();

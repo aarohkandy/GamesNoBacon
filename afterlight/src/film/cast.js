@@ -17,7 +17,7 @@ const files = new Map();
 const load = url => files.get(url) ?? files.set(url, loader.loadAsync(url)).get(url);
 // captured idle and walk (kit/motion); without them a body keeps the clips in its own file
 let captured;
-const capture = () => captured ??= loadMotion(new URL('../../assets/motion/', import.meta.url), ['idle', 'walk', 'run'])
+const capture = () => captured ??= loadMotion(new URL('../../assets/motion/', import.meta.url), ['idle', 'walk', 'run', 'idle_heavy'])
   .catch(error => (console.warn('Afterlight motion missing', error), {}));
 const PACE = {walk:1.3, run:2.9}; // the m/s that film.js calls rate 1
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp;

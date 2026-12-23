@@ -252,6 +252,69 @@ function press({ worn, inverse, axisZ }, profiles, first, weightAt, lapels) {
     if (geometry) { geometry.computeBoundingSphere(); mesh.geometry = geometry }
   }
 }
+// The belt and the top of the coat skirt stood off the body like a hoop. In the rest pose both come in to the
+// torso plus about 1 cm, fading to nothing 25 cm down the skirt, and take the torso's skin weights there.
+function fitWaist(model) {
+  const inverse = model.matrixWorld.clone().invert(), p = new THREE.Vector3(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
+  const torso = [], belts = [], skirts = []
+  const points = o => Array.from({ length: o.geometry.attributes.position.count }, (_, i) => o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(inverse))
+  const bonesOf = (o, i) => [0, 1, 2, 3].map(k => [o.skeleton.bones[o.geometry.attributes.skinIndex.getComponent(i, k)].name, o.geometry.attributes.skinWeight.getComponent(i, k)])
+  model.traverse(o => {
+    if (!o.isSkinnedMesh) return
+    if (/^(coat_belt|belt_buckle|suit_belt)$/.test(o.name)) belts.push({ o, P: points(o) })
+    else if (o.name === 'coat_skirt') skirts.push({ o, P: points(o) })
+    else if (/^outfit/.test(o.name) && !/trousers/.test(o.material.name)) points(o).forEach((v, i) => {
+      if (v.y < .7 || v.y > 1.3) return
+      const own = bonesOf(o, i), main = own.reduce((a, b) => b[1] > a[1] ? b : a)[0]
+      if (!/arm|hand|thumb|index|middle|ring|pinky/.test(main)) torso.push({ v, own })
+    })
+  })
+  if (!torso.length || !(belts.length || skirts.length)) return
+  const BINS = SEG, AXIS = .035
+  const angle = v => Math.atan2(v.x, v.z - AXIS), radius = v => Math.hypot(v.x, v.z - AXIS)
+  const bin = t => ((Math.round(t / TAU * BINS) % BINS) + BINS) % BINS
+  // one value per direction: the extreme of the vertices there, holes filled from the neighbours, evened out
+  const ring = (list, pick) => {
+    const raw = new Array(BINS).fill(null)
+    for (const v of list) { const q = bin(angle(v)), r = radius(v); raw[q] = raw[q] === null ? r : pick(raw[q], r) }
+    const full = raw.map((r, q) => { for (let d = 0; d < BINS; d++) for (const n of [raw[(q + d) % BINS], raw[(q - d + BINS) % BINS]]) if (n !== null) return n; return 0 })
+    return smooth(full, 3)
+  }
+  const around = y => ring(torso.filter(t => t.v.y > y - .012 && t.v.y < y + .045).map(t => t.v), Math.max) // the torso just above the seam is what shows
+  const nearest = v => { let best = 1e9, own = null; for (const t of torso) { const d = t.v.distanceToSquared(v); if (d < best) { best = d; own = t.own } } return own }
+  // move each vertex in by pull(v) and give it that much of the torso's skin weights
+  const draw = ({ o, P }, pull, share) => {
+    const geometry = movable(o.geometry), n = P.length, indices = new Uint16Array(n * 4), weights = new Float32Array(n * 4)
+    const slot = new Map(o.skeleton.bones.map((b, k) => [b.name, k]))
+    toLocal.setFromMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, o.matrixWorld).invert())
+    P.forEach((v, i) => {
+      const f = share(v), mix = new Map()
+      for (const [name, w] of bonesOf(o, i)) mix.set(slot.get(name), (mix.get(slot.get(name)) ?? 0) + w * (1 - f))
+      if (f > 0) for (const [name, w] of nearest(v)) if (slot.has(name)) mix.set(slot.get(name), (mix.get(slot.get(name)) ?? 0) + w * f)
+      const top = [...mix].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, e) => a + e[1], 0) || 1
+      for (let k = 0; k < 4; k++) { indices[i * 4 + k] = top[k]?.[0] ?? 0; weights[i * 4 + k] = (top[k]?.[1] ?? 0) / sum }
+      const r = radius(v), t = angle(v), inward = Math.min(pull(v), Math.max(0, r - .03))
+      delta.set(-inward * Math.sin(t), 0, -inward * Math.cos(t)).applyMatrix3(toLocal)
+      const position = geometry.attributes.position
+      position.setXYZ(i, position.getX(i) + delta.x, position.getY(i) + delta.y, position.getZ(i) + delta.z)
+    })
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4))
+    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4))
+    geometry.computeBoundingSphere(); o.geometry = geometry
+  }
+  const at = (values, v) => values[bin(angle(v))]
+  const band = belts.find(b => /belt$/.test(b.o.name) && b.o.name !== 'belt_buckle')
+  if (band) {
+    const y = band.P.reduce((a, v) => a + v.y, 0) / band.P.length
+    const body = around(y + .02), inner = ring(band.P, Math.min)
+    for (const belt of belts) draw(belt, v => Math.max(0, at(inner, v) - at(body, v) - .025), () => 1)
+  }
+  for (const skirt of skirts) {
+    const top = Math.max(...skirt.P.map(v => v.y)), body = around(top), outer = ring(skirt.P.filter(v => v.y > top - .035), Math.max)
+    const fade = v => 1 - smoothstep(top - v.y, .08, .25) // whole under the belt, gone 25 cm down
+    draw(skirt, v => Math.max(0, at(outer, v) - at(body, v) - .006) * fade(v), fade)
+  }
+}
 function movable(source) {
   const geometry = source.clone(), a = geometry.attributes.position
   if (!(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute) {
@@ -275,6 +338,7 @@ export function fitCollar(model, who) {
   if (!style || !neck || !chest || !head) return null
   model.traverse(o => { if (o.isMesh && (/^(scarf|jumper_collar)$/.test(o.name) || /^scarf_/.test(o.material.name ?? ''))) o.visible = false })
   model.updateMatrixWorld(true)
+  fitWaist(model)
   const body = survey(model, neck, head), { H, N, axisZ } = body
   const skinned = extendNeck(model, head) // after the survey, so the neck is measured as sculpted
 

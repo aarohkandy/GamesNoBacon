@@ -185,8 +185,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     for (let i = 0; i < 10; i++) {
       const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
       squad.add(avatar.group)
-      district?.rim?.(avatar.group)
       for (const gun in GEAR) avatar.update({ id: i + 1, gun, alive: true }, .016)
+      // After the update: the body and its guns only exist from the first one.
+      district?.rim?.(avatar.group)
     }
     for (const gun in GEAR) rig.update({ id: 0, gun, mapId }, .016)
     effects.warm()
