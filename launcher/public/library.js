@@ -1,48 +1,37 @@
 const games = [
   {
-    id: 'parallax', title: 'Parallax', genre: 'Motion control', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Aim with your hands or a mouse. Fight for the uplink aboard Aphelion or in the streets of Rain District.',
+    id: 'parallax', title: 'Parallax', genre: 'Played with your hands', players: 'Camera or mouse',
+    description: 'The grid went down at 21:14. Only your hands still hold light. Carry it through the rain and wake the lamps.',
     guide: {
-      Camera: [
-        ['Try untimed practice', 'Choose Play 5v5, then Practice with camera. Allow video, sit or stand centered, and relax your arms for one second.'],
-        ['Walk and tag', 'Raise your left hand to walk, higher to run, lower to stop. Steer with your right hand. Open it, then pinch to tag.'],
-        ['Enter the match', 'Hold your left hand on your right shoulder. Press [T] to steer by leaning, [H] for hints, [V] to mirror or [L] to recalibrate.'],
+      Hands: [
+        ['Get set', 'Choose Carry it home and allow the camera. Sit in a lit room with your hands beside your shoulders. The video stays on this computer.'],
+        ['Gather and throw', 'Close your whole hand to gather light. Throw it open toward the screen to let it go. The longer you hold, the stronger it is.'],
+        ['Both hands, and a shield', 'Close both hands and open them together for the big burst. Hold a flat palm toward the camera to shield yourself.'],
       ],
-      '5v5': [
-        ['Left hand to right shoulder', 'Hold for 1.2 seconds during the buy phase to accept the kit. At a site, hold the same pose to link or disconnect.'],
-        ['Win five rounds', 'Ember links at A or B for three seconds and protects the upload. Tide holds the device for four seconds to disconnect it.'],
-        ['Keyboard and mouse', 'Move with [WASD], click to tag and right-click to focus. Press [B] to buy and [R] to reload. Hold [E] to link or disconnect.'],
-      ],
-      LAN: [
-        ['Host on this Mac', 'Select Host on LAN on a trusted network. Open Parallax here on localhost for camera access. Video stays on this device.'],
-        ['Invite the other player', 'Choose Private LAN and share the arena link from the game. Guests joining over HTTP need a keyboard and mouse.'],
-        ['Join the same arena', 'The first player sets the map and bot level. Bots fill open seats. If a round has started, you join when the next shop opens.'],
-      ],
-      'Free roam': [
-        ['Find Iri', 'Select Free roam in the library. Walk straight to Iri on the waterfront and press [E] to talk. Use [1] or [2] to answer.'],
-        ['Find your way', 'Press [M] for the chart and [J] for your journal. Hold [Shift] to run. In Free roam, [C] recalibrates the camera.'],
-        ['Save your place', 'Port Meridian saves progress in this browser. Use the same browser on this Mac to continue your adventure.'],
+      Mouse: [
+        ['Gather and throw', 'Choose Play with mouse. Point, hold the left button to gather light and let go to throw it.'],
+        ['Shield', 'Hold the right button to shield yourself. Press it as a light reaches you to catch it.'],
+        ['Both hands, and a gift', 'Hold [Space] as well as the left button for the big burst. Hold [Shift] as you let go to give the light gently.'],
       ],
     },
   },
   {
-    id: 'crosswind', title: 'Crosswind', genre: 'Tactical sport', players: '5v5 · Solo or LAN', lan: true,
-    description: 'Send Tram 17 across Blackwater to change the fight. Pick one of three arenas and ten levels of bots.',
+    id: 'crosswind', title: 'Crosswind', genre: 'Tactical shooter', players: 'Solo with bots or LAN', lan: true,
+    description: 'A northern port, 1947, the night of the tram strike. What you do to the city stays done.',
     guide: {
       Basics: [
-        ['First purchase', 'Choose an arena, team and bot level. Press [Q] for the suggested kit or [B] to shop. Vector and full armor cost 2,950 of your 3,200 credits.'],
-        ['Move and tag', 'Click the arena to capture the mouse. Move with [WASD], click to tag, right-click to focus and press [R] to reload.'],
-        ['Win five rounds', 'Stand still and hold [E]. Ember needs three seconds at A or B to link. Tide needs four seconds at the device to disconnect it.'],
+        ['Start with Strike Night', 'Seven matches in one city that remembers them. Play drops you into a single match, and Match setup picks the map, side and bots.'],
+        ['Move and shoot', 'Move with [WASD], walk with [Shift], crouch with [Ctrl]. Click to fire, right-click for the sight, [R] to reload. Stop walking before you shoot.'],
+        ['Win five rounds', 'Ember holds [E] for three seconds at A or B to plant the wire. Tide holds [E] for four seconds to cut it.'],
       ],
-      Teamwork: [
-        ['Call a site', 'Before the link, press [Z] for A or [X] for B. Only teammates see your call. Watch the radar for a bot’s reply.'],
-        ['Move Tram 17', 'On Blackwater, look for a violet lightning mark on the radar. Hold [E] at the amber switch to open Clock Avenue once per round.'],
-        ['After a tag', 'Click to follow the next teammate. In solo play, hold [F] to watch the rest of the round at four times the usual speed.'],
+      Tactics: [
+        ['Before the round', 'Press [B] for the stores or [Q] for a quick buy. [Enter] skips the wait when you play solo.'],
+        ['Run Tram 17', 'On Blackwater, look for the brass switch marks near the middle of the plan. Hold [E] at either one to move the tram and open the middle lane.'],
+        ['Call a site', 'Press [Z] for A or [X] for B. Hold [Tab] for the scores. When you are out, hold [F] to watch at four times the speed.'],
       ],
-      'LAN & rematch': [
-        ['Start a private match', 'On trusted Wi-Fi, select Host on LAN, open Crosswind and select Host match. Press [Esc] and copy the arena invite.'],
-        ['Join a friend', 'Open the invite on the second computer and select Join match. Pick the same team to play together. The host can press [Enter] to start with bots.'],
-        ['Play again', 'After the match, press [Enter] to rematch or [M] for setup. A rematch starts automatically after ten seconds. The host can also use [Esc] → Change match.'],
+      LAN: [
+        ['Start a private match', 'On trusted Wi-Fi, select Host on LAN and open Crosswind. Press [Esc] and copy the invite.'],
+        ['Join a friend', 'Open the invite on the second computer. The host can press [Enter] to start with bots.'],
       ],
     },
   },
@@ -86,7 +75,6 @@ let disconnected = false
 const state = new Map()
 const launcher = $('#launch')
 const host = $('#network')
-const roam = $('#roam')
 const modal = $('#session')
 const guide = $('#guide-panel')
 const report = $('#report')
@@ -223,12 +211,10 @@ function updateView() {
   launcher.disabled = Boolean(disconnected || !game || unavailable || starting || stopping || inFlight)
   launcher.classList.toggle('loading', starting || stopping || inFlight)
   const action = stopping || (inFlight && pending.stop) ? 'Stopping…' :
-    starting || inFlight ? 'Starting…' : running ? 'Open game' : game?.state === 'error' ? 'Try again' : selected.lan ? 'Play 5v5' : 'Play game'
+    starting || inFlight ? 'Starting…' : running ? 'Open game' : game?.state === 'error' ? 'Try again' : 'Play game'
   $('#launch span').textContent = action
   launcher.setAttribute('aria-label', action + ' · ' + selected.title)
   host.hidden = !selected.lan
-  roam.hidden = selected.id !== 'parallax'
-  roam.disabled = launcher.disabled
   host.disabled = launcher.disabled
   $('#network span').textContent = isLan ? 'LAN details' : 'Host on LAN'
   $('#halt').hidden = !game?.managed || (!running && !starting)
@@ -250,14 +236,13 @@ async function request(path, body) {
   if (!response.ok) throw new Error(data.error || 'The game could not start.')
   return data
 }
-function openGame(game, destination) {
+function openGame(game) {
   const target = new URL(game.url)
   if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(target.hostname) || Number(target.port) !== game.port) {
     notify('The game server did not return a local address.')
     return
   }
-  if (destination === 'roam' && game.id === 'parallax') target.pathname = '/roam.html'
-  else if (game.mode === 'lan') target.searchParams.set('mode', 'lan')
+  if (game.mode === 'lan') target.searchParams.set('mode', 'lan')
   window.location.assign(target.href)
 }
 function checkProgress() {
@@ -269,7 +254,7 @@ function checkProgress() {
   updateView()
   if (!action.follow || game.state !== 'running' || game.id !== selected.id || modal.open || guide.open) return
   if (action.destination === 'invite') showInvite(game)
-  else if (!action.stop) openGame(game, action.destination)
+  else if (!action.stop) openGame(game)
 }
 async function refresh() {
   clearTimeout(pollTimer)
@@ -315,7 +300,6 @@ function play(destination) {
   action(selected.id, 'start', game?.state === 'running' ? game.mode : 'solo', destination)
 }
 launcher.onclick = () => play('game')
-roam.onclick = () => play('roam')
 function session(title, info, confirm, onConfirm, cancel = 'Cancel') {
   $('#session-game').textContent = selected.title
   $('#session-title').textContent = title
@@ -334,9 +318,7 @@ function showInvite(game) {
     url.searchParams.set('mode', 'lan')
     return url.href
   })
-  const instructions = game.id === 'parallax'
-    ? 'Play here on localhost to use the camera. Send the guest link to a player on your Wi-Fi. Choose the same arena. Guests on HTTP use a keyboard and mouse.'
-    : 'Choose an arena and select Host match. Press Esc to copy the arena invite for your friend on the same Wi-Fi. The link below opens the LAN lobby.'
+  const instructions = 'Choose an arena and select Host match. Press Esc to copy the arena invite for your friend on the same Wi-Fi. The link below opens the LAN lobby.'
   session('LAN lobby ready', links.length ? instructions :
     'No LAN address was found. Connect to a trusted network, then stop and restart hosting to pick up the new address.',
     'Open ' + selected.title, () => openGame(game), 'Close')
@@ -364,9 +346,7 @@ host.onclick = () => {
     if (!game.managed) return session('Solo server active', 'Stop the solo game in the terminal where it was launched, then return here to host on LAN.', '', null, 'Close')
     return session('Stop solo play?', 'Your solo match will end. You can then start a LAN session from this library.', 'Stop solo', () => action(id, 'stop'))
   }
-  const details = id === 'parallax'
-    ? ' Use localhost for camera controls on this Mac. Guests using the HTTP address need a keyboard and mouse.'
-    : ' You can stop hosting from this library.'
+  const details = ' You can stop hosting from this library.'
   session('Host on LAN?', 'Only host on a trusted network. Anyone on it can join without a password.' + details,
     'Start hosting', () => action(id, 'start', 'lan', 'invite'))
 }
