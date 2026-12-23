@@ -3,7 +3,7 @@ import { GEAR } from '../shared/gear.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
 import { predictMotion } from './prediction.js'
-import { createUI, sideName } from './ui.js'
+import { createUI, sideName, DOWNED } from './ui.js'
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
@@ -121,7 +121,7 @@ function end(error = '') {
   audio.dispose().catch(err => console.warn('Could not close match audio.', err))
   audio = createAudio(mapId)
   hitfx.clear()
-  game = previous = player = predicted = null
+  game = previous = player = predicted = death = null
   connecting = false
   campaign.stop()
   input.release()
@@ -165,7 +165,23 @@ function spectate() {
   return true
 }
 
+// The death beat: you stay where you fell and turn to the man who did it.
+let death = null
+function deathView(t) {
+  const { body, by } = death
+  const eye = body.y + eyeHeight(body)
+  const yaw = by?.x != null ? bearingTo(body, by) : by?.bearing ?? body.yaw
+  const pitch = by?.x != null ? Math.atan2(by.y - eye, Math.hypot(by.x - body.x, by.z - body.z)) : 0
+  const k = Math.min(1, t / 350) ** .5
+  return {
+    ...body, yaw: body.yaw + Math.atan2(Math.sin(yaw - body.yaw), Math.cos(yaw - body.yaw)) * k,
+    pitch: body.pitch + (pitch - body.pitch) * k, vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
+  }
+}
+
 function listener(state) {
+  const since = death ? performance.now() - death.at : Infinity
+  if (!player.alive && since < DOWNED) return deathView(since)
   // Use the camera's current yaw even between look updates from the server.
   if (player.alive) return { ...player, yaw: input.sample().yaw }
   return state.players.find(p => p.id === watched && p.alive && p.team === player.team) || player
@@ -262,6 +278,12 @@ function snapshot(state) {
     predicted = null
     hitfx.clear()
     audio.duck(false)
+    death = null
+  }
+  if (oldMe?.alive && !player.alive) {
+    const { yaw, pitch } = input.sample()
+    death = { at: received, body: { ...player, yaw, pitch }, by: game.events.find(e => e.hit === myId && e.kill && e.type !== 'crush') }
+    ui.downed(game.feed.findLast(f => f.victim === player.name))
   }
   if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
   if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) spectate()

@@ -10,7 +10,8 @@ for glb in glbs:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=glb)
     sc = bpy.context.scene
-    sc.render.engine = "BLENDER_EEVEE"
+    sc.render.engine = "CYCLES"  # runs on the render box, which has no GPU
+    sc.cycles.samples = 32
     sc.render.resolution_x, sc.render.resolution_y = 640, 900
     sc.render.film_transparent = False
     w = bpy.data.worlds.new("w")
@@ -70,7 +71,7 @@ for glb in glbs:
         continue
     zs = [(o.matrix_world @ v.co).z for o in sc.objects if o.type == "MESH" for v in o.data.vertices]
     h = max(zs)
-    eye = next((o for o in sc.objects if o.name.startswith("head_eye_L")), None)
+    eye = next((o for o in sc.objects if o.name.startswith(("head_eye_L", "eye_L"))), None)
     ez = sum((eye.matrix_world @ v.co).z for v in eye.data.vertices) / len(eye.data.vertices) if eye else h - .1
     pose("idle", 0)
     if "front" in views: shot("front", (0, 0, h / 2), h * 2.1, 0)

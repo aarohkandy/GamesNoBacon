@@ -134,12 +134,12 @@ export function createPeriodView(camera) {
   const glare = new THREE.PointLight(0xffa451, 0, 2.2, 2)
   group.add(glare)
   // Cold sky from above left and fire bounce from below keep the steel legible.
-  const edge = new THREE.PointLight(0xa9c4ff, 0.5, 3, 2)
+  const edge = new THREE.PointLight(0xa9c4ff, 0.8, 3, 2)
   edge.position.set(-0.45, 0.25, -0.55)
-  const bounce = new THREE.PointLight(0xff9a52, 0.2, 3, 2)
+  const bounce = new THREE.PointLight(0xffc486, 0.2, 3, 2)
   bounce.position.set(0.55, -0.05, -0.75)
   // A soft key over the shoulder models the knuckles and the receiver flats.
-  const key = new THREE.PointLight(0xc8d4ff, 0.3, 2, 2)
+  const key = new THREE.PointLight(0xd6dcf5, 0.6, 2, 2)
   key.position.set(-0.12, 0.2, -0.08)
   group.add(edge, bounce, key)
   const scope = scopeView()

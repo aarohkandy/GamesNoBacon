@@ -27,6 +27,7 @@ export default async function sump(kit) {
   kit.pbr('girder', 'rusty_painted_metal', 1.6, { color: 0x4a5450, roughness: .6, metalness: .35 });
   kit.pbr('oxide', 'rusty_painted_metal', 1.1, { color: 0xb45c48, roughness: .5, metalness: .25 });
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
+  kit.materials.timber.roughness = 1;   // sodden paddles: no white glare off the window light
   L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: .12 });
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
   for (const name of ['plate', 'brass', 'tar']) kit.materials[name].userData.noShadow = true;
@@ -308,7 +309,7 @@ export default async function sump(kit) {
   }
   for (let i = 0; i < 16; i++) {
     const a = i * PI / 8, c = Math.cos(a), s = Math.sin(a);
-    spin.add('timber', box(.46, .09, .9), { p: [c * (R - .04), s * (R - .04), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xf4dcb8 : new T.Color().setScalar(.8 + r() * .5) });
+    spin.add('timber', box(.46, .09, .9), { p: [c * (R - .04), s * (R - .04), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xd8bc98 : new T.Color().setScalar(.6 + r() * .4) });
     spin.add('iron', box(.05, .1, .86), { p: [c * R * .62, s * R * .62, 0], r: [0, 0, a] });
   }
   spin.build(wheel);
@@ -342,7 +343,7 @@ export default async function sump(kit) {
   sun.position.set(WIN.x - .3, 3.45, -5.35);
   sun.target.position.set(.5, -.1, .2);
   const spill = new T.PointLight(0x7f9cb0, 7, 7, 2);
-  spill.position.set(WIN.x, 2.8, BACK + 1.1);
+  spill.position.set(WIN.x, 2.7, BACK + .6);
   // Grey light from the roof lanterns overhead once it is day; dark at night.
   const roof = new T.DirectionalLight(0xd2d8da, 0);
   roof.position.set(-2, 6, 4);
@@ -351,7 +352,7 @@ export default async function sump(kit) {
   const skies = {
     night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 45], spill: 8, hemi: [0x4a5e6a, 0x2a1e14, 1.1], roof: 0, fog: 0x0a1014, lamps: true, exposure: 1.45 },
     first: { glass: [.62, .66, .74], sun: [0xc6cddc, 90], spill: 15, hemi: [0x8a96a4, 0x3a2e22, 1.5], roof: .5, fog: 0x151a1f, lamps: true, exposure: 1.4 },
-    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 2.2], roof: 1.7, fog: 0x2c3234, lamps: false, exposure: 1.45 },
+    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 3.4], roof: 2.6, fog: 0x2c3234, lamps: false, exposure: 1.45 },
   };
   const set = {
     group, fog, time, practicals, background,

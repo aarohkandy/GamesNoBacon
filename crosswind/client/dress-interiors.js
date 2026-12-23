@@ -100,7 +100,7 @@ function smashed(world, x, z, spread, n, rand) {
     const a = rand() * 6.3, d = Math.sqrt(rand()) * spread, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d
     const s = .02 + rand() * rand() * .12, turn = rand() * 6.3, lift = i % 9 === 0 ? s * .8 : .004
     const p = (k, r, y) => [cx + Math.cos(turn + k) * s * r, y, cz + Math.sin(turn + k) * s * r]
-    world.quad('glass', i % 4 ? 0x8fa89c : 0xd0ddd4, p(0, 1, .091), p(1.5, .5, .093), p(2.6, .9, .091 + lift), p(4.4, .35, .092))
+    world.quad(i % 3 ? 'glass' : 'tile', i % 3 ? 0x8fa89c : 0x9fb4ac, p(0, 1, .091), p(1.5, .5, .093), p(2.6, .9, .091 + lift), p(4.4, .35, .092))
   }
 }
 
@@ -299,8 +299,8 @@ export function caseTop(f, b, art) {
     paper(f, x, y + .006, ((i % 2) - .5) * .3, art, (i * 2 + 1) % 12, (i % 3 - 1) * .12)
   }
   for (const s of [-1, 1]) {
-    f.relief(0, y + .02, s * (b.d / 2 - .03) + .02, b.w - .02, .045, .04, brass, 'iron')
-    f.relief(s * (b.w / 2 - .03), y + .02, b.d / 2 - .02, .04, .045, b.d - .04, brass, 'iron')
+    f.relief(0, y + .02, s * (b.d / 2 - .03) + .02, b.w - .02, .03, .035, 0x58472a, 'iron')
+    f.relief(s * (b.w / 2 - .03), y + .02, b.d / 2 - .02, .035, .03, b.d - .04, 0x58472a, 'iron')
   }
 }
 
@@ -404,17 +404,23 @@ export function furnish(world, art, scene) {
   tornBill(at(22.3, -13.85), art, -.1, 1.5, 1, shard, .5)
   tornBill(at(26.2, -12.9, Math.PI / 2), art, 0, 1.6, 5, shard, .52)
   // A toppled display: the pedestal on its side, its bust and the pane around it.
-  world.beam([18.2, .25, -16.9], [19.15, .25, -16.55], .17, 0x7d6857, 'walnut', 4)
-  world.beam([19.1, .25, -16.57], [19.25, .25, -16.52], .21, 0xa88d74, 'walnut', 4)
+  world.beam([18.1, .35, -16.95], [19.2, .35, -16.54], .26, 0x7d6857, 'walnut', 4)
+  world.beam([19.14, .35, -16.56], [19.32, .35, -16.49], .32, 0xa88d74, 'walnut', 4)
+  // Its glass case landed beside it, frame sprung.
+  const cage = [[20.0, .1, -15.9], [20.75, .1, -16.15], [20.95, .1, -15.65], [20.2, .1, -15.4],
+    [20.12, .52, -16.02], [20.87, .34, -16.27], [21.1, .34, -15.8], [20.35, .52, -15.55]]
+  for (let i = 0; i < 4; i++) {
+    for (const [a, b] of [[i, (i + 1) % 4], [i + 4, (i + 1) % 4 + 4], [i, i + 4]]) world.beam(cage[a], cage[b], .014, 0x6b5630, 'iron', 4)
+  }
   smashed(world, 19.7, -16.3, .9, 70, shard)
   smashed(world, 17.4, -7.6, .8, 55, shard)
   smashed(world, 26.6, -7.4, .7, 40, shard)
   // A stanchion down, its rope slack across the tiles.
   world.beam([17.3, .12, -15.9], [18.2, .12, -15.55], .022, brass, 'iron', 8)
   let last = [18.2, .12, -15.55]
-  for (let i = 1; i <= 9; i++) {
-    const next = [18.2 + i * .17, .11, -15.55 + Math.sin(i * .9) * .2 + i * .04]
-    world.beam(last, next, .024, 0x5e1c22, 'cloth', 6)
+  for (let i = 1; i <= 22; i++) {
+    const next = [18.2 + i * .068, .108, -15.55 + Math.sin(i * .32) * .17 + i * .014]
+    world.beam(last, next, .022, 0x4a171c, 'cloth', 7)
     last = next
   }
   // Two greatcoats left on the floor where their owners ran.

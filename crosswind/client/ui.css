@@ -248,6 +248,7 @@ output { color: var(--cream) }
 #interact-track { height: 4px; background: var(--line) }
 #progress { height: 100%; background: var(--cream); transform: scaleX(0); transform-origin: left }
 #toast { bottom: 15vh; position: fixed; max-width: 56vw; text-align: center }
+#downed { position: absolute; top: 62%; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: .5rem 1.6rem; background: var(--enamel); border: 1px solid var(--brass); box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 4px #ebdfc266, 0 8px 28px #0007; font: 800 1.9rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .1em }
 #spectating { display: grid; justify-items: center; gap: .2rem; bottom: calc(var(--bottom) + 3.4rem); padding: .6rem 1.8rem }
 #spectating strong { font: 800 1.5rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .08em }
 #spectating span { font-size: .85rem; color: var(--fade) }
@@ -297,6 +298,20 @@ output { color: var(--cream) }
   .controls div { padding: .3rem 0 }
   .objectives p { margin-bottom: .7rem }
   #hud { --height: 48px; --map: clamp(110px,18vh,150px) }
+}
+/* Short windows: the setup drawer takes the room the trimmings had. */
+@media (max-height: 640px) {
+  .brand { margin-bottom: 1.5vh }
+  .brand h1 { font-size: 2.6rem }
+  .brand p,#lobby:has(#options[open]) .secondary,#lobby:has(#options[open]) .blind { display: none }
+  .primary { min-height: 48px; font-size: 1.9rem }
+  #options,.secondary { margin-top: .4rem }
+  #options>summary { padding: .35rem }
+  .fields { gap: .35rem; padding: .4rem .8rem }
+  .tabs>button,#team button { min-height: 28px }
+  .place h2 { font-size: 1.3rem }
+  .map-actions button { height: 28px }
+  .menu-nav { margin-top: .3rem }
 }
 @media (max-width: 1000px) {
   #hud { --side: 92px; --clock: 68px; --map: 118px }

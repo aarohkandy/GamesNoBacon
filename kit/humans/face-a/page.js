@@ -30,17 +30,19 @@ async function assemble(who, spec) {
   }
   // groomed hair cards (kit/humans/hd), fitted to the ICT head before it was moved onto the body
   const groom = (await loader.loadAsync(`/kit/humans/hd/out/a/hair_${who}.glb`)).scene
-  // my own fine cards stay as a thin under-layer so no parting or hairline shows bare
+  // the groom has its own filled scalp now; my export-time cards are only a fallback (spec.under)
   const under = head.scene.getObjectByName('hair')
-  if (under) spec.under === false ? under.removeFromParent() : under.material.color.setRGB(...(spec.underTint ?? [1.5, 1.2, 1.1]))
-  groom.traverse(o => { if (o.isMesh) o.material.color.multiplyScalar(/scalp/.test(o.material.name) ? spec.scalpGain ?? 1.6 : spec.hairGain ?? 2.4) })
+  if (under) !spec.under ? under.removeFromParent() : under.material.color.setRGB(...(spec.underTint ?? [1.5, 1.2, 1.1]))
+  groom.traverse(o => { if (o.isMesh) o.material.color.multiplyScalar(/scalp/.test(o.material.name) ? spec.scalpGain ?? 1 : spec.hairGain ?? 1) })
   model.getObjectByName('hair')?.removeFromParent()
   groom.position.set(0, 1.5963, .0557)
   model.add(groom); model.updateMatrixWorld(true)
   model.getObjectByName('head').attach(groom)
   // waxed cloth, not patent leather
-  model.traverse(o => { if (o.isMesh && /coat|outfit|jumper|boot/.test(o.name)) { o.material.roughness = .82; o.material.metalness = 0; o.material.envMapIntensity = .35 } })
+  model.traverse(o => { if (o.isMesh && /coat|outfit|jumper|boot/.test(o.name)) { o.material.roughness = .82; o.material.metalness = 0; o.material.envMapIntensity = .35; o.material.color.multiply(new THREE.Color(.8, .82, 1.25)) } })
   model.getObjectByName('jumper_collar')?.removeFromParent()
+  groom.traverse(o => { if (o.isMesh) o.material.color.multiply(new THREE.Color(1.3, .92, .78)) }) // towards the dark red of the Cycles strands
+  if (spec.noScalp) groom.traverse(o => { if (o.isMesh && /scalp/.test(o.material.name)) o.visible = false })
   const tex = async (file) => Object.assign(await textures.loadAsync(`/kit/humans/out/${file}`), { flipY: false, anisotropy: 8 })
   for (const mesh of meshes) {
     const m = mesh.material
@@ -48,7 +50,7 @@ async function assemble(who, spec) {
     const part = m.name.match(/^skin_\w+?_(face|head)$/)?.[1]
     if (part) {
       m.name = `skin_${part}`
-      m.roughness = .55
+      m.roughness = .68  // dull first, wet second
       m.userData = { specMap: await tex(`head_${who}_${part}_spec.jpg`), heightMap: await tex(`head_${who}_${part}_height.png`), heightDepth: .0016 }
     }
   }
@@ -89,7 +91,7 @@ function cityBokeh(mid) {
   }, 4))
   const bar = sprite(x => { x.fillStyle = '#fff'; x.fillRect(40, 108, 176, 40) }, 10)
   const add = (texture, color, strength, sx, sy, x, y, z) => {
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: new THREE.Color(color).multiplyScalar(strength * 1.9), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: new THREE.Color(color).multiplyScalar(strength * 2.8), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
     m.scale.set(sx, sy, 1); m.position.set(mid.x + x, mid.y + y, mid.z + z); group.add(m)
   }
   const colours = [0x7fc4e8, 0x5fd8d0, 0xd9c79a, 0x9fb4ff, 0xc77fb0]
@@ -99,6 +101,8 @@ function cityBokeh(mid) {
   }
   for (const [c, x, y, w, h, k] of [[0x6fd0ff, -.74, .18, .42, .95, .55], [0x8fe0d8, .68, .05, .5, 1.3, .6], [0xbfd6ff, 1.0, .32, .35, .8, .3], [0xd8b8ff, -1.1, -.12, .4, .9, .25], [0x6fb0d8, .34, .4, .3, .6, .2], [0x9fc8ff, -.36, .42, .3, .55, .2]])
     add(towers[Math.floor(R() * 3)], c, k, w, h, x, y, -4)
+  // building fronts: dim slabs with window grids, so the dark has depth like a city
+  for (let i = 0; i < 16; i++) add(towers[i % 3], [0x7fc4e8, 0x5fd8d0, 0xd9c79a, 0x8fa8d0][i % 4], .12 + R() * .3, .22 + R() * .3, .6 + R() * .8, (R() - .5) * 2.6, -.25 + (R() - .5) * .5, -4.6 - R())
   add(bar, 0x2fb8e8, 1.3, .55, .5, -.55, .27, -4.2)
   add(bar, 0x35d8c0, .8, .075, 1.5, .66, -.02, -4.1)
   add(bar, 0x35d8c0, .7, .5, .34, .7, .10, -4.1)
@@ -114,20 +118,20 @@ function lights(scene, head, spec) {
     if (shadow) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.radius = 9; l.shadow.bias = -.0002; l.shadow.normalBias = .002; l.shadow.camera.near = .2; l.shadow.camera.far = 3 }
     return l
   }
-  const key = spot(0xbcd2f4, spec.key ?? 5.0, .85, .35, .75, .42, true)
-  spot(0xffb088, spec.fill ?? 1.1, -1.0, -.05, .7, .5)
-  spot(0x3f8cff, spec.rim ?? 5.5, .7, .05, -.55, .4, true)
-  spot(0x58a6ff, spec.rim2 ?? 3.5, -.72, .12, -.5, .4, true)
+  const key = spot(0xcbd8ee, spec.key ?? 4.6, .85, .35, .75, .42, true)
+  spot(0xffb088, spec.fill ?? .45, -1.0, -.05, .7, .5)
+  spot(0x3f8cff, spec.rim ?? 1.5, .7, .05, -.55, .4, true)
+  spot(0x58a6ff, spec.rim2 ?? 1.2, -.72, .12, -.5, .4, true)
   spot(0xaebfe0, spec.top ?? 1.2, .1, .8, -.15, .4)
   return key.position.clone()
 }
 
 let stage
 async function build(spec) {
-  const who = spec.who ?? 'sil', id = JSON.stringify([who, spec.under, spec.underTint, spec.hairGain, spec.scalpGain, spec.key, spec.fill, spec.rim])
+  const who = spec.who ?? 'sil', id = JSON.stringify([who, spec.under, spec.underTint, spec.hairGain, spec.scalpGain, spec.noScalp, spec.key, spec.fill, spec.rim])
   if (stage?.id === id) return stage
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x070b11)
+  scene.background = new THREE.Color(0x0e1824)
   scene.environment = cityRoom()
   const model = await assemble(who, spec)
   scene.add(model)
@@ -163,13 +167,13 @@ window.face = async spec => {
   const w = spec.w ?? 1490, h = spec.h ?? 822
   renderer.setSize(w, h); camera.aspect = w / h
   const s = await build(spec)
-  const span = spec.span ?? .31, az = spec.az ?? .15
+  const span = spec.span ?? .272, az = spec.az ?? .15
   const dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const target = s.mid.clone().add(new THREE.Vector3(0, spec.dy ?? -.045, -.02))
+  const target = s.mid.clone().add(new THREE.Vector3(0, spec.dy ?? -.041, -.02))
   camera.position.set(Math.sin(az) * dist, .03, Math.cos(az) * dist).add(target)
   camera.lookAt(target); camera.updateProjectionMatrix()
-  lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: spec.aperture ?? 8 } })
-  renderer.toneMappingExposure = spec.exposure ?? 1.25
+  lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: spec.aperture ?? 4 } })
+  renderer.toneMappingExposure = spec.exposure ?? 1.2
   s.model.traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0) })
   for (let i = 0; i < 90; i++) s.face.update(1 / 30, { mood: spec.mood ?? 'neutral', look: camera.position, still: true })
   if (spec.morphs) s.model.traverse(o => { for (const [name, v] of Object.entries(spec.morphs)) { const i = o.morphTargetDictionary?.[name]; if (i !== undefined) o.morphTargetInfluences[i] = v } })

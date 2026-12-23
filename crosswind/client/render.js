@@ -190,7 +190,10 @@ export async function createRenderer(canvas, quality) {
     for (const [i, p] of game.players.entries()) {
       const avatar = avatars[i] ??= createAvatar(p.team)
       const group = avatar.group
-      if (!group.parent) squad.add(group)
+      if (!group.parent) {
+        squad.add(group)
+        district?.rim?.(group)
+      }
       body.center.set(p.x, p.y + .9, p.z)
       group.visible = p.id !== view.id && !p.hidden && !p.waiting && (frustum.intersectsSphere(body) || camera.position.distanceToSquared(body.center) < 64) &&
         (p.alive || game.time - p.eliminatedAt < 4)

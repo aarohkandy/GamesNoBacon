@@ -1,5 +1,5 @@
-// Bake a map's bounce light once on this machine's GPU: node scripts/bake-gi.js [storm]
-// Writes public/light/<map>.json, which the game loads instead of baking. Run it under kit/slot.py perf.
+// Bake a map's bounce light once: python3 kit/farm.py run crosswind --timeout 2400 -- node scripts/bake-gi.js storm
+// Writes public/light/<map>.json, which the game loads instead of baking (software GL takes some minutes).
 import { build } from 'vite'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -21,7 +21,7 @@ try {
   await page.route('**/light/*.json', route => route.fulfill({ status: 404 }))
   await page.addInitScript(() => localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'medium' })))
   await page.goto('http://127.0.0.1:' + host.port + '/?arena=' + map)
-  await page.waitForFunction(() => '__giSave' in window, null, { timeout: 170000, polling: 500 })
+  await page.waitForFunction(() => '__giSave' in window, null, { timeout: 2100000, polling: 2000 })
   const text = await page.evaluate(() => /** @type {any} */ (window).__giSave())
   await mkdir('public/light', { recursive: true })
   await writeFile('public/light/' + map + '.json', text)

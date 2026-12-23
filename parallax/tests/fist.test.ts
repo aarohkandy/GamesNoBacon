@@ -151,7 +151,9 @@ describe('fist bursts', () => {
     expect(bursts(run(lost(99999, 1.8), 2000).events)).toEqual([])
     expect(run(lost(99999, 1.8), 2000).events.map(e => e.type)).toEqual(['close', 'fizzle'])
     expect(bursts(run(lost(1050, 1.85), 2000).events)).toHaveLength(1)
-    expect(bursts(run(lost(1500, 1.85), 2000).events)).toEqual([])
+    // blur may hide a charged fist for most of a second; much longer and it is gone
+    expect(bursts(run(lost(1500, 1.85), 2000).events)).toHaveLength(1)
+    expect(bursts(run(lost(2100, 1.85), 2600).events)).toEqual([])
   })
   it('gives to a receiver on a slow open, bursts at everyone else and on a snap', () => {
     const slow = snap(900, 900)
@@ -185,17 +187,19 @@ describe('fist bursts', () => {
     expect(bursts(events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
   })
   it('raises a shield for a flat still upright palm and drops it on a fist', () => {
-    const { events } = run(t => [hand({ y: .5, o: t < 1500 ? 1.85 : 1.0 })], 2000)
+    const { events } = run(t => [hand({ y: .35, o: t < 1500 ? 1.85 : 1.0 })], 2000)
     const shield = events.filter(e => e.type === 'shield')
     expect(shield.map(e => (e as { on: boolean }).on)).toEqual([true, false])
     expect(shield[0].at).toBeLessThan(600)
-    for (const pose of [{ y: .75 }, { roll: 60 }]) expect(run(() => [hand({ o: 1.85, y: .5, ...pose })], 1500).events).toEqual([])
-    expect(run(t => [hand({ o: 1.85, y: .5, x: .5 + .2 * Math.sin(t / 150) })], 1500).events).toEqual([])
+    // resting open at chest or mid height, or tipped over, is not a shield, however long it sits there
+    for (const pose of [{ y: .75 }, { y: .6 }, { y: .5 }, { roll: 60 }]) expect(run(() => [hand({ o: 1.85, y: .35, ...pose })], 6000).events).toEqual([])
+    expect(run(t => [hand({ o: 1.85, y: .35, x: .5 + .2 * Math.sin(t / 150) })], 1500).events).toEqual([])
   })
   it('aims where the hand was just before it opened, and snaps to a chest', () => {
+    // straight through the hand's place on a 16:9 screen
     const at = bursts(run(snap(900, 40, { x: .77 }), 1500).events)[0].aim
-    expect(at.yaw * 180 / Math.PI).toBeCloseTo(20, -1)
-    expect(Math.abs(at.pitch)).toBeLessThan(.05)
+    expect(at.yaw * 180 / Math.PI).toBeCloseTo(35, -1)
+    expect(at.pitch * 180 / Math.PI).toBeCloseTo(-7, -1)
     const chest = { yaw: at.yaw + .1, pitch: 0 }
     expect(bursts(run(snap(900, 40, { x: .77 }), 1500, { options: { targets: () => [chest] } }).events)[0].aim).toEqual(chest)
   })

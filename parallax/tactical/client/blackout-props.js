@@ -14,10 +14,10 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
   // Canvas height over the load, u and v in -1..1 across the cart.
   const top = (u, v) => hem + (h - hem - .36 + .4*gauss(u, -.54, .32) + .26*gauss(u, .42, .34)) *
     (1 - .13*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
-  let g = new T.BoxGeometry(2, 1, 2, 44, 16, 26)
-  g.deleteAttribute('uv')
-  g.deleteAttribute('normal')
-  g = mergeVertices(g)
+  const box = new T.BoxGeometry(2, 1, 2, 44, 16, 26)
+  box.deleteAttribute('uv')
+  box.deleteAttribute('normal')
+  const g = mergeVertices(box)
   const p = g.attributes.position
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i), v = p.getZ(i), t = p.getY(i) + .5

@@ -71,24 +71,24 @@ kbd { border: 1px solid #d6e0dd66; background: #e8f2ed0f; border-radius: 2px; di
 .list { display: flex; flex-direction: column; align-items: flex-start; list-style: none; padding: 0; margin: 0 }
 .list button { position: relative; display: block; text-align: left; padding: clamp(.45rem, 1.1vh, .75rem) 0 clamp(.45rem, 1.1vh, .75rem) 2.4rem;
   margin-left: -2.4rem; min-height: 40px; font-weight: 500; font-size: clamp(1.05rem, 1.45vw, 1.45rem); letter-spacing: .14em; text-transform: uppercase;
-  color: #a49d91; text-shadow: 0 1px 8px #000; transition: color .2s }
-.list button small { display: block; margin-top: .2rem; font-size: .82rem; font-weight: 400; letter-spacing: .03em; text-transform: none; color: #b0a99b }
+  color: #c9c2b4; text-shadow: 0 1px 3px #000, 0 0 12px #000; transition: color .2s }
+.list button small { display: block; margin-top: .2rem; font-size: .98rem; font-weight: 400; letter-spacing: .02em; text-transform: none; color: #dcd5c7 }
 .list button::before { content: ''; position: absolute; left: .2rem; top: calc(clamp(.45rem, 1.1vh, .75rem) + .66em); width: 1.5rem; height: 1px;
   background: var(--brass); transform: scaleX(0); transform-origin: right; transition: transform .25s }
 .list button:is(:hover, :focus-visible):not(:disabled) { color: #fff8ea; outline: 0 }
 .list button:is(:hover, :focus-visible):not(:disabled)::before { transform: scaleX(1) }
-.list button:disabled { color: #55524c }
-.list button.quiet { font-size: .9rem; color: #8d877d }
-.privacy { position: absolute; left: clamp(28px, 7vw, 160px); bottom: 3.4vh; font-size: .78rem; color: #8d877d; text-shadow: 0 1px 6px #000 }
+.list button:disabled { color: #938e83 }
+.list button.quiet { font-size: .95rem; color: #bdb6a8 }
+.privacy { position: absolute; left: clamp(28px, 7vw, 160px); bottom: 3.4vh; font-size: .95rem; color: #d2cbbd; text-shadow: 0 1px 3px #000, 0 0 10px #000 }
 .sheet h2 { font: 500 clamp(1.5rem, 2.2vw, 2.1rem)/1.2 Space, sans-serif; margin-bottom: 1rem }
 .sheet p { color: #cfc8ba; font-weight: 400; line-height: 1.6; margin-bottom: .8rem; text-shadow: 0 1px 8px #000 }
 .sheet .list { margin-top: 1.2rem }
 #ask-status { color: var(--bone); border-left: 1px solid var(--brass); padding-left: 1rem }
-.sheet p.hint { font-size: .82rem; color: #8d877d; margin-top: 1rem }
+.sheet p.hint { font-size: .95rem; color: #c4bdb0; margin-top: 1rem }
 #place-list button { font-size: 1rem; letter-spacing: .1em; padding-block: .36rem; display: flex; align-items: center; gap: 1rem; min-height: 34px }
 #place-list button::before { top: 50% }
 #place-list .panes { display: flex; gap: 3px; margin-left: auto }
-#place-list .panes i { width: 7px; height: 10px; background: #2a2722 }
+#place-list .panes i { width: 8px; height: 12px; background: #4a453c }
 #place-list .panes i.lit { background: #ffb765 }
 #place-list li { width: 100% }
 #place-list li button { width: calc(100% + 2.4rem) }
@@ -402,7 +402,7 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 #captions { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); width: max-content; max-width: min(90vw, 46rem); display: grid; justify-items: center; gap: .5rem; text-align: center }
 #subtitle, #hands-lost { font-weight: 500; font-size: clamp(1.1rem, 1.75vw, 1.5rem); color: #f6f2e8; text-shadow: 0 1px 3px #000, 0 0 4px #000, 0 0 18px #000 }
 #subtitle b { margin-right: .7em; color: var(--brass); font-weight: 600 }
-#mouse-hint { font-size: .9rem; letter-spacing: .06em; color: #c9c2b4; text-shadow: 0 1px 3px #000, 0 0 10px #000 }
+#mouse-hint { font-size: 1.02rem; letter-spacing: .05em; color: #e2dbcc; text-shadow: 0 1px 3px #000, 0 0 10px #000 }
 #hands-lost { position: absolute; left: 0; right: 0; bottom: 45vh; text-align: center }
 #reticle { position: absolute; left: 0; top: 0; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #f3e9d6; box-shadow: 0 0 0 1px #000a; opacity: .7 }
 #reticle.held { background: #ff5a2a; opacity: 1 }
@@ -412,7 +412,7 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 .keys { margin-top: 2.2rem; display: grid; gap: .3rem; font-size: .88rem; max-width: 34rem }
 .keys div { display: flex; gap: 1rem }
 .keys dt { width: 14rem; flex: none; color: var(--bone) }
-.keys dd { color: #9a9488; font-weight: 400 }
+.keys dd { color: #c4bdb0; font-weight: 400 }
 
 /* Five against five: bare hands, so no gadget readouts. M shows the map. */
 #map-block { opacity: 0 }

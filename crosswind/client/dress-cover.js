@@ -95,7 +95,8 @@ function freight(b, frame, y, atlas, low) {
     const u = -b.w / 2 + (i + .5) * w, v = -b.d / 2 + (j + .5) * d
     const open = [j === nz - 1, i === nx - 1, j === 0, i === 0]
     const base = y + k * ht
-    const cell = f.child(u, v)
+    // Stacked in a hurry: nothing quite square, the top course least of all.
+    const cell = f.child(u, v, low ? 0 : (rand() - .5) * (k === ny - 1 ? .09 : .045))
     if (sacked && k === ny - 1 && (i + j + ((b.x + b.z) | 0)) % 3 === 0) {
       const rows = 3, along = w > d
       const g = cell.child(0, 0, along ? 0 : Math.PI / 2)
@@ -106,9 +107,36 @@ function freight(b, frame, y, atlas, low) {
       }
       continue
     }
-    crate(cell, base, w - .012 - (low ? 0 : rand() * .03), ht - .004, d - .012 - (low ? 0 : rand() * .03),
-      [0xc7a47c, 0xae8d69, 0xd6b890, 0x98806a][Math.floor(rand() * 4)], open, rand, atlas)
+    crate(cell, base, w - .05 - (low ? 0 : rand() * .05), ht - .004, d - .07 - (low ? 0 : rand() * .03),
+      [0xc7a47c, 0x6e5a48, 0xd6b890, 0x8c8676, 0x98806a][Math.floor(rand() * 5)], open, rand, atlas)
   }
+  if (b.w < 3 || low) return
+  for (const turn of [0, Math.PI]) lash(f.child(0, 0, turn), b, y, rand)
+}
+
+// What holds a barricade together: boards nailed askew across the joints and,
+// on one section of each line, a lorry sheet roped over the top.
+function lash(s, b, y, rand) {
+  const face = b.d / 2 - .006
+  for (let n = 0; n < 2; n++) {
+    const u0 = -b.w / 2 + .12 + rand() * b.w * .3, u1 = b.w / 2 - .12 - rand() * b.w * .3
+    const y0 = y + .25 + rand() * (b.h - y - .8), y1 = y0 + (rand() - .5) * .9
+    const tint = rand() < .5 ? 0xb0a288 : 0xe0cca6
+    s.quad('timber', tint, s.pt(u0, y0, face), s.pt(u1, y1, face), s.pt(u1, y1 + .15, face), s.pt(u0, y0 + .13, face))
+    for (const [u, h] of [[u0 + .09, y0 + .07], [u1 - .09, y1 + .08]]) s.plane(u, h, face + .001, .028, .028, 0x1d1c1a, 'timber')
+  }
+  if (b.x * b.z > -20) return
+  const cols = 9, rows = 5, span = b.w * .48, start = -span / 2 + (rand() - .5) * b.w * .3, top = b.h + .012
+  const foot = Array.from({ length: cols + 1 }, () => y + .2 + rand() * (b.h - y) * .45)
+  const at = (i, j) => s.pt(start + span * i / cols, top - (top - foot[i]) * j / rows,
+    j ? b.d / 2 - .002 - (i % 2) * .03 : b.d / 2)
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) s.quad('canvas', i % 2 ? 0x9aa08c : 0xc6cab2, at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j))
+    s.quad('canvas', 0xb0b49e, at(i, 0), at(i + 1, 0), s.pt(start + span * (i + 1) / cols, top, 0), s.pt(start + span * i / cols, top, 0))
+  }
+  const tie = y + (b.h - y) * .66
+  s.beam([start - .1, tie - .12, b.d / 2], [start + span / 2, tie, b.d / 2 + .004], .012, 0x8d7a56, 'canvas', 5)
+  s.beam([start + span / 2, tie, b.d / 2 + .004], [start + span + .1, tie - .2, b.d / 2], .012, 0x8d7a56, 'canvas', 5)
 }
 
 function barricade(b, frame, y, atlas, index) {
@@ -207,10 +235,11 @@ export function buildCover(scene, floorAt, low) {
     if (b.kind === 'crate') freight(b, batch.frame, floorAt(b.x, b.z), atlas, low)
   }
   strikeLitter(batch.frame, atlas, floorAt)
-  const timber = scannedMaterial('timber', { vertexColors: true, roughness: .66 })
-  timber.color.multiplyScalar(2.3)
+  const timber = scannedMaterial('timber', { vertexColors: true, roughness: .93 })
+  timber.color.multiplyScalar(1.9)
   const group = batch.finish({
     timber,
+    canvas: dressMaterial('hessian_230', { gain: 1.1, roughness: .96, side: THREE.DoubleSide }),
     bill: new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas.texture, roughness: .6,
       polygonOffset: true, polygonOffsetFactor: -1 })
   })

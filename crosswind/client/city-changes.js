@@ -500,7 +500,7 @@ function buildChandlery(scene, sparks, puffs) {
     [0, .05, -2.4, 1.2, 2.5, .96], [-.55, .05, -3.2, .9, 2, .9], [.6, .05, -3.6, 1, 2.3, .92], [0, .05, -.9, .8, 1.3, .86]
   ], [[0, .12, -1.6, 2.6, 4.2, .8]])
   scene.add(blaze.root)
-  const light = new THREE.PointLight(0xff7a26, 0, 11, 2)
+  const light = new THREE.PointLight(0xffa459, 0, 11, 2)
   scene.add(light)
   let smokeAt = 0
   return function update(age, t, dt) {
@@ -534,8 +534,10 @@ function buildChandlery(scene, sparks, puffs) {
       }
     }
     const flicker = 1 + .16 * Math.sin(t * 9.3) + .1 * Math.sin(t * 17.7)
-    light.position.set(-13.9, burning ? 1.7 : 2.3, burning ? 8.9 : 5.6)
-    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 11 + flicker : 0
+    // Once it is open, the light moves to the far mouth: a bright exit reads as a way through.
+    light.position.set(-13.9, burning ? 1.7 : 2.7, burning ? 8.9 : 3.5)
+    light.color.set(open ? 0xaec4ee : 0xffa459)
+    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 22 : 0
     glow.color.setRGB(4.2, .75, .07).multiplyScalar(.75 + .25 * flicker)
   }
 }

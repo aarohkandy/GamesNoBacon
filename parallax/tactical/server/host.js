@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
@@ -187,6 +187,33 @@ export function resolveResume(seats, token, attempt, now) {
   }
 }
 
+// hands.html "Save my hand dots": tracked points and times, for tuning. This computer only,
+// from our own page only, numbers only, and into a folder outside the repository.
+async function saveHandDots(req, res, root) {
+  const fail = code => { res.writeHead(code).end() }
+  if (req.headers.origin !== 'http://' + req.headers.host?.toLowerCase() || !req.socket.remoteAddress?.startsWith('127.') ||
+      !req.headers['content-type']?.startsWith('application/json')) return fail(403)
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 8e6) return fail(413)
+    chunks.push(chunk)
+  }
+  let data
+  try { data = JSON.parse(Buffer.concat(chunks).toString()) } catch { return fail(400) }
+  if (!Array.isArray(data?.frames) || !Array.isArray(data.marks)) return fail(400)
+  const dir = process.env.HAND_DOTS_DIR || join(root, '../../../try/hand-dots')
+  try {
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'dots-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'), JSON.stringify(data), { flag: 'wx' })
+  } catch (error) {
+    console.error('Could not save hand dots', error)
+    return fail(500)
+  }
+  res.writeHead(204).end()
+}
+
 export async function startHost({ port = 4783, lan = false, root = join(process.cwd(), 'dist'), resumeGraceMs = 20000 } = {}) {
   const rooms = new Set()
   // DHCP can change the host address while the match stays open. Use the
@@ -207,6 +234,7 @@ export async function startHost({ port = 4783, lan = false, root = join(process.
   const server = createServer(async (req, res) => {
     const fail = code => { res.writeHead(code).end() }
     if (!allowed(req)) return fail(403)
+    if (req.method === 'POST' && req.url === '/api/hand-dots') return saveHandDots(req, res, root)
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405)
     let path
     try {

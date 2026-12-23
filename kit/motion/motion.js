@@ -396,11 +396,11 @@ export class Motion {
       if (s > .005) this.#limb(side, a.cur, s, this.#pos(`upperarm_${side}`).add(this.#dir(facing, .4 * sign, -.6, -.3)));
     }
     if (c > .01 && !this.gun) {
-      const head = this.#pos('head').add(this.#dir(facing, .09, .07, .22));
+      const head = this.#pos('head').add(this.#dir(facing, .085, .045, .17));
       const s = c * c * (3 - 2 * c);
       this.#limb('l', head, s, this.#pos('upperarm_l').add(this.#dir(facing, .45, -.25, .25)));
       this.#hand('l', this.#dir(facing, -1, .35, .05), this.#dir(facing, 0, -1, 0), facing, s);
-      this.#curl('l', .1);
+      this.#curl('l', .2);
       turnBone(this.bones.head, new T.Quaternion().setFromAxisAngle(Y, -.3 * s));
       turnBone(this.bones.head, new T.Quaternion().setFromAxisAngle(this.#dir(facing, 1, 0, 0), .12 * s));
     }

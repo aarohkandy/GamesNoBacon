@@ -1,6 +1,7 @@
 import type { Landmark, TrackingFrame } from './tracking'
+import type { HandExtras } from './inference-protocol'
 
-export type DeliveredFrame = TrackingFrame & { capturedAt: number }
+export type DeliveredFrame = TrackingFrame & HandExtras & { capturedAt: number }
 
 const MAX_CAPTURE_AGE_MS = 500
 
@@ -14,7 +15,7 @@ export class FrameClock {
   private reduced = false
   private renderHold = 0
 
-  deliver(frame: TrackingFrame, now: number): DeliveredFrame {
+  deliver(frame: TrackingFrame & HandExtras, now: number): DeliveredFrame {
     const capturedAt = frame.time
     const age = now - capturedAt
     const valid = Number.isFinite(age) && age >= 0 && capturedAt > this.lastCapture
@@ -32,8 +33,8 @@ export class FrameClock {
       if (this.fast >= 24) this.reduced = false
     }
     if (!valid || age > MAX_CAPTURE_AGE_MS) return { time: now, capturedAt, poses: [], hands: [] }
-    const { sourceWidth, sourceHeight, poses, hands } = frame
-    return { time: now, capturedAt, sourceWidth, sourceHeight, poses, hands }
+    const { sourceWidth, sourceHeight, poses, hands, world, tracker, ms } = frame
+    return { time: now, capturedAt, sourceWidth, sourceHeight, poses, hands, ...(world && { world, tracker, ms }) }
   }
 
   get underLoad() { return this.reduced }

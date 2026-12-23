@@ -75,7 +75,7 @@ function conservatory(frame, low) {
     }
     wing.relief(0,15.96,-.44,1.71,.61,4.33,0x4a665b,'bronze',true)
     wing.beam([0,16,-2.56],[0,19.79,-2.56],.099,brass,'bronze')
-    wing.relief(0,18.49,-2.31,.465,.62,.54,0xffb855,'lit',true)
+    wing.relief(0,18.49,-2.31,.465,.62,.54,0xffc486,'lit',true)
     // Cast-iron flying struts tie the side towers to the dome.
     for (const z of [-2.41,-5.34]) {
       f.beam([s*12.3,14.93,z],[s*5.48,10.2,z],.15,green,'bronze')
@@ -157,7 +157,7 @@ export function buildObservatory(frame, scene, low) {
   if (!Array.isArray(core.material)) core.material.dispose()
   const lamp = new THREE.MeshStandardMaterial({
     vertexColors:true, color:0xf8c576, metalness:.44, roughness:.29,
-    emissive:0xffa136, emissiveIntensity:1.32
+    emissive:0xffc486, emissiveIntensity:1.32
   })
   // Light travels through more etched glass at grazing angles. The brighter
   // centre keeps its shape even through the storm's distance haze.

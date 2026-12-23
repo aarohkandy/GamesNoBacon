@@ -135,7 +135,7 @@ for part in ('face', 'head'):
     nrm = half(read_png(out(role, part + '_nrm.png')), 2048)
     skinmat[part] = material(f'skin_{role}_{part}', save(col, part + '_col'), save(nrm, part + '_nrm'))
     ro = half(read_png(out(role, part + '_rough.png')), 1024)
-    save(np.clip(1.15 - ro * 1.5, 0, 1), f'head_{role}_{part}_spec')
+    save(np.clip(.78 - ro * 1.15, 0, 1), f'head_{role}_{part}_spec')
     save(half(read_png(out(role, part + '_height.png')), 2048), f'head_{role}_{part}_height', jpg=False)
 
 # ---- skin (face + back head stay ONE mesh: two meshes shade with a hard seam at the hairline)
@@ -218,7 +218,7 @@ skin_ids = m.part('M_Face', 'M_BackHead')[0]
 L_ = strands.lashes(m, v)
 L_ = L_[L_[:, 0, 1] > v[LM[36:48], 1].mean()][::3]  # upper lids only: the lower row read as a dotted line
 ribbons('lashes', L_[:, [0, 2, 3, 5]], .035, .004, flat(f'lashes_{role}', (.018, .010, .008), .5), lash_ids, up=np.array((0, .3, 1.0)))
-ribbons('brows', strands.brows(m, v, count=850, K=3), .034, .006, flat(f'brows_{role}', (.050, .020, .011), .9), skin_ids)
+ribbons('brows', strands.brows(m, v, count=850, K=3), .05, .008, flat(f'brows_{role}', (.050, .020, .011), .9), skin_ids)
 
 def hair_texture():
     R = np.random.default_rng(8); H, W, S = 512, 512, 8

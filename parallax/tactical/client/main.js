@@ -13,12 +13,16 @@ import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { setReducedFlashes } from './flash.js'
-import { createCampaign, loadSave, aimDir } from './campaign.js'
+import { createCampaign, loadSave, aimDir, SAVE_KEY } from './campaign.js'
 import { createMouseSource } from './mouse-light.js'
 import { createSound } from './sound.js'
 import { PLACES } from './places.js'
 import { BEATS } from './intro.js'
 import { idleHand } from './light-events.js'
+import { setLampMask, lamps } from './blackout-light.js'
+import { titleWindows, lightWindows, earnedWindows } from './lamp-set.js'
+import { createViewModel } from './models.js'
+import * as THREE from 'three'
 
 // Built by other hands; the glob keeps the build whole until a file lands.
 const optional = /** @type {Record<string, () => Promise<any>>} */ (import.meta.glob(['./crew.js']))
@@ -138,11 +142,12 @@ async function startStory(opts) {
       if (mine !== attempt) { thrown = false; ui.veil(''); return source.dispose() }
     }
     flash.reset()
+    titleLight(false)
     audio.setVolume(0)
     ui.storyStart()
     hint('')
     let live = source
-    story = { source, camera: opts.camera, paused: false, frames: 0, ghost: 0, swap(next) { live.dispose(); live = story.source = next } }
+    story = { source, camera: opts.camera, paused: false, frames: 0, swap(next) { live.dispose(); live = story.source = next } }
     const replaying = Number.isInteger(opts.place) && opts.place < loadSave(localStorage).place
     story.run = createCampaign({
       places: PLACES, storage: replaying ? replay(opts.place) : localStorage, crew, flash, sound,
@@ -203,6 +208,7 @@ function endStory() {
   story.source.dispose()
   story = null
   thrown = false
+  ghostHand(null, 0)
   hint('')
   crew.reset()
   renderer.world.flash.reset()
@@ -231,17 +237,40 @@ function hint(text) {
 addEventListener('mousemove', e => { reticle.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' })
 for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', /** @type {MouseEvent} */ (e).buttons > 0))
 
-// Stuck for a while: your right hand acts the move out until you make it yourself.
-function ghostLight(kind, t, light) {
-  if (light.left.charge || light.right.charge || light.left.shield || light.right.shield) return light
-  const k = (t % 2.6) / 2.6
-  const hand = { ...light.right, present: true, open: 1, charge: 0, shield: false, landmarks: undefined }
-  if (kind === 'fist') Object.assign(hand, k > .35 ? { open: 0, charge: .6 } : {})
-  else if (kind === 'open') Object.assign(hand, k < .6 ? { open: 0, charge: .6 } : {})
+// Stuck in the first lesson: a third, faint hand shows the move to copy,
+// floating just above your own. It never carries light.
+let ghost = null, ghostTime = 0
+function ghostHand(kind, dt) {
+  if (!kind) {
+    if (ghost) ghost.group.visible = false
+    ghostTime = 0
+    return
+  }
+  if (!ghost) {
+    const eyes = renderer.world.overlay.children.find(c => /** @type {any} */ (c).isPerspectiveCamera)
+    ghost = createViewModel(/** @type {THREE.PerspectiveCamera} */ (eyes))
+    // Its ember lights would rebuild the hand shaders, and a ghost has none.
+    for (const light of ghost.group.children.filter(c => /** @type {any} */ (c).isLight)) light.removeFromParent()
+    ghost.ready.then(() => ghost.group.traverse(node => {
+      const mesh = /** @type {any} */ (node)
+      if (!mesh.isSkinnedMesh) return
+      if (/_L$/.test(mesh.name)) { mesh.visible = false; return }
+      Object.assign(mesh.material, { transparent: true, opacity: .42, depthWrite: false })
+      mesh.material.emissive.set(0x8fa6c8)
+      mesh.material.emissiveIntensity = .55
+    }))
+  }
+  ghostTime += dt
+  const k = (ghostTime % 2.6) / 2.6
+  const ease = x => Math.max(0, Math.min(1, x))
+  const hand = { ...idleHand(), present: true, aim: { yaw: -.55, pitch: .4 } }
+  if (kind === 'fist') hand.open = 1 - ease((k - .25) / .25)
+  else if (kind === 'open') hand.open = ease((k - .55) / .1)
   else if (kind === 'palm') hand.shield = k > .3
-  else if (kind === 'give') Object.assign(hand, k < .35 ? { open: 0, charge: .6 } : { open: (k - .35) / .65 })
+  else if (kind === 'give') hand.open = ease((k - .3) / .6)
   else hand.present = k > .4
-  return { ...light, right: hand }
+  ghost.group.visible = true
+  ghost.update({ light: { left: idleHand(), right: hand, lean: 0, lostMs: 0 }, time: ghostTime, alive: true }, dt)
 }
 
 function storyFrame(dt, now) {
@@ -250,15 +279,15 @@ function storyFrame(dt, now) {
   const view = story.run.update(dt, now)
   // The run may have finished and put the title back up.
   if (!story) return
-  story.ghost = view.ghost ? story.ghost + dt : 0
-  renderer.walk(view.pose, dt, view.ghost ? ghostLight(view.ghost, story.ghost, view.light) : view.light)
+  ghostHand(view.ghost, dt)
+  renderer.walk(view.pose, dt, view.light)
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
   const line = ui.paintStory(dt, view)
   if (line) sound.radio(line.text, line.who)
   const beat = line && BEATS.find(b => b.line === line)
   if (beat) hint(story.camera ? '' : HINTS[beat.id] || '')
-  if (story.camera && view.ghost && story.ghost > 0) hint(CAMERA_HELP[view.ghost] || '')
+  if (story.camera && view.ghost) hint(CAMERA_HELP[view.ghost] || '')
   if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
   reticle.hidden = story.camera
   if (++story.frames === 2) ui.veil('')
@@ -269,6 +298,55 @@ function storyFrame(dt, now) {
 const TITLE = { x: -3, y: 1.55, z: 29, yaw: -.54, pitch: .03, roll: 0 }
 const OUT = { yaw: .75, pitch: .06 }
 let titleTime = 0, held = 0, thrown = false
+
+// The title's own weather: a low cool sky, wet stone catching it and the near
+// lamps burning. The night itself is darker, so everything is put back on leaving.
+const LOOK = {
+  sky: 0x222f45, fog: 0x202a3c, density: .013, hemi: 1.7, env: 1.3, key: .9, rim: .5, spill: 70,
+  lamps: [1, 3, 4, 22, 25]
+}
+Object.assign(LOOK, /** @type {any} */ (window).__look)
+// The gathering fist's light, thrown onto the cobbles and the tram. Added once, so no shader rebuild later.
+const spill = new THREE.PointLight(0xff5c22, 0, 17, 1.2)
+let daylight = null, litFor
+function titleLight(on) {
+  const { scene } = renderer.world
+  const lights = scene.children.filter(l => /** @type {any} */ (l).isHemisphereLight || /** @type {any} */ (l).isDirectionalLight)
+  const fog = /** @type {THREE.FogExp2} */ (scene.fog), sky = /** @type {THREE.Color} */ (scene.background)
+  if (!on) {
+    spill.intensity = 0
+    if (!daylight) return
+    lights.forEach((l, i) => { /** @type {any} */ (l).intensity = daylight.lights[i] })
+    scene.environmentIntensity = daylight.env
+    sky.copy(daylight.sky)
+    fog.color.copy(daylight.fog)
+    fog.density = daylight.density
+    daylight = null
+    setLampMask()
+    return
+  }
+  if (!daylight) {
+    daylight = {
+      lights: lights.map(l => /** @type {any} */ (l).intensity), env: scene.environmentIntensity,
+      sky: sky.clone(), fog: fog.color.clone(), density: fog.density
+    }
+    setLampMask(LOOK.lamps.filter(i => i < lamps.length))
+  }
+  // The windows the night has earned, picked for where this camera looks.
+  const night = localStorage.getItem(SAVE_KEY)
+  if (night !== litFor) {
+    litFor = night
+    titleWindows(scene, [])
+    lightWindows(scene, TITLE, TITLE.yaw, earnedWindows(loadSave(localStorage).windows), .95)
+  }
+  for (const l of /** @type {any[]} */ (lights)) l.intensity = l.isHemisphereLight ? LOOK.hemi : l.castShadow ? LOOK.key : LOOK.rim
+  scene.environmentIntensity = LOOK.env
+  sky.set(LOOK.sky)
+  fog.color.set(LOOK.fog)
+  fog.density = LOOK.density
+  spill.intensity = LOOK.spill * held / .7
+}
+
 function titleFrame(dt) {
   titleTime += dt
   const reaching = !thrown && document.querySelector('#title-menu:not([hidden]) :is(#carry, #carry-mouse):is(:hover, :focus-visible), #camera-ask:not([hidden]) button:is(:hover, :focus-visible)')
@@ -277,6 +355,8 @@ function titleFrame(dt) {
   renderer.walk({
     ...TITLE, yaw: TITLE.yaw + Math.sin(titleTime * .09) * .02, pitch: TITLE.pitch + Math.sin(titleTime * .14) * .007
   }, dt, { left: hand, right: held && !thrown ? { ...hand, open: 0, charge: held } : hand, lean: 0, lostMs: 0 })
+  // After the walk: the district darkens its sky on the very first frame it draws.
+  titleLight(true)
 }
 
 document.addEventListener('keydown', e => {
@@ -306,6 +386,7 @@ async function play(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   connecting = true
   settings(opts)
+  if (mapId === 'ridge') titleLight(false)
   audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   if (opts.camera) {
     const result=await motion.start()
@@ -582,6 +663,12 @@ async function boot() {
     // Let the HTML shell and the arena status reach the screen before generating the mesh batches.
     await new Promise(resolve=>setTimeout(resolve,20))
     renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
+    if (mapId === 'ridge') {
+      // Two metres ahead of the right hand, at chest height.
+      const at = aimDir(TITLE, { yaw: .3, pitch: -.12 })
+      spill.position.set(TITLE.x + at.x * 4, TITLE.y + at.y * 4, TITLE.z + at.z * 4)
+      renderer.world.scene.add(spill)
+    }
     document.getElementById('match-form').inert = false
     for (const id of ['carry', 'carry-mouse']) document.getElementById(id).removeAttribute('disabled')
     publishDiagnostics()

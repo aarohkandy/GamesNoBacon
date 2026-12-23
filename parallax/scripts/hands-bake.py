@@ -563,7 +563,7 @@ for index, o in enumerate(arms):
     rough = rough + (.05 - rough) * beads
 
     thin = smooth(.052, .006, thick)
-    data[where] = np.stack([np.clip(thin, 0, 1), np.clip(rough, 0, 1), np.clip(bone * .85 + veins * .8 + tendon * .25 + creased * .2, 0, 1)], 1)
+    data[where] = np.stack([np.clip(thin, 0, 1), np.clip(rough, 0, 1), np.clip(bone * .85 + knuckle * .75 + veins * .8 + tendon * .25 + creased * .2, 0, 1)], 1)
     albedo[where] = np.clip(color, 0, 1)
     height[where] = skin_h
 

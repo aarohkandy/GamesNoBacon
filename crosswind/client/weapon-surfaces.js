@@ -134,7 +134,7 @@ function leatherMaps() {
     map: data(size, (u, v, x, y) => {
       const wear = smoothstep(blotch(u, v), 0.5, 0.82)
       const s = 0.9 + 0.1 * at(x, y) + 0.24 * (grit(u, v) - 0.5) + 0.34 * wear
-      return [44 * s, 38 * s, 36 * s]
+      return [66 * s, 48 * s, 36 * s]
     }, true),
     roughnessMap: data(size, (u, v, x, y) => {
       const r = 178 + 14 * (1 - at(x, y)) - 40 * smoothstep(blotch(u, v), 0.5, 0.82)

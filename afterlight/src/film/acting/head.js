@@ -47,6 +47,11 @@ export async function wearHead(name, model, load) {
   toBone.decompose(holder.position, holder.quaternion, holder.scale);
   holder.add(head);
   bone.add(holder);
-  head.traverse((/** @type {any} */ o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  head.traverse((/** @type {any} */ o) => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    o.frustumCulled = false;
+    o.morphTargetInfluences?.fill(0); // some exports ship every morph at full weight
+  });
   return head;
 }

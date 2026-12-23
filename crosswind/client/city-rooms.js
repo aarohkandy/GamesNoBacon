@@ -268,11 +268,15 @@ function swingLamp() {
     lamp.add(mesh)
   }
   const iron = new THREE.MeshStandardMaterial({ color:0x17130f, roughness:.6, metalness:.5 })
-  const enamel = new THREE.MeshStandardMaterial({ color:0x1f3b30, roughness:.35, metalness:.25, side:THREE.DoubleSide })
-  const glowing = new THREE.MeshBasicMaterial({ color:new THREE.Color(0xffc37a).multiplyScalar(3.2) })
+  const enamel = new THREE.MeshStandardMaterial({ color:0x1f3b30, roughness:.35, metalness:.25 })
+  // White enamel inside the shade, lit warm by its own bulb.
+  const lining = new THREE.MeshBasicMaterial({ color:0xc98f52, side:THREE.BackSide })
+  const glowing = new THREE.MeshBasicMaterial({ color:new THREE.Color(0xffc486).multiplyScalar(1.6) })
   part(new THREE.CylinderGeometry(.012,.012,1.14,5),iron,-.57)
   part(new THREE.CylinderGeometry(.05,.06,.09,10),iron,-1.16)
-  part(new THREE.CylinderGeometry(.07,.29,.2,20,1,true),enamel,-1.29)
+  const shade = new THREE.CylinderGeometry(.07,.29,.2,20,1,true)
+  part(shade,enamel,-1.29)
+  part(shade,lining,-1.29)
   part(new THREE.SphereGeometry(.065,10,8),glowing,-1.37)
   return lamp
 }

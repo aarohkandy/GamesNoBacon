@@ -112,10 +112,12 @@
       </div>
     </div>
     <div id="interaction" hidden><div id="prompt"></div><div id="interact-track"><div id="progress"></div></div></div>
+    <div id="downed" role="status" hidden></div>
     <div id="queued" role="status" hidden>Queued for the next round</div>
     <div id="spectating" hidden>
       <div class="kicker">Watching</div>
       <strong id="spectator-name"></strong>
+      <span id="spectator-state"></span>
       <div id="spectator-controls">
         <span id="spectator-switch">Click to switch</span>
         <span id="spectator-fast" hidden>Hold F · 4× speed</span>
@@ -183,8 +185,8 @@
   <dialog class="panel guide-panel" id="guide">
     <header><div><div class="kicker">First to five rounds</div><h2>How to play</h2></div><button class="close" data-close aria-label="Close controls"><svg class="icon"><use href="#i-x"/></svg></button></header>
     <div class="objectives">
-      <p><b class="ember">Ember</b>Hold <kbd>E</kbd> at site A or B for 3 seconds to run the strike wire, then guard it until it sends.</p>
-      <p><b class="tide">Tide</b>Hold both sites. If Ember runs the wire, hold <kbd>E</kbd> at the box for 4 seconds to cut it.</p>
+      <p><b class="ember">Ember</b>Hold <kbd>E</kbd> at site A or B for 3 seconds to plant the strike wire, then guard it until it sends.</p>
+      <p><b class="tide">Tide</b>Hold both sites. If Ember plants the wire, hold <kbd>E</kbd> at the box for 4 seconds to cut it.</p>
     </div>
     <div id="tram-guide" hidden>
       <svg class="icon"><use href="#i-switch"/></svg>

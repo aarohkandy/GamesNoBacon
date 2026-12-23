@@ -29,11 +29,14 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .dot::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c,#d9d4c8) var(--fill,1turn),#d9d4c833 0);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 0);mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 0)}
   .dot::after{content:'';position:absolute;inset:19px;border-radius:50%;background:var(--c,#d9d4c8)}
   #veil{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 220px #ff5a14;opacity:0}
+  #timing{position:fixed;left:16px;bottom:10px;font-size:12px;color:#d9d4c8;background:#000a;padding:3px 8px;pointer-events:none}
+  #dots{position:fixed;right:16px;top:208px;width:240px;margin:0;font-size:12px;text-align:left;line-height:1.4;padding:9px 12px}
   [hidden]{display:none!important}
 </style>`)
 document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel" hidden></pre><div id="coach" role="status" hidden><small></small><span></span></div><canvas id="map" width="240" height="180"></canvas>
-<div class="dot" hidden></div><div class="dot" hidden></div>
-<div id="start"><div>Close your fist: light gathers. Throw it open: it bursts.<br>Hold a flat palm up: shield. Both fists together, then open: the big one.<br>
+<div class="dot" hidden></div><div class="dot" hidden></div><div id="timing" hidden></div>
+<button id="dots" hidden><b>Save my hand dots</b><br>Records 30 seconds of tracked points and times only, never the picture, to a file on this computer.</button>
+<div id="start"><div>Close your fist: light gathers. Throw it open: it bursts.<br>Lift a flat palm by your face: shield. Both fists together, then open: the big one.<br>
 Your camera stays on this computer. Nothing is recorded or sent.</div>
 <button id="camera">Use my camera</button><button id="mouse">Use the mouse</button><div id="note" role="status"></div></div>`)
 
@@ -43,8 +46,9 @@ const canvas = $('#scene')
 const panel = $('#panel'), map = $('#map'), pen = map.getContext('2d')
 const startBox = $('#start'), note = $('#note'), veil = $('#veil'), coach = $('#coach')
 const sound = createSound()
+const timing = $('#timing'), dotsButton = $('#dots')
 const dots = /** @type {any[]} */ ([...document.querySelectorAll('.dot')])
-const renderer = createRenderer(canvas, query.get('quality') || 'medium')
+const renderer = createRenderer(canvas, query.get('quality') || 'low') // tracking comes first on this page
 const { scene, camera, flash } = renderer.world
 let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 setReducedFlashes(reduced)
@@ -83,14 +87,15 @@ const STEPS = [
   ['Hold up one hand, palm to the camera', light => light.left.present || light.right.present],
   ['Make a fist and keep it closed. Light gathers.', light => Math.max(light.left.charge, light.right.charge) > .8],
   ['Now throw your hand open', (_, events) => events.some(e => e.type === 'burst')],
-  ['Raise a flat palm and hold it still: shield', light => light.left.shield || light.right.shield],
+  ['Lift a flat palm up beside your face and hold it still: shield', light => light.left.shield || light.right.shield],
   ['Both fists close together, wait, then throw both open', (_, events) => events.some(e => e.type === 'burst' && e.tier === 'big')],
 ]
 let step = 0, praiseUntil = 0
 /** What would help the camera see this player right now, if anything. */
 function framing(light) {
   if (kind !== 'camera') return ''
-  if (source.stats.error) return source.stats.error
+  if (source.stats.error) return 'Tracking stalled. Restarting it now...'
+  if (luma < 50) return 'Turn on a light in front of you'
   for (const { present, landmarks: lm } of [light.left, light.right]) {
     if (!present || !lm) continue
     const size = Math.hypot((lm[0].x - lm[9].x) * 4 / 3, lm[0].y - lm[9].y)
@@ -106,11 +111,69 @@ function guide(light, events, now) {
     step++
   }
   const praising = now < praiseUntil
-  const help = step ? framing(light) : ''
+  const help = step || source.stats?.error ? framing(light) : ''
   coach.classList.toggle('done', praising)
   const head = praising ? 'Good' : step < STEPS.length ? `Step ${step + 1} of ${STEPS.length}` : 'Free practice'
   let line = help || (step < STEPS.length ? STEPS[step][0] : 'Hold longer to reach further. Catch a thrown lamp by closing your fist on it.')
   if (kind === 'mouse') line = 'Hold left button = fist, release = burst. Right = shield. Space = second fist.'
+  if (kind === 'camera' && luma < 50) line = 'Turn on a light in front of you'
+  say(head, line)
+}
+
+// Saving hand dots: the player is told what to do on a clock, so the file says what was meant even when
+// the tracker missed it. Points and times only.
+const PROMPTS = [['Get ready: show one hand', 3],
+  ...[1, 2, 3, 4, 5].map(n => [`Throw ${n} of 5: fist, hold, throw it open`, 4]),
+  ...[1, 2].map(n => [`Shield ${n} of 2: flat palm up, hold it still`, 3.5]),
+  ['Big one: both fists together, hold, throw both open', 6]]
+let take = null
+function startTake() {
+  dotsButton.blur()
+  if (kind !== 'camera' || take) return
+  source.record()
+  take = { i: 0, until: performance.now() + Number(PROMPTS[0][1]) * 1000, marks: [{ t: performance.now(), prompt: PROMPTS[0][0] }] }
+  dotsButton.hidden = true
+}
+async function runTake(now) {
+  if (now >= take.until) {
+    if (++take.i >= PROMPTS.length) {
+      const body = JSON.stringify({ marks: take.marks, timing: { ...source.stats }, screen: [innerWidth, innerHeight], frames: source.recorded() })
+      take = null
+      say('Saving', 'Writing your hand dots...')
+      praiseUntil = now + 5000
+      try {
+        const response = await fetch('/api/hand-dots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+        if (!response.ok) throw new Error(String(response.status))
+        say('Saved', 'Your hand dots are saved. Thank you.')
+      } catch (error) {
+        say('Not saved', `The server did not take the file (${error.message}). Restart it and try again.`)
+        dotsButton.hidden = false
+      }
+      return
+    }
+    take.until = now + Number(PROMPTS[take.i][1]) * 1000
+    take.marks.push({ t: now, prompt: PROMPTS[take.i][0] })
+  }
+  say(`Recording points only  ·  ${Math.ceil((take.until - now) / 1000)}`, PROMPTS[take.i][0])
+}
+dotsButton.addEventListener('click', startTake)
+
+// Too dark a picture is the commonest reason a hand is lost.
+const probe = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }).getContext('2d', { willReadFrequently: true })
+let luma = 255, lumaAt = 0
+function checkLight(now) {
+  if (kind !== 'camera' || now - lumaAt < 700 || !source.video.videoWidth) return
+  lumaAt = now
+  probe.drawImage(source.video, 0, 0, 32, 24)
+  const pixels = probe.getImageData(0, 0, 32, 24).data
+  let sum = 0
+  for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] * .21 + pixels[i + 1] * .72 + pixels[i + 2] * .07
+  luma = sum / (32 * 24)
+  const s = source.stats
+  timing.textContent = `tracker ${s.tracker || '...'} ${Math.round(s.trackMs)} ms  ·  ${Math.round(s.fps)} hand frames/s  ·  picture ${Math.round(1000 / s.drawMs)}/s  ·  hand data ${Math.round(s.drawnAgeMs)} ms old`
+}
+
+function say(head, line) {
   if (coach.lastChild.textContent !== line) coach.lastChild.textContent = line
   if (coach.firstChild.textContent !== head) coach.firstChild.textContent = head
 }
@@ -127,6 +190,7 @@ function useMouse(why = '') {
   kind = 'mouse'
   note2 = why
   startBox.hidden = true
+  dotsButton.hidden = timing.hidden = true
   coach.hidden = false
   listenUp()
 }
@@ -140,14 +204,14 @@ async function useCamera() {
   note.textContent = 'Starting the camera and the hand model...'
   listenUp() // inside the click, so the browser allows sound
   try {
-    const next = await createCameraSource({ targets })
+    const next = await createCameraSource({ targets, body: false, gpu: !query.has('cpu') })
     overrides(next.detector.config)
     source?.dispose()
     source = next
     kind = 'camera'
     note2 = ''
     startBox.hidden = true
-    coach.hidden = false
+    coach.hidden = dotsButton.hidden = timing.hidden = false
   } catch (error) {
     useMouse((error.message || 'Camera unavailable.') + ' Using the mouse.')
   }
@@ -194,13 +258,14 @@ function act(event) {
   lastTrigger = `${event.tier.toUpperCase()} burst (${hand}), held ${event.charge.toFixed(2)} s, hit ${struck}${full === false ? ', flash rate-limited' : ''}`
 }
 
+let frames = 0
 function draw(light) {
   const hands = [light.left, light.right]
   const th = kind === 'camera' ? source.detector.thresholds() : null
   const open = kind === 'camera' ? source.detector.openness() : null
   pen.clearRect(0, 0, 240, 180)
   // Your own picture, mirrored and dimmed, so you can frame yourself. It is drawn here and goes nowhere.
-  const video = kind === 'camera' ? source.video : null
+  const video = kind === 'camera' && frames++ % 4 === 0 ? source.video : null
   if (video?.videoWidth) {
     pen.save()
     pen.globalAlpha = .55
@@ -262,7 +327,9 @@ function frame(now) {
   for (const event of events) act(event)
   sound.listen?.(pose, pose.yaw)
   sound.frame?.(light, dt)
-  if (source) guide(light, events, now)
+  if (source) checkLight(now)
+  if (take) runTake(now)
+  else if (source && !(now < praiseUntil && coach.firstChild.textContent.startsWith('Sav'))) guide(light, events, now)
   // Slowed right down: this is a place to learn the hands, not to lose.
   const happened = crew.update(dt, { player: eye, slow: /** @type {any} */ (2.5) })
   sound.crew?.(happened)
@@ -286,5 +353,5 @@ addEventListener('pagehide', () => { source?.dispose(); sound.dispose?.() })
 
 // Local QA only: lets a test feed made-up landmarks to the camera path.
 if (query.has('qa') && ['localhost', '127.0.0.1'].includes(location.hostname)) {
-  /** @type {any} */ (window).__HANDS__ = { get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, step, render: renderer.stats() } } }
+  /** @type {any} */ (window).__HANDS__ = { world: renderer.world, get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, step, render: renderer.stats() } } }
 }

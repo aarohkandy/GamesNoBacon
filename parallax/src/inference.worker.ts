@@ -36,7 +36,7 @@ async function initialize() {
   // Initializing a task consumes the loader's global ModuleFactory. A distinct
   // module URL runs its initializer again while reusing the same WASM binary.
   const makeHands = (delegate: 'CPU' | 'GPU') => HandLandmarker.createFromOptions({
-    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + (delegate === 'GPU' ? '?hands-gpu' : '?hands'),
+    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands-' + delegate,
   }, {
     baseOptions: { modelAssetPath: '/vision/hand_landmarker.task', delegate },
     runningMode: 'VIDEO',
@@ -45,29 +45,60 @@ async function initialize() {
     minHandPresenceConfidence: 0.45,
     minTrackingConfidence: 0.5,
   })
-  // The campaign names its worker 'campaign': its hands run on the GPU where that works.
-  const hands = self.name === 'campaign'
-    ? await makeHands('GPU').catch(error => {
+  // The campaign times the GPU against the CPU on the player's own machine for the
+  // first two seconds, taking turns, and keeps whichever is faster there.
+  type Runner = { name: string; task: HandLandmarker; times: number[] }
+  const runners: Runner[] = [{ name: 'CPU', task: await makeHands('CPU'), times: [] }]
+  if (self.name === 'campaign') {
+    try {
+      runners.unshift({ name: 'GPU', task: await makeHands('GPU'), times: [] })
+    } catch (error) {
       console.warn('GPU hand tracking unavailable, using the CPU', error)
-      return makeHands('CPU')
-    })
-    : await makeHands('CPU')
+    }
+  }
+  let turn = 0, trialFrom = 0
+  const median = (list: number[]) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? Infinity
+  function keep(winner: Runner) {
+    for (const other of runners) if (other !== winner) other.task.close()
+    runners.splice(0, runners.length, winner)
+  }
+  function track(image: ImageBitmap, time: number) {
+    const runner = runners[turn++ % runners.length]
+    const start = performance.now()
+    let found
+    try {
+      found = runner.task.detectForVideo(image, time)
+    } catch (error) {
+      if (runners.length < 2) throw error
+      console.warn(runner.name + ' hand tracking failed', error)
+      keep(runners.find(r => r !== runner)!)
+      return undefined
+    }
+    const ms = performance.now() - start
+    runner.times.push(ms)
+    trialFrom ||= start
+    // the first runs compile shaders and do not count
+    if (runners.length > 1 && start - trialFrom > 2000 && runners.every(r => r.times.length > 8)) {
+      keep(runners.reduce((a, b) => median(a.times.slice(3)) <= median(b.times.slice(3)) ? a : b))
+    }
+    return { landmarks: found.landmarks, worldLandmarks: found.worldLandmarks, tracker: runner.name, ms }
+  }
 
   const cadence = new HandCadence()
   let count = 0
   self.onmessage = ({ data }: MessageEvent<Capture>) => {
-    const { image, time, campaign } = data
+    const { image, time, campaign, body: wantBody = true } = data
     try {
       // Browser negotiation and adaptive resizing can change the input size.
       // Read the actual bitmap before either model consumes it.
       const { width: sourceWidth, height: sourceHeight } = image
       // Campaign: hands never wait on a pose, and pose (for lean) only runs every 4th frame.
-      const body = !campaign || count++ % 4 === 0 ? pose.detectForVideo(image, time) : undefined
+      const body = wantBody && (!campaign || count++ % 4 === 0) ? pose.detectForVideo(image, time) : undefined
       try {
         const poses = body?.landmarks ?? []
-        const fingers = campaign || cadence.shouldRun(poses, time)
-          ? hands.detectForVideo(image, time).landmarks : []
-        send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: fingers } })
+        const found = campaign || cadence.shouldRun(poses, time) ? track(image, time) : undefined
+        send({ type: 'frame', frame: { time, sourceWidth, sourceHeight, poses, hands: found?.landmarks ?? [],
+          world: found?.worldLandmarks, tracker: found?.tracker, ms: found?.ms } })
       } finally {
         body?.close()
       }

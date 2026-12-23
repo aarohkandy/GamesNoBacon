@@ -29,9 +29,9 @@ MORPHS = {
     "smile": ["mouthSmileLeft", "mouthSmileRight", ("cheekSquintLeft", .5), ("cheekSquintRight", .5)],
     "frown": ["mouthFrownLeft", "mouthFrownRight"],
 }
-# single ARKit units under their own names, for the face film code
-MORPHS.update({n: [n] for n in ("browInnerUp", "browOuterUpLeft", "browOuterUpRight", "browDownLeft", "browDownRight",
-    "eyeSquintLeft", "eyeSquintRight", "eyeWideLeft", "eyeWideRight", "mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight")})
+# single ARKit units under their own names, for the face film code (film cast only)
+ARKIT = {n: [n] for n in ("browInnerUp", "browOuterUpLeft", "browOuterUpRight", "browDownLeft", "browDownRight",
+    "eyeSquintLeft", "eyeSquintRight", "eyeWideLeft", "eyeWideRight", "mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight")}
 
 # ------------------------------------------------------------------ textures
 def pixels(path, size=1024):
@@ -362,7 +362,7 @@ def split_eyes(eyes, rig, mat):
     for n, sign in (("eye_L", 1), ("eye_R", -1)):
         o = eyes.copy()
         o.data = eyes.data.copy()
-        o.name = o.data.name = "head_" + n
+        o.name = o.data.name = n + "_mesh"
         bpy.context.scene.collection.objects.link(o)
         delete_verts(o, co_of(o)[:, 0] * sign < 0)
         o.vertex_groups.clear()
@@ -439,8 +439,14 @@ def skirt(name, srcs, rig, z_top, z_bot, flare, gap, mat, pad=.014):
         rows.append((z, r + fold))
     hem = rows[-1][1]
     rows += [(z_bot - .004, hem - .006), (z_bot + .022, hem - .013)]  # turned hem
-    add_skirt_bones(rig, cy)
+    if rig.get("film"):
+        add_skirt_bones(rig, cy)
     def w(v):
+        if not rig.get("film"):  # game bodies: the shared bone set only
+            t = min(max((z_top - v[2]) / (z_top - z_bot) * 1.6 - .1, 0), 1)
+            t = t * t * (3 - 2 * t) * .82
+            l = min(max(.5 + v[0] / .14, 0), 1)
+            return {"pelvis": 1 - t, "thigh_l": t * l, "thigh_r": t * (1 - l)}
         t = min(max((z_top - v[2]) / (z_top - z_bot) * 2.0 - .1, 0), 1)
         t = t * t * (3 - 2 * t)
         l = min(max(.5 + v[0] / .24, 0), 1)
@@ -967,7 +973,7 @@ def build(name):
         if n not in fu:
             fu[n] = read_target(os.path.join(FU, n + ".target"), n_base)
         return fu[n]
-    delta = {k: sum(unit(x if isinstance(x, str) else x[0]) * (1 if isinstance(x, str) else x[1]) for x in v) for k, v in MORPHS.items()}
+    delta = {k: sum(unit(x if isinstance(x, str) else x[0]) * (1 if isinstance(x, str) else x[1]) for x in v) for k, v in {**MORPHS, **(ARKIT if spec.get("film") else {})}.items()}
 
     # per-proxy morph deltas via the mhclo barycentric map
     pdelta = {}
@@ -1063,6 +1069,7 @@ def build(name):
             decimate(o, lim / tris(o))
             if psrc:
                 add_shapes(o, pdelta.pop(kind), psrc)
+    rig["film"] = bool(spec.get("film"))  # crosswind and parallax load the other bodies by their old names and bones
     extra = spec["garments"](rig, base, outfit, shoes, tag, spec) if spec.get("garments") else []
     boots_done = True
     rest = sum(tris(o) for o in bpy.context.scene.objects if o.type == "MESH" and o != base)
@@ -1076,7 +1083,8 @@ def build(name):
     for kind, d in pdelta.items():
         add_shapes(ASSETS[kind][0], d)
     add_shapes(base, bdelta, src)
-    split_head(tag, spec, rig, base)
+    if rig["film"]:
+        split_head(tag, spec, rig, base)
 
     foot = min(float(co_of(o)[:, 2].min()) for o in bpy.context.scene.objects if o.type == "MESH")
     ground(rig, (0, 0, -foot))
@@ -1100,6 +1108,9 @@ def split_head(tag, spec, rig, base):
         if kind in ASSETS:
             o = ASSETS[kind][0]
             o.name = o.data.name = "head_" + kind
+    for n in ("eye_L", "eye_R"):
+        o = bpy.data.objects[n + "_mesh"]
+        o.name = o.data.name = "head_" + n
 
 def ground(rig, offset):
     off = V(offset)

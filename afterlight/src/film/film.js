@@ -123,7 +123,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
     lens = createLens(renderer, {tonemap:'aces', grade:{saturation:.9}, ao:{intensity:1, radius:.5},
-      bloom:{strength:.08, threshold:1.1}, grain:.035, vignette:.34});
+      bloom:{strength:.035, threshold:1.6}, grain:.035, vignette:.34});
     lens.setQuality(quality === 'high' ? 'high' : 'medium');
   } catch (error) {
     console.warn('Afterlight film unavailable', error);

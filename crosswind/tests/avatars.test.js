@@ -35,13 +35,14 @@ test('every variant fits the server hit zones standing and crouched, and shares 
       pose(actor, { id })
       pose(twin, { id }, 1)
       const mine = skins(actor), theirs = skins(twin)
-      assert.ok(mine.length > 6 && mine.length <= 13, 'draw calls ' + mine.length)
+      assert.ok(mine.length > 6 && mine.length <= 14, 'draw calls ' + mine.length)
       for (const [i, mesh] of mine.entries()) {
         assert.equal(mesh.geometry, theirs[i].geometry)
         assert.equal(mesh.material, theirs[i].material)
         assert.notEqual(mesh.skeleton, theirs[i].skeleton)
       }
       assert.ok(mine.some(mesh => mesh.name === 'human/team'))
+      assert.ok(mine.some(mesh => mesh.name === 'human/hands'), 'no empty sleeves')
       for (const crouch of [false, true]) {
         pose(actor, { id, crouch })
         const eye = eyeHeight({ crouch })

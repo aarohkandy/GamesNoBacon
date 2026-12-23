@@ -18,7 +18,7 @@ def coat(rig, base, outfit, shoes, tag, spec):
     waist = B["spine_01"].head_local.z + .06
     knee = B["calf_l"].head_local.z
     hem = knee + c["hem"]
-    rig["coat"] = .11 if c["hem"] < .2 else .08  # how far hanging arms stand out
+    rig["coat"] = 0 if not rig.get("film") else .11 if c["hem"] < .2 else .08  # how far hanging arms stand out
     sk, _ = skirt("coat_skirt", [outfit, base], rig, waist + .03, hem, c["flare"], c.get("gap", .07), plain, pad=c.get("pad", .024))
     trim = cloth_mat("trim_" + tag, c.get("trim", (.07, .055, .045)), rough=.42, scale=3, seed=41)
     out = [sk]
@@ -162,7 +162,7 @@ def oda(rig, base, outfit, shoes, tag, spec):
     return coat(rig, base, outfit, shoes, tag, spec) + pencil(rig, base, spec)
 
 WOOL = M(kind="wool", color=(.20, .22, .24), rough=.92, hem=-.14, flare=.1, belt=True, buttons=(.55, .42, .2), collar=.05, boot_t=.45)
-CLOSE = M(budget=30000, teeth_tris=99999, outfit_tris=9000, hair_tris=7000, eye_tris=1100, shoe_tris=1200, lashes="eyelashes02")
+CLOSE = M(film=True, budget=30000, teeth_tris=99999, outfit_tris=9000, hair_tris=7000, eye_tris=1100, shoe_tris=1200, lashes="eyelashes02")
 
 SPECS.update({
     "coat_male": M(macro=MALE, skin="middleage_caucasian_male", hair="short02", hair_color=(.16, .11, .07), outfit="male_elegantsuit01", colors=((.2, .22, .24), (.12, .12, .13)), eyes="grey", coat=WOOL, garments=greatcoat),

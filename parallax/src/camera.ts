@@ -34,7 +34,7 @@ export class LocalCamera {
     private readonly onFrame: (frame: DeliveredFrame) => void,
     private readonly onError: (message: string) => void,
     // Campaign (BLACKOUT) cadence: 30 fps, 640 px, hands on every frame, no pose gate.
-    private readonly options: { campaign?: boolean } = {},
+    readonly options: { campaign?: boolean; body?: boolean; gpu?: boolean } = {},
   ) {}
 
   stop() {
@@ -61,7 +61,7 @@ export class LocalCamera {
       audio: false,
       video: {
         facingMode: { ideal: 'user' },
-        width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 },
+        width: { ideal: this.options.campaign ? 640 : 960 }, height: { ideal: this.options.campaign ? 480 : 720 }, frameRate: this.options.campaign ? { ideal: 60 } : { ideal: 30, max: 30 },
       },
     }).then(stream => {
       const release = () => stream.getTracks().forEach(track => track.stop())
@@ -82,14 +82,14 @@ export class LocalCamera {
         video.srcObject = null
       }, { once: true })
       // Vite only bundles a worker whose options are literal, hence the two calls.
-      const worker = this.options.campaign
+      const worker = this.options.campaign && this.options.gpu !== false
         ? new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module', name: 'campaign' })
         : new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
       signal.addEventListener('abort', () => worker.terminate(), { once: true })
 
       const { campaign } = this.options
       // A little under the frame period, so timer jitter does not halve a 30 fps camera.
-      const interval = campaign ? 1000 / 30 - 6 : 1000 / TARGET_FPS
+      const interval = campaign ? 1000 / 60 - 6 : 1000 / TARGET_FPS
       const clock = new FrameClock()
       this.clock = clock
       let suspendedAt = -Infinity
@@ -170,12 +170,12 @@ export class LocalCamera {
         busy = true
         frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), FRAME_TIMEOUT)
         const { videoWidth: width, videoHeight: height } = video
-        const size: ImageBitmapOptions = campaign && width > 640
-          ? { resizeWidth: 640, resizeHeight: Math.round(height * 640 / width), resizeQuality: 'low' }
+        const size: ImageBitmapOptions = campaign && width > 480
+          ? { resizeWidth: 480, resizeHeight: Math.round(height * 480 / width), resizeQuality: 'low' }
           : clock.bitmapOptions(width, height)
         createImageBitmap(video, size).then(image => {
           if (signal.aborted) return image.close()
-          const capture: Capture = { image, time, campaign }
+          const capture: Capture = { image, time, campaign, body: this.options.body }
           worker.postMessage(capture, [image])
         }).catch(error => {
           if (signal.aborted) return

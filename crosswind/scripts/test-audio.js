@@ -24,6 +24,9 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<title>Audio test</title>' })
+    if (/^\/(sound|score)\/[\w-]+\.(m4a|json)$/.test(path)) {
+      return route.fulfill({ path: fileURLToPath(new URL('../public' + path, import.meta.url)) })
+    }
     if (!['/client/audio.js', '/client/audio-storm.js', '/client/space/space.js', '/client/score/score.js', '/shared/gear.js'].includes(path)) return route.abort()
     return route.fulfill({ path: fileURLToPath(new URL('..' + path, import.meta.url)) })
   })
@@ -60,11 +63,14 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
     for (const cue of cues) {
       const before = sources
       game.play(cue, { gun: 'gust', head: true })
+      // Recorded steps and score stings start once their file has loaded.
+      for (let i = 0; i < 50 && sources === before; i++) await new Promise(r => setTimeout(r, 40))
       if (sources === before) silent.push(cue)
     }
     const before = sources
     const state = { alive: true, grounded: true, phase: 'live', speed: 5, device: { remaining: 4 } }
     for (let i = 0; i < 60; i++) game.update(state, 1 / 60)
+    await new Promise(r => setTimeout(r, 400))
     const autoCues = sources - before
     game.setVolume(0)
     const muted = sources

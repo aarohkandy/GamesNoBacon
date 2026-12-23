@@ -492,12 +492,12 @@ def margins(side):
             cols.append((x, lo, hi, depth(lo - .00045), depth(hi + .00045)))
     return cols
 
-def tube(name, pts, radius, mat, seg=6):
+def tube(name, pts, radius, mat, seg=6, ribs=0.0):
     verts, faces = [], []
     for i, p in enumerate(pts):
         t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
         u = t.orthogonal().normalized(); w = t.cross(u)
-        rr = radius * math.sin(math.pi * (i + .5) / len(pts)) ** .5
+        rr = radius * math.sin(math.pi * (i + .5) / len(pts)) ** .5 * (1 + ribs * abs(math.sin(i * math.pi / 2.2)))
         verts += [p + (u * math.cos(k / seg * 6.283) + w * math.sin(k / seg * 6.283)) * rr for k in range(seg)]
     for i in range(len(pts) - 1):
         faces += [(i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k) for k in range(seg)]
@@ -558,7 +558,7 @@ for side in (1, -1):
             curl = V((0, -.1, 1.0 if upper else -.55))
             pts = [root + d * (L * t) + curl * (L * .42 * t * t) for t in np.linspace(0, 1, 7)]
             lashes.append(pts)
-curves("lashes", lashes, 6.2e-5, lash_m)
+curves("lashes", lashes, 8.0e-5, lash_m)
 
 brows = []
 for side, lift in ((1, .0016), (-1, -.0004)):
@@ -602,7 +602,7 @@ for k, wid in enumerate((.0083, .0064, .0072)):
     for side in (1, -1):
         cx = side * (x + wid / 2 + (rng.uniform(-.0002, .0002)))
         z = .0256 - cx * cx * 24
-        cy = mouth_y + .0036 + rng.uniform(-.0004, .0004) + (.0008 if k == 1 else 0) + cx * cx * 4
+        cy = mouth_y + .0030 + rng.uniform(-.0004, .0004) + (.0008 if k == 1 else 0) + cx * cx * 4
         bpy.ops.mesh.primitive_cube_add(size=1, location=(cx, -z, 1.6 + cy))
         t = bpy.context.object
         t.name = "tooth"
@@ -648,7 +648,7 @@ def fabric(name, rgb, rough, weave, sheen=.0):
     bump.inputs["Distance"].default_value = .0006
     add = nt.nodes.new("ShaderNodeMath")
     L(noise(weave, 2), add.inputs[0])
-    big = nt.nodes.new("ShaderNodeMath"); big.operation = "MULTIPLY"; big.inputs[1].default_value = 1.6
+    big = nt.nodes.new("ShaderNodeMath"); big.operation = "MULTIPLY"; big.inputs[1].default_value = .9
     L(noise(38, 3), big.inputs[0])
     L(big.outputs[0], add.inputs[1])
     crm = nt.nodes.new("ShaderNodeMapping")
@@ -662,7 +662,7 @@ def fabric(name, rgb, rough, weave, sheen=.0):
     L(crm.outputs[0], cr.inputs["Vector"])
     ridge = nt.nodes.new("ShaderNodeMath"); ridge.operation = "PINGPONG"; ridge.inputs[1].default_value = .5
     L(cr.outputs["Fac"], ridge.inputs[0])
-    gain = nt.nodes.new("ShaderNodeMath"); gain.operation = "MULTIPLY"; gain.inputs[1].default_value = 9.0
+    gain = nt.nodes.new("ShaderNodeMath"); gain.operation = "MULTIPLY"; gain.inputs[1].default_value = 3.0
     L(ridge.outputs[0], gain.inputs[0])
     total = nt.nodes.new("ShaderNodeMath")
     L(add.outputs[0], total.inputs[0])
@@ -698,7 +698,7 @@ def shell(name, keep, off, mat, folds=0.0, thick=.0):
 r_front = sm(-.04, .03, P[:, 2])
 neck_y = -.150 - .012 * r_front
 opening = (P[:, 2] > -.03) & (ax < np.maximum(0, (neck_y - P[:, 1]) * 0 + .052 - (-.150 - P[:, 1]) * .42)) & (P[:, 1] > -.29)
-shell("jumper", P[:, 1] < -.158, .0045, knit)
+shell("jumper", P[:, 1] < -.156, .0050, knit)
 shell("coat", (P[:, 1] < neck_y - .012) & ~opening, .0130, coat_m, folds=.0024, thick=.0022)
 
 axis_z = -.047
@@ -749,9 +749,10 @@ def collar(name, rows, gap, mat, thick, y0, nu=120):
     return [verts[i * m + m - 2].lerp(verts[i * m + m - 1], .4) for i in range(nu + 1)]
 
 ang, rr = neck_ring(-.142)
-ring = [V((math.sin(a) * (r + .0035), -axis_z - math.cos(a) * (r + .0035), 1.6 - .150 - .016 * max(0, math.cos(a)) ** 2)) for a, r in zip(ang, rr)]
-for dz, rad in ((0, .0042), (-.0065, .0038)):
-    tube("rib", [p + V((0, 0, dz)) for p in ring + ring[:2]], rad, knit, 10)
+ring = [V((math.sin(a) * (r + .0035), -axis_z - math.cos(a) * (r + .0035), 1.6 - .150 - .011 * max(0, math.cos(a)) ** 2)) for a, r in zip(ang, rr)]
+fine = [ring[i % len(ring)].lerp(ring[(i + 1) % len(ring)], k / 4) for i in range(len(ring) + 1) for k in range(4)]
+for dz, rad in ((0, .0030), (-.0048, .0036), (-.0100, .0040)):
+    tube("rib", [p + V((0, 0, dz)) for p in fine], rad, knit, 10, ribs=.28)
 
 edge = collar("coat_collar", [(-.036, .020), (-.010, .016), (.012, .016), (.020, .022), (.008, .032), (-.012, .040), (-.030, .046)], .50 if S else .40, coat_m, .0026, -.172)
 for k in range(2, len(edge) - 3, 2):  # a line of stitches just in from the edge

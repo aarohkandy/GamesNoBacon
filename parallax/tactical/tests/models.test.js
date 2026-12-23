@@ -65,7 +65,7 @@ test('a fist gathers, ticks once at each level, and lights the ember; an open ha
   assert.ok(reach() < open * .75, 'the fingers did not close')
   assert.deepEqual(ticks, ['right1', 'right2'])
   assert.ok(ember.charge >= 1.5 && ember.at.z < -.3)
-  assert.ok(view.group.getObjectByName('right ember').visible)
+  assert.ok(view.group.getObjectByName('right ember').intensity > 0)
   view.group.traverse(node => assert.ok(node.matrixWorld.elements.every(Number.isFinite)))
   view.dispose()
 })

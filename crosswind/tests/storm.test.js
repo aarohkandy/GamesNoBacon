@@ -41,7 +41,7 @@ test('Blackwater blocks all opening contacts while leaving the clock axis open a
   for (const a of spawns.a) for (const b of spawns.b) assert.equal(visible(a.x,a.z,b.x,b.z),false)
   assert.ok(visible(0,29,0,-39,1.55,25.5))
   assert.ok(visible(0,29,0,-39,1.55,10))
-  const impact = traceShot({ ...spawns.a[0], pitch:0, y:0 }, [])
+  const impact = traceShot({ ...spawns.a[0], yaw:0, pitch:0, y:0 }, [])
   // The first round out of the south start now ends in the strikers' barricade.
   assert.ok(Math.abs(impact.z-23.9) < .001)
   assert.deepEqual(bounds,{ minX:-36,maxX:36,minZ:-36,maxZ:36 })

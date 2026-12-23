@@ -98,7 +98,7 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: 16, fill: 2.4, lamps: 1, exposure: 1.3 },
+    night: { pane: [.6, .8, 1.15], spill: 16, fill: 1.7, lamps: 1, exposure: 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
     day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3 },
   };
@@ -126,7 +126,7 @@ export default async function office(kit, name = 'office') {
       shade.emissiveIntensity = s.lamps * .55;
       view?.outside.color.setRGB(...s.pane);
       daylight.intensity = vault ? 30 : s.spill;
-      fill.intensity = vault ? 3.4 : s.fill;
+      fill.intensity = vault ? 1.9 : s.fill;
       set.exposure = s.exposure;
     },
     ledger(on) { if (book) book.visible = !!on; },

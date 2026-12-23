@@ -161,7 +161,7 @@ lipc = np.tile(np.float32((.575, .360, .350)), (len(P), 1)) * (1 + (n3 - .5) * .
 lipc = mix(lipc, col, smooth(.55, .05, lips) * .5)
 col = col + (lipc - col) * np.clip(lips * 1.15, 0, 1)[:, None]
 col = mix(col, (.30, .13, .12), inner.astype(np.float32) * .6)
-col = mix(col, (.36, .21, .15), brow * (.18 + .4 * n4))
+col = mix(col, (.34, .19, .13), brow * (.32 + .5 * n4))
 d, r = worley(P, .11, 50)
 col = mix(col, (.42, .20, .12), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
 

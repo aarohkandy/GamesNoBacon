@@ -7,6 +7,7 @@ import { retroShader } from './flash.js'
 import { createAthlete } from './avatars.js'
 import { makeLantern } from './lamps.js'
 import { lampLit } from './blackout-light.js'
+import { loadMotion, motionClips } from './crew-motion.js'
 import { mapId } from '../shared/arena.js'
 
 const steel = new THREE.MeshStandardMaterial({ color: 0x4a4e52, roughness: .36, metalness: .85 })
@@ -122,14 +123,18 @@ function tarpaulin() {
 }
 
 // ---- kit humans ----
-const mirror = ([a, b]) => [[-a[0], a[1], a[2]], [-b[0], b[1], b[2]]]
+const mirror = (/** @type {number[][]} */ [a, b]) => [[-a[0], a[1], a[2]], [-b[0], b[1], b[2]]]
 const files = ['work_male', 'work_female', 'coat_male', 'coat_female']
 const kits = new Map()
+// Captured walk and stance (public/motion). If they fail to load the bodies keep their built-in clips.
+let captured = null
 export function loadBodies(base = '/models/') {
   if (typeof document === 'undefined') return Promise.resolve()
   const loader = new GLTFLoader()
-  return Promise.all(files.map(name => kits.has(name) ? null : loader.loadAsync(base + name + '.glb')
-    .then(gltf => kits.set(name, gltf), error => console.warn('crew body ' + name, error.message))))
+  const motion = captured ? null : loadMotion(new URL('../motion/', new URL(base, location.href)), ['idle_heavy', 'walk', 'walk_slow'])
+    .then(lib => { captured = lib }, error => console.warn('crew motion', error.message))
+  return Promise.all([motion, ...files.map(name => kits.has(name) ? null : loader.loadAsync(base + name + '.glb')
+    .then(gltf => kits.set(name, gltf), error => console.warn('crew body ' + name, error.message)))])
 }
 
 const retroTape = shader => retroShader(shader)
@@ -144,7 +149,7 @@ const wool = shader => {
 /** @type {Record<string, any>} */
 const looks = {
   prybar: { file: 'work_male', tool: 'prybar' },
-  visor: { file: 'work_male', tool: 'hammer', mask: true, apron: true, scale: [1.1, 1.02, 1.1] },
+  visor: { file: 'work_male', slow: true, tool: 'hammer', mask: true, apron: true, scale: [1.1, 1.02, 1.1] },
   thrower: { file: 'work_female', tool: 'lantern' },
   stripped: { file: 'work_male', tool: 'pipe', bare: true },
   snuffer: { file: 'work_female', tool: 'snuffer', hood: true, scale: [1.05, 1.06, 1.05] },
@@ -222,7 +227,11 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (look.head) bones.head.scale.setScalar(look.head)
 
   const mixer = new THREE.AnimationMixer(model)
-  const actions = Object.fromEntries(['idle', 'walk'].map(name => [name, mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, name))]))
+  const clips = captured ? motionClips(model, captured) : gltf.animations
+  const clip = name => THREE.AnimationClip.findByName(clips, name) || THREE.AnimationClip.findByName(gltf.animations, name)
+  // Heavy men plod; the quick ones stride.
+  const gait = clip(look.slow && captured ? 'walk_slow' : 'walk'), pace = /** @type {any} */ (gait.userData).speed || 1.3
+  const actions = { idle: mixer.clipAction(clip(captured ? 'idle_heavy' : 'idle')), walk: mixer.clipAction(gait) }
   actions.idle.play(); actions.walk.play()
   mixer.setTime(Math.random() * 6)
 
@@ -246,7 +255,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     const walking = Math.min(1, pose.speed / .5)
     actions.walk.setEffectiveWeight(walking)
     actions.idle.setEffectiveWeight(1 - walking)
-    actions.walk.timeScale = pose.speed / 1.3 || 1
+    actions.walk.timeScale = pose.speed / pace || 1
     mixer.update(dt)
     model.position.y = -(pose.drop || 0) * scale[1]
     root.updateMatrixWorld(true)

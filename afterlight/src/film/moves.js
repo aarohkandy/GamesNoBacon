@@ -21,15 +21,15 @@ export const moves = {
   // two faces over the lantern
   wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines
-  recording:{3:move(still([0, 1.35, -.35], [.35, .05, -1.45]), still([0, 1.28, -.35], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
+  recording:{3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
   // up from the desk to every lantern she ever charged rent on
   rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
   // straight down on the tag and the pencil
   authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6)},
   'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5)},
-  // from the water (+0.9 m by 02:11, so surface -1.15), up over the roof edge at Sil's hand
-  'ferry-gap':{1:move(still([2.6, -.95, 6.4], [.7, -.2, 1.8]), still([2.45, -.9, 6.1], [.55, 1, .05]), 24, 7)},
+  // from the water (+0.9 m by 02:11, so surface -1.15; the moored skiff starts at z 4.55), up over the roof edge at Sil's hand
+  'ferry-gap':{1:move(still([2, -.9, 4.35], [.8, -.5, 2.6]), still([1.85, -.82, 4.15], [.55, 1, .05]), 24, 7)},
 };
 
 export function moveFor(nodeId, line) {

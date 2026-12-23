@@ -6,9 +6,10 @@ export const sites = [
   { id: 'A', x: -23, z: -10, r: 4.4 },
   { id: 'B', x: 23, z: -10, r: 4.2 }
 ]
+// Each start faces down an open lane past its barricade, not into it.
 export const spawns = {
-  a: [[0,29],[-2.4,30.5],[2.4,30.5],[-4.8,32],[4.8,32]].map(([x,z]) => ({ x,z,yaw:0 })),
-  b: [[0,-29],[2.4,-30.5],[-2.4,-30.5],[4.8,-32],[-4.8,-32]].map(([x,z]) => ({ x,z,yaw:Math.PI }))
+  a: [[0,34,-.56],[-2.4,30.5,-1.13],[2.4,30.5,1.13],[-4.8,32,.1],[4.8,32,1.15]].map(([x,z,yaw]) => ({ x,z,yaw })),
+  b: [[0,-29,-1.99],[2.4,-30.5,1.96],[-2.4,-30.5,-2.02],[4.8,-32,1.95],[-4.8,-32,-2.03]].map(([x,z,yaw]) => ({ x,z,yaw }))
 }
 export const callouts = [
   ['South Gate',0,29], ['Clock Court',0,-29], ['Wet Market',-16,28],

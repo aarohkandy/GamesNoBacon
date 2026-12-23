@@ -32,7 +32,7 @@ model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.f
 scene.add(model);
 const motion = new Motion(model, lib);
 motion.play(q.get('clip') ?? 'idle', { fade: 0 });
-window.motion = motion; window.T = T; window.scene = scene; window.camera = camera; window.model = model;
+window.motion = motion; window.renderer = renderer; window.T = T; window.scene = scene; window.camera = camera; window.model = model;
 window.frame = (t, dt = 1 / 30) => { for (let i = 0; i < t / dt; i++) motion.update(dt); renderer.render(scene, camera); };
 window.ready = true;
 </script>

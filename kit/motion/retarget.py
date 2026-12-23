@@ -374,7 +374,7 @@ def two_bone(rig, fr, upper, lower, end, target):
     fr[0][end] = (Wl.inverted() @ G[end]).normalized()
 
 
-def plant_feet(rig, frames, vel, loop, speed_max=.3, height=.07):
+def plant_feet(rig, frames, travel, loop, speed, speed_max=.3, height=.07):
     """find planted frames per foot, pin them (planted feet move at exactly -vel in place). returns contact mask"""
     n = len(frames) - (1 if loop else 0)
     rest_a, rest_b = rig.P["foot_l"].y, rig.P["ball_l"].y
@@ -384,7 +384,7 @@ def plant_feet(rig, frames, vel, loop, speed_max=.3, height=.07):
         A = [w["foot_" + S].copy() for w in W]
         B = [w["ball_" + S].copy() for w in W]
         def ball(t):  # world position with travel restored, t may run past the clip
-            return B[t % n] + vel * (t / FPS)
+            return B[t % n] + travel(t)
         low = [min(A[t].y - rest_a, B[t].y - rest_b) for t in range(n)]
         floor = sorted(low)[n // 20]
         contact = []
@@ -393,7 +393,7 @@ def plant_feet(rig, frames, vel, loop, speed_max=.3, height=.07):
             dv = ball(b) - ball(a)
             dv.y = 0
             v = dv.length / max(1, b - a) * FPS
-            contact.append(v < speed_max + .25 * vel.length and low[t] - floor < height)
+            contact.append(v < speed_max + .25 * speed and low[t] - floor < height)
         for t in range(n):  # close one-frame holes
             if not contact[t] and contact[(t - 1) % n] and contact[(t + 1) % n]:
                 contact[t] = True
@@ -591,6 +591,14 @@ def build(rig, root, name, c):
     smooth(frames)
     loop, moving = c.get("loop", False), c.get("move") is not None
     info = {"name": name, "loop": loop}
+    if c.get("stop"):
+        P = [world(rig, f)[1]["pelvis"] for f in frames]
+        sp = [math.hypot(P[min(i + 3, len(P) - 1)].x - P[max(i - 3, 0)].x, P[min(i + 3, len(P) - 1)].z - P[max(i - 3, 0)].z) * FPS / 6 for i in range(len(P))]
+        n0 = int(c["stop"] * FPS)
+        i = max(range(len(P) - n0), key=lambda i: sum(sp[i:i + 10]) / 10 - 4 * max(sp[i + n0 - 12:i + n0])
+                - 2 * (abs((P[i + n0 // 3] - P[i]).normalized().dot((P[i + n0 * 2 // 3] - P[i + n0 // 3]).normalized()) - 1)))
+        info["cut"] = [i, i + n0]
+        frames = frames[i:i + n0 + 1]
     if loop:
         lo, hi = (int(x * FPS) for x in c["len"])
         cost, i, j = find_cycle(rig, frames, lo, hi, c.get("move"), moving)
@@ -603,19 +611,67 @@ def build(rig, root, name, c):
     if loop:
         vel = make_loop(rig, frames, moving)
         if moving:
+            # travel exactly along the axis; the chest keeps facing where it did
+            want = V(c["move"])
+            a = math.atan2(want.x, want.z) - math.atan2(vel.x, vel.z)
+            a = (a + math.pi) % (2 * math.pi) - math.pi
+            yaw = Q(Y, a)
+            par = rig.parent["pelvis"]
+            for fr in frames:
+                G, P = world(rig, fr)
+                p = yaw @ P["pelvis"]
+                spine = [G[b] for b in ("spine_01", "spine_02", "spine_03")]
+                Wp = yaw @ G["pelvis"]
+                fr[0]["pelvis"] = (G[par].inverted() @ Wp).normalized()
+                set_pelvis_world(rig, fr, p)
+                up = Wp
+                for k, b in enumerate(("spine_01", "spine_02", "spine_03")):
+                    W = Q(Y, a * (1 - (k + 1) / 3)) @ spine[k]
+                    fr[0][b] = (up.inverted() @ W).normalized()
+                    up = W
+            vel = yaw @ vel
             info["speed"] = round(vel.length, 3)
             info["dir"] = [round(x, 3) for x in vel.normalized()]
+    path = None
+    if c.get("stop"):  # one shot with travel: play in place, the path goes in the extras
+        P = [world(rig, f)[1]["pelvis"] for f in frames]
+        path = [V((p.x - P[0].x, 0, p.z - P[0].z)) for p in P]
+        for fr, p, o in zip(frames, P, path):
+            set_pelvis_world(rig, fr, p - o)
+        info["travel"] = [round(o.z, 3) for o in path]
+        info["speed"] = round((path[9] - path[0]).length / (9 / FPS), 2)
+    if c.get("level"):  # eyes on the way ahead, not on the floor
+        down = []
+        for fr in frames:
+            G, _ = world(rig, fr)
+            f = (G["head"] @ rig.G["head"].inverted()) @ Z
+            down.append(math.atan2(-f.y, math.hypot(f.x, f.z)))
+        a = sum(down) / len(down) - c.get("level_to", .08)
+        for fr in frames:
+            for b, share in (("neck_01", .4), ("head", .6)):
+                G, _ = world(rig, fr)
+                axis = (G[b] @ rig.G[b].inverted()) @ X
+                axis.y = 0
+                W = Q(axis.normalized(), -a * share) @ G[b]
+                fr[0][b] = (G[rig.parent[b]].inverted() @ W).normalized()
+    if c.get("arms") is not None:  # keep only part of the arm gesture, the rest hangs as in neutral standing
+        hang = retarget(rig, bvh(root + "/src/x100/100STYLE/Neutral/Neutral_ID.bvh", 700, 702, upright(root, None)))[0][0][0]
+        for fr in frames:
+            for b in fr[0]:
+                if b.startswith(("clavicle", "upperarm", "lowerarm", "hand")):
+                    fr[0][b] = hang[b].slerp(fr[0][b], c["arms"]).normalized()
     fingers(rig, frames, *c.get("curl", (.28, .28)))
     info["arm_push_deg"] = round(math.degrees(clear_arms(rig, frames, c.get("torso", .21))), 1)
     if c.get("plant", True):
-        masks = plant_feet(rig, frames, vel, loop)
+        travel = (lambda t: path[t]) if path else (lambda t: vel * (t / FPS))
+        masks = plant_feet(rig, frames, travel, loop, vel.length)
         # residual slide of planted frames, cm per frame
         W = [world(rig, f)[1] for f in frames]
         worst, total = 0, 0
         for S, m in masks.items():
             for t in range(len(m) - 1):
                 if m[t] and m[t + 1]:
-                    d = W[t + 1]["ball_" + S] - W[t]["ball_" + S] + vel / FPS
+                    d = W[t + 1]["ball_" + S] - W[t]["ball_" + S] + travel(t + 1) - travel(t)
                     d.y = 0
                     worst = max(worst, d.length)
             total += sum(m)

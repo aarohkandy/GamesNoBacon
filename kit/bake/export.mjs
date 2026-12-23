@@ -33,7 +33,7 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const browser = await chromium.launch({ args: ['--mute-audio'] });
+const browser = await chromium.launch({ executablePath: process.env.FARM_CHROME, args: ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage();
 page.on('pageerror', e => console.error('page error:', e.message));
 page.on('console', m => m.type() === 'error' && console.error('console:', m.text()));

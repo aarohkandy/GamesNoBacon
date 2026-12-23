@@ -243,20 +243,22 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   function renderTitle() {
     const save = loadSave(localStorage)
-    setText('carry-label', save.place > 0 && save.place < PLACES.length ? 'Continue the night' : 'Carry it home')
+    setText('carry-label', save.place > 0 && save.place < 10 ? 'Continue' : 'Carry it home')
     const lit = save.windows.reduce((sum, bits) => sum + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
     setText('windows-lit', lit + ' of ' + PLACES.length * 3 + ' windows lit')
     show('places-button', save.place > 0)
     show('start-over', save.place > 0)
-    byId('place-list').replaceChildren(...PLACES.map((place, i) => {
+    byId('place-list').replaceChildren(...[...PLACES, { name: 'The great lamp' }].map((place, i) => {
       const item = document.createElement('li')
       const open = i <= save.place
       const entry = element('button', '')
       entry.type = 'button'
       entry.disabled = !open
       const panes = element('span', '', 'panes')
-      panes.setAttribute('aria-label', [1, 2, 4].filter(bit => save.windows[i] & bit).length + ' of 3 windows lit')
-      for (const bit of [1, 2, 4]) panes.append(element('i', '', save.windows[i] & bit ? 'lit' : ''))
+      if (i < PLACES.length) {
+        panes.setAttribute('aria-label', [1, 2, 4].filter(bit => save.windows[i] & bit).length + ' of 3 windows lit')
+        for (const bit of [1, 2, 4]) panes.append(element('i', '', save.windows[i] & bit ? 'lit' : ''))
+      }
       entry.append(element('span', open ? place.name : 'Still dark'), panes)
       entry.addEventListener('click', () => carry(settings.hands === 'camera', i))
       item.append(entry)

@@ -1,9 +1,11 @@
 // The people. Body clips from the file; on top of the mixer go breathing, weight shift,
 // a head that eases round to whoever matters, and the face (kit/skin.js: skin, eyes, hair,
-// blinks, darts, mood). Lips follow the loudness of the take the director passes as `mouth`.
+// blinks, darts, mood). Lips play the take's face curves (kit/lips.js) when the director passes
+// `speech` = {track, time}; without it they follow the loudness passed as `mouth`.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createFace } from './kit/skin.js';
+import { createLips } from './kit/lips.js';
 import { dress } from './acting/cloth.js';
 import { wearHead } from './acting/head.js';
 import { morpher, MOODS } from './acting/morphs.js';
@@ -89,6 +91,8 @@ export async function createActor(name, {silhouette = false} = {}) {
     else if (/^eye_?r$/i.test(o.name)) bones.eyeR = o;
   });
   const eyes = face ? [] : [bones.eyeL, bones.eyeR].filter(Boolean); // skin.js turns its own eyeballs
+  const lips = createLips(model); // after the face, which adds morphs and brow strands
+  let inhale = 0;
 
   const mixer = new T.AnimationMixer(model);
   const actions = {};
@@ -116,7 +120,7 @@ export async function createActor(name, {silhouette = false} = {}) {
   }
 
   /** Blinks, darts and mood for a head that skin.js does not drive. */
-  function plainFace(dt, mood, still) {
+  function plainFace(dt, mood, open, still) {
     dart -= dt;
     if (dart < 0) { dart = .4 + Math.random() * 1.6; dartX = (Math.random() - .5) * .08; dartY = (Math.random() - .5) * .045; }
     blink -= dt;
@@ -124,8 +128,8 @@ export async function createActor(name, {silhouette = false} = {}) {
     const lid = blink < 0 && !still ? Math.sin(-blink / .16 * Math.PI) : 0;
     morph('eyeBlinkLeft', lid);
     morph('eyeBlinkRight', lid);
-    morph('jawOpen', jaw * .6);
-    morph('mouthStretchLeft', jaw * .2 * (1 - round));
+    morph('jawOpen', open * .6);
+    morph('mouthStretchLeft', open * .2 * (1 - round));
     const want = MOODS[mood] ?? {};
     for (const key of new Set([...Object.keys(weights), ...Object.keys(want)])) {
       weights[key] = damp(weights[key] || 0, want[key] || 0, 3, dt);
@@ -146,12 +150,12 @@ export async function createActor(name, {silhouette = false} = {}) {
     place(position, yaw) { root.position.copy(position); root.rotation.y = yaw; },
     /** Optional: the world vector (kept by reference) where the eyes catch the light. */
     lamp(vector) { face?.lamp(vector); },
-    update(dt, {look = null, mouth = 0, mood = 'rain', still = false} = {}) {
+    update(dt, {look = null, mouth = 0, mood = 'rain', still = false, speech = null} = {}) {
       time += dt;
       layered.forEach((b, i) => b.quaternion.copy(rest[i]));
       mixer.update(still ? 0 : dt);
       layered.forEach((b, i) => rest[i].copy(b.quaternion));
-      const facing = root.rotation.y, speaking = mouth > .02 || loud > .05;
+      const facing = root.rotation.y, speaking = Boolean(speech) || mouth > .02 || loud > .05;
       root.updateWorldMatrix(true, true);
       this.head(point);
       forward.set(Math.sin(facing), 0, Math.cos(facing));
@@ -193,7 +197,7 @@ export async function createActor(name, {silhouette = false} = {}) {
       swing(bones.thighL, facing, 0, 0, -shift * .022);
       swing(bones.thighR, facing, 0, 0, -shift * .022);
       swing(bones.waist, facing, -shift * .02, 0, -shift * .028);
-      swing(bones.chest, facing, 0, -breath * .014, 0);
+      swing(bones.chest, facing, 0, -breath * .014 - inhale * .03, 0);
       swing(bones.shoulderL, facing, 0, 0, breath * .022);
       swing(bones.shoulderR, facing, 0, 0, -breath * .022);
 
@@ -209,17 +213,21 @@ export async function createActor(name, {silhouette = false} = {}) {
       swing(bones.head, facing, headYaw * (bones.neck ? .5 : .85), headPitch * .6 + nod, tilt * .6);
 
       for (const eye of eyes) swing(eye, facing, clamp(yaw - headYaw, -.22, .22) + dartX, clamp(pitch - headPitch, -.15, .15) + dartY);
-      // a talking jaw, not a yawning one
+      // a talking jaw, not a yawning one; a take's own curves replace it
+      const talk = speech ? 0 : jaw * .65;
       if (face) {
-        face.update(dt, {mood, mouth:jaw * .65, look:target, still});
+        face.update(dt, {mood, mouth:talk, look:target, still});
         // the squint morphs stack on the lowered lids and shut the eyes
         for (const mesh of faces) for (const key of ['eyeSquintLeft', 'eyeSquintRight']) {
           const i = mesh.morphTargetDictionary[key];
           if (i !== undefined) mesh.morphTargetInfluences[i] *= .4;
         }
-      } else plainFace(dt, mood, still);
-      if (round && jaw > .02) morph('mouthPucker', jaw * .3, true);
-      if (stress > .02) morph('browInnerUp', stress * .22, true);
+      } else plainFace(dt, mood, talk, still);
+      if (!speech) {
+        if (round && jaw > .02) morph('mouthPucker', jaw * .3, true);
+        if (stress > .02) morph('browInnerUp', stress * .22, true);
+      }
+      inhale = lips.apply(speech, dt).breath; // last: it reads what is on the face as what lies underneath
     },
     dispose() {
       mixer.stopAllAction();

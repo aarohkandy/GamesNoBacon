@@ -23,7 +23,7 @@ lens.setQuality('medium')
 let frame = null
 if (q.get('frame') !== '0') {
   const s = q.get('scale') ?? 'auto'
-  frame = createFrame(renderer, { scale: s === 'auto' ? 'auto' : +s, sharpness: +(q.get('sharp') ?? .75), bias: +(q.get('bias') ?? -.5) })
+  frame = createFrame(renderer, { scale: s === 'auto' ? 'auto' : +s, sharpness: +(q.get('sharp') ?? .75), bias: +(q.get('bias') ?? -.5), fx: q.get('fx') !== '0' })
   lens.use(frame)
 }
 

@@ -1,10 +1,12 @@
 // lens.js: HDR (MSAA) -> half-res AO -> first-person overlay -> bloom -> ACES/AgX grade -> screen (three r187, WebGL2).
 // const lens = createLens(renderer, {tonemap:'aces'|'agx'|'neutral', grade:{lift,gamma,gain,saturation}, ao:{intensity,radius},
 //   bloom:{strength,threshold}, grain, vignette, dof:{focus,aperture}})   renderer.toneMappingExposure is the exposure.
+// balance:[r,g,b] is the camera's white balance, before the tone curve (default suits warm lamps; [1,1,1] = off).
 // lens.setQuality('low'|'medium'|'high')   low = grade only; medium/high add AO + bloom.
 // lens.set(partialOptions)                 change any option at runtime; dof:null turns depth of field off (default).
 // lens.imprint(0..1) before render()       burns what THIS frame's flash lit into the eye: a ~0.9 s afterimage.
 // lens.render(scene, camera, overlay|null, overlayCamera, dt)   draws to the screen, sizes itself from the drawing buffer.
+// lens.use(createFrame(renderer)|null)  temporal AA + upscaling + dynamic resolution from kit/frame.js.
 // renderer.autoClear must be false. Use antialias:false on the renderer: MSAA happens in here. lens.dispose().
 // Tone mapping happens once, here (render targets are linear; renderer.toneMapping is ignored by these passes).
 import * as THREE from 'three'
@@ -12,7 +14,8 @@ import * as THREE from 'three'
 const HEAD = 'varying vec2 vUv;\n'
 const DEPTH = `uniform sampler2D tDepth; uniform vec2 lensProj; uniform vec2 clip; // lensProj = P00,P11; clip = near,far
 float viewZ(vec2 uv){ float d=textureLod(tDepth,uv,0.).x; return clip.x*clip.y/(clip.y-d*(clip.y-clip.x)); }
-vec3 viewPos(vec2 uv){ float z=viewZ(uv); return vec3((uv*2.-1.)/lensProj.xy*z,-z); }
+// snap to the depth texel: half-res pixel centres fall between texels and band the floor
+vec3 viewPos(vec2 uv){ vec2 s=vec2(textureSize(tDepth,0)); uv=(floor(uv*s+.25)+.5)/s; float z=viewZ(uv); return vec3((uv*2.-1.)/lensProj.xy*z,-z); }
 `
 const LUMA = 'float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\n'
 
@@ -74,9 +77,9 @@ const DOF = DEPTH + `uniform sampler2D tMap; uniform float focus, aperture, aspe
 float coc(float z){return clamp(abs(1.-focus/z)*aperture,0.,1.);}
 void main(){
   float c=coc(viewZ(vUv)), w=1.; vec3 sum=texture(tMap,vUv).rgb;
-  for(int i=1;i<17;i++){
-    float r=sqrt(float(i)/16.), a=float(i)*2.39996;
-    vec2 uv=vUv+vec2(cos(a)/aspect,sin(a))*r*.016*max(c,.25);
+  for(int i=1;i<25;i++){
+    float r=sqrt(float(i)/24.), a=float(i)*2.39996;
+    vec2 uv=vUv+vec2(cos(a)/aspect,sin(a))*r*.012*max(c,.25);
     float k=clamp(coc(viewZ(uv))*1.5-r+.6,0.,1.); sum+=texture(tMap,uv).rgb*k; w+=k;
   }
   gl_FragColor=vec4(sum/w,smoothstep(.02,.35,c));
@@ -84,7 +87,8 @@ void main(){
 
 const TONE = `#include <tonemapping_pars_fragment>
 uniform int curve;
-vec3 tone(vec3 c){ return sRGBTransferOETF(vec4(curve==1?AgXToneMapping(c):curve==2?NeutralToneMapping(c):ACESFilmicToneMapping(c),1.)).rgb; }
+uniform vec3 balance;
+vec3 tone(vec3 c){ c*=balance; return sRGBTransferOETF(vec4(curve==1?AgXToneMapping(c):curve==2?NeutralToneMapping(c):ACESFilmicToneMapping(c),1.)).rgb; }
 `
 // retina burn: only what this frame ADDED to the last one (the flash, not lamps or sky), washed of colour
 const BURN = TONE + LUMA + `uniform sampler2D tMap, tPrev;
@@ -130,7 +134,7 @@ export function createLens(renderer, options = {}) {
   quad.frustumCulled = false
   const eye = new THREE.Camera()
   const materials = []
-  const shared = { lensProj: { value: new THREE.Vector2() }, clip: { value: new THREE.Vector2() }, tDepth: { value: null }, curve: { value: 0 } }
+  const shared = { lensProj: { value: new THREE.Vector2() }, clip: { value: new THREE.Vector2() }, tDepth: { value: null }, curve: { value: 0 }, balance: { value: new THREE.Vector3(1, 1, 1) } }
   function shader(body, uniforms, extra) {
     const all = { ...shared }
     for (const [k, v] of Object.entries(uniforms)) all[k] = { value: v }
@@ -149,16 +153,21 @@ export function createLens(renderer, options = {}) {
   const burnPass = shader(BURN, { tMap: null, tPrev: null })
   const soften = shader(UP, { tMap: null, texel: new THREE.Vector2() })
   const final = shader(FINAL, {
-    tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .09,
+    tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .035,
     saturation: .94, vignette: .28, grain: .035, seed: 0, burn: 0, age: 0,
     lift: new THREE.Vector3(.004, .006, .012), invGamma: new THREE.Vector3(1, 1, 1), gain: new THREE.Vector3(1.01, 1, .985)
   })
-  const u = final.uniforms, threshold = { value: 1 }
+  const u = final.uniforms, threshold = { value: 1.6 }
   let samples = 4, effects = true, dof = null, targets = null, pending = 0, burnStrength = 0, burnAge = 9, time = 0
   const size = new THREE.Vector2()
+  let frame = null
 
   function set(next = {}) {
     if (next.tonemap) shared.curve.value = CURVES[next.tonemap] ?? 0
+    if (next.balance) { // scaled so a white balance never changes the exposure
+      const [r, g, b] = next.balance, y = .2126 * r + .7152 * g + .0722 * b
+      shared.balance.value.set(r / y, g / y, b / y)
+    }
     const vec = (to, v) => { if (v !== undefined) Array.isArray(v) ? to.fromArray(v) : to.setScalar(v) }
     const num = (to, v) => { if (v !== undefined) to.value = v }
     const g = next.grade ?? {}
@@ -179,7 +188,7 @@ export function createLens(renderer, options = {}) {
     for (const t of targets?.all ?? []) t.dispose()
     targets = null
   }
-  function build(w, h) {
+  function build(w, h, rw, rh) {
     dispose()
     const all = []
     const target = (d, extra) => {
@@ -188,12 +197,20 @@ export function createLens(renderer, options = {}) {
       all.push(t)
       return t
     }
-    const hdr = target(1, { depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(w, h) })
+    // the scene and its AO render at rw x rh (smaller with a frame), everything after at w x h
+    const inner = (d, extra) => {
+      const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(rw / d)), Math.max(1, Math.round(rh / d)),
+        { type: THREE.HalfFloatType, depthBuffer: false, ...extra })
+      all.push(t)
+      return t
+    }
+    const hdr = inner(1, { depthBuffer: true, samples, depthTexture: new THREE.DepthTexture(rw, rh) })
     targets = {
-      w, h, all, hdr, ao: target(2), ao2: target(2), dof: target(2), burn: target(4), burn2: target(4),
+      w, h, rw, rh, all, hdr, ao: inner(2), ao2: inner(2), dof: target(2), burn: target(4), burn2: target(4),
       mips: Array.from({ length: LEVELS }, (_, i) => target(2 ** (i + 1)))
     }
     burnAge = 9
+    pass(burnPass, targets.burn) // compile now, so the first shot does not hitch
   }
   function pass(material, to) {
     quad.material = material
@@ -202,14 +219,17 @@ export function createLens(renderer, options = {}) {
   }
 
   function render(scene, camera, overlay, overlayCamera, dt = 1 / 60) {
+    if (globalThis.lensTrial) set(globalThis.lensTrial) // capture scripts compare settings; remove after light-1
     renderer.getDrawingBufferSize(size)
-    if (!targets || targets.w !== size.x || targets.h !== size.y) build(size.x, size.y)
+    const inside = frame ? frame.begin(scene, camera, size.x, size.y) : { width: size.x, height: size.y }
+    if (!targets || targets.w !== size.x || targets.h !== size.y || targets.rw !== inside.width || targets.rh !== inside.height)
+      build(size.x, size.y, inside.width, inside.height)
     const t = targets
     // t.hdr still holds the last frame: keep a small copy so the burn can subtract it
     const fresh = pending > 0 && burnAge > .1
     if (fresh) {
       down.uniforms.tMap.value = t.hdr.texture
-      down.uniforms.texel.value.set(1 / t.w, 1 / t.h)
+      down.uniforms.texel.value.set(1 / t.rw, 1 / t.rh)
       down.uniforms.threshold.value = 0
       pass(down, t.burn2)
     }
@@ -222,7 +242,7 @@ export function createLens(renderer, options = {}) {
     shared.clip.value.set(camera.near, camera.far)
     shared.tDepth.value = t.hdr.depthTexture
     if (effects) {
-      ao.uniforms.texel.value.set(1 / t.w, 1 / t.h)
+      ao.uniforms.texel.value.set(1 / t.rw, 1 / t.rh)
       pass(ao, t.ao)
       blur.uniforms.tMap.value = t.ao.texture
       blur.uniforms.dir.value.set(1 / t.ao.width, 0)
@@ -231,15 +251,21 @@ export function createLens(renderer, options = {}) {
       blur.uniforms.dir.value.set(0, 1 / t.ao.height)
       pass(blur, t.ao)
     }
-    if (dof) {
-      dofPass.uniforms.tMap.value = t.hdr.texture
+    // with a frame: AO, the overlay and anti-aliasing happen in here; `color` is the full-size result
+    const color = frame ? frame.resolve(t.hdr, { ao: effects ? t.ao.texture : null, overlay, overlayCamera }) : t.hdr
+    if (dof) { // blur a prefiltered half-size copy so small lamps make discs, not dots
+      down.uniforms.tMap.value = color.texture
+      down.uniforms.texel.value.set(1 / t.w, 1 / t.h)
+      down.uniforms.threshold.value = 0
+      pass(down, t.mips[0])
+      dofPass.uniforms.tMap.value = t.mips[0].texture
       dofPass.uniforms.focus.value = dof.focus
       dofPass.uniforms.aperture.value = dof.aperture
       dofPass.uniforms.aspect.value = t.w / t.h
       pass(dofPass, t.dof)
     }
     if (fresh) { // world only: hands are not burned into the eye
-      burnPass.uniforms.tMap.value = t.hdr.texture
+      burnPass.uniforms.tMap.value = color.texture
       burnPass.uniforms.tPrev.value = t.burn2.texture
       pass(burnPass, t.burn)
       soften.uniforms.tMap.value = t.burn.texture
@@ -250,18 +276,18 @@ export function createLens(renderer, options = {}) {
     } else burnAge += Math.min(dt, .05)
     pending = 0
 
-    if (overlay) {
+    if (overlay && !frame) {
       renderer.setRenderTarget(t.hdr)
       renderer.clearDepth()
       renderer.render(overlay, overlayCamera)
     }
 
     if (effects) {
-      let source = t.hdr
+      let source = color
       for (const mip of t.mips) {
         down.uniforms.tMap.value = source.texture
         down.uniforms.texel.value.set(1 / source.width, 1 / source.height)
-        down.uniforms.threshold.value = source === t.hdr ? threshold.value : 0
+        down.uniforms.threshold.value = source === color ? threshold.value : 0
         pass(down, mip)
         source = mip
       }
@@ -272,14 +298,15 @@ export function createLens(renderer, options = {}) {
       }
     }
 
-    u.tMap.value = t.hdr.texture
+    u.tMap.value = color.texture
     u.tBloom.value = t.mips[0].texture
     u.tAO.value = t.ao.texture
     u.tDof.value = t.dof.texture
     u.tBurn.value = t.burn2.texture
-    u.useAO.value = u.useBloom.value = effects ? 1 : 0
+    u.useBloom.value = effects ? 1 : 0
+    u.useAO.value = effects && !frame ? 1 : 0
     u.useDof.value = dof ? 1 : 0
-    u.hasOverlay.value = overlay && (effects || dof) ? 1 : 0
+    u.hasOverlay.value = overlay && !frame && (effects || dof) ? 1 : 0
     time = (time + 1) % 97
     u.seed.value = time * 1.618
     u.age.value = burnAge
@@ -289,9 +316,10 @@ export function createLens(renderer, options = {}) {
     pass(final, null)
   }
 
-  set(options)
+  set({ balance: [.92, 1.2, 1.5], ...options })
   return {
-    set, render, dispose() { dispose(); geometry.dispose(); for (const m of materials) m.dispose() },
+    set, render, dispose() { dispose(); frame?.dispose(); geometry.dispose(); for (const m of materials) m.dispose() },
+    use(next) { frame?.dispose(); frame = next; dispose() },
     imprint(strength) { if (strength > 0) pending = Math.min(1, strength) },
     setQuality(quality) {
       effects = quality !== 'low'

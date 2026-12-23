@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { personalResult } from '../client/ui.js'
+import { personalResult, deathLine } from '../client/ui.js'
 
 const summary = { tags: 2, assists: 1, damage: 178, earned: 3250 }
 
@@ -23,4 +23,11 @@ test('hides the result outside result phases and for a queued guest without a su
   for (const phase of ['buy', 'live']) assert.equal(personalResult({ phase, summary }), null)
   assert.equal(personalResult({ phase: 'end' }), null)
   assert.equal(personalResult({ phase: 'finished' }), null)
+})
+
+test('the death card names the shooter, or what else did it', () => {
+  assert.equal(deathLine({ killer: 'Ciro', head: true }), 'Ciro shot you, head')
+  assert.equal(deathLine({ killer: 'Ciro', head: false }), 'Ciro shot you')
+  assert.equal(deathLine({ killer: '', cause: 'load' }), 'Crushed under the load')
+  assert.equal(deathLine(undefined), 'You were shot')
 })

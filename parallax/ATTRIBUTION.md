@@ -12,3 +12,7 @@ Barrel_01 (Jorge Camacho), wooden_crate_02 (James Ray Cock, Jurita Burger), wood
 (James Ray Cock), lifebuoy (Hank Kaamura), old_tyre (MP), planter_pot_clay (Amal Kumar),
 painted_wooden_bench (Kirill Sannikov), vintage_suitcase (Maximilian Schuster),
 painted_wooden_chair_01 (Kuutti Siitonen), barrel_stove (MP).
+
+## Body movement (night crew)
+Walk and stance in `public/motion/` are cut and retargeted from "The 100STYLE Dataset - Ian Mason"
+(https://www.ianxmason.com/100style/), CC BY 4.0.

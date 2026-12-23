@@ -326,8 +326,7 @@ base *= 1. + creaseH*front*330.;
 base = mix(plain, base, uFake); // a scan already carries its own variation
 base *= mix(vec3(1.), vec3(1.06,.8,.76), saturate(ear*.8 + noseRed*.25));
 base *= 1. - clamp(vCav*2.2,0.,.4)*saturate(ear*1.5);
-base *= 1. + .11*(TRI(93.).b-.5) + .08*(TRI(41.).b-.5); // pore speckle survives a smooth albedo
-base *= 1. - .16*smoothstep(.6,.82,TRI(27.).b)*(1.-lip);
+base *= 1. + .08*(TRI(93.).b-.5) + .05*(TRI(41.).b-.5); // pore speckle survives a smooth albedo
 base *= 1. - clamp(vCav*1.3,0.,.3) * vec3(.55,1.,1.05);
 base *= 1. + (.16*(TRI(57.).b-.5) + .1*(TRI(23.).b-.5)) * smoothstep(uEye.y+.02, uEye.y+.045, vRest.y); // forehead grain
 diffuseColor.rgb = base;
@@ -339,12 +338,12 @@ float oil = clamp(noseRed*.9 + brow*.15 + chin*.3 + cheek*.2, 0., 1.);
 float speck = TRI(57.).b - .5, patchy = TRI(17.).b - .5;
 float roughnessFactor = .64 - .12*oil + .75*speck + .22*patchy + .16*smoothstep(.25,.0,length(diffuseColor.rgb)) + uAge*.05;
 roughnessFactor = mix(roughnessFactor, .36 + .7*speck, lip);
-roughnessFactor += .5*(TRI(23.).b-.5); // shine broken at a scale the camera sees
+roughnessFactor += .36*(TRI(23.).b-.5); // shine broken at a scale the camera sees
 roughnessFactor -= uWet*.08;
 #ifdef SKIN_SPEC
 roughnessFactor += .27 - .4*texture2D(uSpec, vMapUv).r;
 #endif
-roughnessFactor = clamp(roughnessFactor, .38, .9); // below this a rim light makes sparks
+roughnessFactor = clamp(roughnessFactor, .42, .9); // below this a rim light makes sparks
 `
 
 const SKIN_BUMP = /* glsl */`
@@ -365,7 +364,7 @@ gSmooth = nonPerturbedNormal;
     grad.y += under*(.55+.7*uAge)*cu.y;
   }
   SLOPE(13., .07+.08*uAge)
-  SLOPE(21., .42*(.6+.6*noseRed+.5*cheek+.5*forehead) * (1.-lip) * (1.-lid)) // pores big enough to survive 3 px per mm
+  SLOPE(21., .36*(.6+.6*noseRed+.5*cheek+.5*forehead) * (1.-lip) * (1.-lid)) // pores big enough to survive 3 px per mm
   // fine skin lines: stretched sideways, stronger on lips (vertical) and with age
   vec2 cr = texture(uDetail, vRest.xy*vec2(70.,9.)).rg*2.-1.;
   grad += lip*1.25*vec3(cr.x*1.5, cr.y*.15, 0.);
@@ -379,8 +378,8 @@ gSmooth = nonPerturbedNormal;
   float hx=dot(grad,dFdx(vRest)), hy=dot(grad,dFdy(vRest));
 #ifdef SKIN_HEIGHT
   float h = texture2D(uHeight, vMapUv).r;
-  hx += (texture2D(uHeight, vMapUv+dFdx(vMapUv)).r - h)*uDepth*1.8;
-  hy += (texture2D(uHeight, vMapUv+dFdy(vMapUv)).r - h)*uDepth*1.8;
+  hx += (texture2D(uHeight, vMapUv+dFdx(vMapUv)).r - h)*uDepth*1.3;
+  hy += (texture2D(uHeight, vMapUv+dFdy(vMapUv)).r - h)*uDepth*1.3;
 #endif
   vec3 r1=cross(dpy,normal), r2=cross(normal,dpx);
   float det=dot(dpx,r1);
@@ -393,7 +392,7 @@ const SKIN_LOBES = /* glsl */`
 #ifdef USE_CLEARCOAT
 {
   // second, tighter lobe: sweat, oil, rain
-  material.clearcoat = saturate((.04 + .12*oil + .35*lip + uWet*.3) * saturate(.5 + 3.5*speck + 2.*patchy));
+  material.clearcoat = saturate((.04 + .12*oil + .2*lip + uWet*.3) * saturate(.5 + 3.5*speck + 2.*patchy));
 #ifdef SKIN_SPEC
   material.clearcoat *= .55; // the spec map already places the shine
 #endif
@@ -590,6 +589,7 @@ gStrand = .5;
   float solid = smoothstep(.55,.98,diffuseColor.a);
 #ifdef HAIR_HD
   diffuseColor.a = saturate(diffuseColor.a*(1.+level*.12));
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, .7) * .62; // night hair, not copper wire
   #ifdef HAIR_AUX
     vec4 extra = texture2D(uAux, vMapUv);
     gStrand = extra.b; // the colour map already carries occlusion
@@ -894,7 +894,8 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null, e
       aux.flipY = false
     }
     mesh.material = own(hairMaterial(source, source.color, false, hd ? undefined : A.E, hd, aux))
-    mesh.castShadow = mesh.receiveShadow = true
+    mesh.receiveShadow = true
+    mesh.castShadow = !hd || /scalp/.test(mesh.material.name) // thin high-detail cards cast a speckled shadow across the temples
     if (hd) continue
     const sample = pixelsOf(source.map)
     // flyaways: single hairs leaving the surface, what breaks the helmet
@@ -954,7 +955,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null, e
       return { root: s.point.clone().addScaledVector(n, .0005).sub(A.E), normal: n, dir, length: (.0018 + R() * .0058) * (1 - inner * .25),
         bend: V(0, -.18 * R(), 0), color: [c.r * shade, c.g * shade, c.b * shade], source: s }
     })
-    const geometry = own(ribbons(list, ribbon ? .000085 : .00011, 3))
+    const geometry = own(ribbons(list, ribbon ? .000105 : .00011, 3))
     // strands ride the brow morphs: each takes its root's blend of the card deltas
     const morphs = g.morphAttributes.position ?? []
     const per = geometry.attributes.position.count / list.length
@@ -971,7 +972,6 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null, e
     const strands = new THREE.Mesh(geometry, own(hairMaterial(source, null, true)))
     strands.updateMorphTargets()
     strands.morphTargetDictionary = { ...mesh.morphTargetDictionary }
-    strands.receiveShadow = true
     holder(mesh, head, A.E).add(strands)
     browStrands.push(strands)
     if (ribbon) { mesh.visible = false; continue }
@@ -1074,7 +1074,7 @@ export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0,
     key.shadow.radius = 9
     place(key, .52, 1.15, .42)
     rim.color.set(0x5b93c4); rim.intensity = 1.7 * intensity
-    for (const l of extras) l.intensity *= 2.2
+    for (const l of extras) l.intensity *= 1.4
     const other = place(new THREE.SpotLight(0x8ea6b6, 1.15 * intensity, 4, .4, .9, 2), 2.3, 1.0, .12)
     extras.push(other)
   }

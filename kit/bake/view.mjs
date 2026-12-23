@@ -16,7 +16,7 @@ const tune = JSON.parse(opt('--tune') ?? 'null');
 let override = null;
 const root = process.cwd();
 const { chromium } = createRequire(join(root, 'package.json'))('playwright');
-const views = JSON.parse(readFileSync(join(here, 'views.json')))[game][name];
+const views = JSON.parse(readFileSync(join(here, 'views.json')))[game]?.[name] ?? null; // null: cameras from the set's anchors
 
 const html = `<!doctype html><body style="margin:0;background:#000">
 <script type="importmap">{"imports":{"three":"/assets/vendor/three/three.module.min.js","three/addons/":"/assets/vendor/three/addons/"}}</script>
@@ -48,6 +48,15 @@ window.run = async (name, views, baked, perf) => {
   scene.environmentIntensity = set.envIntensity ?? .2;
   scene.add(set.group);
   const people = [];
+  if (!views) { // a person on the first mark: a three-quarter view, a wide, and one from behind
+    const at = Object.keys(set.anchors)[0], a = set.anchors[at];
+    const f = [Math.sin(a.yaw ?? 0), Math.cos(a.yaw ?? 0)];
+    const rel = (ahead, side, up) => [a.p[0] + f[0] * ahead + f[1] * side, a.p[1] + up, a.p[2] + f[1] * ahead - f[0] * side];
+    views = { cast: [{ who: 'mara', at }], shots: {
+      near: { from: rel(2.2, 1.4, 1.6), to: rel(0, 0, 1.15), fov: 40, face: true },
+      wide: { from: rel(3.5, -3, 2.6), to: rel(-.5, 0, .8), fov: 55 },
+      behind: { from: rel(-3, 1.2, 2), to: rel(2, -.3, 1), fov: 55 } } };
+  }
   for (const { who, at } of views.cast ?? []) {
     const actor = await createActor(who);
     const a = set.anchors[at];
@@ -131,7 +140,8 @@ const server = createServer((req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch({
   channel: process.platform === 'darwin' ? 'chrome' : undefined,
-  args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', ...(process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : [])],
+  executablePath: process.env.FARM_CHROME,
+  args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', ...(process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
 });
 mkdirSync(out, { recursive: true });
 for (const [tag, baked, change] of tune ? tune.map((t, i) => ['t' + i, true, t]) : [['before', false], ['after', true]]) {

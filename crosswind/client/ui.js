@@ -20,7 +20,7 @@ const number = new Intl.NumberFormat('en-US')
 export const pounds = value => '£' + number.format(value)
 // The rules speak of uplinks; the street speaks of the strike wire.
 const REASONS = { 'Uplink complete': 'The wire got through', 'Signal unlinked': 'The wire was cut' }
-const plain = text => text.replace('Unlink ', 'Cut the wire at ').replace(/^Link /, 'Run the wire at ')
+const plain = text => text.replace('Unlink ', 'Cut the wire at ').replace(/^Link /, 'Plant the strike wire at ')
 const difficultyTag = level => level === 10 ? ' · Extreme' : ''
 const byId = id => document.getElementById(id)
 const input = id => /** @type {HTMLInputElement} */ (byId(id))
@@ -165,7 +165,7 @@ export function buyPrompt(me, inArena, mode = 'lan') {
   const hint = kit
     ? `<span id="quick-kit"><kbd>Q</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
     : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
-  const goal = me.team === 'a' ? 'Wire A or B' : 'Hold A and B'
+  const goal = me.team === 'a' ? 'Plant the strike wire at A or B' : 'Keep them off A and B'
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>B</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }
@@ -234,6 +234,13 @@ function paintFeed(feed, me) {
     return row
   })
   byId('feed').replaceChildren(...rows)
+}
+
+export const DOWNED = 1500
+export function deathLine(hit) {
+  if (hit?.cause === 'load') return 'Crushed under the load'
+  if (hit?.cause === 'fire') return 'Caught in the fire'
+  return hit?.killer ? hit.killer + ' shot you' + (hit.head ? ', head' : '') : 'You were shot'
 }
 
 export function setupAction(game) {
@@ -562,6 +569,15 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('resume').addEventListener('click', () => { resume(); onResume() })
   byId('buy-close').addEventListener('click', () => { closeBuy(); onResume() })
 
+  let downedUntil = 0, downedTimer
+  function downed(hit) {
+    setText('downed', deathLine(hit))
+    show('downed', true)
+    downedUntil = performance.now() + DOWNED
+    clearTimeout(downedTimer)
+    downedTimer = setTimeout(() => show('downed', false), DOWNED)
+  }
+
   function update(state, self, view = self) {
     game = state
     me = self
@@ -587,7 +603,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       setNodeText(byId('alive-' + team).previousElementSibling, sideName(team, me.team))
       byId('alive-' + team).parentElement.parentElement.classList.toggle('mine', me.team === team)
     }
-    setText('stage', linked ? 'Wire ' + device.site : 'Round ' + game.round)
+    setText('stage', linked ? 'Wire at ' + device.site : 'Round ' + game.round)
     setText('timer', clock(linked ? device.remaining : game.remaining))
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
@@ -656,22 +672,25 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('progress').style.transform = 'scaleX(' + me.interact + ')'
     const queued = !!(me.waiting || game.waitingPlayer)
     show('queued', queued)
-    const spectating = !done && !me.alive
+    if (me.alive || done) { downedUntil = 0; show('downed', false) }
+    const spectating = !done && !me.alive && performance.now() >= downedUntil
     show('spectating', spectating)
     show('spectator-switch', spectating && view.alive)
     show('spectator-fast', spectating && game.mode === 'solo')
     if (spectating) {
       setText('spectator-name', view.alive ? view.name : 'Team out')
+      // The other man's numbers belong on his plate, never where yours were.
+      setText('spectator-state', view.alive ? 'Health ' + Math.ceil(view.hp) + '  ·  ' + gearName(view.gun, GEAR[view.gun].name) + ' ' + view.ammo + ' / ' + view.reserve : '')
       setText('spectator-fast', game.fastForward ? '4× playback' : 'Hold F · 4× speed')
       byId('spectator-fast').classList.toggle('active', !!game.fastForward)
     }
-    show('vitals', me.alive || view.alive)
-    show('loadout', me.alive || view.alive)
+    show('vitals', me.alive)
+    show('loadout', me.alive)
   }
   return {
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
-    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, setServer, purchaseResult, loading
+    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading
   }
 }

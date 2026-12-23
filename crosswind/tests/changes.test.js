@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { activateMap, boxes, sites, spawns } from '../shared/arena.js'
-import { clearPath, visible } from '../shared/physics.js'
+import { clearPath, traceShot, visible } from '../shared/physics.js'
 import { botRoute } from '../shared/bots.js'
 import { CHANGES } from '../shared/changes.js'
 import { createGame, step } from '../shared/game.js'
@@ -124,6 +124,19 @@ test('a backlog of inputs does not throw the solo player out of their own game',
     assert.equal(kicked, false)
   } finally {
     await host.close()
+    activateMap('cape')
+  }
+})
+
+test('no start opens on a wall: each looks a good way down a lane', () => {
+  try {
+    activateMap('storm')
+    for (const s of [...spawns.a, ...spawns.b]) {
+      const end = traceShot({ ...s, y: 0, pitch: 0 }, [])
+      const reach = Math.hypot(end.x - s.x, end.z - s.z)
+      assert.ok(reach >= 13.9, `${s.x},${s.z} sees only ${reach.toFixed(1)} m`)
+    }
+  } finally {
     activateMap('cape')
   }
 })

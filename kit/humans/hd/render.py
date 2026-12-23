@@ -88,8 +88,8 @@ if night:  # broad weak front light, cool rims off the city, dark sides that kee
         px, pz = R.uniform(.045, .09), R.uniform(.06, .12)
         for i in range(int(wdt / px)):
             for k in range(int((top + .2 * depth) / pz)):
-                if R.random() < .24:
-                    quad(cx - wdt / 2 + i * px, depth, top - k * pz, px * .44, pz * .27, tint, R.choice([.12, .3, .7, 1.6]))
+                if R.random() < (.55 if k % 3 == 0 else .08):
+                    quad(cx - wdt / 2 + i * px, depth, top - k * pz, px * R.uniform(.25, .5), pz * R.uniform(.12, .34), tint, R.choice([.12, .3, .7, 1.6]))
     for _ in range(16):  # neon tubes and signs
         depth = R.uniform(3.0, 6.5)
         x = R.choice([-1, 1]) * R.uniform(.09, .33) * depth

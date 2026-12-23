@@ -17,7 +17,7 @@ const glare = /* glsl */ `
   vec3 readLight(vec2 position) {
     vec3 sampled = texture2D(image,position).rgb;
     float peak = max(sampled.r,max(sampled.g,sampled.b));
-    float threshold = smoothstep(.55,1.65,peak);
+    float threshold = smoothstep(1.,2.6,peak);
     return min(sampled, vec3(8.)) * mix(1.,threshold,extractLight);
   }
   void main() {
@@ -41,6 +41,7 @@ const develop = /* glsl */ `
   uniform float clockTime;
   uniform float lightning;
   uniform float quality;
+  uniform vec3 balance; // camera white balance, scaled to keep exposure (same setting as kit/lens.js)
   varying vec2 st;
   float hash(vec2 p) {
     vec3 q = fract(p.xyx * vec3(.1031,.11369,.13787));
@@ -87,7 +88,7 @@ const develop = /* glsl */ `
       vec3 sep = toFire - ray*proj;
       float lamp = 1. / (1. + dot(sep,sep)*1.43);
       float attenuation = smoothstep(0.,4.,proj) * (1.-smoothstep(16.,55.,proj));
-      scatter += vec3(.41,.126,.026) * attenuation * lamp * (.63 + mist*.64);
+      scatter += vec3(.34,.15,.05) * attenuation * lamp * (.63 + mist*.64);
     }
     return scatter;
   }
@@ -98,7 +99,7 @@ const develop = /* glsl */ `
     vec3 origin = eyeToWorld[3].xyz;
     vec3 color = texture2D(image,st).rgb;
     if (quality > .5 && z < 42.) color *= contact(st, z);
-    vec3 shine = texture2D(soft,st).rgb * .135 + texture2D(broad,st).rgb * .25;
+    vec3 shine = texture2D(soft,st).rgb * .07 + texture2D(broad,st).rgb * .08;
     float run = length(ray) * z;
     color += spray(origin, normalize(ray), run);
     color += shine;
@@ -108,7 +109,7 @@ const develop = /* glsl */ `
     color *= mix(vec3(.89,.962,1.075),vec3(1.03,1.,.98),smoothstep(.055,.62,luma));
     vec2 edge = st - .5;
     color *= 1. - .42*dot(edge,edge);
-    gl_FragColor = vec4(max(color,vec3(0.)),1.);
+    gl_FragColor = vec4(max(color*balance,vec3(0.)),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb += (hash(gl_FragCoord.xy + fract(clockTime)*123.) - .5) * .009;
@@ -132,6 +133,7 @@ export function createOptics(renderer) {
     clipRange: { value: new THREE.Vector2() },
     clipToWorld: { value: new THREE.Matrix4() }, eyeToWorld: { value: new THREE.Matrix4() },
     clockTime: { value: 0 }, lightning: { value: 0 },
+    balance: { value: new THREE.Vector3(.792, 1.033, 1.291) },
     embers: { value: fires.map(f => new THREE.Vector3(f.x, f.y + 1.2, f.z)) }
   }
   const quad = (fragmentShader, toneMapped) => new FullScreenQuad(new THREE.ShaderMaterial({
@@ -161,6 +163,11 @@ export function createOptics(renderer) {
     blur.render(renderer)
   }
   function draw(scene, camera, time, flash) {
+    const trial = globalThis.lensTrial // capture scripts compare settings; remove after light-1
+    if (trial) {
+      uniforms.balance.value.fromArray(trial.balance ?? [.792, 1.033, 1.291])
+      renderer.toneMapping = trial.tonemap === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping
+    }
     renderer.setRenderTarget(hdr)
     renderer.clear()
     renderer.render(scene, camera)

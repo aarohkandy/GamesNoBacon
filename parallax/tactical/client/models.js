@@ -23,18 +23,6 @@ const SPREAD = [.13, .02, -.09, -.22]
 // Camera space (x right, y up, -z ahead) <-> the model, which faces +Z.
 const model = v => V(-v.x, v.y, -v.z)
 
-function haloTexture() {
-  const size = 64, data = new Uint8Array(size * size * 4)
-  for (let i = 0; i < size * size; i++) {
-    const d = Math.hypot((i % size + .5) / size - .5, (Math.floor(i / size) + .5) / size - .5) * 2
-    data.set([255, 255, 255, 255 * Math.max(0, 1 - d) ** 2.4], i * 4)
-  }
-  const texture = new THREE.DataTexture(data, size, size)
-  texture.magFilter = texture.minFilter = THREE.LinearFilter
-  texture.needsUpdate = true
-  return texture
-}
-
 // Flesh lit from inside, like a torch held in a closed hand. The bake (scripts/hands-bake.py) gives, per
 // texel, how thin the flesh is (r) and where bone and vein stand in the way (b). Light loses green and blue
 // first: thin webs and fingertips come through orange, thick meat a deep red, bone nearly nothing.
@@ -59,11 +47,12 @@ function translucent(material, glow) {
         for (int i = 0; i < 2; i++) {
           float d = length(-vViewPosition - glowAt[i]);
           // how much flesh the light had to cross to reach this point, and leave toward the eye
-          float depth = max(0., d - .016) * 74. + (1. - thin) * 1.6 + bone * 1.7 - edge * edge * 1.1;
+          float depth = max(0., d - .016) * 74. + (1. - thin) * 2.2 + bone * 1.9 - edge * edge * 1.3;
           // blood is not spread evenly: cloudy patches in the thick of it
           depth += (.5 - sin(vRoughnessMapUv.x * 310. + sin(vRoughnessMapUv.y * 170.) * 2.) * sin(vRoughnessMapUv.y * 260. + sin(vRoughnessMapUv.x * 130.) * 2.) * .5) * .5 - .25;
-          vec3 through = exp(-max(depth, .1) * vec3(.85, 2.9, 4.6));
-          totalEmissiveRadiance += glowK[i] * grain * through * vec3(1.55, .8, .55);
+          // deep red where the flesh is thick, warm orange only where it is thinnest
+          vec3 through = exp(-max(depth, .28) * vec3(.85, 2.9, 4.6));
+          totalEmissiveRadiance += glowK[i] * grain * through * vec3(1.6, .8, .55);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // What is lit from inside stops reading as lit from outside.
@@ -174,7 +163,7 @@ const curlOf = (lm, [tip, mcp]) => {
 }
 
 // Where a hand wants to be, in camera space.
-function target(hand, sign, narrow) {
+function target(hand, sign, narrow, camera) {
   const x = -sign
   // at rest: loose, half turned, never a matching pair
   if (!hand.present) return sign > 0 ? {
@@ -194,11 +183,18 @@ function target(hand, sign, narrow) {
   if (hand.shield) { forward.set(0, 1, -.06); palm.set(0, 0, -1) }
   if (lm) forward.applyAxisAngle(V(0, 0, 1), -clamp(Math.atan2(lm[0].x - lm[9].x, lm[0].y - lm[9].y), -.9, .9))
   const yaw = clamp(hand.aim?.yaw || 0, -.75, .75), pitch = clamp(hand.aim?.pitch || 0, -.45, .45)
-  return {
+  const pose = {
     wrist: V((x * (hand.joined ? .045 : gathering || hand.shield ? .15 : .19) + Math.sin(yaw) * .2) * narrow,
       (hand.shield ? -.11 : gathering ? -.135 : -.21) + Math.sin(pitch) * .2, gathering ? -.465 : hand.shield ? -.45 : -.5),
     forward, palm, elbow: V(-x * .36, .74, -.56), curls, splay: hand.shield ? .2 : open,
   }
+  if (!hand.at || !camera) return pose
+  // Camera play: the palm goes where the player's own palm is on screen, as large as it looks.
+  const tan = Math.tan(camera.fov * Math.PI / 360)
+  const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .3, 1.2)
+  pose.wrist = V((hand.at.x * 2 - 1) * tan * camera.aspect * d, (1 - hand.at.y * 2) * tan * d, -d)
+    .addScaledVector(forward.clone().normalize(), -.065)
+  return { ...pose, follow: true }
 }
 
 export function createViewModel(camera, source) {
@@ -207,18 +203,13 @@ export function createViewModel(camera, source) {
   group.rotation.y = Math.PI
   camera.add(group)
   const glow = { glowAt: { value: [V(), V()] }, glowK: { value: [0, 0] } }
-  const halo = haloTexture(), made = [halo]
+  const made = []
   const hands = ['left', 'right'].map(side => {
     const light = new THREE.PointLight(0xff3a18, 0, .4, 2)
-    const core = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: halo, color: 0xff6a28, opacity: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
-    }))
-    core.material.color.multiplyScalar(4)
-    core.name = side + ' ember'
-    core.visible = false
-    made.push(/** @type {any} */ (core.material))
-    group.add(light, core)
-    return { side, light, core, arm: null, pose: null, charge: 0, punch: 0 }
+    // no sprite: what you see is the flesh, and this light on the palm side showing through the gaps
+    light.name = side + ' ember'
+    group.add(light)
+    return { side, light, arm: null, pose: null, charge: 0, punch: 0 }
   })
   let time = 0, rig = null
 
@@ -298,12 +289,13 @@ export function createViewModel(camera, source) {
       if (hand.charge > .1 && !charge && (input.open ?? 1) > .5) hand.punch = 1
       hand.charge = charge
       hand.punch = Math.max(0, hand.punch - step * 2.4)
-      const aim = target(input, hand.side === 'left' ? 1 : -1, narrow)
+      const aim = target(input, hand.side === 'left' ? 1 : -1, narrow, camera)
       const pose = hand.pose
       const rate = hand.punch > .5 ? 30 : 13, k = pose ? 1 - Math.exp(-rate * step) : 1
       if (!pose) hand.pose = aim
       else {
-        for (const key of ['wrist', 'forward', 'palm', 'elbow']) pose[key].lerp(aim[key], k)
+        // a tracked hand is already smoothed and predicted: follow it closely, the arm as one piece
+        for (const key of ['wrist', 'forward', 'palm', 'elbow']) pose[key].lerp(aim[key], key === 'wrist' && aim.follow ? 1 - Math.exp(-55 * step) : k)
         // the camera already saw it open: a thrown hand is open on its first frame
         pose.curls = pose.curls.map((v, j) => lerp(v, aim.curls[j], 1 - Math.exp(-(hand.punch > .5 ? 90 : rate + 9) * step)))
         pose.splay = damp(pose.splay, aim.splay + hand.punch * .4, rate, step)
@@ -333,12 +325,6 @@ export function createViewModel(camera, source) {
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))
       hand.light.intensity = lit * .014
-      hand.core.position.copy(model(heart))
-      hand.core.visible = lit > .01
-      // only what escapes between the fingers: the sprite sits inside the fist and the flesh hides the rest
-      hand.core.visible = lit > .01 && charge > 0
-      hand.core.material.opacity = lit * lit * .4
-      hand.core.scale.setScalar(.012 + lit * .022)
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
     }
     ember.charge = group.visible ? strongest : 0

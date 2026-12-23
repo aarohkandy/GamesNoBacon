@@ -27,6 +27,13 @@ test('period guns keep the reticle clear, flash on fire and drop the magazine on
       assert.equal(ray.intersectObjects(solid, false).length, 0, gun + ' covers the reticle')
     }
     pose({ gun })
+    // A bad bone pose throws vertices far from the hand or collapses them.
+    for (const name of ['glove/firing', 'glove/support']) {
+      const hand = view.group.getObjectByName(name).geometry
+      hand.computeBoundingBox()
+      const size = hand.boundingBox.getSize(new THREE.Vector3()).toArray()
+      assert.ok(size.every(v => v > 0.04 && v < 0.24), `${gun} ${name} is ${size}`)
+    }
     const model = view.group.getObjectByName('period/' + gun)
     const mag = model.getObjectByName('magazine')
     pose({ gun, fireAge: 0.012, lastShot: time }, 1)

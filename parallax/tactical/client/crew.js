@@ -85,7 +85,7 @@ export function createCrew(scene, _flash) {
   function enter({ id, type, x, z }) {
     const look = type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type
     const body = createBody(look)
-    const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
+    const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
     body.group.position.set(x, 0, z)
     body.group.rotation.y = m.yaw
     root.add(body.group)
@@ -147,7 +147,7 @@ export function createCrew(scene, _flash) {
 
   // Light the nearest face within 8 m that the story wants seen.
   function showFace(dt) {
-    let who = null, best = 8, power = 0, forward = .5, height = 1.3
+    let who = null, best = 8, power = 0, forward = .5, height
     ember.visible = false
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
@@ -191,6 +191,8 @@ export function createCrew(scene, _flash) {
     else if (m.state === 'windup') { want = poses.windup; rate = 9 }
     else if (m.state === 'recover' && m.t < .45) { want = poses.strike; rate = 18 }
     else want = poses.carry
+    // Light that is not enough still lands: the head snaps back off it.
+    if (m.jolt > 0 && m.state !== 'stopped') { want = { ...want, spine: [0, .96, -.28], head: [-.35, .9, -.3] }; rate = 20 }
     const k = dt ? 1 - Math.exp(-rate * dt) : 1
     const pose = m.pose
     const ease = (from, to) => from ? from.map((v, i) => v + (to[i] - v) * k) : [...to]
@@ -235,6 +237,7 @@ export function createCrew(scene, _flash) {
     const dx = eye.x - m.x, dz = eye.z - m.z, far = Math.hypot(dx, dz)
     m.t += dt
     m.cool -= dt
+    m.jolt -= dt
     m.speed = 0
     if (m.state === 'stopped' || m.state === 'hidden') {
       // Twist away from the light; a stopped one turns back to you once the sting passes.
@@ -354,7 +357,7 @@ export function createCrew(scene, _flash) {
           events.push({ type: 'scared', id: m.id, kind: m.look, x: m.x, z: m.z })
           sound('cry', m)
         } else if (RANK[tier] >= RANK[CREW[m.kind].needs]) { stop(m); count++ }
-        else sound(m.kind === 'visor' ? 'ring' : 'glance', m)
+        else { m.jolt = .3; sound(m.kind === 'visor' ? 'ring' : 'glance', m) }
       }
       return count
     },

@@ -111,6 +111,7 @@ try {
 // page and its WebGL context before opening the next scene.
 async function inspect(check) {
   const page = await browser.newPage({ viewport: { width:1440, height:810 } })
+  page.setDefaultTimeout(300000)
   const errors = []
   const origin = 'http://127.0.0.1:' + host.port
   page.on('request', req => {
@@ -127,7 +128,7 @@ async function inspect(check) {
   },quality)
   await page.goto(origin + '/?arena=' + check)
   await page.locator('#level-bars i').first().waitFor({state:'attached'})
-  await page.locator('#loading').waitFor({state:'hidden', timeout: 90000})
+  await page.locator('#loading').waitFor({state:'hidden', timeout: 300000})
   if (await page.isVisible('#menu-error')) throw new Error(await page.innerText('#menu-error'))
   console.log('Ready', check, quality, await device(page))
   for (const [name, spot, state] of list) {

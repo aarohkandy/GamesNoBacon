@@ -231,7 +231,7 @@ function hardware(root, low, bulbs, faults) {
     const globes=/** @type {THREE.Mesh<THREE.BufferGeometry,THREE.Material>} */ (batch.finish(root,'Blackwater / opaline glass'+(i?' / avenue':'')))
     globes.material.dispose()
     // Brighter than white so bloom and the bounce bake both read them as lamps.
-    globes.material=new THREE.MeshBasicMaterial({ vertexColors:true, color:new THREE.Color(2.4,2.4,2.4), side:THREE.DoubleSide })
+    globes.material=new THREE.MeshBasicMaterial({ vertexColors:true, color:new THREE.Color(1.6,1.6,1.6), side:THREE.DoubleSide })
     return globes
   })
   return /** @type {THREE.MeshBasicMaterial} */ (avenueGlobes.material)
@@ -240,7 +240,7 @@ function hardware(root, low, bulbs, faults) {
 // The halo, mist column, narrow optical streak and contact pool share one
 // instanced draw. A pool is front-facing upwards so the reflection camera
 // beneath the wet road sees the fixture itself, never a floating light disc.
-function atmosphere(root, bulbs, low) {
+function atmosphere(root, bulbs) {
   const at=[], config=[], tint=[]
   for (const b of bulbs) {
     const {x,y,z}=b.at
@@ -250,10 +250,10 @@ function atmosphere(root, bulbs, low) {
       config.push(mode,radius,height,power*b.strength)
       tint.push(.985,.56+.063*Math.cos(b.phase),.219,b.phase)
     }
-    add(0,1.59*s,1.51*s,.85)
-    add(1,1.96*s,y-b.pavement,.129)
-    add(2,2.52*s,2.78*s,.245,b.pavement)
-    if(!low) add(3,1.87*s,.16*s,.38)
+    // A small glow at the glass and a faint cone in the rain; no pasted halo or streak.
+    add(0,.5*s,.5*s,.35)
+    add(1,1.96*s,y-b.pavement,.06)
+    add(2,2.52*s,2.78*s,.09,b.pavement)
   }
   const base=new THREE.PlaneGeometry(2,2)
   const geometry=new THREE.InstancedBufferGeometry()
@@ -402,10 +402,10 @@ export function buildLamps(scene,quality='medium') {
   const low=quality==='low'
   const bulbs=[], faults=[]
   const avenueGlass=hardware(group,low,bulbs,faults)
-  const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue),low))
+  const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue)))
   const animate=faults.map(ends=>faultArc(group,ends,low))
   const lights=Array.from({length:2},()=>{
-    const light=new THREE.PointLight(0xffb96a,0,11.25,2)
+    const light=new THREE.PointLight(0xffc486,0,11.25,2)
     light.name='Blackwater / nearby streetlight'
     group.add(light)
     return light
@@ -417,7 +417,7 @@ export function buildLamps(scene,quality='medium') {
     if(shown!==avenueOn) {
       shown=avenueOn
       halos[1].visible=shown
-      avenueGlass.color.setScalar(shown?2.4:.025)
+      avenueGlass.color.setScalar(shown?1.6:.025)
     }
     const eye=camera.position
     let first,second

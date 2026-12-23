@@ -153,7 +153,7 @@ const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
 
 function createGunlight(host) {
-  const light = new THREE.PointLight(0xffa04a, 0, 18, 1.6)
+  const light = new THREE.PointLight(0xffc486, 0, 18, 1.6)
   light.name = 'Gunfire light'
   host.add(light)
   let age = 1, peak = 0
@@ -189,7 +189,7 @@ function createTags(root) {
     const up = new THREE.Vector3().crossVectors(side, dir)
     const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
     src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 48 : 30)
+    gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 100 : 70)
     shots.push({
       src, dest, dir, color: TRACER, hit: event.hit != null, head: event.head, age: 0,
       width: event.gun === 'prism' ? .008 : .005,

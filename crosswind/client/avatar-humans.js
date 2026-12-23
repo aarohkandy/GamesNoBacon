@@ -4,8 +4,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { fabric, fold, mask, weather } from './avatar-cloth.js'
+import { fabric, fold, lift, mask, weather } from './avatar-cloth.js'
 import { motionFrom, retarget } from './avatar-motion.js'
+import HANDS from './avatar-hands.js'
 
 export const files = ['coat_male', 'coat_female', 'work_male', 'work_female']
 // Cap crown ends near the top of the server head zone (eye height + 0.25).
@@ -14,12 +15,12 @@ export const scales = { male: 0.918, female: 1.048 }
 // builds each: cloth, skin, hair, expression, face scarf, how the cap sits.
 const teams = {
   a: {
-    outfit: 'work', colour: 0xb23a1c, cap: 0x55422f, masked: [true, true, false],
+    outfit: 'work', colour: 0xd9805a, cap: 0x55422f, masked: [true, true, false],
     top: ['leather', 'leather', 'wool'], coat: [0x6e4a30, 0x46352b, 0x5d594c], legs: [0x4a443c, 0x3a3d45, 0x57483a],
     tilt: [[0.05, 0.1], [-0.2, -0.13], null],
   },
   b: {
-    outfit: 'coat', colour: 0x2f7a80, cap: 0x23262e, masked: [true, false, true],
+    outfit: 'coat', colour: 0x93c4c0, cap: 0x23262e, masked: [true, false, true],
     top: ['wool', 'wool', 'wool'], coat: [0x565d68, 0x6a604a, 0x39455e], legs: [0x3b3d42, 0x45403a, 0x2e3340],
     tilt: [[0, -0.07], [-0.17, 0.11], [0.08, 0.02]],
   },
@@ -31,7 +32,7 @@ const hairs = [[0.7, 0.62, 0.55], [1.7, 1.25, 0.8], [0.42, 0.4, 0.4]]
 export const variants = 3
 const hidden = new Set(['teeth', 'tongue', 'lashes', 'tape_reflective'])
 const hardware = { brass: 0x8a6a2c, button: 0x6d5324, cap_visor: 0x0b0908 }
-const casters = new Set(['skin', 'boots', 'jacket', 'trousers', 'wool', 'wool_sleeves', 'cap'])
+const casters = new Set(['hands', 'skin', 'boots', 'jacket', 'trousers', 'wool', 'wool_sleeves', 'cap'])
 const sources = new Map(), templates = new Map()
 let loading
 
@@ -185,6 +186,18 @@ function teamWool(clothes, bones, joint) {
   return parts
 }
 
+// The clothed models stop at the cuffs: hands cut from the body models.
+function handGeometry(sex, bones) {
+  const data = HANDS[sex], geometry = new THREE.BufferGeometry()
+  for (const [key, size] of [['position', 3], ['normal', 3], ['skinWeight', 4]]) {
+    geometry.setAttribute(key, new THREE.Float32BufferAttribute(/** @type {number[]} */ (data[key]), size))
+  }
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex.map(i => bones.get(data.bones[i])), 4))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.position.flatMap((x, i) => i % 3 ? [] : [x * 2, data.position[i + 1] * 2]), 2))
+  geometry.setIndex(data.index)
+  return geometry
+}
+
 function build(team, sex, variant) {
   const look = teams[team]
   const scene = clone(sources.get(look.outfit + '_' + sex))
@@ -214,7 +227,7 @@ function build(team, sex, variant) {
   const wool = new THREE.MeshStandardMaterial({
     name: 'team_' + team, color: colour, side: THREE.DoubleSide, ...fabric('wool'),
     // A little self light keeps the side readable at 30 m in the dark.
-    emissive: colour, emissiveIntensity: 0.09,
+    emissive: colour, emissiveIntensity: 0.15,
   })
   wool.emissiveMap = wool.map
   const trim = new THREE.MeshStandardMaterial({ name: 'hardware', vertexColors: true, roughness: 0.38, metalness: 0.65 })
@@ -271,6 +284,14 @@ function build(team, sex, variant) {
       add(slot, geometry, material)
     }
   }
+  // Company men wear leather gloves; strikers work bare-handed.
+  const hands = handGeometry(sex, bones), gloved = look.outfit === 'coat'
+  const flesh = new THREE.Color(0xb07a60).multiply(new THREE.Color(...skins[variant])).getHex()
+  paint(hands, gloved ? 0x3a2a1e : flesh)
+  add('hands', hands, new THREE.MeshStandardMaterial({
+    name: gloved ? 'gloves' : 'bare hands', vertexColors: true, side: THREE.DoubleSide,
+    ...(gloved ? fabric('leather') : { roughness: 0.62 }),
+  }))
   const clothes = ['jacket', 'wool_sleeves', 'wool'].flatMap(slot => slots.get(slot)?.parts ?? [])
   for (const geometry of teamWool(clothes, bones, joint)) add('team', geometry, wool)
   for (const mesh of meshes) mesh.removeFromParent()
@@ -284,6 +305,7 @@ function build(team, sex, variant) {
     // Fixed bounds cover every pose, the fall included.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2)
   }
+  for (const mesh of parent.children) if (mesh instanceof THREE.SkinnedMesh) lift(mesh.material)
   // Narrower and broader heads.
   skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])
   return scene

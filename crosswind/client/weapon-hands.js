@@ -57,12 +57,22 @@ function grasp({ knuckle, forward, palm, around, trigger, thumb }) {
   }
 
   const fingers = [['index', 0.06], ['middle', 0], ['ring', -0.05], ['pinky', -0.11]]
-  for (const [name, spread] of fingers) {
+  for (let [name, spread] of fingers) {
     const bones = chain(name)
     const length = [0, 1, 2].map(k => k < 2 ? glove.bone[bones[k + 1]].distanceTo(glove.bone[bones[k]]) : 0.022)
     let angles
-    if (name === 'index' && trigger) angles = trigger
-    else {
+    if (name === 'index' && trigger) {
+      // Forefinger: whichever hook puts its tip closest to the trigger.
+      const target = V(...trigger)
+      let best = Infinity
+      for (let curl = 0; curl <= 90; curl += 3) for (let lean = -0.3; lean <= 0.3; lean += 0.05) {
+        const trial = [curl * 0.7, curl * 1.7, curl * 2.3]
+        const tip = glove.bone[bones[0]].clone()
+        trial.forEach((a, i) => tip.addScaledVector(bend(lean, a * deg), length[i]))
+        const miss = tip.applyMatrix4(place).distanceToSquared(target)
+        if (miss < best) { best = miss; angles = trial; spread = lean }
+      }
+    } else {
       angles = [6, 14, 22]
       // Close one joint at a time until the finger beyond it touches.
       for (let k = 0; k < 3; k++) {
@@ -156,8 +166,7 @@ function firing({ grip: [gy, gz], trigger: [ty, tz], w = 0.018 }) {
   return grasp({
     knuckle: [w + 0.013, gy + 0.008, gz - 0.03], forward: [-0.22, 0.16, -1], palm: [-1, -0.05, 0.06],
     around: { at: [0, gy - 0.01, gz], half: [w, 0.06, 0.022], rake },
-    // The forefinger lies along the frame and hooks the trigger.
-    trigger: [4 + Math.max(0, ty - gy - 0.04) * 200, 30 + Math.max(0, gz - tz - 0.05) * 200, 72],
+    trigger: [0.004, ty - 0.012, tz - 0.004],
     thumb: [[0.28, 0.62, 0.73], [0.1, 0.78, 0.62], [-0.12, 0.97, 0.22]],
   })
 }

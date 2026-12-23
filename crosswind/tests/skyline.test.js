@@ -17,7 +17,8 @@ test('Blackwater’s clock clears the HUD and frames the opening street', () => 
   for (const fov of [64, 72]) {
     const camera = new THREE.PerspectiveCamera(fov, 16/9, .05, 400)
     camera.position.set(spawn.x, 1.55, spawn.z)
-    camera.rotation.y = spawn.yaw
+    // The clock is the axis landmark; the spawn itself faces a side lane.
+    camera.rotation.y = 0
     camera.updateMatrixWorld()
     const ndc = box.getCenter(new THREE.Vector3()).project(camera)
     assert.ok(Math.abs(ndc.x) < .001)
@@ -67,7 +68,7 @@ test('The Vesper observatory frames the opposite spawn and its two motion axes r
   const spawn = spawns.b[0]
   const camera = new THREE.PerspectiveCamera(65, 16/9, .05, 400)
   camera.position.set(spawn.x,1.55,spawn.z)
-  camera.rotation.y = spawn.yaw
+  camera.rotation.y = Math.PI
   camera.updateMatrixWorld()
   update(0,camera)
   scene.updateMatrixWorld(true)

@@ -4,6 +4,7 @@ depend on the libraries' file naming."""
 import functools
 import json
 import math
+import os
 import re
 import subprocess
 from fractions import Fraction
@@ -14,7 +15,7 @@ import soundfile as sf
 from scipy.signal import butter, oaconvolve, resample_poly, sosfilt
 
 SR = 44100
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get('SCORE_ROOT') or Path(__file__).resolve().parent.parent)
 SAMPLES = ROOT / 'samples'
 OUT = ROOT / 'out'
 NAMES = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
@@ -108,11 +109,15 @@ def name_pc(stem):
 def bank(folder, pattern='*.wav', vel_re=r'_(v\d|pp|p|mp|mf|f|ff|vl\d|dyn\d)(?:_|$)'):
     """Load a folder of one-note-per-file samples. Velocity layers are ranked 0..1."""
     rank = {'pp': 1, 'p': 2, 'mp': 3, 'mf': 4, 'f': 5, 'ff': 6, 'v1': 1, 'v2': 2, 'v3': 3, 'v4': 4, 'v5': 5,
-            'vl1': 1, 'vl2': 2, 'vl3': 3, 'dyn1': 1, 'dyn2': 2, 'dyn3': 3}
+            'vl1': 1, 'vl2': 2, 'vl3': 3, 'dyn1': 1, 'dyn2': 2, 'dyn3': 3, 'soft': 1, 'med': 3, 'loud': 5}
     items = []
     for p in sorted((SAMPLES / folder).glob(pattern)):
         x = trim(load(p))
-        midi = pitched(p, x, name_pc(p.stem))
+        try:
+            midi = pitched(p, x, name_pc(p.stem))
+        except ValueError as err:
+            print('  skip', err)
+            midi = None
         if midi is None:
             continue
         v = re.search(vel_re, p.stem)
@@ -261,8 +266,10 @@ class Mix:
         self.n = int(round(length * SR))
         self.dry = np.zeros((self.n + int(tail * SR), 2), np.float32)
         self.send = np.zeros_like(self.dry)
+        self.events = []  # what was added, so a loop can be cut out of a finished piece
 
     def add(self, sound, at, gain=1., pan=0., rev=.25):
+        self.events.append((sound, at, gain, pan, rev))
         i = int(round(at * SR))
         if i < 0:
             i += self.n  # a note that leans ahead of the downbeat belongs at the end of the loop
@@ -274,6 +281,14 @@ class Mix:
         part = sound[:j - i] * g
         self.dry[i:j] += part
         self.send[i:j] += part * rev
+
+    def section(self, start, end):
+        """A new loop made of everything that begins between start and end (seconds)."""
+        cut = Mix(end - start)
+        for sound, at, gain, pan, rev in self.events:
+            if start - .12 <= at < end - .12:
+                cut.add(sound, at - start, gain, pan, rev)
+        return cut
 
     def render(self, rt=2.6, loop=True, dark=4200, seed=7):
         ir = hall(rt, dark, seed)

@@ -33,7 +33,7 @@ STYLES = {
             ("fly", 100, 8, .007, .010, (12, 13), 6),
             ("hairline", 90, 4, .007, .0007, (14, 15), 14)]),
     "sil": dict(
-        base=(44, 25, 18), tip=(70, 40, 27), light=(100, 64, 44), grey=0.0, part=-.024, wave=.0016, seed=11,
+        base=(52, 22, 15), tip=(84, 34, 22), light=(112, 56, 36), grey=0.0, part=-.024, wave=.0016, seed=11,
         layers=[
             ("under", 200, 5, .015, .0010, (0, 1, 2, 3, 4, 5), 90),
             ("body", 290, 5, .0095, .0035, (4, 5, 6, 7, 8, 9), 55),
@@ -280,7 +280,7 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
         h = .0006 + lift * smooth(0, .018, arc) * (1 + .5 * top)
         q, _ = head.push(q, h)
         # fringe stops above the brows
-        if q.z > -.02 and q.y < .046 - .24 * (q.x - part) + .010 * math.sin(q.x * 260 + root.z * 90) + rng.uniform(-.010, .012) and abs(q.x) < .058:
+        if q.z > -.02 and q.y < .046 - .24 * (q.x - part) + .010 * math.sin(q.x * 260 + root.z * 90) + rng.uniform(-.019, .022) and abs(q.x) < .058:
             break
         d = (q - p).normalized() if (q - p).length > 1e-6 else d
         p = q
@@ -619,7 +619,7 @@ def strands(head, guides, st, from_c, scale, style):
     for g in guides:
         pts, L = resample([V(p) for p in g["pts"]], N)
         T, S, Nn = frames(head, pts)
-        kids = g["kids"]
+        kids = int(g["kids"] * (1.8 if style == "mara" and g["layer"] != "fly" else 1.25 if style == "sil" else 1))
         s = np.linspace(0, 1, N + 1)
         spread = g["width"] * .55
         a = nr.normal(0, .55, kids) * spread
@@ -660,8 +660,9 @@ def strands(head, guides, st, from_c, scale, style):
     h = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
     h.parametrization = "COLOR"
     base = (np.array(st["base"]) * .4 + np.array(st["tip"]) * .6) / 255
-    h.inputs["Color"].default_value = (*(base ** 2.2 * (.16 if style == "mara" else .52)), 1)
-    h.inputs["Roughness"].default_value = .30 if style == "sil" else .34
+    h.inputs["Color"].default_value = (*(base ** 2.2 * (.14 if style == "mara" else .40)), 1)
+    h.inputs["Roughness"].default_value = .34 if style == "sil" else .40
+    h.inputs["IOR"].default_value = 1.42
     h.inputs["Radial Roughness"].default_value = .45
     h.inputs["Random Roughness"].default_value = .4
     nt.links.new(h.outputs[0], nt.nodes["Material Output"].inputs["Surface"])

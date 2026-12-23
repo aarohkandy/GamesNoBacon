@@ -1,5 +1,5 @@
 import { build } from 'vite'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { startHost } from '../server/host.js'
 import { launch } from './chrome.js'
@@ -7,6 +7,7 @@ import { launch } from './chrome.js'
 const out = '/private/tmp/claude-501/s/579647489205/scratchpad/'
 const map = process.argv[2] || 'storm'
 const only = process.argv[3]?.split(',')
+await mkdir(out, { recursive:true })
 const outDir = await mkdtemp(join(out, 'pl-build-'))
 const inspection = `
   import { createGame as newSurvey } from '../shared/game.js'
@@ -55,8 +56,8 @@ try {
   page.on('pageerror', e => console.log('PAGE', e.message))
   page.on('console', m => { if (m.type() === 'error') console.log(m.type(), m.text().slice(0, 300)) })
   await page.goto('http://127.0.0.1:' + host.port + '/?arena=' + map)
-  await page.locator('#level-bars i').first().waitFor({state:'attached', timeout: 60000})
-  await page.locator('#loading').waitFor({state:'hidden', timeout: 90000})
+  await page.locator('#level-bars i').first().waitFor({state:'attached', timeout: 300000})
+  await page.locator('#loading').waitFor({state:'hidden', timeout: 300000})
   // A clear 30 m lane on the north side (the south street is barricaded).
   const me = { x:-7, z:-27, yaw:Math.PI, pitch:-0.08 }
   const at = (dx, d, extra = {}) => ({ team:'b', x:-7+dx, z:-27+d, yaw:0, ...extra })
@@ -66,6 +67,7 @@ try {
     mid: [me, [at(1.6, 7), at(0, 7.5, { team:'a', aim:true }), at(-1.5, 8, { crouch:true, aim:true }), at(-2.6, 7, { team:'a', vz:-4 })]],
     walk: [me, [at(1.2, 4, { yaw:Math.PI/2, vx:-1.8 }), at(-1.2, 4.5, { team:'a', vz:-1.8 })]],
     far: [{ ...me, pitch:0 }, [at(1.2, 30), at(-1.2, 30, { team:'a' })]],
+    twenty: [{ ...me, pitch:-.02 }, [at(1, 20), at(-1, 20, { team:'a', crouch:true, aim:true })]],
     die: [{ ...me, pitch:-.3 }, [at(1, 3.5, { alive:false, yaw:Math.PI/2 }), at(-1, 3.5, { team:'a', alive:false, yaw:-Math.PI/2 })]],
   }
   for (const [name, [cam, actors]] of Object.entries(views)) {

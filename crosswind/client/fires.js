@@ -157,7 +157,7 @@ export function buildFires(scene, quality = 'medium') {
   const clock = { value: 0 }
   const sources = fires.map((fire, i) => source(root, fire, i, profile, flow, clock))
   const lights = fires.slice(0, 3).map((fire, i) => {
-    const light = new THREE.PointLight(0xff7723, 0, 13.2 * fire.size, 2)
+    const light = new THREE.PointLight(0xffa459, 0, 13.2 * fire.size, 2)
     light.name = 'Fire / local bounce ' + (i + 1)
     root.add(light)
     return light
@@ -180,7 +180,7 @@ export function buildFires(scene, quality = 'medium') {
         fire.y + fire.size * (1.12 + .18 * Math.sin(4.75 * t) + .18 * value),
         fire.z + fire.size * .28 * Math.cos(3.16 * t))
       light.intensity = 88 * fire.size * fire.size * value * (1 - fireOut[i])
-      light.color.setRGB(1, .19 + .12 * (value - 1), .018)
+      light.color.setRGB(1, .38 + .12 * (value - 1), .1)
     }
   }
   tick.setQuality = preset => {

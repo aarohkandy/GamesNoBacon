@@ -65,6 +65,33 @@ export function fabric(kind) {
   return set
 }
 
+// A brightness floor so a man in a dark coat still reads across a dark street.
+// It follows the diffuse colour, so folds and weave survive; no outline or glow.
+// The rim is a faint cool sky edge, warmer and stronger toward a lit lamp.
+const rim = `#include <lights_fragment_end>
+{
+  float edge = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 3.0);
+  vec3 light = vec3(0.03, 0.042, 0.064);
+  #if NUM_POINT_LIGHTS > 0
+  IncidentLight lamp;
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+    getPointLightInfo(pointLights[i], geometryPosition, lamp);
+    light += min(lamp.color * saturate(dot(geometryNormal, lamp.direction) + 0.5) * 0.09, vec3(0.5));
+  }
+  #endif
+  totalEmissiveRadiance += light * edge;
+}`
+export function lift(material, floor = 0.3) {
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * ${floor.toFixed(3)} + vec3(0.004, 0.005, 0.007);`)
+      .replace('#include <lights_fragment_end>', rim)
+  }
+  material.customProgramCacheKey = () => 'player-floor-' + floor
+  return material
+}
+
 // Displace along the normal and shade the valleys, so folds read in flat light
 // and in silhouette. joints: waist and hem height, elbow and knee points.
 export function fold(geometry, slot, joints) {

@@ -1,5 +1,5 @@
 // Renders space.js offline in headless Chromium and measures it. Silent: nothing reaches a speaker.
-//   python3 kit/farm.py shot crosswind --no-build -- node /abs/path/kit/sound/test.mjs
+//   python3 kit/farm.py run crosswind -- node /abs/path/kit/sound/test.mjs
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -71,7 +71,7 @@ try {
     }
     // the jump at each loop point, against the biggest jumps inside the same file
     const dec = new OfflineAudioContext(2, 1, SR);
-    for (const [bed, seconds] of Object.entries({ rain_open: 26, rain_roof: 26, rain_window: 26, water_lap: 26, water_hull: 24, wind_gust: 26, wind_howl: 24 })) {
+    for (const [bed, seconds] of Object.entries({ rain_open: 26, rain_roof: 26, rain_window: 26, water_lap: 26, water_hull: 24, wind_gust: 26, wind_howl: 24, gutter: 20 })) {
       const b = await dec.decodeAudioData(await (await fetch('/assets/' + bed + '.m4a')).arrayBuffer());
       let worst = 0;
       for (let c = 0; c < b.numberOfChannels; c++) {
@@ -93,6 +93,21 @@ try {
       const at = s => db(rms(d.subarray(s * SR, (s + .1) * SR)));
       out.ramp = { before: at(3.8), just_after: at(4), after: at(5.5) };
     }
+    // the hold takes the bed right down; the ambience slider takes it away; effects stay
+    {
+      const ctx = new OfflineAudioContext(2, SR * 6, SR), space = createSpace(ctx);
+      await space.load('quay');
+      await space.bed('rain_open', .3, .05);
+      ctx.suspend(2).then(() => { space.hold(true); ctx.resume(); });
+      await new Promise(r => setTimeout(r, 300));
+      const d = (await ctx.startRendering()).getChannelData(0);
+      space.dispose();
+      const at = (a, b) => db(rms(d.subarray(a * SR, b * SR)));
+      out.hold = { before: at(1, 2), held: at(3.5, 5.5) };
+    }
+    const gone = await render(2, ['quay'], async s => { s.level('ambience', 0); await s.bed('rain_open', .3, .05); });
+    out.slider_bed = { peak: db(peak(gone.L.subarray(SR / 2))) };
+    out.slider_step = strip(await render(1, ['quay'], s => { s.level('ambience', 0); return s.step('stone', {}); }));
     // a person walking from the left to the right, 3 m ahead
     const walk = await render(1, ['quay'], s => {
       const p = s.person({ surface: 'wood' });
@@ -112,6 +127,8 @@ try {
   assert(r.rain_indoors_1.l < r.rain_indoors_0.l - 8, 'rain does not drop indoors');
   for (const [k, v] of Object.entries(r)) if (k.startsWith('scene_')) assert(v.peak < -3 && Math.abs(v.l - v.r) < 4, k + ' ' + JSON.stringify(v));
   assert(r.person_left.l - r.person_left.r > 3, 'walker on the left is not heard on the left');
+  assert(r.hold.before - r.hold.held >= 15, 'hold is not quiet enough ' + JSON.stringify(r.hold));
+  assert(r.slider_bed.peak < -60 && r.slider_step.peak > -40, 'ambience slider ' + JSON.stringify([r.slider_bed, r.slider_step]));
   assert.equal(warnings.length, 0);
   assert(r.ramp.before - r.ramp.just_after < 5 && r.ramp.before - r.ramp.after > 10, 'indoors jumps ' + JSON.stringify(r.ramp));
   console.log('PASS');
