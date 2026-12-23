@@ -97,7 +97,7 @@ const rows = {
   'ferry-spoon': ['deck', 'day', .9, 'top', 'spoon', 0xb7b2a4, 1, 'mara', true],
   'ferry-forgery': ['wheelhouse', 'first', .1, 'push', 'mic', 0x8d8a80, 1, 'mara ines', true],
   'ferry-roots': ['heights', 'first', .3, 'crane', 'treetub', 0x7d8c4c, 8, 'mara sil', true],
-  'ferry-current': ['quay', 'night', 1.2, 'low', 'rope', 0x9a8260, 1, 'mara sil', true],
+  'ferry-current': ['quay', 'night', 1.2, 'push', 'rope', 0x9a8260, 1, 'mara sil', true],
   'ferry-breach': ['quay', 'day', .4, 'crane', 'ledger', 0x3c2a24, 1, 'mara sil', true],
 };
 

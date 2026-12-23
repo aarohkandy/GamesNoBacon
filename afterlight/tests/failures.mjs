@@ -147,6 +147,13 @@ try {
   console.log('A second window’s completed route survived while the active window advanced in Undertow.');
   assert.deepEqual(errors,[]);
   console.log('Recovered corrupt save, keyboard investigation, chart resume, WebGL fallback, paused timer and missed-bell outcome all passed.');
+  // the ending card was once lifted clean off the top of the screen: its title must be in the window
+  await page.evaluate(save=>localStorage.setItem('afterlight.game.v1',JSON.stringify(save)),until());
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-do=resume]').click();
+  const title=await page.locator('.finale h1').boundingBox();
+  assert.ok(title && title.x>=0 && title.y>=0 && title.x+title.width<=1280 && title.y+title.height<=720, 'ending title outside the window: '+JSON.stringify(title));
+  console.log('The ending title is inside the window.');
   await page.close();
 
   // A fresh profile may support reads but reject every autosave. Returning to

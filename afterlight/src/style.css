@@ -74,7 +74,7 @@ nav:not(:has(.menu-item:is(:hover,:focus-visible))) .menu-item:first-child .sele
 .option small {font:500 clamp(14px,1.04vw,20px)/1.45 var(--sans);color:#d6dfdc}
 .answer .glyph {width:18px;color:var(--gold);transition:transform .2s}
 .answer:hover .glyph {transform:translateX(5px)}
-.finale {top:50%;transform:translateY(-46%);animation:fade-in 1.5s ease;max-height:80%;overflow:auto;padding:8px 6px}
+.finale {position:absolute;left:6.5vw;width:min(51vw,106vh);top:50%;transform:translateY(-46%);animation:fade-in 1.5s ease;max-height:80%;overflow:auto;padding:8px 6px}
 .finale h1 {font:400 clamp(44px,5.4vw,88px)/1.02 var(--display);letter-spacing:-.035em;text-wrap:balance;margin:.35em 0}
 .finale p {font:380 clamp(19px,1.7vw,32px)/1.45 var(--serif);color:#f9f2e4;text-wrap:pretty}
 .finale .rule {margin:3vh 0}
@@ -138,7 +138,7 @@ nav:not(:has(.menu-item:is(:hover,:focus-visible))) .menu-item:first-child .sele
   .option small {font-size:13px}
   .answer {padding:16px 10px;gap:17px}
   .answer .number {width:25px}
-  .finale {top:50%;bottom:auto}
+  .finale {top:50%;bottom:auto;left:8vw;width:84vw}
   .sheet {padding:34px 7vw}
   .preference small {font-size:12px}
   .segments button {min-height:36px;padding:5px 8px;font-size:13px}
