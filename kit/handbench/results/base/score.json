@@ -1,0 +1,149 @@
+{
+ "summary": {
+  "clips": 2,
+  "shots": 5,
+  "found": 2,
+  "missed": 1,
+  "mixup": 2,
+  "false_shots": 3,
+  "shields": "0/1",
+  "false_shields": 0,
+  "delay_ms_median": "56",
+  "delay_ms_p90": "92.8",
+  "tracker_sees_pct": 84.9,
+  "tracker_err_pct": "1.2",
+  "drawn_present_pct": 84.6,
+  "drawn_ghost_pct": 45.1,
+  "still_err_pct": "4.1",
+  "still_err_p90": "62.4",
+  "move_err_pct": "29.8",
+  "move_err_p90": "58.7",
+  "shake_pct": "0.30",
+  "drawn_lag_ms": 55,
+  "side_swapped_samples": 1105
+ },
+ "clips": [
+  {
+   "clip": "shieldbig-bright-dark",
+   "motion": "shieldbig",
+   "light": "bright",
+   "skin": "dark",
+   "size": 640,
+   "shots": 2,
+   "found": 0,
+   "missed": 0,
+   "mixup": 2,
+   "false": 3,
+   "shields": 1,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "shield missed",
+     "t0": 2.2,
+     "t1": 3.8,
+     "note": "right"
+    },
+    {
+     "kind": "wrong hand",
+     "t0": 5.2,
+     "t1": 6.42,
+     "note": "big both fists both 120ms: fired left"
+    },
+    {
+     "kind": "wrong hand",
+     "t0": 8.92,
+     "t1": 10.48,
+     "note": "big both fists both 160ms: fired left"
+    },
+    {
+     "kind": "false shot",
+     "t0": 8.373574666666714,
+     "t1": 9.173574666666713,
+     "note": "left spark at 9.07s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 8.678854666666695,
+     "t1": 9.478854666666694,
+     "note": "left spark at 9.38s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 9.109794666666637,
+     "t1": 9.909794666666636,
+     "note": "left spark at 9.81s"
+    },
+    {
+     "kind": "hand drawn far off",
+     "t0": 2.5,
+     "t1": 4.5,
+     "note": "498 still samples over 10% off"
+    }
+   ],
+   "tracker_seen": [
+    396,
+    517
+   ],
+   "cover": [
+    1218,
+    1616
+   ],
+   "swapped": 1105,
+   "ghost": [
+    373,
+    548
+   ],
+   "fps": 28.257320336575955,
+   "age": 24.46000000005597,
+   "lag": -60,
+   "delay_ms": "-",
+   "still_err": "62.0",
+   "move_err": "46.0",
+   "shake": "0.29"
+  },
+  {
+   "clip": "toward-lamp-light",
+   "motion": "toward",
+   "light": "lamp",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 2,
+   "missed": 1,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "missed shot",
+     "t0": 4.75,
+     "t1": 5.67,
+     "note": "burst forward left 120ms"
+    }
+   ],
+   "tracker_seen": [
+    413,
+    436
+   ],
+   "cover": [
+    1206,
+    1249
+   ],
+   "swapped": 0,
+   "ghost": [
+    2,
+    283
+   ],
+   "fps": 29.16027284258325,
+   "age": 23.779999999981555,
+   "lag": 70,
+   "delay_ms": "56",
+   "still_err": "1.5",
+   "move_err": "4.1",
+   "shake": "0.47"
+  }
+ ]
+}

@@ -7,6 +7,7 @@ export function createPhotos(storage = globalThis.localStorage) {
   let list = []
   try { list = JSON.parse(storage?.getItem(KEY)) || [] }
   catch (err) { console.warn('Could not read the photographs.', err) }
+  if (!Array.isArray(list)) list = []
   let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null
 
   function keep(photo) {

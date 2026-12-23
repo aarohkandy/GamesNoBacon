@@ -1,4 +1,6 @@
-// The first two minutes of South Quay (DESIGN item 5). No DOM, no three.
+// The first minute of South Quay (DESIGN item 5). No DOM, no three.
+// Fun in ten seconds: a mouse player starts with the fist already lit (`warm`),
+// and crowbars walk in within seconds whether or not they act.
 //
 // DIRECTOR HOOK, for place 0 while save.seenIntro is false, instead of its stops:
 //   const intro = createIntro({ crew, say })          // same crew and say({who,text}) the campaign uses
@@ -7,7 +9,7 @@
 //   s.at, s.look  walk the camera to s.at, then face s.look
 //   s.dim         0..1 black overlay        s.slow  multiply into crew.update's slow
 //   s.ghost       null|'raise'|'fist'|'open'|'palm'|'give'   show a ghost hand doing it (stuck 8 s)
-//   s.offerMouse  true once something has auto-completed (stuck 20 s)
+//   s.offerMouse  true once something has been stuck 20 s
 //   s.window      true from the moment Pia has her light: the first window in town comes on
 //   s.done        finish the place as usual (place.end plays, seenIntro saves)
 //   Hits never restart during the intro. Keep routing bursts, shield and give to crew as usual.
@@ -15,36 +17,38 @@
 
 const at = (x, z) => ({ x, z })
 export const PIA = Object.freeze(at(1.5, 22))
-const START = at(-3, 29), BESIDE = at(-.4, 24.6), QUAY = at(-2, 14)
+const START = at(-2.6, 26), BESIDE = at(-.4, 24.6)
+export const QUAY = at(-2, 14)
 const GHOST = 8, AUTO = 20
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const iri = text => ({ who: 'Iri', text })
 const pia = text => ({ who: 'Pia', text })
 
 // min: seconds the beat always lasts. need: what the player must do (null = only min).
+// auto: seconds before it goes on without them. hold: seconds to enjoy having done it.
 export const BEATS = Object.freeze([
-  { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 10, need: 'raise' },
-  { id: 'fist', line: iri('There you are. Close one. Tight.'), min: 3, need: 'fist' },
-  { id: 'release', line: iri("That red is you. Now let go, all at once."), min: 2, need: 'open' },
-  { id: 'look', line: iri('Forty windows on this quay. Somebody is behind every one.'), min: 12 },
+  { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 0, need: 'raise', auto: 5, hold: 0 },
+  { id: 'fist', line: iri('There you are. Close one. Tight.'), min: 0, need: 'fist', auto: 5, hold: 0 },
+  { id: 'release', line: iri("That red is you. Now let go, all at once."), min: 0, need: 'open', auto: 5, hold: 1.2 },
   { id: 'prybars', line: iri("Crowbars. Don't hurt them. Just make them look away."), min: 3, need: 'open',
-    spawn: [['prybar', -3, 15.5], ['prybar', 1.2, 14]] },
-  { id: 'bike', line: iri('The tall one mended my bike when I was nine.'), min: 6 },
-  { id: 'morrow', line: iri('The Morrow is out in that fog. Forty people, no harbour light.'), min: 9 },
-  { id: 'lamp', line: iri('Lamp coming. Hand flat, palm out. Hold it there.'), min: 4, need: 'palm',
+    spawn: [['prybar', -3.4, 17], ['prybar', -.2, 16.6]] },
+  { id: 'look', line: iri('Forty windows on this quay. Somebody is behind every one.'), min: 4 },
+  { id: 'bike', line: iri('The tall one mended my bike when I was nine.'), min: 4 },
+  { id: 'lamp', line: iri('Lamp coming. Hand flat, palm out. Hold it there.'), min: 3, need: 'palm',
     spawn: [['thrower', -2.6, 17]] },
-  { id: 'only', line: iri("Those hands are the only light I've got for them."), min: 8 },
-  { id: 'shelter', line: iri('Under the tram shelter. Someone small. Go gently.'), min: 6 },
+  { id: 'morrow', line: iri('The Morrow is out in that fog. Forty people, no harbour light.'), min: 5 },
+  { id: 'only', line: iri("Those hands are the only light I've got for them."), min: 4 },
+  { id: 'shelter', line: iri('Under the tram shelter. Someone small. Go gently.'), min: 4 },
   { id: 'pia', line: pia("I can't find our window. I only brought my tin."), min: 4, need: 'give',
     spawn: [['frightened', PIA.x, PIA.z, 'Pia']] },
-  { id: 'warm', line: pia("It's warm. It stays if I don't breathe on it."), min: 7 },
-  { id: 'window', line: iri("Third floor. Look. That's the first one."), min: 7 },
-  { id: 'ours', line: pia("That's ours. Mum will see it when she wakes."), min: 7 },
+  { id: 'warm', line: pia("It's warm. It stays if I don't breathe on it."), min: 5 },
+  { id: 'window', line: iri("Third floor. Look. That's the first one."), min: 5 },
+  { id: 'ours', line: pia("That's ours. Mum will see it when she wakes."), min: 5 },
 ])
 
-export function createIntro({ crew, say }) {
+export function createIntro({ crew, say, warm = false }) {
   const spawnAll = beat => { for (const s of beat.spawn || []) crew.spawn(...s) }
-  let i = -1, time, stuck, ready, alive, dim = 1, offerMouse = false, lit = false, told, spoke
+  let i = -1, time, stuck, ready, alive, dim = 0, offerMouse = false, lit = false, told, spoke, early = false
 
   function enter(next) {
     i = next
@@ -66,7 +70,11 @@ export function createIntro({ crew, say }) {
   // Has the player done this beat's thing? `ready` latches the parts that take time.
   function met(beat, dt, { events, light, pose, alive: living }) {
     if (beat.need === 'raise') return hands(light).some(h => h.present)
-    if (beat.need === 'fist') return hands(light).some(h => h.charge >= .8)
+    // Thrown before being asked: that is the lesson done.
+    if (beat.need === 'fist') {
+      if (events.some(e => e.type === 'burst')) early = true
+      return early || hands(light).some(h => h.charge >= .8)
+    }
     if (beat.id === 'release') {
       if (events.some(e => e.type === 'burst')) ready = 1
       return !!ready
@@ -105,7 +113,7 @@ export function createIntro({ crew, say }) {
     return !!ready
   }
 
-  enter(0)
+  enter(warm ? BEATS.findIndex(b => b.id === 'release') : 0)
   return {
     receiver: (aim, pose) => BEATS[i]?.id === 'pia' && towardPia(aim, pose, 15),
     update(dt, ctx) {
@@ -116,21 +124,20 @@ export function createIntro({ crew, say }) {
         if (beat.need && !hit) {
           // The stuck clock waits for the line to land before it runs.
           stuck += dt
-          if (stuck > GHOST) ghost = beat.need
+          if (stuck > Math.min(GHOST, (beat.auto ?? AUTO) - 1)) ghost = beat.need
         }
-        const auto = beat.need && stuck > AUTO
-        if (auto) offerMouse = true
+        const auto = beat.need && stuck > (beat.auto ?? AUTO)
+        if (stuck > AUTO) offerMouse = true
         // Once done, a beat with a need holds only a breath, not its whole minimum.
         if (hit) spoke += dt
-        if (auto || (hit && time >= beat.min && (!beat.need || spoke > .8))) {
+        if (auto || (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8)))) {
           if (beat.id === 'prybars' || beat.id === 'lamp') crew.reset()
-          enter(i + 1)
+          enter(beat.id === 'fist' && early ? i + 2 : i + 1)
           beat = BEATS[i]
           ghost = null
         }
       }
       const id = beat?.id
-      dim = id === 'call' && !ctx.light.left.present && !ctx.light.right.present ? 1 : Math.max(0, dim - dt / 2.5)
       const near = !beat || i >= BEATS.findIndex(b => b.id === 'shelter')
       return {
         beat: id || null,

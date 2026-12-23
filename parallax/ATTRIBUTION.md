@@ -16,3 +16,12 @@ painted_wooden_chair_01 (Kuutti Siitonen), barrel_stove (MP).
 ## Body movement (night crew)
 Walk and stance in `public/motion/` are cut and retargeted from "The 100STYLE Dataset - Ian Mason"
 (https://www.ianxmason.com/100style/), CC BY 4.0.
+
+## Story ambience, footsteps and music
+`public/audio/space/` (played by `tactical/client/kit/space.js`): footsteps, cloth, breath, creaks, drips,
+water, wind and most rain from the USC Cinema / Sunset Editorial effects library, CC0, via archive.org
+(collection `usc-sound-effect-archive`). Rain on a tin shed (Duane Null) and on a glass roof (Piotrek Zyla),
+radio aporee on archive.org, Public Domain Mark.
+
+`public/audio/score/parallax/` (played by `tactical/client/kit/score.js`): original score played on
+VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples.

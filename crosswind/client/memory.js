@@ -18,7 +18,7 @@ export function fallen(memory, game) {
   for (const p of game.players) {
     const key = game.round + ':' + p.id
     if (p.alive || p.waiting || !(p.eliminatedAt >= 0) || p.x == null || memory.dead.has(key)) continue
-    const death = { x: p.x, y: p.y, z: p.z, team: p.team, name: p.name, round: game.round }
+    const death = { x: p.x, y: p.y, z: p.z, team: p.team, id: p.id, name: p.name, round: game.round }
     memory.dead.set(key, death)
     added.push(death)
   }
@@ -173,7 +173,7 @@ export function buildMemory(scene, ground = () => 0) {
     }
     label.style.display = near ? '' : 'none'
     if (near) {
-      const text = near.name + "'s cap \u00b7 round " + near.round
+      const text = near.id === view.id ? 'Your cap, from round ' + near.round : near.name + ' fell here in round ' + near.round
       if (label.textContent !== text) label.textContent = text
     }
   }

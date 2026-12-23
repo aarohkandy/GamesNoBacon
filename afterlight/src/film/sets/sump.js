@@ -9,6 +9,7 @@ const PI = Math.PI;
 const EDGE = -1.4;           // where the floor stops and the pit begins
 const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
 const WATER = -.6;           // surface at +0 m; by +0.9 m (02:10) it is just over the plates
+const LAMP = 0xffc488;       // warm, but brown stays brown
 const RISE = .73;            // shown metres per port metre, so the people never wade past the boot
 const MODELS = ['Barrel_01', 'wooden_crate_02'];
 
@@ -25,8 +26,9 @@ export default async function sump(kit) {
 
   kit.pbr('plate', 'rusty_metal_02', 1.5, { color: 0x50565a, roughness: .7, metalness: .4, normal: 1.4 });
   kit.pbr('girder', 'rusty_painted_metal', 1.6, { color: 0x4a5450, roughness: .6, metalness: .35 });
-  kit.pbr('oxide', 'rusty_painted_metal', 1.1, { color: 0xb45c48, roughness: .5, metalness: .25 });
+  kit.pbr('oxide', 'rusty_painted_metal', 1.1, { color: 0x8c6456, roughness: .5, metalness: .25 });
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
+  kit.materials.bulb.color.setRGB(8, 4.8, 2.2);
   kit.materials.timber.roughness = 1;   // sodden paddles: no white glare off the window light
   L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: .12 });
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
@@ -270,6 +272,7 @@ export default async function sump(kit) {
     rod(batch, 'iron', [(x + wallX) / 2, y + .42, (z + wallZ) / 2], [wallX, y, wallZ], .016);
     rod(batch, 'iron', [x, y + .42, z], [x, y + .2, z], .008);
     const lamp = L.lantern(kit, batch, group, [x, y, z], options);
+    lamp.light.color.set(LAMP);
     lamp.glow.visible = false;   // no painted halo: the lens bloom is glow enough, and it costs a draw
     return lamp;
   };
@@ -281,8 +284,8 @@ export default async function sump(kit) {
   for (const scene of Object.values(models)) scene.traverse(o => { if (o.isMesh) o.material.userData.noShadow = true; });
   for (const name of ['staff', 'mug']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
-  // The fixed ironwork gives no shadow worth drawing twice; the wheel and the bench do.
-  for (const o of group.children) if (['girder', 'oxide', 'iron'].includes(o.name)) o.castShadow = false;
+  // Nothing fixed gives a shadow worth drawing twice; the wheel (and the people) do.
+  for (const o of group.children) o.castShadow = false;
   L.blockers(kit, group, [
     [SIDE * 2, 9, .3, 0, 2.3, BACK - .15], [SIDE * 2, 9, .3, 0, 2.3, FRONT + .15],
     [.3, 9, FRONT - BACK, -SIDE - .15, 2.3, (FRONT + BACK) / 2], [.3, 9, FRONT - BACK, SIDE + .15, 2.3, (FRONT + BACK) / 2],
@@ -303,14 +306,14 @@ export default async function sump(kit) {
     for (let i = 0; i < 8; i++) {
       const a = i * PI / 4;
       spin.add(i === 5 ? 'girder' : 'oxide', box(R - .4, .15, .06), { p: [Math.cos(a) * (R + .16) / 2, Math.sin(a) * (R + .16) / 2, z], r: [0, 0, a] });
-      spin.add('iron', rivet, { p: [Math.cos(a) * .24, Math.sin(a) * .24, z + out * .06], s: 1.6 });
+      spin.add('girder', rivet, { p: [Math.cos(a) * .24, Math.sin(a) * .24, z + out * .06], s: 1.6 });
     }
     for (let i = 0; i < 48; i++) for (const d of [.05, .19]) spin.add('girder', rivet, { p: [Math.cos(i * PI / 24) * (R - d), Math.sin(i * PI / 24) * (R - d), z + out * .04] });
   }
   for (let i = 0; i < 16; i++) {
     const a = i * PI / 8, c = Math.cos(a), s = Math.sin(a);
     spin.add('timber', box(.46, .09, .9), { p: [c * (R - .04), s * (R - .04), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xd8bc98 : new T.Color().setScalar(.6 + r() * .4) });
-    spin.add('iron', box(.05, .1, .86), { p: [c * R * .62, s * R * .62, 0], r: [0, 0, a] });
+    spin.add('girder', box(.05, .1, .86), { p: [c * R * .62, s * R * .62, 0], r: [0, 0, a] });
   }
   spin.build(wheel);
   group.add(wheel);
@@ -318,17 +321,15 @@ export default async function sump(kit) {
   // Black water in the pit, mirroring the lamps and the wheel.
   const low = kit.quality === 'low';
   const mirror = L.createMirror(kit, WATER, low ? 320 : 448, low ? 180 : 252);
-  const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .14 })));
+  const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, color: LAMP, power: x.power * .14 })));
   const lampColors = lampSet.lampCol.value.map(c => c.clone());
   const water = L.createWater(kit, { y: WATER, size: 12.4, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x1d2124, 0x0b0d0f] });
   water.position.z = .2;          // under the floor too, for when it comes over
-  // Water thrown off the paddles where they go under.
-  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [W.x - 1.6, W.x + 1.6, W.z - .45, W.z + .45, WATER + .01], count: 160 });
-  group.add(water, splashes);
+  group.add(water);
   // The reflection is redrawn every third frame. It only needs the walls, pipes, wheel and staff;
   // the floor things and the people join once the water has come over the plates.
   const tall = ['brick', 'plate', 'girder', 'iron', 'oxide', 'staff', 'bulb'];
-  const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water && o !== splashes);
+  const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water);
   let flooded = false;
   const reflection = {
     render(scene, camera, hidden) {
@@ -360,7 +361,7 @@ export default async function sump(kit) {
     envIntensity: .9,
     envAt: [0, 1.6, .3],
     mirrors: [reflection, { render() {} }, { render() {} }],
-    hide: [water, splashes],
+    hide: [water],
     light(mode) {
       const sky = skies[mode] ?? skies.day;
       glass.color.setRGB(...sky.glass);
@@ -371,15 +372,14 @@ export default async function sump(kit) {
       fog.color.set(sky.fog); background.set(sky.fog);
       set.exposure = sky.exposure;
       // Lamps out by colour: index.js owns their intensity, and a hidden light would recompile.
-      for (const lamp of practicals) lamp.light.color.set(sky.lamps ? L.WARM : 0);
+      for (const lamp of practicals) lamp.light.color.set(sky.lamps ? LAMP : 0);
       lampSet.lampCol.value.forEach((c, i) => c.copy(lampColors[i]).multiplyScalar(sky.lamps ? 1 : 0));
-      kit.materials.bulb.color.setRGB(...(sky.lamps ? [9, 4.6, 1.7] : [.2, .16, .12]));
+      kit.materials.bulb.color.setRGB(...(sky.lamps ? [8, 4.8, 2.2] : [.2, .16, .12]));
     },
     water(metres = 0) {
       const y = WATER + Math.max(0, Math.min(.9, metres)) * RISE;
       water.position.y = mirror.height = y;
       flooded = y > -.05;
-      splashes.material.uniforms.origin.value.y = y + .01;
     },
     tick(t) {
       wheel.rotation.z = -t * .24 - .015 * Math.sin(t * 2.3);

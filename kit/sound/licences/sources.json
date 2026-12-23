@@ -1,4 +1,12 @@
 {
+ "bl_buoy": {
+  "creator": null,
+  "file": "MISC/BELLMisc-BOUY_Bell buoy_CS_USC.flac",
+  "item": "SSE_Library_BELLS",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b0fdd9b4c7abe81144fecbf8cd879449c5180f60",
+  "url": "https://archive.org/download/SSE_Library_BELLS/MISC/BELLMisc-BOUY_Bell%20buoy_CS_USC.flac"
+ },
  "br_heavy": {
   "creator": null,
   "file": "R15-30-Man Breathing Heavily.flac",
@@ -23,6 +31,14 @@
   "sha1": "8b5c3ab4b3470d23956454956efc6f370b41a10a",
   "url": "https://archive.org/download/Red_Library_Voices_Women/R15-55-Woman%20Breathing.flac"
  },
+ "cl_fabric": {
+  "creator": null,
+  "file": "R21-42-Heavy Fabric Rustling.flac",
+  "item": "Red_Library_Foley_Props_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "91d4233c1ef1c251d7d436cf3d45ffc593e5ea6e",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_2/R21-42-Heavy%20Fabric%20Rustling.flac"
+ },
  "cl_heavy": {
   "creator": null,
   "file": "R18-13-Heavy Clothing Movement in Room.flac",
@@ -38,6 +54,14 @@
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
   "sha1": "d0bfc9a058eb635704ac8f1f900cee855ec96124",
   "url": "https://archive.org/download/Red_Library_Foley_Props_2/R18-14-Heavy%20Clothing%20Movement%20in%20Room.flac"
+ },
+ "cl_shake": {
+  "creator": null,
+  "file": "R26-10-Shaking Heavy Cloth.flac",
+  "item": "Red_Library_Foley_Props_3",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "e1d7812d855e59e698ed1d232dc291df2b30c073",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_3/R26-10-Shaking%20Heavy%20Cloth.flac"
  },
  "cr_ship": {
   "creator": null,
@@ -63,6 +87,14 @@
   "sha1": "afa03d6a7a3f5866d9a0575ac329a1c20fe7b84a",
   "url": "https://archive.org/download/Red_Library_Nature_Rain/R22-23-Rain%20Falls%20Hard%20on%20Cement.flac"
  },
+ "rn_cloud": {
+  "creator": "maciej janasik",
+  "file": "commotionrain.mp3",
+  "item": "aporee_15018_27383",
+  "licence": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "sha1": "206ca3f54593b6b091f22781c1851e4278875869",
+  "url": "https://archive.org/download/aporee_15018_27383/commotionrain.mp3"
+ },
  "rn_down": {
   "creator": null,
   "file": "R23-32-Rain Downpour.flac",
@@ -79,6 +111,22 @@
   "sha1": "08c562704fc113a0876d96819a79f3eb7118ff99",
   "url": "https://archive.org/download/aporee_51783_60423/739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac"
  },
+ "rn_inside": {
+  "creator": "jochumsen@yah...",
+  "file": "Regnvejrildsteklasse.flac",
+  "item": "aporee_14501_16881",
+  "licence": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "sha1": "dbfe6108d6eea26872283a85d41516c00fdbd4d9",
+  "url": "https://archive.org/download/aporee_14501_16881/Regnvejrildsteklasse.flac"
+ },
+ "rn_mexico": {
+  "creator": "Felix BLUME",
+  "file": "MexicoCityfromthebalconyduringthewayon18thofjuyl2015WLD2015.mp3",
+  "item": "aporee_28932_33317",
+  "licence": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "sha1": "9eb2e413fb4cd3d7655d901a8957eb4aab50236a",
+  "url": "https://archive.org/download/aporee_28932_33317/MexicoCityfromthebalconyduringthewayon18thofjuyl2015WLD2015.mp3"
+ },
  "rn_roofc": {
   "creator": null,
   "file": "R30-24-Rain on Roof and Concrete.flac",
@@ -94,6 +142,14 @@
   "licence": "https://creativecommons.org/publicdomain/mark/1.0/",
   "sha1": "37264b67ce8f0ce8e80d00fed6fccb1a873ac6c9",
   "url": "https://archive.org/download/aporee_66172_76498/ZOOM0003LRA.flac"
+ },
+ "rn_toulon": {
+  "creator": "theo.albaric",
+  "file": "230429PluieToulon.flac",
+  "item": "aporee_60048_68965",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "sha1": "92f78ffd23ab89b27fe5639fd27cbacf16b12ee1",
+  "url": "https://archive.org/download/aporee_60048_68965/230429PluieToulon.flac"
  },
  "rn_water": {
   "creator": null,
@@ -199,6 +255,30 @@
   "sha1": "60db8c900a9226921d2ee2210f7e4f682c044951",
   "url": "https://archive.org/download/Red_Library_Footsteps_1/R10-21-Walking%20with%20Boots%20on%20Wooden%20Floor.flac"
  },
+ "st_wood3": {
+  "creator": null,
+  "file": "R22-31-Footsteps Wood Floor with Creaks.flac",
+  "item": "Red_Library_Footsteps_4",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "d658ee7bb66fda18890cb0dae8aabe5ee0e02639",
+  "url": "https://archive.org/download/Red_Library_Footsteps_4/R22-31-Footsteps%20Wood%20Floor%20with%20Creaks.flac"
+ },
+ "st_wood4": {
+  "creator": null,
+  "file": "R19-07-Footsteps on wood with Leather.flac",
+  "item": "Red_Library_Footsteps_4",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "46c5891dfa143c9178018c472acac364b0478163",
+  "url": "https://archive.org/download/Red_Library_Footsteps_4/R19-07-Footsteps%20on%20wood%20with%20Leather.flac"
+ },
+ "th_far": {
+  "creator": null,
+  "file": "G46-08-Rain Distant Thunder.flac",
+  "item": "GOLD_TAPE_46_Thunderstorm_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "e9a1f422a0e0bcf1001a1923bd13f1c3c8d0ad4a",
+  "url": "https://archive.org/download/GOLD_TAPE_46_Thunderstorm_Rain/G46-08-Rain%20Distant%20Thunder.flac"
+ },
  "wa_drip": {
   "creator": null,
   "file": "G53-16-Water Drip.flac",
@@ -206,6 +286,14 @@
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
   "sha1": "0dbb4f4d747bd9020e4d717d9042615dc8a36af1",
   "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G53-16-Water%20Drip.flac"
+ },
+ "wa_gutter": {
+  "creator": "aldor",
+  "file": "Gutter.ogg",
+  "item": "Wikimedia Commons File:Gutter.ogg",
+  "licence": "Public domain",
+  "sha1": "02083881f87770cc415a863c2c2e7d809519a47c",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Gutter.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
  },
  "wa_hold": {
   "creator": null,
@@ -215,6 +303,14 @@
   "sha1": "b29182a52c0b39b8d3b09812bdbab652afcf4082",
   "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G54-30-Waves%20Heard%20from%20Ship%27s%20Hold.flac"
  },
+ "wa_lap": {
+  "creator": null,
+  "file": "G54-31-Water Lapping.flac",
+  "item": "GOLD_TAPE_53_54_Water",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "7697dca9cef280b4092457cda69ac67589ccc798",
+  "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G54-31-Water%20Lapping.flac"
+ },
  "wa_pier": {
   "creator": null,
   "file": "G54-04-Pier Lap.flac",
@@ -222,6 +318,14 @@
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
   "sha1": "2fa995527bb4e68e3e92e10134bb7b4b2ee6ce51",
   "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G54-04-Pier%20Lap.flac"
+ },
+ "wi_cold": {
+  "creator": null,
+  "file": "R27-28-Big Cold Winter Wind.flac",
+  "item": "Red_Library_Nature_Wind",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "9bdd052b1767289abd0ebbdaeb5f076340c90b6c",
+  "url": "https://archive.org/download/Red_Library_Nature_Wind/R27-28-Big%20Cold%20Winter%20Wind.flac"
  },
  "wi_gust": {
   "creator": null,

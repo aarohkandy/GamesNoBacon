@@ -130,7 +130,7 @@ def jacket(mat, stitch, inner):
 def build(k):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    vv = m.shape(ict.random_id(ROLES[role]['seed']), EXPR[k.get('expr', 'neutral')])
+    vv = m.shape(weights_id(role), EXPR[k.get('expr', 'neutral')])
     ids, faces, uvs, fmat = m.part('M_Face', 'M_BackHead')
     ob = mesh('head', B(vv[ids]), faces, uvs, skin('face', k))
     ob.data.materials.append(skin('head', k))

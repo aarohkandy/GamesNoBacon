@@ -15,19 +15,19 @@ export const scales = { male: 0.918, female: 1.048 }
 // builds each: cloth, skin, hair, expression, face scarf, how the cap sits.
 const teams = {
   a: {
-    outfit: 'work', colour: 0xd9805a, cap: 0x55422f, masked: [true, true, false],
-    top: ['leather', 'leather', 'wool'], coat: [0x6e4a30, 0x46352b, 0x5d594c], legs: [0x4a443c, 0x3a3d45, 0x57483a],
-    tilt: [[0.05, 0.1], [-0.2, -0.13], null],
+    outfit: 'work', colour: 0xd9805a, scarf: 0x5e2618, cap: 0x55422f, masked: [true, true, false],
+    top: ['leather', 'leather', 'wool'], coat: [0x563a28, 0x3c2e27, 0x4f4c42], legs: [0x4a443c, 0x3a3d45, 0x57483a],
+    tilt: [[0.07, 0.09], [0.02, -0.1], [0.05, -0.04]],
   },
   b: {
-    outfit: 'coat', colour: 0x93c4c0, cap: 0x23262e, masked: [true, false, true],
+    outfit: 'coat', colour: 0x93c4c0, scarf: 0x1e3a40, cap: 0x23262e, masked: [true, false, true],
     top: ['wool', 'wool', 'wool'], coat: [0x565d68, 0x6a604a, 0x39455e], legs: [0x3b3d42, 0x45403a, 0x2e3340],
-    tilt: [[0, -0.07], [-0.17, 0.11], [0.08, 0.02]],
+    tilt: [[0.03, -0.07], [0.02, 0.1], [0.08, 0.02]],
   },
 }
 const faces = [{ browDown: 0.55, frown: 0.3, blinkL: 0.18 }, { browUp: 0.25, mouthWide: 0.3, jawOpen: 0.1, blinkR: 0.22 },
   { browDown: 0.3, frown: 0.55, mouthPucker: 0.2 }]
-const skins = [[1, 0.93, 0.9], [0.74, 0.62, 0.55], [0.92, 0.8, 0.74]]
+const skins = [[0.82, 0.8, 0.79], [0.56, 0.5, 0.45], [0.72, 0.66, 0.6]]
 const hairs = [[0.7, 0.62, 0.55], [1.7, 1.25, 0.8], [0.42, 0.4, 0.4]]
 export const variants = 3
 const hidden = new Set(['teeth', 'tongue', 'lashes', 'tape_reflective'])
@@ -189,9 +189,9 @@ function teamWool(clothes, bones, joint) {
 // The clothed models stop at the cuffs: hands cut from the body models.
 function handGeometry(sex, bones) {
   const data = HANDS[sex], geometry = new THREE.BufferGeometry()
-  for (const [key, size] of [['position', 3], ['normal', 3], ['skinWeight', 4]]) {
-    geometry.setAttribute(key, new THREE.Float32BufferAttribute(/** @type {number[]} */ (data[key]), size))
-  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normal, 3))
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4))
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex.map(i => bones.get(data.bones[i])), 4))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.position.flatMap((x, i) => i % 3 ? [] : [x * 2, data.position[i + 1] * 2]), 2))
   geometry.setIndex(data.index)
@@ -234,8 +234,9 @@ function build(team, sex, variant) {
   const capCloth = new THREE.MeshStandardMaterial({ name: 'cap', vertexColors: true, side: THREE.DoubleSide, ...fabric('wool') })
   const cloth = (name, kind, hex) => new THREE.MeshStandardMaterial({
     name, color: hex, vertexColors: true, side: THREE.DoubleSide, ...fabric(kind),
-    normalScale: new THREE.Vector2(1.4, 1.4), envMapIntensity: kind === 'leather' ? 1.2 : 0.6,
+    normalScale: new THREE.Vector2(1, 1).multiplyScalar(kind === 'leather' ? 0.8 : 1.3), envMapIntensity: kind === 'leather' ? 1.2 : 0.6,
   })
+  const knit = new THREE.MeshStandardMaterial({ name: 'mask', color: look.scarf, side: THREE.DoubleSide, ...fabric('wool') })
   const tilt = look.tilt[variant]
   const points = {
     waist: joint('spine_01').y, hem: joint('calf_l').y - 0.14,
@@ -247,8 +248,7 @@ function build(team, sex, variant) {
     if (hidden.has(slot)) continue
     const geometry = flat(mesh, bones, mesh.skeleton, slot === 'skin' || slot === 'brows' ? faces[variant] : null)
     if (slot.startsWith('cap_')) {
-      if (!tilt) continue
-      // Worn pushed back or over one ear, never dead level.
+      // Pulled down and over one ear, never dead level.
       const pivot = joint('head').add(new THREE.Vector3(0, 0.1, 0.02))
       geometry.translate(-pivot.x, -pivot.y, -pivot.z).rotateX(tilt[0]).rotateZ(tilt[1]).translate(pivot.x, pivot.y, pivot.z)
       paint(geometry, slot === 'cap_band' ? look.colour : hardware[slot] ?? look.cap)
@@ -263,9 +263,18 @@ function build(team, sex, variant) {
         : slot === 'trim' ? cloth('belt', 'leather', 0x2b1d12) : cloth(slot + '_' + team, look.top[variant], look.coat[variant]))
       add(slot, geometry, material)
     } else {
+      if (slot === 'hair') {
+        // No fringe: its cut-out edge showed as a jagged line across the forehead.
+        const p = geometry.getAttribute('position'), index = geometry.index.array, kept = []
+        for (let t = 0; t < index.length; t += 3) {
+          const corners = [index[t], index[t + 1], index[t + 2]]
+          if (!corners.some(i => p.getZ(i) > eye.z - 0.065 && p.getY(i) > eye.y - 0.02)) kept.push(...corners)
+        }
+        geometry.setIndex(kept)
+      }
       if (slot === 'skin') {
         weather(geometry, eye, variant, sex === 'male', Boolean(tilt))
-        if (look.masked[variant]) add('team', mask(geometry, eye), wool)
+        if (look.masked[variant]) add('mask', mask(geometry, eye), knit)
       }
       if (slots.has(slot)) { add(slot, geometry); continue }
       const material = mesh.material.clone()
@@ -273,8 +282,10 @@ function build(team, sex, variant) {
       if (slot === 'skin') {
         material.vertexColors = true
         material.color.setRGB(...skins[variant])
-        material.roughness = 0.68
-        material.envMapIntensity = 0.55
+        // Matte: any sheen under the lamps reads as wax.
+        material.roughnessMap = null
+        material.roughness = 0.9
+        material.envMapIntensity = 0.3
         material.normalScale.setScalar(1.6)
       }
       if (slot === 'hair' || slot === 'brows') material.color.setRGB(...hairs[variant])
@@ -305,7 +316,12 @@ function build(team, sex, variant) {
     // Fixed bounds cover every pose, the fall included.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2)
   }
-  for (const mesh of parent.children) if (mesh instanceof THREE.SkinnedMesh) lift(mesh.material)
+  // Cloth needs the floor to leave the dark; faces and hair would look self-lit.
+  for (const mesh of parent.children) {
+    if (!(mesh instanceof THREE.SkinnedMesh)) continue
+    const bare = /^human\/(skin|eyes|hair|brows)$/.test(mesh.name) || mesh.material.name === 'bare hands'
+    lift(mesh.material, bare ? 0.07 : 0.3)
+  }
   // Narrower and broader heads.
   skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])
   return scene

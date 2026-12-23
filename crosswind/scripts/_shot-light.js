@@ -15,7 +15,7 @@ const turnStudy = process.argv.includes('--turns')
 const start = player => [player.x, player.z, player.yaw, 0]
 const all = [
   ['start',0,29,0,0], ['avenue',1.2,19,0.05,.02], ['west',-2,22,.93,.21], ['bar',-10.7,16.2,1.85,-.04],
-  ['gallery',17.1,-10.1,-1.23,-.04], ['metro',9.67,11,-1.61,.04], ['north',0,-29,Math.PI,.04], ['side-b',24.4,-4.22,.15,.06], ['foe',0,-28,Math.PI,0]
+  ['gallery',17.1,-10.1,-1.23,-.04], ['metro',9.67,11,-1.61,.04], ['north',0,-29,Math.PI,.04], ['side-b',24.4,-4.22,.15,.06], ['foe',1.2,22,0,0]
 ]
 const only = (process.env.VIEWS || '').split(',').filter(Boolean)
 const shots = { storm: only.length ? all.filter(v => only.includes(v[0])) : all }
@@ -26,8 +26,8 @@ const inspection = `
   import { setAvenueLamps as cut } from './lamps.js'
   window.darkAvenue = () => { window.blackout = true }
   window.placeFoes = () => {
-    const spots = [[1.2,-8],[-3.2,-11]]
-    survey.players.filter(p => p.team !== survey.players[0].team).slice(0,2).forEach((p,i) =>
+    const spots = [[1.6,3],[-3,4],[-1,14]]
+    survey.players.filter(p => p.team !== survey.players[0].team).slice(0,3).forEach((p,i) =>
       Object.assign(p,{x:spots[i][0],z:spots[i][1],y:0,yaw:0,hidden:false,alive:true,waiting:false}))
     snapshot(survey)
   }
@@ -158,7 +158,7 @@ async function inspect(check) {
     await page.evaluate(() => window.darkAvenue())
     await page.evaluate(vals => window.inspectArena(...vals), [1.2,19,0.05,.02])
     await snapshot('avenue-dark')
-    await page.evaluate(vals => window.inspectArena(...vals), [0,-28,Math.PI,0])
+    await page.evaluate(vals => window.inspectArena(...vals), [1.2,22,0,0])
     await page.evaluate(() => window.placeFoes())
     await snapshot('foe-dark')
   }

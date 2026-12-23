@@ -16,6 +16,7 @@ import { setReducedFlashes } from './flash.js'
 import { createCampaign, loadSave, aimDir, SAVE_KEY } from './campaign.js'
 import { createMouseSource } from './mouse-light.js'
 import { createSound } from './sound.js'
+import { createSoundscape } from './soundscape.js'
 import { PLACES } from './places.js'
 import { BEATS } from './intro.js'
 import { idleHand } from './light-events.js'
@@ -33,6 +34,7 @@ let crew = null, sound = null
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const audio = createAudio()
+const soundscape = createSoundscape()
 const motion = new Motion(()=>pulse(true),()=>{
   if(practice.active)practice.cancel()
   else if(game){ui.closeBuy();pause()}
@@ -96,6 +98,7 @@ function settings(s) {
   setReducedFlashes(s.reduceFlashes)
   renderer?.settings(s.quality)
   sound?.setVolume(s.volume)
+  soundscape.setVolume(s.volume)
   if (story) audio.setVolume(0)
 }
 
@@ -121,7 +124,7 @@ async function startStory(opts) {
   let source = null
   try {
     settings(opts)
-    sound ??= createSound()
+    sound ??= soundscape.wrap(createSound())
     sound.setVolume(opts.volume)
     sound.unlock()
     const { scene, flash } = renderer.world
@@ -135,10 +138,10 @@ async function startStory(opts) {
         const dir = aimDir(TITLE, { yaw: .25, pitch: -.02 })
         flash.burst({ origin: { x: TITLE.x, y: 1.4, z: TITLE.z }, dir, cone: 45, range: 30, big: true })
         thrown = true
-        await wait(450)
+        await wait(300)
       }
       ui.veil('21:14')
-      await wait(650)
+      await wait(250)
       if (mine !== attempt) { thrown = false; ui.veil(''); return source.dispose() }
     }
     flash.reset()
@@ -205,6 +208,7 @@ function pauseStory(paused, note = '') {
 
 function endStory() {
   if (!story) return
+  story.run?.dispose()
   story.source.dispose()
   story = null
   thrown = false
@@ -219,9 +223,10 @@ function endStory() {
 
 // The mouse needs to be told its buttons once; a hand is told by Iri.
 const HINTS = {
-  fist: 'Hold the left mouse button', release: 'Let go', prybars: 'Point at them. Hold, then let go',
+  release: 'Click. Let it go', prybars: 'Point at them. Hold, then let go',
   lamp: 'Hold the right mouse button', pia: 'Point at her. Hold, then keep Shift down as you let go'
 }
+const HANDS = { call: 'Hands up, beside your shoulders', fist: 'Close your hand', release: 'Now throw it open' }
 // A hand that has been stuck a while is told what the camera needs to see.
 const CAMERA_HELP = {
   raise: 'The camera cannot see your hands yet. Hold them up beside your shoulders, in a lit room',
@@ -283,10 +288,11 @@ function storyFrame(dt, now) {
   renderer.walk(view.pose, dt, view.light)
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
+  soundscape.update(renderer.world.camera, dt, crew, story.run.state.phase, view.light)
   const line = ui.paintStory(dt, view)
   if (line) sound.radio(line.text, line.who)
   const beat = line && BEATS.find(b => b.line === line)
-  if (beat) hint(story.camera ? '' : HINTS[beat.id] || '')
+  if (beat) hint((story.camera ? HANDS : HINTS)[beat.id] || '')
   if (story.camera && view.ghost) hint(CAMERA_HELP[view.ghost] || '')
   if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
   reticle.hidden = story.camera
@@ -302,10 +308,9 @@ let titleTime = 0, held = 0, thrown = false
 // The title's own weather: a low cool sky, wet stone catching it and the near
 // lamps burning. The night itself is darker, so everything is put back on leaving.
 const LOOK = {
-  sky: 0x222f45, fog: 0x202a3c, density: .013, hemi: 1.7, env: 1.3, key: .9, rim: .5, spill: 70,
+  sky: 0x222f45, fog: 0x202a3c, density: .013, hemi: 1.35, env: 1, key: .7, rim: .45, spill: 70,
   lamps: [1, 3, 4, 22, 25]
 }
-Object.assign(LOOK, /** @type {any} */ (window).__look)
 // The gathering fist's light, thrown onto the cobbles and the tram. Added once, so no shader rebuild later.
 const spill = new THREE.PointLight(0xff5c22, 0, 17, 1.2)
 let daylight = null, litFor
@@ -386,11 +391,12 @@ async function play(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   connecting = true
   settings(opts)
+  soundscape.stop()
   if (mapId === 'ridge') titleLight(false)
   audio.unlock().catch(err => console.warn('Game audio unavailable.', err))
   if (opts.camera) {
     const result=await motion.start()
-    if(result==='cancel'){connecting=false;ui.cancelPlay();return}
+    if(result==='cancel'){connecting=false;ui.cancelPlay();soundscape.title();return}
     if(opts.practice){
       const deploy=await practice.open(renderer)
       if(!deploy){end();return}
@@ -421,6 +427,7 @@ function end(error = '') {
   quickKit(0,null,null,false,false)
   paintKit(null)
   ui.showMenu(error)
+  soundscape.title()
   serverInfo()
 }
 

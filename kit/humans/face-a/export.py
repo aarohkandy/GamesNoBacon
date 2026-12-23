@@ -32,8 +32,9 @@ jawd = np.linalg.norm(DELTA['jawOpen'], axis=1)
 # ---- rig
 arm = bpy.data.armatures.new('rig'); rig = bpy.data.objects.new('rig', arm); sc.collection.objects.link(rig)
 bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
+EYE = ROLES[role]['shape'].get('eyes', 0)
 BONES = [('spine_03', None, (0, 117.31, 1.21), 'up'), ('neck_01', 'spine_03', (0, 148.58, .99), 'up'), ('head', 'neck_01', (0, 159.84, 4.94), 'up'),
-         ('jaw', 'head', (0, 159.6, 6.0), 'fwd'), ('eye_L', 'head', (2.93, 163.3, 13.34), 'fwd'), ('eye_R', 'head', (-2.93, 163.3, 13.34), 'fwd')]
+         ('jaw', 'head', (0, 159.6, 6.0), 'fwd'), ('eye_L', 'head', (2.93 + EYE, 163.3, 13.34), 'fwd'), ('eye_R', 'head', (-2.93 - EYE, 163.3, 13.34), 'fwd')]
 for name, parent, pos, d in BONES:
     b = arm.edit_bones.new(name); p = np.array(pos) * .01; b.head = Bg(p)
     b.tail = Bg(p + (np.array((0, .03, 0)) if d == 'up' else np.array((0, 0, .02))))
@@ -218,7 +219,7 @@ skin_ids = m.part('M_Face', 'M_BackHead')[0]
 L_ = strands.lashes(m, v)
 L_ = L_[L_[:, 0, 1] > v[LM[36:48], 1].mean()][::3]  # upper lids only: the lower row read as a dotted line
 ribbons('lashes', L_[:, [0, 2, 3, 5]], .035, .004, flat(f'lashes_{role}', (.018, .010, .008), .5), lash_ids, up=np.array((0, .3, 1.0)))
-ribbons('brows', strands.brows(m, v, count=850, K=3), .05, .008, flat(f'brows_{role}', (.050, .020, .011), .9), skin_ids)
+ribbons('brows', strands.brows(m, v, count=850, K=3), .05, .008, flat(f'brows_{role}', ROLES[role]['brow'], .9), skin_ids)
 
 def hair_texture():
     R = np.random.default_rng(8); H, W, S = 512, 512, 8
@@ -234,7 +235,7 @@ def hair_texture():
                 al = np.clip(width + .5 - np.abs(xi - x), 0, 1) * (yy < end)
                 better = al > a[yy, xi]
                 shade[yy[better], xi[better]] = tone; a[yy, xi] = np.maximum(a[yy, xi], al)
-    rgb = np.array((.30, .130, .085), np.float32) * shade[..., None]
+    rgb = np.array(ROLES[role]['brow'], np.float32) ** .45 * shade[..., None]
     p = f'{D}/hair.png'; write_png(p, (np.clip(np.dstack([rgb, a]), 0, 1) * 255 + .5).astype(np.uint8)); return p
 
 H = strands.hair(m, v, count=2100, K=8, seed=5)

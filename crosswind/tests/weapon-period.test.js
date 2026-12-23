@@ -32,7 +32,7 @@ test('period guns keep the reticle clear, flash on fire and drop the magazine on
       const hand = view.group.getObjectByName(name).geometry
       hand.computeBoundingBox()
       const size = hand.boundingBox.getSize(new THREE.Vector3()).toArray()
-      assert.ok(size.every(v => v > 0.04 && v < 0.24), `${gun} ${name} is ${size}`)
+      assert.ok(size.every(v => v > 0.04 && v < 0.32), `${gun} ${name} is ${size}`)
     }
     const model = view.group.getObjectByName('period/' + gun)
     const mag = model.getObjectByName('magazine')

@@ -20,8 +20,8 @@ function glassMaterial(power) {
       {
         float facing = abs(dot(normal, normalize(vViewPosition)));
         float spark = pow(facing, 14.) * 5. + pow(1.-facing, 3.) * .7 + .12;
-        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * 3.2;
-        diffuseColor.a = clamp(diffuseColor.a + spark*lampPower*.6, 0., 1.);
+        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * 1.3;
+        diffuseColor.a = clamp(diffuseColor.a + spark*lampPower*.3, 0., 1.);
       }`)
   }
   return material
@@ -41,10 +41,10 @@ function beamMaterial(shared) {
     fragmentShader: `uniform float lampPower, clock; varying vec3 vN, vView; varying float vAlong; varying vec2 vAround;
       void main(){
         float core = pow(abs(dot(normalize(vN), normalize(vView))), 2.2);
-        float fall = pow(1.-vAlong, 1.7) * smoothstep(0.,.015,vAlong);
+        float fall = pow(1.-vAlong, 1.2) * smoothstep(0.,.015,vAlong);
         float a = atan(vAround.y, vAround.x);
         float drift = .72 + .16*sin(a*7.+clock*.31) + .12*sin(a*17.-clock*.47+vAlong*31.) + .08*sin(vAlong*70.-clock*1.7);
-        gl_FragColor = vec4(vec3(1.,.74,.46)*core*fall*drift*lampPower*.34, 1.);
+        gl_FragColor = vec4(vec3(1.,.74,.46)*core*fall*drift*lampPower*.75, 1.);
         #include <colorspace_fragment>
       }`
   })
@@ -192,7 +192,7 @@ export function createGreatLamp() {
     aim.rotation.y = yaw
     shared.lampPower.value = p
     light.intensity = p * (34 + 30 * s)
-    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 26)
+    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 8)
     const length = 190 - s * 90
     for (const beam of beams) {
       const half = THREE.MathUtils.degToRad(2.2 + s * 34) * beam.userData.k

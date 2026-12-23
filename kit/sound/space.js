@@ -327,7 +327,7 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
   function step(surface, o = {}) {
     const name = SURFACE[surface] ?? 'step_stone';
     const level = (o.gain ?? 1) * (o.own ? .26 : .6);
-    o = {...o, delay: (o.delay ?? 0) + Math.random() * .035};   // no two feet keep a metronome
+    o = {...o, delay: (o.delay ?? 0) + Math.random() * .045};   // no two feet keep a metronome
     const rest = o.own ? {pan: o.pan ?? between(-.08, .08), wall: 0, reverb: .8} : {};
     if (o.wet && name !== 'step_water') play('step_water', {...o, ...rest, gain: level * o.wet * .6});
     return play(name, {...o, ...rest, gain: level});
@@ -390,8 +390,8 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
       if (now >= dropDue) {
         const [kinds, lo, hi, level] = s.drops;
         const busy = now < busyUntil;   // one thing at a time
-        dropDue = now + between(lo, hi) / density * (held || busy ? 3 : 1);
-        play(kinds[Math.floor(Math.random() * kinds.length)],
+        dropDue = now + between(lo, hi) / density * (held ? 3 : 1);
+        if (!busy) play(kinds[Math.floor(Math.random() * kinds.length)],
           {at: around(.7, 2.6), gain: level * between(.5, 1.1) * (held ? .7 : 1), rate: between(.8, 1.25), dest: detail, delay: Math.random() * .24});
       }
     }
@@ -441,10 +441,10 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     /** While someone talks: the beds step back. */
     speaking(on) { glide(voiceDuck.gain, on ? .4 : 1, ctx.currentTime, on ? .2 : .8); },
 
-    /** The silence after a line: the beds fall about 17 dB over a second, leaving a drop or two. */
+    /** The silence after a line: the beds fall about 18 dB over a second, leaving a drop or two. */
     hold(on, time = 1) {
       held = on;
-      glide(holdGain.gain, on ? .11 : 1, ctx.currentTime, on ? time : time * 2);
+      glide(holdGain.gain, on ? .15 : 1, ctx.currentTime, on ? time : time * 2);
     },
 
     /** Dip the beds under a shot or a flash: db (negative), for `seconds`, back over `release`. */

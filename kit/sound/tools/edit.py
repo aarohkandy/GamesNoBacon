@@ -50,12 +50,14 @@ def onsets(x,gap=0.3,thr=-14):
             out.append((k*h,d[j],np.percentile(d[max(0,i-60):i+1],10))); i+=g
         else: i+=1
     return out
-def hits(keys,n,length,gap=0.3,skip=2.6,f=70,lp=None,target=-20,thr=-14,clean=True):
+def hits(keys,n,length,gap=0.3,skip=2.6,f=70,lp=None,target=-20,thr=-14,clean=True,body=None):
     cand=[]
     for k in keys:
         x=load(k,skip).mean(1)
         x=hp(x,f,lp)
         if clean: x=denoise(x)
+        if body:   # steps: cut the thump, lift the band that says what the floor is
+            x=hp(hp(x,body[0]),body[0]); x=x+body[1]*hp(x,700,2800)
         on=onsets(x,gap,thr)
         for i,(s,pk,fl) in enumerate(on):
             s=max(0,s-int(.008*R)); e=min(len(x),s+int(length*R))
@@ -153,18 +155,40 @@ a,b=steady(hp(load('wa_hold',4),40,7000),24+2,2); loop('water_hull',matched(a,b)
 a,b=steady(hp(load('wi_gust',3),60,9000),L+2,2); loop('wind_gust',matched(a,b),L,-27,br='96k')
 a,b=steady(hp(load('wi_howl',3),60,8000),24+2,2); loop('wind_howl',matched(a,b),24,-28,br='96k')
 
+loop('gutter',steady(hp(load('wa_gutter',3),250,9000),20+2)[0],20,-28,br='96k')
+
 # ---- footsteps and bodies
 def pack(name,parts_cuts,slot):
     parts,cuts=parts_cuts; sprite(name,parts,slot); CUTS[name]=cuts
-pack('step_stone',hits(['st_stone','st_stone2'],10,.36,target=-18),.45)
-pack('step_wood',hits(['st_wood','st_wood2'],10,.4,target=-18),.5)
-pack('step_metal',hits(['st_metal2','st_metal'],10,.55,gap=.38,target=-18),.65)
+pack('step_stone',hits(['st_stone','st_stone2'],10,.36,target=-18,body=(200,.3)),.45)
+pack('step_wood',hits(['st_wood','st_wood2'],10,.4,target=-18,body=(230,2.5)),.5)
+pack('step_metal',hits(['st_metal2','st_metal'],10,.55,gap=.38,target=-18,body=(220,.3)),.65)
 pack('step_water',hits(['st_water','st_water2'],10,.45,gap=.36,target=-19),.55)
-pack('step_boot',hits(['st_boots','st_pave'],10,.36,target=-19,skip=3.2),.45)
-pack('step_gravel',hits(['st_gravel','st_room'],8,.38,target=-20),.48)
+pack('step_boot',hits(['st_boots','st_pave'],10,.36,target=-19,skip=3.2,body=(250,1.5)),.45)
+pack('step_gravel',hits(['st_gravel','st_room'],8,.38,target=-20,body=(250,0)),.48)
 pack('cloth',hits(['cl_heavy','cl_heavy2'],10,.55,gap=.6,f=180,target=-24,thr=-12),.65)
 pack('breath',events(['br_man','br_woman','br_heavy'],6,.35,1.8,f=120,target=-24,over=8),1.9)
 pack('creak',events(['cr_ship2','wa_hold'] if False else ['cr_ship2','cr_ship'],8,.35,1.9,target=-20,over=9,voiced=False),2.0)
+def drops(key,n,f=600,length=.14,target=-24):
+    # single raindrops: the sharpest spikes that stand clear of the steady rain around them
+    from scipy.ndimage import median_filter
+    x=hp(load(key,3).mean(1),f); h=96
+    e=np.array([rms(x[i:i+h]) for i in range(0,len(x)-h,h)])
+    q=e/(median_filter(e,101)+1e-9); pick=[]
+    for i in np.argsort(-q):
+        if i<5 or i>len(e)-int(length*R/h)-2 or any(abs(i-j)<200 for j in pick): continue
+        pick.append(i)
+        if len(pick)==n: break
+    out=[]
+    for i in pick:
+        a=i*h-int(.004*R); c=x[a:a+int(length*R)].copy(); t=np.arange(len(c))/R
+        c*=np.exp(-np.maximum(0,t-.012)/.03)
+        out.append(level(fade(c,.002,.04),target,-6))
+    return out,[(key,round(i*h/R+3,2),length) for i in pick]
+pack('drop_tin',drops('rn_tin',12),.2)
+pack('drop_glass',drops('rn_glass',12),.2)
+pack('drop_stone',drops('rn_cloud',12,900),.2)
+pack('bell',events(['bl_buoy'],5,.3,3.0,skip=1,f=200,target=-22,over=9,voiced=False),3.1)
 pack('drip',hits(['wa_drip'],10,.4,gap=.35,f=250,target=-22),.5)
 json.dump(dict(man=MAN,cuts=CUTS),open(OUT+'/manifest.json','w'))
 

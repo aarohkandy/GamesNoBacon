@@ -162,36 +162,43 @@ const curlOf = (lm, [tip, mcp]) => {
   return clamp((1.85 - reach(lm[tip]) / Math.max(1e-4, reach(lm[mcp]))) / .85, 0, 1)
 }
 
-// Where a hand wants to be, in camera space.
+// Where a hand wants to be, in camera space. sign > 0 is the left hand. Hands stay low and small:
+// fingertips never reach the aim point, and the two never mirror each other.
 function target(hand, sign, narrow, camera) {
-  const x = -sign
-  // at rest: loose, half turned, never a matching pair
-  if (!hand.present) return sign > 0 ? {
-    wrist: V(x * .245 * narrow, -.292, -.485), forward: V(-x * .24, .56, -.8), palm: V(-x * .86, -.42, .2),
-    elbow: V(-x * .3, .45, -.84), curls: [.18, .2, .3, .4, .52], splay: .12,
+  const x = -sign, left = sign > 0
+  // at rest: loose, half turned
+  if (!hand.present) return left ? {
+    wrist: V(x * .27 * narrow, -.338, -.54), forward: V(-x * .34, .42, -.84), palm: V(-x * .86, -.42, .2),
+    elbow: V(-x * .3, .45, -.84), curls: [.3, .3, .42, .55, .66], splay: .1,
   } : {
-    wrist: V(x * .265 * narrow, -.305, -.47), forward: V(-x * .3, .46, -.83), palm: V(-x * .7, -.68, .12),
-    elbow: V(-x * .28, .42, -.86), curls: [.25, .14, .22, .34, .42], splay: .22,
+    wrist: V(x * .24 * narrow, -.315, -.5), forward: V(-x * .22, .5, -.84), palm: V(-x * .66, -.72, .12),
+    elbow: V(-x * .24, .4, -.88), curls: [.22, .18, .3, .46, .6], splay: .18,
   }
   const gathering = hand.charge > 0, lm = hand.landmarks?.length === 21 ? hand.landmarks : null
   const open = hand.shield ? 1 : clamp(hand.open ?? 1, 0, 1)
-  const curls = lm ? LANDMARKS.map(pair => curlOf(lm, /** @type {[any, any]} */ (pair))) : Array(4).fill((1 - open) * .98)
+  // an open hand is still a living one: the fingers keep a little curl, more toward the little finger
+  const loose = left ? [.16, .12, .2, .3] : [.1, .1, .16, .25]
+  const curls = lm ? LANDMARKS.map((pair, i) => Math.max(loose[i] * .6, curlOf(lm, /** @type {[any, any]} */ (pair))))
+    : loose.map(rest => lerp(.98, hand.shield ? rest * .4 : rest, open))
   curls.unshift(curls.reduce((s, v) => s + v, 0) / 4)
   // A closed fist turns its curled side a little toward you; an open one shows the back and throws from the palm.
-  const forward = V(-x * .2, .93, -.32).lerp(V(x * .1, .94, -.34), open)
-  const palm = V(-x * .72, -.06, .7).lerp(V(-x * .12, -.2, -.97), open)
-  if (hand.shield) { forward.set(0, 1, -.06); palm.set(0, 0, -1) }
+  const forward = V(-x * (left ? .28 : .16), .9, -.42).lerp(V(x * .06, .86, -.5), open)
+  const palm = V(-x * .72, -.06, .7).lerp(V(-x * (left ? .3 : .12), -.22, -.93), open)
+  if (hand.shield) { forward.set(-x * .1, 1, -.06); palm.set(0, 0, -1) }
   if (lm) forward.applyAxisAngle(V(0, 0, 1), -clamp(Math.atan2(lm[0].x - lm[9].x, lm[0].y - lm[9].y), -.9, .9))
   const yaw = clamp(hand.aim?.yaw || 0, -.75, .75), pitch = clamp(hand.aim?.pitch || 0, -.45, .45)
+  const reach = hand.joined ? .05 : gathering ? .17 : hand.shield ? .2 : .23
   const pose = {
-    wrist: V((x * (hand.joined ? .045 : gathering || hand.shield ? .15 : .19) + Math.sin(yaw) * .2) * narrow,
-      (hand.shield ? -.11 : gathering ? -.135 : -.21) + Math.sin(pitch) * .2, gathering ? -.465 : hand.shield ? -.45 : -.5),
-    forward, palm, elbow: V(-x * .36, .74, -.56), curls, splay: hand.shield ? .2 : open,
+    wrist: V(x * Math.max(hand.joined ? .04 : .12, reach + x * Math.sin(yaw) * .14) * narrow,
+      (hand.shield ? -.185 : gathering ? -.215 : -.28) + Math.sin(pitch) * .07 - (left ? .022 : 0),
+      (gathering ? -.5 : hand.shield ? -.5 : -.56) - (left ? .03 : 0)),
+    forward, palm, elbow: V(-x * .36, .74, -.56), curls, splay: hand.shield ? .15 : open * (left ? .3 : .42),
   }
   if (!hand.at || !camera) return pose
-  // Camera play: the palm goes where the player's own palm is on screen, as large as it looks.
+  // Camera play: the palm goes where the player's own palm is on screen, as large as it looks,
+  // but never so near that it fills the view.
   const tan = Math.tan(camera.fov * Math.PI / 360)
-  const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .3, 1.2)
+  const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .48, 1.2)
   pose.wrist = V((hand.at.x * 2 - 1) * tan * camera.aspect * d, (1 - hand.at.y * 2) * tan * d, -d)
     .addScaledVector(forward.clone().normalize(), -.065)
   return { ...pose, follow: true }
@@ -288,17 +295,17 @@ export function createViewModel(camera, source) {
       // Thrown open after a gather: the hand punches into the light.
       if (hand.charge > .1 && !charge && (input.open ?? 1) > .5) hand.punch = 1
       hand.charge = charge
-      hand.punch = Math.max(0, hand.punch - step * 2.4)
+      hand.punch = Math.max(0, hand.punch - step * 1.4)
       const aim = target(input, hand.side === 'left' ? 1 : -1, narrow, camera)
       const pose = hand.pose
-      const rate = hand.punch > .5 ? 30 : 13, k = pose ? 1 - Math.exp(-rate * step) : 1
+      const rate = hand.punch > .65 ? 30 : 13, k = pose ? 1 - Math.exp(-rate * step) : 1
       if (!pose) hand.pose = aim
       else {
         // a tracked hand is already smoothed and predicted: follow it closely, the arm as one piece
         for (const key of ['wrist', 'forward', 'palm', 'elbow']) pose[key].lerp(aim[key], key === 'wrist' && aim.follow ? 1 - Math.exp(-55 * step) : k)
         // the camera already saw it open: a thrown hand is open on its first frame
-        pose.curls = pose.curls.map((v, j) => lerp(v, aim.curls[j], 1 - Math.exp(-(hand.punch > .5 ? 90 : rate + 9) * step)))
-        pose.splay = damp(pose.splay, aim.splay + hand.punch * .4, rate, step)
+        pose.curls = pose.curls.map((v, j) => lerp(v, aim.curls[j], 1 - Math.exp(-(hand.punch > .65 ? 90 : rate + 9) * step)))
+        pose.splay = damp(pose.splay, aim.splay + Math.max(0, hand.punch - .6), rate, step)
       }
       const { wrist, forward, palm, elbow, curls, splay } = hand.pose
       // Held too long: the arm shakes with it. The light itself never pulses.
@@ -307,7 +314,7 @@ export function createViewModel(camera, source) {
       at.x += shake * (Math.sin(time * 47 + i) + Math.sin(time * 29.3))
       at.y += shake * (Math.sin(time * 53.1) + Math.sin(time * 34 + i * 2))
       at.y += Math.sin(time * 1.6 + i * 2.1) * .0022
-      at.z -= Math.sin(hand.punch * Math.PI) * .075
+      at.z -= Math.sin(Math.max(0, hand.punch - .4) / .6 * Math.PI) * .07
       const f = forward.clone().normalize()
       const p = palm.clone().addScaledVector(f, -palm.dot(f)).normalize()
       if (hand.arm) {
@@ -316,11 +323,13 @@ export function createViewModel(camera, source) {
       }
       // The light is held where the curled fingers close.
       const heart = at.clone().addScaledVector(f, .07).addScaledVector(p, .028)
-      // thrown open, the light is past the palm: only the edges of the fingers still carry it
-      const thrown = charge > 0 ? 0 : hand.punch ** 4 * .5
-      const fill = charge > 0 ? .1 + .9 * Math.min(1, charge / TIERS.full.min) ** 1.35 : thrown
+      // flash.js puts the burst's source here, and says how bright it is this frame
+      ember.palm[i].copy(heart).addScaledVector(p, .02)
+      const thrown = charge > 0 || (ember.side && ember.side !== (i ? 1 : -1)) || !hand.punch ? 0 : ember.flash
+      const fill = charge > 0 ? .1 + .9 * Math.min(1, charge / TIERS.full.min) ** 1.35 : thrown * .9
+      // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
       if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
-      glow.glowK.value[i] = damp(glow.glowK.value[i], fill, charge > 0 ? 20 : 26, step || 1)
+      glow.glowK.value[i] = damp(glow.glowK.value[i], fill, charge > 0 ? 20 : 40, step || 1)
       const lit = glow.glowK.value[i]
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))

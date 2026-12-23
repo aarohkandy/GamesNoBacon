@@ -402,7 +402,7 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 #captions { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); width: max-content; max-width: min(90vw, 46rem); display: grid; justify-items: center; gap: .5rem; text-align: center }
 #subtitle, #hands-lost { font-weight: 500; font-size: clamp(1.1rem, 1.75vw, 1.5rem); color: #f6f2e8; text-shadow: 0 1px 3px #000, 0 0 4px #000, 0 0 18px #000 }
 #subtitle b { margin-right: .7em; color: var(--brass); font-weight: 600 }
-#mouse-hint { font-size: 1.02rem; letter-spacing: .05em; color: #e2dbcc; text-shadow: 0 1px 3px #000, 0 0 10px #000 }
+#mouse-hint { font-weight: 600; font-size: clamp(1.35rem, 2.3vw, 2rem); letter-spacing: .05em; color: #fff3df; text-shadow: 0 1px 3px #000, 0 0 6px #000, 0 0 22px #000 }
 #hands-lost { position: absolute; left: 0; right: 0; bottom: 45vh; text-align: center }
 #reticle { position: absolute; left: 0; top: 0; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #f3e9d6; box-shadow: 0 0 0 1px #000a; opacity: .7 }
 #reticle.held { background: #ff5a2a; opacity: 1 }

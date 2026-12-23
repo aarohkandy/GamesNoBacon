@@ -153,11 +153,11 @@ export function createLens(renderer, options = {}) {
   const burnPass = shader(BURN, { tMap: null, tPrev: null })
   const soften = shader(UP, { tMap: null, texel: new THREE.Vector2() })
   const final = shader(FINAL, {
-    tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .035,
+    tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .014,
     saturation: .94, vignette: .28, grain: .035, seed: 0, burn: 0, age: 0,
     lift: new THREE.Vector3(.004, .006, .012), invGamma: new THREE.Vector3(1, 1, 1), gain: new THREE.Vector3(1.01, 1, .985)
   })
-  const u = final.uniforms, threshold = { value: 1.6 }
+  const u = final.uniforms, threshold = { value: 3 }
   let samples = 4, effects = true, dof = null, targets = null, pending = 0, burnStrength = 0, burnAge = 9, time = 0
   const size = new THREE.Vector2()
   let frame = null
@@ -219,7 +219,6 @@ export function createLens(renderer, options = {}) {
   }
 
   function render(scene, camera, overlay, overlayCamera, dt = 1 / 60) {
-    if (globalThis.lensTrial) set(globalThis.lensTrial) // capture scripts compare settings; remove after light-1
     renderer.getDrawingBufferSize(size)
     const inside = frame ? frame.begin(scene, camera, size.x, size.y) : { width: size.x, height: size.y }
     if (!targets || targets.w !== size.x || targets.h !== size.y || targets.rw !== inside.width || targets.rh !== inside.height)

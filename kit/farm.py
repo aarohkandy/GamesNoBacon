@@ -23,11 +23,21 @@ clip steps page and game server 16 ms per frame (62.5 fps, real speed). Audio cl
 import fcntl, glob, hashlib, io, json, os, re, shlex, shutil, subprocess, sys, tarfile, tempfile, time, uuid
 
 # one line per box, in the order they are filled: Azure resource group, CPU weight against other services there
-# (100 is normal), jobs at once by kind. Addresses live in the ssh config.
+# (100 is normal), cores reserved for browsers, jobs at once by kind. Addresses live in the ssh config.
 BOXES = {
-    "render-2": ("HOMEBASE-RG", 20, {"browser": 8, "run": 8, "sim": 1, "blender": 2}),  # voices keep priority
-    "render-1": ("HOMEBASE-RG", 50, {"browser": 8, "run": 6, "sim": 1, "blender": 1}),  # shared with the owner's work
+    "render-2": ("HOMEBASE-RG", 100, "32-79", {"browser": 8, "run": 8, "sim": 1, "blender": 2}),  # voices set 400, so they win
+    "render-1": ("HOMEBASE-RG", 50, "48-79", {"browser": 6, "run": 6, "sim": 1, "blender": 1}),  # shared with the owner
 }
+# Stands in for the Blender binary inside every job: at most 2 Blender processes per box (4 in all), 16 cores each,
+# on cores 0-31, which browsers never get. It counts processes, so one job that starts nine waits like nine jobs.
+BLENDER_WRAP = """#!/bin/sh
+real=/blender-real/blender
+case "$1" in -v|--version) exec $real "$@";; esac
+[ -n "$FARM_BLENDER_SLOT" ] && exec $real "$@"
+while :; do for i in 0 1; do exec 9>>@B@/lock/blender_proc_$i; flock -n 9 && break 2; done; sleep 2; done
+export FARM_BLENDER_SLOT=$i
+exec taskset -c $((i*16))-$((i*16+15)) $real -t 16 "$@"
+"""
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = next((p for p in (os.path.join(os.path.dirname(HERE), "GamesNoBacon"), os.path.dirname(HERE))
              if os.path.isdir(os.path.join(p, "crosswind"))), None)
@@ -359,9 +369,27 @@ def arc(path):
     die(f"{path}: put scripts and inputs under {GB} or a /private/tmp scratchpad")
 
 
+def words(cmd, cwd):
+    """Every word of the command as a path, reading inside `sh -c "cd x && node ../y.mjs"` strings too."""
+    for prev, t in zip([""] + cmd, cmd):
+        yield os.path.join(cwd, t)
+        if prev.endswith("c") and prev.startswith("-") and " " in t:
+            try:
+                parts = [w.rstrip(";") for w in shlex.split(t, comments=True)]
+            except ValueError:
+                continue
+            base = cwd
+            for before, w in zip([""] + parts, parts):
+                if before == "cd":
+                    base = os.path.join(base, w)
+                elif "/" in w or w.endswith(SCRIPT):
+                    yield os.path.join(base, w)
+            yield base
+
+
 def externals(cmd, cwd, mirrored):
     """Files and folders the command names, scripts beside them and what they import, that the mirror lacks."""
-    named = re.findall(r"/(?:private|tmp|Users)/[^\s'\"]+", " ".join(cmd)) + [os.path.join(cwd, t) for t in cmd]
+    named = re.findall(r"/(?:private|tmp|Users)/[^\s'\"]+", " ".join(cmd)) + list(words(cmd, cwd))
     files, todo, direct = set(), [], set()
 
     def have(p):
@@ -416,12 +444,19 @@ def current_mirror(box):
     die("the mirror has no state yet; see kit/out/mirror.log")
 
 
+def mpfb_missing(box):
+    """True while the mirror still owes this box part of the MPFB add-on."""
+    have, top = (read_state(box) or {"files": {}})["files"], os.path.join(GB, "downloads", "mpfb", "blender-user")
+    return any(os.path.relpath(os.path.join(d, n), GB) not in have
+               for d, _, names in os.walk(top) if "__pycache__" not in d and ".cache" not in d for n in names if not n.endswith(".pyc"))
+
+
 def pick_box(kind):
     """The first box in BOXES with a free place. A box whose disk is nearly full gets nothing."""
     ask = (f"systemctl list-units 'farm-{kind}-*' --state=active,activating --no-legend | wc -l; "
            "df --output=avail -k / | tail -1")
     for box in BOXES:
-        if not ready(box):
+        if not ready(box) or (kind == "blender" and mpfb_missing(box)):
             continue
         r = ssh(box, ask, tries=1)
         if r.returncode:
@@ -429,7 +464,7 @@ def pick_box(kind):
         jobs, free = (int(x) for x in r.stdout.split())
         if free < 1500000:
             print(f"farm: WARNING {box} has {free / 1e6:.1f} GB of disk free, not sending work there")
-        elif jobs < BOXES[box][2][kind]:
+        elif jobs < BOXES[box][3][kind]:
             return box
     return next(iter(BOXES))  # all full: queue on the first
 
@@ -525,6 +560,10 @@ def main():
             if not cmd:
                 die(mode + " needs a command after --")
             cmd = [os.path.realpath(t) if t.startswith("/tmp/") else t for t in cmd]
+            # called from the workspace root with a path like kit/sheet.sh: stay at the root
+            if here == GB and any("/" in t and os.path.exists(os.path.join(GB, t)) and not os.path.exists(os.path.join(cwd, t))
+                                  for t in cmd):
+                cwd = here
 
     blender = mode == "bake" or any("lender" in t for t in cmd)
     kind = "browser" if mode in ("shot", "clip") else "sim" if mode == "sim" else "blender" if blender else "run"
@@ -543,7 +582,7 @@ def main():
             continue
         break
     box = box or pick_box(kind)
-    _, weight, limits = BOXES[box]
+    _, weight, webcores, limits = BOXES[box]
     if not limits[kind]:
         die(f"{box} does not take {kind} jobs")
     wake(box)
@@ -574,7 +613,7 @@ def main():
 
     cores = int(opt["--cores"] or 8) if kind == "browser" or opt["--cores"] else None  # llvmpipe threads
     slots = limits[kind]
-    limit = int(opt["--timeout"] or {"shot": 600, "run": 900, "clip": 1800, "bake": 1800, "sim": 1200}[mode])
+    limit = int(opt["--timeout"] or {"shot": 600, "run": 1800, "clip": 1800, "bake": 1800, "sim": 1200}[mode])
     R = "/dev/shm/gamesnobacon"  # RAM disk: job folders must not fill the small system disk
     J = f"{R}/jobs/{job}"
     lines = [f"mkdir -p {shlex.quote(cwd)}; cd {shlex.quote(cwd)} || exit 91",
@@ -611,8 +650,16 @@ def main():
     files.update({"gb/" + p: os.path.join(GB, p) for p in carry})
     files["private/farm/shim.cjs"] = SHIM.encode()
     files["private/farm/clip.mjs"] = CLIP.encode()
+    files["blender-wrap"] = BLENDER_WRAP.encode()
     files["job.sh"] = ("\n".join(lines) + f"\nrc=$?\necho $rc > {J}/rc\n").encode()
     pads = [arc(p) for p in glob.glob("/private/tmp/claude-*/*/*/scratchpad")]
+    # output folders a script expects may be empty on the Mac, so no file would create them
+    dirs = [os.path.realpath(t) for t in cmd if os.path.isdir(t)]
+    for pad in glob.glob("/private/tmp/claude-*/*/*/scratchpad"):
+        for d, sub, _ in os.walk(pad):
+            sub[:] = [n for n in sub if n not in ("node_modules", ".git")] if d[len(pad):].count(os.sep) < 4 else []
+            dirs.append(d)
+    files["dirs"] = "".join(arc(d) + "\n" for d in dirs[:3000] if inside(d, "/private") or inside(d, GB)).encode()
     packed = tarball(files)
     games = [game] if game != "." else ["crosswind", "parallax", "afterlight"]
     deps = "\n".join(f"""(exec 7>$B/lock/npm-{g}; flock 7; G=GamesNoBacon/{g}
@@ -621,13 +668,18 @@ def main():
    cp $J/gb/$G/package.json $J/gb/$G/package-lock.json $B/live/$G/ && cd $B/live/$G && npm ci --no-audit --no-fund >&2 &&
    sha1sum < package-lock.json > node_modules/.farm-lock && rm -rf $J/gb/$G/node_modules && cp -a node_modules $J/gb/$G/
  fi)""" for g in games)
-    # base = a RAM copy of the mirror, refreshed here; a job is hard links to it (links cannot cross filesystems)
+    # base = a RAM copy of the mirror, refreshed here. A job gets real copies of what it might rewrite (a job writing
+    # through a hard link would change every other job's file) and links only to node_modules and downloads.
     prep = f"""set -e; B=$HOME/gamesnobacon; R={R}; J={J}; export PATH=$B/tools/node/bin:$PATH
 mkdir -p $R/base $R/jobs $B/lock $B/live; find $R/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
 mkdir -p $J/gb $J/private/tmp $J/apps/Blender.app/Contents/MacOS {' '.join('$J/' + shlex.quote(p) for p in pads)}
 ln -s {BLENDER} $J/apps/Blender.app/Contents/MacOS/Blender
-(flock 8; rsync -a $B/live/ $R/base/ || [ $? = 24 ]; cp -al $R/base/. $J/gb/) 8>$B/lock/base
+(flock 8; rsync -a $B/live/ $R/base/ || [ $? = 24 ]
+rsync -a --exclude=node_modules --exclude=/downloads $R/base/ $J/gb/
+cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done) 8>$B/lock/base
 tar -xzf - -C $J
+(cd $J; xargs -d '\\n' -r mkdir -p < dirs)
+sed -i "s|@B@|$B|g" $J/blender-wrap; chmod +x $J/blender-wrap
 {deps}
 touch $J/stamp"""
     r = ssh(box, prep, data=packed)
@@ -639,7 +691,9 @@ touch $J/stamp"""
 
     start = f"""J={J}; [ -e $J/started ] && exit 0; touch $J/started
 sudo -n systemd-run --quiet --collect --unit=farm-{kind}-{job} --uid=$(id -u) --gid=$(id -g) --setenv=HOME=$HOME \
- -p BindPaths="$J/gb:{GB} $J/private:/private $J/apps:/Applications" -p Nice=10 -p CPUWeight={weight} \
+ -p BindPaths="$J/gb:{GB} $J/private:/private $J/apps:/Applications" {f"-p AllowedCPUs={webcores}" if kind == "browser" else ""} \
+-p BindReadOnlyPaths="$HOME/blender-5.3.1-linux-x64:/blender-real:norbind $J/blender-wrap:$HOME/blender-5.3.1-linux-x64/blender" \
+-p Nice=10 -p CPUWeight={weight} \
  -p PrivateNetwork=yes -p TemporaryFileSystem=/tmp:mode=1777 -p TemporaryFileSystem=/var/tmp:mode=1777 -p RuntimeMaxSec={limit + 3600} \
  -p StandardOutput=file:$J/log -p StandardError=file:$J/log /bin/bash $J/job.sh"""
     r = ssh(box, start)
@@ -656,9 +710,10 @@ sleep .2; tail -n {400 if mode == 'run' else 150} $J/log; echo; cat $J/rc 2>/dev
     t2 = time.time()
 
     names = " -o ".join(f"-iname '*.{e}'" for e in KEEP)
-    pull = f"""cd {J} && find gb private -type f -newer stamp ! -path '*/node_modules/*' ! -path '*/dist/*' ! -path '*/.vite/*' \
+    pull = f"""cd {J} && find gb private -type f -newer stamp -cnewer stamp ! -path '*/node_modules/*' ! -path '*/dist/*' ! -path '*/.vite/*' \
  ! -path 'private/farm/*' ! -name package-lock.json \\( {names} \\) -print0 > outputs
-sed -zn 's|^gb/||p' outputs | rsync -a --from0 --files-from=- gb/ $HOME/gamesnobacon/live/ >&2
+find $HOME/gamesnobacon/live -type f -cnewer stamp -printf '%P\\n' > newer_live  # the mirror updated these meanwhile
+sed -zn 's|^gb/||p' outputs | grep -zvxFf newer_live | rsync -a --from0 --files-from=- gb/ $HOME/gamesnobacon/live/ >&2
 tar --null -T outputs -cf -"""
     with tempfile.TemporaryFile() as tmp:
         r = ssh(box, pull, out=tmp)
@@ -674,8 +729,12 @@ tar --null -T outputs -cf -"""
                 dest = os.path.join(opt["--out"], rest) if opt["--out"] else \
                     os.path.join(GB, rest) if top == "gb" else os.path.join("/private", rest)
                 os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-                with open(dest, "wb") as f:
+                if not opt["--out"] and os.path.exists(dest) and os.path.getmtime(dest) > t0:
+                    print("KEPT the Mac's newer", dest, "(changed while this job ran; rerun, or use --out)")
+                    continue
+                with open(dest + ".part", "wb") as f:
                     shutil.copyfileobj(tar.extractfile(m), f)
+                os.replace(dest + ".part", dest)
                 got.append(dest)
     if rc == 0:
         ssh(box, f"rm -rf {J}")
@@ -684,7 +743,8 @@ tar --null -T outputs -cf -"""
     if len(got) > 40:
         print(f"... and {len(got) - 40} more")
     with open(os.path.join(STATE, "farm.log"), "a") as f:  # one line per job: id, box, rc, timings, command
-        f.write(f"{job} {box} rc={rc} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
+        waited = re.search(r"farm: waited (\d+) s", log)  # empty if the line scrolled off a long log
+        f.write(f"{job} {box} rc={rc} wait={waited.group(1) + 's' if waited else '?'} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
     result = "ok" if rc == 0 else f"TIMED OUT after {limit} s" if rc == 124 else f"FAILED ({rc}), job kept at {box}:{J}"
     print(f"farm: {result}; prep {t1 - t0:.1f}s, run {t2 - t1:.1f}s, fetch {time.time() - t2:.1f}s, {len(got)} files. "
           "Server frames say nothing about Mac frame rate.")

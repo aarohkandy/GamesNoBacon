@@ -122,7 +122,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     renderer.autoClear = false;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
-    lens = createLens(renderer, {tonemap:'aces', grade:{saturation:.9}, ao:{intensity:1, radius:.5},
+    lens = createLens(renderer, {tonemap:'agx', grade:{saturation:1.05, gamma:.94}, ao:{intensity:1, radius:.5},
       bloom:{strength:.035, threshold:1.6}, grain:.035, vignette:.34});
     lens.setQuality(quality === 'high' ? 'high' : 'medium');
   } catch (error) {
@@ -339,11 +339,37 @@ export function createFilm(host, {quality = 'high'} = {}) {
     // keep the camera this side of the walls
     for (const end of [f.from, f.to]) {
       const at = vec(end.at), from = vec(end.p), distance = at.distanceTo(from);
-      const free = f.door ? distance : clear(set, at, from);
+      const free = clear(set, at, from);
       if (free < distance) end.p = from.sub(at).setLength(Math.max(.5, free)).add(at).toArray();
     }
+    // the object is the subject: anyone standing between it and the lens steps out of the picture
+    for (const who of cast) {
+      const root = set.actors[who]?.root;
+      if (!root) continue;
+      const blocks = [f.from, f.to].some(end => {
+        const x = end.p[0] - P.x, z = end.p[2] - P.z, length = x * x + z * z || 1;
+        const t = ((root.position.x - P.x) * x + (root.position.z - P.z) * z) / length;
+        return t > .1 && t < 1.3 && Math.hypot(root.position.x - P.x - x * t, root.position.z - P.z - z * t) < .42;
+      });
+      if (blocks) root.visible = false;
+    }
+    console.log('ENDDBG', set.name, row.framing, row.prop.kind, JSON.stringify([P.toArray(), f.from.p, f.to.p, f.to.at].map(a => a.map(v => +v.toFixed(2)))));
     light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
     return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}};
+  }
+
+  /** Does the camera a move ends on still see the person speaking? */
+  function shows(set, m, who) {
+    const actor = set.actors[who];
+    if (!actor?.root.visible || m.hide?.includes(who)) return true;
+    const head = actor.head(new T.Vector3()), from = vec(m.to.p);
+    camera.position.copy(from);
+    camera.fov = m.fov;
+    camera.lookAt(vec(m.to.at));
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const at = head.clone().project(camera);
+    return Math.abs(at.x) < .9 && Math.abs(at.y) < .9 && at.z < 1 && clear(set, head, from) >= head.distanceTo(from) - .2;
   }
 
   /** A hand-set camera (moves.js) for one line. */
@@ -688,7 +714,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         } else if (last) {
           this.shotKey = 'ending';
           cut(loaded, stageEnding(loaded, row, cast));
-        } else if (move) {
+        } else if (move && shows(loaded, move, speaker.toLowerCase())) {
           this.shotKey = 'move';
           cut(loaded, stageMove(loaded, move));
         } else {

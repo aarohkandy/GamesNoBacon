@@ -109,6 +109,8 @@ const takes = {};
 for (const v of ['before', 'after']) takes[v] = await render(v, 20, script);
 const bedOnly = {};
 for (const v of ['before', 'after']) bedOnly[v] = await render(v, 20, []);
+const bedHeld = {};   // same takes with and without the hold, so the drop is the hold's alone
+for (const v of ['before', 'after']) bedHeld[v] = await render(v, 20, [[13.4, 'hold', true]]);
 const long = await render('after', 90, []);
 
 const report = {};
@@ -118,7 +120,7 @@ for (const v of ['before', 'after']) {
     lufs: loud(r.raw).I, truePeak: loud(r.raw).peak,
     bedDb: +power(bed).toFixed(1), bed1to5kDb: +power(frames(bedOnly[v], 3, 20, 'highpass=f=1000,lowpass=f=5000')).toFixed(1),
     walkFloorDb: +pct(walk, .1).toFixed(1), walkPeakDb: +pct(walk, .98).toFixed(1), peakOverBedDb: +(pct(walk, .98) - pct(walk, .2)).toFixed(1),
-    holdBedDb: +pct(hold, .5).toFixed(1), holdDropDb: +(pct(frames(bedOnly[v], 15, 18.4), .5) - pct(hold, .5)).toFixed(1),
+    holdBedDb: +pct(hold, .5).toFixed(1), holdDropDb: +(power(frames(bedOnly[v], 15, 18.4)) - power(frames(bedHeld[v], 15, 18.4))).toFixed(1),
     below250inStepsPct: +share(r, 1.6, 8.4, 'lowpass=f=250,lowpass=f=250').toFixed(0),
   };
 }

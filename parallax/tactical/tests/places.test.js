@@ -90,11 +90,17 @@ function play(react) {
   return { time, out, said, ghosted }
 }
 
-test('the intro takes about two minutes and never gets stuck', () => {
+test('crowbars walk in within seconds, and the intro never gets stuck', () => {
   activateMap('ridge')
   const quick = play(3)
   assert.ok(quick.out.done && quick.out.window && !quick.out.offerMouse && !quick.ghosted)
-  assert.ok(quick.time > 85 && quick.time < 130, 'took ' + quick.time.toFixed(0))
+  assert.ok(quick.time > 40 && quick.time < 90, 'took ' + quick.time.toFixed(0))
+  // A mouse player starts lit, and crowbars come within seconds even if they sit still.
+  let spawned = 0, t = 0
+  const warm = createIntro({ crew: { spawn: () => spawned++, reset() {} }, say: () => {}, warm: true })
+  const still = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }
+  for (; !spawned && t < 30; t += 1 / 30) warm.update(1 / 30, { events: [], light: still, pose: { x: -3, z: 29, yaw: 0 }, alive: 0 })
+  assert.ok(t < 8, 'crowbars at ' + t.toFixed(1))
   const idle = play(1e9)
   assert.ok(idle.out.done && idle.out.window && idle.out.offerMouse && idle.ghosted)
   assert.ok(idle.time < 200, 'idle took ' + idle.time.toFixed(0))

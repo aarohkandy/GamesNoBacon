@@ -14,6 +14,7 @@ const types = {
   '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.json': 'application/json', '.ttf': 'font/ttf', '.wasm': 'application/wasm',
+  '.m4a': 'audio/mp4',
   '.task': 'application/octet-stream', '.glb': 'model/gltf-binary', '.txt': 'text/plain', '.mjs': 'text/javascript'
 }
 const FIXED = 1 / 60

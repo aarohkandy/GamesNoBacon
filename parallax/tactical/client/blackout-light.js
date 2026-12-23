@@ -7,7 +7,8 @@ import { relayShutter } from '../shared/arena.js'
 import { extensions } from '../shared/extensions.js'
 import { PLACES } from './places.js'
 
-const SODIUM = 0xff9a45, DIM = 0xff8c38
+// Old sodium, not orange paint: linear green stays above .5 and blue above .2.
+const SODIUM = 0xffc084, DIM = 0xffbd7e
 // [x, y, z, power, range, colour, fixture]
 /** @type {[number, number, number, number, number, number?, boolean?][]} */
 const placed = [
@@ -20,7 +21,7 @@ const placed = [
   [-10.62,3.2,21.4,.75,10], [9.6,3.1,-.2,.5,9,DIM],
   [26.3,2.62,12.3,.45,7,DIM], [1,2.05,11.62,.4,7,DIM],
   // Candles behind glass: baked glow only, no fixture.
-  [-20.4,4.5,32-.45,.16,4,0xffa850,false], [12.1,4.6,24.4,.14,4,0xffa850,false],
+  [-20.4,4.5,32-.45,.16,4,0xffc084,false], [12.1,4.6,24.4,.14,4,0xffc084,false],
 ]
 export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, stage: '', pole: false, lit: !fixture || i%2 === 0 }))
 
@@ -35,7 +36,19 @@ for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } 
   // This one would have stood on a walked route.
   if (place.id === 'orchid-row' && at === place.stops[2].at) z -= 1.3
   lamps.push({ x, y: 3.25, z, power: 1.5, range: 12, color: new T.Color(SODIUM), fixture: true, stage: place.id, pole: !within(x, z, .45), lit: false })
+  // And one on a wall in view, so the walls and the wet street in front of the player read.
+  const facing = Math.atan2(dz, dx)
+  for (const turn of [.5, -.5, .75, -.75, .28, -.28]) {
+    const ux = Math.cos(facing+turn), uz = Math.sin(facing+turn)
+    let d = 3.5
+    while (d < 11 && !within(at.x+ux*d, at.z+uz*d, .3)) d += .25
+    const wx = at.x+ux*(d-.25), wz = at.z+uz*(d-.25)
+    if (d >= 11 || within(wx, wz, .1) || lamps.some(l => l.stage === place.id && Math.hypot(l.x-wx, l.z-wz) < 5)) continue
+    lamps.push({ x: wx, y: 3.05, z: wz, power: 1, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, pole: false, lit: false })
+    break
+  }
 }
+lamps.push({ x: 7.6, y: 2.7, z: 16.6, power: .9, range: 8, color: new T.Color(SODIUM), fixture: true, stage: 'south-quay', pole: true, lit: false })
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
@@ -163,6 +176,9 @@ export const lampState = { version: 0 }
  * Runs after any onBeforeCompile the material already has. */
 export function lampLit(material, { gain = 8, grime = true, glass = false } = {}) {
   bakedLight()
+  // Scanned props share one material between meshes: patch it once.
+  if (material.userData.lampLit) return material
+  material.userData.lampLit = true
   const before = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)

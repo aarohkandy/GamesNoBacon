@@ -49,13 +49,10 @@ async function initialize() {
   // first two seconds, taking turns, and keeps whichever is faster there.
   type Runner = { name: string; task: HandLandmarker; times: number[] }
   const runners: Runner[] = [{ name: 'CPU', task: await makeHands('CPU'), times: [] }]
-  if (self.name === 'campaign') {
-    try {
-      runners.unshift({ name: 'GPU', task: await makeHands('GPU'), times: [] })
-    } catch (error) {
-      console.warn('GPU hand tracking unavailable, using the CPU', error)
-    }
-  }
+  // The GPU one joins when (and if) it is ready; play never waits for it.
+  const addGpu = () => void makeHands('GPU').then(
+    task => { runners.unshift({ name: 'GPU', task, times: [] }) },
+    error => console.warn('GPU hand tracking unavailable, using the CPU', error))
   let turn = 0, trialFrom = 0
   const median = (list: number[]) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? Infinity
   function keep(winner: Runner) {
@@ -108,7 +105,12 @@ async function initialize() {
       image.close()
     }
   }
+  // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
+  const blank = new OffscreenCanvas(64, 48)
+  blank.getContext('2d')
+  runners[0].task.detectForVideo(blank, 0)
   send({ type: 'ready' })
+  if (self.name === 'campaign') addGpu()
 }
 
 initialize().catch(report)

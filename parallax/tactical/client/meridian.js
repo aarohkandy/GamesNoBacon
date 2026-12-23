@@ -34,8 +34,11 @@ function sky(shared) {
         float h=max(r.y,0.);
         vec2 p=r.xz/(h+.22)*1.6 + vec2(clock*.006,0.);
         float cloud=smoothstep(.35,.85,mFbm(p)+.25*mFbm(p*3.1));
-        vec3 c=mix(haze, vec3(.0018,.0022,.0032), smoothstep(.0,.45,h));
-        c += vec3(.004,.0048,.0065)*cloud*smoothstep(.02,.18,h)*(1.-h);
+        vec3 c=mix(haze*2.1, haze*.45, smoothstep(.0,.4,h));
+        c += haze*1.7*cloud*smoothstep(.02,.16,h)*(1.-h*.6);
+        // The moon behind the overcast: the source of the cold light on the stones.
+        float moon=max(0., dot(r, normalize(vec3(-.42,.34,-.84))));
+        c += vec3(.55,.66,.9) * (pow(moon,900.)*.5 + pow(moon,40.)*.06) * (1.-cloud*.7) * (1.-dawn);
         float east=pow(max(0.,dot(normalize(vec3(r.x,0.,r.z)), vec3(.34,0.,-.94))),3.);
         float low=exp(-h*9.);
         c += dawn*(vec3(.075,.092,.125)*(1.-h*.7) + vec3(.34,.2,.11)*low*east) * (1.-cloud*.55*(1.-low));

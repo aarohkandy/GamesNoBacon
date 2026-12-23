@@ -21,7 +21,7 @@ function nightImage(renderer) {
   }))
   stage.add(dome)
   for (const [x, y, z] of [[-12,1.5,-9], [10,2.5,12], [15,1,-5]]) {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 2.6, .6) }))
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.8, 1.7) }))
     lamp.position.set(x, y, z)
     stage.add(lamp)
   }
@@ -32,27 +32,27 @@ function nightImage(renderer) {
   return target.texture
 }
 
-// Aphelion's emergency circuit: five hooded sodium lamps and nothing else, each where the
-// campaign stops to fight (turbine, flight deck, Port Meridian) and one over the arrival.
-// ponytail: unshadowed (fragment samplers are nearly spent); bake them like blackout-light.js if leaks show.
-const emergency = [[3.15,3.7,21.9], [-26.3,3.5,1.4], [-22.35,4.7,-17.4], [-2.9,3.4,-13.25], [18,3.7,-6.75]]
+// Aphelion on its emergency circuit: caged work lamps where the campaign stops to fight, each
+// behind or beside where the crew step out, so floor, walls and a standing body read unlit.
+// [x, y, z, warm]  warm 0 = sodium, 1 = tungsten bulkhead
+const emergency = [
+  [3.15,3.7,21.9,0], [-23.25,3.4,18.6,0], [6.6,3.3,11.4,1],                        // arrival
+  [-26.3,3.4,1.4,0], [-33.4,3.1,-3,1],                                             // turbine walk
+  [-26,3.3,-18.1,0], [-31,3.1,-16,1], [-22.35,4.7,-17.4,0],                        // turbine plant
+  [-12,3.3,-5.25,0], [-15.8,3.1,-10.2,1],                                          // turbine aisle
+  [5.6,3.3,-6.75,0], [-3.35,3.2,-6.5,1], [-2.9,3.4,-13.25,0], [-1.5,2.9,-20.75,1], // flight deck
+  [-10.6,3.2,-17.2,0],                                                             // under the stairs
+  [23.4,3.2,-4.85,0], [23,3.4,4.5,1], [18,3.7,-6.75,0], [25,3.3,-16.4,1],          // port meridian
+  [12.25,3.4,-10.5,0], [12.25,3.2,-15.8,1], [23,4.7,-18.9,0]
+]
+// Real lights are few and follow the player; every fixture always glows. The count never
+// changes (no shader rebuilds) and a lamp reaches zero before its light moves on.
+const LIT = 8, POWER = 58
 
-// Soft ball of lit mist round a lamp: the hull is sweating and the air is thick with it.
-function hazeTexture() {
-  const size = 64, data = new Uint8Array(size * size * 4)
-  for (let i = 0; i < size * size; i++) {
-    const r = Math.hypot((i % size + .5) / size * 2 - 1, (Math.floor(i / size) + .5) / size * 2 - 1)
-    data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 2.6], i * 4)
-  }
-  const map = new THREE.DataTexture(data, size, size)
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
-}
 
 // Condensate falling through each lamp's pool.
-function drips(scene) {
-  const count = 34, position = [], phase = []
+function drips(scene, eachFrame) {
+  const count = 16, position = [], phase = []
   let seed = 977
   const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   for (const [x, y, z] of emergency) for (let i = 0; i < count; i++) {
@@ -81,24 +81,26 @@ function drips(scene) {
   lines.name = 'Emergency lamp / drips'
   lines.frustumCulled = false
   lines.userData.skipDeckReflection = true
-  lines.onBeforeRender = () => { material.uniforms.clock.value = performance.now() / 1000 }
+  lines.onBeforeRender = (_renderer, _scene, camera) => {
+    material.uniforms.clock.value = performance.now() / 1000
+    eachFrame(camera)
+  }
   scene.add(lines)
 }
 
 function sodiumLamps(scene) {
-  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 2.6, .5) })
+  const colours = [new THREE.Color(0xffc084), new THREE.Color(0xffd3a0)]
+  const glass = [new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 2, .9) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.3, 1.5) })]
   const iron = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: .45, metalness: .7 })
-  const haze = new THREE.SpriteMaterial({ map: hazeTexture(), color: 0xff8a30, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false })
   const bulbShape = new THREE.CapsuleGeometry(.055, .22, 4, 10).rotateZ(Math.PI / 2)
   // A half-round tin hood, open underneath, with three wire guards and the conduit it hangs from.
   const hoodShape = new THREE.CylinderGeometry(.13, .13, .48, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2)
   const guard = new THREE.TorusGeometry(.105, .007, 5, 14, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2)
   const bar = new THREE.CylinderGeometry(.006, .006, .42, 5).rotateZ(Math.PI / 2)
   const conduit = new THREE.CylinderGeometry(.018, .018, 1.5, 8)
-  for (const [x,y,z] of emergency) {
-    const lamp = new THREE.PointLight(0xff9038, 52, 17, 1.8)
-    lamp.position.set(x, y - .22, z)
+  for (const [x,y,z,warm] of emergency) {
     const fixture = new THREE.Group()
+    fixture.name = 'Emergency lamp'
     fixture.position.set(x, y, z)
     const part = (geometry, material, px = 0, py = 0, pz = 0) => {
       const mesh = new THREE.Mesh(geometry, material)
@@ -106,19 +108,35 @@ function sodiumLamps(scene) {
       fixture.add(mesh)
     }
     part(hoodShape, iron, 0, .02)
-    part(bulbShape, glass, 0, -.03)
+    part(bulbShape, glass[warm], 0, -.03)
     for (const k of [-.15, 0, .15]) part(guard, iron, k, -.01)
     part(bar, iron, 0, -.115)
     part(conduit, iron, 0, .89)
-    const bloom = new THREE.Sprite(haze)
-    bloom.position.y = -.12
-    bloom.scale.setScalar(2.1)
-    bloom.userData.skipDeckReflection = true
-    fixture.add(bloom)
-    lamp.name = fixture.name = 'Emergency lamp'
-    scene.add(lamp, fixture)
+    scene.add(fixture)
   }
-  drips(scene)
+  const lights = Array.from({ length: LIT }, () => {
+    const light = new THREE.PointLight(0xffc084, 0, 18, 1.6)
+    light.name = 'Emergency lamp'
+    scene.add(light)
+    return light
+  })
+  const ahead = new THREE.Vector3()
+  function follow(camera) {
+    camera.getWorldDirection(ahead)
+    const x = camera.position.x + ahead.x * 7, z = camera.position.z + ahead.z * 7
+    const order = emergency.map(e => ({ e, d: Math.hypot(e[0] - x, e[2] - z) })).sort((a, b) => a.d - b.d)
+    lights.forEach((light, i) => {
+      const { e: [px, py, pz, warm], d } = order[i]
+      light.position.set(px, py - .3, pz)
+      light.color.copy(colours[warm])
+      light.intensity = POWER * THREE.MathUtils.clamp((order[LIT].d - d) / 3, 0, 1)
+    })
+  }
+  follow({ position: new THREE.Vector3(0, 1.55, 29), getWorldDirection: v => v.set(0, 0, -1) })
+  drips(scene, camera => {
+    // The floor's mirror camera draws the same lamps; only the eye above deck steers them.
+    if (camera.position.y > 0) follow(camera)
+  })
 }
 
 const shipRoots = ['Arena scenery', 'Aphelion / launch deck', 'Tern /', 'Shortwave /', powerSites.cape.name]
@@ -163,12 +181,12 @@ function weather(material) {
         bool flatPlate = abs(vShipN.y) > .7;
         vec2 q = flatPlate ? vShip.xz : vec2(vShip.x + vShip.z, vShip.y);
         float age = mHash(floor(q/vec2(1.45,1.12)) + 3.);
-        diffuseColor.rgb *= .55 + .9*age*age + .15*mNoise(q*7.);
+        diffuseColor.rgb *= .78 + .38*age + .18*mNoise(q*7.);
         float bloom = mFbm(q*1.15 + 11.) + .22*mNoise(q*19.) - .11;
-        float rust = smoothstep(.54, .66, bloom);
+        float rust = smoothstep(.56, .72, bloom);
         float weep = smoothstep(.56,.8,mNoise(vec2(q.x*7.3, q.y*.55))) * smoothstep(.4,.62,mNoise(q*.8+29.));
         rust = max(rust, flatPlate ? 0. : weep*.75);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.042,.014)*(.45+1.1*mNoise(q*31.)), rust*.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11,.05,.024)*(.6+.8*mNoise(q*31.)), rust*.6);
         float wet = flatPlate ? smoothstep(.45,.7,mFbm(q*.7)) : smoothstep(.6,.82,mNoise(vec2(q.x*13., q.y*.34+5.)))*smoothstep(.32,.6,mNoise(q*.55+2.));
         float foot = smoothstep(.85, .04, vShip.y + mNoise(q*3.3)*.34);
         diffuseColor.rgb *= (1. - .38*wet) * (1. - .6*foot*(1.-float(flatPlate)));`)
@@ -236,14 +254,14 @@ export function blackoutShip(scene) {
 }
 
 export function setNight(scene, renderer, city) {
-  renderer.toneMappingExposure = city ? 1.4 : 1.25
-  scene.background = new THREE.Color(city ? 0x0d131f : 0x000000)
-  scene.fog = new THREE.FogExp2(city ? 0x141c2a : 0x000000, city ? .016 : .035)
+  renderer.toneMappingExposure = city ? 1.4 : 1.35
+  scene.background = new THREE.Color(city ? 0x0d131f : 0x0b0f16)
+  scene.fog = new THREE.FogExp2(city ? 0x141c2a : 0x0d1017, city ? .016 : .021)
   scene.environment = nightImage(renderer)
-  scene.environmentIntensity = city ? 1.25 : .7
+  scene.environmentIntensity = city ? 1.25 : 1.3
   // City: cloud glow from above, weak enough that the lamps own the street.
-  // Ship: a trace of the same, so silhouettes survive between lamps.
-  const key = new THREE.DirectionalLight(city ? 0x9db4e6 : 0xa8a6a6, city ? .7 : .14)
+  // Ship: a veiled moon, enough that deck, walls and a standing body hold shape between lamps.
+  const key = new THREE.DirectionalLight(city ? 0x9db4e6 : 0xaab4c8, city ? .7 : 1.05)
   key.position.set(-47, 78, 33)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -51, right: 51, top: 56, bottom: -56, near: 1, far: 202 })
@@ -251,7 +269,7 @@ export function setNight(scene, renderer, city) {
   key.shadow.bias = -.00016
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
-  const hemi = new THREE.HemisphereLight(city ? 0x7a92c6 : 0x8a8a90, city ? 0x3a2e26 : 0x241a12, city ? 1.15 : .22)
+  const hemi = new THREE.HemisphereLight(city ? 0x7a92c6 : 0x93a0b8, city ? 0x3a2e26 : 0x3d3026, city ? 1.15 : .95)
   scene.add(key, key.target, hemi)
   if (city) {
     const rim = new THREE.DirectionalLight(0x6f8fc4, .38)

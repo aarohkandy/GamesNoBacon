@@ -35,7 +35,7 @@ const FRAGMENT = /* glsl */`
   struct Hit { vec3 albedo; vec3 n; vec3 p; float ao; };
   Hit room(vec3 o, vec3 d, vec4 r, vec2 dx, vec2 dy) {
     float w = r.x, h = r.y, sill = r.z, seed = r.w;
-    float kind = floor(rh(vec2(seed, 3.1))*4.);          // 0 chandler, 1 draper, 2 stores, 3 emptied
+    float kind = floor(rh(vec2(abs(seed), 3.1))*4.);          // 0 chandler, 1 draper, 2 stores, 3 emptied
     float D = 2.3, lo = -sill, hi = h + .45, x0 = -.45, x1 = w + .45;
     vec3 inv = 1./d;
     float tx = ((d.x > 0. ? x1 : x0) - o.x) * inv.x;
@@ -137,7 +137,8 @@ const FRAGMENT = /* glsl */`
 export function interiorMaterial() {
   bakedLight()
   const material = new T.MeshStandardMaterial({ color: 0x000000, roughness: .07, metalness: 0, envMapIntensity: .8 })
-  const uniforms = { roomPlaster: { value: textured('plaster').map }, roomPlanks: { value: textured('planks').map } }
+  const uniforms = { roomPlaster: { value: textured('plaster').map }, roomPlanks: { value: textured('planks').map }, candleTime: { value: 0 } }
+  material.userData.time = uniforms.candleTime
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms, bakeUniforms, retro)
     shader.vertexShader = 'attribute vec4 room;\nvarying vec4 vRoom;\nvarying vec2 vPane;\nvarying vec3 vRoomPos, vRoomN;\n' +
@@ -151,7 +152,7 @@ export function interiorMaterial() {
       uniform sampler2D roomPlaster, roomPlanks;
       uniform sampler3D bakeColor;
       uniform vec3 bakeOrigin, bakeSize, retroPos, retroDir;
-      uniform float retroPower;
+      uniform float retroPower, candleTime;
     ` + FRAGMENT + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 N = normalize(vRoomN), R = vec3(N.z, 0., -N.x), V = normalize(vRoomPos - cameraPosition);
@@ -175,7 +176,7 @@ export function interiorMaterial() {
           float shift = (rh(vec2(vRoom.w, 5.)) - .5)*vRoom.x*.7;
           if (abs(q.x - vRoom.x*.5 - shift) < .5 && q.y + vRoom.z < .95) shade = .18;
         }
-        float flash = retroPower * cone * shade * (.2 + .8*max(dot(n, L), 0.)) * 1.3 / (1. + d*d*.025);
+        float flash = retroPower * cone * shade * (.2 + .8*max(dot(n, L), 0.)) * .75 / (1. + d*d*.025);
         vec3 seen = hit.albedo * hit.ao * (street + flash*vec3(.93,.95,1.) + vec3(.0035,.0042,.0055));
         // Dirt and run-off on the glass catch the lamp and dull the room behind.
         vec2 g = vec2((vRoomPos.x + vRoomPos.z)*5., vRoomPos.y);
@@ -184,8 +185,18 @@ export function interiorMaterial() {
         float dirt = clamp(run*.5 + fog_*.6, 0., .8);
         vec3 lit = texture(bakeColor, (vRoomPos + N*.8 - bakeOrigin)/bakeSize).rgb;
         totalEmissiveRadiance += seen*(1. - dirt*.7) + lit*lit*dirt*.09;
+        if (vRoom.w < 0.) {
+          // Candlelight inside, behind a half drawn curtain.
+          vec3 flame = vec3(vRoom.x*.62, .02, .8);
+          vec3 F = flame - hit.p; float fd = length(F);
+          float flicker = .9 + .1*sin(candleTime*9.7 + vRoom.w) * sin(candleTime*23.3);
+          totalEmissiveRadiance += hit.albedo*hit.ao*vec3(1.,.55,.22)*(.2 + .8*max(dot(hit.n, F/fd), 0.))*flicker*.9/(1. + fd*fd*2.5);
+          vec3 to = flame - o; float along = max(dot(to, dir)/dot(dir, dir), 0.);
+          float miss = length((to - dir*along)*vec3(2.2, 1., 1.));
+          totalEmissiveRadiance += vec3(3., 1.7, .6)*smoothstep(.045, .012, miss)*flicker;
+        }
         // Old tape across some panes, stuck there against the storms.
-        if (rh(vec2(vRoom.w, 9.)) > .62) {
+        if (rh(vec2(vRoom.w, 9.)) > .62 && vRoom.y > 1.3 && vRoom.w > 0.) {
           vec2 m = (vPane - .5)*vRoom.xy;
           float k = vRoom.y/vRoom.x;
           float tape = min(abs(m.y - m.x*k), abs(m.y + m.x*k));

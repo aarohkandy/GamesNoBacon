@@ -14,7 +14,7 @@ import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
 
 export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality) {
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMapping = THREE.AgXToneMapping
   renderer.toneMappingExposure = 1.2
   scene.background = new THREE.Color(0x141b28)
   scene.fog = new THREE.Fog(scene.background, 13, 110)
@@ -145,9 +145,9 @@ function rim(body) {
 
 // Practical lamps the runtime cannot all afford as real lights.
 const pendants = [
-  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, y: 2.72, z, color: 0xffc98e, power: 9 }))),
-  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, y: 2.72, z, color: 0xffdfb0, power: 8 }))),
-  ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => ({ x, y: 2.86, z, color: 0xc4d4c0, power: 8 })))
+  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, y: 2.72, z, color: 0xffc98e, power: 18 }))),
+  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, y: 2.72, z, color: 0xffdfb0, power: 18 }))),
+  ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => ({ x, y: 2.86, z, color: 0xc4d4c0, power: 11 })))
 ]
 
 function bakeBlackwater(renderer, scene, lamps) {
@@ -165,6 +165,7 @@ function bakeBlackwater(renderer, scene, lamps) {
   }))
   return bakeGI(renderer, scene, {
     file: '/light/storm.json',
+    bounces: 2,
     volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [5.6, 2.7, 5.6] }, ...inside],
     // Fusebox blackout: the same bake with the avenue's probes turned right down.
     states: { dark: { box: [-9, -27, 9, 24], scale: .22 } },

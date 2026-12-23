@@ -3,11 +3,10 @@
 // Loads lamp.webp, sky.webp, ao.webp, uv.bin, bake.json; lights the set's standard materials from them (mesh id = name + count),
 // swaps the hemisphere fill for a path-traced probe for moving people, and recaptures set.environment.
 // Night is baked. set.light('first'|'day') switches the bake off and you get the old live lighting.
-// Lamps still dim and flicker (the lamp map follows set.practicals); shadow-casting lights stay fully live.
+// Lamp colour and brightness follow set.practicals (dim, flicker, retune: no rebake); shadow lights stay live.
 import * as T from 'three';
 
 const MARK = 2.001; // light.decay that tells the shader "my diffuse is already in the lightmap"
-const lum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 
 // three's own light loop, except baked lamps add specular only to lightmapped surfaces
 function lightLoop() {
@@ -29,7 +28,7 @@ function patch(source, uniforms) {
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    shader.fragmentShader = 'uniform sampler2D bakeSky, bakeAO;\nuniform float bakeLamp, bakeSkyScale, bakeOn;\nuniform vec3 bakeFill;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform sampler2D bakeSky, bakeAO;\nuniform float bakeSkyScale, bakeOn;\nuniform vec3 bakeLamp, bakeFill;\n' + shader.fragmentShader
       .replace('#include <lights_fragment_begin>', lightLoop())
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         if ( bakeOn > .5 ) {
@@ -70,7 +69,7 @@ export async function applyBake(set, url, renderer) {
     t.generateMipmaps = false; // mips would bleed unrelated islands into each other
     t.minFilter = T.LinearFilter;
   }
-  const uniforms = { bakeSky: { value: sky }, bakeLamp: { value: bake.scale.lamp }, bakeSkyScale: { value: bake.scale.sky },
+  const uniforms = { bakeSky: { value: sky }, bakeLamp: { value: new T.Vector3() }, bakeSkyScale: { value: bake.scale.sky },
     bakeAO: { value: ao }, bakeFill: { value: new T.Vector3(...(bake.config.fill ?? [0, 0, 0])) }, bakeOn: { value: 1 } };
 
   const wanted = new Map();
@@ -120,20 +119,30 @@ export async function applyBake(set, url, renderer) {
     o.getWorldPosition(here);
     if (bake.lights.some(p => here.distanceToSquared(new T.Vector3(...p)) < 1e-4)) o.decay = MARK;
   });
-  const flames = set.practicals.filter(p => p.light).map(p => ({ light: p.light, base: p.light.intensity * lum(p.light.color) }));
-  const total = flames.reduce((a, f) => a + f.base, 0);
+  // The lamp map is colourless: tint it with the lamps' colour and power as they are now (flicker, lamps out, retunes).
+  const flames = set.practicals.map(p => p.light).filter(Boolean);
+  const tint = new T.Vector3();
+  function lampLight() {
+    if (!bake.ref.power) return tint.fromArray(bake.ref.color);
+    tint.set(0, 0, 0);
+    for (const { color: c, intensity: i } of flames) tint.set(tint.x + c.r * i, tint.y + c.g * i, tint.z + c.b * i);
+    return tint.multiplyScalar(gain.lamp / bake.ref.power);
+  }
+
+  // Live lamps that stand in for baked ones (Crosswind's two nearest): no second helping of diffuse.
+  for (const l of set.muted ?? []) l.decay = MARK;
 
   // Probe for moving people: trilinear in the baked grid, at whatever the camera is looking at.
   const probe = new T.LightProbe();
   probe.name = 'bake probe';
-  set.group.add(probe);
-  const { min, max, res, sh } = bake.probes;
+  if (bake.probes) set.group.add(probe); // else the game lights people itself
+  const { min, max, res, sh } = bake.probes ?? { min: [0, 0, 0], max: [1, 1, 1], res: [2, 2, 2], sh: '' };
   const grid = new Float32Array(Uint8Array.from(atob(sh), c => c.charCodeAt(0)).buffer);
   // strength of each part, per set (sets.json "lamp"/"sky"/"people") and adjustable live: set.bake.gain.sky = 2
   const gain = { lamp: bake.config.lamp ?? 1, sky: bake.config.sky ?? 1, people: bake.config.people ?? 1 };
   const ahead = new T.Vector3();
   const cell = [0, 0, 0], frac = [0, 0, 0];
-  function fill(point, lampLevel, skyLevel) {
+  function fill(point, lamp, skyLevel) {
     for (let k = 0; k < 3; k++) {
       const s = Math.min(res[k] - 1.001, Math.max(0, (point.getComponent(k) - min[k]) / (max[k] - min[k] || 1) * (res[k] - 1)));
       cell[k] = Math.floor(s);
@@ -151,9 +160,9 @@ export async function applyBake(set, url, renderer) {
       // layout: [y][z][x][group][coefficient][rgb]
       const base = ((index[1] * res[2] + index[2]) * res[0] + index[0]) * 54;
       for (let i = 0; i < 9; i++) {
-        c[i].x += weight * (grid[base + i * 3] * lampLevel + grid[base + 27 + i * 3] * skyLevel);
-        c[i].y += weight * (grid[base + i * 3 + 1] * lampLevel + grid[base + 28 + i * 3] * skyLevel);
-        c[i].z += weight * (grid[base + i * 3 + 2] * lampLevel + grid[base + 29 + i * 3] * skyLevel);
+        c[i].x += weight * (grid[base + i * 3] * lamp.x + grid[base + 27 + i * 3] * skyLevel);
+        c[i].y += weight * (grid[base + i * 3 + 1] * lamp.y + grid[base + 28 + i * 3] * skyLevel);
+        c[i].z += weight * (grid[base + i * 3 + 2] * lamp.z + grid[base + 29 + i * 3] * skyLevel);
       }
     }
     c[0].addScaledVector(uniforms.bakeFill.value, gain.people * .15 / .886227); // only a touch on faces: the film keys them
@@ -164,7 +173,7 @@ export async function applyBake(set, url, renderer) {
   function night(yes) {
     on = yes;
     uniforms.bakeOn.value = yes ? 1 : 0;
-    hemis.forEach((h, i) => { if (yes) { hemiWas[i] = h.intensity; h.intensity = 0; } });
+    hemis.forEach((h, i) => { if (yes && bake.probes) { hemiWas[i] = h.intensity; h.intensity = 0; } });
     probe.intensity = yes ? 1 : 0;
   }
   const light = set.light;
@@ -174,10 +183,10 @@ export async function applyBake(set, url, renderer) {
     night(!mode || mode === 'night');
   };
   function update(focus) {
-    const level = total ? flames.reduce((a, f) => a + f.light.intensity * lum(f.light.color), 0) / total : 1;
-    uniforms.bakeLamp.value = bake.scale.lamp * gain.lamp * level;
+    const lamp = lampLight();
+    uniforms.bakeLamp.value.copy(lamp).multiplyScalar(bake.scale.lamp);
     uniforms.bakeSkyScale.value = bake.scale.sky * gain.sky;
-    if (on) fill(focus, level * gain.lamp, gain.sky);
+    if (on && bake.probes) fill(focus, lamp, gain.sky);
   }
   const tick = set.update;
   set.update = (t, dt, camera) => {
@@ -187,6 +196,14 @@ export async function applyBake(set, url, renderer) {
   };
   night(true);
   update(new T.Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
+
+  const dispose = set.dispose;
+  set.dispose = () => {
+    [lamp, sky, ao, ...made].forEach(x => x.dispose());
+    dispose?.();
+  };
+  set.bake = { uniforms, gain, fill: uniforms.bakeFill.value, night, probe, meshes: swapped.length };
+  if (!bake.probes) return set.bake;
 
   // Reflections and the faces' fill now come from the lit set.
   const scene = new T.Scene();
@@ -203,11 +220,7 @@ export async function applyBake(set, url, renderer) {
   set.environment = target.texture;
   set.envIntensity = (set.envIntensity ?? .2) * (bake.config.env ?? 1);
 
-  const dispose = set.dispose;
-  set.dispose = () => {
-    [lamp, sky, ao, target, ...made].forEach(x => x.dispose());
-    dispose?.();
-  };
-  set.bake = { uniforms, gain, fill: uniforms.bakeFill.value, night, probe, meshes: swapped.length };
+  const release = set.dispose;
+  set.dispose = () => { target.dispose(); release(); };
   return set.bake;
 }

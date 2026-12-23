@@ -137,15 +137,22 @@ def set_world(on):
     mix.inputs[6].default_value = (*(ground * on), 1)
     mix.inputs[7].default_value = (*(sky * on), 1)
 
+# Lamp colour and brightness stay out of the lamp map: light adds up linearly per channel, so each lamp is baked as
+# its ratio to the set's mean lamp colour, and apply.js multiplies by whatever colour and power the lamps have today.
+own = [l for l in meta['lights'] if l['lamp']]
+power = sum(l['intensity'] for l in own)
+ref = sum(np.array(l['color']) * l['intensity'] for l in own) / power if power > 0 else np.ones(3)
+ref = np.maximum(ref, .05)
+
 lamps, baked_points = [], []
 for l in meta['lights']:
     kind = {'PointLight': 'POINT', 'SpotLight': 'SPOT', 'DirectionalLight': 'SUN'}.get(l['type'])
     if not kind or l['intensity'] <= 0:
         continue
     r, g, b = l['color']
-    group = 'lamp' if l['lamp'] or (kind != 'SUN' and r > b) else 'sky'
+    group = l.get('group') or ('lamp' if l['lamp'] or (kind != 'SUN' and r > b) else 'sky')
     data = bpy.data.lights.new('l', kind)
-    data.color = (r, g, b)
+    data.color = tuple(np.array((r, g, b)) / ref) if group == 'lamp' else (r, g, b)
     gain = cfg.get(group + 'Gain' if group == 'lamp' else 'moonGain', 1)
     data.energy = l['intensity'] * gain * (1 if kind == 'SUN' else 4 * math.pi)
     o = bpy.data.objects.new('l', data)
@@ -285,6 +292,12 @@ with open(os.path.join(out, 'uv.bin'), 'wb') as f:
     f.write(gzip.compress(np.concatenate(parts).tobytes(), 9))
 
 # ---- probes for people: radiance seen from a coarse grid, as three.js SH9, one set per group ----
+if cfg.get('probes', True) is False:  # the game lights people itself (Crosswind: storm.json)
+    json.dump({'set': meta['set'], 'game': meta['game'], 'size': SIZE, 'scale': scales, 'meshes': meta['meshes'],
+               'lights': baked_points, 'config': cfg, 'ref': {'color': ref.tolist(), 'power': power}, 'probes': None},
+              open(os.path.join(out, 'bake.json'), 'w'), separators=(',', ':'))
+    log('done')
+    raise SystemExit(0)
 step = cfg.get('probeStep', 1.0)
 nx = max(2, int(round((x1 - x0) / step)) + 1)
 nz = max(2, int(round((z1 - z0) / step)) + 1)
@@ -334,7 +347,7 @@ for g, (lights, sky) in enumerate(((direct + bounce, False), ([o for o, gr, _ in
 
 json.dump({
     'set': meta['set'], 'game': meta['game'], 'size': SIZE, 'scale': scales,
-    'meshes': meta['meshes'], 'lights': baked_points, 'config': cfg,
+    'meshes': meta['meshes'], 'lights': baked_points, 'config': cfg, 'ref': {'color': ref.tolist(), 'power': power},
     'probes': {'min': [x0, ys[0], z0], 'max': [x1, ys[-1], z1], 'res': [nx, len(ys), nz],
                'sh': base64.b64encode(probes.tobytes()).decode()},
 }, open(os.path.join(out, 'bake.json'), 'w'), separators=(',', ':'))

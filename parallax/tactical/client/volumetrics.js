@@ -118,6 +118,8 @@ export function buildAtmospherics(scene,quality,mapId) {
   const [shafts,pools]=lightVolumes(city?street:hangar,jets.filter(j=>j.origin[1]<2),uniforms)
   const {haze:ground,fumes,flames}=droplets(uniforms,mist,steam,jets)
   const sparks=flecks(uniforms,jets,random)
+  // In the town the lamps are shown by what they light (blackout-rain.js), not by drawn cones.
+  shafts.visible=pools.visible=!city
   group.add(pools,shafts,ground,fumes,flames,sparks)
   scene.add(group)
   let current

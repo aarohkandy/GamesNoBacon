@@ -17,6 +17,8 @@ never allowed to finish happily until first_light. Grief endings have no music.
 """
 import sys
 
+import numpy as np
+
 import engine as e
 import players
 from players import Song, bank
@@ -25,7 +27,7 @@ GAME, FULL = 'afterlight', 'afterlight-full'
 
 # One walking bar of felt piano per chord: a low step, then three lighter ones.
 WALK = {'Dm': 'D2 A2 F3 A2', 'Bb': 'A#1 F2 D3 A3', 'Gm': 'G2 D3 A#3 D3', 'C': 'C2 G2 E3 G3',
-        'F': 'F2 C3 A3 C3', 'Eb': 'D#2 A#2 G3 D4', 'A7': 'A1 E3 G3 C#4', 'As': 'A1 E3 G3 D4',
+        'F': 'F2 C3 A3 C3', 'Eb': 'D#2 A#2 G3 D4', 'A7': 'A1 E3 G3 C#4', 'As': 'A1 E3 G3 A3',
         'Am': 'A1 E2 C3 E3', 'C/E': 'E2 C3 G3 C3', 'F/A': 'A2 C3 F3 C3', 'Dm/A': 'A1 F3 A3 F3'}
 
 
@@ -94,7 +96,7 @@ def night_round():
 
 def wheel_pit():
     """Teo. A pump in seven: it is always one eighth short, so it keeps lurching into the next bar."""
-    s = Song(264, 7, 94, 12, tempo=[(78, 264), (82, 196), (88, 150)])
+    s = Song(264, 7, 88, 12, tempo=[(72, 264), (80, 176), (87, 150)])
     cycle = {'E': 'E3 B3 E4 B3 G3 D4 A3', 'A': 'A3 E4 A4 E4 F#3 C#4 E4', 'C': 'C3 G3 C4 G3 D3 A3 F#4',
              'B': 'B2 F#3 B3 F#3 D3 A3 B3'}
     bass = {'E': 'E2 B2 D2', 'A': 'A1 E2 F#2', 'C': 'C2 G2 D2', 'B': 'B1 F#2 A1'}
@@ -140,7 +142,7 @@ def wheel_pit():
         if i % 2 == 0:
             s.pluck('pizz', s.b(i), 'C2', 3, .4, .8)
     s.line('harmonica', 24, "G5:1' G5:1' E5:1' C5:1' D5:1.5 E5:.5 D5:1 | r:7 | F5:1' F5:1' D5:1' B4:1' C5:3 |"
-                            "r:7 | G5:1' G5:1' A5:1' G5:1' C6!:3 | F#5:1 G5:2 r:4", .52, gain=.75)
+                            "r:7 | G5:1' G5:1' A5:1' G5:1' C6!:3 | F#5:1 G5:2 r:4", .52, gain=1.2)
     s.pad('cellos', s.b(30), 'B2', 14, .3, attack=2, swell=.2, gain=.7)
     # reaching: the same three notes a step higher every bar
     steps = ['E3', 'F#3', 'G3', 'A3', 'B3', 'C#4', 'D4', 'E4']
@@ -182,9 +184,9 @@ def wheel_pit():
         pump(72 + i, 'E', .5 - .04 * i, .6, drop)
         if i < 4:
             s.pluck('pizz', s.b(72 + i), 'E2', 3, .55 - .08 * i)
-    for bar, gain in ((82, .45), (86, .34), (90, .22)):
+    for bar, gain in ((80, .8), (82, .62), (84, .48)):
         taps(s.b(bar), gain)
-    s.pluck('marimba', s.b(92), 'E3', 6, .3, .8)
+    s.pluck('marimba', s.b(86), 'E3', 6, .34, .9)
     s.master(FULL, '2-wheel-pit', -19, rt=1.7, dark=5000)
     s.master(GAME, 'machine', -23, rt=1.7, dark=5000, between=(4, 24))
 
@@ -200,7 +202,7 @@ def quince():
         for i, name in enumerate(chords.split()):
             for k, note in enumerate(harp[name].split()):
                 s.pluck('harp', s.b(start + i) + k, note, 6 - k, vel + (.12 if k in (0, 3) else -.04),
-                        gain, -.3 + .1 * k, rev=.3, release=1.2)
+                        gain * .72, -.3 + .1 * k, rev=.3, release=1.2)
 
     def boat(start, chords, vel=.45, gain=.9):
         for i, name in enumerate(chords.split()):
@@ -225,8 +227,8 @@ def quince():
     rock(20, b, .32), boat(20, b, .32)
     s.line('clarinet', 20, 'E5:3 D5:3 | C5:2 B4:1 G4:3 | r:6 | r:6 | E5:3 G5:3 | E5:2 D5:1 C5:3 | r:6 | r:6', .42)
     s.breath(s.t(s.b(22)) - .5, .5, .06)
-    s.line('cello', 22, "D3:1' D3:1' D3:1 r:3 | B3:4~ A3:2", .46)
-    s.line('cello', 26, "E3:1' E3:1' E3:1 C4~:3 | B3:2 A3:1 F#3:3", .52)
+    s.line('cello', 22, "D3:1' D3:1' D3:1 r:3 | B3:4~ A3:2", .46, gain=2.9)
+    s.line('cello', 26, "E3:1' E3:1' E3:1 C4~:3 | B3:2 A3:1 F#3:3", .52, gain=2.9)
     # she says it: the whole crew in
     rock(28, b, .5), boat(28, b, .6)
     for i, (low, mid) in enumerate([('E3', 'B3'), ('C3', 'G3'), ('G2', 'D4'), ('D3', 'A3'), ('E3', 'B3'),
@@ -239,7 +241,7 @@ def quince():
     rock(36, a, .5), boat(36, a, .62)
     s.line('clarinet', 36, tune, .72)
     s.line('cello', 36, 'B3:3 D4:3 | D4:3 r:3 | B3:3 G3:3 | A3:3 F#3:3 | G3:3 B3:3 | E3:3 r:1 C4:2 |'
-                        'C4:3 E4:3 | B3:6', .5)
+                        'C4:3 E4:3 | B3:6', .5, gain=2.1)
     for i in range(36, 44):
         s.hit('VCSL/Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_mp1.wav', s.b(i), .14, cut=500)
     pears(s.b(37) + 3), pears(s.b(41) + 3, 'E6 D6 B5'), pears(s.b(43) + 1, 'D6 G6 B6')
@@ -331,8 +333,8 @@ def the_joke():
               "A4:.5' C5:.5' A4:.5' F4:.5' | G4:.5' C5:.5' E5:1! | D5:.5' C5:.5' A4:.5' F#4:.5' | G4:1 r:1")
     for start, names, text, vel in ((4, a, joke, .55), (12, a, wink, .62), (20, b, middle, .6),
                                     (28, a, joke, .66), (36, b, middle, .68), (44, a, wink, .76)):
-        oompah(start, names, .36 + vel * .2)
-        s.line('harmonica', start, text, vel)
+        oompah(start, names, .32 + vel * .2)
+        s.line('harmonica', start, text, vel, gain=1.35)
     oompah(0, 'C C C G7', .4)
     s.breath(s.t(s.b(3)) + .2, .7, .12)
     for i in (11, 19, 35, 51):
@@ -345,6 +347,7 @@ def the_joke():
     def slow(start, vel):
         for i, name in enumerate('Am F Dm Am C D7 Dm C'.split()):
             bass, top = chords[name]
+            top = 'A3 C4 D3' if name == 'D7' else top
             s.key(s.b(start + i), bass.split()[0], 1.9, vel, gain=.9)
             for k, note in enumerate(top.split()):
                 s.key(s.b(start + i) + .5 + k * .5, note, 1.5 - k * .5, vel - .08)
@@ -510,20 +513,22 @@ def first_light():
     # Sil's tune from the other bank, in this key; Teo's pump, gentle now
     piano(20, 'D G D A7 D G A D', .24)
     s.line('clarinet', 20, 'A4:1 D5:2 | F#5:1 E5:1, r:1 | A4:1, D5:1.5 F#5:.5 | G5:2 E5:1 | F#5:1 A5:2 |'
-                           "B5:1 A5:1' r:1 | E5:1.5 F#5:.5 G5:1 | F#5:3", .52)
-    for i in range(24, 36):
-        for k, note in enumerate('D4 A4 D5 A4 F#4 A4'.split()):
+                           "B5:1 A5:1' r:1 | E5:1.5 F#5:.5 G5:1 | F#5:3", .52, gain=1.2)
+    for i, name in zip(range(24, 36), 'D G A D Bm G Em A Bm G Em As'.split()):
+        notes = tri[name].split()
+        for k, j in enumerate((1, 2, 3, 2, 1, 2)):
+            note = notes[j][:-1] + str(int(notes[j][-1]) + 1)
             s.pluck('marimba', s.b(i) + k * .5, note, .8, .26 + .1 * (k == 0) + .01 * (i - 24), .4, -.35)
-        s.pluck('pizz', s.b(i), 'D2' if i % 2 == 0 else 'A1', 2, .4, .7)
+        s.pluck('pizz', s.b(i), notes[0], 2, .4, .7)
     # Ines's ground, in the major, with her horn saying what she could not
     floor(28, 'Bm G Em A Bm G Em As', .34)
-    s.line('horn', 28, 'D4:3 | D4:2 E4:1 | G4:3 | E4:3 | F#4~:3 | B4:2 A4:1 | G4:2 F#4:1 | E4:3', .5, to=.7)
+    s.line('horn', 28, 'D4:3 | D4:2 E4:1 | G4:3 | E4:3 | F#4~:3 | B4:2 A4:1 | G4:2 F#4:1 | E4:3', .5, to=.7, gain=1.8)
     s.line('violin', 32, 'r:3 | r:3 | E5:1 F#5:1 G5:1 | A5:3', .55, to=.75)
     s.timp(s.b(35), .3, 2), s.timp(s.b(35) + 1, .4, 2), s.timp(s.b(35) + 2, .55, 2)
     # all of them, the whole song
     floor(36, whole, .56, 1.)
-    harp(36, whole, .52, .9)
-    s.line('violin', 36, theme, .82, to=.92, gain=1.25)
+    harp(36, whole, .5, .75)
+    s.line('violin', 36, theme, .82, to=.92, gain=1.6)
     s.line('cello', 36, theme.replace('5:', '4:').replace('6:', '5:').replace('A4:1\'', 'A3:1\'').replace(
         "A4:1 |", "A3:1 |"), .72, gain=1.1)
     s.line('horn', 44, 'A4:3 | A4:3 | A4:3 | B4:2 G4:1 | F#4:3 | A4:3 | G4:3 | F#4:3', .62, gain=.8)
@@ -534,7 +539,7 @@ def first_light():
     plain = ("G4:.5 G4:.5 E4:.5 C4:.5 D4:1 | F4:.5 F4:.5 D4:.5 B3:.5 C4:1 | G4:.5 G4:.5 A4:.5 G4:.5 C5:1 |"
              "F#4~:1.5 G4:1.5 | A4:.5 G4:.5 F4:.5 D4:.5 B3:1 | C4:3")
     moved = []
-    for tok in plain.split():
+    for tok in plain.replace('|', ' | ').split():
         if tok == '|' or tok.startswith('r'):
             moved.append(tok)
             continue
@@ -557,8 +562,14 @@ def first_light():
     s.master(GAME, 'dawn', -21, rt=2.8, dark=4800, between=(36, 52))
 
 
+def grief():
+    """Grief endings have no music. The game wants a file for every mood, so this is very nearly silence."""
+    x = np.random.default_rng(0).normal(0, 1e-4, (4 * e.SR, 2)).astype(np.float32)
+    e.export(GAME, 'grief', x, None, bitrate='96k')
+
+
 PIECES = {f.__name__: f for f in (night_round, wheel_pit, quince, works, the_joke, breakwater, ninety_seconds,
-                                   first_light)}
+                                   first_light, grief)}
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or PIECES:

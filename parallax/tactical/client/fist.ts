@@ -95,7 +95,8 @@ function jointOpenness(w: Landmark[]) {
       const cos = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(a[0], a[1], a[2]) * Math.hypot(b[0], b[1], b[2]) || 1)
       bend += Math.acos(clamp(cos, -1, 1)) / DEG
     }
-    return clamp(1.95 - bend / 220, .8, 1.95)
+    // measured on the tracker: open fingers bend 35..85 degrees in all, a fist 125..170
+    return clamp(2.15 - bend / 140, .8, 1.95)
   })
 }
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -557,8 +558,14 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   }, recover, { campaign: true, body: options.body, gpu: options.gpu })
   document.body.append(video)
   try {
-    await camera.start()
+    await camera.start().catch((error: Error) => {
+      // denied or missing stays an error; a tracker that would not start gets one more try on the CPU
+      if (/denied|No camera/i.test(error.message)) throw error
+      camera.options.gpu = false
+      return camera.start()
+    })
   } catch (error) {
+    disposed = true
     video.remove()
     throw error
   }

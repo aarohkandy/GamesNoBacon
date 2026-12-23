@@ -195,7 +195,7 @@ def cmu(asf, amc, start, stop):
     M = {"pelvis": "root", "spine_01": "lowerback", "spine_02": "upperback", "spine_03": "thorax", "neck_01": "upperneck", "head": "head"}
     D, J = {}, {"hip": "root"}
     for S in "lr":
-        M.update({"clavicle_" + S: S + "clavicle", "upperarm_" + S: S + "humerus", "lowerarm_" + S: S + "radius", "hand_" + S: S + "wrist",
+        M.update({"clavicle_" + S: S + "clavicle", "upperarm_" + S: S + "humerus", "lowerarm_" + S: S + "radius", "hand_" + S: S + "hand",
                   "thigh_" + S: S + "femur", "calf_" + S: S + "tibia", "foot_" + S: S + "foot", "ball_" + S: S + "toes"})
         D.update({"upperarm_" + S: bones[S + "humerus"]["dir"], "lowerarm_" + S: bones[S + "radius"]["dir"], "hand_" + S: bones[S + "hand"]["dir"],
                   "thigh_" + S: bones[S + "femur"]["dir"], "calf_" + S: bones[S + "tibia"]["dir"]})
@@ -252,10 +252,11 @@ def set_pelvis_world(rig, fr, p):
 
 
 # ------------------------------------------------------------------ editing
-def normalise(rig, frames, face=True):
-    """face +Z (mean hip heading) and start above the origin"""
+def normalise(rig, frames, face=True, ref=None):
+    """face +Z (mean hip heading) and start above the origin. ref: a standing frame of the same take,
+    so sit/kneel clips cut from it share one origin (where the person stood)"""
     fwd, rest = V(), rig.G["pelvis"].inverted()
-    for fr in frames:
+    for fr in ([ref] if ref else frames):
         G, _ = world(rig, fr)
         v = (G["pelvis"] @ rest) @ Z
         v.y = 0
@@ -263,6 +264,10 @@ def normalise(rig, frames, face=True):
     yaw = Q(Y, -math.atan2(fwd.x, fwd.z)) if face else I
     par = rig.parent["pelvis"]
     origin = None
+    if ref:
+        P = world(rig, ref)[1]
+        origin = V((P["pelvis"].x, 0, P["pelvis"].z))
+        origin = yaw.inverted() @ (yaw @ origin)
     for fr in frames:
         G, P = world(rig, fr)
         if origin is None:
@@ -327,7 +332,7 @@ def find_cycle(rig, frames, lo, hi, direction=None, moving=True):
     return best
 
 
-def make_loop(rig, frames, moving):
+def make_loop(rig, frames, moving, anchored=False):
     """drift-correct so last frame == first; strips constant travel. returns velocity (m/s)"""
     n = len(frames) - 1
     P = [world(rig, f)[1]["pelvis"] for f in frames]
@@ -343,7 +348,8 @@ def make_loop(rig, frames, moving):
     fix = P[0] - (P[n] - vel)
     for t in range(n + 1):
         p = P[t] - vel * (t / n) + fix * (t / n)
-        set_pelvis_world(rig, frames[t], V((p.x - (P[0].x if not moving else 0), p.y, p.z - (P[0].z if not moving else 0))))
+        still = not moving and not anchored
+        set_pelvis_world(rig, frames[t], V((p.x - (P[0].x if still else 0), p.y, p.z - (P[0].z if still else 0))))
     if moving:  # centre the body over the origin
         P = [world(rig, f)[1]["pelvis"] for f in frames]
         c = sum(P, V()) / len(P)
@@ -605,11 +611,17 @@ def build(rig, root, name, c):
         info["cost"] = round(cost, 2)
         info["cut"] = [i, j]
         frames = frames[i:j + 1]
-    normalise(rig, frames, c.get("face", True))
+    ref = None
+    if "ref" in c:
+        trial, sec = c["cmu"][0], c["ref"]
+        sub = trial.split("_")[0]
+        base = "%s/src/cmu/all_asfamc/subjects/%s/" % (root, sub)
+        ref = retarget(rig, cmu(base + sub + ".asf", base + trial + ".amc", sec, sec + .1))[0][0]
+    normalise(rig, frames, c.get("face", True), ref)
     info["speed"], info["dir"] = 0, [0, 0, 1]
     vel = V()
     if loop:
-        vel = make_loop(rig, frames, moving)
+        vel = make_loop(rig, frames, moving, ref is not None)
         if moving:
             # travel exactly along the axis; the chest keeps facing where it did
             want = V(c["move"])
@@ -632,6 +644,21 @@ def build(rig, root, name, c):
             vel = yaw @ vel
             info["speed"] = round(vel.length, 3)
             info["dir"] = [round(x, 3) for x in vel.normalized()]
+    if "cmu" in c and c.get("plant", True):  # lowest foot on the floor (capture drifts a few cm)
+        lift = []
+        for fr in frames:
+            P = world(rig, fr)[1]
+            lift.append(min(min(P["foot_" + S].y - rig.P["foot_l"].y, P["ball_" + S].y - rig.P["ball_l"].y) for S in "lr"))
+        for i, fr in enumerate(frames):
+            near = lift[max(0, i - 4):i + 5]
+            set_pelvis_world(rig, fr, world(rig, fr)[1]["pelvis"] - V((0, sum(near) / len(near), 0)))
+    if c.get("stand_ground"):  # falls land on a mat: put the standing start on the floor, keep the lying end
+        y = [world(rig, fr)[1]["pelvis"].y for fr in frames]
+        P = world(rig, frames[0])[1]
+        lift = min(P["foot_" + S].y for S in "lr") - rig.P["foot_l"].y
+        for i, fr in enumerate(frames):
+            w = max(0.0, min(1.0, (y[i] - y[-1]) / (y[0] - y[-1])))
+            set_pelvis_world(rig, fr, world(rig, fr)[1]["pelvis"] - V((0, lift * w, 0)))
     path = None
     if c.get("stop"):  # one shot with travel: play in place, the path goes in the extras
         P = [world(rig, f)[1]["pelvis"] for f in frames]
@@ -660,8 +687,41 @@ def build(rig, root, name, c):
             for b in fr[0]:
                 if b.startswith(("clavicle", "upperarm", "lowerarm", "hand")):
                     fr[0][b] = hang[b].slerp(fr[0][b], c["arms"]).normalized()
+    if "arms_from" in c:  # arms held as in a captured moment, the rest of the body from this clip
+        trial, sec = c["arms_from"]
+        sub = trial.split("_")[0]
+        base = "%s/src/cmu/all_asfamc/subjects/%s/" % (root, sub)
+        pose = retarget(rig, cmu(base + sub + ".asf", base + trial + ".amc", sec, sec + .1))[0][0][0]
+        for fr in frames:
+            for b in fr[0]:
+                if b.startswith(("clavicle", "upperarm", "lowerarm", "hand")):
+                    fr[0][b] = fr[0][b].slerp(pose[b], .92).normalized()
+            fr[0]["spine_02"] = fr[0]["spine_02"] @ Q(X, -.06)
     fingers(rig, frames, *c.get("curl", (.28, .28)))
-    info["arm_push_deg"] = round(math.degrees(clear_arms(rig, frames, c.get("torso", .21))), 1)
+    if c.get("torso", .21):
+        info["arm_push_deg"] = round(math.degrees(clear_arms(rig, frames, c.get("torso", .21))), 1)
+    if "sway" in c:  # the captured idles barely move: add a slow weight shift and breathing (plant_feet keeps feet still)
+        shift, roll, breath = c["sway"]  # metres, degrees of hip tilt, degrees of chest rise
+        n = len(frames) - 1
+        breaths = max(1, round(n / FPS * .27))
+        for i, fr in enumerate(frames):
+            w = math.tanh(2.5 * math.sin(2 * math.pi * i / n)) / math.tanh(2.5)
+            air = math.radians(breath) * math.sin(2 * math.pi * breaths * i / n)
+            G, P = world(rig, fr)
+            hips = Q(Z, math.radians(roll) * w) @ G["pelvis"]
+            fr[0]["pelvis"] = (G[rig.parent["pelvis"]].inverted() @ hips).normalized()
+            for b in ("thigh_l", "thigh_r"):  # legs keep their direction, only the hip joints move
+                fr[0][b] = (hips.inverted() @ G[b]).normalized()
+            fr[0]["spine_01"] = (hips.inverted() @ Q(Z, -math.radians(roll) * .25 * w) @ G["spine_01"]).normalized()
+            fr[0]["spine_03"] = fr[0]["spine_03"] @ Q(X, -air)
+            fr[0]["neck_01"] = fr[0]["neck_01"] @ Q(X, air * .7)
+            for b, side in (("clavicle_l", 1), ("clavicle_r", -1)):
+                G2 = world(rig, fr)[0]
+                fr[0][b] = (G2[rig.parent[b]].inverted() @ Q(Z, side * air * .8) @ G2[b]).normalized()
+            set_pelvis_world(rig, fr, P["pelvis"] + V((shift * w, -.006 - .004 * abs(w), 0)))
+    for side, target in c.get("ik", {}).items():
+        for fr in frames:
+            two_bone(rig, fr, "upperarm_" + side, "lowerarm_" + side, "hand_" + side, V(target))
     if c.get("plant", True):
         travel = (lambda t: path[t]) if path else (lambda t: vel * (t / FPS))
         masks = plant_feet(rig, frames, travel, loop, vel.length)

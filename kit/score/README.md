@@ -5,12 +5,22 @@ Notes written in code (`src/`), played by sampled real instruments, rendered on 
 Audition page: `demos/music.html`.
 
 ## Afterlight: drop-in, no code change
-Copy `afterlight/*.m4a` over `afterlight/assets/audio/score/` (same nine names; the game's audio tests pass).
+Copy `afterlight/*.m4a` over `afterlight/assets/audio/score/` (same nine names). Each is a loop cut from a full
+piece (`demos/music-new/`):
+
+| stem | cut from | stem | cut from |
+|---|---|---|---|
+| title, rain | Night Round (Mara) | storm | The Breakwater |
+| machine | Wheel Pit (Teo) | hush | Ninety Seconds |
+| warm | The Quince (Sil) | dawn | First Light, the theme whole |
+| tension | Works (Ines) | grief | silence |
+
+Spare tenth stem: `oda.m4a`, her tune very slow, for a scene about Oda (needs a mood name in the game; optional).
 Credit line: "Original score played on VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples."
 
 Two hooks for DESIGN-afterlight.md (director's files, not mine):
 - an ending whose mood is grief, rain, storm or tension has no music: `sound.music(false)` (and `true` again after).
-  `grief.m4a` is already silent; rain, storm and tension still play in story scenes, very sparse.
+  `grief.m4a` is already silent; rain, storm and tension still play in story scenes.
 - `dawn` is the only place the theme is heard whole. In warm or dawn endings: `sound.music(false)` at line 0,
   then at line 3 `sound.scene('dawn'); sound.music(true)`.
 
@@ -51,6 +61,7 @@ Each burst advances one note of an eight-note tune; charge is that chord suspend
 The dry crack and sub thump stay with the sound effects; the burst music has no hit of its own.
 
 ## Rebuild
-On the render server, in `~/gamesnobacon/score`: `bash src/fetch.sh`, then `venv/bin/python src/afterlight.py`
-(crosswind.py, parallax.py the same; venv: numpy, scipy, soundfile), then `src/check.py <games>`, `src/harmony.py`,
-`src/demo.py`, and `node src/browsertest.mjs <playwright>` with score.js copied into `out/`. Licences in `licences/`.
+On a render server: `SCORE_ROOT=/dev/shm/score bash src/fetch.sh` (samples and venv; the RAM disk is wiped on
+shutdown, so this is how to get them back), then with the same `SCORE_ROOT`:
+`venv/bin/python src/afterlight.py`, `src/harmony.py`, `src/check.py afterlight afterlight-full`.
+Licences in `licences/`.

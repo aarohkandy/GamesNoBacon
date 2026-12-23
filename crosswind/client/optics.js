@@ -133,7 +133,7 @@ export function createOptics(renderer) {
     clipRange: { value: new THREE.Vector2() },
     clipToWorld: { value: new THREE.Matrix4() }, eyeToWorld: { value: new THREE.Matrix4() },
     clockTime: { value: 0 }, lightning: { value: 0 },
-    balance: { value: new THREE.Vector3(.792, 1.033, 1.291) },
+    balance: { value: new THREE.Vector3(.94, 1, 1.07) }, // small: the warm lamps are already corrected at source
     embers: { value: fires.map(f => new THREE.Vector3(f.x, f.y + 1.2, f.z)) }
   }
   const quad = (fragmentShader, toneMapped) => new FullScreenQuad(new THREE.ShaderMaterial({
@@ -163,11 +163,6 @@ export function createOptics(renderer) {
     blur.render(renderer)
   }
   function draw(scene, camera, time, flash) {
-    const trial = globalThis.lensTrial // capture scripts compare settings; remove after light-1
-    if (trial) {
-      uniforms.balance.value.fromArray(trial.balance ?? [.792, 1.033, 1.291])
-      renderer.toneMapping = trial.tonemap === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping
-    }
     renderer.setRenderTarget(hdr)
     renderer.clear()
     renderer.render(scene, camera)

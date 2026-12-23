@@ -3,7 +3,7 @@ import { FrameClock, type DeliveredFrame } from './camera-timing'
 
 const TARGET_FPS = 24
 const FRAME_TIMEOUT = 4000
-const INITIALIZATION_TIMEOUT = 25000
+const INITIALIZATION_TIMEOUT = 60000 // a busy laptop loads the models slowly
 
 function cameraError(error: unknown): Error {
   if (error instanceof DOMException) {
@@ -94,6 +94,7 @@ export class LocalCamera {
       this.clock = clock
       let suspendedAt = -Infinity
       let running = false
+      let answered = false
       let busy = false
       let lastSent = -Infinity
       let frameTimer = 0
@@ -136,6 +137,7 @@ export class LocalCamera {
         }
         window.clearTimeout(frameTimer)
         busy = false
+        answered = true
         if (!track.muted && !document.hidden && data.frame.time > suspendedAt) {
           this.onFrame(clock.deliver(data.frame, performance.now()))
         }
@@ -168,7 +170,8 @@ export class LocalCamera {
         lastVideoTime = video.currentTime
         lastSent = time
         busy = true
-        frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), FRAME_TIMEOUT)
+        // the very first picture compiles the model, which can take far longer than the rest
+        frameTimer = window.setTimeout(() => fail('Tracking stopped responding. Restart camera control.'), answered ? FRAME_TIMEOUT : FRAME_TIMEOUT * 5)
         const { videoWidth: width, videoHeight: height } = video
         const size: ImageBitmapOptions = campaign && width > 480
           ? { resizeWidth: 480, resizeHeight: Math.round(height * 480 / width), resizeQuality: 'low' }

@@ -1,0 +1,153 @@
+// Places, bodies and music for the story: kit/space.js and kit/score.js beside the synthesized sound.js.
+// main.js wraps its createSound() in wrap() and calls update() once a frame. The files are in public/audio/.
+import { visible } from '../shared/physics.js'
+import { createSpace } from './kit/space.js'
+import { createScore } from './kit/score.js'
+
+const MUSIC = .6
+const POWER = { spark: .25, lance: .6, full: 1, big: 1 }
+const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare wet slap is found by ear
+const warn = error => console.warn('Parallax music or ambience unavailable.', error)
+
+export function createSoundscape() {
+  let ctx, mix, score, base = null, space = null, ship = false, volume = .8, stem = 'title'
+  let people = new WeakMap(), fought = 0, charging = false, gaveAt = 0, given = false
+
+  const level = () => document.hidden ? 0 : volume
+  function play(name) {
+    stem = name
+    score?.set(name).catch(warn)
+  }
+  function open() {
+    if (ctx) return true
+    const Context = globalThis.AudioContext
+    if (!Context) return false
+    ctx = new Context()
+    mix = ctx.createGain()
+    mix.gain.value = level()
+    mix.connect(ctx.destination)
+    const music = ctx.createGain()
+    music.gain.value = MUSIC
+    music.connect(mix)
+    score = createScore(ctx, new URL('/audio/score/parallax/', location.href), music)
+    return true
+  }
+  // Browsers only let sound start from a click or a key.
+  function wake() {
+    if (document.hidden || !open()) return
+    ctx.resume().catch(warn)
+    base?.unlock().catch(warn)
+    play(stem)
+  }
+  addEventListener('pointerdown', wake, true)
+  addEventListener('keydown', wake, true)
+  document.addEventListener('visibilitychange', () => {
+    if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(warn)
+  })
+
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return
+    volume = Math.max(0, Math.min(1, value))
+    mix?.gain.setTargetAtTime(level(), ctx.currentTime, .015)
+  }
+
+  function clear() {
+    space?.dispose()
+    space = null
+    people = new WeakMap()
+    fought = 0
+    charging = given = false
+    score?.fizzle()
+  }
+  function enter(name) {
+    if (!open()) return
+    ship = name === 'ship'
+    space ??= createSpace(ctx, mix, {
+      base: new URL('/audio/space/', location.href),
+      walls: (from, to) => visible(from[0], from[2], to[0], to[2], from[1], 1.2) ? 0 : 1
+    })
+    // The ship keeps sound.js's dry hull; the street gets the rain bed in place of sound.js's.
+    if (ship) space.room('open')
+    else space.scene('blackout')
+    space.load('blackout').catch(warn)
+    play('explore')
+  }
+
+  function react(event) {
+    if (!space) return
+    if (event.type === 'burst') {
+      charging = false
+      space.duck(-18, .4, .6)
+      score.burst(POWER[event.tier] ?? .25).catch(warn)
+    } else if (event.type === 'fizzle') {
+      charging = false
+      score.fizzle()
+    } else if (event.type === 'give') {
+      // 'give' arrives every frame of one slow open: one note for the lot.
+      const now = performance.now()
+      if (now - gaveAt > 500) given = false
+      gaveAt = now
+      if (!given && event.open >= .25) {
+        given = true
+        score.give().catch(warn)
+      }
+    }
+  }
+
+  function update(camera, dt, crew, phase, light) {
+    if (!space) return
+    space.listener(camera)
+    for (const m of crew.members?.() || []) {
+      let body = people.get(m)
+      if (!body) people.set(m, body = space.person({ surface: ship ? 'metal' : SURFACE[m.look] ?? 'stone', wet: ship ? 0 : .4 }))
+      body.update([m.x, 0, m.z], dt)
+    }
+    const up = crew.alive()
+    // Held a few seconds, so the gap between two waves does not swap the music twice.
+    fought = (Array.isArray(up) ? up.length : Number(up) || 0) ? 4 : fought - dt
+    const ending = phase.startsWith('lamp')
+    play(ending ? 'ending' : fought > 0 ? 'fight' : 'explore')
+    const gathering = !ending && Math.max(light?.left?.charge || 0, light?.right?.charge || 0) > 0
+    if (gathering === charging) return
+    charging = gathering
+    if (gathering) score.charge().catch(warn)
+    else score.fizzle()
+  }
+
+  function wrap(sound) {
+    base = sound
+    return {
+      ...sound,
+      unlock() {
+        wake()
+        return sound.unlock()
+      },
+      setVolume(value) {
+        sound.setVolume(value)
+        setVolume(value)
+      },
+      scene(name) {
+        if (name === 'off') {
+          clear()
+          play('title')
+        } else enter(name)
+        sound.scene(space && name === 'rain' ? 'off' : name)
+      },
+      event(event) {
+        sound.event(event)
+        react(event)
+      },
+      // person() walks everyone, so sound.js's own footfall would double it.
+      crew(events) { sound.crew(space ? events?.filter(e => !(e.type === 'sound' && e.name === 'step')) : events) }
+    }
+  }
+
+  return {
+    wrap, update, setVolume,
+    title() { if (!space) play('title') },
+    stop() {
+      clear()
+      play(null)
+    }
+  }
+}

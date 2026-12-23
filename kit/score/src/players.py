@@ -102,6 +102,7 @@ class Song:
         self.seconds = np.concatenate([[0], np.cumsum(60 / speed[:-1] * .05)])
         self.rng = np.random.default_rng(seed)
         self.mix = e.Mix(float(self.t(bars * bar)), tail)
+        self.log, self.role = [], 'other'  # (who, midi, start, end, sound, gain) for harmony.py
 
     def t(self, beat):
         return float(np.interp(beat, self.grid, self.seconds))
@@ -143,6 +144,7 @@ class Song:
         n = m(note) if isinstance(note, str) else note
         x = e.play(samples, n, secs, float(np.clip(vel, .05, 1)), attack=attack, release=release, loop=loop,
                    vib=vib, swell=swell, detune=self.jitter(tune), slide_from=slide, offset=offset, rng=self.rng)
+        self.log.append((self.role, n, at, at + secs, x, gain))
         self.mix.add(e.filt(x, 'lowpass', cut), at, gain, pan, rev=rev)
 
     def line(self, who, start_bar, text, vel=.5, to=None, **kw):
@@ -150,6 +152,7 @@ class Song:
         notes = parse(text, self.b(start_bar), self.bar)
         first, last = notes[0][0], notes[-1][0]
         play = getattr(self, 'p_' + who)
+        self.role = who
         prev = None
         for i, (beat, note, beats, flags) in enumerate(notes):
             v = vel if to is None else vel + (to - vel) * (beat - first) / max(1e-9, last - first)
@@ -193,14 +196,14 @@ class Song:
                   loop=True, vib=vib if beats >= 1.5 else 0, swell=.2 if secs > 1.4 else 0, cut=cut, gain=gain,
                   pan=pan, rev=rev, tune=4., slide=m(note) - .9 if late else None)
 
-    def p_clarinet(self, note, beat, beats, v, gain=1., pan=.15, **kw):
+    def p_clarinet(self, note, beat, beats, v, gain=1.9, pan=.15, **kw):
         self._blown(bank('clarinet'), note, beat, beats, v, gain=gain, pan=pan, vib=0, air_gain=.07, cut=5200, **kw)
 
     def p_horn(self, note, beat, beats, v, gain=1., pan=.25, **kw):
         self._blown(bank('horn'), note, beat, beats, v, gain=gain, pan=pan, vib=4, air_gain=.06, cut=2800,
                     rev=.45, **kw)
 
-    def p_bassoon(self, note, beat, beats, v, gain=1., pan=-.2, **kw):
+    def p_bassoon(self, note, beat, beats, v, gain=1.35, pan=-.2, **kw):
         self._blown(bank('bassoon'), note, beat, beats, v, gain=gain, pan=pan, vib=0, air_gain=.055, cut=4200, **kw)
 
     def p_harmonica(self, note, beat, beats, v, gain=1., pan=-.05, **kw):
@@ -216,7 +219,9 @@ class Song:
         x = e.filt(x, 'lowpass', (750 + 1700 * v + max(0, n - 60) * 28) if felt else 7500)
         if pan is None:
             pan = float(np.clip((n - 56) / 70, -.35, .35))
-        self.mix.add(x, self._at(beat, late, spread), .75 * gain, pan, rev=.32)
+        at = self._at(beat, late, spread)
+        self.log.append(('piano', n, at, at + self.dur(beat, beats), x, .75 * gain))
+        self.mix.add(x, at, .75 * gain, pan, rev=.32)
 
     def keys(self, start_bar, text, vel=.35, to=None, **kw):
         notes = parse(text, self.b(start_bar), self.bar)
@@ -229,10 +234,12 @@ class Song:
     def pluck(self, who, beat, note, beats=1., vel=.5, gain=1., pan=0., rev=.25, release=.5, cut=9000):
         x = e.play(bank(who), m(note), self.dur(beat, beats), float(np.clip(vel + self.jitter(.03), .08, 1)),
                    attack=.002, release=release, detune=self.jitter(2), rng=self.rng)
+        self.log.append((who + ' pluck', m(note), self.t(beat), self.t(beat) + self.dur(beat, beats), x, gain))
         self.mix.add(e.filt(x, 'lowpass', cut), self.t(beat) + self.jitter(.007), gain, pan, rev=rev)
 
     def pad(self, who, beat, note, beats, vel=.35, *, attack=.8, release=1.2, swell=.4, gain=1., pan=0.,
             cut=4500, rev=.35):
+        self.role = who + ' pad'
         self.note(bank(who), note, self.t(beat) + self.jitter(.02), self.dur(beat, beats), vel, attack=attack,
                   release=release, swell=swell, cut=cut, gain=gain, pan=pan, rev=rev)
 

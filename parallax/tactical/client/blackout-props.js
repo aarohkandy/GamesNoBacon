@@ -37,7 +37,7 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
   }
   g.computeVertexNormals()
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
-  add('tarp', g, 0x4a5146)
+  add('tarp', g, 0x343a30)
   // Lashings over the top and down to the chassis.
   for (const u of [-.83, -.28, .2, .74]) {
     const px = x + u*(w/2 - .1)
@@ -124,8 +124,12 @@ export function buildProps(group) {
       if (!source.isMesh) return
       const material = /** @type {T.MeshStandardMaterial} */ (source.material)
       // Everything out here is wet.
-      material.roughness = .72
-      material.color.multiplyScalar(.8)
+      material.roughness = .78
+      material.color.multiplyScalar(name === 'old_tyre' ? .3 : .6)
+      // The bench's scan is carnival red; out here it is weathered green.
+      if (name === 'painted_wooden_bench') material.color.setRGB(.13, .24, .22)
+      // Only the drums are metal; the packed map would mirror the flash off wood and rubber.
+      if (!/Barrel|stove/.test(name)) { material.metalnessMap = null; material.metalness = 0 }
       const mesh = new T.InstancedMesh(source.geometry, lampLit(material, { grime: false }), placed.length)
       placed.forEach(([x, y, z, ry = 0, rx = 0, rz = 0], i) => {
         matrix.compose(new T.Vector3(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz, 'YXZ')), one)

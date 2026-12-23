@@ -1,5 +1,5 @@
 """Strand groom on any head mesh, baked to layered hair cards. Run inside Blender:
-  blender -b --factory-startup --python groom.py -- --head FILE --style mara|sil --out DIR
+  blender -b --factory-startup --python groom.py -- --head FILE --style sil|mara|teo|ines|oda --game --out DIR
           [--objects a,b] [--eyes "x,y,z x,y,z"]   (eye centres: LEFT then RIGHT, Blender Z-up after import)
 FILE: .glb .obj .ply or .blend. Head faces -Y after import. Eye objects (name has eye/sclera/iris) are found
 by themselves. Any unit: the head is normalised by the eye distance and the hair comes back in FILE's space.
@@ -42,15 +42,39 @@ STYLES = {
             ("hairline", 170, 3, .006, .0006, (14, 15), 12)]),
 }
 
-# cards for the games: many thin ones, colour and scalp baked light enough to survive a real-time hair shader
+# cards for the games. many thin ones; a hair-coloured scalp with a soft stippled edge; matte thin tips.
+# gloss scales the strand-id channel skin.js takes its highlights from: low = no grey sheen under hard lamps
+def cast(under, body, outer, hairline, baby, fly=90, segs=4):
+    return [("under", under, segs, .0078, .0010, (0, 1, 2, 3, 4, 5, 6, 7), 1),
+            ("body", body, segs, .0052, .0032, (4, 5, 6, 7, 8, 9, 10, 11), 1),
+            ("outer", outer, segs, .0036, .0056, (8, 9, 10, 11), 1),
+            ("fly", fly, 3, .0026, .007, (12, 13), 1),
+            ("hairline", hairline, 3, .0030, .0006, (14, 15), 1),
+            ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
+
 GAME = {
-    "sil": dict(base=(98, 52, 34), tip=(134, 76, 50), light=(174, 118, 84), aof=.66, fill=.95, layers=[
-        ("under", 240, 4, .0078, .0010, (0, 1, 2, 3, 4, 5, 6, 7), 1),
-        ("body", 480, 4, .0052, .0032, (4, 5, 6, 7, 8, 9, 10, 11), 1),
-        ("outer", 320, 4, .0036, .0058, (8, 9, 10, 11), 1),
-        ("fly", 90, 3, .0028, .008, (12, 13), 1),
-        ("hairline", 260, 3, .0032, .0006, (14, 15), 1)]),
+    "sil": dict(base=(86, 57, 40), tip=(120, 83, 58), light=(156, 118, 90), grey=0.0, part=-.024, wave=.0016, seed=11,
+                how="sil", gloss=.75, fill=.95, layers=cast(200, 420, 300, 240, 260)),
+    "mara": dict(base=(30, 22, 18), tip=(47, 35, 27), light=(68, 52, 40), grey=0.0, part=.019, wave=.0020, seed=3,
+                 how="mara", gloss=.40, fill=.96, layers=[
+        ("under", 110, 10, .0170, .0012, (0, 1, 2, 3, 4, 5), 1),
+        ("body", 166, 10, .0090, .0040, (2, 4, 6, 7, 8, 9), 1),
+        ("outer", 120, 10, .0052, .0068, (8, 9, 10, 11), 1),
+        ("face", 14, 10, .0048, .0032, (8, 9, 10, 11), 1),
+        ("fly", 40, 6, .0030, .009, (12, 13), 1),
+        ("hairline", 150, 3, .0032, .0006, (14, 15), 1),
+        ("baby", 200, 2, .0022, .0003, (12, 13), 1)]),
+    "teo": dict(base=(33, 25, 20), tip=(52, 40, 30), light=(76, 60, 46), grey=0.0, part=-.030, wave=.0008, seed=23,
+                how="sil", length=.48, gloss=.45, fill=.96, layers=cast(240, 520, 320, 300, 240, 60, 3)),
+    "ines": dict(base=(58, 46, 38), tip=(84, 70, 58), light=(118, 100, 84), grey=.36, part=.014, wave=.0012, seed=31,
+                 how="back", gloss=.6, fill=.92, layers=cast(120, 260, 170, 180, 200, 60, 6) + [
+        ("knot", 80, 10, .0060, .0, (4, 5, 6, 7, 8, 9), 1)]),
+    "oda": dict(base=(92, 84, 74), tip=(128, 120, 108), light=(166, 160, 150), grey=.80, part=.008, wave=.0022, seed=47,
+                how="back", gloss=.6, fill=.66, layers=cast(90, 230, 160, 150, 200, 90, 6) + [
+        ("knot", 56, 10, .0048, .0, (8, 9, 10, 11), 1)]),
 }
+GREY = (150, 145, 136)
+EXTEND = math.radians(4.5)
 
 def smooth(a, b, x):
     t = min(max((x - a) / (b - a), 0.0), 1.0)
@@ -191,7 +215,7 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
     p = root + n * .0005
     path = [p.copy()]
     part = st["part"] + .004 * math.sin(root.z * 90)
-    side = 1.0 if root.x > part else -1.0
+    side = 1.0 if root.x + rng.gauss(0, st.get("cross", 0)) > part else -1.0
     top = smooth(-.01, .06, root.y)
     front = smooth(-.07, .0, root.z)
     comb = V((side * 1.0, -.25 - .6 * front, -.55 + .4 * front)) * top + V((side * .08, -1.0, -.12)) * (1 - top)
@@ -255,7 +279,7 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
     p = root + n * .0005
     path = [p.copy()]
     part = st["part"] + .005 * math.sin(root.z * 70)
-    side = 1.0 if root.x > part else -1.0
+    side = 1.0 if root.x + rng.gauss(0, st.get("cross", 0)) > part else -1.0
     top = smooth(.03, .085, root.y)
     front = smooth(-.055, .005, root.z)
     back = smooth(-.10, -.15, root.z)
@@ -263,7 +287,7 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
     sweep = V((side * (1.0 if side > 0 else .55), -.22, .12 + .55 * front - .5 * (1 - front)))
     lie = V((side * .10, -1.0, -.45 + .3 * back))
     comb = sweep * top + lie * (1 - top)
-    length = (.030 + .040 * top + .014 * front * top) * rng.uniform(.62, 1.25) * (1 - .3 * back)
+    length = (.030 + .040 * top + .014 * front * top) * rng.uniform(.62, 1.25) * (1 - .3 * back) * st.get("length", 1)
     if kind == "hairline":
         length = rng.uniform(.008, .026)
     d = (tangent(comb, n) + n * (.16 + lift * 26 + (.10 if rng.random() < .1 else 0))).normalized()
@@ -287,6 +311,52 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
         path.append(p.copy())
     return path
 
+KNOT = V((0, -.030, -.175))  # low at the back of the head
+
+def grow_back(head, rng, root, n, th, segs_fine, lift, kind, st):
+    """drawn off the face and pinned low at the back, ears left clear"""
+    p = root + n * .0005
+    path = [p.copy()]
+    side = 1.0 if root.x + rng.gauss(0, st.get("cross", 0)) > st["part"] else -1.0
+    knot = KNOT + V((rng.gauss(0, .010), rng.gauss(0, .009), 0))
+    d = tangent(V((side * .7, .1, -1.0)), n)
+    d = (d + n * (.12 + lift * 20)).normalized()
+    phase = rng.random() * 6.28
+    stop = rng.uniform(.012, .034)
+    for i in range(70):
+        _, nn = head.nearest(p)
+        to = knot - p
+        over = smooth(-.085, -.02, p.z)  # from the front, over the top first
+        aim = to.normalized() * (1 - over) + V((side * .35, .15, -1.0)) * over
+        d = (d * .55 + tangent(aim, nn) * .45 + d.cross(nn) * math.sin(i * .5 + phase) * .06).normalized()
+        q = p + d * .0075
+        h = .0006 + lift * smooth(0, .03, i * .0075) * (1 - smooth(.06, .02, to.length))
+        q, _ = head.push(q, h)
+        if abs(q.x) > .058 and -.125 < q.z < -.052 and -.06 < q.y < .016:  # above the ear, never across it
+            q.y = .016 + rng.uniform(0, .004)
+        d = (q - p).normalized() if (q - p).length > 1e-6 else d
+        p = q
+        path.append(p.copy())
+        if (knot - p).length < stop:
+            break
+    return path
+
+def knot_guide(head, rng):
+    """one turn of hair coiled into the low knot"""
+    base, n = head.ray((KNOT - O).normalized())
+    axis = n.normalized()
+    u = axis.orthogonal().normalized(); w = axis.cross(u)
+    r = rng.uniform(.008, .024)
+    a0, turn = rng.random() * 6.28, rng.uniform(2.2, 4.4) * rng.choice((-1, 1))
+    lift = .006 + rng.uniform(0, .012) * (1 - r / .03)
+    pts = []
+    for i in range(16):
+        t = i / 15
+        a = a0 + turn * t
+        rr = r * (1 + .12 * math.sin(a * 2 + a0))
+        pts.append(base + u * math.cos(a) * rr + w * math.sin(a) * rr * .82 + axis * (lift + .003 * math.sin(a * 3)))
+    return pts
+
 def resample(path, n):
     seg = [(b - a).length for a, b in zip(path, path[1:])]
     cum = np.concatenate([[0], np.cumsum(seg)])
@@ -297,11 +367,17 @@ def resample(path, n):
 
 def make_guides(head, st, style):
     rng = random.Random(st["seed"])
-    grow = grow_mara if style == "mara" else grow_sil
+    grow = GROW[st.get("how", style)]
     guides = []
     for name, count, segs, width, lift, strips, kids in st["layers"]:
-        lo, hi = (0.0, .10) if name == "hairline" else ((.02, 9) if name != "under" else (.035, 9))
+        lo, hi = (0.0, .10) if name == "hairline" else (-.045, .06) if name == "baby" else ((.02, 9) if name != "under" else (.035, 9))
         picked = []
+        if name == "knot":
+            for _ in range(count):
+                pts, L = resample(knot_guide(head, rng), segs)
+                picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.7, 1.3), strip=rng.choice(strips), kids=kids, lift=0, m=1))
+            guides += picked
+            continue
         if name == "face":  # the loose front pieces that frame a bob: most on the side that is not tucked
             found = []
             while len(found) < count:
@@ -311,11 +387,20 @@ def make_guides(head, st, style):
             found = found[:count]
         else:
             found = roots(head, rng, count, lo, hi)
+        how = st.get("how", style)
         for root, n, m, th in found:
-            fine = 46 if style == "mara" else 14
+            fine = 46 if how == "mara" else 14
             path = grow(head, rng, root, n, th, fine, lift * rng.uniform(.75, 1.3), name, st)
-            if name == "hairline" and style == "mara":
+            if name == "hairline" and how == "mara":
                 path = path[:rng.randint(3, 7)]
+            if name == "baby":  # short fine ones that go their own way
+                keep = V((rng.gauss(0, .6), rng.gauss(-.2, .5), rng.gauss(0, .6)))
+                keep = tangent(keep, n) if keep.length > 1e-3 else V((0, -1, 0))
+                along = (path[min(2, len(path) - 1)] - path[0]).normalized()
+                along = (along + keep * .7 + n * .12).normalized()
+                L_ = rng.uniform(.005, .015)
+                bend = V((rng.gauss(0, .3), -.3, rng.gauss(0, .3)))
+                path = [path[0] + along * (L_ * t) + bend * (L_ * .4 * t * t) for t in (0, .35, .7, 1.0)]
             if len(path) < 3:
                 continue
             if name == "fly":  # strays leave the mass
@@ -326,6 +411,8 @@ def make_guides(head, st, style):
             pts, L = resample(path, segs)
             picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.75, 1.25) * (1 if L > .02 else .7),
                                strip=rng.choice(strips), kids=kids, lift=lift, m=m))
+            if name == "baby":
+                picked[-1]["width"] = width * rng.uniform(.7, 1.2)
         guides += picked
         print("INFO layer", name, len(picked), "mean length cm", round(100 * float(np.mean([g["L"] for g in picked])), 1))
     return guides
@@ -417,6 +504,8 @@ def box(a, r):
 
 def hair_colour(rng, st):
     base, tip, light = (np.array(st[k], np.float32) / 255 for k in ("base", "tip", "light"))
+    if rng.random() < st.get("grey", 0):
+        base = tip = np.array(GREY, np.float32) / 255 * rng.uniform(.75, 1.08)
     r = rng.random()
     if r < .09:
         base, tip = light * .8, light
@@ -452,12 +541,17 @@ def strip_atlas(st):
             taper = np.clip((end - t) / .22, 0, 1) ** .7
             width = (.55 + .75 * taper) * rng.uniform(.7, 1.25) * (.9 if i >= 14 else 1.0) * np.clip(t / .012 + .3, 0, 1)
             a, b = hair_colour(rng, st)
+            if "gloss" in st:
+                width = width * (1 - .55 * smooth_np(.4, 1.0, t))
             f = st.get("aof", .34)
             ao = (f + (1 - f) * depth ** .8) * (.62 + .38 * smooth_np(0, .22, t))
             col = (a + (b - a) * smooth_np(.15, .95, t)[:, None]) * ao[:, None] ** .8
             col *= (1 + .09 * np.sin(t * rng.uniform(20, 50) + own))[:, None]
             canvas.stroke(xy, width * (np.clip(taper * 2, 0, 1)), col.astype(np.float32), ao, t, rng.random())
-    return canvas.finish()
+    rgb, aux, flow, a = canvas.finish()
+    if "gloss" in st:
+        aux[..., 2] *= st["gloss"] * (1 - .85 * smooth_np(.45, 1.0, aux[..., 1]))
+    return rgb, aux, flow, a
 
 def smooth_np(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
@@ -468,10 +562,12 @@ def cap_maps(head, st, style, size=(2048, 1024)):
     w, h = size
     canvas = Canvas(w, h)
     rng = random.Random(st["seed"] + 200)
-    grow = grow_mara if style == "mara" else grow_sil
+    how = st.get("how", style)
+    grow = GROW[how]
+    ext = EXTEND if st.get("fill") else 0.0
     def uv(p):
         th, ph = angles(p)
-        lo = hairline_smooth(th)
+        lo = cap_lo(th, ext)
         return (th / (2 * math.pi) + .5) * w, h * (1 - (ph - lo) / (math.pi / 2 - lo)) - .5, th
     strokes = 0
     for root, n, m, th in roots(head, rng, 22000, -.02, 9):
@@ -480,8 +576,8 @@ def cap_maps(head, st, style, size=(2048, 1024)):
             continue
         path = [root + n * .0005]
         d = None
-        g = grow(head, rng, root, n, th, 10 if style == "mara" else 6, .0006, "cap", st)
-        keep = 3 if style == "mara" else 4
+        g = grow(head, rng, root, n, th, 10 if how == "mara" else 6, .0006, "cap", st)
+        keep = 3 if how == "mara" else 4
         g = g[:keep]
         if len(g) < 2:
             continue
@@ -499,16 +595,32 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         strokes += 1
     print("INFO cap strokes", strokes)
     rgb, aux, flow, a = canvas.finish()
-    if st.get("fill"):  # hair-coloured ground under the strokes: no bare parting, a ragged soft hairline
+    if st.get("fill"):  # hair-coloured ground under the strokes: no bare parting, a soft hairline shadow
         nr = np.random.default_rng(st["seed"] + 7)
-        streak = np.repeat(np.repeat(nr.random((h // 16, w // 3 + 1)), 16, 0), 3, 1)[:h, :w].astype(np.float32)
+        def noise(cx, cy):
+            g = nr.random((h // cy + 2, w // cx + 2)).astype(np.float32)
+            y, x = np.arange(h) / cy, np.arange(w) / cx
+            iy, ix = y.astype(int), x.astype(int)
+            fy, fx = (y - iy)[:, None].astype(np.float32), (x - ix)[None, :].astype(np.float32)
+            top = g[iy][:, ix] * (1 - fx) + g[iy][:, ix + 1] * fx
+            bot = g[iy + 1][:, ix] * (1 - fx) + g[iy + 1][:, ix + 1] * fx
+            return top * (1 - fy) + bot * fy
+        th = (np.arange(w) + .5) / w * 2 * math.pi - math.pi
+        lo = np.array([cap_lo(t, ext) for t in th], np.float32)
+        line = np.array([hairline_smooth(t) for t in th], np.float32) + math.radians(4.5)
         v = 1 - (np.arange(h, dtype=np.float32)[:, None] + .5) / h
-        under = smooth_np(.015, .15, v + (streak - .5) * .11) * st["fill"]
+        e = np.degrees(lo + (math.pi / 2 - lo) * v - line)  # degrees above the hairline
+        e = e + (noise(14, 14) - .5) * 5.0 + (noise(4, 22) - .5) * 3.0
+        streak, grain = noise(3, 14), noise(2, 3)
+        under = (.16 * smooth_np(-4.5, .5, e) * (.35 + 1.3 * grain) + (st["fill"] - .16) * smooth_np(-.5, 6.0, e))
+        under = np.clip(under * smooth_np(0, .02, v), 0, 1).astype(np.float32)
         base, tip = (np.array(st[k], np.float32) / 255 for k in ("base", "tip"))
-        ground = (base * .7 + tip * .3) * (.72 + .56 * streak)[..., None]
-        have = np.clip(a, 0, 1)[..., None]
+        if st.get("grey"):
+            base = base * .7 + np.array(GREY, np.float32) / 255 * .3
+        ground = (base * .75 + tip * .25) * (.70 + .50 * streak)[..., None]
+        have = np.clip(a, 0, 1)[..., None] * smooth_np(-3.5, 3.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
-        a = (a + under * (1 - a)).astype(np.float32)
+        a = (have[..., 0] + under * (1 - have[..., 0])).astype(np.float32)
     return rgb, aux, flow, a
 
 def hairline_smooth(th):
@@ -516,12 +628,17 @@ def hairline_smooth(th):
     xs, ys = zip(*HAIRLINE)
     return math.radians(float(np.interp(a, xs, ys)) - 4.5)
 
+def cap_lo(th, ext):
+    """lower edge of the scalp cap. the soft shadow reaches under the hairline, except over the ears"""
+    a = abs(math.degrees(th))
+    return hairline_smooth(th) - ext * (1 - smooth(66, 78, a) * smooth(120, 106, a))
+
 # ------------------------------------------------------------------ meshes
-def cap_mesh(head, nu=60, nv=13):
+def cap_mesh(head, ext=0.0, nu=60, nv=13):
     verts, uvs, nrms, faces = [], [], [], []
     for i in range(nu + 1):
         th = -math.pi + 2 * math.pi * i / nu
-        lo = hairline_smooth(th)
+        lo = cap_lo(th, ext)
         for j in range(nv + 1):
             t = j / nv
             ph = lo + (math.pi / 2 - .001 - lo) * t
@@ -550,7 +667,7 @@ def card_mesh(head, guides):
         vlen = 1.0
         for i in range(n + 1):
             s = i / n
-            w = g["width"] * .5 * (.62 + .38 * smooth(0, .18, s)) * (1 - .55 * smooth(.55, 1, s))
+            w = g["width"] * .5 * (.62 + .38 * smooth(0, .18, s)) * (1 - .78 * smooth(.45, 1, s))
             for k, u in ((-1, u0), (1, u1)):
                 p = V(pts[i]) + V(S[i]) * (w * k)
                 if i < 2:
@@ -684,16 +801,20 @@ def mask_alpha(path, cutoffs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--head", required=True)
-    ap.add_argument("--style", required=True, choices=list(STYLES))
+    ap.add_argument("--style", required=True, choices=["sil", "mara", "teo", "ines", "oda"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--objects", default="")
     ap.add_argument("--eyes", default="")
     ap.add_argument("--game", action="store_true")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     os.makedirs(args.out, exist_ok=True)
-    style, st = args.style, STYLES[args.style]
+    style = args.style
     if args.game:
-        st = {**st, **GAME.get(style, {})}
+        st = {**GAME[style], "cross": .0022}
+        # temples and sideburns come further down than a bare skull would suggest
+        HAIRLINE[:] = [(0, 23.0), (25, 22), (43, 15), (60, -1), (70, -26), (78, -31), (86, -6), (94, -5), (106, -12), (122, -33), (150, -45), (180, -48)]
+    else:
+        st = STYLES[style]
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     bvh, to_c, from_c, scale = load_head(args)
@@ -714,7 +835,7 @@ def main():
     m1 = card_material(name, img, {"hdHair": True, "hdMaps": {"aux": name + "_aux.png", "flow": name + "_flow.png"}})
     m2 = card_material(name + "_scalp", cimg, {"hdHair": True, "hdMaps": {"aux": name + "_scalp_aux.png"}})
     cards = add_mesh("hair", card_mesh(head, guides), m1, from_c, to_dir)
-    cap = add_mesh("hair_scalp", cap_mesh(head), m2, from_c, to_dir)
+    cap = add_mesh("hair_scalp", cap_mesh(head, EXTEND if st.get("fill") else 0.0), m2, from_c, to_dir)
     tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (cards, cap)}
     print("INFO tris", tris, "total", sum(tris.values()))
     bpy.ops.object.select_all(action="DESELECT")
@@ -722,10 +843,13 @@ def main():
     bpy.ops.export_scene.gltf(filepath=path(".glb"), export_format="GLB", use_selection=True, export_yup=True,
                               export_extras=True, export_image_format="AUTO", export_apply=False)
     mask_alpha(path(".glb"), {name: .3, name + "_scalp": .12})
-    strands(head, guides, st, from_c, scale, style)
-    bpy.ops.wm.save_as_mainfile(filepath=path("_strands.blend"), compress=True)
+    if not args.game:
+        strands(head, guides, st, from_c, scale, style)
+    if not args.game:
+        bpy.ops.wm.save_as_mainfile(filepath=path("_strands.blend"), compress=True)
     eyes = [list(from_c(V((IPD / 2 * s, 0, 0)))) for s in (1, -1)]
     json.dump(dict(style=style, tris=tris, atlas=[ATLAS_W, ATLAS_H], scalp=[2048, 1024], head=os.path.basename(args.head), eyes_blender=eyes),
               open(path(".json"), "w"), indent=1)
 
+GROW = dict(sil=grow_sil, mara=grow_mara, back=grow_back)
 main()

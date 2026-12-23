@@ -172,12 +172,12 @@ SPECS.update({
     "mara": M(macro=M(gender=0.0, age=.6, muscle=.5, weight=.42, height=.55, cupsize=.45, proportions=.8, race=M(caucasian=.85, asian=.15, african=0.0)),
               skin="young_caucasian_female", skin_rough=.46, hair="bob02", hair_color=(.05, .042, .04), hair_rough=.36, hair_lift=.0012, part_hair=True, eyes="grey",
               outfit="male_casualsuit05", colors=((.5, .38, .08), (.08, .085, .1)), boot_color=(.05, .04, .035),
-              coat=M(kind="oilskin", color=(.66, .47, .11), collar=.05, rough=.52, weave=3, hem=.01, flare=.035, belt=True, buttons=(.1, .08, .05), button_x=(.03,), trim=(.36, .25, .07), boot_t=.55),
+              coat=M(kind="oilskin", color=(.66, .47, .11), collar=.05, rough=.63, weave=3, hem=.01, flare=.035, belt=True, buttons=(.1, .08, .05), button_x=(.03,), trim=(.36, .25, .07), boot_t=.55),
               garments=mara, **CLOSE),
     "sil": M(macro=M(gender=0.0, age=.61, muscle=.58, weight=.52, height=.6, cupsize=.45, proportions=.6, race=M(caucasian=1.0, asian=0.0, african=0.0)),
              skin="young_caucasian_female2", freckles=True, skin_rough=.55, hair="short02", hair_color=(.50, .17, .06), eyes="green",
              outfit="male_casualsuit05", colors=((.1, .17, .12), (.09, .085, .08)), boot_color=(.13, .08, .045),
-             coat=M(kind="waxed", color=(.11, .19, .13), rough=.55, hem=.17, flare=.05, gap=.2, buttons=(.3, .22, .1), button_x=(.085,), trim=(.2, .13, .07), boot_t=.55),
+             coat=M(kind="waxed", color=(.11, .19, .13), rough=.68, hem=.17, flare=.05, gap=.2, buttons=(.3, .22, .1), button_x=(.085,), trim=(.2, .13, .07), boot_t=.55),
              garments=sil, **CLOSE),
 })
 CAST = M(caucasian=.85, asian=.15, african=0.0)  # Mara and Teo share it

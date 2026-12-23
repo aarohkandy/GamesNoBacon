@@ -1,7 +1,7 @@
 """ICT FaceKit (USC ICT, MIT) loader for Blender's python. Run once as a script to cache model.npz.
 Units cm, +Y up, +Z front. verts = neutral + sum w_id*dID + sum w_ex*dEX."""
 import os, sys, numpy as np
-ROOT = os.path.expanduser('~/gamesnobacon/face-a')
+ROOT = os.environ.get('FACE_ROOT') or os.path.expanduser('~/gamesnobacon/face-a')
 SRC = ROOT + '/src/ict/ICT-FaceKit-master/FaceXModel/'
 CACHE = ROOT + '/out/model.npz'
 
@@ -35,7 +35,7 @@ class Model:
         self.names = [str(s) for s in self.names]; self.mats = [str(s) for s in self.mats]
 
     def shape(self, w_id, expr=None):
-        v = self.neutral + np.tensordot(np.asarray(w_id, np.float32), self.ids, 1)
+        v = self.neutral + np.tensordot(np.asarray(w_id, np.float32), self.ids, 1) + getattr(self, 'offset', 0)
         for name, w in (expr or {}).items():
             v = v + w * self.ex[self.names.index(name)]
         return v

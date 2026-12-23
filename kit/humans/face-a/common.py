@@ -3,7 +3,25 @@ import os, sys, zlib, struct, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ict
 
-ROLES = {'sil': dict(seed=27, eye=(.30, .37, .36))}
+# seeds: (identity seed, weight). Mara and Teo carry 'oda' so the family reads. Shape numbers are cm.
+ODA = 38
+ROLES = {
+    'sil': dict(seeds=[(1, .80), (27, .45)], age=35, female=1, freckles=1, eye=(.27, .34, .25), brow=(.075, .036, .018),
+                shape=dict(ear=.76, earup=.45, tip=(.35, -.65), hook=.25, thin=.10, planes=.20, crease=.18, jaw=-.15, cheek=.20, bone=.45,
+                           hollow=.10, chin=-.1, point=.03, eyes=.16, eyesize=1.09, lips=1.08, short=.93, girth=.93)),
+    'mara': dict(seeds=[(85, .85), (ODA, .55)], age=34, female=1, freckles=0, eye=(.20, .14, .09), brow=(.016, .010, .007),
+                 shape=dict(ear=.80, earup=.35, tip=(.20, -.40), thin=.14, planes=.22, crease=.16, jaw=-.40, bone=.30,
+                            hollow=.12, point=.08, chin=.15, eyesize=1.04, mouth=1.13, lips=.80, pout=.38, short=.98, girth=.93)),
+    'teo': dict(seeds=[(39, .95), (ODA, .50)], age=27, female=0, freckles=0, eye=(.22, .15, .09), brow=(.022, .013, .008),
+                shape=dict(ear=.94, earup=.1, jaw=.60, chin=.55, brow=.60, planes=.28, crease=.14, bone=.15, hollow=.18, mouth=1.10, lips=.85,
+                           tip=(-.2, .2), ala=.18, eyesize=.95, deep=.18, girth=1.12, short=1.03)),
+    'ines': dict(seeds=[(13, 1.0)], age=58, female=1, freckles=0, eye=(.30, .37, .46), brow=(.11, .095, .085),
+                 shape=dict(ear=.88, earup=.2, planes=.30, crease=.22, thin=.12, hook=-.15, bone=.50, hollow=.32, deep=.10, hood=.14,
+                            jowl=.25, naso=.22, bags=.08, lips=.66, sunk=.15, short=1.04, jaw=.55, chin=.2, brow=.25, neck=.5)),
+    'oda': dict(seeds=[(ODA, 1.15)], age=61, female=1, freckles=0, eye=(.27, .22, .15), brow=(.30, .285, .27),
+                shape=dict(ear=1.02, earup=-.1, tip=(-.38, .10), hook=-.25, ala=.38, planes=.14, crease=.28, bone=.45, hollow=.55,
+                           sunk=.45, deep=.22, hood=.28, bags=.24, naso=.42, jowl=.62, lips=.55, eyesize=.95, short=.975, chin=.1, neck=1.0)),
+}
 LM = [1225,1888,1052,367,1719,1722,2199,1447,966,3661,4390,3927,3924,2608,3272,4088,3443,268,493,1914,2044,1401,3615,4240,4114,2734,2509,978,4527,4942,4857,1140,2075,1147,4269,3360,1507,1542,1537,1528,1518,1511,3742,3751,3756,3721,3725,3732,5708,5695,2081,0,4275,6200,6213,6346,6461,5518,5957,5841,5702,5711,5533,6216,6207,6470,5517,5966]
 SKIN = ('M_Face', 'M_BackHead')
 
@@ -32,5 +50,93 @@ def hairline(P, brow):
 
 def brow_y(v): return float(v[LM[17:27], 1].mean())
 
+def weights_id(role):
+    S = ROLES[role]['seeds']
+    return sum(w * ict.random_id(s) for s, w in S) / np.sqrt(sum(w * w for _, w in S))
+
+def shape_field(v, p):
+    """per-vertex offset (cm) on top of the identity: a smooth field, so every expression shape inherits it"""
+    Q = v.copy(); L = v[LM]
+    def G(c, r): return np.exp(-(((v - c) ** 2).sum(1)) / (2 * r * r))[:, None]
+    x, y, z = v[:, 0], v[:, 1], v[:, 2]; sx = np.sign(x)
+    def bump(c, r): return np.exp(-((y - c) / r) ** 2)
+    front = smooth(0, 4, z)
+    mir = lambda c, s: np.float32((s * abs(c[0]), c[1], c[2]))
+    # ears: shrink, lay back against the skull, lift
+    k = p.get('ear', 1)
+    w = smooth(6.9, 7.9, np.abs(x)) * smooth(-3.0, -1.8, y) * smooth(5.2, 4.0, y) * smooth(-4.2, -3.0, z) * smooth(3.4, 2.2, z)
+    root = np.stack([sx * 7.3, np.full_like(y, 1.4), np.full_like(z, .6)], 1)
+    d = v - root; d[:, 0] *= max(1 - (1 - k) * 2.4, .4) if k < 1 else k; d[:, 1:] *= k
+    Q += w[:, None] * (root + d - v + np.float32((0, p.get('earup', 0), 0)))
+    # nose: length, hook, tip width, side planes of the bridge, crease round each nostril
+    up, fwd = p.get('tip', (0, 0))
+    Q += G(L[30], 1.15) * np.float32((0, up, fwd))
+    Q += G(L[29], .95) * np.float32((0, 0, -p.get('hook', 0)))
+    Q[:, 0] -= (x - L[30, 0]) * p.get('thin', 0) * G(L[30] + np.float32((0, -.2, -.6)), .95)[:, 0]
+    for s, i in ((-1, 31), (1, 35)):
+        a = mir(L[i], s)
+        Q += G(a, .75) * np.float32((s * p.get('ala', 0), up * .25, 0))
+        Q += G(a + np.float32((s * .62, .30, -.25)), .30) * np.float32((0, 0, -p.get('crease', 0)))
+        for j, q in ((27, .7), (28, 1.0), (29, 1.0), (30, .5)):
+            Q += G(L[j] + np.float32((s * .80, -.1, -.55)), .36) * np.float32((-s * .35, 0, -1)) * p.get('planes', 0) * q
+    Q += G(L[28] + np.float32((0, 0, .1)), .45) * np.float32((0, 0, p.get('planes', 0) * .35))
+    # jaw, cheeks, temples
+    side = sx * smooth(2.6, 5.2, np.abs(x)) * front
+    Q[:, 0] += side * p.get('cheek', 0) * bump(.6, 2.2)
+    # the jaw reaches further back than the face, or widening it leaves a step in front of the ear
+    Q[:, 0] += sx * smooth(2.0, 5.0, np.abs(x)) * smooth(-2.5, 4.0, z) * p.get('jaw', 0) * bump(-3.8, 2.8) * smooth(-9.5, -6.0, y)
+    Q[:, 0] -= sx * p.get('temple', 0) * smooth(5.5, 6.8, np.abs(x)) * bump(4.8, 2.0) * smooth(2.6, 4.5, z)
+    for s in (1, -1):
+        Q += G(np.float32((s * 5.5, 1.5, 7.7)), 1.15) * np.float32((s * .8, .15, .6)) * p.get('bone', 0)
+        h = G(np.float32((s * 4.7, -1.4, 8.1)), 1.15) * p.get('hollow', 0); Q += h * np.float32((-s * .75, 0, -.75))
+        Q += G(np.float32((s * 6.3, 5.6, 6.0)), 1.3) * np.float32((-s, 0, -.4)) * p.get('sunk', 0)
+    c = L[8]
+    Q += G(c, 1.5) * np.float32((0, 0, p.get('chin', 0)))
+    Q[:, 0] -= x * p.get('point', 0) * G(c + np.float32((0, .6, -1.0)), 2.2)[:, 0]
+    # eyes: each globe with its lids and socket
+    for s in (1, -1):
+        c = np.float32((s * 2.93, 3.67, 7.77)); dist = np.sqrt(((v - c) ** 2).sum(1))
+        w = smooth(3.9, 2.1, dist)[:, None]
+        Q += w * (v - c) * (p.get('eyesize', 1) - 1)
+        Q[:, 0] += s * p.get('eyes', 0) * w[:, 0]
+        Q[:, 2] -= p.get('deep', 0) * w[:, 0]
+        Q += G(c + np.float32((s * .5, 1.35, 1.3)), .65) * np.float32((0, -p.get('hood', 0), 0))
+        Q += G(c + np.float32((0, -1.75, 1.0)), .6) * np.float32((0, -.3, 1)) * p.get('bags', 0)
+    Q[:, 2] += p.get('brow', 0) * bump(L[19, 1], .9) * front * smooth(6.0, 3.0, np.abs(x))
+    # age: folds from nose to mouth, jowls, loose neck
+    def groove(a, b, r, depth):
+        ab = b - a; t = np.clip((v - a) @ ab / (ab @ ab), 0, 1)
+        d = np.linalg.norm(v - a - t[:, None] * ab, axis=1)
+        return (np.exp(-(d / r) ** 2) * front)[:, None] * np.float32((0, 0, -depth))
+    if p.get('naso'):
+        for s, i, mc in ((-1, 31, 48), (1, 35, 54)):
+            a, m0 = L[i] + np.float32((s * .5, .5, -.3)), L[mc] + np.float32((s * .7, 0, -.4))
+            Q += groove(a, m0, .38, p['naso'])
+            Q += groove(L[mc] + np.float32((s * .35, -.4, -.3)), L[mc] + np.float32((s * .7, -2.0, -1.0)), .35, p['naso'] * .6)
+    for s, i in ((-1, 4), (1, 12)):
+        Q += G(L[i] + np.float32((-s * .4, .9, 1.0)), 1.05) * np.float32((s * .25, -1.0, .35)) * p.get('jowl', 0)
+    for gx in (-1.1, 1.1):  # two loose cords under the chin
+        Q += groove(np.float32((gx, -7.6, 8.0)), np.float32((gx * 1.5, -12.0, 5.5)), .45, -.45 * p.get('neck', 0))
+    Q += G(np.float32((0, -8.0, 7.5)), 1.6) * np.float32((0, -.6, .2)) * p.get('neck', 0)
+    mouth = (L[62] + L[66]) / 2
+    if p.get('lips', 1) != 1:
+        w = G(mouth, 1.0)[:, 0] * smooth(2.9, 1.9, np.abs(x))
+        Q[:, 1] += (mouth[1] - y) * (1 - p['lips']) * w * smooth(1.3, .8, np.abs(y - mouth[1]))
+    Q[:, 0] += x * (p.get('mouth', 1) - 1) * G(mouth, 1.6)[:, 0]
+    Q[:, 2] -= p.get('pout', 0) * G(mouth + np.float32((0, 0, .4)), 1.1)[:, 0]
+    # neck girth: thick under Teo, slight under the young women; nothing moves at the seam below
+    g = p.get('girth', 1) - 1
+    if g:
+        w = smooth(-6.5, -9.0, y) * smooth(-14.5, -11.5, y)
+        Q[:, 0] += g * w * x; Q[:, 2] += g * w * (z - 2.0)
+    # height of everything under the eyes: mid-face and chin together
+    f = p.get('short', 1)
+    if f != 1:
+        t = np.clip(3.0 - y, 0, None)
+        Q[:, 1] += (1 - f) * t * smooth(0, 1.6, t) * smooth(-13.5, -8.0, y) * front
+    return (Q - v).astype(np.float32)
+
 def neutral(role):
-    m = ict.Model(); return m, m.shape(ict.random_id(ROLES[role]['seed']))
+    m = ict.Model(); v = m.shape(weights_id(role))
+    m.offset = shape_field(v, ROLES[role]['shape'])
+    return m, v + m.offset

@@ -219,7 +219,6 @@ export function createLens(renderer, options = {}) {
   }
 
   function render(scene, camera, overlay, overlayCamera, dt = 1 / 60) {
-    if (globalThis.lensTrial) set(globalThis.lensTrial) // capture scripts compare settings; remove after light-1
     renderer.getDrawingBufferSize(size)
     const inside = frame ? frame.begin(scene, camera, size.x, size.y) : { width: size.x, height: size.y }
     if (!targets || targets.w !== size.x || targets.h !== size.y || targets.rw !== inside.width || targets.rh !== inside.height)

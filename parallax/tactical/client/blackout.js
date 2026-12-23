@@ -1,13 +1,15 @@
 // Rain District with the grid down. Every collision footprint gets believable
 // masonry, steel and timber; geometry is merged into one mesh per material.
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { lamps, lampLit, lampState } from './blackout-light.js'
 import { textured } from './blackout-textures.js'
 import { interiorMaterial, roomPane } from './blackout-interiors.js'
+import { lampRain } from './blackout-rain.js'
 import { buildProps, tarpedCart, washing } from './blackout-props.js'
 
 const SKIN = .24
@@ -40,13 +42,30 @@ function materials() {
     planks: solid('planks', 1.5),
     trim: flat({ color: 0x3a3d40, roughness: .42, metalness: .72 }),
     glass: flat({ color: 0x2a3a48, roughness: .08, metalness: .9, envMapIntensity: 2.6 }, { glass: true }),
-    shutter: solid('shutter', 1.6, { metalness: .3 }),
+    shutter: solid('shutter', 1.6, { metalness: .2, normalScale: new T.Vector2(.5, .5) }),
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
-    candle: new T.MeshBasicMaterial({ vertexColors: true }),
     room: interiorMaterial(),
     tarp: solid('hessian', .7, { normalScale: new T.Vector2(2, 2), side: T.DoubleSide }),
   }
+}
+
+// Cast concrete after years on a quay: uneven faces, knocked-off corners.
+function chipped(source, h) {
+  const split = new TessellateModifier(.24, 4).modify(source)
+  split.deleteAttribute('normal')
+  split.deleteAttribute('uv')
+  const g = mergeVertices(split)
+  const p = g.attributes.position
+  const n = (x, y, z) => Math.sin(x*7.3 + y*5.1) * Math.sin(y*8.7 - z*6.2) * Math.sin(z*7.7 + x*3.9)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const bite = y > h - .08 ? Math.max(0, n(x*.7, y, z*.7) - .08)*.2 : 0
+    p.setXYZ(i, x + n(y, z, x)*.01, y - bite, z + n(x, y, z)*.01)
+  }
+  g.computeVertexNormals()
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
+  return g
 }
 
 // World-space UVs at true scale, so every scan tiles in metres.
@@ -71,7 +90,7 @@ export function buildBlackout(group, quality = 'medium') {
     if (map && mats[key].userData.tile) worldUV(g, mats[key].userData.tile)
     // Black wet masonry: scans sit well under their dry albedo.
     color.set(tint)
-    if (key !== 'lamp' && key !== 'candle') color.multiplyScalar(.74)
+    if (key !== 'lamp') color.multiplyScalar(.74)
     const c = new Float32Array(g.attributes.position.count*3)
     for (let i = 0; i < c.length; i += 3) color.toArray(c, i)
     g.setAttribute('color', new T.BufferAttribute(c, 3))
@@ -110,22 +129,12 @@ export function buildBlackout(group, quality = 'medium') {
       if (!batches.has('room')) batches.set('room', [])
       batches.get('room').push(pane)
     } else if (style === 'candle') {
-      // A lit room behind half drawn cloth.
-      const g = new T.PlaneGeometry(ow, oh, 6, 6)
-      const n = f.at(1, 0, 0), o = f.at(0, 0, 0)
-      g.rotateY(Math.atan2(o[2]-n[2], n[0]-o[0]))
       const [x,,z] = f.at(u, mid, v)
-      g.translate(x, mid, z)
-      const flat = g.toNonIndexed(), p = flat.attributes.position
-      const tints = new Float32Array(p.count*3)
-      for (let i = 0; i < p.count; i++) {
-        const along = Math.hypot(p.getX(i)-x, p.getZ(i)-z), rise = p.getY(i)-mid
-        const e = Math.max(.02, 1 - Math.hypot(along*1.5, (rise+oh*.3)*1.1)*1.05)
-        tints.set([1.5*e*e+.035, .62*e*e+.012, .18*e*e*e], i*3)
-      }
-      flat.setAttribute('color', new T.BufferAttribute(tints, 3))
-      if (!batches.has('candle')) batches.set('candle', [])
-      batches.get('candle').push(flat)
+      // A negative seed tells the room that somebody left a candle burning in it.
+      const pane = roomPane(ow, oh, .9, -1 - Math.abs(x*7.13 + z*3.71) % 97)
+      pane.rotateY(Math.atan2(f.nx, f.nz)).translate(x, mid, z)
+      if (!batches.has('room')) batches.set('room', [])
+      batches.get('room').push(pane)
       f.put('planks', u - ow*.34, mid, v+.04, ow*.3, oh, .02, 0x241a14)
     } else f.put('glass', u, mid, v, ow, oh, .02, 0xffffff)
     for (const s of [-1,0,1]) f.put('planks', u + s*(ow/2-.03), mid, v+.05, .06, oh, .06, 0x55524c)
@@ -192,7 +201,7 @@ export function buildBlackout(group, quality = 'medium') {
           const up = p.getY(i) + tall/2, rib = (up/.088) % 1
           // Flat slat, then a tight rolled joint; a kick dent low down and a sag where it was levered.
           const dent = Math.exp(-((p.getX(i) - w*.18)**2*14 + (up - .5)**2*9))*.035
-          p.setZ(i, (rib < .72 ? .012*Math.sin(rib/.72*Math.PI) : -.012) - dent)
+          p.setZ(i, (rib < .72 ? .008*Math.sin(rib/.72*Math.PI) : -.008) - dent)
           if (gap) p.setY(i, p.getY(i) + (1 - up/tall)**3*.09*(.5 + p.getX(i)/w))
         }
         curtain.computeVertexNormals()
@@ -346,20 +355,30 @@ export function buildBlackout(group, quality = 'medium') {
     box('iron', x, h-.04, z, w-.2, .05, d-.2, 0x55504a, .015)
   }
 
+  // Sandbags against the flood, slumped into each other.
   function blocks(b) {
     const { x, z, w, h, d } = b
-    const courses = Math.max(1, Math.round(h/.52)), ch = h/courses
-    const long = w >= d, span = long ? w : d
-    for (let j = 0; j < courses; j++) {
-      const n = Math.max(1, Math.round(span/1.25))
+    const long = w >= d, span = long ? w : d, deep = long ? d : w
+    const courses = Math.max(1, Math.round(h/.24)), ch = h/courses
+    const rows = Math.max(1, Math.round(deep/.42)), rd = deep/rows
+    const n = Math.max(1, Math.round(span/.66)), step = span/n
+    for (let j = 0; j < courses; j++) for (let r = 0; r < rows; r++) {
+      // Only the faces of the stack are ever seen.
+      if (j < courses-1 && r > 0 && r < rows-1) continue
       for (let i = 0; i < n + (j%2); i++) {
-        const step = span/n, a = Math.max(0, (i - (j%2)*.5)*step), c = Math.min(span, (i+1 - (j%2)*.5)*step)
-        const u = (a+c)/2 - span/2, len = c-a-.025
-        const bw = (long ? len : w - rand()*.1) - .012, bd = (long ? d - rand()*.1 : len) - .012
-        const block = chamfer(bw, ch - .022 - rand()*.02, bd, .03 + rand()*.05)
-        const askew = j === courses-1 ? .09 : .028
-        block.rotateY((rand()-.5)*askew).rotateZ(long ? (rand()-.5)*.02 : 0)
-        add('concrete', block.translate(x + (long ? u + (rand()-.5)*.04 : (rand()-.5)*.03), ch*(j+.5) - (j === courses-1 ? rand()*.02 : 0), z + (long ? (rand()-.5)*.03 : u + (rand()-.5)*.04)), [0x8d877c,0x6c6a64,0x7d7466,0x5d5c58,0x857c70][(rand()*5)|0])
+        const a = Math.max(0, (i - (j%2)*.5)*step), c = Math.min(span, (i+1 - (j%2)*.5)*step)
+        const u = (a+c)/2 - span/2 + (rand()-.5)*.05, v = (r+.5)*rd - deep/2 + (rand()-.5)*.06, len = c-a
+        const bag = new T.SphereGeometry(1, 9, 6), p = bag.attributes.position
+        const squash = k => Math.sign(k)*Math.abs(k)**.45
+        for (let q = 0; q < p.count; q++) {
+          const px = squash(p.getX(q)), py = squash(p.getY(q)), pz = squash(p.getZ(q))
+          // Tied ends pinch, the belly spreads under the weight above.
+          const tie = 1 - .42*Math.max(0, Math.abs(px) - .72)/.28
+          p.setXYZ(q, px*len*.52, py*ch*.62*tie, pz*rd*.52*tie*(1 - py*.08))
+        }
+        bag.computeVertexNormals()
+        bag.rotateY((rand()-.5)*.14 + (long ? 0 : Math.PI/2)).rotateZ((rand()-.5)*.05)
+        add('tarp', bag.translate(x + (long ? u : v), ch*(j+.46), z + (long ? v : u)), [0x8a7a58,0x6e6248,0x7d735c,0x5f5a48][(rand()*4)|0])
       }
     }
   }
@@ -378,7 +397,7 @@ export function buildBlackout(group, quality = 'medium') {
       if (long) g.rotateY(Math.PI/2)
       const u = -span/2 + len*(i+.5)
       g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
-      add('concrete', g, [0x8e8a80,0x7b786f,0x847d70][i%3])
+      add('concrete', chipped(g, h), [0x6f6c64,0x5c5a54,0x666158][i%3])
       // Faded hazard paint on the crest.
       for (let k = -1; k <= 1; k++) box('trim', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
     }
@@ -533,7 +552,7 @@ export function buildBlackout(group, quality = 'medium') {
     geometry.computeBoundingSphere()
     const mesh = new T.Mesh(geometry, mats[key])
     mesh.name = 'Rain District / ' + key
-    mesh.castShadow = !['lamp','candle','glass','room'].includes(key)
+    mesh.castShadow = !['lamp','glass','room'].includes(key)
     mesh.receiveShadow = mesh.material.isMeshStandardMaterial
     mesh.matrixAutoUpdate = false
     root.add(mesh)
@@ -542,51 +561,25 @@ export function buildBlackout(group, quality = 'medium') {
   group.add(root)
   buildProps(group)
 
-  // Halos around the fixtures and soft cones of lit rain below them: two draws.
-  const glow = new T.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true,
-    vertexShader: `
-      attribute float fade; varying float vFade; varying vec3 vN, vE;
-      void main(){ vFade = fade; vec4 p = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vE = -p.xyz; gl_Position = projectionMatrix*p; }`,
-    fragmentShader: `
-      varying float vFade; varying vec3 vN, vE;
-      void main(){
-        float soft = pow(abs(dot(normalize(vN), normalize(vE))), 2.5);
-        float near = smoothstep(.6, 3.5, length(vE));
-        gl_FragColor = vec4(vec3(1., .46, .12)*soft*vFade*vFade*near*.13, 1.);
-      }`
-  })
-  const hazed = lamps.filter(l => l.fixture && l.power >= .5)
-  const cones = hazed.map(l => {
-    const drop = l.y - .05
-    const g = new T.ConeGeometry(Math.min(1.9, drop*.62), drop, 20, 1, true).translate(l.x, l.y-drop/2, l.z)
-    const p = g.attributes.position
-    g.setAttribute('fade', new T.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => (p.getY(i)-(l.y-drop))/drop), 1))
-    return g
-  })
-  const cone = new T.Mesh(mergeGeometries(cones), glow)
-  cone.name = 'Rain District / lamp haze'
-  cone.renderOrder = 12
-  cone.userData.skipDeckReflection = true
-  group.add(cone)
+  // No painted halos: a lamp shows by its pool, its wall and the rain falling through it.
+  const rain = lampRain(low ? 60 : 130)
+  group.add(rain.mesh)
 
   // Dynamic lights follow the four lamps nearest the eye (avatars, wet glints).
-  const pool = Array.from({ length: 4 }, () => new T.PointLight(0xff8a2a, 0, 9, 2))
+  const pool = Array.from({ length: 4 }, () => new T.PointLight(0xffc084, 0, 9, 2))
   group.add(...pool)
   const real = lamps.filter(l => l.fixture)
   // Unlit lamps lose their bulb and haze. Merged meshes, so rewrite their ranges.
   const bulbColor = /** @type {T.Mesh} */ (root.getObjectByName('Rain District / lamp')).geometry.attributes.color
-  const fade = cone.geometry.attributes.fade, full = fade.array.slice()
-  const glowing = new T.Color(0xff9a3a).multiplyScalar(5)
+  const glowing = new T.Color(0xffc48a).multiplyScalar(3.2)
   let version = -1
   function relight() {
     version = lampState.version
-    const each = bulbColor.count/bulbs.length, per = fade.count/hazed.length
+    const each = bulbColor.count/bulbs.length
     bulbs.forEach((l, i) => {
       for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, l.lit ? glowing.r : .004, l.lit ? glowing.g : .002, l.lit ? glowing.b : .001)
     })
-    hazed.forEach((l, i) => { for (let k = i*per; k < (i+1)*per; k++) fade.array[k] = l.lit ? full[k] : 0 })
-    bulbColor.needsUpdate = fade.needsUpdate = true
+    bulbColor.needsUpdate = true
   }
   // Grid down: almost no sky. night.js set the scene for a moonlit city; take it to black.
   function darken() {
@@ -612,6 +605,7 @@ export function buildBlackout(group, quality = 'medium') {
       const sorted = real.filter(l => l.lit).map(l => ({ l, d2: (l.x-eye.x)**2 + (l.z-eye.z)**2 })).sort((a, b) => a.d2-b.d2)
       const edge = sorted[pool.length]?.d2 ?? 1e4
       pool.forEach((light, i) => {
+        rain.lamp(i, sorted[i]?.l)
         if (!sorted[i]) return void (light.intensity = 0)
         const { l, d2 } = sorted[i]
         light.position.set(l.x, l.y-.15, l.z)
@@ -619,6 +613,7 @@ export function buildBlackout(group, quality = 'medium') {
         light.intensity = 10 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
       })
     }
-    mats.candle.color.setScalar(.92 + .09*Math.sin(time*9.7) + .06*Math.sin(time*23.3))
+    rain.time(time)
+    mats.room.userData.time.value = time
   }
 }

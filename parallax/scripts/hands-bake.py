@@ -556,9 +556,14 @@ for index, o in enumerate(arms):
     plate = mix(plate, (.24, .17, .12), smooth(.93, .99, edge) * smooth(.4, .6, m3) * .7)
     color = color + (plate - color) * (nail * .92)[:, None]
     color = color * (1 - beads * .08)[:, None]
+    # a night's work on them: grime in blotches, blood close under the cold skin, never one even tone
+    grime = smooth(.5, .78, vnoise(p, .009, 22) * .6 + vnoise(p, .0028, 23) * .4)
+    color = mix(color, (.22, .17, .13), grime * .32 * (1 - nail))
+    color = color * (1 + (vnoise(p, .028, 24) - .5) * .28)[:, None]
+    color = mix(color, (.56, .26, .24), smooth(.55, .8, vnoise(p, .007, 25)) * .16 * (1 - nail))
 
-    rough = .5 + (m2 - .5) * .14 + (m3 - .5) * .1 + pore * .06 + creased * .12
-    rough = rough + (.3 - rough) * smooth(.52, .72, vnoise(p, .013, 21)) * .9   # wet patches
+    rough = .64 + (m2 - .5) * .2 + (m3 - .5) * .16 + pore * .08 + creased * .12
+    rough = rough + (.27 - rough) * smooth(.58, .74, vnoise(p, .013, 21)) * .9   # wet patches
     rough = rough + (.2 - rough) * nail
     rough = rough + (.05 - rough) * beads
 

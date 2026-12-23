@@ -37,17 +37,17 @@ export function fabric(kind) {
       if (kind === 'wool') {
         const rib = ((x + (Math.floor(x / 16) % 2 ? y : n - y)) % 8) / 8
         height[i] = 0.9 * Math.abs(rib - 0.5) + 0.7 * grain
-        value = 0.6 + 0.4 * Math.abs(rib - 0.5) + 0.2 * grain
+        value = 0.8 + 0.16 * Math.abs(rib - 0.5) + 0.14 * grain
       } else {
         const cell = smooth(x, y, 4), crease = Math.abs(smooth(x, y, 32) - 0.5)
         height[i] = 1.1 * cell + 20.8 * Math.min(crease, 0.09)
-        value = 0.74 + 0.16 * cell + (crease < 0.03 ? 0.22 : 0)
+        value = 0.86 + 0.1 * cell + (crease < 0.03 ? 0.06 : 0)
       }
       // Rain patches and wear.
       const patch = smooth(x, y, 32) * 0.65 + smooth(x, y, 8) * 0.35
-      const c = Math.min(255, 255 * value * (0.68 + 0.55 * patch))
+      const c = Math.min(255, 255 * value * (0.76 + 0.22 * patch))
       colour.set([c, c, c, 255], i * 4)
-      const r = kind === 'wool' ? 235 + 20 * grain : 95 + 150 * patch
+      const r = kind === 'wool' ? 235 + 20 * grain : 150 + 80 * patch
       rough.set([255, Math.min(255, r), 0, 255], i * 4)
     }
   }
@@ -180,7 +180,7 @@ export function weather(geometry, eye, variant, male, capped) {
     const rgb = [1, 1, 1]
     const mix = (amount, r, g, b) => [r, g, b].forEach((c, k) => { rgb[k] *= 1 + (c - 1) * amount })
     mix(Math.min(1, near(x, y, z, 0, eye.y - 0.095, 0.085) * 1.8) * (male ? [1, 0.55, 0.85][variant] : 0), 0.56, 0.56, 0.6)
-    mix(Math.max(near(x, y, z, 0.048, eye.y - 0.04, 0.038), near(x, y, z, -0.048, eye.y - 0.04, 0.038)), 1.08, 0.78, 0.74)
+    mix(Math.max(near(x, y, z, 0.048, eye.y - 0.04, 0.038), near(x, y, z, -0.048, eye.y - 0.04, 0.038)), 1.02, 0.86, 0.83)
     mix(Math.max(near(x, y, z, 0.032, eye.y - 0.004, 0.032), near(x, y, z, -0.032, eye.y - 0.004, 0.032)), 0.72, 0.64, 0.66)
     mix(Math.min(1, near(x, y, z, side * 0.04, eye.y - 0.055, 0.05) * 1.6), 0.5, 0.47, 0.45)
     if (capped) mix(THREE.MathUtils.smoothstep(y, eye.y - 0.022, eye.y + 0.004), 0.36, 0.36, 0.4)

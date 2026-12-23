@@ -19,15 +19,53 @@ const loaders = {
       const renderer = new T.WebGLRenderer();
       return createSet(name, { renderer, quality: 'medium' });
     };`,
+  // Blackwater as storm-scene.js stages it, minus fires, weather and anything that moves or changes.
+  // Avenue lamps are the switchable map ("lamp"); everything else is "sky". Keep pendants in step with storm-scene.js.
+  crosswind: `
+    import * as T from 'three';
+    import { setScanQuality, materialsReady } from '/client/materials.js';
+    import { buildRainStreet } from '/client/rainstreet.js';
+    import { buildSkyline } from '/client/skyline.js';
+    import { buildCity } from '/client/city.js';
+    import { buildStreetProps } from '/client/streetprops.js';
+    import { buildWrecks } from '/client/wrecks.js';
+    import { buildRailControls } from '/client/rail-controls.js';
+    import { buildLamps } from '/client/lamps.js';
+    import { bounds } from '/shared/storm.js';
+    window.build = async () => {
+      setScanQuality('medium');
+      const scene = new T.Scene();
+      for (const make of [buildRainStreet, buildSkyline, buildCity, buildStreetProps, buildWrecks, buildRailControls]) make(scene, 'medium');
+      const lamps = buildLamps(scene, 'medium');
+      await materialsReady();
+      const linear = hex => new T.Color(hex).toArray();
+      const point = (x, y, z, hex, power, avenue) => ({ type: 'PointLight', color: linear(hex), intensity: power, distance: 0,
+        p: [x, y, z], to: null, shadow: false, lamp: !!avenue, group: avenue ? 'lamp' : 'sky' });
+      const pendants = [
+        ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => [x, 2.72, z, 0xffc98e, 18])),
+        ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => [x, 2.72, z, 0xffdfb0, 18])),
+        ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => [x, 2.86, z, 0xc4d4c0, 11]))];
+      const lights = [
+        ...pendants.map(p => point(...p)),
+        ...lamps.bulbs.map(b => point(b.at.x, b.at.y - .34, b.at.z, 0xffc486, 66 * b.strength * b.scale, b.avenue)),
+        { type: 'HemisphereLight', color: linear(0x9db8e6), ground: linear(0x4a4038), intensity: .36, p: [0, 10, 0], to: null },
+        { type: 'DirectionalLight', color: linear(0xc8dbff), intensity: 1.15, p: [-20, 50, -38], to: [0, 0, 0], shadow: true, group: 'sky' }];
+      const { minX, maxX, minZ, maxZ } = bounds;
+      return { group: scene, lights, practicals: [], exclude: 'tram|signal|^Change /',
+        walk: { floorY: 0, polygon: [[minX, minZ], [maxX, maxZ]] }, anchors: {} };
+    };`,
 };
-const html = `<!doctype html><script type="importmap">{"imports":{"three":"/assets/vendor/three/three.module.min.js","three/addons/":"/assets/vendor/three/addons/"}}</script>
+const three = game === 'afterlight' ? ['/assets/vendor/three/three.module.min.js', '/assets/vendor/three/addons/']
+  : ['/node_modules/three/build/three.module.js', '/node_modules/three/examples/jsm/'];
+const html = `<!doctype html><script type="importmap">{"imports":{"three":"${three[0]}","three/addons/":"${three[1]}"}}</script>
 <script type="module">${loaders[game]}</script>`;
 
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const server = createServer((req, res) => {
   const path = decodeURIComponent(req.url.split('?')[0]);
   if (path === '/__bake') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(html);
-  const file = join(root, path);
+  let file = join(root, path);
+  if (!existsSync(file)) file = join(root, 'public', path); // vite games keep assets there
   if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
   res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
@@ -51,6 +89,8 @@ const dump = await page.evaluate(async name => {
   const averages = new Map();
   function average(map) { // mean linear colour of a texture: all a bounce needs
     if (!map?.image) return [1, 1, 1];
+    if (map.image.data) return [1, 1, 1]; // data textures: not used for colour in these sets
+    if (map.image.length || !map.image.width) return [1, 1, 1];
     if (!averages.has(map)) {
       g.clearRect(0, 0, 16, 16);
       g.drawImage(map.image, 0, 0, 16, 16);
@@ -63,8 +103,11 @@ const dump = await page.evaluate(async name => {
   const chunks = [], meshes = [], lights = [], seen = {};
   const lamps = new Set(set.practicals.map(p => p.light).filter(Boolean));
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const skip = set.exclude && new RegExp(set.exclude, 'i');
+  const skipped = o => { for (; o && skip; o = o.parent) if (skip.test(o.name)) return true; return false; };
   set.group.traverse(o => {
     if (o.isLight) {
+      if (set.lights) return;
       const e = o.matrixWorld.elements;
       const to = o.target ? [o.target.matrixWorld.elements[12], o.target.matrixWorld.elements[13], o.target.matrixWorld.elements[14]] : null;
       lights.push({
@@ -77,7 +120,7 @@ const dump = await page.evaluate(async name => {
     if (!o.isMesh) return;
     const n = seen[o.name] = (seen[o.name] ?? -1) + 1;
     const m = o.material;
-    if (o.isInstancedMesh || o.isSkinnedMesh || !m.isMeshStandardMaterial || m.transparent || m.visible === false || !shown(o)) return;
+    if (o.isInstancedMesh || o.isSkinnedMesh || !m.isMeshStandardMaterial || m.transparent || m.visible === false || !shown(o) || skipped(o)) return;
     const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     geo.applyMatrix4(o.matrixWorld);
     const P = geo.attributes.position, N = geo.attributes.normal, C = m.vertexColors ? geo.attributes.color : null;
@@ -89,14 +132,15 @@ const dump = await page.evaluate(async name => {
         data[i * 9 + 6 + k] = Math.min(.9, m.color.toArray()[k] * avg[k] * tint);
       }
     }
-    meshes.push({ id: `${o.name}#${n}`, count: P.count });
+    const mean = [0, 1, 2].map(k => { let s = 0; for (let i = 0; i < P.count; i++) s += data[i * 9 + 6 + k]; return +(s / P.count).toFixed(3); });
+    meshes.push({ id: `${o.name}#${n}`, count: P.count, albedo: mean });
     chunks.push(data);
   });
   const blob = new Blob(chunks);
   const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(blob); });
   const xs = set.walk?.polygon?.map(p => p[0]), zs = set.walk?.polygon?.map(p => p[1]);
   const anchors = Object.values(set.anchors ?? {}).map(a => a.p);
-  return { b64, meshes, lights, anchors, floor: set.walk?.floorY ?? 0,
+  return { b64, meshes, lights: set.lights ?? lights, anchors, floor: set.walk?.floorY ?? 0,
     walk: xs ? [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] : null };
 }, name);
 
@@ -104,6 +148,7 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'dump.bin'), Buffer.from(dump.b64, 'base64'));
 delete dump.b64;
 writeFileSync(join(out, 'dump.json'), JSON.stringify({ game, set: name, ...dump }));
+console.log('albedo ' + name + ': ' + dump.meshes.map(m => `${m.id}=${m.albedo}`).join('  '));
 console.log(`export ${name}: ${dump.meshes.length} meshes, ${dump.meshes.reduce((a, m) => a + m.count / 3, 0)} tris, ${dump.lights.length} lights`);
 await browser.close();
 server.close();

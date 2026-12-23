@@ -213,7 +213,7 @@ INST = {
     'bpizz': struck(bpizz, .35, lp=3000),
     'horn': held(horn, .09, .4, .25, hp=100),
     'bone': held(bone, .05, .25, .1, hp=80),
-    'psal': held(psaltery, .18, .7, .25, hp=200),
+    'psal': held(psaltery, .18, .7, .25, hp=200, lp=4200),
     'glass': held(glass, .5, 1.6, .2, hp=300),
     'sax': i_sax,
     'mbira': struck(mbira, .5, hp=260),

@@ -4,16 +4,16 @@ import { Group, PointLight } from 'three'
 import { activateMap, mapId } from '../shared/arena.js'
 import { botRoute } from '../shared/bots.js'
 import { clearPath } from '../shared/physics.js'
-import { createIntro, PIA } from './intro.js'
+import { createIntro, PIA, QUAY } from './intro.js'
 import { TIERS } from './light-events.js'
 import { OSEI } from './places.js'
 import { setLampMask } from './blackout-light.js'
-import { createEnding, createPerson, lightWindows, titleWindows, PEOPLE } from './lamp-set.js'
+import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
 
 export const SAVE_KEY = 'parallax.blackout.v1'
-const EYE = 1.55, SPEED = 2.2, TURN = 40 * Math.PI / 180, LEAN = .6, ROLL = 5 * Math.PI / 180
-const LOST_MS = 700, DIP = .8, HITS = 3, DWELL = 2, PATIENCE = 12
+const EYE = 1.55, SPEED = 2.4, TURN = 40 * Math.PI / 180, LEAN = .6, ROLL = 5 * Math.PI / 180
+const LOST_MS = 700, DIP = .8, HITS = 3, DWELL = 1.2, PATIENCE = 12
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const heading = (a, b) => Math.atan2(a.x - b.x, a.z - b.z)
 const count = list => Array.isArray(list) ? list.length : Number(list) || 0
@@ -63,10 +63,11 @@ export function routeLegs(place) {
 }
 
 export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = () => {},
-  scene = /** @type {any} */ (null), photos = createPhotos(storage) }) {
+  scene = /** @type {any} */ (null), photos = createPhotos(typeof document === 'undefined' ? storage : localStorage) }) {
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
-  if (save.place > places.length) Object.assign(save, { place: 0, osei: null })
+  const again = save.place > places.length
+  if (again) Object.assign(save, { place: 0, osei: null })
   const map = mapId
   let index, place, legs, stop, path, phase, clock, wave, hits, restarts, dip, fade, stride, lean, shielded, flags, shake
   const pose = { x: 0, y: EYE, z: 0, yaw: 0, pitch: 0, roll: 0 }
@@ -148,7 +149,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       path = []
       goal = null
       phase = 'intro'
-      intro = createIntro({ crew, say })
+      pose.yaw = heading(body, QUAY)
+      // A mouse player arrives with the fist already lit: one click throws it.
+      if (!camera) source.fill?.('right')
+      intro = createIntro({ crew, say, warm: !camera })
     } else walk(0)
     return true
   }
@@ -337,6 +341,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     const here = place.stops[stop]
     const waves = here.waves || []
+    // Nobody left to wait for: the next one comes now, not on the clock.
+    if (wave && wave < waves.length && !count(crew.alive())) clock = Math.max(clock, waves[wave][3] - .6)
     while (wave < waves.length && clock >= waves[wave][3]) {
       const [type, x, z] = waves[wave++]
       crew.spawn(type, x, z)
@@ -489,7 +495,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   }
 
   crew.reset()
-  if (!save.place) photos.clear()
+  // A new night starts an empty album; replaying a place keeps it.
+  if (again || !save.place && !save.windows.some(Boolean)) photos.clear()
   enter(save.place)
   const api = {
     update, receiver, targets,
@@ -498,15 +505,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     dispose() {
       dismiss()
       ending?.dispose()
-      if (!stage) return
       if (candle) stage.remove(candle)
-      // Back at the title, the town shows what the night earned.
-      titleWindows(stage, save.windows)
     }
   }
-  // Leaving the story (main.js) only disposes the source, so go with it.
-  const release = source.dispose
-  source.dispose = () => { release?.call(source); api.dispose() }
   // Headless play on this machine reads the run through here.
   if (globalThis.location?.hostname === 'localhost' && /[?&]probe=1/.test(location.search)) Object.assign(globalThis, { __night: api, __crew: crew })
   return api

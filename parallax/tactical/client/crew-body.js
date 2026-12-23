@@ -137,15 +137,32 @@ export function loadBodies(base = '/models/') {
     .then(gltf => kits.set(name, gltf), error => console.warn('crew body ' + name, error.message)))])
 }
 
-const retroTape = shader => retroShader(shader)
-// Cloth and skin take the flash the way dark wool does (no tape glow), so a burst shows folds and
-// faces instead of white paper. The faint edge is wet oilskin catching what little sky there is.
-const wool = shader => {
-  retroShader(shader, '0.0')
+// Readable before you fire, in any place, lit or not: the light you carry spills a little onto whoever
+// is in front of you, tape throws some of it straight back, and wet oilskin keeps an edge of sky.
+const show = (shader, glsl) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-    outgoingLight += vec3(.010, .014, .021) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.);
+    {
+      float gap = length(vViewPosition);
+      float toEye = abs(dot(normal, normalize(vViewPosition)));
+      // The hands are low and to one side of the eye, so brows, noses and folds cast shape.
+      float hand = max(dot(normal, normalize(vViewPosition + vec3(-2.6, -1.6, 0.))), 0.);
+      ${glsl}
+    }
     #include <opaque_fragment>`)
 }
+const retroTape = shader => {
+  retroShader(shader)
+  show(shader, `outgoingLight += vec3(1., .78, .52) * (.03 + .2 * diffuseColor.rgb) * (.55 + .45 * toEye) / (1. + gap * gap / 500.);`)
+}
+// Cloth and skin also take the flash the way dark wool does (no tape glow), so a burst shows folds and
+// faces instead of white paper.
+const wool = shader => {
+  retroShader(shader, '0.0')
+  show(shader, `outgoingLight += diffuseColor.rgb * vec3(1., .74, .52) * .55 * hand / (1. + gap * gap / 90.);
+      float up = .5 + .5 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+      outgoingLight += vec3(.022, .03, .046) * pow(1. - toEye, 3.) * (.35 + up);`)
+}
+
 /** @type {Record<string, any>} */
 const looks = {
   prybar: { file: 'work_male', tool: 'prybar' },

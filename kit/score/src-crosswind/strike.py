@@ -81,13 +81,14 @@ def oompah(tuba, bass, at, chords, vel=.6, walk=True, pizz=True):
         nxt = near(chord(chords[(i + 1) % len(chords)])[0], 38)
         tuba.note(b, root, .9, vel, '>.')
         tuba.note(b + 2, fifth, .9, vel - .06, '.')
+        step = min((near(pc, nxt) for pc in pcs), key=lambda n: (n == nxt, abs(n - nxt)))
         if walk and i % 4 == 3:
-            tuba.note(b + 3, nxt - 1 if nxt > root else nxt + 2, .5, vel - .08, '.')
+            tuba.note(b + 3, step, .5, vel - .08, '.')
         if pizz:
             bass.note(b, root, 1, vel + .05)
             bass.note(b + 1, near(pcs[1], root + 3), 1, vel - .14)
             bass.note(b + 2, fifth, 1, vel - .02)
-            bass.note(b + 3, nxt - 1 if i % 2 else nxt + 1, 1, vel - .08)
+            bass.note(b + 3, step, 1, vel - .08)
 
 
 def stride(piano, at, chords, vel=.45, gain=1.):

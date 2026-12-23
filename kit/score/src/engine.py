@@ -248,6 +248,8 @@ def tuning_report():
         if f:
             errors.append((abs(1200 * math.log2(f / hz(midi))), midi, len(samples), max(vel, .5)))
     errors.sort()
+    if not errors:
+        return
     print('  worst (cents, midi, bank size):', [(round(c, 1), mm, n) for c, mm, n, _ in errors[-5:]])
     print('tuning: %d notes, median %.1f cents, worst %.1f cents (midi %s); over 8 cents: %s' % (
         len(errors), errors[len(errors) // 2][0], errors[-1][0], errors[-1][1],

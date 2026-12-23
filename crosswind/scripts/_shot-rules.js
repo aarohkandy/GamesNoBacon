@@ -15,8 +15,7 @@ const quality = process.argv[3] || 'medium'
 const turnStudy = process.argv.includes('--turns')
 const start = player => [player.x, player.z, player.yaw, 0]
 const shots = {
-  storm: [...stormSpawns.a.map((p, i) => ['south' + i, p.x, p.z, p.yaw, 0]),
-    ...stormSpawns.b.map((p, i) => ['north' + i, p.x, p.z, p.yaw, 0])],
+  storm: [['a', 1], ['a', 2], ['a', 4], ['b', 2], ['b', 3], ['b', 4]].map(([t, i]) => { const p = stormSpawns[t][i]; return [t + i, p.x, p.z, p.yaw, 0] }),
   ridge: [
     ['start',...start(ridgeSpawns.a[0])], ['cable',-32,9,1.23,.1], ['gallery',20.2,-.8,0,0],
     ['platform',-23,-4.5,.38,.1], ['north',...start(ridgeSpawns.b[0])], ['pass',-9.3,13.2,0,-.1], ['clock-hall',-4.8,5.7,-.82,.02]

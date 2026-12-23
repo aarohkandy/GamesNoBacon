@@ -12,7 +12,7 @@ const outDir = await mkdtemp(join(out, 'pl-build-'))
 const inspection = `
   import { createGame as newSurvey } from '../shared/game.js'
   let survey
-  window.stage = (cam, actors, frames = 30) => {
+  window.stage = (cam, actors, frames = 16) => {
     if (!survey) {
       survey = newSurvey({map:mapId})
       survey.phase = 'live'
@@ -62,12 +62,13 @@ try {
   const me = { x:-7, z:-27, yaw:Math.PI, pitch:-0.08 }
   const at = (dx, d, extra = {}) => ({ team:'b', x:-7+dx, z:-27+d, yaw:0, ...extra })
   const views = {
-    close: [me, [at(.55, 2.2), at(-.7, 2.5, { team:'a', yaw:.7 })]],
+    close: [{ ...me, x:-7.7 }, [at(-.15, 2.1), at(-1.55, 2.4, { team:'a', yaw:.7 })]],
+    face: [{ ...me, x:-7.7, pitch:-.02 }, [at(-.3, 1.1, { yaw:.35 }), at(-1.25, 1.2, { team:'a', yaw:-.4, id:'2' })]],
     side: [me, [at(.6, 2.5, { yaw:Math.PI/2 }), at(-.8, 2.8, { team:'a', yaw:Math.PI })]],
     mid: [me, [at(1.6, 7), at(0, 7.5, { team:'a', aim:true }), at(-1.5, 8, { crouch:true, aim:true }), at(-2.6, 7, { team:'a', vz:-4 })]],
     walk: [me, [at(1.2, 4, { yaw:Math.PI/2, vx:-1.8 }), at(-1.2, 4.5, { team:'a', vz:-1.8 })]],
-    far: [{ ...me, pitch:0 }, [at(1.2, 30), at(-1.2, 30, { team:'a' })]],
-    twenty: [{ ...me, pitch:-.02 }, [at(1, 20), at(-1, 20, { team:'a', crouch:true, aim:true })]],
+    far: [{ ...me, x:-7.8, pitch:0 }, [at(.3, 30), at(-.5, 30, { team:'a' })]],
+    twenty: [{ ...me, x:-7.8, pitch:-.02 }, [at(.1, 20), at(-.9, 20, { team:'a', crouch:true, aim:true })]],
     die: [{ ...me, pitch:-.3 }, [at(1, 3.5, { alive:false, yaw:Math.PI/2 }), at(-1, 3.5, { team:'a', alive:false, yaw:-Math.PI/2 })]],
   }
   for (const [name, [cam, actors]] of Object.entries(views)) {

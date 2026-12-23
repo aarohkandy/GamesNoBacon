@@ -132,7 +132,8 @@ under = g(P, eyeR + (0, -1.25, .1), 1.05) + g(P, eyeL + (0, -1.2, .1), 1.1)
 ears = smooth(6.3, 7.3, np.abs(x)) * g(P * (0, 1, 1), np.array((0, 1.5, 0), np.float32), 4)
 upper = L[33, 1] + .15 - .12 * np.clip(np.abs(x) - 2.5, 0, None) ** 2 * 2
 beard = smooth(.5, -.6, y - upper) * smooth(chin[1] - 4.5, chin[1] - 1.5, y) * smooth(.0, 2.5, z) * (1 - np.clip(lips * 2, 0, 1))
-beard *= smooth(8.0, 6.0, np.abs(x))
+beard *= smooth(8.0, 6.0, np.abs(x)) * (1 - ROLES[role]['female'])
+age = ROLES[role]['age']; old = float(smooth(30, 62, np.float32(age)))
 scalp = smooth(-.55, .75, hairline(P, by) + (n3 - .5) * .9 + (n4 - .5) * .5)
 browd = np.minimum(segd(P, L[17:22]), segd(P, L[22:27]))
 brow = smooth(.62, .1, browd + (n3 - .5) * .45)
@@ -152,8 +153,15 @@ d, r = worley(P, .085, 20)
 stub = smooth(.026, .012, d) * beard * (r < .8)
 col = mix(col, (.30, .18, .13), stub * .36)
 d, r = worley(P, .36, 30)
-freck = smooth(.085, .03, d + (n4 - .5) * .05) * (r < .05) * np.clip(g(P, nose + (0, .8, -1), 3.2) + forehead * .15, 0, 1)
-col = mix(col, (.50, .32, .22), freck * (.05 + .35 * r))
+if ROLES[role]['freckles']:  # few, small, soft: across nose and cheeks
+    d, r = worley(P, .22, 31)
+    freck = smooth(.095, .030, d + (n4 - .5) * .05) * (r < .16) * np.clip(g(P, nose + (0, .9, -1), 2.9) + forehead * .10, 0, 1)
+    col = mix(col, (.50, .31, .22), freck * (.20 + 1.9 * r))
+if old:
+    d, r = worley(P, .75, 32)
+    spot = smooth(.20, .05, d + (n3 - .5) * .2) * (r < .14 * old) * front
+    col = mix(col, (.47, .31, .21), spot * old * .55)
+    col = mix(col, col.mean(1, keepdims=True) * np.float32((1.06, .99, .92)), np.full(len(P), .22 * old, np.float32))
 d, r = worley(P, .9, 40)
 mole = smooth(.11, .06, d) * (r < .035) * front
 col = mix(col, (.30, .18, .14), mole * .8)
@@ -161,9 +169,9 @@ lipc = np.tile(np.float32((.575, .360, .350)), (len(P), 1)) * (1 + (n3 - .5) * .
 lipc = mix(lipc, col, smooth(.55, .05, lips) * .5)
 col = col + (lipc - col) * np.clip(lips * 1.15, 0, 1)[:, None]
 col = mix(col, (.30, .13, .12), inner.astype(np.float32) * .6)
-col = mix(col, (.34, .19, .13), brow * (.32 + .5 * n4))
+col = mix(col, tuple(np.float32(ROLES[role]['brow']) ** .45), brow * (.30 + .45 * n4))
 d, r = worley(P, .11, 50)
-col = mix(col, (.42, .20, .12), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
+col = mix(col, tuple(np.float32(ROLES[role]['brow']) ** .42), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
 
 # ---- height (cm)
 h = (vnoise(P, .8, 6) - .5) * .012 + (vnoise(P, .24, 7) - .5) * .007 + (n4 - .5) * .0028
@@ -180,11 +188,11 @@ h += lips * (vnoise(P, (.2, .5, .5), 63) - .5) * .02
 warp = (vnoise(P, 1.1, 64) - .5) * .7 + (vnoise(P, .3, 65) - .5) * .16
 for k, (off, amp) in enumerate(((1.55, .010), (2.75, .015), (3.95, .009))):
     dl = y - (by + off + .012 * x * x + warp)
-    h -= amp * np.exp(-(dl / .075) ** 2) * smooth(4.6, 2.2, np.abs(x + (k - 1) * .5)) * front * (.4 + 1.2 * vnoise(P, .9, 66 + k))
+    h -= amp * (.35 + 2.3 * old) * np.exp(-(dl / .075) ** 2) * smooth(4.6, 2.2, np.abs(x + (k - 1) * .5)) * front * (.4 + 1.2 * vnoise(P, .9, 66 + k))
 for eye in (eyeR, eyeL):
     for off, amp in ((.95, .012), (1.3, .008), (1.62, .005)):
         dl = y - (eye[1] - off - .10 * (x - eye[0]) ** 2 * -1 - .18 * (x - eye[0]) ** 2 + warp * .25)
-        h -= amp * np.exp(-(dl / .045) ** 2) * smooth(1.9, .6, np.abs(x - eye[0])) * front
+        h -= amp * (.45 + 1.8 * old) * np.exp(-(dl / .045) ** 2) * smooth(1.9, .6, np.abs(x - eye[0])) * front
     # upper lid crease
     dl = y - (eye[1] + .78 - .22 * (x - eye[0]) ** 2)
     h -= .02 * np.exp(-(dl / .07) ** 2) * smooth(2.0, 1.1, np.abs(x - eye[0])) * front
@@ -192,6 +200,23 @@ for eye in (eyeR, eyeL):
 for gx in (-.42, .50):
     h -= .008 * np.exp(-((x - gx + warp * .2) / .06) ** 2) * g(P, np.array((gx, by + .4, L[27, 2]), np.float32), 1.1)
 h += stub * .006
+def fold(pts, width, depth):
+    global h, col
+    d = segd(P + (n3 - .5)[:, None] * .10, np.asarray(pts, np.float32))
+    k = np.exp(-(d / width) ** 2) * front
+    h = h - depth * k
+    col = mix(col, col * np.float32((.86, .80, .79)), np.clip(k * depth * 9, 0, .6))
+for s, ala, corner, eo, ji in ((-1, L[31], L[48], L[36], L[5]), (1, L[35], L[54], L[45], L[11])):
+    # nasolabial fold, marionette line, crow's feet
+    fold([ala + (s * .35, .35, -.1), (ala + corner) / 2 + (s * .75, .1, -.1), corner + (s * .55, -.15, -.2)], .13 + .05 * old, .008 + .085 * old ** 2)
+    fold([corner + (s * .25, -.3, -.2), corner + (s * .45, -1.1, -.5), corner + (s * .65, -2.0, -.9)], .12, .060 * old ** 2)
+    for a, ln in ((.45, 1.5), (.05, 1.8), (-.4, 1.4), (-.75, 1.0)):
+        o = eo + (s * .35, a * .25, -.2)
+        fold([o, o + (s * ln * .6, a * ln * .55, -ln * .45), o + (s * ln, a * ln, -ln)], .055, .030 * old ** 2)
+    fold([eo + (-s * 2.1, -.55, .3), eo + (-s * 1.1, -1.15, .5), eo + (s * .1, -.75, -.1)], .10, .004 + .045 * old ** 2)  # tear trough
+for k in range(-6, 7):  # vertical lines around old lips
+    o = np.array((k * .34 + .07 * (k % 3), L[51, 1] + .55, L[51, 2] - .03 * k * k), np.float32)
+    fold([o, o + (.02 * k, -.75, .25)], .035, .028 * old ** 3)
 
 # ---- roughness
 rough = .54 - .09 * np.clip(nosew, 0, 1) - .07 * forehead - .04 * np.clip(cheeks, 0, 1)

@@ -158,7 +158,7 @@ def cloth_mat(name, color, rough=.8, scale=2, wrinkle=.6, seed=1):
     fold = noise(8, s, 40, seed + 3)[0][(xx + bend) % s]
     crease = noise(8, s, 28, seed + 4)[0][(yy + bend) % s] * np.clip(noise(s, s, 100, seed + 7) * 3 - 1.3, 0, 1)
     col *= (.9 + .2 * fold)[..., None]  # rubbed ridges, dirt in the troughs
-    hgt = fine * .5 + mid * .9 + big * wrinkle * 3 + fold * wrinkle * 9 + crease * crease * wrinkle * 4
+    hgt = fine * .7 + mid * .9 + big * wrinkle * 2 + fold * wrinkle * 6 + crease * crease * wrinkle * 2.5
     # uneven sheen: worn and wet patches against dry weave. One flat value reads as vinyl.
     rgh = np.clip(rough + (noise(s, s, 90, seed + 5) - .5) * .42 + (.5 - fold) * .16 + (fine - .5) * .14, .2, 1)
     return material(name, save_img(name, col), rough=rough, normal=save_img(name + "_n", normal_from_height(hgt, .7), data=True), double=True,
@@ -780,7 +780,7 @@ def clip_rail(p, t):
     p.loc["pelvis"] = (0, -.02, -.01)
     p.rot("thigh_l", qx(-10)); p.rot("calf_l", qx(9)); p.rot("foot_l", qx(1))
     p.rot("thigh_r", qx(6)); p.rot("calf_r", qx(3)); p.rot("foot_r", qx(-9))
-    arm(p, "r", (.14, -.62, -.77), (0, -.96, -.28 + .006 * br), (-.04, -1, -.06), (0, 0, -1), 72, .45)
+    arm(p, "r", (.14, -.62, -.77), (0, -.96, -.28 + .006 * br), (-.04, -1, -.06), (0, 0, -1), 72, .12)
     arm(p, "l", (.14, .03, -1), (.07, -.16, -1), (.03, -.1, -1), (-1, .15, 0), 28)
 
 def clip_kneel(p, t):
@@ -1035,16 +1035,12 @@ def build(name):
         h = ASSETS["hair"][0]
         nn = np.array([v.normal for v in h.data.vertices], np.float32)
         h.data.vertices.foreach_set("co", (co_of(h) + nn * spec.get("hair_lift", .0035)).astype(np.float32).ravel())
-    if spec.get("part_hair"):  # sweep the fringe off the eyes
-        h = ASSETS["hair"][0]
+    if spec.get("part_hair"):  # cut the fringe away from the eyes (moving it stretched cards into a visor)
         _, ey, ez = spec["_eye"]
-        co = co_of(h)
-        x, y, z = co[:, 0], co[:, 1], co[:, 2]
-        k = np.clip((ez + .05 - z) / .035, 0, 1) * (y < ey + .02) * (np.abs(x) < .07)
-        side = np.where(x > -.012, 1.0, -1.0)
-        co[:, 0] = x + (side * .07 - x) * k
-        co[:, 1] = y + k * .012
-        h.data.vertices.foreach_set("co", co.ravel())
+        def fringe(f):
+            c = f.calc_center_median()
+            return c.y < ey + .025 and abs(c.x) < .062 and c.z < ez + .042
+        delete_faces(ASSETS["hair"][0], fringe)
     outfit, shoes = ASSETS["outfit"][0], ASSETS["shoes"][0]
     hips = rig.data.bones["pelvis"].head_local.z
     dress(tag, outfit, "outfit", spec.get("colors", (None, None)), hips - .06, spec.get("cloth_rough", .8))

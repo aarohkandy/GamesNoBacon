@@ -1,0 +1,40 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+shieldbig-bright-dark            0/2     0   2     3      -    0/1   76%   62.0  46.0   0.29  -60
+toward-lamp-light                2/3     1   0     0     56      -   94%    1.5   4.1   0.47   70
+
+  clips                  2
+  shots                  5
+  found                  2
+  missed                 1
+  mixup                  2
+  false_shots            3
+  shields                0/1
+  false_shields          0
+  delay_ms_median        56
+  delay_ms_p90           92.8
+  tracker_sees_pct       84.9
+  tracker_err_pct        1.2
+  drawn_present_pct      84.6
+  drawn_ghost_pct        45.1
+  still_err_pct          4.1
+  still_err_p90          62.4
+  move_err_pct           29.8
+  move_err_p90           58.7
+  shake_pct              0.30
+  drawn_lag_ms           55
+  side_swapped_samples   1105
+
+worst failures:
+  1. shieldbig-bright-dark: false shot - left spark at 9.07s  (results/base/worst-1.jpg)
+  2. toward-lamp-light: missed shot - burst forward left 120ms  (results/base/worst-2.jpg)
+
+all failures:
+  shieldbig-bright-dark: shield missed - right
+  shieldbig-bright-dark: wrong hand - big both fists both 120ms: fired left
+  shieldbig-bright-dark: wrong hand - big both fists both 160ms: fired left
+  shieldbig-bright-dark: false shot - left spark at 9.07s
+  shieldbig-bright-dark: false shot - left spark at 9.38s
+  shieldbig-bright-dark: false shot - left spark at 9.81s
+  shieldbig-bright-dark: hand drawn far off - 498 still samples over 10% off
+  toward-lamp-light: missed shot - burst forward left 120ms

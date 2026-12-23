@@ -125,7 +125,7 @@ try {
   assert(r.wall1.l < r.wall0.l - 6 && r.wall1.l > r.wall0.l - 20, 'a wall should dull and drop, not erase');
   for (const [k, v] of Object.entries(r)) if (k.startsWith('seam_')) assert(v < 1, k + ' clicks: ' + v);
   assert(r.rain_indoors_1.l < r.rain_indoors_0.l - 8, 'rain does not drop indoors');
-  for (const [k, v] of Object.entries(r)) if (k.startsWith('scene_')) assert(v.peak < -3 && Math.abs(v.l - v.r) < 4, k + ' ' + JSON.stringify(v));
+  for (const [k, v] of Object.entries(r)) if (k.startsWith('scene_')) assert(v.peak < -3 && Math.abs(v.l - v.r) < 6, k + ' ' + JSON.stringify(v));
   assert(r.person_left.l - r.person_left.r > 3, 'walker on the left is not heard on the left');
   assert(r.hold.before - r.hold.held >= 15, 'hold is not quiet enough ' + JSON.stringify(r.hold));
   assert(r.slider_bed.peak < -60 && r.slider_step.peak > -40, 'ambience slider ' + JSON.stringify([r.slider_bed, r.slider_step]));

@@ -20,7 +20,9 @@ Nothing else. A set with no maps keeps its live lighting. It wraps `set.update`,
 - Baked: fixed lamps and fills with no shadow map (direct + bounce, soft shadows), hemisphere (as sky through the windows),
   moon; and the bounce of the shadow-casting key lights.
 - Live: the shadow-casting lights' direct light, every light's specular, any light the film adds (key, rim, hand lantern).
-- Baked lamps still light people and still flicker or go out: the lamp map follows `set.practicals`.
+- Baked lamps still light people. The lamp map holds no lamp colour or power: it is tinted every frame from
+  `set.practicals[].light`, so flicker, lamps out and recolouring or dimming the lamps need no rebake.
+  Rebake only when a light or wall moves.
 - `light('first'|'day')` turns the bake off (only night is baked).
 - People: one THREE.LightProbe, read from a path-traced grid at what the camera looks at.
 
