@@ -202,7 +202,7 @@ export function buyPrompt(me, inArena, mode = 'lan') {
   const hint = kit
     ? `<span id="quick-kit"><kbd>Q</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
     : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
-  const goal = me.team === 'a' ? 'Plant the strike wire at A or B' : 'Keep them off A and B'
+  const goal = me.team === 'a' ? 'Plant the strike wire at Site A or Site B' : 'Keep them off Site A and Site B'
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>B</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }

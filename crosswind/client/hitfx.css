@@ -9,7 +9,7 @@
 .fx-mark.head { color: #f0b73f; filter: drop-shadow(0 0 1px #1c1002) drop-shadow(0 0 3px #00000080) }
 
 /* The stain, over a dull red that bleeds in from the side the shot came from. */
-.fx-smear { position: absolute; width: 96vmin; height: 34vmin; opacity: 0; background-size: 78% 74%, 100% 100%; background-position: center; background-repeat: no-repeat; pointer-events: none }
+.fx-smear { position: absolute; width: 120vmin; height: 46vmin; opacity: 0; background: radial-gradient(closest-side, #b3150bd9, #8a0f0873 45%, #7c0d0600); pointer-events: none }
 
 /* Lower left, above the health: never over the gun or the sight line. */
 .fx-stubs { position: absolute; left: var(--edge); bottom: 22vh; display: grid; gap: 6px; justify-items: start; pointer-events: none; filter: drop-shadow(0 3px 7px #000a) }

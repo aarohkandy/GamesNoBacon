@@ -184,7 +184,7 @@ function deathView(t) {
   // Shoved sideways he rolls with it; shot from dead ahead or behind he still goes to one side.
   const side = away && Math.abs(away) > .3 ? Math.sign(away) : 1
   return {
-    ...body, y: body.y - (eyeHeight(body) - .28) * drop, yaw: body.yaw + turn,
+    ...body, y: body.y - (eyeHeight(body) - .45) * drop, yaw: body.yaw + turn,
     pitch: body.pitch * (1 - drop) + .12 * drop, roll: side * .95 * drop, fall: k,
     vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
   }

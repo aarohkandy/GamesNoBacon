@@ -33,27 +33,6 @@ export function lastStanding(previous, game) {
   return ['a', 'b'].filter(team => alive(game, team) === 1 && alive(previous, team) > 1)
 }
 
-// A dried, dragged stain rather than a gradient. Painted once.
-function smearImage() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 160
-  const ctx = canvas.getContext('2d')
-  let seed = 1947
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  for (let i = 0; i < 520; i++) {
-    const spread = (random() - .5) * (random() + .25)
-    const x = 256 + spread * 420
-    const fall = 1 - Math.min(1, Math.abs(spread) * 1.5)
-    const y = 62 + spread * spread * 190 + (random() - .5) * 74 * fall
-    ctx.fillStyle = `rgba(${14 + random() * 34 | 0},${4 + random() * 7 | 0},${3 + random() * 5 | 0},${(.18 + random() * .46) * fall})`
-    ctx.beginPath()
-    ctx.ellipse(x, y, 5 + random() * 46 * fall, 1 + random() * 8 * fall, spread * .55 + (random() - .5) * .12, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  return canvas.toDataURL()
-}
-
 export function createHitFX(root = document.getElementById('hud')) {
   const add = (className, html = '') => {
     const el = document.createElement('div')
@@ -63,7 +42,6 @@ export function createHitFX(root = document.getElementById('hud')) {
     root.append(el)
     return el
   }
-  const image = smearImage()
   const mark = add('fx-mark', '<i></i><i></i><i></i><i></i>')
   const stubs = add('fx-stubs')
   const plate = add('fx-last')
@@ -118,7 +96,8 @@ export function createHitFX(root = document.getElementById('hud')) {
 
   function place(smear, yaw) {
     const angle = yaw - smear.bearing
-    const x = 50 + Math.sin(angle) * 46, y = 50 - Math.cos(angle) * 45
+    // Centred on the glass's edge, so only its inner half shows: a red rim, never a shape.
+    const x = 50 + Math.sin(angle) * 50, y = 50 - Math.cos(angle) * 50
     smear.el.style.left = x + '%'
     smear.el.style.top = y + '%'
     smear.el.style.transform = `translate(-50%,-50%) rotate(${angle}rad)`
@@ -127,7 +106,6 @@ export function createHitFX(root = document.getElementById('hud')) {
   // bearing: world yaw toward whoever fired. The mark stays put as you turn.
   function hurt(bearing, yaw) {
     const el = add('fx-smear')
-    el.style.backgroundImage = `url(${image}), radial-gradient(closest-side, #7c0d06b8, #5a08044d 55%, #0000)`
     const smear = { el, bearing }
     smears.add(smear)
     place(smear, yaw)
