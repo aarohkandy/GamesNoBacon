@@ -874,7 +874,9 @@ export function botInput(game, p, dt) {
   }
   if (!p.alive || game.phase !== 'live') return u
   // p.level is for the balance script, which plays the human's seat at a fixed skill.
-  const skill = BOT_LEVELS[clamp(Math.round(p.level ?? (p.team === game.foeTeam ? game.foeLevel : game.level)) - 1, 0, 9)]
+  // A level between two steps is a squad with some of each.
+  const level = p.level ?? (p.team === game.foeTeam ? game.foeLevel : game.level), under = Math.floor(level)
+  const skill = BOT_LEVELS[clamp(under + ((p.index ?? 0) < Math.round((level - under) * 5) ? 1 : 0) - 1, 0, 9)]
   const [b, radio, elapsed] = squadFor(game, p)
   const now = game.time
   const layout = trackState()

@@ -41,7 +41,7 @@ async function initialize() {
   // module URL runs its initializer again while reusing the same WASM binary.
   // The campaign's throws need a fist that is seen: a clenched hand in dim light scores low. Measured on the
   // hand bench, these find a fist far more often (and the detector's own rules weed out what is not a hand).
-  const sure = role ? { detect: 0.25, presence: 0.25, track: 0.3 } : { detect: 0.45, presence: 0.45, track: 0.5 }
+  const sure = role ? { detect: 0.12, presence: 0.12, track: 0.25 } : { detect: 0.45, presence: 0.45, track: 0.5 }
   const makeHands = (delegate: 'CPU' | 'GPU', numHands = 2, runningMode: 'VIDEO' | 'IMAGE' = 'VIDEO') => HandLandmarker.createFromOptions({
     ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands-' + delegate + numHands + runningMode,
   }, {

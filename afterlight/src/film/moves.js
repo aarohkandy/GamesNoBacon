@@ -24,15 +24,11 @@ const odaFront = move(still([.84, 1.05, -2.99], [.01, 1.52, -.46]), still([.8, 1
 export const moves = {
   // the night bag, then up and out to Sil
   returns:{3:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.08, 1.68], [-1.93, .66, .78]), 30, 6, {hand:1, hide:['mara', 'sil']})},
-  // two faces over the lantern
-  wick:{3:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines; and twice her own face, through the spokes of the stopped wheel
   recording:{0:move(still([.93, 1.42, .72], [-.15, 1.4, -.9]), still([.86, 1.42, .62], [-.15, 1.39, -.9]), 34, 8), 1:odaFront, 4:odaFront, 2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
   // up from the desk to every lantern she ever charged rent on
   rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
-  // straight down on the tag and the pencil
-  authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6, {hide:['mara']})},
   'pump-breath':{2:eyes, 3:move(still([.3, 1.3, 1.05], [-1.05, 1.5, -.45]), still([.15, 1.27, .9], [-1.05, 1.49, -.45]), 34, 5, {hide:['mara']})},
   // the night market: the default shots cannot see the watchman or the slip
   stairs:{

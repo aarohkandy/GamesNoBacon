@@ -53,7 +53,7 @@ function cleanInput(msg, p) {
 const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
 const limits = {
   mask: n => whole(n, 0, 31), tram: v => typeof v === 'boolean', botWait: n => whole(n, 0, 30), wins: n => whole(n, 1, 13), money: n => whole(n, 0, 12000),
-  live: n => whole(n, 30, 600), foeTeam: t => t === 'a' || t === 'b', foeLevel: n => whole(n, 1, 10),
+  live: n => whole(n, 30, 600), foeTeam: t => t === 'a' || t === 'b', foeLevel: n => Number.isFinite(n) && n >= 1 && n <= 10,
   gear: list => Array.isArray(list) && list.length <= 8 && list.every(id => typeof id === 'string' && Object.hasOwn(GEAR, id))
 }
 export function matchOptions(msg) {

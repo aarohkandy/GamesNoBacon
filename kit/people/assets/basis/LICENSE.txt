@@ -1,0 +1,3 @@
+basis_transcoder.js and basis_transcoder.wasm: Basis Universal texture transcoder,
+Copyright Binomial LLC, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Taken unmodified from the three.js npm package (examples/jsm/libs/basis).

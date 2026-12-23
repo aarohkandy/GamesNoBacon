@@ -29,3 +29,8 @@ VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples.
 Voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited:
 single sustained notes cut out, retuned, looped, filtered and mixed with other instruments.
 https://zenodo.org/records/1193957 · https://creativecommons.org/licenses/by/4.0/
+
+`tactical/client/throw-gate-weights.js` (the small judge of camera throws): trained on hand points measured
+from the IPN Hand dataset by Benitez-Garcia, Olivares-Mercado, Sanchez-Perez and Yanai (CC BY 4.0), and on
+our own rendered hands. None of the videos is shipped.
+https://gibranbenitez.github.io/IPN_Hand/ · https://creativecommons.org/licenses/by/4.0/

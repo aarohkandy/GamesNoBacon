@@ -19,7 +19,25 @@ function put(kind, f, u, y, v, size, tint, turn = 0) {
 }
 const sack = (f, u, y, v, len, ht, dep, tint) => put('bag', f, u, y - ht / 2, v, [len, ht, dep], tint)
 
-const burlap = [0xd6d0bc, 0xaaa898, 0xe8e0cc, 0x8d8a7a, 0xc0b89e]
+// Filled with sand, tied, rained on: never two the same shade.
+const burlap = [0x9ea092, 0x7a7e70, 0xb0b0a2, 0x5e6256, 0x8a887a]
+
+// A filled bag slumps: full in the belly, gathered flat at the ends, dark where it sits.
+function slump(source) {
+  const geometry = source.clone()
+  const p = geometry.getAttribute('position'), shade = []
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const end = THREE.MathUtils.smoothstep(Math.abs(x), .36, .5), side = THREE.MathUtils.smoothstep(Math.abs(z), .22, .5)
+    const full = 1.12 - .36 * end - .22 * side
+    p.setXYZ(i, x, .5 + (y - .5) * full - .05 * end, z * (1 - .1 * end) + .025 * Math.sin(x * 11) * side)
+    const k = .45 + .55 * THREE.MathUtils.smoothstep(y, .05, .8) * (1 - .25 * end)
+    shade.push(k, k, k)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 // Instance tints over the scans: fresh, weathered, tarred and damp.
 const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
 
@@ -27,6 +45,7 @@ function scans(group, items) {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
   alsoWait(new GLTFLoader().loadAsync('/dress/cover/cover.glb').then(gltf => {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+    const roll = new THREE.Quaternion(), tilt = new THREE.Euler()
     const colour = new THREE.Color(), position = new THREE.Vector3(), scale = new THREE.Vector3()
     for (const [kind, list] of Object.entries(items)) {
       const node = gltf.scene.getObjectByName(kind)
@@ -36,7 +55,7 @@ function scans(group, items) {
         let material = part.material
         if (kind === 'bag') {
           // The scanned cement sack keeps its folds; the paper print gives way to hessian.
-          const cloth = dressMaterial('hessian_230', { gain: 1.25, roughness: .97, vertexColors: false })
+          const cloth = dressMaterial('hessian_230', { gain: 1.25, roughness: .9 })
           cloth.normalMap = material.normalMap
           material = cloth
         }
@@ -45,9 +64,12 @@ function scans(group, items) {
           material.roughness = 1.25
           material.color.setRGB(1.2, 1.42, 1.68)
         }
-        const mesh = new THREE.InstancedMesh(part.geometry, material, list.length)
+        const mesh = new THREE.InstancedMesh(kind === 'bag' ? slump(part.geometry) : part.geometry, material, list.length)
         list.forEach((item, i) => {
-          at.compose(position.fromArray(item.at), turn.setFromAxisAngle(up, item.yaw), scale.fromArray(item.size))
+          turn.setFromAxisAngle(up, item.yaw)
+          // Each bag settles its own way.
+          if (kind === 'bag') turn.multiply(roll.setFromEuler(tilt.set(Math.sin(i * 7.3) * .07, Math.sin(i * 3.7) * .06, Math.sin(i * 5.1) * .06)))
+          at.compose(position.fromArray(item.at), turn, scale.fromArray(item.size))
           mesh.setMatrixAt(i, at)
           mesh.setColorAt(i, colour.setHex(item.tint))
         })

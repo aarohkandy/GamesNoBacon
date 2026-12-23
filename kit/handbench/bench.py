@@ -41,6 +41,7 @@ label = opt('--label', time.strftime('%H%M'))
 box = opt('--box', 'render-2')
 jobs = opt('--jobs', '6')
 which = opt('--set', 'all')
+query = opt('--query', '')
 names = args or [c['name'] for c in (clips.FIRST if which == 'first' else clips.FIRST + clips.MORE + (clips.WIDE if which in ('all', 'wide') else []) if which != 'wide' else clips.WIDE)]
 results = os.path.join(HERE, 'results', label + ('-mac' if speed else ''))
 os.makedirs(results, exist_ok=True)
@@ -80,6 +81,8 @@ ln -s $L/node_modules node_modules; ln -s $L/public public
 cat > bench.vite.config.mjs <<'EOF'
 {BENCH_CONFIG}EOF
 export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH
+# a shared server can take minutes to start a model: the copy under test must not give up on it
+sed -i 's/^const FRAME_TIMEOUT = 4000/const FRAME_TIMEOUT = 600000/; s/^const INITIALIZATION_TIMEOUT = 60000/const INITIALIZATION_TIMEOUT = 600000/' src/camera.ts
 node node_modules/vite/bin/vite.js build -c bench.vite.config.mjs >build.log 2>&1 </dev/null || {{ cat build.log; exit 1; }}
 cd ~; cd {R}; rm -rf results/{label}; mkdir -p results/{label}
 export PLAYWRIGHT_BROWSERS_PATH=$HOME/gamesnobacon/pw
@@ -117,7 +120,7 @@ else:
     # perf slots are 60 s at most: run two clips at a time with the same --label, the score covers them all
     traces = os.path.join(work, 'traces-' + label)
     sh(['node', os.path.join(HERE, 'trace.mjs'), '--speed', '--app', app, '--dist', build,
-        '--videos', os.path.join(work, 'videos'), '--out', traces, *names])
+        '--videos', os.path.join(work, 'videos'), '--out', traces, '--query', query, *names])
     out = sh([sys.executable, os.path.join(HERE, 'score.py'), '--videos', os.path.join(work, 'videos'), '--traces', traces,
               '--out', results], capture_output=True, text=True).stdout
     with open(os.path.join(results, 'report.txt'), 'w') as f:

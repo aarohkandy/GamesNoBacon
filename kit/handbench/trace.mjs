@@ -17,6 +17,8 @@ if (speed) args.splice(args.indexOf('--speed'), 1)
 const app = resolve(opt('--app')), videos = resolve(opt('--videos')), out = resolve(opt('--out'))
 const dist = resolve(opt('--dist', join(app, 'dist')))
 const K = speed ? 1 : Number(opt('--dilate', 5))
+// --query 'gpu=1' | 'feed=page' | 'lean=1': passed on to hands.html, to compare on a real machine
+const query = opt('--query', '')
 const jobs = speed ? 1 : Number(opt('--jobs', 8))
 const clips = args
 const { chromium } = createRequire(join(app, 'package.json'))('playwright')
@@ -141,9 +143,9 @@ async function play(name) {
     page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 300)) })
     page.on('crash', () => errors.push('page crashed'))
     notes.set(name, errors)
-    page.setDefaultTimeout(240000)
+    page.setDefaultTimeout(speed ? 240000 : 900000)
     await page.addInitScript(probe, { K, speed })
-    await page.goto(`http://127.0.0.1:${server.address().port}/hands.html?qa&quality=${speed ? 'medium' : 'low'}`)
+    await page.goto(`http://127.0.0.1:${server.address().port}/hands.html?qa&quality=${speed ? 'medium' : 'low'}${query ? '&' + query : ''}`)
     await page.click('#camera', { timeout: 60000 })
     await page.waitForFunction(() => window.__T__.live && window.__T__.captures.length > 1, null, { polling: 200 })
     // one clean pass: from the start of the file to its end
@@ -169,7 +171,7 @@ async function play(name) {
       const c = window.__T__.captures
       const after = c.filter(x => x.t >= from)
       return after.some((x, i) => i && x.f < after[i - 1].f - 30) || (after.length && after.at(-1).f >= total - 2)
-    }, [from, total], { polling: 200, timeout: 600000 })
+    }, [from, total], { polling: 200, timeout: 900000 })
     const trace = await page.evaluate(() => window.__T__)
     trace.from = from
     trace.errors = errors

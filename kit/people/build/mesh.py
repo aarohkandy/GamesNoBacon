@@ -1,7 +1,7 @@
 # blender -b --factory-startup -P mesh.py -- <rocketbox Avatars dir> <cast.json> <out dir> [name ...]
 # Stage 1 of the people build: assembles each person from Rocketbox parts (head, body, cap), edits them
 # (strips modern gear, knit caps, scarves, hoods, age) and writes <name>_<lod>.glb with untextured materials,
-# plus <name>.uv.json (UV triangles per body region) for tex.py. See README.md beside this file.
+# plus <name>.uv.json (UV triangles per body region) for tex.py. run.sh beside this file drives the build.
 import bpy, bmesh, sys, os, glob, json, math, random
 import numpy as np
 from mathutils import Vector

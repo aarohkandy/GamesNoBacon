@@ -12,7 +12,7 @@ const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const len = a => Math.hypot(...a);
 
 test('every hand-set camera is on a line that exists, and the list is the known one', () => {
-  assert.deepEqual(Object.keys(moves), ['returns','wick','recording','home','rent','authority','pump-breath','stairs','rush','line','undertow',
+  assert.deepEqual(Object.keys(moves), ['returns','recording','home','rent','pump-breath','stairs','rush','line','undertow',
     'pump-cage','pump-arcade','pump-ways','spire-triage','spire-orchard','ferry-order','mooring']);
   for (const [id, lines] of Object.entries(moves)) for (const [line, m] of Object.entries(lines)) {
     assert.ok(node(id).lines[line], id + ' ' + line);
@@ -27,7 +27,7 @@ test('every hand-set camera is on a line that exists, and the list is the known 
 
 // Head positions measured in the running game, per moment.
 const heads = {
-  returns:[[-.58,1.59,-.35],[.57,1.67,-.34]], wick:[[.53,1.59,1.15],[.03,1.67,-.5]], home:[[.53,1.59,1.15],[.03,1.67,-.5]],
+  returns:[[-.58,1.59,-.35],[.57,1.67,-.34]], home:[[.53,1.59,1.15],[.03,1.67,-.5]],
   recording:[[2,1.61,-2.96]],
   stairs:[[-2.23,1.58,-3.3]],
 };

@@ -1,0 +1,8 @@
+    
+
+ License 
+
+ The data and annotations in the IPN Hand dataset are licensed under a  Creative Commons Attribution 4.0 License . 
+
+
+Source: https://gibranbenitez.github.io/IPN_Hand/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/) Benitez-Garcia et al., ICPR 2020. Test data only; not redistributed.

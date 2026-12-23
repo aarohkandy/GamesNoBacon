@@ -8,9 +8,9 @@ Every voice is synthetic and invented. No real person was recorded, cloned or im
 
 | Model | Licence | Used for |
 | --- | --- | --- |
-| [Maya1](https://huggingface.co/maya-research/maya1) (Maya Research), with the [SNAC 24 kHz](https://huggingface.co/hubertsiuzdak/snac_24khz) decoder | Apache 2.0 (decoder: MIT) | Mara, Teo, Sil, Oda's last words on the tape, and the minor roles whose feelings show |
-| [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | Apache 2.0 | Ines, Oda elsewhere, and the minor roles who hold it in |
-| [Qwen3-TTS 1.7B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) | Apache 2.0 | extra Ines takes that copy her own designed voice, so she stays one woman |
+| [Maya1](https://huggingface.co/maya-research/maya1) (Maya Research), with the [SNAC 24 kHz](https://huggingface.co/hubertsiuzdak/snac_24khz) decoder | Apache 2.0 (decoder: MIT) | Mara, Teo, Sil, the old man, Mum's last words on the tape, and the minor roles whose feelings show |
+| [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | Apache 2.0 | Director Voss, Mum elsewhere, the loudspeaker, and the minor roles who hold it in |
+| [Qwen3-TTS 1.7B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) | Apache 2.0 | extra Voss takes that copy her own designed voice, so she stays one woman |
 
 Voices are described in words (age, accent, pitch, manner). The descriptions are in `scripts/voice/audition.py`, `cast_minor.py` and `maya_common.py`. Maya1 runs through [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), quantised to 8 bits, on CPU.
 

@@ -83,7 +83,7 @@ export function unload(name, lod) {
   loading.delete(key)
 }
 
-const forwarded = ['play', 'act', 'feel', 'look', 'say', 'reach', 'hold', 'hit', 'fall']
+const forwarded = ['play', 'act', 'stop', 'feel', 'look', 'say', 'reach', 'hold', 'hit', 'fall', 'getUp', 'walkTo', 'face', 'aim', 'fire', 'reload', 'shield', 'cup', 'joint']
 
 export function createPerson(name, { lod = 'near' } = {}) {
   const entry = loaded.get(`${name}_${lod}`)
@@ -105,6 +105,7 @@ export function createPerson(name, { lod = 'near' } = {}) {
   person.acting = act
   for (const key of forwarded) person[key] = (...args) => act[key]?.(...args)
   person.update = (dt, camera) => act.update(dt, camera)
+  Object.defineProperties(person, { dead: { get: () => act.dead ?? false }, state: { get: () => act.state ?? {} } })
   person.dispose = () => {
     act.dispose?.()
     root.removeFromParent()
