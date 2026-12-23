@@ -62,12 +62,11 @@ const skyFragment = `
     vec3 d = normalize(ray);
     float height = max(0., d.y);
     float facing = max(0., dot(d, sun));
-    vec3 nearSun = vec3(1., .85, .57);
-    vec3 horizon = mist + vec3(.095, .055, .012) * smoothstep(.0, .095, height);
-    vec3 blue = mix(vec3(.073, .375, .668), vec3(.031, .194, .395), smoothstep(.21, .93, height));
-    vec3 sky = mix(horizon, blue, smoothstep(.0, .34, height));
-    sky += vec3(.051, .043, .032) * exp(-145. * (height - .085) * (height - .085));
-    sky += nearSun * (.16 * pow(facing, 6.) + .45 * pow(facing, 44.));
+    vec3 nearSun = vec3(1., .56, .3);
+    vec3 overcast = mix(vec3(.2, .245, .31), vec3(.075, .105, .17), smoothstep(.2, .9, height));
+    vec3 sky = mix(mist, overcast, smoothstep(.02, .3, height));
+    sky += vec3(.2, .08, .028) * pow(facing, 5.) * (1. - smoothstep(.0, .5, height));
+    sky += nearSun * .2 * pow(facing, 40.);
     // Perspective projects the clouds onto a single high, windswept deck.
     vec2 uv = d.xz * .18 / (height + .115) + vec2(.00072, -.00019) * time;
     vec2 warp = vec2(texture2D(weather, uv * .63).r, texture2D(weather, uv * .63 + .35).r);
@@ -78,9 +77,9 @@ const skyFragment = `
     float mask = smoothstep(.523, .606, cloud) * smoothstep(.04, .21, height);
     float rim = texture2D(weather, uv + vec2(.008, .006)).r;
     float lighting = clamp(.62 + (broad - rim) * 3. - (cloud - .55) * 1.2, .0, 1.);
-    vec3 cotton = mix(vec3(.54, .665, .773), vec3(1., .971, .886), lighting);
-    sky = mix(sky, cotton, mask * .94);
-    sky += nearSun * (.8 * pow(facing, 440.) + 1.1 * smoothstep(.99989, .99997, facing));
+    vec3 cloudTone = mix(vec3(.13, .16, .21), vec3(.42, .37, .36), lighting * (.35 + .65 * facing));
+    sky = mix(sky, cloudTone, mask * .8);
+    sky += nearSun * (.3 * pow(facing, 440.) + .7 * smoothstep(.99989, .99997, facing) * (1. - mask));
     gl_FragColor = vec4(sky, 1.);
     #include <colorspace_fragment>
   }

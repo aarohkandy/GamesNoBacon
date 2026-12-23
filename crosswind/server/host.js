@@ -315,7 +315,8 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
     for (const c of clients) c.toLobby(c === leader)
   }
 
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, req) => {
+    const loopback = req.socket.remoteAddress.startsWith('127.')
     let room, player, seat, watched
     let lastEvent = 0, lastInput = 0, lastPong = performance.now()
     let credits = 240, creditTime = lastPong
@@ -394,7 +395,9 @@ export async function startHost({ port = 4781, lan = false, root = join(process.
       const now = performance.now()
       credits = Math.min(240, credits + (now - creditTime) * .16)
       creditTime = now
-      if (--credits < 0) return reject('Too many updates. Rejoin the match.')
+      // A loaded machine delivers its own player's inputs in one lump. Only
+      // LAN and not-yet-joined sockets need holding back.
+      if (!(loopback && room?.game.mode === 'solo') && --credits < 0) return reject('Too many updates. Rejoin the match.')
       let msg
       try { msg = JSON.parse(data.toString()) } catch { return reject('Invalid game message.') }
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return reject('Invalid game message.')

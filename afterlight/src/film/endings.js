@@ -16,8 +16,8 @@
 // id: [set, light, water m, framing, prop kind, colour, count, who, teoAlive]
 /** @type {Record<string, any[]>} */
 const rows = {
-  'pump-ninety': ['sump', 'first', 0, 'push', 'lamp', 0xb08a48, 1, 'mara teo', true],
-  'pump-palm': ['ward', 'first', .2, 'top', 'cloth', 0xd8d0c0, 1, 'mara teo', true],
+  'pump-ninety': ['sump', 'first', 0, 'push', 'cup', 0xb08a48, 1, 'mara teo', true],
+  'pump-palm': ['ward', 'first', .2, 'top', 'bandage', 0xd8d0c0, 1, 'mara teo', true],
   'pump-mark': ['office', 'day', .4, 'push', 'coat', 0x6e3f3a, 1, 'mara', true],
   'pump-lots': ['heights', 'first', .5, 'crane', 'cloth', 0x1a1719, 1, 'mara ines', true],
   'pump-jam': ['deck', 'day', 1.2, 'low', 'shoes', 0x4a3526, 1, 'mara teo', true],
@@ -65,14 +65,14 @@ const rows = {
   'spire-lilies': ['quay', 'first', 0, 'crane', 'lilypad', 0x55703c, 3, 'mara', true],
   'spire-impostor': ['office', 'night', 1.2, 'push', 'headset', 0x2a2624, 1, 'mara', true],
   'spire-pears': ['heights', 'day', .1, 'crane', 'crate', 0x8a6b45, 3, 'mara sil', true],
-  'spire-ninety': ['sump', 'first', 0, 'low', 'lamp', 0xc09a55, 1, 'mara teo', true],
+  'spire-ninety': ['sump', 'first', 0, 'low', 'cup', 0xc09a55, 1, 'mara teo', true],
   'spire-trickle': ['sump', 'first', .4, 'push', 'crank', 0x6c3b2e, 1, 'mara', false],
   'spire-seconds': ['ward', 'first', 0, 'crane', 'watch', 0xa9a49a, 1, 'mara teo', true],
   'spire-caucus': ['office', 'day', 0, 'crane', 'mugs', 0x3f566a, 6, 'mara ines', true],
   'spire-office-hours': ['office', 'day', 1.2, 'low', 'deskbell', 0xb08a48, 1, 'mara ines', true],
   'spire-successor': ['tower', 'night', 0, 'push', 'plug', 0x9c2f24, 1, 'mara', true],
 
-  'ferry-count': ['ward', 'first', .9, 'crane', 'mat', 0x5b4a3c, 3, 'mara teo', true],
+  'ferry-count': ['ward', 'first', .9, 'crane', 'mat', 0x4c6076, 3, 'mara teo', true],
   'ferry-note': ['heights', 'first', 1.2, 'low', 'ladder', 0x5a453a, 1, 'mara', true],
   'ferry-beds': ['deck', 'day', .9, 'push', 'glove', 0x3c4652, 1, 'mara', true],
   'ferry-tea': ['quay', 'first', .3, 'crane', 'paper', 0xd6c49a, 1, 'mara sil', true],
@@ -110,7 +110,7 @@ export const framings = ['push', 'crane', 'top', 'low', 'door'];
 /** Camera move for one ending. `anchorP` (Vector3 or [x, y, z]) is where the prop stands, `size` its radius. */
 export function framing(name, anchorP, size = .3) {
   const [x, y, z] = Array.isArray(anchorP) ? anchorP : [anchorP.x, anchorP.y, anchorP.z];
-  const d = clamp(size * 6, .45, 3.6), mid = Math.min(size * .6, .8);
+  const d = clamp(size * 5, .25, 3.8), mid = Math.min(size * .65, .9);
   // A point `r` metres from the object, `el` radians up, `az` radians round from the front.
   const orbit = (r, el, az = 0) => [x + Math.sin(az) * Math.cos(el) * r, y + mid + Math.sin(el) * r, z + Math.cos(az) * Math.cos(el) * r];
   const on = [x, y + mid, z];
@@ -123,7 +123,7 @@ export function framing(name, anchorP, size = .3) {
     return move(from, [from[0] + .2, from[1] + 2, from[2] + .5], 36, 12, on, [x, y + .4, z - 6]);
   }
   if (name === 'door') {
-    const from = orbit(d * 2.6, .12, .06), to = orbit(d * 2, .12);
+    const from = orbit(d * 1.9, .14, .06), to = orbit(d * 1.45, .14);
     const s = to[2] - z > 0 ? (to[2] - z) * .5 * .93 : 1;
     return { ...move(from, to, 30, 11), door: { p: [x, to[1] - 1.1 * s, z + (to[2] - z) * .5], s } };
   }

@@ -16,7 +16,9 @@ function playerView(aspect = 16 / 9) {
 
 test('each sport tagger has an independent transform, cached mesh and compact athlete model', () => {
   const lengths = new Set()
-  for (const id of Object.keys(GEAR)) {
+  // The coach gun is newer than the sport taggers and never had one.
+  const ids = Object.keys(GEAR).filter(id => id !== 'coach')
+  for (const id of ids) {
     const a = createTagger(id, true), b = createTagger(id, true)
     const box = new THREE.Box3().setFromObject(a, true)
     lengths.add(box.getSize(new THREE.Vector3()).z.toFixed(2))
@@ -34,7 +36,7 @@ test('each sport tagger has an independent transform, cached mesh and compact at
     assert.ok(draws <= 2)
     assert.ok(triangles < 800)
   }
-  assert.equal(lengths.size, Object.keys(GEAR).length)
+  assert.equal(lengths.size, ids.length)
   assert.throws(() => createTagger('invalid'), /Unknown tagger/)
 })
 

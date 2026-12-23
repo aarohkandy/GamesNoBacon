@@ -8,10 +8,10 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const tau = 2 * Math.PI
 const iron = 0x41545a
 const silvery = 0xb5c4bf
-const vermilion = 0xf65a31
+const vermilion = 0x8a3a28
 const shell = 0xffedcd
-const plants = [0x587934, 0x719437, 0x436038, 0x8b9d43, 0x637e40]
-const blossoms = [0xea3873, 0xc7185e, 0xff7382, 0xdf2757]
+const plants = [0x4a5434, 0x555a38, 0x394232, 0x5e5a3a, 0x48503a]
+const blossoms = [0x6a5a3c, 0x73643f, 0x5c5238, 0x6e5640]
 const houses = boxes.filter(b => b.kind === 'house')
 function rooftop(x, z) {
   const roof = houses.find(h => Math.abs(h.x - x) <= h.w / 2 + 1e-5 && Math.abs(h.z - z) <= h.d / 2 + 1e-5)
@@ -24,33 +24,6 @@ function seededRandom(seed) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-}
-
-function radome(mesh, random) {
-  const x = 7.55, z = -12.5
-  const y = rooftop(x, z)
-  mesh.post(x, y, z, 2.35, .6, iron, 2.24, 24)
-  mesh.post(x, y + .6, z, 2.14, 1.03, 0xe2d6be, 2.14, 24)
-  mesh.post(x, y + 1.44, z, 2.34, .23, 0xc77939, 2.36, 24)
-  mesh.post(x, y + 1.67, z, 2.35, .13, iron, 2.35, 24)
-  for (let i = 0; i < 18; i++) {
-    const theta = tau * i / 18
-    const u = Math.cos(theta), w = Math.sin(theta)
-    mesh.box(x + u * 2.16, y + 1.06, z + w * 2.16, .15, .48, .42, iron, -theta)
-  }
-  const center = v(x, y + 2.86, z)
-  const panels = new THREE.IcosahedronGeometry(2.5, 3)
-  const data = panels.attributes.position
-  for (let i = 0; i < data.count; i += 3) {
-    const points = [0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(data, i + j).add(center))
-    const [a, b, c] = points
-    const mid = v(0, 0, 0).add(a).add(b).add(c).multiplyScalar(1 / 3)
-    if (mid.y < y + 1.28) continue
-    mesh.triangle(a, b, c, 0x6a939f)
-    for (const p of points) p.lerp(mid, .047).addScaledVector(p.clone().sub(center), .0018)
-    mesh.triangle(a, b, c, [0xfff7e3, 0xf1f4f1, 0xe9f2f0, 0xe8e6dd][Math.floor(random() * 4)])
-  }
-  panels.dispose()
 }
 
 function equipment(mesh) {
@@ -111,7 +84,7 @@ function connect(mesh, a, b, flags, quality) {
     }
   }
   if (flags) {
-    const colors = [0x1c9298, shell, 0xf78250, shell, 0xefb44c, 0x288095]
+    const colors = [0x35505a, 0x9a9282, 0x7a4632, 0x8c8676, 0x8a7440, 0x2f4652]
     const n = Math.round(from.distanceTo(to) / .78)
     for (let i = 1; i < n - 1; i++) {
       const left = cable(i / n, 0)
@@ -289,7 +262,6 @@ export function buildScenery(scene, quality = 'medium') {
   const coast = buildCoast(scene, seededRandom(38601), quality)
   const flock = seabirds(scene)
   const roofs = new District()
-  radome(roofs, seededRandom(274))
   equipment(roofs)
   const instruments = weatherInstruments(scene, roofs)
   for (const [a, b, flags] of [

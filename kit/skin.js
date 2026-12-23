@@ -325,14 +325,15 @@ float front = smoothstep(uEye.z-.07, uEye.z-.02, vRest.z);
 base *= 1. + creaseH*front*330.;
 base = mix(plain, base, uFake); // a scan already carries its own variation
 base *= 1. - clamp(vCav*1.3,0.,.3) * vec3(.55,1.,1.05);
+base *= 1. + (.16*(TRI(57.).b-.5) + .1*(TRI(23.).b-.5)) * smoothstep(uEye.y+.02, uEye.y+.045, vRest.y); // forehead grain
 diffuseColor.rgb = base;
-gThin = clamp(ear*1.2 + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012)) + lid*.25 + lip*.2, 0., 1.);
+gThin = clamp(ear*.5 + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012)) + lid*.25 + lip*.2, 0., 1.);
 `
 
 const SKIN_ROUGH = /* glsl */`
-float oil = clamp(noseRed*1.2 + brow*.55 + chin*.4 + cheek*.25, 0., 1.);
+float oil = clamp(noseRed*.9 + brow*.15 + chin*.3 + cheek*.2, 0., 1.);
 float speck = TRI(57.).b - .5, patchy = TRI(17.).b - .5;
-float roughnessFactor = .6 - .15*oil + .5*speck + .22*patchy + .16*smoothstep(.25,.0,length(diffuseColor.rgb)) + uAge*.05;
+float roughnessFactor = .64 - .12*oil + .5*speck + .22*patchy + .16*smoothstep(.25,.0,length(diffuseColor.rgb)) + uAge*.05;
 roughnessFactor = mix(roughnessFactor, .36 + .7*speck, lip);
 roughnessFactor -= uWet*.08;
 #ifdef SKIN_SPEC
@@ -347,7 +348,8 @@ gSmooth = nonPerturbedNormal;
   vec3 grad = vec3(0.);
   #define SLOPE(s,k) { vec2 ax=texture(uDetail,vRest.zy*(s)).rg*2.-1., ay=texture(uDetail,vRest.xz*(s)).rg*2.-1., az=texture(uDetail,vRest.xy*(s)).rg*2.-1.; \
     grad += (k)*(bw.x*vec3(0.,ax.y,ax.x) + bw.y*vec3(ay.x,0.,ay.y) + bw.z*vec3(az.x,az.y,0.)); }
-  float pore = .55 + .3*noseRed + .18*cheek + .15*uAge - .45*lip - .3*lid;
+  float forehead = smoothstep(uEye.y+.026, uEye.y+.042, vRest.y);
+  float pore = .55 + .3*noseRed + .18*cheek + .75*forehead + .15*uAge - .45*lip - .3*lid;
   pore *= .35 + 1.3*smoothstep(.3,.7,mid.a);
   SLOPE(37., pore)
   SLOPE(113., .24)
@@ -355,6 +357,10 @@ gSmooth = nonPerturbedNormal;
   // fine skin lines: stretched sideways, stronger on lips (vertical) and with age
   vec2 cr = texture(uDetail, vRest.xy*vec2(70.,9.)).rg*2.-1.;
   grad += lip*1.25*vec3(cr.x*1.5, cr.y*.15, 0.);
+  // shallow broken furrows across the forehead
+  float wob = texture(uDetail, vRest.xy*11.).a - .5, fy = vRest.y - uEye.y - .046 + .012*vRest.x*vRest.x/.0016*.12 + .006*wob;
+  float furrow = forehead * smoothstep(.06,.02,abs(vRest.x)) * smoothstep(.34,.66,texture(uDetail, vRest.xy*vec2(17.,29.)).b+.12);
+  for (float k=0.; k<3.; k++) { float t = (fy - k*.0105 - .002*wob*k) / .0009; grad.y += furrow*(.45+.6*uAge)*(1.-.22*k)*(-t)*exp(-t*t); }
   float e=.0004, h0=wrinkles(q.xy);
   grad += front*vec3(wrinkles(q.xy+vec2(e,0.))-h0, wrinkles(q.xy+vec2(0.,e))-h0, 0.)/e;
   vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition);
@@ -375,7 +381,7 @@ const SKIN_LOBES = /* glsl */`
 #ifdef USE_CLEARCOAT
 {
   // second, tighter lobe: sweat, oil, rain
-  material.clearcoat = saturate((.08 + .2*oil + .35*lip + uWet*.3) * saturate(.5 + 3.5*speck + 2.*patchy));
+  material.clearcoat = saturate((.04 + .12*oil + .35*lip + uWet*.3) * saturate(.5 + 3.5*speck + 2.*patchy));
   material.clearcoatRoughness = clamp(.3 - .14*uWet - .1*lip + .1*(mid.b-.5), .08, 1.);
   float tear = uTears * ball(m, vec3(uSpace,uEye.y-.011,uEye.z+.012), vec3(.014,.004,.02));
   material.clearcoat = saturate(material.clearcoat + tear);
@@ -480,14 +486,14 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   vec3 hit = vEye + r*max(0., (plane - vEye.z)/min(r.z,-.05));
   float rr = length(hit.xy)/irisR, a = atan(hit.y, hit.x)/6.2831853;
   float fibre = texture(uDetail, vec2(a*9., rr*.35)).b*.6 + texture(uDetail, vec2(a*23.+.3, rr*.9)).b*.4;
-  vec3 iris = uIris * (.4 + 2.8*smoothstep(.3,.72,fibre));
+  vec3 iris = uIris * (.45 + 1.9*smoothstep(.3,.72,fibre));
   iris = mix(iris, vec3(.2,.11,.035)*(.5+fibre), smoothstep(.62,.38,rr)*.6); // amber collar round the pupil
   iris *= 1. + .5*line2(rr-.46,.05);
   iris *= mix(1., .16, smoothstep(.74,1.,rr)); // limbal ring
   iris *= smoothstep(uPupil-.035, uPupil+.035, rr);
   iris *= 1. + .55*clamp(dot(hit.xy/irisR, vec2(-.35,-.8)),-1.,1.); // light pools opposite the source
   float side = abs(vEye.x)/uR;
-  vec3 white = vec3(.56,.52,.49) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
+  vec3 white = vec3(.43,.41,.4) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
   white = mix(white, vec3(.36,.2,.16), smoothstep(.45,.95,side)*.6);
   float v1 = texture(uDetail, vec2(vEye.x*26., vEye.y*95.)+vec2(texture(uDetail,vEye.xy*55.).a*.35)).b;
   white = mix(white, vec3(.3,.07,.055), smoothstep(.028,.0, abs(v1-.5)) * smoothstep(.35,.9,side) * (.3+uRed));
@@ -500,8 +506,8 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   float x = vFixed.x;
   float top = uTop.x + uTop.y*x + uTop.z*x*x, bottom = uBottom.x + uBottom.y*x + uBottom.z*x*x;
   float lidY = mix(top, bottom, uBlink);
-  gLid = mix(.34, 1., smoothstep(-.0006, .0036, lidY - vFixed.y)) * mix(.82, 1., smoothstep(-.0003,.0016, vFixed.y - bottom));
-  gLid *= mix(1., .45, smoothstep(.55,1., abs(x)/uR));
+  gLid = mix(.2, 1., smoothstep(-.001, .0062, lidY - vFixed.y)) * mix(.82, 1., smoothstep(-.0003,.0016, vFixed.y - bottom));
+  gLid *= mix(1., .7, smoothstep(.55,1., abs(x)/uR));
   diffuseColor.rgb *= gLid;
 }`)
       .replace('#include <opaque_fragment>', `
@@ -509,10 +515,10 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   vec3 L = normalize(vCatch + vViewPosition);
   vec3 R = reflect(-normalize(vViewPosition), normal);
   float d = dot(R, L);
-  float glint = smoothstep(.993,.9965,d) + .08*smoothstep(.95,.999,d);
+  float glint = .6*smoothstep(.9955,.998,d) + .03*smoothstep(.96,.999,d);
   vec3 sky = normalize(vec3(-.45,.55,.7));
-  float glint2 = smoothstep(.994,.998,dot(R, sky));
-  outgoingLight = outgoingLight*mix(.55,1.,gLid) + (uCatchColor*glint + vec3(.12,.18,.28)*glint2)*mix(.45,1.,gLid);
+  float glint2 = .25*smoothstep(.996,.999,dot(R, sky));
+  outgoingLight = outgoingLight*mix(.4,1.,gLid) + (uCatchColor*glint + vec3(.12,.18,.28)*glint2)*mix(.45,1.,gLid);
 }
 #include <opaque_fragment>`)
       .replace('void main() {', 'float line2(float d,float w){ return exp(-d*d/(w*w)); }\nvoid main() {')
@@ -838,7 +844,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null, e
     const uniforms = {
       uDetail: shared.uDetail, uR: { value: R0 }, uBlink: { value: 0 }, uPupil: { value: .34 }, uRed: { value: 0 },
       uIris: { value: iris }, uTop: { value: top }, uBottom: { value: bottom }, uGaze: { value: new THREE.Matrix3() },
-      uCatch: catchUniform, uCatchColor: { value: new THREE.Color(5., 3.9, 2.6) }
+      uCatch: catchUniform, uCatchColor: { value: new THREE.Color(3., 3., 3.) }
     }
     const h = holder(mesh0, bone, c)
     const ball = new THREE.Mesh(own(eyeGeometry(R0)), own(eyeMaterial(uniforms)))
@@ -868,7 +874,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null, e
     if (!hd) trimFringe(g, A.E)
     let aux = null
     if (hd && base && source.userData.hdMaps?.aux) {
-      aux = own(new THREE.TextureLoader().load(new URL(source.userData.hdMaps.aux, base).href))
+      aux = own(new THREE.TextureLoader().load(new URL(source.userData.hdMaps.aux, new URL(base, globalThis.location?.href)).href))
       aux.flipY = false
     }
     mesh.material = own(hairMaterial(source, source.color, false, hd ? undefined : A.E, hd, aux))
@@ -1042,8 +1048,8 @@ export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0,
     key.angle = .3; key.penumbra = 1
     key.shadow.radius = 9
     place(key, .42, 1.15, .42)
-    rim.color.set(0x5b93c4); rim.intensity = 2.4 * intensity
-    const other = place(new THREE.SpotLight(0x6fa8b8, 1.7 * intensity, 4, .4, .9, 2), 2.3, 1.0, .12)
+    rim.color.set(0x5b93c4); rim.intensity = 1.7 * intensity
+    const other = place(new THREE.SpotLight(0x6fa8b8, 1.15 * intensity, 4, .4, .9, 2), 2.3, 1.0, .12)
     extras.push(other)
   }
   const lamp = V()

@@ -6,6 +6,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { retroShader } from './flash.js'
 import { createAthlete } from './avatars.js'
 import { makeLantern } from './lamps.js'
+import { lampLit } from './blackout-light.js'
+import { mapId } from '../shared/arena.js'
 
 const steel = new THREE.MeshStandardMaterial({ color: 0x4a4e52, roughness: .36, metalness: .85 })
 const rust = new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: .75, metalness: .4 })
@@ -13,6 +15,11 @@ const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x23291f, roughness: .42, metalness: .55, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
+const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x2a2c26, roughness: .78, side: THREE.DoubleSide })
+const oilcloth = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .46, side: THREE.DoubleSide })
+const tin = new THREE.MeshStandardMaterial({ color: 0x8a8f91, roughness: .38, metalness: .8, side: THREE.DoubleSide })
+const walnut = new THREE.MeshStandardMaterial({ color: 0x3b2012, roughness: .34 })
+const dial = new THREE.MeshStandardMaterial({ color: 0xcbbf9d, roughness: .3 })
 const mesh = (geometry, material, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(geometry, material)
   m.position.set(x, y, z)
@@ -39,6 +46,11 @@ const tools = {
     mesh(new THREE.CylinderGeometry(.022, .022, .5, 10), rust, 0, .16, 0),
     mesh(new THREE.CylinderGeometry(.033, .033, .07, 8), rust, 0, .43, 0)),
   lantern: makeLantern,
+  // A long pole with a brass cup at the end, for putting lamps out.
+  snuffer: () => group(
+    mesh(new THREE.CylinderGeometry(.014, .019, 2.3, 8), wood, 0, .8, 0),
+    mesh(new THREE.ConeGeometry(.075, .15, 14, 1, true), maskShell, 0, 2.02, 0),
+    mesh(new THREE.CylinderGeometry(.02, .02, .1, 8), rust, 0, 1.92, 0)),
   bag: () => group(mesh(new THREE.BoxGeometry(.3, .2, .13), hide, 0, -.17, 0),
     mesh(new THREE.TorusGeometry(.08, .012, 6, 16, Math.PI), hide, 0, -.07, 0))
 }
@@ -59,7 +71,61 @@ function apron() {
     ...[-1, 1].map(s => mesh(new THREE.BoxGeometry(.03, .28, .012), hide, s * .1, .42, .13)))
 }
 
+// Worn or carried by one person, built around the bone that holds it.
+const tinCup = () => group(
+  mesh(new THREE.CylinderGeometry(.04, .034, .085, 18, 1, true), tin),
+  mesh(new THREE.CircleGeometry(.034, 18).rotateX(-Math.PI / 2), tin, 0, -.041, 0),
+  mesh(new THREE.TorusGeometry(.04, .004, 6, 24).rotateX(Math.PI / 2), tin, 0, .043, 0),
+  mesh(new THREE.TorusGeometry(.024, .005, 6, 14, Math.PI * 1.3).rotateZ(-Math.PI * .65), tin, .048, 0, 0))
+const clock = () => group(
+  mesh(new THREE.BoxGeometry(.2, .15, .085), walnut),
+  mesh(new THREE.CylinderGeometry(.1, .1, .086, 20, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), walnut, 0, .072, 0),
+  mesh(new THREE.TorusGeometry(.062, .006, 6, 28), tin, 0, .045, .046),
+  mesh(new THREE.CircleGeometry(.06, 28), dial, 0, .045, .0455),
+  mesh(new THREE.BoxGeometry(.004, .045, .002), steel, 0, .064, .048),
+  mesh(new THREE.BoxGeometry(.03, .004, .002), steel, .012, .045, .048),
+  mesh(new THREE.BoxGeometry(.22, .018, .1), walnut, 0, -.083, 0))
+// An oilskin hood: open at the face, peaked at the back.
+function hood() {
+  const shell = new THREE.SphereGeometry(.16, 24, 16, Math.PI * .72, Math.PI * 1.56, 0, Math.PI * .72)
+  const p = shell.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    if (z < 0) p.setZ(i, z * (1.1 + .5 * Math.max(0, y / .16)))
+    p.setX(i, x * (1 + .03 * Math.sin(y * 90 + x * 40)))
+  }
+  shell.computeVertexNormals()
+  const cape = new THREE.CylinderGeometry(.13, .3, .3, 22, 4, true)
+  const c = cape.attributes.position
+  for (let i = 0; i < c.count; i++) {
+    const a = Math.atan2(c.getZ(i), c.getX(i)), low = .5 - c.getY(i) / .3
+    const fold = 1 + .1 * low * Math.sin(a * 11)
+    c.setXYZ(i, c.getX(i) * fold, c.getY(i) - low * .03 * Math.sin(a * 5), c.getZ(i) * fold * .72)
+  }
+  cape.computeVertexNormals()
+  return group(mesh(shell, oilcloth, 0, .03, -.01), mesh(cape, oilcloth, 0, -.21, -.02))
+}
+// The tarpaulin three of them hold over their heads: sagging, creased, patched.
+function tarpaulin() {
+  const sheet = new THREE.PlaneGeometry(2.5, 1.25, 30, 16).rotateX(-Math.PI / 2)
+  const p = sheet.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i)
+    const span = Math.cos(x * Math.PI / .82)
+    const front = Math.max(0, z - .3)
+    p.setY(i, -.07 * (1 - span) - front * front * .9 - Math.max(0, Math.abs(x) - 1) * .8 +
+      .018 * Math.sin(x * 9 + z * 4) + .01 * Math.sin(z * 17 - x * 5))
+  }
+  sheet.computeVertexNormals()
+  const hem = z => mesh(tube(Array.from({ length: 13 }, (_, k) => {
+    const x = -1.25 + k * 2.5 / 12, front = Math.max(0, z - .3)
+    return [x, -.07 * (1 - Math.cos(x * Math.PI / .82)) - front * front * .9 - Math.max(0, Math.abs(x) - 1) * .8, z]
+  }), .014, 48), canvasCloth)
+  return group(mesh(sheet, canvasCloth), hem(.62), hem(-.62))
+}
+
 // ---- kit humans ----
+const mirror = ([a, b]) => [[-a[0], a[1], a[2]], [-b[0], b[1], b[2]]]
 const files = ['work_male', 'work_female', 'coat_male', 'coat_female']
 const kits = new Map()
 export function loadBodies(base = '/models/') {
@@ -76,21 +142,21 @@ const looks = {
   visor: { file: 'work_male', tool: 'hammer', mask: true, apron: true, scale: [1.1, 1.02, 1.1] },
   thrower: { file: 'work_female', tool: 'lantern' },
   stripped: { file: 'work_male', tool: 'pipe', bare: true },
-  snuffer: { file: 'work_female', tool: 'pipe' },
-  line: { file: 'work_male', tool: 'prybar' },
+  snuffer: { file: 'work_female', tool: 'snuffer', hood: true, scale: [1.05, 1.06, 1.05] },
+  line: { file: 'work_male' },
   torch: { file: 'work_female', tool: 'lantern' },
-  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/ },
-  oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_badge|coat_buttons|belt_)/, hair: 0xb9bbbd },
+  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/, held: tinCup },
+  oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_badge|coat_buttons|belt_)/, hair: 0xb9bbbd, held: clock },
   nurse: { file: 'coat_female', scale: [1, 1, 1], tool: 'bag', hide: /^(cap_badge|cap_visor|coat_buttons)/, cap: 0xd8dcd8 }
 }
 
 const v = () => new THREE.Vector3()
 const from = v(), to = v(), want = v(), local = v()
 const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
-const UP = v().set(0, 1, 0)
+const UP = v().set(0, 1, 0), identity = new THREE.Quaternion()
 
-export function createBody(kind) {
-  const look = looks[kind] || looks.prybar
+export function createBody(kind, look = looks[kind] || looks.prybar) {
+  if (kind === 'line' && kits.size) return tarpLine()
   const root = new THREE.Group()
   root.name = 'crew ' + kind
   const tool = look.tool ? tools[look.tool]() : null
@@ -99,12 +165,13 @@ export function createBody(kind) {
   if (!gltf) return fallback(kind, look, root, tool)
 
   const model = clone(gltf.scene)
-  const materials = [], bones = {}
+  const materials = [], bones = {}, morphs = []
   const scale = look.scale || [1, 1, 1]
   model.scale.fromArray(scale)
   model.traverse((/** @type {any} */ node) => {
     if (node.isBone) bones[node.name] = node
     if (!node.isMesh) return
+    if (node.morphTargetDictionary) morphs.push(node)
     node.frustumCulled = false
     node.castShadow = node.receiveShadow = true
     const tape = /tape/.test(node.name)
@@ -119,6 +186,8 @@ export function createBody(kind) {
     } else if (!/skin|eyes|teeth|tongue|hair|brows|lashes/.test(material.name)) material.color.multiplyScalar(.6) // wet, dark wool and oilskin
     if (look.hair && /hair|brows/.test(material.name)) { material.map = null; material.color.set(look.hair) }
     if (look.cap && /cap_/.test(material.name)) { material.map = null; material.color.set(look.cap) }
+    // The street's lamps are baked, not lights: without this a person is a black hole beside a lit wall.
+    if (mapId === 'ridge') lampLit(material, { grime: false })
   })
   root.add(model)
   root.updateMatrixWorld(true)
@@ -133,6 +202,14 @@ export function createBody(kind) {
   }
   if (look.mask) wear(weldingMask(), 'head', 0, .075, .035)
   if (look.apron) wear(apron(), 'spine_01', 0, -.02, .015)
+  if (look.hood) wear(hood(), 'head', 0, .05, -.005)
+  if (look.held) {
+    // In the hands, wherever the cupped pose puts them.
+    const held = look.held()
+    held.traverse(n => { if (n.isMesh) n.castShadow = false })
+    held.name = 'held'
+    root.add(held)
+  }
   if (look.head) bones.head.scale.setScalar(look.head)
 
   const mixer = new THREE.AnimationMixer(model)
@@ -178,6 +255,60 @@ export function createBody(kind) {
       point('lowerarm_' + side, 'hand_' + side, arm[1], weight)
     }
     root.updateMatrixWorld(true)
+    const held = root.getObjectByName('held')
+    if (held) {
+      bones.hand_r.getWorldPosition(from)
+      bones.hand_l.getWorldPosition(to)
+      root.worldToLocal(from.add(to).multiplyScalar(.5))
+      held.position.set(from.x, from.y + .02, from.z + .06)
+    }
+    face(dt)
+  }
+
+  // Eyes and lids. Within 8 m they find the camera by themselves; a caller can override with
+  // body.expression = { look (world point), blink 0..1, brow -1..1, mouth 0..1 }.
+  const expression = {}
+  const eyes = ['eye_L', 'eye_R'].map(name => bones[name]).filter(Boolean).map(bone => ({ bone, rest: bone.quaternion.clone() }))
+  const seen = new THREE.Vector3()
+  let watched = false, life = Math.random() * 4
+  const every = 2.4 + Math.random() * 2.4
+  model.traverse((/** @type {any} */ node) => {
+    if (node.isMesh && /^eyes/.test(node.material.name)) node.onBeforeRender = (_r, _s, camera) => { camera.getWorldPosition(seen); watched = true }
+  })
+  const morph = (name, value) => {
+    for (const m of morphs) {
+      const i = m.morphTargetDictionary[name]
+      if (i !== undefined) m.morphTargetInfluences[i] = value
+    }
+  }
+  function face(dt) {
+    life += dt
+    const blink = Math.max(expression.blink || 0, life % every < .11 ? 1 : 0), brow = expression.brow || 0
+    morph('blinkL', blink); morph('blinkR', blink)
+    morph('browUp', Math.max(0, brow)); morph('browDown', Math.max(0, -brow))
+    morph('jawOpen', expression.mouth || 0)
+    let look = expression.look
+    if (look === undefined && watched) {
+      bones.head.getWorldPosition(from)
+      if (from.distanceTo(seen) < 8) look = seen
+    }
+    for (const { bone, rest } of eyes) {
+      bone.quaternion.copy(rest)
+      if (!look) continue
+      bone.updateWorldMatrix(true, false)
+      bone.getWorldPosition(from)
+      bone.getWorldQuaternion(q)
+      to.set(0, 1, 0).applyQuaternion(q)
+      want.copy(look).sub(from).normalize()
+      const angle = to.angleTo(want)
+      // A few degrees of eye, never a rolled one.
+      if (angle > .9 || angle < 1e-3) continue
+      turn.setFromUnitVectors(to, want)
+      if (angle > .3) turn.slerp(identity, 1 - .3 / angle)
+      q.premultiply(turn)
+      bone.parent.getWorldQuaternion(parent).invert()
+      bone.quaternion.copy(q.premultiply(parent))
+    }
   }
 
   function hand(out) {
@@ -187,11 +318,49 @@ export function createBody(kind) {
     return out
   }
   return {
-    group: root, tool, hand, apply, fallback: false,
+    group: root, tool, hand, apply, expression, fallback: false, head: out => bones.head.getWorldPosition(out),
     fade(opacity) {
       for (const m of materials) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true } m.opacity = opacity }
     },
     dispose() { mixer.stopAllAction(); for (const m of materials) m.dispose() }
+  }
+}
+
+// Three neighbours shoulder to shoulder under one tarpaulin: one body to the crew, three to the eye.
+function tarpLine() {
+  const root = new THREE.Group()
+  root.name = 'crew line'
+  const three = ['work_male', 'work_female', 'work_male'].map((file, i) => {
+    const body = createBody('bearer', { file })
+    body.group.position.set((i - 1) * .82, 0, i === 1 ? .04 : -.02)
+    body.group.scale.setScalar([1.02, .97, .99][i])
+    root.add(body.group)
+    return body
+  })
+  const tarp = tarpaulin()
+  tarp.name = 'tarp'
+  tarp.position.set(0, 1.97, .08)
+  root.add(tarp)
+  const hold = [[-.2, .55, .35], [.05, 1, .1]]
+  return {
+    group: root, tool: null, fallback: false,
+    hand: out => root.localToWorld(out.set(0, 1.9, .5)),
+    head: out => root.localToWorld(out.set(0, 1.62, .1)),
+    expression: {},
+    apply(pose, dt) {
+      const down = (pose.drop || 0) > .1
+      three.forEach((body, i) => body.apply({ ...pose, ...(down || pose.wR > .6 && pose.body > .6 ? {} : {
+        armR: hold, armL: mirror(hold), wR: 1, wL: 1 }) }, dt * (1 + i * .07)))
+      // Let go and the sheet comes down over their knees.
+      tarp.position.y += (Math.max(.06, down ? .1 : 1.97) - tarp.position.y) * Math.min(1, dt * 6)
+      tarp.position.z += ((down ? .75 : .08) - tarp.position.z) * Math.min(1, dt * 6)
+      tarp.rotation.x += ((down ? .2 : 0) - tarp.rotation.x) * Math.min(1, dt * 6)
+    },
+    fade(opacity) {
+      three.forEach(b => b.fade(opacity))
+      tarp.visible = opacity > .35
+    },
+    dispose() { three.forEach(b => b.dispose()) }
   }
 }
 
@@ -203,7 +372,7 @@ function fallback(kind, look, root, tool) {
   if (look.mask) { const m = weldingMask(); m.position.set(0, 1.62, .04); root.add(m) }
   if (look.scale) athlete.group.scale.fromArray(look.scale)
   return {
-    group: root, tool, fallback: true,
+    group: root, tool, fallback: true, expression: {}, head: out => root.localToWorld(out.set(0, 1.6, 0)),
     hand: out => root.localToWorld(out.set(-.28, 1, .2)),
     apply(pose, dt) {
       athlete.update({ alive: true, speed: pose.speed, crouch: (pose.drop || 0) > .1 }, dt)

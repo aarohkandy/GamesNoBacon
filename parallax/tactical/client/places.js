@@ -4,6 +4,7 @@
 // stop = { at, look, line, waves }: `line` plays on the walk TO `at`; waves start on arrival,
 // each [type, x, z, delaySeconds]. `end` plays once the last stop is quiet.
 // Optional extras the director may use: `card` (title card before the place loads),
+// `choice` (after the last stop: Osei, and light given or not),
 // `calm` on a stop (crew stops by itself after that many seconds and only watches).
 
 const at = (x, z) => ({ x, z })
@@ -65,7 +66,7 @@ export const PLACES = [
       [['line', 8.8, 1.8, 0], ['visor', 11, 3.5, 3], ['thrower', 5.8, 1.8, 6]]),
     stop(32, -4, 33.7, 5.8, iri("That's Osei. He isn't swinging. He's only standing there."),
       [['prybar', 30.3, 5.8, 0], ['visor', 32, 8, 2], ['stripped', 32, 11, 6]]),
-  ], end: say('Osei', 'Fourth floor has sixty children. I had nine lamps.') },
+  ], end: say('Osei', 'Fourth floor has sixty children. I had nine lamps.'), choice: 'osei' },
 
   { id: 'turbine', map: 'cape', name: 'Aphelion turbine', card: 'III. Aphelion', spawn: { x: -24, z: 26, yaw: .57 }, stops: [
     stop(-33, 12, -31.3, 2.2, iri('Aphelion. Her turbine fed the great lamp. Listen. Nothing.'),
@@ -98,6 +99,7 @@ export const PLACES = [
 
 // Relay Club: Osei takes his helmet off. Give him light (GIVE) or walk past.
 export const OSEI = Object.freeze({
+  ask: iri('Give him yours, slowly. Or walk on.'),
   give: say('Osei', "I'll carry it up myself. I won't drop it."),
   pass: say('Osei', 'Right. Go on, then. Get your boat in.'),
   epilogue: {

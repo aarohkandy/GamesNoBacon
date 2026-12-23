@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
-export const capeSun = new THREE.Vector3(45, 49, 24)
+export const capeSun = new THREE.Vector3(48, 17, 26)
 
 // A low-resolution radiance field for the white quayside, Gulf and high sky.
 // The two scenes share one GPU prefilter, with no scene renders or image loads.
@@ -23,18 +23,18 @@ function harbourLight() {
       const facade = dx > -.42 && h < .09 + .035 * Math.sin(9 * angle) && h >= -.18
       let r, g, b
       if (facade) {
-        const side = Math.cos(angle * 17) > .18 ? .48 : .12
-        r = side * 1.12
+        const side = Math.cos(angle * 17) > .18 ? .16 : .05
+        r = side
         g = side
-        b = side * .86
+        b = side * 1.06
       } else if (h < 0) {
-        r = .39 - .34 * horizon
-        g = .30 - .05 * horizon
-        b = .21 + .13 * horizon
+        r = .12
+        g = .12
+        b = .125
       } else {
-        r = .14 + .65 * horizon
-        g = .39 + .45 * horizon
-        b = .74 + .24 * horizon
+        r = .34 + .3 * horizon
+        g = .38 + .24 * horizon
+        b = .46 + .16 * horizon
       }
       data[i++] = half(r + flare)
       data[i++] = half(g + .84 * flare)
@@ -51,26 +51,30 @@ function harbourLight() {
   return texture
 }
 
+// A northern harbour just after six: a low peach sun behind sea fog, cool
+// sky fill, and the far end of every street lost in the grey.
 export function configureCapeLighting(scene, overlay, key, hemi) {
   key.position.copy(capeSun)
-  key.color.set(0xffe8c6)
-  key.intensity = 2.94
-  hemi.color.set(0xc2ddff)
-  hemi.groundColor.set(0xd3a985)
-  hemi.intensity = 1.38
+  key.color.set(0xffc99a)
+  key.intensity = 1.5
+  hemi.color.set(0xa9bbcf)
+  hemi.groundColor.set(0x4f4a44)
+  hemi.intensity = 1.15
   if (scene.fog?.isFog) {
-    scene.fog.near = 36
-    scene.fog.far = 188
+    scene.fog.near = 7
+    scene.fog.far = 112
+    scene.fog.color.set(0x848d96)
+    if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   }
   for (const light of overlay.children) {
-    if (light.isDirectionalLight) light.color.set(0xffe8c4)
+    if (light.isDirectionalLight) light.color.set(0xffd0a6)
     if (light.isHemisphereLight) {
-      light.color.set(0xc3ddff)
-      light.groundColor.set(0xce9e77)
+      light.color.set(0xaabccd)
+      light.groundColor.set(0x5a5048)
     }
   }
   scene.environment = overlay.environment = harbourLight()
-  scene.environmentIntensity = .26
+  scene.environmentIntensity = .3
   overlay.environmentIntensity = .59
 }
 

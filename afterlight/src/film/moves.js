@@ -11,7 +11,7 @@
 const still = (p, at) => ({p, at});
 const move = (from, to, fov, secs, extra) => ({from, to, fov, secs, ...extra});
 
-const home = move(still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), 34, 12);
+const home = move(still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), 38, 12);
 const eyes = move(still([.6, 1.56, 1.45], [-1.2, 1.55, -.55]), still([.45, 1.57, 1.3], [-1.2, 1.57, -.55]), 26, 5);
 
 /** node id -> line index -> move */
@@ -19,12 +19,12 @@ export const moves = {
   // the night bag, then up and out to Sil
   returns:{2:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.25, 1.75], [.3, 1.45, -.25]), 30, 6, {hand:1})},
   // two faces over the lantern
-  wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 30, 10, {lantern:true})},
+  wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines
   recording:{3:move(still([0, 1.35, -.35], [.35, .05, -1.45]), still([0, 1.28, -.35], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
   // up from the desk to every lantern she ever charged rent on
-  rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6)},
+  rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
   // straight down on the tag and the pencil
   authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6)},
   'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5)},

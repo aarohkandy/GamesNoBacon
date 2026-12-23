@@ -58,8 +58,24 @@ export function retroShader(shader, maskGLSL = '1.0') {
     }`)
 }
 
-const PEAK = 100, HOLD = .035, FADE = .018, LENGTH = .095, DROPS = 420, FROZEN = .15
+const PEAK = 100, HOLD = .035, FADE = .018, LENGTH = .095, DROPS = 650, FROZEN = .3
 const WHITE = 0xf3f6ff
+
+// The light leaving the palm: a hard small core and lens streaks. No soft ball; bloom does the rest.
+function palmTexture() {
+  const size = 128, data = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const x = (i % size + .5) / size * 2 - 1, y = (Math.floor(i / size) + .5) / size * 2 - 1
+    const core = Math.max(0, 1 - Math.hypot(x, y) * 5.5) ** 1.5
+    const streak = Math.max(0, 1 - Math.abs(x)) ** 2.5 * Math.exp(-Math.abs(y) * 90) * .7
+    const rays = Math.max(0, 1 - Math.hypot(x, y) * 1.7) ** 3 * Math.max(0, Math.sin(Math.atan2(y, x) * 13 + 1) * Math.sin(Math.atan2(y, x) * 7)) * .8
+    data.set([255, 255, 255, Math.min(255, 255 * (core + streak + rays))], i * 4)
+  }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
 
 function glintTexture() {
   const size = 64, data = new Uint8Array(size * size * 4)
@@ -127,7 +143,7 @@ export function createFlash(scene, overlay) {
 
   // The source in the palm: the hand stands black against it.
   const flare = new THREE.Sprite(new THREE.SpriteMaterial({
-    map, opacity: 0, color: WHITE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false
+    map: palmTexture(), opacity: 0, color: WHITE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false
   }))
   if (overlay) overlay.add(flare)
 
@@ -144,11 +160,11 @@ export function createFlash(scene, overlay) {
     side.crossVectors(dir, THREE.Object3D.DEFAULT_UP).normalize()
     up.crossVectors(side, dir)
     for (let i = 0; i < DROPS; i++) {
-      const d = 1.8 + Math.random() ** 1.4 * 9
+      const d = 1 + Math.random() ** 1.4 * 9
       const r = Math.sqrt(Math.random()) * Math.max(.25, Math.min(1, Math.tan(spot.angle) * .8)) * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
-      const w = .0017 + Math.random() * .0019
-      matrix.compose(at, spin, size.set(w, w * (2.5 + Math.random() * 4), w))
+      const w = .0022 + Math.random() * .0026
+      matrix.compose(at, spin, size.set(w, w * (1.6 + Math.random() * 3), w))
       drops.setMatrixAt(i, matrix)
     }
     drops.instanceMatrix.needsUpdate = true
@@ -195,18 +211,20 @@ export function createFlash(scene, overlay) {
       at.set(side.dot(dir) < -.2 ? -.17 : .17, -.12, -.5)
       from.copy(at).applyMatrix4(camera.matrixWorld)
     }
-    flare.position.set(shot.big ? 0 : at.x, at.y + .02, at.z - .09)
+    flare.position.set(shot.big ? 0 : at.x, at.y + .03, at.z - .1)
+    // Light from the eye casts no shadow you can see. Throw it from an arm held out to that side, low.
+    from.set(Math.sign(at.x || 1) * .8, -.55, -.35).applyMatrix4(camera.matrixWorld)
     bare = true
     peak = PEAK * THREE.MathUtils.clamp(shot.range / 16, .9, 2.2) * (shot.big ? 1.5 : 1)
     spot.distance = shot.range * 1.5
     spill.distance = 32
-    flare.material.color.setScalar(reduced ? 1.1 : 3.4)
+    flare.material.color.setScalar(reduced ? 1.1 : 3)
     // Hot core on the hit cone, with a wide soft skirt so the street still reads around a narrow beam.
     const angle = Math.min(1.1, shot.cone * Math.PI / 180 * 1.2 + .28)
-    ignite(shot.full, true, reduced ? Math.min(.6, angle) : angle, renderer, now)
+    ignite(shot.full, true, reduced ? Math.min(.6, angle) : angle, renderer, now, camera)
   }
 
-  function ignite(ok, local, angle, renderer, now) {
+  function ignite(ok, local, angle, renderer, now, camera) {
     full = ok
     own = local
     age = 0
@@ -216,7 +234,8 @@ export function createFlash(scene, overlay) {
     spot.angle = angle
     spot.penumbra = bare ? .75 : .6
     spill.position.copy(from).addScaledVector(dir, .3)
-    retro.retroPos.value.copy(from)
+    // tape answers the eye, not the arm
+    retro.retroPos.value.copy(camera ? camera.position : from)
     retro.retroDir.value.copy(dir)
     if (full && !reduced) freeze()
     if (local && full) burn = reduced ? .12 : .75
@@ -280,10 +299,10 @@ export function createFlash(scene, overlay) {
       else glow.position.set(.08, .05, -.52)
       flare.material.opacity = bare ? Math.min(1, level * 1.1) : 0
       flare.visible = flare.material.opacity > 0 || warm > 0
-      flare.scale.setScalar(.4 + age * 1.6)
+      flare.scale.setScalar(.36 + age * .9)
       retro.retroPower.value = level
       drops.visible = rain < FROZEN || warm > 0
-      drops.material.opacity = rain < FROZEN ? .5 * (1 - (rain / FROZEN) ** 2) : 0
+      drops.material.opacity = rain < FROZEN ? .85 * (1 - (rain / FROZEN) ** 3) : 0
       for (const sprite of bursts) {
         const t = (sprite.userData.age += dt)
         sprite.visible = t < .11 || warm > 0

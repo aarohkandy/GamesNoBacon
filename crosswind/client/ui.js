@@ -180,7 +180,7 @@ function makeShop(onBuy) {
     const info = document.createElement('div')
     const stats = element('span', '', 'gear-stats')
     if ('damage' in item) {
-      stats.textContent = item.damage + ' damage  ·  ' + item.mag + ' rounds  ·  ' + (item.auto ? 'Auto' : 'Single')
+      stats.textContent = ('pellets' in item ? item.pellets + ' × ' : '') + item.damage + ' damage  ·  ' + item.mag + ' rounds  ·  ' + (item.auto ? 'Auto' : 'Single')
     }
     const warning = element('span', '', 'swap-note')
     info.append(element('b', gearName(item.id, item.name)), warning, element('p', gearNote(item.id, 'description' in item ? String(item.description) : '')), stats)

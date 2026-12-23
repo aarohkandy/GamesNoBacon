@@ -53,11 +53,15 @@ export default async function office(kit, name = 'office') {
     const spot = L.createSpotKey({ intensity: 17, distance: 7, angle: 1.25 });
     spot.position.set(-1.1, 2.05, -.9);
     spot.target.position.set(-1, 0, -.8);
+    spot.shadow.bias = -.0015;
+    spot.shadow.normalBias = .05;
+    spot.shadow.radius = 3;
     group.add(spot, spot.target);
     batch.add('bulb', new T.SphereGeometry(.05, 8, 6), { p: [-1.1, 2.1, -.9] });
     lamp({ p: [-1.1, 2.1, -.9], light: spot, power: 1 });
-    hung([-.2, 1.1, -2.35], 4.5, 5, .85);
-    hung([2.3, 1.9, .95], 5, 6);
+    hung([-.2, .875, -2.35], 4.5, 5, .85);
+    hung([2.3, 1.9, .95], 7, 7);
+    batch.add('iron', box(.3, .03, .1), { p: [2.45, 2.08, .95] });
   } else {
     anchors = desk(kit, batch, group, r, lamp);
     furniture(kit, batch, group, models, r, vault);
@@ -70,8 +74,8 @@ export default async function office(kit, name = 'office') {
         practicals.push({ p: [-.2, 3.1, z], light, power: 1 });
       }
     } else {
-      hung([2.34, 1.53, -.95], 4.5, 6);
-      hung([-2.5, 2.35, 2.75], 6, 7);
+      hung([2.34, 1.53, -.95], 7, 7);
+      hung([-2.5, 2.35, 2.75], 11, 8);
     }
   }
   batch.build(group);
@@ -82,26 +86,27 @@ export default async function office(kit, name = 'office') {
     ...(vault ? [[WIDE, .9, .1, CX, .45, Z0 - .05]] : [[WIDE, H, .1, CX, H / 2, Z0 - .05]]),
   ]);
 
-  const fill = new T.HemisphereLight(0x59707c, 0x2a1c10, .5);
-  const daylight = new T.SpotLight(0x8fb4d0, 7, 9, 1.15, .9, 2);
+  const fill = new T.HemisphereLight(vault ? 0xa08868 : 0x8298a8, 0x6a4a30, 1.7);
+  const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2);
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.55, .75, 1.1], spill: 7, fill: .5, lamps: 1, exposure: 1.15 },
-    first: { pane: [1.9, 1.7, 1.65], spill: 15, fill: .75, lamps: 1, exposure: 1.1 },
-    day: { pane: [4.2, 4.5, 4.8], spill: 40, fill: 1.7, lamps: 0, exposure: 1.1 },
+    night: { pane: [.6, .8, 1.15], spill: 16, fill: 1.7, lamps: 1, exposure: 1.25 },
+    first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
+    day: { pane: [4.2, 4.5, 4.8], spill: 90, fill: 7, lamps: 0, exposure: 1.3 },
   };
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
+  const shade = kit.materials.greenGlass;
 
   const { book, ...marks } = anchors;
   if (book) book.visible = false;
   const set = {
     group, fog, time, practicals,
     background: fog.color.clone(),
-    exposure: 1.15,
-    envIntensity: .45,
+    exposure: 1.25,
+    envIntensity: .65,
     envAt: [-.9, 1.7, 1.2],
     mirrors: [],
     hide: view ? [view.glass] : [],
@@ -113,6 +118,7 @@ export default async function office(kit, name = 'office') {
       for (const [light, color] of lamps) light.color.copy(color).multiplyScalar(s.lamps);
       for (const [m, color] of bulbs) m.color.copy(color).multiplyScalar(s.lamps || .02);
       for (const glow of glows) glow.visible = !!s.lamps;
+      shade.emissiveIntensity = s.lamps * .55;
       view?.outside.color.setRGB(...s.pane);
       daylight.intensity = s.spill;
       fill.intensity = s.fill;
@@ -138,7 +144,15 @@ function materials(kit) {
   kit.std('brass', { color: 0x9a7436, roughness: .5, metalness: .9, roughnessMap: rough });
   kit.std('leather', { color: 0x1d2a22, roughness: .8, roughnessMap: rough, bumpMap: rough, bumpScale: 1.2 });
   kit.std('enamel', { color: 0xb8bdb0, roughness: .55, roughnessMap: rough });
-  kit.std('greenGlass', { color: 0x0f5a36, roughness: .12, metalness: .1, emissive: 0x0a3a1e, side: T.DoubleSide });
+  const glow = kit.own(L.canvasTexture(128, 64, (g, w, h) => {
+    const s = rng(5);
+    g.fillStyle = '#0b2a18'; g.fillRect(0, 0, w, h);
+    const hot = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w * .5);
+    hot.addColorStop(0, '#4f9a60'); hot.addColorStop(1, 'rgba(10,40,22,0)');
+    g.fillStyle = hot; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${s() < .5 ? '0,0,0' : '140,220,150'},.12)`; g.fillRect(s() * w, s() * h, 1 + s() * 2, 4 + s() * 18); }
+  }));
+  kit.std('greenGlass', { color: 0x0c3f27, roughness: .09, metalness: .15, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: .55, side: T.DoubleSide });
   kit.basic('shadeLit', { color: new T.Color(2.2, 1.7, .9) });
   const cloth = (name, color, tile) => {
     const m = kit.std(name, { color, roughness: .95, normalMap: kit.map('hessian_230_nor'), side: T.DoubleSide });
@@ -187,13 +201,19 @@ function shell(kit, batch, group, r, { vault, ward }) {
   // The back wall, pierced for the rain window or thrown open to the vault.
   const hole = vault ? [1.3, .95, 5.6, 1.95] : [.25 - X0, 1.0, 1.7, 1.55];
   batch.add('wall', L.pierced(WIDE, H, .18, [hole]), { p: [CX, 0, Z0] });
+  if (vault) {
+    for (const x of [-3.27, -1.45, .5, 2.27]) batch.add('walnut', box(.09, 1.95, .12), { p: [x, 1.925, Z0 - .06] });
+    batch.add('walnut', box(5.64, .08, .12), { p: [-.5, 2.5, Z0 - .06] });
+    batch.add('walnut', round(5.8, .07, .34), { p: [-.5, .95, Z0 - .02], tint: 0xd0c0b0 });
+    batch.add('walnut', box(5.76, .1, .08), { p: [-.5, 2.93, Z0 + .02] });
+  }
   // Tongue-and-groove wainscot, every board its own shade, one replaced in new wood.
   const wains = (x, z, turn, length, skip) => {
     for (let s = -length / 2 + .075; s < length / 2; s += .15) {
       const bx = x + Math.cos(turn) * s, bz = z - Math.sin(turn) * s;
       if (skip?.(bx)) continue;
       const fresh = Math.abs(bx - 2.25) < .08 && z === Z0;
-      batch.add('walnut', box(.142, 1.0 + (r() - .5) * .008, .025), { p: [bx, .5, bz], r: [0, turn, 0], tint: fresh ? 0xffe0b8 : new T.Color().setScalar(.55 + r() * .25) });
+      batch.add('walnut', box(.142, 1.0 + (r() - .5) * .008, .025), { p: [bx, .5, bz], r: [0, turn, 0], tint: fresh ? 0xd8ffe0 : new T.Color(0x9ab4b0).multiplyScalar(.75 + r() * .35) });
     }
     batch.add('walnut', box(length, .06, .06), { p: [x, 1.03, z], r: [0, turn, 0], tint: 0xc0b0a0 });
     batch.add('walnut', box(length, .1, .05), { p: [x, .05, z], r: [0, turn, 0], tint: 0x706860 });
@@ -336,11 +356,17 @@ function desk(kit, batch, group, r, lamp) {
     batch.add('greenGlass', new T.CircleGeometry(.075, 16, 0, PI), { p: [lx + dx, DESK + .34, lz + .04], r: [PI / 2, PI / 2, 0] });
     batch.add('brass', new T.SphereGeometry(.011, 8, 6), { p: [lx + dx, DESK + .34, lz + .04] });
   }
+  // The shade is a half-barrel along x; brass beads run its two open edges.
+  for (const dz of [-.075, .075]) batch.add('brass', cyl(.0055, .0055, .33, 8), { p: [lx, DESK + .34, lz + .04 + dz], r: [0, 0, PI / 2] });
+  batch.add('brass', new T.SphereGeometry(.018, 10, 8), { p: [lx, DESK + .42, lz + .04], s: [1, .6, 1] });
   batch.add('shadeLit', cyl(.016, .016, .22, 10), { p: [lx, DESK + .355, lz + .04], r: [0, 0, PI / 2] });
   rod(batch, 'brass', [lx + .1, DESK + .33, lz + .08], [lx + .1, DESK + .25, lz + .09], .002);
   const spot = L.createSpotKey({ color: 0xffc078, intensity: 2.4, distance: 5, angle: 1.3 });
   spot.position.set(lx, DESK + .345, lz + .05);
   spot.target.position.set(lx + .22, DESK - .3, lz + .2);
+  spot.shadow.camera.near = .05;
+  spot.shadow.bias = -.002;
+  spot.shadow.radius = 2;
   group.add(spot, spot.target);
   lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6 });
 
@@ -356,7 +382,7 @@ function desk(kit, batch, group, r, lamp) {
   sheet(kit, 'tag', 256, 128, (g) => {
     g.strokeStyle = '#3a3328'; g.lineWidth = 3;
     g.fillStyle = '#e8e2d0'; g.fillRect(0, 0, 256, 128);
-    g.fillStyle = '#3a3328'; g.font = 'bold 22px Georgia'; g.fillText('WORKS · AUTHORITY', 38, 42);
+    g.fillStyle = '#3a3328'; g.font = 'bold 17px Georgia'; g.fillText('WORKS · AUTHORITY', 30, 42);
     g.font = 'italic 19px Georgia'; g.fillText('name', 42, 96);
     g.beginPath(); g.moveTo(98, 98); g.lineTo(236, 98); g.stroke();
   });
@@ -383,8 +409,8 @@ function desk(kit, batch, group, r, lamp) {
     g.strokeStyle = '#8c3a2a'; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(130, 118); g.lineTo(380, 252); g.stroke();
   });
   batch.add('plan', flat(.66, .46), { p: [.42, DESK + .002, -.08], r: [0, -.12, 0] });
-  batch.add('order', flat(.21, .3), { p: [-.2, DESK + .004, .13], r: [0, .14, 0] });
-  batch.add('order', flat(.21, .3), { p: [-.23, DESK + .003, .11], r: [0, -.08, 0], tint: 0xd0c8b0 });
+  batch.add('order', flat(.21, .3), { p: [-.29, DESK + .004, .13], r: [0, .14, 0] });
+  batch.add('order', flat(.21, .3), { p: [-.32, DESK + .003, .11], r: [0, -.08, 0], tint: 0xd0c8b0 });
   // Rolled plans and weights.
   for (const [x, z, a] of [[.52, -.33, .06], [.6, -.27, -.1]]) batch.add('enamel', cyl(.022, .022, .5, 12), { p: [x, DESK + .022, z], r: [0, a, PI / 2], tint: 0xc8b894 });
   batch.add('brass', cyl(.028, .034, .03, 14), { p: [.72, DESK + .017, .1] });
@@ -555,9 +581,9 @@ function beds(kit, batch, group, models, r) {
     for (const dx of [-.45, .45]) bar([dx, .4, -.98], [dx, .4, .98], .02);
     // Striped ticking mattress, sheet, turned fold, grey blanket, pillow.
     put('burlap', round(.86, .16, 1.9, .06), 0, .48, 0, 0xc8c0b0);
-    put('linen', drape(1.16, turned ? .9 : 1.42, .44, turned ? .34 : .66, .575, n + 2), 0, 0, turned ? .5 : .22);
-    put('linen', round(.92, .035, .2, .015), 0, .592, turned ? .04 : -.46);
-    put('wool', drape(1.14, .52, .455, .24, .605, n + 9), 0, 0, .66, n % 2 ? 0xd0c8b8 : 0xffffff);
+    put('linen', drape(1.16, turned ? .9 : 1.42, .44, turned ? .34 : .66, .592, n + 2), 0, 0, turned ? .5 : .22);
+    put('linen', round(.92, .035, .2, .015), 0, .612, turned ? .04 : -.46);
+    put('wool', drape(1.14, .52, .455, .24, .628, n + 9), 0, 0, .66, n % 2 ? 0xd0c8b8 : 0xffffff);
     const pillow = round(.6, .13, .36, .06);
     const p = pillow.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -565,7 +591,7 @@ function beds(kit, batch, group, models, r) {
       p.setY(i, py * (1 - .55 * Math.exp(-(px * px * 40 + pz * pz * 60))) + .006 * Math.sin(px * 27 + pz * 19));
     }
     pillow.computeVertexNormals();
-    put('linen', pillow, n % 2 ? .04 : -.02, .625, -.7);
+    put('linen', pillow, n % 2 ? .04 : -.02, .64, -.7);
     // Name card wired to the foot rail.
     put('enamel', box(.14, .09, .006), .18, .68, 1.0, 0xe8e0c8);
     if (n === 0) {
@@ -593,13 +619,12 @@ function beds(kit, batch, group, models, r) {
   // A stool for the lamp, a chair for whoever sits up, buckets, folded sheets.
   batch.add('walnut', cyl(.19, .19, .04, 24), { p: [-.2, .72, -2.35] });
   for (let i = 0; i < 3; i++) rod(batch, 'walnut', [-.2 + Math.cos(i * 2.1) * .2, 0, -2.35 + Math.sin(i * 2.1) * .2], [-.2 + Math.cos(i * 2.1) * .1, .71, -2.35 + Math.sin(i * 2.1) * .1], .02);
-  batch.add('walnut', box(.3, .09, .3), { p: [-.2, .82, -2.35] });
   chair(batch, -2.35, 1.15, 2.2, true);
   batch.model(models.wooden_bucket_01, { p: [-2.7, 0, -2.3] });
   batch.model(models.wooden_crate_02, { p: [-3.9, 0, 1.4], r: [0, .2, 0] });
   for (let i = 0; i < 6; i++) batch.add('linen', round(.5, .05, .36, .022), { p: [-3.9 + (r() - .5) * .04, .5 + i * .047, 1.4], r: [0, (r() - .5) * .2, 0], tint: i % 2 ? 0xe8e4d8 : 0xffffff });
   // A canvas screen half drawn between the beds and the door.
-  for (const [x, z, a] of [[-3.35, 1.95, .35], [-2.62, 1.92, -.25]]) {
+  for (const [x, z, a] of [[-3.0, 2.98, .12], [-2.3, 2.96, -.2]]) {
     for (const dx of [-.37, .37]) rod(batch, 'iron', [x + Math.cos(a) * dx, 0, z - Math.sin(a) * dx], [x + Math.cos(a) * dx, 1.68, z - Math.sin(a) * dx], .014);
     const cloth = new T.PlaneGeometry(.72, 1.35, 30, 4);
     const p = cloth.attributes.position;
@@ -637,13 +662,16 @@ function lanterns(kit, batch, group, r) {
   for (const z of [-5.2, -5.65]) rod(batch, 'timber', [AT - .65, 0, z], [AT - 1.34, 3.5, z], .025);
   for (let i = 1; i < 12; i++) rod(batch, 'timber', [AT - .65 - i * .057, i * .29, -5.2], [AT - .65 - i * .057, i * .29, -5.65], .016);
 
+  const cap = cyl(.014, .075, .05, 6, true).translate(0, .11, 0);
+  const foot = cyl(.062, .072, .035, 6).translate(0, -.1, 0);
+  // Past a few metres the posts and ring are under a pixel: cap and foot only.
+  const plain = mergeGeometries([cap, foot]);
   const cage = mergeGeometries([
-    cyl(.014, .075, .05, 6, true).translate(0, .11, 0),
-    cyl(.062, .072, .035, 6).translate(0, -.1, 0),
+    cap, foot,
     ...[0, 1, 2, 3].map(i => cyl(.006, .006, .19, 3, true).translate(Math.cos(i * PI / 2 + .5) * .056, 0, Math.sin(i * PI / 2 + .5) * .056)),
-    new T.TorusGeometry(.026, .004, 3, 8).translate(0, .155, 0),
+    new T.TorusGeometry(.026, .004, 3, 5).translate(0, .155, 0),
   ]);
-  const chimney = lathe([[.036, -.085], [.052, -.03], [.046, .035], [.028, .085]], 8);
+  const chimney = lathe([[.036, -.085], [.052, -.02], [.028, .085]], 6);
   const flame = kit.own(L.canvasTexture(32, 64, (g, w, h) => {
     g.fillStyle = '#5a2a0c'; g.fillRect(0, 0, w, h);
     g.translate(w / 2, h * .58); g.scale(.62, 1);
@@ -656,7 +684,10 @@ function lanterns(kit, batch, group, r) {
   flame.repeat.set(4, 1);
   const glass = kit.own(new T.MeshBasicMaterial({ map: flame }));
   const brass = kit.std('lanternBrass', { color: 0xa87c3a, roughness: .42, metalness: .85, vertexColors: false, emissive: 0x2a1404 });
-  const cages = new T.InstancedMesh(kit.own(cage), brass, COUNT);
+  const NEAR = 40 * rows.length * LEVELS;
+  const cages = new T.InstancedMesh(kit.own(cage), brass, NEAR);
+  const far = new T.InstancedMesh(kit.own(plain), brass, COUNT);
+  cages.count = far.count = 0;
   const glows = new T.InstancedMesh(kit.own(chimney), glass, COUNT);
   const m = new T.Matrix4(), q = new T.Quaternion(), up = V(0, 1, 0), at = V(), one = V(1, 1, 1), c = new T.Color();
   let n = 0;
@@ -668,7 +699,8 @@ function lanterns(kit, batch, group, r) {
         at.set(x + (r() - .5) * .05, .1 + level * STEP + .132, START - col * PITCH + (r() - .5) * .05);
         const s = .9 + r() * .18;
         m.compose(at, q.setFromAxisAngle(up, r() * PI * 2), one.setScalar(s));
-        cages.setMatrixAt(n, m);
+        const tier = cages.count < NEAR && col < 42 ? cages : far;
+        tier.setMatrixAt(tier.count++, m);
         glows.setMatrixAt(n, m);
         // Most burn low and steady; some gutter; a few are out.
         const burn = r() < .035 ? .05 : .55 + r() ** 3 * 2.2;
@@ -682,8 +714,9 @@ function lanterns(kit, batch, group, r) {
       }
     }
   }
-  for (const mesh of [cages, glows]) {
-    mesh.name = mesh === cages ? 'lantern cages' : 'lantern flames';
+  glows.name = 'lantern flames';
+  cages.name = far.name = 'lantern cages';
+  for (const mesh of [cages, far, glows]) {
     mesh.raycast = () => {};
     mesh.computeBoundingSphere();
     group.add(mesh);

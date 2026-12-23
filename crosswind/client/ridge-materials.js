@@ -145,6 +145,6 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     mesh.castShadow=false
   } else if (name==='glow') {
     paint.emissive.set(0xffb348)
-    paint.emissiveIntensity=.85
+    paint.emissiveIntensity=2.2
   }
 }

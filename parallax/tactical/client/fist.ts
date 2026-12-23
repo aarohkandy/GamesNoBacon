@@ -27,7 +27,7 @@ export const FIST = {
   // give
   giveDeg: 10, giveRise: .30, giveWindow: 170,
   // both fists
-  joinDist: 3.5, joinMs: 300, joinGrace: 1500,
+  joinDist: 3.5, joinMs: 300, joinGrace: 1500, joinGap: 200,
   // shield
   shieldDeg: 30, shieldY: .65, shieldSpeed: .15, shieldMs: 250, shieldAfterBurstMs: 450,
   shieldDrop: 1.4, shieldDropY: .74, shieldDropDeg: 55, speedWindow: 200,
@@ -131,7 +131,7 @@ export function createFistDetector(options: FistOptions = {}) {
   let out: LightEvent[] = []
   let started = -1, lastHand = -1
   // both fists
-  let joinSince = -1, joinedUntil = -1, joinStart = -1, bigReady = -Infinity, merged = 0
+  let joinSince = -1, joinSeen = -1, joinedUntil = -1, joinStart = -1, bigReady = -Infinity, merged = 0
   // lean
   let lean: -1 | 0 | 1 = 0, neutral: number | null = null, poseAt = -Infinity
   // calibration
@@ -380,9 +380,11 @@ export function createFistDetector(options: FistOptions = {}) {
     const L = matched.get('left'), R = matched.get('right')
     if (L && R && L.o < th.closed && R.o < th.closed &&
         Math.hypot(L.palm.x - R.palm.x, L.palm.y - R.palm.y) < cfg.joinDist * (L.S + R.S) / 2) {
-      if (joinSince < 0) joinSince = t
+      if (joinSince < 0 || t - joinSeen > cfg.joinGap) joinSince = t
+      joinSeen = t
       if (t - joinSince >= cfg.joinMs) { joinStart = joinSince; joinedUntil = t + cfg.joinGrace }
-    } else joinSince = -1
+    // MediaPipe often drops a fist for a frame: only a hand seen apart or open breaks the join.
+    } else if ((L && R) || [L, R].some(h => h && h.o >= th.closed)) joinSince = -1
     if (joinStart >= 0 && t > joinedUntil) joinStart = joinedUntil = -1
 
     if (all.length) lastHand = t

@@ -32,7 +32,8 @@ test('period guns keep the reticle clear, flash on fire and drop the magazine on
     pose({ gun, fireAge: 0.012, lastShot: time }, 1)
     assert.equal(view.group.getObjectByName('muzzleFlash').visible, true)
     pose({ gun, reload: gear.reload * 0.55, reloadTime: gear.reload }, 1)
-    assert.ok(mag.position.y < -0.2, gun + ' magazine stays seated')
+    // The coach gun breaks open; it has no magazine to drop.
+    if (gun !== 'coach') assert.ok(mag.position.y < -0.2, gun + ' magazine stays seated')
     assert.ok(shown().length <= 24, shown().length + ' draws')
     view.group.traverse(object => assert.ok(object.matrixWorld.elements.every(Number.isFinite)))
   }

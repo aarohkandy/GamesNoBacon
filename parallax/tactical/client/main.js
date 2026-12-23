@@ -13,10 +13,12 @@ import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { setReducedFlashes } from './flash.js'
-import { createCampaign, loadSave } from './campaign.js'
+import { createCampaign, loadSave, aimDir } from './campaign.js'
 import { createMouseSource } from './mouse-light.js'
 import { createSound } from './sound.js'
 import { PLACES } from './places.js'
+import { BEATS } from './intro.js'
+import { idleHand } from './light-events.js'
 
 // Built by other hands; the glob keeps the build whole until a file lands.
 const optional = /** @type {Record<string, () => Promise<any>>} */ (import.meta.glob(['./crew.js']))
@@ -44,7 +46,8 @@ const ui = createUI({
   onPlay: play, onBuy: id => connection.send({ type: 'buy', id }),
   onLeave: () => { connection.leave(); end() },
   onResume: resume, onSettings: settings, onSwapControls: swapControls,
-  onStory: startStory, onStoryResume: () => pauseStory(false), onStoryLeave: endStory,
+  onStory: startStory, onStoryCancel: () => { attempt++; connecting = false },
+  onStoryResume: () => pauseStory(false), onStoryMouse: useMouse, onStoryLeave: endStory,
   onMapChange: id => {
     const url = new URL(location.href)
     url.searchParams.set('arena', id)
@@ -92,10 +95,26 @@ function settings(s) {
   if (story) audio.setVolume(0)
 }
 
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+const pageDark = () => document.getElementById('veil').classList.contains('on')
+let attempt = 0
+
+// Replaying a finished place must not lose how far the night has got.
+const replay = place => ({
+  getItem: () => JSON.stringify({ ...loadSave(localStorage), place, seenIntro: true }),
+  setItem(key, value) {
+    const data = JSON.parse(value)
+    data.place = Math.max(data.place, loadSave(localStorage).place)
+    localStorage.setItem(key, JSON.stringify(data))
+  }
+})
+
 async function startStory(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   if (story || connecting) return
   connecting = true
+  const mine = ++attempt
+  let source = null
   try {
     settings(opts)
     sound ??= createSound()
@@ -104,25 +123,60 @@ async function startStory(opts) {
     const { scene, flash } = renderer.world
     crew ??= (await optional['./crew.js']?.())?.createCrew(scene, flash) ?? noCrew
     await crew.ready
-    const source = opts.camera ? await cameraSource() : createMouseSource()
+    source = opts.camera ? await cameraSource() : createMouseSource()
+    if (mine !== attempt) return source.dispose()
+    // The title hands throw their light, then the district goes black.
+    if (!pageDark()) {
+      if (mapId === 'ridge') {
+        const dir = aimDir(TITLE, { yaw: .25, pitch: -.02 })
+        flash.burst({ origin: { x: TITLE.x, y: 1.4, z: TITLE.z }, dir, cone: 45, range: 30, big: true })
+        thrown = true
+        await wait(450)
+      }
+      ui.veil('21:14')
+      await wait(650)
+      if (mine !== attempt) { thrown = false; ui.veil(''); return source.dispose() }
+    }
+    flash.reset()
     audio.setVolume(0)
     ui.storyStart()
-    story = { source, paused: false }
+    hint('')
+    let live = source
+    story = { source, camera: opts.camera, paused: false, frames: 0, ghost: 0, swap(next) { live.dispose(); live = story.source = next } }
+    const replaying = Number.isInteger(opts.place) && opts.place < loadSave(localStorage).place
     story.run = createCampaign({
-      places: PLACES, storage: localStorage, source, crew, flash, sound,
+      places: PLACES, storage: replaying ? replay(opts.place) : localStorage, crew, flash, sound,
+      source: {
+        update: (dt, now) => live.update(dt, now), fill: hand => live.fill?.(hand),
+        get calibration() { return live.calibration }
+      },
       camera: opts.camera, say: ui.say,
       onReload(place) {
         const url = new URL(location.href)
         url.searchParams.set('arena', place.map)
-        url.searchParams.set('carry', opts.camera ? 'camera' : 'mouse')
+        url.searchParams.set('carry', story?.camera === false || !opts.camera ? 'mouse' : 'camera')
+        if (replaying) url.searchParams.set('place', String(PLACES.indexOf(place)))
+        ui.veil(place.card || place.name)
         location.assign(url)
       },
       onDone: () => endStory()
     })
     sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
+  } catch (err) {
+    source?.dispose()
+    thrown = false
+    ui.veil('')
+    if (mine === attempt) throw err
   } finally {
-    connecting = false
+    if (mine === attempt) connecting = false
   }
+}
+
+function useMouse() {
+  if (!story?.camera) return
+  story.camera = false
+  story.swap(createMouseSource())
+  pauseStory(false)
 }
 
 async function cameraSource() {
@@ -136,18 +190,20 @@ async function cameraSource() {
   })
 }
 
-function pauseStory(paused) {
+function pauseStory(paused, note = '') {
   if (!story || story.paused === paused) return
   story.paused = paused
   if (!paused) story.source.reset?.()
   sound.setVolume(paused ? 0 : ui.settings.volume)
-  ui.storyPause(paused)
+  ui.storyPause(paused, { camera: story.camera, note })
 }
 
 function endStory() {
   if (!story) return
   story.source.dispose()
   story = null
+  thrown = false
+  hint('')
   crew.reset()
   renderer.world.flash.reset()
   sound.scene('off')
@@ -155,16 +211,65 @@ function endStory() {
   ui.showMenu()
 }
 
+// The mouse needs to be told its buttons once; a hand is told by Iri.
+const HINTS = {
+  fist: 'Hold the left mouse button', release: 'Let go', prybars: 'Point at them. Hold, then let go',
+  lamp: 'Hold the right mouse button', pia: 'Point at her. Hold, then keep Shift down as you let go'
+}
+const hintLine = document.getElementById('mouse-hint')
+const reticle = document.getElementById('reticle')
+function hint(text) {
+  hintLine.textContent = text
+  hintLine.hidden = !text
+}
+addEventListener('mousemove', e => { reticle.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' })
+for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', e.buttons > 0))
+
+// Stuck for a while: your right hand acts the move out until you make it yourself.
+function ghostLight(kind, t, light) {
+  if (light.left.charge || light.right.charge || light.left.shield || light.right.shield) return light
+  const k = (t % 2.6) / 2.6
+  const hand = { ...light.right, present: true, open: 1, charge: 0, shield: false, landmarks: undefined }
+  if (kind === 'fist') Object.assign(hand, k > .35 ? { open: 0, charge: .6 } : {})
+  else if (kind === 'open') Object.assign(hand, k < .6 ? { open: 0, charge: .6 } : {})
+  else if (kind === 'palm') hand.shield = k > .3
+  else if (kind === 'give') Object.assign(hand, k < .35 ? { open: 0, charge: .6 } : { open: (k - .35) / .65 })
+  else hand.present = k > .4
+  return { ...light, right: hand }
+}
+
 function storyFrame(dt, now) {
   if (story.paused) return
+  if (story.source.stats?.error) return pauseStory(true, story.source.stats.error.replaceAll('the keyboard', 'the mouse'))
   const view = story.run.update(dt, now)
   // The run may have finished and put the title back up.
   if (!story) return
-  renderer.walk(view.pose, dt, view.light)
+  story.ghost = view.ghost ? story.ghost + dt : 0
+  renderer.walk(view.pose, dt, view.ghost ? ghostLight(view.ghost, story.ghost, view.light) : view.light)
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
   const line = ui.paintStory(dt, view)
   if (line) sound.radio(line.text, line.who)
+  const beat = line && BEATS.find(b => b.line === line)
+  if (beat) hint(story.camera ? '' : HINTS[beat.id] || '')
+  if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
+  reticle.hidden = story.camera
+  if (++story.frames === 2) ui.veil('')
+}
+
+// The title is the first street of the night, seen from where the story starts,
+// with your two hands held out. Choosing to play closes one and lights it.
+const TITLE = { x: -3, y: 1.55, z: 29, yaw: -.54, pitch: .03, roll: 0 }
+const OUT = { yaw: .75, pitch: .06 }
+let titleTime = 0, held = 0, thrown = false
+function titleFrame(dt) {
+  titleTime += dt
+  const reaching = !thrown && document.querySelector('#title-menu:not([hidden]) :is(#carry, #carry-mouse):is(:hover, :focus-visible), #camera-ask:not([hidden]) button:is(:hover, :focus-visible)')
+  held = reaching ? Math.min(.7, held + dt * .8) : Math.max(0, held - dt * 2.5)
+  const hand = { ...idleHand(), present: true, open: thrown ? 1 : .6, aim: OUT }
+  renderer.walk({
+    ...TITLE, yaw: TITLE.yaw + Math.sin(titleTime * .09) * .02, pitch: TITLE.pitch + Math.sin(titleTime * .14) * .007
+  }, dt, { left: hand, right: held && !thrown ? { ...hand, open: 0, charge: held } : hand, lean: 0, lostMs: 0 })
 }
 
 document.addEventListener('keydown', e => {
@@ -224,6 +329,7 @@ function end(error = '') {
   connecting = false
   input.release()
   motion.stop()
+  renderer?.world.flash.reset()
   quickKit(0,null,null,false,false)
   paintKit(null)
   ui.showMenu(error)
@@ -414,7 +520,8 @@ function frame(now) {
     return
   }
   if (!game) {
-    renderer.draw(null, null, dt, look)
+    if (mapId === 'ridge') titleFrame(dt)
+    else renderer.draw(null, null, dt, look)
     audio.update({ phase: 'menu' }, dt)
     return
   }
@@ -464,6 +571,7 @@ async function boot() {
   serverInfo()
   setInterval(serverInfo, 3500)
   try {
+    if (new URL(location.href).searchParams.has('carry')) ui.veil('21:14')
     // Let the HTML shell and the arena status reach the screen before generating the mesh batches.
     await new Promise(resolve=>setTimeout(resolve,20))
     renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
@@ -475,9 +583,11 @@ async function boot() {
     const url = new URL(location.href)
     const carry = url.searchParams.get('carry')
     if (carry) {
+      const place = url.searchParams.has('place') ? Number(url.searchParams.get('place')) : undefined
       url.searchParams.delete('carry')
+      url.searchParams.delete('place')
       history.replaceState(null, '', url)
-      startStory({ ...ui.settings, camera: carry === 'camera' }).catch(err => ui.showMenu(err.message))
+      startStory({ ...ui.settings, camera: carry === 'camera', place }).catch(err => ui.showMenu(err.message))
     }
   } catch (err) {
     console.error(err)

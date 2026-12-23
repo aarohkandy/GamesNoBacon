@@ -8,6 +8,10 @@
 // hide: skipped while baking (rain, props, dense meshes: cheaper probes). Lights listed there are zeroed.
 // Afterwards delete flat hemisphere/ambient light and drop scene.environmentIntensity, or you light twice.
 // gi.stats = { probes, ms }. Bake is sliced (sliceMs) so the loading screen keeps painting.
+// SAVED BAKES (needed without a GPU): pass file:'/light/<map>.json' (served from public/light/). The file is
+// loaded in milliseconds; live bake only if missing. An out-of-date file is used anyway and logged.
+// Make it once on a GPU: after a live bake window.__giSave() returns the file text (see crosswind/scripts/bake-gi.js,
+// which also blocks the old file so it rebakes).
 import * as THREE from 'three'
 import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -15,9 +19,18 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 export async function bakeGI(renderer, scene, {
   volumes, states = /** @type {Record<string, { box: number[], scale: number }>} */ ({}),
   emitters = /** @type {any[]} */ ([]), hide = /** @type {any[]} */ ([]), bounces = 1,
-  cubemapSize = 16, far = 70, sliceMs = 60
+  cubemapSize = 16, far = 70, sliceMs = 60, file = ''
 }) {
   const began = performance.now()
+  const key = hash(JSON.stringify([volumes, states, emitters, bounces]))
+  if (file) {
+    const saved = await fetch(file).then(r => r.ok ? r.json() : null).catch(() => null)
+    if (saved?.v === 1) {
+      if (saved.key !== key) console.warn(`gi: ${file} (baked ${saved.made}) is older than this setup; using it anyway`)
+      return load(scene, saved, began)
+    }
+    console.warn(`gi: no saved bake at ${file}, baking live`)
+  }
   const grids = volumes.map((v, i) => {
     const size = [0, 1, 2].map(k => v.max[k] - v.min[k])
     const step = [].concat(v.spacing ?? 4)
@@ -80,16 +93,20 @@ export async function bakeGI(renderer, scene, {
     ball.dispose()
     for (const m of rig.children) /** @type {any} */ (m).material.dispose()
   }
-  const textures = { lit: grids.map(g => g.texture) }
-  const extra = Object.entries(states).map(([name, state]) => {
-    const targets = grids.map(g => scaled(renderer, g, state))
-    textures[name] = targets.map(t => t.texture)
-    return targets
-  }).flat()
+  const targets = { lit: grids.map(g => /** @type {any} */ (g)._renderTarget) }
+  for (const [name, state] of Object.entries(states)) targets[name] = grids.map(g => scaled(renderer, g, state))
+  const textures = Object.fromEntries(Object.entries(targets).map(([name, list]) => [name, list.map(t => t.texture)]))
+  const extra = Object.keys(states).flatMap(name => targets[name])
+  const gi = handle(scene, grids, textures, extra, { probes, ms: Math.round(performance.now() - began) })
+  if (file) /** @type {any} */ (globalThis).__giSave = () => save(renderer, key, grids, targets)
+  return gi
+}
+
+function handle(scene, grids, textures, extra, stats) {
   let state = 'lit'
   return {
     grids,
-    stats: { probes, ms: Math.round(performance.now() - began) },
+    stats,
     get state() { return state },
     set(name) {
       if (name === state || !textures[name]) return
@@ -101,6 +118,58 @@ export async function bakeGI(renderer, scene, {
       for (const t of extra) t.dispose()
     }
   }
+}
+
+function hash(text) {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  return (h >>> 0).toString(36)
+}
+
+// File: grid layout plus each state's SH atlases as base64 half floats.
+function save(renderer, key, grids, targets) {
+  const before = renderer.getRenderTarget()
+  const states = Object.fromEntries(Object.entries(targets).map(([name, list]) => [name, list.map(rt => {
+    const layer = new Float32Array(rt.width * rt.height * 4)
+    const half = new Uint16Array(layer.length * rt.depth)
+    for (let z = 0; z < rt.depth; z++) {
+      renderer.setRenderTarget(rt, z)
+      renderer.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, layer)
+      for (let i = 0; i < layer.length; i++) half[z * layer.length + i] = THREE.DataUtils.toHalfFloat(layer[i])
+    }
+    let text = ''
+    for (const byte of new Uint8Array(half.buffer)) text += String.fromCharCode(byte)
+    return btoa(text)
+  })]))
+  renderer.setRenderTarget(before)
+  return JSON.stringify({
+    v: 1, key, made: new Date().toISOString(),
+    volumes: grids.map(g => ({ size: [g.width, g.height, g.depth], at: g.position.toArray(), res: g.resolution.toArray() })),
+    states
+  })
+}
+
+function load(scene, saved, began) {
+  const grids = saved.volumes.map((v, i) => {
+    const grid = new LightProbeGridWebGL(v.size[0], v.size[1], v.size[2], ...v.res)
+    grid.position.fromArray(v.at)
+    grid.priority = i
+    grid.updateBoundingBox()
+    return grid
+  })
+  const textures = Object.fromEntries(Object.entries(saved.states).map(([name, list]) => [name, list.map((b64, i) => {
+    const [x, y, z] = saved.volumes[i].res
+    const data = new Uint16Array(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer)
+    const texture = new THREE.Data3DTexture(data, x, y, 7 * (z + 2))
+    texture.type = THREE.HalfFloatType
+    texture.minFilter = texture.magFilter = THREE.LinearFilter
+    texture.unpackAlignment = 1
+    texture.needsUpdate = true
+    return texture
+  })]))
+  grids.forEach((g, i) => { g.texture = textures.lit[i]; scene.add(g) })
+  return handle(scene, grids, textures, Object.values(textures).flat(),
+    { probes: 0, ms: Math.round(performance.now() - began), made: saved.made })
 }
 
 // Copy a baked SH atlas, multiplying the probes inside box (world x/z). SH is linear, so this is

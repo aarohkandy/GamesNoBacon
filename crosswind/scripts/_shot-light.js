@@ -24,7 +24,7 @@ await mkdir('artifacts', { recursive: true })
 const outDir = await mkdtemp(join(process.cwd(), 'artifacts', 'survey-'))
 const inspection = `
   import { setAvenueLamps as cut } from './lamps.js'
-  window.darkAvenue = () => cut(false)
+  window.darkAvenue = () => { window.blackout = true }
   import { createGame as newSurvey } from '../shared/game.js'
   let survey
   window.inspectArena = (x, z, yaw, pitch, shift = 0) => {
@@ -94,6 +94,7 @@ try {
         renderer.info.autoReset=true; scene.remove(cube)
       }
       return bakeGI(`)
+      if (id.endsWith('/client/lamps.js')) return code.replace('{ avenueOn=on }', '{ avenueOn=on && !window.blackout }')
       if (id.endsWith('/client/main.js')) {
         const frame = 'function frame(now) {\n  requestAnimationFrame(frame)'
         if (!code.includes(frame)) throw new Error('Inspection could not locate the render loop')
@@ -127,11 +128,11 @@ async function inspect(check) {
   await page.addInitScript(value => {
     localStorage.setItem('crosswind.preferences.v1',JSON.stringify({quality:value}))
   },quality)
-  page.on('console', msg => { if (/bounce/i.test(msg.text())) Promise.all(msg.args().map(a => a.jsonValue())).then(v => console.log(JSON.stringify(v))) })
+  page.on('console', msg => { if (/bounce|^gi:/i.test(msg.text())) Promise.all(msg.args().map(a => a.jsonValue())).then(v => console.log(JSON.stringify(v))) })
   const t0 = Date.now()
   await page.goto(origin + '/?arena=' + check)
   await page.locator('#level-bars i').first().waitFor({state:'attached'})
-  await page.locator('#loading').waitFor({state:'hidden', timeout: 90000})
+  await page.locator('#loading').waitFor({state:'hidden', timeout: 420000})
   console.log('load ms', Date.now() - t0)
   if (await page.isVisible('#menu-error')) throw new Error(await page.innerText('#menu-error'))
   console.log('Ready', check, quality, await device(page))

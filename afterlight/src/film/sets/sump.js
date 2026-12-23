@@ -8,8 +8,9 @@ const { box, cyl, rod, tube, rng, V } = L;
 const PI = Math.PI;
 const EDGE = -1.4;           // where the floor stops and the pit begins
 const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
-const WATER = -.95;          // surface at +0 m; +0.9 m stops just under the plates
-const MODELS = ['Barrel_01', 'wooden_crate_02', 'wooden_bucket_01', 'old_tyre'];
+const WATER = -.6;           // surface at +0 m; by +0.9 m (02:10) it is just over the plates
+const RISE = .73;            // shown metres per port metre, so the people never wade past the boot
+const MODELS = ['Barrel_01', 'wooden_crate_02', 'wooden_bucket_01'];
 
 export default async function sump(kit) {
   L.commonMaterials(kit);
@@ -19,16 +20,16 @@ export default async function sump(kit) {
   const batch = L.createBatch(kit);
   const r = rng(31);
   const time = { value: 0 };
-  const fog = new T.FogExp2(0x080d10, .03);
-  const background = new T.Color(0x080d10);
+  const fog = new T.FogExp2(0x0a1014, .028);
+  const background = new T.Color(0x0a1014);
 
   kit.pbr('plate', 'rusty_metal_02', 1.5, { color: 0x50565a, roughness: .7, metalness: .4, normal: 1.4 });
   kit.pbr('girder', 'rusty_painted_metal', 1.6, { color: 0x4a5450, roughness: .6, metalness: .35 });
   kit.pbr('oxide', 'rusty_painted_metal', 1.1, { color: 0xb45c48, roughness: .5, metalness: .25 });
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
-  kit.std('void', { color: 0x07090a, roughness: .9 });
   L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: .12 });
-  for (const name of ['plate', 'void']) kit.materials[name].userData.noShadow = true;
+  // Only the ironwork, timber and barrels throw shadows worth a second draw.
+  for (const name of ['plate', 'brass', 'tar', 'rope', 'burlap']) kit.materials[name].userData.noShadow = true;
 
   const rivet = new T.SphereGeometry(.022, 5, 3);
   const at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
@@ -37,7 +38,7 @@ export default async function sump(kit) {
   batch.add('brick', box(SIDE * 2, 9, .3), { p: [0, 2.3, BACK - .15], tint: 0xb4aaa4 });
   batch.add('brick', box(SIDE * 2, 9, .3), { p: [0, 2.3, FRONT + .15], tint: 0x8a807a });
   for (const s of [-1, 1]) batch.add('brick', box(.3, 9, FRONT - BACK), { p: [s * (SIDE + .15), 2.3, (FRONT + BACK) / 2], tint: 0xa49a94 });
-  batch.add('void', box(SIDE * 2, .2, FRONT - BACK), { p: [0, 6.6, (FRONT + BACK) / 2] });
+  batch.add('tar', box(SIDE * 2, .2, FRONT - BACK), { p: [0, 6.6, (FRONT + BACK) / 2] });
 
   // A run of riveted plates from `a` along `dir`, facing `out`.
   function dado(a, dir, out, length, turn, low, rows) {
@@ -74,14 +75,14 @@ export default async function sump(kit) {
   }
 
   // The plate floor over its slab, with a kerb and drain grating along the pit.
-  batch.add('stone', box(SIDE * 2, 2.2, FRONT - EDGE - .1), { p: [0, -1.2, (FRONT + EDGE) / 2 + .05], tint: 0x5a5e5c });
+  batch.add('brick', box(SIDE * 2, 2.2, FRONT - EDGE - .1), { p: [0, -1.2, (FRONT + EDGE) / 2 + .05], tint: 0x5a5e5c });
   for (let x = -SIDE; x < SIDE - .1; x += 1.4) {
     for (let z = EDGE + .42; z < FRONT - .1; z += 1.25) {
       batch.add('floor', box(1.385, .1, 1.235), { p: [x + .7, -.05, z + .62], tint: new T.Color().setScalar(.75 + r() * .4) });
       for (const [dx, dz] of [[.08, .08], [1.32, .08], [.08, 1.17], [1.32, 1.17]]) batch.add('plate', rivet, { p: [x + dx, .002, z + dz] });
     }
   }
-  batch.add('void', box(SIDE * 2, .06, .24), { p: [0, -.06, EDGE + .26] });
+  batch.add('tar', box(SIDE * 2, .06, .24), { p: [0, -.06, EDGE + .26] });
   for (let x = -SIDE; x < SIDE; x += .075) batch.add('plate', box(.028, .05, .24), { p: [x, -.025, EDGE + .26] });
   batch.add('girder', box(SIDE * 2, .16, .14), { p: [0, -.05, EDGE + .07] });
 
@@ -167,7 +168,7 @@ export default async function sump(kit) {
   group.add(pane);
   for (let x = -.85; x <= .86; x += .34) batch.add('iron', box(Math.abs(x) > .8 ? .11 : .035, 2.6, .08), { p: [WIN.x + x, WIN.y, WIN.z + .06] });
   for (let y = -1.25; y <= 1.26; y += .5) batch.add('iron', box(1.8, Math.abs(y) > 1.2 ? .12 : .035, .08), { p: [WIN.x, WIN.y + y, WIN.z + .07] });
-  batch.add('stone', box(2.1, .2, .26), { p: [WIN.x, WIN.y - 1.38, BACK + .13] });
+  batch.add('brick', box(2.1, .2, .26), { p: [WIN.x, WIN.y - 1.38, BACK + .13] });
 
   // The tide staff by the wheel: enamel boards in feet, stained up to where the water has been.
   kit.std('staff', {
@@ -203,7 +204,7 @@ export default async function sump(kit) {
   batch.add('iron', cyl(.235, .235, .11, 32), { p: [G.x, G.y, G.z], r: [PI / 2, 0, 0] });
   batch.add('brass', new T.TorusGeometry(.215, .022, 8, 40), { p: [G.x, G.y, G.z + .058] });
   for (let i = 0; i < 6; i++) batch.add('brass', rivet, { p: [G.x + Math.cos(i * PI / 3 + .3) * .215, G.y + Math.sin(i * PI / 3 + .3) * .215, G.z + .08] });
-  batch.add('plate', box(.22, .025, .16), { p: [G.x, G.y + .24, G.z] });
+  batch.add('iron', box(.22, .025, .16), { p: [G.x, G.y + .24, G.z] });
   const dialFace = kit.own(new T.MeshStandardMaterial({
     roughness: .3,
     map: kit.own(L.canvasTexture(256, 256, (g, S) => {
@@ -248,7 +249,7 @@ export default async function sump(kit) {
 
   // The fitter's bench, mid-job.
   const B = V(-2.55, .86, -.55);
-  for (let i = 0; i < 3; i++) batch.add('planks', box(1.25, .07, .21), { p: [B.x, B.y - .035, B.z - .22 + i * .22], tint: i === 1 ? 0xb0a090 : 0xffffff });
+  for (let i = 0; i < 3; i++) batch.add('timber', box(1.25, .07, .21), { p: [B.x, B.y - .035, B.z - .22 + i * .22], tint: i === 1 ? 0xb0a090 : 0xffffff });
   for (const dx of [-.55, .55]) for (const dz of [-.25, .25]) batch.add('iron', box(.06, .8, .06), { p: [B.x + dx, .4, B.z + dz] });
   batch.add('iron', box(1.15, .04, .5), { p: [B.x, .25, B.z] });
   rod(batch, 'plate', [B.x - .42, .875, B.z + .15], [B.x - .06, .875, B.z + .05], .018, { seg: 8 });
@@ -257,14 +258,13 @@ export default async function sump(kit) {
   rod(batch, 'brass', [B.x + .18, .98, B.z - .12], [B.x + .34, 1.1, B.z - .08], .008);
   batch.add('burlap', box(.3, .025, .2), { p: [B.x + .2, .875, B.z + .14], r: [0, .5, .03] });
   batch.add('oxide', box(.22, .045, .29), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0] });   // the log book
-  for (let i = 0; i < 4; i++) batch.add('rope', new T.TorusGeometry(.17 - i * .012, .019, 6, 22), { p: [B.x + .05, .29 + i * .03, B.z], r: [PI / 2, 0, 0] });
+  for (let i = 0; i < 4; i++) batch.add('burlap', new T.TorusGeometry(.17 - i * .012, .019, 6, 22), { p: [B.x + .05, .29 + i * .03, B.z], r: [PI / 2, 0, 0] });
 
   batch.model(models.wooden_bucket_01, { p: [-1.85, 0, -.95], r: [0, .8, 0] });
-  batch.model(models.Barrel_01, { p: [-4.4, 0, -.7] });
-  batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0xa09890 });
+  batch.model(models.Barrel_01, { p: [-4.4, 0, -.7], tint: 0x8a807a });
+  batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0x706a64 });
   batch.model(models.wooden_crate_02, { p: [3.9, 0, -.75], r: [0, .25, 0] });
   batch.model(models.wooden_crate_02, { p: [4.05, .64, -.7], r: [0, -.2, 0], s: .7 });
-  batch.model(models.old_tyre, { p: [-3.1, -.45, EDGE - .16], r: [PI / 2, 0, 0] });
 
   // Three lanterns: one behind the wheel by the far wall, one each side, all on brackets.
   const hang = (x, y, z, wallX, wallZ, options) => {
@@ -277,9 +277,9 @@ export default async function sump(kit) {
     return lamp;
   };
   const practicals = [
-    hang(3.0, 2.05, -4.7, 3.0, BACK, { power: 24, distance: 11, size: 1.15 }),
-    hang(-4.55, 2.15, -2.3, -SIDE, -2.3, { power: 17, distance: 11 }),
-    hang(4.6, 2.05, .25, SIDE, .25, { power: 11, distance: 9 }),
+    hang(3.0, 2.05, -4.7, 3.0, BACK, { power: 30, distance: 12, size: 1.15 }),
+    hang(-4.5, 2.25, -.9, -SIDE, -.9, { power: 27, distance: 13 }),
+    hang(4.5, 2.15, -.3, SIDE, -.3, { power: 18, distance: 11 }),
   ];
   batch.build(group);
   L.blockers(kit, group, [
@@ -291,21 +291,25 @@ export default async function sump(kit) {
   const wheel = new T.Group();
   wheel.position.copy(W);
   const spin = L.createBatch(kit);
-  for (const z of [-.36, .36]) {
-    spin.add('girder', new T.TorusGeometry(R, .065, 8, 80), { p: [0, 0, z], tint: 0xd0ccc0 });
-    spin.add('oxide', new T.TorusGeometry(R * .78, .04, 8, 64), { p: [0, 0, z] });
-    spin.add('plate', cyl(.34, .34, .09, 28), { p: [0, 0, z], r: [PI / 2, 0, 0] });
+  const shroud = new T.Shape().absarc(0, 0, R, 0, PI * 2);
+  shroud.holes.push(new T.Path().absarc(0, 0, R - .24, 0, PI * 2, true));
+  const band = new T.ExtrudeGeometry(shroud, { depth: .05, curveSegments: 48, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 1 });
+  for (const z of [-.4, .4]) {
+    const out = Math.sign(z);
+    spin.add('girder', band, { p: [0, 0, z - .025], tint: 0xd8d0c4 });
+    spin.add('oxide', new T.TorusGeometry(R * .62, .035, 8, 56), { p: [0, 0, z] });
+    spin.add('girder', cyl(.34, .34, .1, 28), { p: [0, 0, z], r: [PI / 2, 0, 0] });
     for (let i = 0; i < 8; i++) {
       const a = i * PI / 4;
-      spin.add(i === 5 ? 'plate' : 'oxide', box(R - .24, .11, .055), { p: [Math.cos(a) * (R + .24) / 2, Math.sin(a) * (R + .24) / 2, z], r: [0, 0, a] });
-      spin.add('iron', rivet, { p: [Math.cos(a) * .25, Math.sin(a) * .25, z + Math.sign(z) * .055], s: 1.8 });
+      spin.add(i === 5 ? 'girder' : 'oxide', box(R - .4, .15, .06), { p: [Math.cos(a) * (R + .16) / 2, Math.sin(a) * (R + .16) / 2, z], r: [0, 0, a] });
+      spin.add('iron', rivet, { p: [Math.cos(a) * .24, Math.sin(a) * .24, z + out * .06], s: 1.6 });
     }
-    for (let i = 0; i < 40; i++) spin.add('iron', rivet, { p: [Math.cos(i * PI / 20) * R, Math.sin(i * PI / 20) * R, z + Math.sign(z) * .06] });
+    for (let i = 0; i < 48; i++) for (const d of [.05, .19]) spin.add('girder', rivet, { p: [Math.cos(i * PI / 24) * (R - d), Math.sin(i * PI / 24) * (R - d), z + out * .04] });
   }
   for (let i = 0; i < 16; i++) {
     const a = i * PI / 8, c = Math.cos(a), s = Math.sin(a);
-    spin.add(i === 3 ? 'planks' : 'timber', box(.5, .055, .86), { p: [c * (R - .12), s * (R - .12), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xf4dcb8 : new T.Color().setScalar(.65 + r() * .45) });
-    spin.add('iron', box(.05, .09, .8), { p: [c * R * .78, s * R * .78, 0], r: [0, 0, a] });
+    spin.add('timber', box(.46, .09, .9), { p: [c * (R - .04), s * (R - .04), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xf4dcb8 : new T.Color().setScalar(.8 + r() * .5) });
+    spin.add('iron', box(.05, .1, .86), { p: [c * R * .62, s * R * .62, 0], r: [0, 0, a] });
   }
   spin.build(wheel);
   group.add(wheel);
@@ -313,41 +317,55 @@ export default async function sump(kit) {
   // Black water in the pit, mirroring the lamps and the wheel.
   const low = kit.quality === 'low';
   const mirror = L.createMirror(kit, WATER, low ? 384 : 560, low ? 216 : 315);
-  const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .45 })));
+  const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .14 })));
   const lampColors = lampSet.lampCol.value.map(c => c.clone());
-  const water = L.createWater(kit, { y: WATER, size: 11.2, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x0a1216, 0x030506] });
-  water.position.z = EDGE - 5.6;
+  const water = L.createWater(kit, { y: WATER, size: 12.4, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x1d2124, 0x0b0d0f] });
+  water.position.z = .2;          // under the floor too, for when it comes over
   // Water thrown off the paddles where they go under.
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [W.x - 1.6, W.x + 1.6, W.z - .45, W.z + .45, WATER + .01], count: 160 });
   group.add(water, splashes);
+  // The reflection is redrawn every other frame and leaves out what the pit can never show:
+  // things on the floor, and the people until the water is over it.
+  const unseen = group.children.filter(o => ['floor', 'brass', 'tar', 'burlap', 'mug'].includes(o.name)).concat(face, needle);
+  let flooded = false;
+  const reflection = {
+    render(scene, camera, hidden) {
+      const people = flooded ? [] : scene.children.filter(o => o.isGroup && o !== group && o.visible);
+      mirror.render(scene, camera, [...hidden, ...unseen, ...people]);
+    },
+  };
 
-  const hemi = new T.HemisphereLight(0x40525c, 0x17110c, .5);
+  const hemi = new T.HemisphereLight(0x4a5e6a, 0x2a1e14, 1.1);
   // Window light, raking through the spokes so their shadows sweep the floor.
   const sun = L.createSpotKey({ color: 0x9fb8cc, intensity: 90, distance: 16, angle: .72 });
-  sun.position.set(WIN.x, 3.3, -4.75);
+  sun.position.set(WIN.x - .3, 3.45, -5.35);
   sun.target.position.set(.5, -.1, .2);
   const spill = new T.PointLight(0x7f9cb0, 7, 7, 2);
   spill.position.set(WIN.x, 2.8, BACK + 1.1);
-  group.add(hemi, sun, sun.target, spill);
+  // Grey light from the roof lanterns overhead once it is day; dark at night.
+  const roof = new T.DirectionalLight(0xd2d8da, 0);
+  roof.position.set(-2, 6, 4);
+  group.add(hemi, sun, sun.target, spill, roof);
 
   const skies = {
-    night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 90], spill: 7, hemi: .5, fog: 0x080d10, lamps: true, exposure: 1.15 },
-    first: { glass: [.62, .66, .74], sun: [0xc6cddc, 200], spill: 15, hemi: 1, fog: 0x12181d, lamps: true, exposure: 1.15 },
-    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 340], spill: 30, hemi: 2.6, fog: 0x222a2e, lamps: false, exposure: 1.2 },
+    night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 45], spill: 8, hemi: [0x4a5e6a, 0x2a1e14, 1.1], roof: 0, fog: 0x0a1014, lamps: true, exposure: 1.45 },
+    first: { glass: [.62, .66, .74], sun: [0xc6cddc, 90], spill: 15, hemi: [0x8a96a4, 0x3a2e22, 1.5], roof: .5, fog: 0x151a1f, lamps: true, exposure: 1.4 },
+    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 130], spill: 26, hemi: [0xc4ccd0, 0x6a5e50, 2.2], roof: 1.7, fog: 0x2c3234, lamps: false, exposure: 1.45 },
   };
   const set = {
     group, fog, time, practicals, background,
-    exposure: 1.15,
-    envIntensity: .7,
+    exposure: 1.45,
+    envIntensity: .9,
     envAt: [0, 1.6, .3],
-    mirrors: [mirror],
+    mirrors: [reflection, { render() {} }],
     hide: [water, splashes],
     light(mode) {
       const sky = skies[mode] ?? skies.day;
       glass.color.setRGB(...sky.glass);
       sun.color.set(sky.sun[0]); sun.intensity = sky.sun[1];
       spill.intensity = sky.spill;
-      hemi.intensity = sky.hemi;
+      hemi.color.set(sky.hemi[0]); hemi.groundColor.set(sky.hemi[1]); hemi.intensity = sky.hemi[2];
+      roof.intensity = sky.roof;
       fog.color.set(sky.fog); background.set(sky.fog);
       set.exposure = sky.exposure;
       // Lamps out by colour: index.js owns their intensity, and a hidden light would recompile.
@@ -356,8 +374,9 @@ export default async function sump(kit) {
       kit.materials.bulb.color.setRGB(...(sky.lamps ? [9, 4.6, 1.7] : [.2, .16, .12]));
     },
     water(metres = 0) {
-      const y = WATER + Math.max(0, Math.min(.9, metres));
+      const y = WATER + Math.max(0, Math.min(.9, metres)) * RISE;
       water.position.y = mirror.height = y;
+      flooded = y > -.05;
       splashes.material.uniforms.origin.value.y = y + .01;
     },
     tick(t) {

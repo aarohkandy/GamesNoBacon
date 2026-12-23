@@ -7,7 +7,7 @@ Writes hair_<style>.glb (mesh, MASK, V axis root->tip), hair_<style>_aux.png (R=
 hair_<style>_flow.png, hair_<style>_strands.blend (curves for Cycles) and hair_<style>.json.
 Canonical space used below: metres, origin between the eyes, x = her left, y = up, z = forward.
 """
-import bpy, sys, os, math, json, random, argparse
+import bpy, sys, os, math, json, random, argparse, struct
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -20,19 +20,20 @@ SW = ATLAS_W // STRIPS
 UP = V((0, 1, 0))
 
 # hairline: (azimuth degrees from the front, lowest elevation with hair)
-HAIRLINE = [(0, 31), (22, 32), (40, 35.5), (55, 29), (68, 13), (77, -9), (87, -5), (93, 7), (106, 4), (118, -12), (135, -29), (158, -34), (180, -31)]
+HAIRLINE = [(0, 23.5), (25, 23), (43, 19), (60, 4), (70, -23), (78, -27), (86, -5), (94, -4), (106, -11), (122, -33), (150, -45), (180, -48)]
 
 STYLES = {
     "mara": dict(
         base=(34, 25, 22), tip=(58, 40, 30), light=(96, 70, 50), grey=0.0, part=.021, wave=.0022, seed=3,
         layers=[  # name, cards, segments, width, lift, strips, child strands per card
             ("under", 120, 12, .024, .0012, (0, 1, 2, 3, 4, 5), 110),
-            ("body", 150, 12, .017, .0042, (0, 2, 4, 6, 7, 8, 9), 80),
+            ("body", 138, 12, .017, .0042, (0, 2, 4, 6, 7, 8, 9), 80),
             ("outer", 100, 12, .011, .0075, (6, 7, 8, 9, 10, 11), 45),
+            ("face", 16, 12, .008, .0035, (8, 9, 10, 11), 26),
             ("fly", 40, 8, .007, .010, (12, 13), 5),
             ("hairline", 90, 4, .007, .0007, (14, 15), 14)]),
     "sil": dict(
-        base=(54, 21, 15), tip=(92, 40, 24), light=(134, 70, 40), grey=0.0, part=-.024, wave=.0016, seed=11,
+        base=(58, 23, 15), tip=(92, 38, 23), light=(126, 63, 37), grey=0.0, part=-.024, wave=.0016, seed=11,
         layers=[
             ("under", 200, 5, .015, .0010, (0, 1, 2, 3, 4, 5), 90),
             ("body", 290, 5, .0095, .0035, (4, 5, 6, 7, 8, 9), 55),
@@ -161,7 +162,7 @@ def roots(head, rng, count, lo=0.0, hi=9.0):
     """random points on the scalp between lo and hi radians above the hairline, spread by golden-angle jitter"""
     out = []
     while len(out) < count:
-        y = rng.uniform(-.62, 1.0)
+        y = rng.uniform(-.8, 1.0)
         th = rng.uniform(-math.pi, math.pi)
         ph = math.asin(y)
         m = ph - hairline(th)
@@ -183,11 +184,13 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
     side = 1.0 if root.x > part else -1.0
     top = smooth(-.01, .06, root.y)
     front = smooth(-.07, .0, root.z)
-    comb = V((side * 1.0, -.25, -.55 - .5 * front)) * top + V((side * .08, -1.0, -.12)) * (1 - top)
+    comb = V((side * 1.0, -.25 - .6 * front, -.55 + .4 * front)) * top + V((side * .08, -1.0, -.12)) * (1 - top)
+    if kind == "face":
+        comb = V((side * (.7 if side > 0 else .5), -.8, -.2))
     d = tangent(comb, n)
     d = (d + n * (.10 + lift * 18)).normalized()
-    tuck = side < 0 and root.z > -.115 and root.y > -.02
-    way = [V((-.080, .034, -.066)), V((-.083, .022, -.106)), V((-.074, -.022, -.118)), V((-.066, -.085, -.108))]
+    tuck = side < 0 and root.z > -.115 and root.y > -.02 and kind != "face"
+    way = [V((-.0755, .032, -.068)), V((-.079, .018, -.104)), V((-.070, -.028, -.118)), V((-.062, -.085, -.106))]
     wi = 0
     cut = -.106 - .014 * front + .012 * smooth(-.09, -.15, root.z) + rng.gauss(0, .0045) + (rng.random() < .07) * rng.uniform(-.014, .03)
     step = .0075
@@ -205,6 +208,8 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
                 wi += 1
             else:
                 d = d.normalized() * .55 + to.normalized() * .8
+        if kind == "face" and p.y < .02:  # front pieces hang close and curve in toward the chin
+            d += V((side * (.066 - .02 * smooth(-.04, -.11, p.y)) - p.x, 0, 0)) * 14
         ends = smooth(cut + .045, cut, p.y)
         if ends > 0:  # bob ends turn under
             d += V((-p.x * 6, -.1, (-.055 - p.z) * 3)) * ends * .32
@@ -221,7 +226,7 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
                 k = 1 + (want - r) / max(r, 1e-4) * .45
                 q = V((q.x * k, q.y, -.07 + (q.z + .07) * k))
         # keep the face clear: nothing in front of the cheeks, brows or eyes
-        if q.z > -.052 and q.y < .048:
+        if q.z > -.052 and q.y < .048 and not (kind == "face" and q.y < -.05):
             want = .072 + lift * .8 + .006 * smooth(-.02, .01, q.z)
             if abs(q.x) < want:
                 q.x = (math.copysign(want, q.x) * .6 + q.x * .4) if abs(q.x) > .045 else math.copysign(want, side)
@@ -287,7 +292,16 @@ def make_guides(head, st, style):
     for name, count, segs, width, lift, strips, kids in st["layers"]:
         lo, hi = (0.0, .10) if name == "hairline" else ((.02, 9) if name != "under" else (.035, 9))
         picked = []
-        for root, n, m, th in roots(head, rng, count, lo, hi):
+        if name == "face":  # the loose front pieces that frame a bob: most on the side that is not tucked
+            found = []
+            while len(found) < count:
+                for r in roots(head, rng, count, .01, .16):
+                    if abs(r[3]) < .9 and r[0].x > st["part"]:
+                        found.append(r)
+            found = found[:count]
+        else:
+            found = roots(head, rng, count, lo, hi)
+        for root, n, m, th in found:
             fine = 46 if style == "mara" else 14
             path = grow(head, rng, root, n, th, fine, lift * rng.uniform(.75, 1.3), name, st)
             if name == "hairline" and style == "mara":
@@ -407,7 +421,7 @@ def strip_atlas(st):
     nr = np.random.default_rng(st["seed"])
     canvas = Canvas(ATLAS_W, ATLAS_H)
     # strip -> strands, sub clumps, earliest end, waviness px
-    spec = [(230, 5, .72, 3)] * 6 + [(120, 4, .62, 4)] * 4 + [(55, 3, .55, 5)] * 2 + [(9, 9, .45, 11)] * 2 + [(26, 5, .35, 4)] * 2
+    spec = [(190, 5, .55, 3)] * 6 + [(105, 4, .5, 4)] * 4 + [(50, 3, .45, 5)] * 2 + [(9, 9, .45, 11)] * 2 + [(26, 5, .35, 4)] * 2
     for i, (count, nsub, end_lo, wave) in enumerate(spec):
         x0 = i * SW
         thin = i >= 12
@@ -416,7 +430,7 @@ def strip_atlas(st):
         for depth in strands:
             u0 = min(max(.5 + rng.gauss(0, .23), .05), .95) if not thin else rng.uniform(.15, .85)
             cx, _, ph, fr = min(subs, key=lambda s: abs(s[0] - u0) + rng.random() * .25)
-            end = rng.uniform(end_lo, 1.0) if rng.random() < .75 else rng.uniform(end_lo * .6, 1.0)
+            end = rng.uniform(end_lo, 1.0) ** .6
             t = np.linspace(0, end, 90)
             conv = smooth_np(.05, 1.0, t) * (.25 if thin else .78)
             u = u0 + (cx - u0) * conv
@@ -424,7 +438,7 @@ def strip_atlas(st):
             u = u + (wave * np.sin(t * fr * 6.28 + ph) + wave * .35 * np.sin(t * rng.uniform(5, 9) * 6.28 + own)) / SW * smooth_np(0, .3, t)
             u += (u0 - .5) * .12 * np.sin(t * 3.14)
             u = np.clip(u, .035, .965)
-            xy = np.stack([x0 + u * SW, ATLAS_H * (1 - t) - .5], 1)
+            xy = np.stack([x0 + u * SW, ATLAS_H * t - .5], 1)  # root at the top of the image
             taper = np.clip((end - t) / .22, 0, 1) ** .7
             width = (.55 + .75 * taper) * rng.uniform(.7, 1.25) * (.9 if i >= 14 else 1.0) * np.clip(t / .012 + .3, 0, 1)
             a, b = hair_colour(rng, st)
@@ -463,6 +477,8 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         pts = np.array([uv(q)[:2] for q in g], np.float32)
         if np.abs(np.diff(pts[:, 0])).max() > w / 2:
             pts[pts[:, 0] < w / 2, 0] += w
+        if np.abs(np.diff(pts[:, 0])).max() > w / 12:  # the pole smears one hair right round the map
+            continue
         a, b = hair_colour(rng, st)
         t = np.linspace(0, .25, len(g))
         ao = np.full(len(g), .42 + .3 * rng.random())
@@ -512,7 +528,7 @@ def card_mesh(head, guides):
         vlen = 1.0
         for i in range(n + 1):
             s = i / n
-            w = g["width"] * .5 * (.62 + .38 * smooth(0, .18, s)) * (1 - .32 * smooth(.6, 1, s))
+            w = g["width"] * .5 * (.62 + .38 * smooth(0, .18, s)) * (1 - .55 * smooth(.55, 1, s))
             for k, u in ((-1, u0), (1, u1)):
                 p = V(pts[i]) + V(S[i]) * (w * k)
                 if i < 2:
@@ -622,13 +638,25 @@ def strands(head, guides, st, from_c, scale, style):
     h = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
     h.parametrization = "COLOR"
     base = (np.array(st["base"]) * .4 + np.array(st["tip"]) * .6) / 255
-    h.inputs["Color"].default_value = (*(base ** 2.2 * 1.5), 1)
+    h.inputs["Color"].default_value = (*(base ** 2.2 * (.42 if style == "mara" else 1.0)), 1)
     h.inputs["Roughness"].default_value = .30 if style == "sil" else .34
     h.inputs["Radial Roughness"].default_value = .45
     h.inputs["Random Roughness"].default_value = .4
     nt.links.new(h.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
     cd.materials.append(m)
     return o
+
+def mask_alpha(path, cutoffs):
+    """Blender writes BLEND; the games want alpha-tested cards (skin.js uses alphaToCoverage)"""
+    b = open(path, "rb").read()
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    for m in j["materials"]:
+        m["alphaMode"], m["alphaCutoff"], m["doubleSided"] = "MASK", cutoffs[m["name"]], True
+    js = json.dumps(j, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    rest = b[20 + n:]
+    open(path, "wb").write(struct.pack("<4sII", b"glTF", 2, 20 + len(js) + len(rest)) + struct.pack("<I4s", len(js), b"JSON") + js + rest)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -667,7 +695,7 @@ def main():
     cards.select_set(True); cap.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path(".glb"), export_format="GLB", use_selection=True, export_yup=True,
                               export_extras=True, export_image_format="AUTO", export_apply=False)
-    cards.hide_render = cap.hide_render = False
+    mask_alpha(path(".glb"), {name: .3, name + "_scalp": .12})
     strands(head, guides, st, from_c, scale, style)
     bpy.ops.wm.save_as_mainfile(filepath=path("_strands.blend"), compress=True)
     eyes = [list(from_c(V((IPD / 2 * s, 0, 0)))) for s in (1, -1)]

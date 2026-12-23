@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { GEAR } from '../shared/gear.js'
+
+const SHELVES = Object.keys(GEAR).length + 1 // every gun plus the waistcoat
 
 async function checkFit(page, selector) {
   const within = await page.locator(selector).evaluate(node => {
@@ -30,8 +33,8 @@ export async function checkUI(page) {
   assert.equal(await el('#map-next').getAttribute('title'), maps[(index + 1) % 3])
   assert.equal(await el('#map-prev').getAttribute('title'), maps[(index + 2) % 3])
   assert.equal(await el('#hud').isVisible(), false)
-  assert.equal(await el('#shop .gear-stats').count(), 5)
-  for (const id of ['pulse', 'gust', 'vector', 'prism']) {
+  assert.equal(await el('#shop .gear-stats').count(), SHELVES)
+  for (const id of Object.keys(GEAR)) {
     const stats = await el('[data-buy=' + id + '] .gear-stats').textContent()
     assert.match(stats, /[0-9]+ damage.*[0-9]+ rounds.*(Auto|Single)/)
   }
@@ -148,7 +151,7 @@ export async function checkShop(page, layoutOnly = false) {
   }, layoutOnly)
   assert.ok(metrics.fits, 'The full shop should fit in the viewport')
   const { rows } = metrics
-  assert.equal(rows.length, 5)
+  assert.equal(rows.length, SHELVES)
   assert.ok(rows.every(row => row.contained), 'All equipment details should fit on each row')
   if (layoutOnly) return
   assert.ok(rows.every(row => row.stats > 0))

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101318">
-  <meta name="description" content="Parallax. Choose an arena and play tactical 5v5 with a keyboard or on-device camera controls.">
-  <title>Parallax · Tactical 5v5</title>
+  <meta name="description" content="Parallax. Carry light in your bare hands across a blacked-out city, with your webcam or a mouse.">
+  <title>Parallax · Carry it home</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/tactical/client/ui.css">
 </head>
@@ -32,11 +32,6 @@
   </svg>
   <canvas id="game" aria-label="Parallax tactical arena"></canvas>
   <main id="menu" class="surface">
-    <nav class="menu-nav" aria-label="Game options">
-      <a class="utility free-roam" href="/roam.html" hidden><svg class="icon"><use href="#i-orbit"/></svg><span>Free roam</span></a>
-      <button id="guide-button" class="utility" aria-label="Controls" data-open="guide"><svg class="icon"><use href="#i-keyboard"/></svg>Controls</button>
-      <button id="settings-button" class="utility" aria-label="Settings" data-open="settings"><svg class="icon"><use href="#i-gear"/></svg>Settings</button>
-    </nav>
     <section id="lobby">
       <header class="brand">
         <h1 aria-label="Parallax">
@@ -51,21 +46,48 @@
             <path transform="translate(486)" d="M0 0h16l20 23L56 0h16L44 32l28 32H56L36 41 16 64H0l28-32Z"/>
           </svg>
         </h1>
-        <div class="kicker" id="match-kicker" hidden><span>Tactical 5v5</span><i></i> Uplink <i></i> First to 5</div>
+        <p class="tagline" id="tagline">The grid went down at 21:14.<br>Only your hands still hold light.</p>
+        <p class="tagline" id="match-kicker" hidden>Five against five. First to five rounds.</p>
       </header>
-      <div id="title-menu">
-        <button type="button" id="carry" class="primary camera-button" disabled><svg class="icon"><use href="#i-camera"/></svg><span id="carry-label">Carry it home</span><svg class="icon"><use href="#i-arrow"/></svg></button>
-        <button type="button" id="carry-mouse" class="primary" disabled><svg class="icon"><use href="#i-keyboard"/></svg><span>Play with mouse</span><svg class="icon"><use href="#i-arrow"/></svg></button>
-        <button type="button" id="versus" class="utility"><svg class="icon"><use href="#i-person"/></svg>5v5 match</button>
-        <button type="button" id="start-over" class="text-button" hidden>Start over</button>
-        <p class="title-note">The camera stays on this computer. Nothing is recorded.</p>
-      </div>
+      <nav id="title-menu" class="list" aria-label="Main menu">
+        <button type="button" id="carry" disabled><span id="carry-label">Carry it home</span><small>With your own hands, through the camera</small></button>
+        <button type="button" id="carry-mouse" disabled><span>Play with mouse</span></button>
+        <button type="button" id="places-button" hidden><span>Places</span><small id="windows-lit"></small></button>
+        <button type="button" id="versus"><span>Five against five</span></button>
+        <button type="button" id="settings-button" data-open="settings"><span>Settings</span></button>
+        <button type="button" id="start-over" hidden><span>Start over</span></button>
+      </nav>
+      <section id="camera-ask" class="sheet" aria-labelledby="ask-title" hidden>
+        <h2 id="ask-title">Your hands are the light.</h2>
+        <div id="ask-copy">
+          <p>The camera watches your hands, here on this computer. Nothing is recorded, saved or sent.</p>
+          <p>Sit back far enough that both raised hands stay in view. The room you sit in should be lit, even though the city is not.</p>
+        </div>
+        <p id="ask-status" role="status" hidden></p>
+        <div class="list">
+          <button type="button" id="ask-allow"><span>Turn on the camera</span></button>
+          <button type="button" id="ask-mouse"><span>Use the mouse instead</span></button>
+          <button type="button" id="ask-back" class="quiet"><span>Back</span></button>
+        </div>
+      </section>
+      <section id="places" class="sheet" aria-label="Places" hidden>
+        <ol id="place-list" class="list"></ol>
+        <p class="hint">Each place has three windows to light: lose no lamp, frighten no one, catch one.</p>
+        <div class="list"><button type="button" id="places-back" class="quiet"><span>Back</span></button></div>
+      </section>
+      <section id="confirm-over" class="sheet" aria-labelledby="over-title" hidden>
+        <h2 id="over-title">Start the night over?</h2>
+        <p>Every window you lit goes dark again.</p>
+        <div class="list">
+          <button type="button" id="over-no"><span>Keep my night</span></button>
+          <button type="button" id="over-yes" class="quiet"><span>Start over</span></button>
+        </div>
+      </section>
       <p id="menu-error" role="alert" hidden></p>
       <form id="match-form" inert hidden>
-        <button type="button" id="to-title" class="text-button">Back</button>
         <div class="tabs" role="group" aria-label="Match type">
-          <button type="button" id="mode-solo" aria-pressed="true"><svg class="icon"><use href="#i-person"/></svg>Solo vs bots</button>
-          <button type="button" id="mode-lan" aria-pressed="false"><svg class="icon"><use href="#i-lan"/></svg>Private LAN</button>
+          <button type="button" id="mode-solo" aria-pressed="true">Against bots</button>
+          <button type="button" id="mode-lan" aria-pressed="false">Private LAN</button>
         </div>
         <div class="fields">
           <label class="name-field"><span class="label">Callsign</span><span class="name-edit"><input id="name" name="playerName" autocomplete="off" spellcheck="false" aria-label="Callsign" maxlength="16" placeholder="Rookie"><svg class="icon"><use href="#i-pen"/></svg></span></label>
@@ -73,8 +95,8 @@
             <div class="label" id="team-label">Team</div>
             <div role="group" aria-labelledby="team-label" id="team">
               <button type="button" data-team="auto" aria-pressed="true">Auto</button>
-              <button type="button" data-team="a" aria-pressed="false"><svg class="icon ember"><use href="#i-ember"/></svg>Ember</button>
-              <button type="button" data-team="b" aria-pressed="false"><svg class="icon tide"><use href="#i-tide"/></svg>Tide</button>
+              <button type="button" data-team="a" aria-pressed="false">Ember</button>
+              <button type="button" data-team="b" aria-pressed="false">Tide</button>
             </div>
           </div>
           <div class="difficulty">
@@ -83,16 +105,15 @@
           </div>
         </div>
         <div id="lan-guide" hidden></div>
-        <div class="launch">
-          <button id="play" data-do="keyboard" type="submit" class="primary"><svg class="icon"><use href="#i-keyboard"/></svg><span id="play-label">Play with keyboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
-          <button id="play-camera" data-do="camera" type="submit" class="primary camera-button"><svg class="icon"><use href="#i-camera"/></svg><span id="camera-label">Start with camera</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+        <div class="launch list">
+          <button id="play" data-do="keyboard" type="submit"><span id="play-label">Play with keyboard</span></button>
+          <button id="play-camera" data-do="camera" type="submit"><span id="camera-label">Start with camera</span></button>
         </div>
-        <div class="camera-info"><span><svg class="icon"><use href="#i-lock"/></svg>On-device only. No recording.</span><button id="camera-practice" type="submit">Practice with camera</button><button type="button" data-open="guide" data-guide="camera">Guide</button></div>
+        <div class="camera-info"><button id="camera-practice" type="submit">Practice with camera</button><button type="button" id="guide-button" data-open="guide">Controls</button><button type="button" data-open="settings">Settings</button><button type="button" id="to-title">Back</button></div>
       </form>
     </section>
     <aside class="place" aria-label="Choose arena" hidden>
-      <div id="arena-load" role="status">Preparing arena…</div>
-      <div class="kicker"><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 02</span></div>
+            <div class="kicker"><svg class="icon"><use href="#i-pin"/></svg> Arena <i></i> <span id="map-number">01 / 02</span></div>
       <h2 id="map-name">Aphelion</h2>
       <div class="map-actions">
         <p id="map-detail">Orbital megacarrier</p>
@@ -100,21 +121,49 @@
         <button id="map-next" aria-label="Next arena"><svg class="icon"><use href="#i-arrow"/></svg></button>
       </div>
     </aside>
+    <div id="arena-load" role="status">Waking the district…</div>
+    <p class="privacy">The camera stays on this computer. Nothing is recorded.</p>
   </main>
   <section id="story" aria-label="Carry it home" hidden>
     <div id="story-dim"></div>
+    <div id="reticle" hidden></div>
     <h2 id="story-card"></h2>
-    <p id="subtitle" role="status" aria-live="polite" hidden><b></b><span></span></p>
+    <div id="captions">
+      <p id="subtitle" role="status" aria-live="polite" hidden><b></b><span></span></p>
+      <p id="mouse-hint" hidden></p>
+    </div>
     <p id="hands-lost" role="status" hidden>Show me your hands</p>
     <div id="story-pause" role="dialog" aria-label="Paused" aria-modal="true" hidden>
-      <button type="button" id="story-resume" class="primary"><span>Resume</span></button>
-      <button type="button" class="utility" data-open="settings">Settings</button>
-      <button type="button" id="story-leave" class="text-button">Back to the title</button>
+      <h2>Paused</h2>
+      <p id="pause-note" hidden></p>
+      <nav class="list">
+        <button type="button" id="story-resume"><span>Resume</span></button>
+        <button type="button" id="story-mouse" hidden><span>Play with the mouse instead</span></button>
+        <button type="button" data-open="settings"><span>Settings</span></button>
+        <button type="button" id="story-leave" class="quiet"><span>Back to the title</span></button>
+      </nav>
+      <dl id="keys-mouse" class="keys" hidden>
+        <div><dt>Hold left button</dt><dd>gather light</dd></div>
+        <div><dt>Let go</dt><dd>burst</dd></div>
+        <div><dt>Right button</dt><dd>shield, or catch a lamp</dd></div>
+        <div><dt>Shift and let go</dt><dd>give light</dd></div>
+        <div><dt>Space</dt><dd>other hand. Hold both for the big one</dd></div>
+        <div><dt>A / D</dt><dd>lean</dd></div>
+      </dl>
+      <dl id="keys-camera" class="keys" hidden>
+        <div><dt>Close your fist</dt><dd>gather light</dd></div>
+        <div><dt>Throw it open</dt><dd>burst</dd></div>
+        <div><dt>Flat palm</dt><dd>shield</dd></div>
+        <div><dt>Open slowly, to someone</dt><dd>give light</dd></div>
+        <div><dt>Both fists together</dt><dd>the big one</dd></div>
+        <div><dt>Lean</dt><dd>dodge</dd></div>
+      </dl>
     </div>
   </section>
+  <div id="veil" aria-live="polite"><p></p></div>
   <section id="range" class="surface" aria-label="Camera practice" hidden>
     <div class="range-instructions">
-      <div class="kicker">Glove practice <i></i> <strong id="range-score">0 tags</strong></div>
+      <div class="kicker">Camera practice <i></i> <strong id="range-score">0 tags</strong></div>
       <h2 id="range-title">Raise your right hand to aim.</h2>
       <div id="range-move">Lift your left hand to walk.</div>
     </div>
@@ -162,9 +211,9 @@
   </div>
   <div class="overlay" id="buy" role="dialog" aria-label="Loadout" aria-modal="true" hidden>
     <section class="panel buy-panel">
-      <header><div><div class="kicker" id="buy-phase">Buy phase</div><h2>Loadout</h2></div><div class="credits"><svg class="icon"><use href="#i-credit"/></svg><span id="credits"></span></div></header>
+      <header><div><div class="kicker" id="buy-phase">Buy phase</div><h2>Your light</h2></div><div class="credits"><svg class="icon"><use href="#i-credit"/></svg><span id="credits"></span></div></header>
       <div id="shop"></div>
-      <footer><span><kbd>1</kbd> Primary &nbsp; <kbd>2</kbd> Pulse</span><button type="button" class="utility" id="buy-close">Back to match <kbd>B</kbd></button></footer>
+      <footer><span><kbd>1</kbd> Held light &nbsp; <kbd>2</kbd> Spark</span><button type="button" class="utility" id="buy-close">Back to match <kbd>B</kbd></button></footer>
     </section>
   </div>
   <div class="overlay" id="pause" role="dialog" aria-label="Match menu" aria-modal="true" hidden>
@@ -183,13 +232,14 @@
     <header><h2>Settings</h2><button class="close" data-close aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button></header>
     <label for="quality" class="label">Graphics quality</label>
     <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-    <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
+    <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity, five against five</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
     <div class="adjust"><div class="row"><label for="volume" class="label">Sound volume</label><output for="volume" id="volume-text"></output></div><input id="volume" type="range" min="0" max="1" step=".01"></div>
-    <label class="check"><input id="reduce-flashes" type="checkbox"><span>Reduce flashes <small>Much dimmer muzzle flash and afterimage</small></span></label>
-    <button class="primary" data-close>Done <svg class="icon"><use href="#i-arrow"/></svg></button>
+    <label class="check"><input id="reduce-flashes" type="checkbox"><span>Reduce flashes <small>Much dimmer bursts, no frozen rain, faint afterimage</small></span></label>
+    <label class="check"><input id="subtitles" type="checkbox"><span>Subtitles <small>Iri talks you across town. Keep them on to follow the story.</small></span></label>
+    <button class="primary" data-close><span>Done</span></button>
   </dialog>
   <dialog class="panel guide-panel" id="guide">
-    <header><div><div class="kicker">Uplink <i></i> First to 5</div><h2>How to play</h2></div><button class="close" data-close aria-label="Close controls"><svg class="icon"><use href="#i-x"/></svg></button></header>
+    <header><div><div class="kicker">Five against five</div><h2>How to play</h2></div><button class="close" data-close aria-label="Close controls"><svg class="icon"><use href="#i-x"/></svg></button></header>
     <div class="objectives">
       <p><b class="ember"><svg class="icon"><use href="#i-ember"/></svg>Ember</b>Hold <kbd>E</kbd> at A or B for 3 seconds. Protect the link until the upload completes.</p>
       <p><b class="tide"><svg class="icon"><use href="#i-tide"/></svg>Tide</b>Defend both sites. If Ember links, hold <kbd>E</kbd> at the device for 4 seconds to disconnect.</p>
@@ -202,15 +252,16 @@
       <div><dt>Look</dt><dd>Mouse or arrow keys</dd></div>
       <div><dt>Capture mouse</dt><dd>Click the arena</dd></div>
       <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div>
-      <div><dt>Tag / Focus</dt><dd><kbd>LMB</kbd> or <kbd>F</kbd> / <kbd>RMB</kbd></dd></div>
+      <div><dt>Burst / Focus</dt><dd><kbd>LMB</kbd> or <kbd>F</kbd> / <kbd>RMB</kbd></dd></div>
       <div><dt>Walk</dt><dd><kbd>Shift</kbd></dd></div>
       <div><dt>Reload</dt><dd><kbd>R</kbd></dd></div>
       <div><dt>Crouch</dt><dd><kbd>Ctrl</kbd> or <kbd>C</kbd></dd></div>
-      <div><dt>Primary / Sidearm</dt><dd><kbd>1</kbd><kbd>2</kbd></dd></div>
+      <div><dt>Held light / Spark</dt><dd><kbd>1</kbd><kbd>2</kbd></dd></div>
       <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
-      <div><dt>Buy gear</dt><dd><kbd>B</kbd></dd></div>
+      <div><dt>Choose your light</dt><dd><kbd>B</kbd></dd></div>
       <div><dt>Link / Unlink / Power</dt><dd>Hold <kbd>E</kbd></dd></div>
       <div><dt>Scores</dt><dd>Hold <kbd>Tab</kbd></dd></div>
+      <div><dt>Map</dt><dd><kbd>M</kbd></dd></div>
       <div><dt>Switch spectator</dt><dd><kbd>LMB</kbd></dd></div>
       <div><dt>Match menu</dt><dd><kbd>Esc</kbd></dd></div>
     </dl>
@@ -218,7 +269,7 @@
       <p class="guide-intro">Choose <b>Practice with camera</b> for untimed targets, or <b>Start with camera</b> to join directly. Sit or stand with your head and shoulders centered. Relax your arms for one second. Knees can stay out of frame.</p>
       <dl class="gesture-list">
         <div><dt>Walk / run</dt><dd>Raise your left hand to walk, lift it above your eyes to run and lower it to stop. Lean sideways to strafe.</dd></div>
-        <div><dt>Aim / tag</dt><dd>Move your right hand near your right shoulder to steer. Open your hand, then pinch thumb and index finger to tag. Lower your hand to stop turning.</dd></div>
+        <div><dt>Aim / burst</dt><dd>Move your right hand near your right shoulder to steer. Open your hand, then pinch thumb and index finger to burst. Lower your hand to stop turning.</dd></div>
         <div><dt>Torso mode <kbd>T</kbd></dt><dd>Lean forward to walk or run, back to reverse. Shift your shoulders sideways to turn.</dd></div>
         <div><dt>Focus / reload / swap</dt><dd>Open your left hand on your left side, then hold a pinch at your lower chest to focus, at chest height to reload or above your eyes to swap.</dd></div>
         <div><dt>Jump / crouch</dt><dd>Dip and straighten to jump. Stay low to crouch.</dd></div>

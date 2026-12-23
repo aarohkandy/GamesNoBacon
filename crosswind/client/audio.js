@@ -75,6 +75,10 @@ const reports = {
   prism: { seconds: 2.4, force: 1.25, base: 56, tail: 0.2, top: 16000, sub: 1,
     slaps: [[0.11, 0.55], [0.24, 0.38], [0.43, 0.24], [0.68, 0.14]], roll: 0.5,
     action: [[0.6, 1500, 0.62], [0.72, 980, 0.66], [0.9, 1250, 0.62], [1.03, 1750, 0.7]], casing: 1.25 },
+  // Coach gun: both hammers, one fat low boom off every wall. Shells stay in.
+  coach: { seconds: 2.2, force: 1.3, base: 64, tail: 0.17, top: 8000, sub: 1.15,
+    slaps: [[0.09, 0.6], [0.2, 0.42], [0.37, 0.22]], roll: 0.52,
+    action: [[0.011, 520, 0.8]], casing: 0 },
 }
 
 function report(ctx, gun) {
@@ -98,7 +102,7 @@ function report(ctx, gun) {
       note(at + 0.002, gain * 0.09, hz * 2.37, 0.008)
     }
     // The spent case rings on the cobbles.
-    for (const [at, gain] of [[casing, 0.075], [casing + 0.085, 0.04], [casing + 0.13, 0.022]]) {
+    for (const [at, gain] of casing ? [[casing, 0.075], [casing + 0.085, 0.04], [casing + 0.13, 0.022]] : []) {
       note(at, gain, between(3650, 4150), 0.028)
       note(at, gain * 0.7, between(5600, 6100), 0.02)
     }
@@ -644,7 +648,10 @@ export function createAudio(arena = 'cape') {
       case 'reload': {
         const length = clamp(opts.duration ?? GEAR[gun].reload, 0.45, 5)
         // Fractions of the reload at which the hands reach each piece.
-        const parts = gun === 'prism'
+        const parts = gun === 'coach'
+          ? [['rack', 0.5, 0.66, 0.06], ['round', 0.62, 0.55, 0.3], ['round', 0.55, 0.62, 0.36],
+            ['magIn', 0.5, 1.25, 0.56], ['magIn', 0.55, 1.18, 0.68], ['rack', 0.72, 0.72, 0.84]]
+          : gun === 'prism'
           ? [['rack', 0.55, 0.78, 0.05], ['round', 0.6, 1, 0.33], ['round', 0.55, 0.94, 0.47],
             ['round', 0.62, 1.05, 0.61], ['rack', 0.66, 0.9, 0.82]]
           : [['slide', 0.22, 0.8, 0.05], ['magOut', 0.6, gun === 'gust' ? 0.86 : 1, 0.2],

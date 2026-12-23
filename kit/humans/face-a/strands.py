@@ -22,17 +22,19 @@ class Skin:
         self.t.balance()
     def near(self, p):
         i = self.t.find(Vector(p))[1]; return self.v[i], self.N[i]
-    def lift(self, p, h):
+    def lift(self, p, h, top=9.0):
         q, n = self.near(p); d = float(np.dot(p - q, n))
-        return p + n * (h - d) if d < h else p
+        if d < h: return p + n * (h - d)
+        return p - n * (d - top) * .7 if d > top else p
 
 def norm(a): return a / (np.linalg.norm(a) + 1e-9)
 
-def hair(m, v, count=42000, K=8, seed=5, length=1.0, part_x=2.2, clump=.75):
+def hair(m, v, count=62000, K=8, seed=5, length=1.0, part_x=2.2, clump=.75):
     R = np.random.default_rng(seed); s = Skin(m, v); by = brow_y(v)
     A, B, C = v[s.tri[:, 0]], v[s.tri[:, 1]], v[s.tri[:, 2]]
     area = np.linalg.norm(np.cross(B - A, C - A), axis=1)
     mid = (A + B + C) / 3; area = area * (hairline(mid, by) > -1.6)
+    fn = np.cross(B - A, C - A); area = area * (1 + 1.3 * (np.abs(fn[:, 1]) / (np.linalg.norm(fn, axis=1) + 1e-9) < .45))  # sides need the density
     n = int(count * 1.8)
     f = R.choice(len(area), n, p=area / area.sum())
     r1 = np.sqrt(R.random(n))[:, None]; r2 = R.random(n)[:, None]
@@ -47,19 +49,21 @@ def hair(m, v, count=42000, K=8, seed=5, length=1.0, part_x=2.2, clump=.75):
         top = float(smooth(.35, .8, nr[1])); side = 1.0 if x > part_x else -1.0
         front = float(smooth(2.0, 6.0, z))
         d = np.array([side * (1.0 * top + .1), -.9 * (1 - top) - .12, .55 * front * top + .25 * top - .45 * (1 - top) * (z < 3)])
-        d = norm(d + R.normal(0, .16, 3))
+        # locks: neighbouring roots share a lean, so the surface breaks into tufts instead of a cap
+        lock = np.sin(x * 3.1 + z * 1.7) , np.sin(y * 2.9 - z * 3.7), np.sin(z * 2.3 + x * 4.1)
+        d = norm(d + .42 * np.array(lock) + R.normal(0, .14, 3))
         d = norm(d - nr * np.dot(d, nr))
-        L = (1.4 + 4.0 * top + .9 * front * top) * R.uniform(.6, 1.2) * length
+        L = (1.9 + 3.0 * top + .9 * front * top) * R.uniform(.55, 1.3) * length * (1 + .3 * np.sin(x * 2.2 + z * 3.3))
         if hl[i] < .6: L *= .45 + .9 * max(hl[i] + .3, 0)
         d = norm(d + nr * (.55 * top + .18))
         seg = L / (K - 1); P[i, 0] = p - nr * .02; lift = R.uniform(.08, .28) + .85 * top * R.uniform(.3, 1)
         for k in range(1, K):
             p = p + d * seg
             d = norm(d + np.array([0, -.30, 0]) - nr * .05)
-            p = s.lift(p, lift * min(1, k / 2.5))
+            p = s.lift(p, lift * min(1, k / 2.5), lift * 1.5 + .25)
             P[i, k] = p
     # damp clumps: tips gather onto a neighbouring guide
-    g = R.choice(n, max(1, n // 55), replace=False)
+    g = R.choice(n, max(1, n // 30), replace=False)
     t = KDTree(len(g))
     for j, i in enumerate(g): t.insert(Vector(P[i, 0]), j)
     t.balance()
@@ -72,15 +76,15 @@ def hair(m, v, count=42000, K=8, seed=5, length=1.0, part_x=2.2, clump=.75):
     P[fly] += (R.normal(0, .35, (fly.sum(), 1, 3)) * np.linspace(0, 1, K)[None, :, None] ** 2)
     return P
 
-def brows(m, v, count=650, K=5, seed=9):
+def brows(m, v, count=1000, K=5, seed=9):
     R = np.random.default_rng(seed); s = Skin(m, v); L = v[LM]; out = []
     for poly, sign, dense in ((L[17:22][::-1], -1, 1.0), (L[22:27], 1, .9)):  # inner -> outer
         seg = np.linalg.norm(np.diff(poly, axis=0), axis=1); cum = np.r_[0, np.cumsum(seg)] / seg.sum()
         for _ in range(int(count * dense)):
             t = R.random() ** 1.1
             c = np.array([np.interp(t, cum, poly[:, k]) for k in range(3)])
-            thick = .34 * (1 - .65 * t ** 2)
-            c[1] += R.normal(0, thick * .5) - .08
+            thick = .48 * (1 - .55 * t ** 2)
+            c[1] += R.normal(0, thick * .46) - .28 - .1 * np.sin(np.pi * t) * -1 - .22 * np.sin(np.pi * t)
             q, n = s.near(c); p = q + n * .03
             d = np.array([sign * (.25 + 1.1 * min(t * 2.2, 1)), 1.0 * max(0, 1 - t * 3.5) + .25 - .75 * max(0, t - .55) - (c[1] - L[19, 1]) * .5, 0]) + R.normal(0, .14, 3)
             d = norm(d - n * np.dot(d, n)); length = R.uniform(.45, .85) * (1 - .3 * t)

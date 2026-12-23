@@ -32,7 +32,29 @@ const heading = (a, b) => Math.atan2(a.x - b.x, a.z - b.z)
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const trackState = () => tramShift === 0 ? 0 : tramShift < TRAM_DISTANCE ? 1 : 2
-const free = (a, b, r = .45) => clearPath(a.x, a.z, b.x, b.z, r, trackState() === 1)
+const open = (a, b, r = .45) => clearPath(a.x, a.z, b.x, b.z, r, trackState() === 1)
+
+// Ground the server is burning right now, grown by the heat's 2 m reach. It is a
+// wall to route around, set afresh for whichever room's bot is thinking.
+let fires = []
+const blaze = game => (game.city?.due || []).map(d => CHANGES[game.map][d.i]).filter(c => c.kind === 'open')
+  .map(({ zone: z }) => ({ minX: z.minX - 2.05, maxX: z.maxX + 2.05, minZ: z.minZ - 2.05, maxZ: z.maxZ + 2.05 }))
+// Does the walk from a to b enter the fire? A bot already inside has to be let out.
+const scorches = (a, b) => fires.some(f => {
+  if (inZone(f, a)) return false
+  let near = 0, far = 1
+  for (const [from, to, min, max] of [[a.x, b.x, f.minX, f.maxX], [a.z, b.z, f.minZ, f.maxZ]]) {
+    const d = to - from
+    if (Math.abs(d) < 1e-9) {
+      if (from < min || from > max) return false
+      continue
+    }
+    near = Math.max(near, Math.min((min - from) / d, (max - from) / d))
+    far = Math.min(far, Math.max((min - from) / d, (max - from) / d))
+  }
+  return near <= far
+})
+const free = (a, b, r) => open(a, b, r) && !scorches(a, b)
 const eye = p => (p.y || 0) + (p.crouch ? 1.02 : 1.55)
 const point = ({ x, z }) => ({ x, z })
 
@@ -46,7 +68,7 @@ function navigation() {
   if (variants[layout]) return variants[layout]
   const nodes = []
   function add(p) {
-    if (free(p, p) && !nodes.some(n => Math.abs(n.x - p.x) < .25 && Math.abs(n.z - p.z) < .25)) {
+    if (open(p, p) && !nodes.some(n => Math.abs(n.x - p.x) < .25 && Math.abs(n.z - p.z) < .25)) {
       nodes.push({ ...point(p), id: nodes.length, links: [] })
     }
   }
@@ -59,13 +81,13 @@ function navigation() {
       const b = nodes[i]
       if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) continue
       const d = dist(a, b)
-      if (d <= 6 && free(a, b)) {
+      if (d <= 6 && open(a, b)) {
         a.links.push({ to: b, d })
         b.links.push({ to: a, d })
       }
     }
   }
-  variants[layout] = { nodes, anchors: nav.filter(n => free(n, n)) }
+  variants[layout] = { nodes, anchors: nav.filter(n => open(n, n)) }
   graphs.set(boxes, variants)
   return variants[layout]
 }
@@ -117,7 +139,7 @@ export function botRoute(from, to) {
     }
     for (const { to: next, d } of node.links) {
       const cost = g.get(node) + d
-      if (cost >= (g.get(next) ?? Infinity)) continue
+      if (cost >= (g.get(next) ?? Infinity) || scorches(node, next)) continue
       parent.set(next, node)
       g.set(next, cost)
       if (!open.includes(next)) open.push(next)
@@ -145,7 +167,6 @@ function squadFor(game, p) {
     plan = (plan + Math.imul(rematch, 0x9e3779b9)) >>> 0
     state = {
       round: game.round, rematch, start: game.time, nav, minds: new WeakMap(), plan,
-      mask: game.city?.mask ?? 0, burns: [],
       a: { rotation: (plan >>> 2) % 5, main: sites[plan % sites.length], switchRoll: (plan >>> 13) % 100, changeRoll: (plan >>> 5) % 100 },
       b: { rotation: (plan >>> 8) % 5, switchRoll: (plan >>> 20) % 100, changeRoll: (plan >>> 25) % 100 },
     }
@@ -165,17 +186,7 @@ function squadFor(game, p) {
     }
     state.minds.set(p, b)
   }
-  // A freshly burned shopfront stays hot for 12 s. Keep bots out of it.
-  const mask = game.city?.mask ?? 0
-  if (mask !== state.mask) {
-    for (const [i, c] of (CHANGES[game.map] || []).entries()) {
-      if (mask & ~state.mask & (1 << i) && c.kind === 'open' && c.trigger.shoot) {
-        state.burns.push({ x: c.trigger.shoot.x, z: c.trigger.shoot.z, until: game.time + 12 })
-      }
-    }
-    state.mask = mask
-  }
-  return [b, state[p.team], game.time - state.start, state]
+  return [b, state[p.team], game.time - state.start]
 }
 
 const activeChanges = game => (CHANGES[game.map] || []).filter(c => changed(game.city?.mask ?? 0, game.map, c.id))
@@ -358,6 +369,8 @@ function findCover(p, target, reach = 8) {
   return best
 }
 
+const spent = (game, team) => game.ledger?.some(e => e.round === game.round && e.team === team)
+
 function wantsTram(p, radio, skill) {
   const eastPressure = p.team === 'a' ? radio.main.id === 'B' : radio.report?.x > 0
   return radio.switchRoll < 16 + skill.teamwork * 23 + (eastPressure ? 12 : 0)
@@ -374,7 +387,7 @@ function choosePanel(game, p, b, radio, skill, elapsed) {
       (radio.deploy && game.time - radio.deploy.time < 5)) return null
   const attack = p.team === 'a'
   if (b.role !== (attack ? 'inside' : 'scout')) return null
-  if (radio.used || !wantsTram(p, radio, skill)) return null
+  if (radio.used || spent(game, p.team) || !wantsTram(p, radio, skill)) return null
   const panel = PANELS[attack ? 0 : 1]
   if (dist(p, panel) > 11) return null
   for (const q of game.players) {
@@ -393,7 +406,7 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
   const now = game.time
   if (game.level <= 3 || b.focus || !p.ammo || p.reload > 0 || p.hp < 30 || now - p.lastHurt < 1.5) return null
   const attack = p.team === 'a'
-  const spent = radio.used || game.ledger?.some(e => e.round === game.round && e.team === p.team) ||
+  const done = radio.used || spent(game, p.team) ||
     (game.tram && game.tram.activatedBy == null && elapsed <= 14 && wantsTram(p, radio, skill))
   for (const c of CHANGES[game.map] || []) {
     if (changed(game.city?.mask ?? 0, game.map, c.id)) continue
@@ -409,9 +422,9 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
       if (radio.claim.by === p.id && radio.claim.id === c.id && sees()) return c
       continue
     }
-    if (spent || game.device || b.called || elapsed < 2.7 || elapsed > 14 || (b.contact && now - b.contact.time < 1.6) ||
-        attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 14 : 11) ||
-        radio.changeRoll >= 30 + skill.teamwork * 40 || !sees()) continue
+    if (done || game.device || b.called || elapsed < 2.7 || elapsed > 30 || (b.contact && now - b.contact.time < 1.6) ||
+        attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 18 : 11) ||
+        radio.changeRoll >= 45 + skill.teamwork * 40 || !sees()) continue
     radio.claim = { id: c.id, by: p.id, until: now + (c.trigger.shoot ? 4 : 7) }
     radio.used = true
     return c
@@ -591,6 +604,21 @@ function leaveTrack(p, u) {
   return true
 }
 
+// Caught in it: straight to the nearest node outside that no wall is in the way of.
+function leaveFire(p, u) {
+  let exit, limit = Infinity
+  for (const n of navigation().nodes) {
+    const d = dist(n, p)
+    if (d < limit && !fires.some(f => inZone(f, n)) && open(p, n, .36)) { limit = d; exit = n }
+  }
+  if (!exit) return false
+  const turn = heading(p, exit) - u.yaw
+  u.forward = Math.cos(turn)
+  u.strafe = -Math.sin(turn)
+  u.crouch = u.walk = false
+  return true
+}
+
 function nextStep(b, p, now, goal) {
   if (!goal || dist(goal, p) < .6) return null
   if (now >= b.check) {
@@ -696,10 +724,11 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
   }
   const duck = !urgent && b.hide && now < b.hideUntil ? b.hide
     : !urgent && b.peek && now - b.hideUntil < .7 ? b.peek : null
-  if (duck && dist(p, duck) > .25) {
+  if (duck) {
+    // Arrived means stay: handing back to the route here would rock on the spot.
     const d = dist(p, duck)
-    dx = (duck.x - p.x) / d
-    dz = (duck.z - p.z) / d
+    dx = d > .3 ? (duck.x - p.x) / d : 0
+    dz = d > .3 ? (duck.z - p.z) / d : 0
   } else if (b.focus && now >= b.focus.ready && !b.retreat && !urgent) {
     if (now >= b.dodgeAt) {
       b.dodge = b.random() < .5 ? -1 : 1
@@ -739,12 +768,14 @@ export function botInput(game, p, dt) {
   }
   if (!p.alive || game.phase !== 'live') return u
   const skill = BOT_LEVELS[clamp(Math.round(game.level) - 1, 0, 9)]
-  const [b, radio, elapsed, state] = squadFor(game, p)
+  const [b, radio, elapsed] = squadFor(game, p)
   const now = game.time
   const layout = trackState()
-  if (b.layout !== layout || b.boxes !== boxes) {
+  fires = blaze(game)
+  if (b.layout !== layout || b.boxes !== boxes || b.fires !== fires.length) {
     b.layout = layout
     b.boxes = boxes
+    b.fires = fires.length
     b.route = []
     b.post = b.watch = b.hide = b.peek = null
     b.think = b.retryAt = 0
@@ -802,13 +833,7 @@ export function botInput(game, p, dt) {
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
-  for (const fire of state.burns) {
-    if (now >= fire.until || dist(p, fire) > 2.6) continue
-    const d = Math.max(.01, dist(p, fire)), dx = (p.x - fire.x) / d, dz = (p.z - fire.z) / d
-    u.forward = -Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz
-    u.strafe = Math.cos(u.yaw) * dx - Math.sin(u.yaw) * dz
-    b.moving = true
-  }
+  if (fires.some(f => inZone(f, p))) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2
   const low = p.ammo <= GEAR[p.gun].mag * .34

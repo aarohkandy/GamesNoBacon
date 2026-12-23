@@ -18,27 +18,29 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
+  renderer.toneMappingExposure = 1.15
   key.position.copy(ridgeSun)
-  key.color.set(0xffdbad)
-  key.intensity = 3.68
+  // Blue dusk: the last of the sun grazes the snow, the station lamps take over.
+  key.color.set(0xffa07c)
+  key.intensity = 1.15
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
-  hemi.color.set(0xb1cdff)
-  hemi.groundColor.set(0xbfc2cc)
-  hemi.intensity = 1.65
-  scene.fog.color.set(0xbbcadc)
-  scene.fog.near = 34
-  scene.fog.far = 220
+  hemi.color.set(0x6d8cd0)
+  hemi.groundColor.set(0x4a5674)
+  hemi.intensity = 1.35
+  scene.fog.color.set(0x2c3a5c)
+  scene.fog.near = 16
+  scene.fog.far = 190
+  if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   for (const light of overlay.children) {
     if (light.isDirectionalLight) {
       light.position.copy(ridgeSun)
-      light.color.set(0xffdfc1)
-      light.intensity = 2.78
+      light.color.set(0xffb292)
+      light.intensity = 1.5
     } else if (light.isHemisphereLight) {
-      light.color.set(0xc1d8fb)
-      light.groundColor.set(0xc6c9d2)
-      light.intensity = 1.7
+      light.color.set(0x8aa4dc)
+      light.groundColor.set(0x56607a)
+      light.intensity = 1.5
     }
   }
 }

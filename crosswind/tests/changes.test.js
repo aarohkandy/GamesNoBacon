@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activateMap, boxes, spawns } from '../shared/arena.js'
-import { clearPath } from '../shared/physics.js'
+import { activateMap, boxes, sites, spawns } from '../shared/arena.js'
+import { clearPath, visible } from '../shared/physics.js'
+import { botRoute } from '../shared/bots.js'
 import { CHANGES } from '../shared/changes.js'
 import { createGame, step } from '../shared/game.js'
+import { startHost } from '../server/host.js'
+import { once } from 'node:events'
+import { WebSocket } from 'ws'
 
 const bit = id => 1 << CHANGES.storm.findIndex(c => c.id === id)
 
@@ -95,6 +99,47 @@ test('the chandlery burns before it opens, and a falling load kills whoever is u
     assert.equal(foe.alive, false)
     assert.equal(shooter.kills, 1, 'no credit for a friend')
     assert.deepEqual(trap.ledger[0].crushed, [friend.name, foe.name])
+  } finally {
+    activateMap('cape')
+  }
+})
+
+test('a backlog of inputs does not throw the solo player out of their own game', async () => {
+  const host = await startHost({ port: 0 })
+  try {
+    const ws = new WebSocket('ws://127.0.0.1:' + host.port + '/match')
+    await once(ws, 'open')
+    let kicked = false, ponged
+    const done = new Promise(resolve => { ponged = resolve })
+    ws.on('message', data => {
+      const msg = JSON.parse(data.toString())
+      if (msg.type === 'error') { kicked = true; ponged() }
+      if (msg.type === 'pong') ponged()
+    })
+    ws.send(JSON.stringify({ type: 'join', mode: 'solo' }))
+    for (let i = 0; i < 900; i++) ws.send(JSON.stringify({ type: 'input', seq: i }))
+    ws.send(JSON.stringify({ type: 'ping', t: 1 }))
+    await done
+    ws.close()
+    assert.equal(kicked, false)
+  } finally {
+    await host.close()
+    activateMap('cape')
+  }
+})
+
+test('neither start can see the other, tram standing or sent east, and both can still get out', () => {
+  try {
+    for (const shift of [0, 12]) {
+      activateMap('storm', shift)
+      for (const a of spawns.a) for (const b of spawns.b) {
+        // Eyes and the top of a cap.
+        for (const y of [1.55, 1.79]) assert.equal(visible(a.x, a.z, b.x, b.z, y, y), false, `${a.x},${a.z} sees ${b.x},${b.z}`)
+      }
+      for (const from of [...spawns.a, ...spawns.b]) for (const site of sites) {
+        assert.ok(botRoute(from, site).length, `no way from ${from.x},${from.z} to ${site.id}`)
+      }
+    }
   } finally {
     activateMap('cape')
   }

@@ -1,0 +1,104 @@
+// The night, in your own flashes: real frames of the best bursts, laid out at the end.
+// Pictures stay on this machine (localStorage, so they survive the page reload between maps).
+const KEY = 'parallax.blackout.photos.v1'
+const W = 480, H = 270, KEEP = 12
+
+export function createPhotos(storage = globalThis.localStorage) {
+  let list = []
+  try { list = JSON.parse(storage?.getItem(KEY)) || [] }
+  catch (err) { console.warn('Could not read the photographs.', err) }
+  let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null
+
+  function keep(photo) {
+    list.push(photo)
+    // Full: drop the dullest, and among equals the oldest.
+    if (list.length > KEEP) list.splice(list.indexOf(list.reduce((a, b) => b.p < a.p || b.p === a.p && b.n < a.n ? b : a)), 1)
+    try { storage?.setItem(KEY, JSON.stringify(list)) }
+    catch (err) { console.warn('Could not keep a photograph.', err) }
+  }
+
+  return {
+    get list() { return [...list].sort((a, b) => a.n - b.n) },
+    /** Is a shot of this weight still worth taking? */
+    wants: p => list.length < KEEP || list.some(x => x.p <= p),
+    /** Copy the frame being drawn now. Call from the update that lights it; the copy runs after the draw. */
+    take(label, p = 1) {
+      const source = typeof document === 'undefined' ? null : /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
+      if (!source?.width || !this.wants(p)) return
+      const n = order++
+      queueMicrotask(() => {
+        canvas ||= Object.assign(document.createElement('canvas'), { width: W, height: H })
+        const scale = Math.max(W / source.width, H / source.height), w = W / scale, h = H / scale
+        canvas.getContext('2d').drawImage(source, (source.width - w) / 2, (source.height - h) / 2, w, h, 0, 0, W, H)
+        setTimeout(() => keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) }), 0)
+      })
+    },
+    clear() {
+      list = []
+      storage?.removeItem?.(KEY)
+    },
+    show: () => showSheet([...list].sort((a, b) => a.n - b.n))
+  }
+}
+
+// The sheet as one canvas: what is shown is exactly what is saved.
+async function compose(photos) {
+  const cols = photos.length > 4 ? 3 : 2, pad = 28, cap = 34, head = 92
+  const rows = Math.max(1, Math.ceil(photos.length / cols))
+  const sheet = Object.assign(document.createElement('canvas'), { width: cols * (W + pad) + pad, height: head + rows * (H + cap + pad) })
+  const g = sheet.getContext('2d')
+  g.fillStyle = '#0b0b0c'
+  g.fillRect(0, 0, sheet.width, sheet.height)
+  g.fillStyle = '#e9e4d8'
+  g.font = '600 30px Barlow, sans-serif'
+  g.fillText('The night, in your own flashes', pad, 56)
+  const images = await Promise.all(photos.map(p => new Promise(resolve => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => resolve(null)
+    image.src = p.url
+  })))
+  photos.forEach((p, i) => {
+    const x = pad + (i % cols) * (W + pad), y = head + Math.floor(i / cols) * (H + cap + pad)
+    g.fillStyle = '#d9d4c8'
+    g.fillRect(x - 6, y - 6, W + 12, H + cap + 8)
+    if (images[i]) g.drawImage(images[i], x, y, W, H)
+    g.fillStyle = '#26221c'
+    g.font = 'italic 19px Barlow, serif'
+    g.fillText(p.label, x + 4, y + H + 24)
+  })
+  return sheet
+}
+
+async function showSheet(photos) {
+  if (typeof document === 'undefined' || !photos.length) return
+  const sheet = await compose(photos)
+  const panel = document.createElement('div')
+  panel.id = 'night-photos'
+  panel.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:14px;padding:3vh 2vw;background:#060607;overflow:auto'
+  sheet.style.cssText = 'max-width:min(96vw,1100px);max-height:82vh;object-fit:contain'
+  sheet.setAttribute('role', 'img')
+  sheet.setAttribute('aria-label', 'Photographs from your night: ' + photos.map(p => p.label).join(', '))
+  const row = document.createElement('div')
+  row.style.cssText = 'display:flex;gap:14px'
+  const button = (text, fn) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = text
+    b.style.cssText = 'padding:12px 22px;font:600 1rem Barlow,sans-serif;color:#e9e4d8;background:#1b1a18;border:1px solid #6d6552;cursor:pointer'
+    b.addEventListener('click', fn)
+    row.append(b)
+    return b
+  }
+  button('Save picture', () => sheet.toBlob(blob => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'blackout-my-night.jpg'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }, 'image/jpeg', .92))
+  const close = button('Back to the title', () => panel.remove())
+  panel.append(sheet, row)
+  document.body.append(panel)
+  close.focus({ preventScroll: true })
+}

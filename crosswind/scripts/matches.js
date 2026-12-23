@@ -16,7 +16,7 @@ for (const map of ['ridge', 'cape', 'storm']) {
   const maxTicks = 60 * (2*RULES.wins-1) * (RULES.buy + RULES.live + RULES.signal + RULES.end + 2)
   // Stuck: a bot that keeps asking to move yet stays within 0.6 m for over 3 s.
   const anchors = new Map(), changes = []
-  let worst = 0, seen = 0
+  let worst = 0, seen = 0, liveAt = 0
   for (let i=0; i<maxTicks && g.phase !== 'finished'; i++) {
     const before = g.phase
     if (before === 'buy' && g.remaining <= 1/60 + 1e-8) {
@@ -41,6 +41,7 @@ for (const map of ['ridge', 'cape', 'storm']) {
       }
     }
     if (before === 'buy' && g.phase === 'live') {
+      liveAt = g.time
       for (const p of g.players) {
         if (p.armor < 100) {
           unarmored[p.team]++
@@ -56,14 +57,17 @@ for (const map of ['ridge', 'cape', 'storm']) {
       }
     }
     if (before === 'live' && g.phase !== 'live') {
-      const moved = [...route.values()].filter(p => p.moved).length
-      assert.equal(moved, 10, 'A bot failed to leave its start on ' + map)
+      // A man shot in the first seconds never had the chance; everyone else must have left.
+      const idle = g.players.filter(p => !route.get(p.id).moved && (p.alive || p.eliminatedAt - liveAt > 4))
+      assert.deepEqual(idle.map(p => p.name), [], 'A bot failed to leave its start on ' + map)
       rounds.push([g.winner, g.reason])
     }
   }
   assert.equal(g.phase, 'finished')
   assert.equal(g.score[g.winner], RULES.wins)
   console.log(map, 'longest stall', worst.toFixed(1), 's; changes', changes.join(' ') || 'none')
+  // Levels 1-3 leave the city alone; above that both sides fight over it.
+  if (map === 'storm' && level > 3) assert.ok(changes.length >= 2, 'Bots made ' + changes.length + ' city changes')
   assert.equal(g.round, rounds.length)
   assert.equal(g.round, g.score.a + g.score.b)
   console.log(map, g.score, 'unarmored starts', unarmored, 'ticks', g.ticks, rounds)

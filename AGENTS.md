@@ -1,10 +1,10 @@
 # GamesNoBacon
 
-Read [HANDOFF.md](HANDOFF.md) at the start of a continuation. It supersedes old deadlines, local paths, build claims and worker timers in per-game notes. The handoff is a snapshot, not permission to restart work on the previous Mac. Resume development on the destination Mac when the owner asks. Keep the original Mac idle.
+Read [HANDOFF.md](HANDOFF.md) at the start of a continuation. It supersedes old deadlines, local paths, build claims and worker timers in per-game notes. The handoff is a snapshot. Development has moved to this Mac. Never use the original Mac for this project.
 
 ## Team
 
-Use GPT-6.3 Astra, Ultra reasoning and Fast speed where available. Project defaults live in [.codex/config.toml](.codex/config.toml). Check the active picker and subagent settings. Report overrides honestly. Never change account, OS or global security settings to force access. The project uses one coordinator with up to twelve concurrent subagents, subject to client limits.
+In Codex, use GPT-6.3 Astra, Ultra reasoning and Fast speed where available. Codex project defaults live in [.codex/config.toml](.codex/config.toml). Check the active picker and subagent settings. Report overrides honestly. Never change account, OS or global security settings to force access. The project uses one coordinator with up to twelve concurrent subagents, subject to client limits.
 
 - The coordinator owns sequencing, resource budgets, resolving interfaces, visual decisions and the release. Start independent lanes in parallel. Give each new agent the goal, deadline, ownership, exact handoff, acceptance test and constraints. Agents with no inherited context need the full assignment.
 - Do small or single-area tasks directly. When work splits into sizeable independent lanes, start only the leads it needs: one per game being changed, a camera and guest reviewer when those flows change, a release engineer for a release, a test lead for a broad test pass. Split further by non-overlapping files. Use read-only reviewers for creative critique, input safety, bot behavior and regression hunts. Send evidence straight back to each owner. Do not let a server or camera blocker idle the other lanes.

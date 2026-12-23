@@ -8,7 +8,7 @@
 .fx-mark.kill i, .fx-mark.head i { width: 3px; height: 11px; top: -20px; transform-origin: 1.5px 20px }
 .fx-mark.head { color: #f0b73f; filter: drop-shadow(0 0 1px #1c1002) drop-shadow(0 0 3px #00000080) }
 
-.fx-smear { position: absolute; width: 58vmin; height: 19vmin; opacity: 0; background-size: 100% 100%; pointer-events: none }
+.fx-smear { position: absolute; width: 74vmin; height: 25vmin; opacity: 0; background-size: 100% 100%; pointer-events: none }
 
 .fx-stubs { position: absolute; right: calc(50% - 25rem); bottom: 25vh; display: grid; gap: 6px; justify-items: end; pointer-events: none; filter: drop-shadow(0 3px 7px #000a) }
 @media (max-width: 900px) { .fx-stubs { right: 12px } }

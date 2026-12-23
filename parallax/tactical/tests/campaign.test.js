@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { clearPath } from '../shared/physics.js'
 import { createCampaign, routeLegs, loadSave, writeSave, freshSave, SAVE_KEY } from '../client/campaign.js'
-import { createCrew } from '../client/crew.js'
+import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
 import { idleHand } from '../client/light-events.js'
@@ -26,63 +26,149 @@ test('every walk follows a route that passes clearPath', () => {
   }
 })
 
-// Aims at the nearest crew member and bursts hard; gives light to anyone huddled.
-function autoplayer(campaign, crew) {
-  let next = 0
-  return (dt, now) => {
-    const events = [], run = campaign()
-    const light = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }
-    const pose = run?.pose
-    if (pose && now >= next) {
-      const aimAt = m => ({
-        yaw: Math.atan2(Math.sin(pose.yaw - Math.atan2(pose.x - m.x, pose.z - m.z)), Math.cos(pose.yaw - Math.atan2(pose.x - m.x, pose.z - m.z))),
-        pitch: Math.atan2(1 - pose.y, Math.hypot(m.x - pose.x, m.z - pose.z))
-      })
-      const all = crew.members().filter(m => m.state !== 'stopped' && m.state !== 'hidden' && m.state !== 'lit')
-      const foes = all.filter(m => m.kind !== 'frightened')
-      if (foes.length) {
-        for (const m of foes) events.push({ type: 'burst', hand: 'both', tier: 'big', charge: 1, aim: aimAt(m), t: now })
-        next = now + 500
-      } else for (const m of all) events.push({ type: 'give', hand: 'right', open: 1, aim: aimAt(m), t: now })
+// Plays with a mouse and keyboard only: reads where people stand, points, holds, releases.
+// It takes .6 s to notice anything, so a stall a person would hit, it hits too.
+function player(campaign, crew, lines, { osei = 'give', hands = 'wide' } = {}) {
+  let clock = 0, wait = 0, plan = [], seenFor = 0, shieldUntil = 0, read = 0
+  const target = new EventTarget()
+  const mouse = createMouseSource({ target, size: () => ({ w: 1600, h: 900 }), now: () => clock })
+  const send = (type, data = {}) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), data))
+  const HALF = Math.tan(36 * Math.PI / 180), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+  function screen(pose, at, height) {
+    const yaw = wrap(pose.yaw - Math.atan2(pose.x - at.x, pose.z - at.z))
+    const pitch = Math.atan2(height - pose.y, Math.hypot(at.x - pose.x, at.z - pose.z)) - (pose.pitch || 0)
+    // The pointer cannot leave the window: what is off screen cannot be hit.
+    const clamp = (v, max) => Math.max(0, Math.min(max, v))
+    return {
+      clientX: clamp((Math.tan(Math.max(-1.3, Math.min(1.3, yaw))) / (HALF * 16 / 9) + 1) * 800, 1600),
+      clientY: clamp((1 - Math.tan(pitch) / (HALF * Math.cos(yaw))) * 450, 900)
     }
-    return { events, light }
   }
+  const then = (seconds, fn) => plan.push([clock + seconds * 1000, fn])
+  // Hold for `seconds`, release; aim follows the target while held.
+  function shoot(aim, seconds, { big = false, give = false } = {}) {
+    send('mousemove', aim())
+    send('mousedown', { button: 0, ...aim() })
+    if (big) send('keydown', { code: 'Space' })
+    then(seconds, () => {
+      send('mousemove', aim())
+      send('mouseup', { button: 0, shiftKey: give })
+      if (big) send('keyup', { code: 'Space' })
+    })
+    wait = clock + (seconds + (give ? 1.6 : .45)) * 1000
+  }
+  function update(dt, now) {
+    clock = now
+    for (const step of plan.filter(s => s[0] <= clock)) { plan.splice(plan.indexOf(step), 1); step[1]() }
+    const run = campaign(), state = run?.state
+    for (; read < lines.length; read++) if (/palm/i.test(lines[read].text)) shieldUntil = clock + 9000
+    if (state && clock >= wait) {
+      const pose = state.pose
+      if (state.phase.startsWith('lamp')) {
+        if (state.phase === 'lamp-open') {
+          send('keydown', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' })
+          send('mouseup', { button: 0, shiftKey: true })
+          send('keyup', { code: 'Space' })
+          wait = clock + 2000
+          then(1.5, () => send('keyup', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' }))
+        } else if (state.phase === 'lamp-join') {
+          send('mousedown', { button: 0, clientX: 800, clientY: 450 })
+          send('keydown', { code: 'Space' })
+          wait = clock + 500
+        }
+      } else if (state.phase === 'choice') {
+        if (osei === 'give') shoot(() => screen(pose, state.choosing, 1.2), .3, { give: true })
+      } else if (shieldUntil > clock && crew.alive() > 0) {
+        send('mousedown', { button: 2, clientX: 800, clientY: 450 })
+        then(2.5, () => send('mouseup', { button: 2 }))
+        wait = clock + 2600
+        shieldUntil = 0
+      } else {
+        const up = crew.members().filter(m => m.state !== 'stopped' && m.state !== 'hidden' && m.state !== 'lit')
+        const foes = up.filter(m => m.kind !== 'frightened' && Math.hypot(m.x - pose.x, m.z - pose.z) < 24)
+        const foe = foes.sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))[0]
+        const kind = foe || up.find(m => m.kind === 'frightened')
+        seenFor = kind ? seenFor + dt : 0
+        if (kind && seenFor > .6) {
+          const aim = () => screen(pose, kind, kind.look === 'child' ? .7 : 1.2)
+          const need = CREW[kind.kind].needs
+          if (kind.kind === 'frightened') shoot(aim, .3, { give: true })
+          else if (need === 'big') shoot(aim, 1, { big: true })
+          else shoot(aim, need === 'lance' ? 1 : .3)
+        } else if (!kind && (state.phase === 'intro' || state.phase === 'walk')) {
+          // Nothing to do: play with the light, as anyone would.
+          shoot(() => ({ clientX: 800, clientY: 450 }), 1.2)
+          wait += 3000
+        }
+      }
+    }
+    return mouse.update(dt, now)
+  }
+  return { update, mouse, dispose: () => mouse.dispose() }
 }
 
-function play(storage, { stopAfter = Infinity } = {}) {
+function play(storage, { stopAfter = Infinity, osei, hands } = {}) {
   const scene = new THREE.Scene(), crew = createCrew(scene)
-  let campaign, view, reloads = 0, reload = true, finished = false, now = 0
-  const seen = [], lines = []
-  const bot = autoplayer(() => view, crew)
-  const source = { update: bot }
-  const boot = () => createCampaign({
-    places: PLACES, storage, source, crew, flash: { burst: () => true }, say: line => lines.push(line),
-    onReload: () => { reloads++; reload = true }, onDone: () => { finished = true }
-  })
+  let campaign, bot, reloads = 0, reload = true, finished = false, now = 0, since = 0, last = ''
+  const seen = [], lines = [], stalls = [], restarts = {}
+  const boot = () => {
+    bot = player(() => campaign, crew, lines, { osei, hands })
+    const source = { update: bot.update, fill: hand => bot.mouse.fill(hand) }
+    return createCampaign({
+      places: PLACES, storage, source, crew, scene, flash: { burst: () => true }, say: line => lines.push(line),
+      onReload: () => { reload = true; reloads++ }, onDone: () => { finished = true }
+    })
+  }
   for (let i = 0; i < 60 * 60 * 30 && !finished; i++) {
     // The other map needs a new page: build the run again from what was saved.
     if (reload) {
       reload = false
-      routeLegs(PLACES[loadSave(storage).place]) // puts the arena on the new map, as the page load does
+      routeLegs(PLACES[Math.min(8, loadSave(storage).place)]) // puts the arena on the new map, as the page load does
+      campaign?.dispose()
+      bot?.dispose()
       campaign = boot()
     }
     const dt = 1 / 20
     now += dt * 1000
-    view = campaign.update(dt, now)
+    campaign.update(dt, now)
     const state = campaign.state
-    if (state && !seen.includes(state.id)) seen.push(state.id)
+    if (!seen.includes(state.id)) seen.push(state.id)
+    const key = state.id + ' stop ' + (state.stop + 1) + ' ' + state.phase
+    if (key !== last) { last = key; since = now }
+    if (state.restarts) restarts[state.id + ' ' + (state.stop + 1)] = state.restarts
+    // Ninety seconds in one step (the lesson: four minutes) is a stall a player would quit on.
+    if (now - since > (state.phase === 'intro' ? 240000 : 90000)) {
+      stalls.push(key + ' ' + crew.members().map(m => `${m.kind}:${m.state}@${m.x.toFixed(1)},${m.z.toFixed(1)}`).join(' ') + ` eye ${state.pose.x.toFixed(1)},${state.pose.z.toFixed(1)}`)
+      break
+    }
     if (loadSave(storage).place >= stopAfter) break
   }
-  return { seen, lines, reloads, finished, seconds: now / 1000 }
+  return { seen, lines, stalls, restarts, reloads, finished, seconds: now / 1000 }
 }
 
-test('a scripted autoplayer finishes all nine places', t => {
+test('a mouse player finishes the lesson, nine places and the great lamp', t => {
   const storage = store()
   const result = play(storage)
-  t.diagnostic(`places ${result.seen.length}, ${Math.round(result.seconds / 60)} minutes of play, ${result.reloads} map reload`)
-  assert.ok(result.finished, 'stuck after ' + result.seen.join(', '))
-  assert.equal(loadSave(storage).place, PLACES.length)
-  assert.deepEqual(result.seen, PLACES.map(p => p.id))
+  t.diagnostic(`${Math.round(result.seconds / 60)} minutes of play, restarts ${JSON.stringify(result.restarts)}`)
+  assert.deepEqual(result.stalls, [])
+  assert.ok(result.finished, 'stopped after ' + result.seen.join(', '))
+  assert.deepEqual(result.seen, [...PLACES.map(p => p.id), 'great-lamp'])
+  const save = loadSave(storage)
+  assert.equal(save.place, PLACES.length + 1)
+  assert.equal(save.ending, 'wide')
+  assert.equal(save.osei, 'give')
+  assert.ok(save.windows.every(bits => bits > 0))
+})
+
+test('walking past Osei, hands together: the other ending', () => {
+  routeLegs(PLACES[5])
+  const storage = store()
+  writeSave(storage, { ...freshSave(), place: 5, seenIntro: true })
+  const result = play(storage, { osei: 'pass', hands: 'narrow' })
+  assert.deepEqual(result.stalls, [])
+  const save = loadSave(storage)
+  assert.deepEqual([save.osei, save.ending], ['pass', 'narrow'])
+  assert.ok(result.lines.some(l => /waited for dawn/.test(l.text)))
 })
 
 test('reload keeps the place', () => {
@@ -92,7 +178,7 @@ test('reload keeps the place', () => {
   assert.equal(loadSave(storage).place, 2)
   const scene = new THREE.Scene()
   const again = createCampaign({
-    places: PLACES, storage, crew: createCrew(scene), flash: {},
+    places: PLACES, storage, crew: createCrew(scene), scene, flash: {},
     source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }
   })
   assert.equal(again.state.id, PLACES[2].id)

@@ -182,7 +182,11 @@ export function createCampaign({ start, leave }) {
       const newest = ledger.at(-1)
       const carried = changesIn(state.map, state.city?.mask ?? 0)
       if (newest && ledger.length > seenLedger) showSign('The city remembers', [ledgerLine(newest)], 3)
-      else if (round === 1 && carried.length) showSign('As you left it', [changeText(carried.at(-1))], 4)
+      else if (round === 1 && carried.length) {
+        // Newest first: tonight's own twist, else the last mark the week left.
+        const newest = active && (MATCHES[active.index].broken || loadSave(localStorage).changes.at(-1)?.id)
+        showSign('As you left it', [changeText(carried.includes(newest) ? newest : carried.at(-1))], 4)
+      }
       seenLedger = ledger.length
     }
     if (!tutorial) return

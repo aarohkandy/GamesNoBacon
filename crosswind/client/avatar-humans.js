@@ -10,8 +10,8 @@ export const files = ['coat_male', 'coat_female', 'work_male', 'work_female']
 export const scales = { male: 0.918, female: 1.048 }
 // Ember strikers wear work jackets and leather, Tide company men greatcoats.
 const teams = {
-  a: { outfit: 'work', colour: 0xe0481c, tint: { jacket: [2.3, 1.45, 0.95], trousers: [1.5, 1.3, 1.1], cap_wool: [1.5, 1.05, 0.75] } },
-  b: { outfit: 'coat', colour: 0x2b98a6, tint: { wool: [1.05, 1.15, 1.35], wool_sleeves: [1.05, 1.15, 1.35] } },
+  a: { outfit: 'work', colour: 0xb23a1c, tint: { jacket: [4.4, 2.8, 1.8], trousers: [2.3, 2, 1.7], cap_wool: [2.6, 2, 1.5] } },
+  b: { outfit: 'coat', colour: 0x2f7a80, tint: { wool: [2.1, 2.15, 2.3], wool_sleeves: [2.1, 2.15, 2.3], trousers: [1.7, 1.7, 1.7] } },
 }
 const hidden = new Set(['teeth', 'tongue', 'lashes', 'tape_reflective'])
 const hardware = { brass: 0x8a6a2c, button: 0x6d5324, cap_visor: 0x0b0908 }
@@ -64,6 +64,40 @@ function skinTo(geometry, weightsAt) {
   return geometry
 }
 
+function crumple(geometry, depth) {
+  const p = geometry.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const wave = Math.sin(x * 190 + y * 131) * Math.sin(z * 170 - y * 97)
+    p.setXYZ(i, x + depth * wave, y + depth * 0.7 * Math.sin(x * 83 + z * 59), z + depth * wave)
+  }
+  geometry.computeVertexNormals()
+}
+
+// Rib knit with grime, shared by both sides.
+function knit() {
+  const n = 64, data = new Uint8Array(n * n * 4)
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const grain = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
+      const grime = 0.5 + 0.5 * Math.sin(x * 0.196 + Math.sin(y * 0.098) * 2.5) * Math.sin(y * 0.294)
+      const rib = Math.abs(Math.sin((x + (y >> 1 & 1) * 2) * Math.PI / 4))
+      const value = 255 * (0.62 + 0.2 * rib + 0.18 * grain) * (0.72 + 0.28 * grime)
+      data.set([value, value, value, 255], (x + y * n) * 4)
+    }
+  }
+  const map = new THREE.DataTexture(data, n, n)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.repeat.set(5, 3)
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.colorSpace = THREE.SRGBColorSpace
+  map.needsUpdate = true
+  return map
+}
+let yarn
+
 // Armbands on both sleeves and a long wool scarf, fitted to the clothes by
 // measuring them in the bind pose.
 function teamWool(clothes, bones, joint) {
@@ -71,23 +105,30 @@ function teamWool(clothes, bones, joint) {
   const eachVertex = visit => {
     for (const geometry of clothes) {
       const p = geometry.getAttribute('position')
-      for (let i = 0; i < p.count; i++) visit(v.fromBufferAttribute(p, i))
+      const bone = geometry.getAttribute('skinIndex'), weight = geometry.getAttribute('skinWeight')
+      for (let i = 0; i < p.count; i++) {
+        let main = 0
+        for (let k = 1; k < 4; k++) if (weight.getComponent(i, k) > weight.getComponent(i, main)) main = k
+        visit(v.fromBufferAttribute(p, i), bone.getComponent(i, main))
+      }
     }
   }
   for (const side of ['l', 'r']) {
     const from = joint('upperarm_' + side), axis = joint('lowerarm_' + side).clone().sub(from)
     const length = axis.length()
     axis.normalize()
-    let radius = 0.045
+    const around = [], upper = bones.get('upperarm_' + side)
     const d = new THREE.Vector3()
-    eachVertex(point => {
+    eachVertex((point, main) => {
       d.copy(point).sub(from)
       const along = d.dot(axis)
-      if (along < length * 0.34 || along > length * 0.8) return
-      const out = d.addScaledVector(axis, -along).length()
-      if (out < 0.11) radius = Math.max(radius, out)
+      if (main !== upper || along < length * 0.4 || along > length * 0.75) return
+      around.push(d.addScaledVector(axis, -along).length())
     })
-    const band = new THREE.CylinderGeometry(radius + 0.006, radius + 0.008, 0.15, 18, 1, true)
+    around.sort((a, b) => a - b)
+    const radius = THREE.MathUtils.clamp(around[Math.floor(around.length * 0.8)] ?? 0.055, 0.045, 0.075)
+    const band = new THREE.CylinderGeometry(radius + 0.003, radius + 0.005, 0.085, 20, 3, true)
+    crumple(band, 0.004)
     band.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis))
     const centre = from.clone().addScaledVector(axis, length * 0.55)
     band.translate(centre.x, centre.y, centre.z)
@@ -97,14 +138,15 @@ function teamWool(clothes, bones, joint) {
   const neck = joint('neck_01'), chest = bones.get('spine_03'), ribs = bones.get('spine_02')
   const low = joint('spine_02').y
   const bend = y => [chest, ribs, THREE.MathUtils.clamp((neck.y - 0.14 - y) / (neck.y - 0.14 - low), 0, 1)]
-  const wrap = new THREE.TorusGeometry(0.074, 0.033, 8, 20)
+  const wrap = new THREE.TorusGeometry(0.068, 0.027, 9, 28)
   wrap.rotateX(Math.PI / 2 + 0.14)
   wrap.scale(1.08, 1.25, 1.12)
   wrap.translate(0, neck.y + 0.012, neck.z + 0.018)
+  crumple(wrap, 0.007)
   parts.push(skinTo(wrap, () => [chest, bones.get('neck_01'), 0.4]))
   // One tail down the chest, a shorter one down the back.
-  for (const [face, drop, x, width] of [[1, 0.42, 0.03, 0.11], [-1, 0.3, -0.035, 0.12]]) {
-    const tail = new THREE.PlaneGeometry(width, drop, 2, 10)
+  for (const [face, drop, x, width] of [[1, 0.36, 0.032, 0.075], [-1, 0.25, -0.04, 0.09]]) {
+    const tail = new THREE.PlaneGeometry(width, drop, 4, 12)
     if (face < 0) tail.rotateY(Math.PI)
     tail.translate(x, neck.y - 0.03 - drop / 2, 0)
     const p = tail.getAttribute('position')
@@ -114,7 +156,8 @@ function teamWool(clothes, bones, joint) {
       eachVertex(point => {
         if (Math.abs(point.y - y) < 0.035 && Math.abs(point.x - p.getX(i)) < 0.05 && point.z * face > z * face) z = point.z
       })
-      p.setZ(i, z + face * 0.012)
+      // Folds run down the tail.
+      p.setZ(i, z + face * (0.012 + 0.006 * Math.sin(p.getX(i) * 210 + y * 23)))
     }
     tail.computeVertexNormals()
     parts.push(skinTo(tail, bend))
@@ -145,9 +188,10 @@ function build(team, sex) {
   }
   const colour = new THREE.Color(look.colour)
   const wool = new THREE.MeshStandardMaterial({
-    name: 'team_' + team, color: colour, roughness: 0.92, side: THREE.DoubleSide,
+    name: 'team_' + team, color: colour, roughness: 0.97, side: THREE.DoubleSide,
+    map: yarn ??= knit(), bumpMap: yarn, bumpScale: 2,
     // A little self light keeps the side readable at 30 m in the dark.
-    emissive: colour, emissiveIntensity: 0.2,
+    emissive: colour, emissiveMap: yarn, emissiveIntensity: 0.13,
   })
   const trim = new THREE.MeshStandardMaterial({ name: 'hardware', vertexColors: true, roughness: 0.42, metalness: 0.55 })
   for (const mesh of worn) {

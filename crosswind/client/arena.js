@@ -9,8 +9,9 @@ import { contact, wallWear } from './arena-wear.js'
 
 export { configureCapeLighting } from './arena-light.js'
 
-const paint = [0xf4edda, 0xee926e, 0xe7b86e, 0x9bc6bd, 0xffd7ac]
-const wood = [0x286b70, 0x366d70, 0x3f7277, 0x507c74, 0x326177]
+// Harled stone, sooty brick, ochre distemper, slate-blue and limewash.
+const paint = [0xd8d2c2, 0xa8705c, 0xc4a478, 0x8e9a9a, 0xbcae9c]
+const wood = [0x2f4a42, 0x5c2e2a, 0x2b3a50, 0x46503a, 0x4a3a2c]
 const ivory = 0xf6e9cc, limestone = 0xe0cbaa, dark = 0x283e43, steel = 0x4e6462
 const sides = [[0,1], [1,0], [0,-1], [-1,0]]
 const sizes = (b, nx) => nx ? [b.d, b.w] : [b.w, b.d]
@@ -91,7 +92,7 @@ export function buildArena(scene, quality = 'high') {
     for (let i = 0; i < n; i++) {
       const l = u - width / 2 + i * step, r = l + step
       const a = f.p(l, y, .96), b = f.p(r, y, .96), c = f.p(r, y + .34, .015), d = f.p(l, y + .34, .015)
-      const col = i % 2 ? ivory : color
+      const col = color
       f.quad('plaster', col, a, b, c, d)
       f.quad('plaster', col, d, c, b, a)
       f.face((l + r) * .5, y - .078, .96, step, .16, col, 'plaster')
@@ -145,7 +146,7 @@ export function buildArena(scene, quality = 'high') {
       const bay = span / count, door = pick(count + 1), style = pick(4)
       const alt = pick(3), pattern = pick(6), stripe = rnd()
       const floors = h > 5.85 ? 2 : 1
-      const color = [wood[tone], 0x527e70, 0x43697e, 0x426968, 0x496e77, 0x2b6867][pattern]
+      const color = [wood[tone], 0x3f5a4a, 0x2f4660, 0x5a3430, 0x4a4438, 0x2f4a46][pattern]
       details.wall(f,span,h,pattern,clear)
       for (let i = 0; i < count; i++) {
         const u = (i + .5) * bay - span / 2
@@ -239,7 +240,7 @@ export function buildArena(scene, quality = 'high') {
 
   function crate(b) {
     const { x,z,w,d,h,tone } = b
-    const steelBody = [0x1c696e, 0xc08045, 0xa4afa2][tone]
+    const steelBody = [0x47564a, 0x8a5a3a, 0x8a8a80][tone]
     const edge = [0x344e50, 0x594935, 0x4e615f][tone]
     const f = frame(x,z)
     f.solid(0,h / 2,0,w,h,d,steelBody,'metal')

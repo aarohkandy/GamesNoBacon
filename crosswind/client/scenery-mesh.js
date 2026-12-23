@@ -8,6 +8,14 @@ const color = new THREE.Color()
 const matrix = new THREE.Matrix4()
 const normals = new THREE.Matrix3()
 const up = new THREE.Vector3(0, 1, 0)
+// The southern pastels become soot-stained northern stone and ship paint.
+export function northern(c) {
+  const l = .21 * c.r + .72 * c.g + .07 * c.b
+  c.r = (c.r + (l - c.r) * .5) * .56
+  c.g = (c.g + (l - c.g) * .5) * .57
+  c.b = (c.b + (l - c.b) * .5) * .6
+  return c
+}
 const geometries = new Map()
 function primitive(key, create) {
   if (!geometries.has(key)) geometries.set(key, create())
@@ -23,7 +31,7 @@ export class District {
   shape(geometry, paint, position, scale, rotation = new THREE.Quaternion()) {
     matrix.compose(position, rotation, scale)
     normals.getNormalMatrix(matrix)
-    color.set(paint)
+    northern(color.set(paint))
     const offset = this.positions.length / 3
     const { position: xyz, normal: n } = geometry.attributes
     for (let i = 0; i < xyz.count; i++) {
@@ -70,7 +78,7 @@ export class District {
 
   triangle(a, b, c, paint) {
     const i = this.positions.length / 3
-    color.set(paint)
+    northern(color.set(paint))
     normal.subVectors(b, a).cross(point.subVectors(c, a)).normalize()
     for (const p of [a, b, c]) {
       this.positions.push(p.x, p.y, p.z)

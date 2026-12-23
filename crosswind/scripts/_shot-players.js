@@ -64,7 +64,7 @@ try {
     side: [me, [at(-.5, 24.6, { yaw:Math.PI/2 }), at(.9, 24.8, { team:'a', yaw:0 })]],
     mid: [me, [at(-1.6, 20), at(0, 19.5, { team:'a', aim:true }), at(1.6, 19, { crouch:true, aim:true }), at(2.8, 20, { team:'a', vz:4 })]],
     walk: [me, [at(-1.2, 23, { yaw:Math.PI/2, vx:-5 }), at(1.2, 22.5, { team:'a', vz:5 })]],
-    far: [{ x:0, z:27, yaw:0, pitch:0 }, [at(-1.2, -3), at(1.2, -3, { team:'a' })]],
+    far: [{ x:0, z:-31, yaw:Math.PI, pitch:0 }, [at(-1.2, -3, { yaw:0 }), at(1.2, -3, { team:'a', yaw:0 })]],
     die: [{ ...me, pitch:-.2 }, [at(-.9, 23.5, { alive:false, yaw:Math.PI/2 }), at(1, 23.5, { team:'a', alive:false, yaw:-Math.PI/2 })]],
   }
   for (const [name, [cam, actors]] of Object.entries(views)) {

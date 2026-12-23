@@ -2,13 +2,13 @@ import { callouts, mapId } from '../shared/arena.js'
 import { powerSites, inPowerField } from '../shared/power.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
-import { gearIcon } from './ui-gear.js'
 import { loadSave, freshSave, writeSave } from './campaign.js'
+import { PLACES } from './places.js'
 
 const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65, reduceFlashes: false }
+const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65, reduceFlashes: false, subtitles: true, hands: 'mouse' }
 const key = 'parallax.tactical.preferences.v1'
 const credits = new Intl.NumberFormat('en-US')
 const byId = id => document.getElementById(id)
@@ -48,6 +48,8 @@ function loadPreferences() {
     if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
     if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
     if (typeof saved.reduceFlashes === 'boolean') prefs.reduceFlashes = saved.reduceFlashes
+    if (typeof saved.subtitles === 'boolean') prefs.subtitles = saved.subtitles
+    if (saved.hands === 'camera') prefs.hands = 'camera'
   } catch (err) {
     console.warn('Parallax could not read preferences.', err)
   }
@@ -144,6 +146,14 @@ function scoreTable(game, team, me) {
   return table
 }
 
+// The match engine's four weapons, told as ways of holding the light.
+const LIGHTS = {
+  pulse: ['Spark', 'One burst at a time.'],
+  gust: ['Scatter', 'Fast, close, restless.'],
+  vector: ['Stream', 'Steady bursts at range.'],
+  prism: ['Lance', 'Slow. One hard line. Hold focus to look closer.'],
+  armor: ['Cover', 'Refill protection to 100.']
+}
 function makeShop(onBuy) {
   const items = [
     ...Object.values(GEAR),
@@ -153,9 +163,9 @@ function makeShop(onBuy) {
     const row = document.createElement('button')
     row.dataset.buy = item.id
     row.className = 'shop-row'
-    row.innerHTML = gearIcon(item.id)
     const info = document.createElement('div')
-    info.append(element('b', item.name), element('p', item.description))
+    const [name, description] = LIGHTS[item.id]
+    info.append(element('b', name), element('p', description))
     const price = element('span', '', 'price')
     row.append(info, price)
     row.addEventListener('click', () => onBuy(item.id))
@@ -166,7 +176,7 @@ function makeShop(onBuy) {
 
 function paintShop(game, me, shop) {
   setText('credits', credits.format(me.money))
-  setText('buy-phase', 'Buy phase  /  ' + clock(game.remaining))
+  setText('buy-phase', 'Before the round  /  ' + clock(game.remaining))
   for (const { row, item, price } of shop) {
     const owned = item.id === 'pulse' || item.id === me.primary || (item.id === 'armor' && me.armor >= 100)
     row.disabled = owned || me.money < item.price
@@ -180,8 +190,7 @@ function paintFeed(feed, me) {
   const rows = feed.map(hit => {
     const row = element('div', '', 'feed-row')
     row.classList.toggle('involved', hit.killer === me.name || hit.victim === me.name)
-    const gear = element('span', '', 'feed-icon')
-    gear.innerHTML = gearIcon(hit.gun)
+    const gear = element('span', '·')
     const killer = element('span', hit.killer, TEAM[hit.team].toLowerCase())
     const victim = element('span', hit.victim, hit.team === 'a' ? 'tide' : 'ember')
     row.append(killer, gear)
@@ -198,11 +207,11 @@ function animate(id, property, from, duration) {
   node.animate([{ [property]: from }, { [property]: 0 }], { duration, easing: 'ease-out' })
 }
 
-export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls, onStory, onStoryResume, onStoryLeave }) {
+export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSwapControls, onStory, onStoryCancel, onStoryResume, onStoryMouse, onStoryLeave }) {
   const settings = loadPreferences()
   let mode = previousMode(), screen = 'menu', connecting = false
   document.title = 'Parallax · Carry it home'
-  setText('map-detail', mapId === 'cape' ? 'Orbital megacarrier' : 'Neon rail exchange')
+  setText('map-detail', mapId === 'cape' ? 'The dead ship' : 'Blacked-out rail town')
   setText('map-name', arenaName)
   setText('score-map', arenaName)
   setText('map-number', mapId === 'cape' ? '01 / 02' : '02 / 02')
@@ -226,21 +235,100 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   let versus = mode === 'lan' || query.get('qa') === '1'
   let subtitle = null, subtitleLeft = 0
   const lines = []
+  // The title column shows one sheet at a time.
+  function sheet(name) {
+    for (const id of ['title-menu', 'camera-ask', 'places', 'confirm-over']) show(id, !versus && id === name)
+    show('menu-error', false)
+    byId(name)?.querySelector('button:not([disabled])')?.focus({ preventScroll: true })
+  }
   function renderTitle() {
     const save = loadSave(localStorage)
-    const going = save.place > 0 && save.place < 9
-    setText('carry-label', going ? 'Continue' : 'Carry it home')
-    show('start-over', !versus && save.place > 0)
-    show('title-menu', !versus)
+    setText('carry-label', save.place > 0 && save.place < PLACES.length ? 'Continue the night' : 'Carry it home')
+    const lit = save.windows.reduce((sum, bits) => sum + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
+    setText('windows-lit', lit + ' of ' + PLACES.length * 3 + ' windows lit')
+    show('places-button', save.place > 0)
+    show('start-over', save.place > 0)
+    byId('place-list').replaceChildren(...PLACES.map((place, i) => {
+      const item = document.createElement('li')
+      const open = i <= save.place
+      const entry = element('button', '')
+      entry.type = 'button'
+      entry.disabled = !open
+      const panes = element('span', '', 'panes')
+      panes.setAttribute('aria-label', [1, 2, 4].filter(bit => save.windows[i] & bit).length + ' of 3 windows lit')
+      for (const bit of [1, 2, 4]) panes.append(element('i', '', save.windows[i] & bit ? 'lit' : ''))
+      entry.append(element('span', open ? place.name : 'Still dark'), panes)
+      entry.addEventListener('click', () => carry(settings.hands === 'camera', i))
+      item.append(entry)
+      return item
+    }))
     show('match-form', versus)
     show('match-kicker', versus)
-    show('guide-button', versus)
+    show('tagline', !versus)
     document.querySelector('.place').toggleAttribute('hidden', !versus)
+    sheet('title-menu')
   }
   function showVersus(value) {
     versus = value
-    show('menu-error', false)
     renderTitle()
+  }
+
+  // Camera play asks in our own words before the browser asks in its own.
+  let asking = 0, askPlace
+  async function cameraState() {
+    try { return await navigator.permissions.query({ name: /** @type {PermissionName} */ ('camera') }) }
+    catch { return null }
+  }
+  async function carry(camera, place) {
+    askPlace = place
+    if (!camera) { start(false); return }
+    const permission = await cameraState()
+    if (permission?.state === 'granted') { allow(); return }
+    askReset()
+    sheet('camera-ask')
+  }
+  function askReset(error = '') {
+    show('ask-status', !!error)
+    setText('ask-status', error)
+    show('ask-copy', !error)
+    button('ask-allow').disabled = false
+    setText('ask-title', error ? 'No camera yet.' : 'Your hands are the light.')
+    byId('ask-allow').firstElementChild.textContent = error ? 'Try again' : 'Turn on the camera'
+  }
+  async function allow() {
+    const mine = ++asking
+    const status = text => { if (mine === asking) setText('ask-status', text) }
+    askReset()
+    sheet('camera-ask')
+    button('ask-allow').disabled = true
+    show('ask-status', true)
+    const waking = 'Waking the hand tracking. A few seconds the first time.'
+    status(waking)
+    cameraState().then(permission => {
+      if (permission?.state !== 'prompt') return
+      status('Your browser is asking now. Choose Allow.')
+      permission.onchange = () => status(waking)
+    })
+    try { await start(true) }
+    catch (err) {
+      if (mine !== asking) return
+      askReset((err instanceof Error ? err.message : String(err)).replaceAll('the keyboard', 'the mouse'))
+      sheet('camera-ask')
+    }
+  }
+  async function start(camera) {
+    settings.hands = camera ? 'camera' : 'mouse'
+    save()
+    show('menu-error', false)
+    try { await onStory({ ...settings, camera, place: askPlace }) }
+    catch (err) {
+      if (camera) throw err
+      showMenu(err instanceof Error ? err.message : String(err))
+    }
+  }
+  function cancelAsk() {
+    asking++
+    onStoryCancel()
   }
   function storyStart() {
     for (const id of ['settings', 'guide']) dialog(id).close()
@@ -249,6 +337,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     changeScreen('story')
     show('story-pause', false)
     show('subtitle', false)
+    show('mouse-hint', false)
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
   function say(line) { if (line?.text) lines.push(line) }
@@ -262,7 +351,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       const node = byId('subtitle')
       node.firstElementChild.textContent = subtitle.who || ''
       node.lastElementChild.textContent = subtitle.text
-      show('subtitle', true)
+      show('subtitle', settings.subtitles)
       spoken = subtitle
     }
     byId('story-dim').style.opacity = String(dim)
@@ -270,9 +359,20 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('hands-lost', waiting)
     return spoken
   }
-  function storyPause(paused) {
+  function storyPause(paused, { camera = false, note = '' } = {}) {
     show('story-pause', paused)
-    if (paused) button('story-resume').focus({ preventScroll: true })
+    if (!paused) return
+    show('story-mouse', camera)
+    show('keys-camera', camera)
+    show('keys-mouse', !camera)
+    show('pause-note', !!note)
+    setText('pause-note', note)
+    button('story-resume').focus({ preventScroll: true })
+  }
+  // A black card while the district loads, so a click never leaves a frozen title.
+  function veil(text) {
+    byId('veil').classList.toggle('on', !!text)
+    if (text) byId('veil').firstElementChild.textContent = text
   }
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
@@ -343,12 +443,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     for (const id of ['settings', 'guide']) dialog(id).close()
     game = me = undefined
     connecting = false
+    asking++
     changeScreen('menu')
-    show('menu-error', !!error)
-    setText('menu-error', error)
     show('toast', false)
     renderMode()
     renderTitle()
+    show('menu-error', !!error)
+    setText('menu-error', error)
   }
   function enterGame(usingCamera = camera) {
     connecting = false
@@ -389,10 +490,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function toggleBuy() {
     if (screen === 'buy') { closeBuy(); onResume(); return }
     if (screen !== 'play' || !game || !me.alive) return
-    if (game.phase !== 'buy') { notify('Buy gear at the start of the next round.'); return }
+    if (game.phase !== 'buy') { notify('Choose your light at the start of the next round.'); return }
     paintShop(game, me, shop)
     changeScreen('buy')
   }
+  document.addEventListener('keydown', e => {
+    if (e.code === 'KeyM' && !e.repeat && screen === 'play') byId('map-block').classList.toggle('open')
+  })
   function showScores(visible) {
     show('scores', visible && screen === 'play' && !!game)
     if (!byId('scores').hidden) renderScores()
@@ -433,6 +537,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       onSettings({ ...settings })
     })
   }
+  const subs = input('subtitles')
+  subs.checked = settings.subtitles
+  subs.addEventListener('input', () => {
+    settings.subtitles = subs.checked
+    save()
+    show('subtitle', subs.checked && !!subtitle)
+  })
   const calm = input('reduce-flashes')
   calm.checked = settings.reduceFlashes
   calm.addEventListener('input', () => {
@@ -489,19 +600,31 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   })
   byId('versus').addEventListener('click', () => showVersus(true))
   byId('to-title').addEventListener('click', () => showVersus(false))
-  for (const [id, camera] of [['carry', true], ['carry-mouse', false]]) {
-    byId(id).addEventListener('click', async () => {
-      show('menu-error', false)
-      try { await onStory({ ...settings, camera }) }
-      catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
-    })
-  }
-  byId('start-over').addEventListener('click', () => {
-    if (!window.confirm('Start the night over? The windows you lit go dark.')) return
+  byId('carry').addEventListener('click', () => carry(true))
+  byId('carry-mouse').addEventListener('click', () => carry(false))
+  byId('ask-allow').addEventListener('click', allow)
+  byId('ask-mouse').addEventListener('click', () => { cancelAsk(); start(false) })
+  byId('ask-back').addEventListener('click', () => { cancelAsk(); sheet('title-menu') })
+  byId('places-button').addEventListener('click', () => sheet('places'))
+  byId('places-back').addEventListener('click', () => sheet('title-menu'))
+  byId('start-over').addEventListener('click', () => sheet('confirm-over'))
+  byId('over-no').addEventListener('click', () => sheet('title-menu'))
+  byId('over-yes').addEventListener('click', () => {
     const { F, O, seenIntro } = loadSave(localStorage)
     writeSave(localStorage, { ...freshSave(), F, O, seenIntro })
     renderTitle()
   })
+  // Arrow keys walk any menu list.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const list = document.querySelector('#menu:not([hidden]) .sheet:not([hidden]), #menu:not([hidden]) #title-menu:not([hidden]), #story-pause:not([hidden]) .list')
+    if (!list || document.querySelector('dialog[open]')) return
+    e.preventDefault()
+    const items = /** @type {HTMLButtonElement[]} */ ([...list.querySelectorAll('button:not([disabled]):not([hidden])')])
+    const at = items.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement)), step = e.key === 'ArrowDown' ? 1 : -1
+    items[at < 0 ? 0 : (at + step + items.length) % items.length]?.focus({ preventScroll: true })
+  })
+  byId('story-mouse').addEventListener('click', onStoryMouse)
   byId('story-resume').addEventListener('click', onStoryResume)
   byId('story-leave').addEventListener('click', onStoryLeave)
   renderTitle()
@@ -534,7 +657,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('timer', clock(linked ? device.remaining : game.remaining))
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
-      ? `<kbd>B</kbd> Buy gear <i></i> <b class="${TEAM[me.team].toLowerCase()}">${TEAM[me.team]}</b> ${me.team === 'a' ? 'Link A or B' : 'Defend A and B'}`
+      ? `<kbd>B</kbd> Your light <i></i> <b class="${TEAM[me.team].toLowerCase()}">${TEAM[me.team]}</b> ${me.team === 'a' ? 'Link A or B' : 'Defend A and B'}`
       : linked ? icon('link') + ' ' + (me.team === 'a' ? 'Protect ' : 'Unlink ') + device.site : ''
     if (phaseNote !== lastPhaseNote) {
       byId('phase-note').innerHTML = phaseNote
@@ -568,8 +691,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('reload-label', view.reload > 0 ? 'Reloading' : !view.ammo && view.reserve ? '[R] Reload' : !view.ammo ? 'Empty' : '')
     byId('ammo').classList.toggle('urgent', view.ammo <= Math.ceil(GEAR[view.gun].mag * .2))
     if (view.gun !== lastGun) {
-      setText('gun-name', GEAR[view.gun].name)
-      byId('gun-icon').innerHTML = gearIcon(view.gun)
+      setText('gun-name', LIGHTS[view.gun][0])
       lastGun = view.gun
     }
     show('crosshair', !done && view.alive && screen === 'play')
@@ -606,6 +728,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    storyStart, say, paintStory, storyPause, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    storyStart, say, paintStory, storyPause, veil, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

@@ -215,7 +215,7 @@ export async function createRenderer(canvas, quality) {
       state.viewId = -1
       const drift = Math.sin(state.time * .068)
       if (storm) {
-        camera.position.set(1.72 + drift * .7, 1.83 + .11 * Math.sin(state.time * .14), 26.9 + drift * .83)
+        camera.position.set(1.72 + drift * .7, 1.83 + .11 * Math.sin(state.time * .14), 21.4 + drift * .83)
         camera.lookAt(-4.1 + drift * .4, 3.08, 12)
       } else if (alpine) {
         camera.position.set(4 + drift * 2.4, 11.5 + Math.sin(state.time * .17) * .42, 24 - drift * 1.8)

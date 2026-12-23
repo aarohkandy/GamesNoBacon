@@ -151,3 +151,25 @@ test('two sprays share one learnable path, and one carbine round to the head end
   assert.equal(target.alive, false)
   assert.equal(target.armor, 100)
 })
+
+test('the coach gun: both barrels end an armoured man at 4 m and do nothing at 20 m', () => {
+  const blast = range => {
+    const game = createGame({ money: 3200, seed: 5 })
+    const [p, target] = [game.players[0], game.players[5]]
+    for (const actor of game.players) Object.assign(actor, { bot: false, x: 30, z: 30 })
+    assert.ok(buy(game, p, 'coach'))
+    Object.assign(p, { x: 0, y: 0, z: 29, cooldown: 0, yaw: 0 })
+    Object.assign(target, { x: 0, y: 0, z: 29 - range, yaw: 0, armor: 100 })
+    game.phase = 'live'
+    const aim = { yaw: 0, pitch: Math.atan2(1.1 - 1.55, range) }
+    for (let i = 0; i < 60 && p.ammo; i++) step(game, new Map([[p.id, { ...aim, fire: i % 2 === 0 }]]), dt)
+    assert.equal(p.ammo, 0)
+    return { target, shots: game.events.filter(e => e.type === 'shot') }
+  }
+  const near = blast(4)
+  assert.equal(near.target.alive, false)
+  assert.equal(near.shots.length, 2, 'one event a barrel, not one a pellet')
+  const far = blast(20)
+  assert.equal(far.target.hp, 100)
+  assert.ok(far.shots.every(e => !e.hit && Math.hypot(e.tx - e.x, e.tz - e.z) <= 14.01))
+})

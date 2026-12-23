@@ -29,15 +29,15 @@ function lidShape(line, centreZ, radius) {
   const chord = x => lerp(line[0][1], line.at(-1)[1], (x - x0) / (x1 - x0))
   const arch = x => Math.sin(Math.PI * clamp((x - x0) / (x1 - x0), 0, 1))
   const cx = (x0 + x1) / 2
-  const upper = x => Math.max(closed(x), chord(x) + .0046 * Math.pow(arch(x), .72) * (1 - .18 * (x - cx) / (x1 - x0)))
+  const upper = x => Math.max(closed(x), chord(x) + .0037 * Math.pow(arch(x), .72) * (1 - .18 * (x - cx) / (x1 - x0)))
   const lower = x => closed(x) - .0016 * Math.pow(arch(x), .8)
-  const centre = V(cx, chord(cx) + .0001, centreZ)
+  const centre = V(cx, chord(cx) - .0001, centreZ)
   const ball = (x, y) => {
     const d = radius * radius - (x - centre.x) ** 2 - (y - centre.y) ** 2
     return d > 0 ? centre.z + Math.sqrt(d) : null
   }
   // depth of a lid edge: hugging the ball, a lid's thickness in front of it
-  const edge = (x, y) => (ball(x, y) ?? centre.z + radius * .35) + .0013
+  const edge = (x, y) => (ball(x, y) ?? centre.z + radius * .35) + .0016
   return { x0, x1, closed, upper, lower, arch, centre, radius, ball, edge }
 }
 
@@ -100,6 +100,19 @@ function cut(mesh, lid) {
   mesh.tris = out
 }
 
+// The albedo was shot with the lashes lying over the closed lids. Borrow clean skin from a little further off.
+function retouch(mesh, lid, probe, ray) {
+  for (const v of mesh.verts) {
+    const [x, y, z] = v
+    if (z < lid.centre.z || x < lid.x0 - .002 || x > lid.x1 + .002 || Math.abs(y - lid.closed(clamp(x, lid.x0, lid.x1))) > .0065) continue
+    const line = lid.closed(clamp(x, lid.x0, lid.x1)), up = v[8] ? v[8] > 0 : y > line, d = Math.abs(y - line)
+    const from = lerp(up ? .0048 : .0058, d, smoothstep(d, 0, .0065))
+    ray.set(V(x, line + (up ? from : -from), 1), V(0, 0, -1))
+    const hit = ray.intersectObject(probe)[0]
+    if (hit) { v[6] = hit.uv.x; v[7] = hit.uv.y }
+  }
+}
+
 function open(mesh, lid) {
   const moved = []
   mesh.verts.forEach((v, i) => {
@@ -114,7 +127,7 @@ function open(mesh, lid) {
     const fall = 1 - smoothstep(Math.abs(y - line), 0, reach)
     if (inX) v[1] += ((up ? lid.upper(x) : lid.lower(x)) - line) * fall
     const margin = up ? lid.upper(clamp(x, lid.x0, lid.x1)) : lid.lower(clamp(x, lid.x0, lid.x1))
-    const hug = (1 - smoothstep(Math.abs(v[1] - margin), 0, .0055)) * (inX ? smoothstep(lid.arch(x), 0, .45) : 0)
+    const hug = (1 - smoothstep(Math.abs(v[1] - margin), 0, up ? .0055 : .0032)) * (inX ? smoothstep(lid.arch(x), 0, .45) : 0)
     if (hug > 0) v[2] = lerp(v[2], lid.edge(x, v[1]), hug)
     if (up && inX) { // the fold of the upper lid
       const d = (v[1] - lid.upper(x) - .0042) / .0011
@@ -168,14 +181,14 @@ function ledge(lid, side) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   g.setIndex(index)
   g.computeVertexNormals()
-  const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.2, .09, .08), roughness: .35, clearcoat: .6, clearcoatRoughness: .12, side: THREE.DoubleSide }))
+  const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.27, .13, .11), roughness: .4, clearcoat: .4, clearcoatRoughness: .12, side: THREE.DoubleSide }))
   m.receiveShadow = true
   return m
 }
 
 function lashes(lid) {
   const list = [], colour = () => { const k = .5 + R(); return [.022 * k, .013 * k, .008 * k] }
-  for (const [side, count, length] of [[1, 110, .0085], [-1, 40, .0034]]) {
+  for (const [side, count, length] of [[1, 85, .0075], [-1, 18, .0028]]) {
     for (let i = 0; i < count; i++) {
       const t = .05 + .93 * (i + R()) / count, x = lerp(lid.x0, lid.x1, t)
       const y = (side > 0 ? lid.upper : lid.lower)(x)
@@ -183,12 +196,12 @@ function lashes(lid) {
       const grow = .45 + .55 * Math.sin(Math.PI * t)
       list.push({
         root: V(x, y + side * .0003 * R(), lid.edge(x, y) + .0001), normal: V(0, side * .7, .7).normalize(),
-        dir: V(out * 1.6 + (R() - .5) * .18, side * (side > 0 ? -.35 : .7), .75).normalize(),
-        bend: V(out * .2, side * (.85 + R() * .25), -.1), length: length * grow * (.65 + R() * .55), color: colour()
+        dir: V(out * 1.6 + (R() - .5) * .18, side * (side > 0 ? -.3 : .5), .8).normalize(),
+        bend: V(out * .25, side * (.4 + R() * .2), -.1), length: length * grow * (.65 + R() * .55), color: colour()
       })
     }
   }
-  return new THREE.Mesh(ribbons(list, .0002, 5), hairMaterial(new THREE.MeshStandardMaterial(), null, true))
+  return new THREE.Mesh(ribbons(list, .00016, 5), hairMaterial(new THREE.MeshStandardMaterial(), null, true))
 }
 
 function pixels(texture) {
@@ -216,45 +229,74 @@ function part(mesh, test) {
   return new THREE.Mesh(g)
 }
 
-// short hair, one strand at a time: thin at the hairline, a parting, uneven length
-function hair(skin, sample) {
-  const hairline = p => {
-    const x = p.x / S, z = p.z / S, y = p.y / S
-    const front = 3.1 - .06 * Math.cos(x * 4) + .16 * Math.exp(-((Math.abs(x) - 1.0) ** 2) / .07) // temples recede a little
-    const side = z > -.1 ? 2.15 : z > -.75 ? 2.0 : .9
-    return y - lerp(front, side, Math.max(smoothstep(Math.abs(x), 1.18, 1.55), 1 - smoothstep(z, -.1, .9)))
+// the groom: path C's groom.py run on this scan, its strand curves dumped as [n, 9, 3] floats in the scan file's space
+async function strands(url) {
+  const data = new Float32Array(await (await fetch(url)).arrayBuffer())
+  const n = data.length / 27, position = new Float32Array(n * 54), normal = new Float32Array(n * 54), color = new Float32Array(n * 54), flow = new Float32Array(n * 54)
+  const index = new Uint32Array(n * 48), roots = []
+  const p = V(), next = V(), tangent = V(), side = V(), out = V(), centre = V(0, .025, -.078)
+  const point = (s, i, to) => to.fromArray(data, s * 27 + i * 3).add(V(MID, 0, 0)).multiplyScalar(S)
+  for (let s = 0; s < n; s++) {
+    const k = .6 + R() * R() * 1.3, warm = .9 + R() * .25
+    out.copy(point(s, 0, p)).sub(centre).normalize()
+    roots.push(p.clone())
+    const stray = V(R() - .5, R() - .5, R() - .5).multiplyScalar(.0065) // breaks the baked clumps apart
+    const edge = 3.14 + (R() * R() - .35) * .34
+    const long = .45 + .55 * R() * R() + (R() < .5 ? .4 : 0)
+    const front = smoothstep(roots[s].z, .1 * S, .9 * S) * smoothstep(roots[s].y, 2.6 * S, 3.1 * S) // brushed up and back
+    let keep = 1
+    for (let i = 0; i < 9; i++) {
+      point(s, i, p).addScaledVector(stray, Math.min(1, .15 + i / 6))
+      const drop = roots[s].y - p.y
+      if (drop > 0) p.y += drop * 1.7 * front // at the hairline hair stands up and goes over, never down
+      p.y += .0085 * front * i / 8
+      p.z -= .009 * front * (i / 8) ** 2
+      tangent.copy(point(s, Math.min(8, i + 1), next)).sub(point(s, Math.max(0, i - 1), side)).normalize()
+      const x = Math.abs(p.x / S)
+      if (p.z > .7 * S && x < 1.45) keep = Math.min(keep, smoothstep(p.y / S, edge - .1 - .5 * smoothstep(x, 1.1, 1.45), edge + .08))
+      keep = Math.min(keep, 1 - smoothstep(i / 8, long - .15, long))
+      side.crossVectors(tangent, out).normalize().multiplyScalar(.00008 * (1 - i / 10) * keep)
+      const t = i / 8, c = [(.028 + .07 * t) * k * warm, (.018 + .048 * t) * k, (.011 + .03 * t) * k]
+      for (const [j, e] of [[0, -1], [1, 1]]) {
+        const o = (s * 18 + i * 2 + j) * 3
+        next.copy(p).addScaledVector(side, e).toArray(position, o)
+        out.toArray(normal, o)
+        color.set(c, o)
+        tangent.toArray(flow, o)
+      }
+      if (i < 8) { const v = s * 18 + i * 2; index.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], (s * 8 + i) * 6) }
+    }
   }
-  const scalp = part(skin, p => hairline(p) > -.06 && !(Math.abs(p.x / S) > 1.55 && p.y / S < 2.2 && p.z / S > -.9))
-  const normals = scalp.geometry.attributes.normal
-  const list = []
-  for (const s of scatter(scalp, 80000, 0, R, sample)) {
-    const n = V()
-    s.ids.forEach((id, k) => n.addScaledVector(V().fromBufferAttribute(normals, id), s.w[k]))
-    n.normalize()
-    const rise = hairline(s.point)
-    if (R() > smoothstep(rise, -.06, .28) * .9 + .1) continue
-    const x = s.point.x / S, parting = .55
-    const top = smoothstep(n.y, .35, .85)
-    const dir = V(lerp((R() - .5) * .3, x > parting ? .55 : -.75, top), lerp(-1, -.15, top), lerp(-.25, .75, top))
-    dir.addScaledVector(n, -dir.dot(n)).normalize().addScaledVector(n, .12 + R() * R() * .45)
-    dir.add(V(R() - .5, R() - .5, R() - .5).multiplyScalar(.28)).normalize()
-    const k = .55 + R() * R() * 1.5, edge = smoothstep(rise, 0, .5)
-    list.push({ root: s.point.clone().addScaledVector(n, .0002), normal: n, dir, length: (.004 + .006 * edge + .013 * top * edge) * (.6 + R() * .8),
-      bend: n.clone().multiplyScalar(-.12 * R()).add(V((R() - .5) * .2, -.08 * top, (R() - .5) * .2)), color: [.085 * k, .052 * k, .03 * k] })
+  const g = new THREE.BufferGeometry()
+  for (const [name, array] of [['position', position], ['normal', normal], ['color', color], ['aFlow', flow]]) g.setAttribute(name, new THREE.BufferAttribute(array, 3))
+  g.setIndex(new THREE.BufferAttribute(index, 1))
+  const mesh = new THREE.Mesh(g, hairMaterial(new THREE.MeshStandardMaterial(), null, true))
+  mesh.castShadow = mesh.receiveShadow = true
+  return { mesh, roots }
+}
+
+// the dark under the hair: skin darkens where many strands are rooted
+function scalpShade(skin, roots) {
+  const cell = .006, grid = new Map(), key = (x, y, z) => x + ',' + y + ',' + z
+  for (const r of roots) {
+    const k = key(Math.floor(r.x / cell), Math.floor(r.y / cell), Math.floor(r.z / cell))
+    if (!grid.has(k)) grid.set(k, [])
+    grid.get(k).push(r)
   }
-  const m = new THREE.Mesh(ribbons(list, .00032, 3), hairMaterial(new THREE.MeshStandardMaterial(), null, true))
-  m.receiveShadow = m.castShadow = true
-  const under = scalp.geometry.clone(), { position } = under.attributes, rgba = []
+  const g = skin.geometry.clone(), { position, normal } = g.attributes, rgba = []
   for (let i = 0; i < position.count; i++) {
-    const p = V().fromBufferAttribute(position, i)
-    p.addScaledVector(V().fromBufferAttribute(normals, i), .0003)
+    const p = V().fromBufferAttribute(position, i), c = [p.x, p.y, p.z].map(v => Math.floor(v / cell))
+    let near = 0
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++)
+      for (const r of grid.get(key(c[0] + x, c[1] + y, c[2] + z)) ?? []) near += Math.max(0, 1 - r.distanceTo(p) / cell)
+    p.addScaledVector(V().fromBufferAttribute(normal, i), .00025)
     position.setXYZ(i, p.x, p.y, p.z)
-    rgba.push(.035, .022, .015, .86 * smoothstep(hairline(p), -.02, .3))
+    rgba.push(.03, .019, .012, .8 * smoothstep(near, 1, 26))
   }
-  under.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4))
-  const shade = new THREE.Mesh(under, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: .9, envMapIntensity: .2 }))
-  shade.receiveShadow = true
-  return new THREE.Group().add(shade, m)
+  g.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4))
+  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
+  mesh.receiveShadow = true
+  return mesh
 }
 
 function brows(skin, sample) {
@@ -305,7 +347,7 @@ function coat(skin) {
   return m
 }
 
-export async function scanHead(base = '/scan/') {
+export async function scanHead(base = '/scan/', hairUrl = '/hair/strands.bin') {
   const gltf = await new GLTFLoader().loadAsync(base + 'LeePerrySmith.glb')
   const load = async (file, srgb) => {
     const t = await new THREE.TextureLoader().loadAsync(base + file)
@@ -317,18 +359,19 @@ export async function scanHead(base = '/scan/') {
   gltf.scene.traverse(o => { if (o.isMesh) source = o })
   const geometry = source.geometry.clone().translate(MID, 0, 0).scale(S, S, S)
   const ray = new THREE.Raycaster(), probe = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
-  const radius = .0122
+  const radius = .0119
   const lids = LIDS.map(line => {
     const mid = line[Math.floor(line.length / 2)]
     ray.set(V(mid[0], mid[1] + .001, 1), V(0, 0, -1))
     const front = ray.intersectObject(probe)[0].point.z
-    return lidShape(line, front - radius - .0007, radius)
+    return lidShape(line, front - radius - .0032, radius)
   })
   const mesh = soup(geometry)
   const around = v => v[2] > lids[0].centre.z && lids.some(l => Math.abs(v[0] - l.centre.x) < .022 && Math.abs(v[1] - l.centre.y) < .021)
   refine(mesh, around)
   refine(mesh, around)
   for (const lid of lids) cut(mesh, lid)
+  for (const lid of lids) retouch(mesh, lid, probe, ray)
   const moved = lids.flatMap(lid => open(mesh, lid))
   act(mesh)
   const material = new THREE.MeshStandardMaterial({ name: 'skin_scan', map: await load('Map-COL.jpg', true),
@@ -339,7 +382,8 @@ export async function scanHead(base = '/scan/') {
   const scene = new THREE.Group()
   scene.add(skin)
   const sample = pixels(material.map)
-  scene.add(hair(skin, sample), brows(skin, sample), coat(skin))
+  const groom = await strands(hairUrl)
+  scene.add(groom.mesh, scalpShade(skin, groom.roots), brows(skin, sample), coat(skin))
   const eyes = lids.map(lid => {
     const columns = []
     for (let x = lid.x0 + .001; x < lid.x1 - .001; x += .0011) {

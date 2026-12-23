@@ -6,6 +6,11 @@ export const GEAR = {
     interval: 0.216, reload: 1.32, spread: 0.006, auto: false, kick: 0.014,
     description: 'Light sidearm. Tap for precise single tags.'
   },
+  coach: {
+    id: 'coach', name: 'Coach Gun', price: 1100, mag: 2, reserve: 16, damage: 14, head: 1,
+    pellets: 8, range: 14, interval: 0.28, reload: 1.9, spread: 0.055, auto: false, kick: 0.05,
+    description: 'Two barrels of buckshot. Nothing past the next room.'
+  },
   gust: {
     id: 'gust', name: 'Gust', price: 1350, mag: 32, reserve: 96, damage: 20, head: 2.6,
     interval: 0.075, reload: 1.62, spread: 0.012, auto: true, kick: 0.010,

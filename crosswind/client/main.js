@@ -14,7 +14,6 @@ import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { createHitFX, bearingTo, killNotes, lastStanding, inChange } from './hitfx.js'
 import { createCampaign } from './campaign-ui.js'
-import './campaign.css'
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
 const crosshair = document.getElementById('crosshair')

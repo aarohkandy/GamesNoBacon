@@ -13,7 +13,7 @@
 import * as THREE from 'three'
 import { clearPath, visible } from '../shared/physics.js'
 import { createBody, holdTool, loadBodies } from './crew-body.js'
-import { createLamps } from './lamps.js'
+import { createLamps, makeLantern } from './lamps.js'
 
 const WINDUP = 1.2, GAP = .8, MAX = 4, SIT = 4, FADE = 1
 const RANK = { spark: 1, lance: 2, full: 3, big: 4 }
@@ -46,7 +46,12 @@ const POSES = {
   stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.35, .1, .95], spine: [0, .72, .7], head: [0, .85, .5], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
     windup: { armR: [[-.9, .15, -.45], [-.45, .85, .25]], armL: [[.9, -.1, .4], [.2, .2, 1]], tool: [-.3, .9, -.3], spine: [0, .78, .62], head: [0, .9, .4], drop: .34, legs: [[.35, -.6, .72], [.05, -.75, -.66]] },
     strike: { armR: [[-.1, -.1, 1], [.3, -.2, .95]], tool: [.4, 0, .9], spine: [0, .6, .8], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] } },
+  // Stopping, in order: snatched back, arms over the eyes, knees going, down, and then one look up.
+  flinch: { armR: [[-.5, .05, .85], [.6, .8, .1]], armL: [[.45, -.2, .85], [-.6, .75, .15]], spine: [-.12, .9, -.42], head: [-.45, .85, -.28], drop: .06 },
+  cover: { armR: cover, armL: mirror(cover), spine: [0, .99, -.08], head: [-.3, .92, .1], drop: .1, legs: null },
+  buckle: { armR: cover, armL: mirror(cover), spine: [0, .8, .6], head: [-.1, .75, .66], drop: .46, legs: [[.2, -.55, .82], [-.04, -.93, -.36]] },
   sit: { armR: cover, armL: mirror(cover), spine: [0, .92, .4], head: [.2, .82, .55], drop: .84, legs: [[.22, .5, .84], [-.06, -.86, .5]] },
+  spent: { armR: [[-.34, -.82, .46], [.5, -.12, .86]], armL: [[.3, -.86, .4], [-.2, -.5, .84]], spine: [0, .97, .24], head: [0, 1, .02], drop: .84, legs: [[.22, .5, .84], [-.06, -.86, .5]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
@@ -62,6 +67,7 @@ export function createCrew(scene, _flash) {
   scene.add(root)
   let members = [], queue = [], events = [], falling = []
   let nextId = 1, clock = 0, lastWindup = -GAP, frightened = 0, guard = null
+  const flame = new THREE.Vector3()
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
 
   // Cue names match sound.crew(): windup, step, throw, break (plus ring, glance, drop, cry).
@@ -90,21 +96,64 @@ export function createCrew(scene, _flash) {
     const tool = m.body.tool
     if (!tool) return
     root.attach(tool)
-    falling.push({ tool, owner: m.id, vy: .6, spin: 3 + m.id % 3 })
+    const side = m.id % 2 ? 1 : -1
+    falling.push({ tool, owner: m.id, vy: .9, spin: (3 + m.id % 3) * side, vx: Math.cos(m.yaw) * .7 * side, vz: -Math.sin(m.yaw) * .7 * side, hops: 0 })
     m.body.tool = null
     sound('drop', m)
   }
+  // Off your palm and back into the street, still burning.
+  function deflect(at, back) {
+    const tool = makeLantern()
+    tool.position.copy(at)
+    root.add(tool)
+    const side = back.x * back.x > .5 ? 0 : (at.x > eye.x ? 1 : -1)
+    falling.push({ tool, owner: -1, vy: 1.6, spin: 9, vx: back.x / back.length() * 2.4 + side, vz: back.z / back.length() * 2.4, hops: 0 })
+    for (const old of falling.filter(f => f.owner === -1).slice(0, -2)) { root.remove(old.tool); falling.splice(falling.indexOf(old), 1) }
+  }
   function stop(m) {
     set(m, 'stopped')
+    m.turned = 0
     dropTool(m)
     events.push({ type: 'stopped', id: m.id, kind: m.kind, x: m.x, z: m.z })
+  }
+
+  // What the face is doing. Eyes find the player by themselves inside 8 m (crew-body).
+  function express(m) {
+    const e = m.body.expression, t = m.t
+    e.look = undefined
+    e.blink = 0
+    e.brow = 0
+    e.mouth = 0
+    if (m.state === 'stopped') {
+      e.blink = t < 2.5 ? 1 : Math.max(t > 2.75 && t < 2.9 ? 1 : 0, 0)
+      e.brow = t < 2.5 ? -.8 : .45
+      e.mouth = t < .5 ? .5 * (1 - t * 2) : .06
+    } else if (m.state === 'lit') {
+      // Their eyes go to the light in your hand first, then to you. One blink between.
+      const toPlayer = Math.atan2(eye.x - m.x, eye.z - m.z)
+      if (t < 1.1) e.look = hand.set(eye.x - Math.cos(toPlayer) * .25, eye.y - .6, eye.z + Math.sin(toPlayer) * .25)
+      e.blink = t > 1.15 && t < 1.32 ? 1 : 0
+      e.brow = t < 1.3 ? .7 : .2
+      e.mouth = t < 1.3 ? .1 : 0
+    } else if (m.kind === 'frightened') { e.brow = .8; e.mouth = .08; if (m.state === 'hidden') e.blink = 1 }
+    else if (m.state === 'windup' || m.state === 'recover') { e.brow = -.7; e.mouth = m.state === 'recover' ? .35 : .08 }
   }
 
   // Ease every joint toward the pose this state asks for.
   function animate(m, dt) {
     const poses = POSES[m.kind] || (m.kind === 'torch' ? POSES.thrower : POSES.prybar)
-    let want, rate = 7
-    if (m.state === 'stopped') { want = m.t < .25 ? { ...POSES.huddle, armR: cover, armL: mirror(cover) } : POSES.sit; rate = 5 }
+    let want, rate = 7, bounce = 0
+    if (m.state === 'stopped') {
+      if (m.t < .18) { want = POSES.flinch; rate = 22 }
+      else if (m.t < .95) { want = POSES.cover; rate = 11 }
+      else if (m.t < 1.4) { want = POSES.buckle; rate = 9 }
+      else if (m.t < 2.5) {
+        want = POSES.sit; rate = 11
+        // They land, they don't settle: one small jolt through the hips.
+        const after = m.t - 1.62
+        if (after > 0) bounce = Math.sin(after * 24) * Math.exp(-after * 9) * .06
+      } else { want = POSES.spent; rate = 3 }
+    }
     else if (m.state === 'hidden') want = POSES.hide
     else if (m.state === 'lit') { want = POSES.lit; rate = 3 }
     else if (m.kind === 'frightened') want = POSES.huddle
@@ -125,7 +174,10 @@ export function createCrew(scene, _flash) {
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
     pose.speed = m.speed
+    pose.drop += bounce
+    express(m)
     m.body.apply(pose, dt)
+    pose.drop -= bounce
     holdTool(m.body, pose.toolDir, dt ? k : 1)
   }
 
@@ -154,7 +206,15 @@ export function createCrew(scene, _flash) {
     m.cool -= dt
     m.speed = 0
     if (m.state === 'stopped' || m.state === 'hidden') {
-      m.turned = Math.min(1, m.turned + dt * 2.5)
+      // Twist away from the light; a stopped one turns back to you once the sting passes.
+      const away = m.state === 'stopped' && m.t > 2.5 ? .1 : 1
+      m.turned += (away - m.turned) * Math.min(1, dt * (away ? 7 : 1.6))
+      // One stagger back, so the burst lands on a body with weight.
+      if (m.state === 'stopped' && m.t > .1 && m.t < .75) {
+        const push = .75 * (.75 - m.t) * dt / Math.max(far, .1)
+        const nx = m.x - dx * push * 1.6, nz = m.z - dz * push * 1.6
+        if (clearPath(m.x, m.z, nx, nz, .3)) { m.x = nx; m.z = nz }
+      }
       if (m.t > SIT) m.body.fade(Math.max(0, 1 - (m.t - SIT) / FADE))
       return
     }
@@ -189,7 +249,8 @@ export function createCrew(scene, _flash) {
   function lit(m, origin, dir, cone, range) {
     const to = chestOf(m).clone().sub(origin)
     const far = to.length()
-    return far <= range + .5 && to.angleTo(aim.copy(dir)) <= cone * Math.PI / 180 + Math.atan(.4 / Math.max(far, .5)) &&
+    const half = m.kind === 'line' ? 1.2 : .4
+    return far <= range + .5 && to.angleTo(aim.copy(dir)) <= cone * Math.PI / 180 + Math.atan(half / Math.max(far, .5)) &&
       visible(origin.x, origin.z, m.x, m.z, origin.y, chest.y)
   }
   const receivers = (origin, dir) => members.filter(m => m.kind === 'frightened' && m.state !== 'lit' && lit(m, origin, dir, 10, 14))
@@ -209,23 +270,38 @@ export function createCrew(scene, _flash) {
       while (queue.length && members.filter(hostile).length < MAX) enter(queue.shift())
       for (const m of members) {
         think(m, dt, k)
-        const away = m.turned * (m.kind === 'frightened' ? 2.4 : 1.9)
+        const away = m.turned * (m.kind === 'frightened' ? 2.4 : .9)
         m.body.group.position.set(m.x, 0, m.z)
         m.body.group.rotation.y = m.yaw + away
         animate(m, dt)
       }
+      // Carried lamps light their carriers, and flare as the arm goes up: the tell you can see.
+      for (const m of members) if (m.body.tool?.name === 'Lantern' && m.state !== 'stopped') {
+        lamps.hold(flame.copy(m.body.tool.position).setY(m.body.tool.position.y - .2), m.state === 'windup' ? 2.6 + m.t * 2 : 1.4)
+      }
       for (const lamp of lamps.update(dt * lampScale / k)) {
         const source = lamp.from.sub(eye)
-        if (guard && source.angleTo(guard) < 40 * Math.PI / 180) events.push({ type: 'blocked', x: eye.x, z: eye.z })
-        else events.push({ type: 'lamp-hit', x: eye.x, z: eye.z })
+        if (guard && source.angleTo(guard) < 40 * Math.PI / 180) {
+          events.push({ type: 'blocked', x: eye.x, z: eye.z })
+          deflect(lamp.at, source)
+        } else events.push({ type: 'lamp-hit', x: eye.x, z: eye.z })
         events.push({ type: 'sound', name: 'break', x: eye.x, z: eye.z })
       }
       for (const f of falling) {
-        if (f.tool.position.y <= .04) continue
+        const p = f.tool.position
+        // A storm lantern lands on its foot; everything else ends up flat.
+        const floor = f.tool.name === 'Lantern' ? .33 : .035
+        if (f.hops > 1) { if (f.tool.name === 'Lantern') lamps.hold(flame.set(p.x, p.y - .2, p.z), 1.6); continue }
         f.vy -= 9.8 * dt
-        f.tool.position.y = Math.max(.04, f.tool.position.y + f.vy * dt)
+        p.x += f.vx * dt
+        p.z += f.vz * dt
+        p.y += f.vy * dt
         f.tool.rotation.x += f.spin * dt
-        if (f.tool.position.y <= .04) { f.tool.rotation.set(Math.PI / 2, 0, f.spin); if (f.tool.name === 'Lantern') f.tool.position.y = .075 }
+        if (p.y > floor) continue
+        p.y = floor
+        if (++f.hops > 1) {
+          f.tool.rotation.set(f.tool.name === 'Lantern' ? 0 : Math.PI / 2, 0, f.spin)
+        } else { f.vy *= -.28; f.vx *= .4; f.vz *= .4; f.spin *= .3 }
       }
       for (const m of members.filter(m => (m.state === 'stopped' || m.state === 'hidden') && m.t > SIT + FADE)) {
         remove(m)

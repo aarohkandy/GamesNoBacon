@@ -150,10 +150,10 @@ const seaFragment = `
     #ifndef SIMPLE_SEA
       coast = max(coast, .71 * (1. - smoothstep(-6., 3., shoreAt(displaced + ray * 46.) + lift * 34.)));
     #endif
-    vec3 sky = mix(mist, vec3(.045, .29, .54), smoothstep(.03, .63, reflected.y));
+    vec3 sky = mix(mist, vec3(.12, .16, .22), smoothstep(.03, .63, reflected.y));
     sky = mix(sky, vec3(.063, .13, .132), coast * .91);
-    vec3 deep = mix(vec3(.004, .061, .119), vec3(.012, .173, .227), smoothstep(.29, .71, a.r));
-    vec3 sea = mix(deep, vec3(.015, .378, .324), shelf * .89);
+    vec3 deep = mix(vec3(.012, .022, .028), vec3(.035, .056, .064), smoothstep(.29, .71, a.r));
+    vec3 sea = mix(deep, vec3(.05, .085, .078), shelf * .89);
     sea *= .71 + .45 * ripple + .28 * (chop - .45);
     sea = mix(sea, sky, fresnel * .72);
     vec2 toTower = beacon - p;
@@ -161,7 +161,7 @@ const seaFragment = `
     float u = abs(dot(toTower, vec2(ray.y, -ray.x)) + n.x * (.9 + .33 * h));
     float wall = softEdge(7., u, 1.) * softEdge(3.2, abs(h - 3.2), 1.);
     float tower = softEdge(max(1.65, 3.3 - .068 * h), u, .72) * softEdge(8.9, abs(h - 15.7), 1.22);
-    vec3 whitewash = mix(vec3(.89, .809, .67), vec3(.64, .12, .042), softEdge(1.38, abs(h - 14.4), .49));
+    vec3 whitewash = mix(vec3(.3, .28, .25), vec3(.2, .045, .03), softEdge(1.38, abs(h - 14.4), .49));
     sea = mix(sea, vec3(.134, .135, .122), .43 * wall);
     sea = mix(sea, whitewash, .44 * tower * (.44 + .61 * ripple));
     fleet(sea, foam, p, ray, lift, n, turbulence);
@@ -169,8 +169,8 @@ const seaFragment = `
     float sparkle = smoothstep(.76, .94, .55 * a.g + .45 * b.b + .43 * (chop - .47));
     float glint = .76 * pow(sunDot, 36.) + 2.3 * pow(sunDot, 415.);
     float lace = smoothstep(.61, .748, chop) * smoothstep(.72, .99, ripple);
-    sea += vec3(1., .95, .798) * (glint + 1.26 * sparkle + .33 * lace);
-    sea = mix(sea, vec3(.821, .929, .873), clamp(foam, 0., .93));
+    sea += vec3(.75, .5, .34) * (glint + 1.26 * sparkle + .33 * lace);
+    sea = mix(sea, vec3(.42, .46, .48), clamp(foam, 0., .93));
     sea = mix(sea, mist, smoothstep(43., 218., range));
     gl_FragColor = vec4(sea, 1.);
     #include <colorspace_fragment>

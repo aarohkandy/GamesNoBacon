@@ -67,7 +67,8 @@ test('first-person bounce follows the same light and cannot pass through an inte
     const camera = new THREE.PerspectiveCamera()
     const ambient = new THREE.PointLight()
     const { lights } = buildFires(new THREE.Scene(), 'low')
-    camera.position.set(0, 1.55, 29)
+    // North of the spawn barricade, with the burning car in sight.
+    camera.position.set(0, 1.55, 21.5)
     camera.rotation.y = -.31
     camera.updateMatrixWorld()
     syncFireLight(ambient, camera, lights)

@@ -8,7 +8,7 @@ export function graphicAtlas() {
   const g = el.getContext('2d')
   const loc = {}
   let count = 0
-  const white = '#fff5d8', blue = '#116174', red = '#cb4b27', ink = '#1e4348'
+  const white = '#e6dcbe', blue = '#1f3a48', red = '#6e2a1e', ink = '#24332c'
   function tile(key, draw) {
     if (count >= 32) throw new Error('Cape Solis sign atlas is full')
     const x = (count % 4) * 512, y = Math.floor(count / 4) * 256
@@ -62,7 +62,7 @@ export function graphicAtlas() {
   }
   function text(label, x, y, size, color, max = 465) {
     g.fillStyle = color
-    g.font = '900 ' + size + 'px "Helvetica Neue", Arial, sans-serif'
+    g.font = 'bold ' + size + 'px Georgia, "Times New Roman", serif'
     g.fillText(label, x, y + size * .04, max)
   }
   function bg(col) {
@@ -93,7 +93,7 @@ export function graphicAtlas() {
     plate(site, () => {
       bg(color)
       text(site, 126, 125, 228, white)
-      text('UPLINK', 352, 76, 39, white, 227)
+      text('RELAY', 352, 76, 39, white, 227)
       g.fillStyle = white
       g.fillRect(241, 108, 222, 3)
       text(name, 349, 160, 55, white, 230)
@@ -102,19 +102,19 @@ export function graphicAtlas() {
       text(site, 248, 125, 282, white)
     })
   }
-  for (const [label, sub, color] of [
-    ['CAPE SOLIS', '◆     WEATHER  STATION    /    N° 07     ◆', blue],
-    ['MERIDIAN', 'M A R I N E    S U P P L Y', ink],
-    ['LA BRISA', 'C A F É   D E L   P U E R T O', red],
-    ['VIVERO', 'P L A N T A S   &   F L O R E S', '#337160'],
-    ['SECTOR 07', 'S O L I S    /    R E S E A R C H', blue],
-    ['MERCADO', 'L A    T E R R A Z A', '#b66033'],
-    ['PONENTE', 'P A S E O    M A R Í T I M O', blue]
+  for (const [label, sub, color, name] of [
+    ['CAPE SOLIS', 'PILOT  STATION   ·   No. 7', blue, 'CAPE SOLIS'],
+    ['MERIDIAN', 'S H I P    C H A N D L E R S', ink, 'MERIDIAN'],
+    ['LA BRISA', 'D I N I N G    R O O M S', red, 'PIER HEAD'],
+    ['VIVERO', 'T W I N E    ·    C O R D A G E', '#337160', 'NET STORE'],
+    ['SECTOR 07', 'H. M.    C U S T O M S', blue, 'BONDED STORE'],
+    ['MERCADO', 'A U C T I O N    H A L L', '#7a3f22', 'FISH MARKET'],
+    ['PONENTE', 'H A R B O U R    B O A R D', blue, 'WEST QUAY']
   ]) {
     plate(label, () => {
       bg(color)
       outline(white)
-      text(label, 248, 91, 79, white, 432)
+      text(name, 248, 91, 79, white, 432)
       g.fillStyle = white
       g.fillRect(83, 139, 330, 3)
       text(sub, 248, 180, 24, white, 431)
@@ -123,7 +123,7 @@ export function graphicAtlas() {
   wearMasks(g,loc,tile)
   tile('serial', () => {
     bg('#eee4ca')
-    text('WX  /  07', 241, 77, 86, ink)
+    text('L.M.S.  7', 241, 77, 86, ink)
     let i = 47
     g.fillStyle = ink
     while (i < 451) {
@@ -144,7 +144,7 @@ export function graphicAtlas() {
     }
   })
   tile('WX', () => {
-    text('WX', 248, 110, 213, white)
+    text('No.7', 248, 110, 190, white)
     g.fillStyle = white
     g.fillRect(56, 204, 384, 10)
   })

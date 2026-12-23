@@ -46,8 +46,8 @@ export function roof(batch, r, { x, z, y, w, len, rise, turn = 0, lit = 0 }) {
 
 /** One table of skies for both sets: night, first light with lamps on, grey day with lamps out. */
 export const SKIES = {
-  night: { fog: 0x0d141c, low: 0x2b3947, high: 0x060a11, glow: 0x2c1c14, sky: 0x54687e, ground: 0x1c1612, hemi: 1.3,
-    sun: 0x93a9c8, power: 1.15, at: [-7, 9, -5], lamps: 1, far: 0x05090d, exposure: 1.15, env: .8 },
+  night: { fog: 0x0d141c, low: 0x2b3947, high: 0x060a11, glow: 0x2c1c14, sky: 0x6a7c92, ground: 0x2a221c, hemi: 2.1,
+    sun: 0x9fb2cc, power: 1.7, at: [-7, 9, -5], lamps: 1, far: 0x05090d, exposure: 1.15, env: .8 },
   first: { fog: 0x2c3036, low: 0x8d7775, high: 0x222c40, glow: 0x9a5434, sky: 0x8f97ae, ground: 0x2c231d, hemi: 1.5,
     sun: 0xf2b490, power: 1.7, at: [10, 3.2, -6], lamps: .8, far: 0x14181f, exposure: 1.1, env: .8 },
   day: { fog: 0x737c82, low: 0x9aa2a6, high: 0x58636d, glow: 0x14120f, sky: 0xc3ced6, ground: 0x4a443c, hemi: 2.4,
@@ -130,7 +130,7 @@ export default async function heights(kit) {
   kit.pbr('tile', 'roof_slates_02', 1.3, { color: 0x7a7478, roughness: .62, normal: 1.6 });
   kit.pbr('lead', 'rusty_metal_02', 1.7, { color: 0x6a7076, roughness: .52, metalness: .35, normal: .7 });
   kit.pbr('hull', 'weathered_brown_planks', .9, { color: 0xb0a898, roughness: .6, side: T.DoubleSide });
-  kit.std('pot', { color: 0x7a4632, roughness: .85 });
+  kit.std('pot', { color: 0x664032, roughness: .85 });
   kit.std('paper', { color: 0xa89e84, roughness: .95 });
   kit.std('tin', { color: 0x6c7880, roughness: .35, metalness: .7 });
   kit.std('cloth', { color: 0x4a4038, roughness: 1 });
@@ -209,19 +209,9 @@ export default async function heights(kit) {
   batch.add('rope', new T.TorusGeometry(.5, .018, 6, 4), { p: [-2.75, .62, -1.05], r: [PI / 2, 0, PI / 4], s: [1.3, .92, 1] });
   batch.add('iron', tube([[-2.27, 1.62, -.82], [-2.05, 1.72, -.72], [-1.93, 1.6, -.66]], .014, 12));
   const lamps = [L.lantern(kit, batch, group, [-1.93, 1.4, -.66], { power: 7, distance: 9, size: .8 })];
-  // A ladder laid up the far pitch, and a washing line nobody took in.
-  for (const s of [-.2, .2]) rod(batch, 'timber', [1.3 + s, .1, -1.6], [1.3 + s, -1.95, -4.55], .03);
-  for (let i = 0; i < 11; i++) rod(batch, 'timber', [1.1, -.1 - i * .17, -1.9 - i * .245], [1.5, -.1 - i * .17, -1.9 - i * .245], .018);
-  batch.add('rope', tube([[-2.3, 1.55, -1.2], [0, 1.95, -1.75], [2.9, 1.62, -1.6]], .006, 30, 4));
-  rod(batch, 'timber', [2.9, -.1, -1.6], [2.9, 1.66, -1.6], .035);
-  for (const [x, w, h] of [[.9, .5, .62], [1.55, .28, .4], [-.75, .34, .5]]) {
-    const sheet = new T.PlaneGeometry(w, h, 6, 5);
-    const p = sheet.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, .045 * Math.sin(p.getX(i) * 19 + x * 7) * (.5 - p.getY(i) / h));
-    sheet.computeVertexNormals();
-    const y = 1.95 - .065 * x * x - h / 2;
-    for (const turn of [0, PI]) batch.add('burlap', sheet.clone().rotateY(turn), { p: [x, y, -1.72 + x * .03], tint: x < 0 ? 0x8a6a58 : 0xb8b4a8 });
-  }
+  // A ladder laid up the far pitch.
+  for (const s of [-.2, .2]) rod(batch, 'timber', [1.3 + s, .1, -1.6], [1.3 + s, -1.95, -4.55], .03, { tint: 0x807060 });
+  for (let i = 0; i < 11; i++) rod(batch, 'timber', [1.1, -.1 - i * .17, -1.9 - i * .245], [1.5, -.1 - i * .17, -1.9 - i * .245], .018, { tint: 0x807060 });
 
   // The table is a fish crate: a lantern, a tin mug, a chart held by a brick, a heel of bread.
   const tx = 1.55, tz = -.82;
@@ -230,12 +220,20 @@ export default async function heights(kit) {
     for (const s of [-.33, .33]) batch.add('planks', box(.025, .12, .44), { p: [tx + s, y, tz], tint: 0xa89880 });
   }
   for (let i = -2; i <= 2; i++) batch.add('planks', box(.13, .024, .5), { p: [tx + i * .14, .512, tz], tint: new T.Color(0xc0b098).multiplyScalar(.8 + r() * .35) });
-  batch.add('paper', box(.36, .006, .27), { p: [tx - .06, .528, tz + .06], r: [0, .25, 0] });
-  for (let i = 0; i < 4; i++) batch.add('tar', box(.2 - i * .03, .002, .004), { p: [tx - .08, .533, tz + i * .045], r: [0, .25 + i * .2, 0] });
+  // Her street is under one of these soundings.
+  kit.std('chart', { roughness: .95, map: kit.own(L.canvasTexture(256, 192, (g, W, H) => {
+    g.fillStyle = '#978a6c'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(52,58,54,.6)'; g.lineWidth = 1.5;
+    for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(0, 20 + k * 24); g.bezierCurveTo(70, k * 31, 150, 60 + k * 19, W, 8 + k * 27); g.stroke(); }
+    g.fillStyle = '#343026'; g.font = '11px Georgia';
+    for (let i = 0; i < 60; i++) g.fillText(String(1 + (r() * 9 | 0)), r() * W, r() * H);
+    g.strokeStyle = 'rgba(60,40,20,.35)'; g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2 + 3, H); g.stroke();
+  })) });
+  batch.add('chart', new T.PlaneGeometry(.38, .28).rotateX(-PI / 2), { p: [tx - .06, .529, tz + .06], r: [0, .25, 0] });
   batch.add('brick', box(.14, .055, .075), { p: [tx + .09, .557, tz + .14], r: [0, -.4, 0] });
   batch.add('tin', cyl(.045, .04, .095, 14, true), { p: [tx - .24, .575, tz - .09] });
   batch.add('tin', new T.TorusGeometry(.028, .007, 6, 12), { p: [tx - .29, .575, tz - .09] });
-  batch.add('burlap', new T.SphereGeometry(.075, 10, 7), { p: [tx + .24, .555, tz + .08], s: [1.3, .6, .9], tint: 0xc09060 });
+  batch.add('paper', new T.SphereGeometry(.075, 14, 7, 0, PI * 2, 0, PI / 2), { p: [tx + .24, .524, tz + .08], s: [1.3, .9, .9], tint: 0x8a5a30 });
   lamps.push(L.lantern(kit, batch, group, [tx + .14, .68, tz - .1], { power: 2.6, distance: 6, size: .62 }));
   // Rolled blanket, a satchel strap, coiled line, a bucket catching the drip.
   batch.add('cloth', cyl(.14, .14, .8, 14), { p: [-1.9, .14, .78], r: [0, .5, PI / 2] });

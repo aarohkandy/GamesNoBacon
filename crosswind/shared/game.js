@@ -100,7 +100,7 @@ function change(g, i, p) {
 }
 
 // A shot that passes through a brass tag wears its target down.
-function strike(g, p, result) {
+function strike(g, p, result, damage) {
   const x = p.x, y = p.y + eyeHeight(p), z = p.z
   const dx = result.x - x, dy = result.y - y, dz = result.z - z
   const length = dx * dx + dy * dy + dz * dz || 1
@@ -110,7 +110,7 @@ function strike(g, p, result) {
     const u = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.y - y) * dy + (t.z - z) * dz) / length))
     if (Math.hypot(x + dx * u - t.x, y + dy * u - t.y, z + dz * u - t.z) > t.r) continue
     if (spent(g, p.team)) { event(g, { type: 'refused', id: p.id }); continue }
-    g.city.hp[i] = (g.city.hp[i] ?? t.hp) - GEAR[p.gun].damage
+    g.city.hp[i] = (g.city.hp[i] ?? t.hp) - damage
     event(g, { type: 'target', id: p.id, change: c.id, x: t.x, y: t.y, z: t.z })
     if (g.city.hp[i] <= 0) change(g, i, p)
   }
@@ -303,11 +303,14 @@ export function buy(g, p, id) {
 function buyForBots(g) {
   for (const p of g.players) {
     if (!p.bot) continue
-    // Short of an SMG, save: armour only.
-    if (!p.primary && p.money >= GEAR.gust.price) {
+    // Short of a coach gun, save: armour only.
+    if (!p.primary && p.money >= GEAR.coach.price) {
       const roll = random(g)
       const budget = p.money - armorCost(p.armor)
-      if (roll < 0.14 && budget >= GEAR.prism.price) buy(g, p, 'prism')
+      // Now and then a thin purse buys two barrels instead.
+      if (roll < 0.15 && p.money < GEAR.vector.price && buy(g, p, 'coach')) {
+        // bought
+      } else if (roll < 0.14 && budget >= GEAR.prism.price) buy(g, p, 'prism')
       else if (roll < 0.68 && budget >= GEAR.vector.price) buy(g, p, 'vector')
       // buy() refuses whatever this match doesn't issue.
       if (!p.primary && !buy(g, p, 'gust') && budget >= GEAR.prism.price) buy(g, p, 'prism')
@@ -341,8 +344,8 @@ function remember(g, p, change) {
   g.ledger.push({ round: g.round, name: p.name, team: p.team, change })
 }
 
-function tag(g, p, target, head) {
-  const damage = Math.round(GEAR[p.gun].damage * (head ? GEAR[p.gun].head : 1))
+function tag(g, p, target, head, pellets = 1) {
+  const damage = Math.round(GEAR[p.gun].damage * pellets * (head ? GEAR[p.gun].head : 1))
   // A waistcoat does nothing for a head.
   const shield = head ? 0 : Math.min(target.armor, Math.ceil(damage * 0.28))
   target.armor -= shield
@@ -383,24 +386,58 @@ function down(g, target, p, cause, head = false) {
   if (g.feed.length > 5) g.feed.shift()
 }
 
+// One pull: one round, or a cone of pellets that each count for themselves.
 function shoot(g, p) {
   const gear = GEAR[p.gun]
   --p.ammo
   p.cooldown = gear.interval
   p.lastShot = g.time
-  const offset = Math.sqrt(random(g)) * shotSpread(p)
-  const theta = random(g) * 2 * Math.PI
-  const kick = recoil(p)
+  const spread = shotSpread(p), kick = recoil(p)
+  const yaw = p.yaw + kick.yaw, pitch = p.pitch + kick.pitch
+  const eye = p.y + eyeHeight(p)
+  const reaches = r => !gear.range || Math.hypot(r.x - p.x, r.y - eye, r.z - p.z) <= gear.range
   ++p.burst
-  const result = traceShot(p, g.players, p.yaw + kick.yaw + Math.sin(theta) * offset,
-    p.pitch + kick.pitch + Math.cos(theta) * offset)
+  const struck = new Map()
+  let result
+  for (let n = 0; n < (gear.pellets || 1); n++) {
+    const offset = Math.sqrt(random(g)) * spread
+    const theta = random(g) * 2 * Math.PI
+    const trace = traceShot(p, g.players, yaw + Math.sin(theta) * offset, pitch + Math.cos(theta) * offset)
+    result ??= trace
+    if (!trace.hit || !reaches(trace)) continue
+    const entry = struck.get(trace.hit) || { pellets: 0, trace }
+    entry.pellets++
+    struck.set(trace.hit, entry)
+  }
   p.bloom = Math.min(0.036, p.bloom + gear.kick * 0.56)
-  const kill = result.hit ? tag(g, p, result.hit, result.head) : false
-  if (!result.hit) strike(g, p, result)
+  // ponytail: the shot event names only the worst hit; a second man caught by
+  // the same blast still takes damage and still reaches the feed.
+  let hit = null, kill = false, head = false, most = 0
+  for (const [target, { pellets, trace }] of struck) {
+    const isHead = !gear.pellets && trace.head
+    const killed = tag(g, p, target, isHead, pellets)
+    if (pellets > most) {
+      most = pellets
+      hit = target
+      kill = killed
+      head = isHead
+      result = trace
+    }
+  }
+  if (!hit) {
+    // Buckshot breaks a brass tag as one blow down the middle of the cone.
+    const aim = gear.pellets ? traceShot(p, g.players, yaw, pitch) : result
+    if (!aim.hit && reaches(aim)) strike(g, p, aim, gear.damage * (gear.pellets || 1))
+    // Spent pellets stop in the air, and so does the tracer.
+    if (!reaches(result)) {
+      const short = gear.range / Math.hypot(result.x - p.x, result.y - eye, result.z - p.z)
+      result = { x: p.x + (result.x - p.x) * short, y: eye + (result.y - eye) * short, z: p.z + (result.z - p.z) * short }
+    }
+  }
   event(g, {
     type: 'shot', id: p.id, team: p.team, gun: p.gun,
-    x: p.x, y: p.y + eyeHeight(p), z: p.z, tx: result.x, ty: result.y, tz: result.z,
-    hit: result.hit?.id || null, kill, head: Boolean(result.head)
+    x: p.x, y: eye, z: p.z, tx: result.x, ty: result.y, tz: result.z,
+    hit: hit?.id || null, kill, head
   })
 }
 

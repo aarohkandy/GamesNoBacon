@@ -9,13 +9,13 @@ const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
 const R = 3.25, H = 3, BAYS = 10, STEP = PI * 2 / BAYS, WIDE = 2 * R * Math.tan(STEP / 2), SILL = .86, HEAD = 2.55;
 const BOARD = 2, DOOR = 6; // the two solid bays
-const WATER = -19;
+const WATER = -12; // low enough to look down on, high enough that its roofs still show over the sills
 const DESK = { x: -.1, y: .78, z: -.85 };
 
 export default async function tower(kit) {
   L.commonMaterials(kit);
   kit.pbr('floor', 'weathered_brown_planks', 1.6, { color: 0x7a6a5a, roughness: .5 });
-  kit.pbr('walnut', 'dark_wood', .9, { color: 0x9a9084, roughness: .44, normal: .8 });
+  kit.pbr('walnut', 'dark_wood', .9, { color: 0x827c74, roughness: .52, normal: .8 });
   kit.pbr('lime', 'plastered_wall_04', 2.2, { color: 0x8c8878, roughness: .9, normal: 1.3, side: T.DoubleSide });
   kit.std('pot', { color: 0x7a4632, roughness: .85 });
   kit.std('paper', { color: 0xb4aa90, roughness: .95 });
@@ -54,7 +54,7 @@ export default async function tower(kit) {
     put('walnut', box(.15, H, .18), WIDE / 2, H / 2, -.04, 0xb0a090);
     for (const y of [.95, 1.7, 2.45]) put('iron', new T.SphereGeometry(.022, 8, 6), WIDE / 2 - .02, y, .055);
     if (solid) {
-      put('lime', box(WIDE, HEAD - SILL, .18), 0, (HEAD + SILL) / 2, -.09, i === DOOR ? 0x9a9488 : 0xb0a898);
+      put('lime', box(WIDE, HEAD - SILL, .18), 0, (HEAD + SILL) / 2, -.09, i === DOOR ? 0xc8c0b0 : 0xb0a898);
       continue;
     }
     for (const x of [-WIDE / 2 + .1, 0, WIDE / 2 - .1]) put('iron', box(.05, HEAD - SILL, .08), x, (HEAD + SILL) / 2, -.06, 0xb0b8b8);
@@ -112,7 +112,7 @@ export default async function tower(kit) {
   // The desk: walnut top, iron-strapped legs, a drawer half out.
   const { x, y, z } = DESK;
   const add = (name, g, p, rot, tint) => batch.add(name, g, { p: [x + p[0], p[1], z + p[2]], r: rot, tint });
-  add('walnut', box(1.6, .055, .74), [0, y - .028, 0], undefined, 0xe0d0c0);
+  add('walnut', box(1.6, .055, .74), [0, y - .028, 0], undefined, 0xb8aca0);
   for (const sx of [-.72, .72]) for (const sz of [-.3, .3]) add('walnut', box(.075, y - .05, .075), [sx, (y - .05) / 2, sz]);
   add('walnut', box(1.44, .14, .03), [0, y - .13, -.32]);
   add('walnut', box(1.44, .025, .6), [0, .22, 0], undefined, 0x908880);
@@ -177,8 +177,12 @@ export default async function tower(kit) {
   cord('cordGreen', [onBoard(.49, 1.3), onBoard(.52, .7, .2), onBoard(.4, .02, .28), onBoard(.75, .02, .5), onBoard(.55, .02, .8)]);
   cord('rubber', [onBoard(-.27, 1.53), onBoard(-.4, 1.15, .2), onBoard(-.55, .95, .17), onBoard(-.6, 1.3)]);
   cord('cordRed', [[x + .02, y + .03, z + mz + .1], [x + .2, y + .015, z + .02], [x + .08, y + .015, z - .3], [x + .1, .5, z - .42], [.3, low, z - .7], [-.6, low, z - .95], [-1.6, low, -1.6], onBoard(.6, .4, .2), onBoard(.6, 1.07)], .009);
+  // Spares, coiled by someone in a hurry, a tail left out.
   for (const [name, cx, cz] of [['cordRed', 1.55, -1.5], ['rubber', -2.2, 1.0]]) {
-    for (let k = 0; k < 4; k++) batch.add(name, new T.TorusGeometry(.18 - k * .008, .012, 5, 30), { p: [cx + k * .014, .014 + k * .019, cz + (k % 2) * .02], r: [PI / 2, 0, 0] });
+    cord(name, Array.from({ length: 34 }, (_, k) => {
+      const a = k * PI / 4, rr = .17 + (r() - .5) * .06 + (k > 30 ? (k - 30) * .07 : 0);
+      return [cx + Math.cos(a) * rr * 1.15, low + Math.max(0, 30 - k) * .0022, cz + Math.sin(a) * rr];
+    }), .01);
   }
 
   // A stool pushed back, a chart chest under the windows, fuel tin, spare valves, a plate.
@@ -195,7 +199,7 @@ export default async function tower(kit) {
   chest('paper', cyl(.03, .03, .55, 12), .06, .54, .34, 0xb0a890, [0, -.15, PI / 2]);
   chest('enamel', cyl(.11, .09, .02, 20), .4, .51, .3);
   for (let i = 0; i < 4; i++) chest('glassDark', cyl(.022, .028, .09, 10), -.42 + i * .075, .545, .4);
-  const hurricane = bay(9);
+  const hurricane = bay(7);
   hurricane('walnut', box(.5, .42, .4), 0, .21, .42, 0x9a8a78);
   hurricane('redPaint', box(.24, .3, .14), .45, .15, .28);
   batch.base.identity();
@@ -206,7 +210,7 @@ export default async function tower(kit) {
   rod(batch, 'iron', onBoard(-.2, 2.5, .62), hang, .006);
   const lamps = [
     L.lantern(kit, batch, group, hang, { power: 7, distance: 7, size: .8 }),
-    L.lantern(kit, batch, group, new T.Vector3(0, .57, -R + .42).applyAxisAngle(V(0, 1, 0), 9 * STEP).toArray(), { power: 3, distance: 5, size: .7 }),
+    L.lantern(kit, batch, group, new T.Vector3(0, .57, -R + .42).applyAxisAngle(V(0, 1, 0), 7 * STEP).toArray(), { power: 3, distance: 5, size: .7 }),
     { p: desk.position.toArray(), light: desk, glow: null, power: .5 },
   ];
   batch.build(group);
@@ -248,7 +252,7 @@ export default async function tower(kit) {
 
   // Below: the tower's own shaft, the nearest roofs, and the port out to the horizon.
   const under = L.createBatch(kit);
-  under.add('brick', cyl(R + .35, R + .9, 19, 20, true), { p: [0, -9.6, 0], tint: 0x8a807a });
+  under.add('brick', cyl(R + .35, R + .9, -WATER, 20, true), { p: [0, WATER / 2 - .1, 0], tint: 0x8a807a });
   under.add('stone', new T.TorusGeometry(R + .42, .14, 6, 40), { p: [0, -.12, 0], r: [PI / 2, 0, 0] });
   for (let i = 0; i < 34; i++) {
     const a = i * 2.4 + r(), d = 11 + i * .9 + r() * 4;
@@ -257,7 +261,8 @@ export default async function tower(kit) {
   under.build(group, { shadows: false });
   L.createCity(kit, group, {
     waterY: WATER, seed: 41,
-    arcs: [[0, -68, 130, 0, 3], [-62, 0, 110, PI / 2, 3], [62, 0, 110, -PI / 2, 3], [0, 68, 130, PI, 3],
+    arcs: [[0, -46, 70, 0, 2], [-44, 0, 70, PI / 2, 2], [44, 0, 70, -PI / 2, 2], [0, 46, 70, PI, 2],
+      [0, -80, 150, 0, 3], [-76, 0, 130, PI / 2, 3], [76, 0, 130, -PI / 2, 3], [0, 80, 150, PI, 3],
       [-52, -52, 50, PI / 4, 2], [52, -52, 50, -PI / 4, 2], [52, 52, 50, -3 * PI / 4, 2], [-52, 52, 50, 3 * PI / 4, 2]],
   });
 
@@ -315,6 +320,7 @@ export default async function tower(kit) {
     glassLight.value.set({ first: 0x9a8a88, day: 0xaab2b6 }[name] ?? 0x8a7260);
     kit.materials.pilot.emissiveIntensity = name === 'day' ? .15 : 2.2;
     hemi.intensity *= name === 'day' ? 1 : .8;
+    if (name !== 'day') kit.materials.farLight.color.setScalar(2.6); // the only lights left, so they must carry
   };
   set.light('night');
   return set;

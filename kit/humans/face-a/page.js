@@ -1,0 +1,134 @@
+// Game-frame stage for path A heads: body from kit/humans/out + head_<who>.glb rebound to its bones, lit by kit/skin.js.
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createLens } from '../../lens.js'
+import { createFace, createLanternRig } from '../../skin.js'
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
+renderer.autoClear = false
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFShadowMap
+document.body.append(renderer.domElement)
+const lens = createLens(renderer, { tonemap: 'aces', ao: { intensity: 0, radius: .035 }, bloom: { strength: .06, threshold: 1.0 }, grain: .03, vignette: .32, grade: { saturation: .86 } })
+lens.setQuality('high')
+const loader = new GLTFLoader(), textures = new THREE.TextureLoader()
+
+// attach a head GLB to a body: swap its bones for the body's by name, hide the body's own head pieces
+async function assemble(who) {
+  const [body, head] = await Promise.all([loader.loadAsync(`/kit/humans/out/${who}.glb`), loader.loadAsync(`/kit/humans/out/head_${who}.glb`)])
+  const model = body.scene
+  model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
+  for (const o of [...model.getObjectsByProperty('isMesh', true)])
+    if (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent()
+  const meshes = head.scene.getObjectsByProperty('isMesh', true)
+  const jaw = head.scene.getObjectByName('jaw')
+  if (jaw) model.getObjectByName('head').attach(jaw)
+  for (const mesh of meshes) {
+    const bones = mesh.skeleton.bones.map(b => model.getObjectByName(b.name) ?? b)
+    model.add(mesh)
+    mesh.bind(new THREE.Skeleton(bones), mesh.bindMatrix)
+  }
+  const tex = async (file) => Object.assign(await textures.loadAsync(`/kit/humans/out/${file}`), { flipY: false, anisotropy: 8 })
+  for (const mesh of meshes) {
+    const m = mesh.material
+    const part = m.name.match(/^skin_\w+?_(face|head)$/)?.[1]
+    if (part) {
+      m.name = `skin_${part}`
+      m.roughness = .55
+      m.userData = { specMap: await tex(`head_${who}_${part}_spec.jpg`), heightMap: await tex(`head_${who}_${part}_height.png`), heightDepth: .0016 }
+    }
+  }
+  return model
+}
+
+// soft boxes for the highlights to find
+function cityRoom() {
+  const room = new THREE.Scene()
+  room.background = new THREE.Color(.012, .018, .028)
+  const panel = (color, strength, w, h, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), side: THREE.DoubleSide }))
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m)
+  }
+  panel(0xbfc8d6, .4, 3, 2, .8, 1.2, 3)
+  panel(0x4b8fc4, 1.1, .7, 3, -3, .2, -1.4)
+  panel(0x58b4a8, .7, .5, 3, 3, 0, -1)
+  panel(0x6a4c38, .3, 4, 1.5, 0, -2.4, 1)
+  return new THREE.PMREMGenerator(renderer).fromScene(room, .02).texture
+}
+
+// out-of-focus city: discs, window columns and signs far behind
+function cityBokeh(mid) {
+  const group = new THREE.Group()
+  let seed = 9
+  const R = () => (seed = seed * 48271 % 2147483647) / 2147483647
+  const sprite = (draw, blur) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256
+    const x = c.getContext('2d'); x.filter = `blur(${blur}px)`; draw(x)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+  }
+  const discs = [5, 14].map(blur => sprite(x => { x.fillStyle = 'rgba(255,255,255,.72)'; x.beginPath(); x.arc(128, 128, 98, 0, 7); x.fill(); x.lineWidth = 9; x.strokeStyle = '#fff'; x.stroke() }, blur))
+  const towers = [0, 1, 2].map(() => sprite(x => {
+    for (let y = 24; y < 232; y += 13) for (let i = 0; i < 5; i++) {
+      if (R() < .48) continue
+      x.fillStyle = `rgba(255,255,255,${.15 + R() * R() * .85})`; x.fillRect(58 + i * 29, y, 17, 6)
+    }
+  }, 4))
+  const bar = sprite(x => { x.fillStyle = '#fff'; x.fillRect(40, 108, 176, 40) }, 10)
+  const add = (texture, color, strength, sx, sy, x, y, z) => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: new THREE.Color(color).multiplyScalar(strength), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+    m.scale.set(sx, sy, 1); m.position.set(mid.x + x, mid.y + y, mid.z + z); group.add(m)
+  }
+  const colours = [0x7fc4e8, 0x5fd8d0, 0xd9c79a, 0x9fb4ff, 0xc77fb0]
+  for (let i = 0; i < 110; i++) {
+    const z = -3 - R() * 6, spread = (1.15 - z) * .24, size = .03 + R() * R() * .13
+    add(discs[R() < .5 ? 0 : 1], colours[Math.floor(R() * R() * 5)], .02 + R() * R() * .28, size, size, (R() - .5) * spread * 2, (R() - .62) * spread * 1.1, z)
+  }
+  for (const [c, x, y, w, h, k] of [[0x6fd0ff, -.74, .18, .42, .95, .55], [0x8fe0d8, .68, .05, .5, 1.3, .6], [0xbfd6ff, 1.0, .32, .35, .8, .3], [0xd8b8ff, -1.1, -.12, .4, .9, .25], [0x6fb0d8, .34, .4, .3, .6, .2], [0x9fc8ff, -.36, .42, .3, .55, .2]])
+    add(towers[Math.floor(R() * 3)], c, k, w, h, x, y, -4)
+  add(bar, 0x2fb8e8, 1.3, .55, .5, -.55, .27, -4.2)
+  add(bar, 0x35d8c0, .8, .075, 1.5, .66, -.02, -4.1)
+  add(bar, 0x35d8c0, .7, .5, .34, .7, .10, -4.1)
+  return group
+}
+
+let stage
+async function build(who) {
+  if (stage?.who === who) return stage
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(0x070b11)
+  scene.environment = cityRoom()
+  const model = await assemble(who)
+  scene.add(model)
+  model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false } })
+  scene.updateMatrixWorld(true)
+  const eyes = ['eye_L', 'eye_R'].map(n => model.getObjectByName(n).getWorldPosition(new THREE.Vector3()))
+  const mid = eyes[0].clone().add(eyes[1]).multiplyScalar(.5)
+  mid.z -= .012
+  scene.add(cityBokeh(mid))
+  const face = createFace(model, { fake: .35, age: .3, wet: .05, iris: 0x56686a })
+  const rig = createLanternRig(scene, { head: mid.clone().add(new THREE.Vector3(0, -.03, -.05)), city: true })
+  face.lamp(rig.lamp)
+  return stage = { who, scene, model, face, rig, mid }
+}
+
+const camera = new THREE.PerspectiveCamera(13.3, 745 / 411, .05, 30)
+window.face = async spec => {
+  const w = spec.w ?? 1490, h = spec.h ?? 822
+  renderer.setSize(w, h); camera.aspect = w / h
+  const s = await build(spec.who ?? 'sil')
+  const span = spec.span ?? .38, az = spec.az ?? .15
+  const dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+  const target = s.mid.clone().add(new THREE.Vector3(0, spec.dy ?? -.051, -.02))
+  camera.position.set(Math.sin(az) * dist, .03, Math.cos(az) * dist).add(target)
+  camera.lookAt(target); camera.updateProjectionMatrix()
+  lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: spec.aperture ?? 8 } })
+  renderer.toneMappingExposure = spec.exposure ?? 1
+  s.rig.update(0)
+  s.model.traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0) })
+  for (let i = 0; i < 90; i++) s.face.update(1 / 30, { mood: spec.mood ?? 'neutral', look: camera.position, still: true })
+  if (spec.morphs) s.model.traverse(o => { for (const [name, v] of Object.entries(spec.morphs)) { const i = o.morphTargetDictionary?.[name]; if (i !== undefined) o.morphTargetInfluences[i] = v } })
+  lens.render(s.scene, camera, null, null, 1 / 60)
+  lens.render(s.scene, camera, null, null, 1 / 60)
+  return renderer.domElement.toDataURL('image/jpeg', .94)
+}
+window.ready = true

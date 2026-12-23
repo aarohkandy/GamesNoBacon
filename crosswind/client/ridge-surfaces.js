@@ -166,7 +166,7 @@ export function ridgeSigns() {
   const background = col => block(0,0,496,240,col)
   function text(label,x,y,size,color,max=470) {
     g.fillStyle=color
-    g.font='900 '+size+'px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'
+    g.font='bold '+size+'px Georgia, "Times New Roman", serif'
     g.fillText(label,x,y+size*.04,max)
   }
   function polygon(coords,color) {
@@ -181,7 +181,7 @@ export function ridgeSigns() {
       background(ink)
       block(7,7,190,226,color)
       text(site,102,124,191,white,176)
-      text('UPLINK',345,76,46,white,251)
+      text('RELAY',345,76,46,white,251)
       block(223,111,245,4,color)
       text(name,345,161,51,white,248)
     })
@@ -197,14 +197,14 @@ export function ridgeSigns() {
     }
   }
   for (const [key,label,sub,color] of [
-    ['horizon','FROSTLINE','ALPINE   RELAY      /      3 248 M',ink],
-    ['cocoa','CHALET  N°4','C H O C O L A T   •   C A F É','#a1371f'],
-    ['depot','DEPOT','C A B L E W A Y     /     0 2',blue],
-    ['arrival','ARRIVALS','B A S E   C A M P    •    S O U T H',ink],
-    ['patrol','SKI PATROL','A L P I N E   R E S C U E','#b2281f'],
-    ['survey','OBSERVATORY','N O R T H   R I D G E    /    3 2 4 8',ink],
-    ['shop','WORKSHOP','S E R V I C E    /    0 6',blue],
-    ['hall','TRANSFER','W E S T     /     E A S T',ink]
+    ['horizon','FROSTLINE','NORTHERN   MOUNTAIN   RAILWAY',ink],
+    ['cocoa','REFRESHMENTS','T E A   •   S O U P   •   P I E S','#5a2418'],
+    ['depot','ENGINE SHED','R O A D    N o .   2',blue],
+    ['arrival','ARRIVALS','P L A T F O R M     O N E',ink],
+    ['patrol','STATION MASTER','E N Q U I R I E S','#5a2418'],
+    ['survey','SIGNAL BOX','N O R T H     E N D',ink],
+    ['shop','PARCELS','L E F T     L U G G A G E',blue],
+    ['hall','BOOKING HALL','W E S T     /     E A S T',ink]
   ]) tile(key, () => {
     background(color)
     block(17,15,462,4,white)
@@ -220,10 +220,10 @@ export function ridgeSigns() {
   tile('equip', () => {
     background(white)
     block(14,14,468,46,ink)
-    text('RIDGE   /   WEATHER  SYSTEMS',246,35,24,white,420)
-    text('FX–24',170,125,79,ink,266)
+    text('RAILWAY   EXECUTIVE',246,35,24,white,420)
+    text('No. 24',170,125,79,ink,266)
     for (let i=0; i<35; ++i) block(320+4*i,87,1+i%3,81,ink)
-    text('EQUIPMENT   •   ID  009582  /  CH',245,205,25,ink,420)
+    text('PERMANENT  WAY  STORES',245,205,25,ink,420)
   })
   tile('contour', () => {
     background('#eee7d2')
@@ -243,7 +243,7 @@ export function ridgeSigns() {
     for (const [x,y] of [[22,189],[81,154],[185,178],[246,78],[314,116],[371,96],[453,151]]) g.lineTo(x,y)
     g.stroke()
     block(7,7,296,42,ink)
-    text('TRAIL   /   07',153,28,23,white)
+    text('LINE   PLAN',153,28,23,white)
   })
   tile('clock', () => {
     g.translate(248,120)
@@ -275,7 +275,7 @@ export function ridgeSigns() {
     polygon([[68,195],[137,55],[205,195]],yellow)
     text('!',137,143,100,ink)
     text('CAUTION',349,88,39,white,225)
-    text('MOVING CABLE',349,150,27,white,225)
+    text('BEWARE OF TRAINS',349,150,27,white,225)
   })
   // Soft transparent graphics are drawn as a batched weather layer, while
   // solid markings retain the crisp alpha-tested material used by the signs.

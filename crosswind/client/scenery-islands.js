@@ -27,7 +27,7 @@ export const capeIslandFootprints = [...inlets, ...headlands, ...ranges]
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const clamp = x => Math.max(0, Math.min(1, x))
 const trees = [0x314d3c, 0x3b583b, 0x637440, 0x4c6536, 0x365240]
-const roofs = [0xb4593d, 0xcd7049, 0xa84b32, 0xc4663a]
+const roofs = [0x4a5058, 0x555a60, 0x6a4438, 0x40464e]
 const plaster = [0xfff0d8, 0xe9ba83, 0xffdfbe, 0xe7e8d1, 0xe7a986, 0xf9efe2]
 const choose = (palette, random) => palette[Math.floor(random() * palette.length)]
 const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x))

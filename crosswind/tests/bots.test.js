@@ -717,3 +717,24 @@ test('the squad radios a change in its own words', () => onStorm(() => {
   assert.equal(radioLine(g, { type: 'change', id: 'chandlery', by: 9, team: 'b' }, 'a'), "Kite: they've opened the chandlery!")
   assert.ok(!radioLine(g, { type: 'change', id: 'chandlery', by: 9, team: 'b' }, 'b'))
 }))
+
+test('a burning shopfront is a wall: routes go round it and a bot inside walks out', () => onStorm(() => {
+  const due = [{ i: CHANGES.storm.findIndex(c => c.id === 'chandlery'), at: 99, by: 9 }]
+  const burning = players => ({ ...storm(players, 10, bit('chandlery')), city: { mask: bit('chandlery'), hp: [], due } })
+  const inHeat = p => p.x > -17.2 && p.x < -10.6 && p.z > 2.5 && p.z < 10.1
+  // Straight through the heat is the short way from one side to the other.
+  const p = actor(1, 'a', { x: -19, z: 9.6 })
+  const g = { ...burning([p]), device: { x: -8.6, z: 9.6, site: 'A', remaining: 30 } }
+  for (let i = 0; i < 4 / dt; i++) {
+    movePlayer(p, botInput(g, p, dt), dt)
+    g.time += dt
+    assert.ok(!inHeat(p), `walked into the fire at ${p.x},${p.z}`)
+  }
+  const caught = actor(2, 'a', { x: -13.9, z: 9.4 })
+  const trapped = burning([caught])
+  for (let i = 0; i < 2 / dt; i++) {
+    movePlayer(caught, botInput(trapped, caught, dt), dt)
+    trapped.time += dt
+  }
+  assert.ok(!inHeat(caught), `still burning at ${caught.x},${caught.z}`)
+}))

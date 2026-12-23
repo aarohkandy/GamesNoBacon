@@ -8,6 +8,10 @@ import { createActor } from './cast.js';
 import { setFor, castFor, shotFor, daylight, tide } from './shots.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
+import { moveFor } from './moves.js';
+import { inFrame } from './state.js';
+import { endings, framing } from './endings.js';
+import { makeProp } from './props.js';
 
 const UP = T.Object3D.DEFAULT_UP;
 // The sea gate is one place seen from a few fixed marks: [camera, target, fov].
@@ -47,6 +51,15 @@ async function envelope(url) {
   const loud = [...out].sort((a, b) => a - b)[Math.floor(out.length * .95)] || 1;
   return out.map(v => Math.min(1, v / loud));
 }
+
+// Small boat lamps on the water for a fleet that came: [x, z] and the water level per set.
+const fleets = {
+  deck:{y:-1.05, at:[[-7,-5],[-10,-12],[-14,-2],[-9,-19],[-17,-9],[-12,3]]},
+  quay:{y:-.95, at:[[7,-9],[10,-17],[8,-26],[15,-12],[13,-31],[19,-22]]},
+  heights:{y:-1.7, at:[[-6,-9],[-2,-14],[4,-12],[8,-17],[-10,-15],[2,-22]]},
+};
+// Where people still waiting to be taken off stand.
+const waiting = {quay:[[-2.6,0,-22],[-1.9,0,-21.4],[2,0,-19]], heights:[[-2.4,0,.9],[2.3,0,-.9]]};
 
 // The night bag and what is in it, and the lantern on its own.
 function delivery(quality) {
@@ -116,7 +129,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
-      walk:() => null, pins() {}, consider() {}, preload() {}};
+      walk:() => null, pins() {}, consider() {}, preload() {}, pressure() {}, flare() {}};
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
@@ -126,6 +139,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let current = null, shot = null, token = 0, walking = null, pinned = null, face = null, shown = [];
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0, shotTime = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
+  let carried = inFrame(), squeeze = null, flare = null, ending = null;
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   const warm = [], warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
@@ -245,6 +259,123 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       set.actors[who]?.place(p, turn);
     }
+  }
+
+  // What you carried stays in frame (state.js): distance, the ledger, the fleet, the ones left behind.
+  function carry(set, water) {
+    const mara = set.actors.mara;
+    for (const [who, dist, turn] of [['sil', carried.silDist, carried.silTurn], ['teo', carried.teoDist, carried.teoDist > 0 ? .7 : 0],
+      ['ines', carried.inesDist, carried.inesDist > 0 ? .7 : 0]]) {
+      const actor = set.actors[who];
+      if (!actor?.root.visible || !mara?.root.visible) continue;
+      actor.root.position.addScaledVector(flat(tmp.subVectors(actor.root.position, mara.root.position)), dist);
+      actor.root.rotation.y += turn;
+    }
+    set.data.ledger?.(carried.ledger);
+    if (mara) {
+      set.book ??= (() => {
+        const book = new T.Mesh(new RoundedBoxGeometry(.035, .17, .12, 2, .008),
+          new T.MeshStandardMaterial({color:0x7d1f17, roughness:.6}));
+        book.position.set(.19, .95, .03);
+        mara.root.add(book);
+        return book;
+      })();
+      set.book.visible = carried.ledger;
+    }
+    const fleet = fleets[set.name];
+    if (fleet && carried.boats && !set.fleet) {
+      set.fleet = new T.Group();
+      const glass = new T.MeshBasicMaterial({color:new T.Color(0xffb266).multiplyScalar(3)});
+      const hull = new T.MeshStandardMaterial({color:0x15100c, roughness:.8});
+      const bulb = new T.SphereGeometry(.07, 10, 8), shell = new RoundedBoxGeometry(1.5, .28, .55, 2, .12);
+      for (const [x, z] of fleet.at.slice(0, carried.boats)) {
+        const lamp = new T.Mesh(bulb, glass), boat = new T.Mesh(shell, hull);
+        lamp.position.set(x, fleet.y + .35, z);
+        boat.position.set(x + .3, fleet.y - .05, z);
+        set.fleet.add(lamp, boat);
+      }
+      set.scene.add(set.fleet);
+    }
+    if (set.fleet) { set.fleet.visible = Boolean(carried.boats); set.fleet.position.y = water; }
+    if (waiting[set.name] && carried.waiting && !set.waiting) {
+      set.waiting = new T.Group();
+      set.scene.add(set.waiting);
+      for (const [i, p] of waiting[set.name].entries()) {
+        createActor(['spare', 'sil', 'ines'][i], {silhouette:true}).then(actor => {
+          actor.place(vec(p), i * 2.3);
+          actor.update(.001, {still:true});
+          set.waiting.add(actor.root);
+        }).catch(error => console.warn('Afterlight waiting figure', error));
+      }
+    }
+    if (set.waiting) set.waiting.visible = carried.waiting;
+  }
+
+  function dropEnding() {
+    ending?.forEach(prop => { prop.removeFromParent(); prop.userData.dispose(); });
+    ending = null;
+  }
+
+  /** The last picture of an ending: one object, one light on it, one move (endings.js). */
+  function stageEnding(set, row, cast) {
+    const prop = makeProp(row.prop.kind, row.prop.color, row.prop.count);
+    const big = prop.userData.radius > .4;
+    const {anchors} = set.data;
+    const person = set.actors[cast[0]]?.root;
+    const P = !big && (anchors.table || anchors.bench) ? set.anchor(anchors.table ? 'table' : 'bench').p
+      : set.name === 'quay' ? set.anchor('gangway').p.clone().add(tmp.set(-.9, 0, 1.4))
+        : person.position.clone().add(tmp.set(Math.sin(person.rotation.y) * .9, 0, Math.cos(person.rotation.y) * .9));
+    prop.position.copy(P);
+    set.scene.add(prop);
+    ending = [prop];
+    const f = framing(row.framing, P, prop.userData.radius);
+    if (f.door) {
+      const door = makeProp('doorway', 0x3a2c20);
+      door.position.fromArray(f.door.p);
+      door.scale.setScalar(f.door.s);
+      set.scene.add(door);
+      ending.push(door);
+    }
+    // keep the camera this side of the walls
+    for (const end of [f.from, f.to]) {
+      const at = vec(end.at), from = vec(end.p), distance = at.distanceTo(from);
+      const free = f.door ? distance : clear(set, at, from);
+      if (free < distance) end.p = from.sub(at).setLength(Math.max(.5, free)).add(at).toArray();
+    }
+    light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
+    return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}};
+  }
+
+  /** A hand-set camera (moves.js) for one line. */
+  function stageMove(set, m) {
+    for (const who of m.hide ?? []) if (set.actors[who]) set.actors[who].root.visible = false;
+    const at = vec(m.to.at);
+    const face = flat(vec(m.to.p).sub(at));
+    const side = new T.Vector3().crossVectors(UP, face).normalize();
+    if (m.lantern) set.key.intensity = set.rim.intensity = 0;
+    else if (set.name === 'memory') {
+      set.key.intensity = 0;
+      set.rim.position.copy(at).addScaledVector(face, -1.6).add(tmp.set(.6, 1.8, 0));
+      set.rim.target.position.copy(at);
+      set.rim.intensity = 30;
+    } else light(set, at, face, side, .9);
+    return {move:m, fov:m.fov, aperture:.7};
+  }
+
+  /** Mara's own eyes on the person she was choosing about (kept.js). */
+  function stageEyes(set, on) {
+    const mara = set.actors.mara;
+    const pos = mara ? mara.head(new T.Vector3()) : vec([0, 1.55, 1.4]);
+    const who = set.actors[on];
+    let target;
+    if (who?.root.visible) target = who.head(new T.Vector3());
+    else {
+      target = set.props ? set.props.mark('lamp', new T.Vector3()) : set.anchor('table').p.clone();
+      pos.copy(target).add(tmp.set(.25, .35, .8));
+    }
+    if (mara) mara.root.visible = false;
+    light(set, target, flat(pos.clone().sub(target)), new T.Vector3(1, 0, 0), .8);
+    return {pos, target, fov:52, aperture:.6, focus:pos.distanceTo(target)};
   }
 
   // How far the camera can stand before something in the set is in the way.
@@ -372,7 +503,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     shotTime = 0;
     camera.fov = next.fov;
     camera.updateProjectionMatrix();
-    lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture} : null});
+    if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture} : null});
   }
 
   function resize() {
@@ -442,22 +573,42 @@ export function createFilm(host, {quality = 'high'} = {}) {
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood});
       if (weighed) express(actor, face);
     }
-    if (!walking && shot) {
+    const sway = api.motion ? 1 : 0;
+    const move = !walking && shot?.move;
+    if (move) {
+      const t = Math.min(1, shotTime / move.secs), k = sway ? t * t * (3 - 2 * t) : 1;
+      camera.position.fromArray(move.from.p).lerp(tmp.fromArray(move.to.p), k);
+      lookAt.fromArray(move.from.at).lerp(tmp.fromArray(move.to.at), k);
+      if (move.hand) {
+        camera.position.x += (Math.sin(time * 1.7) * .006 + Math.sin(time * 3.9) * .002) * sway;
+        camera.position.y += Math.sin(time * 2.3) * .005 * sway;
+      }
+      camera.lookAt(lookAt);
+      lens.set({dof:{focus:camera.position.distanceTo(lookAt), aperture:shot.aperture}});
+    } else if (!walking && shot) {
       // slow push-in and a breathing, hand-held frame; still for reduced motion
-      const sway = api.motion ? 1 : 0;
-      const k = Math.min(1, shotTime / 11), push = .085 * k * (2 - k) * sway;
+      const k = Math.min(1, shotTime / 11);
+      let push = .085 * k * (2 - k) * sway;
+      if (squeeze && sway) push += squeeze.push / Math.max(1, shot.focus);
       camera.position.lerpVectors(shot.pos, shot.target, push);
       camera.position.x += (Math.sin(time * .83) * .004 + Math.sin(time * 2.1) * .0016) * sway;
       camera.position.y += Math.sin(time * 1.55) * .0032 * sway;
       camera.position.z += Math.sin(time * .61) * .0035 * sway;
       camera.lookAt(tmp.copy(shot.target).addScaledVector(UP, Math.sin(time * 1.07) * .003 * sway));
     }
-    if (set.props) {
-      set.props.mark('lamp', set.flame.position).y += .02;
-      set.flame.intensity = .55 * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
-    } else {
-      set.flame.intensity = 0;
+    let power = 0;
+    if (shot?.lamp && !walking) { set.flame.position.copy(shot.lamp.p); power = shot.lamp.power; }
+    else if (set.props) { set.props.mark('lamp', set.flame.position).y += .02; power = .55; }
+    set.flame.distance = 4;
+    if (move && move.lantern) { power = 1.65; set.flame.distance = 5; }
+    // a lantern already played gutters; a knock makes it stand up
+    power *= carried.lantern * (squeeze?.flame ?? 1);
+    if (carried.lantern < 1) power *= 1 + .25 * Math.sin(time * 13) * Math.sin(time * 3.1);
+    if (flare) {
+      const since = time - flare.at, beats = Math.min(flare.count, Math.floor(since / .45) + 1);
+      power *= 1 + flare.add * beats * Math.max(0, 1 - Math.max(0, since - .45 * flare.count) / 1.5);
     }
+    set.flame.intensity = power * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
     // drawn and overdrawn in the same task, so only the current set is ever seen
     const next = warm.shift();
@@ -468,7 +619,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       next.data.update?.(time, dt, warmer);
       lens.render(next.scene, warmer, null, null, dt);
     }
-    renderer.toneMappingExposure = set.data.exposure ?? 1;
+    // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
+    renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : 1);
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
@@ -492,30 +644,54 @@ export function createFilm(host, {quality = 'high'} = {}) {
     show(spec) {
       if (dead) return false;
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
-      const set = spec.title ? 'quay' : setFor(node, art);
-      const cast = spec.title ? ['mara', 'sil'] : castFor(set, art, node.lines?.map(l => l[0]));
+      // an ending is staged by its own row, not by the scene's place
+      const row = !spec.title && !spec.pov && endings[node.id];
+      const last = row && spec.line >= node.lines.length - 1;
+      const set = spec.title ? 'quay' : row ? row.set : setFor(node, art);
+      const cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
+      const kept = inFrame(spec.title ? null : spec.state);
       const who = speaker.toLowerCase();
       const key = speaker + '|' + text;
       if (key !== line.key) line = {key, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
       line.mood = mood;
-      const same = JSON.stringify([set, cast, spec.title, node.id, art, spec.line, spec.choosing, spec.insert]);
+      // the closing move keeps running under the ending's title
+      const same = JSON.stringify([set, cast, spec.title, node.id, last ? 'last' : [art, spec.line],
+        spec.choosing, spec.insert, spec.pov && spec.face, kept]);
       if (same === lastSpec && current) { canvas.style.visibility = 'visible'; run(); return true; }
       lastSpec = same;
       face = null;
+      squeeze = flare = null;
       const request = ++token;
       // the person who was speaking a moment ago must not linger into the next set
       stage(set, cast).then(loaded => {
         if (request !== token || dead) return;
         if (walking) return;
         place(loaded, cast, art);
-        loaded.data.light?.(spec.title ? 'night' : daylight(node.time));
-        loaded.data.water?.(spec.title ? 0 : tide(node.time));
+        dropEnding();
+        carried = kept;
+        const water = spec.title ? 0 : row ? row.water : tide(node.time);
+        carry(loaded, water);
+        loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
+        loaded.data.water?.(water);
+        if (loaded.props) loaded.props.group.visible = !last;
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
         enter(loaded);
         resize();
+        // moves.js is set-local: not for a borrowed set, an insert or a choice
+        const move = !spec.insert && !spec.choosing && loaded.name === set && !row && moveFor(node.id, spec.line);
         if (spec.title) cut(loaded, titleShot(loaded));
-        else {
+        else if (spec.pov) {
+          face = {...spec.face};
+          cut(loaded, stageEyes(loaded, spec.face.on));
+          for (const who of spec.hide ?? []) if (loaded.actors[who]) loaded.actors[who].root.visible = false;
+        } else if (last) {
+          this.shotKey = 'ending';
+          cut(loaded, stageEnding(loaded, row, cast));
+        } else if (move) {
+          this.shotKey = 'move';
+          cut(loaded, stageMove(loaded, move));
+        } else {
           let want;
           const item = ['pencil', 'key', 'lamp', 'letters'].includes(spec.insert) && loaded.props;
           if (spec.insert === 'bag' && loaded.props) want = {kind:'bag', on:'mara', key:'bag'};
@@ -555,6 +731,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       cut(current, frame(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown));
     },
     shotKey:'',
+    /** A timed choice closing in (beats.js pressure), or a hold. null lets go. */
+    pressure(value) { squeeze = value; },
+    /** The flame stands up once for each knock. */
+    flare(add, count) { flare = {add, count, at:time}; },
     /** Warm up sets one after another, so a cut never waits on a load. */
     preload(...names) {
       names.reduce((before, name) => before.then(() => dead || stage(name, ['mara'])), Promise.resolve()).catch(() => {});
@@ -597,6 +777,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (dead) return null;
       const request = ++token;
       lastSpec = '';
+      dropEnding();
+      shot = squeeze = flare = null;
+      carried = inFrame();
       const held = new Set();
       const signal = new AbortController();
       const position = new T.Vector3(), camAt = new T.Vector3(), camTarget = new T.Vector3();

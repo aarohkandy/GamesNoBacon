@@ -174,6 +174,16 @@ describe('fist bursts', () => {
       expect(shots.map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
     }
   })
+  it('still joins when tracking drops a frame or one fist now and then', () => {
+    let frame = 0
+    const { events } = run(t => {
+      if (t < 300) return [hand({ x: .45 }), hand({ x: .55 })]
+      if (t >= 1600) return [hand({ x: .4, o: 1.85 }), hand({ x: .6, o: 1.85 })]
+      const fists = [hand({ x: .43, o: 1.0 }), hand({ x: .57, o: 1.0 })]
+      return ++frame % 5 === 0 ? [] : frame % 7 === 0 ? [fists[0]] : fists
+    }, 2200)
+    expect(bursts(events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
+  })
   it('raises a shield for a flat still upright palm and drops it on a fist', () => {
     const { events } = run(t => [hand({ y: .5, o: t < 1500 ? 1.85 : 1.0 })], 2000)
     const shield = events.filter(e => e.type === 'shield')

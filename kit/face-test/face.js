@@ -78,7 +78,7 @@ async function buildScan(spec) {
   scene.environment = cityRoom()
   scene.add(head.scene, cityBokeh(head.mid))
   scene.updateMatrixWorld(true)
-  const face = createFace(head.scene, { eyes: head.eyes, fake: .2, age: .35, wet: .03, iris: 0x56656c, ...spec.face })
+  const face = createFace(head.scene, { eyes: head.eyes, fake: .2, age: .45, wet: 0, iris: 0x445052, ...spec.face })
   const rig = createLanternRig(scene, { head: head.mid.clone().add(new THREE.Vector3(0, -.03, -.05)), city: true })
   face.lamp(rig.lamp)
   return stage = { key, scene, model: head.scene, face, rig, mid: head.mid }

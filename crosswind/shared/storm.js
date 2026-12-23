@@ -182,6 +182,15 @@ rubble(24.45,-22.55,27.1,-21.45,1.1)
 crate(13.85,-25.45,16.65,-23.7,1.72)
 barrier(8.5,-28.5,11.1,-27.5,1.18)
 
+// Strike barricades across the clock axis. With the tram moved they are all that
+// stands between the two starts; both ends keep a way round on each side.
+crate(-5.2,22.4,-1.8,23.6,2.4,1)
+crate(-1.8,22.8,1.6,23.9,2.1,2)
+crate(1.6,22.3,5.2,23.5,2.6)
+crate(-5.2,-24.4,-1.6,-23.2,2.4)
+crate(-1.6,-24,1.8,-22.9,2.1,1)
+crate(1.8,-24.5,5.2,-23.3,2.6,2)
+
 // Boulevard. Vehicles are authored facing local -Z. The stalled tram occupies
 // the cross-line, keeping the clock axis visible above it from both starts.
 vehicle('car',-3.5,19,2.05,4.75,1.44,Math.PI,true,0)

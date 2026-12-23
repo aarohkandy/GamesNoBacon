@@ -132,6 +132,7 @@ export default async function memory(kit) {
     envIntensity: .6,
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
+    light() {}, // nine years ago: its clock does not move
     hide: [water, rain, splashes, ...shafts],
     tick(t) {
       since ??= t;

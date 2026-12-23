@@ -122,6 +122,7 @@ function bakeBlackwater(renderer, scene, lamps) {
     spacing: [3, 2.1, 3]
   }))
   return bakeGI(renderer, scene, {
+    file: '/light/storm.json',
     volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [5.6, 2.7, 5.6] }, ...inside],
     // Fusebox blackout: the same bake with the avenue's probes turned right down.
     states: { dark: { box: [-9, -27, 9, 24], scale: .15 } },

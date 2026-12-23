@@ -7,6 +7,7 @@ import { setReducedFlashes } from './flash.js'
 import { createCrew } from './crew.js'
 import { createMouseSource } from './mouse-light.js'
 import { createCameraSource } from './fist.ts'
+import { createSound } from './sound.js'
 import { TIERS, idleHand } from './light-events.js'
 
 const DEG = Math.PI / 180
@@ -18,14 +19,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   body{overflow:hidden;font:14px/1.5 ui-monospace,Menlo,monospace;color:#d9d4c8;cursor:crosshair}
   #scene{position:fixed;inset:0;width:100vw;height:100vh;display:block}
   #panel{position:fixed;left:16px;top:16px;background:#000b;padding:12px 14px;white-space:pre;pointer-events:none}
-  #map{position:fixed;right:16px;top:16px;width:240px;height:180px;background:#000b;pointer-events:none}
+  #map{position:fixed;right:16px;top:16px;width:240px;height:180px;background:#000b;pointer-events:none;border:1px solid #d9d4c833}
+  #coach{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);text-align:center;pointer-events:none;width:min(92vw,760px);font:500 clamp(20px,2.6vw,32px)/1.3 system-ui,sans-serif;color:#f2ecdf;text-shadow:0 1px 3px #000,0 0 18px #000}
+  #coach small{display:block;font:14px/1.6 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:#e8b36a;min-height:1.6em}
+  #coach.done small{color:#9fe0a0}
   #start{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);text-align:center;background:#000c;padding:18px 24px;max-width:560px}
   button{font:inherit;color:#111;background:#e8b36a;border:0;padding:10px 18px;margin:8px 6px 0;cursor:pointer}
-  .dot{position:fixed;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid #d9d4c8;pointer-events:none;box-sizing:border-box}
+  .dot{position:fixed;width:44px;height:44px;margin:-22px;border-radius:50%;pointer-events:none;box-sizing:border-box}
+  .dot::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c,#d9d4c8) var(--fill,1turn),#d9d4c833 0);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 0);mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 0)}
+  .dot::after{content:'';position:absolute;inset:19px;border-radius:50%;background:var(--c,#d9d4c8)}
   #veil{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 220px #ff5a14;opacity:0}
   [hidden]{display:none!important}
 </style>`)
-document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel"></pre><canvas id="map" width="240" height="180"></canvas>
+document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel" hidden></pre><div id="coach" role="status" hidden><small></small><span></span></div><canvas id="map" width="240" height="180"></canvas>
 <div class="dot" hidden></div><div class="dot" hidden></div>
 <div id="start"><div>Close your fist: light gathers. Throw it open: it bursts.<br>Hold a flat palm up: shield. Both fists together, then open: the big one.<br>
 Your camera stays on this computer. Nothing is recorded or sent.</div>
@@ -35,7 +41,8 @@ Your camera stays on this computer. Nothing is recorded or sent.</div>
 const $ = selector => document.querySelector(selector)
 const canvas = $('#scene')
 const panel = $('#panel'), map = $('#map'), pen = map.getContext('2d')
-const startBox = $('#start'), note = $('#note'), veil = $('#veil')
+const startBox = $('#start'), note = $('#note'), veil = $('#veil'), coach = $('#coach')
+const sound = createSound()
 const dots = /** @type {any[]} */ ([...document.querySelectorAll('.dot')])
 const renderer = createRenderer(canvas, query.get('quality') || 'medium')
 const { scene, camera, flash } = renderer.world
@@ -70,6 +77,44 @@ const targets = () => crew.members().filter(m => m.state !== 'sit' && m.state !=
 let source = null, kind = 'none', busy = false, lastTrigger = 'none yet', latency = null, note2 = '', veilUntil = 0, hits = 0
 const latencies = []
 
+// One thing to try at a time. A step is passed by doing it, never by waiting.
+/** @type {[string, (light: any, events: any[]) => boolean][]} */
+const STEPS = [
+  ['Hold up one hand, palm to the camera', light => light.left.present || light.right.present],
+  ['Make a fist and keep it closed. Light gathers.', light => Math.max(light.left.charge, light.right.charge) > .8],
+  ['Now throw your hand open', (_, events) => events.some(e => e.type === 'burst')],
+  ['Raise a flat palm and hold it still: shield', light => light.left.shield || light.right.shield],
+  ['Both fists close together, wait, then throw both open', (_, events) => events.some(e => e.type === 'burst' && e.tier === 'big')],
+]
+let step = 0, praiseUntil = 0
+/** What would help the camera see this player right now, if anything. */
+function framing(light) {
+  if (kind !== 'camera') return ''
+  if (source.stats.error) return source.stats.error
+  for (const { present, landmarks: lm } of [light.left, light.right]) {
+    if (!present || !lm) continue
+    const size = Math.hypot((lm[0].x - lm[9].x) * 4 / 3, lm[0].y - lm[9].y)
+    if (size < .07) return 'Come a little closer to the camera'
+    if (size > .3) return 'Move your hand back a little'
+    if (lm[9].x < .06 || lm[9].x > .94 || lm[9].y > .94 || lm[9].y < .06) return 'Keep your hand inside the picture'
+  }
+  return light.lostMs > 1500 ? 'I cannot see your hands. Lift them into the picture, with light on them.' : ''
+}
+function guide(light, events, now) {
+  if (step < STEPS.length && now >= praiseUntil && STEPS[step][1](light, events)) {
+    praiseUntil = now + 900
+    step++
+  }
+  const praising = now < praiseUntil
+  const help = step ? framing(light) : ''
+  coach.classList.toggle('done', praising)
+  const head = praising ? 'Good' : step < STEPS.length ? `Step ${step + 1} of ${STEPS.length}` : 'Free practice'
+  let line = help || (step < STEPS.length ? STEPS[step][0] : 'Hold longer to reach further. Catch a thrown lamp by closing your fist on it.')
+  if (kind === 'mouse') line = 'Hold left button = fist, release = burst. Right = shield. Space = second fist.'
+  if (coach.lastChild.textContent !== line) coach.lastChild.textContent = line
+  if (coach.firstChild.textContent !== head) coach.firstChild.textContent = head
+}
+
 function overrides(config) {
   for (const [key, name] of [['closed', 'closed'], ['open', 'open'], ['flat', 'flat'], ['rise', 'rise'], ['z', 'zWeight']]) {
     const value = Number(query.get(key) ?? NaN)
@@ -82,11 +127,18 @@ function useMouse(why = '') {
   kind = 'mouse'
   note2 = why
   startBox.hidden = true
+  coach.hidden = false
+  listenUp()
+}
+function listenUp() {
+  sound.unlock()
+  sound.scene('rain')
 }
 async function useCamera() {
   if (busy) return
   busy = true
   note.textContent = 'Starting the camera and the hand model...'
+  listenUp() // inside the click, so the browser allows sound
   try {
     const next = await createCameraSource({ targets })
     overrides(next.detector.config)
@@ -95,6 +147,7 @@ async function useCamera() {
     kind = 'camera'
     note2 = ''
     startBox.hidden = true
+    coach.hidden = false
   } catch (error) {
     useMouse((error.message || 'Camera unavailable.') + ' Using the mouse.')
   }
@@ -112,6 +165,7 @@ addEventListener('keydown', e => {
 
 function act(event) {
   const hand = event.hand
+  if (event.type !== 'close') sound.event?.(event)
   if (event.type === 'shield') {
     crew.shield(event.on, direction(event.aim))
     if (event.on) lastTrigger = `shield (${hand})`
@@ -121,6 +175,7 @@ function act(event) {
   if (event.type === 'close') {
     if (crew.tryCatch(direction(event.aim), kind === 'camera' ? .4 : .3)) {
       source.fill?.(hand)
+      sound.catch?.(event.aim.yaw)
       lastTrigger = `caught the lamp (${hand})`
     }
     return
@@ -144,11 +199,27 @@ function draw(light) {
   const th = kind === 'camera' ? source.detector.thresholds() : null
   const open = kind === 'camera' ? source.detector.openness() : null
   pen.clearRect(0, 0, 240, 180)
+  // Your own picture, mirrored and dimmed, so you can frame yourself. It is drawn here and goes nowhere.
+  const video = kind === 'camera' ? source.video : null
+  if (video?.videoWidth) {
+    pen.save()
+    pen.globalAlpha = .55
+    pen.scale(-1, 1)
+    pen.drawImage(video, -240, 0, 240, 180)
+    pen.restore()
+  }
   hands.forEach((hand, i) => {
-    // Camera frame as a mirror: dots only, no picture.
-    for (const [j, p] of (hand.landmarks ?? []).entries()) {
-      pen.fillStyle = j % 4 === 0 && j ? '#fff' : i ? '#e8b36a' : '#8fb6e8'
-      pen.fillRect((1 - p.x) * 240 - 1.5, p.y * 180 - 1.5, 3, 3)
+    const lm = hand.landmarks
+    if (lm) {
+      pen.strokeStyle = pen.fillStyle = hand.charge ? '#ff5a30' : i ? '#e8b36a' : '#8fb6e8'
+      pen.lineWidth = 2
+      pen.beginPath()
+      for (let finger = 0; finger < 5; finger++) {
+        pen.moveTo((1 - lm[0].x) * 240, lm[0].y * 180)
+        for (let j = 1; j <= 4; j++) pen.lineTo((1 - lm[finger * 4 + j].x) * 240, lm[finger * 4 + j].y * 180)
+      }
+      pen.stroke()
+      for (const p of lm) pen.fillRect((1 - p.x) * 240 - 1.5, p.y * 180 - 1.5, 3, 3)
     }
     const dot = dots[i]
     dot.hidden = !hand.present || (kind === 'mouse' && i === 0 && !hand.charge && !hand.shield)
@@ -156,10 +227,11 @@ function draw(light) {
     const point = eye.clone().addScaledVector(direction(hand.aim), 10).project(camera)
     dot.style.left = (point.x + 1) / 2 * innerWidth + 'px'
     dot.style.top = (1 - point.y) / 2 * innerHeight + 'px'
-    const glow = Math.min(1, hand.charge / 1.5)
-    dot.style.transform = `scale(${hand.shield ? 3 : 1 + glow})`
-    dot.style.borderColor = hand.shield ? '#9fd0ff' : hand.charge ? '#ff3a18' : '#d9d4c8'
-    dot.style.background = hand.charge ? `rgba(255,58,24,${.15 + glow * .6})` : 'none'
+    // The ring fills as the fist charges: a third lit is a spark, past half reaches far, closed is full.
+    const glow = Math.min(1, hand.charge / TIERS.full.min)
+    dot.style.transform = `scale(${hand.shield ? 2.2 : 1 + glow * .5})`
+    dot.style.setProperty('--fill', (hand.charge ? glow : 1) + 'turn')
+    dot.style.setProperty('--c', hand.shield ? '#9fd0ff' : glow >= 1 ? '#fff2d0' : hand.charge ? '#ff4a1c' : '#d9d4c8')
   })
   const sorted = [...latencies].sort((a, b) => a - b)
   const hand = (name, h) => `${name}  ${h.present ? (open?.[name] != null ? 'open ' + open[name].toFixed(2) : h.open > .5 ? 'open' : 'closed') : 'not seen'}` +
@@ -188,8 +260,13 @@ function frame(now) {
   const idle = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }
   const { events, light } = source ? source.update(dt, now) : { events: [], light: idle }
   for (const event of events) act(event)
+  sound.listen?.(pose, pose.yaw)
+  sound.frame?.(light, dt)
+  if (source) guide(light, events, now)
   // Slowed right down: this is a place to learn the hands, not to lose.
-  for (const event of crew.update(dt, { player: eye, slow: /** @type {any} */ (2.5) })) {
+  const happened = crew.update(dt, { player: eye, slow: /** @type {any} */ (2.5) })
+  sound.crew?.(happened)
+  for (const event of happened) {
     if (event.type === 'hit' || event.type === 'lamp-hit') {
       lastTrigger = event.type === 'hit' ? 'one reached you' : 'the lamp got through (raise a flat palm)'
       veilUntil = now + 500
@@ -205,9 +282,9 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-addEventListener('pagehide', () => source?.dispose())
+addEventListener('pagehide', () => { source?.dispose(); sound.dispose?.() })
 
 // Local QA only: lets a test feed made-up landmarks to the camera path.
 if (query.has('qa') && ['localhost', '127.0.0.1'].includes(location.hostname)) {
-  /** @type {any} */ (window).__HANDS__ = { get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, render: renderer.stats() } } }
+  /** @type {any} */ (window).__HANDS__ = { get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, step, render: renderer.stats() } } }
 }

@@ -1,0 +1,61 @@
+{
+ "stems": {
+  "dawn": {
+   "file": "dawn.m4a",
+   "loop": true,
+   "length": 64.28571,
+   "start": 0.0
+  },
+  "title": {
+   "file": "title.m4a",
+   "loop": true,
+   "length": 51.42857,
+   "start": 0.0
+  },
+  "rain": {
+   "file": "rain.m4a",
+   "loop": true,
+   "length": 57.85714,
+   "start": 0.0
+  },
+  "warm": {
+   "file": "warm.m4a",
+   "loop": true,
+   "length": 51.42857,
+   "start": 0.0
+  },
+  "machine": {
+   "file": "machine.m4a",
+   "loop": true,
+   "length": 51.42857,
+   "start": 0.0
+  },
+  "tension": {
+   "file": "tension.m4a",
+   "loop": true,
+   "length": 51.42857,
+   "start": 0.0
+  },
+  "storm": {
+   "file": "storm.m4a",
+   "loop": true,
+   "length": 51.42857,
+   "start": 0.0
+  },
+  "hush": {
+   "file": "hush.m4a",
+   "loop": true,
+   "length": 61.07143,
+   "start": 0.0
+  },
+  "grief": {
+   "file": "grief.m4a",
+   "loop": true,
+   "length": 4.0,
+   "start": 0.0
+  }
+ },
+ "bpm": 56,
+ "sync": false,
+ "fade": 2.2
+}

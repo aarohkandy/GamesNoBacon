@@ -1,0 +1,236 @@
+"""blender -b --python export.py -- role : rigged game head GLB (bones spine_03 neck_01 head jaw eye_L eye_R,
+ARKit morphs + HUMANS.md aliases) plus head_<role>_spec.jpg / _height.png for kit/skin.js userData."""
+import bpy, sys, os, zlib, struct, json, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import *
+import strands
+role = sys.argv[sys.argv.index('--') + 1]
+m, v = neutral(role)
+OFF = np.array((0, 159.63, 5.57))  # ICT cm -> body skeleton (cm, glTF axes): eye centres meet eye_L / eye_R
+D = out(role, 'game'); os.makedirs(D, exist_ok=True)
+def B(a):
+    a = (np.asarray(a, float) + OFF) * .01; return np.stack([a[..., 0], -a[..., 2], a[..., 1]], -1)
+def Bg(a): return (a[0], -a[2], a[1])
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+
+# ---- morph names
+ARK = {}
+for i, n in enumerate(m.names):
+    if n.startswith('Pupil') or n.startswith('cheekRaiser'): continue
+    a = n.replace('_L', 'Left').replace('_R', 'Right')
+    if a.startswith(('browInnerUp', 'cheekPuff')): a = a.replace('Left', '').replace('Right', '')
+    ARK.setdefault(a, []).append((i, 1.0))
+for alias, src in dict(blinkL=['eyeBlinkLeft'], blinkR=['eyeBlinkRight'], mouthWide=['mouthStretchLeft', 'mouthStretchRight'],
+                       browUp=['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight'], browDown=['browDownLeft', 'browDownRight'],
+                       smile=['mouthSmileLeft', 'mouthSmileRight'], frown=['mouthFrownLeft', 'mouthFrownRight']).items():
+    ARK[alias] = [t for s in src for t in ARK[s]]
+DELTA = {a: sum(m.ex[i] * w for i, w in t) for a, t in ARK.items()}
+jawd = np.linalg.norm(DELTA['jawOpen'], axis=1)
+
+# ---- rig
+arm = bpy.data.armatures.new('rig'); rig = bpy.data.objects.new('rig', arm); sc.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode='EDIT')
+BONES = [('spine_03', None, (0, 117.31, 1.21), 'up'), ('neck_01', 'spine_03', (0, 148.58, .99), 'up'), ('head', 'neck_01', (0, 159.84, 4.94), 'up'),
+         ('jaw', 'head', (0, 159.6, 6.0), 'fwd'), ('eye_L', 'head', (2.93, 163.3, 13.34), 'fwd'), ('eye_R', 'head', (-2.93, 163.3, 13.34), 'fwd')]
+for name, parent, pos, d in BONES:
+    b = arm.edit_bones.new(name); p = np.array(pos) * .01; b.head = Bg(p)
+    b.tail = Bg(p + (np.array((0, .03, 0)) if d == 'up' else np.array((0, 0, .02))))
+    if parent: b.parent = arm.edit_bones[parent]
+bpy.ops.object.mode_set(mode='OBJECT')
+
+def weights(P, jd):
+    """P in ICT cm, jd = jawOpen travel per vertex"""
+    y, z = P[:, 1], P[:, 2]; front = smooth(-1, 4, z)
+    head = front * smooth(-11, -7.6, y) + (1 - front) * smooth(-6.5, -1.5, y)
+    neck = (1 - head) * smooth(-16, -11, y)
+    jaw = head * np.clip(jd / max(jawd.max() * .8, 1e-6), 0, 1)
+    return dict(head=head - jaw, jaw=jaw, neck_01=neck, spine_03=1 - head - neck)
+
+def make(name, P, faces, uvs, mat, deltas, w):
+    me = bpy.data.meshes.new(name); me.from_pydata(B(P).tolist(), [], faces)
+    u = uvs.copy(); k = 0
+    for f in faces:
+        u[k:k + len(f), 0] -= np.floor(u[k:k + len(f), 0].min() + 1e-4); k += len(f)
+    me.uv_layers.new(name='UVMap').data.foreach_set('uv', u.astype(np.float32).ravel())
+    for p in me.polygons: p.use_smooth = True
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob)
+    for bone, val in w.items():
+        g = ob.vertex_groups.new(name=bone)
+        for i in np.nonzero(val > .002)[0]: g.add([int(i)], float(val[i]), 'REPLACE')
+    live = {a: d for a, d in deltas.items() if np.abs(d).max() > .025}
+    if live:
+        ob.shape_key_add(name='Basis')
+        for a, d in live.items():
+            ob.shape_key_add(name=a).data.foreach_set('co', B(P + d).astype(np.float32).ravel())
+    ob.parent = rig; ob.modifiers.new('a', 'ARMATURE').object = rig
+    return ob
+
+def cluster(ids, faces, uvs, cell, keep=()):
+    """grid vertex clustering: the only decimation that keeps morph targets"""
+    P = v[ids]; key = {}; remap = np.zeros(len(ids), int)
+    for i, p in enumerate(P):
+        k = ('k', i) if ids[i] in keep or not cell else tuple(np.floor(p / cell).astype(int))
+        remap[i] = key.setdefault(k, len(key))
+    n = len(key); cnt = np.bincount(remap, minlength=n)[:, None]
+    def avg(a):
+        o = np.zeros((n, 3)); np.add.at(o, remap, a); return o / cnt
+    nf, nu, k, seen = [], [], 0, set()
+    for f in faces:
+        q, t = [], []
+        for j, i in enumerate(f):
+            r = int(remap[i])
+            if r not in q: q.append(r); t.append(uvs[k + j])
+        k += len(f)
+        if len(q) >= 3 and frozenset(q) not in seen: seen.add(frozenset(q)); nf.append(q); nu += t
+    return avg(P), nf, np.array(nu), {a: avg(d[ids]) for a, d in DELTA.items()}, avg(jawd[ids][:, None] * (1, 0, 0))[:, 0]
+
+# ---- textures
+def read_png(path):
+    d = open(path, 'rb').read(); i = 8; idat = b''
+    while i < len(d):
+        L = struct.unpack('>I', d[i:i + 4])[0]; t = d[i + 4:i + 8]
+        if t == b'IHDR': w, h, depth, ct = struct.unpack('>IIBB', d[i + 8:i + 18])
+        if t == b'IDAT': idat += d[i + 8:i + 8 + L]
+        i += 12 + L
+    c = {0: 1, 2: 3, 6: 4}[ct]
+    raw = np.frombuffer(zlib.decompress(idat), 'u1').reshape(h, -1)[:, 1:]
+    return np.ascontiguousarray(raw).view('>u2' if depth == 16 else 'u1').reshape(h, w, c).astype(np.float32) / (65535 if depth == 16 else 255)
+
+def half(a, to):
+    while a.shape[0] > to: a = (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) / 4
+    return a
+
+def save(a, name, jpg=True):
+    p = f'{D}/{name}.png'; write_png(p, (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
+    if not jpg: return p
+    im = bpy.data.images.load(p); im.file_format = 'JPEG'; q = f'{D}/{name}.jpg'
+    im.save(filepath=q, quality=92); return q
+
+def material(name, col, nrm=None, rough=.55, alpha=False):
+    mat = bpy.data.materials.new(name); mat.use_nodes = True; nt = mat.node_tree; b = nt.nodes['Principled BSDF']
+    b.inputs['Roughness'].default_value = rough
+    if col:
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(col); nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
+        if alpha:
+            gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = .3
+            nt.links.new(t.outputs['Alpha'], gt.inputs[0]); nt.links.new(gt.outputs[0], b.inputs['Alpha'])
+    if nrm:
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(nrm); t.image.colorspace_settings.name = 'Non-Color'
+        n = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs['Color'], n.inputs['Color']); nt.links.new(n.outputs['Normal'], b.inputs['Normal'])
+    mat.use_backface_culling = False
+    return mat
+
+skinmat = {}
+for part in ('face', 'head'):
+    col = half(read_png(out(role, part + '_col.png')), 2048)
+    nrm = half(read_png(out(role, part + '_nrm.png')), 2048)
+    skinmat[part] = material(f'skin_{role}_{part}', save(col, part + '_col'), save(nrm, part + '_nrm'))
+    ro = half(read_png(out(role, part + '_rough.png')), 1024)
+    save(np.clip(1.15 - ro * 1.5, 0, 1), f'head_{role}_{part}_spec')
+    save(half(read_png(out(role, part + '_height.png')), 2048), f'head_{role}_{part}_height', jpg=False)
+
+# ---- skin
+ids, faces, uvs, _ = m.part('M_Face')
+face_set = set(ids.tolist())
+make('face', v[ids], faces, uvs, skinmat['face'], {a: d[ids] for a, d in DELTA.items()}, weights(v[ids], jawd[ids]))
+
+def cut(ids, faces, uvs, test):
+    nf, nu, k = [], [], 0
+    for f in faces:
+        if any(test(v[ids[i]]) for i in f): nf.append(f); nu += list(uvs[k:k + len(f)])
+        k += len(f)
+    used = sorted({i for f in nf for i in f}); r = {o: n for n, o in enumerate(used)}
+    return ids[used], [[r[i] for i in f] for f in nf], np.array(nu)
+
+ids, faces, uvs, _ = m.part('M_BackHead')
+ids, faces, uvs = cut(ids, faces, uvs, lambda p: p[1] > -13.0)  # open ring tucked under the collar
+keep = set(ids.tolist()) & face_set
+P, faces, uvs, deltas, jd = cluster(ids, faces, uvs, .85, keep)
+make('backhead', P, faces, uvs, skinmat['head'], deltas, weights(P, jd))
+
+tm = material(f'teeth_{role}', None, rough=.25); tm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.36, .31, .23, 1)
+gm = material(f'tongue_{role}', None, rough=.35); gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.16, .045, .05, 1)
+MOLARS = [(17039, 17606), (18679, 19246), (19247, 19813), (20884, 21450)]
+for name, mat, mats, cell in (('teeth', tm, 'M_Teeth', .28), ('tongue', gm, 'M_GumsTongue', .5)):
+    ids, faces, uvs, _ = m.part(mats)
+    if name == 'teeth':
+        k, nf, nu = 0, [], []
+        for f in faces:
+            if not any(a <= ids[f[0]] <= b for a, b in MOLARS): nf.append(f); nu += list(uvs[k:k + len(f)])
+            k += len(f)
+        used = sorted({i for f in nf for i in f}); r = {o: n for n, o in enumerate(used)}
+        ids, faces, uvs = ids[used], [[r[i] for i in f] for f in nf], np.array(nu)
+    P, faces, uvs, deltas, jd = cluster(ids, faces, uvs, cell)
+    make(name, P, faces, uvs, mat, deltas, weights(P, jd))
+
+em = material(f'eyes_{role}', save(read_png(out(role, 'sclera.png')), 'eye'), rough=.12)
+for side, bone, short in (('Left', 'eye_L', 'L'), ('Right', 'eye_R', 'R')):
+    ids, faces, uvs, _ = m.part('M_Sclera' + side)
+    n = len(ids); w = dict(head=np.zeros(n)); w[bone] = np.ones(n)
+    make(f'eye_{short}_mesh', v[ids], faces, uvs, em, {}, w)
+
+# ---- strands as ribbons
+def ribbons(name, lines, w0, w1, mat, bind_ids, sliced=1, up=None):
+    n, K, _ = lines.shape; R = np.random.default_rng(31)
+    skin = strands.Skin(m, v)
+    normals = np.array([skin.near(l[0])[1] for l in lines]) if up is None else np.tile(up, (n, 1))
+    t = np.gradient(lines, axis=1); side = np.cross(t, normals[:, None, :]); side /= np.linalg.norm(side, axis=2, keepdims=True) + 1e-9
+    wd = np.linspace(w0, w1, K)[None, :, None] * R.uniform(.7, 1.3, (n, 1, 1))
+    P = np.stack([lines - side * wd / 2, lines + side * wd / 2], 2).reshape(-1, 3)
+    u0 = R.integers(0, sliced, n) / sliced
+    faces, uvs = [], []
+    for s in range(n):
+        for k in range(K - 1):
+            a = s * K * 2 + k * 2
+            faces.append([a, a + 1, a + 3, a + 2])
+            va, vb = 1 - k / (K - 1), 1 - (k + 1) / (K - 1)
+            uvs += [(u0[s], va), (u0[s] + .999 / sliced, va), (u0[s] + .999 / sliced, vb), (u0[s], vb)]
+    # ride the nearest mesh vertex so lids, brows and scalp carry their strands through every morph
+    t_ = KDTree(len(bind_ids))
+    for i in bind_ids: t_.insert(Vector(v[i]), int(i))
+    t_.balance()
+    near = np.array([t_.find(Vector(p))[1] for p in P])
+    make(name, P, faces, np.array(uvs), mat, {a: d[near] for a, d in DELTA.items()}, weights(P, jawd[near]))
+
+from mathutils import Vector
+from mathutils.kdtree import KDTree
+
+def flat(name, rgb, rough):
+    mat = material(name, None, rough=rough); mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*rgb, 1); return mat
+
+lash_ids = m.part('M_EyeLashes')[0]
+skin_ids = m.part('M_Face', 'M_BackHead')[0]
+L_ = strands.lashes(m, v)[::3]
+ribbons('lashes', L_[:, [0, 2, 3, 5]], .035, .004, flat(f'lashes_{role}', (.018, .010, .008), .5), lash_ids, up=np.array((0, .3, 1.0)))
+ribbons('brows', strands.brows(m, v, count=520, K=4), .045, .006, flat(f'brows_{role}', (.075, .030, .016), .55), skin_ids)
+
+def hair_texture():
+    R = np.random.default_rng(8); H, W, S = 512, 512, 8
+    a = np.zeros((H, W), np.float32); shade = np.ones((H, W), np.float32)
+    yy = np.arange(H)
+    for s in range(S):
+        for _ in range(26):
+            x0 = s * 64 + R.uniform(5, 59); wob = R.uniform(0, 3); ph = R.uniform(0, 6.3); end = int(H * R.uniform(.55, 1.0)); tone = R.uniform(.55, 1.45)
+            x = x0 + wob * np.sin(yy / 90 + ph) + (s * 64 + 32 - x0) * .35 * (yy / H) ** 2
+            width = 1.5 * np.clip((end - yy) / (end * .5), 0, 1)
+            for dx in range(-2, 3):
+                xi = np.clip(np.round(x).astype(int) + dx, 0, W - 1)
+                al = np.clip(width + .5 - np.abs(xi - x), 0, 1) * (yy < end)
+                better = al > a[yy, xi]
+                shade[yy[better], xi[better]] = tone; a[yy, xi] = np.maximum(a[yy, xi], al)
+    rgb = np.array((.30, .130, .085), np.float32) * shade[..., None]
+    p = f'{D}/hair.png'; write_png(p, (np.clip(np.dstack([rgb, a]), 0, 1) * 255 + .5).astype(np.uint8)); return p
+
+H = strands.hair(m, v, count=2100, K=8, seed=5)
+H = H[:, [0, 1, 3, 5, 7]]
+ribbons('hair', H, .62, .18, material(f'hair_{role}', hair_texture(), rough=.42, alpha=True), skin_ids, sliced=8)
+
+tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in sc.collection.objects if o.type == 'MESH'}
+print('tris', tris, 'head without hair', sum(n for k, n in tris.items() if k != 'hair'))
+bpy.ops.export_scene.gltf(filepath=f'{D}/head_{role}.glb', export_format='GLB', export_yup=True, export_skins=True, export_morph=True,
+                          export_morph_normal=False, export_try_sparse_sk=True, export_animations=False, export_image_format='AUTO')
+print('morphs', len(DELTA), sorted(DELTA))
+print('bytes', os.path.getsize(f'{D}/head_{role}.glb'))

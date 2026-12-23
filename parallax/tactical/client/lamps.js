@@ -1,5 +1,5 @@
 // Lit storm lanterns: the hand-held model and the ones the crew throws.
-// createLamps(scene) -> { launch(from, to, seconds), update(dt) -> arrived[], catch(eye, dir, window), reset() }
+// createLamps(scene) -> { launch(from, to, seconds), update(dt) -> arrived[], hold(position, power), catch(eye, dir, window), reset() }
 // Three flying lamps and their lights exist from the start, so nothing recompiles mid-fight.
 import * as THREE from 'three'
 
@@ -61,9 +61,9 @@ export function createLamps(scene) {
     update(dt) {
       const arrived = []
       for (const lamp of pool) {
-        if (!lamp.live) continue
+        if (!lamp.live) { lamp.light.intensity = 0; continue }
         lamp.t += dt
-        if (lamp.t >= lamp.seconds) { arrived.push({ from: lamp.from.clone() }); drop(lamp) } else place(lamp)
+        if (lamp.t >= lamp.seconds) { arrived.push({ from: lamp.from.clone(), at: lamp.group.position.clone() }); drop(lamp) } else place(lamp)
       }
       return arrived
     },
@@ -77,6 +77,13 @@ export function createLamps(scene) {
         return true
       }
       return false
+    },
+    // Lend an idle light to a lamp that is in someone's hand or lying in the street. Call after update().
+    hold(position, power) {
+      const lamp = pool.find(l => !l.live && !l.light.intensity)
+      if (!lamp) return
+      lamp.light.intensity = power
+      lamp.light.position.copy(position)
     },
     flying: () => pool.filter(l => l.live),
     reset() { pool.forEach(drop) }

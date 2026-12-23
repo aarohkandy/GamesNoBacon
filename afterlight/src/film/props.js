@@ -160,6 +160,20 @@ function book(add, c, open) {
 
 const KINDS = {
   lamp: (add, c) => lampBody(add, c, 0xffd9a0),
+  cup(add, c) { // the lantern seated in the starter cup
+    add('iron', lathe([[0, 0], [.15, 0], [.155, .02], [.085, .03], [.095, .085], [.112, .095], [.108, .106], [.088, .1], [.078, .046], [0, .044]], 32), { tint: IRON });
+    for (let k = 0; k < 6; k++) add('brass', disc(.011, .012, .004, 10), { p: [Math.cos(k * PI / 3) * .128, .018, Math.sin(k * PI / 3) * .128], tint: BRASS });
+    add('cloth', tube([[-.11, .06, -.02], [-.2, .02, -.03], [-.25, .013, .07], [-.34, .013, .09]], .011, 24, 8), { tint: INK });
+    lampBody((name, g, o = {}) => add(name, g, { ...o, p: [o.p?.[0] ?? 0, (o.p?.[1] ?? 0) + .045, o.p?.[2] ?? 0] }), c, 0xfff0cc);
+  },
+  bandage(add, c) { // gauze off a burnt hand, the roll beside it
+    add('cloth', sheet((u, v) => [(u - .5) * .36 + Math.sin(v * 3) * .01, .006 + Math.max(0, Math.sin(u * 14)) * .012 * (1 - u), (v - .5) * .062 + Math.sin(u * 6) * .035], 40, 4), { tint: c });
+    add('cloth', cyl(.034, .034, .066, 24), { p: [.2, .034, -.01], r: [PI / 2, 0, -.1], tint: c });
+    for (const z of [-.044, .024]) for (const r of [.012, .024]) add('cloth', ring(r, .0016, 20), { p: [.2, .034, z], tint: 0x9a8f7c });
+    for (const [x, dz, r] of [[-.07, 0, .021], [-.035, .008, .012], [-.105, -.01, .008]]) add('cloth', disc(r, .0015, .0005, 14), { p: [x, .018, Math.sin((x / .36 + .5) * 6) * .035 + dz], s: [1.4, 1, .85], tint: 0x6e2a1e });
+    add('glaze', disc(.026, .042, .008), { p: [-.02, 0, -.11], tint: 0x6b4a2c });
+    add('iron', disc(.028, .008, .003), { p: [.05, 0, -.12], tint: IRON });
+  },
   cloth(add, c) { // a length hung from a short pole
     add('wood', cyl(.014, .014, .62, 10), { p: [0, .62, 0], r: [0, 0, PI / 2], tint: WOOD });
     add('cloth', drape(.5, .55, .22, .636), { tint: c });
@@ -280,14 +294,17 @@ const KINDS = {
       add('wax', ball(.014), { p: [x, .534, z], s: [1, .6, 1], tint: 0xd99a2b });
     }
   },
-  socks(add, c) { // a pair laid over a groyne post
+  socks(add, c) { // a pair wrung out over a groyne post, one hanging lower
     add('wood', cyl(.085, .1, .42, 14), { p: [0, .21, 0], tint: 0x5c4a38 });
     add('wood', disc(.087, .02, .006), { p: [0, .415, 0], tint: 0x756049 });
+    const flat = .4; // knit pressed flat: squash z, stretching the path to match
     for (const s of [-1, 1]) {
-      const x = s * .038;
-      add('cloth', tube([[x, .44, -.07], [x * 1.1, .455, 0], [x * 1.3, .44, .09], [x * 1.6, .33, .11], [x * 2, .22, .12], [x * 2.6, .19, .16]], .026, 28, 10), { tint: c });
-      add('cloth', ball(.028), { p: [x * 2.6, .19, .165], tint: 0x8a4a38 });
-      add('cloth', ring(.026, .006, 14), { p: [x, .44, -.072], tint: 0x8a4a38 });
+      const x = s * .04, drop = s < 0 ? 0 : .07;
+      const path = [[x, .31, -.11], [x, .43, -.095], [x, .458, 0], [x * 1.1, .43, .1], [x * 1.4, .31 - drop, .116], [x * 1.8, .255 - drop, .12], [x * 2.8, .235 - drop, .122], [x * 3.9, .228 - drop, .122]];
+      add('cloth', tube(path.map(([a, b, z]) => [a, b, z / flat]), .031, 40, 14), { s: [1, 1, flat], tint: c });
+      for (let k = 0; k < 4; k++) add('cloth', ring(.0315, .0028, 18), { p: [x, .312 + k * .011, -.11 + k * .0014], r: [PI / 2, 0, 0], s: [1, flat, 1], tint: 0x7a3d30 });
+      add('cloth', ball(.032), { p: [x * 1.65, .27 - drop, .119], s: [1, 1, flat], tint: 0x6a5f50 });
+      add('cloth', ball(.032), { p: [x * 3.9, .228 - drop, .122], s: [1.2, 1, flat], tint: 0x6a5f50 });
     }
   },
   bed(add, c, i) { // iron frame, made up
@@ -475,10 +492,11 @@ const KINDS = {
     add('wax', lathe([[.012, 0], [.024, .008], [.022, .075], [.012, .09], [0, .092]], 18), { p: [0, .062, 0], tint: c });
     add('cloth', tube([[0, .152, 0], [.01, .2, 0], [.09, .17, .02], [.11, .04, .08], [.2, .009, .06], [.27, .008, -.06]], .0075, 40, 8), { tint: c });
   },
-  mat(add, c, i) {
-    add('leather', rbox(.56, .065, .9, .028), { p: [0, .033, 0], r: [0, (i % 2 ? .05 : -.03), 0], tint: c });
-    for (const z of [-.22, .22]) add('cloth', rbox(.565, .068, .035, .008), { p: [0, .033, z], tint: INK });
-    add('cloth', rbox(.3, .022, .34, .01), { p: [.04, .078, .12], r: [0, .25, 0], tint: 0x9a927e });
+  mat(add, c, i) { // school gym mat, one blanket left on it
+    add('cloth', rbox(.56, .085, .9, .034), { p: [0, .043, 0], r: [0, (i % 2 ? .05 : -.03), 0], tint: c });
+    add('cloth', rbox(.566, .008, .906, .003), { p: [0, .043, 0], r: [0, (i % 2 ? .05 : -.03), 0], tint: 0x1f2830 });
+    for (const x of [-.2, .2]) add('leather', tube([[x - .05, .06, .45], [x, .03, .49], [x + .05, .06, .45]], .007, 10, 6), { tint: LEATHER });
+    if (i !== 1) add('cloth', folded(.34, .38, .09, .014), { p: [.04, 0, .12], r: [0, .25 - i * .3, 0], tint: 0x8c6a52 });
   },
   ladder(add, c) {
     for (const x of [-.18, .18]) add('iron', tube([[x, 0, .3], [x, 1.5, -.12], [x, 1.66, -.2], [x, 1.62, -.34]], .019, 24, 8), { tint: c });
@@ -631,7 +649,7 @@ export function makeProp(kind, color, count = 1) {
   meshes.forEach(mesh => { mesh.geometry.computeBoundingBox(); all.union(mesh.geometry.boundingBox); mesh.userData.prop = kind; });
   group.userData = {
     kind,
-    radius: Math.max(all.max.x, -all.min.x, all.max.z, -all.min.z, all.max.y / 2),
+    radius: Math.max(all.max.x, -all.min.x, all.max.z, -all.min.z, all.max.y * .65),
     height: all.max.y,
     dispose: () => meshes.forEach(mesh => mesh.geometry.dispose()),
   };

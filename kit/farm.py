@@ -5,12 +5,12 @@
   farm.py bake <script.py|file.blend> [more.py] [-- script args]
   farm.py sim  <game> --seeds 1-64 -- node scripts/matches.js {seed} 4
   farm.py setup --box NAME                       once per new box
-Options (before --): --out DIR, --no-build, --timeout SECONDS, --box NAME.
+Options (before --): --out DIR, --no-build (server copy has no dist, so only if your script builds itself), --timeout SECONDS, --box NAME, --cores N (default 8).
 SERVER FRAMES ARE FOR LOOKS AND LAYOUT ONLY (software WebGL on CPU). They say NOTHING about Mac frame rate.
 Your command runs in the game folder on a fresh copy of the Mac's working tree, at the SAME absolute paths,
 so scripts in your scratchpad work unchanged; do not wrap them in slot.py. playwright launches are redirected
 to the box's Chromium. New images, video, json and bake outputs come back to the path they would have on the Mac.
-Each capture gets 8 cores, its own network (fixed ports never clash) and is killed, children included, when it ends.
+Each capture gets its own cores, its own network (fixed ports never clash) and is killed, children included, when it ends.
 driver.mjs: export default async (page, url) => {menu clicks, waits}; optional export async function frame(page,i,t).
 clip steps the page and game server 16 ms per frame (62.5 fps, real speed). Audio clocks and CSS animation do not step.
 """
@@ -26,7 +26,8 @@ REPO = next((p for p in (os.path.join(os.path.dirname(HERE), "GamesNoBacon"), os
 GB = os.path.dirname(REPO or HERE)
 CONF = os.environ.get("FARM_SSH_CONF", os.path.join(GB, "downloads", "render-ssh.conf"))
 SSH = ["ssh", "-F", CONF, "-o", "ControlMaster=auto", "-o", "ControlPath=~/.ssh/farm-%C", "-o", "ControlPersist=20"]
-GL = os.environ.get("FARM_GL", "--use-angle=swiftshader --enable-unsafe-swiftshader")
+# Mesa llvmpipe through ANGLE: about 400 ms a frame at 1440x810, SwiftShader was 2600
+GL = os.environ.get("FARM_GL", "--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu")
 BLENDER = "$HOME/blender-5.3.1-linux-x64/blender"
 KEEP = "jpg jpeg png webp gif mp4 webm json txt csv log exr hdr glb gltf bin ktx2 blend npy wav ogg".split()
 
@@ -95,10 +96,19 @@ def die(msg):
 def ssh(box, script, data=None, out=subprocess.PIPE, tries=4):
     """Run a bash script on the box. Retries only when ssh itself fails (255)."""
     for n in range(tries):
-        r = subprocess.run(SSH + [box, "bash -c " + shlex.quote(script)], input=data, stdout=out, stderr=subprocess.PIPE)
+        r = run(SSH + [box, "bash -c " + shlex.quote(script)], input=data, stdout=out)
         if r.returncode != 255 or n == tries - 1:
             return r
         time.sleep(3 * (n + 1))
+
+
+def run(cmd, **kw):
+    # stderr goes to a file: the lingering ssh master keeps a pipe open and would stall every first call
+    with tempfile.TemporaryFile() as err:
+        r = subprocess.run(cmd, stderr=err, **kw)
+        err.seek(0)
+        r.stderr = err.read()
+    return r
 
 
 def wake(box):
@@ -164,6 +174,7 @@ def sync(box):
     if url:  # the box pulls what GitHub already has; rsync then only sends what differs
         ssh(box, f"""M=$HOME/gamesnobacon/mirror/GamesNoBacon; mkdir -p $M && cd $M || exit 0
 [ -d .git ] || {{ git init -q && git remote add origin {shlex.quote(url)}; }}
+[ -n "$(find .git/FETCH_HEAD -mmin -5 2>/dev/null)" ] && exit 0
 git fetch -q --depth 1 origin full-games || exit 0
 [ "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse -q --verify HEAD)" ] || git checkout -qf FETCH_HEAD""")
     skip = "node_modules dist .git test-results artifacts Gameplay .cache handoff __pycache__ .DS_Store".split()
@@ -171,12 +182,28 @@ git fetch -q --depth 1 origin full-games || exit 0
     for src, name, extra in ((REPO, "GamesNoBacon", ["--exclude=/kit"]),
                              (os.path.join(GB, "kit"), "kit", ["--exclude=out", "--exclude=.slot*", "--exclude=face-test"])):
         for n in range(3):
-            r = subprocess.run(base + extra + [src + "/", f"{box}:gamesnobacon/mirror/{name}/"], capture_output=True, text=True)
+            r = run(base + extra + [src + "/", f"{box}:gamesnobacon/mirror/{name}/"], stdout=subprocess.DEVNULL)
             if r.returncode in (0, 23, 24):  # 23/24: a file changed or vanished while agents edit the tree
                 break
             time.sleep(3)
         else:
-            die("rsync failed: " + r.stderr[-400:])
+            die("rsync failed: " + r.stderr.decode(errors="replace")[-400:])
+
+
+def shared_sync(box):
+    """One sync at a time; a job that queued behind a sync which started after it asked just uses that one."""
+    asked = time.time()
+    with open(os.path.join(HERE, ".slot-farm-" + box), "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock.seek(0)
+        if float(lock.read() or 0) >= asked:
+            return
+        began = time.time()
+        ssh(box, "mkdir -p ~/gamesnobacon/{mirror,jobs,lock}")
+        sync(box)
+        lock.seek(0)
+        lock.truncate()
+        lock.write(str(began))
 
 
 SETUP = r"""set -e
@@ -205,7 +232,7 @@ def main():
     cut = argv.index("--") if "--" in argv else len(argv)
     head, tail = argv[:cut], argv[cut + 1:]
     opt = {"--out": None, "--timeout": "1800" if mode in ("bake", "sim") else "900", "--box": next(iter(BOXES)),
-           "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None}
+           "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None, "--cores": "8"}
     build, pos = True, []
     while head:
         a = head.pop(0)
@@ -261,14 +288,15 @@ def main():
             cmd = [os.path.realpath(t) if t.startswith("/tmp/") else t for t in cmd]
             inputs = externals(cmd, cwd)
 
+    cores = max(2, min(int(opt["--cores"]), ncores))
     J = f"$HOME/gamesnobacon/jobs/{job}"
     lines = [f"cd {shlex.quote(cwd)}",
              "export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH",
              "export FARM_CHROME=$(ls $HOME/gamesnobacon/pw/chromium-*/chrome-linux64/chrome | sort -V | tail -1)",
-             f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs LP_NUM_THREADS=8"]
-    if mode in ("shot", "clip"):  # queue for 8 free cores, then pin everything to them
-        lines.append(f"""while :; do for ((i=0;i<{ncores // 8};i++)); do exec 9>$HOME/gamesnobacon/lock/cpu$i
-  flock -n 9 && break 2; done; sleep 1; done; taskset -pc $(({first}+i*8))-$(({first}+i*8+7)) $$ >/dev/null""")
+             f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs LP_NUM_THREADS={cores}"]
+    if mode in ("shot", "clip"):  # queue for a free block of cores, then pin everything to it
+        lines.append(f"""while :; do for ((i=0;i<{ncores // cores};i++)); do exec 9>$HOME/gamesnobacon/lock/cpu{cores}_$i
+  flock -n 9 && break 2; done; sleep 1; done; taskset -pc $(({first}+i*{cores}))-$(({first}+i*{cores}+{cores - 1})) $$ >/dev/null""")
     if build:
         lines.append("npm run --silent --if-present build || exit 90")
     if mode == "bake":
@@ -302,25 +330,21 @@ def main():
         add("private/farm/clip.mjs", CLIP.encode())
         add("job.sh", ("\n".join(lines[:-1]) + "\n" + lines[-1] + "\nrc=$?\n" + f"echo $rc > {J}/rc\n").encode())
 
-    with open(os.path.join(HERE, ".slot-farm"), "w") as lock:  # one sync at a time from this Mac
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        ssh(box, "mkdir -p ~/gamesnobacon/{mirror,jobs,lock}")
-        sync(box)
-        game_dir = os.path.relpath(cwd, REPO)
-        prep = f"""set -e; B=$HOME/gamesnobacon; J={J}
+    shared_sync(box)
+    game_dir = os.path.relpath(cwd, REPO)
+    prep = f"""set -e; B=$HOME/gamesnobacon; J={J}
 find $B/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
 export PATH=$B/tools/node/bin:$PATH
 cd $B/mirror/GamesNoBacon/{shlex.quote(game_dir)}
 if [ -f package-lock.json ] && [ "$(sha1sum < package-lock.json)" != "$(cat node_modules/.farm-lock 2>/dev/null)" ]; then
   npm ci --no-audit --no-fund >&2; sha1sum < package-lock.json > node_modules/.farm-lock; fi
 mkdir -p $J/gb $J/private/tmp {' '.join('$J/' + shlex.quote(p) for p in pads)}
-cp -al $B/mirror/. $J/gb/
-rm -rf $J/gb/GamesNoBacon/.git
+rsync -a --exclude=.git --link-dest=$B/mirror/ $B/mirror/ $J/gb/ || [ $? = 24 ]
 tar -xzf - -C $J
 touch $J/stamp"""
-        r = ssh(box, prep, data=buf.getvalue())
-        if r.returncode:
-            die("prepare failed: " + r.stderr.decode(errors="replace")[-600:])
+    r = ssh(box, prep, data=buf.getvalue())
+    if r.returncode:
+        die("prepare failed: " + r.stderr.decode(errors="replace")[-600:])
     t1 = time.time()
 
     start = f"""J={J}; [ -e $J/started ] && exit 0; touch $J/started

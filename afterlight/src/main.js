@@ -8,6 +8,11 @@ import { Soundscape } from './audio.js';
 import { DialogueTrack, createReplay } from './dialogue.js';
 import { voiceCatalog } from './voice-catalog.js';
 import { createFilm } from './film/film.js';
+import { considerFor } from './film/moves.js';
+import { beatAfter, knockAnswers, pressure } from './film/beats.js';
+import { bindHold } from './film/hold.js';
+import { montage } from './film/kept.js';
+import { endings as stagings } from './film/endings.js';
 import { mountChart } from './chart.js';
 import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
@@ -54,6 +59,7 @@ let audioReady = false, hideWarning = 0, eventTimer = 0;
 let frame = 0, music = '', reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
+let beaten = false, held = false, holds = [], keeping = null, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
 const atChoices = () => game.line === game.node.lines.length && !game.ended;
@@ -141,7 +147,7 @@ async function unlock() {
 // where the story has no set.
 function changeScene(mood, spec) {
   if (music !== mood) { music = mood; sound.scene(mood); }
-  app.dataset.film = film.show({node:game.node, ...spec, mood}) ? 'set' : 'black';
+  app.dataset.film = film.show({node:game.node, state:game.state, ...spec, mood}) ? 'set' : 'black';
 }
 function screenMode(mode) { view = mode; app.dataset.view = mode; }
 function clearView() {
@@ -151,6 +157,12 @@ function clearView() {
   committing = 0;
   voice.stop();
   clearTimeout(nextLine);
+  clearTimeout(knockTimer);
+  beaten = held = false;
+  knocks = 0;
+  keeping = null;
+  holds.splice(0).forEach(h => h.dispose());
+  sound.music(true);
   cancelAnimationFrame(frame);
   interaction?.destroy();
   interaction = null;
@@ -172,19 +184,11 @@ function feedback(text, glyph = 'lantern') {
   echo.classList.add('visible');
   eventTimer = window.setTimeout(() => echo.classList.remove('visible'), 3400);
 }
-// The person a choice will cost, and how their face takes it.
-function faceFor(choice) {
-  const [bond, delta = 0] = Object.entries(choice.bond || {})[0] || [];
-  const on = bond || /\b(Sil|Teo|Ines|Oda)\b/.exec(choice.label)?.[1].toLowerCase() ||
-    (/lantern/i.test(choice.label) ? 'lantern' : 'mara');
-  const up = Number(delta) > 0, down = Number(delta) < 0;
-  return {on, brow:up ? .35 : down ? -.3 : 0, smile:up ? .15 : 0, frown:down ? .3 : 0, eyesDown:down};
-}
 function weigh(id) {
   clearTimeout(weighTimer);
   if (view !== 'choices' || committing || suspended()) return;
   const choice = game.choices.find(c => c.id === id);
-  if (choice) weighTimer = window.setTimeout(() => film.consider(faceFor(choice)),150);
+  if (choice) weighTimer = window.setTimeout(() => film.consider(considerFor(game.node,choice,game.state)),150);
 }
 function header() {
   const {node} = game;
@@ -273,7 +277,7 @@ function take(choiceId) {
     voice.stop();
     cancelAnimationFrame(frame);
     clock = null;
-    film.consider(faceFor(choice));
+    film.consider(considerFor(game.node,choice,game.state));
     screen.querySelector('.dilemma')?.classList.add('decided');
     screen.querySelector(`[data-choice="${choice.id}"]`)?.classList.add('chosen');
     committing = window.setTimeout(commit,1200);
@@ -288,7 +292,7 @@ function advance() {
   if (atChoices() && isLinear()) { take(game.choices[0].id); return; }
   sound.cue('advance');
   save();
-  render(previousChapter !== game.node.chapter,firstEnding);
+  render(previousChapter !== game.node.chapter,firstEnding,game.ended);
 }
 function textFor(line) { return dynamic(line[1],game.state); }
 function artFor(line) { return dynamic(line?.[2] || game.node.art,game.state); }
@@ -298,18 +302,35 @@ function readLine() {
   voice.setPaused(suspended());
   voice.start(line[0],textFor(line));
 }
+// After the voice (or the time it takes to read): the written silence, if the line has one, then auto-play.
 function scheduleAuto() {
   clearTimeout(nextLine);
-  if (view !== 'line' || !auto || suspended()) return;
+  if (view !== 'line' || suspended()) return;
+  const beat = !beaten && beatAfter(game.node.id, game.line);
+  if (!auto && !beat) return;
   const words = textFor(game.node.lines[game.line]).split(/\s+/).length;
   const reading = Math.max(3050, 1000 + words * 365);
   const voiceTime = voice.speaking ? voice.remaining * 1000 + 480 : 0;
   const finish = () => {
     if (voice.speaking) {
       nextLine = window.setTimeout(finish, Math.max(260,voice.remaining * 1000 + 260));
-    } else advance();
+    } else if (beat) hush(beat);
+    else advance();
   };
-  nextLine = window.setTimeout(finish, Math.max(reading,voiceTime));
+  nextLine = window.setTimeout(finish, Math.max(beaten ? 0 : reading,voiceTime));
+}
+// Music out, rain stays. Input still skips.
+function hush(beat) {
+  beaten = true;
+  sound.music(false);
+  if (beat.knocks) {
+    sound.knock(beat.knocks,{soft:!beat.flame});
+    if (beat.flame) film.flare(beat.flame,beat.knocks);
+  }
+  nextLine = window.setTimeout(() => {
+    sound.music(true);
+    if (auto) advance();
+  }, beat.seconds * 1000);
 }
 function dialogue() {
   const {node,line} = game;
@@ -343,6 +364,18 @@ function decision(art) {
       <span class="number"><span>${i+1}</span></span>
       <span class="option"><strong>${c.label}</strong>${c.hint ? `<small>${c.hint}</small>` : ''}</span>
       ${icon('chevron')}</button>`).join('')}</div></section>`;
+  // Some choices are held, let go or tapped (hold.js). The clock waits while a hand is on one.
+  for (const c of offered.filter(c => c.hold)) {
+    holds.push(bindHold(screen.querySelector(`[data-choice="${c.id}"]`), c, {
+      reducedMotion:reduced(), onCommit:() => take(c.id),
+      onProgress:(p, down) => {
+        held = down;
+        film.pressure(p ? {push:.25 * p, flame:1} : null);
+        if (c.hold.mode === 'keep') sound.voyage(down ? p : null);
+        else if (p) sound.cue('rotate');
+      },
+    }));
+  }
 }
 function revealEnding(focus = false) {
   clearTimeout(endTimer);
@@ -379,12 +412,54 @@ function summary(firstEnding) {
     <h1>${node.title}</h1>
     <div class="rule"><i></i></div><p>${dynamic(summaries[node.id],game.state)}</p>
     <div class="ending-details" ${firstEnding ? 'hidden' : ''}>
+    ${game.history.some(e => e.id === 'truth') ? '<button class="text-link knock" data-do="knock"><kbd>K</kbd> Knock</button>' : ''}
     <div class="ending-progress">${num(game.endings.length)} / ${endings.length} endings &nbsp; · &nbsp; ${choice.label}</div>
     <nav aria-label="Story complete">${menuItem('chart','Explore story chart')}${menuItem('after','Read the last delivery')}${menuItem('retry','Revisit last decision')}${menuItem('home','Main menu')}</nav>
     </div></section>`;
   scheduleEnding();
 }
-function render(cut = false,firstEnding = false) {
+// Knock back: three from the player, then 2.5 s of rain. Whether anyone answers is never said.
+function knock() {
+  if (view !== 'end' || suspended() || knocks >= 3 || !screen.querySelector('.knock')) return;
+  knocks++;
+  sound.knock(1);
+  film.flare(.2,1);
+  if (knocks < 3) return;
+  sound.music(false);
+  knockTimer = window.setTimeout(() => {
+    if (knockAnswers(game.state,stagings[game.node.id])) { sound.knock(3,{soft:true}); film.flare(.15,3); }
+    knockTimer = window.setTimeout(() => sound.music(true),2500);
+  },2500);
+}
+// What you kept: the faces you were looking at when you chose, before the ending's title.
+function remember(shots, done) {
+  screenMode('line');
+  header();
+  auto = false;
+  sound.music(false);
+  screen.innerHTML = `<button class="kept" data-do="skip-kept" aria-label="Skip"><span class="next">Skip ${icon('chevron')}</span></button>`;
+  let i = 0;
+  const finish = () => { if (keeping) { keeping = null; done(); } };
+  const step = () => {
+    if (suspended()) { nextLine = window.setTimeout(step,300); return; }
+    if (i === shots.length) {
+      film.black();
+      app.dataset.film = 'black';
+      screen.replaceChildren();
+      sound.knock(3);
+      nextLine = window.setTimeout(finish,1900);
+      return;
+    }
+    const s = shots[i++];
+    app.dataset.film = film.show({...s, state:game.state}) ? 'set' : 'black';
+    voice.stop();
+    if (voiced && prefs.voices) voice.start(s.speaker,s.text);
+    nextLine = window.setTimeout(step,4000);
+  };
+  keeping = finish;
+  step();
+}
+function render(cut = false,firstEnding = false,kept = false) {
   clearView();
   const {node, line} = game;
   const art = game.ended ? node.epilogue :
@@ -401,6 +476,10 @@ function render(cut = false,firstEnding = false) {
     interaction = film.walk(screen,{onDone:() => { walked = true; render(); }});
     syncPause();
     return;
+  }
+  if (game.ended && kept && film.ok) {
+    const shots = montage(game.history,nodes);
+    if (shots.length) { remember(shots,() => render(cut,firstEnding)); syncPause(); return; }
   }
   screenMode(game.ended ? 'end' : atChoices() ? node.interaction || 'choices' : 'line');
   header();
@@ -463,8 +542,13 @@ function startClock(seconds) {
   clock = {remaining:seconds, now:performance.now(), last:seconds, tick};
   function tick(now) {
     if (token !== renderCount || !clock || suspended()) return;
-    clock.remaining -= (now - clock.now)/1000;
+    if (!held) clock.remaining -= (now - clock.now)/1000;
     clock.now = now;
+    if (!held) {
+      const squeeze = pressure(1 - clock.remaining / seconds);
+      film.pressure({push:reduced() ? 0 : squeeze.push, flame:squeeze.flame});
+      sound.heartbeat(squeeze.heartbeatHz);
+    }
     if (clock.remaining <= 0) { take(fallback.id); return; }
     const left = Math.ceil(clock.remaining);
     if (left !== clock.last) {
@@ -634,6 +718,8 @@ function command(id) {
   if (id !== 'advance') sound.cue(id === 'back' ? 'close' : 'select');
   switch (id) {
     case 'advance': advance(); break;
+    case 'knock': knock(); break;
+    case 'skip-kept': keeping?.(); break;
     case 'reveal': revealEnding(); break;
     case 'after': openPanel('notes',1); break;
     case 'auto': toggleAuto(); break;
@@ -745,7 +831,9 @@ window.addEventListener('keydown',event => {
     revealEnding(true);
     return;
   }
+  if (keeping) { if (['enter',' ','arrowright'].includes(key)) { event.preventDefault(); clearTimeout(nextLine); keeping(); } return; }
   if (interaction) { interaction.key?.(event); return; }
+  if (key === 'k' && view === 'end') { knock(); return; }
   if (key === 'v' && view === 'line') { command('voices'); return; }
   if (key === 'a' && view === 'line') { toggleAuto(); return; }
   if (view === 'choices' && /^[1-9]$/.test(key)) {

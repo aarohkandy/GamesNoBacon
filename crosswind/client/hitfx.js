@@ -47,7 +47,7 @@ function smearImage() {
     const x = 256 + spread * 420
     const fall = 1 - Math.min(1, Math.abs(spread) * 1.5)
     const y = 62 + spread * spread * 190 + (random() - .5) * 74 * fall
-    ctx.fillStyle = `rgba(${14 + random() * 34 | 0},${4 + random() * 7 | 0},${3 + random() * 5 | 0},${(.1 + random() * .34) * fall})`
+    ctx.fillStyle = `rgba(${14 + random() * 34 | 0},${4 + random() * 7 | 0},${3 + random() * 5 | 0},${(.18 + random() * .46) * fall})`
     ctx.beginPath()
     ctx.ellipse(x, y, 5 + random() * 46 * fall, 1 + random() * 8 * fall, spread * .55 + (random() - .5) * .12, 0, Math.PI * 2)
     ctx.fill()

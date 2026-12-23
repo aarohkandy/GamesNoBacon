@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { makeSurfaces, groundOcclusion } from './arena-surfaces.js'
+import { northern } from './scenery-mesh.js'
 
 // The architecture is static. Batch the many mouldings and boards into one
 // indexed mesh per material instead of submitting thousands of little meshes.
@@ -12,10 +13,14 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       batch = { positions: [], normals: [], colours: [], indices: [], uvs: [] }
       batches.set(kind, batch)
     }
-    let tone = tones.get(colour)
+    const lit = kind === 'graphics' || kind === 'glow' || kind === 'glazing' || kind === 'lightPool' || kind === 'weather'
+    const key = colour + (lit ? 'k' : '')
+    let tone = tones.get(key)
     if (!tone) {
       tone = new THREE.Color(colour)
-      tones.set(colour, tone)
+      // Painted boards and lamps keep their own colour.
+      if (!lit) northern(tone)
+      tones.set(key, tone)
     }
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
     const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]
@@ -83,7 +88,8 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       const overlay = name === 'weather' || name === 'lightPool'
       const paint = new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: name === 'metal' ? .64 : .94,
+        // Dawn damp: the quay holds a film of water.
+        roughness: name === 'metal' ? .5 : name === 'paving' ? .5 : .9,
         metalness: name === 'metal' ? .23 : 0,
         map: name === 'graphics' || overlay ? atlas : maps[name] || null,
         transparent: overlay,

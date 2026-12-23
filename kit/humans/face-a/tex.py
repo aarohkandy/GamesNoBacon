@@ -147,13 +147,13 @@ col = mix(col, (.66, .36, .34), np.clip(nosew * .50 + cheeks * .28 + ears * .5 +
 col = mix(col, (.45, .33, .35), np.clip(under * (.6 + .4 * n3), 0, 1) * .55)
 col = mix(col, (.56, .31, .30), lid * .55)
 beardc = beard * (.6 + .8 * n2)
-col = mix(col, col * np.float32((.82, .85, .87)), np.clip(beardc, 0, 1))
+col = mix(col, col * np.float32((.89, .91, .92)), np.clip(beardc, 0, 1))
 d, r = worley(P, .085, 20)
 stub = smooth(.026, .012, d) * beard * (r < .8)
-col = mix(col, (.30, .18, .13), stub * .65)
+col = mix(col, (.30, .18, .13), stub * .48)
 d, r = worley(P, .36, 30)
-freck = smooth(.085, .03, d + (n4 - .5) * .05) * (r < .28) * np.clip(g(P, nose + (0, .8, -1), 4.2) + forehead * .25, 0, 1)
-col = mix(col, (.50, .32, .22), freck * (.18 + .3 * r / .28 * .5))
+freck = smooth(.085, .03, d + (n4 - .5) * .05) * (r < .065) * np.clip(g(P, nose + (0, .8, -1), 3.2) + forehead * .15, 0, 1)
+col = mix(col, (.50, .32, .22), freck * (.08 + .6 * r))
 d, r = worley(P, .9, 40)
 mole = smooth(.11, .06, d) * (r < .035) * front
 col = mix(col, (.30, .18, .14), mole * .8)
@@ -170,7 +170,7 @@ h = (vnoise(P, .8, 6) - .5) * .012 + (vnoise(P, .24, 7) - .5) * .007 + (n4 - .5)
 h += (vnoise(P, .028, 8) - .5) * .0016
 d, r = worley(P, .068, 60)
 pore = smooth(.030, .006, d) * (.35 + r) * (1 - np.clip(lips * 2, 0, 1))
-depth = .0042 * (1 + 2.0 * np.clip(nosew, 0, 1) + .9 * np.clip(cheeks, 0, 1))
+depth = .0058 * (1 + 2.0 * np.clip(nosew, 0, 1) + .9 * np.clip(cheeks, 0, 1))
 h -= pore * depth
 d2, _ = worley(P, .15, 61)
 h += smooth(.02, .09, d2) * .0022  # skin cell plates
@@ -194,7 +194,7 @@ for gx in (-.42, .50):
 h += stub * .006
 
 # ---- roughness
-rough = .52 - .14 * np.clip(nosew, 0, 1) - .07 * forehead - .04 * np.clip(cheeks, 0, 1)
+rough = .54 - .09 * np.clip(nosew, 0, 1) - .07 * forehead - .04 * np.clip(cheeks, 0, 1)
 rough += (n3 - .5) * .16 + (n2 - .5) * .10 + pore * .12 + beard * .05 + scalp * .06
 rough = rough + (.33 + (n4 - .5) * .2 - rough) * np.clip(lips, 0, 1)
 rough = rough + (.26 - rough) * lid * lid
