@@ -68,7 +68,7 @@ const develop = /* glsl */ `
       occlusion += smoothstep(bias,bias+.085,separation) * (1. - smoothstep(.12,.94,separation));
       dir = mat2(-.73737,-.67549,.67549,-.73737) * dir;
     }
-    return 1. - occlusion * .064;
+    return 1. - occlusion * .095;
   }
   vec3 spray(vec3 origin, vec3 ray, float reach) {
     // Approximate scattering along the viewing ray, stopping on scene depth.

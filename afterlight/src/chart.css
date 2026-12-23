@@ -317,6 +317,24 @@
   mask-image: linear-gradient(black 56%, transparent 100%);
   animation: ac-appear .32s ease both;
 }
+.ac-root .ac-plate {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 14px var(--ac-inset) 18px;
+  width: auto;
+  padding: 16px;
+  text-align: center;
+  background: #123a3f;
+  border: 2px solid #e8dcc0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 3px #123a3f, inset 0 0 0 4px #e8dcc066, inset 0 -18px 30px #0004;
+  mask-image: none;
+}
+.ac-root .ac-plate .ac-title { margin: 0; color: #f4ead2 }
+.ac-root .ac-plate .ac-place { margin: 0; color: #e8dcc0 }
 .ac-root .ac-sealed {
   display: grid;
   place-items: center;
@@ -508,14 +526,7 @@
     transition: none !important;
   }
 }
-.ac-root .ac-still { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 60% 37% }
 .ac-root .ac-result { display: block; margin-top: 2px; color: var(--ac-dim); font: 400 11px/1.4 var(--ac-fine) }
-@media (max-width: 835px) and (orientation: portrait) {
-  .ac-root .ac-still[data-still="mara"] { object-position: 84% 40% }
-  .ac-root .ac-still[data-still="ines"] { object-position: 89% 40% }
-  .ac-root .ac-still[data-still="sil"] { object-position: 30% 40% }
-  .ac-root .ac-still[data-still="teo"] { object-position: 49% 40% }
-}
 .ac-root .ac-synopsis {
   margin-top: clamp(18px, 2.8vh, 32px);
   font: 400 calc(clamp(16px,1.22vw,20px) * var(--type-scale,1))/1.5 var(--ac-display);

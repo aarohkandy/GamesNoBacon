@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8"><title>kit/motion example</title>
+<style>body{margin:0;background:#555}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Serve with test.mjs (it maps /three/, /motion/ and /humans/). ?body=mara&clip=walk
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadMotion, Motion } from '/motion/motion.js';
+
+const q = new URLSearchParams(location.search);
+const names = (await (await fetch('/motion/clips/manifest.json')).json()).map(c => c.name);
+const lib = await loadMotion(new URL('/motion/clips/', location.href), names);
+const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.append(renderer.domElement);
+const scene = new T.Scene();
+scene.background = new T.Color(0x8a9098);
+scene.add(new T.HemisphereLight(0xdde4ee, 0x3a342c, 1.6));
+const sun = new T.DirectionalLight(0xffffff, 2.4);
+sun.position.set(3, 5, 4); sun.castShadow = true; scene.add(sun);
+const floor = new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshStandardMaterial({ color: 0x55524c }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const grid = new T.GridHelper(20, 40, 0x333333, 0x444444); scene.add(grid);
+const camera = new T.PerspectiveCamera(32, innerWidth / innerHeight, .1, 100);
+camera.position.set(2.6, 1.6, 3.6); camera.lookAt(0, .95, 0);
+
+const gltf = await new GLTFLoader().loadAsync(`/humans/${q.get('body') ?? 'mara'}.glb`);
+const model = gltf.scene;
+model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+scene.add(model);
+const motion = new Motion(model, lib);
+motion.play(q.get('clip') ?? 'idle', { fade: 0 });
+window.motion = motion; window.T = T; window.scene = scene; window.camera = camera; window.model = model;
+window.frame = (t, dt = 1 / 30) => { for (let i = 0; i < t / dt; i++) motion.update(dt); renderer.render(scene, camera); };
+window.ready = true;
+</script>

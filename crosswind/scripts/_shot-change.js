@@ -12,7 +12,7 @@ const views = {
   chandlery: [1, face(-11.6, 10.6, -14.2, 8, -.08), [6, 12.8]],
   crane: [2, face(23.3, 23.4, 23.2, 17.9, .17), [.95, 4]],
   fusebox: [3, face(-4.4, 4, -6.9, 5.6, -.08), [.3, 6]],
-  avenue: [3, face(1.6, 12.5, 0, -12, .04), [1.5]],
+  avenue: [3, face(1.6, 14.5, 0, -12, .02), [.3, 2.5]],
   caps: [null, face(-12.3, 28.3, -12.3, 24.5, -.5), []]
 }
 const inspection = `
@@ -38,6 +38,11 @@ const inspection = `
     const draw = renderer.draw
     window.sim = 0
     renderer.draw = (...a) => { window.sim += a[2]; return draw(...a) }
+  }
+  window.stand = () => {
+    const spots = [[-1.4,4.2],[2.6,-3.6],[.4,-12]]
+    spots.forEach(([x,z], i) => Object.assign(survey.players[i+5], {x,y:0,z,yaw:Math.PI,alive:true,hidden:false,vx:0,vz:0}))
+    snapshot(survey)
   }
   window.die = () => {
     const spots = [[-12.9,24.6],[-11.8,25.1],[-13.3,25.7],[-11.4,24.3],[-12.4,23.9]]
@@ -72,6 +77,7 @@ try {
     const [bit, cam, times] = views[name]
     await page.evaluate(a => window.look(...a), [...cam, 0])
     await pass(.9)
+    if (name === 'avenue') await page.evaluate(() => window.stand())
     if (bit === null) {
       await page.evaluate(() => window.die())
       await pass(.6)

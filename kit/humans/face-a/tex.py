@@ -161,16 +161,16 @@ lipc = np.tile(np.float32((.575, .360, .350)), (len(P), 1)) * (1 + (n3 - .5) * .
 lipc = mix(lipc, col, smooth(.55, .05, lips) * .5)
 col = col + (lipc - col) * np.clip(lips * 1.15, 0, 1)[:, None]
 col = mix(col, (.30, .13, .12), inner.astype(np.float32) * .6)
-col = mix(col, (.36, .21, .15), brow * (.25 + .55 * n4))
+col = mix(col, (.36, .21, .15), brow * (.18 + .4 * n4))
 d, r = worley(P, .11, 50)
-col = mix(col, (.24, .15, .12), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
+col = mix(col, (.42, .20, .12), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
 
 # ---- height (cm)
 h = (vnoise(P, .8, 6) - .5) * .012 + (vnoise(P, .24, 7) - .5) * .007 + (n4 - .5) * .0028
 h += (vnoise(P, .028, 8) - .5) * .0016
 d, r = worley(P, .068, 60)
 pore = smooth(.030, .006, d) * (.35 + r) * (1 - np.clip(lips * 2, 0, 1))
-depth = .0038 * (1 + 2.0 * np.clip(nosew, 0, 1) + .9 * np.clip(cheeks, 0, 1))
+depth = .0047 * (1 + 2.0 * np.clip(nosew, 0, 1) + .9 * np.clip(cheeks, 0, 1))
 h -= pore * depth
 d2, _ = worley(P, .15, 61)
 h += smooth(.02, .09, d2) * .0022  # skin cell plates

@@ -1,8 +1,6 @@
 // Blackwater 1947 materials: blued and bright steel, oiled walnut, brass,
 // Bakelite, worn leather and greatcoat wool. All maps are generated in code.
 import * as THREE from 'three'
-import { rainFilm } from './equipment-surfaces.js'
-import { mapId } from '../shared/arena.js'
 
 const { clamp, smoothstep } = THREE.MathUtils
 let seed = 4177
@@ -162,31 +160,28 @@ function woolMaps() {
 let cache
 export function weaponMaterials() {
   if (cache) return cache
-  const steel = steelMaps(), walnut = walnutMaps(), leather = leatherMaps(), wool = woolMaps(), rain = rainFilm()
-  // Beads of rain sit on the oil: they only perturb the clear coat. The other
-  // maps are dry, so the coat there is a thin smooth oil.
-  const wet = (amount) => mapId === 'storm'
-    ? { clearcoat: amount, clearcoatRoughness: 0.08, clearcoatNormalMap: rain.normal, clearcoatNormalScale: new THREE.Vector2(0.5, 0.5) }
-    : { clearcoat: amount * 0.4, clearcoatRoughness: 0.2 }
+  const steel = steelMaps(), walnut = walnutMaps(), leather = leatherMaps(), wool = woolMaps()
+  // No clear coat anywhere: varnish on wood and lacquer on steel read as toys.
+  // Blueing is nearly black; the bright metal is in the worn edges.
   const metal = (color, roughness, extra = {}) => new THREE.MeshPhysicalMaterial({
-    ...steel, color, roughness, metalness: 1, vertexColors: true, envMapIntensity: 1.9,
-    normalScale: new THREE.Vector2(0.6, 0.6), ...wet(0.28), ...extra,
+    ...steel, color, roughness, metalness: 1, vertexColors: true, envMapIntensity: 1.25,
+    normalScale: new THREE.Vector2(0.8, 0.8), ...extra,
   })
   const cloth = (color, sheen = 0x555b66) => new THREE.MeshPhysicalMaterial({
     ...wool, color, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.45,
     sheen: 0.55, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.75,
   })
   cache = {
-    steel: metal(0x34404f, 0.5),
-    bright: metal(0x8f8d86, 0.42),
-    brass: metal(0xb98f4a, 0.46, { envMapIntensity: 1.5 }),
+    steel: metal(0x28282a, 0.66),
+    bright: metal(0x6f6c65, 0.6),
+    brass: metal(0x8f7038, 0.66),
     walnut: new THREE.MeshPhysicalMaterial({
-      ...walnut, color: 0xc9bbb2, roughness: 0.72, metalness: 0, vertexColors: true, envMapIntensity: 0.7,
-      normalScale: new THREE.Vector2(0.45, 0.45), ...wet(0.2),
+      ...walnut, color: 0xb6a59a, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.45,
+      normalScale: new THREE.Vector2(0.9, 0.9), specularIntensity: 0.45,
     }),
     bakelite: new THREE.MeshPhysicalMaterial({
-      color: 0x2a140c, map: steel.map, roughnessMap: steel.roughnessMap, roughness: 0.45, metalness: 0,
-      vertexColors: true, envMapIntensity: 1.3, ...wet(0.6),
+      color: 0x24120a, map: steel.map, roughnessMap: steel.roughnessMap, roughness: 0.75, metalness: 0,
+      vertexColors: true, envMapIntensity: 0.8,
     }),
     leather: new THREE.MeshPhysicalMaterial({
       ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.9,

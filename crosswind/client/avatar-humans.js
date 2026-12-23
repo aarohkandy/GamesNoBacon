@@ -4,34 +4,71 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { fabric, fold, mask, weather } from './avatar-cloth.js'
+import { motionFrom, retarget } from './avatar-motion.js'
 
 export const files = ['coat_male', 'coat_female', 'work_male', 'work_female']
 // Cap crown ends near the top of the server head zone (eye height + 0.25).
 export const scales = { male: 0.918, female: 1.048 }
-// Ember strikers wear work jackets and leather, Tide company men greatcoats.
+// Ember strikers wear leather work jackets, Tide company men greatcoats. Three
+// builds each: cloth, skin, hair, expression, face scarf, how the cap sits.
 const teams = {
-  a: { outfit: 'work', colour: 0xb23a1c, tint: { jacket: [4.4, 2.8, 1.8], trousers: [2.3, 2, 1.7], cap_wool: [2.6, 2, 1.5] } },
-  b: { outfit: 'coat', colour: 0x2f7a80, tint: { wool: [2.1, 2.15, 2.3], wool_sleeves: [2.1, 2.15, 2.3], trousers: [1.7, 1.7, 1.7] } },
+  a: {
+    outfit: 'work', colour: 0xb23a1c, cap: 0x55422f, masked: [true, true, false],
+    top: ['leather', 'leather', 'wool'], coat: [0x6e4a30, 0x46352b, 0x5d594c], legs: [0x4a443c, 0x3a3d45, 0x57483a],
+    tilt: [[0.05, 0.1], [-0.2, -0.13], null],
+  },
+  b: {
+    outfit: 'coat', colour: 0x2f7a80, cap: 0x23262e, masked: [true, false, true],
+    top: ['wool', 'wool', 'wool'], coat: [0x565d68, 0x6a604a, 0x39455e], legs: [0x3b3d42, 0x45403a, 0x2e3340],
+    tilt: [[0, -0.07], [-0.17, 0.11], [0.08, 0.02]],
+  },
 }
+const faces = [{ browDown: 0.55, frown: 0.3, blinkL: 0.18 }, { browUp: 0.25, mouthWide: 0.3, jawOpen: 0.1, blinkR: 0.22 },
+  { browDown: 0.3, frown: 0.55, mouthPucker: 0.2 }]
+const skins = [[1, 0.93, 0.9], [0.74, 0.62, 0.55], [0.92, 0.8, 0.74]]
+const hairs = [[0.7, 0.62, 0.55], [1.7, 1.25, 0.8], [0.42, 0.4, 0.4]]
+export const variants = 3
 const hidden = new Set(['teeth', 'tongue', 'lashes', 'tape_reflective'])
 const hardware = { brass: 0x8a6a2c, button: 0x6d5324, cap_visor: 0x0b0908 }
-const casters = new Set(['skin', 'boots', 'jacket', 'trousers', 'wool', 'wool_sleeves', 'cap_wool'])
+const casters = new Set(['skin', 'boots', 'jacket', 'trousers', 'wool', 'wool_sleeves', 'cap'])
 const sources = new Map(), templates = new Map()
 let loading
 
 export const humansReady = () => sources.size === files.length
+export const motionNames = ['idle', 'idle_heavy', 'walk']
+const motions = new Map(), clips = new Map()
+export function addMotion(name, gltf) { motions.set(name, motionFrom(name, gltf)) }
+// Captured clips fitted to one build; every outfit of a sex shares a skeleton.
+export function captured(sex) {
+  if (!clips.has(sex) && motions.size === motionNames.length) {
+    const body = clone(sources.get('coat_' + sex))
+    clips.set(sex, Object.fromEntries([...motions].map(([name, motion]) => [name, retarget(body, motion)])))
+  }
+  return clips.get(sex)
+}
 export function addHuman(name, gltf) { sources.set(name, gltf.scene) }
 export function loadHumans() {
   // Headless (node tests, the server) has no page to fetch from.
   if (typeof window === 'undefined') return Promise.resolve()
   const loader = new GLTFLoader()
-  loading ??= Promise.all(files.map(async name => addHuman(name, await loader.loadAsync('/humans/' + name + '.glb'))))
+  loading ??= Promise.all([
+    ...files.map(async name => addHuman(name, await loader.loadAsync('/humans/' + name + '.glb'))),
+    ...motionNames.map(async name => addMotion(name, await loader.loadAsync('/humans/motion/' + name + '.glb'))),
+  ])
+    // Built now, so the first round does not hitch.
+    .then(() => {
+      for (const sex of ['male', 'female']) {
+        for (const team of ['a', 'b']) for (let v = 0; v < variants; v++) template(team, sex, v)
+        captured(sex)
+      }
+    })
     .catch(error => { loading = null; console.error('Players failed to load', error) })
   return loading
 }
 
 // Plain float attributes so primitives from different files can be merged.
-function flat(source, bones, skeleton) {
+function flat(source, bones, skeleton, face) {
   const geometry = new THREE.BufferGeometry()
   for (const key of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
     const from = source.geometry.getAttribute(key)
@@ -44,6 +81,13 @@ function flat(source, bones, skeleton) {
       }
     }
     geometry.setAttribute(key, new THREE.BufferAttribute(array, size))
+  }
+  const morphs = source.geometry.morphAttributes.position
+  for (const [name, weight] of Object.entries(face ?? {})) {
+    const index = source.morphTargetDictionary?.[name]
+    if (index === undefined || !morphs) continue
+    const to = geometry.getAttribute('position').array
+    for (let i = 0; i < to.length; i++) to[i] += weight * morphs[index].getComponent(Math.floor(i / 3), i % 3)
   }
   geometry.setIndex(Array.from(source.geometry.index.array))
   return geometry
@@ -73,30 +117,6 @@ function crumple(geometry, depth) {
   }
   geometry.computeVertexNormals()
 }
-
-// Rib knit with grime, shared by both sides.
-function knit() {
-  const n = 64, data = new Uint8Array(n * n * 4)
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const grain = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
-      const grime = 0.5 + 0.5 * Math.sin(x * 0.196 + Math.sin(y * 0.098) * 2.5) * Math.sin(y * 0.294)
-      const rib = Math.abs(Math.sin((x + (y >> 1 & 1) * 2) * Math.PI / 4))
-      const value = 255 * (0.62 + 0.2 * rib + 0.18 * grain) * (0.72 + 0.28 * grime)
-      data.set([value, value, value, 255], (x + y * n) * 4)
-    }
-  }
-  const map = new THREE.DataTexture(data, n, n)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(5, 3)
-  map.magFilter = THREE.LinearFilter
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.colorSpace = THREE.SRGBColorSpace
-  map.needsUpdate = true
-  return map
-}
-let yarn
 
 // Armbands on both sleeves and a long wool scarf, fitted to the clothes by
 // measuring them in the bind pose.
@@ -165,7 +185,7 @@ function teamWool(clothes, bones, joint) {
   return parts
 }
 
-function build(team, sex) {
+function build(team, sex, variant) {
   const look = teams[team]
   const scene = clone(sources.get(look.outfit + '_' + sex))
   scene.updateMatrixWorld(true)
@@ -186,38 +206,73 @@ function build(team, sex) {
     if (!slots.has(slot)) slots.set(slot, { material, parts: [] })
     slots.get(slot).parts.push(geometry)
   }
+  const paint = (geometry, hex) => {
+    const c = new THREE.Color(hex).toArray(), count = geometry.getAttribute('position').count
+    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => c[i % 3]), 3))
+  }
   const colour = new THREE.Color(look.colour)
   const wool = new THREE.MeshStandardMaterial({
-    name: 'team_' + team, color: colour, roughness: 0.97, side: THREE.DoubleSide,
-    map: yarn ??= knit(), bumpMap: yarn, bumpScale: 2,
+    name: 'team_' + team, color: colour, side: THREE.DoubleSide, ...fabric('wool'),
     // A little self light keeps the side readable at 30 m in the dark.
-    emissive: colour, emissiveMap: yarn, emissiveIntensity: 0.13,
+    emissive: colour, emissiveIntensity: 0.09,
   })
-  const trim = new THREE.MeshStandardMaterial({ name: 'hardware', vertexColors: true, roughness: 0.42, metalness: 0.55 })
+  wool.emissiveMap = wool.map
+  const trim = new THREE.MeshStandardMaterial({ name: 'hardware', vertexColors: true, roughness: 0.38, metalness: 0.65 })
+  const capCloth = new THREE.MeshStandardMaterial({ name: 'cap', vertexColors: true, side: THREE.DoubleSide, ...fabric('wool') })
+  const cloth = (name, kind, hex) => new THREE.MeshStandardMaterial({
+    name, color: hex, vertexColors: true, side: THREE.DoubleSide, ...fabric(kind),
+    normalScale: new THREE.Vector2(1.4, 1.4), envMapIntensity: kind === 'leather' ? 1.2 : 0.6,
+  })
+  const tilt = look.tilt[variant]
+  const points = {
+    waist: joint('spine_01').y, hem: joint('calf_l').y - 0.14,
+    elbows: [joint('lowerarm_l'), joint('lowerarm_r')], knees: [joint('calf_l'), joint('calf_r')],
+  }
+  const eye = joint('eye_L')
   for (const mesh of worn) {
     const slot = mesh.material.name.replace(/_(coat|work)_(male|female)$/, '')
     if (hidden.has(slot)) continue
-    const geometry = flat(mesh, bones, mesh.skeleton)
-    if (slot === 'cap_band') add('team', geometry, wool)
-    else if (hardware[slot] != null) {
-      const c = new THREE.Color(hardware[slot]), count = geometry.getAttribute('position').count
-      geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => c.toArray()[i % 3]), 3))
+    const geometry = flat(mesh, bones, mesh.skeleton, slot === 'skin' || slot === 'brows' ? faces[variant] : null)
+    if (slot.startsWith('cap_')) {
+      if (!tilt) continue
+      // Worn pushed back or over one ear, never dead level.
+      const pivot = joint('head').add(new THREE.Vector3(0, 0.1, 0.02))
+      geometry.translate(-pivot.x, -pivot.y, -pivot.z).rotateX(tilt[0]).rotateZ(tilt[1]).translate(pivot.x, pivot.y, pivot.z)
+      paint(geometry, slot === 'cap_band' ? look.colour : hardware[slot] ?? look.cap)
+      add('cap', geometry, capCloth)
+    } else if (hardware[slot] != null) {
+      paint(geometry, hardware[slot])
       add('hardware', geometry, trim)
+    } else if (slot === 'jacket' || slot === 'wool_sleeves' || slot === 'wool' || slot === 'trousers' || slot === 'trim') {
+      if (slot === 'trim') paint(geometry, 0xffffff)
+      else fold(geometry, slot, points)
+      const material = slots.get(slot)?.material ?? (slot === 'trousers' ? cloth('trousers', 'wool', look.legs[variant])
+        : slot === 'trim' ? cloth('belt', 'leather', 0x2b1d12) : cloth(slot + '_' + team, look.top[variant], look.coat[variant]))
+      add(slot, geometry, material)
     } else {
-      if (!slots.has(slot)) {
-        const material = mesh.material.clone()
-        if (material.transparent) { material.transparent = false; material.alphaTest = 0.4; material.depthWrite = true }
-        const tint = look.tint[slot]
-        if (tint) material.color.setRGB(...tint)
-        add(slot, geometry, material)
-      } else add(slot, geometry)
+      if (slot === 'skin') {
+        weather(geometry, eye, variant, sex === 'male', Boolean(tilt))
+        if (look.masked[variant]) add('team', mask(geometry, eye), wool)
+      }
+      if (slots.has(slot)) { add(slot, geometry); continue }
+      const material = mesh.material.clone()
+      if (material.transparent) { material.transparent = false; material.alphaTest = 0.4; material.depthWrite = true }
+      if (slot === 'skin') {
+        material.vertexColors = true
+        material.color.setRGB(...skins[variant])
+        material.roughness = 0.68
+        material.envMapIntensity = 0.55
+        material.normalScale.setScalar(1.6)
+      }
+      if (slot === 'hair' || slot === 'brows') material.color.setRGB(...hairs[variant])
+      // Eyes sit in the shade of the brim.
+      if (slot === 'eyes' && tilt) material.color.multiplyScalar(0.55)
+      if (slot === 'boots') material.roughness = 0.42
+      add(slot, geometry, material)
     }
   }
   const clothes = ['jacket', 'wool_sleeves', 'wool'].flatMap(slot => slots.get(slot)?.parts ?? [])
-  for (const geometry of teamWool(clothes, bones, joint)) {
-    if (!geometry.getAttribute('uv')) geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 2), 2))
-    add('team', geometry, wool)
-  }
+  for (const geometry of teamWool(clothes, bones, joint)) add('team', geometry, wool)
   for (const mesh of meshes) mesh.removeFromParent()
   for (const [slot, { material, parts }] of slots) {
     const mesh = new THREE.SkinnedMesh(mergeGeometries(parts), material)
@@ -229,11 +284,17 @@ function build(team, sex) {
     // Fixed bounds cover every pose, the fall included.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2)
   }
+  // Narrower and broader heads.
+  skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])
   return scene
 }
 
-export function createHuman(team, sex) {
-  const key = team + sex
-  if (!templates.has(key)) templates.set(key, build(team, sex))
-  return clone(templates.get(key))
+function template(team, sex, variant) {
+  const key = team + sex + variant
+  if (!templates.has(key)) templates.set(key, build(team, sex, variant))
+  return templates.get(key)
+}
+
+export function createHuman(team, sex, variant = 0) {
+  return clone(template(team, sex, variant))
 }

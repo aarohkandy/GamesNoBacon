@@ -239,7 +239,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   function sheet(name) {
     for (const id of ['title-menu', 'camera-ask', 'places', 'confirm-over']) show(id, !versus && id === name)
     show('menu-error', false)
-    byId(name)?.querySelector('button:not([disabled])')?.focus({ preventScroll: true })
+    if (name !== 'title-menu') /** @type {HTMLElement | null} */ (byId(name).querySelector('button:not([disabled])'))?.focus({ preventScroll: true })
   }
   function renderTitle() {
     const save = loadSave(localStorage)

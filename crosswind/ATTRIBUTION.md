@@ -45,3 +45,14 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 ## Interface typography
 
 The local font files are distributed with their license notices in the fonts directory.
+
+## Sound and music
+
+Place beds and footsteps (`public/sound/`): USC Cinema / Sunset Editorial effects library (CC0) and radio aporee recordings (Public Domain Mark), both via archive.org.
+Score (`public/score/`): original music played on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples.
+Guns, hits and reloads are synthesized in `client/audio.js`.
+
+## Players
+
+Bodies and clothes (`public/humans/`): built for this project with MPFB / MakeHuman assets (CC0).
+Idle and walk (`public/humans/motion/`): from The 100STYLE Dataset - Ian Mason (https://www.ianxmason.com/100style/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); retargeted, trimmed and looped.

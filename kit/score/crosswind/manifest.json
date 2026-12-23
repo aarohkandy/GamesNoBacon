@@ -27,13 +27,13 @@
   "won": {
    "file": "won.m4a",
    "loop": false,
-   "length": 21.82728,
+   "length": 21.74338,
    "start": 0
   },
   "lost": {
    "file": "lost.m4a",
    "loop": false,
-   "length": 15.58349,
+   "length": 15.5734,
    "start": 0
   }
  },

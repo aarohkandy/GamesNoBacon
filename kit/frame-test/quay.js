@@ -23,7 +23,7 @@ lens.setQuality('medium')
 let frame = null
 if (q.get('frame') !== '0') {
   const s = q.get('scale') ?? 'auto'
-  frame = createFrame(renderer, { scale: s === 'auto' ? 'auto' : +s, sharpness: +(q.get('sharp') ?? .55), bias: +(q.get('bias') ?? -.5) })
+  frame = createFrame(renderer, { scale: s === 'auto' ? 'auto' : +s, sharpness: +(q.get('sharp') ?? .75), bias: +(q.get('bias') ?? -.5) })
   lens.use(frame)
 }
 
@@ -119,3 +119,43 @@ const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_i
 window.gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '?'
 window.timer = !!gl.getExtension('EXT_disjoint_timer_query_webgl2')
 window.ready = true
+// GPU time per pass (timer queries), for profile.mjs
+window.profile = async frames => {
+  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), render = renderer.render.bind(renderer), open = [], sums = {}, cpu = {}
+  renderer.render = (s, c) => {
+    const t = renderer.getRenderTarget()
+    const label = (t ? t.width + 'x' + t.height + (t.samples ? 'x' + t.samples : '') : 'screen') + ' ' +
+      (s.material?.uniforms ? Object.keys(s.material.uniforms).filter(k => !['lensProj', 'clip', 'tDepth', 'curve'].includes(k)).slice(0, 3).join(',') : c.layers.mask === 1 << 30 ? 'fx' : s === scene ? 'scene' : 'other')
+    const q = gl.createQuery(), at = performance.now()
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, q); render(s, c); gl.endQuery(ext.TIME_ELAPSED_EXT)
+    cpu[label] = (cpu[label] ?? 0) + performance.now() - at
+    open.push([label, q])
+  }
+  for (let i = 0; i < frames; i++) await new Promise(r => requestAnimationFrame(() => { step(); r() }))
+  renderer.render = render
+  await new Promise(r => setTimeout(r, 500))
+  for (const [label, q] of open) if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) (sums[label] ??= []).push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6)
+  return Object.entries(sums).map(([label, v]) => {
+    v.sort((a, b) => a - b)
+    return `${label.padEnd(44)} gpu ${v[v.length >> 1].toFixed(2)} ms  cpu ${(cpu[label] / v.length).toFixed(2)} ms  n=${v.length}`
+  })
+}
+// crawl number: mean |f[n-1] - 2 f[n] + f[n+1]| of luma over a slow move. Smooth motion scores low, shimmer high.
+window.flicker = (name, count = 16) => {
+  window.go(name, 30)
+  const c = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }), frames = []
+  let total = 0, strong = 0, seen = 0
+  for (let i = 0; i < count; i++) {
+    window.run(1)
+    c.drawImage(renderer.domElement, 0, 0)
+    const d = c.getImageData(0, 0, W, H).data, l = new Float32Array(W * H)
+    for (let p = 0; p < l.length; p++) l[p] = .21 * d[p * 4] + .72 * d[p * 4 + 1] + .07 * d[p * 4 + 2]
+    frames.push(l)
+    if (frames.length === 3) {
+      const [a, b, e] = frames
+      for (let p = 0; p < l.length; p++) { const v = Math.abs(a[p] - 2 * b[p] + e[p]); total += v; if (v > 16) strong++; seen++ }
+      frames.shift()
+    }
+  }
+  return { mean: +(total / seen).toFixed(3), crawlingPixelsPct: +(100 * strong / seen).toFixed(3) }
+}

@@ -1,155 +1,188 @@
-// Worn leather gloves shaped around each grip, and greatcoat sleeves with
-// the team armband. Hands are in gun space; sleeves run from the wrist in +z.
+// Work gloves closed around each grip, and greatcoat sleeves with the team
+// armband. Hands are in gun space; sleeves run from the wrist in +z.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Build } from './weapon-guns.js'
 import { weaponMaterials } from './weapon-surfaces.js'
+import data from './weapon-hand-data.js'
 
-const up = new THREE.Vector3(0, 1, 0)
+const cache = new Map()
 
-// A tapered, capped tube through the points with an elliptical section.
-// sizes: one [across, tall] pair per control point.
-function limb(b, points, sizes, material = 'leather', tint = 1, across = null) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
-  const steps = 6 * (points.length - 1), sides = 14
-  const vertices = [], index = []
-  const size = t => {
-    const f = t * (sizes.length - 1), i = Math.min(sizes.length - 2, Math.floor(f)), k = f - i
-    return [0, 1].map(c => sizes[i][c] + (sizes[i + 1][c] - sizes[i][c]) * k)
+// ---------------------------------------------------------------- the glove
+
+const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer)
+const glove = {
+  position: unpack(data.position, Int16Array), normal: unpack(data.normal, Int8Array), uv: unpack(data.uv, Uint16Array),
+  joint: unpack(data.joint, Uint8Array), weight: unpack(data.weight, Uint8Array), index: unpack(data.index, Uint16Array),
+  bone: data.bind.map(m => new THREE.Vector3(m[12], m[13], m[14])),
+}
+const chain = name => [1, 2, 3].map(k => data.bones.indexOf(`${name}_0${k}_r`))
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+const deg = Math.PI / 180
+
+// Where the fingers' rest direction goes: straight ahead with a little splay,
+// then bent `angle` toward the palm.
+const bend = (spread, angle) => V(Math.sin(spread) * Math.cos(angle), Math.cos(spread) * Math.cos(angle), Math.sin(angle))
+
+// A rounded box standing for the part of the gun a hand closes on.
+function solid({ at, half, round = 0.008, rake = 0 }) {
+  const turn = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -rake)
+  const q = V(0, 0, 0), centre = V(...at)
+  return point => {
+    q.copy(point).sub(centre).applyQuaternion(turn)
+    const d = [Math.abs(q.x), Math.abs(q.y), Math.abs(q.z)].map((v, i) => v - half[i] + round)
+    return Math.hypot(...d.map(v => Math.max(v, 0))) + Math.min(Math.max(...d), 0) - round
   }
-  const side = new THREE.Vector3(1, 0, 0), top = new THREE.Vector3()
-  const ring = (center, tangent, a, c) => {
-    top.crossVectors(side, tangent).normalize()
-    side.crossVectors(tangent, top).normalize()
-    for (let j = 0; j < sides; j++) {
-      const angle = j / sides * Math.PI * 2
-      const v = center.clone().addScaledVector(side, Math.cos(angle) * a).addScaledVector(top, Math.sin(angle) * c)
-      vertices.push(v.x, v.y, v.z)
+}
+
+// Poses the right glove in gun space. `knuckle` is where the middle finger
+// joins the palm; fingers close until they meet `around`.
+function grasp({ knuckle, forward, palm, around, trigger, thumb }) {
+  const z = V(...palm).normalize()
+  const y = V(...forward).addScaledVector(z, -V(...forward).dot(z)).normalize()
+  const x = new THREE.Vector3().crossVectors(y, z)
+  const place = new THREE.Matrix4().makeBasis(x, y, z)
+  place.setPosition(V(...knuckle).sub(glove.bone[chain('middle')[0]].clone().applyMatrix4(place)))
+  const gun = around && solid(around)
+  const rotation = data.bones.map(() => new THREE.Quaternion())
+  const joint = glove.bone.map(p => p.clone())
+
+  function pose(bones, directions) {
+    bones.forEach((b, k) => {
+      const next = bones[k + 1]
+      const rest = next ? glove.bone[next].clone().sub(glove.bone[b]) : glove.bone[b].clone().sub(glove.bone[bones[k - 1]])
+      rotation[b].setFromUnitVectors(rest.clone().normalize(), directions[k])
+      if (next) joint[next].copy(joint[b]).add(rest.applyQuaternion(rotation[b]))
+    })
+  }
+
+  const fingers = [['index', 0.06], ['middle', 0], ['ring', -0.05], ['pinky', -0.11]]
+  for (const [name, spread] of fingers) {
+    const bones = chain(name)
+    const length = [0, 1, 2].map(k => k < 2 ? glove.bone[bones[k + 1]].distanceTo(glove.bone[bones[k]]) : 0.022)
+    let angles
+    if (name === 'index' && trigger) angles = trigger
+    else {
+      angles = [6, 14, 22]
+      // Close one joint at a time until the finger beyond it touches.
+      for (let k = 0; k < 3; k++) {
+        for (let extra = 4; extra <= [80, 95, 70][k]; extra += 4) {
+          const trial = angles.map((a, i) => i < k ? a : a + extra)
+          let point = glove.bone[bones[0]].clone(), hit = false
+          for (let i = 0; i < 3; i++) {
+            const step = bend(spread, Math.min(175, trial[i]) * deg).multiplyScalar(length[i])
+            if (i >= k) for (const t of [0.55, 1]) {
+              if (gun && gun(point.clone().addScaledVector(step, t).applyMatrix4(place)) < 0.0085) hit = true
+            }
+            point.add(step)
+          }
+          if (hit || trial[2] > 190) break
+          angles = trial
+          extra = 0
+          if (angles[k] - [6, 14, 22][k] >= [80, 95, 70][k]) break
+        }
+      }
     }
+    pose(bones, angles.map(a => bend(spread, a * deg)))
   }
-  const start = curve.getTangent(0)
-  side.crossVectors(start, up)
-  if (side.lengthSq() < 0.05) side.set(1, 0, 0)
-  side.normalize()
-  let rings = 0
-  // Rounded caps: three shrinking rings beyond each end.
-  const cap = (t, direction, order) => {
-    const [a, c] = size(t), tangent = curve.getTangent(t), center = curve.getPoint(t)
-    for (const i of order) {
-      const k = i / 3 * Math.PI / 2
-      ring(center.clone().addScaledVector(tangent, direction * Math.sin(k) * Math.min(a, c)), tangent,
-        Math.cos(k) * a + 0.0003, Math.cos(k) * c + 0.0003)
-      rings++
+  pose(chain('thumb'), thumb.map(d => V(...d).normalize()))
+
+  const count = glove.joint.length / 4
+  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3)
+  const uv = new Float32Array(count * 2), color = new Float32Array(count * 3)
+  const p = V(0, 0, 0), n = V(0, 0, 0), v = V(0, 0, 0), m = V(0, 0, 0), sum = V(0, 0, 0), lean = V(0, 0, 0)
+  for (let i = 0; i < count; i++) {
+    p.fromArray(glove.position, i * 3).multiplyScalar(1e-5)
+    n.fromArray(glove.normal, i * 3).divideScalar(127)
+    sum.set(0, 0, 0)
+    lean.set(0, 0, 0)
+    let total = 0, shade = 1, main = 0
+    for (let k = 0; k < 4; k++) {
+      const b = glove.joint[i * 4 + k], w = glove.weight[i * 4 + k] / 255
+      if (!w) continue
+      v.copy(p).sub(glove.bone[b]).applyQuaternion(rotation[b]).add(joint[b])
+      sum.addScaledVector(v, w)
+      lean.addScaledVector(m.copy(n).applyQuaternion(rotation[b]), w)
+      total += w
+      if (w > (glove.weight[i * 4 + main] / 255) - 1e-6) main = k
     }
+    sum.divideScalar(total || 1).applyMatrix4(place)
+    lean.transformDirection(place)
+    sum.toArray(position, i * 3)
+    lean.toArray(normal, i * 3)
+    uv[i * 2] = glove.uv[i * 2] / 65535 * 11 / data.uvPerMetre
+    uv[i * 2 + 1] = glove.uv[i * 2 + 1] / 65535 * 11 / data.uvPerMetre
+    // Wear on knuckles and tips, shadow in the creases and between fingers.
+    const bone = glove.joint[i * 4 + main]
+    if (bone) {
+      const near = p.distanceTo(glove.bone[bone])
+      if (near < 0.011) shade = n.z < -0.2 ? 1.75 : n.z > 0.3 ? 0.45 : 0.8
+      else if (Math.abs(n.x) > 0.7) shade = 0.55
+      if (data.bones[bone].includes('_03') && near > 0.015) shade = n.z > 0 ? 1.45 : 1.2
+    } else if (p.y < -0.012) shade = 0.6
+    color.fill(shade, i * 3, i * 3 + 3)
   }
-  cap(0, -1, [3, 2, 1])
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps, [a, c] = size(t)
-    // Creases where the leather folds at each joint.
-    const fold = 1 - 0.035 * Math.max(0, Math.sin(t * (points.length - 1) * Math.PI * 2 - 1.3)) ** 6
-    ring(curve.getPoint(t), curve.getTangent(t), a * fold, c * fold)
-    rings++
-  }
-  cap(1, 1, [1, 2, 3])
-  for (let i = 0; i < rings - 1; i++) for (let j = 0; j < sides; j++) {
-    const a = i * sides + j, c = i * sides + (j + 1) % sides
-    index.push(a, a + sides, c, c, a + sides, c + sides)
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-  g.setIndex(index)
-  g.computeVertexNormals()
-  const added = b.add(g, material, 0, 0, 0, null, false, tint)
-  if (!across) return
-  const { normal, color } = added.attributes
-  for (let i = 0; i < color.count; i++) {
-    const facing = Math.abs(normal.getX(i) * across[0] + normal.getY(i) * across[1] + normal.getZ(i) * across[2])
-    const shade = 1 - 0.75 * THREE.MathUtils.smoothstep(facing, 0.35, 0.95)
-    color.setXYZ(i, color.getX(i) * shade, color.getY(i) * shade, color.getZ(i) * shade)
-  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
+  geometry.setIndex(new THREE.BufferAttribute(glove.index, 1))
+  return { geometry, wrist: new THREE.Vector3().setFromMatrixPosition(place).toArray() }
 }
 
-// Slimmer than the spacing, so daylight and shadow show between fingers.
-// across: the direction neighbouring fingers lie in.
-const finger = (b, points, r = 0.0112, across = null) => limb(b, points,
-  points.map((_, i) => { const s = r * 0.9 * (1.08 - 0.3 * i / (points.length - 1)); return [s, s] }), 'leather', 1, across)
-
-function seam(b, points, radius = 0.001) {
-  b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 16, radius, 4),
-    'leather', 0, 0, 0, null, false, 2.1)
+// A left hand is a right hand in a mirror: pose it mirrored, then flip back.
+function mirrored(spec) {
+  const flip = v => v && [-v[0], v[1], v[2]]
+  const hand = grasp({
+    ...spec, knuckle: flip(spec.knuckle), forward: flip(spec.forward), palm: flip(spec.palm),
+    around: spec.around && { ...spec.around, at: flip(spec.around.at) },
+  })
+  const { position, normal } = hand.geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    position.setX(i, -position.getX(i))
+    normal.setX(i, -normal.getX(i))
+  }
+  const index = hand.geometry.index.array.slice()
+  for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]]
+  hand.geometry.setIndex(new THREE.BufferAttribute(index, 1))
+  hand.wrist[0] = -hand.wrist[0]
+  return hand
 }
 
-// Glove gauntlet from the heel of the hand back into the coat sleeve.
-function cuff(b, wrist, toward) {
-  const w = new THREE.Vector3(...wrist), d = new THREE.Vector3(...toward).sub(w).normalize()
-  const at = s => w.clone().addScaledVector(d, s).toArray()
-  limb(b, [at(-0.012), at(0.022), at(0.06), at(0.1)], [[0.027, 0.025], [0.028, 0.026], [0.032, 0.03], [0.035, 0.033]])
-  limb(b, [at(0.018), at(0.028), at(0.038)], [[0.031, 0.029], [0.0315, 0.0295], [0.031, 0.029]], 'leather', 0.55)
+// Trigger hand on a pistol grip or stock wrist at [y, z].
+function firing({ grip: [gy, gz], trigger: [ty, tz], w = 0.018 }) {
+  const rake = 0.3
+  return grasp({
+    knuckle: [w + 0.013, gy + 0.008, gz - 0.03], forward: [-0.22, 0.16, -1], palm: [-1, -0.05, 0.06],
+    around: { at: [0, gy - 0.01, gz], half: [w, 0.06, 0.022], rake },
+    // The forefinger lies along the frame and hooks the trigger.
+    trigger: [4 + Math.max(0, ty - gy - 0.04) * 200, 30 + Math.max(0, gz - tz - 0.05) * 200, 72],
+    thumb: [[0.28, 0.62, 0.73], [0.1, 0.78, 0.62], [-0.12, 0.97, 0.22]],
+  })
 }
 
-// Trigger hand on a pistol grip whose centre is g and half sizes w (x), d (z).
-function firing(spec) {
-  const b = new Build()
-  const [gy, gz] = spec.grip, w = spec.w ?? 0.018, d = spec.d ?? 0.022
-  const wrist = [0.043, gy - 0.052, gz + 0.082]
-  limb(b, [wrist, [0.035, gy - 0.02, gz + 0.042], [w + 0.013, gy - 0.002, gz + 0.006], [w + 0.012, gy + 0.001, gz - 0.016]],
-    [[0.026, 0.026], [0.019, 0.037], [0.0155, 0.042], [0.012, 0.036]])
-  // Heel of the palm and the web under the tang.
-  limb(b, [wrist, [0.012, gy - 0.008, gz + d + 0.018], [-0.006, gy + 0.018, gz + d + 0.008]], [[0.022, 0.022], [0.017, 0.022], [0.012, 0.013]])
-  for (let i = 0; i < 3; i++) {
-    const y = gy + 0.008 - i * 0.0215, z = gz - 0.009 + i * 0.007
-    finger(b, [[w + 0.012, y + 0.004, z + 0.004], [w + 0.01, y, z - d - 0.008], [0, y - 0.002, z - d - 0.016],
-      [-w - 0.009, y - 0.001, z - d - 0.005], [-w - 0.008, y + 0.001, z - 0.006]], 0.0116 - i * 0.0006, [0, 1, 0])
-  }
-  const ty = spec.trigger[0], tz = spec.trigger[1]
-  finger(b, [[w + 0.012, gy + 0.024, gz - 0.012], [w + 0.009, ty, (gz + tz) / 2 - 0.012], [0.015, ty - 0.004, tz - 0.012], [0.003, ty - 0.008, tz - 0.001]], 0.0108)
-  finger(b, [[0.012, gy + 0.008, gz + d + 0.016], [-0.008, gy + 0.031, gz + d], [-w - 0.01, gy + 0.033, gz - 0.004], [-w - 0.008, gy + 0.031, gz - 0.042]], 0.0135)
-  for (const lift of [-0.017, 0, 0.017]) {
-    seam(b, [[0.064 - Math.abs(lift) * 0.2, gy - 0.038 + lift, gz + 0.066], [w + 0.032, gy - 0.012 + lift * 1.3, gz + 0.03], [w + 0.029, gy + lift * 1.6, gz]])
-  }
-  cuff(b, wrist, [0.13, gy - 0.22, gz + 0.22])
-  return { mesh: b.build('glove/firing'), wrist }
+// Support hand under a fore-end: [z, underside y, half width, top y].
+function cradle([fz, bottom, w, top]) {
+  return mirrored({
+    knuckle: [w * 0.55, bottom - 0.021, fz - 0.008], forward: [1, 0.12, -0.55], palm: [0, 1, 0.05],
+    around: { at: [0, (bottom + top) / 2, fz], half: [w, (top - bottom) / 2 + 0.004, 0.14], round: 0.012 },
+    thumb: [[0.62, 0.62, 0.48], [0.38, 0.8, 0.46], [0.12, 0.96, 0.26]],
+  })
 }
 
-// Support hand cupping a fore-end: underside y, half width w, centre z.
-function cradle(spec) {
-  const b = new Build()
-  const [fz, bottom, w, top] = spec.fore
-  const wrist = [-0.05, bottom - 0.052, fz + 0.085]
-  limb(b, [wrist, [-0.03, bottom - 0.026, fz + 0.038], [-0.009, bottom - 0.015, fz + 0.002], [w - 0.008, bottom - 0.012, fz - 0.006]],
-    [[0.026, 0.026], [0.036, 0.019], [0.043, 0.0155], [0.038, 0.012]])
-  limb(b, [[-0.044, bottom - 0.026, fz + 0.052], [-w - 0.012, bottom + 0.004, fz + 0.016], [-w - 0.008, bottom + 0.016, fz - 0.018]],
-    [[0.021, 0.022], [0.014, 0.022], [0.011, 0.015]])
-  for (let i = 0; i < 4; i++) {
-    const z = fz - 0.033 + i * 0.022, r = [0.0108, 0.0116, 0.0113, 0.0098][i]
-    finger(b, [[-0.006, bottom - 0.015, z + 0.006], [w * 0.75, bottom - 0.012, z], [w + 0.01, bottom + 0.008, z - 0.002],
-      [w + 0.008, (bottom + top) / 2 + 0.008, z - 0.004], [w - 0.002, top, z - 0.006]], r, [0, 0, 1])
+export function createHands(id, spec) {
+  if (!cache.has(id)) {
+    const [gy, gz] = spec.grip
+    cache.set(id, { right: firing(spec), left: cradle(spec.fore ?? [gz + 0.004, gy - 0.07, 0.015, gy - 0.02]) })
   }
-  finger(b, [[-0.034, bottom - 0.014, fz + 0.046], [-w - 0.016, bottom + 0.014, fz + 0.022], [-w - 0.013, top, fz - 0.012],
-    [-w - 0.004, top + 0.012, fz - 0.052]], 0.0142)
-  for (const lift of [-0.016, 0, 0.016]) {
-    seam(b, [[-0.058 + lift * 0.3, bottom - 0.077, fz + 0.078], [-0.03 + lift * 0.5, bottom - 0.045, fz + 0.036 + lift], [-0.006, bottom - 0.0315, fz + lift * 1.7]])
+  const hand = ({ geometry, wrist }, name) => {
+    const mesh = new THREE.Mesh(geometry, weaponMaterials().leather)
+    mesh.name = 'glove/' + name
+    return { mesh, wrist: new THREE.Vector3(...wrist) }
   }
-  cuff(b, wrist, [-0.24, bottom - 0.24, fz + 0.24])
-  return { mesh: b.build('glove/support'), wrist }
-}
-
-// The pistol is fired one-handed, as issued in 1947. This is the free hand
-// that brings the fresh magazine up.
-function cup(spec) {
-  const b = new Build()
-  const [gy, gz] = spec.grip, w = 0.018
-  const wrist = [-0.058, gy - 0.072, gz + 0.066]
-  limb(b, [wrist, [-0.042, gy - 0.04, gz + 0.03], [-w - 0.017, gy - 0.016, gz + 0.004], [-w - 0.016, gy - 0.012, gz - 0.024]],
-    [[0.026, 0.026], [0.019, 0.036], [0.015, 0.04], [0.012, 0.035]])
-  for (let i = 0; i < 4; i++) {
-    const y = gy - 0.03 - i * 0.02, z = gz + 0.004 + i * 0.004
-    finger(b, [[-w - 0.017, y, z - 0.002], [-w - 0.008, y - 0.004, z - 0.022], [0.004, y - 0.006, z - 0.03], [w + 0.006, y - 0.004, z - 0.022]],
-      0.0112 - i * 0.0005, [0, 1, 0])
-  }
-  finger(b, [[-w - 0.014, gy - 0.016, gz + 0.03], [-0.006, gy - 0.022, gz + 0.034], [0.014, gy - 0.026, gz + 0.022]], 0.0135)
-  cuff(b, wrist, [-0.29, gy - 0.24, gz + 0.13])
-  return { mesh: b.build('glove/cup'), wrist }
+  const { right, left } = cache.get(id)
+  return { right: hand(right, 'firing'), left: hand(left, 'support') }
 }
 
 // Bakelite signal set held up while linking a station.
@@ -181,16 +214,6 @@ function handset() {
   return { panel, needle }
 }
 
-const cache = new Map()
-
-export function createHands(id, spec) {
-  if (!cache.has(id)) cache.set(id, { right: firing(spec), left: spec.fore ? cradle(spec) : cup(spec) })
-  const { right, left } = cache.get(id)
-  return {
-    right: { mesh: right.mesh.clone(), wrist: new THREE.Vector3(...right.wrist) },
-    left: { mesh: left.mesh.clone(), wrist: new THREE.Vector3(...left.wrist) },
-  }
-}
 
 export { handset as createHandset }
 
@@ -224,7 +247,7 @@ function cloth(z0, z1, radius, material, folds, rows = 60) {
   return new THREE.Mesh(g, weaponMaterials()[material])
 }
 
-const bulk = z => THREE.MathUtils.lerp(0.04, 0.078, THREE.MathUtils.smoothstep(z, 0.02, 0.45))
+const bulk = z => THREE.MathUtils.lerp(0.033, 0.062, THREE.MathUtils.smoothstep(z, 0.02, 0.45))
 let sleeveParts
 
 export function createSleeve() {

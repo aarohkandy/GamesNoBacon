@@ -19,7 +19,7 @@ async function stage(url) {
   scene.background = new THREE.Color(0x10151b)
   const model = gltf.scene
   scene.add(model)
-  model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false } })
+  model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.morphTargetInfluences?.fill(0) } })
   const idle = gltf.animations.find(a => /idle/i.test(a.name))
   if (idle) { const m = new THREE.AnimationMixer(model); m.clipAction(idle).play(); m.update(.01) }
   scene.updateMatrixWorld(true)

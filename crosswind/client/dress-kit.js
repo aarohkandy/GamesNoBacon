@@ -41,7 +41,7 @@ function load(id) {
   return models.get(id)
 }
 
-// list: [id, x, y, z, yaw, scale]. One instanced draw per model primitive per call,
+// list: [id, x, y, z, yaw, scale, tilt]; tilt tips a prop about its own X axis. One instanced draw per model primitive per call,
 // so callers pass one room or street section at a time and culling stays useful.
 export function placeProps(scene, zone, list, { layer = 1, shadow = false } = {}) {
   if (!live) return
@@ -50,7 +50,7 @@ export function placeProps(scene, zone, list, { layer = 1, shadow = false } = {}
   for (const [id, items] of byId) {
     alsoWait(load(id).then(gltf => {
       gltf.scene.updateMatrixWorld(true)
-      const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+      const at = new THREE.Matrix4(), turn = new THREE.Quaternion()
       gltf.scene.traverse(part => {
         if (!(part instanceof THREE.Mesh)) return
         let material = part.material
@@ -59,8 +59,8 @@ export function placeProps(scene, zone, list, { layer = 1, shadow = false } = {}
           material.color.set(stains[id])
         }
         const mesh = new THREE.InstancedMesh(part.geometry, material, items.length)
-        items.forEach(([, x, y, z, yaw = 0, s = 1], i) => {
-          at.compose(new THREE.Vector3(x, y, z), turn.setFromAxisAngle(up, yaw), new THREE.Vector3(s, s, s))
+        items.forEach(([, x, y, z, yaw = 0, s = 1, tilt = 0], i) => {
+          at.compose(new THREE.Vector3(x, y, z), turn.setFromEuler(new THREE.Euler(tilt, yaw, 0, 'YXZ')), new THREE.Vector3(s, s, s))
           mesh.setMatrixAt(i, at.multiply(part.matrixWorld))
         })
         mesh.computeBoundingSphere()

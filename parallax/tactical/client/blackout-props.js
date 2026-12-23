@@ -12,7 +12,7 @@ const gauss = (x, c, w) => Math.exp(-(((x-c)/w)**2))
 export function tarpedCart({ x, z, w, h, d }, add, rod) {
   const hem = .46
   // Canvas height over the load, u and v in -1..1 across the cart.
-  const top = (u, v) => hem + (h - hem - .02 - .42 + .42*gauss(u, -.58, .3) + .26*gauss(u, .42, .34)) *
+  const top = (u, v) => hem + (h - hem - .36 + .4*gauss(u, -.54, .32) + .26*gauss(u, .42, .34)) *
     (1 - .13*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
   let g = new T.BoxGeometry(2, 1, 2, 44, 16, 26)
   g.deleteAttribute('uv')
@@ -28,14 +28,16 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
     const tuck = .16*t**5
     const drop = side && t < .001 ? .11*Math.sin(along*3.1) + .07*Math.sin(along*8.7) : 0
     const flare = 1 + (1 - t)*.04
+    // Creases left from being folded in a shed all summer.
+    const crease = .018*Math.sin(u*23 + v*11 + t*9) * Math.sin(v*31 - u*7 - t*13)
     p.setXYZ(i,
       x + u*(w/2 - .07 - (Math.abs(u) > .999 ? tuck : 0))*flare + (Math.abs(u) > .999 ? fold*Math.sign(u) : 0),
-      hem + drop + t*(top(u, v) - hem - drop),
+      hem + drop + t*(top(u, v) - hem - drop) + crease*t,
       z + v*(d/2 - .07 - (Math.abs(v) > .999 ? tuck : 0))*flare + (Math.abs(v) > .999 ? fold*Math.sign(v) : 0))
   }
   g.computeVertexNormals()
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
-  add('tarp', g, 0x77806c)
+  add('tarp', g, 0x4a5146)
   // Lashings over the top and down to the chassis.
   for (const u of [-.83, -.28, .2, .74]) {
     const px = x + u*(w/2 - .1)
@@ -115,7 +117,7 @@ export function buildProps(group) {
   if (typeof document === 'undefined' || !document.createElementNS) return
   const loader = new GLTFLoader()
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), one = new T.Vector3(1, 1, 1)
-  for (const [name, placed] of Object.entries(PLACED)) loader.load(`/props/${name}/${name}.gltf`, gltf => {
+  for (const [name, placed] of Object.entries(PLACED)) loader.load(`/props/${name}.glb`, gltf => {
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse(node => {
       const source = /** @type {T.Mesh} */ (node)

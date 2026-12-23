@@ -112,7 +112,7 @@ function makeTags(scene) {
   }))
 }
 
-function makeSparks(scene, count = 420) {
+function makeSparks(scene, count = 1100) {
   const pos = new Float32Array(count * 6), col = new Float32Array(count * 6)
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage))
@@ -724,16 +724,22 @@ function buildFusebox(scene, sparks, puffs) {
   scene.add(root)
   // Lamp heads that shed sparks as the avenue dies.
   const heads = [-25, -10, 4.9, 21.6].flatMap(z => [[-5.12, 4.45, z], [5.12, 4.65, z]])
-  let fired = true, next = 0
+  let fired = true, next = 0, wave = 3
   return function update(age, t, dt) {
     const blown = age > 0
     scorch.visible = blown
     door.rotation.y = blown ? 2.2 * smooth(0, .18, age) + Math.sin(age * 9) * .25 * Math.exp(-age * 1.6) : 0
+    // The avenue's bulbs burst and rain down in three quick volleys.
+    if (!blown) wave = 0
+    else if (wave < 3 && age < 1 && age > wave * .22) {
+      wave++
+      for (const [x, y, z] of heads) sparks.burst(x, y, z, 34, 1.5, .7)
+    }
     if (!blown) fired = false
     else if (!fired && age < 1) {
       fired = true
       sparks.burst(-6.7, 1.45, 5.6, 110, 4.5, 1.2)
-      for (const [x, y, z] of heads) sparks.burst(x, y, z, 26, 1.7, .8)
+      for (const [x, y, z] of heads) puffs.puff(x, y - .2, z, 1, 0x3a3734, .8, .2, 2.5, .5)
       puffs.puff(-6.7, 1.5, 5.6, 8, 0x2b2926, .9, .7, 3, .7)
     }
     next -= dt

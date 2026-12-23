@@ -64,13 +64,16 @@ def save_img(name, a, alpha=False, data=False):
 
 def noise(h, w, cell, seed=0):
     r = np.random.default_rng(seed)
-    g = r.random((h // cell + 2, w // cell + 2)).astype(np.float32)
-    y = np.arange(h) / cell
-    x = np.arange(w) / cell
+    ny, nx = max(round(h / cell), 1), max(round(w / cell), 1)
+    g = r.random((ny, nx)).astype(np.float32)
+    y = np.arange(h) * ny / h
+    x = np.arange(w) * nx / w
     yi, xi = y.astype(int), x.astype(int)
     fy, fx = (y - yi)[:, None], (x - xi)[None, :]
-    a = g[yi][:, xi] * (1 - fx) + g[yi][:, xi + 1] * fx
-    b = g[yi + 1][:, xi] * (1 - fx) + g[yi + 1][:, xi + 1] * fx
+    fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+    x1, y1 = (xi + 1) % nx, (yi + 1) % ny
+    a = g[yi][:, xi] * (1 - fx) + g[yi][:, x1] * fx
+    b = g[y1][:, xi] * (1 - fx) + g[y1][:, x1] * fx
     return a * (1 - fy) + b * fy
 
 def normal_from_height(hgt, strength):
@@ -96,7 +99,7 @@ def tint(a, color, keep=.55):
     out[..., :3] = np.clip(f[..., None] * np.array(color, np.float32), 0, 1)
     return out
 
-def material(name, img=None, color=(1, 1, 1), rough=.6, normal=None, nstrength=1.0, metal=0.0, cut=None, double=False, emit=0.0, blend=False):
+def material(name, img=None, color=(1, 1, 1), rough=.6, normal=None, nstrength=1.0, metal=0.0, cut=None, double=False, emit=0.0, blend=False, rough_img=None):
     old = bpy.data.materials.get(name)
     if old:
         return old
@@ -122,6 +125,10 @@ def material(name, img=None, color=(1, 1, 1), rough=.6, normal=None, nstrength=1
             gt.inputs[1].default_value = cut
             nt.links.new(t.outputs["Alpha"], gt.inputs[0])
             nt.links.new(gt.outputs[0], b.inputs["Alpha"])
+    if rough_img:
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = rough_img
+        nt.links.new(t.outputs["Color"], b.inputs["Roughness"])
     if normal:
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = normal
@@ -145,8 +152,17 @@ def cloth_mat(name, color, rough=.8, scale=2, wrinkle=.6, seed=1):
     mid = noise(s, s, 14, seed + 1)
     big = noise(s, s, 70, seed + 2)
     col = np.array(color, np.float32) * (.86 + .1 * fine + .1 * mid + .12 * big - .04)[..., None]
-    hgt = fine * .5 + mid * .9 + big * wrinkle * 3
-    return material(name, save_img(name, col), rough=rough, normal=save_img(name + "_n", normal_from_height(hgt, .7), data=True), double=True)
+    # hanging folds (stretched down v) and short creases across them
+    yy, xx = np.mgrid[0:s, 0:s]
+    bend = ((noise(s, s, 128, seed + 6) - .5) * 70).astype(int)  # folds wander, never ruled lines
+    fold = noise(8, s, 40, seed + 3)[0][(xx + bend) % s]
+    crease = noise(8, s, 28, seed + 4)[0][(yy + bend) % s] * np.clip(noise(s, s, 100, seed + 7) * 3 - 1.3, 0, 1)
+    col *= (.9 + .2 * fold)[..., None]  # rubbed ridges, dirt in the troughs
+    hgt = fine * .5 + mid * .9 + big * wrinkle * 3 + fold * wrinkle * 9 + crease * crease * wrinkle * 4
+    # uneven sheen: worn and wet patches against dry weave. One flat value reads as vinyl.
+    rgh = np.clip(rough + (noise(s, s, 90, seed + 5) - .5) * .42 + (.5 - fold) * .16 + (fine - .5) * .14, .2, 1)
+    return material(name, save_img(name, col), rough=rough, normal=save_img(name + "_n", normal_from_height(hgt, .7), data=True), double=True,
+                    rough_img=save_img(name + "_r", np.dstack([rgh] * 3), data=True))
 
 # ------------------------------------------------------------------ mesh helpers
 def co_of(o):
@@ -394,6 +410,19 @@ def torso_points(objs):
         pts.append(co_of(o)[arm < .25])
     return np.vstack(pts)
 
+def add_skirt_bones(rig, cy):
+    """four coat panels hung at hip height; the clips drive them (see coat_follow)"""
+    z = rig.data.bones["thigh_l"].head_local.z
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = rig.data.edit_bones
+    for fb, y in (("f", cy - .06), ("b", cy + .03)):
+        for s, x in (("l", .09), ("r", -.09)):
+            b = eb.new(f"skirt_{fb}_{s}")
+            b.head, b.tail = V((x, y, z)), V((x, y, z - .3))
+            b.parent = eb["pelvis"]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
 def skirt(name, srcs, rig, z_top, z_bot, flare, gap, mat, pad=.014):
     pts = torso_points(srcs)
     cy = float(pts[np.abs(pts[:, 2] - z_top) < .05][:, 1].mean())
@@ -401,17 +430,28 @@ def skirt(name, srcs, rig, z_top, z_bot, flare, gap, mat, pad=.014):
     for j in range(nz + 1):
         t = j / nz
         z = z_top + (z_bot - z_top) * t
-        r = angle_radius(pts, z, n, .04, 0, cy) + pad
+        r = angle_radius(pts, z, n, .04, 0, cy) + .009 + (pad - .009) * min(t * 4, 1)
         if prev is not None:
             r = np.maximum(r, prev + flare / nz)
         prev = r
-        fold = .009 * t * np.sin(np.arange(n) * 2 * math.pi / n * 11)
+        a = np.arange(n) * 2 * math.pi / n
+        fold = .016 * t ** .7 * (np.sin(a * 7 + 1.3) * .6 + np.sin(a * 11 + .4 + t) * .4 + np.sin(a * 4 + 2.6) * .5)
         rows.append((z, r + fold))
+    hem = rows[-1][1]
+    rows += [(z_bot - .004, hem - .006), (z_bot + .022, hem - .013)]  # turned hem
+    add_skirt_bones(rig, cy)
     def w(v):
-        t = min(max((z_top - v[2]) / (z_top - z_bot) * 1.6 - .1, 0), 1)
-        t = t * t * (3 - 2 * t) * .82
-        l = min(max(.5 + v[0] / .14, 0), 1)
-        return {"pelvis": 1 - t, "thigh_l": t * l, "thigh_r": t * (1 - l)}
+        t = min(max((z_top - v[2]) / (z_top - z_bot) * 2.0 - .1, 0), 1)
+        t = t * t * (3 - 2 * t)
+        l = min(max(.5 + v[0] / .24, 0), 1)
+        f = min(max(.5 - (v[1] - cy) / .14, 0), 1)
+        near = {k: x for k, x in nearest_weights(srcs[0], [v])[0].items() if k == "pelvis" or k.startswith("spine")}
+        total = sum(near.values())
+        top = {k: x / total for k, x in near.items()} if total else {"pelvis": 1.0}
+        out = {k: x * (1 - t) for k, x in top.items()}
+        out.update({"skirt_f_l": t * l * f, "skirt_f_r": t * (1 - l) * f,
+                    "skirt_b_l": t * l * (1 - f), "skirt_b_r": t * (1 - l) * (1 - f)})
+        return out
     o = tube(name, rows, rig, w, 0, cy, gap)
     set_mat(o, mat)
     return o, cy
@@ -590,10 +630,11 @@ class Pose:
             pb.location = r.inverted() @ V(self.loc.get(pb.name, (0, 0, 0)))
             if frame is not None:
                 pb.keyframe_insert("rotation_quaternion", frame=frame)
-                if pb.name == "pelvis":
+                if pb.name == "pelvis" or pb.name.startswith("skirt_"):
                     pb.keyframe_insert("location", frame=frame)
 
 def arms_down(p, swing_l=0, swing_r=0, elbow=12, out=.13):
+    out += p.rig.get("coat", 0)
     for s, sx, sw in (("l", 1, swing_l), ("r", -1, swing_r)):
         p.point("upperarm_" + s, qx(sw) @ V((sx * out, .03, -1)))
         p.point("lowerarm_" + s, qx(sw - elbow - max(-sw, 0) * .6) @ V((sx * out * .55, -.02, -1)))
@@ -693,6 +734,8 @@ def breathe(p, t, lean=0.0, nod=0.0):
 def arm(p, s, upper, lower, hand, palm, curl, thumb=.4):
     """directions for the LEFT arm (x mirrored for the right)"""
     sx = 1 if s == "l" else -1
+    pad = p.rig.get("coat", 0) if lower[2] <= -.9 else 0  # hanging arm: clear the coat
+    upper, lower = (upper[0] + pad, upper[1], upper[2]), (lower[0] + pad * .4, lower[1], lower[2])
     for bone, d in (("upperarm_", upper), ("lowerarm_", lower), ("hand_", hand)):
         p.point(bone + s, (sx * d[0], d[1], d[2]))
     p.twist_palm(s, (sx * palm[0], palm[1], palm[2]))
@@ -710,14 +753,14 @@ def clip_sit(p, t):
         p.rot("thigh_" + s, qz(sx * 6) @ qx(-87))
         p.rot("calf_" + s, qx(84 if s == "l" else 90))
         p.rot("foot_" + s, qx(3 if s == "l" else -3))
-        arm(p, s, (.14, -.2, -1), (-.16, -1, -.42), (-.14, -1, -.2), (0, 0, -1), 18)
+        arm(p, s, (.16, -.2, -1), (-.14, -1, -.29), (-.12, -1, -.12), (0, 0, -1), 16, .15)
 
 def clip_hold(p, t):
     """lantern at the chest in two hands: its base sits between hand_l and hand_r"""
     br = breathe(p, t, 2, 14)
     p.rot("thigh_r", qx(-3)); p.rot("calf_r", qx(6)); p.rot("foot_r", qx(-3))
     for s in "lr":
-        arm(p, s, (.2, -.22, -.95), (-.5, -.83, .26 + .008 * br), (-.42, -.9, .06), (-1, .1, .35), 34, .3)
+        arm(p, s, (.24, -.2, -.95), (-.2, -.92, .28 + .008 * br), (-.16, -.98, .04), (-.8, 0, .6), 30, .2)
 
 def clip_bowed(p, t):
     breathe(p, t, 20, 46)
@@ -731,7 +774,7 @@ def clip_rail(p, t):
     p.loc["pelvis"] = (0, -.02, -.01)
     p.rot("thigh_l", qx(-10)); p.rot("calf_l", qx(9)); p.rot("foot_l", qx(1))
     p.rot("thigh_r", qx(6)); p.rot("calf_r", qx(3)); p.rot("foot_r", qx(-9))
-    arm(p, "r", (.14, -.62, -.77), (0, -.96, -.28 + .006 * br), (-.04, -1, -.06), (0, 0, -1), 62, .7)
+    arm(p, "r", (.14, -.62, -.77), (0, -.96, -.28 + .006 * br), (-.04, -1, -.06), (0, 0, -1), 72, .45)
     arm(p, "l", (.14, .03, -1), (.07, -.16, -1), (.03, -.1, -1), (-1, .15, 0), 28)
 
 def clip_kneel(p, t):
@@ -744,6 +787,19 @@ def clip_kneel(p, t):
     arm(p, "l", (.1, -.45, -.89), (-.35, -.88, -.3), (-.45, -.8, -.4), (0, 0, -1), 24)
     arm(p, "r", (.14, -.05, -1), (.05, -.2, -1), (0, -.14, -1), (-1, .2, 0), 30)
 
+COAT = {"sit": ((1, .96), (1, .96)), "kneel": ((1, .35), (.8, .8))}  # (left f,b), (right f,b)
+
+def coat_follow(p, clip):
+    if "skirt_f_l" not in p.rig.data.bones:
+        return
+    for s, (f, b) in zip("lr", COAT.get(clip, ((.85, .55), (.85, .55)))):
+        th = p.rel.get("thigh_" + s, Quaternion())
+        p.rel["skirt_f_" + s] = Quaternion().slerp(th, f)
+        p.rel["skirt_b_" + s] = Quaternion().slerp(th, b)
+        # sitting: the lap settles on the thighs, the tail is sat on rather than hanging through the seat
+        p.loc["skirt_f_" + s] = (0, 0, -.035 if clip == "sit" else 0)
+        p.loc["skirt_b_" + s] = (0, 0, .1 if clip == "sit" else 0)
+
 def animate(rig):
     ad = rig.animation_data_create()
     for name, fn, frames, step in (("idle", clip_idle, 180, 6), ("walk", clip_walk, 32, 2), ("run", clip_run, 22, 1), ("aim", clip_aim, 90, 9),
@@ -753,6 +809,7 @@ def animate(rig):
         for f in list(range(0, frames, step)) + [frames]:
             p = Pose(rig)
             fn(p, (f % frames) / frames)
+            coat_follow(p, name)
             p.apply(frame=f)
         tr = ad.nla_tracks.new()
         tr.name = name

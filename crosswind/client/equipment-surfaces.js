@@ -152,7 +152,7 @@ function texture(pixels, dimension) {
 // A single tile describes the ordinary clear coat and hundreds of raised
 // beads. Derivatives of the height field become actual tangent-space normals.
 // There is no screen-space overlay, so reflections follow the moving arm.
-export function rainFilm() {
+function rainFilm() {
   const size = 256, mask = size - 1
   const height = new Float32Array(size * size)
   const normal = new Uint8Array(size * size * 4)

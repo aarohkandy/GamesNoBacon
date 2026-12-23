@@ -39,25 +39,25 @@
   "burst0-spark": {
    "file": "burst0-spark.m4a",
    "loop": false,
-   "length": 5.04399,
+   "length": 5.06231,
    "start": 0
   },
   "burst0-lance": {
    "file": "burst0-lance.m4a",
    "loop": false,
-   "length": 7.96626,
+   "length": 7.97989,
    "start": 0
   },
   "burst0-full": {
    "file": "burst0-full.m4a",
    "loop": false,
-   "length": 11.4241,
+   "length": 10.9893,
    "start": 0
   },
   "give0": {
    "file": "give0.m4a",
    "loop": false,
-   "length": 10.92383,
+   "length": 10.96592,
    "start": 0
   },
   "charge1": {
@@ -75,13 +75,13 @@
   "burst1-spark": {
    "file": "burst1-spark.m4a",
    "loop": false,
-   "length": 4.95306,
+   "length": 4.94689,
    "start": 0
   },
   "burst1-lance": {
    "file": "burst1-lance.m4a",
    "loop": false,
-   "length": 7.31957,
+   "length": 7.54864,
    "start": 0
   },
   "burst1-full": {
@@ -93,7 +93,7 @@
   "give1": {
    "file": "give1.m4a",
    "loop": false,
-   "length": 10.75959,
+   "length": 10.71839,
    "start": 0
   },
   "charge2": {
@@ -111,25 +111,25 @@
   "burst2-spark": {
    "file": "burst2-spark.m4a",
    "loop": false,
-   "length": 4.86127,
+   "length": 4.85442,
    "start": 0
   },
   "burst2-lance": {
    "file": "burst2-lance.m4a",
    "loop": false,
-   "length": 8.12769,
+   "length": 7.72558,
    "start": 0
   },
   "burst2-full": {
    "file": "burst2-full.m4a",
    "loop": false,
-   "length": 10.77839,
+   "length": 10.99104,
    "start": 0
   },
   "give2": {
    "file": "give2.m4a",
    "loop": false,
-   "length": 10.85256,
+   "length": 10.85254,
    "start": 0
   },
   "charge3": {
@@ -147,25 +147,25 @@
   "burst3-spark": {
    "file": "burst3-spark.m4a",
    "loop": false,
-   "length": 5.04168,
+   "length": 5.03692,
    "start": 0
   },
   "burst3-lance": {
    "file": "burst3-lance.m4a",
    "loop": false,
-   "length": 7.61075,
+   "length": 7.66948,
    "start": 0
   },
   "burst3-full": {
    "file": "burst3-full.m4a",
    "loop": false,
-   "length": 10.77098,
+   "length": 11.02456,
    "start": 0
   },
   "give3": {
    "file": "give3.m4a",
    "loop": false,
-   "length": 10.52712,
+   "length": 10.80345,
    "start": 0
   },
   "charge4": {
@@ -183,25 +183,25 @@
   "burst4-spark": {
    "file": "burst4-spark.m4a",
    "loop": false,
-   "length": 5.13118,
+   "length": 5.18551,
    "start": 0
   },
   "burst4-lance": {
    "file": "burst4-lance.m4a",
    "loop": false,
-   "length": 8.07653,
+   "length": 8.03959,
    "start": 0
   },
   "burst4-full": {
    "file": "burst4-full.m4a",
    "loop": false,
-   "length": 11.012,
+   "length": 10.829,
    "start": 0
   },
   "give4": {
    "file": "give4.m4a",
    "loop": false,
-   "length": 10.98363,
+   "length": 10.98188,
    "start": 0
   },
   "charge5": {
@@ -219,25 +219,25 @@
   "burst5-spark": {
    "file": "burst5-spark.m4a",
    "loop": false,
-   "length": 5.02791,
+   "length": 5.02372,
    "start": 0
   },
   "burst5-lance": {
    "file": "burst5-lance.m4a",
    "loop": false,
-   "length": 5.24639,
+   "length": 5.20698,
    "start": 0
   },
   "burst5-full": {
    "file": "burst5-full.m4a",
    "loop": false,
-   "length": 11.02293,
+   "length": 11.08748,
    "start": 0
   },
   "give5": {
    "file": "give5.m4a",
    "loop": false,
-   "length": 10.71125,
+   "length": 10.71118,
    "start": 0
   },
   "charge6": {
@@ -255,25 +255,25 @@
   "burst6-spark": {
    "file": "burst6-spark.m4a",
    "loop": false,
-   "length": 4.97045,
+   "length": 4.96209,
    "start": 0
   },
   "burst6-lance": {
    "file": "burst6-lance.m4a",
    "loop": false,
-   "length": 7.68991,
+   "length": 7.90887,
    "start": 0
   },
   "burst6-full": {
    "file": "burst6-full.m4a",
    "loop": false,
-   "length": 11.1693,
+   "length": 10.87293,
    "start": 0
   },
   "give6": {
    "file": "give6.m4a",
    "loop": false,
-   "length": 10.87907,
+   "length": 10.88778,
    "start": 0
   },
   "charge7": {
@@ -291,25 +291,25 @@
   "burst7-spark": {
    "file": "burst7-spark.m4a",
    "loop": false,
-   "length": 5.19619,
+   "length": 5.02234,
    "start": 0
   },
   "burst7-lance": {
    "file": "burst7-lance.m4a",
    "loop": false,
-   "length": 8.00025,
+   "length": 7.81415,
    "start": 0
   },
   "burst7-full": {
    "file": "burst7-full.m4a",
    "loop": false,
-   "length": 11.13537,
+   "length": 11.11395,
    "start": 0
   },
   "give7": {
    "file": "give7.m4a",
    "loop": false,
-   "length": 6.61796,
+   "length": 6.62315,
    "start": 0
   }
  },

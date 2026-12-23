@@ -13,8 +13,8 @@ const WATER = -2.05, PITCH = .6, EDGE = 1.8, END = 5.5;
 /** A gabled house sunk to its eaves or deeper: brick gables, two slate pitches, chimneys. */
 export function roof(batch, r, { x, z, y, w, len, rise, turn = 0, lit = 0 }) {
   const place = new T.Matrix4().makeRotationY(turn).setPosition(x, y, z);
-  const put = (name, g, p, rot = [0, 0, 0], tint = 0xffffff) => batch.add(name, g, {
-    tint, matrix: place.clone().multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(...rot)).setPosition(...p)),
+  const put = (name, g, p, rot = [0, 0, 0], /** @type {any} */ tint = 0xffffff) => batch.add(name, g, {
+    tint, matrix: place.clone().multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(rot[0], rot[1], rot[2])).setPosition(p[0], p[1], p[2])),
   });
   const half = w / 2, a = Math.atan2(rise, half), slope = Math.hypot(half, rise);
   const gable = new T.Shape([new T.Vector2(-half, -3), new T.Vector2(half, -3), new T.Vector2(half, 0), new T.Vector2(0, rise), new T.Vector2(-half, 0)]);

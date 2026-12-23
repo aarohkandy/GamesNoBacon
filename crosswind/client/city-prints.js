@@ -39,7 +39,10 @@ export function drawPrint(c, index, w, h, random) {
     return
   }
   if (index===25 || index===26 || index===27) {
+    c.save()
     landscape(c,index,w,h,random)
+    c.restore()
+    varnish(c,w,h,random)
     return
   }
   if (index===24) {
@@ -78,6 +81,7 @@ export function drawPrint(c, index, w, h, random) {
       c.fillStyle=reflection ? (random()<.5?'#ffe6b65b':'#142d3b5f') : (random()<.5?'#0e273013':'#ffe6b624')
       c.fillRect(x,y,3+random()*(reflection ? 27 : 8),.72+random()*1.6)
     }
+    varnish(c,w,h,random)
     return
   }
   if (index===28 || index===29) {
@@ -131,6 +135,35 @@ export function drawPrint(c, index, w, h, random) {
     ? ['COCOA   ·   TEA   ·   COFFEE','TEACAKES   &   JAM','HOT PIES']
     : ['FRIDAY   •   9 O’CLOCK','PIANO AND BASS','NO CHARGE']
   for (let i=0;i<3;i++) c.fillText(specials[i],w/2,84+i*33,443)
+}
+
+// Sixty years of coal smoke: brown varnish, dragged brushwork and craquelure.
+function varnish(c,w,h,random) {
+  c.save()
+  c.globalCompositeOperation='multiply'
+  c.fillStyle='#8a6c48'
+  c.fillRect(0,0,w,h)
+  const shade=c.createRadialGradient(w/2,h/2,h*.2,w/2,h/2,w*.62)
+  shade.addColorStop(0,'#ffffff'); shade.addColorStop(1,'#3a2a18')
+  c.fillStyle=shade
+  c.fillRect(0,0,w,h)
+  c.globalCompositeOperation='source-over'
+  for (let n=0;n<900;n++) {
+    c.fillStyle=random()<.5?'rgba(20,14,8,.16)':'rgba(190,160,110,.09)'
+    c.fillRect(random()*w,random()*h,4+random()*14,1+random()*2)
+  }
+  c.lineWidth=.8
+  for (let n=0;n<330;n++) {
+    let x=random()*w, y=random()*h
+    c.strokeStyle=n%4?'rgba(12,8,4,.55)':'rgba(214,190,140,.3)'
+    c.beginPath(); c.moveTo(x,y)
+    for (let k=0;k<4;k++) {
+      x+=(random()-.5)*17; y+=(random()-.5)*17
+      c.lineTo(x,y)
+    }
+    c.stroke()
+  }
+  c.restore()
 }
 
 // Three works in the collection use different silhouettes and colour studies.

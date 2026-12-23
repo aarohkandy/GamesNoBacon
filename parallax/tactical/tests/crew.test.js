@@ -147,3 +147,21 @@ test('never more than four up, two winding up, and windups .8 s apart', () => {
   crew.reset()
   assert.equal(crew.alive(), 0)
 })
+
+test('a stopped neighbour staggers back, shuts their eyes, then looks up at you before fading', () => {
+  const crew = one('prybar', 22)
+  shoot(crew, 'spark', -3, 22)
+  const m = crew.members()[0]
+  run(crew, .8)
+  assert.ok(m.z < 21.8, 'stepped back from the light: ' + m.z)
+  assert.equal(m.body.expression.blink, 1)
+  run(crew, 2.6)
+  assert.equal(m.body.expression.blink, 0)
+})
+
+test('three under one tarpaulin: only the big burst, and it reaches across the whole sheet', () => {
+  const crew = one('line', 22)
+  assert.equal(shoot(crew, 'spark', -3, 22), 0)
+  assert.equal(shoot(crew, 'lance', -3, 22), 0)
+  assert.equal(crew.burst({ origin, dir: at(-1.9, 22), cone: 2, range: 28, tier: 'big' }), 1)
+})

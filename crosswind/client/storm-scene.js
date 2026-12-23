@@ -24,10 +24,10 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   key.color.set(0xc8dbff)
   // Moonlight only separates rooflines. The baked probes carry the fill, so the
   // hemisphere is a floor that keeps enemies from going to pure black.
-  key.intensity = .5
+  key.intensity = .9
   hemisphere.color.set(0x9db8e6)
   hemisphere.groundColor.set(0x4a4038)
-  hemisphere.intensity = .3
+  hemisphere.intensity = .25
   fill.color.set(0xc2d9ff)
   setScanQuality(quality)
   const street = buildRainStreet(scene, quality)
@@ -55,10 +55,15 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     fire(t, eye)
     const flash = stormFlash(t)
     weather.update(t, flash)
-    key.intensity = .5 + flash * 3.4
-    hemisphere.intensity = .3 + flash * .8
-    gi?.set(avenueLit() ? 'lit' : 'dark')
-    scene.environmentIntensity = avenueLit() ? .24 : .16
+    // Fusebox blackout: the amber goes and cold moonlight takes the avenue, so it
+    // reads as a different night while bodies still cut against road and windows.
+    const lit = avenueLit()
+    key.intensity = (lit ? .9 : 2.4) + flash * 3.4
+    hemisphere.intensity = (lit ? .25 : .9) + flash * .8
+    gi?.set(lit ? 'lit' : 'dark')
+    scene.environmentIntensity = lit ? .24 : .3
+    // Indoors the one real lamp has to pool over the baked fill.
+    if (pool) pool.intensity *= 1.6
     syncFireLight(light, eye, fire.lights)
     audio.weatherTime = t
     audio.flash = flash
@@ -75,6 +80,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     return flash
   }
   let gi
+  const pool = city.getObjectByName('Blackwater / pooled interior light')
   await materialsReady()
   update(0, camera)
   // Bake the actual avenue once, from beside the tram line, so glass and wet
@@ -103,8 +109,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
 
 // Practical lamps the runtime cannot all afford as real lights.
 const pendants = [
-  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, y: 2.72, z, color: 0xffc98e, power: 16 }))),
-  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, y: 2.72, z, color: 0xffdfb0, power: 14 }))),
+  ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => ({ x, y: 2.72, z, color: 0xffc98e, power: 9 }))),
+  ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => ({ x, y: 2.72, z, color: 0xffdfb0, power: 8 }))),
   ...[11.95, 17.55].flatMap(x => [8, 11, 14].map(z => ({ x, y: 2.86, z, color: 0xc4d4c0, power: 8 })))
 ]
 

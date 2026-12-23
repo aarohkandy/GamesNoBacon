@@ -21,7 +21,7 @@ class Rig:
     def __init__(s, path):
         j, _ = read_glb(path)
         nodes = j["nodes"]
-        keep = set(j["skins"][0]["joints"])
+        keep = set(j["skins"][0]["joints"]) if "skins" in j else set(range(len(nodes)))  # clip files have no skin
         parent = {c: i for i, nd in enumerate(nodes) for c in nd.get("children", [])}
         for k in list(keep):
             while k in parent:
@@ -64,7 +64,14 @@ class Source:
     pass
 
 
-def bvh(path, start, stop):
+def pitch(G, j, hip):
+    f = G[hip] @ Z
+    u = Q(Y, -math.atan2(f.x, f.z)) @ G[j] @ Y
+    return math.atan2(u.z, u.y)
+
+
+def bvh(path, start, stop, upright=None):
+    """upright: per-joint pitch of the actor's neutral stance, removed so it maps onto the rig's own posture"""
     tok = open(path).read().split()
     i, names, par, off, chans, stack = 0, [], {}, {}, [], []
     while tok[i] != "MOTION":
@@ -107,6 +114,8 @@ def bvh(path, start, stop):
             else:
                 G[n] = G[p] @ local.get(n, I)
                 P[n] = P[p] + G[p] @ off[n]
+        for n, c in (upright or {}).items():
+            G[n] = G[n] @ Q(X, -c)
         s.G.append(G); s.P.append(P)
     d = lambda j: off[j].normalized()  # rest direction pointing INTO joint j from its parent
     M = {"pelvis": "Hips", "spine_01": "Chest", "spine_02": "Chest3", "spine_03": "Chest4", "neck_01": "Neck", "head": "Head"}
@@ -457,18 +466,18 @@ def clear_arms(rig, frames, radius):
         push = []
         for fr in frames:
             G, P = world(rig, fr)
-            a, b = P["pelvis"], P["spine_03"] + (P["neck_01"] - P["spine_03"]) * .5
+            a, b = P["pelvis"] - V((0, .3, 0)), P["spine_03"] + (P["neck_01"] - P["spine_03"]) * .5
             need = 0.0
-            for j, frac, extra in (("lowerarm_", 1, 0), ("hand_", 1, -.02)):
-                p = P[j + S]
+            tip = P["hand_" + S] + (P["middle_01_" + S] - P["hand_" + S]) * .7
+            for p, rad in ((P["lowerarm_" + S], radius), (P["hand_" + S], radius + .04), (tip, radius + .04)):
                 t = max(0, min(1, (p - a).dot(b - a) / (b - a).length_squared))
                 if 0 < t:
                     c = a + (b - a) * t
                     lat = G["spine_03"] @ rig.G["spine_03"].inverted() @ (X * side)
                     d = p - c
                     front = d - lat * d.dot(lat)
-                    if front.length < radius:  # only what is beside the body, not held in front of it
-                        short = math.sqrt(radius ** 2 - front.length ** 2) + extra - d.dot(lat)
+                    if front.length < rad:  # only what is beside the body, not held in front of it
+                        short = math.sqrt(rad ** 2 - front.length ** 2) - d.dot(lat)
                         if d.dot(lat) > -.05 and short > 0:
                             need = max(need, short / max(.2, (p - P["upperarm_" + S]).length))
             push.append(min(need, .5))
@@ -551,6 +560,19 @@ def save_glb(path, j, blob):
 
 
 # ------------------------------------------------------------------ build
+_up = {}
+
+
+def upright(root, cuts):
+    if not _up:
+        a = int(cuts["Neutral"]["ID_START"])
+        src = bvh(root + "/src/x100/100STYLE/Neutral/Neutral_ID.bvh", a, a + 600)
+        for j in ("Hips", "Chest", "Chest2", "Chest3", "Chest4", "Neck", "Head"):
+            _up[j] = sum(pitch(G, j, "Hips") for G in src.G) / len(src.G)
+        print("UPRIGHT", {k: round(math.degrees(v), 1) for k, v in _up.items()})
+    return _up
+
+
 def build(rig, root, name, c):
     if "bvh" in c:
         style, kind = c["bvh"]
@@ -559,7 +581,7 @@ def build(rig, root, name, c):
         a, b = int(cuts[style][kind + "_START"]), int(cuts[style][kind + "_STOP"])
         if "sec" in c:
             a, b = a + int(c["sec"][0] * 60), a + int(c["sec"][1] * 60)
-        src = bvh("%s/src/x100/100STYLE/%s/%s_%s.bvh" % (root, style, style, kind), a, b)
+        src = bvh("%s/src/x100/100STYLE/%s/%s_%s.bvh" % (root, style, style, kind), a, b, upright(root, cuts))
     else:
         trial, t0, t1 = c["cmu"]
         sub = trial.split("_")[0]
@@ -584,7 +606,7 @@ def build(rig, root, name, c):
             info["speed"] = round(vel.length, 3)
             info["dir"] = [round(x, 3) for x in vel.normalized()]
     fingers(rig, frames, *c.get("curl", (.28, .28)))
-    info["arm_push_deg"] = round(math.degrees(clear_arms(rig, frames, c.get("torso", .2))), 1)
+    info["arm_push_deg"] = round(math.degrees(clear_arms(rig, frames, c.get("torso", .21))), 1)
     if c.get("plant", True):
         masks = plant_feet(rig, frames, vel, loop)
         # residual slide of planted frames, cm per frame

@@ -234,7 +234,7 @@ function drawTram(ctx, car, tram) {
 }
 
 const changeInk = {
-  dark: ['#01050bb0', '#8fa0b866'], flood: ['#4d93c866', '#a9d8ff'], ice: ['#d8efff55', '#eefaff'],
+  dark: ['#0b1c3a4d', '#9fb8dccc'], flood: ['#4d93c866', '#a9d8ff'], ice: ['#d8efff55', '#eefaff'],
   close: ['#18272d', '#e0a84a'], open: ['#5a6e72', '#e0a84a']
 }
 
@@ -250,7 +250,10 @@ function drawChanges(ctx, mask) {
     ctx.fillRect(x, y, w, h)
     ctx.lineWidth = 2
     ctx.strokeStyle = edge
+    // Darkness is a tint over walls you can still read, not a wall itself.
+    ctx.setLineDash(kind === 'dark' ? [7, 5] : [])
     ctx.strokeRect(x, y, w, h)
+    ctx.setLineDash([])
   }
 }
 

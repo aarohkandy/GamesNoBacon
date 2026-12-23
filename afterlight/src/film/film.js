@@ -296,7 +296,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       set.scene.add(set.fleet);
     }
-    if (set.fleet) { set.fleet.visible = Boolean(carried.boats); set.fleet.position.y = water; }
+    if (set.fleet) { set.fleet.visible = Boolean(carried.boats); set.fleet.position.y = set.name === 'deck' ? 0 : water; } // the deck stays put; the shore sinks
     if (waiting[set.name] && carried.waiting && !set.waiting) {
       set.waiting = new T.Group();
       set.scene.add(set.waiting);

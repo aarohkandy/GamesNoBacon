@@ -31,8 +31,17 @@ STEPS = [
 ]
 
 
+_vibes = None
+
+
 def vibes():
-    return e.bank('VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed')
+    global _vibes
+    if _vibes is None:
+        folder = 'VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed'
+        # its third partial is louder than its fundamental, so the pitch detector cannot place the low bar: A3
+        low = e.trim(e.load(e.SAMPLES / folder / 'Vibes_bowed_A2_rr1_Main.wav'))
+        _vibes = e.bank(folder) + [e.Sample(low, 57., 0.)]
+    return _vibes
 
 
 def glasses():
@@ -82,6 +91,8 @@ class Piece:
 
     def voice(self, bank, note, at, dur, vel, *, attack=.3, release=1.2, gain=1., pan=0., swell=0., cut=9000,
               rev=.4, loop=True):
+        if bank is _vibes and m(note) < 55:
+            note = shift(note, 1)  # the low bars run out at A3; slowed much below that they turn sour
         x = e.play(bank, m(note), dur, vel, attack=attack, release=release, loop=loop, swell=swell,
                    detune=self.rng.normal(0, 2), rng=self.rng)
         self.mix.add(e.filt(x, 'lowpass', cut), at + self.rng.normal(0, .007), gain, pan, rev=rev)

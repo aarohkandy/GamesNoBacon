@@ -568,6 +568,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (screen === 'menu' || !me || !view) return
     if (screen === 'pause') renderPause()
     show('await-partner', screen === 'play' && game.awaitPartner)
+    // The capture hint has had its say once the mouse is taken or the street is live.
+    if ((game.phase === 'live' || document.pointerLockElement) && byId('toast').textContent.startsWith('Click the')) show('toast', false)
     if (pending && (game.phase !== 'buy' || game.round !== pending.round || (pending.acknowledged && owns(me, pending.id)))) pending = null
     if (screen === 'buy') {
       if (game.phase !== 'buy' || !me.alive) { closeBuy(); onResume() }

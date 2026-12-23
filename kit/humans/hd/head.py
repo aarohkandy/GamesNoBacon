@@ -26,12 +26,51 @@ eyes = [o for o in dst.objects if o != body]
 mr = next(m for m in body.modifiers if m.type == "MULTIRES")
 mr.levels = mr.render_levels = mr.sculpt_levels = mr.total_levels
 bpy.context.view_layer.update()
+import heapq
+base_me, M = body.data, body.matrix_world
+mid = sum((o.matrix_world.translation for o in eyes), V()) / 2
+bco = [M @ v.co - mid for v in base_me.vertices]  # x, -z, y of the canonical space
+adj = {}
+for e in base_me.edges:
+    a, b = e.vertices
+    adj.setdefault(a, []).append(b); adj.setdefault(b, []).append(a)
+
+def walk(seeds):
+    dist = {i: 0.0 for i in seeds}
+    q = [(0.0, i) for i in seeds]
+    while q:
+        d, i = heapq.heappop(q)
+        if d > dist[i] or d > .12:
+            continue
+        for j in adj[i]:
+            nd = d + (bco[i] - bco[j]).length
+            if nd < dist.get(j, 1e9):
+                dist[j] = nd
+                heapq.heappush(q, (nd, j))
+    return dist
+
+chain = [i for i, p in enumerate(bco) if abs(p.x) < .0006 and -.082 < p.z < -.056 and p.y < .02]
+# the two lips are separate chains down the middle: split them into connected runs
+S_, runs = set(chain), []
+while S_:
+    run = [S_.pop()]
+    for i in run:
+        for j in adj[i]:
+            if j in S_:
+                S_.remove(j); run.append(j)
+    runs.append(run)
+runs.sort(key=len, reverse=True)
+up_run, low_run = sorted(runs[:2], key=lambda r: -sum(bco[i].z for i in r) / len(r))
+du, dl = walk(up_run), walk(low_run)
+lab = base_me.attributes.new("jaw", "FLOAT", "POINT")
+lab.data.foreach_set("value", np.array([min(max((du.get(i, .2) - dl.get(i, .2)) / .006 + .5, 0), 1) for i in range(len(bco))], np.float32))
 me = bpy.data.meshes.new_from_object(body.evaluated_get(bpy.context.evaluated_depsgraph_get()))
 me.transform(body.matrix_world)
 mid = sum((o.matrix_world.translation for o in eyes), V()) / 2
 for o in [body] + eyes:
     bpy.data.objects.remove(o)
 me.transform(Matrix.Translation(V((0, 0, 1.6)) - mid))
+mid = V((0, 0, 1.6))
 bm = bmesh = None
 import bmesh
 bm = bmesh.new()
@@ -59,6 +98,7 @@ def gauss(c, r, mirror=False):
     return np.exp(-(((q - np.array(c)) / np.array(r)) ** 2).sum(1))
 
 D = np.zeros_like(P)
+jl = np.empty(n, np.float32); me.attributes["jaw"].data.foreach_get("value", jl)
 
 def move(c, r, d, left=1.0, right=1.0):
     """pull the flesh at c by d. both sides, each with its own strength: nobody is symmetric"""
@@ -96,7 +136,7 @@ def crease(pts, width, depth, left=1.0, right=1.0, lip=.35):
         d, a = seg_dist([(x * s, y, z) for x, y, z in pts])
         d2, _ = seg_dist([(x * s, y + width * 1.6, z) for x, y, z in pts])
         fade = np.sin(np.clip(a, .02, .98) * math.pi) ** .6
-        D[:] -= (np.exp(-(d / width) ** 2) * fade * depth * k)[:, None] * N
+        D[:] -= (np.exp(-(d / width) ** 2) * fade * depth * k * 1.5)[:, None] * N
         D[:] += (np.exp(-(d2 / (width * 1.5)) ** 2) * fade * depth * k * lip)[:, None] * N
 
 # ------------------------------------------------------------ who she is
@@ -151,13 +191,17 @@ if S:
 crease([(.040, -.100, -.055), (.020, -.150, -.030), (.012, -.190, -.022)], .0050, -.0016, .7, 1.0, 0)
 puff((0, -.182, -.020), (.010, .013, .030), -.0018, .5, .5)
 # her face at this moment: brows up unevenly, lids low on the iris, lips parted, breath held
-move((.014, .022, .014), (.012, .008, .022), (-.0009, .0046, 0), 1.0, .5)
+move((.014, .022, .014), (.012, .008, .022), (-.0009, .0028, 0), 1.0, .45)
 move((.044, .024, .004), (.014, .008, .022), (0, -.0004, 0), .3, 1.0)
-mouth_y = -.0692
-low = sm(mouth_y + .0004, mouth_y - .0010, P[:, 1] + .0016 * np.clip((np.abs(P[:, 0]) / .026), 0, 1) ** 2)
-jaw = low * sm(-.150, -.105, P[:, 1]) * sm(-.050, .0, P[:, 2]) * sm(.034, .010, np.abs(P[:, 0]))
-D[:, 1] -= jaw * (.0052 if not S else .0034)
-D[:, 2] -= jaw * .0007
+mouth_y = -.0684
+# part the lips: the jaw and lower lip drop, tapering to the corners
+taper = np.clip(1 - (np.abs(P[:, 0]) / .027) ** 2, 0, 1)
+low = jl.astype(np.float64) * sm(-.150, -.110, P[:, 1]) * sm(-.050, -.005, P[:, 2]) * taper
+drop = .0046 if not S else .0030
+D[:, 1] -= low * drop
+D[:, 2] -= low * drop * .12
+upl = (1 - jl) * sm(mouth_y + .006, mouth_y, P[:, 1]) * sm(.012, .026, P[:, 2]) * taper
+D[:, 1] += upl * drop * .10
 for s, k in ((1, 1.0), (-1, .85)):  # upper lids roll down over the eyeball
     c = np.array((s * EYE_X, 0, 0))
     q = P - c
@@ -168,6 +212,8 @@ for s, k in ((1, 1.0), (-1, .85)):  # upper lids roll down over the eyeball
     D[:, 1] += y * np.cos(ang) - z * np.sin(ang) - y
     D[:, 2] += y * np.sin(ang) + z * np.cos(ang) - z
 P = P + D
+low_face = sm(-.040, -.090, P[:, 1]) * sm(-.150, -.105, P[:, 1]) * sm(-.07, -.02, P[:, 2])
+P[:, 0] *= 1 + low_face * (.055 if S else -.060)
 
 def world(p):
     return np.stack([p[:, 0], -p[:, 2], p[:, 1] + 1.6], 1)
@@ -198,7 +244,7 @@ def vnoise(cell, seed):
                 out += v * (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
     return out
 
-base = (184, 146, 128) if not S else (178, 138, 120)
+base = (176, 144, 130) if not S else (170, 137, 122)
 col = np.tile(lin(base), (n, 1))
 mix(col, (172, 140, 112), gauss((0, .045, .0), (.045, .024, .05)) * .45)                      # sallow forehead
 mix(col, (176, 112, 98), gauss((.046, -.030, .006), (.018, .015, .03), True) * (.34 if not S else .42))  # cheeks
@@ -224,6 +270,14 @@ yy = P[:, 1] - D[:, 1]  # painted on the closed mouth
 lip = sm(dn - .0012, dn + .0009, yy) * sm(up + .0009, up - .0008, yy) * sm(.008, .022, P[:, 2]) * sm(.0262, .0235, ax)
 mix(col, (150, 88, 84) if not S else (146, 92, 86), lip * .82)
 mix(col, (112, 56, 58), lip * np.exp(-((yy - mouth_y) / .0026) ** 2) * .55)
+closed = BVHTree.FromPolygons([V(p) for p in co], [list(p.vertices) for p in me.polygons])
+inside = np.zeros(n)
+for i in np.flatnonzero((np.abs(co[:, 0]) < .027) & (np.abs(co[:, 2] - 1.6 - mouth_y) < .012) & (co[:, 1] < 0)):
+    if closed.ray_cast(V(co[i]) + V(nw[i].tolist()) * 3e-4 + V((0, -3e-4, 0)), V((0, -1, 0)))[0]:
+        inside[i] = 1
+mix(col, (92, 40, 40), inside * .9)
+brow_y = np.interp(ax, [.010, .022, .035, .046, .054], [.018, .0215, .0235, .0230, .018] if not S else [.0180, .0195, .0208, .0208, .0175])
+mix(col, (112, 84, 66), np.exp(-(((P[:, 1] - brow_y) / .0038) ** 2)) * sm(.008, .014, ax) * sm(.058, .046, ax) * sm(.0, .01, P[:, 2]) * .34)
 # mottle at three sizes, red and sallow patches
 col *= (1 + (vnoise(.012, 1) - .5) * .14 + (vnoise(.0042, 2) - .5) * .11 + (vnoise(.0014, 3) - .5) * .09)[:, None]
 redn = np.clip((vnoise(.0085, 4) - .55) * 2.6, 0, 1)
@@ -260,8 +314,8 @@ ca = me.color_attributes.new("skin", "FLOAT_COLOR", "POINT")
 ca.data.foreach_set("color", np.concatenate([np.clip(col, 0, 1), np.ones((n, 1))], 1).astype(np.float32).ravel())
 rough = np.full(n, .56)
 rough -= gauss((0, -.02, .036), (.012, .030, .03)) * .16 + gauss((0, .045, .005), (.035, .02, .05)) * .08
-rough -= lip * .22 + gauss((.031, -.0065, .012), (.013, .002, .008), True) * .22
-rough += (vnoise(.005, 6) - .5) * .16
+rough -= lip * .08 + gauss((.031, -.0065, .012), (.013, .002, .008), True) * .22
+rough += (vnoise(.005, 6) - .5) * .18 + (vnoise(.0022, 12) - .5) * .12
 ra = me.attributes.new("rough", "FLOAT", "POINT")
 ra.data.foreach_set("value", np.clip(rough, .2, .75).astype(np.float32))
 la = me.attributes.new("lip", "FLOAT", "POINT")
@@ -324,7 +378,7 @@ def skin_shader():
     h = math_("ADD", h, math_("MULTIPLY", math_("MULTIPLY", lips, lp.outputs["Fac"]), 3.0))
     bump = node("ShaderNodeBump")
     bump.inputs["Strength"].default_value = .55
-    bump.inputs["Distance"].default_value = .00028
+    bump.inputs["Distance"].default_value = .0006
     L(h, bump.inputs["Height"])
     L(bump.outputs[0], b.inputs["Normal"])
     # pits hold a little less light and colour
@@ -335,9 +389,9 @@ def skin_shader():
     L(mulc.outputs[0], b.inputs["Base Color"])
     L(math_("ADD", rgh.outputs["Fac"], math_("MULTIPLY", math_("SUBTRACT", noise(1500, 1.0), .5), .34)), b.inputs["Roughness"])
     b.inputs["Subsurface Weight"].default_value = 1.0
-    b.inputs["Subsurface Scale"].default_value = .0022
+    b.inputs["Subsurface Scale"].default_value = .0015
     b.inputs["Subsurface Radius"].default_value = (1.0, .48, .26)
-    b.inputs["Specular IOR Level"].default_value = .42
+    b.inputs["Specular IOR Level"].default_value = .33
     return m
 
 me.materials.clear()
@@ -481,7 +535,7 @@ def hair_bsdf(name, rgb, rough=.35):
     return m
 
 lash_m = hair_bsdf("lash", (18, 12, 10), .34)
-brow_m = hair_bsdf("brow", (34, 23, 18) if not S else (58, 30, 20), .42)
+brow_m = hair_bsdf("brow", (40, 30, 24) if not S else (74, 46, 32), .5)
 lashes = []
 for side in (1, -1):
     cols = margins(side)
@@ -508,21 +562,22 @@ curves("lashes", lashes, 6.2e-5, lash_m)
 
 brows = []
 for side, lift in ((1, .0016), (-1, -.0004)):
-    path = [(.0095, .0178), (.020, .0232), (.033, .0262), (.044, .0250), (.0535, .0188)]
+    path = [(.0095, .0170), (.021, .0212), (.034, .0236), (.045, .0228), (.0545, .0175)] if not S else [(.0085, .0172), (.022, .0192), (.035, .0210), (.046, .0212), (.0550, .0172)]
     bx, by = zip(*path)
-    for k in range(1000 if not S else 850):
+    for k in range(1150 if not S else 1300):
         u = rng.random() ** 1.05
         x = bx[0] + (bx[-1] - bx[0]) * u
-        w = .0050 * (1 - .72 * max(0, u - .35) / .65) * min(1, .45 + u * 3)
-        y = float(np.interp(x, bx, by)) + lift * (1 - u) * .9 + rng.gauss(0, w * .42)
+        w = (.0056 if not S else .0064) * (1 - .66 * max(0, u - .35) / .65) * min(1, .45 + u * 3)
+        y = float(np.interp(x, bx, by)) + lift * (1 - u) * .6 + rng.gauss(0, w * .52)
+        x += rng.gauss(0, .0009)
         root, nn = skin_at(side * x, y)
-        ang = math.radians(78 - 105 * min(1, u * 1.7) + rng.gauss(0, 11))  # up at the nose, lying out, down at the tail
+        ang = math.radians(78 - 105 * min(1, u * 1.7) + rng.gauss(0, 22))  # up at the nose, lying out, down at the tail
         d = V((side * math.cos(ang), 0, math.sin(ang)))
         d = (d - nn * d.dot(nn)).normalized()
-        L = rng.uniform(.0038, .0085) * (1 - .35 * u)
+        L = rng.uniform(.0028, .0075) * (1 - .35 * u)
         pts = [root + nn * (.0001 + .0011 * t * (1 - .5 * t)) + d * (L * t) + V((0, 0, -.0006 * t * t)) for t in np.linspace(0, 1, 6)]
         brows.append(pts)
-curves("brows", brows, 4.6e-5, brow_m)
+curves("brows", brows, 3.0e-5, brow_m)
 
 # peach fuzz: only seen where a rim light catches it
 fz = hair_bsdf("fuzz", (200, 172, 150), .5)
@@ -533,6 +588,32 @@ for i in nr.choice(pool, 9000):
     d = (nn * .5 + V((rng.gauss(0, .5), rng.gauss(0, .5), rng.uniform(-1, 0)))).normalized()
     fuzz.append([p, p + d * .0007, p + d * .0013 + V((0, 0, -.0003))])
 curves("fuzz", fuzz, 6.0e-6, fz)
+
+# ------------------------------------------------------------ upper teeth behind the lip
+enamel = bpy.data.materials.new("enamel")
+enamel.use_nodes = True
+eb = enamel.node_tree.nodes["Principled BSDF"]
+eb.inputs["Base Color"].default_value = (*lin((150, 134, 112)), 1)
+eb.inputs["Roughness"].default_value = .18
+eb.inputs["Subsurface Weight"].default_value = .5
+eb.inputs["Subsurface Scale"].default_value = .002
+x = 0.0
+for k, wid in enumerate((.0083, .0064, .0072)):
+    for side in (1, -1):
+        cx = side * (x + wid / 2 + (rng.uniform(-.0002, .0002)))
+        z = .0256 - cx * cx * 24
+        cy = mouth_y + .0036 + rng.uniform(-.0004, .0004) + (.0008 if k == 1 else 0) + cx * cx * 4
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(cx, -z, 1.6 + cy))
+        t = bpy.context.object
+        t.name = "tooth"
+        t.scale = (wid * .995, .0030, (.0086, .0076, .0088)[k])
+        t.rotation_euler = (0, rng.uniform(-.04, .04), side * math.atan(cx * side * 28))
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        bv = t.modifiers.new("b", "BEVEL"); bv.width = .0011; bv.segments = 3
+        for f in t.data.polygons:
+            f.use_smooth = True
+        t.data.materials.append(enamel)
+    x += wid
 
 # ------------------------------------------------------------ coat: a shell off the shoulders and a turned collar
 def fabric(name, rgb, rough, weave, sheen=.0):
@@ -559,7 +640,7 @@ def fabric(name, rgb, rough, weave, sheen=.0):
     mul = nt.nodes.new("ShaderNodeVectorMath")
     mul.operation = "SCALE"
     L(base.outputs[0], mul.inputs[0])
-    L(ramp(noise(26, 5), .55, 1.35), mul.inputs["Scale"])   # wear, salt, old wet
+    L(ramp(noise(26, 5), .82, 1.16), mul.inputs["Scale"])   # wear, salt, old wet
     L(mul.outputs[0], b.inputs["Base Color"])
     L(ramp(noise(55, 4), rough - .16, rough + .2), b.inputs["Roughness"])
     bump = nt.nodes.new("ShaderNodeBump")
@@ -567,19 +648,35 @@ def fabric(name, rgb, rough, weave, sheen=.0):
     bump.inputs["Distance"].default_value = .0006
     add = nt.nodes.new("ShaderNodeMath")
     L(noise(weave, 2), add.inputs[0])
-    big = nt.nodes.new("ShaderNodeMath"); big.operation = "MULTIPLY"; big.inputs[1].default_value = 6.0
+    big = nt.nodes.new("ShaderNodeMath"); big.operation = "MULTIPLY"; big.inputs[1].default_value = 1.6
     L(noise(38, 3), big.inputs[0])
     L(big.outputs[0], add.inputs[1])
-    L(add.outputs[0], bump.inputs["Height"])
+    crm = nt.nodes.new("ShaderNodeMapping")
+    crm.inputs["Scale"].default_value = (1.0, 1.0, 3.6)
+    crm.inputs["Rotation"].default_value = (0, .5, 0)
+    L(tc.outputs["Object"], crm.inputs["Vector"])
+    cr = nt.nodes.new("ShaderNodeTexNoise")
+    cr.inputs["Scale"].default_value = 48
+    cr.inputs["Detail"].default_value = 4
+    cr.inputs["Distortion"].default_value = 1.2
+    L(crm.outputs[0], cr.inputs["Vector"])
+    ridge = nt.nodes.new("ShaderNodeMath"); ridge.operation = "PINGPONG"; ridge.inputs[1].default_value = .5
+    L(cr.outputs["Fac"], ridge.inputs[0])
+    gain = nt.nodes.new("ShaderNodeMath"); gain.operation = "MULTIPLY"; gain.inputs[1].default_value = 9.0
+    L(ridge.outputs[0], gain.inputs[0])
+    total = nt.nodes.new("ShaderNodeMath")
+    L(add.outputs[0], total.inputs[0])
+    L(gain.outputs[0], total.inputs[1])
+    L(total.outputs[0], bump.inputs["Height"])
     L(bump.outputs[0], b.inputs["Normal"])
     b.inputs["Sheen Weight"].default_value = sheen
-    b.inputs["Specular IOR Level"].default_value = .35
+    b.inputs["Specular IOR Level"].default_value = .25
     return m
 
-coat_m = fabric("coat_" + who, (136, 98, 34) if not S else (44, 54, 40), .52 if not S else .6, 620)
+coat_m = fabric("coat_" + who, (104, 80, 40) if not S else (40, 46, 36), .66 if not S else .72, 900)
 lining = fabric("lining_" + who, (48, 40, 30), .85, 500, .3)
 knit = fabric("knit_" + who, (92, 84, 72) if S else (44, 46, 52), .92, 260, .5)
-stitch = fabric("stitch_" + who, (70, 52, 26) if not S else (26, 30, 22), .7, 900)
+stitch = fabric("stitch_" + who, (80, 62, 34) if not S else (30, 34, 24), .7, 900)
 
 NN = N  # base normals
 
@@ -591,7 +688,7 @@ def shell(name, keep, off, mat, folds=0.0, thick=.0):
     if folds:
         x, y, z = q[:, 0], q[:, 1], q[:, 2]
         ang = np.arctan2(y + .14, np.abs(x) + .02)
-        h = np.sin(ang * 13 + np.sin(x * 40) * 2.2) * .55 + np.sin(ang * 29 + z * 55) * .25 + (vnoise(.05, 8)[ids] - .5) * 2.6 + (vnoise(.018, 9)[ids] - .5) * .9
+        h = np.sin(ang * 13 + np.sin(x * 40) * 2.2) * .55 + np.sin(ang * 29 + z * 55) * .25 + (vnoise(.07, 8)[ids] - .5) * 1.4
         q = q + NN[ids] * (h * folds * sm(-.175, -.215, y))[:, None]
     o = obj_from(name, world(q), faces, mat)
     if thick:
@@ -602,26 +699,45 @@ r_front = sm(-.04, .03, P[:, 2])
 neck_y = -.150 - .012 * r_front
 opening = (P[:, 2] > -.03) & (ax < np.maximum(0, (neck_y - P[:, 1]) * 0 + .052 - (-.150 - P[:, 1]) * .42)) & (P[:, 1] > -.29)
 shell("jumper", P[:, 1] < -.158, .0045, knit)
-shell("coat", (P[:, 1] < neck_y - .012) & ~opening, .0130, coat_m, folds=.0045, thick=.0035)
+shell("coat", (P[:, 1] < neck_y - .012) & ~opening, .0130, coat_m, folds=.0024, thick=.0022)
 
 axis_z = -.047
-def neck_r(a, y):
-    d = V((math.sin(a), -math.cos(a), 0))  # world: a = 0 is the front
-    hit = bvh.ray_cast(V((0, -axis_z, 1.6 + y)), d)[0]
-    return (hit - V((0, -axis_z, 1.6 + y))).length if hit else .06
 
-def collar(name, rows, gap, mat, thick, lapel=0.0, lift=0.0, nu=96):
-    verts, faces, outer = [], [], []
+def surf_r(a, y):
+    o = V((0, -axis_z, 1.6 + y))
+    hit = bvh.ray_cast(o, V((math.sin(a), -math.cos(a), 0)))[0]
+    return (hit - o).length if hit else .09
+
+def neck_ring(y, nu=120, win=12):
+    a = np.linspace(0, 2 * math.pi, nu, endpoint=False)
+    r = np.array([min(surf_r(x, y), .085) for x in a])
+    k = np.hanning(2 * win + 1); k /= k.sum()
+    return a, np.convolve(np.r_[r[-win:], r, r[:win]], k, "valid")
+
+def collar(name, rows, gap, mat, thick, y0, nu=120):
+    """rows: (height above the neck base, clearance off the neck). a storm collar: stands, then folds"""
+    ang, rr = neck_ring(y0 + .030)
+    verts, faces = [], []
     for i in range(nu + 1):
         a = gap + (2 * math.pi - 2 * gap) * i / nu
-        front = max(0.0, math.cos(a)) ** 2
-        tip = max(0.0, 1 - min(a - gap, 2 * math.pi - gap - a) / .8)
-        for j, (dy, dr) in enumerate(rows):
-            y = -.168 + dy - .020 * front + lift * (1 - front)
-            drop = tip * lapel * j / (len(rows) - 1)
-            r = min(neck_r(a, -.150 - .012 * front), .085) + dr * (1 + .12 * math.sin(a * 5 + j)) + drop * .5
-            yy = y - drop + .0025 * math.sin(a * 7 + .6 * j) + (.0022 if a < math.pi else -.0012) * j
-            verts.append(V((math.sin(a) * r, -axis_z - math.cos(a) * r, 1.6 + yy)))
+        front = max(0.0, math.cos(a))
+        end = max(0.0, 1 - min(a - gap, 2 * math.pi - gap - a) / .8)
+        base = y0 - .022 * front ** 2
+        neck = float(np.interp(a, ang, rr, period=2 * math.pi))
+        for j, (dy, off) in enumerate(rows):
+            fold = j / (len(rows) - 1)
+            y = base + dy - end * .026 * fold + .0012 * math.sin(a * 5 + j * .7)
+            r = neck + off * (1 + .5 * end * fold)
+            v = V((math.sin(a) * r, -axis_z - math.cos(a) * r, 1.6 + y))
+            hit, nn, _, _ = bvh.find_nearest(v)
+            out_ = V((math.sin(a), -math.cos(a), .4)).normalized()
+            if nn.dot(out_) < 0:
+                nn = -nn
+            clear = .017 * min(1, fold * 2)
+            d = (v - hit).dot(nn)
+            if d < clear:
+                v += nn * (clear - d)
+            verts.append(v)
     m = len(rows)
     for i in range(nu):
         for j in range(m - 1):
@@ -630,14 +746,55 @@ def collar(name, rows, gap, mat, thick, lapel=0.0, lift=0.0, nu=96):
     o = obj_from(name, verts, faces, mat)
     md = o.modifiers.new("s", "SUBSURF"); md.levels = md.render_levels = 2
     md2 = o.modifiers.new("t", "SOLIDIFY"); md2.thickness = thick; md2.offset = 0
-    return [verts[i * m + m - 2].lerp(verts[i * m + m - 1], .35) for i in range(nu + 1)]
+    return [verts[i * m + m - 2].lerp(verts[i * m + m - 1], .4) for i in range(nu + 1)]
 
-collar("knit_collar", [(-.030, .010), (.000, .006), (.022, .0055), (.028, .0075), (.022, .010)], .02, knit, .003, lift=.004)
-edge = collar("coat_collar", [(-.040, .022), (-.012, .017), (.012, .017), (.020, .024), (.006, .035), (-.022, .047), (-.040, .060)], .42 if S else .34, coat_m, .0042, lapel=.050)
+ang, rr = neck_ring(-.142)
+ring = [V((math.sin(a) * (r + .0035), -axis_z - math.cos(a) * (r + .0035), 1.6 - .150 - .016 * max(0, math.cos(a)) ** 2)) for a, r in zip(ang, rr)]
+for dz, rad in ((0, .0042), (-.0065, .0038)):
+    tube("rib", [p + V((0, 0, dz)) for p in ring + ring[:2]], rad, knit, 10)
+
+edge = collar("coat_collar", [(-.036, .020), (-.010, .016), (.012, .016), (.020, .022), (.008, .032), (-.012, .040), (-.030, .046)], .50 if S else .40, coat_m, .0026, -.172)
 for k in range(2, len(edge) - 3, 2):  # a line of stitches just in from the edge
     a, b = edge[k], edge[k + 1]
-    out_ = V((a.x, a.y - (-axis_z), 0)).normalized() * .0028
-    tube("stitch", [a + out_, a.lerp(b, .5) + out_, b + out_], .00055, stitch, 5)
+    out_ = V((a.x, a.y - (-axis_z), .02)).normalized() * .0030
+    tube("stitch", [a + out_, a.lerp(b, .5) + out_, b + out_], .0005, stitch, 5)
+
+# rain caught on the cloth
+drop_m = bpy.data.materials.new("rain")
+drop_m.use_nodes = True
+db = drop_m.node_tree.nodes["Principled BSDF"]
+db.inputs["Base Color"].default_value = (.8, .84, .9, 1)
+db.inputs["Roughness"].default_value = .03
+db.inputs["Transmission Weight"].default_value = .9
+db.inputs["IOR"].default_value = 1.33
+bm = bmesh.new()
+bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+dm = bpy.data.meshes.new("drop")
+bm.to_mesh(dm)
+bm.free()
+dm.materials.append(drop_m)
+for p_ in dm.polygons:
+    p_.use_smooth = True
+bpy.context.view_layer.update()
+dg = bpy.context.evaluated_depsgraph_get()
+placed = 0
+for cloth in ("coat", "coat_collar"):
+    o = bpy.data.objects[cloth].evaluated_get(dg)
+    tree = BVHTree.FromObject(o, dg)
+    for _ in range(9000):
+        if placed >= (420 if cloth == "coat" else 620):
+            break
+        x, y = rng.uniform(-.17, .17), rng.uniform(-.24, -.14)
+        hit, nn, _, _ = tree.ray_cast(V((x, -.4, 1.6 + y)), V((0, 1, 0)))
+        if not hit:
+            continue
+        d = bpy.data.objects.new("rain", dm)
+        sc.collection.objects.link(d)
+        r = .00035 + rng.random() ** 3 * .0012
+        d.location = hit + nn * r * .15
+        d.rotation_euler = nn.to_track_quat("Z", "Y").to_euler()
+        d.scale = (r, r * rng.uniform(1.0, 1.5), r * .55)
+        placed += 1
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), compress=True)
 print("INFO", who, "head verts", n)

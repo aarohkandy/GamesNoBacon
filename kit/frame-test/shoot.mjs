@@ -24,6 +24,7 @@ try {
       if (query.includes('debug')) { await page.evaluate('debug(true); run(1)'); await save('debug'); await page.evaluate('debug(false)') }
       await page.evaluate('run(40, false)')
       await save('still')
+      console.log('crawl', name, shot, JSON.stringify(await page.evaluate(`flicker('${shot}')`)))
       console.log(name, shot, ((Date.now() - start) / 1000).toFixed(0) + 's')
     }
   }

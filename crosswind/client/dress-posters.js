@@ -1,7 +1,7 @@
 // Strike handbills and port photographs for 1947, painted into one small atlas.
 import * as THREE from 'three'
 
-const W = 256, H = 384, COLS = 4, ROWS = 3
+const W = 256, H = 384, COLS = 4, ROWS = 4
 const ink = '#1d1a17', red = '#8e2a1e', paper = '#d8cbaa'
 // [headline lines, sub lines, paper, accent]
 const bills = /** @type {[string[], string[], string, string][]} */ ([
@@ -60,14 +60,69 @@ export function makeDressAtlas() {
         c.font = '700 21px "Barlow Condensed", "Arial Narrow", Georgia, sans-serif'
         c.fillText(line, W / 2, 252 + k * 25, W - 40)
       })
+    } else if (i === 12 || i === 13) {
+      // Strikers' placards: brush lettering on torn carton. Only the middle
+      // of the tile is shown.
+      c.fillStyle = '#a98f66'
+      c.fillRect(0, 0, W, H)
+      c.fillStyle = i === 12 ? red : ink
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      const words = i === 12 ? ['NO', 'CUTS'] : ['FAIR', 'WAGES']
+      words.forEach((word, k) => {
+        c.save()
+        c.translate(W / 2 + (rand() - .5) * 14, 148 + k * 86)
+        c.rotate((rand() - .5) * .09)
+        c.font = '900 ' + (word.length < 4 ? 108 : 86) + 'px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'
+        c.fillText(word, 0, 0, W - 26)
+        for (let n = 0; n < 9; n++) c.fillRect((rand() - .5) * 190, 30 + rand() * 8, 2 + rand() * 3, 6 + rand() * 24)
+        c.restore()
+      })
+    } else if (i === 14 || i === 15) {
+      // A tram route plan and a harbour chart.
+      c.fillStyle = i === 14 ? '#b9ab86' : '#a9ac96'
+      c.fillRect(0, 0, W, H)
+      c.fillStyle = 'rgba(58,50,38,.22)'
+      for (let n = 1; n < 8; n++) c.fillRect(n * 32, 20, 1, H - 40)
+      for (let n = 1; n < 8; n++) c.fillRect(20, n * 48, W - 40, 1)
+      if (i === 14) {
+        for (const [colour, pts] of /** @type {[string, number[]][]} */ ([
+          ['#6e2a1e', [30, 340, 70, 270, 70, 180, 150, 120, 224, 46]],
+          ['#2d4250', [36, 80, 96, 130, 140, 220, 226, 250]],
+          ['#47522e', [128, 356, 128, 270, 180, 200, 184, 70]]
+        ])) {
+          c.strokeStyle = colour
+          c.lineWidth = 5
+          c.beginPath()
+          for (let n = 0; n < pts.length; n += 2) c.lineTo(pts[n], pts[n + 1])
+          c.stroke()
+          for (let n = 0; n < pts.length; n += 2) {
+            c.fillStyle = '#d8ceb0'
+            c.beginPath()
+            c.arc(pts[n], pts[n + 1], 6, 0, 7)
+            c.fill()
+            c.stroke()
+          }
+        }
+      } else {
+        c.strokeStyle = c.fillStyle = '#3a3226'
+        for (let ring = 0; ring < 5; ring++) {
+          c.beginPath()
+          for (let y = 24; y < H - 20; y += 8) c.lineTo(66 + ring * 27 + Math.sin(y / 34 + ring * .4) * 24 + rand() * 4, y)
+          c.lineWidth = ring ? 1.2 : 4
+          c.stroke()
+        }
+        c.font = '14px Georgia, serif'
+        for (let n = 0; n < 46; n++) c.fillText(String(2 + Math.floor(rand() * 17)), 96 + rand() * 140, 40 + rand() * 320)
+      }
     } else {
       // Sepia plates from the port: a crane quay, a liner, a stopped tram,
       // the crowd, a lighthouse mole and a docker's portrait.
       const k = i - bills.length
       const sky = c.createLinearGradient(0, 0, 0, H)
-      sky.addColorStop(0, '#d9ccab')
-      sky.addColorStop(.62, '#b09c78')
-      sky.addColorStop(1, '#3a2f20')
+      sky.addColorStop(0, '#bfae88')
+      sky.addColorStop(.62, '#a8946e')
+      sky.addColorStop(1, '#5a4a33')
       c.fillStyle = sky
       c.fillRect(0, 0, W, H)
       c.fillStyle = c.strokeStyle = '#2e2518'
@@ -141,9 +196,23 @@ export function makeDressAtlas() {
         c.fillRect(70, 92, 116, 26)
         c.fillRect(120, 108, 92, 12)
       }
-      c.strokeStyle = '#e3d6b4'
-      c.lineWidth = 16
+      // Cut like an engraving: ruled tone, cross-hatched shadow, a plate mark.
+      c.lineWidth = 1
+      for (let y = 14; y < H - 14; y += 4) {
+        c.strokeStyle = 'rgba(214,198,156,.42)'
+        line(14, y, W - 14, y + Math.sin(y * .31) * 1.5)
+        c.strokeStyle = 'rgba(30,22,12,.28)'
+        for (let n = 0; n < 9; n++) {
+          const x = 16 + rand() * (W - 44), run = 5 + rand() * 12
+          line(x, y, x + run, y - run * (n % 2 ? .8 : -.8))
+        }
+      }
+      c.strokeStyle = '#cbbd98'
+      c.lineWidth = 20
       c.strokeRect(0, 0, W, H)
+      c.strokeStyle = 'rgba(46,34,18,.6)'
+      c.lineWidth = 1.5
+      c.strokeRect(17, 17, W - 34, H - 34)
     }
     speckle(1400)
     for (let n = 0; n < 9; n++) {

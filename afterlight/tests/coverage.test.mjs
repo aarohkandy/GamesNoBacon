@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { nodes } from '../src/story/index.js';
 import { opening } from '../src/story/opening.js';
@@ -8,7 +6,6 @@ import { pump } from '../src/story/pump.js';
 import { ferry } from '../src/story/ferry.js';
 import { spire } from '../src/story/spire.js';
 import { coverage } from '../src/story/coverage.js';
-import { artURL } from '../src/ui.js';
 
 test('shot changes refer to existing beats and leave all dialogue and consequences intact', async () => {
   const script = [...opening,...pump,...spire,...ferry];
@@ -27,7 +24,8 @@ test('shot changes refer to existing beats and leave all dialogue and consequenc
       art.add(shot);
     }
   }
-  for (const shot of art) await access(resolve(import.meta.dirname,'..',artURL(shot)));
+  // the keys are camera directions for the 3D film (film.test stages every one)
+  for (const shot of art) assert.match(shot,/^[a-z-]+$/);
 });
 
 test('each vault document gets a distinct corresponding cutaway at every rescue station', async () => {
@@ -41,7 +39,6 @@ test('each vault document gets a distinct corresponding cutaway at every rescue 
       assert.ok(caption(state).trim());
       const key = frame(state);
       assert.equal(key,'echo-'+route+'-'+archive);
-      await access(resolve(import.meta.dirname,'..',artURL(key)));
       frames.add(key);
     }
   }

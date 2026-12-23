@@ -131,10 +131,11 @@ def build(k):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     vv = m.shape(ict.random_id(ROLES[role]['seed']), EXPR[k.get('expr', 'neutral')])
-    for mats, mat, levels in ((('M_Face',), skin('face', k), 3), (('M_BackHead',), skin('head', k), 2)):
-        ids, faces, uvs, _ = m.part(*mats)
-        ob = mesh(mats[0], B(vv[ids]), faces, uvs, mat)
-        md = ob.modifiers.new('s', 'SUBSURF'); md.levels = levels; md.render_levels = levels; md.uv_smooth = 'PRESERVE_BOUNDARIES'
+    ids, faces, uvs, fmat = m.part('M_Face', 'M_BackHead')
+    ob = mesh('head', B(vv[ids]), faces, uvs, skin('face', k))
+    ob.data.materials.append(skin('head', k))
+    ob.data.polygons.foreach_set('material_index', (fmat == m.mats.index('M_BackHead')).astype(np.int32))
+    md = ob.modifiers.new('s', 'SUBSURF'); md.levels = 3; md.render_levels = 3; md.uv_smooth = 'PRESERVE_BOUNDARIES'
     teeth = principled('teeth', (.42, .36, .27), .22, Subsurface_Weight=.5, Subsurface_Scale=.002)
     gums = principled('gums', (.20, .055, .06), .32, Subsurface_Weight=.5, Subsurface_Scale=.003)
     wet = principled('wet', (.8, .8, .8), .03, Alpha=.10)
@@ -144,8 +145,8 @@ def build(k):
         md = ob.modifiers.new('s', 'SUBSURF'); md.render_levels = 1
     face_y, face_z = float(v[LM[36:48], 1].mean()), float(v[LM[30], 2])
     sm, im = eye_materials()
-    tgt = Vector(B((0, face_y - k.get('drop', 5.0), face_z - 3.0)).tolist())
-    dist = k.get('dist', 1.62); yaw = math.radians(k.get('yaw', 9)); pitch = math.radians(k.get('pitch', 1.5))
+    tgt = Vector(B((0, face_y - k.get('drop', 4.4), face_z - 3.0)).tolist())
+    dist = k.get('dist', 1.34); yaw = math.radians(k.get('yaw', 9)); pitch = math.radians(k.get('pitch', 1.5))
     cam_pos = tgt + Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch), math.sin(pitch))) * dist
     for side in ('Left', 'Right'):
         sid = m.part(f'M_Sclera{side}')[0]; A = np.c_[2 * vv[sid], np.ones(len(sid))]
@@ -185,7 +186,7 @@ def build(k):
                         s_.default_value = [c * f for c in s_.default_value[:3]] + [1] if name == 'Color' else min(1.0, s_.default_value * f)
     else:
         curves('hair', strands.hair(m, vv, count=k.get('hairs', 62000), length=k.get('hlen', 1.0), clump=k.get('clump', .85)), .0056, .0012, hm)
-    curves('brows', strands.brows(m, vv), .0046, .0008, bm)
+    curves('brows', strands.brows(m, vv), .0040, .0006, bm)
     curves('lashes', strands.lashes(m, vv), .0062, .0010, lm_)
     cloth = principled('cloth', (.012, .014, .018), .58, Sheen_Weight=.12, Sheen_Roughness=.4)
     stitch = principled('stitch', (.045, .045, .05), .6)

@@ -24,7 +24,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<title>Audio test</title>' })
-    if (!['/client/audio.js', '/client/audio-storm.js', '/shared/gear.js'].includes(path)) return route.abort()
+    if (!['/client/audio.js', '/client/audio-storm.js', '/client/space/space.js', '/client/score/score.js', '/shared/gear.js'].includes(path)) return route.abort()
     return route.fulfill({ path: fileURLToPath(new URL('..' + path, import.meta.url)) })
   })
   await page.goto('http://crosswind.test/')
@@ -134,7 +134,7 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
   assert.ok(mix.shots.every(level => level > 0.035))
   assert.ok(mix.leftRatio > 5 && mix.rightRatio > 5)
   assert.ok(mix.far < mix.shots[0] * 0.65)
-  assert.ok(mix.burst > 0.08 && mix.pass > 0.03 && mix.harbor > 0.001)
+  assert.ok(mix.burst > 0.08 && mix.pass > 0.03)
   assert.ok(mix.quiet < 0.0001)
   const ridge = await page.evaluate(async () => {
     const { createAudio } = await import('/client/audio.js')

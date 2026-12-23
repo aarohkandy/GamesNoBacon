@@ -412,6 +412,8 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
   const attack = p.team === 'a'
   const done = radio.used || spent(game, p.team) ||
     (game.tram && game.tram.activatedBy == null && elapsed <= 14 && wantsTram(p, radio, skill))
+  // The night should show early: a city still barely marked by round 3 gets a push.
+  const overdue = game.round > 2 && (game.ledger?.length ?? 2) < 2
   for (const c of CHANGES[game.map] || []) {
     if (changed(game.city?.mask ?? 0, game.map, c.id)) continue
     const t = c.trigger.shoot || c.trigger.hold
@@ -428,7 +430,7 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
     }
     if (done || game.device || b.called || elapsed < 2.7 || elapsed > 30 || (b.contact && now - b.contact.time < 1.6) ||
         attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 18 : 11) ||
-        radio.changeRoll >= 45 + skill.teamwork * 40 || !sees()) continue
+        (radio.changeRoll >= 45 + skill.teamwork * 40 && !overdue) || !sees()) continue
     radio.claim = { id: c.id, by: p.id, until: now + (c.trigger.shoot ? 4 : 7) }
     radio.used = true
     return c

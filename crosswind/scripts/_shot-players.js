@@ -57,15 +57,16 @@ try {
   await page.goto('http://127.0.0.1:' + host.port + '/?arena=' + map)
   await page.locator('#level-bars i').first().waitFor({state:'attached', timeout: 60000})
   await page.locator('#loading').waitFor({state:'hidden', timeout: 90000})
-  const me = { x:0, z:27, yaw:0, pitch:-0.08 }
-  const at = (x, z, extra = {}) => ({ team:'b', x, z, yaw:Math.PI, ...extra })
+  // A clear 30 m lane on the north side (the south street is barricaded).
+  const me = { x:-7, z:-27, yaw:Math.PI, pitch:-0.08 }
+  const at = (dx, d, extra = {}) => ({ team:'b', x:-7+dx, z:-27+d, yaw:0, ...extra })
   const views = {
-    close: [me, [at(-.45, 24.9), at(.75, 24.7, { team:'a', yaw:Math.PI+.7 })]],
-    side: [me, [at(-.5, 24.6, { yaw:Math.PI/2 }), at(.9, 24.8, { team:'a', yaw:0 })]],
-    mid: [me, [at(-1.6, 20), at(0, 19.5, { team:'a', aim:true }), at(1.6, 19, { crouch:true, aim:true }), at(2.8, 20, { team:'a', vz:4 })]],
-    walk: [me, [at(-1.2, 23, { yaw:Math.PI/2, vx:-5 }), at(1.2, 22.5, { team:'a', vz:5 })]],
-    far: [{ x:0, z:-31, yaw:Math.PI, pitch:0 }, [at(-1.2, -3, { yaw:0 }), at(1.2, -3, { team:'a', yaw:0 })]],
-    die: [{ ...me, pitch:-.2 }, [at(-.9, 23.5, { alive:false, yaw:Math.PI/2 }), at(1, 23.5, { team:'a', alive:false, yaw:-Math.PI/2 })]],
+    close: [me, [at(.55, 2.2), at(-.7, 2.5, { team:'a', yaw:.7 })]],
+    side: [me, [at(.6, 2.5, { yaw:Math.PI/2 }), at(-.8, 2.8, { team:'a', yaw:Math.PI })]],
+    mid: [me, [at(1.6, 7), at(0, 7.5, { team:'a', aim:true }), at(-1.5, 8, { crouch:true, aim:true }), at(-2.6, 7, { team:'a', vz:-4 })]],
+    walk: [me, [at(1.2, 4, { yaw:Math.PI/2, vx:-1.8 }), at(-1.2, 4.5, { team:'a', vz:-1.8 })]],
+    far: [{ ...me, pitch:0 }, [at(1.2, 30), at(-1.2, 30, { team:'a' })]],
+    die: [{ ...me, pitch:-.3 }, [at(1, 3.5, { alive:false, yaw:Math.PI/2 }), at(-1, 3.5, { team:'a', alive:false, yaw:-Math.PI/2 })]],
   }
   for (const [name, [cam, actors]] of Object.entries(views)) {
     if (only && !only.includes(name)) continue

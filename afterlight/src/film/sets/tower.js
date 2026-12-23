@@ -178,7 +178,7 @@ export default async function tower(kit) {
   cord('rubber', [onBoard(-.27, 1.53), onBoard(-.4, 1.15, .2), onBoard(-.55, .95, .17), onBoard(-.6, 1.3)]);
   cord('cordRed', [[x + .02, y + .03, z + mz + .1], [x + .2, y + .015, z + .02], [x + .08, y + .015, z - .3], [x + .1, .5, z - .42], [.3, low, z - .7], [-.6, low, z - .95], [-1.6, low, -1.6], onBoard(.6, .4, .2), onBoard(.6, 1.07)], .009);
   // Spares, coiled by someone in a hurry, a tail left out.
-  for (const [name, cx, cz] of [['cordRed', 1.55, -1.5], ['rubber', -2.2, 1.0]]) {
+  for (const [name, cx, cz] of /** @type {[string, number, number][]} */ ([['cordRed', 1.55, -1.5], ['rubber', -2.2, 1.0]])) {
     cord(name, Array.from({ length: 34 }, (_, k) => {
       const a = k * PI / 4, rr = .17 + (r() - .5) * .06 + (k > 30 ? (k - 30) * .07 : 0);
       return [cx + Math.cos(a) * rr * 1.15, low + Math.max(0, 30 - k) * .0022, cz + Math.sin(a) * rr];

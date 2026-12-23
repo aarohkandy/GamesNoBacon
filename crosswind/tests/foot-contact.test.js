@@ -2,11 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { createAvatar } from '../client/models.js'
+import './load-humans.js'
 
 test('the two sole shadows follow each shoe independently through a turn and a sprint in one mesh', () => {
   const athlete = createAvatar('a')
   const group = athlete.group
-  const feet = ['Shoe.L', 'Shoe.R'].map(name => group.getObjectByName(name))
+  // The body is built at the first real state, when the player id is known.
+  athlete.update({ id:4, gun:'vector', time:0 },1/60)
+  const feet = ['foot_l', 'foot_r'].map(name => group.getObjectByName(name))
   const shadow = group.getObjectByName('Foot contact')
   const { position, color } = shadow.geometry.attributes
   const stride = position.count / 3
@@ -20,9 +23,10 @@ test('the two sole shadows follow each shoe independently through a turn and a s
     group.updateMatrixWorld(true)
     for (const [index, foot] of feet.entries()) {
       const anchor = stride * (1 + index)
-      const sole = foot.localToWorld(new Vector3(0,-.088,-.055))
+      const ankle = foot.getWorldPosition(new Vector3())
       const center = shadow.localToWorld(new Vector3().fromBufferAttribute(position,anchor))
-      assert.ok(Math.hypot(sole.x-center.x, sole.z-center.z) < .002)
+      // The blob sits under the sole, just ahead of the ankle.
+      assert.ok(Math.abs(Math.hypot(ankle.x-center.x, ankle.z-center.z) - .055) < .005)
       assert.ok(center.y >= .013 && center.y < .03)
       alpha.push(color.getW(anchor))
     }

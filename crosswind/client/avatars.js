@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { createHuman, humansReady, loadHumans, scales } from './avatar-humans.js';
+import { captured, createHuman, humansReady, loadHumans, scales, variants } from './avatar-humans.js';
 import { createPoser } from './avatar-pose.js';
 
 // Players are posed procedurally on the human skeleton, matched to the server
@@ -140,8 +140,8 @@ export function createAthlete(team, createTagger) {
 
   const rack = new Map();
   const flashes = new Map();
-  let poser, gun, current, elapsed = 0, stride = 0, crouch = 0, moving = 0, fall = 0, prevAlive = true;
-  let airborne = 0, rhythm = 0, flinch = 0, health = null, fallSign = team === 'a' ? -1 : 1, female = false, hasRhythm = false;
+  let poser, gun, current, distance = 0, elapsed = 0, stride = 0, crouch = 0, moving = 0, fall = 0, prevAlive = true;
+  let airborne = 0, rhythm = 0, variant = 0, flinch = 0, health = null, fallSign = team === 'a' ? -1 : 1, female = false, hasRhythm = false;
   const pivot = createPivot();
 
   function update(state, dt) {
@@ -154,18 +154,21 @@ export function createAthlete(team, createTagger) {
       for (const letter of String(state.id)) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
       rhythm = (hash % 89) * 2.39996;
       stride = rhythm;
-      female = hash % 3 === 2;
+      female = hash % 4 === 3;
+      variant = hash % variants;
       fallSign = hash % 2 ? 1 : -1;
       hasRhythm = true;
     }
     // The build depends on the player id, so wait for a real state.
     if (!poser && humansReady() && (state.id != null || dt > 0)) {
       const sex = female ? 'female' : 'male';
-      poser = createPoser(group, createHuman(team, sex), scales[sex]);
+      poser = createPoser(group, createHuman(team, sex, variant), scales[sex], captured(sex));
     }
     const time = state.time ?? elapsed;
     const speed = alive ? clamp(state.speed ?? 0, 0, 6) : 0;
     const fireAge = state.fireAge ?? 10;
+    // Captured steps are driven by ground covered, backwards when retreating.
+    distance += speed * step * ((state.forward ?? 1) < -0.3 ? -1 : 1);
     if (state.gun && state.gun !== gun) {
       gun = state.gun;
       if (current) current.visible = false;
@@ -206,7 +209,7 @@ export function createAthlete(team, createTagger) {
     stride += step * (5.7 + speed * 1.31 + 0.29 * Math.sin(rhythm)) * Math.min(1, speed * 2) * (1 - 0.74 * airborne);
     shadow.visible = state.grounded !== false;
     const soles = poser?.pose(socket, {
-      time, speed, stride, crouch, moving, airborne, fall, fallSign, turn, pivot, rhythm, flinch, gun,
+      time, speed, stride, distance, variant, crouch, moving, airborne, fall, fallSign, turn, pivot, rhythm, flinch, gun,
       pitch: clamp(state.pitch ?? 0, -1.18, 1.18), aim: state.aim ? 1 : 0, deploying: state.interact > 0 ? 1 : 0,
       reload: state.reload > 0 && state.reloadTime > 0 ? Math.sin(Math.PI * clamp(state.reload / state.reloadTime, 0, 1)) : 0,
       kick: fireAge < 0.18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0,
@@ -216,12 +219,12 @@ export function createAthlete(team, createTagger) {
       const drop = THREE.MathUtils.smoothstep(fall, 0, 1);
       for (const [i, sole] of soles.entries()) {
         const height = Math.max(0, sole.y);
-        projectShadow(shadow.geometry, 1 + i, sole.x, sole.z, .142 + .34 * height, .242 + .22 * height,
-          sole.yaw, .84 * Math.exp(-14 * height) * (1 - drop));
+        projectShadow(shadow.geometry, 1 + i, sole.x, sole.z, .17 + .34 * height, .28 + .22 * height,
+          sole.yaw, .96 * Math.exp(-9 * height) * (1 - drop));
       }
       shadow.position.y = state.mapId === 'storm' ? .013 : .023;
-      projectShadow(shadow.geometry, 0, 0, 0, .56 + .68 * drop, .46 + .14 * moving,
-        turn * (1 - drop), .39 + .12 * crouch + .18 * drop);
+      projectShadow(shadow.geometry, 0, 0, 0, .52 + .72 * drop, .46 + .14 * moving + .2 * drop,
+        turn * (1 - drop), .72 + .1 * crouch + .16 * drop);
       shadow.geometry.attributes.position.needsUpdate = true;
       shadow.geometry.attributes.color.needsUpdate = true;
     }

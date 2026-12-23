@@ -62,6 +62,7 @@ float broad = TRI(2.3).a, mid = TRI(9.).a, fleck = TRI(uGrain.x*.5).b;
 diffuseColor.rgb *= 1. + uGrain.y*(broad-.5)*1.6 + uGrain.y*(mid-.5) + .28*(fleck-.5);
 float rubbed = smoothstep(.56,.74,mid) * smoothstep(.45,.7,broad);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb,vec3(.33)))*1.5+.012, rubbed*.35);
+diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))), diffuseColor.rgb, .82); // worn dye, not toy paint
 float damp = smoothstep(1.05,.55,vRest.y + (broad-.5)*.5);
 diffuseColor.rgb *= 1. - .32*damp;
 `;

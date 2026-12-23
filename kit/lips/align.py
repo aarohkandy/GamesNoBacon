@@ -145,7 +145,16 @@ def bump(t, at, rise, hold, fall):
     return a * a * (3 - 2 * a)
 
 
-def curves(line, pcm, phones, level, ref):
+def only_words(pcm, spans):
+    """Silence everything that is not inside a word, so sighs and breaths are not taken for speech."""
+    keep = np.zeros(len(pcm), bool)
+    for _, s, e in spans:
+        keep[int(max(0, s - .1) * SR):int((e + .1) * SR)] = True
+    return np.where(keep, pcm, 0).astype(np.int16), keep
+
+
+def curves(line, pcm, phones, level, ref, rest=None):
+    """rest: the sounds in the take that are no word (sighs, breaths, gasps), on the same clock."""
     db, f0, effort = analyse(pcm)
     dur = len(pcm) / SR
     n = int(math.ceil(dur * FPS)) + 1
@@ -220,7 +229,7 @@ def curves(line, pcm, phones, level, ref):
             close = np.maximum(close, w)
             for k in ('press', 'rollL', 'rollU'):
                 T[k] = np.maximum(T[k], SHAPE[ph][KEYS.index(k)] * w)
-            for k in ('loDn', 'upUp', 'stretch', 'tongue'):
+            for k in ('funnel', 'loDn', 'upUp', 'stretch', 'tongue'):
                 T[k] *= 1 - w
             marks.append([round(s, 3), round(s - .005 + hold, 3), ph, word])
         elif ph in ('F', 'V'):
@@ -242,6 +251,17 @@ def curves(line, pcm, phones, level, ref):
         breath = np.maximum(breath, rise)
         inhales.append([round(start, 3), round(e, 3)])
     jaw += .055 * breath * (1 - jaw)
+    sighs = []
+    if rest is not None and np.abs(rest).max() > 300:
+        other = analyse(rest)[0]
+        level_at = np.clip((np.interp(t, np.arange(len(other)) / 100, other) - max(loud_db - 34, -52)) / 24, 0, 1)
+        air = smooth(level_at, 3)
+        air[air < .08] = 0
+        # no words to shape these: the mouth just opens with the air, a little
+        jaw += .17 * air * (1 - jaw) * (1 - close)
+        breath = np.maximum(breath, air)
+        on = np.where((air[1:] > .2) & (air[:-1] <= .2))[0]
+        sighs = [round(float(t[i]), 3) for i in on]
 
     pulses = lambda: np.zeros(n)
     blink, inner, outer = pulses(), pulses(), pulses()
@@ -271,6 +291,7 @@ def curves(line, pcm, phones, level, ref):
     cand = [(s + .03, 2) for s, e in pauses if e - s > .14 and .25 < s < dur - .1]
     cand += [(s, 1) for ph, s, e, w in phones if ph in ('B', 'P', 'T', 'K', 'D', 'G') and any(abs(s - a[0]) < .25 for a in accents)]
     cand += [(s, 0) for ph, s, e, w in phones if ph in ('B', 'P', 'M', 'T', 'K')]
+    cand += [(s + .15, 2) for s in sighs]
     blinks, prev = [], -rng.uniform(.3, 1.6)
     while True:
         gap = rng.uniform(2.2, 3.8)
@@ -304,14 +325,17 @@ def curves(line, pcm, phones, level, ref):
         'mouthRollLower': T['rollL'], 'mouthRollUpper': T['rollU'],
         'mouthUpperUpLeft': T['upUp'] * L, 'mouthUpperUpRight': T['upUp'] * R,
         'mouthLowerDownLeft': T['loDn'] * L, 'mouthLowerDownRight': T['loDn'] * R,
-        'mouthShrugUpper': .5 * close * min(gain, 1), 'tongueOut': T['tongue'], 'cheekPuff': puff,
+        'tongueOut': T['tongue'], 'cheekPuff': puff,
         'cheekSquintLeft': .28 * wide * max(0, gain - .8) * L, 'cheekSquintRight': .28 * wide * max(0, gain - .8) * R,
         'eyeBlinkLeft': blink, 'eyeBlinkRight': blink * .97,
         'browInnerUp': inner, 'browOuterUpLeft': outer, 'browOuterUpRight': outer * .75, 'breath': breath,
     }
 
     # numbers to check by: when the sound starts and when the lips start
-    onset = float(sounding(db)[0]) / 100
+    loudish = db > max(loud_db - 34, -55)
+    on = [k for k in range(max(0, at(first - .15)), len(db) - 2) if loudish[k:k + 3].all()]
+    onset = on[0] / 100 if on else first
+    joined = rest is not None and first > .2 and analyse(rest)[0][at(first - .2):at(first - .06) + 1].max() > max(loud_db - 34, -55)
     moving = jaw + T['funnel'] + T['pucker'] + T['press'] + T['rollL'] + T['stretch'] - .09 * (breath > 0)
     lip = np.where((moving > .05) & (t >= first - .15))[0]
     lip = float(t[lip[0]]) if lip.size else first
@@ -334,13 +358,13 @@ def curves(line, pcm, phones, level, ref):
     dips = [bool(db[at(s - .04):at(e + .02) + 1].min() < loud_db - 14) for s, e, ph, _ in marks if ph != 'M']
     data = {
         'fps': FPS, 'dur': round(dur, 3), 'gain': round(gain, 2), 'onset': round(onset, 3),
-        'words': [w[:2] for w in words], 'mbp': marks, 'blinks': blinks, 'accents': accents, 'inhales': inhales,
+        'words': [w[:2] for w in words], 'mbp': marks, 'blinks': blinks, 'accents': accents, 'inhales': inhales, 'sighs': sighs,
         'ch': {k: base64.b64encode(np.clip(v * 255 + .5, 0, 255).astype(np.uint8).tobytes()).decode()
                for k, v in ch.items() if v.max() > .004},
     }
     stats = {'id': line['id'], 'dur': dur, 'gain': gain, 'sound': onset, 'lips': lip, 'lead_ms': round((onset - lip) * 1000),
              'align_ms': round((first - onset) * 1000), 'mbp': len(marks), 'shut': shut,
-             'jaw': float(np.percentile(jaw[(t >= first) & (t <= last)], 95)), 'resumes': resumes, 'dips': dips}
+             'jaw': float(np.percentile(jaw[(t >= first) & (t <= last)], 95)), 'resumes': resumes, 'dips': dips, 'joined': bool(joined)}
     return data, stats
 
 
@@ -351,11 +375,30 @@ def load(path):
 
 
 def one(job):
-    line, path, level, ref, out = job
+    line, path, level, ref, out, spans = job
     try:
         pcm = load(path)
+        heard, script = pcm, set(clean(line['text']))
+        if spans:
+            spans = [w for w in spans if not (re.fullmatch(r'(u+h+|u+m+|m+h*m*|h+m+|a+h+|o+h+)', re.sub(r'[^a-z]', '', w[0].lower()))
+                                              and re.sub(r'[^a-z]', '', w[0].lower()) not in script)]
+        if spans:
+            said, keep = only_words(pcm, spans)
+            power = pcm.astype(np.float64) ** 2
+            if power[~keep].sum() < .35 * power.sum():   # otherwise the word times are wrong; ignore them
+                pcm = said
         phones = align(clean(line['text']), pcm)
-        data, stats = curves(line, pcm, phones, level, ref)
+        # whatever can be heard that the aligner gave to no word moves the mouth by its loudness alone
+        rest = heard.copy()
+        for ph, s, e, _ in phones:
+            if ph != 'SIL':
+                rest[int(max(0, s - .04) * SR):int((e + .08) * SR)] = 0
+        data, stats = curves(line, pcm, phones, level, ref, rest)
+        if spans:
+            # their word times are a second opinion on ours: start of each stretch of speech
+            ours = [s for s, _ in data['words']]
+            stats['second'] = [round(min(abs(s - o) for o in ours) * 1000) for i, (_, s, e) in enumerate(spans)
+                               if i and s - spans[i - 1][2] > .15]
         with open(os.path.join(out, line['id'] + '.json'), 'w') as f:
             json.dump(data, f, separators=(',', ':'))
         return stats
@@ -375,25 +418,31 @@ if __name__ == '__main__':
     if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
         levels = {r['id']: r.get('level') for r in json.load(open(sys.argv[4]))}
     os.makedirs(out, exist_ok=True)
+    timed = os.path.join(voices, 'words.json')
+    spans = json.load(open(timed)) if os.path.exists(timed) else {}
     lines = [l for l in json.load(open(manifest)) if os.path.exists(os.path.join(voices, l['id'] + '.m4a'))]
     with Pool(min(16, len(os.sched_getaffinity(0)))) as pool:
         # what counts as loud is relative to the whole cast, so measure them all first
         ref = np.median(np.array(pool.map(measure, [os.path.join(voices, l['id'] + '.m4a') for l in lines])), axis=0).tolist()
-        stats = pool.map(one, [(l, os.path.join(voices, l['id'] + '.m4a'), levels.get(l['id']), ref, out) for l in lines])
+        stats = pool.map(one, [(l, os.path.join(voices, l['id'] + '.m4a'), levels.get(l['id']), ref, out, spans.get(l['id'])) for l in lines])
     good = [s for s in stats if 'error' not in s]
     json.dump(sorted(s['id'] for s in good), open(os.path.join(out, 'index.json'), 'w'), separators=(',', ':'))
     json.dump({'ref': ref, 'lines': stats}, open(os.path.join(out, '..', 'report.json'), 'w'))
-    lead = np.array([s['lead_ms'] for s in good])
+    lead = np.array([s['lead_ms'] for s in good if not s['joined']])
     err = np.array([s['align_ms'] for s in good])
     print(f"lines {len(good)}/{len(lines)}  failed {len(stats) - len(good)}")
     for s in stats:
         if 'error' in s:
             print('  FAIL', s['id'], s['error'], s['text'][:60])
     print(f"lips lead sound by: median {np.median(lead):.0f} ms, p5 {np.percentile(lead, 5):.0f}, p95 {np.percentile(lead, 95):.0f}; "
-          f"within 0..60 ms of lead: {np.mean((lead >= 0) & (lead <= 60)) * 100:.1f}%, within +-60: {np.mean(np.abs(lead) <= 60) * 100:.1f}%")
+          f"(on {lead.size} takes that start from silence) within 0..60 ms of lead: {np.mean((lead >= 0) & (lead <= 60)) * 100:.1f}%, within +-60: {np.mean(np.abs(lead) <= 60) * 100:.1f}%")
     print(f"first phone vs sound onset: median {np.median(err):.0f} ms, within +-60: {np.mean(np.abs(err) <= 60) * 100:.1f}%")
     back = np.abs([v for s in good for v in s['resumes']])
     dips = [v for s in good for v in s['dips']]
     print(f"inside the line: {back.size} word starts after a pause, median {np.median(back):.0f} ms from where the voice returns, "
           f"{np.mean(back <= 60) * 100:.1f}% within 60; {np.mean(dips) * 100:.0f}% of {len(dips)} p/b fall on a real dip in the sound")
+    second = [v for s in good for v in s.get('second', [])]
+    if second:
+        print(f"against the voice director's word times ({sum('second' in s for s in good)} takes): median {np.median(second):.0f} ms, "
+              f"{np.mean(np.array(second) <= 80) * 100:.1f}% within 80")
     print(f"m/b/p: {sum(s['mbp'] for s in good)} closures, lines with all shut: {sum(s['shut'] for s in good)}/{len(good)}")

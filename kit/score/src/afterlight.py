@@ -74,8 +74,11 @@ class Piece:
             pan = float(np.clip((n - 56) / 70, -.3, .3))
         self.mix.add(x, self.at(beat) + late, .75 * gain, pan, rev=.34)
 
-    def bow(self, line, shift=0., octave=0, gain=1., swell=.34, vib=19.):
+    def bow(self, line, shift=0., octave=0, gain=1.45, swell=.34, vib=19.):
         """A cello phrase. Notes overlap slightly (legato); repeated notes get their own bow stroke."""
+        # one bow, one tone colour: the whole phrase comes from the same dynamic layer of the recordings
+        layer = 1. if max(v for *_, v in line) > .4 else 0.
+        cello = [s for s in e.iowa_cello() if s.vel == layer]
         prev = None
         for i, (beat, note, beats, vel) in enumerate(line):
             n = m(note) + 12 * octave
@@ -84,7 +87,7 @@ class Piece:
             repeat = prev is not None and prev[1] == n
             start = self.at(beat + shift) - (.05 if legato else 0)
             dur = beats * BEAT + (.07 if nxt and nxt[1] != note else -.09)
-            x = e.play(e.iowa_cello(), n, dur, vel, attack=.14 if legato else (.075 if repeat else .2),
+            x = e.play(cello, n, dur, vel, attack=.14 if legato else (.075 if repeat else .2),
                        release=.3 if nxt else 1.3, loop=True, vib=0 if beats < 1 else vib * (.5 + vel),
                        vib_hz=4.9 + vel * .7, swell=swell if beats >= 2 else .12,
                        offset=.09 if legato else .02, detune=self.rng.normal(0, 2.5),
@@ -153,7 +156,7 @@ def warm():
     p.key(10.5, 'D5', 3, .17)
     p.key(11.3, 'C5', 3, .15)
     p.chords(4, 6, .24, shift=4)
-    p.bow(B[:5], shift=12, gain=.9)  # bars 5 and 6 of the theme, and no further
+    p.bow(B[:5], shift=12, gain=1.3)  # bars 5 and 6 of the theme, and no further
     for beat, note, v in [(30.5, 'E4', .2), (32, 'D4', .16), (36, 'D2', .17), (37.5, 'A2', .13),
                           (39, 'F3', .13), (42, 'E4', .15)]:
         p.key(beat, note, 6, v)

@@ -324,7 +324,7 @@ export default async function sump(kit) {
   // Water thrown off the paddles where they go under.
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [W.x - 1.6, W.x + 1.6, W.z - .45, W.z + .45, WATER + .01], count: 160 });
   group.add(water, splashes);
-  // The reflection is redrawn every other frame. It only needs the walls, pipes, wheel and staff;
+  // The reflection is redrawn every third frame. It only needs the walls, pipes, wheel and staff;
   // the floor things and the people join once the water has come over the plates.
   const tall = ['brick', 'plate', 'girder', 'iron', 'oxide', 'staff', 'bulb'];
   const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water && o !== splashes);
@@ -358,7 +358,7 @@ export default async function sump(kit) {
     exposure: 1.45,
     envIntensity: .9,
     envAt: [0, 1.6, .3],
-    mirrors: [reflection, { render() {} }],
+    mirrors: [reflection, { render() {} }, { render() {} }],
     hide: [water, splashes],
     light(mode) {
       const sky = skies[mode] ?? skies.day;

@@ -10,10 +10,10 @@
 
 .fx-smear { position: absolute; width: 74vmin; height: 25vmin; opacity: 0; background-size: 100% 100%; pointer-events: none }
 
-.fx-stubs { position: absolute; right: calc(50% - 25rem); bottom: 25vh; display: grid; gap: 6px; justify-items: end; pointer-events: none; filter: drop-shadow(0 3px 7px #000a) }
-@media (max-width: 900px) { .fx-stubs { right: 12px } }
+/* Lower left, above the health: never over the gun or the sight line. */
+.fx-stubs { position: absolute; left: var(--edge); bottom: 22vh; display: grid; gap: 6px; justify-items: start; pointer-events: none; filter: drop-shadow(0 3px 7px #000a) }
 .fx-stub {
-  position: relative; width: 15.5rem; padding: .55rem .9rem .5rem 1.7rem; color: #2b2119;
+  position: relative; width: 11.5rem; padding: .35rem .7rem .3rem 1.5rem; color: #2b2119;
   font-family: Georgia, 'Times New Roman', serif; text-align: left;
   background:
     repeating-linear-gradient(7deg, #0000 0 3px, #6b4f2a0a 3px 4px),
@@ -25,7 +25,7 @@
 .fx-stub::before { content: ''; position: absolute; left: 1.1rem; top: 4px; bottom: 4px; border-left: 1px dashed #5b432a99 }
 .fx-stub::after { content: ''; position: absolute; right: 1.1rem; bottom: .55rem; width: 9px; height: 9px; border-radius: 50%; background: #1b1511d0 }
 .fx-stub small { display: block; font-size: .54rem; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid #5b432a80; padding-bottom: .15rem }
-.fx-stub b { display: block; margin-top: .2rem; font-size: 1.5rem; line-height: 1.1; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.fx-stub b { display: block; margin-top: .15rem; font-size: 1.05rem; line-height: 1.1; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .fx-stub p { display: flex; flex-wrap: wrap; gap: .3rem; margin: .15rem 0 .1rem; min-height: .4rem; max-width: 11.5rem }
 .fx-stub em { font-style: normal; font-weight: 700; font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: #9c2c1d; border: 1.5px solid #9c2c1dcc; padding: 0 .3rem; transform: rotate(-3deg) }
 .fx-stub .serial { display: block; font-size: .6rem; color: #8a2a1d; letter-spacing: .1em }

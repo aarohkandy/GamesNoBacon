@@ -1,0 +1,46 @@
+[
+{
+"name": "idle",
+"loop": true,
+"speed": 0,
+"dir": [
+0,
+0,
+1
+],
+"duration": 7.0
+},
+{
+"name": "idle_heavy",
+"loop": true,
+"speed": 0,
+"dir": [
+0,
+0,
+1
+],
+"duration": 6.533
+},
+{
+"name": "walk",
+"loop": true,
+"speed": 0.944,
+"dir": [
+-0.026,
+0.0,
+1.0
+],
+"duration": 1.367
+},
+{
+"name": "walk_slow",
+"loop": true,
+"speed": 0.668,
+"dir": [
+0.05,
+0.0,
+0.999
+],
+"duration": 1.567
+}
+]

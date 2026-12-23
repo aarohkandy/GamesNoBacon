@@ -34,6 +34,7 @@ button:hover { color: var(--brass) }
 button:active { transform: translateY(1px) }
 button:disabled { cursor: default; transform: none }
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px }
+.primary:focus-visible,.utility:focus-visible { outline: 0; color: #fff; text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 6px }
 .symbols { position: absolute; width: 0; height: 0; pointer-events: none }
 .icon { flex: 0 0 auto; display: inline-block; height: 1.25em; width: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle }
 .ember { --team: var(--ember); color: var(--ember) }
@@ -48,8 +49,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { 
 .kicker { display: flex; align-items: center; gap: 1em; color: var(--brass); letter-spacing: .14em }
 .kicker i { height: 3px; width: 3px; background: currentColor; transform: rotate(45deg) }
 .utility,.primary,.text-button,.close,.paired>button,.tabs>button,#team button { display: inline-flex; justify-content: center; align-items: center; gap: .64em }
-.utility { font-weight: 650; font-size: .94rem; min-height: 44px; padding: 0 1.12rem; background: rgb(11 15 21 / .78); text-decoration: none; color: var(--bone); border: 1px solid rgb(242 243 238 / .2); border-radius: 2px }
-.utility:hover,.tabs>button:hover,#team button:hover,.close:hover { background: rgba(215,233,223,.15) }
+.utility { font-weight: 500; font-size: .86rem; letter-spacing: .1em; text-transform: uppercase; min-height: 44px; padding: 0 .4rem; color: #b9b3a7 }
+.utility:hover,.tabs>button:hover,#team button:hover,.close:hover { color: var(--bone) }
 .primary { width: 100%; justify-content: flex-start; min-height: 48px; padding: 0; color: var(--bone); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid #ffb76588 }
 .primary:hover:not(:disabled) { color: #fff; border-color: var(--brass) }
 .primary .icon { display: none }
@@ -61,7 +62,7 @@ kbd { border: 1px solid #d6e0dd66; background: #e8f2ed0f; border-radius: 2px; di
 
 /* Title: the dark district, with type on it. No cards, no icons. */
 #menu { display: flex; align-items: center; padding: 6vh clamp(28px, 7vw, 160px); overflow: auto;
-  background: linear-gradient(90deg, rgb(2 3 5 / .9), rgb(2 3 5 / .62) 30%, transparent 58%) }
+  background: linear-gradient(90deg, rgb(2 3 5 / .82), rgb(2 3 5 / .46) 28%, transparent 50%) }
 #lobby { width: clamp(330px, 32vw, 500px); margin: auto 0; flex-shrink: 0 }
 .brand { margin: 0 0 clamp(22px, 5.5vh, 64px) }
 .brand h1 { width: 100%; line-height: 1; color: var(--bone) }
@@ -71,7 +72,7 @@ kbd { border: 1px solid #d6e0dd66; background: #e8f2ed0f; border-radius: 2px; di
 .list button { position: relative; display: block; text-align: left; padding: clamp(.45rem, 1.1vh, .75rem) 0 clamp(.45rem, 1.1vh, .75rem) 2.4rem;
   margin-left: -2.4rem; min-height: 40px; font-weight: 500; font-size: clamp(1.05rem, 1.45vw, 1.45rem); letter-spacing: .14em; text-transform: uppercase;
   color: #a49d91; text-shadow: 0 1px 8px #000; transition: color .2s }
-.list button small { display: block; margin-top: .2rem; font-size: .74rem; font-weight: 400; letter-spacing: .04em; text-transform: none; color: #8d877d }
+.list button small { display: block; margin-top: .2rem; font-size: .82rem; font-weight: 400; letter-spacing: .03em; text-transform: none; color: #b0a99b }
 .list button::before { content: ''; position: absolute; left: .2rem; top: calc(clamp(.45rem, 1.1vh, .75rem) + .66em); width: 1.5rem; height: 1px;
   background: var(--brass); transform: scaleX(0); transform-origin: right; transition: transform .25s }
 .list button:is(:hover, :focus-visible):not(:disabled) { color: #fff8ea; outline: 0 }

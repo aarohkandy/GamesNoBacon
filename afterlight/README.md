@@ -40,7 +40,7 @@ The autosave follows each line and committed decision in this browser profile. I
 
 The story is an acyclic graph with immutable relationship and event state. Each save records decisions, witnessed routes and completed ending paths. The engine replays them against the authored rules when loading. Ending names stay hidden until all their lines have been read. The 81 terminal scenes comprise 27 endings per route. Alternative lines within an ending never increase this count.
 
-The visual production combines original photographic-style stills and authored weather, practical lighting, responsive sound and seven interactive WebGL sets. The people in the close-ups are illustrated with original ImageGen film stills. They do not use facial animation. The [speech production notes](scripts/voice-sources.md) identify the synthetic cast, licenses and optional build tools.
+The visual production combines real-time 3D sets and characters with authored weather, practical lighting, responsive sound and seven interactive WebGL sets. The people are real-time 3D figures with blinks, gaze and lip movement driven by the voice takes. The [speech production notes](scripts/voice-sources.md) identify the synthetic cast, licenses and optional build tools.
 
 ## Development and verification
 

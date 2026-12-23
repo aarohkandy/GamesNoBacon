@@ -107,14 +107,14 @@ export function createHitFX(root = document.getElementById('hud')) {
     line('span', 'No ' + ++ticket, 'serial')
     stubs.prepend(stub)
     while (stubs.children.length > 3) stubs.lastElementChild.remove()
-    // In from the side, held for 1.2 s, then torn away.
+    // In from the side, held for under a second, then torn away.
     stub.animate([
-      { opacity: 0, transform: 'translateX(70px) rotate(5deg)' },
-      { opacity: 1, transform: 'translateX(-5px) rotate(-2.4deg)', offset: .1 },
-      { opacity: 1, transform: 'translateX(0) rotate(-1.6deg)', offset: .15 },
+      { opacity: 0, transform: 'translateX(-70px) rotate(-5deg)' },
+      { opacity: 1, transform: 'translateX(5px) rotate(-2.4deg)', offset: .12 },
+      { opacity: 1, transform: 'translateX(0) rotate(-1.6deg)', offset: .18 },
       { opacity: 1, transform: 'translateX(0) rotate(-1.6deg)', offset: .84 },
       { opacity: 0, transform: 'translateY(16px) rotate(2deg)' }
-    ], { duration: 1750, easing: 'ease-out' }).onfinish = () => stub.remove()
+    ], { duration: 1200, easing: 'ease-out' }).onfinish = () => stub.remove()
   }
 
   function place(smear, yaw) {
@@ -136,8 +136,8 @@ export function createHitFX(root = document.getElementById('hud')) {
       { duration: 600 }).onfinish = () => { el.remove(); smears.delete(smear) }
   }
 
-  function last(team) {
-    plate.textContent = 'Last of ' + TEAM[team]
+  function last(team, name = TEAM[team]) {
+    plate.textContent = 'Last of ' + name
     plate.getAnimations().forEach(a => a.cancel())
     plate.animate([
       { opacity: 0, transform: 'translateX(-50%) translateY(-8px)' },

@@ -6,7 +6,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { weaponMaterials } from './weapon-surfaces.js'
 
 const repeat = { walnut: [2.6, 9], leather: [11, 11], wool: [9, 9], armA: [9, 9], armB: [9, 9], steel: [5, 5], bright: [5, 5], brass: [6, 6], bakelite: [7, 7] }
-const wear = { steel: 2.3, bright: 0.55, brass: 0.6, walnut: 0.55, bakelite: 1.1, leather: 0.5 }
+const wear = { steel: 9, bright: 0.8, brass: 0.9, walnut: 1.1, bakelite: 1.1, leather: 0.5 }
 
 export class Build {
   constructor(simple = false) {

@@ -229,7 +229,7 @@ function createTram(ctx, destination) {
   }
 }
 
-export function createStorm(ctx, destination) {
+export function createStorm(ctx, destination, synthRain = true) {
   const outdoorHz = Math.min(7300, ctx.sampleRate * 0.46)
   const roof = ctx.createBiquadFilter()
   roof.frequency.value = outdoorHz
@@ -250,8 +250,8 @@ export function createStorm(ctx, destination) {
     return { gain: gain.gain, pan: position.pan }
   }
 
-  layer(rain(ctx, 9.7), 1, -0.83)
-  layer(rain(ctx, 12.1), 1, 0.82)
+  layer(rain(ctx, 9.7), synthRain ? 1 : 0, -0.83)
+  layer(rain(ctx, 12.1), synthRain ? 1 : 0, 0.82)
   const fire = layer(embers(ctx), 0, 0)
   const rumble = thunder(ctx)
   const updateTram = createTram(ctx, roof)

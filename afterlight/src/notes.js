@@ -1,6 +1,6 @@
 import { archiveBeat } from './story/archive.js';
 import { Game } from './engine.js';
-import { artURL, dynamic, icon, mark, num } from './ui.js';
+import { dynamic, icon, mark, num } from './ui.js';
 
 // Replaying the active route against an isolated engine is important. A line
 // originally spoken before a decision must not inherit the decision's effects.
@@ -28,7 +28,7 @@ function profiles(entries, state) {
   const reached = (id, count = 1) => entries.some(e => e.id === id && e.lines.length >= count);
   const { flags } = state;
   const cast = [{
-    key: 'mara', name: 'Mara Venn', role: 'Night courier', crop: '90%', caption: 'Office of Returns',
+    key: 'mara', name: 'Mara Venn', role: 'Night courier', caption: 'Office of Returns',
     bio: 'I know which doors to knock on and which ones want me to leave the parcel on the step.',
     note: reached('rent', 3)
       ? 'How much of that storage money have I taken with my own hands?'
@@ -36,7 +36,7 @@ function profiles(entries, state) {
       : 'For once, the name on the bag is my own.',
   }];
   if (reached('returns', 2)) cast.push({
-    key: 'sil', name: 'Sil Ader', role: 'Ferry skipper', crop: '18%', caption: 'The Quince',
+    key: 'sil', name: 'Sil Ader', role: 'Ferry skipper', caption: 'The Quince',
     bio: reached('home', 3)
       ? 'We used to share a bed. She still gets my post. I’m the one who puts it through her door.'
       : 'Nine years on the last crossing. I can tell how rough it is by how much of my name she uses.',
@@ -50,7 +50,7 @@ function profiles(entries, state) {
       : 'Some people know the harbor by the lights. I know it by her voice.',
   });
   if (reached('wick')) cast.push({
-    key: 'oda', name: 'Oda Venn', role: 'My mother', crop: '77%', art: 'light', caption: 'Return to family',
+    key: 'oda', name: 'Oda Venn', role: 'My mother', caption: 'Return to family',
     bio: reached('recording', 3)
       ? 'I heard her tell Voss we lived below the gate. Voss knew our names.'
       : reached('notebook', 2) ? 'She had orders to open Low Bell. On the paper, her name is beside the director’s.'
@@ -62,7 +62,7 @@ function profiles(entries, state) {
       : 'The city was allowed one year. It has been nine.',
   });
   if (reached('little')) cast.push({
-    key: 'teo', name: 'Teo Venn', role: 'My younger brother', crop: '46%', caption: 'South Sump',
+    key: 'teo', name: 'Teo Venn', role: 'My younger brother', caption: 'South Sump',
     bio: reached('truth', 2) ? 'We had seven years on opposite sides of the same wall. Neither of us thought to knock.'
       : 'He was eighteen when we lost Mum. We agreed we’d listen to her light together.',
     note: flags.teoCarries === true ? 'I put her light in his hands. He’s carried enough of the rest by himself.'
@@ -74,7 +74,7 @@ function profiles(entries, state) {
       : 'Some nights I can barely hear him over the water.',
   });
   if (reached('archive', 2) || reached('rent', 2)) cast.push({
-    key: 'ines', name: 'Ines Voss', role: 'Director of Works', crop: '98%', caption: 'Office of Works',
+    key: 'ines', name: 'Ines Voss', role: 'Director of Works', caption: 'Office of Works',
     bio: reached('number', 3) ? 'She can name the number we lost. Six hundred and eleven. She says the plaque is wrong.'
       : reached('name', 3) ? 'Mum used to sleep on her sofa after a double shift. I never knew.'
       : reached('rent', 4) ? 'She signed both orders. Every light in this room is running something she can name.'
@@ -265,10 +265,7 @@ export function mountNotes(container, { game, nodes, chapters, sound, onClose, r
     const profile = cast[person];
     const panel = el(content, 'div', 'profile');
     const figure = el(panel, 'figure', 'photo');
-    const portrait = el(figure, 'img', 'portrait');
-    portrait.alt = profile.key === 'oda' ? 'Oda’s lantern' : profile.name;
-    portrait.src = artURL(profile.art || profile.key);
-    portrait.style.objectPosition = profile.crop + ' center';
+    el(figure, 'div', 'plate', profile.name);
     el(figure, 'figcaption', 'caption', profile.caption);
     const stamp = el(figure, 'span', 'stamp');
     stamp.innerHTML = mark;

@@ -28,8 +28,8 @@ export const moves = {
   // straight down on the tag and the pencil
   authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6)},
   'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5)},
-  // from the water, up at Sil's hand
-  'ferry-gap':{1:move(still([2.6, -1.5, 4.2], [.6, .1, .3]), still([2.3, -1.2, 3.9], [.55, .95, .05]), 34, 7)},
+  // from the water (+0.9 m by 02:11, so surface -1.15), up over the roof edge at Sil's hand
+  'ferry-gap':{1:move(still([2.6, -.95, 6.4], [.7, -.2, 1.8]), still([2.45, -.9, 6.1], [.55, 1, .05]), 24, 7)},
 };
 
 export function moveFor(nodeId, line) {

@@ -4,7 +4,7 @@ import { walls } from './city-mesh.js'
 import { selectPane, signLamps, lampSpread } from './city-paint.js'
 import { turned, pendant, clockFace, ticketReader, gooseneck } from './city-fittings.js'
 import * as THREE from 'three'
-import { interiorWall, billWall, photograph, coats, barRail, barTop, caseTop, furnish } from './dress-interiors.js'
+import { interiorWall, billWall, photograph, coats, barRail, barTop, caseTop, furnish, scars } from './dress-interiors.js'
 
 const cream=0xebdebf, brass=0xc4a167, walnut=0xc39161, black=0x21272a
 const script = { bar:0, gallery:2, metro:3 }
@@ -61,11 +61,12 @@ function exhibits(f,w,room,art,random,high) {
   if (room.id==='gallery') {
     if (f.nz===1 && w>7) hanging(f,art,0,3.67,24)
     else if (f.nx===1 && w>5) hanging(f,art,0,2.61,25)
+    else if (f.nz===-1 && w>5) coats(f,w)
     else if (f.nx===-1 && w>7) hanging(f,art,0,3.81,26)
     else if (f.nz===1 && w<2.5 && Math.abs(f.z-room.z)<4) hanging(f,art,-.12,1.73,27)
     else {
       const seed=Math.abs(Math.round(f.x*7+f.z*3))
-      for (let i=0,n=Math.min(3,Math.floor(w/1.25));i<n;i++) photograph(f,art,(i-(n-1)/2)*1.12,2.0,seed+i)
+      for (let i=0,n=Math.min(2,Math.floor(w/1.7));i<n;i++) photograph(f,art,(i-(n-1)/2)*1.3,2.0-(seed+i)%2*.14,seed+i)
     }
   } else if (room.id==='metro') {
     if (f.nz===1 && w>5) hanging(f,art,0,2.86,29)
@@ -138,6 +139,7 @@ function wallSection(f,w,b,room,art,random,high) {
       for (let x=.2;x<w;x+=.39) f.plane(x-w*.5,1.29,.027,.011,2.28,0x454c47,'iron')
     }
   } else interiorWall(f,w,id)
+  if (id==='gallery') scars(f,art,w)
   exhibits(f,w,room,art,random,high)
 }
 
@@ -146,7 +148,7 @@ function roomSigns(room,world,art) {
   // Lintels occupy only the upper 90 cm of each 4.15 m opening.
   walls(room,world.frame,(f,w) => {
     f.relief(0,3.69,.03,w,.91,.37,enamel[id],'timber',true)
-    f.relief(0,3.28,.173,w+.058,.103,.52,brass,'iron',true)
+    f.relief(0,3.28,.173,w+.058,id==='metro'?.103:.05,.52,id==='metro'?brass:0x5c4a2c,'iron',true)
     f.relief(0,4.006,.29,w+.18,.205,.61,cream,'concrete',true)
     f.plane(0,3.625,.042,Math.min(w-.43,6.12),.57,0xffffff,'sign',art.signs.tiles[shop])
     signLamps(shop).forEach((on,k) => gooseneck(f,(k?1:-1)*Math.min(w-.43,6.12)*(.5-lampSpread),4.06,.29,.22,on))
@@ -210,12 +212,18 @@ function counter(b,world,art,random,high) {
   f.relief(0,b.h/2,b.d/2,b.w,b.h,b.d,metro?cream:0xa18975,body,true)
   f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,metro?0xd1cebd:0xd2b298,metro?'stone':'walnut',true)
   walls(b,world.frame,(face,w) => {
-    face.relief(0,b.h-.119,.014,w,.046,.029,brass,'iron')
+    face.relief(0,b.h-.119,.014,w,.018,.029,metro?brass:0x6b5630,'iron')
     face.relief(0,.139,.015,w,.158,.052,black,'iron')
     const count = Math.floor(w/.58)
     for (let i=0;i<count;++i) {
       const u=(i+.5-.5*count)*w/count
-      face.relief(u,.516,.014,w/count-.12,.537,.018,metro?0xb9bdbe:0xc3a68c,body)
+      face.relief(u,.516,.014,w/count-.12,.537,.018,metro?0xb9bdbe:[0x8d735f,0x6e5848,0x9c826c][i%3],body)
+      if (!metro) {
+        for (const s of [-1,1]) {
+          face.relief(u,.516+s*.28,.026,w/count-.08,.028,.02,s>0?0xc3a68c:0x5c483a,'walnut')
+          face.relief(u+s*(w/count-.11)/2,.516,.026,.028,.54,.02,0x6b5646,'walnut')
+        }
+      }
     }
     if (club) barRail(face,w)
   })
@@ -249,12 +257,36 @@ export function buildRooms(world,art,random,high,scene) {
   furnish(world.frame(0,0),art,scene)
 }
 
+function swingLamp() {
+  const lamp = new THREE.Group()
+  lamp.name = 'Blackwater / gallery swinging lamp'
+  lamp.position.set(sites[1].x,4.12,sites[1].z)
+  const part = (geometry,material,y) => {
+    const mesh = new THREE.Mesh(geometry,material)
+    mesh.position.y = y
+    mesh.layers.set(1)
+    lamp.add(mesh)
+  }
+  const iron = new THREE.MeshStandardMaterial({ color:0x17130f, roughness:.6, metalness:.5 })
+  const enamel = new THREE.MeshStandardMaterial({ color:0x1f3b30, roughness:.35, metalness:.25, side:THREE.DoubleSide })
+  const glowing = new THREE.MeshBasicMaterial({ color:new THREE.Color(0xffc37a).multiplyScalar(3.2) })
+  part(new THREE.CylinderGeometry(.012,.012,1.14,5),iron,-.57)
+  part(new THREE.CylinderGeometry(.05,.06,.09,10),iron,-1.16)
+  part(new THREE.CylinderGeometry(.07,.29,.2,20,1,true),enamel,-1.29)
+  part(new THREE.SphereGeometry(.065,10,8),glowing,-1.37)
+  return lamp
+}
+
 export function addInteriorLighting(group,clock) {
   const light = new THREE.PointLight(0xffd4a4,0,7.8,2)
   light.name = 'Blackwater / pooled interior light'
   group.add(light)
+  const hang = swingLamp()
+  group.add(hang)
   let room
   group.userData.tick = (time,camera) => {
+    const sway = Math.sin(time*1.9)*.17, drift = Math.sin(time*1.3+.8)*.07
+    hang.rotation.set(drift,0,sway)
     if (clock) clock.value=time
     const p=camera.position
     // Between the station and gallery both rooms can be visible. Fade out
@@ -277,6 +309,9 @@ export function addInteriorLighting(group,clock) {
       }
     }
     if (!room) { light.intensity=0; return }
+    if (room.id==='gallery') {
+      light.position.set(hang.position.x+Math.sin(sway)*1.4,hang.position.y-Math.cos(sway)*1.4,hang.position.z-Math.sin(drift)*1.4)
+    }
     const fade=THREE.MathUtils.smoothstep(other-distance,0,1.35)
     light.intensity = (room.id==='bar'?17:24)*fade*(1-THREE.MathUtils.smoothstep(distance,0,1.6))
   }

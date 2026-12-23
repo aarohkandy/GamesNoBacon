@@ -48,14 +48,14 @@ def area(name, pos, power, size, color):
     o.rotation_euler = V(pos).to_track_quat("Z", "Y").to_euler()
 
 if night:  # broad weak front light, cool rims off the city, dark sides that keep detail
-    area("key", (-.55, -1.0, .38), 9.5, .7, (1.0, .92, .84))
-    area("fill", (1.0, -.8, -.05), 1.6, 1.2, (.70, .80, 1.0))
-    area("rim", (.75, .55, .22), 11.0, .22, (.45, .70, 1.0))
-    area("rim2", (-.8, .65, .05), 4.5, .2, (.62, .86, .92))
+    area("key", (-.6, -.9, .58), 10.0, .7, (1.0, .92, .85))
+    area("fill", (1.0, -.8, -.05), 1.1, 1.2, (.70, .80, 1.0))
+    area("rim", (.75, .55, .22), 17.0, .22, (.42, .68, 1.0))
+    area("rim2", (-.8, .65, .05), 8.0, .2, (.55, .86, .95))
     area("top", (.1, .25, .8), 2.0, .4, (.85, .9, 1.0))
     R = random.Random(12)
-    mats = []
-    for col, power in (((1.0, .55, .22), 5.0), ((.55, .75, 1.0), 4.0), ((1.0, .85, .66), 3.0), ((.45, .9, .8), 2.0)):
+
+    def emit(col, power):
         m = bpy.data.materials.new("lamp")
         m.use_nodes = True
         nt = m.node_tree
@@ -63,22 +63,40 @@ if night:  # broad weak front light, cool rims off the city, dark sides that kee
         e.inputs["Color"].default_value = (*col, 1)
         e.inputs["Strength"].default_value = power
         nt.links.new(e.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
-        mats.append(m)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1)
-    proto = bpy.context.object
-    for i in range(130):
-        o = proto.copy()
-        o.data = proto.data.copy()
+        return m
+
+    mats = {}
+
+    def quad(x, y, z, w, h, col, power):
+        key = (col, round(power, 1))
+        if key not in mats:
+            mats[key] = emit(col, round(power, 1))
+        me = bpy.data.meshes.new("q")
+        me.from_pydata([(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h)], [], [(0, 1, 2, 3)])
+        me.materials.append(mats[key])
+        o = bpy.data.objects.new("q", me)
         sc.collection.objects.link(o)
-        depth = R.uniform(2.5, 7.0)
-        x = R.uniform(-.34, .34) * depth
-        if abs(x) < .07 * depth and R.random() < .6:
-            x += math.copysign(.13 * depth, x)
-        o.location = (mid.x + x, mid.y + depth, mid.z + R.uniform(-.17, .15) * depth)
-        o.scale = [R.uniform(.004, .016)] * 3
-        o.data.materials.clear()
-        o.data.materials.append(R.choice(mats))
-    bpy.data.objects.remove(proto)
+        o.location = (mid.x + x, mid.y + y, mid.z + z)
+
+    WARM, COOL, TEAL, PINK, WHITE = (1.0, .62, .30), (.45, .65, 1.0), (.25, .85, .80), (1.0, .35, .62), (.85, .9, 1.0)
+    for _ in range(22):  # tower faces with lit windows
+        depth = R.uniform(4.0, 9.0)
+        cx = R.uniform(-.36, .36) * depth
+        top = R.uniform(-.02, .20) * depth
+        wdt = R.uniform(.035, .075) * depth
+        tint = R.choice([WARM, COOL, COOL, WHITE, TEAL])
+        px, pz = R.uniform(.045, .09), R.uniform(.06, .12)
+        for i in range(int(wdt / px)):
+            for k in range(int((top + .2 * depth) / pz)):
+                if R.random() < .24:
+                    quad(cx - wdt / 2 + i * px, depth, top - k * pz, px * .44, pz * .27, tint, R.choice([.12, .3, .7, 1.6]))
+    for _ in range(16):  # neon tubes and signs
+        depth = R.uniform(3.0, 6.5)
+        x = R.choice([-1, 1]) * R.uniform(.09, .33) * depth
+        if R.random() < .65:
+            quad(x, depth, R.uniform(-.08, .08) * depth, .009 * R.uniform(.6, 1.6), R.uniform(.012, .06) * depth, R.choice([TEAL, TEAL, COOL, PINK]), R.uniform(2.0, 4.5))
+        else:
+            quad(x, depth, R.uniform(-.06, .13) * depth, R.uniform(.012, .035) * depth, .012, R.choice([TEAL, COOL, WARM]), R.uniform(1.6, 3.5))
 else:
     area("key", (-.75, -1.0, .45), 13.0, .9, (1.0, .93, .86))
     area("fill", (1.1, -.7, .0), 3.4, 1.2, (.72, .82, 1.0))
@@ -116,6 +134,6 @@ for view in args.views.split(","):
     c.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
     cam.dof.use_dof = True
     cam.dof.focus_distance = (c.location - (mid + V((0, -.012, 0)))).length
-    cam.dof.aperture_fstop = 2.2 if night else 4.0
+    cam.dof.aperture_fstop = 7.0 if night else 4.0
     sc.render.filepath = os.path.abspath(f"{args.out}_{view}.png")
     bpy.ops.render.render(write_still=True)

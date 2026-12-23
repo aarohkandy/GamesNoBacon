@@ -47,8 +47,8 @@ void main(){
     if(any(isnan(c))||any(isinf(c))) c=vec3(0.);
     vec3 s=ycc(squash(max(c,0.)));
     vec2 d=vec2(k)+.5-pos;
-    float w=exp(-2.3*dot(d,d));                 // reconstruction, in render pixels
     vec2 o=d*grow;
+    float w=exp(-2.3*dot(o,o))+1e-5;            // reconstruction, in output pixels: a near sample wins outright
     best=max(best,exp(-1.6*dot(o,o)));          // how close a real sample came to this output pixel
     sum+=s*w; total+=w; m1+=s; m2+=s*s; lo=min(lo,s); hi=max(hi,s);
     float z=texelFetch(tDepth,k,0).x;
@@ -163,7 +163,7 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
 
 export function createFrame(renderer, options = {}) {
-  const opt = { scale: 'auto', target: 12, sharpness: .55, fx: true, bias: -.5, ...options }
+  const opt = { scale: 'auto', target: 12, sharpness: .75, fx: true, bias: -.5, ...options }
   sharpTextures(opt.bias)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))

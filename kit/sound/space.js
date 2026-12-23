@@ -29,9 +29,9 @@ const ROOMS = {
 
 // beds: linear levels. every: [min s, max s, gain] for stray one-shots scattered around the listener.
 const SCENES = {
-  quay:       {room: 'quay', indoor: 0, beds: {rain_open: .34, water_lap: .24, wind_gust: .10},
+  quay:       {room: 'quay', indoor: 0, beds: {rain_open: .28, water_lap: .20, wind_gust: .08},
                every: {creak: [9, 20, .22], drip: [3, 8, .12]}},
-  deck:       {room: 'quay', indoor: 0, beds: {rain_open: .32, water_lap: .30, wind_gust: .16},
+  deck:       {room: 'quay', indoor: 0, beds: {rain_open: .27, water_lap: .26, wind_gust: .13},
                every: {creak: [6, 13, .3], drip: [3, 7, .12]}},
   wheelhouse: {room: 'wheelhouse', indoor: .9, beds: {rain_open: .30, water_lap: .10, rain_window: .26,
                rain_roof: .18, water_hull: .16, wind_howl: .07}, every: {creak: [7, 15, .22]}},
@@ -60,9 +60,12 @@ const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const xyz = p => Array.isArray(p) ? p : [p.x, p.y, p.z];
 const between = (a, b) => a + Math.random() * (b - a);
 
+// Pin the value at `now` before ramping: cancelAndHoldAtTime leaves a settled param with no anchor, and
+// the next ramp then starts from an old event in the past, which is heard as a jump.
 function glide(param, value, now, time) {
-  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
-  else { const v = param.value; param.cancelScheduledValues(now); param.setValueAtTime(v, now); }
+  const v = param.value;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(v, now);
   param.linearRampToValueAtTime(value, now + Math.max(.01, time));
 }
 
@@ -123,7 +126,7 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
   let room = '', slot = 0;
 
   const files = new Map(), loops = new Map(), bags = new Map();
-  let here = [0, 0, 0], ahead = [0, 0, -1], scene = null, timer = 0, held = false, closed = false, voices = 0;
+  let here = [0, 0, 0], right = [1, 0, 0], scene = null, timer = 0, held = false, closed = false, voices = 0;
   let due = {};
 
   function buffer(name) {
@@ -207,8 +210,8 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     const d = pos ? Math.hypot(pos[0] - here[0], pos[1] - here[1], pos[2] - here[2]) : distance ?? 0;
     const walls = wall ?? (pos && opts.walls ? opts.walls(here, pos) : 0);
     const nodes = [];
-    const filter = lowpass(19000 / (1 + d * .07) * Math.pow(.07, walls));
-    const volume = gain(level * Math.pow(10, -8 * walls / 20) / (pos ? 1 : 1 + d * .1));
+    const filter = lowpass(19000 / (1 + d * .07) * Math.pow(.11, walls));
+    const volume = gain(level * Math.pow(10, -5 * walls / 20) / (pos ? 1 : 1 + d * .1));
     filter.connect(volume);
     nodes.push(filter, volume);
     let end = volume;
@@ -216,12 +219,15 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
       const p = ctx.createPanner();
       p.panningModel = 'HRTF';
       p.distanceModel = 'inverse';
-      p.refDistance = 2;
+      p.refDistance = 3;
       p.rolloffFactor = 1;
       if (p.positionX) [p.positionX.value, p.positionY.value, p.positionZ.value] = pos;
       else p.setPosition(...pos);
-      end = volume.connect(p);
-      nodes.push(p);
+      // HRTF alone places low thumps by timing only, which speakers lose: add some level difference
+      const side = ctx.createStereoPanner();
+      side.pan.value = d ? .45 * pos.reduce((s, v, i) => s + (v - here[i]) * right[i], 0) / d : 0;
+      end = volume.connect(p).connect(side);
+      nodes.push(p, side);
     } else if (pan) {
       const p = ctx.createStereoPanner();
       p.pan.value = clamp(pan, -1, 1);
@@ -235,10 +241,10 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
       volume.connect(wet).connect(send);
       nodes.push(wet);
     }
-    return {input: filter, nodes, panner: pos ? nodes[2] : null, filter, volume};
+    return {input: filter, nodes};
   }
 
-  /** One take of a sprite (or a whole bed name is an error). Returns the source once it is playing. */
+  /** One take of a sprite, placed. Resolves to the source once it is playing. */
   async function play(name, o = {}) {
     if (!SPRITES[name]) throw new RangeError('Unknown sound: ' + name);
     const data = await buffer(name);
@@ -261,7 +267,7 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
    */
   function step(surface, o = {}) {
     const name = SURFACE[surface] ?? 'step_stone';
-    const level = (o.gain ?? 1) * (o.own ? .28 : .6);
+    const level = (o.gain ?? 1) * (o.own ? .4 : .8);
     const rest = o.own ? {pan: o.pan ?? between(-.08, .08), wall: 0, reverb: .8} : {};
     if (o.wet && name !== 'step_water') play('step_water', {...o, ...rest, gain: level * o.wet * .6});
     return play(name, {...o, ...rest, gain: level});
@@ -271,7 +277,7 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
    * Someone else's body: call update() each frame with their position. Steps come from distance
    * walked, cloth rides every other step, and close and still you hear them breathe.
    */
-  function person({surface = 'stone', stride = .72, wet = 0, gain: level = 1} = {}) {
+  function person({surface = 'stone', stride = .72, wet = 0, gain: level = 1, breath = true} = {}) {
     let last = null, walked = stride * .6, count = 0, breathAt = ctx.currentTime + between(1, 3);
     return {
       update(at, dt, o = {}) {
@@ -286,7 +292,7 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
           step(o.surface ?? surface, {at: pos, wall: o.wall, wet: o.wet ?? wet, gain: level});
           if (++count % 2 === 0 && d < 9) play('cloth', {at: [pos[0], pos[1] + 1, pos[2]], wall: o.wall, gain: .3 * level});
         }
-        if (moved < dt * .15 && d < 6 && ctx.currentTime > breathAt) {
+        if (breath && moved < dt * .15 && d < 6 && ctx.currentTime > breathAt) {
           breathAt = ctx.currentTime + between(3.2, 5.5);
           play('breath', {at: [pos[0], pos[1] + 1.55, pos[2]], wall: o.wall, gain: .3 * level});
         }
@@ -354,8 +360,8 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     listener(camera) {
       const m = camera.matrixWorld.elements, L = ctx.listener;
       here = [m[12], m[13], m[14]];
-      ahead = [-m[8], -m[9], -m[10]];
-      const up = [m[4], m[5], m[6]];
+      right = [m[0], m[1], m[2]];
+      const ahead = [-m[8], -m[9], -m[10]], up = [m[4], m[5], m[6]];
       if (L.positionX) {
         [L.positionX.value, L.positionY.value, L.positionZ.value] = here;
         [L.forwardX.value, L.forwardY.value, L.forwardZ.value] = ahead;

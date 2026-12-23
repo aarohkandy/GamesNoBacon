@@ -68,6 +68,12 @@ export function createCrew(scene, _flash) {
   let members = [], queue = [], events = [], falling = []
   let nextId = 1, clock = 0, lastWindup = -GAP, frightened = 0, guard = null
   const flame = new THREE.Vector3()
+  // One light for one face at a time, in the scene from the start so nothing recompiles.
+  // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
+  const faceLight = new THREE.PointLight(0xffa45c, 0, 3.2, 2)
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.2, 1) }))
+  ember.visible = false
+  root.add(faceLight, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
 
   // Cue names match sound.crew(): windup, step, throw, break (plus ring, glance, drop, cry).
@@ -137,6 +143,31 @@ export function createCrew(scene, _flash) {
       e.mouth = t < 1.3 ? .1 : 0
     } else if (m.kind === 'frightened') { e.brow = .8; e.mouth = .08; if (m.state === 'hidden') e.blink = 1 }
     else if (m.state === 'windup' || m.state === 'recover') { e.brow = -.7; e.mouth = m.state === 'recover' ? .35 : .08 }
+  }
+
+  // Light the nearest face within 8 m that the story wants seen.
+  function showFace(dt) {
+    let who = null, best = 8, power = 0, forward = .5, height = 1.3
+    ember.visible = false
+    for (const m of members) {
+      const far = Math.hypot(m.x - eye.x, m.z - eye.z)
+      const want = m.state === 'lit' ? 1.1 : m.state === 'stopped' && m.t > 2.4 && m.t < SIT + FADE * .5 ? .9 : m.kind === 'frightened' && far < 6 ? .35 : 0
+      if (want && far - want * 4 < best) { best = far - want * 4; who = m; power = want }
+    }
+    if (who) {
+      const yaw = who.body.group.rotation.y
+      if (who.state === 'lit') {
+        who.body.hand(hand)
+        ember.position.set(who.x + Math.sin(yaw) * .27, hand.y + .06, who.z + Math.cos(yaw) * .27)
+        ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
+        ember.visible = true
+        height = hand.y + .14
+        forward = .42
+      } else height = who.state === 'stopped' ? .95 : who.look === 'child' ? .95 : 1.55
+      // A little off to one side, so the nose and brow throw a shadow.
+      faceLight.position.set(who.x + Math.sin(yaw) * forward + Math.cos(yaw) * .18, height, who.z + Math.cos(yaw) * forward - Math.sin(yaw) * .18)
+    }
+    faceLight.intensity += (power - faceLight.intensity) * Math.min(1, dt * 5)
   }
 
   // Ease every joint toward the pose this state asks for.
@@ -279,6 +310,7 @@ export function createCrew(scene, _flash) {
       for (const m of members) if (m.body.tool?.name === 'Lantern' && m.state !== 'stopped') {
         lamps.hold(flame.copy(m.body.tool.position).setY(m.body.tool.position.y - .2), m.state === 'windup' ? 2.6 + m.t * 2 : 1.4)
       }
+      showFace(dt)
       for (const lamp of lamps.update(dt * lampScale / k)) {
         const source = lamp.from.sub(eye)
         if (guard && source.angleTo(guard) < 40 * Math.PI / 180) {
@@ -352,6 +384,8 @@ export function createCrew(scene, _flash) {
       for (const f of falling) root.remove(f.tool)
       members = []; queue = []; events = []; falling = []
       guard = null; frightened = 0; lastWindup = -GAP; clock = 0
+      faceLight.intensity = 0
+      ember.visible = false
       lamps.reset()
     }
   }

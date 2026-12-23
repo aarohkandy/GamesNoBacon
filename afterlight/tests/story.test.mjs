@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
-import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-import { artURL } from '../src/ui.js';
 import { Game } from '../src/engine.js';
 import { nodes, summaries, epilogues } from '../src/story/index.js';
 import { assertStaticDag, exploreStory, routeOf } from './paths.mjs';
 
-const projectRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const allowedMoods = new Set([
   'title', 'rain', 'warm', 'machine', 'tension', 'storm', 'hush', 'dawn', 'grief',
 ]);
@@ -33,20 +28,13 @@ function summaryFor(endingId, state) {
   return typeof summary === 'function' ? summary(state) : summary;
 }
 
-async function findArtFile(key) {
-  const file = path.resolve(projectRoot, artURL(key));
-  try { await access(file); }
-  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
-  return file;
-}
 
-test('each completed ending has an authored final shot in the shipped art directory', async () => {
+test('each completed ending has an authored final shot', async () => {
   const ends = nodes.filter(n => n.ending);
   assert.deepEqual(Object.keys(epilogues).sort(),ends.map(n => n.id).sort());
   assert.ok(new Set(Object.values(epilogues)).size >= 18);
   for (const node of ends) {
     assert.equal(node.epilogue,epilogues[node.id]);
-    assert.ok(await findArtFile(node.epilogue),node.id);
   }
 });
 
@@ -131,7 +119,6 @@ test('story graph is structurally valid, acyclic and completely reachable', () =
 });
 
 test('all reachable prose and art resolve for every state', async () => {
-  const usedArt = new Set();
   for (const [nodeId, states] of graph.statesByNode) {
     const node = graph.byId.get(nodeId);
     for (const state of states) {
@@ -144,16 +131,10 @@ test('all reachable prose and art resolve for every state', async () => {
         assert.equal(typeof art, 'string', `${node.id} art did not resolve to a key`);
         assert.match(art, /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/,
           `${node.id} uses unsafe art key ${art}`);
-        usedArt.add(art);
       }
     }
   }
 
-  const missing = [];
-  for (const key of usedArt) {
-    if (!await findArtFile(key)) missing.push(key);
-  }
-  assert.deepEqual(missing, [], `missing art files: ${missing.join(', ')}`);
 });
 
 test('the finale has at least 81 distinct authored, reachable outcomes', () => {

@@ -78,7 +78,11 @@ def trim(x, db=-42):
 class Sample:
     def __init__(self, audio, midi, vel):
         self.audio, self.midi, self.vel = audio, midi, vel
-        self.rms = float(np.sqrt(np.mean(audio[:SR] ** 2)) + 1e-9)
+        # loudness of the body of the note, not of however slowly it happens to start
+        win = SR // 10
+        head = audio[:min(len(audio), 3 * SR) // win * win].mean(axis=1)
+        power = (head.reshape(-1, win) ** 2).mean(axis=1)
+        self.rms = float(np.sqrt(np.percentile(power, 90)) + 1e-9)
 
 
 def pitched(path, audio, pc=None):
@@ -112,7 +116,11 @@ def bank(folder, pattern='*.wav', vel_re=r'_(v\d|pp|p|mp|mf|f|ff|vl\d|dyn\d)(?:_
         if midi is None:
             continue
         v = re.search(vel_re, p.stem)
-        items.append((x, midi, rank.get(v[1], 1) if v else 1))
+        g = re.search(r'(?:^|_)([A-G]#?-?\d)(?:_|$)', p.stem)
+        items.append((x, midi, rank.get(v[1], 1) if v else 1, round((midi - m(g[1])) / 12) if g else 0))
+    # the libraries number octaves their own way, but consistently: an odd one out is a detector slip
+    octave = sorted(i[3] for i in items)[len(items) // 2]
+    items = [i[:3] for i in items if i[3] == octave]
     layers = sorted({i[2] for i in items})
     return [Sample(x, midi, layers.index(v) / max(1, len(layers) - 1)) for x, midi, v in items]
 
@@ -146,6 +154,9 @@ def iowa_cello():
             if f is None:
                 continue
             midi = 69 + 12 * math.log2(f / 440)
+            later = detect_f0(s.mean(axis=1)[len(s) // 2:], f / 1.5, f * 1.5)
+            if later and abs(1200 * math.log2(later / f)) > 60:
+                continue  # two notes of the run caught as one
             if lo - 1 <= midi <= hi + 1 and abs(midi - round(midi)) < .45:
                 out.append(Sample(trim(s, -36), midi, 0. if dyn == 'pp' else 1.))
                 n += 1
@@ -230,11 +241,12 @@ def tuning_report():
         y = play(samples, midi, 1.6, max(vel, .5), loop=True).mean(axis=1)
         f = detect_f0(y, hz(midi) / 1.2, hz(midi) * 1.2)
         if f:
-            errors.append((abs(1200 * math.log2(f / hz(midi))), midi))
+            errors.append((abs(1200 * math.log2(f / hz(midi))), midi, len(samples), max(vel, .5)))
     errors.sort()
+    print('  worst (cents, midi, bank size):', [(round(c, 1), mm, n) for c, mm, n, _ in errors[-5:]])
     print('tuning: %d notes, median %.1f cents, worst %.1f cents (midi %s); over 8 cents: %s' % (
         len(errors), errors[len(errors) // 2][0], errors[-1][0], errors[-1][1],
-        [(mm, round(c, 1)) for c, mm in errors if c > 8]))
+        [(mm, round(c, 1)) for c, mm, *_ in errors if c > 8]))
 
 
 def filt(x, kind, freq, order=2):

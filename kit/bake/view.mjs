@@ -1,6 +1,6 @@
 // Before/after stills and frame time for a baked set, through the film's own lens, with a person standing in it.
 //   node view.mjs afterlight <set> <outdir> [--perf]      (cwd = the game folder; serves source files, no build)
-// Stills: <outdir>/<set>-<shot>-{before,after}.png. --perf prints GPU frame time at 1440x810, before and after.
+// Stills: <outdir>/<set>-<shot>-{before,after}.jpg. --perf prints GPU frame time at 1440x810, before and after.
 import { createRequire } from 'node:module';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -11,7 +11,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const [game, name, out] = process.argv.slice(2);
 const perf = process.argv.includes('--perf');
 const opt = key => { const i = process.argv.indexOf(key); return i < 0 ? null : process.argv[i + 1]; };
-const tune = JSON.parse(opt('--tune') ?? 'null'); // run-time strength overrides, e.g. '{"sky":4}'
+// --tune '[{"fill":[1,1,2]},{...}]': one "after" set of stills per run-time override, tagged t0, t1...
+const tune = JSON.parse(opt('--tune') ?? 'null');
+let override = null;
 const root = process.cwd();
 const { chromium } = createRequire(join(root, 'package.json'))('playwright');
 const views = JSON.parse(readFileSync(join(here, 'views.json')))[game][name];
@@ -104,7 +106,7 @@ window.run = async (name, views, baked, perf) => {
       times.push([label, run[100], run[190]]);
     } else {
       frame();
-      shots.push([label, renderer.domElement.toDataURL('image/png')]);
+      shots.push([label, renderer.domElement.toDataURL('image/jpeg', .93)]);
     }
   }
   return { shots, times, meshes: set.bake?.meshes ?? 0 };
@@ -115,9 +117,9 @@ const types = { '.js': 'text/javascript', '.json': 'application/json', '.jpg': '
 const server = createServer((req, res) => {
   const path = decodeURIComponent(req.url.split('?')[0]);
   if (path === '/__view') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(html);
-  if (tune && path === '/__bake/bake.json') {
+  if (override && path === '/__bake/bake.json') {
     const bake = JSON.parse(readFileSync(join(here, 'maps', game, name, 'bake.json')));
-    Object.assign(bake.config, tune);
+    Object.assign(bake.config, override);
     return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(bake));
   }
   const file = path === '/__kit/apply.js' ? join(here, 'apply.js')
@@ -129,10 +131,11 @@ const server = createServer((req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch({
   channel: process.platform === 'darwin' ? 'chrome' : undefined,
-  args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--use-angle=metal', '--enable-gpu'],
+  args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', ...(process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : [])],
 });
 mkdirSync(out, { recursive: true });
-for (const baked of tune ? [true] : [false, true]) {
+for (const [tag, baked, change] of tune ? tune.map((t, i) => ['t' + i, true, t]) : [['before', false], ['after', true]]) {
+  override = change;
   const page = await browser.newPage({ viewport: perf ? { width: 1440, height: 810 } : { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error('page error:', e.message));
   page.on('console', m => ['error', 'warning'].includes(m.type()) && console.error('console:', m.text().slice(0, 400)));
@@ -140,8 +143,7 @@ for (const baked of tune ? [true] : [false, true]) {
   await page.goto(`http://127.0.0.1:${server.address().port}/__view`);
   await page.waitForFunction(() => window.run);
   const r = await page.evaluate(a => window.run(...a), [name, views, baked, perf]);
-  const tag = baked ? 'after' : 'before';
-  for (const [label, url] of r.shots) writeFileSync(join(out, `${name}-${label}-${tag}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  for (const [label, url] of r.shots) writeFileSync(join(out, `${name}-${label}-${tag}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
   for (const [label, median, p95] of r.times) console.log(`${name} ${label} ${tag}: median ${median.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms`);
   console.log(`${tag}: ${r.meshes} baked meshes`);
   await page.close();

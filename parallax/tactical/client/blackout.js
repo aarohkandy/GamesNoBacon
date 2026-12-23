@@ -40,12 +40,12 @@ function materials() {
     planks: solid('planks', 1.5),
     trim: flat({ color: 0x3a3d40, roughness: .42, metalness: .72 }),
     glass: flat({ color: 0x2a3a48, roughness: .08, metalness: .9, envMapIntensity: 2.6 }, { glass: true }),
-    paint: flat({ roughness: .3, metalness: .45, envMapIntensity: 1.3 }),
+    shutter: solid('shutter', 1.6, { metalness: .3 }),
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
     candle: new T.MeshBasicMaterial({ vertexColors: true }),
     room: interiorMaterial(),
-    tarp: solid('hessian', .9, { normalScale: new T.Vector2(1.4, 1.4), side: T.DoubleSide }),
+    tarp: solid('hessian', .7, { normalScale: new T.Vector2(2, 2), side: T.DoubleSide }),
   }
 }
 
@@ -69,7 +69,9 @@ export function buildBlackout(group, quality = 'medium') {
   function add(key, geometry, tint = 0xffffff, map = true) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     if (map && mats[key].userData.tile) worldUV(g, mats[key].userData.tile)
+    // Black wet masonry: scans sit well under their dry albedo.
     color.set(tint)
+    if (key !== 'lamp' && key !== 'candle') color.multiplyScalar(.74)
     const c = new Float32Array(g.attributes.position.count*3)
     for (let i = 0; i < c.length; i += 3) color.toArray(c, i)
     g.setAttribute('color', new T.BufferAttribute(c, 3))
@@ -195,7 +197,7 @@ export function buildBlackout(group, quality = 'medium') {
         }
         curtain.computeVertexNormals()
         const [cx,,cz] = f.at(u, 0, -.1)
-        add('iron', curtain.rotateY(Math.atan2(f.nx, f.nz)).translate(cx, y0 + gap + tall/2, cz), index%2 ? 0x747a76 : 0x86705c)
+        add('shutter', curtain.rotateY(Math.atan2(f.nx, f.nz)).translate(cx, y0 + gap + tall/2, cz), [0x9aa49c,0xb09580,0x8b95a8][index%3])
         f.put('trim', u, y0 + gap + .05, -.085, w, .09, .05, 0x8a8a86, .012)
         f.put('trim', u, y1+.11, -.03, w+.16, .24, .2, 0xffffff, .03)
         for (const s of [-1,1]) f.put('trim', u+s*(w/2-.03), y0+oh/2, -.07, .06, oh, .1, 0xffffff)
@@ -353,7 +355,11 @@ export function buildBlackout(group, quality = 'medium') {
       for (let i = 0; i < n + (j%2); i++) {
         const step = span/n, a = Math.max(0, (i - (j%2)*.5)*step), c = Math.min(span, (i+1 - (j%2)*.5)*step)
         const u = (a+c)/2 - span/2, len = c-a-.025
-        box('concrete', x + (long ? u : 0), ch*(j+.5), z + (long ? 0 : u), long ? len : w-rand()*.04, ch-.018, long ? d-rand()*.04 : len, [0xa09c92,0x8b8982,0x989086][(i+j)%3], .045)
+        const bw = (long ? len : w - rand()*.1) - .012, bd = (long ? d - rand()*.1 : len) - .012
+        const block = chamfer(bw, ch - .022 - rand()*.02, bd, .03 + rand()*.05)
+        const askew = j === courses-1 ? .09 : .028
+        block.rotateY((rand()-.5)*askew).rotateZ(long ? (rand()-.5)*.02 : 0)
+        add('concrete', block.translate(x + (long ? u + (rand()-.5)*.04 : (rand()-.5)*.03), ch*(j+.5) - (j === courses-1 ? rand()*.02 : 0), z + (long ? (rand()-.5)*.03 : u + (rand()-.5)*.04)), [0x8d877c,0x6c6a64,0x7d7466,0x5d5c58,0x857c70][(rand()*5)|0])
       }
     }
   }
@@ -374,7 +380,7 @@ export function buildBlackout(group, quality = 'medium') {
       g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
       add('concrete', g, [0x8e8a80,0x7b786f,0x847d70][i%3])
       // Faded hazard paint on the crest.
-      for (let k = -1; k <= 1; k++) box('paint', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
+      for (let k = -1; k <= 1; k++) box('trim', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
     }
   }
 

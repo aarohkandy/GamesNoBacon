@@ -26,11 +26,12 @@ export const PEOPLE = {
 }
 
 /** `glow` is a light the caller already has in the scene: adding one mid-fight would recompile every shader. */
-export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true } = {}) {
+export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true, far = false } = {}) {
   const body = createBody(look)
   if (body.tool) body.group.remove(body.tool)
   body.group.traverse(node => {
-    if (/tape/.test(node.name)) node.visible = false
+    // Back rows drop what cannot be seen at that distance: it halves their draw calls.
+    if (/tape/.test(node.name) || far && /teeth|tongue|lashes|brows|eye_|boot_shaft|cap_badge|belt_|coat_buttons/.test(node.name)) node.visible = false
     if (node.isMesh && !shadow) node.castShadow = node.receiveShadow = false
   })
   body.group.position.set(x, y, z)
@@ -450,7 +451,7 @@ export function createEnding(stage, { save, say }) {
       const x = (col - 3.5) * 1.18 + (row % 2) * .5 - .25 + (rand() - .5) * .45
       const z = -3.3 - row * 1.55 - (rand() - .5) * .7
       const name = i === 3 ? 'nurse' : looks[(i * 7 + row) % looks.length]
-      const person = createPerson(deck, name, { x, z, face: Math.atan2(-x, 3 - z) + (rand() - .5) * .5, pose: 'stand', shadow: row < 2 })
+      const person = createPerson(deck, name, { x, z, face: Math.atan2(-x, 3 - z) + (rand() - .5) * .5, pose: 'stand', shadow: row < 2, far: row > 1 })
       faces.push(person)
     }
     sky.color.set(0xb7c4d2)
@@ -578,7 +579,8 @@ export function createEnding(stage, { save, say }) {
     }
     normals.offset.set(t * .012, t * .02)
     for (const person of crowd) person.update(dt)
-    for (const person of faces) person.update(dt)
+    // Only the front row breathes; forty animated rigs would cost the frame.
+    for (const person of faces.slice(0, 8)) person.update(dt)
     return { pose, light: shown, dim, done, phase, choice }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.

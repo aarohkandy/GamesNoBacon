@@ -1,13 +1,13 @@
 // Runs on the render box (bake.py calls it through farm.py shot). Loads one set in headless Chromium and writes
 // dump.bin (world-space position, normal, bounce albedo per vertex) + dump.json (meshes, lights, walk box).
-//   node export.mjs <game> <set> <outdir>        cwd = the game folder, already built
+//   node export.mjs <game> <set> <outdir>        cwd = the game folder (serves source files)
 import { createRequire } from 'node:module';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 
 const [game, name, out] = process.argv.slice(2);
-const root = join(process.cwd(), 'dist');
+const root = process.cwd();
 const { chromium } = createRequire(join(process.cwd(), 'package.json'))('playwright');
 
 // What each game calls "load a set": must define build() -> {group, practicals, walk, anchors, background}

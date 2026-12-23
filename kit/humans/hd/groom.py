@@ -30,16 +30,26 @@ STYLES = {
             ("body", 138, 12, .017, .0042, (0, 2, 4, 6, 7, 8, 9), 80),
             ("outer", 100, 12, .011, .0075, (6, 7, 8, 9, 10, 11), 45),
             ("face", 16, 12, .008, .0035, (8, 9, 10, 11), 26),
-            ("fly", 40, 8, .007, .010, (12, 13), 5),
+            ("fly", 100, 8, .007, .010, (12, 13), 6),
             ("hairline", 90, 4, .007, .0007, (14, 15), 14)]),
     "sil": dict(
-        base=(52, 24, 18), tip=(84, 38, 27), light=(118, 64, 44), grey=0.0, part=-.024, wave=.0016, seed=11,
+        base=(44, 25, 18), tip=(70, 40, 27), light=(100, 64, 44), grey=0.0, part=-.024, wave=.0016, seed=11,
         layers=[
             ("under", 200, 5, .015, .0010, (0, 1, 2, 3, 4, 5), 90),
             ("body", 290, 5, .0095, .0035, (4, 5, 6, 7, 8, 9), 55),
             ("outer", 220, 5, .0065, .0062, (8, 9, 10, 11), 30),
             ("fly", 70, 4, .005, .008, (12, 13), 4),
             ("hairline", 170, 3, .006, .0006, (14, 15), 12)]),
+}
+
+# cards for the games: many thin ones, colour and scalp baked light enough to survive a real-time hair shader
+GAME = {
+    "sil": dict(base=(98, 52, 34), tip=(134, 76, 50), light=(174, 118, 84), aof=.66, fill=.95, layers=[
+        ("under", 240, 4, .0078, .0010, (0, 1, 2, 3, 4, 5, 6, 7), 1),
+        ("body", 480, 4, .0052, .0032, (4, 5, 6, 7, 8, 9, 10, 11), 1),
+        ("outer", 320, 4, .0036, .0058, (8, 9, 10, 11), 1),
+        ("fly", 90, 3, .0028, .008, (12, 13), 1),
+        ("hairline", 260, 3, .0032, .0006, (14, 15), 1)]),
 }
 
 def smooth(a, b, x):
@@ -270,7 +280,7 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
         h = .0006 + lift * smooth(0, .018, arc) * (1 + .5 * top)
         q, _ = head.push(q, h)
         # fringe stops above the brows
-        if q.z > -.02 and q.y < .034 + .022 * (.5 + .5 * math.sin(root.x * 170 + root.z * 60)) * rng.uniform(.3, 1.5) and abs(q.x) < .058:
+        if q.z > -.02 and q.y < .046 - .24 * (q.x - part) + .010 * math.sin(q.x * 260 + root.z * 90) + rng.uniform(-.010, .012) and abs(q.x) < .058:
             break
         d = (q - p).normalized() if (q - p).length > 1e-6 else d
         p = q
@@ -442,7 +452,8 @@ def strip_atlas(st):
             taper = np.clip((end - t) / .22, 0, 1) ** .7
             width = (.55 + .75 * taper) * rng.uniform(.7, 1.25) * (.9 if i >= 14 else 1.0) * np.clip(t / .012 + .3, 0, 1)
             a, b = hair_colour(rng, st)
-            ao = (.34 + .66 * depth ** .8) * (.62 + .38 * smooth_np(0, .22, t))
+            f = st.get("aof", .34)
+            ao = (f + (1 - f) * depth ** .8) * (.62 + .38 * smooth_np(0, .22, t))
             col = (a + (b - a) * smooth_np(.15, .95, t)[:, None]) * ao[:, None] ** .8
             col *= (1 + .09 * np.sin(t * rng.uniform(20, 50) + own))[:, None]
             canvas.stroke(xy, width * (np.clip(taper * 2, 0, 1)), col.astype(np.float32), ao, t, rng.random())
@@ -487,7 +498,18 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         canvas.stroke(pts, width * 1.35, col, ao, t, rng.random(), wrap=True)
         strokes += 1
     print("INFO cap strokes", strokes)
-    return canvas.finish()
+    rgb, aux, flow, a = canvas.finish()
+    if st.get("fill"):  # hair-coloured ground under the strokes: no bare parting, a ragged soft hairline
+        nr = np.random.default_rng(st["seed"] + 7)
+        streak = np.repeat(np.repeat(nr.random((h // 16, w // 3 + 1)), 16, 0), 3, 1)[:h, :w].astype(np.float32)
+        v = 1 - (np.arange(h, dtype=np.float32)[:, None] + .5) / h
+        under = smooth_np(.015, .15, v + (streak - .5) * .11) * st["fill"]
+        base, tip = (np.array(st[k], np.float32) / 255 for k in ("base", "tip"))
+        ground = (base * .7 + tip * .3) * (.72 + .56 * streak)[..., None]
+        have = np.clip(a, 0, 1)[..., None]
+        rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
+        a = (a + under * (1 - a)).astype(np.float32)
+    return rgb, aux, flow, a
 
 def hairline_smooth(th):
     a = abs(math.degrees(th))
@@ -665,9 +687,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--objects", default="")
     ap.add_argument("--eyes", default="")
+    ap.add_argument("--game", action="store_true")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     os.makedirs(args.out, exist_ok=True)
     style, st = args.style, STYLES[args.style]
+    if args.game:
+        st = {**st, **GAME.get(style, {})}
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     bvh, to_c, from_c, scale = load_head(args)

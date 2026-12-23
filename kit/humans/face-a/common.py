@@ -27,7 +27,7 @@ def hairline(P, brow):
     """signed cm above the hairline (+ = scalp)"""
     phi = np.degrees(np.arctan2(np.abs(P[..., 0]), P[..., 2] - 1.0))
     H = np.interp(phi, [0, 22, 38, 50, 60, 68, 76, 84, 100, 120, 145, 180],
-                       [6.3, 6.5, 6.3, 4.6, 1.6, -2.3, -1.6, -.1, -.4, -3.6, -6.0, -7.5])
+                       [4.9, 5.2, 5.0, 3.9, 1.6, -2.3, -1.6, -.1, -.4, -3.6, -6.0, -7.5])
     return P[..., 1] - (brow + H)
 
 def brow_y(v): return float(v[LM[17:27], 1].mean())

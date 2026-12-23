@@ -1,6 +1,6 @@
 // Path-traced light for a set, baked by kit/bake. One line in sets/index.js, just before `return set`:
 //   await applyBake(set, ASSETS + 'bake/' + name + '/', renderer);
-// Loads lamp.webp, sky.webp, uv.bin, bake.json; lights the set's standard materials from them (mesh id = name + count),
+// Loads lamp.webp, sky.webp, ao.webp, uv.bin, bake.json; lights the set's standard materials from them (mesh id = name + count),
 // swaps the hemisphere fill for a path-traced probe for moving people, and recaptures set.environment.
 // Night is baked. set.light('first'|'day') switches the bake off and you get the old live lighting.
 // Lamps still dim and flicker (the lamp map follows set.practicals); shadow-casting lights stay fully live.
@@ -29,11 +29,12 @@ function patch(source, uniforms) {
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    shader.fragmentShader = 'uniform sampler2D bakeSky;\nuniform float bakeLamp, bakeSkyScale, bakeOn;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform sampler2D bakeSky, bakeAO;\nuniform float bakeLamp, bakeSkyScale, bakeOn;\nuniform vec3 bakeFill;\n' + shader.fragmentShader
       .replace('#include <lights_fragment_begin>', lightLoop())
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         if ( bakeOn > .5 ) {
-          irradiance = texture2D( lightMap, vLightMapUv ).rgb * bakeLamp + texture2D( bakeSky, vLightMapUv ).rgb * bakeSkyScale;
+          irradiance = texture2D( lightMap, vLightMapUv ).rgb * bakeLamp + texture2D( bakeSky, vLightMapUv ).rgb * bakeSkyScale
+            + bakeFill * texture2D( bakeAO, vLightMapUv ).r;
           iblIrradiance = vec3( 0. );
         } else irradiance -= lightMapIrradiance;`);
   };
@@ -54,22 +55,23 @@ export async function applyBake(set, url, renderer) {
     if (!r.ok) throw new Error(url + file + ' ' + r.status);
     return r;
   };
-  let bake, packed, lamp, sky;
+  let bake, packed, lamp, sky, ao;
   try {
     const loader = new T.TextureLoader();
     bake = await (await get('bake.json')).json();
-    [packed, lamp, sky] = await Promise.all([get('uv.bin').then(inflate), ...['lamp', 'sky'].map(n => loader.loadAsync(url + n + '.webp'))]);
+    [packed, lamp, sky, ao] = await Promise.all([get('uv.bin').then(inflate), ...['lamp', 'sky', 'ao'].map(n => loader.loadAsync(url + n + '.webp'))]);
   } catch (error) {
     console.warn('no baked light', error);
     return null; // the set keeps its live lighting
   }
-  for (const t of [lamp, sky]) {
+  for (const t of [lamp, sky, ao]) {
     t.colorSpace = T.SRGBColorSpace;
     t.channel = 1;
     t.generateMipmaps = false; // mips would bleed unrelated islands into each other
     t.minFilter = T.LinearFilter;
   }
-  const uniforms = { bakeSky: { value: sky }, bakeLamp: { value: bake.scale.lamp }, bakeSkyScale: { value: bake.scale.sky }, bakeOn: { value: 1 } };
+  const uniforms = { bakeSky: { value: sky }, bakeLamp: { value: bake.scale.lamp }, bakeSkyScale: { value: bake.scale.sky },
+    bakeAO: { value: ao }, bakeFill: { value: new T.Vector3(...(bake.config.fill ?? [0, 0, 0])) }, bakeOn: { value: 1 } };
 
   const wanted = new Map();
   let at = 0;
@@ -154,6 +156,7 @@ export async function applyBake(set, url, renderer) {
         c[i].z += weight * (grid[base + i * 3 + 2] * lampLevel + grid[base + 29 + i * 3] * skyLevel);
       }
     }
+    c[0].addScaledVector(uniforms.bakeFill.value, gain.people * .15 / .886227); // only a touch on faces: the film keys them
   }
 
   let on = true;
@@ -202,9 +205,9 @@ export async function applyBake(set, url, renderer) {
 
   const dispose = set.dispose;
   set.dispose = () => {
-    [lamp, sky, target, ...made].forEach(x => x.dispose());
+    [lamp, sky, ao, target, ...made].forEach(x => x.dispose());
     dispose?.();
   };
-  set.bake = { uniforms, gain, night, probe, meshes: swapped.length };
+  set.bake = { uniforms, gain, fill: uniforms.bakeFill.value, night, probe, meshes: swapped.length };
   return set.bake;
 }

@@ -244,12 +244,24 @@ if extra:
     e_sky += bake(extra, False, {'INDIRECT'})
 log('sky')
 
+# how open each texel is (0..1): shapes the run-time "fill" so dark corners keep their form
+world.light_settings.distance = cfg.get('aoDistance', 1.2)
+c.samples = 256
+for o, _, _ in lamps:
+    o.hide_render = True
+bpy.ops.object.bake(type='AO', margin=4, margin_type='EXTEND', use_clear=True)
+ao = np.empty(SIZE * SIZE * 4, np.float32)
+img.pixels.foreach_get(ao)
+ao = ao.reshape(SIZE, SIZE, 4)[..., :3]
+c.samples = SAMPLES
+log('occlusion')
+
 def srgb(x): return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - .055)
 scales = {}
-for name, e in (('lamp', e_lamp), ('sky', e_sky)):
+for name, e in (('lamp', e_lamp), ('sky', e_sky), ('ao', ao)):
     e = denoise(e)
     lit = e.max(2)
-    peak = float(np.percentile(lit[lit > 1e-6], cfg.get('clip', 99.6))) if (lit > 1e-6).any() else 1
+    peak = float(np.percentile(lit[lit > 1e-6], cfg.get('clip', 99.6))) if name != 'ao' and (lit > 1e-6).any() else 1
     scales[name] = round(peak, 5)
     enc = srgb(np.clip(e / peak, 0, 1))
     enc += (np.random.default_rng(1).random(enc.shape) - .5) / 255  # dither: no banding in the dark

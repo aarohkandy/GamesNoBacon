@@ -5,7 +5,7 @@ import { rooms } from '../shared/storm.js'
 import { turned } from './city-fittings.js'
 import { placeProps } from './dress-kit.js'
 
-const brass = 0xc9a45e, iron = 0x2b2a29, glassGreen = 0x2f5238, paleGlass = 0x93a89c
+const brass = 0x8a7040, iron = 0x2b2a29, glassGreen = 0x2f5238, paleGlass = 0x93a89c
 const smooth = (x, a, b) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -27,6 +27,109 @@ function aged(f, w, y0, y1, v, tint, mat) {
   }
 }
 
+const seeded = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+
+// A ragged blot: fan of quads around a centre, radius jittered per spoke.
+function blot(f, u, y, v, rx, ry, tint, mat, rand, spokes = 11) {
+  const ring = []
+  for (let i = 0; i < spokes; i++) {
+    const a = i / spokes * Math.PI * 2, r = .55 + rand() * .65
+    ring.push([u + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r])
+  }
+  for (let i = 0; i < spokes; i++) {
+    const a = ring[i], b = ring[(i + 1) % spokes]
+    f.quad(mat, tint, f.pt(u, y, v), f.pt(a[0], a[1], v), f.pt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, v), f.pt(b[0], b[1], v))
+  }
+}
+
+// What a night of trouble leaves on a gallery wall: fallen plaster showing
+// brick, a settling crack, a spray of pocks and a bill half torn away.
+export function scars(f, art, w) {
+  if (w < 1) return
+  const rand = seeded(Math.round(f.x * 41 + f.z * 13 + f.nx * 7))
+  const side = rand() < .5 ? -1 : 1
+  if (w > 1.5) {
+    const u = side * (w / 2 - .44), y = 2.75 + rand() * .55
+    blot(f, u, y, .017, .3, .25, 0xd8cdb4, 'limewash', rand, 13)
+    blot(f, u - side * .02, y - .02, .019, .21, .17, 0x9a6650, 'masonry', rand, 13)
+    let at = [u - side * .12, y + .1]
+    for (let i = 0; i < 6; i++) {
+      const next = [at[0] - side * (.05 + rand() * .11), Math.min(3.74, at[1] + (rand() - .25) * .2)]
+      f.beam([at[0], at[1], .018], [next[0], next[1], .018], .007 - i * .0008, 0x26221c, 'iron', 4)
+      at = next
+    }
+  }
+  const pu = -side * (w / 2 - .34), py = 1.25 + rand() * .7
+  for (let i = 0; i < 7; i++) {
+    const u = pu + (rand() - .5) * .42, y = py + (rand() - .5) * .34
+    blot(f, u, y, .019, .032, .03, 0xc9bda2, 'limewash', rand, 6)
+    blot(f, u, y, .021, .015, .014, 0x17140f, 'iron', rand, 6)
+  }
+  if (w > 2.2) tornBill(f, art, side * (w / 2 - .4), 1.55, Math.floor(rand() * 6), rand)
+}
+
+// A handbill ripped from the bottom up: narrow strips of unequal length.
+function tornBill(f, art, u, y, tile, rand, width = .42) {
+  const [l, b, r, , , t] = art.dress.tiles[tile]
+  const h = width * 1.5, strips = 7
+  let cut = .2 + rand() * .3
+  for (let i = 0; i < strips; i++) {
+    const next = Math.min(.8, Math.max(.05, cut + (rand() - .5) * .4))
+    const x0 = u - width / 2 + width * i / strips, x1 = x0 + width / strips
+    const u0 = l + (r - l) * i / strips, u1 = l + (r - l) * (i + 1) / strips
+    const top = y + h / 2
+    f.quad('bill', 0xc9c2b4, f.pt(x0, y - h / 2 + h * cut, .022), f.pt(x1, y - h / 2 + h * next, .022),
+      f.pt(x1, top, .022), f.pt(x0, top, .022), [u0, b + (t - b) * cut, u1, b + (t - b) * next, u1, t, u0, t])
+    cut = next
+  }
+}
+
+// A carton on a lath, leaning where its owner dropped it.
+function placard(f, art, u, tile) {
+  const [l, b, r, , , t] = art.dress.tiles[tile]
+  const floor = .09, lean = y => .3 - (y - floor) * .19
+  f.beam([u - .02, floor, lean(floor)], [u, 1.3, lean(1.3)], .017, 0xbb9a74, 'walnut', 5)
+  const at = (du, y) => f.pt(u + du, y + du * .12, lean(y) + .024)
+  f.quad('bill', 0xd8d0c0, at(-.29, .86), at(.29, .86), at(.29, 1.3), at(-.29, 1.3),
+    [l, b + (t - b) * .2, r, b + (t - b) * .2, r, b + (t - b) * .8, l, b + (t - b) * .8])
+}
+
+// Splinters of pane glass flat on the floor, a few standing on edge.
+function smashed(world, x, z, spread, n, rand) {
+  for (let i = 0; i < n; i++) {
+    const a = rand() * 6.3, d = Math.sqrt(rand()) * spread, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d
+    const s = .02 + rand() * rand() * .12, turn = rand() * 6.3, lift = i % 9 === 0 ? s * .8 : .004
+    const p = (k, r, y) => [cx + Math.cos(turn + k) * s * r, y, cz + Math.sin(turn + k) * s * r]
+    world.quad('glass', i % 4 ? 0x8fa89c : 0xd0ddd4, p(0, 1, .091), p(1.5, .5, .093), p(2.6, .9, .091 + lift), p(4.4, .35, .092))
+  }
+}
+
+// Painted pots, one to a plinth, so no two corners of the room look alike.
+function vessel(f, kind, y, rand) {
+  const pot = (rings, tint) => turned(f, 0, y, 0, rings, tint, 'tile', 16)
+  if (kind === 0) {
+    pot([[0, .001], [0, .075], [.04, .095], [.17, .135], [.27, .115], [.32, .06], [.36, .072], [.36, .001]], 0x8d948f)
+    pot([[.09, .113], [.135, .128]], 0x223556)
+    pot([[.225, .128], [.262, .119]], 0x223556)
+    pot([[.355, .074], [.38, .05], [.42, .001]], 0x223556)
+  } else if (kind === 1) {
+    pot([[0, .001], [0, .09], [.24, .11], [.3, .085]], 0x4e3220)
+    pot([[.3, .085], [.36, .035], [.46, .032], [.48, .045], [.48, .001]], 0x74603e)
+    f.beam([.03, y + .44, 0], [.12, y + .3, 0], .013, 0x57422c, 'tile', 6)
+  } else if (kind === 2) {
+    pot([[0, .001], [0, .08], [.02, .03], [.09, .03], [.14, .12], [.2, .16], [.21, .15], [.17, .11]], 0x4a6252)
+    pot([[.185, .149], [.2, .162]], 0x8a7444)
+  } else {
+    // Knocked over in the night: a jagged stump and its pieces on the floor.
+    pot([[0, .001], [0, .07], [.05, .1], [.13, .128]], 0x7a4028)
+    for (let i = 0; i < 16; i++) {
+      const x = (rand() - .5) * .75, v = .16 + rand() * .42, a = rand() * 6.3, s = .025 + rand() * .06
+      const p = (k, r, h) => f.pt(x + Math.cos(a + k) * s * r, h, v + Math.sin(a + k) * s * r)
+      f.quad('tile', i % 3 ? 0x7a4028 : 0x1c1511, p(0, 1, .097), p(1.3, 1, .103), p(2.6, 1, .112), p(4, .7, .099))
+    }
+  }
+}
+
 export function interiorWall(f, w, id) {
   const bar = id === 'bar'
   const dado = bar ? 1.36 : .92
@@ -34,6 +137,25 @@ export function interiorWall(f, w, id) {
   // Boarded walnut wainscot with stiles, a moulded cap and a brass picture rail.
   f.relief(0, dado / 2, .03, w, dado, .045, 0x8d7a69, 'walnut')
   const n = Math.max(1, Math.round(w / .62))
+  const rand = seeded(Math.round(f.x * 17 + f.z * 29))
+  // Raised fielded panels, each cut from a different board.
+  for (let i = 0; i < n; i++) {
+    const u = -w / 2 + .035 + (w - .07) * (i + .5) / n
+    const pw = (w - .07) / n - .19
+    if (pw < .12) continue
+    const tone = [0x9c8673, 0x6f5d4e, 0xae9780, 0x857060][Math.floor(rand() * 4)]
+    f.relief(u, dado / 2 + .02, .058, pw, dado - .48, .02, tone, 'walnut')
+    for (const s of [-1, 1]) {
+      f.relief(u, dado / 2 + .02 + s * (dado - .44) / 2, .064, pw + .05, .024, .022, s > 0 ? 0xc0a68c : 0x6e5a4b, 'walnut')
+      f.relief(u + s * (pw / 2 + .013), dado / 2 + .02, .064, .024, dado - .44, .022, 0x6e5a4b, 'walnut')
+    }
+  }
+  // Pale wear: boot scuffs on the skirting, the cap rail rubbed through in runs.
+  for (let i = 0; i < w * 14; i++) {
+    const low = i % 3 === 1
+    f.plane((rand() - .5) * (w - .2), low ? .035 + rand() * .13 : dado + .034 + rand() * .007, low ? .0935 : .129,
+      .02 + rand() * rand() * .2, low ? .004 + rand() * .008 : .003 + rand() * .004, low ? 0x8d8376 : 0xb49a7c, 'limewash')
+  }
   for (let i = 0; i <= n; i++) {
     const u = -w / 2 + .035 + (w - .07) * i / n
     f.relief(u, dado / 2 + .04, .056, .07, dado - .14, .03, 0xb29a84, 'walnut')
@@ -41,7 +163,7 @@ export function interiorWall(f, w, id) {
   f.relief(0, .09, .07, w, .18, .045, 0x6d5c4f, 'walnut')
   f.relief(0, dado, .088, w, .075, .08, 0xb89a80, 'walnut')
   f.relief(0, dado - .12, .06, w, .09, .035, 0xa08770, 'walnut')
-  f.relief(0, 2.86, .05, w, .045, .04, brass, 'iron')
+  f.relief(0, 2.86, .045, w, .02, .03, 0x55452a, 'iron')
   f.relief(0, 3.99, .14, w, .11, .14, 0x9b8068, 'walnut')
 }
 
@@ -61,12 +183,24 @@ export function billWall(f, art, w, centre = 0, y = 1.98) {
 }
 
 export function photograph(f, art, u, y, tile, width = .62) {
-  const h = width * 1.5
-  f.relief(u, y, .05, width + .17, h + .17, .045, brass, 'iron')
-  f.relief(u, y, .057, width + .09, h + .09, .012, 0x1d1a17, 'walnut')
-  f.plane(u, y, .062, width, h, 0xe8ddc8, 'bill', art.dress.tiles[6 + tile % 6])
-  f.relief(u, y + h / 2 + .2, .15, width * .55, .035, .1, brass, 'iron')
-  f.plane(u, y + h / 2 + .177, .14, width * .48, .02, 0xffd9a0, 'fixture')
+  const pick = [6, 7, 14, 8, 9, 15, 10, 11][tile % 8]
+  if (tile % 7 === 4) {
+    // Taken down: clean limewash where it hung, and the nail.
+    f.plane(u, y, .016, width + .17, width * 1.5 + .17, 0xa9bba8, 'limewash')
+    blot(f, u, y + width * .75 + .14, .02, .016, .016, 0x2b261f, 'iron', seeded(tile + 3), 6)
+    return
+  }
+  const roll = tile % 5 === 1 ? .13 : tile % 9 === 3 ? -.07 : 0
+  const h = width * 1.5 * (tile % 3 === 0 ? .82 : 1)
+  const at = (dx, dy, v) => f.pt(u + dx * Math.cos(roll) - dy * Math.sin(roll), y + dx * Math.sin(roll) + dy * Math.cos(roll), v)
+  const card = (mat, tint, cw, ch, v, uv = null) =>
+    f.quad(mat, tint, at(-cw / 2, -ch / 2, v), at(cw / 2, -ch / 2, v), at(cw / 2, ch / 2, v), at(-cw / 2, ch / 2, v), uv)
+  card('walnut', 0x4a3c30, width + .13, h + .13, .052)
+  card('bill', 0xcfc6b0, width, h, .062, art.dress.tiles[pick])
+  for (const s of [-1, 1]) {
+    f.beam(at(s * (width / 2 + .045), -h / 2 - .065, .058), at(s * (width / 2 + .045), h / 2 + .065, .058), .024, 0x6d5c4f, 'walnut', 6)
+    f.beam(at(-width / 2 - .065, s * (h / 2 + .045), .058), at(width / 2 + .065, s * (h / 2 + .045), .058), .024, 0x6d5c4f, 'walnut', 6)
+  }
 }
 
 function bottle(f, x, y, v, tint = glassGreen, tall = .27) {
@@ -257,15 +391,50 @@ export function furnish(world, art, scene) {
   const busts = [[15.9, -17.6, .75], [28.1, -17.6, -.75], [28.05, -4.45, -2.4]]
   for (const [x, z] of busts) plinth(at(x, z - .18), 1.18)
   const vases = [[19.45, -4.35], [23.7, -4.35], [15.85, -12.75], [15.85, -8.45]]
-  for (const [x, z] of vases) plinth(at(x, z - .16), .82, .32)
-  ropes(world, 17.2, -17.25, 21.2, -17.25)
+  const shard = seeded(83)
+  vases.forEach(([x, z], i) => {
+    plinth(at(x, z - .16), .82, .32)
+    vessel(at(x, z), i, .82, shard)
+  })
+  // The strike came indoors: cards dropped against the walls and bills ripped down.
+  placard(at(17.6, -4.05, Math.PI), art, -.1, 12)
+  placard(at(18.5, -4.05, Math.PI), art, .05, 13)
+  placard(at(23.1, -13.85), art, -.1, 13)
+  placard(at(25.7, -11.4, -Math.PI / 2), art, 0, 12)
+  tornBill(at(22.3, -13.85), art, -.1, 1.5, 1, shard, .5)
+  tornBill(at(26.2, -12.9, Math.PI / 2), art, 0, 1.6, 5, shard, .52)
+  // A toppled display: the pedestal on its side, its bust and the pane around it.
+  world.beam([18.2, .25, -16.9], [19.15, .25, -16.55], .17, 0x7d6857, 'walnut', 4)
+  world.beam([19.1, .25, -16.57], [19.25, .25, -16.52], .21, 0xa88d74, 'walnut', 4)
+  smashed(world, 19.7, -16.3, .9, 70, shard)
+  smashed(world, 17.4, -7.6, .8, 55, shard)
+  smashed(world, 26.6, -7.4, .7, 40, shard)
+  // A stanchion down, its rope slack across the tiles.
+  world.beam([17.3, .12, -15.9], [18.2, .12, -15.55], .022, brass, 'iron', 8)
+  let last = [18.2, .12, -15.55]
+  for (let i = 1; i <= 9; i++) {
+    const next = [18.2 + i * .17, .11, -15.55 + Math.sin(i * .9) * .2 + i * .04]
+    world.beam(last, next, .024, 0x5e1c22, 'cloth', 6)
+    last = next
+  }
+  // Two greatcoats left on the floor where their owners ran.
+  for (const [x, z, tint] of [[24.6, -16.9, 0x55584e], [17.1, -10.9, 0x4a4038]]) {
+    for (let i = 0; i < 5; i++) {
+      const cx = x + (i % 3 - 1) * .24, cz = z + (i % 2) * .26 - .1, h = .1 + i * .012
+      world.beam([cx - .25, h, cz], [cx + .25, h + .02, cz + (i - 2) * .09], .06 - i * .006, tint, 'cloth', 7)
+    }
+  }
   ropes(world, 16.25, -16.6, 16.25, -13.7)
   ropes(world, 27.75, -15.6, 27.75, -11.4)
   strewn(world, art, 16.2, -17, 27.8, -5, .093, 30, 29)
   placeProps(scene, 'gallery', [
     ...busts.map(([x, z, yaw]) => ['marble_bust_01', x, 1.18, z, yaw, 1.1]),
-    ...vases.map(([x, z], i) => ['ceramic_vase_01', x, .82, z, i * 1.9, 1.15]),
-    ['painted_wooden_bench', 28.1, .085, -10.05, -Math.PI / 2],
+    ['marble_bust_01', 19.55, .3, -16.45, 1.1, 1.1, -1.45],
+    // Bench thrown on its back, and the south-west corner barricaded with a table and chairs.
+    ['painted_wooden_bench', 28.2, .335, -10.05, Math.PI / 2, 1, -Math.PI / 2],
+    ['wooden_table_02', 16.45, .435, -4.1, Math.PI, 1, Math.PI / 2],
+    ['painted_wooden_chair_01', 16.15, 1.02, -4.45, 2.4, 1, Math.PI / 2],
+    ['painted_wooden_chair_01', 17.45, .32, -4.55, .7, 1, -Math.PI / 2],
     ['painted_wooden_bench', 26.7, .085, -17.55, 0],
     ['painted_wooden_bench', 26.9, .085, -4.45, Math.PI],
     ['painted_wooden_chair_01', 28.05, .085, -8.75, -1.9]

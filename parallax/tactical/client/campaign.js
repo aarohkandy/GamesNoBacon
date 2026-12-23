@@ -285,6 +285,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     }
     const full = flash.burst?.({ origin, dir, cone: rule.cone, range: rule.range, big: tier === 'big' })
     const count = crew.burst({ origin, dir, cone: rule.cone, range: rule.range, tier, full: full !== false }) || 0
+    // With no thrown lamp to catch here, two stopped by one burst lights the third window.
+    if (count > 1 && !place.stops.some(st => st.waves.some(w => w[0] === 'thrower'))) flags.caught = true
     // Keep this frame if it caught someone: nearer faces and more of them make a better picture.
     const near = count && (crew.members?.() || []).some(m => m.t === 0 && Math.hypot(m.x - pose.x, m.z - pose.z) < 8)
     if (full !== false && (count || !bursts)) photos.take(place.name, !bursts ? 4 : 1 + (count > 1 ? 1.5 : 0) + (near ? 1 : 0))
@@ -346,6 +348,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (dip || (!calm && (wave < waves.length || count(crew.alive()))) || clock < DWELL) return
     // Someone still huddled in the dark: give the player a while to give them light.
     if (clock < PATIENCE && (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')) return
+    // They stop of their own accord, stand, and only watch.
+    if (calm) for (const m of crew.members?.() || []) if (m.state !== 'stopped') Object.assign(m, { kind: 'frightened', state: 'lit', t: 0 })
     if (stop + 1 < place.stops.length) walk(stop + 1)
     else if (place.choice) meetOsei()
     else finish()
@@ -418,6 +422,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         taught = lesson(dt, events, light)
       } else {
         clock += dt
+        step(dt, 1)
         if (person) turn(dt, person)
         if (clock > 4.4) fade = Math.min(1, (clock - 4.4) / .8)
         if (clock >= 5.2) {

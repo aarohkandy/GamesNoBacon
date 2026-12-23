@@ -2,6 +2,7 @@
 // recoil, bolt cycle, magazine change, flash, smoke and ejected brass.
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
+import { createFlashGate } from './flash.js'
 import { Build, createPeriodGun, COACH_HINGE } from './weapon-guns.js'
 import { createHands, createHandset, createSleeve } from './weapon-hands.js'
 
@@ -13,11 +14,11 @@ const zAxis = new THREE.Vector3(0, 0, 1)
 // back, radians up, decay. grip: firing hand [y, z]. fore: [z, underside,
 // half width, finger top]. magHand: support hand travel to the magazine.
 const poses = {
-  pulse: { hip: [0.085, -0.055, -0.5], eye: 0.45, oneHand: true, elbow: [-0.3, -0.44, -0.3], kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], trigger: [-0.02, 0.045], magHand: [0.035, -0.07, 0.03] },
-  gust: { hip: [0.12, -0.125, -0.47], eye: 0.33, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.115], trigger: [-0.02, 0.055], fore: [-0.2, -0.042, 0.023, 0.006], magHand: [0, -0.15, 0.15] },
-  vector: { hip: [0.125, -0.138, -0.47], eye: 0.37, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.068, 0.118], trigger: [-0.035, 0.052], fore: [-0.23, -0.022, 0.025, 0.026], magHand: [0, -0.15, 0.17] },
-  prism: { hip: [0.125, -0.148, -0.47], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.055, 0.14], trigger: [-0.034, 0.062], fore: [-0.24, -0.03, 0.024, 0.02], magHand: [0, -0.055, 0.22] },
-  coach: { hip: [0.125, -0.135, -0.47], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.052, 0.138], trigger: [-0.028, 0.062], fore: [-0.23, -0.024, 0.027, 0.012], magHand: [0, 0.02, 0.16] },
+  pulse: { hip: [0.15, -0.135, -0.62], eye: 0.45, oneHand: true, elbow: [-0.3, -0.44, -0.3], kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], trigger: [-0.02, 0.045], magHand: [0.035, -0.07, 0.03] },
+  gust: { hip: [0.19, -0.2, -0.63], eye: 0.33, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.115], trigger: [-0.02, 0.055], fore: [-0.2, -0.042, 0.023, 0.006], magHand: [0, -0.15, 0.15] },
+  vector: { hip: [0.2, -0.215, -0.63], eye: 0.37, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.068, 0.118], trigger: [-0.035, 0.052], fore: [-0.23, -0.022, 0.025, 0.026], magHand: [0, -0.15, 0.17] },
+  prism: { hip: [0.2, -0.22, -0.64], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.055, 0.14], trigger: [-0.034, 0.062], fore: [-0.24, -0.03, 0.024, 0.02], magHand: [0, -0.055, 0.22] },
+  coach: { hip: [0.2, -0.21, -0.63], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.052, 0.138], trigger: [-0.028, 0.062], fore: [-0.23, -0.024, 0.027, 0.012], magHand: [0, 0.02, 0.16] },
 }
 
 function alphaTexture(size, paint) {
@@ -74,7 +75,10 @@ function muzzleFlash() {
     geometry.rotateZ(roll)
     group.add(new THREE.Mesh(geometry, side))
   }
-  group.add(front)
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), additive(puffTexture()))
+  halo.material.color.setRGB(1, 0.42, 0.12)
+  halo.material.opacity = 0.35
+  group.add(front, halo)
   group.visible = false
   return group
 }
@@ -124,6 +128,9 @@ export function createPeriodView(camera) {
   const rightArm = createSleeve(), leftArm = createSleeve()
   group.add(rightArm, leftArm)
   const flash = muzzleFlash()
+  const front = flash.children.at(-2)
+  const gate = createFlashGate()
+  let glaring = false, clock = 0
   const glare = new THREE.PointLight(0xffa451, 0, 2.2, 2)
   group.add(glare)
   // Cold sky from above left and fire bounce from below keep the steel legible.
@@ -235,6 +242,7 @@ export function createPeriodView(camera) {
 
   function update(state, dt) {
     const step = clamp(dt, 0, 0.1)
+    clock += step
     time = state.time ?? time + step
     const id = state.gun ?? 'pulse'
     const changed = id !== activeId
@@ -383,6 +391,7 @@ export function createPeriodView(camera) {
       smoke(gun, 0.14 + heat * 0.1)
       if (id !== 'prism' && id !== 'coach') eject(gun)
       flash.userData.roll = Math.random() * 6.28
+      glaring = gate(clock)
       flash.userData.size = (id === 'coach' ? 1.8 : id === 'prism' ? 1.5 : id === 'pulse' ? 0.8 : 1) * (0.8 + Math.random() * 0.45)
     }
     flash.visible = age < 0.05 && before !== undefined && !scope.visible
@@ -390,8 +399,10 @@ export function createPeriodView(camera) {
     if (age < 0.09) {
       const fade = 1 - age / 0.09
       flash.scale.setScalar(flash.userData.size ?? 1)
+      // No two shots burn alike.
       flash.rotation.z = flash.userData.roll ?? 0
-      glare.intensity = 2.6 * fade * (flash.userData.size ?? 1)
+      front.scale.setScalar(0.75 + 0.5 * Math.abs(Math.sin((flash.userData.roll ?? 0) * 7)))
+      glare.intensity = (glaring ? 3.4 : 0) * fade * (flash.userData.size ?? 1)
       glare.position.fromArray(gun.muzzle).applyQuaternion(mount.quaternion).add(mount.position)
       glare.position.y += 0.07
       glare.position.z += 0.1

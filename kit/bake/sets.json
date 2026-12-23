@@ -1,6 +1,6 @@
 {
   "afterlight": {
     "default": { "skyGain": 1, "moonGain": 1, "lampGain": 1 },
-    "wheelhouse": { "skyGain": 3, "probeStep": 0.8 }
+    "wheelhouse": { "skyGain": 3, "probeStep": 0.8, "sky": 3, "lamp": 2, "people": 1.2, "fill": [2.8, 3.4, 5.0] }
   }
 }

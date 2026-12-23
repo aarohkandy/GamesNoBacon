@@ -39,10 +39,14 @@ Phones from pocketsphinx (BSD-2, `LICENSE-pocketsphinx.txt`; its en-us model and
 Overlapping dominance blending, so lips round before a W or OO; m, b, p forced fully shut; f, v lip under teeth.
 Unstressed syllables (from loudness, length, pitch) barely open; quiet direction and level make the whole line smaller.
 Breaths before lines and in long pauses, blinks at phrase ends and hard sounds, brow lifts on leaned-on syllables.
+Sighs, breaths and "uh"s that are no word in the script open the mouth a little by their loudness, with no shape.
+`assets/voices/words.json` (the voice director's word times), when present, keeps those out of the alignment.
 
-## Checked by number (320 takes, `report.json`)
-Lips start a median 37 ms before the sound (99.1% within 0 to 60 ms). After 217 pauses, word starts sit a median 30 ms
-from where the voice returns (98.2% within 60). All 757 m/b/p closures reach a sealed mouth. Nobody has heard it.
+## Checked by number (345 takes, `report.json`; rerun prints the current figures)
+Lips start a median 30 ms before the sound (99% within 0 to 60 ms, all within 60). Inside lines, word starts after a
+pause sit a median 30 ms from where sound returns (88% within 60; most of the rest are audible breaths). Every m/b/p
+closure reaches a sealed mouth; 94% of p/b land on a real dip in the sound. Nobody has heard it.
 
-## Proof frames
-`python3 kit/slot.py shot node kit/lips/proof/shot.mjs kit/humans/out/mara.glb [outdir]`
+## Proof
+`node kit/lips/test.mjs` plays every take through `lips.js` (closures, mood handed back).
+`python3 kit/slot.py shot node kit/lips/proof/shot.mjs kit/humans/out/mara.glb` renders five takes: `proof/strip.jpg`.

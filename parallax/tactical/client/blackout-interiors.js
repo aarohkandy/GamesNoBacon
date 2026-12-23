@@ -10,6 +10,7 @@ import { retro } from './flash.js'
 export function roomPane(width, height, sill, seed) {
   const g = new T.PlaneGeometry(width, height)
   g.setAttribute('room', new T.Float32BufferAttribute(Array.from({ length: 4 }, () => [width, height, sill, seed]).flat(), 4))
+  g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(12).fill(1), 3))
   return g.toNonIndexed()
 }
 
@@ -174,7 +175,7 @@ export function interiorMaterial() {
           float shift = (rh(vec2(vRoom.w, 5.)) - .5)*vRoom.x*.7;
           if (abs(q.x - vRoom.x*.5 - shift) < .5 && q.y + vRoom.z < .95) shade = .18;
         }
-        float flash = retroPower * cone * shade * (.25 + .75*max(dot(n, L), 0.)) * 2.6 / (1. + d*d*.012);
+        float flash = retroPower * cone * shade * (.2 + .8*max(dot(n, L), 0.)) * 1.3 / (1. + d*d*.025);
         vec3 seen = hit.albedo * hit.ao * (street + flash*vec3(.93,.95,1.) + vec3(.0035,.0042,.0055));
         // Dirt and run-off on the glass catch the lamp and dull the room behind.
         vec2 g = vec2((vRoomPos.x + vRoomPos.z)*5., vRoomPos.y);

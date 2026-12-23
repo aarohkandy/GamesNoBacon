@@ -112,9 +112,9 @@ void main(){
   c*=1.-vignette*smoothstep(.18,.75,dot(v,v)*1.6+abs(v.y)*.12);
   if(burn>0.){
     vec3 b=texture(tBurn,vUv).rgb; // fixed to the screen, like the retina
-    vec3 tint=mix(vec3(1.,.95,.86),vec3(.5,.36,1.),smoothstep(.02,.45,age));
+    vec3 tint=mix(vec3(1.,.95,.86),vec3(.74,.72,.78),smoothstep(.02,.45,age));
     vec3 add=mix(b,vec3(luma(b)),smoothstep(0.,.4,age))*tint*burn*(1.-.75*luma(c));
-    add*=min(1.,.2*burn/max(luma(add),1e-4)); // safety: added luminance is capped, never a white wash
+    add*=min(1.,.075*burn/max(luma(add),1e-4)); // safety: added luminance is capped, never a white wash
     c=c*(1.-.12*burn*smoothstep(.1,.5,age))+add;
   }
   float n=hash(gl_FragCoord.xy+seed), m=hash(gl_FragCoord.yx+seed+71.);

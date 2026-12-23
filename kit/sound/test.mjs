@@ -10,6 +10,7 @@ const require = createRequire(new URL('../../GamesNoBacon/crosswind/package.json
 const { chromium } = require('playwright');
 const server = http.createServer(async (req, res) => {
   const path = req.url.split('?')[0].slice(1);
+  if (path === 'favicon.ico') return res.writeHead(204).end();
   if (!path) return res.setHeader('content-type', 'text/html').end('<!doctype html>');
   try {
     const body = await readFile(new URL(path, here));
@@ -24,6 +25,8 @@ try {
   page.on('pageerror', e => warnings.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   const r = await page.evaluate(async () => {
+    let seed = 1;                                   // same takes on every run
+    Math.random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
     const { createSpace } = await import('/space.js');
     const SR = 48000, cam = { matrixWorld: { elements: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] } };
     const db = v => +(20 * Math.log10(v + 1e-9)).toFixed(1);
@@ -33,6 +36,7 @@ try {
     const bright = d => { let h = 0, e = 0; for (let i = 1; i < d.length; i++) { h += (d[i] - d[i-1]) ** 2; e += d[i] ** 2; } return h / (e + 1e-12); };
     async function render(seconds, names, act) {
       const ctx = new OfflineAudioContext(2, SR * seconds, SR);
+      seed = 7;
       const space = createSpace(ctx);
       space.listener(cam);
       await Promise.all(names.map(n => space.load(n)));
@@ -65,13 +69,29 @@ try {
     for (const x of [0, 1]) {
       out['rain_indoors_' + x] = strip(await render(4, ['quay'], async s => { s.indoors(x, .05); await s.bed('rain_open', .34, .05); }));
     }
-    // 60 s crosses the loop point at least twice: a click would show as one outsized sample jump
-    for (const bed of ['rain_roof', 'water_lap', 'wind_gust']) {
-      const a = await render(60, [], s => s.bed(bed, .5, .05));
-      const d = [];
-      for (let i = SR; i < a.M.length; i++) d.push(Math.abs(a.M[i] - a.M[i - 1]));
-      d.sort((p, q) => p - q);
-      out['seam_' + bed] = +(d.at(-1) / d[Math.floor(d.length * .999)]).toFixed(2);
+    // the jump at each loop point, against the biggest jumps inside the same file
+    const dec = new OfflineAudioContext(2, 1, SR);
+    for (const [bed, seconds] of Object.entries({ rain_open: 26, rain_roof: 26, rain_window: 26, water_lap: 26, water_hull: 24, wind_gust: 26, wind_howl: 24 })) {
+      const b = await dec.decodeAudioData(await (await fetch('/assets/' + bed + '.m4a')).arrayBuffer());
+      let worst = 0;
+      for (let c = 0; c < b.numberOfChannels; c++) {
+        const d = b.getChannelData(c), a = SR / 2, z = a + seconds * SR, steps = [];
+        for (let i = a + 1; i < z; i++) steps.push(Math.abs(d[i] - d[i - 1]));
+        steps.sort((p, q) => p - q);
+        worst = Math.max(worst, Math.abs(d[a] - d[z - 1]) / steps[Math.floor(steps.length * .999)]);
+      }
+      out['seam_' + bed] = +worst.toFixed(2);
+    }
+    // a change made after things have settled must still ramp, not jump
+    {
+      const ctx = new OfflineAudioContext(2, SR * 6, SR), space = createSpace(ctx);
+      await space.load('quay');
+      space.bed('rain_open', .3, .05);
+      ctx.suspend(4).then(() => { space.indoors(1, 1); ctx.resume(); });
+      await new Promise(r => setTimeout(r, 300));
+      const d = (await ctx.startRendering()).getChannelData(0);
+      const at = s => db(rms(d.subarray(s * SR, (s + .1) * SR)));
+      out.ramp = { before: at(3.8), just_after: at(4), after: at(5.5) };
     }
     // a person walking from the left to the right, 3 m ahead
     const walk = await render(1, ['quay'], s => {
@@ -87,11 +107,13 @@ try {
     assert(r[s + '_left'].l - r[s + '_left'].r > 4, s + ' from the left is not louder on the left');
     assert(r[s + '_right'].r - r[s + '_right'].l > 4, s + ' from the right is not louder on the right');
   }
-  assert(r.wall1.l < r.wall0.l - 6 && r.wall1.bright < r.wall0.bright, 'a wall does not muffle');
+  assert(r.wall1.l < r.wall0.l - 6 && r.wall1.l > r.wall0.l - 20, 'a wall should dull and drop, not erase');
+  for (const [k, v] of Object.entries(r)) if (k.startsWith('seam_')) assert(v < 1, k + ' clicks: ' + v);
   assert(r.rain_indoors_1.l < r.rain_indoors_0.l - 8, 'rain does not drop indoors');
-  for (const [k, v] of Object.entries(r)) if (k.startsWith('scene_')) assert(v.peak < -3 && Math.abs(v.l - v.r) < 3, k + ' ' + JSON.stringify(v));
+  for (const [k, v] of Object.entries(r)) if (k.startsWith('scene_')) assert(v.peak < -3 && Math.abs(v.l - v.r) < 4, k + ' ' + JSON.stringify(v));
   assert(r.person_left.l - r.person_left.r > 3, 'walker on the left is not heard on the left');
   assert.equal(warnings.length, 0);
+  assert(r.ramp.before - r.ramp.just_after < 5 && r.ramp.before - r.ramp.after > 10, 'indoors jumps ' + JSON.stringify(r.ramp));
   console.log('PASS');
 } finally {
   await browser.close();

@@ -76,21 +76,25 @@ def hair(m, v, count=62000, K=8, seed=5, length=1.0, part_x=2.2, clump=.75):
     P[fly] += (R.normal(0, .35, (fly.sum(), 1, 3)) * np.linspace(0, 1, K)[None, :, None] ** 2)
     return P
 
-def brows(m, v, count=1000, K=5, seed=9):
+def brows(m, v, count=1100, K=5, seed=9):
+    """fine hairs combed along the brow bone: upright at the head, lying outward, turning down at the tail"""
     R = np.random.default_rng(seed); s = Skin(m, v); L = v[LM]; out = []
     for poly, sign, dense in ((L[17:22][::-1], -1, 1.0), (L[22:27], 1, .9)):  # inner -> outer
         seg = np.linalg.norm(np.diff(poly, axis=0), axis=1); cum = np.r_[0, np.cumsum(seg)] / seg.sum()
+        at = lambda t: np.array([np.interp(t, cum, poly[:, k]) for k in range(3)])
         for _ in range(int(count * dense)):
-            t = R.random() ** 1.1
-            c = np.array([np.interp(t, cum, poly[:, k]) for k in range(3)])
-            thick = .48 * (1 - .55 * t ** 2)
-            c[1] += R.normal(0, thick * .46) - .28 - .1 * np.sin(np.pi * t) * -1 - .22 * np.sin(np.pi * t)
-            q, n = s.near(c); p = q + n * .03
-            d = np.array([sign * (.25 + 1.1 * min(t * 2.2, 1)), 1.0 * max(0, 1 - t * 3.5) + .25 - .75 * max(0, t - .55) - (c[1] - L[19, 1]) * .5, 0]) + R.normal(0, .14, 3)
-            d = norm(d - n * np.dot(d, n)); length = R.uniform(.45, .85) * (1 - .3 * t)
+            t = R.random() if R.random() < .45 else float(np.clip(R.normal(.38, .2), 0, 1))
+            c = at(t); thick = .36 * (1 - .6 * t ** 2)
+            across = R.normal(0, .42)
+            c[1] += across * thick - .42
+            q, n = s.near(c); p = q + n * .02
+            tan = norm(at(min(t + .08, 1)) - at(max(t - .08, 0)))
+            up = 1.5 * max(0, 1 - t * 3.2) + .22 - .55 * max(0, t - .55) - .3 * across
+            d = tan + np.array([0, up, 0]) + R.normal(0, .07, 3)
+            d = norm(d - n * np.dot(d, n)); length = R.uniform(.4, .75) * (1 - .25 * t)
             line = [p]
             for k in range(1, K):
-                p = p + d * length / (K - 1); p = s.lift(p, .035 + .07 * (k / K))
+                p = p + d * length / (K - 1); p = s.lift(p, .025 + .05 * (k / K))
                 line.append(p)
             out.append(line)
     return np.array(out, np.float32)

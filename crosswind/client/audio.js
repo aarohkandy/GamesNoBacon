@@ -1,5 +1,7 @@
 import { GEAR } from '../shared/gear.js'
 import { createStorm } from './audio-storm.js'
+import { createSpace } from './space/space.js'
+import { createScore } from './score/score.js'
 
 // Original synthesized sports gear, arena cues and local ambience.
 // The short mono sounds are rendered once, then shared by every player.
@@ -358,64 +360,6 @@ const samples = {
   }],
 }
 
-// The strike night beyond the street: rendered on first use, always far off.
-const night = {
-  // A coaster sounding off in the roads, two long blasts.
-  horn: [5.2, (n, b) => {
-    for (const [at, length] of [[0, 0.55], [2.1, 0.9]]) {
-      for (const [hz, gain] of [[87, 0.34], [131, 0.22], [174.6, 0.17], [262, 0.07], [349, 0.035]]) {
-        n(at, gain, hz, length, -4, 0.3, 0.28)
-      }
-      b(at, 0.12, 90, 500, length, 0.3)
-    }
-  }],
-  buoy: [3.4, (n) => {
-    for (const [at, gain] of [[0, 0.3], [0.86, 0.17], [1.42, 0.24]]) {
-      n(at, gain, 437, 0.6)
-      n(at, gain * 0.6, 441.5, 0.5)
-      n(at, gain * 0.4, 1189, 0.24)
-      n(at, gain * 0.22, 2033, 0.11)
-    }
-  }],
-  // Swell slapping under the quay and sucking back.
-  lap: [2.6, (n, b) => {
-    for (const [at, gain] of [[0, 1], [0.52, 0.6], [1.24, 0.85]]) {
-      b(at, 1.6 * gain, 90, 700, 0.17, 0.13)
-      b(at + 0.14, 0.5 * gain, 700, 3200, 0.09, 0.07)
-      n(at + 0.19, 0.08 * gain, 310, 0.03, 260, 0.05)
-      n(at + 0.27, 0.05 * gain, 450, 0.022, 320, 0.04)
-    }
-  }],
-  // Pickets two streets off, answering a caller: three beats and a roar.
-  crowd: [3.6, (n, b) => {
-    for (const [at, gain] of [[0.05, 0.8], [0.55, 0.85], [1.05, 1], [1.75, 0.7], [2.05, 1]]) {
-      for (let voice = 0; voice < 9; voice++) {
-        const f0 = between(104, 178), when = at + between(0, 0.07)
-        for (const [formant, level] of [[470, 0.05], [640, 0.042], [1080, 0.022]]) {
-          n(when, level * gain, f0 * Math.round(formant / f0), 0.1, between(-18, 6), 0.08, 0.05)
-        }
-      }
-      b(at, 0.5 * gain, 300, 1100, 0.13, 0.06)
-    }
-  }],
-  // A constable's pea whistle.
-  whistle: [1.5, (n) => {
-    for (const [start, end] of [[0, 0.24], [0.36, 1.05]]) {
-      for (let at = start; at < end; at += 0.034) {
-        n(at, 0.2, 2360 + between(-25, 25), 0.012, 0, 0.02, 0.006)
-        n(at + 0.012, 0.11, 2790, 0.009, 0, 0.02, 0.005)
-      }
-    }
-  }],
-  dog: [1.2, (n, b) => {
-    for (const [at, gain] of [[0, 1], [0.31, 0.8], [0.74, 0.55]]) {
-      n(at, 0.3 * gain, 390, 0.045, 230, 0.03, 0.012)
-      n(at, 0.14 * gain, 780, 0.035, 400, 0.03, 0.012)
-      b(at, 1.1 * gain, 500, 1700, 0.04, 0.008)
-    }
-  }],
-}
-
 const music = {
   link: [0, 7, 12],
   unlink: [12, 7, 0],
@@ -425,41 +369,10 @@ const music = {
   buy: [0, 7],
 }
 
-function outdoors(ctx, bus, pan, length, alpine) {
-  const rate = 16000
-  const size = Math.ceil(length * rate)
-  const buffer = ctx.createBuffer(1, size, rate)
-  const data = buffer.getChannelData(0)
-  let wind = 0
-  let sand = 0
-  let rumble = 0
-  let whistle = 0
-  let resonance = 0
-  for (let i = 0; i < size; i++) {
-    const white = Math.random() * 2 - 1
-    const phase = TAU * i / size
-    const swell = (1 + Math.sin(phase * 2) * 0.52 + Math.cos(phase * 3) * 0.29)
-    wind += (white - wind) * 0.115
-    sand += (white - sand) * 0.49
-    rumble += (white - rumble) * 0.024
-    const edge = Math.min(1, i / 2000, (size - i) / 2000)
-    if (alpine) {
-      // A moving band of wind resonance, like air moving past the lift cables.
-      const tuning = 0.13 + 0.034 * swell + pan * 0.025
-      whistle += tuning * (white - resonance - 0.12 * whistle)
-      resonance += tuning * whistle
-      data[i] = edge * ((wind - rumble) * (0.65 + 0.42 * swell) + whistle * 0.046 * swell)
-    } else {
-      data[i] = edge * ((wind - rumble) * (0.47 + swell) + (sand - wind) * 0.21 * swell)
-    }
-  }
-  const source = ctx.createBufferSource()
-  source.buffer = buffer
-  source.loop = true
-  const position = ctx.createStereoPanner()
-  position.pan.value = pan
-  source.connect(position).connect(bus)
-  source.start(0, Math.random() * length)
+// The listener's head as the camera matrix space.js reads: right, up, back, position.
+function earAt({ x, y, z, yaw }) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  return { matrixWorld: { elements: [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, y + 1.6, z, 1] } }
 }
 
 export function createAudio(arena = 'cape') {
@@ -475,8 +388,10 @@ export function createAudio(arena = 'cape') {
   let lastPhase = ''
   let take = 0
   let hush
-  let nextNight = Infinity
-  let far
+  // Recorded places and footsteps (space) and the score; absent in bare test contexts.
+  let space, score
+  let heard = -Infinity
+  let inside = false
   let closed = false
   const bank = new Map()
   const voices = new Set()
@@ -514,12 +429,22 @@ export function createAudio(arena = 'cape') {
     effects.release.value = 0.104
     effects.connect(master)
 
+    if (ctx.createConvolver && ctx.decodeAudioData && globalThis.location) {
+      space = createSpace(ctx, master, { base: new URL('/sound/', location.href) })
+      space.scene(arena === 'storm' ? 'blackwater' : arena)
+      space.load().catch(err => console.warn('Could not load place sounds.', err))
+      const level = ctx.createGain()
+      level.gain.value = 0.5
+      level.connect(master)
+      score = createScore(ctx, new URL('/score/', location.href), level)
+      score.load().catch(err => console.warn('Could not load the score.', err))
+    }
     world = ctx.createGain()
     world.connect(effects)
-    // Quiet staggered wall reflections give the open courtyards some depth.
+    // Without a room reverb, staggered wall reflections give the courtyards depth.
     const air = lowPass(ctx, alpine ? 1850 : 2850)
     world.connect(air)
-    for (const [delay, pan, amount] of [[0.047, -0.68, 0.112], [0.081, 0.73, 0.08], [0.147, -0.18, 0.045]]) {
+    for (const [delay, pan, amount] of space ? [] : [[0.047, -0.68, 0.112], [0.081, 0.73, 0.08], [0.147, -0.18, 0.045]]) {
       const echo = ctx.createDelay(0.25)
       echo.delayTime.value = delay
       const pos = ctx.createStereoPanner()
@@ -534,13 +459,9 @@ export function createAudio(arena = 'cape') {
     hush = ctx.createGain()
     ambience.connect(hush).connect(effects)
     if (arena === 'storm') {
-      storm = createStorm(ctx, ambience)
-      far = lowPass(ctx, 2300)
-      far.connect(ambience)
-      nextNight = ctx.currentTime + between(4, 8)
+      // The recorded rain replaces the synthesized one; fire, thunder and tram stay.
+      storm = createStorm(ctx, ambience, !space)
     } else {
-      outdoors(ctx, ambience, -0.78, 10.7, alpine)
-      outdoors(ctx, ambience, 0.71, 13.3, alpine)
       if (!alpine) nextBird = ctx.currentTime + between(3, 8)
       nextBell = ctx.currentTime + between(11, 28)
     }
@@ -581,6 +502,11 @@ export function createAudio(arena = 'cape') {
       tail = tail.connect(position)
     }
     tail.connect(spatial ? world : effects)
+    if (gun && space) {
+      const room = ctx.createGain()
+      room.gain.value = 0.35
+      gain.connect(room).connect(space.send)
+    }
     voices.add(source)
     source.onended = () => {
       source.disconnect()
@@ -592,23 +518,7 @@ export function createAudio(arena = 'cape') {
     return source
   }
 
-  // One distant happening somewhere across the port.
-  function happen() {
-    const pick = ['lap', 'lap', 'lap', 'horn', 'buoy', 'buoy', 'crowd', 'crowd', 'whistle', 'dog'][Math.floor(between(0, 10))]
-    if (!bank.has(pick)) bank.set(pick, soundBuffer(ctx, ...night[pick]))
-    const source = ctx.createBufferSource()
-    source.buffer = bank.get(pick)
-    source.playbackRate.value = between(0.94, 1.05)
-    const gain = ctx.createGain()
-    gain.gain.value = { lap: 2.2, horn: 2.6, buoy: 1.5, crowd: 2.8, whistle: 0.7, dog: 1.2 }[pick]
-    const place = ctx.createStereoPanner()
-    place.pan.value = between(-0.85, 0.85)
-    source.connect(gain).connect(place).connect(far)
-    source.onended = () => { source.disconnect(); place.disconnect() }
-    source.start(ctx.currentTime)
-  }
-
-  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string}} [opts] */
+  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], wall?:number}} [opts] */
   function play(name, opts = {}) {
     if (!ctx || !volume || closed) return
     const { pan = 0, distance = 0, gun = 'pulse', head = false } = opts
@@ -618,12 +528,22 @@ export function createAudio(arena = 'cape') {
     const pitch = between(0.955, 1.052)
     switch (name) {
       case 'fire':
+        if (distance < 30) heard = ctx.currentTime
+        if (distance < 12) space?.duck(-6, 0.15, 0.4)
         emit(Object.hasOwn(reports, gun) ? gun : 'pulse', 0.83, pitch, 0, pan, distance, true)
         break
       case 'pass':
         emit('pass', 0.63, between(0.83, 1.18), 0, pan, 0, true)
         break
       case 'step': {
+        if (space) {
+          const own = !distance && !opts.at
+          space.step(opts.surface, {
+            own, gain: opts.walk ? 0.4 : 1, wet: opts.surface === 'asphalt' ? 0.3 : 0,
+            ...(opts.at ? { at: opts.at, wall: opts.wall } : { pan, distance })
+          })
+          break
+        }
         const sample = footfalls[opts.surface] ?? 'step'
         const foot = opts.foot ?? 0
         const pace = between(0.958, 1.042) + 0.048 * foot
@@ -687,6 +607,7 @@ export function createAudio(arena = 'cape') {
         break
       case 'hurt':
       case 'eliminated':
+        heard = ctx.currentTime
         if (head) emit('head', 0.6, 0.86)
         emit(name, 0.85, pitch, 0, pan)
         break
@@ -694,6 +615,10 @@ export function createAudio(arena = 'cape') {
         if (name === 'kill') {
           emit(head ? 'head' : 'hit', head ? 0.85 : 0.75, pitch)
           return void emit('kill', 0.62, 1, 0.07)
+        }
+        if (score && (name === 'win' || name === 'loss')) {
+          score.set(null).then(() => score.sting(name === 'win' ? 'won' : 'lost')).catch(() => {})
+          return
         }
         if (!Object.hasOwn(music, name)) return
         const quick = name === 'buy'
@@ -708,16 +633,22 @@ export function createAudio(arena = 'cape') {
     if (!ctx || ctx.state !== 'running' || closed) return
     const now = ctx.currentTime
     const { phase, speed, grounded, walk, alive, device } = state
+    if (space) {
+      if (state.ear) space.listener(earAt(state.ear))
+      if (inside !== !!state.sheltered) {
+        inside = !!state.sheltered
+        space.indoors(inside ? 1 : 0)
+      }
+    }
+    const stem = phase === 'menu' ? 'menu' : phase === 'buy' ? 'quiet'
+      : phase === 'live' ? (state.last ? 'last' : now - heard < 8 ? 'contact' : 'quiet') : null
+    if (stem) score?.set(stem).catch(() => {})
     if (lastPhase !== phase) {
       ambience.gain.setTargetAtTime(phase === 'menu' ? 0.065 : 0.036, now, 0.75)
       if (phase !== 'live') cancelReload()
       lastPhase = phase
     }
     storm?.(state)
-    if (now >= nextNight) {
-      happen()
-      nextNight = now + between(7, 17)
-    }
     if (now >= nextBird) {
       emit('gull', 0.067, between(0.83, 1.07), 0, between(-0.9, 0.9), 0, true)
       nextBird = now + between(18, 39)
@@ -751,10 +682,13 @@ export function createAudio(arena = 'cape') {
   // Last man standing: the city holds its breath (ambience down 6 dB).
   function duck(on) {
     hush?.gain.setTargetAtTime(on ? 0.5 : 1, ctx.currentTime, on ? 0.12 : 0.6)
+    space?.volume(on ? 0.5 : 1)
   }
 
   function dispose() {
     closed = true
+    space?.dispose()
+    score?.stop(0.1)
     bank.clear()
     voices.clear()
     reloadSounds.clear()

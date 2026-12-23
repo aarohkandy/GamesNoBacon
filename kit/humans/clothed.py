@@ -13,10 +13,12 @@ def coat(rig, base, outfit, shoes, tag, spec):
             nimg = n.image
     plain = cloth_mat(c["kind"] + "_" + tag, c["color"], rough=c["rough"], scale=c.get("weave", 2), seed=31)
     colour = [n.image for n in plain.node_tree.nodes if n.type == "TEX_IMAGE" and n.image.colorspace_settings.name != "Non-Color"][0]
-    outfit.data.materials[0] = material(c["kind"] + "_sleeves_" + tag, colour, rough=c["rough"], normal=nimg, double=True)
+    sheen = next(n.image for n in plain.node_tree.nodes if n.type == "TEX_IMAGE" and n.image.name.endswith("_r.jpg"))
+    outfit.data.materials[0] = material(c["kind"] + "_sleeves_" + tag, colour, rough=c["rough"], normal=nimg, double=True, rough_img=sheen)
     waist = B["spine_01"].head_local.z + .06
     knee = B["calf_l"].head_local.z
     hem = knee + c["hem"]
+    rig["coat"] = .11 if c["hem"] < .2 else .08  # how far hanging arms stand out
     sk, _ = skirt("coat_skirt", [outfit, base], rig, waist + .03, hem, c["flare"], c.get("gap", .07), plain, pad=c.get("pad", .024))
     trim = cloth_mat("trim_" + tag, c.get("trim", (.07, .055, .045)), rough=.42, scale=3, seed=41)
     out = [sk]
@@ -28,7 +30,7 @@ def coat(rig, base, outfit, shoes, tag, spec):
             for b, val in w.items():
                 (out[-1].vertex_groups.get(b) or out[-1].vertex_groups.new(name=b)).add([i], val, "REPLACE")
     if c.get("collar"):
-        out.append(limb_tube("coat_collar", [outfit, base], rig, "neck_01", [(-.12, .016), (.12, .012), (.42, .022)], plain, reach=.09))
+        out.append(limb_tube("coat_collar", [outfit, base], rig, "neck_01", [(-.12, .016), (.12, .012), (.42, .022), (.46, .016), (.3, .006)], plain, reach=.09))
     if c.get("buttons"):
         bm = material("button_" + tag, color=c["buttons"], rough=.3, metal=.9)
         bvh = surface(outfit)[0]
@@ -104,6 +106,10 @@ def sil(rig, base, outfit, shoes, tag, spec):
 def teo(rig, base, outfit, shoes, tag, spec):
     """boiler suit: the outfit, long sleeves shelled off the arms, leather belt, stand collar"""
     cloth = cloth_mat("collar_" + tag, spec["colors"][0], rough=.85, scale=3, wrinkle=1.4, seed=71)
+    # shirt, sleeves and collar in one cloth; the outfit's white tee tinted two shades off the sleeves
+    shirt = [n.image for n in outfit.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE" and n.image.colorspace_settings.name == "Non-Color"]
+    colour, rough = [n.image for n in cloth.node_tree.nodes if n.type == "TEX_IMAGE"][0], [n.image for n in cloth.node_tree.nodes if n.type == "TEX_IMAGE" and n.image.name.endswith("_r.jpg")]
+    outfit.data.materials[0] = material("jacket_suit_" + tag, colour, rough=.85, normal=shirt[0] if shirt else None, double=True, rough_img=rough[0] if rough else None)
     co = co_of(base)
     keep = group_weights(base, lambda n: n.startswith(("upperarm", "lowerarm"))) > .45
     for s in "lr":
@@ -116,7 +122,7 @@ def teo(rig, base, outfit, shoes, tag, spec):
     delete_verts(base, keep & (group_weights(base, HAND) < .01))
     belt = material("belt_" + tag, color=(.13, .085, .055), rough=.5, double=True)
     return [sleeves, band("suit_belt", [outfit, base], rig, rig.data.bones["spine_01"].head_local.z + .05, .045, belt, pad=.008),
-            limb_tube("suit_collar", [outfit, base], rig, "neck_01", [(-.1, .012), (.08, .007), (.28, .013)], cloth, reach=.09)]
+            limb_tube("suit_collar", [outfit, base], rig, "neck_01", [(-.34, .02), (-.1, .011), (.08, .007), (.28, .013), (.31, .007)], cloth, reach=.09)]
 
 def pencil(rig, base, spec):
     """red carpenter's pencil behind her right ear (-X), point forward and down"""
@@ -166,12 +172,12 @@ SPECS.update({
     "mara": M(macro=M(gender=0.0, age=.6, muscle=.5, weight=.42, height=.55, cupsize=.45, proportions=.8, race=M(caucasian=.85, asian=.15, african=0.0)),
               skin="young_caucasian_female", skin_rough=.46, hair="bob02", hair_color=(.05, .042, .04), hair_rough=.36, hair_lift=.0012, part_hair=True, eyes="grey",
               outfit="male_casualsuit05", colors=((.5, .38, .08), (.08, .085, .1)), boot_color=(.05, .04, .035),
-              coat=M(kind="oilskin", color=(.66, .47, .11), collar=.05, rough=.34, weave=3, hem=.01, flare=.035, belt=True, buttons=(.1, .08, .05), button_x=(.03,), trim=(.36, .25, .07), boot_t=.55),
+              coat=M(kind="oilskin", color=(.66, .47, .11), collar=.05, rough=.52, weave=3, hem=.01, flare=.035, belt=True, buttons=(.1, .08, .05), button_x=(.03,), trim=(.36, .25, .07), boot_t=.55),
               garments=mara, **CLOSE),
     "sil": M(macro=M(gender=0.0, age=.61, muscle=.58, weight=.52, height=.6, cupsize=.45, proportions=.6, race=M(caucasian=1.0, asian=0.0, african=0.0)),
              skin="young_caucasian_female2", freckles=True, skin_rough=.55, hair="short02", hair_color=(.50, .17, .06), eyes="green",
              outfit="male_casualsuit05", colors=((.1, .17, .12), (.09, .085, .08)), boot_color=(.13, .08, .045),
-             coat=M(kind="waxed", color=(.11, .19, .13), rough=.45, hem=.17, flare=.05, gap=.2, buttons=(.3, .22, .1), button_x=(.085,), trim=(.2, .13, .07), boot_t=.55),
+             coat=M(kind="waxed", color=(.11, .19, .13), rough=.55, hem=.17, flare=.05, gap=.2, buttons=(.3, .22, .1), button_x=(.085,), trim=(.2, .13, .07), boot_t=.55),
              garments=sil, **CLOSE),
 })
 CAST = M(caucasian=.85, asian=.15, african=0.0)  # Mara and Teo share it

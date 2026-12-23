@@ -652,7 +652,7 @@ function credits() {
     <div class="eyebrow">An original interactive drama</div>
     <p>Bellweather gives its dead one last journey home. The story you take through it belongs to you.</p>
     <h3>Story, direction &amp; game design</h3><p>Afterlight &nbsp; / &nbsp; An original production with Codex</p>
-    <h3>Image &amp; sound</h3><p>Original film stills created with OpenAI ImageGen. Original music, field textures and effects synthesized for Bellweather.</p>
+    <h3>Image &amp; sound</h3><p>Every scene is staged live in 3D. Original music, field textures and effects synthesized for Bellweather.</p>
     ${voiced ? '<h3>Voices</h3><p>Dialogue performed by synthetic voices rendered with Kokoro-82M by hexgrad, CC0 voice styles by n33kos and kokoro-onnx. Available offline. Press V to play with subtitles alone.</p>' : ''}
     <h3>Typography</h3><p>Bodoni Moda, Fraunces, Manrope and IBM Plex Mono, licensed under the SIL Open Font License.</p>
     <h3>On this device</h3><p>All artwork, music and decisions stay local. Your place is saved after every line.</p>

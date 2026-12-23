@@ -36,7 +36,7 @@ function finishes(art) {
   return {
     plaster:scanned('plaster',2.18,.91), masonry:scanned('masonry',1.84,.86),
     brick:scanned('brick',1.18,.82), stone:scanned('stone',2.53,.76),
-    walnut:dressMaterial('dark_wood',{ orm:true, gain:1.9, color:0xe6f2ff, roughness:.82, bump:.7 }),
+    walnut:dressMaterial('dark_wood',{ orm:true, gain:1.08, color:0xd6e6f4, roughness:1.45, bump:1.5 }),
     limewash:dressMaterial('painted_plaster_wall',{ gain:1.05, roughness:.93, bump:.8 }),
     parquet:dressMaterial('herringbone_parquet',{ orm:true, gain:1.1, roughness:.78 }),
     cloth:dressMaterial('hessian_230',{ gain:1.5, roughness:.97, side:THREE.DoubleSide }),

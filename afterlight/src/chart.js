@@ -1,4 +1,3 @@
-import { artURL } from './ui.js'
 
 // The chart only reads recorded paths. Conditional choices that haven't been
 // taken stay sealed, including the labels of unavailable outcomes.
@@ -349,13 +348,12 @@ export function mountChart(container, {
     const visible = known(id)
     detail.replaceChildren()
     detail.scrollTop = 0
+    // an enamel plate, never a picture: the scene's name, hour and place
     const shot = element(detail,'div','shot')
     if (visible) {
-      const art = node.epilogue || (typeof node.art === 'string' ? node.art : node.lines.find((l) => typeof l[2] === 'string')?.[2] || 'light')
-      const image = element(shot,'img','still')
-      image.alt = ''
-      image.dataset.still = art
-      image.src = artURL(art)
+      shot.classList.add('ac-plate')
+      element(shot,'h2','title',node.title)
+      element(shot,'div','place',`${node.time}  ·  ${node.place}`)
     } else {
       shot.classList.add('ac-sealed')
       shot.innerHTML = icon('lock')
@@ -365,9 +363,8 @@ export function mountChart(container, {
     const tag = node.ending && visible ? 'Last completed'
       : isHere ? 'Current scene' : !visible ? 'Unseen' : passed.has(id) ? 'This run' : 'Discovered'
     element(info,'div','meta', `${tag}  /  ${node.ending ? 'Ending' : 'Ch. ' + num(node.chapter)}`)
-    element(info,'h2','title',visible ? node.title : node.ending ? 'Unknown ending' : 'Unknown scene')
+    if (!visible) element(info,'h2','title',node.ending ? 'Unknown ending' : 'Unknown scene')
     if (visible) {
-      element(info,'div','place',`${node.time}  ·  ${node.place}`)
       if (node.ending) {
         const {summary, from, choice} = readEnding(node,nodes,completedDecisions,summaryForNode)
         element(info,'p','synopsis',summary)

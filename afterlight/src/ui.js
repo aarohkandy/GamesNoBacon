@@ -22,7 +22,6 @@ const paths = {
 };
 export const icon = name => `<svg class="glyph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 export const tool = (id, name, label) => `<button class="tool" data-do="${id}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
-export const artURL = key => './assets/' + (['crossing','hands','siblings','order','channel'].includes(key) ? 'art' : 'film') + '/' + key + '.jpg';
 export const num = n => String(n).padStart(2, '0');
 export const dynamic = (value, state) => typeof value === 'function' ? value(state) : value;
 export const mark = `<svg class="mark" viewBox="0 0 96 76" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">

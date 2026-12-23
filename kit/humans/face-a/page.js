@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createLens } from '../../lens.js'
-import { createFace, createLanternRig } from '../../skin.js'
+import { createFace } from '../../skin.js'
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
 renderer.autoClear = false
@@ -14,13 +14,13 @@ lens.setQuality('high')
 const loader = new GLTFLoader(), textures = new THREE.TextureLoader()
 
 // attach a head GLB to a body: swap its bones for the body's by name, hide the body's own head pieces
-async function assemble(who) {
+async function assemble(who, spec) {
   const [body, head] = await Promise.all([loader.loadAsync(`/kit/humans/out/${who}.glb`), loader.loadAsync(`/kit/humans/out/head_${who}.glb`)])
   const model = body.scene
   model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
   for (const o of [...model.getObjectsByProperty('isMesh', true)])
     if (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent()
-  const meshes = head.scene.getObjectsByProperty('isMesh', true).filter(o => !/^hair_/.test(o.material.name))
+  const meshes = head.scene.getObjectsByProperty('isMesh', true).slice()
   const jaw = head.scene.getObjectByName('jaw')
   if (jaw) model.getObjectByName('head').attach(jaw)
   for (const mesh of meshes) {
@@ -30,7 +30,10 @@ async function assemble(who) {
   }
   // groomed hair cards (kit/humans/hd), fitted to the ICT head before it was moved onto the body
   const groom = (await loader.loadAsync(`/kit/humans/hd/out/a/hair_${who}.glb`)).scene
-  head.scene.getObjectByName('hair')?.removeFromParent()
+  // my own fine cards stay as a thin under-layer so no parting or hairline shows bare
+  const under = head.scene.getObjectByName('hair')
+  if (under) spec.under === false ? under.removeFromParent() : under.material.color.setRGB(...(spec.underTint ?? [1.5, 1.2, 1.1]))
+  groom.traverse(o => { if (o.isMesh) o.material.color.multiplyScalar(/scalp/.test(o.material.name) ? spec.scalpGain ?? 1.6 : spec.hairGain ?? 2.4) })
   model.getObjectByName('hair')?.removeFromParent()
   groom.position.set(0, 1.5963, .0557)
   model.add(groom); model.updateMatrixWorld(true)
@@ -86,7 +89,7 @@ function cityBokeh(mid) {
   }, 4))
   const bar = sprite(x => { x.fillStyle = '#fff'; x.fillRect(40, 108, 176, 40) }, 10)
   const add = (texture, color, strength, sx, sy, x, y, z) => {
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: new THREE.Color(color).multiplyScalar(strength), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: new THREE.Color(color).multiplyScalar(strength * 1.9), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
     m.scale.set(sx, sy, 1); m.position.set(mid.x + x, mid.y + y, mid.z + z); group.add(m)
   }
   const colours = [0x7fc4e8, 0x5fd8d0, 0xd9c79a, 0x9fb4ff, 0xc77fb0]
@@ -102,13 +105,31 @@ function cityBokeh(mid) {
   return group
 }
 
+// the Cycles light: soft cool key from camera right, warm low fill from the left, blue rims along the jaw
+function lights(scene, head, spec) {
+  const at = (x, y, z) => head.clone().add(new THREE.Vector3(x, y, z))
+  const spot = (color, intensity, x, y, z, angle, shadow) => {
+    const l = new THREE.SpotLight(color, intensity, 6, angle, .9, 2)
+    l.position.copy(at(x, y, z)); l.target.position.copy(head); scene.add(l, l.target)
+    if (shadow) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.radius = 9; l.shadow.bias = -.0002; l.shadow.normalBias = .002; l.shadow.camera.near = .2; l.shadow.camera.far = 3 }
+    return l
+  }
+  const key = spot(0xbcd2f4, spec.key ?? 5.0, .85, .35, .75, .42, true)
+  spot(0xffb088, spec.fill ?? 1.1, -1.0, -.05, .7, .5)
+  spot(0x3f8cff, spec.rim ?? 5.5, .7, .05, -.55, .4, true)
+  spot(0x58a6ff, spec.rim2 ?? 3.5, -.72, .12, -.5, .4, true)
+  spot(0xaebfe0, spec.top ?? 1.2, .1, .8, -.15, .4)
+  return key.position.clone()
+}
+
 let stage
-async function build(who) {
-  if (stage?.who === who) return stage
+async function build(spec) {
+  const who = spec.who ?? 'sil', id = JSON.stringify([who, spec.under, spec.underTint, spec.hairGain, spec.scalpGain, spec.key, spec.fill, spec.rim])
+  if (stage?.id === id) return stage
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x070b11)
   scene.environment = cityRoom()
-  const model = await assemble(who)
+  const model = await assemble(who, spec)
   scene.add(model)
   model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false } })
   scene.updateMatrixWorld(true)
@@ -116,25 +137,39 @@ async function build(who) {
   const mid = eyes[0].clone().add(eyes[1]).multiplyScalar(.5)
   mid.z -= .012
   scene.add(cityBokeh(mid))
-  const face = createFace(model, { fake: .35, age: .3, wet: .05, iris: 0x46524c, base: new URL(`/kit/humans/hd/out/a/hair_${who}.glb`, location.href).href })
-  const rig = createLanternRig(scene, { head: mid.clone().add(new THREE.Vector3(0, -.03, -.05)), city: true })
-  face.lamp(rig.lamp)
-  return stage = { who, scene, model, face, rig, mid }
+  model.traverse(o => { if (/^mybrows_/.test(o.material?.name)) { o.material.color.setRGB(.032, .013, .007); o.material.envMapIntensity = 0; o.material.roughness = 1 } })
+  const face = createFace(model, { freckles: 0, fake: .35, age: .3, wet: .05, iris: 0x46524c, base: new URL(`/kit/humans/hd/out/a/hair_${who}.glb`, location.href).href })
+  face.lamp(lights(scene, mid.clone().add(new THREE.Vector3(0, -.03, -.03)), spec))
+  // inside of the mouth falls to black; only the front upper teeth catch a soft hint
+  model.traverse(o => {
+    if (/^teeth_/.test(o.material?.name)) {
+      const p = o.geometry.attributes.position, box = new THREE.Box3().setFromBufferAttribute(p), c = []
+      const midY = (box.min.y + box.max.y) / 2
+      for (let i = 0; i < p.count; i++) {
+        const front = THREE.MathUtils.smoothstep(p.getZ(i), box.max.z - .022, box.max.z)
+        const k = (p.getY(i) > midY ? .75 : .2) * (.06 + .94 * front)
+        c.push(k, k * .96, k * .9)
+      }
+      o.geometry.setAttribute('color', new THREE.Float32BufferAttribute(c, 3))
+      o.material.vertexColors = true; o.material.roughness = .4; o.material.envMapIntensity = .15; o.material.needsUpdate = true
+    }
+    if (/^tongue_/.test(o.material?.name)) { o.material.color.setRGB(.035, .009, .01); o.material.roughness = .6; o.material.envMapIntensity = .1 }
+  })
+  return stage = { id, scene, model, face, mid }
 }
 
 const camera = new THREE.PerspectiveCamera(13.3, 745 / 411, .05, 30)
 window.face = async spec => {
   const w = spec.w ?? 1490, h = spec.h ?? 822
   renderer.setSize(w, h); camera.aspect = w / h
-  const s = await build(spec.who ?? 'sil')
-  const span = spec.span ?? .38, az = spec.az ?? .15
+  const s = await build(spec)
+  const span = spec.span ?? .31, az = spec.az ?? .15
   const dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const target = s.mid.clone().add(new THREE.Vector3(0, spec.dy ?? -.051, -.02))
+  const target = s.mid.clone().add(new THREE.Vector3(0, spec.dy ?? -.045, -.02))
   camera.position.set(Math.sin(az) * dist, .03, Math.cos(az) * dist).add(target)
   camera.lookAt(target); camera.updateProjectionMatrix()
   lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: spec.aperture ?? 8 } })
-  renderer.toneMappingExposure = spec.exposure ?? 1.45
-  s.rig.update(0)
+  renderer.toneMappingExposure = spec.exposure ?? 1.25
   s.model.traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0) })
   for (let i = 0; i < 90; i++) s.face.update(1 / 30, { mood: spec.mood ?? 'neutral', look: camera.position, still: true })
   if (spec.morphs) s.model.traverse(o => { for (const [name, v] of Object.entries(spec.morphs)) { const i = o.morphTargetDictionary?.[name]; if (i !== undefined) o.morphTargetInfluences[i] = v } })

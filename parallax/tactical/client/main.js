@@ -216,6 +216,12 @@ const HINTS = {
   fist: 'Hold the left mouse button', release: 'Let go', prybars: 'Point at them. Hold, then let go',
   lamp: 'Hold the right mouse button', pia: 'Point at her. Hold, then keep Shift down as you let go'
 }
+// A hand that has been stuck a while is told what the camera needs to see.
+const CAMERA_HELP = {
+  raise: 'The camera cannot see your hands yet. Hold them up beside your shoulders, in a lit room',
+  fist: 'Close your whole hand, all four fingers in', open: 'Close it first, then open wide, all at once',
+  palm: 'Palm flat toward the camera, fingers up, and hold still', give: 'Close it, then open it slowly toward her'
+}
 const hintLine = document.getElementById('mouse-hint')
 const reticle = document.getElementById('reticle')
 function hint(text) {
@@ -252,6 +258,7 @@ function storyFrame(dt, now) {
   if (line) sound.radio(line.text, line.who)
   const beat = line && BEATS.find(b => b.line === line)
   if (beat) hint(story.camera ? '' : HINTS[beat.id] || '')
+  if (story.camera && view.ghost && story.ghost > 0) hint(CAMERA_HELP[view.ghost] || '')
   if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
   reticle.hidden = story.camera
   if (++story.frames === 2) ui.veil('')

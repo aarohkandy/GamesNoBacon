@@ -161,7 +161,7 @@ export const lampState = { version: 0 }
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */
-export function lampLit(material, { gain = 6.5, grime = true, glass = false } = {}) {
+export function lampLit(material, { gain = 8, grime = true, glass = false } = {}) {
   bakedLight()
   const before = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {

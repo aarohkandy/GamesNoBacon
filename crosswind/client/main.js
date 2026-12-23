@@ -1,9 +1,9 @@
 import { mapId, activateMap } from '../shared/arena.js'
 import { GEAR } from '../shared/gear.js'
-import { eyeHeight } from '../shared/physics.js'
+import { eyeHeight, visible } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
 import { predictMotion } from './prediction.js'
-import { createUI } from './ui.js'
+import { createUI, sideName } from './ui.js'
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
@@ -197,7 +197,11 @@ function cue(e, view) {
     const sound = distant
       ? { distance: e.distance, pan: Math.sin(view.yaw - e.bearing) }
       : local ? { distance: 0, pan: 0 } : spatial(view, e)
-    if (e.type === 'distantStep') return audio.play('step', sound)
+    if (e.type === 'distantStep') {
+      // Only a rough bearing is known: place it there, behind a wall.
+      const at = [view.x - Math.sin(e.bearing) * e.distance, view.y, view.z - Math.cos(e.bearing) * e.distance]
+      return audio.play('step', { ...sound, at, wall: 1 })
+    }
     if (!distant) renderer.shot(e, local)
     audio.play('fire', { gun: e.gun, ...sound })
     if (e.hit === myId) {
@@ -264,7 +268,7 @@ function snapshot(state) {
   const view = listener(game)
   for (const e of game.events) cue(e, view)
   for (const team of lastStanding(previous, game)) {
-    hitfx.last(team)
+    hitfx.last(team, sideName(team, player.team))
     audio.duck(true)
     audio.play('lastBell')
   }
@@ -296,7 +300,10 @@ function footsteps(state, view, dt) {
     strides.set(p.id, travel % 1.88)
     if (travel < 1.88) continue
     const sound = spatial(view, p)
-    if (sound.distance < (wet ? 46 : 23)) audio.play('step', { ...sound, surface: wet ? 'puddle' : surfaceAt(mapId,p.x,p.z) })
+    if (sound.distance < (wet ? 46 : 23)) {
+      const wall = visible(view.x, view.z, p.x, p.z, view.y + eyeHeight(view), p.y + eyeHeight(p)) ? 0 : 1
+      audio.play('step', { ...sound, at: [p.x, p.y + .1, p.z], wall, surface: wet ? 'puddle' : surfaceAt(mapId,p.x,p.z) })
+    }
   }
 }
 
@@ -334,8 +341,10 @@ function frame(now) {
   const device = state.device && { ...state.device, ...spatial(view, state.device) }
   const tramSound = state.tram && spatial(view, { x: .1 + state.tram.shift, z: .5 })
   const paused = ui.blocked && !ui.buyOpen && state.mode === 'solo'
+  const allies = state.players.filter(p => p.team === view.team)
   audio.update({
     ...renderer.weather, surface: inChange(state, view, 'flood') ? 'puddle' : surfaceAt(mapId,view.x,view.z), tram: state.tram, tramPan: tramSound?.pan, tramDist: tramSound?.distance, phase: paused ? 'menu' : state.phase, speed: Math.hypot(view.vx, view.vz), walk: view.walk || view.crouch,
+    ear: view, last: allies.length > 1 && allies.filter(p => p.alive).length === 1,
     alive: view.alive, grounded: view.grounded, device, time: state.time, remaining: state.remaining
   }, dt)
   if (state.phase === 'live' && !paused) footsteps(state, view, dt)

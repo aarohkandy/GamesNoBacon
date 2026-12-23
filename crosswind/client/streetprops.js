@@ -21,7 +21,8 @@ function lampsite(site, low, world, random) {
   const side = low ? 256 : 512
   const bytes = new Uint8Array(side*side*4)
   const first = site.id === 'A'
-  const tint = first ? 0xffc46e : 0x79e7ef
+  // Tram-depot floor paint: ochre for A, dirty cream for B, both walked thin.
+  const tint = first ? 0xa8905e : 0xaba088
   for (let i=0;i<side*side;i++) {
     const x=(i%side+.5)*2/side-1, z=(Math.floor(i/side)+.5)*2/side-1
     const radius = Math.sqrt(x*x+z*z)
@@ -45,9 +46,9 @@ function lampsite(site, low, world, random) {
     }
     if (!alpha) continue
     const score = Math.sin(x*100+z*40)*Math.sin(x*26-z*61)
-    const worn = grain<.06+Math.max(0,score)*.46
+    const worn = grain<.15+Math.max(0,score)*.6
     bytes[i*4]=bytes[i*4+1]=bytes[i*4+2]=255
-    bytes[i*4+3] = worn ? 0 : Math.floor(255*alpha*(.72+grain*.28))
+    bytes[i*4+3] = worn ? 0 : Math.floor(255*alpha*(.48+grain*.36))
   }
   const map = new THREE.DataTexture(bytes,side,side,THREE.RGBAFormat)
   map.minFilter=THREE.LinearMipmapLinearFilter
@@ -58,8 +59,8 @@ function lampsite(site, low, world, random) {
   const y = floorAt(site.x,site.z)
   const r = site.r
   const material = new THREE.MeshStandardMaterial({
-    name:'Worn uplink stencil '+site.id, map, color:tint, emissive:tint, emissiveIntensity:.35,
-    transparent:true, depthWrite:false, roughness:.48, metalness:.07, polygonOffset:true, polygonOffsetFactor:-1
+    name:'Worn floor paint '+site.id, map, color:tint,
+    transparent:true, depthWrite:false, roughness:.72, metalness:0, polygonOffset:true, polygonOffsetFactor:-1
   })
   world.horizontal(site.x,y+.008,site.z,r*2,r*2,0xffffff,'paint'+site.id,true,[0,1,1,1,1,0,0,0])
   for (let i=0;i<8;i++) {

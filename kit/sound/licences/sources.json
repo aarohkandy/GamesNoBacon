@@ -1,0 +1,242 @@
+{
+ "br_heavy": {
+  "creator": null,
+  "file": "R15-30-Man Breathing Heavily.flac",
+  "item": "Red_Library_Voices_Men_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "9fe50aeb957cf4b1c6e03a425165cbbc3033eddf",
+  "url": "https://archive.org/download/Red_Library_Voices_Men_1/R15-30-Man%20Breathing%20Heavily.flac"
+ },
+ "br_man": {
+  "creator": null,
+  "file": "R17-51-Man Breathing.flac",
+  "item": "Red_Library_Voices_Mixed",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "ce76b0b60517698fd15b7d1673631fb672826cce",
+  "url": "https://archive.org/download/Red_Library_Voices_Mixed/R17-51-Man%20Breathing.flac"
+ },
+ "br_woman": {
+  "creator": null,
+  "file": "R15-55-Woman Breathing.flac",
+  "item": "Red_Library_Voices_Women",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "8b5c3ab4b3470d23956454956efc6f370b41a10a",
+  "url": "https://archive.org/download/Red_Library_Voices_Women/R15-55-Woman%20Breathing.flac"
+ },
+ "cl_heavy": {
+  "creator": null,
+  "file": "R18-13-Heavy Clothing Movement in Room.flac",
+  "item": "Red_Library_Foley_Props_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "96d9ea41fb48e4d33669100257c6f4c782a4b732",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_2/R18-13-Heavy%20Clothing%20Movement%20in%20Room.flac"
+ },
+ "cl_heavy2": {
+  "creator": null,
+  "file": "R18-14-Heavy Clothing Movement in Room.flac",
+  "item": "Red_Library_Foley_Props_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "d0bfc9a058eb635704ac8f1f900cee855ec96124",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_2/R18-14-Heavy%20Clothing%20Movement%20in%20Room.flac"
+ },
+ "cr_ship": {
+  "creator": null,
+  "file": "R28-03-Large Wood Ship Creaking.flac",
+  "item": "Red_Library_Creaks",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "6b89bf6dcdb9c7edcf627db42038bc3fa6b2c100",
+  "url": "https://archive.org/download/Red_Library_Creaks/R28-03-Large%20Wood%20Ship%20Creaking.flac"
+ },
+ "cr_ship2": {
+  "creator": null,
+  "file": "G27-11-Ship Creaks.flac",
+  "item": "GOLD_TAPE_27_Creaks",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "15863ee051778fcb8bbbee3158ff0c5cb4a33ede",
+  "url": "https://archive.org/download/GOLD_TAPE_27_Creaks/G27-11-Ship%20Creaks.flac"
+ },
+ "rn_cement": {
+  "creator": null,
+  "file": "R22-23-Rain Falls Hard on Cement.flac",
+  "item": "Red_Library_Nature_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "afa03d6a7a3f5866d9a0575ac329a1c20fe7b84a",
+  "url": "https://archive.org/download/Red_Library_Nature_Rain/R22-23-Rain%20Falls%20Hard%20on%20Cement.flac"
+ },
+ "rn_down": {
+  "creator": null,
+  "file": "R23-32-Rain Downpour.flac",
+  "item": "Red_Library_Nature_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b6eb53eb38012c35c83c259d8a99da1fce0c7a40",
+  "url": "https://archive.org/download/Red_Library_Nature_Rain/R23-32-Rain%20Downpour.flac"
+ },
+ "rn_glass": {
+  "creator": "Piotrek Zyla",
+  "file": "739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac",
+  "item": "aporee_51783_60423",
+  "licence": "http://creativecommons.org/publicdomain/mark/1.0/",
+  "sha1": "08c562704fc113a0876d96819a79f3eb7118ff99",
+  "url": "https://archive.org/download/aporee_51783_60423/739UNIKRAKOWDekertaraindropsontheroofwindowglass2104030063.flac"
+ },
+ "rn_roofc": {
+  "creator": null,
+  "file": "R30-24-Rain on Roof and Concrete.flac",
+  "item": "Red_Library_Nature_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "934e583f829d38ecac2953303b58456f4ec72974",
+  "url": "https://archive.org/download/Red_Library_Nature_Rain/R30-24-Rain%20on%20Roof%20and%20Concrete.flac"
+ },
+ "rn_tin": {
+  "creator": "Duane Null",
+  "file": "ZOOM0003LRA.flac",
+  "item": "aporee_66172_76498",
+  "licence": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "sha1": "37264b67ce8f0ce8e80d00fed6fccb1a873ac6c9",
+  "url": "https://archive.org/download/aporee_66172_76498/ZOOM0003LRA.flac"
+ },
+ "rn_water": {
+  "creator": null,
+  "file": "R30-25-Strange Rain into Water.flac",
+  "item": "Red_Library_Nature_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "be7e7789268d8717e6839e68657bee6c7cbfe361",
+  "url": "https://archive.org/download/Red_Library_Nature_Rain/R30-25-Strange%20Rain%20into%20Water.flac"
+ },
+ "st_boots": {
+  "creator": null,
+  "file": "R11-14-Walking Up Close with Boots.flac",
+  "item": "Red_Library_Footsteps_3",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "687801be4d8de4dab151b857e806942027922d06",
+  "url": "https://archive.org/download/Red_Library_Footsteps_3/R11-14-Walking%20Up%20Close%20with%20Boots.flac"
+ },
+ "st_gravel": {
+  "creator": null,
+  "file": "R11-03-Walking on Gravel.flac",
+  "item": "Red_Library_Footsteps_3",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "d7e01c271ddcf25e74315c6492d2826bef09072b",
+  "url": "https://archive.org/download/Red_Library_Footsteps_3/R11-03-Walking%20on%20Gravel.flac"
+ },
+ "st_metal": {
+  "creator": null,
+  "file": "R11-41-Walking Up Metal Stairs.flac",
+  "item": "Red_Library_Footsteps_4",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "208a787a5eb7859b8c2b458025900852bfaab234",
+  "url": "https://archive.org/download/Red_Library_Footsteps_4/R11-41-Walking%20Up%20Metal%20Stairs.flac"
+ },
+ "st_metal2": {
+  "creator": null,
+  "file": "R10-56-Footsteps on Metal Staircase.flac",
+  "item": "Red_Library_Footsteps_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "494d37a64b889e3746a61bb8b4cd3c7337069679",
+  "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-56-Footsteps%20on%20Metal%20Staircase.flac"
+ },
+ "st_pave": {
+  "creator": null,
+  "file": "G18-05-Footsteps on Pavement.flac",
+  "item": "GOLD_TAPE_16_17_18_Ambience",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "a640821a798bc8ff41c475baf8e6c9edc42d3b37",
+  "url": "https://archive.org/download/GOLD_TAPE_16_17_18_Ambience/G18-05-Footsteps%20on%20Pavement.flac"
+ },
+ "st_room": {
+  "creator": null,
+  "file": "R17-19-Walking Around a Room.flac",
+  "item": "Red_Library_Footsteps_4",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "3824ecf4acf53e012510c236b0f81141ad70a555",
+  "url": "https://archive.org/download/Red_Library_Footsteps_4/R17-19-Walking%20Around%20a%20Room.flac"
+ },
+ "st_stone": {
+  "creator": null,
+  "file": "R10-50-Footsteps On Hard Stone.flac",
+  "item": "Red_Library_Footsteps_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b894fb052e0d436d86d101a53b8cf76fcda05523",
+  "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-50-Footsteps%20On%20Hard%20Stone.flac"
+ },
+ "st_stone2": {
+  "creator": null,
+  "file": "R10-36-Quick Steps on Gravel and Concrete.flac",
+  "item": "Red_Library_Footsteps_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "ff12585709297f427e2a4dc9c2b51c570d0dcf67",
+  "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-36-Quick%20Steps%20on%20Gravel%20and%20Concrete.flac"
+ },
+ "st_water": {
+  "creator": null,
+  "file": "R10-31-Walking in Water.flac",
+  "item": "Red_Library_Footsteps_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "aa2a3208de9bd3bbc87c819da8cbbd22671a6c42",
+  "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-31-Walking%20in%20Water.flac"
+ },
+ "st_water2": {
+  "creator": null,
+  "file": "R10-46-Running in Water.flac",
+  "item": "Red_Library_Footsteps_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "c07d15c805cfdc64e1cc32fcfe3b925533ec5dfd",
+  "url": "https://archive.org/download/Red_Library_Footsteps_2/R10-46-Running%20in%20Water.flac"
+ },
+ "st_wood": {
+  "creator": null,
+  "file": "R10-09-Heavy Boots on Wooden Floor.flac",
+  "item": "Red_Library_Footsteps_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "f3bb4508690949aeb0dc622b171822111eb17852",
+  "url": "https://archive.org/download/Red_Library_Footsteps_1/R10-09-Heavy%20Boots%20on%20Wooden%20Floor.flac"
+ },
+ "st_wood2": {
+  "creator": null,
+  "file": "R10-21-Walking with Boots on Wooden Floor.flac",
+  "item": "Red_Library_Footsteps_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "60db8c900a9226921d2ee2210f7e4f682c044951",
+  "url": "https://archive.org/download/Red_Library_Footsteps_1/R10-21-Walking%20with%20Boots%20on%20Wooden%20Floor.flac"
+ },
+ "wa_drip": {
+  "creator": null,
+  "file": "G53-16-Water Drip.flac",
+  "item": "GOLD_TAPE_53_54_Water",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "0dbb4f4d747bd9020e4d717d9042615dc8a36af1",
+  "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G53-16-Water%20Drip.flac"
+ },
+ "wa_hold": {
+  "creator": null,
+  "file": "G54-30-Waves Heard from Ship's Hold.flac",
+  "item": "GOLD_TAPE_53_54_Water",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b29182a52c0b39b8d3b09812bdbab652afcf4082",
+  "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G54-30-Waves%20Heard%20from%20Ship%27s%20Hold.flac"
+ },
+ "wa_pier": {
+  "creator": null,
+  "file": "G54-04-Pier Lap.flac",
+  "item": "GOLD_TAPE_53_54_Water",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "2fa995527bb4e68e3e92e10134bb7b4b2ee6ce51",
+  "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G54-04-Pier%20Lap.flac"
+ },
+ "wi_gust": {
+  "creator": null,
+  "file": "G55-11-Cold Wind Gusts.flac",
+  "item": "GOLD_TAPE_55_56_Weather-Wind",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "c3477fbed218cd53e59df53b596f05357f05fcae",
+  "url": "https://archive.org/download/GOLD_TAPE_55_56_Weather-Wind/G55-11-Cold%20Wind%20Gusts.flac"
+ },
+ "wi_howl": {
+  "creator": null,
+  "file": "G55-07-Howling wind.flac",
+  "item": "GOLD_TAPE_55_56_Weather-Wind",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "f8765d6b9ff37236d57d506dafc3eef5486d71a2",
+  "url": "https://archive.org/download/GOLD_TAPE_55_56_Weather-Wind/G55-07-Howling%20wind.flac"
+ }
+}

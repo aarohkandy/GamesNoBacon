@@ -57,10 +57,11 @@ const tools = {
 
 // Welding mask: a hinged curved shield with a dark window. Built around the head's centre.
 function weldingMask() {
-  const shell = new THREE.CylinderGeometry(.135, .112, .3, 20, 1, true, -1.45, 2.9)
+  const shell = new THREE.CylinderGeometry(.132, .108, .23, 24, 1, true, -1.3, 2.6)
   return group(
     mesh(shell, maskShell),
-    mesh(new THREE.SphereGeometry(.135, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .55, 1), maskShell, 0, .148, 0),
+    mesh(new THREE.TorusGeometry(.13, .009, 6, 32, 2.6).rotateX(Math.PI / 2).rotateY(-.27), steel, 0, .112, 0),
+    mesh(new THREE.SphereGeometry(.128, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .7, 1), maskShell, 0, .07, -.02),
     mesh(new THREE.BoxGeometry(.125, .07, .02), maskShell, 0, .03, .132),
     mesh(new THREE.BoxGeometry(.1, .048, .012), visorGlass, 0, .03, .142),
     ...[-1, 1].map(s => mesh(new THREE.CylinderGeometry(.022, .022, .018, 10).rotateZ(Math.PI / 2), steel, s * .132, .02, .02)))
@@ -107,21 +108,17 @@ function hood() {
 }
 // The tarpaulin three of them hold over their heads: sagging, creased, patched.
 function tarpaulin() {
-  const sheet = new THREE.PlaneGeometry(2.5, 1.25, 30, 16).rotateX(-Math.PI / 2)
+  const drape = (x, z) => -.08 * (1 - Math.cos(x * Math.PI / .82)) - Math.max(0, z - .32) * 1.7 - Math.max(0, Math.abs(x) - 1.02) * 1.4 +
+    .02 * Math.sin(x * 9 + z * 4) + .012 * Math.sin(z * 17 - x * 5) + (z > .4 ? .035 * Math.sin(x * 13) : 0)
+  const sheet = new THREE.PlaneGeometry(2.6, 1.5, 40, 24).rotateX(-Math.PI / 2)
   const p = sheet.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i)
-    const span = Math.cos(x * Math.PI / .82)
-    const front = Math.max(0, z - .3)
-    p.setY(i, -.07 * (1 - span) - front * front * .9 - Math.max(0, Math.abs(x) - 1) * .8 +
-      .018 * Math.sin(x * 9 + z * 4) + .01 * Math.sin(z * 17 - x * 5))
-  }
+  for (let i = 0; i < p.count; i++) p.setY(i, drape(p.getX(i), p.getZ(i)))
   sheet.computeVertexNormals()
-  const hem = z => mesh(tube(Array.from({ length: 13 }, (_, k) => {
-    const x = -1.25 + k * 2.5 / 12, front = Math.max(0, z - .3)
-    return [x, -.07 * (1 - Math.cos(x * Math.PI / .82)) - front * front * .9 - Math.max(0, Math.abs(x) - 1) * .8, z]
-  }), .014, 48), canvasCloth)
-  return group(mesh(sheet, canvasCloth), hem(.62), hem(-.62))
+  const hem = z => mesh(tube(Array.from({ length: 21 }, (_, k) => {
+    const x = -1.3 + k * 2.6 / 20
+    return [x, drape(x, z), z]
+  }), .016, 60), hide)
+  return group(mesh(sheet, canvasCloth), hem(.75), hem(-.75))
 }
 
 // ---- kit humans ----
@@ -136,6 +133,14 @@ export function loadBodies(base = '/models/') {
 }
 
 const retroTape = shader => retroShader(shader)
+// Cloth and skin take the flash the way dark wool does (no tape glow), so a burst shows folds and
+// faces instead of white paper. The faint edge is wet oilskin catching what little sky there is.
+const wool = shader => {
+  retroShader(shader, '0.0')
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    outgoingLight += vec3(.010, .014, .021) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.);
+    #include <opaque_fragment>`)
+}
 /** @type {Record<string, any>} */
 const looks = {
   prybar: { file: 'work_male', tool: 'prybar' },
@@ -183,7 +188,11 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       material.roughness = .45
       material.onBeforeCompile = retroTape
       material.customProgramCacheKey = () => 'crew-tape'
-    } else if (!/skin|eyes|teeth|tongue|hair|brows|lashes/.test(material.name)) material.color.multiplyScalar(.6) // wet, dark wool and oilskin
+    } else {
+      if (!/skin|eyes|teeth|tongue|hair|brows|lashes/.test(material.name)) material.color.multiplyScalar(.45) // wet, dark wool and oilskin
+      material.onBeforeCompile = wool
+      material.customProgramCacheKey = () => 'crew-wool'
+    }
     if (look.hair && /hair|brows/.test(material.name)) { material.map = null; material.color.set(look.hair) }
     if (look.cap && /cap_/.test(material.name)) { material.map = null; material.color.set(look.cap) }
     // The street's lamps are baked, not lights: without this a person is a black hole beside a lit wall.

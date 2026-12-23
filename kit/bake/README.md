@@ -2,7 +2,7 @@
 
 ## Bake
     python3 kit/bake/bake.py afterlight wheelhouse deck quay      # any number of sets, run in parallel
-Output: `kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, uv.bin, bake.json}` (about 1 to 2 MB a set).
+Output: `kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.json}` (about 1 to 2 MB a set).
 Re-run after the set's geometry or lights change: a mesh whose vertex count differs keeps its live light and warns.
 
 ## Hook up (set owner, Afterlight: sets/index.js)
@@ -25,7 +25,8 @@ Nothing else. A set with no maps keeps its live lighting. It wraps `set.update`,
 - People: one THREE.LightProbe, read from a path-traced grid at what the camera looks at.
 
 ## Strength, per set
-`kit/bake/sets.json`: `skyGain`, `moonGain`, `lampGain` (in the bake), `lamp`, `sky`, `people`, `env` (at run time).
+`kit/bake/sets.json`: `skyGain`, `moonGain`, `lampGain` (in the bake), `lamp`, `sky`, `people`, `env`, `fill` (run time).
+`fill` is the light-balance knob: cool irradiance [r,g,b] shaped by a path-traced occlusion map (`set.bake.fill.set(1,1,2)`).
 Live in the console: `set.bake.gain.sky = 1.5`. `set.bake.night(false)` compares against the old light.
 
 ## Check

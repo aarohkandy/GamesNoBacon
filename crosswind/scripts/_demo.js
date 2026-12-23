@@ -36,6 +36,7 @@ const inspection = `
     }
     renderer.draw(demo, demo.players[0], 1/15, { x: 0, y: 0 })
     hitfx.update(demo.players[0].yaw)
+    radar(demo, demo.players[0])
     return { near: near(), alive: demo.players[0].alive, phase: demo.phase }
   }
 `

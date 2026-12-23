@@ -209,9 +209,16 @@ export async function createActor(name, {silhouette = false} = {}) {
       swing(bones.head, facing, headYaw * (bones.neck ? .5 : .85), headPitch * .6 + nod, tilt * .6);
 
       for (const eye of eyes) swing(eye, facing, clamp(yaw - headYaw, -.22, .22) + dartX, clamp(pitch - headPitch, -.15, .15) + dartY);
-      if (face) face.update(dt, {mood, mouth:jaw, look:target, still});
-      else plainFace(dt, mood, still);
-      if (round && jaw > .02) morph('mouthPucker', jaw * .45, true);
+      // a talking jaw, not a yawning one
+      if (face) {
+        face.update(dt, {mood, mouth:jaw * .65, look:target, still});
+        // the squint morphs stack on the lowered lids and shut the eyes
+        for (const mesh of faces) for (const key of ['eyeSquintLeft', 'eyeSquintRight']) {
+          const i = mesh.morphTargetDictionary[key];
+          if (i !== undefined) mesh.morphTargetInfluences[i] *= .4;
+        }
+      } else plainFace(dt, mood, still);
+      if (round && jaw > .02) morph('mouthPucker', jaw * .3, true);
       if (stress > .02) morph('browInnerUp', stress * .22, true);
     },
     dispose() {

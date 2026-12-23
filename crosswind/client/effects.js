@@ -3,6 +3,7 @@ import { buildRelay } from './relay.js'
 import { boxes, mapId } from '../shared/arena.js'
 import { streetHeight } from './rainstreet-height.js'
 import { visible, eyeHeight } from '../shared/physics.js'
+import { createFlashGate } from './flash.js'
 
 const floorHeight = (x, z) => mapId === 'storm' ? streetHeight(x, z) : 0
 const UP = new THREE.Vector3(0, 1, 0)
@@ -71,7 +72,7 @@ function createBatch(root) {
         vec4 c = ink;
         if (kind < .5) {
           float edge = abs(v.y);
-          c.rgb = mix(c.rgb, vec3(1.), .94 * (1. - smoothstep(.02, .38, edge)));
+          c.rgb = mix(c.rgb, vec3(1.), .2 * (1. - smoothstep(.02, .38, edge)));
           c.a *= (1. - smoothstep(.25, 1., edge)) * smoothstep(-1., .3, v.x);
         } else if (kind < 1.5) {
           c.rgb = mix(c.rgb, vec3(1.), 1. - smoothstep(.04, .44, d));
@@ -146,25 +147,27 @@ function surfaceNormal(p, dir) {
 
 // The guns fire lead, not paint: one warm tracer, stone chips and dust, a
 // dark pock in the wall and a flash that lights the street for a few frames.
-const TRACER = new THREE.Color(3.2, 1.9, 0.8)
+const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
 
 function createGunlight(host) {
-  const light = new THREE.PointLight(0xffa04a, 0, 13, 1.8)
+  const light = new THREE.PointLight(0xffa04a, 0, 18, 1.6)
   light.name = 'Gunfire light'
   host.add(light)
   let age = 1, peak = 0
+  const gate = createFlashGate()
   return {
     fire(position, strength) {
+      if (!gate(performance.now() / 1000)) return
       light.position.copy(position)
       age = 0
       peak = strength
     },
     update(dt) {
       age += dt
-      light.intensity = age < 0.085 ? peak * (1 - age / 0.085) : 0
+      light.intensity = age < 0.11 ? peak * (1 - age / 0.11) : 0
     },
     dispose: () => light.removeFromParent()
   }
@@ -186,10 +189,10 @@ function createTags(root) {
     const up = new THREE.Vector3().crossVectors(side, dir)
     const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
     src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    gunlight.fire(src, event.gun === 'prism' ? 20 : 12)
+    gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 48 : 30)
     shots.push({
       src, dest, dir, color: TRACER, hit: event.hit != null, head: event.head, age: 0,
-      width: event.gun === 'prism' ? .014 : .008,
+      width: event.gun === 'prism' ? .008 : .005,
       travel: Math.min(.108, .021 + distance * .00145)
     })
     if (shots.length > 80) shots.shift()
@@ -232,13 +235,14 @@ function createTags(root) {
       s.age += Math.min(dt, .035)
       if (s.age >= s.travel && prev < s.travel) burst(s)
       const end = Math.min(1, s.age / s.travel)
-      const start = Math.max(0, (s.age - .055) / s.travel)
+      const length = s.src.distanceTo(s.dest)
+      const start = Math.max(0, s.age / s.travel - 3 / length)
       if (start >= 1) { shots.splice(i, 1); continue }
       a.lerpVectors(s.src, s.dest, start)
       b.lerpVectors(s.src, s.dest, end)
-      const alpha = 1 - Math.max(0, s.age - s.travel) / .055
+      const alpha = .45 * (1 - Math.max(0, s.age - s.travel) / .04)
       batch.add(a, b, s.width, 0, s.color, alpha)
-      batch.add(b, b, s.width * (s.hit && end === 1 ? 9 : 4), 1, s.color, alpha)
+      batch.add(b, b, s.width * (s.hit && end === 1 ? 8 : 1.6), 1, s.color, alpha)
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
