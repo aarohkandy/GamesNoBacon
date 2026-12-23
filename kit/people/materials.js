@@ -144,7 +144,7 @@ const DIRECT = /* glsl */`
 		float t2 = dot( normalize( T + geometryNormal * ( shift * 0.9 + 0.22 ) ), H );
 		float facing = saturate( dot( geometryNormal, directLight.direction ) * 0.7 + 0.3 );
 		float a = pow( max( 1.0 - t1 * t1, 0.0 ), 60.0 ), b = pow( max( 1.0 - t2 * t2, 0.0 ), 14.0 );
-		reflectedLight.directSpecular += directLight.color * facing * kitHair * ( a * 0.03 + b * material.diffuseColor * 0.55 ) * ( 0.4 + kitShift );
+		reflectedLight.directSpecular += directLight.color * facing * kitHair * ( a * 0.03 + b * material.diffuseColor * 0.3 ) * ( 0.4 + kitShift );
 	}
 `
 
@@ -215,6 +215,13 @@ function patch(material, uniforms, head, body, cards) {
           normal = normalize( normal + tbn * vec3( pores * kitSkin, 0.0 ) );
         }
         #endif
+      `)
+      // one small catch of light on each wet eye, from high and to the side of the lens
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if ( kitEye > 0.5 ) {
+          float kitCatch = dot( reflect( - normalize( vViewPosition ), normalize( vNormal ) ), vec3( -0.34, 0.33, 0.88 ) );
+          totalEmissiveRadiance += vec3( 0.55, 0.6, 0.66 ) * smoothstep( 0.982, 0.996, kitCatch ) * kitAO;
+        }
       `)
       // the eyeball is one smooth wet dome: its own normal, whatever the map says
       .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>\nif ( kitEye > 0.5 ) normal = normalize( vNormal ) * faceDirection;')
@@ -292,7 +299,7 @@ export function dress(model, wet = { value: 0 }) {
       for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8
       if (head) { m.specularIntensity = .7; m.normalScale.multiplyScalar(1.1) }
       if (body) { m.sheen = 1; m.sheenColor.setScalar(.001); m.retroreflectivity = .001; m.specularIntensity = .6 }
-      if (name === 'strand') { m.side = THREE.DoubleSide; m.specularIntensity = .25; m.color.setScalar(1.15) }
+      if (name === 'strand') { m.side = THREE.DoubleSide; m.specularIntensity = .25; m.color.setScalar(.8) }
       else if (hair) { m.alphaTest = .16; m.alphaToCoverage = true; m.transparent = false; m.side = THREE.DoubleSide; m.specularIntensity = .25 }
       if (name === 'cap') { m.roughness = .72; m.side = THREE.DoubleSide }
       if (name === 'knit' || name === 'scarf' || name === 'hood') {

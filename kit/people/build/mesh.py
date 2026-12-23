@@ -116,7 +116,8 @@ def strip_body(obj, arm, kinds, chest_junk):
         for isle in islands(bm):
             if len(isle) <= 80 and kinds[isle[0].material_index] == "body":
                 z = sum((mw @ f.calc_center_median()).z for f in isle) / len(isle)
-                if neck - 0.32 < z < neck - 0.03:
+                x = sum((mw @ f.calc_center_median()).x for f in isle) / len(isle)
+                if neck - 0.32 < z < neck - 0.03 and abs(x) > 0.05:
                     bad += isle
     bmesh.ops.delete(bm, geom=list(set(bad)), context="FACES")
     done(bm, obj)
@@ -262,7 +263,9 @@ def hood(head, arm):
         front = max(0, 1 - (p.y - eye.y) / 0.07)
         back = max(0, min((p.y - eye.y - 0.05) / 0.08, 1))
         return n * (0.022 + 0.012 * back) + Vector((0, -0.018 * front, 0.014 * back * (p.z > eye.z)))
-    o = shell(head, "hood", keep, push, "hood", smooth=6)
+    # the face opening is one clean slanted cut, the hem another
+    o = shell(head, "hood", lambda c: c.z > neck and not (c.y < eye.y + 0.0 and c.z < eye.z + 0.04), push, "hood", smooth=6,
+              cuts=[(Vector((0, eye.y + 0.028, eye.z)), Vector((0, -1, -0.42)).normalized()), (Vector((0, eye.y, neck + 0.025)), Vector((0, 0, -1)))])
     add_uv_planar(o, 3, Vector((0, eye.y + 0.07, eye.z)))
     return o
 
@@ -278,7 +281,7 @@ def peaked_cap(donor, head, arm):
         if dkinds[isle[0].material_index] != "head":
             continue
         zs = [(mw @ v.co).z for f in isle for v in f.verts]
-        if min(zs) > deye.z + 0.02:
+        if min(zs) > deye.z - 0.004:
             keep += isle
     assert keep, "no separate cap on " + donor
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f not in set(keep)], context="FACES")
@@ -299,9 +302,9 @@ def peaked_cap(donor, head, arm):
         p = o.matrix_world @ v.co
         q = eye + (p - deye) * k
         v.co = inv @ q
-    o.matrix_world = wm
     o.parent = head.parent
-    o.matrix_parent_inverse = head.matrix_parent_inverse
+    o.matrix_parent_inverse = head.matrix_parent_inverse.copy()
+    o.matrix_basis = head.matrix_basis.copy()
     for i, m in enumerate(o.data.materials):
         o.data.materials[i] = material("cap")
     o.shape_key_clear()
@@ -395,6 +398,32 @@ def uv_regions(obj):
             r = "legs"
         out.setdefault(r, []).append([[round(uv[li].uv.x, 4), round(uv[li].uv.y, 4), round(zs[obj.data.loops[li].vertex_index].z, 3)]
                                       for li in poly.loop_indices])
+    return out
+
+
+def iris_uv(head, arm):
+    """Where each iris sits in the head texture: the UV of the most forward eyeball vertex, and the disc's radius."""
+    out = []
+    uv = head.data.uv_layers.active.data
+    for side in ("LEye", "REye"):
+        group = head.vertex_groups.get("Bip01 " + side)
+        centre = bone(arm, side)
+        best, ring = None, []
+        for poly in head.data.polygons:
+            for li in poly.loop_indices:
+                v = head.data.vertices[head.data.loops[li].vertex_index]
+                p = head.matrix_world @ v.co
+                if (p - centre).length > 0.019 or not any(g.group == group.index and g.weight > 0.9 for g in v.groups):
+                    continue
+                ring.append((p, uv[li].uv.copy()))
+                if best is None or p.y < best[0].y:
+                    best = (p, uv[li].uv.copy())
+        if best:
+            # texels per metre across the eyeball, from the vertices nearest the front
+            near = sorted(ring, key=lambda r: (r[0] - best[0]).length)[1:14]
+            k = [(r[1] - best[1]).length / (r[0] - best[0]).length for r in near if (r[0] - best[0]).length > 1e-4]
+            k.sort()
+            out.append([best[1].x, best[1].y, k[len(k) // 2] * 0.0062 if k else 0.012])
     return out
 
 
@@ -528,6 +557,51 @@ def strands(head, arm, spec, head_id):
     return o
 
 
+def smooth_head(head):
+    """One level of subdivision for the close-up head, carried through every face shape."""
+    keys = head.data.shape_keys.key_blocks
+    mod = head.modifiers.new("s", "SUBSURF")
+    mod.levels, mod.boundary_smooth, mod.use_limit_surface = 1, "PRESERVE_CORNERS", False
+    mod.uv_smooth = "PRESERVE_BOUNDARIES"
+    while head.modifiers[0] != mod:  # before the skin deform
+        bpy.context.view_layer.objects.active = head
+        bpy.ops.object.modifier_move_up(modifier=mod.name)
+    for m in head.modifiers:
+        if m.type == "ARMATURE":
+            m.show_viewport = False
+    head.show_only_shape_key = True
+    shapes, names, base = [], [k.name for k in keys], None
+    for i in range(len(keys)):
+        head.active_shape_key_index = i
+        dg = bpy.context.evaluated_depsgraph_get()
+        e = head.evaluated_get(dg)
+        if i == 0:
+            base = bpy.data.meshes.new_from_object(e, preserve_all_data_layers=True, depsgraph=dg)
+        me = e.data
+        co = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        shapes.append(co)
+    o = copy(head, "face_hero")
+    o.modifiers.remove(o.modifiers["s"])
+    o.data = base
+    if base.shape_keys:
+        o.shape_key_clear()
+    for i, (n, co) in enumerate(zip(names, shapes)):
+        k = o.shape_key_add(name=n, from_mix=False)
+        k.data.foreach_set("co", co)
+    o.show_only_shape_key = False
+    o.active_shape_key_index = 0
+    for m in o.modifiers:
+        if m.type == "ARMATURE":
+            m.show_viewport = True
+    head.modifiers.remove(mod)
+    head.show_only_shape_key = False
+    for m in head.modifiers:
+        if m.type == "ARMATURE":
+            m.show_viewport = True
+    return o
+
+
 def export(path, objs, arm):
     for o in bpy.context.scene.objects:
         o.select_set(o in objs or o is arm)
@@ -564,6 +638,13 @@ def build(name, spec):
         body.shape_key_clear()
     if body_id != head_id:
         seam_snap(body, head)
+    if spec.get("bare"):  # goggles and visors that came on the donor's head
+        eye = (bone(arm, "LEye") + bone(arm, "REye")) / 2
+        bm = edit(head)
+        mw = head.matrix_world
+        bad = [f for isle in islands(bm) if min((mw @ v.co).z for f in isle for v in f.verts) > eye.z + 0.012 and len(isle) < 500 for f in isle]
+        bmesh.ops.delete(bm, geom=bad, context="FACES")
+        done(bm, head)
     age_shape(head, arm, spec.get("age", 30))
     rest_lids(head)
     extras = []
@@ -584,11 +665,15 @@ def build(name, spec):
         tuck_hair(head, arm, line)
     if not head.data.polygons:
         raise RuntimeError("empty head")
-    json.dump(uv_regions(body), open(f"{OUT}/{name}.uv.json", "w"))
+    regions = uv_regions(body)
+    json.dump(regions, open(f"{OUT}/{name}.uv.json", "w"))
+    json.dump(iris_uv(head, arm), open(f"{OUT}/{name}.eyes.json", "w"))
     objs = [head, body] + extras
     tris = lambda: sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
     hair = None if spec.get("knit") or spec.get("hood") or spec.get("cap") else strands(head, arm, spec, head_id)
-    export(f"{OUT}/{name}_hero.glb", objs + ([hair] if hair else []), arm)
+    fine = smooth_head(head)
+    export(f"{OUT}/{name}_hero.glb", [fine] + objs[1:] + ([hair] if hair else []), arm)
+    bpy.data.objects.remove(fine)
     export(f"{OUT}/{name}_near.glb", objs, arm)
     if hair:
         bpy.data.objects.remove(hair)

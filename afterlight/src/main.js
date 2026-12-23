@@ -363,7 +363,7 @@ function dialogue() {
   if (line === node.lines.length - 1) {
     if (node.ending) label = 'View ending';
     else if (isLinear()) label = game.choices[0].label;
-    else label = ({satchel:'Inspect the bag', tuner:'Tune the radio', bell:'Reach for the rope', stations:'Route power', lantern:'Inspect the lantern', harbor:'Take the helm', vault:'Search the vault',
+    else label = ({satchel:'Inspect the bag', tuner:'Tune the radio', bell:'Reach for the rope', stations:'Route power', lantern:'Decide', harbor:'Take the helm', vault:'Search the vault',
       authority:'Read the key tag', manifold:'Work the valves', broadcast:'Take the microphone', searchlight:'Aim the searchlight'})[node.interaction] || 'Decide';
   }
   const text = textFor(node.lines[line]);
@@ -381,7 +381,7 @@ function dialogue() {
 }
 function decision(art) {
   const {node} = game;
-  const choices = offered(game.choices);
+  const choices = offered(game.choices).map(c => node.interaction === 'lantern' ? {hold:{mode:'keep', seconds:1.2}, ...c} : c);
   const last = node.lines.at(-1);
   const who = node.prompt ? '' : last[0];
   screen.dataset.art = art;
@@ -515,7 +515,7 @@ function render(cut = false,firstEnding = false,kept = false) {
   const spoken = !game.ended && line < node.lines.length;
   changeScene(node.mood,{art, line, choosing:atChoices(),
     speaker:spoken ? node.lines[line][0] : '', text:spoken ? textFor(node.lines[line]) : '',
-    insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : undefined});
+    insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : view === 'lantern' ? 'lamp' : undefined});
   if (cut && node.cue && !line) sound.cue(node.cue);
   film.prepare?.(node.choices.map(c => byId.get(c.to)).filter(Boolean));
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
@@ -538,7 +538,8 @@ function render(cut = false,firstEnding = false,kept = false) {
   const seconds = timeLimit(node, prefs.timers);
   // the radio has the same thin line as every other timed choice (startClock), not a dial of its own
   const opts = {sound, seconds:view === 'tuner' ? 0 : seconds, onChoice:take, choices:game.choices};
-  if (isWorld(view)) {
+  // The choice over her mother's lantern is made with the lantern, in the room where it lies.
+  if (isWorld(view) && view !== 'lantern') {
     const token = renderCount;
     echo.classList.remove('visible');
     interaction = enterWorld(screen,{...opts,kind:view, state:game.state,
@@ -608,7 +609,7 @@ function syncPause() {
   if (document.hidden) replayAudio.stop();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
-  film.setActive(!isWorld(view));
+  film.setActive(!isWorld(view) || view === 'lantern');
   film.setPaused(paused);
   sound.setPaused(document.hidden);
   cancelAnimationFrame(frame);

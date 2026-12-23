@@ -67,7 +67,7 @@ function light(name) {
       l.castShadow = true
       l.shadow.mapSize.set(2048, 2048)
       Object.assign(l.shadow.camera, { left: -1.2, right: 1.2, top: 1.3, bottom: -1.3, near: .5, far: 10 })
-      l.shadow.radius = 5
+      l.shadow.radius = 2.5
       l.shadow.bias = -.0001
       l.shadow.normalBias = .02
     }
@@ -107,6 +107,7 @@ async function show({ names, light: l = 'cabin', view = 'full', lod = 'hero', ya
   first.bones['Bip01 LEye'].getWorldPosition(a)
   first.bones['Bip01 REye'].getWorldPosition(b)
   eye.addVectors(a, b).multiplyScalar(.5)
+  camera.aspect = innerWidth / innerHeight
   const frame = (height, at, fov = 20) => {
     camera.fov = fov
     camera.aspect = innerWidth / innerHeight

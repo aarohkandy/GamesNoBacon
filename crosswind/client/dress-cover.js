@@ -1,109 +1,63 @@
 // Cover for the strike: crate stacks, sacks, sandbag and sleeper barricades.
 // Every piece is built inside its authoritative collision box, never outside.
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { boxes, rooms } from '../shared/storm.js'
 import { groundAt } from './rainstreet-maps.js'
 import { streetHeight } from './rainstreet-height.js'
 import { PANELS } from '../shared/tram.js'
 import { masonryBatch } from './city-mesh.js'
-import { SCAN_METRES, scannedMaterial } from './materials.js'
+import { SCAN_METRES, scannedMaterial, alsoWait } from './materials.js'
 import { dressMaterial } from './dress-kit.js'
 import { makeDressAtlas } from './dress-posters.js'
 import { block, lampward } from './debris.js'
-// Sacks are one smooth instanced pillow: fat middle, pinched and creased ends.
-const sacks = []
-function sack(f, u, y, v, len, ht, dep, tint) {
-  sacks.push({ at: f.pt(u, y, v), yaw: Math.atan2(f.nx, f.nz), size: [len / 2, ht / 2, dep / 2], tint })
+// Sacks, crates and drums are scans (public/dress/cover/cover.glb), each normalised to a unit
+// box in Blender so one instance fills exactly the place it is given inside the collision box.
+const placed = {}
+function put(kind, f, u, y, v, size, tint, turn = 0) {
+  (placed[kind] ??= []).push({ at: f.pt(u, y, v), yaw: Math.atan2(f.nx, f.nz) + turn, size, tint })
 }
-function sackMesh(low) {
-  const geometry = new THREE.SphereGeometry(1, low ? 9 : 12, low ? 6 : 7)
-  geometry.rotateZ(Math.PI / 2)
-  const p = geometry.getAttribute('position'), uv = geometry.getAttribute('uv')
-  const soft = (n, power) => Math.sign(n) * Math.abs(n) ** power
-  for (let i = 0; i < p.count; i++) {
-    const x = soft(p.getX(i), .42), end = 1 - .42 * THREE.MathUtils.smoothstep(Math.abs(x), .72, 1)
-    const r = Math.hypot(p.getY(i), p.getZ(i)) || 1
-    const ring = Math.sqrt(Math.max(0, 1 - p.getX(i) ** 2)) ** .35
-    const y = soft(p.getY(i) / r, .62) * ring, z = soft(p.getZ(i) / r, .62) * ring
-    const crease = 1 + .035 * Math.sin(x * 9 + z * 5) * Math.sin(y * 7 + x * 3)
-    p.setXYZ(i, x, y * end * crease, z * (1 - (1 - end) * .35) * crease)
-    uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * 3)
-  }
-  geometry.computeVertexNormals()
-  // Baked contact shade in the belly of each sack.
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => {
-    const k = .5 + .5 * THREE.MathUtils.smoothstep(p.getY(i), -.85, .35)
-    return [k, k, k]
-  }).flat(), 3))
-  const mesh = new THREE.InstancedMesh(geometry, dressMaterial('hessian_230', { gain: 1.2, roughness: .97 }), sacks.length)
-  const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), tilt = new THREE.Euler(), colour = new THREE.Color()
-  sacks.forEach((s, i) => {
-    tilt.set(Math.sin(i * 7.3) * .035, s.yaw + Math.sin(i * 3.7) * .02, Math.sin(i * 5.1) * .03)
-    at.compose(new THREE.Vector3(...s.at), turn.setFromEuler(tilt), new THREE.Vector3(...s.size))
-    mesh.setMatrixAt(i, at)
-    mesh.setColorAt(i, colour.setHex(s.tint))
-  })
-  mesh.name = 'Blackwater / cover / sacks'
-  mesh.castShadow = mesh.receiveShadow = true
-  return mesh
-}
+const sack = (f, u, y, v, len, ht, dep, tint) => put('bag', f, u, y - ht / 2, v, [len, ht, dep], tint)
 
-const burlap = [0xc4c2b4, 0x9a9a8c, 0xd8d4c2, 0x7d7c70, 0xb0ac9a]
+const burlap = [0xd6d0bc, 0xaaa898, 0xe8e0cc, 0x8d8a7a, 0xc0b89e]
+// Instance tints over the scans: fresh, weathered, tarred and damp.
+const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
 
-// One boarded crate, its outer faces inside [w,h,d] around the local origin.
-function crate(f, base, w, h, d, tint, open, rand, atlas, make = 0, marked = false) {
-  const half = [w / 2, d / 2]
-  f.relief(0, base + h / 2, d / 2 - .045, w - .09, h - .06, d - .09, 0x4a3a2a, 'timber', true)
-  for (let side = 0; side < 4; side++) {
-    if (!open[side]) continue
-    const depth = side % 2 ? half[0] : half[1], span = side % 2 ? d : w
-    const s = f.child(side === 1 ? depth : side === 3 ? -depth : 0, side === 0 ? depth : side === 2 ? -depth : 0, side * Math.PI / 2)
-    if (make) {
-      // 1: close boarded and iron strapped. 2: a ply tea chest with a tinned edge.
-      if (make === 1) {
-        const n = Math.max(3, Math.round(span / .19))
-        for (let i = 0; i < n; i++) {
-          const bw = (span - .02) / n
-          s.relief(-span / 2 + .01 + (i + .5) * bw, base + h / 2, -.012 - rand() * .012, bw - .008, h - .012, .025,
-            rand() < .2 ? 0xb29a78 : tint, 'timber')
+function scans(group, items) {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return
+  alsoWait(new GLTFLoader().loadAsync('/dress/cover/cover.glb').then(gltf => {
+    const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+    const colour = new THREE.Color(), position = new THREE.Vector3(), scale = new THREE.Vector3()
+    for (const [kind, list] of Object.entries(items)) {
+      const node = gltf.scene.getObjectByName(kind)
+      const parts = []
+      node.traverse(o => { if (o instanceof THREE.Mesh) parts.push(o) })
+      for (const part of parts) {
+        let material = part.material
+        if (kind === 'bag') {
+          // The scanned cement sack keeps its folds; the paper print gives way to hessian.
+          const cloth = dressMaterial('hessian_230', { gain: 1.25, roughness: .97, vertexColors: false })
+          cloth.normalMap = material.normalMap
+          material = cloth
         }
-        for (const p of [-.33, .33]) {
-          s.plane(0, base + h * (.5 + p), -.007, span - .02, .045, 0x3b3a38, 'timber')
-          for (let u = -span / 2 + .07; u < span / 2; u += .24) s.plane(u, base + h * (.5 + p), -.005, .016, .016, 0xb8b4ac, 'timber')
+        // Rain has been on it, but freight is rough timber, not varnish.
+        if (kind !== 'bag') {
+          material.roughness = 1.25
+          material.color.setRGB(1.2, 1.42, 1.68)
         }
-      } else {
-        s.relief(0, base + h / 2, -.014, span - .03, h - .016, .02, 0xfff0c4, 'timber')
-        for (const p of [-1, 1]) {
-          s.relief(p * (span / 2 - .027), base + h / 2, -.008, .024, h - .012, .02, 0x8d9498, 'timber')
-          s.relief(0, base + h / 2 + p * (h / 2 - .022), -.009, span - .05, .024, .02, 0x8d9498, 'timber')
-        }
+        const mesh = new THREE.InstancedMesh(part.geometry, material, list.length)
+        list.forEach((item, i) => {
+          at.compose(position.set(...item.at), turn.setFromAxisAngle(up, item.yaw), scale.set(...item.size))
+          mesh.setMatrixAt(i, at)
+          mesh.setColorAt(i, colour.setHex(item.tint))
+        })
+        mesh.computeBoundingSphere()
+        mesh.name = 'Blackwater / cover / ' + kind
+        mesh.castShadow = mesh.receiveShadow = true
+        group.add(mesh)
       }
-      continue
     }
-    const boards = Math.max(3, Math.round(h / .17))
-    for (let i = 0; i < boards; i++) {
-      const bh = (h - .02) / boards
-      s.relief((rand() - .5) * .006, base + .01 + (i + .5) * bh, -.028 - rand() * .007, span - .03, bh - .012, .025,
-        rand() < .15 ? 0x9b7f60 : tint, 'timber')
-    }
-    for (const p of [-1, 1]) {
-      s.relief(p * (span / 2 - .052), base + h / 2, -.003, .09, h - .012, .03, 0xe2c59e, 'timber')
-      s.relief(0, base + h / 2 + p * (h / 2 - .052), -.004, span - .16, .09, .03, 0xd9bb93, 'timber')
-      for (const q of [-1, 1]) s.plane(p * (span / 2 - .052), base + h / 2 + q * (h / 2 - .05), -.001, .022, .022, 0x2a2a28, 'timber')
-    }
-    // Diagonal brace.
-    const x = span / 2 - .12, y0 = base + .11, y1 = base + h - .11, z = -.008, t = .05
-    const lean = rand() < .5 ? -1 : 1
-    s.quad('timber', 0xd4b48b, s.pt(-x * lean - t, y0, z), s.pt(-x * lean + t, y0, z), s.pt(x * lean + t, y1, z), s.pt(x * lean - t, y1, z))
-    // No handbill where a shipping mark has to be read.
-    if (rand() < .24 && !marked) {
-      s.plane((rand() - .5) * span * .3, base + h * .55, -.001, .3, .45, 0xc9c0ae, 'bill', atlas.tiles[Math.floor(rand() * 6)])
-    }
-  }
-  const n = Math.max(3, Math.round(w / .18))
-  for (let i = 0; i < n; i++) {
-    f.horizontal(-w / 2 + (i + .5) * w / n, base + h - .008 - rand() * .006, 0, w / n - .012, d - .02, i % 3 ? tint : 0xb59a78, 'timber')
-  }
+  }))
 }
 
 // Split a length into pieces of uneven size that still fill it exactly.
@@ -114,70 +68,53 @@ function partition(total, unit, spread, rand) {
   return parts.map(v => v * total / sum)
 }
 
-// Raw pine, sea-greyed, tarred, green depot paint, red oxide.
-const woods = [0xfff0cc, 0xfff0cc, 0xc8c6c0, 0x6a625a, 0x7f9c8c, 0xc9806a, 0xd8c29a]
-const pale = [0xfff6dc, 0xfff0cc, 0xfff0cc, 0xf0d8a8, 0xd8d4c8]
-
-function freight(b, frame, y, atlas, low) {
+function freight(b, frame, y, low) {
   const h = b.h - y
-  const f = frame(b.x, b.z)
-  const lamp = lampward(b.x, b.z)
-  // The two strike walls are what a round opens on: pale new cases, all marked.
-  const spawnWall = Math.abs(b.x) < 6 && Math.abs(b.z) > 20
+  const alongX = b.w >= b.d
+  const long = alongX ? b.w : b.d, short = alongX ? b.d : b.w
+  // u runs along the longer side of the stack.
+  const f = frame(b.x, b.z, alongX ? 0 : 1, alongX ? 1 : 0)
   let seed = (b.x * 9859 + b.z * 5107) | 0
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
   // Sacking packed down the middle, so no gap between cases shows daylight.
-  f.relief(0, y + h / 2 - .03, .11, b.w - .08, h - .1, .22, 0x4a463a, 'canvas', true)
-  const widths = partition(b.w, 1, .8, rand), depths = partition(b.d, 1.05, .5, rand)
-  let left = -b.w / 2
-  widths.forEach((w, i) => {
-    let back = -b.d / 2
-    depths.forEach((d, j) => {
-      const u = left + w / 2, v = back + d / 2
-      back += d
-      const open = [j === depths.length - 1, i === widths.length - 1, j === 0, i === 0]
-      const courses = partition(h, .66, .9, rand)
-      let base = y
-      courses.forEach((ht, k) => {
-        const top = k === courses.length - 1
-        // Stacked in a hurry: one in four has been shoved round, none sit flush.
-        const shoved = rand() < .26
-        const cell = f.child(u, v, low ? 0 : (rand() - .5) * (shoved ? .5 : top ? .14 : .05))
-        if (courses.length > 1 && top && (i + j + ((b.x + b.z) | 0)) % 3 === 0) {
-          const rows = Math.max(2, Math.round(ht / .22)), along = w > d
-          const g = cell.child(0, 0, along ? 0 : Math.PI / 2)
-          const len = along ? w : d, dep = along ? d : w
-          for (let r = 0; r < rows; r++) for (const p of [-1, 1]) {
-            sack(g, (rand() - .5) * .08, base + (r + .5) * ht / rows, p * dep * .25, len * (.9 + rand() * .1), ht / rows * 1.22, dep * .5,
+  f.relief(0, y + h / 2 - .08, .08, long - .24, h - .2, .16, 0x3a372e, 'canvas', true)
+  const courses = partition(h, .44, .5, rand)
+  const rows = Math.max(1, Math.round(short / .56))
+  let base = y
+  courses.forEach((ht, k) => {
+    const top = k === courses.length - 1
+    for (let j = 0; j < rows; j++) {
+      const dep = short / rows, v = -short / 2 + (j + .5) * dep
+      let left = -long / 2
+      const widths = partition(long, k % 2 ? 1.25 : 1.02, .75, rand)
+      widths.forEach((w, i) => {
+        const u = left + w / 2
+        left += w
+        // Nothing sees a case buried in the middle of the stack.
+        if (!top && j > 0 && j < rows - 1 && i > 0 && i < widths.length - 1) return
+        if (top && courses.length > 1 && (i + j + ((b.x + b.z) | 0)) % 4 === 0) {
+          for (let n = 0; n < 2; n++) {
+            sack(f, u + (rand() - .5) * .07, base + (n + .5) * ht / 2, v + (rand() - .5) * .05, w * (.94 + rand() * .08), ht * .6, dep * .98,
               burlap[Math.floor(rand() * 5)])
           }
-        } else {
-          const make = [0, 1, 2, 2][Math.floor(rand() * 4)]
-          const tint = spawnWall ? pale[Math.floor(rand() * pale.length)] : woods[Math.floor(rand() * woods.length)]
-          // Short and shallow cases leave ledges and black slots between them.
-          const narrow = low ? 0 : .03 + rand() * .11, shallow = low ? 0 : rand() * rand() * .26
-          const cw = w - narrow, cd = d - .04 - shallow
-          crate(cell, base, cw, ht - .012, cd, tint, open, rand, atlas, make, spawnWall)
-          for (let side = 0; side < 4; side++) {
-            const span = side % 2 ? cd : cw
-            // Marks go on the plain faces, big enough to read across the street.
-            if (!open[side] || ht < .34 || span < .5 || rand() < (spawnWall ? .08 : .35)) continue
-            const face = (side % 2 ? cw : cd) / 2
-            const s = cell.child(side === 1 ? face : side === 3 ? -face : 0, side === 0 ? face : side === 2 ? -face : 0, side * Math.PI / 2)
-            const size = Math.min(.84, span - .1, (ht - .08) * 2.7)
-            s.plane((rand() - .5) * (span - size) * .5, base + ht * .52, .018, size, size * .36, 0xffffff, 'bill', atlas.marks[Math.floor(rand() * 8)])
-          }
-          // The worn front edge of each case catches whatever light there is.
-          if (!low && open[0]) block(cell, 'timber', 0xfff6e0, [0, base + ht - .022, cd / 2 - .02], [cw - .06, .018, .03], [], lamp)
+          return
         }
-        base += ht
+        // Mostly plain pine; an army box only here and there.
+        const army = rand() < .14
+        const kind = w > .95 ? army ? 'ammo' : 'long' : army ? 'case' : 'chest'
+        // Stacked in a hurry: gaps, a shove here and there, none quite flush.
+        const slack = low ? .01 : rand() * .05
+        const yaw = low ? 0 : (rand() - .5) * (rand() < .2 ? .12 : .03)
+        put(kind, f, u + (rand() - .5) * slack, base, v + (rand() - .5) * slack * .6,
+          [w - .025 - slack, ht - .006, dep - .03 - slack], woods[Math.floor(rand() * woods.length)], yaw + (rand() < .5 ? Math.PI : 0))
       })
-    })
-    left += w
+    }
+    base += ht
   })
-  // No tarpaulin or lashing on the strike walls: their marks are what a round opens on.
-  if (b.w < 3 || low || spawnWall) return
-  for (const turn of [0, Math.PI]) lash(f.child(0, 0, turn), b, y, rand)
+  // Lorry sheets and nailed boards over the longer side walls; the two strike walls stay bare.
+  if (long < 3 || low || (Math.abs(b.x) < 6 && Math.abs(b.z) > 20)) return
+  const face = frame(b.x, b.z, alongX ? 0 : 1, alongX ? 1 : 0)
+  for (const turn of [0, Math.PI]) lash(face.child(0, 0, turn), { x: b.x, z: b.z, w: long, d: short, h: b.h }, y, rand)
 }
 
 // A handcart thrown on its side against the works: spoked wheels, bed boards, shafts.
@@ -363,13 +300,13 @@ function strikeLitter(frame, atlas, floorAt) {
 }
 
 export function buildCover(scene, floorAt, low) {
-  sacks.length = 0
+  for (const kind of Object.keys(placed)) delete placed[kind]
   const batch = masonryBatch(SCAN_METRES)
   const atlas = makeDressAtlas()
   let barriers = 0
   for (const b of boxes) {
     if (b.kind === 'barrier') barricade(b, batch.frame, floorAt(b.x, b.z), atlas, barriers++)
-    if (b.kind === 'crate') freight(b, batch.frame, floorAt(b.x, b.z), atlas, low)
+    if (b.kind === 'crate') freight(b, batch.frame, floorAt(b.x, b.z), low)
   }
   strikeLitter(batch.frame, atlas, floorAt)
   const timber = scannedMaterial('timber', { vertexColors: true, roughness: .95 })
@@ -383,6 +320,6 @@ export function buildCover(scene, floorAt, low) {
   })
   group.name = 'Blackwater / strike cover'
   for (const mesh of group.children) mesh.name = mesh.name.replace('Blackwater / ', 'Blackwater / cover / ')
-  group.add(sackMesh(low))
+  scans(group, { ...placed })
   scene.add(group)
 }

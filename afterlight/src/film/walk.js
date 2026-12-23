@@ -20,20 +20,19 @@ export function slide(walk, x, z, dx, dz) {
 }
 
 export const places = [
-  {anchor:'look_bags', label:'Look at the sandbags', lines:[['','Sandbags, three high. Someone has chalked your street on one and struck it through.']]},
-  {anchor:'look_board', label:'Read the tide board', lines:[['','The night’s figure is still wet. Someone wrote it, wiped it, and wrote a higher one.']]},
-  {anchor:'look_water', label:'Look over the edge', lines:[['','Last week you could count seven steps down to the water. You count two.']]},
-  {anchor:'sil', label:'Speak to Sil', reach:3.4, lines:[
-    ['','Sil watches you the length of the quay. Two years, and she still doesn’t wave.'],
-    ['Sil','You’re late. Come aboard. There’s something on my deck with your name on it.'],
+  {anchor:'news', label:'Look', above:.55, reach:2.2, lines:[
+    ['','611 DROWNED. Someone has scratched the woman’s eyes out, carefully, more than once.'],
   ]},
-  {anchor:'gangway', label:'Board the Quince', reach:1.6, board:true},
+  {anchor:'poster', label:'Look', above:.6, reach:2.2, lines:[
+    ['','STAY CALM. The paste on it is newer than anything else in the lane.'],
+  ]},
+  {anchor:'door', label:'Knock', above:1.25, reach:1.5, board:true},
 ];
 
 export function walkUI(container, {onSkip, onUse}) {
   const root = document.createElement('section');
   root.className = 'walk-ui';
-  root.innerHTML = `<p class="walk-goal"><span class="eyebrow">South Quay</span>Board the Quince</p>
+  root.innerHTML = `<p class="walk-goal"><span class="eyebrow">South Quay · 01:00</span>Take him her lantern</p>
     <p class="walk-said" role="status" aria-live="polite"></p>
     <button class="walk-use" hidden><kbd>E</kbd><span></span></button>
     <p class="walk-keys">W A S D or arrows to walk &nbsp;·&nbsp; drag to look &nbsp;·&nbsp; Shift to hurry</p>
@@ -54,9 +53,13 @@ export function walkUI(container, {onSkip, onUse}) {
     say(speaker, text) {
       said.innerHTML = text ? (speaker ? `<span class="speaker">${speaker}</span>` : '') + text : '';
     },
-    offer(label) {
+    /** at = where the thing is on screen; the word stands there until it is used */
+    offer(label, at) {
       use.hidden = !label;
-      if (label) use.querySelector('span').textContent = label;
+      if (!label) return;
+      use.querySelector('span').textContent = label;
+      use.classList.toggle('at', Boolean(at));
+      use.style.translate = at ? `${at.x}px ${at.y}px` : '';
     },
     destroy() { root.remove(); },
   };

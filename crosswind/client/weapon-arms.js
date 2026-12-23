@@ -225,7 +225,7 @@ export function createArms(kind, parent) {
     sides[side] = arm
   }
 
-  const shoulder = V(), target = V(), reach = V(), bend = V(), elbow = V(), dir = V(), side2 = V()
+  const shoulder = V(), reach = V(), bend = V(), elbow = V(), dir = V(), side2 = V()
   const upperQ = new THREE.Quaternion(), foreQ = new THREE.Quaternion(), turn = new THREE.Quaternion()
   const restFrame = new THREE.Matrix4(), nowFrame = new THREE.Matrix4()
   const x = V(), y = V(), z = V(), mix = new THREE.Quaternion()
@@ -318,7 +318,7 @@ function armband(arm, kind) {
   const length = axis.length()
   axis.normalize()
   const u = V(0, 0, 1).cross(axis).normalize(), w = axis.clone().cross(u)
-  const sectors = 24, at = 0.36, half = 0.027
+  const sectors = 24, at = 0.2, half = 0.022
   const radius = new Array(sectors).fill(0)
   const q = V()
   for (let i = 0; i < p.count; i++) {
@@ -356,12 +356,14 @@ function armband(arm, kind) {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
   geometry.setIndex(index)
   geometry.computeVertexNormals()
-  const band = new THREE.Mesh(geometry, weaponMaterials()[TEAM[kind]])
+  // Worn and rain-dark: in the hand it must read as cloth, not as a marker.
+  const material = weaponMaterials()[TEAM[kind]].clone()
+  material.color.multiplyScalar(0.5)
+  const band = new THREE.Mesh(geometry, material)
   band.name = 'armband'
   band.frustumCulled = false
   // Rides the forearm bone without joining the skeleton's clone.
   band.matrixAutoUpdate = false
-  band.onBeforeRender = () => {}
   band.updateMatrixWorld = function () {
     this.matrixWorld.copy(arm.fore.matrixWorld)
   }

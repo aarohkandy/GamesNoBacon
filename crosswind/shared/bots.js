@@ -7,6 +7,10 @@ import { RULES } from './game.js'
 import { GEAR, recoil } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
+// Each arena's lie of the land, evened out by how the squads use it (measured over thousands of bot
+// rounds): where planters stand to watch the wire, and how long attackers gather before going in.
+const TUNE = { storm: { post: 13, push: 1 }, cape: { post: 6, push: .3 }, ridge: { post: 6, push: 1 } }
+
 const names = ['Rookie', 'Cadet', 'Patrol', 'Scout', 'Regular', 'Specialist', 'Veteran', 'Elite', 'Ace', 'Tempest']
 // Small changes to individual ability compound across a five-player side.
 // Levels 1-3 are slow and loose so a new player wins early; 7 and up are hard.
@@ -389,13 +393,14 @@ function coverPost(post, from) {
 }
 
 // Pick a place that actually overlooks this placement, not just the site centre.
-function watchPosition(device, preferred, previous, posts) {
+function watchPosition(device, preferred, previous, posts, far) {
   let post = preferred, best = Infinity
   for (const n of navigation().nodes) {
     const d = dist(n, device)
-    if (d < 3 || d > 10 || (previous && dist(n, previous) < 4)) continue
+    if (d < 3 || d > far * 1.5 || (previous && dist(n, previous) < 4)) continue
     const crowded = posts.some(other => dist(n, other) < 2.4)
-    const score = dist(n, preferred) + .22 * Math.abs(6 - d) + (crowded ? 8 : 0)
+    // Close posts keep to their lane; distant ones look for the range first.
+    const score = (far > 9 ? .2 * dist(n, preferred) + .6 * Math.abs(far - d) : dist(n, preferred) + .22 * Math.abs(far - d)) + (crowded ? 8 : 0)
     if (score < best && visible(n.x, n.z, device.x, device.z, 1.55, .44)) {
       best = score
       post = n
@@ -576,7 +581,7 @@ function decide(game, p, b, radio, skill, elapsed) {
     if (!b.post || (mobile && now >= b.rotateAt && !b.focus && game.device.remaining > 6)) {
       radio.posts ??= new Map()
       radio.posts.delete(p.id)
-      b.post = watchPosition(game.device, guard, b.post, [...radio.posts.values()])
+      b.post = watchPosition(game.device, guard, b.post, [...radio.posts.values()], TUNE[game.map]?.post ?? 6)
       radio.posts.set(p.id, b.post)
       b.rotateAt = now + (b.role === 'scout' ? 6 : 9) + b.random()
     }
@@ -621,7 +626,7 @@ function decide(game, p, b, radio, skill, elapsed) {
     if (b.entry < entry.length) return entry[b.entry]
   }
   // Stage at the last waypoint so the push goes in together.
-  if (!regroup && !b.called && allies.length > 1 && elapsed < skill.push && game.remaining > 30) {
+  if (!regroup && !b.called && allies.length > 1 && elapsed < skill.push * (TUNE[game.map]?.push ?? 1) && game.remaining > 30) {
     return entryRoute(b.role, site).at(-1)
   }
   if (regroup && radio.deploy.by !== p.id && dist(p, site) < 8 &&

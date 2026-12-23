@@ -14,7 +14,7 @@ const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d
 // back, radians up, decay. grip: firing hand [y, z]. trigger: [y, z]. fore: z of the
 // support hand under the stock, or `front` for a second grip [y, z].
 const poses = {
-  pulse: { hip: [0.13, -0.135, -0.5], eye: 0.4, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043] },
+  pulse: { hip: [0.13, -0.135, -0.5], eye: 0.52, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043] },
   gust: { hip: [0.17, -0.18, -0.5], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], front: [-0.058, -0.152] },
   vector: { hip: [0.18, -0.19, -0.48], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], fore: -0.2 },
   prism: { hip: [0.18, -0.19, -0.5], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], fore: -0.23 },
@@ -425,7 +425,6 @@ export function createPeriodView(camera) {
     // Hands: the trigger hand works the bolt; the support hand swaps magazines.
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0
     const person = people[team]
-    let supportShown = false
     for (const other of Object.values(people)) other.arms.group.visible = other === person && scoped < 0.6
     if (person) {
       const { arms, holds, work } = person
@@ -455,7 +454,7 @@ export function createPeriodView(camera) {
       }
       arms.place('R', rp, rq, grip.right, link > 0.001 ? work.right : grip.right, link, squeeze)
       arms.place('L', lp, lq, grip.left, link > 0.001 ? work.left : reach > 0 ? grip.magazine : grip.left, link > 0.001 ? link : reach)
-      supportShown = !pose.oneHand || reload > 0.03 || link > 0.03
+      const supportShown = !pose.oneHand || reload > 0.03 || link > 0.03
       arms.show('L', supportShown)
     }
 

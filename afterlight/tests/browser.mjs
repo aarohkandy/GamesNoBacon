@@ -99,9 +99,10 @@ async function journey(page) {
 
   await drainDialogue(page, 'notebook');
   await drainDialogue(page, 'wick');
-  await page.locator('.lantern-world.ready').waitFor();
+  // chosen in the wheelhouse itself, over the real lantern, by holding
+  await page.locator('[data-choice="listen"]').waitFor();
   await capture(page, '06-light');
-  await choose(page, 'listen');
+  await page.locator('[data-choice="listen"]').dispatchEvent('click'); // a held choice: a pointerless click commits
   await drainDialogue(page, 'recording');
   await capture(page,'06-wake');
   await drainDialogue(page, 'wake');

@@ -33,7 +33,7 @@ const arrival = [
   scene('entry', 'Side by side', '01:33', station, 'pump', 'machine', [
     ['Teo', 'One start. If you’re telling me what to do, stand where I stand.', 'teo'],
     ['Teo', s => archiveBeat('pump-entry', s), s => archiveFrame('pump-entry', s)],
-    ['Teo', s => sealed(s) ? 'Can I hold her? I won’t break the seal.' : 'You got to see her first. Can I hold her, at least?', 'teo'],
+    ['Teo', s => sealed(s) ? 'Can I hold her? I won’t break the seal.' : 'You got to see her. Can I at least hold her lantern?', 'teo'],
   ], [
     action('hands', 'Put the lantern in his hands', { bond: { teo: 1 }, set: { teoCarries: true } }),
     action('strap', 'Keep it buttoned in your coat', { bond: { teo: -1 }, set: { teoCarries: false } }),
@@ -88,7 +88,7 @@ const draw = [
   scene('draw', 'Whose lights', '01:39', store, 'vault', 'machine', [
     ['Teo', 'Six thousand for a full start. The machine takes the nearest ones first.', 'teo'],
     ['Mara', 'The nearest are all ours. The hill’s are at the back.', 'mara'],
-    ['Teo', 'We’ve got a phone in every stairwell. Or we take our chances with the sorter.'],
+    ['Teo', 'We can ring every stairwell and ask. Or let the sorting drum draw lots.'],
     ['Woman', 'You’re not burning my husband. I’ve paid his rent since Easter.'],
   ], [
     action('names', 'Ask the families to give one'),

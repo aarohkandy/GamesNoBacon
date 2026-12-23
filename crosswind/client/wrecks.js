@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { alsoWait } from './materials.js'
+import { streetHeight } from './rainstreet-height.js'
 import { vehicles } from '../shared/storm.js'
 import { attachContacts } from './wrecks-weather.js'
 import { Coachwork } from './wrecks-mesh.js'
@@ -6,6 +9,32 @@ import { buildWagon, buildVan } from './wrecks-road.js'
 import { buildTram, buildBogieFrame } from './wrecks-tram.js'
 
 const models = { car: buildWagon, van: buildVan }
+// In a browser the lorries and the tram are modelled vehicles (public/dress/street/street.glb,
+// credited in ATTRIBUTION.md). Headless geometry tests keep the authored coachwork.
+const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
+// Height and length of each model as exported: the tram's pole stands above its roof.
+const shapes = { lorry: [0.759, 0.868, 1.95], tram: [0.447, 0.636, 2] }
+
+function stand(parent, source, v) {
+  const [width, height, length] = shapes[source.name]
+  const sideways = Math.abs(Math.sin(v.yaw)) > .55
+  const holder = new T.Group()
+  holder.name = 'Modelled ' + source.name
+  holder.position.set(v.x, streetHeight(v.x, v.z), v.z)
+  holder.rotation.y = v.yaw + Math.PI
+  holder.scale.set((sideways ? v.d : v.w) / width, v.h / height, (sideways ? v.w : v.d) / length)
+  const copy = source.clone()
+  copy.position.set(0, 0, 0)
+  copy.traverse(o => {
+    if (!(o instanceof T.Mesh)) return
+    o.castShadow = o.receiveShadow = true
+    // Rain on old paint.
+    o.material.roughness = Math.min(o.material.roughness, .7)
+    o.material.envMapIntensity = 1.3
+  })
+  holder.add(copy)
+  parent.add(holder)
+}
 
 function tractionLight(frame) {
   // A short, asymmetric wash of light under the motors. The flickering amber
@@ -45,7 +74,7 @@ export function buildWrecks(scene, quality = 'medium') {
     for(const v of cluster) {
       const draw=models[v.kind]
       if (!draw) throw new RangeError('Unmodeled street vehicle: '+v.kind)
-      draw(b,v)
+      if (!(live && v.kind === 'van')) draw(b,v)
     }
     const section=b.build(group)
     section.name=['South Avenue vehicles','North Avenue vehicles','Side street vehicles'][index]
@@ -65,6 +94,16 @@ export function buildWrecks(scene, quality = 'medium') {
   const frame=b.build(carriage)
   frame.name='Rigid track frame'
   attachContacts(carriage,[tram])
+  if (live) alsoWait(new GLTFLoader().loadAsync('/dress/street/street.glb').then(gltf => {
+    for (const v of road) if (v.kind === 'van') stand(group, gltf.scene.getObjectByName('lorry'), v)
+    for (const part of [body, frame]) {
+      for (const mesh of [...part.children]) {
+        if (mesh.name === 'Weathered transit / traction') continue
+        mesh.visible = false
+      }
+    }
+    stand(body, gltf.scene.getObjectByName('tram'), tram)
+  }))
   const lamps=frame.getObjectByName('Weathered transit / traction')
   const wash=tractionLight(frame)
   group.userData.tick=body.userData.tick

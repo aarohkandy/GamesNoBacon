@@ -1,17 +1,41 @@
 # Afterlight · story and engine contract
 
-At 02:13 on the last night of winter, the breakwater at Bellweather will fail. The old salt batteries that light the city are made of personal grief. An afterlight is a brass lantern containing the last ninety seconds of a dead person's senses, lent to the municipal grid for exactly one year before return to the family. A virgin, unplayed lantern can be discharged in an instant to supply the pumps, erasing it forever. After replay it can only trickle current. The city has quietly kept the lights of the poor for decades. It has charged their families storage rent.
+It is one in the morning on the last night of winter. The sea wall breaks at two. An **afterlight** is a brass lantern holding a dead person's last ninety seconds. You can see it once, or burn it for power: a boat, a pump. The city has quietly kept the lanterns of poor families and billed them storage.
 
-Mara Venn, 34, night courier for the Office of Returns, finds the light of her mother Oda in the bag of overdue returns sent to her ferry at 01:06. Oda, a pump fitter, drowned nine years ago. She was blamed for opening the sea gate that flooded Low Bell, their neighborhood. Oda's last seconds prove the office ordered her to let Low Bell flood to spare the wealthy hill. Director Ines Voss gave the order. Tonight the same choice is being prepared. The city can use the stolen lights to drive the sump, evacuate Low Bell with a fleet of ferries, or turn the hill's ornamental reservoir into a spillway. Nothing is free. Power fails at 02:13. There is time for one station to take control. Story is intimate, tactile, severe, never glib. Plain words. Present tense, second person action as Mara. Quoted dialogue in speaker lines, just the words, without quote marks. No real-world setting. No superpowers, sentient ghosts, techno-magic, AI, speculative new gadgets or supernatural afterlife. Let details and dialogue carry the politics. Never require reading incidental UI to understand the drama.
+Mara Venn carries the lanterns home. The last one in her bag tonight is her mother's. Mum drowned nine years ago and the whole city says she opened the gate on her own street. Her ninety seconds show Director Voss ordering it, and Mum refusing until the two of them turned the wheel together. Tonight Voss has sent Mara's little brother Teo the same order.
+
+What Mara wants, in order: find out what Mum did; keep Teo's hand off the wheel; get him, and the street, through the night.
 
 ## Cast
-- Mara Venn · player · quiet, dry, specific, knows every door in Low Bell. Ochre oilskin, black bob.
-- Teo Venn · 27 · younger brother, pump fitter in a red jumpsuit. Hungry for his mother's vindication. Remains at the pump on radio until released. Alive at entry to all finales.
-- Sil Ader · 35 · sharp, tender, freckled female ferry skipper, Mara's ex, keeps an orchard on the deck of her boat, the Quince. Will risk her life for Low Bell. Alive at entry to all finales.
-- Ines Voss · 58 · city engineer, navy coat, head of Works. Ordered the sacrifice nine years ago. Wants to save the most lives. Can make amends. Alive at entry to all finales.
-- Oda Venn · died nine years ago · mother of Mara and Teo. Kept a red carpenter's pencil behind her ear. Her ledger gives evidence even if the light is sealed.
+- Mara Venn · player · courier, quiet and dry. Yellow coat, black bob, Mum's red pencil behind her ear from the first act on.
+- Teo Venn · her little brother, pump fitter, red work suit. Alive at the start of every finale.
+- Sil Ader · ferry skipper, Mara's ex, grows fruit trees on her deck. Alive at the start of every finale.
+- Director Voss (cast id `ines`) · gave the order nine years ago. Grey hair, navy collar, a mole on the left cheek. Her face is on the poster before she ever speaks.
+- Mum (Oda Venn, cast id `oda`) · seen only in her ninety seconds and in one photograph.
 
-## Code contract (ES modules, no dependencies)
-Chapter files export an array of immutable node objects. A node = { id, chapter: number, title, place, time: '01:06', art, mood, lines, choices, seconds? }. Plain strings or functions (s => string) allowed for each line's text and art. lines = array of [speaker,text,optionalArt] tuples. Use '' speaker for narration, 'Mara', 'Sil', 'Teo', 'Ines', 'Oda', or other speaker strings for dialogue. Optional art overrides default for that line. Art keys: title, ferry, market, pump, vault, spire, storm, dawn, grief, mara, sil, teo, ines, light, gate. Moods: rain, warm, machine, tension, storm, hush, dawn, grief. Each line maximum ~155 chars and aim for 3–6 lines per scene. Clarity, consequence and specificity. Choices = array of { id, label, to, hint?, when?:s=>boolean, set?:{flagName:value}, bond?:{sil:1,teo:-1,ines:1}, timeout?:true }. Local choice id unique within scene. Use concise specific labels, max 40 chars. Optional hint (max 60) for context. Single forced choices are fine. Timeouts are additional hidden choices, exactly one per timed node. No functions in set. No dynamic 'to'. State s = {flags:{...}, bonds:{sil:number,teo:number,ines:number}}. Check via s.flags.foo or s.bonds.teo >= 1. Mark signed increments and side-effects only where they matter. Do not add unused flags.
-- Chapters 1–4 are shared, written by lead. Each of the following states can vary independently at every finale entry. s.flags.light = 'played' or 'sealed' (Oda's physical lantern is with Mara either way). s.flags.ledger (boolean, possesses Oda's red notebook proving the order). s.flags.fleet (boolean, extra volunteer boats mustered and ready). s.flags.evacuated (boolean, night market cleared early). s.flags.key (boolean, Ines's authority key entrusted to you). s.bonds.teo, .sil and .ines are integers. >=1 means they will trust Mara with a dangerous request. Other levels may shape dialogue. Never require a combination of two such conditions to unlock a counted ending without checking with lead. 
-- Chapter 5 & 6 are three exclusive routes: pump (take control of the engine from Teo), spire (control the emergency broadcast from the tower, speak to Ines), ferry (take the Quince with Sil to lead an evacuation). ID prefixes 'pump-', 'spire-', 'ferry-'. First node '<prefix>-entry' at 01:52. Chapter 6 starts with each route's late decision scenes at 02:08 to 02:13. Author 9 distinct late decision situations per route through branching play. Each situation has a choice between different actions. To reach three different outcomes from two actions, one action may succeed or fail based on ONE earlier flag or relationship. Or supply more than two choices. At least 18/27 endings per route should depend on prior state as well as final decision. Timed scenes are welcome, keep most dilemmas untimed. Each ending is an actual node with {id,chapter:7,title,place,time,art,mood,lines,ending:true,choices:[]}. Give every ending an evocative unique title, 3-6 carefully written lines (aftermath scene of its own, varied art and voice, bespoke dialogue, a concrete consequence to both city and people). No counting generic epilogue variations, no duplicates. Some failures, some surprising and some bittersweet triumphs. Give hard decisions significant playable buildup and use the relationships and earlier choices. Per-route arrays in src/story/<prefix>.js as named exports pump, spire, ferry respectively. Keep files self-contained, small local helpers OK. Do not edit other files except optional tests named after own route.
+## Telling rules
+1. One invented word: afterlight. Everything else has a plain name: our street, the pumps, the city, the radio, power, Sil's boat, the debt ship, the boat bridge.
+2. Speech only. No narrator, no second person, no caption that describes an action. If something happens, it is staged (`stage`) or written in the world (`writing`).
+3. A face, a name and a relation come together: Teo is her little brother on the line where he is first shown.
+4. One goal (`node.goal`) and one clock (`node.time`, in the world as a clock tower, a wall clock or a tide) on every scene.
+5. Show it, then name it.
+6. Every choice is two physical things or two people, and its consequence is seen.
+7. Never more than 25 seconds without something for the player to do.
+8. Spoken lines stay under about 16 words.
+
+## Time
+01:00 the delivery. 01:30 Teo's deadline and the one switch. 02:00 the wall breaks. Endings run from 02:00 into the next day, and one a year later.
+
+## Code contract
+Chapter files export arrays of nodes: `{ id, chapter, title, place, time, art, mood, lines, choices, seconds?, goal?, writing?, stage? }`. `story/index.js` fills `goal` for route scenes that do not name one.
+
+- `lines`: `[speaker, text | state => text, art?]`. Every line has a speaker and is recorded; the recording's name is a hash of speaker and exact text (`src/dialogue-id.js`), so any edit needs a new take.
+- `choices`: `{ id, label, to, hint?, when?, set?, bond?, timeout?, hold? }`. Label at most 40 characters, hint 60. Exactly one hidden `timeout` choice per timed node.
+- `writing`: the words the sets must show in the world for this scene (signs, tags, headlines, clocks).
+- `stage`: staging notes, `when | shot:subject | actor: hands, feel, >look ; actor: ... | note`. `story/stage.js` parses them into clips, cues and feelings from the shared people kit. A note that is not about an actor says what the picture does, or what the player can do (`player holds: ...`).
+
+State is `{flags, bonds}`. Flags: `light` 'played' | 'sealed', `ledger`, `fleet`, `evacuated`, `key`, `archive`, `teoCarries`, `ferryLoad`, `ferryPromise`, `spireRecord`, `spirePassenger`, `spirePatch`, `spireSigned`. Bonds: `teo`, `sil`, `ines`. At 1 or more that person will trust Mara with something dangerous.
+
+Scene ids and choice ids are what saves are made of. Do not rename them. A rewritten scene may change its number of lines: `progress.js` moves an old save back to the scene's last line.
+
+Chapters 1 to 4 are shared (`opening.js`). Chapters 5 and 6 are three routes: `pump.js` (with Teo), `spire.js` (the tower, with Voss), `ferry.js` (the water, with Sil). Chapter 7 is 81 endings, each with its own lines, stage notes and summary (`*-summaries.js`).

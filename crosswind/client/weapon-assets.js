@@ -1,11 +1,12 @@
-// The first-person models: five real period guns and two pairs of Rocketbox arms. They load
+// The first-person models: five real period guns, two pairs of Rocketbox arms and the
+// wire set. They load
 // with the scans (materialsReady), so they are compiled behind the loading screen.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { alsoWait } from './materials.js'
 
-const files = { guns: '/fp/guns.glb', striker: '/fp/arms-striker.glb', company: '/fp/arms-company.glb' }
-export const assets = { guns: null, striker: null, company: null }
+const files = { guns: '/fp/guns.glb', striker: '/fp/arms-striker.glb', company: '/fp/arms-company.glb', wire: '/fp/wire.glb' }
+export const assets = { guns: null, striker: null, company: null, wire: null }
 const waiting = []
 let loading
 
@@ -20,7 +21,7 @@ export function loadWeaponAssets(parse) {
 
 // Runs `fill` once the files are in: at once if they already are.
 export function whenLoaded(fill) {
-  if (assets.guns && assets.striker && assets.company) fill()
+  if (Object.values(assets).every(Boolean)) fill()
   else waiting.push(fill)
 }
 

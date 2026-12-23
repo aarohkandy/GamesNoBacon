@@ -90,6 +90,7 @@ def conditions(col):
     skin = (h > 4) & (h < 34) & (s > 0.24) & (s < 0.68) & (v > 0.42) & (col[..., 0] - col[..., 2] > 0.12)
     return {
         "any": ~skin,
+        "all": np.ones_like(skin),
         "cloth": ~skin,
         "pale": (s < 0.17) & (v > 0.36),
         "blue": (h > 180) & (h < 250) & (s > 0.14) & (v > 0.2),
@@ -118,6 +119,8 @@ def paint_body(name, spec, body_id, d):
     taken = np.zeros((n, n), bool)
     for op in spec.get("dye", []):
         mask = conds[op["if"]] & np.logical_or.reduce([region(r) for r in op["on"]]) & ~taken
+        if "zmax" in op:
+            mask &= zmap < op["zmax"]
         if mask.sum() < 500:
             continue
         taken |= mask
@@ -232,22 +235,30 @@ def paint_head(name, spec, head_id, d):
         hair *= ((yy < 0.62) & ~((yy > 0.56) & (xx < 0.3))).astype(np.float32)  # mouth bag, eyeballs sit lower
         hair[(np.hypot((xx - 0.5) / 0.11, (yy - 0.28) / 0.022) < 1) | (np.hypot((xx - 0.5) / 0.06, (yy - 0.415) / 0.03) < 1)] = 0
         hair = blur(hair, 3)
-        strands = np.clip((noise(n, 420, 31) - 0.5) * 3 + (noise(n, 90, 32) - 0.5) * 2 + g * 1.6 - 0.55, 0, 1)
+        strands = np.clip((noise(n, 300, 31) - 0.5) * 0.9 + (noise(n, 60, 32) - 0.5) * 0.9 + g, 0, 1)
         grey = np.clip(lum * 1.5 + 0.22, 0, 0.82)[..., None] * np.array([1.0, 0.98, 0.95], np.float32)
-        col += (grey - col) * (hair * strands * min(1, g * 1.2))[..., None]
+        col += (grey - col) * (hair * strands)[..., None]
     # hairline: no hair ends on a ruled edge
-    hm = blur(((v < 0.5) & (yy < 0.27)).astype(np.float32), 9)
+    hm = blur(((v < 0.5) & (yy < 0.27)).astype(np.float32), 14)
     edge = np.clip(1 - np.abs(hm - 0.45) * 2.4, 0, 1) * ((yy < 0.27) & (np.abs(xx - 0.5) < 0.22))
-    soft = np.stack([blur(col[..., i], 7) for i in range(3)], 2)
-    col = col + (soft * (1 + (noise(n, 700, 41) - 0.5) * 0.5)[..., None] - col) * edge[..., None]
+    soft = np.stack([blur(col[..., i], 11) for i in range(3)], 2)
+    col = col + (soft - col) * (edge * 0.85)[..., None]
     if spec.get("hairTint"):
         dark = blur(((v < 0.55) & (yy < 0.62) & (face < 0.2)).astype(np.float32), 4)
         col *= 1 - dark[..., None] * (1 - np.array(spec["hairTint"], np.float32))
+    # irises: the source eyes are nearly all pale; each person gets their own, darker, with a dark rim
+    for u, w, r in json.load(open(f"{MESH}/{name}.eyes.json")):
+        d2 = np.hypot(xx - u, yy - (1 - w)) / r
+        iris = np.clip((1.12 - d2) * 6, 0, 1)
+        lumi = col @ np.array([0.3, 0.55, 0.15], np.float32)
+        tint = hex_rgb(spec.get("eyes", "#6b4a2e")) * np.clip(lumi / 0.36, 0.25, 1.6)[..., None]
+        tint *= (1 - 0.55 * np.clip((d2 - 0.72) * 3.5, 0, 1))[..., None]
+        col += (tint - col) * iris[..., None]
     save(f"{d}/head_color.png", col)
     # creases into the normal map: slope of the height field, added to the tangent normal
     height = blur(crease, 1.5) if a > 0 else crease
     gy, gx = np.gradient(height)
-    k = 22.0
+    k = 11.0
     nm[..., 0] = np.clip(nm[..., 0] + gx * k, 0, 1)
     nm[..., 1] = np.clip(nm[..., 1] - gy * k, 0, 1)
     save(f"{d}/head_normal.png", nm, 1024)

@@ -5,6 +5,7 @@
 // createCameraSource() at the bottom wraps it around the webcam as a light-events.js input source.
 // Contract: light-events.js. Landmarks are MediaPipe image coords (unmirrored); mirroring happens here.
 import { TIERS, idleHand, tierFor } from './light-events.js'
+import { throwFeatures, throwScore, type Glance } from './throw-gate.js'
 import type { Landmark } from '../../src/tracking'
 
 /** Every threshold. Tune here, or pass `config` (the practice page edits it live). */
@@ -14,7 +15,7 @@ export const FIST = {
   closedFinger: 1.65,   // any one finger this straight = not a fist (pointing, OK sign)
   // clear intent: a hand is raised, then holds a fist, then throws it open
   raisedY: .75, loweredY: .78, raisedMs: 100,  // palm height in picture heights; desk and lap hands do nothing
-  fistMs: 90,           // the median of this long must be a fist, three fingers of four curled
+  fistMs: 150,          // the median of this long must be a fist, three fingers of four curled
   sureFist: 1.2,        // this tight, and a throw lost to blur still counts
   shrunk: .75,          // an 'open' hand much smaller than the fist was is a fist half out of the picture
   // where a face is, mirrored picture coords: a fist found there has to be tracked a while before it counts
@@ -25,6 +26,8 @@ export const FIST = {
   // a throw opens the hand, not a finger: three of the four must be out, and have come well out from the fist.
   // (Measured on 88 minutes of real people pointing, clicking and swiping: this is what tells them apart.)
   fingerOpen: 1.5, fingerRise: .35,
+  // and what the rules let through is put to the learned gate (throw-gate.ts). 0 turns it off.
+  gate: .3,
   // a throw is motion. One frame with the fist opening fast (or the hand rushing at the camera) lights the
   // palm; the next frame confirms the shot, or takes it back.
   windupRise: .22, windupStep: .18, windupGrow: 1.18,
@@ -104,6 +107,8 @@ export type FistOptions = {
   config?: Partial<FistConfig>
   /** width / height of the screen the hands are drawn on */
   screenAspect?: () => number
+  /** The bench's ear on the gate: every throw the rules let through, as the gate sees it. */
+  judged?: (candidate: { t: number; hand: Side; features: number[] }) => void
 }
 
 const DEG = Math.PI / 180
@@ -132,6 +137,8 @@ type Point = { x: number; y: number; z: number }
 type Seen = {
   raw: Landmark[]; p: Point[]; S: number; wrist: Point; palm: Point
   o: number; maxFinger: number; curled: number; tilt: number; ratios: number[]
+  /** Openness per finger from the joint angles of the 3D points, when the tracker gave them. */
+  joints: number[] | null
 }
 
 /** x and z are multiplied by the aspect, so every distance is in frame heights. */
@@ -154,7 +161,8 @@ function measure(raw: Landmark[], aspect: number, zWeight: number, world?: Landm
   const palm = { x: 0, y: 0, z: 0 }
   for (const i of PALM) { palm.x += p[i].x / 5; palm.y += p[i].y / 5; palm.z += p[i].z / 5 }
   const tilt = Math.abs(Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y)) / DEG
-  return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt, ratios }
+  const joints = world && world.length >= 21 ? jointOpenness(world) : null
+  return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt, ratios, joints }
 }
 
 /** Constant velocity in two dimensions (units: picture heights). The noise is the hand's own size times
@@ -192,7 +200,7 @@ function createTrack(side: Side, cfg: FistConfig) {
   return {
     side, born: -1,
     spot: createPredictor(cfg),
-    jumped: false, windup: -1, windO: 0, fistAim: null as Aim | null, closing: 0,
+    jumped: false, windup: -1, fistAim: null as Aim | null, closing: 0,
     anchor: { x: 0, y: 0, t: -1 }, still: false,
     seen: null as Seen | null, t: -Infinity, aspect: 4 / 3,
     aim: { yaw: 0, pitch: 0 } as Aim,
@@ -201,6 +209,7 @@ function createTrack(side: Side, cfg: FistConfig) {
     raisedAt: -1, closedAt: -Infinity,
     heights: [] as { t: number; y: number }[], liftedAt: -Infinity, steadyAt: 0,
     recent: [] as { t: number; o: number; curled: number; max: number }[],  // the last fistMs of real frames
+    glances: [] as Glance[],                                               // the last half second, for the gate
     fingers: [] as number[],                                               // each finger's openness in the fist
     fist: [] as number[], fistX: 0, fistS: 0, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
     prev: 9, armedAt: -1, low: 9, lowAt: 0, limboAt: -1, giving: false,
@@ -278,6 +287,14 @@ export function createFistDetector(options: FistOptions = {}) {
     return { yaw: snapped.yaw, pitch: snapped.pitch }
   }
 
+  /** The last word on a throw. Only real tracker points (which come with 3D ones) can be judged. */
+  function passes(track: Track, t: number) {
+    if (!cfg.gate || !track.seen!.joints) return true
+    const features = throwFeatures(track.glances, (t - track.armedAt) / 1000)
+    options.judged?.({ t, hand: track.side, features })
+    return throwScore(features) >= cfg.gate
+  }
+
   function burst(track: Track, t: number) {
     const charge = Math.max(cfg.minCharge, (t - track.armedAt) / 1000)
     out.push({ type: 'burst', hand: track.side, tier: tierFor(charge) as Tier, charge, aim: shotAim(track), t })
@@ -322,6 +339,9 @@ export function createFistDetector(options: FistOptions = {}) {
     if (track.born < 0) track.born = t
     track.seen = seen
     track.t = t
+    if (fresh > cfg.holdLost) track.glances.length = 0
+    track.glances.push({ t, o: seen.o, ratios: seen.ratios, joints: seen.joints, S: seen.S, x: seen.palm.x, y: seen.palm.y, tilt: seen.tilt })
+    while (t - track.glances[0].t > 600) track.glances.shift()
 
     // position (a single wild frame is ignored; two in a row are believed) and aim
     track.aspect = aspect
@@ -424,13 +444,13 @@ export function createFistDetector(options: FistOptions = {}) {
       const second = (v: number[]) => [...v].sort((a, b) => a - b)[1]
       const wholeHand = second(seen.ratios) >= Math.min(cfg.fingerOpen, th.open) && second(seen.ratios.map((v, i) => v - track.fingers[i])) >= cfg.fingerRise
       let thrown = wholeHand && track.quick && track.opened >= cfg.openFrames
+      // a flash that is not confirmed within two frames was not a throw
+      if (track.windup >= 0 && (rise < cfg.windupRise || t - track.windup > 90)) track.windup = -1
       if (track.windup >= 0) {
-        if (wholeHand && rise >= cfg.windupRise && o >= Math.min(track.windO - .05, th.open)) thrown = true
-        else if (rise < cfg.windupRise) track.windup = -1
-      } else if (!gentle && !track.giving && fresh < 110 && rise >= cfg.windupRise && seen.S >= cfg.shrunk * track.fistS &&
+        if (wholeHand && rise >= .8 * cfg.rise && o >= th.open - .05) thrown = true
+      } else if (!gentle && !track.giving && fresh < 110 && rise >= cfg.windupRise && track.prev < th.open && level < th.closed - .09 && seen.S >= cfg.shrunk * track.fistS &&
           (o - track.prev >= cfg.windupStep || seen.S >= cfg.windupGrow * track.fistS)) {
         track.windup = t
-        track.windO = o
       }
       if (track.giving && !opening) { disarm(track); return }
       if (gentle && full) track.giving = true
@@ -440,7 +460,7 @@ export function createFistDetector(options: FistOptions = {}) {
         if (open >= 1) disarm(track)
         return
       }
-      if (thrown) {
+      if (thrown && passes(track, t)) {
         if (bigArmed(t)) big(t)
         else burst(track, t)
         return
@@ -615,7 +635,7 @@ export function createFistDetector(options: FistOptions = {}) {
 
     // a throw that started and then blurred out of sight was still a throw
     for (const track of [tracks.left, tracks.right]) {
-      if (track && track.windup >= 0 && track.t < t && t - track.windup < 100 && track.seen!.o >= th.open) {
+      if (track && track.windup >= 0 && track.t < t && t - track.windup < 100 && track.seen!.o >= th.open && passes(track, track.t)) {
         if (bigArmed(t)) big(t)
         else burst(track, t)
       }

@@ -10,11 +10,12 @@
 const feelings = ['neutral', 'worry', 'grief', 'anger', 'fear', 'warm', 'tired'];
 // words used in the notes that are cues in the people kit, not feelings
 const cueOnly = { nervous: 'fear', think: 'neutral', wait: 'neutral' };
-export const actors = ['mara', 'sil', 'teo', 'voss', 'mum', 'oldman', 'porter', 'woman', 'girl', 'boy', 'clerk', 'keeper', 'magistrate', 'nurse', 'watchman', 'bride', 'trader', 'attendant', 'courier', 'gatekeeper', 'operator', 'townsfolk', 'guests', 'families', 'householders', 'mayor'];
+export const actors = ['mara', 'sil', 'teo', 'voss', 'mum', 'oda', 'oldman', 'porter', 'woman', 'girl', 'boy', 'clerk', 'keeper', 'magistrate', 'nurse', 'watchman', 'bride', 'trader', 'attendant', 'courier', 'gatekeeper', 'operator', 'townsfolk', 'guests', 'families', 'householders', 'mayor'];
 /** speaker name or stage actor -> the id in kit/people/cast.json */
 export const castId = name => ({ voss: 'ines', mum: 'oda', oldman: 'old_man', 'old man': 'old_man' })[name.toLowerCase()] ?? name.toLowerCase();
 
 // First match wins. A note that matches none is prop work: reach() and hold().
+/** @type {[RegExp, string][]} */
 const clipFor = [
   [/^sit/, 'sit_1'], [/kneel|crouch/, 'crouch'], [/knock/, 'door_knock'],
   [/^(offer|hand-over|hand-her|hand-him|give|slide|hold-out|hand-back|hand-tree)/, 'docs_give'],

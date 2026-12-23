@@ -30,7 +30,7 @@ const damp = T.MathUtils.damp;
 const vec = p => new T.Vector3(...p);
 const flat = v => v.setY(0).normalize();
 // A set still being built, or one that failed, borrows its neighbour.
-const borrow = {quay:'deck', wheelhouse:'deck', memory:'deck', vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
+const borrow = {lane:'quay', kitchen:'wheelhouse', stairs:'market', quay:'deck', wheelhouse:'deck', memory:'deck', vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
 // Where each person stands in the sets that already have marks. Elsewhere an anchor
 // named after them is used, or a clear spot beside the first person.
 const spots = {
@@ -38,7 +38,12 @@ const spots = {
   wheelhouse:{mara:'mara_door', sil:'sil_helm', teo:'mara_radio', ines:'mara_radio'},
   quay:{mara:'gangway', sil:'sil'},
   memory:{oda:'oda', ines:'ines', mara:'oda'},
+  lane:{mara:'mara', old_man:'old_man'},
+  kitchen:{old_man:'old_man', oda:'oda', mara:'mara'},
+  stairs:{mara:'mara', sil:'sil'},
 };
+// The opening's own places, by scene (and by line where it moves on).
+const openingPlace = (node, line) => ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
 
 // Loudness of a voice take, sixty values a second, for the mouth.
 async function envelope(url) {
@@ -256,7 +261,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let upcoming = [], swept = null;
   function opening(node) {
     const row = endings[node.id], art = typeof node.art === 'string' ? node.art : '';
-    const name = row ? row.set : setFor(node, art);
+    const name = row ? row.set : openingPlace(node, 0) ?? setFor(node, art);
     return [name, row ? row.who.slice(0, 3) : castFor(name, art, node.lines.map(l => l[0]))];
   }
 
@@ -327,7 +332,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }
       if (set.data.lean) lamps(set);
       // drawn over in the same task, so only the current set is ever seen (behind a cover nobody looks)
-      if (current && !host.querySelector(':scope > .world-loading.cover')) lens.render(current.scene, camera, null, null, 0);
+      if (current && !host.querySelector(':scope > .world-loading.cover:not(.held)')) lens.render(current.scene, camera, null, null, 0);
       await nextFrame();
     }
   }
@@ -942,7 +947,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         'ferry-gap:3':'deck', 'ferry-gap:4':'deck', 'ferry-gap:5':'deck'}[node.id + ':' + spec.line];
       const row = !spec.title && !spec.pov && !early && !moved && endings[node.id];
       const last = row && spec.line >= node.lines.length - 1;
-      const set = spec.title ? 'quay' : moved ?? (row ? row.set : setFor(node, art));
+      const set = spec.title ? 'quay' : moved ?? (row ? row.set : openingPlace(node, spec.line) ?? setFor(node, art));
       this.place = set;
       let cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
       if (node.id === 'ferry-lift') cast = cast.filter(who => who !== 'teo'); // a voice from his tunnel
@@ -964,8 +969,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // a place still to be built comes up behind the loading picture: building it stalls the page
       host.querySelector(':scope > .world-loading.cover')?.remove();
       if (!spec.title && !builtPlaces.has(set)) {
-        const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
-        cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
+        // while there is a picture it stays up and the next place is built behind it
+        const held = current && canvas.style.visibility !== 'hidden';
+        const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover' + (held ? ' held' : '')}));
+        if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
       }
       this.loading = stage(set, cast).finally(() => {
         if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
@@ -982,6 +989,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.data.water?.(water);
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
         loaded.data.hold?.(null);
+        // the places answer to the story
+        const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
+        if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + hours[2] / 60);
+        if (loaded.name === 'lane') {
+          loaded.data.door(node.id === 'returns' ? 1 : 0);
+          loaded.data.shine(node.id === 'returns' && spec.line >= 2 ? 0 : 1);
+          loaded.data.paste(node.id !== 'returns' && spec.line >= 1);
+          loaded.data.lantern.position.copy(loaded.data.lantern.userData.rest ??= loaded.data.lantern.position.clone());
+        }
+        if (loaded.name === 'memory') {
+          const woken = node.id === 'recording' && spec.line >= node.lines.length - 1;
+          loaded.data.home?.(woken ? 1 : 0);
+          loaded.data.pull?.(woken ? 1 : 0);
+        }
+        if (node.id === 'wick' && loaded.name === 'quay') loaded.data.surge?.(water + .22, 9);
     loaded.data.group.traverse(o => { if (o.name === 'crowd') o.visible = true; });
         if (loaded.props) loaded.props.group.visible = !last;
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
@@ -1121,6 +1143,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       let heading = 0, yaw = 0, ready = false, stopped = false, drag = null, near = null, spoken = null, finished = false;
       const seen = new Set();
       const ui = walkUI(container, {onSkip:() => finish(), onUse:() => use()});
+      let opened = null;
       const finish = () => { if (!finished) { finished = true; onDone(); } };
       function speak(entry) {
         const [who, words] = entry.lines[entry.index];
@@ -1133,13 +1156,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (spoken && ++spoken.index < spoken.lines.length) { speak(spoken); return; }
         if (spoken && spoken.index >= spoken.lines.length && spoken.place === near) { spoken = null; ui.say(); return; }
         if (!near) return;
-        if (near.board) { finish(); return; }
+        if (near.board) { opened ??= time; ui.offer(null); return; }
         seen.add(near);
         spoken = {place:near, lines:near.lines, index:0};
         speak(spoken);
       }
       const update = (set, dt) => {
-        if (!ready || set.name !== 'quay') return;
+        if (!ready || set.name !== 'lane') return;
+        if (opened !== null) {
+          set.data.door(Math.min(1, (time - opened) / 1.4));
+          if (time - opened > 1.7) finish();
+        }
         const mara = set.actors.mara;
         const has = (...keys) => keys.some(k => held.has(k));
         const ahead = (has('w', 'arrowup') ? 1 : 0) - (has('s', 'arrowdown') ? 1 : 0);
@@ -1156,6 +1183,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
           if (ahead > 0 && !drag) yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * Math.min(1, dt * .9);
         }
         mara.place(position, heading);
+        // the lantern she is bringing home, carried at her side
+        const lamp = set.data.lantern, side = Math.sin(time * 5) * (moving ? .015 : 0);
+        lamp.position.set(position.x - Math.cos(heading) * .3, position.y + .62 + side, position.z + Math.sin(heading) * .3);
+        lamp.rotation.y = heading + Math.PI;
         onStep?.(camera, position, dt);
         mara.play(speed > 2 ? 'run' : moving ? 'walk' : 'idle', speed > 2 ? speed / 2.9 : moving ? speed / 1.3 : 1);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -1176,8 +1207,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
         set.rim.position.set(head.x - fz * 1.2 + fx * 1.6, head.y + .9, head.z + fx * 1.2 + fz * 1.6);
         set.rim.target.position.copy(head).y -= .3;
         set.rim.intensity = 11;
-        const sil = set.actors.sil.root;
-        sil.rotation.y = Math.atan2(position.x - sil.position.x, position.z - sil.position.z);
         near = null;
         let best = 1;
         for (const place of places) {
@@ -1187,13 +1216,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
         }
         places.forEach((place, i) => {
           tmp.copy(set.anchor(place.anchor).p);
-          tmp.y += place.anchor === 'sil' ? 2 : 1.25;
+          tmp.y += place.above ?? .25;
           const away = tmp.distanceTo(position);
           tmp.project(camera);
           const shown = !seen.has(place) && !place.board && away < 14 && tmp.z < 1 && Math.abs(tmp.x) < .95 && Math.abs(tmp.y) < .9;
           ui.mark(i, shown ? {x:(tmp.x + 1) / 2 * canvas.clientWidth, y:canvas.offsetTop + (1 - tmp.y) / 2 * canvas.clientHeight} : null);
         });
-        ui.offer(spoken && spoken.index < spoken.lines.length - 1 ? 'Go on' : spoken?.place === near ? null : near?.label);
+        // one verb, standing beside the thing
+        const thing = spoken?.place ?? near;
+        let beside = null;
+        if (thing) {
+          tmp.copy(set.anchor(thing.anchor).p).y += thing.above ?? .25;
+          tmp.project(camera);
+          if (tmp.z < 1) beside = {x:T.MathUtils.clamp((tmp.x + 1) / 2, .08, .92) * canvas.clientWidth, y:canvas.offsetTop + T.MathUtils.clamp((1 - tmp.y) / 2, .12, .84) * canvas.clientHeight};
+        }
+        ui.offer(opened !== null ? null : spoken && spoken.index < spoken.lines.length - 1 ? 'Go on' : spoken?.place === near ? null : near?.label, beside);
         if (spoken && time > spoken.until) {
           if (++spoken.index < spoken.lines.length) speak(spoken);
           else { spoken = null; ui.say(); line = {key:'', who:'', mood:'rain', at:0, length:0}; }
@@ -1204,14 +1241,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      Promise.all([stage('quay', ['mara', 'sil']), stage('deck', ['mara', 'sil'])]).then(([set]) => {
+      Promise.all([stage('lane', ['mara'])]).then(([set]) => {
         loading.remove();
         if (request !== token || dead) return;
-        place(set, ['mara', 'sil'], '');
-        const start = set.anchor('start'), sil = set.anchor('sil'), goal = set.anchor('gangway');
+        place(set, ['mara'], '');
+        const start = set.anchor('start'), goal = set.anchor('door');
+        set.data.lantern.userData.rest ??= set.data.lantern.position.clone();
+        set.data.door(0);
+        set.data.shine(1);
+        set.data.paste(false);
         position.copy(start.p);
         heading = yaw = Math.atan2(goal.p.x - start.p.x, goal.p.z - start.p.z);
-        set.actors.sil.place(sil.p, sil.yaw);
         camera.fov = 40;
         lens.set({dof:null});
         camAt.set(position.x - Math.sin(yaw) * 2.6, position.y + 1.9, position.z - Math.cos(yaw) * 2.6);

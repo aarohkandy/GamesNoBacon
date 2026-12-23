@@ -11,7 +11,7 @@ scp -q -F "$CONF" "$HERE/mesh.py" "$HERE/tex.py" "$HERE/pack.py" "$HERE/../cast.
 ssh -F "$CONF" "$BOX" "set -e; cd $W; mkdir -p mesh tex final
 A=$W/repo/Assets/Avatars
 NAMES='$*'; [ -n \"\$NAMES\" ] || NAMES=\$(python3 -c 'import json;print(\" \".join(json.load(open(\"cast.json\"))[\"people\"]))')
-for n in \$NAMES; do rm -f mesh/\${n}_*.glb mesh/\${n}.uv.json final/\${n}_*.glb; done
+for n in \$NAMES; do rm -f mesh/\${n}_*.glb mesh/\${n}.*.json final/\${n}_*.glb; done
 printf '%s\n' \$NAMES | xargs -P 8 -I{} sh -c '\$HOME/blender-5.3.1-linux-x64/blender -b --factory-startup -t 8 -P mesh.py -- '\$A' cast.json mesh {} 2>&1 | grep -E \"^(PERSON|FAILED|Traceback)|Error|line [0-9]\" || true'
 venv/bin/python tex.py \$A cast.json mesh tex \$NAMES
 venv/bin/python pack.py mesh tex final tools/gp/gltfpack \$NAMES

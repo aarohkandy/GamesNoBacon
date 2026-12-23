@@ -16,12 +16,12 @@ const N = ARKIT.length;
 // close-up reads as a person holding something in, not a mask.
 const FEEL = {
   neutral: {},
-  worry: { browInnerUp: .6, browDown: .12, eyeWide: .08, eyeSquint: .1, mouthFrown: .2, mouthPress: .22, mouthShrugLower: .1 },
-  grief: { browInnerUp: .85, browDown: .15, eyeSquint: .32, eyeBlink: .16, mouthFrown: .48, mouthShrugLower: .3, mouthStretch: .12, noseSneer: .08, eyeLookDown: .2 },
-  anger: { browDown: .7, eyeSquint: .38, eyeWide: .14, noseSneer: .28, mouthPress: .4, mouthFrown: .18, jawForward: .12, mouthUpperUp: .06 },
-  fear: { browInnerUp: .7, browOuterUp: .35, eyeWide: .55, mouthStretch: .28, jawOpen: .1, mouthFrown: .1 },
-  warm: { mouthSmile: .36, cheekSquint: .3, eyeSquint: .2, mouthDimple: .14, browInnerUp: .08 },
-  tired: { eyeBlink: .28, browDown: .06, browInnerUp: .15, mouthFrown: .1, eyeLookDown: .16, jawOpen: .035 },
+  worry: { browInnerUp: .75, browDown: .18, eyeWide: .08, eyeSquint: .12, mouthFrown: .14, mouthPress: .16 },
+  grief: { browInnerUp: 1, browDown: .22, eyeSquint: .42, eyeBlink: .08, mouthFrown: .32, mouthShrugLower: .08, mouthStretch: .18, noseSneer: .1, eyeLookDown: .15 },
+  anger: { browDown: .95, eyeSquint: .42, eyeWide: .18, noseSneer: .42, mouthPress: .3, mouthFrown: .16, jawForward: .16, mouthUpperUp: .1 },
+  fear: { browInnerUp: .85, browOuterUp: .4, eyeWide: .42, mouthStretch: .32, jawOpen: .12, mouthFrown: .1 },
+  warm: { mouthSmile: .46, cheekSquint: .42, eyeSquint: .24, mouthDimple: .16, browInnerUp: .1 },
+  tired: { eyeBlink: .2, browDown: .08, browInnerUp: .2, mouthFrown: .08, eyeLookDown: .14, jawOpen: .03 },
 };
 const table = {};
 for (const [name, set] of Object.entries(FEEL)) {
@@ -113,8 +113,9 @@ export function createFace(person, rand) {
           if (name.startsWith('eyeBlink')) blinkCurve = Math.max(blinkCurve, v);
           else if (name.startsWith('brow')) now[id] = Math.min(1, now[id] + v * (1 - .7 * now[id]));
           else if (/^(jaw|mouth|tongue|cheekPuff)/.test(name)) {
-            const keep = name === 'jawOpen' ? 0 : /Smile|Frown/.test(name) ? .65 : .25;
-            now[id] = Math.min(1, now[id] * (1 - speechW * (1 - keep)) + v);
+            const keep = name === 'jawOpen' ? 0 : /Smile|Frown/.test(name) ? .55 : .2;
+            // these heads move less than the curves assume: open the jaw and lips a little further
+            now[id] = Math.min(1, now[id] * (1 - speechW * (1 - keep)) + v * (name === 'jawOpen' ? 1.45 : /Press|Close/.test(name) ? 1 : 1.2));
           } else set(id, v);
         }
       }

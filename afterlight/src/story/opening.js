@@ -79,7 +79,7 @@ export const opening = [
     go('listen', 'Open it. See what Mum saw.', 'recording', { hint: 'You watch it once. Then it can’t power anything.', set: { light: 'played' } }),
     go('keep', 'Keep it shut. Save it for the engine.', 'sealed', { hint: 'Full power for later. Nobody sees it tonight.', set: { light: 'sealed' } }),
   ], {
-    prompt: 'Mum’s last ninety seconds', interaction: 'lantern', cue: 'horn', goal: 'Find out what Mum did. Teo opens the gate at 1:30.',
+    prompt: 'Mum’s last ninety seconds', interaction: 'lantern', cue: 'horn', goal: 'Find out what Mum did.',
     writing: ['CLOCK TOWER: a red wedge ending at 2:00, and a painted flood mark', 'PHOTO: two children at a toy ship’s wheel, a woman with a red pencil behind her ear', 'SWITCH: TEO in crayon, and a child’s drawing of the sea gate’s red wheel', 'ORDER on the gate rail: signed VOSS'],
     stage: [
       'open | cu:mara | mara: snap-head-up, fear, >sky | cut: a siren; every lamp in the lane flickers',
@@ -134,7 +134,7 @@ export const opening = [
     ['Mara', s => played(s) ? 'Teo, she didn’t do it alone. Voss made her. Don’t touch it.' : 'Teo, we hear Mum together. Don’t touch it till I’m there.', 'quince-wake'],
     ['Voss', 'Teo. Open it.'],
     ['Teo', 'I’ll wait for my sister.'],
-    ['Sil', 'Then we go now. My way, or the city’s way?'],
+    ['Sil', 'We go now. My way, or do you sign my boat to the city?'],
   ], [
     go('ours', 'Take Sil’s hand. Go her way.', 'home', { bond: { sil: 1 }, hint: 'Back channels. You trust her with the crossing.' }),
     go('job', 'Sign her boat over to the city', 'uniform', { bond: { sil: -1 }, hint: 'A requisition slip with your name on it.' }),
@@ -274,8 +274,8 @@ export const opening = [
 
   scene('stairs', 2, 'The bell', 'Our street · night market', '01:18', 'market', 'storm', [
     ['Watchman', 'Gates are locked. Six families still on the stairs.'],
-    ['Sil', 'Pull that bell and they spring open. Run a crowd and the roof goes.', 'sil'],
-    ['Watchman', 'Give me one minute to get them clear. Please.'],
+    ['Sil', 'Ring that bell and the gates open. If they all run, the roof falls in.', 'sil'],
+    ['Watchman', 'Give me one minute to walk them out first. Please.'],
     ['Loudspeaker', 'The water is in the street. The water is in the street.', 'bell'],
   ], [
     go('pull', 'Pull the bell rope', 'rush', { set: { evacuated: true } }),
@@ -338,7 +338,7 @@ export const opening = [
     ['Mara', s => s.flags.evacuated ? 'They’re clear. The stairs are full of people.' : 'People are stuck on the market roof.', 'mara'],
     ['Teo', 'The pumps have one start left. If it fails, Voss wants our street flooded.', 'teo'],
     ['Mara', s => played(s) ? 'I heard her, Teo. I heard what Voss said.' : 'I have Mum’s lantern. It’s still shut.', 'light'],
-    ['Teo', 'Did you ever think she did it? On her own?', 'teo'],
+    ['Teo', 'Did you ever believe it? That she did it on her own?', 'teo'],
   ], [
     go('doubt', '“Yes. For a long time.”', 'truth', { bond: { teo: 1 }, hint: 'Tell him what you believed.' }),
     go('bury', '“There’s no time for this.”', 'silence', { bond: { teo: -1 }, hint: 'Keep him at his post.' }),
@@ -358,7 +358,7 @@ export const opening = [
   scene('truth', 3, 'The other side of the wall', 'Pump house · sea gate', '01:23', 'teo', 'hush', [
     ['Teo', 'Good. I thought it was just me.'],
     ['Mara', 'We slept with a wall between us. We could have knocked.', 'mara'],
-    ['Teo', 'Go through the lantern store, Mar. Look at the dates.', 'teo'],
+    ['Teo', 'Voss is past the lantern store, Mar. Read the shelves on your way.', 'teo'],
   ], step('tunnel', 'Go into the lantern store', 'archive'), {
     goal: 'Find what Voss kept.',
     stage: [
@@ -449,7 +449,7 @@ export const opening = [
   scene('rent', 3, 'Storage rent', 'Director Voss’s desk', '01:26', 'vault', 'machine', [
     ['Voss', 'I know what every light down there runs. That row heats the maternity ward.'],
     ['Mara', 'I’ve taken rent from women who wash my clothes.', 'mara'],
-    ['Voss', s => s.flags.ledger ? 'That’s my signature. And your mother’s. I signed both.' : 'I signed the order. Both orders.', 'order'],
+    ['Voss', s => s.flags.ledger ? 'Tonight’s order, and your mother’s. I signed them both.' : 'Nine years ago and tonight. I signed them both.', 'order'],
   ], [
     go('cost', 'Ask who she saved that night', 'number', { bond: { ines: 1 } }),
     go('name', 'Make her say your mother’s name', 'name', { bond: { ines: -1 } }),
@@ -511,9 +511,9 @@ export const opening = [
   }),
 
   scene('signature', 4, 'Your name on it', 'Director Voss’s desk', '01:29', 'order', 'hush', [
-    ['Mara', 'My name fits. One letter to spare.'],
-    ['Voss', s => s.bonds.ines > 0 ? 'Call me. Even to ask what I’d do.' : 'Give it back when we’re through. I’ll take your name off.'],
-    ['Mara', 'No. Leave my name where it is.', 'mara'],
+    ['Mara', 'There. My name, on your key.'],
+    ['Voss', s => s.bonds.ines > 0 ? 'Call me tonight. Even just to ask what I’d do.' : 'Give it back after. I’ll scratch your name off.'],
+    ['Mara', s => s.bonds.ines > 0 ? 'I might. Keep your line open.' : 'No. Leave my name where it is.', 'mara'],
   ], step('board', 'Go to the switchboard', 'switch'), {
     goal: 'One place gets power. Choose by 1:30.',
     writing: ['KEY TAG: M. VENN'],

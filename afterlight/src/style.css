@@ -186,3 +186,9 @@ nav:not(:has(.menu-item:is(:hover,:focus-visible))) .menu-item:first-child .sele
 
 /* the subtitle waits for its set */
 #game[data-staging] .dialogue { visibility:hidden; }
+
+/* The next place is built behind the picture that is up: no card, no words. */
+.world-loading.cover.held { background: transparent; animation: none; }
+.world-loading.cover.held::before, .world-loading.cover.held::after { display: none; }
+/* one verb, beside the thing */
+.walk-use.at { position: absolute; left: 0; top: 0; right: auto; bottom: auto; margin: 0; transform: translate(-50%, -50%); white-space: nowrap; }

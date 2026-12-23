@@ -119,7 +119,7 @@ const POOLS = {
   'sit-busy': ['sit_think', 'sit_1', 'sit_wait'],
 };
 // how much of each gesture's arms is given back to a quiet stance: hands stay alive, nothing windmills
-const CALM = { talk: .22, 'talk-sad': .38, 'talk-firm': .15, listen: .2, 'listen-sad': .3, think: .1, wait: .12, nervous: .1, idle: 0 };
+const CALM = { talk: .1, 'talk-sad': .25, 'talk-firm': .04, listen: .18, 'listen-sad': .28, think: .1, wait: .12, nervous: .1, idle: 0 };
 // what a one-shot turns into when it ends; unlisted ones return to standing idle
 const THEN = { sit_down: 'sit', crouch_in: 'crouch', walk_start: 'walk', run_start: 'run', lean_rail: null, kneel: null };
 const STAY = new Set(['fall_front', 'fall_back', 'fall_crumple']);
@@ -482,7 +482,7 @@ export function createActing(person) {
       pos: v(g.pos ?? [.075, .028, 0]),
       rot: new Qt().setFromEuler(new THREE.Euler().fromArray(g.rot ?? [0, 0, 0])),
     };
-    setCurl(h, g.curl ?? (g.type === 'flat' ? [.25, .12, .15, .18, .2] : g.type === 'cup' ? .38 : g.type === 'small' ? [.5, .55, .7, .8, .85] : .72));
+    setCurl(h, g.curl ?? (g.type === 'flat' ? [.2, .08, .14, .2, .26] : g.type === 'cup' ? .38 : g.type === 'small' ? [.5, .55, .7, .8, .85] : .72));
   }
 
   function carryProps() {
@@ -605,8 +605,8 @@ export function createActing(person) {
     }
     const dy = has ? clamp(Math.atan2(Math.sin(yaw - clipYaw), Math.cos(yaw - clipYaw)), -1.25, 1.25) * L.w : 0;
     const dp = has ? clamp(pitch - clipPitch, -.55, .5) * L.w : 0;
-    L.yaw = damp(L.yaw, dy * .86, 4.2, dt);          // head after eyes, chest after head
-    L.pitch = damp(L.pitch, dp * .86, 4.2, dt);
+    L.yaw = damp(L.yaw, dy * .95, 4.2, dt);          // head after eyes, chest after head
+    L.pitch = damp(L.pitch, dp * .9, 4.2, dt);
     let nod = 0;
     if (nodT >= 0) { nodT += dt; nod = Math.sin(Math.PI * Math.min(1, nodT / .55)) * .09; if (nodT > .55) nodT = -1; }
     const addPitch = m.pitch * .7 + nod, addYaw = m.yaw * .7;
@@ -627,7 +627,7 @@ export function createActing(person) {
       ey += Math.atan2(_e.x, _e.z) * Math.min(1, L.weight);
       ep += Math.asin(clamp(_e.y, -1, 1)) * Math.min(1, L.weight);
     }
-    ey = clamp(ey, -.55, .55); ep = clamp(ep, -.38, .3);
+    ey = clamp(ey, -.42, .42); ep = clamp(ep, -.3, .24);
     if (Math.abs(ey - L.ey) > .25 && face.out.blink < .1 && rand() < .5) face.blinkNow();
     L.ey = damp(L.ey, ey, 38, dt); L.ep = damp(L.ep, ep, 38, dt);
     gazeOut.yaw = L.ey; gazeOut.pitch = L.ep;
@@ -985,14 +985,17 @@ export function createActing(person) {
       if (!t) continue;
       const pos = t.isVector3 ? t : t.isObject3D ? t.getWorldPosition(_d) : t.position;
       toRoot(pos, at_);
-      let q = t.quaternion && !t.isVector3 ? (t.isObject3D ? t.getWorldQuaternion(rq) : rq.copy(t.quaternion)) : null;
-      // the wrist stops short of the thing the palm touches
-      _e.subVectors(at_, P[h.upper]).normalize();
-      at_.addScaledVector(_e, -.065);
-      handGoal(h, at_, null, null, null, 4);
-      if (q) {
-        _q.copy(root.quaternion).invert().multiply(q);
-        h.rot.copy(_q).multiply(h.frameInv); h.hasRot = true;
+      _q3.copy(root.quaternion).invert();
+      // how a hand arrives when nobody says: fingers along the reach, thumb up, palm a little skyward
+      if (t.along) along.copy(t.along).applyQuaternion(_q3).normalize();
+      else { along.subVectors(at_, P[h.upper]); along.y *= .35; along.normalize(); }
+      if (t.palm) palm.copy(t.palm).applyQuaternion(_q3).normalize();
+      else palm.set(-h.x * .65, .75, 0).normalize();
+      at_.addScaledVector(along, -.075).addScaledVector(palm, -.02);     // the wrist stops short of what the palm touches
+      handGoal(h, at_, along, palm, null, 4);
+      if (t.quaternion && !t.isVector3) {
+        const q = t.isObject3D ? t.getWorldQuaternion(rq) : rq.copy(t.quaternion);
+        h.rot.copy(_q3.copy(root.quaternion).invert().multiply(q)).multiply(h.frameInv);
       }
       h.want = h.reachW;
       if (t.curl !== undefined) setCurl(h, t.curl);
