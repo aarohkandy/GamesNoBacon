@@ -99,6 +99,24 @@ const DESIGNS = {
     // her red pencil, the only colour left in it
     g.strokeStyle = '#b3231a'; g.lineWidth = 11; g.beginPath(); g.moveTo(428, 120); g.lineTo(468, 205); g.stroke();
   }, w: 720, h: 520 },
+  // the order she countersigned: typed, two signatures, a stamp, folded in three
+  order: { size: [.16, .22], paper: '#d8ceb2', draw: g => {
+    g.fillStyle = '#1f1a12'; g.textAlign = 'center';
+    g.font = '700 40px Georgia, serif'; g.fillText('PORT OF BELLWEATHER', 256, 66, 460);
+    g.fillRect(46, 84, 420, 4);
+    g.font = '700 54px Georgia, serif'; g.fillText('ORDER', 256, 158);
+    g.font = '700 48px Georgia, serif'; g.fillText('OPEN THE SEA GATE', 256, 240, 440);
+    g.textAlign = 'left'; g.font = '28px "Courier New", monospace';
+    g.fillText('By order of the Director.', 54, 312);
+    g.fillText('To take effect at once.', 54, 352);
+    g.font = 'italic 62px "Snell Roundhand", "Bradley Hand", cursive'; g.fillStyle = '#1c2540';
+    g.fillText('E. Voss', 210, 478); g.fillText('O. Venn', 170, 600);
+    g.fillStyle = '#1f1a12'; g.fillRect(54, 496, 404, 3); g.fillRect(54, 618, 404, 3);
+    g.font = '24px "Courier New", monospace'; g.fillText('DIRECTOR', 54, 526); g.fillText('GATE DUTY', 54, 648);
+    g.strokeStyle = 'rgba(150,40,30,.7)'; g.lineWidth = 8; g.beginPath(); g.arc(110, 450, 56, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(80,60,30,.25)'; g.lineWidth = 6;
+    for (const y of [236, 470]) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y + 6); g.stroke(); }
+  }, w: 512, h: 700 },
   poster: { size: [.62, .9], paper: '#d9cfb4', draw: (g, face) => {
     g.fillStyle = '#1d2740'; g.fillRect(24, 24, 576, 860);
     print(g, face, 80, 70, 464, 540);
@@ -120,7 +138,7 @@ const DESIGNS = {
   }, w: 620, h: 840 },
 };
 
-const WHO = { tag: ['oda'], photo: ['oda', 'mara', 'teo'], poster: ['ines'], news: ['oda'] };
+const WHO = { order: [], tag: ['oda'], photo: ['oda', 'mara', 'teo'], poster: ['ines'], news: ['oda'] };
 
 /** A sheet of one kind as a mesh, facing +z, at its real size (times scale). */
 export async function makePaper(kit, kind, scale = 1) {

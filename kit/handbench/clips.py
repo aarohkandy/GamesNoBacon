@@ -327,7 +327,25 @@ def m_talk2(r, l, a):
     m_talk(r, l, a, 40, 11)
 
 
-MOTIONS = {'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
+def m_rand(r, l, a, seconds=12):
+    """Training only: any pose a hand can be in, fists from every side included."""
+    rng = random.Random(random.random())
+    while min(r.t, l.t) < seconds:
+        track = r if r.t <= l.t else l
+        s = track.sign
+        if rng.random() < .06:
+            track.down(rng.uniform(.3, .6))
+            continue
+        pos = (s * rng.uniform(-.02, .36), rng.uniform(-.48, -.2), rng.uniform(1.25, 1.7))
+        curl = rng.choice((OPEN, OPEN, .12, FIST, FIST, FIST, .88, LOOSE, .5, RELAXED))
+        palm = rng.choice(((0, -1, 0), (0, -1, 0), (-.7, -.7, 0), (.7, -.7, 0), (1, 0, 0), (-1, 0, 0), (0, 1, .2), (0, .2, 1), (0, -.5, -.8)))
+        point = rng.choice(((0, -.12, 1), (0, -.12, 1), (.6, -.1, .8), (-.6, -.1, .8), (0, -.8, .6), (0, -1, .1), (.9, -.2, .3)))
+        track.to(rng.uniform(.15, .6), ease=rng.choice(('smooth', 'throw', 'linear')), pos=pos, curl=curl, palm=palm, point=point,
+                 spread=rng.uniform(0, 1))
+        track.hold(rng.uniform(0, .25))
+
+
+MOTIONS = {'rand': m_rand, 'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
            'talk2': m_talk2, 'slow': m_slow, 'fast': m_fast, 'stillmove': m_still_move, 'toward': m_toward, 'sideup': m_side_up,
            'loose': m_loose, 'shieldbig': m_shield_big, 'relaxed': m_relaxed, 'face': m_face, 'leave': m_leave}
 
@@ -364,12 +382,22 @@ WIDE = [
     clip('fists', 'lamp', 'light'), clip('fists', 'dim', 'dark', 'body_female'),
     clip('talk', 'bright'), clip('talk2', 'screen', 'dark', 'body_female', sleeves=True), clip('talk', 'lamp', 'light', 'body_female', clutter=2),
 ]
-CLIPS = {c['name']: c for c in FIRST + MORE + WIDE}
+# Training pictures for the light detector: never scored. Each name seeds its own room, camera and poses.
+def _train(i):
+    g = random.Random(1000 + i)
+    return clip('rand', g.choice(('bright', 'lamp', 'lamp', 'screen', 'screen', 'dim', 'dim', 'window')), g.choice(('light', 'dark')),
+                g.choice(('body_male', 'body_female')), (320, 240), g.choice((1, 1, 2)), f'train-{i:03d}', g.random() < .5,
+                g.uniform(-.25, .4))
+
+
+TRAIN = [_train(i) for i in range(90)]
+CLIPS = {c['name']: c for c in FIRST + MORE + WIDE + TRAIN}
 
 
 def build(name):
     c = CLIPS[name]
     right, left, actions = Track('right'), Track('left'), []
+    random.seed(name)
     MOTIONS[c['motion']](right, left, actions)
     end = max(right.t, left.t) + .5
     right.until(end)

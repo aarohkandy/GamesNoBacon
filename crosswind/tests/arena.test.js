@@ -45,7 +45,7 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       const scene = new THREE.Scene()
       const group = buildArena(scene, quality)
       assert.equal(group.parent, scene)
-      assert.equal(group.children.length, 10)
+      assert.equal(group.children.length, 12)
       let triangles = 0
       for (const mesh of group.children) {
         const geo = mesh.geometry

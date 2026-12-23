@@ -32,9 +32,13 @@ All from [Poly Haven](https://polyhaven.com), CC0 1.0 (public domain), downloade
 
 - Models in `assets/models/sets/`: wooden_lantern_01, vintage_suitcase, wicker_basket_01,
   painted_wooden_table, painted_wooden_chair_01, painted_wooden_shelves, brass_pot_01, pot_enamel_01, wooden_cutting_board,
-  standing_picture_frame_01, barrel_stove, jug_01, wooden_bowl_01, wooden_spoon, food_apple_01, tea_set_01.
+  standing_picture_frame_01, barrel_stove, jug_01, wooden_bowl_01, wooden_spoon, food_apple_01, tea_set_01,
+  yellow_onion, wine_bottles_01, vintage_oil_lamp, wall_clock, brass_pan_01, ceramic_pot, painted_wooden_bench,
+  rubber_boots, potted_plant_04, book_encyclopedia_set_01, painted_wooden_stool.
 - `assets/models/sets/fronts/fronts.glb` (three house fronts) and `assets/textures/city-colour.jpg`, `city-mask.jpg`
   (the far city, rendered from them) are assembled from Poly Haven's modular_urban_apartments_facade and
   modular_factory_facade, CC0 1.0.
 
 The newspaper, posters, lantern tag, gate board and clock dials are drawn by the game's own code.
+
+Mara's hand in the picture is cut from the shared cast (`../kit/people`, Microsoft Rocketbox, MIT).

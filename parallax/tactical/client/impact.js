@@ -71,7 +71,7 @@ function paneFrames(glass) {
 }
 
 export function createImpact(scene, overlay) {
-  const front = sparks(STREAKS, 0xffdcae), water = sparks(WATER, 0xcfd8e8), embers = sparks(EMBERS, 0xff8a34), glints = sparks(3, 0xfff0d8)
+  const front = sparks(STREAKS, 0xffbd7a), water = sparks(WATER, 0xcfd8e8), embers = sparks(EMBERS, 0xff8a34), glints = sparks(3, 0xfff0d8)
   front.mesh.name = 'Burst front'
   scene.add(front.mesh, water.mesh, embers.mesh, glints.mesh)
   // The rim: one lamp that stands behind whoever the light has just reached.
@@ -237,9 +237,9 @@ export function createImpact(scene, overlay) {
           const fade = Math.exp(-Math.max(0, age - .07) / .07) * (far >= reach ? .3 : 1)
           // where it meets the street it lies along the stones
           const low = w.y < .04
-          front.at.setXYZW(i, w.x, low ? .04 : w.y, w.z, power * fade * (.5 + 2.2 * d * d) * (low ? 1.5 : 1) / (1 + far * .04))
-          const long = .1 + Math.min(1.1, run * .08) * d * Math.max(0, 1 - age / .16)
-          front.tail.setXYZW(i, -v.x * long, low ? 0 : -v.y * long - .08, -v.z * long, (.008 + .018 * d * d) * Math.min(1, .35 + far * .14))
+          front.at.setXYZW(i, w.x, low ? .04 : w.y, w.z, power * fade * (.12 + .85 * d * d * d) * (low ? 1.6 : 1) / (1 + far * .05))
+          const long = .06 + Math.min(.6, run * .05) * d * Math.max(0, 1 - age / .16)
+          front.tail.setXYZW(i, -v.x * long, low ? 0 : -v.y * long - .08, -v.z * long, (.004 + .007 * d * d) * Math.min(1, .35 + far * .14))
         }
         front.at.needsUpdate = front.tail.needsUpdate = true
       }
@@ -267,8 +267,8 @@ export function createImpact(scene, overlay) {
         wet = true
         d.v.y -= 9.8 * dt
         d.p.addScaledVector(d.v, dt)
-        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, 1.6 * (1 - d.t / d.life))
-        water.tail.setXYZW(i, d.v.x * .035, d.v.y * .035, d.v.z * .035, .016)
+        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, 1. * (1 - d.t / d.life))
+        water.tail.setXYZW(i, d.v.x * .035, d.v.y * .035, d.v.z * .025, .011)
       }
       water.mesh.visible = wet
       water.at.needsUpdate = water.tail.needsUpdate = true

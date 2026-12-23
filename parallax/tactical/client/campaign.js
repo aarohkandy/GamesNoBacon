@@ -1,6 +1,6 @@
 // Carry it home: the director. Camera along the stops, waves, restart, lean, tracking pause, save.
 // No DOM here: the caller hands in the light source, the crew and the flash.
-import { Group, PointLight } from 'three'
+import { Group, PointLight, Raycaster, Vector3 } from 'three'
 import { makeLantern } from './lamps.js'
 import { activateMap, mapId } from '../shared/arena.js'
 import { botRoute } from '../shared/bots.js'
@@ -110,6 +110,27 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const ux = (here.look.x - here.at.x) / d, uz = (here.look.z - here.at.z) / d
     while (far > 1.6 && !clearPath(here.at.x, here.at.z, here.at.x + ux * far, here.at.z + uz * far, .3)) far -= .3
     return { x: here.at.x + ux * far, z: here.at.z + uz * far }
+  }
+  // Somewhere you can see it: nothing built or parked may stand between your eye and the thing.
+  function openSpot(here) {
+    const solid = o => o.isMesh && o.material?.visible !== false && !o.material?.transparent
+    const ray = new Raycaster(), eye = new Vector3(body.x, EYE, body.z), to = new Vector3()
+    const ahead = Math.atan2(here.look.x - body.x, here.look.z - body.z)
+    stage.updateMatrixWorld()
+    const built = []
+    stage.traverse(o => { if (/** @type {any} */ (o).isMesh && !/** @type {any} */ (o).isSkinnedMesh) built.push(o) })
+    for (const far of [2.8, 2.2, 1.7]) {
+      for (const turned of [0, .45, -.45, .9, -.9, 1.5, -1.5]) {
+        const x = body.x + Math.sin(ahead + turned) * far, z = body.z + Math.cos(ahead + turned) * far
+        if (!clearPath(body.x, body.z, x, z, .3)) continue
+        to.set(x, .25, z).sub(eye)
+        const d = to.length()
+        ray.set(eye, to.divideScalar(d))
+        ray.far = d - .35
+        if (!ray.intersectObjects(built, false).some(hit => solid(/** @type {any} */ (hit.object)))) return { x, z }
+      }
+    }
+    return facing({ at: body, look: here.look }, 1.7)
   }
   function meet(name, at, options = {}) {
     if (!PEOPLE[name] || !theatre()) return null
@@ -246,7 +267,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // The last thing a place asks of your light. It is only claimed done when you did it.
   function beginDeed() {
     // In front of where you now stand, not of where the stop was: you walked in to see them.
-    const want = place.deed, at = facing({ at: body, look: place.stops[stop].look }, 2.8)
+    const want = place.deed, at = openSpot(place.stops[stop])
     const lamp = makeLantern()
     let glass = /** @type {any} */ (null)
     lamp.traverse(node => {

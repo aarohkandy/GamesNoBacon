@@ -24,6 +24,7 @@ export function createAvatar(team) {
       athlete.update(state, dt)
       const wet = state.mapId === 'storm'
       if (gun !== state.gun || storm !== wet) {
+        athlete.setWet(wet ? 1 : 0)
         storm = wet
         gun = state.gun
         setWeatherFinish(athlete.group, storm)

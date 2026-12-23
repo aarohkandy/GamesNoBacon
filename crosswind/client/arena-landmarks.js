@@ -39,11 +39,11 @@ export function addLandmarks(frame, low) {
     for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
       const a = p(i,j), b = p(i + 1,j), d = p(i,j + 1)
       const c = i + j === n - 1 ? b : p(i + 1,j + 1)
-      const color = i === 0 || j === 0 || i + j === n - 1 ? 0xe6b069 : col
+      const color = i === 0 || j === 0 || i + j === n - 1 ? 0x7a5c3e : col
       world.quad('plaster',color,a,b,c,d)
       world.quad('plaster',color,a,d,c,b)
     }
   }
-  sail([19.12,4.39,-17.28],[25.86,6.4,-20.02],[31.02,4.68,-11.64],0xfce9bd)
-  sail([19.15,4.42,-15.65],[31.02,4.36,-10.58],[20.27,4.18,-6.45],0x93bcac)
+  sail([19.12,4.39,-17.28],[25.86,6.4,-20.02],[31.02,4.68,-11.64],0xa89c80)
+  sail([19.15,4.42,-15.65],[31.02,4.36,-10.58],[20.27,4.18,-6.45],0x86705a)
 }

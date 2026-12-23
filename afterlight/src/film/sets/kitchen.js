@@ -10,7 +10,9 @@ const PI = Math.PI;
 export default async function kitchen(kit) {
   L.commonMaterials(kit);
   const ids = ['painted_wooden_table', 'painted_wooden_chair_01', 'brass_pot_01', 'pot_enamel_01', 'wooden_cutting_board',
-    'barrel_stove', 'jug_01', 'painted_wooden_shelves', 'wooden_bowl_01', 'wooden_spoon', 'food_apple_01', 'tea_set_01', 'standing_picture_frame_01', 'wicker_basket_01'];
+    'barrel_stove', 'jug_01', 'painted_wooden_shelves', 'wooden_bowl_01', 'wooden_spoon', 'food_apple_01', 'tea_set_01', 'standing_picture_frame_01', 'wicker_basket_01',
+    'yellow_onion', 'wine_bottles_01', 'vintage_oil_lamp', 'wall_clock', 'brass_pan_01', 'ceramic_pot', 'potted_plant_04',
+    'book_encyclopedia_set_01', 'painted_wooden_stool', 'rubber_boots'];
   const m = await kit.models(ids);
   const group = new T.Group();
   group.name = 'Her kitchen';
@@ -87,6 +89,29 @@ export default async function kitchen(kit) {
   batch.model(m.wooden_bowl_01, { p: [1.62, 1.74, -1.8] });
   batch.model(m.jug_01, { p: [1.98, 1.74, -1.8], r: [0, 2, 0], s: .8 });
   batch.model(m.wicker_basket_01, { p: [1.6, 0, .2] });
+  // lived in: onions out of the basket, bottles, herbs on the sill, the lamp she lights at dusk, pans
+  // within reach of the stove, his boots left by the wall, a clock
+  for (const [x, z, a] of [[-.02, -.72, 0], [.07, -.66, 2], [-.09, -.64, 4]]) batch.model(m.yellow_onion, { p: [x, top, z], r: [0, a, 0] });
+  batch.model(m.vintage_oil_lamp, { p: [-.92, top, -.5], r: [0, .7, 0] });
+  batch.model(m.potted_plant_04, { p: [wx + .7, wy + .01, -1.9], s: .7 });
+  batch.model(m.ceramic_pot, { p: [wx + .98, wy + .01, -1.9], s: .7 });
+  batch.model(m.wine_bottles_01, { p: [2.25, 1.74, -1.78], s: .8 });
+  batch.model(m.brass_pan_01, { p: [1.93, .9, -1.34], r: [0, 2.3, 0] });
+  batch.model(m.book_encyclopedia_set_01, { p: [-2.2, 1.45, -.9], r: [0, PI / 2, 0], s: .8 });
+  batch.model(m.painted_wooden_stool, { p: [1.15, 0, -.95], tint: 0x9c8468 });
+  batch.model(m.rubber_boots, { p: [-2.2, 0, .55], r: [0, 1.9, 0] });
+  batch.model(m.wall_clock, { p: [.62, 1.98, -1.86] });
+  // a cloth over the chair back and the peel of this morning on the board
+  const towel = new T.PlaneGeometry(.26, .52, 10, 14);
+  const fold = towel.attributes.position;
+  for (let i = 0; i < fold.count; i++) {
+    const x = fold.getX(i), y = fold.getY(i);
+    fold.setZ(i, .022 * Math.sin(x * 34 + y * 5) + (y > .12 ? (y - .12) * -.5 : 0));
+  }
+  towel.computeVertexNormals();
+  kit.pbr('towel', 'hessian_230', .3, { color: 0xcfc3a8, side: T.DoubleSide, roughness: 1, normal: .6 });
+  batch.add('towel', towel, { p: [-1.33, .72, -.57], r: [0, PI / 2 + .15, 0] });
+
   // a child's drawing pinned up, two children at a ship's wheel
   kit.std('drawing', { map: kit.own(childDrawing()), roughness: .9 });
   batch.add('drawing', new T.PlaneGeometry(.34, .26), { p: [.86, 1.58, -1.865], r: [0, 0, .05], keepUV: true });
@@ -108,12 +133,16 @@ export default async function kitchen(kit) {
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
   sun.shadow.bias = -.0004;
   sun.shadow.normalBias = .02;
-  group.add(sun, sun.target, new T.HemisphereLight(0xfff0da, 0x6a4a30, .75));
+  group.add(sun, sun.target, new T.HemisphereLight(0xffe4bc, 0x4a2e1c, .55));
   const fill = new T.PointLight(0xffc890, 3.5, 7, 2);
   fill.position.set(.9, 1.9, 1.3);
   const bounce = new T.PointLight(0xffe0b0, 2.2, 4, 2);
   bounce.position.set(-.3, 1.5, -1.4);
-  group.add(fill, bounce);
+  const glow = new T.PointLight(0xffb060, 1.4, 2.4, 2);
+  glow.position.set(-.92, top + .26, -.45);
+  const stove = new T.PointLight(0xff8c48, 1.6, 2.6, 2);
+  stove.position.set(1.7, .45, -.85);
+  group.add(fill, bounce, glow, stove);
 
   // the beam in the flour dust
   const motes = dust(kit, time);

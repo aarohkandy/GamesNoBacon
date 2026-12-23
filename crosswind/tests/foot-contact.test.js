@@ -9,7 +9,11 @@ test('the two sole shadows follow each shoe independently through a turn and a s
   const group = athlete.group
   // The body is built at the first real state, when the player id is known.
   athlete.update({ id:4, gun:'vector', time:0 },1/60)
-  const feet = ['foot_l', 'foot_r'].map(name => group.getObjectByName(name))
+  const feet = ['Bip01 L Foot', 'Bip01 R Foot'].map(name => {
+    let found
+    group.traverse(node => { if (!found && node.userData.name === name) found = node })
+    return found
+  })
   const shadow = group.getObjectByName('Foot contact')
   const { position, color } = shadow.geometry.attributes
   const stride = position.count / 3

@@ -14,7 +14,8 @@ const HALF = 2.3, END = -11;
 
 export default async function lane(kit) {
   L.commonMaterials(kit);
-  const models = await kit.models(['Barrel_01', 'wooden_crate_02', 'wooden_bucket_01', 'industrial_wall_lamp']);
+  const models = await kit.models(['Barrel_01', 'wooden_crate_02', 'wooden_bucket_01', 'industrial_wall_lamp',
+    'painted_wooden_bench', 'rubber_boots', 'vintage_oil_lamp', 'wall_clock', 'standing_picture_frame_01', 'painted_wooden_stool', 'wicker_basket_01']);
   const group = new T.Group();
   group.name = 'Cooper’s Lane';
   const batch = L.createBatch(kit);
@@ -61,8 +62,31 @@ export default async function lane(kit) {
   batch.add('hall', box(1.54, 2.5, .1), { p: [0, 1.35, END - 2.5] });
   batch.add('timber', box(1.54, .08, 2.2), { p: [0, .29, END - 1.4] });
   batch.add('timber', box(1.54, .08, 2.2), { p: [0, 2.52, END - 1.4] });
-  batch.add('timber', box(.5, .06, .16), { p: [.42, 1.5, END - 2.42] });
-  for (let i = 0; i < 3; i++) batch.add('wool' in kit.materials ? 'wool' : 'rope', box(.16, .5, .1), { p: [-.4 + i * .2, 1.7, END - 2.4], tint: [0x6a5a4a, 0x39414a, 0x54463a][i] });
+  batch.add('timber', box(.62, .04, .16), { p: [.36, 1.34, END - 2.38] });
+  batch.model(models.standing_picture_frame_01, { p: [.2, 1.36, END - 2.38], r: [0, .2, 0] });
+  batch.model(models.vintage_oil_lamp, { p: [.54, 1.36, END - 2.38], s: .85 });
+  batch.model(models.wall_clock, { p: [.4, 1.9, END - 2.44], s: .9 });
+  batch.model(models.painted_wooden_bench, { p: [-.52, .33, END - 1.75], r: [0, PI / 2, 0], s: .62 });
+  batch.model(models.wicker_basket_01, { p: [-.5, .62, END - 1.55], s: .7 });
+  batch.model(models.rubber_boots, { p: [.45, .33, END - 1.35], r: [0, -.7, 0] });
+  batch.model(models.painted_wooden_stool, { p: [.46, .33, END - 2.05] });
+  // two coats on pegs, hers still among them
+  for (const [x, w, tint] of [[-.42, .4, 0x4a5560], [-.08, .34, 0x6a4a38]]) {
+    const coat = new T.PlaneGeometry(w, .9, 10, 12);
+    const at = coat.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const u = at.getX(i) / w, v = at.getY(i) / .9 + .5;
+      at.setXYZ(i, at.getX(i) * (.45 + .55 * Math.min(1, (1 - v) * 2.2)), at.getY(i), .07 * (1 - 4 * u * u) + .016 * Math.sin(u * 23 + v * 3) * (1 - v));
+    }
+    coat.computeVertexNormals();
+    kit.materials.coat ??= kit.pbr('coat', 'hessian_230', .3, { side: T.DoubleSide, roughness: 1, normal: .7 });
+    batch.add('coat', coat, { p: [x, 1.45, END - 2.4], tint });
+    batch.add('brass', cyl(.012, .012, .08, 8), { p: [x, 1.9, END - 2.42], r: [PI / 2, 0, 0] });
+  }
+  // the lamp on the shelf is what lights the hall
+  const shelfGlow = new T.PointLight(0xffb866, .9, 2.6, 2);
+  shelfGlow.position.set(.54, 1.58, END - 2.2);
+  group.add(shelfGlow);
 
   // the door itself, on its hinge
   const door = new T.Group(), leaf = L.createBatch(kit);
@@ -168,7 +192,21 @@ export default async function lane(kit) {
     mirrorEvery: 2,
     hide: [rain, splashes, haze, ...group.children.filter(o => o.name === 'cobble')],
     door: swing,
-    paste(on = true) { poster.visible = on; },
+    paste(on = true) { poster.visible = on; this.peel(0); },
+    /** 0..1: the newer bill comes away from the top corner and falls */
+    peel(k) {
+      const at = poster.geometry.attributes.position;
+      const flatSheet = poster.userData.flat ??= at.array.slice();
+      const line = .75 - k * 1.7; // a fold running from the top right corner to the bottom left
+      for (let i = 0; i < at.count; i++) {
+        const x = flatSheet[i * 3], y = flatSheet[i * 3 + 1];
+        const over = Math.max(0, (x / .31 + y / .45) / 2 - line) * (k > 0 ? 1 : 0);
+        at.setXYZ(i, x - over * .34, y - over * .5, flatSheet[i * 3 + 2] + Math.sin(Math.min(1.6, over * 2.4)) * .14);
+      }
+      at.needsUpdate = true;
+      poster.geometry.computeVertexNormals();
+      if (k >= 1) poster.visible = false;
+    },
     /** the light inside: 1 lit, 0 seen and used up */
     shine(k) { flame.intensity = 1.6 * k; core.visible = k > .05; },
     lantern,

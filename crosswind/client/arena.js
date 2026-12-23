@@ -60,9 +60,13 @@ export function buildArena(scene, quality = 'high') {
     const sill = y - h / 2
     f.face(u, y, .011, w + .32, h + .27, limestone, 'stone')
     f.face(u, y, .017, w + .1, h + .1, dark)
-    f.face(u, y, .023, w - .04, h - .04, style === 2 ? 0x234046 : 0x42616a, 'metal')
-    f.face(u, y - h * .26, .026, w - .04, h * .44, 0x233e47, 'metal')
-    if (!low && style !== 2) {
+    f.face(u, y, .023, w - .04, h - .04, style === 2 ? 0x1c2a2e : 0x2b3c42, 'metal')
+    f.face(u, y - h * .26, .026, w - .04, h * .44, 0x18272c, 'metal')
+    // A few lamps are still burning from the night shift.
+    const [lx,,lz] = f.p(u, y, 0)
+    const lit = style !== 2 && Math.abs(Math.sin(lx * 7.3 + lz * 3.1 + y) * 437) % 1 < .14
+    if (lit) f.face(u, y - h * .06, .029, w - .08, h * .82, 0x6e4a26, 'glow')
+    if (!low && style !== 2 && !lit) {
       // A cool strip of reflected sky sits behind the sash and lowered blinds.
       const horizon = .17 + .071 * Math.sin(u * 2.4 + y)
       const pane = (a, b) => f.p(u + a * (w - .065), y + b * h, .031)
@@ -87,6 +91,25 @@ export function buildArena(scene, quality = 'high') {
         f.solid(u + side * .995, sill + .31, .758, .055, .76, .055, dark, 'metal')
       }
       for (let i = -5; i <= 5; i++) f.face(u + i * .174, sill + .31, .762, .023, .74, dark)
+    }
+  }
+  // Drying nets and their cork floats, hung from pegs where a wall has no window.
+  function netting(f, u, pattern) {
+    const top = 2.55, cord = 0x6d6550
+    f.solid(u, top + .03, .07, 1.62, .06, .08, 0x4a3b30, 'timber')
+    const drop = x => 1.35 + .45 * Math.abs(Math.sin(x * 2.3 + pattern))
+    for (let i = -7; i <= 7; i++) {
+      const x = i * .105, sag = drop(x)
+      f.face(u + x, top - sag / 2, .085 + .02 * Math.cos(i * 1.7), .011, sag, cord)
+    }
+    for (let j = 1; j < 14; j++) {
+      for (let i = -7; i < 7; i++) {
+        const a = i * .105, b = a + .105, y = top - j * .125
+        if (top - y > drop(a)) continue
+        const sag = .025 * Math.sin((i + j) * 1.3)
+        f.quad('flat', cord, f.p(u + a, y - sag, .09), f.p(u + b, y + sag, .09), f.p(u + b, y + sag + .01, .09), f.p(u + a, y - sag + .01, .09))
+      }
+      if (j % 4 === 0) f.solid(u + ((j * 5) % 11 - 5) * .11, top - j * .11, .12, .09, .12, .09, 0x9a6a42, 'timber')
     }
   }
   function awning(f, u, y, width, color) {
@@ -135,14 +158,16 @@ export function buildArena(scene, quality = 'high') {
   function house(b) {
     const { x, z, w, d, h, tone } = b
     const block = frame(x,z)
-    block.solid(0,h / 2,0,w,h,d,paint[tone],'plaster')
+    const skin = tone === 1 || tone === 4 ? 'brick' : tone === 3 ? 'rubble' : 'plaster'
+    const face = skin === 'plaster' ? paint[tone] : skin === 'brick' ? (tone === 4 ? 0xa59a92 : 0xd0c4bc) : 0xc2c4c2
+    block.solid(0,h / 2,0,w,h,d,face,skin)
     block.solid(0,.31,0,w + .06,.62,d + .06,limestone,'stone')
     block.solid(0,.64,0,w + .085,.055,d + .085,ivory,'stone')
     block.solid(0,h - .25,0,w + .16,.12,d + .16,limestone,'stone')
     block.solid(0,h - .103,0,w + .34,.16,d + .34,ivory,'stone')
     details.roof(block,w,d,h,tone)
     facades(b, (f, span) => {
-      f.solid(0, h + .11, -.08, span, .28, .21, paint[tone], 'plaster')
+      f.solid(0, h + .11, -.08, span, .28, .21, face, skin)
       f.solid(0, h + .28, -.08, span + .09, .08, .31, tone === 1 ? 0xc47a50 : ivory, 'stone')
       const count = Math.max(1, Math.floor(span / 2.68))
       const bay = span / count, door = pick(count + 1), style = pick(4)
@@ -159,6 +184,7 @@ export function buildArena(scene, quality = 'high') {
             details.door(f,u,pattern,shaded)
             if (shaded) awning(f, u, 2.72, Math.min(2.49,bay - .26), tone === 3 ? 0xce5a3e : color)
           } else if ((i + pattern) % 5 !== 4) windowBay(f, u, 1.87, color, (i + pattern) % 4 === 3 ? (style + 1) % 4 : style, false)
+          else if (!low) netting(f, u, pattern)
         }
         if (floors > 1 && clear(f,u,4.75) && clear(f,u - .92,4.75) && clear(f,u + .92,4.75)) {
           windowBay(f, u, 4.59, color, (i + pattern) % 3 === 2 ? (alt + 1) % 3 : alt, i === door || ((i + pattern) % 4 === 0 && !low))
@@ -269,7 +295,20 @@ export function buildArena(scene, quality = 'high') {
     f.solid(0,h / 2,0,w,h,d,plant ? 0xc39978 : paint[tone],plant || h < 1.5 ? 'stone' : 'plaster')
     f.solid(0,h - .057,0,w + .089,.128,d + .089,ivory,'stone')
     f.solid(0,.11,0,w + .045,.22,d + .045,limestone,'stone')
-    if (plant) f.top(0,h + .013,0,w - .21,d - .21,0x675442,'stone')
+    if (plant) {
+      // A loading plinth: tarred timbers on the stone, a hawser coiled on top.
+      const along = w > d, len = (along ? w : d) - .3
+      for (const k of [-.32, 0, .32]) f.solid(along ? 0 : k, h + .03, along ? k : 0, along ? len : .26, .06, along ? .26 : len, 0x4a3b30, 'timber')
+      for (let turn = 0; turn < 3; turn++) {
+        const r = .36 - turn * .045, y = h + .09 + turn * .065, c = along ? len * .24 : 0, e = along ? 0 : len * .24
+        for (let i = 0; i < 14; i++) {
+          const a = i * Math.PI / 7, b = (i + 1) * Math.PI / 7
+          const p = (t, rr, yy) => f.p(c + Math.cos(t) * rr, yy, e + Math.sin(t) * rr)
+          f.quad('timber', 0x9a8a68, p(a, r, y + .03), p(b, r, y + .03), p(b, r - .075, y + .03), p(a, r - .075, y + .03))
+          f.quad('timber', 0x6f6048, p(a, r, y - .03), p(b, r, y - .03), p(b, r, y + .03), p(a, r, y + .03))
+        }
+      }
+    }
     else if (h < 1.5) {
       const along = w > d
       const len = along ? w : d
@@ -305,7 +344,7 @@ export function buildArena(scene, quality = 'high') {
   }
   for (const s of sites) {
     const f = frame(s.x,s.z)
-    const color = s.id === 'A' ? 0xe36c39 : 0x26888a
+    const color = s.id === 'A' ? 0xb4603e : 0x3a6c70
     const p = (a,r) => f.p(Math.sin(a) * r, .017, Math.cos(a) * r)
     for (let i = 0; i < 96; i++) {
       const l = i * Math.PI / 48, r = (i + 1) * Math.PI / 48

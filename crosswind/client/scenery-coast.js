@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { District } from './scenery-mesh.js'
-import { buildIslands } from './scenery-islands.js'
+import { buildHarbour } from './scenery-harbour.js'
 import { buildAnchorage } from './scenery-boats.js'
 
 export const seaLevel = -6.4
@@ -12,7 +12,6 @@ const limestone = 0xbba688
 const rail = 0x304c55
 const tile = 0xc96142
 const cliff = [0xaca18d, 0xbfa98c, 0x988879, 0xc3ac91, 0xd1b496]
-const shutters = [0x476766, 0x405e65, 0x41787d, 0x4e6358]
 
 function lightStation(mesh, random) {
   const x = -48, z = -26.5
@@ -67,47 +66,6 @@ function lightStation(mesh, random) {
   mesh.stone(x, 21.44, z, .13, .13, .13, 0xffcc77)
 }
 
-function cypress(mesh, x, y, z, size, shade) {
-  mesh.post(x, y, z, size * .043, size * .37, 0x665447, size * .031, 5)
-  mesh.stone(x, y + size * .44, z, .14 * size, .33 * size, .15 * size, shade)
-  mesh.post(x, y + size * .44, z, size * .121, size * .61, shade, 0, 7)
-}
-
-// The east side climbs out of the port in stepped, inhabited terraces.
-function oldTown(mesh, random, quality) {
-  const plaster = [0xffe0be, 0xf3dbb6, 0xeee1ca, 0xeca082, 0xe9b579, 0xe4ceae]
-  const trees = [0x405f45, 0x36543f, 0x465b44, 0x42654b]
-  for (let i = 0; i < 5; i++) {
-    const x = 42 + 10 * i
-    for (let j = 0; j < 14; j++) {
-      const z = (j - 6.5) * 9
-      const y = 1.1 + i * 4.6 + Math.sin(z * .15 + i) * 1.4
-      mesh.box(x, (y + seaLevel) / 2, z, 10.05, y - seaLevel, 9.05, cliff[(i + j) % 5])
-      mesh.box(x, y, z, 10.2, .35, 9.12, 0x9d9e72)
-      if (random() < .24 || i === 0) {
-        for (let a = 0; a < 3; a++) {
-          cypress(mesh, x + random() * 7 - 2, y, z + random() * 7.9 - 4,
-            4.3 + random() * 6.9, trees[(a + i + j) % 4])
-        }
-        continue
-      }
-      const width = 5 + random() * 3.7
-      const height = 3.5 + random() * 5.6
-      const hue = plaster[Math.floor(random() * plaster.length)]
-      mesh.box(x, y + height * .5, z, 7.2, height, width, hue)
-      mesh.box(x, y + height, z, 7.6, .32, width + .43, j % 3 ? tile : cream)
-      mesh.box(x - 2.32, y + height + .64, z - .99, .84, 1.51, .87, hue)
-      mesh.box(x - 2.32, y + height + 1.35, z - .99, .94, .21, .97, tile)
-      if (quality !== 'low' || i < 3) {
-        for (let k = -1; k <= 1; k++) {
-          mesh.box(x - 3.64, y + height - 1.6, z + k * width * .326, .14, 1.47, .93, shutters[(j + k + 1) % 4])
-          mesh.box(x - 3.7, y + height - .86, z + k * width * .326, .36, .14, 1.22, cream)
-        }
-      }
-    }
-  }
-}
-
 // The limewashed tower with its red band: rain streaks, green damp at the
 // foot and coursed stone showing through, painted once into its own texture.
 function daymark(scene, random, size) {
@@ -143,23 +101,31 @@ function daymark(scene, random, size) {
 }
 
 export function buildCoast(scene, random, quality) {
-  buildIslands(scene, seaLevel, random, quality)
-  const village = new District()
-  oldTown(village, random, quality)
-  village.finish(scene, 'Orchard terraces', false, 0x8a8e98)
-
+  const port = buildHarbour(scene, random, quality)
   const harbour = new District()
   lightStation(harbour, random)
   daymark(scene, random, quality === 'low' ? 256 : 512)
-  // The cliff itself closes the underside of the playable plateau.
-  harbour.box(0, seaLevel / 2 - .15, 0, 73.4, -seaLevel, 73.5, limestone)
-  for (let i = 0; i < 39; i++) {
-    harbour.stone(-37.25 - random(), seaLevel + 1.4, -37 + i * 1.95, random() * 1.71 + 1.56,
-      2.4 + random() * 2.3, 2.4, cliff[i % 5], (random() - .5) * .5)
+  // The quay wall under the town: dressed courses, a weed line and timber fenders.
+  harbour.box(0, seaLevel / 2 - .15, 0, 73.4, -seaLevel, 73.5, 0x57585a)
+  for (const [ux, uz, nx, nz] of [[0, 1, -1, 0], [1, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, -1]]) {
+    const at = (u, y, out) => [u * ux + nx * (36.75 + out), y, u * uz + nz * (36.75 + out)]
+    const put = (u, y, out, long, high, deep, color) => {
+      const [x, h, z] = at(u, y, out)
+      harbour.box(x, h, z, ux ? long : deep, high, uz ? long : deep, color)
+    }
+    for (let y = -.75, row = 0; y > seaLevel + .4; y -= .72, row++) {
+      for (let u = -36 + (row % 2) * .9; u < 36; u += 1.85 + random() * .4) {
+        put(u, y, 0, 1.75, .66, .16 + random() * .06, [0x67686a, 0x5b5d60, 0x717070][Math.floor(random() * 3)])
+      }
+    }
+    put(0, -.2, .12, 74, .34, .34, 0x807d75)
+    put(0, seaLevel + .55, .08, 73.8, 1.3, .12, 0x1f2b24)
+    for (let u = -33; u < 36; u += 6.5) put(u, seaLevel / 2 - .5, .3, .34, -seaLevel - .5, .3, 0x2e2620)
   }
   const boats = buildAnchorage(scene, seaLevel, quality)
   harbour.finish(scene, 'The breakwater', false, 0x8a8e98)
   return time => {
     boats(time)
+    port(time)
   }
 }

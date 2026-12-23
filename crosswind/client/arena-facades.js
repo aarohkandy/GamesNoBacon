@@ -27,32 +27,6 @@ function lantern(f, x, y, loc) {
   f.face(x,y-.16,.018,1.61,1.57,0xefbc7e,'lightPool',loc.light)
 }
 
-function flowerBox(f, u, y, v, pattern) {
-  const terra = pattern % 2 === 0 ? 0xbe6a49 : 0xcd8a56
-  f.solid(u,y,v,.84,.17,.209,terra,'stone')
-  f.solid(u,y + .073,v,.902,.057,.245,0xe4aa78,'stone')
-  f.top(u,y + .104,v,.83,.18,0x554438)
-  for (let k = 0; k < 7; k++) {
-    const t = k / 6, x = u - .355 + t*.71
-    const a = (k * 3.83 + pattern) % 6.28
-    const h = y + .19 + .07 * Math.cos(a*.81)
-    const d = v + .047*Math.sin(a)
-    for (const side of [-1,1]) {
-      const l = f.p(x-.02,y+.088,d), r = f.p(x+.02,y+.088,d)
-      const tip = f.p(x+side*.118,h+.04,d+.07)
-      const mid = f.p(x + side * .054,h + .035,d+.024)
-      const color = k%2 ? 0x648042 : 0x43634c
-      if (side > 0) f.quad('flat',color,l,r,tip,mid)
-      else f.quad('flat',color,l,r,mid,tip)
-    }
-    if (k%2 === 0) {
-      const color = pattern % 3 === 0 ? 0xf4b648 : 0xd83361
-      f.face(x,h+.063,d+.047,.084,.083,color)
-      f.face(x+.045,h+.022,d+.063,.067,.074,0xee786e)
-    }
-  }
-}
-
 export function facadeDetails(loc, low) {
   function wall(f, span, h, pattern, clear) {
     const bays = Math.max(1, Math.ceil(span / 4.4))
@@ -91,7 +65,6 @@ export function facadeDetails(loc, low) {
         for (let i = .04; i < height; i += .067) f.face(u,top-i,.056,w-.068,.009,0x80795f)
         f.face(u,top-height,.061,w-.051,.037,iron)
       }
-      if (pattern===4 || pattern===9 || pattern===20 || pattern===13) flowerBox(f,u,sill+.033,.166,pattern)
     }
     if (!balcony) return
     for (const side of [-1,1]) {
@@ -99,16 +72,11 @@ export function facadeDetails(loc, low) {
       f.solid(u1,sill-.285,.169,.105,.221,.316,cream,'stone')
       f.solid(u1,sill-.219,.31,.148,.078,.634,cream,'stone')
     }
-    if (low) return
-    if (pattern % 4 === 0) {
-      // A striped towel over the handrail, with a folded return on the inside.
-      const tint = [0x477c91,0xd98863,0x85a7a4][pattern%3]
-      f.solid(u-.31,sill+.448,.807,.52,.545,.033,tint,'plaster')
-      f.solid(u-.31,sill+.719,.765,.526,.023,.112,tint,'plaster')
-      for (const d of [0,.043]) f.face(u-.31,sill+.242 + d,.827,.517,.018,cream)
-    } else if (pattern % 3 !== 1) {
-      flowerBox(f,u+.173,sill+.329,.861,pattern)
-    }
+    if (low || pattern % 4) return
+    // Somebody's oilskin, left over the rail to dry.
+    const tint = [0x6a5a32,0x3c4a52,0x4c4438][pattern%3]
+    f.solid(u-.31,sill+.448,.807,.52,.545,.033,tint,'plaster')
+    f.solid(u-.31,sill+.719,.765,.526,.023,.112,tint,'plaster')
   }
 
   function door(f,u,n,withShade) {

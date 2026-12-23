@@ -10,8 +10,6 @@ const iron = 0x41545a
 const silvery = 0xb5c4bf
 const vermilion = 0x8a3a28
 const shell = 0xffedcd
-const plants = [0x4a5434, 0x555a38, 0x394232, 0x5e5a3a, 0x48503a]
-const blossoms = [0x6a5a3c, 0x73643f, 0x5c5238, 0x6e5640]
 const houses = boxes.filter(b => b.kind === 'house' || b.kind === 'upper')
 function rooftop(x, z) {
   const roof = houses.find(h => Math.abs(h.x - x) <= h.w / 2 + 1e-5 && Math.abs(h.z - z) <= h.d / 2 + 1e-5)
@@ -84,119 +82,13 @@ function connect(mesh, a, b, flags, quality) {
     }
   }
   if (flags) {
-    const colors = [0x35505a, 0x9a9282, 0x7a4632, 0x8c8676, 0x8a7440, 0x2f4652]
+    const colors = [0x35505a, 0x8e8a80, 0x6a4236, 0x7d796e]
     const n = Math.round(from.distanceTo(to) / .78)
     for (let i = 1; i < n - 1; i++) {
       const left = cable(i / n, 0)
       const right = cable((i + .64) / n, 0)
       const tip = left.clone().lerp(right, .5).add(v(.14, -.56 + .06 * Math.sin(i), -.14))
       mesh.triangle(left, right, tip, colors[i % colors.length])
-    }
-  }
-}
-
-function agave(mesh, origin, size, random, leaves) {
-  const colors = [0x55876a, 0x739b62, 0x82a875, 0x46786a, 0xa6b866]
-  for (let i = 0; i < leaves; i++) {
-    const a = i * 2.4
-    const t = i / leaves
-    const length = size * (.54 + .39 * t + .12 * random())
-    const flat = length * (1.1 - t)
-    const p = (r, y, side) => v(origin.x + r * Math.cos(a) + side * Math.sin(a),
-      origin.y + y, origin.z + r * Math.sin(a) - side * Math.cos(a))
-    const tip = p(flat, length * (.67 + .44 * t), 0)
-    const l = p(flat * .44, length * .5, .088 * size)
-    const r = p(flat * .44, length * .5, -.088 * size)
-    const mid = p(flat * .38, length * .54, 0)
-    const hue = colors[i % colors.length]
-    mesh.triangle(l, origin, mid, hue)
-    mesh.triangle(r, mid, origin, hue)
-    mesh.triangle(l, mid, tip, hue)
-    mesh.triangle(r, tip, mid, hue)
-  }
-}
-
-function leafCluster(mesh, p, size, random, count) {
-  for (let i = 0; i < count; i++) {
-    const a = 2.4 * i + random() * .5
-    const radius = size * (.71 + random() * .6)
-    const y = size * (.26 + random() * .69)
-    const east = Math.cos(a), south = Math.sin(a)
-    const tip = v(p.x + east * radius, p.y + y * .76, p.z + south * radius)
-    const fold = v(p.x + east * radius * .6, p.y + y, p.z + south * radius * .6)
-    const left = fold.clone().add(v(-south * size * .24, -.23 * size, east * size * .24))
-    const right = fold.clone().add(v(south * size * .24, -.15 * size, -east * size * .24))
-    const paint = plants[Math.floor(random() * plants.length)]
-    mesh.triangle(p, left, fold, paint)
-    mesh.triangle(p, fold, right, paint)
-    mesh.triangle(left, tip, fold, paint)
-    mesh.triangle(right, fold, tip, paint)
-  }
-}
-
-function blossom(mesh, p, size, offset) {
-  // Groups of folded bracts, with a pale flower in the centre.
-  for (let i = 0; i < 5; i++) {
-    const a = tau * (i / 5 + offset * .18)
-    const q = a + .57
-    const left = v(p.x + size * Math.cos(a), p.y + size * .52, p.z + size * Math.sin(a))
-    const tip = v(p.x + size * 1.14 * Math.cos(q), p.y + size * .91, p.z + size * 1.14 * Math.sin(q))
-    const right = v(p.x + size * Math.cos(q + .57), p.y + size * .57, p.z + size * Math.sin(q + .57))
-    mesh.triangle(p, left, tip, blossoms[(i + offset) % 4])
-    mesh.triangle(p, tip, right, blossoms[(i + offset + 1) % 4])
-  }
-  mesh.stone(p.x, p.y + size * .41, p.z, size * .24, size * .45, size * .24, 0xffd872)
-}
-
-function planters(mesh, quality) {
-  const random = seededRandom(421)
-  for (const { x, z, w, d, h } of boxes.filter(b => b.kind === 'planter')) {
-    const count = Math.round(w * d * 2.8)
-    for (let j = 0; j < count; j++) {
-      const u = x + (random() - .5) * (w - .55)
-      const s = z + (random() - .5) * (d - .55)
-      const size = .19 + random() * .19
-      const origin = v(u, h - .018, s)
-      leafCluster(mesh, origin, size, random, quality === 'low' ? 6 : quality === 'medium' ? 8 : 11)
-      if (j % 3 === 0) {
-        const top = v(u + .06, h + .31 + random() * .125, s)
-        mesh.span(origin, top, .012, 0x436839)
-        blossom(mesh, top, .085, j)
-        const branch = v(top.x - .102, top.y - .052, top.z + .035)
-        mesh.span(origin.clone().lerp(top, .69), branch, .008, 0x4c7f31)
-        blossom(mesh, branch, .066, j + 1)
-      }
-    }
-    const span = Math.max(w, d)
-    for (let j = -.5 * span + .55; j < .5 * span - .3; j += .9) {
-      agave(mesh, v(x + (w > d ? j : 0), h - .03, z + (w > d ? 0 : j)), .38 + random() * .23,
-        random, quality === 'low' ? 10 : quality === 'medium' ? 14 : 18)
-    }
-  }
-}
-
-function vines(mesh, quality) {
-  const random = seededRandom(41887)
-  for (const [x, z, sign] of [[5.5, 23.5, 1], [-15.7, 25, 1], [-23.4, -18.5, 1], [23.5, 4.75, -1],
-    [-22, 4.75, 1], [22.2, -25.65, -1], [12, 9, 1], [14.4, -31, 1]]) {
-    const h = rooftop(x, z)
-    for (let j = 0; j < 9; j++) {
-      const length = .43 + random() * 1.22
-      const u = x + j * .285 - 1.14
-      const angle = random() - .5
-      const segments = Math.ceil(length * (quality === 'low' ? 2.1 : quality === 'medium' ? 2.8 : 3.6))
-      for (let k = 0; k <= segments; k++) {
-        const t = k / segments
-        const size = .31 - t * .2
-        const px = u + angle * t
-        const py = h + .34 - t * length
-        const pz = z + sign * (.12 + random() * .135)
-        mesh.stone(px, py, pz, size * .74, size * .96, size * .73, plants[(j + k) % plants.length], angle)
-        leafCluster(mesh, v(px, py - .06, pz), size * .91, random, quality === 'low' ? 3 : quality === 'medium' ? 4 : 5)
-        if (random() < .67) {
-          blossom(mesh, v(px + .069, py + .05, pz + sign * size * .61), .54 * size, j + k)
-        }
-      }
     }
   }
 }
@@ -238,29 +130,9 @@ function weatherInstruments(scene, roofs) {
   }
 }
 
-function seabirds(scene) {
-  const gulls = new District()
-  for (let i = 0; i < 7; i++) {
-    const x = Math.sin(i * 5) * 4, z = i * 2.23, y = Math.cos(i * 2) * 1.16
-    for (const side of [-1, 1]) {
-      const bend = v(x, y + .18 + Math.sin(i) * .14, z + .49 * side)
-      gulls.triangle(v(x - .18, y, z), bend, v(x + .17, y, z), 0xf4eee0)
-      gulls.triangle(v(x + .17, y, z), bend, v(x + .2, y + .035, z + .86 * side), 0x45575b)
-    }
-  }
-  const flock = gulls.finish(scene, 'Gulls above the strait')
-  return time => {
-    const theta = time * .085
-    flock.position.set(-58 + 21 * Math.cos(theta), 14.1 + 1.23 * Math.sin(theta * 1.6), -8 + 29 * Math.sin(theta))
-    flock.rotation.y = theta * -1 + Math.PI / 2
-    flock.rotation.x = .09 * Math.sin(theta * 3)
-  }
-}
-
 export function buildScenery(scene, quality = 'medium') {
   const weather = buildWeather(scene, quality, seaLevel)
   const coast = buildCoast(scene, seededRandom(38601), quality)
-  const flock = seabirds(scene)
   const roofs = new District()
   equipment(roofs)
   const instruments = weatherInstruments(scene, roofs)
@@ -274,15 +146,9 @@ export function buildScenery(scene, quality = 'medium') {
   ]) connect(roofs, a, b, flags, quality)
   roofs.finish(scene, 'Radio and weather station', true, 0x9a989a).castShadow = quality === 'high'
 
-  const greenery = new District()
-  planters(greenery, quality)
-  vines(greenery, quality)
-  greenery.finish(scene, 'Agaves and bougainvillea', true, 0xa8a6a4).castShadow = quality !== 'low'
-
   return time => {
     weather(time)
     coast(time)
-    flock(time)
     instruments(time)
   }
 }

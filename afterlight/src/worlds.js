@@ -5,7 +5,6 @@ import { stage } from './finale/stage.js';
 // of the story still work if WebGL is unavailable or the GPU is reset.
 const builders = {
   authority: async () => (await import('./authority/sign.js')).createSigning,
-  lantern: async () => (await import('./lantern.js')).createInspection,
   harbor: async () => (await import('./harbor/voyage.js')).createVoyage,
   vault: async () => (await import('./vault/visit.js')).createVisit,
   manifold: async () => {

@@ -1,15 +1,28 @@
-// Feeds the player models to the game under node, for the tests that pose them.
+// Feeds the shared people to the game under node, for the tests that pose them.
 import { readFile } from 'node:fs/promises'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { addHuman, addMotion, files, motionNames } from '../client/avatar-humans.js'
+import { registerHooks } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { loadHumans } from '../client/avatars.js'
 
-// Node cannot decode the embedded textures, so load the same files without them.
-for (const name of files) {
-  const bytes = await readFile(new URL('../public/humans/' + name + '.glb', import.meta.url))
+// The kit lives outside this game: its `three` is ours.
+registerHooks({
+  resolve(specifier, context, next) {
+    const ours = specifier.startsWith('three') && context.parentURL?.includes('/kit/people/')
+    return next(specifier, ours ? { ...context, parentURL: import.meta.url } : context)
+  },
+})
+
+// Node has no fetch for files, and cannot decode the textures: serve the same models without them.
+const web = globalThis.fetch
+globalThis.ProgressEvent ??= class extends Event { constructor(type, init) { super(type); Object.assign(this, init) } }
+function bare(bytes) {
   const length = bytes.readUInt32LE(12)
   const json = JSON.parse(bytes.subarray(20, 20 + length).toString())
   delete json.images
   delete json.textures
+  for (const list of ['extensionsUsed', 'extensionsRequired']) {
+    if (json[list]) json[list] = json[list].filter(name => name !== 'KHR_texture_basisu')
+  }
   for (const material of json.materials) {
     for (const holder of [material, material.pbrMetallicRoughness ?? {}]) {
       for (const key of Object.keys(holder)) if (key.endsWith('Texture')) delete holder[key]
@@ -22,11 +35,13 @@ for (const name of files) {
   const head = Buffer.from(bytes.subarray(0, 20))
   head.writeUInt32LE(20 + chunk.length + rest.length, 8)
   head.writeUInt32LE(chunk.length, 12)
-  const file = Buffer.concat([head, chunk, rest])
-  addHuman(name, await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.length), ''))
+  return Buffer.concat([head, chunk, rest])
+}
+globalThis.fetch = async (input, init) => {
+  const url = String(input.url ?? input)
+  if (!url.startsWith('file:')) return web(input, init)
+  const bytes = await readFile(fileURLToPath(url))
+  return new Response(url.endsWith('.glb') ? bare(bytes) : bytes)
 }
 
-for (const name of motionNames) {
-  const bytes = await readFile(new URL('../public/humans/motion/' + name + '.glb', import.meta.url))
-  addMotion(name, await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ''))
-}
+await loadHumans({ renderer: { extensions: { has: () => false, get: () => null }, initTexture() {} } })

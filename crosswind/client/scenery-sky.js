@@ -62,24 +62,20 @@ const skyFragment = `
     vec3 d = normalize(ray);
     float height = max(0., d.y);
     float facing = max(0., dot(d, sun));
-    vec3 nearSun = vec3(1., .56, .3);
-    vec3 overcast = mix(vec3(.21, .34, .58), vec3(.055, .13, .34), smoothstep(.2, .9, height));
-    vec3 sky = mix(mist, overcast, smoothstep(.02, .3, height));
-    sky += vec3(.2, .08, .028) * pow(facing, 5.) * (1. - smoothstep(.0, .5, height));
-    sky += nearSun * .2 * pow(facing, 40.);
-    // Perspective projects the clouds onto a single high, windswept deck.
-    vec2 uv = d.xz * .18 / (height + .115) + vec2(.00072, -.00019) * time;
-    vec2 warp = vec2(texture2D(weather, uv * .63).r, texture2D(weather, uv * .63 + .35).r);
-    uv += warp * .056;
-    float broad = texture2D(weather, uv).r;
-    float detail = texture2D(weather, uv * 3.72 - vec2(.00027 * time, 0.)).r;
-    float cloud = .76 * broad + .24 * detail;
-    float mask = smoothstep(.523, .606, cloud) * smoothstep(.04, .21, height);
-    float rim = texture2D(weather, uv + vec2(.008, .006)).r;
-    float lighting = clamp(.62 + (broad - rim) * 3. - (cloud - .55) * 1.2, .0, 1.);
-    vec3 cloudTone = mix(vec3(.19, .19, .3), vec3(.82, .5, .34), lighting * (.35 + .65 * facing));
-    sky = mix(sky, cloudTone, mask * .8);
-    sky += nearSun * (.3 * pow(facing, 440.) + .7 * smoothstep(.99989, .99997, facing) * (1. - mask));
+    // A harbour dawn: the horizon is all mist, pale blue only overhead.
+    vec3 overhead = vec3(.17, .24, .34);
+    vec3 sky = mix(mist, overhead, smoothstep(.04, .62, height));
+    // The sun behind the mist lights a wide warm patch and barely shows its disc.
+    sky += vec3(.34, .17, .055) * pow(facing, 7.);
+    sky += vec3(.55, .34, .16) * pow(facing, 55.);
+    vec2 uv = d.xz * .2 / (height + .1) + vec2(.00072, -.00019) * time;
+    float broad = texture2D(weather, uv * vec2(.6, 1.5)).r;
+    float detail = texture2D(weather, uv * 2.9 - vec2(.00027 * time, 0.)).r;
+    float cloud = .7 * broad + .3 * detail;
+    float mask = smoothstep(.47, .66, cloud) * smoothstep(.06, .2, height);
+    vec3 cloudTone = mix(vec3(.25, .28, .34), vec3(.78, .58, .44), pow(facing, 3.));
+    sky = mix(sky, cloudTone, mask * .7);
+    sky += vec3(1., .78, .5) * .5 * smoothstep(.99982, .99995, facing) * (1. - mask * .8);
     gl_FragColor = vec4(sky, 1.);
     #include <colorspace_fragment>
   }

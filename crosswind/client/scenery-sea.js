@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { capeIslandFootprints } from './scenery-islands.js'
+import { quayFootprints as capeIslandFootprints } from './scenery-harbour.js'
 import { moorings, waves } from './scenery-moorings.js'
 
 // Signed distance to the skerries, in metres, folded into one 64 KiB map.
@@ -19,7 +19,8 @@ function shorelineMap() {
         const dx = (i + .5 - cx) * span / size, dz = (j + .5 - cz) * span / size
         const u = (dx * c + dz * s) / a
         const w = (dz * c - dx * s) / b
-        const edge = (Math.sqrt(u * u + w * w) - .958) * inner
+        // Wharves are square cut.
+        const edge = (Math.max(Math.abs(u), Math.abs(w)) - 1) * inner
         const index = j * size + i
         data[index] = Math.min(data[index], Math.max(0, Math.round(128 + edge * 4)))
       }

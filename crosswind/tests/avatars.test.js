@@ -15,7 +15,13 @@ const skins = athlete => {
   athlete.group.traverse(node => { if (node instanceof THREE.SkinnedMesh) list.push(node) })
   return list
 }
-const bone = (athlete, name) => athlete.group.getObjectByName(name)
+// The first match is the near body, the one that acts.
+const bones = { head: 'Bip01 Head', hand_l: 'Bip01 L Hand', hand_r: 'Bip01 R Hand', foot_l: 'Bip01 L Foot', foot_r: 'Bip01 R Foot' }
+const bone = (athlete, name) => {
+  let found
+  athlete.group.traverse(node => { if (!found && (node.userData.name ?? node.name) === (bones[name] ?? name)) found = node })
+  return found
+}
 const where = (athlete, name) => bone(athlete, name).getWorldPosition(new THREE.Vector3())
 function bounds(athlete) {
   const box = new THREE.Box3(), vertex = new THREE.Vector3()
@@ -35,14 +41,14 @@ test('every variant fits the server hit zones standing and crouched, and shares 
       pose(actor, { id })
       pose(twin, { id }, 1)
       const mine = skins(actor), theirs = skins(twin)
-      assert.ok(mine.length > 6 && mine.length <= 14, 'draw calls ' + mine.length)
+      // Near and far bodies together: only one of the two is drawn to the screen.
+      assert.ok(mine.length >= 4 && mine.length <= 14, 'draw calls ' + mine.length)
       for (const [i, mesh] of mine.entries()) {
         assert.equal(mesh.geometry, theirs[i].geometry)
         assert.equal(mesh.material, theirs[i].material)
         assert.notEqual(mesh.skeleton, theirs[i].skeleton)
       }
-      assert.ok(mine.some(mesh => mesh.name === 'human/team'))
-      assert.ok(mine.some(mesh => mesh.name === 'human/hands'), 'no empty sleeves')
+      assert.ok(actor.group.getObjectByName('armband'), 'no team colour')
       for (const crouch of [false, true]) {
         pose(actor, { id, crouch })
         const eye = eyeHeight({ crouch })

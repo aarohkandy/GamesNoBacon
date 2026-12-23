@@ -10,7 +10,7 @@ import { voiceCatalog } from './voice-catalog.js';
 import { createFilm } from './film/film.js';
 import { considerFor } from './film/moves.js';
 import { beatAfter, knockAnswers, pressure } from './film/beats.js';
-import { bindHold } from './film/hold.js';
+import { bindHold, mountAct, MOMENTS } from './film/hold.js';
 import { montage } from './film/kept.js';
 import { endings as stagings } from './film/endings.js';
 import { mountChart } from './chart.js';
@@ -60,6 +60,9 @@ let audioReady = false, hideWarning = 0, eventTimer = 0;
 let frame = 0, reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
+// playing inside the picture: the thing being done, and how long since the player last did anything
+let act = null, acted = 0, actTimer = 0, lastDid = performance.now();
+const QUIET = 18000;
 let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
@@ -169,6 +172,8 @@ function clearView() {
   knocks = 0;
   keeping = null;
   holds.splice(0).forEach(h => h.dispose());
+  clearTimeout(actTimer);
+  dropAct();
   sound.music(true);
   cancelAnimationFrame(frame);
   interaction?.destroy();
@@ -183,6 +188,50 @@ function clearView() {
   renderCount++;
   delete app.dataset.staging;
 }
+function dropAct() {
+  act?.ui.dispose();
+  act?.world.end();
+  act = null;
+}
+// The things done in the picture at this line, one after another; the story waits for them.
+function play(list, i = 0) {
+  const want = list[i], world = want && film.act(want);
+  if (!world) return;
+  const token = renderCount;
+  clearTimeout(nextLine);
+  const ui = mountAct(screen, {...want, at:world.at, reducedMotion:reduced(),
+    onProgress:(p, done) => {
+      world.progress(p, done);
+      if (want.kind === 'hold' || want.kind === 'let') sound.voyage(p && !done ? p : null);
+    },
+    onDone:() => {
+      acted = lastDid = performance.now();
+      sound.voyage(null);
+      sound.cue(want.world === 'bell' ? 'bell' : want.kind === 'turn' ? 'rotate' : 'select');
+      // a breath to see what it did
+      actTimer = window.setTimeout(() => {
+        if (token !== renderCount) return;
+        if (i + 1 < list.length) { dropAct(); play(list, i + 1); return; }
+        act?.ui.dispose();
+        if (want.offer) dropAct();
+        else act = null; // the picture keeps what was done until the next shot
+        scheduleAuto();
+      }, want.kind === 'look' ? 1600 : 900);
+    },
+  });
+  act = {ui, world};
+}
+// Never long with nothing to do: after a while, something in the picture can be looked at.
+function offerLook() {
+  const token = renderCount;
+  clearTimeout(actTimer);
+  actTimer = window.setTimeout(() => {
+    if (token !== renderCount || act || view !== 'line') return;
+    if (suspended() || covered()) { offerLook(); return; }
+    play([{kind:'look', verb:'Look', target:'lantern', offer:true}]);
+  }, Math.max(0, lastDid + QUIET - performance.now()));
+}
+const busy = () => Boolean(act && !act.ui.offer && !act.ui.done) || performance.now() - acted < 700;
 function feedback(text, glyph = 'lantern') {
   if (!prefs.effects || !text) return;
   clearTimeout(eventTimer);
@@ -233,9 +282,11 @@ function menu() {
   if (warming === null) {
     warming = true;
     const onTitle = () => Boolean(screen.querySelector('.title-block'));
-    const continues = hasStory && !game.ended; // then the first place needed is the saved one
-    // Begin opens once the quay and the deck are drawn; the wheelhouse goes on only while the title is up
-    Promise.race([film.preload?.(continues ? ['quay', game.node] : ['quay','deck'], done => {
+    // Only the title's quay and the first place needed stand between the player and Begin; a finished
+    // story needs just the quay, and its ending is built while the title is up.
+    const continues = hasStory && !game.ended, ended = hasStory && game.ended;
+    const needed = ended ? ['quay'] : ['quay', continues ? game.node : byId.get('returns')];
+    Promise.race([film.preload?.(needed, done => {
       const bar = /** @type {HTMLProgressElement|null} */ (screen.querySelector('.warming progress'));
       placesBuilt = done;
       if (bar) bar.value = done;
@@ -243,7 +294,7 @@ function menu() {
       warming = false;
       gate();
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
-      if (!continues) film.preload?.(['wheelhouse'], null, onTitle);
+      if (!continues) film.preload?.(ended ? [game.node] : ['wheelhouse'], null, onTitle);
     });
   }
   header();
@@ -260,7 +311,7 @@ function menu() {
     ${menuItem('settings','Settings')}
     ${menuItem('credits','Credits')}
     </nav>
-    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="2" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
+    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="${hasStory && game.ended ? 1 : 2}" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
     ${invalidSave ? '<div class="bad-save">This save can’t be read. Choose New story to reset it.</div>' : ''}
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
   gate();
@@ -285,6 +336,7 @@ function take(choiceId) {
   if (suspended() || covered() || committing || !atChoices()) return;
   const choice = game.choices.find(c => c.id === choiceId);
   if (!choice) return;
+  lastDid = performance.now();
   sound.cue(choice.timeout ? 'timeout' : 'select');
   if (view === 'bell' && choice.id === 'pull') sound.cue('bell');
   if (choice.timeout) feedback('The moment passed','clock');
@@ -308,7 +360,7 @@ function take(choiceId) {
   } else commit();
 }
 function advance() {
-  if (suspended() || covered() || view !== 'line') return;
+  if (suspended() || covered() || view !== 'line' || busy()) return;
   const previousChapter = game.node.chapter;
   const firstEnding = game.node.ending && game.line + 1 === game.node.lines.length &&
     !game.endings.includes(game.node.id);
@@ -329,7 +381,7 @@ function readLine() {
 // After the voice (or the time it takes to read): the written silence, if the line has one, then auto-play.
 function scheduleAuto() {
   clearTimeout(nextLine);
-  if (view !== 'line' || suspended() || app.dataset.staging !== undefined) return;
+  if (view !== 'line' || suspended() || app.dataset.staging !== undefined || (act && !act.ui.offer && !act.ui.done)) return;
   const beat = !beaten && beatAfter(game.node.id, game.line);
   if (!auto && !beat) return;
   const words = textFor(game.node.lines[game.line]).split(/\s+/).length;
@@ -502,7 +554,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     sound.story(node); sound.place('quay');
     if (cut && node.cue) sound.cue(node.cue);
     app.dataset.film = 'set';
-    interaction = film.walk(screen,{onStep:(camera,position,dt) => sound.feet(camera,position,dt), onDone:() => { walked = true; render(); }});
+    interaction = film.walk(screen,{onStep:(camera,position,dt) => sound.feet(camera,position,dt), onDone:() => { walked = true; lastDid = performance.now(); render(); }});
     syncPause();
     return;
   }
@@ -531,6 +583,9 @@ function render(cut = false,firstEnding = false,kept = false) {
       if (token !== renderCount) return;
       delete app.dataset.staging;
       readLine();
+      const moment = MOMENTS[node.id + ':' + line];
+      if (moment && app.dataset.film === 'set') play(moment);
+      else offerLook();
       scheduleAuto();
     });
     return;
@@ -609,6 +664,7 @@ function syncPause() {
   if (document.hidden) replayAudio.stop();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
+  act?.ui.setPaused(paused);
   film.setActive(!isWorld(view) || view === 'lantern');
   film.setPaused(paused);
   sound.setPaused(document.hidden);

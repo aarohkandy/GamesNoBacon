@@ -83,5 +83,5 @@ Guns, hits and reloads are synthesized in `client/audio.js`.
 
 ## Players
 
-Bodies and clothes (`public/humans/`): built for this project with MPFB / MakeHuman assets (CC0).
-Idle and walk (`public/humans/motion/`): from The 100STYLE Dataset - Ian Mason (https://www.ianxmason.com/100style/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); retargeted, trimmed and looped.
+Characters (`../kit/people/`): Microsoft Rocketbox avatar library, [MIT](../kit/people/LICENSE-rocketbox.txt), Copyright (c) Microsoft Corporation; dressed and re-coloured for this project. Basis Universal texture transcoder, Binomial LLC, Apache 2.0.
+Character motion: Microsoft Rocketbox avatar animations (MIT), and motion capture from mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Licence texts are in `../kit/people/assets/clips/`.

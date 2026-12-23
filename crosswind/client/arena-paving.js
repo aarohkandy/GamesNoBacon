@@ -41,8 +41,6 @@ export function layStreets(frame, atlas) {
   for (const [x,z] of [[-6,26],[7.45,-25],[7.3,10.15],[-11.45,-11.2],[-28.44,-16.2],[28.4,-3.1]]) {
     world.top(x,.018,z,.76,.76,0xb3aba0,'graphics',atlas.hatch)
   }
-  // The harbour survey mark identifies Quay even when looking straight down.
-  world.top(0,.019,25.64,3.06,3.06,0xf5e7cf,'graphics',atlas.compass)
   // The survey crew painted paired chevrons over the pavers at each fork.
   // Keeping the same stone coordinates carries the grout through the paint.
   function chevrons(x,z,nx,nz,color) {
@@ -53,7 +51,7 @@ export function layStreets(frame, atlas) {
       mark.quad('paving',color,p(0,.23),p(.54,-.08),p(.54,-.253),p(0,.057))
     }
   }
-  const jetty = 0xcc6c42, atrium = 0x39858a
+  const jetty = 0xa8684c, atrium = 0x4a767c
   for (const z of [25.64,-25.84]) {
     chevrons(-2.65,z,-1,0,jetty)
     chevrons(2.65,z,1,0,atrium)

@@ -5,6 +5,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
 import { createActor } from './cast.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { setFor, castFor, shotFor, daylight, tide } from './shots.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
@@ -15,6 +16,8 @@ import { moveFor } from './moves.js';
 import { inFrame } from './state.js';
 import { endings, framing } from './endings.js';
 import { makeProp } from './props.js';
+import { createHand } from './sets/hand.js';
+import { makePaper } from './sets/paper.js';
 
 const UP = T.Object3D.DEFAULT_UP;
 // The sea gate is one place seen from a few fixed marks: [camera, target, fov].
@@ -110,8 +113,18 @@ const fleets = {
 // Where people still waiting to be taken off stand.
 const waiting = {quay:[[-2.6,0,-22],[-1.9,0,-21.4],[2,0,-19]], heights:[[-2.4,0,.9],[2.3,0,-.9]]};
 
+// What is held up to be looked at in each place (hold.js MOMENTS).
+const PAPERS = {lane:['order', 'tag'], wheelhouse:['photo', 'order']};
+const HANDS = ['lane', 'quay', 'wheelhouse', 'memory'];
+// Where the camera goes to work on a thing, from the thing.
+const VIEWS = {lantern:[.55, .42, .8], poster:[.55, -.05, 1.35], engine:[.3, .42, .85], wheel:[.55, .3, 1.55], rope:[.75, .2, 1.25]};
+
 // The night bag and what is in it, and the lantern on its own.
-function delivery(quality) {
+const tmpBox = new T.Vector3();
+let scanned = null;
+const nightBag = () => scanned ??= new GLTFLoader().loadAsync(new URL('../../assets/models/sets/vintage_suitcase/vintage_suitcase.gltf', import.meta.url).href)
+  .then(g => g.scene).catch(() => null);
+function delivery(quality, scan) {
   const group = new T.Group();
   const made = [];
   const mat = (color, roughness, metalness = 0) => {
@@ -127,14 +140,28 @@ function delivery(quality) {
     into.add(mesh);
     return mesh;
   };
-  const wood = mat(0x2a1a10, .75), leather = mat(0x33231a, .55), brass = mat(0xb58a45, .38, .9);
+  const wood = mat(0x2a1a10, .75), brass = mat(0xb58a45, .38, .9);
   const paper = mat(0xbdb198, .9), red = mat(0x7d1f17, .5);
   add(new RoundedBoxGeometry(.9, .07, .55, 2, .012), wood, 0, -.035, 0);
   const bag = new T.Group();
   group.add(bag);
-  add(new RoundedBoxGeometry(.46, .1, .34, 4, .045), leather, -.06, .05, -.02, bag);
-  add(new RoundedBoxGeometry(.46, .025, .2, 3, .012), leather, -.06, .11, -.16, bag).rotation.x = .75;
-  add(new T.TorusGeometry(.19, .012, 8, 40, Math.PI), leather, -.06, .03, -.19, bag).rotation.x = -1.35;
+  // the night bag: a scanned leather case lying open-side up
+  if (scan) {
+    const size = new T.Box3().setFromObject(scan).getSize(new T.Vector3());
+    const flip = size.y > size.z; // some scans stand on edge
+    const laid = new T.Group();
+    laid.add(scan);
+    if (flip) laid.rotation.x = -Math.PI / 2;
+    laid.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(laid), span = box.getSize(new T.Vector3());
+    const fit = new T.Vector3(.48 / span.x, .1 / span.y, .34 / span.z);
+    const holder = new T.Group();
+    holder.add(laid);
+    laid.position.sub(box.getCenter(tmpBox));
+    holder.scale.copy(fit);
+    holder.position.set(-.06, .05, -.02);
+    bag.add(holder);
+  }
   const pencil = add(new T.CylinderGeometry(.009, .009, .19, 6), red, -.2, .112, .05, bag);
   pencil.rotation.set(0, .5, Math.PI / 2);
   const keyRing = add(new T.TorusGeometry(.022, .006, 8, 20), brass, -.02, .108, .03, bag);
@@ -227,7 +254,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       };
       let props = null;
       if (name === 'deck' || name === 'wheelhouse' || name === 'lane') {
-        props = delivery(quality);
+        const scan = (await nightBag())?.clone(true);
+        scan?.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+        props = delivery(quality, scan);
         const rest = anchor(name === 'deck' ? 'bench' : name === 'lane' ? 'bag' : 'table');
         props.group.position.copy(rest.p);
         if (rest.p.y < floor + .25) props.group.position.y = floor + .62;
@@ -238,6 +267,37 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
+      set.papers = {};
+      for (const kind of PAPERS[name] ?? []) {
+        const sheet = set.papers[kind] = await makePaper({renderer, own:x => x}, kind);
+        sheet.visible = false;
+        scene.add(sheet);
+      }
+      if (HANDS.includes(name)) {
+        set.hand = await createHand(renderer).catch(error => (console.warn('Afterlight hand missing', error), null));
+        if (set.hand) scene.add(set.hand.root);
+      }
+      if (name === 'quay' || name === 'wheelhouse') {
+        const stuff = set.tackle = new T.Group();
+        stuff.visible = false;
+        if (name === 'quay') { // the mooring line
+          const hemp = new T.MeshStandardMaterial({color:0x8a7452, roughness:1});
+          stuff.add(new T.Mesh(new T.BufferGeometry(), hemp));
+          stuff.children[0].frustumCulled = false;
+        } else { // the lantern going into its socket on the engine casing
+          const lantern = createLantern({quality});
+          const box = new T.Box3().setFromObject(lantern.group), size = box.getSize(new T.Vector3());
+          lantern.group.scale.setScalar(.3 / size.y);
+          lantern.group.position.y = -box.min.y * .3 / size.y;
+          const iron = new T.MeshStandardMaterial({color:0x2b2a27, roughness:.55, metalness:.8});
+          const casing = new T.Mesh(new RoundedBoxGeometry(.42, .16, .3, 3, .025), iron);
+          casing.position.y = -.09;
+          const collar = new T.Mesh(new T.TorusGeometry(.085, .016, 10, 40).rotateX(Math.PI / 2), new T.MeshStandardMaterial({color:0xa98445, roughness:.38, metalness:.9}));
+          stuff.add(casing, collar, lantern.group);
+          stuff.userData.lantern = lantern.group;
+        }
+        scene.add(stuff);
+      }
       await compile(set);
       return set;
     })();
@@ -909,6 +969,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
+    if (!walking) acting(current, dt);
     // update() sets every practical from its base each frame, so this does not compound
     if (dim < 1) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
     // the wheelhouse's own warm key at full strength burned nose tips and lips orange in close-ups
@@ -920,6 +981,114 @@ export function createFilm(host, {quality = 'high'} = {}) {
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
+  // --- playing: the thing being worked on (hold.js draws the verb, this moves the picture and the world)
+  let act = null;
+  const spot = new T.Vector3(), from = new T.Vector3(), aimed = new T.Vector3();
+  const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
+
+  function thing(set, target, out) {
+    if (target === 'engine') return out.copy(set.anchor('sil_helm').p).add(tmp.set(.5, .9, -.3));
+    if (target === 'lantern' && set.data.lantern) return set.data.lantern.getWorldPosition(out).add(tmp.set(0, .17, 0));
+    if (target === 'lantern' && set.props) return set.props.mark('lamp', out);
+    if (set.data.anchors[target]) return out.copy(set.anchor(target).p);
+    const who = set.actors[line.who]?.root.visible ? set.actors[line.who] : Object.values(set.actors).find(a => a.root.visible);
+    return who ? who.head(out) : out.set(0, 1.3, -1);
+  }
+
+  function acting(set, dt) {
+    if (!act || act.set !== set) return;
+    const {target, world, paper, kind} = act;
+    act.age += dt;
+    act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
+    const k = act.shown, come = api.motion ? smooth(act.age / .9) : 1;
+    if (!act.offer && VIEWS[target]) {
+      thing(set, target, spot);
+      from.copy(spot).add(tmp.set(...VIEWS[target]));
+      camera.position.lerp(from, come);
+      aimed.copy(lookAt.copy(spot)).sub(camera.position).normalize();
+      camera.getWorldDirection(tmp);
+      camera.lookAt(tmp.lerp(aimed, come).add(camera.position));
+      camera.fov = T.MathUtils.lerp(act.fov, 34, come);
+      lens.set({dof:{focus:camera.position.distanceTo(spot), aperture:.25}});
+    } else if (kind === 'look' && !paper) { // lean in and look
+      thing(set, target, spot);
+      camera.getWorldDirection(aimed);
+      tmp.copy(spot).sub(camera.position).normalize();
+      camera.lookAt(aimed.lerp(tmp, smooth(k * 2) * .8).add(camera.position));
+      camera.fov = act.fov * (1 - .28 * smooth(k * 1.6));
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const tan = Math.tan(camera.fov * Math.PI / 360);
+    let held = false;
+    if (paper && set.papers[paper]) { // up into the light, in your hand
+      const sheet = set.papers[paper], height = sheet.geometry.parameters.height;
+      const far = height / (1.25 * tan), up = smooth(Math.max(k * 1.8, act.age / 1.2));
+      sheet.visible = true;
+      sheet.quaternion.copy(camera.quaternion);
+      sheet.rotateX(-.12);
+      sheet.rotateZ(.045);
+      sheet.position.set(.12 * far * tan, (-.05 - 1.6 * (1 - up)) * far * tan, -far).applyMatrix4(camera.matrixWorld);
+      sheet.material.emissiveIntensity = .32;
+      spot.set(sheet.geometry.parameters.width * .34, -height * .36, .01).applyQuaternion(sheet.quaternion).add(sheet.position);
+      held = true;
+    } else if (world === 'line' && set.tackle) {
+      const sil = set.actors.sil;
+      const a = sil ? sil.hand(new T.Vector3()) : set.anchor('gangway').p.clone().setY(1);
+      const far = .62, b = new T.Vector3(.2 * far * tan, -.34 * far * tan, -far).applyMatrix4(camera.matrixWorld);
+      const end = a.clone().lerp(b, smooth(k * 1.5));
+      const mid = a.clone().lerp(end, .5);
+      mid.y -= .08 + .5 * (1 - k);
+      const rope = set.tackle.children[0];
+      rope.geometry.dispose();
+      rope.geometry = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, mid, end), 20, .014, 7);
+      set.tackle.visible = true;
+      spot.copy(end);
+    } else if (!paper) thing(set, target, spot);
+    if (world === 'plug' && set.tackle) {
+      thing(set, 'engine', set.tackle.position);
+      const lamp = set.tackle.userData.lantern;
+      lamp.position.x = lamp.position.z = 0;
+      lamp.position.y = .22 * (1 - smooth(k * 1.4));
+      lamp.rotation.y = k * Math.PI * 1.5;
+      set.tackle.visible = true;
+      spot.copy(set.tackle.position).add(tmp.set(.05, .24 - .14 * k, .06));
+      set.flame.position.copy(set.tackle.position).y += .16;
+      set.flame.intensity = .5 + 2.2 * k * k;
+      set.flame.visible = true;
+    }
+    if (world === 'shutter') set.data.shine(.07 + 1.3 * k);
+    if (world === 'peel') set.data.peel?.(k);
+    if (world === 'bell') set.data.pull?.(k);
+    if (world === 'release') set.data.hold?.(k < 1 ? -.2 * k + Math.sin(time * 31) * .03 * k : null);
+    if (world === 'together') set.data.hold?.(-.5 - 2.4 * k);
+    act.at.copy(spot);
+    // the hand stands a fixed size in the picture, on the line from the eye to the thing
+    if (set.hand) {
+      set.hand.root.visible = !act.offer && !(act.done && act.age > act.done + .5);
+      if (set.hand.root.visible) {
+        const distance = camera.position.distanceTo(spot);
+        const near = held || world === 'line' || world === 'plug' ? distance : Math.min(distance, .3 / (.62 * tan));
+        tmp2.copy(spot).sub(camera.position).setLength(near).add(camera.position);
+        // coming in from below, and drawn after it arrives
+        tmp2.addScaledVector(tmp.setFromMatrixColumn(camera.matrixWorld, 1), -(1 - smooth(act.age / .5)) * near * tan);
+        const twist = kind === 'turn' ? k * 2.6 : 0;
+        set.hand.pose(camera, tmp2, held ? .5 : smooth(k * 2), twist);
+      }
+    }
+  }
+
+  function clearAct() {
+    if (!act) return;
+    const {set, fov} = act;
+    for (const sheet of Object.values(set.papers ?? {})) sheet.visible = false;
+    if (set.hand) set.hand.root.visible = false;
+    if (set.tackle) set.tackle.visible = false;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    act = null;
+  }
+
   function onScreen(point) {
     const p = point.clone().project(camera);
     if (p.z > 1) return null;
@@ -978,6 +1147,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       lastSpec = same;
       face = null;
       squeeze = flare = null;
+      clearAct();
       const request = ++token;
       // the person who was speaking a moment ago must not linger into the next set
       // main.js holds the line's voice until this settles
@@ -1092,6 +1262,22 @@ export function createFilm(host, {quality = 'high'} = {}) {
     },
     shotKey:'',
     place:'',
+    /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
+    act(want) {
+      if (dead || !current || walking) return null;
+      clearAct();
+      const mine = act = {...want, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3()};
+      thing(current, want.target, mine.at);
+      return {
+        at() {
+          const point = mine.at.clone().project(camera);
+          const x = T.MathUtils.clamp((point.x + 1) / 2, .12, .88), y = T.MathUtils.clamp((1 - point.y) / 2, .16, .78);
+          return {x:canvas.offsetLeft + x * canvas.clientWidth, y:canvas.offsetTop + y * canvas.clientHeight};
+        },
+        progress(p, done) { mine.p = p; if (done && !mine.done) mine.done = mine.age || .001; },
+        end() { if (act === mine) clearAct(); },
+      };
+    },
     /** A timed choice closing in (beats.js pressure), or a hold. null lets go. */
     pressure(value) { squeeze = value; },
     /** The flame stands up once for each knock. */

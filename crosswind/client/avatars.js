@@ -1,12 +1,26 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { captured, createHuman, humansReady, layers, loadHumans, ranged, scales, variants } from './avatar-humans.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createPoser } from './avatar-pose.js';
 
-// Players are posed procedurally on the human skeleton, matched to the server
-// hit zones in shared/physics.js (eye 1.55 standing, 1.02 crouched).
-export { loadHumans };
+// Players are the shared cast (kit/people): strikers against company men. The kit acts
+// (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
+// to the hit zones in shared/physics.js (eye 1.55 standing, 1.02 crouched).
+export const layers = { near: 1, mirror: 2, shadow: 3 };
+const farRange = 18;
+const cast = { a: [1, 2, 3, 4].map(i => 'striker_' + i), b: [1, 2, 3, 4].map(i => 'company_' + i) };
+// The kit is imported when first wanted, so the server and the tests need not resolve it.
+let kit, loading;
+/** @param {{ headless?: boolean, renderer?: any }} [options] */
+export function loadHumans({ headless = typeof window === 'undefined', renderer } = {}) {
+  if (headless && !renderer) return Promise.resolve();
+  loading ??= import('../../kit/people/people.js').then(async module => {
+    if (renderer) module.setRenderer(renderer);
+    const names = [...cast.a, ...cast.b];
+    await Promise.all(/** @type {const} */ (['near', 'far']).map(lod => module.preload(names, { lod })));
+    kit = module;
+  }).catch(error => { loading = null; console.error('Players failed to load', error); });
+  return loading;
+}
 
 const groundMat = new THREE.MeshBasicMaterial({
   vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
@@ -50,83 +64,6 @@ function projectShadow(geometry, id, x, z, rx, rz, yaw, alpha) {
     position.setXYZ(center + i + 1, x + c * dx + s * dz, 0, z + c * dz - s * dx);
   }
 }
-const clamp = THREE.MathUtils.clamp;
-
-// Work in continuous world yaw. Each stance foot keeps its own heading until
-// lifted, even when the camera or a network snapshot crosses the +/-PI seam.
-function createPivot() {
-  const shoes = [{ yaw: 0, lift: 0 }, { yaw: 0, lift: 0 }];
-  let previous, lastTime, facing = 0, hips = 0, velocity = 0;
-  let active = -1, phase = 0, from = 0, to = 0, turning = false;
-
-  function advance(yaw, time, step, reset, walking, moving, crouch) {
-    if (previous == null || reset || time - lastTime > 0.45 || time < lastTime) {
-      facing = hips = yaw;
-      velocity = 0;
-      active = -1;
-      turning = false;
-      for (const shoe of shoes) { shoe.yaw = yaw; shoe.lift = 0; }
-    } else {
-      facing += Math.atan2(Math.sin(yaw - previous), Math.cos(yaw - previous));
-    }
-    previous = yaw;
-    lastTime = time;
-
-    // Exact critically damped response for this frame's aim sample.
-    const error = hips - facing;
-    const rate = 15 + 8 * moving + 11 * THREE.MathUtils.smoothstep(Math.abs(error), 0.86, 2.4);
-    const decay = Math.exp(-rate * step);
-    const impulse = velocity + rate * error;
-    hips = facing + (error + impulse * step) * decay;
-    velocity = (velocity - rate * impulse * step) * decay;
-
-    if (walking) {
-      active = -1;
-      turning = false;
-      for (const shoe of shoes) {
-        shoe.yaw = THREE.MathUtils.damp(shoe.yaw, hips, 22, step);
-        shoe.lift = THREE.MathUtils.damp(shoe.lift, 0, 24, step);
-      }
-    } else {
-      const left = Math.abs(facing - shoes[0].yaw), right = Math.abs(facing - shoes[1].yaw);
-      if (active < 0) {
-        // Ignore small aim corrections. Once moving, gather the trailing foot.
-        turning = Math.max(left, right) > (turning ? 0.035 : 0.21);
-        if (turning) {
-          active = left === right ? Number(facing < shoes[0].yaw) : Number(right > left);
-          from = to = shoes[active].yaw;
-          phase = 0;
-        }
-      }
-      if (active >= 0) {
-        const foot = shoes[active], anchor = shoes[1 - active];
-        const span = 1.04;
-        if (phase < 0.55) to = clamp(facing, anchor.yaw - span, anchor.yaw + span);
-        const hurry = THREE.MathUtils.smoothstep(Math.max(left, right), 1.1, 2.2);
-        phase = Math.min(1, phase + step / (0.137 + 0.024 * crouch - 0.058 * hurry));
-        foot.yaw = THREE.MathUtils.lerp(from, to, THREE.MathUtils.smoothstep(phase, 0, 1));
-        foot.lift = (0.05 - 0.012 * crouch) * Math.sin(Math.PI * phase) ** 2 * clamp(Math.abs(to - from) * 2, 0.4, 1);
-        if (phase === 1) { foot.lift = 0; active = -1; }
-      }
-      for (let i = 0; i < 2; i++) {
-        if (i !== active) shoes[i].lift = THREE.MathUtils.damp(shoes[i].lift, 0, 24, step);
-      }
-    }
-    // A sustained spin can outrun even the quicker steps. Release both
-    // anchors together at the leg's twist limit so the knees never reverse.
-    const release = clamp(0, hips - 1.2 - Math.min(shoes[0].yaw, shoes[1].yaw),
-      hips + 1.2 - Math.max(shoes[0].yaw, shoes[1].yaw));
-    if (release) {
-      shoes[0].yaw += release;
-      shoes[1].yaw += release;
-      from += release;
-      to += release;
-    }
-    return hips - facing;
-  }
-  return { advance, shoes, offset: i => shoes[i].yaw - facing };
-}
-
 // Another player's gun is two or three draws; its shadow and reflection need one.
 const gunShapes = new Map()
 function standIn(tagger, name) {
@@ -156,6 +93,157 @@ function standIn(tagger, name) {
   return proxy;
 }
 
+const clamp = THREE.MathUtils.clamp;
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Metres a second each captured gait covers at full size, and its cycle in seconds.
+const gaits = {
+  f: { walk: [1.22, 1.2], walk_fast: [1.54, 1.033], run: [2.93, 0.767] },
+  m: { walk: [1.01, 1.2], walk_fast: [1.5, 1.067], run: [3.07, 0.733] },
+};
+// Where the period guns are held, in their own space (muzzle -z, see weapon-guns.js).
+const holds = {
+  rifle: { type: 'rifle', grip: [0, -0.05, 0.12], fore: [0, -0.035, -0.16], mag: [0, -0.09, -0.02], bolt: [0.03, 0.04, 0.05], forward: [0, 0, -1] },
+  pistol: { type: 'pistol', grip: [0, -0.05, 0.12], forward: [0, 0, -1] },
+};
+
+const bandGeometry = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
+const bands = {
+  a: new THREE.MeshStandardMaterial({ color: 0xc4561f, roughness: 0.92, side: THREE.DoubleSide }),
+  b: new THREE.MeshStandardMaterial({ color: 0x3f9c94, roughness: 0.92, side: THREE.DoubleSide }),
+};
+const up = new THREE.Vector3(0, 1, 0);
+// The team armband, on the left sleeve. Bones are in centimetres.
+function armband(person, team) {
+  const arm = person.bones['Bip01 L UpperArm'], fore = person.bones['Bip01 L Forearm'];
+  const band = new THREE.Mesh(bandGeometry, bands[team]);
+  band.name = 'armband';
+  const wide = team === 'b' ? 6.4 : 5.9;
+  band.scale.set(wide, 7, wide);
+  band.position.copy(fore.position).multiplyScalar(0.5);
+  band.quaternion.setFromUnitVectors(up, fore.position.clone().normalize());
+  band.layers.set(layers.near);
+  arm.add(band);
+  return band;
+}
+
+// One person at two levels of detail. The near one acts; the far one copies its bones and
+// is also what casts the shadow and shows in the puddles.
+function createBody(team, variant) {
+  const name = cast[team][variant];
+  const near = kit.createPerson(name, { lod: 'near' }), far = kit.createPerson(name, { lod: 'far' });
+  near.root.updateMatrixWorld(true);
+  // Head bone at 1.52 m puts the crown inside the server's head zone.
+  const scale = 1.52 / near.bones['Bip01 Head'].getWorldPosition(new THREE.Vector3()).y;
+  for (const person of [near, far]) {
+    person.root.scale.setScalar(scale);
+    person.root.rotation.y = Math.PI;
+  }
+  const band = armband(near, team);
+  const copies = Object.entries(far.bones).filter(([key]) => near.bones[key]).map(([key, bone]) => [bone, near.bones[key]]);
+  const caps = [];
+  for (const mesh of [...near.meshes, ...far.meshes]) {
+    if (mesh.material.name === 'cap') caps.push(mesh);
+  }
+  for (const mesh of near.meshes) mesh.castShadow = false;
+  let away;
+  function range(distance) {
+    const next = distance > farRange;
+    if (next === away) return;
+    away = next;
+    for (const mesh of near.meshes) mesh.visible = !away;
+    band.visible = !away;
+    for (const mesh of near.meshes) mesh.layers.set(layers.near);
+    for (const mesh of far.meshes) {
+      if (away) mesh.layers.set(0);
+      else {
+        mesh.layers.set(layers.shadow);
+        mesh.layers.enable(layers.mirror);
+      }
+    }
+  }
+  range(0);
+  function mirror() {
+    far.root.position.copy(near.root.position);
+    far.root.quaternion.copy(near.root.quaternion);
+    for (const [to, from] of copies) {
+      to.position.copy(from.position);
+      to.quaternion.copy(from.quaternion);
+    }
+  }
+  return {
+    near, far, scale, range, mirror, caps, sex: near.spec.sex === 'm' ? 'm' : 'f',
+    dispose() {
+      band.removeFromParent();
+      near.dispose();
+      far.dispose();
+    },
+  };
+}
+
+// Crouching, on top of whatever the kit is doing: the hips drop and the legs fold under
+// them, the chest leans while arms and head keep their direction, so the gun still points
+// where the server says and the hands stay on it.
+const _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _d = new THREE.Vector3(), _e = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion();
+const _right = new THREE.Vector3(), _forward = new THREE.Vector3(), _shoulder = new THREE.Vector3();
+const footWas = [new THREE.Vector3(), new THREE.Vector3()], footTurn = [new THREE.Quaternion(), new THREE.Quaternion()];
+function turnBone(bone, rotation) {
+  bone.parent.getWorldQuaternion(_r);
+  bone.quaternion.premultiply(_q.copy(_r).invert().multiply(rotation).multiply(_r));
+  bone.updateWorldMatrix(false, true);
+}
+const swing = new THREE.Quaternion();
+function swingTo(bone, child, target) {
+  bone.getWorldPosition(_d);
+  child.getWorldPosition(_e).sub(_d).normalize();
+  turnBone(bone, swing.setFromUnitVectors(_e, _c.copy(target).sub(_d).normalize()));
+}
+/** Returns how far the shoulders moved, in world metres. */
+function stoop(body, drop, lean, facing) {
+  const { bones, root } = body.near;
+  root.updateWorldMatrix(true, true);
+  _forward.set(-Math.sin(facing), 0, -Math.cos(facing));
+  _right.set(Math.cos(facing), 0, -Math.sin(facing));
+  const clavicles = [bones['Bip01 L Clavicle'], bones['Bip01 R Clavicle']];
+  clavicles[0].getWorldPosition(_shoulder);
+  const legs = ['L', 'R'].map(s => [bones[`Bip01 ${s} Thigh`], bones[`Bip01 ${s} Calf`], bones[`Bip01 ${s} Foot`]]);
+  for (const [i, [, , foot]] of legs.entries()) {
+    foot.getWorldPosition(footWas[i]);
+    foot.getWorldQuaternion(footTurn[i]);
+  }
+  const pelvis = bones['Bip01 Pelvis'];
+  pelvis.getWorldPosition(_p).addScaledVector(_forward, -0.3 * drop);
+  _p.y -= drop;
+  pelvis.position.copy(pelvis.parent.worldToLocal(_p));
+  pelvis.updateWorldMatrix(false, true);
+  const bend = new THREE.Quaternion().setFromAxisAngle(_right, -lean / 2);
+  turnBone(bones['Bip01 Spine'], bend);
+  turnBone(bones['Bip01 Spine1'], bend);
+  bend.setFromAxisAngle(_right, lean);
+  // The arms and head hang from the neck: turning it back keeps the gun level.
+  turnBone(bones['Bip01 Neck'], bend);
+  for (const [i, [thigh, calf, foot]] of legs.entries()) {
+    thigh.getWorldPosition(_a);
+    calf.getWorldPosition(_b);
+    foot.getWorldPosition(_c);
+    const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c);
+    const way = footWas[i].clone().sub(_a);
+    const distance = clamp(way.length(), Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.998);
+    way.normalize();
+    // Knees go forward.
+    const out = _forward.clone().addScaledVector(way, -_forward.dot(way)).normalize();
+    const along = (l1 * l1 - l2 * l2 + distance * distance) / (2 * distance);
+    const knee = _a.clone().addScaledVector(way, along).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+    swingTo(thigh, calf, knee);
+    swingTo(calf, foot, footWas[i]);
+    foot.parent.getWorldQuaternion(_r);
+    foot.quaternion.copy(_r.invert().multiply(footTurn[i]));
+    foot.updateWorldMatrix(false, true);
+  }
+  return clavicles[0].getWorldPosition(_p).sub(_shoulder);
+}
+
 export function createAthlete(team, createTagger) {
   const group = new THREE.Group();
   group.name = 'Crosswind athlete ' + team;
@@ -172,39 +260,95 @@ export function createAthlete(team, createTagger) {
 
   const rack = new Map();
   const proxies = [];
-  let range = 0, setRange;
   const flashes = new Map();
-  let poser, gun, current, distance = 0, elapsed = 0, stride = 0, crouch = 0, moving = 0, fall = 0, prevAlive = true;
-  let airborne = 0, rhythm = 0, variant = 0, flinch = 0, health = null, fallSign = team === 'a' ? -1 : 1, female = false, hasRhythm = false;
-  const pivot = createPivot();
+  // Aimed at, never drawn: where the server says this player is looking.
+  const sight = new THREE.Object3D(), hand = new THREE.Object3D(), other = new THREE.Object3D();
+  const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
+  const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
+  let body, gun, current, held, range = 0, elapsed = 0, crouch = 0, deploy = 0, fall = 0;
+  let prevAlive = true, variant = 0, rhythm = 0, seeded = false, health = null;
+  let facing = null, key = '', gait = '', phase = 0, rate = 1, staggered = 0, lastFire = 10, reloading = false, planting = false;
+
+  function spawn() {
+    body = createBody(team, variant);
+    group.add(body.near.root, body.far.root);
+    held = facing = null;
+    key = gait = '';
+    phase = rhythm;
+    body.near.act('idle');
+  }
+
+  // Which clip the legs run, how fast, and which way the body turns to run it.
+  function legs(state, speed, step, yaw) {
+    let offset = 0, backwards = false;
+    if (speed > 0.25) {
+      offset = -Math.atan2(state.strafe ?? 0, state.forward ?? 1);
+      if (Math.abs(offset) > 1.9) {
+        offset = wrap(offset - Math.PI);
+        backwards = true;
+      }
+      offset = clamp(offset, -1, 1);
+    }
+    const want = yaw + offset;
+    facing = facing == null || Math.abs(wrap(want - facing)) > 2.4 ? want : facing + wrap(want - facing) * (1 - Math.exp(-14 * step));
+    facing = yaw + clamp(wrap(facing - yaw), -1.1, 1.1);
+    staggered = Math.max(0, staggered - step);
+    if (staggered) return;
+    const next = speed < 0.25 ? 'idle' : speed < 1.9 ? 'walk' : speed < 2.7 ? 'walk_fast' : 'run';
+    let pace = 1;
+    if (next !== 'idle') {
+      const [ground] = gaits[body.sex][next];
+      // A touch of their own, so a squad does not march in step.
+      pace = Math.round(clamp(speed / (ground * body.scale), 0.6, 2.2) / 0.15) * 0.15 * (backwards ? -1 : 1);
+      pace *= 0.97 + 0.06 * (rhythm % 1);
+    }
+    const nextKey = next + pace.toFixed(2);
+    if (nextKey !== key) {
+      const length = next === 'idle' ? 1 : gaits[body.sex][next][1];
+      if (next !== 'idle') {
+        const old = gaits[body.sex][gait]?.[1];
+        phase = old ? phase / old * length : rhythm % length;
+        body.near.play(next, { fade: gait === next ? 0.1 : 0.22, speed: pace, at: phase });
+      } else if (gait !== 'idle') body.near.play('idle', { fade: 0.25 });
+      key = nextKey;
+      gait = next;
+      rate = pace;
+    }
+    if (gait !== 'idle') {
+      const length = gaits[body.sex][gait][1];
+      phase = ((phase + step * rate) % length + length) % length;
+    }
+  }
 
   function update(state, dt) {
-    const step = clamp(dt, 0, 0.1);
+    const step = clamp(dt, 0, 0.05);
     elapsed += step;
     const alive = state.alive !== false;
-    if (!hasRhythm && state.id != null) {
-      // Stable timing per player keeps a squad from marching in lockstep.
+    if (!seeded && state.id != null) {
+      // Stable timing and face per player.
       let hash = 0;
       for (const letter of String(state.id)) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;
-      rhythm = (hash % 89) * 2.39996;
-      stride = rhythm;
-      female = hash % 4 === 3;
-      variant = hash % variants;
-      fallSign = hash % 2 ? 1 : -1;
-      hasRhythm = true;
+      rhythm = (hash % 89) * 0.39996;
+      variant = hash % 4;
+      seeded = true;
     }
-    // The build depends on the player id, so wait for a real state.
-    if (!poser && humansReady() && (state.id != null || dt > 0)) {
-      const sex = female ? 'female' : 'male';
-      const human = createHuman(team, sex, variant);
-      poser = createPoser(group, human, scales[sex], captured(sex));
-      setRange = ranged(human);
+    if (alive && !prevAlive) {
+      // A fresh body: the kit has no way to stand a ragdoll up at once.
+      body?.dispose();
+      body = null;
+      crouch = state.crouch ? 1 : 0;
+      deploy = fall = staggered = 0;
+      health = null;
+      reloading = false;
+      lastFire = 10;
     }
+    const died = !alive && prevAlive;
+    prevAlive = alive;
+    // The person depends on the player id, so wait for a real state.
+    if (!body && kit && (state.id != null || dt > 0)) spawn();
     const time = state.time ?? elapsed;
     const speed = alive ? clamp(state.speed ?? 0, 0, 6) : 0;
     const fireAge = state.fireAge ?? 10;
-    // Captured steps are driven by ground covered, backwards when retreating.
-    distance += speed * step * ((state.forward ?? 1) < -0.3 ? -1 : 1);
     if (state.gun && state.gun !== gun) {
       gun = state.gun;
       if (current) current.visible = false;
@@ -229,50 +373,116 @@ export function createAthlete(team, createTagger) {
         flash.rotation.z = fireAge * 46;
       }
     }
-    const respawn = alive && !prevAlive;
-    if (respawn) { crouch = state.crouch ? 1 : 0; moving = airborne = flinch = 0; health = null; }
-    prevAlive = alive;
-    if (state.hp != null) {
-      if (health != null && state.hp < health) flinch = 1;
-      health = state.hp;
-    }
-    flinch = THREE.MathUtils.damp(flinch, 0, 9, step);
-    fall = alive ? 0 : Math.min(1, fall + step * 1.7);
-    airborne = THREE.MathUtils.damp(airborne, alive && state.grounded === false ? 1 : 0, 22, step);
-    crouch = THREE.MathUtils.damp(crouch, state.crouch ? 1 : 0, 20, step);
-    moving = THREE.MathUtils.damp(moving, Math.min(1, speed / 4.8), 13, step);
-    const walking = speed > 0.35 || state.grounded === false || !alive;
-    const turn = step || state.yaw != null ? (1 - fall) * pivot.advance(state.yaw ?? group.rotation.y,
-      time, step, respawn, walking, moving, crouch) : 0;
-    stride += step * (5.7 + speed * 1.31 + 0.29 * Math.sin(rhythm)) * Math.min(1, speed * 2) * (1 - 0.74 * airborne);
-    shadow.visible = state.grounded !== false;
-    const soles = poser?.pose(socket, {
-      time, speed, stride, distance, variant, crouch, moving, airborne, fall, fallSign, turn, pivot, rhythm, flinch, gun,
-      pitch: clamp(state.pitch ?? 0, -1.18, 1.18), aim: state.aim ? 1 : 0, deploying: state.interact > 0 ? 1 : 0,
-      reload: state.reload > 0 && state.reloadTime > 0 ? Math.sin(Math.PI * clamp(state.reload / state.reloadTime, 0, 1)) : 0,
-      kick: fireAge < 0.18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0,
-      lateral: clamp(state.strafe ?? 0, -1, 1), longitudinal: clamp(state.forward ?? 1, -1, 1), vy: state.vy ?? 0,
-    });
     // No range given (loading screen, tests): leave everything in view.
-    if (state.range != null) {
-      range = state.range;
-      setRange?.(range);
-    }
+    if (state.range != null) range = state.range;
     for (const proxy of proxies) {
       // A gun past 10 m is not missed in a puddle.
       proxy.layers.set(layers.shadow);
       if (range <= 10) proxy.layers.enable(layers.mirror);
     }
-    if (soles && shadow.visible) {
+    shadow.visible = state.grounded !== false;
+    if (!body) return;
+    const { near } = body;
+    const yaw = state.yaw ?? group.rotation.y;
+    const pitch = clamp(state.pitch ?? 0, -1.18, 1.18);
+    fall = alive ? 0 : Math.min(1, fall + step * 1.7);
+    crouch = THREE.MathUtils.damp(crouch, state.crouch ? 1 : 0, 14, step);
+    deploy = THREE.MathUtils.damp(deploy, alive && state.interact > 0 ? 1 : 0, 9, step);
+    group.updateWorldMatrix(true, false);
+    // The game owns where a player is; the kit's own shoves last one frame.
+    if (alive) {
+      near.root.position.set(0, 0, 0);
+      legs(state, speed, step, yaw);
+      near.root.rotation.y = Math.PI + wrap(facing - group.rotation.y);
+    }
+    if (state.hp != null) {
+      if (health != null && state.hp < health && alive) {
+        const blow = state.blow, heavy = health - state.hp >= 45;
+        _a.set(blow?.dx ?? Math.sin(yaw), 0, blow?.dz ?? Math.cos(yaw));
+        const stumble = heavy && speed < 0.25;
+        near.hit(_a, stumble ? 1.1 : clamp((health - state.hp) / 50, 0.4, 0.9));
+        if (stumble) {
+          staggered = 0.8;
+          key = gait = '';
+        }
+      }
+      health = state.hp;
+    }
+    const wanted = current && alive && !(deploy > 0.5) ? gun : null;
+    if (wanted !== held) {
+      if (wanted) near.hold(socket, 'right', gun === 'pulse' ? holds.pistol : holds.rifle);
+      else near.hold(null, 'right');
+      held = wanted;
+      reloading = false;
+    }
+    if (died) {
+      const blow = state.blow;
+      // Without a direction he goes over backwards, away from where he faced.
+      near.fall(_a.set(blow?.dx ?? Math.sin(yaw), 0, blow?.dz ?? Math.cos(yaw)).clone());
+      near.hold(null, 'right');
+      held = null;
+      dropped.at.copy(socket.position);
+      dropped.turn.copy(socket.quaternion);
+    }
+    // The game drops the dead man's cap on the street: never show two.
+    for (const mesh of body.caps) mesh.visible = alive && (range <= farRange || body.far.meshes.includes(mesh));
+    if (alive) {
+      sight.position.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
+        .multiplyScalar(30).add(group.getWorldPosition(_b));
+      sight.position.y += state.crouch ? 1.02 : 1.55;
+      if (held) near.aim(sight);
+      const reload = state.reload > 0;
+      if (reload && !reloading && held) near.reload();
+      reloading = reload;
+      if (fireAge < lastFire && fireAge < 0.1) near.fire();
+      lastFire = fireAge;
+      // Both hands go to the wire set in front of him.
+      const busy = deploy > 0.5;
+      if (busy) {
+        const wobble = Math.sin(time * 9 + rhythm) * 0.025;
+        hand.position.set(0.1, 0.72 - 0.35 * crouch + wobble, -0.42);
+        other.position.set(-0.11, 0.72 - 0.35 * crouch - wobble, -0.4);
+        group.localToWorld(hand.position);
+        group.localToWorld(other.position);
+      }
+      if (busy !== planting) {
+        near.reach('right', busy ? hand : null);
+        near.reach('left', busy ? other : null);
+        planting = busy;
+      }
+    }
+    near.update(step);
+    // The kit keeps the trunk on the floor but not the toes.
+    if (!alive) near.root.position.y = 0.05 * fall;
+    if (alive) {
+      const drop = 0.4 * crouch + 0.07 * deploy, lean = 0.6 * crouch + 0.22 * deploy;
+      if (drop > 0.001) {
+        const moved = stoop(body, drop, lean, facing);
+        if (held) socket.position.add(moved.applyQuaternion(group.getWorldQuaternion(_q).invert()));
+      }
+      socket.visible = deploy <= 0.5;
+    } else {
+      // The gun leaves the hands and settles flat beside the body.
+      const k = fall * fall;
+      socket.position.copy(dropped.at).lerp(rest, k);
+      socket.quaternion.copy(dropped.turn).slerp(flat, k);
+      socket.visible = true;
+    }
+    body.range(range);
+    body.mirror();
+    if (shadow.visible) {
       const drop = THREE.MathUtils.smoothstep(fall, 0, 1);
-      for (const [i, sole] of soles.entries()) {
-        const height = Math.max(0, sole.y);
-        projectShadow(shadow.geometry, 1 + i, sole.x, sole.z, .17 + .34 * height, .28 + .22 * height,
-          sole.yaw, .96 * Math.exp(-9 * height) * (1 - drop));
+      group.updateWorldMatrix(false, true);
+      for (const [i, side] of ['L', 'R'].entries()) {
+        group.worldToLocal(near.bones[`Bip01 ${side} Foot`].getWorldPosition(_b));
+        const height = Math.max(0, _b.y - 0.1);
+        const turn = near.root.rotation.y - Math.PI;
+        projectShadow(shadow.geometry, 1 + i, _b.x - 0.055 * Math.sin(turn), _b.z - 0.055 * Math.cos(turn),
+          .17 + .34 * height, .28 + .22 * height, turn, .96 * Math.exp(-9 * height) * (1 - drop));
       }
       shadow.position.y = state.mapId === 'storm' ? .013 : .023;
-      projectShadow(shadow.geometry, 0, 0, 0, .52 + .72 * drop, .46 + .14 * moving + .2 * drop,
-        turn * (1 - drop), .72 + .1 * crouch + .16 * drop);
+      projectShadow(shadow.geometry, 0, 0, 0, .52 + .72 * drop, .46 + .14 * Math.min(1, speed / 4.8) + .2 * drop,
+        (near.root.rotation.y - Math.PI) * (1 - drop), .72 + .1 * crouch + .16 * drop);
       shadow.geometry.attributes.position.needsUpdate = true;
       shadow.geometry.attributes.color.needsUpdate = true;
     }
@@ -280,9 +490,9 @@ export function createAthlete(team, createTagger) {
 
   update({ alive: true }, 0);
   function dispose() {
-    poser?.dispose();
+    body?.dispose();
     shadow.geometry.dispose();
-    // Guns and human geometry are shared. Flashes belong only to this rig,
+    // Guns and people are shared. Flashes belong only to this rig,
     // with one material shared between each flash's two elements.
     for (const flash of flashes.values()) {
       const materials = new Set();
@@ -295,5 +505,5 @@ export function createAthlete(team, createTagger) {
     flashes.clear();
     rack.clear();
   }
-  return { group, update, dispose };
+  return { group, update, dispose, setWet: value => kit?.setWet(value) };
 }
