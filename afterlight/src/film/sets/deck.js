@@ -21,7 +21,7 @@ export default async function deck(kit) {
   const low = kit.quality === 'low';
   const deckMirror = L.createMirror(kit, 0, low ? 480 : 720, low ? 270 : 405);
   const seaMirror = L.createMirror(kit, WATER, low ? 384 : 512, low ? 216 : 288);
-  const fog = new T.FogExp2(0x07141a, .016);
+  const fog = new T.FogExp2(0x111c28, .014);
   L.wet(kit.materials.deck, { time }, deckMirror, { puddles: .9 });
 
   batch.base.makeTranslation(0, 0, 5.5).multiply(new T.Matrix4().makeRotationY(PI / 2));
@@ -40,19 +40,22 @@ export default async function deck(kit) {
   batch.add('whitePaint', cyl(.045, .038, .09, 14, true), { p: [-1.8, .505, 1.75] });
   batch.add('whitePaint', new T.TorusGeometry(.025, .007, 6, 12), { p: [-1.75, .505, 1.75] });
 
-  // Starboard: the quay she is tied to, with a lamp standard and posts.
-  batch.add('stone', box(3.4, 2.4, 26), { p: [8, -1.2, -2], tint: 0x6a6a62 });
-  batch.add('stone', box(3.6, .2, 26), { p: [8, .05, -2] });
-  for (let z = 8; z > -14; z -= 2.6) batch.add('timber', cyl(.13, .15, 2.4, 9), { p: [6.2, -.9, z], tint: 0x55504a });
+  // Starboard: the quay she is tied to, with a lamp standard and posts. The boat floats, so a
+  // rising port shows as this shore and the city sinking past her.
+  const shore = new T.Group(), shoreBatch = L.createBatch(kit);
+  group.add(shore);
+  shoreBatch.add('stone', box(3.4, 2.4, 26), { p: [8, -1.2, -2], tint: 0x6a6a62 });
+  shoreBatch.add('stone', box(3.6, .2, 26), { p: [8, .05, -2] });
+  for (let z = 8; z > -14; z -= 2.6) shoreBatch.add('timber', cyl(.13, .15, 2.4, 9), { p: [6.2, -.9, z], tint: 0x55504a });
   for (const z of [3, -5]) {
-    batch.add('iron', cyl(.16, .2, .55, 12), { p: [6.8, .4, z] });
-    batch.add('rope', tube([[6.8, .55, z], [4.4, -.2, z - .6], [2.6, .36, z - .2]], .028, 20));
+    shoreBatch.add('iron', cyl(.16, .2, .55, 12), { p: [6.8, .4, z] });
+    shoreBatch.add('rope', tube([[6.8, .55, z], [4.4, -.2, z - .6], [2.6, .36, z - .2]], .028, 20));
   }
-  batch.add('iron', cyl(.06, .1, 4.4, 10), { p: [7.2, 2.2, -2.4] });
-  batch.add('iron', tube([[7.2, 4.3, -2.4], [7, 4.6, -2.4], [6.5, 4.5, -2.4]], .03, 14));
-  const quayLamp = L.lantern(kit, batch, group, [6.45, 4.25, -2.4], { power: 40, distance: 20, size: 1.4 });
-  for (const z of [1.4, .5, -.5]) batch.model(models.Barrel_01, { p: [7.6, .15, z - 4], tint: 0x4a4440 });
-  batch.model(models.wooden_crate_02, { p: [7.8, .15, 1], r: [0, .4, 0] });
+  shoreBatch.add('iron', cyl(.06, .1, 4.4, 10), { p: [7.2, 2.2, -2.4] });
+  shoreBatch.add('iron', tube([[7.2, 4.3, -2.4], [7, 4.6, -2.4], [6.5, 4.5, -2.4]], .03, 14));
+  const quayLamp = L.lantern(kit, shoreBatch, shore, [6.45, 4.25, -2.4], { power: 40, distance: 20, size: 1.4 });
+  for (const z of [1.4, .5, -.5]) shoreBatch.model(models.Barrel_01, { p: [7.6, .15, z - 4], tint: 0x4a4440 });
+  shoreBatch.model(models.wooden_crate_02, { p: [7.8, .15, 1], r: [0, .4, 0] });
   // A lantern on a bent stanchion by the port rail keys the two faces from the side.
   rod(batch, 'iron', [-1.85, 0, -2.45], [-1.85, 2.55, -2.45], .025);
   batch.add('iron', tube([[-1.85, 2.55, -2.45], [-1.75, 2.72, -2.4], [-1.5, 2.7, -2.33], [-1.45, 2.56, -2.3]], .014, 14));
@@ -61,21 +64,22 @@ export default async function deck(kit) {
 
   batch.build(group);
   L.blockers(kit, group, [[3.7, 2.4, 9.6, 0, 1.2, 7.3], [2.7, 1.9, 2.5, 0, 3.4, 4.2]]);
-  L.createCity(kit, group, {
+  shoreBatch.build(shore);
+  L.createCity(kit, shore, {
     waterY: WATER, seed: 9,
     arcs: [[-58, -20, 120, PI / 2, 3], [-8, -82, 110, 0, 3], [44, -24, 80, -PI / 2, 2], [-6, 70, 110, PI, 2],
       [-60, -76, 45, PI / 4, 2], [46, -74, 50, -PI / 4, 2], [46, 52, 45, -3 * PI / 4, 2], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
-  const moon = new T.DirectionalLight(0x7fb6d4, 1.3);
+  const moon = new T.DirectionalLight(0x93aecb, 1.3);
   moon.position.set(-6, 11, -2);
-  group.add(moon, new T.HemisphereLight(0x315f70, 0x11100e, 1.5));
+  group.add(moon, new T.HemisphereLight(0x45586e, 0x161210, 1.6));
   // Warm spill from the wheelhouse lamp keys both faces and throws soft shadows.
   const key = L.createSpotKey({ intensity: 26, distance: 12, angle: 1 });
   key.position.set(.5, 3.2, 2.7);
   key.target.position.set(-.3, .5, -.6);
   group.add(key, key.target);
-  const fill = new T.PointLight(0x3d7f9a, 5, 9, 2);
+  const fill = new T.PointLight(0x6a86a8, 5, 9, 2);
   fill.position.set(-3.6, 1.8, -2.6);
   group.add(fill);
 
@@ -87,11 +91,12 @@ export default async function deck(kit) {
 
   return {
     group, fog, time, practicals,
-    background: new T.Color(0x07141a),
+    background: new T.Color(0x111c28),
     exposure: 1.15,
     envIntensity: .9,
     envAt: [-.5, 1.6, -1],
-    mirrors: [deckMirror, seaMirror].filter(Boolean),
+    mirrors: [deckMirror, seaMirror],
+    water(m) { shore.position.y = -m; },
     hide: [water, rain, splashes, ...group.children.filter(o => o.name === 'deck')],
     anchors: {
       mara: { p: [-.62, 0, -.35], yaw: PI / 2 },

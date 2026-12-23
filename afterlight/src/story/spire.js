@@ -52,7 +52,7 @@ export const spire = [
     ['Teo', 'Mara, I’ll talk to them. Just don’t put us in a cabinet where anyone can come and take us out.', 'teo'],
     ['Clerk', 'Ten seconds to the top of the disc, Miss Venn.'],
   ], [
-    wire('cut', 'Lower the needle', 'case', { set: { spireRecord: true }, bond: { teo: -1 }, hint: 'Give the city a permanent record.' }),
+    wire('cut', 'Lower the needle', 'case', { hold: { mode: 'keep', seconds: 2 }, set: { spireRecord: true }, bond: { teo: -1 }, hint: 'Give the city a permanent record.' }),
     wire('private', 'Promise Teo there’ll be no copy', 'case', { set: { spireRecord: false }, bond: { teo: 1 } }),
     wire('slip', 'Ines takes the microphone', 'orders', { timeout: true, set: { spirePatch: 'director' } }),
   ], 10),

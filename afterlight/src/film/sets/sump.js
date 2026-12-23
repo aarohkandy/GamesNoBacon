@@ -1,0 +1,386 @@
+// The sump: an iron pump hall under the port. A four metre tide wheel turns in a flooded pit,
+// the pressure dial has an enamel mug left on it, and the black water comes up over the night.
+// People stand on the plate floor (y = 0); the wheel and back wall are towards -Z.
+import * as T from 'three';
+import * as L from './lib.js';
+
+const { box, cyl, rod, tube, rng, V } = L;
+const PI = Math.PI;
+const EDGE = -1.4;           // where the floor stops and the pit begins
+const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
+const WATER = -.95;          // surface at +0 m; +0.9 m stops just under the plates
+const MODELS = ['Barrel_01', 'wooden_crate_02', 'wooden_bucket_01', 'old_tyre'];
+
+export default async function sump(kit) {
+  L.commonMaterials(kit);
+  const models = await kit.models(MODELS);
+  const group = new T.Group();
+  group.name = 'Sump';
+  const batch = L.createBatch(kit);
+  const r = rng(31);
+  const time = { value: 0 };
+  const fog = new T.FogExp2(0x080d10, .03);
+  const background = new T.Color(0x080d10);
+
+  kit.pbr('plate', 'rusty_metal_02', 1.5, { color: 0x50565a, roughness: .7, metalness: .4, normal: 1.4 });
+  kit.pbr('girder', 'rusty_painted_metal', 1.6, { color: 0x4a5450, roughness: .6, metalness: .35 });
+  kit.pbr('oxide', 'rusty_painted_metal', 1.1, { color: 0xb45c48, roughness: .5, metalness: .25 });
+  kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
+  kit.std('void', { color: 0x07090a, roughness: .9 });
+  L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: .12 });
+  for (const name of ['plate', 'void']) kit.materials[name].userData.noShadow = true;
+
+  const rivet = new T.SphereGeometry(.022, 5, 3);
+  const at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
+
+  // Walls: brick, with a riveted iron dado and I-beam pilasters.
+  batch.add('brick', box(SIDE * 2, 9, .3), { p: [0, 2.3, BACK - .15], tint: 0xb4aaa4 });
+  batch.add('brick', box(SIDE * 2, 9, .3), { p: [0, 2.3, FRONT + .15], tint: 0x8a807a });
+  for (const s of [-1, 1]) batch.add('brick', box(.3, 9, FRONT - BACK), { p: [s * (SIDE + .15), 2.3, (FRONT + BACK) / 2], tint: 0xa49a94 });
+  batch.add('void', box(SIDE * 2, .2, FRONT - BACK), { p: [0, 6.6, (FRONT + BACK) / 2] });
+
+  // A run of riveted plates from `a` along `dir`, facing `out`.
+  function dado(a, dir, out, length, turn, low, rows) {
+    for (let i = 0; i * 1.15 < length; i++) {
+      for (let k = 0; k < rows; k++) {
+        const w = Math.min(1.13, length - i * 1.15), c = a.clone().addScaledVector(dir, i * 1.15 + w / 2);
+        const shade = new T.Color().setScalar(.65 + r() * .5);
+        batch.add('plate', box(w, .9, .03 + (k % 2) * .008), { p: [c.x, low + k * .92 + .46, c.z], r: [0, turn, 0], tint: shade });
+        for (let n = 0; n < 6; n++) {
+          const along = (n / 5 - .5) * (w - .09);
+          for (const dy of [-.4, .4]) {
+            const q = c.clone().addScaledVector(dir, along).addScaledVector(out, .035);
+            batch.add('plate', rivet, { p: [q.x, low + k * .92 + .46 + dy, q.z] });
+          }
+        }
+      }
+    }
+  }
+  dado(V(-SIDE, 0, BACK + .03), V(1, 0, 0), V(0, 0, 1), SIDE * 2, 0, -2.2, 3);
+  for (const s of [-1, 1]) dado(V(s * (SIDE - .02), 0, BACK), V(0, 0, 1), V(-s, 0, 0), FRONT - BACK, PI / 2, -2.2, 4);
+
+  function beam(x, z, turn, height = 9) {
+    const m = at(x, height / 2 - 2.2, z).multiply(new T.Matrix4().makeRotationY(turn));
+    const put = (g, dx, dz) => batch.add('girder', g, { matrix: m.clone().multiply(at(dx, 0, dz)), grime: 0 });
+    put(box(.06, height, .22), 0, .11);
+    put(box(.26, height, .035), 0, .23);
+    for (let y = -height / 2 + .3; y < height / 2; y += .42) for (const dx of [-.09, .09]) batch.add('girder', rivet, { matrix: m.clone().multiply(at(dx, y, .25)) });
+  }
+  for (const x of [-4.5, -2.7, 2.2, 4.5]) beam(x, BACK, 0);
+  for (const s of [-1, 1]) for (const z of [-3.3, -.2, 2.9]) beam(s * SIDE, z, -s * PI / 2);
+  for (const z of [-4.4, -1.6, 1.4]) {
+    batch.add('girder', box(SIDE * 2, .34, .08), { p: [0, 5.9, z] });
+    batch.add('girder', box(SIDE * 2, .04, .3), { p: [0, 5.73, z] });
+  }
+
+  // The plate floor over its slab, with a kerb and drain grating along the pit.
+  batch.add('stone', box(SIDE * 2, 2.2, FRONT - EDGE - .1), { p: [0, -1.2, (FRONT + EDGE) / 2 + .05], tint: 0x5a5e5c });
+  for (let x = -SIDE; x < SIDE - .1; x += 1.4) {
+    for (let z = EDGE + .42; z < FRONT - .1; z += 1.25) {
+      batch.add('floor', box(1.385, .1, 1.235), { p: [x + .7, -.05, z + .62], tint: new T.Color().setScalar(.75 + r() * .4) });
+      for (const [dx, dz] of [[.08, .08], [1.32, .08], [.08, 1.17], [1.32, 1.17]]) batch.add('plate', rivet, { p: [x + dx, .002, z + dz] });
+    }
+  }
+  batch.add('void', box(SIDE * 2, .06, .24), { p: [0, -.06, EDGE + .26] });
+  for (let x = -SIDE; x < SIDE; x += .075) batch.add('plate', box(.028, .05, .24), { p: [x, -.025, EDGE + .26] });
+  batch.add('girder', box(SIDE * 2, .16, .14), { p: [0, -.05, EDGE + .07] });
+
+  // Guard rails, left open in front of the wheel where the fitters work.
+  for (const [from, to] of [[-SIDE, -2.55], [2.35, SIDE]]) {
+    for (let x = from + .1; x <= to; x += (to - from - .2) / 2) rod(batch, 'iron', [x, 0, EDGE + .08], [x, 1.02, EDGE + .08], .025);
+    rod(batch, 'oxide', [from, 1.02, EDGE + .08], [to, 1.02, EDGE + .08], .03, { seg: 8 });
+    rod(batch, 'iron', [from, .55, EDGE + .08], [to, .55, EDGE + .08], .018);
+  }
+  const link = new T.TorusGeometry(.034, .008, 4, 8);
+  const chain = (x, y, z, n) => { for (let i = 0; i < n; i++) batch.add('iron', link, { p: [x + (r() - .5) * .008, y - i * .052, z], r: [0, i % 2 * PI / 2, 0] }); };
+  chain(-2.55, .98, EDGE + .08, 17);                 // the guard chain, unhooked and hanging
+  chain(1.95, 5.75, -2.1, 62);                       // hoist
+  batch.add('iron', new T.TorusGeometry(.09, .022, 6, 14, PI * 1.5), { p: [1.95, 2.46, -2.1], r: [0, 0, PI * .75] });
+  batch.add('girder', box(.22, .26, .14), { p: [1.95, 5.75, -2.1] });
+
+  // Mains, risers and two handwheels.
+  function main(points, radius, flanges) {
+    batch.add('girder', tube(points, radius, 48, 12), { tint: 0xc8c0b4 });
+    for (const [p, axis] of flanges) {
+      const turn = axis === 'x' ? [0, PI / 2, 0] : axis === 'y' ? [PI / 2, 0, 0] : [0, 0, 0];
+      batch.add('plate', new T.TorusGeometry(radius + .025, .045, 6, 24), { p, r: turn });
+      for (let i = 0; i < 8; i++) {
+        const c = Math.cos(i * PI / 4) * (radius + .03), s = Math.sin(i * PI / 4) * (radius + .03);
+        batch.add('iron', rivet, { p: axis === 'x' ? [p[0] + .05, p[1] + c, p[2] + s] : axis === 'y' ? [p[0] + c, p[1] + .05, p[2] + s] : [p[0] + c, p[1] + s, p[2] + .05] });
+      }
+    }
+  }
+  main([[-SIDE, .45, BACK + .42], [0, .45, BACK + .42], [SIDE, .45, BACK + .42]], .28, [-4, -2, 0, 2, 4].map(x => [[x, .45, BACK + .42], 'x']));
+  main([[SIDE - .32, 2.75, BACK], [SIDE - .32, 2.75, 0], [SIDE - .32, 2.75, FRONT]], .17, [-4.4, -1.8, .8, 3.4].map(z => [[SIDE - .32, 2.75, z], 'z']));
+  main([[-SIDE + .3, 1.55, BACK], [-SIDE + .3, 1.55, 0], [-SIDE + .3, 1.55, FRONT]], .12, [-2.6, 0, 2.6].map(z => [[-SIDE + .3, 1.55, z], 'z']));
+  for (const [x, z, rad] of [[4.95, -4.9, .24], [-4.9, -5.0, .17], [-5.25, -.9, .09], [5.3, .5, .11]]) {
+    batch.add('girder', cyl(rad, rad, 8, 16), { p: [x, 1.8, z], tint: 0xb4aca0 });
+    for (const y of [-.2, 1.1, 2.4, 3.9]) batch.add('plate', cyl(rad + .04, rad + .04, .09, 16), { p: [x, y, z] });
+  }
+  function valve(x, y, z, turn, size) {
+    const m = at(x, y, z).multiply(new T.Matrix4().makeRotationY(turn));
+    const put = (name, g, q) => batch.add(name, g, { matrix: q ? m.clone().multiply(q) : m });
+    put('oxide', new T.TorusGeometry(size, size * .1, 8, 28));
+    put('oxide', cyl(size * .18, size * .18, size * .3, 10), new T.Matrix4().makeRotationX(PI / 2));
+    for (let i = 0; i < 3; i++) put('oxide', box(size * 2, size * .09, size * .07), new T.Matrix4().makeRotationZ(i * PI / 3));
+    put('iron', cyl(.03, .03, .3, 8), at(0, 0, -.15).multiply(new T.Matrix4().makeRotationX(PI / 2)));
+  }
+  valve(3.5, 1.15, BACK + .86, 0, .3);
+  valve(SIDE - .62, 1.6, -.5, -PI / 2, .24);
+  rod(batch, 'girder', [SIDE - .32, 2.75, -.5], [SIDE - .32, 0, -.5], .08, { seg: 10 });
+
+  // Catwalk under the roof beams, along the back and the right, and the ladder up to it.
+  const walkY = 3.72;
+  for (let x = -SIDE + .05; x < SIDE; x += .13) batch.add('plate', box(.05, .045, .85), { p: [x, walkY, BACK + .45] });
+  for (let z = BACK + .9; z < 1.5; z += .13) batch.add('plate', box(.85, .045, .05), { p: [SIDE - .45, walkY, z] });
+  batch.add('girder', box(SIDE * 2 - .9, .14, .07), { p: [-.45, walkY - .05, BACK + .9] });
+  batch.add('girder', box(.07, .14, 1.5 - BACK - .9), { p: [SIDE - .9, walkY - .05, (1.5 + BACK + .9) / 2] });
+  for (let x = -SIDE + .4; x < SIDE - .9; x += 1.25) {
+    rod(batch, 'iron', [x, walkY, BACK + .9], [x, walkY + .95, BACK + .9], .022);
+    rod(batch, 'girder', [x, walkY - .7, BACK + .05], [x, walkY - .06, BACK + .8], .035);
+  }
+  for (let z = BACK + .9; z <= 1.5; z += 1.2) rod(batch, 'iron', [SIDE - .9, walkY, z], [SIDE - .9, walkY + .95, z], .022);
+  for (const h of [.95, .5]) {
+    rod(batch, 'iron', [-SIDE, walkY + h, BACK + .9], [SIDE - .9, walkY + h, BACK + .9], .022);
+    rod(batch, 'iron', [SIDE - .9, walkY + h, BACK + .9], [SIDE - .9, walkY + h, 1.5], .022);
+  }
+  for (const x of [-4.05, -3.65]) rod(batch, 'iron', [x, -1.6, BACK + 1.02], [x, walkY + 1, BACK + 1.02], .028);
+  for (let y = -1.4; y < walkY; y += .29) rod(batch, 'iron', [-4.05, y, BACK + 1.02], [-3.65, y, BACK + 1.02], .016);
+
+  // The tall window the cold comes through: iron bars over wet glass.
+  const WIN = V(-1.5, 2.6, BACK + .05);
+  const glass = kit.own(new T.MeshBasicMaterial({
+    map: kit.own(L.canvasTexture(256, 384, (g, W, H) => {
+      const sky = g.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#c4ced4'); sky.addColorStop(.65, '#7d8a92'); sky.addColorStop(1, '#3c464c');
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(14,20,24,.8)';   // roofs and a crane beyond
+      for (let x = 0; x < W; x += 34) { const h = 40 + r() * 70; g.fillRect(x, H - h, 32, h); g.fillRect(x + 8, H - h - 14, 7, 14); }
+      g.fillRect(176, 90, 6, 260); g.fillRect(70, 96, 130, 5);
+      g.strokeStyle = 'rgba(230,238,242,.35)';
+      for (let i = 0; i < 180; i++) { const x = r() * W, y = r() * H; g.lineWidth = .5 + r() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 3, y + 5 + r() * 40); g.stroke(); }
+      for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(20,16,10,${r() * .2})`; g.beginPath(); g.arc(r() * W, r() < .5 ? r() * 40 : H - r() * 50, 4 + r() * 22, 0, 7); g.fill(); }
+    })),
+  }));
+  const pane = new T.Mesh(kit.own(new T.PlaneGeometry(1.7, 2.5)), glass);
+  pane.position.copy(WIN);
+  group.add(pane);
+  for (let x = -.85; x <= .86; x += .34) batch.add('iron', box(Math.abs(x) > .8 ? .11 : .035, 2.6, .08), { p: [WIN.x + x, WIN.y, WIN.z + .06] });
+  for (let y = -1.25; y <= 1.26; y += .5) batch.add('iron', box(1.8, Math.abs(y) > 1.2 ? .12 : .035, .08), { p: [WIN.x, WIN.y + y, WIN.z + .07] });
+  batch.add('stone', box(2.1, .2, .26), { p: [WIN.x, WIN.y - 1.38, BACK + .13] });
+
+  // The tide staff by the wheel: enamel boards in feet, stained up to where the water has been.
+  kit.std('staff', {
+    roughness: .35,
+    map: kit.own(L.canvasTexture(96, 768, (g, W, H) => {
+      g.fillStyle = '#cfc9b4'; g.fillRect(0, 0, W, H);
+      g.font = 'bold 40px Georgia'; g.textAlign = 'center';
+      for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#1c1e1c' : '#8c2c1e'; g.fillRect(0, i * 32, i % 4 ? 26 : 46, 5); if (i % 4 === 0) g.fillText(String(9 - i / 4), 70, i * 32 + 24); }
+      const stain = g.createLinearGradient(0, H * .45, 0, H);
+      stain.addColorStop(0, 'rgba(60,50,20,0)'); stain.addColorStop(.1, 'rgba(60,50,20,.55)'); stain.addColorStop(1, 'rgba(25,30,18,.8)');
+      g.fillStyle = stain; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(90,45,20,${r() * .6})`; g.beginPath(); g.arc(r() * W, r() * H, r() * 5, 0, 7); g.fill(); }
+    })),
+  });
+  batch.add('timber', box(.3, 3.2, .1), { p: [2.4, -.6, -3.97] });
+  batch.add('staff', new T.PlaneGeometry(.22, 2.6), { p: [2.4, -.35, -3.91], keepUV: true });
+
+  // The wheel's footing: an A-frame in front, a pier behind.
+  const W = V(-.25, 1.25, -3), R = 2;
+  for (const z of [-2.42, -3.58]) {
+    for (const s of [-1, 1]) rod(batch, 'girder', [W.x + s * 1.05, -2.2, z], [W.x + s * .1, W.y, z], .085, { seg: 8 });
+    rod(batch, 'girder', [W.x - .6, -.5, z], [W.x + .6, -.5, z], .05);
+    batch.add('plate', box(.42, .3, .16), { p: [W.x, W.y - .03, z] });
+    for (const dx of [-.14, .14]) batch.add('iron', cyl(.035, .035, .06, 6), { p: [W.x + dx, W.y + .15, z] });
+  }
+  batch.add('iron', cyl(.09, .09, 1.45, 14), { p: [W.x, W.y, W.z], r: [PI / 2, 0, 0] });
+
+  // Pressure dial on its standpipe, the mug left on top of it.
+  const G = V(1.55, 1.27, -.8);
+  rod(batch, 'girder', [G.x, 0, G.z], [G.x, G.y - .15, G.z], .055, { seg: 12 });
+  batch.add('plate', cyl(.13, .15, .06, 16), { p: [G.x, .03, G.z] });
+  batch.add('brass', cyl(.075, .075, .09, 12), { p: [G.x, G.y - .26, G.z] });
+  batch.add('iron', cyl(.235, .235, .11, 32), { p: [G.x, G.y, G.z], r: [PI / 2, 0, 0] });
+  batch.add('brass', new T.TorusGeometry(.215, .022, 8, 40), { p: [G.x, G.y, G.z + .058] });
+  for (let i = 0; i < 6; i++) batch.add('brass', rivet, { p: [G.x + Math.cos(i * PI / 3 + .3) * .215, G.y + Math.sin(i * PI / 3 + .3) * .215, G.z + .08] });
+  batch.add('plate', box(.22, .025, .16), { p: [G.x, G.y + .24, G.z] });
+  const dialFace = kit.own(new T.MeshStandardMaterial({
+    roughness: .3,
+    map: kit.own(L.canvasTexture(256, 256, (g, S) => {
+      g.fillStyle = '#d8d0b6'; g.fillRect(0, 0, S, S);
+      g.translate(128, 128);
+      g.strokeStyle = '#8c2c1e'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 102, -.35, PI * .25); g.stroke();
+      g.strokeStyle = g.fillStyle = '#1c1a16'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = 0; i <= 50; i++) {
+        const a = PI * .75 + i / 50 * PI * 1.5, big = i % 5 === 0;
+        g.lineWidth = big ? 3.5 : 1.2; g.beginPath(); g.moveTo(Math.cos(a) * (big ? 92 : 99), Math.sin(a) * (big ? 92 : 99)); g.lineTo(Math.cos(a) * 108, Math.sin(a) * 108); g.stroke();
+        if (big) { g.font = 'bold 17px Georgia'; g.fillText(String(i * 2), Math.cos(a) * 74, Math.sin(a) * 74); }
+      }
+      g.font = '13px Georgia'; g.fillText('LOW BELL PUMP HALL', 0, 40); g.fillText('lb. per sq. in.', 0, -34); g.fillText('No. 3 WHEEL', 0, 62);
+      for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(110,70,30,${r() * .25})`; g.beginPath(); g.arc((r() - .5) * 250, (r() - .2) * 140, r() * 9, 0, 7); g.fill(); }
+    })),
+  }));
+  const face = new T.Mesh(kit.own(new T.CircleGeometry(.2, 40)), dialFace);
+  face.position.set(G.x, G.y, G.z + .06);
+  const needle = new T.Mesh(kit.own(new T.ConeGeometry(.01, .2, 4).translate(0, .065, 0)), kit.materials.tar);
+  needle.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(needle.geometry.attributes.position.count * 3).fill(1), 3));
+  needle.position.set(G.x, G.y, G.z + .072);
+  group.add(face, needle);
+
+  // Chipped white enamel with a blue rim.
+  kit.std('mug', {
+    roughness: .22, side: T.DoubleSide,
+    map: kit.own(L.canvasTexture(256, 128, (g, W, H) => {
+      g.fillStyle = '#d5d6cc'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#1e3450'; g.fillRect(0, H * .32, W, H * .3);
+      for (let i = 0; i < 26; i++) {
+        const x = r() * W, y = i < 16 ? H * (.36 + (r() - .5) * .14) : r() * H, s = 1.5 + r() * (i < 16 ? 5 : 3);
+        g.fillStyle = '#6b4a30'; g.beginPath(); g.ellipse(x, y, s * 1.3, s, r() * 3, 0, 7); g.fill();
+        g.fillStyle = '#17120e'; g.beginPath(); g.ellipse(x, y, s * .8, s * .55, r() * 3, 0, 7); g.fill();
+      }
+    })),
+  });
+  const MUG = V(G.x - .02, G.y + .253, G.z + .01);
+  const profile = [[0, 0], [.044, 0], [.051, .008], [.051, .105], [.055, .11], [.051, .114], [.046, .108], [.046, .012], [0, .012]];
+  batch.add('mug', new T.LatheGeometry(profile.map(p => new T.Vector2(...p)), 28), { p: MUG.toArray(), keepUV: true });
+  batch.add('mug', new T.TorusGeometry(.03, .009, 8, 18, PI * 1.15), { p: [MUG.x + .05, MUG.y + .058, MUG.z], r: [0, 0, -PI * .575] });
+  batch.add('tar', new T.CircleGeometry(.046, 24).rotateX(-PI / 2), { p: [MUG.x, MUG.y + .07, MUG.z] });
+
+  // The fitter's bench, mid-job.
+  const B = V(-2.55, .86, -.55);
+  for (let i = 0; i < 3; i++) batch.add('planks', box(1.25, .07, .21), { p: [B.x, B.y - .035, B.z - .22 + i * .22], tint: i === 1 ? 0xb0a090 : 0xffffff });
+  for (const dx of [-.55, .55]) for (const dz of [-.25, .25]) batch.add('iron', box(.06, .8, .06), { p: [B.x + dx, .4, B.z + dz] });
+  batch.add('iron', box(1.15, .04, .5), { p: [B.x, .25, B.z] });
+  rod(batch, 'plate', [B.x - .42, .875, B.z + .15], [B.x - .06, .875, B.z + .05], .018, { seg: 8 });
+  batch.add('plate', new T.TorusGeometry(.045, .016, 6, 12, PI * 1.5), { p: [B.x - .46, .875, B.z + .162], r: [PI / 2, 0, 2.6] });
+  batch.add('brass', cyl(.055, .065, .13, 14), { p: [B.x + .18, .925, B.z - .12] });
+  rod(batch, 'brass', [B.x + .18, .98, B.z - .12], [B.x + .34, 1.1, B.z - .08], .008);
+  batch.add('burlap', box(.3, .025, .2), { p: [B.x + .2, .875, B.z + .14], r: [0, .5, .03] });
+  batch.add('oxide', box(.22, .045, .29), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0] });   // the log book
+  for (let i = 0; i < 4; i++) batch.add('rope', new T.TorusGeometry(.17 - i * .012, .019, 6, 22), { p: [B.x + .05, .29 + i * .03, B.z], r: [PI / 2, 0, 0] });
+
+  batch.model(models.wooden_bucket_01, { p: [-1.85, 0, -.95], r: [0, .8, 0] });
+  batch.model(models.Barrel_01, { p: [-4.4, 0, -.7] });
+  batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0xa09890 });
+  batch.model(models.wooden_crate_02, { p: [3.9, 0, -.75], r: [0, .25, 0] });
+  batch.model(models.wooden_crate_02, { p: [4.05, .64, -.7], r: [0, -.2, 0], s: .7 });
+  batch.model(models.old_tyre, { p: [-3.1, -.45, EDGE - .16], r: [PI / 2, 0, 0] });
+
+  // Three lanterns: one behind the wheel by the far wall, one each side, all on brackets.
+  const hang = (x, y, z, wallX, wallZ, options) => {
+    rod(batch, 'iron', [x, y + .42, z], [wallX, y + .42, wallZ], .022);
+    rod(batch, 'iron', [(x + wallX) / 2, y + .42, (z + wallZ) / 2], [wallX, y, wallZ], .016);
+    rod(batch, 'iron', [x, y + .42, z], [x, y + .2, z], .008);
+    const lamp = L.lantern(kit, batch, group, [x, y, z], options);
+    lamp.glow.scale.setScalar(.55);
+    lamp.glow.material.opacity = .35;
+    return lamp;
+  };
+  const practicals = [
+    hang(3.0, 2.05, -4.7, 3.0, BACK, { power: 24, distance: 11, size: 1.15 }),
+    hang(-4.55, 2.15, -2.3, -SIDE, -2.3, { power: 17, distance: 11 }),
+    hang(4.6, 2.05, .25, SIDE, .25, { power: 11, distance: 9 }),
+  ];
+  batch.build(group);
+  L.blockers(kit, group, [
+    [SIDE * 2, 9, .3, 0, 2.3, BACK - .15], [SIDE * 2, 9, .3, 0, 2.3, FRONT + .15],
+    [.3, 9, FRONT - BACK, -SIDE - .15, 2.3, (FRONT + BACK) / 2], [.3, 9, FRONT - BACK, SIDE + .15, 2.3, (FRONT + BACK) / 2],
+  ]);
+
+  // The wheel: two rims on eight spokes a side, sixteen paddles. One is new wood.
+  const wheel = new T.Group();
+  wheel.position.copy(W);
+  const spin = L.createBatch(kit);
+  for (const z of [-.36, .36]) {
+    spin.add('girder', new T.TorusGeometry(R, .065, 8, 80), { p: [0, 0, z], tint: 0xd0ccc0 });
+    spin.add('oxide', new T.TorusGeometry(R * .78, .04, 8, 64), { p: [0, 0, z] });
+    spin.add('plate', cyl(.34, .34, .09, 28), { p: [0, 0, z], r: [PI / 2, 0, 0] });
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4;
+      spin.add(i === 5 ? 'plate' : 'oxide', box(R - .24, .11, .055), { p: [Math.cos(a) * (R + .24) / 2, Math.sin(a) * (R + .24) / 2, z], r: [0, 0, a] });
+      spin.add('iron', rivet, { p: [Math.cos(a) * .25, Math.sin(a) * .25, z + Math.sign(z) * .055], s: 1.8 });
+    }
+    for (let i = 0; i < 40; i++) spin.add('iron', rivet, { p: [Math.cos(i * PI / 20) * R, Math.sin(i * PI / 20) * R, z + Math.sign(z) * .06] });
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = i * PI / 8, c = Math.cos(a), s = Math.sin(a);
+    spin.add(i === 3 ? 'planks' : 'timber', box(.5, .055, .86), { p: [c * (R - .12), s * (R - .12), (r() - .5) * .025], r: [0, 0, a + (r() - .5) * .05], tint: i === 3 ? 0xf4dcb8 : new T.Color().setScalar(.65 + r() * .45) });
+    spin.add('iron', box(.05, .09, .8), { p: [c * R * .78, s * R * .78, 0], r: [0, 0, a] });
+  }
+  spin.build(wheel);
+  group.add(wheel);
+
+  // Black water in the pit, mirroring the lamps and the wheel.
+  const low = kit.quality === 'low';
+  const mirror = L.createMirror(kit, WATER, low ? 384 : 560, low ? 216 : 315);
+  const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .45 })));
+  const lampColors = lampSet.lampCol.value.map(c => c.clone());
+  const water = L.createWater(kit, { y: WATER, size: 11.2, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x0a1216, 0x030506] });
+  water.position.z = EDGE - 5.6;
+  // Water thrown off the paddles where they go under.
+  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [W.x - 1.6, W.x + 1.6, W.z - .45, W.z + .45, WATER + .01], count: 160 });
+  group.add(water, splashes);
+
+  const hemi = new T.HemisphereLight(0x40525c, 0x17110c, .5);
+  // Window light, raking through the spokes so their shadows sweep the floor.
+  const sun = L.createSpotKey({ color: 0x9fb8cc, intensity: 90, distance: 16, angle: .72 });
+  sun.position.set(WIN.x, 3.3, -4.75);
+  sun.target.position.set(.5, -.1, .2);
+  const spill = new T.PointLight(0x7f9cb0, 7, 7, 2);
+  spill.position.set(WIN.x, 2.8, BACK + 1.1);
+  group.add(hemi, sun, sun.target, spill);
+
+  const skies = {
+    night: { glass: [.16, .22, .29], sun: [0x9fb8cc, 90], spill: 7, hemi: .5, fog: 0x080d10, lamps: true, exposure: 1.15 },
+    first: { glass: [.62, .66, .74], sun: [0xc6cddc, 200], spill: 15, hemi: 1, fog: 0x12181d, lamps: true, exposure: 1.15 },
+    day: { glass: [1.15, 1.18, 1.2], sun: [0xdde3e6, 340], spill: 30, hemi: 2.6, fog: 0x222a2e, lamps: false, exposure: 1.2 },
+  };
+  const set = {
+    group, fog, time, practicals, background,
+    exposure: 1.15,
+    envIntensity: .7,
+    envAt: [0, 1.6, .3],
+    mirrors: [mirror],
+    hide: [water, splashes],
+    light(mode) {
+      const sky = skies[mode] ?? skies.day;
+      glass.color.setRGB(...sky.glass);
+      sun.color.set(sky.sun[0]); sun.intensity = sky.sun[1];
+      spill.intensity = sky.spill;
+      hemi.intensity = sky.hemi;
+      fog.color.set(sky.fog); background.set(sky.fog);
+      set.exposure = sky.exposure;
+      // Lamps out by colour: index.js owns their intensity, and a hidden light would recompile.
+      for (const lamp of practicals) { lamp.light.color.set(sky.lamps ? L.WARM : 0); lamp.glow.visible = sky.lamps; }
+      lampSet.lampCol.value.forEach((c, i) => c.copy(lampColors[i]).multiplyScalar(sky.lamps ? 1 : 0));
+      kit.materials.bulb.color.setRGB(...(sky.lamps ? [9, 4.6, 1.7] : [.2, .16, .12]));
+    },
+    water(metres = 0) {
+      const y = WATER + Math.max(0, Math.min(.9, metres));
+      water.position.y = mirror.height = y;
+      splashes.material.uniforms.origin.value.y = y + .01;
+    },
+    tick(t) {
+      wheel.rotation.z = -t * .24 - .015 * Math.sin(t * 2.3);
+      needle.rotation.z = -.9 + .05 * Math.sin(t * 1.3) + .018 * Math.sin(t * 8.1);
+    },
+    anchors: {
+      mara: { p: [.65, 0, .15], yaw: -PI / 2 },
+      sil: { p: [-.65, 0, .15], yaw: PI / 2 },
+      teo: { p: [-1.2, 0, -.55], yaw: -.78 },
+      ines: { p: [-.3, 0, -.8], yaw: -.3 },
+      table: { p: [B.x, B.y, B.z], yaw: 0 },
+      window: { p: WIN.toArray(), yaw: 0 },
+      gauge: { p: G.toArray(), yaw: 0 },
+      mug: { p: [MUG.x, MUG.y + .06, MUG.z], yaw: 0 },
+      wheel: { p: W.toArray(), yaw: 0 },
+      water: { p: [1.2, WATER, -2.1], yaw: 0 },
+    },
+    walk: {
+      floorY: 0,
+      polygon: [[-3.4, -.95], [3.4, -.95], [3.4, 3.6], [-3.4, 3.6]],
+      blocks: [{ x: B.x - .3, z: B.z, r: .4 }, { x: B.x + .3, z: B.z, r: .4 }, { x: G.x, z: G.z, r: .25 }, { x: -1.85, z: -.95, r: .2 }],
+    },
+  };
+  return set;
+}

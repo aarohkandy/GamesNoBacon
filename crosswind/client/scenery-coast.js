@@ -39,7 +39,6 @@ function lightStation(mesh, random) {
   mesh.post(x, .7, z, 2.76, .54, 0x58646a, 2.71, 24)
   for (let i = 0; i < 5; i++) {
     const r = 2.7 - i * .193
-    mesh.post(x, 1.24 + 2.69 * i, z, r, 2.695, i === 2 ? red : cream, r - .193, 24)
     const theta = i % 2 ? .67 : 1.18
     const p = polar(x, 2.6 + 2.69 * i, z, theta, r - .11)
     mesh.box(p.x, p.y, p.z, .107, .87, .41, rail, -theta)
@@ -109,27 +108,38 @@ function oldTown(mesh, random, quality) {
   }
 }
 
-function windFarm(mesh, scene) {
-  const rotors = []
-  for (const [x, y, z, size] of [[-21, 7, 86, 1], [-2, 9, 91, 1.32], [24, 13, 92, .96]]) {
-    const height = 19 * size
-    mesh.post(x, seaLevel, z, 1.09 * size, y + height - seaLevel, 0xfdf7e8, .44 * size, 10)
-    mesh.box(x, y + height, z, 1.52 * size, 1.41 * size, 3.05 * size, 0xece7de)
-    mesh.stone(x, y + height, z - 1.65 * size, .64 * size, .64 * size, .77 * size, cream, 0, 1)
-    const blades = new District()
-    for (let i = 0; i < 3; i++) {
-      const a = i * tau / 3
-      const p = (u, w) => v(Math.cos(a) * u - Math.sin(a) * w, Math.sin(a) * u + Math.cos(a) * w, 0)
-      blades.triangle(p(0, 0), p(2.8, -.54), p(2.8, .5), cream)
-      blades.triangle(p(2.8, -.54), p(12.4, .72), p(2.8, .5), cream)
-      blades.triangle(p(11.1, .55), p(12.4, .72), p(11.1, .73), tile)
-    }
-    const rotor = blades.finish(scene, 'South ridge · turbine')
-    rotor.position.set(x, y + height, z - 1.78 * size)
-    rotor.scale.setScalar(size)
-    rotors.push(rotor)
+// The limewashed tower with its red band: rain streaks, green damp at the
+// foot and coursed stone showing through, painted once into its own texture.
+function daymark(scene, random, size) {
+  const map = new Uint8Array(size * size * 4)
+  const column = Array.from({ length: size }, () => random())
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const v = y / size, u = x / size
+    const band = v > .39 && v < .59
+    const course = (y % 14 < 1) || ((x + (Math.floor(y / 14) % 2) * 19) % 38 < 1)
+    const streak = Math.max(0, column[x] - .55) * (1 - ((v * 2.3 + column[x] * 7) % 1)) * .55
+    const damp = Math.max(0, .16 - v) * 3.4 * (.6 + .4 * column[(x * 3) % size])
+    const grain = .93 + .14 * random() - (course ? .1 : 0) - streak - (Math.sin(u * 37 + v * 11) * Math.sin(u * 13 - v * 29) > .72 ? .09 : 0)
+    const [r, g, b] = band ? [156, 52, 40] : [212, 205, 188]
+    const i = (y * size + x) * 4
+    map[i] = r * grain * (1 - damp * .55)
+    map[i + 1] = g * grain * (1 - damp * .3)
+    map[i + 2] = b * grain * (1 - damp * .6)
+    map[i + 3] = 255
   }
-  return t => rotors.forEach((rotor, i) => { rotor.rotation.z = 1.17 * i - t * (.43 + .039 * i) })
+  const texture = new THREE.DataTexture(map, size, size)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.generateMipmaps = true
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  const height = 5 * 2.69
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.7 - 5 * .193, 2.7, height, 24, 5, true),
+    new THREE.MeshStandardMaterial({ map: texture, roughness: .93 }))
+  tower.name = 'Solis / painted daymark'
+  tower.position.set(-48, 1.24 + height / 2, -26.5)
+  scene.add(tower)
 }
 
 export function buildCoast(scene, random, quality) {
@@ -140,6 +150,7 @@ export function buildCoast(scene, random, quality) {
 
   const harbour = new District()
   lightStation(harbour, random)
+  daymark(scene, random, quality === 'low' ? 256 : 512)
   // The cliff itself closes the underside of the playable plateau.
   harbour.box(0, seaLevel / 2 - .15, 0, 73.4, -seaLevel, 73.5, limestone)
   for (let i = 0; i < 39; i++) {
@@ -148,11 +159,7 @@ export function buildCoast(scene, random, quality) {
   }
   const boats = buildAnchorage(scene, seaLevel, quality)
   harbour.finish(scene, 'The breakwater')
-  const south = new District()
-  const move = windFarm(south, scene)
-  south.finish(scene, 'South ridge')
   return time => {
     boats(time)
-    move(time)
   }
 }

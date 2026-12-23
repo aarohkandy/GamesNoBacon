@@ -50,7 +50,7 @@ export async function checkUI(page) {
   await visible('#guide-fast')
   await visible('#guide-ready')
   await fits('#guide')
-  assert.match(await el('#guide').innerText(), /unlink/i)
+  assert.match(await el('#guide').innerText(), /cut it/i)
   assert.match(await el('#guide').textContent(), /Q Quick buy/)
   assert.equal(await el('#tram-guide').isVisible(), current === 'storm')
   if (current === 'storm') {

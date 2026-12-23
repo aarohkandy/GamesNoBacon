@@ -259,6 +259,33 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
     assert.ok(source.disconnected && source.destination.disconnected);
   }
   sound.voyage(null);
+
+  // Silences, knocks and the heart of a timed choice.
+  const score = ctx.sources.findLast(s => s.buffer.track.startsWith('score/')).destination.gain;
+  const level = score.value;
+  sound.music(false);
+  assert.equal(score.value, 0);
+  sound.scene('hush');
+  await flush();
+  const hushed = ctx.sources.at(-1).destination.gain;
+  assert.equal(hushed.value, 0, 'a cut during a silence stays silent');
+  sound.music(true);
+  assert.ok(level > 0 && hushed.value > 0);
+  let tones = ctx.tones.length;
+  sound.knock(3);
+  const knocks = ctx.tones.slice(tones);
+  assert.equal(knocks.length, 6);
+  assert.deepEqual(knocks.filter((_, i) => !(i % 2)).map(t => Math.round((t.stopped - ctx.currentTime - .13) * 100) + 0), [0, 45, 90]);
+  assert.ok(knocks.every(t => t.destination.destination === ctx.bed));
+  tones = ctx.tones.length;
+  sound.heartbeat(0);
+  sound.heartbeat(2);
+  sound.heartbeat(2);
+  assert.equal(ctx.tones.length, tones + 2, 'one double beat until the next is due');
+  ctx.currentTime += .5;
+  sound.heartbeat(2);
+  assert.equal(ctx.tones.length, tones + 4);
+
   sound.setVolume(-1);
   const total = ctx.sources.length;
   await sound.cue('door');

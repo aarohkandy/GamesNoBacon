@@ -7,7 +7,7 @@ import { buildRainStreet, streetHeight } from './rainstreet.js'
 import { buildSkyline, stormFlash } from './skyline.js'
 import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
-import { buildLamps, setAvenueLamps, avenueLit } from './lamps.js'
+import { buildLamps, avenueLit } from './lamps.js'
 import { bakeGI } from './gi.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
@@ -58,6 +58,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     key.intensity = .5 + flash * 3.4
     hemisphere.intensity = .12 + flash * .8
     gi?.set(avenueLit() ? 'lit' : 'dark')
+    scene.environmentIntensity = avenueLit() ? .22 : .1
     syncFireLight(light, eye, fire.lights)
     audio.weatherTime = t
     audio.flash = flash
@@ -109,21 +110,24 @@ const pendants = [
 
 function bakeBlackwater(renderer, scene, lamps) {
   const hide = [...lamps.lights]
+  // Dense or tiny dressing costs most of each probe render and barely changes the bounce.
+  const skip = /cover \/|forged iron|Weathered transit|Vesper|terminus|rails|flanges|kerbs|rust|fittings|opaline/
   scene.traverse(o => {
-    if (o.isPoints || o.geometry?.isInstancedBufferGeometry && !o.name.startsWith('Fire /') ||
+    if (o.isMesh && skip.test(o.name) || o.isPoints || o.geometry?.isInstancedBufferGeometry && !o.name.startsWith('Fire /') ||
         o.name === 'Blackwater / pooled interior light') hide.push(o)
   })
   // One box for the street and an inset box per room, so lamplight stays on its side of the wall.
   const inside = rooms.map(r => ({
     min: [r.x - r.w / 2 + .4, -.1, r.z - r.d / 2 + .4], max: [r.x + r.w / 2 - .4, 4.2, r.z + r.d / 2 - .4],
-    spacing: [2.4, 1.45, 2.4], states: ['lit']
+    spacing: [3, 2.1, 3]
   }))
   return bakeGI(renderer, scene, {
-    volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [4.5, 2.7, 4.5] }, ...inside],
-    states: { lit: null, dark: on => setAvenueLamps(!on) },
+    volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [5.6, 2.7, 5.6] }, ...inside],
+    // Fusebox blackout: the same bake with the avenue's probes turned right down.
+    states: { dark: { box: [-9, -27, 9, 24], scale: .15 } },
     emitters: [...pendants, ...lamps.bulbs.map(b => ({
       x: b.at.x, y: b.at.y - .34, z: b.at.z, color: 0xffb25e,
-      power: 52 * b.strength * b.scale, only: b.avenue ? 'lit' : undefined
+      power: 52 * b.strength * b.scale
     }))],
     hide
   })

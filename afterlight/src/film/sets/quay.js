@@ -17,9 +17,9 @@ export default async function quay(kit) {
   const batch = L.createBatch(kit);
   const r = rng(12);
   const time = { value: 0 };
-  const groundMirror = L.createMirror(kit, 0, kit.quality === 'low' ? 480 : 720, kit.quality === 'low' ? 270 : 405);
-  const seaMirror = L.createMirror(kit, WATER, kit.quality === 'low' ? 384 : 512, kit.quality === 'low' ? 216 : 288);
-  const fog = new T.FogExp2(0x07141a, .017);
+  const groundMirror = L.createMirror(kit, 0, kit.quality === 'high' ? 640 : 448, kit.quality === 'high' ? 360 : 252);
+  const seaMirror = L.createMirror(kit, WATER, kit.quality === 'high' ? 448 : 320, kit.quality === 'high' ? 252 : 180);
+  const fog = new T.FogExp2(0x111c28, .015);
 
   // Setts, wet, with puddles that mirror the lamps.
   L.wet(kit.pbr('cobble', 'cobblestone_floor_08', 2.3, { color: 0x6f6a62, normal: 1.6 }), { time }, groundMirror);
@@ -151,10 +151,11 @@ export default async function quay(kit) {
   for (const z of [-7, -19]) {
     batch.model(models.industrial_wall_lamp, { p: [-5.17, 2.95, z], r: [0, PI / 2, 0] });
     batch.add('iron', tube([[-5.2, 3.1, z], [-4.95, 3.22, z], [-4.62, 3.08, z]], .022, 12));
-    lamps.push(L.lantern(kit, batch, group, [-4.6, 2.84, z], { power: 13, distance: 11 }));
+    lamps.push(L.lantern(kit, batch, group, [-4.6, 2.84, z], { power: 13, distance: 11, light: z > -10 }));
   }
   const practicals = [...lamps, floodLamp, ...ferryLamps];
 
+  for (const name of ['rope', 'rubber', 'burlap']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
   L.blockers(kit, group, [
     [1, 8, 38, -5.75, 4, -6], // warehouse fronts
@@ -167,20 +168,22 @@ export default async function quay(kit) {
       [72, -80, 55, -PI / 4, 2], [-55, -75, 55, PI / 4, 2], [70, 55, 55, -3 * PI / 4, 1]],
   });
 
-  const moon = new T.DirectionalLight(0x79aecb, 1.0);
+  const moon = new T.DirectionalLight(0x93aac6, 1.0);
   moon.position.set(-4, 11, 4);
-  group.add(moon, new T.HemisphereLight(0x2c5868, 0x0b0d0e, 1.25));
+  group.add(moon, new T.HemisphereLight(0x45566c, 0x141210, 1.5));
   // A soft cool edge from across the water keeps silhouettes off the black.
-  const rim = new T.DirectionalLight(0x4791a8, .35);
+  const rim = new T.DirectionalLight(0x6f93c0, .6);
   rim.position.set(11, 8, 6);
   group.add(rim);
 
   // The one shadow caster follows whichever quay lamp the camera is looking past.
   const key = L.createSpotKey({ intensity: 45, distance: 15, angle: 1.3 });
   group.add(key, key.target);
-  let current = 0;
+  let current = 0, frames = 0;
+  key.shadow.autoUpdate = false;
   const look = V(), at = V();
   function followKey(camera, dt) {
+    key.shadow.needsUpdate = frames++ % 4 === 0;
     camera.getWorldDirection(look);
     at.setFromMatrixPosition(camera.matrixWorld).addScaledVector(look, 4);
     let best = current, bestD = Infinity;
@@ -199,18 +202,23 @@ export default async function quay(kit) {
 
   const lampSet = L.lampUniforms(practicals);
   const water = L.createWater(kit, { y: WATER, time, lamps: lampSet, mirror: seaMirror, fog });
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 5200 : 3400, floor: -.1 });
-  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 3.4, -25, 4, .005], count: 420 });
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 3600 : 2000, floor: -.1 });
+  const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 3.4, -25, 4, .005], count: 220 });
   group.add(water, rain, splashes, L.createSky(kit));
 
   return {
     group, fog, time, practicals,
-    background: new T.Color(0x07141a),
+    background: new T.Color(0x111c28),
     exposure: 1.15,
     envIntensity: .9,
     envAt: [0, 1.7, -8],
-    mirrors: [groundMirror, seaMirror].filter(Boolean),
-    hide: [water, rain, splashes, ...group.children.filter(o => o.name === 'cobble')],
+    mirrors: [groundMirror, seaMirror],
+    mirrorEvery: 2,
+    // Small clutter never reads in a rippled reflection, so it is not drawn there.
+    hide: [water, rain, splashes, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
+    water(m) {
+      water.position.y = seaMirror.height = WATER + m;
+    },
     tick(t, dt, camera) { followKey(camera, dt); },
     anchors: {
       start: { p: [0, 0, 1], yaw: PI },

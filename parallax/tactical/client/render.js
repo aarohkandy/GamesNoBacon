@@ -50,7 +50,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const pods=createRangeTargets(scene)
   let deck=buildDeck(scene,quality,mapId)
   const vapor=buildAtmospherics(scene,quality,mapId)
-  const light=reactiveLight(scene,city)
+  const light=reactiveLight(scene)
   const overlay = new THREE.Scene()
   overlay.environment=scene.environment
   overlay.environmentIntensity=.67

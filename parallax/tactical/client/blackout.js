@@ -570,7 +570,7 @@ export function buildBlackout(group, quality = 'medium') {
   group.add(...pool, hazardLight)
   const real = lamps.filter(l => l.fixture)
   // Unlit lamps lose their bulb and haze. Merged meshes, so rewrite their ranges.
-  const bulbColor = root.getObjectByName('Rain District / lamp').geometry.attributes.color
+  const bulbColor = /** @type {T.Mesh} */ (root.getObjectByName('Rain District / lamp')).geometry.attributes.color
   const fade = cone.geometry.attributes.fade, full = fade.array.slice()
   const glowing = new T.Color(0xff9a3a).multiplyScalar(5)
   let version = -1
@@ -578,7 +578,7 @@ export function buildBlackout(group, quality = 'medium') {
     version = lampState.version
     const each = bulbColor.count/bulbs.length, per = fade.count/hazed.length
     bulbs.forEach((l, i) => {
-      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, ...(l.lit ? [glowing.r, glowing.g, glowing.b] : [.004, .002, .001]))
+      for (let k = i*each; k < (i+1)*each; k++) bulbColor.setXYZ(k, l.lit ? glowing.r : .004, l.lit ? glowing.g : .002, l.lit ? glowing.b : .001)
     })
     hazed.forEach((l, i) => { for (let k = i*per; k < (i+1)*per; k++) fade.array[k] = l.lit ? full[k] : 0 })
     bulbColor.needsUpdate = fade.needsUpdate = true

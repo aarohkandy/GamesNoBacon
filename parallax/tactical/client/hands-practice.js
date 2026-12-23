@@ -3,7 +3,8 @@
 // Tune from the address bar: ?closed=1.25&open=1.45&flat=1.6&rise=0.3&z=1  Keys: H panel, C relearn, F flashes, M mouse.
 import * as THREE from 'three'
 import { createRenderer } from './render.js'
-import { retroShader, setReducedFlashes } from './flash.js'
+import { setReducedFlashes } from './flash.js'
+import { createCrew } from './crew.js'
 import { createMouseSource } from './mouse-light.js'
 import { createCameraSource } from './fist.ts'
 import { TIERS, idleHand } from './light-events.js'
@@ -30,44 +31,31 @@ document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="pan
 Your camera stays on this computer. Nothing is recorded or sent.</div>
 <button id="camera">Use my camera</button><button id="mouse">Use the mouse</button><div id="note" role="status"></div></div>`)
 
-const canvas = document.querySelector('#scene')
-const panel = document.querySelector('#panel'), map = document.querySelector('#map'), pen = map.getContext('2d')
-const startBox = document.querySelector('#start'), note = document.querySelector('#note'), veil = document.querySelector('#veil')
-const dots = [...document.querySelectorAll('.dot')]
+/** @returns {any} */
+const $ = selector => document.querySelector(selector)
+const canvas = $('#scene')
+const panel = $('#panel'), map = $('#map'), pen = map.getContext('2d')
+const startBox = $('#start'), note = $('#note'), veil = $('#veil')
+const dots = /** @type {any[]} */ ([...document.querySelectorAll('.dot')])
 const renderer = createRenderer(canvas, query.get('quality') || 'medium')
 const { scene, camera, flash } = renderer.world
 let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 setReducedFlashes(reduced)
 
-// Targets: dark figures wearing retroreflective tape. They fold when a burst reaches them.
-const cloth = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: .95 })
-const tape = new THREE.MeshStandardMaterial({ color: 0x8d8f86, roughness: .5 })
-tape.onBeforeCompile = shader => retroShader(shader)
-tape.customProgramCacheKey = () => 'practice-tape'
+// Targets: the night crew, walking in slowly. A new group comes when the last one is down.
 const forward = new THREE.Vector3(-Math.sin(pose.yaw), 0, -Math.cos(pose.yaw))
 const side = new THREE.Vector3(Math.cos(pose.yaw), 0, -Math.sin(pose.yaw))
 const at = (right, ahead, y = 0) => new THREE.Vector3(eye.x, y, eye.z).addScaledVector(side, right).addScaledVector(forward, ahead)
-const figures = [[-3, 8], [.4, 11], [3.6, 9], [1.5, 20]].map(([right, ahead]) => {
-  const group = new THREE.Group()
-  const part = (geometry, material, y) => {
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.position.y = y
-    mesh.castShadow = true
-    group.add(mesh)
+const crew = createCrew(scene, flash)
+function muster() {
+  crew.reset()
+  for (const [type, right, ahead] of [['prybar', -2.6, 8], ['visor', .4, 11], ['thrower', 3.2, 12]]) {
+    const p = at(Number(right), Number(ahead))
+    crew.spawn(type, p.x, p.z)
   }
-  part(new THREE.CapsuleGeometry(.27, .85, 4, 12), cloth, .9)
-  part(new THREE.SphereGeometry(.15, 12, 10), cloth, 1.68)
-  for (const y of [.45, 1.25]) part(new THREE.CylinderGeometry(.285, .285, .06, 16, 1, true), tape, y)
-  group.position.copy(at(right, ahead))
-  group.rotation.order = 'YXZ'
-  group.rotation.y = pose.yaw
-  scene.add(group)
-  return { group, down: 0 }
-})
-const lamp = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffa23a }))
-lamp.visible = false
-scene.add(lamp)
-let lampTime = -6
+}
+let quiet = 0
+crew.ready.then(muster)
 
 const yawDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 function aimAt(point) {
@@ -76,8 +64,8 @@ function aimAt(point) {
 }
 const direction = aim => new THREE.Vector3(Math.sin(aim.yaw) * Math.cos(aim.pitch), Math.sin(aim.pitch), -Math.cos(aim.yaw) * Math.cos(aim.pitch))
   .applyAxisAngle(THREE.Object3D.DEFAULT_UP, pose.yaw)
-const chest = figure => at(0, 0).copy(figure.group.position).setY(1.2)
-const targets = () => figures.filter(f => !f.down).map(f => aimAt(chest(f)))
+const targets = () => crew.members().filter(m => m.state !== 'sit' && m.state !== 'fade')
+  .map(m => aimAt(new THREE.Vector3(m.x, 1.2, m.z)))
 
 let source = null, kind = 'none', busy = false, lastTrigger = 'none yet', latency = null, note2 = '', veilUntil = 0, hits = 0
 const latencies = []
@@ -112,8 +100,8 @@ async function useCamera() {
   }
   busy = false
 }
-document.querySelector('#camera').addEventListener('click', useCamera)
-document.querySelector('#mouse').addEventListener('click', () => useMouse())
+$('#camera').addEventListener('click', useCamera)
+$('#mouse').addEventListener('click', () => useMouse())
 addEventListener('keydown', e => {
   if (e.repeat) return
   if (e.code === 'KeyH') for (const node of [panel, map]) node.hidden = !node.hidden
@@ -122,15 +110,16 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') useMouse()
 })
 
-function act(event, now) {
+function act(event) {
   const hand = event.hand
-  if (event.type === 'shield') { if (event.on) lastTrigger = `shield (${hand})`; return }
+  if (event.type === 'shield') {
+    crew.shield(event.on, direction(event.aim))
+    if (event.on) lastTrigger = `shield (${hand})`
+    return
+  }
   if (event.type === 'fizzle') { lastTrigger = `fizzle (${hand} hand lost or half open too long)`; return }
   if (event.type === 'close') {
-    // A close in the last .4 s of a thrown lamp's flight, aimed at it, catches it.
-    if (lamp.visible && 2.6 - lampTime < .4 && direction(event.aim).angleTo(lamp.position.clone().sub(eye)) < 14 * DEG) {
-      lamp.visible = false
-      lampTime = 0
+    if (crew.tryCatch(direction(event.aim), kind === 'camera' ? .4 : .3)) {
       source.fill?.(hand)
       lastTrigger = `caught the lamp (${hand})`
     }
@@ -145,30 +134,9 @@ function act(event, now) {
   const origin = eye.clone().addScaledVector(side, hand === 'left' ? -.22 : hand === 'right' ? .22 : 0).addScaledVector(dir, .35)
   origin.y -= .18
   const full = flash.burst?.({ origin, dir, cone: rule.cone, range: rule.range, big: event.tier === 'big' })
-  let struck = 0
-  for (const figure of figures) {
-    const to = chest(figure).sub(eye), far = to.length()
-    if (!figure.down && far <= rule.range && dir.angleTo(to) <= rule.cone * DEG + Math.atan(.35 / far)) {
-      figure.down = now + 4000
-      struck++
-    }
-  }
+  const struck = crew.burst({ origin, dir, cone: rule.cone, range: rule.range, tier: event.tier })
   hits += struck
   lastTrigger = `${event.tier.toUpperCase()} burst (${hand}), held ${event.charge.toFixed(2)} s, hit ${struck}${full === false ? ', flash rate-limited' : ''}`
-}
-
-function throwLamp(dt, light, now) {
-  lampTime += dt
-  if (lampTime >= 0 && !lamp.visible && lampTime < .5) lamp.visible = true
-  if (!lamp.visible) return
-  const k = lampTime / 2.6
-  lamp.position.lerpVectors(at(1.5, 20, 1.6), at(0, .6, 1.45), k)
-  lamp.position.y += Math.sin(k * Math.PI) * 2.2
-  if (k < 1) return
-  lamp.visible = false
-  lampTime = -7
-  if (light.left.shield || light.right.shield) lastTrigger = 'shield blocked the lamp'
-  else { lastTrigger = 'the lamp got through (raise a flat palm)'; veilUntil = now + 500 }
 }
 
 function draw(light) {
@@ -219,12 +187,17 @@ function frame(now) {
   last = now
   const idle = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }
   const { events, light } = source ? source.update(dt, now) : { events: [], light: idle }
-  for (const event of events) act(event, now)
-  if (source) throwLamp(dt, light, now)
-  for (const figure of figures) {
-    if (figure.down && now > figure.down) figure.down = 0
-    figure.group.rotation.x = THREE.MathUtils.damp(figure.group.rotation.x, figure.down ? 1.45 : 0, 12, dt)
+  for (const event of events) act(event)
+  // Slowed right down: this is a place to learn the hands, not to lose.
+  for (const event of crew.update(dt, { player: eye, slow: /** @type {any} */ (2.5) })) {
+    if (event.type === 'hit' || event.type === 'lamp-hit') {
+      lastTrigger = event.type === 'hit' ? 'one reached you' : 'the lamp got through (raise a flat palm)'
+      veilUntil = now + 500
+      if (event.type === 'hit') muster()
+    } else if (event.type === 'blocked') lastTrigger = 'shield blocked the lamp'
   }
+  quiet = source && !crew.alive() ? quiet + dt : 0
+  if (quiet > 6) muster()
   veil.style.opacity = now < veilUntil ? '.6' : '0'
   pose.roll = THREE.MathUtils.damp(pose.roll, -light.lean * 5 * DEG, 14, dt)
   renderer.walk({ ...pose, x: eye.x + side.x * light.lean * .25, z: eye.z + side.z * light.lean * .25 }, dt, light)
@@ -236,5 +209,5 @@ addEventListener('pagehide', () => source?.dispose())
 
 // Local QA only: lets a test feed made-up landmarks to the camera path.
 if (query.has('qa') && ['localhost', '127.0.0.1'].includes(location.hostname)) {
-  window.__HANDS__ = { get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, render: renderer.stats() } } }
+  /** @type {any} */ (window).__HANDS__ = { get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, render: renderer.stats() } } }
 }

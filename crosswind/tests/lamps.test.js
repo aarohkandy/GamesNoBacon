@@ -20,7 +20,8 @@ test('Blackwater street furniture stays batched and uses the shared lamp anchors
   for (const quality of ['low','high']) {
     const { group,effects } = build(quality)
     const meshes = group.children.filter(obj => obj.isMesh)
-    assert.ok(meshes.length <= 4)
+    // iron, two sodium batches and the glass, split so the avenue can black out
+    assert.ok(meshes.length <= 5)
     const geometry = effects.geometry
     const anchors = geometry.getAttribute('anchor')
     const config = geometry.getAttribute('config')
@@ -28,10 +29,14 @@ test('Blackwater street furniture stays batched and uses the shared lamp anchors
     assert.equal(config.count,anchors.count)
     for (const post of lamps) {
       let found = false
+      // Avenue standards draw as their own batch so the fusebox can kill them.
+      for (const mesh of group.children.filter(o => o.geometry?.isInstancedBufferGeometry)) {
+      const anchors = mesh.geometry.getAttribute('anchor'), config = mesh.geometry.getAttribute('config')
       for (let i=0;i<anchors.count;i++) {
         if (config.getX(i) !== 0) continue
         const dx = Math.abs(anchors.getX(i)-post.x)
         if (dx<1.8 && Math.abs(anchors.getZ(i)-post.z)<.6 && anchors.getY(i)>3.9) found = true
+      }
       }
       assert.ok(found,'Missing elevated fixture at '+post.x+','+post.z)
     }

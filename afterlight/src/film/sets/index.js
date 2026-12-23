@@ -26,6 +26,9 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
   await kit.ready();
   // Lamps breathe a little; each keeps its own rhythm.
   const flames = set.practicals.filter(x => x.light).map(x => ({ light: x.light, base: x.light.intensity }));
+  let lamps = 1;
+  set.light ??= skyLight(kit, set, on => { lamps = on; });
+  set.water ??= () => {};
 
   set.hide.forEach(o => { o.visible = false; });
   set.environment = bakeEnvironment(kit, set.group, set.background, set.envAt);
@@ -36,13 +39,14 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
     set.time.value = t;
     set.tick?.(t, dt, camera);
     flames.forEach(({ light, base }, i) => {
-      light.intensity = base * (1 + .035 * Math.sin(t * 9.3 + i * 2.1) + .02 * Math.sin(t * 23.7 + i));
+      light.intensity = lamps * base * (1 + .035 * Math.sin(t * 9.3 + i * 2.1) + .02 * Math.sin(t * 23.7 + i));
     });
     let scene = set.group;
     while (scene.parent) scene = scene.parent;
     const count = set.mirrors.length;
     // One reflection pass per frame, taking turns. The first frame waits for shadow maps.
-    if (count && scene !== set.group && frame > 0) set.mirrors[frame % count].render(scene, camera, set.hide);
+    const every = set.mirrorEvery ?? 1;
+    if (count && scene !== set.group && frame > 0 && frame % every === 0) set.mirrors[frame / every % count].render(scene, camera, set.hide);
     frame++;
   };
   set.dispose = () => {
@@ -51,4 +55,34 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
     kit.dispose();
   };
   return set;
+}
+
+// light('night'|'first'|'day') for sets without their own: the sky, fog and sky fill come up,
+// and by day the lamps go out. Night is the set exactly as built.
+const SKIES = {
+  night: null,
+  first: { air: 0x3d4a59, low: 0x8a96a4, high: 0x26344a, fill: 2, lamps: 1 },
+  day: { air: 0x7d868c, low: 0xaab2b6, high: 0x5d6870, fill: 3.2, lamps: 0 },
+};
+function skyLight(kit, set, setLamps) {
+  const fills = [], skies = [], halos = [], colors = [];
+  set.group.traverse(o => {
+    if (o.isHemisphereLight || o.isDirectionalLight) fills.push([o, o.intensity]);
+    if (o.name === 'sky') skies.push(o.material.uniforms);
+    if (o.isSprite) halos.push(o);
+  });
+  for (const c of [set.background, set.fog?.color]) if (c) colors.push([c, c.clone()]);
+  for (const u of skies) for (const key of ['low', 'high']) u[key].night ??= u[key].value.clone();
+  const glows = ['bulb', 'farLight', 'glassLit'].map(n => kit.materials[n]).filter(Boolean).map(m => [m.color, m.color.clone()]);
+  set.group.traverse(o => { if (o.isSpotLight) glows.push([o.color, o.color.clone()]); });
+  return mode => {
+    const sky = SKIES[mode];
+    for (const [c, was] of colors) sky ? c.set(sky.air) : c.copy(was);
+    for (const u of skies) for (const key of ['low', 'high']) sky ? u[key].value.set(sky[key]) : u[key].value.copy(u[key].night);
+    for (const [o, was] of fills) o.intensity = was * (sky?.fill ?? 1);
+    const on = sky?.lamps ?? 1;
+    setLamps(on);
+    halos.forEach(h => { h.visible = on > 0; });
+    for (const [c, was] of glows) c.copy(was).multiplyScalar(on ? 1 : .12);
+  };
 }

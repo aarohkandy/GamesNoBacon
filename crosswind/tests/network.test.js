@@ -248,7 +248,7 @@ describe('opt-in LAN host', () => {
 
   test('puts simultaneous clients in one match, respects teams, and disambiguates names', async () => {
     const ember = await connect(host.port, {
-      mode: 'lan', name: 'Brother', team: 'a', level: 6
+      mode: 'lan', name: 'Brother', team: 'a', level: 6, money: 3200
     })
     const tide = await connect(host.port, {
       mode: 'lan', name: 'Brother', team: 'b', level: 10

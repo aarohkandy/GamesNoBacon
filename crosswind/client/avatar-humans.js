@@ -22,6 +22,8 @@ let loading
 export const humansReady = () => sources.size === files.length
 export function addHuman(name, gltf) { sources.set(name, gltf.scene) }
 export function loadHumans() {
+  // Headless (node tests, the server) has no page to fetch from.
+  if (typeof window === 'undefined') return Promise.resolve()
   const loader = new GLTFLoader()
   loading ??= Promise.all(files.map(async name => addHuman(name, await loader.loadAsync('/humans/' + name + '.glb'))))
     .catch(error => { loading = null; console.error('Players failed to load', error) })
@@ -87,7 +89,8 @@ function teamWool(clothes, bones, joint) {
     })
     const band = new THREE.CylinderGeometry(radius + 0.006, radius + 0.008, 0.15, 18, 1, true)
     band.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis))
-    band.translate(...from.clone().addScaledVector(axis, length * 0.55).toArray())
+    const centre = from.clone().addScaledVector(axis, length * 0.55)
+    band.translate(centre.x, centre.y, centre.z)
     const bone = bones.get('upperarm_' + side)
     parts.push(skinTo(band, () => [bone, bone, 0]))
   }
@@ -124,14 +127,16 @@ function build(team, sex) {
   const scene = clone(sources.get(look.outfit + '_' + sex))
   scene.updateMatrixWorld(true)
   const meshes = []
-  scene.traverse(node => { if (node.isSkinnedMesh) meshes.push(node) })
+  scene.traverse(node => { if (node instanceof THREE.SkinnedMesh) meshes.push(node) })
   const { skeleton, bindMatrix, parent } = meshes[0]
   const bones = new Map(skeleton.bones.map((bone, i) => [bone.name, i]))
   const joint = name => new THREE.Vector3().setFromMatrixPosition(skeleton.boneInverses[bones.get(name)].clone().invert())
   // Work jackets borrow the flat cap from the greatcoat of the same build.
   const worn = [...meshes]
   if (look.outfit === 'work') {
-    sources.get('coat_' + sex).traverse(node => { if (node.isSkinnedMesh && node.material.name.startsWith('cap_')) worn.push(node) })
+    sources.get('coat_' + sex).traverse(node => {
+      if (node instanceof THREE.SkinnedMesh && node.material.name.startsWith('cap_')) worn.push(node)
+    })
   }
   const slots = new Map()
   const add = (slot, geometry, material) => {

@@ -182,7 +182,7 @@ function target(hand, sign, narrow) {
   }
   const gathering = hand.charge > 0, lm = hand.landmarks?.length === 21 ? hand.landmarks : null
   const open = hand.shield ? 1 : clamp(hand.open ?? 1, 0, 1)
-  const curls = lm ? LANDMARKS.map(pair => curlOf(lm, pair)) : Array(4).fill((1 - open) * .98)
+  const curls = lm ? LANDMARKS.map(pair => curlOf(lm, /** @type {[any, any]} */ (pair))) : Array(4).fill((1 - open) * .98)
   curls.unshift(curls.reduce((s, v) => s + v, 0) / 4)
   // A closed fist turns its curled side a little toward you; an open one shows the back and throws from the palm.
   const forward = V(-x * .2, .93, -.32).lerp(V(x * .1, .94, -.34), open)
@@ -212,7 +212,7 @@ export function createViewModel(camera, source) {
     core.material.color.multiplyScalar(3)
     core.name = side + ' ember'
     core.visible = false
-    made.push(core.material)
+    made.push(/** @type {any} */ (core.material))
     group.add(light, core)
     return { side, light, core, arm: null, pose: null, charge: 0, punch: 0 }
   })

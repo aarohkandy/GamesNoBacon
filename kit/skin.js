@@ -217,7 +217,13 @@ const patchShadows = (shader, fn) => {
 const SKIN_PARS = /* glsl */`
 uniform sampler2D uDetail;
 uniform vec3 uEye, uNose, uMouth, uEar;
-uniform float uSpace, uAge, uWet, uBrow, uKnit, uFrown, uTears, uFreckle;
+uniform float uSpace, uAge, uWet, uBrow, uKnit, uFrown, uTears, uFreckle, uFake, uDepth;
+#ifdef SKIN_SPEC
+uniform sampler2D uSpec;
+#endif
+#ifdef SKIN_HEIGHT
+uniform sampler2D uHeight;
+#endif
 uniform vec3 uTint;
 varying vec3 vRest, vRestN;
 varying float vCav;
@@ -290,7 +296,8 @@ lipQ.y += .25*lipQ.x*lipQ.x; // corners drop
 float lip = smoothstep(1.15,.72,length(lipQ)) * smoothstep(.17,.3,(diffuseColor.r-diffuseColor.g)/max(diffuseColor.r,.01));
 vec3 base = diffuseColor.rgb * uTint;
 float g = dot(base, vec3(.3,.59,.11));
-base = mix(vec3(g), base, .84);
+base = mix(vec3(g), base, mix(.8,.84,uFake));
+vec3 plain = base;
 // blood and pigment unevenness, the thing flat skin lacks
 base *= mix(vec3(1.), vec3(1.07,.88,.86), smoothstep(.45,.75,mid.b) * .8);
 base *= mix(vec3(1.), vec3(.95,1.,.9), smoothstep(.5,.75,broad.a) * .8);
@@ -316,6 +323,7 @@ base *= 1. + .3*(TRI(93.).b-.5) + .16*(TRI(37.).b-.5); // pigment grain
 float creaseH = wrinkles(q.xy);
 float front = smoothstep(uEye.z-.07, uEye.z-.02, vRest.z);
 base *= 1. + creaseH*front*330.;
+base = mix(plain, base, uFake); // a scan already carries its own variation
 base *= 1. - clamp(vCav*1.3,0.,.3) * vec3(.55,1.,1.05);
 diffuseColor.rgb = base;
 gThin = clamp(ear*1.2 + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012)) + lid*.25 + lip*.2, 0., 1.);
@@ -327,6 +335,9 @@ float speck = TRI(57.).b - .5, patchy = TRI(17.).b - .5;
 float roughnessFactor = .6 - .15*oil + .5*speck + .22*patchy + .16*smoothstep(.25,.0,length(diffuseColor.rgb)) + uAge*.05;
 roughnessFactor = mix(roughnessFactor, .36 + .7*speck, lip);
 roughnessFactor -= uWet*.08;
+#ifdef SKIN_SPEC
+roughnessFactor += .22 - .42*texture2D(uSpec, vMapUv).r;
+#endif
 `
 
 const SKIN_BUMP = /* glsl */`
@@ -348,6 +359,11 @@ gSmooth = nonPerturbedNormal;
   grad += front*vec3(wrinkles(q.xy+vec2(e,0.))-h0, wrinkles(q.xy+vec2(0.,e))-h0, 0.)/e;
   vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition);
   float hx=dot(grad,dFdx(vRest)), hy=dot(grad,dFdy(vRest));
+#ifdef SKIN_HEIGHT
+  float h = texture2D(uHeight, vMapUv).r;
+  hx += (texture2D(uHeight, vMapUv+dFdx(vMapUv)).r - h)*uDepth;
+  hy += (texture2D(uHeight, vMapUv+dFdy(vMapUv)).r - h)*uDepth;
+#endif
   vec3 r1=cross(dpy,normal), r2=cross(normal,dpx);
   float det=dot(dpx,r1);
   normal = normalize(abs(det)*normal - sign(det)*(hx*r1+hy*r2));
@@ -396,8 +412,11 @@ function skinMaterial(source, shared) {
     roughness: .5, clearcoat: .2, clearcoatRoughness: .3, ior: 1.4, side: THREE.FrontSide, envMapIntensity: .6
   })
   material.name = source.name
+  const { specMap, heightMap, heightDepth = .0015 } = source.userData
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, shared)
+    Object.assign(shader.uniforms, shared, { uSpec: { value: specMap }, uHeight: { value: heightMap }, uDepth: { value: heightDepth } })
+    if (specMap) shader.fragmentShader = '#define SKIN_SPEC\n' + shader.fragmentShader
+    if (heightMap) shader.fragmentShader = '#define SKIN_HEIGHT\n' + shader.fragmentShader
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aCav; varying vec3 vRest, vRestN; varying float vCav;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRestN = normal; vCav = aCav;')
@@ -410,7 +429,7 @@ function skinMaterial(source, shared) {
       .replace('#include <lights_physical_fragment>', SKIN_LOBES + SKIN_COAT_NORMAL)
     patchShadows(shader, 'skinShadow')
   }
-  material.customProgramCacheKey = () => 'face-skin-1'
+  material.customProgramCacheKey = () => 'face-skin-1' + !!specMap + !!heightMap
   return material
 }
 
@@ -503,7 +522,7 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
 }
 
 // ---------------------------------------------------------------- hair
-function hairMaterial(source, color, strands, eye, hd = false, aux = null) {
+export function hairMaterial(source, color, strands, eye, hd = false, aux = null) {
   const material = new THREE.MeshStandardMaterial({
     map: strands ? null : source.map, color: strands ? 0xffffff : source.color, vertexColors: strands,
     roughness: .6, side: THREE.DoubleSide, alphaToCoverage: true, envMapIntensity: .15
@@ -615,7 +634,7 @@ function pixelsOf(texture) {
 }
 
 // area-weighted random points on a mesh's opaque texels
-function scatter(mesh, count, alphaMin, R, sample) {
+export function scatter(mesh, count, alphaMin, R, sample) {
   const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv, index = g.index.array
   const areas = [], a = V(), b = V(), c = V()
   let total = 0
@@ -638,7 +657,7 @@ function scatter(mesh, count, alphaMin, R, sample) {
 }
 
 // thin ribbons: root, direction, sag -> triangles tapering to nothing
-function ribbons(list, width, segments = 4) {
+export function ribbons(list, width, segments = 4) {
   const position = [], normal = [], color = [], flow = [], index = [], side = V(), point = V(), next = V(), tangent = V()
   for (const s of list) {
     const base = position.length / 3
@@ -744,7 +763,8 @@ function expression(meshes, R) {
 }
 
 // ---------------------------------------------------------------- face
-export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } = {}) { // base: URL of the GLB, for its extra maps
+// opts.eyes (when the GLB has no eye meshes): [{centre, radius, columns:[{x, lo, hi}]}], +x eye first, bind space.
+export function createFace(model, { wet = .15, age = 0, seed = 1, base = null, eyes: given = null, fake = 1, iris: irisColor = null } = {}) {
   const R = random(seed)
   model.updateMatrixWorld(true)
   const skinned = [], bones = {}
@@ -760,6 +780,13 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } 
 
   // a holder under a bone whose local axes are the bind-space axes, origin at `at`
   function holder(mesh, bone, at) {
+    if (!bone) {
+      const g = new THREE.Group()
+      g.position.copy(at)
+      mesh.add(g)
+      added.push(g)
+      return g
+    }
     const i = mesh.skeleton.bones.indexOf(bone)
     const m = new THREE.Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[i], mesh.bindMatrix).multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z))
     const g = new THREE.Group()
@@ -778,6 +805,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } 
     const c = sphereCentre(mesh.geometry)
     centres.push(c); radii.push(lidRadius(bodies, c))
   }
+  for (const eye of given ?? []) { centres.push(eye.centre); radii.push(eye.radius) }
   const E = centres[0].clone().add(centres[1]).multiplyScalar(.5)
   const spacing = Math.abs(centres[0].x - centres[1].x) / 2
   const A = anchors(bodies, E, spacing)
@@ -785,7 +813,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } 
   const shared = {
     uDetail: { value: detailTexture() }, uEye: { value: A.E }, uNose: { value: A.nose }, uMouth: { value: A.mouth }, uEar: { value: A.ear },
     uSpace: { value: spacing }, uAge: { value: age }, uWet: { value: wet }, uBrow: { value: 0 }, uKnit: { value: 0 }, uFrown: { value: 0 },
-    uTears: { value: 0 }, uFreckle: { value: /sil/i.test(tag) ? 1 : 0 }, uTint: { value: new THREE.Color(1, 1, 1) }
+    uTears: { value: 0 }, uFake: { value: fake }, uFreckle: { value: /sil/i.test(tag) ? 1 : 0 }, uTint: { value: new THREE.Color(1, 1, 1) }
   }
   for (const mesh of bodies) {
     splitMorphs(mesh)
@@ -799,12 +827,12 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } 
   // ---- eyes
   const catchPoint = V(.6, 1.9, 1)
   const catchUniform = { value: catchPoint }
-  const iris = new THREE.Color(/sil/i.test(tag) ? 0x3d5a3c : /mara/i.test(tag) ? 0x57666e : 0x4a2c17)
+  const iris = new THREE.Color(irisColor ?? (/sil/i.test(tag) ? 0x3d5a3c : /mara/i.test(tag) ? 0x57666e : 0x4a2c17))
   const eyeState = centres.map((c, side) => {
     const bone = bones[side === 0 ? 'eyel' : 'eyer']
-    const mesh0 = eyeSides[side]
+    const mesh0 = eyeSides[side] ?? bodies[0]
     const R0 = radii[side]
-    const columns = lidContour(bodies, c, R0)
+    const columns = given?.[side].columns ?? lidContour(bodies, c, R0)
     const top = columns.length > 4 ? quadratic(columns.map(k => [k.x, k.hi])) : V(.0045, 0, -40)
     const bottom = columns.length > 4 ? quadratic(columns.map(k => [k.x, k.lo])) : V(-.004, 0, 30)
     const uniforms = {
@@ -816,7 +844,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } 
     const ball = new THREE.Mesh(own(eyeGeometry(R0)), own(eyeMaterial(uniforms)))
     ball.receiveShadow = true
     h.add(ball)
-    mesh0.visible = false
+    if (eyeSides[side]) mesh0.visible = false
     // the wet line where the ball meets the lower lid
     if (columns.length > 4) {
       const pts = columns.map(k => {
@@ -975,7 +1003,7 @@ export function createFace(model, { wet = .15, age = 0, seed = 1, base = null } 
 }
 
 // ---------------------------------------------------------------- lantern portrait light
-export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0, 1), side = 1, intensity = 1, fill = true } = {}) {
+export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0, 1), side = 1, intensity = 1, fill = true, city = false } = {}) {
   const group = new THREE.Group()
   parent.add(group)
   const yaw = Math.atan2(facing.x, facing.z)
@@ -1008,12 +1036,22 @@ export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0,
     group.add(sky)
     extras.push(sky)
   }
+  if (city) { // the key goes pale, weak and nearly frontal; both edges get a cool rim
+    key.color.set(0xd9dee6)
+    key.intensity = 2.3 * intensity
+    key.angle = .3; key.penumbra = 1
+    key.shadow.radius = 9
+    place(key, .42, 1.15, .42)
+    rim.color.set(0x5b93c4); rim.intensity = 2.4 * intensity
+    const other = place(new THREE.SpotLight(0x6fa8b8, 1.7 * intensity, 4, .4, .9, 2), 2.3, 1.0, .12)
+    extras.push(other)
+  }
   const lamp = V()
   const base = key.intensity
   return {
     group, key, rim, lamp,
     update(time = 0) {
-      key.intensity = base * (1 + .035 * Math.sin(time * 9.7) + .02 * Math.sin(time * 23.1))
+      key.intensity = city ? base : base * (1 + .035 * Math.sin(time * 9.7) + .02 * Math.sin(time * 23.1))
       key.getWorldPosition(lamp)
     },
     dispose() { group.removeFromParent(); key.dispose(); rim.dispose(); extras.forEach(l => l.dispose()) }

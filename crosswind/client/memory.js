@@ -25,62 +25,85 @@ export function fallen(memory, game) {
   return added
 }
 
+// An eight-panel flat cap: low crown slouched forward over a short stiff peak.
 function capGeometry() {
-  const crown = new THREE.SphereGeometry(.15, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
-  crown.scale(1, .52, 1.08)
-  crown.rotateX(-.12)
-  crown.translate(0, .012, .012)
-  const brim = new THREE.CylinderGeometry(.1, .11, .014, 18, 1, false, -Math.PI / 2, Math.PI)
-  brim.scale(1.15, 1, .85)
-  brim.translate(0, .016, .135)
-  const band = new THREE.CylinderGeometry(.148, .152, .034, 22)
-  band.scale(1, 1, 1.07)
-  band.translate(0, .017, .006)
-  const button = new THREE.SphereGeometry(.018, 8, 6)
-  button.translate(0, .096, .02)
-  return mergeGeometries([crown, brim, band, button])
-}
-
-function tweed() {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const g = canvas.getContext('2d')
-  for (let i = 0; i < 4096; i++) {
-    const v = 150 + hash(i) * 105 | 0
-    g.fillStyle = `rgb(${v},${v},${v})`
-    g.fillRect(i % 64, i >> 6, 1, 1)
+  const crown = new THREE.SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2)
+  const at = crown.getAttribute('position')
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i)
+    const seam = 1 - .045 * Math.max(0, Math.cos(Math.atan2(x, z) * 8)) ** 8
+    const crease = .012 * Math.sin(x * 7 + z * 4) * Math.sin(z * 9)
+    at.setXYZ(i, x * .145 * seam, (Math.pow(y, .65) * (.064 - .026 * z) + crease * y) * seam + .012,
+      (z * .155 + Math.max(0, z) * .028) * seam)
   }
-  const map = new THREE.CanvasTexture(canvas)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(3, 2)
-  map.colorSpace = THREE.SRGBColorSpace
-  return map
+  crown.computeVertexNormals()
+  const peak = new THREE.CylinderGeometry(.11, .11, .011, 24, 1, false, -Math.PI / 2, Math.PI)
+  const tip = peak.getAttribute('position')
+  for (let i = 0; i < tip.count; i++) tip.setY(i, tip.getY(i) - tip.getZ(i) ** 2 * 1.5)
+  peak.scale(1.08, 1, .7)
+  peak.translate(0, .022, .122)
+  peak.computeVertexNormals()
+  const band = new THREE.CylinderGeometry(.141, .147, .026, 32, 1, true)
+  band.scale(1, 1, 1.09)
+  band.translate(0, .006, .004)
+  const button = new THREE.SphereGeometry(.013, 10, 6)
+  button.scale(1, .6, 1)
+  button.translate(0, .078, 0)
+  return mergeGeometries([crown, peak, band, button])
 }
 
-// A ring drawn once round by hand: wobbly, overshooting, grainy.
-function chalk() {
+// Herringbone with flecks, and a stitched seam between the panels.
+function tweed() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 256
   const g = canvas.getContext('2d')
-  for (let i = 0; i < 5200; i++) {
-    const a = hash(i) * Math.PI * 2.25
-    const r = 108 + Math.sin(a * 2.3 + 1) * 6 + a * 1.4 - 5 + (hash(i + 1) - .5) * 11
-    g.fillStyle = `rgba(255,252,238,${.25 + hash(i + 2) * .7})`
-    g.fillRect(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 1 + hash(i + 3) * 2.6, 1 + hash(i + 4) * 2.6)
+  for (let y = 0; y < 256; y += 2) {
+    for (let x = 0; x < 256; x += 2) {
+      const twill = ((x + (x % 16 < 8 ? y : -y)) % 8 + 8) % 8 < 4 ? 46 : 0
+      const v = 150 + twill + hash(x * 7 + y * 313) * 60 | 0
+      g.fillStyle = hash(x + y * 917) > .985 ? '#fff3d0' : `rgb(${v},${v},${v})`
+      g.fillRect(x, y, 2, 2)
+    }
+  }
+  for (let k = 0; k < 8; k++) {
+    const x = (k + .25) * 32
+    g.fillStyle = '#2a2a2a'; g.fillRect(x - 1, 0, 3, 256)
+    g.fillStyle = '#e8e2d0'
+    for (let y = 0; y < 256; y += 9) g.fillRect(x + 4, y, 2, 4)
   }
   const map = new THREE.CanvasTexture(canvas)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
   return map
 }
 
+// A ring drawn once round by hand: thin, broken, overshooting, scuffed.
+function chalk() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const g = canvas.getContext('2d')
+  for (let i = 0; i < 2600; i++) {
+    const a = hash(i) * Math.PI * 2.2
+    if (hash(Math.floor(a * 9) + 3) < .14) continue
+    const r = 108 + Math.sin(a * 2.3 + 1) * 6 + a * 1.6 - 5 + (hash(i + 1) - .5) * 6
+    g.fillStyle = `rgba(226,222,208,${.2 + hash(i + 2) * .65})`
+    g.fillRect(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 1 + hash(i + 3) * 2, 1 + hash(i + 4) * 2)
+  }
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  return map
+}
+
+/** @param {THREE.Scene} scene @param {(x: number, z: number) => number} [ground] */
 export function buildMemory(scene, ground = () => 0) {
-  const caps = new THREE.InstancedMesh(capGeometry(), new THREE.MeshStandardMaterial({ map: tweed(), roughness: .94 }), LIMIT)
+  const caps = new THREE.InstancedMesh(capGeometry(), new THREE.MeshStandardMaterial({ map: tweed(), roughness: 1, side: THREE.DoubleSide }), LIMIT)
   const map = chalk()
-  const ring = new THREE.PlaneGeometry(1.16, 1.16)
+  const ring = new THREE.PlaneGeometry(.95, .95)
   ring.rotateX(-Math.PI / 2)
   const rings = new THREE.InstancedMesh(ring, new THREE.MeshStandardMaterial({ map, transparent: true,
-    depthWrite: false, roughness: 1, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .11,
+    depthWrite: false, roughness: 1, color: 0xb9b6ac, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .012,
     polygonOffset: true, polygonOffsetFactor: -4 }), LIMIT)
   for (const mesh of [caps, rings]) {
     mesh.count = 0
@@ -99,7 +122,7 @@ export function buildMemory(scene, ground = () => 0) {
 
   const memory = { dead: new Map(), round: 0, time: 0, map: '' }
   const dummy = new THREE.Object3D(), color = new THREE.Color()
-  const tones = { a: [0x8a6446, 0x74523a, 0x93704d], b: [0x46566b, 0x3b4a5e, 0x56677a] }
+  const tones = { a: [0x5b4332, 0x46382c, 0x6a5439], b: [0x2e3b52, 0x383d45, 0x25314a] }
   let drawn = 0, wet = false
 
   function place(death, i) {

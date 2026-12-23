@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { capeSun } from './arena-light.js'
+import { buildSea } from './scenery-sea.js'
 
 // Periodic noise is baked once, so clouds and water need only a few filtered
 // texture reads per pixel. Both layers share the same texture and time uniform.
@@ -85,38 +86,6 @@ const skyFragment = `
   }
 `
 
-const seaFragment = `
-  uniform sampler2D weather;
-  uniform float time;
-  uniform vec3 mist;
-  varying vec3 world;
-  void main() {
-    float distanceToEye = length(cameraPosition - world);
-    vec2 p = world.xz;
-    vec2 flow = vec2(.002, -.005) * time;
-    float swell = texture2D(weather, p * vec2(.022, .011) + flow).r;
-    float chop = texture2D(weather, p * vec2(.17, .046) + vec2(-flow.y, flow.x) + swell * .055).r;
-    float shimmer = texture2D(weather, p * vec2(.232, .072) - flow * 1.3).r;
-    float pier = length(p - vec2(-48., -26.5)) - 8.05;
-    float quay = length(max(abs(p) - vec2(36.), vec2(0.))) - 1.6;
-    float shore = min(pier, quay);
-    float shallows = (1. - smoothstep(.5, 17., shore)) * (.57 + swell * .47);
-    float grazing = 1. - clamp((cameraPosition.y - world.y) / distanceToEye, 0., 1.);
-    vec3 sea = mix(vec3(.008, .181, .267), vec3(.019, .512, .421), shallows);
-    sea += vec3(.035, .108, .15) * swell;
-    sea += vec3(.093, .246, .28) * ((chop + shimmer) * .5 - .47);
-    sea += vec3(.11, .138, .175) * pow(grazing, 4.);
-    float flecks = smoothstep(.648, .786, .63 * shimmer + .37 * chop);
-    sea += vec3(.55, .62, .57) * flecks;
-    float front = abs(shore - .68 - (swell - .5) * 2.4 - sin(shore * 2.2 - time * .93) * .33);
-    float foam = (1. - smoothstep(.04, 1.22, front)) * smoothstep(.24, .64, chop);
-    sea = mix(sea, vec3(.8, .94, .87), foam * .83);
-    sea = mix(sea, mist, smoothstep(44., 231., distanceToEye));
-    gl_FragColor = vec4(sea, 1.);
-    #include <colorspace_fragment>
-  }
-`
-
 export function buildWeather(scene, quality, seaLevel) {
   const uniforms = {
     weather: { value: weatherMap(quality === 'low' ? 256 : 512) },
@@ -131,20 +100,7 @@ export function buildWeather(scene, quality, seaLevel) {
   sky.name = 'High pressure'
   sky.frustumCulled = false
   sky.renderOrder = 20
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(640, 640), new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: `
-      varying vec3 world;
-      void main() {
-        world = (modelMatrix * vec4(position, 1.)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
-      }
-    `,
-    fragmentShader: seaFragment
-  }))
-  water.name = 'The strait'
-  water.rotation.x = -Math.PI / 2
-  water.position.y = seaLevel
-  scene.add(sky, water)
+  scene.add(sky)
+  buildSea(scene, quality, seaLevel, uniforms)
   return t => { uniforms.time.value = t }
 }

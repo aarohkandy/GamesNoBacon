@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const ASSETS = new URL('../../../assets/', import.meta.url).href;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const WARM = 0xffa44e;
+export const WARM = 0xffb574;
 
 export function rng(seed = 1) {
   return () => {
@@ -286,12 +286,12 @@ function paint(kit, material, base, rust) {
 
 // The materials every exterior set shares.
 export function commonMaterials(kit) {
-  kit.pbr('brick', 'brick_wall_006', 2.4, { color: 0x776a64, roughness: .72, normal: 1.3 });
-  kit.pbr('plaster', 'plastered_wall_04', 2.6, { color: 0x77756b, roughness: .85 });
-  kit.pbr('slate', 'roof_slates_02', 2.2, { color: 0x57626a, roughness: .5 });
-  kit.pbr('stone', 'rustic_stone_wall_02', 2.0, { color: 0x6e6a62, roughness: .6, normal: 1.5 });
-  kit.pbr('planks', 'weathered_brown_planks', 1.9, { color: 0x8a7a68, roughness: .55 });
-  kit.pbr('timber', 'dark_wood', 1.1, { roughness: .6 });
+  kit.pbr('brick', 'brick_wall_006', 2.4, { color: 0x776a64, roughness: .9, normal: 1.3 });
+  kit.pbr('plaster', 'plastered_wall_04', 2.6, { color: 0x77756b, roughness: .97 });
+  kit.pbr('slate', 'roof_slates_02', 2.2, { color: 0x565c64, roughness: .42 });
+  kit.pbr('stone', 'rustic_stone_wall_02', 2.0, { color: 0x6e6a62, roughness: .82, normal: 1.5 });
+  kit.pbr('planks', 'weathered_brown_planks', 1.9, { color: 0x8a7a68, roughness: .68 });
+  kit.pbr('timber', 'dark_wood', 1.1, { roughness: .78 });
   paint(kit, kit.pbr('whitePaint', 'rusty_metal_02', 3.4, { color: 0xc4c6bc, roughness: .5 }), '#d8d6c8', .34);
   kit.pbr('redPaint', 'rusty_painted_metal', 2.4, { color: 0x9a6a60, roughness: .5 });
   kit.pbr('iron', 'rusty_metal_02', 1.2, { color: 0x2b2a28, roughness: .5, metalness: .55 });
@@ -605,7 +605,7 @@ export function createSplashes(kit, { time, lamps, rect, count = 500 }) {
     }`, 'splashes');
 }
 
-export function createSky(kit, { low = 0x1a3b44, high = 0x03090d, glow = 0x2a1a10 } = {}) {
+export function createSky(kit, { low = 0x34465a, high = 0x060b12, glow = 0x3a2a20 } = {}) {
   const material = kit.own(new T.ShaderMaterial({
     name: 'sky', side: T.BackSide, depthWrite: false,
     uniforms: { low: { value: new T.Color(low) }, high: { value: new T.Color(high) }, glow: { value: new T.Color(glow) } },

@@ -29,6 +29,9 @@ MORPHS = {
     "smile": ["mouthSmileLeft", "mouthSmileRight", ("cheekSquintLeft", .5), ("cheekSquintRight", .5)],
     "frown": ["mouthFrownLeft", "mouthFrownRight"],
 }
+# single ARKit units under their own names, for the face film code
+MORPHS.update({n: [n] for n in ("browInnerUp", "browOuterUpLeft", "browOuterUpRight", "browDownLeft", "browDownRight",
+    "eyeSquintLeft", "eyeSquintRight", "eyeWideLeft", "eyeWideRight", "mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight")})
 
 # ------------------------------------------------------------------ textures
 def pixels(path, size=1024):
@@ -343,7 +346,7 @@ def split_eyes(eyes, rig, mat):
     for n, sign in (("eye_L", 1), ("eye_R", -1)):
         o = eyes.copy()
         o.data = eyes.data.copy()
-        o.name = o.data.name = n + "_mesh"
+        o.name = o.data.name = "head_" + n
         bpy.context.scene.collection.objects.link(o)
         delete_verts(o, co_of(o)[:, 0] * sign < 0)
         o.vertex_groups.clear()
@@ -788,11 +791,12 @@ def reset():
             coll.remove(d)
     ASSETS.clear()
 
-def skin_material(tag, spec, base):
+def skin_material(tag, spec, base, size=1024):
     folder = os.path.join(SYS, "skins", spec["skin"])
     png = [f for f in os.listdir(folder) if f.endswith(".png") and "diffuse" in f][0]
-    a = pixels(os.path.join(folder, png))
+    a = pixels(os.path.join(folder, png), size)
     h, w = a.shape[:2]
+    k_ = w // 1024
     rng = random.Random(7)
     if spec.get("freckles"):
         me = base.data
@@ -811,7 +815,7 @@ def skin_material(tag, spec, base):
             li = list(p.loop_indices)
             tri = [li[0], li[1], li[2]] if rng.random() < .5 or len(li) < 4 else [li[0], li[2], li[3]]
             u = uv[tri[0]].uv * (1 - r1) + uv[tri[1]].uv * (r1 * (1 - r2)) + uv[tri[2]].uv * (r1 * r2)
-            px, py, rad = u.x * w, u.y * h, rng.uniform(.5, 1.2)
+            px, py, rad = u.x * w, u.y * h, rng.uniform(.5, 1.2) * k_
             alpha = rng.uniform(.18, .45)
             for yy in range(int(py - rad - 1), int(py + rad + 2)):
                 for xx in range(int(px - rad - 1), int(px + rad + 2)):
@@ -822,7 +826,7 @@ def skin_material(tag, spec, base):
     if spec.get("skin_mul"):
         a[..., :3] *= np.array(spec["skin_mul"], np.float32)
     lum = a[..., :3] @ np.array([.3, .59, .11], np.float32)
-    hgt = (lum - blur(lum, 4)) * 2.2 + noise(h, w, 2, 3) * .16 + noise(h, w, 5, 4) * .12
+    hgt = (lum - blur(lum, 4 * k_)) * 2.2 + noise(h, w, 2 * k_, 3) * .16 + noise(h, w, 5 * k_, 4) * .12
     nrm = save_img(tag + "_skin_n", normal_from_height(hgt, .9), data=True)
     return material("skin_" + tag, save_img(tag + "_skin", a[..., :3]), rough=spec.get("skin_rough", .55), normal=nrm, nstrength=.35)
 
@@ -1015,11 +1019,30 @@ def build(name):
     for kind, d in pdelta.items():
         add_shapes(ASSETS[kind][0], d)
     add_shapes(base, bdelta, src)
+    split_head(tag, spec, rig, base)
 
     foot = min(float(co_of(o)[:, 2].min()) for o in bpy.context.scene.objects if o.type == "MESH")
     ground(rig, (0, 0, -foot))
     animate(rig)
     export(name, rig)
+
+def split_head(tag, spec, rig, base):
+    """everything a replacement head swaps out is its own mesh, prefix head_. Seam at the neck_01 joint, under the collar."""
+    cut = rig.data.bones["neck_01"].head_local.z
+    up = (group_weights(base, lambda n: n in ("head", "neck_01")) > .3) & (co_of(base)[:, 2] > cut)
+    head = base.copy()
+    head.data = base.data.copy()
+    bpy.context.scene.collection.objects.link(head)
+    head.name = head.data.name = "head_skin"
+    delete_faces(head, lambda f: not all(up[v.index] for v in f.verts))
+    delete_faces(base, lambda f: all(up[v.index] for v in f.verts))
+    set_mat(head, skin_material("head_" + tag, spec, head, 2048))
+    if base.data.shape_keys:  # no face left on the body
+        base.shape_key_clear()
+    for kind in ("hair", "lashes", "brows", "teeth", "tongue"):
+        if kind in ASSETS:
+            o = ASSETS[kind][0]
+            o.name = o.data.name = "head_" + kind
 
 def ground(rig, offset):
     off = V(offset)

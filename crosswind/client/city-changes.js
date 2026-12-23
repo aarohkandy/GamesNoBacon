@@ -88,10 +88,11 @@ function makeTags(scene) {
     emissiveMap: face, emissive: 0xffffff, emissiveIntensity: .42 })
   const wire = new THREE.MeshStandardMaterial({ color: 0xc59a48, metalness: .8, roughness: .3 })
   const lead = new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: .7, roughness: .5 })
-  return Object.fromEntries([
+  const spots = /** @type {Array<[string, number, number, number]>} */ ([
     ['hydrant', -6.36, .95, 13.2], ['chandlery', -13.9, 1.0, 8.95],
     ['crane', 23.2, 4.78, 18.12], ['fusebox', -6.62, 1.42, 5.6]
-  ].map(([id, x, y, z]) => {
+  ])
+  return Object.fromEntries(spots.map(([id, x, y, z]) => {
     const tag = new THREE.Group()
     tag.position.set(x, y, z)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.035, .008, 6, 14), wire)
@@ -287,12 +288,12 @@ function waterSheet(scene) {
         float cover = reach * edge;
         if (cover < .01) discard;
         float e = .045, h = wave(p);
-        vec3 n = normalize(vec3((h - wave(p + vec2(e, 0.))) * .75, e * 6., (h - wave(p + vec2(0., e))) * .75));
+        vec3 n = normalize(vec3((h - wave(p + vec2(e, 0.))) * .5, e * 6., (h - wave(p + vec2(0., e))) * .5));
         vec3 eye = normalize(cameraPosition - at);
         float fresnel = .03 + .97 * pow(1. - clamp(dot(n, eye), 0., 1.), 4.);
-        vec2 uv = mirrored.xy / max(.001, mirrored.w) * .5 + .5 + n.xz * .11;
-        vec3 sheen = textureLod(streetGlass, clamp(uv, .001, .999), .8).rgb * mirrorValid + vec3(.02, .032, .05);
-        vec3 color = mix(vec3(.006, .014, .019), sheen * 1.25, clamp(.34 + fresnel * 1.5, 0., .95));
+        vec2 uv = mirrored.xy / max(.001, mirrored.w) * .5 + .5 + n.xz * .08;
+        vec3 sheen = textureLod(streetGlass, clamp(uv, .001, .999), 1.1).rgb * mirrorValid + vec3(.008, .012, .017);
+        vec3 color = mix(vec3(.007, .009, .008), sheen * .9, clamp(.2 + fresnel * 1.6 + (rough - .5) * .5, 0., .92));
         float hit = 1. - smoothstep(.15, 1.15, distance(p, vec2(-2.9, 13.2)));
         float foam = hit * smoothstep(.5, .85, texture2D(streetGrain, p * .4 + time * .35).r + hit * .3);
         float rim = smoothstep(.55, .95, cover) - smoothstep(.95, 1., cover);
@@ -554,6 +555,19 @@ function buildCrane(scene, sparks, puffs) {
   jib.cyl(rope, .014, .014, 5.2, 25.19, 4.05, 17.9)
   jib.cyl(rope, .014, .014, 2.0, 24.2, 6.73, 17.9, 0, 0, Math.PI / 2)
   scene.add(jib.group('crane jib'))
+  const bulkhead = kit()
+  bulkhead.box(iron, .06, .34, .22, 25.32, 3.6, 19.45)
+  bulkhead.box(iron, .46, .05, .05, 25.1, 3.74, 19.45)
+  bulkhead.cyl(iron, .07, .2, .14, 24.88, 3.66, 19.45)
+  for (let i = 0; i < 6; i++) bulkhead.cyl(iron, .008, .008, .2, 24.88 + Math.cos(i * 1.047) * .085, 3.5, 19.45 + Math.sin(i * 1.047) * .085)
+  bulkhead.add(new THREE.TorusGeometry(.085, .009, 6, 16), iron, 24.88, 3.41, 19.45, Math.PI / 2)
+  scene.add(bulkhead.group('dock lamp'))
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.1, 1.3), toneMapped: false }))
+  bulb.position.set(24.88, 3.52, 19.45)
+  const work = new THREE.PointLight(0xffb567, 24, 11, 2)
+  work.position.set(24.5, 3.3, 19.8)
+  scene.add(bulb, work)
   const link = new THREE.TorusGeometry(.075, .022, 7, 14)
   const chainOf = (from, to) => {
     const k = kit()
@@ -605,7 +619,7 @@ function buildCrane(scene, sparks, puffs) {
   for (let layer = 0; layer < 3; layer++) for (let col = 0; col < 4; col++) for (let row = 0; row < 2; row++) {
     const i = crates.length
     crates.push({ x: 21.63 + col * 1.075, z: 17.47 + row * .88, y: layer * .8, layer,
-      yaw: (hash(i + 3) - .5) * .09, tilt: layer === 2 ? (hash(i + 9) - .5) * .11 : 0 })
+      yaw: (hash(i + 3) - .5) * (layer === 2 ? .24 : .09), tilt: layer === 2 ? (hash(i + 9) - .5) * .13 : 0 })
   }
   const meshes = k.build().map(([geo, mat]) => {
     const mesh = new THREE.InstancedMesh(geo, mat, crates.length)

@@ -2,6 +2,7 @@ import { TRAM_DISTANCE } from './tram.js'
 import * as storm from './storm.js'
 import * as cape from './cape.js'
 import * as ridge from './ridge.js'
+import { CHANGES } from './changes.js'
 
 // Each browser renders one arena. The server updates the current bindings
 // synchronously at the start of each room's independent simulation tick.
@@ -9,13 +10,29 @@ const maps = { storm, cape, ridge }
 export let mapId = 'cape'
 export let tramShift = 0
 export let { boxes, bounds, sites, spawns, nav, callouts } = cape
-export function activateMap(id, shift = 0) {
-  tramShift = id === 'storm' ? Math.max(0, Math.min(TRAM_DISTANCE, shift)) : 0
-  if (id === mapId) return
+
+// One boxes array per set of changes, built once: physics and the bots cache by it.
+const variants = new Map()
+function cityBoxes(id, mask) {
+  const base = maps[id].boxes
+  if (!mask) return base
+  const done = CHANGES[id].filter((c, i) => mask & (1 << i) && (c.kind === 'open' || c.boxes))
+  if (!done.length) return base
+  const key = id + ':' + done.map(c => c.id)
+  if (!variants.has(key)) {
+    variants.set(key, base.filter(b => b.kind !== 'plug' || !done.some(c => c.id === b.change))
+      .concat(...done.map(c => c.boxes || [])))
+  }
+  return variants.get(key)
+}
+
+export function activateMap(id, shift = 0, mask = 0) {
   if (!Object.hasOwn(maps, id)) throw new RangeError('Unknown arena: ' + id)
+  tramShift = id === 'storm' ? Math.max(0, Math.min(TRAM_DISTANCE, shift)) : 0
+  boxes = cityBoxes(id, mask)
+  if (id === mapId) return
   mapId = id
   const map = maps[id]
-  boxes = map.boxes
   bounds = map.bounds
   sites = map.sites
   spawns = map.spawns

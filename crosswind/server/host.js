@@ -8,6 +8,7 @@ import { advanceRoom, setFastForward } from '../shared/fast-forward.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { createGame, joinGame, leaveGame, resumeGame, buy, callSite, step, activate } from '../shared/game.js'
 import { GEAR } from '../shared/gear.js'
+import { loudGround } from '../shared/bots.js'
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -160,7 +161,7 @@ function runningSteps(g) {
   cache.time = g.time
   cache.steps.length = 0
   for (const p of g.players) {
-    if (!p.alive || !p.grounded || p.crouch || p.walk) {
+    if (!p.alive || !p.grounded || p.crouch || (p.walk && !loudGround(g, p))) {
       cache.travel.delete(p)
       continue
     }
@@ -202,11 +203,15 @@ export function snapshot(g, since, owner, watched = undefined) {
       })
     } else if (g.mode === 'lan' && ['tram', 'link', 'unlink'].includes(e.type) && !friendly(e.id)) {
       events.push({ type: e.type, site: e.site })
-    } else if (!hidden.has(e.id) || !['reload', 'swap'].includes(e.type)) events.push(e)
+    } else if (e.type === 'refused') {
+      if (e.id === owner.id) events.push(e)
+    } else if (g.mode === 'lan' && e.type === 'change' && e.team !== owner.team) {
+      events.push({ type: e.type, id: e.id, team: e.team })
+    } else if (!hidden.has(e.id) || !['reload', 'swap', 'target'].includes(e.type)) events.push(e)
   }
   if (g.mode === 'lan' && g.phase === 'live' && allies.length) {
     for (const p of runningSteps(g)) {
-      if (hidden.has(p.id) && Math.hypot(listener.x - p.x, listener.z - p.z) < 23) {
+      if (hidden.has(p.id) && Math.hypot(listener.x - p.x, listener.z - p.z) < (loudGround(g, p) === 'flood' ? 46 : 23)) {
         events.push({ type: 'distantStep', ...coarseSound(p, listener) })
       }
     }

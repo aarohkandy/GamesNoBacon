@@ -70,7 +70,7 @@ for glb in glbs:
         continue
     zs = [(o.matrix_world @ v.co).z for o in sc.objects if o.type == "MESH" for v in o.data.vertices]
     h = max(zs)
-    eye = next((o for o in sc.objects if o.name.startswith("eye_L")), None)
+    eye = next((o for o in sc.objects if o.name.startswith("head_eye_L")), None)
     ez = sum((eye.matrix_world @ v.co).z for v in eye.data.vertices) / len(eye.data.vertices) if eye else h - .1
     pose("idle", 0)
     if "front" in views: shot("front", (0, 0, h / 2), h * 2.1, 0)
@@ -86,7 +86,7 @@ for glb in glbs:
     if "aim" in views:
         pose("aim", 0)
         shot("aim", (0, 0, h / 2), h * 2.1, .5)
-    for clip, az in (("sit", 1.1), ("hold", .6), ("bowed", 1.1), ("rail", 1.1), ("kneel", 1.0)):
+    for clip, az in (("idle", .6), ("sit", 1.1), ("hold", .6), ("bowed", 1.1), ("rail", 1.1), ("kneel", 1.0)):
         if clip in views:
             pose(clip, 0)
             shot(clip, (0, 0, h * .46), h * 2.0, az)

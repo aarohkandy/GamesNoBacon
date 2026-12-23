@@ -13,7 +13,6 @@ import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { createHitFX, bearingTo, killNotes, lastStanding, inChange } from './hitfx.js'
-import './hitfx.css'
 import { createCampaign } from './campaign-ui.js'
 import './campaign.css'
 
@@ -215,7 +214,8 @@ function cue(e, view) {
   } else if (e.type === 'crush') {
     if (e.hit === myId) audio.play('eliminated')
     else if (e.id === myId && e.hit) landed({ ...e, kill: true })
-  } else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
+  } else if (e.type === 'refused') ui.notify('The city has had enough from you tonight')
+  else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
   else if (e.type === 'swap' || e.type === 'reload') {
     if (local) audio.play(e.type, { gun: e.gun })
   } else if (e.type === 'link' || e.type === 'unlink' || e.type === 'start') audio.play(e.type)
@@ -240,9 +240,9 @@ function snapshot(state) {
   previous = game
   game = state
   // The city remembers: collision follows the server's change mask.
-  const mask = game.city?.mask
+  const mask = game.city?.mask & ~game.city?.pending
   activateMap(game.map, game.tram?.shift, mask)
-  if (previous && mask !== previous.city?.mask) predicted = null
+  if (previous && mask !== (previous.city?.mask & ~previous.city?.pending)) predicted = null
   received = performance.now()
   player = game.players.find(p => p.id === myId) || game.waitingPlayer
   if (!player) {

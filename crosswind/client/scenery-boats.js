@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { District } from './scenery-mesh.js'
 import { moorings, swellAt } from './scenery-moorings.js'
+export { moorings, swellAt }
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const ivory = 0xf6f2e4
@@ -12,10 +13,10 @@ const pane = 0x203743
 // A moulded hull built from transverse station lines. Its flared bow,
 // narrower waterline and sheer remain visible from the high lobby camera.
 function hull(mesh, paint) {
-  const sections = [
+  const sections = /** @type {[number, number, number][]} */ ([
     [-3, .56, .67], [-2.6, .81, .63], [-1.6, .98, .59], [-.32, 1.02, .59],
     [.7, .95, .63], [1.49, .74, .68], [2.22, .43, .78], [3, .025, .92]
-  ]
+  ])
   const strip = (a, b, c, d, hue) => {
     mesh.triangle(a, b, c, hue)
     mesh.triangle(a, c, d, hue)

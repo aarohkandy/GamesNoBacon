@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createLens } from '../lens.js'
+import { scanHead } from './scan.js'
 import { createFace, createLanternRig } from '../skin.js'
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
@@ -22,7 +23,69 @@ const urls = {
 }
 let stage
 
+// soft boxes for the highlights to find: a weak pale panel in front, cool strips at the sides
+function cityRoom() {
+  const room = new THREE.Scene()
+  room.background = new THREE.Color(.012, .018, .028)
+  const panel = (color, strength, w, h, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), side: THREE.DoubleSide }))
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m)
+  }
+  panel(0xbfc8d6, .4, 3, 2, .8, 1.2, 3)
+  panel(0x4b8fc4, 1.1, .7, 3, -3, .2, -1.4)
+  panel(0x58b4a8, .7, .5, 3, 3, 0, -1)
+  panel(0x6a4c38, .3, 4, 1.5, 0, -2.4, 1)
+  return new THREE.PMREMGenerator(renderer).fromScene(room, .02).texture
+}
+
+// out-of-focus city: discs and tall window columns far behind, already soft
+function cityBokeh(mid) {
+  const group = new THREE.Group()
+  let seed = 9
+  const R = () => (seed = seed * 48271 % 2147483647) / 2147483647
+  const sprite = (draw, blur) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256
+    const x = c.getContext('2d'); x.filter = `blur(${blur}px)`; draw(x)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
+  }
+  const discs = [5, 14].map(blur => sprite(x => { x.fillStyle = 'rgba(255,255,255,.72)'; x.beginPath(); x.arc(128, 128, 98, 0, 7); x.fill(); x.lineWidth = 9; x.strokeStyle = '#fff'; x.stroke() }, blur))
+  const towers = [0, 1, 2].map(() => sprite(x => {
+    for (let y = 24; y < 232; y += 17) for (let i = 0; i < 4; i++) {
+      if (R() < .38) continue
+      x.fillStyle = `rgba(255,255,255,${.15 + R() * R() * .85})`; x.fillRect(58 + i * 36, y, 27, 9)
+    }
+  }, 7))
+  const add = (texture, color, strength, sx, sy, x, y, z) => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: new THREE.Color(color).multiplyScalar(strength), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+    m.scale.set(sx, sy, 1); m.position.set(mid.x + x, mid.y + y, mid.z + z); group.add(m)
+  }
+  const colours = [0x7fc4e8, 0x5fd8d0, 0xd9c79a, 0x9fb4ff, 0xc77fb0]
+  for (let i = 0; i < 170; i++) {
+    const z = -3 - R() * 6, spread = (1.15 - z) * .24, size = .035 + R() * R() * .18
+    add(discs[R() < .5 ? 0 : 1], colours[Math.floor(R() * R() * 5)], .025 + R() * R() * .3, size, size, (R() - .5) * spread * 2, (R() - .62) * spread * 1.1, z)
+  }
+  for (const [c, x, y, w, h, k] of [[0x6fd0ff, -.74, .18, .42, .95, .5], [0x8fe0d8, .68, .05, .5, 1.3, .55], [0xbfd6ff, 1.0, .32, .35, .8, .25], [0xd8b8ff, -1.1, -.12, .4, .9, .2], [0x6fb0d8, .34, .4, .3, .6, .18], [0x9fc8ff, -.36, .42, .3, .55, .16]])
+    add(towers[Math.floor(R() * 3)], c, k, w, h, x, y, -4)
+  return group
+}
+
+async function buildScan(spec) {
+  const key = 'scan' + JSON.stringify([spec.face ?? '', spec.raw ?? false])
+  if (stage?.key === key) return stage
+  const head = await scanHead()
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(0x070b11)
+  scene.environment = cityRoom()
+  scene.add(head.scene, cityBokeh(head.mid))
+  scene.updateMatrixWorld(true)
+  const face = createFace(head.scene, { eyes: head.eyes, fake: .2, age: .35, wet: .03, iris: 0x56656c, ...spec.face })
+  const rig = createLanternRig(scene, { head: head.mid.clone().add(new THREE.Vector3(0, -.03, -.05)), city: true })
+  face.lamp(rig.lamp)
+  return stage = { key, scene, model: head.scene, face, rig, mid: head.mid }
+}
+
 async function build(spec) {
+  if (spec.who === 'scan') return buildScan(spec)
   const key = spec.who + (spec.raw ? ':raw' : '') + (spec.hide ?? '') + JSON.stringify(spec.face ?? '')
   if (spec.ao !== undefined) lens.set({ ao: { intensity: spec.ao } })
   if (stage?.key === key) return stage
@@ -49,7 +112,7 @@ async function build(spec) {
 
 const camera = new THREE.PerspectiveCamera(16, 1, .05, 30)
 function frame(s, spec) {
-  const az = { front: .06, three: .68, profile: 1.52 }[spec.view ?? 'front']
+  const az = spec.az ?? { front: .06, three: .68, profile: 1.52 }[spec.view ?? 'front']
   const target = s.mid.clone().add(new THREE.Vector3(0, spec.dy ?? -.028, -.035))
   const span = spec.span ?? .29 // metres of subject height in frame
   const dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
@@ -64,6 +127,8 @@ window.face = async spec => {
   camera.updateProjectionMatrix()
   const s = await build(spec)
   frame(s, spec)
+  lens.set(spec.dof === false ? { dof: null } : spec.who === 'scan' ? { dof: { focus: camera.position.distanceTo(s.mid) - .004, aperture: spec.aperture ?? 8 },
+    grain: .03, vignette: .34, bloom: { strength: .07, threshold: .9 }, grade: { saturation: .88 } } : { dof: null })
   renderer.toneMappingExposure = spec.exposure ?? 1
   s.rig.update(0)
   // settle the expression without a blink in frame

@@ -158,7 +158,8 @@ export function createAthlete(team, createTagger) {
       fallSign = hash % 2 ? 1 : -1;
       hasRhythm = true;
     }
-    if (!poser && humansReady()) {
+    // The build depends on the player id, so wait for a real state.
+    if (!poser && humansReady() && (state.id != null || dt > 0)) {
       const sex = female ? 'female' : 'male';
       poser = createPoser(group, createHuman(team, sex), scales[sex]);
     }

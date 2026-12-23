@@ -64,7 +64,8 @@ export const changeText = id => PHRASES[id] ||
   Object.values(CHANGES).flat().find(c => c.id === id || c.name === id)?.name || String(id)
 
 // One line of the server's ledger: { round, name, team, change }.
-export const ledgerLine = e => changeText(e.change) + (e.name ? ' ' + e.name + ', round ' + e.round + '.' : '')
+export const ledgerLine = e => changeText(e.change) + (e.name ? ' ' + e.name + ', round ' + e.round + '.' : '') +
+  (e.crushed ? ' Under the load: ' + e.crushed.join(', ') + '.' : '')
 
 const bit = (map, id) => {
   if (id === 'tram') return TRAM_BIT

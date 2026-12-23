@@ -10,8 +10,10 @@ const { chromium } = createRequire(join(root, 'GamesNoBacon/afterlight/package.j
 const [out, specs] = [process.argv[2], JSON.parse(process.argv[3])]
 await mkdir(out, { recursive: true })
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' }
-const browser = await chromium.launch({ channel: 'chrome', headless: true,
-  args: ['--use-angle=metal', '--enable-gpu', '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync'] })
+// FACE_CHROME=<binary> FACE_GL="--use-angle=swiftshader ..." on a box without a GPU (looks only, not timing)
+const gl = process.env.FACE_GL?.split(' ') ?? ['--use-angle=metal', '--enable-gpu']
+const browser = await chromium.launch({ ...process.env.FACE_CHROME ? { executablePath: process.env.FACE_CHROME } : { channel: 'chrome' },
+  headless: true, args: [...gl, '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1300 } })
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 1500)) })
@@ -19,10 +21,10 @@ try {
   await page.route('http://face.test/**', async route => {
     const path = join(root, decodeURIComponent(new URL(route.request().url()).pathname))
     try { await route.fulfill({ body: await readFile(path), contentType: types[extname(path)] ?? 'application/octet-stream' }) }
-    catch { await route.fulfill({ status: 404, body: '' }) }
+    catch { if (!path.endsWith('favicon.ico')) console.log('404', new URL(route.request().url()).pathname); await route.fulfill({ status: 404, body: '' }) }
   })
   await page.goto('http://face.test/kit/face-test/index.html')
-  await page.waitForFunction(() => window.ready, null, { timeout: 30000 })
+  await page.waitForFunction(() => window.ready, null, { timeout: 90000 })
   for (const spec of specs) {
     const t = Date.now()
     if (process.env.PERF) console.log(spec.name, JSON.stringify(await page.evaluate(s => window.perf(s), spec)))

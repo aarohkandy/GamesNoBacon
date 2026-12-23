@@ -119,7 +119,7 @@ const baths = [
     ['Sil', 'Or lift me up there. We can get some out through the floor. The narrow beds first.', 'sil'],
   ], [
     ...fork(trustsTeo,
-      go('guide', 'Talk Teo down the dark stairs', 'count'),
+      go('guide', 'Talk Teo down the dark stairs', 'count', { hold: { mode: 'taps', taps: 4 } }),
       go('plead', 'Ask Teo to trust you again', 'note')),
     go('floor', 'Lift Sil to the floor hatch', 'beds'),
   ]),
@@ -234,8 +234,8 @@ const bridge = [
     ['', 'You can also pull the bilge plugs. Sink your old home in the gap and let the crowd walk over her roof.', 'ferry-stern'],
   ], [
     ...fork(trustsSil,
-      go('astern', 'Hold her hard astern for Sil', 'glove'),
-      go('convince', 'Swear you’ll hold the throttle', 'following')),
+      go('astern', 'Hold her hard astern for Sil', 'glove', { hold: { mode: 'keep', seconds: 3.5 } }),
+      go('convince', 'Swear you’ll hold the throttle', 'following', { hold: { mode: 'keep', seconds: 3.5 } })),
     go('sink', 'Sink the Quince in the gap', 'keel'),
   ]),
 

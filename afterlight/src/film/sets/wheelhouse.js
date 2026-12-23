@@ -16,7 +16,7 @@ export default async function wheelhouse(kit) {
   group.name = 'Wheelhouse';
   const batch = L.createBatch(kit);
   const time = { value: 0 };
-  const fog = new T.FogExp2(0x07141a, .016);
+  const fog = new T.FogExp2(0x111c28, .014);
   kit.pbr('walnut', 'dark_wood', .9, { color: 0x8f877c, roughness: .46, normal: .8 }).userData.noShadow = false;
   kit.pbr('floor', 'weathered_brown_planks', 1.6, { color: 0x6a5a4a, roughness: .45 });
   kit.std('enamel', { color: 0xb9c2b8, roughness: .25, metalness: .1 });
@@ -132,6 +132,9 @@ export default async function wheelhouse(kit) {
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
   const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: 2.6, distance: 6, size: .9 });
   ceiling.glow.scale.setScalar(.7);
+  // A second, low lamp over the chart, so the port side is not a black hole.
+  const chartLamp = L.lantern(kit, batch, group, [-1.36, 1.22, .95], { power: .9, distance: 3, size: .5 });
+  chartLamp.glow.scale.setScalar(.3);
   batch.build(group);
 
   // Rain on the glass: standing beads and runs that catch the lamps.
@@ -173,18 +176,20 @@ export default async function wheelhouse(kit) {
     return mesh;
   });
 
-  L.createCity(kit, group, {
+  const shore = new T.Group();
+  group.add(shore);
+  L.createCity(kit, shore, {
     waterY: -3.92, seed: 21,
     arcs: [[0, -75, 130, 0, 3], [-60, -10, 110, PI / 2, 2], [58, -16, 90, -PI / 2, 2], [0, 70, 110, PI, 2],
       [-55, -65, 45, PI / 4, 2], [55, -62, 45, -PI / 4, 2], [55, 55, 45, -3 * PI / 4, 1], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
-  group.add(new T.HemisphereLight(0x35606e, 0x1a100a, .8));
+  group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, 1));
   // Cold harbor light through the front glass.
-  const moon = new T.DirectionalLight(0x6ea8c8, .9);
+  const moon = new T.DirectionalLight(0x8aa4c4, .9);
   moon.position.set(-3, 3, -6);
   group.add(moon);
-  const cool = new T.PointLight(0x4d93b0, 3, 5, 2);
+  const cool = new T.PointLight(0x7590b0, 3, 5, 2);
   cool.position.set(-1.1, 1.7, -1.3);
   group.add(cool);
   const key = L.createSpotKey({ intensity: 13, distance: 7, angle: 1.2 });
@@ -192,7 +197,7 @@ export default async function wheelhouse(kit) {
   key.target.position.set(-.2, .7, -.55);
   group.add(key, key.target);
 
-  const practicals = [ceiling, ...ferryLamps];
+  const practicals = [ceiling, chartLamp, ...ferryLamps];
   L.blockers(kit, group, [
     [.1, HEIGHT, HD * 2, -HW - .05, HEIGHT / 2, 0], [.1, HEIGHT, HD * 2, HW + .05, HEIGHT / 2, 0],
     [HW * 2, HEIGHT, .1, 0, HEIGHT / 2, -HD - .05], [HW * 2, HEIGHT, .1, 0, HEIGHT / 2, HD + .08],
@@ -205,11 +210,12 @@ export default async function wheelhouse(kit) {
 
   return {
     group, fog, time, practicals,
-    background: new T.Color(0x07141a),
+    background: new T.Color(0x111c28),
     exposure: 1.15,
     envIntensity: .7,
     envAt: [0, 1.45, 0],
     mirrors: [],
+    water(m) { shore.position.y = -m; },
     hide: [water, rain, ...glazing],
     anchors: {
       sil_helm: { p: [0, 0, -.55], yaw: PI },

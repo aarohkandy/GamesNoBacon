@@ -673,7 +673,7 @@ test('wading gives a walker away, and crouching does not', () => onStorm(() => {
 
 test('a dead fusebox hides an enemy more than twelve metres away', () => onStorm(() => {
   const fires = (mask, z) => {
-    const p = actor(1, 'a', { x: 1.5, z: -14 })
+    const p = actor(1, 'a', { x: 1.5, z: -4 })
     const foe = actor(7, 'b', { x: 1.5, z })
     p.yaw = face(p, foe)
     const g = storm([p, foe], 10, mask)
@@ -687,21 +687,25 @@ test('a dead fusebox hides an enemy more than twelve metres away', () => onStorm
     }
     return false
   }
-  assert.ok(fires(0, -28))
-  assert.ok(!fires(bit('fusebox'), -28))
-  assert.ok(fires(bit('fusebox'), -24))
+  assert.ok(fires(0, -18))
+  assert.ok(!fires(bit('fusebox'), -18))
+  assert.ok(fires(bit('fusebox'), -14))
 }))
 
 test('skilled bots pull the muzzle down against the spray', () => {
   const pitch = burst => {
     const p = actor(1, 'a', spawns.a[0])
     const foe = actor(7, 'b', { x: p.x, z: p.z - 9 })
-    Object.assign(p, { burst, lastShot: 29.9, bloom: 0 })
+    // Cooling down, so it only aims: no shot, no head-or-chest choice.
+    Object.assign(p, { burst, bloom: 0, cooldown: 1 })
     const g = match([p, foe], 10)
     let u
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 30; i++) {
+      p.lastShot = g.time - .1
       u = botInput(g, p, dt)
+      p.yaw = u.yaw
       p.pitch = u.pitch
+      g.time += dt
     }
     return u.pitch
   }

@@ -85,7 +85,11 @@ bar.counter(-18.55,18.25,-15.4,19.45)
 bar.counter(-16.45,19.45,-15.4,21.7)
 bar.counter(-12.3,12.25,-10.8,13.55,.92)
 
-block(-19.5,4.5,-8.5,8.1,3,3)
+// The chandlery. Its plug is the shop floor that burns out into a passage.
+block(-19.5,4.5,-15.2,8.1,3,3)
+block(-12.6,4.5,-8.5,8.1,3,3)
+volume('upper',-15.2,4.5,-12.6,8.1,3*3.35,3,floor)
+volume('plug',-15.2,4.5,-12.6,8.1,floor,3,0,{ change:'chandlery' })
 block(-31,8.2,-25.2,19.65,4,4)
 block(-36,22.5,-29,30,3,1)
 block(-27.1,31,-14.9,36,4,3)

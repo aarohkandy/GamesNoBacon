@@ -2,6 +2,7 @@ import { spawns, sites, activateMap } from './arena.js'
 import { botInput } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
+import { CHANGES, TRAM_BIT } from './changes.js'
 import { movePlayer, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
@@ -74,20 +75,95 @@ function resetPlayer(g, p, fresh) {
 }
 
 // Every change of arena goes through here, so the city never forgets by accident.
+// A burning shopfront or a falling load is already in the mask (it has
+// happened) but stays out of the walls until it is over.
 export function activate(g) {
-  activateMap(g.map, g.tram?.shift, g.city.mask)
+  activateMap(g.map, g.tram?.shift, g.city.mask & ~g.city.pending)
+}
+
+const BURN = 12, CREAK = .5
+// One mark on the city per side per round.
+const spent = (g, team) => g.ledger.some(e => e.round === g.round && e.team === team)
+
+function change(g, i, p) {
+  const c = CHANGES[g.map][i]
+  const delay = c.kind === 'open' ? BURN : c.crush ? CREAK : 0
+  g.city.mask |= 1 << i
+  g.city.hp[i] = 0
+  remember(g, p, c.id)
+  if (delay) {
+    g.city.pending |= 1 << i
+    g.city.due.push({ i, at: g.time + delay, by: p.id })
+  }
+  event(g, { type: 'change', id: c.id, by: p.id, team: p.team })
+  activate(g)
+}
+
+// A shot that passes through a brass tag wears its target down.
+function strike(g, p, result) {
+  const x = p.x, y = p.y + eyeHeight(p), z = p.z
+  const dx = result.x - x, dy = result.y - y, dz = result.z - z
+  const length = dx * dx + dy * dy + dz * dz || 1
+  for (const [i, c] of CHANGES[g.map].entries()) {
+    const t = c.trigger.shoot
+    if (!t || g.city.mask & (1 << i)) continue
+    const u = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.y - y) * dy + (t.z - z) * dz) / length))
+    if (Math.hypot(x + dx * u - t.x, y + dy * u - t.y, z + dz * u - t.z) > t.r) continue
+    if (spent(g, p.team)) { event(g, { type: 'refused', id: p.id }); continue }
+    g.city.hp[i] = (g.city.hp[i] ?? t.hp) - GEAR[p.gun].damage
+    event(g, { type: 'target', id: p.id, change: c.id, x: t.x, y: t.y, z: t.z })
+    if (g.city.hp[i] <= 0) change(g, i, p)
+  }
+}
+
+// Fires hurt while they burn; loads kill whoever is under them when they land.
+function resolveCity(g, dt) {
+  for (const due of [...g.city.due]) {
+    const c = CHANGES[g.map][due.i]
+    const actor = g.players.find(p => p.id === due.by)
+    if (c.kind === 'open') {
+      for (const p of g.players) {
+        const near = Math.hypot(Math.max(c.zone.minX - p.x, p.x - c.zone.maxX, 0),
+          Math.max(c.zone.minZ - p.z, p.z - c.zone.maxZ, 0)) <= 2
+        if (!p.alive || !near || p.y > 3) continue
+        p.burn = (p.burn || 0) + 22 * dt
+        const damage = Math.floor(p.burn)
+        p.burn -= damage
+        p.hp = Math.max(0, p.hp - damage)
+        if (damage) p.lastHurt = g.time
+        if (!p.hp) down(g, p, actor, 'fire')
+      }
+    }
+    if (g.time < due.at) continue
+    g.city.due.splice(g.city.due.indexOf(due), 1)
+    g.city.pending &= ~(1 << due.i)
+    activate(g)
+    if (!c.crush) continue
+    for (const p of g.players) {
+      const under = c.boxes.some(b => p.y < b.y + b.h &&
+        Math.hypot(Math.max(Math.abs(p.x - b.x) - b.w / 2, 0), Math.max(Math.abs(p.z - b.z) - b.d / 2, 0)) < .36)
+      if (!p.alive || !under) continue
+      p.hp = 0
+      down(g, p, actor, 'load')
+      const entry = g.ledger.findLast(e => e.change === c.id)
+      if (entry) (entry.crushed ??= []).push(p.name)
+      event(g, { type: 'crush', id: due.by, hit: p.id, kill: true, cause: 'load', tx: p.x, ty: p.y, tz: p.z })
+    }
+  }
 }
 
 function beginRound(g, fresh = false) {
   if (fresh && g.phase === 'finished') g.rematch++
   g.calls = {}
   if (fresh) {
-    g.city = { mask: g.startMask, hp: [] }
+    g.city = { mask: g.startMask, hp: [], pending: 0, due: [] }
     g.ledger = []
     g.streak = { a: 0, b: 0 }
     g.tram = g.map === 'storm' ? tramState() : null
-    if (g.tram && g.startTram) g.tram.activatedBy = -1
+    if (g.tram && (g.startTram || g.startMask & TRAM_BIT)) g.tram.activatedBy = -1
   }
+  // Whatever was still burning or falling has finished overnight.
+  Object.assign(g.city, { pending: 0, due: [] })
   // A tram that was sent east stays east.
   if (g.tram?.activatedBy != null) {
     Object.assign(g.tram, { shift: TRAM_DISTANCE, transition: 1, moving: false })
@@ -278,26 +354,33 @@ function tag(g, p, target, head) {
   // occupant gets a distinct identity even when joining the same slot.
   target.attackers[p.creditId] = g.time
   if (target.hp > 0) return false
+  down(g, target, p, undefined, head)
+  return true
+}
+
+// Every death goes through here. A load or a fire only pays for enemies.
+function down(g, target, p, cause, head = false) {
   target.alive = false
   target.deaths++
   target.eliminatedAt = g.time
-  target.killBy = p.name
+  target.killBy = p?.name || ''
   target.interact = 0
   target.action = ''
   target.vx = target.vz = 0
-  p.kills++
-  p.roundStats.tags++
-  award(p, RULES.killPay)
-  for (const ally of g.players) {
-    if (ally !== p && ally.team === p.team && g.time - target.attackers[ally.creditId] < 8) {
-      ally.assists++
-      ally.roundStats.assists++
-      award(ally, 100)
+  if (p && p.team !== target.team) {
+    p.kills++
+    p.roundStats.tags++
+    award(p, RULES.killPay)
+    for (const ally of g.players) {
+      if (ally !== p && ally.team === p.team && g.time - target.attackers[ally.creditId] < 8) {
+        ally.assists++
+        ally.roundStats.assists++
+        award(ally, 100)
+      }
     }
   }
-  g.feed.push({ time: g.time, killer: p.name, victim: target.name, team: p.team, gun: p.gun, head })
+  g.feed.push({ time: g.time, killer: p?.name || '', victim: target.name, team: p?.team || target.team, gun: p?.gun || 'pulse', head, cause })
   if (g.feed.length > 5) g.feed.shift()
-  return true
 }
 
 function shoot(g, p) {
@@ -313,6 +396,7 @@ function shoot(g, p) {
     p.pitch + kick.pitch + Math.cos(theta) * offset)
   p.bloom = Math.min(0.036, p.bloom + gear.kick * 0.56)
   const kill = result.hit ? tag(g, p, result.hit, result.head) : false
+  if (!result.hit) strike(g, p, result)
   event(g, {
     type: 'shot', id: p.id, team: p.team, gun: p.gun,
     x: p.x, y: p.y + eyeHeight(p), z: p.z, tx: result.x, ty: result.y, tz: result.z,
@@ -362,6 +446,11 @@ function objective(g, p, input, dt) {
   const canUnlink = p.team === 'b' && g.device && distance(p, g.device) <= 2.5 &&
     visible(p.x, p.z, g.device.x, g.device.z, p.y + eyeHeight(p), 0.44)
   const panel = g.tram && g.tram.activatedBy == null && tramControl(p)
+  if (panel && spent(g, p.team)) {
+    p.action = 'The city has had enough from you tonight'
+    p.interact = 0
+    return
+  }
   p.action = s ? 'Link ' + s.id : canUnlink ? 'Unlink ' + g.device.site : panel ? 'Move tram east' : ''
   if (!p.action || !p.grounded || !input.interact || Math.hypot(p.vx, p.vz) > 1.15) {
     p.interact = 0
@@ -438,7 +527,10 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     g.remaining = g.live
     event(g, { type: 'start' })
   }
-  if (g.phase === 'live') moveTram(g, dt)
+  if (g.phase === 'live') {
+    moveTram(g, dt)
+    resolveCity(g, dt)
+  }
   if (g.device) g.device.remaining = Math.max(0, g.remaining)
   // Rotate the first update so neither team consistently wins same-tick contacts.
   for (let i = 0; i < g.players.length; ++i) {

@@ -265,10 +265,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const {key, rim} = set;
     key.position.copy(subject).addScaledVector(face, .9).addScaledVector(side, -1.05).addScaledVector(UP, .55);
     key.target.position.copy(subject).addScaledVector(UP, -.15);
-    key.intensity = 7 * strength;
-    rim.position.copy(subject).addScaledVector(face, -1.1).addScaledVector(side, .75).addScaledVector(UP, .75);
+    // soft key, strong rim: the edge of the head carries the shape, not the skin
+    key.intensity = 5 * strength;
+    rim.position.copy(subject).addScaledVector(face, -1).addScaledVector(side, -.55).addScaledVector(UP, .65);
     rim.target.position.copy(subject).addScaledVector(UP, -.2);
-    rim.intensity = 9 * strength;
+    rim.intensity = 13 * strength;
   }
 
   // One setup from the shot list, as camera position, target and lens.
@@ -302,16 +303,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
     };
     if (want.kind === 'cu' || want.kind === 'profile') {
       // three quarters or profile: never a face straight down the lens
-      const angle = want.kind === 'profile' ? 1.3 : .78;
-      at(A, [face, Math.cos(angle) * 1.7], [side, Math.sin(angle) * 1.7], [UP, -.02]);
-      target.copy(A).addScaledVector(face, .2).addScaledVector(UP, -.07);
-      fov = 22; aperture = .9;
+      // medium close, never tighter: head and shoulders with the port behind
+      const angle = want.kind === 'profile' ? 1.4 : 1.08;
+      at(A, [face, Math.cos(angle) * 2.35], [side, Math.sin(angle) * 2.35], [UP, .04]);
+      target.copy(A).addScaledVector(face, .24).addScaledVector(UP, -.13);
+      fov = 24; aperture = .8;
     } else if (want.kind === 'ots') {
       // behind the listener's shoulder, on the speaker
-      at(B, [face, .82], [side, .52], [UP, .1]);
-      target.copy(A).addScaledVector(side, .05).addScaledVector(UP, -.1);
+      at(B, [face, 1.1], [side, .72], [UP, .14]);
+      target.copy(A).addScaledVector(side, .05).addScaledVector(UP, -.14);
       subjectFace = face;
-      fov = 27; aperture = .8;
+      fov = 29; aperture = .7;
     } else if (want.kind === 'insert') {
       const radio = want.on === 'radio';
       const holder = set.actors[cast.includes('sil') && want.on === 'hands' ? 'sil' : cast[0]];

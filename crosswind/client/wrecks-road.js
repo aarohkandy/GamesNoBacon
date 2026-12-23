@@ -1,6 +1,4 @@
 import { Color } from 'three'
-import { board } from './wrecks-tram.js'
-import { fracture, warningTape } from './wrecks-damage.js'
 
 const charcoal = 0x252528, seam = 0x101014, tire = 0x2c2c2c, steel = 0x9da4a6
 const lead = 0x494c4e, ash = 0x837771, groove = 0x332e2e, nickel = 0xc7c6be

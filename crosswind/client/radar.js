@@ -1,4 +1,5 @@
-import { boxes, bounds, sites } from '../shared/arena.js'
+import { mapId, boxes, bounds, sites } from '../shared/arena.js'
+import { CHANGES } from '../shared/changes.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { PANELS } from '../shared/tram.js'
 
@@ -232,6 +233,27 @@ function drawTram(ctx, car, tram) {
   }
 }
 
+const changeInk = {
+  dark: ['#01050bb0', '#8fa0b866'], flood: ['#4d93c866', '#a9d8ff'], ice: ['#d8efff55', '#eefaff'],
+  close: ['#18272d', '#e0a84a'], open: ['#5a6e72', '#e0a84a']
+}
+
+// Nothing is drawn until it has happened. Darkness goes down first, under the rest.
+function drawChanges(ctx, mask) {
+  const done = (CHANGES[mapId] || []).filter((c, i) => mask & 1 << i && c.zone)
+  done.sort((a, b) => Number(b.kind === 'dark') - Number(a.kind === 'dark'))
+  for (const { kind, zone } of done) {
+    const [fill, edge] = changeInk[kind]
+    const x = mapX(zone.minX), y = mapZ(zone.minZ)
+    const w = (zone.maxX - zone.minX) * scale, h = (zone.maxZ - zone.minZ) * scale
+    ctx.fillStyle = fill
+    ctx.fillRect(x, y, w, h)
+    ctx.lineWidth = 2
+    ctx.strokeStyle = edge
+    ctx.strokeRect(x, y, w, h)
+  }
+}
+
 function drawCall(ctx, x, y, radius, color, age) {
   const pulse = Math.max(0, age) / 1.1
   if (pulse < 1) {
@@ -330,6 +352,7 @@ export function createRadar(canvas) {
     ctx.setTransform(canvas.width / size, 0, 0, canvas.height / size, 0, 0)
     ctx.clearRect(0, 0, size, size)
     ctx.drawImage(floor, 0, 0)
+    drawChanges(ctx, game.city?.mask ?? 0)
     if (car && game.tram) drawTram(ctx, car, game.tram)
     if (view.alive) {
       ctx.save()

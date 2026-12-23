@@ -1,0 +1,414 @@
+# n|level|direction   (n = order of first use in the script; level: q quiet, n normal, u urgent, s shouted, b breaking)
+1|n|To Mara across the deck, wry and warm, covering surprise at seeing her. Small breath after her name.
+2|q|Half to herself, close. She recognises the knock. Barely voiced, a held breath before it.
+3|q|Reading aloud slowly, then the voice drops and nearly fails on 'Mum's underneath'.
+4|q|Close beside Mara, stunned. Low. A breath between sentences; hurt on 'grave'.
+5|n|Flat disbelief, dry anger at the bill. Pause before 'Sil', then quieter.
+6|q|Gentle, private, a small fond smile. Easing the moment.
+7|n|Explaining carefully, practical, not unkind. Slows on 'spends the charge'.
+8|q|Quiet and matter of fact to keep from crying. Catch on 'died', last sentence almost to herself.
+9|q|Soft, direct question, close. She does not want to push.
+10|b|Refusing an order, face to face. Low, steady, shaking with held fury and fear. 'Children' breaks slightly.
+11|n|Cold, controlled, not loud. A director giving an order she hates. Full stop after 'names'.
+12|b|Last words, water rising, near whisper, breathless from cold. Long pause after 'Teo', then an old joke through tears.
+13|q|Remembering, unhurried, a little smile in the voice.
+14|q|Soft, fond, close to her.
+15|q|Quietly ashamed, small. Pause before the last sentence.
+16|q|Hushed, alert. Stop and listen.
+17|u|Official radio announcement, clipped, tense but trained.
+18|n|Offering a choice, steady; 'what we used to do' with a sly warmth.
+19|n|Dry, almost flirting, one eyebrow up.
+20|q|Casual on the surface, careful underneath.
+21|q|Quiet admission. Pause between the two sentences.
+22|q|Warm, decisive, an intimacy offered.
+23|n|Dry and a bit stung, teasing to hide it.
+24|n|Flat challenge, brisk, a little cool.
+25|n|Practical, tuning a radio as she talks.
+26|q|Doubtful, worried, glancing out at the storm.
+27|u|Brisk, calling over the engine.
+28|n|Speaking into a radio handset, clear, plain, a little nervous, then finding her voice.
+29|n|Amused, warm aside to Mara.
+30|q|Firm but heavy. She has decided.
+31|q|Accepting, gentle, a small shrug in the voice.
+32|u|Into the radio, anxious, louder on the question, then silence.
+33|n|Instructing calmly, eyes on the water.
+34|u|Warning, tight, controlled.
+35|n|Grim dry humour over wind.
+36|n|Relieved, a happy catch of breath, proud.
+37|n|Wry, affectionate consolation.
+38|s|Shouting back over the storm to the boats behind. Sharp.
+39|u|Strained, hauling, short of breath.
+40|u|Weighing it fast, close, urgent. Pause between the two sentences.
+41|u|Older watchman, harassed, pleading for a moment.
+42|u|Soothing someone old, breathless in a crush. 'Easy' slower the second time.
+43|u|Calling over the noise, grim but practical.
+44|s|Shouting to a whole market, urgent, last word hardest.
+45|u|On the radio, mock-pleading joke that barely hides fear.
+46|n|Quick, reassuring, out of breath from climbing.
+47|n|Brisk, practical, over the line.
+48|u|Over radio, frightened and angry, fast; stops short before 'Just like Mum', which comes out small and bitter.
+49|q|Careful and gentle; she has to tell him.
+50|q|Soft, reassuring him the promise is kept.
+51|q|Hesitant, a question he has never dared ask. Pause before 'Opened the gate'.
+52|q|Small relieved laugh in the voice, very soft.
+53|q|Regretful, tender. Breath between sentences.
+54|n|Serious, instructing, slower on 'All the way to the back'.
+55|q|Forced lightness, brittle.
+56|q|Puzzled, soft.
+57|b|Very quiet, flat, devastating. He means the night she died. Pause, then three words.
+58|n|Polite, distant, calling from a window, composed.
+59|u|Alarmed, sharp, rounding on her.
+60|q|Level, weary, choosing to tell the truth.
+61|n|Short, hard, immediate.
+62|n|Cold anger, precise, building to the question.
+63|q|Dry, almost ashamed, a faint sigh. Practical.
+64|q|Shaken, piecing it together. Pause before 'Eight years ago'.
+65|q|Quiet fact, no excuse in it.
+66|n|Bitter, short, dry.
+67|n|Measured, showing the vault, a hint of defence.
+68|b|Sickened at herself, low, unsteady on 'women who wash my clothes'.
+69|q|Very low, owning it. Pause before 'Both orders'.
+70|n|Reciting figures she has repeated to herself for years.
+71|q|Quiet, cutting.
+72|b|Exact and then the control slips. Slow. The sisters nearly undo her.
+73|q|Reciting from memory more than a file; softens on 'pencil behind her ear'.
+74|n|Tight, angry, holding off tears.
+75|q|Remembering a friend she sent to die. Very soft, fond half smile turning to guilt. Pauses as the memory arrives.
+76|n|Briefing, grave, clear.
+77|q|Small, testing, tired.
+78|q|Plain and heavy. 'Low Bell goes first' slower.
+79|n|Offering the key, warning honestly.
+80|q|Quiet promise, a little awkward.
+81|q|Gentle, practical kindness.
+82|n|Firm, calm, decided.
+83|n|Hard, low, accusing. No shouting.
+84|q|Sincere, slightly pleading under the composure.
+85|n|Dry, resigned, faint respect.
+86|n|Radio, forced cheer to his big sister, warm.
+87|n|Mock-formal radio voice, a grin in it, nerves underneath.
+88|u|Over radio in wind, ready, urging.
+89|u|Over radio, insisting, earnest.
+90|n|Composed proposal, leaning in on 'your voice'.
+91|u|Tense, sharp, a challenge to whoever gives orders from afar.
+92|q|Quiet, almost childlike asking.
+93|q|Careful, asking permission, promise in it.
+94|q|Fond wonder, a chuckle catching.
+95|q|Soft, rueful.
+96|n|Affectionate teasing, short laugh.
+97|n|Dry, deadpan, practical.
+98|n|Teasing, warm.
+99|n|Deadpan single word.
+100|u|Explaining fast, grim about the cost.
+101|n|Sarcastic, tired.
+102|n|Serious, pointed.
+103|n|Remembering suddenly, brightening, quicker.
+104|n|Brisk engineering instruction, firm.
+105|n|Flat fact, uneasy.
+106|q|Hopeful, tentative.
+107|n|Practical, a little grim.
+108|n|Making an announcement down a phone line, plain, slow and clear.
+109|u|Counting, then dismayed.
+110|q|Quiet, fair, firm.
+111|n|Confessing an old scam with rueful humour.
+112|n|Curious, dry.
+113|n|Sheepish, small grin.
+114|q|Serious now, close, asking her to stay.
+115|n|Middle-aged woman, brisk, polite, matter of fact, northern, business at a counter.
+116|q|Gentle and incredulous.
+117|q|Dignified, holding on to manners over grief.
+118|u|Quick low whisper to Mara, moving.
+119|n|Studying the machine, sober.
+120|u|Grasping at another way, quick.
+121|q|Quiet offer, meaning it.
+122|u|Alarmed, forceful, protective.
+123|q|Torn, honest, swallowing before 'But'.
+124|n|Grave warning, measured.
+125|u|Accusing, urgent.
+126|u|Thinking aloud fast, worried at the risk.
+127|s|Shouting up a lift shaft, breathless relief.
+128|u|Calling down, clear and steady to keep him calm.
+129|u|Frightened but trusting, voice shaking; 'Mare' is his childhood name for her.
+130|b|Panicking, can't trust her, voice cracking on 'Get me out'.
+131|q|Quiet, ashamed it has to be told.
+132|n|Appalled, sharp.
+133|n|Defensive, then practical, weary.
+134|u|Urgent objection.
+135|q|Old night porter whispering so children don't wake, gentle, husky.
+136|n|Offering, listing costs soberly.
+137|n|Pointed, quiet.
+138|q|Low, resolved, long weariness.
+139|q|Fond childhood memory, soft.
+140|q|Gentle correction, tender.
+141|n|Weighing two bad options, grim.
+142|u|Over radio, urging, quick.
+143|n|Over radio, concerned, describing what she sees.
+144|u|Urgent, technical, pressing.
+145|n|Dry, affectionate exasperation; counting engines.
+146|q|Porter, hushed, proud of getting the little ones in.
+147|q|Vulnerable request, very quiet.
+148|q|Suspicious and frightened, direct.
+149|n|Reluctant alternative, heavy.
+150|q|Low, asking what she can bear.
+151|q|One word, flat, certain, after a breath.
+152|u|Calling on radio, ready, poised.
+153|u|Tight, frightened for herself, honest.
+154|n|Grim alternative.
+155|u|Alarm rising, controlled; 'Mara' first, then the fact.
+156|q|Remembering her counting, soft, rhythmic on the numbers.
+157|q|Soft, fond.
+158|u|Catching breath, urgent, working it out.
+159|q|Hushed wonder, holding something small.
+160|q|Small laugh into a tight throat.
+161|b|Passing on last words, gentle, voice breaking on the quoted joke.
+162|b|Explaining the joke, smiling and crying.
+163|q|Flat, sad acceptance.
+164|n|Solving it, quickening.
+165|q|Realising, grim.
+166|n|Offering help, honest about doubt.
+167|n|Out of breath from hauling, offhand about a real sacrifice.
+168|q|Soft, moved, noticing.
+169|q|Gruff tenderness, deflecting.
+170|s|Shouting, strained, terrified but protecting his sister.
+171|b|Pleading, close, holding his eyes, voice cracking.
+172|q|Rueful, fond.
+173|u|Decisive, urgent.
+174|u|Straining over the winch, warning.
+175|u|Sharp, worried.
+176|u|Grim, breathless.
+177|q|Hollow, very quiet, disappointed hope. Long breath.
+178|q|Steadying herself, gentle resolve.
+179|b|Smiling through tears, small.
+180|n|Dry humour at a hospital bedside, tired, affectionate.
+181|q|A small girl, about nine, plain and solemn.
+182|q|Quiet confession, no defence.
+183|q|Humbled, weary, dignified.
+184|n|Calm, open, ready to face it. 'Get a chair' kindly.
+185|b|Gutted, barely audible.
+186|q|Gentle offer.
+187|q|Quiet refusal, dry.
+188|n|Mrs Pike, brisk kindness, sharing out.
+189|q|Quiet, honest, puzzled tenderness.
+190|q|Motherly, warm, firm.
+191|n|Mrs Pike, hearty, undefeated, a chuckle in it.
+192|q|Porter, exhausted wonder, counting again.
+193|q|Very tender, over the phone to a child, voice unsteady.
+194|b|Porter's last words, failing air, calm and faint.
+195|b|Promising into a dying line, crying, determined.
+196|n|Childlike curiosity, breathless from the climb.
+197|n|Tired kindness, a small laugh.
+198|n|Pleased, handing her something, gentle.
+199|b|Bitter, quiet fury.
+200|q|Lost, soft.
+201|q|Honest, gentle, two words.
+202|n|Amused disbelief over the radio, happy.
+203|n|Disbelieving, content, a tired chuckle.
+204|b|Young bride, crying, apologising, small.
+205|n|Curious, delighted, calling her over.
+206|n|Cheeky, breathless, as if nothing happened.
+207|q|Laughing with relief, teasing.
+208|b|Numb, quiet, barely holding.
+209|n|Wry complaint, shivering.
+210|q|Immediate, tender.
+211|q|Hurt, quiet, proud of her voice.
+212|b|Bitter, small.
+213|n|Forced wonder, keeping her company, light.
+214|q|Over the phone, sombre offer.
+215|q|Cold, grieving question.
+216|n|Soaked, practical, secretly moved.
+217|q|Warm, small invitation.
+218|n|Angry and steady; final.
+219|n|Formal, kind but distant, hurt underneath.
+220|n|Simple question, tired.
+221|n|Plain hope, soft smile.
+222|n|Showing the switchboard cords, precise, urgent undertone.
+223|n|Short, focused.
+224|n|Dry gallows humour.
+225|n|Night clerk, young-middle-aged man, hushed, careful, on the line.
+226|q|Night clerk, confiding, old curiosity.
+227|u|Over crackling radio, shouting slightly, only room for one.
+228|u|Nurse, frightened and determined, breathless.
+229|u|Older gatekeeper, gruff, strained at the wheel.
+230|q|Gatekeeper, slowly recognising, moved.
+231|n|Speaking for the record, clear and controlled.
+232|n|Accusing, rising conviction, pointed pauses.
+233|q|Worried brother, careful.
+234|u|Clerk, crisp countdown warning, hushed.
+235|u|Over radio, weighing, urgent.
+236|n|Rueful, tense humour.
+237|u|Nurse, eager, insistent.
+238|u|Asking Mara to decide, trusting.
+239|u|Pressing, low, formal.
+240|n|Contempt, controlled.
+241|q|Earnest, pleading.
+242|n|Broadcast announcer voice, measured, slightly formal.
+243|n|Clerk, hushed prompt, pressure.
+244|n|Live to the whole city, steady, brave, a breath first.
+245|q|Aside, quiet, encouraging.
+246|n|Clear, calm radio call to many.
+247|u|Radio, man, crackly, alarmed.
+248|u|Radio, market porter, breathless alarm.
+249|u|Dismayed, over radio, urgent.
+250|u|Gatekeeper, demanding, strained.
+251|n|Analysing quickly, measured.
+252|u|Keen suggestion, urgent.
+253|n|Testing, pointed.
+254|q|Honest, resigned.
+255|n|Old magistrate, dry, precise, unhurried authority.
+256|q|Proud and aching, describing her mother's book.
+257|u|Urgent counter-offer, earnest.
+258|n|Magistrate, stern ultimatum; 'Decide' sharp.
+259|u|Radio, hushed, nervous men around him.
+260|q|Careful suggestion.
+261|q|Understanding the cost, quiet.
+262|q|Tender memory, voice thick.
+263|u|Clerk, rapid bad news.
+264|u|Decisive, quick.
+265|n|Clerk, cautious warning.
+266|n|Firm advice, honest.
+267|u|Radio man, worried, describing.
+268|u|Quick clear plan.
+269|n|Radio man, grim alternative.
+270|u|Market porter, warning, loud.
+271|u|Pressing, concerned.
+272|n|Gruff, exasperated, kind.
+273|q|Careful; she knows what it costs Mara.
+274|u|Radio, strained, watching people suffer.
+275|u|Radio, urgent report.
+276|u|Asking something terrible, steady but quiet on 'walk straight over'.
+277|b|Hurt, protective of her home, voice thickening on 'my trees'.
+278|n|Old keeper, stubborn, suspicious, formal.
+279|n|Suggesting, regretful about the orchard.
+280|u|Radio, technical, tense.
+281|n|Fallback plan, grave.
+282|q|Said lightly, frightened underneath. Very quiet.
+283|n|Firm instruction, resolved.
+284|q|Fond, faraway memory of Oda.
+285|q|Ashamed, very quiet.
+286|q|Offering, tentative.
+287|n|Grave offer, spelling out the price.
+288|n|Magistrate, decisive ruling.
+289|n|Magistrate, cold dismissal.
+290|q|Stubborn, tired, small dignity.
+291|n|Public correction over loudspeaker, formal, composed, costly.
+292|n|Relieved, soft satisfaction.
+293|u|Calling a count to a crew, strong; pauses between numbers.
+294|n|Sour joke, tired.
+295|u|Radio, exasperated, frightened, half laughing.
+296|q|Gentle instruction, close.
+297|n|Broadcast, clear, taking the blame, steady.
+298|n|Jail attendant, older, bored then curious.
+299|q|Very old man, frail, wondering, tender.
+300|n|Speaking to a crowd, gentle and honest.
+301|n|Laughing relief over the radio.
+302|n|Warm, pleased, tired.
+303|q|Proud, moved, picking out her own bell.
+304|u|Low, urgent guidance.
+305|u|Calling, needing help now.
+306|u|Shouting slightly, strained.
+307|n|Stepping forward calmly, a hint of dry humour.
+308|n|Dry teasing advice, affectionate.
+309|q|Older market woman, firm, compassionate.
+310|n|Rallying neighbours, plain and warm, louder.
+311|u|Shouting orders, decided, hurting.
+312|q|Shy invitation.
+313|q|Small smile, soft.
+314|b|Wounded, quiet, pointed.
+315|q|Grave, gentle.
+316|q|Childhood longing, soft wonder.
+317|n|A little girl, bright and generous.
+318|n|Old keeper, polite, unfooled, faint triumph.
+319|q|Offering a cutting, gentle.
+320|u|Steady radio commands, one breath each, warm on 'with me'.
+321|q|Quiet request over tea, hopeful.
+322|b|Refusing through tears, low and firm.
+323|q|Groggy, wry, smiling at his mother's joke, moved.
+324|n|Public resignation, shaking but clear.
+325|n|Formal announcement, flat, self-possessed.
+326|q|A young woman courier, a stranger, quiet, plain, holding back fear.
+327|n|Offhand, hopeful, practical.
+328|u|Quick two options over wind.
+329|u|Fast, watching the water.
+330|n|Serious terms, low, steady.
+331|q|Soft teasing from the past, moved.
+332|q|Confessing she kept it, then needing to hear it. Quiet.
+333|q|Accepting, warm, resolved.
+334|n|Dry, teasing to cover hurt.
+335|u|Radio report, alarmed.
+336|u|Brisk, grave, over radio.
+337|u|Hospital porter on radio, stressed, breathless.
+338|s|Bridge warden shouting into radio.
+339|u|Woman trapped aboard, frightened, pleading on radio.
+340|q|Hushed, surprised.
+341|q|Quiet memory, sad.
+342|u|Practical, quick.
+343|u|Proposal, urgent.
+344|u|Alternative, quick.
+345|u|Another option, quick.
+346|q|Old family pain, matter of fact.
+347|n|Debt ship keeper, older man, officious, soft menace.
+348|n|Incredulous, sharp.
+349|n|Bland, cold bureaucracy.
+350|u|Radio, warning of the cost.
+351|q|Worried, low.
+352|u|Trusting but scared, remembering childhood.
+353|b|Refusing, shaking, hurt.
+354|u|Urgent offer.
+355|q|Sleepy, grinning, proud of a silly fact.
+356|u|Radio, regretful, resolved, strained.
+357|u|Assessing fast, grim.
+358|u|Assessing fast, grim.
+359|u|Worried suggestion.
+360|u|Uncertain, peering.
+361|n|Cold, tired, generous; a little dry.
+362|n|Fond scolding about children, warm and lively.
+363|u|Hard fact, quiet urgency.
+364|u|Alternative, urgent.
+365|q|Very soft, afraid of the answer.
+366|n|Amused, reading a list, happy.
+367|u|Straining at the wheel, shouting over timber.
+368|u|Confident offer.
+369|u|Intense instruction, close and fast.
+370|u|Knowing her, serious, warning.
+371|n|Cold, shivering, half laughing.
+372|q|Tender invitation, shivering.
+373|u|Firm, fast.
+374|b|Stunned, wet, accusing gently.
+375|b|Voice breaking.
+376|q|Quiet, no excuse.
+377|q|Grieving her boat, very quiet, voice catching.
+378|n|Customs clerk, fussy, formal, hurried.
+379|u|Alternative, reckless, grim.
+380|n|Deadpan disbelief.
+381|n|Deadpan, amused.
+382|q|Gentle, trying to give comfort.
+383|n|Wry, soft opening.
+384|u|Decisive, calling.
+385|u|Relieved, shouting encouragement.
+386|u|Sharp warning.
+387|n|Light invitation, tired joy.
+388|q|Small wonder.
+389|n|Tired, content, practical.
+390|n|Keeper, grudging, legalistic.
+391|u|Urgent offer, sacrificing her boat.
+392|n|Keeper, dry, precise.
+393|q|Hushed, amazed.
+394|q|Awed, quiet.
+395|u|Triumphant conspiratorial grin, quick.
+396|n|Offering at personal cost, urgent but composed.
+397|n|Short question.
+398|n|Resolved, naming the price.
+399|q|Pained, honest.
+400|u|Low scheming suggestion, warning.
+401|n|Formal release over wireless, solemn, rising to warmth.
+402|q|Very quiet, rueful wonder.
+403|n|Imitating the director's formal voice, careful, then firmer.
+404|q|Soft, knowing, almost maternal.
+405|u|Low, found something, quick.
+406|u|Eager plan.
+407|u|Grim revision, determined.
+408|u|Bold, serious.
+409|q|Shy, hopeful offer.
+410|q|Gentle, honest boundary.
+411|q|Warm, small smile.
+412|q|Quiet acceptance.
+413|q|Remembering her father, soft, a sad laugh.

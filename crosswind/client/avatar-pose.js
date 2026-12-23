@@ -7,6 +7,7 @@ const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion()
 const up = new THREE.Vector3(0, 1, 0), side_ = new THREE.Vector3(1, 0, 0)
 const matrix = new THREE.Matrix4(), xAxis = V(), yAxis = V(), zAxis = V()
 const e = new THREE.Euler()
+/** @type {(out: THREE.Quaternion, x: number, y: number, z: number, order?: THREE.EulerOrder) => THREE.Quaternion} */
 const euler = (out, x, y, z, order = 'XYZ') => out.setFromEuler(e.set(x, y, z, order))
 
 // Orientation of the frame spanned by a bone direction and a second axis.
@@ -109,6 +110,7 @@ export function createPoser(group, scene, scale) {
   function pose(socket, m) {
     const { crouch, moving, airborne, turn, pivot, pitch, aim, reload, kick, flinch, deploying, fallSign, speed } = m
     const buckle = smoothstep(m.fall, 0, 0.7), topple = smoothstep(m.fall, 0.12, 1) ** 1.5
+    group.getWorldQuaternion(groupInverse).invert()
     for (const name of Object.keys(bones)) bones[name].quaternion.copy(rest[name].local)
 
     const c = Math.cos(turn), s = Math.sin(turn)
@@ -230,7 +232,7 @@ export function createPoser(group, scene, scale) {
 
   function dispose() {
     holder.removeFromParent()
-    holder.traverse(node => node.skeleton?.dispose())
+    holder.traverse(node => { if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose() })
   }
   return { pose, dispose }
 }

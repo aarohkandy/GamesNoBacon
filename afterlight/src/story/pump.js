@@ -4,9 +4,9 @@ import { archiveBeat, archiveFrame } from './archive.js';
 // share their button text so the moment of decision never spoils the result.
 const id = slug => 'pump-' + slug
 const action = (slug, label, options = {}) => ({ id: slug, label, to: id(slug), ...options })
-const wager = (yes, no, label, test, hint) => [
-  action(yes, label, { hint, when: test }),
-  action(no, label, { hint, when: s => !test(s) }),
+const wager = (yes, no, label, test, hint, extra) => [
+  action(yes, label, { hint, when: test, ...extra }),
+  action(no, label, { hint, when: s => !test(s), ...extra }),
 ]
 const scene = (slug, title, time, place, art, mood, lines, choices, seconds = 0) => ({
   id: id(slug), title, chapter: time < '02:08' ? 5 : 6, time, place, art, mood, lines, choices,
@@ -263,7 +263,7 @@ const wheel = [
     ['', s => teoWill(s) ? 'He meets your eyes. One hand opens, ready to push off on your word.' : 'He shakes his head at you. He’s winding his sleeves round the beam, tying himself to it.'],
     ['', 'There’s time to throw the brake, if you’re willing to lose the wheel.'],
   ], [
-    ...wager('socks', 'blue', 'Tell him to let go', teoWill, 'Trust him to follow your voice.'),
+    ...wager('socks', 'blue', 'Tell him to let go', teoWill, 'Trust him to follow your voice.', { hold: { mode: 'let', seconds: 2 } }),
     action('brake', 'Brake the wheel and dive in'),
     action('still', 'Miss the turn', { timeout: true, to: id('blue') }),
   ], 14),

@@ -641,7 +641,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('interaction', !done && me.alive && !!me.action)
     if (me.action && me.action !== lastPrompt) {
       const prompt = byId('prompt')
-      prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', 'E'), document.createTextNode('  ' + plain(me.action)))
+      // A refusal is a sentence, not something to hold E for.
+      if (me.action.startsWith('The city')) prompt.replaceChildren(document.createTextNode(me.action))
+      else prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', 'E'), document.createTextNode('  ' + plain(me.action)))
       lastPrompt = me.action
     }
     byId('progress').style.transform = 'scaleX(' + me.interact + ')'

@@ -1,5 +1,8 @@
 // Score, open water, copper-roof rain, and the hydraulic plant. Each stem is
 // an independently repeating loop so the field recording never restarts on cut.
+// Director wiring: sound.music(false|true) drops and returns the score, rain stays (silences after a
+// line). sound.knock(count, {soft}) knocks 0.45 s apart. sound.heartbeat(hz) is safe to call every
+// frame of a timed choice; it beats when due and stops when you stop calling. See film/beats.js.
 const MIX = {
   title:   [0.82, 0.27, 0.17, 0.03],
   rain:    [0.64, 0.37, 0.43, 0.03],
@@ -102,6 +105,8 @@ export class Soundscape {
   #lastHover = -1;
   #paper;
   #inkUntil = 0;
+  #noMusic = false;
+  #nextBeat = 0;
 
   async start() {
     if (!globalThis.AudioContext) return false;
@@ -188,6 +193,48 @@ export class Soundscape {
       ramp(stem.gain.gain, MIX[mood][index + 1], this.#ctx.currentTime, FADE);
     }
     this.#changeScore();
+  }
+
+  music(on) {
+    this.#noMusic = !on;
+    if (this.#score) ramp(this.#score.gain.gain, on ? MIX[this.#score.name][0] : 0, this.#ctx.currentTime, .6);
+  }
+
+  knock(count = 1, { soft = false } = {}) {
+    if (!this.#ctx || this.#paused || this.#volume === 0) return;
+    const level = soft ? .2 : .5;
+    for (let i = 0; i < count; i++) {
+      const at = this.#ctx.currentTime + i * .45;
+      this.#thud(at, 190, 90, level, .12);
+      // the knuckle on top of the wood; a knock down the line has little of it
+      this.#thud(at, 640, 420, level * (soft ? .1 : .3), .035, 'triangle');
+    }
+  }
+
+  heartbeat(hz) {
+    const ctx = this.#ctx;
+    if (!(hz > 0) || !ctx || this.#paused || this.#volume === 0 || ctx.currentTime < this.#nextBeat) return;
+    this.#nextBeat = ctx.currentTime + 1 / Math.min(hz, 2.9);
+    this.#thud(ctx.currentTime, 72, 44, .45, .15, 'triangle');
+    this.#thud(ctx.currentTime + .16, 62, 40, .28, .13, 'triangle');
+  }
+
+  #thud(at, from, to, level, decay, type = 'sine') {
+    const tone = this.#ctx.createOscillator();
+    const gain = this.#ctx.createGain();
+    tone.type = type;
+    tone.frequency.setValueAtTime(from, at);
+    tone.frequency.exponentialRampToValueAtTime(to, at + decay);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + .004);
+    gain.gain.exponentialRampToValueAtTime(.00001, at + decay);
+    tone.connect(gain).connect(this.#bed);
+    tone.start(at);
+    tone.stop(at + decay + .01);
+    tone.onended = () => {
+      tone.disconnect();
+      gain.disconnect();
+    };
   }
 
   /** A normalized speed of zero idles. Pass null on leaving the ferry. */
@@ -356,7 +403,7 @@ export class Soundscape {
         }, { once: true });
       }
       const offset = this.#positions.get(mood) || 0;
-      this.#score = { name: mood, ...this.#loop(data, MIX[mood][0], offset, previous ? FADE : .64) };
+      this.#score = { name: mood, ...this.#loop(data, this.#noMusic ? 0 : MIX[mood][0], offset, previous ? FADE : .64) };
     } catch (error) {
       if (!controller.signal.aborted) console.warn('Could not load score ' + mood + '.', error);
     } finally {

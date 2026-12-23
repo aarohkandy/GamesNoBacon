@@ -122,16 +122,18 @@ const fragmentShader = /* glsl */ `
     float light = exp(-r * r * 2.8) + .73 * exp(-south * south * 3.);
     float cover = smoothstep(.268, .566, density + y * .16 - opening * .235);
     float rim = texture2D(densityMap, uv + wind - vec2(-.002, .012)).r - bank.r;
-    vec3 zenith = vec3(.028, .043, .071);
-    vec3 horizon = mix(haze * 1.16, vec3(.36, .432, .545), .56);
+    // Night strike: the sky stays well under the lamps and fires, with just
+    // enough of a break behind the clock tower to cut its silhouette.
+    vec3 zenith = vec3(.006, .010, .020);
+    vec3 horizon = mix(haze * 1.16, vec3(.060, .078, .115), .56);
     vec3 sky = mix(horizon, zenith, smoothstep(.01, .72, y));
-    sky += vec3(.72, .825, 1.) * (.94 * opening + .18 * light);
-    vec3 thunder = mix(vec3(.105, .136, .198), vec3(.014, .021, .039),
+    sky += vec3(.72, .825, 1.) * (.13 * opening + .025 * light);
+    vec3 thunder = mix(vec3(.040, .052, .080), vec3(.004, .007, .015),
                        smoothstep(.365, .667, density + y * .06));
     thunder *= clamp(1. + rim * 3.7, .38, 1.62);
-    thunder += light * vec3(.062, .075, .092);
+    thunder += light * vec3(.018, .022, .030);
     sky = mix(sky, thunder, cover * .95);
-    sky += vec3(.53, .56, .63) * light * cover * (1. - cover);
+    sky += vec3(.085, .095, .12) * light * cover * (1. - cover);
     float scud = smoothstep(.475, .672, wisps + (.47 - density) * .13) * smoothstep(.10, .6, y);
     sky = mix(sky, thunder * .67, scud * .67);
     float flare = exp(-length(d - normalize(vec3(.34,.38,-1.))) * 3.4);

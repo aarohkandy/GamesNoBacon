@@ -4,7 +4,6 @@
 //   const light  = d.state(nowMs)  // once per render frame
 // createCameraSource() at the bottom wraps it around the webcam as a light-events.js input source.
 // Contract: light-events.js. Landmarks are MediaPipe image coords (unmirrored); mirroring happens here.
-// @ts-expect-error the shared contract is plain JavaScript
 import { TIERS, idleHand, tierFor } from './light-events.js'
 import type { Landmark } from '../../src/tracking'
 
