@@ -42,3 +42,5 @@ The [hand page](http://localhost:4783/hands.html) shows what the camera sees. Kn
 `npm test` runs the game tests. `npm run build` makes the shipped version, which `npm start` also does by itself.
 
 The earlier five against five mode and [Port Meridian](http://localhost:4783/roam.html) are still in the source, but the title no longer leads to them.
+
+Credits also appear in the game under Settings. Sources: [ATTRIBUTION.md](./ATTRIBUTION.md).
