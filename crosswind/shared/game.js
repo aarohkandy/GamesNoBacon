@@ -7,7 +7,7 @@ import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram 
 
 export const RULES = Object.freeze({
   buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 9.5,
-  signal: 35, fuse: Object.freeze({ storm: 27, ridge: 42 }), wins: 5, startMoney: 800, maxMoney: 12000, teamSize: 5,
+  signal: 35, fuse: Object.freeze({ storm: 25, ridge: 45 }), wins: 5, startMoney: 800, maxMoney: 12000, teamSize: 5,
   winPay: 2600, lossPay: 2600, lossStep: 300, lossCap: 3200, killPay: 300, linkPay: 400
 })
 const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay', 'Sora', 'Reef']

@@ -69,6 +69,7 @@ if (ipn) {
 }
 
 const clips = []
+let outOfPicture = 0
 const total = { shots: 0, found: 0, missed: 0, mixup: 0, false: 0, shields: 0, shieldFound: 0, falseShield: 0 }
 const delays = [], glow = [], still = [], moving = [], jitter = [], byKind = {}
 let minutes = 0
@@ -93,6 +94,14 @@ for (const name of names) {
       total.shields++
       if (r.events.some(e => e.type === 'shield' && e.on && e.hand === a.hand && e.s >= a.t_start - .1 && e.s <= a.t_end + .2)) total.shieldFound++
       else fails.push('shield missed')
+      continue
+    }
+    // a fist the camera could not see (mostly outside the picture) is counted apart, not as a miss
+    const times = Array.from({ length: Math.max(1, Math.round((a.t_start - a.t_close) * 30)) }, (_, i) => a.t_close + i / 30)
+    const hands = a.hand === 'both' ? ['left', 'right'] : [a.hand]
+    if (times.filter(s => hands.every(h => seen(h, s))).length < .8 * times.length) {
+      outOfPicture++
+      for (const [e, i] of bursts.map((e, i) => [e, i])) if (e.s >= a.t_start - .1 && e.s <= a.t_end + .5) used.add(i)
       continue
     }
     total.shots++
@@ -134,7 +143,7 @@ for (const name of names) {
   clips.push(`  ${name.padEnd(28)}${fails.length ? fails.join('; ') : 'ok'}`)
 }
 if (list) console.log(clips.join('\n'))
-console.log(`shots ${total.found}/${total.shots} (missed ${total.missed}, wrong hand ${total.mixup}), false ${total.false} in ${minutes.toFixed(1)} min, shields ${total.shieldFound}/${total.shields}, false shields ${total.falseShield}`)
+console.log(`shots ${total.found}/${total.shots} (missed ${total.missed}, wrong hand ${total.mixup}), false ${total.false} in ${minutes.toFixed(1)} min, shields ${total.shieldFound}/${total.shields}, false shields ${total.falseShield}${outOfPicture ? `; not counted, fist out of the picture: ${outOfPicture}` : ''}`)
 console.log(`by direction ${Object.entries(byKind).map(([k, [a, b]]) => `${k} ${a}/${b}`).join(', ')}`)
 console.log(`shot after half-open: median ${pct(delays, .5).toFixed(0)} ms, p90 ${pct(delays, .9).toFixed(0)} ms (capture time) | first glow after closing starts: median ${pct(glow, .5).toFixed(0)} ms, p90 ${pct(glow, .9).toFixed(0)}`)
 console.log(`position error %width: still median ${pct(still, .5).toFixed(2)} p90 ${pct(still, .9).toFixed(2)}, moving median ${pct(moving, .5).toFixed(2)} p90 ${pct(moving, .9).toFixed(2)} | resting jitter median ${pct(jitter, .5).toFixed(3)} p90 ${pct(jitter, .9).toFixed(3)}`)

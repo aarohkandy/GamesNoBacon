@@ -9,7 +9,11 @@ import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
 // Each arena's lie of the land, evened out by how the squads use it (measured over thousands of bot
 // rounds): where planters stand to watch the wire, and how long attackers gather before going in.
-const TUNE = { storm: { post: 13, push: 1 }, cape: { post: 6, push: .3 }, ridge: { post: 6, push: 1 } }
+const TUNE = {
+  storm: { post: 8, push: .5 }, cape: { post: 6, push: .3 },
+  // Cliff Walk's east site falls too easily: its defenders sit deeper and both halves run to help.
+  ridge: { post: 13, push: 1.5, rally: .7, holdB: [[-4, -5], [3, -7], [-9, -2], [4, -1], [-2, -8]] }
+}
 
 const names = ['Rookie', 'Cadet', 'Patrol', 'Scout', 'Regular', 'Specialist', 'Veteran', 'Elite', 'Ace', 'Tempest']
 // Small changes to individual ability compound across a five-player side.
@@ -279,7 +283,7 @@ function perceive(game, p, b, radio, skill) {
     const halfArc = Math.min(Math.PI * .45, skill.fov + (recent ? .11 : 0))
     if (Math.abs(angle(heading(p, foe) - p.yaw)) > halfArc) continue
     // Rain, smoke and dusk: a quiet man far down the street is not picked out until he shoots or closes.
-    if (d > (p.gun === 'prism' ? 40 : 27) && !recent && now - foe.lastShot > 1.2) continue
+    if (d > (p.gun === 'prism' ? 40 : 21) && !recent && now - foe.lastShot > 1.2) continue
     if (d > 12 && activeChanges(game).some(c => c.kind === 'dark' && inZone(c.zone, foe))) continue
     const top = eye(foe)
     if (!visible(p.x, p.z, foe.x, foe.z, sourceY, top)) continue
@@ -361,7 +365,7 @@ function holdPosition(site, slot, attacking) {
   const direction = site.x < 0 ? -1 : 1
   const offsets = attacking
     ? [[5, -4], [-4, 3], [3, 2], [-8, 3], [0, -6]]
-    : [[4, -2], [-4, 3], [-9, 3], [3, -6], [-2, -4]]
+    : site.id === 'B' && site.x === 22 ? TUNE.ridge.holdB : [[4, -2], [-4, 3], [-9, 3], [3, -6], [-2, -4]]
   const [dx, dz] = offsets[slot % offsets.length]
   return nearAnchor(site.x + dx * direction, site.z + dz)
 }
@@ -560,7 +564,7 @@ function decide(game, p, b, radio, skill, elapsed) {
   if (!b.focus && b.trade?.push && now - b.trade.time < 2.5 && dist(p, b.trade) > 4 && dist(p, b.trade) < 18 &&
       !(game.device && p.team === 'b')) return b.trade
   const report = radio.report
-  const help = report && report.by !== p.id && b.buddy < skill.teamwork &&
+  const help = report && report.by !== p.id && b.buddy < skill.teamwork + (p.team === 'b' ? TUNE[game.map]?.rally ?? 0 : 0) &&
     now - report.time < skill.memory && now - report.time > skill.scan
   // Too late to cut it, or one against a crowd: keep the gun and let the wire go.
   if (p.team === 'b' && game.device && lost(game, p, allies)) return spawns.b[b.slot % spawns.b.length]
