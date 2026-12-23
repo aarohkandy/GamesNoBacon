@@ -126,7 +126,7 @@ function guide(light, events, now) {
 // Saving hand dots: the player is told what to do on a clock, so the file says what was meant even when
 // the tracker missed it. Points and times only.
 const PROMPTS = [['Get ready: show one hand', 3],
-  ...[1, 2, 3, 4, 5].map(n => [`Throw ${n} of 5: fist, hold, throw it open`, 4]),
+  ...[1, 2, 3, 4, 5].map(n => [`Throw ${n} of 5: fist, hold, throw it open toward the screen`, 4]),
   ...[1, 2].map(n => [`Shield ${n} of 2: flat palm up, hold it still`, 3.5]),
   ['Big one: both fists together, hold, throw both open', 6]]
 let take = null

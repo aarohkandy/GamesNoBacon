@@ -179,7 +179,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (sets.has(name)) return sets.get(name);
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
-      if (/^(wheelhouse|quay|deck|vault|office|ward|memory|sump|heights|tower)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
+      if (/^(wheelhouse|quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
       scene.fog = data.fog ?? null;
@@ -219,7 +219,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
-      set.lean = true; // every set carries these lamps: dark ones leave the shaders
       await compile(set);
       warm.push(set);
       return set;
@@ -285,7 +284,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     set.flame.visible = on;
   }
   function compile(set) {
-    if (!set.lean) return renderer.compileAsync(set.scene, camera);
+    if (!set.data.lean) return renderer.compileAsync(set.scene, camera);
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(offscreen);
     const done = [false, true].map(on => { lamps(set, on); return renderer.compileAsync(set.scene, camera); });
@@ -673,9 +672,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // A slow machine draws fewer pixels: 85 then 72 percent after half a second over budget. The size
   // only changes on a cut, where it cannot be seen happening, and the grain covers the rest.
   const SIZES = [1, .85, .72];
-  let step = 0, wanted = 0, mean = 1 / 60, slowFor = 0;
+  let step = 0, wanted = 0, mean = 1 / 60, slowFor = 0, settling = 0;
   function pace(gap) {
     if (gap > .25) return; // a stall (loading, a hidden tab) is not the frame rate
+    if (settling > 0) { settling -= gap; return; } // nor are the first seconds in a place
     mean += (gap - mean) * .1;
     slowFor = mean > .0185 ? slowFor + gap : 0;
     if (slowFor > .5 && wanted < SIZES.length - 1) { wanted++; slowFor = 0; mean = 1 / 60; }
@@ -823,11 +823,19 @@ export function createFilm(host, {quality = 'high'} = {}) {
       warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
       warmer.lookAt(first);
       next.data.update?.(time, dt, warmer);
-      lens.render(next.scene, warmer, null, null, dt);
+      // with its people in front of the lens (or their textures upload on their first shot), and once
+      // for each set of lamps a lean set can show (or its pipelines are built on a cut)
+      const hidden = Object.values(next.actors).map(a => [a.root, a.root.visible, a.root.position.clone()]);
+      for (const [root] of hidden) { root.visible = true; root.position.copy(first); }
+      for (const on of next.data.lean ? [true, false] : [false]) {
+        if (next.data.lean) lamps(next, on);
+        lens.render(next.scene, warmer, null, null, dt);
+      }
+      for (const [root, visible, position] of hidden) { root.visible = visible; root.position.copy(position); }
     }
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
-    if (set.lean) lamps(set);
+    if (set.data.lean) lamps(set);
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
@@ -843,6 +851,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (current !== set) {
       size(0); // every place is measured afresh
       slowFor = 0;
+      mean = 1 / 60;
+      settling = 2;
       canvas.animate?.([{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
       current = set;
     }
@@ -906,7 +916,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         enter(loaded);
         resize();
         // moves.js is set-local: not for a borrowed set, an insert or a choice
-        const move = !spec.insert && !spec.choosing && loaded.name === set && !row && !(TIGHT && STRONG.includes(node.id + ':' + spec.line)) && moveFor(node.id, spec.line);
+        const move = !spec.insert && !spec.choosing && loaded.name === set && !last && !(TIGHT && STRONG.includes(node.id + ':' + spec.line)) && moveFor(node.id, spec.line);
         if (spec.title) cut(loaded, titleShot(loaded));
         else if (spec.pov) {
           face = {...spec.face};
@@ -973,14 +983,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
     flare(add, count) { flare = {add, count, at:time}; },
     /** Warm up sets one after another, so a cut never waits on a load. */
     preload(...names) {
-      const cast = name => name === 'memory' ? ['mara', 'oda', 'ines'] : ['mara', 'sil'];
-      names.reduce((before, name) => before.then(() => dead || stage(name, cast(name))), Promise.resolve()).catch(() => {});
+      return names.reduce((before, name) => before.then(() => dead || stage(name, ['mara', 'sil'])), Promise.resolve()).catch(() => {});
     },
-    /** Load the sets and people of the scenes that can come next. */
-    prepare(nodes) {
-      upcoming = nodes;
-      nodes.reduce((before, node) => before.then(() => dead || stage(...opening(node))), Promise.resolve()).catch(() => {});
-    },
+    /** The scenes that can come next, so their people are kept. Nothing loads while a picture is live:
+        building a set stalls the page for seconds, so it happens under that scene's own loading picture. */
+    prepare(nodes) { upcoming = nodes; },
     black() {
       token++;
       lastSpec = '';
@@ -1122,8 +1129,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      Promise.all([stage('quay', ['mara', 'sil']), stage('deck', ['mara', 'sil']), stage('wheelhouse', ['mara', 'sil']),
-        stage('memory', ['mara', 'oda', 'ines'])]).then(([set]) => {
+      Promise.all([stage('quay', ['mara', 'sil']), stage('deck', ['mara', 'sil']), stage('wheelhouse', ['mara', 'sil'])]).then(([set]) => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara', 'sil'], '');

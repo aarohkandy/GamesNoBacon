@@ -11,8 +11,9 @@ const sub = (a, b) => a.map((v, i) => v - b[i]);
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const len = a => Math.hypot(...a);
 
-test('the eight moments and the market have a camera on a line that exists, and nothing else does', () => {
-  assert.deepEqual(Object.keys(moves), ['returns','wick','recording','home','rent','authority','pump-breath','ferry-gap','stairs','rush','line','undertow','mooring']);
+test('every hand-set camera is on a line that exists, and the list is the known one', () => {
+  assert.deepEqual(Object.keys(moves), ['returns','wick','recording','home','rent','authority','pump-breath','stairs','rush','line','undertow',
+    'pump-cage','pump-arcade','pump-ways','spire-triage','spire-orchard','ferry-order','mooring']);
   for (const [id, lines] of Object.entries(moves)) for (const [line, m] of Object.entries(lines)) {
     assert.ok(node(id).lines[line], id + ' ' + line);
     for (const end of [m.from, m.to]) assert.ok([...end.p, ...end.at].every(Number.isFinite) && len(sub(end.at, end.p)) > .3, id);

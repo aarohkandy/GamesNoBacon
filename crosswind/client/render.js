@@ -11,12 +11,6 @@ import { createCapSpin } from './hitfx.js'
 import { stillShadows } from './still-shadows.js'
 import { breathe, compileAll, uploadAll } from './loading.js'
 
-// A lamp that is out, or out of reach, adds exactly nothing, yet three still shades the surface
-// for it. Skip those. The number of lights stays the same, so nothing recompiles in play. The
-// braces matter: baked.js adds lines around the same call.
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
-  /(getPointLightInfo\( pointLight, geometryPosition, directLight \);[\s\S]*?)(RE_Direct\([^;]*;)/, '$1if ( directLight.visible ) { $2 }')
-
 const { damp, lerp } = THREE.MathUtils
 const presets = {
   low: { density: .8, shadow: 1024, budget: 1280 * 800 },

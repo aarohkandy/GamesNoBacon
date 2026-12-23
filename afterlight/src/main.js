@@ -211,6 +211,12 @@ function header() {
 function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
 }
+let warming = null;
+/** Begin and Continue wait until the opening is built. */
+function gate() {
+  for (const button of screen.querySelectorAll('[data-do=new],[data-do=resume]')) button.disabled = Boolean(warming);
+  if (!warming) screen.querySelector('.warming')?.remove();
+}
 function menu() {
   clearView();
   auto = false;
@@ -218,7 +224,12 @@ function menu() {
   changeScene('title',{title:true, art:'title'});
   film.setPaused(false);
   film.setActive(true);
-  film.preload?.('quay','deck','wheelhouse','memory');
+  // the opening's places are built behind the title, so nothing has to be while they play
+  if (warming === null) {
+    warming = true;
+    Promise.race([film.preload?.('quay','deck','wheelhouse'), new Promise(done => setTimeout(done, 90000))])
+      .then(() => { warming = false; gate(); });
+  }
   header();
   echo.classList.remove('visible');
   hud.classList.remove('compact');
@@ -232,9 +243,11 @@ function menu() {
     ${menuItem('chart','Story chart')}
     ${menuItem('settings','Settings')}
     ${menuItem('credits','Credits')}
-    </nav></div>
+    </nav>
+    ${warming ? '<p class="warming" role="status"><i></i>Getting the harbor ready. The first start takes a little longer.</p>' : ''}</div>
     ${invalidSave ? '<div class="bad-save">This save can’t be read. Choose New story to reset it.</div>' : ''}
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
+  gate();
 }
 function startNew() {
   if (invalidSave) {

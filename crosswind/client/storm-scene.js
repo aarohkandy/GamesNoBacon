@@ -33,8 +33,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   hemisphere.intensity = .36
   fill.color.set(0xc2d9ff)
   setScanQuality(quality)
-  // Baked contact shadow (kit/bake/README.md), fetched while the street is built. ?nobake leaves it off.
-  const bakeFiles = !new URLSearchParams(location.search).has('nobake') && loadBake('/light/blackwater/')
+  // Baked contact shadow (kit/bake/README.md), fetched while the street is built. Off unless ?bake: p95 frame time on the Mac was worse with it.
+  const bakeFiles = new URLSearchParams(location.search).has('bake') && loadBake('/light/blackwater/')
   const street = buildRainStreet(scene, quality)
   const skyline = buildSkyline(scene, quality)
   const city = buildCity(scene, quality)

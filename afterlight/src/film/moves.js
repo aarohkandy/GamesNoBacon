@@ -24,13 +24,13 @@ export const moves = {
   // two faces over the lantern
   wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines
-  recording:{2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
+  recording:{0:move(still([.93, 1.42, .72], [-.15, 1.4, -.9]), still([.86, 1.42, .62], [-.15, 1.39, -.9]), 30, 8), 2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
   // up from the desk to every lantern she ever charged rent on
   rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
   // straight down on the tag and the pencil
   authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6, {hide:['mara']})},
-  'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5, {hide:['mara']})},
+  'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, 1.5, -.45]), still([.15, 1.27, .9], [-1.05, 1.49, -.45]), 34, 5, {hide:['mara']})},
   // the night market: the default shots cannot see the watchman or the slip
   stairs:{
     0:move(still([1.4, 2.1, 4.3], [0, 1.2, -2.6]), still([1.1, 1.95, 3.7], [0, 1.2, -2.9]), 36, 8),
@@ -48,6 +48,12 @@ export const moves = {
   },
   'pump-arcade':{2:move(still([-1.16, 1.92, -1.88], [.6, 1.34, .14]), still([-1.07, 1.89, -1.78], [.6, 1.34, .14]), 29, 8)},
   'pump-ways':{5:move(still([2.65, 1.65, -.57], [.4, 1.48, -.13]), still([2.54, 1.64, -.55], [.4, 1.48, -.13]), 24, 8)},
+  'spire-triage':{
+    0:move(still([-.26, 1.65, -1.46], [.1, 1.47, .78]), still([-.24, 1.64, -1.35], [.1, 1.47, .78]), 24, 8),
+    1:move(still([-.2, 1.65, -1.53], [.13, 1.47, .71]), still([-.18, 1.64, -1.42], [.13, 1.47, .71]), 24, 8),
+  },
+  'spire-orchard':{1:move(still([-.26, 1.65, -1.46], [.1, 1.47, .78]), still([-.24, 1.64, -1.35], [.1, 1.47, .78]), 24, 8)},
+  'ferry-order':{1:move(still([-1.53, 1.67, 1.49], [.63, 1.49, .83]), still([-1.42, 1.66, 1.46], [.63, 1.49, .83]), 24, 8)},
   mooring:{0:move(still([1.3, 1.75, 3], [4.3, .85, 0]), still([1.65, 1.6, 2.55], [4.3, .85, .1]), 36, 7)},
 };
 

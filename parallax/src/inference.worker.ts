@@ -142,7 +142,7 @@ async function initialize() {
   // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
   // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
   try {
-    const blank = new OffscreenCanvas(64, 48)
+    const blank = new OffscreenCanvas(480, 360) // the size real pictures come in
     blank.getContext('2d')
     for (const task of loaded.values()) task.detectForVideo(blank, 0)
   } catch (error) {

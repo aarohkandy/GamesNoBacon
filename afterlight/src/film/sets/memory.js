@@ -18,7 +18,7 @@ export default async function memory(kit) {
   kit.pbr('gate', 'rusty_metal_02', 1.7, { mean: [.075, .1, .105], roughness: .55, metalness: .4 });
   kit.pbr('wool', 'hessian_230', .4, { color: 0x9a4a3c, roughness: 1, side: T.DoubleSide });
   kit.std('paper', { color: 0xc8c0aa, roughness: .9, side: T.DoubleSide });
-  kit.pbr('wheelRed', 'rusty_painted_metal', 1.3, { color: 0xb05048, roughness: .32, metalness: .35 });
+  kit.pbr('wheelRed', 'rusty_painted_metal', 1.3, { color: 0xb05048, roughness: .55, metalness: .35 });
   kit.std('black', { color: 0x020303, roughness: .9 });
 
   batch.add('stone', box(14, .2, 14), { p: [0, -.45, -2], tint: 0x8a9698 });

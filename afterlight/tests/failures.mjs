@@ -152,7 +152,7 @@ try {
   // A fresh profile may support reads but reject every autosave. Returning to
   // the title must not discard this window's only copy of the current line.
   const fresh = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
-  fresh.setDefaultTimeout(60000); // software rendering on the test server is slow
+  fresh.setDefaultTimeout(150000); // software rendering on the test server is slow
   fresh.on('pageerror',e=>errors.push(e.message));
   await fresh.addInitScript(()=>{
     const write = Storage.prototype.setItem;

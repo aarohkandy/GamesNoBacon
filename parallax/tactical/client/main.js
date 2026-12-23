@@ -263,7 +263,7 @@ const HINTS = {
   release: 'Click. Let it go', prybars: 'Point at them. Hold, then let go',
   lamp: 'Hold the right mouse button', pia: 'Point at her. Hold, then keep Shift down as you let go'
 }
-const HANDS = { call: 'Hands up, beside your shoulders', fist: 'Close your hand', release: 'Now throw it open' }
+const HANDS = { call: 'Hands up, beside your shoulders', fist: 'Close your hand', release: 'Now throw it open, toward the screen' }
 // A hand that has been stuck a while is told what the camera needs to see.
 const CAMERA_HELP = {
   raise: 'The camera cannot see your hands yet. Hold them up beside your shoulders, in a lit room',

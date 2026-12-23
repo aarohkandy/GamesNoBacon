@@ -255,7 +255,7 @@ function press({ worn, inverse, axisZ }, profiles, first, weightAt, lapels) {
 // The belt and the top of the coat skirt stood off the body like a hoop. In the rest pose both come in to the
 // torso plus about 1 cm, fading to nothing 25 cm down the skirt, and take the torso's skin weights there.
 function fitWaist(model) {
-  const inverse = model.matrixWorld.clone().invert(), p = new THREE.Vector3(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
+  const inverse = model.matrixWorld.clone().invert(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
   const torso = [], belts = [], skirts = []
   const points = o => Array.from({ length: o.geometry.attributes.position.count }, (_, i) => o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(inverse))
   const bonesOf = (o, i) => [0, 1, 2, 3].map(k => [o.skeleton.bones[o.geometry.attributes.skinIndex.getComponent(i, k)].name, o.geometry.attributes.skinWeight.getComponent(i, k)])

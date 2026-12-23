@@ -139,12 +139,13 @@ function tarpaulin() {
   const at = new THREE.Vector3()
   // u runs from fist to fist and on past both, v from the held edge back: a roof that sags between the
   // hands and hangs off them at the sides, creased outward from each grip.
+  let taut = 0 // pulled tighter under way, to clear the head beneath
   function point(a, b, u, v, fallen, clock) {
     const inner = THREE.MathUtils.clamp(u, 0, 1), past = Math.max(0, -u, u - 1), span = Math.sin(Math.PI * inner)
     at.lerpVectors(a, b, u)
     let crease = 0
     for (const d of [Math.abs(u), Math.abs(1 - u)]) crease += Math.sin(Math.atan2(v * .95, d * .75 + .02) * 11) * Math.exp(-Math.hypot(d * .75, v * .95) * 2.4)
-    at.y += -span * (.13 + .09 * Math.sin(Math.PI * v)) + .55 * Math.sin(Math.PI * .5 * v) - past * (.4 + 1.6 * past)
+    at.y += .22 * taut * span - span * (.13 + .09 * Math.sin(Math.PI * v)) * (1 - .8 * taut) + .55 * Math.sin(Math.PI * .5 * v) - past * (.4 + 1.6 * past)
       + .045 * crease + .012 * Math.sin(u * 17 + v * 7 + clock * 2.1) * (1 - .5 * span)
     at.z += .1 * span * (1 - v) - .85 * v + .008 * Math.sin(u * 11 + clock * 1.6)
     at.y = at.y * (1 - fallen) + (.05 + .05 * span + .03 * Math.sin(u * 17 + v * 7)) * fallen
@@ -153,7 +154,8 @@ function tarpaulin() {
   }
   return {
     group: group(skin, drip),
-    shape(a, b, fallen, clock) {
+    shape(a, b, fallen, clock, going = 0) {
+      taut = going
       for (let i = 0; i < p.count; i++) {
         const u = i % (nu + 1) / nu, v = Math.floor(i / (nu + 1)) / nv
         point(a, b, u * 1.56 - .28, v, fallen, clock)
@@ -988,11 +990,10 @@ function tarpLine() {
         // Their own way of holding it, until the light gets them.
         const held = { speed: pose.speed, body: 1, wR: 1, wL: 1, ...bearers[i].pose }
         // Under way the walk has their legs, or they would slide; the one in the middle stoops along beneath.
-        const still = held.drop, stride = i === 1 ? .08 : 0
-        held.drop = still + (stride - still) * going
+        held.drop *= 1 - going
         if (going > .5) {
           held.legs = undefined
-          if (i === 1) held.spine = [0, .84, .54]
+          if (i === 1) held.spine = [0, .8, .6]
         }
         body.apply(down ? pose : held, dt * (1 + i * .13))
       })
@@ -1003,7 +1004,7 @@ function tarpLine() {
       // The inner fist of each of the two, over the one between them.
       root.worldToLocal(three[0].grip(corners[0], 'l'))
       root.worldToLocal(three[2].grip(corners[1], 'r'))
-      tarp.shape(corners[0], corners[1], fallen, clock)
+      tarp.shape(corners[0], corners[1], fallen, clock, going)
     },
     fade(opacity) {
       three.forEach(b => b.fade(opacity))

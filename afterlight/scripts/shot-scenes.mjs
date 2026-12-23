@@ -534,7 +534,15 @@ const OTHERS = async m => {
       add(`single ${angle} ${far}${s < 0 ? ' other side' : ''}`, p, A.clone().addScaledVector(face, .2 * far / 2.35).addScaledVector(up, -.12), fov);
     }
   }
-  return list;
+  // film.js refuses a move whose line from the head to the lens meets the set, back faces and all
+  const ray = new T.Raycaster();
+  ray.camera = camera;
+  return list.filter(({p}) => {
+    const from = new T.Vector3(...p), far = A.distanceTo(from);
+    ray.set(A, from.sub(A).normalize());
+    ray.far = far;
+    return !ray.intersectObject(set.data.group, true).some(h => h.object.isMesh && h.distance > .12 && !h.object.material?.transparent && h.object.visible && h.distance < far - .2);
+  });
 };
 
 async function cure() {
@@ -582,6 +590,13 @@ async function shoot() {
       if (!m) { console.log('SHOOT', key, 'no such moment'); continue; }
       await page.evaluate(async m => { await window.present(m); window.step(30); document.getAnimations().forEach(a => a.finish()); }, m);
       await shot(page, `${key.replace(':', '-')}.jpg`, 'canvas.film');
+      console.log('SHOOT', key, await page.evaluate(() => {
+        const {camera, shot} = window.film.probe();
+        const round = v => v.toArray().map(n => +n.toFixed(2));
+        const heads = Object.entries(window.film.probe().set.actors).filter(([, a]) => a.root.visible)
+          .map(([name, a]) => [name, round(a.head(camera.position.clone())), round(a.head(camera.position.clone()).project(camera))]);
+        return JSON.stringify({camera:round(camera.position), aim:shot.target && round(shot.target), fov:+camera.fov.toFixed(1), heads});
+      }));
     }
   } finally { await browser.close(); }
 }
