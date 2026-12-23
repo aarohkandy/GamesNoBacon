@@ -158,6 +158,13 @@ function book(add, c, open) {
   }
 }
 
+// For a thing modelled hanging up: laid on its back instead, its top towards -z, `middle` the height that
+// ends up over the origin. Flat and short, it goes on the table and not on the floor in front of someone.
+const laid = (add, middle, lift, size = 1) => (name, geometry, { p = [0, 0, 0], r = null, ...rest } = {}) => {
+  if (r) geometry.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(r[0], r[1], r[2])));
+  add(name, geometry.translate(p[0], p[1], p[2]).rotateX(-PI / 2).translate(0, 0, middle).scale(size, size, size).translate(0, lift, 0), rest);
+};
+
 const KINDS = {
   lamp: (add, c) => lampBody(add, c, 0xffd9a0),
   cup(add, c) { // the lantern seated in the starter cup
@@ -229,7 +236,8 @@ const KINDS = {
     add('brass', ring(.0145, .0009, 20), { p: [0, .0044, 0], r: [PI / 2, 0, 0], tint: c });
     add('brass', rbox(.004, .0012, .018, .0004), { p: [0, .0046, 0], tint: c });
   },
-  receiver(add, c) { // hanging off the hook on its cord
+  receiver(hung, c) { // off its hook, lying where it was left
+    const add = laid(hung, .33, .085, .62);
     add('wax', tube([[0, .34, 0], [.035, .22, 0], [.04, .14, 0], [0, .075, 0]], .019, 24, 10), { tint: c });
     for (const [y, rz] of [[.34, -.9], [.075, .9]]) add('wax', disc(.042, .042, .01), { p: [rz > 0 ? -.01 : -.012, y, 0], r: [0, 0, PI / 2 + rz * .5], tint: c });
     const coil = Array.from({ length: 90 }, (_, i) => [-.02 - i * .0012 + Math.cos(i * 1.4) * .016, .36 + i * .0022 + Math.sin(i / 90 * PI) * -.03, Math.sin(i * 1.4) * .016]);
@@ -249,7 +257,8 @@ const KINDS = {
     add('glaze', ball(.012), { p: [.004, .041, .022], s: [1, 1, .5], tint: 0x0c2418 });
     add('brass', ring(.0285, .0032, 24), { p: [0, .036, 0], r: [.5, 0, 0], tint: BRASS });
   },
-  apron(add, c) {
+  apron(hung, c) { // folded down on whatever is there
+    const add = laid(hung, .5, .03);
     add('iron', ring(.018, .004, 12, PI * 1.5), { p: [0, .83, 0], tint: IRON });
     const w = v => (v > .68 ? .2 : .42 - v * .1);
     add('cloth', sheet((u, v) => [(u - .5) * w(v), .18 + v * .58, Math.sin(u * 19 + v * 2) * .022 * (1 - v) + .02], 30, 24), { tint: c });

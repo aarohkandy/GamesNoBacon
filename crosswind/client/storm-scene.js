@@ -14,7 +14,8 @@ import { applyBake, loadBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
-import { breathe, compileAll } from './loading.js'
+import { breathe, compileAll, drawInParts } from './loading.js'
+import { LightProbeGridWebGL } from 'three/addons/lighting/LightProbeGridWebGL.js'
 
 export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality, progress = (_done, _doing) => {}) {
   renderer.toneMapping = THREE.AgXToneMapping
@@ -137,13 +138,43 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   await breathe()
   // Bake the actual avenue once, from beside the tram line, so glass and wet
   // fabric catch the same windows, flames and cold sky as the visible scene.
-  const linear = new THREE.WebGLRenderTarget(1, 1)
-  await compileAll(renderer, scene, camera, linear, part => progress(.08 + .2 * part, 'mixing the paint'))
-  linear.dispose()
+  // The probe has to see the city without the environment, lamp pools and bounce light that come
+  // after it, yet each of the three changes the shader. So all three are there from the start, giving
+  // nothing, and the city is compiled once for the probe and the match alike. The same goes for the
+  // lamps built after the arena (gunfire, two for the city's changes): their number is in the shader.
   const pmrem = new THREE.PMREMGenerator(renderer)
+  const blank = pmrem.fromScene(new THREE.Scene(), 0, .12, 220, { size: 256 })
+  scene.environment = overlay.environment = blank.texture
+  scene.environmentIntensity = overlay.environmentIntensity = 0
+  const lampPower = poolLamps.value.map(lamp => lamp.w)
+  for (const lamp of poolLamps.value) lamp.w = 0
+  pools(scene)
+  const stand = Array.from({ length: rooms.length + 1 }, () => {
+    const grid = new LightProbeGridWebGL(1, 1, 1, 2, 2, 2)
+    ;/** @type {any} */ (grid)._ensureTextures()
+    scene.add(grid)
+    return grid
+  })
+  const unlit = Array.from({ length: 3 }, () => new THREE.PointLight(0, 0))
+  scene.add(...unlit)
+  // Half float and no multisampling: what the probe and the puddle mirror draw into.
+  const half = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType })
+  await compileAll(renderer, scene, camera, half, part => progress(.08 + .1 * part, 'mixing the paint'))
+  await drawInParts([scene], () => {
+    renderer.setRenderTarget(half)
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+  }, part => progress(.18 + .1 * part, 'mixing the paint'))
+  half.dispose()
   const probe = pmrem.fromScene(scene, 0, .12, 220, { size: 256, position: new THREE.Vector3(0, 2.25, 22) })
   pmrem.dispose()
+  for (const grid of stand) {
+    scene.remove(grid)
+    grid.dispose()
+  }
+  scene.remove(...unlit)
   scene.environment = overlay.environment = probe.texture
+  blank.dispose()
   scene.environmentIntensity = .24
   overlay.environmentIntensity = .6
   progress(.28, 'bouncing the lamplight')
@@ -152,7 +183,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   // The blackout's probe textures go up now, not on the frame the fusebox dies.
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
   console.info('Blackwater bounce light', gi.stats)
-  pools(scene) // after the bake, which already counts these lamps as emitters
+  // Only now: the bake already counts these lamps as emitters.
+  lampPower.forEach((power, i) => { poolLamps.value[i].w = power })
+  pools(scene)
   return {
     audio, update, streetHeight, rim,
     resize(preset) {
@@ -164,7 +197,11 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
       optics.resize(preset)
     },
     // True on the frames that drew the wet road's mirror, so the shadow map can wait a frame.
-    reflect: () => street.reflect(renderer, scene, camera) === true,
+    // `fresh` draws the mirror whatever its clock says, for the draws behind the loading screen.
+    reflect(fresh = false) {
+      if (fresh) street.again()
+      return street.reflect(renderer, scene, camera) === true
+    },
     draw(time) { optics.draw(scene, camera, time, audio.flash) }
   }
 }

@@ -122,6 +122,11 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
   })));
   solid.forEach(g => g.dispose());
   walls.name = 'city';
+  // By day the fog takes the houses, so their windows (which take none) go out with them.
+  walls.onBeforeRender = () => {
+    const { r, g, b } = fog.color;
+    kit.materials.farLight.visible = hullMaterial.visible = r * .3 + g * .6 + b * .1 < .1;
+  };
   walls.raycast = () => {};
   group.add(walls);
   lights.build(group, { shadows: false });

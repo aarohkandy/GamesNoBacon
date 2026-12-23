@@ -86,5 +86,7 @@
 /* a turning ring runs on the compositor, so it keeps moving while a set is being built */
 .warming {display:flex;align-items:center;gap:10px;margin:14px 0 0;color:#e8d2a8;font:400 15px/1.4 var(--serif)}
 .warming i {width:14px;height:14px;border:2px solid #e8d2a84d;border-top-color:#e8d2a8;border-radius:50%;animation:turn 1s linear infinite;will-change:transform}
+.warming {flex-wrap:wrap}
+.warming progress {width:100%;max-width:320px;height:3px;accent-color:#e8d2a8}
 .title-block button:disabled {opacity:.4;cursor:progress}
 @keyframes turn {to{transform:rotate(360deg)}}

@@ -601,6 +601,42 @@ async function shoot() {
   } finally { await browser.close(); }
 }
 
+// What is at a point of the picture: PROBE='node:line@x,y;x,y ...' (x and y in picture fractions; line 'end' for an ending).
+async function probe() {
+  const file = resolve(out, 'moments.json');
+  try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
+  catch (error) { if (!existsSync(file)) throw error; }
+  const all = JSON.parse(readFileSync(file, 'utf8'));
+  const {browser, page} = await rayPage();
+  try {
+    for (const spec of process.env.PROBE.split(' ')) {
+      const [key, points] = spec.split('@'), [node, line] = key.split(':');
+      const m = all.find(m => m.node === node && !m.insert && (line === 'end' ? m.ending : `${m.line}` === line));
+      if (!m) { console.log('PROBE', key, 'no such moment'); continue; }
+      console.log('PROBE', key, await page.evaluate(async ([m, points]) => {
+        const T = await import('three');
+        await window.present(m);
+        window.step(30);
+        const {camera, set} = window.film.probe();
+        const scene = set.scene;
+        scene.traverse(o => { if (o.name === 'city') o.raycast = T.Mesh.prototype.raycast; });
+        const ray = new T.Raycaster();
+        ray.camera = camera;
+        const n = v => v.toArray().map(x => +x.toFixed(2));
+        return points.split(';').map(p => {
+          const [x, y] = p.split(',').map(Number);
+          ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera);
+          const hit = ray.intersectObject(scene, true).find(h => h.object.isMesh && h.object.visible);
+          if (!hit) return p + ' nothing';
+          const g = hit.object.geometry, box = new T.Box3();
+          for (const i of [hit.face.a, hit.face.b, hit.face.c]) box.expandByPoint(new T.Vector3().fromBufferAttribute(g.attributes.position, i).applyMatrix4(hit.object.matrixWorld));
+          return `${p} ${hit.object.name || hit.object.material.name || hit.object.type} at [${n(hit.point)}] ${hit.distance.toFixed(1)} m, face [${n(box.min)}]..[${n(box.max)}]`;
+        }).join(' | ') + ` | camera [${n(camera.position)}] | anchors ${Object.entries(set.data.anchors ?? {}).map(([k, a]) => k + ':' + (a?.p ? n(new T.Vector3(...(a.p.toArray?.() ?? a.p))) : '?')).join(' ')} | actors ${Object.entries(set.actors).filter(([, a]) => a.root.visible).map(([k, a]) => k + ' [' + n(a.root.position) + '] yaw ' + a.root.rotation.y.toFixed(2)).join(' ')}`;
+      }, [m, points]));
+    }
+  } finally { await browser.close(); }
+}
+
 async function rays() {
   const file = resolve(out, 'moments.json');
   try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
@@ -684,6 +720,12 @@ async function rays() {
 
 if (process.env.CURE) {
   await cure();
+  server.close();
+  process.exit(0);
+}
+
+if (process.env.PROBE) {
+  await probe();
   server.close();
   process.exit(0);
 }

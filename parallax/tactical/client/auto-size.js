@@ -4,25 +4,28 @@
 export const STEPS = [1, .85, .72] // of the width and of the height
 
 export function createAutoSize() {
-  let step = 0, over = 0, quiet = 0, patience = 5, sinceUp = Infinity, bursting = false
+  let step = 0, over = 0, lost = 0, quiet = 0, patience = 5, sinceUp = Infinity, bursting = false
   return {
     get scale() { return STEPS[step] },
-    /** One frame: `gpu` ms of GPU time, or null where the browser cannot tell and the frame interval must do.
-     * True when the scale has changed. */
-    update(dt, gpu, { burst = false, moving = false } = {}) {
+    /** One frame: `gpu` ms of GPU time, or null where the browser cannot tell; `frame` the seconds a frame is
+     * meant to take (camera play is held to 30 a second). True when the scale has changed. */
+    update(dt, gpu, { burst = false, moving = false, frame = 1 / 60 } = {}) {
       const ended = bursting && !burst
       bursting = burst
       // A loading hitch or a hidden tab says nothing about what a frame costs.
       if (!(dt > 0) || dt > .1) return false
       sinceUp += dt
-      // With a timer: GPU over 13 ms is slow, and going up needs room for 1.4 times the pixels.
-      // Without: the display holds frames to its own rate, so only a missed refresh shows.
-      const slow = gpu === null ? dt > .0185 : gpu > 13
-      const calm = gpu === null ? dt < .0175 : gpu < 9.5
+      const missed = dt > frame * 1.12
+      // The first step down may act on GPU time alone (over 13 ms). The smallest size looks soft, so it
+      // takes two seconds of frames that really were late.
+      const slow = gpu === null ? missed : gpu > 13
       over = slow ? over + dt : Math.max(0, over - dt)
+      lost = missed ? lost + dt : Math.max(0, lost - dt)
+      // Full size needs room for 1.4 times the pixels; getting off the smallest only needs frames on time.
+      const calm = !missed && (step === 2 || gpu === null || gpu < 9.5)
       quiet = calm ? quiet + dt : 0
       if (burst || !(moving || ended)) return false
-      if (over >= .5 && step < STEPS.length - 1) {
+      if (step === 0 ? over >= .5 : step === 1 && lost >= 2) {
         // Going up did not hold: wait longer before trying again, so the size never pumps.
         if (sinceUp < 5) patience = Math.min(60, patience * 3)
         step++
@@ -30,7 +33,7 @@ export function createAutoSize() {
         step--
         sinceUp = 0
       } else return false
-      over = quiet = 0
+      over = lost = quiet = 0
       return true
     }
   }

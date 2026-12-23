@@ -62,7 +62,7 @@ function probe(salt) {
     last = now
     if (!log.done) {
       // The longest the page could not repaint while the loading screen was up.
-      log.stall = Math.max(log.stall, gap)
+      if (gap > log.stall) log.stall = gap, log.stalled = log.stages.at(-1)?.[0]
       const doing = document.getElementById('load-label')?.textContent.split('· ')[1]
       if (doing && doing !== log.stages.at(-1)?.[0]) log.stages.push([doing, now])
       if (screen && !screen.hidden) log.shown ||= now
@@ -137,7 +137,7 @@ async function start(arena, label, port, profile, salt) {
     await page.waitForFunction(() => window.__load?.done, null, { timeout: 120000, polling: 100 })
     const r = await read(page)
     console.log(arena, label.padEnd(5), 'total', s(r.done), '| last file at', s(r.files), '| waiting on shader calls', s(r.compile), 'for', r.programs,
-      'programs | uploads', s(r.upload), '| longest freeze while loading', s(r.stall))
+      'programs | uploads', s(r.upload), '| longest freeze while loading', s(r.stall), 'during', r.stalled ?? 'the first build')
     if (label !== 'cold') return
     console.log('  stages from', r.stages.map(([name, at]) => name + ' ' + (at / 1000).toFixed(1)).join(', '), '| last files', r.last.join(', '))
     await play(page, arena)

@@ -9,9 +9,9 @@ const { clamp, smoothstep, lerp } = THREE.MathUtils
 // heights are metres below the head bone, at front / back; `out` is how far the piece reaches, front / side / back
 const STYLES = {
   sil: { colour: [.020, .052, .032], knit: 0, top: [.108, .066], lip: .0095, wall: .042, out: [.12, .122, .112], folds: .0015, roll: .0025 },
-  mara: { colour: [.055, .075, .095], knit: 2, top: [.122, .085], lip: .006, wall: .03, out: [.13, .135, .12], folds: .003, wraps: true },
-  teo: { colour: [.155, .014, .011], knit: 0, top: [.112, .072], lip: .0085, wall: .03, out: [.122, .128, .116], folds: .002, roll: .002 },
-  ines: { colour: [.010, .017, .045], knit: 1, top: [.108, .062], lip: .005, wall: .05, out: [.135, .135, .12], folds: .001, notch: .016, buttons: true },
+  mara: { colour: [.055, .075, .095], knit: 2, top: [.122, .085], lip: .006, wall: .03, out: [.13, .135, .12], folds: .003, wraps: true, belt: .016 },
+  teo: { colour: [.105, .024, .017], lift: .005, knit: 0, top: [.112, .072], lip: .0085, wall: .03, out: [.122, .128, .116], folds: .002, roll: .002 },
+  ines: { colour: [.010, .017, .045], lift: .005, knit: 1, top: [.108, .062], lip: .005, wall: .05, out: [.135, .135, .12], folds: .001, notch: .016, buttons: true },
   oda: { colour: [.078, .074, .070], knit: 2, top: [.125, .082], lip: .009, wall: .024, out: [.15, .158, .14], folds: .006, point: .035, bands: true }
 }
 const SKIP = /hair|brow|lash|eye|teeth|tooth|tongue|mouth|scarf|jumper_collar|shoe|boot|trousers|pencil|lead|wood|skirt|collar_fit/i
@@ -47,7 +47,7 @@ float ch = cHeight(vCloth);
 { vec2 p = vec2(vCloth.x*.46, vCloth.y);
   float heather = cNoise(p*650.), worn = cNoise(p*38.), stain = cNoise(p*11.);
   diffuseColor.rgb *= (.82 + .36*ch) * (.82 + .36*heather) * (.88 + .24*stain);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11)))*1.5 + .008, smoothstep(.62,.85,worn)*.3); }`)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11)))*1.5 + .008, smoothstep(.62,.85,worn)*.12); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
   float hx = dFdx(ch)*.0007, hy = dFdy(ch)*.0007;
@@ -254,7 +254,7 @@ function press({ worn, inverse, axisZ }, profiles, first, weightAt, lapels) {
 }
 // The belt and the top of the coat skirt stood off the body like a hoop. In the rest pose both come in to the
 // torso plus about 1 cm, fading to nothing 25 cm down the skirt, and take the torso's skin weights there.
-function fitWaist(model) {
+function fitWaist(model, ease = 0) {
   const inverse = model.matrixWorld.clone().invert(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
   const torso = [], belts = [], skirts = []
   const points = o => Array.from({ length: o.geometry.attributes.position.count }, (_, i) => o.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(o.matrixWorld).applyMatrix4(inverse))
@@ -307,7 +307,7 @@ function fitWaist(model) {
   if (band) {
     const y = band.P.reduce((a, v) => a + v.y, 0) / band.P.length
     const body = around(y + .02), inner = ring(band.P, Math.min)
-    const margin = skirts.length ? .025 : .009 // over a coat skirt it has that to cover as well
+    const margin = (skirts.length ? .025 : .009) + ease // over a coat skirt it has that to cover as well; a thick coat needs more
     for (const belt of belts) draw(belt, v => Math.max(0, at(inner, v) - at(body, v) - margin), () => 1)
   }
   for (const skirt of skirts) {
@@ -352,13 +352,72 @@ function smooth(values, passes) {
   return v
 }
 
+// those textures are plain red: keep their light and dark, give them a new colour
+const SHIRT = [.082, .070, .057], RED_MEAN = .0694
+function dyed(from, colour, tag) {
+  const material = from.clone(), tint = colour.map(c => (c / RED_MEAN).toFixed(3)).join(',')
+  material.userData = { ...from.userData }
+  material.onBeforeCompile = (shader, renderer) => {
+    from.onBeforeCompile.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+diffuseColor.rgb = dot(diffuseColor.rgb, vec3(.3,.59,.11)) * vec3(${tint});`)
+  }
+  material.customProgramCacheKey = () => from.customProgramCacheKey() + tag
+  return material
+}
+// Teo's shirt, dungarees and scarf were one red. The shirt is its own piece of the outfit mesh (the second
+// largest by vertices), so it gets its own dull grey-brown and the dungarees a quieter red-brown.
+function twoCloths(model) {
+  const outfits = []
+  model.traverse(o => {
+    if (o.isSkinnedMesh && o.name === 'outfit') outfits.push(o)
+    else if (o.isMesh && /^suit_(sleeves|collar)/.test(o.name)) o.material = dyed(o.material, SHIRT, '-shirt') // the long sleeves
+  })
+  for (const o of outfits) {
+    const source = o.geometry, position = source.attributes.position, index = source.index.array
+    const seen = new Map(), parent = new Int32Array(position.count)
+    const root = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
+    for (let i = 0; i < position.count; i++) {
+      const key = `${position.getX(i).toFixed(4)},${position.getY(i).toFixed(4)},${position.getZ(i).toFixed(4)}`
+      if (!seen.has(key)) seen.set(key, i)
+      parent[i] = i
+    }
+    const weld = i => seen.get(`${position.getX(i).toFixed(4)},${position.getY(i).toFixed(4)},${position.getZ(i).toFixed(4)}`)
+    const join = (a, b) => { parent[root(a)] = root(b) }
+    for (let i = 0; i < position.count; i++) join(i, weld(i))
+    for (let t = 0; t < index.length; t += 3) { join(index[t], index[t + 1]); join(index[t + 1], index[t + 2]) }
+    const sizes = new Map()
+    for (let i = 0; i < position.count; i++) sizes.set(root(i), (sizes.get(root(i)) ?? 0) + 1)
+    const [, shirt] = [...sizes].sort((a, b) => b[1] - a[1])
+    if (!shirt || shirt[1] < 400) continue
+    const parts = [[], []]
+    for (let t = 0; t < index.length; t += 3) parts[root(index[t]) === shirt[0] ? 1 : 0].push(index[t], index[t + 1], index[t + 2])
+    const part = list => {
+      const geometry = new THREE.BufferGeometry()
+      for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute)
+      geometry.morphAttributes = source.morphAttributes
+      geometry.setIndex(list)
+      geometry.computeBoundingSphere()
+      return geometry
+    }
+    const shirtMesh = new THREE.SkinnedMesh(part(parts[1]), dyed(o.material, SHIRT, '-shirt'))
+    shirtMesh.name = 'outfit_shirt'
+    shirtMesh.position.copy(o.position); shirtMesh.quaternion.copy(o.quaternion); shirtMesh.scale.copy(o.scale)
+    shirtMesh.castShadow = o.castShadow; shirtMesh.receiveShadow = o.receiveShadow; shirtMesh.frustumCulled = o.frustumCulled
+    o.parent.add(shirtMesh)
+    shirtMesh.bind(o.skeleton, o.bindMatrix)
+    o.geometry = part(parts[0])
+    o.material = dyed(o.material, [.112, .040, .027], '-dungarees')
+  }
+}
+
 export function fitCollar(model, who) {
   const style = STYLES[who]
   const neck = model.getObjectByName('neck_01'), chest = model.getObjectByName('spine_03'), head = model.getObjectByName('head')
   if (!style || !neck || !chest || !head) return null
   model.traverse(o => { if (o.isMesh && (/^(scarf|jumper_collar)$/.test(o.name) || /^scarf_/.test(o.material.name ?? ''))) o.visible = false })
   model.updateMatrixWorld(true)
-  if (globalThis.__scarf !== 'B4') { fitWaist(model); calmCloth(model) }
+  if (globalThis.__scarf !== 'B4') { fitWaist(model, style.belt); calmCloth(model) }
   const body = survey(model, neck, head), { H, N, axisZ } = body
   const skinned = extendNeck(model, head) // after the survey, so the neck is measured as sculpted
 
@@ -448,7 +507,8 @@ export function fitCollar(model, who) {
       const q = i % SEG, t = theta(i), p = profiles[q]
       if (j && i < SEG) lengths[q] += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1])
       const w = ripple(theta(q), s) * folds * envelope * (1 - .85 * bump(theta(q), 0, .45)) // no dimple under the chin
-      ring.push(vertex(t, p[j][0] + w, p[j][1] + w * .6, i / SEG, lengths[q], shade(j), style.knit, hugs(j)))
+      const off = (style.lift ?? 0) * smoothstep(j, LIP + 3, LIP + 7)
+      ring.push(vertex(t, p[j][0] + w + off, p[j][1] + w * .6 + off, i / SEG, lengths[q], shade(j), style.knit, hugs(j)))
     }
     rings.push(ring)
   }
@@ -486,7 +546,7 @@ export function fitCollar(model, who) {
       const [r, y] = p[j], start = positions.length / 3
       for (let v = 0; v < dp.count; v++) {
         const x = dp.getX(v), yy = dp.getY(v), z = dp.getZ(v) * .5
-        vertex(t + x / r, r + z + .0035, y + yy, .5, 0, horn, 1)
+        vertex(t + x / r, r + z + .0035 + (style.lift ?? 0), y + yy + (style.lift ?? 0), .5, 0, horn, 1)
       }
       for (const n of dome.index.array) indices.push(start + n)
     }
@@ -536,6 +596,7 @@ export function fitCollar(model, who) {
   model.updateMatrixWorld(true)
   const bones = [neck, chest, head], inverses = bones.map(bone => bone.matrixWorld.clone().invert())
   mesh.bind(new THREE.Skeleton(bones, inverses), mesh.matrixWorld.clone())
+  if (who === 'teo') twoCloths(model)
   mesh.userData.edge = { front: height[SEG / 2], back: height[0] } // model space; skin.js shades the neck above it
   return mesh
 }

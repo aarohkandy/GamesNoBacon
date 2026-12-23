@@ -171,7 +171,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
   let carried = inFrame(), squeeze = null, flare = null, ending = null;
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
-  const warm = [], warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
+  const warmer = new T.PerspectiveCamera(75, 2.39, .08, 600);
 
   const factory = () => import('./sets/index.js');
 
@@ -220,7 +220,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
       await compile(set);
-      warm.push(set);
       return set;
     })();
     if (borrow[name]) made = made.catch(error => {
@@ -293,12 +292,54 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return Promise.all(done);
   }
 
+  /** One draw of everything a set can show, so the graphics card builds it now and not mid-scene:
+      compiled programs still wait for their first draw, and that froze the page for up to 10 s. It runs
+      only inside stage(), which is only awaited behind the title or a loading picture. */
+  const nextFrame = () => new Promise(done => { requestAnimationFrame(done); setTimeout(done, 100); });
+  async function warmDraw(set) {
+    const drawn = [];
+    set.scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) drawn.push(o); });
+    const size = Math.max(1, Math.ceil(drawn.length / 24));
+    for (let g = 0; g < drawn.length && !dead; g += size) {
+      // everything below happens in one task, so no frame ever sees the set half hidden
+      const first = set.anchor(Object.keys(set.data.anchors)[0]).p;
+      warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
+      warmer.lookAt(first);
+      set.data.update?.(time, 0, warmer);
+      const group = new Set(drawn.slice(g, g + size)), was = new Map();
+      const show = (o, on) => { if (!was.has(o)) was.set(o, [o.visible, o.frustumCulled]); o.visible = on; };
+      for (const o of drawn) show(o, false);
+      for (const o of group) {
+        show(o, true);
+        o.frustumCulled = false;
+        for (let up = o.parent; up && up !== set.scene; up = up.parent) if (up !== set.look?.group) show(up, true);
+      }
+      for (const on of set.data.lean ? [true, false] : [false]) {
+        if (set.data.lean) lamps(set, on);
+        lens.render(set.scene, warmer, null, null, 0);
+      }
+      for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }
+      if (set.data.lean) lamps(set);
+      // drawn over in the same task, so only the current set is ever seen
+      if (current) lens.render(current.scene, camera, null, null, 0);
+      await nextFrame();
+    }
+  }
+
   /** The set, with everyone in `cast` loaded and their shaders compiled. */
-  async function stage(name, cast) {
+  // one at a time: two builds of the same place would let one of them finish, and draw, after it is on screen
+  let building = Promise.resolve();
+  function stage(name, cast) {
+    const run = building.then(() => build(name, cast));
+    building = run.catch(() => {});
+    return run;
+  }
+  async function build(name, cast) {
     const set = await loadSet(name);
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
     if (fresh) await compile(set);
+    if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
     return set;
   }
 
@@ -639,7 +680,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
 
   function cut(set, next) {
-    size(wanted);
+    // faces in close-up are never drawn under 85 percent
+    size(/^(cu|ots|tight|profile|choose)$/.test(next.kind) || next.fov < 32 ? Math.min(wanted, 1) : wanted);
     shot = next;
     shotTime = 0;
     // on a face, or filling an ending's object so it never sits in the dark; otherwise parked unlit
@@ -677,12 +719,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (gap > .25) return; // a stall (loading, a hidden tab) is not the frame rate
     if (settling > 0) { settling -= gap; return; } // nor are the first seconds in a place
     mean += (gap - mean) * .1;
-    slowFor = mean > .0185 ? slowFor + gap : 0;
+    slowFor = mean > (wanted ? .02 : .0185) ? slowFor + gap : 0; // 72 percent only when 85 still misses 20 ms
     if (slowFor > .5 && wanted < SIZES.length - 1) { wanted++; slowFor = 0; mean = 1 / 60; }
   }
   function size(to) {
     if (to === step) return;
-    step = wanted = to;
+    step = to;
     canvas.dataset.scale = String(SIZES[to]);
     resize();
   }
@@ -816,23 +858,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
     // the wheelhouse's own warm key at full strength burned nose tips and lips orange in close-ups
     const own = set.data.closeKey;
     if (own) own.light.intensity = own.base * (dim < 1 ? .6 : 1);
-    // drawn and overdrawn in the same task, so only the current set is ever seen
-    const next = warm.shift();
-    if (next && next !== set) {
-      const first = next.anchor(Object.keys(next.data.anchors)[0]).p;
-      warmer.position.copy(first).add(tmp.set(.5, 2.2, 3.5));
-      warmer.lookAt(first);
-      next.data.update?.(time, dt, warmer);
-      // with its people in front of the lens (or their textures upload on their first shot), and once
-      // for each set of lamps a lean set can show (or its pipelines are built on a cut)
-      const hidden = Object.values(next.actors).map(a => [a.root, a.root.visible, a.root.position.clone()]);
-      for (const [root] of hidden) { root.visible = true; root.position.copy(first); }
-      for (const on of next.data.lean ? [true, false] : [false]) {
-        if (next.data.lean) lamps(next, on);
-        lens.render(next.scene, warmer, null, null, dt);
-      }
-      for (const [root, visible, position] of hidden) { root.visible = visible; root.position.copy(position); }
-    }
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
     if (set.data.lean) lamps(set);
@@ -849,6 +874,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   function enter(set) {
     if (current !== set) {
+      wanted = 0;
       size(0); // every place is measured afresh
       slowFor = 0;
       mean = 1 / 60;
@@ -982,8 +1008,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** The flame stands up once for each knock. */
     flare(add, count) { flare = {add, count, at:time}; },
     /** Warm up sets one after another, so a cut never waits on a load. */
-    preload(...names) {
-      return names.reduce((before, name) => before.then(() => dead || stage(name, ['mara', 'sil'])), Promise.resolve()).catch(() => {});
+    preload(names, built, wanted = () => true) {
+      return names.reduce((before, name, i) => before.then(() => dead || !wanted() || stage(name, ['mara', 'sil'])).then(() => built?.(i + 1)), Promise.resolve()).catch(() => {});
     },
     /** The scenes that can come next, so their people are kept. Nothing loads while a picture is live:
         building a set stalls the page for seconds, so it happens under that scene's own loading picture. */
@@ -1129,7 +1155,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      Promise.all([stage('quay', ['mara', 'sil']), stage('deck', ['mara', 'sil']), stage('wheelhouse', ['mara', 'sil'])]).then(([set]) => {
+      Promise.all([stage('quay', ['mara', 'sil']), stage('deck', ['mara', 'sil'])]).then(([set]) => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara', 'sil'], '');

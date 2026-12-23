@@ -103,7 +103,7 @@ export function streetMirror(group, quality) {
     }
     return true
   }
-  return { uniforms, render, setQuality, dispose: () => target.dispose() }
+  return { uniforms, render, setQuality, again: () => { before = next = -1 }, dispose: () => target.dispose() }
 }
 
 // All reflected radiance is sampled before the renderer's filmic transform.

@@ -9,7 +9,7 @@ import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
 import { stillShadows } from './still-shadows.js'
-import { breathe, compileAll, uploadAll } from './loading.js'
+import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
 const { damp, lerp } = THREE.MathUtils
 const presets = {
@@ -180,7 +180,17 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     const linear = new THREE.WebGLRenderTarget(1, 1)
     const painting = (from, share) => part => progress(from + share * part, 'mixing the paint')
     // The ice's reflection, taken once while everything is as it stands at kick-off.
-    if (alpine) await compileAll(renderer, scene, camera, linear, painting(.45, .15))
+    if (alpine) {
+      await compileAll(renderer, scene, camera, linear, painting(.45, .08))
+      // The reflection is drawn into half float: its pipelines, a few at a time.
+      const half = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType })
+      await drawInParts([scene], () => {
+        renderer.setRenderTarget(half)
+        renderer.render(scene, camera)
+        renderer.setRenderTarget(null)
+      }, painting(.53, .07))
+      half.dispose()
+    }
     changes.capture?.(renderer, camera)
     for (let i = 0; i < 10; i++) {
       const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
@@ -221,6 +231,24 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
         renderer.render(scene, camera)
       }
     }
+    // The mirror only draws for a camera standing above the road.
+    if (camera.position.y < 1) {
+      camera.position.set(0, 1.65, 22)
+      camera.updateMatrixWorld()
+    }
+    const lighting = (from, share) => part => progress(from + share * part, 'lighting the lamps')
+    await drawInParts([scene, overlay], () => {
+      renderer.shadowMap.needsUpdate = true
+      if (district) district.draw(0)
+      else {
+        renderer.clear()
+        renderer.render(scene, camera)
+      }
+      renderer.clearDepth()
+      renderer.render(overlay, hands)
+    }, lighting(.9, .05))
+    // The mirror last, the same way.
+    if (district) await drawInParts([scene], () => district.reflect(true), lighting(.95, .03))
     frame()
     // All casters share one shadow shader, chosen by whichever mesh is in hand when the kind
     // changes (skinned body to wall and back). So each kind takes a turn beside a body.
@@ -236,7 +264,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       if (body) body.castShadow = true
       frame()
       one.castShadow = false
-      progress(.9 + .09 * ++turn / kinds.size, 'lighting the lamps')
+      progress(.98 + .01 * ++turn / kinds.size, 'lighting the lamps')
       await breathe()
     }
     for (const o of casters) o.castShadow = true
@@ -251,6 +279,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     caps.clear()
   }
   await warm()
+  progress(1, 'ready')
   function aimCamera(view, dt, look, age) {
     const direct = state.viewId !== view.id
     if (direct) {

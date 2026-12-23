@@ -117,6 +117,11 @@ const develop = /* glsl */ `
 `
 
 export function createOptics(renderer) {
+  // Draw opaque things program by program: each switch re-sends every light, and three's own
+  // order is by material. Halves the switches in Blackwater's wide views.
+  const program = m => /** @type {any} */ (renderer.properties.get(m)).currentProgram?.id ?? 0
+  renderer.setOpaqueSort?.((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder ||
+    program(a.material) - program(b.material) || a.material.id - b.material.id || a.z - b.z || a.id - b.id)
   const hdr = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)

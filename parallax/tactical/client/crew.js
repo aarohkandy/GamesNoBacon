@@ -24,7 +24,7 @@ export const CREW = {
   thrower: { speed: 1.1, reach: 12.5, needs: 'spark', every: 3.5 },
   stripped: { speed: 1.6, reach: 1.5, needs: 'spark' },
   snuffer: { speed: .9, reach: 1.5, needs: 'lance' },
-  line: { speed: .7, reach: 3.4, needs: 'big' },
+  line: { speed: 0, reach: 3.4, needs: 'big' }, // three under one sheet: they shelter where they are
   torch: { speed: 0, reach: 40, needs: 'spark' },
   frightened: { speed: 0, reach: 0, needs: 'spark' }
 }
@@ -103,7 +103,20 @@ export function createCrew(scene, _flash) {
   const set = (m, state) => { m.state = state; m.t = 0 }
   const chestOf = m => chest.set(m.x, (m.look === 'child' ? .7 : m.state === 'hidden' ? .6 : 1.2), m.z)
 
+  // The three under the sheet never walk, so they have to stand where all of them can be seen: in from the
+  // spawn point along the same bearing until both holders are in sight with nothing between them.
+  function stand(x, z) {
+    const dx = x - eye.x, dz = z - eye.z, far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far
+    for (let r = far; r >= 4.5; r -= .5) {
+      const cx = eye.x + ux * r, cz = eye.z + uz * r
+      const spots = [[cx - uz * 1.2, cz + ux * 1.2], [cx, cz], [cx + uz * 1.2, cz - ux * 1.2]]
+      if (clearPath(spots[0][0], spots[0][1], spots[2][0], spots[2][1], .25) &&
+        spots.every(([px, pz]) => visible(eye.x, eye.z, px, pz, eye.y, 1.2))) return { x: cx, z: cz }
+    }
+    return { x, z }
+  }
   function enter({ id, type, x, z }) {
+    if (type === 'line') ({ x, z } = stand(x, z))
     const look = type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type
     const body = createBody(look === 'line' ? 'tarpline' : look)
     const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
@@ -265,13 +278,15 @@ export function createCrew(scene, _flash) {
       const away = m.state === 'stopped' && m.t > 2.5 ? .1 : 1
       m.turned += (away - m.turned) * Math.min(1, dt * (away ? 7 : 1.6))
       // One stagger back, so the burst lands on a body with weight.
-      if (m.state === 'stopped' && m.t > .1 && m.t < .75) {
+      // Not the three: a shove or a turn would drag their planted feet across the cobbles.
+      if (m.kind !== 'line' && m.state === 'stopped' && m.t > .1 && m.t < .75) {
         const push = .75 * (.75 - m.t) * dt / Math.max(far, .1)
         const nx = m.x - dx * push * 1.6, nz = m.z - dz * push * 1.6
         if (clearPath(m.x, m.z, nx, nz, .3)) { m.x = nx; m.z = nz }
       }
       return
     }
+    if (m.kind === 'line') return
     if (m.state !== 'windup' || m.t < WINDUP * k * .8) m.yaw = turnTo(m.yaw, heading(dx, dz), dt * 3)
     if (m.kind === 'frightened') return
     if (m.state === 'windup') {
@@ -325,7 +340,7 @@ export function createCrew(scene, _flash) {
       while (queue.length && members.filter(hostile).length < MAX) enter(queue.shift())
       for (const m of members) {
         think(m, dt, k)
-        const away = m.turned * (m.kind === 'frightened' ? 2.4 : .9)
+        const away = m.kind === 'line' ? 0 : m.turned * (m.kind === 'frightened' ? 2.4 : .9)
         m.body.group.position.set(m.x, 0, m.z)
         m.body.group.rotation.y = m.yaw + away
         animate(m, dt)

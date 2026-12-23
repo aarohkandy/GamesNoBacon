@@ -403,13 +403,17 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   // How far the loading has really got, and what it is busy with.
   function loadProgress(done, doing) {
+    // The machine keeps a build's shaders after its first start, so only that one is slow.
+    if (done >= 1) localStorage.setItem('crosswind.loaded.' + mapId, import.meta.url)
     byId('load-fill').style.transform = 'scaleX(' + Math.min(1, done).toFixed(3) + ')'
     setText('load-label', 'Preparing ' + arenaName + ' \u00b7 ' + doing)
   }
   function loading(active) {
     show('loading', active)
     byId('menu').inert = active
-    if (active) setText('load-label', 'Preparing ' + arenaName)
+    if (!active) return
+    setText('load-label', 'Preparing ' + arenaName)
+    setText('load-note', localStorage.getItem('crosswind.loaded.' + mapId) === import.meta.url ? '' : 'First start takes a little longer.')
   }
   function showMenu(error = '') {
     loading(false)

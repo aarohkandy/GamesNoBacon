@@ -70,8 +70,9 @@ kbd { border: 1px solid #ebdfc277; display: inline-block; min-width: 1.6em; padd
 .load-line { width: 100%; height: 3px; position: relative; overflow: hidden; background: var(--line) }
 #load-fill { position: absolute; inset: 0; background: var(--brass); transform: scaleX(0); transform-origin: left; transition: transform .3s }
 /* The moving light runs on the compositor, so it keeps going while the page is busy. */
-.load-line::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 36%; background: var(--cream); opacity: .7; animation: preparing 1.4s ease-in-out infinite }
-@keyframes preparing { from { transform: translateX(-105%) } to { transform: translateX(295%) } }
+#load-note { min-height: 1.4em; margin-top: 10px; color: var(--cream); opacity: .65; font-size: 14px; text-align: center }
+.load-line::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 14%; background: linear-gradient(90deg, transparent, var(--cream), transparent); opacity: .45; animation: preparing 1.4s ease-in-out infinite }
+@keyframes preparing { from { transform: translateX(-105%) } to { transform: translateX(715%) } }
 
 /* Menu: title, destination blind, one plate to press. */
 #menu { display: flex; padding: 4vh 6vw; overflow: auto; background: linear-gradient(90deg,#0b1110e8 0,#0b1110b0 26%,#0b111033 46%,transparent 62%) }

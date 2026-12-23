@@ -211,6 +211,7 @@ export function buildRainStreet(scene, quality = 'medium') {
   // Drawn before the frame, not from inside the street's draw call: switching targets mid-pass
   // makes a tile GPU store the half-finished multisampled picture and load it back.
   update.reflect = mirror.render
+  update.again = mirror.again
   update.dispose = () => {
     group.removeFromParent()
     for (const child of group.children) {

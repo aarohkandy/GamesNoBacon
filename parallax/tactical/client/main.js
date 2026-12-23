@@ -200,8 +200,11 @@ async function warmUp(pose) {
   const ahead = [-Math.sin(pose.yaw), -Math.cos(pose.yaw)]
   const { flash, scene } = renderer.world
   if (crew.alive?.()) return
-  ;['prybar', 'prybar', 'prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line', 'torch'].forEach((kind, i) =>
-    crew.spawn(kind, pose.x + ahead[0] * 6 + (i - 4) * .6 * ahead[1], pose.z + ahead[1] * 6 - (i - 4) * .6 * ahead[0], true))
+  // Height, coat and head are dealt round the crew in turn, and each new outfit takes 20 to 60 ms to make:
+  // three of every kind deals every coat and head to every kind.
+  const kinds = ['prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line', 'torch']
+  ;[...kinds, ...kinds, ...kinds].forEach((kind, i) =>
+    crew.spawn(kind, pose.x + ahead[0] * (6 + Math.floor(i / 8)) + (i % 8 - 4) * .6 * ahead[1], pose.z + ahead[1] * (6 + Math.floor(i / 8)) - (i % 8 - 4) * .6 * ahead[0], true))
   crew.update(.016, { player: pose, slow: 1 })
   await renderer.precompile()
   flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
@@ -336,6 +339,11 @@ function storyFrame(dt, now) {
     story.ask = ask
   }
   ghostHand(view.ghost, dt)
+  // The ending brings people and lamps on in stages: each time it moves on, draw once with all of it showing,
+  // in the same frame as the real one, so nothing is left to compile when it appears.
+  const stage = story.run.state.phase
+  if (stage !== story.stage && stage.startsWith('lamp')) renderer.warm(view.pose, view.light)
+  story.stage = stage
   renderer.walk(view.pose, dt, view.light)
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
@@ -669,6 +677,7 @@ function frame(now) {
   // about half as many looks at the hands.
   const cap = story ? (story.camera ? 30 : 60) : motion.limitRendering ? (game || practice.active ? 30 : 15) : game ? (motion.enabled ? 60 : 120) : practice.active ? 60 : 30
   if(now-lastRender < 1000/cap-1)return
+  renderer.pace(Math.min(60, cap))
   const slowView = motionBudget(now-lastFrame,motion.enabled && (!!game || practice.active))
   renderer.conserve(motion.underLoad || slowView)
   const elapsed = (now - lastFrame) / 1000

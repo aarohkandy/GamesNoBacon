@@ -26,7 +26,7 @@ const rows = {
   'pump-seven': ['quay', 'day', .3, 'top', 'plate', 0xcfc8b6, 8, 'mara', false],
   'pump-stew': ['heights', 'first', 1.2, 'push', 'pot', 0x3d3a37, 1, 'mara teo', true],
   'pump-porter': ['heights', 'night', .9, 'crane', 'coin', 0xb08a48, 2, 'mara ines', true],
-  'pump-first': ['ward', 'night', .9, 'low', 'receiver', 0x1d1b1a, 1, 'mara', true],
+  'pump-first': ['ward', 'night', .9, 'top', 'receiver', 0x1d1b1a, 1, 'mara', true],
   'pump-cellar': ['heights', 'first', .2, 'door', 'blanket', 0x6d5a48, 1, 'mara teo', true],
   'pump-scales': ['office', 'day', .3, 'crane', 'eye', 0x3f9a62, 1, 'mara teo', true],
   'pump-ice': ['office', 'day', .8, 'push', 'paper', 0xe2ddcc, 3, 'mara teo', true],

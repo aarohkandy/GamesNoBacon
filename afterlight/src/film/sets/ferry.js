@@ -103,7 +103,7 @@ export function buildFerry(kit, batch, group, models, { glow = 1, lights = true,
   }));
   batch.add('timber', box(.06, 1.95, .86), { p: [S.to + .03, .98, 0] });
   batch.add('timber', box(.03, .6, .6), { p: [S.to + .07, .55, 0], tint: 0x8a8a8a });
-  batch.add('glassLit', new T.PlaneGeometry(.34, .44), { p: [S.to + .068, 1.45, 0], r: [0, Math.PI / 2, 0], tint: new T.Color(.55, .55, .55).multiplyScalar(glow), keepUV: true });
+  batch.add('glassLit', new T.CircleGeometry(.19, 24), { p: [S.to + .068, 1.45, 0], r: [0, Math.PI / 2, 0], tint: new T.Color(.55, .55, .55).multiplyScalar(glow), keepUV: true });
   batch.add('brass', new T.TorusGeometry(.19, .025, 8, 20), { p: [S.to + .085, 1.45, 0], r: [0, Math.PI / 2, 0] });
   batch.add('brass', new T.SphereGeometry(.035, 8, 6), { p: [S.to + .1, 1.0, .3] });
   endWall(S.from, -Math.PI / 2, []);

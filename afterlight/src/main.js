@@ -211,7 +211,10 @@ function header() {
 function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
 }
-let warming = null;
+let warming = null, placesBuilt = 0;
+function warmedBefore() {
+  try { return Boolean(localStorage.getItem('afterlight.warmed')); } catch { return false; }
+}
 /** Begin and Continue wait until the opening is built. */
 function gate() {
   for (const button of screen.querySelectorAll('[data-do=new],[data-do=resume]')) button.disabled = Boolean(warming);
@@ -227,8 +230,18 @@ function menu() {
   // the opening's places are built behind the title, so nothing has to be while they play
   if (warming === null) {
     warming = true;
-    Promise.race([film.preload?.('quay','deck','wheelhouse'), new Promise(done => setTimeout(done, 90000))])
-      .then(() => { warming = false; gate(); });
+    const onTitle = () => Boolean(screen.querySelector('.title-block'));
+    // Begin opens once the quay and the deck are drawn; the wheelhouse goes on only while the title is up
+    Promise.race([film.preload?.(['quay','deck'], done => {
+      const bar = screen.querySelector('.warming progress');
+      placesBuilt = done;
+      if (bar) bar.value = done;
+    }), new Promise(done => setTimeout(done, 90000))]).then(() => {
+      warming = false;
+      gate();
+      try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
+      film.preload?.(['wheelhouse'], null, onTitle);
+    });
   }
   header();
   echo.classList.remove('visible');
@@ -244,7 +257,7 @@ function menu() {
     ${menuItem('settings','Settings')}
     ${menuItem('credits','Credits')}
     </nav>
-    ${warming ? '<p class="warming" role="status"><i></i>Getting the harbor ready. The first start takes a little longer.</p>' : ''}</div>
+    ${warming ? `<p class="warming" role="status"><i></i>Getting the harbor ready.${warmedBefore() ? '' : ' First start takes a little longer.'}<progress max="2" value="${placesBuilt}" aria-label="Places ready"></progress></p>` : ''}</div>
     ${invalidSave ? '<div class="bad-save">This save can’t be read. Choose New story to reset it.</div>' : ''}
     ${unsaved ? '<div class="bad-save">Autosave unavailable. Continue in this window before closing it.</div>' : ''}`;
   gate();

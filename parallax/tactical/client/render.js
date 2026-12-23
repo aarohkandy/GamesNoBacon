@@ -73,11 +73,15 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const state = { time: 0, viewId: -1, height: 1.55, footY: 0, kick: 0, roll: 0, stride: 0, bob: 0, zoom: 0 }
   let currentQuality=quality, reduced=false, pixelLimit=0
   const autoSize = createAutoSize(), timer = createGpuTimer(renderer.getContext()), seen = new Float32Array(16)
+  let fps = 60
+  // ?size=.85 holds the render size still, for measuring.
+  const held = Number(globalThis.location && new URLSearchParams(location.search).get('size')) || 0
+  const pace = rate => { fps = rate }
   let preset
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
     const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity) / (w * h)))
-    renderer.setPixelRatio(pixelRatio * autoSize.scale)
+    renderer.setPixelRatio(pixelRatio * (held || autoSize.scale))
     renderer.setSize(w, h, false)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
@@ -204,7 +208,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     const e = camera.matrixWorld.elements
     const moving = e.some((v, i) => Math.abs(v - seen[i]) > .001)
     seen.set(e)
-    if (autoSize.update(dt, timer.ms, { burst: flash.busy, moving })) resize()
+    if (autoSize.update(dt, timer.ms, { burst: flash.busy, moving, frame: 1 / fps })) resize()
     timer.begin()
     flash.update(dt, camera, renderer)
     const burn = flash.imprint()
@@ -271,7 +275,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, walk, warm, precompile, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, walk, warm, precompile, pace, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 

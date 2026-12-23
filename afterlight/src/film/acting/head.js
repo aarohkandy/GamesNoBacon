@@ -95,8 +95,54 @@ export async function wearHead(name, model, load, lite = false) {
     model.add(groom);
     model.updateMatrixWorld(true);
     top.attach(groom);
+    const cap = model.getObjectByName('headscarf');
+    if (cap) tuck(groom, cap);
   }
   return {hair};
+}
+
+/** Grey strands poked through the headscarf: draw every one that the cloth covers in under it. */
+function tuck(groom, cap) {
+  cap.updateWorldMatrix(true, false);
+  const points = Array.from({length:cap.geometry.attributes.position.count},
+    (_, i) => cap.getVertexPosition(i, new T.Vector3()).applyMatrix4(cap.matrixWorld));
+  // the cloth as one radius per direction from the middle of the skull, five degrees to a cell
+  const centre = new T.Box3().setFromPoints(points).getCenter(new T.Vector3());
+  const COLS = 72, ROWS = 36, radius = new Float32Array(COLS * ROWS), p = new T.Vector3();
+  const cell = v => {
+    const col = Math.floor((Math.atan2(v.x, v.z) / (2 * Math.PI) + .5) * COLS) % COLS;
+    return [col, Math.min(ROWS - 1, Math.floor(Math.acos(T.MathUtils.clamp(v.y / (v.length() || 1), -1, 1)) / Math.PI * ROWS))];
+  };
+  for (const point of points) {
+    p.copy(point).sub(centre);
+    const [c, r] = cell(p), k = r * COLS + c;
+    radius[k] = radius[k] ? Math.min(radius[k], p.length()) : p.length();
+  }
+  const inside = v => { // the cloth's radius that way, or 0 where the head is bare
+    const [c, r] = cell(v);
+    let least = 0, covered = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const found = radius[T.MathUtils.clamp(r + j, 0, ROWS - 1) * COLS + (c + i + COLS) % COLS];
+      if (!found) continue;
+      covered++;
+      least = least ? Math.min(least, found) : found;
+    }
+    return covered >= 4 ? least : 0;
+  };
+  groom.traverse((/** @type {any} */ o) => {
+    if (!o.isMesh) return;
+    o.updateWorldMatrix(true, false);
+    const from = o.geometry.attributes.position, back = o.matrixWorld.clone().invert(), out = new Float32Array(from.count * 3);
+    for (let i = 0; i < from.count; i++) {
+      p.fromBufferAttribute(from, i).applyMatrix4(o.matrixWorld).sub(centre);
+      const limit = inside(p);
+      if (limit && p.length() > limit - .005) p.setLength(limit - .005);
+      p.add(centre).applyMatrix4(back).toArray(out, i * 3);
+    }
+    o.geometry = o.geometry.clone();
+    o.geometry.setAttribute('position', new T.BufferAttribute(out, 3));
+    o.geometry.computeBoundingSphere();
+  });
 }
 
 /** After skin.js: dim inside the mouth, the front upper teeth read, the tongue a dull red. */

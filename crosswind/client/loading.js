@@ -45,3 +45,28 @@ export async function uploadAll(renderer, roots, progress = undefined) {
     }
   }
 }
+
+// The first draw of a material is when the graphics card builds its pipeline for that kind of
+// target, and that cannot be asked for early. So everything is drawn a few materials at a time,
+// with a repaint between, not all in one frame. `draw` must draw `roots` into the target in question.
+export async function drawInParts(roots, draw, progress = undefined) {
+  const drawn = []
+  for (const root of roots) root.traverse(o => {
+    if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.visible) drawn.push([o, o.frustumCulled, [o.material].flat()[0]])
+  })
+  const materials = [...new Set(drawn.map(part => part[2]))]
+  // Frames that come quickly have their pipelines already, so they take more each time. The
+  // first slow one ends that.
+  let size = 4, growing = true
+  for (let i = 0; i < materials.length;) {
+    const now = new Set(materials.slice(i, i += size))
+    for (const [o, , material] of drawn) o.visible = now.has(material), o.frustumCulled = false
+    const began = performance.now()
+    draw()
+    progress?.(Math.min(1, i / materials.length))
+    await breathe()
+    growing &&= performance.now() - began < 150
+    size = growing ? Math.min(48, size * 3) : 4
+  }
+  for (const [o, culled] of drawn) o.visible = true, o.frustumCulled = culled
+}

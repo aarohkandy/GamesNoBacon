@@ -334,7 +334,12 @@ const SKIN_ENV = /* glsl */`
   float facing = clamp(.5 + .5*(vRest.z - uMouth.z + .09)/length(vec2(vRest.x, vRest.z - uMouth.z + .09)), 0., 1.);
   float edge = uCollar.z * (1. - smoothstep(.002, .022, vRest.y - mix(uCollar.y, uCollar.x, facing*sqrt(facing))));
   vec3 occ = min(mix(vec3(1.), vec3(.60,.55,.54), under), mix(vec3(1.), vec3(.66,.62,.61), edge));
-  reflectedLight.directDiffuse *= occ; reflectedLight.indirectDiffuse *= occ;
+  reflectedLight.directDiffuse *= occ;
+  // from behind, the unlit side of Oda's jaw read as a brown beard: the contact shadow was stacked on a surface
+  // no lamp reached anyway. There the fill keeps only a fifth of it, and loses some of its red.
+  float aged = saturate(uOld);
+  reflectedLight.indirectDiffuse *= mix(occ, vec3(1.), .8*aged);
+  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, dot(reflectedLight.indirectDiffuse, vec3(.3,.59,.11)) * vec3(1.06,.98,.95), .4*aged);
   reflectedLight.directSpecular *= occ; reflectedLight.indirectSpecular *= occ;
   #ifdef USE_CLEARCOAT
   clearcoatSpecularDirect *= occ; clearcoatSpecularIndirect *= occ;

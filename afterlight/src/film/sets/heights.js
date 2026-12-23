@@ -250,11 +250,11 @@ export default async function heights(kit) {
     [-8, 13, 5, 7, 2.3, .3, -1], [6, 15, 6, 6, 2.6, -.4, -1], [-22, -4, 6, 9, 3, .2, 0], [23, -13, 7, 8, 3.4, .5, 0],
   ];
   for (const [x, z, w, len, rise, turn, lit] of houses) roof(batch, r, { x, z, w, len, rise, turn, lit, y: -1.9 - r() * .5 });
-  // A church tower going under.
-  batch.add('stone', box(2.6, 9, 2.6), { p: [-10, .2, -30], tint: 0x8a867c });
-  for (const y of [1.2, 3.6]) batch.add('stone', box(2.95, .25, 2.95), { p: [-10, y, -30] });
-  for (const s of [-.55, .55]) batch.add('tar', box(.55, 1.3, 2.66), { p: [-10 + s, 2.45, -30] });
-  batch.add('slate', cyl(.02, 1.9, 4.2, 4), { p: [-10, 6.7, -30], r: [0, PI / 4, 0] });
+  // A church tower going under: low enough that its spire is in the picture, or it reads as a slab in the sky.
+  batch.add('stone', box(2.6, 9, 2.6), { p: [-10, -2.8, -30], tint: 0x8a867c });
+  for (const y of [-1.8, .6]) batch.add('stone', box(2.95, .25, 2.95), { p: [-10, y, -30] });
+  for (const s of [-.55, .55]) batch.add('tar', box(.55, 1.3, 2.66), { p: [-10 + s, -.55, -30] });
+  batch.add('slate', cyl(.02, 1.9, 4.2, 4), { p: [-10, 3.7, -30], r: [0, PI / 4, 0] });
   const poles = [[-6, -3.5], [-4.5, -9], [-3, -16], [-1.2, -24]];
   poles.forEach(([x, z], i) => {
     rod(batch, 'timber', [x, -3.5, z], [x + .15, 1.7 - i * .1, z], .09);
