@@ -37,7 +37,7 @@ test('prybar: walks up, winds up 1.2 s with a sound, strikes; any spark stops hi
   assert.equal(crew.alive(), 0)
   assert.equal(count(run(crew, 3), 'hit'), 0)
   run(crew, 3)
-  assert.equal(crew.members().length, 0, 'sat 4 s and faded')
+  assert.equal(crew.members().length, 1, 'stays, sitting with their light')
 })
 
 test('the windup is readable: at least 1.2 s from its sound to the blow, longer for camera play', () => {

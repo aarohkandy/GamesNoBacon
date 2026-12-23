@@ -375,6 +375,7 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
         gy[k:k + step] += rng.uniform(-.018, .018)
         k += step
     gx, gy = smooth(gx, .7), smooth(gy, .7)
+    gy -= .055   # on the listener's mouth and eyes, not over their head: with the chin down the eyes read rolled up
     # a big gaze jump is where people blink
     for i in np.where(np.abs(np.diff(np.hypot(gx, gy))) > .06)[0]:
         when = float(t[i])
@@ -421,7 +422,7 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
         'eyeBlinkLeft': blink, 'eyeBlinkRight': blink * .97,
         'browInnerUp': inner, 'browOuterUpLeft': outer, 'browOuterUpRight': outer * .75, 'breath': breath,
         'browDownLeft': tighten, 'browDownRight': tighten * .85,
-        'eyeLookDownLeft': np.clip(-gy * 1.8, 0, 1), 'eyeLookDownRight': np.clip(-gy * 1.8, 0, 1),
+        'eyeLookDownLeft': np.clip(-(gy + .055) * 1.8, 0, 1), 'eyeLookDownRight': np.clip(-(gy + .055) * 1.8, 0, 1),
         'eyeLookUpLeft': np.clip(gy * 3.5, 0, 1), 'eyeLookUpRight': np.clip(gy * 3.5, 0, 1),
     }
     held = np.clip((t - .05) / .35, 0, 1) * np.clip((dur - t) / .3 + .55, 0, 1)

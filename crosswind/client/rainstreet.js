@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { boxes, rooms } from '../shared/storm.js'
+import { rooms } from '../shared/storm.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
 import { District } from './scenery-mesh.js'
-import { grain, groundAt, groundMap, leafMap } from './rainstreet-maps.js'
+import { grain, groundMap } from './rainstreet-maps.js'
 import { streetMirror, weatherSurface } from './rainstreet-reflection.js'
-import { blocks, pavement, roadEdge, roomHeight, streetHeight } from './rainstreet-height.js'
+import { blocks, pavement, roadEdge, roomHeight } from './rainstreet-height.js'
 export { streetHeight } from './rainstreet-height.js'
 
 const stripe = .72
@@ -53,57 +53,6 @@ function paving(group, mirror, uniforms) {
     else if (r.id === 'gallery') panels(r.id,'concrete',rect,.31,0xebe7d8,true)
     else panels(r.id,'concrete',rect,.21,0x8493a7,true)
   }
-}
-
-// Plane leaves and pulp blown against the kerbs, walls and barricades. Flat on
-// the ground and too small to hide anything.
-function litter(group, quality) {
-  const count = quality === 'low' ? 900 : 2600
-  const leaf = new THREE.PlaneGeometry(1, 1, 2, 2)
-  leaf.rotateX(-Math.PI / 2)
-  // Cupped, so an edge lifts off the stone and catches the lamp.
-  const p = leaf.getAttribute('position')
-  for (let i = 0; i < p.count; i++) p.setY(i, (p.getX(i) ** 2 + p.getZ(i) ** 2) * .28 + p.getX(i) * p.getZ(i) * .2)
-  leaf.computeVertexNormals()
-  const map = leafMap()
-  const mesh = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({
-    map, alphaTest: .5, roughness: .72, metalness: 0, side: THREE.DoubleSide
-  }), count)
-  let seed = 8123
-  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
-  const tints = [0x6a5530, 0x4a3620, 0x7a6638, 0x3a2c1c, 0x57482a, 0x77726a]
-  const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Euler()
-  const place = new THREE.Vector3(), size = new THREE.Vector3(), colour = new THREE.Color()
-  let n = 0
-  for (let tries = 0; n < count && tries < count * 30; tries++) {
-    let x, z
-    if (tries % 5 < 3) {
-      // Drifts in the channel under each kerb, thick here and bare there.
-      x = (random() < .5 ? -1 : 1) * (roadEdge - .03 - random() ** 3 * 1.1)
-      z = random() * 72 - 36
-      if (Math.sin(z * .53 + x) + Math.sin(z * .19) < -.3) continue
-    } else {
-      // Anywhere else only where silt or a dry corner would have caught it.
-      x = random() * 68 - 34
-      z = random() * 68 - 34
-      if (Math.max(groundAt(x, z, 2), groundAt(x, z, 1) * .7) < .35 + random() * .4) continue
-    }
-    if (boxes.some(b => !b.y && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)) continue
-    if (rooms.some(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2)) continue
-    const s = .07 + random() * .08
-    spin.set((random() - .5) * .22, random() * Math.PI * 2, (random() - .5) * .22)
-    at.compose(place.set(x, streetHeight(x, z) + .012 + random() * .012, z), turn.setFromEuler(spin),
-      size.set(s, s, s * (.7 + random() * .4)))
-    mesh.setMatrixAt(n, at)
-    mesh.setColorAt(n, colour.setHex(tints[Math.floor(random() * tints.length)]))
-    n++
-  }
-  mesh.count = n
-  mesh.name = 'Blackwater / wet leaves'
-  mesh.receiveShadow = true
-  mesh.raycast = () => {} // dressing, never a surface
-  group.add(mesh)
-  return map
 }
 
 function curbEdges(mesh) {
@@ -250,7 +199,6 @@ export function buildRainStreet(scene, quality = 'medium') {
   paving(group,mirror,uniforms)
   const curbs = new District(), metal = new District(), dark = new District()
   curbEdges(curbs)
-  const leaves = litter(group,quality)
   trackbed(metal,dark,quality)
   streetIron(metal,dark,quality)
   finish(curbs,group,'hand-set kerbs',scannedMaterial('concrete',{ vertexColors:true,roughness:.63 }),'concrete')
@@ -271,7 +219,7 @@ export function buildRainStreet(scene, quality = 'medium') {
         child.material.dispose()
       }
     }
-    for (const tex of [ground, noise, leaves]) tex.dispose()
+    for (const tex of [ground, noise]) tex.dispose()
     mirror.dispose()
   }
   return update

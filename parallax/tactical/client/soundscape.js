@@ -3,6 +3,7 @@
 import { visible } from '../shared/physics.js'
 import { createSpace } from './kit/space.js'
 import { createScore } from './kit/score.js'
+import { emergency } from './night.js'
 
 const MUSIC = .6
 const POWER = { spark: .25, lance: .6, full: 1 }
@@ -11,11 +12,13 @@ const DISTRICT = { turbine: 'aphelion', 'flight-deck': 'aphelion', 'port-meridia
 const CLOSE = 9 // metres: from here the fight layer joins
 const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare wet slap is found by ear
 const warn = error => console.warn('Parallax music or ambience unavailable.', error)
+const between = (a, b) => a + Math.random() * (b - a)
 
 export function createSoundscape() {
   let ctx, mix, score, base = null, space = null, ship = false, volume = .8, setting = .8, stem = 'title'
   let people = new WeakMap(), fought = 0, threatened = 0, charging = false, gaveAt = 0, given = false, music = null
   const sliders = { ambience: 1, music: 1, voices: 1, effects: 1 }
+  let hull = null, dripIn = 0, groanIn = 8 // the ship's own water and steel
 
   const level = () => document.hidden ? 0 : volume
   function play(name) {
@@ -61,6 +64,7 @@ export function createSoundscape() {
     music?.gain.setTargetAtTime(MUSIC * sliders.music, ctx.currentTime, .05)
     space?.level('ambience', .7 * sliders.ambience)
     space?.level('effects', sliders.effects)
+    hull?.gain.setTargetAtTime(.7 * sliders.ambience, ctx.currentTime, .05)
   }
   function setMix(next) {
     for (const key in sliders) if (Number.isFinite(next?.[key])) sliders[key] = Math.max(0, Math.min(1, next[key]))
@@ -70,7 +74,9 @@ export function createSoundscape() {
 
   function clear() {
     space?.dispose()
-    space = null
+    hull?.disconnect() // cuts a groan still ringing
+    space = hull = null
+    groanIn = 8
     people = new WeakMap()
     fought = threatened = 0
     charging = given = false
@@ -85,6 +91,7 @@ export function createSoundscape() {
       base: new URL('/audio/space/', location.href),
       walls: (from, to) => visible(from[0], from[2], to[0], to[2], from[1], 1.2) ? 0 : 1
     })
+    if (ship && !hull) (hull = ctx.createGain()).connect(mix)
     levels()
     // The ship keeps sound.js's dry hull; the street gets the rain bed in place of sound.js's.
     if (ship) space.room('open')
@@ -114,9 +121,27 @@ export function createSoundscape() {
     }
   }
 
+  // Water falls through the pool of the work lamp nearest the player (night.js draws it there), and
+  // now and then the hull groans, low and off to one side. A ship's creak, slowed and darkened.
+  function aboard(camera, dt) {
+    const e = camera.matrixWorld.elements
+    const off = lamp => Math.hypot(lamp[0] - e[12], lamp[2] - e[14])
+    if ((dripIn -= dt) <= 0) {
+      dripIn = between(.7, 3)
+      const [x, , z] = emergency.reduce((a, b) => off(b) < off(a) ? b : a)
+      space.play('drip', { at: [x + between(-1.2, 1.2), .1, z + between(-1.2, 1.2)], gain: .4, dest: hull, reverb: 0 }).catch(warn)
+    }
+    if ((groanIn -= dt) <= 0) {
+      groanIn = between(14, 32)
+      const side = Math.random() < .5 ? -7 : 7
+      space.play('creak', { at: [e[12] + e[0] * side, 0, e[14] + e[2] * side], wall: 0, rate: between(.5, .65), lp: 900, dest: hull, reverb: 0 }).catch(warn)
+    }
+  }
+
   function update(camera, dt, crew, state, light) {
     if (!space) return
     space.listener(camera)
+    if (ship) aboard(camera, dt)
     for (const m of crew.members?.() || []) {
       let body = people.get(m)
       if (!body) people.set(m, body = space.person({ surface: ship ? 'metal' : SURFACE[m.look] ?? 'stone', wet: ship ? 0 : .4 }))
@@ -156,7 +181,7 @@ export function createSoundscape() {
           clear()
           play('title')
         } else enter(name)
-        sound.scene(space && name === 'rain' ? 'off' : name)
+        sound.scene(space && name === 'rain' ? 'off' : name, !hull)
       },
       event(event) {
         sound.event(event)

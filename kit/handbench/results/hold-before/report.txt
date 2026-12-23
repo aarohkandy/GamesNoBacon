@@ -1,0 +1,30 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+fast-screen-light                4/4     0   0     0    -12      -   99%    1.1   2.4   0.17   50
+slow-window-light                3/3     0   0     0      4      -  100%    3.5   8.3   0.06   50
+
+  clips                  2
+  shots                  7
+  found                  7
+  missed                 0
+  mixup                  0
+  false_shots            0
+  shields                0/0
+  false_shields          0
+  delay_ms_median        -2
+  delay_ms_p90           4.8
+  tracker_sees_pct       99.6
+  tracker_err_pct        1.1
+  drawn_present_pct      99.3
+  drawn_ghost_pct        0.0
+  still_err_pct          1.1
+  still_err_p90          3.6
+  move_err_pct           2.7
+  move_err_p90           10.0
+  shake_pct              0.11
+  drawn_lag_ms           50
+  side_swapped_samples   0
+
+worst failures:
+
+all failures:

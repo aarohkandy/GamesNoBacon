@@ -58,7 +58,9 @@ closure reaches a sealed mouth; 93% of p/b land on a real dip in the sound. Nobo
 `node kit/lips/test.mjs` plays every take through `lips.js` (closures, mood handed back, head and eyes come to rest).
 `python3 kit/farm.py run afterlight --scale 1 --no-build -- node kit/lips/proof/live.mjs` films the game's own actor saying
 two takes under the b-7 close-up light, with sound, to `proof/live.mp4` (args: who, mood, take ids or `stills` for the
-lid check, output). It fails if the white of an open eye ever goes dark. Upload of a new head can take several minutes.
+lid check, output). It fails if the white of an open eye ever goes dark, or if bright green behind the head shows
+anywhere round the mouth. Name new head files after the output so the job carries them.
+Talking opens the jaw at most .4 of its range; only lines at level `s` (shouts) go to .75.
 `python3 kit/lips/proof/compose.py --plot ...` draws loudness against jaw and lips for one take.
 
 ## Known gaps

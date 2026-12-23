@@ -160,6 +160,8 @@ export async function createRenderer(canvas, quality) {
   // Everything a match can show is built, compiled and sent to the GPU behind the loading
   // screen: one frame with nothing hidden or culled. Otherwise each arrives mid-fight as a hitch.
   function warm() {
+    // The ice's reflection, taken once while everything is as it stands at kick-off.
+    changes.capture?.(renderer, camera)
     for (let i = 0; i < 10; i++) {
       const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
       squad.add(avatar.group)
@@ -171,28 +173,51 @@ export async function createRenderer(canvas, quality) {
     caps.spin({ x: 0, y: 0, z: 0, tx: 0, ty: 2, tz: 1 })
     camera.updateMatrixWorld()
     district?.update(0, camera)
-    const was = []
-    for (const root of [scene, overlay]) root.traverse(o => {
+    const was = [], empty = [], casters = []
+    for (const root of [scene, overlay]) root.traverse((/** @type {any} */ o) => {
       // Lights keep their state: their number is compiled into every material.
       if ("isLight" in o) return
+      // The renderer skips an empty batch, shader and all, so each holds one for this frame.
+      if (o.isInstancedMesh && !o.count) empty.push(o), o.count = 1
+      if (o.isMesh && o.castShadow && root === scene) casters.push(o)
       was.push([o, o.visible, o.frustumCulled])
       o.visible = true
       o.frustumCulled = false
     })
-    renderer.shadowMap.needsUpdate = true
-    if (district) {
-      district.reflect()
-      district.draw(0)
-    } else {
-      renderer.clear()
-      renderer.render(scene, camera)
+    const frame = () => {
+      renderer.shadowMap.needsUpdate = true
+      if (district) {
+        district.reflect()
+        district.draw(0)
+      } else {
+        renderer.clear()
+        renderer.render(scene, camera)
+      }
     }
+    frame()
+    // All casters share one shadow shader, chosen by whichever mesh is in hand when the kind
+    // changes (skinned body to wall and back). So each kind takes a turn beside a body.
+    const kinds = new Map(casters.map(o => {
+      const m = [o.material].flat()[0]
+      return [[m.side, !!m.map, !!o.isInstancedMesh, !!o.isSkinnedMesh].join(), o]
+    }))
+    const body = casters.find(o => o.isSkinnedMesh)
+    for (const o of casters) o.castShadow = false
+    for (const one of kinds.values()) {
+      one.castShadow = true
+      if (body) body.castShadow = true
+      frame()
+      one.castShadow = false
+    }
+    for (const o of casters) o.castShadow = true
+    renderer.shadowMap.needsUpdate = true
     renderer.clearDepth()
     renderer.render(overlay, hands)
     for (const [o, visible, culled] of was) {
       o.visible = visible
       o.frustumCulled = culled
     }
+    for (const o of empty) o.count = 0
     caps.clear()
   }
   warm()

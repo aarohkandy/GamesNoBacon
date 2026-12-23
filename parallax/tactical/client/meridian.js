@@ -10,15 +10,18 @@
 //   harbour.shipLit(k 0..1)                her forty windows
 //   harbour.houses.light(count), .total    town windows; the first 27 are the bright earned ones
 //   harbour.update(dt, eye)                every frame; eye = world camera position (pose works)
+//   harbour.sunrise(k 0..1)                night to full dawn; the sun rises as k does
 //   harbour.board()                        her deck at dawn: sky, sea, sunrise and the town remain
 //   harbour.dispose()
-// Sky, sea and dawn follow scene.fog's colour and density, so set those and nothing else.
+// The night follows scene.fog's colour and density. The dawn has its own palette (meridian-dawn.js):
+// drive it with sunrise(k); without that a bright fog colour switches it on.
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { batch, at, block, rand, stoneMaterial, metalMaterial, NOISE } from './meridian-stone.js'
 import { createGreatLamp, LENS_Y, BEAM } from './meridian-lamp.js'
 import { createMorrow } from './meridian-ferry.js'
 import { textured } from './blackout-textures.js'
+import { DAWN, SUN, rims, createDawnLife } from './meridian-dawn.js'
 
 const SEA = -1.5
 export const LAMP = Object.freeze({ x: 2.1, y: LENS_Y, z: -4.2 })
@@ -29,35 +32,57 @@ function sky(shared) {
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float dawn, clock; uniform vec3 haze; varying vec3 d;
       ${NOISE}
+      ${DAWN}
+      float streaks(float az, float h){
+        return smoothstep(.56,.8, mFbm(vec2(az*2.6+clock*.004, h*19.)) + .28*mFbm(vec2(az*8.-clock*.006, h*52.)) - .1);
+      }
+      vec3 night(vec3 r, float h, float farRidge, float nearRidge){
+        vec2 p=r.xz/(h+.22)*1.6 + vec2(clock*.006,0.);
+        float cloud=smoothstep(.3,.8,mFbm(p)+.25*mFbm(p*3.1));
+        // Night lifts the sky well above the fog colour.
+        vec3 c=mix(haze*6.5, haze*2.2, smoothstep(.0,.45,h));
+        // The moon behind broken overcast: the source of the cold light on the stones.
+        float moon=max(0., dot(r, normalize(vec3(-.3,.27,-.9))));
+        float disc=smoothstep(.99955,.99968,moon);
+        c = mix(c, haze*3.2, cloud*smoothstep(.0,.2,h));
+        c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.9 + pow(moon,700.)*.1 + pow(moon,60.)*.035);
+        // Cloud edges near the moon catch it.
+        c += vec3(.4,.5,.75) * cloud*(1.-cloud)*4. * (pow(moon,14.)*.09+.004);
+        c = mix(c, haze*3.3, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
+        c = mix(c, haze*1.7, 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
+        return mix(c, haze*3., smoothstep(.006,-.012,r.y));
+      }
+      // Deep blue overhead, through violet and rose, to gold where the sun comes up.
+      vec3 morning(vec3 r, float h, float az, float farRidge, float nearRidge){
+        float near=sunNear(r);
+        vec3 air=dawnAir(r);
+        vec3 c=mix(air, mix(vec3(.15,.085,.133), vec3(.389,.104,.096), near), smoothstep(.035,.13,h));
+        c=mix(c, vec3(.077,.067,.129), smoothstep(.1,.25,h));
+        c=mix(c, vec3(.024,.037,.081), smoothstep(.19,.43,h));
+        // Low bars of cloud, lit from below: bright where the cloud ends downward.
+        float band=smoothstep(.07,.12,h)*(1.-smoothstep(.27,.4,h));
+        float body=streaks(az,h);
+        float under=clamp((body-streaks(az,h-.016))*1.7, 0., 1.)*band;
+        c=mix(c, mix(vec3(.107,.071,.108), c, .25), body*band);
+        c=mix(c, mix(vec3(.3,.11,.13), vec3(.82,.11,.06), near), under);
+        // The sun itself, climbing from behind the ridge. No halo card: only the sky warming near it.
+        float sun=max(0., dot(r, normalize(vec3(.6, mix(-.03,.128,smoothstep(.05,1.,dawn)), -.79))));
+        c += vec3(1.,.34,.07)*(pow(sun,400.)*.5+pow(sun,60.)*.09);
+        c = mix(c, vec3(1.815,.444,.068), smoothstep(.99968,.99976,sun)*(1.-body*band*.5));
+        c = mix(c, mix(air, vec3(.092,.083,.142), .78), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
+        c = mix(c, mix(air, vec3(.052,.045,.08), .86), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
+        return mix(c, air*.8, smoothstep(.006,-.012,r.y));
+      }
       void main(){
         vec3 r=normalize(d);
         float h=max(r.y,0.);
-        vec2 p=r.xz/(h+.22)*1.6 + vec2(clock*.006,0.);
-        float cloud=smoothstep(.3,.8,mFbm(p)+.25*mFbm(p*3.1));
-        // Night lifts the sky well above the fog colour; a dawn fog is already bright enough.
-        float night=1.-dawn;
-        vec3 c=mix(haze*mix(1.5,6.5,night), haze*mix(.55,2.2,night), smoothstep(.0,.45,h));
-        // The moon behind broken overcast: the source of the cold light on the stones.
-        vec3 toMoon=normalize(vec3(-.3,.27,-.9));
-        float moon=max(0., dot(r, toMoon));
-        float disc=smoothstep(.99955,.99968,moon);
-        c = mix(c, haze*mix(1.15,3.2,night), cloud*smoothstep(.0,.2,h));
-        c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.9 + pow(moon,700.)*.1 + pow(moon,60.)*.035) * (1.-dawn);
-        // Cloud edges near the moon catch it.
-        c += vec3(.4,.5,.75) * cloud*(1.-cloud)*4. * (pow(moon,14.)*.09+.004) * (1.-dawn);
         // Distant hills: a far ridge in the haze and a nearer, darker one.
         float az=atan(r.x,-r.z);
         float farRidge=.07+.13*mFbm(vec2(az*2.3,1.7))+.015*mFbm(vec2(az*11.,4.));
         float nearRidge=.02+.085*mFbm(vec2(az*3.9+9.,5.2))+.01*mFbm(vec2(az*19.,2.));
-        float east=pow(max(0.,dot(normalize(vec3(r.x,0.,r.z)), vec3(.6,0.,-.8))),3.);
-        float low=exp(-h*9.);
-        c += dawn*(vec3(.075,.092,.125)*(1.-h*.7) + vec3(.34,.2,.11)*low*east) * (1.-cloud*.55*(1.-low));
-        c = mix(c, haze*mix(.85,3.3,night), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
-        c = mix(c, haze*mix(.6,1.7,night), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
-        // First sun, just clear of the far ridge.
-        float sun=max(0., dot(r, normalize(vec3(.6,.128,-.79))));
-        c += dawn*vec3(1.,.52,.2) * (smoothstep(.99976,.99984,sun)*9. + pow(sun,500.)*1.1 + pow(sun,40.)*.3 + pow(sun,7.)*.07);
-        c = mix(c, haze*mix(1.,3.,night), smoothstep(.006,-.012,r.y));
+        vec3 c=vec3(0.);
+        if(dawn<1.) c=night(r,h,farRidge,nearRidge);
+        if(dawn>0.) c=mix(c, morning(r,h,az,farRidge,nearRidge), smoothstep(0.,1.,dawn));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -75,16 +100,17 @@ function sea(shared) {
     shader: {
       name: 'MeridianSea',
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 },
-        lampAt: { value: null }, dawn: { value: 0 }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
+        lampAt: { value: null }, home: { value: null }, dawn: { value: 0 }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
         void main(){
           vUv=textureMatrix*vec4(position,1.);
           vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz;
           gl_Position=projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn; uniform vec3 haze, lampAt; varying vec4 vUv; varying vec3 vWorld;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn; uniform vec3 haze, lampAt, home; varying vec4 vUv; varying vec3 vWorld;
         ${NOISE}
         ${BEAM}
+        ${DAWN}
         float height(vec2 p){
           return sin(p.x*.23+p.y*.51+clock*.9)*.055 + sin(-p.x*.71+p.y*.37+clock*1.4)*.026
             + mNoise(p*1.3+vec2(clock*.5,clock*.21))*.05 + mNoise(p*3.7-vec2(clock*.6,-clock*.34))*.018;
@@ -110,13 +136,30 @@ function sea(shared) {
           float cosine=clamp(dot(n,normalize(eye)),0.,1.);
           float fresnel=.035+.965*pow(1.-cosine,4.);
           vec3 c=mix(vec3(.0007,.0017,.0016), refl, clamp(fresnel*1.25,0.,1.));
-          c=mix(haze*mix(2.,1.,min(1.,haze.b*6.)), c, exp(-density*density*far*far*.55));
+          c=mix(mix(haze*mix(2.,1.,min(1.,haze.b*6.)), c, exp(-density*density*far*far*.55)),
+            mix(dawnAir(-eye)*.8, c, exp(-far*far*.000018)), dawn);
           // The beam on the chop: a long broken path running out to whatever it points at.
           vec3 to=vWorld-lampAt;
           float chop=pow(clamp(.5+dot(slope, normalize(eye.xz))*7.+(mNoise(p*vec2(2.1,2.6)+clock*.8)-.5)*1.6, 0., 1.), 3.);
           c+=vec3(1.,.64,.32)*min(lampOn(to),1.2)*(.012+chop*.5)*smoothstep(3.,14.,length(to));
-          float toSun=pow(max(0., dot(normalize(-eye.xz), normalize(vec2(.6,-.79)))), 120.);
-          c+=vec3(1.,.5,.18)*dawn*toSun*(.05+chop*1.3)*smoothstep(6.,30.,far);
+          if(dawn>0.){
+            // One gold road from under the sun to your feet; blue lies in the troughs beside it.
+            vec2 view=normalize(-eye.xz), sunward=vec2(.605,-.796);
+            float off=atan(view.x*sunward.y-view.y*sunward.x, dot(view,sunward));
+            float glint=smoothstep(.32,.7, chop*.6 + mNoise(p*vec2(1.7,3.1)+clock*vec2(.35,.8))*.55);
+            float road=exp(-pow((off+slope.x*.45)/(.075+.05*mNoise(vec2(far*.23-clock*.3,1.))), 2.));
+            c=mix(c, c*vec3(.55,.74,1.2)+vec3(.002,.008,.024), dawn*(1.-glint)*(1.-road*.6)*.8);
+            c=mix(c, vec3(1.48,.26,.03), dawn*road*(.1+.88*glint)*smoothstep(3.,14.,far));
+            // Her wake, trailing back to the pier we left.
+            vec2 from=vec2(-2.6,-6.), run=vec2(-14.5,-45.)-from, at=(vWorld-home).xz-from;
+            float t=clamp(dot(at,run)/dot(run,run), 0., 1.);
+            float gap=length(at-run*t), wide=mix(.7,4.6,t);
+            float churn=mFbm(vec2(t*55.-clock*.55, (at.x*run.y-at.y*run.x)*.045));
+            float arm=exp(-pow((gap-wide)/(.16+t*.4), 2.))*smoothstep(.25,.6,mNoise(vec2(t*120.-clock*1.1, gap*3.)));
+            float centre=(1.-smoothstep(wide*.15,wide*.8,gap))*smoothstep(.46,.72,churn);
+            float foam=clamp(arm+centre,0.,1.)*(1.-t*.7)*smoothstep(0.,.05,t);
+            c=mix(c, mix(vec3(.55,.42,.52), vec3(1.2,.5,.17), road), min(1.,foam*1.3)*dawn*.85);
+          }
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -229,7 +272,9 @@ function pier() {
 function town(beam) {
   const random = rand(2114)
   const stone = batch()
+  const edges = rims()
   const spots = []
+  const chimneys = []
   const arcs = [[-1.7, -.26], [.2, 1.7], [2.1, 4.18]]
   // A unit gable: ridge along X, eaves at y=0, apex at y=1.
   const gable = new THREE.ExtrudeGeometry(new THREE.Shape([[-.5, 0], [.5, 0], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false })
@@ -252,14 +297,21 @@ function town(beam) {
       if (endOn) stone.add(gable, at(x, base + h, z, turn + Math.PI / 2, 0, 0, d + .5, peak + .6, w + .5), tint)
       stone.add(gable, endOn ? at(x, base + h + .25, z, turn + Math.PI / 2, 0, 0, d + .9, peak + .6, w + .9)
         : at(x, base + h, z, turn, 0, 0, w + .7, peak, d + .9), 0x262a31)
+      // The corner the low sun catches, and the roof line above it.
+      const nx = Math.sin(turn), nz = Math.cos(turn), ux = nz, uz = -nx
+      const lit = Math.sign(ux * SUN.x + uz * SUN.z) || 1, out = [nx, 0, nz]
+      const on = (u, y, depth = d / 2 + .04) => [x + ux * u + nx * depth, y, z + uz * u + nz * depth]
+      edges.add(on(lit * (w / 2 - .1), base + .8), on(lit * (w / 2 - .1), base + h), out)
+      if (endOn) edges.add(on(lit * (w / 2 + .42), base + h + .28, d / 2 + .47), on(0, base + h + peak + .84, d / 2 + .47), out, .17)
+      else edges.add(on(0, base + h + peak - .06, 0), on(lit * (w / 2 + .35), base + h + peak - .06, 0), out, .17)
       for (let k = 0; k < 3; k++) if (random() < .75) {
         const u = (random() - .5) * w * .8
         const roof = endOn ? (peak + .6) * (1 - Math.abs(u) / (w / 2 + .25)) : peak
         const cx = x + Math.cos(turn) * u, cz = z - Math.sin(turn) * u, tall = 1.4 + random() * 1.2
         stone.add(new THREE.BoxGeometry(.75, tall, .75), at(cx, base + h + roof + tall / 2 - .5, cz, turn), 0x2a1d19)
         stone.add(new THREE.BoxGeometry(.95, .16, .95), at(cx, base + h + roof + tall - .5, cz, turn), 0x4a4642)
+        chimneys.push([cx, base + h + roof + tall - .2, cz])
       }
-      const nx = Math.sin(turn), nz = Math.cos(turn), ux = nz, uz = -nx
       for (let row = 1.1 + random() * .7; row < h - .9; row += 1.9 + random() * .9)
         for (let u = -w / 2 + .9 + random() * .6; u < w / 2 - .8; u += 1.4 + random() * 1.1) {
           if (random() > .55) continue
@@ -306,6 +358,13 @@ function town(beam) {
     tower(new THREE.ConeGeometry(.35, 2.6, 6), 26.2, 0, Math.sin(a) * 2.9, Math.cos(a) * 2.9)
   }
   tower(new THREE.ConeGeometry(2.3, 11, 8), 30.4)
+  {
+    const nx = Math.sin(.75), nz = Math.cos(.75), ux = nz, uz = -nx
+    const on = (u, y, depth) => [-52 + ux * u + nx * depth, y, -66 + uz * u + nz * depth]
+    edges.add(on(2.18, 1, 2.33), on(2.18, 19.4, 2.33), [nx, 0, nz], .24)
+    edges.add(on(1.84, 20.2, 1.98), on(1.84, 24.4, 1.98), [nx, 0, nz], .2)
+    edges.add(on(1.9, 25.2, .8), on(.05, 35.7, .1), [nx, 0, nz], .18)
+  }
 
   const group = new THREE.Group()
   group.name = 'Meridian / town'
@@ -314,15 +373,29 @@ function town(beam) {
     Object.assign(shader.uniforms, beam)
     shader.vertexShader = 'varying vec3 vAt, vOut;\n' + shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n vAt = (modelMatrix*vec4(transformed,1.)).xyz; vOut = normalize(mat3(modelMatrix)*objectNormal);')
-    shader.fragmentShader = `uniform vec3 haze, lampAt; varying vec3 vAt, vOut;\n${BEAM}\n` + shader.fragmentShader
+    shader.fragmentShader = `uniform vec3 haze, lampAt, home; uniform float dawn, clock; varying vec3 vAt, vOut;\n${BEAM}\n${NOISE}\n${DAWN}\n` + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 to = vAt - lampAt;
         float facing = max(0., dot(normalize(vOut), -normalize(to)));
         totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 4.5;
       }`)
-      // A thinner haze than the scene's, so the far shore keeps its shape.
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(haze*mix(3.,1.,min(1.,haze.b*6.)), gl_FragColor.rgb, exp(-dot(vAt-cameraPosition, vAt-cameraPosition)*.00005));')
+      // A thinner haze than the scene's, so the far shore keeps its shape. At dawn: three depths,
+      // the quay row dark, mist lying in the valley behind it, the hills blue beyond.
+      .replace('#include <fog_fragment>', `{
+        vec3 away = vAt - cameraPosition;
+        float d2 = dot(away, away);
+        vec3 dark = mix(haze*mix(3.,1.,min(1.,haze.b*6.)), gl_FragColor.rgb, exp(-d2*.00005));
+        vec3 rel = vAt - home;
+        float range = length(rel.xz - vec2(0.,-6.));
+        vec3 air = dawnAir(away);
+        vec3 day = mix(gl_FragColor.rgb*.42, air*.45, 1.-exp(-d2*.000028));
+        day = mix(day, mix(air*.6, vec3(.092,.083,.142), .84), smoothstep(138.,152.,range));
+        float mist = smoothstep(68.,92.,range) * (1.-smoothstep(1., 8.+6.*mNoise(rel.xz*.055), rel.y))
+          * (.55 + .6*mNoise(rel.xz*.085 + vec2(clock*.05, 0.)));
+        day = mix(day, mix(vec3(.152,.142,.208), vec3(.46,.2,.125), sunNear(away)), clamp(mist,0.,1.)*.85);
+        gl_FragColor.rgb = mix(dark, day, dawn);
+      }`)
   }
   const shells = stone.mesh(wall, 'Meridian / houses')
   const windows = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .94), new THREE.MeshBasicMaterial({ fog: false, toneMapped: true }), spots.length)
@@ -368,7 +441,14 @@ function town(beam) {
     })
     windows.instanceColor.needsUpdate = true
   }
-  group.add(shells, windows)
+  const sunEdges = edges.mesh()
+  sunEdges.visible = false
+  group.add(shells, windows, sunEdges)
+  // The two chimneys that smoke: one either side of the harbour mouth, in sight of her rail.
+  const smoking = [-.42, .46].map(a => chimneys.reduce((best, c) => {
+    const score = p => Math.abs(Math.atan2(p[0], -p[2]) - a) + Math.hypot(p[0], p[2]) * .004
+    return score(c) < score(best) ? c : best
+  }))
   // At dawn the order is shuffled, so a falling count puts windows out one by one, all over town.
   function scatter() {
     for (let i = rank.length - 1; i > 0; i--) {
@@ -381,7 +461,11 @@ function town(beam) {
     windows.instanceColor.needsUpdate = true
     settled = false
   }
-  return { group, total: spots.length, light, update, scatter }
+  function sunlit(k) {
+    sunEdges.visible = k > .01
+    sunEdges.material.color.setScalar(k * k)
+  }
+  return { group, total: spots.length, light, update, scatter, sunlit, smoking }
 }
 
 export function createHarbour(set) {
@@ -393,21 +477,28 @@ export function createHarbour(set) {
   const dock = pier()
   const great = createGreatLamp()
   great.group.position.set(LAMP.x, 0, LAMP.z)
-  const beam = { ...great.uniforms, lampAt: { value: new THREE.Vector3() }, haze: shared.haze }
+  const home = { value: set.position } // the set's origin in the world, for things drawn in its coordinates
+  const beam = { ...great.uniforms, lampAt: { value: new THREE.Vector3() }, haze: shared.haze, dawn: shared.dawn, clock: shared.clock, home }
   const across = town(beam)
+  const life = createDawnLife(across.smoking, shared)
+  let driven = false
   const morrow = createMorrow()
   morrow.group.position.set(-9, SEA, -88)
   morrow.group.rotation.y = .5
-  group.add(dome, water, dock, great.group, across.group, morrow.group)
+  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group)
   set.add(group)
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
-  Object.assign(sea_, { dawn: shared.dawn, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
+  Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
   let clock = 0
 
   return {
     group, houses: across, ship: morrow.group, shipLit: morrow.setWindows,
     lamp(level, spread = 0, yaw = Math.atan2(LAMP.x - morrow.group.position.x, LAMP.z - morrow.group.position.z)) {
       great.set(level, spread, yaw)
+    },
+    sunrise(k) {
+      driven = true
+      shared.dawn.value = THREE.MathUtils.clamp(k, 0, 1)
     },
     update(dt, eye) {
       clock += dt
@@ -418,11 +509,14 @@ export function createHarbour(set) {
       let root = set
       while (root.parent) root = root.parent
       if (root.fog) {
-        shared.haze.value.copy(root.fog.color)
+        // Once the sun is coming up the night haze is held: the caller's fog is turning to day.
+        if (!driven || shared.dawn.value === 0) shared.haze.value.copy(root.fog.color)
         sea_.density.value = /** @type {THREE.FogExp2} */ (root.fog).density
       }
       const h = shared.haze.value
-      shared.dawn.value = THREE.MathUtils.clamp((h.r + h.g + h.b) / 3 / .16 - .08, 0, 1)
+      if (!driven) shared.dawn.value = THREE.MathUtils.clamp((h.r + h.g + h.b) / 3 / .16 - .08, 0, 1)
+      across.sunlit(shared.dawn.value)
+      life.update()
       if (eye) dome.position.set(eye.x - set.position.x, 0, eye.z - set.position.z)
     },
     board() {

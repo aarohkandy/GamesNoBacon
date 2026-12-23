@@ -51,6 +51,14 @@ export const MATCHES = [
 ]
 
 export const FINAL = ['THE STRIKE IS OVER. THE CITY WILL BE MENDED BY SPRING', 'SOME OF IT YOU WILL STILL SEE', 'YOU NEED NOT LOOK AWAY']
+const FINAL_LOST = ['THE MEN WENT BACK THIS MORNING AT THE OLD RATE', 'NOBODY HAS PAINTED OVER WHAT YOU DID', 'YOUR MOTHER KEPT YOUR SUPPER WARM. COME HOME']
+
+// The broadcast decides how the week is remembered.
+export const weekWon = save => !!save.won[MATCHES.length - 1]
+export const ending = save => weekWon(save) ? FINAL : FINAL_LOST
+
+// Giving up a lost night moves the week on; the city stays as that night began.
+export const letGo = save => ({ ...save, match: Math.min(MATCHES.length, save.match + 1) })
 
 const PHRASES = {
   tram: 'Tram 17 stands east.',

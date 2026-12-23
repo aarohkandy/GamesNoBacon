@@ -1,21 +1,29 @@
-# Hair (and face path C)
+# Hair grooms
 
-`groom.py` grows a strand groom on any head mesh and bakes it to hair cards. Run it on the box:
+`groom.py` grows hair on a head and bakes it to cards for the games; `a_head.py` turns an exported head
+GLB into the input it wants. Run both on a render box, not the laptop:
 
-    blender -b --factory-startup --python groom.py -- --head HEAD.{glb,obj,ply,blend} --style mara|sil --out DIR
-    # no eye meshes? add --eyes "x,y,z x,y,z"  (left then right, Blender Z-up)
+    blender -b --factory-startup --python a_head.py -- ROLE head_ROLE.glb OUT.blend   # FACE_ROOT=<face pipeline>
+    blender -b --factory-startup --python groom.py -- --head OUT.blend --hairline OUT.blend.hairline.json \
+      --style sil|mara|teo|ines|oda --game --out DIR
 
-## Using the files (out/ = my head, out/a/ = ICT head, out/b/ = scan head)
-- `hair_<style>.glb`: meshes `hair` + `hair_scalp`, materials `hair_<style>` and `hair_<style>_scalp`,
-  in the SAME coordinate space as the head it was fitted to. No transform needed: add it to the scene,
-  then `headBone.attach(gltf.scene)` if the head moves.
-- MASK alpha, two sided; use `alphaToCoverage` with MSAA. UV V axis = root to tip. Colour is final
-  (natural tone x AO x root-to-tip), do not recolour. `userData.hdHair` is set on both materials.
-- Real-time shader (skin.js): groom with `--game` (many thin cards, lighter auburn, hair-coloured scalp so no
-  parting shows bare). Leave the material colour at 1.0; no gain needed. Copy the glb AND its `_aux` pngs together.
-- `_aux.png`: R = AO, G = root-to-tip, B = per-strand id. `_flow.png`: RG = strand direction in UV space.
-- Cycles: append `hair_strands` (curves) and `hair_scalp` from `hair_<style>_strands.blend`
-  (on render-1, `~/gamesnobacon/heads/out{,/a,/b}/`; too big to keep here).
+## Files
+- `hair_<who>.glb`: meshes `hair` (cards) and `hair_scalp` (cap under them), `userData.hdHair` set.
+- `hair_<who>_far.glb`: the light level the film swaps in from 2.5 m.
+- `hair_<who>_aux.png`, `_scalp_aux.png`: only blue is used (per-strand id, scales highlights). Read as linear.
+- Keep the glbs and the aux maps together; `kit/skin.js` loads them by name.
 
-`head.py` builds my head from Blender Studio's Human Base Meshes v1.4.1 (CC0; "Body Female - Realistic"
-by Dan Ulrich). Licence text is beside the download on render-1.
+## Colour
+Judge it under the film's own lamps (`film.js`), never a dim preview page: a colour that looked right
+in a dim close-up turned beige in the film. Keep albedo near real hair, linear: dark brown .02 to .04,
+auburn about .08/.035/.018, grey .1 to .2, white at most .3.
+
+## The hairline
+`skin.js` fades the first 2 cm in from the cap's open edge, so the cap has to reach well below the
+hairline (`EXTEND` in `groom.py`) or its soft ramp is erased and the card roots show as a cut row.
+
+## The probe
+`film.js` + `film.html` + `probe.mjs` load the real set, bake, actor and lens and light them as the film
+does. A spec is `{name, who, set, light, dist, fov, tint, shader, coat}`; run it through `kit/farm.py shot`.
+
+`head.py` and `render.py` belong to the earlier head experiment (Blender Studio Human Base Meshes, CC0).

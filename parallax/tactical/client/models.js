@@ -171,7 +171,7 @@ function target(hand, sign, narrow, camera, raised) {
   const x = -sign, left = sign > 0
   // lying on a rail at waist height: flat, palms down, the dawn deck
   if (hand.lie) return {
-    wrist: V((x * .22) * narrow, left ? -.272 : -.266, left ? -.5 : -.48), forward: V(-x * (left ? .2 : .1), -.04, -1), palm: V(0, -1, .04),
+    wrist: V((x * .22) * narrow, left ? -.438 : -.43, left ? -.64 : -.625), forward: V(-x * (left ? .2 : .1), -.04, -1), palm: V(0, -1, .04),
     elbow: V(-x * .34, .16, -.93), curls: left ? [.14, .1, .14, .22, .34] : [.1, .06, .1, .18, .28], splay: left ? .22 : .3,
   }
   // at rest: low, half closed, half turned. They come up only to do something.

@@ -246,7 +246,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       c.falling = c.helmet
       c.helmet = null
     }
-    if (c.falling && c.falling.position.y > .14) c.falling.position.y -= dt * 1.1
+    // Down off his head and into his left hand, where it hangs: on the cobbles it read as a ball.
+    const hand = c.falling && person?.body.group.getObjectByName('hand_l')
+    if (hand) {
+      const to = hand.getWorldPosition(c.falling.position.clone())
+      to.y -= .1
+      c.falling.position.lerp(to, Math.min(1, dt * 4))
+    }
     if (clock > 2 && !c.told) {
       c.told = true
       say(place.end)
@@ -265,6 +271,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         const at = { x: c.at.x, z: c.at.z }
         person.dispose()
         person = meet('Osei', at, { pose: 'cup' })
+        // Bare-headed now: the helmet stays off, and his hands are full of light.
+        person?.body.group.getObjectByName('head')?.children.filter(o => o.isGroup).forEach(o => { o.visible = false })
+        if (c.falling) c.falling.visible = false
       } else {
         const d = Math.hypot(c.at.x - body.x, c.at.z - body.z) || 1
         const side = { x: c.at.x + (c.at.z - body.z) / d * 1.1, z: c.at.z - (c.at.x - body.x) / d * 1.1 }
@@ -480,7 +489,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       save.ending = s.choice
       writeSave(storage, save)
     }
-    if (s.done) {
+    if (s.done && !done) {
       done = true
       save.place = places.length + 1
       writeSave(storage, save)

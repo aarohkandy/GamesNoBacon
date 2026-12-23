@@ -5,7 +5,7 @@ import { batch, at, block, rand, stoneMaterial, metalMaterial } from './meridian
 
 export const LENS_Y = 2.75
 const HALF = .95, WIDE = .82
-const profile = y => WIDE * Math.pow(Math.max(0, 1 - Math.pow(y / (HALF * 1.18), 2)), .55)
+const profile = y => WIDE * Math.pow(Math.max(0, 1 - Math.pow(y / (HALF * 1.18), 4)), .7)
 const WARM = new THREE.Color(1, .72, .42)
 
 // Clear crown glass: the pier shows through it, and only the ring edges and the glint that
@@ -27,8 +27,8 @@ function glassMaterial(power) {
         float edge = pow(abs(fract(vRing)*2.-1.), 9.);
         float glint = pow(facing, 40.);
         float belt = 1. - .6*abs(vRing/${RINGS}.*2.-1.);
-        totalEmissiveRadiance += vec3(1.,.64,.3) * (edge*.55 + glint*1.5*belt + pow(1.-facing, 4.)*.25) * lampPower;
-        diffuseColor.a = clamp(diffuseColor.a + edge*.45 + glint*.3*lampPower + pow(1.-facing, 3.)*.3, 0., 1.);
+        totalEmissiveRadiance += vec3(1.,.64,.3) * (edge*.16 + glint*.55*belt + pow(1.-facing, 4.)*.06) * lampPower;
+        diffuseColor.a = clamp(diffuseColor.a*.5 + edge*.34 + glint*.16*lampPower + pow(1.-facing, 3.)*.3, 0., 1.);
       }`)
   }
   material.customProgramCacheKey = () => 'great-lamp-glass'
@@ -270,7 +270,7 @@ export function createGreatLamp() {
   lens.renderOrder = 2
   group.add(lens)
 
-  const wick = new THREE.Mesh(new THREE.SphereGeometry(.055, 16, 12), new THREE.MeshBasicMaterial({ color: 0x050302 }))
+  const wick = new THREE.Mesh(new THREE.SphereGeometry(.075, 16, 12), new THREE.MeshBasicMaterial({ color: 0x050302 }))
   wick.position.y = LENS_Y
   wick.scale.y = 1.7
   const light = new THREE.PointLight(0xffc98a, 0, 34, 1.6)
@@ -300,7 +300,7 @@ export function createGreatLamp() {
     shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
     light.intensity = p * (34 + 30 * s)
     faces.intensity = p * 30
-    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 16)
+    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 45)
     aim()
   }
   set(0, 0, 0)

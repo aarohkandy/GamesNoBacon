@@ -75,7 +75,8 @@ const hollows = [
   [-3.2,-6.4,1.1,2.2], [2.4,-17.6,1.5,2], [-4.6,-21.5,1.6,1.2], [1.2,31.6,1.4,.8], [5.4,13.2,.8,2.6],
   [-5.6,24.2,.9,2.1], [5.5,-12,.9,2.4], [-5.5,-14.6,.8,2], [-23,1.2,2.6,1.1], [-31,-1,1.8,1.4],
   [23,-.8,2.8,1], [31,3,1.4,2.2], [-15,27.5,2.4,1.1], [14,27,2,1.3], [-26,-25,2,1.6],
-  [24,-20.5,2.2,.9], [-12,-11,1.6,1], [-21.5,-6,1.2,1.8], [13,1.5,1.7,.8]
+  [24,-20.5,2.2,.9], [-12,-11,1.6,1], [-21.5,-6,1.2,1.8], [13,1.5,1.7,.8],
+  [1.7,13.4,2,2.6], [-3.1,10.2,2.4,2], [4.1,3.4,2,1.4], [-1.6,4.4,1.5,1.2], [.4,23,1.6,1.5], [-1,-12.5,2.2,2.6]
 ]
 
 const WATER = .408
@@ -163,31 +164,6 @@ export function groundMap() {
   tex.minFilter = THREE.LinearMipmapLinearFilter
   tex.magFilter = THREE.LinearFilter
   tex.anisotropy = 4
-  tex.needsUpdate = true
-  return tex
-}
-
-// Plane leaf blown off the square, drawn as alpha so no image has to be fetched.
-export function leafMap() {
-  const n = 64, data = new Uint8Array(n * n * 4)
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const x = (i + .5) / n * 2 - 1, y = (j + .5) / n * 2 - 1
-      // A torn elm leaf: narrow, lopsided, saw-toothed, with its stalk.
-      const half = .5 * Math.sqrt(Math.max(0, 1 - (y / .82) ** 2)) * (1 - .22 * y) +
-        .035 * Math.sin(y * 27 + Math.sign(x) * 1.7)
-      const blade = Math.abs(x - .09 * y * y) < half && !(x > .12 && Math.hypot(x - .42, y + .2) < .24)
-      const stalk = y < -.7 && Math.abs(x) < .035
-      const vein = Math.abs(x - .09 * y * y) < .022 || Math.abs(Math.sin((y - Math.abs(x) * .9) * 9)) < .09
-      const shade = vein ? 245 : 175 + 45 * Math.sin(x * 7) * Math.sin(y * 9) - 40 * Math.abs(x)
-      data.set([shade, shade, shade, blade || stalk ? 255 : 0], (j * n + i) * 4)
-    }
-  }
-  const tex = new THREE.DataTexture(data, n, n)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.generateMipmaps = true
-  tex.minFilter = THREE.LinearMipmapLinearFilter
-  tex.magFilter = THREE.LinearFilter
   tex.needsUpdate = true
   return tex
 }

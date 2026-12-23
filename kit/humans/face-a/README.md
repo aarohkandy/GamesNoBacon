@@ -1,12 +1,25 @@
-# Face path A: heads from USC ICT FaceKit
+# Cast heads from USC ICT FaceKit
 
-Fictional people from random identity coefficients (Sil = seed 27), never a likeness. Source: github.com/USC-ICT/ICT-FaceKit (MIT, LICENSE-ICT-FaceKit.txt; keep it with any shipped head). Hair cards: kit/humans/hd.
+The five heads of the cast (sil, mara, teo, ines, oda). Fictional people built from seeded identity coefficients plus a
+hand-set shape field, never a likeness. Source: github.com/USC-ICT/ICT-FaceKit (MIT, LICENSE-ICT-FaceKit.txt; keep it
+with any shipped head). Hair cards: kit/humans/hd. Skin, eyes and collars in the game: kit/skin.js, kit/collar.js.
 
-Runs on the render box in ~/gamesnobacon/face-a (source under src/ict, scripts under scripts/):
-- `ict.py` cache the model; `sheet_ids.py -- first count step outdir` clay contact sheets
-- `tex.py -- sil face|head|eye` procedural skin and eye maps
-- `render.py -- sil variants.json` Cycles; `export.py -- sil` GLB + spec/height maps
-- `index.html` + `page.js` + `shot.mjs` the three.js frame (kit/skin.js); without a GPU set FACE_CHROME and FACE_GL
+Each person is one entry in `common.py` (`ROLES`: seeds, shape, colours).
 
-Output: kit/humans/out/head_sil.glb (bones spine_03 neck_01 head jaw eye_L eye_R, ARKit morph names + HUMANS.md aliases).
-Attach: swap its skeleton's bones for the body's by name, hide the body's own head meshes (see `assemble` in page.js).
+On a render box (root = `FACE_ROOT`, scripts in `scripts/`, body GLBs in `body/`):
+
+- `ict.py` caches the model once
+- `tex.py -- <who> face|head|eye` skin and eye maps (only needed again when a shape changes)
+- `export.py -- <who>` the master GLB and its spec and height maps
+- `lineup.py -- <outdir> <who>...` grey front and three-quarter views, to judge shape alone
+
+Then, with Node and the game's `node_modules` (meshoptimizer):
+
+- `node compress.mjs ../out/ship <who>...` the shipped head (meshopt, about 3.3 MB) and `_lite` (about 16k triangles),
+  maps at 1K (face) and 512 (back of head). Load with `loader.setMeshoptDecoder(MeshoptDecoder)`.
+
+`index.html` + `page.js` + `shot.mjs` are a three.js test stage; without a GPU set `FACE_CHROME` and `FACE_GL`.
+
+Output: kit/humans/out/head_<who>.glb (masters), kit/humans/out/ship/ (copy these to afterlight/assets/models/humans).
+Bones spine_03 neck_01 head jaw eye_L eye_R, ARKit morph names, meshes include `mouth` (lining), `teeth`, `tongue`.
+Heads are authored on sil's skeleton: offset them by the body's head bone (film/acting/head.js, `wearHead`).

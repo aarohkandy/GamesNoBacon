@@ -20,13 +20,15 @@ export const BOT_LEVELS = names.map((name, i) => {
     memory: 1.25 + 4.25 * t,
     error: .135 - .127 * t,
     // A fresh target is shot at wildly, then walked onto over `settle` seconds.
-    flinch: .12 * (1 - t),
+    flinch: .18 * (1 - t),
     settle: .4 + 1.6 * (1 - t),
     // The shortest wait between two shots, and how far under the chest they aim.
     gap: .85 * (1 - t) ** 1.5,
-    drop: .28 * (1 - t),
+    drop: .7 * (1 - t),
     // Seconds into a round that contested ground is still crept across.
     creep: 75 - 30 * t,
+    // Attackers gather at their last waypoint until this second, then go in.
+    push: 36 - 12 * t,
     turn: 2.15 + 4.45 * t,
     fov: (52 + 29 * t) * Math.PI / 180,
     teamwork: .22 + .75 * t,
@@ -312,7 +314,7 @@ function entryRoute(role, site) {
     case 'flank': return [nearAnchor(Math.sign(site.x) * 32, 12)]
     case 'inside': return [lane(.22), trackState() === 2 ? nearAnchor(0, -3.25) : nearAnchor(site.x * .3, -1)]
     case 'support': return [lane(.22), nearAnchor(site.x * .68, 9)]
-    default: return [lane(.055, site)]
+    default: return [lane(.055, site), nearAnchor(site.x * .9, 9)]
   }
 }
 
@@ -467,7 +469,7 @@ function work(p, b, skill, change, u, dt, now) {
 }
 
 // How far a bot is from its own start towards the enemy's, 0 to 1.
-const CONTESTED = .3
+const CONTESTED = .2
 function advanced(p) {
   const home = spawns[p.team][0], away = spawns[p.team === 'a' ? 'b' : 'a'][0]
   return ((p.x - home.x) * (away.x - home.x) + (p.z - home.z) * (away.z - home.z)) / dist(home, away) ** 2
@@ -569,6 +571,10 @@ function decide(game, p, b, radio, skill, elapsed) {
     const entry = entryRoute(b.role, site)
     while (b.entry < entry.length && dist(p, entry[b.entry]) < 2.5) b.entry++
     if (b.entry < entry.length) return entry[b.entry]
+  }
+  // Stage at the last waypoint so the push goes in together.
+  if (!regroup && !b.called && allies.length > 1 && elapsed < skill.push && game.remaining > 30) {
+    return entryRoute(b.role, site).at(-1)
   }
   if (regroup && radio.deploy.by !== p.id && dist(p, site) < 8 &&
       allies.some(q => q.id === radio.deploy.by && onObjective(game, q))) return holdPosition(site, b.slot, true)
@@ -858,8 +864,8 @@ export function botInput(game, p, dt) {
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
-  // Run out of the start, then creep once into contested ground.
-  if (!urgent && !b.focus && elapsed < skill.creep && advanced(p) > CONTESTED) u.walk = true
+  // Run out of the start, then creep once into contested ground. A radio call is urgent.
+  if (!urgent && !b.focus && !b.called && elapsed < skill.creep && advanced(p) > CONTESTED) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2

@@ -23,16 +23,24 @@ function behead(mesh) {
   mesh.geometry = g;
 }
 
+/** A person's head, groom and far groom. lite (1 MB, 16k triangles) is for someone never closer than 2.5 m. */
+const files = (name, lite) => lite ? [`head_${name}_lite.glb`, `hair_${name}_far.glb`]
+  : [`head_${name}.glb`, `hair_${name}.glb`, `hair_${name}_far.glb`];
+
+/** Addresses of those files, so they can be fetched ahead of a scene. */
+export const headFiles = (name, lite = false) => heads.has(name)
+  ? files(name, lite).map(file => new URL(`../../../assets/models/humans/${file}`, import.meta.url).href) : [];
+
 /**
  * Put the new head on a freshly cloned, unposed body, before anything else touches its meshes.
  * Returns {hair} (the groom's URL, where skin.js finds its maps), or null when this person keeps their own.
  */
-export async function wearHead(name, model, load) {
+export async function wearHead(name, model, load, lite = false) {
   if (!heads.has(name)) return null;
   const at = file => new URL(`../../../assets/models/humans/${file}`, import.meta.url).href;
   const hair = at(`hair_${name}.glb`);
-  const [headFile, groomFile, farFile] = await Promise.all([load(at(`head_${name}.glb`)), load(hair).catch(() => null),
-    load(at(`hair_${name}_far.glb`)).catch(() => null)])
+  const [headFile, groomFile, farFile] = await Promise.all(files(name, lite).map(
+    (file, i) => i ? load(at(file)).catch(() => null) : load(at(file))))
     .catch(error => { console.warn('Afterlight head missing', name, error); return []; });
   if (!headFile) return null;
   const {clone} = await import('three/addons/utils/SkeletonUtils.js');
@@ -93,6 +101,13 @@ export function finishTeeth(model) {
   model.traverse((/** @type {any} */ o) => {
     if (!o.isMesh) return;
     if (/^tongue_/.test(o.material.name)) { o.material.color.setRGB(.11, .035, .033); o.material.roughness = .55; }
+    // the lining behind the lips picks up the cool fill and reads blue: dark red-brown, no shine (once per material)
+    if (/^mouth_/.test(o.material.name) && !o.material.userData.dim) {
+      o.material.userData.dim = true;
+      o.material.color.multiply(new T.Color(.8, .45, .4));
+      Object.assign(o.material, {roughness:.9, envMapIntensity:.03});
+      if ('specularIntensity' in o.material) o.material.specularIntensity = 0;
+    }
     if (!/^teeth_/.test(o.material.name)) return;
     const g = o.geometry = o.geometry.clone(), p = g.attributes.position;
     const box = new T.Box3().setFromBufferAttribute(p), mid = (box.min.y + box.max.y) / 2, colour = [];

@@ -251,6 +251,7 @@ export class Soundscape {
   /** The film set on screen (film.place): its rain, room and stray sounds. */
   place(name) {
     if (!name) return;
+    if (name === 'market') name = 'quay'; // the sound kit has no market of its own
     this.#place = name;
     this.space?.scene(name);
   }

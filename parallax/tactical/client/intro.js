@@ -134,7 +134,7 @@ export function createIntro({ crew, say, warm = false }) {
         // Once done, a beat with a need holds only a breath, not its whole minimum.
         if (hit) spoke += dt
         if (auto || (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8)))) {
-          if (beat.id === 'prybars' || beat.id === 'lamp') crew.reset()
+          if (beat.id === 'prybars' || beat.id === 'lamp') (crew.calm || crew.reset).call(crew)
           enter(beat.id === 'fist' && early ? i + 2 : i + 1)
           beat = BEATS[i]
           ghost = null

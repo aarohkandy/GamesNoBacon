@@ -3,11 +3,11 @@ import { boxes, rooms, sites } from '../shared/storm.js'
 import { masonryBatch } from './city-mesh.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
 import { buildCover } from './dress-cover.js'
-import { block, lampward } from './debris.js'
+import { block, crateLanterns, lampward } from './debris.js'
 
 const tau = 2*Math.PI
 const dark = 0x3a454a
-const concrete = 'concrete', plate = 'plate', iron = 'rust', wood = 'timber', paper = 'paper'
+const concrete = 'concrete', iron = 'rust', wood = 'timber'
 
 // Shared curb and threshold elevations from the street paving.
 const floorAt = (x,z) => {
@@ -70,7 +70,7 @@ function lampsite(site, low, world, random) {
     if (boxes.some(b => !b.y && Math.abs(b.x-x)<b.w/2+.21 && Math.abs(b.z-z)<b.d/2+.21)) continue
     const f=world.child(x,z,-a)
     f.relief(0,y+.021,.085,.31,.042,.17,0xa3b2bc,iron,true)
-    f.horizontal(0,y+.044,0,.245,.105,0x273437,plate)
+    f.horizontal(0,y+.044,0,.245,.105,0x273437,iron)
     for (const dx of [-.081,0,.081]) f.horizontal(dx,y+.048,0,.052,.048,tint,'light')
   }
   return material
@@ -93,10 +93,10 @@ function drum(frame,x,y,z,random) {
     if (random()<.23) {
       const line = [.63,.22,.3][j%3]
       f.beam([Math.sin(j*tau/n)*(r+.002),y+line,Math.cos(j*tau/n)*(r+.002)],
-        [Math.sin(j*tau/n)*(r+.002),y+line-.12,Math.cos(j*tau/n)*(r+.002)],.007,dark,plate,3)
+        [Math.sin(j*tau/n)*(r+.002),y+line-.12,Math.cos(j*tau/n)*(r+.002)],.007,dark,iron,3)
     }
   }
-  f.beam([.17,y+h-.01,.05],[.17,y+h+.017,.05],.041,dark,plate,9)
+  f.beam([.17,y+h-.01,.05],[.17,y+h+.017,.05],.041,dark,iron,9)
 }
 
 function parapet(b, frame, low) {
@@ -112,7 +112,7 @@ function parapet(b, frame, low) {
     if (low) continue
     f.relief(x-len/n*.5,.66,depth/2+.043,.095,1.19,.12,0xaaa59c,concrete)
     if (i%3===1) {
-      f.relief(x,.46,depth/2+.011,.3,.21,.1,dark,plate)
+      f.relief(x,.46,depth/2+.011,.3,.21,.1,dark,iron)
       for (let k=-3;k<=3;k++) f.relief(x+k*.04,.46,depth/2+.019,.015,.192,.024,0x989e9f,iron)
     }
   }
@@ -148,87 +148,101 @@ function rubble(b,frame,random,low) {
   const pick=list=>list[Math.floor(random()*list.length)]
   const brick=[0xb5654a,0x93523f,0xc47e60,0x7d4638,0xa96d55]
   const pale=[0xd9d2c2,0xbfb8a8,0xa9a397]
-  const nu=Math.max(5,Math.round(b.w/.3)), nv=Math.max(5,Math.round(b.d/.3))
-  const height=Array.from({length:(nu+1)*(nv+1)},(_,k)=>{
-    const i=k%(nu+1), j=Math.floor(k/(nu+1))
-    const edge=!i || !j || i===nu || j===nv
-    return Math.min(h*.93, h*(edge ? .5+random()*.2 : .68+random()*.25))
-  })
-  const node=(i,j,y) => {
-    const inner=i && j && i<nu && j<nv
-    const du=inner ? (random()-.5)*.1 : 0
-    return f.pt((i/nu-.5)*(b.w-.12)+du, y ?? height[j*(nu+1)+i], (j/nv-.5)*(b.d-.12))
-  }
-  const mound=Array.from({length:(nu+1)*(nv+1)},(_,k)=>node(k%(nu+1),Math.floor(k/(nu+1))))
-  const at=(i,j)=>mound[j*(nu+1)+i]
+  // Spoil heaped low in the middle: lumps of wall, courses still on them.
+  const nu=Math.max(2,Math.round(b.w/.6)), nv=Math.max(2,Math.round(b.d/.6))
+  const cw=(b.w-.2)/nu, cd=(b.d-.2)/nv, height=[]
   for (let j=0;j<nv;j++) for (let i=0;i<nu;i++) {
-    const tint=pick([0x8d8172,0x746a5d,0xa29684,0x6c5a4c])
-    f.quad(concrete,tint,at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j))
+    const top=h*(.42+random()*.24)
+    height.push(top)
+    const lump=random()<.45
+    block(f,lump ? 'brick' : concrete,pick(lump ? [0xcfc4b8,0x9d928a,0x827a74] : [0x8d8578,0x6f685e,0x9a9286]),
+      [-b.w/2+.1+(i+.5)*cw,top/2-.02,-b.d/2+.1+(j+.5)*cd],[cw*1.12,top,cd*1.12],
+      [(random()-.5)*.8,(random()-.5)*.28,(random()-.5)*.28],lamp)
   }
-  const skirt=(p,q) => f.quad(concrete,0x6e6357,[p[0],y0,p[2]],[q[0],y0,q[2]],q,p,null,[.55,.55,1,1])
-  for (let i=0;i<nu;i++) { skirt(at(i,nv),at(i+1,nv)); skirt(at(i+1,0),at(i,0)) }
-  for (let j=0;j<nv;j++) { skirt(at(nu,j+1),at(nu,j)); skirt(at(0,j),at(0,j+1)) }
-
-  // Wall stumps on the two faces that show best: courses of brick, stepped and toothed.
-  const faceX=Math.sign(lamp.x)||1, faceZ=Math.sign(lamp.z)||1
-  for (const [alongX,side,tall] of [[true,faceZ,1],[false,-faceX,.9]]) {
-    const span=(alongX?b.w:b.d)-.06, course=.085, rise=Math.round((h*tall-y0)/course)
-    let top=rise
-    for (let u=-span/2;u<span/2-.08;) {
-      top=Math.max(Math.round(rise*.5),Math.min(rise,top+Math.floor(random()*7)-3))
-      const column=.3+random()*.2
-      for (let c=0;c<top;c++) {
-        const offset=c%2 ? .12 : 0
-        const width=Math.min(.235,span/2-u-offset)
-        if (width<.06) continue
-        for (let s=0;s<column-.1;s+=.245) {
-          const along=u+offset+s+width/2
-          if (along>span/2) break
-          const inset=(alongX?hd:hw)-.075+(random()-.5)*.014
-          block(f,concrete,random()<.08 ? pick(pale) : pick(brick),
-            alongX ? [along,y0+(c+.5)*course,side*inset] : [side*inset,y0+(c+.5)*course,along],
-            alongX ? [width-.012,course-.012,.12] : [.12,course-.012,width-.012],[(random()-.5)*.03],lamp)
-        }
-      }
-      u+=Math.ceil((column-.1)/.245)*.245
+  // What is left standing covers only part of each side, broken off on a slant
+  // with a bite out of it, so corners gape and no two sides match.
+  const reds=[0xc47a62,0xac6450,0xba8470,0x975a4c]
+  const stump=(x0,z0,x1,z1,high,lean) => {
+    const length=Math.hypot(x1-x0,z1-z0), yaw=Math.atan2(z0-z1,x1-x0)
+    const left=random()<.5, bite=.2+random()*.6, red=pick(reds)
+    for (let s=0;s<length-.06;) {
+      const width=Math.min(.1+random()*.14,length-s), t=(s+width/2)/length
+      let top=high*(1-.48*(left ? t : 1-t)**1.6)+(Math.floor(random()*5)-2)*.075
+      if (Math.abs(t-bite)<.11) top-=h*.2
+      top=Math.max(h*.32,Math.min(h*.97,top))
+      const x=x0+(x1-x0)*t, z=z0+(z1-z0)*t
+      block(f,'brick',red,[x,(y0+top)/2,z],[width+.004,top-y0,.14],[yaw,lean,0],lamp)
+      block(f,concrete,pick(brick),[x+(random()-.5)*.08,top+.03,z],[Math.min(width,.19),.066,.11],[yaw,lean,(random()-.5)*.5],lamp)
+      s+=width
     }
   }
-  // Loose brick over the heap and spilled round its foot.
-  const loose=Math.round(b.w*b.d*(low?10:26))
-  for (let n=0;n<loose;n++) {
-    const u=(random()-.5)*(b.w-.24), v=(random()-.5)*(b.d-.24)
-    const i=Math.round((u/b.w+.5)*nu), j=Math.round((v/b.d+.5)*nv)
-    block(f,concrete,random()<.2 ? pick(pale) : pick(brick),
-      [u,Math.min(h-.06,height[j*(nu+1)+i]+random()*.06),v],[.22,.072,.105],
-      [random()*tau,(random()-.5)*.9,(random()-.5)*.9],lamp)
+  const eu=hw-Math.min(.34,hw*.34), ev=hd-Math.min(.34,hd*.34)
+  const span=()=>.62+random()*.26
+  stump(-eu,ev,-eu+2*eu*span(),ev,h*.96,-.05)
+  stump(eu,-ev,eu-2*eu*span(),-ev,h*.96,.05)
+  stump(eu,ev,eu,ev-2*ev*span(),h*.9,0)
+  stump(-eu,-ev,-eu,-ev+2*ev*span(),h*.86,0)
+  stump(-eu*.9,-ev*.5,eu*.7,ev*.6,h*.95,(random()-.5)*.3)
+  // The fallen face of each side: a bank of bricks and dust against it.
+  for (const [along,side] of [[0,1],[0,-1],[1,1],[1,-1]]) {
+    const run=along ? b.d : b.w, inner=along ? eu : ev, band=(along ? hw : hd)-inner-.04
+    const at=(s,out,y) => along ? [side*(inner+out),y,s] : [s,y,side*(inner+out)]
+    for (let n=0,count=Math.round(run*(low?5:22));n<count;n++) {
+      const s=(random()-.5)*(run-.2), out=.06+random()*Math.max(.05,band-.1)
+      // The bank swells and thins along its length, so its crest is never a line.
+      const crest=h*(.3+.2*Math.sin(s*3.1+b.x+side*2+along))
+      const y=floorAt(b.x,b.z)+.03+Math.max(0,crest*(1-out/(band+.05)))*random()**.5
+      const dust=n%5===0
+      block(f,concrete,dust ? pick([0x8d8578,0x6f685e,0x9a9286]) : random()<.12 ? pick(pale) : pick(brick),at(s,out,y),
+        dust ? [.2+random()*.14,.09,.16] : random()<.3 ? [.11,.07,.1] : [.21,.07,.1],
+        [random()*tau,(random()-.5)*1.3,(random()-.5)*1.3],lamp)
+    }
   }
-  for (let n=0;n<(low?12:36);n++) {
+  // Slabs of brickwork that came down whole and lean where they stopped.
+  for (let n=0;n<2;n++) {
+    const side=n ? -1 : 1, size=Math.min(.75,b.w*.3)
+    block(f,'brick',pick(reds),[(random()-.5)*(b.w-size-.3),h*.3,side*(ev+.1)],[size,h*.5,.13],
+      [(random()-.5)*.25,-side*(.34+random()*.2),(random()-.5)*.5],lamp)
+  }
+  // Brick, brick and more brick, banked over the lumps and between the walls.
+  const loose=Math.round(b.w*b.d*(low?16:44))
+  for (let n=0;n<loose;n++) {
+    const u=(random()-.5)*(b.w-.22), v=(random()-.5)*(b.d-.22)
+    const i=Math.min(nu-1,Math.floor((u/b.w+.5)*nu)), j=Math.min(nv-1,Math.floor((v/b.d+.5)*nv))
+    block(f,concrete,random()<.16 ? pick(pale) : pick(brick),
+      [u,Math.min(h-.07,height[j*nu+i]*(.86+random()*.4)),v],random()<.3 ? [.11,.072,.105] : [.22,.072,.105],
+      [random()*tau,(random()-.5)*1.2,(random()-.5)*1.2],lamp)
+  }
+  // Spilled round the foot, thinning outward, on a skin of mortar dust.
+  for (let n=0;n<(low?22:80);n++) {
     const side=random()<.5 ? -1 : 1, on=random()<b.w/(b.w+b.d)
-    const u=on ? (random()-.5)*b.w : side*(hw+random()**2*.34)
-    const v=on ? side*(hd+random()**2*.34) : (random()-.5)*b.d
+    const u=on ? (random()-.5)*b.w : side*(hw+random()**2*.5)
+    const v=on ? side*(hd+random()**2*.5) : (random()-.5)*b.d
     const ground=floorAt(b.x+u,b.z+v)
-    block(f,concrete,pick(brick),[u,ground+.035,v],[.11+random()*.11,.07,.105],
-      [random()*tau,(random()-.5)*.25,(random()-.5)*.25],lamp)
+    const bit=n%3 ? .1+random()*.11 : .03+random()*.04
+    block(f,concrete,n%3 ? pick(brick) : pick(pale),[u,ground+bit*.22,v],[bit,n%3 ? .065 : bit*.4,bit*.55],
+      [random()*tau,(random()-.5)*.4,(random()-.5)*.4],lamp)
   }
   // Slabs of fallen plaster lying across the top, pale enough to name the shape.
   for (let n=0;n<(b.w*b.d>5 ? 5 : 3);n++) {
     const w=.45+random()*.4
-    block(f,concrete,pick(pale),[(random()-.5)*(b.w-w),h-.12-random()*.1,(random()-.5)*(b.d-.6)],
-      [w,.06,.3+random()*.25],[random()*tau,(random()-.5)*.5,(random()-.5)*.5],lamp)
+    block(f,concrete,pick(pale),[(random()-.5)*(b.w-w),h*.68+random()*h*.18,(random()-.5)*(b.d-.6)],
+      [w,.055,.3+random()*.25],[random()*tau,(random()-.5)*.8,(random()-.5)*.8],lamp)
   }
   // Floor joists sticking out of the heap, snapped ends showing raw wood.
   const reach=Math.min(b.w,2.6)
   for (let n=0;n<3;n++) {
     const yaw=(random()-.5)*.8+(n===1 ? .5 : 0), tip=.18+random()*.2
     const length=reach*(.7+random()*.2)
-    const centre=[(random()-.5)*b.w*.18, h-.08-Math.sin(tip)*length*.28, (n-1)*b.d*.24]
+    const centre=/** @type {[number,number,number]} */ ([(random()-.5)*b.w*.18, h-.08-Math.sin(tip)*length*.28, (n-1)*b.d*.24])
     block(f,wood,0x8b7a66,centre,[length,.14,.09],[yaw,0,tip],lamp)
     const ex=Math.cos(tip)*length/2, ey=Math.sin(tip)*length/2
     block(f,wood,0xffe2b0,[centre[0]+Math.cos(yaw)*ex,centre[1]+ey,centre[2]-Math.sin(yaw)*ex],
       [.035,.13,.082],[yaw,0,tip],lamp)
   }
   if (h>1) {
-    const u=(random()-.5)*b.w*.3, v=faceZ*(hd-.11), y=h-.5, lean=(random()-.5)*.5
+    const faceZ=Math.sign(lamp.z)||1
+    const u=(random()-.5)*b.w*.3, v=faceZ*(hd-.01), y=h-.5, lean=(random()-.5)*.5
     const c=Math.cos(lean), s=Math.sin(lean)
     for (const [x,dy,w,t] of [[0,.42,1.02,.07],[0,-.42,1.02,.07],[-.475,0,.07,.84],[.475,0,.07,.84],[0,0,.045,.84],[0,.05,.95,.045]]) {
       block(f,wood,0xa9c4b4,[u+x*c-dy*s,y+x*s+dy*c,v],[w,t,.05],[0,0,lean],lamp)
@@ -253,10 +267,10 @@ function gutters(frame,random,low) {
       const hue=palette[Math.floor(random()*palette.length)]
       if ((i%11)===0) {
         const w=.115+random()*.09, d=w*1.38
-        f.quad(paper,hue,f.pt(-w/2,.012,d/2),f.pt(w/2,.022,d/2),
+        f.quad(concrete,hue,f.pt(-w/2,.012,d/2),f.pt(w/2,.022,d/2),
           f.pt(w/2,.01,-d/2),f.pt(-w/2,.014,-d/2))
         if (!low) {
-          for (let line=0;line<4;line++) f.horizontal(0,.022,-d*.32+line*.024,w*(.46+random()*.34),.008,dark,paper)
+          for (let line=0;line<4;line++) f.horizontal(0,.022,-d*.32+line*.024,w*(.46+random()*.34),.008,dark,iron)
         }
       } else {
         shard(f,0,.012,0,width,width*.33,width*.62,random()*.3,.2,hue,concrete,random)
@@ -277,6 +291,15 @@ export function buildStreetProps(scene,quality='medium') {
       case 'edge': parapet(b,frame,low); break
     }
   }
+  for (const [x,y,z] of crateLanterns) {
+    const f=frame(x,z), out=-Math.sign(z)
+    f.beam([0,y+.3,out*.36],[0,y+.3,0],.016,0x8a8f92,iron,5)
+    f.beam([0,y+.3,0],[0,y+.19,0],.008,0x8a8f92,iron,4)
+    block(f,'light',0xffc084,[0,y,0],[.11,.17,.11],[.6])
+    block(f,iron,0x5a5f62,[0,y+.12,0],[.19,.05,.19],[.6])
+    block(f,iron,0x5a5f62,[0,y-.11,0],[.17,.045,.17],[.6])
+    for (const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]) f.beam([i*.068,y-.1,j*.068],[i*.068,y+.11,j*.068],.007,0x70767a,iron,4)
+  }
   gutters(frame,random,low)
   buildCover(scene,floorAt,low)
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
@@ -284,12 +307,12 @@ export function buildStreetProps(scene,quality='medium') {
   const materials={
     concrete:scannedMaterial('concrete',{ vertexColors:true, roughness:.96 }),
     rust:scannedMaterial('rust',{ vertexColors:true, roughness:.56 }),
+    brick:scannedMaterial('brick',{ vertexColors:true, roughness:.97 }),
     timber:scannedMaterial('timber',{ vertexColors:true, roughness:.9 }),
-    plate:new THREE.MeshStandardMaterial({ vertexColors:true, metalness:.37, roughness:.47 }),
-    paper:new THREE.MeshStandardMaterial({ vertexColors:true, metalness:0, roughness:.85 }),
     light
   }
   materials.concrete.color.setRGB(1.5,1.55,1.6)
+  materials.brick.color.setRGB(1,1.02,1.05)
   materials.timber.color.setRGB(1.6,1.9,2.2)
   for (const site of sites) materials['paint'+site.id]=lampsite(site,low,world,random)
   const group=finish(materials)

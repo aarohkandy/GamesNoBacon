@@ -1,49 +1,48 @@
 RECOGNITION RUN (slowed clock, every frame processed)
 clip                            found miss mix false  delay shield  seen still% move% shake%  lag
-face-screen-dark                 0/0     0   0     1      -      -   27%    2.3   3.6   0.85  375
-fast-bright-light                4/4     0   0     0     54      -  100%    1.4   3.1   0.73   45
-leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.4   4.7   0.70   55
-loose-window-dark                3/3     0   0     0     48      -  100%    1.5   3.2   1.01   35
-relaxed-bright-light             0/0     0   0     0      -      -   76%    2.6   3.5   0.20   40
-shieldbig-bright-dark            2/2     0   0     0     38    0/1   75%    1.1   2.7   0.17   45
-sideup-screen-light              0/4     4   0     0      -      -   81%    1.8   3.4   0.29   60
-slow-bright-light                3/3     0   0     0    105      -  100%    2.2   5.3   1.13  -45
-stillmove-bright-light           0/0     0   0     0      -      -   99%    2.0   2.6   0.06   -5
-toward-lamp-light                2/3     1   0     0     61      -   94%    1.4   2.7   0.41   55
+face-screen-dark                 0/0     0   0     1      -      -   25%    2.3   3.5   1.27  260
+fast-bright-light                4/4     0   0     0     40      -  100%    1.4   3.1   0.68   45
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.4   3.8   0.59   40
+loose-window-dark                3/3     0   0     0     61      -  100%    1.5   2.8   0.85   45
+relaxed-bright-light             0/0     0   0     0      -      -   75%    2.5   3.3   0.19   35
+shieldbig-bright-dark            2/2     0   0     0     40    0/1   75%    1.1   2.3   0.17   40
+sideup-screen-light              0/4     4   0     0      -      -   81%    1.7   2.7   0.29   45
+slow-bright-light                3/3     0   0     0     72      -  100%    2.2   8.1   1.16  -50
+stillmove-bright-light           0/0     0   0     0      -      -   99%    1.9   2.6   0.07  -10
+toward-lamp-light                3/3     0   0     0     56      -   98%    1.4   2.8   0.48   55
 
   clips                  10
   shots                  19
-  found                  14
-  missed                 5
+  found                  15
+  missed                 4
   mixup                  0
   false_shots            1
   shields                0/1
   false_shields          0
-  delay_ms_median        60
-  delay_ms_p90           100.8
-  tracker_sees_pct       87.5
+  delay_ms_median        56
+  delay_ms_p90           71.9
+  tracker_sees_pct       88.0
   tracker_err_pct        1.1
-  drawn_present_pct      92.7
-  drawn_ghost_pct        9.9
+  drawn_present_pct      91.9
+  drawn_ghost_pct        11.3
   still_err_pct          1.6
   still_err_p90          2.5
-  move_err_pct           2.9
-  move_err_p90           9.0
-  shake_pct              0.31
-  drawn_lag_ms           25
-  side_swapped_samples   194
+  move_err_pct           2.8
+  move_err_p90           8.1
+  shake_pct              0.34
+  drawn_lag_ms           10
+  side_swapped_samples   347
 
 worst failures:
-  1. face-screen-dark: false shot - right lance at 6.24s  (results/final/worst-1.jpg)
+  1. face-screen-dark: false shot - right lance at 6.23s  (results/final/worst-1.jpg)
   2. sideup-screen-light: missed shot - burst side right 120ms  (results/final/worst-2.jpg)
-  3. toward-lamp-light: missed shot - burst forward left 120ms  (results/final/worst-3.jpg)
+  3. shieldbig-bright-dark: hand drawn far off - 176 still samples over 10% off  (results/final/worst-3.jpg)
 
 all failures:
-  face-screen-dark: false shot - right lance at 6.24s
+  face-screen-dark: false shot - right lance at 6.23s
   shieldbig-bright-dark: shield missed - right
-  shieldbig-bright-dark: hand drawn far off - 106 still samples over 10% off
+  shieldbig-bright-dark: hand drawn far off - 176 still samples over 10% off
   sideup-screen-light: missed shot - burst side right 120ms
   sideup-screen-light: missed shot - burst up left 150ms
   sideup-screen-light: missed shot - burst up right 110ms
   sideup-screen-light: missed shot - burst side left 100ms
-  toward-lamp-light: missed shot - burst forward left 120ms

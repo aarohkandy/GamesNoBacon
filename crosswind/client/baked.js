@@ -72,6 +72,18 @@ function shadeOnly(source, uniforms) {
   return material;
 }
 
+// config.aoOnly: keep all of the game's light and only occlude its indirect part, through three's own aoMap.
+// For sets whose live lighting already carries the mood (Crosswind): no shader patch, one small map, no per-frame work.
+function occluded(source, ao, strength) {
+  const material = copy(source);
+  material.onBeforeCompile = source.onBeforeCompile;
+  material.customProgramCacheKey = source.customProgramCacheKey;
+  material.defines = { ...source.defines };
+  material.userData = source.userData;
+  if (!material.aoMap) { material.aoMap = ao; material.aoMapIntensity = strength; }
+  return material;
+}
+
 async function inflate(response) {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new Uint16Array(bytes.buffer);
@@ -89,18 +101,20 @@ export async function applyBake(set, url, renderer) {
   try {
     const loader = new T.TextureLoader();
     bake = await (await get('bake.json')).json();
-    [packed, lamp, sky, ao] = await Promise.all([get('uv.bin').then(inflate), ...['lamp', 'sky', 'ao'].map(n => loader.loadAsync(url + n + '.webp'))]);
+    const names = bake.config.aoOnly ? ['ao'] : ['ao', 'lamp', 'sky'];
+    [packed, ao, lamp, sky] = await Promise.all([get('uv.bin').then(inflate), ...names.map(n => loader.loadAsync(url + n + '.webp'))]);
   } catch (error) {
     console.warn('no baked light', error);
     return null; // the set keeps its live lighting
   }
-  for (const t of [lamp, sky, ao]) {
+  const maps = [ao, lamp, sky].filter(Boolean);
+  for (const t of maps) {
     t.colorSpace = T.SRGBColorSpace;
     t.channel = 1;
     t.generateMipmaps = false; // mips would bleed unrelated islands into each other
     t.minFilter = T.LinearFilter;
   }
-  const uniforms = { bakeSky: { value: sky }, bakeLamp: { value: new T.Vector3() }, bakeSkyScale: { value: bake.scale.sky },
+  const uniforms = bake.config.aoOnly ? null : { bakeSky: { value: sky }, bakeLamp: { value: new T.Vector3() }, bakeSkyScale: { value: bake.scale.sky },
     bakeAO: { value: ao }, bakeShade: { value: bake.config.shade ?? .5 }, bakeAmbient: { value: new T.Color(0) }, bakeFill: { value: new T.Vector3(...(bake.config.fill ?? [0, 0, 0])) }, bakeOn: { value: 1 } };
 
   const wanted = new Map();
@@ -111,7 +125,7 @@ export async function applyBake(set, url, renderer) {
   }
   const seen = {}, materials = new Map(), made = [], swapped = [], used = new Set();
   const shade = bake.config.shadeOnly && new RegExp(bake.config.shadeOnly);
-  const stale = [];
+  const stale = [], matched = [];
   set.group.updateMatrixWorld(true);
   set.group.traverse(o => {
     if (!o.isMesh) return;
@@ -121,6 +135,15 @@ export async function applyBake(set, url, renderer) {
     let geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
     const P = geometry.attributes.position;
     if (P.count !== entry.count || (entry.h !== undefined && shapeHash(P) !== entry.h)) return void stale.push(`${o.name}#${n}`);
+    matched.push([o, geometry, entry]);
+  });
+  // A set half from old maps and half live looks wrong, so a changed set stays wholly live until it is re-baked.
+  // Occlusion alone (aoOnly) adds no light, so there a partial match is safe.
+  if (stale.length || matched.length !== bake.meshes.length) {
+    console.warn(`baked light is stale for ${bake.set}: ${matched.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
+    if (!bake.config.aoOnly) return null;
+  }
+  for (let [o, geometry, entry] of matched) {
     if (used.has(geometry)) geometry = geometry.clone();
     used.add(geometry);
     if (geometry !== o.geometry) made.push(geometry);
@@ -130,17 +153,20 @@ export async function applyBake(set, url, renderer) {
     let material = materials.get(o.material);
     if (!material) {
       const ground = shade && (shade.test(o.material.name) || shade.test(o.name));
-      material = (ground ? shadeOnly : patch)(o.material, uniforms);
-      material.lightMap = lamp;
+      if (bake.config.aoOnly) material = occluded(o.material, ao, bake.config.shade ?? .9);
+      else (material = (ground ? shadeOnly : patch)(o.material, uniforms)).lightMap = lamp;
       materials.set(o.material, material);
       made.push(material);
     }
     swapped.push(o);
     o.geometry = geometry;
     o.material = material;
-  });
-  if (stale.length || swapped.length !== bake.meshes.length) {
-    console.warn(`baked light is stale for ${bake.set}: ${swapped.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
+  }
+
+  if (bake.config.aoOnly) {
+    const release = set.dispose;
+    set.dispose = () => { [ao, ...made].forEach(x => x.dispose()); release?.(); };
+    return (set.bake = { meshes: swapped.length });
   }
 
   // Which live lights the map already holds, and what the lamps were worth when it was baked.
@@ -237,7 +263,7 @@ export async function applyBake(set, url, renderer) {
 
   const dispose = set.dispose;
   set.dispose = () => {
-    [lamp, sky, ao, ...made].forEach(x => x.dispose());
+    [...maps, ...made].forEach(x => x.dispose());
     dispose?.();
   };
   set.bake = { uniforms, gain, fill: uniforms.bakeFill.value, night, probe, meshes: swapped.length };

@@ -3,7 +3,11 @@ import * as THREE from 'three'
 import { fires, lamps } from '../shared/storm.js'
 import { sconceSites } from './lamps.js'
 
+// Hurricane lamps hung on the two strike walls. The street shader lights them.
+export const crateLanterns = [[1.15, 1.72, 24.04], [-1.15, 1.72, -24.14]]
+
 const lights = [
+  ...crateLanterns,
   ...lamps.map(l => [l.x - Math.sign(l.x) * 1.5, 4.4, l.z]),
   ...sconceSites.map(([x, z, nx, nz, y]) => [x + nx * .9, y, z + nz * .9]),
   ...fires.map(s => [s.x, s.y + .6, s.z])

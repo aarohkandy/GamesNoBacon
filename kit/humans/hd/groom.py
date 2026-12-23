@@ -53,10 +53,10 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(134, 72, 38), tip=(184, 108, 54), light=(216, 142, 78), grey=0.0, part=-.024, wave=.0016, seed=11,
+    "sil": dict(base=(76, 33, 13), tip=(107, 52, 21), light=(126, 71, 35), grey=0.0, part=-.024, wave=.0016, seed=11,
                 how="sil", side=.082, gloss=.40, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
         ("fringe", 76, 8, .0062, .0030, (4, 5, 6, 7, 8, 9, 10, 11), 1)]),
-    "mara": dict(base=(42, 30, 23), tip=(64, 47, 36), light=(96, 73, 56), grey=0.0, part=.019, wave=.0020, seed=3,
+    "mara": dict(base=(32, 22, 17), tip=(50, 36, 28), light=(76, 58, 45), grey=0.0, part=.019, wave=.0020, seed=3,
                  how="mara", gloss=.55, fill=.96, fat=1.3, layers=[
         ("under", 90, 10, .0170, .0018, (0, 1, 2, 3, 4, 5), 1),
         ("body", 166, 10, .0090, .0062, (2, 4, 6, 7, 8, 9), 1),
@@ -66,9 +66,9 @@ GAME = {
         ("fly", 30, 6, .0030, .012, (12, 13), 1),
         ("hairline", 120, 3, .0032, .0006, (14, 15), 1),
         ("baby", 320, 2, .0022, .0003, (12, 13), 1)]),
-    "teo": dict(base=(33, 25, 20), tip=(52, 40, 30), light=(76, 60, 46), grey=0.0, part=-.030, wave=.0008, seed=23,
+    "teo": dict(base=(28, 21, 18), tip=(45, 35, 27), light=(66, 52, 41), grey=0.0, part=-.030, wave=.0008, seed=23,
                 how="sil", side=.052, length=.48, gloss=.45, fill=.96, layers=cast(240, 520, 320, 300, 240, 60, 3)),
-    "ines": dict(base=(64, 52, 43), tip=(92, 78, 66), light=(130, 112, 96), grey=.42, greyc=(186, 182, 174), part=.017,
+    "ines": dict(base=(67, 55, 47), tip=(97, 84, 72), light=(136, 120, 105), grey=.42, greyc=(194, 194, 190), part=.017,
                  wave=.0018, seed=31, how="mara", tuck=False, cut=-.090, cross=.0008, gloss=.55, fill=.93, fat=1.3, layers=[
         ("under", 90, 10, .0170, .0022, (0, 1, 2, 3, 4, 5), 1),
         ("body", 166, 10, .0090, .0075, (2, 4, 6, 7, 8, 9), 1),
@@ -77,7 +77,7 @@ GAME = {
         ("fringe", 34, 10, .0046, .0040, (4, 6, 7, 8, 9, 10), 1),
         ("fly", 14, 8, .0015, .008, (12, 13), 1),
         ("baby", 220, 2, .0022, .0003, (12, 13), 1)]),
-    "oda": dict(base=(168, 163, 156), tip=(204, 200, 193), light=(230, 227, 221), grey=.75, greyc=(214, 211, 205),
+    "oda": dict(base=(143, 139, 133), tip=(174, 170, 164), light=(196, 194, 189), grey=.75, greyc=(183, 180, 175),
                 part=.008, wave=.0042, seed=47, how="back", tuck=False, cut=-.078, gloss=.45, fill=.55, layers=[
         ("hairline", 190, 6, .0036, .0012, (8, 9, 10, 11, 14, 15), 1),
         ("sides", 120, 10, .0052, .0075, (8, 9, 10, 11), 1),
@@ -707,7 +707,7 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         streak, grain = noise(3, 14), noise(5, 7)
         front = smooth_np(95, 55, np.abs(np.degrees(th)))[None, :]  # the line you see on a face fades in over 1.5 cm
         deep = np.clip((e + 2.0 + 2.5 * front) / (5.0 + 4.0 * front), 0, 1)
-        under = (.10 * smooth_np(-6.0, .5, e) * (.3 + 1.4 * grain * streak) + (st["fill"] - .10) * deep * deep * (3 - 2 * deep))
+        under = (.07 * smooth_np(-4.0, 1.0, e) * (.6 + .8 * grain) + (st["fill"] - .10) * deep * deep * (3 - 2 * deep))
         under = np.clip(under * smooth_np(0, .02, v), 0, 1).astype(np.float32)
         base, tip = (np.array(st[k], np.float32) / 255 for k in ("base", "tip"))
         if st.get("grey"):

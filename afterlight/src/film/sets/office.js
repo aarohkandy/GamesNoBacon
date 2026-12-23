@@ -86,7 +86,7 @@ export default async function office(kit, name = 'office') {
     ...(vault ? [[WIDE, .9, .1, CX, .45, Z0 - .05]] : [[WIDE, H, .1, CX, H / 2, Z0 - .05]]),
   ]);
 
-  const fill = new T.HemisphereLight(vault ? 0xa08868 : 0x8298a8, 0x6a4a30, 1.7);
+  const fill = new T.HemisphereLight(vault ? 0xa08868 : 0x8298a8, 0x6a4a30, 1.25);
   const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2);
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
@@ -98,7 +98,7 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: 16, fill: 1.7, lamps: 1, exposure: 1.25 },
+    night: { pane: [.6, .8, 1.15], spill: 20, fill: 1.25, lamps: 1, exposure: 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
     day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3 },
   };
@@ -259,7 +259,8 @@ function shell(kit, batch, group, r, { vault, ward }) {
   // The door out, behind whoever stands before the desk.
   batch.add('walnut', round(1.02, 2.2, .07), { p: [-.9, 1.1, Z1 - .04], tint: 0xb0a090 });
   for (const y of [.55, 1.45]) batch.add('walnut', round(.76, .62, .03), { p: [-.9, y, Z1 - .085], tint: 0x8a7a70 });
-  batch.add('glassDark', box(.66, .3, .012), { p: [-.9, 1.98, Z1 - .08] });
+  // The corridor lamp is still burning behind the frosted light over the door.
+  batch.add('glassLit', new T.PlaneGeometry(.66, .3), { p: [-.9, 1.98, Z1 - .09], r: [0, PI, 0], tint: new T.Color(.6, .55, .48), keepUV: true });
   batch.add('brass', new T.SphereGeometry(.033, 10, 8), { p: [-.52, 1.05, Z1 - .11] });
 }
 

@@ -11,6 +11,9 @@
 const still = (p, at) => ({p, at});
 const move = (from, to, fov, secs, extra) => ({from, to, fov, secs, ...extra});
 
+const upStairs = move(still([1.7, 1.5, 2.8], [0, 1.75, -4.5]), still([1.55, 1.48, 2.5], [0, 1.85, -4.8]), 40, 9);
+const upLeft = move(still([-1.7, 1.45, 2.4], [.4, 1.85, -5]), still([-1.55, 1.45, 2.2], [.4, 1.95, -5]), 38, 9);
+const atSil = move(still([1.35, 1.62, 1.6], [-.45, 1.55, -1]), still([1.25, 1.62, 1.5], [-.45, 1.56, -1]), 36, 8);
 const home = move(still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), 38, 12);
 const eyes = move(still([.6, 1.56, 1.45], [-1.2, 1.55, -.55]), still([.45, 1.57, 1.3], [-1.2, 1.57, -.55]), 26, 5);
 
@@ -36,6 +39,10 @@ export const moves = {
     // held back: the watchman's face does not survive a close shot
     2:move(still([-.9, 1.85, 1], [-1.75, 1.8, -3.2]), still([-1, 1.82, .6], [-1.75, 1.8, -3.2]), 32, 6),
   },
+  // the hill stairs are what these lines are about: every one of them looks up the flight
+  rush:{0:upStairs, 1:atSil, 2:upLeft, 3:upStairs},
+  line:{0:upLeft, 1:atSil, 2:upStairs},
+  undertow:{0:upStairs, 1:upLeft, 2:atSil},
   mooring:{0:move(still([1.3, 1.75, 3], [4.3, .85, 0]), still([1.65, 1.6, 2.55], [4.3, .85, .1]), 36, 7)},
 };
 

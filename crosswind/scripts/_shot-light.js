@@ -18,7 +18,8 @@ const all = [
   ['gallery',17.1,-10.1,-1.23,-.04], ['metro',9.67,11,-1.61,.04], ['north',0,-29,Math.PI,.04], ['side-b',24.4,-4.22,.15,.06], ['foe',1.2,22,0,0], ['car',-.3,18.7,1.58,-.1], ['car2',6.2,-6,.5,-.12]
 ]
 const only = (process.env.VIEWS || '').split(',').filter(Boolean)
-const shots = { storm: only.length ? all.filter(v => only.includes(v[0])) : all }
+const shots = { storm: only.length ? all.filter(v => only.includes(v[0])) : all, ridge: [['start',...start(ridgeSpawns.a[0])], ['cable',-32,9,1.23,.1], ['platform',-23,-4.5,.38,.1],
+  ['north',...start(ridgeSpawns.b[0])], ['gallery',20.2,-.8,0,0], ['hall',20.2,-7,2.3,-.05]] }
 if (maps.some(id => !Object.hasOwn(shots, id))) throw new RangeError('Expected storm, ridge, cape or outdoors')
 await mkdir('artifacts', { recursive: true })
 const outDir = await mkdtemp(join(process.cwd(), 'artifacts', 'survey-'))

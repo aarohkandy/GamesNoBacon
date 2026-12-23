@@ -3,6 +3,7 @@
 import * as T from 'three';
 import * as L from './lib.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
+import { createCity } from './city.js';
 
 const { box, cyl, tube, rod, V } = L;
 const PI = Math.PI;
@@ -210,10 +211,10 @@ export default async function wheelhouse(kit) {
 
   const shore = new T.Group();
   group.add(shore);
-  L.createCity(kit, shore, {
-    waterY: -3.92, seed: 21, pane: 2.4, haze: true,
-    arcs: [[0, -75, 130, 0, 3], [-60, -10, 110, PI / 2, 2], [58, -16, 90, -PI / 2, 2], [0, 70, 110, PI, 2],
-      [-55, -65, 45, PI / 4, 2], [55, -62, 45, -PI / 4, 2], [55, 55, 45, -3 * PI / 4, 1], [-55, 55, 45, 3 * PI / 4, 1]],
+  createCity(kit, shore, {
+    waterY: -3.92, seed: 21, fog, time,
+    arcs: [[0, -75, 130, 0], [-60, -10, 110, PI / 2], [58, -16, 90, -PI / 2], [0, 70, 110, PI],
+      [-55, -65, 45, PI / 4], [55, -62, 45, -PI / 4], [55, 55, 45, -3 * PI / 4], [-55, 55, 45, 3 * PI / 4]],
   });
 
   group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, 1));

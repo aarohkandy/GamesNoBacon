@@ -5,30 +5,23 @@
 Output: `kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.json}` (about 1 to 2 MB a set).
 Re-run after the set's geometry or lights change: a mesh whose vertex count or shape hash differs keeps its live light and warns.
 
-## Hook up (set owner, Afterlight: sets/index.js)
-    cp kit/bake/apply.js  GamesNoBacon/afterlight/src/film/sets/baked.js
-    cp -R kit/bake/maps/afterlight/. GamesNoBacon/afterlight/assets/bake/
-In `sets/index.js`:
+## Hook up (Afterlight: already done, film.js calls applyBake for every set)
+    cp kit/bake/apply.js GamesNoBacon/afterlight/src/film/baked.js
+    cp -R kit/bake/maps/afterlight/<set> GamesNoBacon/afterlight/assets/bake/
+A set with no maps keeps its live lighting. A set where any mesh no longer matches also stays wholly live, with a warning.
 
-    import { applyBake } from './baked.js';
-    // last line of createSet, just before `return set`:
-    await applyBake(set, new URL('../../../assets/bake/' + name + '/', import.meta.url).href, renderer);
-
-Nothing else. A set with no maps keeps its live lighting. It wraps `set.update`, `set.light` and `set.dispose`.
-
-## Hook up (Crosswind, Blackwater: in storm-scene.js, after `await materialsReady()`)
+## Hook up (Crosswind, Blackwater: done, in storm-scene.js after `pools(scene)`)
     cp kit/bake/apply.js GamesNoBacon/crosswind/client/baked.js
-    cp -R kit/bake/maps/crosswind/blackwater GamesNoBacon/crosswind/public/light/blackwater
+    cp kit/bake/maps/crosswind/blackwater/{bake.json,uv.bin,ao.webp} GamesNoBacon/crosswind/public/light/blackwater/
 
     import { applyBake } from './baked.js'
-    const baked = { group: scene, practicals: [], muted: lamps.lights, hide: [] }   // muted: the two roaming street lamps
-    await applyBake(baked, '/light/blackwater/', renderer)
-    // every frame, in update():
-    if (baked.bake) { baked.bake.gain.lamp = lit ? 1 : 0; baked.update(t, 0, eye) }
+    if (!new URLSearchParams(location.search).has('nobake')) await applyBake({ group: scene }, '/light/blackwater/', renderer)
 
-Avenue lamps are their own map, so the fusebox blackout is `gain.lamp = 0`. Left live: fires, the tram, rail signals,
-every `Change /` group, the moon's direct light and shadow, the pooled interior light. Lightmapped surfaces ignore the
-probe grid's irradiance and the hemisphere; people still get both. Meshes are matched by name and vertex count.
+On by default. Off: `?nobake` in the address, or delete `public/light/blackwater`. `config.aoOnly` in bake.json: the game
+keeps all its own light; the path-traced occlusion only darkens indirect light (three's `aoMap`), so nothing is added,
+nothing is counted twice and the fusebox blackout needs no code. Not in the bake, because a match changes them:
+everything `city-changes.js` builds (chandlery walls and boards, burnt passage, paraffin drum, crane crates and slings,
+flood water, fusebox and dock lamp), plus the tram, rail signals and fires.
 
 ## What is baked, what stays live
 - Baked: fixed lamps and fills with no shadow map (direct + bounce, soft shadows), hemisphere (as sky through the windows),

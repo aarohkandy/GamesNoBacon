@@ -106,7 +106,7 @@ export function bakeStationLight(group, lights, low) {
     mesh.material.aoMapIntensity=.93
   }
   deck.material.lightMap=map
-  deck.material.lightMapIntensity=4
+  deck.material.lightMapIntensity=3
   paving.material.lightMap=map
   paving.material.lightMapIntensity=3.4
 }
@@ -128,6 +128,7 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     paint.normalScale.setScalar(.48)
     paint.metalness=.33
     paint.roughness=.8
+    if (name==='deck') { paint.roughness=.97; paint.metalness=.08 }
   } else if (name==='timber' || name==='stone') {
     Object.assign(paint,scanMaps(name))
     const wood = name==='timber'
@@ -145,6 +146,6 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     mesh.castShadow=false
   } else if (name==='glow') {
     paint.emissive.set(0xffc084)
-    paint.emissiveIntensity=1.7
+    paint.emissiveIntensity=1.3
   }
 }

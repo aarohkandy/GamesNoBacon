@@ -52,7 +52,7 @@ function pylon(mesh, x, top) {
 
 function cabin(scene) {
   const cab = new District()
-  const red = 0xe64628, cream = 0xffedcc, glass = 0x234059, frame = 0x252c36
+  const red = 0xe64628, cream = 0xffedcc, frame = 0x252c36
   // Origin is the hanger's grip. The body hangs beneath and can rock about it.
   cab.box(0, -.074, 0, 1.03, .23, .22, frame)
   cab.span(v(.22, -.1, 0), v(-.18, -.88, 0), .08, steel)
@@ -60,7 +60,6 @@ function cabin(scene) {
   cab.box(0, -1.45, 0, 1.61, .22, .6, frame)
   cab.box(0, -1.65, 0, 2.78, .24, 2.27, red)
   cab.box(0, -1.48, 0, 2.68, .125, 2.15, snow)
-  cab.box(0, -2.38, 0, 2.6, 1.28, 2.1, glass)
   cab.box(0, -3.3, 0, 2.66, .66, 2.17, red)
   cab.box(0, -3.04, 0, 2.69, .13, 2.19, cream)
   cab.box(0, -3.69, 0, 2.28, .17, 1.96, frame)
@@ -72,7 +71,13 @@ function cabin(scene) {
     cab.box(1.344 * side, -3.32, 0, .036, .34, .092, cream)
     cab.box(1.346 * side, -3.32, 0, .036, .092, .34, cream)
   }
-  return cab.finish(scene, 'Pass gondola')
+  const car = cab.finish(scene, 'Pass gondola')
+  // Lit from inside, so the cars read as warm lanterns against the dusk.
+  const windows = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.28, 2.1),
+    new THREE.MeshBasicMaterial({ color: 0xffc084 }))
+  windows.position.y = -2.38
+  car.add(windows)
+  return car
 }
 
 function cableway(scene, quality) {

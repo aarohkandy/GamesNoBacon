@@ -3,6 +3,7 @@
 // Also exports the sunk roofs and the three skies that tower.js shares.
 import * as T from 'three';
 import * as L from './lib.js';
+import { createCity } from './city.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -293,8 +294,8 @@ export default async function heights(kit) {
     return mesh;
   });
 
-  L.createCity(kit, group, { haze: true, pane: 1.7,
-    waterY: WATER - .4, seed: 33,
+  createCity(kit, group, {
+    waterY: WATER - .4, seed: 33, fog, time,
     arcs: [[0, -62, 120, 0, 3], [-55, -8, 90, PI / 2, 2], [56, -10, 90, -PI / 2, 2], [0, 60, 110, PI, 2],
       [-46, -48, 40, PI / 4, 2], [46, -46, 40, -PI / 4, 2], [44, 44, 40, -3 * PI / 4, 1], [-44, 44, 40, 3 * PI / 4, 1]],
   });

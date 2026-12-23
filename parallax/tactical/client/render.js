@@ -33,6 +33,8 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.info.autoReset = false
+  // Asking for a shader's error log waits for the driver to finish compiling it, on the main thread.
+  renderer.debug.checkShaderErrors = false
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false

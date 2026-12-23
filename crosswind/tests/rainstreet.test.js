@@ -125,7 +125,7 @@ test('batched streets cover the outside and every interior at its expected heigh
       const update = buildRainStreet(scene, quality)
       update(8.44, viewpoint())
       const group = scene.getObjectByName('Blackwater wet streets')
-      assert.equal(group.children.length,9)
+      assert.equal(group.children.length,8)
       let triangles = 0
       for (const mesh of group.children) {
         const geometry = mesh.geometry

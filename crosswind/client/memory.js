@@ -113,6 +113,8 @@ export function buildMemory(scene, ground = () => 0) {
   }
   caps.castShadow = true
   caps.name = 'Memory / caps'
+  // The colours exist from the start: adding them at the first death would mean a new shader.
+  caps.setColorAt(0, new THREE.Color())
   rings.name = 'Memory / chalk'
   const label = document.createElement('div')
   label.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:4;pointer-events:none;' +

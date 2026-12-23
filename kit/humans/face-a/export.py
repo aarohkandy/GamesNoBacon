@@ -272,6 +272,7 @@ for name, mat, mats, cell in (('teeth', tm, 'M_Teeth', 0), ('tongue', gm, 'M_Gum
         used = sorted({i for f in nf for i in f}); r = {o: n for n, o in enumerate(used)}
         ids, faces, uvs = ids[used], [[r[i] for i in f] for f in nf], np.array(nu)
     P, faces, uvs, deltas, jd, _ = cluster(ids, faces, uvs, cell)
+    P = P - np.array((0, 0, ROLES[role].get('teethback', 0)))  # a wide open smile must not push teeth through the lip
     make(name, P, faces, uvs, mat, deltas, weights(P, jd))
 
 em = material(f'eyes_{role}', save(read_png(out(role, 'sclera.png')), 'eye'), rough=.12)

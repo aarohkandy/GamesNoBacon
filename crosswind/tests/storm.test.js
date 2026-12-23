@@ -118,7 +118,8 @@ test('Batched street furniture scales to quality and registers distinct worn rel
     update(.2)
     assert.notEqual(light.material.color.r,intensity)
     counts.push(total)
-    assert.ok(total<40000)
+    // One draw call per surface either way. Low stays lean; above it the rubble is laid brick by brick.
+    assert.ok(total<(quality==='low' ? 40000 : 70000))
   }
   assert.ok(counts[0]<counts[1]*.65)
 })

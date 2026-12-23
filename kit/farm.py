@@ -500,24 +500,38 @@ def mpfb_missing(box):
 def pick_box(kind):
     """render-2 while it has a free place, then render-1, then whichever queue is shortest for its size."""
     ask = (f"systemctl list-units 'farm-{kind}-*' --state=active,activating --no-legend | wc -l; "
-           "df --output=avail -k / | tail -1; pgrep -fc '^/blender-real/'")
-    waiting = []
+           "df --output=avail -k / /dev/shm | tail -n 2; pgrep -fc '^/blender-real/'")
+    waiting, low, full, silent = [], [], [], []
     for box in sorted(BOXES, reverse=True):  # render-2 first
         if not ready(box) or (kind == "blender" and mpfb_missing(box)):
             continue
         r = ssh(box, ask, tries=1)
         lines = r.stdout.decode().split()
-        if len(lines) < 3:
-            continue  # asleep or unreachable: only woken if nothing else answers
-        jobs, free, blenders = map(int, lines[:3])
+        if len(lines) < 4:
+            silent.append(box)  # asleep or unreachable: only woken if nothing else answers
+            continue
+        jobs, free, ram, blenders = map(int, lines[:4])
         limits, (_, bn) = BOXES[box][5], BOXES[box][4]
         if free < 1500000:
             print(f"farm: WARNING {box} has {free / 1e6:.1f} GB of disk free, not sending work there")
+        elif ram < 10e6:
+            full.append(box)
+        elif ram < 25e6:
+            print(f"farm: {box} has only {ram / 1e6:.0f} GB free on its RAM disk")
+            low.append((-ram, box))
         elif jobs < limits[kind] and (kind != "blender" or blenders < bn):  # a test job may hold a Blender place
             return box
         else:
             waiting.append((jobs / max(1, limits[kind]), box))
-    return min(waiting)[1] if waiting else "render-1"
+    if waiting:
+        return min(waiting)[1]
+    if silent:
+        return silent[0]
+    if low:
+        return min(low)[1]
+    if full:
+        die(f"NOT STARTED: under 10 GB free on the RAM disk (/dev/shm) of {', '.join(full)}. Try again later.")
+    return "render-1"
 
 
 SETUP = r"""set -e
@@ -769,6 +783,7 @@ def main():
                 f"{any_of('-path', [f'GamesNoBacon/*/{t}/*' for t in trees])} {any_of('-name', ['*.' + e for e in images])} \\) "
                 "-exec cp -al --parents -t $J/gb {} +")
     prep = f"""set -e; B=$HOME/gamesnobacon; R={R}; J={J}; export PATH=$B/tools/node/bin:$PATH
+[ $(df --output=avail -k /dev/shm | tail -1) -ge 10000000 ] || exit 93
 mkdir -p $R/base $R/jobs $B/lock $B/live; find $R/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
 mkdir -p $J/gb $J/private/tmp $J/apps/Blender.app/Contents/MacOS {' '.join('$J/' + shlex.quote(p) for p in pads)}
 ln -s {BLENDER} $J/apps/Blender.app/Contents/MacOS/Blender
@@ -785,6 +800,8 @@ touch $J/stamp"""
     r = ssh(box, prep, data=packed)
     phases = f"slot={t_gate - t0:.0f}s scan={t_up - t_gate:.0f}s up={time.time() - t_up:.0f}s sent={sent / 1e6:.1f}MB"
     packed.close()
+    if r.returncode == 93:
+        die(f"NOT STARTED: {box} has under 10 GB free on its RAM disk (/dev/shm). Try again later, or --box the other one.")
     if r.returncode:
         die("prepare failed: " + r.stderr.decode(errors="replace")[-600:])
     t1 = time.time()
@@ -838,6 +855,9 @@ tar --null -T outputs -cf -"""
                 got.append(dest)
     if rc == 0:
         ssh(box, f"rm -rf {J}")
+    elif rc != 125:  # it ended and its outputs are here: drop its copy of the game, keep log, rc and private
+        rest = "gb apps blender blender-wrap job.sh dirs stamp started outputs newer_live"
+        ssh(box, f"[ -e {J}/rc ] && cd {J} && rm -rf {rest}")
     for p in got[:40]:
         print("got", p)
     if len(got) > 40:
@@ -845,7 +865,7 @@ tar --null -T outputs -cf -"""
     with open(os.path.join(STATE, "farm.log"), "a") as f:  # one line per job: id, box, rc, timings, command
         waited = re.search(r"farm: waited (\d+) s", log)  # empty if the line scrolled off a long log
         f.write(f"{job} {box} rc={rc} wait={waited.group(1) + 's' if waited else '?'} {phases} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
-    result = "ok" if rc == 0 else f"TIMED OUT after {limit} s" if rc == 124 else "STOPPED: the unit ended without a result" if rc == 125 else f"FAILED ({rc}), job kept at {box}:{J}"
+    result = "ok" if rc == 0 else f"TIMED OUT after {limit} s" if rc == 124 else "STOPPED: the unit ended without a result" if rc == 125 else f"FAILED ({rc}), log, rc and private files kept at {box}:{J}"
     print(f"farm: {result}; prep {t1 - t0:.1f}s, run {t2 - t1:.1f}s, fetch {time.time() - t2:.1f}s, {len(got)} files. "
           "Server frames say nothing about Mac frame rate.")
     sys.exit(rc)

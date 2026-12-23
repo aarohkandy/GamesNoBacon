@@ -429,8 +429,8 @@ function buildShop(scene, sparks, puffs, shop) {
   const soot = new THREE.MeshBasicMaterial({ map: sootTexture(), transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -3 })
   const char = paint('timber', 0x3a2e26, 1.4, { roughness: .95 })
-  const ash = paint('concrete', 0x2a2724, 1.1)
-  const scorched = paint('brick', 0x8a6a5a, 1)
+  const ash = shop.daylight ? paint('concrete', 0x8a8278, 2.2) : paint('concrete', 0x2a2724, 1.1)
+  const scorched = paint('brick', 0x8a6a5a, shop.daylight ? 2.4 : 1)
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, .75, .07), toneMapped: false })
   const burnt = kit()
   // Linings stand just inside the two walls so the passage reads as gutted.
@@ -471,6 +471,52 @@ function buildShop(scene, sparks, puffs, shop) {
   }
   scene.add(shell)
 
+  // A way through must read as burnt out, not as a corridor: a charred doorframe, the cask's bent hoops,
+  // and coals that stay alight until the round ends.
+  let ruin = null, coals = null, coalGlow = null, lit = null
+  if (shop.daylight) {
+    const black = paint('timber', 0x3a2a1e, 2, { roughness: .92 })
+    const hoop = paint('rust', 0x8a6a54, 2.6, { metalness: .45 })
+    const frame = kit()
+    for (const [z, s] of [[z1, 1], [z0, -1]]) {
+      for (const side of [-1, 1]) {
+        frame.box(black, .2, 2.95, .22, cx + side * 1.13, 1.47, z + s * .15, 0, 0, side * .012)
+        for (let i = 0; i < 7; i++) {
+          const len = .16 + hash(i + side * 7 + s) * .34
+          frame.add(new THREE.ConeGeometry(.055, len, 4), black, cx + side * (1.04 - len / 2), .32 + i * .39 + hash(i) * .12, z + s * .17,
+            0, 0, side * (Math.PI / 2 + (hash(i + 3) - .5) * .9))
+        }
+      }
+      frame.box(black, 2.46, .26, .22, cx, 3, z + s * .15, 0, 0, .03)
+      for (let i = 0; i < 9; i++) {
+        const len = .15 + hash(i + 50 + s) * .45
+        frame.add(new THREE.ConeGeometry(.055, len, 4), black, cx - .9 + i * .22, 2.9 - len / 2, z + s * .16, Math.PI, 0, (hash(i + 9) - .5) * .5)
+      }
+    }
+    const bent = () => {
+      const ring = new THREE.TorusGeometry(.34, .025, 6, 40)
+      const at = ring.getAttribute('position')
+      for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i), at.getY(i) * .72, at.getZ(i) + Math.max(0, at.getX(i)) ** 2 * 2)
+      ring.computeVertexNormals()
+      return ring
+    }
+    frame.add(bent(), hoop, cx + .45, .05, z1 + .9, -Math.PI / 2, 0, .5)
+    frame.add(bent(), hoop, cx - .72, .28, z1 + .42, -.35, .7, 0)
+    ruin = frame.group('burnt doorframe')
+    coalGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .46, .03), toneMapped: false })
+    const dull = new THREE.MeshBasicMaterial({ color: new THREE.Color(.34, .12, .012), toneMapped: false })
+    const embers = kit()
+    for (let i = 0; i < 260; i++) {
+      const z = z1 + 1.15 - hash(i + 71) ** 1.2 * (d + 1.2)
+      embers.add(new THREE.IcosahedronGeometry(.012 + hash(i + 70) ** 2 * .045, 0).scale(1.4, .45, 1), i % 3 ? dull : coalGlow,
+        cx + (hash(i + 72) - .5) * (w - .4), (z > z1 ? .018 : .128) + hash(i + 73) * .012, z, 0, hash(i) * 6, 0)
+    }
+    coals = embers.group('embers')
+    for (const o of coals.children) o.castShadow = o.receiveShadow = false
+    ruin.visible = coals.visible = false
+    scene.add(ruin, coals)
+  }
+
   const [whole, husk] = shop.vessel(scene, iron)
   whole.position.set(cx, 0, z1 + .45)
   husk.position.copy(whole.position)
@@ -486,8 +532,15 @@ function buildShop(scene, sparks, puffs, shop) {
   const light = new THREE.PointLight(0xffa459, 0, 11, 2)
   scene.add(light)
   let smokeAt = 0
-  return function update(age, t, dt) {
+  return function update(age, t, dt, pending, game) {
     const started = age > 0, burning = started && age < 12, open = age >= 12
+    if (ruin) {
+      if (!started) lit = null
+      else if (lit === null && game) lit = game.round
+      ruin.visible = open
+      coals.visible = open && game?.round === lit
+      coalGlow.color.setRGB(1.3, .46, .03).multiplyScalar(.8 + .2 * Math.sin(t * 3.1) * Math.sin(t * 7.3))
+    }
     solid.visible = !open
     // The boards char, sag and give way through the last third of the burn.
     shutters.visible = !open && age < 10.5
@@ -518,9 +571,10 @@ function buildShop(scene, sparks, puffs, shop) {
     }
     const flicker = 1 + .16 * Math.sin(t * 9.3) + .1 * Math.sin(t * 17.7)
     // Once it is open, the light moves to the far mouth: a bright exit reads as a way through.
-    light.position.set(cx, burning ? 1.7 : 2.7, burning ? z1 + .8 : z0 - 1)
-    light.color.set(open ? 0xaec4ee : 0xffa459)
-    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 22 : 0
+    // (The bonded store opens by day: its far mouth is daylight, low enough to rake the floor.)
+    light.position.set(cx, burning ? 1.7 : shop.daylight ? 1.9 : 2.7, burning ? z1 + .8 : shop.daylight ? z0 + .7 : z0 - 1)
+    light.color.set(!open ? 0xffa459 : shop.daylight ? 0xfff0da : 0xaec4ee)
+    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? shop.daylight ? 40 : 22 : 0
     glow.color.setRGB(4.2, .75, .07).multiplyScalar(.75 + .25 * flicker)
   }
 }
@@ -562,7 +616,7 @@ function stencilPaint(lines) {
 }
 
 // One crate, instanced. Base at the origin, 1.06 x .79 x .86.
-function crateMeshes(scene, count, wood, batten, iron, stencil) {
+function crateMeshes(scene, count, wood, batten, iron, stencil, brace = true) {
   const k = kit()
   const W = 1.06, H = .79, D = .86
   k.box(wood, W - .05, H - .05, D - .05, 0, H / 2, 0)
@@ -572,7 +626,8 @@ function crateMeshes(scene, count, wood, batten, iron, stencil) {
   }
   for (const x of [-W / 2 + .035, W / 2 - .035]) for (const z of [-D / 2 + .035, D / 2 - .035]) k.box(batten, .075, H, .075, x, H / 2, z)
   for (const s of [-1, 1]) {
-    k.box(batten, 1.12, .09, .018, 0, H / 2, s * (D / 2 - .012), 0, 0, s * .6)
+    // Under a net the diagonal braces would read as more lattice.
+    if (brace) k.box(batten, 1.12, .09, .018, 0, H / 2, s * (D / 2 - .012), 0, 0, s * .6)
     k.add(new THREE.PlaneGeometry(.74, .55), stencil, 0, H / 2, s * (D / 2 + .004), 0, s > 0 ? 0 : Math.PI, 0)
   }
   k.box(iron, .05, H + .01, D + .012, -.27, H / 2, 0)
@@ -871,9 +926,9 @@ function drapedNet(into, mat, side) {
 // The cargo net slung under the Portico. Cut it and eight metres of crates shut the passage.
 function buildNet(scene, sparks, puffs) {
   const iron = paint('rust', 0x565c60, 1.5, { metalness: .65 })
-  const rope = paint('timber', 0xd2bd8c, 2.8)
-  const wood = paint('timber', 0xd4c2a4, 3.2)
-  const batten = paint('timber', 0x8a6a48, 2.6)
+  const rope = paint('timber', 0xf0dcab, 5.5)
+  const wood = paint('timber', 0xb4b2a6, 4)
+  const batten = paint('timber', 0x8d877a, 3.4)
   const stencil = stencilPaint(['CAPE SOLIS', 'BONDED', 'LOT 12 - 25 CWT'])
   const crates = []
   for (let layer = 0; layer < 3; layer++) for (let col = 0; col < 8; col++) for (let row = 0; row < 2; row++) {
@@ -881,7 +936,7 @@ function buildNet(scene, sparks, puffs) {
     crates.push({ x: -3.5 + col, z: 18.875 + row * .75, y: layer * .8, hung: layer === 2 && [1, 2, 5, 6].includes(col),
       yaw: (hash(i + 3) - .5) * .07 })
   }
-  const meshes = crateMeshes(scene, crates.length, wood, batten, iron, stencil)
+  const meshes = crateMeshes(scene, crates.length, wood, batten, iron, stencil, false)
 
   const fixed = kit()
   for (const x of [-3.93, 3.93]) fixed.box(iron, .1, .3, .2, x, 1.25, 19.2)
@@ -966,8 +1021,9 @@ function buildSluice(scene, puffs) {
   post.cyl(iron, .12, .15, 1.1, 16.6, .55, 13)
   post.cyl(iron, .22, .24, .07, 16.6, .035, 13)
   post.cyl(brass, .05, .05, .3, 16.42, 1.15, 13, 0, 0, Math.PI / 2)
-  for (const z of [12.42, 13.58]) post.box(iron, .1, 1.75, .09, 17.02, .87, z)
-  post.box(iron, .12, .1, 1.3, 17.02, 1.72, 13)
+  const oak = paint('timber', 0xaeb0a8, 3.6, { roughness: .9 })
+  for (const z of [12.4, 13.6]) post.box(oak, .14, 1.78, .13, 17.02, .89, z)
+  post.box(oak, .17, .15, 1.36, 17.02, 1.74, 13)
   for (let i = 0; i < 9; i++) post.box(iron, 1.1, .025, .06, 15.75, .03, 12.5 + i * .125)
   scene.add(post.group('sluice post'))
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(.46, .29), new THREE.MeshStandardMaterial({ map: plate, roughness: .3 }))
@@ -984,7 +1040,7 @@ function buildSluice(scene, puffs) {
   axle.rotation.y = Math.PI / 2
   axle.add(wheel)
   const lift = kit()
-  lift.box(red, .07, .85, 1.1, 0, 0, 0)
+  for (let i = 0; i < 4; i++) lift.box(oak, .08, .2, 1.08, 0, -.32 + i * .213, 0)
   for (const y of [-.25, .1]) lift.box(iron, .1, .07, 1.12, 0, y, 0)
   lift.cyl(brass, .018, .018, .9, 0, .85, 0)
   const gate = lift.group('sluice gate')
@@ -995,40 +1051,62 @@ function buildSluice(scene, puffs) {
   const geo = new THREE.PlaneGeometry(wide, zone.maxZ - zone.minZ)
   geo.rotateX(-Math.PI / 2)
   geo.translate(-wide / 2, 0, 0)
-  // Pale over the paving at the edge, darkening to deep water, with a line of foam along the shore.
-  const depths = canvasTexture(512, 512, (g, w, h) => {
-    const trace = k => {
-      g.beginPath()
-      for (let i = 0; i <= 90; i++) {
-        const [u, v] = shore(i)
-        g[i ? 'lineTo' : 'moveTo']((.5 + (u - .5) * k) * w, (.5 + (v - .5) * k) * h)
-      }
-    }
-    g.fillStyle = '#0c272c'; g.fillRect(0, 0, w, h)
-    g.filter = 'blur(24px)'; g.strokeStyle = '#668a7e'; g.lineWidth = 104; trace(1); g.stroke()
-    g.filter = 'blur(1px)'; g.strokeStyle = '#dfe8e0'; g.lineWidth = 9; trace(.972); g.stroke()
-    g.strokeStyle = 'rgba(214,228,220,.55)'; g.lineWidth = 4; g.setLineDash([26, 38]); trace(.9); g.stroke()
+  // Clear shallow water. Colour and cover come from the depth, which runs out to nothing at the shore,
+  // with a thin band of wet stone beyond it and foam only where it pours in.
+  const across = zone.maxZ - zone.minZ
+  const shoreline = Array.from({ length: 97 }, (_, i) => {
+    const a = i / 96 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a)
+    const gate = Math.exp(-(Math.atan2(sn, c) ** 2) * 9) * .065
+    const reach = Math.min(1 / Math.abs(c), 1 / Math.abs(sn), 1.2) *
+      (.43 + gate - .022 * Math.sin(a * 5 + 1) - .016 * Math.sin(a * 11) - .014 * hash(i % 96))
+    return [(.5 + c * reach) * wide, (.5 + sn * reach) * across]
   })
-  const water = groundSheet(geo, { color: 0xffffff, map: depths, opacity: .9, rough: .08, metal: .12, bump: .3 })
-  water.mesh.position.set(16.6, .17, (zone.minZ + zone.maxZ) / 2)
+  const pool = canvasTexture(320, 192, (g, w, h) => {
+    const image = g.createImageData(w, h)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = (x + .5) / w * wide, pz = (y + .5) / h * across
+      let near = 1e9, inside = false
+      for (let i = 0; i < 96; i++) {
+        const [ax, az] = shoreline[i], [bx, bz] = shoreline[i + 1]
+        const dx = bx - ax, dz = bz - az
+        const u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)))
+        near = Math.min(near, (px - ax - dx * u) ** 2 + (pz - az - dz * u) ** 2)
+        if ((az > pz) !== (bz > pz) && px < ax + (pz - az) / dz * dx) inside = !inside
+      }
+      const depth = inside ? Math.sqrt(near) : -Math.sqrt(near)
+      const fill = smooth(0, 1.7, depth)
+      const wet = depth > 0 ? .34 * (1 - smooth(0, .3, depth)) : .34 * (1 - smooth(.08, .42, -depth))
+      const cover = .76 * fill ** .75
+      const alpha = wet + cover * (1 - wet)
+      const mix = alpha ? cover * (1 - wet) / alpha : 0
+      const red = 24 + ((112 - 86 * fill) - 24) * mix, green = 18 + ((138 - 66 * fill) - 18) * mix, blue = 12 + ((134 - 48 * fill) - 12) * mix
+      image.data.set([red, green, blue, alpha * 255], (y * w + x) * 4)
+    }
+    g.putImageData(image, 0, 0)
+    // Foam at the sluice mouth, thinning downstream.
+    for (let i = 0; i < 240; i++) {
+      const out = hash(i + 5) ** 1.7 * 2.3, a = (hash(i + 6) - .5) * 2.4
+      const x = (wide - .9 - Math.cos(a) * out) / wide * w, y = (4 + Math.sin(a) * out * .75) / across * h
+      const r = (.6 + hash(i + 7) * 2.2) * (1 - out / 3)
+      const fleck = g.createRadialGradient(x, y, 0, x, y, r)
+      fleck.addColorStop(0, 'rgba(232,240,234,' + (.85 - out * .28) + ')'); fleck.addColorStop(1, 'rgba(232,240,234,0)')
+      g.fillStyle = fleck; g.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+  })
+  const water = groundSheet(geo, { color: 0xffffff, map: pool, opacity: 1, rough: .05, metal: .1, bump: .16 })
+  water.mesh.material.alphaMap = null
+  water.mesh.material.envMapIntensity = 2.4
+  water.mesh.position.set(16.6, .035, (zone.minZ + zone.maxZ) / 2)
   water.mesh.name = 'Change / sluice flood'
-  // The water has a side to it: a skirt round the shore from the surface down to the stones.
-  const corners = [], faces = []
-  for (let i = 0; i <= 90; i++) {
-    const [u, v] = shore(i), x = (u - 1) * wide, z = (v - .5) * (zone.maxZ - zone.minZ)
-    corners.push(x, 0, z, x, -.2, z)
-    if (i < 90) faces.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
-  }
-  const side = new THREE.BufferGeometry()
-  side.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3))
-  side.setIndex(faces)
-  side.computeVertexNormals()
-  water.mesh.add(new THREE.Mesh(side, new THREE.MeshStandardMaterial({ color: 0x23403d, roughness: .08, transparent: true,
-    opacity: .75, depthWrite: false, side: THREE.DoubleSide })))
-  // Stones darken past the shore.
-  const wet = groundSheet(geo, { color: 0x17120e, opacity: .55, rough: .2, metal: 0, bump: .06 })
-  wet.mesh.position.set(16.6, .012, (zone.minZ + zone.maxZ) / 2)
-  wet.mesh.renderOrder = -3
+  // Leaves carried off from the gate show which way it runs.
+  const leaf = new THREE.CircleGeometry(.075, 6)
+  leaf.scale(1.5, .7, 1)
+  leaf.rotateX(-Math.PI / 2)
+  const leaves = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ roughness: .55, side: THREE.DoubleSide }), 120)
+  const tint = new THREE.Color(), float = new THREE.Object3D()
+  for (let i = 0; i < leaves.count; i++) leaves.setColorAt(i, tint.set([0x9a7a22, 0x6e7a2c, 0x8a4a1c, 0xb09a3a][i % 4]))
+  leaves.frustumCulled = false
+  leaves.visible = false
   const timber = paint('timber', 0x8d6c48, 2.2)
   const afloat = kit()
   for (const [i, [x, z]] of [[13.2, 12.4], [11.6, 14.2], [10.4, 11.9], [8.2, 13.6], [13.6, 14.4], [11.3, 10.3], [6.4, 11]].entries()) {
@@ -1042,16 +1120,14 @@ function buildSluice(scene, puffs) {
     g.beginPath(); g.moveTo(0, h)
     for (let x = 0; x <= w; x += 8) g.lineTo(x, 8 + hash(x) * 16)
     g.lineTo(w, h); g.fill()
-    g.fillStyle = 'rgba(214,230,222,.85)'
-    for (let x = 0; x < w; x += 6) g.fillRect(x, 40 + hash(x + 3) * 3, 6, 3)
   })
   const damp = new THREE.MeshStandardMaterial({ map: tide, transparent: true, depthWrite: false, roughness: .12, polygonOffset: true, polygonOffsetFactor: -4 })
   const tides = new THREE.Group()
   tides.name = 'Change / tide line'
   // South house face, then the planter's three wet sides.
   for (const [x, z, yaw, width] of [[9, 14.88, Math.PI, 10], [11.55, 10.42, 0, 3.6], [9.73, 9.7, -Math.PI / 2, 1.4], [13.37, 9.7, Math.PI / 2, 1.4]]) {
-    const band = new THREE.Mesh(new THREE.PlaneGeometry(width, .52), damp)
-    band.position.set(x, .26, z)
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(width, .26), damp)
+    band.position.set(x, .13, z)
     band.rotation.y = yaw
     tides.add(band)
   }
@@ -1065,7 +1141,7 @@ function buildSluice(scene, puffs) {
     return ring
   })
   scene.add(tides)
-  scene.add(water.mesh, wet.mesh, flotsam)
+  scene.add(water.mesh, flotsam, leaves)
   const sprays = [spray(scene, 2200, [16.2, .2, 13], [-3.4, 2.5, 0], [.5, .5, .8], .72, 61),
     spray(scene, 600, [15.4, .1, 13], [-1.2, 1.5, 0], [1.2, .9, 1.6], .4, 1999)]
   return function update(age, t, dt, pending, game) {
@@ -1075,12 +1151,21 @@ function buildSluice(scene, puffs) {
     gate.position.set(17.02, .46 + turned * .72, 13)
     water.mesh.visible = open
     water.mesh.scale.set(smooth(0, 3.5, age) * .97 + .03, 1, .25 + .75 * smooth(0, 2.5, age))
-    const level = .02 + .15 * smooth(0, 3.5, age)
+    const level = .014 + .022 * smooth(0, 3.5, age)
     water.mesh.position.y = level
-    wet.mesh.visible = open
-    wet.mesh.scale.set(water.mesh.scale.x * 1.06, 1, water.mesh.scale.z * 1.12)
-    flotsam.visible = age > 2.5
-    flotsam.position.y = level + Math.sin(t * 1.4) * .012
+    flotsam.visible = leaves.visible = age > 2.5
+    flotsam.position.set(Math.sin(t * .23) * .25, level - .012 + Math.sin(t * 1.4) * .008, 0)
+    if (leaves.visible) {
+      for (let i = 0; i < leaves.count; i++) {
+        const run = (hash(i + 1) * 11 + t * (.2 + hash(i + 2) * .22)) % 11
+        float.position.set(15.7 - run, level + .007, zone.minZ + .9 + hash(i + 3) * (across - 1.8) + Math.sin(t * .7 + i) * .1)
+        float.rotation.set(0, t * .25 + i * 2.3, 0)
+        float.scale.setScalar(.6 + hash(i + 4) * .8)
+        float.updateMatrix()
+        leaves.setMatrixAt(i, float.matrix)
+      }
+      leaves.instanceMatrix.needsUpdate = true
+    }
     tides.visible = age > 2
     const wading = (game?.players || []).filter(p => p.alive && p.y < .5 && inZone(zone, p))
     const stirred = age > 2.5 ? [...wading.map(p => [p.x, p.z]), [15.9, 13], [13.2, 12.4], [11.6, 14.2], [10.4, 11.9]] : []
@@ -1190,8 +1275,21 @@ function buildShutter(scene, puffs) {
     g.font = '800 82px Georgia, serif'; g.fillText('SHUTTER', w / 2, 78)
     g.font = '800 118px Georgia, serif'; g.fillText('HOLD E', w / 2, 180)
   })
+  const fixed = kit()
+  fixed.cyl(iron, .26, .26, 4.5, 20.7, 4.56, -.1, 0, 0, Math.PI / 2)
+  for (const x of [18.55, 22.85]) {
+    fixed.box(iron, .1, 4.85, .08, x, 2.42, .3)
+    fixed.box(iron, .1, 4.85, .08, x, 2.42, -.5)
+  }
+  fixed.box(iron, .42, .5, .18, 17.6, 1.15, .39)
+  // A caged lamp over the winch: you can see what it does, and what is under it.
+  fixed.box(iron, .1, .1, .34, 18.15, 2.66, .46)
+  const lit = lantern(fixed, 18.15, 2.56, .66, 5, 8)
+  cord(fixed, iron, [17.6, 1.4, .36], [18.45, 4.6, .34], .016)
+  cord(fixed, iron, [17.75, 1.4, .36], [18.6, 4.55, .34], .016)
+  scene.add(fixed.group('shutter gear'))
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.08, .54), new THREE.MeshStandardMaterial({ map: plate, roughness: .75 }))
-  sign.position.set(16.98, 1.76, .33)
+  sign.position.set(16.98, 1.86, .44)
   const spokes = kit()
   spokes.add(new THREE.TorusGeometry(.24, .028, 8, 24), red, 0, 0, 0)
   for (let i = 0; i < 3; i++) spokes.box(red, .46, .03, .03, 0, 0, 0, 0, 0, i * Math.PI / 3)
@@ -1314,16 +1412,8 @@ function buildColumn(scene, puffs) {
   const around = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const eye = new THREE.CubeCamera(.1, 90, around)
   eye.position.set(zone.x, .45, zone.z)
-  let mirrored = false
-  ice.mesh.onBeforeRender = (renderer, world) => {
-    if (mirrored) return
-    mirrored = true
-    const shadows = renderer.shadowMap.autoUpdate
-    renderer.shadowMap.autoUpdate = false
-    ice.mesh.visible = false
+  const capture = (renderer, world) => {
     eye.update(renderer, world)
-    ice.mesh.visible = true
-    renderer.shadowMap.autoUpdate = shadows
     ice.mesh.material.envMap = around.texture
     ice.mesh.material.needsUpdate = true
   }
@@ -1332,7 +1422,7 @@ function buildColumn(scene, puffs) {
   scene.add(ice.mesh)
   const sprays = [spray(scene, 2600, [-4, 2.3, -8], [0, 4.4, 0], [1.6, .9, 1.6], 1.05, 733),
     spray(scene, 500, [-3.12, 1.8, -8], [1.5, -.3, 0], [.4, .5, .5], .6, 2741)]
-  return function update(age, t, dt) {
+  function update(age, t, dt) {
     const open = age > 0
     icicles.visible = open && age > 1.5
     ice.mesh.visible = open
@@ -1345,6 +1435,8 @@ function buildColumn(scene, puffs) {
     }
     if (open && age < 4 && dt && Math.random() < dt * 6) puffs.puff(-4, 2.6, -8, 1, 0xdbe8f4, 1.3, 1.4, 2, .35)
   }
+  update.capture = capture
+  return update
 }
 
 // A loaded snow shed over Cliff Walk. Shoot the chain and it all comes down.
@@ -1482,8 +1574,8 @@ function buildDrift(scene, puffs) {
     // A rolling cloud of snow for as long as it is coming down, then a burst as it lands.
     cloud -= dt
     if (falling && age < 1.6 && cloud <= 0) {
-      cloud = .09
-      for (let n = 0; n < 3; n++) puffs.puff(-32 + (Math.random() - .5) * 6, hit ? .5 : 2.6 - (age - .5) * 3, -8.5, 1, 0xe4ebf6, 1.5, 1.2, 1.5, .5)
+      cloud = .06
+      for (let n = 0; n < 4; n++) puffs.puff(-32 + (Math.random() - .5) * 7, hit ? .4 + Math.random() : 2.8 - (age - .5) * 3, -8.5, 1, 0xeef3fc, 2.3, 1.4, 1.8, .7)
     }
     if (hit && !landed && age < 2.3) {
       for (let x = west + .8; x < west + box.w; x += 1.7) puffs.puff(x, .3, -7.9, 4, 0xf2f6fc, 2.2, 2.4, 2.6, .65)
@@ -1510,7 +1602,7 @@ const MAPS = {
       net: buildNet(scene, sparks, puffs),
       sluice: buildSluice(scene, puffs),
       bond: buildShop(scene, sparks, puffs, { name: 'bonded store', cx: -22.2, z0: -2, z1: 4.75, w: 2.4, high: 3.2, ceiling: 3.15,
-        wall: ['plaster', 0xd8d2c2, 1.15], sign: 'BONDED STORE No.2', plank: 0x52685c, vessel: rumCask })
+        wall: ['plaster', 0xd8d2c2, 1.15], sign: 'BONDED STORE No.2', plank: 0x52685c, vessel: rumCask, daylight: true })
     }
   }),
   ridge: (scene, sparks, puffs) => ({
@@ -1521,14 +1613,14 @@ const MAPS = {
 
 export function buildCityChanges(scene, map = 'storm') {
   const list = CHANGES[map]
-  const sparks = makeSparks(scene), puffs = makePuffs(scene)
+  const sparks = makeSparks(scene), puffs = makePuffs(scene, 120)
   const { tags: spots, parts } = MAPS[map](scene, sparks, puffs)
   const tags = makeTags(scene, spots)
   const since = list.map(() => Infinity)
   let seen = null, hp = [], last = 0
 
   // Returns true once the avenue is dark, for the lamps.
-  return function update(game, t, camera) {
+  function update(game, t, camera) {
     const dt = Math.min(.1, Math.max(0, t - last))
     last = t
     const mask = game?.city?.mask ?? 0
@@ -1573,4 +1665,11 @@ export function buildCityChanges(scene, map = 'storm') {
     const fuse = list.findIndex(c => c.kind === 'dark')
     return fuse >= 0 && age(fuse) > .15
   }
+  // Behind the loading screen, with the city still whole: whatever needs a picture of it takes one now.
+  update.capture = (renderer, camera) => {
+    if (!parts.column?.capture) return
+    update(null, 0, camera)
+    parts.column.capture(renderer, scene)
+  }
+  return update
 }

@@ -9,7 +9,7 @@ import { loadMotion, motionClips } from './kit/motion.js';
 import { createFace } from './kit/skin.js';
 import { createLips } from './kit/lips.js';
 import { dress } from './acting/cloth.js';
-import { wearHead, finishTeeth } from './acting/head.js';
+import { wearHead, finishTeeth, headFiles } from './acting/head.js';
 import { morpher, MOODS } from './acting/morphs.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // compressed heads
@@ -23,15 +23,15 @@ const PACE = {walk:1.3, run:2.9}; // the m/s that film.js calls rate 1
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp;
 // Resting eyelids. The mood's drooped lids come on top of every blink value: that droop is taken back
 // (only a sad line keeps a little), and these two, narrower in the eye, are held a touch wider.
-const OPEN = new Set(['teo', 'mara']);
+const OPEN = {teo:{blink:.07, wide:.12}, mara:{blink:.09, wide:.05}};
 function restLids(name, mesh) {
-  const d = mesh.morphTargetDictionary, v = mesh.morphTargetInfluences, wide = OPEN.has(name);
+  const d = mesh.morphTargetDictionary, v = mesh.morphTargetInfluences, own = OPEN[name];
   for (const side of ['Left', 'Right']) {
     const blink = d['eyeBlink' + side], squint = d['eyeSquint' + side], open = d['eyeWide' + side];
     let shut = 0;
-    if (blink !== undefined) v[blink] = shut = Math.max(wide ? .07 : 0, (v[blink] - .2) / .8);
-    if (squint !== undefined) v[squint] = wide ? .05 : .04;
-    if (open !== undefined) v[open] = wide ? .12 * (1 - shut) : 0;
+    if (blink !== undefined) v[blink] = shut = Math.max(own?.blink ?? 0, (v[blink] - .2) / .8);
+    if (squint !== undefined) v[squint] = own ? .05 : .04;
+    if (open !== undefined) v[open] = (own?.wide ?? 0) * (1 - shut);
   }
 }
 const forward = new T.Vector3(), aim = new T.Vector3(), point = new T.Vector3(), gaze = new T.Vector3();
@@ -52,7 +52,12 @@ function swing(bone, facing, yaw, pitch, roll = 0) {
   bone.quaternion.premultiply(turn);
 }
 
-export async function createActor(name, {silhouette = false} = {}) {
+/** Fetch a scene's people ahead of time (during a choice); createActor then has nothing to wait for. */
+export const preload = (names, lite = false) => Promise.all(names.flatMap(name =>
+  [new URL(`../../assets/models/humans/${name}.glb`, import.meta.url).href, ...headFiles(name, lite)])
+  .map(url => load(url).catch(() => null)));
+
+export async function createActor(name, {silhouette = false, lite = false} = {}) {
   const url = new URL(`../../assets/models/humans/${name}.glb`, import.meta.url).href;
   const gltf = await load(url);
   const {clone} = await import('three/addons/utils/SkeletonUtils.js');
@@ -60,7 +65,7 @@ export async function createActor(name, {silhouette = false} = {}) {
   const root = new T.Group();
   root.name = name;
   root.add(model);
-  const swapped = silhouette ? null : await wearHead(name, model, load);
+  const swapped = silhouette ? null : await wearHead(name, model, load, lite);
   const bones = {}, faces = [], owned = [], meshes = [];
   model.traverse((/** @type {any} */ o) => {
     if (o.isBone) {

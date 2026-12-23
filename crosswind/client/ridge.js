@@ -7,10 +7,10 @@ import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
 
 const snow = 0xf7fbff, pearl = 0xebe7d7, rock = 0x87909a
-const iron = 0x273946, steel = 0x58727e, trim = 0x304853, slate = 0x40545f
-const teak = 0x8f6a52, fir = 0x55433a, copper = 0xbf7746, gold = 0xffb34e
+const iron = 0x41515f, steel = 0x62798a, trim = 0x4a5d6e, slate = 0x40545f
+const teak = 0xab876e, fir = 0x7d6a62, copper = 0xbf7746, gold = 0xffb34e
 const orange = 0xf1632a, teal = 0x218298, amber = 0xfbd494
-const colors = [0x93654f, 0x42707a, 0xb59a74, 0x77574a]
+const colors = [0xb48c76, 0x628f99, 0xcab28c, 0x9c7b6e]
 const cases = [0xc7622f, 0x647885, 0x9f896a]
 const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 
@@ -18,16 +18,16 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.2
+  renderer.toneMappingExposure = 1.34
   key.position.copy(ridgeSun)
   // Sun just gone: a last pink graze, blue shade, and the station lamps take over.
   key.color.set(0xffa088)
-  key.intensity = 1.75
+  key.intensity = 3.2
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
   hemi.color.set(0x8098d6)
-  hemi.groundColor.set(0x6c688c)
-  hemi.intensity = 1.7
+  hemi.groundColor.set(0x8c80a0)
+  hemi.intensity = 3.05
   scene.fog.color.set(0x2c3a5c)
   scene.fog.near = 18
   scene.fog.far = 195
@@ -45,7 +45,7 @@ export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   }
   // The compressor hall is roofed: warm lamps that leave its corners to the dark.
   for (const z of [-1.5, -6, -11.5]) {
-    const lamp = new PointLight(0xffc084, 44, 11, 2)
+    const lamp = new PointLight(0xffc084, 66, 11, 2)
     lamp.position.set(20.2, 3.1, z)
     scene.add(lamp)
   }
@@ -356,7 +356,13 @@ export function buildRidge(scene, quality = 'high') {
         lights.push({x:x+u,z:z+vMid,radius:y*.86,ceiling:true})
       }
     }
-    floor.top(0,.012,0,w-.02,d-.02,hall?0xa7a5a0:0xb8bbc0,'deck')
+    floor.top(0,.012,0,w-.02,d-.02,hall?0x857764:0xb8bbc0,'deck')
+    // Boot wear down the middle of the hall.
+    if (hall) for (let k=0, v=-d/2+.7; v<d/2-.7; k++, v+=1.3) {
+      const u=.34*Math.sin(k*1.7)
+      floor.top(u,.014,v,1.55+.45*Math.sin(k*2.9+1),1.32,0x716453,'deck')
+      floor.top(u+.2*Math.sin(k*4.3),.016,v,.62+.24*Math.sin(k*5.1),1.32,0x605445,'deck')
+    }
     for (const s of [-1,1]) {
       const edge=s*(w*.5-.9)
       floor.top(edge,.018,0,.081,d-.4,gold)
@@ -471,6 +477,17 @@ export function buildRidge(scene, quality = 'high') {
     const kind=mesh.name.split(' / ').pop()
     mesh.name='Frostline / '+kind
     if (mesh instanceof Mesh) finishRidgeMaterial(mesh,kind,surfaces.snow,texture)
+  }
+  // Soft pools on the snow under the lamp strings (ends as in ridge-details.js).
+  for (const [x0,z0,x1,z1] of [[-10.94,22.62,8.44,22.19],[-11,18.95,-7.97,7.48],[-15.52,-17.85,-9.42,-19.8],
+    [-4.05,-20.12,8.91,-17.86],[-27.26,-17,-31.52,-14.64],[28.8,8.62,33.16,6.3]]) {
+    const len=Math.hypot(x1-x0,z1-z0), camp=z0>15
+    // Base Camp gets one small bright pool below each bulb; far strings a soft run.
+    const n=camp ? Math.max(8,Math.ceil(len/1.47)) : Math.ceil(len/5)
+    for (let i=camp?1:0;i<n;i+=camp?2:1) {
+      const t=(camp?i:i+.5)/n
+      lights.push({x:x0+(x1-x0)*t,z:z0+(z1-z0)*t,radius:camp?1.15:2.9,ceiling:camp})
+    }
   }
   bakeStationLight(group,lights,low)
   scene.add(group)

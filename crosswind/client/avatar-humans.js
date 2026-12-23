@@ -236,7 +236,7 @@ function build(team, sex, variant) {
   const capCloth = new THREE.MeshStandardMaterial({ name: 'cap', vertexColors: true, side: THREE.DoubleSide, ...fabric('wool') })
   const cloth = (name, kind, hex) => new THREE.MeshStandardMaterial({
     name, color: hex, vertexColors: true, side: THREE.DoubleSide, ...fabric(kind),
-    normalScale: new THREE.Vector2(1, 1).multiplyScalar(kind === 'leather' ? 0.8 : 1.3), envMapIntensity: kind === 'leather' ? 1.2 : 0.6,
+    normalScale: new THREE.Vector2(1, 1).multiplyScalar(kind === 'leather' ? 0.8 : 1.3), envMapIntensity: name === 'trousers' ? 0.2 : kind === 'leather' ? 1 : 0.5,
   })
   const knit = new THREE.MeshStandardMaterial({ name: 'mask', color: look.scarf, side: THREE.DoubleSide, ...fabric('wool') })
   const tilt = look.tilt[variant]
@@ -268,11 +268,13 @@ function build(team, sex, variant) {
       add(slot, geometry, material)
     } else {
       if (slot === 'hair') {
-        // No fringe: its cut-out edge showed as a jagged line across the forehead.
+        // The skin already paints a cropped head, and hair cards only showed a
+        // hard cut edge. Women keep what hangs behind the ears.
+        if (sex === 'male') continue
         const p = geometry.getAttribute('position'), index = geometry.index.array, kept = []
         for (let t = 0; t < index.length; t += 3) {
           const corners = [index[t], index[t + 1], index[t + 2]]
-          if (!corners.some(i => p.getZ(i) > eye.z - 0.065 && p.getY(i) > eye.y - 0.02)) kept.push(...corners)
+          if (!corners.some(i => p.getZ(i) > eye.z - 0.1 && p.getY(i) > eye.y - 0.06)) kept.push(...corners)
         }
         geometry.setIndex(kept)
       }
@@ -288,15 +290,16 @@ function build(team, sex, variant) {
         material.color.setRGB(...skins[variant])
         // Matte: any sheen under the lamps reads as wax.
         material.roughnessMap = null
-        material.roughness = 0.9
-        material.envMapIntensity = 0.3
-        material.normalScale.setScalar(1.6)
+        material.roughness = 1
+        material.envMapIntensity = 0.15
+        material.normalScale.setScalar(0.9)
       }
       if (slot === 'hair' || slot === 'brows') material.color.setRGB(...hairs[variant])
       // Eyes sit in the shade of the brim.
       if (slot === 'eyes' && tilt) material.color.multiplyScalar(0.55)
       if (slot === 'boots') {
-        material.roughness = 0.42
+        material.roughness = 0.8
+        material.envMapIntensity = 0.3
         material.color.setRGB(...look.boots)
       }
       add(slot, geometry, material)
@@ -308,7 +311,7 @@ function build(team, sex, variant) {
   paint(hands, gloved ? 0x3a2a1e : flesh)
   add('hands', hands, new THREE.MeshStandardMaterial({
     name: gloved ? 'gloves' : 'bare hands', vertexColors: true, side: THREE.DoubleSide,
-    ...(gloved ? fabric('leather') : { roughness: 0.62 }),
+    ...(gloved ? fabric('leather') : { roughness: 0.95 }),
   }))
   const clothes = ['jacket', 'wool_sleeves', 'wool'].flatMap(slot => slots.get(slot)?.parts ?? [])
   for (const geometry of teamWool(clothes, bones, joint)) add('team', geometry, wool)
@@ -327,7 +330,7 @@ function build(team, sex, variant) {
   for (const mesh of parent.children) {
     if (!(mesh instanceof THREE.SkinnedMesh)) continue
     const bare = /^human\/(skin|eyes|hair|brows)$/.test(mesh.name) || mesh.material.name === 'bare hands'
-    lift(mesh.material, bare ? 0.02 : 0.08, bare ? 0.1 : 0.45)
+    lift(mesh.material, bare ? 0.02 : 0.08, bare ? 0.1 : 0.45, bare)
   }
   // Narrower and broader heads.
   skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])

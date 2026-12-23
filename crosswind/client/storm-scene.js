@@ -9,6 +9,7 @@ import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit } from './lamps.js'
 import { bakeGI } from './gi.js'
+import { crateLanterns } from './debris.js'
 import { applyBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
@@ -76,17 +77,12 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     scene.environmentIntensity = lit ? .18 : .14
     rimLevel.value = lit ? .25 : .9
     standards.forEach((b, i) => poolLamps.value[i]?.set(b.at.x, b.at.y - .16, b.at.z, lit ? 190 * b.strength * b.scale : 0))
+    // The hurricane lamps on the two strike walls burn whatever the fusebox does.
+    crateLanterns.forEach(([x, y, z], i) => poolLamps.value[standards.length + lanterns.length + i]?.set(x, y, z, 70))
     // The pools already carry the avenue lamps; a runtime light there would double them.
     for (const l of lamps.lights) if (standards.some(b => b.at.x === l.position.x && b.at.z === l.position.z)) l.intensity = 0
     // Indoors the one real lamp has to pool over the baked fill.
     if (pool) pool.intensity *= 1.6
-    if (baked?.bake) {
-      baked.bake.gain.lamp = lit ? 1 : 0
-      // The maps replace the hemisphere on lightmapped surfaces, so the blackout's brighter sky and the
-      // lightning go in here, shaped by the baked occlusion.
-      baked.bake.fill.copy(baked.fill).multiplyScalar(lit ? 1 : 2.4).addScalar(flash * 1.4)
-      baked.update(t, 0, eye)
-    }
     syncFireLight(light, eye, fire.lights)
     audio.weatherTime = t
     audio.flash = flash
@@ -102,7 +98,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     }
     return flash
   }
-  let gi, darkAt = null, baked
+  let gi, darkAt = null
   // The tram's tubes and destination board die with the fusebox.
   const boards = ['fluorescent', 'sign'].map((name, i) => {
     const material = /** @type {any} */ (scene.getObjectByName('Weathered transit / ' + name))?.material
@@ -141,14 +137,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
   console.info('Blackwater bounce light', gi.stats)
   pools(scene) // after the bake, which already counts these lamps as emitters
-  // Path-traced light for the parts of the street that never move or burn (kit/bake/README.md). ?nobake turns it off.
-  if (!new URLSearchParams(location.search).has('nobake')) {
-    const set = /** @type {any} */ ({ group: scene, practicals: [], muted: [...lamps.lights, pool].filter(Boolean) })
-    if (await applyBake(set, '/light/blackwater/', renderer)) {
-      set.fill = set.bake.fill.clone()
-      baked = set
-    }
-  }
+  // Path-traced contact shadow for the parts of the street that never move or burn (kit/bake/README.md).
+  // It only occludes the indirect light above; ?nobake turns it off.
+  if (!new URLSearchParams(location.search).has('nobake')) await applyBake({ group: scene }, '/light/blackwater/', renderer)
   return {
     audio, update, streetHeight, rim,
     resize(preset) {
@@ -188,12 +179,12 @@ const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatr
 // The avenue standards as real light: a pool on the wet road and the wall behind,
 // dark between them, all gone when the fusebox dies. Only two runtime lights
 // exist, so these run through the same BRDF from a short uniform list.
-const poolLamps = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, pooled = new WeakSet()
+const poolLamps = { value: Array.from({ length: 20 }, () => new THREE.Vector4()) }, pooled = new WeakSet()
 function pools(root) {
-  standard(root, pooled, material => patch(material, 'pool', { poolLamps, moon: snuffLevel }, 'uniform vec4 poolLamps[16];\nuniform float moon;\n',
+  standard(root, pooled, material => patch(material, 'pool', { poolLamps, moon: snuffLevel }, 'uniform vec4 poolLamps[20];\nuniform float moon;\n',
     '#include <lights_fragment_maps>', `{
       ${spot}
-      if (abs(spot.x) < 10.8) for (int i = 0; i < 16; i++) {
+      if (abs(spot.x) < 10.8) for (int i = 0; i < 20; i++) {
         vec3 to = poolLamps[i].xyz - spot;
         float d2 = dot(to, to);
         if (poolLamps[i].w <= 0. || d2 > 56.) continue;

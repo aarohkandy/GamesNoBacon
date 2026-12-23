@@ -2,6 +2,7 @@
 // the Quince lying broadside at the far end.
 import * as T from 'three';
 import * as L from './lib.js';
+import { createCity } from './city.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { skiff } from './heights.js';
@@ -162,11 +163,8 @@ export default async function quay(kit) {
   }
   const practicals = [...lamps, floodLamp, ...ferryLamps];
 
-  // What people left: a loaded handcart under the first lamp, nets hung up to dry, a coat, a cup.
+  // What people left: a loaded handcart under the first lamp, a cup.
   handcart(batch, r, [1.75, 0, -6.1], -.28);
-  for (const z of [-10.2, -13.2]) rod(batch, 'timber', [3.02, 0, z], [3.0, 1.75, z], .045);
-  rod(batch, 'timber', [3.0, 1.72, -10.05], [3.0, 1.72, -13.35], .035);
-  for (let i = 0; i < 7; i++) batch.add('rope', new T.SphereGeometry(.075, 10, 8), { p: [3.0, .92 + Math.sin(i * 2.3) * .06, -10.45 - i * .43], tint: 0xd8b890 });
   mug(batch, 'tin', [-4.34, .93, -5.42]);
   // A skiff tied off below the quay with a lamp still burning in it, and another adrift.
   for (const [x, z, turn] of [[6.4, -11.5, 1.75], [9.5, -3.5, .6]]) {
@@ -178,14 +176,13 @@ export default async function quay(kit) {
 
   for (const name of ['rope', 'rubber', 'burlap']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
-  const net = netting(kit, group, 3.3, 1.35, [3.0, 1.05, -11.7], [0, PI / 2, 0]);
   L.blockers(kit, group, [
     [1, 8, 38, -5.75, 4, -6], // warehouse fronts
     [9.6, 2.4, 3.7, -5.2, 2, -29.9], // saloon of the Quince
     [2.5, 1.9, 2.7, -1.7, 4.1, -29.9], // wheelhouse
   ]);
-  L.createCity(kit, group, {
-    waterY: WATER, haze: true, pane: 1.7,
+  createCity(kit, group, {
+    waterY: WATER, fog, time,
     arcs: [[8, -92, 130, 0, 3], [75, -18, 90, -PI / 2, 3], [-48, -20, 70, PI / 2, 2], [10, 85, 120, PI, 2],
       [72, -80, 55, -PI / 4, 2], [-55, -75, 55, PI / 4, 2], [70, 55, 55, -3 * PI / 4, 1]],
   });
@@ -238,8 +235,7 @@ export default async function quay(kit) {
     mirrors: [groundMirror, seaMirror],
     mirrorEvery: 2,
     // Small clutter never reads in a rippled reflection, so it is not drawn there.
-    exclude: '^net',
-    hide: [water, rain, splashes, haze, net, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
+    hide: [water, rain, splashes, haze, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
     water(m) {
       water.position.y = seaMirror.height = WATER + m;
     },
@@ -441,7 +437,7 @@ function tarp(kit, batch, r, [x, z], w, d, h) {
 
 // A handcart packed in a hurry: two cases, a rolled mattress, a kitchen chair upside down.
 function handcart(batch, r, at, turn) {
-  const place = new T.Matrix4().makeRotationY(turn).setPosition(...at);
+  const place = new T.Matrix4().makeRotationY(turn).setPosition(at[0], at[1], at[2]);
   const put = (name, g, x, y, z, tint, rot = [0, 0, 0]) => batch.add(name, g, {
     tint, matrix: place.clone().multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(...rot)).setPosition(x, y, z)),
   });
@@ -472,39 +468,9 @@ export function mug(batch, name, [x, y, z]) {
   batch.add(name, new T.TorusGeometry(.028, .007, 6, 12), { p: [x + .05, y, z] });
 }
 
-// A fishing net: knotted diamonds, sagging in folds.
-export function netting(kit, group, w, h, p, r) {
-  if (!kit.materials.net) {
-    const map = kit.own(L.canvasTexture(256, 256, (g, W) => {
-      g.strokeStyle = '#b39a70'; g.lineWidth = 5;
-      for (let i = -W; i < W * 2; i += 32) {
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i + W, W); g.stroke();
-        g.beginPath(); g.moveTo(i, 0); g.lineTo(i - W, W); g.stroke();
-      }
-    }, { repeat: true }));
-    kit.std('net', { map, alphaTest: .3, side: T.DoubleSide, roughness: 1, vertexColors: false });
-  }
-  const g = kit.own(new T.PlaneGeometry(w, h, 48, 12));
-  const at = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i), y = at.getY(i), low = .5 - y / h;
-    at.setZ(i, Math.sin(x * 9) * .07 * low + Math.sin(x * 3.7 + 1) * .08);
-    at.setY(i, y - low * (.1 + .12 * Math.abs(Math.sin(x * 4.3))));
-    uv.setXY(i, uv.getX(i) * w / .8, uv.getY(i) * h / .8);
-  }
-  g.computeVertexNormals();
-  const mesh = new T.Mesh(g, kit.materials.net);
-  mesh.name = 'net';
-  mesh.position.set(...p);
-  mesh.rotation.set(...r);
-  mesh.raycast = () => {};
-  group.add(mesh);
-  return mesh;
-}
-
 // Low mist lying on the water: the sea's cool, warmed only where a lamp stands in it.
 export function mist(kit, { time, lamps, fog, y, rects, density = .2 }) {
-  const layers = rects.flatMap(([x0, x1, z0, z1]) => [.16, .5, .95].map((up, i) =>
+  const layers = rects.flatMap(([x0, x1, z0, z1]) => [.16, .5, .95].map(up =>
     new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-PI / 2).translate((x0 + x1) / 2, y + up, (z0 + z1) / 2)));
   const merged = kit.own(mergeGeometries(layers));
   layers.forEach(g => g.dispose());

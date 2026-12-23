@@ -5,7 +5,7 @@
 // Options: --frames N (counts, default 300)  --no-changes (leave the city as it is)  --out file.json  --shots dir
 import { build } from 'vite'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpus, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startHost } from '../server/host.js'
@@ -261,7 +261,7 @@ try {
           ;(kinds[kind] ??= []).push(now - last)
           elapsed += now - last
         }
-        const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60
+        const dt = last ? Math.min(.05, Math.max(.001, (now - last) / 1000)) : 1 / 60
         last = now
         while (next < changes.length && elapsed / 12000 >= changes[next][0]) window.demoChange(changes[next++][1])
         const t = window.__tally, shadows = t.shadows, mirrors = t.mirrors
@@ -288,6 +288,8 @@ try {
     console.log('load ms', loadMs)
     console.log('frame ms', JSON.stringify({ n: result.all.length, ...round(spread(result.all)),
       over16: result.all.filter(x => x > 16.6).length, over50: result.all.filter(x => x > 50).length }))
+    // Other work on the Mac stretches the slow frames: a reading is only as good as this is low.
+    console.log('mac load average (1 min)', loadavg()[0].toFixed(1), 'of', cpus().length, 'cores')
     console.log('cpu ms (browser only)', JSON.stringify(round(spread(result.cpu))))
     console.log('gpu ms', result.gpu.length ? JSON.stringify(round(spread(result.gpu))) : 'no GPU timer in this browser')
     for (const [kind, list] of Object.entries(result.kinds)) console.log(' ', kind.padEnd(14), JSON.stringify({ n: list.length, ...round(spread(list)) }))

@@ -2,7 +2,8 @@
 // debrief. No DOM access at import time, so ui.js can import openCampaign freely.
 import { mapId } from '../shared/arena.js'
 import {
-  MATCHES, FINAL, newSave, loadSave, storeSave, matchOptions, finishMatch, changesIn, changeText, ledgerLine
+  MATCHES, newSave, loadSave, storeSave, matchOptions, finishMatch, changesIn, changeText, ledgerLine,
+  weekWon, ending, letGo
 } from '../shared/campaign.js'
 import { arenaHref } from './launcher-mode.js'
 import { createTutorial } from './tutorial.js'
@@ -82,6 +83,11 @@ export function createCampaign({ start, leave }) {
     open()
   }
 
+  const giveUp = save => [save.match === MATCHES.length - 1 ? 'Let the week end there' : 'Let that night go', () => {
+    storeSave(localStorage, letGo(loadSave(localStorage)))
+    open()
+  }, true]
+
   function open() {
     const save = loadSave(localStorage)
     if (save.match >= MATCHES.length) return finale(save)
@@ -109,6 +115,7 @@ export function createCampaign({ start, leave }) {
         begin(save, options)
       }],
       ['Not yet', close, true],
+      ...(save.won[save.match] === false ? [giveUp(save)] : []),
       ...(save.match ? [['Start the week again', restart, true]] : [])
     ])
   }
@@ -128,10 +135,12 @@ export function createCampaign({ start, leave }) {
 
   function finale(save) {
     const rows = save.changes.map(c => MATCHES[c.match].day + '. ' + ledgerLine({ ...c, change: c.id }))
+    const won = weekWon(save)
     screen([
-      heading('Strike Night  ·  Monday again', 'What the night did to Blackwater'),
+      heading('Strike Night  ·  Monday again', won ? 'Blackwater was heard' : 'The air stayed dead',
+        'What the night did to Blackwater'),
       damage('Every mark you lived through', rows),
-      telegram(FINAL)
+      telegram(ending(save))
     ], [['Close', close], ['Begin again', restart, true]])
   }
 
@@ -145,7 +154,11 @@ export function createCampaign({ start, leave }) {
       telegram(won ? match.won : match.lost),
       damage('What the night did to ' + ARENAS[match.map], (state.ledger || []).map(ledgerLine))
     ]
-    screen(parts, [[save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open], ['Back to the menu', close, true]])
+    screen(parts, [
+      [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
+      ...(won ? [] : [giveUp(save)]),
+      ['Back to the menu', close, true]
+    ])
   }
 
   function showSign(title, lines, seconds) {

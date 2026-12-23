@@ -194,7 +194,7 @@ export function createEnding(stage, { save, say }) {
   const hidden = stage.children.filter(o => o.visible && o !== set)
   hidden.forEach(o => { o.visible = false })
   const before = { fog: stage.fog, background: stage.background, env: stage.environmentIntensity }
-  const night = new THREE.Color(0x070b12), dawn = new THREE.Color(0x66737f)
+  const night = new THREE.Color(0x070b12)
   stage.background = night.clone()
   stage.fog = new THREE.FogExp2(night.getHex(), .0135)
   stage.environmentIntensity = .55
@@ -221,7 +221,7 @@ export function createEnding(stage, { save, say }) {
     return createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(2.1 - x, -4.2 - z), pose: name === 'Pia' ? 'cup' : 'lantern', glow: lanterns[i] })
   })
 
-  let deck = null, mum = null, iri = null, faces = [], breaths = [], mist = []
+  let deck = null, mum = null, iri = null, faces = [], breaths = []
   // Iri and her mother (close-up.js): built as the player arrives, used forty seconds later. Plain bodies stand in if not ready.
   let finished = null, gone = false
   if (typeof document !== 'undefined') Promise.all([createCloseUp('iri'), createCloseUp('mum')])
@@ -251,11 +251,15 @@ export function createEnding(stage, { save, say }) {
       Object.assign(plain.pose, { body: 1, spine: [0, .92, .4], armR: [[-.2, -.7, .7], [.4, .05, .9]], armL: [[.2, -.7, .7], [-.4, .05, .9]], wR: 1, wL: 1 })
       person = { group: plain.group, head: plain.body.head, update: plain.update, dispose: plain.dispose }
     }
+    const lower = model && person.group.getObjectByName('spine_01'), across = new THREE.Vector3(forward.z, 0, -forward.x)
+    const stoop = person.update
+    person.update = dt => { stoop(dt); if (lower) lean(lower, across, .26) }
     if (!tilt) return person
     const spine = person.group.getObjectByName('spine_02'), neck = person.group.getObjectByName('neck_01')
     let weight = 0
+    const upright = person.update
     return { ...person, rest: w => { weight = w }, update: dt => {
-      person.update(dt)
+      upright(dt)
       if (spine) lean(spine, forward, tilt * .35 * weight)
       if (neck) lean(neck, forward, tilt * weight)
     } }
@@ -278,20 +282,6 @@ export function createEnding(stage, { save, say }) {
     deck.add(blanket, cup)
     return { group: person.group, head: person.body.head, update: person.update, dispose: person.dispose }
   }
-  // Mist lying on the water, and a bank of it that swallows the feet of the town.
-  function mistTexture() {
-    const w = 128, h = 64, data = new Uint8Array(w * h * 4)
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const u = x / w, v = y / (h - 1)
-      const swirl = .72 + .14 * Math.sin(u * 19 + Math.sin(v * 9) * 2) + .14 * Math.sin(u * 47 - v * 13)
-      data.set([255, 255, 255, 255 * Math.max(0, Math.min(1, (1 - v) * 1.35)) * swirl], (y * w + x) * 4)
-    }
-    const map = new THREE.DataTexture(data, w, h)
-    map.magFilter = map.minFilter = THREE.LinearFilter
-    map.wrapS = THREE.RepeatWrapping
-    map.needsUpdate = true
-    return map
-  }
   // Her deck at dawn: built only when the screen is black. You stand at the rail; they stand beside you.
   function board() {
     for (const person of crowd) person.dispose()
@@ -310,7 +300,7 @@ export function createEnding(stage, { save, say }) {
     harbour.lamp(.6, 0, 0)
     deck = new THREE.Group()
     set.add(deck)
-    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.4, 0], [1.55, -.85], [3.4, -.85]]
+    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.22, 0], [.55, -1], [3.4, -1]]
     const shape = new THREE.Shape([...edge, [3.4, 8], [-4, 8]].map(([x, z]) => new THREE.Vector2(x, -z)))
     const planks = std('planks', [.45, .45], { color: 0xa18a72, roughness: .42, metalness: .05 })
     const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.6, 0), planks)
@@ -328,21 +318,12 @@ export function createEnding(stage, { save, say }) {
       rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
     }
     // She is a step along the rail; her mum is beyond her.
-    mum = atRail(finished?.mum, 'nurse', 1.12, -.34, -2.55, 0)
-    iri = atRail(finished?.iri, 'thrower', .74, -.06, -2.62, .5)
+    mum = atRail(finished?.mum, 'nurse', 1.1, -.78, -2.87, 0)
+    iri = atRail(finished?.iri, 'thrower', .78, -.73, -2.9, .85)
     faces = [mum, iri,
       seated('oldman', -1.85, -1.7, 2.45, 0x6e2f2a),
       seated('child', -2.45, -2.5, 2.2, 0x35506a),
       seated(save.osei === 'give' ? 'visor' : 'prybar', -2.75, -1.15, 2.2, 0x6a5f3c)]
-    const bank = mistTexture()
-    const sheet = (opacity, w, h, x, y, z, flat) => {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: flat ? bank.clone() : bank, color: 0x97a0ac, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide }))
-      mesh.position.set(x, y, z)
-      if (flat) { mesh.rotation.x = -Math.PI / 2; mesh.material.map.repeat.set(3, 1); mesh.material.map.needsUpdate = true }
-      deck.add(mesh)
-      return mesh
-    }
-    mist = [sheet(.3, 150, 46, 0, -1.15, -30, true), sheet(.34, 170, 60, 0, -.85, -55, true), sheet(.82, 240, 9, 0, 3, -50, false)]
     // Breath in the cold.
     const puff = glowTexture()
     breaths = faces.map((person, i) => {
@@ -350,25 +331,32 @@ export function createEnding(stage, { save, say }) {
       deck.add(sprite)
       return { sprite, person, phase: i * .43 }
     })
-    // First sun: low, warm, from ahead and to the right, so the deck is striped with long shadows.
-    sky.color.set(0x8197bb)
-    sky.groundColor.set(0x4a3728)
-    sky.intensity = 1.25
-    moon.color.set(0xff9a4c)
-    moon.intensity = 5.5
-    moon.position.set(8, 2.5, -7)
-    moon.target.position.set(0, .7, 0)
+    // Shadows are switched on while the screen is black; the light itself comes up where you can see it.
     moon.castShadow = true
     moon.shadow.mapSize.set(2048, 2048)
     moon.shadow.bias = -.0005
     moon.shadow.normalBias = .02
-    Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 30 })
+    Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 60 })
     moon.shadow.camera.updateProjectionMatrix()
-    dawn.set(0x7d7480)
-    stage.background.copy(dawn)
-    stage.fog.color.copy(dawn)
-    stage.fog.density = .0085
-    stage.environmentIntensity = .75
+    moon.target.position.set(0, .7, 0)
+    sunrise(0)
+  }
+  // Night to first sun, 0..1: the moon swings down into a low warm sun from ahead and to the right,
+  // so the deck is striped with long shadows. The harbour's sky and sea follow the fog.
+  const from = new THREE.Color(), moonAt = new THREE.Vector3(-20, 30, -40), sunAt = new THREE.Vector3(8, 2.5, -7)
+  function sunrise(k) {
+    const blend = (colour, a, b) => colour.set(a).lerp(from.set(b), k)
+    blend(sky.color, 0x52648a, 0x8197bb)
+    blend(sky.groundColor, 0x14100c, 0x4a3728)
+    sky.intensity = lerp(.55, 1.25, k)
+    blend(moon.color, 0x93a9d0, 0xff9a4c)
+    moon.intensity = lerp(.7, 5.5, k)
+    moon.position.copy(moonAt).lerp(sunAt, ease(k * 1.6))
+    blend(stage.background, 0x070b12, 0x7d7480)
+    stage.fog.color.copy(stage.background)
+    stage.fog.density = lerp(.0135, .0085, k)
+    stage.environmentIntensity = lerp(.55, .75, k)
+    harbour.sunrise?.(k)
   }
   const mouth = new THREE.Vector3()
   function breathe(since) {
@@ -452,19 +440,19 @@ export function createEnding(stage, { save, say }) {
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(.92, .76, ease(since / 14))
+      camZ = lerp(.76, .66, ease(since / 14))
       pitch = -.14
       yaw = -.24 + ease((since - 2) / 12) * .05
+      sunrise(ease(since / 12))
       // Her head comes to rest on her mum's shoulder.
       iri.rest?.(ease((since - 3) / 3.5))
       // The windows go out one by one as the sun comes up.
       const lit = choice === 'wide' ? houses.total : earned
       houses.light(lit * (1 - .85 * ease((since - 3) / 13)))
-      mist.forEach((sheet, i) => { sheet.position.x = Math.sin(t * .03 + i * 2) * 6 })
       breathe(since)
       if (since > 3.5) once('after', ENDING.after)
       if (since > 8 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
-      shown = onRail(light, ease((since - 1) / 3))
+      shown = onRail(light)
       if (since > 14) dim = ease((since - 14) / 1.8)
       done = since > 16
     }
@@ -494,9 +482,9 @@ export function createEnding(stage, { save, say }) {
     return { pose, light: shown, dim, done, phase, choice }
   }
   // Your own hands, unlit for the first time, lying open on the rail.
-  function onRail(light, settled) {
-    const rest = (hand, x) => ({ ...hand, present: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: { x, y: lerp(1.15, .86, settled), size: .075 } })
-    return { ...light, left: rest(light.left, .3), right: rest(light.right, .6), lean: 0 }
+  function onRail(light) {
+    const rest = hand => ({ ...hand, present: true, lie: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: undefined })
+    return { ...light, left: rest(light.left), right: rest(light.right), lean: 0 }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.
   function quiet(light, rest) {

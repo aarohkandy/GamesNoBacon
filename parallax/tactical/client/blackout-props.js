@@ -9,8 +9,9 @@ import { lampLit } from './blackout-light.js'
 const gauss = (x, c, w) => Math.exp(-(((x-c)/w)**2))
 
 // The big cover in the arrivals lane: a handcart of goods roped down under canvas.
-export function tarpedCart({ x, z, w, h, d }, add, rod) {
-  const hem = .46
+// The same canvas covers a handcart, or a load stacked on pallets.
+export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
+  const hem = cart ? .46 : .17
   // Canvas height over the load, u and v in -1..1 across the cart.
   const top = (u, v) => hem + (h - hem - .36 + .4*gauss(u, -.54, .32) + .26*gauss(u, .42, .34)) *
     (1 - .13*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
@@ -37,14 +38,37 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
   }
   g.computeVertexNormals()
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
-  add('tarp', g, 0x4a5c68)
+  // Road water has wicked up the hem: near black at the edge, drying toward the top.
+  const cloth = add('tarp', g, cart ? 0x4a5c68 : 0x54634c)
+  const c = cloth.attributes.color, at = cloth.attributes.position
+  for (let i = 0; i < c.count; i++) {
+    const wet = at.getY(i) - hem - .13 - .07*Math.sin(at.getX(i)*9 + at.getZ(i)*7)
+    const k = Math.min(1, .38 + Math.max(0, wet)*3.2)
+    c.setXYZ(i, c.getX(i)*k, c.getY(i)*k, c.getZ(i)*k)
+  }
   // Lashings over the top and down to the chassis.
   for (const u of [-.83, -.28, .2, .74]) {
     const px = x + u*(w/2 - .1)
-    const path = [[px, .5, z - d/2 - .01]]
+    const foot = cart ? .5 : .1
+    const path = [[px, foot, z - d/2 - .01]]
     for (let i = 0; i <= 10; i++) { const v = i/5 - 1; path.push([px, top(u, v*.93) + .012, z + v*(d/2 - .1)]) }
-    path.push([px, .5, z + d/2 + .01])
-    for (let i = 1; i < path.length; i++) rod('trim', path[i-1], path[i], .013, 0xb09a70, 5)
+    path.push([px, foot, z + d/2 + .01])
+    for (let i = 1; i < path.length; i++) rod('leaf', path[i-1], path[i], .014, 0x6a5a3c, 5)
+  }
+  // One rope lengthwise, sagging into the dip between the two heaps.
+  let last = [x - w/2 - .01, hem + .05, z]
+  for (let i = 0; i <= 14; i++) {
+    const next = [x + (i/7 - 1)*(w/2 - .08), top(i/7 - 1, 0) + .016, z]
+    rod('leaf', last, next, .012, 0x6a5a3c, 5)
+    last = next
+  }
+  if (!cart) {
+    for (const s of [-1, 0, 1]) rod('planks', [x - w/2 + .06, .11, z + s*(d/2 - .16)], [x + w/2 - .06, .11, z + s*(d/2 - .16)], .045, 0x8a6e4e, 4)
+    for (let i = 0; i < 4; i++) {
+      const px = x - w/2 + .14 + i*(w - .28)/3
+      rod('planks', [px, .04, z - d/2 + .04], [px, .04, z + d/2 - .04], .04, 0x6a5238, 4)
+    }
+    return
   }
   // Chassis, axles and the drawbar somebody dropped.
   for (const s of [-1, 1]) {
@@ -102,7 +126,7 @@ export function washing(add, rod, from, to) {
   hang(.2, .5, .46, 0xd8cdb4, true, 1)
   hang(.37, .46, .42, 0x8fa3ad, true, 4)
   hang(.53, .42, .4, 0xc9a45c, true, 8)
-  hang(.77, .95, 1.05, 0x737c86, false, 2)
+  hang(.77, .95, 1.05, 0x5f7896, false, 2)
 }
 
 const HALF = Math.PI/2
@@ -134,7 +158,7 @@ export function buildProps(group) {
       const material = /** @type {T.MeshStandardMaterial} */ (source.material)
       // Everything out here is wet.
       material.roughness = .78
-      material.color.multiplyScalar(name === 'old_tyre' ? .3 : .6)
+      material.color.multiplyScalar(name === 'old_tyre' ? .3 : name === 'painted_wooden_chair_01' ? .16 : .6)
       // The bench's scan is carnival red; out here it is weathered green.
       if (name === 'painted_wooden_bench') material.color.setRGB(.13, .24, .22)
       // Only the drums are metal; the packed map would mirror the flash off wood and rubber.

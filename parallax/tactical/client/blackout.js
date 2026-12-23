@@ -181,7 +181,7 @@ export function buildBlackout(group, quality = 'medium') {
       const [x,,z] = f.at(u, mid, v)
       const seed = Math.abs(x*7.13 + z*3.71) % 97
       // The lone shop on South Quay stays open, and people are up along the streets the player walks.
-      const lit = style === 'lantern' || (x > 23 && x < 33.4 && z > 3.9 && z < 19 && (seed|0) % 2 === 0) || (x > -20.5 && x < -10.5 && z > 17 && z < 24.5) || (nearWalk(x, z) && (seed|0) % 3 === 1)
+      const lit = style === 'lantern' || (x > 23 && x < 36.2 && z > 3.9 && z < 8) || (x > -20.5 && x < -10.5 && z > 17 && z < 24.5) || (nearWalk(x, z) && (seed|0) % 3 === 1)
       const pane = roomPane(ow, oh, style === 'lantern' ? .9 : Math.max(.02, y0 - .1), lit ? -600 - seed : seed)
       pane.rotateY(Math.atan2(f.nx, f.nz)).translate(x, mid, z)
       if (!batches.has('room')) batches.set('room', [])
@@ -477,7 +477,8 @@ export function buildBlackout(group, quality = 'medium') {
     const long = w >= d, span = long ? w : d, deep = long ? d : w
     const half = deep/2
     const shape = new T.Shape()
-    const profile = [[-half,0],[half,0],[half,h*.14],[half*.52,h*.36],[half*.4,h],[-half*.4,h],[-half*.52,h*.36],[-half,h*.14]]
+    const shoulder = half*.52, crest = half*.4
+    const profile = [[-half,0],[half,0],[half,h*.14],[shoulder,h*.36],[crest,h],[-crest,h],[-shoulder,h*.36],[-half,h*.14]]
     profile.forEach(([px,py], i) => i ? shape.lineTo(px,py) : shape.moveTo(px,py))
     const n = Math.max(1, Math.round(span/2.7)), len = span/n
     for (let i = 0; i < n; i++) {
@@ -503,8 +504,11 @@ export function buildBlackout(group, quality = 'medium') {
       }
       // Marks on both faces: paint stands a finger proud of the sloped side.
       for (const side of [-1, 1]) {
-        const out = half*.48 + .012
-        const mark = (key, du, y, wide, tall, tint, proud = 0) => box(key, x + (long ? u+du : side*(out+proud)), y, z + (long ? side*(out+proud) : u+du), long ? wide : .02, tall, long ? .02 : wide, tint)
+        const mark = (key, du, y, wide, tall, tint, proud = 0) => {
+          // Just proud of the sloped face at this height.
+          const out = shoulder + (crest - shoulder)*(y/h - .36)/.64 + .006 + proud
+          box(key, x + (long ? u+du : side*out), y, z + (long ? side*out : u+du), long ? wide : .02, tall, long ? .02 : wide, tint)
+        }
         for (const s of [-1, 1]) mark('trim', s*len*.3, h*.46, .13, .07, 0x050505)
         if (kind === 0) stencil(mark, side*(long ? 1 : -1), (i*37 + Math.abs(Math.round(x*3 + z))) % 90 + 10, h*.66)
         else if (kind === 1 && rand() < .75) {
@@ -617,6 +621,7 @@ export function buildBlackout(group, quality = 'medium') {
   let house = 0
   for (const [i, b] of boxes.entries()) {
     if (b.kind === 'lodge') building(b, house++)
+    else if (b.kind === 'curb' && Math.min(b.w, b.d) > 1.55) tarpedCart(b, add, rod, false)
     else if (b.kind === 'curb') (Math.max(b.w, b.d) > 12 ? parapet : barrier)(b)
     else if (b.kind === 'bin') {
       if (b.w > 4.4 && b.h > 2 && b.z > 16) tarpedCart(b, add, rod)

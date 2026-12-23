@@ -17,12 +17,13 @@ let shared
 // One atlas for rooms and street. Headless geometry tests only need the tiles.
 export function makeDressAtlas() {
   if (typeof document === 'undefined') {
-    return { texture: new THREE.Texture(), tiles: Array.from({ length: COLS * ROWS }, () => [0, 0, 1, 0, 1, 1, 0, 1]) }
+    const whole = [0, 0, 1, 0, 1, 1, 0, 1]
+    return { texture: new THREE.Texture(), tiles: Array.from({ length: COLS * ROWS }, () => whole), marks: Array(8).fill(whole), leaf: whole }
   }
   if (shared?.canvas.ownerDocument === document) return shared.atlas
   const canvas = document.createElement('canvas')
   canvas.width = W * COLS
-  canvas.height = H * ROWS
+  canvas.height = H * (ROWS + 1)
   const c = canvas.getContext('2d')
   let seed = 1947
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -231,9 +232,48 @@ export function makeDressAtlas() {
     const b = 1 - (y + H - 2) / canvas.height, t = 1 - (y + 2) / canvas.height
     tiles.push([l, b, r, b, r, t, l, t])
   }
+  // Row five: stencilled shipping marks and one torn leaf on clear paper.
+  const rect = (x, y, w, h) => {
+    const l = x / canvas.width, r = (x + w) / canvas.width, b = 1 - (y + h) / canvas.height, t = 1 - y / canvas.height
+    return [l, b, r, b, r, t, l, t]
+  }
+  const words = [['BLACKWATER', 'DOCKS 14'], ['CEYLON', 'TEA'], ['THIS SIDE', 'UP'], ['N.W.D.', 'LOT 39'],
+    ['FRAGILE', 'GLASS'], ['KEEP', 'DRY'], ['SALT', 'HERRING'], ['MATCHES', '1947']]
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = '#120f0c'
+  const marks = words.map(([a, b], i) => {
+    const x = Math.floor(i / 4) * W, y = ROWS * H + (i % 4) * 96
+    c.font = '900 50px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'
+    c.fillText(a, x + W / 2, y + 27, W - 16)
+    c.font = '900 44px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'
+    c.fillText(b, x + W / 2, y + 72, W - 16)
+    // Stencil bridges.
+    for (let n = 1; n < 9; n++) c.clearRect(x + n * 28, y + 4, 3, 88)
+    return rect(x + 4, y + 2, W - 8, 92)
+  })
+  const lx = 2 * W, ly = ROWS * H
+  c.save()
+  c.translate(lx + 128, ly + 128)
+  c.fillStyle = '#e8e4da'
+  c.beginPath()
+  c.moveTo(0, -112)
+  for (const [x, y] of [[26, -84], [46, -88], [50, -56], [78, -40], [66, -16], [84, 14], [44, 22], [58, 52], [26, 56], [8, 90],
+    [-10, 66], [-42, 74], [-46, 40], [-76, 28], [-60, 2], [-80, -30], [-48, -40], [-48, -74], [-22, -76]]) c.lineTo(x, y)
+  c.fill()
+  c.strokeStyle = '#a59a85'
+  c.lineWidth = 6
+  for (const [x, y] of [[0, -96], [62, -34], [-62, -22], [40, 40], [-36, 52], [0, 116]]) {
+    c.beginPath()
+    c.moveTo(0, 4)
+    c.lineTo(x, y)
+    c.stroke()
+  }
+  c.restore()
+  const leaf = rect(lx + 4, ly + 4, 248, 248)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
-  shared = { canvas, atlas: { texture, tiles } }
+  shared = { canvas, atlas: { texture, tiles, marks, leaf } }
   return shared.atlas
 }

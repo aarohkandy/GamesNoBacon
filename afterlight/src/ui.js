@@ -59,33 +59,34 @@ export function placeChoices({area, boxes, faces = [], things = {}, blocked = []
   const placed = [];
   const midX = (area.left + area.right) / 2, lowY = area.top + (area.bottom - area.top) * .72;
   const used = {};
+  // a little further is better than standing on somebody else
+  const onBody = (here, anchor) => faces.some(f => f !== anchor && overlap(here, {x:f.x - f.r * 1.8, y:f.y + f.r, w:f.r * 3.6, h:f.r * 7}));
   return boxes.map((box, i) => {
     const anchor = faces.find(f => f.who === box.about) ?? things[box.about] ?? null;
     let want;
     if (anchor) {
-      // the first choice about someone takes their roomier side, the next the other
+      // two choices about one person stand either side of them, in reading order
       const nth = used[box.about] = (used[box.about] ?? -1) + 1;
-      const roomy = anchor.x < midX ? 1 : -1;
-      const side = nth % 2 ? -roomy : roomy;
+      const side = boxes.filter(b => b.about === box.about).length > 1 ? (nth % 2 ? 1 : -1) : (anchor.x < midX ? 1 : -1);
       const r = anchor.r ?? 30;
       want = {x:anchor.x + side * (r * 1.6 + box.w / 2 + 12), y:anchor.y + r * 2 + Math.floor(nth / 2) * (box.h + 14)};
     } else want = {x:area.left + (area.right - area.left) * (i + 1) / (boxes.length + 1), y:lowY};
     let best = null;
-    // relax only the margin round a face, and only when a shot is too tight for anything else
-    for (const pad of [1.5, 1.2, 1]) {
-      let score = Infinity;
-      for (let y = area.top; y <= area.bottom - box.h; y += 8) {
-        for (let x = area.left; x <= area.right - box.w; x += 8) {
-          const d = Math.hypot(x + box.w / 2 - want.x, (y + box.h / 2 - want.y) * 1.35);
-          if (d >= score) continue;
-          const here = {x, y, w:box.w, h:box.h};
-          if (faces.some(f => coversFace(here, f, pad)) || blocked.some(b => overlap(here, b, 8)) ||
-            placed.some(p => overlap(here, p, 14))) continue;
-          score = d;
-          best = here;
-        }
+    let score = Infinity;
+    for (let y = area.top; y <= area.bottom - box.h; y += 8) {
+      for (let x = area.left; x <= area.right - box.w; x += 8) {
+        let d = Math.hypot(x + box.w / 2 - want.x, (y + box.h / 2 - want.y) * 1.35);
+        if (d >= score) continue;
+        const here = {x, y, w:box.w, h:box.h};
+        if (faces.some(f => coversFace(here, f, 1.05)) || blocked.some(b => overlap(here, b, 22)) ||
+          placed.some(p => overlap(here, p, 14))) continue;
+        // room round a face is wanted, but not so much that a tight shot sends a choice across the screen
+        if (faces.some(f => coversFace(here, f, 1.5))) d += 110;
+        if (onBody(here, anchor)) d += 180;
+        if (d >= score) continue;
+        score = d;
+        best = here;
       }
-      if (best) break;
     }
     // nowhere is free: stack from the bottom, still inside the screen
     best ??= {x:Math.max(area.left, midX - box.w / 2), y:Math.max(area.top, area.bottom - (boxes.length - i) * (box.h + 8)), w:box.w, h:box.h};
@@ -115,6 +116,8 @@ export function layoutChoices(root, film, about) {
     // stay put unless the window changed or the camera brought a face under a choice
     if (size === now && !boxes.some(b => faces.some(f => coversFace(b, f, 1)))) return;
     size = now;
+    root.dataset.faces = JSON.stringify(faces.map(f => [f.who, Math.round(f.x), Math.round(f.y), Math.round(f.r)]));
+    answers.forEach((el, i) => { el.dataset.about = about[i]; });
     const blocked = [...root.querySelectorAll('.decision-line'), ...root.ownerDocument.querySelectorAll('.pause-mark, .decision-timer')].map(rect);
     const things = {lantern:film.thing?.('lamp')};
     placeChoices({area, boxes, faces, things, blocked}).forEach((at, i) => {

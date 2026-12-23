@@ -190,7 +190,12 @@ async function play(node) {
       await page.waitForTimeout(500);
     }
     const now = await view();
-    if (await page.evaluate(() => document.querySelector('.live-world') !== null)) {
+    if (now !== node.interaction) {
+      await picture('hands-on');
+      results.at(-1).wrong = `expected the ${node.interaction} view, got ${now}`;
+      save();
+    } else if (['lantern', 'harbor', 'vault', 'manifold', 'broadcast', 'searchlight', 'authority'].includes(now)) {
+      // the scene's module loads after the view changes, so wait for it rather than look once
       await page.waitForSelector('.live-world.ready');
       await page.waitForTimeout(3000);
       await picture('hands-on', 'canvas.viewfinder');
@@ -198,11 +203,6 @@ async function play(node) {
       await settled();
       await page.waitForTimeout(3000);
       await picture('hands-on');
-      if (now !== node.interaction) results.at(-1).wrong = `expected the ${node.interaction} view, got ${now}`;
-      else if (['lantern', 'harbor', 'vault', 'manifold', 'broadcast', 'searchlight', 'authority'].includes(now)) {
-        results.at(-1).wrong = `BROKEN: the 3D ${now} scene is not there`;
-      }
-      save();
     }
   } catch (error) {
     const file = `hands-${node.id}-broken.jpg`;

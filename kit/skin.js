@@ -6,6 +6,7 @@
 // const rig = createLanternRig(parent, {head: Vector3, facing: Vector3})   key/rim/fill portrait light; rig.update(time),
 // rig.lamp (world Vector3, feed to face.lamp), rig.group, rig.dispose(). Render with MSAA (kit/lens.js) for soft hair edges.
 import * as THREE from 'three'
+import { fitCollar } from './collar.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const { clamp, smoothstep, damp } = THREE.MathUtils
@@ -946,6 +947,50 @@ function slimPerson(model) {
   return textures
 }
 
+// Mara's oilskin: a real yellow (about .62/.40/.09 linear), rubbed, streaked and wet. The map only gives its wear.
+function oilskin(material) {
+  if (material.userData.oiled) return
+  material.userData = { ...material.userData, oiled: true }
+  material.color.setRGB(1, 1, 1)
+  material.roughness = .5
+  material.metalness = 0
+  material.envMapIntensity = .5
+  // mean brightness of the map, so that wear stays and the hue is ours
+  let mean = .25
+  const image = material.map?.image
+  if (image?.width) {
+    const c = document.createElement('canvas'); c.width = c.height = 32
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0, 32, 32)
+    const px = g.getImageData(0, 0, 32, 32).data, lin = v => (v / 255) ** 2.2
+    let sum = 0
+    for (let i = 0; i < px.length; i += 4) sum += .3 * lin(px[i]) + .59 * lin(px[i + 1]) + .11 * lin(px[i + 2])
+    mean = Math.max(.02, sum / 1024)
+  }
+  const woven = material.onBeforeCompile, key = material.customProgramCacheKey
+  material.onBeforeCompile = (shader, renderer) => {
+    woven?.call(material, shader, renderer)
+    shader.uniforms.uMean = { value: mean }
+    shader.vertexShader = 'varying vec3 vOil;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOil = position;')
+    shader.fragmentShader = `varying vec3 vOil; uniform float uMean;
+float oHash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
+float oNoise(vec3 p){ vec3 i=floor(p), f=fract(p); f*=f*(3.-2.*f);
+  return mix(mix(mix(oHash(i),oHash(i+vec3(1,0,0)),f.x), mix(oHash(i+vec3(0,1,0)),oHash(i+vec3(1,1,0)),f.x), f.y),
+    mix(mix(oHash(i+vec3(0,0,1)),oHash(i+vec3(1,0,1)),f.x), mix(oHash(i+vec3(0,1,1)),oHash(i+vec3(1,1,1)),f.x), f.y), f.z); }
+` + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+float oWet = smoothstep(.42, .72, oNoise(vOil*13.) * .65 + oNoise(vOil*vec3(70.,9.,70.)) * .35);
+{ float wear = clamp(dot(diffuseColor.rgb, vec3(.3,.59,.11)) / uMean, .55, 1.45);
+  float rub = smoothstep(.6, .82, oNoise(vOil*31.)), grime = smoothstep(.55, .8, oNoise(vOil*7. + 3.));
+  vec3 yellow = vec3(.64, .40, .075) * (.45 + .55*wear);
+  yellow = mix(yellow, vec3(.52, .42, .2), rub*.45);    // rubbed pale
+  yellow *= 1. - .34*grime;                               // ground in salt and oil
+  diffuseColor.rgb = yellow * (1. - .2*oWet); }`)
+      .replace('#include <lights_physical_fragment>', 'roughnessFactor = mix(clamp(roughnessFactor, .42, .62), .24, oWet);\n#include <lights_physical_fragment>')
+  }
+  material.customProgramCacheKey = () => (key?.call(material) ?? '') + 'oil'
+  material.needsUpdate = true
+}
+
 // wool and waxed cotton, not wet vinyl: matte, no clear highlight, colours a little faded
 function dull(material) {
   if (material.userData.dulled) return
@@ -964,7 +1009,7 @@ function dull(material) {
 { float l = dot(diffuseColor.rgb, vec3(.3,.59,.11));
   diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, .86) * .92;
   vec3 t = vWeave*2600.; float fine = 1. - smoothstep(1.2, 3., length(fwidth(t)));
-  diffuseColor.rgb *= 1. + fine*.16*sin(t.x + t.z)*sin(t.y); }`)
+  diffuseColor.rgb *= 1. + fine*.075*sin(t.x + t.z + 1.7*sin(t.y*.27))*sin(t.y + 1.7*sin((t.x - t.z)*.21)); } // uneven, or it reads as a printed grid`)
       .replace('#include <lights_physical_fragment>', 'roughnessFactor = max(roughnessFactor, .84);\n#include <lights_physical_fragment>')
   }
   material.customProgramCacheKey = () => (key?.call(material) ?? '') + 'dull'
@@ -982,7 +1027,13 @@ export function createFace(model, options = {}) {
     if (o.isMesh) skinned.push(o)
   })
   const textures = options.fullSize ? new Set() : slimPerson(model)
-  for (const mesh of skinned) if (!/^(skin_|eyes_|hair_|brows_|lashes_|teeth_|tongue_|my)/.test(mesh.material.name ?? '')) dull(mesh.material)
+  for (const mesh of skinned) {
+    const name = mesh.material.name ?? ''
+    if (/^oilskin(_sleeves)?_mara/.test(name)) oilskin(mesh.material)
+    else if (!/^(skin_|eyes_|hair_|brows_|lashes_|teeth_|tongue_|mouth|my)/.test(name)) dull(mesh.material)
+  }
+  // one closed collar, scarf or shawl over the neckline (kit/collar.js), fitted to this head and body
+  const collar = fitCollar(model, options.who)
   const named = prefix => skinned.filter(m => m.material.name?.startsWith(prefix))
   const bodies = named('skin_'), eyes = named('eyes_'), hairs = named('hair_')
   const made = [], added = []
@@ -1281,6 +1332,9 @@ export function createFace(model, options = {}) {
       added.forEach(g => g.removeFromParent())
       made.forEach(o => o.dispose())
       textures.forEach(t => t.dispose())
+      collar?.removeFromParent()
+      collar?.geometry.dispose()
+      collar?.skeleton.dispose()
     }
   }
 }

@@ -13,6 +13,7 @@ const ray = new THREE.Raycaster()
 const cover = boxes.filter(b => ['rubble', 'crate', 'barrier'].includes(b.kind))
 // vertices above knee height that sit outside every collision box
 let stray = 0, strayMax = 0
+const who = {}
 const v = new THREE.Vector3(), at = new THREE.Matrix4()
 const gap = (b, p) => Math.hypot(Math.max(Math.abs(p.x - b.x) - b.w / 2, 0), Math.max(Math.abs(p.z - b.z) - b.d / 2, 0))
 const tops = cover.map(() => 0)
@@ -25,11 +26,12 @@ for (const m of meshes) {
       cover.forEach((b, k) => { if (gap(b, v) < .25) tops[k] = Math.max(tops[k], v.y) })
       if (v.y > .45) {
         const out = Math.min(...boxes.filter(b => !b.y || b.y < v.y).map(b => gap(b, v)))
-        if (out > .1) { stray++; strayMax = Math.max(strayMax, out) }
+        if (out > .1) { stray++; strayMax = Math.max(strayMax, out); const near = boxes.filter(b => !b.y || b.y < v.y).reduce((a, b) => gap(b, v) < gap(a, v) ? b : a); const key = m.name.split("/").pop() + " " + near.kind + " " + near.x + "," + near.z; const r = who[key] ??= [0, 0, 0]; r[0]++; if (out > r[1]) { r[1] = out; r[2] = +v.y.toFixed(2) } }
       }
     }
   }
 }
+console.log(Object.entries(who).sort((a, b) => b[1][1] - a[1][1]).slice(0, 14).map(([k, r]) => k + " n" + r[0] + " out" + r[1].toFixed(2) + " y" + r[2]).join("\n"))
 const rows = []
 cover.forEach((b, k) => {
   let hit = 0, total = 0

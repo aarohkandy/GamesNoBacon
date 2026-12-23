@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, joinGame, step } from '../shared/game.js'
 import {
-  MATCHES, SAVE_KEY, newSave, loadSave, storeSave, matchOptions, finishMatch
+  MATCHES, FINAL, SAVE_KEY, newSave, loadSave, storeSave, matchOptions, finishMatch, letGo, weekWon, ending
 } from '../shared/campaign.js'
 
 const storage = () => {
@@ -66,4 +66,24 @@ test('a reload resumes the same night', () => {
   assert.equal(matchOptions(loadSave(store)).mask, 8 | 1)
   store.setItem(SAVE_KEY, '{broken')
   assert.deepEqual(loadSave(store), newSave())
+})
+
+test('a lost week still reaches its own last page', () => {
+  let save = newSave()
+  for (const [i, match] of MATCHES.entries()) {
+    save = finishMatch(save, report(match.side === 'attack' ? 'b' : 'a', 31))
+    assert.equal(save.match, i, 'a loss waits on the same night')
+    save = letGo(save)
+  }
+  assert.equal(save.match, MATCHES.length)
+  assert.deepEqual(save.maskByMap, {})
+  assert.equal(weekWon(save), false)
+  assert.notDeepEqual(ending(save), FINAL)
+  assert.deepEqual(loadSave({ getItem: () => JSON.stringify(save) }), save)
+})
+
+test('winning the broadcast wins the week', () => {
+  const save = finishMatch({ ...newSave(), match: 6 }, report('a', 0))
+  assert.equal(save.match, MATCHES.length)
+  assert.deepEqual(ending(save), FINAL)
 })

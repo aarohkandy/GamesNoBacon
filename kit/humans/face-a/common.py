@@ -6,24 +6,24 @@ import ict
 # seeds: (identity seed, weight). Mara and Teo carry 'oda' so the family reads. Shape numbers are cm.
 ODA = 38
 ROLES = {
-    'sil': dict(seeds=[(1, .80), (27, .45)], age=35, female=1, freckles=1, eye=(.27, .34, .25), brow=(.075, .036, .018), browline=(.18, .12), scarf=(.012, .030, .034),
+    'sil': dict(seeds=[(1, .80), (27, .45)], age=35, female=1, freckles=1, eye=(.27, .34, .25), brow=(.075, .036, .018), browline=(.18, .12), scarf=(.012, .030, .034), scarfup=1.0, teethback=.3,
                 shape=dict(ear=.76, earup=.45, tip=(.35, -.65), hook=.25, thin=.10, planes=.20, crease=.18, jaw=-.55, cheek=.20, bone=.45,
-                           hollow=.10, chin=-.1, point=.03, eyes=.16, eyesize=1.09, lips=1.08, short=.93, girth=1.08)),
+                           hollow=-.17, chin=-.1, point=-.06, slim=.3, eyes=.05, eyesize=1.09, lips=1.08, short=.93, girth=1.08, neckup=1.9)), 
     'mara': dict(seeds=[(85, .85), (ODA, .55)], age=34, female=1, freckles=0, eye=(.20, .14, .09), brow=(.016, .010, .007), browline=(-.28, -.05), browk=1.35, scarf=(.19, .11, .025),
                  shape=dict(ear=.80, earup=.35, tip=(.20, -.40), thin=.14, planes=.22, crease=.16, jaw=-.40, bone=.30,
-                            hollow=.12, point=.08, chin=.15, eyesize=1.04, mouth=1.13, lips=.80, pout=.38, short=.98, girth=1.06)),
+                            hollow=-.07, point=.04, chin=.15, eyes=-.10, eyesize=1.04, mouth=1.13, lips=.80, pout=.38, short=.98, girth=1.06)),
     'teo': dict(seeds=[(39, .95), (ODA, .50)], age=27, female=0, freckles=0, eye=(.22, .15, .09), brow=(.022, .013, .008), browline=(-.2, .15), browk=1.5, scarf=(.045, .010, .008),
-                shape=dict(ear=.94, earup=.1, jaw=.60, chin=.55, brow=.60, planes=.28, crease=.14, bone=.15, hollow=.18, mouth=1.10, lips=.85,
-                           tip=(-.2, .2), ala=.18, eyesize=.95, deep=.18, girth=1.20, short=1.03, neckup=1.3)),
-    'ines': dict(seeds=[(2, 1.0), (25, .5)], age=52, female=1, freckles=0, eye=(.30, .37, .46), brow=(.085, .065, .05), browline=(.42, .12), browk=.5, scarf=(.010, .014, .030), scarfup=2.0,
-                 shape=dict(ear=.80, earup=.25, planes=.16, crease=.14, thin=.20, hook=.05, tip=(.12, -.35), bone=.45, hollow=.08, deep=.05, hood=.10,
-                            jowl=.10, naso=.15, bags=.07, lips=.92, short=.965, jaw=-.45, chin=-.05, point=.06, brow=-.30, neck=.5, girth=1.02, neckup=3.6,
+                shape=dict(ear=.94, earup=.1, slim=1.3, skull=0, jaw=.12, chin=1.15, point=-.16, cheek=-.14, brow=.60, planes=.28, crease=.14, bone=.28, hollow=.26, mouth=1.02, lips=.85,
+                           tip=(-.2, .2), ala=.18, eyesize=.95, deep=.18, girth=1.10, short=1.085, neckup=1.6)),
+    'ines': dict(seeds=[(2, 1.0), (25, .5)], age=52, female=1, freckles=0, eye=(.30, .37, .46), brow=(.085, .065, .05), browline=(.42, .12), browk=.5, scarf=(.010, .014, .030), scarfup=2.8,
+                 shape=dict(ear=.80, earup=.25, planes=.07, crease=.14, thin=.08, hook=.05, tip=(.12, -.35), bone=.46, hollow=.10, deep=.05, hood=.10, slim=.6, eyes=-.10, bridge=.16,
+                            jowl=.10, naso=.15, bags=.07, lips=.58, short=.975, jaw=-.40, chin=.0, point=.0, brow=-.30, neck=.5, girth=1.02, neckup=4.4,
                             eyesize=1.07, cheek=.12, smile=.05)),
     'oda': dict(seeds=[(1, .8), (ODA, .55)], age=76, female=1, freckles=0, eye=(.27, .22, .15), brow=(.36, .34, .32), browline=(.30, .05), browk=.45,
                 scarf=(.070, .030, .022), headscarf=(.10, .035, .028),
                 shape=dict(ear=.92, earup=0, lobe=.45, tip=(-.10, -.20), ala=.12, thin=.05, planes=.06, crease=.22, bone=.20, hollow=.22,
-                           sunk=.45, deep=.14, hood=.38, bags=.40, naso=.24, jowl=.62, sag=.30, wattle=.9, smile=.34, lips=.50, pout=.18,
-                           jaw=-.45, cheek=.42, chin=-.28, brow=-.25, eyesize=.99, short=.945, neck=1.4, girth=1.09, neckup=1.3)),
+                           sunk=.45, deep=.14, hood=.38, bags=.40, naso=.24, jowl=.88, sag=.34, wattle=1.1, slim=0, eyes=-.10, point=-.10, smile=.34, lips=.50, pout=.18,
+                           jaw=.05, cheek=.45, chin=-.42, brow=-.25, eyesize=.99, short=.915, neck=1.4, girth=1.09, neckup=1.3)),
 }
 LM = [1225,1888,1052,367,1719,1722,2199,1447,966,3661,4390,3927,3924,2608,3272,4088,3443,268,493,1914,2044,1401,3615,4240,4114,2734,2509,978,4527,4942,4857,1140,2075,1147,4269,3360,1507,1542,1537,1528,1518,1511,3742,3751,3756,3721,3725,3732,5708,5695,2081,0,4275,6200,6213,6346,6461,5518,5957,5841,5702,5711,5533,6216,6207,6470,5517,5966]
 SKIN = ('M_Face', 'M_BackHead')
@@ -96,6 +96,11 @@ def shape_field(v, p):
     c = L[8]
     Q += G(c, 1.5) * np.float32((0, 0, p.get('chin', 0)))
     Q[:, 0] -= x * p.get('point', 0) * G(c + np.float32((0, .6, -1.0)), 2.2)[:, 0]
+    # a narrower lower face, tapering from under the cheekbones to the chin
+    Q[:, 0] -= x * .075 * p.get('slim', .45) * smooth(-.5, -4.5, y) * smooth(-10.5, -7.0, y) * smooth(-2.5, 2.5, z)
+    # a narrower skull at the temples (outside the eyes), and a softer nose bridge
+    Q[:, 0] -= x * .03 * p.get('skull', 1) * smooth(4.0, 6.0, np.abs(x)) * smooth(.5, 4.0, y)
+    Q[:, 2] -= p.get('bridge', 0) * G(L[28], .55)[:, 0]
     # eyes: each globe with its lids and socket
     for s in (1, -1):
         c = np.float32((s * 2.93, 3.67, 7.77)); dist = np.sqrt(((v - c) ** 2).sum(1))

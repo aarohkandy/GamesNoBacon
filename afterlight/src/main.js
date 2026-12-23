@@ -552,11 +552,14 @@ function startClock(seconds) {
   const bar = el.querySelector('i');
   const token = renderCount;
   clock = {remaining:seconds, now:performance.now(), tick};
+  // the limit starts when the player can see the scene, not while its set is still loading
+  let seen = false;
+  Promise.resolve(film.loading).then(() => { seen = true; });
   function tick(now) {
     if (token !== renderCount || !clock || suspended()) return;
     // turned off from the pause menu: the line goes and nothing happens on its own
     if (prefs.timers === 'off') { clock = null; el.remove(); film.pressure(null); sound.heartbeat(0); return; }
-    if (!held) clock.remaining -= (now - clock.now)/1000;
+    if (!held && seen) clock.remaining -= (now - clock.now)/1000;
     clock.now = now;
     if (!held) {
       const squeeze = pressure(1 - clock.remaining / seconds);
@@ -680,6 +683,7 @@ function credits() {
     <h3>Image &amp; sound</h3><p>Every scene is staged live in 3D. Original score played on VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples. Rain, water and footsteps from CC0 and public-domain recordings.</p>
     ${voiced ? '<h3>Voices</h3><p>Dialogue performed by invented synthetic voices made with Maya1 by Maya Research and Qwen3-TTS by the Qwen team, both Apache 2.0. Available offline. Press V to play with subtitles alone.</p>' : ''}
     <h3>Typography</h3><p>Bodoni Moda, Fraunces, Manrope and IBM Plex Mono, licensed under the SIL Open Font License.</p>
+    <h3>Movement, faces &amp; places</h3><p>Motion: The 100STYLE Dataset by Ian Mason (CC BY 4.0), retargeted, trimmed and looped. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. People built with MPFB, MakeHuman and Blender Studio assets (CC0) and USC ICT-FaceKit (MIT). Textures and props from Poly Haven (CC0). Rendered with three.js (MIT).</p>
     <h3>On this device</h3><p>All artwork, music and decisions stay local. Your place is saved after every line.</p>
     </div>`);
 }

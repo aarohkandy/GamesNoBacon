@@ -34,7 +34,7 @@ const BURST = {
 
 /** @param {{ context?: BaseAudioContext }} [options] */
 export function createSound({ context } = {}) {
-  let ctx, out, master, fx, bed, duck, noiseBuffer, hum, held, line, dripAt = 0
+  let ctx, out, master, fx, bed, duck, noiseBuffer, hum, held, line, dripAt = 0, dripping = true
   let volume = .8, place = 'rain', charge = 0, closed = false, buses = null
   const mix = { ambience: 1, voices: 1, effects: 1 }
   const ear = { x: 0, z: 0, yaw: 0 }
@@ -148,8 +148,10 @@ export function createSound({ context } = {}) {
     }
   }
 
-  function scene(name) {
+  // drips false: soundscape.js places the ship's water and groans itself.
+  function scene(name, drips = true) {
     place = name
+    dripping = drips
     if (!ctx) return
     for (const key of ['rain', 'ship']) bed[key].gain.setTargetAtTime(name === key ? BED : 0, ctx.currentTime, .4)
   }
@@ -385,7 +387,7 @@ export function createSound({ context } = {}) {
     const lead = (left.charge || 0) > (right.charge || 0) ? left : right
     gather(lead.charge || 0, Math.sin(lead.aim?.yaw || 0))
     shield(left.shield || right.shield)
-    if (place === 'ship' && (dripAt -= dt) <= 0) {
+    if (place === 'ship' && dripping && (dripAt -= dt) <= 0) {
       dripAt = between(.7, 3)
       const to = panner(between(-.9, .9), duck), t = ctx.currentTime
       if (Math.random() < .12) tone(t, .09, between(48, 70), 2.2, to, { end: 40, attack: .9, type: 'sawtooth' })

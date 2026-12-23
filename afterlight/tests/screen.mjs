@@ -31,7 +31,11 @@ function saveAt(target, back = 0) {
   return {...game.serialize(), edition:2};
 }
 const plain = nodes.filter(n => paths.has(n.id) && !n.interaction && offered(n.choices).length > 1);
-const timed = plain.filter(n => n.seconds).sort((a, b) => a.seconds - b.seconds)[0];
+const shownAt = node => { const save = saveAt(node.id), game = new Game(nodes); // what is really on offer there
+  for (const [, choice] of paths.get(node.id)) { while (game.line < game.node.lines.length) game.advance(); game.choose(choice); }
+  assert.ok(save); return offered(game.choices).length; };
+const limited = plain.filter(n => n.seconds && shownAt(n) > 1).sort((a, b) => a.seconds - b.seconds);
+const timed = limited[0], roomy = limited.at(-1);
 const quiet = plain.find(n => n.id === 'wake') ?? plain[0];
 console.log('choice scenes:', quiet.id, '| timed:', timed?.id, timed?.seconds);
 
@@ -70,8 +74,14 @@ async function placedWell(page) {
     const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom];
   }), innerWidth, innerHeight]);
   assert.ok(boxes.length > 1);
+  const faces = JSON.parse(await page.locator('.dilemma').getAttribute('data-faces'));
+  console.log(width + 'x' + height, 'faces', JSON.stringify(faces), 'choices', JSON.stringify(boxes.map(b => b.map(Math.round))),
+    'about', await page.locator('.dilemma .answer').evaluateAll(els => els.map(el => el.dataset.about)));
   for (const [i, a] of boxes.entries()) {
     assert.ok(a[0] >= 0 && a[1] >= 0 && a[2] <= width && a[3] <= height, 'choice off screen ' + a);
+    for (const [who, x, y, r] of faces) {
+      assert.ok(Math.hypot(x - Math.max(a[0], Math.min(x, a[2])), y - Math.max(a[1], Math.min(y, a[3]))) >= r, 'a choice covers ' + who);
+    }
     for (const b of boxes.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], 'choices overlap');
   }
 }
@@ -87,9 +97,7 @@ const steps = {
   async 'missing voice keeps the subtitle'() {
     const page = await open({save:saveAt(quiet.id, 2), block:true, settings:{subtitles:false}});
     await page.locator('[data-do=resume]').click();
-    await ready(page);
     await page.locator('.subtitle').waitFor({state:'visible'});
-    await shot(page, 'subtitle', 1200);
     assert.equal(await page.locator('#notice').isHidden(), true, 'an error box appeared');
     const line = await page.locator('#screen').getAttribute('data-line');
     await page.locator('.dialogue').click();
@@ -124,6 +132,14 @@ const steps = {
     await page.waitForFunction(id => document.querySelector('#screen').dataset.scene !== id, quiet.id);
     assert.equal(await scene(page), offered(quiet.choices)[0].to);
     assert.deepEqual(page.errors, []);
+  },
+  async pictures() {
+    const page = await open({save:saveAt(roomy.id), settings:{muted:true, timers:'long'}});
+    await page.locator('[data-do=resume]').click();
+    await ready(page);
+    await page.locator('.dilemma.placed').waitFor();
+    await shot(page, 'timed', 2000);
+    await placedWell(page);
   },
   async 'controller chooses'() {
     const page = await open({save:saveAt(quiet.id), settings:{muted:true}});

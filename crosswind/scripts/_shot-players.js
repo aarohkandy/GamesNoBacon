@@ -24,9 +24,11 @@ const inspection = `
     }
     const me = survey.players[0]
     survey.coats ??= survey.players.filter((p, i) => i && p.team === 'b')
+    survey.mates ??= survey.players.filter((p, i) => i && p.team === 'a')
     Object.assign(me, { bot:false, gun:'vector', primary:'vector', ammo:25, team:'a', alive:true }, cam)
     for (const p of survey.players.slice(1)) {
-      const a = actors[survey.coats.indexOf(p)]
+      const coats = actors.filter(x => x.team === 'b'), mates = actors.filter(x => x.team === 'a')
+      const a = survey.coats.includes(p) ? coats[survey.coats.indexOf(p)] : mates[survey.mates.indexOf(p)]
       p.hidden = !a
       if (a) Object.assign(p, { alive:true, hp:100, crouch:false, aim:false, vx:0, vz:0, pitch:0, gun:'vector', reload:0, lastShot:-99, grounded:true, y:0 }, a)
     }
@@ -63,10 +65,10 @@ try {
   const me = { x:-7, z:-27, yaw:Math.PI, pitch:-0.08 }
   const at = (dx, d, extra = {}) => ({ team:'b', x:-7+dx, z:-27+d, yaw:0, ...extra })
   const lane = { ...me, x:-7.7 }
+  const ours = { team:'a' }
   const views = {
-    eight: [lane, [at(.1, 8, { yaw:.4 }), at(-1.2, 8, { yaw:-.3 })]],
-    hands: [{ ...lane, pitch:-.12 }, [at(.05, 2.4, { yaw:.6 }), at(-.5, 2.3, { yaw:.4 }), at(-1.05, 2.4, { yaw:0, gun:'pulse' }),
-      at(-1.6, 2.3, { yaw:-.4, gun:'pulse' }), at(-2.15, 2.5, { yaw:-.6 })]],
+    mate: [{ ...lane, pitch:-.02 }, [at(-.25, 1.2, { ...ours, yaw:.5 }), at(-.95, 1.3, { ...ours, yaw:-1.2 }), at(-1.7, 1.6, { ...ours, yaw:2.4 })]],
+    legs: [{ ...lane, pitch:-.16 }, [at(.1, 4.5, { yaw:.4 }), at(-1.0, 4.5, { yaw:-.3 }), at(-1.9, 4.8, { ...ours })]],
   }
   for (const [name, [cam, actors]] of Object.entries(views)) {
     if (only && !only.includes(name)) continue

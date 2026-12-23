@@ -39,6 +39,19 @@ export const retro = {
   retroPower: { value: 0 }
 }
 
+// While a burst is on (k 0..1), bright surfaces roll off instead of clipping to white, hue kept:
+// linear light above `knee` approaches knee + room. Appended once per material, after everything else.
+export const shoulder = (k, knee, room) => `
+  #ifndef BURST_SHOULDER
+  #define BURST_SHOULDER
+  {
+    float hot = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
+    float over = max(hot - ${knee}, 0.);
+    gl_FragColor.rgb *= mix(1., (min(hot, ${knee}) + over / (1. + over / ${room})) / max(hot, 1e-4), ${k});
+  }
+  #endif
+  #include <fog_fragment>`
+
 // maskGLSL: a float expression (0..1) selecting the tape fragments of the material.
 export function retroShader(shader, maskGLSL = '1.0') {
   Object.assign(shader.uniforms, retro)
@@ -52,7 +65,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
       vec3 ray = toFlash / max(away, .001);
       float cone = smoothstep(.68, .88, dot(-ray, retroDir));
       float back = smoothstep(.95, .992, dot(ray, normalize(cameraPosition - vRetroPos)));
-      totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * .13 * clamp(1.4 - away / 45., 0., 1.);
+      totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * .08 * clamp(1.4 - away / 45., 0., 1.);
     }`)
   // Exposure for whoever stands close: inverse square from the hand turns black wool pale grey inside 7 m.
   // The include stays literal so a material's own patch of this chunk still finds it.
@@ -62,9 +75,11 @@ export function retroShader(shader, maskGLSL = '1.0') {
       reflectedLight.directDiffuse *= nearK;
       reflectedLight.directSpecular *= nearK;
     }`)
+  // faces and coats keep their texture at the peak
+  shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', shoulder('clamp(retroPower, 0., 1.)', '.17', '.3'))
 }
 
-const HOLD = .08, TRAVEL = .075, DROPS = 350, FROZEN = .45, EMBERS = 46
+const HOLD = .08, TRAVEL = .075, DROPS = 240, FROZEN = .45, EMBERS = 46
 // how each size of burst behaves: seconds it lasts, decay time, world intensity, cone, how far the front runs
 const KINDS = {
   spark: { life: .34, tau: .07, peak: 26, angle: .5, reach: 11 },
@@ -73,7 +88,7 @@ const KINDS = {
   other: { life: .3, tau: .06, peak: 140, angle: .8, reach: 34 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
-const RAMP = [[0, 1, .9, .76], [.22, 1, .64, .28], [.55, 1, .34, .09], [1, .75, .14, .025]]
+const RAMP = [[0, 1, .78, .52], [.22, 1, .6, .25], [.55, 1, .34, .09], [1, .75, .14, .025]]
 
 function ramp(color, t) {
   let i = 1
@@ -263,8 +278,8 @@ export function createFlash(scene, overlay) {
       const d = .9 + Math.random() ** 1.5 * 10
       const r = Math.sqrt(Math.random()) * .75 * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
-      const w = .0012 + Math.random() ** 4 * .0026
-      matrix.compose(at, spin, size.set(w, w * (3 + Math.random() ** 2 * 8), w))
+      const w = .00065 + Math.random() ** 4 * .0012
+      matrix.compose(at, spin, size.set(w, w * (12 + Math.random() ** 2 * 22), w))
       drops.setMatrixAt(i, matrix)
       const away = at.distanceTo(from)
       drops.setColorAt(i, tint.setScalar(Math.min(1.5, 5 / (1 + away * away * .45) + .08) * (.4 + Math.random())))
@@ -321,7 +336,7 @@ export function createFlash(scene, overlay) {
     const tap = !shot.big && shot.range <= 12
     const kind = shot.big ? KINDS.big : tap ? KINDS.spark : KINDS.full
     // The source is the hand, held a little out to its side: what it hits casts shadow you can see.
-    from.set((hand || .25) * 1.15, -.9, -.2).applyMatrix4(camera.matrixWorld)
+    from.set((hand || .25) * 1.5, -.9, -.2).applyMatrix4(camera.matrixWorld)
     const strength = tap || shot.big ? 1 : THREE.MathUtils.clamp(shot.range / 28, .8, 1.35)
     // a held lance is tight and hot in the middle; a tap barely spills
     begin(kind, shot.full, true, kind.peak * strength, kind.reach || shot.range * 1.3, tap ? [] : hand ? [hand] : [-1, 1],
@@ -387,7 +402,7 @@ export function createFlash(scene, overlay) {
       spill.position.copy(from).addScaledVector(dir, frame === 0 ? 1.8 : Math.min(front * .6, 9))
       spill.position.y = from.y - .25
       spill.distance = 14
-      spill.intensity = level * (frame === 0 ? (own ? 20 : 14) : own ? 14 : 14)
+      spill.intensity = level * (own ? frame === 0 ? 9 : 5 : 14)
     } else {
       // a spark: a small warm pool around the hand and nothing more
       spill.position.copy(mouth).addScaledVector(dir, .5)
@@ -410,11 +425,18 @@ export function createFlash(scene, overlay) {
     core.position.z += .012
     core.scale.setScalar((flood ? .027 : .013) * (.6 + .4 * envelope))
     core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 5 : 3))
-    const wall = flood ? level * (own ? shape === KINDS.big ? 4.4 : 2.4 : 1) : 0
+    if (own && ember.side === 0 && flood) {
+      const blink = 1 - THREE.MathUtils.smoothstep(age, .07, .12)
+      core.visible = warm > 0 || (alive && full && blink > 0)
+      core.position.copy(palm)
+      core.scale.setScalar(.017)
+      core.material.uniforms.tone.value.copy(tone).multiplyScalar(16 * blink * (reduced ? .28 : 1))
+    }
+    const wall = flood ? level * (own ? shape === KINDS.big ? 4.4 : 2.2 : 1) : 0
     burstLight.burst.value.set(tone.r * wall, tone.g * wall, tone.b * wall, front)
     burstLight.burstAt.value.copy(from)
     bounce.color.copy(tone)
-    bounce.intensity = flood ? level * 1.3 : level * .25
+    bounce.intensity = flood ? level * .55 : level * .25
     ember.flash = own ? envelope * (reduced ? .28 : 1) : 0
 
     for (const [i, puff] of steam.entries()) {
@@ -433,7 +455,7 @@ export function createFlash(scene, overlay) {
 
     retro.retroPower.value = level * 3
     drops.visible = rain < FROZEN || warm > 0
-    drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(4)
+    drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(1.35)
     spill.color.copy(tone)
     drops.material.opacity = rain < FROZEN ? .85 * (1 - (rain / FROZEN) ** 4) * Math.min(1, envelope * 3) : 0
 
@@ -500,7 +522,7 @@ export function createFlash(scene, overlay) {
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .55 * dark)
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .45 * dark)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * glowK) * (1 - .3 * ember.flash)

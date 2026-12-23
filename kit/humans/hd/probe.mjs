@@ -1,4 +1,4 @@
-// python3 kit/slot.py shot node kit/humans/hd/shot.mjs OUTDIR '[{"name":"n"}]'
+// node kit/humans/hd/probe.mjs OUTDIR SPECS_JSON (run through kit/farm.py shot, never on the laptop)
 import { createRequire } from 'node:module'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, extname, join, resolve } from 'node:path'

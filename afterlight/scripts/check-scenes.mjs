@@ -32,15 +32,19 @@ function at(node, line) {
   return `${file}${n < 0 ? '' : ':' + (n + 1)}${line === undefined ? '' : ' line ' + line}`;
 }
 
-// Which set and cast film.js shows: its own two expressions, so this cannot drift from the game.
+// Which set and cast film.js shows: its own statements, run here, so this cannot drift from the game.
 const filmSource = source('src/film/film.js');
-const expression = name => {
-  const found = filmSource.match(new RegExp(`const ${name} = (spec\\.title \\?[^;]+);`));
-  if (!found) throw new Error(`check-scenes: film.js no longer has "const ${name} = spec.title ? ..."`);
-  return found[1];
+const statements = pattern => {
+  const found = filmSource.match(pattern);
+  if (!found) throw new Error('check-scenes: film.js no longer picks the set and cast the way ' + pattern + ' expects');
+  return found[0];
 };
-const filmSet = new Function('spec', 'row', 'node', 'art', 'setFor', `return ${expression('set')};`);
-const filmCast = new Function('spec', 'row', 'node', 'art', 'set', 'castFor', `return ${expression('cast')};`);
+const filmShot = new Function('spec', 'node', 'art', 'setFor', 'castFor', 'endings', [
+  statements(/(?:const early =[\s\S]*?)?const row = !spec\.title[\s\S]*?const set = [^;]+;/),
+  statements(/(?:const|let) cast = spec\.title [^;]+;(?:\s*if \(.*?\) cast = [^\n]+)*/),
+  // moved: film.js names a different set for this one line
+  "return {row, set, cast, moved:typeof moved === 'string'};",
+].join('\n'));
 
 const setIndex = new Map([...source('src/film/sets/index.js').matchAll(/^\s*(\w+): \(\) => import\('\.\/([\w-]+)\.js'\)/gm)]
   .map(m => [m[1], m[2]]));
@@ -113,23 +117,25 @@ const WORDS = [
 ];
 const BOATS = ['deck', 'wheelhouse'];
 // Scenes that are deliberately somewhere other than their heading.
-const MEANT = {returns:'deck', cables:'deck', 'ferry-baths':'deck', 'ferry-lift':'deck'};
+const MEANT = {returns:'deck', cables:'deck', 'ferry-baths':'deck', 'ferry-lift':'deck', 'ferry-customs':'quay'};
 
-const combos = new Map(), voiced = new Map();
+const combos = new Map(), voiced = new Map(), meant = new Set();
 let lineCount = 0;
 const moments = new Set(); // distinct scene, line and set
 
 function show(node, state, line, art, speaker, choosing) {
   const spec = {title:false, pov:false, line, state};
-  const row = rows[node.id];
-  const set = filmSet(spec, row, node, art, setFor);
-  const cast = filmCast(spec, row, node, art, set, castFor);
+  // row is null where film.js stages this line like any other scene, not as the ending's own picture
+  const {row, set, cast, moved} = filmShot(spec, node, art, setFor, castFor, rows);
+  if (moved || MEANT[node.id] === set) meant.add(node.id + ' ' + line);
   moments.add(node.id + ' ' + line + ' ' + set);
   if (!setIndex.has(set)) { fault(node.id, `set "${set}" is not in the sets index`, 'src/film/shots.js'); return null; }
   const last = row && line >= node.lines.length - 1;
   const water = +(row ? row.water : tide(node.time)).toFixed(2);
   const light = row ? row.light : daylight(node.time);
-  const combo = [set, light, water, [...cast].sort().join('+')].join(' ');
+  // a line film.js moves by name, and every market ending (object and camera of its own), gets its own picture
+  const own = moved || (last && set === 'market') ? ' ' + node.id + (moved ? ':' + line : ' ending') : '';
+  const combo = [set, light, water, [...cast].sort().join('+')].join(' ') + own;
   if (!combos.has(combo)) {
     combos.set(combo, {combo, set, light, water, cast, node:node.id, line, state, art, speaker, text:read(node.lines[line]?.[1], state) ?? '',
       choosing, ending:Boolean(last), uses:[]});
@@ -166,8 +172,9 @@ for (const node of nodes) {
   }
   for (const set of onSets) {
     if (!heading || heading.includes(set)) continue;
-    const lines = shown.filter(s => s.set === set).map(s => s.i);
-    const where = rows[node.id] ? 'src/film/endings.js row' : 'src/film/shots.js setFor';
+    const lines = shown.filter(s => s.set === set && !meant.has(node.id + ' ' + s.i)).map(s => s.i);
+    if (!lines.length) continue;
+    const where = rows[node.id] ? 'src/film/endings.js row / film.js early' : 'src/film/shots.js setFor';
     const what = `heading "${node.place}" but lines ${[...new Set(lines)].join(',')} play on ${set}`;
     // words aboard a boat that belong on land are the fault seen in play; other mismatches get read
     const hard = !rows[node.id] && MEANT[node.id] !== set && BOATS.includes(set) && ['market', 'office', 'vault'].some(h => heading.includes(h));
@@ -177,7 +184,7 @@ for (const node of nodes) {
   for (const {i, set, text} of shown) { // every state variant; the doubt map folds repeats
     for (const [pattern, fits] of WORDS) {
       const word = text.match(pattern)?.[0];
-      if (word && !fits.includes(set)) {
+      if (word && !fits.includes(set) && !meant.has(node.id + ' ' + i)) {
         doubt(BOATS.includes(set) ? 0 : 4, node.id, `line ${i} says "${word}" on set ${set}: "${text.slice(0, 90)}"`,
           rows[node.id] ? 'src/film/endings.js row' : at(node, i));
       }

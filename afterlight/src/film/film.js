@@ -10,6 +10,7 @@ import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
+import { createLookLight } from './kit/skin.js';
 import { moveFor } from './moves.js';
 import { inFrame } from './state.js';
 import { endings, framing } from './endings.js';
@@ -57,6 +58,9 @@ async function envelope(url) {
 // Small boat lamps on the water for a fleet that came: [x, z] and the water level per set.
 // how soft the background goes: at full strength the far windows turned into big dots
 const SOFT = .4;
+// a portrait light on close-ups (soft warm key from the side, cool fill, set lamps held down). false = off.
+const LOOK_LIGHT = true;
+const DIM = .45;
 const fleets = {
   deck:{y:-1.05, at:[[-7,-5],[-10,-12],[-14,-2],[-9,-19],[-17,-9],[-12,3]]},
   quay:{y:-.95, at:[[7,-9],[10,-17],[8,-26],[15,-12],[13,-31],[19,-22]]},
@@ -192,6 +196,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         scene.add(props.group);
       }
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
+      if (LOOK_LIGHT && name !== 'memory') set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       await renderer.compileAsync(scene, camera);
       warm.push(set);
       return set;
@@ -224,6 +229,28 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.scene.add(actor.root);
       return actor;
     })();
+  }
+
+  // the set and people a scene opens on
+  let upcoming = [], swept = null;
+  function opening(node) {
+    const row = endings[node.id], art = typeof node.art === 'string' ? node.art : '';
+    const name = row ? row.set : setFor(node, art);
+    return [name, row ? row.who.slice(0, 3) : castFor(name, art, node.lines.map(l => l[0]))];
+  }
+
+  /** At a new scene, free everyone neither it nor a scene that can follow it needs (65 MB each). */
+  function sweep(current, cast) {
+    const keep = new Set(cast.map(who => current.name + ' ' + who));
+    for (const [name, people] of upcoming.map(opening)) for (const who of people) keep.add(name + ' ' + who);
+    for (const made of sets.values()) made.then(set => {
+      for (const [who, actor] of Object.entries(set.actors)) {
+        if (keep.has(set.name + ' ' + who)) continue;
+        actor.dispose();
+        delete set.actors[who];
+        delete set.loading[who];
+      }
+    }).catch(() => {});
   }
 
   /** The set, with everyone in `cast` loaded and their shaders compiled. */
@@ -287,6 +314,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         mara.root.add(book);
         return book;
       })();
+      mara.root.add(set.book); // she may have been freed and loaded again
       set.book.visible = carried.ledger;
     }
     const fleet = fleets[set.name];
@@ -366,7 +394,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (blocks) root.visible = false;
     }
     light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
-    return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}};
+    return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}, fill:{at:P.clone(), from:vec(f.from.p)}};
   }
 
   /** Does the camera a move ends on still see the person speaking? */
@@ -522,7 +550,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       else pos.sub(target).setLength(Math.max(.55, free)).add(target);
     }
     light(set, subject, subjectFace, side, strength);
-    return {pos, target, fov, aperture, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
+    const look = ['cu', 'profile', 'ots'].includes(want.kind) ? subject.clone() : null;
+    return {pos, target, fov, aperture, look, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
   }
 
   // From the quay, the Quince and her skipper to the right of the title.
@@ -538,6 +567,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
   function cut(set, next) {
     shot = next;
     shotTime = 0;
+    // on a face, or filling an ending's object so it never sits in the dark; otherwise parked unlit
+    const lit = next.look ?? next.fill?.at;
+    set.look?.aim(lit ?? UP, lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP, next.look ? .9 : next.fill ? .6 : 0);
+    if (next.look) { set.key.intensity *= .35; set.rim.intensity *= DIM; }
     camera.fov = next.fov;
     camera.updateProjectionMatrix();
     if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture * SOFT} : null});
@@ -648,8 +681,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const since = time - flare.at, beats = Math.min(flare.count, Math.floor(since / .45) + 1);
       power *= 1 + flare.add * beats * Math.max(0, 1 - Math.max(0, since - .45 * flare.count) / 1.5);
     }
-    set.flame.intensity = power * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
+    const dim = shot?.look && !walking ? DIM : 1;
+    set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
+    // update() sets every practical from its base each frame, so this does not compound
+    if (dim < 1) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
     // drawn and overdrawn in the same task, so only the current set is ever seen
     const next = warm.shift();
     if (next && next !== set) {
@@ -660,7 +696,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       lens.render(next.scene, warmer, null, null, dt);
     }
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
-    renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : 1);
+    renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
@@ -694,11 +730,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // some endings open where the scene heading says, before the ending's own set (first N lines)
       const early = spec.line < {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
         'pump-backward':1, 'pump-scales':2, 'pump-ice':2}[node.id];
-      const row = !spec.title && !spec.pov && !early && endings[node.id];
+      // single lines whose words are somewhere else
+      const moved = {'pump-terraces:0':'market', 'ferry-clock:0':'market', 'ferry-bridge:5':'market'}[node.id + ':' + spec.line];
+      const row = !spec.title && !spec.pov && !early && !moved && endings[node.id];
       const last = row && spec.line >= node.lines.length - 1;
-      const set = spec.title ? 'quay' : row ? row.set : setFor(node, art);
+      const set = spec.title ? 'quay' : moved ?? (row ? row.set : setFor(node, art));
       this.place = set;
       let cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
+      if (node.id === 'ferry-lift') cast = cast.filter(who => who !== 'teo'); // a voice from his tunnel
       const kept = inFrame(spec.title ? null : spec.state);
       const who = speaker.toLowerCase();
       const key = speaker + '|' + text;
@@ -762,6 +801,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
           }
         }
         shown = cast;
+        // not for the title or a look through her eyes: those are not a new scene
+        if (!spec.title && !spec.pov && node.id !== swept) { swept = node.id; sweep(loaded, cast); }
         canvas.dataset.ready = loaded.name;
         canvas.dataset.cast = cast.join(' ');
         run();
@@ -797,11 +838,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     },
     /** Load the sets and people of the scenes that can come next. */
     prepare(nodes) {
-      nodes.reduce((before, node) => before.then(() => {
-        const row = endings[node.id];
-        const set = row ? row.set : setFor(node, typeof node.art === 'string' ? node.art : '');
-        return dead || stage(set, row ? row.who.slice(0, 3) : castFor(set, typeof node.art === 'string' ? node.art : '', node.lines.map(l => l[0])));
-      }), Promise.resolve()).catch(() => {});
+      upcoming = nodes;
+      nodes.reduce((before, node) => before.then(() => dead || stage(...opening(node))), Promise.resolve()).catch(() => {});
     },
     black() {
       token++;

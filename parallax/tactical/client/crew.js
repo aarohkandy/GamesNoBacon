@@ -15,7 +15,7 @@ import { clearPath, visible } from '../shared/physics.js'
 import { createBody, holdTool, loadBodies } from './crew-body.js'
 import { createLamps, makeLantern } from './lamps.js'
 
-const WINDUP = 1.2, GAP = .8, MAX = 4, SIT = 4, FADE = 1
+const WINDUP = 1.2, GAP = .8, MAX = 4, SIT = 4, FADE = 1, STAY = 6
 const RANK = { spark: 1, lance: 2, full: 3, big: 4 }
 // speed m/s, reach = where the attack starts, needs = weakest tier that stops them.
 export const CREW = {
@@ -50,7 +50,7 @@ const POSES = {
   cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.25, -.96, -.08], [-.1, -.9, .4]], spine: [0, .99, -.08], head: [-.72, .69, .05], drop: .08, legs: null },
   buckle: { armL: [[.25, -.6, .76], [-.6, .4, .7]], armR: [[-.3, -.9, .3], [.1, -.7, .7]], spine: [0, .86, .5], head: [-.4, .72, .55], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
   sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
-  spent: { armR: [[-.12, -.85, .52], [.86, .2, .47]], armL: [[.12, -.85, .52], [-.86, .2, .47]], spine: [0, .92, .39], head: [0, .93, .37], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  spent: { hands: [.55, .42, .72], roll: 1.45, armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .92, .39], head: [0, .93, .37], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
@@ -69,8 +69,8 @@ export function createCrew(scene, _flash) {
   const flame = new THREE.Vector3()
   // One light for one face at a time, in the scene from the start so nothing recompiles.
   // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
-  const faceLight = new THREE.PointLight(0xffa45c, 0, 3.2, 2)
-  const ember = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .8, .14) }))
+  const faceLight = new THREE.PointLight(0xffc084, 0, 3.2, 2)
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(.015, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc084).multiplyScalar(1.7) }))
   ember.visible = false
   root.add(faceLight, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
@@ -93,6 +93,7 @@ export function createCrew(scene, _flash) {
   }
   function remove(m) {
     root.remove(m.body.group)
+    if (m.coal) root.remove(m.coal)
     m.body.dispose()
   }
 
@@ -151,18 +152,18 @@ export function createCrew(scene, _flash) {
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
       // Only a coal in their own hands lights a face; nobody else gets a lamp of their own.
-      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 && m.t < SIT + FADE * .5 ? 1.5 : 0
+      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 ? 1.5 : 0
       if (want && far < 8 && far - want * 3 < best) { best = far - want * 3; who = m; power = want }
     }
     if (who) {
       const yaw = who.body.group.rotation.y
       // Between the two hands, so it sits in them rather than near one.
       ;(who.body.cup || who.body.hand)(hand)
-      ember.position.set(hand.x + Math.sin(yaw) * .03, hand.y + .045, hand.z + Math.cos(yaw) * .03)
+      ember.position.set(hand.x, hand.y + .02, hand.z)
       ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
       ember.visible = true
       // The light comes from the coal: under the chin, a little in front.
-      faceLight.position.set(ember.position.x + Math.sin(yaw) * .08, ember.position.y + .05, ember.position.z + Math.cos(yaw) * .08)
+      faceLight.position.set(ember.position.x + Math.sin(yaw) * .03, ember.position.y + .07, ember.position.z + Math.cos(yaw) * .03)
     }
     faceLight.intensity += (power - faceLight.intensity) * Math.min(1, dt * 5)
   }
@@ -203,6 +204,8 @@ export function createCrew(scene, _flash) {
     pose.body = (pose.body || 0) + ((lower ? 1 : 0) - (pose.body || 0)) * k
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
+    pose.hands = want.hands
+    pose.roll = want.roll
     pose.speed = m.speed
     pose.drop += bounce
     express(m)
@@ -246,7 +249,6 @@ export function createCrew(scene, _flash) {
         const nx = m.x - dx * push * 1.6, nz = m.z - dz * push * 1.6
         if (clearPath(m.x, m.z, nx, nz, .3)) { m.x = nx; m.z = nz }
       }
-      if (m.t > SIT) m.body.fade(Math.max(0, 1 - (m.t - SIT) / FADE))
       return
     }
     if (m.state !== 'windup' || m.t < WINDUP * k * .8) m.yaw = turnTo(m.yaw, heading(dx, dz), dt * 3)
@@ -307,8 +309,12 @@ export function createCrew(scene, _flash) {
         animate(m, dt)
       }
       // Carried lamps light their carriers, and flare as the arm goes up: the tell you can see.
-      for (const m of members) if (m.body.tool?.name === 'Lantern' && m.state !== 'stopped') {
-        lamps.hold(flame.copy(m.body.tool.position).setY(m.body.tool.position.y - .2), m.state === 'windup' ? 2.6 + m.t * 2 : 1.4)
+      for (const m of members) {
+        const lamp = m.body.tool?.name === 'Lantern' ? m.body.tool : m.body.lamp
+        if (!lamp || m.state === 'stopped') continue
+        // Its world position: the lamp hangs in its carrier's own space.
+        lamp.getWorldPosition(flame).y -= .2
+        lamps.hold(flame, m.state === 'windup' ? 2.6 + m.t * 2 : 1.4)
       }
       showFace(dt)
       for (const lamp of lamps.update(dt * lampScale / k)) {
@@ -335,7 +341,18 @@ export function createCrew(scene, _flash) {
           f.tool.rotation.set(f.tool.name === 'Lantern' ? 0 : Math.PI / 2, 0, f.spin)
         } else { f.vy *= -.28; f.vx *= .4; f.vz *= .4; f.spin *= .3 }
       }
-      for (const m of members.filter(m => (m.state === 'stopped' || m.state === 'hidden') && m.t > SIT + FADE)) {
+      // People stay, sitting with their coal. Only the oldest beyond six, and the hidden, leave. Nobody
+      // fades: turning a material transparent builds a new shader and stalls the game.
+      const sitting = members.filter(m => m.state === 'stopped' && m.t > SIT)
+      for (const m of sitting) if (!m.coal) {
+        m.coal = ember.clone()
+        ;(m.body.cup || m.body.hand)(m.coal.position)
+        m.coal.position.y += .02
+        m.coal.visible = true
+        root.add(m.coal)
+      }
+      const gone = members.filter(m => m.state === 'hidden' && m.t > SIT + FADE)
+      for (const m of [...gone, ...sitting.sort((a, b) => b.t - a.t).slice(0, Math.max(0, sitting.length - STAY))]) {
         remove(m)
         for (const f of falling.filter(f => f.owner === m.id)) root.remove(f.tool)
         falling = falling.filter(f => f.owner !== m.id)
@@ -379,6 +396,11 @@ export function createCrew(scene, _flash) {
     alive: () => members.filter(hostile).length + queue.length,
     members: () => members,
     lamps,
+    // Take away whoever is still a threat and leave the seated where they are.
+    calm() {
+      for (const m of members.filter(hostile)) remove(m)
+      members = members.filter(m => !hostile(m)); queue = []
+    },
     reset() {
       members.forEach(remove)
       for (const f of falling) root.remove(f.tool)

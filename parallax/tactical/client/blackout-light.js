@@ -2,7 +2,7 @@
 // grid (colour, dominant direction, sky visibility) with box shadows, so every
 // patched surface pays two texture reads however many lamps there are.
 import * as T from 'three'
-import { burstLight } from './flash.js'
+import { burstLight, shoulder } from './flash.js'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { extensions } from '../shared/extensions.js'
@@ -67,7 +67,9 @@ for (const place of PLACES) if (place.map === 'ridge') {
       // A lamp this close to a wave burns their faces white.
       if (spot && place.stops.some(({ waves }) => waves.some(([, x, z]) => Math.hypot(spot.x-x, spot.z-z) < 6))) spot = null
       // Never a post in the middle of what the player is looking at when a wave arrives.
-      if (spot?.pole && place.stops.some(({ at, look }) => {
+      // The opening view counts too: the way the player faces on arriving.
+      const views = [...place.stops, { at: place.spawn, look: { x: place.spawn.x - Math.sin(place.spawn.yaw), z: place.spawn.z - Math.cos(place.spawn.yaw) } }]
+      if (spot?.pole && views.some(({ at, look }) => {
         const d = Math.hypot(spot.x-at.x, spot.z-at.z), l = Math.hypot(look.x-at.x, look.z-at.z) || 1
         return d < 15 && ((spot.x-at.x)*(look.x-at.x) + (spot.z-at.z)*(look.z-at.z))/(d*l || 1) > .8
       })) spot = null
@@ -78,7 +80,7 @@ for (const place of PLACES) if (place.map === 'ridge') {
 // The vendor's lantern on Orchid Row.
 lamps.push({ x: -23.1, y: 1.8, z: 22.75, power: .8, range: 7, color: new T.Color(SODIUM), fixture: true, stage: 'orchid-row', pole: false, lit: false })
 // A lamp over the Relay Club sign, so the last stop has somewhere to look.
-lamps.push({ x: 33.1, y: 2.9, z: -2.4, power: 1.1, range: 9, color: new T.Color(SODIUM), fixture: true, stage: 'relay-club', pole: false, lit: false })
+lamps.push({ x: 34.4, y: 3.2, z: -3.2, power: 1.2, range: 9, color: new T.Color(SODIUM), fixture: true, stage: 'relay-club', pole: false, lit: false })
 lamps.push({ x: 30.6, y: 3.1, z: -2.5, power: .7, range: 7, color: new T.Color(DIM), fixture: true, stage: 'relay-club', pole: false, lit: false })
 // Spill from the lit ground floor behind Relay Club's last wave.
 lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SODIUM), fixture: false, stage: '', pole: false, lit: true })
@@ -288,15 +290,17 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);
         reflectedLight.indirectSpecular *= mix(mix(.35, 1., lampC.a), 1., burstOn);
         // Cold overcast fills every shade, so the lamps are the only warm thing and nothing is pure black.
-        reflectedLight.directDiffuse += (vec3(.23, .37, .62) * diffuseColor.rgb + vec3(.0075, .0115, .02)) * max(sky, .65) * (.78 + .22*lampN.y);
+        reflectedLight.directDiffuse += (vec3(.29, .46, .78) * diffuseColor.rgb + vec3(.0094, .0144, .025)) * max(sky, .65) * (.78 + .22*lampN.y);
         // the burst from a hand (flash.js): behind its running front, brighter on what faces it
         vec3 toBurst = burstAt - lampPos;
         float away = length(toBurst);
         float reached = 1. - smoothstep(burst.w * .7, max(burst.w, .01), away);
         float faces = max(dot(lampN, toBurst / max(away, .001)), 0.);
         // the ground gets only the shadowed beam, so what stands on it throws a shadow you can see
-        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004) * (1. - .8 * smoothstep(.6, .95, lampN.y));
+        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004) * (1. - smoothstep(.6, .95, lampN.y));
       `)
+      // near walls and sandbags keep their texture at the peak of a burst
+      .replace('#include <fog_fragment>', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', '.24', '.36'))
   }
   material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + before.toString().length
   return material

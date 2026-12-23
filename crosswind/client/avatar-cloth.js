@@ -79,11 +79,22 @@ const rim = `#include <lights_fragment_end>
     light += min(lamp.color * saturate(dot(geometryNormal, lamp.direction) + 0.5) * 0.09, vec3(0.5));
   }
   #endif
-  totalEmissiveRadiance += light * edge;
+  totalEmissiveRadiance += light * edge * edgeKeep;
 }`
-export function lift(material, floor = 0.08, far = 0.45) {
+// Edges fade out below the belt (bind height), where they read as glowing legs.
+// Skin keeps little of them and little shine: either one reads as wax.
+export function lift(material, floor = 0.08, far = 0.45, skin = false) {
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+    shader.vertexShader = 'varying float vRise;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvRise = position.y;')
+    const keep = `float edgeKeep = ${skin ? '0.3' : '1.0'} * mix(0.15, 1.0, smoothstep(0.75, 1.2, vRise));`
+    const matte = skin ? 'reflectedLight.directSpecular *= 0.2; reflectedLight.indirectSpecular *= 0.2;' : ''
+    shader.fragmentShader = 'varying float vRise;\n' + shader.fragmentShader
+      // Rim light patched in later by the district lands between these two lines.
+      .replace('#include <opaque_fragment>', `vec3 unrimmed = outgoingLight;
+      #include <opaque_fragment>
+      gl_FragColor.rgb = mix(unrimmed, gl_FragColor.rgb, edgeKeep);`)
+      .replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       // Across a street, haze and dark backgrounds swallow him: lift more with range.
       float reach = smoothstep(8.0, 28.0, length(vViewPosition));
@@ -93,9 +104,9 @@ export function lift(material, floor = 0.08, far = 0.45) {
       .replace('#include <fog_fragment>', `vec3 clear = gl_FragColor.rgb;
       #include <fog_fragment>
       gl_FragColor.rgb = mix(gl_FragColor.rgb, clear, 0.75 * smoothstep(6.0, 22.0, length(vViewPosition)));`)
-      .replace('#include <lights_fragment_end>', rim)
+      .replace('#include <lights_fragment_end>', `${keep}\n${rim}\n${matte}`)
   }
-  material.customProgramCacheKey = () => 'player-floor-' + floor + '-' + far
+  material.customProgramCacheKey = () => 'player-floor-' + floor + '-' + far + '-' + skin
   return material
 }
 
