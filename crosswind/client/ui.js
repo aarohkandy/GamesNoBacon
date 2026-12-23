@@ -673,7 +673,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       el.style.opacity = Math.hypot(x - .5, (y - .5) * .6) < .07 ? '.18' : '.9'
     }
   }
-  function downed(hit, by, from) {
+  // delay: the ticket waits for the fall, but from this instant the screen belongs to the death.
+  function downed(hit, by, from, delay = 0) {
     const card = deathCard(hit, by, from)
     const stub = element('div', '', 'fx-stub')
     stub.append(element('small', 'Blackwater Corporation Tramways'), element('span', card.kicker, 'death-kicker'), element('b', card.name))
@@ -685,9 +686,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       stub.append(stamps)
     }
     byId('downed').replaceChildren(stub)
-    downedAt = performance.now()
+    downedAt = performance.now() + delay
     fatal = false
-    show('downed', true)
+    show('downed', !delay)
   }
 
   function update(state, self, view = self) {
@@ -733,7 +734,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const dying = performance.now() - downedAt < DOWNED
     if (dying && done) fatal = true
     show('banner', done && !dying)
-    show('downed', dying || (done && fatal && !me.alive))
+    show('downed', (dying && performance.now() >= downedAt) || (done && fatal && !me.alive))
     show('match-actions', game.phase === 'finished')
     const personal = personalResult(game)
     show('personal-result', !!personal)

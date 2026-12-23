@@ -171,13 +171,14 @@ function spectate() {
   return true
 }
 
+const FALL = 600
 // The death beat: you stay where you fell and turn to the man who did it.
 let death = null
 function deathView(t) {
   const { body, by, away } = death
   const yaw = by?.x != null ? bearingTo(body, by) : by?.bearing ?? body.yaw
   // The knees go, then the head drops: slow off the mark, hard into the road, down in 600 ms.
-  const k = Math.min(1, t / 600)
+  const k = Math.min(1, t / FALL)
   const drop = k * k * (1.6 - .6 * k)
   const turn = Math.atan2(Math.sin(yaw - body.yaw), Math.cos(yaw - body.yaw)) * Math.min(1, t / 500) * .6
   // Shoved sideways he rolls with it; shot from dead ahead or behind he still goes to one side.
@@ -191,7 +192,7 @@ function deathView(t) {
 
 function listener(state) {
   const since = death ? performance.now() - death.at : Infinity
-  if (!player.alive && since < DOWNED) return deathView(since)
+  if (!player.alive && since < FALL + DOWNED) return deathView(since)
   // Use the camera's current yaw even between look updates from the server.
   if (player.alive) return { ...player, yaw: input.sample().yaw }
   return state.players.find(p => p.id === watched && p.alive && p.team === player.team) || player
@@ -307,9 +308,7 @@ function snapshot(state) {
       // Positive: the blow carried him to his right.
       away: blow ? Math.cos(yaw) * blow.dx - Math.sin(yaw) * blow.dz : 0
     }
-    // The ticket comes once he is down.
-    const fallen = death, entry = game.feed.findLast(f => f.victim === player.name)
-    setTimeout(() => { if (death === fallen) ui.downed(entry, fallen.by, fallen.body) }, 600)
+    ui.downed(game.feed.findLast(f => f.victim === player.name), death.by, death.body, FALL)
   }
   if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
   if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) spectate()

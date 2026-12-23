@@ -27,7 +27,7 @@ function sparks(count, colour) {
   geometry.instanceCount = count
   const material = new THREE.ShaderMaterial({
     uniforms: { tone: { value: new THREE.Color(colour) } },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 at, tail; varying float shine; varying vec2 q;
       void main() {
         q = position.xy * 2.;
@@ -127,8 +127,8 @@ export function createImpact(scene, overlay) {
         float graze = 1. - abs(dot(normalize(n), normalize(e)));
         // nearly nothing in the middle; the sheet shows along its upper edge, where the lamps graze it
         float crown = smoothstep(-.05, .3, c.y);
-        float rag = .05 * sin(c.x * 23. + time * 2.) + .03 * sin(c.x * 57. - time * 3.);
-        float lip = smoothstep(.72 + rag, .86 + rag, r) * (1. - smoothstep(.86 + rag, .92 + rag, r)) * crown;
+        float rag = .012 * sin(c.x * 11. + time * 2.) + .007 * sin(c.x * 29. - time * 3.);
+        float lip = smoothstep(.45 + rag, .88 + rag, r) * (1. - smoothstep(.88 + rag, .94 + rag, r)) * crown;
         float edge = smoothstep(out_ - .08, out_ - .02, r) * step(open, .98);
         // rain that lands on it stands a moment as a bead, then runs
         vec2 g = vec2(st.x * 54., st.y * 38. + time * 1.6);
@@ -137,8 +137,8 @@ export function createImpact(scene, overlay) {
         float bead = alive * smoothstep(.34, .06, length((fract(g) - .5) * vec2(1.4, .8)));
         vec2 f = (st - flare.xy) * vec2(1.25, 1.);
         float d = length(f);
-        float struck = flare.z * (exp(-d * d * 60.) + .6 * exp(-pow((d - (1. - flare.z) * .55) * 22., 2.)));
-        float a = (.006 + .035 * graze * graze + .2 * lip + .35 * edge + .42 * bead * (1. - .7 * r) * (.4 + crown)) * inside + struck;
+        float struck = flare.z * flare.z * (.4 * exp(-d * d * 140.) + .3 * exp(-pow((d - (1. - flare.z) * .55) * 22., 2.)));
+        float a = (.012 + .05 * graze * graze + .13 * lip + .12 * edge + .42 * bead * (1. - .7 * r) * (.4 + crown)) * inside + struck;
         gl_FragColor = vec4(vec3(1., .6, .28) * a * (1. - smoothstep(.9, 1.05, r)), 1.);
       }`
   }))

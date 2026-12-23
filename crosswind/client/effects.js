@@ -151,8 +151,8 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
-const CLOTH = new THREE.Color(0.09, 0.072, 0.058)
-const SPRAY = new THREE.Color(0.46, 0.5, 0.56)
+const CLOTH = new THREE.Color(0.17, 0.135, 0.11)
+const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
 
 function createGunlight(host) {
@@ -251,9 +251,9 @@ function createTags(root) {
         .multiplyScalar(wisp ? .55 : 1.1 + Math.random() * 1.6)
       velocity.y += wisp ? .2 : .6
       particles.push({
-        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .8 : .6, age: 0,
-        life: wisp ? .38 + Math.random() * .25 : .16 + Math.random() * .16,
-        size: wisp ? .15 : .008
+        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .9 : .8, age: 0,
+        life: wisp ? .42 + Math.random() * .25 : .18 + Math.random() * .18,
+        size: wisp ? .2 : .012
       })
     }
   }
