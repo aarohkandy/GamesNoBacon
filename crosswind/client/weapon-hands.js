@@ -36,7 +36,7 @@ function seams() {
     for (let t = 0; t < glove.index.length; t += 3) {
       const [a, b, c] = glove.index.subarray(t, t + 3)
       const corners = [rest(a), rest(b), rest(c)]
-      if (corners[0].distanceTo(from) > 0.05 || !ray.intersectTriangle(...corners, false, hit)) continue
+      if (corners[0].distanceTo(from) > 0.05 || !ray.intersectTriangle(corners[0], corners[1], corners[2], false, hit)) continue
       const d = hit.distanceTo(from)
       if (d > far && d < reach) {
         far = d
@@ -50,7 +50,9 @@ function seams() {
   stitches = [0.0045, -0.0145, -0.033].map(x =>
     [0.04, 0.055, 0.07, 0.085, 0.098].map(y => surface(V(x, y, 0), V(0, 0, -1))))
   // Both sides of the thumb, one of each finger.
-  for (const [name, side] of [['thumb', V(1, 0, -0.8)], ['thumb', V(-0.4, 0, -1)], ...['index', 'middle', 'ring', 'pinky'].map(n => [n, V(1, 0, -0.8)])]) {
+  const sides = [V(1, 0, -0.8), V(-0.4, 0, -1)]
+  for (const [i, name] of ['thumb', 'thumb', 'index', 'middle', 'ring', 'pinky'].entries()) {
+    const side = sides[i === 1 ? 1 : 0]
     const bones = chain(name), line = []
     for (let k = 0; k < 3; k++) {
       const a = glove.bone[bones[k]]
@@ -85,7 +87,7 @@ function solid({ at, half, round = 0.008, rake = 0 }) {
 
 // Poses the right glove in gun space. `knuckle` is where the middle finger
 // joins the palm; fingers close until they meet `around`.
-function grasp({ knuckle, forward, palm, around, thumb, curl }) {
+function grasp({ knuckle, forward, palm, thumb, around = null, curl = null }) {
   const z = V(...palm).normalize()
   const y = V(...forward).addScaledVector(z, -V(...forward).dot(z)).normalize()
   const x = new THREE.Vector3().crossVectors(y, z)

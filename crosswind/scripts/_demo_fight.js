@@ -42,10 +42,14 @@ const inspection = `
     welcome(demo, demo.players[0].id, false)
     window.holdInspection = true
     seen = demo.eventId
+    let virt = performance.now()
+    performance.now = () => virt
+    window.__tick = () => { virt += 100 }
     audio.play = (name, opts) => log.push([idx, 'play', name, opts])
   }
   window.demoFrame = (i, draw) => {
     idx = i
+    window.__tick()
     for (let k = 0; k < 3; k++) { demoStep(demo, new Map(), 1/30); feed() }
     const me = demo.players[0]
     log.push([i, 'update', null, { phase: demo.phase === 'buy' ? 'buy' : 'live', speed: Math.hypot(me.vx || 0, me.vz || 0), grounded: true, walk: false, alive: me.alive, surface: 'stone', device: null }])

@@ -28,7 +28,7 @@ const city = mapId === 'ridge'
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 export function createRenderer(canvas, quality, notify = _message => {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }) // lens.js does the anti-aliasing
   renderer.autoClear = false
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping

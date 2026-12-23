@@ -300,7 +300,7 @@ export function createEnding(stage, { save, say }) {
     harbour.lamp(.6, 0, 0)
     deck = new THREE.Group()
     set.add(deck)
-    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.47, 0], [.66, -1], [3.4, -1]]
+    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.47, 0], [.3, -1], [3.4, -1]]
     const shape = new THREE.Shape([...edge, [3.4, 8], [-4, 8]].map(([x, z]) => new THREE.Vector2(x, -z)))
     const planks = std('planks', [.45, .45], { color: 0xa18a72, roughness: .42, metalness: .05 })
     const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.6, 0), planks)

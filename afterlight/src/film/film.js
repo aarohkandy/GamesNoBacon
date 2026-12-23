@@ -58,6 +58,29 @@ async function envelope(url) {
 // Small boat lamps on the water for a fleet that came: [x, z] and the water level per set.
 // how soft the background goes: at full strength the far windows turned into big dots
 const SOFT = .4;
+// One establishing angle per set that no other set has: [camera, target, fov]. Used where nobody is speaking.
+const SIGNATURE = {
+  office:[[-1.15, 1.4, -1.05], [-.27, 1.3, .85], 32], // from behind the desk lamp
+  ward:[[-3.4, 1.15, -.75], [0, 1.05, -.2], 36], // low along the beds
+  heights:[[0, 1.85, 4.3], [.35, 1.25, -1], 32], // wide from behind them, the lit city beyond
+  tower:[[.5, 1.75, -4.1], [.3, 1.25, .2], 36], // through the window from outside
+};
+// The tight close-up, kept for the strongest lines only. false puts them back on the normal close-up.
+const TIGHT = true;
+const STRONG = ['wake:3', 'home:1', 'wick:2', 'little:4', 'advance-tag:0', 'spire-needle:0', 'spire-pledge:1'];
+// Mara's oilskin reads as thick felt at its own value: darker and a little wet. Sil's hair turns ash under the
+// wheelhouse's pale light, so it is pulled back to the brown the deck shows.
+function wardrobe(actor, set, who) {
+  actor.root.traverse((/** @type {any} */ mesh) => {
+    const material = mesh.material;
+    if (!material?.color || material.userData.worn) return;
+    const name = material.name + ' ' + mesh.name;
+    if (who === 'mara' && /oilskin/i.test(name)) { material.color.multiplyScalar(.55); material.roughness *= .75; }
+    else if (who === 'sil' && set === 'wheelhouse' && /hair/i.test(name)) material.color.multiplyScalar(.6);
+    else return;
+    material.userData.worn = true;
+  });
+}
 // a portrait light on close-ups (soft warm key from the side, cool fill, set lamps held down). false = off.
 const LOOK_LIGHT = true;
 const DIM = .45;
@@ -224,6 +247,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (!actor) return null;
       }
       actor.name = who;
+      wardrobe(actor, set.name, who);
       actor.root.visible = false;
       set.actors[who] = actor;
       set.scene.add(actor.root);
@@ -484,6 +508,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (want.kind === 'insert' && want.on === 'lantern' && !set.props && !set.data.anchors.lantern) {
       want = {kind:'cu', on:cast.includes('mara') ? 'mara' : cast[0]};
     }
+    // a hand on its own reads as a coat with no head: show the person
+    if (want.kind === 'insert' && want.on === 'hands') want = {kind:'cu', on:cast.includes('sil') ? 'sil' : cast[0]};
     if (want.on === 'radio') for (const name of cast) if (set.actors[name]) set.actors[name].root.visible = false;
     const who = set.actors[want.on] ?? set.actors[cast[0]];
     const otherName = cast.find(n => n !== who.name);
@@ -502,19 +528,36 @@ export function createFilm(host, {quality = 'high'} = {}) {
       pos.copy(from);
       for (const [v, k] of parts) pos.addScaledVector(v, k);
     };
+    // the other rooms turn her to the other side from one scene to the next
+    if (set.flip) side.negate();
+    if (want.kind === 'signature') {
+      const [from, to, angle] = SIGNATURE[set.name];
+      pos.copy(vec(from)); target.copy(vec(to));
+      light(set, A, flat(pos.clone().sub(A)), side, 1);
+      return {pos, target, fov:angle, aperture:.25, focus:pos.distanceTo(A)};
+    }
     if (want.kind === 'cu' || want.kind === 'profile') {
       // three quarters or profile: never a face straight down the lens
       // medium close, never tighter: head and shoulders with the port behind
       const angle = want.kind === 'profile' ? 1.4 : 1.08;
       at(A, [face, Math.cos(angle) * 2.35], [side, Math.sin(angle) * 2.35], [UP, .04]);
-      target.copy(A).addScaledVector(face, .24).addScaledVector(UP, -.13);
+      target.copy(A).addScaledVector(face, .45).addScaledVector(UP, -.13); // her on a third, looking into the frame
       fov = 24; aperture = .8;
     } else if (want.kind === 'ots') {
       // behind the listener's shoulder, on the speaker
-      at(B, [face, 1.1], [side, .72], [UP, .14]);
-      target.copy(A).addScaledVector(side, .05).addScaledVector(UP, -.14);
+      at(B, [face, 1.1], [side, 1.15], [UP, .14]);
+      target.copy(A).addScaledVector(side, .05).addScaledVector(UP, -.25);
       subjectFace = face;
       fov = 29; aperture = .7;
+    } else if (want.kind === 'choose') {
+      // the speaker alone, three quarters, in the middle third: the answers hang either side
+      at(A, [face, Math.cos(.75) * 1.9], [side, Math.sin(.75) * 1.9], [UP, .05]);
+      target.copy(A).addScaledVector(UP, -.14);
+      fov = 24; aperture = .9;
+    } else if (want.kind === 'tight') {
+      at(A, [face, Math.cos(.85) * 1.35], [side, Math.sin(.85) * 1.35], [UP, .02]);
+      target.copy(A).addScaledVector(face, .07).addScaledVector(UP, -.07);
+      fov = 22; aperture = .9;
     } else if (want.kind === 'insert') {
       const radio = want.on === 'radio';
       const holder = set.actors[cast.includes('sil') && want.on === 'hands' ? 'sil' : cast[0]];
@@ -555,8 +598,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       else pos.sub(target).setLength(Math.max(.55, free)).add(target);
     }
     light(set, subject, subjectFace, side, strength);
-    const look = ['cu', 'profile', 'ots'].includes(want.kind) ? subject.clone() : null;
-    return {pos, target, fov, aperture, look, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
+    const look = ['cu', 'profile', 'ots', 'choose', 'tight'].includes(want.kind) ? subject.clone() : null;
+    return {pos, target, fov, aperture, look, front:subjectFace.clone(), kind:want.kind, focus:pos.distanceTo(want.kind === 'ots' ? A : target)};
   }
 
   // From the quay, the Quince and her skipper to the right of the title.
@@ -574,7 +617,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
     shotTime = 0;
     // on a face, or filling an ending's object so it never sits in the dark; otherwise parked unlit
     const lit = next.look ?? next.fill?.at;
-    set.look?.aim(lit ?? UP, lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP, next.look ? .9 : next.fill ? .6 : 0);
+    if (set.look) {
+      const toward = lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP;
+      // the key comes from the side the face is turned to, so the hairline falls away into shade
+      const yaw = Math.atan2(toward.x, toward.z), lights = a => Math.sin(a) * (next.front?.x ?? 0) + Math.cos(a) * (next.front?.z ?? 0);
+      set.look.aim(lit ?? UP, toward, next.look ? .9 : next.fill ? .6 : 0, lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
+      set.look.key.color.set(next.kind === 'choose' ? 0xffc27a : 0xf2ddc2);
+      // while choosing, the key is the lantern's: warm, low, from the left of the picture
+      if (next.kind === 'choose') set.look.key.position.copy(lit).addScaledVector(toward.normalize(), .8)
+        .add(tmp.set(-toward.z, 0, toward.x).multiplyScalar(-.75)).add(tmp.set(0, -.4, 0));
+    }
     if (next.look) { set.key.intensity *= .35; set.rim.intensity *= DIM; }
     camera.fov = next.fov;
     camera.updateProjectionMatrix();
@@ -619,6 +671,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     });
   }
 
+  const chin = new T.Vector3();
   function draw(now) {
     if (dead) return;
     tick = 0;
@@ -647,6 +700,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.x += Math.sin(actor.root.rotation.y);
         look.z += Math.cos(actor.root.rotation.y);
         look.y -= .55;
+      }
+      // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline
+      if (look && shot?.look && !walking) {
+        const own = actor.head(chin);
+        look.y = Math.max(look.y, own.y - .27 * Math.hypot(look.x - own.x, look.z - own.z));
       }
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
       if (weighed) express(actor, face);
@@ -776,7 +834,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         enter(loaded);
         resize();
         // moves.js is set-local: not for a borrowed set, an insert or a choice
-        const move = !spec.insert && !spec.choosing && loaded.name === set && !row && moveFor(node.id, spec.line);
+        const move = !spec.insert && !spec.choosing && loaded.name === set && !row && !(TIGHT && STRONG.includes(node.id + ':' + spec.line)) && moveFor(node.id, spec.line);
         if (spec.title) cut(loaded, titleShot(loaded));
         else if (spec.pov) {
           face = {...spec.face};
@@ -795,7 +853,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
           else if (spec.insert) want = {kind:'insert', on:item ? 'lantern' : spec.insert, key:'insert:' + spec.insert};
           else if (node.id === 'ferry-account' && !spec.line) want = {kind:'cu', on:'mara', key:'cu:mara'}; // the wide is behind a cupboard
           else want = shotFor({set:loaded.name, art, speaker, cast, line:spec.line, prev:this.shotKey, choosing:spec.choosing});
+          loaded.flip = ['office', 'ward', 'heights', 'tower', 'vault'].includes(loaded.name) && [...node.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 === 1;
+          if (SIGNATURE[loaded.name] && ['wide', 'two', 'profile'].includes(want.kind) && !spec.choosing) want = {...want, kind:'signature'};
           this.shotKey = want.key;
+          if (spec.choosing && ['ots', 'cu', 'profile'].includes(want.kind)) want = {...want, kind:'choose'};
+          else if (TIGHT && ['ots', 'cu', 'profile'].includes(want.kind) && STRONG.includes(node.id + ':' + spec.line)) want = {...want, kind:'tight'};
           cut(loaded, frame(loaded, want, cast));
           if (item) {
             loaded.props.mark(spec.insert, shot.target);

@@ -70,6 +70,11 @@ const shot = async (page, name, wait = 3500) => {
 const scene = page => page.locator('#screen').getAttribute('data-scene');
 /** Choices on screen: inside the window, clear of each other and of faces, 1 left of 2, and readable. */
 async function placedWell(page) {
+  const [top, bottom] = await page.evaluate(() => { const r = document.querySelector('canvas.film').getBoundingClientRect(); return [r.top, r.bottom]; });
+  for (const box of await page.locator('.dilemma .answer').all()) {
+    const r = await box.boundingBox();
+    assert.ok(r.y >= top && r.y + r.height <= bottom, `a choice is in the black bar: ${Math.round(r.y)}..${Math.round(r.y + r.height)}`);
+  }
   const [boxes, width, height] = await page.evaluate(() => [[...document.querySelectorAll('.dilemma .answer')].map(el => {
     const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom];
   }), innerWidth, innerHeight]);
@@ -110,6 +115,21 @@ async function placedWell(page) {
   }, behind);
   console.log('lowest contrast behind a choice', worst.toFixed(1));
   assert.ok(worst >= 4.5, 'contrast ' + worst.toFixed(2));
+}
+
+/** A pad that is plugged in, and a way to press its buttons. */
+async function gamepad(page) {
+  await page.evaluate(() => {
+    window.pad = {axes:[0, 0], buttons:Array.from({length:17}, () => ({pressed:false}))};
+    navigator.getGamepads = () => [window.pad];
+    window.dispatchEvent(new Event('gamepadconnected'));
+  });
+  return async button => {
+    for (const pressed of [true, false]) {
+      await page.evaluate(([button, pressed]) => { window.pad.buttons[button] = {pressed}; }, [button, pressed]);
+      await page.waitForTimeout(250);
+    }
+  };
 }
 
 const steps = {
@@ -173,17 +193,7 @@ const steps = {
   },
   async 'controller chooses'() {
     const page = await open({save:saveAt(quiet.id), settings:{muted:true}});
-    await page.evaluate(() => {
-      window.pad = {axes:[0, 0], buttons:Array.from({length:17}, () => ({pressed:false}))};
-      navigator.getGamepads = () => [window.pad];
-      window.dispatchEvent(new Event('gamepadconnected'));
-    });
-    const tap = async button => {
-      for (const pressed of [true, false]) {
-        await page.evaluate(([button, pressed]) => { window.pad.buttons[button] = {pressed}; }, [button, pressed]);
-        await page.waitForTimeout(250);
-      }
-    };
+    const tap = await gamepad(page);
     await page.locator('[data-do=resume]').click();
     await page.locator('.dilemma.placed').waitFor();
     await tap(0); // the first press only shows where you are
@@ -231,6 +241,32 @@ steps['the radio keeps the same line'] = async () => {
     await page.context().close();
   }
 };
+// every way of choosing, with the time limit on and off
+for (const timers of ['normal', 'off']) {
+  steps[`inputs ${timers}: keyboard, mouse and controller choose`] = async () => {
+    for (const input of ['keyboard', 'mouse', 'controller']) {
+      const page = await open({save:saveAt(roomy.id), settings:{muted:true, timers}});
+      const pad = input === 'controller' && await gamepad(page);
+      await page.locator('[data-do=resume]').click();
+      await page.locator('.dilemma.placed').waitFor();
+      assert.equal(await page.locator('.decision-timer').count(), timers === 'off' ? 0 : 1, input);
+      if (timers !== 'off') {
+        const [w, h, inner] = await page.evaluate(() => {
+          const r = document.querySelector('.decision-timer').getBoundingClientRect();
+          return [r.width, r.height, innerWidth];
+        });
+        assert.ok(Math.abs(w - inner / 3) < 3 && h >= 2, `the line is ${w} x ${h}`);
+      }
+      if (input === 'keyboard') await page.keyboard.press('2');
+      if (input === 'mouse') await page.locator('.dilemma .answer').nth(1).click();
+      if (pad) { await pad(0); await pad(15); await pad(0); }
+      await page.waitForFunction(id => document.querySelector('#screen').dataset.scene !== id, roomy.id);
+      assert.equal(await scene(page), offered(roomy.choices)[1].to, input);
+      console.log(' ', input, timers, 'chose');
+      await page.context().close();
+    }
+  };
+}
 const only = process.env.ONLY?.split(',');
 for (const [name, step] of Object.entries(steps)) {
   if (only && !only.some(part => name.includes(part))) continue;

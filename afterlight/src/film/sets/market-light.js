@@ -7,12 +7,15 @@ const { cyl, rod, V } = L;
 const PI = Math.PI;
 const WARM = new T.Color().setRGB(1, .62, .32);
 
-export const lampGlass = () => ({ color: 0x5a4632, emissive: L.WARM, emissiveIntensity: .22, roughness: .06, metalness: .2, transparent: true, opacity: .34, depthWrite: false });
+export const lampGlass = () => ({ color: 0x5a4632, emissive: L.WARM, emissiveIntensity: .12, roughness: .06, metalness: .2, transparent: true, opacity: .34, depthWrite: false });
 
 /** A bulb inside a glass globe under a tin shade. @param {number} size 0..1 */
 export function lantern(batch, [x, y, z], size, cord = .46) {
   const glass = .045 + .035 * size, wide = .1 + .12 * size;
-  batch.add('bulb', new T.SphereGeometry(.018 + .02 * size, 10, 8), { p: [x, y, z], s: [1, 1.3, 1] });
+  // a filament, not a ball of light: two posts and the hot wire between them
+  const wire = .02 + .016 * size;
+  batch.add('bulb', cyl(.004 + .003 * size, .004 + .003 * size, wire * 1.8, 6), { p: [x, y, z] });
+  for (const s of [-1, 1]) batch.add('brass', cyl(.0025, .0025, wire * 2, 4), { p: [x + s * wire * .35, y - wire * .9, z] });
   batch.add('lampGlass', new T.SphereGeometry(glass, 16, 12), { p: [x, y, z], s: [1, 1.2, 1] });
   batch.add('iron', cyl(.028, wide, .09, 18, true), { p: [x, y + glass + .05, z] });
   batch.add('shadeIn', cyl(.026, wide * .96, .086, 18, true), { p: [x, y + glass + .048, z] });

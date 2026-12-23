@@ -37,13 +37,13 @@ export const MATCHES = [
     lost: ['THE FUND STAYS BEHIND THEIR IRON DOOR', 'THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT', 'IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU']
   },
   {
-    day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 6, wins: 4, gear: ['pulse', 'prism'],
+    day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, wins: 4, gear: ['pulse', 'prism'],
     before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'RIFLES AND PISTOLS ONLY. THERE ARE NOT MANY ROUNDS', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU'],
     won: ['THE TRAIN STOOD AT THE HALT TILL MORNING', 'THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN', 'I HAD NOT PLANNED FOR THAT'],
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 6, wins: 5,
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, wins: 5,
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'BLACKWATER IS AS YOU LEFT IT. SOME OF IT IS BROKEN', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
     lost: ['THE AIR WENT DEAD AT THE THIRD SENTENCE', 'PEOPLE LEFT THEIR SETS ON AFTERWARDS', 'THEY ARE STILL LISTENING. GO AGAIN']
@@ -123,7 +123,10 @@ export function matchOptions(save) {
     mask = recent.reduce((sum, id) => sum | bit(m.map, id), 0)
   }
   if (m.broken) mask |= bit(m.map, m.broken)
-  const options = { map: m.map, team: m.side === 'attack' ? 'a' : 'b', level: m.level, wins: m.wins, mask, tram: !!(mask & TRAM_BIT) }
+  // Each defeat on the same night takes one level off the company (not off your own people), three at most.
+  const eased = save.lost?.match === save.match ? Math.min(3, save.lost.times) : 0
+  const options = { map: m.map, team: m.side === 'attack' ? 'a' : 'b', level: m.level,
+    foeTeam: m.side === 'attack' ? 'b' : 'a', foeLevel: Math.max(1, m.level - eased), wins: m.wins, mask, tram: !!(mask & TRAM_BIT) }
   for (const key of ['money', 'gear', 'live', 'botWait']) if (m[key] !== undefined) options[key] = m[key]
   return options
 }
@@ -135,7 +138,10 @@ export function finishMatch(save, state) {
   const won = state.winner === start.team
   const next = { ...save, maskByMap: { ...save.maskByMap }, won: [...save.won], changes: [...save.changes] }
   next.won[save.match] = won
-  if (!won) return next
+  if (!won) {
+    next.lost = { match: save.match, times: (save.lost?.match === save.match ? save.lost.times : 0) + 1 }
+    return next
+  }
   const mask = (state.city?.mask ?? start.mask) | (state.tram?.activatedBy != null ? TRAM_BIT : 0)
   const before = save.maskByMap[m.map] || 0
   const ids = changesIn(m.map, mask & ~before)

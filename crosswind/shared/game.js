@@ -183,11 +183,12 @@ function beginRound(g, fresh = false) {
 }
 
 export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', mask = 0,
-  tram = false, botWait = 0, wins = RULES.wins, money = RULES.startMoney, gear = Object.keys(GEAR), live = RULES.live } = {}) {
+  tram = false, botWait = 0, wins = RULES.wins, money = RULES.startMoney, gear = Object.keys(GEAR), live = RULES.live,
+  foeTeam = null, foeLevel = level } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
-    mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))),
+    mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
     players: names.map((name, i) => ({

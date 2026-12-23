@@ -5,6 +5,10 @@ import { sconceSites } from './lamps.js'
 
 // Hurricane lamps hung on the two strike walls. The street shader lights them.
 export const crateLanterns = [[-.1, 1.72, 24.04], [.1, 1.72, -24.14]]
+// A weak warm spill on the far left third of the south wall, which its lantern and
+// the street miss. No lamp is drawn: [x, y, z, strength]. This fills the last of
+// the pool shader's 20 slots (13 avenue bulbs, 4 lanterns, 2 crate lamps).
+export const crateFill = [[-3.7, 1.5, 24.7, 24]]
 
 const lights = [
   ...crateLanterns,

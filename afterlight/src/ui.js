@@ -55,26 +55,24 @@ export const coversPerson = (box, face) => coversFace(box, face) ||
   overlap(box, {x:face.x - (face.half ?? face.r * 2), y:face.y + face.r * 1.2, w:(face.half ?? face.r * 2) * 2, h:1e5});
 
 /**
- * Where each choice goes: clear space left and right of the people. 1 stands on the left and 2 on the right,
- * later ones go under them (3 left, 4 right, unless that side is full), so the picture reads like the keys. In CSS px:
- * area = the picture, screen = everything a choice may use, boxes = [{w, h, narrow:{w, h}}],
- * faces = [{x, y, r, half}]. Returns [{x, y, w, h, narrow}].
+ * Where each choice goes: clear space in the outer thirds. 1 stands on the left and 2 on the right, 3 and
+ * 4 under them, so the picture reads like the keys. When
+ * a near person fills a third, the choice stands low over their dark back. Never over a face, never outside
+ * the picture. In CSS px: area = the picture inset, boxes = [{w, h, narrow:{w, h}}], faces = [{x, y, r, half}].
+ * Returns [{x, y, w, h, narrow}].
  */
-export function placeChoices({area, screen = area, boxes, faces = [], blocked = []}) {
-  const placed = [], width = screen.right - screen.left, rows = Math.ceil(boxes.length / 2);
-  // the third at each side first; then nearer the middle, then the black above and below the picture
-  const tries = [[area, 1 / 3], [area, .45], [screen, .45]];
+export function placeChoices({area, boxes, faces = [], blocked = []}) {
+  const placed = [], width = area.right - area.left, rows = Math.ceil(boxes.length / 2);
   return boxes.map((box, i) => {
-    const row = Math.floor(i / 2);
-    let best = null;
-    let score = Infinity;
-    const search = (space, share, narrow, clear, left = i % 2 === 0) => {
-      const above = placed.filter(p => (p.x + p.w / 2 < screen.left + width / 2) === left).at(-1);
+    const row = Math.floor(i / 2), own = i % 2 === 0;
+    let best = null, score = Infinity;
+    const search = (narrow, clear, left, low) => {
+      const above = placed.filter(p => (p.x + p.w / 2 < area.left + width / 2) === left).at(-1);
       const size = narrow && box.narrow ? box.narrow : box;
-      const x0 = left ? screen.left : screen.right - width * share, x1 = left ? screen.left + width * share : screen.right;
-      const want = {x:left ? screen.left + width / 6 : screen.right - width / 6,
-        y:area.top + (area.bottom - area.top) * .56 + (row - (rows - 1) / 2) * (size.h + 28)};
-      for (let y = above ? Math.max(space.top, above.y + above.h + 12) : space.top; y <= space.bottom - size.h; y += 6) {
+      const x0 = left ? area.left : area.right - width / 3, x1 = x0 + width / 3;
+      const want = {x:x0 + width / 6, y:low ? area.bottom - (rows - 1 - row) * ((box.narrow ?? box).h + 12) - size.h / 2
+        : area.top + (area.bottom - area.top) * .56 + (row - (rows - 1) / 2) * (size.h + 28)};
+      for (let y = above ? Math.max(area.top, above.y + above.h + 12) : area.top; y <= area.bottom - size.h; y += 6) {
         for (let x = x0; x <= x1 - size.w; x += 8) {
           // wrapping the words narrower is better than standing a long way off level
           let d = Math.hypot(x + size.w / 2 - want.x, (y + size.h / 2 - want.y) * 1.3) + (narrow ? 90 : 0);
@@ -87,20 +85,13 @@ export function placeChoices({area, screen = area, boxes, faces = [], blocked = 
           if (d < score) { score = d; best = here; }
         }
       }
-      return best;
     };
-    const free = here => !faces.some(f => coversPerson(here, f));
-    const clearOfPeople = left => tries.some(([space, share]) => {
-      for (const narrow of [false, true]) search(space, share, narrow, free, left);
-      return best;
-    });
-    clearOfPeople(i % 2 === 0);
-    // a third or fourth may cross to the other column rather than stand on somebody
-    if (!best && i > 1) clearOfPeople(i % 2 === 1);
-    // two heads fill the picture: a shoulder may pass behind the words, a face never
-    best ?? search(screen, .5, true, here => !faces.some(f => coversFace(here, f, 1)));
+    const stand = (clear, left, low = false) => { search(false, clear, left, low); search(true, clear, left, low); };
+    stand(here => !faces.some(f => coversPerson(here, f)), own, false);
+    // the third is full of somebody near: low over their back, a face never
+    if (!best) stand(here => !faces.some(f => coversFace(here, f, 1)), own, true);
     const size = box.narrow ?? box;
-    best ??= {x:i % 2 ? screen.right - size.w : screen.left, y:screen.bottom - (rows - row) * (size.h + 8), w:size.w, h:size.h, narrow:true};
+    best ??= {x:own ? area.left : area.right - size.w, y:area.bottom - (rows - row) * (size.h + 8), w:size.w, h:size.h, narrow:true};
     placed.push(best);
     return best;
   });
@@ -120,8 +111,9 @@ export function layoutChoices(root, film) {
     const faces = film.faces?.() ?? [];
     const edge = Math.max(16, Math.min(game.width, game.height) * .03);
     const picture = root.ownerDocument.querySelector('canvas.film')?.getBoundingClientRect();
-    const screen = {left:edge, right:game.width - edge, top:edge, bottom:game.height - edge};
-    const area = picture?.height ? {...screen, top:Math.max(edge, picture.top), bottom:Math.min(screen.bottom, picture.bottom)} : screen;
+    // inside the picture, never in the black above and below it
+    const area = {left:edge, right:game.width - edge,
+      top:Math.max(edge, (picture?.height ? picture.top : 0) + 8), bottom:Math.min(game.height - edge, (picture?.height ? picture.bottom : game.height) - 8)};
     const now = game.width + 'x' + game.height;
     // stay put unless the window changed or the camera brought somebody under a choice
     if (size === now && !answers.some(el => faces.some(f => coversFace(rect(el), f, 1)))) return;
@@ -130,7 +122,7 @@ export function layoutChoices(root, film) {
     const slim = measure(true), boxes = measure(false).map((box, i) => ({...box, narrow:slim[i]}));
     root.dataset.faces = JSON.stringify(faces.map(f => [f.who, Math.round(f.x), Math.round(f.y), Math.round(f.r), Math.round(f.half ?? 0)]));
     const blocked = [...root.querySelectorAll('.decision-line'), ...root.ownerDocument.querySelectorAll('.pause-mark, .decision-timer')].map(rect);
-    placeChoices({area, screen, boxes, faces, blocked}).forEach((at, i) => {
+    placeChoices({area, boxes, faces, blocked}).forEach((at, i) => {
       answers[i].classList.toggle('narrow', Boolean(at.narrow));
       answers[i].style.left = Math.round(at.x) + 'px';
       answers[i].style.top = Math.round(at.y) + 'px';

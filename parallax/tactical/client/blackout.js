@@ -533,7 +533,7 @@ export function buildBlackout(group, quality = 'medium') {
           const thinX = cap === long
           box(key, x + (long ? a : c), y, z + (long ? c : a), thinX ? .02 : wide*size, tall, thinX ? wide*size : .02, tint)
         }
-        post('leaf', 0, h*.6, .42, .46, 0xb9b29c)
+        post('leaf', 0, h*.6, .42, .46, 0x8f8a76)
         post('leaf', 0, h*.73, .34, .1, 0x8a3a30, .008)
         for (const k of [.58, .52, .46]) post('leaf', -.03, h*k, .3 - (k-.46), .022, 0x2a2a2a, .008)
         post('cover', .17, h*.36, .1, .08, 0x77746c, .012)

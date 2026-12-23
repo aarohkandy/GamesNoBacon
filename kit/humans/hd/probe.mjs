@@ -22,7 +22,10 @@ try {
     let path = join(root, decodeURIComponent(new URL(route.request().url()).pathname))
     // candidate hair is served over the game's in the browser only, nothing is written: OVERLAY=dir
     const name = path.split('/assets/models/humans/')[1]
-    if (name && process.env.OVERLAY && existsSync(join(process.env.OVERLAY, name))) path = join(process.env.OVERLAY, name)
+    const own = name && process.env.OVERLAY && join(root, process.env.OVERLAY, name)
+    // SKIN=1: the shared skin.js and collar.js from kit/, as install.sh will put them in the game
+    if (process.env.SKIN && /\/src\/film\/kit\/(skin|collar)\.js$/.test(path)) path = join(root, 'kit', path.split('/').pop())
+    if (own && existsSync(own)) { path = own; console.warn('overlay', name) }
     try { await route.fulfill({ body: await readFile(path), contentType: types[extname(path)] ?? 'application/octet-stream' }) }
     catch { if (!path.endsWith('favicon.ico')) console.log('404', new URL(route.request().url()).pathname); await route.fulfill({ status: 404, body: '' }) }
   })

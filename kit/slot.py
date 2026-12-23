@@ -2,9 +2,9 @@
 """The Mac belongs to its owner. slot.py shot|perf <cmd...>
 shot = always runs on the render server (farm.py); nothing renders here.
 perf = real frame timing on the Mac's GPU: one at a time, only while the owner is away from the mouse and keys
-       (90 s idle), stopped the moment they come back, 60 s at most. Gives up after 5 min: carry on without it.
-       Waits up to 3 more minutes for the 1-minute load to drop below 8, prints load and the busiest processes
-       before and after, and marks the result NOISY if the load was over 8 at the start.
+       (90 s idle), stopped the moment they come back, 60 s at most. Gives up after 15 min: carry on without it. FIRST=1 in front goes ahead of the others
+       (only for the run the lead session named). Waits up to 40 s for other programs to use fewer than
+       4 cores, prints that and the busiest processes before and after, and marks the result NOISY otherwise.
 play = the owner is playing: goes first, holds everything until the command ends. Agents never use it."""
 import fcntl, os, re, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(__file__))
@@ -26,14 +26,17 @@ def idle():
     return int(re.search(r'"HIDIdleTime" = (\d+)', out).group(1)) / 1e9
 AWAY = float(os.environ.get("AWAY", 90))
 
+QUIET = 4  # cores. Not the load average: on this Mac that says 13 to 25 while under one core is busy.
 def load():
-    return os.getloadavg()[0]
+    """Cores in use now, by all programs."""
+    out = subprocess.run(["ps", "-Ao", "%cpu="], capture_output=True, text=True).stdout
+    return sum(map(float, out.split())) / 100
 def report(when):
     top = subprocess.run(["ps", "-Aro", "pid=,%cpu=,command="], capture_output=True, text=True).stdout.splitlines()[:3]
-    print(f"slot.py: load {when} {load():.1f}; busiest (pid %cpu command): " + " | ".join(" ".join(l.split())[:100] for l in top), flush=True)
+    print(f"slot.py: cores in use {when} {load():.1f}; busiest (pid %cpu command): " + " | ".join(" ".join(l.split())[:100] for l in top), flush=True)
 
 queue = os.path.join(here, ".queue"); os.makedirs(queue, exist_ok=True)
-ticket = os.path.join(queue, f"{0 if mode == 'play' else time.time_ns()}-{os.getpid()}"); open(ticket, "w").close()
+ticket = os.path.join(queue, f"{0 if mode == 'play' else 1 if os.environ.get('FIRST') else time.time_ns()}-{os.getpid()}"); open(ticket, "w").close()
 def first():
     for name in sorted(os.listdir(queue)):
         if name == os.path.basename(ticket): return True
@@ -46,15 +49,15 @@ def grab(f):
     try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return True
     except BlockingIOError: return False
 try:
-    give_up = time.time() + 300
+    give_up = time.time() + 900
     calm_by = None
     while True:
         if first() and (mode != "perf" or idle() >= AWAY):
-            if mode != "perf" or load() < 8:
+            if mode != "perf" or load() < QUIET:
                 break
             if calm_by is None:
-                calm_by = time.time() + 180
-                print(f"slot.py: load is {load():.1f}, waiting up to 3 min for it to drop below 8", flush=True)
+                calm_by = time.time() + 40
+                print(f"slot.py: {load():.1f} cores in use, waiting up to 40 s for fewer than {QUIET}", flush=True)
             if time.time() > calm_by:
                 break  # measured anyway, marked NOISY
         elif mode == "perf" and time.time() > max(give_up, calm_by or 0):
@@ -84,5 +87,5 @@ except KeyboardInterrupt:
 finally:
     if mode == "perf":
         report("after")
-        if before > 8:
-            print(f"slot.py: NOISY: the load was {before:.1f} before the start (over 8). Do not trust these timings.", flush=True)
+        if before > QUIET:
+            print(f"slot.py: NOISY: {before:.1f} cores were in use before the start (over {QUIET}). Do not trust these timings.", flush=True)

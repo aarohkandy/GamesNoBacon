@@ -53,7 +53,7 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 .dilemma .answer {position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;width:max-content;max-width:min(380px,25vw);padding:14px 30px 16px;
   border:0;text-align:center;color:#fbf4e4;background:radial-gradient(ellipse closest-side,#03050796 45%,#03050760 72%,#03050700);text-shadow:0 0 3px #000,0 1px 2px #000,0 0 16px #000;
   visibility:hidden;opacity:0;outline:none;transition:opacity .5s,color .2s}
-.dilemma .answer.narrow {max-width:max(190px,15vw);padding-inline:14px}
+.dilemma .answer.narrow {max-width:max(190px,12.5vw);padding-inline:14px}
 .dilemma.placed .answer {visibility:visible;opacity:1}
 .dilemma.settled .answer {transition:opacity .5s,left .4s ease,top .4s ease,color .2s}
 /* the line under a choice: drawn when it has focus, filled as a held choice is held */
@@ -70,10 +70,11 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 @keyframes half-in {from {opacity:0} to {opacity:.5}}
 
 /* A time limit is one thin line that runs down. */
-.decision-timer {position:absolute;pointer-events:none;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 1.1vh);width:min(360px,44vw);height:1px;background:#f4ecda22}
-.decision-timer i {display:block;height:100%;background:#f4ecdaaa;transform-origin:center}
+.decision-timer {position:absolute;pointer-events:none;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 1.1vh);width:33.34vw;height:2px;background:#ffca8640}
+.decision-timer i {display:block;height:100%;background:var(--gold);transform-origin:center}
 #game:has(.decision-timer) .decision-line {bottom:calc(var(--bar) + 3vh)}
 #game[data-view=bell] .decision-timer {top:var(--edge);bottom:auto}
+#game[data-view=tuner] .decision-timer {left:30%}
 
 /* Where and when, then only a small pause mark. */
 #hud {justify-content:flex-end}

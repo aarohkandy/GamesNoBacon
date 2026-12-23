@@ -47,6 +47,12 @@ export function catchSun(root) {
     for (const material of [node.material].flat()) {
       if (!material?.isMeshStandardMaterial || material.userData.catchSun) continue
       material.userData.catchSun = true
+      // Pale hair takes the sky's blue several times as strongly as a coat: it gets a weak warm fill,
+      // and stays a warm grey under the blue light of the sky.
+      const hair = /hair/i.test(material.name + node.name)
+      const fill = hair
+        ? 'diffuseColor.rgb *= mix(vec3(1.), vec3(.68,.56,.46), sunRim);\n totalEmissiveRadiance += sunRim * (diffuseColor.rgb*vec3(.07,.055,.045) + vec3(.0006,.0008,.0015))*above;'
+        : 'totalEmissiveRadiance += sunRim * (diffuseColor.rgb*.8 + .006)*vec3(.1,.15,.27)*above;'
       const before = material.onBeforeCompile, key = material.customProgramCacheKey()
       material.onBeforeCompile = (shader, renderer) => {
         before.call(material, shader, renderer)
@@ -56,10 +62,11 @@ export function catchSun(root) {
             float edge = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2);
             float sunward = smoothstep(-.25, .65, dot(normal, normalize((viewMatrix*vec4(.66,.42,-.62,0.)).xyz)));
             float above = .65 + .35*dot(normal, normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz));
-            totalEmissiveRadiance += sunRim * (vec3(1.5,.5,.13)*edge*sunward + (diffuseColor.rgb*.8 + .006)*vec3(.1,.15,.27)*above);
+            totalEmissiveRadiance += sunRim * vec3(1.5,.5,.13)*edge*sunward;
+            ${fill}
           }`)
       }
-      material.customProgramCacheKey = () => key + ' catch-sun'
+      material.customProgramCacheKey = () => key + (hair ? ' catch-sun hair' : ' catch-sun')
       material.needsUpdate = true
     }
   })

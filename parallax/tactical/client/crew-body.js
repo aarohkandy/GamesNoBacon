@@ -126,6 +126,8 @@ function tarpaulin() {
     at.lerpVectors(a, b, u)
     at.y += -.24 * span * (1 - .3 * v) - v * v * .92 + .016 * Math.sin(u * 23 + v * 9 + clock * 2.1) + .011 * Math.sin(v * 31 - u * 13)
     at.z -= v * .62 - .03 * Math.sin(u * 11 + clock * 1.6) * (1 - v)
+    // Only the ends reach forward to the fists; between them it runs behind their heads.
+    at.z -= .42 * THREE.MathUtils.clamp(u * (1 - u) * 9, 0, 1)
     // The loose ends outside the fists hang.
     at.y = at.y * (1 - fallen) + (.05 + .05 * span + .03 * Math.sin(u * 17 + v * 7)) * fallen
     at.z += fallen * .5
@@ -192,13 +194,50 @@ function coverCrown(scene) {
     }
   }
 }
+// The skirt's two halves each follow their own thigh, so a wide stance opens it to the waist. Down to
+// mid-thigh the middle follows both legs alike, and one front edge laps over the other.
+function closeCoat(scene) {
+  const skirt = /** @type {any} */ (scene.getObjectByName('coat_skirt')), thigh = scene.getObjectByName('thigh_l'), calf = scene.getObjectByName('calf_l')
+  if (!skirt?.skeleton || !thigh || !calf) return
+  scene.updateMatrixWorld(true)
+  const at = new THREE.Vector3(), mid = (thigh.getWorldPosition(at).y + calf.getWorldPosition(at).y) / 2
+  const names = skirt.skeleton.bones.map(b => b.name)
+  const mirror = names.map((name, i) => { const other = names.indexOf(name.replace(/_([lr])$/, (_, side) => side === 'l' ? '_r' : '_l')); return other < 0 ? i : other })
+  const { position, skinIndex, skinWeight } = skirt.geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+    const high = THREE.MathUtils.smoothstep(y, mid - .2, mid)
+    const share = high * (1 - THREE.MathUtils.smoothstep(Math.abs(x), .03, .17))
+    if (share) {
+      const weights = new Map()
+      for (let k = 0; k < 4; k++) {
+        const bone = skinIndex.getComponent(i, k), w = skinWeight.getComponent(i, k)
+        weights.set(bone, (weights.get(bone) || 0) + w * (1 - share / 2))
+        weights.set(mirror[bone], (weights.get(mirror[bone]) || 0) + w * share / 2)
+      }
+      const top = [...weights].sort((a, b) => b[1] - a[1]).slice(0, 4)
+      const sum = top.reduce((n, [, w]) => n + w, 0) || 1
+      for (let k = 0; k < 4; k++) {
+        skinIndex.setComponent(i, k, top[k]?.[0] ?? 0)
+        skinWeight.setComponent(i, k, (top[k]?.[1] ?? 0) / sum)
+      }
+    }
+    if (z > .02 && x > -.001 && x < .08) {
+      const lap = high * (1 - x / .08)
+      position.setX(i, x - .055 * lap)
+      position.setZ(i, z + .012 * lap)
+    }
+  }
+}
+
 export function loadBodies(base = '/models/') {
   if (typeof document === 'undefined') return Promise.resolve()
   const loader = new GLTFLoader()
   const motion = captured ? null : loadMotion(new URL('../motion/', new URL(base, location.href)), ['idle_heavy', 'walk', 'walk_slow'])
     .then(lib => { captured = lib }, error => console.warn('crew motion', error.message))
   return Promise.all([motion, ...files.map(name => kits.has(name) ? null : loader.loadAsync(base + name + '.glb')
-    .then(gltf => { if (name.startsWith('coat')) coverCrown(gltf.scene); kits.set(name, gltf) }, error => console.warn('crew body ' + name, error.message)))])
+    .then(gltf => { if (name.startsWith('coat')) { coverCrown(gltf.scene); closeCoat(gltf.scene) }
+      kits.set(name, gltf) }, error => console.warn('crew body ' + name, error.message)))])
 }
 
 // Readable before you fire, in any place, lit or not: the light you carry spills a little onto whoever
@@ -214,27 +253,37 @@ const retroTape = shader => {
 // instead of white paper.
 const wool = shader => retroShader(shader, '0.0')
 
-// The skin mesh runs down the chest in a bright V; below the chin it is a high wool collar instead.
-function collared(material, limit, tone = .95, jaw = 1.15) {
-  // Crowd skin: mottled, a little ruddy, warm in the shade, so it is not one flat plastic colour.
-  material.roughness = .68
-  material.envMapIntensity = .2
-  // About .35 .22 .16 linear under the texture, and nobody the same.
-  material.color.multiply(new THREE.Color(.4, .37, .35).multiplyScalar(tone))
-  material.onBeforeCompile = shader => {
-    wool(shader)
-    // A uniform, not a number in the source: men and women share one compiled program.
-    shader.uniforms.collarAt = { value: limit }
-    shader.uniforms.jaw = { value: jaw }
-    shader.vertexShader = 'varying vec3 vSkin;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSkin = position;')
-    shader.fragmentShader = 'uniform float collarAt;\nuniform float jaw;\nvarying vec3 vSkin;\nfloat n3(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n' + shader.fragmentShader
-      .replace('#include <map_fragment>', `#include <map_fragment>
-    diffuseColor.rgb *= .9 + .2 * n3(vSkin * 220.); diffuseColor.r *= 1. + .08 * n3(vSkin * 60.);
-    diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .78);
-    // Higher towards the ears, where the jaw rises and left a pale wedge each side.
-    if (vSkin.y < collarAt + max(0., abs(vSkin.x) - .028) * jaw) diffuseColor.rgb = vec3(.011, .012, .015) * (.8 + .2 * step(.5, fract(vSkin.y * 90.)));`)
+// Skin as on the Crosswind players: stubble, lips, sockets and the cap's shade painted into the vertices,
+// a crooked jaw, matte, and lit only by the street. Keep in step with crosswind/client/avatar-cloth.js.
+const skins = [[.6, .55, .52], [.42, .35, .3], [.52, .45, .39]]
+const speck = (x, y) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
+const faces = new Map()
+function weather(source, eye, variant, male, capped) {
+  const geometry = source.clone(), p = geometry.getAttribute('position')
+  const colour = new Float32Array(p.count * 3).fill(1)
+  const side = variant % 2 ? 1 : -1
+  const near = (x, y, z, cx, cy, r) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / r) * (z > eye.z - .075 ? 1 : 0)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    if (y < eye.y - .19) continue
+    const rgb = [1, 1, 1]
+    const mix = (amount, ...to) => to.forEach((c, k) => { rgb[k] *= 1 + (c - 1) * amount })
+    mix(Math.min(1, near(x, y, z, 0, eye.y - .095, .085) * 1.8) * (male ? [1, .55, .85][variant] : 0), .56, .56, .6)
+    mix(Math.max(near(x, y, z, .048, eye.y - .04, .038), near(x, y, z, -.048, eye.y - .04, .038)), 1.02, .86, .83)
+    mix(Math.max(near(x, y, z, .032, eye.y - .004, .032), near(x, y, z, -.032, eye.y - .004, .032)), .72, .64, .66)
+    mix(Math.min(1, near(x, y, z, side * .04, eye.y - .055, .05) * 1.6), .5, .47, .45)
+    if (capped) mix(THREE.MathUtils.smoothstep(y, eye.y - .022, eye.y + .004), .36, .36, .4)
+    // Bare: the crown of the face mesh can stand proud of the hair, so it is painted as hair.
+    else mix(THREE.MathUtils.smoothstep(y, eye.y + .062, eye.y + .085), .2, .16, .13)
+    const grain = 1 - .16 * speck(Math.round(x * 420), Math.round((y + z) * 420))
+    colour.set(rgb.map(c => c * grain), i * 3)
+    const low = THREE.MathUtils.smoothstep(eye.y - y, .015, .09) * THREE.MathUtils.smoothstep(y, eye.y - .19, eye.y - .13)
+    const wide = 1 + low * ([.05, -.07, .01][variant] + (x * side > 0 ? .045 : 0))
+    p.setXYZ(i, x * wide + low * side * .0045, y - low * (x * side > 0 ? .003 : 0), z)
   }
-  material.customProgramCacheKey = () => 'crew-skin'
+  geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+  geometry.computeVertexNormals()
+  return geometry
 }
 // ---- the night crew's own clothes: long coats in whatever colour the household had ----
 const linear = (r, g, b) => new THREE.Color(r, g, b)
@@ -317,8 +366,11 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   const build = deal < 0 ? [1, 1] : builds[deal % 5]
   const scale = (look.scale || [1, 1, 1]).map((n, i) => n * build[i === 1 ? 0 : 1])
   const coat = deal < 0 ? null : coats[(deal + (look.hue || 0)) % coats.length]
-  const tone = .78 + Math.random() * .34
   const bare = deal >= 0 && deal % 2 === 1 && !look.mask
+  const variant = (deal < 0 ? kind.length : deal) % 3
+  const capped = deal >= 0 ? !bare : !look.hide?.test('cap_crown')
+  gltf.scene.updateMatrixWorld(true)
+  const eye = gltf.scene.getObjectByName('eye_L')?.getWorldPosition(new THREE.Vector3())
   model.scale.fromArray(scale)
   // Where this head is: the face mesh gives the crown and nose, the hair the back and sides.
   const skull = { top: 0, nose: 0, wide: .085, back: -.05, front: .155 }
@@ -345,7 +397,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     if (node.morphTargetDictionary) morphs.push(node)
     node.frustumCulled = false
     node.castShadow = node.receiveShadow = true
-    node.visible = !(look.hide?.test(node.name) || (deal >= 0 && /^(cap_|belt_buckle|coat_buttons)/.test(node.name)))
+    node.visible = !(look.hide?.test(node.name) || /^(teeth|tongue|lashes)$/.test(node.name) ||
+      (deal >= 0 && /^(cap_|belt_buckle|coat_buttons)/.test(node.name)))
     const material = node.material = node.material.clone()
     materials.push(material)
     material.onBeforeCompile = wool
@@ -361,10 +414,21 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     } else if (coat && /^(trousers|boots)_/.test(material.name)) material.color.multiplyScalar(.5)
     else if (!coat && !/skin|eyes|teeth|tongue|hair|brows|lashes/.test(material.name)) material.color.multiplyScalar(.45)
     if (coat && /^hair_/.test(material.name)) material.color.multiplyScalar(.45 + (deal * .37 % 1) * .7)
-    if (node.name === 'body' && skull.nose) collared(material, skull.nose - (coat ? .7 : .31) * (skull.top - skull.nose), tone, coat ? 0 : 1.15)
-    if (node.name === 'hands') material.color.multiply(new THREE.Color(.4, .37, .35).multiplyScalar(tone))
-    // Eyes and teeth dim with the face, or they stare out of it white.
-    if (coat && /^(eyes|teeth|tongue)_/.test(material.name)) { material.color.multiplyScalar(.3); material.envMapIntensity = .2 }
+    if (node.name === 'body' || node.name === 'hands') {
+      material.color.setRGB(skins[variant][0], skins[variant][1], skins[variant][2])
+      material.roughnessMap = null
+      material.roughness = 1
+      material.envMapIntensity = .15
+      material.normalScale.setScalar(.9)
+    }
+    if (node.name === 'body' && eye) {
+      const key = file + variant + capped
+      if (!faces.has(key)) faces.set(key, weather(node.geometry, eye, variant, file === 'coat_male', capped))
+      node.geometry = faces.get(key)
+      material.vertexColors = true
+    }
+    // Eyes sit in the shade of the cap.
+    if (/^eyes_/.test(material.name) && capped) material.color.multiplyScalar(.55)
     if (look.hair && /hair|brows/.test(material.name)) { material.map = null; material.color.set(look.hair) }
     if (look.cap && /cap_/.test(material.name)) { material.map = null; material.color.set(look.cap) }
     // The street's lamps are baked, not lights: without this a person is a black hole beside a lit wall.
@@ -529,7 +593,10 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
         if (pose.hands) {
           // Roll the wrist until the palm faces up.
           palmOf(side, sign)
-          want.set(0, 1, 0).addScaledVector(to, -to.y).normalize()
+          want.set(0, 1, 0).applyQuaternion(root.getWorldQuaternion(world))
+          // Tipped a little toward each other, so the two make one bowl.
+          want.addScaledVector(a.set(-sign, 0, 0).applyQuaternion(world), .45)
+          want.addScaledVector(to, -want.dot(to)).normalize()
           const angle = Math.atan2(local.copy(palm).cross(want).dot(to), palm.dot(want))
           hand.rotateOnWorldAxis(to, angle * weight)
         }
@@ -540,23 +607,23 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
           if (!bone) continue
           turned.push([bone, bone.quaternion.clone()])
           bone.updateWorldMatrix(true, false)
-          bone.rotateOnWorldAxis(curl, (pose.fist ? 1.1 : .32) * (joint === '_03_' ? .65 : 1))
+          bone.rotateOnWorldAxis(curl, (pose.fist ? 1.1 : .55) * (joint === '_03_' ? .7 : 1))
         }
       }
     }
     // Heads turn to the player, or to the neighbour, when nothing else is asking for them.
-    if (deal >= 0 && watched && (!pose.head || pose.gaze) && (pose.drop || 0) < .2 && bones.neck_01) {
+    if (deal >= 0 && watched && (!pose.head || pose.gaze || pose.yaw) && (pose.drop || 0) < .2 && bones.neck_01) {
       root.updateMatrixWorld(true)
       root.worldToLocal(local.copy(seen))
       bones.neck_01.getWorldPosition(from)
       root.worldToLocal(from)
-      const yaw = THREE.MathUtils.clamp(mate || Math.atan2(local.x - from.x, local.z - from.z), -.8, .8)
+      const yaw = THREE.MathUtils.clamp(pose.yaw || mate || Math.atan2(local.x - from.x, local.z - from.z), -.8, .8)
       for (const bone of [bones.neck_01, bones.head]) {
         turned.push([bone, bone.quaternion.clone()])
         bone.updateWorldMatrix(true, false)
         bone.rotateOnWorldAxis(UP, yaw * .5)
         // Level, or the walkers stare over the player's head.
-        bone.rotateOnWorldAxis(want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), .015)
+        bone.rotateOnWorldAxis(want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), pose.yaw ? .04 : .015)
       }
     }
     root.updateMatrixWorld(true)
@@ -655,14 +722,14 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
 // each their own way; the third crouches underneath, keeping the lamp dry.
 const bearers = [
   { file: 'coat_male', deal: 1, hue: 4, load: null, at: [-.95, -.02], turn: .28,
-    pose: { drop: .09, fist: 1, spine: [0, .95, -.31], head: [0, .98, -.2], legs: [[.36, -.9, .25], [.12, -.98, -.13]],
-      armR: [[-.75, .6, .28], [-.38, .92, .03]], armL: [[.18, .92, .34], [-.05, 1, -.08]] } },
+    pose: { drop: .09, fist: 1, yaw: .75, spine: [0, .97, .22], head: [.12, .93, .34], legs: [[.36, -.9, .25], [.12, -.98, -.13]],
+      armR: [[-.8, .3, .52], [0, 1, .06]], armL: [[.42, -.72, .55], [.3, .9, .3]] } },
   { file: 'coat_female', deal: 8, hue: 0, load: null, tool: 'lantern', at: [-.02, .1], turn: -.1,
     pose: { drop: .46, spine: [0, .9, .44], head: [0, .95, -.3], legs: [[.2, -.2, .96], [.03, -.99, -.14]],
       armR: [[-.28, -.72, .63], [.12, .2, .97]], armL: [[.34, -.74, .58], [-.45, -.1, .89]] } },
   { file: 'coat_male', deal: 2, hue: 1, load: 'rope', at: [.95, -.04], turn: -.34,
-    pose: { drop: .15, fist: 1, spine: [.04, .99, .08], head: [-.1, .97, -.22], legs: [[.2, -.83, .52], [.02, -.86, -.5]],
-      armL: [[.76, .32, .48], [.14, .99, -.05]], armR: [[-.3, .7, .62], [.2, .98, .02]] } }
+    pose: { drop: .15, fist: 1, yaw: -.75, spine: [-.05, .99, .1], head: [-.1, .99, .08], legs: [[.2, -.83, .52], [.02, -.86, -.5]],
+      armL: [[.82, .1, .56], [.04, .99, .1]], armR: [[-.42, -.72, .55], [-.3, .9, .3]] } }
 ]
 function tarpLine() {
   const root = new THREE.Group()

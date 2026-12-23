@@ -798,7 +798,8 @@ export function botInput(game, p, dt) {
     fire: false, reload: false, interact: false, crouch: false, walk: false, slot: 0,
   }
   if (!p.alive || game.phase !== 'live') return u
-  const skill = BOT_LEVELS[clamp(Math.round(game.level) - 1, 0, 9)]
+  // p.level is for the balance script, which plays the human's seat at a fixed skill.
+  const skill = BOT_LEVELS[clamp(Math.round(p.level ?? (p.team === game.foeTeam ? game.foeLevel : game.level)) - 1, 0, 9)]
   const [b, radio, elapsed] = squadFor(game, p)
   const now = game.time
   const layout = trackState()

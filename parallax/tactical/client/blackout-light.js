@@ -300,7 +300,11 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004) * (1. - smoothstep(.6, .95, lampN.y));
       `)
       // near walls and sandbags keep their texture at the peak of a burst
-      .replace('#include <fog_fragment>', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', '.24', '.36'))
+      .replace('#include <fog_fragment>', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', 'mix(.19, .12, smoothstep(.6, .95, lampN.y))', 'mix(.29, .2, smoothstep(.6, .95, lampN.y))'))
+    // a thin cool edge of sky on people, so they never vanish into the dark after a burst
+    if (/** @type {any} */ (shader).skinning) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight += vec3(.035, .06, .11) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+      #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + before.toString().length
   return material

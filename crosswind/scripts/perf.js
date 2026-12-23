@@ -355,7 +355,14 @@ try {
       frames, loadPrograms: programsAtLoad.length, ...passes,
       shadowFrames: log.filter(f => f.shadows).length, mirrorFrames: log.filter(f => f.mirrors).length,
       lights: [...new Set(log.map(f => f.lights))],
-      programsAfterStart: added.length, born: await page.evaluate(() => window.__tally.born ?? []), shadowRedraws: await page.evaluate(() => window.__r.renderer.shadowMap.redraws ?? 0), programFrames: log.flatMap((f, i) => f.programs ? [`${i}:+${f.programs}`] : []), added,
+      botMeshes: await page.evaluate(() => {
+      let body
+      window.__r.scene.traverse(o => { if (o.isSkinnedMesh) body ??= o })
+      while (body?.parent?.parent && !body.parent.parent.isScene) body = body.parent
+      const list = []
+      body?.traverse(o => { if (o.isMesh) list.push([o.visible && o.parent.visible ? "on" : "off", o.name, [o.material].flat().map(m => m.name || m.type).join('+'), o.isSkinnedMesh ? 'skinned' : '', o.castShadow ? 'casts' : '', (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 | 0, o.parent.name].join(' ')) })
+      return list
+    }), programsAfterStart: added.length, born: await page.evaluate(() => window.__tally.born ?? []), shadowRedraws: await page.evaluate(() => window.__r.renderer.shadowMap.redraws ?? 0), programFrames: log.flatMap((f, i) => f.programs ? [`${i}:+${f.programs}`] : []), added,
       texUploads: per('texUploads'), texUploadFrames: log.flatMap((f, i) => f.texUploads ? [`${i}:${f.texUploads}`] : []).slice(0, 40),
       texKB: Math.round(per('texBytes') / 1024), texAlloc: per('texAlloc'), mipmaps: per('mipmaps'),
       bufferData: per('bufferData'), bufferKBPerFrame: Math.round(per('bufferBytes') / 1024 / frames),

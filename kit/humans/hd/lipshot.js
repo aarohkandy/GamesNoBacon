@@ -1,5 +1,5 @@
 // The lips-5 close-up (kit/lips/proof/live.js: same set, camera and lamps) with parts of the hair switchable.
-// spec: {who, hide: 'cap'|'cards', noShadow: true, zoom: [x, y, w, h]}
+// spec: {who, hide: 'cap'|'cards', noShadow: true, far: true, turn: radians, zoom: [x, y, w, h]}
 import * as T from 'three'
 import { createActor } from '/GamesNoBacon/afterlight/src/film/cast.js'
 import { createSet } from '/GamesNoBacon/afterlight/src/film/sets/index.js'
@@ -42,12 +42,20 @@ async function stage(who) {
 window.face = async spec => {
   const s = await stage(spec.who)
   const target = s.mid.clone().add(new T.Vector3(0, -.026, -.02)), dist = .238 / 2 / Math.tan(T.MathUtils.degToRad(6.65))
-  camera.position.set(Math.sin(.06) * dist, .03, Math.cos(.06) * dist).add(target); camera.lookAt(target); camera.updateProjectionMatrix()
+  camera.position.set(Math.sin(spec.turn ?? .06) * dist, .03, Math.cos(spec.turn ?? .06) * dist).add(target); camera.lookAt(target); camera.updateProjectionMatrix()
   lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: 5 } })
   renderer.toneMappingExposure = .8
+  s.actor.root.traverse(o => { // the far level, as the film shows it beyond 2.5 m
+    if (o.isLOD) { o.autoUpdate = !spec.far; if (spec.far) o.levels.forEach((l, i) => l.object.visible = i === 1) }
+  })
   for (const o of s.hair) {
     o.visible = spec.hide !== (/scalp/.test(o.material.name) ? 'cap' : 'cards')
     o.castShadow = o.userData.casts && !spec.noShadow
+  }
+  if (spec.shader) for (const o of s.hair) { // try a shader edit: [from, to]
+    const m = o.material, before = m.userData.before ??= m.onBeforeCompile, [from, to] = spec.shader
+    m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace(from, to) }
+    m.customProgramCacheKey = () => spec.name; m.needsUpdate = true
   }
   for (let i = 0; i < 3; i++) { s.set.update(1 + i / FPS, 1 / FPS, camera); lens.render(s.scene, camera, null, null, 1 / FPS) }
   if (!spec.zoom) return renderer.domElement.toDataURL('image/jpeg', .95)

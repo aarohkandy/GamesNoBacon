@@ -12,6 +12,7 @@ import { dress } from '../acting/cloth.js';
 import { bakePools, catchLamps, lampGlass, lantern, puffs } from './market-light.js';
 import { loadMotion, retarget } from '../kit/motion.js';
 import { sack, sign } from './quay.js';
+import { createCity } from './city.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -30,7 +31,7 @@ export default async function market(kit) {
   const fog = new T.FogExp2(0x1a2835, .022);
   const lamp = new T.Color().setRGB(1, .62, .32);
   // the core of a lamp is warm and stays below clipping, inside glass and under a shade
-  kit.materials.bulb.color.set(L.WARM).multiplyScalar(1.45);
+  kit.materials.bulb.color.set(L.WARM).multiplyScalar(1.25);
   kit.std('lampGlass', lampGlass());
   kit.basic('shadeIn', { color: new T.Color(L.WARM).multiplyScalar(.5), side: T.BackSide });
 
@@ -142,7 +143,7 @@ export default async function market(kit) {
   sign(kit, batch, 'HILL STAIRS', [.25, 4.02, -3.86], 0, 1.7, .42);
 
   // Houses: the hill behind the stairs, the street wall on the left, a row behind the camera.
-  wall(batch, r, [-.5, 0, -10.6], 0, 12, 8.2, 'plaster', 0xa9b0a8);
+  wall(batch, r, [-.5, 0, -10.6], 0, 12, 8.2, 'plaster', 0xa9b0a8, .5);
   wall(batch, r, [-6.45, 0, -2.5], PI / 2, 15, 6.4, 'brick', 0xd8ccc4);
   wall(batch, r, [-1, 0, 9.5], PI, 14, 6, 'brick', 0xb8aca4);
 
@@ -177,7 +178,7 @@ export default async function market(kit) {
   for (const name of ['lampGlass', 'shadeIn', 'rope', 'rubber', 'burlap', 'fish', 'ice', 'awningGreen', 'awningBlue', 'awningRust', 'slate', 'brick', 'plaster']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
   L.blockers(kit, group, [[.3, 6, 16, -6.6, 3, -2], [12, 8, .3, -.5, 4, -10.8]]);
-  L.createCity(kit, group, { waterY: WATER, arcs: [[34, -12, 80, -PI / 2, 2], [28, -48, 60, -PI / 5, 2], [30, 34, 60, -3 * PI / 4, 1]] });
+  createCity(kit, group, { waterY: WATER, fog, time, arcs: [[30, -8, 80, -PI / 2], [-4, -48, 90, 0], [30, -42, 50, -PI / 4], [28, 30, 60, -3 * PI / 4]], ferries: [[0, -.1]] });
 
   const warm = (at, power, distance) => {
     const light = new T.PointLight(lamp, power, distance, 2);
@@ -202,7 +203,9 @@ export default async function market(kit) {
     ...[7, 8, 9].map(i => ({ p: lamps[i], power: 7, reach: 5 })),
   ];
   const lampSet = L.lampUniforms(practicals);
-  const water = L.createWater(kit, { y: WATER, time, lamps: L.lampUniforms(practicals.map(x => ({ ...x, power: x.power * .1 }))), fog, sky: [0x1d3040, 0x08131a] });
+  const shore = [[27, -24], [28, -13], [27, -3], [29, 7], [24, -34]].map(([x, z], i) => ({ p: [x, 1.2 + (i % 3) * .7, z], color: lamp, power: 1.1 + (i % 2) * .8 }));
+  const onWater = [...[1, 7, 6].map(i => ({ ...practicals[i], power: .16 })), ...shore];
+  const water = L.createWater(kit, { y: WATER, time, lamps: L.lampUniforms(onWater), fog, sky: [0x1d3040, 0x08131a] });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: kit.quality === 'high' ? 2400 : 1500, floor: -.1, dry: [-2.3, 0, -10.6, 2.8, 4.7, -3.9] });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 4.4, -3.4, 4.5, .006], count: 200 });
   const skyDome = L.createSky(kit, { low: 0x435a70, high: 0x0b131d });
@@ -307,7 +310,14 @@ export default async function market(kit) {
 function canvas(kit, name, stripe) {
   const r = rng(name.length * 7);
   kit.std(name, {
-    side: T.DoubleSide, roughness: .8,
+    side: T.DoubleSide, roughness: .9, color: new T.Color().setScalar(.66),
+    roughnessMap: kit.own(L.canvasTexture(4, 64, (g, W, H) => {
+      const wet = g.createLinearGradient(0, H * .45, 0, H);
+      wet.addColorStop(0, '#fff');
+      wet.addColorStop(1, '#6a6a6a');
+      g.fillStyle = wet;
+      g.fillRect(0, 0, W, H);
+    }, { color: false })),
     map: kit.own(L.canvasTexture(512, 256, (g, W, H) => {
       for (let i = 0; i < 12; i++) {
         g.fillStyle = i % 2 ? stripe : '#b9ae93';
@@ -318,6 +328,11 @@ function canvas(kit, name, stripe) {
         g.beginPath(); g.ellipse(r() * W, r() * H, 2 + r() * 22, 2 + r() * 30, 0, 0, 7); g.fill();
       }
       for (let x = 0; x < W; x += 3) { g.fillStyle = `rgba(255,250,235,${r() * .07})`; g.fillRect(x, 0, 1, H); }
+      const soak = g.createLinearGradient(0, H * .5, 0, H);
+      soak.addColorStop(0, 'rgba(8,11,14,0)');
+      soak.addColorStop(1, 'rgba(8,11,14,.6)');
+      g.fillStyle = soak;
+      g.fillRect(0, H * .5, W, H * .5);
     })),
   });
   return name;
@@ -366,6 +381,7 @@ function buildStall(kit, batch, r, models, awning, goods) {
   const hem = new T.PlaneGeometry(2.25, .2, 36, 1);
   const q = hem.attributes.position;
   for (let i = 0; i < q.count; i++) if (q.getY(i) < 0) q.setY(i, -.1 + .065 * Math.abs(Math.sin(q.getX(i) * PI / .25)) - .065);
+  for (let i = 0; i < hem.attributes.uv.count; i++) hem.attributes.uv.setY(i, hem.attributes.uv.getY(i) * .34); // all in the soaked band
   batch.add(awning, hem, { p: [0, 2.01, .7] });
   if (goods === 'fish') {
     for (let i = 0; i < 90; i++) batch.add('ice', new T.IcosahedronGeometry(.028 + r() * .03, 0), { p: [(r() - .5) * 1.8, .875 + (r() - .5) * .02, (r() - .5) * .72], r: [r() * 3, r() * 3, r() * 3], s: [1, .55, 1] });
@@ -416,7 +432,7 @@ function turnstile(batch, x, z, turn) {
 }
 
 // A house front with real openings, turned to face `turn`.
-function wall(batch, r, [x, y, z], turn, width, height, material, tint) {
+function wall(batch, r, [x, y, z], turn, width, height, material, tint, share = .17) {
   const holes = [];
   for (let floor = 0; floor < Math.floor((height - 2.4) / 2.2) + 1; floor++) {
     for (let bay = 0; bay < Math.floor(width / 2.2); bay++) holes.push([.7 + bay * 2.2, 1.2 + floor * 2.2, .85, 1.25]);
@@ -424,7 +440,7 @@ function wall(batch, r, [x, y, z], turn, width, height, material, tint) {
   const place = new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromAxisAngle(V(0, 1, 0), turn), V(1, 1, 1));
   batch.add(material, L.pierced(width, height, .3, holes), { matrix: place, tint, grime: .45 });
   for (const [hx, hy, w, h] of holes) {
-    L.windowUnit(batch, { x: hx - width / 2, y: hy, w, h, z: -.22, matrix: place, lit: r() < .17 ? .45 + r() * .4 : 0, tint: 0x6a7068 });
+    L.windowUnit(batch, { x: hx - width / 2, y: hy, w, h, z: -.22, matrix: place, lit: r() < share ? .45 + r() * .4 : 0, tint: 0x6a7068 });
     batch.add('stone', box(w + .2, .1, .2), { matrix: place.clone().multiply(new T.Matrix4().makeTranslation(hx - width / 2 + w / 2, hy - .05, .04)) });
   }
   batch.add('stone', box(width, .22, .34), { matrix: place.clone().multiply(new T.Matrix4().makeTranslation(0, height, 0)) });

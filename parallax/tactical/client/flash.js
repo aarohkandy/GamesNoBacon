@@ -83,8 +83,8 @@ const HOLD = .08, TRAVEL = .075, DROPS = 240, FROZEN = .45, EMBERS = 46
 // how each size of burst behaves: seconds it lasts, decay time, world intensity, cone, how far the front runs
 const KINDS = {
   spark: { life: .34, tau: .07, peak: 26, angle: .5, reach: 11 },
-  full: { life: .42, tau: .13, peak: 800, angle: 1.04, reach: 0 },
-  big: { life: .66, tau: .19, peak: 1800, angle: 1.34, reach: 62 },
+  full: { life: .42, tau: .13, peak: 650, angle: 1.04, reach: 0 },
+  big: { life: .66, tau: .19, peak: 1150, angle: 1.34, reach: 62 },
   other: { life: .3, tau: .06, peak: 140, angle: .8, reach: 34 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -132,9 +132,9 @@ function createCookie() {
       // the ground at your feet gets less: the heel of the hand is in the way
       const heel = g.createLinearGradient(0, c, 0, N)
       heel.addColorStop(0, 'rgba(0,0,0,0)')
-      heel.addColorStop(.18, 'rgba(0,0,0,.35)')
-      heel.addColorStop(.36, 'rgba(0,0,0,.55)')
-      heel.addColorStop(1, 'rgba(0,0,0,.6)')
+      heel.addColorStop(.18, 'rgba(0,0,0,.52)')
+      heel.addColorStop(.36, 'rgba(0,0,0,.72)')
+      heel.addColorStop(1, 'rgba(0,0,0,.76)')
       g.fillStyle = heel
       g.fillRect(0, c, N, c)
       g.filter = 'blur(2px)'
@@ -160,6 +160,21 @@ function createCookie() {
 }
 
 // Soft ragged alpha for the steam coming off a wet palm.
+// A person's long soft shadow on the ground, thrown away from the hand. The beam's own shadow map
+// mostly hides behind whoever casts it (the eye is lower than their head), so this one is drawn wider.
+const SHADOWS = 16
+function shadowTexture() {
+  const size = 64, data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.hypot(x - 31.5, y - 31.5) / 31.5
+    data.fill(Math.round(255 * THREE.MathUtils.smoothstep(1 - r, 0, .8)), (y * size + x) * 4, (y * size + x) * 4 + 4)
+  }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.needsUpdate = true
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  return texture
+}
+
 function steamTexture() {
   const size = 64, data = new Uint8Array(size * size * 4)
   const lattice = Array.from({ length: 81 }, (_, i) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1)
@@ -257,7 +272,37 @@ export function createFlash(scene, overlay) {
   embers.userData.skipDeckReflection = true
   const motes = Array.from({ length: EMBERS }, () => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, t: 1 }))
   for (let i = 0; i < EMBERS; i++) embers.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0))
-  scene.add(drops, embers)
+  const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+    color: 0x000000, alphaMap: shadowTexture(), transparent: true, depthWrite: false, fog: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2
+  }), SHADOWS)
+  shadows.name = 'Burst shadows'
+  shadows.frustumCulled = false
+  shadows.userData.skipDeckReflection = true
+  const none = new THREE.Matrix4().makeScale(0, 0, 0)
+  for (let i = 0; i < SHADOWS; i++) shadows.setMatrixAt(i, none)
+  scene.add(drops, embers, shadows)
+  // drawn once behind the loading screen, so they must not be culled away there
+  core.position.set(0, 0, -1)
+  for (const node of [core, ...steam]) node.frustumCulled = false
+
+  const foot = new THREE.Vector3(), lay = new THREE.Matrix4(), turn = new THREE.Quaternion(), upright = new THREE.Vector3(0, 1, 0), span = new THREE.Vector3()
+  function cast(origin) {
+    let n = 0
+    for (const person of scene.getObjectByName?.('night crew')?.children || []) {
+      let body = false
+      person.traverse(node => { body ||= !!/** @type {any} */ (node).isSkinnedMesh })
+      if (!body || !person.visible || n === SHADOWS) continue
+      person.getWorldPosition(foot)
+      const x = foot.x - origin.x, z = foot.z - origin.z, away = Math.hypot(x, z)
+      if (away > 30) continue
+      // thrown a little wider of the hand than a lamp would, so it shows beside the legs instead of behind them
+      const length = THREE.MathUtils.clamp(1.4 + away * .25, 2, 4.5), aside = Math.atan2(x * 2.6, z), out = length / 2 - .35
+      foot.set(foot.x + Math.sin(aside) * out, foot.y + .09, foot.z + Math.cos(aside) * out)
+      shadows.setMatrixAt(n++, lay.compose(foot, turn.setFromAxisAngle(upright, aside), span.set(1.25, 1, length)))
+    }
+    for (let i = n; i < SHADOWS; i++) shadows.setMatrixAt(i, none)
+    shadows.instanceMatrix.needsUpdate = true
+  }
 
   const gate = createFlashGate()
   let pending = null, shape = KINDS.other, peak = 0, reach = 30, hands = [], brightness = 1
@@ -336,7 +381,7 @@ export function createFlash(scene, overlay) {
     const tap = !shot.big && shot.range <= 12
     const kind = shot.big ? KINDS.big : tap ? KINDS.spark : KINDS.full
     // The source is the hand, held a little out to its side: what it hits casts shadow you can see.
-    from.set((hand || .25) * 2.4, -.95, -.1).applyMatrix4(camera.matrixWorld)
+    from.set((hand || .25) * 2.4, -.25, -.1).applyMatrix4(camera.matrixWorld)
     const strength = tap || shot.big ? 1 : THREE.MathUtils.clamp(shot.range / 28, .8, 1.35)
     // a held lance is tight and hot in the middle; a tap barely spills
     begin(kind, shot.full, true, kind.peak * strength, kind.reach || shot.range * 1.3, tap ? [] : hand ? [hand] : [-1, 1],
@@ -363,6 +408,7 @@ export function createFlash(scene, overlay) {
     retro.retroPos.value.copy(camera ? camera.position : from)
     retro.retroDir.value.copy(dir)
     if (full && !reduced && kind !== KINDS.spark) freeze()
+    if (full && kind !== KINDS.spark) cast(from)
     burnAt = local && full && kind !== KINDS.spark ? .1 : -1
     // Redraw only the burst's shadow. Others keep their baked maps unless
     // the renderer already asked for them this frame. Weak beams reuse theirs.
@@ -436,6 +482,8 @@ export function createFlash(scene, overlay) {
     burstLight.burst.value.set(tone.r * wall, tone.g * wall, tone.b * wall, front)
     burstLight.burstAt.value.copy(from)
     // bounce light comes up off the lit stones: little of it falls back on them, so shadows there stay dark
+    shadows.visible = full && envelope > .02
+    shadows.material.opacity = .85 * THREE.MathUtils.smoothstep(envelope, .02, .3)
     bounce.color.copy(tone).multiplyScalar(.1)
     bounce.groundColor.copy(tone).multiply(spill.color.set(0xffc890))
     bounce.intensity = flood ? level * .8 : level * .25
@@ -520,13 +568,19 @@ export function createFlash(scene, overlay) {
       // draw the burst's shadow once at load, so no map or depth program is made on the first shot
       if (warm && renderer?.shadowMap) spot.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true
       animate(dt)
+      // One burst's worth of everything, drawn behind the loading screen (render.warm draws at dt 0),
+      // so nothing compiles or uploads on the first shot.
+      if (warm || dt === 0) {
+        core.visible = drops.visible = embers.visible = shadows.visible = true
+        for (const puff of steam) puff.visible = true
+      }
       // After your own burst the night is blacker than before, then the street comes back over a second.
       const dark = own && full && (shape === KINDS.full || shape === KINDS.big) && !reduced
-        ? THREE.MathUtils.smoothstep(age, .22, .4) * (1 - THREE.MathUtils.smoothstep(age, .65, 1.6)) : 0
+        ? THREE.MathUtils.smoothstep(age, .22, .4) * (1 - THREE.MathUtils.smoothstep(age, .45, 1.1)) : 0
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .45 * dark)
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .2 * dark)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * glowK) * (1 - .3 * ember.flash)
@@ -545,7 +599,7 @@ export function createFlash(scene, overlay) {
       ember.charge = ember.flash = 0
       age = rain = 9
       burnAt = -1
-      drops.visible = embers.visible = false
+      drops.visible = embers.visible = shadows.visible = false
       burn = red.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
       for (const mote of motes) mote.life = 0
       for (const puff of steam) puff.visible = false

@@ -91,22 +91,29 @@ async function inflate(response) {
   return new Uint16Array(await new Response(stream).arrayBuffer());
 }
 
-export async function applyBake(set, url, renderer) {
+// The files can be asked for early, while the set is still being built: pass the promise on to applyBake.
+export async function loadBake(url) {
   const get = async file => {
     const r = await fetch(url + file);
     if (!r.ok) throw new Error(url + file + ' ' + r.status);
     return r;
   };
-  let bake, packed, lamp, sky, ao;
   try {
     const loader = new T.TextureLoader();
-    bake = await (await get('bake.json')).json();
+    const bake = await (await get('bake.json')).json();
     const names = bake.config.aoOnly ? ['ao'] : ['ao', 'lamp', 'sky'];
-    [packed, ao, lamp, sky] = await Promise.all([get('uv.bin').then(inflate), ...names.map(n => loader.loadAsync(url + n + '.webp'))]);
+    const [packed, ao, lamp, sky] = await Promise.all([get('uv.bin').then(inflate), ...names.map(n => loader.loadAsync(url + n + '.webp'))]);
+    return { bake, packed, ao, lamp, sky };
   } catch (error) {
     console.warn('no baked light', error);
-    return null; // the set keeps its live lighting
+    return null;
   }
+}
+
+export async function applyBake(set, url, renderer, files = loadBake(url)) {
+  const loaded = await files;
+  if (!loaded) return null; // the set keeps its live lighting
+  const { bake, packed, ao, lamp, sky } = loaded;
   const maps = [ao, lamp, sky].filter(Boolean);
   for (const t of maps) {
     t.colorSpace = T.SRGBColorSpace;

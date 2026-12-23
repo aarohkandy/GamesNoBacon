@@ -214,6 +214,11 @@ export default async function tower(kit) {
     L.lantern(kit, batch, group, new T.Vector3(0, .57, -R + .42).applyAxisAngle(V(0, 1, 0), 7 * STEP).toArray(), { power: 2, distance: 5, size: .7 }),
     { p: desk.position.toArray(), light: desk, glow: null, power: .5 },
   ];
+  // The desk lamp's spill on the panelling, low and on its own side.
+  const spill = new T.PointLight(L.WARM, 5, 4, 2);
+  spill.position.set(x + 1.55, .62, z - .25);
+  group.add(spill);
+  lamps.push({ p: spill.position.toArray(), light: spill, glow: null, power: .1 });
   batch.build(group);
 
   // Rain on the glass: standing beads and crooked runs, lit from inside by the lamps.

@@ -9,8 +9,8 @@ import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit } from './lamps.js'
 import { bakeGI } from './gi.js'
-import { crateLanterns } from './debris.js'
-import { applyBake } from './baked.js'
+import { crateFill, crateLanterns } from './debris.js'
+import { applyBake, loadBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
@@ -32,6 +32,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   hemisphere.intensity = .36
   fill.color.set(0xc2d9ff)
   setScanQuality(quality)
+  // Baked contact shadow (kit/bake/README.md), fetched while the street is built. ?nobake leaves it off.
+  const bakeFiles = !new URLSearchParams(location.search).has('nobake') && loadBake('/light/blackwater/')
   const street = buildRainStreet(scene, quality)
   const skyline = buildSkyline(scene, quality)
   const city = buildCity(scene, quality)
@@ -79,6 +81,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     standards.forEach((b, i) => poolLamps.value[i]?.set(b.at.x, b.at.y - .16, b.at.z, lit ? 190 * b.strength * b.scale : 0))
     // The hurricane lamps on the two strike walls burn whatever the fusebox does.
     crateLanterns.forEach(([x, y, z], i) => poolLamps.value[standards.length + lanterns.length + i]?.set(x, y, z, 70))
+    crateFill.forEach(([x, y, z, strength], i) => poolLamps.value[standards.length + lanterns.length + crateLanterns.length + i]?.set(x, y, z, strength))
     // The pools already carry the avenue lamps; a runtime light there would double them.
     for (const l of lamps.lights) if (standards.some(b => b.at.x === l.position.x && b.at.z === l.position.z)) l.intensity = 0
     // Indoors the one real lamp has to pool over the baked fill.
@@ -123,9 +126,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
   const pool = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
   await materialsReady()
-  // Path-traced contact shadow on the parts of the street that never move or burn (kit/bake/README.md); ?nobake
-  // turns it off. It only occludes indirect light. Before the first render, so no shader compiles twice.
-  if (!new URLSearchParams(location.search).has('nobake')) await applyBake({ group: scene }, '/light/blackwater/', renderer).catch(e => console.warn('no baked light', e))
+  // Path-traced contact shadow on what never moves or burns: it only occludes indirect light. Applied before the
+  // first render, so those materials compile once.
+  if (bakeFiles) await applyBake({ group: scene }, '/light/blackwater/', renderer, bakeFiles).catch(e => console.warn('no baked light', e))
   update(0, camera)
   // Bake the actual avenue once, from beside the tram line, so glass and wet
   // fabric catch the same windows, flames and cold sky as the visible scene.

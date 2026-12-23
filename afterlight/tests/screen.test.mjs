@@ -4,7 +4,7 @@ import { nodes } from '../src/story/index.js';
 import { Game } from '../src/engine.js';
 import { DialogueTrack } from '../src/dialogue.js';
 import { dialogueId } from '../src/dialogue-id.js';
-import { choiceForKey, coversPerson, lineSeconds, offered, placeChoices, speakerColour, storyDefault, timeLimit } from '../src/ui.js';
+import { choiceForKey, coversFace, coversPerson, lineSeconds, offered, placeChoices, speakerColour, storyDefault, timeLimit } from '../src/ui.js';
 
 const timed = nodes.filter(n => n.seconds);
 
@@ -63,34 +63,37 @@ test('a subtitle stays at least as long as its voice, and each speaker keeps one
   assert.equal(new Set(['Mara', 'Sil', 'Teo', 'Ines', 'Oda'].map(speakerColour)).size, 5);
 });
 
-test('choices read like their keys, stand inside the screen and never on a person, at laptop and wide sizes', () => {
+test('choices read like their keys, stay inside the picture and off people, at laptop and wide sizes', () => {
   for (const [width, height] of [[1280, 720], [1440, 810], [1920, 1080], [2560, 1080]]) {
     const bar = Math.max(0, (height - width / 2.39) / 2), edge = 24;
-    const screen = {left:edge, right:width - edge, top:edge, bottom:height - edge};
-    const area = {...screen, top:Math.max(edge, bar), bottom:Math.min(height - edge, height - bar)};
+    const area = {left:edge, right:width - edge, top:Math.max(edge, bar + 8), bottom:Math.min(height - edge, height - bar - 8)};
     const prompt = {x:width * .25, y:area.bottom - 60, w:width * .5, h:60};
     const person = (x, y, r) => ({x:width * x, y:height * y, r:height * r, half:height * r * 2});
-    const shots = [
-      [person(.5, .4, .1)],
-      [person(.26, .44, .15), person(.49, .42, .08)], // over one shoulder on to the other face
-      [person(.4, .4, .07), person(.62, .42, .07)],
-      [],
-    ];
-    for (const faces of shots) {
+    const shots = {
+      one:[person(.5, .4, .1)],
+      two:[person(.42, .4, .06), person(.58, .42, .06)],
+      empty:[],
+      // over a near back on the left, on to the other face: nothing is free in the left third
+      shoulder:[person(.18, .3, .17), person(.5, .37, .12)],
+    };
+    for (const [shot, faces] of Object.entries(shots)) {
       for (const count of [2, 3, 4]) {
-        const boxes = Array.from({length:count}, () => ({w:Math.min(380, width * .25), h:110, narrow:{w:Math.max(190, width * .15), h:150}}));
-        const at = placeChoices({area, screen, boxes, faces, blocked:[prompt]});
-        const where = `${width}x${height} ${faces.length} people, ${count} choices`;
+        const boxes = Array.from({length:count}, () => ({w:Math.min(380, width * .25), h:110, narrow:{w:Math.max(190, width * .125), h:150}}));
+        const at = placeChoices({area, boxes, faces, blocked:[prompt]});
+        const where = `${width}x${height} ${shot}, ${count} choices`;
         for (const [i, box] of at.entries()) {
-          assert.ok(box.x >= screen.left && box.x + box.w <= screen.right && box.y >= screen.top && box.y + box.h <= screen.bottom, where + ' off screen');
-          for (const face of faces) assert.ok(!coversPerson(box, face), where + ': ' + (i + 1) + ' is over a person');
+          assert.ok(box.x >= area.left && box.x + box.w <= area.right && box.y >= area.top && box.y + box.h <= area.bottom, where + ': outside the picture');
+          for (const face of faces) assert.ok(!coversFace(box, face, 1), where + ': ' + (i + 1) + ' is over a face');
           const left = box.x + box.w / 2 < width / 2;
           // 1 on the left and 2 on the right; in a column, a later key is never higher than an earlier one
           if (i < 2) assert.equal(left, i === 0, where + ': ' + (i + 1) + ' is on the wrong side');
           for (const before of at.slice(0, i)) {
             if ((before.x + before.w / 2 < width / 2) === left) assert.ok(box.y >= before.y + before.h, where + ' order down the column');
           }
+          const overBack = faces.some(face => coversPerson(box, face));
+          if (shot !== 'shoulder') assert.ok(!overBack, where + ': ' + (i + 1) + ' is over a person');
         }
+        if (shot === 'shoulder') assert.ok(at[0].y + at[0].h / 2 > (area.top + area.bottom) / 2 && at[0].x + at[0].w <= width / 2, where + ': 1 is not lower left');
       }
     }
   }

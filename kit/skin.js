@@ -218,7 +218,7 @@ const patchShadows = (shader, fn) => {
 const SKIN_PARS = /* glsl */`
 uniform sampler2D uDetail;
 uniform vec3 uEye, uNose, uMouth, uEar;
-uniform float uSpace, uAge, uWet, uBrow, uKnit, uFrown, uTears, uFreckle, uFake, uDepth, uLines, uOld, uSpots, uRuddy, uStubble, uThin, uRouge, uBrowPaint; uniform vec3 uBrowLine[5];
+uniform vec3 uCollar; uniform float uSpace, uAge, uWet, uBrow, uKnit, uFrown, uTears, uFreckle, uFake, uDepth, uLines, uOld, uSpots, uRuddy, uStubble, uThin, uRouge, uBrowPaint; uniform vec3 uBrowLine[5];
 #ifdef SKIN_SPEC
 uniform sampler2D uSpec;
 #endif
@@ -318,6 +318,20 @@ const SKIN_ENV = /* glsl */`
   #endif
   reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.4));
   reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(.25));
+  // contact shadow: the underside of the jaw and the throat behind it, and the neck just above the collar
+  float back = uMouth.z - vRest.z;
+  float jawline = uMouth.y - .041 + .034*clamp(back/.075, 0., 1.);
+  float under = smoothstep(-.002, .011, jawline - vRest.y) * smoothstep(.008, .03, back) * (1. - smoothstep(.085, .115, back));
+  under *= 1. - .35*smoothstep(.018, .06, jawline - vRest.y);
+  under = max(under, smoothstep(-.25, -.8, vRestN.y) * smoothstep(.012, .03, uMouth.y - vRest.y) * (1. - smoothstep(.085, .115, back)));
+  float facing = clamp(.5 + .5*(vRest.z - uMouth.z + .09)/length(vec2(vRest.x, vRest.z - uMouth.z + .09)), 0., 1.);
+  float edge = uCollar.z * (1. - smoothstep(.002, .022, vRest.y - mix(uCollar.y, uCollar.x, facing*sqrt(facing))));
+  vec3 occ = min(mix(vec3(1.), vec3(.60,.55,.54), under), mix(vec3(1.), vec3(.66,.62,.61), edge));
+  reflectedLight.directDiffuse *= occ; reflectedLight.indirectDiffuse *= occ;
+  reflectedLight.directSpecular *= occ; reflectedLight.indirectSpecular *= occ;
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect *= occ; clearcoatSpecularIndirect *= occ;
+  #endif
 }
 `
 
@@ -672,7 +686,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 #endif
   vec3 light = mix(directLight.color, vec3(dot(directLight.color, vec3(.3,.59,.11))), .65); // coloured rims must not dye it
   light *= 1. - .5*smoothstep(-.1, .4, -dot(L, geometryViewDir)); // a lamp behind the head counts half on hair: less mauve sheen
-  reflectedLight.directSpecular += light * lit * (sharp*.05*(.4+gStrand) + soft*(c*.55+.004)*smoothstep(.3,.8,gStrand));
+  reflectedLight.directSpecular += light * lit * (sharp*(c*.2+.003) + soft*(c*.55+.004)*smoothstep(.3,.8,gStrand));
   reflectedLight.directDiffuse += light * lit * c * .24;
   // light coming through the edge of the hair from behind
   reflectedLight.directDiffuse += light * pow(saturate(dot(-L, geometryViewDir)),4.) * (c*1.4+.004) * .5;
@@ -836,7 +850,7 @@ const FALLBACK = { browInnerUp: 'browInner', browOuterUpLeft: 'browUpL', browOut
   browDownRight: 'browDownR', mouthSmileLeft: 'smileL', mouthSmileRight: 'smileR', mouthFrownLeft: 'frownL', mouthFrownRight: 'frownR',
   eyeBlinkLeft: 'blinkL', eyeBlinkRight: 'blinkR' }
 const MOODS = {
-  neutral: { browInnerUp: .05, browOuterUpRight: .12, browDownLeft: .05, mouthSmileLeft: .09, mouthFrownRight: .04, eyeSquintRight: .08 },
+  neutral: { browInnerUp: .05, browOuterUpRight: .12, browDownLeft: .05, mouthSmileLeft: .02, mouthFrownRight: .04, eyeSquintRight: .08 },
   grief: { browInnerUp: 1, browDownLeft: .12, browDownRight: .2, mouthFrownLeft: .55, mouthFrownRight: .4, mouthShrugLower: .5,
     mouthPressLeft: .25, mouthPressRight: .15, mouthPucker: .1, eyeSquintLeft: .35, eyeSquintRight: .25, lids: .16, down: .09, jawOpen: .035, tears: 1 },
   rain: { browDownLeft: .1, browDownRight: .16, eyeSquintLeft: .25, eyeSquintRight: .3, lids: .07 },
@@ -864,7 +878,7 @@ function expression(meshes, R) {
   let jaw = 0
   return {
     value, jump,
-    update(dt, { mood: next = 'neutral', mouth = 0, still = false }) {
+    update(dt, { mood: next = 'neutral', mouth = 0, still = false, nod = 0 }) {
       time += dt
       if (next !== mood) { mood = next; since = 0 }
       since += dt
@@ -893,6 +907,9 @@ function expression(meshes, R) {
       }
       for (const name of names) {
         let v = shown[name] ?? 0
+        // a face tipped down reads as a smirk (the corners sit further back, so they rise): hold the mouth level
+        if (name === 'mouthFrownLeft' || name === 'mouthFrownRight') v = Math.min(1, v + .24 * nod)
+        if (name === 'mouthSmileLeft' || name === 'mouthSmileRight') v *= 1 - .7 * nod
         if (name === 'blinkL' || name === 'eyeBlinkLeft') v = clamp(lids + blink * (1 - lids), 0, 1)
         if (name === 'blinkR' || name === 'eyeBlinkRight') v = clamp(lids * .9 + blink * (1 - lids * .9) * .97, 0, 1)
         if (name === 'jawOpen') v = Math.max(v, jaw * .6)
@@ -1028,6 +1045,103 @@ function dull(material) {
   material.needsUpdate = true
 }
 
+// The inside of the mouth. The lining takes no light at all (a rim lamp or the sky turned it blue-grey);
+// gums arch over the teeth, and both fall into shadow toward the back. The head's teeth have no gums of
+// their own, so the arches are joined to the teeth mesh: same draw, same jaw, same morphs.
+function dressMouth(mesh, own) {
+  const g = mesh.geometry, P = g.attributes.position, count = P.count, index = g.index.array
+  const at = i => V(P.getX(i), P.getY(i), P.getZ(i))
+  const box = new THREE.Box3()
+  for (let i = 0; i < count; i++) box.expandByPoint(at(i))
+  const mid = (box.min.y + box.max.y) / 2, centre = (box.min.x + box.max.x) / 2, half = (box.max.x - box.min.x) / 2
+  // each tooth is an island of triangles
+  const parent = Array.from({ length: count }, (_, i) => i), find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
+  const same = new Map()
+  for (let i = 0; i < count; i++) {
+    const key = at(i).toArray().map(v => Math.round(v * 1e5)).join()
+    if (same.has(key)) parent[find(i)] = find(same.get(key))
+    else same.set(key, i)
+  }
+  for (let t = 0; t < index.length; t += 3) { parent[find(index[t + 1])] = find(index[t]); parent[find(index[t + 2])] = find(index[t]) }
+  const teeth = new Map()
+  for (let i = 0; i < count; i++) { const k = find(i); if (!teeth.has(k)) teeth.set(k, new THREE.Box3()); teeth.get(k).expandByPoint(at(i)) }
+  const arches = [1, -1].map(up => {
+    const row = [...teeth.values()].filter(b => ((b.min.y + b.max.y) / 2 - mid) * up > 0)
+    if (row.length < 4) return null
+    const points = row.map(b => V((b.min.x + b.max.x) / 2, up > 0 ? b.max.y - .0035 : b.min.y + .0035, (b.min.z + b.max.z) / 2))
+    points.sort((a, b) => Math.atan2(a.x - centre, a.z - box.min.z + .02) - Math.atan2(b.x - centre, b.z - box.min.z + .02))
+    return own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, .0038, 8))
+  }).filter(Boolean)
+  const added = arches.reduce((n, a) => n + a.attributes.position.count, 0), total = count + added
+  // which tooth vertex each gum vertex rides with
+  const near = []
+  for (const arch of arches) {
+    const Q = arch.attributes.position
+    for (let v = 0; v < Q.count; v++) {
+      const x = Q.getX(v), y = Q.getY(v), z = Q.getZ(v)
+      let best = 0, d = 1e9
+      for (let i = 0; i < count; i++) { const e = (P.getX(i) - x) ** 2 + (P.getY(i) - y) ** 2 + (P.getZ(i) - z) ** 2; if (e < d) { d = e; best = i } }
+      near.push(best)
+    }
+  }
+  const out = own(new THREE.BufferGeometry())
+  const grow = (attribute, fill, Type = Float32Array) => {
+    const size = attribute.itemSize, array = new Type(total * size)
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) array[i * size + k] = attribute.getComponent(i, k)
+    for (let j = 0; j < added; j++) for (let k = 0; k < size; k++) array[(count + j) * size + k] = fill(j, k)
+    return new THREE.BufferAttribute(array, size)
+  }
+  const flat = name => { const list = arches.map(a => a.attributes[name]); return (j, k) => { for (const a of list) { if (j < a.count) return a.getComponent(j, k); j -= a.count } return 0 } }
+  out.setAttribute('position', grow(P, flat('position')))
+  out.setAttribute('normal', grow(g.attributes.normal, flat('normal')))
+  for (const name of ['uv', 'skinWeight']) if (g.attributes[name]) out.setAttribute(name, grow(g.attributes[name], (j, k) => g.attributes[name].getComponent(near[j], k)))
+  if (g.attributes.skinIndex) out.setAttribute('skinIndex', grow(g.attributes.skinIndex, (j, k) => g.attributes.skinIndex.getComponent(near[j], k), Uint16Array))
+  for (const [name, list] of Object.entries(g.morphAttributes)) out.morphAttributes[name] = list.map(a => grow(a, (j, k) => name === 'position' ? a.getComponent(near[j], k) : 0))
+  out.morphTargetsRelative = g.morphTargetsRelative
+  const triangles = Array.from(index)
+  let offset = count
+  for (const arch of arches) { for (const i of arch.index.array) triangles.push(i + offset); offset += arch.attributes.position.count }
+  out.setIndex(triangles)
+  const colour = new Float32Array(total * 3)
+  for (let i = 0; i < total; i++) {
+    const x = out.attributes.position.getX(i), y = out.attributes.position.getY(i), z = out.attributes.position.getZ(i)
+    const depth = THREE.MathUtils.smoothstep(z, box.max.z - .022, box.max.z - .002)
+    const corner = THREE.MathUtils.smoothstep(Math.abs(x - centre) / half, .35, .85)
+    const light = (.05 + .95 * depth) * (1 - .6 * corner) * (y > mid ? 1 : .5)
+    colour.set((i < count ? [.34, .29, .22] : [.16, .042, .038]).map(c => c * light), i * 3)
+  }
+  out.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+  mesh.geometry = out
+  const old = mesh.material
+  mesh.material = own(new THREE.MeshStandardMaterial({ map: old.map, vertexColors: true, roughness: .42, metalness: 0, envMapIntensity: .04 }))
+  mesh.material.name = 'my' + old.name // 'myteeth_': cast.js's own teeth pass leaves it alone
+  // the blue rim lamp reaches through the head: enamel takes its brightness, not its colour
+  mesh.material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+reflectedLight.directDiffuse = vec3(dot(reflectedLight.directDiffuse, vec3(.3,.59,.11))) * vec3(1.12,1.,.84);
+reflectedLight.indirectDiffuse = vec3(dot(reflectedLight.indirectDiffuse, vec3(.3,.59,.11))) * vec3(1.1,1.,.86);
+reflectedLight.indirectSpecular *= 0.;
+reflectedLight.directSpecular = min(vec3(dot(reflectedLight.directSpecular, vec3(.3,.59,.11))), vec3(.05));`)
+  }
+  mesh.material.customProgramCacheKey = () => 'enamel-1'
+}
+
+// the tongue takes no lamp either: a dark warm red, falling to black at the back
+function dressTongue(mesh, own) {
+  const g = mesh.geometry = own(mesh.geometry.clone()), P = g.attributes.position
+  let front = -1e9
+  for (let i = 0; i < P.count; i++) front = Math.max(front, P.getZ(i))
+  const colour = new Float32Array(P.count * 3)
+  for (let i = 0; i < P.count; i++) {
+    const light = .12 + .88 * THREE.MathUtils.smoothstep(P.getZ(i), front - .045, front)
+    colour.set([.085 * light, .022 * light, .018 * light], i * 3)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+  const name = 'my' + mesh.material.name
+  mesh.material = own(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))
+  mesh.material.name = name
+}
+
 export function createFace(model, options = {}) {
   const { wet = .15, age = 0, seed = 1, base = null, eyes: given = null, fake = 1, iris: irisColor = null, freckles = null,
     lines = 1, old = 0, spots = 0, ruddy = 0, stubble = 0, thin = 0, watery = 0, rouge = 0, browWidth = 1, browCount = 1, tint = [1, 1, 1], brow: browColor = null } = { ...CAST[options.who], ...options }
@@ -1088,7 +1202,12 @@ export function createFace(model, options = {}) {
     uDetail: { value: detailTexture() }, uEye: { value: A.E }, uNose: { value: A.nose }, uMouth: { value: A.mouth }, uEar: { value: A.ear },
     uSpace: { value: spacing }, uAge: { value: age }, uWet: { value: wet }, uBrow: { value: 0 }, uKnit: { value: 0 }, uFrown: { value: 0 },
     uTears: { value: watery }, uFake: { value: fake }, uFreckle: { value: freckles ?? (/sil/i.test(tag) ? (fake < 1 ? .22 : 1) : 0) }, uTint: { value: new THREE.Color(...tint) },
-    uLines: { value: lines }, uOld: { value: old }, uSpots: { value: spots }, uRuddy: { value: ruddy }, uStubble: { value: stubble }, uThin: { value: thin }, uRouge: { value: rouge }, uBrowPaint: { value: 0 }, uBrowLine: { value: [0, 1, 2, 3, 4].map(() => V(0, 9, 9)) }
+    uLines: { value: lines }, uOld: { value: old }, uSpots: { value: spots }, uRuddy: { value: ruddy }, uStubble: { value: stubble }, uThin: { value: thin }, uRouge: { value: rouge }, uBrowPaint: { value: 0 }, uCollar: { value: new THREE.Vector3() }, uBrowLine: { value: [0, 1, 2, 3, 4].map(() => V(0, 9, 9)) }
+  }
+  if (collar) { // its height in the head mesh's own space
+    const face = bodies.find(m => /skin_(\w+_)?(face|head)/.test(m.material.name)) ?? bodies[0]
+    const lift = V().applyMatrix4(face.bindMatrix).applyMatrix4(model.matrixWorld.clone().invert()).y
+    shared.uCollar.value.set(collar.userData.edge.front - lift, collar.userData.edge.back - lift, 1)
   }
   for (const mesh of bodies) {
     splitMorphs(mesh)
@@ -1098,6 +1217,16 @@ export function createFace(model, options = {}) {
   }
   const rest = skinned.filter(m => /^((my)?(brows|lashes)_|teeth_|tongue_)/.test(m.material.name))
   rest.forEach(splitMorphs)
+  for (const mesh of rest) {
+    if (/^teeth_/.test(mesh.material.name)) dressMouth(mesh, own)
+    else if (/^tongue_/.test(mesh.material.name)) dressTongue(mesh, own)
+  }
+  for (const mesh of skinned) if (/^mouth_/.test(mesh.material.name ?? '')) {
+    const name = mesh.material.name
+    mesh.material = own(new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(.03, .0065, .005), side: THREE.DoubleSide, fog: false }))
+    mesh.material.name = name
+    mesh.material.userData.dim = true // finished: no light, no sky
+  }
 
   // ---- eyes
   const catchPoint = V(.6, 1.9, 1)
@@ -1317,6 +1446,7 @@ export function createFace(model, options = {}) {
     mesh.material.envMapIntensity = .15
   }
 
+  const turned = new THREE.Quaternion(), upright = bones.head ? bones.head.getWorldQuaternion(new THREE.Quaternion()).invert() : null
   const drive = expression([...bodies, ...rest, ...browStrands], R)
   const tmp = V(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ')
   let pupilTime = 0
@@ -1329,6 +1459,11 @@ export function createFace(model, options = {}) {
       if (tint !== undefined) shared.uTint.value.set(tint)
     },
     update(dt, options = {}) {
+      // how far the chin is down, 0 level .. 1 at 25 degrees
+      if (bones.head) {
+        const ahead = V(0, 0, 1).applyQuaternion(bones.head.getWorldQuaternion(turned).multiply(upright))
+        options = { ...options, nod: clamp(-ahead.y / .42, 0, 1) }
+      }
       const blink = drive.update(dt, options)
       const v = drive.value
       shared.uBrow.value = Math.max(v.browInnerUp ?? 0, v.browOuterUpLeft ?? 0) * .7

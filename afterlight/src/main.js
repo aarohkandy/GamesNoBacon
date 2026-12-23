@@ -676,7 +676,7 @@ function pauseMenu(focus = 'resume') {
     ${menuItem('chart','Chapters')}${menuItem('notes','Field notes')}${menuItem('audio','Sound')}${menuItem('subtitles','Subtitles')}
     ${menuItem('limits','Time limits: ' + limits)}${menuItem('controls','Controls')}${menuItem('home','Main menu')}</nav>`);
   // one mark, on the entry that has focus: the pointer moves it too
-  overlay.querySelector('nav').addEventListener('pointerover', e =>
+  overlay.querySelector('nav').addEventListener('pointermove', e => // a mouse left lying there does not take it
     /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('.menu-item'))?.focus({preventScroll:true}));
   /** @type {HTMLElement} */ (overlay.querySelector(`[data-do="${focus}"]`))?.focus({preventScroll:true});
 }

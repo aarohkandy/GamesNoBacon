@@ -60,7 +60,7 @@ const rows = {
   'spire-aprons': ['market', 'first', .4, 'door', 'apron', 0x35577c, 1, 'mara', true],
   'spire-paper': ['vault', 'day', 0, 'top', 'paper', 0xcdbf98, 9, 'mara', true],
   'spire-orchard': ['ward', 'first', .9, 'crane', 'treetub', 0x6a7a44, 4, 'mara sil', true],
-  'spire-eleven-yards': ['deck', 'first', .9, 'low', 'rail', 0x6b665c, 1, 'mara', true],
+  'spire-eleven-yards': ['deck', 'first', .9, 'push', 'rail', 0x6b665c, 1, 'mara', true],
   'spire-triage': ['ward', 'night', .9, 'push', 'bed', 0x87766a, 1, 'mara sil', true],
   'spire-lilies': ['quay', 'first', 0, 'crane', 'lilypad', 0x55703c, 3, 'mara', true],
   'spire-impostor': ['office', 'night', 1.2, 'push', 'headset', 0x2a2624, 1, 'mara', true],

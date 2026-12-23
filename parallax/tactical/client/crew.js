@@ -59,6 +59,28 @@ const POSES = {
 const heading = (x, z) => Math.atan2(x, z)
 const turnTo = (a, b, step) => a + Math.max(-step, Math.min(step, Math.atan2(Math.sin(b - a), Math.cos(b - a))))
 
+// A small flame and its glow, to sit between two cupped hands.
+function coalFlame() {
+  const drop = (wide, tall, colour, gain) => new THREE.Mesh(
+    new THREE.LatheGeometry([[0, 0], [.7, .1], [1, .28], [.72, .52], [.34, .74], [0, 1]].map(([x, y]) => new THREE.Vector2(x * wide, y * tall - tall * .3)), 12),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(gain) }))
+  const size = 64, data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const near = Math.max(0, 1 - Math.hypot(x - size / 2 + .5, y - size / 2 + .5) / (size / 2))
+    data.set([255, 255, 255, Math.round(255 * near ** 2.4)], (y * size + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xff8a32, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }))
+  glow.scale.setScalar(.2)
+  const outer = drop(.017, .075, 0xff7a1e, 1.5), core = drop(.009, .045, 0xffc084, 2.4)
+  core.position.z = .012
+  const group = new THREE.Group()
+  group.add(outer, core, glow)
+  return group
+}
+
 export function createCrew(scene, _flash) {
   const lamps = createLamps(scene)
   const root = new THREE.Group()
@@ -70,7 +92,7 @@ export function createCrew(scene, _flash) {
   // One light for one face at a time, in the scene from the start so nothing recompiles.
   // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
   const faceLight = new THREE.PointLight(0xffc084, 0, 3.2, 2)
-  const ember = new THREE.Mesh(new THREE.SphereGeometry(.021, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc084).multiplyScalar(1.7) }))
+  const ember = coalFlame()
   ember.visible = false
   root.add(faceLight, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
@@ -152,18 +174,18 @@ export function createCrew(scene, _flash) {
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
       // Only a coal in their own hands lights a face; nobody else gets a lamp of their own.
-      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 ? .8 : 0
+      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 ? .7 : 0
       if (want && far < 8 && far - want * 3 < best) { best = far - want * 3; who = m; power = want }
     }
     if (who) {
       const yaw = who.body.group.rotation.y
       // Between the two hands, so it sits in them rather than near one.
       ;(who.body.cup || who.body.hand)(hand)
-      ember.position.set(hand.x, hand.y + .045, hand.z)
-      ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
+      ember.position.set(hand.x, hand.y + .035, hand.z)
+      ember.scale.set(1, 1 + .18 * Math.sin(clock * 11) * Math.sin(clock * 7), 1)
       ember.visible = true
       // The light comes from the coal: under the chin, a little in front.
-      faceLight.position.set(ember.position.x + Math.sin(yaw) * .06, ember.position.y + .14, ember.position.z + Math.cos(yaw) * .06)
+      faceLight.position.set(ember.position.x + Math.sin(yaw) * .06, ember.position.y + .18, ember.position.z + Math.cos(yaw) * .06)
     }
     faceLight.intensity += (power - faceLight.intensity) * Math.min(1, dt * 5)
   }
@@ -346,7 +368,7 @@ export function createCrew(scene, _flash) {
       for (const m of sitting) if (!m.coal) {
         m.coal = ember.clone()
         ;(m.body.cup || m.body.hand)(m.coal.position)
-        m.coal.position.y += .045
+        m.coal.position.y += .035
         m.coal.visible = true
         root.add(m.coal)
       }

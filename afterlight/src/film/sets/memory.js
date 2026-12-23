@@ -84,8 +84,8 @@ export default async function memory(kit) {
   lampBatch.build(group);
   const practicals = [high, side];
 
-  group.add(new T.HemisphereLight(0x35707c, 0x2a221a, 2.1));
-  const back = new T.DirectionalLight(0x6fb0c4, 1.5);
+  group.add(new T.HemisphereLight(0x35707c, 0x2c241c, 2.05));
+  const back = new T.DirectionalLight(0x6fb0c4, .6);
   back.position.set(4, 5, -3);
   group.add(back);
   const key = L.createSpotKey({ color: 0xffc084, intensity: 130, distance: 12, angle: .6 });
@@ -93,18 +93,22 @@ export default async function memory(kit) {
   key.target.position.set(.15, .5, -.5);
   group.add(key, key.target);
   // Cold light pooled against the gate, so wheel and people read as shapes in front of it.
-  const gateLight = new T.PointLight(0x58a8c0, 22, 9, 2);
+  const gateLight = new T.PointLight(0x58a8c0, 7, 9, 2);
   gateLight.position.set(-.4, 2.3, -3.6);
   group.add(gateLight);
-  // What the grating's light throws back off the water: just enough to read a face by.
-  const spill = new T.PointLight(0xffc084, 7, 5, 2);
-  spill.position.set(.9, 1.85, -1.7);
+  // The shaft down the ladder is the story: it pools on whoever stands under it, and the
+  // wheel's near side catches it.
+  const spill = new T.PointLight(0xffc084, 11, 6, 2);
+  spill.position.set(1.6, 3.0, -2.4);
+  const glint = new T.PointLight(0xffc084, 3.2, 3.2, 2);
+  glint.position.set(-.75, 1.75, .05);
+  group.add(glint);
   group.add(spill);
 
   // Hard shafts: soft-edged cones of lit spray.
   const shaftMaterial = kit.own(new T.ShaderMaterial({
     name: 'shaft', transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
-    uniforms: { wetTime: time, tint: { value: new T.Color(0xffc084) }, strength: { value: .2 } },
+    uniforms: { wetTime: time, tint: { value: new T.Color(0xffc084) }, strength: { value: .32 } },
     vertexShader: `varying vec2 vUv; varying vec3 n, view, wPos; void main(){ vUv = uv; wPos = (modelMatrix*vec4(position,1.)).xyz;
       n = normalize(mat3(modelMatrix)*normal); view = cameraPosition - wPos; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
     fragmentShader: `uniform float wetTime, strength; uniform vec3 tint; varying vec2 vUv; varying vec3 n, view, wPos;

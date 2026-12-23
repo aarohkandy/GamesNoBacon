@@ -53,12 +53,12 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(66, 27, 6), tip=(94, 44, 11), light=(111, 60, 21), grey=0.0, part=-.024, wave=.0016, seed=11,
+    "sil": dict(base=(96, 43, 5), tip=(130, 64, 10), light=(152, 86, 24), grey=0.0, part=-.024, wave=.0016, seed=11,
                 how="sil", side=.082, gloss=.40, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
-        ("fringe", 76, 8, .0062, .0030, (4, 5, 6, 7, 8, 9, 10, 11), 1)]),
+        ("fringe", 100, 8, .0044, .0030, (8, 9, 10, 11), 1)]),
     "mara": dict(base=(32, 22, 17), tip=(50, 36, 28), light=(76, 58, 45), grey=0.0, part=.019, wave=.0020, seed=3,
                  how="mara", gloss=.55, fill=.96, fat=1.3, layers=[
-        ("under", 90, 10, .0170, .0018, (0, 1, 2, 3, 4, 5), 1),
+        ("under", 150, 10, .0170, .0018, (0, 1, 2, 3, 4, 5), 1),
         ("body", 166, 10, .0090, .0062, (2, 4, 6, 7, 8, 9), 1),
         ("outer", 120, 10, .0052, .0100, (8, 9, 10, 11), 1),
         ("face", 22, 10, .0052, .0050, (6, 7, 8, 9, 10, 11), 1),
@@ -66,8 +66,8 @@ GAME = {
         ("fly", 30, 6, .0030, .012, (12, 13), 1),
         ("hairline", 120, 3, .0032, .0006, (14, 15), 1),
         ("baby", 320, 2, .0022, .0003, (12, 13), 1)]),
-    "teo": dict(base=(28, 21, 18), tip=(45, 35, 27), light=(66, 52, 41), grey=0.0, part=-.030, wave=.0008, seed=23,
-                how="sil", side=.052, length=.48, gloss=.45, fill=.96, layers=cast(240, 520, 320, 300, 240, 60, 3)),
+    "teo": dict(base=(40, 26, 18), tip=(58, 40, 28), light=(82, 58, 42), grey=0.0, part=-.030, wave=.0008, seed=23,
+                how="sil", side=.052, length=.48, gloss=.22, fill=.96, layers=cast(240, 520, 320, 300, 240, 60, 3)),
     "ines": dict(base=(67, 55, 47), tip=(97, 84, 72), light=(136, 120, 105), grey=.42, greyc=(194, 194, 190), part=.017,
                  wave=.0018, seed=31, how="mara", tuck=False, cut=-.090, cross=.0008, gloss=.55, fill=.93, fat=1.3, layers=[
         ("under", 90, 10, .0170, .0022, (0, 1, 2, 3, 4, 5), 1),
@@ -78,16 +78,15 @@ GAME = {
         ("fly", 14, 8, .0015, .008, (12, 13), 1),
         ("baby", 220, 2, .0022, .0003, (12, 13), 1)]),
     "oda": dict(base=(143, 139, 133), tip=(174, 170, 164), light=(196, 194, 189), grey=.75, greyc=(183, 180, 175),
-                part=.008, wave=.0042, seed=47, how="back", tuck=False, cut=-.078, gloss=.45, fill=.55, layers=[
+                part=.008, capfront=True, wave=.0042, seed=47, how="back", tuck=False, cut=-.078, gloss=.45, fill=.55, layers=[
         ("hairline", 190, 6, .0036, .0012, (8, 9, 10, 11, 14, 15), 1),
-        ("sides", 120, 10, .0052, .0075, (8, 9, 10, 11), 1),
         ("wisp", 30, 12, .0014, .0040, (12, 13), 1),
         ("fringe", 14, 9, .0022, .0030, (12, 13), 1),
         ("baby", 260, 2, .0022, .0003, (12, 13), 1)]),
 }
 GREY = (150, 145, 136)
-for _name, _n in (("sil", 620), ("mara", 640), ("teo", 640), ("ines", 560), ("oda", 420)):
-    GAME[_name]["layers"] = list(GAME[_name]["layers"]) + [("edge", _n, 2, .0017, .0002, (12, 13), 1)]
+for _name, _n in (("sil", 800), ("mara", 820), ("teo", 820), ("ines", 700), ("oda", 540)):
+    GAME[_name]["layers"] = list(GAME[_name]["layers"]) + [("edge", _n, 2, .0018, .0002, (12, 13, 14, 15), 1)]
 EXTEND = math.radians(9.5)
 
 def smooth(a, b, x):
@@ -461,10 +460,10 @@ def make_guides(head, st, style):
                     continue
                 along = path[min(2, len(path) - 1)] - path[0]
                 along = tangent(along.normalized() + V((rng.gauss(0, .28), rng.gauss(0, .28), rng.gauss(0, .28))), n)
-                L_ = .0025 + .0095 * rng.random() ** 1.6
+                L_ = .004 + .013 * rng.random() ** 1.6
                 pts, L = resample([path[0] + along * (L_ * t) + n * (L_ * .10 * t * t) for t in (0, .5, 1.0)], segs)
-                picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.55, 1.35), strip=rng.choice(strips),
-                                   kids=kids, lift=lift, m=m))
+                picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.55, 1.35) * (1 - .4 * smooth(.6, 1.2, abs(th))),
+                                   strip=rng.choice(strips), kids=kids, lift=lift, m=m))
             guides += picked
             print("INFO layer", name, len(picked))
             continue
@@ -500,8 +499,6 @@ def make_guides(head, st, style):
         for root, n, m, th in found:
             fine = 46 if how == "mara" else 14
             path = grow(head, rng, root, n, th, fine, lift * rng.uniform(.75, 1.3), name, st)
-            if name == "hairline" and style == "oda":
-                path = path[:rng.randint(4, 8)]
             if name == "hairline" and how == "mara":
                 path = path[:rng.randint(3, 7)]
             if name == "baby":  # short fine ones that go their own way
@@ -526,7 +523,44 @@ def make_guides(head, st, style):
                 picked[-1]["width"] = width * rng.uniform(.7, 1.2)
         guides += picked
         print("INFO layer", name, len(picked), "mean length cm", round(100 * float(np.mean([g["L"] for g in picked])), 1))
-    return guides
+    return loosen(head, guides, st, style)
+
+def shifted(head, pts, move, keep=1.0):
+    """the same lock, its first `keep` of the way, drifting by move(point) more toward the tip"""
+    n = len(pts) - 1
+    path = []
+    for i in range(n + 1):
+        x = i * keep
+        j = min(int(x), n - 1)
+        p = V(pts[j]).lerp(V(pts[j + 1]), x - j)
+        p, _ = head.push(p + move(p) * (i / n), .0007)
+        path.append(p)
+    return resample(path, n)
+
+def loosen(head, guides, st, style):
+    """Within 13 mm of the forehead hairline a wide card reads as a slab cut from paper: two narrow sparse ones
+    of different length leave separate strands with skin between. Mara's cheek pieces get a dense backing."""
+    rng = random.Random(st["seed"] + 77)
+    out = []
+    for g in guides:
+        pts = g["pts"]
+        if st.get("capfront") and abs(angles(V(pts[0]))[0]) > 1.2:
+            continue
+        # mara: dense hair behind whatever hangs along the cheek, so no skin shows in stripes
+        if style == "mara" and g["layer"] in ("face", "body", "under") and any(p[1] < .005 and p[2] > -.07 for p in pts):
+            back, L = shifted(head, pts, lambda p: V((-p.x, 0, O.z - p.z)).normalized() * .006 + V((0, 0, -.006)))
+            out.append(dict(g, pts=back, L=L, width=g["width"] * 1.3, strip=rng.choice((4, 6, 7)), extra=True))
+        front = g["layer"] not in ("edge", "baby") and any(
+            abs(th) < 1.3 and ph < hairline_smooth(th) + math.radians(4.5) + .14
+            for th, ph in (angles(V(p)) for p in pts if style != "mara" or p[1] > .025))
+        if not front:
+            out.append(g)
+            continue
+        for k in range(2):
+            off = V((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized() * rng.uniform(.0012, .0048) * k
+            new, L = shifted(head, pts, lambda p: off, rng.uniform(.6, 1.0))
+            out.append(dict(g, pts=new, L=L, width=g["width"] * .48, strip=rng.choice((8, 9, 10, 11, 14, 15)), whole=g, extra=k > 0))
+    return out
 
 def frames(head, pts):
     """tangent, side and outward normal at every point of a polyline"""
@@ -640,7 +674,7 @@ def strip_atlas(st):
         for depth in strands:
             u0 = min(max(.5 + rng.gauss(0, .23), .05), .95) if not thin else rng.uniform(.15, .85)
             cx, _, ph, fr = min(subs, key=lambda s: abs(s[0] - u0) + rng.random() * .25)
-            end = rng.uniform(end_lo, 1.0) ** .6
+            end = rng.uniform(end_lo, 1.0) ** .9
             t = np.linspace(0, end, 90)
             conv = smooth_np(.05, 1.0, t) * (.25 if thin else .78)
             u = u0 + (cx - u0) * conv
@@ -649,7 +683,7 @@ def strip_atlas(st):
             u += (u0 - .5) * .12 * np.sin(t * 3.14)
             u = np.clip(u, .035, .965)
             xy = np.stack([x0 + u * SW, ATLAS_H * t - .5], 1)  # root at the top of the image
-            taper = np.clip((end - t) / .22, 0, 1) ** .7
+            taper = np.clip((end - t) / .34, 0, 1) ** .8
             t0 = rng.random() ** 2 * .10
             width = (.55 + .75 * taper) * rng.uniform(.7, 1.25) * (.9 if i >= 14 else 1.0) * np.clip((t - t0) / .07, 0, 1)
             a, b = hair_colour(rng, st)
@@ -734,6 +768,8 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         have = np.clip(a, 0, 1)[..., None] * smooth_np(0.0, 9.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
         a = (have[..., 0] + under * (1 - have[..., 0])).astype(np.float32)
+        if st.get("capfront"):  # no scalp past the temples: it pokes through the headscarf there
+            a *= smooth_np(1.4, 1.1, np.abs(th))[None, :].astype(np.float32)
     return rgb, aux, flow, a
 
 def hairline_smooth(th):
@@ -780,7 +816,7 @@ def card_mesh(head, guides):
         vlen = 1.0
         for i in range(n + 1):
             s = i / n
-            w = g["width"] * .5 * (.62 + .38 * smooth(0, .18, s)) * (1 - .62 * smooth(.55, 1, s))
+            w = g["width"] * .5 * (.62 + .38 * smooth(0, .18, s)) * (1 - .84 * smooth(.45, 1, s))
             for k, u in ((-1, u0), (1, u1)):
                 p = V(pts[i]) + V(S[i]) * (w * k)
                 if i < 2:
@@ -972,8 +1008,11 @@ def main():
                               export_extras=True, export_image_format="WEBP", export_image_quality=90, export_apply=False)
     mask_alpha(path(".glb"), {name: .3, name + "_scalp": .12})
     if args.game:  # beyond 2.5 m: the same scalp, a fifth of the cards made wider, maps at a quarter
-        bulk = [g for g in guides if g["layer"] not in ("fly", "baby", "hairline", "wisp", "edge")]
-        far = [dict(g, pts=resample([V(p) for p in g["pts"]], 3)[0], width=g["width"] * 2.4) for g in bulk[::max(1, len(bulk) // 240)]]
+        # the whole locks, not the thinned front ones, five segments so they curve, and dense strips: no wire, no notch
+        bulk = [g.get("whole", g) for g in guides if g["layer"] not in ("fly", "baby", "wisp", "edge") and not g.get("extra")
+                and (g["layer"] != "hairline" or style == "mara")]
+        far = [dict(g, pts=resample([V(p) for p in g["pts"]], 5)[0], width=g["width"] * 2.4,
+                    strip=g["strip"] if g["strip"] < 8 else 4 + g["strip"] % 4) for g in bulk[::max(1, len(bulk) // 260)]]
         for o in (cards, cap):
             bpy.data.objects.remove(o)
         m1.name, m2.name = name + "_far", name + "_far_scalp"

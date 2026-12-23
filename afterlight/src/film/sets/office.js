@@ -559,6 +559,12 @@ function furniture(kit, batch, group, models, r, vault) {
     pin('order', .25, .35, -2.3, 1.85, -.07);
     pin('order', .22, .31, -.45, 1.55, .11);
   }
+  // The harbour map, framed, on the wall behind whoever stands before the desk.
+  if (!vault) {
+    batch.add('plan', new T.PlaneGeometry(1.38, .97), { p: [.78, 1.93, Z1 - .02], r: [0, PI, 0] });
+    for (const y of [-.52, .52]) batch.add('walnut', box(1.52, .075, .05), { p: [.78, 1.93 + y, Z1 - .025], tint: 0xc0b0a0 });
+    for (const x of [-.725, .725]) batch.add('walnut', box(.075, 1.04, .05), { p: [.78 + x, 1.93, Z1 - .025], tint: 0xc0b0a0 });
+  }
   // A thin rug, worn through where the chair goes.
   batch.add('wool', box(2.3, .008, 1.6), { p: [0, .004, .3], r: [0, .03, 0], tint: 0xb87c66 });
   batch.add('burlap', box(.5, .002, .34), { p: [-.2, .009, -.55], r: [0, .3, 0], tint: 0x706050 });

@@ -5,7 +5,7 @@
 Output: kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.json}. Per-set knobs: kit/bake/sets.json.
 --views DIR (under /private/tmp): also bring back before/after stills (cameras: views.json, else from the anchors).
 Each set is its own farm.py Blender job (farm.py queues them), printed as it lands."""
-import glob, os, subprocess, sys
+import glob, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
@@ -28,6 +28,10 @@ def one(name):
                         "env", "KIND=blender", "BAKE_CFG=" + cfg, "bash", os.path.join(here, "job.sh"), game, name, views,
                         # named so farm.py ships today's copy (job.sh ignores them)
                         os.path.join(here, "sets.json"), os.path.join(here, "views.json"), *sources], capture_output=True, text=True)
+    # farm.py sets aside anything a game job writes outside its game; these maps are ours, so put them in place
+    aside = re.search(r"copies are in (\S+)", r.stdout)
+    if aside and os.path.isdir(kept := os.path.join(aside.group(1), "kit", "bake", "maps", game, name)):
+        shutil.copytree(kept, os.path.join(here, "maps", game, name), dirs_exist_ok=True)
     lines = r.stdout.splitlines()
     keep = [l for l in lines if l.startswith(("export", "albedo", "before:", "after:", "farm:")) or l.endswith("done") or "packed" in l or "Error" in l]
     print(f"=== {name} {'ready' if r.returncode == 0 else 'FAILED'}\n" + "\n".join(keep if r.returncode == 0 else lines[-30:] + [r.stderr[-800:]]), flush=True)
