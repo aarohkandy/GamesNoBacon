@@ -108,18 +108,6 @@ async function initialize() {
     const seen = landmarks.filter(hand => hand.length === 21).map(spot)
     recent = recent.filter(r => time - r.time <= LATELY && !seen.some(s => near(s, r, .15)))
     const lost = recent.filter(r => !seen.some(s => near(s, r, .12))).sort((a, b) => b.time - a.time)[0]
-    // The model likes to invent a little hand on a face and then stops looking for the second real one. A new
-    // shape under half the size of the hand just lost, and nowhere near any hand, is that: drop it and look.
-    if (lost) for (let i = landmarks.length - 1; i >= 0; i--) {
-      if (landmarks[i].length !== 21) continue
-      const it = spot(landmarks[i])
-      if (it.size < .55 * lost.size && !recent.some(r => r.size >= .55 * lost.size && near(it, r, .12))) {
-        landmarks.splice(i, 1)
-        world.splice(i, 1)
-        const k = seen.findIndex(o => near(o, it, .01))
-        if (k >= 0) seen.splice(k, 1)
-      }
-    }
     if (lost && landmarks.length < 2 && pen && patch) {
       const side = Math.min(h, Math.max(.3 * w, lost.size * 4.5))
       const x0 = Math.max(0, Math.min(w - side, lost.x - side / 2)), y0 = Math.max(0, Math.min(h - side, lost.y - side / 2))

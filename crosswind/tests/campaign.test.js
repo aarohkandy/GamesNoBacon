@@ -21,7 +21,7 @@ test('match 1 damage carries into match 2, and a loss replays the same city', ()
   const lost = finishMatch(start, report('b', 18))
   assert.equal(lost.match, 0)
   // The city is the same; the company is one level easier after a defeat.
-  assert.deepEqual(matchOptions(lost), { ...first, foeLevel: first.foeLevel - 1 })
+  assert.deepEqual(matchOptions(lost), { ...first, foeLevel: Math.round((first.foeLevel - 1) * 10) / 10 })
 
   const ledger = [{ round: 2, name: 'Osei', team: 'a', change: 'tram' }, { round: 3, name: 'Kite', team: 'a', change: 'chandlery' }]
   const won = finishMatch(lost, report('a', 18, ledger))

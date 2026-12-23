@@ -1,4 +1,7 @@
-"""gate-train.py data.json [--out throw-gate-weights.js] [--threshold .3]
+"""gate-train.py data.json [--out throw-gate-weights.js]
+Make data.json: DET=.25 TRK=.3 CROP=1 python lm.py <dir> <videos> (landmarks, on a server), then
+  node gate-data.mjs --fist <fist.ts> --out data.json  set:<landmarks>:<truth dir or IPN Annot_List.txt> ...
+IPN videos 01-04 train, 05 is held out. Licence: LICENSE-IPN.txt.
 Trains the throw gate (throw-gate.js) on gate-data.mjs output and says, by five folds over whole videos,
 how many real throws it keeps and how many false ones it lets through at each threshold. Needs numpy."""
 import json, sys
