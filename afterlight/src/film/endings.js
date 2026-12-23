@@ -105,6 +105,10 @@ export const endings = Object.fromEntries(Object.entries(rows).map(([id, [set, l
   [id, { set, light, water, framing: shot, prop: { kind, color, count }, who: who.split(' '), teoAlive }]));
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// pictures of the thing alone: whoever stood by it was cut off by the frame, and so were the market's crowd
+for (const id of ['pump-lots', 'pump-waltz', 'pump-socks', 'spire-lilies', 'spire-salt']) endings[id].alone = true;
+endings['ferry-count'].whole = true;
+endings['spire-salt'].noCrowd = true;
 export const framings = ['push', 'crane', 'top', 'low', 'door'];
 
 /** Camera move for one ending. `anchorP` (Vector3 or [x, y, z]) is where the prop stands, `size` its radius. */

@@ -22,6 +22,11 @@ while(Date.now()-T<1000*780){
   if(s.ready)ready.add(s.ready);
   if(s.end){console.log(at(),'ENDING',s.scene);break}
   if(seen.size>=4&&!reloaded){reloaded=true; await page.reload(); await page.locator('[data-do=resume]').click(); console.log(at(),'reload + Continue'); await page.waitForTimeout(3000); console.log(at(),'after Continue',JSON.stringify(await state())); continue}
+  // the radio: the same arrow keys a player uses, then hold still
+  if(await page.locator('#screen').innerText().then(t=>/SHORTWAVE/i.test(t),()=>false)){
+    for(let i=0;i<60&&(await state()).scene===s.scene;i++){ await page.keyboard.press(i<30?'ArrowRight':'ArrowLeft'); await page.waitForTimeout(1200); }
+    continue;
+  }
   const key=await page.evaluate(()=>{const q=x=>[...document.querySelectorAll(x)].find(e=>e.offsetParent!==null&&!e.disabled);
     const b=q('.walk-skip')||q('#screen [data-choice]')||q('#screen .dialogue')||q('#screen button:not([data-do=chart])'); const k=document.querySelector('#screen')?.innerText.slice(0,200); b?.click(); return k});
   if(key!==last){last=key;stuck=Date.now()} else if(Date.now()-stuck>90000){console.log(at(),'STUCK',JSON.stringify(await state()),key);break}

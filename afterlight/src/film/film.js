@@ -300,10 +300,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // a software renderer (test servers) has no pipelines to build ahead, and takes minutes to draw them
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
   const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
+  const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
   async function warmDraw(set) {
     if (software) return;
     const drawn = [];
-    set.scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) drawn.push(o); });
+    set.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !warmed.has(o)) { warmed.add(o); drawn.push(o); } });
     const size = Math.max(1, Math.ceil(drawn.length / 24));
     for (let g = 0; g < drawn.length && !dead; g += size) {
       // everything below happens in one task, so no frame ever sees the set half hidden
@@ -325,8 +326,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       for (const [o, [visible, culled]] of was) { o.visible = visible; o.frustumCulled = culled; }
       if (set.data.lean) lamps(set);
-      // drawn over in the same task, so only the current set is ever seen
-      if (current) lens.render(current.scene, camera, null, null, 0);
+      // drawn over in the same task, so only the current set is ever seen (behind a cover nobody looks)
+      if (current && !host.querySelector(':scope > .world-loading.cover')) lens.render(current.scene, camera, null, null, 0);
       await nextFrame();
     }
   }
@@ -479,8 +480,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const t = ((root.position.x - P.x) * x + (root.position.z - P.z) * z) / length;
         return t > .1 && t < 1.3 && Math.hypot(root.position.x - P.x - x * t, root.position.z - P.z - z * t) < .42;
       });
-      if (blocks || !shows(set, f, who)) root.visible = false;
+      if (blocks || row.alone || !shows(set, f, who)) root.visible = false;
     }
+    if (row.noCrowd) set.data.group.traverse(o => { if (o.name === 'crowd') o.visible = false; });
+    // where asked, the crane starts far enough along that every head is in from the first frame
+    const kept = !row.whole ? [] : cast.filter(who => set.actors[who]?.root.visible);
+    for (let i = 0; i < 4 && !kept.every(who => shows(set, {...f, to:f.from}, who)); i++)
+      f.from = {...f.from, p:f.from.p.map((n, k) => n + (f.to.p[k] - n) / (4 - i))};
     light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
     return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}, fill:{at:P.clone(), from:vec(f.from.p)}};
   }
@@ -976,6 +982,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.data.water?.(water);
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
         loaded.data.hold?.(null);
+    loaded.data.group.traverse(o => { if (o.name === 'crowd') o.visible = true; });
         if (loaded.props) loaded.props.group.visible = !last;
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
@@ -1048,9 +1055,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     pressure(value) { squeeze = value; },
     /** The flame stands up once for each knock. */
     flare(add, count) { flare = {add, count, at:time}; },
-    /** Warm up sets one after another, so a cut never waits on a load. */
+    /** Warm up sets one after another, so a cut never waits on a load. A story node means the set and people it opens on. */
     preload(names, built, wanted = () => true) {
-      return names.reduce((before, name, i) => before.then(() => dead || !wanted() || stage(name, ['mara', 'sil'])).then(() => built?.(i + 1)), Promise.resolve()).catch(() => {});
+      return names.reduce((before, name, i) => before.then(() => dead || !wanted() || stage(...(typeof name === 'string' ? [name, ['mara', 'sil']] : opening(name)))).then(() => built?.(i + 1)), Promise.resolve()).catch(() => {});
     },
     /** The scenes that can come next, so their people are kept. Nothing loads while a picture is live:
         building a set stalls the page for seconds, so it happens under that scene's own loading picture. */

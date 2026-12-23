@@ -23,7 +23,7 @@ If the free-roam game is mounted below the tactical launcher, point the same tes
 PARALLAX_URL=http://127.0.0.1:4783/roam.html npm run test:parallax
 ```
 
-The best neutral calibration fixture found so far is Google's checksum-pinned `walking_pair.jpg`. Crop the right half (`185:334:185:0`), scale it inside a 960 × 720 frame, and precede it with a long blank lead-in so model startup cannot consume the calibration segment. Parallax currently generates that sequence at `/Users/aaroh/Downloads/csgo/parallax/.cache/fixtures/camera-sequence.y4m` from `/Users/aaroh/Downloads/csgo/parallax/tests/fixture.browser.mjs`. The original `male_full_height_hands.jpg` is useful for proving model inference, but its detection flickers in the complete game and cannot reliably satisfy the one-second continuous calibration hold.
+The best neutral calibration fixture found so far is Google's checksum-pinned `walking_pair.jpg`. Crop the right half (`185:334:185:0`), scale it inside a 960 × 720 frame, and precede it with a long blank lead-in so model startup cannot consume the calibration segment. Parallax currently generates that sequence at `~/Downloads/csgo/parallax/.cache/fixtures/camera-sequence.y4m` from `~/Downloads/csgo/parallax/tests/fixture.browser.mjs`. The original `male_full_height_hands.jpg` is useful for proving model inference, but its detection flickers in the complete game and cannot reliably satisfy the one-second continuous calibration hold.
 
 Parallax should expose `window.__PARALLAX_TEST__.snapshot()` only on a loopback host when `?qa=1` is present. The snapshot contract is:
 

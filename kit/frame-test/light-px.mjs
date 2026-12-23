@@ -1,5 +1,5 @@
 // farm.py shot parallax --scale 1 -- node <this> OUT_PREFIX : the Rain District opening street, mouse mode
-const P = '/Users/aaroh/gamebacon/GamesNoBacon/parallax'
+const P = process.env.HOME + '/gamebacon/GamesNoBacon/parallax'
 const { chromium } = await import(P + '/node_modules/playwright/index.mjs')
 const { startHost } = await import(P + '/tactical/server/host.js')
 const out = process.argv[2]

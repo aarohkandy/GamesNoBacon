@@ -63,6 +63,8 @@ let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
+// a place still being built: nothing moves the story on until the player can see it
+const covered = () => Boolean(document.querySelector('.world-loading.cover'));
 const atChoices = () => game.line === game.node.lines.length && !game.ended;
 const isLinear = () => game.choices.length === 1 && !game.node.interaction && !game.node.seconds;
 
@@ -217,7 +219,7 @@ function warmedBefore() {
 }
 /** Begin and Continue wait until the opening is built. */
 function gate() {
-  for (const button of screen.querySelectorAll('[data-do=new],[data-do=resume]')) button.disabled = Boolean(warming);
+  for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (screen.querySelectorAll('[data-do=new],[data-do=resume]'))) button.disabled = Boolean(warming);
   if (!warming) screen.querySelector('.warming')?.remove();
 }
 function menu() {
@@ -231,16 +233,17 @@ function menu() {
   if (warming === null) {
     warming = true;
     const onTitle = () => Boolean(screen.querySelector('.title-block'));
+    const continues = hasStory && !game.ended; // then the first place needed is the saved one
     // Begin opens once the quay and the deck are drawn; the wheelhouse goes on only while the title is up
-    Promise.race([film.preload?.(['quay','deck'], done => {
-      const bar = screen.querySelector('.warming progress');
+    Promise.race([film.preload?.(continues ? ['quay', game.node] : ['quay','deck'], done => {
+      const bar = /** @type {HTMLProgressElement|null} */ (screen.querySelector('.warming progress'));
       placesBuilt = done;
       if (bar) bar.value = done;
     }), new Promise(done => setTimeout(done, 90000))]).then(() => {
       warming = false;
       gate();
       try { localStorage.setItem('afterlight.warmed', '1'); } catch { /* the sentence just shows again */ }
-      film.preload?.(['wheelhouse'], null, onTitle);
+      if (!continues) film.preload?.(['wheelhouse'], null, onTitle);
     });
   }
   header();
@@ -279,7 +282,7 @@ function begin() {
     'This replaces your current autosave. Your discovered scenes and endings stay on the story chart.', 'Start over', startNew);
 }
 function take(choiceId) {
-  if (suspended() || committing || !atChoices()) return;
+  if (suspended() || covered() || committing || !atChoices()) return;
   const choice = game.choices.find(c => c.id === choiceId);
   if (!choice) return;
   sound.cue(choice.timeout ? 'timeout' : 'select');
@@ -305,7 +308,7 @@ function take(choiceId) {
   } else commit();
 }
 function advance() {
-  if (suspended() || view !== 'line') return;
+  if (suspended() || covered() || view !== 'line') return;
   const previousChapter = game.node.chapter;
   const firstEnding = game.node.ending && game.line + 1 === game.node.lines.length &&
     !game.endings.includes(game.node.id);
@@ -524,7 +527,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     syncPause();
     dialogue();
     // a slow set does not hold the line for ever: the last picture stays and the words go on
-    Promise.race([film.loading, new Promise(done => setTimeout(done, 2500))]).then(() => {
+    Promise.race([film.loading, new Promise(done => setTimeout(done, covered() ? 60000 : 2500))]).then(() => {
       if (token !== renderCount) return;
       delete app.dataset.staging;
       readLine();

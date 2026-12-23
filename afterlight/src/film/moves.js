@@ -23,7 +23,7 @@ const odaFront = move(still([.84, 1.05, -2.99], [.01, 1.52, -.46]), still([.8, 1
 
 export const moves = {
   // the night bag, then up and out to Sil
-  returns:{2:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.25, 1.75], [.3, 1.45, -.25]), 30, 6, {hand:1})},
+  returns:{2:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.08, 1.68], [-1.93, .66, .78]), 30, 6, {hand:1, hide:['mara', 'sil']})},
   // two faces over the lantern
   wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines; and twice her own face, through the spokes of the stopped wheel
@@ -58,7 +58,7 @@ export const moves = {
     2:move(still([-.24, 1.65, -1.45], [.12, 1.47, .79]), still([-.22, 1.64, -1.34], [.12, 1.47, .79]), 24, 8),
   },
   'spire-orchard':{1:move(still([-.26, 1.65, -1.46], [.1, 1.47, .78]), still([-.24, 1.64, -1.35], [.1, 1.47, .78]), 24, 8)},
-  'ferry-order':{1:move(still([-1.53, 1.67, 1.49], [.63, 1.49, .83]), still([-1.42, 1.66, 1.46], [.63, 1.49, .83]), 24, 8)},
+  'ferry-order':{1:move(still([-.93, 1.65, 1.31], [.63, 1.49, .83]), still([-.86, 1.645, 1.29], [.63, 1.49, .83]), 33, 8)},
   mooring:{0:move(still([1.3, 1.75, 3], [4.3, .85, 0]), still([1.65, 1.6, 2.55], [4.3, .85, .1]), 36, 7)},
 };
 

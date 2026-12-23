@@ -1,6 +1,6 @@
 // farm.py shot afterlight --scale 1 -- node <this> OUT_PREFIX : the wheelhouse as the film director stages it
 import { createRequire } from 'node:module'
-const P = '/Users/aaroh/gamebacon/GamesNoBacon/afterlight'
+const P = process.env.HOME + '/gamebacon/GamesNoBacon/afterlight'
 const { chromium } = createRequire(P + '/package.json')('playwright')
 const { createGameServer } = await import(P + '/scripts/server.mjs')
 const out = process.argv[2]

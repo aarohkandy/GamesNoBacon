@@ -2,7 +2,7 @@
 # Save the shared working tree to GitHub. usage: autosave.sh once|loop
 # Public repo: every save is secret-scanned first; a hit stops that save.
 set -uo pipefail
-R=/Users/aaroh/gamebacon/GamesNoBacon K=/Users/aaroh/gamebacon/kit B=full-games
+R=$HOME/gamebacon/GamesNoBacon K=$HOME/gamebacon/kit B=full-games
 save() {
   cd "$R" || return 1
   [ "$(git branch --show-current)" = "$B" ] || { echo "SAVE FAILED: not on $B"; return 1; }

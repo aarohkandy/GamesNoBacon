@@ -178,6 +178,13 @@ try {
   await fresh.locator('#screen .dialogue').click();
   const line = fresh.locator('#screen[data-scene="returns"][data-line="2"] .spoken');
   const words = await line.textContent();
+  // while a place is being built behind the solid cover, neither a click nor a key moves the story
+  await fresh.evaluate(()=>document.querySelector('#screen').parentElement.appendChild(Object.assign(document.createElement('div'),{className:'world-loading cover'})));
+  await fresh.locator('#screen .dialogue').click({force:true});
+  await fresh.keyboard.press('Space');
+  await fresh.keyboard.press('Enter');
+  assert.equal(await line.textContent(),words);
+  await fresh.evaluate(()=>document.querySelector('.world-loading.cover').remove());
   const resume = fresh.locator('#screen [data-do=resume]').filter({hasText:'Continue'});
   async function returnToMenu() {
     await fresh.locator('#hud [data-do=pause]').click();

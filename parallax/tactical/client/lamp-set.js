@@ -37,9 +37,11 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   stage.add(body.group)
   // Pia keeps hers in the tin she came with: a coal of light above her cupped hands.
   const tin = look === 'child' && pose !== 'stand'
-  const lamp = pose === 'stand' ? null : tin ? new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.2, 1.4) })) : makeLantern()
+  const lamp = pose === 'stand' ? null : tin ? new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(.8, .38, .13) })) : makeLantern()
   if (lamp) { if (!tin) lamp.scale.setScalar(.75); stage.add(lamp) }
-  if (glow) glow.intensity = 5
+  // Pia's coal sits on bare tin: a third as strong, or the cup is a white blot.
+  const shine = tin ? 1.7 : 5
+  if (glow) { glow.intensity = shine; glow.color.setRGB(1, tin ? .52 : .29, tin ? .22 : .05) }
   const at = new THREE.Vector3()
   const state = { speed: 0, drop: 0, body: 0, ...POSE[pose] }
   function update(dt, speed = 0) {
@@ -54,13 +56,13 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
       at.z += -Math.sin(turn) * .08 + Math.cos(turn) * .06
     }
     lamp.position.copy(at)
-    glow?.position.set(at.x + Math.sin(body.group.rotation.y) * .15, at.y, at.z + Math.cos(body.group.rotation.y) * .15)
+    glow?.position.set(at.x + Math.sin(body.group.rotation.y) * .15, at.y + (tin ? .14 : 0), at.z + Math.cos(body.group.rotation.y) * .15)
   }
   update(0)
   return {
     group: body.group, body, lamp, update, pose: state,
     move(px, pz, facing) { body.group.position.x = px; body.group.position.z = pz; body.group.rotation.y = facing },
-    fade(opacity) { body.fade(opacity); if (glow) glow.intensity = 5 * opacity; if (lamp) lamp.visible = opacity > .4 },
+    fade(opacity) { body.fade(opacity); if (glow) glow.intensity = shine * opacity; if (lamp) lamp.visible = opacity > .4 },
     dispose() {
       stage.remove(body.group)
       if (lamp) stage.remove(lamp)

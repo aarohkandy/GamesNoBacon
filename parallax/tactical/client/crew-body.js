@@ -36,7 +36,7 @@ function foldMap() {
   return map
 }
 const oilcloth = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .46, side: THREE.DoubleSide })
-const tin = new THREE.MeshStandardMaterial({ color: 0x8a8f91, roughness: .38, metalness: .8, side: THREE.DoubleSide })
+const tin = new THREE.MeshStandardMaterial({ color: 0x4c5254, roughness: .68, metalness: .35, side: THREE.DoubleSide })
 const walnut = new THREE.MeshStandardMaterial({ color: 0x3b2012, roughness: .34 })
 const dial = new THREE.MeshStandardMaterial({ color: 0xcbbf9d, roughness: .3 })
 const mesh = (geometry, material, x = 0, y = 0, z = 0) => {
@@ -520,7 +520,7 @@ const looks = {
   bearer: { file: 'coat_male', crew: true },
   torch: { file: 'coat_female', crew: true, tool: 'lantern' },
   child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/, knit: 3, brim: .055, held: tinCup },
-  oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_|coat_buttons|belt_)/, knit: 1, hair: 0xb9bbbd, held: clock },
+  oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_|coat_buttons|belt_)/, knit: 1, hair: 0x737577, held: clock },
   nurse: { file: 'coat_female', scale: [1, 1, 1], tool: 'bag', hide: /^(cap_|coat_buttons)/, knit: nurseWool }
 }
 
@@ -629,7 +629,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     // Only the big shapes throw a shadow: each caster is drawn again in every shadow pass.
     node.receiveShadow = true
     node.castShadow = /^(outfit|coat_skirt|shoes|body)/.test(node.name)
-    node.visible = !(look.hide?.test(node.name) || /^(teeth|tongue|lashes)$/.test(node.name) ||
+    node.visible = !(look.hide?.test(node.name) || /^(teeth|tongue|lashes)$/.test(node.name) || (story && node.name === 'coat_belt') ||
       (deal >= 0 && /^(cap_|belt_buckle|coat_buttons)/.test(node.name)))
     const material = node.material = node.material.clone()
     materials.push(material)
@@ -665,7 +665,21 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       material.onBeforeCompile = irises
       material.customProgramCacheKey = () => 'crew-eyes'
     }
-    if (look.hair && /hair|brows/.test(material.name)) { material.map = null; material.color.set(look.hair) }
+    if (look.hair && /hair|brows/.test(material.name)) {
+      material.map = null
+      material.color.set(look.hair)
+      // Pale hair lit from the side draws a bright line round the face: no sheen and no edge light on it.
+      material.roughness = 1
+      material.envMapIntensity = .1
+      material.onBeforeCompile = shader => {
+        wool(shader)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          { float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
+            reflectedLight.directDiffuse *= 1. - edge; reflectedLight.indirectDiffuse *= 1. - .6 * edge;
+            reflectedLight.directSpecular *= 0.; reflectedLight.indirectSpecular *= 0.; }`)
+      }
+      material.customProgramCacheKey = () => 'crew-pale-hair'
+    }
     if (look.cap && /cap_/.test(material.name)) { material.map = null; material.color.set(look.cap) }
     // The street's lamps are baked, not lights: without this a person is a black hole beside a lit wall.
     if (mapId === 'ridge') lampLit(material, { grime: false })

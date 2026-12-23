@@ -13,7 +13,7 @@ The app has a local ad hoc signature, with an independently verified Node.js Fou
 Finish the three production builds first and quit Play Arcade. On the build Mac, use the signed Apple Silicon distribution of Node, its adjacent LICENSE file and Xcode's Swift compiler. Run this one command from any directory.
 
 ```sh
-node /Users/aaroh/Downloads/csgo/launcher/release/package.mjs --release --zip
+node ~/Downloads/csgo/launcher/release/package.mjs --release --zip
 ```
 
 The packager reads the existing game dist folders, previews, local server code, ws modules, library art and license files. It never builds or writes into game projects. It creates and checks a staged bundle and an extracted zip before publishing both next to the projects. The refresh refuses unrelated applications and changed archives. Keep the ignored checksum in `out/release.zip.sha256` between runs. If it is lost, preserve the earlier zip under another name before rebuilding.

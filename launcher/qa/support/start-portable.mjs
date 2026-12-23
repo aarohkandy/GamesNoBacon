@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const app = process.env.QA_PORTABLE_APP || '/Users/aaroh/Downloads/csgo/Play Arcade.app';
+const app = process.env.QA_PORTABLE_APP || process.env.HOME + '/Downloads/csgo/Play Arcade.app';
 const launcher = resolve(app, 'Contents/Resources/Suite/launcher/arcade.mjs');
 const launcherPort = Number(process.env.QA_LAUNCHER_PORT || 4970);
 const firstGamePort = Number(process.env.QA_FIRST_GAME_PORT || 4971);
