@@ -16,7 +16,7 @@ const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x23291f, roughness: .42, metalness: .55, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
-const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x55543f, roughness: .78, side: THREE.DoubleSide })
+const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x34362a, roughness: .78, side: THREE.DoubleSide })
 const oilcloth = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .46, side: THREE.DoubleSide })
 const tin = new THREE.MeshStandardMaterial({ color: 0x8a8f91, roughness: .38, metalness: .8, side: THREE.DoubleSide })
 const walnut = new THREE.MeshStandardMaterial({ color: 0x3b2012, roughness: .34 })
@@ -130,17 +130,17 @@ function hood() {
 }
 // The tarpaulin three of them hold over their heads: sagging, creased, patched.
 function tarpaulin() {
-  const drape = (x, z) => -.08 * (1 - Math.cos(x * Math.PI / .82)) - Math.max(0, z - .32) * 1.7 - Math.max(0, Math.abs(x) - 1.02) * 1.4 +
-    .02 * Math.sin(x * 9 + z * 4) + .012 * Math.sin(z * 17 - x * 5) + (z > .4 ? .035 * Math.sin(x * 13) : 0)
-  const sheet = new THREE.PlaneGeometry(2.6, 1.5, 40, 24).rotateX(-Math.PI / 2)
+  const drape = (x, z) => -.06 * (1 - Math.cos(x * Math.PI / .82)) - Math.max(0, z - .34) * .7 - Math.max(0, Math.abs(x) - 1.0) * 1.2 +
+    .02 * Math.sin(x * 9 + z * 4) + .012 * Math.sin(z * 17 - x * 5) + (z > .4 ? .025 * Math.sin(x * 13) : 0)
+  const sheet = new THREE.PlaneGeometry(2.4, 1.15, 40, 24).rotateX(-Math.PI / 2)
   const p = sheet.attributes.position
   for (let i = 0; i < p.count; i++) p.setY(i, drape(p.getX(i), p.getZ(i)))
   sheet.computeVertexNormals()
   const hem = z => mesh(tube(Array.from({ length: 21 }, (_, k) => {
-    const x = -1.3 + k * 2.6 / 20
+    const x = -1.2 + k * 2.4 / 20
     return [x, drape(x, z), z]
   }), .016, 60), hide)
-  return group(mesh(sheet, canvasCloth), hem(.75), hem(-.75))
+  return group(mesh(sheet, canvasCloth), hem(.575), hem(-.575))
 }
 
 // Carried and worn things stand in the same street light as the people: patched once, never twice.
@@ -172,38 +172,24 @@ export function loadBodies(base = '/models/') {
 
 // Readable before you fire, in any place, lit or not: the light you carry spills a little onto whoever
 // is in front of you, tape throws some of it straight back, and wet oilskin keeps an edge of sky.
-const show = (shader, glsl) => {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-    {
-      float gap = length(vViewPosition);
-      float toEye = abs(dot(normal, normalize(vViewPosition)));
-      // One side only, from the left at 45 degrees at any distance: brows, noses and folds keep their shape.
-      float hand = max(dot(normal, normalize(normalize(vViewPosition) + vec3(-1., .2, 0.))), 0.);
-      ${glsl}
-    }
-    #include <opaque_fragment>`)
-}
 const retroTape = shader => {
   retroShader(shader)
-  show(shader, `outgoingLight += vec3(1., .78, .52) * (.022 + .16 * diffuseColor.rgb) * (.55 + .45 * toEye)
-    // Real tape holds its shine across a street: a little more as the figure gets small.
-    * (1. + 1.2 * smoothstep(8., 18., gap)) / (1. + gap * gap / 1600.);`)
+  // Tape throws back what reaches it, towards the eye. No light, no shine.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    outgoingLight *= 1. + .9 * pow(abs(dot(normal, normalize(vViewPosition))), 2.);
+    #include <opaque_fragment>`)
 }
-// Cloth and skin also take the flash the way dark wool does (no tape glow), so a burst shows folds and
-// faces instead of white paper.
-const wool = shader => {
-  retroShader(shader, '0.0')
-  show(shader, `outgoingLight += diffuseColor.rgb * vec3(1., .74, .52) * .46 * hand * hand / (1. + gap * gap / 90.);
-      float up = .5 + .5 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);
-      outgoingLight += vec3(.022, .03, .046) * pow(1. - toEye, 3.) * (.35 + up);`)
-}
+// Cloth and skin take the flash the way dark wool does (no tape glow), so a burst shows folds and faces
+// instead of white paper.
+const wool = shader => retroShader(shader, '0.0')
 
 // The skin mesh runs down the chest in a bright V; below the chin it is a high wool collar instead.
 function collared(material, limit) {
   // Crowd skin: mottled, a little ruddy, warm in the shade, so it is not one flat plastic colour.
   material.roughness = .68
   material.envMapIntensity = .4
-  material.color.multiply(new THREE.Color(1, .93, .88))
+  // About .35 .22 .16 linear under the texture, and nobody the same.
+  material.color.multiply(new THREE.Color(.64, .56, .52).multiplyScalar(.78 + Math.random() * .34))
   material.onBeforeCompile = shader => {
     wool(shader)
     // A uniform, not a number in the source: men and women share one compiled program.
@@ -212,13 +198,13 @@ function collared(material, limit) {
     shader.fragmentShader = 'uniform float collarAt;\nvarying vec3 vSkin;\nfloat n3(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
     diffuseColor.rgb *= .9 + .2 * n3(vSkin * 220.); diffuseColor.r *= 1. + .08 * n3(vSkin * 60.);
-    if (vSkin.y < collarAt) diffuseColor.rgb = vec3(.011, .012, .015) * (.8 + .2 * step(.5, fract(vSkin.y * 90.)));`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.035, .008, .004);')
+    // Higher towards the ears, where the jaw rises and left a pale wedge each side.
+    if (vSkin.y < collarAt + max(0., abs(vSkin.x) - .028) * 1.15) diffuseColor.rgb = vec3(.011, .012, .015) * (.8 + .2 * step(.5, fract(vSkin.y * 90.)));`)
   }
   material.customProgramCacheKey = () => 'crew-skin'
 }
 // A painted steel hard hat, scuffed dark.
-const paint = [0x4a3a12, 0x232a30, 0x4c2016].map(color => new THREE.MeshStandardMaterial({ color, roughness: .5, metalness: .35 }))
+const paint = [0x3a2e12, 0x232a30, 0x381a14].map(color => new THREE.MeshStandardMaterial({ color, roughness: .72, metalness: .1 }))
 function helmet(width, depth, material) {
   const dome = new THREE.SphereGeometry(1, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(width * 1.08, .098, depth * 1.08)
   const brim = new THREE.CylinderGeometry(1, 1.04, .011, 30, 1, true).scale(width * 1.2, 1, depth * 1.28)
@@ -308,7 +294,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     const material = node.material = node.material.clone()
     materials.push(material)
     if (tape) {
-      material.color.multiplyScalar(.5)
+      material.color.multiplyScalar(.48)
       material.roughness = .45
       material.onBeforeCompile = retroTape
       material.customProgramCacheKey = () => 'crew-tape'
@@ -321,7 +307,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       material.customProgramCacheKey = () => 'crew-wool'
       // Hair cards with soft edges instead of saw teeth.
       if (/lashes/.test(material.name)) material.alphaToCoverage = true
-      if (node.name === 'body' && skull.nose) collared(material, skull.nose - .36 * (skull.top - skull.nose))
+      if (node.name === 'body' && skull.nose) collared(material, skull.nose - .31 * (skull.top - skull.nose))
       // No hair: what covers the back and sides of the head is the dark wool under the hat.
       if (node.name === 'hair') {
         material.map = material.alphaMap = material.normalMap = null
@@ -337,7 +323,13 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   root.add(model)
   root.updateMatrixWorld(true)
   // Things worn are placed in the bind pose, then handed to their bone.
+  // Geometry made for this one body. Materials are never disposed: that frees their shader programs, and
+  // the next spawn stalls while they compile again.
+  const made = []
+  const keep = object => object?.traverse(n => { if (n.isMesh) made.push(n.geometry) })
+  keep(tool)
   const wear = (object, bone, x, y, z) => {
+    keep(object)
     bones[bone].getWorldPosition(object.position)
     object.position.x += x; object.position.y += y; object.position.z += z
     object.scale.fromArray(scale)
@@ -378,6 +370,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     const held = look.held()
     held.traverse(n => { if (n.isMesh) n.castShadow = false })
     held.name = 'held'
+    keep(held)
     root.add(held)
   }
   if (look.head) bones.head.scale.setScalar(look.head)
@@ -496,6 +489,11 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     }
   }
 
+  // Where two hands held together would carry something.
+  function cup(out) {
+    bones.hand_r.getWorldPosition(out)
+    return out.lerp(bones.hand_l.getWorldPosition(local), .5)
+  }
   function hand(out) {
     const bone = bones.hand_r, tip = bones.middle_01_r
     bone.getWorldPosition(out)
@@ -503,11 +501,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     return out
   }
   return {
-    group: root, tool, hand, apply, expression, fallback: false, head: out => bones.head.getWorldPosition(out),
+    group: root, tool, hand, cup, apply, expression, fallback: false, head: out => bones.head.getWorldPosition(out),
     fade(opacity) {
       for (const m of materials) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true } m.opacity = opacity }
     },
-    dispose() { mixer.stopAllAction(); for (const m of materials) m.dispose() }
+    // Materials are left to the garbage collector: disposing them frees their shaders, and the next body would stall the game.
+    dispose() { mixer.stopAllAction(); for (const geometry of made) geometry.dispose() }
   }
 }
 
@@ -524,7 +523,7 @@ function tarpLine() {
   })
   const tarp = tarpaulin()
   tarp.name = 'tarp'
-  tarp.position.set(0, 1.97, .08)
+  tarp.position.set(0, 2.1, -.06)
   root.add(tarp)
   const hold = [[-.2, .55, .35], [.05, 1, .1]]
   return {
@@ -534,11 +533,11 @@ function tarpLine() {
     expression: {},
     apply(pose, dt) {
       const down = (pose.drop || 0) > .1
-      three.forEach((body, i) => body.apply({ ...pose, ...(down || pose.wR > .6 && pose.body > .6 ? {} : {
-        armR: hold, armL: mirror(hold), wR: 1, wL: 1 }) }, dt * (1 + i * .07)))
+      // Their hands stay on the sheet, walking or striking, until the light gets them.
+      three.forEach((body, i) => body.apply({ ...pose, ...(down ? {} : { armR: hold, armL: mirror(hold), wR: 1, wL: 1 }) }, dt * (1 + i * .07)))
       // Let go and the sheet comes down over their knees.
-      tarp.position.y += (Math.max(.06, down ? .1 : 1.97) - tarp.position.y) * Math.min(1, dt * 6)
-      tarp.position.z += ((down ? .75 : .08) - tarp.position.z) * Math.min(1, dt * 6)
+      tarp.position.y += (down ? .1 : 2.1 - tarp.position.y) * Math.min(1, dt * 6)
+      tarp.position.z += ((down ? .75 : -.06) - tarp.position.z) * Math.min(1, dt * 6)
       tarp.rotation.x += ((down ? .2 : 0) - tarp.rotation.x) * Math.min(1, dt * 6)
     },
     fade(opacity) {

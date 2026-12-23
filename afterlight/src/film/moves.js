@@ -33,7 +33,8 @@ export const moves = {
   // the night market: the default shots cannot see the watchman or the slip
   stairs:{
     0:move(still([1.4, 2.1, 4.3], [0, 1.2, -2.6]), still([1.1, 1.95, 3.7], [0, 1.2, -2.9]), 36, 8),
-    2:move(still([-1.63, 1.66, -1.45], [-2.24, 1.52, -3.3]), still([-1.7, 1.62, -1.65], [-2.24, 1.52, -3.3]), 30, 6),
+    // held back: the watchman's face does not survive a close shot
+    2:move(still([-.9, 1.85, 1], [-1.75, 1.8, -3.2]), still([-1, 1.82, .6], [-1.75, 1.8, -3.2]), 32, 6),
   },
   mooring:{0:move(still([1.3, 1.75, 3], [4.3, .85, 0]), still([1.65, 1.6, 2.55], [4.3, .85, .1]), 36, 7)},
 };

@@ -78,6 +78,7 @@ const hollows = [
   [24,-20.5,2.2,.9], [-12,-11,1.6,1], [-21.5,-6,1.2,1.8], [13,1.5,1.7,.8]
 ]
 
+const WATER = .408
 function groundField(n) {
   const data = new Uint8Array(n * n * 4), step = 80 / n
   const noise = (x, z, k, c = 0) => sampleGrain(x * k + c * .31, z * k + c * .57)
@@ -92,8 +93,11 @@ function groundField(n) {
     const gutter = 1 - smooth(.08, .42, Math.abs(lateral - 6.24))
     const rut = Math.max(1 - smooth(.08, .4, Math.abs(lateral - 3.38)), 1 - smooth(.06, .34, Math.abs(lateral - 1.9)))
     const broken = noise(x, z, .037, 1)
-    const level = .34 + (noise(x, z, .022) - .5) * .5 + (noise(x, z, .09, 2) - .5) * .18 +
-      gutter * (.08 + .2 * broken) + rut * (broken - .38) * .3 - (lateral < 1.3 ? .05 : 0)
+    // Water height over the setts: broad sags that join up, then the groove beside
+    // each rail, the channel under each kerb and the ruts the lorries have worn.
+    const rail = Math.max(1 - smooth(.1, .55, Math.abs(lateral - .72)), 1 - smooth(.08, .42, Math.abs(Math.abs(z - .5) - .72)))
+    const level = WATER + (noise(x, z, .024) - .5) * .5 + (noise(x, z, .085, 2) - .5) * .26 +
+      rail * (.02 + .12 * noise(x, z, .05, 8)) + gutter * (.06 + .18 * broken) + rut * (broken - .3) * .26
     data[at] = Math.max(0, Math.min(255, level * 255))
     data[at + 2] = 255 * Math.min(1, gutter * (.35 + .65 * noise(x, z, .06, 3)) + rut * .45 * broken)
     data[at + 3] = 255
@@ -103,7 +107,7 @@ function groundField(n) {
       // Warped so no puddle reads as an ellipse.
       const wx = x + (noise(x, z, .07, 4) - .5) * 2.2, wz = z + (noise(x, z, .07, 5) - .5) * 2.2
       const d = Math.hypot((wx - cx) / rx, (wz - cz) / rz)
-      const deep = .68 - .2 * d
+      const deep = .7 - .19 * d
       if (deep * 255 > data[at]) data[at] = deep * 255
     })
   }
@@ -116,7 +120,8 @@ function groundField(n) {
     eachTexel(x0 - reach, z0 - reach, x1 + reach, z1 + reach, (at, x, z) => {
       const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))
       if (b.y === 0 && !wagon) {
-        const contact = 255 * (1 - .5 * (1 - smooth(0, .25 + Math.min(b.h, 4) * .13, d)))
+        // Stone under a wall stays filthy and dark well out from it.
+        const contact = 255 * (1 - .5 * (1 - smooth(0, masonry ? 1.7 : .3 + Math.min(b.h, 4) * .16, d)))
         if (contact < data[at + 3]) data[at + 3] = contact
       }
       if (masonry || wagon) {

@@ -63,7 +63,6 @@ export async function createRenderer(canvas, quality) {
   key.shadow.bias = -.00016
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
-  if (storm) stillShadows(renderer, key)
   const hemi = new THREE.HemisphereLight(alpine ? 0xc4d9ff : 0xe2f2ff, alpine ? 0x9ea9bb : 0xdec1a6, 1.75)
   scene.add(key, key.target, hemi)
 
@@ -116,6 +115,7 @@ export async function createRenderer(canvas, quality) {
   const rig = createViewModel(hands)
   const squad = new THREE.Group()
   scene.add(squad)
+  if (storm) stillShadows(renderer, key, [squad, scene.getObjectByName('Blackwater tram')])
   const avatars = []
   const effects = createEffects(squad)
   // The city remembers: caps of the dead, and what each map lets you change.
@@ -174,7 +174,7 @@ export async function createRenderer(canvas, quality) {
     const was = []
     for (const root of [scene, overlay]) root.traverse(o => {
       // Lights keep their state: their number is compiled into every material.
-      if (o.isLight) return
+      if ("isLight" in o) return
       was.push([o, o.visible, o.frustumCulled])
       o.visible = true
       o.frustumCulled = false

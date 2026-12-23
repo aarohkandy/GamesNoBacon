@@ -21,7 +21,8 @@ Voices are described in words (age, accent, pitch, manner). The descriptions are
 3. Several takes per line are rendered (`maya_llama.py`, `full.py`, `clone.py`; `cast.sh` runs them side by side). These need a many-core Linux machine and about 30 GB of memory; `llama.sh` prepares llama.cpp.
 4. `judge.py` checks each take: speech recognition against the script, clipping, cut endings, noise, dead air, speaker similarity ([Chatterbox voice encoder](https://huggingface.co/ResembleAI/chatterbox), MIT), [DistillMOS](https://github.com/microsoft/Distill-MOS) naturalness, pitch and pace variation.
 5. `picker.py` keeps the best take, cuts silences longer than 0.35 s, sets loudness by how the line is spoken, adds telephone or tape colour where the scene has one (`radio.txt`), and writes word timings.
-6. `node scripts/voice/install.mjs <finished takes>` copies them into `assets/voices`, and updates `src/voice-catalog.js` and `assets/voices/words.json`. With `--final` it also removes any recording without an acceptable new take, so that line shows as a subtitle only.
+6. `verify.py` reads every finished file again: words, long silences and peaks. Its recogniser can drop a second sentence or run on past a count, so look at a flagged file before re-rendering it.
+7. `node scripts/voice/install.mjs <finished takes>` copies them into `assets/voices`, and updates `src/voice-catalog.js` and `assets/voices/words.json`. With `--final` it also removes any recording without an acceptable new take, so that line shows as a subtitle only.
 
 The speech models and renderer scripts expect to run from one working folder holding `full.json`, `out/` and the Python environment (qwen-tts, transformers 4.57, snac, faster-whisper, distillmos, librosa, ffmpeg).
 

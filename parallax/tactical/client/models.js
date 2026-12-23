@@ -169,6 +169,11 @@ const curlOf = (lm, [tip, mcp]) => {
 // fingertips never reach the aim point, and the two never mirror each other.
 function target(hand, sign, narrow, camera, raised) {
   const x = -sign, left = sign > 0
+  // lying on a rail at waist height: flat, palms down, the dawn deck
+  if (hand.lie) return {
+    wrist: V((x * .22) * narrow, left ? -.272 : -.266, left ? -.5 : -.48), forward: V(-x * (left ? .2 : .1), -.04, -1), palm: V(0, -1, .04),
+    elbow: V(-x * .34, .16, -.93), curls: left ? [.14, .1, .14, .22, .34] : [.1, .06, .1, .18, .28], splay: left ? .22 : .3,
+  }
   // at rest: low, half closed, half turned. They come up only to do something.
   const tracked = hand.at || hand.landmarks?.length === 21
   const sway = Math.sin(clamp(hand.aim?.yaw || 0, -.75, .75)) * .05
@@ -220,7 +225,7 @@ export function createViewModel(camera, source) {
     // no sprite: what you see is the flesh, and this light on the palm side showing through the gaps
     light.name = side + ' ember'
     group.add(light)
-    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1 }
+    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1, heat: 0 }
   })
   let time = 0, rig = null
 
@@ -306,6 +311,8 @@ export function createViewModel(camera, source) {
       hand.open = opening
       hand.lift = acting ? .5 : Math.max(0, hand.lift - step)
       const aim = target(input, hand.side === 'left' ? 1 : -1, narrow, camera, hand.lift > 0)
+      // a thrown hand turns its palm in, so you see the light leave it
+      if (hand.punch > .2 && !aim.follow) aim.palm.set(hand.side === 'left' ? .8 : -.8, .05, .38)
       const pose = hand.pose
       const rate = hand.punch > .65 ? 30 : hand.lift > 0 ? 13 : 7, k = pose ? 1 - Math.exp(-rate * step) : 1
       if (!pose) hand.pose = aim
@@ -324,6 +331,10 @@ export function createViewModel(camera, source) {
       at.y += shake * (Math.sin(time * 53.1) + Math.sin(time * 34 + i * 2))
       at.y += Math.sin(time * 1.6 + i * 2.1) * .0022
       at.z -= Math.sin(Math.max(0, hand.punch - .4) / .6 * Math.PI) * .07
+      // and the burst kicks the arm back and up, then it settles
+      const kick = hand.punch > .25 && hand.punch < .9 ? Math.sin((.9 - hand.punch) / .65 * Math.PI) ** 2 : 0
+      at.z += kick * .075
+      at.y += kick * .028
       const f = forward.clone().normalize()
       const p = palm.clone().addScaledVector(f, -palm.dot(f)).normalize()
       if (hand.arm) {
@@ -336,9 +347,11 @@ export function createViewModel(camera, source) {
       // on the skin of the palm, so the hand itself cuts it
       ember.palm[i].copy(heart).addScaledVector(p, -.008)
       const thrown = charge > 0 || (ember.side && ember.side !== (i ? 1 : -1)) || !hand.punch ? 0 : ember.flash
+      // the flesh stays hot after the light has gone, and cools slowly from the thin edges
+      hand.heat = Math.max(thrown, hand.heat * Math.exp(-step / .7))
       // camera hands: warm once raised enough to count, and brighter from the first frame the fist opens
       const fill = charge > 0 ? Math.min(1, .1 + .9 * Math.min(1, charge / TIERS.full.min) ** 1.35 + (input.open || 0) * .6)
-        : Math.max(thrown * .9, input.ready ? .07 : 0)
+        : Math.max(thrown * .9, hand.heat > .03 ? hand.heat * .42 : 0, input.ready ? .07 : 0)
       // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
       if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
       glow.glowK.value[i] = damp(glow.glowK.value[i], fill, charge > 0 ? 20 : 40, step || 1)

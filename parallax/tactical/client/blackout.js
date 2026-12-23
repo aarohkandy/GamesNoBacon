@@ -9,7 +9,7 @@ import { relayShutter } from '../shared/arena.js'
 import { lamps, lampLit, lampState } from './blackout-light.js'
 import { textured } from './blackout-textures.js'
 import { interiorMaterial, roomPane } from './blackout-interiors.js'
-import { lampRain } from './blackout-rain.js'
+import { lampRain, driftingSteam } from './blackout-rain.js'
 import { PLACES } from './places.js'
 import { buildProps, tarpedCart, washing } from './blackout-props.js'
 
@@ -151,6 +151,7 @@ export function buildBlackout(group, quality = 'medium') {
     for (const name of Object.keys(g.attributes)) if (!['position','normal','uv','color'].includes(name)) g.deleteAttribute(name)
     if (!batches.has(key)) batches.set(key, [])
     batches.get(key).push(g)
+    return g
   }
   function box(key, x, y, z, w, h, d, tint, bevel = 0) {
     if (w <= .001 || h <= .001 || d <= .001) return
@@ -180,7 +181,7 @@ export function buildBlackout(group, quality = 'medium') {
       const [x,,z] = f.at(u, mid, v)
       const seed = Math.abs(x*7.13 + z*3.71) % 97
       // The lone shop on South Quay stays open, and people are up along the streets the player walks.
-      const lit = style === 'lantern' || (x > -20.5 && x < -10.5 && z > 17 && z < 24.5) || (nearWalk(x, z) && (seed|0) % 3 === 1)
+      const lit = style === 'lantern' || (x > 23 && x < 33.4 && z > 3.9 && z < 19 && (seed|0) % 2 === 0) || (x > -20.5 && x < -10.5 && z > 17 && z < 24.5) || (nearWalk(x, z) && (seed|0) % 3 === 1)
       const pane = roomPane(ow, oh, style === 'lantern' ? .9 : Math.max(.02, y0 - .1), lit ? -600 - seed : seed)
       pane.rotateY(Math.atan2(f.nx, f.nz)).translate(x, mid, z)
       if (!batches.has('room')) batches.set('room', [])
@@ -478,17 +479,52 @@ export function buildBlackout(group, quality = 'medium') {
     const shape = new T.Shape()
     const profile = [[-half,0],[half,0],[half,h*.14],[half*.52,h*.36],[half*.4,h],[-half*.4,h],[-half*.52,h*.36],[-half,h*.14]]
     profile.forEach(([px,py], i) => i ? shape.lineTo(px,py) : shape.moveTo(px,py))
-    const n = Math.max(1, Math.round(span/1.9)), len = span/n
+    const n = Math.max(1, Math.round(span/2.7)), len = span/n
     for (let i = 0; i < n; i++) {
       const g = new T.ExtrudeGeometry(shape, { depth: len-.09, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 1, bevelOffset: -.025 })
       g.translate(0, 0, -(len-.09)/2)
       if (long) g.rotateY(Math.PI/2)
-      const u = -span/2 + len*(i+.5)
+      const u = -span/2 + len*(i+.5), kind = (rand()*3)|0
       g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
-      add('cover', chipped(g, h), [0x6f6c64,0x5c5a54,0x666158][i%3])
-      // Faded hazard paint on the crest.
-      for (let k = -1; k <= 1; k++) box('trim', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
+      // Broken corners at one end or the other, and a foot black with years of road water.
+      const bitten = chipped(g, h), p = bitten.attributes.position, end = rand() < .5 ? -1 : 1
+      for (let q = 0; q < p.count; q++) {
+        const off = (long ? p.getX(q) - x : p.getZ(q) - z) - u
+        const near = Math.max(0, 1 - Math.abs(off - end*len/2)/(kind === 2 ? .7 : .3))
+        if (p.getY(q) > h*.55) p.setY(q, p.getY(q) - near*near*h*(kind === 2 ? .34 : .14)*(.6 + .4*Math.sin(off*23 + q%7)))
+      }
+      bitten.computeVertexNormals()
+      const cast = add('cover', bitten, [0x77746c,0x64625c,0x6e685c][kind])
+      const c = cast.attributes.color, at = cast.attributes.position
+      for (let q = 0; q < c.count; q++) {
+        const off = long ? at.getX(q) : at.getZ(q)
+        const stain = at.getY(q) < .22 + .1*Math.sin(off*7) + .06*Math.sin(off*19) ? .4 : .86 + .24*Math.sin(off*3.1 + at.getY(q)*8)*Math.sin(off*1.7 - at.getY(q)*3)
+        c.setXYZ(q, c.getX(q)*stain, c.getY(q)*stain, c.getZ(q)*stain*1.04)
+      }
+      // Marks on both faces: paint stands a finger proud of the sloped side.
+      for (const side of [-1, 1]) {
+        const out = half*.48 + .012
+        const mark = (key, du, y, wide, tall, tint, proud = 0) => box(key, x + (long ? u+du : side*(out+proud)), y, z + (long ? side*(out+proud) : u+du), long ? wide : .02, tall, long ? .02 : wide, tint)
+        for (const s of [-1, 1]) mark('trim', s*len*.3, h*.46, .13, .07, 0x050505)
+        if (kind === 0) stencil(mark, side*(long ? 1 : -1), (i*37 + Math.abs(Math.round(x*3 + z))) % 90 + 10, h*.66)
+        else if (kind === 1 && rand() < .75) {
+          const du = (rand()-.5)*len*.35
+          mark('leaf', du, h*.64, .42, .46, 0xb9b29c)
+          mark('leaf', du, h*.77, .34, .1, 0x8a3a30, .008)
+          for (const k of [.62, .56, .5]) mark('leaf', du - .03, h*k, .3 - (k-.5), .022, 0x2a2a2a, .008)
+          mark('cover', du + .17, h*.4, .1, .08, 0x77746c, .012)
+        }
+      }
     }
+  }
+
+  // Two sprayed digits, seven strokes each.
+  function stencil(mark, flip, value, y) {
+    const strokes = [0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f]
+    const layout = [[0,.1,1],[.055,.05,0],[.055,-.05,0],[0,-.1,1],[-.055,-.05,0],[-.055,.05,0],[0,0,1]]
+    String(value).split('').forEach((digit, i) => layout.forEach(([dx, dy, flat], bit) => {
+      if (strokes[+digit] >> bit & 1) mark('leaf', flip*((i - .5)*.19 + dx), y + dy, flat ? .09 : .028, flat ? .028 : .085, 0xd9c27a)
+    }))
   }
 
   function parapet(b) {
@@ -698,6 +734,14 @@ export function buildBlackout(group, quality = 'medium') {
   // No painted halos: a lamp shows by its pool, its wall and the rain falling through it.
   const rain = lampRain(low ? 60 : 130)
   group.add(rain.mesh)
+  // Steam off the vendor's pot and a street drain, and mist creeping along two quays.
+  const steam = driftingSteam([
+    { at: [-23.6, 1.3, 22.35], rise: 1.5, spread: .35, size: .55, alpha: .2, warm: 1 },
+    { at: [3.6, .05, 17.2], rise: 2.3, spread: .7, size: 1.3, alpha: .14, warm: .4 },
+    { at: [-20, .25, 27], rise: .35, spread: 4.5, size: 2.6, alpha: .09, warm: 0 },
+    { at: [31.8, .2, 9], rise: .4, spread: 2.2, size: 2, alpha: .09, warm: .3 }
+  ], low ? 10 : 18)
+  group.add(steam.mesh)
 
   // Dynamic lights follow the four lamps nearest the eye (avatars, wet glints).
   const pool = Array.from({ length: 4 }, () => new T.PointLight(0xffc084, 0, 9, 2))
@@ -748,6 +792,7 @@ export function buildBlackout(group, quality = 'medium') {
       })
     }
     rain.time(time)
+    steam.time(time)
     mats.room.userData.time.value = time
   }
 }

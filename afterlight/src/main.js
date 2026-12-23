@@ -488,7 +488,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     speaker:spoken ? node.lines[line][0] : '', text:spoken ? textFor(node.lines[line]) : '',
     insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : undefined});
   if (cut && node.cue && !line) sound.cue(node.cue);
-  if (atChoices() || line >= node.lines.length - 1) film.prepare?.(node.choices.map(c => byId.get(c.to)).filter(Boolean));
+  film.prepare?.(node.choices.map(c => byId.get(c.to)).filter(Boolean));
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
@@ -497,7 +497,8 @@ function render(cut = false,firstEnding = false,kept = false) {
     app.dataset.staging = '';
     syncPause();
     dialogue();
-    Promise.resolve(film.loading).then(() => {
+    // a slow set does not hold the line for ever: the last picture stays and the words go on
+    Promise.race([film.loading, new Promise(done => setTimeout(done, 2500))]).then(() => {
       if (token !== renderCount) return;
       delete app.dataset.staging;
       readLine();

@@ -102,6 +102,11 @@ def sounding(db):
     return (on[0], on[-1] + 2) if on.size else (0, len(db) - 1)
 
 
+def decoder_reset():
+    global decoder
+    decoder = None
+
+
 def align(words, pcm):
     """-> [(phone, start, end, word)] in seconds, silences included."""
     global decoder
@@ -163,8 +168,8 @@ UNDER = {   # held for the whole line; brows also pulse on top of it
     'angry': {'browDown': .42, 'eyeSquint': .22, 'noseSneer': .14, 'mouthPress': .12, 'mouthFrown': .14},
     'scared': {'browInnerUp': .55, 'browOuterUp': .28, 'eyeWide': .34, 'mouthStretch': .1},
     'sad': {'browInnerUp': .6, 'mouthFrown': .32, 'lids': .12, 'mouthShrugLower': .14},
-    'tired': {'browInnerUp': .18, 'mouthFrown': .12, 'lids': .2},
-    'warm': {'mouthSmile': .3, 'cheekSquint': .24, 'eyeSquint': .14, 'browInnerUp': .08},
+    'tired': {'browInnerUp': .18, 'mouthFrown': .12},
+    'warm': {'mouthSmile': .3, 'cheekSquint': .16, 'browInnerUp': .08},
     'neutral': {'browInnerUp': .05},
 }
 
@@ -241,7 +246,7 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
 
     jaw = T['jaw'] = T['jaw'] * 1.05
     T['loDn'] *= .75
-    T['upUp'] = np.maximum(T['upUp'], .32 * np.clip(jaw / .35, 0, 1))   # open vowels show the upper teeth
+    T['upUp'] *= .6   # the upper lip keeps part of the teeth covered, so what shows changes with the shape
     close = np.zeros(n)
     marks = []
     for ph, s, e, word in phones:
@@ -286,6 +291,11 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
         breath = np.maximum(breath, air)
         on = np.where((air[1:] > .2) & (air[:-1] <= .2))[0]
         sighs = [round(float(t[i]), 3) for i in on]
+
+    # talking never opens the jaw far; only a shout gets the rest of the range
+    most = .75 if level == 's' else .4
+    knee = most * .6
+    jaw = np.where(jaw > knee, knee + (most - knee) * np.tanh((jaw - knee) / (most - knee)), jaw)
 
     pulses = lambda: np.zeros(n)
     blink, inner, outer = pulses(), pulses(), pulses()
@@ -348,14 +358,12 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
         if end - start < .18:
             return
         side = -side if rng.random() < .6 else side
-        down = {'sad': -.17, 'tired': -.15, 'angry': -.03, 'scared': -.04}.get(feel, .07 if rng.random() < .35 else -.11)
+        down = {'sad': -.17, 'tired': -.15, 'angry': -.03, 'scared': -.04}.get(feel, -.08)
         hold = (t >= start) & (t < end)
         gx[hold] = side * rng.uniform(.14, .26) * far
         gy[hold] = down * far
     if first > .3:
         look_away(max(0, first - .9), first - .06, .8 if feel == 'angry' else 1)
-    elif key_at > 1.1 and feel != 'angry':
-        look_away(first + .05, key_at - .12, .8)
     for s, e in pauses:
         if e - s >= .34 and s > first and e < last - .1:
             look_away(s + .08, e - .09)
@@ -376,7 +384,7 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
 
     # head: a lift with the breath, a dip on each stress, and never quite still between
     force = min(gain, 1.25) * {'angry': 1.3, 'scared': 1.1, 'sad': .7, 'tired': .65}.get(feel, 1)
-    pitch = np.full(n, {'sad': .055, 'tired': .045, 'angry': .03, 'scared': -.02}.get(feel, 0.0))
+    pitch = np.full(n, {'sad': .035, 'tired': .025, 'angry': .02, 'scared': -.02}.get(feel, 0.0))
     yaw, roll = np.zeros(n), np.zeros(n)
     for buf, amp in ((pitch, .016), (yaw, .03), (roll, .02)):
         for hz in (.17, .43):
@@ -413,7 +421,7 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
         'eyeBlinkLeft': blink, 'eyeBlinkRight': blink * .97,
         'browInnerUp': inner, 'browOuterUpLeft': outer, 'browOuterUpRight': outer * .75, 'breath': breath,
         'browDownLeft': tighten, 'browDownRight': tighten * .85,
-        'eyeLookDownLeft': np.clip(-gy * 3.5, 0, 1), 'eyeLookDownRight': np.clip(-gy * 3.5, 0, 1),
+        'eyeLookDownLeft': np.clip(-gy * 1.8, 0, 1), 'eyeLookDownRight': np.clip(-gy * 1.8, 0, 1),
         'eyeLookUpLeft': np.clip(gy * 3.5, 0, 1), 'eyeLookUpRight': np.clip(gy * 3.5, 0, 1),
     }
     held = np.clip((t - .05) / .35, 0, 1) * np.clip((dur - t) / .3 + .55, 0, 1)
@@ -466,7 +474,7 @@ def curves(line, pcm, phones, level, ref, rest=None, direction=''):
     }
     stats = {'id': line['id'], 'dur': dur, 'gain': gain, 'sound': onset, 'lips': lip, 'lead_ms': round((onset - lip) * 1000),
              'align_ms': round((first - onset) * 1000), 'mbp': len(marks), 'shut': shut,
-             'jaw': float(np.percentile(jaw[(t >= first) & (t <= last)], 95)), 'resumes': resumes, 'dips': dips, 'joined': bool(joined), 'feel': feel, 'blinks': len(blinks)}
+             'jaw': float(np.percentile(jaw[(t >= first) & (t <= last)], 95)), 'open': float(jaw.max()), 'shout': level == 's', 'resumes': resumes, 'dips': dips, 'joined': bool(joined), 'feel': feel, 'blinks': len(blinks)}
     return data, stats
 
 
@@ -489,7 +497,17 @@ def one(job):
             power = pcm.astype(np.float64) ** 2
             if power[~keep].sum() < .35 * power.sum():   # otherwise the word times are wrong; ignore them
                 pcm = said
-        phones = align(clean(line['text']), pcm)
+        for n, audio in enumerate((pcm, heard, np.pad(heard, SR // 4), (heard * .5).astype(np.int16))):
+            try:   # a take the aligner cannot set up usually goes through when given to it a little differently
+                phones = align(clean(line['text']), audio)
+                if n == 2:
+                    phones = [(p, max(0, s - .25), max(0, e - .25), w) for p, s, e, w in phones]
+                pcm = heard if n else pcm
+                break
+            except RuntimeError:
+                decoder_reset()
+                if n == 3:
+                    raise
         # whatever can be heard that the aligner gave to no word moves the mouth by its loudness alone
         rest = heard.copy()
         for ph, s, e, _ in phones:

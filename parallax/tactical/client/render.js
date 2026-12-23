@@ -213,6 +213,21 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     rig.update({ light, time: state.time, alive: true }, dt)
     present(!!light, dt)
   }
+  // Everything play can show, drawn once while the screen is still covered, so no shader or
+  // texture waits for its first throw. Lights are never toggled: their count is part of every shader.
+  function warm(pose, light) {
+    const culled = [], hidden = []
+    scene.traverse(o => {
+      if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) }
+      if (o.visible || /** @type {any} */ (o).isLight) return
+      let lit = false
+      o.traverse(c => { lit ||= !!/** @type {any} */ (c).isLight })
+      if (!lit) { o.visible = true; hidden.push(o) }
+    })
+    walk(pose, 0, light)
+    for (const o of culled) o.frustumCulled = true
+    for (const o of hidden) o.visible = false
+  }
   function shot(e, local) {
     effects.shot(e, local)
     flash.fire(e, local)
@@ -228,7 +243,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, walk, world: { scene, camera, overlay, flash }, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, walk, warm, world: { scene, camera, overlay, flash }, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 

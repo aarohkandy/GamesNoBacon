@@ -21,8 +21,15 @@ async function assemble(who, spec) {
   console.log('loaded', who, files, spec.ship ?? '', Math.round(performance.now() - t0), 'ms')
   const model = body.scene
   model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
+  if (spec.film) for (const o of model.getObjectsByProperty('isMesh', true)) if (o.name === 'body' || (/^skin_/.test(o.material.name) && !/^head/.test(o.name))) { // as film/acting/head.js behead()
+    const g = o.geometry.clone(), J = g.attributes.skinIndex, Wt = g.attributes.skinWeight, B = o.skeleton.bones
+    const above = v => [0, 1, 2, 3].reduce((s, k) => s + (/^(neck_01|head|eye_?[lr])$/i.test(B[J.getComponent(v, k)]?.name) ? Wt.getComponent(v, k) : 0), 0) > .5
+    const src = g.index.array, keep = []
+    for (let t = 0; t < src.length; t += 3) if (!(above(src[t]) && above(src[t + 1]) && above(src[t + 2]))) keep.push(src[t], src[t + 1], src[t + 2])
+    g.setIndex(keep); o.geometry = g; o.userData.kept = true
+  }
   for (const o of [...model.getObjectsByProperty('isMesh', true)])
-    if (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent()
+    if (!o.userData.kept && (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name))) o.removeFromParent()
   // heads are authored on sil's skeleton; other bodies are taller or shorter, so the head moves to their head bone
   const d = model.getObjectByName('head').getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(0, 1.5984, .0494))
   // the body's eye bones move to this head's eyeballs, or they would turn about the wrong centre
@@ -60,7 +67,7 @@ async function assemble(who, spec) {
     if (part) {
       m.name = `skin_${part}`
       m.roughness = .68  // dull first, wet second
-      m.userData = { specMap: await tex(`head_${who}_${part}_spec.jpg`), heightMap: await tex(`head_${who}_${part}_height.${spec.ship ? 'webp' : 'png'}`), heightDepth: .0016 }
+      m.userData = { specMap: await tex(`head_${who}_${part}_spec.jpg`), heightMap: await tex(`head_${who}_${part}_height.png`), heightDepth: .0016 }
     }
   }
   return model
@@ -186,6 +193,11 @@ window.face = async spec => {
   s.model.traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0) })
   for (let i = 0; i < 90; i++) s.face.update(1 / 30, { mood: spec.mood ?? 'neutral', look: camera.position, still: true })
   if (spec.morphs) s.model.traverse(o => { for (const [name, v] of Object.entries(spec.morphs)) { const i = o.morphTargetDictionary?.[name]; if (i !== undefined) o.morphTargetInfluences[i] = v } })
+  if (spec.ident) { // every mesh a flat colour of its own, to see which one a flaw belongs to
+    const tint = { head: 0xff0000, scarf: 0x0066ff, body: 0x00ff00 }, seen = []
+    s.model.traverse(o => { if (o.isMesh) { const mat = o.material.name; const c = o.name === 'scarf' ? tint.scarf : o.name === 'body' || o.userData.kept ? tint.body : /^skin_/.test(mat) ? tint.head : /coat|outfit|jumper|collar/.test(o.name) ? 0x888888 : 0x333300; o.material = new THREE.MeshBasicMaterial({ color: c, side: o.material.side }); seen.push(o.name + ':' + mat + (o.userData.kept ? ':kept' : '')) } })
+    console.log('loaded meshes', seen.join(' '))
+  }
   lens.render(s.scene, camera, null, null, 1 / 60)
   lens.render(s.scene, camera, null, null, 1 / 60)
   return renderer.domElement.toDataURL('image/jpeg', .94)

@@ -9,6 +9,7 @@ import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit } from './lamps.js'
 import { bakeGI } from './gi.js'
+import { applyBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
@@ -79,6 +80,13 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     for (const l of lamps.lights) if (standards.some(b => b.at.x === l.position.x && b.at.z === l.position.z)) l.intensity = 0
     // Indoors the one real lamp has to pool over the baked fill.
     if (pool) pool.intensity *= 1.6
+    if (baked?.bake) {
+      baked.bake.gain.lamp = lit ? 1 : 0
+      // The maps replace the hemisphere on lightmapped surfaces, so the blackout's brighter sky and the
+      // lightning go in here, shaped by the baked occlusion.
+      baked.bake.fill.copy(baked.fill).multiplyScalar(lit ? 1 : 2.4).addScalar(flash * 1.4)
+      baked.update(t, 0, eye)
+    }
     syncFireLight(light, eye, fire.lights)
     audio.weatherTime = t
     audio.flash = flash
@@ -94,7 +102,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     }
     return flash
   }
-  let gi, darkAt = null
+  let gi, darkAt = null, baked
   // The tram's tubes and destination board die with the fusebox.
   const boards = ['fluorescent', 'sign'].map((name, i) => {
     const material = /** @type {any} */ (scene.getObjectByName('Weathered transit / ' + name))?.material
@@ -133,6 +141,14 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
   console.info('Blackwater bounce light', gi.stats)
   pools(scene) // after the bake, which already counts these lamps as emitters
+  // Path-traced light for the parts of the street that never move or burn (kit/bake/README.md). ?nobake turns it off.
+  if (!new URLSearchParams(location.search).has('nobake')) {
+    const set = /** @type {any} */ ({ group: scene, practicals: [], muted: [...lamps.lights, pool].filter(Boolean) })
+    if (await applyBake(set, '/light/blackwater/', renderer)) {
+      set.fill = set.bake.fill.clone()
+      baked = set
+    }
+  }
   return {
     audio, update, streetHeight, rim,
     resize(preset) {

@@ -2,7 +2,7 @@
 // the sea-gate wheel. Everything else is silhouette.
 import * as T from 'three';
 import * as L from './lib.js';
-import { coat, mist } from './quay.js';
+import { mist } from './quay.js';
 
 const { box, cyl, rod, tube, rng, V } = L;
 const PI = Math.PI;
@@ -65,7 +65,6 @@ export default async function memory(kit) {
   group.add(wheel);
 
   // Her mother's red coat, still on the hook by the ladder.
-  coat(batch, [2.45, 1.75, -4.3], 0);
   batch.build(group);
   // A child's paper boat and one small shoe, lifted by the rising water.
   const adrift = new T.Group(), drift = L.createBatch(kit);

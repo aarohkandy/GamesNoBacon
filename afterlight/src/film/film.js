@@ -29,7 +29,7 @@ const damp = T.MathUtils.damp;
 const vec = p => new T.Vector3(...p);
 const flat = v => v.setY(0).normalize();
 // A set still being built, or one that failed, borrows its neighbour.
-const borrow = {vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
+const borrow = {quay:'deck', wheelhouse:'deck', memory:'deck', vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
 // Where each person stands in the sets that already have marks. Elsewhere an anchor
 // named after them is used, or a clear spot beside the first person.
 const spots = {
@@ -55,6 +55,8 @@ async function envelope(url) {
 }
 
 // Small boat lamps on the water for a fleet that came: [x, z] and the water level per set.
+// how soft the background goes: at full strength the far windows turned into big dots
+const SOFT = .4;
 const fleets = {
   deck:{y:-1.05, at:[[-7,-5],[-10,-12],[-14,-2],[-9,-19],[-17,-9],[-12,3]]},
   quay:{y:-.95, at:[[7,-9],[10,-17],[8,-26],[15,-12],[13,-31],[19,-22]]},
@@ -213,7 +215,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       try { actor = await createActor(who, {silhouette:set.name === 'memory' && who !== 'mara'}); }
       catch (error) {
         console.warn('Afterlight person missing', who, error);
-        actor = await createActor(who === 'oda' ? 'mara' : 'sil', {silhouette:true});
+        actor = await createActor(who === 'oda' ? 'mara' : 'sil', {silhouette:true}).catch(() => null);
+        if (!actor) return null;
       }
       actor.name = who;
       actor.root.visible = false;
@@ -537,7 +540,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     shotTime = 0;
     camera.fov = next.fov;
     camera.updateProjectionMatrix();
-    if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture} : null});
+    if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture * SOFT} : null});
   }
 
   function resize() {
@@ -621,7 +624,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         camera.position.y += Math.sin(time * 2.3) * .005 * sway;
       }
       camera.lookAt(lookAt);
-      lens.set({dof:{focus:camera.position.distanceTo(lookAt), aperture:shot.aperture}});
+      lens.set({dof:{focus:camera.position.distanceTo(lookAt), aperture:shot.aperture * SOFT}});
     } else if (!walking && shot) {
       // slow push-in and a breathing, hand-held frame; still for reduced motion
       const k = Math.min(1, shotTime / 11);
@@ -688,12 +691,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (dead) return false;
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
       // an ending is staged by its own row, not by the scene's place
-      const row = !spec.title && !spec.pov && endings[node.id];
+      // some endings open where the scene heading says, before the ending's own set (first N lines)
+      const early = spec.line < {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
+        'pump-backward':1, 'pump-scales':2, 'pump-ice':2}[node.id];
+      const row = !spec.title && !spec.pov && !early && endings[node.id];
       const last = row && spec.line >= node.lines.length - 1;
-      // these two endings open on the arcade flooding, before the office
-      const set = spec.title ? 'quay' : row && spec.line < 2 && /^pump-(scales|ice)$/.test(node.id) ? 'market' : row ? row.set : setFor(node, art);
+      const set = spec.title ? 'quay' : row ? row.set : setFor(node, art);
       this.place = set;
-      const cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
+      let cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
       const kept = inFrame(spec.title ? null : spec.state);
       const who = speaker.toLowerCase();
       const key = speaker + '|' + text;
@@ -712,6 +717,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       this.loading = stage(set, cast).then(loaded => {
         if (request !== token || dead) return;
         if (walking) return;
+        cast = cast.filter(who => loaded.actors[who]);
         place(loaded, cast, art);
         dropEnding();
         carried = kept;
@@ -760,8 +766,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         canvas.dataset.cast = cast.join(' ');
         run();
       }).catch(error => {
-        console.warn('Afterlight film shot failed', error);
-        this.black();
+        console.warn('Afterlight film shot failed, keeping the last picture:', set, error);
+        if (request === token) lastSpec = '';
       });
       return true;
     },
@@ -786,7 +792,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     flare(add, count) { flare = {add, count, at:time}; },
     /** Warm up sets one after another, so a cut never waits on a load. */
     preload(...names) {
-      names.reduce((before, name) => before.then(() => dead || stage(name, ['mara'])), Promise.resolve()).catch(() => {});
+      const cast = name => name === 'memory' ? ['mara', 'oda', 'ines'] : ['mara', 'sil'];
+      names.reduce((before, name) => before.then(() => dead || stage(name, cast(name))), Promise.resolve()).catch(() => {});
     },
     /** Load the sets and people of the scenes that can come next. */
     prepare(nodes) {

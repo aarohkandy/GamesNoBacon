@@ -75,18 +75,18 @@ GAME = {
         ("outer", 120, 10, .0052, .0120, (8, 9, 10, 11), 1),
         ("face", 26, 10, .0050, .0060, (6, 7, 8, 9, 10, 11), 1),
         ("fringe", 34, 10, .0046, .0040, (4, 6, 7, 8, 9, 10), 1),
-        ("fly", 36, 6, .0030, .012, (12, 13), 1),
+        ("fly", 14, 8, .0015, .008, (12, 13), 1),
         ("baby", 220, 2, .0022, .0003, (12, 13), 1)]),
     "oda": dict(base=(168, 163, 156), tip=(204, 200, 193), light=(230, 227, 221), grey=.75, greyc=(214, 211, 205),
                 part=.008, wave=.0042, seed=47, how="back", tuck=False, cut=-.078, gloss=.45, fill=.55, layers=[
         ("hairline", 190, 6, .0036, .0012, (8, 9, 10, 11, 14, 15), 1),
         ("sides", 120, 10, .0052, .0075, (8, 9, 10, 11), 1),
-        ("wisp", 64, 10, .0028, .0040, (12, 13), 1),
+        ("wisp", 30, 12, .0014, .0040, (12, 13), 1),
         ("fringe", 14, 9, .0022, .0030, (12, 13), 1),
         ("baby", 260, 2, .0022, .0003, (12, 13), 1)]),
 }
 GREY = (150, 145, 136)
-EXTEND = math.radians(4.5)
+EXTEND = math.radians(9.5)
 
 def smooth(a, b, x):
     t = min(max((x - a) / (b - a), 0.0), 1.0)
@@ -400,7 +400,7 @@ def wisp_path(head, rng, st):
     d = tangent(V((side * .3, -.2, .1)), n)
     wide = rng.uniform(.072, .082)
     for i in range(rng.randint(9, 17)):
-        d = (d + V((0, -.42, 0)) + V((side * math.sin(i * .7) * .10, 0, math.sin(i * .5 + 1) * .08))).normalized()
+        d = (d + V((0, -.42, 0)) + V((side * math.sin(i * .5) * .03, 0, math.sin(i * .35 + 1) * .025))).normalized()
         q = p + d * .0065
         if q.y < .02 and abs(q.x) < wide:
             q.x += (side * wide - q.x) * .45
@@ -612,7 +612,7 @@ def strip_atlas(st):
     nr = np.random.default_rng(st["seed"])
     canvas = Canvas(ATLAS_W, ATLAS_H)
     # strip -> strands, sub clumps, earliest end, waviness px
-    spec = [(190, 5, .55, 3)] * 6 + [(105, 4, .5, 4)] * 4 + [(50, 3, .45, 5)] * 2 + [(9, 9, .45, 11)] * 2 + [(26, 5, .35, 4)] * 2
+    spec = [(190, 5, .55, 3)] * 6 + [(105, 4, .5, 4)] * 4 + [(50, 3, .45, 5)] * 2 + [(9, 9, .45, 4)] * 2 + [(26, 5, .35, 4)] * 2
     for i, (count, nsub, end_lo, wave) in enumerate(spec):
         x0 = i * SW
         thin = i >= 12
@@ -631,7 +631,8 @@ def strip_atlas(st):
             u = np.clip(u, .035, .965)
             xy = np.stack([x0 + u * SW, ATLAS_H * t - .5], 1)  # root at the top of the image
             taper = np.clip((end - t) / .22, 0, 1) ** .7
-            width = (.55 + .75 * taper) * rng.uniform(.7, 1.25) * (.9 if i >= 14 else 1.0) * np.clip(t / .012 + .3, 0, 1)
+            t0 = rng.random() ** 2 * .10
+            width = (.55 + .75 * taper) * rng.uniform(.7, 1.25) * (.9 if i >= 14 else 1.0) * np.clip((t - t0) / .07, 0, 1)
             a, b = hair_colour(rng, st)
             if "gloss" in st:
                 width = width * (1 - .40 * smooth_np(.5, 1.0, t))
@@ -705,16 +706,14 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         e = e + (noise(14, 14) - .5) * 5.0 + (noise(4, 22) - .5) * 3.0
         streak, grain = noise(3, 14), noise(5, 7)
         front = smooth_np(95, 55, np.abs(np.degrees(th)))[None, :]  # the line you see on a face fades in over 1.5 cm
-        deep = np.clip((e + .5) / (6.0 + 8.0 * front), 0, 1)
-        under = (.10 * smooth_np(-4.0, .5, e) * (.5 + grain) + (st["fill"] - .10) * deep * deep * (3 - 2 * deep))
+        deep = np.clip((e + 2.0 + 2.5 * front) / (5.0 + 4.0 * front), 0, 1)
+        under = (.10 * smooth_np(-6.0, .5, e) * (.3 + 1.4 * grain * streak) + (st["fill"] - .10) * deep * deep * (3 - 2 * deep))
         under = np.clip(under * smooth_np(0, .02, v), 0, 1).astype(np.float32)
         base, tip = (np.array(st[k], np.float32) / 255 for k in ("base", "tip"))
         if st.get("grey"):
             base = base * .7 + np.array(st.get("greyc", GREY), np.float32) / 255 * .3
         ground = (base * .75 + tip * .25) * (.70 + .50 * streak)[..., None]
-        thin = smooth_np(-1.0, 9.0, e)[..., None]  # at the edge it is skin seen through hair, not paint
-        ground = np.array((132, 98, 84), np.float32) / 255 * (1 - thin) + ground * thin
-        have = np.clip(a, 0, 1)[..., None] * smooth_np(-3.5, 6.0, e)[..., None]
+        have = np.clip(a, 0, 1)[..., None] * smooth_np(-6.0, 4.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
         a = (have[..., 0] + under * (1 - have[..., 0])).astype(np.float32)
     return rgb, aux, flow, a
@@ -737,11 +736,11 @@ def cap_mesh(head, ext=0.0, nu=60, nv=13):
         lo = cap_lo(th, ext)
         for j in range(nv + 1):
             t = j / nv
-            ph = lo + (math.pi / 2 - .001 - lo) * t
+            ph = lo + (math.pi / 2 - .001 - lo) * t ** 1.25  # closer rows where the edge fades
             p, n = head.ray(dir_of(th, ph))
             verts.append(p + n * .0024)
             nrms.append((n + (p - O).normalized()).normalized())
-            uvs.append((i / nu, t))
+            uvs.append((i / nu, t ** 1.25))
     for i in range(nu):
         for j in range(nv):
             a = i * (nv + 1) + j
@@ -924,7 +923,8 @@ def main():
         st = STYLES[style]
     if args.hairline:
         # behind the ears the hair comes lower than the textured line, or a crop reads as an undercut
-        HAIRLINE[:] = [(a, e - 7.0 * smooth(100, 125, a)) for a, e in json.load(open(args.hairline))]
+        HAIRLINE[:] = [(a, e - 7.0 * smooth(100, 125, a) - 4.0 * smooth(55, 20, a) - 8.0 * smooth(36, 50, a) * smooth(82, 68, a))
+                       for a, e in json.load(open(args.hairline))]
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     bvh, to_c, from_c, scale = load_head(args)

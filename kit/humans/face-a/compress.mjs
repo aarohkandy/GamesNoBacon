@@ -24,13 +24,13 @@ const DRIVEN = new Set([...['browDown', 'browOuterUp', 'cheekSquint', 'eyeBlink'
 const MAIN = new Set([...['mouthSmile', 'mouthFrown', 'mouthStretch', 'browDown', 'browOuterUp', 'eyeBlink', 'eyeWide', 'eyeSquint'].flatMap(sides),
   'jawOpen', 'mouthFunnel', 'mouthPucker', 'mouthShrugLower', 'browInnerUp']);
 // triangles kept in the light head
-const LITE = { head: 9000, teeth: 900, tongue: 300, eye_L_mesh: 320, eye_R_mesh: 320, brows: 2600, lashes: 690, scarf: 784 };
+const LITE = { head: 8000, mouth: 700, teeth: 900, tongue: 500, eye_L_mesh: 320, eye_R_mesh: 320, brows: 2600, lashes: 690, scarf: 784 };
 
-// embedded maps of the light head at half size (through a file: a pipe to python can stall)
-function halve(bytes) {
-  const file = join(tmpdir(), `halve-${process.pid}`);
+// shrink an embedded map to at most `cap` pixels (through a file: a pipe to python can stall)
+function shrink(bytes, cap) {
+  const file = join(tmpdir(), `shrink-${process.pid}`);
   writeFileSync(file, bytes);
-  execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1])\nf=im.format\nim.resize((max(1,im.width//2),max(1,im.height//2)),Image.LANCZOS).save(sys.argv[1],f,quality=92)', file], { stdio: 'ignore', timeout: 30000 });
+  execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1])\nf=im.format\ncap=int(sys.argv[2])\nif max(im.size)>cap: im.resize((cap,cap),Image.LANCZOS).save(sys.argv[1],f,quality=92)', file, String(cap)], { stdio: 'ignore', timeout: 60000 });
   const out = readFileSync(file);
   unlinkSync(file);
   return out;
@@ -210,7 +210,9 @@ function pack(path, out, { shapes, lite }) {
   const image = i => take(imgs, i, () => {
     const img = { ...src.json.images[i] };
     let bytes = src.view(img.bufferView);
-    if (lite) bytes = halve(bytes);
+    // 2K for the face, 1K for the back of the head; the light head has half of each
+    const cap = (img.name === 'face_col' ? 2048 : 1024) / (lite ? 2 : 1);
+    if (/^(face|head)_/.test(img.name)) bytes = shrink(bytes, cap);
     img.bufferView = w.plain(new Uint8Array(bytes));
     return img;
   });
@@ -236,14 +238,12 @@ const src = `${here}../out`;
 for (const who of roles) {
   const full = pack(`${src}/head_${who}.glb`, `${dir}/head_${who}.glb`, { shapes: DRIVEN, lite: false });
   const lite = pack(`${src}/head_${who}.glb`, `${dir}/head_${who}_lite.glb`, { shapes: MAIN, lite: true });
-  // maps beside the GLB: face stays 2K, the back of the head drops to 1K; height lossless
+  // maps beside the GLB, same names: face 1K, the back of the head 512 (graphics memory)
   execFileSync('python3', ['-c', `
 from PIL import Image
-for part, size in (('face', 2048), ('head', 1024)):
-    im = Image.open('${src}/head_${who}_' + part + '_height.png')
-    if im.width != size: im = im.resize((size, size), Image.LANCZOS)
-    im.save('${dir}/head_${who}_' + part + '_height.webp', lossless=True, quality=100, method=4)
-    Image.open('${src}/head_${who}_' + part + '_spec.jpg').save('${dir}/head_${who}_' + part + '_spec.jpg', quality=90)
-`]);
+for part, size in (('face', 1024), ('head', 512)):
+    for kind, ext in (('height', 'png'), ('spec', 'jpg')):
+        Image.open('${src}/head_${who}_' + part + '_' + kind + '.' + ext).resize((size, size), Image.LANCZOS).save('${dir}/head_${who}_' + part + '_' + kind + '.' + ext, quality=92, optimize=True)
+`], { stdio: 'ignore', timeout: 60000 });
   console.log(who, 'full', (full.size / 1e6).toFixed(2), 'MB', full.triangles, 'tris | lite', (lite.size / 1e6).toFixed(2), 'MB', lite.triangles, 'tris');
 }

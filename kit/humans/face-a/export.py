@@ -30,15 +30,9 @@ def body_neck():
             V += [tuple((gl(o.matrix_world @ q.co) - d) * 100 - OFF) for q in o.data.vertices]
             F += [[n + i for i in f.vertices] for f in o.data.polygons]
     for o in list(sc.collection.all_objects): bpy.data.objects.remove(o)
+    global BODY
+    BODY = np.array(V)
     return BVHTree.FromPolygons(V, F)
-
-def fit_neck(P):
-    """below the jaw the skin moves onto this body's neck, so collars sit where they were fitted"""
-    t = smooth(-8.0, -10.6, P[:, 1])
-    for i in np.nonzero(t > 0)[0]:
-        loc, nor, _, dist = NECK.find_nearest(Vector(P[i].tolist()))
-        if loc is not None and dist < 6: P[i] += t[i] * (np.array(loc + nor * .15) - P[i])
-    return P
 
 NECK = body_neck()
 
@@ -181,6 +175,15 @@ def under_collar(p): return p[1] > -11.6  # the body's skin ends at neck_01, ins
 fids, ffaces, fuvs = cut(*m.part('M_Face')[:3], under_collar)
 face_set = set(fids.tolist())
 ids, faces, uvs, _ = m.part('M_BackHead')
+SOCKET = (11248, 13293)
+lining = [f for f in faces if any(SOCKET[0] <= ids[i] <= SOCKET[1] for i in f)]
+k, nf, nu = 0, [], []
+for f in faces:
+    if not any(SOCKET[0] <= ids[i] <= SOCKET[1] for i in f): nf.append(f); nu += list(uvs[k:k + len(f)])
+    k += len(f)
+used = sorted({i for f in nf for i in f}); r = {o: n for n, o in enumerate(used)}
+mouth_ids = ids
+ids, faces, uvs = ids[used], [[r[i] for i in f] for f in nf], np.array(nu)
 ids, faces, uvs = cut(ids, faces, uvs, under_collar)
 keep = set(ids.tolist()) & face_set
 P, faces, uvs, deltas, jd, rep = cluster(ids, faces, uvs, .85, keep)
@@ -188,24 +191,46 @@ at = {int(i): n for n, i in enumerate(fids)}
 new = [i for i in range(len(P)) if int(rep[i]) not in keep]
 remap = np.array([at.get(int(rep[i]), -1) if int(rep[i]) in keep else -1 for i in range(len(P))])
 remap[new] = np.arange(len(new)) + len(fids)
-allP = fit_neck(np.concatenate([v[fids], P[new]]).astype(float))
+allP = np.concatenate([v[fids], P[new]]).astype(float)
 alljd = np.concatenate([jawd[fids], jd[new]])
 alld = {a: np.concatenate([d[fids], deltas[a][new]]) for a, d in DELTA.items()}
 make('head', allP, ffaces + [[int(remap[i]) for i in f] for f in faces], np.concatenate([fuvs, uvs]), skinmat['face'], alld, weights(allP, alljd), skinmat['head'], len(ffaces))
 
+
+def mouth():
+    """the closed bag behind the lips: dark red-brown at the front, near black at the back"""
+    used = sorted({i for f in lining for i in f}); r = {o: n for n, o in enumerate(used)}
+    ids = mouth_ids[used]; F = [[r[i] for i in f] for f in lining]
+    z = v[ids][:, 2]; depth = np.clip((z.max() - z) / 3.2, 0, 1)
+    ramp = np.linspace(0, 1, 64)[None, :, None]
+    col = (1 - ramp) ** 1.6 * np.array((.36, .115, .10)) + (1 - (1 - ramp) ** 1.6) * np.array((.035, .012, .012))  # sRGB
+    mat = material(f'mouth_{role}', save(np.repeat(col, 8, 0).astype(np.float32), 'mouth'), rough=.6)
+    uv = np.array([(.02 + .96 * depth[i], .5) for f in F for i in f])
+    make('mouth', v[ids], F, uv, mat, {a: d[ids] for a, d in DELTA.items()}, weights(v[ids], jawd[ids]))
+
+mouth()
 
 def scarf(P):
     """a knit collar over the join between head and body"""
     ring = P[(np.abs(P[:, 1] + 9.6) < .6)]
     cz = (ring[:, 2].max() + ring[:, 2].min()) / 2
     rx, rz = np.abs(ring[:, 0]).max(), (ring[:, 2].max() - ring[:, 2].min()) / 2
-    n, rows = 56, [(-9.3, .02), (-8.9, .42), (-9.25, .72), (-10.0, .55), (-10.7, .85), (-11.5, .75), (-12.3, 1.05), (-13.2, 1.4), (-14.6, 1.9), (-16.4, 2.4)]
+    cloud = np.concatenate([P, BODY])
+    n, rows = 56, [(-9.3, .02), (-8.9, .42), (-9.25, .72), (-10.0, .55), (-10.7, .85), (-11.3, .5), (-12.0, .2), (-13.2, .12), (-14.6, .12)]
     th = np.arange(n) / n * 2 * np.pi
     V = []
     for k, (yy, out_) in enumerate(rows):
         fold = .16 * np.sin(3 * th + 1.7 * k) + .09 * np.sin(8 * th - 2.3 * k)
         x = np.sin(th) * (rx + out_ + fold); z = cz + np.cos(th) * (rz + out_ + fold) + .55 * max(0, -11.5 - yy) * np.clip(np.cos(th), 0, 1)  # follow the chest forward
         y = yy + ROLES[role].get('scarfup', 0) * max(0, 1 - k / 6) - .75 * np.clip(np.cos(th), 0, 1) ** 2 * max(0, 1 - k / 5) + .12 * np.sin(5 * th + k)
+        # whatever skin lies under this ring stays under it
+        band = cloud[np.abs(cloud[:, 1] - y.mean()) < .9] - (0, 0, cz)
+        ang = np.arctan2(band[:, 0], band[:, 2]); rad = np.hypot(band[:, 0], band[:, 2])
+        near = rad < max(rx, rz) + 1.4
+        need = np.array([rad[near & (np.abs(np.angle(np.exp(1j * (ang - t)))) < .2)].max(initial=0) for t in th])
+        need = np.maximum(need, (np.roll(need, 1) + np.roll(need, -1)) / 2) + .3
+        now = np.hypot(x, z - cz); grow = np.maximum(need / np.maximum(now, 1e-6), 1)
+        x, z = x * grow, cz + (z - cz) * grow
         V.append(np.stack([x, y, z], 1))
     V = np.concatenate(V)
     F = [[k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i] for k in range(len(rows) - 1) for i in range(n)]
@@ -237,7 +262,7 @@ if 'headscarf' in ROLES[role]: headscarf()
 tm = material(f'teeth_{role}', None, rough=.25); tm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.45, .40, .32, 1)
 gm = material(f'tongue_{role}', None, rough=.35); gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.16, .045, .05, 1)
 MOLARS = [(17039, 17606), (18679, 19246), (19247, 19813), (20884, 21450)]
-for name, mat, mats, cell in (('teeth', tm, 'M_Teeth', 0), ('tongue', gm, 'M_GumsTongue', .5)):
+for name, mat, mats, cell in (('teeth', tm, 'M_Teeth', 0), ('tongue', gm, 'M_GumsTongue', .24)):
     ids, faces, uvs, _ = m.part(mats)
     if name == 'teeth':
         k, nf, nu = 0, [], []

@@ -1,6 +1,7 @@
 // Frame time on Blackwater, Medium, 1440x810, in a real fight (the simulation runs until player 0 meets an enemy).
 //   Mac timing (quiet minute, uncapped):  python3 kit/slot.py perf node GamesNoBacon/crosswind/scripts/perf.js
 //   Counts on the server (no timing):     python3 kit/farm.py run crosswind -- node scripts/perf.js --counts
+//   No shader compiles in two rounds:     python3 kit/farm.py run crosswind -- node scripts/perf.js --rounds
 // Options: --frames N (counts, default 300)  --no-changes (leave the city as it is)  --out file.json  --shots dir
 import { build } from 'vite'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -14,7 +15,8 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf('--' + name)
   return i < 0 ? fallback : process.argv[i + 1]
 }
-const counting = process.argv.includes('--counts')
+const rounds = process.argv.includes('--rounds')
+const counting = rounds || process.argv.includes('--counts')
 const changing = !process.argv.includes('--no-changes')
 const frames = Number(arg('frames', 300))
 const shots = arg('shots', '')
@@ -52,8 +54,18 @@ const inspection = `
     if (bit < 0) { if (demo.tram) Object.assign(demo.tram, { activatedBy: -1, moving: true }) }
     else if (demo.city) demo.city.mask |= 1 << bit
   }
+  // Play on without drawing, then draw one frame.
+  window.demoSkip = steps => {
+    for (let i = 0; i < steps; i++) { demoStep(demo, new Map(), 1/30); feed() }
+    window.demoLive(1/30)
+    return { round: demo.round, phase: demo.phase, alive: player.alive }
+  }
+  window.demoCut = seconds => { if (demo.phase === 'live' && demo.remaining > seconds) demo.remaining = seconds }
   window.demoLive = dt => {
+    // The match server is its own process in real play: its time is taken off the browser's.
+    const began = performance.now()
     demoStep(demo, new Map(), dt)
+    window.__sim = performance.now() - began
     feed()
     const view = player.alive ? demo.players[0] : listener(demo)
     renderer.draw(demo, view, dt, { x: 0, y: 0 })
@@ -80,7 +92,13 @@ function instrument(counting) {
         row[0]++
         row[1] += Math.round(Math.min(n, geometry.drawRange.count / 3))
       }
+      const compiled = renderer.info.programs.length
       direct.call(this, eye, scene, geometry, material, object, group)
+      if (renderer.info.programs.length > compiled) {
+        const where = []
+        for (let o = object; o && where.length < 4; o = o.parent) where.push(o.name || o.type)
+        ;(tally.born ??= []).push([tally.pass, material.type, material.name, where.join(' < '), !!object.isSkinnedMesh, !!object.isInstancedMesh, object.receiveShadow].join(' | '))
+      }
       // A material that changes shader between draws makes three re-derive it every frame.
       const program = renderer.properties.get(material).currentProgram
       if (program && material.__program !== program.id) {
@@ -210,9 +228,32 @@ try {
   if (!start) throw new Error('perf: no fight found')
   const changeAt = changing ? new Map([[.2, -1], [.35, 0], [.5, 1], [.65, 2], [.8, 3]]) : new Map()
 
-  if (!counting) {
+  if (rounds) {
+    let state = { round: 1, phase: 'live' }, drawn = 0, deaths = 0, began = 0, round = 0
+    for (; drawn < 500 && state.round < 3; drawn++) {
+      state = await page.evaluate(() => window.demoSkip(29))
+      if (!state.alive) deaths++
+      if (state.round !== round) { round = state.round; began = drawn }
+      // Half way through the first round everything the city can lose is lost, so round two starts broken.
+      if (drawn === 8) for (const [, bit] of changeAt) await page.evaluate(bit => window.demoChange(bit), bit)
+      if (drawn - began === 30) await page.evaluate(() => window.demoCut(3))
+      if (drawn % 25 === 0) console.error('frame', drawn, JSON.stringify(state))
+    }
+    const end = await page.evaluate(() => ({ programs: window.__r.renderer.info.programs.length, born: window.__tally.born ?? [] }))
+    console.log(JSON.stringify({ roundsFinished: state.round - 1, framesDrawn: drawn, framesDead: deaths,
+      programsAfterLoading: programsAtLoad.length, programsAtEnd: end.programs, born: end.born }, null, 1))
+  } else if (!counting) {
     const result = await page.evaluate(changes => new Promise(done => {
-      const all = [], kinds = {}
+      const all = [], kinds = {}, cpu = [], gpu = [], waiting = []
+      const gl = window.__r.renderer.getContext()
+      const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+      const collect = () => {
+        while (waiting.length && gl.getQueryParameter(waiting[0], gl.QUERY_RESULT_AVAILABLE)) {
+          const query = waiting.shift()
+          if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6)
+          gl.deleteQuery(query)
+        }
+      }
       let last = 0, kind = '', elapsed = 0, next = 0
       const loop = now => {
         if (last) {
@@ -224,10 +265,22 @@ try {
         last = now
         while (next < changes.length && elapsed / 12000 >= changes[next][0]) window.demoChange(changes[next++][1])
         const t = window.__tally, shadows = t.shadows, mirrors = t.mirrors
+        let query
+        if (timer) {
+          collect()
+          query = gl.createQuery()
+          gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
+        }
+        const before = performance.now()
         window.demoLive(dt)
+        cpu.push(performance.now() - before - window.__sim)
+        if (query) {
+          gl.endQuery(timer.TIME_ELAPSED_EXT)
+          waiting.push(query)
+        }
         kind = (t.shadows > shadows ? 'shadow' : '') + (t.mirrors > mirrors ? '+mirror' : '') || 'plain'
         if (elapsed < 12000) requestAnimationFrame(loop)
-        else done({ all, kinds })
+        else done({ all, kinds, cpu, gpu })
       }
       requestAnimationFrame(loop)
     }), [...changeAt])
@@ -235,6 +288,8 @@ try {
     console.log('load ms', loadMs)
     console.log('frame ms', JSON.stringify({ n: result.all.length, ...round(spread(result.all)),
       over16: result.all.filter(x => x > 16.6).length, over50: result.all.filter(x => x > 50).length }))
+    console.log('cpu ms (browser only)', JSON.stringify(round(spread(result.cpu))))
+    console.log('gpu ms', result.gpu.length ? JSON.stringify(round(spread(result.gpu))) : 'no GPU timer in this browser')
     for (const [kind, list] of Object.entries(result.kinds)) console.log(' ', kind.padEnd(14), JSON.stringify({ n: list.length, ...round(spread(list)) }))
   } else {
     await page.evaluate('window.__lights = ' + lights.toString())
@@ -298,7 +353,7 @@ try {
       frames, loadPrograms: programsAtLoad.length, ...passes,
       shadowFrames: log.filter(f => f.shadows).length, mirrorFrames: log.filter(f => f.mirrors).length,
       lights: [...new Set(log.map(f => f.lights))],
-      programsAfterStart: added.length, programFrames: log.flatMap((f, i) => f.programs ? [`${i}:+${f.programs}`] : []), added,
+      programsAfterStart: added.length, born: await page.evaluate(() => window.__tally.born ?? []), shadowRedraws: await page.evaluate(() => window.__r.renderer.shadowMap.redraws ?? 0), programFrames: log.flatMap((f, i) => f.programs ? [`${i}:+${f.programs}`] : []), added,
       texUploads: per('texUploads'), texUploadFrames: log.flatMap((f, i) => f.texUploads ? [`${i}:${f.texUploads}`] : []).slice(0, 40),
       texKB: Math.round(per('texBytes') / 1024), texAlloc: per('texAlloc'), mipmaps: per('mipmaps'),
       bufferData: per('bufferData'), bufferKBPerFrame: Math.round(per('bufferBytes') / 1024 / frames),

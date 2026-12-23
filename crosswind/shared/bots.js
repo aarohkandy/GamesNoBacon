@@ -14,11 +14,19 @@ export const BOT_LEVELS = names.map((name, i) => {
   const t = ability[i]
   return Object.freeze({
     name,
-    reaction: .92 - .735 * t,
+    reaction: 1.25 - 1.065 * t,
     scan: .25 - .184 * t,
     decision: .97 - .76 * t,
     memory: 1.25 + 4.25 * t,
-    error: .073 - .065 * t,
+    error: .135 - .127 * t,
+    // A fresh target is shot at wildly, then walked onto over `settle` seconds.
+    flinch: .12 * (1 - t),
+    settle: .4 + 1.6 * (1 - t),
+    // The shortest wait between two shots, and how far under the chest they aim.
+    gap: .85 * (1 - t) ** 1.5,
+    drop: .28 * (1 - t),
+    // Seconds into a round that contested ground is still crept across.
+    creep: 75 - 30 * t,
     turn: 2.15 + 4.45 * t,
     fov: (52 + 29 * t) * Math.PI / 180,
     teamwork: .22 + .75 * t,
@@ -458,6 +466,13 @@ function work(p, b, skill, change, u, dt, now) {
   return true
 }
 
+// How far a bot is from its own start towards the enemy's, 0 to 1.
+const CONTESTED = .3
+function advanced(p) {
+  const home = spawns[p.team][0], away = spawns[p.team === 'a' ? 'b' : 'a'][0]
+  return ((p.x - home.x) * (away.x - home.x) + (p.z - home.z) * (away.z - home.z)) / dist(home, away) ** 2
+}
+
 const onObjective = (game, q) => q.alive && q.interact > 0 && !(game.tram && tramControl(q)) &&
   holdAt(game.map, game.city?.mask ?? 0, q) < 0
 const holdSeconds = game => game.device ? 4 : 3
@@ -660,13 +675,14 @@ function aim(game, p, b, skill, waypoint, u, dt) {
     const range = Math.max(.2, dist(p, tracked))
     if (now >= b.noiseAt) {
       b.noiseAt = now + .16 + b.random() * .22
-      b.noiseX = (b.random() * 2 - 1) * skill.error
-      b.noiseY = (b.random() * 2 - 1) * skill.error * .67
+      const wild = skill.error + skill.flinch * clamp(1 - (now - focus.ready) / skill.settle, 0, 1)
+      b.noiseX = (b.random() * 2 - 1) * wild
+      b.noiseY = (b.random() * 2 - 1) * wild * .67
     }
     // The offset the server will add to the next bullet. Better bots pull against more of it.
     const kick = recoil({ gun: p.gun, bloom: p.bloom || 0, burst: now - p.lastShot > .35 ? 0 : p.burst })
     yaw = heading(p, tracked) + b.noiseX - kick.yaw * skill.accuracy
-    pitch = Math.atan2((b.head ? focus.top : focus.height) - eye(p), range) + b.noiseY - kick.pitch * skill.accuracy
+    pitch = Math.atan2((b.head ? focus.top : focus.height - skill.drop) - eye(p), range) + b.noiseY - kick.pitch * skill.accuracy
     if (now >= focus.ready && p.ammo > 0 && !p.reload && p.cooldown <= 0 &&
         now >= b.pause && Math.abs(angle(yaw - p.yaw)) < .012 + .3 / range &&
         Math.abs(pitch - p.pitch) < .022 + .31 / range &&
@@ -678,8 +694,9 @@ function aim(game, p, b, skill, waypoint, u, dt) {
       }
       u.fire = true
       b.burst--
+      b.pause = now + skill.gap
       if (!b.burst) {
-        b.pause = now + .62 - .4 * skill.accuracy + .17 * b.random()
+        b.pause = now + .62 - .4 * skill.accuracy + .17 * b.random() + skill.gap
         // Peek: duck back behind near cover between bursts, then swing out again.
         if (skill.accuracy > .4 && range > 8 && b.random() < skill.accuracy * .7) {
           b.hide = findCover(p, focus, 2.6)
@@ -841,6 +858,8 @@ export function botInput(game, p, dt) {
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
+  // Run out of the start, then creep once into contested ground.
+  if (!urgent && !b.focus && elapsed < skill.creep && advanced(p) > CONTESTED) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2

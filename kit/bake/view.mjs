@@ -150,7 +150,7 @@ for (const [tag, baked, change] of tune ? tune.map((t, i) => ['t' + i, true, t])
   const page = await browser.newPage({ viewport: perf ? { width: 1440, height: 810 } : { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error('page error:', e.message));
   page.on('console', m => ['error', 'warning'].includes(m.type()) && console.error('console:', m.text().slice(0, 400)));
-  page.setDefaultTimeout(170000);
+  page.setDefaultTimeout(450000);
   await page.goto(`http://127.0.0.1:${server.address().port}/__view`);
   await page.waitForFunction(() => window.run);
   const r = await page.evaluate(a => window.run(...a), [name, views, baked, perf]);

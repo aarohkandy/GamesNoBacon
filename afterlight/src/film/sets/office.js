@@ -91,7 +91,7 @@ export default async function office(kit, name = 'office') {
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
   if (vault) {
-    daylight.color.set(0xe0914a);
+    daylight.color.set(0xffc084);
     daylight.position.set(-.5, 2.7, Z0 + .1);
     daylight.target.position.set(.1, .4, 1);
   }
@@ -147,7 +147,7 @@ function materials(kit) {
   }, { color: false, repeat: true }));
   const rough = blotch(.55, 1, 3);
   kit.std('brass', { color: 0x9a7436, roughness: .5, metalness: .9, roughnessMap: rough });
-  kit.std('leather', { color: 0x1d2a22, roughness: .8, roughnessMap: rough, bumpMap: rough, bumpScale: 1.2 });
+  kit.std('leather', { color: 0x45584a, roughness: .8, roughnessMap: rough, bumpMap: rough, bumpScale: 1.2 });
   kit.std('enamel', { color: 0xb8bdb0, roughness: .55, roughnessMap: rough });
   const glow = kit.own(L.canvasTexture(128, 64, (g, w, h) => {
     const s = rng(5);
@@ -218,7 +218,7 @@ function shell(kit, batch, group, r, { vault, ward }) {
       const bx = x + Math.cos(turn) * s, bz = z - Math.sin(turn) * s;
       if (skip?.(bx)) continue;
       const fresh = Math.abs(bx - 2.25) < .08 && z === Z0;
-      batch.add('walnut', box(.142, 1.0 + (r() - .5) * .008, .025), { p: [bx, .5, bz], r: [0, turn, 0], tint: fresh ? 0xd8ffe0 : new T.Color(0x9ab4b0).multiplyScalar(.75 + r() * .35) });
+      batch.add('walnut', box(.142, 1.0 + (r() - .5) * .008, .025), { p: [bx, .5, bz], r: [0, turn, 0], tint: fresh ? 0xf4ffe8 : new T.Color(0xd6d4cc).multiplyScalar(.75 + r() * .35) });
     }
     batch.add('walnut', box(length, .06, .06), { p: [x, 1.03, z], r: [0, turn, 0], tint: 0xc0b0a0 });
     batch.add('walnut', box(length, .1, .05), { p: [x, .05, z], r: [0, turn, 0], tint: 0x706860 });
@@ -371,7 +371,7 @@ function desk(kit, batch, group, r, lamp) {
   batch.add('brass', new T.SphereGeometry(.018, 10, 8), { p: [lx, DESK + .42, lz + .04], s: [1, .6, 1] });
   batch.add('shadeLit', cyl(.016, .016, .22, 10), { p: [lx, DESK + .355, lz + .04], r: [0, 0, PI / 2] });
   rod(batch, 'brass', [lx + .1, DESK + .33, lz + .08], [lx + .1, DESK + .25, lz + .09], .002);
-  const spot = L.createSpotKey({ color: 0xffc078, intensity: 2.4, distance: 5, angle: 1.3 });
+  const spot = L.createSpotKey({ color: 0xffc084, intensity: 2.4, distance: 5, angle: 1.3 });
   spot.position.set(lx, DESK + .345, lz + .05);
   spot.target.position.set(lx + .22, DESK - .3, lz + .2);
   spot.shadow.camera.near = .05;
@@ -520,12 +520,12 @@ function furniture(kit, batch, group, models, r, vault) {
       p.setXYZ(i, p.getX(i) * fold * .5, p.getY(i), p.getZ(i) * fold);
     }
     g.computeVertexNormals();
-    batch.add('wool', g, { p: [x, y, z], r: [rx, 0, 0], tint: 0x4a5266 });
+    batch.add('wool', g, { p: [x, y, z], r: [rx, 0, 0], tint: 0xa4aec6 });
   };
   hang(.17, .26, .98, 1, X1 - .15, 1.12, 2.55);
   hang(.045, .17, .13, 2, X1 - .14, 1.67, 2.55);
   for (const side of [-1, 1]) hang(.065, .05, .72, 3 + side, X1 - .15, 1.24, 2.55 + side * .23, -side * .09);
-  for (const side of [-1, 1]) batch.add('wool', box(.02, .22, .08), { p: [X1 - .25, 1.56, 2.55 + side * .05], r: [side * .45, 0, 0], tint: 0x5a6276 });
+  for (const side of [-1, 1]) batch.add('wool', box(.02, .22, .08), { p: [X1 - .25, 1.56, 2.55 + side * .05], r: [side * .45, 0, 0], tint: 0xb0bad0 });
   for (let i = 0; i < 4; i++) batch.add('brass', new T.SphereGeometry(.014, 8, 6), { p: [X1 - .28, 1.42 - i * .17, 2.52] });
   batch.add('wool', lathe([[0, .09], [.07, .085], [.1, .05], [.14, .012], [.145, 0]], 18), { p: [X1 - .12, 1.77, 3.02], r: [0, 0, .5] });
   // Bucket under the drip, crates of unanswered post, a wall lamp long dead.
@@ -554,7 +554,7 @@ function furniture(kit, batch, group, models, r, vault) {
     pin('order', .22, .31, -.45, 1.55, .11);
   }
   // A thin rug, worn through where the chair goes.
-  batch.add('wool', box(2.3, .008, 1.6), { p: [0, .004, .3], r: [0, .03, 0], tint: 0x8a5a48 });
+  batch.add('wool', box(2.3, .008, 1.6), { p: [0, .004, .3], r: [0, .03, 0], tint: 0xb87c66 });
   batch.add('burlap', box(.5, .002, .34), { p: [-.2, .009, -.55], r: [0, .3, 0], tint: 0x706050 });
 }
 

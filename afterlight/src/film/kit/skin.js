@@ -224,6 +224,7 @@ uniform sampler2D uSpec;
 #ifdef SKIN_HEIGHT
 uniform sampler2D uHeight;
 #endif
+uniform float uSoft;
 uniform vec3 uTint;
 varying vec3 vRest, vRestN;
 varying float vCav;
@@ -259,6 +260,17 @@ float wrinkles(vec2 q){
   float lips=smoothstep(.017,.008,abs(q.y-my))*smoothstep(.027,.016,ax);
   h-=smoothstep(.3,0.,abs(fract(u)-.5))*lips*.00022*uOld;
   h+=smoothstep(1.,0.,length((vec2(ax-uSpace,q.y+.0128))/vec2(.015,.0045)))*.0007*uOld;
+  float frail = smoothstep(.45,1.,uOld); // only the very old
+  if (frail > 0.) {
+    // hooded upper lid, jowl beside the chin, two loose rings round the neck
+    float u2=(ax-uSpace)/.018;
+    h-=line(q.y-(.0112-.004*u2*u2),.0017)*smoothstep(.026,.012,abs(ax-uSpace))*.00045*frail;
+    h-=line(length((vec2(ax,q.y)-vec2(.031,my-.024))/vec2(1.,1.7)),.0085)*.0009*frail;
+    h+=line(length((vec2(ax,q.y)-vec2(.043,my-.04))/vec2(1.3,1.)),.011)*.001*frail;
+    float sag=.004*sin(q.x*70.)+.0025*sin(q.x*190.)-q.x*q.x*4.;
+    float neck=smoothstep(my-.07,my-.085,q.y)*smoothstep(.055,.03,ax);
+    h-=neck*(line(q.y-(my-.097)-sag,.0022)+.8*line(q.y-(my-.122)+sag*.7,.0026))*.0007*frail;
+  }
   return h*uLines;
 }
 float dots(vec3 p, float cell, float seed, float density){
@@ -361,7 +373,7 @@ if(uFreckle>0.){
   float fx = length(vec2(m.x/.052, (vRest.y - (uNose.y+.022))/.028));
   float where = (exp(-fx*fx*.8) + .12*smoothstep(uEye.y+.018, uEye.y+.04, vRest.y)) * smoothstep(uEye.z-.075, uEye.z-.03, vRest.z) * (1.-lip) * (1.-lid*.7);
   float dot1 = dots(vRest, .0036, 3., where), dot2 = dots(vRest, .0022, 17., where*.9);
-  base = mix(base, base*vec3(.66,.45,.31), saturate(max(dot1, dot2*.85) * uFreckle * 1.35));
+  base = mix(base, base*vec3(.66,.45,.31), saturate(max(dot1, dot2*.85) * uFreckle * 1.75));
 }
 base *= mix(vec3(1.), vec3(.8,.66,.55), smoothstep(.6,.85,TRI(11.3).b) * smoothstep(.4,.75,TRI(29.).a) * uSpots * (1.-lip));
 base *= mix(vec3(1.), vec3(1.14,.8,.74), saturate(noseRed*.25 + cheek) * uRuddy * (.4 + 1.2*smoothstep(.35,.7,TRI(29.).b)));
@@ -370,10 +382,12 @@ base *= mix(vec3(1.), vec3(.9,.94,1.04), smoothstep(.6,.78,TRI(11.).b) * uThin*.
 float beard = smoothstep(uNose.y-.006, uNose.y-.02, vRest.y) * smoothstep(uMouth.y-.085, uMouth.y-.06, vRest.y) * (1.-lip) * (1.-ear);
 if (uStubble>0.) {
   float grown = beard * uStubble * (.3 + .7*smoothstep(.066,.024,m.x)) * smoothstep(uMouth.y-.082, uMouth.y-.048, vRest.y);
-  base *= mix(vec3(1.), vec3(.73,.77,.83), saturate(grown*(.8+.5*TRI(23.).b)));
+  float tache = smoothstep(.03,.015,m.x) * smoothstep(uMouth.y+.004, uMouth.y+.008, vRest.y) * smoothstep(uNose.y-.006, uNose.y-.012, vRest.y) * (1.-lip) * smoothstep(uEye.z-.06, uEye.z-.02, vRest.z);
+  grown = max(grown, tache*uStubble);
+  base *= mix(vec3(1.), vec3(.68,.72,.79), saturate(grown*(.85+.5*TRI(23.).b)));
   float near = 1. - smoothstep(.0006,.0014, fwidth(vRest.x)); // hairs under a pixel would only sparkle
-  float hairs = dots(vec3(vRest.x, vRest.y*.42, vRest.z), .0011, 41., grown*1.5);
-  base = mix(base, base*vec3(.5,.47,.45), hairs*near*.6);
+  float hairs = dots(vec3(vRest.x, vRest.y*.42, vRest.z), .0013, 41., grown*2.);
+  base = mix(base, base*vec3(.34,.32,.31), saturate(hairs*near));
 }
 if (uOld>0.) { // age spots: a few broad soft patches on forehead, temples and cheeks
   float where = max(max(smoothstep(uEye.y+.016, uEye.y+.04, vRest.y), smoothstep(.042,.062,m.x)), cheek) * (1.-lip) * (1.-lid);
@@ -406,6 +420,8 @@ roughnessFactor = clamp(roughnessFactor, .42, .9); // below this a rim light mak
 `
 
 const SKIN_BUMP = /* glsl */`
+// sculpted heads carry hard baked creases: read those maps blurred, so folds come out wide, soft and shallow
+float foldSoft = uSoft*(1.-lip);
 #include <normal_fragment_maps>
 gSmooth = nonPerturbedNormal;
 {
@@ -436,9 +452,9 @@ gSmooth = nonPerturbedNormal;
   vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition);
   float hx=dot(grad,dFdx(vRest)), hy=dot(grad,dFdy(vRest));
 #ifdef SKIN_HEIGHT
-  float h = texture2D(uHeight, vMapUv).r;
-  hx += (texture2D(uHeight, vMapUv+dFdx(vMapUv)).r - h)*uDepth*1.3;
-  hy += (texture2D(uHeight, vMapUv+dFdy(vMapUv)).r - h)*uDepth*1.3;
+  float h = texture2D(uHeight, vMapUv, foldSoft).r;
+  hx += (texture2D(uHeight, vMapUv+dFdx(vMapUv), foldSoft).r - h)*uDepth*1.3;
+  hy += (texture2D(uHeight, vMapUv+dFdy(vMapUv), foldSoft).r - h)*uDepth*1.3;
 #endif
   vec3 r1=cross(dpy,normal), r2=cross(normal,dpx);
   float det=dot(dpx,r1);
@@ -493,7 +509,7 @@ function skinMaterial(source, shared) {
   material.name = source.name
   const { specMap, heightMap, heightDepth = .0015 } = source.userData
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, shared, { uSpec: { value: specMap }, uHeight: { value: heightMap }, uDepth: { value: heightDepth } })
+    Object.assign(shader.uniforms, shared, { uSpec: { value: specMap }, uHeight: { value: heightMap }, uDepth: { value: heightDepth }, uSoft: { value: heightMap ? 3.2 - .9*(shared.uOld.value ** 2) : 0 } })
     if (specMap) shader.fragmentShader = '#define SKIN_SPEC\n' + shader.fragmentShader
     if (heightMap) shader.fragmentShader = '#define SKIN_HEIGHT\n' + shader.fragmentShader
     shader.vertexShader = shader.vertexShader
@@ -504,7 +520,8 @@ function skinMaterial(source, shared) {
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + SKIN_PARS)
       .replace('#include <map_fragment>', SKIN_ALBEDO)
       .replace('#include <roughnessmap_fragment>', SKIN_ROUGH)
-      .replace('#include <normal_fragment_maps>', SKIN_BUMP)
+      .replace('#include <normal_fragment_maps>', SKIN_BUMP.replace('#include <normal_fragment_maps>',
+        THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv )', 'vNormalMapUv, foldSoft )')))
       .replace('#include <lights_physical_fragment>', SKIN_LOBES + SKIN_COAT_NORMAL)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SKIN_ENV)
     patchShadows(shader, 'skinShadow')
@@ -888,7 +905,7 @@ export const CAST = {
   mara: { ...person, age: .2, wet: .12, ruddy: .15, thin: .35, iris: 0x342114, tint: [.99, .94, .9], seed: 3, brow: [.04, .025, .016] },
   teo: { ...person, age: .08, stubble: .85, ruddy: .3, iris: 0x3b2715, tint: [.97, .9, .83], seed: 5, brow: [.02, .012, .007] },
   ines: { ...person, age: .45, lines: .8, old: .3, spots: .2, thin: .3, ruddy: .15, rouge: .6, iris: 0x3e4b53, tint: [1.02, .96, .94], seed: 11, brow: [.05, .032, .022], browWidth: .42, browCount: .85 },
-  oda: { ...person, age: 1, lines: 1.25, old: 1, spots: .8, ruddy: .95, thin: 1, watery: .4, rouge: .3, iris: 0x3a2a1a, tint: [1, .9, .82], seed: 9, brow: [.2, .155, .12], browWidth: .7, browCount: .4 }
+  oda: { ...person, age: 1, lines: 1.8, old: 1, spots: 1, ruddy: .95, thin: 1, watery: .4, rouge: .3, iris: 0x3a2a1a, tint: [1, .9, .82], seed: 9, brow: [.2, .155, .12], browWidth: .7, browCount: .4 }
 }
 
 export function createFace(model, options = {}) {

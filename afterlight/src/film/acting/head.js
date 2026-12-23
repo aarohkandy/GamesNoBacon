@@ -100,7 +100,7 @@ export function finishTeeth(model) {
     for (let i = 0; i < p.count; i++) {
       const k = (p.getY(i) > mid ? 1 : .35) * (.06 + .94 * T.MathUtils.smoothstep(p.getZ(i), box.max.z - .022, box.max.z));
       // never paper white: dimmed, warm, and falling off into the mouth corners
-      const lit = .6 * k * (1 - .6 * T.MathUtils.smoothstep(Math.abs(p.getX(i) - centre) / half, .35, 1));
+      const lit = .5 * k * (1 - .75 * T.MathUtils.smoothstep(Math.abs(p.getX(i) - centre) / half, .3, .7));
       colour.push(lit, lit * .94, lit * .84);
     }
     g.setAttribute('color', new T.Float32BufferAttribute(colour, 3));

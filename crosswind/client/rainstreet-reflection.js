@@ -142,18 +142,24 @@ const waterMask = /* glsl */ `
     joint = 1. - smoothstep(.6, .8, texture2D(aoMap, vAoMapUv).r);
   #endif
   float outside = step(.5, rainCoverage);
-  float dry = outside * smoothstep(.2, .72, ground.g + (rainB.r - .5) * .5);
-  float level = ground.r + (rainB.r - .5) * .1 + joint * .065;
-  float puddle = outside * smoothstep(.475, .51, level) * (1. - dry);
+  float dry = outside * smoothstep(.25, .72, ground.g + (rainB.r - .5) * .5);
+  // Water finds the joints first: at a pool's edge the crowns of the setts stand out of it.
+  float crown = 1. - joint;
+  float level = ground.r - (crown - .7) * .085 + (rainB.r - .5) * .045;
+  float puddle = outside * smoothstep(.492, .514, level) * (1. - dry);
   float wet = rainCoverage * (1. - dry * .93);
-  float damp = smoothstep(.3, .47, level) * wet;
+  float damp = smoothstep(.4, .5, ground.r) * wet;
   vec3 stone = diffuseColor.rgb;
   stone = mix(stone, vec3(dot(stone, vec3(.3, .55, .15))), mix(.3, .66, flagStones));
-  stone *= mix(.74, 1.24, rainA.r) * mix(1.12, .55, wet) * mix(1., .72, damp);
-  stone = mix(stone, vec3(.072, .052, .034), outside * ground.b * (.2 + .8 * joint) * .85);
-  stone *= mix(1., .4, puddle);
-  stone *= mix(.4, 1., ground.a);
-  diffuseColor.rgb = mix(diffuseColor.rgb * mix(.95, .6, wet), max(stone, vec3(.018)), outside);
+  // No two setts or patches the same tone.
+  float tone = dot(stone, vec3(.3, .55, .15)) * mix(9.5, 6.5, flagStones);
+  stone *= clamp(pow(max(tone, .01), .75), .5, 1.7);
+  stone *= mix(.6, 1.34, rainA.r) * mix(.76, 1.22, smoothstep(.2, .8, rainB.g * .3 + rainB.r * .7));
+  stone *= mix(1.08, .6, wet) * mix(1., .72, damp);
+  stone = mix(stone, vec3(.06, .044, .03), outside * ground.b * (.15 + .85 * joint) * .85);
+  stone *= mix(1., .34, puddle);
+  stone *= mix(.3, 1., ground.a);
+  diffuseColor.rgb = mix(diffuseColor.rgb * mix(.95, .6, wet), max(stone, vec3(.012)), outside);
   if (stoneCourse > .5) {
     vec2 tiles = roadXZ * vec2(1.19, 1.19);
     vec2 fee = abs(fract(tiles + .5) - .5);
@@ -178,11 +184,11 @@ const wetReflection = /* glsl */ `
   float seen = mirrorValid * inBounds * mix(.4, 1., ground.a);
   // Only standing water holds an image. Wet stone throws each light back as a
   // broken streak: every sett tips it its own way and the tail runs toward the eye.
-  float sheen = seen * puddle * min(.72, .16 + .8 * fresnelWet);
+  float sheen = seen * puddle * min(.9, .34 + .8 * fresnelWet);
   float gloss = seen * (1. - puddle) * wet * (1. - joint * .85) * (.07 + .42 * fresnelWet) * mix(.35, 1.5, rainB.g);
   if (sheen > .001) {
-    vec3 mirrored = textureLod(streetGlass, clamp(uvReflect + ripple * .012 + (rainA.gb - .5) * .003, .001, .999), .35).rgb;
-    outgoingLight = outgoingLight * (1. - sheen * .6) + mirrored * sheen;
+    vec3 mirrored = textureLod(streetGlass, clamp(uvReflect + ripple * .008, .001, .999), .1).rgb;
+    outgoingLight = outgoingLight * (1. - sheen * .7) + mirrored * sheen * 1.08;
   }
   if (gloss > .001) {
     vec2 st = uvReflect + micro * vec2(.05, .14);
@@ -216,8 +222,8 @@ export function weatherSurface(material, inputs, coverage, flags = false, checke
         #include <roughnessmap_fragment>
         // Dry stone is chalky, wet sett crowns are smooth, the water itself is glass.
         float indoorRough = mix(clamp(roughnessFactor, .32, .83), .12, rainCoverage * .6);
-        float streetRough = mix(.9, mix(clamp(roughnessFactor * .62, .28, .55), .24, joint), wet);
-        roughnessFactor = mix(mix(indoorRough, streetRough, outside), .16, puddle);
+        float streetRough = mix(.9, mix(clamp(roughnessFactor * .66, .3, .58), .24, joint), wet);
+        roughnessFactor = mix(mix(indoorRough, streetRough, outside), .1, puddle);
       `)
       .replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>

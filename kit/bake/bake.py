@@ -5,7 +5,7 @@
 Output: kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.json}. Per-set knobs: kit/bake/sets.json.
 --views DIR (under /private/tmp): also bring back before/after stills (cameras: views.json, else from the anchors).
 Each set is its own farm.py Blender job (farm.py queues them), printed as it lands."""
-import os, subprocess, sys
+import glob, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[1:]
@@ -18,13 +18,16 @@ while args[:1] in (["--views"], ["--cfg"]):
 if len(args) < 2:
     sys.exit(__doc__)
 game, sets = args[0], args[1:]
+# the render boxes' mirror lags: without this the export reads old geometry and apply.js finds meshes stale
+root = os.path.join(here, "..", "..", "GamesNoBacon", game)
+sources = [f for d in ("client", "shared", "src/film", "src/film/sets") for f in sorted(glob.glob(os.path.join(root, d, "*.js")))]
 
 def one(name):
     # "KIND=blender" in the command is what makes farm.py queue it with the Blender jobs
     r = subprocess.run([sys.executable, os.path.join(here, "..", "farm.py"), "run", game, "--timeout", "1500", "--",
                         "env", "KIND=blender", "BAKE_CFG=" + cfg, "bash", os.path.join(here, "job.sh"), game, name, views,
                         # named so farm.py ships today's copy (job.sh ignores them)
-                        os.path.join(here, "sets.json"), os.path.join(here, "views.json")], capture_output=True, text=True)
+                        os.path.join(here, "sets.json"), os.path.join(here, "views.json"), *sources], capture_output=True, text=True)
     lines = r.stdout.splitlines()
     keep = [l for l in lines if l.startswith(("export", "albedo", "before:", "after:", "farm:")) or l.endswith("done") or "packed" in l or "Error" in l]
     print(f"=== {name} {'ready' if r.returncode == 0 else 'FAILED'}\n" + "\n".join(keep if r.returncode == 0 else lines[-30:] + [r.stderr[-800:]]), flush=True)

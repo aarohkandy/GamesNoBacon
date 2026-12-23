@@ -78,8 +78,8 @@ export function bakeStationLight(group, lights, low) {
   for (const {x,z,radius,ceiling} of lights) {
     const u=(x+38)*size/76, v=(z+38)*size/76, r=radius*1.4*size/76
     const light=g.createRadialGradient(u,v,0,u,v,r)
-    light.addColorStop(0,ceiling?'#ffa463':'#bc6d2d')
-    light.addColorStop(.39,ceiling?'#a46135':'#723c12')
+    light.addColorStop(0,ceiling?'#ffc084':'#c4945f')
+    light.addColorStop(.39,ceiling?'#a47c55':'#7a5c3f')
     light.addColorStop(1,'#000000')
     g.fillStyle=light
     g.fillRect(u-r,v-r,r*2,r*2)

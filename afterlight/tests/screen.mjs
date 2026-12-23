@@ -45,13 +45,15 @@ const results = [];
 async function open({save, settings = {}, size = [1440, 810], block = false}) {
   const context = await browser.newContext({viewport:{width:size[0], height:size[1]}});
   const page = await context.newPage();
-  page.setDefaultTimeout(120000);
+  page.setDefaultTimeout(75000);
+  page.on('console', m => { if (['error', 'warning'].includes(m.type())) console.log(m.text().slice(0, 300)); });
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));
   await page.addInitScript(({save, settings}) => {
     if (save) localStorage.setItem('afterlight.game.v1', JSON.stringify(save));
     localStorage.setItem('afterlight.settings.v1', JSON.stringify(settings));
   }, {save, settings});
+  page.on('response', r => { if (r.status() >= 400) console.log(r.status(), r.url().slice(url.length)); });
   if (block) await page.route('**/assets/voices/**', route => route.abort());
   await page.goto(url);
   return page;
@@ -123,6 +125,29 @@ const steps = {
     assert.equal(await scene(page), offered(quiet.choices)[0].to);
     assert.deepEqual(page.errors, []);
   },
+  async 'controller chooses'() {
+    const page = await open({save:saveAt(quiet.id), settings:{muted:true}});
+    await page.evaluate(() => {
+      window.pad = {axes:[0, 0], buttons:Array.from({length:17}, () => ({pressed:false}))};
+      navigator.getGamepads = () => [window.pad];
+      window.dispatchEvent(new Event('gamepadconnected'));
+    });
+    const tap = async button => {
+      for (const pressed of [true, false]) {
+        await page.evaluate(([button, pressed]) => { window.pad.buttons[button] = {pressed}; }, [button, pressed]);
+        await page.waitForTimeout(250);
+      }
+    };
+    await page.locator('[data-do=resume]').click();
+    await page.locator('.dilemma.placed').waitFor();
+    await tap(0); // the first press only shows where you are
+    assert.equal(await scene(page), quiet.id);
+    assert.equal(await page.locator('.dilemma .answer:focus').count(), 1);
+    await tap(15);
+    await tap(0);
+    await page.waitForFunction(id => document.querySelector('#screen').dataset.scene !== id, quiet.id);
+    assert.equal(await scene(page), offered(quiet.choices)[1].to);
+  },
   async 'time limit ends in the story default'() {
     const page = await open({save:saveAt(timed.id), settings:{muted:true}});
     await page.locator('[data-do=resume]').click();
@@ -151,7 +176,13 @@ const only = process.env.ONLY?.split(',');
 for (const [name, step] of Object.entries(steps)) {
   if (only && !only.some(part => name.includes(part))) continue;
   try { await step(); results.push('ok   ' + name); }
-  catch (error) { results.push('FAIL ' + name + ': ' + error.message.split('\n').slice(0, 6).join(' / ')); }
+  catch (error) {
+    results.push('FAIL ' + name + ': ' + error.message.split('\n').slice(0, 6).join(' / '));
+    for (const page of browser.contexts().flatMap(c => c.pages())) {
+      console.log('page errors:', page.errors.join(' | ') || 'none');
+      await page.screenshot({path:resolve(out, 'fail-' + results.length + '.jpg'), type:'jpeg', quality:80}).catch(() => {});
+    }
+  }
   console.log(results.at(-1));
   for (const context of browser.contexts()) await context.close();
 }

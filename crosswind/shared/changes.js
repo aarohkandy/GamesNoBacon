@@ -20,7 +20,7 @@ export const CHANGES = {
     { id: 'column', name: 'Water column', kind: 'ice', trigger: { shoot: { x: -4, y: 1.5, z: -8, r: .45, hp: 60 } },
       zone: { minX: -8.5, maxX: .5, minZ: -12.5, maxZ: -3.5, x: -4, z: -8, r: 4.5 }, line: 'the water column has burst. The yard is ice.' },
     { id: 'drift', name: 'Snow ledge', kind: 'close', crush: true, trigger: { shoot: { x: -32, y: 3.4, z: -7.75, r: .4, hp: 50 } },
-      zone: { minX: -34, maxX: -30, minZ: -9, maxZ: -7.6 }, boxes: [{ kind: 'drift', x: -32, z: -8.3, w: 4, d: 1.4, y: 0, h: .95 }], line: 'the snow ledge is down on Cliff Walk.' }
+      zone: { minX: -36, maxX: -27.3, minZ: -9, maxZ: -7.6 }, boxes: [{ kind: 'drift', x: -31.65, z: -8.3, w: 8.7, d: 1.4, y: 0, h: .95 }], line: 'the snow ledge is down on Cliff Walk.' }
   ],
   cape: [
     { id: 'net', name: 'Cargo net', kind: 'close', crush: true, trigger: { shoot: { x: 0, y: 3.2, z: 19.2, r: .35, hp: 60 } },

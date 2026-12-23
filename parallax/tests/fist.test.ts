@@ -214,6 +214,15 @@ describe('fist bursts', () => {
     expect(crossed.right.at!.x).toBeCloseTo(.8, 1)
     expect(crossed.left.at!.x).toBeCloseTo(.2, 1)
   })
+  it('counts a side throw that hides the fist for a moment, and nothing when a hand just leaves', () => {
+    // the fist sweeps outwards, is lost for 200 ms, and returns open further along its path
+    const x = (t: number) => ramp(t, .5, .92, 600, 1100)
+    const side = run(t => t > 850 && t < 1050 ? [] : [hand({ x: x(t), o: t < 300 ? 1.8 : t < 850 ? 1.0 : 1.85 })], 1600)
+    expect(bursts(side.events)).toHaveLength(1)
+    for (const gone of [1000, 1100]) {
+      expect(bursts(run(t => t > gone ? [] : [hand({ x: x(t), o: t < 300 ? 1.8 : 1.0 })], 3200).events)).toEqual([])
+    }
+  })
   it('raises a shield for a flat still upright palm and drops it on a fist', () => {
     const { events } = run(t => [hand({ y: .35, o: t < 1500 ? 1.85 : 1.0 })], 2000)
     const shield = events.filter(e => e.type === 'shield')

@@ -9,7 +9,7 @@ ROLES = {
     'sil': dict(seeds=[(1, .80), (27, .45)], age=35, female=1, freckles=1, eye=(.27, .34, .25), brow=(.075, .036, .018), browline=(.18, .12), scarf=(.012, .030, .034),
                 shape=dict(ear=.76, earup=.45, tip=(.35, -.65), hook=.25, thin=.10, planes=.20, crease=.18, jaw=-.55, cheek=.20, bone=.45,
                            hollow=.10, chin=-.1, point=.03, eyes=.16, eyesize=1.09, lips=1.08, short=.93, girth=1.08)),
-    'mara': dict(seeds=[(85, .85), (ODA, .55)], age=34, female=1, freckles=0, eye=(.20, .14, .09), brow=(.016, .010, .007), browline=(-.28, -.05), browk=1.35, scarf=(.035, .012, .010),
+    'mara': dict(seeds=[(85, .85), (ODA, .55)], age=34, female=1, freckles=0, eye=(.20, .14, .09), brow=(.016, .010, .007), browline=(-.28, -.05), browk=1.35, scarf=(.19, .11, .025),
                  shape=dict(ear=.80, earup=.35, tip=(.20, -.40), thin=.14, planes=.22, crease=.16, jaw=-.40, bone=.30,
                             hollow=.12, point=.08, chin=.15, eyesize=1.04, mouth=1.13, lips=.80, pout=.38, short=.98, girth=1.06)),
     'teo': dict(seeds=[(39, .95), (ODA, .50)], age=27, female=0, freckles=0, eye=(.22, .15, .09), brow=(.022, .013, .008), browline=(-.2, .15), browk=1.5, scarf=(.045, .010, .008),
@@ -166,7 +166,7 @@ def shape_field(v, p):
         Q[:, 1] += (1 - f) * t * smooth(0, 1.6, t) * smooth(-13.5, -8.0, y) * front
     return (Q - v).astype(np.float32)
 
-CLOSE = [1.3, .34]  # blink: upper lid travel, lower lid rise (cm)
+CLOSE = [1.16, .17]  # blink: upper lid travel, lower lid rise (cm)
 
 def seal_lids(m, N, size=1):
     """a shaped eye needs its own blink: push closed lids (and lashes) out to clear the eyeball"""

@@ -430,6 +430,7 @@ export function createAudio(arena = 'cape') {
   let space, score
   // A match ending outlasts the results screen, so it gets its own gain to fade with it.
   let musicOut, finale
+  let calm = false, endingUntil = 0
   let heard = -Infinity
   let inside = false
   let closed = false
@@ -576,7 +577,8 @@ export function createAudio(arena = 'cape') {
         if (space) {
           const own = !distance && !opts.at
           space.step(opts.surface, {
-            own, gain: opts.walk ? 0.4 : 1, wet: opts.surface === 'asphalt' ? 0.3 : 0,
+            // Another player's feet are information: 4 dB up on your own mix.
+            own, gain: (opts.walk ? 0.4 : 1) * (own ? 1 : 1.6), wet: opts.surface === 'asphalt' ? 0.3 : 0,
             ...(opts.at ? { at: opts.at, wall: opts.wall } : { pan, distance })
           })
           break
@@ -661,6 +663,7 @@ export function createAudio(arena = 'cape') {
             finale.connect(musicOut)
             player = createScore(ctx, new URL('/score/', location.href), finale)
           }
+          if (!opts.match) endingUntil = ctx.currentTime + 13
           score.set(null).then(() => player.sting(sting)).catch(err => console.warn('Could not play the score.', err))
           return
         }
@@ -692,6 +695,12 @@ export function createAudio(arena = 'cape') {
     if (finale && (phase === 'finished' ? state.remaining < 3 : phase !== 'live')) {
       finale.gain.setTargetAtTime(0, now, 0.6)
       finale = null
+    }
+    // Footsteps are information: quiet layers sit 4 dB under the rest. Endings keep full level.
+    const hushed = layer === 'quiet' && !finale && now >= endingUntil
+    if (hushed !== calm) {
+      calm = hushed
+      musicOut?.gain.setTargetAtTime(calm ? 0.22 : 0.35, now, 0.5)
     }
     if (lastPhase !== phase) {
       ambience.gain.setTargetAtTime(phase === 'menu' ? 0.065 : 0.036, now, 0.75)

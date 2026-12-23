@@ -259,7 +259,7 @@ export default async function tower(kit) {
     roof(under, r, { x: Math.sin(a) * d, z: Math.cos(a) * d, y: WATER + .6 + r() * 3.5, w: 4 + r() * 3, len: 5 + r() * 5, rise: 1.6 + r() * 1.6, turn: r() * PI, lit: r() < .4 ? (r() < .5 ? 1 : -1) : 0 });
   }
   under.build(group, { shadows: false });
-  L.createCity(kit, group, {
+  L.createCity(kit, group, { haze: true, pane: 1.7,
     waterY: WATER, seed: 41,
     arcs: [[0, -46, 70, 0, 2], [-44, 0, 70, PI / 2, 2], [44, 0, 70, -PI / 2, 2], [0, 46, 70, PI, 2],
       [0, -80, 150, 0, 3], [-76, 0, 130, PI / 2, 3], [76, 0, 130, -PI / 2, 3], [0, 80, 150, PI, 3],

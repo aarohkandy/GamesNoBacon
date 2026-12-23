@@ -49,5 +49,5 @@ export function surfaceAt(mapId, x, z) {
     for (const cz of curbDrains) if (Math.abs(z - cz) < .46) return 'metal'
   }
   // Same field the street shader draws. Splash only where the water has depth.
-  return groundAt(x, z) > .53 && groundAt(x, z, 1) < .5 ? 'puddle' : 'asphalt'
+  return groundAt(x, z) > .52 && groundAt(x, z, 1) < .5 ? 'puddle' : 'asphalt'
 }

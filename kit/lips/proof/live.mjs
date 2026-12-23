@@ -28,7 +28,7 @@ try {
   await page.waitForFunction(() => window.ready, null, { timeout: 60000 })
   await page.evaluate(([w, m]) => window.open_(w, m), [who, mood])
   const jpg = url => Buffer.from(url.split(',')[1], 'base64')
-  const parts = [], whites = []
+  const parts = [], whites = [], holed = []
   if (takes[0] === 'stills') {   // lid variants: blink, squint
     for (const [i, [b, s]] of [[0, 0], [1, 0], [1.15, 0]].entries())
       await writeFile(out.replace(/\.mp4$/, `-lid${i}.jpg`), jpg(await page.evaluate(([x, y]) => window.lids(x, y), [b, s])))
@@ -38,6 +38,7 @@ try {
     const count = await page.evaluate(i => window.take(i), id)
     for (let i = 0; i < count; i++) {
       const shot = await page.evaluate(m => window.frame(m), mood)
+      if (shot.hole) holed.push(shot.hole)
       if (shot.open > .2) whites.push([shot.white, `take ${n} frame ${i} open ${shot.open.toFixed(2)}`])
       await writeFile(join(tmp, `${n}-${String(i).padStart(4, '0')}.jpg`), jpg(shot.jpg))
     }
@@ -52,6 +53,11 @@ try {
     const usual = whites[whites.length >> 1][0], black = whites.filter(w => w[0] < usual * .45)
     console.log('eye white with the lid open: darkest', whites.slice(0, 3).map(w => w[0].toFixed(0) + ' (' + w[1] + ')').join(', '), 'median', usual.toFixed(0))
     if (black.length) { console.log('FAIL black eyes:', black.length, 'frames'); process.exitCode = 1 }
+    console.log('frames with green showing inside the mouth:', holed.length, holed.length ? 'worst ' + Math.max(...holed) + ' px' : '')
+    if (holed.length) {
+      process.exitCode = 1
+      await writeFile(out.replace(/\.mp4$/, '-hole.jpg'), jpg(await page.evaluate(() => window.worstHole())))
+    }
     await writeFile(join(tmp, 'parts.txt'), parts.join('\n'))
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(tmp, 'parts.txt'), '-c', 'copy', out])
     console.log('wrote', out)

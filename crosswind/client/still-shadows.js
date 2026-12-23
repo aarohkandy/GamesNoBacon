@@ -4,7 +4,8 @@
 // redrawn the first time something joins or leaves the still set.
 import * as THREE from 'three'
 
-export function stillShadows(renderer, light) {
+// `always` are groups whose contents move by nature, never worth keeping.
+export function stillShadows(renderer, light, always = []) {
   const shadows = renderer.shadowMap, draw = shadows.render, clear = renderer.clear
   const still = new Map(), movers = new WeakSet()
   const standing = [], moving = []
@@ -13,15 +14,17 @@ export function stillShadows(renderer, light) {
   // Everything about a mesh that could change its shadow without it being skinned.
   function stamp(mesh) {
     const e = mesh.matrixWorld.elements, geo = mesh.geometry
-    let sum = geo.id * 7 + (geo.attributes.position.version ?? 0) + geo.drawRange.count % 1e7
+    const range = geo.drawRange.count
+    let sum = geo.id * 7 + (geo.attributes.position.version ?? 0) + (range === Infinity ? -1 : range)
     if (mesh.isInstancedMesh) sum += mesh.count * 13 + mesh.instanceMatrix.version * 17
     for (let i = 0; i < 16; i++) sum = sum * 1.0001 + e[i] * (i + 1)
     return sum
   }
-  function visit(node) {
+  function visit(node, live) {
     if (!node.visible) return
+    live ||= always.includes(node)
     if (node.castShadow && node.isMesh) {
-      if (node.isSkinnedMesh || movers.has(node)) moving.push(node)
+      if (live || node.isSkinnedMesh || movers.has(node)) moving.push(node)
       else {
         const now = stamp(node)
         let entry = still.get(node)
@@ -43,7 +46,7 @@ export function stillShadows(renderer, light) {
       }
     }
     const children = node.children
-    for (let i = 0; i < children.length; i++) visit(children[i])
+    for (let i = 0; i < children.length; i++) visit(children[i], live)
   }
 
   const casting = (list, on) => { for (let i = 0; i < list.length; i++) list[i].castShadow = on }
@@ -52,7 +55,7 @@ export function stillShadows(renderer, light) {
     if (!shadows.needsUpdate || !lights.length || !scene.isScene) return draw.call(this, lights, scene, camera)
     scan++
     found = standing.length = moving.length = 0
-    visit(scene)
+    visit(scene, false)
     // Something that stood here last time is gone or hidden.
     if (found !== still.size) {
       for (const [mesh, entry] of still) if (entry.scan !== scan) still.delete(mesh)
@@ -61,6 +64,7 @@ export function stillShadows(renderer, light) {
     const map = light.shadow.map
     if (!map || !kept || kept.width !== map.width || kept.height !== map.height) stale = true
     if (stale) {
+      shadows.redraws = (shadows.redraws ?? 0) + 1
       casting(moving, false)
       draw.call(this, lights, scene, camera)
       casting(moving, true)

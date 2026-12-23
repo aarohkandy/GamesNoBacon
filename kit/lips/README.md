@@ -56,10 +56,12 @@ closure reaches a sealed mouth; 93% of p/b land on a real dip in the sound. Nobo
 
 ## Proof
 `node kit/lips/test.mjs` plays every take through `lips.js` (closures, mood handed back, head and eyes come to rest).
-`python3 kit/farm.py run afterlight --scale 1 -- node kit/lips/proof/live.mjs` films the game's own actor saying two
-takes, with sound, to `proof/live.mp4` (args: who, mood, take ids, output).
+`python3 kit/farm.py run afterlight --scale 1 --no-build -- node kit/lips/proof/live.mjs` films the game's own actor saying
+two takes under the b-7 close-up light, with sound, to `proof/live.mp4` (args: who, mood, take ids or `stills` for the
+lid check, output). It fails if the white of an open eye ever goes dark. Upload of a new head can take several minutes.
 `python3 kit/lips/proof/compose.py --plot ...` draws loudness against jaw and lips for one take.
 
 ## Known gaps
 No breath before a line that starts at once: the film would have to hold the audio 0.3 s and pass a negative time.
-Shut lids leave a thin slit of eye on the new heads (mesh, not curves).
+No frame time measured on a Mac. If an eye ever turns black: a lid morph was held more open than skin.js's own blink,
+which also shades the eyeball; `lips.js` must never write less than what was underneath.

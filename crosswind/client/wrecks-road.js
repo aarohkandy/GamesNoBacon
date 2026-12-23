@@ -2,8 +2,8 @@ import { Color } from 'three'
 
 const charcoal = 0x252528, seam = 0x101014, tire = 0x2c2c2c, steel = 0x9da4a6
 const lead = 0x494c4e, ash = 0x837771, groove = 0x332e2e, nickel = 0xc7c6be
-const lens = 0x374b56, oxide = 0xc0a490, hot = new Color(3.7,.26,.018), ember = new Color(1.8,.064,.009)
-const { PI, cos, sin, sqrt, abs, min, max } = Math
+const lens = 0x374b56, hot = new Color(3.7,.26,.018), ember = new Color(1.8,.064,.009)
+const { PI, cos, sin, abs, max } = Math
 
 // Form the rubbers around the axle with curved shoulder rings. Recessed brake
 // discs, hub flanges and open rims make the wheels legible through the spokes.
@@ -54,68 +54,6 @@ function wheel(b, side, x, r, z, commercial, ruined) {
   }
 }
 
-function roadBody(b, style) {
-  const { van, width, length, axles, radius, color, broken } = style
-  const w = width*.5, l = length*.5, wheelArch = radius + .072
-  const y = van ? 1.12 : .862
-  const x = van ? w-.216 : w-.153
-  const fenderW = w - .062
-  const sill = van ? .29 : .208
-  const axle = z => axles.reduce((q,r)=>abs(r-z)<abs(q-z) ? r : q)
-  const arc = z => {
-    const dz = abs(z-axle(z))
-    return dz > wheelArch ? sill : radius + sqrt(max(0, wheelArch**2-dz**2))
-  }
-  const breadth = z => fenderW - (.134 * max(0,abs(z)-l+.65)**1.3) - (van ? .05 : .034) * cos(z*2)
-  const hip = z => y + .043*cos(z*1.26+.68) - (van ? .08 : .065)*max(0,z-l+1.02)
-  b.box(0,(y+sill)*.5-.04,0,(x-radius*.32)*2,y-sill-.028,length-.475,groove,'rubber',.077)
-  b.box(0,.228,0,width*.63,.145,length-.43,charcoal,'rubber')
-  const steps = []
-  for (const az of axles) {
-    steps.push(az-wheelArch-.008)
-    for (let i=0;i<=12;i++) steps.push(az-wheelArch*cos(i*PI/12))
-    steps.push(az+wheelArch+.008)
-  }
-  for (let z=-l+.045;z<l-.04;z+=.3) steps.push(z)
-  steps.push(l-.065)
-  steps.sort((a,b)=>a-b)
-  for (const side of [-1,1]) {
-    const rows = []
-    for (const z of steps) {
-      const R = arc(z), Y = hip(z), X = side*breadth(z)
-      const D = Y - R
-      rows.push([
-        [X*.91,R+.014,z], [X,R,z], [X*1.008,R+min(.045,D*.17),z],
-        [X*.995,Y-D*.31,z], [X*1.006,Y-D*.23,z], [X*.98,Y-.019,z], [X*.90,Y,z]
-      ])
-    }
-    b.strip(rows,color)
-    b.box(side*fenderW*.998,sill+.027,0,.068,.074,axles[1]-axles[0]-2*wheelArch-.034,
-      broken ? ash : lead, 'trim', .024)
-    for (const az of axles) {
-      const wheelRows = []
-      for (let i=0;i<=16;i++) {
-        const t = i*PI/16
-        const z = az + wheelArch*cos(t), X = side*breadth(z)
-        wheelRows.push([[X*.94, radius + (wheelArch-.018)*sin(t),z],
-          [X*1.015,radius+wheelArch*sin(t),z],[X*1.01,radius+(wheelArch+.026)*sin(t),z+.026*cos(t)]])
-      }
-      b.strip(wheelRows,van ? charcoal : broken ? ash : 0x65717b, 'trim')
-      b.onAxle=true
-      wheel(b,side,x,radius,az,van,broken)
-      b.onAxle=false
-    }
-    for (const z of [axles[0] + wheelArch+.067, .09, axles[1]-wheelArch-.036]) {
-      const X = breadth(z) * side
-      b.line([[X*.997,sill+.05,z],[X*1.002,y-.16,z],[X*1.009,hip(z)-.043,z+.038]],.013,.009,seam,'rubber')
-    }
-    for (const z of van ? [.93] : [-.846,.30]) {
-      b.box(side*breadth(z)*1.014,hip(z)-.113,z,.036,.046,.181,seam,'rubber',.012)
-      b.box(side*breadth(z)*1.025,hip(z)-.11,z,.034,.024,.153,steel,'trim',.01)
-    }
-  }
-}
-
 function plate(b,x,y,z,code,side=1) {
   b.box(x,y,z,.49,.115,.026,0x232021,'rubber',.015)
   b.box(x,y,z+side*.017,.463,.092,.014,0xc4b594,'paint')
@@ -129,71 +67,6 @@ function plate(b,x,y,z,code,side=1) {
       const up = k < 2
       b.box(X + (up ? (left ? -.012 : .012) : 0),y+(up ? 0 : .019*(k-3)),z+side*.027,
         up ? .007 : .028, up ? .051 : .007,.004,charcoal,'rubber')
-    }
-  }
-}
-
-function carFront(b, broken) {
-  // Curved front valance and a detached bumper held by one bent bracket.
-  for (const side of [-1,1]) {
-    b.box(side*.733,.535,2.197,.408,.39,.24,broken ? ash : 0x586572,'paint',.081)
-    b.box(side*.705,.623,2.297,.436,.221,.091,0x231d1b,'rubber',.046)
-    const x = side*.69
-    b.cyl(x,.67,2.3,.148,.12,'z',broken ? ash : 0x222326,'paint',18,.12)
-    b.ring(x,.67,2.365,.128,.017,'z',broken ? ash : nickel,'trim',21)
-    b.cyl(x,.67,2.362,.115,.024,'z',broken && side<0 ? seam : 0x879395,'glass',21,.09)
-    if (!broken || side>0) b.cyl(x,.67,2.38,.04,.008,'z',broken ? 0x453933 : 0xf8db92,broken ? 'trim' : 'hot',13)
-    b.box(side*.711,.295,2.302,.433,.115,.134,broken ? oxide : nickel,'trim',.033,[.036,side*.16,side*-.054])
-    b.box(side*.644,.298,2.376,.109,.151,.044,lead,'rubber',.018)
-    if (broken && side===1) {
-      b.line([[.826,.36,2.32],[.905,.16,2.377],[.818,.042,2.486]],.034,.029,steel,'trim')
-    }
-  }
-  b.box(0,.62,2.263,.62,.5,.11,0x17191b,'rubber',.1)
-  for (let i=-7;i<=7;++i) {
-    const x = i*.037
-    const dz = .03*(1-abs(i)/8)
-    b.rail([x,.41+.3*x*x,2.328+dz],[x*1.01,.85-.9*x*x,2.319+dz],
-      i%3===0?.016:.011,.013,broken ? 0x846d5d : steel,'trim')
-  }
-  b.line([[-.31,.42,2.34],[-.29,.78,2.34],[-.15,.865,2.35],[0,.88,2.355],[.15,.865,2.35],[.29,.78,2.34],[.31,.42,2.34]],.032,.026,nickel)
-  b.line([[0,.42,2.37],[0,.89,2.37]],.02,.02,nickel)
-  b.box(0,.293,2.318,1.044,.135,.126,broken ? ash : steel,'trim',.022,[0,.016,-.027])
-  plate(b,-.015,.305,2.39,42891)
-  b.box(0,.184,2.198,1.64,.078,.216,groove,'rubber',.021)
-}
-
-function carHood(b,color,broken) {
-  for (const side of [-1,1]) {
-    const rows=[]
-    for (let i=0;i<=12;i++) {
-      const f = i / 12, z = .914 + f*1.391
-      const cross = []
-      const width = .869 - .028*f + .022*sin(f*PI)
-      // A warped and torn bonnet exposes the engine bay below the flame core.
-      const hole = broken ? .07+.23*sin(f*PI)+.055*sin(f*19.7+side) : 0
-      const lift = broken ? (.096+.126*sin(PI*f*1.4))*(1-f) : 0
-      for (const t of [0,.21,.56,.74,.82,.92,1]) {
-        const x = side*(hole+(width-hole)*t)
-        const fold = broken ? (sin(x*15+z*7.2)*.036+sin(z*18.4)*.023)*(1-t*.6) : 0
-        const y = .884-.077*f-.042*f*f + .028*(1-t*t) + lift*(1-t) + fold
-        cross.push([x,y,z])
-      }
-      cross.push([side*(width+.04),.81-f*.106,z])
-      rows.push(cross)
-    }
-    b.strip(rows,color)
-    b.line(rows.map(row=>row[4]),.012,.012,broken ? 0x655349 : steel)
-    if (broken) {
-      b.line(rows.map(row=>row[0]),.028,.025,0xbdae96,'char')
-      b.line(rows.slice(1,9).map(row=>[row[0][0]*.91,row[0][1]-.046,row[0][2]]),.015,.018,hot,'hot')
-    }
-  }
-  if (broken) {
-    b.box(0,.738,1.59,.623,.108,1.405,0x392c22,'rubber')
-    for (let i=0;i<11;i++) {
-      b.box((b.rand()-.5)*.49,.804+b.rand()*.08,.97+b.rand()*1.14,
-        .036+b.rand()*.062,.069,.31,i%4 ? 0xac9382 : ember,i%4 ? 'char' : 'hot',0,[b.rand()*.8,b.rand(),0])
     }
   }
 }
@@ -221,83 +94,107 @@ function cabinSeats(b, front, van, broken) {
   }
 }
 
+// A 1940s saloon: a narrow upright body, a bulbous roof that runs down into the
+// boot, big separate mudguards, running boards, a tall nose and pod headlamps.
 export function buildWagon(b,v) {
   b.locate(v,2.05,1.44,4.75)
   const broken = v.burning
-  const color = [0x2a2b2e,0x2f3a30,0x46241f,0x27313f][v.tone % 4]
-  roadBody(b,{van:false, width:2.05, length:4.75, axles:[-1.44,1.472],radius:.332,color,broken})
-  carHood(b,color,broken)
-  carFront(b,broken)
-  cabinSeats(b,.161,false,broken)
-  b.box(0,.82,-.2,1.716,.044,2.11,charcoal,'rubber',.02)
-  // Separate swept mudguards over each wheel, joined by a running board.
+  const color = [0x1f2024,0x243026,0x3c1c18,0x1c2533][v.tone % 4]
+  const skin = broken ? 'char' : 'paint', chrome = broken ? ash : nickel
+  b.box(0,.31,0,1.3,.2,4.1,charcoal,'rubber',.05)
+  b.onAxle=true
+  for (const s of [-1,1]) for (const az of [-1.44,1.472]) wheel(b,s,.86,.36,az,false,broken)
+  b.onAxle=false
   for (const s of [-1,1]) {
-    for (const [az,from,to] of [[1.472,-.04,.92],[-1.44,.03,.97]]) {
-      const rows=[]
-      for (let i=0;i<=10;i++) {
-        const t=(from+(to-from)*i/10)*PI, z=az+.5*cos(t), y=.34+.45*sin(t)
-        rows.push([[s*.8,y-.02,z],[s*.9,y+.055,z],[s*.99,y+.035,z],[s*1.022,y-.07,z]])
-      }
-      b.strip(rows,color,broken?'char':'paint')
-      b.line(rows.map(row=>row[3]),.022,.022,broken ? ash : steel)
+    // Mudguards: z and crown height, swept from the nose down into the running board.
+    for (const line of [[[2.22,.5],[2.08,.74],[1.82,.88],[1.47,.93],[1.14,.86],[.9,.68],[.72,.46],[.58,.33]],
+      [[-.56,.33],[-.76,.57],[-1.04,.82],[-1.44,.92],[-1.82,.85],[-2.08,.68],[-2.24,.46]]]) {
+      const rows = line.map(([z,y]) => [[s*.6,y-.07,z],[s*.74,y+.025,z],[s*.91,y+.005,z],
+        [s*.995,y-.075,z],[s*1.022,max(.27,y-.17),z]])
+      b.strip(rows,color,skin)
+      b.line(rows.map(row => row[4]),.02,.02,broken ? lead : color,skin)
     }
-    b.box(s*.93,.27,.016,.19,.05,1.93,charcoal,'rubber',.018)
-    b.line([[s*1.018,.3,-.95],[s*1.018,.3,.98]],.018,.018,broken ? ash : nickel)
+    b.box(s*.885,.29,.01,.27,.055,1.2,charcoal,'rubber',.02)
+    b.line([[s*1.018,.32,-.56],[s*1.018,.32,.58]],.02,.02,chrome)
   }
-  // Upright pillars under a rounded roof, two doors a side.
+  // Lower body and rounded boot: z, half width, waist, floor.
+  const hull = [[.96,.66,.99,.36],[.55,.74,1.01,.34],[-.9,.75,1.01,.34],[-1.5,.73,.99,.44],[-1.98,.66,.9,.5],[-2.24,.52,.7,.52]]
+  const shell = hull.map(([z,w,waist,floor]) => [[-w*.9,floor,z],[-w,floor+.11,z],[-w*1.035,(floor+waist)*.52,z],
+    [-w*.98,waist-.07,z],[-w*.86,waist,z],[0,waist+.035,z],[w*.86,waist,z],[w*.98,waist-.07,z],
+    [w*1.035,(floor+waist)*.52,z],[w,floor+.11,z],[w*.9,floor,z]])
+  b.strip(shell.slice(1),color,skin)
+  // The scuttle and door area stay open on top so the seats and flames show.
+  b.strip(shell.slice(0,2).map(row => row.slice(0,5)),color,skin)
+  b.strip(shell.slice(0,2).map(row => row.slice(6)),color,skin)
+  const tail = shell.at(-1)
+  for (let k=1;k<tail.length;k++) b.face([[0,.62,-2.27],tail[k-1],tail[k]],color,skin)
+  // Tall narrow bonnet between the wings.
+  const hood = [[.96,.6,1.05],[1.5,.5,1.02],[2.02,.39,.95],[2.25,.31,.87]].map(([z,w,top]) =>
+    [[-w,.42,z],[-w,top-.24,z],[-w*.82,top-.08,z],[-w*.42,top,z],[0,top+.015,z],
+      [w*.42,top,z],[w*.82,top-.08,z],[w,top-.24,z],[w,.42,z]])
+  b.strip(hood,color,skin)
+  b.line(hood.map(row => row[4]),.016,.016,chrome)
+  for (const s of [-1,1]) {
+    for (let i=0;i<7;i++) b.box(s*(.57-i*.026),.73,1.12+i*.1,.014,.2,.035,0x101010,'rubber')
+    // Headlamp pods riding on the wings.
+    b.cyl(s*.66,.94,1.99,.06,.24,'z',color,skin,16,.125)
+    b.ring(s*.66,.94,2.12,.115,.017,'z',chrome,'trim',20)
+    b.cyl(s*.66,.94,2.118,.103,.022,'z',broken && s<0 ? seam : 0x879395,'glass',20,.08)
+    if (!broken || s>0) b.cyl(s*.66,.94,2.136,.04,.008,'z',broken ? 0x453933 : 0xf8db92,broken ? 'trim' : 'hot',12)
+    b.box(s*.7,.62,-2.3,.09,.13,.05,0x6e2320,'glass',.03)
+  }
+  // Upright grille with a rounded chrome shell.
+  b.box(0,.62,2.24,.56,.46,.08,0x131416,'rubber',.1)
+  for (let i=-6;i<=6;i++) b.rail([i*.038,.42,2.3],[i*.03,.84-.004*i*i,2.3],.011,.014,broken ? 0x846d5d : steel,'trim')
+  b.line([[-.29,.4,2.29],[-.3,.7,2.29],[-.22,.85,2.29],[0,.9,2.3],[.22,.85,2.29],[.3,.7,2.29],[.29,.4,2.29]],.045,.035,chrome)
+  b.line([[0,.42,2.32],[0,.9,2.32]],.022,.022,chrome)
+  for (const [z,h] of [[2.36,.36],[-2.33,.42]]) {
+    const d = z > 0 ? -1 : 1
+    b.line([[-.97,h,z+d*.17],[-.62,h,z+d*.03],[0,h,z],[.62,h,z+d*.03],[.97,h,z+d*.17]],.075,.085,chrome)
+  }
+  plate(b,0,.27,2.37,42891)
+  plate(b,0,.68,-2.27,54178,-1)
+  // Small upright side windows with a thick rear quarter.
   for (const s of [-1,1]) {
     const e = (x,y,z) => [s*x,y,z]
-    const base = [e(.912,.849,1.06),e(.919,.875,.08),e(.913,.89,-.86),e(.9,.88,-1.34)]
-    const roof = [e(.716,1.35,.5),e(.75,1.385,.05),e(.748,1.372,-.79),e(.72,1.3,-1.06)]
-    for (let i=0;i<4;i++) {
-      b.rail(base[i],roof[i],i===3?.16:.07,i===3?.15:.075,color,'paint')
-      if (i===3) continue
-      if (i===2) { b.face([base[i],roof[i],roof[i+1],base[i+1]],color,broken?'char':'paint'); continue }
-      if (!broken) b.face([base[i],roof[i],roof[i+1],base[i+1]],lens,'glass')
-      else {
-        const p=base[i],q=base[i+1]
-        for(let j=0;j<4;j++) {
-          const z=p[2]+(q[2]-p[2])*(j/4)
-          b.face([e(.89,.86,z),e(.882,.869,z-.14),e(.864,.91+b.rand()*.13,z-.08)],0x62747b,'glass')
-        }
+    const base = [e(.73,1.0,.76),e(.745,1.01,.02),e(.745,1.01,-.74)]
+    const top = [e(.625,1.34,.46),e(.66,1.375,.02),e(.655,1.36,-.7)]
+    for (let i=0;i<3;i++) {
+      b.rail(base[i],top[i],i===2?.1:.065,.075,color,skin)
+      if (i===2) continue
+      if (!broken) b.face([base[i],top[i],top[i+1],base[i+1]],lens,'glass')
+      else for (let j=0;j<3;j++) {
+        const z = base[i][2]+(base[i+1][2]-base[i][2])*(j/3)
+        b.face([e(.74,1.0,z),e(.735,1.01,z-.13),e(.72,1.04+b.rand()*.12,z-.07)],0x62747b,'glass')
       }
     }
-    b.line(base,.029,.024,broken ? lead : nickel)
-    b.line(roof,.044,.04,broken ? lead : steel)
-    b.line([e(.861,.86,1.0),e(.99,.936,.84),e(1.0,.948,.85)],.03,.03,lead)
-    b.box(s*.98,.97,.85,.09,.09,.13,broken ? ash : color,'paint',.035,[0,s*.27,.07])
-    b.box(.74*s,.66,-2.29,.11,.15,.07,0x6e2320,'glass',.035)
-    b.cyl(.612*s,.197,-2.284,.044,.173,'z',steel,'trim',13)
+    b.line(base,.03,.026,chrome)
+    b.line(top,.05,.045,color,skin)
+    b.strip([[base[2],top[2]],[e(.74,1.0,-1.2),e(.64,1.22,-1.22)],[e(.73,.99,-1.55),e(.6,1.08,-1.55)]],color,skin)
+    b.line([[s*.772,.42,.88],[s*.775,.96,.86]],.012,.012,seam,'rubber')
+    b.line([[s*.78,.4,.02],[s*.775,.99,.02]],.012,.012,seam,'rubber')
+    b.box(s*.79,.88,.14,.025,.035,.14,chrome,'trim')
   }
-  // The roof runs straight down into a humped boot: z, crown, edge, half width.
-  const back = [[.52,1.385,1.335,.72],[.2,1.435,1.37,.74],[-.3,1.45,1.378,.75],[-.8,1.428,1.366,.748],
-    [-1.12,1.34,1.262,.75],[-1.45,1.19,1.09,.78],[-1.8,1.055,.94,.81],[-2.08,.965,.85,.82],[-2.24,.85,.77,.8]]
-  const rows = back.map(([z,crown,edge,w],i) => [-1,-.915,-.735,-.44,0,.44,.735,.915,1].map(u => {
-    const sag = broken && i<4 ? (.11*sin(i/3*PI)*cos(u*1.55)+.03*cos(i*5+u*3)*(1-abs(u))) : 0
-    return [u*w, edge+(crown-edge)*(1-u*u)-sag, z]
+  // Bulbous roof flowing down into the boot: z, crown, edge, half width.
+  const crest = [[.46,1.44,1.34,.625],[.1,1.52,1.375,.66],[-.45,1.53,1.375,.665],[-.95,1.46,1.33,.66],
+    [-1.3,1.32,1.2,.64],[-1.56,1.17,1.075,.6],[-1.82,1.03,.95,.52]]
+  const roof = crest.map(([z,crown,edge,w],i) => [-1,-.93,-.72,-.4,0,.4,.72,.93,1].map(u => {
+    const sag = broken && i<4 ? (.1*sin(i/3*PI)*cos(u*1.55)+.025*cos(i*5+u*3)*(1-abs(u))) : 0
+    return [u*w, edge+(crown-edge)*(1-u**4)-sag, z]
   }))
-  b.strip(rows,color,broken?'char':'paint')
-  for (const s of [-1,1]) {
-    // Flanks of the boot, from the body top up to the roof edge.
-    const flank = back.slice(4).map(([z,,edge,w]) => [[s*.91,.86,z],[s*w,max(edge,.8),z]])
-    b.strip(flank,color,broken?'char':'paint')
+  b.strip(roof,color,skin)
+  // Split windscreen, the mark of the decade.
+  if (!broken) {
+    b.face([[-.72,1.0,.8],[.72,1.0,.8],[.6,1.34,.47],[-.6,1.34,.47]],lens,'glass')
+    b.face([[-.36,1.33,-1.3],[.36,1.33,-1.3],[.38,1.2,-1.55],[-.38,1.2,-1.55]],lens,'glass')
+  } else for (const s of [-1,1]) {
+    b.face([[s*.61,1.33,.47],[s*.72,1.02,.79],[s*.64,1.05,.74],[s*.62,1.19,.6]],0x59696c,'glass')
+    b.line([[s*.55,1.02,.86],[s*.22,1.06,.8],[s*.06,1.03,.85]],.016,.021,charcoal,'trim')
+    b.line([[s*.33,1.04,.98],[s*.26,1.07,1.9]],.016,.018,hot,'hot')
   }
-  b.box(0,1.34,.52,1.46,.055,.07,color,'paint')
-  b.box(0,.6,-2.2,1.74,.44,.14,color,'paint',.07)
-  b.box(0,.316,-2.259,1.785,.11,.12,broken ? lead : nickel,'trim',.045)
-  b.line([[-.02,1.04,-1.84],[-.02,.74,-2.28]],.022,.018,broken ? ash : nickel)
-  plate(b,0,.55,-2.283,54178,-1)
-  if(!broken) {
-    b.face([[-.899,.855,1.08],[.899,.855,1.08],[.715,1.34,.52],[-.715,1.34,.52]],lens,'glass')
-    b.face([[-.44,1.305,-1.2],[.44,1.305,-1.2],[.47,1.145,-1.56],[-.47,1.145,-1.56]].map(([x,y,z]) => [x,y+.035,z]),lens,'glass')
-    b.rail([0,.86,1.085],[0,1.345,.52],.03,.026,steel,'trim')
-  } else {
-    for (const s of [-1,1]) {
-      b.face([[s*.701,1.33,.51],[s*.878,.893,1.03],[s*.781,.93,.93],[s*.773,1.1,.74]],0x59696c,'glass')
-      b.face([[s*.692,1.325,.52],[s*.357,1.325,.52],[s*.5,1.27,.6]],0x54646c,'glass')
-      b.line([[s*.62,.897,1.11],[s*.258,.942,1.04],[s*.071,.903,1.1]],.016,.021,charcoal,'trim')
-    }
-  }
+  b.rail([0,1.02,.805],[0,1.36,.47],.04,.035,color,skin)
+  for (const s of [-1,1]) b.rail([s*.73,1.0,.8],[s*.615,1.345,.46],.06,.055,color,skin)
+  cabinSeats(b,.02,false,broken)
 }
 
 // The server's 'van' footprint, drawn as a 1940s bonneted dock lorry under a laced canvas tilt. It fills the

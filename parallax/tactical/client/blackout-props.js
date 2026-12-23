@@ -74,16 +74,25 @@ export function washing(add, rod, from, to) {
     const flat = new Float32Array(keep.length*3)
     keep.forEach((v, i) => {
       const x = p.getX(v), y = p.getY(v), low = .5 - y/h
-      flat.set([x*(1 - .1*low) + .02*low*Math.sin(y*11 + seed),
-        y - h/2 - .012*Math.abs(Math.sin(x*26 + seed)),
-        low*(.05*Math.sin(x*21 + seed + y*5) + .03*Math.sin(x*47 - y*9))], i*3)
+      const big = shirt ? 1 : 2.2
+      flat.set([x*(1 - .1*low*big) + .02*low*Math.sin(y*11 + seed),
+        y - h/2 - .012*big*Math.abs(Math.sin(x*26 + seed)) - (shirt ? 0 : .09*low*low*Math.sin(x*7 + 1)),
+        low*big*(.05*Math.sin(x*21 + seed + y*5) + .03*Math.sin(x*47 - y*9)) + (shirt ? 0 : .045*Math.sin(x*16 + 2.))], i*3)
     })
     const cloth = new T.BufferGeometry()
     cloth.setAttribute('position', new T.BufferAttribute(flat, 3))
     cloth.setAttribute('uv', new T.BufferAttribute(new Float32Array(keep.length*2), 2))
     cloth.computeVertexNormals()
     const top = at(t)
-    add('tarp', cloth.rotateY(yaw).translate(top.x, top.y - .012, top.z), tint)
+    // Thin cloth: the folds read dark, and whatever burns behind it glows through the middle.
+    const shade = new Float32Array(keep.length)
+    for (let i = 0; i < keep.length; i++) {
+      const x = flat[i*3]/w, y = flat[i*3+1]/h + .5, z = flat[i*3+2]
+      shade[i] = (.55 + 4*Math.abs(z)) * (shirt ? 1 : .45 + 1.4*Math.exp(-(x*x*11 + (y - .45)*(y - .45)*7)))
+    }
+    const hung = add('tarp', cloth.rotateY(yaw).translate(top.x, top.y - .012, top.z), tint)
+    const c = hung.attributes.color
+    for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i)*shade[i], c.getY(i)*shade[i], c.getZ(i)*shade[i])
     for (const s of [-1, 1]) {
       const peg = top.clone().addScaledVector(along, s*w*.36)
       rod('planks', [peg.x, peg.y + .045, peg.z], [peg.x, peg.y - .045, peg.z], .012, 0xc0a070, 4)
@@ -93,7 +102,7 @@ export function washing(add, rod, from, to) {
   hang(.2, .5, .46, 0xd8cdb4, true, 1)
   hang(.37, .46, .42, 0x8fa3ad, true, 4)
   hang(.53, .42, .4, 0xc9a45c, true, 8)
-  hang(.77, .95, 1.05, 0xb9b4a6, false, 2)
+  hang(.77, .95, 1.05, 0x737c86, false, 2)
 }
 
 const HALF = Math.PI/2

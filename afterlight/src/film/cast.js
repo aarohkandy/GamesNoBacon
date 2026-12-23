@@ -21,9 +21,19 @@ const capture = () => captured ??= loadMotion(new URL('../../assets/motion/', im
   .catch(error => (console.warn('Afterlight motion missing', error), {}));
 const PACE = {walk:1.3, run:2.9}; // the m/s that film.js calls rate 1
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp;
-/** @type {[string, (v:number) => number][]} */
-const lidRest = ['Left', 'Right'].flatMap(side => [
-  ['eyeBlink' + side, v => Math.max(v, .2)], ['eyeSquint' + side, () => .15], ['eyeWide' + side, () => 0]]);
+// Resting eyelids. The mood's drooped lids come on top of every blink value: that droop is taken back
+// (only a sad line keeps a little), and these two, narrower in the eye, are held a touch wider.
+const OPEN = new Set(['teo', 'mara']);
+function restLids(name, mesh) {
+  const d = mesh.morphTargetDictionary, v = mesh.morphTargetInfluences, wide = OPEN.has(name);
+  for (const side of ['Left', 'Right']) {
+    const blink = d['eyeBlink' + side], squint = d['eyeSquint' + side], open = d['eyeWide' + side];
+    let shut = 0;
+    if (blink !== undefined) v[blink] = shut = Math.max(wide ? .07 : 0, (v[blink] - .2) / .8);
+    if (squint !== undefined) v[squint] = wide ? .05 : .04;
+    if (open !== undefined) v[open] = wide ? .12 * (1 - shut) : 0;
+  }
+}
 const forward = new T.Vector3(), aim = new T.Vector3(), point = new T.Vector3(), gaze = new T.Vector3();
 const delta = new T.Quaternion(), parent = new T.Quaternion(), turn = new T.Quaternion();
 const euler = new T.Euler(0, 0, 0, 'YXZ');
@@ -255,11 +265,8 @@ export async function createActor(name, {silhouette = false} = {}) {
         if (stress > .02) morph('browInnerUp', stress * .22, true);
       }
       inhale = lips.apply(speech, dt).breath; // reads what is on the face as what lies underneath
-      // the eyes have the last word: wide-open lids read as a doll, stacked squints shut them
-      if (face) for (const mesh of faces) for (const [key, rest] of lidRest) {
-        const i = mesh.morphTargetDictionary[key], v = mesh.morphTargetInfluences;
-        if (i !== undefined) v[i] = rest(v[i]);
-      }
+      // the eyes have the last word: rest is open, stacked squints shut them, wide-open reads as a doll
+      if (face) for (const mesh of faces) restLids(name, mesh);
     },
     dispose() {
       mixer.stopAllAction();

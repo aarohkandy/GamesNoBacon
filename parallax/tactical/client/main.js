@@ -172,6 +172,7 @@ async function startStory(opts) {
       onDone: () => endStory()
     })
     sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
+    warmUp()
   } catch (err) {
     source?.dispose()
     thrown = false
@@ -180,6 +181,20 @@ async function startStory(opts) {
   } finally {
     if (mine === attempt) connecting = false
   }
+}
+
+// One of each of the crew, a burst and a shield, drawn once before the night starts.
+function warmUp() {
+  const { pose } = story.run.state, ahead = [-Math.sin(pose.yaw), -Math.cos(pose.yaw)]
+  const { flash } = renderer.world
+  if (crew.alive?.()) return
+  ;['prybar', 'prybar', 'prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line'].forEach((kind, i) =>
+    crew.spawn(kind, pose.x + ahead[0] * 6 + (i - 4) * .6 * ahead[1], pose.z + ahead[1] * 6 - (i - 4) * .6 * ahead[0]))
+  crew.update(.016, { player: pose, slow: 1 })
+  flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
+  renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
+  crew.reset()
+  flash.reset()
 }
 
 function useMouse() {

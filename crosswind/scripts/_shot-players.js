@@ -23,10 +23,10 @@ const inspection = `
       window.holdInspection = true
     }
     const me = survey.players[0]
+    survey.coats ??= survey.players.filter((p, i) => i && p.team === 'b')
     Object.assign(me, { bot:false, gun:'vector', primary:'vector', ammo:25, team:'a', alive:true }, cam)
-    for (const [i, p] of survey.players.entries()) {
-      if (!i) continue
-      const a = actors[i-1]
+    for (const p of survey.players.slice(1)) {
+      const a = actors[survey.coats.indexOf(p)]
       p.hidden = !a
       if (a) Object.assign(p, { alive:true, hp:100, crouch:false, aim:false, vx:0, vz:0, pitch:0, gun:'vector', reload:0, lastShot:-99, grounded:true, y:0 }, a)
     }
@@ -62,12 +62,11 @@ try {
   // A clear 30 m lane on the north side (the south street is barricaded).
   const me = { x:-7, z:-27, yaw:Math.PI, pitch:-0.08 }
   const at = (dx, d, extra = {}) => ({ team:'b', x:-7+dx, z:-27+d, yaw:0, ...extra })
-  // Coat bodies only (team b). Ids ending 2 and 6 build as women.
   const lane = { ...me, x:-7.7 }
   const views = {
-    eight: [lane, [at(.1, 8, { id:'104', yaw:.35 }), at(-1.2, 8, { id:'102', yaw:-.3 })]],
-    hands: [{ ...lane, pitch:-.12 }, [at(-.1, 2.3, { id:'104', yaw:.6 }), at(-.75, 2.2, { id:'102', yaw:.4 }),
-      at(-1.4, 2.3, { id:'108', yaw:-.4, gun:'pulse' }), at(-2.0, 2.4, { id:'106', yaw:-.6, gun:'pulse' })]],
+    eight: [lane, [at(.1, 8, { yaw:.4 }), at(-1.2, 8, { yaw:-.3 })]],
+    hands: [{ ...lane, pitch:-.12 }, [at(.05, 2.4, { yaw:.6 }), at(-.5, 2.3, { yaw:.4 }), at(-1.05, 2.4, { yaw:0, gun:'pulse' }),
+      at(-1.6, 2.3, { yaw:-.4, gun:'pulse' }), at(-2.15, 2.5, { yaw:-.6 })]],
   }
   for (const [name, [cam, actors]] of Object.entries(views)) {
     if (only && !only.includes(name)) continue

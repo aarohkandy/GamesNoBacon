@@ -167,7 +167,6 @@ export default async function quay(kit) {
   for (const z of [-10.2, -13.2]) rod(batch, 'timber', [3.02, 0, z], [3.0, 1.75, z], .045);
   rod(batch, 'timber', [3.0, 1.72, -10.05], [3.0, 1.72, -13.35], .035);
   for (let i = 0; i < 7; i++) batch.add('rope', new T.SphereGeometry(.075, 10, 8), { p: [3.0, .92 + Math.sin(i * 2.3) * .06, -10.45 - i * .43], tint: 0xd8b890 });
-  coat(batch, [-5.02, 1.3, -10.4], PI / 2);
   mug(batch, 'tin', [-4.34, .93, -5.42]);
   // A skiff tied off below the quay with a lamp still burning in it, and another adrift.
   for (const [x, z, turn] of [[6.4, -11.5, 1.75], [9.5, -3.5, .6]]) {
@@ -468,25 +467,6 @@ function handcart(batch, r, at, turn) {
 }
 
 // A heavy coat left on a hook.
-export function coat(batch, [x, y, z], turn) {
-  const place = new T.Matrix4().makeRotationY(turn).setPosition(x, y, z);
-  const hang = (top, bottom, len, px, py, lean) => {
-    const g = new T.CylinderGeometry(top, bottom, len, 26, 8);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.atan2(p.getZ(i), p.getX(i)), low = .5 - p.getY(i) / len;
-      const fold = 1 + (Math.sin(a * 7 + 1) * .14 + Math.sin(a * 3 + 2) * .1) * low + .05 * Math.sin(p.getY(i) * 21 + a * 3);
-      p.setXYZ(i, p.getX(i) * fold, p.getY(i), p.getZ(i) * fold * .42);
-    }
-    g.computeVertexNormals();
-    batch.add('wool', g, { matrix: place.clone().multiply(new T.Matrix4().makeRotationZ(lean).setPosition(px, py, 0)) });
-  };
-  hang(.15, .25, .86, 0, 0, 0);
-  hang(.045, .15, .12, 0, .48, 0);
-  for (const s of [-1, 1]) hang(.065, .048, .68, s * .21, .06, s * .09);
-  batch.add('iron', box(.04, .04, .1), { matrix: place.clone().multiply(new T.Matrix4().makeTranslation(0, .56, -.04)) });
-}
-
 export function mug(batch, name, [x, y, z]) {
   batch.add(name, cyl(.045, .04, .095, 16, true), { p: [x, y, z] });
   batch.add(name, new T.TorusGeometry(.028, .007, 6, 12), { p: [x + .05, y, z] });

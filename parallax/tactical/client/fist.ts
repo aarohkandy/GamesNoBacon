@@ -474,8 +474,13 @@ export function createFistDetector(options: FistOptions = {}) {
       if (!track?.seen) continue
       const last = track.seen
       all.forEach((s, i) => {
-        const d = Math.hypot(s.wrist.x - last.wrist.x, s.wrist.y - last.wrist.y)
         const armed = charged(track)
+        // A fist thrown to the side vanishes for a moment (edge-on, blurred) and comes back where it was
+        // heading, which can be well away from where it was last seen.
+        const gap = t - track.t
+        const ahead = armed && gap > cfg.continuity && gap <= cfg.riseMs ? gap / 1000 : 0
+        const d = Math.min(Math.hypot(s.wrist.x - last.wrist.x, s.wrist.y - last.wrist.y),
+          Math.hypot(s.wrist.x - last.wrist.x + track.x.slope() * aspect * ahead, s.wrist.y - last.wrist.y - track.y.slope() * ahead))
         const near = t - track.t <= cfg.continuity
           ? d <= cfg.wristJump * last.S && Math.abs(s.S / last.S - 1) <= cfg.sizeJump * (armed ? 2 : 1)
           : d <= (armed ? cfg.returnArmed : cfg.returnDist) * last.S

@@ -52,7 +52,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
       vec3 ray = toFlash / max(away, .001);
       float cone = smoothstep(.68, .88, dot(-ray, retroDir));
       float back = smoothstep(.95, .992, dot(ray, normalize(cameraPosition - vRetroPos)));
-      totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * clamp(1.4 - away / 45., 0., 1.);
+      totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * .13 * clamp(1.4 - away / 45., 0., 1.);
     }`)
   // Exposure for whoever stands close: inverse square from the hand turns black wool pale grey inside 7 m.
   // The include stays literal so a material's own patch of this chunk still finds it.
@@ -69,7 +69,7 @@ const HOLD = .08, TRAVEL = .075, DROPS = 350, FROZEN = .45, EMBERS = 46
 const KINDS = {
   spark: { life: .34, tau: .07, peak: 26, angle: .5, reach: 11 },
   full: { life: .42, tau: .13, peak: 800, angle: 1.04, reach: 0 },
-  big: { life: .5, tau: .16, peak: 1000, angle: 1.22, reach: 0 },
+  big: { life: .66, tau: .19, peak: 1800, angle: 1.34, reach: 62 },
   other: { life: .3, tau: .06, peak: 140, angle: .8, reach: 34 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -182,8 +182,8 @@ export function createFlash(scene, overlay) {
   spot.shadow.needsUpdate = true
   const shadowMatrices = spot.shadow.updateMatrices.bind(spot.shadow)
   let shadowFar = 60
-  spot.shadow.updateMatrices = lamp => {
-    const front = lamp.distance
+  spot.shadow.updateMatrices = light => {
+    const lamp = /** @type {THREE.SpotLight} */ (light), front = lamp.distance
     lamp.distance = shadowFar
     shadowMatrices(lamp)
     lamp.distance = front
@@ -263,7 +263,7 @@ export function createFlash(scene, overlay) {
       const d = .9 + Math.random() ** 1.5 * 10
       const r = Math.sqrt(Math.random()) * .75 * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
-      const w = .001 + Math.random() ** 4 * .0022
+      const w = .0012 + Math.random() ** 4 * .0026
       matrix.compose(at, spin, size.set(w, w * (3 + Math.random() ** 2 * 8), w))
       drops.setMatrixAt(i, matrix)
       const away = at.distanceTo(from)
@@ -321,7 +321,7 @@ export function createFlash(scene, overlay) {
     const tap = !shot.big && shot.range <= 12
     const kind = shot.big ? KINDS.big : tap ? KINDS.spark : KINDS.full
     // The source is the hand, held a little out to its side: what it hits casts shadow you can see.
-    from.set((hand || .25) * .75, -.62, -.25).applyMatrix4(camera.matrixWorld)
+    from.set((hand || .25) * 1.15, -.9, -.2).applyMatrix4(camera.matrixWorld)
     const strength = tap || shot.big ? 1 : THREE.MathUtils.clamp(shot.range / 28, .8, 1.35)
     // a held lance is tight and hot in the middle; a tap barely spills
     begin(kind, shot.full, true, kind.peak * strength, kind.reach || shot.range * 1.3, tap ? [] : hand ? [hand] : [-1, 1],
@@ -399,17 +399,18 @@ export function createFlash(scene, overlay) {
     if (own && ember.side) palm.copy(ember.palm[ember.side < 0 ? 0 : 1])
     else if (own) palm.copy(ember.palm[0]).add(ember.palm[1]).multiplyScalar(.5)
     glow.color.copy(tone)
-    glow.intensity = own ? level * (flood ? .03 : .012) : 0
-    // just off the thumb side and above: it rakes the fingers instead of hiding behind the hand
+    glow.intensity = own ? level * (flood ? .016 : .006) : 0
+    // just off the palm: the hot spot, falling off along the fingers
     glow.position.copy(palm)
-    glow.position.x -= (ember.side || 0) * .055
-    glow.position.y += .035
+    glow.position.x -= (ember.side || 0) * .03
+    glow.position.z += .025
     core.visible = warm > 0 || (own && alive && level > .04)
     core.position.copy(palm)
-    core.position.z -= .02
-    core.scale.setScalar((flood ? .055 : .024) * (.5 + .5 * envelope))
-    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 3.2 : 2))
-    const wall = flood ? level * (own ? shape === KINDS.big ? 4 : 3 : 1) : 0
+    core.position.x -= (ember.side || 0) * .006
+    core.position.z += .012
+    core.scale.setScalar((flood ? .027 : .013) * (.6 + .4 * envelope))
+    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 5 : 3))
+    const wall = flood ? level * (own ? shape === KINDS.big ? 4.4 : 2.4 : 1) : 0
     burstLight.burst.value.set(tone.r * wall, tone.g * wall, tone.b * wall, front)
     burstLight.burstAt.value.copy(from)
     bounce.color.copy(tone)
@@ -430,11 +431,11 @@ export function createFlash(scene, overlay) {
       puff.material.opacity = (flood ? .3 : .14) * Math.min(1, t * 12) * Math.max(0, 1 - age / .9)
     }
 
-    retro.retroPower.value = level * 1.6
+    retro.retroPower.value = level * 3
     drops.visible = rain < FROZEN || warm > 0
-    drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(1.25)
+    drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(4)
     spill.color.copy(tone)
-    drops.material.opacity = rain < FROZEN ? .7 * (1 - (rain / FROZEN) ** 4) * Math.min(1, envelope * 3) : 0
+    drops.material.opacity = rain < FROZEN ? .85 * (1 - (rain / FROZEN) ** 4) * Math.min(1, envelope * 3) : 0
 
     let flying = warm > 0
     for (const [i, mote] of motes.entries()) {
@@ -494,7 +495,7 @@ export function createFlash(scene, overlay) {
       }
       animate(dt)
       // After your own burst the night is blacker than before, then the street comes back over a second.
-      const dark = own && full && shape !== KINDS.spark && !reduced
+      const dark = own && full && (shape === KINDS.full || shape === KINDS.big) && !reduced
         ? THREE.MathUtils.smoothstep(age, .22, .4) * (1 - THREE.MathUtils.smoothstep(age, .65, 1.6)) : 0
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base

@@ -41,12 +41,12 @@ function paving(group, mirror, uniforms) {
   // Courses of setts run across the street, except the runs laid along each rail
   // and the two channel courses under the kerbs.
   const cuts = [-40,-roadEdge,-roadEdge+.44,-stripe-.31,-stripe+.31,stripe-.31,stripe+.31,roadEdge-.44,roadEdge,40]
-  panels('avenue','cobbles',cuts.slice(1).map((x1,i) => [cuts[i],-40,x1,40,0,i % 2]),1,0xc3c9d0)
+  panels('avenue','cobbles',cuts.slice(1).map((x1,i) => [cuts[i],-40,x1,40,0,i % 2]),1,0xaab2bd)
   const paving = []
   for (const [start,end] of blocks) {
     paving.push([-38,start,-roadEdge,end,pavement],[roadEdge,start,38,end,pavement])
   }
-  panels('quays','stone',paving,.69,0xffffff,false,true).color.setRGB(2.3, 2.4, 2.55)
+  panels('quays','stone',paving,.69,0xffffff,false,true).color.setRGB(1.7, 1.8, 1.95)
   for (const r of rooms) {
     const rect = [[r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2,roomHeight]]
     if (r.id === 'bar') panels(r.id,'timber',rect,.084,0x9e7050)

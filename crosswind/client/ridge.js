@@ -8,9 +8,9 @@ import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
 
 const snow = 0xf7fbff, pearl = 0xebe7d7, rock = 0x87909a
 const iron = 0x273946, steel = 0x58727e, trim = 0x304853, slate = 0x40545f
-const teak = 0x9d603e, fir = 0x593d30, copper = 0xbf7746, gold = 0xffb34e
+const teak = 0x8f6a52, fir = 0x55433a, copper = 0xbf7746, gold = 0xffb34e
 const orange = 0xf1632a, teal = 0x218298, amber = 0xfbd494
-const colors = [0xb04e32, 0x35727d, 0xc49965, 0x8a4030]
+const colors = [0x93654f, 0x42707a, 0xb59a74, 0x77574a]
 const cases = [0xc7622f, 0x647885, 0x9f896a]
 const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 
@@ -18,34 +18,34 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.18
+  renderer.toneMappingExposure = 1.2
   key.position.copy(ridgeSun)
-  // Blue dusk: the last of the sun grazes the snow, the station lamps take over.
-  key.color.set(0xffd9c2)
-  key.intensity = 2.6
+  // Sun just gone: a last pink graze, blue shade, and the station lamps take over.
+  key.color.set(0xffa088)
+  key.intensity = 1.75
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
-  hemi.color.set(0xbcd2ee)
-  hemi.groundColor.set(0xaeb4c6)
-  hemi.intensity = 2.7
-  scene.fog.color.set(0x8fa6c4)
-  scene.fog.near = 20
-  scene.fog.far = 200
+  hemi.color.set(0x8098d6)
+  hemi.groundColor.set(0x6c688c)
+  hemi.intensity = 1.7
+  scene.fog.color.set(0x2c3a5c)
+  scene.fog.near = 18
+  scene.fog.far = 195
   if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   for (const light of overlay.children) {
     if (light.isDirectionalLight) {
       light.position.copy(ridgeSun)
-      light.color.set(0xffdcc8)
+      light.color.set(0xffb292)
       light.intensity = 1.5
     } else if (light.isHemisphereLight) {
-      light.color.set(0xbccfee)
-      light.groundColor.set(0x6a7288)
+      light.color.set(0x8aa4dc)
+      light.groundColor.set(0x56607a)
       light.intensity = 1.5
     }
   }
-  // The compressor hall is roofed: two real lamps under its tube fittings.
+  // The compressor hall is roofed: warm lamps that leave its corners to the dark.
   for (const z of [-1.5, -6, -11.5]) {
-    const lamp = new PointLight(0xffc084, 52, 14, 2)
+    const lamp = new PointLight(0xffc084, 44, 11, 2)
     lamp.position.set(20.2, 3.1, z)
     scene.add(lamp)
   }

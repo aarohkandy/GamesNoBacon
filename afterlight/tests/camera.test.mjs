@@ -28,6 +28,7 @@ test('the eight moments and the market have a camera on a line that exists, and 
 const heads = {
   returns:[[-.58,1.59,-.35],[.57,1.67,-.34]], wick:[[.53,1.59,1.15],[.03,1.67,-.5]], home:[[.53,1.59,1.15],[.03,1.67,-.5]],
   recording:[[2,1.61,-2.96]],
+  stairs:[[-2.23,1.58,-3.3]],
 };
 test('no face takes more than a fifth of the frame height', () => {
   for (const [id, people] of Object.entries(heads)) for (const m of Object.values(moves[id])) for (const end of [m.from, m.to]) {

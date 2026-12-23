@@ -2,7 +2,7 @@
 // (game.city mask and hit points); this file only watches and draws.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CHANGES } from '../shared/changes.js'
+import { CHANGES, inZone } from '../shared/changes.js'
 import { scanMaps } from './materials.js'
 import { buildBlaze, fireOut } from './fires.js'
 import { flood } from './footing.js'
@@ -837,29 +837,35 @@ function drapedNet(into, mat, side) {
       19.25 + side * (a[0] + (b[0] - a[0]) * t + (n + 1) * .03))
   }
   const run = (points, r) => into.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 2, r, 5), mat, 0, 0, 0)
-  // The lower edge rides up in places, so the crates show under it.
-  const hem = x => total - Math.max(0, Math.sin(x * 1.25 + side * 2.2)) * 1.7
-  const gap = .66, slope = .8, base = -3.9 - 7 * gap
-  for (const lean of [-1, 1]) for (let x0 = base; x0 < 3.9 - base - 3.9; x0 += gap) {
+  // A cargo net is lines from one lifting ring, spread over the load, with slack rope hung between them.
+  const ends = [-3.86, -3.1, -2.05, -1.4, -.45, .5, 1.3, 2.3, 2.95, 3.86]
+  const radial = (end, d) => at(end * Math.min(1, d / 1.5) ** .6, d)
+  const knot = new THREE.SphereGeometry(.07, 7, 5)
+  const tie = v => into.add(knot.clone(), mat, v.x, v.y, v.z)
+  for (const end of ends) {
     const points = []
-    for (let d = 0; d <= total; d += .16) {
-      const x = x0 + lean * d * slope
-      if (x >= -3.92 && x <= 3.92 && d <= hem(x)) points.push(at(x, d))
-    }
-    if (points.length > 2) run(points, .02)
+    for (let d = 0; d < total; d += .14) points.push(radial(end, d))
+    points.push(radial(end, total))
+    run(points, .04)
   }
-  const knot = new THREE.SphereGeometry(.043, 6, 4)
-  for (let m = 1; m * gap / 2 / slope < total; m++) {
-    const d = m * gap / 2 / slope
-    for (let x = base + m * gap / 2; x < 3.92; x += gap) {
-      if (x < -3.92 || d > hem(x)) continue
-      const p = at(x, d)
-      into.add(knot.clone(), mat, p.x, p.y, p.z)
+  for (let k = 0; k < ends.length - 1; k++) for (const [j, level] of [1.2, 1.85, 2.5, total - .3].entries()) {
+    const points = []
+    for (let n = 0; n <= 8; n++) {
+      const u = n / 8, lean = (hash(k * 7 + j + side + 2) - .5) * .4
+      const d = level + lean * (u - .5) + Math.sin(u * Math.PI) * (.18 + hash(k + j * 5) * .24)
+      const x = ends[k] + (ends[k + 1] - ends[k]) * u
+      points.push(radial(x, Math.min(total, d)))
     }
+    run(points, .03)
+    tie(points[0])
+    tie(points[8])
   }
-  const edge = []
-  for (let x = -3.92; x <= 3.93; x += .245) edge.push(at(x, hem(x)))
-  run(edge, .045)
+  if (side > 0) into.add(new THREE.TorusGeometry(.2, .05, 8, 20), mat, 0, 2.52, 19.25, Math.PI / 2, 0, 0)
+  // Slack heaped on the paving.
+  for (const [i, x] of [-2.7, .8, 2.9].entries()) for (let n = 0; n < 3; n++) {
+    into.add(new THREE.TorusGeometry(.3 - n * .05, .035, 6, 22), mat, x + n * .09, .05 + n * .05, 19.25 + side * (1.45 + hash(i + n) * .2),
+      Math.PI / 2 + (hash(i * 3 + n) - .5) * .25, 0, 0)
+  }
 }
 
 // The cargo net slung under the Portico. Cut it and eight metres of crates shut the passage.
@@ -1030,10 +1036,39 @@ function buildSluice(scene, puffs) {
     if (i % 3 === 0) afloat.box(timber, .62, .14, .46, x + .5, .03, z + .35, 0, hash(i + 8) * 6, .05)
   }
   const flotsam = afloat.group('flotsam')
+  // Walls that stand in the flood are dark to a hand above it, with a ragged tide line.
+  const tide = canvasTexture(512, 64, (g, w, h) => {
+    g.fillStyle = 'rgba(10,8,6,.72)'
+    g.beginPath(); g.moveTo(0, h)
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, 8 + hash(x) * 16)
+    g.lineTo(w, h); g.fill()
+    g.fillStyle = 'rgba(214,230,222,.85)'
+    for (let x = 0; x < w; x += 6) g.fillRect(x, 40 + hash(x + 3) * 3, 6, 3)
+  })
+  const damp = new THREE.MeshStandardMaterial({ map: tide, transparent: true, depthWrite: false, roughness: .12, polygonOffset: true, polygonOffsetFactor: -4 })
+  const tides = new THREE.Group()
+  tides.name = 'Change / tide line'
+  // South house face, then the planter's three wet sides.
+  for (const [x, z, yaw, width] of [[9, 14.88, Math.PI, 10], [11.55, 10.42, 0, 3.6], [9.73, 9.7, -Math.PI / 2, 1.4], [13.37, 9.7, Math.PI / 2, 1.4]]) {
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(width, .52), damp)
+    band.position.set(x, .26, z)
+    band.rotation.y = yaw
+    tides.add(band)
+  }
+  // Rings spread from whatever stands in the water: legs, the drifting timber, the sluice itself.
+  const ringShape = new THREE.RingGeometry(.88, 1, 40)
+  ringShape.rotateX(-Math.PI / 2)
+  const rings = Array.from({ length: 36 }, () => {
+    const ring = new THREE.Mesh(ringShape, new THREE.MeshStandardMaterial({ color: 0xc5ddd4, roughness: .1, transparent: true, depthWrite: false }))
+    ring.visible = false
+    scene.add(ring)
+    return ring
+  })
+  scene.add(tides)
   scene.add(water.mesh, wet.mesh, flotsam)
   const sprays = [spray(scene, 2200, [16.2, .2, 13], [-3.4, 2.5, 0], [.5, .5, .8], .72, 61),
     spray(scene, 600, [15.4, .1, 13], [-1.2, 1.5, 0], [1.2, .9, 1.6], .4, 1999)]
-  return function update(age, t, dt) {
+  return function update(age, t, dt, pending, game) {
     const open = age > 0
     const turned = open ? smooth(0, 1.4, age) : 0
     wheel.rotation.z = turned * 9
@@ -1046,6 +1081,18 @@ function buildSluice(scene, puffs) {
     wet.mesh.scale.set(water.mesh.scale.x * 1.06, 1, water.mesh.scale.z * 1.12)
     flotsam.visible = age > 2.5
     flotsam.position.y = level + Math.sin(t * 1.4) * .012
+    tides.visible = age > 2
+    const wading = (game?.players || []).filter(p => p.alive && p.y < .5 && inZone(zone, p))
+    const stirred = age > 2.5 ? [...wading.map(p => [p.x, p.z]), [15.9, 13], [13.2, 12.4], [11.6, 14.2], [10.4, 11.9]] : []
+    rings.forEach((ring, i) => {
+      const spot = stirred[i >> 1]
+      ring.visible = !!spot
+      if (!spot) return
+      const phase = (t * .7 + (i & 1) * .5 + (i >> 1) * .37) % 1
+      ring.position.set(spot[0], level + .006, spot[1])
+      ring.scale.setScalar(.24 + phase * .8)
+      ring.material.opacity = .75 * (1 - phase)
+    })
     water.ripple.offset.set(t * .06 % 1, t * .025 % 1)
     for (const s of sprays) {
       s.lines.visible = open
@@ -1115,7 +1162,7 @@ function lantern(into, x, y, z, intensity, reach) {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.04, 12, 8),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.2, .82) }))
   bulb.position.set(x, y - .02, z)
-  const light = new THREE.PointLight(0xffdcb4, intensity, reach, 2)
+  const light = new THREE.PointLight(0xffc084, intensity, reach, 2)
   // The light stands a little clear of the lamp, or the wall behind burns flat white.
   light.position.set(x + .08, y - .42, z + .24)
   return [bulb, light]
@@ -1136,27 +1183,15 @@ function buildShutter(scene, puffs) {
     for (let x = -h; x < w; x += 40) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.lineTo(x + h + 20, 0); g.lineTo(x + 20, h); g.fill() }
   })
   const hazard = new THREE.MeshStandardMaterial({ map: stripes, roughness: .55 })
-  const plate = canvasTexture(384, 176, (g, w, h) => {
-    g.fillStyle = '#e9e0c4'; g.fillRect(0, 0, w, h)
-    g.strokeStyle = '#8a2018'; g.lineWidth = 9; g.strokeRect(11, 11, w - 22, h - 22)
-    g.fillStyle = '#8a2018'; g.textAlign = 'center'; g.font = '800 56px Georgia, serif'
-    g.fillText('SHUTTER', w / 2, 82); g.font = '800 33px Georgia, serif'; g.fillText('STAND CLEAR', w / 2, 136)
+  const plate = canvasTexture(512, 256, (g, w, h) => {
+    g.fillStyle = '#10261f'; g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#efe6c8'; g.lineWidth = 10; g.strokeRect(12, 12, w - 24, h - 24)
+    g.fillStyle = '#efe6c8'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.font = '800 82px Georgia, serif'; g.fillText('SHUTTER', w / 2, 78)
+    g.font = '800 118px Georgia, serif'; g.fillText('HOLD E', w / 2, 180)
   })
-  const fixed = kit()
-  fixed.cyl(iron, .26, .26, 4.5, 20.7, 4.56, -.1, 0, 0, Math.PI / 2)
-  for (const x of [18.55, 22.85]) {
-    fixed.box(iron, .1, 4.85, .08, x, 2.42, .3)
-    fixed.box(iron, .1, 4.85, .08, x, 2.42, -.5)
-  }
-  fixed.box(iron, .42, .5, .18, 17.6, 1.15, .39)
-  // A caged lamp over the winch: you can see what it does, and what is under it.
-  fixed.box(iron, .1, .1, .34, 18.15, 2.66, .46)
-  const lit = lantern(fixed, 18.15, 2.56, .66, 5, 8)
-  cord(fixed, iron, [17.6, 1.4, .36], [18.45, 4.6, .34], .016)
-  cord(fixed, iron, [17.75, 1.4, .36], [18.6, 4.55, .34], .016)
-  scene.add(fixed.group('shutter gear'))
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(.66, .3), new THREE.MeshStandardMaterial({ map: plate, roughness: .3 }))
-  sign.position.set(17.08, 1.72, .32)
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.08, .54), new THREE.MeshStandardMaterial({ map: plate, roughness: .75 }))
+  sign.position.set(16.98, 1.76, .33)
   const spokes = kit()
   spokes.add(new THREE.TorusGeometry(.24, .028, 8, 24), red, 0, 0, 0)
   for (let i = 0; i < 3; i++) spokes.box(red, .46, .03, .03, 0, 0, 0, 0, 0, i * Math.PI / 3)
@@ -1263,9 +1298,35 @@ function buildColumn(scene, puffs) {
     }
   })
   const zone = CHANGES.ridge.find(c => c.id === 'column').zone
-  const geo = new THREE.CircleGeometry(zone.r, 72)
+  const geo = new THREE.CircleGeometry(zone.r / .9, 72)
   geo.rotateX(-Math.PI / 2)
-  const ice = groundSheet(geo, { round: true, color: 0xa4c2d8, map: cracks, opacity: .92, rough: .08, metal: .2, bump: .12 })
+  const ice = groundSheet(geo, { round: true, color: 0x6f94b4, map: cracks, opacity: .95, rough: .045, metal: .3, bump: .07 })
+  ice.mesh.material.envMapIntensity = 2.2
+  // A ridge of frozen spray marks where the sliding starts.
+  const ridge = kit()
+  const rime = snowPaint()
+  for (let i = 0; i < 170; i++) {
+    const a = i / 170 * Math.PI * 2 + hash(i) * .03, r = zone.r * (.985 + (hash(i + 1) - .5) * .045)
+    ridge.add(new THREE.IcosahedronGeometry(.06 + hash(i + 2) * .09, 0).scale(1.2, .5, 1.2), rime, Math.cos(a) * r, .01, Math.sin(a) * r, 0, hash(i + 3) * 6, 0)
+  }
+  ice.mesh.add(ridge.group('ice ridge'))
+  // One picture of the lit windows around the yard, taken when the ice first shows, is what it reflects.
+  const around = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+  const eye = new THREE.CubeCamera(.1, 90, around)
+  eye.position.set(zone.x, .45, zone.z)
+  let mirrored = false
+  ice.mesh.onBeforeRender = (renderer, world) => {
+    if (mirrored) return
+    mirrored = true
+    const shadows = renderer.shadowMap.autoUpdate
+    renderer.shadowMap.autoUpdate = false
+    ice.mesh.visible = false
+    eye.update(renderer, world)
+    ice.mesh.visible = true
+    renderer.shadowMap.autoUpdate = shadows
+    ice.mesh.material.envMap = around.texture
+    ice.mesh.material.needsUpdate = true
+  }
   ice.mesh.position.set(zone.x, .055, zone.z)
   ice.mesh.name = 'Change / ice'
   scene.add(ice.mesh)
@@ -1312,6 +1373,9 @@ function buildDrift(scene, puffs) {
   }
   fixed.box(timber, 4.2, .16, .14, -32, 3.68, -9.93)
   scene.add(fixed.group('snow shed brackets'))
+  const box = CHANGES.ridge.find(c => c.id === 'drift').boxes[0]
+  const west = box.x - box.w / 2
+  const pale = paint('timber', 0xd8b98a, 2.4)
   const roof = kit()
   for (let i = 0; i < 9; i++) roof.box(timber, .43, .08, 2.25, -1.9 + i * .475, 0, 1.12, 0, (hash(i) - .5) * .03, 0)
   roof.box(timber, 4.2, .16, .12, 0, -.06, 2.2)
@@ -1326,45 +1390,103 @@ function buildDrift(scene, puffs) {
   }
   const burden = load.group('snow load')
   shed.add(burden)
+  // Splinters: pale new wood where a board has parted.
+  const splinter = (k, x, y, z, way, seed) => {
+    for (let n = 0; n < 3; n++) {
+      const len = .14 + hash(seed + n) * .26
+      k.add(new THREE.ConeGeometry(.06, len, 4), pale, x - .13 + n * .13, y, z + way * len / 2, way * Math.PI / 2, 0, 0)
+    }
+  }
+  // What stays on the wall: the stubs of the boards.
+  const torn = kit()
+  for (let i = 0; i < 9; i++) {
+    const len = .14 + hash(i + 40) * .32, x = -33.9 + i * .475
+    torn.box(timber, .4, .08, len, x, 3.72, -9.98 + len / 2, .12 + hash(i + 41) * .3, 0, 0)
+    splinter(torn, x, 3.68, -9.98 + len, 1, i + 50)
+  }
+  const stubs = torn.group('snapped stubs')
+  // Every board snaps in two and comes down on its own, to lie tilted in the snow.
+  const boards = []
+  for (let i = 0; i < 9; i++) {
+    const cut = .85 + hash(i + 30) * .7
+    for (const [from, to] of [[.25, cut], [cut, 2.25]]) {
+      const n = boards.length, len = to - from, k = kit()
+      k.box(timber, .4, .09, len, 0, 0, 0)
+      splinter(k, 0, 0, -len / 2, -1, n + 3)
+      splinter(k, 0, 0, len / 2, 1, n + 9)
+      const mesh = k.group('broken board')
+      const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler((hash(n + 9) - .5) * 1.1, hash(n + 11) * Math.PI, (hash(n + 13) - .5) * 1.2, 'YXZ'))
+      boards.push({ mesh, rest, late: hash(n + 15) * .14,
+        from: new THREE.Vector3(-33.9 + i * .475, 3.75, -10 + (from + to) / 2),
+        to: new THREE.Vector3(-32 + ((n * .618) % 1 - .5) * 6.4, .62 + hash(n + 5) * .55, box.z + (hash(n + 7) - .5) * 1.5) })
+      scene.add(mesh)
+    }
+  }
   const chain = kit()
   cord(chain, iron, [-32, 3.72, -7.78], [-32, 4.62, -9.98], .026)
   const stay = chain.group('snow shed chain')
+  // The slide: a heap from the cliff wall to the bins, lumps over it, and thin powder round its foot.
   const down = kit()
-  heap(down, 4, .98, 1.55, -32, .48, -8.3, 4)
-  for (let i = 0; i < 30; i++) {
-    const side = i % 2 ? 1 : -1
-    down.add(new THREE.IcosahedronGeometry(.07 + hash(i) * .16, 0).scale(1.2, .6, 1), snow, -34 + hash(i + 1) * 4, .07, -8.3 + side * (.62 + hash(i + 2) * .55), hash(i) * 3, hash(i + 4) * 3, 0)
+  heap(down, box.w, .92, 1.5, box.x, .46, box.z, 4)
+  for (let i = 0; i < 190; i++) {
+    const size = .06 + hash(i + 2) ** 2 * .22, x = west + .2 + hash(i) * (box.w - .4), z = box.z + (hash(i + 1) - .5) * 1.7
+    const crown = Math.max(0, 1 - ((z - box.z) / .85) ** 2)
+    down.add(new THREE.IcosahedronGeometry(size, 0).scale(1.15, .75, 1), snow, x, .1 + crown * (.55 + hash(i + 3) * .3), z, hash(i) * 3, hash(i + 4) * 3, 0)
   }
-  for (let i = 0; i < 6; i++) down.box(timber, .2, .07, 1.3 + hash(i) * .7, -33.6 + i * .66, .75 + hash(i + 2) * .25, -8.35 + (hash(i + 3) - .5) * .4,
-    (hash(i + 5) - .5) * 1.1, (hash(i + 6) - .5) * 1.3, (hash(i + 7) - .5) * .6)
+  for (let i = 0; i < 260; i++) {
+    const side = i % 2 ? 1 : -1, far = hash(i + 62) * hash(i + 63)
+    down.add(new THREE.IcosahedronGeometry(.02 + hash(i + 60) * .06, 0).scale(1.2, .5, 1), snow,
+      west + hash(i + 61) * (box.w + .6), .03, box.z + side * (.75 + far * 2.1), 0, hash(i) * 6, 0)
+  }
   const pile = down.group('snow drift')
-  const clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.19, 0), snow, 130)
+  const sheet = new THREE.PlaneGeometry(box.w + 1.4, 4)
+  sheet.rotateX(-Math.PI / 2)
+  const powder = groundSheet(sheet, { color: 0xeef4ff, opacity: .88, rough: .95, metal: 0, bump: .5 })
+  powder.mesh.position.set(box.x, .035, box.z)
+  const clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.19, 0), snow, 160)
   clumps.frustumCulled = false
-  scene.add(shed, stay, pile, clumps)
-  const dummy = new THREE.Object3D()
-  let landed = true
-  return function update(age) {
+  scene.add(shed, stubs, stay, pile, powder.mesh, clumps)
+  const dummy = new THREE.Object3D(), level = new THREE.Quaternion()
+  let landed = true, settled = false, cloud = 0
+  return function update(age, t, dt) {
     const falling = age > .5, hit = age > .95
     const creak = age > 0 && !falling ? Math.sin(age * 55) * .02 * age : 0
-    shed.rotation.x = creak + (falling ? 1.45 * smooth(.5, .95, age) : 0)
-    burden.visible = !falling
+    shed.rotation.x = creak
+    shed.visible = !falling
+    stubs.visible = falling
+    const still = age > 1.4
+    if (!still || !settled) {
+      settled = still
+      for (const b of boards) {
+        const k = Math.max(0, Math.min(1, (age - .5 - b.late) / .42))
+        b.mesh.visible = falling
+        b.mesh.position.lerpVectors(b.from, b.to, k)
+        b.mesh.position.y = b.from.y + (b.to.y - b.from.y) * k * k
+        b.mesh.quaternion.slerpQuaternions(level, b.rest, k)
+      }
+    }
     stay.visible = !(age > 0)
-    pile.visible = hit
+    pile.visible = powder.mesh.visible = hit
     clumps.visible = falling && !hit
     if (clumps.visible) {
       for (let i = 0; i < clumps.count; i++) {
-        const t = age - .5 - hash(i + 7) * .1
-        dummy.position.set(-34 + hash(i) * 4, Math.max(.2, 3.9 - 16 * Math.max(0, t) ** 2), -9.6 + hash(i + 1) * 1.8)
-        dummy.rotation.set(t * 5 + i, t * 3, 0)
+        const time = age - .5 - hash(i + 7) * .1, spread = .55 + 1.1 * smooth(0, .45, time)
+        dummy.position.set(-32 + (hash(i) - .5) * 4 * spread, Math.max(.2, 3.9 - 16 * Math.max(0, time) ** 2), -9.6 + hash(i + 1) * 1.8)
+        dummy.rotation.set(time * 5 + i, time * 3, 0)
         dummy.scale.set(.5 + hash(i + 2), .35 + hash(i + 8) * .7, .5 + hash(i + 9))
         dummy.updateMatrix()
         clumps.setMatrixAt(i, dummy.matrix)
       }
       clumps.instanceMatrix.needsUpdate = true
     }
-    if (falling && !hit && age < 1.1) puffs.puff(-32, 2.6, -8.4, 2, 0xe8eef8, 1.2, 3, 1.4, .4)
+    // A rolling cloud of snow for as long as it is coming down, then a burst as it lands.
+    cloud -= dt
+    if (falling && age < 1.6 && cloud <= 0) {
+      cloud = .09
+      for (let n = 0; n < 3; n++) puffs.puff(-32 + (Math.random() - .5) * 6, hit ? .5 : 2.6 - (age - .5) * 3, -8.5, 1, 0xe4ebf6, 1.5, 1.2, 1.5, .5)
+    }
     if (hit && !landed && age < 2.3) {
-      for (const x of [-33.6, -32, -30.4]) puffs.puff(x, .3, -7.9, 6, 0xf2f6fc, 2, 2.6, 2.6, .65)
+      for (let x = west + .8; x < west + box.w; x += 1.7) puffs.puff(x, .3, -7.9, 4, 0xf2f6fc, 2.2, 2.4, 2.6, .65)
     }
     landed = hit
   }
@@ -1444,7 +1566,7 @@ export function buildCityChanges(scene, map = 'storm') {
           Math.atan2(camera.position.x - tag.position.x, camera.position.z - tag.position.z) + Math.sin(t * 1.3 + i) * .3,
           Math.sin(t * 2.1 + i * 2) * .07 + damage * .42)
       }
-      parts[c.id]?.(age(i), t, dt, !!(game?.city?.pending & 1 << i))
+      parts[c.id]?.(age(i), t, dt, !!(game?.city?.pending & 1 << i), game)
     })
     sparks.step(dt)
     puffs.step(dt)

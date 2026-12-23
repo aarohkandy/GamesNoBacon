@@ -2,13 +2,22 @@
 // Pictures stay on this machine (localStorage, so they survive the page reload between maps).
 const KEY = 'parallax.blackout.photos.v1'
 const W = 480, H = 270, KEEP = 12
+// A burst has not left the hand in the frame that fires it, so the shutter waits a moment.
+const WAIT = 50, TRIES = 8, BLACK = 16
+
+/** Is more than nine tenths of this RGBA picture black? */
+export function mostlyBlack(data) {
+  let black = 0
+  for (let i = 0; i < data.length; i += 4) if (Math.max(data[i], data[i + 1], data[i + 2]) < BLACK) black++
+  return black > data.length / 4 * .9
+}
 
 export function createPhotos(storage = globalThis.localStorage) {
   let list = []
   try { list = JSON.parse(storage?.getItem(KEY)) || [] }
   catch (err) { console.warn('Could not read the photographs.', err) }
   if (!Array.isArray(list)) list = []
-  let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null
+  let order = list.reduce((n, p) => Math.max(n, p.n + 1), 0), canvas = null, probe = null
 
   function keep(photo) {
     list.push(photo)
@@ -22,17 +31,24 @@ export function createPhotos(storage = globalThis.localStorage) {
     get list() { return [...list].sort((a, b) => a.n - b.n) },
     /** Is a shot of this weight still worth taking? */
     wants: p => list.length < KEEP || list.some(x => x.p <= p),
-    /** Copy the frame being drawn now. Call from the update that lights it; the copy runs after the draw. */
+    /** Photograph the light about to be drawn. A frame that is nearly all black is never kept. */
     take(label, p = 1) {
       const source = typeof document === 'undefined' ? null : /** @type {HTMLCanvasElement} */ (document.getElementById('game'))
       if (!source?.width || !this.wants(p)) return
-      const n = order++
-      queueMicrotask(() => {
+      const n = order++, from = performance.now()
+      let tries = 0
+      // Runs after the game's own frame callback, while its picture is still in the canvas.
+      const grab = () => {
+        if (performance.now() - from < WAIT) return requestAnimationFrame(grab)
         canvas ||= Object.assign(document.createElement('canvas'), { width: W, height: H })
+        probe ||= Object.assign(document.createElement('canvas'), { width: 48, height: 27 }).getContext('2d', { willReadFrequently: true })
         const scale = Math.max(W / source.width, H / source.height), w = W / scale, h = H / scale
         canvas.getContext('2d').drawImage(source, (source.width - w) / 2, (source.height - h) / 2, w, h, 0, 0, W, H)
-        setTimeout(() => keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) }), 0)
-      })
+        probe.drawImage(canvas, 0, 0, 48, 27)
+        if (!mostlyBlack(probe.getImageData(0, 0, 48, 27).data)) return setTimeout(() => keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) }), 0)
+        if (++tries < TRIES) requestAnimationFrame(grab)
+      }
+      requestAnimationFrame(grab)
     },
     clear() {
       list = []

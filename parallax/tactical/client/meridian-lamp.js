@@ -8,22 +8,30 @@ const HALF = .95, WIDE = .82
 const profile = y => WIDE * Math.pow(Math.max(0, 1 - Math.pow(y / (HALF * 1.18), 2)), .55)
 const WARM = new THREE.Color(1, .72, .42)
 
+// Clear crown glass: the pier shows through it, and only the ring edges and the glint that
+// faces you carry the core's light.
+const RINGS = 12
 function glassMaterial(power) {
   const material = new THREE.MeshStandardMaterial({
-    color: 0x6d8578, metalness: .55, roughness: .05, envMapIntensity: 2.4,
-    transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide
+    color: 0x8fb3a4, metalness: .25, roughness: .04, envMapIntensity: 1.1,
+    transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide
   })
   material.onBeforeCompile = shader => {
     shader.uniforms.lampPower = power
-    shader.fragmentShader = 'uniform float lampPower;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
+    shader.vertexShader = 'varying float vRing;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>\n vRing = (position.y - ${LENS_Y - HALF}) / ${(HALF * 2 / RINGS).toFixed(5)};`)
+    shader.fragmentShader = 'uniform float lampPower; varying float vRing;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       {
         float facing = min(1., abs(dot(normal, normalize(vViewPosition))));
-        float spark = pow(facing, 14.) * 5. + pow(1.-facing, 3.) * .7 + .12;
-        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * .75;
-        diffuseColor.a = clamp(diffuseColor.a + spark*lampPower*.3, 0., 1.);
+        float edge = pow(abs(fract(vRing)*2.-1.), 9.);
+        float glint = pow(facing, 40.);
+        float belt = 1. - .6*abs(vRing/${RINGS}.*2.-1.);
+        totalEmissiveRadiance += vec3(1.,.64,.3) * (edge*.55 + glint*1.5*belt + pow(1.-facing, 4.)*.25) * lampPower;
+        diffuseColor.a = clamp(diffuseColor.a + edge*.45 + glint*.3*lampPower + pow(1.-facing, 3.)*.3, 0., 1.);
       }`)
   }
+  material.customProgramCacheKey = () => 'great-lamp-glass'
   return material
 }
 
@@ -228,22 +236,31 @@ export function createGreatLamp() {
   brass.add(new THREE.CylinderGeometry(.06, profile(HALF) + .06, .16, 24), at(0, LENS_Y + HALF + .1, 0))
   brass.add(new THREE.SphereGeometry(.09, 12, 8), at(0, LENS_Y + HALF + .24, 0))
 
+  // Brass between the glass rings, and a ceiling that stays dark under the copper.
+  for (let i = 1; i < RINGS; i++) {
+    const v = -HALF + i * HALF * 2 / RINGS
+    brass.add(new THREE.TorusGeometry(profile(v), .014, 6, 48), at(0, LENS_Y + v, 0, 0, Math.PI / 2))
+  }
+  const ceiling = new THREE.Mesh(new THREE.CircleGeometry(1.47, 8).rotateX(Math.PI / 2).rotateY(Math.PI / 8),
+    new THREE.MeshBasicMaterial({ color: 0x0c0806 }))
+  ceiling.position.y = eaves - .02
+  group.add(ceiling)
+
   group.add(
     stone.mesh(stoneMaterial({ tide: -3 }), 'Great lamp / plinth'),
     iron.mesh(metalMaterial(0x23211f, { roughness: .5 }), 'Great lamp / iron'),
     brass.mesh(metalMaterial(0xa47c43, { metalness: .95, roughness: .34, tarnish: 0x22200f, amount: .5 }), 'Great lamp / brass'),
-    copper.mesh(metalMaterial(0x263a2f, { metalness: .35, roughness: .6, tarnish: 0x2b170c, amount: .8 }), 'Great lamp / copper'))
+    copper.mesh(metalMaterial(0x161f1a, { metalness: .3, roughness: .7, tarnish: 0x1c0f08, amount: .8 }), 'Great lamp / copper'))
 
   // The glass: stacked prisms. Belt rings bulge outward, crown rings are sharp wedges.
   const shared = { lampPower: { value: 0 }, clock: { value: 0 }, beamDir: { value: new THREE.Vector3(0, 0, -1) }, beamHalf: { value: .07 } }
   const prisms = batch()
-  const rings = 26
-  for (let i = 0; i < rings; i++) {
-    const v0 = -HALF + i / rings * HALF * 2, v1 = v0 + HALF * 2 / rings - .012, mid = (v0 + v1) / 2
-    const belt = Math.abs(mid) < .3
-    const points = belt
-      ? [[0, 0], [.035, .2], [.055, .5], [.035, .8], [0, 1]]
-      : [[0, 0], [.065, mid > 0 ? .18 : .82], [0, 1]]
+  const step = HALF * 2 / RINGS
+  for (let i = 0; i < RINGS; i++) {
+    const v0 = -HALF + i * step + .016, v1 = -HALF + (i + 1) * step - .016, mid = (v0 + v1) / 2
+    const points = Math.abs(mid) < .3
+      ? [[0, 0], [.045, .2], [.065, .5], [.045, .8], [0, 1]]
+      : [[0, 0], [.08, mid > 0 ? .18 : .82], [0, 1]]
     prisms.add(new THREE.LatheGeometry(points.map(([bulge, t]) => {
       const v = v0 + (v1 - v0) * t
       return new THREE.Vector2(profile(v) + bulge - .012, v)
@@ -253,7 +270,7 @@ export function createGreatLamp() {
   lens.renderOrder = 2
   group.add(lens)
 
-  const wick = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 12), new THREE.MeshBasicMaterial({ color: 0x050302 }))
+  const wick = new THREE.Mesh(new THREE.SphereGeometry(.055, 16, 12), new THREE.MeshBasicMaterial({ color: 0x050302 }))
   wick.position.y = LENS_Y
   wick.scale.y = 1.7
   const light = new THREE.PointLight(0xffc98a, 0, 34, 1.6)
@@ -283,7 +300,7 @@ export function createGreatLamp() {
     shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
     light.intensity = p * (34 + 30 * s)
     faces.intensity = p * 30
-    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 2.4)
+    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 16)
     aim()
   }
   set(0, 0, 0)

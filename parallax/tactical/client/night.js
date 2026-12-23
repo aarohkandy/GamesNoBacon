@@ -35,9 +35,9 @@ function nightImage(renderer) {
 // Aphelion on its emergency circuit: caged work lamps where the campaign stops to fight, each
 // behind or beside where the crew step out, so floor, walls and a standing body read unlit.
 // [x, y, z, warm]  warm 0 = sodium, 1 = tungsten bulkhead
-const emergency = [
+export const emergency = [
   [3.15,3.7,21.9,0], [-23.25,3.4,18.6,0], [6.6,3.3,11.4,1],                        // arrival
-  [-26.3,3.4,1.4,0], [-33.4,3.1,-3,1],                                             // turbine walk
+  [-26.3,3.4,1.4,0], [-33.4,3.1,-3,1], [-30.6,3.4,7.4,0],                          // turbine walk
   [-26,3.3,-18.1,0], [-31,3.1,-16,1], [-22.35,4.7,-17.4,0],                        // turbine plant
   [-12,3.3,-5.25,0], [-15.8,3.1,-10.2,1],                                          // turbine aisle
   [5.6,3.3,-6.75,0], [-3.35,3.2,-6.5,1], [-2.9,3.4,-13.25,0], [-1.5,2.9,-20.75,1], // flight deck
@@ -188,13 +188,20 @@ function weather(material) {
         float rust = smoothstep(.6, .78, bloom);
         float weep = smoothstep(.56,.8,mNoise(vec2(q.x*7.3, q.y*.55))) * smoothstep(.4,.62,mNoise(q*.8+29.));
         rust = max(rust, flatPlate ? 0. : weep*.75);
+        // Two plates in three are plain dull paint, so doors, signs and people stand out.
+        float calm = step(.34, mHash(floor(q/vec2(2.9,2.4)) + 19.));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.052,.05,.048)*(.85+.3*age), calm*.85);
+        rust *= 1. - calm*.9;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11,.05,.024)*(.6+.8*mNoise(q*31.)), rust*.4);
         float wet = flatPlate ? smoothstep(.45,.7,mFbm(q*.7)) : smoothstep(.6,.82,mNoise(vec2(q.x*13., q.y*.34+5.)))*smoothstep(.32,.6,mNoise(q*.55+2.));
         float foot = smoothstep(.85, .04, vShip.y + mNoise(q*3.3)*.34);
+        wet *= 1. - calm*.8;
         diffuseColor.rgb *= (1. - .38*wet) * (1. - .6*foot*(1.-float(flatPlate)));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor *= 1. - rust*.85;
-        roughnessFactor = mix(clamp(roughnessFactor + rust*.35, 0., 1.), .14, wet*(1.-rust*.6));`)
+        metalnessFactor *= (1. - rust*.85) * (1. - calm*.75);
+        roughnessFactor = mix(clamp(roughnessFactor + rust*.35, 0., 1.), .24, wet*(1.-rust*.6));
+        roughnessFactor = mix(roughnessFactor, .92, calm*.7);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, calm*.8));')
   }
   material.customProgramCacheKey = () => 'blackout-hull'
 }
@@ -243,8 +250,8 @@ export function blackoutShip(scene) {
         else if (material.map?.isCanvasTexture) { fadePaint(material); material.roughness = .7; material.metalness = .1; material.needsUpdate = true }
         else if (!material.transparent && !material.alphaTest) {
           const { map, normalMap, roughnessMap } = textured('iron')
-          Object.assign(material, { map, normalMap, roughnessMap, metalnessMap: null, metalness: .55, roughness: .66 })
-          material.normalScale.set(1.35, 1.35)
+          Object.assign(material, { map, normalMap, roughnessMap, metalnessMap: null, metalness: .4, roughness: .8 })
+          material.normalScale.set(1.05, 1.05)
           material.color.setScalar(2.5)
           weather(material)
           material.needsUpdate = true

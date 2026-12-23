@@ -14,7 +14,8 @@ document.body.append(renderer.domElement)
 const lens = createLens(renderer, { tonemap: 'aces', ao: { intensity: 0, radius: .035 }, bloom: { strength: .02, threshold: 1.2 }, grain: .03, vignette: .32, grade: { saturation: .86 } })
 lens.setQuality('high')
 const camera = new T.PerspectiveCamera(13.3, W / H, .05, 600)
-let scene, set, actor, balls, skin, track, t = 0, clock = 1
+let scene, set, actor, balls, skin, track, t = 0, clock = 1, head, mouthLocal, home, held
+const follow = new T.Vector3(), now = new T.Vector3()
 const draw = () => { set.update(clock, 1 / FPS, camera); lens.render(scene, camera, null, null, 1 / FPS) }
 const lid = () => skin ? skin.morphTargetInfluences[skin.morphTargetDictionary.eyeBlinkLeft] : 0
 
@@ -42,8 +43,42 @@ window.open_ = async (who, mood) => {
   actor.root.traverse(o => {
     if (o.material?.customProgramCacheKey?.() === 'face-eye-2') balls.push(o)
     if (o.morphTargetDictionary && 'eyeBlinkLeft' in o.morphTargetDictionary) skin ??= o
+    if (o.isSkinnedMesh && /^teeth_/.test(o.material.name)) {   // where the mouth is, fixed to the head bone
+      o.geometry.computeBoundingBox()
+      const i = o.skeleton.bones.findIndex(b => b.name === 'head')
+      head = o.skeleton.bones[i]
+      mouthLocal = o.geometry.boundingBox.getCenter(new T.Vector3()).applyMatrix4(o.bindMatrix).applyMatrix4(o.skeleton.boneInverses[i])
+    }
   })
+  home = head.getWorldPosition(new T.Vector3()); held = camera.position.clone()
   draw()
+}
+
+// The camera drifts with the head, slowly, as an operator would: the idle sway must not walk her out of frame.
+function reframe() {
+  head.getWorldPosition(now).sub(home)
+  follow.lerp(now, 1 - Math.exp(-2.5 / FPS))
+  camera.position.copy(held).add(follow)
+}
+
+// The frame again with only the actor, on bright green: any green pixel around the mouth is a hole through the head.
+let worst = { holes: 0, url: null }
+window.worstHole = () => worst.url
+function holes() {
+  const { background, fog } = scene, tone = renderer.toneMapping
+  set.group.visible = false; scene.background = new T.Color(0, 1, 0); scene.fog = null; renderer.toneMapping = T.NoToneMapping
+  renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera)
+  const at = head.localToWorld(mouthLocal.clone()), right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new T.Vector3(0, 1, 0)
+  const px = v => [Math.round((v.x + 1) / 2 * W), Math.round((v.y + 1) / 2 * H)]
+  const [x0, y0] = px(at.clone().addScaledVector(right, -.028).addScaledVector(up, -.022).project(camera))
+  const [x1, y1] = px(at.clone().addScaledVector(right, .028).addScaledVector(up, .012).project(camera))
+  const gl = renderer.getContext(), data = new Uint8Array((x1 - x0) * (y1 - y0) * 4)
+  gl.readPixels(x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+  let count = 0
+  for (let i = 0; i < data.length; i += 4) if (data[i + 1] > 90 && data[i] < .6 * data[i + 1] && data[i + 2] < .6 * data[i + 1]) count++
+  if (count > worst.holes) worst = { holes: count, url: renderer.domElement.toDataURL('image/jpeg', .95) }
+  set.group.visible = true; scene.background = background; scene.fog = fog; renderer.toneMapping = tone
+  return count
 }
 
 // How bright the white of the darker eye is on the frame just drawn (0..255), for the black-eye check.
@@ -86,8 +121,10 @@ window.take = async id => {
 window.frame = mood => {
   const speech = t <= track.dur ? { track, time: t } : null
   actor.update(1 / FPS, { look: camera.position, mood, speech })
+  reframe()
+  const hole = holes()
   draw()
   t += 1 / FPS; clock += 1 / FPS
-  return { jpg: renderer.domElement.toDataURL('image/jpeg', .94), white: eyeWhite(), open: 1 - lid() }
+  return { jpg: renderer.domElement.toDataURL('image/jpeg', .94), white: eyeWhite(), open: 1 - lid(), hole }
 }
 window.ready = true

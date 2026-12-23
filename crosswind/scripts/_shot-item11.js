@@ -12,9 +12,9 @@ const views = {
   net: [1.6, 28, 0, 2.2, 19.2],
   sluice: [18.6, 16.4, 10, .6, 12],
   bond: [-22.2, 10.6, -22.2, 1.9, 4.75],
-  shutter: [19.3, 3.2, 19.1, 1.75, 0],
+  shutter: [18.7, 4, 17.9, 1.75, 0],
   column: [.3, -5.3, -4.3, 1.4, -8.1],
-  drift: [-32.4, -1.6, -32, 1.9, -9]
+  drift: [-32.2, -.6, -31.8, 1.6, -9]
 }
 const map = process.argv[2] || 'cape'
 const only = process.argv[3]?.split(',')
@@ -42,6 +42,8 @@ const inspection = `
     const me = survey.players[0]
     Object.assign(me,{x,z,yaw,pitch})
     for (const other of survey.players.slice(1)) other.hidden = true
+    // A man standing in the flood, for the rings round his legs.
+    if (mapId === 'cape' && x > 15) Object.assign(survey.players[1], { x: 11.6, z: 12.7, yaw: -1, alive: true })
     if (fresh) renderer.draw(null, null, 0, {x:0,y:0})
     survey.city = { mask, hp: [], pending, due: [] }
     input.orient(me)

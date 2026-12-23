@@ -221,21 +221,78 @@ export function createEnding(stage, { save, say }) {
     return createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(2.1 - x, -4.2 - z), pose: name === 'Pia' ? 'cup' : 'lantern', glow: lanterns[i] })
   })
 
-  let deck = null, mum = null, iri = null, faces = [], breaths = []
+  let deck = null, mum = null, iri = null, faces = [], breaths = [], mist = []
   // Iri and her mother (close-up.js): built as the player arrives, used forty seconds later. Plain bodies stand in if not ready.
   let finished = null, gone = false
   if (typeof document !== 'undefined') Promise.all([createCloseUp('iri'), createCloseUp('mum')])
     .then(([a, b]) => { if (gone) { a.dispose(); b.dispose() } else finished = { iri: a, mum: b } })
     .catch(error => console.warn('dawn faces unavailable', error))
-  const stand = (model, x, z, face, clip) => {
-    model.group.position.set(x, 0, z)
-    model.group.rotation.y = face
-    deck.add(model.group)
-    model.lamp(new THREE.Vector3(-7, 2.6, Z + 3.4))
-    const expression = /** @type {any} */ ({})
-    return { group: model.group, pose: {}, body: { head: model.head, expression }, update: dt => model.apply({ look: expression.look, mood: 'dawn', clip }, dt), dispose: () => model.dispose() }
+  // Head and back tipped towards whoever is beside them: applied after the clip, every frame.
+  const parentTurn = new THREE.Quaternion(), tip = new THREE.Quaternion()
+  function lean(bone, axis, angle) {
+    bone.parent.getWorldQuaternion(parentTurn)
+    tip.setFromAxisAngle(axis, angle).multiply(parentTurn)
+    bone.quaternion.premultiply(parentTurn.invert().multiply(tip))
+    bone.updateWorldMatrix(false, true)
   }
-  // Her deck at dawn: built only when the screen is black. Two faces at arm's length, a few neighbours behind.
+  /** A woman at the rail, back half turned to us, looking at the town. `tilt` rests her head on the other one. */
+  function atRail(model, spare, x, z, face, tilt) {
+    const forward = new THREE.Vector3(Math.sin(face), 0, Math.cos(face))
+    const far = new THREE.Vector3(x + forward.x * 40, 1.5, Z + z + forward.z * 40)
+    let person
+    if (model) {
+      model.group.position.set(x, 0, z)
+      model.group.rotation.y = face
+      deck.add(model.group)
+      model.lamp(new THREE.Vector3(8, 2.4, Z - 9))
+      person = { group: model.group, head: model.head, update: dt => model.apply({ look: far, mood: 'dawn', clip: 'rail' }, dt), dispose: () => model.dispose() }
+    } else {
+      const plain = createPerson(deck, spare, { x, z, face, pose: 'stand' })
+      Object.assign(plain.pose, { body: 1, spine: [0, .92, .4], armR: [[-.2, -.7, .7], [.4, .05, .9]], armL: [[.2, -.7, .7], [-.4, .05, .9]], wR: 1, wL: 1 })
+      person = { group: plain.group, head: plain.body.head, update: plain.update, dispose: plain.dispose }
+    }
+    if (!tilt) return person
+    const spine = person.group.getObjectByName('spine_02'), neck = person.group.getObjectByName('neck_01')
+    let weight = 0
+    return { ...person, rest: w => { weight = w }, update: dt => {
+      person.update(dt)
+      if (spine) lean(spine, forward, tilt * .35 * weight)
+      if (neck) lean(neck, forward, tilt * weight)
+    } }
+  }
+  // A neighbour on a crate, wrapped in a blanket, hands round a tin cup.
+  function seated(look, x, z, face, wool) {
+    const person = createPerson(deck, look, { x, z, face, pose: 'stand' })
+    Object.assign(person.pose, { body: 1, drop: .44, legs: [[.12, -.12, 1], [.05, -1, .08]], spine: [0, .97, .16], head: [0, 1, .12],
+      armR: [[-.12, -.8, .5], [.45, .15, .85]], armL: [[.12, -.8, .5], [-.45, .15, .85]], wR: 1, wL: 1 })
+    const sx = Math.sin(face), sz = Math.cos(face)
+    const seat = box(deck, std('planks', [1, 1], { color: 0x5a4a3a, roughness: .7 }), x - sx * .08, .22, z - sz * .08, .5, .44, .42)
+    seat.rotation.y = face
+    const drape = new THREE.LatheGeometry([[.33, .34], [.29, .62], [.27, .86], [.21, 1.02], [.1, 1.1]].map(([r, y]) => new THREE.Vector2(r, y)), 20, .75, Math.PI * 2 - 1.5)
+    const blanket = new THREE.Mesh(drape, new THREE.MeshStandardMaterial({ color: wool, roughness: 1, side: THREE.DoubleSide, normalMap: textured('plaster').normalMap }))
+    blanket.position.set(x - sx * .04, -.04, z - sz * .04)
+    blanket.rotation.y = face
+    blanket.castShadow = blanket.receiveShadow = true
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(.045, .038, .09, 14), std('iron', [1, 1], { color: 0xb9b4a6, roughness: .35, metalness: .5 }))
+    cup.position.set(x + sx * .34, .86, z + sz * .34)
+    deck.add(blanket, cup)
+    return { group: person.group, head: person.body.head, update: person.update, dispose: person.dispose }
+  }
+  // Mist lying on the water, and a bank of it that swallows the feet of the town.
+  function mistTexture() {
+    const w = 128, h = 64, data = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const u = x / w, v = y / (h - 1)
+      const swirl = .72 + .14 * Math.sin(u * 19 + Math.sin(v * 9) * 2) + .14 * Math.sin(u * 47 - v * 13)
+      data.set([255, 255, 255, 255 * Math.max(0, Math.min(1, (1 - v) * 1.35)) * swirl], (y * w + x) * 4)
+    }
+    const map = new THREE.DataTexture(data, w, h)
+    map.magFilter = map.minFilter = THREE.LinearFilter
+    map.wrapS = THREE.RepeatWrapping
+    map.needsUpdate = true
+    return map
+  }
+  // Her deck at dawn: built only when the screen is black. You stand at the rail; they stand beside you.
   function board() {
     for (const person of crowd) person.dispose()
     crowd.length = 0
@@ -243,56 +300,82 @@ export function createEnding(stage, { save, say }) {
     harbour.board()
     houses.group.visible = true
     houses.light(choice === 'wide' ? houses.total : earned)
+    // The great lamp, small on its pier across the water, still burning.
+    for (const part of harbour.group.children.flatMap(o => o.name === 'Meridian' ? o.children : [o])) {
+      if (part.name !== 'Great lamp' && part.name !== 'Meridian / pier') continue
+      part.visible = true
+      part.position.x += -17
+      part.position.z += -44
+    }
+    harbour.lamp(.6, 0, 0)
     deck = new THREE.Group()
     set.add(deck)
-    const planks = std('planks', [3, 12], { color: 0x6d5f52, roughness: .3, metalness: .05 })
-    const rail = std('iron', [1, 1], { color: 0x3c4046, metalness: .65, roughness: .35 })
-    box(deck, planks, 0, -.2, -2, 9, .4, 14)
-    for (let z = -8.5; z <= 4; z += 1.25) for (const s of [-1, 1]) rod(deck, rail, [s * 3.6, 0, z], [s * 3.6, 1.05, z], .035)
-    for (let x = -3.6; x <= 3.6; x += 1.2) rod(deck, rail, [x, 0, -9], [x, 1.05, -9], .035)
-    for (const y of [.55, 1.05]) {
-      for (const s of [-1, 1]) rod(deck, rail, [s * 3.6, y, -9], [s * 3.6, y, 4], y > 1 ? .05 : .022)
-      rod(deck, rail, [-3.6, y, -9], [3.6, y, -9], y > 1 ? .05 : .022)
+    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.4, 0], [1.55, -.85], [3.4, -.85]]
+    const shape = new THREE.Shape([...edge, [3.4, 8], [-4, 8]].map(([x, z]) => new THREE.Vector2(x, -z)))
+    const planks = std('planks', [.45, .45], { color: 0xa18a72, roughness: .42, metalness: .05 })
+    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.6, 0), planks)
+    hull.receiveShadow = true
+    deck.add(hull)
+    const rail = std('iron', [1, 1], { color: 0x6a625a, metalness: .6, roughness: .32 })
+    const cap = std('planks', [1, 4], { color: 0x8a6844, roughness: .3 })
+    for (let i = 1; i < edge.length; i++) {
+      const [ax, az] = edge[i - 1], [bx, bz] = edge[i], length = Math.hypot(bx - ax, bz - az), posts = Math.ceil(length / 1.1)
+      for (let k = 0; k <= posts; k++) {
+        const x = lerp(ax, bx, k / posts), z = lerp(az, bz, k / posts)
+        rod(deck, rail, [x, 0, z], [x, 1.02, z], .024).castShadow = true
+      }
+      rod(deck, cap, [ax, 1.045, az], [bx, 1.045, bz], .042).castShadow = true
+      rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
     }
-    mum = finished ? stand(finished.mum, -.26, .98, .2, 'idle') : createPerson(deck, 'nurse', { x: -.26, z: .98, face: .16, pose: 'stand' })
-    iri = finished ? stand(finished.iri, .33, .9, -.34, 'idle') : createPerson(deck, 'thrower', { x: .33, z: .9, face: -.3, pose: 'stand' })
-    if (!finished) Object.assign(mum.pose, { armR: [[-.2, -.8, .55], [.35, .15, .9]], armL: [[.2, -.8, .55], [-.35, .15, .9]], wR: 0, wL: 0 })
+    // She is a step along the rail; her mum is beyond her.
+    mum = atRail(finished?.mum, 'nurse', 1.12, -.34, -2.55, 0)
+    iri = atRail(finished?.iri, 'thrower', .74, -.06, -2.62, .5)
     faces = [mum, iri,
-      createPerson(deck, 'child', { x: 1.02, z: -.45, face: -.45, pose: 'stand' }),
-      createPerson(deck, 'oldman', { x: -1.05, z: -.7, face: .45, pose: 'stand' }),
-      createPerson(deck, save.osei === 'give' ? 'visor' : 'prybar', { x: .55, z: -2.3, face: -.1, pose: 'stand' })]
+      seated('oldman', -1.85, -1.7, 2.45, 0x6e2f2a),
+      seated('child', -2.45, -2.5, 2.2, 0x35506a),
+      seated(save.osei === 'give' ? 'visor' : 'prybar', -2.75, -1.15, 2.2, 0x6a5f3c)]
+    const bank = mistTexture()
+    const sheet = (opacity, w, h, x, y, z, flat) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: flat ? bank.clone() : bank, color: 0x97a0ac, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide }))
+      mesh.position.set(x, y, z)
+      if (flat) { mesh.rotation.x = -Math.PI / 2; mesh.material.map.repeat.set(3, 1); mesh.material.map.needsUpdate = true }
+      deck.add(mesh)
+      return mesh
+    }
+    mist = [sheet(.3, 150, 46, 0, -1.15, -30, true), sheet(.34, 170, 60, 0, -.85, -55, true), sheet(.82, 240, 9, 0, 3, -50, false)]
     // Breath in the cold.
     const puff = glowTexture()
     breaths = faces.map((person, i) => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xcfd6e0, transparent: true, depthWrite: false, opacity: 0 }))
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xffe2c4, transparent: true, depthWrite: false, opacity: 0 }))
       deck.add(sprite)
       return { sprite, person, phase: i * .43 }
     })
-    // First sun, low and warm from her side; the rest of the sky fills in cold.
-    sky.color.set(0x8fa6c4)
-    sky.groundColor.set(0x2c2420)
-    sky.intensity = .95
-    moon.color.set(0xffa860)
-    moon.intensity = 3.6
-    moon.position.set(-7, 2.6, 3.4)
-    moon.target.position.set(0, 1.3, 0)
+    // First sun: low, warm, from ahead and to the right, so the deck is striped with long shadows.
+    sky.color.set(0x8197bb)
+    sky.groundColor.set(0x4a3728)
+    sky.intensity = 1.25
+    moon.color.set(0xff9a4c)
+    moon.intensity = 5.5
+    moon.position.set(8, 2.5, -7)
+    moon.target.position.set(0, .7, 0)
     moon.castShadow = true
-    moon.shadow.mapSize.set(1024, 1024)
-    moon.shadow.bias = -.0004
+    moon.shadow.mapSize.set(2048, 2048)
+    moon.shadow.bias = -.0005
     moon.shadow.normalBias = .02
-    Object.assign(moon.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: .5, far: 20 })
+    Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 30 })
     moon.shadow.camera.updateProjectionMatrix()
+    dawn.set(0x7d7480)
     stage.background.copy(dawn)
     stage.fog.color.copy(dawn)
-    stage.fog.density = .008
-    stage.environmentIntensity = .6
+    stage.fog.density = .0085
+    stage.environmentIntensity = .75
   }
   const mouth = new THREE.Vector3()
   function breathe(since) {
     for (const { sprite, person, phase: offset } of breaths) {
       const k = ((since / 3.4 + offset) % 1) / .55
-      sprite.material.opacity = k < 1 ? .2 * Math.sin(Math.PI * k) : 0
-      person.body.head(mouth)
+      sprite.material.opacity = k < 1 ? .16 * Math.sin(Math.PI * k) : 0
+      person.head(mouth)
       const face = person.group.rotation.y, out = .11 + Math.min(1, k) * .14
       sprite.position.set(mouth.x + Math.sin(face) * out, mouth.y - set.position.y + .02 + Math.min(1, k) * .05, mouth.z - set.position.z + Math.cos(face) * out)
       sprite.scale.setScalar(.04 + Math.min(1, k) * .15)
@@ -369,20 +452,19 @@ export function createEnding(stage, { save, say }) {
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(2.25, 1.62, ease(since / 7))
-      pitch = -.1
-      yaw = Math.sin(since * .17) * .025
-      // She looks at you, then down at your hands, and reaches for them. Iri cannot look away from her.
-      mum.pose.wR = mum.pose.wL = ease((since - 3.2) / 1.6) * .9
-      const eye = new THREE.Vector3(0, set.position.y + 1.55, set.position.z + camZ)
-      mum.body.expression.look = since > 3.6 && since < 8 ? eye.clone().setY(1.05) : eye
-      mum.body.expression.brow = .4
-      iri.body.expression.look = since < 6 ? mum.body.head(new THREE.Vector3()) : eye
-      iri.body.expression.mouth = .12
+      camZ = lerp(.92, .76, ease(since / 14))
+      pitch = -.14
+      yaw = -.24 + ease((since - 2) / 12) * .05
+      // Her head comes to rest on her mum's shoulder.
+      iri.rest?.(ease((since - 3) / 3.5))
+      // The windows go out one by one as the sun comes up.
+      const lit = choice === 'wide' ? houses.total : earned
+      houses.light(lit * (1 - .85 * ease((since - 3) / 13)))
+      mist.forEach((sheet, i) => { sheet.position.x = Math.sin(t * .03 + i * 2) * 6 })
       breathe(since)
       if (since > 3.5) once('after', ENDING.after)
       if (since > 8 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
-      shown = quiet(light, ease((since - 2) / 3))
+      shown = onRail(light, ease((since - 1) / 3))
       if (since > 14) dim = ease((since - 14) / 1.8)
       done = since > 16
     }
@@ -410,6 +492,11 @@ export function createEnding(stage, { save, say }) {
     for (const person of crowd) person.update(dt)
     for (const person of faces) person.update(dt)
     return { pose, light: shown, dim, done, phase, choice }
+  }
+  // Your own hands, unlit for the first time, lying open on the rail.
+  function onRail(light, settled) {
+    const rest = (hand, x) => ({ ...hand, present: true, charge: 0, shield: false, joined: false, open: 1, aim: { yaw: 0, pitch: 0 }, at: { x, y: lerp(1.15, .86, settled), size: .075 } })
+    return { ...light, left: rest(light.left, .3), right: rest(light.right, .6), lean: 0 }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.
   function quiet(light, rest) {

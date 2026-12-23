@@ -1,0 +1,32 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.4   3.9   0.51   35
+toward-lamp-light                2/3     1   0     0     57      -   94%    1.4   2.6   0.36   50
+
+  clips                  2
+  shots                  3
+  found                  2
+  missed                 1
+  mixup                  0
+  false_shots            0
+  shields                0/0
+  false_shields          0
+  delay_ms_median        57
+  delay_ms_p90           56.8
+  tracker_sees_pct       95.9
+  tracker_err_pct        1.5
+  drawn_present_pct      97.2
+  drawn_ghost_pct        15.9
+  still_err_pct          1.4
+  still_err_p90          2.4
+  move_err_pct           3.1
+  move_err_p90           8.8
+  shake_pct              0.40
+  drawn_lag_ms           35
+  side_swapped_samples   0
+
+worst failures:
+  1. toward-lamp-light: missed shot - burst forward left 120ms  (results/webcam-leave/worst-1.jpg)
+
+all failures:
+  toward-lamp-light: missed shot - burst forward left 120ms

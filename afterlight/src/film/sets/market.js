@@ -477,13 +477,13 @@ function figure(kit, gltf, lib, { pose, at, coat, legs, hat, scarf, basket }) {
   if (basket) {
     on(cyl(.16, .12, .17, 14), 0x6a5030, hand.x - .04, hand.y - .2, hand.z + .02);
     on(new T.TorusGeometry(.14, .012, 6, 16, PI), 0x5a4228, hand.x - .04, hand.y - .13, hand.z + .02);
-    for (let i = 0; i < 5; i++) on(new T.IcosahedronGeometry(.05, 1).toNonIndexed(), i % 2 ? 0x54643c : 0x8a7a50, hand.x - .11 + i * .035, hand.y - .11, hand.z + .02 + (i % 2) * .05);
+    for (let i = 0; i < 5; i++) on(new T.IcosahedronGeometry(.05, 1), i % 2 ? 0x54643c : 0x8a7a50, hand.x - .11 + i * .035, hand.y - .11, hand.z + .02 + (i % 2) * .05);
   }
   return kit.own(mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)));
 }
 
 async function crowd(kit, group, r, { foot, run, rise }) {
-  const names = ['sil', 'ines', 'teo', 'spare'];
+  const names = ['sil', 'ines', 'sil', 'spare'];
   const [bodies, lib] = await Promise.all([
     Promise.all(names.map(n => new GLTFLoader().loadAsync(HUMANS + n + '.glb'))),
     loadMotion(MOTION, POSES).catch(error => (console.warn('Afterlight crowd motion missing', error), null)),
@@ -513,12 +513,12 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   put(1.35, 0, -3.25, PI - .15, 3, 'rail', { hat: 'cap' });
   put(1.15, 0, -2.3, PI + .5, 1, 'idle_look', { hat: 'kerchief', scarf: SCARVES[1], basket: true });
   put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { hat: null, size: .66, scarf: SCARVES[4] });
-  put(-1.0, 0, -3.3, PI + .2, 2, 'look_wary', { hat: 'felt', scarf: SCARVES[3] });
+  put(-1.0, 0, -3.3, PI + .2, 0, 'look_wary', { hat: 'felt', scarf: SCARVES[3] });
   put(2.3, 0, -2.6, PI + .8, 0, 'hold', { hat: 'cap' });
   // families already climbing, spread out so each one reads
   for (const [x, n, body, pose, extra] of [
     [-.95, 2, 1, 'walk_sad', { basket: true }], [-.4, 3, 3, 'walk_sad', { size: .68 }], [1.4, 4, 0, 'idle_look', { scarf: SCARVES[2] }],
-    [.4, 7, 2, 'walk_sad', {}], [-1.15, 9, 3, 'idle', { scarf: SCARVES[0] }], [1.55, 10, 1, 'walk_sad', {}], [.1, 13, 0, 'idle_heavy', {}],
+    [.4, 7, 1, 'walk_sad', {}], [-1.15, 9, 3, 'idle', { scarf: SCARVES[0] }], [1.55, 10, 1, 'walk_sad', {}], [.1, 13, 0, 'idle_heavy', {}],
   ]) {
     const [y, z] = step(n);
     put(x, y, z, PI + (r() - .5) * .9, body, pose, extra);
@@ -527,7 +527,7 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   put(-2.75, 0, -.35, -1.5, 1, 'idle', { hat: 'kerchief', scarf: SCARVES[3], basket: true });
   put(-2.8, 0, -1.6, -2.2, 0, 'idle_heavy', {});
   put(2.7, 0, -1.3, 1.5, 3, 'idle_look', { scarf: SCARVES[2] });
-  put(2.75, 0, -4.5, 2.2, 2, 'hold', {});
+  put(2.75, 0, -4.5, 2.2, 3, 'hold', {});
   put(-3.0, 0, -5.2, .4, 3, 'idle', {});
   // the boy on the slip who takes the line, in a pale apron
   put(EDGE - .5, 0, .35, PI / 2 + .3, 3, 'idle_look', { hat: 'cap', size: .79 });

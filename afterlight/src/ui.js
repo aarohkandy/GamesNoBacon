@@ -130,6 +130,7 @@ export function layoutChoices(root, film, about) {
   const start = () => {
     frame++;
     if (frame < 3) { requestAnimationFrame(start); return; }
+    size = ''; // stand everyone afresh: an early placing may have used the last shot
     place();
     timer = window.setInterval(place, 250);
   };

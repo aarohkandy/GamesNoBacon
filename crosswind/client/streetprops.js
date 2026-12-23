@@ -282,7 +282,7 @@ export function buildStreetProps(scene,quality='medium') {
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
   light.color.setScalar(2.15)
   const materials={
-    concrete:scannedMaterial('concrete',{ vertexColors:true, roughness:.96, side:THREE.DoubleSide }),
+    concrete:scannedMaterial('concrete',{ vertexColors:true, roughness:.96 }),
     rust:scannedMaterial('rust',{ vertexColors:true, roughness:.56 }),
     timber:scannedMaterial('timber',{ vertexColors:true, roughness:.9 }),
     plate:new THREE.MeshStandardMaterial({ vertexColors:true, metalness:.37, roughness:.47 }),

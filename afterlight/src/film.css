@@ -7,7 +7,7 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 #game[data-film=set][data-view=line] #shade {background:linear-gradient(0deg,transparent 12%,#0008 13%,#0004 24%,transparent 36%)}
 #game[data-view=walk] #shade {background:linear-gradient(180deg,#000a,transparent 20%),linear-gradient(0deg,#000a,transparent 24%)}
 #game[data-film=black] #shade {background:#04090cb8}
-#game[data-film=black] .subtitle {bottom:50%;transform:translate(-50%,50%)}
+#game[data-film=black] .subtitle {bottom:50%;translate:-50% 50%}
 
 /* Walking the quay */
 .walk-ui {position:absolute;inset:0;cursor:grab;touch-action:none;text-shadow:0 1px 3px #000,0 2px 12px #000}

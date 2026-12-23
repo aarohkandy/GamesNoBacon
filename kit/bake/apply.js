@@ -20,8 +20,17 @@ function lightLoop() {
   ].reduce((chunk, f) => f(chunk), T.ShaderChunk.lights_fragment_begin);
 }
 
+// A copy of a material (models share them between sets) that still follows the game's colour changes:
+// Crosswind blacks out lamp glass by editing the colour of the material it built.
+function copy(source) {
+  const material = source.clone();
+  material.color = source.color;
+  if (source.emissive) material.emissive = source.emissive;
+  return material;
+}
+
 function patch(source, uniforms) {
-  const material = source.clone(); // models share materials between sets
+  const material = copy(source);
   const compile = source.onBeforeCompile, key = source.customProgramCacheKey();
   material.defines = { ...source.defines };
   material.userData = source.userData;
@@ -45,9 +54,9 @@ function patch(source, uniforms) {
 const shapeHash = (a) => { let h = 0; for (let i = 0; i < a.count; i++) h = (Math.imul(h, 31) + Math.round(a.getX(i) * 500) + Math.imul(Math.round(a.getY(i) * 500), 7) + Math.imul(Math.round(a.getZ(i) * 500), 13)) | 0; return h; };
 
 // Wet ground keeps its live light and reflections; the bake only shades it (multiplies, never adds).
-// config.shadeOnly: regex of material names, config.shade: how much of the baked occlusion to apply.
+// config.shadeOnly: regex of material or mesh names, config.shade: how much of the baked occlusion to apply.
 function shadeOnly(source, uniforms) {
-  const material = source.clone();
+  const material = copy(source);
   const compile = source.onBeforeCompile, key = source.customProgramCacheKey();
   material.defines = { ...source.defines };
   material.userData = source.userData;
@@ -102,7 +111,7 @@ export async function applyBake(set, url, renderer) {
   }
   const seen = {}, materials = new Map(), made = [], swapped = [], used = new Set();
   const shade = bake.config.shadeOnly && new RegExp(bake.config.shadeOnly);
-  let missed = 0;
+  const stale = [];
   set.group.updateMatrixWorld(true);
   set.group.traverse(o => {
     if (!o.isMesh) return;
@@ -111,7 +120,7 @@ export async function applyBake(set, url, renderer) {
     if (!entry) return;
     let geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
     const P = geometry.attributes.position;
-    if (P.count !== entry.count || (entry.h !== undefined && shapeHash(P) !== entry.h)) return void missed++;
+    if (P.count !== entry.count || (entry.h !== undefined && shapeHash(P) !== entry.h)) return void stale.push(`${o.name}#${n}`);
     if (used.has(geometry)) geometry = geometry.clone();
     used.add(geometry);
     if (geometry !== o.geometry) made.push(geometry);
@@ -120,7 +129,7 @@ export async function applyBake(set, url, renderer) {
     geometry.setAttribute('uv1', new T.BufferAttribute(uv, 2, true));
     let material = materials.get(o.material);
     if (!material) {
-      const ground = shade?.test(o.material.name);
+      const ground = shade && (shade.test(o.material.name) || shade.test(o.name));
       material = (ground ? shadeOnly : patch)(o.material, uniforms);
       material.lightMap = lamp;
       materials.set(o.material, material);
@@ -130,8 +139,8 @@ export async function applyBake(set, url, renderer) {
     o.geometry = geometry;
     o.material = material;
   });
-  if (missed || swapped.length !== bake.meshes.length) {
-    console.warn(`baked light is stale for ${bake.set}: ${swapped.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py.`);
+  if (stale.length || swapped.length !== bake.meshes.length) {
+    console.warn(`baked light is stale for ${bake.set}: ${swapped.length}/${bake.meshes.length} meshes match. Re-run kit/bake/bake.py. ${stale.join(', ')}`);
   }
 
   // Which live lights the map already holds, and what the lamps were worth when it was baked.
@@ -197,7 +206,8 @@ export async function applyBake(set, url, renderer) {
   let on = true;
   const hemiWas = hemis.map(h => h.intensity);
   // wet ground faces up, so the hemisphere it loses at night is just its sky colour
-  for (const h of hemis) uniforms.bakeAmbient.value.add(h.color.clone().multiplyScalar(h.intensity));
+  // Without probes the hemisphere stays live, so there is nothing to give back.
+  if (bake.probes) for (const h of hemis) uniforms.bakeAmbient.value.add(h.color.clone().multiplyScalar(h.intensity));
   function night(yes) {
     on = yes;
     uniforms.bakeOn.value = yes ? 1 : 0;

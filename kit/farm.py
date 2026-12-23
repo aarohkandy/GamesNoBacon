@@ -8,7 +8,8 @@
   farm.py mirror                           the background uploader (starts by itself)
   farm.py setup --box render-2             once per new box (seeded from GitHub)
 Options (before --): --out DIR, --no-build, --timeout SECONDS, --box NAME, --cores N, --scale F.
-render-2 is filled first. Short shots have their own places. Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
+render-2 is filled first. Short shots have their own places.
+A job stops before starting if the box has never had some file of its game (--allow-missing runs it anyway). Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
 A background loop keeps a copy of the working tree on the box: code within seconds, big binaries last (taken from
 GitHub when the box can). Jobs never wait for it; your latest small files and the files you name go with the job,
 and the job prints what is still uploading. Commands run at the SAME absolute paths as on the Mac, where you stand
@@ -203,7 +204,7 @@ def scan(game=".", assets=True):
     found = {}
     for root, name in roots:
         for d, dirs, files in os.walk(root):
-            dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not (d == REPO and x == "kit")
+            dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not (x == "kit" and d in (REPO, os.path.join(GB, "kit")))
                        and not (d == os.path.join(GB, "kit") and x == "out")]
             for n in files:
                 if n.startswith(".slot") or n == ".DS_Store" or n.endswith((".zip", ".pyc")):
@@ -306,7 +307,7 @@ def mirror_step(box, state, asked):
         for p in gone:
             del sent[p]
     todo = sorted((p for p in now if sent.get(p) != now[p]),
-                  key=lambda p: (p.startswith("downloads/"), now[p][1] > SMALL, now[p][1]))
+                  key=lambda p: (p.startswith("downloads/"), now[p][1] > SMALL, p in sent, now[p][1]))
     state["pending"] = [len(todo), sum(now[p][1] for p in todo)]
     if not todo:
         state["clean"] = time.time()
@@ -557,10 +558,12 @@ def main():
     opt = {"--out": None, "--timeout": None, "--box": None,
            "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None, "--cores": None,
            "--scale": None}
-    build, pos = mode in ("shot", "clip"), []
+    build, pos, allow_missing = mode in ("shot", "clip"), [], False
     while head:
         a = head.pop(0)
-        if a == "--no-build":
+        if a == "--allow-missing":
+            allow_missing = True
+        elif a == "--no-build":
             build = False
         elif a in opt:
             if not head:
@@ -649,14 +652,28 @@ def main():
                    and not e.name.lower().endswith((".jpg", ".jpeg", ".png", ".mp4", ".webm", ".wav", ".log"))}
 
     # files the mirror has not caught up on: small ones and named ones travel with the job
-    stale = sorted((p for p in now if state["files"].get(p) != now[p]), key=lambda p: now[p][1])
+    stale = sorted((p for p in now if state["files"].get(p) != now[p]), key=lambda p: (p in state["files"], now[p][1]))
     named = {os.path.relpath(f, GB) for f in inputs if inside(f, GB)}
     mine = ("GamesNoBacon/" if game == "." else f"GamesNoBacon/{game}/", "kit/") + (("downloads/",) if mode == "bake" else ())
+    # files of this game the box has never had: a job without them quietly loads nothing
+    absent = [] if game == "." else [p for p in stale if p.startswith(mine[0]) and p not in state["files"]]
+    if absent:
+        try:
+            have = box_has(box, absent)  # GitHub may have them already, which costs no upload
+        except OSError:
+            have = set()
+        stale = [p for p in stale if p not in have]
     carry, size = [], 0
     for p in stale:
-        if p in named or (p.startswith(mine) and now[p][1] <= SMALL and size < 3e6):
+        if ((p in named or p in absent) and size + now[p][1] <= 2e7) or (p.startswith(mine) and now[p][1] <= SMALL and size < 3e6):
             carry.append(p)
             size += now[p][1]
+    lost = [p for p in absent if p in set(stale) - set(carry)]
+    if lost and not allow_missing:
+        die(f"NOT STARTED: {box} has no copy of {len(lost)} files of {game} "
+            f"({sum(now[p][1] for p in lost) / 1e6:.0f} MB, too big to send with the job): {', '.join(lost[:8])}"
+            f"{' ...' if len(lost) > 8 else ''}\n  The mirror is uploading them; a GitHub save is quicker. "
+            "Retry then, or add --allow-missing if this job does not read them.")
     behind = [p for p in stale if p not in set(carry)]
     age = time.time() - state.get("clean", 0)
     note = "current" if not behind else f"{len(behind)} files ({sum(now[p][1] for p in behind) / 1e6:.0f} MB) still uploading"
@@ -711,7 +728,12 @@ def main():
     body = "\n".join(lines[queued:])
     lines[queued:] = [f"timeout -k 5 {limit} bash -c {shlex.quote(body)}"]
 
-    files = {arc(f): f for f in inputs}
+    # files the mirror covers go only through `carry`: one the box already has is never sent again
+    files = {arc(f): f for f in inputs if not (inside(f, GB) and os.path.relpath(f, GB) in now)}
+    late = sorted(p for p in named if p in set(behind))
+    if late:
+        print(f"farm: {len(late)} named files are too big to send with the job (the mirror is still uploading them):",
+              ", ".join(late[:5]) + (" ..." if len(late) > 5 else ""))
     files.update({"gb/" + p: os.path.join(GB, p) for p in carry})
     files["private/farm/shim.cjs"] = SHIM.encode()
     files["private/farm/clip.mjs"] = CLIP.encode()
@@ -736,13 +758,24 @@ def main():
  fi)""" for g in games)
     # base = a RAM copy of the mirror, refreshed here. A job gets real copies of what it might rewrite (a job writing
     # through a hard link would change every other job's file) and links only to node_modules and downloads.
+    skip, link = "", ""
+    if kind == "browser":
+        types = ("glb", "bin", "m4a", "mp3", "wav", "ogg", "hdr", "exr", "ktx2")
+        trees, images = ("assets", "public"), ("png", "jpg")
+        skip = " ".join([f"--exclude='*.{e}'" for e in types] +
+                        [f"--exclude='/GamesNoBacon/*/{t}/**.{e}'" for t in trees for e in images])
+        any_of = lambda flag, pats: "\\( " + " -o ".join(f"{flag} '{x}'" for x in pats) + " \\)"
+        link = (f"find GamesNoBacon kit -type f -not -path '*/node_modules/*' \\( {any_of('-name', ['*.' + e for e in types])} -o "
+                f"{any_of('-path', [f'GamesNoBacon/*/{t}/*' for t in trees])} {any_of('-name', ['*.' + e for e in images])} \\) "
+                "-exec cp -al --parents -t $J/gb {} +")
     prep = f"""set -e; B=$HOME/gamesnobacon; R={R}; J={J}; export PATH=$B/tools/node/bin:$PATH
 mkdir -p $R/base $R/jobs $B/lock $B/live; find $R/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
 mkdir -p $J/gb $J/private/tmp $J/apps/Blender.app/Contents/MacOS {' '.join('$J/' + shlex.quote(p) for p in pads)}
 ln -s {BLENDER} $J/apps/Blender.app/Contents/MacOS/Blender
 (flock 8; rsync -a $B/live/ $R/base/ || [ $? = 24 ]
-rsync -a --exclude=node_modules --exclude=/downloads $R/base/ $J/gb/
-cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done) 8>$B/lock/base
+rsync -a --exclude=node_modules --exclude=/downloads {skip} $R/base/ $J/gb/
+cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done
+{link}) 8>$B/lock/base
 tar -xzf - -C $J
 (cd $J; xargs -d '\\n' -r mkdir -p < dirs)
 sed -i "s|@B@|$B|g; s|@LO@|{blo}|g; s|@SLOTS@|{' '.join(map(str, range(bn)))}|" $J/blender-wrap; chmod +x $J/blender-wrap

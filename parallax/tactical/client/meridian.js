@@ -10,7 +10,7 @@
 //   harbour.shipLit(k 0..1)                her forty windows
 //   harbour.houses.light(count), .total    town windows; the first 27 are the bright earned ones
 //   harbour.update(dt, eye)                every frame; eye = world camera position (pose works)
-//   harbour.board()                        her deck at dawn: only sky and sea remain
+//   harbour.board()                        her deck at dawn: sky, sea, sunrise and the town remain
 //   harbour.dispose()
 // Sky, sea and dawn follow scene.fog's colour and density, so set those and nothing else.
 import * as THREE from 'three'
@@ -49,11 +49,14 @@ function sky(shared) {
         float az=atan(r.x,-r.z);
         float farRidge=.07+.13*mFbm(vec2(az*2.3,1.7))+.015*mFbm(vec2(az*11.,4.));
         float nearRidge=.02+.085*mFbm(vec2(az*3.9+9.,5.2))+.01*mFbm(vec2(az*19.,2.));
-        float east=pow(max(0.,dot(normalize(vec3(r.x,0.,r.z)), vec3(.34,0.,-.94))),3.);
+        float east=pow(max(0.,dot(normalize(vec3(r.x,0.,r.z)), vec3(.6,0.,-.8))),3.);
         float low=exp(-h*9.);
         c += dawn*(vec3(.075,.092,.125)*(1.-h*.7) + vec3(.34,.2,.11)*low*east) * (1.-cloud*.55*(1.-low));
         c = mix(c, haze*mix(.85,3.3,night), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
         c = mix(c, haze*mix(.6,1.7,night), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
+        // First sun, just clear of the far ridge.
+        float sun=max(0., dot(r, normalize(vec3(.6,.128,-.79))));
+        c += dawn*vec3(1.,.52,.2) * (smoothstep(.99976,.99984,sun)*9. + pow(sun,500.)*1.1 + pow(sun,40.)*.3 + pow(sun,7.)*.07);
         c = mix(c, haze*mix(1.,3.,night), smoothstep(.006,-.012,r.y));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -72,14 +75,14 @@ function sea(shared) {
     shader: {
       name: 'MeridianSea',
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 },
-        lampAt: { value: null }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
+        lampAt: { value: null }, dawn: { value: 0 }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
         void main(){
           vUv=textureMatrix*vec4(position,1.);
           vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz;
           gl_Position=projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density; uniform vec3 haze, lampAt; varying vec4 vUv; varying vec3 vWorld;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density, dawn; uniform vec3 haze, lampAt; varying vec4 vUv; varying vec3 vWorld;
         ${NOISE}
         ${BEAM}
         float height(vec2 p){
@@ -112,6 +115,8 @@ function sea(shared) {
           vec3 to=vWorld-lampAt;
           float chop=pow(clamp(.5+dot(slope, normalize(eye.xz))*7.+(mNoise(p*vec2(2.1,2.6)+clock*.8)-.5)*1.6, 0., 1.), 3.);
           c+=vec3(1.,.64,.32)*min(lampOn(to),1.2)*(.012+chop*.5)*smoothstep(3.,14.,length(to));
+          float toSun=pow(max(0., dot(normalize(-eye.xz), normalize(vec2(.6,-.79)))), 120.);
+          c+=vec3(1.,.5,.18)*dawn*toSun*(.05+chop*1.3)*smoothstep(6.,30.,far);
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -237,7 +242,9 @@ function town(beam) {
       const range = 60 + random() ** 1.5 * 62
       const w = 6 + random() * 9, h = 4 + random() ** 2 * 11, d = 7
       const x = Math.sin(a) * range, z = -Math.cos(a) * range - 6, turn = -a + (random() - .5) * .3
-      const tint = new THREE.Color().setScalar(.07 + random() * .09), base = rise(range)
+      const base = rise(range), paint = random(), tint = new THREE.Color().setScalar(.07 + random() * .09)
+      if (paint < .22) tint.setRGB(.2, .072, .042) // brick red
+      else if (paint < .42) tint.setRGB(.21, .14, .065) // ochre render
       stone.add(new THREE.BoxGeometry(w, h + 3, d), at(x, base + h / 2 - 1.5, z, turn), tint)
       // Slate roofs and chimneys, so no two skylines read as a row of boxes.
       const peak = 2 + random() * 2.6, endOn = random() < .6
@@ -245,13 +252,20 @@ function town(beam) {
       if (endOn) stone.add(gable, at(x, base + h, z, turn + Math.PI / 2, 0, 0, d + .5, peak + .6, w + .5), tint)
       stone.add(gable, endOn ? at(x, base + h + .25, z, turn + Math.PI / 2, 0, 0, d + .9, peak + .6, w + .9)
         : at(x, base + h, z, turn, 0, 0, w + .7, peak, d + .9), 0x262a31)
-      for (let k = 0; k < 2; k++) if (random() < .7) {
-        const u = (random() - .5) * w * .7
-        stone.add(new THREE.BoxGeometry(.7, 2.2, .9), at(x + Math.cos(turn) * u, base + h + peak * .7, z - Math.sin(turn) * u, turn), tint)
+      for (let k = 0; k < 3; k++) if (random() < .75) {
+        const u = (random() - .5) * w * .8
+        const roof = endOn ? (peak + .6) * (1 - Math.abs(u) / (w / 2 + .25)) : peak
+        const cx = x + Math.cos(turn) * u, cz = z - Math.sin(turn) * u, tall = 1.4 + random() * 1.2
+        stone.add(new THREE.BoxGeometry(.75, tall, .75), at(cx, base + h + roof + tall / 2 - .5, cz, turn), 0x2a1d19)
+        stone.add(new THREE.BoxGeometry(.95, .16, .95), at(cx, base + h + roof + tall - .5, cz, turn), 0x4a4642)
       }
       const nx = Math.sin(turn), nz = Math.cos(turn), ux = nz, uz = -nx
-      for (let row = 1.5; row < h - 1; row += 2.3) for (let u = -w / 2 + 1.2; u < w / 2 - 1; u += 1.9)
-        if (random() < .55) spots.push([x + ux * u + nx * (d / 2 + .06), base + row, z + uz * u + nz * (d / 2 + .06), turn])
+      for (let row = 1.1 + random() * .7; row < h - .9; row += 1.9 + random() * .9)
+        for (let u = -w / 2 + .9 + random() * .6; u < w / 2 - .8; u += 1.4 + random() * 1.1) {
+          if (random() > .55) continue
+          const y = base + row + (random() - .5) * .3
+          spots.push([x + ux * u + nx * (d / 2 + .06), y, z + uz * u + nz * (d / 2 + .06), turn, .7 + random() * .6, .75 + random() * .6])
+        }
       a += (w + .6 + random() * 3) / range
     }
     // The land the town stands on, its quay wall and the pale coping that draws the waterline.
@@ -313,8 +327,9 @@ function town(beam) {
   const shells = stone.mesh(wall, 'Meridian / houses')
   const windows = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .94), new THREE.MeshBasicMaterial({ fog: false, toneMapped: true }), spots.length)
   const dummy = new THREE.Object3D()
-  spots.forEach(([x, y, z, turn], i) => {
+  spots.forEach(([x, y, z, turn, wide, tall], i) => {
     dummy.position.set(x, y, z)
+    dummy.scale.set(wide, tall, 1)
     dummy.rotation.set(0, turn, 0)
     dummy.updateMatrix()
     windows.setMatrixAt(i, dummy.matrix)
@@ -326,12 +341,13 @@ function town(beam) {
   const seeds = spots.map(() => [random(), random()])
   const colour = new THREE.Color()
   const glow = new Float32Array(spots.length)
-  let wanted = 0, settled = false
+  let wanted = 0, settled = false, dayGlass = 0 // unlit panes mirror the dawn sky
   const paint = i => {
     const [a, b] = seeds[i]
     // An unlit window is wet glass: barely there.
     const warm = (rank[i] < 27 ? 1.6 : .2 + a * .55) * glow[i]
-    windows.setColorAt(i, colour.setRGB(.004 + warm, .006 + warm * (.5 + b * .16), .011 + warm * (.16 + b * .12)))
+    const pane = .004 + dayGlass * (.05 + a * .05)
+    windows.setColorAt(i, colour.setRGB(pane + warm, pane * 1.2 + warm * (.5 + b * .16), pane * 1.6 + warm * (.16 + b * .12)))
   }
   spots.forEach((_, i) => paint(i))
   function light(count) {
@@ -353,7 +369,19 @@ function town(beam) {
     windows.instanceColor.needsUpdate = true
   }
   group.add(shells, windows)
-  return { group, total: spots.length, light, update }
+  // At dawn the order is shuffled, so a falling count puts windows out one by one, all over town.
+  function scatter() {
+    for (let i = rank.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1)), held = rank[i]
+      rank[i] = rank[j]
+      rank[j] = held
+    }
+    dayGlass = 1
+    spots.forEach((_, i) => paint(i))
+    windows.instanceColor.needsUpdate = true
+    settled = false
+  }
+  return { group, total: spots.length, light, update, scatter }
 }
 
 export function createHarbour(set) {
@@ -373,7 +401,7 @@ export function createHarbour(set) {
   group.add(dome, water, dock, great.group, across.group, morrow.group)
   set.add(group)
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
-  Object.assign(sea_, { lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
+  Object.assign(sea_, { dawn: shared.dawn, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
   let clock = 0
 
   return {
@@ -399,7 +427,8 @@ export function createHarbour(set) {
     },
     board() {
       great.set(0)
-      for (const part of [dock, great.group, across.group, morrow.group]) part.visible = false
+      across.scatter()
+      for (const part of [dock, great.group, morrow.group]) part.visible = false // the town stays, across the water
     },
     dispose() {
       set.remove(group)

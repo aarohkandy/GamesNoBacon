@@ -3,7 +3,7 @@
 import * as T from 'three';
 import * as L from './lib.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
-import { sack, coat, mug, netting, mist } from './quay.js';
+import { sack, mug, netting, mist } from './quay.js';
 
 const { box, cyl, tube, rod, rng } = L;
 const PI = Math.PI;
@@ -40,7 +40,6 @@ export default async function deck(kit) {
   batch.add('burlap', sack(r), { p: [-1.85, .2, 2.3], r: [.1, .6, .15], s: [.26, .26, .24] });
   mug(batch, 'whitePaint', [-1.8, .505, 1.75]);
   // Sil's other coat by the door, under the lamp; a net waiting to be mended on the starboard rail.
-  coat(batch, [.66, 1.2, 2.83], PI);
   for (let i = 0; i < 5; i++) batch.add('rope', new T.SphereGeometry(.07, 10, 8), { p: [2.16 - (i % 2) * .08, .09 + (i % 3) * .05, -.2 + i * .24], tint: 0xd8b890 });
 
   // Starboard: the quay she is tied to, with a lamp standard and posts. The boat floats, so a

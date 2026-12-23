@@ -373,7 +373,7 @@ if(uFreckle>0.){
   float fx = length(vec2(m.x/.052, (vRest.y - (uNose.y+.022))/.028));
   float where = (exp(-fx*fx*.8) + .12*smoothstep(uEye.y+.018, uEye.y+.04, vRest.y)) * smoothstep(uEye.z-.075, uEye.z-.03, vRest.z) * (1.-lip) * (1.-lid*.7);
   float dot1 = dots(vRest, .0036, 3., where), dot2 = dots(vRest, .0022, 17., where*.9);
-  base = mix(base, base*vec3(.66,.45,.31), saturate(max(dot1, dot2*.85) * uFreckle * 1.35));
+  base = mix(base, base*vec3(.66,.45,.31), saturate(max(dot1, dot2*.85) * uFreckle * 1.75));
 }
 base *= mix(vec3(1.), vec3(.8,.66,.55), smoothstep(.6,.85,TRI(11.3).b) * smoothstep(.4,.75,TRI(29.).a) * uSpots * (1.-lip));
 base *= mix(vec3(1.), vec3(1.14,.8,.74), saturate(noseRed*.25 + cheek) * uRuddy * (.4 + 1.2*smoothstep(.35,.7,TRI(29.).b)));
@@ -382,10 +382,12 @@ base *= mix(vec3(1.), vec3(.9,.94,1.04), smoothstep(.6,.78,TRI(11.).b) * uThin*.
 float beard = smoothstep(uNose.y-.006, uNose.y-.02, vRest.y) * smoothstep(uMouth.y-.085, uMouth.y-.06, vRest.y) * (1.-lip) * (1.-ear);
 if (uStubble>0.) {
   float grown = beard * uStubble * (.3 + .7*smoothstep(.066,.024,m.x)) * smoothstep(uMouth.y-.082, uMouth.y-.048, vRest.y);
-  base *= mix(vec3(1.), vec3(.73,.77,.83), saturate(grown*(.8+.5*TRI(23.).b)));
+  float tache = smoothstep(.03,.015,m.x) * smoothstep(uMouth.y+.004, uMouth.y+.008, vRest.y) * smoothstep(uNose.y-.006, uNose.y-.012, vRest.y) * (1.-lip) * smoothstep(uEye.z-.06, uEye.z-.02, vRest.z);
+  grown = max(grown, tache*uStubble);
+  base *= mix(vec3(1.), vec3(.68,.72,.79), saturate(grown*(.85+.5*TRI(23.).b)));
   float near = 1. - smoothstep(.0006,.0014, fwidth(vRest.x)); // hairs under a pixel would only sparkle
-  float hairs = dots(vec3(vRest.x, vRest.y*.42, vRest.z), .0011, 41., grown*1.5);
-  base = mix(base, base*vec3(.5,.47,.45), hairs*near*.6);
+  float hairs = dots(vec3(vRest.x, vRest.y*.42, vRest.z), .0013, 41., grown*2.);
+  base = mix(base, base*vec3(.34,.32,.31), saturate(hairs*near));
 }
 if (uOld>0.) { // age spots: a few broad soft patches on forehead, temples and cheeks
   float where = max(max(smoothstep(uEye.y+.016, uEye.y+.04, vRest.y), smoothstep(.042,.062,m.x)), cheek) * (1.-lip) * (1.-lid);
@@ -899,11 +901,74 @@ function expression(meshes, R) {
 // thin veined see-through skin, tint skin tone (linear multiplier), brow strand colour (linear), fake procedural albedo variation.
 const person = { fake: .35, wet: .06, lines: 1, old: 0, spots: 0, ruddy: 0, stubble: 0, thin: 0, freckles: 0 }
 export const CAST = {
-  sil: { ...person, age: .28, lines: 1.25, freckles: .9, ruddy: .35, iris: 0x383a2a, tint: [1, .92, .84], seed: 7, brow: [.075, .033, .014] },
-  mara: { ...person, age: .2, wet: .12, ruddy: .15, thin: .35, iris: 0x342114, tint: [.99, .94, .9], seed: 3, brow: [.04, .025, .016] },
-  teo: { ...person, age: .08, stubble: .85, ruddy: .3, iris: 0x3b2715, tint: [.97, .9, .83], seed: 5, brow: [.02, .012, .007] },
-  ines: { ...person, age: .45, lines: .8, old: .3, spots: .2, thin: .3, ruddy: .15, rouge: .6, iris: 0x3e4b53, tint: [1.02, .96, .94], seed: 11, brow: [.05, .032, .022], browWidth: .42, browCount: .85 },
+  sil: { ...person, age: .28, lines: 1.25, freckles: .9, ruddy: .35, iris: 0x383a2a, tint: [1, .92, .84], seed: 7, brow: [.062, .032, .016], browCount: .85 },
+  mara: { ...person, age: .2, wet: .12, ruddy: .15, thin: .35, iris: 0x342114, tint: [.99, .94, .9], seed: 3, brow: [.036, .023, .015], browCount: .75, browWidth: .8 },
+  teo: { ...person, age: .08, stubble: .85, ruddy: .3, iris: 0x3b2715, tint: [.97, .9, .83], seed: 5, brow: [.026, .017, .011], browCount: .8, browWidth: .9 },
+  ines: { ...person, age: .45, lines: .8, old: .3, spots: .2, thin: .3, ruddy: .15, rouge: .6, iris: 0x3e4b53, tint: [1.02, .96, .94], seed: 11, brow: [.055, .04, .03], browWidth: .42, browCount: .8 },
   oda: { ...person, age: 1, lines: 1.8, old: 1, spots: 1, ruddy: .95, thin: 1, watery: .4, rouge: .3, iris: 0x3a2a1a, tint: [1, .9, .82], seed: 9, brow: [.2, .155, .12], browWidth: .7, browCount: .4 }
+}
+
+// [colour, normal, height, spec] edge in pixels, per material; a close-up reads normals and heights blurred anyway
+const SIZES = [[/^skin_face$/, [2048, 1024, 1024, 512]], [/^skin_head$/, [1024, 512, 512, 256]], [/^skin_/, [1024, 512, 512, 256]], [/./, [512, 256, 256, 128]]]
+function slim(texture, size, grey) {
+  const image = texture?.image
+  if (!image?.width || texture.isCompressedTexture || texture.isDataTexture || texture.userData.slim || (Math.max(image.width, image.height) <= size && !grey)) return texture
+  const k = Math.min(1, size / Math.max(image.width, image.height)), canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * k); canvas.height = Math.round(image.height * k)
+  const c = canvas.getContext('2d')
+  c.imageSmoothingQuality = 'high'
+  c.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const out = texture.clone()
+  out.source = new (THREE.TextureSource ?? THREE.Source)(canvas)
+  out.userData = { slim: true }
+  if (grey) out.format = THREE.RedFormat // one byte a texel: the shader only reads red
+  out.needsUpdate = true
+  return out
+}
+// every texture a person owns, shrunk; returns them so dispose() can free them when the person leaves
+function slimPerson(model) {
+  const textures = new Set()
+  model.traverse(o => {
+    if (!o.isMesh) return
+    const m = o.material, [, [colour, normal, height, spec]] = SIZES.find(([name]) => name.test(m.name ?? ''))
+    if (/hair|brows|lashes/.test(m.name)) { if (m.map) textures.add(m.map); return } // alpha cut-outs keep their own maps
+    for (const [key, size] of [['map', colour], ['normalMap', normal], ['roughnessMap', normal], ['metalnessMap', normal], ['aoMap', normal]]) {
+      if (!m[key]) continue
+      m[key] = slim(m[key], size)
+      textures.add(m[key])
+    }
+    for (const [key, size] of [['heightMap', height], ['specMap', spec]]) {
+      if (!m.userData[key]) continue
+      m.userData = { ...m.userData, [key]: slim(m.userData[key], size, true) }
+      textures.add(m.userData[key])
+    }
+  })
+  return textures
+}
+
+// wool and waxed cotton, not wet vinyl: matte, no clear highlight, colours a little faded
+function dull(material) {
+  if (material.userData.dulled) return
+  material.userData = { ...material.userData, dulled: true }
+  if (material.roughness !== undefined) material.roughness = Math.max(material.roughness, .86)
+  if (material.metalness !== undefined) material.metalness = 0
+  if (material.clearcoat !== undefined) material.clearcoat = 0
+  if (material.sheen !== undefined) material.sheen = 0
+  material.envMapIntensity = .2
+  const woven = material.onBeforeCompile, key = material.customProgramCacheKey
+  material.onBeforeCompile = (shader, renderer) => {
+    woven?.call(material, shader, renderer)
+    shader.vertexShader = 'varying vec3 vWeave;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWeave = position;')
+    shader.fragmentShader = 'varying vec3 vWeave;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ float l = dot(diffuseColor.rgb, vec3(.3,.59,.11));
+  diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, .86) * .92;
+  vec3 t = vWeave*2600.; float fine = 1. - smoothstep(1.2, 3., length(fwidth(t)));
+  diffuseColor.rgb *= 1. + fine*.16*sin(t.x + t.z)*sin(t.y); }`)
+      .replace('#include <lights_physical_fragment>', 'roughnessFactor = max(roughnessFactor, .84);\n#include <lights_physical_fragment>')
+  }
+  material.customProgramCacheKey = () => (key?.call(material) ?? '') + 'dull'
+  material.needsUpdate = true
 }
 
 export function createFace(model, options = {}) {
@@ -916,6 +981,8 @@ export function createFace(model, options = {}) {
     if (o.isBone && /^(head|eye_?[LR])$/i.test(o.name)) bones[o.name.toLowerCase().replace('_', '')] = o
     if (o.isMesh) skinned.push(o)
   })
+  const textures = options.fullSize ? new Set() : slimPerson(model)
+  for (const mesh of skinned) if (!/^(skin_|eyes_|hair_|brows_|lashes_|teeth_|tongue_|my)/.test(mesh.material.name ?? '')) dull(mesh.material)
   const named = prefix => skinned.filter(m => m.material.name?.startsWith(prefix))
   const bodies = named('skin_'), eyes = named('eyes_'), hairs = named('hair_')
   const made = [], added = []
@@ -1080,7 +1147,7 @@ export function createFace(model, options = {}) {
     const normals = g.attributes.normal
     const innerMost = ribbon ? picked.reduce((m, s) => Math.min(m, Math.abs(s.point.x - A.E.x)), 1) : 0
     const outerMost = ribbon ? picked.reduce((m, s) => Math.max(m, Math.abs(s.point.x - A.E.x)), 0) : 0
-    const fade = s => ribbon ? smoothstep(Math.abs(s.point.x - A.E.x) - innerMost, -.002, .014) * smoothstep(outerMost - Math.abs(s.point.x - A.E.x), -.004, .018) : 1
+    const fade = s => ribbon ? smoothstep(Math.abs(s.point.x - A.E.x) - innerMost, -.003, .022) * smoothstep(outerMost - Math.abs(s.point.x - A.E.x), -.004, .026) : 1
     if (ribbon && browWidth < 1) { // tidy: keep only the middle of the brow, column by column
       const columns = new Map(), at = s => Math.round(s.point.x / .004)
       for (const s of picked) (columns.get(at(s)) ?? columns.set(at(s), []).get(at(s))).push(s.point.y)
@@ -1111,10 +1178,11 @@ export function createFace(model, options = {}) {
         bend: V(0, -.18 * R(), 0), color: [c.r * shade, c.g * shade, c.b * shade], source: s }
     })
     if (browColor) for (const s of list) { const k = s.color[0] / Math.max(c.r, 1e-4); s.color = browColor.map(v => v * clamp(k, .6, 1.7)) }
-    const geometry = own(ribbons(list, ribbon ? .00014 : .00011, ribbon ? 4 : 3, ribbon))
+    const geometry = own(ribbons(list, ribbon ? .000125 : .00011, ribbon ? 4 : 3, ribbon))
     const strands = new THREE.Mesh(ride(geometry, list, g), own(hairMaterial(source, null, true)))
     Object.assign(strands.material.defines, { HAIR_MATTE: '' }) // no sheen: it turns brows into blue-grey stripes
     strands.material.envMapIntensity = .05
+    strands.material.opacity = .88 // skin shows between the hairs
     strands.updateMorphTargets()
     strands.morphTargetDictionary = { ...mesh.morphTargetDictionary }
     holder(mesh, head, A.E).add(strands)
@@ -1212,6 +1280,7 @@ export function createFace(model, options = {}) {
     dispose() {
       added.forEach(g => g.removeFromParent())
       made.forEach(o => o.dispose())
+      textures.forEach(t => t.dispose())
     }
   }
 }

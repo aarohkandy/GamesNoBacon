@@ -24,7 +24,7 @@ export const CREW = {
   thrower: { speed: 1.1, reach: 12.5, needs: 'spark', every: 3.5 },
   stripped: { speed: 1.6, reach: 1.5, needs: 'spark' },
   snuffer: { speed: .9, reach: 1.5, needs: 'lance' },
-  line: { speed: .7, reach: 2.6, needs: 'big' },
+  line: { speed: .7, reach: 3.4, needs: 'big' },
   torch: { speed: 0, reach: 40, needs: 'spark' },
   frightened: { speed: 0, reach: 0, needs: 'spark' }
 }
@@ -50,7 +50,7 @@ const POSES = {
   cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.25, -.96, -.08], [-.1, -.9, .4]], spine: [0, .99, -.08], head: [-.72, .69, .05], drop: .08, legs: null },
   buckle: { armL: [[.25, -.6, .76], [-.6, .4, .7]], armR: [[-.3, -.9, .3], [.1, -.7, .7]], spine: [0, .86, .5], head: [-.4, .72, .55], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
   sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
-  spent: { armR: [[-.3, -.84, .45], [.52, .12, .85]], armL: [[.3, -.84, .45], [-.52, .12, .85]], spine: [0, .91, .42], head: [0, .8, .6], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  spent: { armR: [[-.12, -.85, .52], [.86, .2, .47]], armL: [[.12, -.85, .52], [-.86, .2, .47]], spine: [0, .92, .39], head: [0, .93, .37], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
@@ -70,7 +70,7 @@ export function createCrew(scene, _flash) {
   // One light for one face at a time, in the scene from the start so nothing recompiles.
   // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
   const faceLight = new THREE.PointLight(0xffa45c, 0, 3.2, 2)
-  const ember = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3.2, 1) }))
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .8, .14) }))
   ember.visible = false
   root.add(faceLight, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
@@ -146,25 +146,23 @@ export function createCrew(scene, _flash) {
 
   // Light the nearest face within 8 m that the story wants seen.
   function showFace(dt) {
-    let who = null, best = 8, power = 0, forward = .5, height
+    let who = null, best = 8, power = 0
     ember.visible = false
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
-      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.4 && m.t < SIT + FADE * .5 ? .32 : m.kind === 'frightened' && far < 6 ? .16 : 0
-      if (want && far - want * 6 < best) { best = far - want * 6; who = m; power = want }
+      // Only a coal in their own hands lights a face; nobody else gets a lamp of their own.
+      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 && m.t < SIT + FADE * .5 ? 1.5 : 0
+      if (want && far < 8 && far - want * 3 < best) { best = far - want * 3; who = m; power = want }
     }
     if (who) {
       const yaw = who.body.group.rotation.y
-      if (who.state === 'lit') {
-        who.body.hand(hand)
-        ember.position.set(who.x + Math.sin(yaw) * .27, hand.y + .06, who.z + Math.cos(yaw) * .27)
-        ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
-        ember.visible = true
-        height = hand.y + .09
-        forward = .36
-      } else height = who.state === 'stopped' ? .95 : who.look === 'child' ? .95 : 1.55
-      // A little off to one side, so the nose and brow throw a shadow.
-      faceLight.position.set(who.x + Math.sin(yaw) * forward + Math.cos(yaw) * .18, height, who.z + Math.cos(yaw) * forward - Math.sin(yaw) * .18)
+      // Between the two hands, so it sits in them rather than near one.
+      ;(who.body.cup || who.body.hand)(hand)
+      ember.position.set(hand.x + Math.sin(yaw) * .03, hand.y + .045, hand.z + Math.cos(yaw) * .03)
+      ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
+      ember.visible = true
+      // The light comes from the coal: under the chin, a little in front.
+      faceLight.position.set(ember.position.x + Math.sin(yaw) * .08, ember.position.y + .05, ember.position.z + Math.cos(yaw) * .08)
     }
     faceLight.intensity += (power - faceLight.intensity) * Math.min(1, dt * 5)
   }

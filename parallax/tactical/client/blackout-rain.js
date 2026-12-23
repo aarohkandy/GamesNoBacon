@@ -49,3 +49,56 @@ export function lampRain(perLamp) {
     time(t) { clock.value = t % 600 }
   }
 }
+
+// Soft billboards that rise, swell and fade, then start again: one instanced draw.
+export function driftingSteam(sources, each) {
+  const count = sources.length*each
+  const quad = new T.PlaneGeometry(1, 1)
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.setIndex(quad.index)
+  geometry.setAttribute('position', quad.getAttribute('position'))
+  const home = new Float32Array(count*4), shape = new Float32Array(count*4), phase = new Float32Array(count*2)
+  sources.forEach((source, s) => {
+    for (let i = 0; i < each; i++) {
+      const k = s*each + i, turn = (i*2.39996) % 6.283, out = Math.sqrt((i + .5)/each)
+      home.set([...source.at, source.warm], k*4)
+      shape.set([source.rise, source.spread, source.size, source.alpha], k*4)
+      phase.set([i/each, turn + out*9], k*2)
+    }
+  })
+  geometry.setAttribute('home', new T.InstancedBufferAttribute(home, 4))
+  geometry.setAttribute('shape', new T.InstancedBufferAttribute(shape, 4))
+  geometry.setAttribute('phase', new T.InstancedBufferAttribute(phase, 2))
+  geometry.instanceCount = count
+  const clock = { value: 0 }
+  const material = new T.ShaderMaterial({
+    uniforms: { clock }, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      attribute vec4 home, shape; attribute vec2 phase; uniform float clock;
+      varying vec2 puff; varying float fade, warm, seed;
+      void main() {
+        float age = fract(phase.x + clock*(shape.x > 1. ? .14 : .035));
+        float a = phase.y;
+        float reach = shape.y*(shape.x > 1. ? .25 + age : .3 + fract(a*3.7));
+        vec3 p = home.xyz + vec3(cos(a)*reach + sin(clock*.21 + a)*.3*age, age*shape.x, sin(a)*reach + cos(clock*.17 + a)*.3*age);
+        vec4 mv = viewMatrix*vec4(p, 1.);
+        float size = shape.z*(.45 + .9*age);
+        mv.xy += position.xy*vec2(size*(shape.x > 1. ? 1. : 1.6), size*(shape.x > 1. ? 1. : .45));
+        puff = position.xy*2.; warm = home.w; seed = a;
+        fade = shape.w*sin(3.14159*age)*smoothstep(.6, 2.5, -mv.z);
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 puff; varying float fade, warm, seed;
+      void main() {
+        float curl = sin(puff.x*4.1 + seed) * sin(puff.y*5.3 - seed*2.) + sin((puff.x + puff.y)*7. + seed*3.)*.5;
+        float body = max(0., 1. - dot(puff, puff)*(1. + .35*curl));
+        gl_FragColor = vec4(mix(vec3(.13, .17, .25), vec3(.62, .48, .34), warm), min(.5, 2.4*fade*body*body));
+      }`
+  })
+  const mesh = new T.Mesh(geometry, material)
+  mesh.name = 'Rain District / steam'
+  mesh.frustumCulled = false
+  mesh.userData.skipDeckReflection = true
+  return { mesh, time(t) { clock.value = t % 600 } }
+}

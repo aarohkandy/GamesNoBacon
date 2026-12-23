@@ -77,6 +77,11 @@ for (const place of PLACES) if (place.map === 'ridge') {
 }
 // The vendor's lantern on Orchid Row.
 lamps.push({ x: -23.1, y: 1.8, z: 22.75, power: .8, range: 7, color: new T.Color(SODIUM), fixture: true, stage: 'orchid-row', pole: false, lit: false })
+// A lamp over the Relay Club sign, so the last stop has somewhere to look.
+lamps.push({ x: 33.1, y: 2.9, z: -2.4, power: 1.1, range: 9, color: new T.Color(SODIUM), fixture: true, stage: 'relay-club', pole: false, lit: false })
+lamps.push({ x: 30.6, y: 3.1, z: -2.5, power: .7, range: 7, color: new T.Color(DIM), fixture: true, stage: 'relay-club', pole: false, lit: false })
+// Spill from the lit ground floor behind Relay Club's last wave.
+lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SODIUM), fixture: false, stage: '', pole: false, lit: true })
 // Light with no lamp to see: the cold sky behind the covered cart, lantern spill from the open shop,
 // and the yards behind it.
 for (const [x, y, z, power, range, color] of [
@@ -254,7 +259,9 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         vec4 lampC = texture(bakeColor, lampUv), lampD = texture(bakeDir, lampUv);
         float facing = mix(.5, clamp(dot(lampN, normalize(lampD.xyz*2.-1.))*.8 + .25, 0., 1.), lampD.a);
         vec3 lampE = lampC.rgb*lampC.rgb * ${gain.toFixed(2)};
-        reflectedLight.directDiffuse += lampE * facing * diffuseColor.rgb;
+        // Shelter shades the baked street lamps only: the player's own light is never dimmed by a dark sky.
+        float shade = mix(.45, 1., lampC.a);
+        reflectedLight.directDiffuse += lampE * shade * facing * diffuseColor.rgb;
         // The dominant lamp again as a highlight, so wet things shine in the dark.
         vec3 lampL = normalize(lampD.xyz*2.-1.), lampV = normalize(cameraPosition - lampPos);
         vec3 lampH = normalize(lampL + lampV);
@@ -280,7 +287,6 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         float sky = mix(.2, 1., lampC.a);
         reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);
         reflectedLight.indirectSpecular *= mix(mix(.35, 1., lampC.a), 1., burstOn);
-        reflectedLight.directDiffuse *= mix(mix(.45, 1., lampC.a), 1., burstOn);
         // Cold overcast fills every shade, so the lamps are the only warm thing and nothing is pure black.
         reflectedLight.directDiffuse += (vec3(.23, .37, .62) * diffuseColor.rgb + vec3(.0075, .0115, .02)) * max(sky, .65) * (.78 + .22*lampN.y);
         // the burst from a hand (flash.js): behind its running front, brighter on what faces it
@@ -288,7 +294,8 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         float away = length(toBurst);
         float reached = 1. - smoothstep(burst.w * .7, max(burst.w, .01), away);
         float faces = max(dot(lampN, toBurst / max(away, .001)), 0.);
-        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004);
+        // the ground gets only the shadowed beam, so what stands on it throws a shadow you can see
+        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004) * (1. - .8 * smoothstep(.6, .95, lampN.y));
       `)
   }
   material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + before.toString().length
