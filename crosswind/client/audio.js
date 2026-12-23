@@ -114,12 +114,15 @@ function report(ctx, gun) {
 const signals = {
   // Body hit: a boot-heel thud into a wet greatcoat. No ring, no top end.
   hit: [0.22, (n, b) => {
+    // The slap of a round into wet wool, then the weight behind it.
+    b(0, 2.2, 1400, 6500, 0.005, 0.0002)
     b(0, 3.2, 90, 850, 0.022, 0.002)
     b(0.004, 1.5, 250, 1500, 0.03, 0.004)
     n(0, 0.85, 92, 0.04, 110, 0.012)
   }],
   // Head hit: the crack of bone and a struck brass cap badge that rings on.
   head: [0.75, (n, b) => {
+    b(0, 5.5, 2400, 15500, 0.0022, 0.0001)
     b(0, 3.4, 900, 14000, 0.0028, 0.0001)
     b(0.002, 1.3, 300, 3200, 0.016)
     n(0, 0.6, 140, 0.024, 190, 0.008)
@@ -127,6 +130,20 @@ const signals = {
     n(0.004, 0.24, 2101, 0.17)
     n(0.004, 0.22, 3361, 0.082)
     n(0.004, 0.14, 5236, 0.05)
+  }],
+  // Hands on the wire: a ratchet wound while it goes in, shears biting while it comes out.
+  planting: [0.5, (n, b) => {
+    for (const at of [0, 0.09, 0.17, 0.24]) {
+      b(at, 1.5, 1600, 7200, 0.004, 0.0002)
+      n(at, 0.2, 620, 0.014)
+    }
+  }],
+  cutting: [0.45, (n, b) => {
+    for (const at of [0, 0.2]) {
+      b(at, 2.4, 2600, 12000, 0.0035, 0.0001)
+      n(at, 0.3, 2380, 0.03)
+      n(at + 0.012, 0.18, 3710, 0.018)
+    }
   }],
   // Tram conductor's double ding.
   kill: [0.9, (n, b) => {
@@ -633,7 +650,12 @@ export function createAudio(arena = 'cape') {
         emit('ping', 0.3, 1.58)
         break
       case 'hit':
-        emit(head ? 'head' : 'hit', head ? 0.85 : 0.75, pitch)
+        emit(head ? 'head' : 'hit', head ? 1.05 : 0.9, pitch)
+        break
+      case 'planting':
+      case 'cutting':
+        // Meant to be heard across a site, and to bring someone running.
+        emit(name, distance ? 1.5 : 0.6, pitch, 0, pan, distance, true)
         break
       case 'struck':
         emit(head ? 'head' : 'hit', 0.55, pitch, 0, pan, distance, true)
@@ -649,6 +671,8 @@ export function createAudio(arena = 'cape') {
         heard = ctx.currentTime
         if (head) emit('head', 0.6, 0.86)
         emit(name, 0.85, pitch, 0, pan)
+        // The breath knocked out of you, or the last of it.
+        space?.play('breath', { delay: 0.12, gain: 0.9 })
         break
       default: {
         if (name === 'kill') {

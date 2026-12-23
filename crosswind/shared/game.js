@@ -30,6 +30,27 @@ function event(g, details) {
   if (g.events.length > 80) g.events.shift()
 }
 
+// What a squad calls out. One voice at a time, and only from the living.
+const SAY = Object.freeze({
+  down: 'Man down.', got: 'Got one.', reload: 'Reloading, cover me.', planting: 'Setting the wire.',
+  set: 'Wire is set. Hold it.', cutting: 'Cutting it. Cover me.', cutter: 'They are on the wire!'
+})
+
+function say(g, p, key) {
+  if (!p?.alive || !p.bot || g.time - (g.said?.[p.team] ?? -9) < 3) return
+  g.said = { ...g.said, [p.team]: g.time }
+  event(g, { type: 'say', id: p.id, team: p.team, line: key, text: SAY[key] })
+}
+
+const nearestMate = (g, p) => g.players.filter(q => q !== p && q.team === p.team && q.alive && q.bot)
+  .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
+
+// Which way the blow was travelling, for the man it landed on.
+function thrust(from, to) {
+  const dx = to.x - (from?.x ?? to.x), dz = to.z - (from?.z ?? to.z), d = Math.hypot(dx, dz)
+  return d ? { dx: dx / d, dz: dz / d } : { dx: 0, dz: 0 }
+}
+
 function supply(id) {
   const gear = GEAR[id]
   return { ammo: gear.mag, reserve: gear.reserve, bloom: 0 }
@@ -358,9 +379,10 @@ function tag(g, p, target, head, pellets = 1) {
   // A substitute bot inherits the current owner's scoring identity. A new
   // occupant gets a distinct identity even when joining the same slot.
   target.attackers[p.creditId] = g.time
-  if (target.hp > 0) return false
-  down(g, target, p, undefined, head)
-  return true
+  const kill = target.hp <= 0
+  event(g, { type: 'hit', id: target.id, by: p.id, team: target.team, ...thrust(p, target), strength: removed / 100, head, kill })
+  if (kill) down(g, target, p, undefined, head)
+  return kill
 }
 
 // Every death goes through here. A load or a fire only pays for enemies.
@@ -386,6 +408,9 @@ function down(g, target, p, cause, head = false) {
   }
   g.feed.push({ time: g.time, killer: p?.name || '', victim: target.name, team: p?.team || target.team, gun: p?.gun || 'pulse', head, cause })
   if (g.feed.length > 5) g.feed.shift()
+  event(g, { type: 'death', id: target.id, by: p?.id ?? null, team: target.team, ...thrust(p, target), cause: cause ?? 'shot', head })
+  say(g, nearestMate(g, target), 'down')
+  if (p && p.team !== target.team) say(g, p, 'got')
 }
 
 // One pull: one round, or a cone of pellets that each count for themselves.
@@ -449,6 +474,7 @@ function load(g, p) {
   p.reload = gear.reload
   p.burst = 0
   event(g, { type: 'reload', id: p.id, gun: p.gun })
+  if (g.players.some(q => q.team !== p.team && q.alive && Math.hypot(q.x - p.x, q.z - p.z) < 25)) say(g, p, 'reload')
 }
 
 function equipment(g, p, input, dt) {
@@ -499,8 +525,20 @@ function objective(g, p, input, dt) {
     return
   }
   p.reload = 0
-  p.interact += dt / (panel ? TRAM_HOLD : wheel ? wheel.trigger.hold.seconds : s ? RULES.link : RULES.unlink)
-  if (p.interact < 1 - 1e-8) return
+  const hold = panel ? TRAM_HOLD : wheel ? wheel.trigger.hold.seconds : s ? RULES.link : RULES.unlink
+  const before = p.interact
+  p.interact += dt / hold
+  if (p.interact < 1 - 1e-8) {
+    // The wire is heard: once as hands go to it, then every second.
+    if ((s || canUnlink) && (!before || Math.floor(before * hold) !== Math.floor(p.interact * hold))) {
+      event(g, { type: s ? 'planting' : 'cutting', id: p.id, team: p.team, site: s ? s.id : g.device.site, x: p.x, z: p.z, left: hold * (1 - p.interact) })
+      if (!before) {
+        say(g, p, s ? 'planting' : 'cutting')
+        if (!s) say(g, nearestMate(g, { team: 'a', x: p.x, z: p.z }), 'cutter')
+      }
+    }
+    return
+  }
   p.interact = 0
   p.action = ''
   if (panel) {
@@ -515,9 +553,10 @@ function objective(g, p, input, dt) {
   if (s) {
     g.calls = {}
     const fuse = RULES.fuse[g.map] ?? RULES.signal
-    g.device = { x: p.x, z: p.z, site: s.id, remaining: fuse }
+    g.device = { x: p.x, z: p.z, site: s.id, remaining: fuse, total: fuse }
     g.remaining = fuse
     event(g, { type: 'link', id: p.id, site: s.id })
+    say(g, nearestMate(g, p) ?? p, 'set')
   } else {
     event(g, { type: 'unlink', id: p.id, site: g.device.site })
     g.device = null

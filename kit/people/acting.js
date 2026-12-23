@@ -483,7 +483,7 @@ export function createActing(person) {
       pos: v(g.pos ?? [.075, .028, 0]),
       rot: new Qt().setFromEuler(new THREE.Euler().fromArray(g.rot ?? [0, 0, 0])),
     };
-    setCurl(h, g.curl ?? (g.type === 'flat' ? [.2, .08, .14, .2, .26] : g.type === 'cup' ? .38 : g.type === 'small' ? [.5, .55, .7, .8, .85] : .72));
+    setCurl(h, g.curl ?? (g.type === 'flat' ? [.15, 0, .02, .06, .1] : g.type === 'cup' ? .38 : g.type === 'small' ? [.5, .55, .7, .8, .85] : .72));
   }
 
   function carryProps() {

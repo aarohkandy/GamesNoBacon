@@ -478,7 +478,7 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
     }
     if (done || game.device || b.called || elapsed < 2.7 || elapsed > 30 || (b.contact && now - b.contact.time < 1.6) ||
         attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 18 : 11) ||
-        (radio.changeRoll >= 62 + skill.teamwork * 33 && !overdue) || !sees()) continue
+        (radio.changeRoll >= 55 + skill.teamwork * 22 && !overdue) || !sees()) continue
     radio.claim = { id: c.id, by: p.id, until: now + (c.trigger.shoot ? 4 : 7) }
     radio.used = true
     return c
@@ -529,7 +529,7 @@ function deadlineTarget(game, p, called) {
   const remaining = game.device?.remaining ?? game.remaining
   if ((p.team === 'b') !== !!game.device || remaining > 20) return null
   const target = game.device || nearestTo(sites, p)
-  if (p.team === 'b' && remaining < RULES.unlink + Math.max(0, dist(p, target) - 2.3) / 5.8) return null
+  if (p.team === 'b' && remaining < RULES.unlink * (1 - (p.interact || 0)) + Math.max(0, dist(p, target) - 2.3) / 5.8) return null
   // Budget for the hold, a run at slightly below top speed and time to brake.
   const needed = holdSeconds(game) + dist(p, called || target) / 5 + 1.5
   if (remaining > Math.max(game.device ? 9 : 6, needed)) return null
@@ -655,7 +655,7 @@ function operate(game, p, b, radio) {
   const now = game.time
   // Yield to human teammates unless dropping our progress would lose the round.
   if (!p.interact && radio.deploy && radio.deploy.by !== p.id && now - radio.deploy.time < .15) return false
-  if (p.team === 'b' && !p.interact && site.remaining < RULES.unlink) return false
+  if (p.team === 'b' && site.remaining < RULES.unlink * (1 - (p.interact || 0))) return false
   const human = game.players.find(q => !q.bot && q.team === p.team && onObjective(game, q))
   const remaining = game.device?.remaining ?? game.remaining
   const mustFinish = human && p.interact > human.interact &&

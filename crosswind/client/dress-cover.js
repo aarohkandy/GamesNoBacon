@@ -47,7 +47,7 @@ function scans(group, items) {
         }
         const mesh = new THREE.InstancedMesh(part.geometry, material, list.length)
         list.forEach((item, i) => {
-          at.compose(position.set(...item.at), turn.setFromAxisAngle(up, item.yaw), scale.set(...item.size))
+          at.compose(position.fromArray(item.at), turn.setFromAxisAngle(up, item.yaw), scale.fromArray(item.size))
           mesh.setMatrixAt(i, at)
           mesh.setColorAt(i, colour.setHex(item.tint))
         })

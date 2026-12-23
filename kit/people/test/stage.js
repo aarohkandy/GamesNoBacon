@@ -87,7 +87,7 @@ function light(name) {
 }
 
 let shown = []
-async function show({ names, light: l = 'cabin', view = 'full', lod = 'hero', yaw = 14 }) {
+async function show({ names, light: l = 'cabin', view = 'full', lod = 'hero', yaw = 14, feel, cue, clip, frames = 40 }) {
   renderer.setSize(innerWidth, innerHeight)
   await preload(names, { lod })
   for (const p of shown) p.dispose()
@@ -100,7 +100,8 @@ async function show({ names, light: l = 'cabin', view = 'full', lod = 'hero', ya
     return p
   })
   scene.updateMatrixWorld(true)
-  for (let i = 0; i < 40; i++) for (const p of shown) p.update(1 / 30, camera)
+  for (const p of shown) { if (feel) p.feel(feel); if (clip) p.play(clip); if (cue) p.act(cue) }
+  for (let i = 0; i < frames; i++) for (const p of shown) p.update(1 / 30, camera)
   scene.updateMatrixWorld(true)
   const eye = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3()
   const first = shown[0]

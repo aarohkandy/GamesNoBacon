@@ -203,6 +203,17 @@ export function snapshot(g, since, owner, watched = undefined) {
       })
     } else if (g.mode === 'lan' && ['tram', 'link', 'unlink'].includes(e.type) && !friendly(e.id)) {
       events.push({ type: e.type, site: e.site })
+    } else if (e.type === 'say') {
+      if (e.team === owner.team) events.push(e)
+    } else if (g.mode === 'lan' && e.type === 'hit' && e.team !== owner.team && hidden.has(e.id) && !friendly(e.by)) {
+      continue
+    } else if (g.mode === 'lan' && (e.type === 'hit' || e.type === 'death') && e.by != null && hidden.has(e.by) && !friendly(e.by)) {
+      // An unseen shooter gives away no more than his shot did: one of eight directions, and no name.
+      const sector = Math.PI / 4, a = Math.round(Math.atan2(e.dx, e.dz) / sector) * sector
+      events.push({ ...e, by: null, dx: Math.sin(a), dz: Math.cos(a) })
+    } else if (g.mode === 'lan' && (e.type === 'planting' || e.type === 'cutting') && e.team !== owner.team && hidden.has(e.id)) {
+      // Heard, not seen: roughly where.
+      events.push({ type: e.type, team: e.team, site: e.site, x: Math.round(e.x / 4) * 4, z: Math.round(e.z / 4) * 4, left: e.left })
     } else if (e.type === 'refused') {
       if (e.id === owner.id) events.push(e)
     } else if (g.mode === 'lan' && e.type === 'change' && e.team !== owner.team) {

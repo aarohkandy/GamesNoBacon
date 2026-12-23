@@ -3,7 +3,7 @@ import { GEAR } from '../shared/gear.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
 import { predictMotion } from './prediction.js'
-import { createUI, sideName, DOWNED } from './ui.js'
+import { createUI, sideName, objectiveMarks, DOWNED } from './ui.js'
 import { gearName } from './ui-gear.js'
 import { surfaceAt } from './footing.js'
 import { createAudio } from './audio.js'
@@ -174,14 +174,18 @@ function spectate() {
 // The death beat: you stay where you fell and turn to the man who did it.
 let death = null
 function deathView(t) {
-  const { body, by } = death
-  const eye = body.y + eyeHeight(body)
+  const { body, by, away } = death
   const yaw = by?.x != null ? bearingTo(body, by) : by?.bearing ?? body.yaw
-  const pitch = by?.x != null ? Math.atan2(by.y - eye, Math.hypot(by.x - body.x, by.z - body.z)) : 0
-  const k = Math.min(1, t / 350) ** .5
+  // The knees go, then the head drops: slow off the mark, hard into the road, down in 600 ms.
+  const k = Math.min(1, t / 600)
+  const drop = k * k * (1.6 - .6 * k)
+  const turn = Math.atan2(Math.sin(yaw - body.yaw), Math.cos(yaw - body.yaw)) * Math.min(1, t / 500) * .6
+  // Shoved sideways he rolls with it; shot from dead ahead or behind he still goes to one side.
+  const side = away && Math.abs(away) > .3 ? Math.sign(away) : 1
   return {
-    ...body, yaw: body.yaw + Math.atan2(Math.sin(yaw - body.yaw), Math.cos(yaw - body.yaw)) * k,
-    pitch: body.pitch + (pitch - body.pitch) * k, vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
+    ...body, y: body.y - (eyeHeight(body) - .28) * drop, yaw: body.yaw + turn,
+    pitch: body.pitch * (1 - drop) + .12 * drop, roll: side * .95 * drop, fall: k,
+    vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
   }
 }
 
@@ -239,6 +243,15 @@ function cue(e, view) {
   } else if (e.type === 'crush') {
     if (e.hit === myId) audio.play('eliminated')
     else if (e.id === myId && e.hit) landed({ ...e, kill: true })
+  } else if (e.type === 'hit') {
+    if (e.id === myId) renderer.hurt(Math.atan2(e.dx, e.dz) - view.yaw, e.strength)
+    else renderer.shove(e.id, e.dx, e.dz, e.strength)
+  } else if (e.type === 'planting' || e.type === 'cutting') {
+    if (e.id !== myId) audio.play(e.type, spatial(view, e))
+    else audio.play(e.type)
+  } else if (e.type === 'say') {
+    const who = game.players.find(p => p.id === e.id)
+    if (who && e.id !== myId) ui.radio(who.name, e.text)
   } else if (e.type === 'refused') ui.notify('The city has had enough from you tonight')
   else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss', { match: game.phase === 'finished' })
   else if (e.type === 'swap' || e.type === 'reload') {
@@ -288,8 +301,15 @@ function snapshot(state) {
   }
   if (oldMe?.alive && !player.alive) {
     const { yaw, pitch } = input.sample()
-    death = { at: received, body: { ...player, yaw, pitch }, by: game.events.find(e => e.hit === myId && e.kill && e.type !== 'crush') }
-    ui.downed(game.feed.findLast(f => f.victim === player.name), death.by, death.body)
+    const blow = game.events.find(e => e.type === 'death' && e.id === myId)
+    death = {
+      at: received, body: { ...player, yaw, pitch }, by: game.events.find(e => e.hit === myId && e.kill && e.type !== 'crush'),
+      // Positive: the blow carried him to his right.
+      away: blow ? Math.cos(yaw) * blow.dx - Math.sin(yaw) * blow.dz : 0
+    }
+    // The ticket comes once he is down.
+    const fallen = death, entry = game.feed.findLast(f => f.victim === player.name)
+    setTimeout(() => { if (death === fallen) ui.downed(entry, fallen.by, fallen.body) }, 600)
   }
   if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
   if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) spectate()
@@ -335,6 +355,7 @@ function footsteps(state, view, dt) {
   }
 }
 
+let marked, pins = []
 function frame(now) {
   requestAnimationFrame(frame)
   // Don't run the full HDR pass at display rate behind a modal or launcher.
@@ -356,6 +377,11 @@ function frame(now) {
   const view = player.alive ? predict(player, sample, dt, age) : listener(state)
   renderer.draw(state, view, dt, look)
   hitfx.update(view.yaw)
+  if (marked !== game) {
+    marked = game
+    pins = objectiveMarks(game)
+  }
+  ui.marks(ui.blocked || view.fall != null ? [] : pins, renderer.project)
   const { sensitivity, gap } = renderer.aimInfo
   input.focusScale(sensitivity)
   if (gap !== lastGap) {

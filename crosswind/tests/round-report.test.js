@@ -74,15 +74,15 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   assert.equal(game.phase, 'finished')
 
   assert.deepEqual(snapshot(game, 0, owner).summary, {
-    tags: 1, assists: 0, damage: 17, earned: 3700
+    tags: 1, assists: 0, damage: 17, earned: 3300
   })
   assert.deepEqual(snapshot(game, 0, assistant).summary, {
-    tags: 0, assists: 1, damage: 18, earned: 3100
+    tags: 0, assists: 1, damage: 18, earned: 2700
   })
   assert.deepEqual(snapshot(game, 0, capped).summary, {
     tags: 0, assists: 0, damage: 0, earned: 50
   })
-  assert.equal(assistant.money, spentBalance + 3100, 'spending is excluded from earned credits')
+  assert.equal(assistant.money, spentBalance + 2700, 'spending is excluded from earned credits')
   assert.equal(snapshot(game, 0, waiting).summary, undefined)
 
   game.remaining = 0
@@ -98,6 +98,6 @@ test('round report is private, award-accurate, reconnect-safe and reset for the 
   step(game, new Map(), FRAME)
   assert.equal(game.phase, 'end')
   assert.deepEqual(snapshot(game, 0, owner).summary, {
-    tags: 0, assists: 0, damage: 0, earned: 3000
+    tags: 0, assists: 0, damage: 0, earned: 2600
   })
 })

@@ -118,7 +118,7 @@ export function createHitFX(root = document.getElementById('hud')) {
 
   function place(smear, yaw) {
     const angle = yaw - smear.bearing
-    const x = 50 + Math.sin(angle) * 40, y = 50 - Math.cos(angle) * 39
+    const x = 50 + Math.sin(angle) * 46, y = 50 - Math.cos(angle) * 45
     smear.el.style.left = x + '%'
     smear.el.style.top = y + '%'
     smear.el.style.transform = `translate(-50%,-50%) rotate(${angle}rad)`
@@ -127,7 +127,7 @@ export function createHitFX(root = document.getElementById('hud')) {
   // bearing: world yaw toward whoever fired. The mark stays put as you turn.
   function hurt(bearing, yaw) {
     const el = add('fx-smear')
-    el.style.backgroundImage = `url(${image})`
+    el.style.backgroundImage = `url(${image}), radial-gradient(closest-side, #7c0d06b8, #5a08044d 55%, #0000)`
     const smear = { el, bearing }
     smears.add(smear)
     place(smear, yaw)

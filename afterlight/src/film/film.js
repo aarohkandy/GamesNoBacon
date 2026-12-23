@@ -50,8 +50,14 @@ const LANE = [
   hand([-.5, .95, -9.3], [-.3, .9, -9.55], [.3, .55, -10.6], 32),
   hand([-.3, 1.5, -8.6], [-.45, 1.4, -8.9], [-1.05, .72, -10.0], 32),
 ];
+// The crane up to what is left of the night, and his wife's memory of the kitchen by day.
+const HAND = {
+  'lane:returns':LANE,
+  'quay:wick':[hand([-1, 1.55, -8], [-.75, 2.3, -9], [5, 3.7, -28], 32)],
+  'kitchen:returns':[null, null, {...hand([.1, 1.55, .72], [0, 1.5, .3], [-.3, 1.1, -1.2], 46), lantern:true}],
+};
 // The opening's own places, by scene (and by line where it moves on).
-const openingPlace = (node, line) => ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
+const openingPlace = (node, line) => node.id === 'returns' && line === 2 ? 'kitchen' : ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
 
 // Loudness of a voice take, sixty values a second, for the mouth.
 async function envelope(url) {
@@ -958,6 +964,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = spec.title ? 'quay' : moved ?? (row ? row.set : openingPlace(node, spec.line) ?? setFor(node, art));
       this.place = set;
       let cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
+      if (set === 'kitchen') cast = []; // seen through her eyes
       if (node.id === 'ferry-lift') cast = cast.filter(who => who !== 'teo'); // a voice from his tunnel
       const kept = inFrame(spec.title ? null : spec.state);
       const who = speaker.toLowerCase();
@@ -1019,7 +1026,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         enter(loaded);
         resize();
         // moves.js is set-local: not for a borrowed set, an insert or a choice
-        const doorstep = loaded.name === 'lane' && node.id === 'returns' && !spec.choosing && !spec.insert && LANE[spec.line];
+        const doorstep = !spec.choosing && !spec.insert && HAND[loaded.name + ':' + node.id]?.[spec.line];
         const move = !spec.insert && !spec.choosing && loaded.name === set && !last && !(TIGHT && STRONG.includes(node.id + ':' + spec.line)) && moveFor(node.id, spec.line);
         if (spec.title) cut(loaded, titleShot(loaded));
         else if (spec.pov) {
@@ -1050,7 +1057,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           cut(loaded, frame(loaded, want, cast));
           if (item) {
             loaded.props.mark(spec.insert, shot.target);
-            shot.pos.copy(shot.target).add(tmp.set(.12, .34, .42));
+            shot.pos.copy(shot.target).add(spec.choosing ? tmp.set(.18, .46, .78) : tmp.set(.12, .34, .42));
             // leave the left of frame for the words
             shot.target.x -= .11;
             shot.focus = shot.pos.distanceTo(shot.target);

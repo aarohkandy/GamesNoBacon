@@ -17,7 +17,7 @@ const N = ARKIT.length;
 const FEEL = {
   neutral: {},
   worry: { browInnerUp: .75, browDown: .18, eyeWide: .08, eyeSquint: .12, mouthFrown: .14, mouthPress: .16 },
-  grief: { browInnerUp: 1, browDown: .22, eyeSquint: .42, eyeBlink: .08, mouthFrown: .32, mouthShrugLower: .08, mouthStretch: .18, noseSneer: .1, eyeLookDown: .15 },
+  grief: { browInnerUp: 1, browDown: .22, eyeSquint: .42, eyeBlink: .08, mouthFrown: .2, mouthShrugLower: .02, mouthStretch: .18, noseSneer: .1, eyeLookDown: .15 },
   anger: { browDown: .95, eyeSquint: .42, eyeWide: .18, noseSneer: .42, mouthPress: .3, mouthFrown: .16, jawForward: .16, mouthUpperUp: .1 },
   fear: { browInnerUp: .85, browOuterUp: .4, eyeWide: .42, mouthStretch: .32, jawOpen: .12, mouthFrown: .1 },
   warm: { mouthSmile: .46, cheekSquint: .42, eyeSquint: .24, mouthDimple: .16, browInnerUp: .1 },
@@ -115,7 +115,7 @@ export function createFace(person, rand) {
           else if (/^(jaw|mouth|tongue|cheekPuff)/.test(name)) {
             const keep = name === 'jawOpen' ? 0 : /Smile|Frown/.test(name) ? .55 : .2;
             // these heads move less than the curves assume: open the jaw and lips a little further
-            now[id] = Math.min(1, now[id] * (1 - speechW * (1 - keep)) + v * (name === 'jawOpen' ? 1.45 : /Press|Close/.test(name) ? 1 : 1.2));
+            now[id] = Math.min(1, now[id] * (1 - speechW * (1 - keep)) + v * (name === 'jawOpen' ? 1.45 : /Pucker|Funnel/.test(name) ? .6 : /Press|Close/.test(name) ? 1 : 1.2));
           } else set(id, v);
         }
       }

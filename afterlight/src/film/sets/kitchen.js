@@ -22,7 +22,7 @@ export default async function kitchen(kit) {
   kit.pbr('lime', 'plastered_wall_04', 2.4, { mean: [.46, .4, .29], roughness: .95, normal: 1.2 });
   kit.pbr('dado', 'plastered_wall_04', 1.8, { mean: [.11, .17, .15], roughness: .7 });
   kit.std('cloth', { color: 0xbfb6a2, roughness: .95 });
-  kit.std('flour', { color: 0xd8d2c2, roughness: 1 });
+  kit.std('flour', { color: 0xd8d2c2, roughness: 1, transparent: true, opacity: .4, depthWrite: false });
 
   batch.add('boards', box(5.2, .1, 5), { p: [0, -.05, 0] });
   // the window wall, then the other three
@@ -60,8 +60,8 @@ export default async function kitchen(kit) {
   // table under the window, two chairs, what she was doing
   const top = .76;
   batch.model(m.painted_wooden_table, { p: [-.3, 0, -.62], s: .79, tint: 0xc8b59a });
-  batch.model(m.painted_wooden_chair_01, { p: [-1.2, 0, -.55], r: [0, PI / 2 + .15, 0] });
-  batch.model(m.painted_wooden_chair_01, { p: [.5, 0, .25], r: [0, PI + .5, 0] });
+  batch.model(m.painted_wooden_chair_01, { p: [-1.2, 0, -.55], r: [0, PI / 2 + .15, 0], tint: 0x9c8468 });
+  batch.model(m.painted_wooden_chair_01, { p: [.5, 0, .25], r: [0, PI + .5, 0], tint: 0x9c8468 });
   batch.model(m.wooden_cutting_board, { p: [-.15, top + .012, -.42], r: [0, .12, 0] });
   batch.model(m.wooden_bowl_01, { p: [-.66, top, -.7] });
   for (const [x, z] of [[-.66, -.72], [-.6, -.66], [-.71, -.65]]) batch.model(m.food_apple_01, { p: [x, top + .05, z], r: [0, r() * 6, 0] });
@@ -71,9 +71,9 @@ export default async function kitchen(kit) {
   batch.model(m.pot_enamel_01, { p: [wx + 1.2, wy + .01, -1.88], s: .55 });
   // dough and a dusting of flour
   batch.add('cloth', new T.SphereGeometry(.09, 20, 12).scale(1.25, .55, 1), { p: [-.12, top + .06, -.42], tint: 0xf0dcb4 });
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 900; i++) {
     const a = r() * PI * 2, d = r() * r() * .34;
-    batch.add('flour', new T.CircleGeometry(.004 + r() * .012, 5).rotateX(-PI / 2), { p: [-.14 + Math.cos(a) * d, top + .027 + r() * .001, -.42 + Math.sin(a) * d * .7] });
+    batch.add('flour', new T.CircleGeometry(.0012 + r() * .0038, 6).rotateX(-PI / 2), { p: [-.14 + Math.cos(a) * d, top + .027 + r() * .001, -.42 + Math.sin(a) * d * .7] });
   }
 
   // the stove and its pipe, the shelves, the pans

@@ -69,8 +69,8 @@ export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
   hemi.intensity = 1.6
   if (scene.fog?.isFog) {
     // Sea fog at sunrise: the far end of a street is a shape, the next roof a hint.
-    scene.fog.near = 3
-    scene.fog.far = 78
+    scene.fog.near = 4
+    scene.fog.far = 105
     scene.fog.color.set(0xb8a49a)
     if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   }
@@ -104,16 +104,19 @@ export function finishCapeMaterials(group, low) {
     if (kind === 'paving') mat.roughness = .81
     // Walls and dressed stone carry scans; the palette stays in the vertex colours.
     if (kind === 'plaster' || kind === 'stone') {
-      const scan = scanMaps(kind)
+      // Rendered walls take the fine-cracked scan; the crazed plaster one reads as rubble.
+      const id = kind === 'plaster' ? 'concrete' : 'stone'
+      const scan = scanMaps(id)
       // The scans are photographed about half as bright as the painted tones they replace.
       mat.map = scan.map
       mat.normalMap = scan.normalMap
       mat.roughnessMap = scan.roughnessMap
-      if (kind === 'plaster') mat.color.setRGB(3.5, 4.3, 6.4)
-      else mat.color.setRGB(7, 9, 13)
+      mat.normalScale.setScalar(kind === 'plaster' ? .55 : .8)
+      if (kind === 'plaster') mat.color.setRGB(7.6, 9, 11.6)
+      else mat.color.setRGB(8, 10, 14)
       const uv = mesh.geometry.getAttribute('uv')
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4 / SCAN_METRES[kind], uv.getY(i) * 4 / SCAN_METRES[kind])
-      if (mat.bumpMap) mat.bumpMap = mat.map
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4 / SCAN_METRES[id], uv.getY(i) * 4 / SCAN_METRES[id])
+      if (mat.bumpMap) { mat.bumpMap = mat.map; mat.bumpScale = .15 }
     }
   }
 }

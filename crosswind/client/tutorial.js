@@ -5,6 +5,8 @@ const STEPS = [
   { id: 'stop', text: 'Stop walking before you shoot.' },
   { id: 'head', text: 'Aim at the cap. One clean shot.' },
   { id: 'pull', text: 'The gun climbs. Pull the mouse down as you fire.' },
+  { id: 'wire', text: 'The marked plates are the sites. Hold <kbd>E</kbd> on one to plant the strike wire.' },
+  { id: 'guard', text: 'It is in. Now hold the site: they need ten seconds to cut it.' },
   { id: 'tram', text: 'Hold <kbd>E</kbd> at the tram box in the middle lane.' },
   { id: 'stay', text: 'It will stay there.' }
 ]
@@ -27,6 +29,11 @@ export function createTutorial() {
           if (burst.shots >= 3 && burst.pitch - me.pitch > .012) return true
         }
         return false
+      // Anyone's plant teaches it; the lesson is where and how long.
+      case 'wire': return !!state.device
+      case 'guard':
+        if (state.device) since ??= state.round
+        return since != null && (state.phase === 'end' || state.round > since)
       case 'tram': return !!state.tram && state.tram.shift > 0
       // Shown until the player has seen the tram still there next round.
       case 'stay':
@@ -41,14 +48,15 @@ export function createTutorial() {
     if (!current) return { step, text: null }
     seen.add(state.round)
     // Never hold the rest of the lesson hostage to one head shot or one spray.
-    const stuck = (current.id === 'head' || current.id === 'pull') && seen.size > 2
+    const stuck = ['head', 'pull', 'wire', 'guard'].includes(current.id) && seen.size > 2
     const acting = current.id === 'buy' || (me.alive && state.phase === 'live') || current.id === 'stay'
-    if (stuck || ((acting || current.id === 'tram') && done(current.id, state, me))) {
+    if (stuck || ((acting || ['tram', 'wire', 'guard'].includes(current.id)) && done(current.id, state, me))) {
       burst = since = null
       seen = new Set()
       return { step: step + 1, text: null }
     }
     const visible = current.id === 'buy' ? state.phase === 'buy'
+      : current.id === 'guard' ? state.phase === 'live' && !!state.device && me.alive
       : current.id === 'stay' || (me.alive && state.phase === 'live')
     return { step, text: visible ? current.text : null }
   }

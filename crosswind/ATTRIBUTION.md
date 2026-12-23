@@ -42,6 +42,35 @@ Poly Haven CC0 assets used in `public/dress`, fetched from the Poly Haven API wi
 
 Strike handbills and port photographs are drawn by `client/dress-posters.js`; they are original.
 
+## First-person arms
+
+`public/fp/arms-*.glb`: hands and sleeves cut from two Microsoft Rocketbox avatars (Male_Adult_03 and Pilot_Male_02), [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence (`../kit/people/LICENSE-rocketbox.txt`). Modified: arms only, clothes recoloured.
+
+## Guns, vehicles, cargo and the wire set
+
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) models, obtained through the Objaverse dataset. Modified: rescaled, parts separated or joined, decimated, textures resized.
+
+| In the game | Model | Author |
+| --- | --- | --- |
+| Gust (`public/fp/guns.glb`) | [Thompson submachine gun](https://sketchfab.com/3d-models/914b7507bfc0400192f68a0b32183e02) | Kirhl |
+| Vector | [M1 Carbine](https://sketchfab.com/3d-models/d9edbccc56fe4b6db765ebc494dc2ceb) | roelandvermeulen |
+| Coach gun | [Double Barrel Shotgun](https://sketchfab.com/3d-models/04741a40f2224cffafc343b0236d5bbe) | Pepego |
+| Tram (`public/dress/street/street.glb`) | [Falkenried A - old tram](https://sketchfab.com/3d-models/543c7d2661b5408ea0c371ec713a21df) | RafalTlalka |
+| Lorries | [Opel Blitz Truck](https://sketchfab.com/3d-models/9fedd4afac6d400884b90a95451a4835) | lokeig |
+
+Poly Haven CC0 models (rescaled, decimated, textures resized; the cement sack is re-skinned in hessian and the radio's green paint repainted as walnut):
+
+| Asset | Artist |
+| --- | --- |
+| [Service Pistol](https://polyhaven.com/a/service_pistol) (Harbour Pistol) | Mateusz Sadek |
+| [Bolt Action Rifle 7.62](https://polyhaven.com/a/bolt_action_rifle_7_62) | Mateusz Sadek |
+| [Vintage Radio Transceiver](https://polyhaven.com/a/vintage_radio_transceiver) (wire set, key and aerial foot, `public/fp/wire.glb`) | Mateusz Sadek |
+| [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) | James Ray Cock |
+| [Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) | James Ray Cock, Jurita Burger |
+| [Wooden Military Crate](https://polyhaven.com/a/wooden_military_crate) | Prabhjinder Singh |
+| [Old Military Crate](https://polyhaven.com/a/old_military_crate) | Jack Mavar |
+| [Cement Bag](https://polyhaven.com/a/cement_bag) (sandbags) | PierreB3D |
+
 ## Interface typography
 
 The local font files are distributed with their license notices in the fonts directory.

@@ -714,8 +714,15 @@ def build(name, spec):
         bpy.data.objects.remove(hair)
     print("PERSON", name, "hero tris", tris())
     # far: a handful of hundred triangles each, no morphs
+    # teeth and tongue punch through a thinned face, and nobody sees into a mouth at that range
+    bm = edit(head)
+    mw = head.matrix_world
+    eyes = (bone(arm, "LEye") + bone(arm, "REye")) / 2
+    mouth = [f for isle in islands(bm) if len(isle) < 900 and all((mw @ v.co).z < eyes.z - 0.03 and (mw @ v.co).z > eyes.z - 0.115 and abs((mw @ v.co).x) < 0.05 for f in isle for v in f.verts) for f in isle]
+    bmesh.ops.delete(bm, geom=mouth, context="FACES")
+    done(bm, head)
     for o in objs:
-        decimate(o, 0.22 if o is body else 0.16 if o is head else 0.3)
+        decimate(o, 0.5 if o is body else 0.42 if o is head else 0.4)
     export(f"{OUT}/{name}_far.glb", objs, arm)
     print("PERSON", name, "far tris", tris())
 

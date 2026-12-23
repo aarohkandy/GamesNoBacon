@@ -23,6 +23,25 @@ const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 // Keep mouse travel consistent in screen space throughout the focus
 // transition. The dot stays fixed while the four arms show the spread.
+function backlight(level) {
+  const done = new WeakSet()
+  return body => body.traverse(object => {
+    for (const material of [object.material].flat()) {
+      if (!material?.isMeshStandardMaterial || done.has(material)) continue
+      done.add(material)
+      const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+      material.onBeforeCompile = (shader, renderer) => {
+        before.call(material, shader, renderer)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          float edgeAway = 1. - saturate(dot(normal, normalize(vViewPosition)));
+          outgoingLight += vec3(.55, .66, .82) * ${level.toFixed(3)} * edgeAway * edgeAway * edgeAway * smoothstep(6., 18., length(vViewPosition));
+          #include <opaque_fragment>`)
+      }
+      material.customProgramCacheKey = () => key + 'edge' + level
+    }
+  })
+}
+
 export function createAimFeedback(baseFov) {
   const base = Math.tan(baseFov * Math.PI / 360)
   const info = { gap: 5, sensitivity: 1, turn: 0 }
@@ -121,6 +140,10 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   const rig = createViewModel(hands)
   const squad = new THREE.Group()
   scene.add(squad)
+  const shoves = new Map(), blow = { t: 1, from: 0, size: 0 }
+  // Blackwater brings its own back light. In open daylight a thin line of sky on the
+  // shoulders keeps a man from melting into the street behind him.
+  const edged = district ? null : backlight(alpine ? .3 : .2)
   if (storm) stillShadows(renderer, key, [squad, scene.getObjectByName('Blackwater tram')])
   // Layer 2 holds what only the puddle mirror draws: the players' stand-ins.
   scene.onBeforeRender = (_, __, view) => { if (view.name === 'Blackwater reflected view') view.layers.enable(2) }
@@ -198,6 +221,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       for (const gun in GEAR) avatar.update({ id: i + 1, gun, alive: true }, .016)
       // After the update: the body and its guns only exist from the first one.
       district?.rim?.(avatar.group)
+      edged?.(avatar.group)
       // Ten bodies in one go would hold the page for a second.
       await breathe()
     }
@@ -286,6 +310,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     const direct = state.viewId !== view.id
     if (direct) {
       state.kick = state.roll = 0
+      blow.t = 1
       state.height = eyeHeight(view)
       state.viewId = view.id
     }
@@ -294,7 +319,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     state.stride += speed * dt * 1.92
     state.bob = damp(state.bob, view.grounded ? speed * .0028 : 0, 14, dt)
     state.height = damp(state.height, eyeHeight(view), 18, dt)
-    state.kick = damp(state.kick, 0, 20, dt)
+    state.kick = damp(state.kick, 0, 30, dt)
     state.roll = damp(state.roll, -side * .00165, 13, dt)
     const focused = view.aim && !view.reload && !view.interact
     const target = focused ? (view.gun === 'prism' ? 33 : 58) : baseFov
@@ -305,11 +330,20 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       camera.updateProjectionMatrix()
     }
     camera.position.set(view.x, view.y + state.height + Math.cos(state.stride * 2) * state.bob, view.z)
-    camera.rotation.set(view.pitch + rise + state.kick * aim.info.sensitivity, view.yaw + aim.info.turn, state.roll, 'YXZ')
+    // Being hit moves the eye toward the blow and back again; it never moves the aim.
+    blow.t += dt
+    const jolt = blow.t < .05 ? blow.t / .05 : Math.max(0, 1 - (blow.t - .05) / .17) ** 2
+    const reach = jolt * blow.size
+    camera.rotation.set(view.pitch + rise + state.kick * aim.info.sensitivity + Math.cos(blow.from) * reach * .6,
+      view.yaw + aim.info.turn + Math.sin(blow.from) * reach, state.roll + Math.sin(blow.from) * reach * .7 + (view.roll || 0), 'YXZ')
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    // Falling, the arms drop out of the frame before the head reaches the road.
+    const fall = view.fall || 0
+    rig.group.position.y = -1.1 * fall * fall
+    rig.group.rotation.x = -.9 * fall
     rig.update({
-      ...view, mapId, speed, fireAge: age, reloadTime: GEAR[view.gun].reload,
+      ...view, ...(fall ? { alive: true, reload: 0 } : null), mapId, speed, fireAge: age, reloadTime: GEAR[view.gun].reload,
       time: state.time, swayX: look.x, swayY: look.y
     }, dt)
   }
@@ -320,7 +354,9 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       if (!group.parent) {
         squad.add(group)
         district?.rim?.(group)
+        edged?.(group)
       }
+      const shove = shoves.get(p.id)
       body.center.set(p.x, p.y + .9, p.z)
       group.visible = p.id !== view.id && !p.hidden && !p.waiting && (frustum.intersectsSphere(body) || camera.position.distanceToSquared(body.center) < 64) &&
         (p.alive || game.time - p.eliminatedAt < 4)
@@ -335,9 +371,21 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)
+      stagger(group, p, shove)
       // Keep posing through overlaps so stepping apart resumes the current gait.
       if (avatar.clipsCamera(camera, view.team, eyeHeight(p))) group.visible = false
     }
+  }
+  // A hit man rocks away from the round and catches himself: 150 ms, seen across a street.
+  function stagger(group, p, shove) {
+    const t = shove ? (state.time - shove.at) / .15 : 1
+    const lean = p.alive && t < 1 ? Math.sin(Math.PI * t) * shove.size : 0
+    if (!lean && !group.userData.leaning) return
+    group.userData.leaning = !!lean
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
+    group.rotation.order = 'YXZ'
+    group.rotation.x = lean ? (s * shove.dx + c * shove.dz) * lean : 0
+    group.rotation.z = lean ? -(c * shove.dx - s * shove.dz) * lean : 0
   }
   function draw(game, view, dt, look) {
     state.time += dt
@@ -382,7 +430,7 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (game && view.alive) {
+    if (game && (view.alive || view.fall < 1)) {
       // Move the world-space key into the camera-local first-person rig.
       fill.position.copy(key.position).transformDirection(camera.matrixWorldInverse)
       const pos = camera.position
@@ -400,10 +448,29 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
   function shot(e, local) {
     effects.shot(e, local)
     if (e.head && e.hit) caps.spin(e, camera.position)
-    if (local) state.kick = Math.min(.018, state.kick + GEAR[e.gun].kick * .42)
+    // About a degree and a half for a carbine, gone again in a tenth of a second.
+    if (local) state.kick = Math.min(.036, state.kick + Math.min(.032, Math.max(.017, GEAR[e.gun].kick * .9)))
+  }
+  // from: where the attacker stands, as an angle to the left of where I look.
+  function hurt(from, strength) {
+    Object.assign(blow, { t: 0, from, size: .035 + .018 * Math.min(1, strength * 2) })
+  }
+  function shove(id, dx, dz, strength) {
+    shoves.set(id, { at: state.time, dx, dz, size: .1 + .16 * Math.min(1, strength * 2) })
+  }
+  // Where a spot in the street falls on the glass, for the objective markers.
+  const spot = new THREE.Vector3()
+  function project(x, y, z, out) {
+    spot.set(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+    out.behind = spot.z > -.6
+    out.range = spot.length()
+    spot.applyMatrix4(camera.projectionMatrix)
+    out.x = spot.x * .5 + .5
+    out.y = .5 - spot.y * .5
+    return out
   }
   return {
-    draw, shot, settings, weather: district?.audio,
+    draw, shot, hurt, shove, project, settings, weather: district?.audio,
     get aimInfo() { return aim.info }
   }
 }

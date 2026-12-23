@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import { sites } from '../shared/arena.js'
 import { GEAR, ARMOR_PRICE } from '../shared/gear.js'
-import { createGame, joinGame, leaveGame, buy, step } from '../shared/game.js'
+import { createGame, joinGame, leaveGame, buy, step, RULES } from '../shared/game.js'
 import { matchOptions } from '../server/host.js'
 
 const FRAME = 1 / 60
@@ -240,7 +240,7 @@ test('letting go of interact cancels partial objective progress', () => {
   assert.ok(game.device)
 })
 
-test('Tide can unlink a deployed device by holding interact for four seconds', () => {
+test('Tide can unlink a deployed device by holding interact for the whole cut', () => {
   const game = quiet(createGame({ seed: 5 }))
   enterLive(game)
   const attacker = game.players.find(({ team }) => team === 'a')
@@ -248,8 +248,8 @@ test('Tide can unlink a deployed device by holding interact for four seconds', (
   deploy(game, attacker)
 
   placeAtSite(defender, sites[0])
-  advance(game, 3.8, () => inputFor(defender, { interact: true }))
-  assert.equal(game.phase, 'live', 'an unlink must require the full four-second hold')
+  advance(game, RULES.unlink - .2, () => inputFor(defender, { interact: true }))
+  assert.equal(game.phase, 'live', 'an unlink must require the full hold')
   assert.ok(game.device)
 
   advance(game, 0.3, () => inputFor(defender, { interact: true }))
@@ -312,7 +312,7 @@ test('armor refills cost only the missing protection, rounded up', () => {
   assert.equal(buy(g, p, 'armor'), false)
 })
 
-test('the economy: a third straight loss pays 2900, and match options hold', () => {
+test('the economy: losses pay more as they run, and match options hold', () => {
   const g = quiet(createGame({ seed: 8, wins: 4, money: 2400, gear: ['gust'], live: 75 }))
   assert.equal(g.players[0].money, 2400)
   assert.equal(buy(g, g.players[0], 'vector'), false)
@@ -329,12 +329,12 @@ test('the economy: a third straight loss pays 2900, and match options hold', () 
     assert.equal(g.winner, 'b', 'time expired')
     const beaten = g.players[0]
     paid.push(beaten.roundStats.earned)
-    assert.equal(loser.money, 3000)
+    assert.equal(loser.money, RULES.winPay)
     if (g.phase === 'finished') break
     g.remaining = .01
     step(g)
   }
-  assert.deepEqual(paid, [1900, 2400, 2900, 2900])
+  assert.deepEqual(paid, [2600, 2900, 3200, 2250]) // the last is cut off at maxMoney
   assert.equal(g.phase, 'finished', 'first to four')
   assert.equal(matchOptions({ money: 1e9 }), null)
   assert.equal(matchOptions({ gear: ['toString'] }), null)

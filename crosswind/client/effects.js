@@ -151,9 +151,13 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
+const CLOTH = new THREE.Color(0.09, 0.072, 0.058)
+const SPRAY = new THREE.Color(0.46, 0.5, 0.56)
+const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
 
 function createGunlight(host) {
-  const light = new THREE.PointLight(0xffc486, 0, 18, 1.6)
+  // Lights the shooter's own patch of street and no further.
+  const light = new THREE.PointLight(0xffc486, 0, 6, 1.6)
   light.name = 'Gunfire light'
   host.add(light)
   let age = 1, peak = 0
@@ -179,6 +183,20 @@ function createTags(root) {
   const gunlight = createGunlight(root.parent?.parent ?? root)
   const shots = [], particles = [], marks = []
   const a = new THREE.Vector3(), b = new THREE.Vector3()
+  let puffed = -1
+  // Powder smoke hangs where it left the muzzle: rain keeps it low and slow.
+  function smoke(src, dir, firstPerson) {
+    const now = performance.now()
+    if (now - puffed < 70 && firstPerson) return
+    puffed = now
+    for (let i = 0; i < 2; i++) {
+      particles.push({
+        start: src.clone().addScaledVector(dir, firstPerson ? .5 + i * .35 : .1 + i * .2),
+        velocity: dir.clone().multiplyScalar(.5 - i * .15).setY(.12 + Math.random() * .1),
+        wisp: true, color: SMOKE, alpha: firstPerson ? .1 : .2, age: 0, life: 1.1 + Math.random() * .7, size: firstPerson ? .11 : .2
+      })
+    }
+  }
   function shot(event, firstPerson) {
     const src = new THREE.Vector3(event.x, event.y, event.z)
     const dest = new THREE.Vector3(event.tx, event.ty, event.tz)
@@ -189,7 +207,8 @@ function createTags(root) {
     const up = new THREE.Vector3().crossVectors(side, dir)
     const reach = Math.min(distance / 2, firstPerson ? .67 : .53)
     src.addScaledVector(dir, reach).addScaledVector(side, reach * .26).addScaledVector(up, reach * -.28)
-    gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 100 : 70)
+    gunlight.fire(src, event.gun === 'prism' || event.gun === 'coach' ? 34 : 22)
+    smoke(src, dir, firstPerson)
     shots.push({
       src, dest, dir, color: TRACER, hit: event.hit != null, head: event.head, age: 0,
       width: event.gun === 'prism' ? .008 : .005,
@@ -206,7 +225,8 @@ function createTags(root) {
       marks.push({ start, normal, color: HOLE, size: .026 + Math.random() * .016, age: 0 })
       if (marks.length > 100) marks.shift()
     }
-    const count = s.head ? 18 : s.hit ? 12 : 6
+    if (s.hit) return struck(s, start)
+    const count = 6
     const axis = normal || s.dir.clone().negate()
     for (let i = 0; i < count; i++) {
       const wisp = i % 4 === 0
@@ -217,10 +237,25 @@ function createTags(root) {
       particles.push({
         start, velocity, wisp, color: wisp ? DUST : SPARK, age: 0,
         life: (wisp ? .36 : .17) + Math.random() * .18,
-        size: (wisp ? .17 : .013) * (s.hit ? 1.45 : 1)
+        size: wisp ? .17 : .013
       })
     }
     if (particles.length > 720) particles.splice(0, particles.length - 720)
+  }
+  // A man is not a wall: no sparks. Wool dust bursts off the coat and the rain on it flies.
+  function struck(s, start) {
+    const back = s.dir.clone().negate()
+    for (let i = 0; i < (s.head ? 20 : 16); i++) {
+      const wisp = i < 7
+      const velocity = new THREE.Vector3().randomDirection().addScaledVector(i % 2 ? s.dir : back, .9)
+        .multiplyScalar(wisp ? .55 : 1.1 + Math.random() * 1.6)
+      velocity.y += wisp ? .2 : .6
+      particles.push({
+        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .8 : .6, age: 0,
+        life: wisp ? .38 + Math.random() * .25 : .16 + Math.random() * .16,
+        size: wisp ? .15 : .008
+      })
+    }
   }
   function update(dt) {
     for (let i = marks.length - 1; i >= 0; i--) {
@@ -251,12 +286,12 @@ function createTags(root) {
       if (t >= 1) { particles.splice(i, 1); continue }
       a.copy(p.start).addScaledVector(p.velocity, p.age * (1 - .4 * t))
       if (p.wisp) {
-        batch.add(a, a, p.size * (.45 + 1.6 * t), 2, p.color, .64 * (1 - t) ** 2)
+        batch.add(a, a, p.size * (.45 + 1.6 * t), 2, p.color, (p.alpha ?? .64) * (1 - t) ** 2)
       } else {
         a.y -= 5.4 * p.age ** 2
         b.copy(a).addScaledVector(p.velocity, -.033 * (1 - t))
         b.y += .27 * p.age
-        batch.add(b, a, p.size, 0, p.color, 1 - t * t)
+        batch.add(b, a, p.size, 0, p.color, (p.alpha ?? 1) * (1 - t * t))
       }
     }
     batch.flush()
@@ -358,7 +393,7 @@ function createSensor(root) {
     ctx.font = 'bold 145px monospace'
     ctx.fillText(left.toFixed(1).padStart(4, '0'), 312, 87)
     for (let i = 0; i < 25; i++) {
-      ctx.fillStyle = i * 35 / 25 < left ? accent : '#254148'
+      ctx.fillStyle = i * (device.total ?? 35) / 25 < left ? accent : '#254148'
       ctx.fillRect(10 + 19.8 * i, 163, 16, 16)
     }
     texture.needsUpdate = true

@@ -1,4 +1,6 @@
-import { callouts, mapId } from '../shared/arena.js'
+import { callouts, mapId, sites } from '../shared/arena.js'
+import { CHANGES, TRAM_BIT } from '../shared/changes.js'
+import { RULES } from '../shared/game.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon, gearName, gearNote } from './ui-gear.js'
@@ -43,7 +45,6 @@ const element = (tag, text, className = '') => {
   el.className = className
   return el
 }
-const icon = symbol => `<svg class="icon" aria-hidden="true"><use href="#i-${symbol}"/></svg>`
 const clock = seconds => {
   const s = Math.max(0, Math.ceil(seconds))
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
@@ -157,6 +158,42 @@ export function updateSiteCall(nodes, game, canCall) {
   setNodeText(nodes.site, call ? 'Site ' + call.site : '')
   setNodeText(nodes.ack, call?.ack ? '✓ ' + call.ack + ' responding' : '')
   setVisible(nodes.ack, call?.ack)
+}
+
+// What this match has done to the street so far, in the order the table lists it.
+export function cityChanges(game) {
+  const list = (CHANGES[game.map] ?? []).filter((_, i) => (game.city?.mask ?? 0) & 1 << i)
+  if (game.map === 'storm' && ((game.city?.mask ?? 0) & TRAM_BIT || game.tram?.shift > 0 || game.tram?.moving)) {
+    list.push({ name: 'Tram moved', zone: null })
+  }
+  return list
+}
+
+// One line that says what to do now, in the same words for both sides and every arena.
+export function objectiveLine(game, me) {
+  if (game.phase === 'end' || game.phase === 'finished') return ''
+  if (game.phase === 'buy') {
+    const changed = cityChanges(game)
+    return changed.length ? 'The city tonight: ' + changed.map(c => c.name).join(' · ') : ''
+  }
+  const device = game.device
+  if (!device) return me.team === 'a' ? 'Plant the strike wire at Site A or Site B' : 'Stop the wire: hold Site A and Site B'
+  if (me.team === 'a') return 'Guard the wire at Site ' + device.site + ' until it gets through'
+  return device.remaining < RULES.unlink * (1 - (me.interact || 0))
+    ? 'Too late to cut it. Get clear and keep your gear.'
+    : 'Cut the wire at Site ' + device.site + ' · ' + Math.round(RULES.unlink) + ' second job'
+}
+
+// The spots worth walking to, to be pinned on the street itself.
+export function objectiveMarks(game) {
+  if (game.phase === 'buy') {
+    return cityChanges(game).filter(c => c.zone).map(c => ({
+      x: (c.zone.minX + c.zone.maxX) / 2, y: 2.6, z: (c.zone.minZ + c.zone.maxZ) / 2, tag: '!', label: c.name, kind: 'change'
+    }))
+  }
+  if (game.phase !== 'live') return []
+  if (game.device) return [{ x: game.device.x, y: 1.7, z: game.device.z, tag: game.device.site, label: 'Wire', kind: 'wire' }]
+  return sites.map(s => ({ x: s.x, y: 2.4, z: s.z, tag: s.id, label: 'Site ' + s.id, kind: 'site' }))
 }
 
 export function buyPrompt(me, inArena, mode = 'lan') {
@@ -594,6 +631,48 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('buy-close').addEventListener('click', () => { closeBuy(); onResume() })
 
   let downedAt = -Infinity, fatal = false
+
+  const hud = byId('hud')
+  const goal = element('div', '', 'fx-goal'), radio = element('div', '', 'fx-radio')
+  radio.setAttribute('role', 'status')
+  const pins = element('div', '', 'fx-pins')
+  pins.setAttribute('aria-hidden', 'true')
+  hud.prepend(pins)
+  hud.append(goal, radio)
+  let radioTimer, pinned = []
+  // A squadmate's voice, written where it can be read without looking away.
+  function say(name, text) {
+    radio.replaceChildren(element('b', name), document.createTextNode(' ' + text))
+    radio.classList.add('on')
+    clearTimeout(radioTimer)
+    radioTimer = setTimeout(() => radio.classList.remove('on'), 2400)
+  }
+  function marks(points, project) {
+    for (let i = pinned.length; i < points.length; i++) {
+      const el = element('div', '')
+      el.append(element('b', ''), element('span', ''), element('small', ''))
+      pins.append(el)
+      pinned.push({ el, at: { x: 0, y: 0, range: 0, behind: false } })
+    }
+    for (const [i, { el, at }] of pinned.entries()) {
+      const point = points[i]
+      if (!point) { setVisible(el, false); continue }
+      project(point.x, point.y, point.z, at)
+      let x = at.x, y = at.y
+      // Behind or off the glass: hold it at the edge on the side it lies.
+      if (at.behind) { x = x > .5 ? .04 : .96; y = .5 }
+      x = Math.min(.96, Math.max(.04, x))
+      y = Math.min(.82, Math.max(.14, y))
+      setVisible(el, true)
+      el.className = point.kind
+      setNodeText(el.children[0], point.tag)
+      setNodeText(el.children[1], point.label)
+      setNodeText(el.children[2], Math.round(at.range) + ' m')
+      el.style.transform = `translate(-50%,-100%) translate(${(x * hud.clientWidth).toFixed(1)}px,${(y * hud.clientHeight).toFixed(1)}px)`
+      // Never a plate over the man you are aiming at.
+      el.style.opacity = Math.hypot(x - .5, (y - .5) * .6) < .07 ? '.18' : '.9'
+    }
+  }
   function downed(hit, by, from) {
     const card = deathCard(hit, by, from)
     const stub = element('div', '', 'fx-stub')
@@ -641,13 +720,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
       ? buyPrompt(me, screen === 'play' && !pending, game.mode)
-      : linked ? icon('link') + ' ' + (me.team === 'a' ? 'Guard the wire at ' : 'Cut the wire at ') + device.site : ''
+      : ''
     if (phaseNote !== lastPhaseNote) {
       byId('phase-note').innerHTML = phaseNote
-      byId('phase-note').classList.toggle('linked', linked)
       show('phase-note', !!phaseNote)
       lastPhaseNote = phaseNote
     }
+    setNodeText(goal, screen === 'play' ? objectiveLine(game, me) : '')
+    goal.classList.toggle('wire', linked)
     // Your own death reads first, even when it ends the round.
     if (me.alive) downedAt = -Infinity
     const dying = performance.now() - downedAt < DOWNED
@@ -728,6 +808,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
+    radio: say, marks,
     showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading, loadProgress
   }
 }

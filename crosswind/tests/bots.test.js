@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { botInput, BOT_LEVELS, botRoute, loudGround, radioLine } from '../shared/bots.js'
 import { CHANGES } from '../shared/changes.js'
 import { spawns, sites, nav, activateMap, mapId } from '../shared/arena.js'
-import { callSite, createGame, step } from '../shared/game.js'
+import { callSite, createGame, step, RULES } from '../shared/game.js'
 import { PANELS, TRAM_DISTANCE, TRAM_HOLD, tramControl, tramState } from '../shared/tram.js'
 import { clearPath, visible, movePlayer } from '../shared/physics.js'
 
@@ -54,7 +54,7 @@ test('deployment, deactivation and reload controls obey match phase', () => {
   assert.ok(deploy.interact && !deploy.fire && !deploy.forward && !deploy.strafe)
   const b = actor('return', 'b', sites[0])
   g.players.push(b)
-  g.device = { ...sites[0], site: sites[0].id, remaining: 4.1 }
+  g.device = { ...sites[0], site: sites[0].id, remaining: RULES.unlink + .6 }
   assert.equal(botInput(g, b, dt).interact, true)
   assert.equal(botInput(g, a, dt).interact, false)
   b.alive = false
@@ -445,7 +445,7 @@ test('a late human interaction cannot strand a more advanced link or unlink', ()
     game.phase = 'live'
     game.remaining = .8
     if (team === 'b') game.device = { ...site, site: site.id, remaining: game.remaining }
-    Object.assign(bot, { x: site.x, z: site.z, interact: .875 })
+    Object.assign(bot, { x: site.x, z: site.z, interact: team === 'a' ? .875 : 1 - .5 / RULES.unlink })
     Object.assign(human, { x: site.x + .8, z: site.z, interact: .01 })
     const inputs = new Map([[human.id, { interact: true }]])
     for (let i = 0; i < 20 && game.phase === 'live'; i++) step(game, inputs, dt)
@@ -471,11 +471,11 @@ test('a vulnerable bot under fire reaches and holds the last viable objective', 
   for (const team of ['a', 'b']) {
     const p = actor(1, team, { x: -19, z: -11, hp: 12, yaw: Math.PI / 2 })
     const enemy = actor(2, team === 'a' ? 'b' : 'a', site)
-    const g = { ...match([p, enemy], 10), seed: 4, remaining: team === 'a' ? 4.1 : 5.3 }
+    const g = { ...match([p, enemy], 10), seed: 4, remaining: team === 'a' ? 4.1 : RULES.unlink + 1.3 }
     if (team === 'b') g.device = { ...site, site: site.id, remaining: g.remaining }
     assert.ok(visible(p.x, p.z, enemy.x, enemy.z))
     let held = 0
-    const duration = team === 'a' ? 3 : 4
+    const duration = team === 'a' ? RULES.link : RULES.unlink
     while (g.remaining > 0 && held < duration) {
       const u = botInput(g, p, dt)
       movePlayer(p, u, dt)
@@ -636,7 +636,7 @@ function onStorm(run) {
 }
 const storm = (players, level = 10, mask = 0) => ({ ...match(players, level), map: 'storm', city: { mask, hp: [] } })
 
-test('one attacker a round shoots a brass tag, and the lowest tiers never start it', () => onStorm(() => {
+test('one attacker a round may shoot a brass tag, a chance at every tier', () => onStorm(() => {
   const shoots = (level, seed, mask = 0) => {
     const p = actor(1, 'a', { x: -13, z: 10.2 })
     const g = { ...storm([p], level, mask), seed }
@@ -654,7 +654,8 @@ test('one attacker a round shoots a brass tag, and the lowest tiers never start 
   const seeds = Array.from({ length: 12 }, (_, i) => i + 1)
   const keen = seeds.filter(seed => shoots(10, seed))
   assert.ok(keen.length > 3 && keen.length < 12, 'a chance, not a certainty: ' + keen.length)
-  assert.ok(seeds.every(seed => !shoots(3, seed)))
+  const green = seeds.filter(seed => shoots(3, seed))
+  assert.ok(green.length < 12, 'not every round: ' + green.length)
   const all = CHANGES.storm.reduce((m, c) => m | bit(c.id), 0)
   assert.ok(seeds.every(seed => !shoots(10, seed, all)), 'nothing left to change')
 }))

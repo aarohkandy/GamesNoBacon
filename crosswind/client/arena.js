@@ -6,6 +6,7 @@ import { layStreets } from './arena-paving.js'
 import { addLandmarks } from './arena-landmarks.js'
 import { facadeDetails } from './arena-facades.js'
 import { stackFreight } from './dress-cover.js'
+import { placeProps } from './dress-kit.js'
 import { contact, wallWear } from './arena-wear.js'
 
 export { configureCapeLighting } from './arena-light.js'
@@ -337,5 +338,38 @@ export function buildArena(scene, quality = 'high') {
   finishCapeMaterials(group, low)
   scene.add(group)
   stackFreight(scene, cargo, low)
+  if (live) placeProps(scene, 'quay', quayside(), { shadow: !low })
   return group
+}
+
+// What a working harbour leaves against its walls: casks, pails and a case someone never fetched.
+// Set flush to house walls, where a player brushes past rather than walks through.
+function quayside() {
+  let seed = 4271
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
+  const inside = (x, z) => boxes.some(b => !b.y && Math.abs(x - b.x) < b.w / 2 + .05 && Math.abs(z - b.z) < b.d / 2 + .05)
+  const list = []
+  const set = (x, z) => {
+    if (inside(x, z) || Math.abs(x) > 35 || Math.abs(z) > 35 || sites.some(s => Math.hypot(x - s.x, z - s.z) < 2.5)) return
+    const turn = rand() * 6.28
+    const kind = rand()
+    if (kind < .5) list.push(['wine_barrel_01', x, 0, z, turn, .82 + rand() * .1])
+    else if (kind < .75) list.push(['wooden_bucket_01', x, 0, z, turn, 1])
+    else list.push(['vintage_suitcase', x, 0, z, turn, 1])
+  }
+  for (const b of boxes) {
+    if (b.kind !== 'house') continue
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const half = dx ? b.d / 2 : b.w / 2, out = (dx ? b.w : b.d) / 2 + .34
+      // Near the corners only: the middle of a wall has its door.
+      for (const end of [-1, 1]) {
+        if (rand() > .45 || half < 1.6) continue
+        const along = end * (half - .45)
+        const x = b.x + dx * out + (dz ? along : 0), z = b.z + dz * out + (dx ? along : 0)
+        set(x, z)
+        if (rand() < .5) set(x - (dz ? end * .7 : 0), z - (dx ? end * .7 : 0))
+      }
+    }
+  }
+  return list
 }
