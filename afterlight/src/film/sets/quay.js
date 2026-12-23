@@ -103,7 +103,7 @@ export default async function quay(kit) {
     if (i === 3 || i === 4) sign(kit, batch, 'RETURNS', [x + .3, y - .04, z], PI / 2, .24, .1);
   }
   for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 3 - (row === 2); i++) {
+    for (let i = 0; i < 3 - Number(row === 2); i++) {
       batch.add('burlap', sack(r), {
         p: [-4.62 + row * .04, .13 + row * .235, -8.55 - i * .56 - (row % 2) * .27], r: [PI / 2 + (r() - .5) * .1, 0, (r() - .5) * .12],
         s: [.27, .3, .14], tint: 0x9c927c,

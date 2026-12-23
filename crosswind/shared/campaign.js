@@ -108,7 +108,7 @@ export function matchOptions(save) {
     mask = recent.reduce((sum, id) => sum | bit(m.map, id), 0)
   }
   if (m.broken) mask |= bit(m.map, m.broken)
-  const options = { map: m.map, team: m.side === 'attack' ? 'a' : 'b', level: m.level, wins: m.wins, mask }
+  const options = { map: m.map, team: m.side === 'attack' ? 'a' : 'b', level: m.level, wins: m.wins, mask, tram: !!(mask & TRAM_BIT) }
   for (const key of ['money', 'gear', 'live', 'botWait']) if (m[key] !== undefined) options[key] = m[key]
   return options
 }
@@ -121,7 +121,7 @@ export function finishMatch(save, state) {
   const next = { ...save, maskByMap: { ...save.maskByMap }, won: [...save.won], changes: [...save.changes] }
   next.won[save.match] = won
   if (!won) return next
-  const mask = state.city?.mask ?? start.mask
+  const mask = (state.city?.mask ?? start.mask) | (state.tram?.activatedBy != null ? TRAM_BIT : 0)
   const before = save.maskByMap[m.map] || 0
   const ids = changesIn(m.map, mask & ~before)
   const ledger = state.ledger || []

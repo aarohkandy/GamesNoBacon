@@ -439,7 +439,7 @@ export function lampUniforms(practicals) {
   const pos = Array.from({ length: 8 }, () => V(0, -100, 0));
   const col = Array.from({ length: 8 }, () => V());
   practicals.slice(0, 8).forEach(({ p, color = WARM, power = 1 }, i) => {
-    pos[i].set(...p);
+    pos[i].set(p[0], p[1], p[2]);
     const c = new T.Color(color);
     col[i].set(c.r, c.g, c.b).multiplyScalar(power);
   });
@@ -541,7 +541,7 @@ const LIT = /* glsl */`
 `;
 
 // `dry` is a box [minx,miny,minz,maxx,maxy,maxz] the rain cannot enter.
-export function createRain(kit, { time, lamps, count = 2600, area = 26, height = 11, floor = -1.4, dry }) {
+export function createRain(kit, { time, lamps, count = 2600, area = 26, height = 11, floor = -1.4, dry = undefined }) {
   const uniforms = {
     ...lamps, wetTime: time,
     dryMin: { value: V(...(dry?.slice(0, 3) ?? [0, 0, 0])) }, dryMax: { value: V(...(dry?.slice(3) ?? [0, 0, 0])) },

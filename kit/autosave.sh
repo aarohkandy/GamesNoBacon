@@ -17,7 +17,7 @@ save() {
     games=$(git diff --cached --name-only | cut -d/ -f1 | sort -u | grep -E 'crosswind|parallax|afterlight|kit|launcher' | paste -sd, -)
     git commit -q -m "Work in progress: ${games:-repo} ($n files)" -m "Automatic save during the build. May not run on its own." -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" || { echo "SAVE FAILED: commit"; return 1; }
   }
-  git push -q -u origin "$B" 2>&1 || { echo "SAVE FAILED: push"; return 1; }
+  git -c http.postBuffer=209715200 -c http.version=HTTP/1.1 push -q -u origin "$B" 2>&1 || { echo "SAVE FAILED: push"; return 1; }
   [ "${1:-}" = quiet ] || echo "saved $(git log -1 --format='%h %s')"
 }
 case "${1:-once}" in once) save ;; loop) while :; do save quiet; sleep 600; done ;; esac

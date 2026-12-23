@@ -106,7 +106,7 @@ export default async function memory(kit) {
         #include <colorspace_fragment>
       }`,
   }));
-  const shafts = [[[-1.9, 4.7, -2.6], [.2, 0, -.7], .8], [[-3.1, 4.7, -3.4], [-2.2, 0, -1.6], .5], [[1.4, 4.7, -3.6], [2.4, 0, -2.6], .45]].map(([from, to, radius]) => {
+  const shafts = /** @type {[number[], number[], number][]} */ ([[[-1.9, 4.7, -2.6], [.2, 0, -.7], .8], [[-3.1, 4.7, -3.4], [-2.2, 0, -1.6], .5], [[1.4, 4.7, -3.6], [2.4, 0, -2.6], .45]]).map(([from, to, radius]) => {
     const a = V(...from), b = V(...to), d = a.clone().sub(b);
     const mesh = new T.Mesh(kit.own(new T.CylinderGeometry(.14, radius, d.length(), 28, 1, true)), shaftMaterial);
     mesh.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());

@@ -16,4 +16,6 @@ export const CHANGES = {
   ridge: [],
   cape: []
 }
+// The tram is older than this table; campaign saves carry it in the bit after Blackwater's four.
+export const TRAM_BIT = 16
 export const changed = (mask, map, id) => !!(mask & (1 << CHANGES[map].findIndex(c => c.id === id)))
