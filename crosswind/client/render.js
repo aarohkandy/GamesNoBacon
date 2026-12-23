@@ -42,6 +42,8 @@ export function createAimFeedback(baseFov) {
 }
 
 export async function createRenderer(canvas, quality) {
+  // Ask for the players now, so their files arrive while the arena is being built.
+  const humans = loadHumans()
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !storm || quality !== 'low', powerPreference: 'high-performance' })
   renderer.autoClear = false
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -106,7 +108,7 @@ export async function createRenderer(canvas, quality) {
     weather = buildScenery(scene, quality)
     configureCapeLighting(scene, overlay, key, hemi, renderer)
   }
-  await loadHumans()
+  await humans
   const rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
   if (storm) rim.position.set(2, 5, 3)
   else rim.position.set(-4, 2.8, -3.6)
@@ -116,6 +118,16 @@ export async function createRenderer(canvas, quality) {
   const squad = new THREE.Group()
   scene.add(squad)
   if (storm) stillShadows(renderer, key, [squad, scene.getObjectByName('Blackwater tram')])
+  // Layer 2 holds what only the puddle mirror draws: the players' stand-ins.
+  scene.onBeforeRender = (_, __, view) => { if (view.name === 'Blackwater reflected view') view.layers.enable(2) }
+  // Layer 3 holds the players' shadow meshes: the camera takes it up for the shadow
+  // map only, after the main view has already listed what it will draw.
+  const castShadows = renderer.shadowMap.render
+  renderer.shadowMap.render = function (lights, scene, view) {
+    view.layers.enable(3)
+    castShadows.call(this, lights, scene, view)
+    view.layers.disable(3)
+  }
   const avatars = []
   const effects = createEffects(squad)
   // The city remembers: caps of the dead, and what each map lets you change.
@@ -184,6 +196,11 @@ export async function createRenderer(canvas, quality) {
       o.visible = true
       o.frustumCulled = false
     })
+    // Every shader goes to the driver before the first frame waits on any, so they build side
+    // by side. A shader is made for one kind of target, and Blackwater's city does not draw to
+    // the screen, so only its hands are sent ahead there.
+    if (!district) renderer.compile(scene, camera)
+    renderer.compile(overlay, hands)
     const frame = () => {
       renderer.shadowMap.needsUpdate = true
       if (district) {
@@ -269,6 +286,8 @@ export async function createRenderer(canvas, quality) {
       group.rotation.y = p.yaw
       avatar.update({
         ...p, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        // Through a scope a far player is a near one.
+        range: camera.position.distanceTo(group.position) * camera.fov / baseFov,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),
         strafe: (Math.cos(p.yaw) * p.vx - Math.sin(p.yaw) * p.vz) / (speed || 1)
       }, dt)

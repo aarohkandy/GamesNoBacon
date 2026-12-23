@@ -423,6 +423,7 @@ base *= 1. - clamp(vCav*1.3,0.,.3) * vec3(.55,1.,1.05);
 base *= 1. + (.16*(TRI(57.).b-.5) + .1*(TRI(23.).b-.5)) * smoothstep(uEye.y+.02, uEye.y+.045, vRest.y); // forehead grain
 diffuseColor.rgb = base;
 gThin = clamp(uThin*.2 + ear*.35 + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012)) + lid*.25 + lip*.2, 0., 1.);
+gThin *= 1. - .67*saturate(noseRed + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012))); // a lamp behind the nose glowed orange through it: a third as much there
 `
 
 const SKIN_ROUGH = /* glsl */`

@@ -4,8 +4,9 @@
 # Texels hold three.js irradiance / scale, sRGB encoded. A light that casts live shadows bakes its bounce only.
 import base64, gzip, json, math, os, sys, time
 import bpy
-import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+import numpy as np
 
 src, out, cfg = sys.argv[sys.argv.index('--') + 1:][:3]
 cfg = json.loads(cfg)
@@ -34,11 +35,26 @@ for m in meta['meshes']:
     base += len(unique)
     start += n
 verts, faces, loops = np.concatenate(verts), np.concatenate(faces), np.concatenate(loops)
+# A sheet wound with its front against another surface (a double-sided patch on canvas) would be baked on its buried
+# side: turn such faces round, loop order and all, so they are baked on the side that is seen.
+tree = BVHTree.FromPolygons(verts.tolist(), faces.tolist())
+corner = verts[faces]
+face_normal = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+face_normal /= np.maximum(np.linalg.norm(face_normal, axis=1, keepdims=True), 1e-12)
+middle = corner.mean(1, keepdims=True)
+probes = np.concatenate([middle, middle + .7 * (corner - middle)], 1)
+def blocked(p, d): return tree.ray_cast(Vector(p + d * 2e-4), Vector(d), .06)[0] is not None
+turned = np.array([all(blocked(p, d) for p in ps) and not any(blocked(p, -d) for p in ps) for ps, d in zip(probes, face_normal)], bool)
+faces, loops = faces.copy(), loops.reshape(-1, 3).copy()
+faces[turned], loops[turned] = faces[turned][:, [0, 2, 1]], loops[turned][:, [0, 2, 1]]
+loops = loops.ravel()
+log(f'{turned.sum()} buried faces turned round')
 me = bpy.data.meshes.new('set')
 me.from_pydata(verts.tolist(), [], faces.tolist())
 assert len(me.loops) == len(loops), 'Blender dropped faces: loop order lost'
 normals = nor[loops]
 normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-8)
+normals[np.repeat(turned, 3)] *= -1
 me.polygons.foreach_set('use_smooth', np.ones(len(faces), bool))
 me.normals_split_custom_set(normals.tolist())
 attr = me.color_attributes.new('albedo', 'FLOAT_COLOR', 'CORNER')
@@ -287,6 +303,8 @@ def heal(e, rest):
 if e_lamp is not None:
     e_lamp, e_sky = (heal(e, np.median(e[~dead], axis=0)) for e in (e_lamp, e_sky))
 ao = heal(ao, 1)
+for rows in (slice(0, 8), slice(-8, None)):  # white corners: what a mesh without a bakeUv attribute reads
+    ao[rows, :8] = ao[rows, -8:] = 1
 
 def srgb(x): return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - .055)
 scales = {}

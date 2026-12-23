@@ -27,13 +27,13 @@ def one(name):
     r = subprocess.run([sys.executable, os.path.join(here, "..", "farm.py"), "run", game, "--timeout", "1500", "--",
                         "env", "KIND=blender", "BAKE_CFG=" + cfg, "bash", os.path.join(here, "job.sh"), game, name, views,
                         # named so farm.py ships today's copy (job.sh ignores them)
-                        os.path.join(here, "sets.json"), os.path.join(here, "views.json"), *sources], capture_output=True, text=True)
+                        *(os.path.join(here, f) for f in ("sets.json", "views.json", "bake_blender.py", "export.mjs", "job.sh")), *sources], capture_output=True, text=True)
     # farm.py sets aside anything a game job writes outside its game; these maps are ours, so put them in place
     aside = re.search(r"copies are in (\S+)", r.stdout)
     if aside and os.path.isdir(kept := os.path.join(aside.group(1), "kit", "bake", "maps", game, name)):
         shutil.copytree(kept, os.path.join(here, "maps", game, name), dirs_exist_ok=True)
     lines = r.stdout.splitlines()
-    keep = [l for l in lines if l.startswith(("export", "albedo", "before:", "after:", "farm:")) or l.endswith("done") or "packed" in l or "Error" in l]
+    keep = [l for l in lines if l.startswith(("export", "albedo", "before:", "after:", "farm:")) or l.endswith("done") or "packed" in l or "turned" in l or "Error" in l]
     print(f"=== {name} {'ready' if r.returncode == 0 else 'FAILED'}\n" + "\n".join(keep if r.returncode == 0 else lines[-30:] + [r.stderr[-800:]]), flush=True)
     return r.returncode
 

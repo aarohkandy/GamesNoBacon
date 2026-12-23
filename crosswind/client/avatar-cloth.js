@@ -83,13 +83,17 @@ const rim = `#include <lights_fragment_end>
 }`
 // Edges fade out below the belt (bind height), where they read as glowing legs.
 // Skin keeps little of them and little shine: either one reads as wax.
+// `floor` null reads floor, far and self light per vertex from `glow`: one
+// material for a whole distant player.
 export function lift(material, floor = 0.08, far = 0.45, skin = false) {
+  const each = floor === null
   material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying float vRise;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvRise = position.y;')
+    shader.vertexShader = (each ? 'attribute vec3 glow;\nvarying vec3 vGlow;\n' : '') + 'varying float vRise;\n'
+      + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvRise = position.y;' + (each ? '\nvGlow = glow;' : ''))
     const keep = `float edgeKeep = ${skin ? '0.3' : '1.0'} * mix(0.15, 1.0, smoothstep(0.75, 1.2, vRise));`
     const matte = skin ? 'reflectedLight.directSpecular *= 0.2; reflectedLight.indirectSpecular *= 0.2;' : ''
-    shader.fragmentShader = 'varying float vRise;\n' + shader.fragmentShader
+    shader.fragmentShader = (each ? 'varying vec3 vGlow;\n' : '') + 'varying float vRise;\n' + shader.fragmentShader
       // Rim light patched in later by the district lands between these two lines.
       .replace('#include <opaque_fragment>', `vec3 unrimmed = outgoingLight;
       #include <opaque_fragment>
@@ -98,8 +102,9 @@ export function lift(material, floor = 0.08, far = 0.45, skin = false) {
       `#include <emissivemap_fragment>
       // Across a street, haze and dark backgrounds swallow him: lift more with range.
       float reach = smoothstep(8.0, 28.0, length(vViewPosition));
+      ${each ? 'totalEmissiveRadiance += diffuseColor.rgb * vGlow.z;' : ''}
       totalEmissiveRadiance = totalEmissiveRadiance * (1.0 + 2.0 * reach)
-        + diffuseColor.rgb * (${floor.toFixed(3)} + ${far.toFixed(3)} * reach) + vec3(0.004, 0.005, 0.007);`)
+        + diffuseColor.rgb * (${each ? 'vGlow.x + vGlow.y' : floor.toFixed(3) + ' + ' + far.toFixed(3)} * reach) + vec3(0.004, 0.005, 0.007);`)
       // And most of the haze is taken back off him, so his shape stays solid.
       .replace('#include <fog_fragment>', `vec3 clear = gl_FragColor.rgb;
       #include <fog_fragment>

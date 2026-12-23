@@ -128,7 +128,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   await materialsReady()
   // Path-traced contact shadow on what never moves or burns: it only occludes indirect light. Applied before the
   // first render, so those materials compile once.
-  if (bakeFiles) await applyBake({ group: scene }, '/light/blackwater/', renderer, bakeFiles).catch(e => console.warn('no baked light', e))
+  if (bakeFiles) await applyBake({ group: scene, inPlace: true }, '/light/blackwater/', renderer, bakeFiles).catch(e => console.warn('no baked light', e))
   update(0, camera)
   // Bake the actual avenue once, from beside the tram line, so glass and wet
   // fabric catch the same windows, flames and cold sky as the visible scene.

@@ -91,7 +91,7 @@ export function createCrew(scene, _flash) {
   const flame = new THREE.Vector3()
   // One light for one face at a time, in the scene from the start so nothing recompiles.
   // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
-  const faceLight = new THREE.PointLight(0xffc084, 0, 3.2, 2)
+  const faceLight = new THREE.PointLight(0xffc084, 0, 3.2, 1)
   const ember = coalFlame()
   ember.visible = false
   root.add(faceLight, ember)
@@ -174,7 +174,7 @@ export function createCrew(scene, _flash) {
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
       // Only a coal in their own hands lights a face; nobody else gets a lamp of their own.
-      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 ? .7 : 0
+      const want = m.state === 'lit' ? .5 : m.state === 'stopped' && m.t > 2.2 ? 1 : 0
       if (want && far < 8 && far - want * 3 < best) { best = far - want * 3; who = m; power = want }
     }
     if (who) {

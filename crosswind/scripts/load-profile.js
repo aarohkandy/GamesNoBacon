@@ -15,9 +15,14 @@ await build({ root, logLevel: 'error', build: { outDir: dist, emptyOutDir: true,
 const host = await startHost({ port: 0, root: dist })
 const browser = await chromium.launch({ args: ['--mute-audio'] })
 try {
-  for (const arena of process.argv.slice(2)) {
+  for (const arena of process.argv.slice(2).filter(a => ['storm', 'cape', 'ridge'].includes(a))) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
     await page.addInitScript(() => localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'medium' })))
+    await page.addInitScript(() => {
+      window.__links = 0
+      const link = WebGL2RenderingContext.prototype.linkProgram
+      WebGL2RenderingContext.prototype.linkProgram = function (p) { window.__links++; return link.call(this, p) }
+    })
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Profiler.enable')
     await cdp.send('Profiler.setSamplingInterval', { interval: 2000 })
@@ -42,9 +47,9 @@ try {
       }
     })
     const top = (map, n) => [...map].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => (100 * v / total).toFixed(1) + '% ' + k)
-    console.log('== ' + arena + ', sampled ' + Math.round(total) + ' ms')
-    console.log('self:\n  ' + top(self, 22).join('\n  '))
-    console.log('including callees:\n  ' + top(under, 45).join('\n  '))
+    console.log('== ' + arena + ', sampled ' + Math.round(total) + ' ms, ' + await page.evaluate(() => window.__links) + ' programs')
+    console.log('self:\n  ' + top(self, 8).join('\n  '))
+    console.log('including callees:\n  ' + top(under, 24).join('\n  '))
     console.log('files [asked, arrived, KB, name]:', JSON.stringify(await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(e => e.decodedBodySize > 150000).sort((a, b) => a.startTime - b.startTime)
       .map(e => [Math.round(e.startTime), Math.round(e.responseEnd), Math.round(e.decodedBodySize / 1000), e.name.split('/').slice(-2).join('/')]))))

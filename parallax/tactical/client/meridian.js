@@ -173,6 +173,22 @@ function sea(shared) {
   water.rotation.x = -Math.PI / 2
   water.position.set(0, SEA, -150)
   water.userData.skipDeckReflection = true
+  // The mirror is the dearest pass here. A still or slowly moving view takes it every second frame
+  // (the stored matrix keeps a flat sea's reflection in place), and what nobody can make out in
+  // rippled water is left out of it. Lights are never hidden: their count is part of every shader.
+  const mirror = { every: 2, skip: /** @type {THREE.Object3D[]} */ ([]), held: 0 }
+  water.userData.mirror = mirror
+  const draw = water.onBeforeRender, from = new THREE.Matrix4(), seen = []
+  water.onBeforeRender = function (...args) {
+    const at = args[2].matrixWorld.elements, was = from.elements
+    const still = at.every((v, i) => Math.abs(v - was[i]) < (i > 11 ? .06 : .012))
+    if (still && ++mirror.held < mirror.every) return
+    mirror.held = 0
+    from.copy(args[2].matrixWorld)
+    mirror.skip.forEach((o, i) => { seen[i] = o.visible; o.visible = false })
+    draw.apply(this, args)
+    mirror.skip.forEach((o, i) => { o.visible = seen[i] })
+  }
   water.name = 'Meridian / sea'
   return water
 }
@@ -505,6 +521,7 @@ export function createHarbour(set) {
   morrow.group.rotation.y = .5
   group.add(dome, water, dock, great.group, across.group, morrow.group, life.group)
   set.add(group)
+  group.traverse(o => { if (/^(Great lamp \/ (rain|mist|shaft)|Meridian \/ (smoke|gulls|rope|boxes))$/.test(o.name)) water.userData.mirror.skip.push(o) })
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
   Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
   let clock = 0
@@ -521,7 +538,9 @@ export function createHarbour(set) {
       for (const other of set.children) if (other !== group) for (const thing of other.children) {
         let person = thing.geometry?.type === 'LatheGeometry'
         thing.traverse((/** @type {any} */ node) => { person ||= node.isSkinnedMesh })
-        if (person) catchSun(thing)
+        if (!person) continue
+        catchSun(thing)
+        if (!water.userData.mirror.skip.includes(thing)) water.userData.mirror.skip.push(thing)
       }
     },
     update(dt, eye) {

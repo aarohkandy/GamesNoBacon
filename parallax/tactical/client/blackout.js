@@ -488,7 +488,9 @@ export function buildBlackout(group, quality = 'medium') {
       const g = new T.ExtrudeGeometry(shape, { depth: len-.09, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 1, bevelOffset: -.025 })
       g.translate(0, 0, -(len-.09)/2)
       if (long) g.rotateY(Math.PI/2)
-      const u = -span/2 + len*(i+.5), kind = (rand()*3)|0
+      const u = -span/2 + len*(i+.5), drawn = (rand()*3)|0
+      // The block beside the Needle Lane stop is in full view while the light is tried out: it gets a number.
+      const kind = Math.hypot(x + 14, z + 7.65) < .2 ? 0 : drawn
       g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
       // Broken corners at one end or the other, and a foot black with years of road water.
       const bitten = chipped(g, h), p = bitten.attributes.position, end = rand() < .5 ? -1 : 1

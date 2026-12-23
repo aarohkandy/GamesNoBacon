@@ -682,8 +682,8 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     if (frame.ms) stats.trackMs += (frame.ms - stats.trackMs) * .1
     // Events carry the capture time, so capture-to-fire latency is measurable.
     feed({ ...frame, time: frame.capturedAt })
-  }, recover, { campaign: true, body: options.body,
-    // ?gpu=1 and ?feed=page are for comparing on a real machine
+  }, recover, { campaign: true, body: options.body ?? new URLSearchParams(location.search).get('lean') !== '0',
+    // ?gpu=1, ?feed=page and ?lean=0 are for comparing on a real machine
     gpu: options.gpu ?? new URLSearchParams(location.search).get('gpu') === '1', page: new URLSearchParams(location.search).get('feed') === 'page' })
   document.body.append(video)
   try {

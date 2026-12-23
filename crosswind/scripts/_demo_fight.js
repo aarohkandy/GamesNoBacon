@@ -9,7 +9,7 @@ const inspection = `
   import { visible as demoSees } from '../shared/physics.js'
   let demo, seen = 0, idx = 0
   const log = []
-  const feed = () => { const fresh = demo.events.filter(e => e.n > seen); seen = demo.eventId; snapshot({ ...demo, events: fresh }) }
+  const feed = () => { const fresh = demo.events.filter(e => e.n > seen); seen = demo.eventId; snapshot(structuredClone({ ...demo, events: fresh })) }
   const make = seed => { const g = demoGame({ map: mapId, seed, level: 4, money: 6000 }); g.players[0].bot = true; return g }
   // Find a real stretch of a bot match where player 0 gets a kill and then dies.
   window.demoPlan = () => {
@@ -58,7 +58,8 @@ const inspection = `
       hitfx.update(me.yaw)
       radar(demo, me)
     }
-    return { alive: me.alive }
+    const d = document.getElementById('downed')
+    return { alive: me.alive, card: d && [d.hidden, d.className, d.textContent.slice(0, 40), getComputedStyle(d).display] }
   }
   window.demoSound = async seconds => {
     const real = window.fetch
@@ -120,6 +121,7 @@ try {
   for (let i = 0; i < (half ? to : count); i++) {
     const shoot = i >= from && i < to && !process.env.SOUND
     const s = await page.evaluate(([i, d]) => window.demoFrame(i, d), [i, !process.env.SOUND && i >= from - 6 && i < to])
+    if (process.env.SOUND && i >= 130 && i < 138) console.log(i, JSON.stringify(s))
     if (!shoot) continue
     await page.screenshot({ path: out + '/frames/' + String(i).padStart(4, '0') + '.jpg', type: 'jpeg', quality: 90, timeout: 120000 })
     if (i % 10 === 0) console.log(i, count, s.alive)

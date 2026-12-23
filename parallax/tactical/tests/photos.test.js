@@ -1,12 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPhotos, mostlyBlack } from '../client/photos.js'
+import { createPhotos, mostlyBlack, exposure } from '../client/photos.js'
 
 const picture = lit => Uint8ClampedArray.from({ length: 400 }, (_, i) => i < lit * 4 ? 200 : 3)
 
 test('over nine tenths black is black', () => {
   assert.ok(mostlyBlack(picture(0)) && mostlyBlack(picture(9)))
   assert.ok(!mostlyBlack(picture(11)) && !mostlyBlack(picture(100)))
+})
+
+test('dim pictures are lifted, bright ones left alone', () => {
+  assert.equal(exposure(picture(100)), 1)
+  assert.equal(exposure(picture(20)), 55 / (.2 * 200 + .8 * 3))
+  assert.equal(exposure(picture(0)), 2.4)
 })
 
 test('the gallery never stores a black frame, and waits for the light', async () => {

@@ -53,7 +53,7 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(96, 43, 5), tip=(130, 64, 10), light=(152, 86, 24), grey=0.0, part=-.024, wave=.0016, seed=11,
+    "sil": dict(base=(106, 48, 5), tip=(142, 71, 10), light=(166, 95, 25), grey=0.0, part=-.024, wave=.0016, seed=11,
                 how="sil", side=.082, gloss=.40, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
         ("fringe", 100, 8, .0044, .0030, (8, 9, 10, 11), 1)]),
     "mara": dict(base=(32, 22, 17), tip=(50, 36, 28), light=(76, 58, 45), grey=0.0, part=.019, wave=.0020, seed=3,
@@ -78,8 +78,9 @@ GAME = {
         ("fly", 14, 8, .0015, .008, (12, 13), 1),
         ("baby", 220, 2, .0022, .0003, (12, 13), 1)]),
     "oda": dict(base=(143, 139, 133), tip=(174, 170, 164), light=(196, 194, 189), grey=.75, greyc=(183, 180, 175),
-                part=.008, capfront=True, wave=.0042, seed=47, how="back", tuck=False, cut=-.078, gloss=.45, fill=.55, layers=[
+                part=.008, wave=.0042, seed=47, how="back", tuck=False, cut=-.078, gloss=.45, fill=.55, layers=[
         ("hairline", 190, 6, .0036, .0012, (8, 9, 10, 11, 14, 15), 1),
+        ("sides", 230, 10, .0028, .0070, (10, 11, 12, 13, 14, 15), 1),
         ("wisp", 30, 12, .0014, .0040, (12, 13), 1),
         ("fringe", 14, 9, .0022, .0030, (12, 13), 1),
         ("baby", 260, 2, .0022, .0003, (12, 13), 1)]),
@@ -544,8 +545,6 @@ def loosen(head, guides, st, style):
     out = []
     for g in guides:
         pts = g["pts"]
-        if st.get("capfront") and abs(angles(V(pts[0]))[0]) > 1.2:
-            continue
         # mara: dense hair behind whatever hangs along the cheek, so no skin shows in stripes
         if style == "mara" and g["layer"] in ("face", "body", "under") and any(p[1] < .005 and p[2] > -.07 for p in pts):
             back, L = shifted(head, pts, lambda p: V((-p.x, 0, O.z - p.z)).normalized() * .006 + V((0, 0, -.006)))
@@ -768,8 +767,6 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         have = np.clip(a, 0, 1)[..., None] * smooth_np(0.0, 9.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
         a = (have[..., 0] + under * (1 - have[..., 0])).astype(np.float32)
-        if st.get("capfront"):  # no scalp past the temples: it pokes through the headscarf there
-            a *= smooth_np(1.4, 1.1, np.abs(th))[None, :].astype(np.float32)
     return rgb, aux, flow, a
 
 def hairline_smooth(th):

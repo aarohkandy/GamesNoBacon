@@ -244,7 +244,7 @@ def headscarf():
     """cloth over the skull from a little behind the hairline, tied at the nape: the face stays open"""
     ids, faces, _, _ = m.part('M_Face', 'M_BackHead')
     P = v[ids]; by = brow_y(v)
-    h = hairline(P, by) - 1.1 - .35 * np.sin(P[:, 0] * 1.3) * np.sin(P[:, 2] * .9)
+    h = hairline(P, by) + .4 - .15 * np.sin(P[:, 0] * 1.3) * np.sin(P[:, 2] * .9)
     on = (h > 0) & (P[:, 1] > -3.0)
     sel = [f for f in faces if all(on[i] for i in f)]
     used = sorted({i for f in sel for i in f}); r = {o: n for n, o in enumerate(used)}
@@ -255,6 +255,17 @@ def headscarf():
     cloth = material(f'headscarf_{role}', None, rough=.95)
     cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*ROLES[role]['headscarf'], 1)
     F = [[r[i] for i in f] for f in sel]
+    # whole faces leave a stair-stepped hem: relax the open edge along itself
+    count = {}
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]): count[frozenset((a, b))] = count.get(frozenset((a, b)), 0) + 1
+    hem = {}
+    for e, n in count.items():
+        if n == 1:
+            a, b = tuple(e); hem.setdefault(a, []).append(b); hem.setdefault(b, []).append(a)
+    for _ in range(8):
+        Q0 = Q.copy()
+        for i, near in hem.items(): Q[i] = .5 * Q0[i] + .5 * Q0[near].mean(axis=0)
     make('headscarf', Q, F, np.zeros((sum(map(len, F)), 2)), cloth, {}, weights(Q, np.zeros(len(Q))))
 
 if 'headscarf' in ROLES[role]: headscarf()

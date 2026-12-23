@@ -230,6 +230,57 @@ function extendNeck(model, headBone) {
 }
 
 // a copy of the geometry whose positions can be moved: the shipped heads are quantised, and would clip
+// Every coat vertex under the new piece (its outer edge less 1 cm) lies 8 mm below its surface, fading over
+// 3 cm to nothing at the edge, and there it moves with the new piece. Nothing is cut, and nothing outside the
+// footprint is touched, so the shoulders stay whole.
+function press({ worn, inverse, axisZ }, profiles, first, weightAt) {
+  const p = new THREE.Vector3(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
+  for (const { mesh, P, under: flesh } of worn) {
+    let geometry = null, indices, weights
+    toLocal.setFromMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld).invert())
+    const slots = mesh.skeleton && ['neck_01', 'spine_03', 'head'].map(name => mesh.skeleton.bones.findIndex(b => b.name === name))
+    for (let i = 0; i < P.length / 3; i++) {
+      p.fromArray(P, i * 3)
+      const z = p.z - axisZ(p.y), r = Math.hypot(p.x, z), theta = Math.atan2(p.x, z)
+      const profile = profiles[((Math.round((theta / TAU + .5) * SEG) % SEG) + SEG) % SEG]
+      const last = profile.length - 4, edge = profile[last][0] - .01
+      const f = 1 - smoothstep(r, edge - .03, edge)
+      if (f <= 0) continue
+      // the nearest point of the outer surface, and how far below it (towards the neck or the body) we are
+      let best = 1e9, cr = 0, cy = 0, nr = 0, ny = -1, row = first
+      for (let k = first; k < last; k++) {
+        const [r0, y0] = profile[k], [r1, y1] = profile[k + 1], dr = r1 - r0, dy = y1 - y0, l = dr * dr + dy * dy
+        if (l < 1e-10) continue
+        const t = clamp(((r - r0) * dr + (p.y - y0) * dy) / l, 0, 1), qr = r0 + dr * t, qy = y0 + dy * t, d = (r - qr) ** 2 + (p.y - qy) ** 2
+        if (d < best) { best = d; cr = qr; cy = qy; nr = dy / Math.sqrt(l); ny = -dr / Math.sqrt(l); row = k }
+      }
+      const depth = (flesh ? .02 : .008)
+      if ((r - cr) * nr + (p.y - cy) * ny >= depth) continue // already well under
+      const y = lerp(p.y, Math.min(p.y, cy + ny * depth), f), radius = lerp(r, Math.max(.02, cr + nr * depth), f)
+      if (!geometry) {
+        geometry = movable(mesh.geometry)
+        if (mesh.isSkinnedMesh) {
+          const own = geometry.attributes.skinIndex, share = geometry.attributes.skinWeight, n = own.count
+          indices = new Uint16Array(n * 4); weights = new Float32Array(n * 4)
+          for (let v = 0; v < n; v++) for (let k = 0; k < 4; k++) { indices[v * 4 + k] = own.getComponent(v, k); weights[v * 4 + k] = share.getComponent(v, k) }
+          geometry.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4))
+          geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4))
+        }
+      }
+      delta.set(radius * Math.sin(theta) - p.x, y - p.y, axisZ(y) + radius * Math.cos(theta) - p.z).applyMatrix3(toLocal)
+      const position = geometry.attributes.position
+      position.setXYZ(i, position.getX(i) + delta.x, position.getY(i) + delta.y, position.getZ(i) + delta.z)
+      if (indices && slots.every(k => k >= 0)) {
+        const mix = new Map()
+        for (let k = 0; k < 4; k++) mix.set(indices[i * 4 + k], (mix.get(indices[i * 4 + k]) ?? 0) + weights[i * 4 + k] * (1 - f))
+        weightAt(radius * Math.sin(theta), y, axisZ(y) + radius * Math.cos(theta), row).forEach((w, k) => mix.set(slots[k], (mix.get(slots[k]) ?? 0) + w * f))
+        const top = [...mix].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, e) => a + e[1], 0) || 1
+        for (let k = 0; k < 4; k++) { indices[i * 4 + k] = top[k]?.[0] ?? 0; weights[i * 4 + k] = (top[k]?.[1] ?? 0) / sum }
+      }
+    }
+    if (geometry) { geometry.computeBoundingSphere(); mesh.geometry = geometry }
+  }
+}
 function movable(source) {
   const geometry = source.clone(), a = geometry.attributes.position
   if (!(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute) {
@@ -346,8 +397,6 @@ export function fitCollar(model, who) {
   }
   sheet(rings)
 
-  tuck(body, profiles, LIP + 2 + WALL)
-
   // ---- Mara's scarf: twice round the neck
   if (style.wraps) {
     const TUBE = 16
@@ -389,8 +438,7 @@ export function fitCollar(model, who) {
 
   // ---- skin it: the top rides the neck, the rest stays on the upper chest
   const count = positions.length / 3, skinIndex = new Uint16Array(count * 4), skinWeight = new Float32Array(count * 4)
-  for (let i = 0; i < count; i++) {
-    const h = follow[i] ?? 0, x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2]
+  const weightAt = (x, y, z, h) => {
     const own = .75 * smoothstep(y, N.y - .035, N.y + .045)
     let w = [own, 1 - own, 0]
     if (h > 0) {
@@ -401,9 +449,15 @@ export function fitCollar(model, who) {
       }
       if (near) w = w.map((a, k) => lerp(a, near[k], h))
     }
-    skinIndex.set([0, 1, 2, 0], i * 4)
-    skinWeight.set([...w, 0], i * 4)
+    return w
   }
+  for (let i = 0; i < count; i++) {
+    skinIndex.set([0, 1, 2, 0], i * 4)
+    skinWeight.set([...weightAt(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2], follow[i] ?? 0), 0], i * 4)
+  }
+  // the clothes underneath give way to the new piece (Sil's coat only needs its neckline pressed down)
+  if (who === 'sil') tuck(body, profiles, LIP + 2 + WALL)
+  else press(body, profiles, 2 + (LIP >> 1), (x, y, z, row) => weightAt(x, y, z, hugs(row)))
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))

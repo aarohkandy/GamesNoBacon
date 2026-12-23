@@ -253,7 +253,7 @@ export function deathCard(hit, by, from) {
   if (from && bearing != null) {
     const side = SIDES[((Math.round((from.yaw - bearing) / (Math.PI / 2)) % 4) + 4) % 4]
     const metres = seen ? Math.hypot(by.x - from.x, by.z - from.z) : by.distance
-    where = ['From ' + side, Math.round(metres * 1.094) + ' yards', seen && locationName(by)].filter(Boolean).join(' · ')
+    where = (metres < 2 ? ['At arm\u2019s length'] : ['From ' + side, Math.round(metres * 1.094) + ' yards']).concat(seen && locationName(by) || []).join(' · ')
   }
   return { ...card('Shot by', hit.killer), gun: gearName(hit.gun, GEAR[hit.gun]?.name), from: where, head: !!hit.head }
 }

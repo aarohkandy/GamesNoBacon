@@ -195,8 +195,12 @@ function warmUp() {
   flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
   // The people met at the end of a place wear kits the crew does not: build each of them once too.
   const people = Object.values(PEOPLE).map((look, i) => createPerson(scene, look, { x: pose.x + ahead[0] * 8 + (i - 4) * .5 * ahead[1], z: pose.z + ahead[1] * 8 - (i - 4) * .5 * ahead[0] }))
-  renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
+  const draw = () => renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
+  draw()
   for (const person of people) person.dispose()
+  // Again without them: how many lamps are lit is part of every shader, the shadow ones too, and this is
+  // the set the night starts with. Otherwise the first burst compiles them.
+  draw()
   crew.reset()
   flash.reset()
 }

@@ -84,8 +84,8 @@ export default async function memory(kit) {
   lampBatch.build(group);
   const practicals = [high, side];
 
-  group.add(new T.HemisphereLight(0x35707c, 0x2c241c, 2.05));
-  const back = new T.DirectionalLight(0x6fb0c4, .6);
+  group.add(new T.HemisphereLight(0x35707c, 0x2e261e, 2.3));
+  const back = new T.DirectionalLight(0x6fb0c4, .75);
   back.position.set(4, 5, -3);
   group.add(back);
   const key = L.createSpotKey({ color: 0xffc084, intensity: 130, distance: 12, angle: .6 });

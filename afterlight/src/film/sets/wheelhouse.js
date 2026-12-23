@@ -245,6 +245,8 @@ export default async function wheelhouse(kit) {
 
   return {
     group, fog, time, practicals,
+    // not a practical (the baked lamp tint follows those), so film.js eases it on faces by name
+    closeKey: { light: key, base: key.intensity },
     background: new T.Color(0x111c28),
     exposure: 1.15,
     envIntensity: .7,

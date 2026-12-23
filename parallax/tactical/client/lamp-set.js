@@ -300,7 +300,7 @@ export function createEnding(stage, { save, say }) {
     harbour.lamp(.6, 0, 0)
     deck = new THREE.Group()
     set.add(deck)
-    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.47, 0], [.3, -1], [3.4, -1]]
+    const edge = [[-4, -3.6], [-1.05, -3.6], [-1.05, 0], [.85, 0], [.3, -1], [3.4, -1]]
     const shape = new THREE.Shape([...edge, [3.4, 8], [-4, 8]].map(([x, z]) => new THREE.Vector2(x, -z)))
     const planks = std('planks', [.45, .45], { color: 0xa18a72, roughness: .42, metalness: .05 })
     const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.6, 0), planks)
@@ -440,7 +440,7 @@ export function createEnding(stage, { save, say }) {
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(.76, .66, ease(since / 14))
+      camZ = lerp(1.12, 1.04, ease(since / 14))
       pitch = -.14
       yaw = -.24 + ease((since - 2) / 12) * .05
       sunrise(ease(since / 12))
@@ -460,7 +460,9 @@ export function createEnding(stage, { save, say }) {
     pose.z = Z + camZ
     pose.yaw = yaw
     pose.pitch = pitch
-    pose.y = 1.55 + (phase === 'deck' ? Math.sin(since * 1.1) * .02 : 0)
+    // On her deck you stand a little high, so the two of them and the sun sit clear of the rail.
+    pose.x = phase === 'deck' ? .12 : 0
+    pose.y = phase === 'deck' ? 1.95 + Math.sin(since * 1.1) * .02 : 1.55
 
     // The lamp.
     const level = choice ? 1 : flame

@@ -123,7 +123,7 @@ try {
   await page.clock.fastForward(17000);
   await scene('stairs');
   await page.keyboard.press('Escape');
-  await page.clock.fastForward(15000);
+  await page.clock.runFor(16000); // the limit counts watched frames, so run them
   await scene('undertow');
   const readSave = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.game.v1')));
   const local = await readSave();
@@ -168,6 +168,8 @@ try {
   await fresh.locator('[data-do=new]').click();
   await fresh.locator('#notice').filter({hasText:'Autosave unavailable'}).waitFor();
   await fresh.locator('#screen .dialogue').click();
+  await fresh.waitForTimeout(1500);
+  console.log('PROBE', await fresh.evaluate(()=>{const s=document.querySelector('#screen'); return [s.outerHTML.slice(0,600), document.querySelector('#overlay')?.innerHTML.slice(0,300)];}));
   await fresh.locator('#screen .dialogue').click();
   const line = fresh.locator('#screen[data-scene="returns"][data-line="2"] .spoken');
   const words = await line.textContent();

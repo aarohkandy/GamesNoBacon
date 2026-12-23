@@ -34,7 +34,6 @@ const hairs = [[0.7, 0.62, 0.55], [1.7, 1.25, 0.8], [0.42, 0.4, 0.4]]
 export const variants = 3
 const hidden = new Set(['teeth', 'tongue', 'lashes', 'tape_reflective'])
 const hardware = { brass: 0x8a6a2c, button: 0x6d5324, cap_visor: 0x0b0908 }
-const casters = new Set(['hands', 'skin', 'boots', 'jacket', 'trousers', 'wool', 'wool_sleeves', 'cap'])
 const sources = new Map(), templates = new Map()
 let loading
 
@@ -227,6 +226,122 @@ function handGeometry(sex, bones) {
   return geometry
 }
 
+// A player costs a few draws up close and one for everything else. Layers say who
+// sees which mesh: 1 the main view only, 2 the puddle mirror, 3 the shadow map.
+export const layers = { near: 1, mirror: 2, shadow: 3 }
+const farRange = 18
+
+// Parts that differ only in colour become one draw: the colour moves to the vertices.
+function join(slots, into, ...others) {
+  const target = slots.get(into)
+  for (const name of [into, ...others]) {
+    const slot = slots.get(name)
+    if (!slot) continue
+    const { r, g, b } = slot.material.color
+    for (const part of slot.parts) {
+      const count = part.getAttribute('position').count
+      if (!part.getAttribute('color')) part.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3))
+      const c = part.getAttribute('color')
+      for (let i = 0; i < count; i++) c.setXYZ(i, c.getX(i) * r, c.getY(i) * g, c.getZ(i) * b)
+    }
+    if (slot !== target) {
+      target.parts.push(...slot.parts)
+      slots.delete(name)
+    }
+  }
+  target.material.color.setRGB(1, 1, 1)
+}
+
+// Per vertex: self light on the floor, extra with range, and the team wool's own.
+function lit(part, floor, far, own) {
+  const count = part.getAttribute('position').count, value = [floor, far, own]
+  part.setAttribute('glow', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => value[i % 3]), 3))
+}
+
+// The texture's colour and alpha where a vertex sits; woven cloth just averages out.
+const painted = new Map()
+function sampler(map) {
+  if (!map?.image) return null
+  const image = map.image
+  if (!painted.has(image)) {
+    if (image.data) {
+      const channels = image.data.length / (image.width * image.height), sum = [0, 0, 0, 0]
+      for (let i = 0; i < image.data.length; i++) sum[i % channels] += image.data[i] / 255
+      const mean = sum.map((v, k) => k < channels ? v / (image.width * image.height) : 1)
+      painted.set(image, () => mean)
+    } else {
+      const size = 256, context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })
+      context.drawImage(image, 0, 0, size, size)
+      const data = context.getImageData(0, 0, size, size).data
+      const wrap = v => Math.min(size - 1, Math.floor((v - Math.floor(v)) * size))
+      painted.set(image, (u, v) => {
+        const i = (wrap(v) * size + wrap(u)) * 4
+        return [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, data[i + 3] / 255]
+      })
+    }
+  }
+  return painted.get(image)
+}
+
+// The whole player as one vertex-coloured geometry, built once per build.
+function farGeometry(slots) {
+  const parts = [], colour = new THREE.Color(), texel = new THREE.Color()
+  for (const [slot, { material, parts: own }] of slots) {
+    if (slot === 'brows') continue
+    const at = sampler(material.map)
+    const bare = slot === 'skin' || slot === 'eyes' || slot === 'hair' || material.name === 'bare hands'
+    for (const part of own) {
+      const count = part.getAttribute('position').count, uv = part.getAttribute('uv')
+      const tint = material.vertexColors ? part.getAttribute('color') : null
+      const color = new Float32Array(count * 3), alpha = new Float32Array(count).fill(1)
+      for (let i = 0; i < count; i++) {
+        colour.copy(material.color)
+        if (tint) colour.setRGB(colour.r * tint.getX(i), colour.g * tint.getY(i), colour.b * tint.getZ(i))
+        if (at) {
+          const [r, g, b, a] = at(uv.getX(i), uv.getY(i))
+          colour.multiply(texel.setRGB(r, g, b, THREE.SRGBColorSpace))
+          alpha[i] = a
+        }
+        colour.toArray(color, i * 3)
+      }
+      const geometry = new THREE.BufferGeometry()
+      for (const key of ['position', 'normal', 'skinIndex', 'skinWeight']) geometry.setAttribute(key, part.getAttribute(key))
+      geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
+      lit(geometry, bare ? 0.02 : 0.08, bare ? 0.1 : 0.45, part.getAttribute('glow')?.getZ(0) ?? 0)
+      const index = Array.from(part.index.array)
+      geometry.setIndex(material.alphaTest ? index.filter((_, i) => {
+        const t = i - i % 3
+        return alpha[index[t]] + alpha[index[t + 1]] + alpha[index[t + 2]] > 1.2
+      }) : index)
+      parts.push(geometry)
+    }
+  }
+  return mergeGeometries(parts)
+}
+let distant
+const farMaterial = () => distant ??= lift(new THREE.MeshStandardMaterial({
+  name: 'player far', vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, envMapIntensity: 0.4,
+}), null)
+
+// Returns the switch for one player: how far off he is decides what is drawn.
+export function ranged(human) {
+  const near = [], far = human.getObjectByName('human/far')
+  human.traverse(node => { if (node instanceof THREE.SkinnedMesh && node !== far) near.push(node) })
+  return range => {
+    const away = range > farRange
+    for (const mesh of near) {
+      // The cap's own visibility belongs to the pose: it comes off when he falls.
+      if (mesh.name !== 'human/cap') mesh.visible = !away && range <= (mesh.userData.within ?? Infinity)
+      else if (away) mesh.visible = false
+    }
+    if (away) far.layers.set(0)
+    else {
+      far.layers.set(layers.mirror)
+      far.layers.enable(layers.shadow)
+    }
+  }
+}
+
 function build(team, sex, variant) {
   const look = teams[team]
   const scene = clone(sources.get(look.outfit + '_' + sex))
@@ -345,22 +460,45 @@ function build(team, sex, variant) {
   const clothes = ['jacket', 'wool_sleeves', 'wool'].flatMap(slot => slots.get(slot)?.parts ?? [])
   for (const geometry of teamWool(clothes, bones, joint)) add('team', geometry, wool)
   for (const mesh of meshes) mesh.removeFromParent()
-  for (const [slot, { material, parts }] of slots) {
-    const mesh = new THREE.SkinnedMesh(mergeGeometries(parts), material)
-    mesh.name = 'human/' + slot
-    mesh.castShadow = casters.has(slot)
+  // Armbands and scarf go into the wool they sit on: their glow moves to the vertices.
+  const woollen = team === 'b' ? ['wool', 'wool_sleeves', 'trousers', 'mask']
+    : look.top[variant] === 'wool' ? ['jacket', 'trousers', 'mask'] : ['trousers', 'mask']
+  for (const name of [...woollen, 'team']) {
+    for (const part of slots.get(name)?.parts ?? []) lit(part, 0.08, 0.45, name === 'team' ? wool.emissiveIntensity : 0)
+  }
+  join(slots, woollen[0], ...woollen.slice(1), 'team')
+  const cloths = slots.get(woollen[0])
+  cloths.material.userData.glows = true
+  slots.delete(woollen[0])
+  slots.set('team', cloths)
+  if (team === 'b') join(slots, 'hands', 'trim')
+  else if (look.top[variant] !== 'wool') join(slots, 'jacket', 'trim')
+  const hang = (name, geometry, material) => {
+    const mesh = new THREE.SkinnedMesh(geometry, material)
+    mesh.name = 'human/' + name
     mesh.receiveShadow = true
     parent.add(mesh)
     mesh.bind(skeleton, bindMatrix)
     // Fixed bounds cover every pose, the fall included.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2)
+    return mesh
+  }
+  const far = farGeometry(slots)
+  for (const [slot, { material, parts }] of slots) {
+    const mesh = hang(slot, mergeGeometries(parts), material)
+    mesh.layers.set(layers.near)
+    // Too small to see past these ranges.
+    if (slot === 'brows') mesh.userData.within = 4.5
+    if (slot === 'hardware') mesh.userData.within = 12
   }
   // Cloth needs the floor to leave the dark; faces and hair would look self-lit.
   for (const mesh of parent.children) {
     if (!(mesh instanceof THREE.SkinnedMesh)) continue
     const bare = /^human\/(skin|eyes|hair|brows)$/.test(mesh.name) || mesh.material.name === 'bare hands'
-    lift(mesh.material, bare ? 0.02 : 0.08, bare ? 0.1 : 0.45, bare)
+    lift(mesh.material, mesh.material.userData.glows ? null : bare ? 0.02 : 0.08, bare ? 0.1 : 0.45, bare)
   }
+  // Starts in every view, so the loading screen compiles it; ranged() moves it.
+  hang('far', far, farMaterial()).castShadow = true
   // Narrower and broader heads.
   skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])
   return scene

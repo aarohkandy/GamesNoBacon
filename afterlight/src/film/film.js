@@ -68,15 +68,13 @@ const SIGNATURE = {
 // The tight close-up, kept for the strongest lines only. false puts them back on the normal close-up.
 const TIGHT = true;
 const STRONG = ['wake:3', 'home:1', 'wick:2', 'little:4', 'advance-tag:0', 'spire-needle:0', 'spire-pledge:1'];
-// Mara's oilskin reads as thick felt at its own value: darker and a little wet. Sil's hair turns ash under the
-// wheelhouse's pale light, so it is pulled back to the brown the deck shows.
+// Sil's hair turns ash under the wheelhouse's pale light, so it is pulled back to the brown the deck shows.
 function wardrobe(actor, set, who) {
   actor.root.traverse((/** @type {any} */ mesh) => {
     const material = mesh.material;
     if (!material?.color || material.userData.worn) return;
     const name = material.name + ' ' + mesh.name;
-    if (who === 'mara' && /oilskin/i.test(name)) { material.color.multiplyScalar(.55); material.roughness *= .75; }
-    else if (who === 'sil' && set === 'wheelhouse' && /hair/i.test(name)) material.color.multiplyScalar(.6);
+    if (who === 'sil' && set === 'wheelhouse' && /hair/i.test(name)) material.color.multiplyScalar(.6);
     else return;
     material.userData.worn = true;
   });
@@ -181,7 +179,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (sets.has(name)) return sets.get(name);
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
-      await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer);
+      if (/^(wheelhouse|quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
       scene.fog = data.fog ?? null;
@@ -219,7 +217,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         scene.add(props.group);
       }
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
-      if (LOOK_LIGHT && name !== 'memory') set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
+      if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       await renderer.compileAsync(scene, camera);
       warm.push(set);
       return set;
@@ -238,9 +236,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   function person(set, who) {
     return set.loading[who] ??= (async () => {
-      // the night nine years ago is silhouettes against the gate light
       let actor;
-      try { actor = await createActor(who, {silhouette:set.name === 'memory' && who !== 'mara'}); }
+      try { actor = await createActor(who); }
       catch (error) {
         console.warn('Afterlight person missing', who, error);
         actor = await createActor(who === 'oda' ? 'mara' : 'sil', {silhouette:true}).catch(() => null);
@@ -442,11 +439,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const face = flat(vec(m.to.p).sub(at));
     const side = new T.Vector3().crossVectors(UP, face).normalize();
     if (m.lantern) set.key.intensity = set.rim.intensity = 0;
-    else if (set.name === 'memory') {
-      set.key.intensity = 0;
+    else if (set.name === 'memory') { // gate light behind, a low soft fill so skin and cloth read
+      set.key.position.copy(vec(m.to.p)).add(tmp.set(-.8, .5, 0));
+      set.key.target.position.copy(at);
+      set.key.intensity = 4;
       set.rim.position.copy(at).addScaledVector(face, -1.6).add(tmp.set(.6, 1.8, 0));
       set.rim.target.position.copy(at);
-      set.rim.intensity = 30;
+      set.rim.intensity = 18;
     } else light(set, at, face, side, .9);
     return {move:m, fov:m.fov, aperture:.7};
   }
@@ -495,13 +494,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // One setup from the shot list, as camera position, target and lens.
   function frame(set, want, cast) {
     const mark = set.name === 'memory' && gate[want.key];
-    if (mark) { // silhouettes against hard light, never a face
+    if (mark) { // nine years ago: real people, the gate light behind them
       const [from, to, fov] = mark;
       const pos = vec(from), target = vec(to);
-      set.key.intensity = 0;
+      set.key.position.copy(pos).add(tmp.set(-.8, .5, 0)); // a low soft fill so skin and cloth read
+      set.key.target.position.copy(target);
+      set.key.intensity = 4;
       set.rim.position.copy(target).addScaledVector(flat(target.clone().sub(pos)), 1.6).add(tmp.set(.6, 1.8, 0));
       set.rim.target.position.copy(target);
-      set.rim.intensity = 30;
+      set.rim.intensity = 18;
       return {pos, target, fov, aperture:.5, focus:pos.distanceTo(target)};
     }
     // no lantern on a table here: a close-up of whoever carries it, not their coat
@@ -550,7 +551,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
       subjectFace = face;
       fov = 29; aperture = .7;
     } else if (want.kind === 'choose') {
-      // the speaker alone, three quarters, in the middle third: the answers hang either side
+      // the speaker alone, three quarters, in the middle third: the answers hang either side.
+      // She turns 25 degrees toward us, so the face is not lost over the edge of the picture.
+      const turned = face.clone().multiplyScalar(Math.cos(.44)).addScaledVector(side, Math.sin(.44));
+      who.root.rotation.y = Math.atan2(turned.x, turned.z);
+      who.root.updateMatrixWorld(true);
+      who.head(A);
+      subjectFace = turned;
       at(A, [face, Math.cos(.75) * 1.9], [side, Math.sin(.75) * 1.9], [UP, .05]);
       target.copy(A).addScaledVector(UP, -.14);
       fov = 24; aperture = .9;
@@ -621,13 +628,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const toward = lit ? tmp.copy(next.fill?.from ?? next.pos).sub(lit) : UP;
       // the key comes from the side the face is turned to, so the hairline falls away into shade
       const yaw = Math.atan2(toward.x, toward.z), lights = a => Math.sin(a) * (next.front?.x ?? 0) + Math.cos(a) * (next.front?.z ?? 0);
-      set.look.aim(lit ?? UP, toward, next.look ? .9 : next.fill ? .6 : 0, lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
+      set.look.aim(lit ?? UP, toward, next.kind === 'choose' ? 1.3 : next.look ? .9 : next.fill ? .6 : 0, lights(yaw - .98) > lights(yaw + .98) ? -1 : 1);
       set.look.key.color.set(next.kind === 'choose' ? 0xffc27a : 0xf2ddc2);
       // while choosing, the key is the lantern's: warm, low, from the left of the picture
       if (next.kind === 'choose') set.look.key.position.copy(lit).addScaledVector(toward.normalize(), .8)
-        .add(tmp.set(-toward.z, 0, toward.x).multiplyScalar(-.75)).add(tmp.set(0, -.4, 0));
+        .add(tmp.set(-toward.z, 0, toward.x).multiplyScalar(.75)).add(tmp.set(0, -.3, 0));
     }
-    if (next.look) { set.key.intensity *= .35; set.rim.intensity *= DIM; }
+    // and the lamp behind her is only an edge of warm light
+    set.rimColor ??= set.rim.color.clone();
+    set.rim.color.copy(set.rimColor);
+    if (next.kind === 'choose') {
+      set.rim.color.set(0xffb066);
+      set.rim.position.copy(next.look).addScaledVector(flat(tmp.copy(next.pos).sub(next.look)), -1).add(tmp.set(0, .55, 0));
+      set.rim.target.position.copy(next.look);
+    }
+    if (next.look) { set.key.intensity *= .35; set.rim.intensity = next.kind === 'choose' ? 14 : set.rim.intensity * DIM; }
     camera.fov = next.fov;
     camera.updateProjectionMatrix();
     if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture * SOFT} : null});
@@ -694,6 +709,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const other = Object.values(set.actors).find(a => a !== actor && a.root.visible);
         if (other && (!walking || other.root.position.distanceTo(actor.root.position) < 3)) look = other.head(lookAt);
       }
+      // turned toward us while chosen about: eyes follow the turn, not the person beside
+      if (shot?.kind === 'choose' && actor === speaking) {
+        look = actor.head(lookAt);
+        look.x += Math.sin(actor.root.rotation.y) * 1.5;
+        look.z += Math.cos(actor.root.rotation.y) * 1.5;
+      }
       const weighed = face?.on === who;
       if (weighed && face.eyesDown) {
         look = actor.head(lookAt);
@@ -744,11 +765,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const since = time - flare.at, beats = Math.min(flare.count, Math.floor(since / .45) + 1);
       power *= 1 + flare.add * beats * Math.max(0, 1 - Math.max(0, since - .45 * flare.count) / 1.5);
     }
-    const dim = shot?.look && !walking ? DIM : 1;
+    // the wheelhouse lamp hangs over their heads and put a white shine on both crowns: always half there
+    const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
     // update() sets every practical from its base each frame, so this does not compound
     if (dim < 1) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
+    // the wheelhouse's own warm key at full strength burned nose tips and lips orange in close-ups
+    const own = set.data.closeKey;
+    if (own) own.light.intensity = own.base * (dim < 1 ? .6 : 1);
     // drawn and overdrawn in the same task, so only the current set is ever seen
     const next = warm.shift();
     if (next && next !== set) {
@@ -851,7 +876,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const item = ['pencil', 'key', 'lamp', 'letters'].includes(spec.insert) && loaded.props;
           if (spec.insert === 'bag' && loaded.props) want = {kind:'bag', on:'mara', key:'bag'};
           else if (spec.insert) want = {kind:'insert', on:item ? 'lantern' : spec.insert, key:'insert:' + spec.insert};
-          else if (node.id === 'ferry-account' && !spec.line) want = {kind:'cu', on:'mara', key:'cu:mara'}; // the wide is behind a cupboard
+          else if (/^ferry-(account|forgery|promise)$/.test(node.id) && !spec.line) want = {kind:'cu', on:'mara', key:'cu:mara'}; // the wide is behind a cupboard or a post
           else want = shotFor({set:loaded.name, art, speaker, cast, line:spec.line, prev:this.shotKey, choosing:spec.choosing});
           loaded.flip = ['office', 'ward', 'heights', 'tower', 'vault'].includes(loaded.name) && [...node.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 === 1;
           if (SIGNATURE[loaded.name] && ['wide', 'two', 'profile'].includes(want.kind) && !spec.choosing) want = {...want, kind:'signature'};

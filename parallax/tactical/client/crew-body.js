@@ -258,6 +258,15 @@ const wool = shader => retroShader(shader, '0.0')
 const skins = [[.6, .55, .52], [.42, .35, .3], [.52, .45, .39]]
 const speck = (x, y) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
 const faces = new Map()
+// The eye texture's irises are as pale as its whites, so from a few metres nobody has any. Both circles,
+// where they sit in the texture, are stained brown.
+function irises(shader) {
+  wool(shader)
+  shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  float iris = min(distance(vMapUv, vec2(.705, .295)), distance(vMapUv, vec2(.293, .699)));
+  diffuseColor.rgb *= mix(vec3(.2, .12, .07), vec3(1.), smoothstep(.106, .122, iris));`)
+}
+
 function weather(source, eye, variant, male, capped) {
   const geometry = source.clone(), p = geometry.getAttribute('position')
   const colour = new Float32Array(p.count * 3).fill(1)
@@ -366,9 +375,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   const build = deal < 0 ? [1, 1] : builds[deal % 5]
   const scale = (look.scale || [1, 1, 1]).map((n, i) => n * build[i === 1 ? 0 : 1])
   const coat = deal < 0 ? null : coats[(deal + (look.hue || 0)) % coats.length]
-  const bare = deal >= 0 && deal % 2 === 1 && !look.mask
   const variant = (deal < 0 ? kind.length : deal) % 3
-  const capped = deal >= 0 ? !bare : !look.hide?.test('cap_crown')
+  const capped = deal >= 0 || !look.hide?.test('cap_crown')
   gltf.scene.updateMatrixWorld(true)
   const eye = gltf.scene.getObjectByName('eye_L')?.getWorldPosition(new THREE.Vector3())
   model.scale.fromArray(scale)
@@ -396,7 +404,9 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     if (!node.isMesh) return
     if (node.morphTargetDictionary) morphs.push(node)
     node.frustumCulled = false
-    node.castShadow = node.receiveShadow = true
+    // Only the big shapes throw a shadow: each caster is drawn again in every shadow pass.
+    node.receiveShadow = true
+    node.castShadow = /^(outfit|coat_skirt|shoes|body|hair)/.test(node.name)
     node.visible = !(look.hide?.test(node.name) || /^(teeth|tongue|lashes)$/.test(node.name) ||
       (deal >= 0 && /^(cap_|belt_buckle|coat_buttons)/.test(node.name)))
     const material = node.material = node.material.clone()
@@ -428,7 +438,11 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       material.vertexColors = true
     }
     // Eyes sit in the shade of the cap.
-    if (/^eyes_/.test(material.name) && capped) material.color.multiplyScalar(.55)
+    if (/^eyes_/.test(material.name)) {
+      material.color.multiplyScalar(capped ? .55 : .7)
+      material.onBeforeCompile = irises
+      material.customProgramCacheKey = () => 'crew-eyes'
+    }
     if (look.hair && /hair|brows/.test(material.name)) { material.map = null; material.color.set(look.hair) }
     if (look.cap && /cap_/.test(material.name)) { material.map = null; material.color.set(look.cap) }
     // The street's lamps are baked, not lights: without this a person is a black hole beside a lit wall.
@@ -462,7 +476,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (look.apron) wear(apron(), 'spine_01', 0, -.02, .015)
   if (skull.top && (deal >= 0 || look.knit !== undefined)) {
     const size = (skull.top - skull.nose) / .178
-    if (look.knit !== undefined || !bare && !look.mask) {
+    if (look.knit !== undefined || !look.mask) {
       const head = bones.head.getWorldPosition(from)
       const wide = skull.wide + .006, depth = (skull.front - skull.back) / 2 + .006, z = (skull.front + skull.back) / 2 * scale[2] - head.z
       const cap = knit[typeof look.knit === 'number' ? look.knit : (deal + 1) % knit.length]
@@ -516,6 +530,14 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (look.head) bones.head.scale.setScalar(look.head)
 
   const mixer = new THREE.AnimationMixer(model)
+  // One skeleton for the whole body: the clone gave every mesh its own, each recomputed and uploaded a frame.
+  let shared = null
+  model.traverse((/** @type {any} */ node) => {
+    if (!node.isSkinnedMesh) return
+    const own = node.skeleton
+    if (!shared) shared = own
+    else if (own.bones.length === shared.bones.length && own.bones.every((bone, i) => bone === shared.bones[i] && own.boneInverses[i].equals(shared.boneInverses[i]))) node.skeleton = shared
+  })
   const clips = captured ? motionClips(model, captured) : gltf.animations
   const clip = name => THREE.AnimationClip.findByName(clips, name) || THREE.AnimationClip.findByName(gltf.animations, name)
   // Heavy men plod; the quick ones stride.
@@ -669,7 +691,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     morph('browUp', Math.max(0, brow)); morph('browDown', Math.max(0, -brow))
     morph('jawOpen', expression.mouth || 0)
     let look = expression.look
-    if (look === undefined && watched) {
+    // The crew keep their eyes as the Crosswind players do; only the named people look back.
+    if (look === undefined && watched && deal < 0) {
       bones.head.getWorldPosition(from)
       if (from.distanceTo(seen) < 8) look = seen
     }

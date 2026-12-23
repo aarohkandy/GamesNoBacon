@@ -8,11 +8,11 @@ const { clamp, smoothstep, lerp } = THREE.MathUtils
 
 // heights are metres below the head bone, at front / back; `out` is how far the piece reaches, front / side / back
 const STYLES = {
-  sil: { colour: [.020, .052, .032], knit: 0, top: [.108, .066], lip: .015, wall: .042, out: [.125, .125, .115], folds: .0015, roll: .0042 },
+  sil: { colour: [.020, .052, .032], knit: 0, top: [.108, .066], lip: .0095, wall: .042, out: [.12, .122, .112], folds: .0015, roll: .0025 },
   mara: { colour: [.055, .075, .095], knit: 2, top: [.122, .085], lip: .006, wall: .03, out: [.13, .135, .12], folds: .003, wraps: true },
-  teo: { colour: [.155, .014, .011], knit: 0, top: [.112, .072], lip: .012, wall: .03, out: [.125, .13, .118], folds: .0018, roll: .003 },
+  teo: { colour: [.155, .014, .011], knit: 0, top: [.112, .072], lip: .0085, wall: .03, out: [.122, .128, .116], folds: .002, roll: .002 },
   ines: { colour: [.010, .017, .045], knit: 1, top: [.108, .062], lip: .005, wall: .05, out: [.135, .135, .12], folds: .001, notch: .016, buttons: true },
-  oda: { colour: [.078, .074, .070], knit: 2, top: [.125, .082], lip: .014, wall: .028, out: [.18, .195, .175], folds: .0055, point: .025 }
+  oda: { colour: [.078, .074, .070], knit: 2, top: [.125, .082], lip: .009, wall: .024, out: [.15, .158, .14], folds: .006, point: .035, bands: true }
 }
 const SKIP = /hair|brow|lash|eye|teeth|tooth|tongue|mouth|scarf|jumper_collar|shoe|boot|trousers|pencil|lead|wood|skirt|collar_fit/i
 
@@ -20,7 +20,7 @@ const SKIP = /hair|brow|lash|eye|teeth|tooth|tongue|mouth|scarf|jumper_collar|sh
 let shared
 function material() {
   if (shared) return shared
-  const m = new THREE.MeshStandardMaterial({ name: 'collar_fit', vertexColors: true, roughness: .93, metalness: 0, side: THREE.DoubleSide, envMapIntensity: .25 })
+  const m = new THREE.MeshStandardMaterial({ name: 'collar_fit', vertexColors: true, roughness: .93, metalness: 0, side: THREE.DoubleSide, envMapIntensity: .12 })
   m.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute vec3 aCloth;\nvarying vec3 vCloth;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth;')
     shader.fragmentShader = `varying vec3 vCloth;
@@ -32,26 +32,30 @@ float cHeight(vec3 c){
   vec2 p = vec2(c.x*.46, c.y); // u goes once round (about .46 m), v is metres
   float fade = 1. - smoothstep(.0012, .0032, length(fwidth(p)));
   float h;
-  if (c.z < .5) { float rib = abs(sin(c.x*3.14159265*92.)); float st = abs(sin((p.y*3.14159265)/.0042 + rib*1.6)); h = rib*.75 + st*.25; }
+  if (c.z < .5) { float warp = cNoise(p*90.) + .5*cNoise(p*230.);
+    float rib = abs(sin(c.x*3.14159265*184. + 1.4*warp)); float st = abs(sin((p.y*3.14159265)/.0022 + rib*1.6 + 2.5*warp));
+    h = mix(.5, rib*.6 + st*.4, .45 + .55*cNoise(p*140.)) + .28*(cNoise(p*700.) - .5); }
   else if (c.z < 1.5) h = cNoise(p*900.)*.55 + cNoise(p*2400.)*.25;
   else h = .5 + .5*sin((p.x + p.y*1.3)*2300. + 6.*cNoise(p*300.))*(.12 + .22*cNoise(p*700.)) + .34*(cNoise(p*1300.) - .5);
   return mix(.5, h, fade);
 }
 ` + shader.fragmentShader
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+reflectedLight.directSpecular *= .2; reflectedLight.indirectSpecular *= .3; // wool, not satin`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float ch = cHeight(vCloth);
 { vec2 p = vec2(vCloth.x*.46, vCloth.y);
   float heather = cNoise(p*650.), worn = cNoise(p*38.), stain = cNoise(p*11.);
-  diffuseColor.rgb *= (.74 + .52*ch) * (.82 + .36*heather) * (.88 + .24*stain);
+  diffuseColor.rgb *= (.82 + .36*ch) * (.82 + .36*heather) * (.88 + .24*stain);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11)))*1.5 + .008, smoothstep(.62,.85,worn)*.3); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
-  float hx = dFdx(ch)*.0011, hy = dFdy(ch)*.0011;
+  float hx = dFdx(ch)*.0007, hy = dFdy(ch)*.0007;
   vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
   float det = dot(dpx, r1);
   normal = normalize(abs(det)*normal - sign(det)*(hx*r1 + hy*r2)); }`)
   }
-  m.customProgramCacheKey = () => 'collar-1'
+  m.customProgramCacheKey = () => 'collar-2'
   return (shared = m)
 }
 
@@ -139,7 +143,8 @@ function survey(model, neck, head) {
 
 // The coats and jumpers keep their torn, raised necklines; pressed down here so they lie under the new piece.
 // Vertices only move, so no new holes open.
-function tuck({ worn, inverse, axisZ }, profiles, from) {
+function tuck({ worn, inverse, axisZ, H }, profiles, from) {
+  const top = H.y - .088 // above every shoulder: the drape was laid on whatever is lower than this
   const p = new THREE.Vector3(), down = new THREE.Vector3(), toLocal = new THREE.Matrix3()
   for (const { mesh, P, under: flesh } of worn) {
     let moved = null
@@ -149,22 +154,141 @@ function tuck({ worn, inverse, axisZ }, profiles, from) {
       const z = p.z - axisZ(p.y), r = Math.hypot(p.x, z)
       const profile = profiles[((Math.round((Math.atan2(p.x, z) / TAU + .5) * SEG) % SEG) + SEG) % SEG]
       const drape = profile.slice(from, -3), reach = drape.at(-1)[0]
-      if (r > reach + (flesh ? .06 : .025)) continue
+      // only the raised, torn neckline of a coat is pressed down; its shoulders are never moved
+      if (r > reach + (flesh ? .06 : .025) || (!flesh && p.y < top)) continue
       // the height of the new piece at this distance out
       let under = drape[0][1]
       for (let k = 1; k < drape.length; k++) if (r > drape[k - 1][0]) {
         const [r0, y0] = drape[k - 1], [r1, y1] = drape[k]
         under = lerp(y0, y1, clamp((r - r0) / Math.max(1e-5, r1 - r0), 0, 1))
       }
-      const drop = p.y - (under - (flesh ? .032 : .012)) // skin stays well under the cloth that covered it
+      const drop = p.y - (flesh ? under - .032 : Math.max(under - .012, top - .025)) // skin stays well under the cloth
       if (drop <= 0) continue
-      moved ??= mesh.geometry.clone()
+      moved ??= movable(mesh.geometry)
       down.set(0, -drop, 0).applyMatrix3(toLocal)
       const position = moved.attributes.position
       position.setXYZ(i, position.getX(i) + down.x, position.getY(i) + down.y, position.getZ(i) + down.z)
     }
     if (moved) { moved.computeBoundingSphere(); mesh.geometry = moved }
   }
+}
+
+// The head mesh stops at the base of the neck in a stepped edge. Its open rim is drawn down and in,
+// far below every collar, so no pose can show where the skin ends. Also returns what the neck skin
+// hangs from (neck, upper chest, head), for the collar to copy. Call after the meshes are surveyed.
+function extendNeck(model, headBone) {
+  model.updateMatrixWorld(true)
+  const inverse = model.matrixWorld.clone().invert(), H = headBone.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse)
+  const meshes = []
+  model.traverse(o => { if (o.isSkinnedMesh && /^skin_(\w+_)?(face|head)(_|$)/.test(o.material.name ?? '')) meshes.push(o) })
+  const p = new THREE.Vector3(), keys = [], edges = new Map(), weights = []
+  for (const mesh of meshes) {
+    const count = mesh.geometry.attributes.position.count, names = mesh.skeleton.bones.map(b => b.name)
+    const J = mesh.geometry.attributes.skinIndex, W = mesh.geometry.attributes.skinWeight
+    const k = []
+    for (let i = 0; i < count; i++) {
+      mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse)
+      k.push(Math.round(p.x * 5000) + ',' + Math.round(p.y * 5000) + ',' + Math.round(p.z * 5000))
+      if (p.y < H.y - .03 && p.y > H.y - .2) {
+        const w = [0, 0, 0]
+        for (let n = 0; n < 4; n++) {
+          const name = names[J.getComponent(i, n)] ?? ''
+          w[name === 'neck_01' ? 0 : /^(head|jaw)$/.test(name) ? 2 : 1] += W.getComponent(i, n)
+        }
+        const sum = w[0] + w[1] + w[2] || 1
+        weights.push({ x: p.x, y: p.y, z: p.z, w: w.map(v => v / sum) })
+      }
+    }
+    keys.push(k)
+    const index = mesh.geometry.index.array
+    for (let t = 0; t < index.length; t += 3) for (let e = 0; e < 3; e++) {
+      const a = k[index[t + e]], b = k[index[t + (e + 1) % 3]]
+      if (a === b) continue
+      const id = a < b ? a + '|' + b : b + '|' + a
+      edges.set(id, (edges.get(id) ?? 0) + 1)
+    }
+  }
+  const rim = new Set()
+  for (const [id, n] of edges) if (n === 1) for (const k of id.split('|')) rim.add(k)
+  const toLocal = new THREE.Matrix3(), d = new THREE.Vector3()
+  meshes.forEach((mesh, m) => {
+    let geometry = null
+    toLocal.setFromMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld).invert())
+    for (let i = 0; i < keys[m].length; i++) {
+      if (!rim.has(keys[m][i])) continue
+      mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse)
+      if (p.y > H.y - .092) continue // eyes, nostrils and mouth are open rims too
+      geometry ??= movable(mesh.geometry)
+      const z = H.z - .012 // about the middle of the neck
+      d.set(p.x * -.14, Math.min(-.035, H.y - .19 - p.y), (z - p.z) * .14).applyMatrix3(toLocal)
+      const position = geometry.attributes.position
+      position.setXYZ(i, position.getX(i) + d.x, position.getY(i) + d.y, position.getZ(i) + d.z)
+    }
+    if (geometry) mesh.geometry = geometry
+  })
+  return weights
+}
+
+// a copy of the geometry whose positions can be moved: the shipped heads are quantised, and would clip
+// Every coat vertex under the new piece (its outer edge less 1 cm) lies 8 mm below its surface, fading over
+// 3 cm to nothing at the edge, and there it moves with the new piece. Nothing is cut, and nothing outside the
+// footprint is touched, so the shoulders stay whole.
+function press({ worn, inverse, axisZ }, profiles, first, weightAt) {
+  const p = new THREE.Vector3(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
+  for (const { mesh, P, under: flesh } of worn) {
+    let geometry = null, indices, weights
+    toLocal.setFromMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld).invert())
+    const slots = mesh.skeleton && ['neck_01', 'spine_03', 'head'].map(name => mesh.skeleton.bones.findIndex(b => b.name === name))
+    for (let i = 0; i < P.length / 3; i++) {
+      p.fromArray(P, i * 3)
+      const z = p.z - axisZ(p.y), r = Math.hypot(p.x, z), theta = Math.atan2(p.x, z)
+      const profile = profiles[((Math.round((theta / TAU + .5) * SEG) % SEG) + SEG) % SEG]
+      const last = profile.length - 4, edge = profile[last][0] - .01
+      const f = 1 - smoothstep(r, edge - .03, edge)
+      if (f <= 0) continue
+      // the nearest point of the outer surface, and how far below it (towards the neck or the body) we are
+      let best = 1e9, cr = 0, cy = 0, nr = 0, ny = -1, row = first
+      for (let k = first; k < last; k++) {
+        const [r0, y0] = profile[k], [r1, y1] = profile[k + 1], dr = r1 - r0, dy = y1 - y0, l = dr * dr + dy * dy
+        if (l < 1e-10) continue
+        const t = clamp(((r - r0) * dr + (p.y - y0) * dy) / l, 0, 1), qr = r0 + dr * t, qy = y0 + dy * t, d = (r - qr) ** 2 + (p.y - qy) ** 2
+        if (d < best) { best = d; cr = qr; cy = qy; nr = dy / Math.sqrt(l); ny = -dr / Math.sqrt(l); row = k }
+      }
+      const depth = (flesh ? .02 : .008)
+      if ((r - cr) * nr + (p.y - cy) * ny >= depth) continue // already well under
+      const y = lerp(p.y, Math.min(p.y, cy + ny * depth), f), radius = lerp(r, Math.max(.02, cr + nr * depth), f)
+      if (!geometry) {
+        geometry = movable(mesh.geometry)
+        if (mesh.isSkinnedMesh) {
+          const own = geometry.attributes.skinIndex, share = geometry.attributes.skinWeight, n = own.count
+          indices = new Uint16Array(n * 4); weights = new Float32Array(n * 4)
+          for (let v = 0; v < n; v++) for (let k = 0; k < 4; k++) { indices[v * 4 + k] = own.getComponent(v, k); weights[v * 4 + k] = share.getComponent(v, k) }
+          geometry.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4))
+          geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4))
+        }
+      }
+      delta.set(radius * Math.sin(theta) - p.x, y - p.y, axisZ(y) + radius * Math.cos(theta) - p.z).applyMatrix3(toLocal)
+      const position = geometry.attributes.position
+      position.setXYZ(i, position.getX(i) + delta.x, position.getY(i) + delta.y, position.getZ(i) + delta.z)
+      if (indices && slots.every(k => k >= 0)) {
+        const mix = new Map()
+        for (let k = 0; k < 4; k++) mix.set(indices[i * 4 + k], (mix.get(indices[i * 4 + k]) ?? 0) + weights[i * 4 + k] * (1 - f))
+        weightAt(radius * Math.sin(theta), y, axisZ(y) + radius * Math.cos(theta), row).forEach((w, k) => mix.set(slots[k], (mix.get(slots[k]) ?? 0) + w * f))
+        const top = [...mix].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, e) => a + e[1], 0) || 1
+        for (let k = 0; k < 4; k++) { indices[i * 4 + k] = top[k]?.[0] ?? 0; weights[i * 4 + k] = (top[k]?.[1] ?? 0) / sum }
+      }
+    }
+    if (geometry) { geometry.computeBoundingSphere(); mesh.geometry = geometry }
+  }
+}
+function movable(source) {
+  const geometry = source.clone(), a = geometry.attributes.position
+  if (!(a.array instanceof Float32Array) || a.isInterleavedBufferAttribute) {
+    const out = new Float32Array(a.count * 3)
+    for (let i = 0; i < a.count; i++) out.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3)
+    geometry.setAttribute('position', new THREE.BufferAttribute(out, 3))
+  }
+  return geometry
 }
 
 // round the circle, keeping the seam closed
@@ -181,6 +305,7 @@ export function fitCollar(model, who) {
   model.traverse(o => { if (o.isMesh && (/^(scarf|jumper_collar)$/.test(o.name) || /^scarf_/.test(o.material.name ?? ''))) o.visible = false })
   model.updateMatrixWorld(true)
   const body = survey(model, neck, head), { H, N, axisZ } = body
+  const skinned = extendNeck(model, head) // after the survey, so the neck is measured as sculpted
 
   const positions = [], colours = [], cloth = [], indices = [], seams = []
   const base = new THREE.Color(...style.colour)
@@ -206,17 +331,17 @@ export function fitCollar(model, who) {
   // ---- the top edge: as designed, never above where the chin comes down to
   const wanted = angles.map(t => H.y - lerp(style.top[1], style.top[0], front(t) ** 1.5) - (style.notch ?? 0) * bump(t, 0, .22))
   // the front of the top edge follows the head a little (below), so it may sit that much above the tipped chin
-  const limit = angles.map((t, i) => body.chinLimit[i] - .006 + .016 * front(t) ** 3)
+  const limit = angles.map((t, i) => body.chinLimit[i] - .004 + .008 * front(t) ** 3)
   let height = wanted.map((h, i) => Math.max(Math.min(h, limit[i]), H.y - .165))
   height = smooth(height, 6).map((h, i) => Math.min(h, Math.max(limit[i], H.y - .165)))
-  const neckR = smooth(angles.map((t, i) => Math.max(body.neckRadius(t, height[i] - .006), body.neckRadius(t, height[i] - .022))), 6)
+  const neckR = smooth(angles.map((t, i) => body.neckRadius(t, height[i] - .005)), 6)
 
   // ---- the profile at each angle: inner edge in the neck, rolled lip, wall, drape, hem buried in the body
   const LIP = 9, WALL = 8, DRAPE = 12
   const profiles = angles.map((t, i) => {
     const h = height[i], rn = neckR[i], lip = style.lip, points = []
     points.push([rn - .012, h - .036], [rn - .003, h - .017])
-    const centre = rn + .002 + lip / 2
+    const centre = rn + lerp(-.0012, .0012, front(t)) + lip / 2
     for (let k = 0; k <= LIP; k++) {
       const a = Math.PI * (1 - k / LIP)
       points.push([centre + Math.cos(a) * lip / 2, h - lip / 2 + Math.sin(a) * lip / 2])
@@ -226,8 +351,7 @@ export function fitCollar(model, who) {
     for (let k = 1; k <= WALL; k++) {
       const s = k / WALL, y = lerp(h - lip / 2, bottom, s)
       const roll = (style.roll ?? 0) * Math.sin(Math.PI * clamp(s / .72, 0, 1)) - (style.roll ?? 0) * .2 * bump(s, .82, .12)
-      const covered = Math.max(body.clothRadius(t, y), body.skinRadius(t, y))
-      points.push([Math.max(centre + lip / 2 + s * s * .008 + roll, Math.min(covered + .005, rn + .045)), y])
+      points.push([Math.max(centre + lip / 2 + s * s * .006 + roll, Math.min(body.skinRadius(t, y) + .003, rn + .02)), y])
       r = points.at(-1)[0]
     }
     const side = Math.abs(Math.sin(t)) ** 1.5
@@ -253,8 +377,11 @@ export function fitCollar(model, who) {
   }
   const folds = style.folds
   const ripple = (t, s) => Math.sin(t * 5 + 1.3 + s * 7) * .55 + Math.sin(t * 11 - s * 15 + .7) * .3 + Math.sin(t * 3 + s * 23) * .35
-  // how much of the head's turn a point takes: most at the front of the top edge
-  const yields = (t, j) => .6 * front(t) ** 3 * (1 - smoothstep(j, LIP + 2, LIP + 2 + WALL))
+  // how much a row moves with the neck skin beside it: all of it at the top edge, none on the drape
+  const hugs = j => 1 - smoothstep(j, LIP + 4, LIP + 3 + WALL)
+  // darker where the lip meets the neck; woven bands near the hem of the shawl
+  const dark = base.clone().multiplyScalar(.45), band = base.clone().multiplyScalar(.5)
+  const shade = j => j < 4 ? dark : style.bands && (j === rows - 8 || j === rows - 11 || j === rows - 12) ? band : base
   const rings = []
   const lengths = angles.map(() => 0)
   for (let j = 0; j < rows; j++) {
@@ -263,16 +390,14 @@ export function fitCollar(model, who) {
     for (let i = 0; i <= SEG; i++) {
       const q = i % SEG, t = theta(i), p = profiles[q]
       if (j && i < SEG) lengths[q] += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1])
-      const w = ripple(theta(q), s) * folds * envelope
-      ring.push(vertex(t, p[j][0] + w, p[j][1] + w * .6, i / SEG, lengths[q], base, style.knit, yields(t, j)))
+      const w = ripple(theta(q), s) * folds * envelope * (1 - .85 * bump(theta(q), 0, .45)) // no dimple under the chin
+      ring.push(vertex(t, p[j][0] + w, p[j][1] + w * .6, i / SEG, lengths[q], shade(j), style.knit, hugs(j)))
     }
     rings.push(ring)
   }
   sheet(rings)
 
-  tuck(body, profiles, LIP + 2 + WALL)
-
-  // ---- Mara's scarf: twice round the neck, with one end left to hang
+  // ---- Mara's scarf: twice round the neck
   if (style.wraps) {
     const TUBE = 16
     for (let wrap = 0; wrap < 2; wrap++) {
@@ -284,37 +409,16 @@ export function fitCollar(model, who) {
           const lift = .009 * Math.sin(t + phase) * (wrap ? -1 : 1)
           let y = height[q] - .012 - wrap * .024 + lift
           y = Math.min(y, limit[q] - .012)
-          const inner = Math.max(neckR[q], Math.min(body.clothRadius(t, y), .09))
+          const inner = Math.max(neckR[q], Math.min(body.skinRadius(t, y), neckR[q] + .012))
           const thick = .0125 + wrap * .002 + .002 * Math.sin(t * 4 + phase) + .0012 * Math.sin(t * 9 - phase)
           const centre = inner + thick - .002 + wrap * .006
           const crease = .0022 * Math.sin(a * 3 + t * 6 + phase) + .0012 * Math.sin(a * 5 - t * 11)
-          ring.push(vertex(theta(i), centre + Math.cos(a) * (thick * .85 + crease), y + Math.sin(a) * (thick * 1.25 + crease), i / SEG, a * .016 + wrap * .3, base, style.knit, (wrap ? .2 : .55) * front(t) ** 3))
+          ring.push(vertex(theta(i), centre + Math.cos(a) * (thick * .85 + crease), y + Math.sin(a) * (thick * 1.25 + crease), i / SEG, a * .016 + wrap * .3, base, style.knit, wrap ? .45 : .85))
         }
         turns.push(ring)
       }
       sheet(turns)
     }
-    // the end: a flat band from under the lower wrap down the chest, a little to one side
-    const LONG = 18, AROUND = 14, start = .55
-    const band = []
-    for (let k = 0; k <= LONG; k++) {
-      const s = k / LONG, t = start - s * .16, q = Math.round((t / TAU + .5) * SEG) % SEG
-      const r = lerp(neckR[q] + .022, .165, s), y0 = height[q] - .04
-      const y = k ? Math.min(y0 - s * .2, body.surface(t, r) + .02) : y0
-      band.push({ t, r, y: Math.min(y, k ? band[k - 1].y - .004 : y) })
-    }
-    const along = []
-    band.forEach((p, k) => {
-      const s = k / LONG, ring = []
-      for (let i = 0; i <= AROUND; i++) {
-        const a = i / AROUND * TAU, width = .03 * (1 - .12 * Math.sin(s * 9)) * (k === LONG ? .9 : 1), deep = k === LONG || !k ? .002 : .007
-        const across = Math.cos(a) * width, out = Math.sin(a) * deep + .0025 * Math.sin(Math.cos(a) * 5 + s * 4)
-        ring.push(vertex(p.t + across / Math.max(p.r, .07), p.r + out + .012, p.y + out * .5, i / AROUND * .14, s * .24))
-      }
-      along.push(ring)
-    })
-    for (let j = 0; j + 1 < along.length; j++) for (let i = 0; i < AROUND; i++)
-      indices.push(along[j][i], along[j + 1][i], along[j][i + 1], along[j][i + 1], along[j + 1][i], along[j + 1][i + 1])
   }
 
   // ---- Ines's buttons, down a placket just off the middle
@@ -334,11 +438,26 @@ export function fitCollar(model, who) {
 
   // ---- skin it: the top rides the neck, the rest stays on the upper chest
   const count = positions.length / 3, skinIndex = new Uint16Array(count * 4), skinWeight = new Float32Array(count * 4)
-  for (let i = 0; i < count; i++) {
-    const h = follow[i] ?? 0, w = (1 - h) * .75 * smoothstep(positions[i * 3 + 1], N.y - .035, N.y + .045)
-    skinIndex.set([0, 1, 2, 0], i * 4)
-    skinWeight.set([w, 1 - w - h, h, 0], i * 4)
+  const weightAt = (x, y, z, h) => {
+    const own = .75 * smoothstep(y, N.y - .035, N.y + .045)
+    let w = [own, 1 - own, 0]
+    if (h > 0) {
+      let best = 1e9, near = null
+      for (const v of skinned) {
+        const d = (v.x - x) ** 2 + (v.y - y) ** 2 + (v.z - z) ** 2
+        if (d < best) { best = d; near = v.w }
+      }
+      if (near) w = w.map((a, k) => lerp(a, near[k], h))
+    }
+    return w
   }
+  for (let i = 0; i < count; i++) {
+    skinIndex.set([0, 1, 2, 0], i * 4)
+    skinWeight.set([...weightAt(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2], follow[i] ?? 0), 0], i * 4)
+  }
+  // the clothes underneath give way to the new piece (Sil's coat only needs its neckline pressed down)
+  if (who === 'sil') tuck(body, profiles, LIP + 2 + WALL)
+  else press(body, profiles, 2 + (LIP >> 1), (x, y, z, row) => weightAt(x, y, z, hugs(row)))
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
@@ -361,5 +480,6 @@ export function fitCollar(model, who) {
   model.updateMatrixWorld(true)
   const bones = [neck, chest, head], inverses = bones.map(bone => bone.matrixWorld.clone().invert())
   mesh.bind(new THREE.Skeleton(bones, inverses), mesh.matrixWorld.clone())
+  mesh.userData.edge = { front: height[SEG / 2], back: height[0] } // model space; skin.js shades the neck above it
   return mesh
 }

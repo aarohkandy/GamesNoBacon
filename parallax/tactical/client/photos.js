@@ -12,6 +12,13 @@ export function mostlyBlack(data) {
   return black > data.length / 4 * .9
 }
 
+/** How much to brighten this RGBA picture for print: 1 when it is already light enough. */
+export function exposure(data) {
+  let sum = 0
+  for (let i = 0; i < data.length; i += 4) sum += .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]
+  return Math.min(2.4, Math.max(1, 55 / (sum / (data.length / 4) || 1)))
+}
+
 export function createPhotos(storage = globalThis.localStorage) {
   let list = []
   try { list = JSON.parse(storage?.getItem(KEY)) || [] }
@@ -45,7 +52,18 @@ export function createPhotos(storage = globalThis.localStorage) {
         const scale = Math.max(W / source.width, H / source.height), w = W / scale, h = H / scale
         canvas.getContext('2d').drawImage(source, (source.width - w) / 2, (source.height - h) / 2, w, h, 0, 0, W, H)
         probe.drawImage(canvas, 0, 0, 48, 27)
-        if (!mostlyBlack(probe.getImageData(0, 0, 48, 27).data)) return setTimeout(() => keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) }), 0)
+        const data = probe.getImageData(0, 0, 48, 27).data
+        if (!mostlyBlack(data)) {
+          // The dark places print nearly black on the sheet: lift a dim picture, never a bright one.
+          const lift = exposure(data)
+          if (lift > 1) {
+            const g = canvas.getContext('2d')
+            g.filter = `brightness(${lift})`
+            g.drawImage(canvas, 0, 0)
+            g.filter = 'none'
+          }
+          return setTimeout(() => keep({ label, p, n, url: canvas.toDataURL('image/jpeg', .82) }), 0)
+        }
         if (++tries < TRIES) requestAnimationFrame(grab)
       }
       requestAnimationFrame(grab)

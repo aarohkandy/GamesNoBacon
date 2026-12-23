@@ -23,7 +23,7 @@ function behead(mesh) {
   mesh.geometry = g;
 }
 
-/** A person's head, groom and far groom. lite (1 MB, 16k triangles) is for someone never closer than 2.5 m. */
+/** A person's head, groom and far groom. lite (1 MB, 16k triangles) is for someone far off, never in a dialogue shot. */
 const files = (name, lite) => lite ? [`head_${name}_lite.glb`, `hair_${name}_far.glb`]
   : [`head_${name}.glb`, `hair_${name}.glb`, `hair_${name}_far.glb`];
 
@@ -84,10 +84,11 @@ export async function wearHead(name, model, load, lite = false) {
     mesh.bind(new T.Skeleton(bones), shift.clone().multiply(mesh.bindMatrix));
   }
   if (groomFile) {
-    // three swaps the levels itself at render: the light groom from 2.5 m
+    // three swaps the levels itself at render. 6 m: past every dialogue shot (two-shots 2.9 m, wides about 5 m),
+    // because the light groom shows its faults close (wiry ends, a notch in the hairline)
     const groom = new T.LOD();
     groom.addLevel(groomFile.scene.clone(), 0);
-    if (farFile) groom.addLevel(farFile.scene.clone(), 2.5);
+    if (farFile) groom.addLevel(farFile.scene.clone(), 6);
     groom.position.set(0, 1.5963, .0557).add(d);
     model.add(groom);
     model.updateMatrixWorld(true);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { captured, createHuman, humansReady, loadHumans, scales, variants } from './avatar-humans.js';
+import { captured, createHuman, humansReady, layers, loadHumans, ranged, scales, variants } from './avatar-humans.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPoser } from './avatar-pose.js';
 
 // Players are posed procedurally on the human skeleton, matched to the server
@@ -126,6 +127,35 @@ function createPivot() {
   return { advance, shoes, offset: i => shoes[i].yaw - facing };
 }
 
+// Another player's gun is two or three draws; its shadow and reflection need one.
+const gunShapes = new Map()
+function standIn(tagger, name) {
+  const meshes = [];
+  tagger.updateMatrixWorld(true);
+  tagger.traverse(node => { if (node instanceof THREE.Mesh) meshes.push(node); });
+  if (!meshes.length) return null;
+  if (!gunShapes.has(name)) {
+    const inverse = tagger.matrixWorld.clone().invert();
+    gunShapes.set(name, mergeGeometries(meshes.map(mesh => {
+      const part = new THREE.BufferGeometry();
+      for (const key of ['position', 'normal', 'uv', 'color']) if (mesh.geometry.hasAttribute(key)) part.setAttribute(key, mesh.geometry.getAttribute(key));
+      part.setIndex(mesh.geometry.index);
+      return part.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld));
+    })));
+  }
+  const shape = gunShapes.get(name);
+  if (!shape) return null;
+  const proxy = new THREE.Mesh(shape, meshes[0].material);
+  proxy.name = 'Tagger stand-in';
+  proxy.castShadow = true;
+  for (const mesh of meshes) {
+    mesh.castShadow = false;
+    mesh.layers.set(layers.near);
+  }
+  tagger.add(proxy);
+  return proxy;
+}
+
 export function createAthlete(team, createTagger) {
   const group = new THREE.Group();
   group.name = 'Crosswind athlete ' + team;
@@ -133,12 +163,16 @@ export function createAthlete(team, createTagger) {
   shadow.name = 'Foot contact';
   shadow.position.y = 0.013;
   shadow.renderOrder = 1;
+  // A flat decal has no reflection worth a draw.
+  shadow.layers.set(layers.near);
   const socket = new THREE.Group();
   socket.name = 'Tagger mount';
   group.add(shadow, socket);
   loadHumans();
 
   const rack = new Map();
+  const proxies = [];
+  let range = 0, setRange;
   const flashes = new Map();
   let poser, gun, current, distance = 0, elapsed = 0, stride = 0, crouch = 0, moving = 0, fall = 0, prevAlive = true;
   let airborne = 0, rhythm = 0, variant = 0, flinch = 0, health = null, fallSign = team === 'a' ? -1 : 1, female = false, hasRhythm = false;
@@ -162,7 +196,9 @@ export function createAthlete(team, createTagger) {
     // The build depends on the player id, so wait for a real state.
     if (!poser && humansReady() && (state.id != null || dt > 0)) {
       const sex = female ? 'female' : 'male';
-      poser = createPoser(group, createHuman(team, sex, variant), scales[sex], captured(sex));
+      const human = createHuman(team, sex, variant);
+      poser = createPoser(group, human, scales[sex], captured(sex));
+      setRange = ranged(human);
     }
     const time = state.time ?? elapsed;
     const speed = alive ? clamp(state.speed ?? 0, 0, 6) : 0;
@@ -174,6 +210,8 @@ export function createAthlete(team, createTagger) {
       if (current) current.visible = false;
       if (!rack.has(gun)) {
         const tagger = createTagger(gun, true);
+        const proxy = standIn(tagger, gun);
+        if (proxy) proxies.push(proxy);
         const flash = createFlash(gun);
         tagger.add(flash);
         flashes.set(gun, flash);
@@ -215,6 +253,16 @@ export function createAthlete(team, createTagger) {
       kick: fireAge < 0.18 ? Math.sin(17.45 * fireAge) * Math.exp(-16 * fireAge) : 0,
       lateral: clamp(state.strafe ?? 0, -1, 1), longitudinal: clamp(state.forward ?? 1, -1, 1), vy: state.vy ?? 0,
     });
+    // No range given (loading screen, tests): leave everything in view.
+    if (state.range != null) {
+      range = state.range;
+      setRange?.(range);
+    }
+    for (const proxy of proxies) {
+      // A gun past 10 m is not missed in a puddle.
+      proxy.layers.set(layers.shadow);
+      if (range <= 10) proxy.layers.enable(layers.mirror);
+    }
     if (soles && shadow.visible) {
       const drop = THREE.MathUtils.smoothstep(fall, 0, 1);
       for (const [i, sole] of soles.entries()) {

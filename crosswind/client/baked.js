@@ -72,16 +72,33 @@ function shadeOnly(source, uniforms) {
   return material;
 }
 
-// config.aoOnly: keep all of the game's light and only occlude its indirect part, through three's own aoMap.
-// For sets whose live lighting already carries the mood (Crosswind): no shader patch, one small map, no per-frame work.
-function occluded(source, ao, strength) {
-  const material = copy(source);
-  material.onBeforeCompile = source.onBeforeCompile;
-  material.customProgramCacheKey = source.customProgramCacheKey;
-  material.defines = { ...source.defines };
-  material.userData = source.userData;
-  if (!material.aoMap) { material.aoMap = ao; material.aoMapIntensity = strength; }
-  return material;
+// config.aoOnly: keep all of the game's light and only occlude its indirect part. For sets whose live lighting already
+// carries the mood (Crosswind): one small map, no per-frame work. Its own sampler and uv attribute, because textured
+// materials already use aoMap for their grain. A mesh that shares a patched material but was never baked has no bakeUv
+// and reads the white corner of the map. set.inPlace (a scene that is the only user of its materials) patches the
+// material itself, so no extra shader program is compiled; otherwise a copy is patched.
+const patched = new WeakMap(); // material -> its uniforms, so a rebuilt scene that reuses it is not patched twice
+function occlude(material, ao, strength) {
+  const known = patched.get(material);
+  if (known) { known.bakeAO.value = ao; known.bakeShade.value = strength; return; }
+  const uniforms = { bakeAO: { value: ao }, bakeShade: { value: strength } };
+  patched.set(material, uniforms);
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = 'attribute vec2 bakeUv;\nvarying vec2 vBakeUv;\n' + shader.vertexShader
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvBakeUv = bakeUv;');
+    shader.fragmentShader = 'uniform sampler2D bakeAO;\nuniform float bakeShade;\nvarying vec2 vBakeUv;\n' + shader.fragmentShader
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        float bakeOpen = mix( 1., texture2D( bakeAO, vBakeUv ).r, bakeShade );
+        reflectedLight.indirectDiffuse *= bakeOpen;
+        #if defined( USE_ENVMAP ) && defined( STANDARD )
+          reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), bakeOpen, material.roughness );
+        #endif`);
+  };
+  material.customProgramCacheKey = () => key + '|occ';
+  material.needsUpdate = true;
 }
 
 async function inflate(response) {
@@ -156,12 +173,23 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
     if (geometry !== o.geometry) made.push(geometry);
     const uv = new Uint16Array(entry.count * 2);
     for (let k = 0; k < 2; k++) for (let i = 0, v = 0; i < entry.count; i++) uv[i * 2 + k] = v = (v + packed[entry.at + i * 2 + k]) & 65535;
-    geometry.setAttribute('uv1', new T.BufferAttribute(uv, 2, true));
+    geometry.setAttribute(bake.config.aoOnly ? 'bakeUv' : 'uv1', new T.BufferAttribute(uv, 2, true));
     let material = materials.get(o.material);
-    if (!material) {
+    if (!material && bake.config.aoOnly) {
+      material = o.material;
+      if (!set.inPlace) {
+        material = copy(o.material);
+        material.onBeforeCompile = o.material.onBeforeCompile;
+        material.customProgramCacheKey = o.material.customProgramCacheKey;
+        material.defines = { ...o.material.defines };
+        material.userData = o.material.userData;
+        made.push(material);
+      }
+      occlude(material, ao, bake.config.shade ?? .9);
+      materials.set(o.material, material);
+    } else if (!material) {
       const ground = shade && (shade.test(o.material.name) || shade.test(o.name));
-      if (bake.config.aoOnly) material = occluded(o.material, ao, bake.config.shade ?? .9);
-      else (material = (ground ? shadeOnly : patch)(o.material, uniforms)).lightMap = lamp;
+      (material = (ground ? shadeOnly : patch)(o.material, uniforms)).lightMap = lamp;
       materials.set(o.material, material);
       made.push(material);
     }
