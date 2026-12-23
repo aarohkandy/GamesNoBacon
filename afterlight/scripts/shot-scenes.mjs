@@ -260,6 +260,16 @@ const RAYS = async () => {
   const ray = new T.Raycaster(), UP = new T.Vector3(0, 1, 0);
   const v = new T.Vector3(), box = new T.Box3(), tri = new T.Triangle(), near = new T.Vector3();
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  // metres tall, lowest and highest believable, by the kind of ending object (props.js)
+  const HEIGHT = {cup:[.06, .3], bandage:[.02, .12], coat:[.8, 1.25], cloth:[.3, 1.2], shoes:[.08, .35], hook:[.12, .45], lamp:[.18, .5],
+    plate:[.01, .08], pot:[.15, .5], coin:[.002, .03], receiver:[.08, .7], blanket:[.03, .3], eye:[.01, .08], apron:[.5, 1.2], sieve:[.05, .15],
+    rail:[.7, 1.2], basin:[.08, .25], stove:[.5, 1.2], socks:[.15, .6], sandals:[.03, .12], ledger:[.02, .1], pail:[.25, .45], bed:[.4, 1.2],
+    pears:[.06, .2], tag:[.002, .03], treetub:[.5, 2], paper:[.002, .05], book:[.02, .1], wheel:[.5, 1.5], pane:[.4, 1.5], disc:[.002, .05],
+    bell:[.1, .4], post:[.8, 1.6], chain:[.1, .6], tideline:[.05, .6], lilypad:[.01, .1], headset:[.05, .25], crate:[.15, .6], crank:[.1, .4],
+    watch:[.01, .05], mugs:[.08, .15], deskbell:[.07, .15], plug:[.03, .25], mat:[.01, .15], ladder:[1.2, 3], glove:[.01, .06],
+    shell:[.05, .25], kettle:[.15, .35], sleeve:[.3, 1.2], jar:[.1, .35], orange:[.06, .1], teachest:[.3, .7], clock:[.8, 2.2],
+    lines:[.002, .05], net:[.5, 1.5], margin:[.002, .05], stamp:[.06, .18], seal:[.05, .15], spoon:[.005, .04], mic:[.2, .4], rope:[.1, .5]};
+  const FLOOR = ['coat', 'bed', 'ladder', 'stove', 'post', 'pane', 'wheel', 'rail', 'treetub', 'clock']; // never on a table
   const solid = m => [].concat(m.material).some(a => a && a.visible !== false && !(a.transparent && a.opacity < .95) &&
     a.depthWrite !== false && a.colorWrite !== false && a.side !== T.BackSide && a.blending !== T.AdditiveBlending);
   const label = m => {
@@ -303,8 +313,15 @@ const RAYS = async () => {
   window.measure = async m => {
     await window.present(m);
     window.step(30); // a second and a half into the shot, the pose settled
-    const {camera, set, shot} = window.film.probe();
+    let {camera, set, shot} = window.film.probe();
     if (!set || !shot) return {error:'no picture'};
+    if (m.cam) { // try another camera on the same staging
+      camera.position.fromArray(m.cam.p);
+      camera.lookAt(new T.Vector3(...m.cam.at));
+      camera.fov = m.cam.fov;
+      camera.updateProjectionMatrix();
+      shot = {kind:'cu', target:new T.Vector3(...m.cam.at)};
+    }
     const out = {kind:shot.move ? 'move' : shot.kind || (m.ending ? 'ending' : 'fixed'), flags:[]};
     const ends = shot.move && !m.ending ? [false, true] : [false];
     for (const atRest of ends) {
@@ -352,9 +369,30 @@ const RAYS = async () => {
         const ry = .13 / (Math.max(.05, depth) * Math.tan(camera.fov * Math.PI / 360));
         return {x:p.x, y:p.y, rx:ry / camera.aspect, ry, front:depth > .08};
       };
+      // every object placed for this picture: its size, and whether it stands where such a thing can
+      for (const prop of set.scene.children.filter(o => o.userData.kind && o.userData.height !== undefined && o.visible)) {
+        const {kind, height} = prop.userData, range = HEIGHT[kind];
+        if (range && (height < range[0] || height > range[1])) flag(`prop ${kind} is ${height.toFixed(2)} m tall, not ${range.join(' to ')}`);
+        if (FLOOR.includes(kind) && prop.position.y - set.floor > .3) flag(`prop ${kind} stands ${(prop.position.y - set.floor).toFixed(2)} m above the floor`);
+      }
+      // nobody in the picture without their head in it (4% in from the edge)
+      if (!m.insert && !/insert|bag/.test(out.kind)) for (const person of people) {
+        let inFrame = 0, total = 0;
+        for (const part of baked.get(person.name)) for (let i = 0; i < part.at.length; i += 48) {
+          v.fromArray(part.at, i).applyMatrix4(camera.matrixWorldInverse);
+          total++;
+          if (v.z > -.08) continue;
+          v.applyMatrix4(camera.projectionMatrix);
+          if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) inFrame++;
+        }
+        if (inFrame < total * .08) continue;
+        const head = person.head(new T.Vector3()), q = head.clone().project(camera);
+        const behind = head.applyMatrix4(camera.matrixWorldInverse).z > -.08;
+        if (behind || Math.abs(q.x) > .92 || Math.abs(q.y) > .92) flag(`${person.name} in frame without a head${out.kind === 'ots' && person.name !== m.speaker.toLowerCase() ? ' (over the shoulder)' : ''}`);
+      }
       const speaker = set.actors[m.speaker.toLowerCase()];
       const object = m.insert || /insert|bag/.test(out.kind);
-      let aimed = shot.target; // what the picture is of, for how far away is "in front of it"
+      let aimed = shot.target ?? new T.Vector3(...shot.move.to.at); // what the picture is of, to judge what is "in front of it"
       let self = null;
       if (m.ending) { // the object is the subject
         const prop = set.scene.children.find(o => o.userData.radius && o.visible);
@@ -388,7 +426,7 @@ const RAYS = async () => {
           const spoken = Boolean(speaker?.root.visible);
           if (out.blocked >= .34) flag((spoken ? 'speaker' : subject.name) + ' head blocked');
           else if (out.chest >= .67 && out.kind !== 'ots') flag('chest blocked');
-          if (!p.front || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) flag((spoken ? 'speaker' : subject.name) + ' head outside the frame');
+          if (spoken && (!p.front || Math.abs(p.x) > 1 || Math.abs(p.y) > 1)) flag((spoken ? 'speaker' : subject.name) + ' head outside the frame');
           else if (Math.abs(p.x) + p.rx * .7 > 1 || Math.abs(p.y) + p.ry * .7 > 1) flag('face cut by the frame edge');
           if (spoken && ['cu', 'ots', 'tight', 'choose', 'profile'].includes(out.kind) && p.ry < .09) flag('head tiny in a close shot');
           if (p.ry > .8) flag('head fills the picture');
@@ -471,12 +509,89 @@ const RAYS = async () => {
   };
 };
 
+// Other cameras for a moment whose speaker is covered: the mirrored side of the shot, then closer singles.
+const OTHERS = async m => {
+  const T = await import('three');
+  await window.present(m);
+  window.step(30);
+  const {camera, set, shot} = window.film.probe();
+  const who = set.actors[m.speaker.toLowerCase()]?.root.visible ? set.actors[m.speaker.toLowerCase()]
+    : set.actors[m.cast.includes('mara') ? 'mara' : m.cast[0]];
+  const A = who.head(new T.Vector3()), up = new T.Vector3(0, 1, 0);
+  const other = Object.values(set.actors).find(a => a !== who && a.root.visible);
+  const face = other ? other.head(new T.Vector3()).sub(A).setY(0).normalize()
+    : new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y));
+  const side = new T.Vector3().crossVectors(up, face).normalize();
+  if (side.dot(camera.position.clone().sub(A)) < 0) side.negate(); // the side the camera is on now
+  const list = [];
+  const add = (name, p, at, fov) => list.push({name, p:p.toArray().map(n => +n.toFixed(2)), at:at.toArray().map(n => +n.toFixed(2)), fov});
+  const mirrored = camera.position.clone().sub(A);
+  mirrored.addScaledVector(side, -2 * mirrored.dot(side)).add(A);
+  if (shot.target) add('mirrored', mirrored, shot.target.clone().sub(A).reflect(side).add(A), camera.fov);
+  for (const [angle, far, fov] of [[1.08, 2.35, 24], [.8, 1.7, 26], [.5, 1.5, 28], [1.35, 1.7, 26], [.2, 1.4, 30]]) {
+    for (const s of [1, -1]) {
+      const p = A.clone().addScaledVector(face, Math.cos(angle) * far).addScaledVector(side, Math.sin(angle) * far * s).addScaledVector(up, .06);
+      add(`single ${angle} ${far}${s < 0 ? ' other side' : ''}`, p, A.clone().addScaledVector(face, .2 * far / 2.35).addScaledVector(up, -.12), fov);
+    }
+  }
+  return list;
+};
+
+async function cure() {
+  const file = resolve(out, 'moments.json');
+  try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
+  catch (error) { if (!existsSync(file)) throw error; }
+  const all = JSON.parse(readFileSync(file, 'utf8'));
+  const {browser, page} = await rayPage();
+  try {
+    for (const key of process.env.CURE.split(',')) {
+      const variants = all.filter(m => `${m.node}:${m.line}` === key && !m.insert);
+      if (!variants.length) { console.log('CURE', key, 'no such moment'); continue; }
+      const cams = await page.evaluate(`(${OTHERS})(${JSON.stringify(variants[0])})`);
+      let best = null;
+      for (const cam of cams) {
+        let worst = 0;
+        const wrong = new Set();
+        for (const m of variants) {
+          const got = await page.evaluate(m => window.measure(m), {...m, cam});
+          worst = Math.max(worst, got.blocked ?? 0);
+          for (const f of got.flags) if (!/while choosing|over the shoulder/.test(f)) wrong.add(f);
+        }
+        if (!best || wrong.size < best.wrong.size || (wrong.size === best.wrong.size && worst < best.worst)) best = {cam, worst, wrong};
+        if (!wrong.size && worst <= .22) break;
+      }
+      const {p, at, fov, name} = best.cam;
+      const to = p.map((n, i) => +(n + (at[i] - n) * .05).toFixed(2)); // a slow step in, like the other shots
+      console.log(`CURE ${key} | ${name} | covered ${best.worst.toFixed(2)} of ${variants.length} ways | ${[...best.wrong].join(', ') || 'clean'}`);
+      console.log(`MOVE ${key} | move(still([${p}], [${at}]), still([${to}], [${at}]), ${fov}, 8)`);
+    }
+  } finally { await browser.close(); }
+}
+
+// Pictures of named moments as the film itself plays them, moves.js and all: SHOOT=node:line,...
+async function shoot() {
+  const file = resolve(out, 'moments.json');
+  try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
+  catch (error) { if (!existsSync(file)) throw error; }
+  const all = JSON.parse(readFileSync(file, 'utf8'));
+  const {browser, page} = await rayPage();
+  try {
+    await page.evaluate(() => { window.__dry = false; });
+    for (const key of process.env.SHOOT.split(',')) {
+      const m = all.find(m => `${m.node}:${m.line}` === key && !m.insert);
+      if (!m) { console.log('SHOOT', key, 'no such moment'); continue; }
+      await page.evaluate(async m => { await window.present(m); window.step(30); document.getAnimations().forEach(a => a.finish()); }, m);
+      await shot(page, `${key.replace(':', '-')}.jpg`, 'canvas.film');
+    }
+  } finally { await browser.close(); }
+}
+
 async function rays() {
   const file = resolve(out, 'moments.json');
   try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
   catch (error) { if (!existsSync(file)) throw error; }
   const all = JSON.parse(readFileSync(file, 'utf8')).map((m, index) => ({...m, index}))
-    .filter(m => !only || only.test(`${m.set} ${m.node}:${m.line}`));
+    .filter(m => !only || only.test(`${m.set} ${m.node}:${m.line}${m.ending ? ' ending' : ''}`));
   const groups = [...Map.groupBy(all, m => m.set).values()].sort((a, b) => b.length - a.length);
   const lanes = Array.from({length:workers}, () => []);
   for (const group of groups) lanes.sort((a, b) => a.length - b.length)[0].push(...group);
@@ -550,6 +665,18 @@ async function rays() {
   } finally { await browser.close(); }
   console.log(`${files.length}/${pick.length} flagged pictures.`);
   return flagged.length;
+}
+
+if (process.env.CURE) {
+  await cure();
+  server.close();
+  process.exit(0);
+}
+
+if (process.env.SHOOT) {
+  await shoot();
+  server.close();
+  process.exit(0);
 }
 
 if (process.env.RAYS) {

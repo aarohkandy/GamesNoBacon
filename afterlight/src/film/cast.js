@@ -17,7 +17,7 @@ const files = new Map();
 const load = url => files.get(url) ?? files.set(url, loader.loadAsync(url)).get(url);
 // captured idle and walk (kit/motion); without them a body keeps the clips in its own file
 let captured;
-const capture = () => captured ??= loadMotion(new URL('../../assets/motion/', import.meta.url), ['idle', 'walk', 'run', 'idle_heavy'])
+const capture = () => captured ??= loadMotion(new URL('../../assets/motion/', import.meta.url), ['idle', 'walk', 'run'])
   .catch(error => (console.warn('Afterlight motion missing', error), {}));
 const PACE = {walk:1.3, run:2.9}; // the m/s that film.js calls rate 1
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp;
@@ -263,7 +263,10 @@ export async function createActor(name, {silhouette = false, lite = false} = {})
       // a talking jaw, not a yawning one; a take's own curves replace it
       const talk = speech ? 0 : jaw * .65;
       if (face) {
-        face.update(dt, {mood, mouth:talk, look:target, still});
+        // tipped down past 8 degrees these three read as smirking: let the mouth corners down, unless she smiles
+        const down = headPitch * .95 + nod + (cue?.pitch ?? 0), smiling = mood === 'warm' || mood === 'dawn';
+        const droop = /^(mara|ines|oda)$/.test(name) && !smiling ? clamp((down * 180 / Math.PI - 8) / 12, 0, 1) * .83 : 0;
+        face.update(dt, {mood, mouth:talk, look:target, still, nod:droop});
       } else plainFace(dt, mood, talk, still);
       if (!speech) {
         if (round && jaw > .02) morph('mouthPucker', jaw * .3, true);

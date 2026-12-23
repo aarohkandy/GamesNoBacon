@@ -1,6 +1,7 @@
 // Where Blackwater's widest view spends its time: GPU and CPU per frame with one thing off at a time.
 //   python3 kit/slot.py perf node GamesNoBacon/crosswind/scripts/perf-wide.js
 // City and hands only, no bots. The handles it needs are added to the built copy, never to the source.
+// With --lamps it asks one thing only, down the lamp-lit avenue: what do the point lamps cost.
 import { build } from 'vite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { loadavg, tmpdir } from 'node:os'
@@ -18,7 +19,10 @@ const swap = (code, from, to) => {
 const probe = {
   name: 'probe', enforce: /** @type {const} */ ('pre'),
   transform(code, id) {
-    if (id.endsWith('client/render.js')) return swap(code, 'await warm()\n', 'await warm()\n  window.__r = { renderer, scene, camera, overlay, hands, district }\n')
+    if (id.endsWith('client/render.js')) {
+      code = swap(code, 'THREE.ShaderChunk.lights_fragment_begin = ', 'if (!window.__noGuard) THREE.ShaderChunk.lights_fragment_begin = ')
+      return swap(code, 'await warm()\n', 'await warm()\n  window.__r = { renderer, scene, camera, overlay, hands, district }\n')
+    }
     if (!id.endsWith('client/optics.js')) return
     code = swap(code, 'function draw(scene, camera, time, flash) {', `function draw(scene, camera, time, flash) {
     const off = window.__off || {}
@@ -71,6 +75,18 @@ async function measure() {
     const at = (list, p) => +[...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]?.toFixed(1)
     return { gpu: at(gpu, .5), gpu95: at(gpu, .95), cpu: at(cpu, .5), cpu95: at(cpu, .95), draws: at(calls, .5) }
   }
+  if (window.__lamps) {
+    camera.position.set(0, 1.65, 15)
+    camera.rotation.set(0, 0, 0, 'YXZ')
+    camera.updateMatrixWorld()
+    const lamps = []
+    scene.traverse(o => { if (o.isPointLight) lamps.push(o) })
+    const row = async name => console.log('ROW', name, lamps.filter(l => l.visible).length, 'point lamps,', lamps.filter(l => l.visible && l.intensity > 0).length, 'lit:', JSON.stringify(await sample({}, 40)))
+    await row(window.__noGuard ? 'dark lamps shaded (before)' : 'dark lamps skipped (now)')
+    if (window.__noGuard) return
+    for (const l of lamps) if (!l.intensity) l.visible = false
+    return row('pool shrunk to the lit lamps')
+  }
   const spots = []
   for (const x of [-16, 0, 16]) for (const z of [-30, -15, 0, 15, 30]) for (let k = 0; k < 8; k++) spots.push([x, z, k * Math.PI / 4])
   const aim = ([x, z, yaw]) => {
@@ -116,20 +132,27 @@ try {
     executablePath: mac ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined, headless: !mac,
     args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', ...(mac ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'])],
   })
-  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
-  page.on('pageerror', err => console.log('page error', err.message))
-  await page.addInitScript(() => {
-    localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'medium' }))
-    const raf = window.requestAnimationFrame.bind(window)
-    window.__raf = raf
-    window.requestAnimationFrame = callback => window.__hold ? 0 : raf(callback)
-  })
-  await page.goto('http://127.0.0.1:' + host.port + '/?arena=storm', { timeout: 60000, waitUntil: 'commit' })
-  await page.waitForFunction(() => window.__r && document.getElementById('loading').hidden, null, { timeout: 60000, polling: 100 })
-  const out = await page.evaluate(measure)
-  console.log('view x, z, yaw, draws of the city', out.view.join(' '))
-  console.log('| one thing off | GPU ms median | GPU p95 | CPU ms median | CPU p95 | draws |')
-  for (const [name, r] of Object.entries(out.table)) console.log('|', name, '|', r.gpu, '|', r.gpu95, '|', r.cpu, '|', r.cpu95, '|', r.draws, '|')
+  const lamps = process.argv.includes('--lamps')
+  for (const noGuard of lamps ? [false, true] : [false]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
+    page.on('pageerror', err => console.log('page error', err.message))
+    page.on('console', message => { if (message.text().startsWith('ROW') || /shader error/i.test(message.text())) console.log(message.text().slice(0, 200)) })
+    await page.addInitScript(([lamps, noGuard]) => {
+      Object.assign(window, { __lamps: lamps, __noGuard: noGuard })
+      localStorage.setItem('crosswind.preferences.v1', JSON.stringify({ quality: 'medium' }))
+      const raf = window.requestAnimationFrame.bind(window)
+      window.__raf = raf
+      window.requestAnimationFrame = callback => window.__hold ? 0 : raf(callback)
+    }, [lamps, noGuard])
+    await page.goto('http://127.0.0.1:' + host.port + '/?arena=storm', { timeout: 60000, waitUntil: 'commit' })
+    await page.waitForFunction(() => window.__r && document.getElementById('loading').hidden, null, { timeout: 60000, polling: 100 })
+    const out = await page.evaluate(measure)
+    await page.close()
+    if (lamps) continue
+    console.log('view x, z, yaw, draws of the city', out.view.join(' '))
+    console.log('| one thing off | GPU ms median | GPU p95 | CPU ms median | CPU p95 | draws |')
+    for (const [name, r] of Object.entries(out.table)) console.log('|', name, '|', r.gpu, '|', r.gpu95, '|', r.cpu, '|', r.cpu95, '|', r.draws, '|')
+  }
   console.log('load average', loadavg()[0].toFixed(1))
 } finally {
   await browser?.close()

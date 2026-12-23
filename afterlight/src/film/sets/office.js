@@ -34,7 +34,7 @@ export default async function office(kit, name = 'office') {
   const practicals = [], lamps = [], glows = [];
   const lamp = (entry) => {
     practicals.push(entry);
-    lamps.push([entry.light, entry.light.color.clone()]);
+    lamps.push([entry.light, entry.light.color.clone(), entry.day]);
     if (entry.glow) glows.push(entry.glow);
   };
   const hung = (p, power, distance, size = 1) => {
@@ -100,8 +100,8 @@ export default async function office(kit, name = 'office') {
   const sky = {
     night: { pane: [.6, .8, 1.15], spill: 22, fill: 1.55, lamps: 1, exposure: 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
-    // warm by day: a blue key and a blue fill together turned skin grey
-    day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3, key: 0xffdcb8, air: 0xa09a9a, floor: 0x54402e },
+    // by day a soft window key, little fill so one side of a face stays in shade, and the desk lamp low
+    day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 6, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
   };
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
   const shade = kit.materials.greenGlass;
@@ -121,10 +121,10 @@ export default async function office(kit, name = 'office') {
     light(when = 'night') {
       const s = sky[when] ?? sky.night;
       // Lamps go out by colour: the flame flicker owns their intensity.
-      for (const [light, color] of lamps) light.color.copy(color).multiplyScalar(s.lamps);
+      for (const [light, color, day] of lamps) light.color.copy(color).multiplyScalar(when === 'day' ? day ?? 0 : s.lamps);
       for (const [m, color] of bulbs) m.color.copy(color).multiplyScalar(s.lamps || .02);
       for (const glow of glows) glow.visible = !!s.lamps;
-      shade.emissiveIntensity = s.lamps * .55;
+      shade.emissiveIntensity = (when === 'day' ? .45 : s.lamps) * .55;
       view?.outside.color.setRGB(...s.pane);
       daylight.intensity = vault ? 42 : s.spill;
       if (!vault) {
@@ -385,7 +385,7 @@ function desk(kit, batch, group, r, lamp) {
   spot.shadow.bias = -.002;
   spot.shadow.radius = 2;
   group.add(spot, spot.target);
-  lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6 });
+  lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6, day: .7 });
   // The same lamp off the blotter: warm light on whoever leans over the ledger.
   const bounce = new T.PointLight(0xffc084, 3.2, 4.5, 2);
   bounce.position.set(lx + .25, DESK + .6, lz + .35);

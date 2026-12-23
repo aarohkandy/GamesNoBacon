@@ -5,8 +5,8 @@ const cap = (width,height,high) => Math.min(
   high ? 1.45 : 1, window.devicePixelRatio || 1, Math.sqrt((high ? 2_250_000 : 880_000)/(width*height)),
 );
 
-// Samples include the time skipped by the frame limiter. A healthy economy
-// frame therefore takes about 33 ms, even when the GPU has ample headroom.
+// Samples include the time skipped by the frame limiter. The economy thresholds
+// are loose: only a machine that cannot hold 30 gives up resolution.
 export function nextRenderScale(scale, average, high) {
   if (average > .046) return Math.max(.62,scale-.13);
   if (average < (high ? .021 : .037)) return Math.min(1,scale+.04);
@@ -72,7 +72,7 @@ export function mountWorld(container, build, options) {
   function draw(now) {
     if (closed || paused) return;
     const diff = previous ? Math.max(0, (now-previous) * .001) : 0;
-    if (previous && diff < 1 / (high ? 62 : 32)) {
+    if (previous && diff < 1 / 62) { // the M5 has the headroom for 60 on Medium too
       tick = requestAnimationFrame(draw);
       return;
     }

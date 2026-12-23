@@ -219,6 +219,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
       if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
+      set.lean = true; // every set carries these lamps: dark ones leave the shaders
       await compile(set);
       warm.push(set);
       return set;
@@ -275,15 +276,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }).catch(() => {});
   }
 
-  // A light at zero still costs every pixel its whole shading, so a set with `lean` drops the dark ones.
+  // A light at zero still costs every pixel its whole shading, so the dark ones are dropped.
   // Both shader variants are built here (into a render target, as the lens draws), so a cut never compiles.
   const offscreen = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType});
-  function lamps(set, on) {
-    if (set.look) set.look.group.visible = on ?? set.look.key.intensity > 0;
-    set.flame.visible = on ?? set.flame.intensity > 0;
+  // The two go on and off together: two variants to build, not four.
+  function lamps(set, on = set.look?.key.intensity > 0 || set.flame.intensity > 0) {
+    if (set.look) set.look.group.visible = on;
+    set.flame.visible = on;
   }
   function compile(set) {
-    if (!set.data.lean) return renderer.compileAsync(set.scene, camera);
+    if (!set.lean) return renderer.compileAsync(set.scene, camera);
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(offscreen);
     const done = [false, true].map(on => { lamps(set, on); return renderer.compileAsync(set.scene, camera); });
@@ -430,7 +432,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const t = ((root.position.x - P.x) * x + (root.position.z - P.z) * z) / length;
         return t > .1 && t < 1.3 && Math.hypot(root.position.x - P.x - x * t, root.position.z - P.z - z * t) < .42;
       });
-      if (blocks) root.visible = false;
+      if (blocks || !shows(set, f, who)) root.visible = false;
     }
     light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
     return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}, fill:{at:P.clone(), from:vec(f.from.p)}};
@@ -638,6 +640,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
 
   function cut(set, next) {
+    size(wanted);
     shot = next;
     shotTime = 0;
     // on a face, or filling an ending's object so it never sits in the dark; otherwise parked unlit
@@ -667,6 +670,23 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (!next.move) lens.set({dof:next.aperture ? {focus:next.focus, aperture:next.aperture * SOFT} : null});
   }
 
+  // A slow machine draws fewer pixels: 85 then 72 percent after half a second over budget. The size
+  // only changes on a cut, where it cannot be seen happening, and the grain covers the rest.
+  const SIZES = [1, .85, .72];
+  let step = 0, wanted = 0, mean = 1 / 60, slowFor = 0;
+  function pace(gap) {
+    if (gap > .25) return; // a stall (loading, a hidden tab) is not the frame rate
+    mean += (gap - mean) * .1;
+    slowFor = mean > .0185 ? slowFor + gap : 0;
+    if (slowFor > .5 && wanted < SIZES.length - 1) { wanted++; slowFor = 0; mean = 1 / 60; }
+  }
+  function size(to) {
+    if (to === step) return;
+    step = wanted = to;
+    canvas.dataset.scale = String(SIZES[to]);
+    resize();
+  }
+
   function resize() {
     if (dead) return;
     const width = Math.max(1, host.clientWidth), full = Math.max(1, host.clientHeight);
@@ -674,7 +694,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     canvas.style.top = Math.round((full - height) / 2) + 'px';
     canvas.style.height = height + 'px';
     const dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.25 : 1,
-      Math.sqrt((quality === 'high' ? 1_200_000 : 800_000) / (width * height)));
+      Math.sqrt((quality === 'high' ? 1_200_000 : 800_000) / (width * height))) * SIZES[step];
     renderer.setSize(Math.round(width * dpr), Math.round(height * dpr), false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -714,6 +734,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const gap = previous ? (now - previous) / 1000 : 1 / 60;
     if (previous && gap < 1 / 62) return;
     previous = now;
+    pace(gap);
     const dt = Math.min(.05, gap);
     time += dt;
     shotTime += dt;
@@ -806,8 +827,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
-    if (set.data.lean) lamps(set);
-    lens.set({small:!!set.data.lean});
+    if (set.lean) lamps(set);
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
@@ -821,6 +841,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
 
   function enter(set) {
     if (current !== set) {
+      size(0); // every place is measured afresh
+      slowFor = 0;
       canvas.animate?.([{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
       current = set;
     }
@@ -879,11 +901,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.data.water?.(water);
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
         if (loaded.props) loaded.props.group.visible = !last;
-        // on the Quince they stand with the weight on one leg, arms hanging
-        if (loaded.name === 'deck' || loaded.name === 'wheelhouse') for (const who of ['mara', 'sil']) {
-          loaded.actors[who]?.play('idle_heavy');
-          loaded.actors[who]?.update(.5); // past the cross-fade, so the cut opens on the pose
-        }
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
         enter(loaded);

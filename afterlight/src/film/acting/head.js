@@ -104,6 +104,7 @@ export function finishTeeth(model) {
   model.traverse((/** @type {any} */ o) => {
     if (!o.isMesh) return;
     if (/^tongue_/.test(o.material.name)) { o.material.color.setRGB(.11, .035, .033); o.material.roughness = .55; }
+    if (/^headscarf_/.test(o.material.name)) o.material.normalScale.setScalar(2); // folds and weave vanish in the soft face light
     // the lining behind the lips picks up the cool fill and reads blue: dark red-brown, no shine (once per material)
     if (/^mouth_/.test(o.material.name) && !o.material.userData.dim) {
       o.material.userData.dim = true;

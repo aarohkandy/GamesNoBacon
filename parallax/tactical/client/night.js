@@ -1,5 +1,6 @@
 // Sky, fog, environment and sun/moon fill for an arena. render.js calls this once.
 import * as THREE from 'three'
+import { mapId } from '../shared/arena.js'
 import { powerSites } from '../shared/power.js'
 import { textured } from './blackout-textures.js'
 import { NOISE } from './meridian-stone.js'
@@ -47,7 +48,9 @@ export const emergency = [
 ]
 // Real lights are few and follow the player; every fixture always glows. The count never
 // changes (no shader rebuilds) and a lamp reaches zero before its light moves on.
-const LIT = 8, POWER = 58
+// Every lamp is worked out on every pixel, lit or not. The streets keep the nearest few; the rest are glow and
+// baked pools.
+const LIT = mapId === 'ridge' ? 5 : 8, POWER = 58
 
 
 // Condensate falling through each lamp's pool.

@@ -325,6 +325,8 @@ function draw(light) {
 
 let last = performance.now()
 function frame(now) {
+  // with the camera on, draw at 30 as the game does: the hand model waits for the GPU behind every frame
+  if (source && now - last < 1000 / 30 - 4) return void requestAnimationFrame(frame)
   const dt = Math.min(.05, (now - last) / 1000)
   last = now
   const idle = { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 }

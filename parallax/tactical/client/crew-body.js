@@ -17,7 +17,22 @@ const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: .42, metalness: .55, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
-const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x4a4330, roughness: .4, side: THREE.DoubleSide })
+const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x4a4330, roughness: .7, side: THREE.DoubleSide, normalMap: foldMap(), normalScale: new THREE.Vector2(.28, .28) })
+function foldMap() {
+  const n = 128, data = new Uint8Array(n * n * 4), tau = Math.PI * 2
+  const height = (x, y) => Math.sin(tau * (x * 3 + y * 2)) * .5 + Math.sin(tau * (x * 5 - y * 3) + 1.7) * .3 + Math.sin(tau * (y * 7 + Math.sin(tau * x * 2) * .5)) * .25
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = i / n, y = j / n, e = 1 / n
+    const v = new THREE.Vector3((height(x - e, y) - height(x + e, y)) * 6, (height(x, y - e) - height(x, y + e)) * 6, 1).normalize()
+    data.set([(v.x * .5 + .5) * 255, (v.y * .5 + .5) * 255, (v.z * .5 + .5) * 255, 255], (j * n + i) * 4)
+  }
+  const map = new THREE.DataTexture(data, n, n)
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
 const oilcloth = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .46, side: THREE.DoubleSide })
 const tin = new THREE.MeshStandardMaterial({ color: 0x8a8f91, roughness: .38, metalness: .8, side: THREE.DoubleSide })
 const walnut = new THREE.MeshStandardMaterial({ color: 0x3b2012, roughness: .34 })
@@ -122,15 +137,16 @@ function tarpaulin() {
   const drip = new THREE.LineSegments(rain, dripping)
   drip.frustumCulled = false
   const at = new THREE.Vector3()
-  // u runs from fist to fist, v from the held edge back and down behind them.
+  // u runs from fist to fist and on past both, v from the held edge back: a roof that sags between the
+  // hands and hangs off them at the sides, creased outward from each grip.
   function point(a, b, u, v, fallen, clock) {
-    const span = Math.sin(Math.PI * u)
+    const inner = THREE.MathUtils.clamp(u, 0, 1), past = Math.max(0, -u, u - 1), span = Math.sin(Math.PI * inner)
     at.lerpVectors(a, b, u)
-    at.y += -.24 * span * (1 - .3 * v) - v * v * .92 + .016 * Math.sin(u * 23 + v * 9 + clock * 2.1) + .011 * Math.sin(v * 31 - u * 13)
-    at.z -= v * .62 - .03 * Math.sin(u * 11 + clock * 1.6) * (1 - v)
-    // Only the ends reach forward to the fists; between them it runs behind their heads.
-    at.z -= .42 * THREE.MathUtils.clamp(u * (1 - u) * 9, 0, 1)
-    // The loose ends outside the fists hang.
+    let crease = 0
+    for (const d of [Math.abs(u), Math.abs(1 - u)]) crease += Math.sin(Math.atan2(v * .95, d * .75 + .02) * 11) * Math.exp(-Math.hypot(d * .75, v * .95) * 2.4)
+    at.y += -span * (.13 + .09 * Math.sin(Math.PI * v)) + .55 * Math.sin(Math.PI * .5 * v) - past * (.4 + 1.6 * past)
+      + .045 * crease + .012 * Math.sin(u * 17 + v * 7 + clock * 2.1) * (1 - .5 * span)
+    at.z += .1 * span * (1 - v) - .85 * v + .008 * Math.sin(u * 11 + clock * 1.6)
     at.y = at.y * (1 - fallen) + (.05 + .05 * span + .03 * Math.sin(u * 17 + v * 7)) * fallen
     at.z += fallen * .5
     return at
@@ -140,16 +156,17 @@ function tarpaulin() {
     shape(a, b, fallen, clock) {
       for (let i = 0; i < p.count; i++) {
         const u = i % (nu + 1) / nu, v = Math.floor(i / (nu + 1)) / nv
-        point(a, b, u * 1.14 - .07, v, fallen, clock)
-        if (u * 1.14 - .07 < 0 || u * 1.14 - .07 > 1) at.y -= .09
+        point(a, b, u * 1.56 - .28, v, fallen, clock)
         p.setXYZ(i, at.x, at.y, at.z)
       }
       p.needsUpdate = true
       sheet.computeVertexNormals()
       const d = rain.attributes.position
       for (let i = 0; i < drops; i++) {
+        // Water runs off the two hanging sides and the back, not onto the one sheltering.
         const u = i * .618 % 1, t = (clock * (.9 + i % 5 * .12) + i * .37) % 1
-        point(a, b, u, i % 4 ? 0 : 1, fallen, clock)
+        if (i % 3) point(a, b, i % 2 ? -.28 : 1.28, u, fallen, clock)
+        else point(a, b, u * 1.56 - .28, 1, fallen, clock)
         const y = at.y - t * t * 1.5
         d.setXYZ(i * 2, at.x, y, at.z)
         d.setXYZ(i * 2 + 1, at.x, y - .015 - t * .07, at.z)
@@ -828,7 +845,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
         bone.updateWorldMatrix(true, false)
         bone.rotateOnWorldAxis(UP, yaw * .5)
         // Level, or the walkers stare over the player's head.
-        bone.rotateOnWorldAxis(want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), pose.yaw ? .04 : .015)
+        bone.rotateOnWorldAxis(want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), pose.nod ?? (pose.yaw ? .04 : .015))
       }
     }
     root.updateMatrixWorld(true)
@@ -935,15 +952,15 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
 // Three neighbours under one wet tarpaulin: one body to the crew, three to the eye. Two hold its corners,
 // each their own way; the third crouches underneath, keeping the lamp dry.
 const bearers = [
-  { file: 'coat_male', deal: 1, hue: 4, load: null, at: [-.95, -.02], turn: .28,
-    pose: { drop: .09, fist: 1, yaw: .75, spine: [0, .97, .22], head: [.12, .93, .34], legs: [[.14, -.96, .24], [.05, -.99, -.1]],
-      armR: [[-.5, -.15, .85], [-.08, .97, .22]], armL: [[.42, -.72, .55], [.3, .9, .3]] } },
+  { file: 'coat_male', deal: 1, hue: 4, load: null, at: [-1.15, .1], turn: .55,
+    pose: { drop: .06, fist: 1, yaw: .8, nod: .24, spine: [.08, .96, .26], head: [.2, .82, .52], legs: [[.1, -.97, .2], [.03, -.99, -.1]],
+      armL: [[.25, -.3, .92], [.5, .62, .6]], armR: [[-.14, -.99, .04], [-.06, -.98, .18]] } },
   { file: 'coat_female', deal: 8, hue: 0, load: null, tool: 'lantern', at: [-.02, .1], turn: -.1,
     pose: { drop: .46, spine: [0, .9, .44], head: [0, .95, -.3], legs: [[.2, -.2, .96], [.03, -.99, -.14]],
       armR: [[-.28, -.72, .63], [.12, .2, .97]], armL: [[.34, -.74, .58], [-.45, -.1, .89]] } },
-  { file: 'coat_male', deal: 2, hue: 1, load: 'rope', at: [.95, -.04], turn: -.34,
-    pose: { drop: .15, fist: 1, yaw: -.75, spine: [-.05, .99, .1], head: [-.1, .99, .08], legs: [[.2, -.83, .52], [.02, -.86, -.5]],
-      armL: [[.82, .1, .56], [.04, .99, .1]], armR: [[-.42, -.72, .55], [-.3, .9, .3]] } }
+  { file: 'coat_male', deal: 2, hue: 1, load: 'rope', at: [1.12, .08], turn: -.55,
+    pose: { drop: .02, fist: 1, yaw: -.8, nod: .24, spine: [-.08, .96, .26], head: [-.2, .82, .52], legs: [[.1, -.97, .2], [.03, -.99, -.1]],
+      armR: [[-.3, .18, .93], [-.45, .76, .46]], armL: [[.14, -.99, .04], [.06, -.98, .18]] } }
 ]
 function tarpLine() {
   const root = new THREE.Group()
@@ -958,7 +975,7 @@ function tarpLine() {
   const tarp = tarpaulin()
   root.add(tarp.group)
   const corners = [new THREE.Vector3(), new THREE.Vector3()]
-  let clock = 0, fallen = 0
+  let clock = 0, fallen = 0, going = 0
   return {
     group: root, tool: null, lamp: three[1].tool, fallback: false,
     hand: out => root.localToWorld(out.set(0, 1.9, .5)),
@@ -966,17 +983,26 @@ function tarpLine() {
     expression: {},
     apply(pose, dt) {
       const down = (pose.drop || 0) > .1
+      going += ((!down && pose.speed > .05 ? 1 : 0) - going) * Math.min(1, dt * 4)
       three.forEach((body, i) => {
         // Their own way of holding it, until the light gets them.
-        body.apply(down ? pose : { speed: pose.speed, body: 1, wR: 1, wL: 1, ...bearers[i].pose }, dt * (1 + i * .13))
+        const held = { speed: pose.speed, body: 1, wR: 1, wL: 1, ...bearers[i].pose }
+        // Under way the walk has their legs, or they would slide; the one in the middle stoops along beneath.
+        const still = held.drop, stride = i === 1 ? .08 : 0
+        held.drop = still + (stride - still) * going
+        if (going > .5) {
+          held.legs = undefined
+          if (i === 1) held.spine = [0, .84, .54]
+        }
+        body.apply(down ? pose : held, dt * (1 + i * .13))
       })
       holdTool(three[1], [0, 1, 0])
       clock += dt
       fallen += ((down ? 1 : 0) - fallen) * Math.min(1, dt * 5)
       root.updateMatrixWorld(true)
-      // The fists at the corners: the outer hand of each of the two who hold it.
-      root.worldToLocal(three[0].grip(corners[0], 'r'))
-      root.worldToLocal(three[2].grip(corners[1], 'l'))
+      // The inner fist of each of the two, over the one between them.
+      root.worldToLocal(three[0].grip(corners[0], 'l'))
+      root.worldToLocal(three[2].grip(corners[1], 'r'))
       tarp.shape(corners[0], corners[1], fallen, clock)
     },
     fade(opacity) {

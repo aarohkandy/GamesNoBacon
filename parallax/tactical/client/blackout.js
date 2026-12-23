@@ -160,7 +160,8 @@ export function buildBlackout(group, quality = 'medium') {
   function box(key, x, y, z, w, h, d, tint, bevel = 0) {
     if (w <= .001 || h <= .001 || d <= .001) return
     const r = Math.min(bevel, w*.45, h*.45, d*.45)
-    const g = r > .004 ? chamfer(w, h, d, r) : new T.BoxGeometry(w, h, d)
+    // A bevel of a centimetre or so is only seen from close by; far from where anyone walks it is not built.
+    const g = r > .004 && (r > .016 || nearWalk(x, z)) ? chamfer(w, h, d, r) : new T.BoxGeometry(w, h, d)
     add(key, g.translate(x, y, z), tint)
   }
   function rod(key, a, b, radius, tint, sides = 6) {

@@ -307,13 +307,33 @@ function fitWaist(model) {
   if (band) {
     const y = band.P.reduce((a, v) => a + v.y, 0) / band.P.length
     const body = around(y + .02), inner = ring(band.P, Math.min)
-    for (const belt of belts) draw(belt, v => Math.max(0, at(inner, v) - at(body, v) - .025), () => 1)
+    const margin = skirts.length ? .025 : .009 // over a coat skirt it has that to cover as well
+    for (const belt of belts) draw(belt, v => Math.max(0, at(inner, v) - at(body, v) - margin), () => 1)
   }
   for (const skirt of skirts) {
     const top = Math.max(...skirt.P.map(v => v.y)), body = around(top), outer = ring(skirt.P.filter(v => v.y > top - .035), Math.max)
     const fade = v => 1 - smoothstep(top - v.y, .08, .25) // whole under the belt, gone 25 cm down
     draw(skirt, v => Math.max(0, at(outer, v) - at(body, v) - .006) * fade(v), fade)
   }
+}
+// The woven cloth of acting/cloth.js read as hammered clay: its weave and creases at 40 percent, the weave
+// tile 2.5 times finer, and the baked folds a little softer.
+function calmCloth(model) {
+  model.traverse(o => {
+    const material = o.isMesh && o.material
+    if (!material || !String(material.customProgramCacheKey?.()).startsWith('cloth-1') || material.userData.calmed) return
+    material.userData = { ...material.userData, calmed: true }
+    material.normalScale?.multiplyScalar(.7)
+    const before = material.onBeforeCompile
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer)
+      const { uCloth, uGrain } = shader.uniforms
+      if (!uCloth || !uGrain) return
+      shader.uniforms.uCloth = { value: new THREE.Vector4(uCloth.value.x, uCloth.value.y, uCloth.value.z * .4, uCloth.value.w * .4) }
+      shader.uniforms.uGrain = { value: new THREE.Vector2(uGrain.value.x * 2.5, uGrain.value.y) }
+    }
+    material.needsUpdate = true
+  })
 }
 function movable(source) {
   const geometry = source.clone(), a = geometry.attributes.position
@@ -338,7 +358,7 @@ export function fitCollar(model, who) {
   if (!style || !neck || !chest || !head) return null
   model.traverse(o => { if (o.isMesh && (/^(scarf|jumper_collar)$/.test(o.name) || /^scarf_/.test(o.material.name ?? ''))) o.visible = false })
   model.updateMatrixWorld(true)
-  fitWaist(model)
+  if (globalThis.__scarf !== 'B4') { fitWaist(model); calmCloth(model) }
   const body = survey(model, neck, head), { H, N, axisZ } = body
   const skinned = extendNeck(model, head) // after the survey, so the neck is measured as sculpted
 

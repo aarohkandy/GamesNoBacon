@@ -279,18 +279,20 @@ def headscarf():
     psi, th = (u - .5) * 2 * np.pi, w * np.pi
     ph = 5 * psi + 1.1 * np.sin(2 * th + psi) + .4 * np.sin(3 * psi)
     fold = np.sin(ph) + .28 * np.sin(2 * ph + 1.0)
-    weave = np.sin(2 * np.pi * u * 128) * np.sin(2 * np.pi * w * 64)
+    rib = np.abs(np.sin(np.pi * u * 96 + .7 * np.sin(2 * np.pi * w * 17)))
+    stitch = np.abs(np.sin(np.pi * w * 70 + 1.6 * rib))
+    weave = 1.9 * (.6 * rib + .4 * stitch) - 1.2 + .5 * np.sin(2 * np.pi * u * 211 + 9 * w) * np.sin(2 * np.pi * w * 157 + 5 * u)
     soft = smooth(.25, .9, th) * smooth(.35, 1.2, np.abs(psi))  # none at the front, where they ran into one pleat
-    height = .46 * fold * soft * (.75 + .25 * np.sin(2 * psi + 3 * th)) + .016 * weave
+    height = .46 * fold * soft * (.75 + .25 * np.sin(2 * psi + 3 * th)) + .045 * weave
     dx = np.gradient(height, axis=1) / (2 * np.pi * R * np.maximum(np.sin(th), .2) / W)
     dy = -np.gradient(height, axis=0) / (np.pi * R / H)
     n = np.stack([-dx, -dy, np.ones_like(dx)], 2); n /= np.linalg.norm(n, axis=2)[..., None]
     base = np.array(ROLES[role]['headscarf']) * .68
     base = base * .72 + base.mean() * .28  # washed out
     patch = np.sin(5 * psi + 4 * np.sin(3 * th)) * np.sin(7 * th + 2 * np.sin(4 * psi))
-    shade = (1 + .05 * patch) * (1 - .14 * np.clip(-fold, 0, 1) * soft) * (1 + .07 * weave)
+    shade = (1 + .05 * patch) * (1 - .14 * np.clip(-fold, 0, 1) * soft) * (1 + .2 * weave)
     col = np.clip(base[None, None] * shade[..., None], 0, 1) ** (1 / 2.2)
-    cloth = material(f'headscarf_{role}', save(col, 'headscarf_col'), save(n * .5 + .5, 'headscarf_nrm', jpg=False), rough=.9)
+    cloth = material(f'headscarf_{role}', save(col, 'headscarf_col'), save(n * .5 + .5, 'headscarf_nrm', jpg=False), rough=1.0)
     make('headscarf', Q, F, np.concatenate(per), cloth, {}, weights(Q, np.zeros(len(Q))))
     # a rolled hem, 6 to 8 mm thick and slightly uneven, along the whole open edge
     seen = set()
@@ -311,7 +313,7 @@ def headscarf():
         along /= np.maximum(np.linalg.norm(along, axis=1), 1e-6)[:, None]
         across = np.cross(along, out_); across /= np.maximum(np.linalg.norm(across, axis=1), 1e-6)[:, None]
         k = np.arange(len(L))
-        rad = .34 + .05 * np.sin(k * .9) + .035 * np.sin(k * 2.3 + 1.0)
+        rad = .17 + .025 * np.sin(k * .9) + .018 * np.sin(k * 2.3 + 1.0)
         ring = np.arange(8) / 8 * 2 * np.pi
         T_ = np.concatenate([L + out_ * (.1 + rad * np.cos(t))[:, None] + across * (rad * np.sin(t))[:, None] for t in ring])
         n = len(L)
@@ -319,7 +321,7 @@ def headscarf():
         uvt = []
         for a_ in range(8):
             for i in range(n if closed else n - 1):
-                uvt += [(i * .03, a_ / 40), ((i + 1) * .03, a_ / 40), ((i + 1) * .03, (a_ + 1) / 40), (i * .03, (a_ + 1) / 40)]
+                uvt += [(i * .012, a_ / 60), ((i + 1) * .012, a_ / 60), ((i + 1) * .012, (a_ + 1) / 60), (i * .012, (a_ + 1) / 60)]
         make(f'headscarf_hem{len(seen)}', T_, Ft, np.array(uvt), cloth, {}, weights(T_, np.zeros(len(T_))))
 
 if 'headscarf' in ROLES[role]: headscarf()

@@ -184,8 +184,8 @@ async function startStory(opts) {
   }
 }
 
-// How many lamps are in the scene is part of every shader. These hold the places of the three the story
-// adds, so the title and the loading screen compile the same shaders the night uses.
+// How many lamps are in the scene is part of every shader. This holds the place of the one the story adds,
+// so the title and the loading screen compile the same shaders the night uses.
 const standIns = []
 
 async function createNightCrew() {
@@ -196,13 +196,14 @@ async function createNightCrew() {
 
 // Behind the loading screen: everyone, a burst and a shield are drawn once, so nothing is left to compile
 // after Start.
-function warmUp(pose) {
+async function warmUp(pose) {
   const ahead = [-Math.sin(pose.yaw), -Math.cos(pose.yaw)]
   const { flash, scene } = renderer.world
   if (crew.alive?.()) return
   ;['prybar', 'prybar', 'prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line', 'torch'].forEach((kind, i) =>
     crew.spawn(kind, pose.x + ahead[0] * 6 + (i - 4) * .6 * ahead[1], pose.z + ahead[1] * 6 - (i - 4) * .6 * ahead[0], true))
   crew.update(.016, { player: pose, slow: 1 })
+  await renderer.precompile()
   flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
   // The people met at the end of a place wear kits the crew does not: build each of them once too.
   const people = Object.values(PEOPLE).map((look, i) => createPerson(scene, look, { x: pose.x + ahead[0] * 8 + (i - 4) * .5 * ahead[1], z: pose.z + ahead[1] * 8 - (i - 4) * .5 * ahead[0] }))
@@ -664,7 +665,9 @@ function footsteps(state, view, dt) {
 function frame(now) {
   requestAnimationFrame(frame)
   if (document.hidden) return
-  const cap = story ? 60 : motion.limitRendering ? (game || practice.active ? 30 : 15) : game ? (motion.enabled ? 60 : 120) : practice.active ? 60 : 30
+  // Camera play draws at 30: the hand model waits for the GPU behind every frame, and at 60 it gets
+  // about half as many looks at the hands.
+  const cap = story ? (story.camera ? 30 : 60) : motion.limitRendering ? (game || practice.active ? 30 : 15) : game ? (motion.enabled ? 60 : 120) : practice.active ? 60 : 30
   if(now-lastRender < 1000/cap-1)return
   const slowView = motionBudget(now-lastFrame,motion.enabled && (!!game || practice.active))
   renderer.conserve(motion.underLoad || slowView)
@@ -749,9 +752,14 @@ async function boot() {
     }
     document.getElementById('match-form').inert = false
     await createNightCrew()
-    for (let i = 0; i < 3; i++) standIns.push(new THREE.PointLight(0xffffff, 0, 1))
+    standIns.push(new THREE.PointLight(0xffffff, 0, 1))
     renderer.world.scene.add(...standIns)
-    warmUp(TITLE)
+    // The first time on a machine there is nothing cached; say so instead of looking stuck.
+    const first = !localStorage.getItem('parallax.warmed'), loading = document.getElementById('arena-load')
+    if (first) loading.textContent = 'First start takes a little longer.'
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await warmUp(TITLE)
+    localStorage.setItem('parallax.warmed', '1')
     for (const id of ['carry', 'carry-mouse']) document.getElementById(id).removeAttribute('disabled')
     publishDiagnostics()
     requestAnimationFrame(frame)

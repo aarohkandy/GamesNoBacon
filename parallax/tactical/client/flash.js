@@ -534,6 +534,7 @@ export function createFlash(scene, overlay) {
 
   return {
     fire(e, local) { if (queue.length < 24) queue.push({ e, local }) },
+    get busy() { return !!pending || age < shape.life },
     burst({ origin, dir: aim, cone = TIERS.spark.cone, range = TIERS.spark.range, big = false }) {
       const ok = gate(performance.now() / 1000)
       // A refused burst never steals the frame from a full one.

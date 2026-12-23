@@ -625,6 +625,9 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   iris *= mix(1., .16, smoothstep(.74,1.,rr)); // limbal ring
   iris *= smoothstep(uPupil-.035, uPupil+.035, rr);
   iris *= 1. + .55*clamp(dot(hit.xy/irisR, vec2(-.35,-.8)),-1.,1.); // light pools opposite the source
+  // brown eyes glowed orange in warm light: darker, greyer, with a heavier ring
+  float brown = step(3.*uIris.b, uIris.r);
+  iris = mix(iris, vec3(dot(iris, vec3(.3,.59,.11))), .35*brown) * mix(1., .45, brown) * mix(1., .4, brown*smoothstep(.68,.92,rr));
   float side = abs(vEye.x)/uR;
   vec3 white = vec3(.56,.54,.53) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
   white = mix(white, vec3(.36,.2,.16), smoothstep(.45,.95,side)*.6);
@@ -735,6 +738,9 @@ gStrand = .5;
   vec3 f = vHairRest - uFringe; // ragged ends where the fringe was cut
   float infront = smoothstep(-.016,-.004,f.z) * smoothstep(.068,.05,abs(f.x)) * step(-.1,f.y);
   diffuseColor.a *= 1. - infront*smoothstep(.031+.012*a, .026+.012*a, f.y);
+#if defined(HAIR_HD) && !defined(HAIR_CAP)
+  diffuseColor.a *= smoothstep(.06, .34, diffuseColor.a); // faint ends stood off the crown as dark specks
+#endif
 }
 #endif`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (dot(normal, vViewPosition) < 0.) normal = -normal;')
@@ -949,7 +955,7 @@ const person = { fake: .35, wet: .06, lines: 1, old: 0, spots: 0, ruddy: 0, stub
 export const CAST = {
   sil: { ...person, age: .28, lines: 1.25, freckles: .9, ruddy: .35, iris: 0x383a2a, tint: [1, .92, .84], seed: 7, brow: [.062, .032, .016], browCount: .85 },
   mara: { ...person, age: .2, wet: .12, ruddy: .15, thin: .35, iris: 0x342114, tint: [.99, .94, .9], seed: 3, brow: [.036, .023, .015], browCount: .75, browWidth: .8 },
-  teo: { ...person, age: .08, stubble: .85, ruddy: .3, iris: 0x3b2715, tint: [.97, .9, .83], seed: 5, brow: [.026, .017, .011], browCount: .8, browWidth: .9 },
+  teo: { ...person, age: .08, stubble: .85, ruddy: .3, iris: 0x3b2715, tint: [.82, .74, .65], seed: 5, brow: [.026, .017, .011], browCount: .8, browWidth: .9 },
   ines: { ...person, age: .45, lines: .8, old: .3, spots: .2, thin: .3, ruddy: .15, rouge: .6, iris: 0x3e4b53, tint: [1.02, .96, .94], seed: 11, brow: [.055, .04, .03], browWidth: .42, browCount: .8 },
   oda: { ...person, age: 1, lines: 1.8, old: 1, spots: 1, ruddy: .95, thin: 1, watery: .4, rouge: .3, iris: 0x3a2a1a, tint: [1, .9, .82], seed: 9, brow: [.2, .155, .12], browWidth: .7, browCount: .4 }
 }

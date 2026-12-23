@@ -15,7 +15,7 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
   // Canvas height over the load, u and v in -1..1 across the cart.
   const top = (u, v) => hem + (h - hem - .36 + .4*gauss(u, -.54, .32) + .26*gauss(u, .42, .34)) *
     (1 - .13*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
-  const box = new T.BoxGeometry(2, 1, 2, 44, 16, 26)
+  const box = new T.BoxGeometry(2, 1, 2, 32, 10, 18)
   box.deleteAttribute('uv')
   box.deleteAttribute('normal')
   const g = mergeVertices(box)
@@ -86,7 +86,7 @@ export function washing(add, rod, from, to) {
   for (let i = 0; i < 12; i++) rod('trim', at(i/12).toArray(), at((i+1)/12).toArray(), .007, 0x777060, 4)
   const along = b.clone().sub(a).normalize(), yaw = Math.atan2(-along.z, along.x)
   const hang = (t, w, h, tint, shirt, seed) => {
-    const g = new T.PlaneGeometry(w, h, 24, 28).toNonIndexed()
+    const g = new T.PlaneGeometry(w, h, shirt ? 16 : 24, shirt ? 16 : 22).toNonIndexed()
     const p = g.attributes.position, keep = []
     for (let i = 0; i < p.count; i += 3) {
       let cx = 0, cy = 0
@@ -169,6 +169,8 @@ export function buildProps(group) {
         mesh.setMatrixAt(i, matrix.multiply(source.matrixWorld))
       })
       mesh.name = 'Rain District / ' + name
+      // Small things are left out of the wet ground's mirror: nobody can pick them out in it.
+      mesh.userData.skipDeckReflection = !['Barrel', 'wooden_crate'].includes(name)
       mesh.castShadow = mesh.receiveShadow = true
       mesh.computeBoundingSphere()
       group.add(mesh)

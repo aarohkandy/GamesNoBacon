@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createAutoSize, createGpuTimer } from './auto-size.js'
 import { mapId } from '../shared/arena.js'
 import { eyeHeight } from '../shared/physics.js'
 import { GEAR } from '../shared/gear.js'
@@ -71,11 +72,12 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
   const state = { time: 0, viewId: -1, height: 1.55, footY: 0, kick: 0, roll: 0, stride: 0, bob: 0, zoom: 0 }
   let currentQuality=quality, reduced=false, pixelLimit=0
+  const autoSize = createAutoSize(), timer = createGpuTimer(renderer.getContext()), seen = new Float32Array(16)
   let preset
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
     const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity) / (w * h)))
-    renderer.setPixelRatio(pixelRatio)
+    renderer.setPixelRatio(pixelRatio * autoSize.scale)
     renderer.setSize(w, h, false)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
@@ -199,10 +201,16 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     return flypast
   }
   function present(holding, dt) {
+    const e = camera.matrixWorld.elements
+    const moving = e.some((v, i) => Math.abs(v - seen[i]) > .001)
+    seen.set(e)
+    if (autoSize.update(dt, timer.ms, { burst: flash.busy, moving })) resize()
+    timer.begin()
     flash.update(dt, camera, renderer)
     const burn = flash.imprint()
     if (burn) lens.imprint(burn)
     lens.render(scene, camera, holding ? overlay : null, hands, dt)
+    timer.end()
   }
   // Campaign and practice: no match. pose = {x,y,z,yaw,pitch,roll}; y is eye height. light = LightState.
   function walk(pose, dt, light) {
@@ -239,6 +247,15 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     for (const o of culled) o.frustumCulled = true
     for (const o of hidden) o.visible = false
   }
+  // Hand every material to the driver at once and wait without blocking: it builds them side by side.
+  // Shaders drawn into a target differ from shaders drawn to the screen, and the night draws into the lens.
+  function precompile() {
+    const target = new THREE.WebGLRenderTarget(1, 1)
+    renderer.setRenderTarget(target)
+    const done = renderer.compileAsync(scene, camera)
+    renderer.setRenderTarget(null)
+    return done.finally(() => target.dispose())
+  }
   function shot(e, local) {
     effects.shot(e, local)
     flash.fire(e, local)
@@ -254,7 +271,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, walk, warm, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, walk, warm, precompile, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 

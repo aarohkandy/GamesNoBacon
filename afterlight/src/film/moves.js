@@ -24,25 +24,30 @@ export const moves = {
   // two faces over the lantern
   wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines
-  recording:{3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
+  recording:{2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
   // up from the desk to every lantern she ever charged rent on
   rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
   // straight down on the tag and the pencil
-  authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6)},
-  'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5)},
-  // from the water (+0.9 m by 02:11, so surface -1.15; the moored skiff starts at z 4.55), up over the roof edge at Sil's hand
-  'ferry-gap':{1:move(still([2, -.9, 4.35], [.8, -.5, 2.6]), still([1.85, -.82, 4.15], [.55, 1, .05]), 24, 7)},
+  authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6, {hide:['mara']})},
+  'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5, {hide:['mara']})},
   // the night market: the default shots cannot see the watchman or the slip
   stairs:{
     0:move(still([1.4, 2.1, 4.3], [0, 1.2, -2.6]), still([1.1, 1.95, 3.7], [0, 1.2, -2.9]), 36, 8),
     // held back: the watchman's face does not survive a close shot
-    2:move(still([-.9, 1.85, 1], [-1.75, 1.8, -3.2]), still([-1, 1.82, .6], [-1.75, 1.8, -3.2]), 32, 6),
+    2:move(still([-.9, 1.85, 1], [-1.75, 1.8, -3.2]), still([-1, 1.82, .6], [-1.75, 1.8, -3.2]), 32, 6, {hide:['mara']}),
   },
   // the hill stairs are what these lines are about: every one of them looks up the flight
   rush:{0:upStairs, 1:atSil, 2:upLeft, 3:upStairs},
   line:{0:upLeft, 1:atSil, 2:upStairs},
   undertow:{0:upStairs, 1:upLeft, 2:atSil},
+  // lines where someone stood in front of the speaker: the cameras the ray check found clear (shot-scenes.mjs, CURE)
+  'pump-cage':{
+    0:move(still([-.59, 1.65, -.64], [.43, 1.47, .68]), still([-.54, 1.64, -.57], [.43, 1.47, .68]), 26, 8),
+    1:move(still([.06, 1.68, 2.13], [.1, 1.5, -.13]), still([.06, 1.67, 2.02], [.1, 1.5, -.13]), 24, 8),
+  },
+  'pump-arcade':{2:move(still([-1.16, 1.92, -1.88], [.6, 1.34, .14]), still([-1.07, 1.89, -1.78], [.6, 1.34, .14]), 29, 8)},
+  'pump-ways':{5:move(still([2.65, 1.65, -.57], [.4, 1.48, -.13]), still([2.54, 1.64, -.55], [.4, 1.48, -.13]), 24, 8)},
   mooring:{0:move(still([1.3, 1.75, 3], [4.3, .85, 0]), still([1.65, 1.6, 2.55], [4.3, .85, .1]), 36, 7)},
 };
 
