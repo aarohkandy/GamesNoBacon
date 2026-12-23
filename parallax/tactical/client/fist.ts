@@ -16,6 +16,7 @@ export const FIST = {
   raisedY: .75, loweredY: .78, raisedMs: 200,  // palm height in picture heights; desk and lap hands do nothing
   fistMs: 250,          // the median of this long must be a fist, three fingers of four curled
   sureFist: 1.2,        // this tight, and a throw lost to blur still counts
+  shrunk: .75,          // an 'open' hand much smaller than the fist was is a fist half out of the picture
   armSize: .06,         // smaller than this (wrist to knuckle, picture heights) is a shape on a chin, not a fist
   riseMs: 250, openFrames: 2, openMs: 30,      // fist to open this fast, and stay open
   zWeight: 1,           // how much of MediaPipe's depth to use in distances. 0 = flat picture only
@@ -165,7 +166,7 @@ function createTrack(side: Side, cfg: FistConfig) {
     lows: [] as { t: number; o: number }[],
     raisedAt: -1, closedAt: -Infinity,
     recent: [] as { t: number; o: number; curled: number; max: number }[],  // the last fistMs of real frames
-    fist: [] as number[], fistX: 0, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
+    fist: [] as number[], fistX: 0, fistS: 0, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
     prev: 9, armedAt: -1, low: 9, lowAt: 0, limboAt: -1, giving: false,
     shield: false, flatAt: -1, burstAt: -Infinity, mergedOpen: 0,
   }
@@ -341,6 +342,7 @@ export function createFistDetector(options: FistOptions = {}) {
         track.fist = recent.filter(s => s.o < th.closed).map(s => s.o)
         track.fistAt = t
         track.fistX = seen.palm.x
+        track.fistS = seen.S
         track.low = median(track.fist)
         track.lows.push({ t, o })
         out.push({ type: 'close', hand: track.side, aim: track.aim, t })
@@ -365,7 +367,7 @@ export function createFistDetector(options: FistOptions = {}) {
         track.fist.push(o)
         if (track.fist.length > 30) track.fist.shift()
       }
-      if (o >= th.open && (track.opened || o - level >= cfg.rise)) {
+      if (o >= th.open && (track.opened || o - level >= cfg.rise) && seen.S >= cfg.shrunk * track.fistS) {
         if (!track.opened++) {
           track.openAt = t
           // the opening may be hidden by blur, but only an unmistakable fist is excused that

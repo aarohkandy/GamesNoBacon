@@ -16,6 +16,16 @@ let avenueOn=true
 export function setAvenueLamps(on) { avenueOn=on }
 export const avenueLit=() => avenueOn
 
+// Wall sconces: x, z, outward normal, height. Loose masonry is shaded toward them.
+export const sconceSites = [
+    [-8.5,18.03,1,0,3.03], [8.5,9,-1,0,3.22], [-8.5,-9.09,1,0,3.16],
+    [8.5,-13.31,-1,0,3.36], [-14.7,24,0,1,3.18], [13.93,23.8,0,1,3.23],
+    [-25.2,13,1,0,3.2], [21,12.8,1,0,3.14], [25.35,9.5,-1,0,3.41],
+    [-18.2,4.5,0,-1,3.2], [16.3,5,0,-1,3.24], [-28,-16.8,0,1,3.25],
+    [-19.46,-16.8,0,1,3.17], [19.25,-3.5,0,1,3.12], [29,-8.4,1,0,3.43],
+    [-17.6,-21.7,0,-1,3.18], [20.6,-22.55,0,1,3.12], [-15.55,-31.25,0,1,3.33]
+]
+
 function hardware(root, low, bulbs, faults) {
   const metal=new District(), glass=new District(), avenueGlass=new District()
   const sides=low?8:12
@@ -119,14 +129,7 @@ function hardware(root, low, bulbs, faults) {
     },11,.017,brass)
     lamp(x+dx,level,z+dz,.369*scale,.73,.099,1.19*x+.59*z,Math.abs(x+dx)<8.5 && z+dz>-26 && z+dz<23)
   }
-  for(const args of [
-    [-8.5,18.03,1,0,3.03], [8.5,9,-1,0,3.22], [-8.5,-9.09,1,0,3.16],
-    [8.5,-13.31,-1,0,3.36], [-14.7,24,0,1,3.18], [13.93,23.8,0,1,3.23],
-    [-25.2,13,1,0,3.2], [21,12.8,1,0,3.14], [25.35,9.5,-1,0,3.41],
-    [-18.2,4.5,0,-1,3.2], [16.3,5,0,-1,3.24], [-28,-16.8,0,1,3.25],
-    [-19.46,-16.8,0,1,3.17], [19.25,-3.5,0,1,3.12], [29,-8.4,1,0,3.43],
-    [-17.6,-21.7,0,-1,3.18], [20.6,-22.55,0,1,3.12], [-15.55,-31.25,0,1,3.33]
-  ]) sconce(args[0],args[1],args[2],args[3],args[4])
+  for(const args of sconceSites) sconce(args[0],args[1],args[2],args[3],args[4])
 
   // Bent upper extensions reuse the collision bases of the lamp standards.
   // The torn span leans over the stalled tram, leaving both crosswalks open.

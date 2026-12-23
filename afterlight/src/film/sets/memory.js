@@ -2,6 +2,7 @@
 // the sea-gate wheel. Everything else is silhouette.
 import * as T from 'three';
 import * as L from './lib.js';
+import { coat, mist } from './quay.js';
 
 const { box, cyl, rod, tube, rng, V } = L;
 const PI = Math.PI;
@@ -14,11 +15,13 @@ export default async function memory(kit) {
   const r = rng(9);
   const time = { value: 0 };
   const fog = new T.FogExp2(0x02090c, .085);
-  kit.pbr('gate', 'rusty_metal_02', 1.7, { color: 0x1c2224, roughness: .62, metalness: .4 });
+  kit.pbr('gate', 'rusty_metal_02', 1.7, { mean: [.075, .1, .105], roughness: .55, metalness: .4 });
+  kit.pbr('wool', 'hessian_230', .4, { color: 0x9a4a3c, roughness: 1, side: T.DoubleSide });
+  kit.std('paper', { color: 0xc8c0aa, roughness: .9, side: T.DoubleSide });
   kit.pbr('wheelRed', 'rusty_painted_metal', 1.3, { color: 0xb05048, roughness: .32, metalness: .35 });
   kit.std('black', { color: 0x020303, roughness: .9 });
 
-  batch.add('stone', box(14, .2, 14), { p: [0, -.45, -2], tint: 0x333a3c });
+  batch.add('stone', box(14, .2, 14), { p: [0, -.45, -2], tint: 0x8a9698 });
   // The gate: riveted plates between girders.
   for (let x = -4.5; x <= 4.5; x += 1.5) {
     batch.add('gate', box(.2, 6, .28), { p: [x, 2.6, -4.6] });
@@ -39,8 +42,8 @@ export default async function memory(kit) {
   }
   for (const x of [2.75, 3.15]) rod(batch, 'iron', [x, 0, -4.2], [x, 4.6, -4.2], .028);
   for (let y = .3; y < 4.5; y += .3) rod(batch, 'iron', [2.75, y, -4.2], [3.15, y, -4.2], .018);
-  batch.add('brick', box(.5, 6, 8), { p: [-5.4, 2.6, -1], tint: 0x4a4644 });
-  batch.add('brick', box(.5, 6, 8), { p: [5.4, 2.6, -1], tint: 0x4a4644 });
+  batch.add('brick', box(.5, 6, 8), { p: [-5.4, 2.6, -1], tint: 0xb0a49c });
+  batch.add('brick', box(.5, 6, 8), { p: [5.4, 2.6, -1], tint: 0xb0a49c });
 
   // The wheel on its spindle, facing her.
   const W = V(0, 1.12, -.9), R = .56;
@@ -61,7 +64,18 @@ export default async function memory(kit) {
   spin.build(wheel);
   group.add(wheel);
 
+  // Her mother's red coat, still on the hook by the ladder.
+  coat(batch, [2.45, 1.75, -4.3], 0);
   batch.build(group);
+  // A child's paper boat and one small shoe, lifted by the rising water.
+  const adrift = new T.Group(), drift = L.createBatch(kit);
+  const hull = new T.ConeGeometry(.11, .34, 4).rotateZ(PI / 2).scale(1, .42, .7);
+  drift.add('paper', hull, { p: [.62, .02, .45], r: [0, .5, 0] });
+  drift.add('paper', new T.ConeGeometry(.07, .13, 4), { p: [.62, .09, .45], r: [0, .5, 0], s: [1, 1, .25] });
+  drift.add('wool', box(.11, .07, .24), { p: [1.05, 0, .1], r: [.1, -.8, .12] });
+  drift.add('wool', cyl(.05, .055, .07, 12), { p: [1.11, .06, .045], r: [.1, -.8, .12] });
+  drift.build(adrift);
+  group.add(adrift);
   L.blockers(kit, group, [[11, 6, .4, 0, 3, -4.6], [.5, 6, 8, -5.4, 3, -1], [.5, 6, 8, 5.4, 3, -1]]);
 
   // Lamps: two high and hot behind the grating, one low and dying by the wall.
@@ -71,26 +85,26 @@ export default async function memory(kit) {
   lampBatch.build(group);
   const practicals = [high, side];
 
-  group.add(new T.HemisphereLight(0x1d4450, 0x020303, .45));
-  const back = new T.DirectionalLight(0x58a0b8, 1.1);
+  group.add(new T.HemisphereLight(0x35707c, 0x18140f, 1.5));
+  const back = new T.DirectionalLight(0x6fb0c4, 1.5);
   back.position.set(4, 5, -3);
   group.add(back);
-  const key = L.createSpotKey({ color: 0xffa24a, intensity: 130, distance: 12, angle: .6 });
+  const key = L.createSpotKey({ color: 0xffc084, intensity: 130, distance: 12, angle: .6 });
   key.position.set(-1.9, 4.6, -2.3);
   key.target.position.set(.15, .5, -.5);
   group.add(key, key.target);
   // Cold light pooled against the gate, so wheel and people read as shapes in front of it.
-  const gateLight = new T.PointLight(0x3f8ba6, 14, 7, 2);
+  const gateLight = new T.PointLight(0x58a8c0, 22, 9, 2);
   gateLight.position.set(-.4, 2.3, -3.6);
   group.add(gateLight);
-  const red = new T.PointLight(0xff5a2a, 2.2, 4, 2);
-  red.position.set(1.1, 1.5, .2);
-  group.add(red);
+  const spill = new T.PointLight(0xffc084, 3, 5, 2);
+  spill.position.set(1.1, 1.5, .2);
+  group.add(spill);
 
   // Hard shafts: soft-edged cones of lit spray.
   const shaftMaterial = kit.own(new T.ShaderMaterial({
     name: 'shaft', transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
-    uniforms: { wetTime: time, tint: { value: new T.Color(0xffb266) }, strength: { value: .2 } },
+    uniforms: { wetTime: time, tint: { value: new T.Color(0xffc084) }, strength: { value: .2 } },
     vertexShader: `varying vec2 vUv; varying vec3 n, view, wPos; void main(){ vUv = uv; wPos = (modelMatrix*vec4(position,1.)).xyz;
       n = normalize(mat3(modelMatrix)*normal); view = cameraPosition - wPos; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
     fragmentShader: `uniform float wetTime, strength; uniform vec3 tint; varying vec2 vUv; varying vec3 n, view, wPos;
@@ -118,11 +132,12 @@ export default async function memory(kit) {
 
   const mirror = L.createMirror(kit, .2, kit.quality === 'low' ? 480 : 640, kit.quality === 'low' ? 270 : 360);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .35 })));
-  const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x020a0e, 0x010406] });
+  const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x123440, 0x071820] });
   // Water sheeting off the gantry.
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 1700, area: 12, height: 5, floor: 0 });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-3, 3, -4.3, 1.5, .1], count: 260 });
-  group.add(water, rain, splashes);
+  const haze = mist(kit, { time, lamps: lampSet, fog, y: .5, rects: [[-5, 5, -4.4, -1.6]], density: .24 });
+  group.add(water, rain, splashes, haze);
 
   let since = null;
   return {
@@ -133,13 +148,15 @@ export default async function memory(kit) {
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
     light() {}, // nine years ago: its clock does not move
-    hide: [water, rain, splashes, ...shafts],
+    hide: [water, rain, splashes, haze, ...shafts],
     tick(t) {
       since ??= t;
       const level = Math.min(.52, .06 + (t - since) * .018);
       water.position.y = level + .02 * Math.sin(t * 1.7);
       splashes.material.uniforms.origin.value.y = water.position.y + .01;
       mirror.height = water.position.y;
+      adrift.position.y = water.position.y + .03;
+      adrift.rotation.y = .02 * Math.sin(t * .7);
       wheel.rotation.z = -.35 * Math.min(12, t - since) - .06 * Math.sin(t * 2.1);
     },
     anchors: {

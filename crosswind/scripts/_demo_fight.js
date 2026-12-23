@@ -114,14 +114,14 @@ try {
   const count = Math.floor((plan.end - plan.start) / 3), mid = Math.ceil(count / 2)
   const [from, to] = half ? [mid, count] : [0, mid]
   for (let i = 0; i < (half ? to : count); i++) {
-    const shoot = i >= from && i < to
-    const s = await page.evaluate(([i, d]) => window.demoFrame(i, d), [i, i >= from - 6 && i < to])
+    const shoot = i >= from && i < to && !process.env.SOUND
+    const s = await page.evaluate(([i, d]) => window.demoFrame(i, d), [i, !process.env.SOUND && i >= from - 6 && i < to])
     if (!shoot) continue
     await page.screenshot({ path: out + '/frames/' + String(i).padStart(4, '0') + '.jpg', type: 'jpeg', quality: 90, timeout: 120000 })
     if (i % 10 === 0) console.log(i, count, s.alive)
   }
   if (!half) {
-    writeFileSync(out + '/sfx.pcm', Buffer.from(await page.evaluate(s => window.demoSound(s), count / 10), 'base64'))
+    writeFileSync(out + '/sfx.json', JSON.stringify(await page.evaluate(s => window.demoSound(s), count / 10)))
     console.log('sound done')
   }
 } finally {

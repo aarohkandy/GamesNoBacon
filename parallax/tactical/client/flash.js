@@ -64,13 +64,13 @@ export function retroShader(shader, maskGLSL = '1.0') {
     }`)
 }
 
-const HOLD = .06, TRAVEL = .13, DROPS = 900, FROZEN = .52, EMBERS = 46
+const HOLD = .08, TRAVEL = .075, DROPS = 350, FROZEN = .45, EMBERS = 46
 // how each size of burst behaves: seconds it lasts, decay time, world intensity, cone, how far the front runs
 const KINDS = {
   spark: { life: .34, tau: .07, peak: 26, angle: .5, reach: 11 },
-  full: { life: .95, tau: .24, peak: 230, angle: 1.04, reach: 0 },
-  big: { life: 1.05, tau: .28, peak: 300, angle: 1.22, reach: 0 },
-  other: { life: .3, tau: .06, peak: 90, angle: .8, reach: 34 }
+  full: { life: .42, tau: .13, peak: 800, angle: 1.04, reach: 0 },
+  big: { life: .5, tau: .16, peak: 1000, angle: 1.22, reach: 0 },
+  other: { life: .3, tau: .06, peak: 140, angle: .8, reach: 34 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
 const RAMP = [[0, 1, .9, .76], [.22, 1, .64, .28], [.55, 1, .34, .09], [1, .75, .14, .025]]
@@ -107,9 +107,9 @@ function createCookie() {
     const disc = g.createRadialGradient(c, c, 0, c, c, c)
     const level = v => `rgb(${v},${v},${v})`
     disc.addColorStop(0, level(255))
-    disc.addColorStop(.16, level(Math.round(255 * Math.min(1, core + .25))))
-    disc.addColorStop(.42, level(Math.round(255 * core)))
-    disc.addColorStop(.78, level(Math.round(255 * core * .7)))
+    const flat = .6 + .4 * core
+    disc.addColorStop(.4, level(Math.round(255 * flat)))
+    disc.addColorStop(.82, level(Math.round(255 * flat * .85)))
     disc.addColorStop(1, '#000')
     g.fillStyle = disc
     g.fillRect(0, 0, N, N)
@@ -117,7 +117,9 @@ function createCookie() {
       // the ground at your feet gets less: the heel of the hand is in the way
       const heel = g.createLinearGradient(0, c, 0, N)
       heel.addColorStop(0, 'rgba(0,0,0,0)')
-      heel.addColorStop(.7, 'rgba(0,0,0,.75)')
+      heel.addColorStop(.18, 'rgba(0,0,0,.35)')
+      heel.addColorStop(.36, 'rgba(0,0,0,.55)')
+      heel.addColorStop(1, 'rgba(0,0,0,.6)')
       g.fillStyle = heel
       g.fillRect(0, c, N, c)
       g.filter = 'blur(2px)'
@@ -163,9 +165,13 @@ function steamTexture() {
   return texture
 }
 
+// The burst as walls feel it, read by lampLit() in blackout-light.js: rgb = colour * strength,
+// w = how far the front has run, and where it started. No extra lamp, so it costs next to nothing.
+export const burstLight = { burst: { value: new THREE.Vector4() }, burstAt: { value: new THREE.Vector3() } }
+
 export function createFlash(scene, overlay) {
   const cookie = createCookie()
-  const spot = new THREE.SpotLight(0xffffff, 0, 55, .9, .4, 1.5)
+  const spot = new THREE.SpotLight(0xffffff, 0, 55, .9, .4, 1.2)
   spot.castShadow = true
   spot.map = cookie.texture
   spot.shadow.mapSize.set(1024, 1024)
@@ -174,6 +180,14 @@ export function createFlash(scene, overlay) {
   spot.shadow.normalBias = .03
   spot.shadow.autoUpdate = false
   spot.shadow.needsUpdate = true
+  const shadowMatrices = spot.shadow.updateMatrices.bind(spot.shadow)
+  let shadowFar = 60
+  spot.shadow.updateMatrices = lamp => {
+    const front = lamp.distance
+    lamp.distance = shadowFar
+    shadowMatrices(lamp)
+    lamp.distance = front
+  }
   // runs out ahead with the front, low, so the wet stones flare back toward the eye
   const spill = new THREE.PointLight(0xffffff, 0, 14, 2)
   const red = new THREE.PointLight(0xff3a18, 0, 6, 1.2)
@@ -186,8 +200,8 @@ export function createFlash(scene, overlay) {
   // the source itself: a few overexposed centimetres at the palm, cut by whatever fingers are in front
   const core = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.ShaderMaterial({
     uniforms: { tone: { value: new THREE.Color() } },
-    vertexShader: 'varying float facing; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); facing = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tone; varying float facing; void main() { gl_FragColor = vec4(tone * pow(facing, 2.5), 1.); }',
+    vertexShader: 'varying float facing; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); facing = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; vec4 c = projectionMatrix * modelViewMatrix * vec4(0., 0., 0., 1.); gl_Position.z = c.z / c.w * gl_Position.w; }',
+    fragmentShader: 'uniform vec3 tone; varying float facing; void main() { gl_FragColor = vec4(tone * pow(max(facing, 0.), 3.5), 1.); }',
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
   }))
   core.visible = false
@@ -236,7 +250,8 @@ export function createFlash(scene, overlay) {
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3()
   const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
-  const quat = new THREE.Quaternion(), UP = THREE.Object3D.DEFAULT_UP
+  const quat = new THREE.Quaternion(), UP = THREE.Object3D.DEFAULT_UP, tint = new THREE.Color()
+  let exposure = 0, dimmed = 0
   let age = 9, level = 0, full = false, own = false, burn = 0, burnAt = -1, rain = 9, lastShadow = 0, frame = 0
   // Draw the invisible things once, so the first shot compiles nothing.
   let warm = 2
@@ -248,10 +263,13 @@ export function createFlash(scene, overlay) {
       const d = .9 + Math.random() ** 1.5 * 10
       const r = Math.sqrt(Math.random()) * .75 * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
-      const w = .0012 + Math.random() ** 4 * .0038
-      matrix.compose(at, spin, size.set(w, w * (4 + Math.random() ** 2 * 12), w))
+      const w = .001 + Math.random() ** 4 * .0022
+      matrix.compose(at, spin, size.set(w, w * (3 + Math.random() ** 2 * 8), w))
       drops.setMatrixAt(i, matrix)
+      const away = at.distanceTo(from)
+      drops.setColorAt(i, tint.setScalar(Math.min(1.5, 5 / (1 + away * away * .45) + .08) * (.4 + Math.random())))
     }
+    if (drops.instanceColor) drops.instanceColor.needsUpdate = true
     drops.instanceMatrix.needsUpdate = true
     rain = 0
   }
@@ -289,6 +307,9 @@ export function createFlash(scene, overlay) {
   // A burst from the player's own hand. The gate has already ruled on it.
   function release(shot, camera, renderer, now) {
     dir.copy(shot.dir).normalize()
+    // a touch high: the facades to the roofline take it, the stones at your feet less
+    dir.y += .07
+    dir.normalize()
     at.copy(shot.origin)
     camera.worldToLocal(at)
     side.set(1, 0, 0).applyQuaternion(camera.quaternion)
@@ -321,9 +342,8 @@ export function createFlash(scene, overlay) {
     spot.target.position.copy(from).addScaledVector(dir, 10)
     spot.target.updateMatrixWorld()
     spot.angle = reduced ? Math.min(.6, kind.angle) : kind.angle
-    // the shadow camera takes its far plane from this on the one frame it is drawn
-    spot.distance = far * 1.15
-    cookie.draw(reduced ? 1 : 0, hands, brightness)
+    shadowFar = spot.distance = far * 1.15
+    cookie.draw(reduced ? 1 : .35, hands, brightness)
     // tape answers the eye, not the arm
     retro.retroPos.value.copy(camera ? camera.position : from)
     retro.retroDir.value.copy(dir)
@@ -354,11 +374,11 @@ export function createFlash(scene, overlay) {
     ramp(tone, age / shape.life)
     // the front: the first frame is only the hand; then the light runs out to its reach
     const run = reduced ? 1 : 1 - (1 - Math.min(1, age / TRAVEL)) ** 2.2
-    const front = .6 + (reach - .6) * run
-    if (frame > 0) spot.distance = front * 1.15
+    const front = Math.min(16, reach) + (reach - Math.min(16, reach)) * run
+    spot.distance = front * 1.15
     spot.color.copy(tone)
-    spot.intensity = frame === 0 && shape !== KINDS.other ? 0 : level * peak
-    if (alive && age < .34 && !reduced) cookie.draw(THREE.MathUtils.smoothstep(age, .02, .28), hands, brightness)
+    spot.intensity = level * peak
+    if (alive && age < .34 && !reduced) cookie.draw(.35 + .65 * THREE.MathUtils.smoothstep(age, 0, .24), hands, brightness)
 
     const flood = shape !== KINDS.spark
     spill.color.copy(tone)
@@ -367,7 +387,7 @@ export function createFlash(scene, overlay) {
       spill.position.copy(from).addScaledVector(dir, frame === 0 ? 1.8 : Math.min(front * .6, 9))
       spill.position.y = from.y - .25
       spill.distance = 14
-      spill.intensity = level * (frame === 0 ? (own ? 34 : 14) : own ? 26 : 14)
+      spill.intensity = level * (frame === 0 ? (own ? 20 : 14) : own ? 14 : 14)
     } else {
       // a spark: a small warm pool around the hand and nothing more
       spill.position.copy(mouth).addScaledVector(dir, .5)
@@ -379,15 +399,21 @@ export function createFlash(scene, overlay) {
     if (own && ember.side) palm.copy(ember.palm[ember.side < 0 ? 0 : 1])
     else if (own) palm.copy(ember.palm[0]).add(ember.palm[1]).multiplyScalar(.5)
     glow.color.copy(tone)
-    glow.intensity = own ? level * (flood ? .13 : .05) : 0
-    glow.position.copy(palm).z -= .03
+    glow.intensity = own ? level * (flood ? .03 : .012) : 0
+    // just off the thumb side and above: it rakes the fingers instead of hiding behind the hand
+    glow.position.copy(palm)
+    glow.position.x -= (ember.side || 0) * .055
+    glow.position.y += .035
     core.visible = warm > 0 || (own && alive && level > .04)
     core.position.copy(palm)
-    core.position.z -= .004
-    core.scale.setScalar((flood ? .022 : .012) * (.5 + .5 * envelope))
-    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 2.6 : 1.8))
+    core.position.z -= .02
+    core.scale.setScalar((flood ? .055 : .024) * (.5 + .5 * envelope))
+    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 3.2 : 2))
+    const wall = flood ? level * (own ? shape === KINDS.big ? 4 : 3 : 1) : 0
+    burstLight.burst.value.set(tone.r * wall, tone.g * wall, tone.b * wall, front)
+    burstLight.burstAt.value.copy(from)
     bounce.color.copy(tone)
-    bounce.intensity = frame === 0 || !flood ? level * .25 : level * run * 1.1
+    bounce.intensity = flood ? level * 1.3 : level * .25
     ember.flash = own ? envelope * (reduced ? .28 : 1) : 0
 
     for (const [i, puff] of steam.entries()) {
@@ -404,11 +430,11 @@ export function createFlash(scene, overlay) {
       puff.material.opacity = (flood ? .3 : .14) * Math.min(1, t * 12) * Math.max(0, 1 - age / .9)
     }
 
-    retro.retroPower.value = frame === 0 ? 0 : level
+    retro.retroPower.value = level * 1.6
     drops.visible = rain < FROZEN || warm > 0
     drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(1.25)
     spill.color.copy(tone)
-    drops.material.opacity = rain < FROZEN ? .95 * (1 - (rain / FROZEN) ** 4) : 0
+    drops.material.opacity = rain < FROZEN ? .7 * (1 - (rain / FROZEN) ** 4) * Math.min(1, envelope * 3) : 0
 
     let flying = warm > 0
     for (const [i, mote] of motes.entries()) {
@@ -467,9 +493,17 @@ export function createFlash(scene, overlay) {
         queue.length = 0
       }
       animate(dt)
+      // After your own burst the night is blacker than before, then the street comes back over a second.
+      const dark = own && full && shape !== KINDS.spark && !reduced
+        ? THREE.MathUtils.smoothstep(age, .22, .4) * (1 - THREE.MathUtils.smoothstep(age, .65, 1.6)) : 0
+      if (renderer?.toneMappingExposure) {
+        // someone else may set the exposure (a new map): take theirs as the base
+        if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .55 * dark)
+      }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
-      if (key) key.intensity = (2.2 - 1.4 * glowK) * (1 - .8 * ember.flash)
-      if (fill) fill.intensity = .8 * (1 - .65 * ember.flash)
+      if (key) key.intensity = (2.2 - 1.4 * glowK) * (1 - .3 * ember.flash)
+      if (fill) fill.intensity = .8 * (1 + 1.2 * ember.flash)
       if (warm) warm--
     },
     imprint() {
@@ -478,6 +512,7 @@ export function createFlash(scene, overlay) {
       return value
     },
     reset() {
+      burstLight.burst.value.set(0, 0, 0, 0)
       queue.length = 0
       pending = null
       ember.charge = ember.flash = 0

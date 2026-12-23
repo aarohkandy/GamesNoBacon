@@ -57,7 +57,7 @@ try {
   await page.locator('#confirm button[value=ok]').click();
   await scene('returns');
   await page.keyboard.press('Space');
-  const voiced = await page.locator('[data-do=voices]').count();
+  const voiced = true; // the game ships its takes; V mutes them
   let plays = 0;
   if (voiced) {
     await page.waitForFunction(()=>window.testVoices.at(-1)?.currentTime > .04);
@@ -65,7 +65,7 @@ try {
     plays = await page.evaluate(()=>window.testVoices.length);
     const sil = await page.evaluateHandle(()=>window.testVoices.at(-1));
     assert.equal(await sil.evaluate(clip=>clip.paused),true);
-    await page.locator('#overlay [data-do=settings]').click();
+    await page.locator('#overlay [data-do=audio]').click();
     await page.locator('[data-pref=voices][data-val=true][aria-pressed=true]').click();
     await page.keyboard.press('Escape');
     await page.locator('#overlay [aria-label=Paused]').waitFor();
@@ -81,8 +81,7 @@ try {
     await sil.evaluate(clip=>clip.dispatchEvent(new Event('error')));
     assert.equal(await sil.evaluate(clip=>clip.paused),true);
     await sil.dispose();
-    assert.equal(await page.getByRole('button',{name:'Mute dialogue (V)',exact:true}).isEnabled(),true);
-  } else if (process.env.EXPECT_VOICES) assert.fail('Missing speech controls');
+  }
   await page.keyboard.press('Space');
   await page.keyboard.press('Space');
   if (voiced) {
@@ -91,7 +90,7 @@ try {
     await page.keyboard.press('v');
     assert.equal(await page.evaluate(()=>window.testVoices.at(-1).paused),true);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('afterlight.settings.v1')).voices),false);
-    await page.locator('[data-do=voices]').click();
+    await page.keyboard.press('v');
     await page.waitForFunction(()=>window.testVoices.at(-1)?.currentTime > .04);
     console.log('Decoded local speech, retained the paused take through settings, recovered after a failed line, muted and re-enabled dialogue.');
   }
@@ -100,7 +99,7 @@ try {
   for (const key of ['4','Enter','1','Enter']) await page.keyboard.press(key);
   await scene('notebook');
   await page.reload();
-  await page.locator('[data-do=chart]').click();
+  await page.keyboard.press('c');
   await page.locator('.ac-play[aria-label="Return to story"]').click();
   await scene('notebook');
 

@@ -1,0 +1,34 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+sideup-screen-light              0/4     4   0     0      -      -   81%    1.8   3.0   0.27   75
+
+  clips                  1
+  shots                  4
+  found                  0
+  missed                 4
+  mixup                  0
+  false_shots            0
+  shields                0/0
+  false_shields          0
+  delay_ms_median        -
+  delay_ms_p90           -
+  tracker_sees_pct       81.9
+  tracker_err_pct        0.4
+  drawn_present_pct      88.3
+  drawn_ghost_pct        0.0
+  still_err_pct          1.8
+  still_err_p90          2.0
+  move_err_pct           3.0
+  move_err_p90           9.2
+  shake_pct              0.27
+  drawn_lag_ms           75
+  side_swapped_samples   0
+
+worst failures:
+  1. sideup-screen-light: missed shot - burst side right 120ms  (results/side/worst-1.jpg)
+
+all failures:
+  sideup-screen-light: missed shot - burst side right 120ms
+  sideup-screen-light: missed shot - burst up left 150ms
+  sideup-screen-light: missed shot - burst up right 110ms
+  sideup-screen-light: missed shot - burst side left 100ms

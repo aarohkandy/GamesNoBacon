@@ -8,6 +8,7 @@ import { loadHumans } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
+import { stillShadows } from './still-shadows.js'
 
 const { damp, lerp } = THREE.MathUtils
 const presets = {
@@ -62,6 +63,7 @@ export async function createRenderer(canvas, quality) {
   key.shadow.bias = -.00016
   key.shadow.normalBias = .028
   key.shadow.radius = 1.55
+  if (storm) stillShadows(renderer, key)
   const hemi = new THREE.HemisphereLight(alpine ? 0xc4d9ff : 0xe2f2ff, alpine ? 0x9ea9bb : 0xdec1a6, 1.75)
   scene.add(key, key.target, hemi)
 
@@ -103,7 +105,7 @@ export async function createRenderer(canvas, quality) {
     ])
     buildArena(scene, quality)
     weather = buildScenery(scene, quality)
-    configureCapeLighting(scene, overlay, key, hemi)
+    configureCapeLighting(scene, overlay, key, hemi, renderer)
   }
   await loadHumans()
   const rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
@@ -155,6 +157,45 @@ export async function createRenderer(canvas, quality) {
   }
   settings(quality)
   window.addEventListener('resize', resize)
+  // Everything a match can show is built, compiled and sent to the GPU behind the loading
+  // screen: one frame with nothing hidden or culled. Otherwise each arrives mid-fight as a hitch.
+  function warm() {
+    for (let i = 0; i < 10; i++) {
+      const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
+      squad.add(avatar.group)
+      district?.rim?.(avatar.group)
+      for (const gun in GEAR) avatar.update({ id: i + 1, gun, alive: true }, .016)
+    }
+    for (const gun in GEAR) rig.update({ id: 0, gun, mapId }, .016)
+    effects.warm()
+    caps.spin({ x: 0, y: 0, z: 0, tx: 0, ty: 2, tz: 1 })
+    camera.updateMatrixWorld()
+    district?.update(0, camera)
+    const was = []
+    for (const root of [scene, overlay]) root.traverse(o => {
+      // Lights keep their state: their number is compiled into every material.
+      if (o.isLight) return
+      was.push([o, o.visible, o.frustumCulled])
+      o.visible = true
+      o.frustumCulled = false
+    })
+    renderer.shadowMap.needsUpdate = true
+    if (district) {
+      district.reflect()
+      district.draw(0)
+    } else {
+      renderer.clear()
+      renderer.render(scene, camera)
+    }
+    renderer.clearDepth()
+    renderer.render(overlay, hands)
+    for (const [o, visible, culled] of was) {
+      o.visible = visible
+      o.frustumCulled = culled
+    }
+    caps.clear()
+  }
+  warm()
   function aimCamera(view, dt, look, age) {
     const direct = state.viewId !== view.id
     if (direct) {
@@ -242,7 +283,9 @@ export async function createRenderer(canvas, quality) {
     const dark = changes(game, state.time, camera)
     lamps?.setAvenueLamps(!dark)
     const flash = district?.update(state.time, camera, game?.tram) ?? 0
-    if (game && state.time >= shadowAt) {
+    // The mirror and the shadow map never share a frame unless the shadow is long overdue.
+    const mirrored = district?.reflect()
+    if (game && state.time >= shadowAt && (!mirrored || state.time >= shadowAt + .05)) {
       renderer.shadowMap.needsUpdate = true
       shadowAt = state.time + (currentQuality === 'low' ? .095 : currentQuality === 'medium' ? .045 : .018)
     }

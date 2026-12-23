@@ -41,7 +41,7 @@ function armOut(rest, model) {
   const half = Math.abs(rest.upperarm_l?.p.x ?? .2);
   let coat = false;
   model.traverse(o => { if (/coat_skirt/.test(o.name)) coat = true; });
-  return Math.max(0, (.2 - half) * 110) + (coat ? 5 : 0);
+  return Math.max(0, (.2 - half) * 110) + (coat ? 9 : 0);
 }
 
 const cache = new WeakMap();

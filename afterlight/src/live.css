@@ -3,8 +3,10 @@
 .live-world.ready {opacity:1}
 .viewfinder {touch-action:none;outline:none}
 .lantern-world .viewfinder {cursor:grab}
-.world-loading {display:flex;align-items:center;justify-content:center;flex-direction:column;gap:17px;background:#041317ba;color:#ffc685;pointer-events:none;animation:fade-in .24s ease-out}
-.world-loading .glyph {width:42px;height:42px;animation:pulse 1.3s alternate infinite}
+/* loading keeps the last picture and says where we are, small, in the corner */
+.world-loading {display:flex;align-items:flex-end;justify-content:flex-start;padding:var(--edge) var(--pad);gap:10px;color:#e8d2a8;pointer-events:none;animation:fade-in .6s .4s both}
+.world-loading .glyph {width:18px;height:18px;animation:pulse 1.3s alternate infinite}
+.world-loading .eyebrow {font:400 clamp(13px,1vw,18px)/1.4 var(--serif);letter-spacing:.04em;text-transform:none;color:#e8d2a8;text-shadow:0 1px 6px #000}
 @keyframes pulse {from{opacity:.48}to{opacity:1}}
 .lamp-ui {pointer-events:none;background:linear-gradient(90deg,#020a0dcb,#0311158c 29%,transparent 62%),linear-gradient(180deg,#02090bbb,transparent 18%,transparent 84%,#02090b99)}
 .lamp-ui button {pointer-events:auto}

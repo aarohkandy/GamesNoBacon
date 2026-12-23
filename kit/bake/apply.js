@@ -155,9 +155,6 @@ export async function applyBake(set, url, renderer) {
     return tint.multiplyScalar(gain.lamp / bake.ref.power);
   }
 
-  // The lantern halo sprites read as orange discs pasted behind each lamp: off (material, so set.light can't undo it).
-  set.group.traverse(o => { if (o.isSprite && o.renderOrder === 6 && !bake.config.halos) o.material.visible = false; });
-
   // Live lamps that stand in for baked ones (Crosswind's two nearest): no second helping of diffuse.
   for (const l of set.muted ?? []) l.decay = MARK;
 

@@ -2,7 +2,7 @@ import { sites as capeSites } from '../shared/cape.js'
 import { boxes as ridgeBoxes } from '../shared/ridge.js'
 import { rooms } from '../shared/storm.js'
 import { roadEdge, streetHeight } from './rainstreet-height.js'
-import { sampleGrain } from './rainstreet-maps.js'
+import { groundAt } from './rainstreet-maps.js'
 
 const decks = ridgeBoxes.filter(b => b.kind === 'canopy')
 const inside = (b, x, z) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2
@@ -17,24 +17,6 @@ const curbDrains = [-31,-20,-8,6.1,17.4,23.7,32.2]
 
 // The open hydrant (city-changes.js) puts ankle water on this stretch.
 export const flood = { zone: null }
-
-function falloff(inner, outer, d) {
-  const t = Math.max(0, Math.min(1, (d - inner) / (outer - inner)))
-  return 1 - t * t * (3 - 2 * t)
-}
-
-// Same water mask as rainstreet-reflection. Reserve the splash for the deeper
-// part of the pool so a thin reflective film still sounds like damp asphalt.
-function pooled(x, z) {
-  const u = x * .139 + .17, v = z * .139 + .47
-  const depth = sampleGrain(x * .051, z * .051) * .64 +
-    sampleGrain(u, v) * .27 + sampleGrain(u, v, 1) * .09
-  const lateral = Math.abs(x)
-  const tram = falloff(.08, .39, Math.abs(lateral - .72))
-  const wheel = falloff(.02, .26, Math.abs(lateral - 3.38))
-  const gutter = falloff(.15, .88, Math.abs(lateral - 6.32))
-  return depth + gutter * .12 - (tram + wheel) * .055 > .55
-}
 
 export function surfaceAt(mapId, x, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return undefined
@@ -66,5 +48,6 @@ export function surfaceAt(mapId, x, z) {
   if (Math.abs(Math.abs(x) - (roadEdge - .24)) < .28) {
     for (const cz of curbDrains) if (Math.abs(z - cz) < .46) return 'metal'
   }
-  return pooled(x, z) ? 'puddle' : 'asphalt'
+  // Same field the street shader draws. Splash only where the water has depth.
+  return groundAt(x, z) > .53 && groundAt(x, z, 1) < .5 ? 'puddle' : 'asphalt'
 }

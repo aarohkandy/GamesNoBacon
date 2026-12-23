@@ -81,21 +81,21 @@ const rim = `#include <lights_fragment_end>
   #endif
   totalEmissiveRadiance += light * edge;
 }`
-export function lift(material, floor = 0.08) {
+export function lift(material, floor = 0.08, far = 0.45) {
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       // Across a street, haze and dark backgrounds swallow him: lift more with range.
       float reach = smoothstep(8.0, 28.0, length(vViewPosition));
       totalEmissiveRadiance = totalEmissiveRadiance * (1.0 + 2.0 * reach)
-        + diffuseColor.rgb * (${floor.toFixed(3)} + 0.45 * reach) + vec3(0.004, 0.005, 0.007);`)
+        + diffuseColor.rgb * (${floor.toFixed(3)} + ${far.toFixed(3)} * reach) + vec3(0.004, 0.005, 0.007);`)
       // And most of the haze is taken back off him, so his shape stays solid.
       .replace('#include <fog_fragment>', `vec3 clear = gl_FragColor.rgb;
       #include <fog_fragment>
       gl_FragColor.rgb = mix(gl_FragColor.rgb, clear, 0.75 * smoothstep(6.0, 22.0, length(vViewPosition)));`)
       .replace('#include <lights_fragment_end>', rim)
   }
-  material.customProgramCacheKey = () => 'player-floor-' + floor
+  material.customProgramCacheKey = () => 'player-floor-' + floor + '-' + far
   return material
 }
 
@@ -115,7 +115,7 @@ export function fold(geometry, slot, joints) {
       const t = THREE.MathUtils.clamp((waist - y) / (waist - hem), 0, 1)
       const a = Math.atan2(x, z)
       const wave = Math.sin(a * 9 + 1.6 * Math.sin(y * 7 + a)) * 0.7 + Math.sin(a * 5 + 1.9) * 0.3
-      push = 0.006 + 0.014 * t + (0.006 + 0.022 * t) * wave
+      push = 0.004 + (0.004 + 0.016 * t) * wave
       shade = 1 + 0.42 * wave - 0.35 * THREE.MathUtils.smoothstep(t, 0.72, 1)
       if (z > 0 && Math.abs(x - 0.025) < 0.014) shade *= 0.4
       if (Math.abs(z) < 0.012) shade *= 0.6
@@ -140,7 +140,30 @@ export function fold(geometry, slot, joints) {
     colour.fill(Math.max(0.2, shade), i * 3, i * 3 + 3)
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+  if (slot === 'wool') cut(geometry, joints)
   geometry.computeVertexNormals()
+}
+
+// Break the cone: pinched at the belt, a skirt that hangs narrow and short, and
+// split up the front so the legs show.
+function cut(geometry, { waist, hem, depth }) {
+  const p = geometry.getAttribute('position')
+  const skirt = y => THREE.MathUtils.clamp((waist - y) / (waist - hem), 0, 1)
+  const front = i => p.getY(i) < waist - 0.05 && p.getZ(i) > depth + 0.02
+  const index = geometry.index.array, kept = []
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = [index[t], index[t + 1], index[t + 2]]
+    const straddles = corners.some(i => p.getX(i) > 0) && corners.some(i => p.getX(i) <= 0)
+    if (!(straddles && corners.every(front))) kept.push(...corners)
+  }
+  geometry.setIndex(kept)
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const t = skirt(y), pinch = 1 - 0.13 * Math.max(0, 1 - Math.abs(y - waist) / 0.14) - 0.13 * t
+    if (front(i)) x = (x > 0 ? 1 : -1) * Math.max(Math.abs(x), 0.012 + 0.1 * t)
+    if (y < waist) y = waist - (waist - y) * 0.84
+    p.setXYZ(i, x * pinch, y, depth + (z - depth) * pinch)
+  }
 }
 
 // A scarf pulled up over nose and mouth: the lower face, lifted off the skin.

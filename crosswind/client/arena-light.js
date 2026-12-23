@@ -51,19 +51,25 @@ function harbourLight() {
   return texture
 }
 
-// A northern harbour just after six: a low peach sun behind sea fog, cool
-// sky fill, and the far end of every street lost in the grey.
-export function configureCapeLighting(scene, overlay, key, hemi) {
+// A warm late sun over the harbour as the one main light, cool blue shade, and
+// the far end of each street softened into warm haze. No pasted light pools.
+export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
+  if (renderer) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.18
+  }
+  const pasted = scene.getObjectByName('Solis / lightPool')
+  if (pasted) pasted.visible = false
   key.position.copy(capeSun)
-  key.color.set(0xffb67c)
-  key.intensity = 3.1
-  hemi.color.set(0xa9bbcf)
-  hemi.groundColor.set(0x6e6258)
-  hemi.intensity = 1.55
+  key.color.set(0xffac63)
+  key.intensity = 5.2
+  hemi.color.set(0x7ea2e0)
+  hemi.groundColor.set(0x9a7458)
+  hemi.intensity = 1.35
   if (scene.fog?.isFog) {
-    scene.fog.near = 7
-    scene.fog.far = 112
-    scene.fog.color.set(0x848d96)
+    scene.fog.near = 22
+    scene.fog.far = 165
+    scene.fog.color.set(0xc4a08c)
     if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   }
   for (const light of overlay.children) {

@@ -427,6 +427,8 @@ export function createEffects(scene) {
   let round
   return {
     shot: tags.shot,
+    // Name plates are built ahead: the first teammate in view must not stall a frame.
+    warm() { while (labels.length < 9) labels.push(createLabel(root)) },
     update(game, view, dt) {
       if (game.round !== round) {
         if (round != null) tags.clear()

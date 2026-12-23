@@ -6,6 +6,7 @@
 const rooms = [
   ['memory', /nine years ago/],
   ['wheelhouse', /wheelhouse|wireless/],
+  ['market', /[Nn]ight market|fish pier|freight slip|hill stairs|Fish stairs|salt pans/],
   ['tower', /^Signal tower/],
   ['vault', /vault|Records hall|Burial|bonded|counting room|gangway/],
   ['office', /Office|office|intake desk|court|canteen|reception|holding room|infant room|gymnasium|Customs|Dock Nine · pay/],
@@ -18,7 +19,8 @@ const rooms = [
 export function setFor({id = '', place = ''}, art = '') {
   if (/^(ines|mara)-office$/.test(art)) return 'office';
   // She boards at the end of the walk, so the rest of the scene is on the Quince.
-  if (id === 'returns') return 'deck';
+  if (id === 'returns' || id === 'cables') return 'deck'; // cables is aboard the Quince, snagged
+  if (/^ferry-(baths|lift)$/.test(id)) return 'deck'; // they watch the Salt Baths from the water
   if (/^Pillar Bridge/.test(place)) return /^(radio|sil-helm|mara)/.test(art) ? 'wheelhouse' : 'deck';
   const set = rooms.find(([, pattern]) => pattern.test(place))?.[0] ?? 'quay';
   // Teo on the line from somewhere else: cut to where he is.

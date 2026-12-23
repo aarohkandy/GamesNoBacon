@@ -274,6 +274,8 @@ for name, e in (('lamp', e_lamp), ('sky', e_sky), ('ao', ao)):
     enc += (np.random.default_rng(1).random(enc.shape) - .5) / 255  # dither: no banding in the dark
     o = bpy.data.images.new(name, SIZE, SIZE, alpha=False)
     o.pixels.foreach_set(np.dstack([np.clip(enc, 0, 1), np.ones((SIZE, SIZE))]).astype(np.float32).ravel())
+    if name == 'ao' and cfg.get('aoSize'):
+        o.scale(cfg['aoSize'], cfg['aoSize'])  # occlusion is soft: half size saves megabytes and load time
     o.file_format = 'WEBP'
     o.filepath_raw = os.path.join(out, name + '.webp')
     o.save(quality=90)

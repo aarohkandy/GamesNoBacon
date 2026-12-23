@@ -8,14 +8,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const { chromium } = createRequire(join(root, 'GamesNoBacon/afterlight/package.json'))('playwright')
 const [out, specs] = [process.argv[2], JSON.parse(process.argv[3])]
 await mkdir(out, { recursive: true })
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' }
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
 // FACE_CHROME=<binary> FACE_GL="--use-angle=swiftshader ..." on a box without a GPU (looks only, not timing)
 const gl = process.env.FACE_GL?.split(' ') ?? ['--use-angle=metal', '--enable-gpu']
 const browser = await chromium.launch({ ...process.env.FACE_CHROME ? { executablePath: process.env.FACE_CHROME } : { channel: 'chrome' },
   headless: true, args: [...gl, '--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1300 } })
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 1500)) })
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' || m.text().startsWith('loaded')) console.log(m.type(), m.text().slice(0, 1500)) })
   page.on('pageerror', e => console.log('pageerror', e.message))
   await page.route('http://face.test/**', async route => {
     const path = join(root, decodeURIComponent(new URL(route.request().url()).pathname))

@@ -5,22 +5,22 @@
   "found": 12,
   "missed": 5,
   "mixup": 2,
-  "false_shots": 6,
-  "shields": "0/1",
+  "false_shots": 11,
+  "shields": "1/1",
   "false_shields": 0,
-  "delay_ms_median": "6",
-  "delay_ms_p90": "32.2",
-  "tracker_sees_pct": 87.8,
+  "delay_ms_median": "8",
+  "delay_ms_p90": "46.3",
+  "tracker_sees_pct": 88.2,
   "tracker_err_pct": "1.1",
-  "drawn_present_pct": 88.3,
-  "drawn_ghost_pct": 6.5,
-  "still_err_pct": "1.1",
-  "still_err_p90": "3.9",
-  "move_err_pct": "3.1",
-  "move_err_p90": "8.1",
-  "shake_pct": "0.23",
-  "drawn_lag_ms": 40,
-  "side_swapped_samples": 6
+  "drawn_present_pct": 90.6,
+  "drawn_ghost_pct": 5.0,
+  "still_err_pct": "1.2",
+  "still_err_p90": "23.2",
+  "move_err_pct": "3.6",
+  "move_err_p90": "30.5",
+  "shake_pct": "0.19",
+  "drawn_lag_ms": 35,
+  "side_swapped_samples": 2836
  },
  "clips": [
   {
@@ -33,50 +33,56 @@
    "found": 0,
    "missed": 0,
    "mixup": 0,
-   "false": 3,
+   "false": 4,
    "shields": 0,
    "shield_found": 0,
    "false_shield": 0,
    "fails": [
     {
      "kind": "false shot",
-     "t0": 2.233714666666562,
-     "t1": 3.033714666666562,
+     "t0": 2.231969333333348,
+     "t1": 3.031969333333348,
      "note": "right spark at 2.93s"
     },
     {
      "kind": "false shot",
-     "t0": 4.265194666666637,
-     "t1": 5.0651946666666365,
-     "note": "left spark at 4.97s"
+     "t0": 3.9300893333334592,
+     "t1": 4.730089333333459,
+     "note": "left spark at 4.63s"
     },
     {
      "kind": "false shot",
-     "t0": 5.501274666666712,
-     "t1": 6.301274666666711,
+     "t0": 4.26348933333346,
+     "t1": 5.06348933333346,
+     "note": "left spark at 4.96s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 5.497329333333311,
+     "t1": 6.297329333333311,
      "note": "right lance at 6.20s"
     }
    ],
    "tracker_seen": [
-    55,
-    169
+    65,
+    190
    ],
    "cover": [
-    689,
-    1293
+    925,
+    1591
    ],
    "swapped": 0,
    "ghost": [
-    39,
-    1719
+    41,
+    2009
    ],
-   "fps": 26.830322218049183,
-   "age": 18.4700000000189,
-   "lag": 40,
+   "fps": 29.02728848310501,
+   "age": 15.859999999962838,
+   "lag": 45,
    "delay_ms": "-",
    "still_err": "0.7",
-   "move_err": "2.3",
-   "shake": "0.37"
+   "move_err": "1.9",
+   "shake": "0.33"
   },
   {
    "clip": "fast-bright-light",
@@ -94,25 +100,25 @@
    "false_shield": 0,
    "fails": [],
    "tracker_seen": [
-    484,
-    485
+    498,
+    499
    ],
    "cover": [
-    3197,
-    3205
+    4222,
+    4231
    ],
    "swapped": 0,
    "ghost": [
-    27,
-    1045
+    23,
+    949
    ],
-   "fps": 28.27406998505534,
-   "age": 19.0,
-   "lag": 55,
-   "delay_ms": "5",
+   "fps": 28.902792202411725,
+   "age": 15.399999999999864,
+   "lag": 45,
+   "delay_ms": "6",
    "still_err": "1.1",
-   "move_err": "3.5",
-   "shake": "0.10"
+   "move_err": "2.9",
+   "shake": "0.04"
   },
   {
    "clip": "leave-lamp-dark",
@@ -131,31 +137,31 @@
    "fails": [
     {
      "kind": "false shot",
-     "t0": 2.763766666666667,
-     "t1": 3.5637666666666674,
+     "t0": 2.7644333333333337,
+     "t1": 3.5644333333333336,
      "note": "right lance at 3.46s"
     }
    ],
    "tracker_seen": [
-    241,
-    252
+    273,
+    284
    ],
    "cover": [
-    1599,
-    1677
+    2169,
+    2261
    ],
    "swapped": 0,
    "ghost": [
-    67,
-    1867
+    115,
+    2475
    ],
-   "fps": 26.94908448269579,
-   "age": 21.020000000111395,
-   "lag": 75,
+   "fps": 29.295601169258468,
+   "age": 14.96000000005597,
+   "lag": 30,
    "delay_ms": "-",
-   "still_err": "1.4",
-   "move_err": "4.3",
-   "shake": "0.67"
+   "still_err": "1.5",
+   "move_err": "3.0",
+   "shake": "0.66"
   },
   {
    "clip": "loose-window-dark",
@@ -173,25 +179,25 @@
    "false_shield": 0,
    "fails": [],
    "tracker_seen": [
-    194,
-    194
+    205,
+    205
    ],
    "cover": [
-    1357,
-    1365
+    1675,
+    1682
    ],
    "swapped": 0,
    "ghost": [
-    117,
-    2441
+    148,
+    2974
    ],
-   "fps": 27.69680235604625,
-   "age": 20.399999999999636,
+   "fps": 29.048301046802763,
+   "age": 16.540000000037253,
    "lag": 55,
-   "delay_ms": "18",
+   "delay_ms": "28",
    "still_err": "4.2",
-   "move_err": "4.2",
-   "shake": "0.14"
+   "move_err": "4.3",
+   "shake": "0.15"
   },
   {
    "clip": "relaxed-bright-light",
@@ -203,38 +209,56 @@
    "found": 0,
    "missed": 0,
    "mixup": 0,
-   "false": 1,
+   "false": 4,
    "shields": 0,
    "shield_found": 0,
    "false_shield": 0,
    "fails": [
     {
      "kind": "false shot",
-     "t0": 4.329866666666573,
-     "t1": 5.129866666666572,
+     "t0": 1.7641860000001082,
+     "t1": 2.564186000000108,
+     "note": "right spark at 2.46s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 2.165925999999959,
+     "t1": 2.9659259999999588,
+     "note": "left spark at 2.87s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 3.032086000000108,
+     "t1": 3.832086000000108,
+     "note": "right lance at 3.73s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 4.331886000000107,
+     "t1": 5.131886000000107,
      "note": "left full at 5.03s"
     }
    ],
    "tracker_seen": [
-    180,
-    235
+    205,
+    255
    ],
    "cover": [
-    1239,
-    1585
+    1598,
+    1965
    ],
    "swapped": 0,
    "ghost": [
-    31,
-    1467
+    38,
+    1619
    ],
-   "fps": 27.560124587586728,
-   "age": 19.840000000037435,
+   "fps": 28.958294766350196,
+   "age": 16.659999999962565,
    "lag": 40,
    "delay_ms": "-",
    "still_err": "2.0",
-   "move_err": "3.6",
-   "shake": "0.55"
+   "move_err": "3.3",
+   "shake": "0.57"
   },
   {
    "clip": "shieldbig-bright-dark",
@@ -246,56 +270,62 @@
    "found": 0,
    "missed": 0,
    "mixup": 2,
-   "false": 1,
+   "false": 2,
    "shields": 1,
-   "shield_found": 0,
+   "shield_found": 1,
    "false_shield": 0,
    "fails": [
-    {
-     "kind": "shield missed",
-     "t0": 2.2,
-     "t1": 3.8,
-     "note": "right"
-    },
     {
      "kind": "wrong hand",
      "t0": 5.2,
      "t1": 6.42,
-     "note": "big both fists both 120ms: fired right"
+     "note": "big both fists both 120ms: fired left"
     },
     {
      "kind": "wrong hand",
      "t0": 8.92,
      "t1": 10.48,
-     "note": "big both fists both 160ms: fired right"
+     "note": "big both fists both 160ms: fired left"
     },
     {
      "kind": "false shot",
-     "t0": 4.264586666666593,
-     "t1": 5.064586666666592,
-     "note": "left spark at 4.96s"
+     "t0": 4.2706333333333335,
+     "t1": 5.070633333333333,
+     "note": "right spark at 4.97s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 8.696373333333371,
+     "t1": 9.49637333333337,
+     "note": "left spark at 9.40s"
+    },
+    {
+     "kind": "hand drawn far off",
+     "t0": 2.5,
+     "t1": 4.5,
+     "note": "1310 still samples over 10% off"
     }
    ],
    "tracker_seen": [
-    378,
-    501
+    398,
+    527
    ],
    "cover": [
-    2566,
-    3521
+    3531,
+    4230
    ],
-   "swapped": 6,
+   "swapped": 2836,
    "ghost": [
-    656,
-    1533
+    377,
+    1846
    ],
-   "fps": 27.49540558093493,
-   "age": 20.240000000036616,
-   "lag": 25,
+   "fps": 29.061020223936143,
+   "age": 17.07999999988897,
+   "lag": 205,
    "delay_ms": "-",
-   "still_err": "0.7",
-   "move_err": "1.6",
-   "shake": "0.28"
+   "still_err": "46.6",
+   "move_err": "43.4",
+   "shake": "0.32"
   },
   {
    "clip": "sideup-screen-light",
@@ -338,25 +368,25 @@
     }
    ],
    "tracker_seen": [
-    368,
-    458
+    408,
+    503
    ],
    "cover": [
-    2617,
-    3205
+    3370,
+    4100
    ],
    "swapped": 0,
    "ghost": [
     0,
-    1359
+    1086
    ],
-   "fps": 28.59352171492744,
-   "age": 19.919999999925494,
+   "fps": 29.022620571916345,
+   "age": 17.080000000074506,
    "lag": 45,
    "delay_ms": "-",
    "still_err": "0.4",
-   "move_err": "2.4",
-   "shake": "0.27"
+   "move_err": "1.8",
+   "shake": "0.28"
   },
   {
    "clip": "slow-bright-light",
@@ -374,24 +404,24 @@
    "false_shield": 0,
    "fails": [],
    "tracker_seen": [
-    207,
-    207
+    197,
+    197
    ],
    "cover": [
-    1501,
-    1508
+    1453,
+    1466
    ],
    "swapped": 0,
    "ghost": [
     0,
-    2498
+    2112
    ],
-   "fps": 27.499665690338556,
-   "age": 19.059999999962656,
-   "lag": 50,
-   "delay_ms": "5",
+   "fps": 26.053126484644864,
+   "age": 21.119999999925312,
+   "lag": 60,
+   "delay_ms": "7",
    "still_err": "3.6",
-   "move_err": "3.7",
+   "move_err": "5.0",
    "shake": "0.04"
   },
   {
@@ -410,24 +440,24 @@
    "false_shield": 0,
    "fails": [],
    "tracker_seen": [
-    497,
-    497
+    483,
+    485
    ],
    "cover": [
-    3406,
-    3414
+    3686,
+    3697
    ],
    "swapped": 0,
    "ghost": [
-    113,
-    1084
+    87,
+    691
    ],
-   "fps": 28.02058171837403,
-   "age": 19.019999999925858,
-   "lag": 35,
+   "fps": 27.422114620682567,
+   "age": 18.090000000037435,
+   "lag": 45,
    "delay_ms": "-",
    "still_err": "1.1",
-   "move_err": "3.1",
+   "move_err": "3.5",
    "shake": "0.04"
   },
   {
@@ -447,31 +477,31 @@
    "fails": [
     {
      "kind": "missed shot",
-     "t0": 4.75,
-     "t1": 5.67,
-     "note": "burst forward left 120ms"
+     "t0": 2.48,
+     "t1": 3.42,
+     "note": "burst forward right 140ms"
     }
    ],
    "tracker_seen": [
-    390,
-    412
+    384,
+    389
    ],
    "cover": [
-    2591,
-    2741
+    2682,
+    2714
    ],
    "swapped": 0,
    "ghost": [
     0,
-    1071
+    730
    ],
-   "fps": 27.8967969307063,
-   "age": 19.0,
-   "lag": 60,
-   "delay_ms": "40",
-   "still_err": "1.5",
-   "move_err": "4.1",
-   "shake": "0.55"
+   "fps": 26.353404577901095,
+   "age": 21.359999999962838,
+   "lag": 45,
+   "delay_ms": "28",
+   "still_err": "1.3",
+   "move_err": "2.9",
+   "shake": "0.33"
   }
  ]
 }

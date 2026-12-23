@@ -182,6 +182,8 @@ function weather(material) {
         vec2 q = flatPlate ? vShip.xz : vec2(vShip.x + vShip.z, vShip.y);
         float age = mHash(floor(q/vec2(1.45,1.12)) + 3.);
         diffuseColor.rgb *= .78 + .38*age + .18*mNoise(q*7.);
+        // Worked steel is never pale: pale plates read as camouflage once rust sits on them.
+        diffuseColor.rgb *= min(1., .17/max(.001, dot(diffuseColor.rgb, vec3(.21,.72,.07))));
         float bloom = mFbm(q*1.15 + 11.) + .22*mNoise(q*19.) - .11;
         float rust = smoothstep(.6, .78, bloom);
         float weep = smoothstep(.56,.8,mNoise(vec2(q.x*7.3, q.y*.55))) * smoothstep(.4,.62,mNoise(q*.8+29.));

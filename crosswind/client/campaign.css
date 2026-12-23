@@ -45,6 +45,8 @@ dialog.campaign::backdrop { background: #05090dd9; backdrop-filter: blur(5px) }
 /* Above the ammunition, away from the sights, and gone after six seconds. */
 .night-lesson { left: auto; right: clamp(18px, 2.1vw, 44px); translate: none; bottom: calc(clamp(20px, 3.6vh, 44px) + 5.5rem); max-width: min(46vw, 320px); padding: 8px 16px; font-weight: 700; font-size: .98rem; text-align: right; animation: sign-drop .22s ease-out, lesson-fade .6s 6s forwards }
 @keyframes lesson-fade { to { opacity: 0; visibility: hidden } }
+/* Narrow screens lift the buy prompt off the bottom edge; sit above it. */
+@media (max-width: 1000px) { .night-lesson { bottom: 162px } }
 .night-lesson kbd { background: #e9dfc4; color: #132a3a; border-color: #e9dfc4 }
 @keyframes sign-drop { from { opacity: 0; transform: translateY(-10px) } }
 

@@ -29,7 +29,7 @@ const teams = {
 }
 const faces = [{ browDown: 0.55, frown: 0.3, blinkL: 0.18 }, { browUp: 0.25, mouthWide: 0.3, jawOpen: 0.1, blinkR: 0.22 },
   { browDown: 0.3, frown: 0.55, mouthPucker: 0.2 }]
-const skins = [[0.82, 0.8, 0.79], [0.56, 0.5, 0.45], [0.72, 0.66, 0.6]]
+const skins = [[0.6, 0.55, 0.52], [0.42, 0.35, 0.3], [0.52, 0.45, 0.39]]
 const hairs = [[0.7, 0.62, 0.55], [1.7, 1.25, 0.8], [0.42, 0.4, 0.4]]
 export const variants = 3
 const hidden = new Set(['teeth', 'tongue', 'lashes', 'tape_reflective'])
@@ -241,14 +241,15 @@ function build(team, sex, variant) {
   const knit = new THREE.MeshStandardMaterial({ name: 'mask', color: look.scarf, side: THREE.DoubleSide, ...fabric('wool') })
   const tilt = look.tilt[variant]
   const points = {
-    waist: joint('spine_01').y, hem: joint('calf_l').y - 0.14,
+    waist: joint('spine_01').y, depth: joint('spine_01').z, hem: joint('calf_l').y - 0.14,
     elbows: [joint('lowerarm_l'), joint('lowerarm_r')], knees: [joint('calf_l'), joint('calf_r')],
   }
   const eye = joint('eye_L')
   for (const mesh of worn) {
     // The work jacket's waist tape serves as the strikers' belt.
     const slot = mesh.name === 'tape_waist' ? 'trim' : mesh.material.name.replace(/_(coat|work)_(male|female)$/, '')
-    if (hidden.has(slot)) continue
+    // The coat files carry hands of their own; ours are gloved and fitted for both outfits.
+    if (hidden.has(slot) || mesh.name === 'hands') continue
     const geometry = flat(mesh, bones, mesh.skeleton, slot === 'skin' || slot === 'brows' ? faces[variant] : null)
     if (slot.startsWith('cap_')) {
       // Pulled down and over one ear, never dead level.
@@ -326,7 +327,7 @@ function build(team, sex, variant) {
   for (const mesh of parent.children) {
     if (!(mesh instanceof THREE.SkinnedMesh)) continue
     const bare = /^human\/(skin|eyes|hair|brows)$/.test(mesh.name) || mesh.material.name === 'bare hands'
-    lift(mesh.material, bare ? 0.1 : 0.08)
+    lift(mesh.material, bare ? 0.02 : 0.08, bare ? 0.1 : 0.45)
   }
   // Narrower and broader heads.
   skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])

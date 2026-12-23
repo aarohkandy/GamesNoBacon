@@ -49,11 +49,11 @@ function sky(shared) {
         float az=atan(r.x,-r.z);
         float farRidge=.07+.13*mFbm(vec2(az*2.3,1.7))+.015*mFbm(vec2(az*11.,4.));
         float nearRidge=.02+.085*mFbm(vec2(az*3.9+9.,5.2))+.01*mFbm(vec2(az*19.,2.));
-        c = mix(c, haze*mix(.85,3.3,night), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
-        c = mix(c, haze*mix(.6,1.7,night), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
         float east=pow(max(0.,dot(normalize(vec3(r.x,0.,r.z)), vec3(.34,0.,-.94))),3.);
         float low=exp(-h*9.);
         c += dawn*(vec3(.075,.092,.125)*(1.-h*.7) + vec3(.34,.2,.11)*low*east) * (1.-cloud*.55*(1.-low));
+        c = mix(c, haze*mix(.85,3.3,night), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
+        c = mix(c, haze*mix(.6,1.7,night), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
         c = mix(c, haze*mix(1.,3.,night), smoothstep(.006,-.012,r.y));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -226,29 +226,72 @@ function town(beam) {
   const stone = batch()
   const spots = []
   const arcs = [[-1.7, -.26], [.2, 1.7], [2.1, 4.18]]
+  // A unit gable: ridge along X, eaves at y=0, apex at y=1.
+  const gable = new THREE.ExtrudeGeometry(new THREE.Shape([[-.5, 0], [.5, 0], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false })
+  gable.translate(0, 0, -.5).rotateY(Math.PI / 2)
+  const ground = SEA + 1.2
+  // The town climbs away from its quay, so every house stands on something.
+  const rise = range => ground + Math.max(0, range - 60) / 72 * 6
   for (const [from, to] of arcs) {
     for (let a = from; a < to;) {
-      const range = 56 + random() ** 1.5 * 66
-      const w = 6 + random() * 9, h = 5 + random() ** 2 * 13, d = 7
+      const range = 60 + random() ** 1.5 * 62
+      const w = 6 + random() * 9, h = 4 + random() ** 2 * 11, d = 7
       const x = Math.sin(a) * range, z = -Math.cos(a) * range - 6, turn = -a + (random() - .5) * .3
-      const tint = new THREE.Color().setScalar(.04 + random() * .05)
-      stone.add(new THREE.BoxGeometry(w, h, d), at(x, SEA + 1.2 + h / 2, z, turn), tint)
-      // Pitched roof and chimneys, so no two skylines read as a row of boxes.
-      const roof = new THREE.CylinderGeometry(d * .62, d * .62, w + .3, 3, 1)
-      stone.add(roof, at(x, SEA + 1.2 + h + d * .14, z, turn, 0, Math.PI / 2, .48, 1, 1), tint)
-      for (let k = 0; k < 2; k++) if (random() < .6)
-        stone.add(new THREE.BoxGeometry(.7, 1.9, .7), at(x + Math.cos(turn) * (random() - .5) * w * .7, SEA + 1.2 + h + 1.9, z - Math.sin(turn) * (random() - .5) * w * .7, turn), tint)
+      const tint = new THREE.Color().setScalar(.07 + random() * .09), base = rise(range)
+      stone.add(new THREE.BoxGeometry(w, h + 3, d), at(x, base + h / 2 - 1.5, z, turn), tint)
+      // Slate roofs and chimneys, so no two skylines read as a row of boxes.
+      const peak = 2 + random() * 2.6, endOn = random() < .6
+      // Most show the street a pointed gable; the rest a long slate slope.
+      if (endOn) stone.add(gable, at(x, base + h, z, turn + Math.PI / 2, 0, 0, d + .5, peak + .6, w + .5), tint)
+      stone.add(gable, endOn ? at(x, base + h + .25, z, turn + Math.PI / 2, 0, 0, d + .9, peak + .6, w + .9)
+        : at(x, base + h, z, turn, 0, 0, w + .7, peak, d + .9), 0x262a31)
+      for (let k = 0; k < 2; k++) if (random() < .7) {
+        const u = (random() - .5) * w * .7
+        stone.add(new THREE.BoxGeometry(.7, 2.2, .9), at(x + Math.cos(turn) * u, base + h + peak * .7, z - Math.sin(turn) * u, turn), tint)
+      }
       const nx = Math.sin(turn), nz = Math.cos(turn), ux = nz, uz = -nx
       for (let row = 1.5; row < h - 1; row += 2.3) for (let u = -w / 2 + 1.2; u < w / 2 - 1; u += 1.9)
-        if (random() < .55) spots.push([x + ux * u + nx * (d / 2 + .06), SEA + 1.2 + row, z + uz * u + nz * (d / 2 + .06), turn])
+        if (random() < .55) spots.push([x + ux * u + nx * (d / 2 + .06), base + row, z + uz * u + nz * (d / 2 + .06), turn])
       a += (w + .6 + random() * 3) / range
     }
-    // Quay wall under the houses.
-    for (let a = from; a < to; a += .055) stone.add(new THREE.BoxGeometry(3.6, 1.7, 4), at(Math.sin(a) * 58, SEA - .1, -Math.cos(a) * 58 - 6, -a), 0x0c0c0c)
+    // The land the town stands on, its quay wall and the pale coping that draws the waterline.
+    const land = new THREE.RingGeometry(56, 132, 48, 12, Math.PI / 2 - to, to - from).rotateX(-Math.PI / 2)
+    const seat = land.attributes.position
+    for (let i = 0; i < seat.count; i++) seat.setY(i, rise(Math.hypot(seat.getX(i), seat.getZ(i))) - .02)
+    land.computeVertexNormals()
+    stone.add(land, at(0, 0, -6), 0x17191b)
+    for (let a = from; a < to; a += .05) {
+      const x = Math.sin(a) * 56.5, z = -Math.cos(a) * 56.5 - 6
+      stone.add(new THREE.BoxGeometry(3.4, 1.9, 1.4), at(x, SEA + .25, z, -a), 0x111213)
+      stone.add(new THREE.BoxGeometry(3.4, .22, 1.7), at(x, ground + .08, z, -a), 0x6a6862)
+      if (random() < .35) stone.add(new THREE.CylinderGeometry(.14, .18, .8, 6), at(x, ground + .55, z), 0x1a1a1a)
+    }
   }
-  // A church tower, the thing you steer by.
-  stone.add(new THREE.BoxGeometry(4.4, 26, 4.4), at(-52, 11, -66, .75), 0x101010)
-  stone.add(new THREE.ConeGeometry(3.4, 10, 4), at(-52, 29, -66, .75 + Math.PI / 4), 0x101010)
+  gable.dispose()
+  // The hills behind the town, one line all round the harbour.
+  const crest = [], face = []
+  for (let i = 0; i <= 126; i++) {
+    const a = i / 126 * Math.PI * 2, x = Math.sin(a) * 160, z = -Math.cos(a) * 160 - 6
+    const top = 15 + 7 * Math.sin(a * 3 + 1) + 4 * Math.sin(a * 7 + 4) + 1.6 * Math.sin(a * 19) + .7 * Math.sin(a * 47)
+    crest.push(x, SEA, z, x, top, z)
+    if (i < 126) face.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
+  }
+  const hills = new THREE.BufferGeometry()
+  hills.setIndex(face)
+  hills.setAttribute('position', new THREE.Float32BufferAttribute(crest, 3))
+  hills.computeVertexNormals()
+  stone.add(hills, at(0, 0, 0), 0x0d1210)
+  // A church tower, the thing you steer by: shaft, cornice, belfry, pinnacles and spire.
+  const tower = (geometry, y, turn = .75, dx = 0, dz = 0) => stone.add(geometry, at(-52 + dx, y, -66 + dz, turn), 0x232427)
+  tower(new THREE.BoxGeometry(4.6, 21, 4.6), 9)
+  tower(new THREE.BoxGeometry(5.6, .6, 5.6), 19.8)
+  tower(new THREE.BoxGeometry(3.9, 4.4, 3.9), 22.3)
+  tower(new THREE.BoxGeometry(4.6, .45, 4.6), 24.7)
+  for (let i = 0; i < 4; i++) {
+    const a = .75 + Math.PI / 4 + i * Math.PI / 2
+    tower(new THREE.ConeGeometry(.35, 2.6, 6), 26.2, 0, Math.sin(a) * 2.9, Math.cos(a) * 2.9)
+  }
+  tower(new THREE.ConeGeometry(2.3, 11, 8), 30.4)
 
   const group = new THREE.Group()
   group.name = 'Meridian / town'
@@ -262,7 +305,7 @@ function town(beam) {
       {
         vec3 to = vAt - lampAt;
         float facing = max(0., dot(normalize(vOut), -normalize(to)));
-        totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 7.;
+        totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 4.5;
       }`)
       // A thinner haze than the scene's, so the far shore keeps its shape.
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(haze*mix(3.,1.,min(1.,haze.b*6.)), gl_FragColor.rgb, exp(-dot(vAt-cameraPosition, vAt-cameraPosition)*.00005));')

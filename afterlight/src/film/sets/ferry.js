@@ -164,7 +164,7 @@ export function buildFerry(kit, batch, group, models, { glow = 1, lights = true,
       batch.add('iron', cyl(.12, .1, .07, 10), { p: [x, .36, z] });
     });
   }
-  batch.model(models.Barrel_01, { p: [3.05, 0, -1.95], tint: 0x4a4440 });
+  batch.model(models.Barrel_01, { p: [3.05, 0, -1.95], tint: 0x9c9286 });
   batch.model(models.wooden_crate_02, { p: [-7.9, .03, -.7], r: [0, .4, 0] });
   batch.model(models.wooden_bucket_01, { p: [4.9, 0, 2.3] });
 
@@ -235,7 +235,7 @@ function orchard(batch, models, r) {
 }
 
 export function ferryMaterials(kit) {
-  kit.pbr('deck', 'weathered_brown_planks', 1.5, { color: 0x8a7a66, roughness: .5 });
+  kit.pbr('deck', 'weathered_brown_planks', 1.5, { mean: [.115, .088, .064], roughness: .5 });
   kit.std('leaf', { color: 0x1f3320, roughness: .35, side: T.DoubleSide });
   kit.std('fruit', { color: 0xb8661c, roughness: .28, emissive: 0x140600 });
 }

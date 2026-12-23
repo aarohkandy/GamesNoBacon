@@ -53,8 +53,8 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(106, 64, 42), tip=(148, 92, 58), light=(180, 122, 82), grey=0.0, part=-.024, wave=.0016, seed=11,
-                how="sil", side=.082, gloss=.50, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
+    "sil": dict(base=(134, 72, 38), tip=(184, 108, 54), light=(216, 142, 78), grey=0.0, part=-.024, wave=.0016, seed=11,
+                how="sil", side=.082, gloss=.40, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
         ("fringe", 76, 8, .0062, .0030, (4, 5, 6, 7, 8, 9, 10, 11), 1)]),
     "mara": dict(base=(42, 30, 23), tip=(64, 47, 36), light=(96, 73, 56), grey=0.0, part=.019, wave=.0020, seed=3,
                  how="mara", gloss=.55, fill=.96, fat=1.3, layers=[
@@ -777,7 +777,17 @@ def card_mesh(head, guides):
                 faces.append((a, a + 1, a + 3, a + 2))
     return verts, faces, uvs, nrms
 
-def save_png(path, rgb, a=None, data=False):
+def save_png(path, rgb, a=None, data=False, k=1):
+    if k > 1:  # painted at full size for smooth strands, stored smaller: a card is only a few pixels wide on screen
+        small = lambda x: x.reshape(x.shape[0] // k, k, x.shape[1] // k, k, -1).mean((1, 3))
+        if a is not None:
+            aa = small(a[..., None])
+            rgb = np.where(aa > 1e-3, small(rgb * a[..., None]) / np.maximum(aa, 1e-3), small(rgb))
+            a = aa[..., 0]
+        else:
+            rgb = small(rgb)
+    if data:  # skin.js reads only the strand id (blue); constant channels cost nothing in a PNG
+        rgb, a = rgb * np.array((0, 0, 1), np.float32), None
     h, w = rgb.shape[:2]
     im = bpy.data.images.new(os.path.basename(path), w, h, alpha=True)
     px = np.dstack([rgb, a if a is not None else np.ones((h, w), np.float32)]).astype(np.float32)
@@ -925,12 +935,12 @@ def main():
     path = lambda suffix: os.path.abspath(os.path.join(args.out, name + suffix))
 
     rgb, aux, flow, a = strip_atlas(st)
-    img = save_png(path("_cards.png"), rgb, a)
-    save_png(path("_aux.png"), aux, a, data=True)
-    save_png(path("_flow.png"), flow, a, data=True)
+    img = save_png(path("_cards.png"), rgb, a, k=2)
+    save_png(path("_aux.png"), aux, a, data=True, k=2)
+    save_png(path("_flow.png"), flow, a, data=True, k=2)
     crgb, caux, cflow, ca = cap_maps(head, st, style)
-    cimg = save_png(path("_scalp.png"), crgb, ca)
-    save_png(path("_scalp_aux.png"), caux, ca, data=True)
+    cimg = save_png(path("_scalp.png"), crgb, ca, k=2)
+    save_png(path("_scalp_aux.png"), caux, ca, data=True, k=4)
 
     m1 = card_material(name, img, {"hdHair": True, "hdMaps": {"aux": name + "_aux.png", "flow": name + "_flow.png"}})
     m2 = card_material(name + "_scalp", cimg, {"hdHair": True, "hdMaps": {"aux": name + "_scalp_aux.png"}})
@@ -941,14 +951,31 @@ def main():
     bpy.ops.object.select_all(action="DESELECT")
     cards.select_set(True); cap.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path(".glb"), export_format="GLB", use_selection=True, export_yup=True,
-                              export_extras=True, export_image_format="AUTO", export_apply=False)
+                              export_extras=True, export_image_format="WEBP", export_image_quality=90, export_apply=False)
     mask_alpha(path(".glb"), {name: .3, name + "_scalp": .12})
+    if args.game:  # beyond 2.5 m: the same scalp, a fifth of the cards made wider, maps at a quarter
+        bulk = [g for g in guides if g["layer"] not in ("fly", "baby", "hairline", "wisp")]
+        far = [dict(g, pts=resample([V(p) for p in g["pts"]], 3)[0], width=g["width"] * 2.4) for g in bulk[::max(1, len(bulk) // 240)]]
+        for o in (cards, cap):
+            bpy.data.objects.remove(o)
+        m1.name, m2.name = name + "_far", name + "_far_scalp"
+        for m, src, tag in ((m1, (rgb, a), "_cards_far.png"), (m2, (crgb, ca), "_scalp_far.png")):
+            next(n for n in m.node_tree.nodes if n.type == "TEX_IMAGE").image = save_png(path(tag), *src, k=4)
+        small = [add_mesh("hair", card_mesh(head, far), m1, from_c, to_dir),
+                 add_mesh("hair_scalp", cap_mesh(head, EXTEND if st.get("fill") else 0.0, 24, 8), m2, from_c, to_dir)]
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in small:
+            o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=path("_far.glb"), export_format="GLB", use_selection=True, export_yup=True,
+                                  export_extras=True, export_image_format="WEBP", export_image_quality=85)
+        mask_alpha(path("_far.glb"), {m1.name: .3, m2.name: .12})
+        print("INFO far tris", sum(len(p.vertices) - 2 for o in small for p in o.data.polygons))
     if not args.game:
         strands(head, guides, st, from_c, scale, style)
     if not args.game:
         bpy.ops.wm.save_as_mainfile(filepath=path("_strands.blend"), compress=True)
     eyes = [list(from_c(V((IPD / 2 * s, 0, 0)))) for s in (1, -1)]
-    json.dump(dict(style=style, tris=tris, atlas=[ATLAS_W, ATLAS_H], scalp=[2048, 1024], head=os.path.basename(args.head), eyes_blender=eyes),
+    json.dump(dict(style=style, tris=tris, atlas=[ATLAS_W // 2, ATLAS_H // 2], scalp=[1024, 512], head=os.path.basename(args.head), eyes_blender=eyes),
               open(path(".json"), "w"), indent=1)
 
 GROW = dict(sil=grow_sil, mara=grow_mara, back=grow_back)

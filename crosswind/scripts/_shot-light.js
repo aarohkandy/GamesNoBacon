@@ -15,7 +15,7 @@ const turnStudy = process.argv.includes('--turns')
 const start = player => [player.x, player.z, player.yaw, 0]
 const all = [
   ['start',0,29,0,0], ['avenue',1.2,19,0.05,.02], ['west',-2,22,.93,.21], ['bar',-10.7,16.2,1.85,-.04],
-  ['gallery',17.1,-10.1,-1.23,-.04], ['metro',9.67,11,-1.61,.04], ['north',0,-29,Math.PI,.04], ['side-b',24.4,-4.22,.15,.06], ['foe',1.2,22,0,0]
+  ['gallery',17.1,-10.1,-1.23,-.04], ['metro',9.67,11,-1.61,.04], ['north',0,-29,Math.PI,.04], ['side-b',24.4,-4.22,.15,.06], ['foe',1.2,22,0,0], ['car',-.3,18.7,1.58,-.1], ['car2',6.2,-6,.5,-.12]
 ]
 const only = (process.env.VIEWS || '').split(',').filter(Boolean)
 const shots = { storm: only.length ? all.filter(v => only.includes(v[0])) : all }
@@ -100,6 +100,7 @@ try {
         renderer.info.autoReset=true; scene.remove(cube)
       }
       return bakeGI(`)
+      if (id.endsWith('/client/storm-scene.js') && !process.env.STATS) return code.replace('t - darkAt', 't - darkAt + (window.blackout ? 12 : 0)')
       if (id.endsWith('/client/lamps.js')) return code.replace('{ avenueOn=on }', '{ avenueOn=on && !window.blackout }')
       if (id.endsWith('/client/main.js')) {
         const frame = 'function frame(now) {\n  requestAnimationFrame(frame)'

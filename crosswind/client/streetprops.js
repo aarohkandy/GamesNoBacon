@@ -3,10 +3,11 @@ import { boxes, rooms, sites } from '../shared/storm.js'
 import { masonryBatch } from './city-mesh.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
 import { buildCover } from './dress-cover.js'
+import { block, lampward } from './debris.js'
 
 const tau = 2*Math.PI
 const dark = 0x3a454a
-const concrete = 'concrete', plate = 'plate', iron = 'rust', wood = 'timber'
+const concrete = 'concrete', plate = 'plate', iron = 'rust', wood = 'timber', paper = 'paper'
 
 // Shared curb and threshold elevations from the street paving.
 const floorAt = (x,z) => {
@@ -138,62 +139,105 @@ function shard(f,u,y,v,w,h,d,pitch,roll,tint,mat,random) {
   if (Math.abs(roll)>.25 || Math.abs(pitch)>.25) f.quad(mat,tint,b[3],b[2],b[1],b[0])
 }
 
+// A collapsed bay: a mound of spoil, the stumps of its brick walls with their
+// teeth still in, loose brick, plaster slabs, joists and a window frame. The mass
+// stays as high as the collision box so nobody is hit through a gap.
 function rubble(b,frame,random,low) {
-  const f=frame(b.x,b.z)
-  const h=b.h, y0=floorAt(b.x,b.z)
-  const pick=n=>Math.floor(random()*n)
-  const palette=[0xb4b3ae,0xf6eadd,0xe4c3a1,0xe8e5d9,0xdac5b4,0xd6d7d8]
-  const main=b.z>17 && b.z<20
-  const length=main?1.04:1
-  // The central mass reaches the surveyed collision height, but its skirt
-  // dissolves into smaller pieces rather than a rectangular edge.
-  shard(f,0,h*.355,0,b.w*.935,h*.74,b.d*.925,.07,.04,0x999799,concrete,random)
-  shard(f,-.08,h*.69,0,b.w*.79,h*.39,b.d*.72,.18,-.075,0xe0d3bf,concrete,random)
-  const n=low?17:Math.round(30+b.w*b.d*3)
-  for (let i=0;i<n;i++) {
-    const a=random()*tau, radius=Math.sqrt(random())
-    const dx=Math.cos(a)*radius*b.w*.52, dz=Math.sin(a)*radius*b.d*.52
-    const span=Math.min(b.w,b.d) * (.12+random()*.255)
-    const width=Math.max(.14,span*(1-.25*radius))
-    const height=width*(.15+.45*random())
-    const depth=width*(.53+.48*random())
-    const local=f.child(dx,dz,random()*tau)
-    const base=Math.max(y0,h*(.91-Math.pow(radius,2)*.63))
-    shard(local,0,base,0,width,height,depth,random()*.87-.435,random()*1.44-.72,
-      palette[pick(palette.length)],concrete,random)
+  const f=frame(b.x,b.z), lamp=lampward(b.x,b.z)
+  const h=b.h, y0=floorAt(b.x,b.z), hw=b.w/2, hd=b.d/2
+  const pick=list=>list[Math.floor(random()*list.length)]
+  const brick=[0xb5654a,0x93523f,0xc47e60,0x7d4638,0xa96d55]
+  const pale=[0xd9d2c2,0xbfb8a8,0xa9a397]
+  const nu=Math.max(5,Math.round(b.w/.3)), nv=Math.max(5,Math.round(b.d/.3))
+  const height=Array.from({length:(nu+1)*(nv+1)},(_,k)=>{
+    const i=k%(nu+1), j=Math.floor(k/(nu+1))
+    const edge=!i || !j || i===nu || j===nv
+    return Math.min(h*.93, h*(edge ? .5+random()*.2 : .68+random()*.25))
+  })
+  const node=(i,j,y) => {
+    const inner=i && j && i<nu && j<nv
+    const du=inner ? (random()-.5)*.1 : 0
+    return f.pt((i/nu-.5)*(b.w-.12)+du, y ?? height[j*(nu+1)+i], (j/nv-.5)*(b.d-.12))
   }
-  for (let i=0;i<(low?10:34);i++) {
-    const a=random()*tau, radius=1+random()*.57
-    const x=b.x+Math.cos(a)*b.w*radius*.49,z=b.z+Math.sin(a)*b.d*radius*.49
-    const local=frame(x,z).child(0,0,random()*tau)
-    const width=.04+random()*.21
-    shard(local,0,floorAt(x,z)+.008,0,width,width*.4,width*.68,
-      random()*.7,random()*.4,palette[pick(palette.length)],concrete,random)
+  const mound=Array.from({length:(nu+1)*(nv+1)},(_,k)=>node(k%(nu+1),Math.floor(k/(nu+1))))
+  const at=(i,j)=>mound[j*(nu+1)+i]
+  for (let j=0;j<nv;j++) for (let i=0;i<nu;i++) {
+    const tint=pick([0x8d8172,0x746a5d,0xa29684,0x6c5a4c])
+    f.quad(concrete,tint,at(i,j+1),at(i+1,j+1),at(i+1,j),at(i,j))
   }
-  if (b.h>1.2) {
-    const rail=f.child(0,0,.21)
-    for (let j=0;j<4;j++) {
-      const dx=b.w*(.25-.14*j)
-      const bend=[dx+.12,h+.09,.09*length]
-      rail.beam([dx,h*.66,.12],bend,.021,0xb67247,iron)
-      rail.beam(bend,[dx-.28+random()*.4,h+.17+random()*.37,-.21],.02,0x8d634a,plate)
+  const skirt=(p,q) => f.quad(concrete,0x6e6357,[p[0],y0,p[2]],[q[0],y0,q[2]],q,p,null,[.55,.55,1,1])
+  for (let i=0;i<nu;i++) { skirt(at(i,nv),at(i+1,nv)); skirt(at(i+1,0),at(i,0)) }
+  for (let j=0;j<nv;j++) { skirt(at(nu,j+1),at(nu,j)); skirt(at(0,j),at(0,j+1)) }
+
+  // Wall stumps on the two faces that show best: courses of brick, stepped and toothed.
+  const faceX=Math.sign(lamp.x)||1, faceZ=Math.sign(lamp.z)||1
+  for (const [alongX,side,tall] of [[true,faceZ,1],[false,-faceX,.9]]) {
+    const span=(alongX?b.w:b.d)-.06, course=.085, rise=Math.round((h*tall-y0)/course)
+    let top=rise
+    for (let u=-span/2;u<span/2-.08;) {
+      top=Math.max(Math.round(rise*.5),Math.min(rise,top+Math.floor(random()*7)-3))
+      const column=.3+random()*.2
+      for (let c=0;c<top;c++) {
+        const offset=c%2 ? .12 : 0
+        const width=Math.min(.235,span/2-u-offset)
+        if (width<.06) continue
+        for (let s=0;s<column-.1;s+=.245) {
+          const along=u+offset+s+width/2
+          if (along>span/2) break
+          const inset=(alongX?hd:hw)-.075+(random()-.5)*.014
+          block(f,concrete,random()<.08 ? pick(pale) : pick(brick),
+            alongX ? [along,y0+(c+.5)*course,side*inset] : [side*inset,y0+(c+.5)*course,along],
+            alongX ? [width-.012,course-.012,.12] : [.12,course-.012,width-.012],[(random()-.5)*.03],lamp)
+        }
+      }
+      u+=Math.ceil((column-.1)/.245)*.245
     }
-    const board=f.child(0,0,.32)
-    shard(board,0,h*.72,b.d*.3,b.w*.92,.084,.25,-.14,-.44,0xb89f80,wood,random)
   }
-  if (main) {
+  // Loose brick over the heap and spilled round its foot.
+  const loose=Math.round(b.w*b.d*(low?10:26))
+  for (let n=0;n<loose;n++) {
+    const u=(random()-.5)*(b.w-.24), v=(random()-.5)*(b.d-.24)
+    const i=Math.round((u/b.w+.5)*nu), j=Math.round((v/b.d+.5)*nv)
+    block(f,concrete,random()<.2 ? pick(pale) : pick(brick),
+      [u,Math.min(h-.06,height[j*(nu+1)+i]+random()*.06),v],[.22,.072,.105],
+      [random()*tau,(random()-.5)*.9,(random()-.5)*.9],lamp)
+  }
+  for (let n=0;n<(low?12:36);n++) {
+    const side=random()<.5 ? -1 : 1, on=random()<b.w/(b.w+b.d)
+    const u=on ? (random()-.5)*b.w : side*(hw+random()**2*.34)
+    const v=on ? side*(hd+random()**2*.34) : (random()-.5)*b.d
+    const ground=floorAt(b.x+u,b.z+v)
+    block(f,concrete,pick(brick),[u,ground+.035,v],[.11+random()*.11,.07,.105],
+      [random()*tau,(random()-.5)*.25,(random()-.5)*.25],lamp)
+  }
+  // Slabs of fallen plaster lying across the top, pale enough to name the shape.
+  for (let n=0;n<(b.w*b.d>5 ? 5 : 3);n++) {
+    const w=.45+random()*.4
+    block(f,concrete,pick(pale),[(random()-.5)*(b.w-w),h-.12-random()*.1,(random()-.5)*(b.d-.6)],
+      [w,.06,.3+random()*.25],[random()*tau,(random()-.5)*.5,(random()-.5)*.5],lamp)
+  }
+  // Floor joists sticking out of the heap, snapped ends showing raw wood.
+  const reach=Math.min(b.w,2.6)
+  for (let n=0;n<3;n++) {
+    const yaw=(random()-.5)*.8+(n===1 ? .5 : 0), tip=.18+random()*.2
+    const length=reach*(.7+random()*.2)
+    const centre=[(random()-.5)*b.w*.18, h-.08-Math.sin(tip)*length*.28, (n-1)*b.d*.24]
+    block(f,wood,0x8b7a66,centre,[length,.14,.09],[yaw,0,tip],lamp)
+    const ex=Math.cos(tip)*length/2, ey=Math.sin(tip)*length/2
+    block(f,wood,0xffe2b0,[centre[0]+Math.cos(yaw)*ex,centre[1]+ey,centre[2]-Math.sin(yaw)*ex],
+      [.035,.13,.082],[yaw,0,tip],lamp)
+  }
+  if (h>1) {
+    const u=(random()-.5)*b.w*.3, v=faceZ*(hd-.11), y=h-.5, lean=(random()-.5)*.5
+    const c=Math.cos(lean), s=Math.sin(lean)
+    for (const [x,dy,w,t] of [[0,.42,1.02,.07],[0,-.42,1.02,.07],[-.475,0,.07,.84],[.475,0,.07,.84],[0,0,.045,.84],[0,.05,.95,.045]]) {
+      block(f,wood,0xa9c4b4,[u+x*c-dy*s,y+x*s+dy*c,v],[w,t,.05],[0,0,lean],lamp)
+    }
+  }
+  if (b.z>17 && b.z<20) {
     drum(frame,b.x-.84,y0,b.z+b.d*.435,random)
-    const bent = f.child(.22,.25,.31)
-    shard(bent,0,.88,.18,2.1,.12,.5,-.22,.45,0xd4d7d8,iron,random)
-    // A bent railing caught in the collapsed masonry.
-    for (const dx of [-.75,.57]) {
-      bent.beam([dx,.36,-.08],[dx+.31,1.6,.45],.034,0xc5c4ba,iron,7)
-    }
-    for (let i=0;i<3;i++) {
-      const y=1.26+i*.165
-      bent.beam([-.52,y,.36],[.01,y+.12,.61],.024,0xe1d6c6,iron,6)
-      bent.beam([.01,y+.12,.61],[.87,y,.47],.024,0xbebbb6,iron,6)
-    }
+    const bent=f.child(.22,.25,.31)
+    for (const dx of [-.75,.57]) bent.beam([dx,.36,-.08],[dx+.31,h+.2,.3],.03,0xc5c4ba,iron,7)
   }
 }
 
@@ -209,10 +253,10 @@ function gutters(frame,random,low) {
       const hue=palette[Math.floor(random()*palette.length)]
       if ((i%11)===0) {
         const w=.115+random()*.09, d=w*1.38
-        f.quad(plate,hue,f.pt(-w/2,.012,d/2),f.pt(w/2,.022,d/2),
+        f.quad(paper,hue,f.pt(-w/2,.012,d/2),f.pt(w/2,.022,d/2),
           f.pt(w/2,.01,-d/2),f.pt(-w/2,.014,-d/2))
         if (!low) {
-          for (let line=0;line<4;line++) f.horizontal(0,.022,-d*.32+line*.024,w*(.46+random()*.34),.008,dark,plate)
+          for (let line=0;line<4;line++) f.horizontal(0,.022,-d*.32+line*.024,w*(.46+random()*.34),.008,dark,paper)
         }
       } else {
         shard(f,0,.012,0,width,width*.33,width*.62,random()*.3,.2,hue,concrete,random)
@@ -238,12 +282,15 @@ export function buildStreetProps(scene,quality='medium') {
   const light=new THREE.MeshBasicMaterial({vertexColors:true})
   light.color.setScalar(2.15)
   const materials={
-    concrete:scannedMaterial('concrete',{ vertexColors:true, roughness:.72 }),
+    concrete:scannedMaterial('concrete',{ vertexColors:true, roughness:.96, side:THREE.DoubleSide }),
     rust:scannedMaterial('rust',{ vertexColors:true, roughness:.56 }),
-    timber:scannedMaterial('timber',{ vertexColors:true, roughness:.69 }),
+    timber:scannedMaterial('timber',{ vertexColors:true, roughness:.9 }),
     plate:new THREE.MeshStandardMaterial({ vertexColors:true, metalness:.37, roughness:.47 }),
+    paper:new THREE.MeshStandardMaterial({ vertexColors:true, metalness:0, roughness:.85 }),
     light
   }
+  materials.concrete.color.setRGB(1.5,1.55,1.6)
+  materials.timber.color.setRGB(1.6,1.9,2.2)
   for (const site of sites) materials['paint'+site.id]=lampsite(site,low,world,random)
   const group=finish(materials)
   group.name='Blackwater / street furniture'

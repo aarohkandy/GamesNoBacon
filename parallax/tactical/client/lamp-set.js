@@ -254,8 +254,8 @@ export function createEnding(stage, { save, say }) {
       for (const s of [-1, 1]) rod(deck, rail, [s * 3.6, y, -9], [s * 3.6, y, 4], y > 1 ? .05 : .022)
       rod(deck, rail, [-3.6, y, -9], [3.6, y, -9], y > 1 ? .05 : .022)
     }
-    mum = finished ? stand(finished.mum, -.27, .72, .16, 'idle') : createPerson(deck, 'nurse', { x: -.27, z: .72, face: .16, pose: 'stand' })
-    iri = finished ? stand(finished.iri, .36, .62, -.3, 'idle') : createPerson(deck, 'thrower', { x: .36, z: .62, face: -.3, pose: 'stand' })
+    mum = finished ? stand(finished.mum, -.26, .98, .2, 'idle') : createPerson(deck, 'nurse', { x: -.26, z: .98, face: .16, pose: 'stand' })
+    iri = finished ? stand(finished.iri, .33, .9, -.34, 'idle') : createPerson(deck, 'thrower', { x: .33, z: .9, face: -.3, pose: 'stand' })
     if (!finished) Object.assign(mum.pose, { armR: [[-.2, -.8, .55], [.35, .15, .9]], armL: [[.2, -.8, .55], [-.35, .15, .9]], wR: 0, wL: 0 })
     faces = [mum, iri,
       createPerson(deck, 'child', { x: 1.02, z: -.45, face: -.45, pose: 'stand' }),
@@ -291,7 +291,7 @@ export function createEnding(stage, { save, say }) {
   function breathe(since) {
     for (const { sprite, person, phase: offset } of breaths) {
       const k = ((since / 3.4 + offset) % 1) / .55
-      sprite.material.opacity = k < 1 ? .13 * Math.sin(Math.PI * k) : 0
+      sprite.material.opacity = k < 1 ? .2 * Math.sin(Math.PI * k) : 0
       person.body.head(mouth)
       const face = person.group.rotation.y, out = .11 + Math.min(1, k) * .14
       sprite.position.set(mouth.x + Math.sin(face) * out, mouth.y - set.position.y + .02 + Math.min(1, k) * .05, mouth.z - set.position.z + Math.cos(face) * out)
@@ -369,8 +369,8 @@ export function createEnding(stage, { save, say }) {
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(2.25, 1.75, ease(since / 9))
-      pitch = -.15
+      camZ = lerp(2.25, 1.62, ease(since / 7))
+      pitch = -.1
       yaw = Math.sin(since * .17) * .025
       // She looks at you, then down at your hands, and reaches for them. Iri cannot look away from her.
       mum.pose.wR = mum.pose.wL = ease((since - 3.2) / 1.6) * .9

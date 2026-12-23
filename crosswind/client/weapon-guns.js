@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { weaponMaterials } from './weapon-surfaces.js'
+import { weaponMaterials, worldMaterials } from './weapon-surfaces.js'
 
 const repeat = { walnut: [2.6, 9], leather: [11, 11], wool: [9, 9], armA: [9, 9], armB: [9, 9], steel: [5, 5], bright: [5, 5], brass: [6, 6], bakelite: [7, 7] }
 const wear = { steel: 6, bright: 0.8, brass: 0.9, walnut: 2.4, bakelite: 1.1, leather: 0.5 }
@@ -107,7 +107,7 @@ export class Build {
   build(name) {
     const group = new THREE.Group()
     group.name = name
-    const materials = weaponMaterials()
+    const materials = this.simple ? worldMaterials() : weaponMaterials()
     for (const [material, list] of this.parts) {
       const mesh = new THREE.Mesh(mergeGeometries(list), materials[material])
       for (const g of list) g.dispose()

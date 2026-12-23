@@ -141,7 +141,7 @@ export function createCampaign({ start, leave }) {
     const won = save.won[index]
     const parts = [
       heading(match.day + '  ·  ' + match.title, won ? 'You held the night' : 'The night went to them',
-        state.score.a + ' : ' + state.score.b),
+        (won ? Math.max : Math.min)(state.score.a, state.score.b) + ' : ' + (won ? Math.min : Math.max)(state.score.a, state.score.b)),
       telegram(won ? match.won : match.lost),
       damage('What the night did to ' + ARENAS[match.map], (state.ledger || []).map(ledgerLine))
     ]
@@ -196,6 +196,8 @@ export function createCampaign({ start, leave }) {
     if (next.text !== plate) {
       plate = next.text
       lesson.innerHTML = plate || ''
+      // A new lesson gets its six seconds, even if the last one had already faded.
+      for (const fade of lesson.getAnimations()) fade.currentTime = 0
     }
     lesson.hidden = !plate
   }

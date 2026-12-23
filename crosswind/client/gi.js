@@ -107,6 +107,7 @@ function handle(scene, grids, textures, extra, stats) {
   return {
     grids,
     stats,
+    textures: Object.values(textures).flat(),
     get state() { return state },
     set(name) {
       if (name === state || !textures[name]) return

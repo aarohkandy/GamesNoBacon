@@ -18,7 +18,9 @@ import { mountTuner } from './tuner.js';
 import { mountSwitchboard } from './switchboard.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
-import { dynamic, icon, mark, num, tool } from './ui.js';
+import { bindPad, choiceForKey, dynamic, icon, layoutChoices, lineSeconds, mark, num, offered, speakerColour,
+  storyDefault, timeLimit, tool } from './ui.js';
+import { dialogueId } from './dialogue-id.js';
 
 const $ = id => document.getElementById(id);
 const app = $('game'), surface = $('surface'), screen = $('screen'), hud = $('hud');
@@ -34,18 +36,19 @@ const voice = new DialogueTrack(voiceCatalog,{
   onActivity:active => sound.setSpeaking(active),
   onError(error) {
     console.warn('Afterlight speech', error); // the subtitle already carries the line
+    $('screen').setAttribute('data-unvoiced',''); // even for a player who keeps subtitles off
   },
 });
 const voiced = voice.available;
 const replayAudio = createReplay(voiceCatalog,{
   onActivity:active => sound.setSpeaking(active),
-  onError(error) { warn('Could not replay this line. The transcript is still available.',error); },
+  onError(error) { console.warn('Afterlight replay', error); }, // the transcript is on screen already
 });
 const endings = nodes.filter(n => n.chapter === 7);
 const byId = new Map(nodes.map(n => [n.id, n]));
 const SETTINGS_KEY = 'afterlight.settings.v1';
 const defaults = {volume:72, muted:false, voices:true, quality:'high', timers:'normal', text:'normal',
-  motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches, effects:true,
+  motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches, effects:true, subtitles:true,
   ambienceVolume:100, musicVolume:100, voiceVolume:100, effectsVolume:100};
 let prefs = {...defaults};
 let game = new Game(nodes);
@@ -132,6 +135,7 @@ function applyOptions(store = false) {
   film.motion = prefs.motion;
   app.classList.toggle('still', !prefs.motion);
   app.dataset.text = prefs.text;
+  app.dataset.subtitles = prefs.subtitles ? 'on' : 'off';
   if (store) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs)); }
     catch (error) { warn('Changes will only apply in this window.', error); }
@@ -175,6 +179,7 @@ function clearView() {
   screen.removeAttribute('data-scene');
   screen.removeAttribute('data-line');
   renderCount++;
+  delete app.dataset.staging;
 }
 function feedback(text, glyph = 'lantern') {
   if (!prefs.effects || !text) return;
@@ -189,30 +194,19 @@ function weigh(id) {
   clearTimeout(weighTimer);
   if (view !== 'choices' || committing || suspended()) return;
   const choice = game.choices.find(c => c.id === id);
-  if (choice) weighTimer = window.setTimeout(() => film.consider(considerFor(game.node,choice,game.state)),150);
+  // the camera holds while choosing (the choices stand beside people); only the face answers
+  if (choice) weighTimer = window.setTimeout(() => film.consider({...considerFor(game.node,choice,game.state), stay:true}),150);
 }
+let stamped = {key:'', at:0};
 function header() {
   const {node} = game;
-  if (view === 'title') {
-    hud.innerHTML = `<div class="tools">
-      ${tool('sound',prefs.muted || !prefs.volume ? 'mute' : 'sound',prefs.muted || !prefs.volume ? 'Enable sound' : 'Mute sound')}
-      ${document.fullscreenEnabled ? tool('full',document.fullscreenElement ? 'exit' : 'full',document.fullscreenElement ? 'Exit full screen' : 'Full screen') : ''}
-    </div>`;
-    return;
-  }
-  const condensed = ['stations','tuner'].includes(view);
-  const place = node.place;
-  hud.innerHTML = `<div class="stamp">
-    <span class="act">${num(node.chapter)}</span><div class="location">
-      <span class="eyebrow">${chapters[node.chapter]}</span><span class="place">${place} <b>·</b> <time>${node.time}</time></span>
-    </div></div>
-    <div class="tools">
-    ${!condensed && view === 'line' ? tool('auto',auto ? 'pause' : 'play',auto ? 'Stop automatic dialogue (A)' : 'Play dialogue automatically (A)') : ''}
-    ${voiced && view === 'line' ? tool('voices',prefs.voices ? 'voice' : 'silent',prefs.voices ? 'Mute dialogue (V)' : 'Enable dialogue (V)') : ''}
-    ${tool('notes','notes','Field notes (N)')}
-    ${tool('chart','map','Story chart (C)')}
-    ${tool('pause','pause','Pause (Esc)')}</div>`;
-  hud.classList.toggle('compact', condensed);
+  if (view === 'title') { hud.innerHTML = ''; return; }
+  // where and when: said once as the place changes, then the picture is left alone
+  const key = node.place + node.time;
+  if (key !== stamped.key) stamped = {key, at:performance.now()};
+  const age = (performance.now() - stamped.at) / 1000;
+  hud.innerHTML = `${age < 7 ? `<p class="stamp" style="animation-delay:-${age.toFixed(2)}s"><span>${node.place}</span><time>${node.time}</time></p>` : ''}
+    <button class="pause-mark" data-do="pause" title="Pause (Esc)" aria-label="Pause (Esc)"><i></i><i></i></button>`;
 }
 function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
@@ -299,19 +293,14 @@ function textFor(line) { return dynamic(line[1],game.state); }
 function artFor(line) { return dynamic(line?.[2] || game.node.art,game.state); }
 function readLine() {
   if (!voiced || !prefs.voices || view !== 'line') return;
-  const line = game.node.lines[game.line], token = renderCount;
-  // no line starts before its set is on screen
-  Promise.resolve(film.loading).then(() => {
-    if (token !== renderCount || view !== 'line') return;
-    voice.setPaused(suspended());
-    voice.start(line[0],textFor(line));
-    scheduleAuto();
-  });
+  const line = game.node.lines[game.line];
+  voice.setPaused(suspended());
+  voice.start(line[0],textFor(line));
 }
 // After the voice (or the time it takes to read): the written silence, if the line has one, then auto-play.
 function scheduleAuto() {
   clearTimeout(nextLine);
-  if (view !== 'line' || suspended()) return;
+  if (view !== 'line' || suspended() || app.dataset.staging !== undefined) return;
   const beat = !beaten && beatAfter(game.node.id, game.line);
   if (!auto && !beat) return;
   const words = textFor(game.node.lines[game.line]).split(/\s+/).length;
@@ -348,40 +337,45 @@ function dialogue() {
     else label = ({satchel:'Inspect the bag', tuner:'Tune the radio', bell:'Reach for the rope', stations:'Route power', lantern:'Inspect the lantern', harbor:'Take the helm', vault:'Search the vault',
       authority:'Read the key tag', manifold:'Work the valves', broadcast:'Take the microphone', searchlight:'Aim the searchlight'})[node.interaction] || 'Decide';
   }
-  screen.innerHTML = `<button class="dialogue" data-do="advance" aria-label="${label}">
+  const text = textFor(node.lines[line]);
+  const recorded = voiceCatalog[dialogueId(speaker,text)] || 0;
+  // with no voice to hear, the words are shown even to a player who keeps subtitles off
+  screen.toggleAttribute('data-unvoiced', !(speaker && recorded && prefs.voices && !prefs.muted && prefs.volume && prefs.voiceVolume));
+  screen.innerHTML = `<button class="dialogue" data-do="advance" aria-label="${label}" style="--over:${lineSeconds(text,recorded)}s">
     <span class="subtitle" aria-live="polite">
-      ${speaker ? `<span class="speaker">${speaker}</span>` : ''}
-      <span class="spoken">${textFor(node.lines[line])}</span>
+      ${speaker ? `<span class="speaker" style="color:${speakerColour(speaker)}">${speaker}</span>` : ''}
+      <span class="spoken">${text}</span>
     </span>
-    <span class="next">${auto ? 'Auto' : label} ${icon('chevron')}</span>
+    <span class="next${label === 'Continue' ? ' rest' : ''}">${auto ? 'Auto' : label} ${icon('chevron')}</span>
   </button>`;
   scheduleAuto();
 }
 function decision(art) {
   const {node} = game;
-  const offered = game.choices.filter(c => !c.timeout);
-  screen.dataset.side = (art.startsWith('sil') || ['channel','mara-phone'].includes(art)) ? 'right' : 'left';
+  const choices = offered(game.choices);
   const last = node.lines.at(-1);
-  const quote = textFor(last);
+  const who = node.prompt ? '' : last[0];
+  screen.dataset.art = art;
   screen.innerHTML = `<section class="dilemma" aria-label="Decide">
-    <div class="decision-line"><p class="eyebrow">${last[0] || (node.seconds ? 'Act quickly' : 'Your choice')}</p>
-    <h2>${node.prompt || quote}</h2></div>
-    <div class="answers">${offered.map((c,i) => `<button class="answer" data-choice="${c.id}">
-      <span class="number"><span>${i+1}</span></span>
-      <span class="option"><strong>${c.label}</strong>${c.hint ? `<small>${c.hint}</small>` : ''}</span>
-      ${icon('chevron')}</button>`).join('')}</div></section>`;
+    <p class="decision-line">${who ? `<span class="speaker" style="color:${speakerColour(who)}">${who}</span>` : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
+    <div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
+      <span class="number">${i+1}</span>
+      <span class="option"><strong>${c.label}</strong>${c.hint ? `<small>${c.hint}</small>` : ''}</span></button>`).join('')}</div></section>`;
   // Some choices are held, let go or tapped (hold.js). The clock waits while a hand is on one.
-  for (const c of offered.filter(c => c.hold)) {
+  for (const c of choices.filter(c => c.hold)) {
     holds.push(bindHold(screen.querySelector(`[data-choice="${c.id}"]`), c, {
       reducedMotion:reduced(), onCommit:() => take(c.id),
       onProgress:(p, down) => {
         held = down;
+        /** @type {HTMLElement} */ (screen.querySelector(`[data-choice="${c.id}"]`))?.style.setProperty('--held', String(p));
         film.pressure(p ? {push:.25 * p, flame:1} : null);
         if (c.hold.mode === 'keep') sound.voyage(down ? p : null);
         else if (p) sound.cue('rotate');
       },
     }));
   }
+  // each choice goes beside the person or thing it is about
+  layoutChoices(screen.querySelector('.dilemma'), film, choices.map(c => considerFor(node,c,game.state).on));
 }
 function revealEnding(focus = false) {
   clearTimeout(endTimer);
@@ -498,12 +492,20 @@ function render(cut = false,firstEnding = false,kept = false) {
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
+    // no line starts before its set is on screen: subtitle, voice and auto-play wait together
+    const token = renderCount;
+    app.dataset.staging = '';
     syncPause();
-    readLine();
     dialogue();
+    Promise.resolve(film.loading).then(() => {
+      if (token !== renderCount) return;
+      delete app.dataset.staging;
+      readLine();
+      scheduleAuto();
+    });
     return;
   }
-  const seconds = prefs.timers === 'off' ? 0 : (node.seconds || 0) * (prefs.timers === 'long' ? 2 : 1);
+  const seconds = timeLimit(node, prefs.timers);
   const opts = {sound, seconds, onChoice:take, choices:game.choices};
   if (isWorld(view)) {
     const token = renderCount;
@@ -538,17 +540,21 @@ function render(cut = false,firstEnding = false,kept = false) {
   syncPause();
 }
 function startClock(seconds) {
-  const fallback = game.choices.find(c => c.timeout);
+  const fallback = storyDefault(game.choices);
+  if (!fallback) return;
   const el = document.createElement('div');
   el.className = 'decision-timer';
   el.setAttribute('role','timer');
-  el.innerHTML = `<div class="remaining">${icon('clock')} <span>${seconds}</span></div><div class="time-track"><i></i></div>`;
+  el.setAttribute('aria-label',`${seconds} seconds to decide`);
+  el.innerHTML = '<i></i>';
   screen.append(el);
-  const time = el.querySelector('span'), bar = el.querySelector('i');
+  const bar = el.querySelector('i');
   const token = renderCount;
-  clock = {remaining:seconds, now:performance.now(), last:seconds, tick};
+  clock = {remaining:seconds, now:performance.now(), tick};
   function tick(now) {
     if (token !== renderCount || !clock || suspended()) return;
+    // turned off from the pause menu: the line goes and nothing happens on its own
+    if (prefs.timers === 'off') { clock = null; el.remove(); film.pressure(null); sound.heartbeat(0); return; }
     if (!held) clock.remaining -= (now - clock.now)/1000;
     clock.now = now;
     if (!held) {
@@ -557,12 +563,6 @@ function startClock(seconds) {
       sound.heartbeat(squeeze.heartbeatHz);
     }
     if (clock.remaining <= 0) { take(fallback.id); return; }
-    const left = Math.ceil(clock.remaining);
-    if (left !== clock.last) {
-      clock.last = left;
-      time.textContent = String(left);
-      if (left <= 4) { el.classList.add('urgent'); sound.cue('warning'); }
-    }
     bar.style.transform = `scaleX(${clock.remaining / seconds})`;
     frame = requestAnimationFrame(tick);
   }
@@ -640,20 +640,36 @@ function segment(id, label, labels, note = '') {
     ${Object.entries(labels).map(([key,name]) => `<button data-pref="${id}" data-val="${key}" aria-pressed="${key === String(prefs[id])}">${name}</button>`).join('')}
     </div></div>`;
 }
-function options() {
-  panelTemplate('Settings', `<div class="preferences">
-    <label class="preference volume"><span>Volume</span>
+function options(section = 'settings') {
+  const slider = (key, name) => `<label class="preference volume"><span>${name}</span>
+    <div><input aria-label="${name}" data-level="${key}" type="range" min="0" max="100" value="${prefs[key]}"><output>${prefs[key]}%</output></div></label>`;
+  const audio = `<label class="preference volume"><span>Volume</span>
     <div><input aria-label="Volume" type="range" min="0" max="100" value="${prefs.muted ? 0 : prefs.volume}"><output>${prefs.muted ? 0 : prefs.volume}%</output></div></label>
-    ${[['ambienceVolume','Ambience'],['musicVolume','Music'],['voiceVolume','Voices'],['effectsVolume','Effects']].map(([key,name]) => `<label class="preference volume"><span>${name}</span>
-    <div><input aria-label="${name}" data-level="${key}" type="range" min="0" max="100" value="${prefs[key]}"><output>${prefs[key]}%</output></div></label>`).join('')}
-    ${voiced ? segment('voices','Spoken dialogue',{true:'On',false:'Off'},'Synthetic voices · Subtitles always on · V') : ''}
-    ${segment('quality','Graphics',{high:'High',low:'Low',off:'Minimal'},'Weather, reflections and 3D detail. Applies on scene entry.')}
+    ${slider('ambienceVolume','Ambience')}${slider('musicVolume','Music')}${slider('voiceVolume','Voices')}${slider('effectsVolume','Effects')}
+    ${voiced ? segment('voices','Spoken dialogue',{true:'On',false:'Off'},'Synthetic voices · V') : ''}`;
+  const subtitles = `${segment('subtitles','Subtitles',{true:'On',false:'Off'},'A line with no voice is always written')}
+    ${segment('text','Size',{normal:'Normal',large:'Large',larger:'XL'})}`;
+  const controls = `${segment('timers','Time limits',{normal:'On',long:'Double',off:'Off'},'How long a timed choice waits for you')}
+    ${segment('quality','Graphics',{high:'High',low:'Low',off:'Minimal'},'Applies on the next scene')}
     ${segment('motion','Motion',{true:'Full',false:'Reduced'},'Reduced motion stops the weather')}
-    ${segment('timers','Timed decisions',{normal:'Standard',long:'Double',off:'Off'},'Applies from the next decision')}
-    ${segment('text','Dialogue size',{normal:'Normal',large:'Large',larger:'XL'})}
     ${segment('effects','Consequence cues',{true:'Show',false:'Hide'})}
-    <div class="preference"><span>Screen</span><button class="text-link" data-do="full">${document.fullscreenElement ? 'Windowed' : 'Full screen'} ${icon('full')}</button></div>
-    </div><div class="key-guide"><span>Space / Click &nbsp; Advance</span><span>Number keys &nbsp; Choose</span><span>Esc &nbsp; Pause</span><span>A &nbsp; Auto-play</span><span>N &nbsp; Notes</span><span>C &nbsp; Chart</span></div>`);
+    <div class="preference"><span>Screen</span><button class="text-link" data-do="full">${document.fullscreenElement ? 'Windowed' : 'Full screen'}</button></div>`;
+  const keys = [['Continue','Space or click','A'],['Choose','1 to 9, or arrows and Enter','Stick, then A'],['Pause','Esc','Start'],
+    ['Play by itself','A',''],['Voices','V',''],['Field notes','N',''],['Chapters','C',''],['Full screen','F',''],['On the quay','W A S D, E','Stick, A']];
+  const guide = `<table class="key-guide"><tr><th></th><th>Keyboard and mouse</th><th>Controller</th></tr>
+    ${keys.map(([what,key,pad]) => `<tr><th>${what}</th><td>${key}</td><td>${pad}</td></tr>`).join('')}</table>`;
+  const [title, body] = {audio:['Sound',audio], subtitles:['Subtitles',subtitles], controls:['Controls',controls + guide],
+    settings:['Settings',audio + subtitles + controls + guide]}[section];
+  panelTemplate(title, `<div class="preferences">${body}</div>`);
+}
+function pauseMenu(focus = '') {
+  const limits = {normal:'On', long:'Double', off:'Off'}[prefs.timers];
+  panelTemplate('Paused', `<div class="pause-line"><p>${game.node.ending && !game.ended ? 'Afterlight' : game.node.title}</p>
+    <span>${chapters[game.node.chapter]} · ${game.node.place} · ${game.node.time}</span></div>
+    <nav>${menuItem('resume','Resume')}${menuItem('save','Save',unsaved ? 'This device is blocking saves' : 'Also saved after every line')}
+    ${menuItem('chart','Chapters')}${menuItem('notes','Field notes')}${menuItem('audio','Sound')}${menuItem('subtitles','Subtitles')}
+    ${menuItem('limits','Time limits: ' + limits)}${menuItem('controls','Controls')}${menuItem('home','Main menu')}</nav>`);
+  /** @type {HTMLElement} */ (overlay.querySelector(`[data-do="${focus}"]`))?.focus({preventScroll:true});
 }
 function credits() {
   panelTemplate('Credits', `<div class="credits">
@@ -694,14 +710,9 @@ function openPanel(name, initialSection = 0, returning = false) {
     cleanup = mountNotes(overlay,{...common,game,replay,initialSection});
     return;
   }
-  if (name === 'settings') options();
+  if (['settings','audio','subtitles','controls'].includes(name)) options(name);
   if (name === 'credits') credits();
-  if (name === 'pause') {
-    panelTemplate('Paused', `<div class="pause-line"><span class="eyebrow">${num(game.node.chapter)} &nbsp;·&nbsp; ${chapters[game.node.chapter]}</span>
-      <p>${game.node.ending && !game.ended ? 'Afterlight' : game.node.title}</p></div>
-      <nav>${menuItem('resume','Resume')}${menuItem('notes','Field notes')}${menuItem('chart','Story chart')}
-      ${menuItem('settings','Settings')}${menuItem('home','Main menu')}</nav>`);
-  }
+  if (name === 'pause') pauseMenu();
   const initial = /** @type {HTMLElement} */ (overlay.querySelector('.sheet'));
   initial.tabIndex = -1;
   initial.focus({preventScroll:true});
@@ -749,13 +760,18 @@ function command(id) {
       scheduleAuto();
       header();
       break;
-    case 'sound':
-      if (!prefs.volume) { prefs.volume = 65; prefs.muted = false; }
-      else prefs.muted = !prefs.muted;
-      applyOptions(true);
-      header();
+    case 'save':
+      save();
+      pauseMenu('save');
+      overlay.querySelector('[data-do=save] small').textContent = unsaved ? 'This device is blocking saves' : 'Saved';
       break;
-    case 'notes': case 'chart': case 'credits': case 'settings': case 'pause': openPanel(id); break;
+    case 'limits':
+      prefs.timers = {normal:'long', long:'off', off:'normal'}[prefs.timers];
+      applyOptions(true);
+      pauseMenu('limits');
+      break;
+    case 'notes': case 'chart': case 'credits': case 'settings': case 'audio': case 'subtitles': case 'controls':
+    case 'pause': openPanel(id); break;
   }
 }
 function navigateButtons(event) {
@@ -790,7 +806,7 @@ document.addEventListener('click', event => {
   else if (choice && view === 'choices') take(choice);
 });
 overlay.addEventListener('input',e => {
-  if (panel !== 'settings') return;
+  if (panel !== 'settings' && panel !== 'audio') return;
   const input = /** @type {HTMLInputElement} */ (e.target);
   if (input.type !== 'range') return;
   const key = input.dataset.level;
@@ -847,7 +863,7 @@ window.addEventListener('keydown',event => {
   if (key === 'v' && view === 'line') { command('voices'); return; }
   if (key === 'a' && view === 'line') { toggleAuto(); return; }
   if (view === 'choices' && /^[1-9]$/.test(key)) {
-    const action = game.choices.filter(c => !c.timeout)[Number(key)-1];
+    const action = choiceForKey(key,game.choices);
     if (action) take(action.id);
     return;
   }
@@ -860,7 +876,8 @@ window.addEventListener('keydown',event => {
   }
 });
 document.addEventListener('visibilitychange',syncPause);
-document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings') options(); });
+document.addEventListener('fullscreenchange', () => { header(); if (panel === 'settings' || panel === 'controls') options(panel); });
 applyOptions();
+bindPad();
 menu();
 

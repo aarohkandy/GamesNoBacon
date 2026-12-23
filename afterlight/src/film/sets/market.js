@@ -8,6 +8,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
 import { createActor } from '../cast.js';
+import { loadMotion, retarget } from '../kit/motion.js';
 import { sack, sign } from './quay.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
@@ -36,7 +37,7 @@ export default async function market(kit) {
   kit.std('root', { color: 0xb3a26e, roughness: .9 });
   kit.std('leaf', { color: 0x66804a, roughness: .75 });
   kit.std('cloth', { color: 0xcfccbe, roughness: .9, side: T.DoubleSide });
-  kit.basic('boothGlow', { color: new T.Color(.075, .048, .026) });
+  kit.basic('boothGlow', { color: new T.Color(.028, .02, .013) });
   const awnings = [['awningGreen', '#4e6b62'], ['awningBlue', '#4b5d76'], ['awningRust', '#8a5642']].map(([name, stripe]) => canvas(kit, name, stripe));
 
   // Setts, the slip's stone edge and the piles under it.
@@ -156,13 +157,13 @@ export default async function market(kit) {
   for (let i = 0; i < 6; i++) fish(batch, r, [hx + 1.5 + (r() - .5) * .25, .8 + r() * .12, hz + .2 + (r() - .5) * .25], r() * 6);
 
   // Lamps. Two throw real light; the rest are bulbs the rain and wet stone pick up.
-  const lamps = [[-1.9, 3.15, -.55], [2.35, 2.95, -2.6], [-2.6, 2.02, 1.25], [2.7, 2.02, .25], [.25, 3.75, -5.6], [EDGE - .5, 3.05, -2.75], [.25, 4.1, -9.2], [-4.9, 3.2, -5]];
+  const lamps = [[-1.7, 3.1, 1.35], [2.35, 2.95, -2.6], [-2.6, 2.02, 1.25], [2.7, 2.02, .25], [.25, 3.75, -5.6], [EDGE - .5, 3.05, -2.75], [.25, 4.1, -9.2], [-4.9, 3.2, -5]];
   for (const [x, y, z] of lamps) {
     batch.add('bulb', new T.SphereGeometry(.05, 10, 8), { p: [x, y, z], s: [1, 1.3, 1] });
     batch.add('iron', cyl(.035, .17, .11, 14, true), { p: [x, y + .09, z] });
     batch.add('iron', cyl(.008, .008, .45, 4), { p: [x, y + .36, z] });
   }
-  rod(batch, 'rope', [-2.05, 3.7, -3.95], [-1.9, 3.72, 2.6], .012);
+  rod(batch, 'rope', [-2.05, 3.7, -3.95], [-1.65, 3.66, 2.6], .012);
   rod(batch, 'rope', [2.55, 3.5, -3.95], [2.3, 3.5, 2.4], .012);
   for (const [x, z] of [[-1.9, 2.6], [2.3, 2.4]]) batch.add('timber', cyl(.06, .08, 3.75, 8), { p: [x * 2.35, 1.87, z] });
   rod(batch, 'rope', [-1.9, 3.72, 2.6], [-4.47, 3.72, 2.6], .012);
@@ -173,12 +174,12 @@ export default async function market(kit) {
   L.blockers(kit, group, [[.3, 6, 16, -6.6, 3, -2], [12, 8, .3, -.5, 4, -10.8]]);
   L.createCity(kit, group, { waterY: WATER, arcs: [[34, -12, 80, -PI / 2, 2], [28, -48, 60, -PI / 5, 2], [30, 34, 60, -3 * PI / 4, 1]] });
 
-  const sky = new T.HemisphereLight(0x6f8fb8, 0x2a241e, 1.7);
-  const moon = new T.DirectionalLight(0x9dbade, 1.2);
+  const sky = new T.HemisphereLight(0x8595ab, 0x34291f, 1.45);
+  const moon = new T.DirectionalLight(0xa6b8d2, .95);
   moon.position.set(6, 9, -3);
   const key = new T.SpotLight(lamp, 40, 13, 1.32, .8, 2);
   key.position.set(lamps[0][0], lamps[0][1] - .1, lamps[0][2]);
-  key.target.position.set(-1.1, 0, -1.3);
+  key.target.position.set(-.5, .4, -.9);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.near = .2;
@@ -204,9 +205,24 @@ export default async function market(kit) {
   // The watchman has a face: he speaks, and the camera can go to him.
   const watchman = await createActor('spare').catch(error => (console.warn('Afterlight watchman missing', error), null));
   if (watchman) {
-    watchman.place(V(0, 0, .06).applyMatrix4(booth), .32);
-    watchman.play('hold');
+    watchman.place(V(0, .36, .1).applyMatrix4(booth), .32);
+    watchman.play('sit');
     watchman.update(.001, { still: true });
+    watchman.root.updateMatrixWorld(true);
+    let head = null;
+    watchman.root.traverse(o => { if (!head && o.isBone && HEAD.test(o.name)) head = o; });
+    if (head) {
+      const at = head.getWorldPosition(V()), cap = new T.Group();
+      const serge = kit.own(new T.MeshStandardMaterial({ color: 0x1b2230, roughness: .85 }));
+      const crown = new T.Mesh(kit.own(new T.SphereGeometry(.118, 18, 8, 0, PI * 2, 0, PI / 2).scale(1, .66, 1.1)), serge);
+      const peak = new T.Mesh(kit.own(cyl(.082, .082, .014, 16).scale(1, 1, .8)), serge);
+      peak.position.set(0, .006, .1);
+      cap.add(crown, peak);
+      cap.position.set(at.x + Math.sin(.32) * .012, at.y + .135, at.z + Math.cos(.32) * .012);
+      cap.rotation.y = .32;
+      group.add(cap);
+      head.attach(cap);
+    }
     watchman.root.traverse(o => { o.raycast = () => {}; });
     group.add(watchman.root);
   }
@@ -382,28 +398,42 @@ function wall(batch, r, [x, y, z], turn, width, height, material, tint) {
 }
 
 // ---------- the crowd ----------
-// Our own people, posed once, thinned to a few thousand triangles and instanced: real coats and
-// shoulders in silhouette, one draw for each figure.
+// Our own people, each posed once from captured movement (kit/motion), thinned to a few thousand
+// triangles. One draw each, their own coat, height, hat and load, shifting their weight at their own pace.
 
 const HUMANS = new URL('../../../assets/models/humans/', import.meta.url).href;
-const files = new Map();
+const MOTION = new URL('../../../assets/motion/', import.meta.url);
+const POSES = ['idle', 'idle_heavy', 'idle_look', 'look_wary', 'walk_sad', 'hold', 'rail'];
 const HIDDEN = /teeth|tongue|eye|lash|brow|button|pencil/;
+const COATS = [0x1e2936, 0x35261c, 0x252a1f, 0x232326, 0x3b2220, 0x33312d, 0x172a28, 0x44361f];
+const SCARVES = [0x6e2f25, 0x56603f, 0x8f8670, 0x2f4058, 0x8a6a30];
+const HEAD = /^head$/i;
 
-async function figure(kit, { name, clip = 'idle', at = 0, coat, legs, hat }) {
-  if (!files.has(name)) files.set(name, new GLTFLoader().loadAsync(HUMANS + name + '.glb'));
-  const gltf = await files.get(name);
+function paint(part, hex) {
+  const c = new T.Color(hex), count = part.attributes.position.count;
+  part.deleteAttribute('uv');
+  part.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(), 3));
+  return part;
+}
+
+function figure(kit, gltf, lib, { pose, at, coat, legs, hat, scarf, basket }) {
   const model = cloneSkinned(gltf.scene);
-  const mixer = new T.AnimationMixer(model);
-  const pose = gltf.animations.find(a => a.name.toLowerCase().endsWith(clip));
-  if (pose) { mixer.clipAction(pose).play(); mixer.setTime(at); }
   model.updateMatrixWorld(true);
-  const position = [], color = [], index = [], head = V();
-  const cell = .028, v = V(), c = new T.Color();
+  // nobody is ever left in the model's bind pose: the captured clip, or the body's own idle
+  const clip = lib?.[pose] ? retarget(model, lib[pose]) : gltf.animations.find(a => a.name.toLowerCase().endsWith('idle'));
+  const mixer = new T.AnimationMixer(model);
+  mixer.clipAction(clip).play();
+  mixer.setTime(at % clip.duration);
+  model.updateMatrixWorld(true);
+  const position = [], color = [], index = [], head = V(), hand = V();
+  const v = V(), c = new T.Color();
   model.traverse((/** @type {any} */ o) => {
-    if (o.isBone && /^head$/i.test(o.name)) o.getWorldPosition(head);
+    if (o.isBone && HEAD.test(o.name)) o.getWorldPosition(head);
+    if (o.isBone && /^hand_?r$/i.test(o.name)) o.getWorldPosition(hand);
     if (!o.isMesh || HIDDEN.test(o.name)) return;
     const material = o.material.name;
-    c.set(/skin/.test(material) ? 0x6e5244 : /hair/.test(material) ? 0x2a2119 : /boots/.test(material) ? 0x1c1712 : /trousers/.test(material) ? legs : coat);
+    const cell = /head/.test(o.name) ? .013 : .028;
+    c.set(/skin/.test(material) ? 0x7d5b4a : /hair/.test(material) ? 0x1f1812 : /boots/.test(material) ? 0x16110d : /trousers/.test(material) ? legs : coat);
     // vertices that fall in one small cube become one
     const seen = new Map(), sums = [], map = [];
     const count = o.geometry.attributes.position.count;
@@ -424,84 +454,96 @@ async function figure(kit, { name, clip = 'idle', at = 0, coat, legs, hat }) {
       if (a !== b && b !== d && a !== d) index.push(first + a, first + b, first + d);
     }
   });
-  let g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-  g.setAttribute('color', new T.Float32BufferAttribute(color, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  if (hat) {
-    const [crown, brim] = hat === 'cap' ? [cyl(.085, .11, .065, 12), cyl(.105, .105, .018, 12).scale(.9, 1, 1.35).translate(0, -.035, .02)]
-      : [cyl(.08, .098, .11, 12).translate(0, .02, 0), cyl(.17, .17, .012, 16).translate(0, -.035, 0)];
-    const parts = [crown, brim].map(part => {
-      part.deleteAttribute('uv');
-      part.translate(head.x, head.y + .148, head.z + .012);
-      c.set(0x2b2a26);
-      part.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: part.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
-      return part;
-    });
-    g = mergeGeometries([g, ...parts]);
+  const body = new T.BufferGeometry();
+  body.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  body.setAttribute('color', new T.Float32BufferAttribute(color, 3));
+  body.setIndex(index);
+  body.computeVertexNormals();
+  const parts = [body];
+  const on = (part, hex, x, y, z) => parts.push(paint(part, hex).translate(x, y, z));
+  if (hat === 'cap') {
+    on(new T.SphereGeometry(.108, 14, 7, 0, PI * 2, 0, PI / 2).scale(1, .62, 1.1), 0x2a2925, head.x, head.y + .13, head.z + .012);
+    on(cyl(.075, .075, .014, 12).scale(1, 1, .8), 0x1d1c19, head.x, head.y + .135, head.z + .11);
+  } else if (hat === 'felt') {
+    on(cyl(.078, .097, .1, 14), 0x2b2420, head.x, head.y + .175, head.z + .012);
+    on(cyl(.15, .15, .012, 18), 0x2b2420, head.x, head.y + .132, head.z + .012);
+  } else if (hat === 'kerchief') {
+    on(new T.SphereGeometry(.122, 14, 9, 0, PI * 2, 0, PI * .62).rotateX(-.45), scarf ?? 0x6e2f25, head.x, head.y + .08, head.z - .004);
   }
-  return kit.own(g);
+  if (scarf && hat !== 'kerchief') {
+    on(new T.TorusGeometry(.068, .03, 8, 16).rotateX(PI / 2).scale(1, 1.25, 1.1), scarf, head.x, head.y - .035, head.z + .006);
+    on(box(.07, .26, .028), scarf, head.x + .04, head.y - .18, head.z + .125);
+  }
+  if (basket) {
+    on(cyl(.16, .12, .17, 14), 0x6a5030, hand.x - .04, hand.y - .2, hand.z + .02);
+    on(new T.TorusGeometry(.14, .012, 6, 16, PI), 0x5a4228, hand.x - .04, hand.y - .13, hand.z + .02);
+    for (let i = 0; i < 5; i++) on(new T.IcosahedronGeometry(.05, 1).toNonIndexed(), i % 2 ? 0x54643c : 0x8a7a50, hand.x - .11 + i * .035, hand.y - .11, hand.z + .02 + (i % 2) * .05);
+  }
+  return kit.own(mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)));
 }
 
 async function crowd(kit, group, r, { foot, run, rise }) {
-  const kinds = [
-    { name: 'sil', at: 2.3, coat: 0x2b343e, legs: 0x1c1b1a, hat: 'cap' },
-    { name: 'ines', at: 1.1, coat: 0x352e28, legs: 0x17181b, hat: 'felt' },
-    { name: 'teo', at: 1.7, coat: 0x2a2d27, legs: 0x1f1d1a, hat: 'cap' },
-    { name: 'spare', clip: 'bowed', at: 1.5, coat: 0x333c44, legs: 0x1b1816 },
-    { name: 'spare', at: 3.1, coat: 0x40352a, legs: 0x1b1816, hat: 'felt' },
-  ];
-  const shapes = await Promise.all(kinds.map(k => figure(kit, k)));
-  const material = kit.own(new T.MeshStandardMaterial({ vertexColors: true, roughness: .68 }));
-  const at = kinds.map(() => []);
-  const put = (x, y, z, yaw, s = .93 + r() * .12, kind = r() * kinds.length | 0) => at[kind].push({ x, y, z, yaw, s, shade: .7 + r() * .6, phase: r() * 9 });
+  const names = ['sil', 'ines', 'teo', 'spare'];
+  const [bodies, lib] = await Promise.all([
+    Promise.all(names.map(n => new GLTFLoader().loadAsync(HUMANS + n + '.glb'))),
+    loadMotion(MOTION, POSES).catch(error => (console.warn('Afterlight crowd motion missing', error), null)),
+  ]);
+  const material = kit.own(new T.MeshStandardMaterial({ vertexColors: true, roughness: .82, envMapIntensity: .3 }));
+  const people = [];
+  const put = (x, y, z, yaw, body, pose, extra = {}) => {
+    const i = people.length;
+    const mesh = new T.Mesh(figure(kit, bodies[body], lib, {
+      pose, at: 1.3 + i * 1.77, coat: COATS[(i * 3) % COATS.length], legs: [0x17171a, 0x241d17, 0x1c2024][i % 3],
+      hat: ['cap', 'felt', 'cap', null, 'kerchief'][(i * 2 + body) % 5], ...extra,
+    }), material);
+    mesh.name = 'crowd';
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = yaw;
+    mesh.scale.setScalar(extra.size ?? .9 + r() * .17);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.raycast = () => {};
+    group.add(mesh);
+    people.push({ mesh, x, yaw, pace: .45 + r() * .7, phase: r() * 9 });
+  };
+  const step = n => [rise * (n + 1), foot - run * n - run / 2];
 
-  // the queue at the gates, everyone facing the stairs, a few looking round
-  for (const [x, z] of [[-.75, -3.25], [.22, -3.2], [1.28, -3.28], [-.62, -2.65], [.45, -2.55], [1.55, -2.6], [1.05, -2.0], [-.15, -1.9], [2.2, -3.15], [2.35, -2.25]]) {
-    put(x + (r() - .5) * .14, 0, z, PI + (r() - .5) * (r() < .2 ? 2.6 : .5));
+  // at the gates: two talking, a mother and child, a porter with his load, the rest craning at the stairs
+  put(-.55, 0, -2.75, 1.25, 0, 'idle_heavy', { hat: 'cap', scarf: SCARVES[0] });
+  put(.18, 0, -2.7, -1.2, 1, 'idle', { hat: 'felt' });
+  put(1.35, 0, -3.25, PI - .15, 3, 'rail', { hat: 'cap' });
+  put(1.15, 0, -2.3, PI + .5, 1, 'idle_look', { hat: 'kerchief', scarf: SCARVES[1], basket: true });
+  put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { hat: null, size: .66, scarf: SCARVES[4] });
+  put(-1.0, 0, -3.3, PI + .2, 2, 'look_wary', { hat: 'felt', scarf: SCARVES[3] });
+  put(2.3, 0, -2.6, PI + .8, 0, 'hold', { hat: 'cap' });
+  // families already climbing, spread out so each one reads
+  for (const [x, n, body, pose, extra] of [
+    [-.95, 2, 1, 'walk_sad', { basket: true }], [-.4, 3, 3, 'walk_sad', { size: .68 }], [1.4, 4, 0, 'idle_look', { scarf: SCARVES[2] }],
+    [.4, 7, 2, 'walk_sad', {}], [-1.15, 9, 3, 'idle', { scarf: SCARVES[0] }], [1.55, 10, 1, 'walk_sad', {}], [.1, 13, 0, 'idle_heavy', {}],
+  ]) {
+    const [y, z] = step(n);
+    put(x, y, z, PI + (r() - .5) * .9, body, pose, extra);
   }
-  // the families already on the stairs
-  for (let step = 1; step < 17; step += 2) {
-    for (let i = 0; i < 4; i++) {
-      if (r() < .18) continue;
-      put(-1.3 + i * 1.02 + (r() - .5) * .35, rise * (step + 1), foot - run * step - run / 2, PI + (r() - .5) * .7, r() < .12 ? .66 : .92 + r() * .11);
-    }
-  }
-  // shoppers and porters along the sides
-  for (const [x, z, yaw] of [[-2.75, -.6, -1.3], [-2.8, -1.75, -1.9], [2.7, -1.35, 1.4], [2.65, -4.4, 1.9], [-4.4, .35, 1.6], [4.35, -.4, -1.2], [-3.05, -5.2, .4], [3.4, -6.1, -.5]]) {
-    put(x, 0, z, yaw);
-  }
+  // a pair over the fish, shoppers and a porter down the sides
+  put(-2.75, 0, -.35, -1.5, 1, 'idle', { hat: 'kerchief', scarf: SCARVES[3], basket: true });
+  put(-2.8, 0, -1.6, -2.2, 0, 'idle_heavy', {});
+  put(2.7, 0, -1.3, 1.5, 3, 'idle_look', { scarf: SCARVES[2] });
+  put(2.75, 0, -4.5, 2.2, 2, 'hold', {});
+  put(-3.0, 0, -5.2, .4, 3, 'idle', {});
   // the boy on the slip who takes the line, in a pale apron
-  put(EDGE - .5, 0, .35, PI / 2 + .3, .79, 3);
-  const apron = new T.Mesh(kit.own(new T.PlaneGeometry(.26, .52, 4, 4)), kit.materials.cloth);
-  apron.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(apron.geometry.attributes.position.count * 3).fill(.8), 3));
+  put(EDGE - .5, 0, .35, PI / 2 + .3, 3, 'idle_look', { hat: 'cap', size: .79 });
+  const apron = new T.Mesh(kit.own(new T.PlaneGeometry(.26, .52)), kit.materials.cloth);
+  apron.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(apron.geometry.attributes.position.count * 3).fill(.6), 3));
   apron.position.set(EDGE - .5 + Math.sin(PI / 2 + .3) * .16, .66, .35 + Math.cos(PI / 2 + .3) * .16);
   apron.rotation.y = PI / 2 + .3;
   apron.raycast = () => {};
   group.add(apron);
 
-  const q = new T.Quaternion(), up = V(0, 1, 0), m = new T.Matrix4(), p = V(), s = V(), shade = new T.Color();
-  const meshes = at.map((list, k) => {
-    const mesh = new T.InstancedMesh(shapes[k], material, list.length);
-    mesh.name = 'crowd';
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.raycast = () => {};
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    list.forEach((one, i) => mesh.setColorAt(i, shade.setScalar(one.shade)));
-    group.add(mesh);
-    return mesh;
-  });
-  function sway(t) {
-    at.forEach((list, k) => {
-      list.forEach((one, i) => {
-        q.setFromAxisAngle(up, one.yaw + Math.sin(t * .37 + one.phase) * .09);
-        p.set(one.x + Math.sin(t * .8 + one.phase) * .016, one.y, one.z);
-        meshes[k].setMatrixAt(i, m.compose(p, q, s.setScalar(one.s)));
-      });
-      meshes[k].instanceMatrix.needsUpdate = true;
-    });
-  }
-  sway(0);
-  return { sway };
+  return {
+    sway(t) {
+      for (const { mesh, x, yaw, pace, phase } of people) {
+        mesh.rotation.y = yaw + Math.sin(t * pace * .6 + phase) * .08;
+        mesh.position.x = x + Math.sin(t * pace + phase) * .018;
+      }
+    },
+  };
 }

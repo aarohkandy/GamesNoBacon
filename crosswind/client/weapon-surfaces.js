@@ -201,3 +201,12 @@ export function weaponMaterials() {
   for (const [name, material] of Object.entries(cache)) material.name = 'period-' + name
   return cache
 }
+
+// Guns carried in the world get their own copies (same textures). One material drawn by both
+// the world pass and the first-person pass makes three re-derive its shader twice a frame,
+// and lets the street's lamp patch leak onto the gun in your own hands.
+let far
+export function worldMaterials() {
+  far ??= Object.fromEntries(Object.entries(weaponMaterials()).map(([name, material]) => [name, material.clone()]))
+  return far
+}

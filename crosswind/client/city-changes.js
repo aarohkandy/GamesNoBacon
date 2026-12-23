@@ -777,6 +777,13 @@ function cord(into, mat, a, b, r) {
   into.add(geo, mat, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
 }
 
+// Where water or ice ends, in canvas units 0..1: a rounded square for the flood, a circle for ice.
+function shore(i, round) {
+  const t = i / 90 * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
+  const reach = (round ? 1 : Math.min(1 / Math.abs(c), 1 / Math.abs(sn), 1.22)) * (.5 - 9 / 256) * (1 - hash(i % 90) * .09)
+  return [.5 + c * reach, .5 + sn * reach]
+}
+
 // Water or ice lying on the ground: rippled, ragged at the edge.
 function groundSheet(geo, look) {
   const ripple = canvasTexture(256, 256, (g, w, h) => {
@@ -797,10 +804,8 @@ function groundSheet(geo, look) {
     g.filter = 'blur(5px)'; g.fillStyle = '#fff'
     g.beginPath()
     for (let i = 0; i <= 90; i++) {
-      const t = i / 90 * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
-      // A rounded square for the flood, a circle for ice.
-      const reach = (look.round ? 1 : Math.min(1 / Math.abs(c), 1 / Math.abs(sn), 1.22)) * (w / 2 - 9) * (1 - hash(i % 90) * .09)
-      g[i ? 'lineTo' : 'moveTo'](w / 2 + c * reach, h / 2 + sn * reach)
+      const [u, v] = shore(i, look.round)
+      g[i ? 'lineTo' : 'moveTo'](u * w, v * h)
     }
     g.fill()
   })
@@ -815,12 +820,54 @@ function groundSheet(geo, look) {
   return { mesh, ripple }
 }
 
+// The fallen net: two sets of diagonals over the top of the heap, down the face and out on the paving, knotted where they cross.
+function drapedNet(into, mat, side) {
+  // From the middle of the heap: [out from the middle, height].
+  const path = [[0, 2.45], [.8, 2.44], [.88, 2.3], [.88, .45], [1, .08], [1.55, .035]]
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]))
+  const total = lengths.reduce((a, b) => a + b)
+  const at = (x, d) => {
+    let i = 0, left = d
+    while (i < lengths.length - 1 && left > lengths[i]) left -= lengths[i++]
+    const t = Math.min(1, left / lengths[i]), a = path[i], b = path[i + 1]
+    // Slack rope never lies straight: it wanders, and sags between the crates.
+    const n = Math.sin(x * 3.1 + d * 2.3 + side) * .5 + Math.sin(x * 5.7 - d * 4.1) * .5
+    const sag = d > .9 ? Math.abs(Math.sin(x * Math.PI)) * .13 : 0
+    return new THREE.Vector3(x + n * .07, Math.max(.03, a[1] + (b[1] - a[1]) * t - sag + n * .04),
+      19.25 + side * (a[0] + (b[0] - a[0]) * t + (n + 1) * .03))
+  }
+  const run = (points, r) => into.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 2, r, 5), mat, 0, 0, 0)
+  // The lower edge rides up in places, so the crates show under it.
+  const hem = x => total - Math.max(0, Math.sin(x * 1.25 + side * 2.2)) * 1.7
+  const gap = .66, slope = .8, base = -3.9 - 7 * gap
+  for (const lean of [-1, 1]) for (let x0 = base; x0 < 3.9 - base - 3.9; x0 += gap) {
+    const points = []
+    for (let d = 0; d <= total; d += .16) {
+      const x = x0 + lean * d * slope
+      if (x >= -3.92 && x <= 3.92 && d <= hem(x)) points.push(at(x, d))
+    }
+    if (points.length > 2) run(points, .02)
+  }
+  const knot = new THREE.SphereGeometry(.043, 6, 4)
+  for (let m = 1; m * gap / 2 / slope < total; m++) {
+    const d = m * gap / 2 / slope
+    for (let x = base + m * gap / 2; x < 3.92; x += gap) {
+      if (x < -3.92 || d > hem(x)) continue
+      const p = at(x, d)
+      into.add(knot.clone(), mat, p.x, p.y, p.z)
+    }
+  }
+  const edge = []
+  for (let x = -3.92; x <= 3.93; x += .245) edge.push(at(x, hem(x)))
+  run(edge, .045)
+}
+
 // The cargo net slung under the Portico. Cut it and eight metres of crates shut the passage.
 function buildNet(scene, sparks, puffs) {
   const iron = paint('rust', 0x565c60, 1.5, { metalness: .65 })
   const rope = paint('timber', 0xd2bd8c, 2.8)
-  const wood = paint('timber', 0xb09c80, 2.6)
-  const batten = paint('timber', 0x5e452e, 2)
+  const wood = paint('timber', 0xd4c2a4, 3.2)
+  const batten = paint('timber', 0x8a6a48, 2.6)
   const stencil = stencilPaint(['CAPE SOLIS', 'BONDED', 'LOT 12 - 25 CWT'])
   const crates = []
   for (let layer = 0; layer < 3; layer++) for (let col = 0; col < 8; col++) for (let row = 0; row < 2; row++) {
@@ -853,12 +900,11 @@ function buildNet(scene, sparks, puffs) {
   const sling = slung.group('cargo net')
   const fallen = kit()
   cord(fallen, rope, [3.9, 2.9, 19.2], [3.9, 1.25, 19.2], .032)
-  for (const z of [18.45, 20.05]) {
-    for (let x = -3.9; x < 3.5; x += .55) {
-      cord(fallen, rope, [x, .1, z], [x + 1.1, 2.42, z], .03)
-      cord(fallen, rope, [x + 1.1, .1, z], [x, 2.42, z], .03)
-    }
-  }
+  drapedNet(fallen, rope, 1)
+  drapedNet(fallen, rope, -1)
+  // The parted hoist rope, lying where it fell.
+  fallen.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-1.3, 2.47, 19.1], [-.4, 2.52, 19.55], [.3, 2.47, 19.2],
+    [.5, 2.5, 19.9], [.66, 2.2, 20.2], [.5, 1.35, 20.24], [.72, .9, 20.2]].map(p => new THREE.Vector3(...p))), 60, .05, 6), rope, 0, 0, 0)
   for (let i = 0; i < 40; i++) {
     const side = i % 2 ? 1 : -1
     fallen.box(i % 5 ? wood : batten, .2 + hash(i) * .7, .025, .07 + hash(i + 1) * .08,
@@ -881,8 +927,9 @@ function buildNet(scene, sparks, puffs) {
       state = key
       crates.forEach((c, i) => {
         const y = c.hung ? Math.max(c.y, 2.25 - drop) : c.y
-        dummy.position.set(c.x + (hit ? 0 : sway), hit ? y : 2.25 - drop, c.z + (hit ? (hash(i + 11) - .5) * .1 : 0))
-        dummy.rotation.set(0, hit ? c.yaw : 0, 0)
+        // Down, they sit any way they landed.
+        dummy.position.set(c.x + (hit ? (hash(i + 17) - .5) * .09 : sway), hit ? y : 2.25 - drop, c.z + (hit ? (hash(i + 11) - .5) * .07 : 0))
+        dummy.rotation.set(0, hit ? c.yaw * 2.2 : 0, 0)
         // Only the slung crates are seen until the dust hides the rest arriving.
         dummy.scale.set(.93, 1, .86).multiplyScalar(hit || c.hung ? 1 : 0)
         dummy.updateMatrix()
@@ -942,10 +989,48 @@ function buildSluice(scene, puffs) {
   const geo = new THREE.PlaneGeometry(wide, zone.maxZ - zone.minZ)
   geo.rotateX(-Math.PI / 2)
   geo.translate(-wide / 2, 0, 0)
-  const water = groundSheet(geo, { color: 0x2f5a5e, opacity: .8, rough: .07, metal: .45, bump: .35 })
-  water.mesh.position.set(16.6, .06, (zone.minZ + zone.maxZ) / 2)
+  // Pale over the paving at the edge, darkening to deep water, with a line of foam along the shore.
+  const depths = canvasTexture(512, 512, (g, w, h) => {
+    const trace = k => {
+      g.beginPath()
+      for (let i = 0; i <= 90; i++) {
+        const [u, v] = shore(i)
+        g[i ? 'lineTo' : 'moveTo']((.5 + (u - .5) * k) * w, (.5 + (v - .5) * k) * h)
+      }
+    }
+    g.fillStyle = '#0c272c'; g.fillRect(0, 0, w, h)
+    g.filter = 'blur(24px)'; g.strokeStyle = '#668a7e'; g.lineWidth = 104; trace(1); g.stroke()
+    g.filter = 'blur(1px)'; g.strokeStyle = '#dfe8e0'; g.lineWidth = 9; trace(.972); g.stroke()
+    g.strokeStyle = 'rgba(214,228,220,.55)'; g.lineWidth = 4; g.setLineDash([26, 38]); trace(.9); g.stroke()
+  })
+  const water = groundSheet(geo, { color: 0xffffff, map: depths, opacity: .9, rough: .08, metal: .12, bump: .3 })
+  water.mesh.position.set(16.6, .17, (zone.minZ + zone.maxZ) / 2)
   water.mesh.name = 'Change / sluice flood'
-  scene.add(water.mesh)
+  // The water has a side to it: a skirt round the shore from the surface down to the stones.
+  const corners = [], faces = []
+  for (let i = 0; i <= 90; i++) {
+    const [u, v] = shore(i), x = (u - 1) * wide, z = (v - .5) * (zone.maxZ - zone.minZ)
+    corners.push(x, 0, z, x, -.2, z)
+    if (i < 90) faces.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
+  }
+  const side = new THREE.BufferGeometry()
+  side.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3))
+  side.setIndex(faces)
+  side.computeVertexNormals()
+  water.mesh.add(new THREE.Mesh(side, new THREE.MeshStandardMaterial({ color: 0x23403d, roughness: .08, transparent: true,
+    opacity: .75, depthWrite: false, side: THREE.DoubleSide })))
+  // Stones darken past the shore.
+  const wet = groundSheet(geo, { color: 0x17120e, opacity: .55, rough: .2, metal: 0, bump: .06 })
+  wet.mesh.position.set(16.6, .012, (zone.minZ + zone.maxZ) / 2)
+  wet.mesh.renderOrder = -3
+  const timber = paint('timber', 0x8d6c48, 2.2)
+  const afloat = kit()
+  for (const [i, [x, z]] of [[13.2, 12.4], [11.6, 14.2], [10.4, 11.9], [8.2, 13.6], [13.6, 14.4], [11.3, 10.3], [6.4, 11]].entries()) {
+    afloat.box(timber, .9 + hash(i) * .7, .09, .17 + hash(i + 2) * .08, x, .02, z, 0, hash(i + 4) * 6, (hash(i + 6) - .5) * .06)
+    if (i % 3 === 0) afloat.box(timber, .62, .14, .46, x + .5, .03, z + .35, 0, hash(i + 8) * 6, .05)
+  }
+  const flotsam = afloat.group('flotsam')
+  scene.add(water.mesh, wet.mesh, flotsam)
   const sprays = [spray(scene, 2200, [16.2, .2, 13], [-3.4, 2.5, 0], [.5, .5, .8], .72, 61),
     spray(scene, 600, [15.4, .1, 13], [-1.2, 1.5, 0], [1.2, .9, 1.6], .4, 1999)]
   return function update(age, t, dt) {
@@ -955,6 +1040,12 @@ function buildSluice(scene, puffs) {
     gate.position.set(17.02, .46 + turned * .72, 13)
     water.mesh.visible = open
     water.mesh.scale.set(smooth(0, 3.5, age) * .97 + .03, 1, .25 + .75 * smooth(0, 2.5, age))
+    const level = .02 + .15 * smooth(0, 3.5, age)
+    water.mesh.position.y = level
+    wet.mesh.visible = open
+    wet.mesh.scale.set(water.mesh.scale.x * 1.06, 1, water.mesh.scale.z * 1.12)
+    flotsam.visible = age > 2.5
+    flotsam.position.y = level + Math.sin(t * 1.4) * .012
     water.ripple.offset.set(t * .06 % 1, t * .025 % 1)
     for (const s of sprays) {
       s.lines.visible = open
@@ -1014,14 +1105,18 @@ function enamel(colour, roughness = .55) {
 }
 
 // Frostline's lamps: warm, well short of orange.
-function lantern(into, iron, x, y, z, intensity, reach) {
-  into.cyl(iron, .07, .18, .12, x, y + .1, z)
-  for (let i = 0; i < 5; i++) into.cyl(iron, .007, .007, .18, x + Math.cos(i * 1.256) * .08, y - .04, z + Math.sin(i * 1.256) * .08)
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 8),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.05, 1.55), toneMapped: false }))
+function lantern(into, x, y, z, intensity, reach) {
+  const iron = new THREE.MeshBasicMaterial({ color: 0x0c0e0f, side: THREE.DoubleSide })
+  // An open shade and a cap: nothing flat for the bulb to whiten.
+  into.add(new THREE.CylinderGeometry(.05, .13, .08, 16, 1, true), iron, x, y + .07, z)
+  into.add(new THREE.SphereGeometry(.052, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), iron, x, y + .11, z)
+  for (let i = 0; i < 4; i++) into.cyl(iron, .006, .006, .13, x + Math.cos(i * 1.571 + .7) * .07, y - .03, z + Math.sin(i * 1.571 + .7) * .07)
+  into.add(new THREE.TorusGeometry(.07, .007, 6, 16), iron, x, y - .095, z, Math.PI / 2)
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.04, 12, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.2, .82) }))
   bulb.position.set(x, y - .02, z)
   const light = new THREE.PointLight(0xffdcb4, intensity, reach, 2)
-  // The light stands a little clear of its hood, or the hood burns flat white.
+  // The light stands a little clear of the lamp, or the wall behind burns flat white.
   light.position.set(x + .08, y - .42, z + .24)
   return [bulb, light]
 }
@@ -1045,7 +1140,7 @@ function buildShutter(scene, puffs) {
     g.fillStyle = '#e9e0c4'; g.fillRect(0, 0, w, h)
     g.strokeStyle = '#8a2018'; g.lineWidth = 9; g.strokeRect(11, 11, w - 22, h - 22)
     g.fillStyle = '#8a2018'; g.textAlign = 'center'; g.font = '800 56px Georgia, serif'
-    g.fillText('SHUTTER', w / 2, 82); g.font = '700 30px Georgia, serif'; g.fillText('STAND CLEAR BELOW', w / 2, 136)
+    g.fillText('SHUTTER', w / 2, 82); g.font = '800 33px Georgia, serif'; g.fillText('STAND CLEAR', w / 2, 136)
   })
   const fixed = kit()
   fixed.cyl(iron, .26, .26, 4.5, 20.7, 4.56, -.1, 0, 0, Math.PI / 2)
@@ -1056,12 +1151,12 @@ function buildShutter(scene, puffs) {
   fixed.box(iron, .42, .5, .18, 17.6, 1.15, .39)
   // A caged lamp over the winch: you can see what it does, and what is under it.
   fixed.box(iron, .1, .1, .34, 18.15, 2.66, .46)
-  const lit = lantern(fixed, iron, 18.15, 2.56, .66, 8, 8)
+  const lit = lantern(fixed, 18.15, 2.56, .66, 5, 8)
   cord(fixed, iron, [17.6, 1.4, .36], [18.45, 4.6, .34], .016)
   cord(fixed, iron, [17.75, 1.4, .36], [18.6, 4.55, .34], .016)
   scene.add(fixed.group('shutter gear'))
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(.66, .3), new THREE.MeshStandardMaterial({ map: plate, roughness: .3 }))
-  sign.position.set(17.6, 1.77, .32)
+  sign.position.set(17.08, 1.72, .32)
   const spokes = kit()
   spokes.add(new THREE.TorusGeometry(.24, .028, 8, 24), red, 0, 0, 0)
   for (let i = 0; i < 3; i++) spokes.box(red, .46, .03, .03, 0, 0, 0, 0, 0, i * Math.PI / 3)
@@ -1125,7 +1220,7 @@ function buildColumn(scene, puffs) {
   body.cyl(iron, .04, .04, .24, -3.83, 1.15, -8, 0, 0, Math.PI / 2)
   // The lamp the drivers took water by. It lights the ice once there is ice.
   cord(body, iron, [-4, 3.16, -8], [-3.55, 3.42, -7.55], .03)
-  scene.add(...lantern(body, iron, -3.55, 3.3, -7.55, 16, 10))
+  scene.add(...lantern(body, -3.55, 3.3, -7.55, 10, 10))
   scene.add(body.group('water column'))
   const drip = kit()
   for (let i = 0; i < 16; i++) {
@@ -1145,6 +1240,15 @@ function buildColumn(scene, puffs) {
       blob.addColorStop(0, i % 3 ? 'rgba(90,135,170,.22)' : 'rgba(255,255,255,.4)'); blob.addColorStop(1, 'rgba(200,220,235,0)')
       g.fillStyle = blob; g.fillRect(0, 0, w, h)
     }
+    // Rime where the spill froze first and thinnest.
+    g.strokeStyle = 'rgba(250,253,255,.6)'
+    g.lineWidth = 18
+    g.beginPath()
+    for (let i = 0; i <= 80; i++) {
+      const a = i / 80 * Math.PI * 2, r = w * (.42 - hash(i % 80 + 5) * .045)
+      g[i ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r)
+    }
+    g.stroke()
     g.strokeStyle = 'rgba(248,253,255,.75)'
     for (let i = 0; i < 34; i++) {
       let x = w / 2, y = h / 2, a = hash(i + 4) * Math.PI * 2

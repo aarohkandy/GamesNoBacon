@@ -30,7 +30,7 @@ try {
   const jpg = url => Buffer.from(url.split(',')[1], 'base64')
   const parts = [], whites = []
   if (takes[0] === 'stills') {   // lid variants: blink, squint
-    for (const [i, [b, s]] of [[1, 0], [1.1, 0], [1.2, 0]].entries())
+    for (const [i, [b, s]] of [[0, 0], [1, 0], [1.15, 0]].entries())
       await writeFile(out.replace(/\.mp4$/, `-lid${i}.jpg`), jpg(await page.evaluate(([x, y]) => window.lids(x, y), [b, s])))
     takes.length = 0
   }

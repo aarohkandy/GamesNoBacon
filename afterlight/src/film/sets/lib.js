@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const ASSETS = new URL('../../../assets/', import.meta.url).href;
 export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const WARM = 0xffb574;
+export const WARM = 0xffc084;
 
 export function rng(seed = 1) {
   return () => {
@@ -179,6 +179,17 @@ export function createBatch(kit) {
     if (tile && !keepUV) {
       // Box projection at true scale, so a 20 cm brick stays 20 cm on every surface.
       const uv = g.attributes.uv;
+      // Wood (userData.grain): the scan's streaks run along u, so u follows the longer side of each piece:
+      // up a post or a table leg, along a rail.
+      let size;
+      if (material.userData.grain) {
+        g.computeBoundingBox();
+        size = g.boundingBox.getSize(V());
+      }
+      const put = (j, axisU, axisV, v) => {
+        if (size && size.getComponent(axisV) > size.getComponent(axisU)) [axisU, axisV] = [axisV, axisU];
+        uv.setXY(j, v.getComponent(axisU) / tile, v.getComponent(axisV) / tile);
+      };
       for (let i = 0; i < count; i += 3) {
         a.fromBufferAttribute(position, i);
         b.fromBufferAttribute(position, i + 1);
@@ -187,9 +198,9 @@ export function createBatch(kit) {
         const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
         for (let k = 0; k < 3; k++) {
           const v = k === 0 ? a : k === 1 ? b : c;
-          if (ay >= ax && ay >= az) uv.setXY(i + k, v.x / tile, v.z / tile);
-          else if (ax >= az) uv.setXY(i + k, v.z / tile, v.y / tile);
-          else uv.setXY(i + k, v.x / tile, v.y / tile);
+          if (ay >= ax && ay >= az) put(i + k, 0, 2, v);
+          else if (ax >= az) put(i + k, 2, 1, v);
+          else put(i + k, 0, 1, v);
         }
       }
     }
@@ -360,7 +371,7 @@ export function commonMaterials(kit) {
     g.fillRect(w * .15, h * .78, w * .28, h * .22);
   }));
   kit.basic('glassLit', { map: lit, color: new T.Color(1.5, 1.4, 1.3) });
-  kit.basic('bulb', { color: new T.Color(9, 4.6, 1.7), toneMapped: true });
+  kit.basic('bulb', { color: new T.Color(9, 4.8, 2), toneMapped: true });
 }
 
 const NOISE = /* glsl */`
@@ -677,12 +688,17 @@ export function createSky(kit, { low = 0x34465a, high = 0x060b12, glow = 0x3a2a2
 }
 
 // The city across the water: stepped roofs, chimneys, cranes and a few lit panes.
-export function createCity(kit, group, { waterY, arcs, seed = 5 }) {
+export function createCity(kit, group, { waterY, arcs, seed = 5, pane = 1, haze = false }) {
   const r = rng(seed);
   const near = createBatch(kit);
   if (!kit.materials.far) {
     kit.basic('far', { color: 0x03090c, fog: true });
     kit.basic('farLight', { color: 0xffffff, fog: false });
+  }
+  // haze: each row back sits in more lit mist than the one before it
+  if (haze && !kit.materials.farMid) {
+    kit.basic('farMid', { color: 0x101c2c, fog: true });
+    kit.basic('farBack', { color: 0x1a2a40, fog: true });
   }
   for (const [cx, cz, length, angle, rows = 3] of arcs) {
     const along = V(Math.cos(angle), 0, -Math.sin(angle)), back = V(-Math.sin(angle), 0, -Math.cos(angle));
@@ -690,18 +706,19 @@ export function createCity(kit, group, { waterY, arcs, seed = 5 }) {
       for (let s = -length / 2; s < length / 2;) {
         const w = 3 + r() * 6, h = 2.5 + r() * 5 + row * 4.2, d = 5;
         const at = V(cx, waterY, cz).addScaledVector(along, s + w / 2).addScaledVector(back, row * 9 + r() * 3);
-        near.add('far', box(w, h, d), { p: [at.x, at.y + h / 2, at.z], r: [0, angle, 0] });
+        const wall = haze ? ['far', 'farMid', 'farBack'][Math.min(row, 2)] : 'far';
+        near.add(wall, box(w, h, d), { p: [at.x, at.y + h / 2, at.z], r: [0, angle, 0] });
         if (r() < .7) {
           const roof = cyl(.01, w * .72, 1 + r() * 2, 4);
           roof.rotateY(Math.PI / 4);
-          near.add('far', roof, { p: [at.x, at.y + h + .7, at.z], r: [0, angle, 0], s: [1, 1, .6] });
+          near.add(wall, roof, { p: [at.x, at.y + h + .7, at.z], r: [0, angle, 0], s: [1, 1, .6] });
         }
-        if (r() < .4) near.add('far', box(.6, 2.2, .6), { p: [at.x + w * .25, at.y + h + 1, at.z], r: [0, angle, 0] });
+        if (r() < .4) near.add(wall, box(.6, 2.2, .6), { p: [at.x + w * .25, at.y + h + 1, at.z], r: [0, angle, 0] });
         for (let i = r() * 7 - 3.2; i > 0; i--) {
           const lx = (r() - .5) * (w - 1), ly = .8 + Math.floor(r() * (h / 1.5)) * 1.3;
           const lp = at.clone().addScaledVector(along, lx).addScaledVector(back, -d / 2 - .05);
           const warm = .3 + r() * 1.2;
-          near.add('farLight', new T.PlaneGeometry(.19, .3), { p: [lp.x, lp.y + ly, lp.z], r: [0, angle, 0], tint: new T.Color(warm, warm * .5, warm * .17) });
+          near.add('farLight', new T.PlaneGeometry(.19 * pane, .3 * pane), { p: [lp.x, lp.y + ly, lp.z], r: [0, angle, 0], tint: new T.Color(warm, warm * .5, warm * .17) });
         }
         s += w + (r() < .15 ? 3 : .2);
       }
@@ -720,26 +737,6 @@ export function createCity(kit, group, { waterY, arcs, seed = 5 }) {
   near.build(group, { shadows: false });
 }
 
-let haloMap;
-function halo(kit, color, size, opacity) {
-  haloMap ??= canvasTexture(64, 64, g => {
-    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(.18, 'rgba(255,255,255,.38)');
-    grad.addColorStop(.5, 'rgba(255,255,255,.07)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
-  });
-  const sprite = new T.Sprite(kit.own(new T.SpriteMaterial({
-    map: haloMap, color, opacity, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-  })));
-  sprite.scale.setScalar(size);
-  sprite.renderOrder = 6;
-  return sprite;
-}
-
-// A caged glass lamp with its hood; returns the practical entry. Bulb sits at p.
 export function lantern(kit, batch, group, p, { power = 14, distance = 16, light = true, size = 1 } = {}) {
   const [x, y, z] = p;
   batch.add('bulb', new T.SphereGeometry(.055 * size, 8, 6), { p, s: [1, 1.35, 1] });
@@ -750,10 +747,9 @@ export function lantern(kit, batch, group, p, { power = 14, distance = 16, light
     rod(batch, 'iron', [x + Math.cos(a) * .085 * size, y - .12 * size, z + Math.sin(a) * .085 * size],
       [x + Math.cos(a) * .085 * size, y + .1 * size, z + Math.sin(a) * .085 * size], .007 * size, { seg: 4 });
   }
-  const glow = halo(kit, 0xff9a45, 1.5 * size, .5);
+  // No halo sprite: it read as an orange disc pasted behind the lamp. The stub keeps callers that tune it working.
+  const glow = { material: {}, scale: V(), visible: false };
   const world = V(x, y, z).applyMatrix4(batch.base);
-  glow.position.copy(world);
-  group.add(glow);
   let point = null;
   if (light) {
     point = new T.PointLight(WARM, power, distance, 2);

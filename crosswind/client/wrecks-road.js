@@ -19,7 +19,13 @@ function wheel(b, side, x, r, z, commercial, ruined) {
   b.cyl(X(.004),y,z,radius+.017,.017,'x',seam,'rubber',count)
   b.cyl(X(.013),y,z,radius*.785,.007,'x',0x504943,'trim',18)
   b.ring(X(.022),y,z,radius,.015,'x',rim,'trim',count)
-  const n = commercial ? 8 : 5
+  // A car of the day ran a pressed steel disc under a chrome hubcap, not spokes.
+  if (!commercial) {
+    b.cyl(X(.028),y,z,radius*.86,.02,'x',ruined ? 0x3d3532 : 0x26272a,'paint',count)
+    b.ring(X(.04),y,z,radius*.62,.012,'x',ruined ? ash : nickel,'trim',count)
+    b.cyl(X(.052),y,z,radius*.4,.03,'x',ruined ? ash : nickel,'trim',count,radius*.24)
+  }
+  const n = commercial ? 8 : 0
   for (let i=0;i<n;++i) {
     const t = i*2*PI/n + .12
     const local = (dist, da) => [X(.029), y + dist*cos(t+da), z + dist*sin(t+da)]

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createLens } from '../../lens.js'
 import { createFace } from '../../skin.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
 renderer.autoClear = false
@@ -11,11 +12,13 @@ renderer.shadowMap.type = THREE.PCFShadowMap
 document.body.append(renderer.domElement)
 const lens = createLens(renderer, { tonemap: 'aces', ao: { intensity: 0, radius: .035 }, bloom: { strength: .06, threshold: 1.0 }, grain: .03, vignette: .32, grade: { saturation: .86 } })
 lens.setQuality('high')
-const loader = new GLTFLoader(), textures = new THREE.TextureLoader()
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures = new THREE.TextureLoader()
 
 // attach a head GLB to a body: swap its bones for the body's by name, hide the body's own head pieces
 async function assemble(who, spec) {
-  const [body, head] = await Promise.all([loader.loadAsync(`/kit/humans/out/${who}.glb`), loader.loadAsync(`/kit/humans/out/head_${who}.glb`)])
+  const files = spec.ship ? 'out/ship' : 'out', t0 = performance.now()
+  const [body, head] = await Promise.all([loader.loadAsync(`/kit/humans/out/${who}.glb`), loader.loadAsync(`/kit/humans/${files}/head_${who}${spec.ship === 'lite' ? '_lite' : ''}.glb`)])
+  console.log('loaded', who, files, spec.ship ?? '', Math.round(performance.now() - t0), 'ms')
   const model = body.scene
   model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
   for (const o of [...model.getObjectsByProperty('isMesh', true)])
@@ -49,7 +52,7 @@ async function assemble(who, spec) {
   model.traverse(o => { if (o.isMesh && /coat|outfit|jumper|boot/.test(o.name)) { o.material.roughness = .82; o.material.metalness = 0; o.material.envMapIntensity = .35; o.material.color.multiply(new THREE.Color(.8, .82, 1.25)) } })
   model.getObjectByName('jumper_collar')?.removeFromParent()
   if (spec.noScalp) groom.traverse(o => { if (o.isMesh && /scalp/.test(o.material.name)) o.visible = false })
-  const tex = async (file) => Object.assign(await textures.loadAsync(`/kit/humans/out/${file}`), { flipY: false, anisotropy: 8 })
+  const tex = async (file) => Object.assign(await textures.loadAsync(`/kit/humans/${files}/${file}`), { flipY: false, anisotropy: 8 })
   for (const mesh of meshes) {
     const m = mesh.material
     m.name = m.name.replace(/^(brows|lashes)_/, 'my$1_') // our own ribbons: skin.js must not regrow them
@@ -57,7 +60,7 @@ async function assemble(who, spec) {
     if (part) {
       m.name = `skin_${part}`
       m.roughness = .68  // dull first, wet second
-      m.userData = { specMap: await tex(`head_${who}_${part}_spec.jpg`), heightMap: await tex(`head_${who}_${part}_height.png`), heightDepth: .0016 }
+      m.userData = { specMap: await tex(`head_${who}_${part}_spec.jpg`), heightMap: await tex(`head_${who}_${part}_height.${spec.ship ? 'webp' : 'png'}`), heightDepth: .0016 }
     }
   }
   return model
@@ -134,7 +137,7 @@ function lights(scene, head, spec) {
 
 let stage
 async function build(spec) {
-  const who = spec.who ?? 'sil', id = JSON.stringify([who, spec.under, spec.underTint, spec.hairGain, spec.scalpGain, spec.noScalp, spec.key, spec.fill, spec.rim])
+  const who = spec.who ?? 'sil', id = JSON.stringify([who, spec.ship, spec.under, spec.underTint, spec.hairGain, spec.scalpGain, spec.noScalp, spec.key, spec.fill, spec.rim])
   if (stage?.id === id) return stage
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x0e1824)

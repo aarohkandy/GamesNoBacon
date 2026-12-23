@@ -1,0 +1,432 @@
+{
+ "summary": {
+  "clips": 10,
+  "shots": 19,
+  "found": 15,
+  "missed": 4,
+  "mixup": 0,
+  "false_shots": 1,
+  "shields": "0/1",
+  "false_shields": 0,
+  "delay_ms_median": "62",
+  "delay_ms_p90": "89.9",
+  "tracker_sees_pct": 87.7,
+  "tracker_err_pct": "1.1",
+  "drawn_present_pct": 92.0,
+  "drawn_ghost_pct": 11.6,
+  "still_err_pct": "1.6",
+  "still_err_p90": "2.4",
+  "move_err_pct": "3.0",
+  "move_err_p90": "9.9",
+  "shake_pct": "0.31",
+  "drawn_lag_ms": 40,
+  "side_swapped_samples": 173
+ },
+ "clips": [
+  {
+   "clip": "face-screen-dark",
+   "motion": "face",
+   "light": "screen",
+   "skin": "dark",
+   "size": 640,
+   "shots": 0,
+   "found": 0,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    45,
+    168
+   ],
+   "cover": [
+    568,
+    1019
+   ],
+   "swapped": 0,
+   "ghost": [
+    73,
+    1163
+   ],
+   "fps": 27.646281353395896,
+   "age": 22.560000000148648,
+   "lag": 60,
+   "delay_ms": "-",
+   "still_err": "2.3",
+   "move_err": "4.0",
+   "shake": "0.30"
+  },
+  {
+   "clip": "fast-bright-light",
+   "motion": "fast",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 4,
+   "found": 4,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    444,
+    444
+   ],
+   "cover": [
+    1967,
+    1973
+   ],
+   "swapped": 0,
+   "ghost": [
+    2,
+    319
+   ],
+   "fps": 26.04760199264165,
+   "age": 27.459999999962747,
+   "lag": 65,
+   "delay_ms": "55",
+   "still_err": "1.4",
+   "move_err": "3.4",
+   "shake": "0.55"
+  },
+  {
+   "clip": "leave-lamp-dark",
+   "motion": "leave",
+   "light": "lamp",
+   "skin": "dark",
+   "size": 640,
+   "shots": 0,
+   "found": 0,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    266,
+    274
+   ],
+   "cover": [
+    1407,
+    1456
+   ],
+   "swapped": 0,
+   "ghost": [
+    324,
+    1558
+   ],
+   "fps": 28.396879238651945,
+   "age": 21.24000000003798,
+   "lag": 55,
+   "delay_ms": "-",
+   "still_err": "1.3",
+   "move_err": "5.2",
+   "shake": "0.86"
+  },
+  {
+   "clip": "loose-window-dark",
+   "motion": "loose",
+   "light": "window",
+   "skin": "dark",
+   "size": 640,
+   "shots": 3,
+   "found": 3,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    193,
+    193
+   ],
+   "cover": [
+    1016,
+    1018
+   ],
+   "swapped": 0,
+   "ghost": [
+    47,
+    1500
+   ],
+   "fps": 26.926537673591913,
+   "age": 24.00999999996293,
+   "lag": 65,
+   "delay_ms": "59",
+   "still_err": "1.5",
+   "move_err": "3.9",
+   "shake": "1.01"
+  },
+  {
+   "clip": "relaxed-bright-light",
+   "motion": "relaxed",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 0,
+   "found": 0,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    191,
+    248
+   ],
+   "cover": [
+    1127,
+    1234
+   ],
+   "swapped": 16,
+   "ghost": [
+    107,
+    880
+   ],
+   "fps": 28.53432803725207,
+   "age": 22.959999999962747,
+   "lag": 35,
+   "delay_ms": "-",
+   "still_err": "2.3",
+   "move_err": "3.3",
+   "shake": "0.19"
+  },
+  {
+   "clip": "shieldbig-bright-dark",
+   "motion": "shieldbig",
+   "light": "bright",
+   "skin": "dark",
+   "size": 640,
+   "shots": 2,
+   "found": 2,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 1,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "shield missed",
+     "t0": 2.2,
+     "t1": 3.8,
+     "note": "right"
+    },
+    {
+     "kind": "hand drawn far off",
+     "t0": 2.5,
+     "t1": 4.5,
+     "note": "83 still samples over 10% off"
+    }
+   ],
+   "tracker_seen": [
+    389,
+    512
+   ],
+   "cover": [
+    2649,
+    3062
+   ],
+   "swapped": 157,
+   "ghost": [
+    367,
+    898
+   ],
+   "fps": 27.584164248644882,
+   "age": 21.75999999996293,
+   "lag": 45,
+   "delay_ms": "40",
+   "still_err": "1.1",
+   "move_err": "2.3",
+   "shake": "0.17"
+  },
+  {
+   "clip": "sideup-screen-light",
+   "motion": "sideup",
+   "light": "screen",
+   "skin": "light",
+   "size": 640,
+   "shots": 4,
+   "found": 0,
+   "missed": 4,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "missed shot",
+     "t0": 2.48,
+     "t1": 3.15,
+     "note": "burst side right 120ms"
+    },
+    {
+     "kind": "missed shot",
+     "t0": 4.48,
+     "t1": 5.18,
+     "note": "burst up left 150ms"
+    },
+    {
+     "kind": "missed shot",
+     "t0": 6.51,
+     "t1": 7.17,
+     "note": "burst up right 110ms"
+    },
+    {
+     "kind": "missed shot",
+     "t0": 8.5,
+     "t1": 9.15,
+     "note": "burst side left 100ms"
+    }
+   ],
+   "tracker_seen": [
+    355,
+    438
+   ],
+   "cover": [
+    1889,
+    2133
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    367
+   ],
+   "fps": 25.462757948809077,
+   "age": 27.87999999988824,
+   "lag": 75,
+   "delay_ms": "-",
+   "still_err": "1.7",
+   "move_err": "3.2",
+   "shake": "0.32"
+  },
+  {
+   "clip": "slow-bright-light",
+   "motion": "slow",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 3,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    192,
+    192
+   ],
+   "cover": [
+    882,
+    888
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    1206
+   ],
+   "fps": 25.631636763090437,
+   "age": 26.99000000003707,
+   "lag": 45,
+   "delay_ms": "91",
+   "still_err": "2.2",
+   "move_err": "10.5",
+   "shake": "1.13"
+  },
+  {
+   "clip": "stillmove-bright-light",
+   "motion": "stillmove",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 0,
+   "found": 0,
+   "missed": 0,
+   "mixup": 0,
+   "false": 1,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "false shot",
+     "t0": 9.595959999999964,
+     "t1": 10.395959999999963,
+     "note": "right full at 10.30s"
+    }
+   ],
+   "tracker_seen": [
+    450,
+    456
+   ],
+   "cover": [
+    2000,
+    2005
+   ],
+   "swapped": 0,
+   "ghost": [
+    89,
+    421
+   ],
+   "fps": 26.255333114538892,
+   "age": 26.670000000018945,
+   "lag": 0,
+   "delay_ms": "-",
+   "still_err": "1.9",
+   "move_err": "2.7",
+   "shake": "0.11"
+  },
+  {
+   "clip": "toward-lamp-light",
+   "motion": "toward",
+   "light": "lamp",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 3,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    364,
+    370
+   ],
+   "cover": [
+    1623,
+    1652
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    376
+   ],
+   "fps": 25.527725628462836,
+   "age": 26.900000000001455,
+   "lag": 55,
+   "delay_ms": "55",
+   "still_err": "1.3",
+   "move_err": "2.9",
+   "shake": "0.90"
+  }
+ ]
+}

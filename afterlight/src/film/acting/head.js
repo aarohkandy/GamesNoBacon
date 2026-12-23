@@ -31,7 +31,8 @@ export async function wearHead(name, model, load) {
   if (!heads.has(name)) return null;
   const at = file => new URL(`../../../assets/models/humans/${file}`, import.meta.url).href;
   const hair = at(`hair_${name}.glb`);
-  const [headFile, groomFile] = await Promise.all([load(at(`head_${name}.glb`)), load(hair).catch(() => null)])
+  const [headFile, groomFile, farFile] = await Promise.all([load(at(`head_${name}.glb`)), load(hair).catch(() => null),
+    load(at(`hair_${name}_far.glb`)).catch(() => null)])
     .catch(error => { console.warn('Afterlight head missing', name, error); return []; });
   if (!headFile) return null;
   const {clone} = await import('three/addons/utils/SkeletonUtils.js');
@@ -75,7 +76,10 @@ export async function wearHead(name, model, load) {
     mesh.bind(new T.Skeleton(bones), shift.clone().multiply(mesh.bindMatrix));
   }
   if (groomFile) {
-    const groom = groomFile.scene.clone();
+    // three swaps the levels itself at render: the light groom from 2.5 m
+    const groom = new T.LOD();
+    groom.addLevel(groomFile.scene.clone(), 0);
+    if (farFile) groom.addLevel(farFile.scene.clone(), 2.5);
     groom.position.set(0, 1.5963, .0557).add(d);
     model.add(groom);
     model.updateMatrixWorld(true);

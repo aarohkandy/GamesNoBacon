@@ -1,0 +1,43 @@
+// Broken things: oriented blocks, shaded toward the lamp that would light them.
+import * as THREE from 'three'
+import { fires, lamps } from '../shared/storm.js'
+import { sconceSites } from './lamps.js'
+
+const lights = [
+  ...lamps.map(l => [l.x - Math.sign(l.x) * 1.5, 4.4, l.z]),
+  ...sconceSites.map(([x, z, nx, nz, y]) => [x + nx * .9, y, z + nz * .9]),
+  ...fires.map(s => [s.x, s.y + .6, s.z])
+]
+export function lampward(x, z) {
+  let best, near = 1e9
+  for (const l of lights) {
+    const d = (l[0] - x) ** 2 + (l[2] - z) ** 2
+    if (d < near) { near = d; best = l }
+  }
+  return new THREE.Vector3(best[0] - x, best[1] - .6, best[2] - z).normalize()
+}
+
+// Corner order per face, wound outward. Bit 0 is +x, bit 1 +y, bit 2 +z.
+const faces = [[4,5,7,6], [1,0,2,3], [5,1,3,7], [0,4,6,2], [6,7,3,2], [0,1,5,4]]
+const turn = new THREE.Euler(), corner = new THREE.Vector3()
+const ab = new THREE.Vector3(), ad = new THREE.Vector3()
+
+// A block of size [w,h,d] at [u,y,v] in the frame, tipped by [yaw,pitch,roll].
+export function block(f, mat, tint, [u, y, v], [w, h, d], [yaw = 0, pitch = 0, roll = 0] = [], lamp = null) {
+  turn.set(pitch, yaw, roll, 'YXZ')
+  const p = Array.from({ length: 8 }, (_, i) => {
+    corner.set(i & 1 ? w / 2 : -w / 2, i & 2 ? h / 2 : -h / 2, i & 4 ? d / 2 : -d / 2).applyEuler(turn)
+    return f.pt(u + corner.x, y + corner.y, v + corner.z)
+  })
+  for (const face of faces) {
+    const [a, b, , e] = face.map(i => p[i])
+    let shade = null
+    if (lamp) {
+      ab.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+      ad.set(e[0] - a[0], e[1] - a[1], e[2] - a[2])
+      const toward = Math.max(0, ab.cross(ad).normalize().dot(lamp))
+      shade = face.map(i => (.72 + .62 * toward) * (.55 + .45 * Math.min(1, Math.max(0, p[i][1]) / .5)))
+    }
+    f.quad(mat, tint, p[face[0]], p[face[1]], p[face[2]], p[face[3]], null, shade)
+  }
+}

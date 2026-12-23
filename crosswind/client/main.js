@@ -289,7 +289,7 @@ function snapshot(state) {
   if (oldMe?.alive && !player.alive) {
     const { yaw, pitch } = input.sample()
     death = { at: received, body: { ...player, yaw, pitch }, by: game.events.find(e => e.hit === myId && e.kill && e.type !== 'crush') }
-    ui.downed(game.feed.findLast(f => f.victim === player.name))
+    ui.downed(game.feed.findLast(f => f.victim === player.name), death.by, death.body)
   }
   if (player.alive && oldMe && !oldMe.grounded && player.grounded && !reset) audio.play('land', { surface: inChange(game, player, 'flood') ? 'puddle' : surfaceAt(mapId,player.x,player.z) })
   if (!player.alive && !game.players.some(p => p.id === watched && p.team === player.team && p.alive)) spectate()

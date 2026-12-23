@@ -1,0 +1,48 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+face-screen-dark                 0/0     0   0     0      -      -   26%    2.3   4.0   0.30   60
+fast-bright-light                4/4     0   0     0     55      -  100%    1.4   3.4   0.55   65
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.3   5.2   0.86   55
+loose-window-dark                3/3     0   0     0     59      -  100%    1.5   3.9   1.01   65
+relaxed-bright-light             0/0     0   0     0      -      -   77%    2.3   3.3   0.19   35
+shieldbig-bright-dark            2/2     0   0     0     40    0/1   75%    1.1   2.3   0.17   45
+sideup-screen-light              0/4     4   0     0      -      -   81%    1.7   3.2   0.32   75
+slow-bright-light                3/3     0   0     0     91      -  100%    2.2  10.5   1.13   45
+stillmove-bright-light           0/0     0   0     1      -      -   98%    1.9   2.7   0.11    0
+toward-lamp-light                3/3     0   0     0     55      -   98%    1.3   2.9   0.90   55
+
+  clips                  10
+  shots                  19
+  found                  15
+  missed                 4
+  mixup                  0
+  false_shots            1
+  shields                0/1
+  false_shields          0
+  delay_ms_median        62
+  delay_ms_p90           89.9
+  tracker_sees_pct       87.7
+  tracker_err_pct        1.1
+  drawn_present_pct      92.0
+  drawn_ghost_pct        11.6
+  still_err_pct          1.6
+  still_err_p90          2.4
+  move_err_pct           3.0
+  move_err_p90           9.9
+  shake_pct              0.31
+  drawn_lag_ms           40
+  side_swapped_samples   173
+
+worst failures:
+  1. stillmove-bright-light: false shot - right full at 10.30s  (results/webcam1759/worst-1.jpg)
+  2. sideup-screen-light: missed shot - burst side right 120ms  (results/webcam1759/worst-2.jpg)
+  3. shieldbig-bright-dark: hand drawn far off - 83 still samples over 10% off  (results/webcam1759/worst-3.jpg)
+
+all failures:
+  shieldbig-bright-dark: shield missed - right
+  shieldbig-bright-dark: hand drawn far off - 83 still samples over 10% off
+  sideup-screen-light: missed shot - burst side right 120ms
+  sideup-screen-light: missed shot - burst up left 150ms
+  sideup-screen-light: missed shot - burst up right 110ms
+  sideup-screen-light: missed shot - burst side left 100ms
+  stillmove-bright-light: false shot - right full at 10.30s

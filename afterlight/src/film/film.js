@@ -29,7 +29,7 @@ const damp = T.MathUtils.damp;
 const vec = p => new T.Vector3(...p);
 const flat = v => v.setY(0).normalize();
 // A set still being built, or one that failed, borrows its neighbour.
-const borrow = {vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck'};
+const borrow = {vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
 // Where each person stands in the sets that already have marks. Elsewhere an anchor
 // named after them is used, or a clear spot beside the first person.
 const spots = {
@@ -59,6 +59,7 @@ const fleets = {
   deck:{y:-1.05, at:[[-7,-5],[-10,-12],[-14,-2],[-9,-19],[-17,-9],[-12,3]]},
   quay:{y:-.95, at:[[7,-9],[10,-17],[8,-26],[15,-12],[13,-31],[19,-22]]},
   heights:{y:-1.7, at:[[-6,-9],[-2,-14],[4,-12],[8,-17],[-10,-15],[2,-22]]},
+  market:{y:-1.05, at:[[7,-2],[9,-7],[11,1],[8,-11],[13,-5],[10,4]]},
 };
 // Where people still waiting to be taken off stand.
 const waiting = {quay:[[-2.6,0,-22],[-1.9,0,-21.4],[2,0,-19]], heights:[[-2.4,0,.9],[2.3,0,-.9]]};
@@ -131,7 +132,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
-      walk:() => null, pins() {}, consider() {}, preload() {}, prepare() {}, pressure() {}, flare() {}};
+      walk:() => null, pins() {}, consider() {}, preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => [], thing:() => null};
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
@@ -340,7 +341,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       ending.push(door);
     }
     // indoors there is no port to crane out over: rise a little and stay on the object
-    if (row.framing === 'crane' && !['quay', 'deck', 'heights'].includes(set.name)) {
+    if (row.framing === 'crane' && !['quay', 'deck', 'heights', 'market'].includes(set.name)) {
       f.to = {p:[f.from.p[0], f.from.p[1] + .7, f.from.p[2]], at:f.from.at};
     }
     // keep the camera this side of the walls (measured from the object, not from a far view)
@@ -660,6 +661,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }
+  function onScreen(point) {
+    const p = point.clone().project(camera);
+    if (p.z > 1) return null;
+    return {x:canvas.offsetLeft + (p.x + 1) / 2 * canvas.clientWidth, y:canvas.offsetTop + (1 - p.y) / 2 * canvas.clientHeight,
+      seen:Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05};
+  }
   const run = () => { if (!tick && !dead && active && !paused && current) { previous = 0; tick = requestAnimationFrame(draw); } };
 
   function enter(set) {
@@ -683,7 +690,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // an ending is staged by its own row, not by the scene's place
       const row = !spec.title && !spec.pov && endings[node.id];
       const last = row && spec.line >= node.lines.length - 1;
-      const set = spec.title ? 'quay' : row ? row.set : setFor(node, art);
+      // these two endings open on the arcade flooding, before the office
+      const set = spec.title ? 'quay' : row && spec.line < 2 && /^pump-(scales|ice)$/.test(node.id) ? 'market' : row ? row.set : setFor(node, art);
       this.place = set;
       const cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
       const kept = inFrame(spec.title ? null : spec.state);
@@ -711,6 +719,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         carry(loaded, water);
         loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
         loaded.data.water?.(water);
+        loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
         if (loaded.props) loaded.props.group.visible = !last;
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
@@ -766,7 +775,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const on = !lantern && shown.includes(want.on) ? want.on : shown.includes('mara') ? 'mara' : shown[0];
       face = lantern ? null : {...want, on};
       // profile until the faces hold up straight on
-      cut(current, frame(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown));
+      // while choosing, the choices stand beside heads: the face answers, the camera does not move
+      if (!want.stay) cut(current, frame(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown));
     },
     shotKey:'',
     place:'',
@@ -807,6 +817,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (value) run();
     },
     setPaused(value) { paused = value; if (!value) run(); },
+    /** Heads in the picture: centre and radius in CSS px from the top left of the game, for the choices and words. */
+    faces() {
+      if (dead || !current || canvas.style.visibility === 'hidden') return [];
+      return Object.values(current.actors).filter(a => a.root.visible).flatMap(a => {
+        const head = a.head(new T.Vector3()), at = onScreen(head);
+        const top = onScreen(head.addScaledVector(tmp.setFromMatrixColumn(camera.matrixWorld, 1), .14));
+        return at && top && at.seen ? [{who:a.name, x:at.x, y:at.y, r:Math.hypot(top.x - at.x, top.y - at.y)}] : [];
+      });
+    },
+    /** A marked prop (the lamp, a letter) on screen, or null. */
+    thing(name) {
+      if (dead || !current?.props) return null;
+      const at = onScreen(current.props.mark(name, new T.Vector3()));
+      return at?.seen ? {x:at.x, y:at.y} : null;
+    },
     /** Position DOM pins over the things in the night bag. */
     pins(container) {
       pinned = !container ? null : () => {

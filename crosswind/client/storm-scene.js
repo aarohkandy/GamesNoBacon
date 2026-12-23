@@ -59,7 +59,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     // reads as a different night while bodies still cut against road and windows.
     const lit = avenueLit()
     key.intensity = (lit ? 1. : 2.2) + flash * 3.4
-    hemisphere.intensity = (lit ? .28 : .48) + flash * .8
+    hemisphere.intensity = (lit ? .28 : .56) + flash * .8
     snuffLevel.value = lit ? 0 : 1
     snuffTime.value = t
     gi?.set(lit ? 'lit' : 'dark')
@@ -129,6 +129,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   scene.environmentIntensity = .24
   overlay.environmentIntensity = .6
   gi = await bakeBlackwater(renderer, scene, lamps)
+  // The blackout's probe textures go up now, not on the frame the fusebox dies.
+  for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
   console.info('Blackwater bounce light', gi.stats)
   pools(scene) // after the bake, which already counts these lamps as emitters
   return {
@@ -141,6 +143,8 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
       weather.setQuality(preset)
       optics.resize(preset)
     },
+    // True on the frames that drew the wet road's mirror, so the shadow map can wait a frame.
+    reflect: () => street.reflect(renderer, scene, camera) === true,
     draw(time) { optics.draw(scene, camera, time, audio.flash) }
   }
 }

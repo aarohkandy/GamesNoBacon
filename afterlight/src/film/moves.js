@@ -1,4 +1,4 @@
-// Hand-set cameras for the eight moments, and the face a choice cuts to. Pure data.
+// Hand-set cameras for the eight moments and the night market, and the face a choice cuts to. Pure data.
 // WIRING (film.js): m = moveFor(node.id, line) after place(); if set, it replaces shotFor/frame's camera.
 //   k = smoothstep(shotTime / m.secs); camera.position = lerp(m.from.p, m.to.p, k); lookAt(lerp(m.from.at, m.to.at, k)).
 //   camera.fov = m.fov; DOF focus = distance to that lerped `at` every frame (that is the rack focus). No push-in.
@@ -30,6 +30,12 @@ export const moves = {
   'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, .95, -.45]), still([.15, 1.2, .9], [-1.05, .92, -.45]), 24, 5)},
   // from the water (+0.9 m by 02:11, so surface -1.15; the moored skiff starts at z 4.55), up over the roof edge at Sil's hand
   'ferry-gap':{1:move(still([2, -.9, 4.35], [.8, -.5, 2.6]), still([1.85, -.82, 4.15], [.55, 1, .05]), 24, 7)},
+  // the night market: the default shots cannot see the watchman or the slip
+  stairs:{
+    0:move(still([1.4, 2.1, 4.3], [0, 1.2, -2.6]), still([1.1, 1.95, 3.7], [0, 1.2, -2.9]), 36, 8),
+    2:move(still([-1.63, 1.66, -1.45], [-2.24, 1.52, -3.3]), still([-1.7, 1.62, -1.65], [-2.24, 1.52, -3.3]), 30, 6),
+  },
+  mooring:{0:move(still([1.3, 1.75, 3], [4.3, .85, 0]), still([1.65, 1.6, 2.55], [4.3, .85, .1]), 36, 7)},
 };
 
 export function moveFor(nodeId, line) {

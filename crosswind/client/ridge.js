@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Mesh } from 'three'
+import { ACESFilmicToneMapping, Mesh, PointLight } from 'three'
 import { ridgeSun } from './alpine-weather.js'
 import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
@@ -18,30 +18,36 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.38
+  renderer.toneMappingExposure = 1.18
   key.position.copy(ridgeSun)
   // Blue dusk: the last of the sun grazes the snow, the station lamps take over.
-  key.color.set(0xffa07c)
-  key.intensity = 2.5
+  key.color.set(0xffd9c2)
+  key.intensity = 2.6
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
-  hemi.color.set(0x8ba6dc)
-  hemi.groundColor.set(0x6c6a7c)
-  hemi.intensity = 2.2
-  scene.fog.color.set(0x2c3a5c)
-  scene.fog.near = 16
-  scene.fog.far = 190
+  hemi.color.set(0xbcd2ee)
+  hemi.groundColor.set(0xaeb4c6)
+  hemi.intensity = 2.7
+  scene.fog.color.set(0x8fa6c4)
+  scene.fog.near = 20
+  scene.fog.far = 200
   if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   for (const light of overlay.children) {
     if (light.isDirectionalLight) {
       light.position.copy(ridgeSun)
-      light.color.set(0xffb292)
+      light.color.set(0xffdcc8)
       light.intensity = 1.5
     } else if (light.isHemisphereLight) {
-      light.color.set(0x8aa4dc)
-      light.groundColor.set(0x56607a)
+      light.color.set(0xbccfee)
+      light.groundColor.set(0x6a7288)
       light.intensity = 1.5
     }
+  }
+  // The compressor hall is roofed: two real lamps under its tube fittings.
+  for (const z of [-1.5, -6, -11.5]) {
+    const lamp = new PointLight(0xffc084, 52, 14, 2)
+    lamp.position.set(20.2, 3.1, z)
+    scene.add(lamp)
   }
 }
 

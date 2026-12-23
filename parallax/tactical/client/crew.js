@@ -24,17 +24,15 @@ export const CREW = {
   thrower: { speed: 1.1, reach: 12.5, needs: 'spark', every: 3.5 },
   stripped: { speed: 1.6, reach: 1.5, needs: 'spark' },
   snuffer: { speed: .9, reach: 1.5, needs: 'lance' },
-  line: { speed: .7, reach: 1.5, needs: 'big' },
+  line: { speed: .7, reach: 2.6, needs: 'big' },
   torch: { speed: 0, reach: 40, needs: 'spark' },
   frightened: { speed: 0, reach: 0, needs: 'spark' }
 }
 const FRIGHTENED = ['child', 'oldman', 'nurse']
 
 // Poses, body space: +x left, +z forward; the right arm is on -x.
-const mirror = (/** @type {number[][]} */ [a, b]) => [[-a[0], a[1], a[2]], [-b[0], b[1], b[2]]]
-const cover = [[-.25, -.1, 1], [.75, .72, -.05]]
 const POSES = {
-  prybar: { carry: { armR: [[-.2, -1, .05], [.2, -.2, 1]], tool: [.25, .8, .55] },
+  prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], tool: [-.1, -.6, .8] },
     windup: { armR: [[-.3, .85, -.1], [.2, .55, -.8]], armL: [[.3, .85, .15], [-.55, .75, -.3]], tool: [0, .15, -1], spine: [0, 1, -.22] },
     strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6] } },
   visor: { carry: { armR: [[-.4, -1, 0], [-.1, -.85, .45]], tool: [-.1, -1, .25] },
@@ -44,14 +42,15 @@ const POSES = {
     windup: { armR: [[-.45, .85, -.3], [.05, 1, .05]], armL: [[.2, .05, 1], [.05, .2, 1]], tool: [.25, .95, .2], spine: [-.1, 1, -.2], legs: null },
     strike: { armR: [[-.2, .1, 1], [0, -.3, 1]], armL: [[.6, -.8, 0], [.3, -.9, .2]], tool: [0, .6, .8], spine: [0, .85, .5] } },
   stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.35, .1, .95], spine: [0, .72, .7], head: [0, .85, .5], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
-    windup: { armR: [[-.9, .15, -.45], [-.45, .85, .25]], armL: [[.9, -.1, .4], [.2, .2, 1]], tool: [-.3, .9, -.3], spine: [0, .78, .62], head: [0, .9, .4], drop: .34, legs: [[.35, -.6, .72], [.05, -.75, -.66]] },
+    windup: { armR: [[-.9, .15, -.45], [-.45, .85, .25]], armL: [[.9, -.1, .4], [.2, .2, 1]], tool: [-.3, .9, -.3], spine: [0, .78, .62], head: [0, .9, .4], drop: .34, legs: [[.16, -.68, .72], [.02, -.86, -.5]] },
     strike: { armR: [[-.1, -.1, 1], [.3, -.2, .95]], tool: [.4, 0, .9], spine: [0, .6, .8], drop: .2, legs: [[.22, -.78, .58], [.05, -.82, -.57]] } },
-  // Stopping, in order: snatched back, arms over the eyes, knees going, down, and then one look up.
-  flinch: { armR: [[-.5, .05, .85], [.6, .8, .1]], armL: [[.45, -.2, .85], [-.6, .75, .15]], spine: [-.12, .9, -.42], head: [-.45, .85, -.28], drop: .06 },
-  cover: { armR: cover, armL: mirror(cover), spine: [0, .99, -.08], head: [-.3, .92, .1], drop: .1, legs: null },
-  buckle: { armR: cover, armL: mirror(cover), spine: [0, .8, .6], head: [-.1, .75, .66], drop: .46, legs: [[.2, -.55, .82], [-.04, -.93, -.36]] },
-  sit: { armR: cover, armL: mirror(cover), spine: [0, .92, .4], head: [.2, .82, .55], drop: .84, legs: [[.22, .5, .84], [-.06, -.86, .5]] },
-  spent: { armR: [[-.34, -.82, .46], [.5, -.12, .86]], armL: [[.3, -.86, .4], [-.2, -.5, .84]], spine: [0, .97, .24], head: [0, 1, .02], drop: .84, legs: [[.22, .5, .84], [-.06, -.86, .5]] },
+  // Stopping, in order: face turned away behind one forearm, knees going, down on the ground, and then
+  // bent over the ember in their own hands.
+  flinch: { armL: [[.3, -.15, .94], [-.82, .55, .15]], armR: [[-.3, -.93, -.18], [-.2, -.95, .22]], spine: [.04, .97, -.22], head: [-.8, .58, -.14], drop: .03, legs: null },
+  cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.25, -.96, -.08], [-.1, -.9, .4]], spine: [0, .99, -.08], head: [-.72, .69, .05], drop: .08, legs: null },
+  buckle: { armL: [[.25, -.6, .76], [-.6, .4, .7]], armR: [[-.3, -.9, .3], [.1, -.7, .7]], spine: [0, .86, .5], head: [-.4, .72, .55], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
+  sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  spent: { armR: [[-.3, -.84, .45], [.52, .12, .85]], armL: [[.3, -.84, .45], [-.52, .12, .85]], spine: [0, .91, .42], head: [0, .8, .6], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
@@ -161,8 +160,8 @@ export function createCrew(scene, _flash) {
         ember.position.set(who.x + Math.sin(yaw) * .27, hand.y + .06, who.z + Math.cos(yaw) * .27)
         ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
         ember.visible = true
-        height = hand.y + .14
-        forward = .42
+        height = hand.y + .09
+        forward = .36
       } else height = who.state === 'stopped' ? .95 : who.look === 'child' ? .95 : 1.55
       // A little off to one side, so the nose and brow throw a shadow.
       faceLight.position.set(who.x + Math.sin(yaw) * forward + Math.cos(yaw) * .18, height, who.z + Math.cos(yaw) * forward - Math.sin(yaw) * .18)

@@ -27,12 +27,8 @@ import fcntl, glob, hashlib, io, json, os, re, shlex, shutil, subprocess, sys, t
 # Addresses live in the ssh config.
 BOXES = {
     "render-1": ("HOMEBASE-RG", 50, "48-79", "0-79", (0, 2), {"browser": 6, "run": 6, "sim": 1, "blender": 2}),
-    "render-2": ("HOMEBASE-RG", 100, "32-79", "0-79", (0, 2), {"browser": 8, "run": 8, "sim": 1, "blender": 2}),
+    "render-2": ("HOMEBASE-RG", 100, "0-79", "0-79", (0, 2), {"browser": 12, "run": 8, "sim": 1, "blender": 2}),
 }
-if time.time() < time.mktime((2026, 12, 22, 18, 45, 0, 0, 0, -1)):  # until then voices own cores 0-39 of render-2
-    BOXES["render-2"] = ("HOMEBASE-RG", 100, "40-79", "40-79", (40, 1), {"browser": 8, "run": 6, "sim": 1, "blender": 1})
-
-
 # extra browser places that only short single pictures may take, so nobody waits long for one frame
 EXPRESS = {"render-2": 4, "render-1": 0}
 
@@ -275,7 +271,8 @@ def box_has(box, rels):
     lines = "".join(f"{digest(os.path.join(GB, r))}\t{digest(os.path.join(GB, r), git=True)}\t{r}\n" for r in rels)
     url = remote_url()
     fetch = f"""[ -d $G ] || git clone -q --bare --depth 1 -b full-games {shlex.quote(url)} $G
-[ -n "$(find $G/FETCH_HEAD -mmin -1 2>/dev/null)" ] || git -C $G fetch -q --depth 1 origin full-games""" if url else ""
+[ -n "$(find $G/FETCH_HEAD -mmin -1 2>/dev/null)" ] || {{ git -C $G fetch -q --depth 1 origin +full-games:refs/heads/full-games
+  [ $(du -sm $G | cut -f1) -lt 800 ] || git -C $G gc -q --prune=now; }}""" if url else ""
     r = ssh(box, f"""G=$HOME/gamesnobacon/github; L=$HOME/gamesnobacon/live; mkdir -p $L
 {fetch}
 while IFS=$'\\t' read -r md5 sha p; do
@@ -316,9 +313,11 @@ def mirror_step(box, state, asked):
         return bool(gone)
     # big game assets would wait for ever behind small files that keep changing: every step takes one, newest first
     games = sorted((p for p in todo if p.startswith("GamesNoBacon/") and now[p][1] > SMALL), key=lambda p: -now[p][0])
-    new = [p for p in games if asked.get(p) != now[p]]
+    # ask GitHub again every 90 s: a save there gets a file onto the box far faster than this Mac can upload it
+    new = [p for p in games if asked.get(p) != now[p] or time.time() - asked.get("when", 0) > 90]
     if new:
         have = box_has(box, new)
+        asked["when"] = time.time()
         for p in new:
             asked[p] = now[p]
             if p in have:
@@ -344,8 +343,8 @@ def mirror_step(box, state, asked):
     if not batch:
         time.sleep(1)
         return True
-    r = ssh(box, """set -e; B=$HOME/gamesnobacon; S=$(mktemp -d $B/stage.XXXXXX); mkdir -p $B/live
-tar -xzf - -C $S; rsync -a $S/ $B/live/; rm -rf $S""", data=tarball({p: os.path.join(GB, p) for p in batch}), tries=1)
+    r = ssh(box, """set -e; B=$HOME/gamesnobacon; S=$(mktemp -d $B/stage.XXXXXX); trap 'rm -rf "$S"' EXIT; mkdir -p $B/live
+tar -xzf - -C $S; rsync -a $S/ $B/live/""", data=tarball({p: os.path.join(GB, p) for p in batch}), tries=1)
     if r.returncode:
         raise OSError("upload failed: " + r.stderr.decode(errors="replace")[-200:])
     for p in batch:

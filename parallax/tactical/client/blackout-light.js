@@ -2,6 +2,7 @@
 // grid (colour, dominant direction, sky visibility) with box shadows, so every
 // patched surface pays two texture reads however many lamps there are.
 import * as T from 'three'
+import { burstLight } from './flash.js'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { extensions } from '../shared/extensions.js'
@@ -206,7 +207,7 @@ export const lampState = { version: 0 }
 
 /** Add the baked lamps, grime and height dirt to a MeshStandardMaterial.
  * Runs after any onBeforeCompile the material already has. */
-export function lampLit(material, { gain = 8, grime = true, glass = false } = {}) {
+export function lampLit(material, { gain = 10, grime = true, glass = false } = {}) {
   bakedLight()
   // Scanned props share one material between meshes: patch it once.
   if (material.userData.lampLit) return material
@@ -214,7 +215,7 @@ export function lampLit(material, { gain = 8, grime = true, glass = false } = {}
   const before = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
-    Object.assign(shader.uniforms, bakeUniforms)
+    Object.assign(shader.uniforms, bakeUniforms, burstLight)
     shader.vertexShader = 'varying vec3 lampPos;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
       lampPos = (modelMatrix * vec4(transformed, 1.)).xyz;
@@ -224,6 +225,8 @@ export function lampLit(material, { gain = 8, grime = true, glass = false } = {}
       varying vec3 lampPos;
       uniform sampler3D bakeColor, bakeDir;
       uniform vec3 bakeOrigin, bakeSize;
+      uniform vec4 burst;
+      uniform vec3 burstAt;
       float grimeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float grimeNoise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -272,11 +275,20 @@ export function lampLit(material, { gain = 8, grime = true, glass = false } = {}
         float smear = smoothstep(.25, .85, grimeNoise(vec2((lampPos.x+lampPos.z)*3.1, lampPos.y*.9)));
         reflectedLight.directSpecular += seen * smear * (.045 + .7*pow(1.-clamp(dot(lampN, lampV), 0., 1.), 4.));
         ` : ''}
+        // sky visibility only dims the sky: a light in the street reaches what stands in the street
+        float burstOn = clamp(dot(burst.rgb, vec3(.6)), 0., 1.);
         float sky = mix(.2, 1., lampC.a);
-        reflectedLight.indirectDiffuse *= sky;
-        reflectedLight.directDiffuse += vec3(.03, .054, .1) * diffuseColor.rgb * sky * (.55 + .45*lampN.y);
-        reflectedLight.indirectSpecular *= mix(.35, 1., lampC.a);
-        reflectedLight.directDiffuse *= mix(.45, 1., lampC.a);
+        reflectedLight.indirectDiffuse *= mix(sky, 1., burstOn);
+        reflectedLight.indirectSpecular *= mix(mix(.35, 1., lampC.a), 1., burstOn);
+        reflectedLight.directDiffuse *= mix(mix(.45, 1., lampC.a), 1., burstOn);
+        // Cold overcast fills every shade, so the lamps are the only warm thing and nothing is pure black.
+        reflectedLight.directDiffuse += (vec3(.23, .37, .62) * diffuseColor.rgb + vec3(.0075, .0115, .02)) * max(sky, .65) * (.78 + .22*lampN.y);
+        // the burst from a hand (flash.js): behind its running front, brighter on what faces it
+        vec3 toBurst = burstAt - lampPos;
+        float away = length(toBurst);
+        float reached = 1. - smoothstep(burst.w * .7, max(burst.w, .01), away);
+        float faces = max(dot(lampN, toBurst / max(away, .001)), 0.);
+        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004);
       `)
   }
   material.customProgramCacheKey = () => 'blackout-' + gain + grime + glass + before.toString().length

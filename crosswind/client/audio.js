@@ -1,5 +1,5 @@
 import { GEAR } from '../shared/gear.js'
-import { createStorm } from './audio-storm.js'
+import { createStorm, stormSounds } from './audio-storm.js'
 import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
 
@@ -375,7 +375,45 @@ function earAt({ x, y, z, yaw }) {
   return { matrixWorld: { elements: [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, y + 1.6, z, 1] } }
 }
 
+// Last thing before the speakers: untouched below -4.4 dBFS, bent smoothly above, never past -1.4.
+function ceiling(ctx) {
+  const shaper = ctx.createWaveShaper()
+  shaper.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = i / 1024 - 1, a = Math.abs(x)
+    return a <= 0.6 ? x : Math.sign(x) * (0.6 + 0.28 * Math.tanh((a - 0.6) / 0.28))
+  })
+  return shaper
+}
+
+// Each sound is synthesised once per page, ahead of the first round: rendering a gun on
+// its first shot stalls that frame. An AudioBuffer is not tied to any context.
+const bank = new Map()
+const shelf = {
+  createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate })
+}
+function voiced(ctx, key, id = key) {
+  if (!bank.has(key)) {
+    bank.set(key, Object.hasOwn(reports, id) ? report(ctx, id) : soundBuffer(ctx, ...(signals[id] || samples[id])))
+  }
+  return bank.get(key)
+}
+let stocked = false
+async function stock(arena) {
+  stocked = true
+  const jobs = [
+    ...Object.keys(reports).flatMap(id => [0, 1, 2].map(n => () => voiced(shelf, id + n, id))),
+    ...Object.keys({ ...signals, ...samples }).map(id => () => voiced(shelf, id)),
+    // Recorded rain replaces the synthesised one wherever the game runs in a page.
+    ...(arena === 'storm' ? stormSounds(shelf, false) : [])
+  ]
+  for (const job of jobs) {
+    await new Promise(resolve => setTimeout(resolve, 20))
+    job()
+  }
+}
+
 export function createAudio(arena = 'cape') {
+  if (!stocked && typeof AudioBuffer === 'function') stock(arena).catch(err => console.warn('Could not prepare sounds.', err))
   const alpine = arena === 'ridge'
   let storm
   let ctx, master, world, effects, ambience
@@ -395,7 +433,6 @@ export function createAudio(arena = 'cape') {
   let heard = -Infinity
   let inside = false
   let closed = false
-  const bank = new Map()
   const voices = new Set()
   const reloadSounds = new Set()
 
@@ -422,7 +459,8 @@ export function createAudio(arena = 'cape') {
     const ready = ctx.resume()
     master = ctx.createGain()
     master.gain.value = volume
-    master.connect(ctx.destination)
+    if (ctx.createWaveShaper) master.connect(ceiling(ctx)).connect(ctx.destination)
+    else master.connect(ctx.destination)
     effects = ctx.createDynamicsCompressor()
     effects.threshold.value = -13
     effects.ratio.value = 6
@@ -436,7 +474,7 @@ export function createAudio(arena = 'cape') {
       space.scene(arena === 'storm' ? 'blackwater' : arena)
       space.load().catch(err => console.warn('Could not load place sounds.', err))
       const level = ctx.createGain()
-      level.gain.value = 0.5
+      level.gain.value = 0.35
       level.connect(master)
       musicOut = level
       score = createScore(ctx, new URL('/score/', location.href), level)
@@ -476,11 +514,8 @@ export function createAudio(arena = 'cape') {
     const gun = Object.hasOwn(reports, id)
     // Three takes of each gun, so a burst is not one sample stuttering.
     const key = gun ? id + (take = (take + 1) % 3) : id
-    if (!bank.has(key)) {
-      bank.set(key, gun ? report(ctx, id) : soundBuffer(ctx, ...(signals[id] || samples[id])))
-    }
     const source = ctx.createBufferSource()
-    source.buffer = bank.get(key)
+    source.buffer = voiced(ctx, key, id)
     source.playbackRate.value = pitch
     const gain = ctx.createGain()
     gain.gain.value = amount / (1 + distance * 0.105)
@@ -704,7 +739,6 @@ export function createAudio(arena = 'cape') {
     closed = true
     space?.dispose()
     score?.stop(0.1)
-    bank.clear()
     voices.clear()
     reloadSounds.clear()
     master = null

@@ -166,6 +166,8 @@ def shape_field(v, p):
         Q[:, 1] += (1 - f) * t * smooth(0, 1.6, t) * smooth(-13.5, -8.0, y) * front
     return (Q - v).astype(np.float32)
 
+CLOSE = [1.3, .34]  # blink: upper lid travel, lower lid rise (cm)
+
 def seal_lids(m, N, size=1):
     """a shaped eye needs its own blink: push closed lids (and lashes) out to clear the eyeball"""
     balls = [m.part('M_Sclera' + s, 'M_Iris' + s)[0] for s in ('Left', 'Right')]
@@ -174,11 +176,11 @@ def seal_lids(m, N, size=1):
     for k, name in enumerate(m.names):
         if not name.startswith('eyeBlink'): continue
         # ICT's blink leaves a slit on these eyes: the upper lid travels further and the lower one comes up to meet it
-        m.ex[k][free] *= 1.16 * size
+        m.ex[k][free] *= CLOSE[0] * size
         moving = np.linalg.norm(m.ex[k], axis=1) > .01
         for i in ((46, 47) if name.endswith('_L') else (40, 41)):
             g = np.exp(-(((N - N[LM[i]]) ** 2).sum(1)) / (2 * .42 ** 2))
-            m.ex[k][:, 1] += (.17 * g * (free & moving)).astype(np.float32)
+            m.ex[k][:, 1] += (CLOSE[1] * g * (free & moving)).astype(np.float32)
         B = N + m.ex[k]
         for ids in balls:
             P = N[ids]; c = np.linalg.lstsq(np.c_[2 * P, np.ones(len(P))], (P ** 2).sum(1), rcond=None)[0][:3]
@@ -187,6 +189,16 @@ def seal_lids(m, N, size=1):
             if not len(idx): continue
             d = B[idx] - c; r = np.linalg.norm(d, axis=1); u = d / r[:, None]
             need = np.where(u @ dirs.T > np.cos(np.radians(11)), rb[None, :], 0).max(1) + .09
+            # the game draws its own eyeball (kit/skin.js: radius from the lid distance, cornea bulging .1 cm): clear that too
+            rest = N[free] - c
+            dist = np.linalg.norm(rest, axis=1); front = np.sort(dist[(rest[:, 2] > .4) & (dist < 2.2)])
+            R = np.clip(front[int(len(front) * .03)] - .01, 1.05, 1.45)
+            lim, rc = .5, R * .66
+            zc = R * np.cos(lim) - np.sqrt(rc * rc - (R * np.sin(lim)) ** 2)
+            ang = np.maximum(np.arccos(np.clip(u[:, 2], -1, 1)) - .2, 0)  # the eye may look a little aside
+            b = np.cos(ang) * zc
+            ball = np.where(ang < lim, np.maximum(R, b + np.sqrt(np.maximum(0, b * b - zc * zc + rc * rc))), R)
+            need = np.maximum(need, ball + .075)
             push = (r < need) & (need > .1) & (u[:, 2] > .3)
             m.ex[k][idx[push]] = (c + u[push] * need[push, None] - N[idx[push]]).astype(np.float32)
 

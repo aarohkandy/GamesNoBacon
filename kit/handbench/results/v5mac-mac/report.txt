@@ -1,0 +1,38 @@
+SPEED RUN (real time)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+fast-bright-light                4/4     0   0     0    118      -   98%    1.5   4.9   0.76  110
+slow-bright-light                3/3     0   0     0    130      -  100%    2.1  13.3   1.12  125
+stillmove-bright-light           0/0     0   0     0      -      -   98%    1.9   4.1   0.19   35
+toward-lamp-light                1/3     2   0     0    305      -   97%    1.4   5.6   0.82  210
+
+  clips                  4
+  shots                  10
+  found                  8
+  missed                 2
+  mixup                  0
+  false_shots            0
+  shields                0/0
+  false_shields          0
+  delay_ms_median        131
+  delay_ms_p90           222.6
+  tracker_sees_pct       98.8
+  tracker_err_pct        1.2
+  drawn_present_pct      98.8
+  drawn_ghost_pct        3.3
+  still_err_pct          1.6
+  still_err_p90          2.9
+  move_err_pct           4.6
+  move_err_p90           10.7
+  shake_pct              0.62
+  drawn_lag_ms           40
+  side_swapped_samples   0
+  tracking_fps           21
+  capture_to_result_ms   49
+  capture_to_shot_ms     62
+
+worst failures:
+  1. toward-lamp-light: missed shot - burst forward left 120ms  (/Users/aaroh/gamebacon/kit/handbench/results/v5mac-mac/worst-1.jpg)
+
+all failures:
+  toward-lamp-light: missed shot - burst forward left 120ms
+  toward-lamp-light: missed shot - burst forward right 90ms

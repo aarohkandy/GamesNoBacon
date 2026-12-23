@@ -164,7 +164,7 @@ function brake(ctx) {
 }
 
 function createTram(ctx, destination) {
-  const bell = departureBell(ctx), running = traction(ctx), stop = brake(ctx)
+  const bell = sound(ctx, 'bell'), running = sound(ctx, 'traction'), stop = sound(ctx, 'brake')
   const bus = ctx.createGain()
   const position = ctx.createStereoPanner()
   bus.gain.value = 0
@@ -229,6 +229,18 @@ function createTram(ctx, destination) {
   }
 }
 
+const loops = {
+  drizzle: ctx => rain(ctx, 9.7), downpour: ctx => rain(ctx, 12.1),
+  embers: ctx => embers(ctx), thunder: ctx => thunder(ctx),
+  bell: departureBell, traction, brake
+}
+const made = new Map()
+const sound = (ctx, name) => made.get(name) ?? made.set(name, loops[name](ctx)).get(name)
+// The same buffers as separate jobs, so a caller can render them ahead of the first round.
+export const stormSounds = (ctx, synthRain = true) => Object.keys(loops)
+  .filter(name => synthRain || (name !== 'drizzle' && name !== 'downpour'))
+  .map(name => () => sound(ctx, name))
+
 export function createStorm(ctx, destination, synthRain = true) {
   const outdoorHz = Math.min(7300, ctx.sampleRate * 0.46)
   const roof = ctx.createBiquadFilter()
@@ -250,10 +262,12 @@ export function createStorm(ctx, destination, synthRain = true) {
     return { gain: gain.gain, pan: position.pan }
   }
 
-  layer(rain(ctx, 9.7), synthRain ? 1 : 0, -0.83)
-  layer(rain(ctx, 12.1), synthRain ? 1 : 0, 0.82)
-  const fire = layer(embers(ctx), 0, 0)
-  const rumble = thunder(ctx)
+  if (synthRain) {
+    layer(sound(ctx, 'drizzle'), 1, -0.83)
+    layer(sound(ctx, 'downpour'), 1, 0.82)
+  }
+  const fire = layer(sound(ctx, 'embers'), 0, 0)
+  const rumble = sound(ctx, 'thunder')
   const updateTram = createTram(ctx, roof)
   let sheltered = false
   let level = 0, pan = 0

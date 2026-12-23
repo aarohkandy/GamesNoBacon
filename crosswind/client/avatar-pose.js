@@ -119,7 +119,7 @@ export function createPoser(group, scene, scale, clips) {
   function sample(m) {
     const still = 1 - smoothstep(m.speed, 0.15, 0.5)
     const walk = (1 - still) * (1 - smoothstep(m.speed, 2.2, 3.4)) * smoothstep(Math.abs(m.longitudinal), 0.6, 0.9)
-    capture.weight = clips ? (still + walk) * (1 - smoothstep(m.crouch, 0, 0.5)) * (1 - m.airborne) * (m.fall ? 0 : 1) : 0
+    capture.weight = clips ? (0.3 * still + walk) * (1 - smoothstep(m.crouch, 0, 0.5)) * (1 - m.airborne) * (m.fall ? 0 : 1) : 0
     if (!capture.weight) return
     const name = walk > still ? 'walk' : m.variant === 1 ? 'idle_heavy' : 'idle'
     const clip = clips[name], stride = clip.userData.speed * scale
@@ -137,10 +137,12 @@ export function createPoser(group, scene, scale, clips) {
   function pose(socket, m) {
     const { crouch, moving, airborne, turn, pivot, pitch, aim, reload, kick, flinch, deploying, fallSign, speed } = m
     const buckle = smoothstep(m.fall, 0, 0.7), topple = smoothstep(m.fall, 0.12, 1) ** 1.5
+    // Short of a sprint or a reload, the gun is up in the shoulder.
+    const raised = Math.max(aim, 0.85 * (1 - smoothstep(speed, 3, 4.6))) * (1 - deploying) * (1 - buckle)
     // The game drops the dead man's cap on the street: never show two.
     if (cap) cap.visible = m.fall === 0
     // Standing about, weight rests on one leg and the head looks around.
-    const idle = (1 - moving) * (1 - crouch) * (1 - aim) * (1 - buckle), lean = Math.sin(m.rhythm) < 0 ? -1 : 1
+    const idle = 0.3 * (1 - moving) * (1 - crouch) * (1 - aim) * (1 - buckle), lean = Math.sin(m.rhythm) < 0 ? -1 : 1
     group.getWorldQuaternion(groupInverse).invert()
     for (const name of Object.keys(bones)) bones[name].quaternion.copy(rest[name].local)
     sample(m)
@@ -156,6 +158,7 @@ export function createPoser(group, scene, scale, clips) {
     const leftLift = pivot.shoes[0].lift, rightLift = pivot.shoes[1].lift
     const height = 0.945 - crouch * 0.47 - 0.24 * (leftLift + rightLift)
       - gait * (1 - 0.63 * crouch) * (0.032 + 0.024 * Math.cos(m.stride * 2)) + breath
+      - 0.06 * (1 - crouch)
 
     const twist = 0.129 * sway * forward + 0.042 * support * strafe
     const roll = 0.049 * support - 0.023 * sway * strafe
@@ -175,14 +178,14 @@ export function createPoser(group, scene, scale, clips) {
     // Chest: lean into the run and crouch, blade the left shoulder forward.
     euler(pelvisQ, -0.1 * crouch, twist + 0.08 * idle * lean, roll - 0.075 * idle * lean)
     euler(upperQ, -0.42 * crouch - 0.16 * moving * (1 - 0.75 * crouch) - 0.14 * deploying + 0.16 * pitch + 0.035 * kick
-      + 0.2 * flinch - 0.07 - 0.11 * aim - 0.1 * buckle * (1 - topple),
-    -0.34 + 0.12 * aim - 0.5 * twist, -0.74 * roll - 0.028 * sway + 0.035 * reload - 0.066 * strafe * gait + 0.09 * flinch
+      + 0.36 * flinch - 0.15 - 0.11 * raised - 0.1 * buckle * (1 - topple),
+    -0.34 + 0.12 * raised - 0.5 * twist, -0.74 * roll - 0.028 * sway + 0.035 * reload - 0.066 * strafe * gait + 0.17 * flinch
       + 0.05 * idle * lean)
     pelvisQ.premultiply(turnQ).premultiply(deathQ)
     upperQ.premultiply(deathQ)
-    euler(headQ, 0.8 * pitch - 0.1 - 0.41 * deploying - 0.23 * reload + 0.34 * flinch - 0.2 * aim * (1 - topple),
-      -0.05 * aim + idle * 0.3 * Math.sin(m.time * 0.43 + m.rhythm * 3),
-      -0.22 * aim - 0.55 * fallSign * topple + 0.018 * sway + 0.07 * idle * Math.sin(m.rhythm * 2))
+    euler(headQ, 0.8 * pitch - 0.1 - 0.41 * deploying - 0.23 * reload + 0.52 * flinch - 0.2 * raised * (1 - topple),
+      -0.05 * raised + idle * 0.3 * Math.sin(m.time * 0.43 + m.rhythm * 3),
+      -0.22 * raised - 0.55 * fallSign * topple + 0.018 * sway + 0.07 * idle * Math.sin(m.rhythm * 2))
     headQ.premultiply(deathQ)
 
     bones.pelvis.parent.updateWorldMatrix(true, false)
@@ -198,10 +201,10 @@ export function createPoser(group, scene, scale, clips) {
       const flight = Math.max(0, (speed - 3.2) * 0.063)
       const lift = Math.max(0, (pass * side + flight) / (1 + flight)) * gait
       const travel = side * swing * gait * (0.34 - 0.14 * crouch)
-      const reach = 0.165 + 0.06 * crouch + gait * (0.085 * Math.abs(strafe) - 0.045)
+      const reach = 0.19 + 0.04 * crouch + gait * (0.085 * Math.abs(strafe) - 0.045)
       target.set(side * reach + travel * strafe * 0.32,
         ankle + lift * (0.19 - 0.064 * crouch - 0.043 * side * swing) + pivot.shoes[i].lift + airborne * (0.145 - 0.082 * side),
-        side * (0.13 * (1 - gait) + (0.1 + 0.13 * (1 - gait)) * crouch + 0.045 * gait * Math.abs(strafe)) - travel * forward - 0.02 * crouch
+        side * (0.19 * (1 - gait) + (0.1 + 0.07 * (1 - gait)) * crouch + 0.045 * gait * Math.abs(strafe)) - travel * forward - 0.02 * crouch
           + airborne * (0.214 * side - 0.024 * clamp(m.vy, -4, 4)))
       if (w) {
         target.lerp(capture.feet[i], w)
@@ -234,12 +237,12 @@ export function createPoser(group, scene, scale, clips) {
     // Gun: hung from the base of the neck so it follows stance and crouch.
     const pistol = m.gun === 'pulse'
     at('neck_01', neck)
-    const aimed = pitch - 0.46 * reload - 0.77 * deploying + 0.13 * kick - 0.2 * (1 - aim) * (1 - Math.abs(pitch))
-    euler(gunQ, aimed - 0.04 * sway, 0.04 - 0.3 * reload + 0.3 * twist + 0.12 * (1 - aim), 0.5 * reload - 0.03 * sway - 0.43 * deploying, 'YXZ')
+    const aimed = pitch - 0.46 * reload - 0.77 * deploying + 0.13 * kick - 0.2 * (1 - raised) * (1 - Math.abs(pitch))
+    euler(gunQ, aimed - 0.04 * sway, 0.04 - 0.3 * reload + 0.3 * twist + 0.12 * (1 - raised), 0.5 * reload - 0.03 * sway - 0.43 * deploying, 'YXZ')
     carry.set(0, -0.017, (pistol ? -0.4 : -0.27) + 0.046 * reload + 0.07 * kick).applyQuaternion(gunQ)
     socket.quaternion.copy(gunQ)
-    socket.position.set((pistol ? 0.035 : 0.095) - 0.025 * aim + 0.012 * sway,
-      (pistol ? -0.13 : -0.16) + 0.09 * aim - 0.095 * deploying - 0.02 * gait, -0.02).add(neck).add(carry)
+    socket.position.set((pistol ? 0.035 : 0.095) - 0.025 * raised + 0.012 * sway,
+      (pistol ? -0.13 : -0.16) + 0.09 * raised - 0.095 * deploying - 0.02 * gait, -0.02).add(neck).add(carry)
     if (topple > 0) {
       // The gun leaves the hands and settles flat beside the body.
       socket.position.lerp(part.set(0.5, 0.05, -0.15), topple)
@@ -273,7 +276,7 @@ export function createPoser(group, scene, scale, clips) {
       if (topple > 0) {
         wrist.lerp(part.set(side * (right ? 0.62 : 0.34), 0.07, fallSign * (right ? 0.3 : 1.12)), topple)
       }
-      pole.set(side * (0.65 - 0.3 * aim), -1, 0.25)
+      pole.set(side * (0.65 - 0.3 * raised), -1, 0.25)
       solve(arms[i], wrist, pole)
       basis(delta, fingers, knuckles).multiply(grips[i])
       orient(right ? 'hand_r' : 'hand_l', tmpQ.copy(delta).slerp(deathQ, topple))

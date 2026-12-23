@@ -27,20 +27,20 @@ function surfaces(loader, high) {
     })
   const lit = (r, g, b) => new T.MeshBasicMaterial({ color: new T.Color().setRGB(r, g, b) })
   return {
-    iron: pbr('Salt iron', 0xb2c8c8, .64, .314, iron),
+    iron: pbr('Salt iron', 0xbcbcb6, .64, .314, iron),
     rim: pbr('Polished tire', 0xc3b49c, .78, .24, iron, .004),
     copper: pbr('Old bronze', 0xffdbb0, .68, .33, bronze),
-    oil: pbr('Oil black', 0x1a282b, .62, .39),
+    oil: pbr('Oil black', 0x33332f, .62, .39),
     steel: pbr('Machined steel', 0x949b98, .86, .21),
     brick: pbr('Cast wall', 0x928e82, .07, .85, concrete, .019),
     slab: pbr('Damp sill', 0x626d6c, .12, .6, concrete, .015),
-    enamel: pbr('Harbor green', 0x6caaa6, .34, .32, iron),
-    oxide: pbr('Red lead', 0xe66436, .38, .38, iron),
+    enamel: pbr('Harbor green', 0x86988a, .34, .32, iron),
+    oxide: pbr('Red lead', 0xc2745a, .38, .38, iron),
     stripe: pbr('Ochre stripe', 0xe6ac57, .36, .45, concrete),
-    glow: lit(8, 3.8, .86),
-    blue: lit(.2, .59, .67),
-    amber: lit(1.9, .63, .145),
-    glass: lit(.062, .152, .194),
+    glow: lit(5.2, 2.9, 1.4),
+    blue: lit(.17, .27, .42),
+    amber: lit(.95, .55, .25),
+    glass: lit(.07, .1, .16),
   }
 }
 
@@ -428,28 +428,7 @@ function service(b, m, high) {
   }
 }
 
-function bloomMap() {
-  const size = 96
-  const data = new Uint8Array(size * size * 4)
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const r = Math.hypot(x - 47.5, y - 47.5) / 48
-      const i = (x + y * size) * 4
-      data[i] = data[i + 1] = data[i + 2] = 255
-      data[i + 3] = Math.round(255 * Math.max(0, 1 - r) ** 2.2 * Math.exp(-1.6 * r))
-    }
-  }
-  const tex = new T.DataTexture(data, size, size)
-  tex.magFilter = tex.minFilter = T.LinearFilter
-  tex.needsUpdate = true
-  return tex
-}
-
 function illuminate(root, b, m, high) {
-  const halo = new T.SpriteMaterial({
-    map: bloomMap(), blending: T.AdditiveBlending, depthWrite: false, fog: false,
-    transparent: true, color: 0xff954a, opacity: .38, toneMapped: false,
-  })
   function lamp(x, y, z, length) {
     b.post(m.oil, x, y + length / 2 + .25, z, .025, length + .08)
     b.post(m.copper, x, y + .18, z, .205, .093)
@@ -459,11 +438,6 @@ function illuminate(root, b, m, high) {
     for (let i = 0; i < 6; i++) {
       b.post(m.iron, x + .126 * cos(i * PI / 3), y, z + .126 * sin(i * PI / 3), .008, .33, undefined, 6)
     }
-    const bloom = new T.Sprite(halo)
-    bloom.name = 'Condensation halo'
-    bloom.position.set(x, y, z + .14)
-    bloom.scale.setScalar(2.07)
-    root.add(bloom)
   }
   for (const side of [-1, 1]) {
     lamp(side * 3.16, 2.97, -2.87, 1.31)
@@ -488,19 +462,19 @@ function illuminate(root, b, m, high) {
     root.add(light)
     return light
   }
-  const sky = new T.HemisphereLight(0x95c9d3, 0x3c3630, .74)
-  const back = new T.DirectionalLight(0xa4e5fa, 2.25)
+  const sky = new T.HemisphereLight(0x9ab0c8, 0x40362c, .74)
+  const back = new T.DirectionalLight(0xaac8ee, 2.25)
   back.position.set(6, 9, -13)
-  const face = new T.DirectionalLight(0x95bdd1, .52)
+  const face = new T.DirectionalLight(0x9cb2cc, .52)
   face.position.set(5, 3, 4)
   root.add(sky, back, face)
-  const key = point(0xffb465, 22, 7, -1.63, 3.18, 1.14)
-  point(0x87e3fd, 21, 7.2, 2.7, 3.42, -1.57)
-  const workLight = point(0xff9241, 44, 9.4, -3.1, 3.22, -3.28)
-  point(0xffb266, 80, 11, 1.96, 3.18, -10.44)
+  const key = point(0xffc084, 24, 7, -1.63, 3.18, 1.14)
+  point(0xffc084, 15, 7.2, 2.7, 3.42, -1.57)
+  const workLight = point(0xffc084, 44, 9.4, -3.1, 3.22, -3.28)
+  point(0xffc084, 70, 11, 1.96, 3.18, -10.44)
   if (high) {
-    point(0x6edbf3, 93, 10.4, 8.44, 5.92, -5.21)
-    point(0x79c0c4, 15, 6.8, -.78, -.89, -3.85)
+    point(0x9ebce8, 93, 10.4, 8.44, 5.92, -5.21)
+    point(0x86a0c4, 15, 6.8, -.78, -.89, -3.85)
   }
   return time => {
     const strain = .5 * sin(time * 1.24) + .32 * sin(time * 7.9) + .13 * cos(time * 31.4)
@@ -540,7 +514,7 @@ function lightWells(root) {
     }
   `
   const plane = new T.PlaneGeometry()
-  for (const [x, z, lean, color] of [[-3.3, -9.8, -9, 0xe8a86c], [3.4, -9.7, 7, 0xa7eaff], [7.94, -7.3, 5, 0x9de0ef]]) {
+  for (const [x, z, lean, color] of [[-3.3, -9.8, -9, 0xdcb088], [3.4, -9.7, 7, 0xb4ccf4], [7.94, -7.3, 5, 0xa8c0e8]]) {
     const shaft = new T.Mesh(plane, new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: { lean: { value: lean }, tint: { value: new T.Color(color) } },
@@ -604,7 +578,7 @@ function steam(root, high, clock) {
         vec2 q = st + vec2(.14 * sin(5.24 * st.y + id + clock), .14 * sin(st.x * 7. - id));
         float field = 1. - smoothstep(.02, .93, length(q));
         float billow = .73 + .27 * cos(4.5 * q.x - 6.2 * q.y + clock + id);
-        gl_FragColor = vec4(.28, .38, .39, opacity * field * billow * ${high ? '.105' : '.18'});
+        gl_FragColor = vec4(.3, .33, .38, opacity * field * billow * ${high ? '.105' : '.18'});
         ${display}
       }
     `,
@@ -646,8 +620,8 @@ function sea(root, clock, high) {
         float amber = spec(vec3(-3.15, 3., -3.), V, N) + spec(vec3(2., 3., -11.), V, N);
         float cold = spec(vec3(6., 6., -7.), V, N) + spec(vec3(-5., 5., -16.), V, N);
         float f = pow(1. - max(dot(V,N), 0.), 3.);
-        vec3 color = vec3(.004, .014, .016) + vec3(.032, .09, .1) * f;
-        color += vec3(.93, .34, .049) * amber + vec3(.26, .6, .79) * cold;
+        vec3 color = vec3(.007, .011, .016) + vec3(.045, .065, .1) * f;
+        color += vec3(.9, .48, .22) * amber + vec3(.3, .46, .75) * cold;
         gl_FragColor = vec4(color, 1.);
         ${display}
       }
@@ -671,8 +645,8 @@ export function createPlant(scene, { quality = 'high', motion = true, textureLoa
   const m = surfaces(textureLoader, high)
   const b = shop.batch(root)
   const clock = { value: 0 }
-  scene.fog = new T.FogExp2(0x233c40, .048)
-  scene.background = new T.Color(0x101e22)
+  scene.fog = new T.FogExp2(0x262f3a, .048)
+  scene.background = new T.Color(0x12161e)
   platform(b, m)
   architecture(b, m, high)
   service(b, m, high)
@@ -706,7 +680,7 @@ export function createPlant(scene, { quality = 'high', motion = true, textureLoa
     root.traverse(node => {
       if (node instanceof T.InstancedMesh || node instanceof T.Light) node.dispose()
       if (node instanceof T.Mesh) shapes.add(node.geometry)
-      if (node instanceof T.Mesh || node instanceof T.Sprite) materials.add(node.material)
+      if (node instanceof T.Mesh) materials.add(node.material)
     })
     for (const g of shapes) g.dispose()
     for (const material of materials) {

@@ -1,23 +1,25 @@
 import * as THREE from 'three'
-import { rooms } from '../shared/storm.js'
+import { boxes, rooms } from '../shared/storm.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
 import { District } from './scenery-mesh.js'
-import { grain, surfaceMaps } from './rainstreet-maps.js'
+import { grain, groundAt, groundMap, leafMap } from './rainstreet-maps.js'
 import { streetMirror, weatherSurface } from './rainstreet-reflection.js'
-import { blocks, pavement, roadEdge, roomHeight } from './rainstreet-height.js'
+import { blocks, pavement, roadEdge, roomHeight, streetHeight } from './rainstreet-height.js'
 export { streetHeight } from './rainstreet-height.js'
 
 const stripe = .72
 
 function paving(group, mirror, uniforms) {
-  function panels(id, materialId, areas, coverage, color, checker = false) {
+  function panels(id, materialId, areas, coverage, color, checker = false, flags = false) {
     const coords = [], tex = [], indices = []
     const scale = SCAN_METRES[materialId]
-    for (const [x0,z0,x1,z1,y] of areas) {
+    // A sixth value turns the stone a quarter so its long side follows z.
+    for (const [x0,z0,x1,z1,y,turned] of areas) {
       const base = coords.length / 3
       for (const [x,z] of [[x0,z0],[x0,z1],[x1,z1],[x1,z0]]) {
         coords.push(x, y, z)
-        tex.push(x / scale, -z / scale)
+        if (turned) tex.push(z / scale, x / scale)
+        else tex.push(x / scale, -z / scale)
       }
       indices.push(base,base+1,base+2,base,base+2,base+3)
     }
@@ -27,26 +29,81 @@ function paving(group, mirror, uniforms) {
     geo.setIndex(indices)
     geo.computeVertexNormals()
     const source = scannedMaterial(materialId, {color})
-    const material = weatherSurface(source, uniforms, coverage, id === 'avenue', checker)
+    if (materialId === 'cobbles' || flags) source.normalScale.setScalar(1.35)
+    const material = weatherSurface(source, uniforms, coverage, flags, checker)
     const mesh = new THREE.Mesh(geo, material)
     mesh.name = 'Blackwater / ' + id
     mesh.renderOrder = -4
     mesh.receiveShadow = true
-    mesh.onBeforeRender = mirror.render
     group.add(mesh)
+    return material
   }
-  panels('avenue','asphalt',[[-40,-40,40,40,0]],1,0xb5bfcd)
+  // Courses of setts run across the street, except the runs laid along each rail
+  // and the two channel courses under the kerbs.
+  const cuts = [-40,-roadEdge,-roadEdge+.44,-stripe-.31,-stripe+.31,stripe-.31,stripe+.31,roadEdge-.44,roadEdge,40]
+  panels('avenue','cobbles',cuts.slice(1).map((x1,i) => [cuts[i],-40,x1,40,0,i % 2]),1,0xc3c9d0)
   const paving = []
   for (const [start,end] of blocks) {
     paving.push([-38,start,-roadEdge,end,pavement],[roadEdge,start,38,end,pavement])
   }
-  panels('quays','cobbles',paving,.69,0x999fac)
+  panels('quays','stone',paving,.69,0xffffff,false,true).color.setRGB(2.3, 2.4, 2.55)
   for (const r of rooms) {
     const rect = [[r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2,roomHeight]]
     if (r.id === 'bar') panels(r.id,'timber',rect,.084,0x9e7050)
     else if (r.id === 'gallery') panels(r.id,'concrete',rect,.31,0xebe7d8,true)
     else panels(r.id,'concrete',rect,.21,0x8493a7,true)
   }
+}
+
+// Plane leaves and pulp blown against the kerbs, walls and barricades. Flat on
+// the ground and too small to hide anything.
+function litter(group, quality) {
+  const count = quality === 'low' ? 900 : 2600
+  const leaf = new THREE.PlaneGeometry(1, 1, 2, 2)
+  leaf.rotateX(-Math.PI / 2)
+  // Cupped, so an edge lifts off the stone and catches the lamp.
+  const p = leaf.getAttribute('position')
+  for (let i = 0; i < p.count; i++) p.setY(i, (p.getX(i) ** 2 + p.getZ(i) ** 2) * .28 + p.getX(i) * p.getZ(i) * .2)
+  leaf.computeVertexNormals()
+  const map = leafMap()
+  const mesh = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({
+    map, alphaTest: .5, roughness: .72, metalness: 0, side: THREE.DoubleSide
+  }), count)
+  let seed = 8123
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+  const tints = [0x6a5530, 0x4a3620, 0x7a6638, 0x3a2c1c, 0x57482a, 0x77726a]
+  const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Euler()
+  const place = new THREE.Vector3(), size = new THREE.Vector3(), colour = new THREE.Color()
+  let n = 0
+  for (let tries = 0; n < count && tries < count * 30; tries++) {
+    let x, z
+    if (tries % 5 < 3) {
+      // Drifts in the channel under each kerb, thick here and bare there.
+      x = (random() < .5 ? -1 : 1) * (roadEdge - .03 - random() ** 3 * 1.1)
+      z = random() * 72 - 36
+      if (Math.sin(z * .53 + x) + Math.sin(z * .19) < -.3) continue
+    } else {
+      // Anywhere else only where silt or a dry corner would have caught it.
+      x = random() * 68 - 34
+      z = random() * 68 - 34
+      if (Math.max(groundAt(x, z, 2), groundAt(x, z, 1) * .7) < .35 + random() * .4) continue
+    }
+    if (boxes.some(b => !b.y && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)) continue
+    if (rooms.some(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2)) continue
+    const s = .07 + random() * .08
+    spin.set((random() - .5) * .22, random() * Math.PI * 2, (random() - .5) * .22)
+    at.compose(place.set(x, streetHeight(x, z) + .012 + random() * .012, z), turn.setFromEuler(spin),
+      size.set(s, s, s * (.7 + random() * .4)))
+    mesh.setMatrixAt(n, at)
+    mesh.setColorAt(n, colour.setHex(tints[Math.floor(random() * tints.length)]))
+    n++
+  }
+  mesh.count = n
+  mesh.name = 'Blackwater / wet leaves'
+  mesh.receiveShadow = true
+  mesh.raycast = () => {} // dressing, never a surface
+  group.add(mesh)
+  return map
 }
 
 function curbEdges(mesh) {
@@ -186,13 +243,14 @@ export function buildRainStreet(scene, quality = 'medium') {
   group.name = 'Blackwater wet streets'
   scene.add(group)
   const mirror = streetMirror(group, quality)
-  const { cavity, paint } = surfaceMaps(quality), noise = grain()
+  const ground = groundMap(), noise = grain()
   const uniforms = { ...mirror.uniforms,
-    streetGrain: { value: noise }, streetCavity: { value: cavity }, streetPaint: { value: paint }
+    streetGrain: { value: noise }, streetGround: { value: ground }
   }
   paving(group,mirror,uniforms)
   const curbs = new District(), metal = new District(), dark = new District()
   curbEdges(curbs)
+  const leaves = litter(group,quality)
   trackbed(metal,dark,quality)
   streetIron(metal,dark,quality)
   finish(curbs,group,'hand-set kerbs',scannedMaterial('concrete',{ vertexColors:true,roughness:.63 }),'concrete')
@@ -202,6 +260,9 @@ export function buildRainStreet(scene, quality = 'medium') {
   }))
   function update(time, _camera) { mirror.uniforms.rainTime.value = time }
   update.setQuality = mirror.setQuality
+  // Drawn before the frame, not from inside the street's draw call: switching targets mid-pass
+  // makes a tile GPU store the half-finished multisampled picture and load it back.
+  update.reflect = mirror.render
   update.dispose = () => {
     group.removeFromParent()
     for (const child of group.children) {
@@ -210,7 +271,7 @@ export function buildRainStreet(scene, quality = 'medium') {
         child.material.dispose()
       }
     }
-    for (const tex of [cavity, paint, noise]) tex.dispose()
+    for (const tex of [ground, noise, leaves]) tex.dispose()
     mirror.dispose()
   }
   return update

@@ -413,9 +413,12 @@ export class Motion {
       const dir = j.dir ?? this.#pos('pelvis').sub(j.from).setY(0).normalize();
       const axis = v().crossVectors(Y, dir).normalize();
       const k = j.env * j.s;
-      turnBone(this.bones.spine_01, new T.Quaternion().setFromAxisAngle(axis, .12 * k));
-      turnBone(this.bones.spine_03, new T.Quaternion().setFromAxisAngle(axis, .2 * k));
-      turnBone(this.bones.head, new T.Quaternion().setFromAxisAngle(axis, (j.guard ? .25 : .18) * k));
+      const big = j.guard ? 1 : 1.7;   // a bullet throws the body harder than a startle
+      turnBone(this.bones.spine_01, new T.Quaternion().setFromAxisAngle(axis, .12 * big * k));
+      turnBone(this.bones.spine_03, new T.Quaternion().setFromAxisAngle(axis, .2 * big * k));
+      turnBone(this.bones.head, new T.Quaternion().setFromAxisAngle(axis, .2 * big * k));
+      if (!j.guard) for (const [n, side] of [['upperarm_l', 1], ['upperarm_r', -1]])   // arms fly out
+        turnBone(this.bones[n], new T.Quaternion().setFromAxisAngle(this.#dir(facing, 0, 0, 1), .5 * side * k));
       if (j.guard) turnBone(this.bones.head, new T.Quaternion().setFromAxisAngle(Y, .25 * k));
       return j.t < .07 || j.env > .01;
     });

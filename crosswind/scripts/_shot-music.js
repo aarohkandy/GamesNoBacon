@@ -52,6 +52,9 @@ async function match(map) {
       if (g) {
         const me = g.players.find(p => p.id === id)
         seen = { phase: g.phase, map: g.map, team: me?.team }
+        // Only the results this script injects: a real round ending would start a second sting.
+        for (const e of g.events) if (e.type === 'result') say(map, 'dropped a real result at server', g.phase)
+        g.events = g.events.filter(e => e.type !== 'result')
         if (force && me) {
           g.phase = force === 'last' ? 'live' : force
           g.remaining = force === 'last' ? 60 : Math.max(0, (force === 'finished' ? 10 : 5) - (Date.now() - since) / 1000)
@@ -69,17 +72,20 @@ async function match(map) {
   const heard = async (name, seconds, label = name) => {
     const until = Date.now() + seconds * 1000
     while (Date.now() < until) {
+      const resume = page.locator('#resume')
+      if (await resume.isVisible()) { say(map, 'was paused, resuming'); await resume.click() }
       if ((await log()).includes(name)) { say(map, 'PASS', label, '(server', seen.phase + ')'); return true }
       await sleep(250)
     }
-    say(map, 'FAIL', label, 'played only', (await log()).join(','), 'server', seen.phase); return false
+    const why = await page.evaluate(() => new Promise(done => { let n = 0; const t = performance.now(); const tick = () => { if (++n < 6) return requestAnimationFrame(tick); done({ msPerFrame: Math.round((performance.now() - t) / 5), open: [...document.querySelectorAll('.overlay:not([hidden])')].map(e => e.id).join(), decoded: Object.keys(window.__buf).join() }) }; requestAnimationFrame(tick) }))
+    say(map, 'FAIL', label, 'played only', (await log()).join(','), 'server', seen.phase, JSON.stringify(why)); return false
   }
   const clear = () => page.evaluate(() => { window.__log.length = 0 })
   await page.mouse.click(5, 5)
   await heard('menu', 30, 'menu strike song at the launcher')
   await page.locator('#play').click()
   await heard(prefix + 'quiet', 60)
-  const natural = await heard(prefix + 'contact', 75, prefix + 'contact from bot fire')
+  const natural = await heard(prefix + 'contact', 45, prefix + 'contact from bot fire')
   if (!natural) say(map, 'phase', seen.phase)
   await clear(); force = 'last'; since = Date.now()
   await heard(prefix + 'last', 30)
@@ -161,8 +167,6 @@ async function steps(map) {
   await page.close()
 }
 
-const maps = ['storm', 'cape', 'ridge']
-for (const map of maps) await steps(map).catch(e => say(map, 'steps failed', e.message.split('\n')[0]))
-await Promise.all(maps.map(map => match(map).catch(e => say(map, 'FAIL', e.message.split('\n')[0]))))
+await match(process.argv[2]).catch(e => say(process.argv[2], 'FAIL', e.message.split('\n')[0]))
 await browser.close()
 await host.close()

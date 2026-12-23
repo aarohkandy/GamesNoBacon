@@ -6,7 +6,7 @@ import { endings, framing, framings } from '../src/film/endings.js';
 import { makeProp, kinds } from '../src/film/props.js';
 
 const ends = nodes.filter(n => n.ending);
-const sets = ['quay', 'deck', 'wheelhouse', 'memory', 'sump', 'office', 'vault', 'ward', 'heights', 'tower'];
+const sets = ['quay', 'deck', 'wheelhouse', 'memory', 'sump', 'office', 'vault', 'ward', 'heights', 'tower', 'market'];
 
 test('81 rows, one for each ending node', () => {
   assert.equal(Object.keys(endings).length, 81);

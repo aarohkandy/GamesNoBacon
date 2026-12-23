@@ -1,0 +1,134 @@
+{
+ "summary": {
+  "clips": 2,
+  "shots": 7,
+  "found": 3,
+  "missed": 4,
+  "mixup": 0,
+  "false_shots": 0,
+  "shields": "0/0",
+  "false_shields": 0,
+  "delay_ms_median": "317",
+  "delay_ms_p90": "381.0",
+  "tracker_sees_pct": 96.0,
+  "tracker_err_pct": "1.1",
+  "drawn_present_pct": 80.5,
+  "drawn_ghost_pct": 0.7,
+  "still_err_pct": "1.4",
+  "still_err_p90": "2.5",
+  "move_err_pct": "6.0",
+  "move_err_p90": "13.3",
+  "shake_pct": "0.31",
+  "drawn_lag_ms": 240,
+  "side_swapped_samples": 0,
+  "tracking_fps": "7",
+  "capture_to_result_ms": "149",
+  "capture_to_shot_ms": "198"
+ },
+ "clips": [
+  {
+   "clip": "fast-bright-light",
+   "motion": "fast",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 4,
+   "found": 2,
+   "missed": 2,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "missed shot",
+     "t0": 2.48,
+     "t1": 3.11,
+     "note": "burst forward right 80ms"
+    },
+    {
+     "kind": "missed shot",
+     "t0": 4.44,
+     "t1": 5.09,
+     "note": "burst forward left 100ms"
+    },
+    {
+     "kind": "hand drawn far off",
+     "t0": 2.5,
+     "t1": 4.5,
+     "note": "12 still samples over 10% off"
+    }
+   ],
+   "tracker_seen": [
+    89,
+    92
+   ],
+   "cover": [
+    675,
+    857
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    115
+   ],
+   "fps": 5.143202904396934,
+   "age": 182.39999999850988,
+   "lag": 240,
+   "delay_ms": "357",
+   "still_err": "1.4",
+   "move_err": "5.5",
+   "shake": "0.34"
+  },
+  {
+   "clip": "toward-lamp-light",
+   "motion": "toward",
+   "light": "lamp",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 1,
+   "missed": 2,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "missed shot",
+     "t0": 2.48,
+     "t1": 3.42,
+     "note": "burst forward right 140ms"
+    },
+    {
+     "kind": "missed shot",
+     "t0": 4.75,
+     "t1": 5.67,
+     "note": "burst forward left 120ms"
+    }
+   ],
+   "tracker_seen": [
+    79,
+    83
+   ],
+   "cover": [
+    606,
+    734
+   ],
+   "swapped": 0,
+   "ghost": [
+    2,
+    188
+   ],
+   "fps": 8.12829525483304,
+   "age": 115.05000000074506,
+   "lag": 255,
+   "delay_ms": "260",
+   "still_err": "1.4",
+   "move_err": "6.4",
+   "shake": "0.31"
+  }
+ ]
+}

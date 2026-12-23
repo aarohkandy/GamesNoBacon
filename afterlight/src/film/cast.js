@@ -4,15 +4,22 @@
 // `speech` = {track, time}; without it they follow the loudness passed as `mouth`.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadMotion, motionClips } from './kit/motion.js';
 import { createFace } from './kit/skin.js';
 import { createLips } from './kit/lips.js';
 import { dress } from './acting/cloth.js';
 import { wearHead, finishTeeth } from './acting/head.js';
 import { morpher, MOODS } from './acting/morphs.js';
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // compressed heads
 const files = new Map();
 const load = url => files.get(url) ?? files.set(url, loader.loadAsync(url)).get(url);
+// captured idle and walk (kit/motion); without them a body keeps the clips in its own file
+let captured;
+const capture = () => captured ??= loadMotion(new URL('../../assets/motion/', import.meta.url), ['idle', 'walk', 'run'])
+  .catch(error => (console.warn('Afterlight motion missing', error), {}));
+const PACE = {walk:1.3, run:2.9}; // the m/s that film.js calls rate 1
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp;
 /** @type {[string, (v:number) => number][]} */
 const lidRest = ['Left', 'Right'].flatMap(side => [
@@ -107,6 +114,7 @@ export async function createActor(name, {silhouette = false} = {}) {
     if (swapped) clip = new T.AnimationClip(clip.name, clip.duration, clip.tracks.filter(t => !/^eye_[LR]\.position/.test(t.name)));
     actions[clip.name.toLowerCase().split('|').pop()] = mixer.clipAction(clip);
   }
+  for (const clip of motionClips(model, await capture())) actions[clip.name] = mixer.clipAction(clip);
   const layered = [bones.head, bones.neck, bones.chest, bones.waist, bones.hips, bones.shoulderL, bones.shoulderR,
     bones.thighL, bones.thighR, bones.armL, bones.armR, bones.foreL, bones.foreR, ...eyes].filter(Boolean);
   const rest = layered.map(b => b.quaternion.clone());
@@ -123,7 +131,9 @@ export async function createActor(name, {silhouette = false} = {}) {
   function play(clip, rate = 1) {
     const next = actions[clip] ?? actions.idle;
     if (!next) return;
-    next.timeScale = rate;
+    // a captured stride knows its own speed: play it so the feet keep up with the ground
+    const own = next.getClip().userData.speed;
+    next.timeScale = own && PACE[clip] ? rate * PACE[clip] / own : rate;
     if (next === current) return;
     next.reset().play();
     if (next !== actions.walk && next !== actions.run) next.time = (phase * .37) % next.getClip().duration;
@@ -206,7 +216,8 @@ export async function createActor(name, {silhouette = false} = {}) {
 
       // breath (quicker in than out) and weight going from one leg to the other
       const b = time * breathRate, breath = Math.sin(b) + .25 * Math.sin(2 * b);
-      standing = damp(standing, current === actions.idle ? 1 : 0, 3, dt);
+      // a captured idle shifts its own weight: the made-up one only covers a body without it
+      standing = damp(standing, current === actions.idle && current.getClip().userData.speed === undefined ? 1 : 0, 3, dt);
       const shift = standing * clamp(Math.sin(time * .41 + phase) + .45 * Math.sin(time * .17 + phase * 2.3), -1, 1);
       swing(bones.hips, facing, shift * .02, 0, shift * .022);
       swing(bones.thighL, facing, 0, 0, -shift * .022);

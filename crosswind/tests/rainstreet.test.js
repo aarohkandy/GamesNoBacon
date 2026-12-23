@@ -114,7 +114,7 @@ test('rain coverage spans smooth puddles and dry islands and is reproducible', (
 })
 
 test('batched streets cover the outside and every interior at its expected height', () => {
-  for (const id of ['asphalt','concrete','timber','cobbles','rust']) scanMaps(id)
+  for (const id of ['stone','concrete','timber','cobbles','rust']) scanMaps(id)
   const original = globalThis.document
   globalThis.document = {
     createElement: () => ({ getContext: () => new Proxy({}, {get: () => () => {}}) })
@@ -125,7 +125,7 @@ test('batched streets cover the outside and every interior at its expected heigh
       const update = buildRainStreet(scene, quality)
       update(8.44, viewpoint())
       const group = scene.getObjectByName('Blackwater wet streets')
-      assert.equal(group.children.length,8)
+      assert.equal(group.children.length,9)
       let triangles = 0
       for (const mesh of group.children) {
         const geometry = mesh.geometry
@@ -158,7 +158,7 @@ test('batched streets cover the outside and every interior at its expected heigh
       assert.ok(shader.fragmentShader.includes('textureLod(streetGlass'))
       assert.ok(shader.fragmentShader.includes('#include <tonemapping_fragment>'))
       assert.equal(shader.uniforms.rainTime.value,8.44)
-      assert.equal(road.material.map.name, '/materials/asphalt-color.jpg')
+      assert.equal(road.material.map.name, '/materials/cobbles-color.jpg')
       update.dispose()
       assert.equal(scene.children.length,0)
     }

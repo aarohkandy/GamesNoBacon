@@ -61,94 +61,128 @@ export function grain() {
   return tex
 }
 
-function chart(px, name, paint, srgb = true) {
-  const paper = document.createElement('canvas')
-  paper.width = paper.height = px
-  const ctx = paper.getContext('2d')
-  ctx.setTransform(px / 80, 0, 0, px / 80, px / 2, px / 2)
-  paint(ctx)
-  const tex = new THREE.CanvasTexture(paper)
-  if (srgb) tex.colorSpace = THREE.SRGBColorSpace
-  tex.name = name
+// The ground of the port, authored once on the CPU and shared by the shader and
+// the footsteps. R: how deep water stands (over .52 is a puddle). G: dry, under
+// eaves, wagons and along walls. B: silt, brick dust and wheel mud. A: contact shade.
+const smooth = (a, b, v) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+// Low spots in the setts: x, z, half width, half length. Most sit where a lamp or
+// window can lie in them.
+const hollows = [
+  [2,8.2,1.5,1.1], [-2.4,16.5,1.3,2.4], [3.6,23.8,1.7,1.2], [-4.8,2.6,1.4,.9], [4.3,-2.4,1.8,1.3],
+  [-3.2,-6.4,1.1,2.2], [2.4,-17.6,1.5,2], [-4.6,-21.5,1.6,1.2], [1.2,31.6,1.4,.8], [5.4,13.2,.8,2.6],
+  [-5.6,24.2,.9,2.1], [5.5,-12,.9,2.4], [-5.5,-14.6,.8,2], [-23,1.2,2.6,1.1], [-31,-1,1.8,1.4],
+  [23,-.8,2.8,1], [31,3,1.4,2.2], [-15,27.5,2.4,1.1], [14,27,2,1.3], [-26,-25,2,1.6],
+  [24,-20.5,2.2,.9], [-12,-11,1.6,1], [-21.5,-6,1.2,1.8], [13,1.5,1.7,.8]
+]
+
+function groundField(n) {
+  const data = new Uint8Array(n * n * 4), step = 80 / n
+  const noise = (x, z, k, c = 0) => sampleGrain(x * k + c * .31, z * k + c * .57)
+  const index = v => Math.max(0, Math.min(n - 1, Math.floor((v + 40) / step)))
+  const eachTexel = (x0, z0, x1, z1, visit) => {
+    for (let j = index(z0); j <= index(z1); j++) {
+      for (let i = index(x0); i <= index(x1); i++) visit((j * n + i) * 4, (i + .5) * step - 40, (j + .5) * step - 40)
+    }
+  }
+  eachTexel(-40, -40, 40, 40, (at, x, z) => {
+    const lateral = Math.abs(x)
+    const gutter = 1 - smooth(.08, .42, Math.abs(lateral - 6.24))
+    const rut = Math.max(1 - smooth(.08, .4, Math.abs(lateral - 3.38)), 1 - smooth(.06, .34, Math.abs(lateral - 1.9)))
+    const broken = noise(x, z, .037, 1)
+    const level = .34 + (noise(x, z, .022) - .5) * .5 + (noise(x, z, .09, 2) - .5) * .18 +
+      gutter * (.08 + .2 * broken) + rut * (broken - .38) * .3 - (lateral < 1.3 ? .05 : 0)
+    data[at] = Math.max(0, Math.min(255, level * 255))
+    data[at + 2] = 255 * Math.min(1, gutter * (.35 + .65 * noise(x, z, .06, 3)) + rut * .45 * broken)
+    data[at + 3] = 255
+  })
+  for (const [cx, cz, rx, rz] of hollows) {
+    eachTexel(cx - rx * 1.7, cz - rz * 1.7, cx + rx * 1.7, cz + rz * 1.7, (at, x, z) => {
+      // Warped so no puddle reads as an ellipse.
+      const wx = x + (noise(x, z, .07, 4) - .5) * 2.2, wz = z + (noise(x, z, .07, 5) - .5) * 2.2
+      const d = Math.hypot((wx - cx) / rx, (wz - cz) / rz)
+      const deep = .68 - .2 * d
+      if (deep * 255 > data[at]) data[at] = deep * 255
+    })
+  }
+  for (const b of boxes) {
+    const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2
+    const masonry = b.kind === 'building' || b.kind === 'upper' || b.kind === 'wall' || b.kind === 'plug'
+    const wagon = b.kind === 'car' || b.kind === 'van' || b.kind === 'tram'
+    const spoil = b.kind === 'rubble'
+    const reach = masonry ? 2 : spoil ? 1.8 : 1.1
+    eachTexel(x0 - reach, z0 - reach, x1 + reach, z1 + reach, (at, x, z) => {
+      const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))
+      if (b.y === 0 && !wagon) {
+        const contact = 255 * (1 - .5 * (1 - smooth(0, .25 + Math.min(b.h, 4) * .13, d)))
+        if (contact < data[at + 3]) data[at + 3] = contact
+      }
+      if (masonry || wagon) {
+        // Some stretches of eave shelter the flags; a broken gutter drenches the next.
+        const cover = wagon ? .85 : .25 + .75 * smooth(.32, .62, noise(x, z, .033, 6))
+        const dry = 255 * cover * (1 - smooth(.1, wagon ? .5 : 1.5, d + (noise(x, z, .12, 7) - .5) * 1.1))
+        if (dry > data[at + 1]) data[at + 1] = dry
+      }
+      const silt = 255 * (spoil ? 1 - smooth(.1, 1.7, d + (noise(x, z, .2, 8) - .5) * 1.4)
+        : (1 - smooth(0, .45, d)) * .7 * noise(x, z, .1, 9) * 2)
+      if (silt > data[at + 2]) data[at + 2] = Math.min(255, silt)
+    })
+  }
+  // The kerb face shades the edge of the carriageway.
+  for (const [start, end] of blocks) {
+    for (const side of [-1, 1]) {
+      eachTexel(side < 0 ? -6.5 : 6.25, start, side < 0 ? -6.25 : 6.5, end, (at, x) => {
+        data[at + 3] = Math.min(data[at + 3], 255 * (.62 + .38 * smooth(0, .25, 6.5 - Math.abs(x))))
+      })
+    }
+  }
+  return { data, n }
+}
+
+let field
+export function groundAt(x, z, channel = 0) {
+  field ||= groundField(768)
+  const { data, n } = field
+  const i = Math.max(0, Math.min(n - 1, Math.floor((x + 40) / 80 * n)))
+  const j = Math.max(0, Math.min(n - 1, Math.floor((z + 40) / 80 * n)))
+  return data[(j * n + i) * 4 + channel] / 255
+}
+
+export function groundMap() {
+  field ||= groundField(768)
+  const tex = new THREE.DataTexture(field.data, field.n, field.n)
+  tex.name = 'Blackwater ground'
+  tex.generateMipmaps = true
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
   tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 
-export function surfaceMaps(quality) {
-  const rng = randomizer(29478)
-  const cavity = chart(640, 'Blackwater ambient contact', ctx => {
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(-40, -40, 80, 80)
-    for (const b of boxes) {
-      if (b.y > 0) continue
-      const width = Math.min(2.5, .33 + b.h * .24)
-      const car = b.kind === 'car' || b.kind === 'van' || b.kind === 'tram'
-      for (const [m, opacity] of [[1,.055], [.68,.075], [.42,.115], [.19,.17], [.045,.36], [-.06,.45]]) {
-        const k = width * m - (car ? .24 : 0)
-        ctx.fillStyle = 'rgba(0,0,0,' + opacity + ')'
-        ctx.fillRect(b.x - b.w/2-k, b.z - b.d/2-k, b.w + 2*k, b.d + 2*k)
-      }
+// Plane leaf blown off the square, drawn as alpha so no image has to be fetched.
+export function leafMap() {
+  const n = 64, data = new Uint8Array(n * n * 4)
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = (i + .5) / n * 2 - 1, y = (j + .5) / n * 2 - 1
+      // A torn elm leaf: narrow, lopsided, saw-toothed, with its stalk.
+      const half = .5 * Math.sqrt(Math.max(0, 1 - (y / .82) ** 2)) * (1 - .22 * y) +
+        .035 * Math.sin(y * 27 + Math.sign(x) * 1.7)
+      const blade = Math.abs(x - .09 * y * y) < half && !(x > .12 && Math.hypot(x - .42, y + .2) < .24)
+      const stalk = y < -.7 && Math.abs(x) < .035
+      const vein = Math.abs(x - .09 * y * y) < .022 || Math.abs(Math.sin((y - Math.abs(x) * .9) * 9)) < .09
+      const shade = vein ? 245 : 175 + 45 * Math.sin(x * 7) * Math.sin(y * 9) - 40 * Math.abs(x)
+      data.set([shade, shade, shade, blade || stalk ? 255 : 0], (j * n + i) * 4)
     }
-    for (const s of [-1, 1]) {
-      for (const [start,end] of blocks) {
-        const edge = s * 6.5
-        for (let i = 1; i <= 7; i++) {
-          ctx.fillStyle = 'rgba(0,0,0,.09)'
-          ctx.fillRect(edge - .05*i, start, .1*i, end - start)
-        }
-      }
-    }
-  }, false)
-  const paint = chart(quality === 'low' ? 1024 : 2048, 'Blackwater road wear', ctx => {
-    // Long tar-sealed cracks and repaired patches, broken very slightly by
-    // mica and the road scan during shading.
-    ctx.lineCap = 'round'
-    for (let i = 0; i < 440; i++) {
-      let x = (rng() - .5) * 13, z = (rng() - .5) * 73
-      const a = rng() * 2 * Math.PI
-      ctx.beginPath()
-      ctx.moveTo(x, z)
-      for (let j = 0; j < rng()*10+4; j++) {
-        x += (Math.cos(a) + rng()*2.45-1.225)*.21
-        z += (Math.sin(a) + rng()*2.45-1.225)*.21
-        ctx.lineTo(x,z)
-      }
-      ctx.strokeStyle = 'rgba(8,10,13,' + (.17 + rng()*.45) + ')'
-      ctx.lineWidth = .009 + rng() * .037
-      ctx.stroke()
-    }
-    for (let i = 0; i < 43; i++) {
-      const x = rng() * 11-5.5, z = rng()*70-35, w = .46+rng()*1.73, h = .6+rng()*1.8
-      ctx.strokeStyle = '#10141587'
-      ctx.lineWidth = .018 + rng() * .027
-      ctx.fillStyle = rng() < .55 ? '#11171c41' : '#73716a19'
-      ctx.fillRect(x,z,w,h)
-      ctx.strokeRect(x,z,w,h)
-    }
-    for (const s of [-1, 1]) {
-      for (const [a,b] of blocks) {
-        ctx.fillStyle = '#b4985e8e'
-        ctx.fillRect(s*5.93-.04, a+.28, .08, b-a-.56)
-        ctx.fillRect(s*6.10-.035, a+.28, .07, b-a-.56)
-        for (let i = a+1.2; i < b-3; i += 5.75) {
-          ctx.fillStyle = '#bbb8a37e'
-          ctx.fillRect(s*1.62-.044,i,.088,2.1)
-        }
-      }
-    }
-    for (const s of [-1,1]) {
-      const z = s * 5 + .5
-      ctx.fillStyle = '#bcc0ad7f'
-      for (let i = 0; i < 18; i++) ctx.fillRect(-5.96 + i*.676,z-.73,.31,1.46)
-      ctx.fillStyle = '#e3e1c78f'
-      ctx.fillRect(s > 0 ? -6 : 1.24,z+s*1.52,4.76,.17)
-    }
-    // Chipped paint and grit within the markings only.
-    ctx.globalCompositeOperation = 'destination-out'
-    for (let i = 0; i < 13500; i++) {
-      ctx.fillStyle = 'rgba(0,0,0,' + (.24+.76 * rng()) + ')'
-      ctx.fillRect(-6.43+rng()*12.86,-36+72*rng(),.015+rng()*.065,.023+rng()*.18)
-    }
-  })
-  return { cavity, paint }
+  }
+  const tex = new THREE.DataTexture(data, n, n)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.generateMipmaps = true
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  tex.needsUpdate = true
+  return tex
 }

@@ -39,8 +39,9 @@ const loaders = {
       const lamps = buildLamps(scene, 'medium');
       await materialsReady();
       const linear = hex => new T.Color(hex).toArray();
+      // Avenue lamps bake their bounce only ("shadow"): storm-scene's pools() already adds them as direct light.
       const point = (x, y, z, hex, power, avenue) => ({ type: 'PointLight', color: linear(hex), intensity: power, distance: 0,
-        p: [x, y, z], to: null, shadow: false, lamp: !!avenue, group: avenue ? 'lamp' : 'sky' });
+        p: [x, y, z], to: null, shadow: !!avenue, lamp: !!avenue, group: avenue ? 'lamp' : 'sky' });
       const pendants = [
         ...[-17.55, -11.95].flatMap(x => [12.6, 19.1].map(z => [x, 2.72, z, 0xffc98e, 18])),
         ...[18.86, 25.14].flatMap(x => [-17, -11, -5].map(z => [x, 2.72, z, 0xffdfb0, 18])),

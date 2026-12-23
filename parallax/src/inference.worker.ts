@@ -108,9 +108,14 @@ async function initialize() {
     }
   }
   // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
-  const blank = new OffscreenCanvas(64, 48)
-  blank.getContext('2d')
-  runners[0].task.detectForVideo(blank, 0)
+  // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
+  try {
+    const blank = new OffscreenCanvas(64, 48)
+    blank.getContext('2d')
+    runners[0].task.detectForVideo(blank, 0)
+  } catch (error) {
+    console.warn('Hand warm-up skipped', error)
+  }
   send({ type: 'ready' })
 }
 

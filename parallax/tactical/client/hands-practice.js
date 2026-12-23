@@ -36,7 +36,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel" hidden></pre><div id="coach" role="status" hidden><small></small><span></span></div><canvas id="map" width="240" height="180"></canvas>
 <div class="dot" hidden></div><div class="dot" hidden></div><div id="timing" hidden></div>
 <button id="dots" hidden><b>Save my hand dots</b><br>Records 30 seconds of tracked points and times only, never the picture, to a file on this computer.</button>
-<div id="start"><div>Close your fist: light gathers. Throw it open: it bursts.<br>Lift a flat palm by your face: shield. Both fists together, then open: the big one.<br>
+<div id="start"><div><b>Sit an arm's length back (60 to 90 cm), with a lamp or window in front of you, hands at chest height or higher.</b><br>Close your fist: light gathers. Throw it open: it bursts.<br>Lift a flat palm by your face: shield. Both fists together, then open: the big one.<br>
 Your camera stays on this computer. Nothing is recorded or sent.</div>
 <button id="camera">Use my camera</button><button id="mouse">Use the mouse</button><div id="note" role="status"></div></div>`)
 
@@ -91,11 +91,14 @@ const STEPS = [
   ['Both fists close together, wait, then throw both open', (_, events) => events.some(e => e.type === 'burst' && e.tier === 'big')],
 ]
 let step = 0, praiseUntil = 0
+// set when a closed fist was lost: most often it turned edge-on to the camera
+let sideways = 0
 /** What would help the camera see this player right now, if anything. */
 function framing(light) {
   if (kind !== 'camera') return ''
   if (source.stats.error) return 'Tracking stalled. Restarting it now...'
-  if (luma < 50) return 'Turn on a light in front of you'
+  if (luma < 50) return 'Too dark to see your hands well. Turn on a light in front of you'
+  if (performance.now() < sideways) return 'Turn your palm to the camera, not sideways'
   for (const { present, landmarks: lm } of [light.left, light.right]) {
     if (!present || !lm) continue
     const size = Math.hypot((lm[0].x - lm[9].x) * 4 / 3, lm[0].y - lm[9].y)
@@ -103,7 +106,7 @@ function framing(light) {
     if (size > .3) return 'Move your hand back a little'
     if (lm[9].x < .06 || lm[9].x > .94 || lm[9].y > .94 || lm[9].y < .06) return 'Keep your hand inside the picture'
   }
-  return light.lostMs > 1500 ? 'I cannot see your hands. Lift them into the picture, with light on them.' : ''
+  return light.lostMs > 1500 ? 'I cannot see your hands. Sit an arm\'s length back and lift them into the picture, with light in front of you.' : ''
 }
 function guide(light, events, now) {
   if (step < STEPS.length && now >= praiseUntil && STEPS[step][1](light, events)) {
@@ -111,12 +114,12 @@ function guide(light, events, now) {
     step++
   }
   const praising = now < praiseUntil
-  const help = step || source.stats?.error ? framing(light) : ''
+  const help = step || source.stats?.error || light.lostMs > 6000 || performance.now() < sideways ? framing(light) : ''
   coach.classList.toggle('done', praising)
   const head = praising ? 'Good' : step < STEPS.length ? `Step ${step + 1} of ${STEPS.length}` : 'Free practice'
   let line = help || (step < STEPS.length ? STEPS[step][0] : 'Hold longer to reach further. Catch a thrown lamp by closing your fist on it.')
   if (kind === 'mouse') line = 'Hold left button = fist, release = burst. Right = shield. Space = second fist.'
-  if (kind === 'camera' && luma < 50) line = 'Turn on a light in front of you'
+  if (kind === 'camera' && luma < 50) line = 'Too dark to see your hands well. Turn on a light in front of you'
   say(head, line)
 }
 
@@ -235,7 +238,7 @@ function act(event) {
     if (event.on) lastTrigger = `shield (${hand})`
     return
   }
-  if (event.type === 'fizzle') { lastTrigger = `fizzle (${hand} hand lost or half open too long)`; return }
+  if (event.type === 'fizzle') { sideways = performance.now() + 3000; lastTrigger = `fizzle (${hand} hand lost or half open too long)`; return }
   if (event.type === 'close') {
     if (crew.tryCatch(direction(event.aim), kind === 'camera' ? .4 : .3)) {
       source.fill?.(hand)
@@ -296,7 +299,9 @@ function draw(light) {
     const glow = Math.min(1, hand.charge / TIERS.full.min)
     dot.style.transform = `scale(${hand.shield ? 2.2 : 1 + glow * .5})`
     dot.style.setProperty('--fill', (hand.charge ? glow : 1) + 'turn')
-    dot.style.setProperty('--c', hand.shield ? '#9fd0ff' : glow >= 1 ? '#fff2d0' : hand.charge ? '#ff4a1c' : '#d9d4c8')
+    // raised far enough to count: the mark warms. On a desk or lap it goes dark.
+    dot.style.setProperty('--c', hand.shield ? '#9fd0ff' : glow >= 1 ? '#fff2d0' : hand.charge ? '#ff4a1c' : hand.ready ? '#ffb36b' : '#d9d4c8')
+    dot.style.opacity = hand.ready === false && !hand.charge ? '.3' : '1'
   })
   const sorted = [...latencies].sort((a, b) => a - b)
   const hand = (name, h) => `${name}  ${h.present ? (open?.[name] != null ? 'open ' + open[name].toFixed(2) : h.open > .5 ? 'open' : 'closed') : 'not seen'}` +

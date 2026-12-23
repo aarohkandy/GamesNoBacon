@@ -1,0 +1,35 @@
+SPEED RUN (real time)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+fast-bright-light                4/4     0   0     0     67      -   99%    1.4   4.4   0.77   60
+slow-bright-light                3/3     0   0     0     92      -  100%    2.1  11.2   1.11  105
+stillmove-bright-light           0/0     0   0     0      -      -   98%    1.9   3.1   0.20   15
+toward-lamp-light                3/3     0   0     0    128      -   98%    1.4   4.6   0.55  105
+
+  clips                  4
+  shots                  10
+  found                  10
+  missed                 0
+  mixup                  0
+  false_shots            0
+  shields                0/0
+  false_shields          0
+  delay_ms_median        87
+  delay_ms_p90           131.3
+  tracker_sees_pct       98.6
+  tracker_err_pct        1.1
+  drawn_present_pct      98.9
+  drawn_ghost_pct        3.2
+  still_err_pct          1.5
+  still_err_p90          2.8
+  move_err_pct           3.7
+  move_err_p90           10.6
+  shake_pct              0.47
+  drawn_lag_ms           35
+  side_swapped_samples   0
+  tracking_fps           23
+  capture_to_result_ms   44
+  capture_to_shot_ms     57
+
+worst failures:
+
+all failures:

@@ -22,6 +22,7 @@ const selected = [
   'postprocessing/ShaderPass.js',
   'postprocessing/UnrealBloomPass.js',
   'lighting/LightProbeGridWebGL.js',
+  'libs/meshopt_decoder.module.js',
   'loaders/GLTFLoader.js',
   'postprocessing/GTAOPass.js',
   'utils/SkeletonUtils.js',

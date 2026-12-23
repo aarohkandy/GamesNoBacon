@@ -236,11 +236,26 @@ function paintFeed(feed, me) {
   byId('feed').replaceChildren(...rows)
 }
 
-export const DOWNED = 1500
-export function deathLine(hit) {
-  if (hit?.cause === 'load') return 'Crushed under the load'
-  if (hit?.cause === 'fire') return 'Caught in the fire'
-  return hit?.killer ? hit.killer + ' shot you' + (hit.head ? ', head' : '') : 'You were shot'
+// The death beat: the camera turns to the shooter and "Round lost" waits.
+export const DOWNED = 2200
+const SIDES = ['ahead', 'your right', 'behind you', 'your left']
+
+// by is the killing shot: a position for a man in sight, else the coarse bearing
+// and distance the server sends. from is where, and which way, you fell.
+export function deathCard(hit, by, from) {
+  const card = (kicker, name) => ({ kicker, name, gun: '', from: '', head: false })
+  if (hit?.cause === 'load') return card('Crushed', 'Under the load')
+  if (hit?.cause === 'fire') return card('Caught', 'In the fire')
+  if (!hit?.killer) return card('You were', 'Shot')
+  const seen = by?.x != null
+  const bearing = seen && from ? Math.atan2(from.x - by.x, from.z - by.z) : by?.bearing
+  let where = ''
+  if (from && bearing != null) {
+    const side = SIDES[((Math.round((from.yaw - bearing) / (Math.PI / 2)) % 4) + 4) % 4]
+    const metres = seen ? Math.hypot(by.x - from.x, by.z - from.z) : by.distance
+    where = ['From ' + side, Math.round(metres * 1.094) + ' yards', seen && locationName(by)].filter(Boolean).join(' · ')
+  }
+  return { ...card('Shot by', hit.killer), gun: gearName(hit.gun, GEAR[hit.gun]?.name), from: where, head: !!hit.head }
 }
 
 export function setupAction(game) {
@@ -569,13 +584,22 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('resume').addEventListener('click', () => { resume(); onResume() })
   byId('buy-close').addEventListener('click', () => { closeBuy(); onResume() })
 
-  let downedUntil = 0, downedTimer
-  function downed(hit) {
-    setText('downed', deathLine(hit))
+  let downedAt = -Infinity, fatal = false
+  function downed(hit, by, from) {
+    const card = deathCard(hit, by, from)
+    const stub = element('div', '', 'fx-stub')
+    stub.append(element('small', 'Blackwater Corporation Tramways'), element('span', card.kicker, 'death-kicker'), element('b', card.name))
+    if (card.gun) stub.append(element('span', card.gun, 'death-gun'))
+    if (card.from) stub.append(element('span', card.from, 'death-from'))
+    if (card.head) {
+      const stamps = element('p', '')
+      stamps.append(element('em', 'head'))
+      stub.append(stamps)
+    }
+    byId('downed').replaceChildren(stub)
+    downedAt = performance.now()
+    fatal = false
     show('downed', true)
-    downedUntil = performance.now() + DOWNED
-    clearTimeout(downedTimer)
-    downedTimer = setTimeout(() => show('downed', false), DOWNED)
   }
 
   function update(state, self, view = self) {
@@ -615,7 +639,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       show('phase-note', !!phaseNote)
       lastPhaseNote = phaseNote
     }
-    show('banner', done)
+    // Your own death reads first, even when it ends the round.
+    if (me.alive) downedAt = -Infinity
+    const dying = performance.now() - downedAt < DOWNED
+    if (dying && done) fatal = true
+    show('banner', done && !dying)
+    show('downed', dying || (done && fatal && !me.alive))
     show('match-actions', game.phase === 'finished')
     const personal = personalResult(game)
     show('personal-result', !!personal)
@@ -672,8 +701,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('progress').style.transform = 'scaleX(' + me.interact + ')'
     const queued = !!(me.waiting || game.waitingPlayer)
     show('queued', queued)
-    if (me.alive || done) { downedUntil = 0; show('downed', false) }
-    const spectating = !done && !me.alive && performance.now() >= downedUntil
+    const spectating = !done && !me.alive && !dying
     show('spectating', spectating)
     show('spectator-switch', spectating && view.alive)
     show('spectator-fast', spectating && game.mode === 'solo')

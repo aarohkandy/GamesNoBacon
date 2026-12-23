@@ -17,7 +17,9 @@ export default async function wheelhouse(kit) {
   const batch = L.createBatch(kit);
   const time = { value: 0 };
   const fog = new T.FogExp2(0x111c28, .014);
-  kit.pbr('walnut', 'dark_wood', .9, { mean: [.165, .138, .115], roughness: .46, normal: .8 }).userData.noShadow = false;
+  const walnut = kit.pbr('walnut', 'dark_wood', .55, { mean: [.135, .105, .08], roughness: .3, normal: .8 });
+  walnut.userData.noShadow = false;
+  walnut.userData.grain = true;
   kit.pbr('floor', 'weathered_brown_planks', 1.6, { mean: [.12, .09, .064], roughness: .45 });
   kit.std('oilskin', { color: 0x66673f, roughness: .42 });
   kit.std('enamel', { color: 0xb9c2b8, roughness: .25, metalness: .1 });
@@ -132,10 +134,8 @@ export default async function wheelhouse(kit) {
   batch.add('iron', cyl(.1, .12, .04, 16), { p: [.95, HEIGHT - .11, -.95] });
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
   const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: 2.6, distance: 6, size: .9 });
-  ceiling.glow.scale.setScalar(.7);
   // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
   const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 2.2, distance: 4, size: .45 });
-  chartLamp.glow.scale.setScalar(.25);
   batch.add('brass', cyl(.035, .15, .09, 18, true), { p: [-1.22, 1.6, .5] });
   rod(batch, 'brass', [-HW + .05, 1.78, .5], [-1.22, 1.66, .5], .011);
   // The telegraph dial and the shortwave dial are lit from inside.
@@ -211,7 +211,7 @@ export default async function wheelhouse(kit) {
   const shore = new T.Group();
   group.add(shore);
   L.createCity(kit, shore, {
-    waterY: -3.92, seed: 21,
+    waterY: -3.92, seed: 21, pane: 2.4, haze: true,
     arcs: [[0, -75, 130, 0, 3], [-60, -10, 110, PI / 2, 2], [58, -16, 90, -PI / 2, 2], [0, 70, 110, PI, 2],
       [-55, -65, 45, PI / 4, 2], [55, -62, 45, -PI / 4, 2], [55, 55, 45, -3 * PI / 4, 1], [-55, 55, 45, 3 * PI / 4, 1]],
   });
@@ -221,7 +221,7 @@ export default async function wheelhouse(kit) {
   const moon = new T.DirectionalLight(0x8aa4c4, .9);
   moon.position.set(-3, 3, -6);
   group.add(moon);
-  const cool = new T.PointLight(0x7590b0, 3, 5, 2);
+  const cool = new T.PointLight(0x7590b0, .8, 5, 2); // a breath by the front glass; the window is the cold thing, not the room
   cool.position.set(-1.1, 1.7, -1.3);
   group.add(cool);
   const key = L.createSpotKey({ intensity: 13, distance: 7, angle: 1.2 });
@@ -235,7 +235,8 @@ export default async function wheelhouse(kit) {
     [HW * 2, HEIGHT, .1, 0, HEIGHT / 2, -HD - .05], [HW * 2, HEIGHT, .1, 0, HEIGHT / 2, HD + .08],
     [HW * 2, .1, HD * 2, 0, HEIGHT + .05, 0],
   ]);
-  const lampSet = L.lampUniforms([...ferryLamps, { p: [-14, 1, -40], power: 16 }, { p: [18, 0, -34], power: 14 }, { p: [-30, 1, -10], power: 14 }]);
+  // the first four are windows across the water, for their reflections
+  const lampSet = L.lampUniforms([{ p: [-9, -1.5, -66], power: 40 }, { p: [12, -1, -64], power: 30 }, { p: [-28, 0, -52], power: 26 }, { p: [34, -1, -12], power: 22 }, ...ferryLamps, { p: [-14, 1, -40], power: 16 }, { p: [18, 0, -34], power: 14 }, { p: [-30, 1, -10], power: 14 }]);
   const water = L.createWater(kit, { y: -3.92, time, lamps: lampSet, fog, swell: 1.3 });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 2600, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
   group.add(water, rain, L.createSky(kit, { low: 0x6d86a6, high: 0x1b2a40 }));

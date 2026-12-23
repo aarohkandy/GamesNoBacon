@@ -18,9 +18,9 @@ function glassMaterial(power) {
     shader.fragmentShader = 'uniform float lampPower;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       {
-        float facing = abs(dot(normal, normalize(vViewPosition)));
+        float facing = min(1., abs(dot(normal, normalize(vViewPosition))));
         float spark = pow(facing, 14.) * 5. + pow(1.-facing, 3.) * .7 + .12;
-        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * 1.05;
+        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * .75;
         diffuseColor.a = clamp(diffuseColor.a + spark*lampPower*.3, 0., 1.);
       }`)
   }
@@ -85,7 +85,7 @@ function mist(shared, random) {
         vec3 world = (modelMatrix*vec4(c,1.)).xyz;
         // Looking straight down the beam every puff would pile into one disc: thin them there.
         float along = abs(dot(normalize(world - cameraPosition), beamDir));
-        float on = lampOn(c - vec3(0., ${LENS_Y}, 0.)) * (1. - .85*pow(along, 6.));
+        float on = lampOn(c - vec3(0., ${LENS_Y}, 0.)) * (1. - .85*pow(max(along, 0.), 6.));
         glow = vec3(1.,.68,.38)*on*.11;
         uvq = position.xy;
         vec4 mv = viewMatrix*vec4(world,1.);
@@ -128,7 +128,8 @@ function shaft(shared, random) {
         vec4 mv = viewMatrix*vec4(world,1.);
         mv.xy += position.xy*min(w, 7.)*seat.w;
         glow = vec3(1.,.68,.38) * lampPower * drift * .06 * min(1., .13/spreadAt + .25) / (1.+seat.x*.022)
-          * (1. - .85*pow(along, 8.)) * smoothstep(1.5, 8., -mv.z);
+          * (1. - .85*pow(max(along, 0.), 8.)) * smoothstep(1.5, 8., -mv.z)
+          * smoothstep(3., 16., seat.x); // no ball of glow hugging the lantern
         uvq = position.xy;
         gl_Position = projectionMatrix*mv;
       }`,
@@ -282,7 +283,7 @@ export function createGreatLamp() {
     shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
     light.intensity = p * (34 + 30 * s)
     faces.intensity = p * 30
-    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 4)
+    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 2.4)
     aim()
   }
   set(0, 0, 0)

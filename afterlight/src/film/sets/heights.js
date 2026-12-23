@@ -91,7 +91,7 @@ export function skies(kit, set, { sky, water, hemi, sun, lamps, lampSet }) {
 // ---------- the roof ----------
 
 // A clinker skiff, bow toward +x: lapped strakes, ribs, gunwale, thwarts, one oar.
-function skiff(batch, r, matrix, tint) {
+export function skiff(batch, r, matrix, tint) {
   const N = 14, LEN = 2.7;
   const at = (s, k, out = 0) => { // s along the boat 0..1, k from keel (0) to gunwale (1)
     const beam = .58 * Math.sin(PI * (.2 + s * .8)) ** .8 + .01;

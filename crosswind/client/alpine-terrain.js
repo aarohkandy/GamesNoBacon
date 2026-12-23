@@ -130,8 +130,8 @@ const gable = new THREE.BoxGeometry()
 const oak = 0x503c35, snow = 0xeaf3f8
 // The village sits outside the shadow frustum. Bake the contrast of the
 // sheltered timber and lit glass into the existing Lambert vertex colours.
-const glass = [new THREE.Color(0xffca84).multiplyScalar(2.8), 0x7394a7,
-  new THREE.Color(0xffba6b).multiplyScalar(1.8), 0x465968]
+const glass = [new THREE.Color(0xffc084).multiplyScalar(2.4), 0x7394a7,
+  new THREE.Color(0xffc084).multiplyScalar(1.6), 0x465968]
 
 // Local wall coordinates are distance along the facade, height above the
 // floor, and projection from the wall. Only model the three visible faces.
