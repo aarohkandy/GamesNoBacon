@@ -1,12 +1,12 @@
 # Crosswind
 
-Five players on each side. Two relay sites. First to five rounds wins.
+A northern port, 1947, the night of the tram strike. Five players on each side, two sites, first to five rounds. **Strike Night** is seven matches in one city that remembers what happened in the ones before.
 
-![Ember runs out on Blackwater during a private match](./preview.jpg)
+![The avenue on Blackwater, seen from the title](./preview.jpg)
 
 ## Start on this Mac
 
-The installed game runs locally. Open Terminal in this folder and run `npm start`, then open [Crosswind](http://127.0.0.1:4781) in a desktop browser with WebGL 2 and hardware acceleration. Select **Play solo**. The server fills the other nine places with bots. Press **Q** to equip the suggested kit and **Enter** to start the round without waiting for the timer. The first launch on a new machine needs Node 22.12+ or 24 and one `npm ci` to install dependencies. Subsequent starts build from local files and work offline.
+Run `npm start` in this folder, then open [Crosswind](http://127.0.0.1:4781) in a desktop browser with WebGL 2 and hardware acceleration. Choose **Strike Night** for the campaign, **Play** for a single match or **Match setup** for the map, side and bots. The server fills the other places with bots. Press **Q** for a quick buy and **Enter** to skip the wait.
 
 ## Play together over Wi-Fi
 
@@ -23,11 +23,11 @@ The invite uses your private IPv4 address. A loopback address only works on the 
 
 **Ember** can link at either A or B. Stop inside the site and hold **E** for three seconds. Protect the relay through the 35-second upload. **Tide** can interrupt the upload by standing near the device and holding **E** for four seconds. Tagging out the opposition before a link or defending until time expires also ends the round. A live upload must still be disconnected even if Ember has no players left.
 
-Press **Q** in the arena to buy the suggested kit or **B** to choose individual items. Everyone starts with a Pulse and 3,200 credits. A Vector and full armor cost 2,950 together. Surviving players keep their equipment. Armor repairs only charge for damage. The round report shows your tags, assists, damage dealt and the credits you actually earned, including any objective bonus. Level 1 is suitable for exploring and level 10 is the extreme challenge.
+Press **Q** in the arena to buy the suggested kit or **B** to choose individual items. Surviving players keep their equipment. Armor repairs only charge for damage. The round report shows your tags, assists, damage dealt and the credits you actually earned, including any objective bonus. Level 1 is suitable for exploring and level 10 is the extreme challenge.
 
 Use **Z** to call A or **X** to call B before a link begins. Only teammates see your call. A responding bot acknowledges it on the radar. Defenders still leave a player watching the other site when they can.
 
-**Blackwater** has a switch on each approach to the tram. Look for violet lightning marks on the radar and the amber signal boxes in the street. Either team can hold **E** beside one to move Tram 17 east once per round. This opens Clock Avenue and changes the cover on the east side. Bots can operate the switches too. Choose **Cape Solis** or **Frostline** in the lobby for alternate layouts and daylight conditions.
+**Blackwater** has a switch on each approach to the tram. Look for the brass switch marks near the middle of the plan and the switch boxes in the street. Either team can hold **E** beside one to move Tram 17 east once per round. This opens Clock Avenue and changes the cover on the east side. Bots can operate the switches too. Choose **Cape Solis** or **Frostline** in the lobby for alternate layouts and daylight conditions.
 
 | Action | Control |
 | --- | --- |
