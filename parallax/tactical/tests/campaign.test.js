@@ -76,6 +76,17 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide' } = {}) {
           send('keydown', { code: 'Space' })
           wait = clock + 500
         }
+      } else if (state.phase === 'deed') {
+        const d = state.deed, aim = () => screen(pose, d, .5)
+        if (d.done >= 1) wait = clock + 500
+        else if (d.verb === 'big') shoot(aim, 1.2, { big: true })
+        else if (d.verb === 'give') shoot(aim, .3, { give: true })
+        else if (d.verb === 'shield') {
+          send('mousemove', aim())
+          send('mousedown', { button: 2, ...aim() })
+          then(3.6, () => send('mouseup', { button: 2 }))
+          wait = clock + 4000
+        } else shoot(aim, d.verb === 'hold' ? 3 : .3)
       } else if (state.phase === 'choice') {
         if (osei === 'give') shoot(() => screen(pose, state.choosing, 1.2), .3, { give: true })
       } else if (shieldUntil > clock && crew.alive() > 0) {
@@ -157,7 +168,7 @@ test('a mouse player finishes the lesson, nine places and the great lamp', t => 
   assert.equal(save.place, PLACES.length + 1)
   assert.equal(save.ending, 'wide')
   assert.equal(save.osei, 'give')
-  assert.ok(save.windows.every(bits => bits > 0))
+  assert.ok(save.windows.every(bits => bits > 0), JSON.stringify(save.windows))
 })
 
 test('walking past Osei, hands together: the other ending', () => {

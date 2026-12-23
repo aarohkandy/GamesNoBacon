@@ -11,6 +11,7 @@
 // retroShader(shader, maskGLSL): make part of a material retroreflective.
 // Lights stay in the scene at intensity 0, so programs never recompile.
 import * as THREE from 'three'
+import { createImpact } from './impact.js'
 import { TIERS } from './light-events.js'
 
 // Photosensitivity: never more than `limit` full-strength flashes per `span` seconds.
@@ -83,8 +84,8 @@ const HOLD = .08, TRAVEL = .075, DROPS = 240, FROZEN = .45, EMBERS = 46
 // how each size of burst behaves: seconds it lasts, decay time, world intensity, cone, how far the front runs
 const KINDS = {
   spark: { life: .34, tau: .07, peak: 26, angle: .5, reach: 11 },
-  full: { life: .42, tau: .13, peak: 650, angle: 1.04, reach: 0 },
-  big: { life: .66, tau: .19, peak: 1150, angle: 1.34, reach: 62 },
+  full: { life: .42, tau: .11, peak: 215, angle: 1.04, reach: 0 },
+  big: { life: .66, tau: .17, peak: 380, angle: 1.34, reach: 62 },
   other: { life: .3, tau: .06, peak: 140, angle: .8, reach: 34 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -304,6 +305,9 @@ export function createFlash(scene, overlay) {
     shadows.instanceMatrix.needsUpdate = true
   }
 
+  const impact = createImpact(scene, overlay)
+  const gather = new THREE.Vector3()
+  let gutter = 0
   const gate = createFlashGate()
   let pending = null, shape = KINDS.other, peak = 0, reach = 30, hands = [], brightness = 1
   const queue = [], held = []
@@ -384,6 +388,10 @@ export function createFlash(scene, overlay) {
     from.set((hand || .25) * 2.4, -.25, -.1).applyMatrix4(camera.matrixWorld)
     const strength = tap || shot.big ? 1 : THREE.MathUtils.clamp(shot.range / 28, .8, 1.35)
     // a held lance is tight and hot in the middle; a tap barely spills
+    // the front everyone can see leaving the hand: a spark's is small and short
+    impact.front(mouth, dir, tap ? .3 : shot.big ? .85 : kind === KINDS.full ? Math.max(.14, shot.cone * Math.PI / 180 * 1.8) : .4,
+      tap ? shot.range : shot.big ? 24 : Math.min(30, shot.range), (shot.full ? 1 : .25) * (reduced ? .35 : 1) * (tap ? .5 : shot.big ? 1.25 : 1))
+    if (shot.big && shot.full && !reduced) impact.ring(mouth)
     begin(kind, shot.full, true, kind.peak * strength, kind.reach || shot.range * 1.3, tap ? [] : hand ? [hand] : [-1, 1],
       shot.big ? .75 : tap ? 1 : THREE.MathUtils.clamp(.75 - shot.range / 90, .3, .6), renderer, now, camera)
     if (tap && shot.full) scatter()
@@ -448,7 +456,7 @@ export function createFlash(scene, overlay) {
       spill.position.copy(from).addScaledVector(dir, frame === 0 ? 1.8 : Math.min(front * .6, 9))
       spill.position.y = from.y + .35
       spill.distance = 14
-      spill.intensity = level * (own ? frame === 0 ? 4 : 1.6 : 14)
+      spill.intensity = level * (own ? frame < 3 ? 3 : 1.4 : 6)
     } else {
       // a spark: a small warm pool around the hand and nothing more
       spill.position.copy(mouth).addScaledVector(dir, .5)
@@ -469,8 +477,8 @@ export function createFlash(scene, overlay) {
     core.position.copy(palm)
     core.position.x -= (ember.side || 0) * .006
     core.position.z += .012
-    core.scale.setScalar((flood ? .027 : .013) * (.6 + .4 * envelope))
-    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 5 : 3))
+    core.scale.setScalar((flood ? .027 : .013) * (.6 + .4 * envelope) * (age < .045 ? 1.5 : 1))
+    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? age < .045 ? 9 : 4 : 3))
     if (own && ember.side === 0 && flood) {
       const blink = 1 - THREE.MathUtils.smoothstep(age, .05, .095)
       core.visible = warm > 0 || (alive && full && blink > 0)
@@ -478,7 +486,7 @@ export function createFlash(scene, overlay) {
       core.scale.setScalar(.011)
       core.material.uniforms.tone.value.copy(tone).multiplyScalar(16 * blink * (reduced ? .28 : 1))
     }
-    const wall = flood ? level * (own ? shape === KINDS.big ? 4.4 : 2.2 : 1) : 0
+    const wall = flood ? level * (own ? shape === KINDS.big ? 1.6 : .8 : .4) : 0
     burstLight.burst.value.set(tone.r * wall, tone.g * wall, tone.b * wall, front)
     burstLight.burstAt.value.copy(from)
     // bounce light comes up off the lit stones: little of it falls back on them, so shadows there stay dark
@@ -486,7 +494,7 @@ export function createFlash(scene, overlay) {
     shadows.material.opacity = .85 * THREE.MathUtils.smoothstep(envelope, .02, .3)
     bounce.color.copy(tone).multiplyScalar(.1)
     bounce.groundColor.copy(tone).multiply(spill.color.set(0xffc890))
-    bounce.intensity = flood ? level * .8 : level * .25
+    bounce.intensity = flood ? level * .28 : level * .12
     ember.flash = own ? envelope * (reduced ? .28 : 1) : 0
 
     for (const [i, puff] of steam.entries()) {
@@ -503,7 +511,7 @@ export function createFlash(scene, overlay) {
       puff.material.opacity = (flood ? .3 : .14) * Math.min(1, t * 12) * Math.max(0, 1 - age / .9)
     }
 
-    retro.retroPower.value = level * 3
+    retro.retroPower.value = level * 1.2
     drops.visible = rain < FROZEN || warm > 0
     drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(1.35)
     spill.color.copy(tone)
@@ -529,7 +537,7 @@ export function createFlash(scene, overlay) {
     embers.instanceMatrix.needsUpdate = true
     if (embers.instanceColor) embers.instanceColor.needsUpdate = true
     // the eye keeps what the front had lit by the time it arrived
-    if (burnAt >= 0 && age >= burnAt) { burn = reduced ? .12 : .6; burnAt = -1 }
+    if (burnAt >= 0 && age >= burnAt) { burn = reduced ? .08 : .25; burnAt = -1 }
   }
 
   return {
@@ -548,6 +556,7 @@ export function createFlash(scene, overlay) {
       age += dt
       rain += dt
       frame++
+      gutter = Math.max(0, gutter - dt)
       const glowK = Math.min(1, ember.charge / TIERS.full.min)
       red.position.copy(ember.at).applyMatrix4(camera.matrixWorld)
       red.intensity = 6 * glowK
@@ -569,6 +578,8 @@ export function createFlash(scene, overlay) {
       // draw the burst's shadow once at load, so no map or depth program is made on the first shot
       if (warm && renderer?.shadowMap) spot.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true
       animate(dt)
+      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1])
+      if (warm || dt === 0) impact.warm()
       // One burst's worth of everything, drawn behind the loading screen (render.warm draws at dt 0),
       // so nothing compiles or uploads on the first shot.
       if (warm || dt === 0) {
@@ -581,13 +592,21 @@ export function createFlash(scene, overlay) {
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .2 * dark)
+        const flicker = gutter * (.3 + .12 * Math.sin(gutter * 41) * Math.sin(gutter * 17))
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .2 * dark - flicker)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * glowK) * (1 - .3 * ember.flash)
       if (fill) fill.intensity = .8 * (1 + 1.2 * ember.flash)
       if (warm) warm--
     },
+    // The world's answers (campaign.js calls these).
+    struck(x, z, big) { impact.struck(x, z, gather.copy(from), big) },
+    glint: impact.glint,
+    shield(on) { impact.guard(on) },
+    blocked() { impact.blocked() },
+    caught(at) { impact.caught(gather.set(at.x, at.y, at.z)) },
+    gutter(seconds = 1) { gutter = Math.min(1, Math.max(gutter, seconds)) },
     imprint() {
       const value = burn
       burn = 0
@@ -601,6 +620,8 @@ export function createFlash(scene, overlay) {
       age = rain = 9
       burnAt = -1
       drops.visible = embers.visible = shadows.visible = false
+      impact.reset()
+      gutter = 0
       burn = red.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
       for (const mote of motes) mote.life = 0
       for (const puff of steam) puff.visible = false

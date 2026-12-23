@@ -205,7 +205,8 @@ def inside(path, root):
 def scan(game=".", assets=True):
     """{path relative to the workspace: [mtime_ns, size]} of everything the box should have."""
     top = "GamesNoBacon" if game == "." else "GamesNoBacon/" + game
-    roots = [(os.path.join(GB, top), top), (os.path.join(GB, "kit"), "kit")]
+    roots = [(os.path.join(GB, top), top), (os.path.join(GB, "kit"), "kit"),
+             (os.path.join(GB, "GamesNoBacon", "kit", "people"), "GamesNoBacon/kit/people")]  # the shared cast every game imports
     if assets:  # only these: downloads/ also holds the ssh config
         roots += [(d, "downloads/" + os.path.basename(d)) for d in glob.glob(os.path.join(GB, "downloads", "*"))
                   if os.path.basename(d) == "mpfb" or os.path.basename(d).startswith(("polyhaven", "blackwater"))]
@@ -273,7 +274,7 @@ def snapshot(now, games):
     snap = {}
     for p in now:
         part = p.split("/")
-        if not (part[0] == "kit" and p.endswith(CODE)
+        if not (part[0] == "kit" and p.endswith(CODE) or p.startswith("GamesNoBacon/kit/people/") and p.lower().endswith(SOURCE)
                 or part[0] == "GamesNoBacon" and len(part) > 2 and part[1] in games and p.lower().endswith(SOURCE)):
             continue
         path = os.path.join(GB, p)
@@ -726,7 +727,7 @@ def main():
     # files the mirror has not caught up on: small ones and named ones travel with the job
     stale = sorted((p for p in now if state["files"].get(p) != now[p]), key=lambda p: (p in state["files"], now[p][1]))
     named = {os.path.relpath(f, GB) for f in inputs if inside(f, GB)}
-    mine = ("GamesNoBacon/" if game == "." else f"GamesNoBacon/{game}/", "kit/") + (("downloads/",) if mode == "bake" else ())
+    mine = ("GamesNoBacon/" if game == "." else f"GamesNoBacon/{game}/", "kit/", "GamesNoBacon/kit/people/") + (("downloads/",) if mode == "bake" else ())
     # files of this game the box has never had: a job without them quietly loads nothing
     absent = [] if game == "." else [p for p in stale if p.startswith(mine[0]) and p not in state["files"]]
     if absent:

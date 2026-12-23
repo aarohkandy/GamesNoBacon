@@ -41,7 +41,7 @@ label = opt('--label', time.strftime('%H%M'))
 box = opt('--box', 'render-2')
 jobs = opt('--jobs', '6')
 which = opt('--set', 'all')
-names = args or [c['name'] for c in (clips.FIRST if which == 'first' else clips.FIRST + clips.MORE)]
+names = args or [c['name'] for c in (clips.FIRST if which == 'first' else clips.FIRST + clips.MORE + (clips.WIDE if which in ('all', 'wide') else []) if which != 'wide' else clips.WIDE)]
 results = os.path.join(HERE, 'results', label + ('-mac' if speed else ''))
 os.makedirs(results, exist_ok=True)
 SSH = ['ssh', '-F', CONF]

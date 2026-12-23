@@ -340,6 +340,8 @@ export function createViewModel(camera, source) {
       else if (hand.pose.point) hand.pose.point.lerp(aim.point, 1 - Math.exp(-55 * step))
       else hand.pose.point = aim.point.clone()
       const { wrist, forward, palm, elbow, curls, splay } = hand.pose
+      // Struck: both hands come up before your face, and what you were holding gutters.
+      const struck = light.flinch || 0
       // Held too long: the arm shakes with it. The light itself never pulses.
       const shake = charge > 3 ? Math.min(1, (charge - 3) / 1.5) * .0028 : 0
       const at = wrist.clone()
@@ -351,8 +353,13 @@ export function createViewModel(camera, source) {
       const kick = hand.punch > .25 && hand.punch < .9 ? Math.sin((.9 - hand.punch) / .65 * Math.PI) ** 2 : 0
       at.z += kick * .075
       at.y += kick * .028
-      const f = forward.clone().normalize()
-      const p = palm.clone().addScaledVector(f, -palm.dot(f)).normalize()
+      const up = Math.sin(Math.min(1, struck * 1.25) * Math.PI / 2) ** 2, mirror = i ? 1 : -1
+      at.x += (mirror * .085 * narrow - at.x) * up
+      at.y += (-.11 - (i ? 0 : .025) - at.y) * up
+      at.z += (-.34 - at.z) * up
+      const f = forward.clone().normalize().lerp(V(-mirror * .3, 1, -.15), up).normalize()
+      const p = palm.clone().lerp(V(-mirror * .15, -.1, -1), up)
+      p.addScaledVector(f, -p.dot(f)).normalize()
       if (hand.arm) {
         const repose = from => poseArm(hand.arm, model(from), model(f), model(p), model(elbow).normalize())
         repose(at)
@@ -372,7 +379,8 @@ export function createViewModel(camera, source) {
         : Math.max(thrown * .9, hand.heat > .03 ? hand.heat * .42 : 0, input.ready ? .07 : 0)
       // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
       if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
-      glow.glowK.value[i] = damp(glow.glowK.value[i], fill, charge > 0 ? 20 : 40, step || 1)
+      const gutter = struck ? 1 - struck * (.6 + .35 * Math.sin(time * 61 + i * 2) * Math.sin(time * 23)) : 1
+      glow.glowK.value[i] = damp(glow.glowK.value[i], fill * gutter, charge > 0 ? 20 : 40, step || 1)
       const lit = glow.glowK.value[i]
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))

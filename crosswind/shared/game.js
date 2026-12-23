@@ -6,7 +6,7 @@ import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
 import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
-  buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 4,
+  buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 9.5,
   signal: 35, wins: 5, startMoney: 800, maxMoney: 12000, teamSize: 5,
   winPay: 3000, lossPay: 1900, lossStep: 500, lossCap: 2900, killPay: 300, linkPay: 400
 })

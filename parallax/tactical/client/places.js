@@ -97,6 +97,40 @@ export const PLACES = [
   ], end: say('Osei', 'Bring her in. Then come and meet the children.') },
 ]
 
+// The one you turned away last has something to say once you stand over them: place id, then stop by stop.
+const AFTER = {
+  'south-quay': [say('Tram man', 'I could not see your face. I thought you were them.'), say('Woman', 'That is my street you are lighting. I had forgotten it.'), say('Old hand', 'My washing. I left it out. Would you look at that.')],
+  'orchid-row': [say('Porter', 'Six hours in the dark. You get to hate a lamp.'), say('Welder', 'The glass did no good. It got in round the sides.'), say('Baker', 'There was a child. Tell me I did not frighten her.')],
+  'needle-lane': [say('Dyer', 'I only wanted the lamp for the looms.'), say('Barefoot man', 'I took the tape off so they would not see it was me.'), say('Stoker', 'It was never out before. Not once in thirty years.')],
+  'north-quay': [say('Orderly', 'The ward is so cold. We only wanted it for them.'), say('Three of them', 'Is that warm? Hold it there. Just a moment.'), say('Docker', 'I heard the bell and could not find the water.')],
+  concourse: [say('Clerk', 'I was taking it to the fever ward. Ask anyone.'), say('Hooded man', 'If they see no lamps they stay indoors. Safer.'), say('Reader', 'I had got as far as the M names.')],
+  'relay-club': [say('Dancer', 'He told us light first, ask after.'), say('Tram crew', 'We have not slept since it went.'), say('Young one', 'Do not let him take the helmet off for me.')],
+  turbine: [say('Fitter', 'She stopped at nine. I have been listening ever since.'), say('Deckhand', 'My boots are full of her. She is sweating cold.'), say('Lookout', 'I ate chips here too.')],
+  'flight-deck': [null, null, say('Stowaway', 'Is it morning? I thought it was morning.')],
+  'port-meridian': [say('Harbour man', 'Is that the Morrow you are going for?'), say('Osei crew', 'Go up. We will not stop you again.'), null],
+}
+// What each place wants done with your light before you leave it: campaign.js DEEDS.
+const DEEDS = {
+  'orchid-row': { verb: 'shield', goal: "Hold your palm up to the lamp. Keep the rain off it.", line: iri("Mrs Han's lamp. It is drowning. Keep the rain off."), answer: say('Mrs Han', 'There. Look at my orchids. Look at them.') },
+  'needle-lane': { verb: 'hold', goal: 'Close your hand on the cold lamp and hold it there.', line: iri('The foundry pilot. Do not throw it. Just hold.'), answer: say('Stoker', 'She has caught. I can feel it from here.') },
+  'north-quay': { verb: 'thrice', goal: 'Three short throws at the harbour lamp.', line: iri('Somebody out there is steering by ear. Show them. Three short ones.'), answer: say('Boatman', 'Seen you. Coming in on your mark.') },
+  concourse: { verb: 'big', goal: 'Both fists together, then open. Wake the square.', line: iri('Under the clock. All of it at once. Both hands.'), answer: say('Neri', 'Windows. All round the square. Read me the names again.') },
+  turbine: { verb: 'wind', goal: 'Short throws into the lamp, one after another, to spin her up.', line: iri('She wants winding. Little ones, one after another.'), answer: say('Marek', 'Hear that? She is turning over.') },
+  'flight-deck': { verb: 'give', goal: 'Open your hand slowly to the lamp at the ladder.', line: iri('Leave one burning for when they wake. Gently.'), answer: say('Lio', 'You left one. I can see the ladder.') },
+}
+const GOALS = {
+  'south-quay': 'South Quay. Take the light to the end of it.', 'orchid-row': "To the tea house. Mrs Han's lamp is out.",
+  'needle-lane': 'Down to the foundry. It has gone cold.', 'north-quay': 'Along the North Quay to the harbour lamp.',
+  concourse: 'To the clock. Somebody is taking the lamps.', 'relay-club': 'Follow Pia to the Relay Club.',
+  turbine: 'Aboard Aphelion. Find why the turbine stopped.', 'flight-deck': 'Across the flight deck. Let them sleep.',
+  'port-meridian': 'Up to the great lamp. The boat is coming.',
+}
+for (const place of PLACES) {
+  place.goal = GOALS[place.id]
+  place.deed = DEEDS[place.id]
+  place.stops.forEach((s, i) => { s.after = AFTER[place.id][i] })
+}
+
 // Relay Club: Osei takes his helmet off. Give him light (GIVE) or walk past.
 export const OSEI = Object.freeze({
   ask: iri('Give him yours, slowly. Or walk on.'),

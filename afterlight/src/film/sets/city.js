@@ -1,135 +1,268 @@
-// The city across the water, three depths deep in mist: groups of lit rooms in different warm tones,
-// cranes, one working chimney and two ferries crossing. Its greys come from the set's fog, so it
-// follows the sky from night to day.
+// The port across the water: real street fronts (Poly Haven's modular facades, baked flat into
+// assets/textures/city-*.jpg) on blocks with slate roofs and chimneys, climbing a hill at the back.
+// Lit windows are rooms with a floor, a back wall and a lamp, so they move as the camera moves.
+// Haze takes each row further away. One instanced draw for every building; the sea's mirror
+// renders them too, so they stand in the water.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createBatch, rng } from './lib.js';
+import { rng } from './lib.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const UP = V(0, 1, 0);
-const TONES = [[1, .52, .24], [1, .7, .42], [1, .4, .13], [.92, .78, .56]];
+// floors of each atlas cell, in the order the bake lays them out (4 across, 2 down)
+export const FLOORS = [4, 3, 3, 4, 3, 4, 4, 3];
+const TONES = [[1, .62, .3], [1, .74, .46], [1, .55, .22], [.93, .8, .56]];
 
-// The colour of the air over the water, from the fog: much lifted at night, barely by day.
-const AIR = `uniform vec3 fogColor; uniform float base, haze;
-  vec3 air(){ return fogColor * mix(3.6, 1.45, smoothstep(.01, .16, dot(fogColor, vec3(.3,.6,.1)))); }`;
+// One block: walls (part 0), two roof slopes and gables (1), two chimneys (2). Unit size, base at y 0.
+function block() {
+  const parts = [];
+  const tag = (g, part) => {
+    g.setAttribute('part', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(part), 1));
+    g.deleteAttribute('uv');
+    parts.push(g.index ? g.toNonIndexed() : g);
+  };
+  for (const [ry, z] of [[0, .5], [Math.PI, .5], [Math.PI / 2, .5], [-Math.PI / 2, .5]])
+    tag(new T.PlaneGeometry(1, 1).translate(0, .5, z).rotateY(ry), 0);
+  // roof: y in units of its own height, above the walls (the shader lifts it)
+  const slope = (s) => {
+    const g = new T.BufferGeometry();
+    const a = [-.52, 0, .54 * s], b = [.52, 0, .54 * s], c = [.52, 1, 0], d = [-.52, 1, 0];
+    const tri = s > 0 ? [a, b, c, a, c, d] : [b, a, d, b, d, c];
+    g.setAttribute('position', new T.Float32BufferAttribute(tri.flat(), 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  tag(slope(1), 1);
+  tag(slope(-1), 1);
+  for (const s of [1, -1]) {
+    const g = new T.BufferGeometry();
+    const tri = [[.5 * s, 0, .5 * s], [.5 * s, 0, -.5 * s], [.5 * s, 1, 0]];
+    g.setAttribute('position', new T.Float32BufferAttribute(tri.flat(), 3));
+    g.computeVertexNormals();
+    tag(g, 3); // gable end: brick
+  }
+  for (const x of [-.3, .26]) tag(new T.BoxGeometry(.07, .8, .12).translate(x, .85, -.12), 2);
+  return mergeGeometries(parts);
+}
 
-/** smoke: [arc, place along it -.5..5] of the working chimney. ferries: [arc, start -.5..5] each.
- * haze: lighter air where the houses meet the water. Returns reflect(water), which lays each column
- * of lit windows into that set's water as a broken warm streak. */
-export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smoke: stack = [0, .09], ferries = [[0, -.1], [1, .2]], haze = 0 }) {
+const HASH = `float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }`;
+
+/** arcs: [x, z, length, angle, rows] each a shore facing +Z before turning by angle.
+ * smoke: [arc, place along it -.5..5] of the working chimney. ferries: [arc, start -.5..5] each.
+ * haze: lighter air where the houses meet the water. hill: index of the arc whose back rows climb.
+ * Returns reflect(water) for sets whose water has no mirror. */
+export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smoke: stack = [0, .09], ferries = [[0, -.1], [1, .2]], haze = 0, hill = 0 }) {
   const r = rng(seed);
-  const uniforms = { fogColor: { value: fog.color }, base: { value: waterY }, haze: { value: haze }, time };
-  // Lit window columns along each shore: one texture line per row of houses.
   const BINS = 256, columns = new Float32Array(arcs.length * 3 * BINS * 3), span = arcs.map(a => a[2] + 24);
-  const solid = [];
-  const add = (geometry, depth, at, angle = 0, turn = null) => {
+  const atlas = kit.map('city-colour', true), mask = kit.map('city-mask');
+  atlas.wrapS = atlas.wrapT = mask.wrapS = mask.wrapT = T.ClampToEdgeWrapping;
+
+  const inst = [];   // x y z angle | w h d cell | seed row lit
+  const solid = [];  // cranes, towers, the hill itself: shapes in the haze
+  const add = (geometry, far, at, angle = 0, turn = null) => {
     if (turn) geometry.applyQuaternion(turn); else geometry.rotateY(angle);
     geometry.translate(at.x, at.y, at.z);
-    geometry.setAttribute('depth', new T.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(depth), 1));
-    solid.push(geometry);
+    geometry.setAttribute('far', new T.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(far), 1));
+    solid.push(geometry.index ? geometry.toNonIndexed() : geometry);
   };
-  const strut = (a, b, radius, depth) => {
+  const strut = (a, b, radius, far) => {
     const way = b.clone().sub(a);
-    add(new T.CylinderGeometry(radius, radius, way.length(), 5), depth, a.clone().addScaledVector(way, .5), 0,
+    add(new T.CylinderGeometry(radius, radius, way.length(), 5), far, a.clone().addScaledVector(way, .5), 0,
       new T.Quaternion().setFromUnitVectors(UP, way.normalize()));
   };
-  if (!kit.materials.farLight) kit.basic('farLight', { color: 0xffffff, fog: false });
-  const lights = createBatch(kit);
-  let chimney = /** @type {{ top: T.Vector3, wind: T.Vector3 } | null} */ (null);
+  let chimney = null;
 
-  arcs.forEach(([cx, cz, length, angle], arc) => {
+  arcs.forEach(([cx, cz, length, angle, rows = 2], arc) => {
     const along = V(Math.cos(angle), 0, -Math.sin(angle)), back = V(-Math.sin(angle), 0, -Math.cos(angle));
     const centre = V(cx, waterY, cz);
     const spot = (s, deep) => centre.clone().addScaledVector(along, s).addScaledVector(back, deep);
-    for (let row = 0; row < 3; row++) {
+    const climbs = arc === hill;
+    for (let row = 0; row < rows + (climbs ? 3 : 0); row++) {
+      // the hill: each row behind stands higher on the slope
+      const lift = climbs && row >= 2 ? (row - 1) * 6.5 : row * .6;
       for (let s = -length / 2 - row * 4; s < length / 2 + row * 4;) {
-        const w = 3 + r() * 6, h = 2.2 + r() * 4.2 + row * 3.4, d = 4;
-        const at = spot(s + w / 2, row * 15 + r() * 3);
-        add(new T.BoxGeometry(w, h, d), row / 2, at.clone().setY(waterY + h / 2), angle);
-        const kind = row ? r() : 1;
-        if (kind < .09) {   // a gasholder in its frame
-          add(new T.CylinderGeometry(w * .4, w * .4, 2.4, 12), row / 2, at.clone().setY(waterY + h + 1.2), angle);
-          for (const off of [-.44, 0, .44]) add(new T.BoxGeometry(.18, 4.2, .18), row / 2, at.clone().addScaledVector(along, off * w).setY(waterY + h + 2.1), angle);
-          add(new T.BoxGeometry(w * .9, .16, .16), row / 2, at.clone().setY(waterY + h + 4.1), angle);
-        } else if (kind < .16) {   // a church
-          add(new T.BoxGeometry(1.7, 4, 1.7), row / 2, at.clone().setY(waterY + h + 2), angle);
-          add(new T.CylinderGeometry(.01, 1.15, 4.4, 4).rotateY(Math.PI / 4), row / 2, at.clone().setY(waterY + h + 6.2), angle);
-          add(new T.BoxGeometry(.14, 1.1, .14), row / 2, at.clone().setY(waterY + h + 8.8), angle);
-        } else if (kind < .22) {   // a yard crane
-          const head = at.clone().setY(waterY + h + 5.5), jib = head.clone().addScaledVector(along, w * .8).setY(waterY + h + 7);
-          strut(at.clone().setY(waterY + h), head, .2, row / 2);
-          strut(head.clone().addScaledVector(along, -1.8), jib, .13, row / 2);
-          strut(jib, jib.clone().setY(waterY + h + 3.5), .04, row / 2);
-        } else if (kind > .34 && r() < .8) {
-          const roof = new T.CylinderGeometry(.01, w * .71, 1 + r() * 2.2, 4).rotateY(Math.PI / 4).scale(1, 1, .6);
-          roof.computeBoundingBox();
-          add(roof, row / 2, at.clone().setY(waterY + h - roof.boundingBox.min.y), angle);
-        }
-        if (r() < .45) add(new T.BoxGeometry(.55, 2.2, .55), row / 2, at.clone().addScaledVector(along, w * .25).setY(waterY + h + 1), angle);
-        // Rooms come in groups: a family's two windows, a whole floor of a lodging house.
-        const tone = TONES[Math.floor(r() * TONES.length)];
-        for (let g = Math.floor(r() * (row === 2 ? 3.6 : 4.6)); g > 0; g--) {
-          const wide = 1 + Math.floor(r() * 3), tall = r() < .7 ? 1 : 2;
-          const x0 = (r() - .5) * Math.max(.2, w - wide * .7 - .5) - (wide - 1) * .35;
-          const y0 = .8 + Math.floor(r() * Math.max(1, (h - tall * .9) / 1.15)) * 1.15;
-          const power = (.45 + r() * r() * 2) * [1, .72, .52][row];
-          for (let i = 0; i < wide; i++) for (let j = 0; j < tall; j++) {
-            if (r() < .18) continue;
-            const p = at.clone().addScaledVector(along, x0 + i * .7).addScaledVector(back, -d / 2 - .06);
-            lights.add('farLight', new T.PlaneGeometry(.42, .62), { p: [p.x, waterY + y0 + j * .95, p.z], r: [0, angle, 0], tint: new T.Color(...tone).multiplyScalar(power) });
-            const bin = (p.clone().sub(centre).dot(along) / span[arc] + .5) * BINS, wideBins = .5 * BINS / span[arc];
-            for (let b = Math.max(0, Math.floor(bin - wideBins * 3)); b < Math.min(BINS, bin + wideBins * 3); b++) {
-              const k = Math.exp(-(((b + .5 - bin) / wideBins) ** 2)) * power;
-              for (let c = 0; c < 3; c++) columns[((arc * 3 + row) * BINS + b) * 3 + c] += tone[c] * k;
-            }
+        const w = 7 + r() * 7, d = 6 + r() * 2;
+        let cell = Math.floor(r() * 8);
+        if (row === 0 && r() < .5) cell = [3, 4, 5, 7][Math.floor(r() * 4)]; // warehouses on the waterfront
+        const tall = (FLOORS[cell] * 3 + .6) * (row === 0 ? .72 + r() * .2 : .66 + r() * .22);
+        const at = spot(s + w / 2, row * 13 + r() * 3 + (climbs && row > 2 ? (row - 2) * 6 : 0));
+        const lit = r() < .14 ? .6 : .1 + r() * .2;
+        inst.push([at.x, waterY + .5 + lift, at.z, angle + (r() - .5) * .08, w, tall, d, cell, r() * 997, row, lit]);
+        if (lift > 1) add(new T.BoxGeometry(w + 1.5, lift, d), Math.min(1, row / 4), at.clone().setY(waterY + lift / 2), angle);
+        if (row < 3) {
+          const tone = TONES[Math.floor(r() * TONES.length)];
+          const power = (.3 + r() * 1.4) * [1, .7, .5][row];
+          const bin = (at.clone().sub(centre).dot(along) / span[arc] + .5) * BINS, wide = 1.4 * BINS / span[arc];
+          for (let b = Math.max(0, Math.floor(bin - wide * 3)); b < Math.min(BINS, bin + wide * 3); b++) {
+            const k = Math.exp(-(((b + .5 - bin) / wide) ** 2)) * power;
+            for (let c = 0; c < 3; c++) columns[((arc * 3 + row) * BINS + b) * 3 + c] += tone[c] * k;
           }
         }
-        s += w + (r() < .15 ? 3 : .2);
+        // a church, a yard crane: what tells one stretch of shore from another
+        const extra = r();
+        if (row === 1 && extra < .07) {
+          add(new T.BoxGeometry(2.6, 8, 2.6), .35, at.clone().setY(waterY + lift + tall + 2), angle);
+          add(new T.CylinderGeometry(.01, 1.8, 8, 4).rotateY(Math.PI / 4), .35, at.clone().setY(waterY + lift + tall + 10), angle);
+        } else if (row === 1 && extra < .14) {
+          const head = at.clone().setY(waterY + lift + tall + 7), jib = head.clone().addScaledVector(along, w * .9).setY(head.y + 2);
+          strut(at.clone().setY(waterY + lift + tall), head, .25, .35);
+          strut(head.clone().addScaledVector(along, -2.4), jib, .16, .35);
+          strut(jib, jib.clone().setY(head.y - 3), .04, .35);
+        }
+        s += w + (r() < .14 ? 2.5 + r() * 3 : .05);
       }
     }
-    for (let i = 0; i < 2; i++) {
-      const at = spot((r() - .5) * length, 8), top = 16 + r() * 8;
-      for (const off of [-1.6, 1.6]) strut(at.clone().addScaledVector(along, off), at.clone().setY(waterY + top), .2, .5);
-      const jib = at.clone().addScaledVector(along, (r() - .5) * 18).setY(waterY + top + 2 + r() * 5);
-      const head = at.clone().setY(waterY + top), mast = at.clone().setY(waterY + top + 3);
-      strut(head, jib, .16, .5); strut(mast, jib, .06, .5); strut(head, mast, .11, .5);
-      lights.add('farLight', new T.BoxGeometry(.2, .2, .2), { p: [mast.x, mast.y + .2, mast.z], tint: new T.Color(2.5, .12, .05) });
-    }
     if (arc === stack[0]) {
-      const foot = spot(length * stack[1], 7);
-      add(new T.CylinderGeometry(.5, .85, 13, 10), .12, foot.clone().setY(waterY + 6.5));
-      add(new T.CylinderGeometry(.66, .66, .45, 10), .12, foot.clone().setY(waterY + 13));
-      chimney = { top: foot.clone().setY(waterY + 13.3), wind: along.clone() };
+      const foot = spot(length * stack[1], 9);
+      add(new T.CylinderGeometry(.7, 1.1, 24, 10), .25, foot.clone().setY(waterY + 12));
+      add(new T.CylinderGeometry(.9, .9, .6, 10), .25, foot.clone().setY(waterY + 24));
+      chimney = { top: foot.clone().setY(waterY + 24.5), wind: along.clone() };
     }
+    // the quay wall the houses stand on
+    add(new T.BoxGeometry(length + 6, 1.4, 2.5), 0, spot(0, -3.6).setY(waterY), angle);
   });
 
-  const walls = new T.Mesh(kit.own(mergeGeometries(solid)), kit.own(new T.ShaderMaterial({
+  const geometry = kit.own(new T.InstancedBufferGeometry());
+  const base = block();
+  for (const [name, attr] of Object.entries(base.attributes)) geometry.setAttribute(name, attr);
+  geometry.instanceCount = inst.length;
+  const pack = (offset, size) => new T.InstancedBufferAttribute(
+    Float32Array.from(inst.flatMap(i => Array.from({ length: size }, (_, k) => i[offset + k] ?? 0))), size);
+  geometry.setAttribute('at', pack(0, 4));
+  geometry.setAttribute('box', pack(4, 4));
+  geometry.setAttribute('who', pack(8, 3));
+
+  const night = { value: 1 }, power = { value: 1 };
+  const uniforms = {
+    fogColor: { value: fog.color }, base: { value: waterY }, haze: { value: haze }, night,
+    atlas: { value: atlas }, maskMap: { value: mask }, power,
+  };
+  const AIR = `uniform vec3 fogColor; uniform float base, haze, night;
+    vec3 air(){ return fogColor * mix(3.1, 1.45, smoothstep(.01, .16, dot(fogColor, vec3(.3,.6,.1)))); }
+    vec3 hazed(vec3 c, vec3 w){
+      float dist = distance(cameraPosition.xz, w.xz);
+      float far = 1. - exp(-max(dist - 25., 0.) / 210.);
+      float low = (1. - smoothstep(0., 7., w.y - base)) * smoothstep(20., 90., dist);
+      c = mix(c, air(), clamp(far + low * (.22 + haze * .5), 0., .95));
+      return c;
+    }`;
+  const material = kit.own(new T.ShaderMaterial({
     name: 'city', uniforms,
-    vertexShader: `attribute float depth; varying float far; varying vec3 wPos;
-      void main(){ far = depth; wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
-    fragmentShader: `${AIR} varying float far; varying vec3 wPos;
+    vertexShader: `attribute float part; attribute vec4 at, box; attribute vec3 who;
+      varying vec3 wPos, lPos, wNormal, eyeL; varying float vPart; varying vec3 vBox; varying vec3 vWho; varying vec2 face;
       void main(){
+        vPart = part; vWho = who; vBox = box.xyz;
+        float c = cos(at.w), s = sin(at.w);
+        mat3 turn = mat3(c, 0., -s, 0., 1., 0., s, 0., c);
+        float roof = 1.3 + fract(who.x * .37) * 1.9;
+        vec3 p = position;
+        if (part < .5) p *= box.xyz;
+        else p = vec3(p.x * box.x, box.y + p.y * roof, p.z * box.z);
+        lPos = p;
+        wPos = at.xyz + turn * p;
+        wNormal = turn * normal;
+        face = vec2(box.w, abs(normal.x) > .5 ? box.z : box.x);
+        eyeL = transpose(turn) * (cameraPosition - at.xyz);
+        gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.);
+      }`,
+    fragmentShader: `${AIR} ${HASH}
+      uniform sampler2D atlas, maskMap; uniform float power;
+      varying vec3 wPos, lPos, wNormal, eyeL; varying float vPart; varying vec3 vBox; varying vec3 vWho; varying vec2 face;
+      void main(){
+        vec3 n = normalize(wNormal);
+        float moon = .55 + .45 * max(dot(n, normalize(vec3(-.45, .7, .55))), 0.);
         vec3 sky = air();
-        vec3 c = mix(fogColor * 1.15, sky, far * .78);
-        // mist lies on the water and swallows the feet of each row
-        float low = 1. - smoothstep(0., 3.5 + far * 4., wPos.y - base);
-        c = mix(c, sky * 1.2, low * (.3 + far * .45));
-        c = mix(c, sky * 1.5, (1. - smoothstep(0., 2.8, wPos.y - base)) * haze);
-        gl_FragColor = vec4(c, 1.);
+        // street lamps: a warm pool low on the wall, a different one for every house
+        float lamp = step(.45, fract(vWho.x * .71)) * exp(-max(lPos.y - 2.2, 0.) * .5)
+          * exp(-pow((lPos.x + lPos.z - (fract(vWho.x * .13) - .5) * vBox.x) * .45, 2.));
+        vec3 light = sky * moon * 1.5 + vec3(1., .62, .3) * lamp * 1.3 * night + (1. - night) * vec3(.55);
+        vec3 c;
+        if (vPart < .5) {
+          // metres along the wall, from its left corner
+          float u = abs(lPos.z) < vBox.z * .4999 ? lPos.z * sign(-lPos.x) + vBox.z * .5 : lPos.x * sign(lPos.z) + vBox.x * .5;
+          float v = lPos.y;
+          float floors = face.x < .5 ? 4. : face.x < 2.5 ? 3. : face.x < 3.5 ? 4. : face.x < 4.5 ? 3. : face.x < 6.5 ? 4. : 3.;
+          float high = floors * 3. + .6;
+          // shorter blocks lose whole floors from the middle, never the cornice
+          float vv = v > vBox.y - .9 ? high - (vBox.y - v) : v;
+          vec2 cell = vec2(mod(face.x, 4.), floor(face.x / 4.));
+          vec2 local = vec2(fract(u / 12. + fract(vWho.x * .29)), clamp(vv / 12.8, .002, high / 12.8 - .002));
+          vec2 uv = vec2((cell.x + clamp(local.x, .002, .998)) / 4., (1. - cell.y + local.y) / 2.);
+          vec2 cont = vec2(u / 48., vv / 25.6);
+          vec3 wall = textureGrad(atlas, uv, dFdx(cont), dFdy(cont)).rgb;
+          float glass = textureGrad(maskMap, uv, dFdx(cont), dFdy(cont)).r;
+          wall *= mix(vec3(1.), vec3(.62, .66, .72) + .5 * fract(vWho.x * vec3(.173, .311, .533)), .55);
+          wall *= .55 + .45 * smoothstep(0., 2.5, v);
+          c = wall * light * .9;
+          if (glass > .2) {
+            float bay = floor(u / 3. + fract(vWho.x * .29) * 4.), storey = floor(vv / 3.);
+            float pick = h13(vec3(bay, storey + 7. * floor(face.y), vWho.x));
+            vec3 glassC = sky * (.35 + .9 * pow(1. - abs(dot(normalize(cameraPosition - wPos), n)), 3.)) + vec3(.004, .006, .008);
+            if (pick < vWho.z && night > .5) {
+              // a room 3 m square and 3 m deep behind this bay
+              vec3 t = vec3(cross(vec3(0., 1., 0.), n));
+              vec3 view = normalize(wPos - cameraPosition);
+              vec3 rd = vec3(dot(view, t), view.y, max(-dot(view, n), .08));
+              vec3 ro = vec3(mod(u + fract(vWho.x * .29) * 12., 3.) - 1.5, mod(vv, 3.) - 1.6, 0.);
+              vec3 hit = (sign(rd) * vec3(1.5, 1.5, 1.5) - ro) / (rd + 1e-4);
+              hit.z = (3. - ro.z) / rd.z;
+              float k = min(min(hit.x, hit.y), hit.z);
+              vec3 q = ro + rd * k;
+              vec3 tone = pick < vWho.z * .25 ? vec3(1., .74, .46) : pick < vWho.z * .7 ? vec3(1., .57, .25) : vec3(.95, .8, .55);
+              vec3 lampAt = vec3((h13(vec3(vWho.x, bay, storey)) - .5) * 2., .5, 1.8);
+              float lit = .06 + 1. / (1. + 1.4 * dot(q - lampAt, q - lampAt));
+              float surf = k == hit.y ? (rd.y < 0. ? .35 : .8) : k == hit.x ? .55 : .75;
+              // furniture and a figure or two against the back wall
+              if (k == hit.z && q.y < -.5 + .5 * step(.6, h13(floor(vec3(q.x * 1.3, 1., pick * 90.))))) surf = .18;
+              vec3 room = tone * surf * lit * (2.2 + 4.5 * h13(vec3(pick, bay, 3.)));
+              // curtains
+              float open = h13(vec3(storey, bay, vWho.x + 4.)) * 1.3 + .25;
+              if (abs(ro.x) > open) room = tone * .1 * (1. + .4 * sin(ro.x * 26.));
+              glassC = room * power + glassC * .25;
+            }
+            c = mix(c, glassC, smoothstep(.2, .7, glass));
+          }
+        } else if (vPart < 1.5) {
+          // slate in courses, wet enough to take the sky
+          float course = fract(lPos.y * 3.2), tile = fract(lPos.x * 2.1 + step(.5, fract(lPos.y * 1.6)) * .5);
+          float slate = .75 + .5 * h13(floor(vec3(lPos.x * 2.1 + step(.5, fract(lPos.y * 1.6)) * .5, lPos.y * 3.2, vWho.x)));
+          slate *= .7 + .3 * smoothstep(0., .25, course) * smoothstep(0., .08, tile);
+          c = vec3(.04, .045, .055) * slate * light + sky * .22 * max(n.y, 0.) * slate;
+        } else {
+          c = vec3(.09, .05, .035) * (.8 + .4 * h13(floor(lPos * 4.))) * light;
+        }
+        gl_FragColor = vec4(hazed(c, wPos), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  const houses = new T.Mesh(geometry, material);
+  houses.name = 'city';
+  houses.frustumCulled = false;
+  houses.raycast = () => {};
+  houses.onBeforeRender = () => {
+    const { r: red, g, b } = fog.color;
+    night.value = red * .3 + g * .6 + b * .1 < .1 ? 1 : 0;
+    hullMaterial.visible = night.value > 0;
+  };
+  group.add(houses);
+
+  const walls = new T.Mesh(kit.own(mergeGeometries(solid.map(g => (g.deleteAttribute('uv'), g)))), kit.own(new T.ShaderMaterial({
+    name: 'city-iron', uniforms,
+    vertexShader: `attribute float far; varying float vFar; varying vec3 wPos;
+      void main(){ vFar = far; wPos = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
+    fragmentShader: `${AIR} varying float vFar; varying vec3 wPos;
+      void main(){
+        vec3 c = mix(fogColor * .7, air(), vFar * .55);
+        gl_FragColor = vec4(hazed(c, wPos), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   })));
   solid.forEach(g => g.dispose());
-  walls.name = 'city';
-  // By day the fog takes the houses, so their windows (which take none) go out with them.
-  walls.onBeforeRender = () => {
-    const { r, g, b } = fog.color;
-    kit.materials.farLight.visible = hullMaterial.visible = r * .3 + g * .6 + b * .1 < .1;
-  };
+  walls.name = 'city-iron';
   walls.raycast = () => {};
   group.add(walls);
-  lights.build(group, { shadows: false });
 
   if (chimney) {
     const quad = new T.PlaneGeometry(), smoke = new T.InstancedBufferGeometry();
@@ -140,13 +273,13 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
     smoke.setAttribute('seed', new T.InstancedBufferAttribute(Float32Array.from({ length: 26 }, (_, i) => i / 26), 1));
     const puffs = new T.Mesh(kit.own(smoke), kit.own(new T.ShaderMaterial({
       name: 'smoke', transparent: true, depthWrite: false,
-      uniforms: { ...uniforms, top: { value: chimney.top }, wind: { value: chimney.wind } },
+      uniforms: { ...uniforms, time, top: { value: chimney.top }, wind: { value: chimney.wind } },
       vertexShader: `attribute float seed; uniform float time; uniform vec3 top, wind; varying vec2 st; varying float fade, k;
         void main(){
           k = fract(seed + time * .022);
-          vec3 c = top + wind * (k * k * 15. + sin(seed * 40. + time * .3) * k) + vec3(0., k * 9., 0.);
+          vec3 c = top + wind * (k * k * 22. + sin(seed * 40. + time * .3) * k) + vec3(0., k * 12., 0.);
           vec4 eye = viewMatrix * modelMatrix * vec4(c, 1.);
-          eye.xy += position.xy * (1.3 + k * 6.);
+          eye.xy += position.xy * (2. + k * 9.);
           st = uv * 2. - 1.;
           fade = smoothstep(0., .03, k) * (1. - k);
           gl_Position = projectionMatrix * eye;
@@ -154,7 +287,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
       fragmentShader: `${AIR} varying vec2 st; varying float fade, k;
         void main(){
           float puff = 1. - smoothstep(.2, 1., length(st + .18 * sin(st.yx * 5. + k * 30.)));
-          gl_FragColor = vec4(air() * (1.5 - .4 * k), puff * fade * .55);
+          gl_FragColor = vec4(air() * (1.3 - .4 * k), puff * fade * .45);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -177,9 +310,9 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
     };
     part(5.5, .7, 1.6, 0, .35, [.006, .009, .014]);
     part(2.6, .9, 1.3, -.4, 1.15, [.008, .012, .018]);
-    for (let w = 0; w < 4; w++) part(.32, .34, 1.34, -1.3 + w * .6, 1.2, [1.9, .95, .38]);
+    for (let w = 0; w < 4; w++) part(.32, .34, 1.34, -1.3 + w * .6, 1.2, [1.6, .9, .42]);
     part(.07, 1.8, .07, 1.4, 1.5, [.008, .012, .018]);
-    part(.22, .22, .22, 1.4, 2.5, [3, 2.2, 1.2]);
+    part(.16, .16, .16, 1.4, 2.5, [2.4, 1.8, 1.1]);
     const boat = new T.Mesh(kit.own(mergeGeometries(parts)), hullMaterial);
     parts.forEach(g => g.dispose());
     boat.name = 'ferry lights';
@@ -199,6 +332,8 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
   });
 
   return {
+    /** How bright the lit rooms are; 0 = the whole city dark. */
+    lights(level) { power.value = level; },
     /** @param {T.Mesh} water the set's water from createWater, at waterY, before its first frame */
     reflect(water) {
       const material = /** @type {T.ShaderMaterial} */ (water.material);

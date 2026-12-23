@@ -77,7 +77,7 @@ export function skies(kit, set, { sky, water, hemi, sun, lamps, lampSet }) {
     if (m.lamps) kit.materials.bulb.color.setRGB(9, 4.6, 1.7).multiplyScalar(m.lamps);
     else kit.materials.bulb.color.setRGB(.22, .2, .16);
     kit.materials.glassLit.color.setRGB(1.5, 1.4, 1.3).multiplyScalar(m.lamps || .12);
-    kit.materials.farLight?.color.setScalar(m.lamps || .06);
+    set.city?.lights(m.lamps || .06);
     kit.materials.far?.color.set(m.far);
     set.exposure = m.exposure;
     env = m.env;
@@ -294,7 +294,7 @@ export default async function heights(kit) {
     return mesh;
   });
 
-  createCity(kit, group, {
+  const city = createCity(kit, group, {
     waterY: WATER - .4, seed: 33, fog, time,
     arcs: [[0, -62, 120, 0, 3], [-55, -8, 90, PI / 2, 2], [56, -10, 90, -PI / 2, 2], [0, 60, 110, PI, 2],
       [-46, -48, 40, PI / 4, 2], [46, -46, 40, -PI / 4, 2], [44, 44, 40, -3 * PI / 4, 1], [-44, 44, 40, 3 * PI / 4, 1]],
@@ -317,7 +317,7 @@ export default async function heights(kit) {
   group.add(water, rain, sky);
 
   const set = {
-    group, fog, time,
+    city, group, fog, time,
     practicals: lamps,
     background: new T.Color(0x0d141c),
     exposure: 1.15,

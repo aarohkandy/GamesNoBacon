@@ -3,6 +3,7 @@
 import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
 import { CHANGES, changed, inZone, holdAt } from './changes.js'
+import { RULES } from './game.js'
 import { GEAR, recoil } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
@@ -14,22 +15,24 @@ export const BOT_LEVELS = names.map((name, i) => {
   const t = ability[i]
   return Object.freeze({
     name,
-    reaction: 1.25 - 1.065 * t,
-    scan: .25 - .184 * t,
+    // Seconds from seeing a man to the first shot at him: about .6 s at the bottom.
+    reaction: .66 - .4 * t,
+    scan: .12 - .07 * t,
     decision: .97 - .76 * t,
     memory: 1.25 + 4.25 * t,
-    error: .135 - .127 * t,
-    // A fresh target is shot at wildly, then walked onto over `settle` seconds.
-    flinch: .18 * (1 - t),
-    settle: .4 + 1.6 * (1 - t),
-    // The shortest wait between two shots, and how far under the chest they aim.
-    gap: .85 * (1 - t) ** 1.5,
-    drop: .7 * (1 - t),
+    // The wobble that never goes away, in radians.
+    error: .05 - .042 * t,
+    // The first aim lands near the body, this many metres off, and settles on it.
+    first: .95 - .65 * t,
+    settle: .5,
+    // The extra wait between two shots, and how far under the chest they aim.
+    gap: .3 * (1 - t) ** 1.5,
+    drop: .3 * (1 - t),
     // Seconds into a round that contested ground is still crept across.
     creep: 75 - 30 * t,
     // Attackers gather at their last waypoint until this second, then go in.
     push: 36 - 12 * t,
-    turn: 2.15 + 4.45 * t,
+    turn: 3 + 4 * t,
     fov: (52 + 29 * t) * Math.PI / 180,
     teamwork: .22 + .75 * t,
     hearing: 12 + 20 * t,
@@ -271,15 +274,26 @@ function perceive(game, p, b, radio, skill) {
     }
     const halfArc = Math.min(Math.PI * .45, skill.fov + (recent ? .11 : 0))
     if (Math.abs(angle(heading(p, foe) - p.yaw)) > halfArc) continue
+    // Rain, smoke and dusk: a quiet man far down the street is not picked out until he shoots or closes.
+    if (d > (p.gun === 'prism' ? 40 : 27) && !recent && now - foe.lastShot > 1.2) continue
     if (d > 12 && activeChanges(game).some(c => c.kind === 'dark' && inZone(c.zone, foe))) continue
     const top = eye(foe)
     if (!visible(p.x, p.z, foe.x, foe.z, sourceY, top)) continue
     const chest = top - (foe.crouch ? .22 : .31)
     const height = visible(p.x, p.z, foe.x, foe.z, sourceY, chest) ? chest : top
     const elapsed = recent ? Math.max(.04, now - previous.time) : 1
+    let ready = previous?.ready, off = previous?.off
+    if (!recent) {
+      // A held angle, a callout about this man and the sound of him cutting all sharpen the answer.
+      const held = Math.abs(angle(heading(p, foe) - p.yaw)) < .12 ? .8 : 1
+      const known = b.trade?.id === foe.id && now - b.trade.time < 3 ? .65 : 1
+      const sharp = Math.min(held * known, cutting(foe) ? .55 : 1)
+      ready = now + (skill.reaction * (.87 + .28 * b.random()) + Math.max(0, d - 14) * .012) * sharp
+      const turn = b.random() * Math.PI * 2, far = skill.first * (.5 + .5 * b.random()) * sharp
+      off = { x: Math.cos(turn) * far, y: Math.sin(turn) * far * .5 }
+    }
     const record = {
-      ...point(foe), height, top: top + .05, time: now, id: foe.id,
-      ready: recent ? previous.ready : now + skill.reaction * (.87 + .28 * b.random()),
+      ...point(foe), height, top: top + .05, time: now, id: foe.id, ready, off,
       vx: recent ? clamp((foe.x - previous.x) / elapsed, -6, 6) : 0,
       vz: recent ? clamp((foe.z - previous.z) / elapsed, -6, 6) : 0,
     }
@@ -296,6 +310,26 @@ function perceive(game, p, b, radio, skill) {
   }
   for (const [id, record] of b.memory) {
     if (now - record.time > skill.memory) b.memory.delete(id)
+  }
+}
+
+// Holding E on the wire: it rattles, and the whole site hears it.
+const cutting = p => p.interact > 0 && !!p.action?.startsWith('Unlink')
+
+// A team mate shot a moment ago is a callout: where it came from, roughly.
+function hearTrade(game, p, b, skill) {
+  if (game.time < (b.tradeAt || 0)) return
+  b.tradeAt = game.time + .2
+  for (const ally of game.players) {
+    if (ally.team !== p.team || !(game.time - ally.lastHurt < .45) || (ally !== p && dist(p, ally) > 18)) continue
+    let by = null, last = -Infinity
+    for (const [id, at] of Object.entries(ally.attackers || {})) if (at > last) { last = at; by = id }
+    const foe = game.players.find(q => String(q.creditId) === by && q.alive)
+    if (!foe || (b.trade?.id === foe.id && game.time - b.trade.time < 1.5)) continue
+    const blur = ally === p ? 1.2 : 2.6
+    b.trade = { x: foe.x + (b.random() - .5) * blur, z: foe.z + (b.random() - .5) * blur, time: game.time, id: foe.id,
+      push: ally !== p && b.random() < skill.teamwork }
+    return
   }
 }
 
@@ -393,7 +427,7 @@ function wantsTram(p, radio, skill) {
 // obstruct the Gallery approach. Leave human operators and allies on the
 // track alone, and abandon the diversion when contact or an uplink takes priority.
 function choosePanel(game, p, b, radio, skill, elapsed) {
-  if (game.level <= 3 || !game.tram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
+  if (!game.tram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
       game.device || (b.called && !p.interact) || elapsed < 2.7 || elapsed > 14 || game.remaining < 24 ||
       b.focus || p.hp < 35 || !p.ammo || p.reload > 0 || game.time - p.lastHurt < 2 ||
       (b.contact && game.time - b.contact.time < 1.6) ||
@@ -417,12 +451,12 @@ function choosePanel(game, p, b, radio, skill, elapsed) {
 // defenders flood and shut. The crane also works as a trap on whoever is under it.
 function chooseChange(game, p, b, radio, skill, elapsed) {
   const now = game.time
-  if (game.level <= 3 || b.focus || !p.ammo || p.reload > 0 || p.hp < 30 || now - p.lastHurt < 1.5) return null
+  if (b.focus || !p.ammo || p.reload > 0 || p.hp < 30 || now - p.lastHurt < 1.5) return null
   const attack = p.team === 'a'
   const done = radio.used || spent(game, p.team) ||
     (game.tram && game.tram.activatedBy == null && elapsed <= 14 && wantsTram(p, radio, skill))
   // The night should show early: a city still barely marked by round 3 gets a push.
-  const overdue = game.round > 2 && (game.ledger?.length ?? 2) < 2
+  const overdue = game.round > 1 && (game.ledger?.length ?? 3) < 3
   for (const c of CHANGES[game.map] || []) {
     if (changed(game.city?.mask ?? 0, game.map, c.id)) continue
     const t = c.trigger.shoot || c.trigger.hold
@@ -439,7 +473,7 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
     }
     if (done || game.device || b.called || elapsed < 2.7 || elapsed > 30 || (b.contact && now - b.contact.time < 1.6) ||
         attack !== (c.kind === 'open' || c.kind === 'dark') || d > (c.trigger.shoot ? 18 : 11) ||
-        (radio.changeRoll >= 45 + skill.teamwork * 40 && !overdue) || !sees()) continue
+        (radio.changeRoll >= 62 + skill.teamwork * 33 && !overdue) || !sees()) continue
     radio.claim = { id: c.id, by: p.id, until: now + (c.trigger.shoot ? 4 : 7) }
     radio.used = true
     return c
@@ -477,12 +511,20 @@ function advanced(p) {
 
 const onObjective = (game, q) => q.alive && q.interact > 0 && !(game.tram && tramControl(q)) &&
   holdAt(game.map, game.city?.mask ?? 0, q) < 0
-const holdSeconds = game => game.device ? 4 : 3
+const holdSeconds = game => game.device ? RULES.unlink : RULES.link
+
+const lost = (game, p, allies) => {
+  if (p.interact > 0) return false
+  if (game.device.remaining < RULES.unlink + Math.max(0, dist(p, game.device) - 2.3) / 5.8) return true
+  const them = game.players.filter(q => q.team === 'a' && q.alive).length
+  return them - allies.length >= 2 && (allies.length === 1 || game.device.remaining < 24)
+}
 
 function deadlineTarget(game, p, called) {
   const remaining = game.device?.remaining ?? game.remaining
   if ((p.team === 'b') !== !!game.device || remaining > 20) return null
   const target = game.device || nearestTo(sites, p)
+  if (p.team === 'b' && remaining < RULES.unlink + Math.max(0, dist(p, target) - 2.3) / 5.8) return null
   // Budget for the hold, a run at slightly below top speed and time to brake.
   const needed = holdSeconds(game) + dist(p, called || target) / 5 + 1.5
   if (remaining > Math.max(game.device ? 9 : 6, needed)) return null
@@ -509,15 +551,21 @@ function decide(game, p, b, radio, skill, elapsed) {
       (!game.device || dist(q, game.device) < 10))
     if (injured) return nearAnchor(injured.x, injured.z)
   }
+  // Go after the man who just hit a friend.
+  if (!b.focus && b.trade?.push && now - b.trade.time < 2.5 && dist(p, b.trade) > 4 && dist(p, b.trade) < 18 &&
+      !(game.device && p.team === 'b')) return b.trade
   const report = radio.report
   const help = report && report.by !== p.id && b.buddy < skill.teamwork &&
     now - report.time < skill.memory && now - report.time > skill.scan
+  // Too late to cut it, or one against a crowd: keep the gun and let the wire go.
+  if (p.team === 'b' && game.device && lost(game, p, allies)) return spawns.b[b.slot % spawns.b.length]
   if (game.device) {
     const site = sites.find(s => s.id === game.device.site) || nearestTo(sites, game.device)
     if (p.team === 'b' && !helping) {
       // A nearby human might be covering the approach, not unlinking.
       const closest = nearestTo(allies.filter(q => q.bot), game.device)
-      if (closest === p || game.device.remaining < 10 || dist(closest, game.device) > 7) return game.device
+      const taken = allies.some(q => q !== p && cutting(q))
+      if (!taken && (closest === p || game.device.remaining < RULES.unlink + 4 || dist(closest, game.device) > 7)) return game.device
     }
     if (help && dist(report, site) < 11 && dist(report, p) > 5) return report
     const guard = holdPosition(site, b.slot, p.team === 'a')
@@ -587,6 +635,12 @@ function operate(game, p, b, radio) {
     ? !game.device && sites.find(s => dist(p, s) < s.r - .25)
     : game.device && dist(p, game.device) < 2.28 &&
       visible(p.x, p.z, game.device.x, game.device.z, eye(p), .44) && game.device
+  // Clear the guns off the wire before kneeling at it, while there is still time to.
+  if (p.team === 'b' && site && !p.interact && site.remaining > RULES.unlink + 2.5 &&
+      (game.time - p.lastHurt < 1 || (radio.report && game.time - radio.report.time < 1.2 && dist(radio.report, site) < 16))) {
+    b.working = null
+    return false
+  }
   const rotate = b.called && site !== b.called && (!p.interact || p.interact < .5) &&
     game.remaining > holdSeconds(game) + dist(p, b.called) / 5 + 1.5
   if (!site || rotate || p.y > .08 || p.grounded === false) {
@@ -596,6 +650,7 @@ function operate(game, p, b, radio) {
   const now = game.time
   // Yield to human teammates unless dropping our progress would lose the round.
   if (!p.interact && radio.deploy && radio.deploy.by !== p.id && now - radio.deploy.time < .15) return false
+  if (p.team === 'b' && !p.interact && site.remaining < RULES.unlink) return false
   const human = game.players.find(q => !q.bot && q.team === p.team && onObjective(game, q))
   const remaining = game.device?.remaining ?? game.remaining
   const mustFinish = human && p.interact > human.interact &&
@@ -604,8 +659,8 @@ function operate(game, p, b, radio) {
     b.working = null
     return false
   }
-  const urgent = p.team === 'a' ? game.remaining < 6 : game.device.remaining < 7
-  if (b.focus && !urgent && (b.working == null || now - b.working < .8)) {
+  const urgent = p.team === 'a' ? game.remaining < 6 : game.device.remaining < RULES.unlink + 1.5
+  if (b.focus && !urgent && (p.team === 'b' ? p.interact < .7 : b.working == null || now - b.working < .8)) {
     b.working = null
     return false
   }
@@ -681,14 +736,16 @@ function aim(game, p, b, skill, waypoint, u, dt) {
     const range = Math.max(.2, dist(p, tracked))
     if (now >= b.noiseAt) {
       b.noiseAt = now + .16 + b.random() * .22
-      const wild = skill.error + skill.flinch * clamp(1 - (now - focus.ready) / skill.settle, 0, 1)
+      const wild = skill.error
       b.noiseX = (b.random() * 2 - 1) * wild
       b.noiseY = (b.random() * 2 - 1) * wild * .67
     }
     // The offset the server will add to the next bullet. Better bots pull against more of it.
     const kick = recoil({ gun: p.gun, bloom: p.bloom || 0, burst: now - p.lastShot > .35 ? 0 : p.burst })
-    yaw = heading(p, tracked) + b.noiseX - kick.yaw * skill.accuracy
-    pitch = Math.atan2((b.head ? focus.top : focus.height - skill.drop) - eye(p), range) + b.noiseY - kick.pitch * skill.accuracy
+    const loose = clamp(1 - (now - focus.ready) / skill.settle, 0, 1)
+    yaw = heading(p, tracked) + b.noiseX - kick.yaw * skill.accuracy + (focus.off?.x || 0) * loose / range
+    pitch = Math.atan2((b.head ? focus.top : focus.height - skill.drop) - eye(p), range) + b.noiseY - kick.pitch * skill.accuracy +
+      (focus.off?.y || 0) * loose / range
     if (now >= focus.ready && p.ammo > 0 && !p.reload && p.cooldown <= 0 &&
         now >= b.pause && Math.abs(angle(yaw - p.yaw)) < .012 + .3 / range &&
         Math.abs(pitch - p.pitch) < .022 + .31 / range &&
@@ -696,13 +753,14 @@ function aim(game, p, b, skill, waypoint, u, dt) {
       if (b.burst <= 0) {
         // Only the sharp tiers go for the one-tap head.
         b.head = b.random() < (skill.accuracy - .45) * .8
-        b.burst = range < 11 ? 5 + Math.floor(b.random() * 4) : 2 + Math.floor(b.random() * 3)
+        // Short bursts: longer only when he fills the sights.
+        b.burst = range < 7 ? 5 + Math.floor(b.random() * 3) : range < 18 ? 3 + Math.floor(b.random() * 2) : 2
       }
       u.fire = true
       b.burst--
       b.pause = now + skill.gap
       if (!b.burst) {
-        b.pause = now + .62 - .4 * skill.accuracy + .17 * b.random() + skill.gap
+        b.pause = now + .42 - .2 * skill.accuracy + .2 * b.random() + skill.gap
         // Peek: duck back behind near cover between bursts, then swing out again.
         if (skill.accuracy > .4 && range > 8 && b.random() < skill.accuracy * .7) {
           b.hide = findCover(p, focus, 2.6)
@@ -711,6 +769,12 @@ function aim(game, p, b, skill, waypoint, u, dt) {
         }
       }
     }
+  } else if (!focus && b.trade && now - b.trade.time < 1.8) {
+    yaw = heading(p, b.trade)
+  } else if (!focus && b.cutAt && now - b.cutAt < .5) {
+    // He is at the wire: every gun swings onto it.
+    yaw = heading(p, game.device)
+    pitch = Math.atan2(.8 - eye(p), Math.max(1, dist(p, game.device)))
   } else if (memory && !focus) {
     yaw = heading(p, memory)
   } else if (sound && !focus) {
@@ -730,6 +794,8 @@ function aim(game, p, b, skill, waypoint, u, dt) {
   u.pitch = p.pitch + clamp((pitch - p.pitch) * Math.min(1, dt * 15), -maxTurn, maxTurn)
 }
 
+// The distance each gun wants to fight at.
+const RANGE = { coach: 5, gust: 8, pulse: 11, vector: 14, prism: 22 }
 function steer(game, p, b, skill, waypoint, u, urgent) {
   const now = game.time
   let dx = 0, dz = 0
@@ -760,23 +826,27 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
     const d = dist(p, duck)
     dx = d > .3 ? (duck.x - p.x) / d : 0
     dz = d > .3 ? (duck.z - p.z) / d : 0
-  } else if (b.focus && now >= b.focus.ready && !b.retreat && !urgent) {
+  } else if (b.focus && now >= b.focus.ready - .2 && !b.retreat && !urgent) {
     if (now >= b.dodgeAt) {
       b.dodge = b.random() < .5 ? -1 : 1
-      b.dodgeAt = now + .5 + b.random() * .82
-      b.stand = b.random() > .27 + .58 * skill.accuracy
+      b.dodgeAt = now + .35 + b.random() * .45
     }
     const d = dist(b.focus, p)
-    const side = b.stand ? 0 : b.dodge
-    const close = d < 1.8 ? -1 : d < 3 ? -.4 : d > 20 ? .32 : 0
+    // Feet planted while the burst goes out, moving between bursts, and never planted at arm's length.
+    const planted = (b.burst > 0 || now >= b.pause - .12) && d > 5.5
+    const side = planted ? 0 : b.dodge
+    const want = RANGE[p.gun] ?? 12
+    const close = d < 4 ? -1 : d < want * .55 ? -.6 : d > want * 1.7 ? .45 : 0
     dx = Math.cos(u.yaw) * side - Math.sin(u.yaw) * close
     dz = -Math.sin(u.yaw) * side - Math.cos(u.yaw) * close
-    if (!free(p, { x: p.x + dx * .64, z: p.z + dz * .64 }, .36)) {
+    if ((side || close) && !free(p, { x: p.x + dx * .64, z: p.z + dz * .64 }, .36)) {
       b.dodge *= -1
-      dx = dz = 0
+      dx = -Math.sin(u.yaw) * close
+      dz = -Math.cos(u.yaw) * close
     }
-    u.crouch = d > 8 && b.stand && skill.accuracy > .3 && !p.reload
-    u.walk = d > 11 && !p.reload
+    if (planted) { dx = dz = 0 }
+    u.crouch = planted && d > 13 && skill.accuracy > .3 && b.crouchBias > .5
+    u.walk = !planted && d > 14
   } else if (!waypoint && p.team === 'b' && skill.accuracy > .4) {
     u.crouch = b.crouchBias > .5
   }
@@ -813,7 +883,13 @@ export function botInput(game, p, dt) {
     b.think = b.retryAt = 0
   }
   if (layout === 1 && leaveTrack(p, u)) return u
+  hearTrade(game, p, b, skill)
   if (now >= b.scan) perceive(game, p, b, radio, skill)
+  if (p.team === 'a' && game.device && dist(p, game.device) < 45 &&
+      game.players.some(q => q.team === 'b' && q.alive && cutting(q) && q.interact > .04)) {
+    if (!b.cutAt || now - b.cutAt > 1) b.think = 0
+    b.cutAt = now
+  }
   hearCall(game, p, b, skill, elapsed)
   if (operate(game, p, b, radio)) {
     b.moving = false
@@ -862,6 +938,9 @@ export function botInput(game, p, dt) {
     b.goal = decide(game, p, b, radio, skill, elapsed)
     if (layout && !free(b.goal, b.goal, .35)) b.goal = nearAnchor(b.goal.x, b.goal.z)
   }
+  // The wire is being cut and this post cannot see it: go and look.
+  if (b.cutAt && now - b.cutAt < .5 && !b.focus && game.device &&
+      !visible(p.x, p.z, game.device.x, game.device.z, eye(p), .44)) b.goal = point(game.device)
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)

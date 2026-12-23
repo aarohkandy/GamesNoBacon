@@ -250,7 +250,7 @@ cam.angle = fov
 cam.clip_start = .05
 co = bpy.data.objects.new('cam', cam)
 sc.collection.objects.link(co)
-co.location = (rng.uniform(-.03, .03), -.87 if W / H < 1.5 else -.84, 1.53 + rng.uniform(-.03, .02))
+co.location = (rng.uniform(-.03, .03), (-.87 if W / H < 1.5 else -.84) - spec.get('back', 0), 1.53 + rng.uniform(-.03, .02))
 aim = V((rng.uniform(-.02, .02), 0, 1.665)) - co.location
 co.rotation_euler = aim.to_track_quat('-Z', 'Y').to_euler()
 sc.camera = co
@@ -358,6 +358,11 @@ elif light == 'screen':
     bg.inputs[1].default_value = .6
     area((0, -.98, 1.42), chest, .34, 4.0, (.62, .76, 1))
     area((1.5, .7, 1.9), (0, .9, 1.4), .25, 1.2, (1, .7, .4))
+elif light == 'dim':
+    bg.inputs[0].default_value = (.035, .035, .04, 1)
+    bg.inputs[1].default_value = .6
+    area((rng.choice((-1, 1)) * 1.1, -.5, 2.1), chest, .3, 3.2, (1, .76, .5))
+    area((.2, -1.0, 1.4), chest, .4, .7, (.6, .72, 1))
 elif light == 'window':
     bg.inputs[0].default_value = (.2, .2, .22, 1)
     bg.inputs[1].default_value = .5
@@ -438,7 +443,7 @@ else:
     sc.render.engine = 'BLENDER_EEVEE'
     sc.eevee.taa_render_samples = int(opt('--samples', 32))
 sc.render.use_motion_blur = True
-sc.render.motion_blur_shutter = {'bright': .4, 'window': .45, 'lamp': .65, 'screen': .9}[light]
+sc.render.motion_blur_shutter = {'bright': .4, 'window': .45, 'lamp': .65, 'screen': .9, 'dim': .9}[light]
 sc.render.use_persistent_data = True
 threads = int(opt('--threads', 0))
 if threads:

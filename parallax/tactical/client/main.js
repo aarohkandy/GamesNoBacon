@@ -105,6 +105,7 @@ function settings(s) {
   if (story) audio.setVolume(0)
 }
 
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const pageDark = () => document.getElementById('veil').classList.contains('on')
 let attempt = 0
@@ -161,6 +162,8 @@ async function startStory(opts) {
         get calibration() { return live.calibration }
       },
       camera: opts.camera, say: ui.say,
+      // Reduced motion (or reduced flashes): no kick, no hit-stop, no held breath.
+      still: () => calmMotion.matches || !!ui.settings.reduceFlashes,
       onReload(place) {
         const url = new URL(location.href)
         url.searchParams.set('arena', place.map)
@@ -254,6 +257,7 @@ function endStory() {
   thrown = false
   ghostHand(null, 0)
   hint('')
+  goalLine('')
   crew.reset()
   renderer.world.flash.reset()
   sound.scene('off')
@@ -275,6 +279,11 @@ const CAMERA_HELP = {
 }
 const hintLine = document.getElementById('mouse-hint')
 const reticle = document.getElementById('reticle')
+const goalText = document.getElementById('goal')
+function goalLine(text) {
+  if (goalText.textContent !== text) goalText.textContent = text
+  goalText.hidden = !text
+}
 function hint(text) {
   hintLine.textContent = text
   hintLine.hidden = !text
@@ -344,7 +353,9 @@ function storyFrame(dt, now) {
   const stage = story.run.state.phase
   if (stage !== story.stage && stage.startsWith('lamp')) renderer.warm(view.pose, view.light)
   story.stage = stage
-  renderer.walk(view.pose, dt, view.light)
+  // The held breath: the rain stands where it is. (Exactly zero would mean "warm up" to flash.js.)
+  renderer.walk(view.pose, view.still ? 1e-5 : dt, view.light)
+  goalLine(view.goal || '')
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
   soundscape.update(renderer.world.camera, dt, crew, story.run.state, view.light)

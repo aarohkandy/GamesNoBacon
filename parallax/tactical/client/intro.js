@@ -28,12 +28,13 @@ const pia = text => ({ who: 'Pia', text })
 // auto: seconds before it goes on without them. hold: seconds to enjoy having done it.
 export const BEATS = Object.freeze([
   { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 0, need: 'raise', auto: 5, hold: 0 },
-  { id: 'fist', line: iri('There you are. Close one. Tight.'), min: 0, need: 'fist', auto: 5, hold: 0 },
-  { id: 'release', line: iri("That red is you. Now let go, all at once."), mouse: iri('That red is you. Now click, and let it go.'), min: 0, need: 'open', auto: 5, hold: 1.2 },
+  { id: 'fist', line: iri('There you are. Close one. Tight.'), missed: iri('Close one hand. Tight.'), after: 'call', min: 0, need: 'fist', auto: 5, hold: 0 },
+  { id: 'release', line: iri("That red is you. Now let go, all at once."), mouse: iri('That red is you. Now click, and let it go.'), missed: iri('Now open it, all at once.'), after: 'fist', min: 0, need: 'open', auto: 5, hold: 1.2 },
   { id: 'prybars', line: iri("Crowbars. Don't hurt them. Just make them look away."), min: 3, need: 'open',
     spawn: [['prybar', -3.3, 18], ['prybar', -.6, 17.6]] },
+  // The camera walks up to them here (campaign.js). `missed` = said when the hands never did the thing.
+  { id: 'bike', line: iri('Look at them. The tall one mended my bike when I was nine.'), missed: iri('They have gone back in. For now.'), after: 'prybars', min: 6 },
   { id: 'look', line: iri('Forty windows on this quay. Somebody is behind every one.'), min: 4 },
-  { id: 'bike', line: iri('The tall one mended my bike when I was nine.'), min: 4 },
   { id: 'lamp', line: iri('Lamp coming. Hand flat, palm out. Hold it there.'), mouse: iri('Lamp coming. Hold the right button. Keep it held.'), min: 3, need: 'palm',
     spawn: [['thrower', -2.6, 17.5]] },
   { id: 'morrow', line: iri('The Morrow is out in that fog. Forty people, no harbour light.'), min: 5 },
@@ -41,14 +42,16 @@ export const BEATS = Object.freeze([
   { id: 'shelter', line: iri('Under the tram shelter. Someone small. Go gently.'), min: 4 },
   { id: 'pia', line: pia("I can't find our window. I only brought my tin."), min: 4, need: 'give',
     spawn: [['frightened', PIA.x, PIA.z, 'Pia']] },
-  { id: 'warm', line: pia("It's warm. It stays if I don't breathe on it."), min: 5 },
+  { id: 'warm', line: pia("It's warm. It stays if I don't breathe on it."), missed: pia("It's all right. I'll wait for the next one."), after: 'pia', min: 5 },
   { id: 'window', line: iri("Third floor. Look. That's the first one."), min: 5 },
-  { id: 'ours', line: pia("That's ours. Mum will see it when she wakes."), min: 5 },
+  { id: 'ours', line: pia("That's ours. Mum will see it when she wakes."), missed: pia("That's ours. Is Mum awake?"), after: 'pia', min: 5 },
 ])
 
 export function createIntro({ crew, say, warm = false }) {
   const spawnAll = beat => { for (const s of beat.spawn || []) crew.spawn(...s) }
   let i = -1, time, stuck, ready, alive, dim = 0, offerMouse = false, lit = false, told, spoke, early = false
+  // What the player really did, so that no line says otherwise.
+  const did = new Set()
 
   function enter(next) {
     i = next
@@ -57,7 +60,8 @@ export function createIntro({ crew, say, warm = false }) {
     told = {}
     const beat = BEATS[i]
     if (!beat) return
-    say(warm && beat.mouse || beat.line)
+    // A mouse player starts at 'release' with the fist already lit, so the red is real.
+    say(beat.missed && !did.has(beat.after) && !(warm && beat.id === 'release') ? beat.missed : warm && beat.mouse || beat.line)
     spawnAll(beat)
     if (beat.id === 'warm') lit = true
   }
@@ -131,6 +135,7 @@ export function createIntro({ crew, say, warm = false }) {
         // A prompt leaves as soon as the hand has answered it.
         if (beat.id === 'prybars' && ctx.events.some(e => e.type === 'burst')) told.used = true
         done = hit || !!told.used || (beat.need === 'palm' && ready > 0)
+        if (beat.need && hit) did.add(beat.id)
         // Once done, a beat with a need holds only a breath, not its whole minimum.
         if (hit) spoke += dt
         if (auto || (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8)))) {
@@ -150,7 +155,7 @@ export function createIntro({ crew, say, warm = false }) {
         look: near ? PIA : QUAY,
         // The thrown lamp hangs at half speed until a palm rises.
         slow: id === 'lamp' && !ready ? 2 : 1,
-        dim, ghost, offerMouse, window: lit, done: !beat,
+        dim, ghost, offerMouse, window: lit, done: !beat, gave: did.has('pia'),
       }
     },
   }

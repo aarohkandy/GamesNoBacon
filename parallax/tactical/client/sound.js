@@ -15,6 +15,9 @@
 //   sound.windup(type, pos, seconds=1.2) types: prybar visor thrower stripped frightened snuffer line torch
 //   sound.step(type, pos)                one footstep, panned and attenuated; call on each stride
 // Story:
+//   sound.thump(pos)  light landing on a person     sound.glint(pos)  steel catching a lamp, before a blow
+//   sound.bell()      a lamp thrown back off the shield    sound.cut(s)  the held breath before the big one
+//   sound.muffle(s)   struck: ears dull and ring           sound.ting(0..1) / sound.wake()  a place's lamp taking
 //   sound.radio(text, who) -> seconds    voice texture under a subtitle; 'Iri' gets the hand-radio squelch
 //   sound.hush(seconds=2)                drop the rain for a quiet moment (GIVE)
 import { renderBed } from './ambience.js'
@@ -34,7 +37,7 @@ const BURST = {
 
 /** @param {{ context?: BaseAudioContext }} [options] */
 export function createSound({ context } = {}) {
-  let ctx, out, master, fx, bed, duck, noiseBuffer, hum, held, line, dripAt = 0, dripping = true
+  let ctx, out, ears, master, fx, bed, duck, noiseBuffer, hum, held, line, dripAt = 0, dripping = true
   let volume = .8, place = 'rain', charge = 0, closed = false, buses = null
   const mix = { ambience: 1, voices: 1, effects: 1 }
   const ear = { x: 0, z: 0, yaw: 0 }
@@ -95,7 +98,8 @@ export function createSound({ context } = {}) {
       return a < .7 ? x : Math.sign(x) * (.7 + .25 * Math.tanh((a - .7) / .25))
     })
     out = node('createWaveShaper', { curve }, ctx.destination)
-    master = gain(level(), out)
+    ears = filter('lowpass', 20000, .5, out)
+    master = gain(level(), ears)
     buses = { ambience: gain(mix.ambience, master), voices: gain(mix.voices, master), effects: gain(mix.effects, master) }
     fx = buses.effects
     duck = gain(1, buses.ambience)
@@ -257,6 +261,54 @@ export function createSound({ context } = {}) {
   }
 
   // Panning and distance from the listener; sounds behind you are duller.
+  function thump(pos) {
+    if (!ctx) return
+    const t = ctx.currentTime, to = at(pos)
+    tone(t, .9, 78, .2, to, { end: 34, attack: .004 })
+    noise(t, .5, 'lowpass', 420, .11, to)
+    // water off the coat
+    noise(t + .012, .28, 'highpass', 2600, .16, to, { attack: .008 })
+  }
+  function glint(pos) {
+    if (!ctx) return
+    const t = ctx.currentTime, to = at(pos)
+    tone(t, .16, 5200, .16, to)
+    tone(t + .004, .09, 7900, .1, to)
+    noise(t, .2, 'bandpass', 6000, .09, to, { q: 8, end: 9000 })
+  }
+  function bell() {
+    if (!ctx) return
+    const t = ctx.currentTime
+    metal(t, .34, 523, 1.6, fx)
+    tone(t + .003, .14, 1046, 1.1)
+  }
+  // Every sound out of the street for a moment.
+  function cut(seconds = .3) {
+    if (!ctx) return
+    const t = ctx.currentTime, g = master.gain
+    g.cancelScheduledValues(t)
+    g.setTargetAtTime(0, t, .012)
+    g.setTargetAtTime(level(), t + seconds, .006)
+  }
+  function muffle(seconds = 1) {
+    if (!ctx) return
+    const t = ctx.currentTime, f = ears.frequency
+    f.cancelScheduledValues(t)
+    f.setValueAtTime(520, t)
+    f.setValueAtTime(520, t + seconds * .5)
+    f.exponentialRampToValueAtTime(20000, t + seconds * 1.4)
+    tone(t + .05, .05, 3900, seconds, out, { attack: .05 })
+  }
+  function ting(amount = 0) {
+    if (ctx) tone(ctx.currentTime, .16, 440 + 440 * amount, .5, fx, { attack: .01 })
+  }
+  function wake() {
+    if (!ctx) return
+    const t = ctx.currentTime
+    ;[196, 294, 392].forEach((hz, i) => tone(t + i * .18, .2 / (i + 1), hz, 2.6, fx, { attack: .7 }))
+    noise(t, .3, 'lowpass', 300, 1.2, fx, { attack: .5 })
+  }
+
   function at(pos) {
     const dx = (pos?.x ?? ear.x) - ear.x, dz = (pos?.z ?? ear.z) - ear.z
     const d = Math.hypot(dx, dz)
@@ -446,6 +498,6 @@ export function createSound({ context } = {}) {
 
   return {
     unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
-    crew, windup, step, radio, hush, dispose
+    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake
   }
 }

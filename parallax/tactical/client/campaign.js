@@ -1,6 +1,7 @@
 // Carry it home: the director. Camera along the stops, waves, restart, lean, tracking pause, save.
 // No DOM here: the caller hands in the light source, the crew and the flash.
 import { Group, PointLight } from 'three'
+import { makeLantern } from './lamps.js'
 import { activateMap, mapId } from '../shared/arena.js'
 import { botRoute } from '../shared/bots.js'
 import { clearPath } from '../shared/physics.js'
@@ -13,7 +14,10 @@ import { createPhotos } from './photos.js'
 
 export const SAVE_KEY = 'parallax.blackout.v1'
 const EYE = 1.55, SPEED = 2.4, TURN = 40 * Math.PI / 180, LEAN = .6, ROLL = 5 * Math.PI / 180
-const LOST_MS = 700, DIP = .8, HITS = 3, DWELL = 1.2, PATIENCE = 12
+const LOST_MS = 700, REEL = 1.4, HITS = 3, DWELL = 1.2, PATIENCE = 12
+// the freeze as the light lands, the held breath before the big one, and the walk up to the last one
+const HITSTOP = .07, BREATH = .3, NEAR = 3.1, PAYOFF = 5.6, DEED_WAIT = 45
+const TAKES = { wind: 6, thrice: 3 }
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const heading = (a, b) => Math.atan2(a.x - b.x, a.z - b.z)
 const count = list => Array.isArray(list) ? list.length : Number(list) || 0
@@ -63,13 +67,13 @@ export function routeLegs(place) {
 }
 
 export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = () => {},
-  scene = /** @type {any} */ (null), photos = createPhotos(typeof document === 'undefined' ? storage : localStorage) }) {
+  scene = /** @type {any} */ (null), still = () => false, photos = createPhotos(typeof document === 'undefined' ? storage : localStorage) }) {
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
   const again = save.place > places.length
   if (again) Object.assign(save, { place: 0, osei: null })
   const map = mapId
-  let index, place, legs, stop, path, phase, clock, wave, hits, restarts, dip, fade, stride, lean, shielded, flags, shake
+  let index, place, legs, stop, path, phase, clock, wave, hits, restarts, fade, stride, lean, shielded, flags, shake
   const pose = { x: 0, y: EYE, z: 0, yaw: 0, pitch: 0, roll: 0 }
   const body = { x: 0, z: 0 }
   let card = '', done = false, intro = null, goal = null, offered = false
@@ -77,6 +81,11 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   let spent = 0
   let person = null, guide = null, choosing = null, ending = null, windowAt = null, bursts = 0
   let stage = scene, candle = null
+  // The beat of a throw: the freeze on arrival, the breath before the big one, the camera's flinch.
+  let freeze = 0, breath = 0, held = null, reel = 0, flinch = 0
+  const kick = { pitch: 0, yaw: 0, roll: 0 }, seen = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }, aside = { x: 0, z: 0 }
+  // Who was turned away last (the camera walks up to them), and the thing each place asks your light for.
+  let fallen = 0, paid = 0, deed = null, beacon = null, gave = false
 
   // main.js hands over no scene, but the crew's bodies hang on it.
   function theatre() {
@@ -85,12 +94,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     stage = crew.members()[0]?.body?.group.parent?.parent || null
     crew.reset()
     // One warm light for whoever is holding a lamp, added before anything is drawn.
-    if (stage) stage.add(candle = new PointLight(0xff9440, 0, 5, 1.8))
+    if (stage) stage.add(candle = new PointLight(0xff9440, 0, 5, 1.8), beacon = new PointLight(0xffb060, 0, 9, 1.6))
     return stage
   }
   const dismiss = () => {
     person?.dispose()
     guide?.dispose()
+    if (deed) dropDeed()
     if (choosing?.falling) stage.remove(choosing.falling)
     person = guide = choosing = null
   }
@@ -138,7 +148,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     Object.assign(body, { x: place.spawn.x, z: place.spawn.z })
     Object.assign(pose, { x: body.x, y: EYE, z: body.z, yaw: place.spawn.yaw, pitch: 0, roll: 0 })
     flags = { safe: true, kind: true, caught: false }
-    stride = lean = shake = dip = 0
+    stride = lean = shake = reel = flinch = freeze = breath = fallen = paid = 0
+    held = null
     fade = 1
     shielded = {}
     card = place.card ? place.card + ' · ' + place.name : place.name
@@ -165,27 +176,51 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       goal = s.at
       path = botRoute(body, goal)
     }
-    if (path.length) move(dt)
+    const near = s.beat === 'bike' && stoppedOne(fallen)
+    // Afterwards walk back to where the lesson wants you.
+    if (near) approach(dt, near), goal = null
+    else if (path.length) move(dt)
     // The first window in town: find it, look up at it, and stay with it.
     if (s.window && !windowAt && theatre()) {
       windowAt = lightWindows(stage, { x: s.at.x, y: EYE, z: s.at.z }, heading(s.at, PIA), 1, .9)[0]?.position || null
     }
     const up = windowAt && (s.beat === 'window' || s.beat === 'ours')
-    turn(dt, path[0] || (up ? windowAt : s.look))
-    const tilt = up ? Math.min(.42, Math.atan2(windowAt.y - EYE, Math.hypot(windowAt.x - body.x, windowAt.z - body.z))) * .8 : 0
+    turn(dt, near || path[0] || (up ? windowAt : s.look))
+    const tilt = near ? down(near) : up ? Math.min(.42, Math.atan2(windowAt.y - EYE, Math.hypot(windowAt.x - body.x, windowAt.z - body.z))) * .8 : 0
     pose.pitch += (tilt - pose.pitch) * Math.min(1, dt * 1.6)
     step(dt, (camera ? 1.25 : 1) * s.slow)
     if (s.offerMouse && camera && !offered) {
       offered = true
       say({ who: '', text: 'Trouble with the camera? Press Escape and play with the mouse.' })
     }
+    gave = s.gave
     if (s.done) finish()
     return s
   }
 
+  // The sitting one with this id, if they are still in the street.
+  const stoppedOne = id => id && (crew.members?.() || []).find(m => m.id === id && m.state === 'stopped') || null
+  // Down to the hands in their lap: the knees, the coal, the face above it.
+  const down = m => Math.atan2(.72 - EYE, Math.max(2.4, Math.hypot(m.x - body.x, m.z - body.z)))
+
+  // Walk up to them and stop short: never closer than NEAR, never through anything.
+  function approach(dt, m) {
+    crew.focus?.(m.id)
+    const d = Math.hypot(body.x - m.x, body.z - m.z) || 1
+    const gap = d - NEAR
+    if (Math.abs(gap) < .05) return
+    const s = Math.sign(gap) * Math.min(Math.abs(gap), SPEED * .7 * dt)
+    const x = body.x + (m.x - body.x) / d * s, z = body.z + (m.z - body.z) / d * s
+    if (!clearPath(body.x, body.z, x, z, .3)) return
+    body.x = x
+    body.z = z
+    stride += Math.abs(s)
+  }
+
   function walk(i) {
     stop = i
-    path = [...legs[i]]
+    const off = place.stops[i - 1] && Math.hypot(body.x - place.stops[i - 1].at.x, body.z - place.stops[i - 1].at.z) > .3
+    path = off ? botRoute(body, place.stops[i].at) : [...legs[i]]
     // No route: cut to the stop rather than stand still for ever.
     if (!path.length) path = [{ x: place.stops[i].at.x, z: place.stops[i].at.z }], Object.assign(body, path[0])
     phase = 'walk'
@@ -208,6 +243,73 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     return { x: from.x, z: from.z }
   }
 
+  // The last thing a place asks of your light. It is only claimed done when you did it.
+  function beginDeed() {
+    const want = place.deed, at = facing(place.stops[stop], 3.6)
+    const lamp = makeLantern()
+    let glass = /** @type {any} */ (null)
+    lamp.traverse(node => {
+      const mesh = /** @type {any} */ (node)
+      if (mesh.isMesh && mesh.material.emissive?.getHex()) glass = mesh.material = mesh.material.clone()
+    })
+    lamp.position.set(at.x, .34, at.z)
+    lamp.scale.setScalar(1.15)
+    theatre()?.add(lamp)
+    deed = { ...want, x: at.x, z: at.z, lamp, glass, done: 0, after: 0, tick: 0 }
+    if (glass) glass.emissiveIntensity = .04
+    beacon?.position.set(at.x, .6, at.z)
+    phase = 'deed'
+    clock = 0
+    crew.reset()
+    if (want.line) say(want.line)
+  }
+  function dropDeed() {
+    deed.lamp.removeFromParent()
+    deed.glass?.dispose()
+    if (beacon) beacon.intensity = 0
+    deed = null
+  }
+  function deedFrame(dt, events, light) {
+    clock += dt
+    const d = deed, yours = towards(d, { yaw: 0, pitch: 0 }, 179)
+    turn(dt, d)
+    pose.pitch += (Math.atan2(.35 - EYE, Math.hypot(d.x - body.x, d.z - body.z)) * .8 - pose.pitch) * Math.min(1, dt * 1.8)
+    const on = aim => yours && towards(d, aim, 18)
+    if (d.done < 1) {
+      for (const e of events) {
+        if (e.type === 'burst') {
+          if (d.verb === 'big' && e.tier === 'big') d.done = 1
+          else if (TAKES[d.verb] && on(e.aim)) { d.done += 1 / TAKES[d.verb] + 1e-9; sound.ting?.(d.done) }
+        } else if (d.verb === 'give' && e.type === 'give' && e.open >= .9 && on(e.aim)) d.done = 1
+      }
+      for (const hand of [light.left, light.right]) {
+        if (!hand || !on(hand.aim)) continue
+        if (d.verb === 'hold' && hand.charge > 0) { d.done += dt / 2.6; break }
+        if (d.verb === 'shield' && hand.shield) { d.done += dt / 3; break }
+      }
+      // it warms as you go
+      const warm = Math.min(1, d.done)
+      if (d.glass) d.glass.emissiveIntensity = .04 + warm * warm * .5
+      if (beacon) beacon.intensity = warm * warm * 1.5
+      if (d.done >= 1) {
+        d.after = clock
+        flags.caught = true
+        if (d.glass) d.glass.emissiveIntensity = 2.2
+        if (beacon) beacon.intensity = 6
+        // The payment: the street's lamps come back and the windows round it wake.
+        setLampMask()
+        if (theatre()) lightWindows(stage, { x: body.x, y: EYE, z: body.z }, pose.yaw, 7, 1.1)
+        flash.caught?.({ x: d.x, y: .7, z: d.z })
+        sound.wake?.()
+        photos.take(place.name, 3.5)
+        if (d.answer) say(d.answer)
+      } else if (clock > DEED_WAIT) finish()
+    } else {
+      pose.pitch += (.12 - pose.pitch) * Math.min(1, dt * 2)
+      if (clock - d.after > 4.5) finish()
+    }
+  }
+
   function finish() {
     const bits = (flags.safe ? 1 : 0) | (flags.kind ? 2 : 0) | (flags.caught ? 4 : 0)
     save.windows[index] |= bits
@@ -217,10 +319,12 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     writeSave(storage, save)
     phase = 'end'
     clock = 0
+    if (deed && deed.done < 1) dropDeed()
     const last = place.stops.at(-1)
     // The one who was given to in the first lesson is still standing there.
     if (place.end && !person && !intro) person = meet(place.end.who, facing(last, 3.2))
-    if (place.end && !place.choice) say(place.end)
+    // Pia only promises to mind what you did give her.
+    if (place.end && !place.choice) say(intro && !gave ? { who: 'Pia', text: "I'll wait here with my tin. You can try again." } : place.end)
   }
 
   // Osei takes his helmet off. Give him light, or walk past.
@@ -296,6 +400,18 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   const assisted = () => phase === 'fight' && (restarts >= 3 || spent > 45 || restarts >= 1 && !!place.stops[stop].waves?.some(w => w[0] === 'line'))
 
   function shot(hand, tier, aim) {
+    // The big one takes a breath first: the rain stands still and the sound goes out of the street.
+    if (tier === 'big' && !held && !still()) {
+      held = { hand, tier, aim }
+      breath = BREATH
+      sound.cut?.(BREATH)
+      return
+    }
+    throwLight(hand, tier, aim)
+  }
+
+  function throwLight(hand, tier, aim) {
+    if (!still()) kick.pitch += tier === 'big' ? .03 : tier === 'spark' ? .006 : .014
     const rule = TIERS[tier]
     const dir = aimDir(pose, aim)
     const side = hand === 'left' ? -.22 : hand === 'right' ? .22 : 0
@@ -322,6 +438,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         photos.take(place.name, 3)
         source.fill?.(event.hand)
         sound.catch?.(event.aim.yaw)
+        const d = aimDir(pose, event.aim)
+        flash.caught?.({ x: pose.x + d.x * .8, y: pose.y + d.y * .8, z: pose.z + d.z * .8 })
       }
     } else if (event.type === 'burst') shot(event.hand, event.tier, event.aim)
     else if (event.type === 'give') crew.give?.({ origin: eye(), dir: aimDir(pose, event.aim) }, event.open)
@@ -334,14 +452,36 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       if (on !== !!shielded[hand]) sound.event?.({ type: 'shield', hand, on })
       shielded[hand] = on
       crew.shield?.(on, aimDir(pose, light[hand].aim))
+      flash.shield?.(on)
     }
   }
 
+  // Struck: the view goes the way the blow pushed it, your hands come up, your light gutters.
   function hurt(event) {
     if (event.type === 'lamp-hit') flags.safe = false
     hits++
-    shake = .35
-    if (hits >= HITS && !dip && phase !== 'intro') dip = DIP
+    flinch = .7
+    const from = stoppedOne(event.id) || (crew.members?.() || []).find(m => m.id === event.id)
+    const side = from ? Math.sign(angle(heading(pose, from) - pose.yaw)) || 1 : hits % 2 ? 1 : -1
+    if (!still()) {
+      shake = .35
+      kick.yaw -= side * .09
+      kick.roll += side * .07
+      kick.pitch += .045
+    }
+    flash.gutter?.(hits >= HITS ? 1 : .6)
+    sound.muffle?.(hits >= HITS ? 2 : 1.1)
+    // Three blows: you reel, and they give you the ground back. Nothing goes black and nobody vanishes.
+    if (hits >= HITS && !reel && phase !== 'intro') {
+      reel = REEL
+      restarts++
+      hits = 0
+      if (crew.rally) crew.rally()
+      else {
+        crew.reset()
+        clock = wave = 0
+      }
+    }
   }
 
   function step(dt, slow) {
@@ -349,6 +489,19 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     sound.crew?.(events)
     for (const event of events) {
       if (event.type === 'hit' || event.type === 'lamp-hit') hurt(event)
+      else if (event.type === 'stopped') fallen = event.id
+      else if (event.type === 'struck') {
+        freeze = still() ? 0 : HITSTOP
+        flash.struck?.(event.x, event.z, event.big)
+        sound.thump?.(event)
+        if (!still()) kick.pitch += .008
+      } else if (event.type === 'glint') {
+        flash.glint?.(event.x, event.y, event.z)
+        sound.glint?.(event)
+      } else if (event.type === 'blocked') {
+        flash.blocked?.()
+        sound.bell?.()
+      }
       else if (event.type === 'scared') flags.kind = false
       else if (event.type === 'lit') photos.take(place.name, 3.5)
     }
@@ -369,13 +522,43 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     step(dt, slow)
     // A `calm` stop ends by itself: the crew stops and only watches.
     const calm = here.calm && clock >= here.calm
-    if (dip || (!calm && (wave < waves.length || count(crew.alive()))) || clock < DWELL) return
+    if (reel || (!calm && (wave < waves.length || count(crew.alive()))) || clock < DWELL) return
     // Someone still huddled in the dark: give the player a while to give them light.
     if (clock < PATIENCE && (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')) return
+    // The pay-off: walk up to the one who fell last and see them.
+    const last = !calm && paid !== stop + 1 && stoppedOne(fallen)
+    if (last && Math.hypot(last.x - body.x, last.z - body.z) < 16 && clearPath(body.x, body.z, last.x, last.z, .2)) {
+      paid = stop + 1
+      phase = 'payoff'
+      clock = 0
+      return
+    }
+    quiet(calm)
+  }
+
+  function payoff(dt) {
+    const m = stoppedOne(fallen), line = place.stops[stop].after
+    const before = clock
+    clock += dt
+    step(dt, 1)
+    if (!m) return quiet(false)
+    turn(dt, m)
+    // Let them finish falling before you come close.
+    if (clock > .8) {
+      approach(dt, m)
+      pose.pitch += (down(m) - pose.pitch) * Math.min(1, dt * 2.2)
+    }
+    if (line && before < 2.8 && clock >= 2.8) say(line)
+    if (clock > (line ? PAYOFF : 3.6)) quiet(false)
+  }
+
+  function quiet(calm) {
+    phase = 'fight'
     // They stop of their own accord, stand, and only watch.
     if (calm) for (const m of crew.members?.() || []) if (m.state !== 'stopped') Object.assign(m, { kind: 'frightened', state: 'lit', t: 0 })
     if (stop + 1 < place.stops.length) walk(stop + 1)
     else if (place.choice) meetOsei()
+    else if (place.deed && !deed) beginDeed()
     else finish()
   }
 
@@ -417,16 +600,17 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       shields(light)
       fade = Math.max(0, fade - dt / 1.2)
       shake = Math.max(0, shake - dt)
-      if (dip) {
-        const before = dip
-        dip = Math.max(0, dip - dt)
-        if (before > DIP / 2 && dip <= DIP / 2) {
-          crew.reset()
-          restarts++
-          clock = wave = hits = 0
-        }
+      reel = Math.max(0, reel - dt)
+      flinch = Math.max(0, flinch - dt)
+      if (held && (breath -= dt) <= 0) {
+        const s = held
+        held = null
+        throwLight(s.hand, s.tier, s.aim)
       }
-      if (phase === 'walk') {
+      // Held breath and hit-stop: the street waits, only the light moves.
+      if (freeze > 0 || held) freeze -= dt
+      else if (phase === 'walk') {
+        pose.pitch -= pose.pitch * Math.min(1, dt * 2)
         move(dt)
         speed = SPEED
         turn(dt, path[0] || place.stops[stop].look)
@@ -438,7 +622,12 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         }
       } else if (phase === 'fight') {
         turn(dt, place.stops[stop].look)
+        pose.pitch -= pose.pitch * Math.min(1, dt * 2)
         fight(dt)
+      } else if (phase === 'payoff') {
+        payoff(dt)
+      } else if (phase === 'deed') {
+        deedFrame(dt, events, light)
       } else if (phase === 'choice') {
         choice(dt, events)
       } else if (phase === 'intro') {
@@ -475,10 +664,52 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const open = !lean || clearPath(body.x, body.z, x, z, .2)
     pose.x = open ? x : body.x
     pose.z = open ? z : body.z
+    stepRound(dt)
     pose.y = EYE + (speed ? Math.sin(stride * 4.4) * .022 : 0) - (shake ? Math.sin(shake * 40) * shake * .08 : 0)
     pose.roll = -lean / LEAN * ROLL
-    const dim = Math.max(fade, taught?.dim || 0, dip ? 1 - Math.abs(dip - DIP / 2) / (DIP / 2) : 0, shake * 1.2)
-    return { pose, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting, speed, ghost: tarp() ? 'join' : taught?.ghost || null, ask: taught?.ask || null, teach: tarp() }
+    const dim = Math.max(fade, taught?.dim || 0, Math.min(.4, reel * .5), shake * .5)
+    // The flinch is in the picture only: your aim stays where you put it.
+    const settle = Math.exp(-dt * 8)
+    kick.pitch *= settle
+    kick.yaw *= settle
+    kick.roll *= settle
+    Object.assign(seen, pose)
+    seen.pitch += kick.pitch
+    seen.yaw += kick.yaw
+    seen.roll += kick.roll
+    light.flinch = Math.min(1, flinch / .45)
+    return { pose: seen, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting, speed, ghost: tarp() ? 'join' : taught?.ghost || null, ask: taught?.ask || null, teach: tarp(), still: !!held, goal: objective() }
+  }
+
+  // Walking, the view goes round whoever sits in the road.
+  function stepRound(dt) {
+    let want = 0
+    const rx = Math.cos(pose.yaw), rz = -Math.sin(pose.yaw)
+    for (const m of crew.members?.() || []) {
+      if (m.state !== 'stopped' && m.state !== 'lit' && m.state !== 'hidden') continue
+      const dx = m.x - body.x, dz = m.z - body.z, ahead = -dx * Math.sin(pose.yaw) - dz * Math.cos(pose.yaw), over = dx * rx + dz * rz
+      if (ahead < -1.2 || ahead > 3 || Math.abs(over) > 1.3 || phase === 'payoff') continue
+      want = (over > 0 ? -1 : 1) * (1.3 - Math.abs(over))
+    }
+    for (const way of [want, -want * 2, 0]) {
+      if (!way || clearPath(body.x, body.z, body.x + rx * way, body.z + rz * way, .2)) { want = way; break }
+    }
+    aside.x += (rx * want - aside.x) * Math.min(1, dt * 4)
+    aside.z += (rz * want - aside.z) * Math.min(1, dt * 4)
+    if (clearPath(body.x, body.z, pose.x + aside.x, pose.z + aside.z, .15)) {
+      pose.x += aside.x
+      pose.z += aside.z
+    }
+  }
+
+  // One goal, always: where you are going, what is in the way, what the place wants.
+  function objective() {
+    if (!place) return ''
+    if (phase === 'walk') return place.goal || ''
+    if (phase === 'deed') return deed.done < 1 ? deed.goal : ''
+    if (phase !== 'fight') return ''
+    const n = count(crew.alive())
+    return n ? 'Turn them away \u00b7 ' + n : ''
   }
 
   function lampFrame(dt, events, light) {
@@ -504,6 +735,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   function receiver(aim) {
     if (phase === 'lamp') return true
     if (phase === 'choice') return !choosing.chosen && towards(choosing.at, aim, 16)
+    if (phase === 'deed') return deed.verb === 'give' && deed.done < 1 && towards(deed, aim, 18)
     return !!(intro?.receiver(aim, pose) || crew.receiver?.(eye(), aimDir(pose, aim)))
   }
   function targets() {
@@ -519,7 +751,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   enter(save.place)
   const api = {
     update, receiver, targets,
-    get state() { return { place: index, id: place?.id || 'great-lamp', stop, phase: phase === 'lamp' ? 'lamp-' + ending.phase : phase, wave, hits, restarts, done, pose, choosing: choosing?.at } },
+    get state() { return { place: index, id: place?.id || 'great-lamp', stop, phase: phase === 'lamp' ? 'lamp-' + ending.phase : phase, wave, hits, restarts, done, pose, choosing: choosing?.at, deed } },
     get save() { return save },
     dispose() {
       dismiss()

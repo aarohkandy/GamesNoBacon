@@ -8,7 +8,7 @@ from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAD = 45
-LOOK = dict(bright=(.47, 2.0), lamp=(.30, 4.0), screen=(.24, 8.0), window=(.42, 3.0))   # mean level, noise (of 255)
+LOOK = dict(bright=(.47, 2.0), lamp=(.30, 4.0), screen=(.24, 8.0), window=(.42, 3.0), dim=(.13, 12.0))   # mean level, noise (of 255)
 SLOW = 6   # y4m frame rate: the harness slows the page clock by 30/6 to match
 
 

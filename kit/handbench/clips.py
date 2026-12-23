@@ -3,6 +3,8 @@ Positions are metres in the person's frame: x + = person's LEFT, y - = toward th
 person is seated; shoulders are about z 1.55, the webcam sits near y -0.85, z 1.55).
 Each hand follows keys (t, {pos, curl, point, palm, spread}); between keys everything eases."""
 
+import random
+
 FPS = 30
 UP = {'right': (-.21, -.30, 1.50), 'left': (.21, -.30, 1.50)}     # hands up, ready
 DOWN = {'right': (-.27, -.22, 1.14), 'left': (.27, -.22, 1.14)}   # in the lap, out of the picture
@@ -212,13 +214,127 @@ def m_leave(r, l, a):
     l.down(.6)
 
 
-MOTIONS = {'slow': m_slow, 'fast': m_fast, 'stillmove': m_still_move, 'toward': m_toward, 'sideup': m_side_up,
+def move_throw(track, a, open_s, direction, hold=.45, size=1.0, start_at=None):
+    """A throw the way people really do it: the fist opens while the whole hand whips one way."""
+    base = start_at or UP[track.side]
+    track.to(.26, curl=FIST, pos=base)
+    closed = track.t
+    track.hold(hold)
+    s = track.sign
+    dx, dy, dz = {'forward': (0, -.13, 0), 'out': (s * .15, -.04, 0), 'in': (-s * .13, -.05, 0), 'up': (0, -.03, .15),
+                  'down': (0, -.05, -.15), 'upout': (s * .10, -.05, .11), 'still': (0, -.015, .01)}[direction]
+    dx, dy, dz = dx * size, dy * size, dz * size
+    start = track.t
+    track.to(open_s, ease='throw', curl=OPEN, spread=1.0, pos=(base[0] + dx, base[1] + dy, base[2] + dz))
+    a.append(dict(type='burst', hand=track.side, kind=direction, t_close=closed, t_start=start,
+                  t_open=start + open_s * .45, t_end=track.t, open_ms=round(open_s * 1000)))
+    track.hold(.4)
+    track.to(.35, curl=.12, spread=.4, pos=base)
+    track.hold(.3)
+
+
+def m_dirs(r, l, a, order=(('forward', .1), ('out', .12), ('up', .11), ('down', .12), ('in', .13), ('upout', .1))):
+    r.up(.6)
+    l.until(.2)
+    l.up(.6)
+    for i, (d, s) in enumerate(order):
+        for track in ((r, l) if i % 2 else (l, r)):
+            other = l if track is r else r
+            track.until(other.t)
+            move_throw(track, a, s, d)
+
+
+def m_dirs2(r, l, a):
+    m_dirs(r, l, a, (('out', .08), ('down', .09), ('upout', .16), ('in', .09), ('up', .08), ('forward', .2)))
+
+
+def m_one(r, l, a):
+    """One hand only (the other in the lap), throws every way, then it leaves and comes back."""
+    r.up(.6)
+    for d, s in (('forward', .1), ('out', .1), ('up', .12), ('down', .1), ('in', .11), ('forward', .07), ('upout', .14), ('still', .12)):
+        move_throw(r, a, s, d, hold=.35)
+    r.down(.5)
+    r.hold(1.0)
+    r.up(.5)
+    move_throw(r, a, .1, 'forward', hold=.3)
+
+
+def m_cross(r, l, a):
+    """Hands pass each other, stay crossed, throw, and come back."""
+    r.up(.6)
+    l.up(.6)
+    r.hold(.6)
+    l.hold(.6)
+    r.to(.6, pos=(.10, -.36, 1.56))
+    l.to(.6, pos=(-.10, -.26, 1.44))
+    r.hold(.5)
+    l.hold(.5)
+    r.to(.6, pos=(.22, -.34, 1.56))
+    l.to(.6, pos=(-.22, -.28, 1.46))
+    move_throw(r, a, .12, 'forward', start_at=(.22, -.34, 1.56))
+    l.until(r.t)
+    r.to(.6, pos=UP['right'])
+    l.to(.6, pos=UP['left'])
+    for t in (l, r):
+        other = l if t is r else r
+        t.until(other.t)
+        move_throw(t, a, .1, 'forward')
+
+
+def m_fists_move(r, l, a):
+    """Closed fists carried about, dropped to the lap, waved: nothing may fire."""
+    r.up(.6)
+    l.up(.6)
+    r.to(.3, curl=FIST)
+    l.to(.3, curl=FIST)
+    for rp, lp, s in (((-.31, -.30, 1.45), (.31, -.30, 1.45), .4), ((-.10, -.34, 1.62), (.10, -.34, 1.62), .25),
+                      ((-.30, -.40, 1.62), (.30, -.22, 1.42), .2), ((-.14, -.24, 1.40), (.14, -.40, 1.66), .15),
+                      ((-.26, -.31, 1.52), (.26, -.31, 1.52), .15)):
+        r.to(s, ease='linear', pos=rp)
+        l.to(s, ease='linear', pos=lp)
+    r.hold(.5)
+    l.hold(.5)
+    r.down(.5)
+    l.down(.5)
+    r.hold(.8)
+    l.hold(.8)
+    r.up(.5, curl=FIST)
+    l.up(.5, curl=FIST)
+    r.hold(.6)
+    l.hold(.6)
+
+
+def m_talk(r, l, a, seconds=40, seed=3):
+    """A person talking with their hands: any pose, any speed, fingers never thrown from a held fist."""
+    rng = random.Random(seed)
+    while min(r.t, l.t) < seconds:
+        for track in (r, l):
+            track.until(min(r.t, l.t))
+        for track in (r, l):
+            s = track.sign
+            if rng.random() < .15:
+                track.down(rng.uniform(.3, .8))
+            else:
+                pos = (s * rng.uniform(.05, .34), rng.uniform(-.42, -.2), rng.uniform(1.25, 1.66))
+                curl = rng.choice((OPEN, .15, RELAXED, RELAXED, .5, .62))
+                turn = rng.choice(((0, -1, 0), (-.7, -.7, 0), (.7, -.7, 0), (0, -.3, 1), (0, 1, .3)))
+                track.to(rng.uniform(.18, .9), ease=rng.choice(('smooth', 'throw', 'linear')), pos=pos, curl=curl,
+                         palm=turn, spread=rng.uniform(0, 1))
+            track.hold(rng.uniform(0, .5))
+
+
+def m_talk2(r, l, a):
+    m_talk(r, l, a, 40, 11)
+
+
+MOTIONS = {'dirs': m_dirs, 'dirs2': m_dirs2, 'one': m_one, 'cross': m_cross, 'fists': m_fists_move, 'talk': m_talk,
+           'talk2': m_talk2, 'slow': m_slow, 'fast': m_fast, 'stillmove': m_still_move, 'toward': m_toward, 'sideup': m_side_up,
            'loose': m_loose, 'shieldbig': m_shield_big, 'relaxed': m_relaxed, 'face': m_face, 'leave': m_leave}
 
 
-def clip(motion, light='bright', skin='light', body='body_male', size=(640, 480), clutter=1, tag=None, sleeves=False):
+def clip(motion, light='bright', skin='light', body='body_male', size=(640, 480), clutter=1, tag=None, sleeves=False, back=0.0):
     return dict(name=tag or f'{motion}-{light}-{skin}' + ('-hd' if size[0] > 640 else ''), motion=motion,
-                light=light, skin=skin, body=body, size=size, clutter=clutter, sleeves=sleeves)
+                light=light, skin=skin, body=body, size=size, clutter=clutter, sleeves=sleeves, back=back)
 
 
 FIRST = [
@@ -237,7 +353,18 @@ MORE = [
     clip('shieldbig', 'screen', 'light', 'body_male'), clip('relaxed', 'screen', 'dark', 'body_male'),
     clip('face', 'lamp', 'light', 'body_female', (1280, 720)), clip('leave', 'bright', 'light', 'body_female'),
 ]
-CLIPS = {c['name']: c for c in FIRST + MORE}
+# Round 2: every direction, crossing, one hand, other distances (back = metres further than an arm), dim rooms,
+# and long talking clips that must never fire.
+WIDE = [
+    clip('dirs'), clip('dirs', 'lamp', 'dark', 'body_female', sleeves=True), clip('dirs', 'dim', 'light', 'body_female'),
+    clip('dirs', 'screen', 'light', back=.3, tag='dirs-screen-far'), clip('dirs2', 'window', 'dark'),
+    clip('dirs2', 'bright', 'light', 'body_female', back=-.2, tag='dirs2-bright-near'), clip('dirs2', 'dim', 'dark', sleeves=True),
+    clip('one', 'bright', 'light', 'body_female'), clip('one', 'screen', 'dark'), clip('one', 'lamp', 'light', back=.25, tag='one-lamp-far'),
+    clip('cross', 'bright'), clip('cross', 'screen', 'light', 'body_female', sleeves=True),
+    clip('fists', 'lamp', 'light'), clip('fists', 'dim', 'dark', 'body_female'),
+    clip('talk', 'bright'), clip('talk2', 'screen', 'dark', 'body_female', sleeves=True), clip('talk', 'lamp', 'light', 'body_female', clutter=2),
+]
+CLIPS = {c['name']: c for c in FIRST + MORE + WIDE}
 
 
 def build(name):
