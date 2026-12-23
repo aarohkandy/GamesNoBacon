@@ -245,7 +245,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   // The last thing a place asks of your light. It is only claimed done when you did it.
   function beginDeed() {
-    const want = place.deed, at = facing(place.stops[stop], 3.6)
+    // In front of where you now stand, not of where the stop was: you walked in to see them.
+    const want = place.deed, at = facing({ at: body, look: place.stops[stop].look }, 2.8)
     const lamp = makeLantern()
     let glass = /** @type {any} */ (null)
     lamp.traverse(node => {
@@ -253,10 +254,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       if (mesh.isMesh && mesh.material.emissive?.getHex()) glass = mesh.material = mesh.material.clone()
     })
     lamp.position.set(at.x, .34, at.z)
-    lamp.scale.setScalar(1.15)
+    lamp.scale.setScalar(1.6)
     theatre()?.add(lamp)
     deed = { ...want, x: at.x, z: at.z, lamp, glass, done: 0, after: 0, tick: 0 }
-    if (glass) glass.emissiveIntensity = .04
+    if (glass) glass.emissiveIntensity = .2
     beacon?.position.set(at.x, .6, at.z)
     phase = 'deed'
     clock = 0
@@ -288,7 +289,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       }
       // it warms as you go
       const warm = Math.min(1, d.done)
-      if (d.glass) d.glass.emissiveIntensity = .04 + warm * warm * .5
+      if (d.glass) d.glass.emissiveIntensity = .2 + warm * warm * .6
       if (beacon) beacon.intensity = warm * warm * 1.5
       if (d.done >= 1) {
         d.after = clock

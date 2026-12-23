@@ -151,7 +151,7 @@ const TRACER = new THREE.Color(1.1, 0.62, 0.26)
 const SPARK = new THREE.Color(4, 2.2, 0.7)
 const DUST = new THREE.Color(0.11, 0.1, 0.095)
 const HOLE = new THREE.Color(0.035, 0.03, 0.027)
-const CLOTH = new THREE.Color(0.17, 0.135, 0.11)
+const CLOTH = new THREE.Color(0.36, 0.31, 0.27)
 const SPRAY = new THREE.Color(0.68, 0.72, 0.78)
 const SMOKE = new THREE.Color(0.24, 0.245, 0.255)
 
@@ -251,9 +251,9 @@ function createTags(root) {
         .multiplyScalar(wisp ? .55 : 1.1 + Math.random() * 1.6)
       velocity.y += wisp ? .2 : .6
       particles.push({
-        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .9 : .8, age: 0,
-        life: wisp ? .42 + Math.random() * .25 : .18 + Math.random() * .18,
-        size: wisp ? .2 : .012
+        start, velocity, wisp, color: wisp ? CLOTH : SPRAY, alpha: wisp ? .72 : .85, age: 0,
+        life: wisp ? .45 + Math.random() * .25 : .2 + Math.random() * .18,
+        size: wisp ? .3 : .02
       })
     }
   }
