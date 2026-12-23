@@ -252,8 +252,6 @@ def headscarf():
     c = np.array((0, 4.0, 0)); d = Q - c; d /= np.linalg.norm(d, axis=1)[:, None]
     fold = .18 * np.sin(Q[:, 0] * 1.9 + Q[:, 1]) * np.sin(Q[:, 2] * 1.4 - Q[:, 1] * .7)
     Q += d * (.55 + .5 * smooth(.0, 3.0, h[used]) + fold)[:, None]
-    cloth = material(f'headscarf_{role}', None, rough=.95)
-    cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*ROLES[role]['headscarf'], 1)
     F = [[r[i] for i in f] for f in sel]
     # whole faces leave a stair-stepped hem: relax the open edge along itself
     count = {}
@@ -266,7 +264,33 @@ def headscarf():
     for _ in range(8):
         Q0 = Q.copy()
         for i, near in hem.items(): Q[i] = .5 * Q0[i] + .5 * Q0[near].mean(axis=0)
-    make('headscarf', Q, F, np.zeros((sum(map(len, F)), 2)), cloth, {}, weights(Q, np.zeros(len(Q))))
+    # cloth, all in two maps: soft folds that run back to a knot at the nape, a weave, and a faded colour
+    ax = np.array((0, -1.5, -9.0)) - c; ax /= np.linalg.norm(ax)
+    up = np.array((0, 1.0, 0)) - ax * ax[1]; up /= np.linalg.norm(up); right = np.cross(up, ax)
+    q = Q - c; q /= np.linalg.norm(q, axis=1)[:, None]
+    uv = np.stack([np.arctan2(q @ right, q @ up) / (2 * np.pi) + .5, np.arccos(np.clip(q @ ax, -1, 1)) / np.pi], 1)
+    per = []
+    for f in F:
+        a = uv[f].copy()
+        if np.ptp(a[:, 0]) > .5: a[a[:, 0] < .5, 0] += 1
+        per.append(a)
+    W, H, R = 1024, 512, 9.5  # texels, and the skull's radius in cm
+    u, w = np.meshgrid((np.arange(W) + .5) / W, 1 - (np.arange(H) + .5) / H)  # row 0 of the image is v = 1
+    psi, th = (u - .5) * 2 * np.pi, w * np.pi
+    ph = 7 * psi + 1.3 * np.sin(2 * th + psi) + .5 * np.sin(3 * psi)
+    fold = np.sin(ph) + .28 * np.sin(2 * ph + 1.0)
+    weave = np.sin(2 * np.pi * u * 128) * np.sin(2 * np.pi * w * 64)
+    height = .34 * fold * smooth(.25, .9, th) * (.75 + .25 * np.sin(2 * psi + 3 * th)) + .016 * weave
+    dx = np.gradient(height, axis=1) / (2 * np.pi * R * np.maximum(np.sin(th), .2) / W)
+    dy = -np.gradient(height, axis=0) / (np.pi * R / H)
+    n = np.stack([-dx, -dy, np.ones_like(dx)], 2); n /= np.linalg.norm(n, axis=2)[..., None]
+    base = np.array(ROLES[role]['headscarf']) * .68
+    base = base * .72 + base.mean() * .28  # washed out
+    patch = np.sin(5 * psi + 4 * np.sin(3 * th)) * np.sin(7 * th + 2 * np.sin(4 * psi))
+    shade = (1 + .13 * patch) * (1 - .2 * np.clip(-fold, 0, 1) * smooth(.25, .9, th)) * (1 + .07 * weave)
+    col = np.clip(base[None, None] * shade[..., None], 0, 1) ** (1 / 2.2)
+    cloth = material(f'headscarf_{role}', save(col, 'headscarf_col'), save(n * .5 + .5, 'headscarf_nrm', jpg=False), rough=.9)
+    make('headscarf', Q, F, np.concatenate(per), cloth, {}, weights(Q, np.zeros(len(Q))))
 
 if 'headscarf' in ROLES[role]: headscarf()
 

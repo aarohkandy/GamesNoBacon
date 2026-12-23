@@ -233,7 +233,8 @@ function extendNeck(model, headBone) {
 // Every coat vertex under the new piece (its outer edge less 1 cm) lies 8 mm below its surface, fading over
 // 3 cm to nothing at the edge, and there it moves with the new piece. Nothing is cut, and nothing outside the
 // footprint is touched, so the shoulders stay whole.
-function press({ worn, inverse, axisZ }, profiles, first, weightAt) {
+// With lapels on top (Mara), only the coat's neck opening gives way in front.
+function press({ worn, inverse, axisZ }, profiles, first, weightAt, lapels) {
   const p = new THREE.Vector3(), delta = new THREE.Vector3(), toLocal = new THREE.Matrix3()
   for (const { mesh, P, under: flesh } of worn) {
     let geometry = null, indices, weights
@@ -243,7 +244,9 @@ function press({ worn, inverse, axisZ }, profiles, first, weightAt) {
       p.fromArray(P, i * 3)
       const z = p.z - axisZ(p.y), r = Math.hypot(p.x, z), theta = Math.atan2(p.x, z)
       const profile = profiles[((Math.round((theta / TAU + .5) * SEG) % SEG) + SEG) % SEG]
-      const last = profile.length - 4, edge = profile[last][0] - .01
+      const last = profile.length - 4
+      let edge = profile[last][0] - .01
+      if (lapels && !flesh) edge = lerp(profile[0][0] + .062, edge, smoothstep(Math.abs(theta), 1, 1.7))
       const f = 1 - smoothstep(r, edge - .03, edge)
       if (f <= 0) continue
       // the nearest point of the outer surface, and how far below it (towards the neck or the body) we are
@@ -369,6 +372,8 @@ export function fitCollar(model, who) {
     points.push([reach + .004, y - .007], [reach - .004, y - .02], [reach - .025, y - .045])
     return points
   })
+  // Mara's scarf runs under her lapels: in front it sinks below them, so their own clean edge is the border
+  if (style.wraps) profiles.forEach((p, i) => { const fore = 1 - smoothstep(Math.abs(theta(i)), 1, 1.7); for (let j = 3 + LIP + WALL; j < p.length; j++) p[j][1] -= .016 * fore * smoothstep(p[j][0], neckR[i] + .03, neckR[i] + .055) })
   // even out spikes left by torn geometry underneath
   const rows = profiles[0].length
   for (let j = 2; j < rows; j++) {
@@ -457,7 +462,7 @@ export function fitCollar(model, who) {
   }
   // the clothes underneath give way to the new piece (Sil's coat only needs its neckline pressed down)
   if (who === 'sil') tuck(body, profiles, LIP + 2 + WALL)
-  else press(body, profiles, 2 + (LIP >> 1), (x, y, z, row) => weightAt(x, y, z, hugs(row)))
+  else press(body, profiles, 2 + (LIP >> 1), (x, y, z, row) => weightAt(x, y, z, hugs(row)), style.wraps)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))

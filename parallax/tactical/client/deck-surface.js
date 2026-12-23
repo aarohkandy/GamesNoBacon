@@ -170,11 +170,13 @@ const glints = /* glsl */`
       vec2 way=l.xz-cameraPosition.xz;
       float reach=max(length(way),.001);
       way/=reach;
-      vec2 rel=floorXZ-mix(cameraPosition.xz,l.xz,cameraPosition.y/(cameraPosition.y+l.y))+ripple*.3;
-      float along=dot(rel,way)/(.7+reach*.17), across=dot(rel,vec2(-way.y,way.x))/(.11+reach*.011);
+      vec2 rel=floorXZ-mix(cameraPosition.xz,l.xz,cameraPosition.y/(cameraPosition.y+l.y))+ripple*.3+settBump*.22;
+      float along=dot(rel,way)/(.45+reach*.085), across=dot(rel,vec2(-way.y,way.x))/(.055+reach*.006);
       glint+=l.w*exp(-along*along-across*across);
     }
-    outgoingLight+=vec3(1.,.5,.19)*glint*.2*(.12+.88*max(puddle,soaked*.55))*(.35+1.3*aggregate.a);
+    // The joints between the stones break it up.
+    float stones=1.-.85*smoothstep(.12,.5,length(settBump))*(1.-puddle);
+    outgoingLight+=vec3(1.,.5,.19)*min(glint,1.)*.19*stones*(.12+.88*max(puddle,soaked*.55))*(.3+1.4*aggregate.a);
   }
 `
 

@@ -137,10 +137,9 @@ function grasp({ knuckle, forward, palm, thumb, around = null, curl = null }) {
     }
     pose(bones, angles.map(a => bend(spread, a * deg)))
   }
-  // The firing thumb is aimed in gun space so it lies along the grip; the support
-  // thumb is given in hand space.
+  // Thumbs are aimed in gun space, so they lie along the wood whatever the wrist does.
   const local = new THREE.Quaternion().setFromRotationMatrix(place).invert()
-  pose(chain('thumb'), thumb.map(d => curl ? V(...d).normalize().applyQuaternion(local) : V(...d).normalize()))
+  pose(chain('thumb'), thumb.map(d => V(...d).normalize().applyQuaternion(local)))
 
   // Linear blend skinning of one bind-space point, then into gun space.
   function skin(point, normal, i, out, lean) {
@@ -192,7 +191,7 @@ function grasp({ knuckle, forward, palm, thumb, around = null, curl = null }) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
   // Everything behind the wrist is under the coat sleeve.
-  const behind = k => glove.position[k * 3 + 1] < -2000
+  const behind = k => glove.position[k * 3 + 1] < -2300
   const kept = []
   for (let i = 0; i < glove.index.length; i += 3) {
     const tri = glove.index.subarray(i, i + 3)
@@ -215,7 +214,7 @@ function mirrored(spec) {
   const flip = v => v && [-v[0], v[1], v[2]]
   const hand = grasp({
     ...spec, knuckle: flip(spec.knuckle), forward: flip(spec.forward), palm: flip(spec.palm),
-    around: spec.around && { ...spec.around, at: flip(spec.around.at) },
+    around: spec.around && { ...spec.around, at: flip(spec.around.at) }, thumb: spec.thumb.map(flip),
   })
   const { position, normal } = hand.geometry.attributes
   for (let i = 0; i < position.count; i++) {
@@ -243,9 +242,11 @@ function firing({ grip: [gy, gz], w = 0.018 }) {
 // Support hand under a fore-end: [z, underside y, half width, top y].
 function cradle([fz, bottom, w, top]) {
   return mirrored({
-    knuckle: [w * 0.55, bottom - 0.021, fz - 0.008], forward: [1, 0.12, -0.55], palm: [0, 1, 0.05],
+    // Knuckles low on the far side, so the fingertips come up over the wood into view.
+    knuckle: [w + 0.005, Math.min(bottom - 0.002, top - 0.046), fz - 0.008], forward: [1, 0.35, -0.45], palm: [-0.35, 1, 0.05],
     around: { at: [0, (bottom + top) / 2, fz], half: [w, (top - bottom) / 2 + 0.004, 0.14], round: 0.012 },
-    thumb: [[0.62, 0.62, 0.48], [0.38, 0.8, 0.46], [0.12, 0.96, 0.26]],
+    // Up the near face and forward along it.
+    thumb: [[-0.25, 0.75, -0.6], [0.1, 0.45, -0.89], [0.3, 0.2, -0.93]],
   })
 }
 
@@ -330,24 +331,24 @@ function cloth(z0, z1, radius, material, folds, rows = 60) {
   return new THREE.Mesh(g, weaponMaterials()[material])
 }
 
-const bulk = z => THREE.MathUtils.lerp(0.033, 0.062, THREE.MathUtils.smoothstep(z, 0.02, 0.45))
+const bulk = z => THREE.MathUtils.lerp(0.028, 0.042, THREE.MathUtils.smoothstep(z, 0.03, 0.4))
 let sleeveParts
 
 export function createSleeve() {
   if (!sleeveParts) {
     const trim = new Build()
-    for (const z of [0, 0.024]) trim.ball('brass', 0.0062, 0, bulk(z) * 0.94 + 0.007, z)
-    trim.box('wool', 0.02, 0.006, 0.062, 0, bulk(0.012) * 0.94 + 0.004, 0.012, 0.002, null, 0.7)
+    for (const z of [0.042, 0.06]) trim.ball('brass', 0.0045, 0, bulk(z) * 0.94 + 0.0055, z)
     const merged = parts => new THREE.Mesh(mergeGeometries(parts.map(p => p.geometry)), parts[0].material)
     sleeveParts = [
-      merged([cloth(-0.014, 0.62, bulk, 'wool', z => 0.0035 + 0.007 * Math.exp(-(((z - 0.3) / 0.11) ** 2)), 150),
+      // Smooth along the forearm, bunched only where the elbow bends.
+      merged([cloth(0.028, 0.62, bulk, 'wool', z => 0.0007 + 0.0065 * Math.exp(-(((z - 0.29) / 0.085) ** 2)), 150),
       // Turned-back cuff with stitched welts.
-      cloth(-0.016, 0.04, z => bulk(z) + 0.0048, 'wool', () => 0.0008, 10),
-      cloth(-0.019, -0.012, z => bulk(z) + 0.0064, 'wool', () => 0, 2),
-      cloth(0.036, 0.043, z => bulk(z) + 0.0064, 'wool', () => 0, 2)]),
-      merged([cloth(0.132, 0.184, z => bulk(z) + 0.0075, 'armA', () => 0.0032, 24),
-      cloth(0.136, 0.141, z => bulk(z) + 0.0078, 'armA', () => 0.0004, 2),
-      cloth(0.175, 0.18, z => bulk(z) + 0.0078, 'armA', () => 0.0004, 2)]),
+      cloth(0.026, 0.074, z => bulk(z) + 0.0018, 'wool', () => 0.0005, 10),
+      cloth(0.025, 0.03, z => bulk(z) + 0.0028, 'wool', () => 0, 2),
+      cloth(0.072, 0.077, z => bulk(z) + 0.003, 'wool', () => 0, 2)]),
+      merged([cloth(0.168, 0.205, z => bulk(z) + 0.0062, 'armA', () => 0.0022, 24),
+      cloth(0.171, 0.175, z => bulk(z) + 0.0065, 'armA', () => 0.0004, 2),
+      cloth(0.198, 0.202, z => bulk(z) + 0.0065, 'armA', () => 0.0004, 2)]),
       trim.build('sleeve/trim'),
     ]
   }

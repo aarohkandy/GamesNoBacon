@@ -29,7 +29,8 @@ export const LAMP = Object.freeze({ x: 2.1, y: LENS_Y, z: -4.2 })
 function sky(shared) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: shared,
-    vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    // Drawn after everything solid, at the far plane: only the sky that shows is shaded.
+    vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww; }',
     fragmentShader: `uniform float dawn, clock; uniform vec3 haze; varying vec3 d;
       ${NOISE}
       ${DAWN}
@@ -89,14 +90,14 @@ function sky(shared) {
   }))
   mesh.name = 'Meridian / sky'
   mesh.frustumCulled = false
-  mesh.renderOrder = -10
+  mesh.renderOrder = 10
   return mesh
 }
 
 // Black harbour water: a mirror broken by wind ripple, so every lamp becomes a long trembling stroke.
 function sea(shared) {
   const water = new Reflector(new THREE.PlaneGeometry(1100, 1100), {
-    textureWidth: 960, textureHeight: 540, multisample: 0, clipBias: .003,
+    textureWidth: 720, textureHeight: 405, multisample: 0, clipBias: .003,
     shader: {
       name: 'MeridianSea',
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 },

@@ -3,7 +3,7 @@ import { botInput } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
-import { movePlayer, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
+import { movePlayer, moveToContact, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
   buy: 15, live: 95, end: 5, finished: 10, link: 3, unlink: 4,
@@ -554,6 +554,24 @@ function moveTram(g, dt) {
   }
 }
 
+// Bodies are soft circles: overlapping players ease apart along the floor. moveToContact
+// keeps the push out of walls, and the cap is a quarter of running speed, so nobody can
+// hold a doorway shut. Team mates give way half as hard, to slide past each other.
+function separate(g, dt) {
+  const alive = g.players.filter(p => p.alive)
+  for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) {
+    const a = alive[i], b = alive[j]
+    if (Math.abs(a.y - b.y) > 1) continue
+    let dx = b.x - a.x, dz = b.z - a.z
+    const d = Math.hypot(dx, dz)
+    if (d >= .7) continue
+    if (d < 1e-4) { dx = 1; dz = 0 } else { dx /= d; dz /= d }
+    const push = Math.min((.7 - d) / 2, 1.5 * dt) * (a.team === b.team ? .5 : 1)
+    moveToContact(a, a.x - dx * push, a.y, a.z - dz * push)
+    moveToContact(b, b.x + dx * push, b.y, b.z + dz * push)
+  }
+}
+
 export function step(g, inputs = new Map(), dt = 1 / 60) {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new RangeError('Expected a 0–100 ms step')
   activate(g)
@@ -586,6 +604,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     tickPlayer(g, p, input, dt)
     if (g.phase === 'end' || g.phase === 'finished') return
   }
+  separate(g, dt)
   if (g.phase !== 'live') return
   if (!g.players.some(p => p.team === 'b' && p.alive)) finish(g, 'a', 'Tide eliminated')
   else if (!g.device && !g.players.some(p => p.team === 'a' && p.alive)) finish(g, 'b', 'Ember eliminated')

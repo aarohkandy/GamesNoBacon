@@ -356,8 +356,8 @@ let daylight = null, litFor, tram
 
 // A far train crosses the empty sky top left, so that corner is never just black.
 function farTram(scene) {
-  const car = new THREE.Group(), glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, .8) })
-  const pane = new THREE.PlaneGeometry(.55, .36)
+  const car = new THREE.Group(), glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, .27, .09) })
+  const pane = new THREE.PlaneGeometry(.42, .3)
   for (let i = 0; i < 9; i++) {
     const window = new THREE.Mesh(pane, glass)
     window.position.x = i * .8 + Math.floor(i / 3) * .7

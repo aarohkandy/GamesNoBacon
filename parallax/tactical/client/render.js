@@ -21,7 +21,7 @@ import { createEffects } from './effects.js'
 const { damp, lerp } = THREE.MathUtils
 const presets = {
   low: { density: .8, shadow: 1024, budget: 1280 * 800 },
-  medium: { density: 1.15, shadow: 2048, budget: 1920 * 1080 },
+  medium: { density: 1.15, shadow: 2048, budget: 1440 * 810 },
   high: { density: 1.75, shadow: 4096, budget: 2560 * 1440 }
 }
 const city = mapId === 'ridge'
@@ -70,16 +70,22 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   const matrix = new THREE.Matrix4()
   const body = new THREE.Sphere(new THREE.Vector3(), 1.5)
   const state = { time: 0, viewId: -1, height: 1.55, footY: 0, kick: 0, roll: 0, stride: 0, bob: 0, zoom: 0 }
-  let currentQuality=quality, reduced=false
+  let currentQuality=quality, reduced=false, pixelLimit=0
   let preset
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
-    const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt((reduced ? 650000 : preset.budget) / (w * h)))
+    const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity) / (w * h)))
     renderer.setPixelRatio(pixelRatio)
     renderer.setSize(w, h, false)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()
     hands.updateProjectionMatrix()
+  }
+  // CAMERA QUALITY HOOK (webcam seat): most pixels to draw while the camera drives the hands, 0 for no extra limit.
+  function limit(pixels) {
+    if (pixels === pixelLimit) return
+    pixelLimit = pixels
+    resize()
   }
   function settings(newQuality) {
     const next = presets[newQuality]
@@ -248,7 +254,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     pods.show(origin)
     return pods
   }
-  return { draw, walk, warm, world: { scene, camera, overlay, flash }, shot, settings, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
+  return { draw, walk, warm, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     width:canvas.width,height:canvas.height,quality:currentQuality,conserving:reduced}) }
 }
 

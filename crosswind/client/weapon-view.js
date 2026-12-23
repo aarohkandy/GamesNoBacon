@@ -14,7 +14,7 @@ const zAxis = new THREE.Vector3(0, 0, 1)
 // back, radians up, decay. grip: firing hand [y, z]. fore: [z, underside,
 // half width, finger top]. magHand: support hand travel to the magazine.
 const poses = {
-  pulse: { hip: [0.15, -0.135, -0.62], eye: 0.45, oneHand: true, elbow: [-0.3, -0.44, -0.3], kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], magHand: [0.035, -0.07, 0.03] },
+  pulse: { hip: [0.15, -0.135, -0.62], eye: 0.45, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], magHand: [0.035, -0.07, 0.03] },
   gust: { hip: [0.19, -0.2, -0.63], eye: 0.33, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.115], fore: [-0.2, -0.042, 0.023, 0.006], magHand: [0, -0.15, 0.15] },
   vector: { hip: [0.2, -0.215, -0.63], eye: 0.37, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.068, 0.118], fore: [-0.23, -0.022, 0.025, 0.026], magHand: [0, -0.15, 0.17] },
   prism: { hip: [0.2, -0.22, -0.64], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.055, 0.14], fore: [-0.24, -0.03, 0.024, 0.02], magHand: [0, -0.055, 0.22] },
@@ -213,9 +213,12 @@ export function createPeriodView(camera) {
   }
 
   // Wrist rides on the gun; the elbow stays with the body.
-  function dress(arm, hand, wrist, ex, ey, ez) {
+  // With `from` the three numbers are the way to the elbow; without, where it is.
+  function dress(arm, hand, wrist, ex, ey, ez, from) {
     arm.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)
-    elbow.set(ex, ey, ez).sub(arm.position).normalize()
+    elbow.set(ex, ey, ez)
+    if (!from) elbow.sub(arm.position)
+    elbow.normalize()
     arm.quaternion.setFromUnitVectors(zAxis, elbow)
   }
 
@@ -376,8 +379,8 @@ export function createPeriodView(camera) {
     // The lone firing arm reaches out far enough to show its armband.
     if (pose.oneHand) dress(rightArm, rightHand, hands.right.wrist, 0.37, -0.31, -0.2)
     else dress(rightArm, rightHand, hands.right.wrist, 0.36, -0.52, 0.02)
-    const [ex, ey, ez] = pose.elbow ?? [-0.46, -0.4, -0.27]
-    dress(leftArm, leftHand, hands.left.wrist, ex - 0.04 * reach, ey - 0.1 * out, ez)
+    // Support elbow down and out, so the forearm leaves the bottom of the view at once.
+    dress(leftArm, leftHand, hands.left.wrist, -0.6 - 0.05 * reach, -0.65 - 0.15 * out, 0.45, true)
 
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0
     scope.visible = scoped > 0.01

@@ -9,6 +9,7 @@ import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
 import { stillShadows } from './still-shadows.js'
+import { breathe, compileAll, uploadAll } from './loading.js'
 
 const { damp, lerp } = THREE.MathUtils
 const presets = {
@@ -41,9 +42,11 @@ export function createAimFeedback(baseFov) {
   return { info, update }
 }
 
-export async function createRenderer(canvas, quality) {
+export async function createRenderer(canvas, quality, progress = (_done, _doing) => {}) {
   // Ask for the players now, so their files arrive while the arena is being built.
   const humans = loadHumans()
+  progress(.04, 'reading the city')
+  await breathe()
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !storm || quality !== 'low', powerPreference: 'high-performance' })
   renderer.autoClear = false
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -77,7 +80,7 @@ export async function createRenderer(canvas, quality) {
   let weather, district
   if (storm) {
     const { stageStorm } = await import('./storm-scene.js')
-    district = await stageStorm(renderer, scene, camera, overlay, key, hemi, fill, quality)
+    district = await stageStorm(renderer, scene, camera, overlay, key, hemi, fill, quality, progress)
   } else if (alpine) {
     const [{ buildRidge, configureRidgeLighting }, { buildAlpine }] = await Promise.all([
       import('./ridge.js'), import('./alpine.js')
@@ -108,6 +111,7 @@ export async function createRenderer(canvas, quality) {
     weather = buildScenery(scene, quality)
     configureCapeLighting(scene, overlay, key, hemi, renderer)
   }
+  progress(.3, 'calling the squads')
   await humans
   const rim = new THREE.DirectionalLight(storm ? 0xafcdf9 : 0xc4e1ff, .68)
   if (storm) rim.position.set(2, 5, 3)
@@ -171,8 +175,12 @@ export async function createRenderer(canvas, quality) {
   window.addEventListener('resize', resize)
   // Everything a match can show is built, compiled and sent to the GPU behind the loading
   // screen: one frame with nothing hidden or culled. Otherwise each arrives mid-fight as a hitch.
-  function warm() {
+  async function warm() {
+    // Stands for any render target: what is drawn into one needs a different shader from the screen's.
+    const linear = new THREE.WebGLRenderTarget(1, 1)
+    const painting = (from, share) => part => progress(from + share * part, 'mixing the paint')
     // The ice's reflection, taken once while everything is as it stands at kick-off.
+    if (alpine) await compileAll(renderer, scene, camera, linear, painting(.45, .15))
     changes.capture?.(renderer, camera)
     for (let i = 0; i < 10; i++) {
       const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
@@ -196,11 +204,12 @@ export async function createRenderer(canvas, quality) {
       o.visible = true
       o.frustumCulled = false
     })
-    // Every shader goes to the driver before the first frame waits on any, so they build side
-    // by side. A shader is made for one kind of target, and Blackwater's city does not draw to
-    // the screen, so only its hands are sent ahead there.
-    if (!district) renderer.compile(scene, camera)
-    renderer.compile(overlay, hands)
+    await uploadAll(renderer, [scene, overlay], part => progress(.35 + .1 * part, 'hanging the signs'))
+    await compileAll(renderer, scene, camera, district ? linear : null, painting(.6, .25))
+    await compileAll(renderer, overlay, hands, null, painting(.85, .05))
+    linear.dispose()
+    progress(.9, 'lighting the lamps')
+    await breathe()
     const frame = () => {
       renderer.shadowMap.needsUpdate = true
       if (district) {
@@ -220,11 +229,14 @@ export async function createRenderer(canvas, quality) {
     }))
     const body = casters.find(o => o.isSkinnedMesh)
     for (const o of casters) o.castShadow = false
+    let turn = 0
     for (const one of kinds.values()) {
       one.castShadow = true
       if (body) body.castShadow = true
       frame()
       one.castShadow = false
+      progress(.9 + .09 * ++turn / kinds.size, 'lighting the lamps')
+      await breathe()
     }
     for (const o of casters) o.castShadow = true
     renderer.shadowMap.needsUpdate = true
@@ -237,7 +249,7 @@ export async function createRenderer(canvas, quality) {
     for (const o of empty) o.count = 0
     caps.clear()
   }
-  warm()
+  await warm()
   function aimCamera(view, dt, look, age) {
     const direct = state.viewId !== view.id
     if (direct) {

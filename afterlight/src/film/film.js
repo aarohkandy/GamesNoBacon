@@ -179,7 +179,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (sets.has(name)) return sets.get(name);
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
-      if (/^(wheelhouse|quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
+      if (/^(wheelhouse|quay|deck|vault|office|ward|memory|sump|heights|tower)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
       scene.fog = data.fog ?? null;
@@ -218,7 +218,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
       if (LOOK_LIGHT) set.look = createLookLight(scene, {intensity:0, lite:true, color:0xf2ddc2});
-      await renderer.compileAsync(scene, camera);
+      if (data.lean) key.castShadow = false; // the set's own lamp is the one caster
+      await compile(set);
       warm.push(set);
       return set;
     })();
@@ -274,12 +275,29 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }).catch(() => {});
   }
 
+  // A light at zero still costs every pixel its whole shading, so a set with `lean` drops the dark ones.
+  // Both shader variants are built here (into a render target, as the lens draws), so a cut never compiles.
+  const offscreen = new T.WebGLRenderTarget(1, 1, {type:T.HalfFloatType});
+  function lamps(set, on) {
+    if (set.look) set.look.group.visible = on ?? set.look.key.intensity > 0;
+    set.flame.visible = on ?? set.flame.intensity > 0;
+  }
+  function compile(set) {
+    if (!set.data.lean) return renderer.compileAsync(set.scene, camera);
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(offscreen);
+    const done = [false, true].map(on => { lamps(set, on); return renderer.compileAsync(set.scene, camera); });
+    renderer.setRenderTarget(target);
+    lamps(set);
+    return Promise.all(done);
+  }
+
   /** The set, with everyone in `cast` loaded and their shaders compiled. */
   async function stage(name, cast) {
     const set = await loadSet(name);
     const fresh = cast.some(who => !set.actors[who]);
     await Promise.all(cast.map(who => person(set, who)));
-    if (fresh) await renderer.compileAsync(set.scene, camera);
+    if (fresh) await compile(set);
     return set;
   }
 
@@ -785,6 +803,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     }
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
+    if (set.data.lean) lamps(set);
     lens.render(set.scene, camera, null, null, dt);
     pinned?.();
   }

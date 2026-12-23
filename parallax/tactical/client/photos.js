@@ -76,6 +76,16 @@ export function createPhotos(storage = globalThis.localStorage) {
   }
 }
 
+// Everything ATTRIBUTION.md names, on the last screen of the game. Keep the two in step.
+export const CREDITS = `Textures and models: Poly Haven (CC0). Textures include hessian by colormass and Rico Cilliers, shutter by Amal Kumar.
+Props by Jorge Camacho, James Ray Cock, Jurita Burger, Hank Kaamura, MP, Amal Kumar, Kirill Sannikov, Maximilian Schuster, Kuutti Siitonen.
+Movement: The 100STYLE Dataset, Ian Mason (CC BY 4.0), cut and retargeted.
+Ambience and footsteps: USC Cinema / Sunset Editorial effects library (CC0, archive.org). Gutter by aldor (Wikimedia Commons, public domain).
+Rain: Duane Null, Piotrek Zyla, maciej janasik (radio aporee, Public Domain Mark).
+Music: original score on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples.
+Voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited.
+Hand tracking: MediaPipe (Apache 2.0), runs on this computer.`
+
 // The sheet as one canvas: what is shown is exactly what is saved.
 async function compose(photos) {
   const cols = photos.length > 4 ? 3 : 2, pad = 28, cap = 34, head = 92
@@ -106,12 +116,12 @@ async function compose(photos) {
 }
 
 async function showSheet(photos) {
-  if (typeof document === 'undefined' || !photos.length) return
+  if (typeof document === 'undefined') return
   const sheet = await compose(photos)
   const panel = document.createElement('div')
   panel.id = 'night-photos'
   panel.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:14px;padding:3vh 2vw;background:#060607;overflow:auto'
-  sheet.style.cssText = 'max-width:min(96vw,1100px);max-height:82vh;object-fit:contain'
+  sheet.style.cssText = 'max-width:min(96vw,1100px);max-height:56vh;object-fit:contain'
   sheet.setAttribute('role', 'img')
   sheet.setAttribute('aria-label', 'Photographs from your night: ' + photos.map(p => p.label).join(', '))
   const row = document.createElement('div')
@@ -133,7 +143,10 @@ async function showSheet(photos) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }, 'image/jpeg', .92))
   const close = button('Back to the title', () => panel.remove())
-  panel.append(sheet, row)
+  const credits = document.createElement('p')
+  credits.textContent = CREDITS
+  credits.style.cssText = 'margin:0;white-space:pre-line;text-align:center;max-width:1100px;font:400 .8rem/1.45 Barlow,sans-serif;color:#9a9487'
+  panel.append(sheet, row, credits)
   document.body.append(panel)
   close.focus({ preventScroll: true })
 }

@@ -3,7 +3,7 @@
 # Heads come from out/ship (compressed; never the masters in out/), hair from hd/out/a2, plus kit/skin.js and kit/collar.js.
 set -eu
 cd "$(dirname "$0")/.."
-SHIP=humans/out/ship HAIR=humans/hd/out/a2
+SHIP=humans/out/ship HAIR=${HAIR:-humans/hd/out/a2} # override only to hold the hair while it is being rebuilt
 GAME=../GamesNoBacon/afterlight
 DST=$GAME/assets/models/humans
 MAX=5242880 # a full head above 5 MB is a master

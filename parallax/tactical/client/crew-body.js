@@ -2,6 +2,7 @@
 // the tools they carry, and the poses the clips do not have. Directions are in body space: +x left, +z forward.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { retroShader } from './flash.js'
 import { createAthlete } from './avatars.js'
@@ -96,7 +97,7 @@ function watchCap(width, depth, material) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rib = 1 + .022 * Math.sin(Math.atan2(z, x) * 20)
     // The slack of the crown slumps to the back.
-    p.setXYZ(i, x * width * rib, y * .085 + Math.max(0, -z) * y * .03, z * depth * rib)
+    p.setXYZ(i, x * width * rib, y * .08 + Math.max(0, -z) * y * .02, z * depth * rib)
   }
   crown.computeVertexNormals()
   const band = new THREE.CylinderGeometry(1, 1.02, .034, 40, 1, true)
@@ -251,7 +252,12 @@ const retroTape = shader => {
 }
 // Cloth and skin take the flash the way dark wool does (no tape glow), so a burst shows folds and faces
 // instead of white paper.
-const wool = shader => retroShader(shader, '0.0')
+const unrim = '{ float edge = 1. - abs(dot(normal, normalize(vViewPosition))); reflectedLight.directDiffuse *= 1. - .78 * edge * edge; reflectedLight.directSpecular *= .25; }\n'
+const wool = shader => {
+  retroShader(shader, '0.0')
+  // A grazing edge from the night's fill lights reads as a plastic doll: only the street's own lamps make one.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', unrim + '#include <lights_fragment_end>')
+}
 
 // Skin as on the Crosswind players: stubble, lips, sockets and the cap's shade painted into the vertices,
 // a crooked jaw, matte, and lit only by the street. Keep in step with crosswind/client/avatar-cloth.js.
@@ -307,18 +313,155 @@ const band = new THREE.MeshStandardMaterial({ color: 0x6d7072, roughness: .42, s
 // Weave and wet patches, so a flat colour reads as cloth.
 const cloth = shader => {
   wool(shader)
-  shader.vertexShader = 'varying vec3 vCloth;\nvarying float vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCloth = position;\n  vUp = normal.y;')
+  shader.vertexShader = 'attribute float matte;\nvarying vec3 vCloth;\nvarying float vUp;\nvarying float vMatte;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCloth = position;\n  vUp = normal.y;\n  vMatte = matte;')
   shader.fragmentShader = `varying vec3 vCloth;
   varying float vUp;
-  // Rain settles on the shoulders and wicks up from the hem.
-  float soaked() { return max(smoothstep(.05, .65, vUp) * step(1.05, vCloth.y), 1. - smoothstep(.55, .95, vCloth.y)); }
+  varying float vMatte;
   float grain(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9, 78.2, 37.7))) * 43758.5); }
   float mottle(vec3 p) { vec3 f = fract(p); f = f * f * (3. - 2. * f); vec3 i = floor(p);
     return mix(mix(mix(grain(i), grain(i + vec3(1,0,0)), f.x), mix(grain(i + vec3(0,1,0)), grain(i + vec3(1,1,0)), f.x), f.y),
       mix(mix(grain(i + vec3(0,0,1)), grain(i + vec3(1,0,1)), f.x), mix(grain(i + vec3(0,1,1)), grain(i + vec3(1,1,1)), f.x), f.y), f.z); }
-` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-  diffuseColor.rgb *= (.7 + .42 * mottle(vCloth * 14.) + .24 * grain(vCloth * 260.)) * (1. - .48 * soaked());`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= 1. - .42 * soaked();')
+  // Rain settles on the shoulders and wicks up from the hem.
+  float soaked() { return (1. - vMatte) * max(smoothstep(.05, .65, vUp) * step(1.05, vCloth.y), 1. - smoothstep(.55, .95, vCloth.y)); }
+  // Height of the cloth in metres: long upright folds, creases, then the weave.
+  float nap() { return .016 * mottle(vCloth * vec3(17., 3.5, 17.)) * (1. - vMatte) + .006 * mottle(vCloth * vec3(9., 24., 9.)) + .0022 * mottle(vCloth * 130.); }
+` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= (.72 + .38 * mottle(vCloth * 14.) + .24 * grain(vCloth * 190.)) * (1. - .55 * soaked());`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * (.82 + .3 * mottle(vCloth * 23.)) * (1. - .3 * soaked()) + .12 * vMatte, 0., 1.);')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  {
+    float h = nap();
+    vec3 across = dFdx(-vViewPosition), down = dFdy(-vViewPosition);
+    vec3 r1 = cross(down, normal), r2 = cross(normal, across);
+    float det = dot(across, r1);
+    normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+  }`)
+}
+// Everything woven or hard that a person wears is one mesh in this one material, its colours in the vertices.
+let worsted
+function worstedCloth() {
+  if (worsted) return worsted
+  worsted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, side: THREE.DoubleSide, envMapIntensity: .2 })
+  worsted.onBeforeCompile = cloth
+  worsted.customProgramCacheKey = () => 'crew-cloth'
+  if (mapId === 'ridge') lampLit(worsted, { grime: false })
+  return worsted
+}
+// A texture's mean colour where a vertex sits, so a textured part can join the one mesh.
+const painted = new Map()
+function sampler(map) {
+  const image = map?.image
+  if (!image || image.data) return null
+  if (!painted.has(image)) {
+    const size = 128, context = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true })
+    context.drawImage(image, 0, 0, size, size)
+    const data = context.getImageData(0, 0, size, size).data
+    const wrap = v => Math.min(size - 1, Math.floor((v - Math.floor(v)) * size))
+    painted.set(image, (u, v) => { const i = (wrap(v) * size + wrap(u)) * 4; return [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255] })
+  }
+  return painted.get(image)
+}
+// One part in the body mesh's own bind space, with skin weights: cloth keeps its own, a thing worn hangs
+// wholly on its bone.
+function part(node, base, skeleton, bone, keepUv) {
+  const source = node.geometry, count = source.attributes.position.count
+  const geometry = new THREE.BufferGeometry(), toBase = base.bindMatrix.clone().invert()
+  if (node.isSkinnedMesh) toBase.multiply(node.bindMatrix)
+  else {
+    const at = skeleton.bones.indexOf(bone)
+    toBase.multiply(skeleton.boneInverses[at].clone().invert()).multiply(bone.matrixWorld.clone().invert()).multiply(node.matrixWorld)
+  }
+  const turn = new THREE.Matrix3().getNormalMatrix(toBase), v = new THREE.Vector3(), tint = new THREE.Color(), texel = new THREE.Color()
+  const material = node.material, look = keepUv ? null : sampler(material.map), uv = source.attributes.uv
+  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3)
+  const index = new Uint16Array(count * 4), weight = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) {
+    v.fromBufferAttribute(source.attributes.position, i).applyMatrix4(toBase).toArray(position, i * 3)
+    v.fromBufferAttribute(source.attributes.normal, i).applyMatrix3(turn).normalize().toArray(normal, i * 3)
+    tint.copy(material.color)
+    if (material.vertexColors && source.attributes.color) tint.multiply(texel.fromBufferAttribute(source.attributes.color, i))
+    if (look && uv) {
+      const [r, g, b] = look(uv.getX(i), uv.getY(i))
+      tint.multiply(texel.setRGB(r, g, b, THREE.SRGBColorSpace))
+    }
+    tint.toArray(color, i * 3)
+    if (node.isSkinnedMesh) for (let k = 0; k < 4; k++) {
+      index[i * 4 + k] = skeleton.bones.indexOf(node.skeleton.bones[source.attributes.skinIndex.getComponent(i, k)])
+      weight[i * 4 + k] = source.attributes.skinWeight.getComponent(i, k)
+    } else { index[i * 4] = skeleton.bones.indexOf(bone); weight[i * 4] = 1 }
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
+  const matte = knit.includes(material) || scarfCloth.includes(material) ? 1 : 0
+  geometry.setAttribute('matte', new THREE.BufferAttribute(new Float32Array(count).fill(matte), 1))
+  if (keepUv) geometry.setAttribute('uv', uv.clone())
+  geometry.setIndex(source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i))
+  return geometry
+}
+// Folds one person's meshes into a few: all the cloth and kit into one, both eyes into one. Faces, brows,
+// hair, hands, the reflective band, the mask and anything held stay as they are. Geometry is shared by
+// everyone dealt the same clothes, so only the first of them uploads it.
+const wardrobe = new Map()
+function merge(model, key, skip) {
+  /** @type {any} */
+  let base = null
+  model.traverse((/** @type {any} */ n) => { if (!base && n.isSkinnedMesh && n.name === 'outfit' || !base && n.isSkinnedMesh && /outfit/.test(n.parent?.name)) base = n })
+  if (!base) model.traverse((/** @type {any} */ n) => { if (!base && n.isSkinnedMesh) base = n })
+  if (!base) return []
+  const skeleton = base.skeleton, home = base.parent, groups = { cloth: [], eyes: [] }
+  const walk = (node, bone) => {
+    if (!node.visible || skip.includes(node)) return
+    if (node.isBone) bone = node
+    if (node.isMesh && !node.morphTargetDictionary && !Array.isArray(node.material)) {
+      const m = node.material
+      if (/^eyes_/.test(m.name)) groups.eyes.push([node, bone])
+      else if (m !== band && m.isMeshStandardMaterial && !m.transparent && !/^(skin|hair|brows|lashes)_/.test(m.name) && !(m.emissiveIntensity && m.emissive.getHex())
+        && (node.isSkinnedMesh ? node.skeleton.bones.every(b => skeleton.bones.includes(b)) : bone && skeleton.bones.includes(bone))) groups.cloth.push([node, bone])
+    }
+    for (const child of node.children) walk(child, bone)
+  }
+  model.updateMatrixWorld(true)
+  walk(model, null)
+  const out = []
+  // The wet ground gets one plain copy of the whole person instead: layer 1 is seen only by the mirror.
+  const whole = []
+  const gather = (node, bone) => {
+    if (!node.visible) return
+    if (node.isBone) bone = node
+    if (node.isMesh && !Array.isArray(node.material) && node.material.isMeshStandardMaterial && !node.material.transparent && !/^(eyes|brows|lashes)_/.test(node.material.name)
+      && (node.isSkinnedMesh ? node.skeleton.bones.every(b => skeleton.bones.includes(b)) : bone && skeleton.bones.includes(bone))) whole.push([node, bone])
+    for (const child of node.children) gather(child, bone)
+  }
+  gather(model, null)
+  const id = key + 'whole' + whole.length
+  if (!wardrobe.has(id)) wardrobe.set(id, mergeGeometries(whole.map(([node, bone]) => part(node, base, skeleton, bone, false))))
+  const copy = new THREE.SkinnedMesh(wardrobe.get(id), worstedCloth())
+  copy.name = 'mirror_copy'
+  copy.frustumCulled = false
+  copy.layers.set(1)
+  copy.bind(skeleton, base.bindMatrix)
+  model.parent.add(copy)
+  model.userData.skipDeckReflection = true
+  out.push(copy)
+  for (const [name, list] of Object.entries(groups)) {
+    if (!list.length) continue
+    const id = key + name + list.length
+    if (!wardrobe.has(id)) wardrobe.set(id, mergeGeometries(list.map(([node, bone]) => part(node, base, skeleton, bone, name === 'eyes'))))
+    const mesh = new THREE.SkinnedMesh(wardrobe.get(id), name === 'eyes' ? list[0][0].material : worstedCloth())
+    mesh.name = name === 'eyes' ? 'eye_both' : 'outfit_all'
+    mesh.frustumCulled = false
+    mesh.receiveShadow = true
+    mesh.castShadow = name === 'cloth'
+    home.add(mesh)
+    mesh.position.copy(base.position); mesh.quaternion.copy(base.quaternion); mesh.scale.copy(base.scale)
+    mesh.bind(skeleton, base.bindMatrix)
+    for (const [node] of list) node.removeFromParent()
+    out.push(mesh)
+  }
+  return out
 }
 // What they carry, chosen to read from the front.
 const carried = {
@@ -406,7 +549,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     node.frustumCulled = false
     // Only the big shapes throw a shadow: each caster is drawn again in every shadow pass.
     node.receiveShadow = true
-    node.castShadow = /^(outfit|coat_skirt|shoes|body|hair)/.test(node.name)
+    node.castShadow = /^(outfit|coat_skirt|shoes|body)/.test(node.name)
     node.visible = !(look.hide?.test(node.name) || /^(teeth|tongue|lashes)$/.test(node.name) ||
       (deal >= 0 && /^(cap_|belt_buckle|coat_buttons)/.test(node.name)))
     const material = node.material = node.material.clone()
@@ -471,6 +614,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     const mask = weldingMask()
     mask.rotation.x = -1.15
     mask.scale.setScalar(.86)
+    mask.userData.mask = true
     wear(mask, 'head', 0, .1, 0)
   }
   if (look.apron) wear(apron(), 'spine_01', 0, -.02, .015)
@@ -480,7 +624,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       const head = bones.head.getWorldPosition(from)
       const wide = skull.wide + .006, depth = (skull.front - skull.back) / 2 + .006, z = (skull.front + skull.back) / 2 * scale[2] - head.z
       const cap = knit[typeof look.knit === 'number' ? look.knit : (deal + 1) % knit.length]
-      wear(watchCap(wide, depth, cap), 'head', 0, (skull.top - .052 * size) * scale[1] - head.y, z)
+      wear(watchCap(wide * .95, depth * .95, cap), 'head', 0, (skull.top - .07 * size) * scale[1] - head.y, z)
     }
     if (deal >= 0) {
       // A scarf, wound once, one end down the front.
@@ -538,6 +682,12 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     if (!shared) shared = own
     else if (own.bones.length === shared.bones.length && own.bones.every((bone, i) => bone === shared.bones[i] && own.boneInverses[i].equals(shared.boneInverses[i]))) node.skeleton = shared
   })
+  if (deal >= 0) {
+    // The welder's mask stays its own group: the story takes it off a head.
+    const masks = []
+    root.traverse((/** @type {any} */ n) => { if (n.isGroup && n.userData.mask) masks.push(n) })
+    merge(model, `${file}|${kind}|${deal % 30}|${look.hue || 0}|${look.load ?? ''}|`, masks)
+  }
   const clips = captured ? motionClips(model, captured) : gltf.animations
   const clip = name => THREE.AnimationClip.findByName(clips, name) || THREE.AnimationClip.findByName(gltf.animations, name)
   // Heavy men plod; the quick ones stride.
@@ -550,7 +700,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   const turned = []
   const mate = deal >= 0 && deal % 3 === 2 ? (deal % 2 ? .6 : -.6) : 0
   const fine = []
-  model.traverse((/** @type {any} */ node) => { if (node.isMesh && node.visible && /^(teeth|tongue|lashes|brows|eye_|boot_shaft)/.test(node.name)) fine.push(node) })
+  model.traverse((/** @type {any} */ node) => { if (node.isMesh && node.visible && /^(brows|eye_)/.test(node.name)) fine.push(node) })
+  let odd = false, owed = 0
 
   // Turn a bone so that it points at its child along `dir` (body space), by weight w.
   // Sets `to` to the way this hand's fingers point and `palm` to the way it faces, measured from the bones.
@@ -578,6 +729,10 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
 
   // pose: { speed, drop (metres), spine, head, armR:[upper,lower], armL, legs:[thigh,calf], w: {arms, body}, toolDir }
   function apply(pose, dt) {
+    // Past twelve metres nobody can tell that the bones move every other frame.
+    if (watched && deal >= 0 && (odd = !odd) && bones.head && seen.distanceTo(bones.head.getWorldPosition(from)) > 12) { owed += dt; return }
+    dt += owed
+    owed = 0
     const walking = Math.min(1, pose.speed / .5)
     actions.walk.setEffectiveWeight(walking)
     actions.idle.setEffectiveWeight(1 - walking)
@@ -745,8 +900,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
 // each their own way; the third crouches underneath, keeping the lamp dry.
 const bearers = [
   { file: 'coat_male', deal: 1, hue: 4, load: null, at: [-.95, -.02], turn: .28,
-    pose: { drop: .09, fist: 1, yaw: .75, spine: [0, .97, .22], head: [.12, .93, .34], legs: [[.36, -.9, .25], [.12, -.98, -.13]],
-      armR: [[-.8, .3, .52], [0, 1, .06]], armL: [[.42, -.72, .55], [.3, .9, .3]] } },
+    pose: { drop: .09, fist: 1, yaw: .75, spine: [0, .97, .22], head: [.12, .93, .34], legs: [[.14, -.96, .24], [.05, -.99, -.1]],
+      armR: [[-.5, -.15, .85], [-.08, .97, .22]], armL: [[.42, -.72, .55], [.3, .9, .3]] } },
   { file: 'coat_female', deal: 8, hue: 0, load: null, tool: 'lantern', at: [-.02, .1], turn: -.1,
     pose: { drop: .46, spine: [0, .9, .44], head: [0, .95, -.3], legs: [[.2, -.2, .96], [.03, -.99, -.14]],
       armR: [[-.28, -.72, .63], [.12, .2, .97]], armL: [[.34, -.74, .58], [-.45, -.1, .89]] } },

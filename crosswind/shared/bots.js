@@ -768,7 +768,7 @@ function steer(game, p, b, skill, waypoint, u, urgent) {
     }
     const d = dist(b.focus, p)
     const side = b.stand ? 0 : b.dodge
-    const close = d < 3 ? -.4 : d > 20 ? .32 : 0
+    const close = d < 1.8 ? -1 : d < 3 ? -.4 : d > 20 ? .32 : 0
     dx = Math.cos(u.yaw) * side - Math.sin(u.yaw) * close
     dz = -Math.sin(u.yaw) * side - Math.cos(u.yaw) * close
     if (!free(p, { x: p.x + dx * .64, z: p.z + dz * .64 }, .36)) {

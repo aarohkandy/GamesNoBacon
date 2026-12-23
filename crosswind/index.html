@@ -212,14 +212,14 @@
     </dl>
     <p><small>Motion: <a href="https://www.ianxmason.com/100style/" target="_blank" rel="noopener">The 100STYLE Dataset</a> by Ian Mason (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), retargeted, trimmed and looped.</small></p>
   </dialog>
-  <div id="loading" class="surface" role="status" aria-live="polite" hidden>
+  <div id="loading" class="surface" role="status" aria-live="polite">
     <div class="load-lockup">
       <div class="load-brand">Crosswind</div>
-      <div class="load-line" aria-hidden="true"></div>
+      <div class="load-line" aria-hidden="true"><i id="load-fill"></i></div>
       <div class="kicker" id="load-label"></div>
     </div>
   </div>
-  <noscript>Crosswind requires JavaScript and WebGL 2.</noscript>
+  <noscript><style>#loading { display: none }</style>Crosswind requires JavaScript and WebGL 2.</noscript>
   <script type="module" src="/client/main.js"></script>
 </body>
 </html>

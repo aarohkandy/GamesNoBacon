@@ -16,7 +16,7 @@ const inspection = `
     let best = null
     for (let seed = 1; seed < 260; seed++) {
       const g = make(seed), me = g.players[0]
-      let last = 0, kill = null
+      let last = 0, kill = null, still = 0, at = ''
       for (let i = 0; i < 4500; i++) {
         demoStep(g, new Map(), 1/30)
         for (const e of g.events) {
@@ -30,6 +30,10 @@ const inspection = `
             if (!best || score < best.score) best = { seed, kill: kill.i, death: i, score, start: Math.max(0, kill.i - 120), end: i + 80 }
           }
         }
+        const now = me.x.toFixed(1) + me.z.toFixed(1) + me.yaw.toFixed(1)
+        still = g.phase === 'live' && now === at ? still + 1 : 0
+        at = now
+        if (still > 45) kill = null
         if (!me.alive) break
       }
       if (best && best.score < 30) break

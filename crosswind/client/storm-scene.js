@@ -14,8 +14,9 @@ import { applyBake, loadBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
+import { breathe, compileAll } from './loading.js'
 
-export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality) {
+export async function stageStorm(renderer, scene, camera, overlay, key, hemisphere, fill, quality, progress = (_done, _doing) => {}) {
   renderer.toneMapping = THREE.AgXToneMapping
   renderer.toneMappingExposure = 1.2
   scene.background = new THREE.Color(0x141b28)
@@ -125,19 +126,28 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   soak(/** @type {any} */ (scene.getObjectByName('Weathered transit / canvas'))?.material)
   for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
   const pool = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
+  progress(.05, 'laying the streets')
   await materialsReady()
+  await breathe()
   // Path-traced contact shadow on what never moves or burns: it only occludes indirect light. Applied before the
   // first render, so those materials compile once.
   if (bakeFiles) await applyBake({ group: scene, inPlace: true }, '/light/blackwater/', renderer, bakeFiles).catch(e => console.warn('no baked light', e))
   update(0, camera)
+  progress(.08, 'mixing the paint')
+  await breathe()
   // Bake the actual avenue once, from beside the tram line, so glass and wet
   // fabric catch the same windows, flames and cold sky as the visible scene.
+  const linear = new THREE.WebGLRenderTarget(1, 1)
+  await compileAll(renderer, scene, camera, linear, part => progress(.08 + .2 * part, 'mixing the paint'))
+  linear.dispose()
   const pmrem = new THREE.PMREMGenerator(renderer)
   const probe = pmrem.fromScene(scene, 0, .12, 220, { size: 256, position: new THREE.Vector3(0, 2.25, 22) })
   pmrem.dispose()
   scene.environment = overlay.environment = probe.texture
   scene.environmentIntensity = .24
   overlay.environmentIntensity = .6
+  progress(.28, 'bouncing the lamplight')
+  await breathe()
   gi = await bakeBlackwater(renderer, scene, lamps)
   // The blackout's probe textures go up now, not on the frame the fusebox dies.
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)

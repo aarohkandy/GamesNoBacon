@@ -375,12 +375,12 @@ function earAt({ x, y, z, yaw }) {
   return { matrixWorld: { elements: [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, y + 1.6, z, 1] } }
 }
 
-// Last thing before the speakers: untouched below -4.4 dBFS, bent smoothly above, never past -1.4.
+// Last thing before the speakers: untouched below -6 dBFS, bent smoothly above, never past -3.
 function ceiling(ctx) {
   const shaper = ctx.createWaveShaper()
   shaper.curve = Float32Array.from({ length: 2049 }, (_, i) => {
     const x = i / 1024 - 1, a = Math.abs(x)
-    return a <= 0.6 ? x : Math.sign(x) * (0.6 + 0.28 * Math.tanh((a - 0.6) / 0.28))
+    return a <= 0.5 ? x : Math.sign(x) * (0.5 + 0.208 * Math.tanh((a - 0.5) / 0.208))
   })
   return shaper
 }

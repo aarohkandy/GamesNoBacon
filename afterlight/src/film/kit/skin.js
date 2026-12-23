@@ -229,7 +229,8 @@ uniform float uSoft;
 uniform vec3 uTint;
 varying vec3 vRest, vRestN;
 varying float vCav;
-float gThin; vec3 gSmooth;
+float gThin, gSore; vec3 gSmooth;
+varying vec3 vRadial; // out from the middle of the head, in view space: a lamp the other way is blocked by the head
 float ball(vec3 p, vec3 c, vec3 r){ vec3 d=(p-c)/r; return exp(-dot(d,d)*1.6); }
 vec3 mirrored(vec3 p){ return vec3(abs(p.x-uEye.x), p.y, p.z); }
 float seg(vec2 p, vec2 a, vec2 b, out float t){ vec2 d=b-a; t=clamp(dot(p-a,d)/dot(d,d),0.,1.); return length(p-a-d*t); }
@@ -300,9 +301,15 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
   vec3 ndl = vec3( dot(normalize(mix(geometryNormal,gSmooth,.9)),L), dot(normalize(mix(geometryNormal,gSmooth,.55)),L), dot(normalize(mix(geometryNormal,gSmooth,.2)),L) );
   vec3 w = vec3(.18,.11,.08) * (1. + gThin);
   vec3 d = pow( clamp((ndl+w)/(1.+w), 0., 1.), 1.+w );
-  reflectedLight.directDiffuse += directLight.color * d * BRDF_Lambert( material.diffuseContribution ) * .97 * mix(1.,cav,.6);
+  // a warm lamp on the reddest skin (lips, end of the nose) burned orange: there, a third of the way to plain skin colour.
+  // the albedo moves, not the lit result, which turned the lips grey-lilac
+  float warm = saturate( 2.*(directLight.color.r - directLight.color.b) / max(directLight.color.r, 1e-5) );
+  vec3 albedo = material.diffuseContribution;
+  albedo = mix( albedo, dot(albedo, vec3(.3,.59,.11)) * vec3(1.35,.88,.74), .3*warm*gSore );
+  reflectedLight.directDiffuse += directLight.color * d * BRDF_Lambert( albedo ) * .97 * mix(1.,cav,.6);
   float back = pow( saturate( dot(geometryViewDir, -L) ), 2. );
-  reflectedLight.directDiffuse += directLight.color * gThin * (.25+.75*back) * saturate(.55-dot(gSmooth,L)) * vec3(.2,.06,.03) * (.25+back);
+  float open = smoothstep(-.55, -.15, dot(normalize(vRadial), L)); // nothing comes through the whole head
+  reflectedLight.directDiffuse += directLight.color * open * gThin * (.25+.75*back) * saturate(.55-dot(gSmooth,L)) * vec3(.045,.029,.023) * (.25+back);
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Skin
@@ -422,8 +429,10 @@ base *= 1. + .08*(TRI(93.).b-.5) + .05*(TRI(41.).b-.5); // pore speckle survives
 base *= 1. - clamp(vCav*1.3,0.,.3) * vec3(.55,1.,1.05);
 base *= 1. + (.16*(TRI(57.).b-.5) + .1*(TRI(23.).b-.5)) * smoothstep(uEye.y+.02, uEye.y+.045, vRest.y); // forehead grain
 diffuseColor.rgb = base;
-gThin = clamp(uThin*.2 + ear*.35 + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012)) + lid*.25 + lip*.2, 0., 1.);
-gThin *= 1. - .67*saturate(noseRed + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012))); // a lamp behind the nose glowed orange through it: a third as much there
+// light only passes where the head is a thin sheet: the rim of the ear and the edge of the nostril, never the tip or the lips
+gThin = .35 * clamp(ear*smoothstep(uEar.x-.012, uEar.x-.005, m.x) + ball(m, vec3(.015,uNose.y-.002,uNose.z-.016), vec3(.008,.01,.012)), 0., 1.);
+gThin *= (1. - ball(vRest, uNose, vec3(.011,.012,.013))) * (1. - lip);
+gSore = saturate(lip + noseRed);
 `
 
 const SKIN_ROUGH = /* glsl */`
@@ -540,8 +549,14 @@ function skinMaterial(source, shared) {
     if (specMap) shader.fragmentShader = '#define SKIN_SPEC\n' + shader.fragmentShader
     if (heightMap) shader.fragmentShader = '#define SKIN_HEIGHT\n' + shader.fragmentShader
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aCav; varying vec3 vRest, vRestN; varying float vCav;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRestN = normal; vCav = aCav;')
+      .replace('#include <common>', '#include <common>\nattribute float aCav; uniform vec3 uEye; varying vec3 vRest, vRestN, vRadial; varying float vCav;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vRest = position; vRestN = normal; vCav = aCav;
+{ vec3 out_ = normalize(position - vec3(0., uEye.y, uEye.z - .08));
+#ifdef USE_SKINNING
+  out_ = (skinMatrix * vec4(out_, 0.)).xyz;
+#endif
+  vRadial = normalMatrix * out_; }`)
     // drops change the coat's material, so they run after the physical fragment
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + SKIN_PARS)
@@ -553,7 +568,7 @@ function skinMaterial(source, shared) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SKIN_ENV)
     patchShadows(shader, 'skinShadow')
   }
-  material.customProgramCacheKey = () => 'face-skin-1' + !!specMap + !!heightMap
+  material.customProgramCacheKey = () => 'face-skin-2' + !!specMap + !!heightMap
   return material
 }
 
@@ -1280,7 +1295,7 @@ export function createFace(model, options = {}) {
     if (cap) g.setAttribute('aEdge', edgeDistance(g))
     mesh.material = own(hairMaterial(source, source.color, false, hd ? undefined : A.E, hd, aux, cap))
     mesh.receiveShadow = true
-    mesh.castShadow = !hd || /scalp/.test(mesh.material.name) // thin high-detail cards cast a speckled shadow across the temples
+    mesh.castShadow = !hd // thin cards speckle the temples, and the soft cap's alpha-tested shadow drew a dotted line on the forehead
     if (hd) continue
     const sample = pixelsOf(source.map)
     // flyaways: single hairs leaving the surface, what breaks the helmet

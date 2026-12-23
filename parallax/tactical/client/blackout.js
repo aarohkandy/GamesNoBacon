@@ -11,6 +11,7 @@ import { textured } from './blackout-textures.js'
 import { interiorMaterial, roomPane } from './blackout-interiors.js'
 import { lampRain, driftingSteam } from './blackout-rain.js'
 import { PLACES } from './places.js'
+import { shoulder } from './flash.js'
 import { buildProps, tarpedCart, washing } from './blackout-props.js'
 
 const SKIN = .24
@@ -76,6 +77,8 @@ function matte(material) {
         roughnessFactor = max(roughnessFactor, mix(.92, .5, trickle));
         #include <lights_physical_fragment>`)
       .replace('reflectedLight.directSpecular += lampE * lampF', 'reflectedLight.directSpecular += .12 * lampE * lampF')
+      // Pale cloth and stone roll off harder than the walls in a burst: the first shoulder in a shader wins.
+      .replace('#ifndef BURST_SHOULDER', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', '.07', '.09').replace('#include <fog_fragment>', '') + '\n#ifndef BURST_SHOULDER')
   }
   material.customProgramCacheKey = () => key + '-matte'
   material.envMapIntensity = .25

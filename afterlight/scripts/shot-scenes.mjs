@@ -1,6 +1,8 @@
 // One picture of every distinct set + light + water + cast, and of every hands-on scene. Server only:
 //   python3 kit/farm.py shot afterlight --timeout 1000 -- node scripts/shot-scenes.mjs
 // ONLY=regex narrows it (against "set light water cast node"), WORKERS=n, BUDGET=seconds before it stops and reports.
+// RAYS=1 instead tries every camera of the story without drawing, casts rays for what is in the way, then pictures
+// only the moments it flags (RENDER=0: none). Results in rays.json.
 // A picture fails on: the wrong set, a hidden canvas, a console error, a failed request, or 60% or more "lost"
 // (kit/light.py). Frames, contact sheets and results.json land in test-results/scenes/.
 import { execFileSync } from 'node:child_process';
@@ -209,6 +211,312 @@ async function play(node) {
     await shot(page, file).catch(() => {});
     record({file, node:node.id, set:'hands-on', wrong:'BROKEN: ' + error.message.split('\n')[0].slice(0, 200)}, trouble);
   } finally { await browser.close(); }
+}
+
+// ---- every camera of the story, undrawn: what stands between the lens and the person ----
+async function rayPage() {
+  const opened = await open({width:960, height:540});
+  const {page} = opened;
+  await page.route('**/__harness', route => route.fulfill({contentType:'text/html', body:HARNESS()}));
+  // film.js as it is, with drawing switchable and its camera and set readable
+  await page.route('**/src/film/film.js', route => {
+    const source = readFileSync(resolve(root, 'src/film/film.js'), 'utf8');
+    for (const hook of ['const api = {', 'lens.render(']) {
+      if (!source.includes(hook)) throw new Error('shot-scenes: film.js no longer has ' + hook);
+    }
+    return route.fulfill({contentType:'text/javascript', body:source
+      .replace('const api = {', 'const api = {probe:() => ({camera, set:current, shot}),')
+      .replaceAll('lens.render(', 'window.__dry || lens.render(')});
+  });
+  await page.goto(url + '/__harness');
+  await page.evaluate(async () => {
+    const frames = [];
+    window.requestAnimationFrame = f => frames.push(f);
+    window.cancelAnimationFrame = () => {};
+    let now = performance.now();
+    window.step = n => { for (let i = 0; i < n; i++) { now += 50; frames.splice(0).forEach(f => f(now)); } };
+    window.__dry = true;
+    const {createFilm} = await import('/src/film/film.js');
+    const {nodes} = await import('/src/story/index.js');
+    window.film = createFilm(document.getElementById('stage'), {quality:'high'});
+    window.scenes = new Map(nodes.map(n => [n.id, n]));
+    window.present = async m => {
+      const node = window.scenes.get(m.node);
+      window.film.black(); // so the same moment with another shot before it is staged again
+      window.film.motion = true;
+      window.film.shotKey = m.prev;
+      window.film.show({node, state:m.state, art:m.art, line:m.line, speaker:m.speaker, text:m.text, mood:node.mood,
+        choosing:m.choosing, insert:m.insert});
+      await window.film.loading;
+    };
+  });
+  await page.addScriptTag({content:`(${RAYS})()`});
+  return opened;
+}
+
+// runs in the page
+const RAYS = async () => {
+  const T = await import('three');
+  const ray = new T.Raycaster(), UP = new T.Vector3(0, 1, 0);
+  const v = new T.Vector3(), box = new T.Box3(), tri = new T.Triangle(), near = new T.Vector3();
+  const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const solid = m => [].concat(m.material).some(a => a && a.visible !== false && !(a.transparent && a.opacity < .95) &&
+    a.depthWrite !== false && a.colorWrite !== false && a.side !== T.BackSide && a.blending !== T.AdditiveBlending);
+  const label = m => {
+    const names = [];
+    for (let o = m; o && names.length < 2; o = o.parent) if (o.name) names.push(o.name);
+    const mat = [].concat(m.material)[0];
+    const size = box.setFromObject(m).getSize(v).toArray().map(n => n.toFixed(1)).join('x');
+    const at = box.getCenter(v).toArray().map(n => n.toFixed(1)).join(',');
+    return `${names.join('<') || mat.name || m.geometry.type} ${size} at ${at}${mat.color ? ' #' + mat.color.getHexString() : ''}`;
+  };
+  /** A posed person as world triangles, once per moment (three would pose them again for every ray). */
+  const bake = actor => {
+    const parts = [];
+    actor.root.traverse(m => {
+      if (!m.isMesh || !shown(m) || !solid(m)) return;
+      const {position} = m.geometry.attributes, index = m.geometry.index;
+      const at = new Float32Array(position.count * 3), bounds = new T.Box3();
+      for (let i = 0; i < position.count; i++) {
+        m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+        bounds.expandByPoint(v);
+        v.toArray(at, i * 3);
+      }
+      parts.push({at, index:index ? index.array : null, count:index ? index.count : position.count, bounds, name:actor.name});
+    });
+    return parts;
+  };
+  const corner = (p, i, out) => out.fromArray(p.at, (p.index ? p.index[i] : i) * 3);
+  const personHit = (p, far) => {
+    if (!ray.ray.intersectsBox(p.bounds)) return Infinity;
+    let best = Infinity;
+    for (let i = 0; i < p.count; i += 3) {
+      corner(p, i, tri.a); corner(p, i + 1, tri.b); corner(p, i + 2, tri.c);
+      if (ray.ray.intersectTriangle(tri.a, tri.b, tri.c, false, near)) {
+        const d = near.distanceTo(ray.ray.origin);
+        if (d > .08 && d < best && d < far) best = d;
+      }
+    }
+    return best;
+  };
+
+  window.measure = async m => {
+    await window.present(m);
+    window.step(30); // a second and a half into the shot, the pose settled
+    const {camera, set, shot} = window.film.probe();
+    if (!set || !shot) return {error:'no picture'};
+    const out = {kind:shot.move ? 'move' : shot.kind || (m.ending ? 'ending' : 'fixed'), flags:[]};
+    const ends = shot.move && !m.ending ? [false, true] : [false];
+    for (const atRest of ends) {
+      if (atRest) { window.film.motion = false; window.step(1); window.film.motion = true; }
+      camera.updateMatrixWorld(true);
+      set.scene.updateMatrixWorld(true);
+      const eye = camera.getWorldPosition(new T.Vector3());
+      const people = Object.values(set.actors).filter(a => a.root.visible);
+      const baked = new Map(people.map(a => [a.name, bake(a)]));
+      const bodies = new Set(Object.values(set.actors).map(a => a.root));
+      const things = [];
+      (function walk(o) {
+        if (!o.visible || bodies.has(o)) return;
+        if (o.isMesh && !o.isSkinnedMesh && solid(o)) things.push(o);
+        o.children.forEach(walk);
+      })(set.scene);
+      const tag = atRest ? ' at the end of the move' : '';
+      const flag = f => out.flags.push(f + tag);
+      const blockers = new Map();
+      /** Share of nine rays to a patch round \`at\` that something else stops first. */
+      const blocked = (at, half, own) => {
+        const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+        const up = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+        let n = 0;
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+          const to = at.clone().addScaledVector(right, x * half).addScaledVector(up, y * half);
+          const far = eye.distanceTo(to) - .16;
+          ray.set(eye, to.sub(eye).normalize());
+          ray.near = .08; ray.far = far; ray.camera = camera;
+          let first = Infinity, name = null;
+          const hit = ray.intersectObjects(things, false)[0];
+          if (hit) { first = hit.distance; name = hit.object; }
+          for (const [who, parts] of baked) {
+            if (who === own) continue;
+            for (const p of parts) { const d = personHit(p, far); if (d < first) { first = d; name = who; } }
+          }
+          if (name) { n++; blockers.set(name, (blockers.get(name) ?? 0) + 1); }
+        }
+        return n / 9;
+      };
+      /** Where a head sits in the picture: centre and half sizes in -1..1. */
+      const place = head => {
+        const p = head.clone().project(camera);
+        const depth = -head.clone().applyMatrix4(camera.matrixWorldInverse).z;
+        const ry = .13 / (Math.max(.05, depth) * Math.tan(camera.fov * Math.PI / 360));
+        return {x:p.x, y:p.y, rx:ry / camera.aspect, ry, front:depth > .08};
+      };
+      const speaker = set.actors[m.speaker.toLowerCase()];
+      const object = m.insert || /insert|bag/.test(out.kind);
+      if (m.ending) { // the object is the subject
+        const prop = set.scene.children.find(o => o.userData.radius && o.visible);
+        if (prop) {
+          const at = prop.position.clone().add(new T.Vector3(0, prop.userData.height / 2, 0));
+          const index = things.filter(t => { for (let o = t; o; o = o.parent) if (o === prop) return true; return false; });
+          for (const t of index) things.splice(things.indexOf(t), 1);
+          out.blocked = blocked(at, Math.min(.12, prop.userData.radius * .5));
+          if (out.blocked >= .34) flag('ending object blocked');
+        }
+      } else if (object) {
+        const at = shot.target.clone();
+        const distance = eye.distanceTo(at);
+        out.blocked = blocked(at, .05);
+        // the thing looked at may stop its own rays: only what stands well short of it counts
+        const short = [...blockers.keys()].some(b => typeof b === 'string') ||
+          (ray.set(eye, at.clone().sub(eye).normalize()), ray.far = distance * .6, ray.intersectObjects(things, false).length > 0);
+        if (out.blocked >= .34 && short) flag('object close-up blocked');
+      } else {
+        const who = speaker?.root.visible ? speaker : set.actors[m.cast.includes('mara') ? 'mara' : m.cast[0]];
+        const subject = who?.root.visible ? who : people[0];
+        if (!subject) { flag('nobody in the picture'); }
+        else {
+          const head = subject.head(new T.Vector3()), p = place(head);
+          out.subject = subject.name;
+          out.head = +p.ry.toFixed(3); // half height in -1..1 is the whole head as a share of picture height
+          out.blocked = +blocked(head, .07, subject.name).toFixed(2);
+          out.chest = +blocked(head.clone().addScaledVector(UP, -.38), .11, subject.name).toFixed(2);
+          const spoken = Boolean(speaker?.root.visible);
+          if (out.blocked >= .34) flag((spoken ? 'speaker' : subject.name) + ' head blocked');
+          else if (out.chest >= .67 && out.kind !== 'ots') flag('chest blocked');
+          if (!p.front || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) flag((spoken ? 'speaker' : subject.name) + ' head outside the frame');
+          else if (Math.abs(p.x) + p.rx > 1.02 || Math.abs(p.y) + p.ry > 1.02) flag('head cut by the frame edge');
+          if (spoken && ['cu', 'ots', 'tight', 'choose', 'profile'].includes(out.kind) && p.ry < .09) flag('head tiny in a close shot');
+          if (p.ry > .8) flag('head fills the picture');
+          if (speaker && !speaker.root.visible && m.cast.includes(speaker.name)) flag('speaker is hidden');
+          if (['two', 'wide', 'fixed', 'move'].includes(out.kind)) for (const other of people) {
+            if (other === subject) continue;
+            const h = other.head(new T.Vector3()), q = place(h);
+            if (q.front && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && blocked(h, .07, other.name) >= .67) flag(other.name + ' head blocked');
+          }
+        }
+      }
+      if (m.choosing) for (const a of people) {
+        const q = place(a.head(new T.Vector3()));
+        if (!q.front || Math.abs(q.y) - q.ry > 1) continue;
+        const in3 = (lo, hi) => q.x + q.rx > lo && q.x - q.rx < hi;
+        if (in3(-1, -1 / 3)) flag(a.name + ' face in the left third while choosing');
+        if (in3(1 / 3, 1)) flag(a.name + ' face in the right third while choosing');
+      }
+      // is the lens inside something, or nearly touching it
+      let closest = .15, touching = null;
+      const all = [...things.map(o => ({mesh:o})), ...[...baked.values()].flat().map(p => ({part:p}))];
+      for (const {mesh, part} of all) {
+        if (mesh?.isInstancedMesh) continue; // ponytail: instanced dressing is only checked by the sight rays
+        const bounds = part ? part.bounds : box.setFromObject(mesh);
+        if (bounds.distanceToPoint(eye) >= closest) continue;
+        const p = part ?? {at:null, index:mesh.geometry.index?.array ?? null,
+          count:mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count};
+        const read = part ? (i, o) => corner(p, i, o) : (i, o) => o.fromBufferAttribute(mesh.geometry.attributes.position, p.index ? p.index[i] : i).applyMatrix4(mesh.matrixWorld);
+        for (let i = 0; i < p.count; i += 3) {
+          read(i, tri.a); read(i + 1, tri.b); read(i + 2, tri.c);
+          const d = tri.closestPointToPoint(eye, near).distanceTo(eye);
+          if (d < closest) { closest = d; touching = part ? part.name : mesh; }
+        }
+      }
+      if (touching) { out.near = +closest.toFixed(3); blockers.set(touching, (blockers.get(touching) ?? 0)); flag(`surface ${Math.round(closest * 100)} cm from the lens`); }
+      for (const mesh of things) {
+        if (mesh.isInstancedMesh || !box.setFromObject(mesh).containsPoint(eye)) continue;
+        const sides = [].concat(mesh.material).map(a => a.side);
+        [].concat(mesh.material).forEach(a => { a.side = T.DoubleSide; });
+        const inside = [[.31, .93, .2], [-.8, .1, .59], [.45, -.2, -.87]].every(d => {
+          ray.set(eye, new T.Vector3(...d).normalize()); ray.near = 0; ray.far = 60;
+          const hits = ray.intersectObject(mesh, false).filter((h, i, list) => !i || h.distance - list[i - 1].distance > 1e-4);
+          return hits.length % 2 === 1 && hits[0].face.normal.clone().transformDirection(mesh.matrixWorld).dot(ray.ray.direction) > 0;
+        });
+        [].concat(mesh.material).forEach((a, i) => { a.side = sides[i]; });
+        if (inside) { flag('lens inside ' + label(mesh)); break; }
+      }
+      if (blockers.size && out.flags.some(f => f.endsWith(tag))) {
+        out.by = [...blockers].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([b, n]) => (typeof b === 'string' ? b : label(b)) + ' x' + n);
+      }
+    }
+    return out;
+  };
+};
+
+async function rays() {
+  const file = resolve(out, 'moments.json');
+  try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
+  catch (error) { if (!existsSync(file)) throw error; }
+  const all = JSON.parse(readFileSync(file, 'utf8')).map((m, index) => ({...m, index}))
+    .filter(m => !only || only.test(`${m.set} ${m.node}:${m.line}`));
+  const groups = [...Map.groupBy(all, m => m.set).values()].sort((a, b) => b.length - a.length);
+  const lanes = Array.from({length:workers}, () => []);
+  for (const group of groups) lanes.sort((a, b) => a.length - b.length)[0].push(...group);
+  const measured = [];
+  const started = Date.now();
+  await Promise.all(lanes.filter(l => l.length).map(async lane => {
+    const {browser, page, trouble} = await rayPage();
+    try {
+      for (const m of lane) {
+        if (Date.now() > deadline) break;
+        let got;
+        try { got = await soon(page.evaluate(m => window.measure(m), m), 120000, m.node + ':' + m.line); }
+        catch (error) { got = {error:error.message.split('\n')[0].slice(0, 160), flags:[]}; }
+        if (got.error) got.flags = ['BROKEN: ' + got.error];
+        measured.push({node:m.node, line:m.line, set:m.set, art:m.art, speaker:m.speaker, choosing:m.choosing, insert:m.insert, prev:m.prev, index:m.index, ...got});
+        writeFileSync(resolve(out, 'rays.json'), JSON.stringify(measured));
+      }
+    } finally { await browser.close(); }
+    if (trouble.length) console.log([...new Set(trouble)].slice(0, 5).join('\n'));
+  }));
+  measured.sort((a, b) => a.index - b.index);
+  writeFileSync(resolve(out, 'rays.json'), JSON.stringify(measured));
+  const flagged = measured.filter(m => m.flags.length);
+  const kinds = {};
+  for (const m of flagged) for (const f of new Set(m.flags.map(f => f.replace(/^(mara|sil|teo|ines|oda|speaker) /, '').replace(/ \d+ cm/, '').replace(/inside .*/, 'inside a mesh')))) kinds[f] = (kinds[f] ?? 0) + 1;
+  console.log('\n==== RAY PASS ====');
+  for (const m of flagged) {
+    console.log(`RAY | ${m.node}:${m.line} | ${m.set} | ${m.kind} ${m.subject ?? ''}${m.choosing ? ' choosing' : ''} | ${m.flags.join(', ')}` +
+      ` | blocked ${m.blocked ?? '-'} head ${m.head ?? '-'}${m.by ? ' | by ' + m.by.join('; ') : ''}`);
+  }
+  console.log(JSON.stringify(kinds));
+  console.log(`${measured.length}/${all.length} cameras measured in ${Math.round((Date.now() - started) / 1000)} s, ${flagged.length} flagged, ` +
+    `${new Set(flagged.map(m => m.node + ':' + m.line)).size} scene lines.`);
+
+  if (process.env.RENDER === '0') return flagged.length;
+  // picture only what was flagged: one per scene, shot and complaint
+  const seen = new Set(), pick = flagged.filter(m => {
+    const key = [m.node, m.set, m.kind, m.subject, m.flags[0]].join('|');
+    return !seen.has(key) && seen.add(key);
+  });
+  const moments = JSON.parse(readFileSync(file, 'utf8'));
+  const {browser, page} = await rayPage();
+  await page.evaluate(() => { window.__dry = false; });
+  const files = [];
+  try {
+    for (const m of pick.sort((a, b) => a.set.localeCompare(b.set))) {
+      if (Date.now() > deadline) break;
+      const name = `ray-${String(m.index).padStart(4, '0')}-${m.node}-${m.line}.jpg`;
+      try {
+        await soon(page.evaluate(async m => { await window.present(m); window.step(4); document.getAnimations().forEach(a => a.finish()); }, moments[m.index]), 150000, name);
+        await shot(page, name, 'canvas.film');
+        files.push([name, `${m.node}:${m.line} ${m.flags[0]}`]);
+        console.log(name);
+      } catch (error) { console.log(name, 'not pictured:', error.message.split('\n')[0]); }
+    }
+    await page.setViewportSize({width:1920, height:1080});
+    for (let i = 0; i < files.length; i += 24) {
+      await page.setContent('<style>body{margin:0;background:#400;display:grid;grid-template-columns:repeat(4,480px);gap:2px;font:12px monospace;color:#fff}' +
+        'img{width:480px;height:202px;object-fit:contain;background:#000;display:block}</style>' +
+        files.slice(i, i + 24).map(([f, l]) => `<div><img src="data:image/jpeg;base64,${readFileSync(resolve(out, f)).toString('base64')}">${l}</div>`).join(''));
+      await page.screenshot({path:resolve(out, `sheet-${i / 24 + 1}.jpg`), type:'jpeg', quality:82, fullPage:true});
+    }
+  } finally { await browser.close(); }
+  console.log(`${files.length}/${pick.length} flagged pictures.`);
+  return flagged.length;
+}
+
+if (process.env.RAYS) {
+  await rays();
+  server.close();
+  process.exit(0);
 }
 
 // Whole sets stay on one worker, so each is built once.

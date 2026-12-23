@@ -199,6 +199,8 @@ export async function applyBake(set, url, renderer, files = loadBake(url)) {
   }
 
   if (bake.config.aoOnly) {
+    // The scene's other lit materials take the same patch and read white: materials that shared a shader program still do.
+    if (set.inPlace) set.group.traverse(o => { for (const m of [o.material].flat()) if (m?.isMeshStandardMaterial) occlude(m, ao, bake.config.shade ?? .9); });
     const release = set.dispose;
     set.dispose = () => { [ao, ...made].forEach(x => x.dispose()); release?.(); };
     return (set.bake = { meshes: swapped.length });

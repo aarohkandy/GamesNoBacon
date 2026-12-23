@@ -1,5 +1,5 @@
 // The lips-5 close-up (kit/lips/proof/live.js: same set, camera and lamps) with parts of the hair switchable.
-// spec: {who, hide: 'cap'|'cards', noShadow: true, far: true, turn: radians, zoom: [x, y, w, h]}
+// spec: {who, hide: 'cap'|'cards', noShadow: true, far: true, turn: radians, up: radians, hide: 'all', zoom: [x, y, w, h]}
 import * as T from 'three'
 import { createActor } from '/GamesNoBacon/afterlight/src/film/cast.js'
 import { createSet } from '/GamesNoBacon/afterlight/src/film/sets/index.js'
@@ -39,17 +39,27 @@ async function stage(who) {
   return stages[who] = { scene, set, actor, mid, hair }
 }
 
+const taken = {} // frames by name, for {sheet: [names], cols}
 window.face = async spec => {
+  if (spec.sheet) {
+    const cols = spec.cols ?? 4, w = 480, h = Math.round(w * H / W)
+    const page = Object.assign(document.createElement('canvas'), { width: cols * w, height: Math.ceil(spec.sheet.length / cols) * h })
+    const g = page.getContext('2d'); g.font = '16px sans-serif'; g.fillStyle = '#fff'
+    spec.sheet.forEach((n, i) => { const x = i % cols * w, y = (i / cols | 0) * h; g.drawImage(taken[n], x, y, w, h); g.fillText(n, x + 8, y + 20) })
+    return page.toDataURL('image/jpeg', .93)
+  }
   const s = await stage(spec.who)
-  const target = s.mid.clone().add(new T.Vector3(0, -.026, -.02)), dist = .238 / 2 / Math.tan(T.MathUtils.degToRad(6.65))
-  camera.position.set(Math.sin(spec.turn ?? .06) * dist, .03, Math.cos(spec.turn ?? .06) * dist).add(target); camera.lookAt(target); camera.updateProjectionMatrix()
+  const target = s.mid.clone().add(new T.Vector3(0, -.026, -.02)), dist = (spec.wide ?? 1) * .238 / 2 / Math.tan(T.MathUtils.degToRad(6.65))
+  target.y += spec.lift ?? 0
+  const el = spec.up ?? 0
+  camera.position.set(Math.sin(spec.turn ?? .06) * dist * Math.cos(el), .03 + Math.sin(el) * dist, Math.cos(spec.turn ?? .06) * dist * Math.cos(el)).add(target); camera.lookAt(target); camera.updateProjectionMatrix()
   lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: 5 } })
   renderer.toneMappingExposure = .8
   s.actor.root.traverse(o => { // the far level, as the film shows it beyond 2.5 m
     if (o.isLOD) { o.autoUpdate = !spec.far; if (spec.far) o.levels.forEach((l, i) => l.object.visible = i === 1) }
   })
   for (const o of s.hair) {
-    o.visible = spec.hide !== (/scalp/.test(o.material.name) ? 'cap' : 'cards')
+    o.visible = spec.hide !== 'all' && spec.hide !== (/scalp/.test(o.material.name) ? 'cap' : 'cards')
     o.castShadow = o.userData.casts && !spec.noShadow
   }
   if (spec.shader) for (const o of s.hair) { // try a shader edit: [from, to]
@@ -57,7 +67,11 @@ window.face = async spec => {
     m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace(from, to) }
     m.customProgramCacheKey = () => spec.name; m.needsUpdate = true
   }
+  if (!s.fill) s.scene.add(s.fill = new T.DirectionalLight(0xd4deee, 0), s.fill.target)
+  s.fill.intensity = spec.fill ?? 0; s.fill.position.copy(camera.position); s.fill.target.position.copy(target)
   for (let i = 0; i < 3; i++) { s.set.update(1 + i / FPS, 1 / FPS, camera); lens.render(s.scene, camera, null, null, 1 / FPS) }
+  const copy = taken[spec.name] = Object.assign(document.createElement('canvas'), { width: W, height: H })
+  copy.getContext('2d').drawImage(renderer.domElement, 0, 0)
   if (!spec.zoom) return renderer.domElement.toDataURL('image/jpeg', .95)
   const [x, y, w, h] = spec.zoom, out = Object.assign(document.createElement('canvas'), { width: 900, height: Math.round(900 * h / w) })
   out.getContext('2d').drawImage(renderer.domElement, x, y, w, h, 0, 0, out.width, out.height)

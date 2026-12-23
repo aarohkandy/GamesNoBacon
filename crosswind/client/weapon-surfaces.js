@@ -153,7 +153,7 @@ function woolMaps() {
       const s = 0.72 + 0.34 * weave(x, y) + 0.75 * (fuzz(u, v) - 0.5) + 0.4 * (slub(u, v) - 0.5) - 0.22 * damp(u, v)
       // Felted blotches and pale stray fibres.
       const stray = fuzz(u * 2, v * 2) > 0.84 ? 1.2 : 1
-      return [215 * s * stray, 218 * s * stray, 224 * s * stray]
+      return [218 * s * stray, 216 * s * stray, 212 * s * stray]
     }, true),
     normalMap: normalFrom(256, (u, v, x, y) => weave(x, y) * 0.9 + fuzz(u, v) * 1.4 + 1.6 * slub(u, v) + 2.2 * damp(u, v), 1.6),
   }
@@ -189,7 +189,7 @@ export function weaponMaterials() {
       ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.75,
       normalScale: new THREE.Vector2(1.2, 1.2), specularIntensity: 0.5,
     }),
-    wool: cloth(0x2a2c32),
+    wool: cloth(0x1e1c1a, 0x302c28),
     armA: cloth(0xc2491d, 0xff9a62),
     armB: cloth(0x12808c, 0x6fe3e8),
     dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.75, metalness: 0.3, vertexColors: true }),

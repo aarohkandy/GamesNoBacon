@@ -53,7 +53,7 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(106, 48, 5), tip=(142, 71, 10), light=(166, 95, 25), grey=0.0, part=-.024, wave=.0016, seed=11,
+    "sil": dict(base=(88, 44, 20), tip=(118, 63, 31), light=(140, 85, 46), grey=0.0, part=-.024, wave=.0016, seed=11,
                 how="sil", side=.082, gloss=.40, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
         ("fringe", 100, 8, .0044, .0030, (8, 9, 10, 11), 1)]),
     "mara": dict(base=(32, 22, 17), tip=(50, 36, 28), light=(76, 58, 45), grey=0.0, part=.019, wave=.0020, seed=3,
@@ -524,7 +524,38 @@ def make_guides(head, st, style):
                 picked[-1]["width"] = width * rng.uniform(.7, 1.2)
         guides += picked
         print("INFO layer", name, len(picked), "mean length cm", round(100 * float(np.mean([g["L"] for g in picked])), 1))
-    return loosen(head, guides, st, style)
+    return clean_outline(head, loosen(head, guides, st, style))
+
+def clean_outline(head, guides):
+    """A clean outline beats loose strands: in the film they read as bent wire. No stray layer, and on the crown and
+    back nothing stands more than 1 cm off the scalp: such cards are laid down to it, given 8 segments and rounded."""
+    out, laid = [], 0
+    for g in guides:
+        if g["layer"] == "fly":
+            continue
+        pts = [V(p) for p in g["pts"]]
+        place = []  # per point: 0 free, 1 crown or back
+        for v in pts:
+            th, ph = angles(v)
+            place.append(max(smooth(.15, .45, ph), smooth(1.4, 1.9, abs(th)) * smooth(-.01, .02, v.y)))
+        cap = max(.010 - g["width"] * .2, .004)
+        if not any(w > .3 and (v - head.nearest(v)[0]).length > cap for v, w in zip(pts, place)):
+            out.append(g)
+            continue
+        laid += 1
+        if len(pts) < 9:
+            pts = [V(p) for p in resample(pts, 8)[0]]
+        for i, v in enumerate(pts):
+            th, ph = angles(v)
+            w = max(smooth(.15, .45, ph), smooth(1.4, 1.9, abs(th)) * smooth(-.01, .02, v.y))
+            off = v - head.nearest(v)[0]
+            if off.length > cap:
+                pts[i] = v - off.normalized() * (off.length - cap) * w
+        for _ in range(3):  # no corners
+            pts = [pts[0]] + [(a + b * 2 + c) / 4 for a, b, c in zip(pts, pts[1:], pts[2:])] + [pts[-1]]
+        out.append(dict(g, pts=np.array(pts)))
+    print("INFO outline laid down", laid, "dropped", len(guides) - len(out))
+    return out
 
 def shifted(head, pts, move, keep=1.0):
     """the same lock, its first `keep` of the way, drifting by move(point) more toward the tip"""
@@ -767,6 +798,8 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         have = np.clip(a, 0, 1)[..., None] * smooth_np(0.0, 9.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
         a = (have[..., 0] + under * (1 - have[..., 0])).astype(np.float32)
+        if st.get("grey"):  # pale hair: a dark hairline on skin reads as dots. a third there; none at a headscarf's edge
+            a *= (smooth_np(5.0, 18.0, e) if how == "back" else .33 + .67 * smooth_np(3.0, 13.0, e)).astype(np.float32)
     return rgb, aux, flow, a
 
 def hairline_smooth(th):
@@ -782,13 +815,15 @@ def cap_lo(th, ext):
 # ------------------------------------------------------------------ meshes
 def cap_mesh(head, ext=0.0, nu=60, nv=13):
     verts, uvs, nrms, faces = [], [], [], []
+    pole, up = head.ray(V((0.0, 1.0, 0.0)))
+    pole = V((0.0, pole.y, O.z))
     for i in range(nu + 1):
         th = -math.pi + 2 * math.pi * i / nu
         lo = cap_lo(th, ext)
         for j in range(nv + 1):
             t = j / nv
-            ph = lo + (math.pi / 2 - .001 - lo) * t ** 1.25  # closer rows where the edge fades
-            p, n = head.ray(dir_of(th, ph))
+            ph = lo + (math.pi / 2 - lo) * t ** 1.25  # closer rows where the edge fades
+            p, n = (pole, up) if j == nv else head.ray(dir_of(th, ph))  # one point at the top, so it welds
             verts.append(p + n * .0024)
             nrms.append((n + (p - O).normalized()).normalized())
             uvs.append((i / nu, t ** 1.25))

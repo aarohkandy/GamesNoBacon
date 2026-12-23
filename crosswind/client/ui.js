@@ -401,6 +401,11 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (screen === 'pause') button('resume').focus({ preventScroll: true })
     if (screen === 'buy') (shop.find(option => !option.row.disabled)?.row || button('buy-close')).focus({ preventScroll: true })
   }
+  // How far the loading has really got, and what it is busy with.
+  function loadProgress(done, doing) {
+    byId('load-fill').style.transform = 'scaleX(' + Math.min(1, done).toFixed(3) + ')'
+    setText('load-label', 'Preparing ' + arenaName + ' \u00b7 ' + doing)
+  }
   function loading(active) {
     show('loading', active)
     byId('menu').inert = active
@@ -719,6 +724,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
-    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading
+    showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading, loadProgress
   }
 }

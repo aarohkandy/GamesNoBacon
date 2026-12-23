@@ -275,6 +275,7 @@ export default async function market(kit) {
     envAt: [0, 1.7, -1],
     mirrors: [mirror],
     mirrorEvery: 2,
+    lean: true, // film.js: dark lamps leave the shaders, and the set's lamp is the only shadow caster
     hide: [water, rain, splashes, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|fish|ice|sign-)/.test(o.name))],
     water(m) { tide = m; level(); },
     flood(m = 0) { flood = m; level(); },
@@ -672,14 +673,23 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   apron.raycast = () => {};
   group.add(apron);
 
-  // the far ones are too small to be seen shifting: one draw for all of them, no shadow
+  // beyond 8 m: one draw for all of them, no shadow, a plain cloth without the weave, swaying in the vertex shader
+  const clock = { value: 0 }, plain = kit.own(new T.MeshStandardMaterial({ vertexColors: true, roughness: material.roughness, envMapIntensity: .35 }));
+  plain.onBeforeCompile = shader => {
+    shader.uniforms.uClock = clock;
+    shader.vertexShader = 'attribute vec2 stance; uniform float uClock;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed.x += sin(uClock * .8 + stance.x) * .018 * smoothstep(.1, 1.4, position.y - stance.y);');
+  };
+  plain.customProgramCacheKey = () => 'crowd-far';
   const far = people.filter(p => p.person.position.z < -4);
   const block = new T.Mesh(kit.own(mergeGeometries(far.map(entry => {
     entry.person.updateMatrix();
     group.remove(entry.person);
     people.splice(people.indexOf(entry), 1);
-    return kit.own(entry.mesh.geometry.clone().applyMatrix4(entry.person.matrix));
-  }))), material);
+    const geometry = kit.own(entry.mesh.geometry.clone().applyMatrix4(entry.person.matrix)), { count } = geometry.attributes.position;
+    geometry.setAttribute('stance', new T.Float32BufferAttribute(Array.from({ length: count * 2 }, (_, i) => i % 2 ? entry.person.position.y : entry.phase), 2));
+    return geometry;
+  }))), plain);
   block.name = 'crowd';
   block.receiveShadow = true;
   block.raycast = () => {};
@@ -688,6 +698,7 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   return {
     mouths: moving.map(({ head, person }) => ({ head, person })),
     sway(t, dt) {
+      clock.value = t;
       for (const { person, x, yaw, pace, phase } of people) {
         person.rotation.y = yaw + Math.sin(t * pace * .6 + phase) * .08;
         person.position.x = x + Math.sin(t * pace + phase) * .018;

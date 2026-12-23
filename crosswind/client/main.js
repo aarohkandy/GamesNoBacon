@@ -385,7 +385,7 @@ async function boot() {
   try {
     ui.loading(true)
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    renderer = await createRenderer(canvas, ui.settings.quality)
+    renderer = await createRenderer(canvas, ui.settings.quality, ui.loadProgress)
     renderer.draw(null, null, 0, {x: 0, y: 0})
     ui.loading(false)
     requestAnimationFrame(frame)

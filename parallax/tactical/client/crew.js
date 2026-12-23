@@ -311,9 +311,10 @@ export function createCrew(scene, _flash) {
 
   return {
     ready: loadBodies(),
-    spawn(type, x, z) {
+    // `now` puts them in past the four-hostile cap: the warm-up has to draw every kind before the night.
+    spawn(type, x, z, now = false) {
       const entry = { id: nextId++, type: CREW[type] ? type : 'prybar', x, z }
-      if (entry.type !== 'frightened' && members.filter(hostile).length >= MAX) queue.push(entry)
+      if (!now && entry.type !== 'frightened' && members.filter(hostile).length >= MAX) queue.push(entry)
       else enter(entry)
       return entry.id
     },

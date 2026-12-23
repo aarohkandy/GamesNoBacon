@@ -152,7 +152,7 @@ try {
   // A fresh profile may support reads but reject every autosave. Returning to
   // the title must not discard this window's only copy of the current line.
   const fresh = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
-  fresh.setDefaultTimeout(11000);
+  fresh.setDefaultTimeout(60000); // software rendering on the test server is slow
   fresh.on('pageerror',e=>errors.push(e.message));
   await fresh.addInitScript(()=>{
     const write = Storage.prototype.setItem;
@@ -162,14 +162,15 @@ try {
       }
       return write.call(this,key,value);
     };
+    // no 3D here: this is about saving, and a software renderer stalls every click
+    localStorage.setItem('afterlight.settings.v1',JSON.stringify({muted:true,motion:false,quality:'off'}));
   });
   await fresh.goto('http://127.0.0.1:'+server.address().port+'/');
   assert.equal(await fresh.evaluate(()=>localStorage.getItem('afterlight.game.v1')),null);
   await fresh.locator('[data-do=new]').click();
-  await fresh.locator('#notice').filter({hasText:'Autosave unavailable'}).waitFor();
+  await fresh.locator('#notice').filter({hasText:'Autosave unavailable'}).waitFor({state:'attached'}); // it hides itself after 6 s
+  if (await fresh.locator('.walk-skip').count()) await fresh.locator('.walk-skip').click(); // the story opens on a walk
   await fresh.locator('#screen .dialogue').click();
-  await fresh.waitForTimeout(1500);
-  console.log('PROBE', await fresh.evaluate(()=>{const s=document.querySelector('#screen'); return [s.outerHTML.slice(0,600), document.querySelector('#overlay')?.innerHTML.slice(0,300)];}));
   await fresh.locator('#screen .dialogue').click();
   const line = fresh.locator('#screen[data-scene="returns"][data-line="2"] .spoken');
   const words = await line.textContent();

@@ -193,6 +193,20 @@ function buildRain(scene,uniforms,quality,random) {
   const sparseCount=6*Math.max(450,Math.ceil(n*.25))
   geometry.setDrawRange(0,indices.length)
   const ahead=new T.Vector3()
+  // A streak belongs to a lamp the eye can see: no tall wall may stand between them.
+  const walls=boxes.filter(b=>b.h>2.6&&!b.y)
+  const seen=(ax,az,bx,bz)=>{
+    const short=1-.5/Math.hypot(bx-ax,bz-az),dx=(bx-ax)*short,dz=(bz-az)*short
+    return !walls.some(b=>{
+      let from=0,to=1
+      for(const [o,v,c,half] of [[ax,dx,b.x,b.w/2],[az,dz,b.z,b.d/2]]){
+        if(Math.abs(v)<1e-6){if(Math.abs(o-c)>half)return false;continue}
+        const p=(c-half-o)/v,q=(c+half-o)/v
+        from=Math.max(from,Math.min(p,q));to=Math.min(to,Math.max(p,q))
+      }
+      return from<to
+    })
+  }
   return (reduced,camera)=>{
     if(camera){
       const {x,y,z}=camera.position
@@ -200,7 +214,7 @@ function buildRain(scene,uniforms,quality,random) {
       lampAt.forEach((v,i)=>{const l=near[i]?.l;if(l)v.set(l.x,l.y,l.z,l.power);else v.w=0})
       // The road shows the way: streaks from lit lamps well ahead, faded in past the near ones.
       camera.getWorldDirection(ahead)
-      const far=near.filter(({d,l})=>d>49&&d<1600&&(l.x-x)*ahead.x+(l.z-z)*ahead.z>Math.sqrt(d)*.5)
+      const far=near.filter(({d,l})=>d>49&&d<900&&(l.x-x)*ahead.x+(l.z-z)*ahead.z>Math.sqrt(d)*.5&&seen(x,z,l.x,l.z))
       deckGlints.value.forEach((v,i)=>{const e=far[i];if(e)v.set(e.l.x,e.l.y,e.l.z,e.l.power*Math.min(1,(Math.sqrt(e.d)-7)/4));else v.w=0})
     }
     // Each random seed already has a uniform distribution. Selecting a prefix

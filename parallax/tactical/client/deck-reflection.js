@@ -25,6 +25,7 @@ export function makeMirror() {
     eye.aspect = source.aspect
     eye.fov = source.fov
     eye.layers.mask = source.layers.mask
+    eye.layers.enable(1) // cheap copies of people, seen only in the wet ground
     eye.updateMatrixWorld()
     const p = eye.projectionMatrix.copy(source.projectionMatrix)
     p.elements[8] *= -1

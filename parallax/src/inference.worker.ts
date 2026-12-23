@@ -84,6 +84,7 @@ async function initialize() {
     }
   }
 
+  let inputWidth = 480
   // The camera read here, newest frame only: what arrives while a model runs replaces the one before.
   async function pull({ frames, origin, every }: Feed) {
     const reader = frames.getReader()
@@ -96,7 +97,7 @@ async function initialize() {
       let image: ImageBitmap
       try {
         const { displayWidth: width, displayHeight: height } = frame
-        image = await createImageBitmap(frame, width > 480 ? { resizeWidth: 480, resizeHeight: Math.round(height * 480 / width), resizeQuality: 'low' } : {})
+        image = await createImageBitmap(frame, width > inputWidth ? { resizeWidth: inputWidth, resizeHeight: Math.round(height * inputWidth / width), resizeQuality: 'low' } : {})
       } finally {
         frame.close()
       }
@@ -105,8 +106,9 @@ async function initialize() {
     }
   }
 
-  self.onmessage = ({ data }: MessageEvent<Capture | Feed>) => {
+  self.onmessage = ({ data }: MessageEvent<Capture | Feed | { width: number }>) => {
     if ('frames' in data) return void pull(data).catch(report)
+    if ('width' in data) return void (inputWidth = data.width)
     const { image, time, campaign = false, body = true } = data
     run(image, time, campaign, body)
   }

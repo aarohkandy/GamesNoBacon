@@ -13,6 +13,7 @@ import { makeProp } from '../src/film/props.js';
 import { voiceCatalog } from '../src/voice-catalog.js';
 import { dialogueId } from '../src/dialogue-id.js';
 import { exploreStory } from '../tests/paths.mjs';
+import { inFrame } from '../src/film/state.js';
 
 const root = resolve(import.meta.dirname, '..');
 const has = file => existsSync(resolve(root, file));
@@ -122,6 +123,24 @@ const MEANT = {returns:'deck', cables:'deck', 'ferry-baths':'deck', 'ferry-lift'
 const combos = new Map(), voiced = new Map(), meant = new Set(), coats = new Map();
 let lineCount = 0;
 const moments = new Set(); // distinct scene, line and set
+// every camera the ray pass (shot-scenes.mjs) has to try: shots alternate, so each carries the shot before it
+const cameras = new Map();
+let chain = {};
+function camera(node, state, line, art, speaker, choosing, set, cast, last, insert) {
+  if (chain.node !== node.id || chain.state !== state || line === 0) chain = {node:node.id, state, prev:''};
+  const add = (prev, extra) => {
+    const key = [node.id, line, set, cast, art, speaker, choosing, prev, extra, JSON.stringify(inFrame(state))].join('|');
+    if (!cameras.has(key)) cameras.set(key, {node:node.id, line, set, cast, art, speaker, choosing, prev, state, ending:Boolean(last),
+      insert:extra, text:read(node.lines[line]?.[1], state) ?? ''});
+  };
+  const next = prev => /^ferry-(account|forgery|promise)$/.test(node.id) && !line ? 'cu:mara'
+    : last ? 'ending' : !choosing && moveFor(node.id, line) ? 'move' : shotFor({set, art, speaker, cast, line, prev, choosing}).key;
+  add(chain.prev, insert);
+  const key = next(chain.prev);
+  // the scene before may have ended on the same setup: then this one opens on the other
+  if (!line && next(key) !== key) add(key, insert);
+  chain.prev = key;
+}
 
 function show(node, state, line, art, speaker, choosing) {
   const spec = {title:false, pov:false, line, state};
@@ -131,6 +150,9 @@ function show(node, state, line, art, speaker, choosing) {
   moments.add(node.id + ' ' + line + ' ' + set);
   if (!setIndex.has(set)) { fault(node.id, `set "${set}" is not in the sets index`, 'src/film/shots.js'); return null; }
   const last = row && line >= node.lines.length - 1;
+  camera(node, state, line, art, speaker, choosing, set, cast, last);
+  if (choosing && node.interaction === 'satchel') for (const thing of ['bag', 'pencil', 'key', 'lamp', 'letters']) camera(node, state, line, art, '', false, set, cast, false, thing);
+  if (choosing && node.interaction === 'tuner') camera(node, state, line, art, '', true, set, cast, false, 'radio');
   const water = +(row ? row.water : tide(node.time)).toFixed(2);
   const light = row ? row.light : daylight(node.time);
   // A close-up of a thing: only deck and wheelhouse carry the night bag, so elsewhere film.js aims at a hand
@@ -242,6 +264,8 @@ if (process.argv.includes('--paths')) {
   console.log('\nShortest path to each ending (choice ids from the title, New story):');
   for (const [id, path] of pathsByEnding) console.log(`${id}: ${path.map(s => s.choice).join(' ')}`);
 }
+const each = process.argv.indexOf('--moments');
+if (each > 0) writeFileSync(process.argv[each + 1], JSON.stringify([...cameras.values()]));
 const json = process.argv.indexOf('--json');
 if (json > 0) writeFileSync(process.argv[json + 1], JSON.stringify([...combos.values()]));
 console.log(`\n${nodes.length} scenes, ${lineCount} lines, ${moments.size} scene/line/set moments, ${voiced.size} spoken takes, ` +
