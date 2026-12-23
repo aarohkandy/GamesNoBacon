@@ -85,7 +85,9 @@ export function lift(material, floor = 0.3) {
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-      totalEmissiveRadiance += diffuseColor.rgb * ${floor.toFixed(3)} + vec3(0.004, 0.005, 0.007);`)
+      totalEmissiveRadiance += diffuseColor.rgb * ${floor.toFixed(3)} + vec3(0.004, 0.005, 0.007);
+      // Across a street, haze and dark backgrounds swallow him: lift more with range.
+      totalEmissiveRadiance *= 1.0 + 1.8 * smoothstep(7.0, 26.0, length(vViewPosition));`)
       .replace('#include <lights_fragment_end>', rim)
   }
   material.customProgramCacheKey = () => 'player-floor-' + floor

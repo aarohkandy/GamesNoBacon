@@ -1,6 +1,7 @@
 // Parallax's score and the hands that play it. A superset of ../score.js with the same calls and file format.
 //   const score = createScore(ctx, new URL('./score/parallax/', import.meta.url), musicGainNode)
 //   await score.load()                 // the hand sounds; a piece loads the first time it is set
+//   score.preload('rain')              // or ahead of time, so set() starts at once
 //   score.set('title')                 // Carry It Home, whole (3:31)
 //   score.set('main'); score.lights(3) // the same tune as a loop: 0 = heartbeat only, 7 = everyone, tune complete
 //   score.set('rain')                  // 'aphelion', 'port'; then score.layer('walk' | 'danger' | 'fight')
@@ -12,9 +13,16 @@
 //   score.big()        both fists: everything drops out, then comes back     score.give()  slow open
 export function createScore(ctx, base, out = ctx.destination) {
   const master = ctx.createGain(), duck = ctx.createGain(), bed = ctx.createGain(), hands = ctx.createGain();
-  master.connect(out);
-  bed.gain.value = .8;
-  hands.gain.value = .72;
+  // a soft ceiling: untouched below -3 dBFS, never over -0.2, so hits on top of a full band cannot clip
+  const half = ctx.createGain(), ceiling = ctx.createWaveShaper();
+  half.gain.value = .5;
+  ceiling.curve = Float32Array.from({length: 4097}, (_, i) => {
+    const x = (i - 2048) / 1024, a = Math.abs(x);
+    return a < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((a - .7) / .28));
+  });
+  master.connect(half).connect(ceiling).connect(out);
+  bed.gain.value = .82;
+  hands.gain.value = .5;
   bed.connect(duck).connect(master);
   hands.connect(master);
 
@@ -88,6 +96,11 @@ export function createScore(ctx, base, out = ctx.destination) {
       info = await meta();
       await Promise.all(Object.keys(info.stems).filter((n) => /^(hit|big|.*-(n\d+|miss|give|lift|swell))/.test(n)
         && !info.pieces.main.stems.includes(n)).map(buffer));
+    },
+
+    async preload(name) {
+      info = await meta();
+      await Promise.all(info.pieces[name].stems.map(buffer));
     },
 
     async set(name) {
@@ -179,7 +192,7 @@ export function createScore(ctx, base, out = ctx.destination) {
         return shot(`${c}-n${ladder.notes[i]}`, at + later * step, v * loud);
       });
       if (tier === 'full') notes.push(shot(`${c}-n${ladder.notes[Math.max(0, root - 3)]}`, at, .6));
-      notes.push(shot(`hit-${tier}`, at, {spark: .6, lance: .7, full: .8}[tier]));
+      notes.push(shot(`hit-${tier}`, at, {spark: .5, lance: .6, full: .68}[tier]));
       last = {at, notes};
       if (tier === 'full') {
         ramp(duck.gain, .7, at, .02);

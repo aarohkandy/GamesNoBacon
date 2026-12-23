@@ -23,6 +23,8 @@ export const FIST = {
   holdLost: 400, returnDist: 2.5, sizeJump: .4, wristJump: 2, continuity: 110,
   // a charged fist survives motion blur this long, and may come back further off
   holdArmed: 1000, returnArmed: 3.5, holdProof: 150,  // only a fist held this long (ms) earns it
+  // things that are not the player's hand: a speck beside a real one, a small shape that never moves
+  twin: .55, stillSize: .08, stillMs: 1000, stillMove: .015, keepSide: 500,
   // fire at the START of a throw: openness climbed this far, this fast (per second)
   snapRise: .2, snapSpeed: 2.5,
   // where the hand is: strong smoothing when still, almost none when moving
@@ -34,9 +36,10 @@ export const FIST = {
   // both fists
   joinDist: 3.5, joinMs: 300, joinGrace: 1500, joinGap: 200,
   // shield
-  // the palm must be lifted well up (by the face): a hand resting at chest height is not a shield
-  shieldDeg: 30, shieldY: .45, shieldSpeed: .15, shieldMs: 300, shieldAfterBurstMs: 450,
-  shieldDrop: 1.4, shieldDropY: .55, shieldDropDeg: 55, speedWindow: 200,
+  // a shield is a flat palm by the face (above shieldHigh), or one just lifted to chest height:
+  // a hand that has simply been resting there is not one
+  shieldDeg: 30, shieldY: .65, shieldHigh: .45, shieldRise: .12, riseWindow: 2000, shieldSpeed: .15, shieldMs: 300, shieldAfterBurstMs: 450,
+  shieldDrop: 1.4, shieldDropY: .74, shieldDropDeg: 55, speedWindow: 200,
   // lean, in shoulder widths
   leanOn: .28, leanOff: .18, leanStill: .15, leanDrift: 4, poseLost: 700,
 }
@@ -113,7 +116,7 @@ function measure(raw: Landmark[], aspect: number, zWeight: number, world?: Landm
   if (!p.every(q => Number.isFinite(q.x + q.y + q.z))) return null
   const dist = (a: number, b: number) => Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y, p[a].z - p[b].z)
   const S = dist(0, 9)
-  if (S < .02) return null
+  if (S < .04) return null // specks the tracker finds on chins and collars
   let sum = 0, maxFinger = 0
   for (let i = 0; i < 4; i++) {
     const r = dist(TIPS[i], 0) / Math.max(dist(MCPS[i], 0), S * .3)
@@ -151,6 +154,8 @@ function createTrack(side: Side, cfg: FistConfig) {
     side,
     x: oneEuro(cfg.minCutoff, cfg.beta), y: oneEuro(cfg.minCutoff, cfg.beta), size: oneEuro(cfg.minCutoff, cfg.beta),
     jumped: false,
+    heights: [] as { t: number; y: number }[], liftedAt: -Infinity,
+    anchor: { x: 0, y: 0, t: -1 }, still: false,
     seen: null as Seen | null, t: -Infinity,
     aim: { yaw: 0, pitch: 0 } as Aim,
     aims: [] as { t: number; aim: Aim }[],
@@ -168,6 +173,8 @@ export function createFistDetector(options: FistOptions = {}) {
   let tracks: Record<Side, Track | null> = { left: null, right: null }
   let out: LightEvent[] = []
   let started = -1, lastHand = -1
+  // where each side's real hand was last, so that something else cannot walk off with its name
+  let lastSeen: Partial<Record<Side, { t: number; wrist: Point; S: number }>> = {}
   // both fists
   let joinSince = -1, joinSeen = -1, joinedUntil = -1, joinStart = -1, bigReady = -Infinity, merged = 0
   // lean
@@ -297,6 +304,12 @@ export function createFistDetector(options: FistOptions = {}) {
     const o = seen.o
     calibrate(o, t)
 
+    // was the hand lifted to where it is, recently?
+    const height = seen.palm.y
+    track.heights.push({ t, y: height })
+    while (track.heights.length > 1 && t - track.heights[0].t > cfg.riseWindow) track.heights.shift()
+    if (track.heights.some(h => h.y - height >= cfg.shieldRise)) track.liftedAt = t
+
     if (track.shield) {
       if (o < cfg.shieldDrop || seen.palm.y > cfg.shieldDropY || seen.tilt > cfg.shieldDropDeg) {
         setShield(track, false, t)
@@ -341,7 +354,8 @@ export function createFistDetector(options: FistOptions = {}) {
         if (open >= 1) disarm(track)
         return
       }
-      if (full || thrown) {
+      // nothing fires in the first moments of a fist: openness still flickers while the fingers close
+      if ((full || thrown) && t - track.armedAt >= cfg.minCharge * 1000) {
         if (bigArmed(t)) big(t)
         else burst(track, t)
         return
@@ -355,7 +369,7 @@ export function createFistDetector(options: FistOptions = {}) {
 
     // shield: a flat, upright, raised, still palm
     const flat = o >= Math.min(cfg.flat, th.full) && seen.tilt <= cfg.shieldDeg &&
-      seen.palm.y < cfg.shieldY && speed < cfg.shieldSpeed
+      seen.palm.y < cfg.shieldY && (seen.palm.y < cfg.shieldHigh || t - track.liftedAt < cfg.riseWindow) && speed < cfg.shieldSpeed
     if (!flat) track.flatAt = -1
     else {
       if (track.flatAt < 0) track.flatAt = t
@@ -391,7 +405,10 @@ export function createFistDetector(options: FistOptions = {}) {
     else if (t - poseAt > cfg.poseLost) lean = 0
 
     const th = thresholds()
-    const all = frame.hands.map((h, i) => measure(h, aspect, cfg.zWeight, frame.world?.[i])).filter((s): s is Seen => !!s)
+    const measured = frame.hands.map((h, i) => measure(h, aspect, cfg.zWeight, frame.world?.[i])).filter((s): s is Seen => !!s)
+    // a much smaller shape overlapping a hand is a piece of it, or a face behind it
+    const all = measured.filter(s => !measured.some(big => big !== s && s.S < cfg.twin * big.S &&
+      Math.hypot(s.palm.x - big.palm.x, s.palm.y - big.palm.y) < 1.5 * big.S))
 
     // drop tracks that have been gone too long
     for (const side of ['left', 'right'] as const) {
@@ -401,6 +418,21 @@ export function createFistDetector(options: FistOptions = {}) {
         if (t > joinedUntil) fizzle(track, t)
         setShield(track, false, t)
         tracks[side] = null
+      }
+    }
+
+    // Fists pressed together are often seen as a single fist. Two open hands flying apart from it is the big one.
+    const armed = [tracks.left, tracks.right].filter((x): x is Track => !!x && x.armedAt >= 0)
+    if (armed.length === 1 && all.length === 2 && all.every(s => s.o >= th.open) && t >= bigReady &&
+        t - armed[0].armedAt >= TIERS.big.min * 1000) {
+      const from = armed[0].seen!, [a, b] = all
+      if (Math.abs(1 - from.palm.x / aspect - .5) < .2 && (a.palm.x - from.palm.x) * (b.palm.x - from.palm.x) < 0 &&
+          Math.abs(a.palm.x - b.palm.x) > 2 * from.S) {
+        out.push({ type: 'burst', hand: 'both', tier: 'big', charge: (t - armed[0].armedAt) / 1000, aim: shotAim(armed[0], t), t })
+        bigReady = t + TIERS.big.cooldown * 1000
+        tracks = { left: null, right: null }
+        lastSeen = {}
+        joinSince = joinStart = joinedUntil = -1
       }
     }
 
@@ -436,7 +468,12 @@ export function createFistDetector(options: FistOptions = {}) {
       // the same hand reported twice
       if ([...matched.values()].some(m => Math.hypot(m.wrist.x - s.wrist.x, m.wrist.y - s.wrist.y) < .5 * m.S)) return
       const home: Side = 1 - s.wrist.x / aspect < .5 ? 'left' : 'right'
-      const side = !tracks[home] ? home : !tracks[home === 'left' ? 'right' : 'left'] ? (home === 'left' ? 'right' : 'left') : null
+      const free = (side: Side) => {
+        const last = lastSeen[side]
+        return !tracks[side] && !(last && t - last.t < cfg.keepSide && Math.hypot(s.wrist.x - last.wrist.x, s.wrist.y - last.wrist.y) > cfg.returnArmed * last.S)
+      }
+      const other: Side = home === 'left' ? 'right' : 'left'
+      const side = free(home) ? home : free(other) ? other : null
       if (!side) return
       tracks[side] = createTrack(side, cfg)
       matched.set(side, s)
@@ -454,7 +491,22 @@ export function createFistDetector(options: FistOptions = {}) {
     if (joinStart >= 0 && t > joinedUntil) joinStart = joinedUntil = -1
 
     if (all.length) lastHand = t
-    for (const [side, s] of matched) update(tracks[side]!, s, aspect, t)
+    for (const [side, s] of matched) {
+      const track = tracks[side]!, a = track.anchor
+      // small and motionless for a second (a shape on a chin, a picture on a wall) is not a hand
+      if (a.t < 0 || s.S >= cfg.stillSize || Math.hypot(s.palm.x - a.x, s.palm.y - a.y) > cfg.stillMove) {
+        track.anchor = { x: s.palm.x, y: s.palm.y, t }
+        track.still = false
+      } else if (t - a.t > cfg.stillMs) track.still = true
+      if (track.still && track.armedAt < 0) {
+        setShield(track, false, t)
+        track.seen = s
+        track.t = t
+        continue
+      }
+      lastSeen[side] = { t, wrist: s.wrist, S: s.S }
+      update(track, s, aspect, t)
+    }
 
     // merged hands read as one and may not match either track
     merged = bigArmed(t) && all.some(s => s.o >= th.open) ? merged + 1 : 0
@@ -466,7 +518,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const th = thresholds()
     const hand = (side: Side): Hand => {
       const track = tracks[side]
-      if (!track?.seen || now - track.t > holdFor(track)) return idleHand()
+      if (!track?.seen || track.still || now - track.t > holdFor(track)) return idleHand()
       // held through a gap: the hand stays where it last was rather than dropping away
       const at = predict(track, now)
       return {
@@ -497,6 +549,7 @@ export function createFistDetector(options: FistOptions = {}) {
     lean = 0
     neutral = null
     lastHand = started = -1
+    lastSeen = {}
   }
 
   return {

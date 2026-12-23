@@ -100,7 +100,8 @@ function sea(shared) {
         }`
     }
   })
-  water.material.uniforms.haze.value = shared.haze.value
+  const uniforms = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
+  uniforms.haze.value = shared.haze.value
   water.rotation.x = -Math.PI / 2
   water.position.set(0, SEA, -150)
   water.userData.skipDeckReflection = true
@@ -282,6 +283,7 @@ export function createHarbour(set) {
   morrow.group.rotation.y = .5
   group.add(dome, water, dock, great.group, across.group, morrow.group)
   set.add(group)
+  const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
   let clock = 0
 
   return {
@@ -291,13 +293,13 @@ export function createHarbour(set) {
     },
     update(dt, eye) {
       clock += dt
-      shared.clock.value = water.material.uniforms.clock.value = clock
+      shared.clock.value = sea_.clock.value = clock
       great.update(dt)
       let root = set
       while (root.parent) root = root.parent
       if (root.fog) {
         shared.haze.value.copy(root.fog.color)
-        water.material.uniforms.density.value = root.fog.density
+        sea_.density.value = /** @type {THREE.FogExp2} */ (root.fog).density
       }
       const h = shared.haze.value
       shared.dawn.value = THREE.MathUtils.clamp((h.r + h.g + h.b) / 3 / .16 - .08, 0, 1)
@@ -310,7 +312,7 @@ export function createHarbour(set) {
       set.remove(group)
       water.dispose()
       // Scan textures are shared with the arena (blackout-textures.js) and stay.
-      group.traverse(node => {
+      group.traverse((/** @type {any} */ node) => {
         node.geometry?.dispose()
         node.material?.dispose?.()
       })

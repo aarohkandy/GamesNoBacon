@@ -20,7 +20,7 @@ test('every start and uplink connects to the same navigable street network', () 
   }
   for (const b of boxes) {
     assert.ok(b.w > 0 && b.d > 0 && b.h > 0 && b.y >= 0)
-    assert.ok(b.kind === 'arch' ? b.y > 2.8 : b.y === 0)
+    assert.ok(b.kind === 'arch' || b.kind === 'upper' ? b.y > 2.8 : b.y === 0)
   }
 })
 

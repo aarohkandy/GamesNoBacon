@@ -2,7 +2,7 @@
 // and contacts acquired through sight, sound, or a delayed teammate report.
 import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
-import { CHANGES, changed } from './changes.js'
+import { CHANGES, changed, inZone, holdAt } from './changes.js'
 import { GEAR, recoil } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
@@ -194,7 +194,6 @@ function squadFor(game, p) {
 }
 
 const activeChanges = game => (CHANGES[game.map] || []).filter(c => changed(game.city?.mask ?? 0, game.map, c.id))
-const inZone = (zone, p) => !!zone && p.x >= zone.minX && p.x <= zone.maxX && p.z >= zone.minZ && p.z <= zone.maxZ
 
 // Water and ice give walkers away. 'flood' also carries twice as far; null is dry.
 export function loudGround(game, p) {
@@ -459,7 +458,8 @@ function work(p, b, skill, change, u, dt, now) {
   return true
 }
 
-const onObjective = (game, q) => q.alive && q.interact > 0 && !(game.tram && tramControl(q))
+const onObjective = (game, q) => q.alive && q.interact > 0 && !(game.tram && tramControl(q)) &&
+  holdAt(game.map, game.city?.mask ?? 0, q) < 0
 const holdSeconds = game => game.device ? 4 : 3
 
 function deadlineTarget(game, p, called) {

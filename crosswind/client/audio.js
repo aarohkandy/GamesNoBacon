@@ -437,7 +437,6 @@ export function createAudio(arena = 'cape') {
       level.gain.value = 0.5
       level.connect(master)
       score = createScore(ctx, new URL('/score/', location.href), level)
-      score.load().catch(err => console.warn('Could not load the score.', err))
     }
     world = ctx.createGain()
     world.connect(effects)
@@ -518,7 +517,7 @@ export function createAudio(arena = 'cape') {
     return source
   }
 
-  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], wall?:number}} [opts] */
+  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], wall?:number, match?:boolean}} [opts] */
   function play(name, opts = {}) {
     if (!ctx || !volume || closed) return
     const { pan = 0, distance = 0, gun = 'pulse', head = false } = opts
@@ -617,7 +616,8 @@ export function createAudio(arena = 'cape') {
           return void emit('kill', 0.62, 1, 0.07)
         }
         if (score && (name === 'win' || name === 'loss')) {
-          score.set(null).then(() => score.sting(name === 'win' ? 'won' : 'lost')).catch(() => {})
+          const sting = (opts.match ? 'match' : '') + (name === 'win' ? 'won' : 'lost')
+          score.set(null).then(() => score.sting(sting)).catch(err => console.warn('Could not play the score.', err))
           return
         }
         if (!Object.hasOwn(music, name)) return
@@ -640,9 +640,11 @@ export function createAudio(arena = 'cape') {
         space.indoors(inside ? 1 : 0)
       }
     }
-    const stem = phase === 'menu' ? 'menu' : phase === 'buy' ? 'quiet'
+    const layer = phase === 'buy' ? 'quiet'
       : phase === 'live' ? (state.last ? 'last' : now - heard < 8 ? 'contact' : 'quiet') : null
-    if (stem) score?.set(stem).catch(() => {})
+    // Blackwater's layers carry no prefix; the other maps have their own.
+    const stem = phase === 'menu' ? 'menu' : layer && (arena === 'storm' ? '' : arena + '-') + layer
+    if (stem) score?.set(stem).catch(err => console.warn('Could not play the score.', err))
     if (lastPhase !== phase) {
       ambience.gain.setTargetAtTime(phase === 'menu' ? 0.065 : 0.036, now, 0.75)
       if (phase !== 'live') cancelReload()

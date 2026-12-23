@@ -118,6 +118,7 @@ function probe({ K, speed }) {
   raf(hook)
 }
 
+const notes = new Map()
 async function play(name) {
   const meta = JSON.parse(readFileSync(join(videos, name + '.json'), 'utf8'))
   const video = join(videos, name + (speed ? '.mjpeg' : '.y4m'))
@@ -128,10 +129,13 @@ async function play(name) {
       ...(speed ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
   })
   try {
-    const context = await browser.newContext({ viewport: speed ? { width: 1440, height: 810 } : { width: 320, height: 240 }, permissions: ['camera'] })
+    const context = await browser.newContext({ viewport: speed ? { width: 1440, height: 810 } : { width: 480, height: 270 }, permissions: ['camera'] })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
+    page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text().slice(0, 300)) })
+    page.on('crash', () => errors.push('page crashed'))
+    notes.set(name, errors)
     page.setDefaultTimeout(240000)
     await page.addInitScript(probe, { K, speed })
     await page.goto(`http://127.0.0.1:${server.address().port}/hands.html?qa&quality=${speed ? 'medium' : 'low'}`)
@@ -164,11 +168,14 @@ async function play(name) {
     const trace = await page.evaluate(() => window.__T__)
     trace.from = from
     trace.errors = errors
+    trace.screen = await page.evaluate(() => [innerWidth, innerHeight])
+    trace.stats = await page.evaluate(() => ({ ...window.__HANDS__.source.stats }))
+    trace.own = await page.evaluate(() => !!window.__HANDS__.drawn)
     trace.speed = speed
     writeFileSync(join(out, name + '.trace.json'), JSON.stringify(trace))
     console.log('traced', name, trace.captures.length, 'captures', trace.events.length, 'events', errors.length ? 'ERRORS ' + errors[0] : '')
   } catch (error) {
-    console.log('FAILED', name, error.message.split('\n')[0])
+    console.log('FAILED', name, error.message.split('\n')[0], (notes.get(name) || []).filter(e => !/GPU stall|GL Driver/.test(e)).slice(0, 4).join(' | '))
   } finally {
     await browser.close()
   }

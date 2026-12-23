@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createFace } from './kit/skin.js';
 import { createLips } from './kit/lips.js';
 import { dress } from './acting/cloth.js';
-import { wearHead } from './acting/head.js';
+import { wearHead, finishTeeth } from './acting/head.js';
 import { morpher, MOODS } from './acting/morphs.js';
 
 const loader = new GLTFLoader();
@@ -40,6 +40,7 @@ export async function createActor(name, {silhouette = false} = {}) {
   const root = new T.Group();
   root.name = name;
   root.add(model);
+  const swapped = silhouette ? null : await wearHead(name, model, load);
   const bones = {}, faces = [], owned = [], meshes = [];
   model.traverse((/** @type {any} */ o) => {
     if (o.isBone) {
@@ -55,6 +56,10 @@ export async function createActor(name, {silhouette = false} = {}) {
       else if (/^clavicler/.test(key)) bones.shoulderR = o;
       else if (/^thighl/.test(key)) bones.thighL = o;
       else if (/^thighr/.test(key)) bones.thighR = o;
+      else if (/^upperarml/.test(key)) bones.armL = o;
+      else if (/^upperarmr/.test(key)) bones.armR = o;
+      else if (/^lowerarml/.test(key)) bones.foreL = o;
+      else if (/^lowerarmr/.test(key)) bones.foreR = o;
       else if (/^(handr|righthand)/.test(key)) bones.hand = o;
     }
     if (o.isMesh) meshes.push(o);
@@ -74,34 +79,38 @@ export async function createActor(name, {silhouette = false} = {}) {
     }
   }
   const person = people[name] ?? {seed:1, age:.3};
-  const swapped = silhouette ? null : await wearHead(name, model, load);
+  // a mesh with both spellings of a blink would be shut twice over: keep the ARKit one
+  for (const {morphTargetDictionary:d} of meshes) if (d && 'eyeBlinkLeft' in d) { delete d.blinkL; delete d.blinkR; }
   let face = null;
   const catchlight = new T.Vector3();
-  if (!silhouette && !swapped) {
+  if (!silhouette) {
     try {
-      face = createFace(model, {wet:.22, age:person.age, seed:person.seed, base:url});
+      // a path A head has its skin, age and colours in skin.js's own table, under its name
+      face = createFace(model, swapped ? {who:name, base:swapped.hair} : {wet:.22, age:person.age, seed:person.seed, base:url});
       face.lamp(catchlight);
+      if (swapped) finishTeeth(model);
     } catch (error) { console.warn('Afterlight face unavailable', name, error); }
   }
   model.traverse((/** @type {any} */ o) => { if (o.morphTargetDictionary) faces.push(o); });
   const morph = morpher(faces);
-  // a swapped head brings its own eye bones
-  if (swapped) swapped.traverse(o => {
-    if (/^eye_?l$/i.test(o.name)) bones.eyeL = o;
-    else if (/^eye_?r$/i.test(o.name)) bones.eyeR = o;
-  });
   const eyes = face ? [] : [bones.eyeL, bones.eyeR].filter(Boolean); // skin.js turns its own eyeballs
   const lips = createLips(model); // after the face, which adds morphs and brow strands
   let inhale = 0;
 
   const mixer = new T.AnimationMixer(model);
   const actions = {};
-  for (const clip of gltf.animations) actions[clip.name.toLowerCase().split('|').pop()] = mixer.clipAction(clip);
+  for (let clip of gltf.animations) {
+    // a path A head has moved the eye bones; the body's clips must not put them back
+    if (swapped) clip = new T.AnimationClip(clip.name, clip.duration, clip.tracks.filter(t => !/^eye_[LR]\.position/.test(t.name)));
+    actions[clip.name.toLowerCase().split('|').pop()] = mixer.clipAction(clip);
+  }
   const layered = [bones.head, bones.neck, bones.chest, bones.waist, bones.hips, bones.shoulderL, bones.shoulderR,
-    bones.thighL, bones.thighR, ...eyes].filter(Boolean);
+    bones.thighL, bones.thighR, bones.armL, bones.armR, bones.foreL, bones.foreR, ...eyes].filter(Boolean);
   const rest = layered.map(b => b.quaternion.clone());
   // everyone starts at their own point in every cycle, so two people never move together
   const phase = Math.random() * 100, breathRate = 1.35 + Math.random() * .4;
+  // and stands a little differently: one elbow more bent, the head off true
+  const habit = [Math.sin(person.seed * 2.1), Math.sin(person.seed * 3.7), Math.sin(person.seed * 5.3)];
   let current = null, time = phase;
   let aimYaw = 0, aimPitch = 0, headYaw = 0, headPitch = 0, jaw = 0, loud = 0, round = 0, stress = 0, standing = 1;
   let glance = 2 + Math.random() * 3, away = 0, awayX = 0, awayY = 0;
@@ -197,9 +206,15 @@ export async function createActor(name, {silhouette = false} = {}) {
       swing(bones.thighL, facing, 0, 0, -shift * .022);
       swing(bones.thighR, facing, 0, 0, -shift * .022);
       swing(bones.waist, facing, -shift * .02, 0, -shift * .028);
-      swing(bones.chest, facing, 0, -breath * .014 - inhale * .03, 0);
+      swing(bones.chest, facing, 0, -breath * .018 - inhale * .03, 0);
       swing(bones.shoulderL, facing, 0, 0, breath * .022);
       swing(bones.shoulderR, facing, 0, 0, -breath * .022);
+      // arms hang and follow the weight a beat behind, never as a mirrored pair
+      const lag = standing * Math.sin(time * .41 + phase - .7);
+      swing(bones.armL, facing, 0, lag * .03 + habit[0] * .03 * standing, breath * .008);
+      swing(bones.armR, facing, 0, -lag * .022 - habit[1] * .03 * standing, -breath * .008);
+      swing(bones.foreL, facing, 0, -Math.max(0, habit[1]) * .22 * standing);
+      swing(bones.foreR, facing, 0, -Math.max(0, -habit[1]) * .22 * standing);
 
       const open = clamp((mouth - .07) / .8, 0, 1) ** .8;
       if (open - loud > .12) round = Math.random() < .4 ? 1 : 0; // a new syllable, a new shape
@@ -208,7 +223,7 @@ export async function createActor(name, {silhouette = false} = {}) {
       stress = damp(stress, open > .7 ? 1 : 0, 6, dt);
 
       const nod = stress * .03 + jaw * .012 * Math.sin(time * 7.3);
-      const tilt = (speaking ? .012 : .035) * Math.sin(time * .29 + phase) + shift * .012;
+      const tilt = (speaking ? .012 : .035) * Math.sin(time * .29 + phase) + shift * .012 + habit[2] * .035;
       swing(bones.neck, facing, headYaw * .35, headPitch * .35 + breath * .006, tilt * .4);
       swing(bones.head, facing, headYaw * (bones.neck ? .5 : .85), headPitch * .6 + nod, tilt * .6);
 

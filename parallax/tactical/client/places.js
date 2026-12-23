@@ -27,54 +27,54 @@ export const PLACES = [
     stop(-27, 23.8, -36.4, 20.4, iri("Orchid Row. Mrs Han's orchids will be freezing by now."),
       [['prybar', -34.8, 19.3, 0], ['prybar', -35, 23.8, 3]]),
     stop(-31.5, 13, -31.5, 3, iri('The mask is welding glass. Hold on to the light longer.'),
-      [['visor', -29.4, 1.2, 0], ['prybar', -34.9, 3.6, 4]]),
+      [['visor', -29.8, 3.6, 0], ['prybar', -34.9, 3.6, 4]]),
     stop(-21.8, 12, -13.1, 17, iri("Someone small, no tape. They're hiding. Open your hand slowly."),
       [['frightened', -17.9, 16.6, 0], ['visor', -13.1, 17, 2], ['thrower', -11.8, 12, 5]]),
   ], end: say('Aurel', "She wound that clock every night. I'm only learning.") },
 
   { id: 'needle-lane', map: 'ridge', name: 'Needle Lane to the Foundry', spawn: { x: -19, z: 15.5, yaw: -1.06 }, stops: [
     stop(-10, 10.5, -.6, 13.9, iri('Needle Lane. You can still smell the wet wool.'),
-      [['prybar', -2.3, 16.9, 0], ['thrower', 1.3, 14.6, 3]]),
+      [['prybar', -2.3, 16.9, 0], ['thrower', 0.8, 14.4, 3]]),
     stop(-10, -4, -11.7, -13.8, iri('Listen. That one pulled his tape off. Keep your light low.'),
-      [['stripped', -10, -14, 0], ['prybar', -12.1, -15.8, 3], ['visor', -12.7, -11.5, 6]]),
+      [['stripped', -10, -14, 0], ['prybar', -11.8, -13.8, 3], ['visor', -12.7, -11.5, 6]]),
     stop(-23, -10, -32.4, -13.4, iri("The Foundry's cold. I've never once seen it cold."),
-      [['stripped', -30.7, -16.4, 0], ['frightened', -30.5, -12.7, 1], ['thrower', -33, -18.4, 4]]),
+      [['stripped', -30.7, -16.4, 0], ['frightened', -30.5, -12.7, 1], ['thrower', -31.8, -17.4, 4]]),
   ], end: say('Toma', "Sold every candle by ten. Didn't think to keep one.") },
 
   { id: 'north-quay', map: 'ridge', name: 'Bathhouse to North Quay', spawn: { x: -31, z: -25, yaw: -1.33 }, stops: [
     stop(-19, -28, -9.6, -24.6, iri("The Bathhouse steam's gone. People were still in there at nine."),
       [['prybar', -11.3, -21.6, 0], ['visor', -9, -28, 2], ['frightened', -13.1, -27, 4]]),
     stop(-8, -23, -1.6, -30.7, iri('Three under one tarp. One hand won\'t do it. Join both.'),
-      [['line', -.3, -32.2, 0], ['thrower', -4.6, -32.4, 5]]),
+      [['line', -2.2, -29.9, 0], ['thrower', -4.6, -32.4, 5]]),
     stop(4, -28, 13.8, -26.3, iri("Hear the bell buoy? Somebody out there's steering by ear."),
-      [['stripped', 12.7, -23, 0], ['visor', 13.8, -29.7, 2], ['thrower', 15.3, -23.9, 5]]),
+      [['stripped', 12.7, -23, 0], ['visor', 13.8, -29.7, 2], ['thrower', 14.8, -24.1, 5]]),
   ], end: say('Sena', "That's the tram crew. Their children are burning up on my ward.") },
 
   { id: 'concourse', map: 'ridge', name: 'Monument to the Concourse', spawn: { x: -4.6, z: -23.2, yaw: -1.23 }, stops: [
     stop(6, -27, 15.8, -25.3, iri("I didn't know about the ward. Nobody told the radio."),
-      [['prybar', 14.7, -22, 0], ['frightened', 12, -27, 1], ['thrower', 17.3, -22.9, 4]]),
+      [['prybar', 14.7, -22, 0], ['frightened', 12, -27, 1], ['thrower', 16.8, -23.1, 4]]),
     stop(18, -21, 26.7, -16, iri("The hooded one's putting the street lamps out. Him first."),
       [['snuffer', 26.5, -17.9, 0], ['visor', 27.8, -19.3, 3], ['prybar', 24.6, -18.6, 6]]),
     stop(18, -14.2, 11.6, -6.5, iri("Somebody's reading names under the clock. Just names."),
-      [['line', 10.3, -5, 0], ['stripped', 15.3, -6.7, 4], ['thrower', 9, -3.5, 7]]),
+      [['line', 12.2, -7.3, 0], ['stripped', 15.3, -6.7, 4], ['thrower', 10.6, -5.4, 7]]),
   ], end: say('Neri', 'Roster says Osei signed out nine lamps. For the fever ward.') },
 
   { id: 'relay-club', map: 'ridge', name: 'Night Market to the Relay Club', spawn: { x: 22, z: 26.8, yaw: .3 }, stops: [
     stop(18.5, 15.5, 18.5, 5.5, say('Pia', 'This way. I saved some. Follow the tin.'),
       [['prybar', 18.5, 5.5, 0], ['prybar', 21.9, 6.1, 2]]),
     stop(20.8, 1.8, 11, .1, iri('They\'re all here. Fists together, and hold, and hold.'),
-      [['line', 8.8, 1.8, 0], ['visor', 11, 3.5, 3], ['thrower', 5.8, 1.8, 6]]),
+      [['line', 11.8, 1.8, 0], ['visor', 11, 3.5, 3], ['thrower', 9.3, 1.8, 6]]),
     stop(32, -4, 33.7, 5.8, iri("That's Osei. He isn't swinging. He's only standing there."),
-      [['prybar', 30.3, 5.8, 0], ['visor', 32, 8, 2], ['stripped', 32, 11, 6]]),
+      [['prybar', 30.3, 5.8, 0], ['visor', 32, 5.5, 2], ['stripped', 32, 6, 6]]),
   ], end: say('Osei', 'Fourth floor has sixty children. I had nine lamps.'), choice: 'osei' },
 
   { id: 'turbine', map: 'cape', name: 'Aphelion turbine', card: 'III. Aphelion', spawn: { x: -24, z: 26, yaw: .57 }, stops: [
     stop(-33, 12, -31.3, 2.2, iri('Aphelion. Her turbine fed the great lamp. Listen. Nothing.'),
-      [['prybar', -28, 3.3, 0], ['thrower', -28.9, .7, 3]]),
+      [['prybar', -28, 3.3, 0], ['thrower', -29.1, 1.2, 3]]),
     stop(-28.5, -4.7, -26.8, -14.5, iri('Watch your feet. The whole hull is sweating.'),
-      [['stripped', -28.5, -14.7, 0], ['visor', -28.5, -16.7, 3], ['prybar', -30.2, -14.5, 6]]),
+      [['stripped', -28.5, -14.7, 0], ['visor', -28.5, -14.2, 3], ['prybar', -30.2, -14.5, 6]]),
     stop(-25, -11, -15.6, -7.6, iri('I used to eat chips on this deck. Stupid thing to remember.'),
-      [['snuffer', -16.3, -6, 0], ['line', -13.7, -6.9, 3], ['thrower', -10.9, -5.9, 7]]),
+      [['snuffer', -16.3, -6, 0], ['line', -16.5, -7.9, 3], ['thrower', -14.2, -7.1, 7]]),
   ], end: say('Marek', "Turbine's not broken. It just needs somebody to stay.") },
 
   // Nothing here fights until the last stop: the no-tape sleepers are for giving to.
@@ -84,7 +84,7 @@ export const PLACES = [
     stop(-2, -5, -2, -15, iri('She gets seasick. The passengers, I mean. Some of them.'),
       [['frightened', -2, -15, 0], ['frightened', 1.4, -14.4, 0]]),
     stop(0, -17.5, -8.7, -22.5, iri("Someone under the stairs has no tape. They're not sleeping."),
-      [['stripped', -9.8, -19.2, 4], ['stripped', -11.3, -21.6, 9]]),
+      [['stripped', -9.8, -19.2, 4], ['stripped', -9.4, -20.9, 9]]),
   ], end: say('Lio', 'I thought it was morning. Can you stay a minute?') },
 
   { id: 'port-meridian', map: 'cape', name: 'Port Meridian lamp', spawn: { x: 6, z: 12, yaw: -1.06 }, stops: [

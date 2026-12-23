@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
 import { buildHorizon } from './citysky-horizon.js'
+import { lamps } from './blackout-light.js'
 
 // One stationary, tileable noise field feeds the independently advected cloud
 // layers and the rain curtains. Data textures keep the entire scene offline.
@@ -129,13 +130,16 @@ function buildRain(scene,uniforms,quality,random) {
   geometry.setAttribute('position',new T.BufferAttribute(positions,3))
   geometry.setAttribute('rainSeed',new T.BufferAttribute(seeds,4))
   geometry.setIndex(new T.BufferAttribute(indices,1))
+  const lampAt=Array.from({length:4},()=>new T.Vector4())
   const rain=new T.Mesh(geometry,new T.ShaderMaterial({
-    uniforms:{...uniforms,shelter:{value:shelterMap()}},transparent:true,
+    uniforms:{...uniforms,shelter:{value:shelterMap()},lampAt:{value:lampAt}},transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
       uniform float time;
       uniform sampler2D shelter;
+      uniform vec4 lampAt[4];
       attribute vec4 rainSeed;
+      varying float warmth;
       varying float intensity;
       varying vec2 uvDrop;
       void main(){
@@ -149,6 +153,16 @@ function buildRain(scene,uniforms,quality,random) {
         float dist=length(hit);
         intensity=smoothstep(1.15,3.3,dist)*(1.-smoothstep(14.,20.,dist))
                   *smoothstep(roof,roof+.33,y)*(.07+.19*rainSeed.w);
+        // Rain is seen by the lamp behind or beside it: distance from each lamp to the sight line.
+        vec3 sight=hit/dist;
+        float glow=0.;
+        for(int k=0;k<4;k++){
+          vec3 to=lampAt[k].xyz-cameraPosition;
+          vec3 miss=to-sight*max(dot(to,sight),dist*.7);
+          glow+=lampAt[k].w/(1.+dot(miss,miss)*.45);
+        }
+        warmth=min(glow,1.);
+        intensity*=.12+1.6*warmth;
         vec3 velocity=vec3(1.95,-speed,-.83);
         vec3 side=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
         float width=clamp(.00078*dist,.006,.026);
@@ -158,11 +172,13 @@ function buildRain(scene,uniforms,quality,random) {
       }
     `,
     fragmentShader:`
+      varying float warmth;
       varying float intensity;
       varying vec2 uvDrop;
       void main() {
-        float k=(1.-abs(uvDrop.x))*(.23+.77*uvDrop.y);
-        gl_FragColor=vec4(.47,.71,.90,intensity*k);
+        // Multisampled edges extrapolate the quad: without the clamp a streak subtracts light.
+        float k=clamp(1.-abs(uvDrop.x),0.,1.)*clamp(.23+.77*uvDrop.y,0.,1.);
+        gl_FragColor=vec4(mix(vec3(.47,.71,.90),vec3(1.,.78,.52),warmth),max(intensity*k,0.));
       }
     `,
   }))
@@ -175,7 +191,12 @@ function buildRain(scene,uniforms,quality,random) {
   scene.add(rain)
   const sparseCount=6*Math.max(450,Math.ceil(n*.25))
   geometry.setDrawRange(0,indices.length)
-  return reduced=>{
+  return (reduced,camera)=>{
+    if(camera){
+      const {x,y,z}=camera.position
+      const near=lamps.filter(l=>l.lit&&l.fixture).map(l=>({d:(l.x-x)**2+(l.y-y)**2+(l.z-z)**2,l})).sort((a,b)=>a.d-b.d)
+      lampAt.forEach((v,i)=>{const l=near[i]?.l;if(l)v.set(l.x,l.y,l.z,l.power);else v.w=0})
+    }
     // Each random seed already has a uniform distribution. Selecting a prefix
     // lets retained drops stay on their exact trajectories during a change.
     const count=reduced?sparseCount:indices.length
@@ -223,8 +244,8 @@ export function buildCitySky(scene,quality) {
   buildHorizon(scene,quality,random,uniforms.flash)
   const rain=buildRain(scene,uniforms,quality,random)
   buildMist(scene,uniforms)
-  return (time,_camera,reduced=false)=>{
-    rain(reduced)
+  return (time,camera,reduced=false)=>{
+    rain(reduced,camera)
     uniforms.time.value=time
     const phase=time%38.4
     const burst=(start,width)=>Math.max(0,1-Math.abs(phase-start)/width)**2

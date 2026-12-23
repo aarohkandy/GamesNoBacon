@@ -16,6 +16,20 @@ In `sets/index.js`:
 
 Nothing else. A set with no maps keeps its live lighting. It wraps `set.update`, `set.light` and `set.dispose`.
 
+## Hook up (Crosswind, Blackwater: in storm-scene.js, after `await materialsReady()`)
+    cp kit/bake/apply.js GamesNoBacon/crosswind/client/baked.js
+    cp -R kit/bake/maps/crosswind/blackwater GamesNoBacon/crosswind/public/light/blackwater
+
+    import { applyBake } from './baked.js'
+    const baked = { group: scene, practicals: [], muted: lamps.lights, hide: [] }   // muted: the two roaming street lamps
+    await applyBake(baked, '/light/blackwater/', renderer)
+    // every frame, in update():
+    if (baked.bake) { baked.bake.gain.lamp = lit ? 1 : 0; baked.update(t, 0, eye) }
+
+Avenue lamps are their own map, so the fusebox blackout is `gain.lamp = 0`. Left live: fires, the tram, rail signals,
+every `Change /` group, the moon's direct light and shadow, the pooled interior light. Lightmapped surfaces ignore the
+probe grid's irradiance and the hemisphere; people still get both. Meshes are matched by name and vertex count.
+
 ## What is baked, what stays live
 - Baked: fixed lamps and fills with no shadow map (direct + bounce, soft shadows), hemisphere (as sky through the windows),
   moon; and the bounce of the shadow-casting key lights.
@@ -32,5 +46,6 @@ Nothing else. A set with no maps keeps its live lighting. It wraps `set.update`,
 Live in the console: `set.bake.gain.sky = 1.5`. `set.bake.night(false)` compares against the old light.
 
 ## Check
-    cd GamesNoBacon/afterlight && python3 ../../kit/farm.py shot afterlight --no-build -- node ../../kit/bake/view.mjs afterlight wheelhouse <outdir>
+    python3 kit/bake/bake.py --views <dir under /private/tmp> afterlight wheelhouse     # before/after stills with the bake (Afterlight)
+Quick test: add `--cfg '{"size":1024,"samples":96,"probeSamples":24}'` (about 90 s).
 Cameras per set: `kit/bake/views.json`. Frame time on the Mac: add `--perf`, run through `kit/slot.py perf`.

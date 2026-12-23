@@ -1,20 +1,29 @@
-// Score, open water, copper-roof rain, and the hydraulic plant. Each stem is
-// an independently repeating loop so the field recording never restarts on cut.
-// Director wiring: sound.music(false|true) drops and returns the score, rain stays (silences after a
+// Score, the hydraulic plant, foley and cues. Rain, water, rooms and footsteps are space/space.js.
+// Director wiring: sound.story(node, line) sets the score for a story line, sound.scene(mood) for the
+// title; sound.place(film.place) sets the room; sound.feet(camera, position, dt) is Mara's walk.
+// sound.setLevel('ambience'|'music'|'effects', 0..1) are the player's sliders.
+// sound.music(false|true) drops and returns the score, rain stays (silences after a
 // line). sound.knock(count, {soft}) knocks 0.45 s apart. sound.heartbeat(hz) is safe to call every
 // frame of a timed choice; it beats when due and stops when you stop calling. See film/beats.js.
+import { createSpace } from './space/space.js';
+
+// [score level, hydraulic plant level]
 const MIX = {
-  title:   [0.82, 0.27, 0.17, 0.03],
-  rain:    [0.64, 0.37, 0.43, 0.03],
-  warm:    [0.77, 0.16, 0.16, 0.04],
-  machine: [0.65, 0.11, 0.08, 0.48],
-  tension: [0.70, 0.15, 0.22, 0.22],
-  storm:   [0.74, 0.47, 0.63, 0.17],
-  hush:    [0.68, 0.14, 0.05, 0.01],
-  dawn:    [0.84, 0.34, 0.02, 0.00],
-  grief:   [0.74, 0.19, 0.11, 0.00],
+  title:   [0.82, 0.03],
+  rain:    [0.64, 0.03],
+  warm:    [0.77, 0.04],
+  machine: [0.65, 0.48],
+  tension: [0.70, 0.22],
+  storm:   [0.74, 0.17],
+  hush:    [0.68, 0.01],
+  oda:     [0.72, 0.00],
+  dawn:    [0.84, 0.00],
+  grief:   [0.74, 0.00],
 };
-const FIELD = ['tide', 'rain', 'pump'];
+// An ending told in one of these moods has no music.
+const UNSCORED = ['grief', 'rain', 'storm', 'tension'];
+// space.js's own ambience default, so a slider at full is the mix as made.
+const SPACE_AMBIENCE = .7;
 const FADE = 2.2;
 const DUCK = { level: .36, attack: .045, hold: .15, release: .35 };
 const FOLEY = {
@@ -91,7 +100,12 @@ export class Soundscape {
   #pauseTimer;
   #volume = .75;
   #mood = 'title';
-  #fields = new Map();
+  #silent = false;
+  #place = 'quay';
+  #feet;
+  #levels = { ambience: 1, music: 1, effects: 1 };
+  #buses = {};
+  #pump;
   #effects = new Map();
   #lastEffect = new Map();
   #variation = 0;
@@ -107,6 +121,8 @@ export class Soundscape {
   #inkUntil = 0;
   #noMusic = false;
   #nextBeat = 0;
+  /** space.js, once audio has started. */
+  space;
 
   async start() {
     if (!globalThis.AudioContext) return false;
@@ -121,6 +137,18 @@ export class Soundscape {
         this.#bed = ctx.createGain();
         this.#bed.gain.value = this.#speaking ? DUCK.level : 1;
         this.#bed.connect(this.#master);
+        for (const [name, level] of Object.entries(this.#levels)) {
+          const bus = this.#buses[name] = ctx.createGain();
+          bus.gain.value = level;
+          bus.connect(this.#bed);
+        }
+        try {
+          this.space = createSpace(ctx, this.#bed);
+          this.#spaceLevels();
+          this.space.scene(this.#place);
+        } catch (error) {
+          console.warn('Afterlight could not start the ambience.', error);
+        }
         // A single, dark reflection at the far wall, shared by all brass cues.
         this.#echo = ctx.createDelay(.5);
         this.#echo.delayTime.value = .143;
@@ -185,19 +213,78 @@ export class Soundscape {
     }
   }
 
+  /** The score outside the story (the title). */
   scene(mood) {
-    if (!Object.hasOwn(MIX, mood)) throw new RangeError('Unknown score mood: ' + mood);
-    this.#mood = mood;
-    if (!this.#ctx) return;
-    for (const [index, stem] of this.#fields) {
-      ramp(stem.gain.gain, MIX[mood][index + 1], this.#ctx.currentTime, FADE);
-    }
-    this.#changeScore();
+    this.#cueScore(mood, false);
+  }
+
+  /**
+   * The score for one story line. Oda's scenes get her tune. Grief is silent, and so is an ending
+   * in a hard mood. An ending that turns to dawn waits three lines, then plays the theme whole.
+   */
+  story(node, line = 0) {
+    const turns = Boolean(node.ending) && (node.mood === 'dawn' || node.mood === 'warm');
+    const waiting = turns && line < Math.min(3, node.lines.length - 1);
+    const silent = waiting || node.mood === 'grief' || (Boolean(node.ending) && UNSCORED.includes(node.mood));
+    const hers = node.id === 'wick' || node.lines.some(entry => entry[0] === 'Oda');
+    // The theme belongs to those endings; anywhere else a dawn scene is only warm.
+    const mood = turns ? (waiting ? 'warm' : 'dawn') : hers ? 'oda' : node.mood === 'dawn' ? 'warm' : node.mood;
+    this.#cueScore(mood, silent);
   }
 
   music(on) {
     this.#noMusic = !on;
-    if (this.#score) ramp(this.#score.gain.gain, on ? MIX[this.#score.name][0] : 0, this.#ctx.currentTime, .6);
+    this.space?.hold(!on);
+    this.#fadeScore();
+  }
+
+  /** A player slider, 0..1: 'ambience', 'music' or 'effects'. 1 is the mix as made. Voices are the game's. */
+  setLevel(name, level) {
+    if (!Object.hasOwn(this.#levels, name)) throw new RangeError('Unknown sound level: ' + name);
+    if (!Number.isFinite(level)) throw new TypeError('Sound level must be a finite number.');
+    this.#levels[name] = Math.min(1, Math.max(0, level));
+    if (!this.#ctx) return;
+    ramp(this.#buses[name].gain, this.#levels[name], this.#ctx.currentTime, .05);
+    this.#spaceLevels();
+  }
+
+  /** The film set on screen (film.place): its rain, room and stray sounds. */
+  place(name) {
+    if (!name) return;
+    this.#place = name;
+    this.space?.scene(name);
+  }
+
+  /** Mara's own steps: call on each frame of the walk. */
+  feet(camera, position, dt) {
+    if (!this.space) return;
+    this.space.listener(camera);
+    this.#feet ??= this.space.person({ surface: 'stone', wet: .5, gain: .7 });
+    this.#feet.update(position, dt);
+  }
+
+  #spaceLevels() {
+    this.space?.level('ambience', SPACE_AMBIENCE * this.#levels.ambience);
+    this.space?.level('effects', this.#levels.effects);
+  }
+
+  #cueScore(mood, silent) {
+    if (!Object.hasOwn(MIX, mood)) throw new RangeError('Unknown score mood: ' + mood);
+    const changed = silent !== this.#silent;
+    this.#mood = mood;
+    this.#silent = silent;
+    if (!this.#ctx) return;
+    if (this.#pump) ramp(this.#pump.gain.gain, MIX[mood][1], this.#ctx.currentTime, FADE);
+    if (changed) this.#fadeScore();
+    this.#changeScore();
+  }
+
+  #scoreLevel(mood) {
+    return this.#noMusic || this.#silent ? 0 : MIX[mood][0];
+  }
+
+  #fadeScore() {
+    if (this.#score) ramp(this.#score.gain.gain, this.#scoreLevel(this.#score.name), this.#ctx.currentTime, .6);
   }
 
   knock(count = 1, { soft = false } = {}) {
@@ -228,7 +315,7 @@ export class Soundscape {
     gain.gain.setValueAtTime(0, at);
     gain.gain.linearRampToValueAtTime(level, at + .004);
     gain.gain.exponentialRampToValueAtTime(.00001, at + decay);
-    tone.connect(gain).connect(this.#bed);
+    tone.connect(gain).connect(this.#buses.effects);
     tone.start(at);
     tone.stop(at + decay + .01);
     tone.onended = () => {
@@ -279,7 +366,7 @@ export class Soundscape {
         // A player can leave while a decoder is still running after fetch.
         if (controller.signal.aborted) return;
         const [level, rate] = mix(this.#speed);
-        this.#motors.set(name, this.#loop(data, level, 0, .52, rate));
+        this.#motors.set(name, this.#loop(data, level, 0, .52, 'ambience', rate));
       } catch (error) {
         if (!controller.signal.aborted) console.warn('Could not load ferry ' + name + '.', error);
       }
@@ -293,7 +380,7 @@ export class Soundscape {
     return this.#ctx.decodeAudioData(await response.arrayBuffer());
   }
 
-  #loop(buffer, level, offset, fade, rate = 1) {
+  #loop(buffer, level, offset, fade, bus, rate = 1) {
     // AAC decoders can leave a small DC step at a wrap. Bring the two endpoints
     // to their midpoint over 64 samples, keeping sustained notes at full level.
     for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
@@ -313,7 +400,7 @@ export class Soundscape {
     source.buffer = buffer;
     source.loop = true;
     source.playbackRate.value = rate;
-    source.connect(gain).connect(this.#bed);
+    source.connect(gain).connect(this.#buses[bus]);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(level, now + fade);
     source.onended = () => {
@@ -324,15 +411,14 @@ export class Soundscape {
     return { source, gain, started: now - offset };
   }
 
-  #loadField() {
-    FIELD.forEach(async (name, index) => {
-      try {
-        const data = await this.#decode('field/' + name);
-        this.#fields.set(index, this.#loop(data, MIX[this.#mood][index + 1], 0, 1.4));
-      } catch (error) {
-        console.warn('Could not load ' + name + ' ambience.', error);
-      }
-    });
+  // The one field recording left: space.js carries rain and water.
+  async #loadField() {
+    try {
+      const data = await this.#decode('field/pump');
+      this.#pump = this.#loop(data, MIX[this.#mood][1], 0, 1.4, 'ambience');
+    } catch (error) {
+      console.warn('Could not load pump ambience.', error);
+    }
   }
 
   #loadEffects() {
@@ -366,7 +452,7 @@ export class Soundscape {
     }
     const gain = ctx.createGain();
     gain.gain.value = FOLEY[name];
-    source.connect(gain).connect(this.#bed);
+    source.connect(gain).connect(this.#buses.effects);
     source.start();
     source.onended = () => {
       source.disconnect();
@@ -402,8 +488,9 @@ export class Soundscape {
           if (this.#outgoing === previous) this.#outgoing = undefined;
         }, { once: true });
       }
-      const offset = this.#positions.get(mood) || 0;
-      this.#score = { name: mood, ...this.#loop(data, this.#noMusic ? 0 : MIX[mood][0], offset, previous ? FADE : .64) };
+      // The theme is heard from its first note; the other cues resume where they left off.
+      const offset = mood === 'dawn' ? 0 : this.#positions.get(mood) || 0;
+      this.#score = { name: mood, ...this.#loop(data, this.#scoreLevel(mood), offset, previous ? FADE : .64, 'music') };
     } catch (error) {
       if (!controller.signal.aborted) console.warn('Could not load score ' + mood + '.', error);
     } finally {
@@ -429,7 +516,7 @@ export class Soundscape {
     gain.gain.linearRampToValueAtTime(peak * .45, now + .031);
     gain.gain.linearRampToValueAtTime(peak * .78, now + .047);
     gain.gain.linearRampToValueAtTime(0, end);
-    source.connect(gain).connect(this.#bed);
+    source.connect(gain).connect(this.#buses.effects);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
@@ -464,7 +551,7 @@ export class Soundscape {
         tone.frequency.setValueAtTime(pitch(note) * ratio, begin);
         tone.frequency.exponentialRampToValueAtTime(pitch(end) * ratio, finish);
         gain.gain.setValueAtTime(0, begin);
-        gain.gain.linearRampToValueAtTime(level * [1, .19, .055][index], begin + .009);
+        gain.gain.linearRampToValueAtTime(level * [1, .19, .055][index] * this.#levels.effects, begin + .009);
         gain.gain.exponentialRampToValueAtTime(.00001, finish);
         tone.connect(gain).connect(panner);
         tone.start(begin);

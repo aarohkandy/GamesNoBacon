@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d /var/tmp/bake.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 set -o pipefail
-cfg=$(node -e 'const c=require(process.argv[1])[process.argv[2]]??{};console.log(JSON.stringify({...c.default,...c[process.argv[3]]}))' "$here/sets.json" "$game" "$set") || exit 1
+cfg=$(node -e 'const c=require(process.argv[1])[process.argv[2]]??{};console.log(JSON.stringify({...c.default,...c[process.argv[3]],...JSON.parse(process.env.BAKE_CFG||"{}")}))' "$here/sets.json" "$game" "$set") || exit 1
 timeout 900 node "$here/export.mjs" "$game" "$set" "$work" 2>&1 | grep -v 404 || exit 1
 BLENDER_USER_RESOURCES=$work/blender-user "$HOME/blender-5.3.1-linux-x64/blender" -b --factory-startup -t 16 \
   --python-exit-code 1 -P "$here/bake_blender.py" -- "$work" "$here/maps/$game/$set" "$cfg" 2>&1 |

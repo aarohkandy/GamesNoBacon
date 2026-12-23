@@ -86,9 +86,9 @@ const develop = /* glsl */ `
       vec3 toFire = embers[i] - origin;
       float proj = clamp(dot(ray,toFire),0.,run);
       vec3 sep = toFire - ray*proj;
-      float lamp = 1. / (1. + dot(sep,sep)*1.43);
+      float lamp = exp(-dot(sep,sep)*.9) * (.8 + .2*sin(clockTime*11.+float(i)*2.1)*sin(clockTime*6.3));
       float attenuation = smoothstep(0.,4.,proj) * (1.-smoothstep(16.,55.,proj));
-      scatter += vec3(.34,.15,.05) * attenuation * lamp * (.63 + mist*.64);
+      scatter += vec3(.09,.042,.014) * attenuation * lamp * (.63 + mist*.64);
     }
     return scatter;
   }
@@ -99,7 +99,7 @@ const develop = /* glsl */ `
     vec3 origin = eyeToWorld[3].xyz;
     vec3 color = texture2D(image,st).rgb;
     if (quality > .5 && z < 42.) color *= contact(st, z);
-    vec3 shine = texture2D(soft,st).rgb * .07 + texture2D(broad,st).rgb * .08;
+    vec3 shine = texture2D(soft,st).rgb * .045 + texture2D(broad,st).rgb * .035;
     float run = length(ray) * z;
     color += spray(origin, normalize(ray), run);
     color += shine;

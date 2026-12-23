@@ -1,43 +1,91 @@
 {
  "stems": {
-  "menu": {
-   "file": "menu.m4a",
+  "cape-contact": {
+   "file": "cape-contact.m4a",
    "loop": true,
-   "length": 75.78948,
+   "length": 148.2971,
    "start": 0.5
   },
-  "quiet": {
-   "file": "quiet.m4a",
+  "cape-last": {
+   "file": "cape-last.m4a",
    "loop": true,
-   "length": 25.26315,
+   "length": 148.2971,
+   "start": 0.5
+  },
+  "cape-quiet": {
+   "file": "cape-quiet.m4a",
+   "loop": true,
+   "length": 148.2971,
    "start": 0.5
   },
   "contact": {
    "file": "contact.m4a",
    "loop": true,
-   "length": 25.26315,
+   "length": 130.90909,
    "start": 0.5
   },
   "last": {
    "file": "last.m4a",
    "loop": true,
-   "length": 25.26315,
+   "length": 130.90909,
+   "start": 0.5
+  },
+  "lost": {
+   "file": "lost.m4a",
+   "loop": false,
+   "length": 15.33469,
+   "start": 0
+  },
+  "matchlost": {
+   "file": "matchlost.m4a",
+   "loop": false,
+   "length": 39.59968,
+   "start": 0
+  },
+  "matchwon": {
+   "file": "matchwon.m4a",
+   "loop": false,
+   "length": 28.57757,
+   "start": 0
+  },
+  "menu": {
+   "file": "menu.m4a",
+   "loop": true,
+   "length": 233.87993,
+   "start": 0.5
+  },
+  "quiet": {
+   "file": "quiet.m4a",
+   "loop": true,
+   "length": 130.90909,
+   "start": 0.5
+  },
+  "ridge-contact": {
+   "file": "ridge-contact.m4a",
+   "loop": true,
+   "length": 126.04365,
+   "start": 0.5
+  },
+  "ridge-last": {
+   "file": "ridge-last.m4a",
+   "loop": true,
+   "length": 126.04365,
+   "start": 0.5
+  },
+  "ridge-quiet": {
+   "file": "ridge-quiet.m4a",
+   "loop": true,
+   "length": 126.04365,
    "start": 0.5
   },
   "won": {
    "file": "won.m4a",
    "loop": false,
-   "length": 21.74338,
-   "start": 0
-  },
-  "lost": {
-   "file": "lost.m4a",
-   "loop": false,
-   "length": 15.5734,
+   "length": 11.30256,
    "start": 0
   }
  },
- "bpm": 76,
+ "bpm": 240,
  "sync": true,
  "fade": 1.6
 }

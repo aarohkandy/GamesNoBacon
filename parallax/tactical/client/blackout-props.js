@@ -24,12 +24,12 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
     const side = Math.max(Math.abs(u), Math.abs(v)) > .999
     const along = Math.abs(u) > .999 ? v*d/2 + u*5 : u*w/2 + v*9
     // Folds hang from the lashings: deep near the hem, flat where it is pulled tight.
-    const fold = side ? (.075*Math.sin(along*7.3 + 1.7*Math.sin(along*2.9)) + .028*Math.sin(along*19)) * (1 - t)**.8 : 0
+    const fold = side ? (.1*Math.sin(along*7.3 + 1.7*Math.sin(along*2.9)) + .032*Math.sin(along*19) - .03) * (1 - t)**.55 : 0
     const tuck = .16*t**5
     const drop = side && t < .001 ? .11*Math.sin(along*3.1) + .07*Math.sin(along*8.7) : 0
     const flare = 1 + (1 - t)*.04
     // Creases left from being folded in a shed all summer.
-    const crease = .018*Math.sin(u*23 + v*11 + t*9) * Math.sin(v*31 - u*7 - t*13)
+    const crease = .03*Math.sin(u*23 + v*11 + t*9) * Math.sin(v*31 - u*7 - t*13)
     p.setXYZ(i,
       x + u*(w/2 - .07 - (Math.abs(u) > .999 ? tuck : 0))*flare + (Math.abs(u) > .999 ? fold*Math.sign(u) : 0),
       hem + drop + t*(top(u, v) - hem - drop) + crease*t,
@@ -37,7 +37,7 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
   }
   g.computeVertexNormals()
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
-  add('tarp', g, 0x343a30)
+  add('tarp', g, 0x56604e)
   // Lashings over the top and down to the chassis.
   for (const u of [-.83, -.28, .2, .74]) {
     const px = x + u*(w/2 - .1)

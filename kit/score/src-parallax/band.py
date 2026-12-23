@@ -75,8 +75,20 @@ def sax():
     return B(OV / 'Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato')
 
 
+@functools.lru_cache(None)
 def mbira():
-    return B(OV / 'Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B')
+    """Only the tines that ring at one pitch: some takes catch a neighbour a half step away and sound sour."""
+    out = []
+    for s in B(OV / 'Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B'):
+        c = contour(s.audio[:int(.8 * SR)].mean(axis=1), 100, 2500)
+        c = c[np.isfinite(c)]
+        seg = s.audio[int(.03 * SR):int(.6 * SR)].mean(axis=1)
+        mag = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), 1 << 17))
+        pitch = 69 + 12 * np.log2(np.maximum(np.fft.rfftfreq(1 << 17, 1 / SR), 1) / 440)
+        near = (np.abs(pitch - s.midi) > .5) & (np.abs(pitch - s.midi) < 2)
+        if np.percentile(c, 75) - np.percentile(c, 25) < .5 and mag[near].max(initial=0) < .4 * mag.max():
+            out.append(s)
+    return out
 
 
 def chimes():
@@ -89,8 +101,55 @@ def didge():
 
 # ---------------------------------------------------------------- voices (VocalSet, CC BY 4.0)
 
-SINGERS = {'sop': ('f1', 'f5', 'f3'), 'alto': ('f2', 'f9'), 'ten': ('m4', 'm11'), 'bari': ('m1', 'm7'),
+SINGERS = {'sop': ('f1', 'f5', 'f3'), 'alto': ('f2', 'f9'), 'ten': ('m4', 'm11'), 'bari': ('m1', 'm4', 'm11', 'm7'),
            'bass': ('m2',)}
+
+
+def contour(mono, lo=70., hi=1100.):
+    """Semitone (midi) value every 20 ms, by YIN on short frames; nan where there is no clear pitch."""
+    hop, w, tmax = int(.02 * SR), 2048, int(SR / lo)
+    out = []
+    for i in range(0, max(1, len(mono) - w - tmax), hop):
+        seg = mono[i:i + w + tmax].astype(np.float64)
+        if len(seg) < w + tmax or np.abs(seg).max() < 1e-4:
+            out.append(np.nan)
+            continue
+        cross = np.fft.irfft(np.fft.rfft(seg, 8192) * np.conj(np.fft.rfft(seg[:w], 8192)))[:tmax + 1]
+        energy = np.concatenate([[0], np.cumsum(seg ** 2)])
+        d = energy[w] + (energy[w:w + tmax + 1] - energy[:tmax + 1]) - 2 * cross
+        dn = d[1:] * np.arange(1, len(d)) / np.maximum(np.cumsum(d[1:]), 1e-12)
+        tmin = int(SR / hi)
+        below = np.flatnonzero(dn[tmin:] < .2)
+        k = tmin + (below[0] if len(below) else int(np.argmin(dn[tmin:])))
+        while k + 1 < len(dn) and dn[k + 1] < dn[k]:
+            k += 1
+        if not (0 < k < len(dn) - 1) or dn[k] > .45:
+            out.append(np.nan)
+            continue
+        a, b, c = dn[k - 1], dn[k], dn[k + 1]
+        out.append(69 + 12 * math.log2(SR / (k + .5 * (a - c) / (a - 2 * b + c + 1e-12) + 1) / 440))
+    return np.array(out)
+
+
+def steady(x, rough):
+    """A sung note held on its pitch: the scoop into it and any slow drift are taken out, vibrato stays.
+    Returns (audio, midi)."""
+    c = contour(x.mean(axis=1))
+    mid = c[len(c) // 6: max(len(c) // 6 + 1, len(c) * 5 // 6)]
+    mid = mid[np.isfinite(mid) & (np.abs(mid - rough) < 2.5)]
+    if not len(mid):
+        return x, rough
+    ref = float(np.median(mid))
+    ok = np.isfinite(c) & (np.abs(c - ref) < 4)
+    at = np.arange(len(c))
+    c = np.interp(at, at[ok], c[ok])
+    # one vibrato cycle is about nine frames: average that away and correct only what is slower
+    k = np.ones(9) / 9
+    slow = np.convolve(np.pad(c, (4, 4), mode='edge'), k, mode='valid')
+    fix = np.clip(ref - slow, -4, 4)
+    per_sample = np.interp(np.arange(int(len(x) * 1.3)), at * int(.02 * SR) + 1024, fix)
+    y = e.resample(x, 2 ** (per_sample / 12))
+    return y.astype(np.float32), ref
 
 
 @functools.lru_cache(None)
@@ -120,7 +179,17 @@ def sung(singer, vowel):
                 seg = e.trim(x[max(0, i * hop - 800):j * hop], -34)
                 f = e.detect_f0(seg.mean(axis=1), 70, 1100)
                 if f:
-                    out.append(e.Sample(seg, 69 + 12 * math.log2(f / 440), .9 if 'forte' in kind else .4))
+                    midi = 69 + 12 * math.log2(f / 440)
+                    if vowel != 'in':
+                        c = contour(seg.mean(axis=1))
+                        c = c[len(c) // 8: len(c) * 7 // 8]
+                        c = c[np.isfinite(c)]
+                        # two notes in one take, or a vibrato wide enough to sound like two: leave it out
+                        if len(c) < 10 or np.percentile(c, 90) - np.percentile(c, 10) > 1.7:
+                            i = j
+                            continue
+                        seg, midi = steady(seg, midi)
+                    out.append(e.Sample(seg, midi, .9 if 'forte' in kind else .4))
             i = j
     return out
 
@@ -146,10 +215,17 @@ def i_voice(part, vowel='a', attack=.09):
     def f(midi, dur, vel, rng):
         names = SINGERS[part]
         banks = [(n, sung(n, vowel) or sung(n, 'a')) for n in names]
+        banks = [(n, b) for n, b in banks if b]
         # the singer whose own note is nearest, so nobody is stretched far
         name, bank = min(banks, key=lambda nb: min(abs(s.midi - midi) for s in nb[1]) + rng.uniform(0, 1.5))
         x = e.play(bank, midi, dur, vel, attack=attack, release=.45, loop=True, detune=float(rng.normal(0, 6)),
-                   rng=rng)
+                   offset=.07 if vowel == 'f' else 0., rng=rng)
+        if vowel == 'f':    # a shout is over before its vibrato averages out, so pin what is actually heard
+            c = contour(x.mean(axis=1)[:int(.6 * SR)])
+            c = c[np.isfinite(c) & (np.abs(c - midi) < 1.5)]
+            if len(c) > 4:
+                off = float(np.median(c)) - midi
+                x = e.resample(x, np.full(int(len(x) * 2 ** (off / 12)) + 8, 2 ** (-off / 12)))
         return e.filt(x, 'highpass', 110 if part in ('bass', 'ten', 'bari') else 190)
     return f
 

@@ -376,7 +376,7 @@ export function createPeriodView(camera) {
     // The lone firing arm reaches out far enough to show its armband.
     if (pose.oneHand) dress(rightArm, rightHand, hands.right.wrist, 0.37, -0.31, -0.2)
     else dress(rightArm, rightHand, hands.right.wrist, 0.36, -0.52, 0.02)
-    const [ex, ey, ez] = pose.elbow ?? [-0.3, -0.42, -0.19]
+    const [ex, ey, ez] = pose.elbow ?? [-0.46, -0.4, -0.27]
     dress(leftArm, leftHand, hands.left.wrist, ex - 0.04 * reach, ey - 0.1 * out, ez)
 
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0

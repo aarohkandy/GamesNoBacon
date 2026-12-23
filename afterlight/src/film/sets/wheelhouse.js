@@ -17,8 +17,9 @@ export default async function wheelhouse(kit) {
   const batch = L.createBatch(kit);
   const time = { value: 0 };
   const fog = new T.FogExp2(0x111c28, .014);
-  kit.pbr('walnut', 'dark_wood', .9, { color: 0x8f877c, roughness: .46, normal: .8 }).userData.noShadow = false;
-  kit.pbr('floor', 'weathered_brown_planks', 1.6, { color: 0x6a5a4a, roughness: .45 });
+  kit.pbr('walnut', 'dark_wood', .9, { mean: [.165, .138, .115], roughness: .46, normal: .8 }).userData.noShadow = false;
+  kit.pbr('floor', 'weathered_brown_planks', 1.6, { mean: [.12, .09, .064], roughness: .45 });
+  kit.std('oilskin', { color: 0x66673f, roughness: .42 });
   kit.std('enamel', { color: 0xb9c2b8, roughness: .25, metalness: .1 });
 
   batch.base.makeTranslation(0, -2.52, 1.32).multiply(new T.Matrix4().makeRotationY(PI / 2));
@@ -26,8 +27,8 @@ export default async function wheelhouse(kit) {
   batch.base.identity();
 
   batch.add('floor', box(HW * 2, .1, HD * 2), { p: [0, -.05, 0] });
-  batch.add('walnut', box(HW * 2 + .2, .1, HD * 2 + .2), { p: [0, HEIGHT + .05, 0], tint: 0x8a8a8a });
-  for (let z = -1.2; z <= 1.3; z += .62) batch.add('walnut', box(HW * 2, .1, .1), { p: [0, HEIGHT - .05, z], tint: 0xa0a0a0 });
+  batch.add('walnut', box(HW * 2 + .2, .1, HD * 2 + .2), { p: [0, HEIGHT + .05, 0], tint: 0xc4c4c4 });
+  for (let z = -1.2; z <= 1.3; z += .62) batch.add('walnut', box(HW * 2, .1, .1), { p: [0, HEIGHT - .05, z], tint: 0xd0d0d0 });
 
   // Walls: panelling below the sill, deep timber mullions, a header above.
   const panes = [];
@@ -38,14 +39,14 @@ export default async function wheelhouse(kit) {
     put('walnut', box(width, HEIGHT - HEAD, .12), 0, (HEIGHT + HEAD) / 2, -.05);
     put('walnut', box(width, .06, .2), 0, SILL, .02, 0xd8c8b8);
     put('walnut', box(width, .05, .15), 0, HEAD, 0, 0xc0b0a0);
-    put('walnut', box(width, .1, .03), 0, .06, .01, 0x808080);
+    put('walnut', box(width, .1, .03), 0, .06, .01, 0xb4b4b4);
     const step = width / count;
     for (let i = 0; i <= count; i++) {
       put('walnut', box(.1, HEAD - SILL, .14), -width / 2 + i * step, (SILL + HEAD) / 2, -.03);
       if (i < count) {
         const x = -width / 2 + (i + .5) * step;
         // Raised panel with a moulded edge.
-        put('walnut', box(step - .2, .6, .025), x, .5, .008, 0x9a8a80);
+        put('walnut', box(step - .2, .6, .025), x, .5, .008, 0xd0c4bc);
         for (const [w, h, dx, dy] of [[step - .16, .035, 0, .315], [step - .16, .035, 0, -.315], [.035, .66, (step - .2) / 2, 0], [.035, .66, -(step - .2) / 2, 0]]) put('walnut', box(w, h, .045), x + dx, .5 + dy, .012, 0xe0d0c0);
         for (const c of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put('brass', new T.SphereGeometry(.011, 6, 4), x + c[0] * (step / 2 - .085), (SILL + HEAD) / 2 + c[1] * .44, .045);
         panes.push({ w: step - .1, h: HEAD - SILL, m: place.clone().multiply(new T.Matrix4().makeTranslation(x, (SILL + HEAD) / 2, -.07)) });
@@ -58,12 +59,12 @@ export default async function wheelhouse(kit) {
   // Back wall with the door.
   for (const x of [-1.08, 1.32]) batch.add('walnut', box(x < 0 ? 1.04 : .56, HEIGHT, .1), { p: [x, HEIGHT / 2, HD + .05] });
   batch.add('walnut', box(1.6, .36, .1), { p: [.24, HEIGHT - .18, HD + .05] });
-  batch.add('walnut', box(1.56, 2.0, .06), { p: [.24, 1, HD + .09], tint: 0x8a7a70 });
+  batch.add('walnut', box(1.56, 2.0, .06), { p: [.24, 1, HD + .09], tint: 0xc4b4a8 });
   batch.add('brass', new T.TorusGeometry(.17, .025, 8, 22), { p: [.24, 1.5, HD + .05] });
   batch.add('glassDark', new T.CircleGeometry(.16, 22), { p: [.24, 1.5, HD + .055], r: [0, PI, 0] });
   batch.add('brass', new T.SphereGeometry(.035, 8, 6), { p: [.85, 1.0, HD] });
   // An oilskin and a coil of line on the hooks.
-  batch.add('rubber', cyl(.09, .27, 1.05, 14, true), { p: [-1.15, 1.22, HD - .14], s: [1, 1, .5], tint: 0x8a9468 });
+  batch.add('oilskin', cyl(.09, .27, 1.05, 14, true), { p: [-1.15, 1.22, HD - .14], s: [1, 1, .5] });
   batch.add('brass', box(.16, .03, .06), { p: [-1.15, 1.79, HD - .03] });
   for (let i = 0; i < 3; i++) batch.add('rope', new T.TorusGeometry(.2 - i * .012, .018, 6, 24), { p: [1.35, 1.45 - i * .012, HD - .05 - i * .02] });
 
@@ -83,7 +84,7 @@ export default async function wheelhouse(kit) {
   }
   // Console shelf under the front windows, compass in its binnacle, gauges.
   batch.add('walnut', box(HW * 2, .06, .42), { p: [0, .9, -HD + .2] });
-  batch.add('walnut', box(HW * 2, .86, .06), { p: [0, .43, -HD + .38], tint: 0x8a8a8a });
+  batch.add('walnut', box(HW * 2, .86, .06), { p: [0, .43, -HD + .38], tint: 0xc4c4c4 });
   batch.add('brass', cyl(.12, .1, .1, 24), { p: [.52, .98, -HD + .2] });
   batch.model(models.seadogs_compass, { p: [.52, 1.03, -HD + .2], s: 2.4 });
   for (const x of [-.55, -.3]) {
@@ -132,9 +133,21 @@ export default async function wheelhouse(kit) {
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
   const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: 2.6, distance: 6, size: .9 });
   ceiling.glow.scale.setScalar(.7);
-  // A second, low lamp over the chart, so the port side is not a black hole.
-  const chartLamp = L.lantern(kit, batch, group, [-1.36, 1.22, .95], { power: .9, distance: 3, size: .5 });
-  chartLamp.glow.scale.setScalar(.3);
+  // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
+  const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 2.2, distance: 4, size: .45 });
+  chartLamp.glow.scale.setScalar(.25);
+  batch.add('brass', cyl(.035, .15, .09, 18, true), { p: [-1.22, 1.6, .5] });
+  rod(batch, 'brass', [-HW + .05, 1.78, .5], [-1.22, 1.66, .5], .011);
+  // The telegraph dial and the shortwave dial are lit from inside.
+  kit.basic('dialGlow', { color: new T.Color(1.5, 1.05, .55) });
+  batch.add('dialGlow', new T.RingGeometry(.082, .112, 28), { p: [-.897, .98, -1.05], r: [0, PI / 2, 0] });
+  batch.add('dialGlow', new T.PlaneGeometry(.17, .045), { p: [HW - .345, 1.07, .1], r: [0, -PI / 2, 0] });
+  const dials = [[-.78, 1.04, -1.0, 0xffc47c, .45], [HW - .46, 1.1, .1, 0xe6c488, .35]].map(([x, y, z, color, power]) => {
+    const light = new T.PointLight(color, power, 2.4, 2);
+    light.position.set(x, y, z);
+    group.add(light);
+    return light;
+  });
   batch.build(group);
 
   // Rain on the glass: standing beads and runs that catch the lamps.
@@ -147,19 +160,39 @@ export default async function wheelhouse(kit) {
       void main(){
         vec2 m = vec2(wPos.x + wPos.z, wPos.y);
         float glint = 0., shade = 0.;
-        for (int k = 0; k < 2; k++) {
-          vec2 q = m * (k == 0 ? 38. : 85.), c = floor(q);
-          vec2 d = fract(q) - .5 - (vec2(h(c), h(c + 7.)) - .5) * .55;
-          float r = .1 + .22 * h(c + 3.), on = step(.62, h(c + 11.));
-          float body = on * smoothstep(r, r * .7, length(d * vec2(1.25, 1.)));
-          glint += body * smoothstep(.02, -.22, d.y + abs(d.x) * .5) * (.5 + h(c));
-          shade += body;
+        for (int k = 0; k < 2; k++) { // fine standing beads: dim, rows offset so no lattice shows
+          vec2 q = m * (k == 0 ? 55. : 120.) + float(k) * 17.3;
+          q.x += h(vec2(floor(q.y), 3.));
+          vec2 c = floor(q);
+          vec2 d = fract(q) - .5 - (vec2(h(c), h(c + 7.)) - .5) * .6;
+          float r = .08 + .2 * h(c + 3.) * h(c + 5.);
+          float body = step(.78, h(c + 11.)) * smoothstep(r, r * .5, length(d * vec2(1.2, 1.)));
+          shade += body * .6;
+          glint += body * smoothstep(0., -.6 * r, d.y) * .12;
         }
-        float lane = floor(m.x * 24.), speed = .06 + .2 * h(vec2(lane, 2.));
-        float x = fract(m.x * 24.) - .5 + sin(m.y * 17. + lane) * .12;
-        float head = fract(m.y * .55 + wetTime * speed + h(vec2(lane, 9.)));
-        float run = step(.7, h(vec2(lane, 5.))) * smoothstep(.13, .02, abs(x)) * pow(head, 7.) ;
-        glint += run * .6; shade += run * .6;
+        float run = 0., lit = 0.; // running drops: two streams per lane that join into one heavier drop
+        for (int k = 0; k < 2; k++) {
+          float n = k == 0 ? 7. : 11., u = m.x * n + float(k) * .37, lane = floor(u);
+          float seed = h(vec2(lane, float(k) * 13. + 2.));
+          float path = (fract(u) - .5) / n + (sin(m.y * 9. + lane * 4.1) + .5 * sin(m.y * 23. + lane) + .2 * sin(m.y * 61. + seed * 40.)) * .009;
+          float period = .7 + seed * 1.1;
+          float t = wetTime * (.05 + .2 * h(vec2(lane, 4.))) + seed * 9.;
+          t += .025 * sin(t * 23. + seed * 6.); // stick and slip
+          float split = smoothstep(0., .22, m.y - 1.2 - .7 * h(vec2(lane, 11.))); // 1 above the join
+          float r = (.0045 + .003 * h(vec2(lane, 8.))) * (1.5 - .5 * split), on = step(.4, h(vec2(lane, 5. + float(k))));
+          for (int b = -1; b < 2; b += 2) {
+            float x = path + float(b) * .017 * split;
+            float above = mod(m.y + t + float(b) * .06 * split, period), dy = above > period * .5 ? above - period : above;
+            float head = smoothstep(r, r * .6, length(vec2(x, dy * .7)));
+            float broken = .55 + .45 * sin(m.y * 140. + lane * 3.) * sin(m.y * 53.);
+            float trail = smoothstep(r * .5, r * .15, abs(x)) * exp(-above * 2.2) * broken;
+            float left = smoothstep(r * .55, r * .3, length(vec2(x, (fract(m.y * 41.) - .5) / 41.)))
+              * step(.55, h(vec2(floor(m.y * 41.), lane + float(b)))) * exp(-above * 2.5);
+            run = max(run, on * max(head * 1.4, max(trail * .7, left)));
+            lit = max(lit, on * max(head * (.12 + .9 * smoothstep(-r * .2, -r * 1.1, dy)), max(trail * .2, left * .3)));
+          }
+        }
+        shade += run; glint += lit;
         float side = .5 + .5 * sin(wPos.x * 2.3 + wPos.z * 1.7);
         vec3 light = mix(vec3(.16, .34, .42), vec3(.85, .46, .16), side * side);
         float alpha = clamp(.05 + shade * .2 + glint * .45, 0., .85);
@@ -206,7 +239,7 @@ export default async function wheelhouse(kit) {
   const lampSet = L.lampUniforms([...ferryLamps, { p: [-14, 1, -40], power: 16 }, { p: [18, 0, -34], power: 14 }, { p: [-30, 1, -10], power: 14 }]);
   const water = L.createWater(kit, { y: -3.92, time, lamps: lampSet, fog, swell: 1.3 });
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 2600, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
-  group.add(water, rain, L.createSky(kit));
+  group.add(water, rain, L.createSky(kit, { low: 0x6d86a6, high: 0x1b2a40 }));
 
   return {
     group, fog, time, practicals,

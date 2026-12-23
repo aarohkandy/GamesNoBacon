@@ -166,7 +166,8 @@ const music = {
 
 export function createAudio(arena = mapId) {
   const rain = arena === 'ridge'
-  let ctx, master, world, effects, ambience
+  let ctx, master, world, effects, ambience, sfx
+  const mix = { ambience: 1, music: 1, effects: 1 }
   let volume = 0.8
   let travel = 0
   let side = 1
@@ -186,6 +187,13 @@ export function createAudio(arena = mapId) {
     if (!Number.isFinite(value)) return
     volume = clamp(value, 0, 1)
     applyVolume()
+  }
+
+  // The settings sliders, 0..1 each.
+  function setMix(next) {
+    for (const key in mix) if (Number.isFinite(next?.[key])) mix[key] = clamp(next[key], 0, 1)
+    sfx?.gain.setTargetAtTime(mix.effects, ctx.currentTime, 0.015)
+    ambience?.setMix(mix)
   }
 
   function applyVolume() {
@@ -225,8 +233,11 @@ export function createAudio(arena = mapId) {
     effects.release.value = 0.104
     effects.connect(master)
 
+    sfx = ctx.createGain()
+    sfx.gain.value = mix.effects
+    sfx.connect(effects)
     world = ctx.createGain()
-    world.connect(effects)
+    world.connect(sfx)
     // Quiet staggered wall reflections give the open courtyards some depth.
     const air = lowPass(ctx, rain ? 1850 : 2850)
     world.connect(air)
@@ -237,9 +248,10 @@ export function createAudio(arena = mapId) {
       pos.pan.value = pan
       const gain = ctx.createGain()
       gain.gain.value = rain ? amount * 0.55 : amount
-      air.connect(echo).connect(pos).connect(gain).connect(effects)
+      air.connect(echo).connect(pos).connect(gain).connect(sfx)
     }
     ambience = createAmbience(ctx, effects, rain)
+    ambience.setMix(mix)
     return ready
   }
 
@@ -273,7 +285,7 @@ export function createAudio(arena = mapId) {
       }
       tail = tail.connect(position)
     }
-    tail.connect(spatial ? world : effects)
+    tail.connect(spatial ? world : sfx)
     voices.add(source)
     source.onended = () => {
       source.disconnect()
@@ -393,5 +405,5 @@ export function createAudio(arena = mapId) {
     return ctx && ctx.state !== 'closed' ? ctx.close() : Promise.resolve()
   }
 
-  return { unlock, setVolume, play, update, dispose }
+  return { unlock, setVolume, setMix, play, update, dispose }
 }

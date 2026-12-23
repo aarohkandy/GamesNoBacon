@@ -82,7 +82,7 @@ export class LocalCamera {
         video.srcObject = null
       }, { once: true })
       // Vite only bundles a worker whose options are literal, hence the two calls.
-      const worker = this.options.campaign && this.options.gpu !== false
+      const worker = this.options.campaign && this.options.gpu === true
         ? new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module', name: 'campaign' })
         : new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
       signal.addEventListener('abort', () => worker.terminate(), { once: true })

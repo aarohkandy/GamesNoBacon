@@ -8,8 +8,9 @@ import { PLACES } from './places.js'
 const ARENAS = { cape: 'Aphelion', ridge: 'Rain District' }
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65, reduceFlashes: false, subtitles: true, hands: 'mouse' }
+const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65, ambience: 1, music: 1, voices: 1, effects: 1, reduceFlashes: false, subtitles: true, hands: 'mouse' }
 const key = 'parallax.tactical.preferences.v1'
+const MIX = ['ambience', 'music', 'voices', 'effects']
 const credits = new Intl.NumberFormat('en-US')
 const byId = id => document.getElementById(id)
 const input = id => /** @type {HTMLInputElement} */ (byId(id))
@@ -47,6 +48,7 @@ function loadPreferences() {
     if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
     if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
     if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
+    for (const id of MIX) if (Number.isFinite(saved[id]) && saved[id] >= 0 && saved[id] <= 1) prefs[id] = saved[id]
     if (typeof saved.reduceFlashes === 'boolean') prefs.reduceFlashes = saved.reduceFlashes
     if (typeof saved.subtitles === 'boolean') prefs.subtitles = saved.subtitles
     if (saved.hands === 'camera') prefs.hands = 'camera'
@@ -422,7 +424,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   function settingsLabels() {
     setText('sensitivity-text', settings.sensitivity.toFixed(2) + '×')
-    setText('volume-text', Math.round(100 * settings.volume) + '%')
+    for (const id of ['volume', ...MIX]) setText(id + '-text', Math.round(100 * settings[id]) + '%')
   }
   function changeScreen(next) {
     screen = next
@@ -529,7 +531,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   levelChanged()
   settingsLabels()
   setServer(server)
-  for (const id of ['quality', 'sensitivity', 'volume']) {
+  for (const id of ['quality', 'sensitivity', 'volume', ...MIX]) {
     const el = input(id)
     el.value = String(settings[id])
     el.addEventListener('input', () => {

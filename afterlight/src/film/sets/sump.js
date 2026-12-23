@@ -11,7 +11,7 @@ const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
 const WATER = -.6;           // surface at +0 m; by +0.9 m (02:10) it is just over the plates
 const LAMP = 0xffc488;       // warm, but brown stays brown
 const RISE = .73;            // shown metres per port metre, so the people never wade past the boot
-const MODELS = ['Barrel_01', 'wooden_crate_02'];
+const MODELS = ['Barrel_01'];
 
 export default async function sump(kit) {
   L.commonMaterials(kit);
@@ -26,7 +26,6 @@ export default async function sump(kit) {
 
   kit.pbr('plate', 'rusty_metal_02', 1.5, { color: 0x50565a, roughness: .7, metalness: .4, normal: 1.4 });
   kit.pbr('girder', 'rusty_painted_metal', 1.6, { color: 0x4a5450, roughness: .6, metalness: .35 });
-  kit.pbr('oxide', 'rusty_painted_metal', 1.1, { color: 0x8c6456, roughness: .5, metalness: .25 });
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
   kit.materials.bulb.color.setRGB(8, 4.8, 2.2);
   kit.materials.timber.roughness = 1;   // sodden paddles: no white glare off the window light
@@ -34,6 +33,7 @@ export default async function sump(kit) {
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
   for (const name of ['plate', 'brass', 'tar']) kit.materials[name].userData.noShadow = true;
 
+  const redLead = new T.Color().setRGB(1.9, .95, .72);
   const rivet = new T.SphereGeometry(.022, 5, 3);
   const at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
 
@@ -92,7 +92,7 @@ export default async function sump(kit) {
   // Guard rails, left open in front of the wheel where the fitters work.
   for (const [from, to] of [[-SIDE, -2.55], [2.35, SIDE]]) {
     for (let x = from + .1; x <= to; x += (to - from - .2) / 2) rod(batch, 'iron', [x, 0, EDGE + .08], [x, 1.02, EDGE + .08], .025);
-    rod(batch, 'oxide', [from, 1.02, EDGE + .08], [to, 1.02, EDGE + .08], .03, { seg: 8 });
+    rod(batch, 'girder', [from, 1.02, EDGE + .08], [to, 1.02, EDGE + .08], .03, { seg: 8, tint: redLead });
     rod(batch, 'iron', [from, .55, EDGE + .08], [to, .55, EDGE + .08], .018);
   }
   const link = new T.TorusGeometry(.034, .008, 4, 8);
@@ -123,10 +123,10 @@ export default async function sump(kit) {
   }
   function valve(x, y, z, turn, size) {
     const m = at(x, y, z).multiply(new T.Matrix4().makeRotationY(turn));
-    const put = (name, g, q) => batch.add(name, g, { matrix: q ? m.clone().multiply(q) : m });
-    put('oxide', new T.TorusGeometry(size, size * .1, 8, 28));
-    put('oxide', cyl(size * .18, size * .18, size * .3, 10), new T.Matrix4().makeRotationX(PI / 2));
-    for (let i = 0; i < 3; i++) put('oxide', box(size * 2, size * .09, size * .07), new T.Matrix4().makeRotationZ(i * PI / 3));
+    const put = (name, g, q) => batch.add(name, g, { matrix: q ? m.clone().multiply(q) : m, tint: name === 'girder' ? redLead : 0xffffff });
+    put('girder', new T.TorusGeometry(size, size * .1, 8, 28));
+    put('girder', cyl(size * .18, size * .18, size * .3, 10), new T.Matrix4().makeRotationX(PI / 2));
+    for (let i = 0; i < 3; i++) put('girder', box(size * 2, size * .09, size * .07), new T.Matrix4().makeRotationZ(i * PI / 3));
     put('iron', cyl(.03, .03, .3, 8), at(0, 0, -.15).multiply(new T.Matrix4().makeRotationX(PI / 2)));
   }
   valve(3.5, 1.15, BACK + .86, 0, .3);
@@ -175,7 +175,7 @@ export default async function sump(kit) {
 
   // The tide staff by the wheel: enamel boards in feet, stained up to where the water has been.
   kit.std('staff', {
-    roughness: .35,
+    roughness: .6, color: 0x8c8c86,
     map: kit.own(L.canvasTexture(96, 768, (g, W, H) => {
       g.fillStyle = '#cfc9b4'; g.fillRect(0, 0, W, H);
       g.font = 'bold 40px Georgia'; g.textAlign = 'center';
@@ -259,12 +259,10 @@ export default async function sump(kit) {
   batch.add('plate', new T.TorusGeometry(.045, .016, 6, 12, PI * 1.5), { p: [B.x - .46, .875, B.z + .162], r: [PI / 2, 0, 2.6] });
   batch.add('brass', cyl(.055, .065, .13, 14), { p: [B.x + .18, .925, B.z - .12] });
   rod(batch, 'brass', [B.x + .18, .98, B.z - .12], [B.x + .34, 1.1, B.z - .08], .008);
-  batch.add('oxide', box(.22, .045, .29), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0] });   // the log book
+  batch.add('girder', box(.22, .045, .29), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0], tint: redLead });   // the log book
 
-  batch.model(models.Barrel_01, { p: [-4.4, 0, -.7], tint: 0x8a807a });
-  batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0x706a64 });
-  batch.model(models.wooden_crate_02, { p: [3.9, 0, -.75], r: [0, .25, 0] });
-  batch.model(models.wooden_crate_02, { p: [4.05, .64, -.7], r: [0, -.2, 0], s: .7 });
+  batch.model(models.Barrel_01, { p: [-4.4, 0, -.7], tint: 0x6a6660 });
+  batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0x56544e });
 
   // Three lanterns: one behind the wheel by the far wall, one each side, all on brackets.
   const hang = (x, y, z, wallX, wallZ, options) => {
@@ -301,11 +299,11 @@ export default async function sump(kit) {
   for (const z of [-.4, .4]) {
     const out = Math.sign(z);
     spin.add('girder', band, { p: [0, 0, z - .025], tint: 0xd8d0c4 });
-    spin.add('oxide', new T.TorusGeometry(R * .62, .035, 8, 56), { p: [0, 0, z] });
+    spin.add('girder', new T.TorusGeometry(R * .62, .035, 8, 56), { p: [0, 0, z], tint: redLead });
     spin.add('girder', cyl(.34, .34, .1, 28), { p: [0, 0, z], r: [PI / 2, 0, 0] });
     for (let i = 0; i < 8; i++) {
       const a = i * PI / 4;
-      spin.add(i === 5 ? 'girder' : 'oxide', box(R - .4, .15, .06), { p: [Math.cos(a) * (R + .16) / 2, Math.sin(a) * (R + .16) / 2, z], r: [0, 0, a] });
+      spin.add('girder', box(R - .4, .15, .06), { tint: i === 5 ? 0xffffff : redLead, p: [Math.cos(a) * (R + .16) / 2, Math.sin(a) * (R + .16) / 2, z], r: [0, 0, a] });
       spin.add('girder', rivet, { p: [Math.cos(a) * .24, Math.sin(a) * .24, z + out * .06], s: 1.6 });
     }
     for (let i = 0; i < 48; i++) for (const d of [.05, .19]) spin.add('girder', rivet, { p: [Math.cos(i * PI / 24) * (R - d), Math.sin(i * PI / 24) * (R - d), z + out * .04] });
@@ -328,7 +326,7 @@ export default async function sump(kit) {
   group.add(water);
   // The reflection is redrawn every third frame. It only needs the walls, pipes, wheel and staff;
   // the floor things and the people join once the water has come over the plates.
-  const tall = ['brick', 'plate', 'girder', 'iron', 'oxide', 'staff', 'bulb'];
+  const tall = ['brick', 'plate', 'girder', 'iron', 'staff', 'bulb'];
   const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water);
   let flooded = false;
   const reflection = {

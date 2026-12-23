@@ -87,6 +87,27 @@ const clock = () => group(
   mesh(new THREE.BoxGeometry(.004, .045, .002), steel, 0, .064, .048),
   mesh(new THREE.BoxGeometry(.03, .004, .002), steel, .012, .045, .048),
   mesh(new THREE.BoxGeometry(.22, .018, .1), walnut, 0, -.083, 0))
+// A knitted watch cap, pulled down: ribbed, with a turned-up band. The kit heads need one, their hair
+// stops short of the crown.
+const knit = [0x1b222c, 0x2b2a28, 0x35201a].map(color => new THREE.MeshStandardMaterial({ color, roughness: .92 }))
+function watchCap(width, depth, material) {
+  const crown = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI * .5)
+  const p = crown.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rib = 1 + .022 * Math.sin(Math.atan2(z, x) * 20)
+    // The slack of the crown slumps to the back.
+    p.setXYZ(i, x * width * rib, y * .085 + Math.max(0, -z) * y * .03, z * depth * rib)
+  }
+  crown.computeVertexNormals()
+  const band = new THREE.CylinderGeometry(1, 1.02, .034, 40, 1, true)
+  const b = band.attributes.position
+  for (let i = 0; i < b.count; i++) {
+    const rib = 1.035 + .022 * Math.sin(Math.atan2(b.getZ(i), b.getX(i)) * 20)
+    b.setXYZ(i, b.getX(i) * width * rib, b.getY(i) - .014, b.getZ(i) * depth * rib)
+  }
+  band.computeVertexNormals()
+  return group(mesh(crown, material), mesh(band, material))
+}
 // An oilskin hood: open at the face, peaked at the back.
 function hood() {
   const shell = new THREE.SphereGeometry(.16, 24, 16, Math.PI * .72, Math.PI * 1.56, 0, Math.PI * .72)
@@ -122,6 +143,18 @@ function tarpaulin() {
   return group(mesh(sheet, canvasCloth), hem(.75), hem(-.75))
 }
 
+// Carried and worn things stand in the same street light as the people: patched once, never twice.
+let dressed = false
+function dressWorn() {
+  if (dressed || mapId !== 'ridge') return
+  dressed = true
+  for (const cloth of [canvasCloth, oilcloth, hide, maskShell, ...knit]) {
+    cloth.onBeforeCompile = wool
+    lampLit(cloth, { grime: false })
+  }
+  for (const hard of [steel, rust, wood, tin, walnut, dial]) lampLit(hard, { grime: false })
+}
+
 // ---- kit humans ----
 const mirror = (/** @type {number[][]} */ [a, b]) => [[-a[0], a[1], a[2]], [-b[0], b[1], b[2]]]
 const files = ['work_male', 'work_female', 'coat_male', 'coat_female']
@@ -152,13 +185,15 @@ const show = (shader, glsl) => {
 }
 const retroTape = shader => {
   retroShader(shader)
-  show(shader, `outgoingLight += vec3(1., .78, .52) * (.03 + .2 * diffuseColor.rgb) * (.55 + .45 * toEye) / (1. + gap * gap / 500.);`)
+  show(shader, `outgoingLight += vec3(1., .78, .52) * (.022 + .16 * diffuseColor.rgb) * (.55 + .45 * toEye)
+    // Real tape holds its shine across a street: a little more as the figure gets small.
+    * (1. + 1.2 * smoothstep(8., 18., gap)) / (1. + gap * gap / 1600.);`)
 }
 // Cloth and skin also take the flash the way dark wool does (no tape glow), so a burst shows folds and
 // faces instead of white paper.
 const wool = shader => {
   retroShader(shader, '0.0')
-  show(shader, `outgoingLight += diffuseColor.rgb * vec3(1., .74, .52) * .55 * hand / (1. + gap * gap / 90.);
+  show(shader, `outgoingLight += diffuseColor.rgb * vec3(1., .74, .52) * .36 * hand / (1. + gap * gap / 90.);
       float up = .5 + .5 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);
       outgoingLight += vec3(.022, .03, .046) * pow(1. - toEye, 3.) * (.35 + up);`)
 }
@@ -171,8 +206,9 @@ const looks = {
   stripped: { file: 'work_male', tool: 'pipe', bare: true },
   snuffer: { file: 'work_female', tool: 'snuffer', hood: true, scale: [1.05, 1.06, 1.05] },
   line: { file: 'work_male' },
+  tarpline: { file: 'work_male' },
   torch: { file: 'work_female', tool: 'lantern' },
-  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/, held: tinCup },
+  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_badge|cap_visor|belt_|coat_(buttons|belt))/, cap: 0x5c241c, held: tinCup },
   oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_badge|coat_buttons|belt_)/, hair: 0xb9bbbd, held: clock },
   nurse: { file: 'coat_female', scale: [1, 1, 1], tool: 'bag', hide: /^(cap_badge|cap_visor|coat_buttons)/, cap: 0xd8dcd8 }
 }
@@ -183,7 +219,9 @@ const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new T
 const UP = v().set(0, 1, 0), identity = new THREE.Quaternion()
 
 export function createBody(kind, look = looks[kind] || looks.prybar) {
-  if (kind === 'line' && kits.size) return tarpLine()
+  if (kits.size) dressWorn()
+  // 'tarpline' is the crew's three under one sheet; 'line' alone is one of them (the story's Marek).
+  if (kind === 'tarpline' && kits.size) return tarpLine()
   const root = new THREE.Group()
   root.name = 'crew ' + kind
   const tool = look.tool ? tools[look.tool]() : null
@@ -214,6 +252,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       if (!/skin|eyes|teeth|tongue|hair|brows|lashes/.test(material.name)) material.color.multiplyScalar(.45) // wet, dark wool and oilskin
       material.onBeforeCompile = wool
       material.customProgramCacheKey = () => 'crew-wool'
+      // Hair cards with soft edges instead of saw teeth.
+      if (/hair|lashes/.test(material.name)) material.alphaToCoverage = true
     }
     if (look.hair && /hair|brows/.test(material.name)) { material.map = null; material.color.set(look.hair) }
     if (look.cap && /cap_/.test(material.name)) { material.map = null; material.color.set(look.cap) }
@@ -234,6 +274,16 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (look.mask) wear(weldingMask(), 'head', 0, .075, .035)
   if (look.apron) wear(apron(), 'spine_01', 0, -.02, .015)
   if (look.hood) wear(hood(), 'head', 0, .05, -.005)
+  if (look.file === 'work_male') {
+    // Fit the cap to this skull: its crown, width and depth.
+    const skull = /** @type {any} */ (model.getObjectByName('body'))?.geometry
+    if (skull) {
+      skull.computeBoundingBox()
+      const { min, max } = skull.boundingBox, head = bones.head.getWorldPosition(from)
+      const cap = watchCap((max.x - min.x) * .53, (max.z - min.z) * .55, knit[Math.floor(Math.random() * knit.length)])
+      wear(cap, 'head', 0, (max.y - .062) * scale[1] - head.y, (min.z + max.z) * .5 * scale[2] - head.z - .008)
+    }
+  }
   if (look.held) {
     // In the hands, wherever the cupped pose puts them.
     const held = look.held()
@@ -291,11 +341,15 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     }
     root.updateMatrixWorld(true)
     const held = root.getObjectByName('held')
-    if (held) {
+    // Only when the arms are posed to hold it: a standing crowd is not forty people with clocks.
+    if (held) held.visible = (pose.wR || 0) > .5
+    if (held?.visible) {
       bones.hand_r.getWorldPosition(from)
       bones.hand_l.getWorldPosition(to)
-      root.worldToLocal(from.add(to).multiplyScalar(.5))
-      held.position.set(from.x, from.y + .02, from.z + .06)
+      // Between both hands when they are together, else in the left one (the right holds a lamp).
+      const together = from.distanceTo(to) < .35
+      root.worldToLocal(together ? from.add(to).multiplyScalar(.5) : from.copy(to))
+      held.position.set(from.x, from.y + (together ? .02 : -.05), from.z + .06)
     }
     face(dt)
   }

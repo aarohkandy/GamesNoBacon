@@ -21,10 +21,12 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
     if (/BiquadFilter.*outside nominal range/i.test(message.text())) errors.push(message.text())
   })
   // Local module responses keep the test independent of the server and its port.
+  const asked = []
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<title>Audio test</title>' })
     if (/^\/(sound|score)\/[\w-]+\.(m4a|json)$/.test(path)) {
+      asked.push(path)
       return route.fulfill({ path: fileURLToPath(new URL('../public' + path, import.meta.url)) })
     }
     if (!['/client/audio.js', '/client/audio-storm.js', '/client/space/space.js', '/client/score/score.js', '/shared/gear.js'].includes(path)) return route.abort()
@@ -80,6 +82,8 @@ test('Web Audio cues, positional mix and ten-player burst in Chrome', async (t) 
     await game.dispose()
     return { running, closed: context.state, contexts, silent, stops, autoCues, quiet: sources === muted }
   })
+  assert.ok(asked.includes('/score/cape-contact.m4a'), 'Shots in a live round bring in this map\'s contact layer')
+  assert.ok(!asked.includes('/score/menu.m4a'), 'Stems load on first use, not all at once')
   assert.equal(live.running, 'running')
   assert.equal(live.closed, 'closed')
   assert.equal(live.contexts, 1)

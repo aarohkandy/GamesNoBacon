@@ -1,4 +1,3 @@
-// @ts-nocheck: copied from kit/, which is not type-checked.
 // Places and bodies in sound, on plain Web Audio. See README.md for hookup. Nobody has listened to it yet.
 //   const space = createSpace(ctx, out, {base})   space.scene('quay')   space.listener(camera)
 //   space.step('stone', {own:true})   space.person({surface:'wood'}).update([x,y,z], dt)
@@ -442,10 +441,10 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     /** While someone talks: the beds step back. */
     speaking(on) { glide(voiceDuck.gain, on ? .4 : 1, ctx.currentTime, on ? .2 : .8); },
 
-    /** The silence after a line: the beds fall about 17 dB over a second, leaving a drop or two. */
+    /** The silence after a line: the beds fall about 18 dB over a second, leaving a drop or two. */
     hold(on, time = 1) {
       held = on;
-      glide(holdGain.gain, on ? .11 : 1, ctx.currentTime, on ? time : time * 2);
+      glide(holdGain.gain, on ? .15 : 1, ctx.currentTime, on ? time : time * 2);
     },
 
     /** Dip the beds under a shot or a flash: db (negative), for `seconds`, back over `release`. */

@@ -12,11 +12,11 @@ const vermilion = 0x8a3a28
 const shell = 0xffedcd
 const plants = [0x4a5434, 0x555a38, 0x394232, 0x5e5a3a, 0x48503a]
 const blossoms = [0x6a5a3c, 0x73643f, 0x5c5238, 0x6e5640]
-const houses = boxes.filter(b => b.kind === 'house')
+const houses = boxes.filter(b => b.kind === 'house' || b.kind === 'upper')
 function rooftop(x, z) {
   const roof = houses.find(h => Math.abs(h.x - x) <= h.w / 2 + 1e-5 && Math.abs(h.z - z) <= h.d / 2 + 1e-5)
   if (!roof) throw new Error(`No rooftop at ${x}, ${z}`)
-  return roof.h
+  return (roof.y || 0) + roof.h
 }
 
 function seededRandom(seed) {

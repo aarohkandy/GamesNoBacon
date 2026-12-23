@@ -14,8 +14,8 @@ const DESK = { x: -.1, y: .78, z: -.85 };
 
 export default async function tower(kit) {
   L.commonMaterials(kit);
-  kit.pbr('floor', 'weathered_brown_planks', 1.6, { color: 0x7a6a5a, roughness: .5 });
-  kit.pbr('walnut', 'dark_wood', .9, { color: 0x827c74, roughness: .52, normal: .8 });
+  kit.pbr('floor', 'weathered_brown_planks', 1.6, { mean: [.11, .084, .062], roughness: .5 });
+  kit.pbr('walnut', 'dark_wood', .9, { mean: [.15, .122, .1], roughness: .52, normal: .8 });
   kit.pbr('lime', 'plastered_wall_04', 2.2, { color: 0x8c8878, roughness: .9, normal: 1.3, side: T.DoubleSide });
   kit.std('pot', { color: 0x7a4632, roughness: .85 });
   kit.std('paper', { color: 0xb4aa90, roughness: .95 });

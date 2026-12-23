@@ -53,25 +53,29 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(86, 57, 40), tip=(120, 83, 58), light=(156, 118, 90), grey=0.0, part=-.024, wave=.0016, seed=11,
-                how="sil", gloss=.75, fill=.95, layers=cast(200, 420, 300, 240, 260)),
-    "mara": dict(base=(30, 22, 18), tip=(47, 35, 27), light=(68, 52, 40), grey=0.0, part=.019, wave=.0020, seed=3,
-                 how="mara", gloss=.40, fill=.96, layers=[
-        ("under", 110, 10, .0170, .0012, (0, 1, 2, 3, 4, 5), 1),
-        ("body", 166, 10, .0090, .0040, (2, 4, 6, 7, 8, 9), 1),
-        ("outer", 120, 10, .0052, .0068, (8, 9, 10, 11), 1),
-        ("face", 14, 10, .0048, .0032, (8, 9, 10, 11), 1),
-        ("fly", 40, 6, .0030, .009, (12, 13), 1),
-        ("hairline", 150, 3, .0032, .0006, (14, 15), 1),
+    "sil": dict(base=(104, 72, 50), tip=(142, 102, 72), light=(178, 136, 100), grey=0.0, part=-.024, wave=.0016, seed=11,
+                how="sil", gloss=.75, fill=.95, layers=cast(200, 380, 270, 200, 260) + [
+        ("fringe", 56, 8, .0056, .0030, (4, 5, 6, 7, 8, 9, 10, 11), 1)]),
+    "mara": dict(base=(42, 30, 23), tip=(64, 47, 36), light=(96, 73, 56), grey=0.0, part=.019, wave=.0020, seed=3,
+                 how="mara", gloss=.55, fill=.96, layers=[
+        ("under", 96, 10, .0170, .0018, (0, 1, 2, 3, 4, 5), 1),
+        ("body", 166, 10, .0090, .0062, (2, 4, 6, 7, 8, 9), 1),
+        ("outer", 120, 10, .0052, .0100, (8, 9, 10, 11), 1),
+        ("face", 22, 10, .0052, .0050, (6, 7, 8, 9, 10, 11), 1),
+        ("fringe", 34, 10, .0060, .0038, (4, 6, 7, 8, 9, 10), 1),
+        ("fly", 30, 6, .0030, .012, (12, 13), 1),
+        ("hairline", 120, 3, .0032, .0006, (14, 15), 1),
         ("baby", 200, 2, .0022, .0003, (12, 13), 1)]),
     "teo": dict(base=(33, 25, 20), tip=(52, 40, 30), light=(76, 60, 46), grey=0.0, part=-.030, wave=.0008, seed=23,
                 how="sil", length=.48, gloss=.45, fill=.96, layers=cast(240, 520, 320, 300, 240, 60, 3)),
     "ines": dict(base=(58, 46, 38), tip=(84, 70, 58), light=(118, 100, 84), grey=.36, part=.014, wave=.0012, seed=31,
-                 how="back", gloss=.6, fill=.92, layers=cast(120, 260, 170, 180, 200, 60, 6) + [
-        ("knot", 80, 10, .0060, .0, (4, 5, 6, 7, 8, 9), 1)]),
-    "oda": dict(base=(92, 84, 74), tip=(128, 120, 108), light=(166, 160, 150), grey=.80, part=.008, wave=.0022, seed=47,
-                how="back", gloss=.6, fill=.66, layers=cast(90, 230, 160, 150, 200, 90, 6) + [
-        ("knot", 56, 10, .0048, .0, (8, 9, 10, 11), 1)]),
+                 how="back", gloss=.6, fill=.92, layers=cast(110, 236, 160, 170, 190, 60, 7) + [
+        ("knot", 70, 8, .0060, .0, (4, 5, 6, 7, 8, 9), 1),
+        ("wisp", 14, 8, .0026, .0030, (12, 13), 1)]),
+    "oda": dict(base=(150, 145, 138), tip=(188, 183, 176), light=(216, 212, 206), grey=.70, greyc=(200, 196, 190),
+                part=.008, wave=.0022, seed=47, how="back", gloss=.55, fill=.60, layers=cast(90, 220, 150, 130, 200, 90, 8) + [
+        ("knot", 46, 8, .0048, .0, (8, 9, 10, 11), 1),
+        ("wisp", 26, 8, .0030, .0036, (12, 13), 1)]),
 }
 GREY = (150, 145, 136)
 EXTEND = math.radians(4.5)
@@ -224,7 +228,7 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
     d = tangent(comb, n)
     d = (d + n * (.10 + lift * 18)).normalized()
     tuck = side < 0 and root.z > -.115 and root.y > -.02 and kind != "face"
-    way = [V((-.0755, .032, -.068)), V((-.079, .018, -.104)), V((-.070, -.028, -.118)), V((-.062, -.085, -.106))]
+    way = [V((-.079, .034, -.068)), V((-.087, .018, -.102)), V((-.082, -.032, -.112)), V((-.074, -.092, -.090))]
     wi = 0
     cut = -.106 - .014 * front + .012 * smooth(-.09, -.15, root.z) + rng.gauss(0, .0045) + (rng.random() < .07) * rng.uniform(-.014, .03)
     step = .0075
@@ -255,7 +259,7 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
         # volume: hair stands off the skull, the bob swings clear of the neck
         if q.y < .02 and q.z < -.045 and not (tuck and wi < 4):
             r = math.hypot(q.x, q.z + .07)
-            want = .082 + lift * 1.6 - .016 * smooth(cut + .04, cut, q.y)
+            want = .087 + lift * 1.6 - .016 * smooth(cut + .04, cut, q.y)
             if r < want:
                 k = 1 + (want - r) / max(r, 1e-4) * .45
                 q = V((q.x * k, q.y, -.07 + (q.z + .07) * k))
@@ -287,7 +291,7 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
     sweep = V((side * (1.0 if side > 0 else .55), -.22, .12 + .55 * front - .5 * (1 - front)))
     lie = V((side * .10, -1.0, -.45 + .3 * back))
     comb = sweep * top + lie * (1 - top)
-    length = (.030 + .040 * top + .014 * front * top) * rng.uniform(.62, 1.25) * (1 - .3 * back) * st.get("length", 1)
+    length = (.052 + .022 * top + .012 * front * top) * rng.uniform(.62, 1.25) * (1 - .3 * back) * st.get("length", 1)
     if kind == "hairline":
         length = rng.uniform(.008, .026)
     d = (tangent(comb, n) + n * (.16 + lift * 26 + (.10 if rng.random() < .1 else 0))).normalized()
@@ -328,16 +332,18 @@ def grow_back(head, rng, root, n, th, segs_fine, lift, kind, st):
         to = knot - p
         over = smooth(-.085, -.02, p.z)  # from the front, over the top first
         aim = to.normalized() * (1 - over) + V((side * .35, .15, -1.0)) * over
-        d = (d * .55 + tangent(aim, nn) * .45 + d.cross(nn) * math.sin(i * .5 + phase) * .06).normalized()
+        near = smooth(.070, .030, to.length)  # projected on the scalp the last stretch would circle and fly off
+        steer = tangent(aim, nn) * (1 - near) + to.normalized() * near
+        d = (d * (.55 - .35 * near) + steer * (.45 + .35 * near) + d.cross(nn) * math.sin(i * .5 + phase) * .06 * (1 - near)).normalized()
         q = p + d * .0075
         h = .0006 + lift * smooth(0, .03, i * .0075) * (1 - smooth(.06, .02, to.length))
         q, _ = head.push(q, h)
-        if abs(q.x) > .058 and -.125 < q.z < -.052 and -.06 < q.y < .016:  # above the ear, never across it
+        if abs(q.x) > .058 and -.104 < q.z < -.052 and -.06 < q.y < .016:  # above the ear, never across it
             q.y = .016 + rng.uniform(0, .004)
         d = (q - p).normalized() if (q - p).length > 1e-6 else d
         p = q
         path.append(p.copy())
-        if (knot - p).length < stop:
+        if (knot - p).length < stop or p.z < knot.z:
             break
     return path
 
@@ -356,6 +362,45 @@ def knot_guide(head, rng):
         rr = r * (1 + .12 * math.sin(a * 2 + a0))
         pts.append(base + u * math.cos(a) * rr + w * math.sin(a) * rr * .82 + axis * (lift + .003 * math.sin(a * 3)))
     return pts
+
+def fringe_path(head, rng, root, n, st):
+    """swept from the parting across the forehead, ending above the brow on the far side"""
+    s = -1.0 if st["part"] > 0 else 1.0
+    p = root + n * .0008
+    path = [p.copy()]
+    d = tangent(V((s, -.30, .45)), n)
+    low = rng.uniform(.030, .050)
+    lift = rng.uniform(.0018, .0062)
+    for i in range(rng.randint(10, 16)):
+        _, nn = head.nearest(p)
+        d = (d + tangent(V((s, -.55 - .025 * i, .10 - .06 * i)), nn) * .22).normalized()
+        q = p + d * .0072
+        q, _ = head.push(q, .0008 + lift * smooth(0, .03, i * .0072))
+        if q.y < low and abs(q.x) < .052:
+            break
+        d = (q - p).normalized() if (q - p).length > 1e-6 else d
+        p = q
+        path.append(p.copy())
+    return path
+
+def wisp_path(head, rng, st):
+    """a loose strand that has slipped out at the temple and hangs beside the face"""
+    side = rng.choice((-1.0, 1.0))
+    root, n = head.ray(dir_of(side * rng.uniform(.62, 1.05), hairline(side * .85) + rng.uniform(.0, .10)))
+    p = root + n * .001
+    path = [p.copy()]
+    d = tangent(V((side * .3, -.2, .1)), n)
+    wide = rng.uniform(.072, .082)
+    for i in range(rng.randint(9, 17)):
+        d = (d + V((0, -.42, 0)) + V((side * math.sin(i * .7) * .10, 0, math.sin(i * .5 + 1) * .08))).normalized()
+        q = p + d * .0065
+        if q.y < .02 and abs(q.x) < wide:
+            q.x += (side * wide - q.x) * .45
+        q, _ = head.push(q, .003)
+        d = (q - p).normalized() if (q - p).length > 1e-6 else d
+        p = q
+        path.append(p.copy())
+    return path
 
 def resample(path, n):
     seg = [(b - a).length for a, b in zip(path, path[1:])]
@@ -377,6 +422,25 @@ def make_guides(head, st, style):
                 pts, L = resample(knot_guide(head, rng), segs)
                 picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.7, 1.3), strip=rng.choice(strips), kids=kids, lift=0, m=1))
             guides += picked
+            continue
+        if name in ("fringe", "wisp"):
+            found = []
+            if name == "fringe":
+                s0 = -1.0 if st["part"] > 0 else 1.0
+                while len(found) < count:
+                    for r in roots(head, rng, 200, .0, .28):
+                        if abs(r[3]) < 1.0 and -.008 < (r[0].x - st["part"]) * s0 < .030:
+                            found.append(r)
+                found = found[:count]
+            for i in range(count):
+                path = wisp_path(head, rng, st) if name == "wisp" else fringe_path(head, rng, found[i][0], found[i][1], st)
+                if len(path) < 3:
+                    continue
+                pts, L = resample(path, segs)
+                picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.6, 1.3), strip=rng.choice(strips),
+                                   kids=kids, lift=lift, m=1))
+            guides += picked
+            print("INFO layer", name, len(picked))
             continue
         if name == "face":  # the loose front pieces that frame a bob: most on the side that is not tucked
             found = []
@@ -505,7 +569,7 @@ def box(a, r):
 def hair_colour(rng, st):
     base, tip, light = (np.array(st[k], np.float32) / 255 for k in ("base", "tip", "light"))
     if rng.random() < st.get("grey", 0):
-        base = tip = np.array(GREY, np.float32) / 255 * rng.uniform(.75, 1.08)
+        base = tip = np.array(st.get("greyc", GREY), np.float32) / 255 * rng.uniform(.80, 1.06)
     r = rng.random()
     if r < .09:
         base, tip = light * .8, light
@@ -611,12 +675,12 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         v = 1 - (np.arange(h, dtype=np.float32)[:, None] + .5) / h
         e = np.degrees(lo + (math.pi / 2 - lo) * v - line)  # degrees above the hairline
         e = e + (noise(14, 14) - .5) * 5.0 + (noise(4, 22) - .5) * 3.0
-        streak, grain = noise(3, 14), noise(2, 3)
-        under = (.16 * smooth_np(-4.5, .5, e) * (.35 + 1.3 * grain) + (st["fill"] - .16) * smooth_np(-.5, 6.0, e))
+        streak, grain = noise(3, 14), noise(5, 7)
+        under = (.10 * smooth_np(-4.0, .5, e) * (.5 + grain) + (st["fill"] - .10) * smooth_np(-.5, 6.0, e))
         under = np.clip(under * smooth_np(0, .02, v), 0, 1).astype(np.float32)
         base, tip = (np.array(st[k], np.float32) / 255 for k in ("base", "tip"))
         if st.get("grey"):
-            base = base * .7 + np.array(GREY, np.float32) / 255 * .3
+            base = base * .7 + np.array(st.get("greyc", GREY), np.float32) / 255 * .3
         ground = (base * .75 + tip * .25) * (.70 + .50 * streak)[..., None]
         have = np.clip(a, 0, 1)[..., None] * smooth_np(-3.5, 3.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
@@ -806,6 +870,7 @@ def main():
     ap.add_argument("--objects", default="")
     ap.add_argument("--eyes", default="")
     ap.add_argument("--game", action="store_true")
+    ap.add_argument("--hairline", default="", help="JSON [[azimuth, elevation], ...] in place of the built-in line")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     os.makedirs(args.out, exist_ok=True)
     style = args.style
@@ -815,6 +880,8 @@ def main():
         HAIRLINE[:] = [(0, 23.0), (25, 22), (43, 15), (60, -1), (70, -26), (78, -31), (86, -6), (94, -5), (106, -12), (122, -33), (150, -45), (180, -48)]
     else:
         st = STYLES[style]
+    if args.hairline:
+        HAIRLINE[:] = [tuple(p) for p in json.load(open(args.hairline))]
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     bvh, to_c, from_c, scale = load_head(args)

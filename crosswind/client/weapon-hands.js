@@ -228,18 +228,23 @@ export { handset as createHandset }
 
 // One cylinder of cloth: radius(z) with compressed folds, darker in them.
 function cloth(z0, z1, radius, material, folds, rows = 60) {
-  const sides = 40, position = [], uv = [], color = [], index = []
+  const sides = 96, position = [], uv = [], color = [], index = []
   for (let j = 0; j <= rows; j++) {
     const z = z0 + (z1 - z0) * j / rows
     const [base, depth] = [radius(z), folds(z)]
     for (let i = 0; i <= sides; i++) {
       const a = i / sides * Math.PI * 2
-      const wave = 0.62 * Math.sin(z * 150 + 2.6 * Math.sin(a * 2 + z * 17) + Math.sin(a)) +
-        0.38 * Math.sin(a * 3 + z * 61 + Math.sin(z * 37))
-      const r = base + depth * wave
+      // Creases are narrow troughs between broad rolls of cloth.
+      const roll = t => Math.sqrt(Math.abs(Math.sin(t))) * 2 - 1.4
+      const wave = 0.65 * roll(z * 62 + 1.7 * Math.sin(a * 2 + z * 11) + Math.sin(a)) +
+        0.35 * roll(a * 1.5 + z * 34 + 2 * Math.sin(z * 23))
+      // The sleeve seam: a welted ridge down the underside and outer edge.
+      const seam = Math.max(0, Math.cos(a - 3.9)) ** 60
+      const r = base + depth * wave + seam * 0.0035
       position.push(Math.cos(a) * r * 1.06, Math.sin(a) * r * 0.94, z + 0.006 * Math.sin(a * 2 + z * 30) * Math.min(1, depth * 300))
       uv.push(a / (Math.PI * 2) * 3, z * 8.5)
-      const shade = 1 + Math.min(0.12, wave * depth * 40) + Math.min(0, wave * depth * 130)
+      const stitched = Math.max(0, Math.cos(a - 3.76)) ** 500 * (Math.sin(z * 900) > 0 ? 1 : 0)
+      const shade = 1 + Math.min(0.2, wave * depth * 45) + Math.min(0, wave * depth * 75) + stitched * 1.2 - seam * 0.2
       color.push(shade, shade, shade)
     }
   }
@@ -266,12 +271,12 @@ export function createSleeve() {
     trim.box('wool', 0.02, 0.006, 0.068, 0, bulk(0.084) * 0.94 + 0.004, 0.084, 0.002, null, 0.7)
     const merged = parts => new THREE.Mesh(mergeGeometries(parts.map(p => p.geometry)), parts[0].material)
     sleeveParts = [
-      merged([cloth(0.062, 0.62, bulk, 'wool', z => 0.0022 + 0.005 * Math.exp(-(((z - 0.3) / 0.11) ** 2))),
+      merged([cloth(0.062, 0.62, bulk, 'wool', z => 0.0035 + 0.007 * Math.exp(-(((z - 0.3) / 0.11) ** 2)), 150),
       // Turned-back cuff with stitched welts.
       cloth(0.06, 0.112, z => bulk(z) + 0.0048, 'wool', () => 0.0008, 10),
       cloth(0.058, 0.065, z => bulk(z) + 0.0064, 'wool', () => 0, 2),
       cloth(0.107, 0.114, z => bulk(z) + 0.0064, 'wool', () => 0, 2)]),
-      merged([cloth(0.132, 0.184, z => bulk(z) + 0.0055, 'armA', () => 0.0012, 12),
+      merged([cloth(0.132, 0.184, z => bulk(z) + 0.0075, 'armA', () => 0.0032, 24),
       cloth(0.136, 0.141, z => bulk(z) + 0.0078, 'armA', () => 0.0004, 2),
       cloth(0.175, 0.18, z => bulk(z) + 0.0078, 'armA', () => 0.0004, 2)]),
       trim.build('sleeve/trim'),

@@ -205,14 +205,15 @@ def menu():
     # boots in the yard
     for i in range(4):
         at = i * 4
-        p.stomp(at, .8)
-        p.stomp(at + 1.5, .6, .8)
-        p.claps(at + 2, .7, 1.1)
-        p.stomp(at + 3, .65, .8)
+        p.stomp(at, .95, 1.3)
+        p.stomp(at + 1.5, .7, 1.1)
+        p.claps(at + 2, .85, 1.4)
+        p.stomp(at + 3, .8, 1.1)
         if i % 2:
             p.claps(at + 3.5, .55, .8)
             p.hit('anvil', at + 3.5, .6)
     p.hit('rail', 0, .7, 1.2)
+    p.whistle(.5, 'Double', .72, 1.1)
     oompah(b.tuba, b.bass, 8, ['Dm', 'A7'], .55, pizz=False)
     b.growl.note(15, band.note('A3'), 1, .7, '/~')
     p.roll(14, 2, .15, .6, 4)
@@ -246,8 +247,8 @@ def menu():
 
     # verse 2: the accordion takes it, the clarinet argues
     at = 36 * 4
-    b.lead.line(at, VERSE, .72, gain=1.05)
-    b.clar.line(at, CLARINET, .58, gain=.95)
+    b.lead.line(at, VERSE, .66, gain=.74)
+    b.clar.line(at, CLARINET, .54, gain=.8)
     b.cornet.line(at + 48, '\n'.join([VERSE.replace('\n', ' ').split('|')[i] + '|' for i in range(12, 16)]), .5,
                   gain=.6)
     oompah(b.tuba, b.bass, at, VERSE_CH, .62)
@@ -270,6 +271,7 @@ def menu():
     part(b.bone2, at, harmony_line(FUNERAL, FUNERAL_CH, 2, -12), .45, 1.1)
     b.trumpet.line(at, FUNERAL, .34, gain=.55)
     pads([b.reed, b.reed, b.reed], at, FUNERAL_CH, .4, 55, .85)
+    p.whistle(at + 28, 'Fall', .55, .8, pan=.5)
     for i, sym in enumerate(FUNERAL_CH):
         root = near(chord(sym)[0], 36)
         b.tuba.note(at + 4 * i, root, 3.6, .5)
@@ -348,7 +350,7 @@ def menu():
             p.hit('anvil', t, .9, 1.2)
             p.hit('bassdrum', t, .95, 1.2)
             p.stomp(t + 3, .6, .8)
-    p.done('menu', -15.5, bitrate='128k', rt=1.6)
+    p.done('menu', -15.5, bitrate='128k', rt=1.6, ratio=1.7)
 
 
 # ------------------------------------------------------------------ endings: the same song, other ways
@@ -385,80 +387,74 @@ def won():
 
 
 def lost():
-    """The first line of the chorus, turned minor, one cornet with a shaking lip over the harmonium."""
-    p = Piece(19, 84, 8, swing=.6)
+    """The hook turned minor, one cornet with a shaking lip over the harmonium: C C A flat, D D B flat."""
+    p = Piece(13, 84, 8, swing=.6)
     b = Band(p)
     b.cornet.vib = 30
-    text = 'r:3 C4:.5 C4:.5 | G#4:2 F4:1 D4:.5 D4:.5 | A#4:2* G4:1 r:1 | G#4:1 G4:.5 F4:.5 E4:1 C4:1 | F4:4\\ |'
-    b.cornet.line(0, text, .55, gain=1.1)
-    ch = ['C7', 'Fm', 'Gm', 'C7', 'Fm']
-    pads([b.reed, b.reed, b.reed], 4, ch[1:4], .45, 55)
-    for n in voicing('Fm', 53, 3):
-        b.reed.note(16, n, 3, .4)
-    for i, sym in enumerate(ch[1:], 1):
-        b.tuba.note(4 * i, near(chord(sym)[0], 38), 3.6 if i < 4 else 3, .5)
-    b.growl.note(12, band.note('C3'), 3.5, .55, '\\')
-    b.growl.note(16, band.note('F2'), 2.8, .5, '~')
-    for t in (4, 8, 12):
-        p.hit('bassdrum', t, .35, .9, cut=500)
-    p.bell(16, 'F3', .5, 1.2)
-    p.done('lost', -18, loop=False, rt=2.2)
+    b.cornet.line(0, 'r:3 C4:.5 C4:.5 | G#4:2 F4:1 D4:.5 D4:.5 | A#4:2* G4:1 r:1 |', .55, gain=1.1)
+    pads([b.reed, b.reed, b.reed], 4, ['Fm', 'Gm'], .45, 55)
+    for i, sym in enumerate(['Fm', 'Gm'], 1):
+        b.tuba.note(4 * i, near(chord(sym)[0], 38), 3.6, .5)
+        p.hit('bassdrum', 4 * i, .35, .9, cut=500)
+    b.growl.note(11, band.note('C3'), 1, .55, '\\')
+    b.growl.note(12, band.note('F2'), 1, .55, '~')
+    b.tuba.note(12, band.note('F1'), 1, .55)
+    p.bell(12, 'F3', .5, 1.2)
+    p.done('lost', -18, loop=False, rt=2.0)
 
 
 def matchwon():
-    """The chorus's first half as the funeral it nearly was, at a walk; then the second half breaks into a dance."""
-    marks = [(0, 72), (15.5, 80), (16, 132), (48, 126)]
-    p = Piece(52, marks, 9, swing=.6)
+    """The hook as the funeral it nearly was, at a walk; then the chorus's last four bars break into a dance."""
+    marks = [(0, 76), (11.5, 90), (12, 134)]
+    p = Piece(32, marks, 9, swing=.6)
     b = Band(p)
     bars = [s.strip() for s in CHORUS.replace('\n', ' ').split('|') if s.strip()]
-    slow = 'r:3 C4:.5 C4:.5 | ' + ' | '.join(bars[0:3]) + ' |'
+    slow = 'r:3 C4:.5 C4:.5 | ' + ' | '.join(bars[0:2]) + ' |'
     b.horn.line(0, slow, .58, gain=1.25)
     b.cornet.line(0, slow, .36, gain=.6)
-    ch = ['C7', 'F', 'Gm', 'F']
+    ch = ['C7', 'F', 'Gm']
     notes, _ = parse(slow, 4)
     part(b.bone, 0, [(t, below(n, ch[int(t // 4)], 1) - 12, d, f) for t, n, d, f in notes], .5, 1.1)
-    for i in range(1, 4):
+    for i in (1, 2):
         b.tuba.note(4 * i, near(chord(ch[i])[0], 38), 3.7, .55)
         p.hit('bassdrum', 4 * i, .55, .9, cut=600)
-        p.bell(4 * i, ('F3', 'D3', 'C3')[i - 1], .5)
-    p.roll(14, 2, .15, .9, 8)
-    p.hit('swell', 13, .8)
-    at = 16
-    dance = ' | '.join(bars[4:8]) + ' |'
-    again = ' | '.join(bars[12:15]) + ' | F4:1> r:.5 F4:.5 F5:2> |'
-    for k, (text, chs) in enumerate(((dance, CHORUS_CH[4:8]), (again, CHORUS_CH[12:16]))):
-        t0 = at + 16 * k
-        b.cornet.line(t0, text, .86)
-        notes, _ = parse(text, 4)
-        for who, kk, sh, v in ((b.trumpet, 1, 0, .68), (b.bone, 1, -12, .72), (b.bone2, 2, -12, .6), (b.horn, 2, 0, .6)):
-            part(who, t0, [(t, below(n, chs[int(t // 4)], kk) + sh, d, f) for t, n, d, f in notes], v)
-        b.clar.line(t0, text, .6, transpose=12, gain=.6 if k else .9)
-        oompah(b.tuba, b.bass, t0, chs, .74)
-        chucks(b.acc, t0, chs, .62)
-        stride(b.piano, t0, chs, .55)
-        drums(p, t0, 4 if not k else 3, 2)
-        p.hit('crash', t0, .85)
-        for i in range(4):
-            p.hit('anvil', t0 + 4 * i + 3, .7)
-    end = at + 28
+        p.bell(4 * i, ('F3', 'D3')[i - 1], .5)
+    p.roll(10, 2, .15, .9, 8)
+    p.hit('swell', 8, .8)
+    t0 = 12
+    text = ' | '.join(bars[12:15]) + ' | F4:1> r:.5 F4:.5 F5:2> |'
+    chs = CHORUS_CH[12:16]
+    b.cornet.line(t0, text, .86)
+    notes, _ = parse(text, 4)
+    for who, kk, sh, v in ((b.trumpet, 1, 0, .68), (b.bone, 1, -12, .72), (b.bone2, 2, -12, .6), (b.horn, 2, 0, .6)):
+        part(who, t0, [(t, below(n, chs[int(t // 4)], kk) + sh, d, f) for t, n, d, f in notes], v)
+    b.clar.line(t0, text, .6, transpose=12, gain=.8)
+    oompah(b.tuba, b.bass, t0, chs[:3], .74)
+    chucks(b.acc, t0, chs[:3], .62)
+    stride(b.piano, t0, chs[:3], .55)
+    drums(p, t0, 3, 2)
+    p.hit('crash', t0, .85)
+    for i in range(3):
+        p.hit('anvil', t0 + 4 * i + 3, .7)
+    end = t0 + 12
     for dt in (0, 1.5, 2):
         p.stomp(end + dt, .9)
         p.claps(end + dt, .8)
     p.hit('crash', end + 2, .95, 1.3)
     p.hit('anvil', end + 2, .9)
-    b.tuba.note(end + 2, band.note('F1'), 3, .9, '>')
+    b.tuba.note(end + 2, band.note('F1'), 2, .9, '>')
     for n in voicing('F', 60, 4):
-        b.acc.note(end + 2, n, 2.5, .7, '>', .6)
-    p.done('matchwon', -15, loop=False, rt=1.7)
+        b.acc.note(end + 2, n, 1.8, .7, '>', .6)
+    p.done('matchwon', -15, loop=False, rt=1.6)
 
 
 def matchlost():
-    """The chorus's middle eight ('D, C sharp, D, A') sunk onto the low brass, a muffled drum, one bell."""
-    p = Piece(38, 66, 10)
+    """The chorus's middle ('D, C sharp, D, A') sunk onto the low brass, a muffled drum, one bell."""
+    p = Piece(19, 70, 10)
     b = Band(p)
     bars = [s.strip() for s in CHORUS.replace('\n', ' ').split('|') if s.strip()]
-    text = ' | '.join(bars[8:11]) + ' | A4:2 r:2 | A4:2 F4:1 D4:.5 D4:.5 | A#4:2 G4:2 | A4:1 G4:1 E4:2 | F4:2 D4:2 |'
-    chs = ['Dm', 'Gm', 'C7', 'F', 'Dm', 'Gm', 'A7', 'Dm']
+    text = ' | '.join(bars[8:10]) + ' | A4:2 F4:1 E4:1 | D4:4 |'
+    chs = ['Dm', 'Gm', 'A7', 'Dm']
     b.bone.line(0, text, .5, transpose=-12, gain=1.35)
     notes, _ = parse(text, 4)
     part(b.horn, 0, [(t, below(n, chs[int(t // 4)], 1) - 12, d, f) for t, n, d, f in notes], .42)
@@ -470,12 +466,9 @@ def matchlost():
         p.hit('bassdrum', 4 * i, .4, .9, cut=450)
         p.hit('rim', 4 * i + 2.5, .15, .5)
         p.hit('rim', 4 * i + 3, .22, .6)
-    for n in voicing('Dm', 50, 3):
-        b.reed.note(32, n, 4.5, .4)
-    b.growl.note(32, band.note('D2'), 4.5, .45)
-    for t in (16, 32):
-        p.bell(t, 'D3', .55, 1.2)
-    p.done('matchlost', -18, loop=False, rt=2.6)
+    b.growl.note(12, band.note('D2'), 4, .45)
+    p.bell(12, 'D3', .55, 1.2)
+    p.done('matchlost', -18, loop=False, rt=2.2)
 
 
 PIECES = {'menu': menu, 'won': won, 'lost': lost, 'matchwon': matchwon, 'matchlost': matchlost}

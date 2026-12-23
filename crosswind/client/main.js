@@ -234,7 +234,7 @@ function cue(e, view) {
     if (e.hit === myId) audio.play('eliminated')
     else if (e.id === myId && e.hit) landed({ ...e, kill: true })
   } else if (e.type === 'refused') ui.notify('The city has had enough from you tonight')
-  else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss')
+  else if (e.type === 'result') audio.play(e.winner === player.team ? 'win' : 'loss', { match: game.phase === 'finished' })
   else if (e.type === 'swap' || e.type === 'reload') {
     if (local) audio.play(e.type, { gun: e.gun })
   } else if (e.type === 'link' || e.type === 'unlink' || e.type === 'start') audio.play(e.type)

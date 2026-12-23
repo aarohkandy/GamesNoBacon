@@ -84,7 +84,7 @@ export function createCrew(scene, _flash) {
 
   function enter({ id, type, x, z }) {
     const look = type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type
-    const body = createBody(look)
+    const body = createBody(look === 'line' ? 'tarpline' : look)
     const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
     body.group.position.set(x, 0, z)
     body.group.rotation.y = m.yaw
@@ -151,8 +151,8 @@ export function createCrew(scene, _flash) {
     ember.visible = false
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
-      const want = m.state === 'lit' ? 1.1 : m.state === 'stopped' && m.t > 2.4 && m.t < SIT + FADE * .5 ? .9 : m.kind === 'frightened' && far < 6 ? .35 : 0
-      if (want && far - want * 4 < best) { best = far - want * 4; who = m; power = want }
+      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.4 && m.t < SIT + FADE * .5 ? .32 : m.kind === 'frightened' && far < 6 ? .16 : 0
+      if (want && far - want * 6 < best) { best = far - want * 6; who = m; power = want }
     }
     if (who) {
       const yaw = who.body.group.rotation.y

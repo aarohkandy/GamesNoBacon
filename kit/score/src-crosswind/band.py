@@ -348,6 +348,16 @@ class Piece:
             u = i / max(1, n - 1)
             self.hit('snare', beat + i / per, v0 + (v1 - v0) * u, gain * (.45 + .55 * u), loose=.004)
 
+    def whistle(self, beat, take='Sus', speed=.7, gain=1., pan=-.5, cut=2600):
+        """A real (toy) train whistle slowed down: at .7 a works hooter, at .35 a foghorn across the water."""
+        folder = 'VCSL/Aerophones/Edge-blown Aerophones/Train Whistle, Toy'
+        _, x = hits(folder, 'Main_TrainLow_%s-*.wav' % take)[0]
+        x = e.resample(x, np.full(int(len(x) / speed), speed))
+        k = min(len(x) // 3, SR // 5)
+        x[:k] *= np.linspace(0, 1, k, dtype=np.float32)[:, None]
+        x[-k:] *= np.linspace(1, 0, k, dtype=np.float32)[:, None]
+        self.add(e.filt(x, 'lowpass', cut, 2), self.sec(beat), .11 * gain, pan, .6)
+
     def bell(self, beat, name='C3', vel=.5, gain=1., cut=2500):
         x = self._bell(name)
         self.add(e.filt(x, 'lowpass', cut, 2) * (.2 + .8 * vel), self.sec(beat) + self.rng.normal(0, .01),
@@ -368,7 +378,7 @@ class Piece:
     # ------------------------------------------------------------ bus
 
     def done(self, name, lufs, *, loop=True, carve=None, ceiling=None, bitrate='112k', rt=1.7, pad=.5,
-             game='crosswind'):
+             game='crosswind', ratio=2.4):
         """carve: how far to pull 2-5 kHz down (footsteps). ceiling: low-pass the whole layer."""
         x = self.mix.render(rt=rt, loop=loop, dark=5200, seed=11)
         lap = int(3 * SR)
@@ -379,7 +389,7 @@ class Piece:
             y = y - (1 - 10 ** (-carve / 20)) * band
         if ceiling:
             y = sosfiltfilt(butter(3, ceiling, 'lowpass', fs=SR, output='sos'), y, axis=0)
-        y = glue(y.astype(np.float32))
+        y = glue(y.astype(np.float32), ratio)
         x = y[lap:-lap] if loop else y
         print(name, 'seconds %.1f' % (len(x) / SR))
         e.export(game, name, x.astype(np.float32), lufs, pad=pad if loop else 0, bitrate=bitrate, loop=loop)

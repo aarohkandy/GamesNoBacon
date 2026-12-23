@@ -60,6 +60,8 @@ async function initialize() {
     runners.splice(0, runners.length, winner)
   }
   function track(image: ImageBitmap, time: number) {
+    // only once the CPU one is answering: if the GPU stalls, the page restarts on the CPU within seconds
+    if (turn === 10 && self.name === 'campaign') addGpu()
     const runner = runners[turn++ % runners.length]
     const start = performance.now()
     let found
@@ -110,7 +112,6 @@ async function initialize() {
   blank.getContext('2d')
   runners[0].task.detectForVideo(blank, 0)
   send({ type: 'ready' })
-  if (self.name === 'campaign') addGpu()
 }
 
 initialize().catch(report)

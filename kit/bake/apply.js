@@ -123,7 +123,8 @@ export async function applyBake(set, url, renderer) {
   const flames = set.practicals.map(p => p.light).filter(Boolean);
   const tint = new T.Vector3();
   function lampLight() {
-    if (!bake.ref.power) return tint.fromArray(bake.ref.color);
+    // no live lamps handed in (Crosswind): as baked, scaled by gain.lamp alone (0 is the blackout)
+    if (!flames.length || !bake.ref.power) return tint.fromArray(bake.ref.color).multiplyScalar(gain.lamp);
     tint.set(0, 0, 0);
     for (const { color: c, intensity: i } of flames) tint.set(tint.x + c.r * i, tint.y + c.g * i, tint.z + c.b * i);
     return tint.multiplyScalar(gain.lamp / bake.ref.power);

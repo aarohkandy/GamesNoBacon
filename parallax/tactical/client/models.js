@@ -53,6 +53,9 @@ function translucent(material, glow) {
           // deep red where the flesh is thick, warm orange only where it is thinnest
           vec3 through = exp(-max(depth, .28) * vec3(.85, 2.9, 4.6));
           totalEmissiveRadiance += glowK[i] * grain * through * vec3(1.6, .8, .55);
+          // a small hot core, white-orange, where the flesh lies closest to the light
+          float core = smoothstep(.062, .018, d) * (1. - .7 * bone) * mix(.6, 1., thin);
+          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(2.4, 1.5, .7);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // What is lit from inside stops reading as lit from outside.

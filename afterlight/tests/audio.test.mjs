@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { setImmediate as flush, setTimeout as delay } from 'node:timers/promises';
 import { Soundscape } from '../src/audio.js';
+import { createSpace } from '../src/space/space.js';
+import { nodes } from '../src/story/index.js';
 
-const moods = ['title', 'rain', 'warm', 'machine', 'tension', 'storm', 'hush', 'dawn', 'grief'];
+const moods = ['title', 'rain', 'warm', 'machine', 'tension', 'storm', 'hush', 'oda', 'dawn', 'grief'];
 const effects = ['horn', 'door', 'radio', 'phone', 'lantern', 'splash', 'bell', 'rotate', 'buoy', 'thunder', 'brass'];
 const voyage = ['diesel', 'wind', 'wake'];
 
@@ -54,21 +56,31 @@ class NodeStub extends EventTarget {
   frequency = param();
   pan = param();
   playbackRate = param();
+  Q = param();
   connect(node) { this.destinations.push(node); this.destination = node; return node; }
   disconnect() { this.disconnected = true; }
   start(at, offset) { this.offset = offset; }
   stop(at) { this.stopped = at; }
 }
 
-test('music follows the newest cut, resumes a motif, and never restarts the field', async t => {
-  let ctx;
+// A stub context with what audio.js and space.js touch. space.js asks for its files by string
+// address; those requests are left pending so only the game's own sources are counted.
+function stubAudio(t) {
+  const fetched = [], made = {};
   class AudioStub {
     currentTime = 0;
+    sampleRate = 8000;
+    listener = { setPosition() {}, setOrientation() {} };
+    createConvolver() { return new NodeStub(); }
+    createBuffer(channels, length) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length));
+      return { getChannelData: c => data[c] };
+    }
     state = 'suspended';
     sources = [];
     tones = [];
     gains = [];
-    constructor() { ctx = this; }
+    constructor() { made.ctx = this; }
     createGain() {
       const node = new NodeStub();
       this.gains.push(node);
@@ -105,19 +117,29 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
     if (original) globalThis.AudioContext = original;
     else delete globalThis.AudioContext;
   });
-  const fetched = [];
   t.mock.method(globalThis, 'fetch', async url => {
+    if (typeof url === 'string') return new Promise(() => {});
     assert.equal(url.protocol, 'file:');
     const name = url.pathname.split('/assets/audio/')[1];
     fetched.push(name);
     return { ok: true, arrayBuffer: async () => name };
   });
-  const sound = new Soundscape();
+  const sounds = [];
+  t.after(() => sounds.forEach(sound => sound.space?.dispose()));
+  const create = () => { const sound = new Soundscape(); sounds.push(sound); return sound; };
+  return { fetched, made, create };
+}
+
+test('music follows the newest cut, resumes a motif, and never restarts the field', async t => {
+  const { fetched, made, create } = stubAudio(t);
+  const sound = create();
   sound.setVolume(.32);
   const ready = sound.start();
   await sound.cue('lantern');
   assert.equal(await ready, true);
   await flush();
+  let ctx = made.ctx;
+  const toBed = source => source.destination.destination.destination === ctx.bed;
   assert.equal(ctx.master.gain.value, .32);
   assert.equal(ctx.bed.destination, ctx.master, 'the program bed should feed the master');
   assert.equal(ctx.bed.gain.value, 1);
@@ -154,11 +176,11 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   assert.equal(ctx.bed.gain.value, .36, 'pausing should preserve the ducked program bed');
   sound.setPaused(false);
   assert.equal(ctx.bed.gain.value, .36, 'resuming should preserve the ducked program bed');
-  assert.equal(ctx.sources.filter(source => source.loop).length, 4);
+  assert.equal(ctx.sources.filter(source => source.loop).length, 2, 'the score and the plant');
   assert.ok(ctx.sources.some(source => source.buffer.track === 'foley/lantern.m4a'));
-  assert.equal(fetched.length, effects.length + 4);
+  assert.equal(fetched.length, effects.length + 2);
   await sound.start();
-  assert.equal(fetched.length, effects.length + 4);
+  assert.equal(fetched.length, effects.length + 2);
 
   ctx.currentTime = 15;
   for (const mood of ['warm', 'title', 'warm']) sound.scene(mood);
@@ -174,8 +196,8 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
     await flush();
     assert.equal(ctx.sources.at(-1).buffer.track, 'score/' + mood + '.m4a');
   }
-  assert.ok(ctx.sources.filter(s => /^(?:score|field)\//.test(s.buffer.track)).every(s => s.destination.destination === ctx.bed));
-  assert.equal(ctx.sources.filter(s => s.buffer.track.startsWith('field/')).length, 3);
+  assert.ok(ctx.sources.filter(s => /^(?:score|field)\//.test(s.buffer.track)).every(toBed));
+  assert.equal(ctx.sources.filter(s => s.buffer.track.startsWith('field/')).length, 1);
   for (const source of ctx.sources.filter(s => s.loop)) {
     const samples = source.buffer.getChannelData(0);
     assert.ok(Math.abs(samples[0] - samples.at(-1)) < .001, 'loop seam should not click');
@@ -218,7 +240,7 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   for (const effect of effects) {
     await sound.cue(effect);
     assert.equal(ctx.sources.at(-1).buffer.track, 'foley/' + effect + '.m4a');
-    assert.equal(ctx.sources.at(-1).destination.destination, ctx.bed, 'foley should feed the program bed');
+    assert.ok(toBed(ctx.sources.at(-1)), 'foley should feed the program bed');
   }
   const afterCues = ctx.sources.length;
   await sound.cue('rotate');
@@ -234,7 +256,7 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   await flush();
   const vessel = ctx.sources.slice(afterCues);
   assert.deepEqual(vessel.map(s => s.buffer.track), voyage.map(name => 'voyage/' + name + '.m4a'));
-  assert.ok(vessel.every(s => s.loop && s.destination.destination === ctx.bed));
+  assert.ok(vessel.every(s => s.loop && toBed(s)));
   const idle = vessel.map(s => s.destination.gain.value);
   assert.ok(idle[0] > 0 && idle[2] === 0, 'idle diesel with no prop wash');
   assert.equal(vessel[0].playbackRate.value, .72);
@@ -276,7 +298,7 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   const knocks = ctx.tones.slice(tones);
   assert.equal(knocks.length, 6);
   assert.deepEqual(knocks.filter((_, i) => !(i % 2)).map(t => Math.round((t.stopped - ctx.currentTime - .13) * 100) + 0), [0, 45, 90]);
-  assert.ok(knocks.every(t => t.destination.destination === ctx.bed));
+  assert.ok(knocks.every(toBed));
   tones = ctx.tones.length;
   sound.heartbeat(0);
   sound.heartbeat(2);
@@ -293,11 +315,12 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   assert.equal(ctx.master.gain.value, 0);
 
   // Restoring an in-progress voyage before an audio gesture is supported.
-  const restored = new Soundscape();
+  const restored = create();
   restored.setSpeaking(true);
   restored.voyage(.5);
   await restored.start();
   await flush();
+  ctx = made.ctx;
   assert.equal(ctx.bed.gain.value, .36, 'pre-start speech state should initialize the bed as ducked');
   const restoredDuckEvents = ctx.bed.gain.events.length;
   restored.setSpeaking(true);
@@ -309,4 +332,92 @@ test('music follows the newest cut, resumes a motif, and never restarts the fiel
   restored.voyage(null);
   assert.ok(active.every(s => s.disconnected && s.destination.disconnected));
   restored.setPaused(false);
+});
+
+const line = who => [who, 'A line.'];
+const node = (mood, extra = {}) => ({ id: mood, mood, lines: [line(''), line('Mara'), line(''), line('Teo'), line('')], ...extra });
+
+test('Oda has her tune, hard endings go without music, and the theme waits for dawn', async t => {
+  const { made, create } = stubAudio(t);
+  const sound = create();
+  await sound.start();
+  await flush();
+  const ctx = made.ctx;
+  const playing = () => ctx.sources.findLast(s => s.buffer?.track?.startsWith('score/'));
+  const hear = async (moment, at) => {
+    sound.story(moment, at);
+    await flush();
+    return [playing().buffer.track.slice(6, -4), playing().destination.gain.value > 0];
+  };
+
+  assert.deepEqual(await hear(node('tension'), 0), ['tension', true]);
+  assert.deepEqual(await hear(node('hush', { lines: [line('Oda')] }), 0), ['oda', true]);
+  assert.deepEqual(await hear(node('warm', { id: 'wick' }), 0), ['oda', true]);
+  assert.deepEqual(await hear(node('grief'), 0), ['grief', false]);
+  for (const mood of ['grief', 'rain', 'storm', 'tension']) {
+    assert.deepEqual(await hear(node(mood, { ending: true }), 4), [mood, false], mood + ' ending');
+  }
+  sound.music(false);
+  sound.music(true);
+  assert.equal(playing().destination.gain.value, 0, 'the director cannot unmute a silent ending');
+
+  for (const mood of ['warm', 'dawn']) {
+    const end = node(mood, { ending: true });
+    assert.deepEqual(await hear(end, 0), ['warm', false]);
+    assert.deepEqual(await hear(end, 2), ['warm', false]);
+    assert.deepEqual(await hear(end, 3), ['dawn', true]);
+    assert.equal(playing().offset, 0, 'the theme starts at its first note');
+    ctx.currentTime += 20;
+  }
+  assert.deepEqual(await hear(node('dawn'), 0), ['warm', true], 'the theme is kept for endings');
+
+  sound.story(node('storm', { ending: true }), 4);
+  sound.scene('title');
+  await flush();
+  assert.ok(playing().destination.gain.value > 0, 'the title has its music after a silent ending');
+
+  // Every real story moment names a score that exists.
+  for (const real of nodes) sound.story(real, 0);
+  const oda = nodes.filter(n => n.lines.some(l => l[0] === 'Oda') || n.id === 'wick').map(n => n.id);
+  assert.ok(oda.includes('recording') && oda.includes('wick'));
+});
+
+test('the sliders set ambience, music and effects, before or after audio starts', async t => {
+  const { made, create } = stubAudio(t);
+  const sound = create();
+  sound.setLevel('music', .5);
+  sound.place('office');
+  await sound.start();
+  await flush();
+  const ctx = made.ctx;
+  const bus = prefix => ctx.sources.find(s => s.buffer?.track?.startsWith(prefix)).destination.destination;
+  assert.equal(bus('score/').gain.value, .5);
+  sound.setLevel('music', 0);
+  sound.setLevel('ambience', .2);
+  sound.setLevel('effects', 7);
+  assert.equal(bus('score/').gain.value, 0);
+  assert.equal(bus('field/').gain.value, .2);
+  await sound.cue('door');
+  assert.equal(bus('foley/').gain.value, 1);
+  assert.throws(() => sound.setLevel('voices', 1), RangeError);
+  assert.throws(() => sound.setLevel('music', NaN), TypeError);
+  // the walk
+  const camera = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 2, 1] } };
+  sound.feet(camera, { x: 0, y: 0, z: 0 }, .016);
+  sound.feet(camera, { x: 0, y: 0, z: 1 }, .016);
+  sound.place('quay');
+  sound.music(false);
+  sound.music(true);
+});
+
+test('every place and body sound space.js asks for is in the game', async t => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    asked.push(url);
+    return new Promise(() => {});
+  });
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), connect: next => next });
+  createSpace({ sampleRate: 8000, createGain: node, createBiquadFilter: node, createConvolver: node, destination: node() }).load();
+  assert.equal(asked.length, 22);
+  for (const url of asked) assert.ok((await stat(new URL(url))).size > 1000, url);
 });

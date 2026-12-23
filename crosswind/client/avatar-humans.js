@@ -15,7 +15,7 @@ export const scales = { male: 0.918, female: 1.048 }
 // builds each: cloth, skin, hair, expression, face scarf, how the cap sits.
 const teams = {
   a: {
-    outfit: 'work', colour: 0xd9805a, scarf: 0x5e2618, cap: 0x55422f, masked: [true, true, false],
+    outfit: 'work', colour: 0xe8763c, scarf: 0x5e2618, cap: 0x55422f, masked: [true, true, false],
     top: ['leather', 'leather', 'wool'], coat: [0x563a28, 0x3c2e27, 0x4f4c42], legs: [0x4a443c, 0x3a3d45, 0x57483a],
     tilt: [[0.07, 0.09], [0.02, -0.1], [0.05, -0.04]],
   },
@@ -227,7 +227,7 @@ function build(team, sex, variant) {
   const wool = new THREE.MeshStandardMaterial({
     name: 'team_' + team, color: colour, side: THREE.DoubleSide, ...fabric('wool'),
     // A little self light keeps the side readable at 30 m in the dark.
-    emissive: colour, emissiveIntensity: 0.15,
+    emissive: colour, emissiveIntensity: 0.09,
   })
   wool.emissiveMap = wool.map
   const trim = new THREE.MeshStandardMaterial({ name: 'hardware', vertexColors: true, roughness: 0.38, metalness: 0.65 })

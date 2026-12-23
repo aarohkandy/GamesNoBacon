@@ -73,6 +73,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   const pose = { x: 0, y: EYE, z: 0, yaw: 0, pitch: 0, roll: 0 }
   const body = { x: 0, z: 0 }
   let card = '', done = false, intro = null, goal = null, offered = false
+  // Seconds spent fighting at this stop, across restarts: nobody stays stuck.
+  let spent = 0
   let person = null, guide = null, choosing = null, ending = null, windowAt = null, bursts = 0
   let stage = scene, candle = null
 
@@ -187,7 +189,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // No route: cut to the stop rather than stand still for ever.
     if (!path.length) path = [{ x: place.stops[i].at.x, z: place.stops[i].at.z }], Object.assign(body, path[0])
     phase = 'walk'
-    clock = hits = restarts = wave = 0
+    clock = hits = restarts = wave = spent = 0
     const line = place.stops[i].line
     if (line) say(line)
     // Pia walks ahead with what you gave her.
@@ -279,6 +281,11 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   function eye() { return { x: pose.x, y: pose.y, z: pose.z } }
 
+  // Three failures, or most of a minute: any burst now does the job of the big one.
+  const assisted = () => phase === 'fight' && (restarts >= 3 || spent > 45)
+  // One failure at the tarp: show how two fists join.
+  const teaching = () => phase === 'fight' && restarts >= 1 && !!place.stops[stop].waves?.some(w => w[0] === 'line')
+
   function shot(hand, tier, aim) {
     const rule = TIERS[tier]
     const dir = aimDir(pose, aim)
@@ -288,7 +295,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       z: pose.z - Math.sin(pose.yaw) * side - Math.cos(pose.yaw) * .35
     }
     const full = flash.burst?.({ origin, dir, cone: rule.cone, range: rule.range, big: tier === 'big' })
-    const count = crew.burst({ origin, dir, cone: rule.cone, range: rule.range, tier, full: full !== false }) || 0
+    const count = crew.burst({ origin, dir, cone: rule.cone, range: rule.range, tier: assisted() ? 'big' : tier, full: full !== false }) || 0
     // With no thrown lamp to catch here, two stopped by one burst lights the third window.
     if (count > 1 && !place.stops.some(st => st.waves.some(w => w[0] === 'thrower'))) flags.caught = true
     // Keep this frame if it caught someone: nearer faces and more of them make a better picture.
@@ -339,6 +346,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   function fight(dt) {
     clock += dt
+    spent += dt
     const here = place.stops[stop]
     const waves = here.waves || []
     // Nobody left to wait for: the next one comes now, not on the clock.
@@ -460,7 +468,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     pose.y = EYE + (speed ? Math.sin(stride * 4.4) * .022 : 0) - (shake ? Math.sin(shake * 40) * shake * .08 : 0)
     pose.roll = -lean / LEAN * ROLL
     const dim = Math.max(fade, taught?.dim || 0, dip ? 1 - Math.abs(dip - DIP / 2) / (DIP / 2) : 0, shake * 1.2)
-    return { pose, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting, speed, ghost: taught?.ghost || null }
+    return { pose, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting, speed, ghost: teaching() ? 'join' : taught?.ghost || null, teach: teaching() }
   }
 
   function lampFrame(dt, events, light) {
@@ -509,6 +517,6 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     }
   }
   // Headless play on this machine reads the run through here.
-  if (globalThis.location?.hostname === 'localhost' && /[?&]probe=1/.test(location.search)) Object.assign(globalThis, { __night: api, __crew: crew })
+  if (globalThis.location?.hostname === 'localhost' && /[?&]probe=1/.test(location.search)) Object.assign(globalThis, { __night: api, __crew: crew, __stage: stage })
   return api
 }

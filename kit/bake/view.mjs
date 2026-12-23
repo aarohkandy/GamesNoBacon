@@ -1,5 +1,5 @@
 // Before/after stills and frame time for a baked set, through the film's own lens, with a person standing in it.
-//   node view.mjs afterlight <set> <outdir> [--perf]      (cwd = the game folder; serves source files, no build)
+//   node view.mjs afterlight <set> <outdir> [--perf] [--before]      (cwd = the game folder; serves source files, no build)
 // Stills: <outdir>/<set>-<shot>-{before,after}.jpg. --perf prints GPU frame time at 1440x810, before and after.
 import { createRequire } from 'node:module';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -52,8 +52,8 @@ window.run = async (name, views, baked, perf) => {
     const at = Object.keys(set.anchors)[0], a = set.anchors[at];
     const f = [Math.sin(a.yaw ?? 0), Math.cos(a.yaw ?? 0)];
     const rel = (ahead, side, up) => [a.p[0] + f[0] * ahead + f[1] * side, a.p[1] + up, a.p[2] + f[1] * ahead - f[0] * side];
-    views = { cast: [{ who: 'mara', at }], shots: {
-      near: { from: rel(2.2, 1.4, 1.6), to: rel(0, 0, 1.15), fov: 40, face: true },
+    views = { cast: [], shots: { // no people until the new heads land
+      near: { from: rel(2.2, 1.4, 1.6), to: rel(0, 0, 1.15), fov: 40 },
       wide: { from: rel(3.5, -3, 2.6), to: rel(-.5, 0, .8), fov: 55 },
       behind: { from: rel(-3, 1.2, 2), to: rel(2, -.3, 1), fov: 55 } } };
   }
@@ -83,7 +83,7 @@ window.run = async (name, views, baked, perf) => {
     camera.fov = view.fov;
     camera.updateProjectionMatrix();
     key.intensity = rim.intensity = 0;
-    if (view.face) { // the film's close-up rig, the same before and after
+    if (view.face && people.length) { // the film's close-up rig, the same before and after
       const who = people[0], head = who.head(new T.Vector3());
       const face = new T.Vector3(Math.sin(who.root.rotation.y), 0, Math.cos(who.root.rotation.y));
       const side = new T.Vector3(face.z, 0, -face.x);
@@ -144,7 +144,8 @@ const browser = await chromium.launch({
   args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', ...(process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
 });
 mkdirSync(out, { recursive: true });
-for (const [tag, baked, change] of tune ? tune.map((t, i) => ['t' + i, true, t]) : [['before', false], ['after', true]]) {
+const runs = process.argv.includes('--before') ? [['before', false]] : [['before', false], ['after', true]];
+for (const [tag, baked, change] of tune ? tune.map((t, i) => ['t' + i, true, t]) : runs) {
   override = change;
   const page = await browser.newPage({ viewport: perf ? { width: 1440, height: 810 } : { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error('page error:', e.message));

@@ -20,7 +20,7 @@ get VSCO-2-CE "$B/OldTrombone" "$B/Trumpet/susvib" "$B/Trumpet/stac" "$B/Trumpet
   "$W/Clarinet/stac" "$W/Bassoon/vib" "$T/Solo Violin/Arco Vib" "$T/Solo Violin/spic" "$T/Solo Contrabass/Pizz" \
   "$T/Solo Contrabass/SusNV" "$T/Cello Section/susvib" "$T/Cello Section/trem" "VSCO 1 Percussion/drums/bass"
 get VCSL "$I/Claps" "$I/Anvil" "$I/Brake Drum" "$I/Woodblock" "$I/Suspended Cymbal 1" "$I/Clash Cymbals 1" \
-  "$I/Tambourine 1" "$I/Tubular Bells 1" "$I/Cajon" "$M/Snare Drum, Rope Tension" "$M/Bass Drum 2" "$M/Frame Drum" \
+  "$I/Tambourine 1" "$I/Tubular Bells 1" "$I/Cajon" "Aerophones/Edge-blown Aerophones/Train Whistle, Toy" "$M/Snare Drum, Rope Tension" "$M/Bass Drum 2" "$M/Frame Drum" \
   "Chordophones/Zithers/Upright Piano, Knight/Sustains"
 ln -sfn $D/repos/VSCO-2-CE $D/samples/VSCO; ln -sfn $D/repos/VCSL $D/samples/VCSL
 cp /usr/share/doc/fluid-soundfont-gm/copyright $D/licences/FluidR3-GM-MIT.txt

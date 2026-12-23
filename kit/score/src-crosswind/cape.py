@@ -119,6 +119,12 @@ def contact(p, w):
     bone2.line(BREAK * BAR, '''C#3:8~ | D3:6 F3:2/ | F#3:8/ | F3:4 C#3:4\\ | A3:8~ | B3:6 A3:2/ | G#3:8/ |
       r:2 F3:2 G#3:2 B3:2 |''', .66, bar=BAR)
     p.roll((A2 - 1) * BAR + 4, 4, .15, .7, 2)
+    for i in (0, BREAK, BREAK + 4):
+        p.whistle(i * BAR, 'Sus', .34, 1.0, pan=-.55, cut=1500)  # foghorn
+    # the dancers' heels: a slap on the last semiquaver before each new line
+    for i in range(A1, B2 + 16, 4):
+        p.hit('floor', i * BAR - 1, .9, 1.2)
+        p.hit('wood', i * BAR - 1, .8, 1.3)
     p.hit('crash', A2 * BAR, .75)
     p.hit('crash', B2 * BAR, .65)
     for i in (A1, B1, BREAK, BREAK + 4, B2):
@@ -131,30 +137,33 @@ def contact(p, w):
 
 
 def quiet(p, w):
-    arco, bass = w('arco'), w('pizz')
-    reeds = [w('reed'), w('reed', pan=-.3), w('reed', pan=.35)]
-    cellos = w('cellos')
-    far = w('tango', gain=.45, pan=.3)
+    bass = w('pizz')
+    far = w('tango', gain=.55, pan=.3)
+    breath = [w('reed', gain=.7), w('reed', gain=.6, pan=-.3)]
     for i, sym in enumerate(CHORDS):
         at = i * BAR
         r, pcs = chord(sym)
-        root = near(r, 38)
-        bass.note(at, root, 4, .4)
-        if i % 4 == 3:
-            bass.note(at + 6, near(pcs[2], 40), 2, .26)
-
+        root, fifth = near(r, 38), near(pcs[2], 40)
+        # the tango step, barely there
+        bass.note(at, root, 2.6, .4)
+        bass.note(at + 3, fifth, 1, .2)
+        bass.note(at + 4, root + 12, 1.8, .24)
+        bass.note(at + 6, fifth, 1.8, .3)
+        # the bellows opening and closing every other bar
+        if i % 2 == 0:
+            for who, n in zip(breath, voicing(sym, 56, 2, rootless=True)):
+                who.note(at, n, 6, .26)
         if i % 8 == 0:
-            p.bell(at, 'C#3' if i % 16 == 0 else 'F#3', .35, .8, cut=1200)
-        if i % 16 == 10:
-            p.hit('bowed', at, .6, .8)
-    for i, n_bars, sym in spans(CHORDS):
-        arco.note(i * BAR, near(chord(sym)[0], 38), n_bars * BAR - .5, .26)
-        for who, n in zip(reeds, voicing(sym, 54)):
-            who.note(i * BAR, n, n_bars * BAR - .5, .3)
-        if n_bars == 2 and i % 8 >= 4:
-            cellos.note(i * BAR, voicing(sym, 49)[2], 15.5, .28)
-    # somebody across the basin practising the slow ends of the tune
-    notes, length = parse(A, BAR)
+            p.bell(at, 'C#3' if i % 16 == 0 else 'F#3', .35, .9, cut=1200)
+        if i % 24 == 12:
+            p.whistle(at, 'Sus', .34, 1.1, pan=-.55, cut=1100)  # the foghorn
+    # somebody across the basin, playing the sweet tune an octave down, then stopping to listen
+    notes, _ = parse(B_, BAR)
+    for start in (B1, B2):
+        for beat, n, dur, flags in notes:
+            if (beat // BAR) % 8 < 6:
+                far.note(start * BAR + beat, n - 12, dur, .34, '')
+    notes, _ = parse(A, BAR)
     for start, bars in ((A1 + 6, (6, 7)), (A1 + 10, (10, 11)), (A2 + 14, (14,))):
         for beat, n, dur, flags in notes:
             if int(beat // BAR) in bars:
@@ -162,21 +171,23 @@ def quiet(p, w):
 
 
 def last(p, w):
-    arco, bass, clar = w('arco'), w('pizz'), w('clarinet', gain=1.25, pan=.05)
-    trems = [w('trem'), w('trem', pan=-.3)]
+    arco, clar = w('arco', gain=.8), w('clarinet', gain=1.3, pan=.05)
+    bass = w('pizz')
     for i, sym in enumerate(CHORDS):
         at = i * BAR
         r, pcs = chord(sym)
         root = near(r, 38)
-        bass.note(at, root, 2.6, .5)
+        bass.note(at, root, 2.6, .52)
         bass.note(at + 3, root, 1, .3)
-        p.hit('bassdrum', at, .3, .6, cut=300)
         if i % 16 == 0:
-            p.bell(at, 'F#3', .4, .9, cut=1200)
+            p.bell(at, 'F#3', .45, 1, cut=1200)
+        if i % 8 == 6:
+            p.hit('bowed', at, .6, .7)
+        if i % 24 == 12:
+            p.whistle(at, 'Sus', .34, .8, pan=-.55, cut=900)
     for i, n_bars, sym in spans(CHORDS):
-        arco.note(i * BAR, near(chord(sym)[0], 38), n_bars * BAR - .5, .3)
-        for who, n in zip(trems, voicing(sym, 52, 2)):
-            who.note(i * BAR, n, n_bars * BAR - .5, .25 + .1 * (i % 16 >= 8))
+        if i % 8 >= 4:
+            arco.note(i * BAR, near(chord(sym)[0], 38), n_bars * BAR - .5, .26)
     # one clarinet, low, with half the tune
     notes, _ = parse(A, BAR)
     for start in (A1, A2):

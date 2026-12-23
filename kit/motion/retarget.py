@@ -444,14 +444,6 @@ def plant_feet(rig, frames, travel, loop, speed, speed_max=.3, height=.07):
     return masks
 
 
-def reach_guard(rig, frames):
-    """lower the pelvis where a planted leg would have to over-extend"""
-    pass
-
-
-FINGERS = ("index", "middle", "ring", "pinky")
-
-
 def fingers(rig, frames, left, right):
     """curl 0 = the rig's open rest, 1 = fist; flexion is local +X on these bones"""
     for S, c in (("l", left), ("r", right)):

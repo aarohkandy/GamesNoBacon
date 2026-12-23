@@ -1,0 +1,30 @@
+Wikimedia Commons, File:Gutter.ogg (rain water in a gutter), by 'aldor'. Licence as stated on the file page:
+
+https://commons.wikimedia.org/wiki/File:Gutter.ogg
+
+== {{int:filedesc}} ==
+{{Information
+|Description={{en|<br>
+:'''Title''' Gutter
+:'''Artist''' aldor
+:'''Original mp3 data''' Length:1:10 minutes (1.07 MB) Format:MP3 Stereo 44kHz 128Kbps (CBR)
+:'''User tags''' eau, gouttiÃ¨re, Gutter, pluie, Rain, Water
+:'''Type''' Natural, Characteristic
+:'''PDSounds record number''' 634
+:'''Comment''' A gutter in a raining day
+}}
+|Date =2008-09-25
+|Author = aldor
+|Source = http://www.pdsounds.org/audio/download/634/Gouttiere.mp3
+* PDSounds description: http://www.pdsounds.org/sounds/gutter
+*Transferred by [[User:Fæ|Fæ]]
+|Permission={{PD-pdsounds.org}}
+}}
+== {{int:license-header}} ==
+{{PD-author|aldor}}
+[[Category:PDsounds.org]]
+[[Category:Sound files uploaded by Fæ]]
+[[Category:Sounds of water]]
+[[Category:Rain gutters]]
+[[Category:German pronunciation of words relating to precipitation]]
+[[Category:Pronunciation of words relating to rain]]

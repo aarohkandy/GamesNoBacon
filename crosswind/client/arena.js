@@ -277,11 +277,20 @@ export function buildArena(scene, quality = 'high') {
       }
     }
   }
+  // The upper floor over the bonded store's passage.
+  function upper({ x, z, w, d, h, y, tone }) {
+    const f = frame(x,z)
+    f.solid(0,y + h / 2,0,w,h,d,paint[tone],'plaster')
+    f.solid(0,y + h - .25,0,w,.12,d + .16,limestone,'stone')
+    f.solid(0,y + h - .103,0,w,.16,d + .34,ivory,'stone')
+  }
   layStreets(frame, loc)
   addLandmarks(frame, low)
   details.gate(frame)
   for (const b of boxes) {
-    if (b.kind === 'plug') continue
+    // client/city-changes.js draws what can change.
+    if (b.kind === 'plug' || b.kind === 'wheel') continue
+    if (b.kind === 'upper') { upper(b); continue }
     if (!b.y) facades(b,(f,w) => wallWear(f,loc,w,b.kind,low))
     if (b.kind === 'house') house(b)
     else if (b.kind === 'arch') causeway(b)

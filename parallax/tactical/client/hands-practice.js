@@ -18,8 +18,8 @@ const pose = { x: eye.x, y: eye.y, z: eye.z, yaw: -.54, pitch: 0, roll: 0 }
 document.head.insertAdjacentHTML('beforeend', `<style>
   body{overflow:hidden;font:14px/1.5 ui-monospace,Menlo,monospace;color:#d9d4c8;cursor:crosshair}
   #scene{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-  #panel{position:fixed;left:16px;top:16px;background:#000b;padding:12px 14px;white-space:pre;pointer-events:none}
-  #map{position:fixed;right:16px;top:16px;width:240px;height:180px;background:#000b;pointer-events:none;border:1px solid #d9d4c833}
+  #panel{position:fixed;left:200px;top:16px;background:#000b;padding:12px 14px;white-space:pre;pointer-events:none}
+  #map{position:fixed;left:16px;top:16px;width:168px;height:126px;background:#000b;pointer-events:none;border:1px solid #d9d4c833}
   #coach{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);text-align:center;pointer-events:none;width:min(92vw,760px);font:500 clamp(20px,2.6vw,32px)/1.3 system-ui,sans-serif;color:#f2ecdf;text-shadow:0 1px 3px #000,0 0 18px #000}
   #coach small{display:block;font:14px/1.6 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:#e8b36a;min-height:1.6em}
   #coach.done small{color:#9fe0a0}
@@ -30,7 +30,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .dot::after{content:'';position:absolute;inset:19px;border-radius:50%;background:var(--c,#d9d4c8)}
   #veil{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 220px #ff5a14;opacity:0}
   #timing{position:fixed;left:16px;bottom:10px;font-size:12px;color:#d9d4c8;background:#000a;padding:3px 8px;pointer-events:none}
-  #dots{position:fixed;right:16px;top:208px;width:240px;margin:0;font-size:12px;text-align:left;line-height:1.4;padding:9px 12px}
+  #dots{position:fixed;left:16px;top:152px;width:168px;margin:0;font-size:12px;text-align:left;line-height:1.4;padding:9px 12px}
   [hidden]{display:none!important}
 </style>`)
 document.body.insertAdjacentHTML('beforeend', `<div id="veil"></div><pre id="panel" hidden></pre><div id="coach" role="status" hidden><small></small><span></span></div><canvas id="map" width="240" height="180"></canvas>
@@ -204,7 +204,7 @@ async function useCamera() {
   note.textContent = 'Starting the camera and the hand model...'
   listenUp() // inside the click, so the browser allows sound
   try {
-    const next = await createCameraSource({ targets, body: false, gpu: !query.has('cpu') })
+    const next = await createCameraSource({ targets, body: false, gpu: query.get('gpu') === '1' })
     overrides(next.detector.config)
     source?.dispose()
     source = next
@@ -351,7 +351,24 @@ function frame(now) {
 requestAnimationFrame(frame)
 addEventListener('pagehide', () => { source?.dispose(); sound.dispose?.() })
 
+/** Where each drawn palm really is on screen (mean of wrist and knuckle bones), for the hand bench. */
+function drawnPalms() {
+  const tan = Math.tan(34 * DEG), point = new THREE.Vector3(), sum = { left: null, right: null }
+  for (const [side, key] of [['left', 'l'], ['right', 'r']]) {
+    const bones = ['hand', 'index_01', 'middle_01', 'ring_01', 'pinky_01'].map(name => renderer.world.overlay.getObjectByName(`${name}_${key}`))
+    if (bones.some(b => !b) || !source?.detector?.state(performance.now())[side].present) continue
+    let x = 0, y = 0
+    for (const bone of bones) {
+      bone.getWorldPosition(point)
+      x += (point.x / (-point.z * tan * innerWidth / innerHeight) + 1) / 10
+      y += (1 - point.y / (-point.z * tan)) / 10
+    }
+    sum[side] = { x, y }
+  }
+  return sum
+}
+
 // Local QA only: lets a test feed made-up landmarks to the camera path.
 if (query.has('qa') && ['localhost', '127.0.0.1'].includes(location.hostname)) {
-  /** @type {any} */ (window).__HANDS__ = { world: renderer.world, get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, step, render: renderer.stats() } } }
+  /** @type {any} */ (window).__HANDS__ = { world: renderer.world, drawn: drawnPalms, get source() { return source }, get state() { return { kind, lastTrigger, latency, hits, step, render: renderer.stats() } } }
 }

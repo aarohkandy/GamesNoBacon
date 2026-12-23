@@ -1,4 +1,3 @@
-// @ts-nocheck: copied from kit/, which is not type-checked.
 // Plays a game's score. Copy this file and one game folder (afterlight/ crosswind/ parallax/) into the game.
 //   const score = createScore(ctx, new URL('./score/crosswind/', import.meta.url), musicGainNode)
 //   await score.load()          // optional; fetches everything, otherwise each stem loads when first asked for

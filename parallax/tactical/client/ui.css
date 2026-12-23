@@ -67,19 +67,18 @@ kbd { border: 1px solid #d6e0dd66; background: #e8f2ed0f; border-radius: 2px; di
 .brand { margin: 0 0 clamp(22px, 5.5vh, 64px) }
 .brand h1 { width: 100%; line-height: 1; color: var(--bone) }
 .wordmark { width: 100%; display: block }
-.tagline { margin-top: 1.4rem; font-weight: 400; line-height: 1.6; color: #cfc8ba; text-shadow: 0 1px 8px #000 }
+.tagline { margin-top: 1.4rem; font-size: clamp(1.1rem, 1.6vw, 1.55rem); font-weight: 400; line-height: 1.6; color: #cfc8ba; text-shadow: 0 1px 8px #000 }
 .list { display: flex; flex-direction: column; align-items: flex-start; list-style: none; padding: 0; margin: 0 }
 .list button { position: relative; display: block; text-align: left; padding: clamp(.45rem, 1.1vh, .75rem) 0 clamp(.45rem, 1.1vh, .75rem) 2.4rem;
   margin-left: -2.4rem; min-height: 40px; font-weight: 500; font-size: clamp(1.05rem, 1.45vw, 1.45rem); letter-spacing: .14em; text-transform: uppercase;
   color: #c9c2b4; text-shadow: 0 1px 3px #000, 0 0 12px #000; transition: color .2s }
-.list button small { display: block; margin-top: .2rem; font-size: .98rem; font-weight: 400; letter-spacing: .02em; text-transform: none; color: #dcd5c7 }
+.list button small { display: block; margin-top: .3rem; font-size: clamp(1.05rem, 1.45vw, 1.4rem); font-weight: 400; letter-spacing: .02em; text-transform: none; color: #dcd5c7 }
 .list button::before { content: ''; position: absolute; left: .2rem; top: calc(clamp(.45rem, 1.1vh, .75rem) + .66em); width: 1.5rem; height: 1px;
   background: var(--brass); transform: scaleX(0); transform-origin: right; transition: transform .25s }
 .list button:is(:hover, :focus-visible):not(:disabled) { color: #fff8ea; outline: 0 }
 .list button:is(:hover, :focus-visible):not(:disabled)::before { transform: scaleX(1) }
 .list button:disabled { color: #938e83 }
 .list button.quiet { font-size: .95rem; color: #bdb6a8 }
-.privacy { position: absolute; left: clamp(28px, 7vw, 160px); bottom: 3.4vh; font-size: .95rem; color: #d2cbbd; text-shadow: 0 1px 3px #000, 0 0 10px #000 }
 .sheet h2 { font: 500 clamp(1.5rem, 2.2vw, 2.1rem)/1.2 Space, sans-serif; margin-bottom: 1rem }
 .sheet p { color: #cfc8ba; font-weight: 400; line-height: 1.6; margin-bottom: .8rem; text-shadow: 0 1px 8px #000 }
 .sheet .list { margin-top: 1.2rem }
@@ -165,6 +164,8 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 .settings-panel select { width: 100%; display: block; margin: .6rem 0 1rem; background-color: #091519; padding: .94rem; border: 1px solid var(--line) }
 .adjust { margin: 1.65rem 0 }
 .adjust input { width: 100%; margin-top: .7rem }
+.mix { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 18px; margin: -.6rem 0 1.4rem }
+.mix .adjust { margin: 0 }
 .objectives,.controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 2.5rem; row-gap: 0 }
 .objectives p { line-height: 1.55; color: #d2dedb; margin-bottom: 1.75rem }
 .objectives b { display: flex; align-items: center; gap: .35rem; margin: 0 0 .4rem; font: 800 1.42rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .035em }
@@ -427,7 +428,6 @@ output { color: var(--brass); font-size: .87rem; letter-spacing: .035em }
 @media (max-height: 640px) {
   .brand { margin-bottom: 16px } .brand h1 { max-width: 330px } .tagline { display: none }
   .list button { font-size: .95rem; min-height: 34px; padding-block: .3rem }
-  .privacy { display: none }
   #story-pause .keys { display: none }
 }
 @media (max-width: 720px) {

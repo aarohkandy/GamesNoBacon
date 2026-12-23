@@ -62,16 +62,16 @@ function walnutMaps() {
     return hit
   }
   const sample = (u, v) => {
-    const bent = v + 0.11 * warp(u, v) + 0.035 * figure(u * 3, v)
-    const rings = 0.5 + 0.5 * Math.sin(bent * Math.PI * 2 * 17 + 4 * warp(u * 2, v * 2))
-    return { rings: rings ** 3, streak: fine(u, bent), pores: smoothstep(pore(u, bent), 0.62, 0.8), flame: figure(u, v) }
+    const bent = v + 0.2 * warp(u, v) + 0.07 * figure(u * 3, v)
+    const rings = 0.5 + 0.5 * Math.sin(bent * Math.PI * 2 * 9 + 5 * warp(u * 2, v * 2))
+    return { rings: rings ** 6, streak: fine(u, bent), pores: smoothstep(pore(u, bent), 0.6, 0.8), flame: figure(u, v) }
   }
   return {
     map: data(256, (u, v) => {
       const g = grain(u, v)
-      const tone = clamp(0.3 + 0.55 * g.flame + 0.35 * (g.streak - 0.5) - 0.34 * g.rings, 0, 1)
-      const dark = 1 - 0.34 * g.pores
-      return [(38 + 92 * tone) * dark, (19 + 50 * tone) * dark, (10 + 24 * tone) * dark]
+      const tone = clamp(0.1 + 0.95 * g.flame * g.flame + 0.55 * (g.streak - 0.5) - 0.6 * g.rings, 0, 1)
+      const dark = 1 - 0.45 * g.pores
+      return [(26 + 88 * tone) * dark, (16 + 54 * tone) * dark, (11 + 30 * tone) * dark]
     }, true),
     roughnessMap: data(256, (u, v) => {
       const g = grain(u, v)
@@ -134,7 +134,7 @@ function leatherMaps() {
     map: data(size, (u, v, x, y) => {
       const wear = smoothstep(blotch(u, v), 0.5, 0.82)
       const s = 0.9 + 0.1 * at(x, y) + 0.24 * (grit(u, v) - 0.5) + 0.34 * wear
-      return [66 * s, 48 * s, 36 * s]
+      return [44 * s, 30 * s, 22 * s]
     }, true),
     roughnessMap: data(size, (u, v, x, y) => {
       const r = 178 + 14 * (1 - at(x, y)) - 40 * smoothstep(blotch(u, v), 0.5, 0.82)
@@ -151,9 +151,11 @@ function woolMaps() {
   return {
     map: data(256, (u, v, x, y) => {
       const s = 0.72 + 0.34 * weave(x, y) + 0.75 * (fuzz(u, v) - 0.5) + 0.4 * (slub(u, v) - 0.5) - 0.22 * damp(u, v)
-      return [215 * s, 218 * s, 224 * s]
+      // Felted blotches and pale stray fibres.
+      const stray = fuzz(u * 2, v * 2) > 0.84 ? 1.2 : 1
+      return [215 * s * stray, 218 * s * stray, 224 * s * stray]
     }, true),
-    normalMap: normalFrom(256, (u, v, x, y) => weave(x, y) * 0.7 + fuzz(u, v) * 1.2 + slub(u, v), 1.3),
+    normalMap: normalFrom(256, (u, v, x, y) => weave(x, y) * 0.9 + fuzz(u, v) * 1.4 + 1.6 * slub(u, v) + 2.2 * damp(u, v), 1.6),
   }
 }
 
@@ -185,9 +187,9 @@ export function weaponMaterials() {
     }),
     leather: new THREE.MeshPhysicalMaterial({
       ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
-      normalScale: new THREE.Vector2(0.75, 0.75), specularIntensity: 0.5,
+      normalScale: new THREE.Vector2(1.1, 1.1), specularIntensity: 0.6,
     }),
-    wool: cloth(0x3a3d43),
+    wool: cloth(0x2a2c32),
     armA: cloth(0xc2491d, 0xff9a62),
     armB: cloth(0x12808c, 0x6fe3e8),
     dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.75, metalness: 0.3, vertexColors: true }),

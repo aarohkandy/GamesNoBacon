@@ -185,7 +185,16 @@ export function interiorMaterial() {
         float dirt = clamp(run*.5 + fog_*.6, 0., .8);
         vec3 lit = texture(bakeColor, (vRoomPos + N*.8 - bakeOrigin)/bakeSize).rgb;
         totalEmissiveRadiance += seen*(1. - dirt*.7) + lit*lit*dirt*.09;
-        if (vRoom.w < 0.) {
+        if (vRoom.w < -500.) {
+          // Somebody is up: a paraffin lantern on the counter fills the room.
+          vec3 wick = vec3(vRoom.x*.56, min(1.25 - vRoom.z, vRoom.y*.55), .85);
+          vec3 F = wick - hit.p; float fd = length(F);
+          float burn = .95 + .05*sin(candleTime*7.3 + vRoom.w)*sin(candleTime*17.1);
+          totalEmissiveRadiance += hit.albedo*hit.ao*vec3(1.,.6,.28)*(.3 + .7*max(dot(hit.n, F/fd), 0.))*burn*3.2/(1. + fd*fd*1.1);
+          vec3 to = wick - o; float along = max(dot(to, dir)/dot(dir, dir), 0.);
+          float miss = length((to - dir*along)*vec3(1.8, 1., 1.));
+          totalEmissiveRadiance += (vec3(4., 2.4, 1.)*smoothstep(.07, .03, miss) + vec3(.09, .045, .015)*exp(-miss*miss*14.))*burn;
+        } else if (vRoom.w < 0.) {
           // Candlelight inside, behind a half drawn curtain.
           vec3 flame = vec3(vRoom.x*.62, .02, .8);
           vec3 F = flame - hit.p; float fd = length(F);

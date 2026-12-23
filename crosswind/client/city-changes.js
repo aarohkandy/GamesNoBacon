@@ -1,4 +1,4 @@
-// What a Blackwater change looks like. The server owns whether it happened
+// What a change to each city looks like. The server owns whether it happened
 // (game.city mask and hit points); this file only watches and draws.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -7,9 +7,6 @@ import { scanMaps } from './materials.js'
 import { buildBlaze, fireOut } from './fires.js'
 import { flood } from './footing.js'
 
-const list = CHANGES.storm
-const index = Object.fromEntries(list.map((c, i) => [c.id, i]))
-const targets = Object.fromEntries(list.map(c => [c.id, c.trigger.shoot]))
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b)
 const hash = i => Math.abs(Math.sin(i * 91.7 + 3.1) * 43758.5453) % 1
 const LONG_AGO = -1e9
@@ -73,7 +70,7 @@ function kit() {
 }
 
 // The brass-and-red tag that says "this can be shot".
-function makeTags(scene) {
+function makeTags(scene, spots) {
   const face = canvasTexture(128, 192, (g, w, h) => {
     const brass = g.createLinearGradient(0, 0, w, h)
     brass.addColorStop(0, '#f6d98a'); brass.addColorStop(.5, '#b98d3e'); brass.addColorStop(1, '#e8c573')
@@ -88,13 +85,10 @@ function makeTags(scene) {
     emissiveMap: face, emissive: 0xffffff, emissiveIntensity: .42 })
   const wire = new THREE.MeshStandardMaterial({ color: 0xc59a48, metalness: .8, roughness: .3 })
   const lead = new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: .7, roughness: .5 })
-  const spots = /** @type {Array<[string, number, number, number]>} */ ([
-    ['hydrant', -6.36, .95, 13.2], ['chandlery', -13.9, 1.0, 8.95],
-    ['crane', 23.2, 4.78, 18.12], ['fusebox', -6.62, 1.42, 5.6]
-  ])
-  return Object.fromEntries(spots.map(([id, x, y, z]) => {
+  return Object.fromEntries(spots.map(([id, x, y, z, size = 1]) => {
     const tag = new THREE.Group()
     tag.position.set(x, y, z)
+    tag.scale.setScalar(size)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.035, .008, 6, 14), wire)
     const card = new THREE.Mesh(new THREE.BoxGeometry(.2, .3, .016), plate)
     card.position.y = -.18
@@ -370,7 +364,7 @@ function buildHydrant(scene) {
     sheet.uniforms.time.value = t % 600
     sheet.uniforms.spread.value = open ? Math.min(20, 1.5 + age * 3.2) : 0
     fireOut[0] = open ? smooth(1.9, 2.8, age) : 0
-    flood.zone = open ? list[index.hydrant].zone : null
+    flood.zone = open ? CHANGES.storm[0].zone : null
   }
 }
 
@@ -387,15 +381,20 @@ function sootTexture() {
   })
 }
 
-function buildChandlery(scene, sparks, puffs) {
-  const brick = paint('brick', 0xb88a76, 1.3)
-  const plank = paint('timber', 0x8a8f86, 2.4)
+// A boarded shopfront that burns through: walls at z0 and z1, `w` wide about `cx`.
+function buildShop(scene, sparks, puffs, shop) {
+  const { cx, z0, z1, w, ceiling } = shop
+  const d = z1 - z0, zc = (z0 + z1) / 2, k = w / 2.6, deep = d / 3.6
+  const x = dx => cx + dx * k
+  const brick = paint(...shop.wall)
+  const planks = shop.plank || 0x8a8f86
+  const plank = paint('timber', planks, 2.4)
   const iron = paint('rust', 0x34373a, 1.3, { metalness: .6 })
   const board = canvasTexture(1024, 144, (g, w, h) => {
     g.fillStyle = '#132c31'; g.fillRect(0, 0, w, h)
     g.strokeStyle = '#d9c48d'; g.lineWidth = 8; g.strokeRect(12, 12, w - 24, h - 24)
     g.fillStyle = '#e8dcb4'; g.font = '700 76px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillText('SHIP CHANDLER', w / 2, h / 2 + 4)
+    g.fillText(shop.sign, w / 2, h / 2 + 4)
     for (let i = 0; i < 700; i++) {
       g.fillStyle = 'rgba(20,10,5,' + hash(i) * .25 + ')'
       g.fillRect(hash(i + 1) * w, hash(i + 2) * h, hash(i + 3) * 14, 2 + hash(i + 4) * 4)
@@ -404,27 +403,27 @@ function buildChandlery(scene, sparks, puffs) {
   const sign = new THREE.MeshStandardMaterial({ map: board, roughness: .4, emissive: 0xffffff,
     emissiveMap: board, emissiveIntensity: .06 })
   const wall = kit()
-  wall.box(brick, 2.62, 4.15, 3.5, -13.9, 2.075, 6.3)
-  for (const [z, s] of [[8.1, 1], [4.5, -1]]) {
+  wall.box(brick, w + .02, shop.high, d - .1, cx, shop.high / 2, zc)
+  for (const [z, s] of [[z1, 1], [z0, -1]]) {
     // Stone lintel, sill and jambs round a boarded opening.
-    wall.box(brick, 2.62, .28, .16, -13.9, 3.12, z + s * .02)
-    for (const x of [-15.08, -12.72]) wall.box(brick, .24, 2.98, .14, x, 1.49, z + s * .02)
-    wall.box(iron, 2.2, .1, .08, -13.9, .07, z + s * .1)
+    wall.box(brick, w + .02, .28, .16, cx, 3.12, z + s * .02)
+    for (const at of [x(-1.18), x(1.18)]) wall.box(brick, .24, 2.98, .14, at, 1.49, z + s * .02)
+    wall.box(iron, 2.2 * k, .1, .08, cx, .07, z + s * .1)
   }
-  const solid = wall.group('chandlery wall')
+  const solid = wall.group(shop.name + ' wall')
   const boards = kit()
-  for (const [z, s] of [[8.1, 1], [4.5, -1]]) {
+  for (const [z, s] of [[z1, 1], [z0, -1]]) {
     for (let i = 0; i < 11; i++) {
-      boards.box(plank, .19, 2.86 - hash(i + s + 2) * .08, .06, -14.9 + i * .2, 1.54, z + s * (.02 + hash(i * 3 + s) * .025),
+      boards.box(plank, (shop.plank ? .15 : .19) * k, 2.86 - hash(i + s + 2) * .08, .06, x(-1 + i * .2), 1.54, z + s * (.02 + hash(i * 3 + s) * .025),
         0, 0, (hash(i + 31) - .5) * .012)
     }
-    for (const y of [.62, 2.35]) boards.box(iron, 2.18, .09, .03, -13.9, y, z + s * .085)
-    boards.box(plank, 2.5, .17, .05, -13.9, 1.5, z + s * .09, 0, 0, s * .34)
-    boards.box(iron, .16, .2, .05, -13.62, 1.22, z + s * .13)
+    for (const y of [.62, 2.35]) boards.box(iron, 2.18 * k, .09, .03, cx, y, z + s * .085)
+    boards.box(plank, 2.5 * k, .17, .05, cx, 1.5, z + s * .09, 0, 0, s * .34)
+    boards.box(iron, .16, .2, .05, x(.28), 1.22, z + s * .13)
   }
-  const shutters = boards.group('chandlery shutters')
+  const shutters = boards.group(shop.name + ' boards')
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.3, .32), sign)
-  plate.position.set(-13.9, 3.5, 8.14)
+  plate.position.set(cx, 3.5, z1 + .04 + (shop.proud || 0))
   scene.add(solid, shutters, plate)
 
   const soot = new THREE.MeshBasicMaterial({ map: sootTexture(), transparent: true, depthWrite: false,
@@ -435,40 +434,98 @@ function buildChandlery(scene, sparks, puffs) {
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, .75, .07), toneMapped: false })
   const burnt = kit()
   // Linings stand just inside the two walls so the passage reads as gutted.
-  for (const x of [-15.14, -12.66]) {
-    burnt.box(scorched, .1, 3.4, 3.62, x, 1.7, 6.3)
-    for (let i = 0; i < 5; i++) burnt.box(char, .09, 2.2 + hash(i + x) * 1.1, .14, x + (x < -14 ? .08 : -.08), 1.3, 4.85 + i * .72)
-  }
-  burnt.box(char, 2.6, .14, 3.66, -13.9, 3.47, 6.3)
-  for (let i = 0; i < 4; i++) burnt.box(char, 2.55, .17, .2, -13.9, 3.3, 5 + i * .9, 0, 0, (hash(i + 5) - .5) * .09)
-  burnt.box(ash, 2.55, .024, 3.7, -13.9, .105, 6.3)
-  burnt.box(char, .2, .2, 2.7, -14.88, .55, 6.0, .38, .1, 0)
-  burnt.box(char, .17, .17, 2.1, -12.92, .42, 6.7, -.31, -.14, 0)
-  for (let i = 0; i < 70; i++) {
-    const side = i % 2 ? -1 : 1
-    burnt.box(i % 3 ? char : ash, .05 + hash(i) * .22, .03 + hash(i + 1) * .07, .06 + hash(i + 2) * .3,
-      -13.9 + side * (1.24 - hash(i + 3) * hash(i + 4) * .9), .13, 4.6 + hash(i + 5) * 3.4, 0, hash(i + 6) * 6, 0)
-  }
-  // Snapped board ends still nailed to the frame.
-  for (const [z, s] of [[8.1, 1], [4.5, -1]]) {
-    for (let i = 0; i < 11; i++) {
-      const h = .1 + hash(i * 7 + s) * .42
-      burnt.box(char, .17, h, .06, -14.9 + i * .2, 2.98 - h / 2, z + s * .03, 0, 0, (hash(i + 8) - .5) * .2)
+  for (const side of [-1, 1]) {
+    const at = x(1.24 * side)
+    burnt.box(scorched, .1, ceiling, d + .02, at, ceiling / 2, zc)
+    for (let i = 0; .35 + i * .72 < d; i++) {
+      burnt.box(char, .09, ceiling - 1.2 + hash(i + at) * 1.1, .14, at - side * .08, (ceiling - .8) / 2, z0 + .35 + i * .72)
     }
   }
-  for (let i = 0; i < 46; i++) {
+  burnt.box(char, w, .14, d + .06, cx, ceiling + .02, zc)
+  for (let i = 0; i < 4 * deep; i++) burnt.box(char, w - .05, .17, .2, cx, ceiling - .12, z0 + .5 + i * .9, 0, 0, (hash(i + 5) - .5) * .09)
+  burnt.box(ash, w - .05, .024, d + .1, cx, .105, zc)
+  burnt.box(char, .2, .2, 2.7, x(-.98), .55, zc - .3, .38, .1, 0)
+  burnt.box(char, .17, .17, 2.1, x(.98), .42, zc + .4, -.31, -.14, 0)
+  for (let i = 0; i < 70 * deep; i++) {
+    const side = i % 2 ? -1 : 1
+    burnt.box(i % 3 ? char : ash, .05 + hash(i) * .22, .03 + hash(i + 1) * .07, .06 + hash(i + 2) * .3,
+      cx + side * (1.24 * k - hash(i + 3) * hash(i + 4) * .9), .13, z0 + .1 + hash(i + 5) * (d - .2), 0, hash(i + 6) * 6, 0)
+  }
+  // Snapped board ends still nailed to the frame.
+  for (const [z, s] of [[z1, 1], [z0, -1]]) {
+    for (let i = 0; i < 11; i++) {
+      const h = .1 + hash(i * 7 + s) * .42
+      burnt.box(char, .17 * k, h, .06, x(-1 + i * .2), 2.98 - h / 2, z + s * .03, 0, 0, (hash(i + 8) - .5) * .2)
+    }
+  }
+  for (let i = 0; i < 46 * deep; i++) {
     burnt.box(glow, .015 + hash(i + 40) * .05, .012, .012 + hash(i + 41) * .03,
-      -13.9 + (hash(i + 42) - .5) * 2.4, .13 + hash(i + 43) * .02, 4.7 + hash(i + 44) * 3.2, 0, hash(i) * 6, 0)
+      cx + (hash(i + 42) - .5) * (w - .2), .13 + hash(i + 43) * .02, z0 + .2 + hash(i + 44) * (d - .4), 0, hash(i) * 6, 0)
   }
   const shell = burnt.group('burned passage')
-  for (const [z, turn] of [[8.21, 0], [4.39, Math.PI]]) {
+  for (const [z, turn] of [[z1 + .11, 0], [z0 - .11, Math.PI]]) {
     const stain = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.6), soot)
-    stain.position.set(-13.9, 3.55, z)
+    stain.position.set(cx, 3.55, z)
     stain.rotation.y = turn
     shell.add(stain)
   }
   scene.add(shell)
 
+  const [whole, husk] = shop.vessel(scene, iron)
+  whole.position.set(cx, 0, z1 + .45)
+  husk.position.copy(whole.position)
+
+  // [x, y, z, width, height, heat] about the doorway at (-13.9, 0, 8.3).
+  const blaze = buildBlaze({ x: cx, z: z1 + .2, size: .62 }, [
+    [0, .75, .28, 1, 1.9, 1.05], [-.85, .05, -.1, 1, 2.9, 1], [.8, .05, -.12, 1.1, 2.6, 1], [0, 1.4, -.1, 1.3, 2.3, .96],
+    [-.4, .05, .25, .8, 1.3, .95], [.55, .05, .3, .7, 1.1, .9], [-.9, .05, -1.4, .9, 2.4, .94], [.85, .05, -1.9, .9, 2.2, .92],
+    [0, .05, -2.4, 1.2, 2.5, .96], [-.55, .05, -3.2, .9, 2, .9], [.6, .05, -3.6, 1, 2.3, .92], [0, .05, -.9, .8, 1.3, .86]
+  ].map(([rx, y, z, rw, rh, heat]) => [rx * k, y, z < -.5 ? z * deep : z, rw, rh, heat]),
+  [[0, .12, -1.6 * deep, w, 4.2 * deep, .8]])
+  scene.add(blaze.root)
+  const light = new THREE.PointLight(0xffa459, 0, 11, 2)
+  scene.add(light)
+  let smokeAt = 0
+  return function update(age, t, dt) {
+    const started = age > 0, burning = started && age < 12, open = age >= 12
+    solid.visible = !open
+    // The boards char, sag and give way through the last third of the burn.
+    shutters.visible = !open && age < 10.5
+    plate.visible = !open && age < 8
+    shutters.position.y = -Math.max(0, age - 7.5) * .16
+    plank.color.set(planks).multiplyScalar(2.4 * (1 - .92 * smooth(.5, 7, age)))
+    shell.visible = open
+    whole.visible = !started
+    husk.visible = started
+    blaze.root.visible = burning
+    if (burning) {
+      blaze.tick(t)
+      blaze.root.scale.y = .35 + .65 * smooth(0, 1.8, age) * (1 - .65 * smooth(9.5, 12, age))
+      smokeAt -= dt
+      if (smokeAt < 0) {
+        smokeAt = .28
+        puffs.puff(cx, 2.6, z1 + .5, 1, 0x17130f, 2.2, 1.6, 3.4, .55)
+        sparks.burst(cx + (Math.random() - .5) * 2, 1 + Math.random(), z1 + .3, 4, 1.6, 2.2)
+      }
+    }
+    if (open) {
+      // It smoulders for the rest of the match.
+      smokeAt -= dt
+      if (smokeAt < 0) {
+        smokeAt = 1.3
+        puffs.puff(cx, .2, z0 + 1.1, 1, 0x6f6a66, .8, 1.6, 4, .2)
+      }
+    }
+    const flicker = 1 + .16 * Math.sin(t * 9.3) + .1 * Math.sin(t * 17.7)
+    // Once it is open, the light moves to the far mouth: a bright exit reads as a way through.
+    light.position.set(cx, burning ? 1.7 : 2.7, burning ? z1 + .8 : z0 - 1)
+    light.color.set(open ? 0xaec4ee : 0xffa459)
+    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 22 : 0
+    glow.color.setRGB(4.2, .75, .07).multiplyScalar(.75 + .25 * flicker)
+  }
+}
+
+function paraffinDrum(scene, iron) {
   const drumPaint = paint('rust', 0x2f6b74, 2.2, { metalness: .45 })
   const drumChar = paint('rust', 0x241c18, 1.2, { metalness: .5 })
   const stencil = canvasTexture(512, 96, (g, w, h) => {
@@ -482,7 +539,6 @@ function buildChandlery(scene, sparks, puffs) {
     if (!ruptured) k.cyl(iron, .05, .05, .05, .15, .92, .05)
     else for (let i = 0; i < 7; i++) k.box(mat, .11, .2 + hash(i) * .1, .012, Math.cos(i * .9) * .29, .76, Math.sin(i * .9) * .29, Math.sin(i * .9) * .5, -i * .9 + Math.PI / 2, 0)
     const g = k.group('paraffin drum')
-    g.position.set(-13.9, 0, 8.55)
     scene.add(g)
     return g
   }
@@ -492,54 +548,43 @@ function buildChandlery(scene, sparks, puffs) {
   label.position.y = .46
   label.rotation.y = -Math.PI / 4
   whole.add(label)
+  return [whole, husk]
+}
 
-  // [x, y, z, width, height, heat] about the doorway at (-13.9, 0, 8.3).
-  const blaze = buildBlaze({ x: -13.9, z: 8.3, size: .62 }, [
-    [0, .75, .28, 1, 1.9, 1.05], [-.85, .05, -.1, 1, 2.9, 1], [.8, .05, -.12, 1.1, 2.6, 1], [0, 1.4, -.1, 1.3, 2.3, .96],
-    [-.4, .05, .25, .8, 1.3, .95], [.55, .05, .3, .7, 1.1, .9], [-.9, .05, -1.4, .9, 2.4, .94], [.85, .05, -1.9, .9, 2.2, .92],
-    [0, .05, -2.4, 1.2, 2.5, .96], [-.55, .05, -3.2, .9, 2, .9], [.6, .05, -3.6, 1, 2.3, .92], [0, .05, -.9, .8, 1.3, .86]
-  ], [[0, .12, -1.6, 2.6, 4.2, .8]])
-  scene.add(blaze.root)
-  const light = new THREE.PointLight(0xffa459, 0, 11, 2)
-  scene.add(light)
-  let smokeAt = 0
-  return function update(age, t, dt) {
-    const started = age > 0, burning = started && age < 12, open = age >= 12
-    solid.visible = !open
-    // The boards char, sag and give way through the last third of the burn.
-    shutters.visible = !open && age < 10.5
-    plate.visible = !open && age < 8
-    shutters.position.y = -Math.max(0, age - 7.5) * .16
-    plank.color.set(0x8a8f86).multiplyScalar(2.4 * (1 - .92 * smooth(.5, 7, age)))
-    shell.visible = open
-    whole.visible = !started
-    husk.visible = started
-    blaze.root.visible = burning
-    if (burning) {
-      blaze.tick(t)
-      blaze.root.scale.y = .35 + .65 * smooth(0, 1.8, age) * (1 - .65 * smooth(9.5, 12, age))
-      smokeAt -= dt
-      if (smokeAt < 0) {
-        smokeAt = .28
-        puffs.puff(-13.9, 2.6, 8.6, 1, 0x17130f, 2.2, 1.6, 3.4, .55)
-        sparks.burst(-13.9 + (Math.random() - .5) * 2, 1 + Math.random(), 8.4, 4, 1.6, 2.2)
-      }
-    }
-    if (open) {
-      // It smoulders for the rest of the match.
-      smokeAt -= dt
-      if (smokeAt < 0) {
-        smokeAt = 1.3
-        puffs.puff(-13.9, .2, 5.6, 1, 0x6f6a66, .8, 1.6, 4, .2)
-      }
-    }
-    const flicker = 1 + .16 * Math.sin(t * 9.3) + .1 * Math.sin(t * 17.7)
-    // Once it is open, the light moves to the far mouth: a bright exit reads as a way through.
-    light.position.set(-13.9, burning ? 1.7 : 2.7, burning ? 8.9 : 3.5)
-    light.color.set(open ? 0xaec4ee : 0xffa459)
-    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 22 : 0
-    glow.color.setRGB(4.2, .75, .07).multiplyScalar(.75 + .25 * flicker)
+function stencilPaint(lines) {
+  const stamp = canvasTexture(256, 192, (g, w, h) => {
+    g.fillStyle = 'rgba(25,14,8,.88)'; g.textAlign = 'center'; g.font = '800 34px "Courier New", monospace'
+    g.fillText(lines[0], w / 2, 66); g.fillText(lines[1], w / 2, 108)
+    g.font = '700 22px "Courier New", monospace'; g.fillText(lines[2], w / 2, h - 36)
+  })
+  return new THREE.MeshStandardMaterial({ map: stamp, transparent: true, roughness: .8,
+    polygonOffset: true, polygonOffsetFactor: -2 })
+}
+
+// One crate, instanced. Base at the origin, 1.06 x .79 x .86.
+function crateMeshes(scene, count, wood, batten, iron, stencil) {
+  const k = kit()
+  const W = 1.06, H = .79, D = .86
+  k.box(wood, W - .05, H - .05, D - .05, 0, H / 2, 0)
+  for (const y of [.035, H - .035]) {
+    for (const z of [-D / 2 + .03, D / 2 - .03]) k.box(batten, W, .07, .06, 0, y, z)
+    for (const x of [-W / 2 + .03, W / 2 - .03]) k.box(batten, .06, .07, D, x, y, 0)
   }
+  for (const x of [-W / 2 + .035, W / 2 - .035]) for (const z of [-D / 2 + .035, D / 2 - .035]) k.box(batten, .075, H, .075, x, H / 2, z)
+  for (const s of [-1, 1]) {
+    k.box(batten, 1.12, .09, .018, 0, H / 2, s * (D / 2 - .012), 0, 0, s * .6)
+    k.add(new THREE.PlaneGeometry(.74, .55), stencil, 0, H / 2, s * (D / 2 + .004), 0, s > 0 ? 0 : Math.PI, 0)
+  }
+  k.box(iron, .05, H + .01, D + .012, -.27, H / 2, 0)
+  k.box(iron, .05, H + .01, D + .012, .27, H / 2, 0)
+  return k.build().map(([geo, mat]) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, count)
+    mesh.castShadow = mat !== stencil
+    mesh.receiveShadow = true
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    return mesh
+  })
 }
 
 function buildCrane(scene, sparks, puffs) {
@@ -547,13 +592,7 @@ function buildCrane(scene, sparks, puffs) {
   const rope = paint('timber', 0xa38a60, 2)
   const wood = paint('timber', 0xc69c6c, 2.6)
   const batten = paint('timber', 0x80603f, 2.3)
-  const stamp = canvasTexture(256, 192, (g, w, h) => {
-    g.fillStyle = 'rgba(25,14,8,.88)'; g.textAlign = 'center'; g.font = '800 34px "Courier New", monospace'
-    g.fillText('BLACKWATER', w / 2, 66); g.fillText('DOCK  CO.', w / 2, 108)
-    g.font = '700 22px "Courier New", monospace'; g.fillText('LOT 47 - 18 CWT', w / 2, h - 36)
-  })
-  const stencil = new THREE.MeshStandardMaterial({ map: stamp, transparent: true, roughness: .8,
-    polygonOffset: true, polygonOffsetFactor: -2 })
+  const stencil = stencilPaint(['BLACKWATER', 'DOCK  CO.', 'LOT 47 - 18 CWT'])
   // Wall jib off the tall block east of Dock Lane.
   const jib = kit()
   jib.box(iron, 2.85, .2, .12, 23.95, 6.6, 17.9)
@@ -610,35 +649,13 @@ function buildCrane(scene, sparks, puffs) {
   const sling = slings.group('slings')
   scene.add(sling)
 
-  // One crate, instanced. Base at the origin.
-  const k = kit()
-  const W = 1.06, H = .79, D = .86
-  k.box(wood, W - .05, H - .05, D - .05, 0, H / 2, 0)
-  for (const y of [.035, H - .035]) {
-    for (const z of [-D / 2 + .03, D / 2 - .03]) k.box(batten, W, .07, .06, 0, y, z)
-    for (const x of [-W / 2 + .03, W / 2 - .03]) k.box(batten, .06, .07, D, x, y, 0)
-  }
-  for (const x of [-W / 2 + .035, W / 2 - .035]) for (const z of [-D / 2 + .035, D / 2 - .035]) k.box(batten, .075, H, .075, x, H / 2, z)
-  for (const s of [-1, 1]) {
-    k.box(batten, 1.12, .09, .018, 0, H / 2, s * (D / 2 - .012), 0, 0, s * .6)
-    k.add(new THREE.PlaneGeometry(.74, .55), stencil, 0, H / 2, s * (D / 2 + .004), 0, s > 0 ? 0 : Math.PI, 0)
-  }
-  k.box(iron, .05, H + .01, D + .012, -.27, H / 2, 0)
-  k.box(iron, .05, H + .01, D + .012, .27, H / 2, 0)
   const crates = []
   for (let layer = 0; layer < 3; layer++) for (let col = 0; col < 4; col++) for (let row = 0; row < 2; row++) {
     const i = crates.length
     crates.push({ x: 21.63 + col * 1.075, z: 17.47 + row * .88, y: layer * .8, layer,
       yaw: (hash(i + 3) - .5) * (layer === 2 ? .24 : .09), tilt: layer === 2 ? (hash(i + 9) - .5) * .13 : 0 })
   }
-  const meshes = k.build().map(([geo, mat]) => {
-    const mesh = new THREE.InstancedMesh(geo, mat, crates.length)
-    mesh.castShadow = mat !== stencil
-    mesh.receiveShadow = true
-    mesh.frustumCulled = false
-    scene.add(mesh)
-    return mesh
-  })
+  const meshes = crateMeshes(scene, crates.length, wood, batten, iron, stencil)
   const debris = kit()
   for (let i = 0; i < 46; i++) {
     const s = i % 2 ? 1 : -1
@@ -752,16 +769,497 @@ function buildFusebox(scene, sparks, puffs) {
   }
 }
 
-export function buildCityChanges(scene) {
-  const sparks = makeSparks(scene), puffs = makePuffs(scene), tags = makeTags(scene)
-  const hydrant = buildHydrant(scene)
-  const chandlery = buildChandlery(scene, sparks, puffs)
-  const crane = buildCrane(scene, sparks, puffs)
-  const fusebox = buildFusebox(scene, sparks, puffs)
+// A rope or rod between two points, into a kit.
+function cord(into, mat, a, b, r) {
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b)
+  const geo = new THREE.CylinderGeometry(r, r, from.distanceTo(to), 6)
+  geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()))
+  into.add(geo, mat, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+}
+
+// Water or ice lying on the ground: rippled, ragged at the edge.
+function groundSheet(geo, look) {
+  const ripple = canvasTexture(256, 256, (g, w, h) => {
+    const image = g.createImageData(w, h), a = Math.PI * 2 / w
+    const height = (x, y) => Math.sin(a * (3 * x + y)) + Math.sin(a * (2 * y - x) * 2) * .7 + Math.sin(a * (5 * x + 4 * y)) * .35
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (height(x + 1, y) - height(x, y)) * 4, dy = (height(x, y + 1) - height(x, y)) * 4
+      const n = Math.hypot(dx, dy, 1)
+      image.data.set([128 - dx / n * 127, 128 + dy / n * 127, 128 + 127 / n, 255], (y * w + x) * 4)
+    }
+    g.putImageData(image, 0, 0)
+  })
+  ripple.colorSpace = THREE.NoColorSpace
+  ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping
+  ripple.repeat.set(3, 2)
+  const ragged = canvasTexture(256, 256, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h)
+    g.filter = 'blur(5px)'; g.fillStyle = '#fff'
+    g.beginPath()
+    for (let i = 0; i <= 90; i++) {
+      const t = i / 90 * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t)
+      // A rounded square for the flood, a circle for ice.
+      const reach = (look.round ? 1 : Math.min(1 / Math.abs(c), 1 / Math.abs(sn), 1.22)) * (w / 2 - 9) * (1 - hash(i % 90) * .09)
+      g[i ? 'lineTo' : 'moveTo'](w / 2 + c * reach, h / 2 + sn * reach)
+    }
+    g.fill()
+  })
+  ragged.colorSpace = THREE.NoColorSpace
+  const material = new THREE.MeshStandardMaterial({ color: look.color, roughness: look.rough, metalness: look.metal,
+    map: look.map || null, normalMap: ripple, normalScale: new THREE.Vector2(look.bump, look.bump), alphaMap: ragged,
+    transparent: true, opacity: look.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })
+  const mesh = new THREE.Mesh(geo, material)
+  mesh.receiveShadow = true
+  mesh.renderOrder = -2
+  mesh.visible = false
+  return { mesh, ripple }
+}
+
+// The cargo net slung under the Portico. Cut it and eight metres of crates shut the passage.
+function buildNet(scene, sparks, puffs) {
+  const iron = paint('rust', 0x565c60, 1.5, { metalness: .65 })
+  const rope = paint('timber', 0xd2bd8c, 2.8)
+  const wood = paint('timber', 0xb09c80, 2.6)
+  const batten = paint('timber', 0x5e452e, 2)
+  const stencil = stencilPaint(['CAPE SOLIS', 'BONDED', 'LOT 12 - 25 CWT'])
+  const crates = []
+  for (let layer = 0; layer < 3; layer++) for (let col = 0; col < 8; col++) for (let row = 0; row < 2; row++) {
+    const i = crates.length
+    crates.push({ x: -3.5 + col, z: 18.875 + row * .75, y: layer * .8, hung: layer === 2 && [1, 2, 5, 6].includes(col),
+      yaw: (hash(i + 3) - .5) * .07 })
+  }
+  const meshes = crateMeshes(scene, crates.length, wood, batten, iron, stencil)
+
+  const fixed = kit()
+  for (const x of [-3.93, 3.93]) fixed.box(iron, .1, .3, .2, x, 1.25, 19.2)
+  fixed.add(new THREE.TorusGeometry(.1, .025, 8, 16), iron, 0, 3.58, 19.2)
+  scene.add(fixed.group('net fittings'))
+  const slung = kit()
+  cord(slung, rope, [0, 3.55, 19.2], [0, 3.2, 19.2], .05)
+  slung.add(new THREE.SphereGeometry(.14, 12, 10), rope, 0, 3.2, 19.2)
+  cord(slung, rope, [0, 3.2, 19.2], [3.9, 2.9, 19.2], .032)
+  cord(slung, rope, [3.9, 2.9, 19.2], [3.9, 1.25, 19.2], .032)
+  for (const side of [-1, 1]) {
+    for (const z of [18.5, 20]) {
+      cord(slung, rope, [0, 3.2, 19.2], [side * 1.02, 3.12, z], .04)
+      for (const y of [2.23, 2.66, 3.09]) cord(slung, rope, [side * .96, y, z], [side * 3.04, y, z], .03)
+    }
+    for (let i = 0; i <= 5; i++) {
+      const x = side * (.98 + i * .408)
+      for (const z of [18.49, 20.01]) cord(slung, rope, [x, 3.12, z], [x, 2.22, z], .024)
+      cord(slung, rope, [x, 2.22, 18.49], [x, 2.22, 20.01], .024)
+    }
+  }
+  const sling = slung.group('cargo net')
+  const fallen = kit()
+  cord(fallen, rope, [3.9, 2.9, 19.2], [3.9, 1.25, 19.2], .032)
+  for (const z of [18.45, 20.05]) {
+    for (let x = -3.9; x < 3.5; x += .55) {
+      cord(fallen, rope, [x, .1, z], [x + 1.1, 2.42, z], .03)
+      cord(fallen, rope, [x + 1.1, .1, z], [x, 2.42, z], .03)
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    const side = i % 2 ? 1 : -1
+    fallen.box(i % 5 ? wood : batten, .2 + hash(i) * .7, .025, .07 + hash(i + 1) * .08,
+      -3.8 + hash(i + 2) * 7.6, .05, 19.25 + side * (.85 + hash(i + 4) * hash(i + 5) * 1.3), 0, hash(i + 6) * 6, 0)
+  }
+  const wreck = fallen.group('cargo net down')
+  scene.add(sling, wreck)
+  const dummy = new THREE.Object3D()
+  let state = '', landed = true
+  return function update(age, t) {
+    const falling = age > .5, hit = age > .92
+    sling.visible = !falling
+    wreck.visible = hit
+    const creak = age > 0 && !falling ? Math.sin(age * 55) * .05 * age * 2 : 0
+    const sway = falling ? 0 : Math.sin(t * .83) * .012 + creak
+    sling.position.x = sway
+    const drop = falling ? 4.9 * (age - .5) ** 2 : 0
+    const key = age > 2.5 ? 'rest' : age < -1 ? 'hung' : ''
+    if (!key || key !== state) {
+      state = key
+      crates.forEach((c, i) => {
+        const y = c.hung ? Math.max(c.y, 2.25 - drop) : c.y
+        dummy.position.set(c.x + (hit ? 0 : sway), hit ? y : 2.25 - drop, c.z + (hit ? (hash(i + 11) - .5) * .1 : 0))
+        dummy.rotation.set(0, hit ? c.yaw : 0, 0)
+        // Only the slung crates are seen until the dust hides the rest arriving.
+        dummy.scale.set(.93, 1, .86).multiplyScalar(hit || c.hung ? 1 : 0)
+        dummy.updateMatrix()
+        for (const m of meshes) m.setMatrixAt(i, dummy.matrix)
+      })
+      for (const m of meshes) m.instanceMatrix.needsUpdate = true
+    }
+    if (hit && !landed && age < 2.2) {
+      for (const x of [-3, 0, 3]) for (const z of [18.2, 20.4]) puffs.puff(x, .15, z, 4, 0x9a8c74, 2, 2.6, 2.6, .55)
+      sparks.burst(0, .3, 20.1, 16, 3, .6)
+    }
+    landed = hit
+  }
+}
+
+// A wheel on a post lets the harbour into the yard west of it.
+function buildSluice(scene, puffs) {
+  const iron = paint('rust', 0x3a3d40, 1.5, { metalness: .65 })
+  const red = paint('rust', 0xa8392a, 2, { metalness: .4, roughness: .55 })
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc19a4e, metalness: .85, roughness: .3 })
+  const plate = canvasTexture(256, 160, (g, w, h) => {
+    g.fillStyle = '#e9e0c4'; g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#1d3a4a'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20)
+    g.fillStyle = '#1d3a4a'; g.textAlign = 'center'; g.font = '800 56px Georgia, serif'
+    g.fillText('SLUICE', w / 2, 80); g.font = '700 21px Georgia, serif'; g.fillText('TURN TO FLOOD', w / 2, 124)
+  })
+  const post = kit()
+  post.cyl(iron, .12, .15, 1.1, 16.6, .55, 13)
+  post.cyl(iron, .22, .24, .07, 16.6, .035, 13)
+  post.cyl(brass, .05, .05, .3, 16.42, 1.15, 13, 0, 0, Math.PI / 2)
+  for (const z of [12.42, 13.58]) post.box(iron, .1, 1.75, .09, 17.02, .87, z)
+  post.box(iron, .12, .1, 1.3, 17.02, 1.72, 13)
+  for (let i = 0; i < 9; i++) post.box(iron, 1.1, .025, .06, 15.75, .03, 12.5 + i * .125)
+  scene.add(post.group('sluice post'))
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(.46, .29), new THREE.MeshStandardMaterial({ map: plate, roughness: .3 }))
+  sign.position.set(16.44, .66, 13)
+  sign.rotation.y = -Math.PI / 2
+  const spokes = kit()
+  spokes.add(new THREE.TorusGeometry(.38, .035, 8, 28), red, 0, 0, 0)
+  for (let i = 0; i < 3; i++) spokes.box(red, .74, .04, .04, 0, 0, 0, 0, 0, i * Math.PI / 3)
+  spokes.cyl(brass, .08, .08, .1, 0, 0, 0, Math.PI / 2)
+  spokes.cyl(brass, .025, .025, .16, .36, 0, -.08, Math.PI / 2)
+  const wheel = spokes.group('sluice wheel')
+  const axle = new THREE.Group()
+  axle.position.set(16.28, 1.15, 13)
+  axle.rotation.y = Math.PI / 2
+  axle.add(wheel)
+  const lift = kit()
+  lift.box(red, .07, .85, 1.1, 0, 0, 0)
+  for (const y of [-.25, .1]) lift.box(iron, .1, .07, 1.12, 0, y, 0)
+  lift.cyl(brass, .018, .018, .9, 0, .85, 0)
+  const gate = lift.group('sluice gate')
+  scene.add(sign, axle, gate)
+  // Scale grows from the gate's side of the yard.
+  const zone = CHANGES.cape.find(c => c.id === 'sluice').zone
+  const wide = 16.6 - zone.minX
+  const geo = new THREE.PlaneGeometry(wide, zone.maxZ - zone.minZ)
+  geo.rotateX(-Math.PI / 2)
+  geo.translate(-wide / 2, 0, 0)
+  const water = groundSheet(geo, { color: 0x2f5a5e, opacity: .8, rough: .07, metal: .45, bump: .35 })
+  water.mesh.position.set(16.6, .06, (zone.minZ + zone.maxZ) / 2)
+  water.mesh.name = 'Change / sluice flood'
+  scene.add(water.mesh)
+  const sprays = [spray(scene, 2200, [16.2, .2, 13], [-3.4, 2.5, 0], [.5, .5, .8], .72, 61),
+    spray(scene, 600, [15.4, .1, 13], [-1.2, 1.5, 0], [1.2, .9, 1.6], .4, 1999)]
+  return function update(age, t, dt) {
+    const open = age > 0
+    const turned = open ? smooth(0, 1.4, age) : 0
+    wheel.rotation.z = turned * 9
+    gate.position.set(17.02, .46 + turned * .72, 13)
+    water.mesh.visible = open
+    water.mesh.scale.set(smooth(0, 3.5, age) * .97 + .03, 1, .25 + .75 * smooth(0, 2.5, age))
+    water.ripple.offset.set(t * .06 % 1, t * .025 % 1)
+    for (const s of sprays) {
+      s.lines.visible = open
+      s.uniforms.time.value = t
+      s.uniforms.amount.value = open ? smooth(.2, .9, age) * (1 - .75 * smooth(5, 9, age)) : 0
+    }
+    if (open && age < 3 && dt && Math.random() < dt * 5) puffs.puff(15.6, .1, 13, 1, 0xc4d4d8, .9, 1, 1.4, .3)
+  }
+}
+
+function rumCask(scene, iron) {
+  const oak = paint('timber', 0x9a6a40, 2)
+  const charred = paint('timber', 0x2a1d14, 1.3)
+  const stamp = canvasTexture(256, 96, (g, w, h) => {
+    g.fillStyle = 'rgba(30,14,6,.9)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 62px Georgia, serif'
+    g.fillText('R U M', w / 2, h / 2)
+  })
+  function cask(mat, broken) {
+    const k = kit()
+    const profile = (broken ? [[.25, 0], [.31, .22], [.33, .42], [.32, .5]] : [[0, 0], [.25, 0], [.31, .22], [.33, .46], [.31, .7], [.25, .92], [0, .92]])
+      .map(([r, y]) => new THREE.Vector2(r, y))
+    const staves = new THREE.LatheGeometry(profile, 20)
+    k.add(staves, mat)
+    for (const [r, y] of broken ? [[.27, .07], [.325, .34]] : [[.27, .07], [.325, .28], [.325, .66], [.27, .86]]) {
+      k.add(new THREE.TorusGeometry(r, .014, 6, 28), iron, 0, y, 0, Math.PI / 2)
+    }
+    if (broken) for (let i = 0; i < 9; i++) k.box(mat, .09, .12 + hash(i) * .22, .02, Math.cos(i * .7) * .31, .55, Math.sin(i * .7) * .31, 0, -i * .7 + Math.PI / 2, (hash(i + 2) - .5) * .5)
+    const g = k.group('rum cask')
+    scene.add(g)
+    return g
+  }
+  const whole = cask(oak, false), husk = cask(charred, true)
+  husk.traverse(o => { if (o instanceof THREE.Mesh) o.material.side = THREE.DoubleSide })
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(.335, .335, .16, 24, 1, true, -.8, 1.6),
+    new THREE.MeshStandardMaterial({ map: stamp, transparent: true, roughness: .7 }))
+  label.position.y = .47
+  whole.add(label)
+  return [whole, husk]
+}
+
+const snowPaint = () => new THREE.MeshStandardMaterial({ color: 0xe4ecf6, roughness: .92,
+  normalMap: scanMaps('plaster').normalMap, normalScale: new THREE.Vector2(.7, .7) })
+
+// The winch drops a steel curtain across the Gallery's south door.
+function buildShutter(scene, puffs) {
+  const steel = paint('rust', 0x8a9c96, 2.1, { metalness: .5, roughness: .55 })
+  const iron = paint('rust', 0x33383b, 1.4, { metalness: .65 })
+  const red = paint('rust', 0xb3402a, 2, { metalness: .4 })
+  const stripes = canvasTexture(512, 32, (g, w, h) => {
+    g.fillStyle = '#d8a62a'; g.fillRect(0, 0, w, h)
+    g.fillStyle = '#1b1712'
+    for (let x = -h; x < w; x += 40) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.lineTo(x + h + 20, 0); g.lineTo(x + 20, h); g.fill() }
+  })
+  const hazard = new THREE.MeshStandardMaterial({ map: stripes, roughness: .55 })
+  const plate = canvasTexture(384, 176, (g, w, h) => {
+    g.fillStyle = '#e9e0c4'; g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#8a2018'; g.lineWidth = 9; g.strokeRect(11, 11, w - 22, h - 22)
+    g.fillStyle = '#8a2018'; g.textAlign = 'center'; g.font = '800 56px Georgia, serif'
+    g.fillText('SHUTTER', w / 2, 82); g.font = '700 30px Georgia, serif'; g.fillText('STAND CLEAR BELOW', w / 2, 136)
+  })
+  const fixed = kit()
+  fixed.cyl(iron, .26, .26, 4.5, 20.7, 4.56, -.1, 0, 0, Math.PI / 2)
+  for (const x of [18.55, 22.85]) {
+    fixed.box(iron, .1, 4.85, .08, x, 2.42, .3)
+    fixed.box(iron, .1, 4.85, .08, x, 2.42, -.5)
+  }
+  fixed.box(iron, .42, .5, .18, 17.6, 1.15, .39)
+  cord(fixed, iron, [17.6, 1.4, .36], [18.45, 4.6, .34], .016)
+  cord(fixed, iron, [17.75, 1.4, .36], [18.6, 4.55, .34], .016)
+  scene.add(fixed.group('shutter gear'))
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(.66, .3), new THREE.MeshStandardMaterial({ map: plate, roughness: .3 }))
+  sign.position.set(17.6, 1.77, .32)
+  const spokes = kit()
+  spokes.add(new THREE.TorusGeometry(.24, .028, 8, 24), red, 0, 0, 0)
+  for (let i = 0; i < 3; i++) spokes.box(red, .46, .03, .03, 0, 0, 0, 0, 0, i * Math.PI / 3)
+  spokes.cyl(iron, .05, .05, .16, 0, 0, -.06, Math.PI / 2)
+  spokes.cyl(iron, .02, .02, .14, .22, 0, .06, Math.PI / 2)
+  const wheel = spokes.group('shutter wheel')
+  wheel.position.set(17.6, 1.15, .56)
+  // Slats hang from the top, so the group stretches downward as it unrolls.
+  const slats = kit()
+  slats.box(iron, 4.3, 4.85, .56, 0, -2.425, 0)
+  for (let i = 0; i < 40; i++) for (const z of [-.31, .31]) slats.box(steel, 4.3, .095, .07, 0, -.06 - i * .121, z)
+  const curtain = slats.group('gallery shutter')
+  curtain.position.set(20.7, 4.85, -.1)
+  const foot = kit()
+  foot.box(hazard, 4.34, .18, .74, 0, 0, 0)
+  for (const x of [-1.2, 1.2]) foot.box(iron, .3, .05, .09, x, .02, .4)
+  const bar = foot.group('shutter foot')
+  scene.add(sign, wheel, curtain, bar)
+  let landed = null
+  return function update(age, t, dt, pending) {
+    let bottom = 4.2
+    if (age < 0) landed = null
+    // It hangs at head height for as long as somebody stands beneath.
+    else if (pending && landed === null) bottom = 4.2 - 2.1 * smooth(0, 1.2, age)
+    else {
+      if (landed === null) {
+        landed = age > 30 ? age - 1 : age
+        if (age < 30) for (const x of [19.2, 20.7, 22.2]) puffs.puff(x, .1, .55, 3, 0xd8e2ee, 1.1, 1.6, 1.8, .5)
+      }
+      const f = Math.min(1, (age - landed) / .14)
+      bottom = 2.1 * (1 - f * f)
+    }
+    wheel.rotation.z = age > 0 && pending ? -age * 9 : 0
+    curtain.scale.y = (4.85 - bottom) / 4.85
+    bar.position.set(20.7, bottom + .09, -.1)
+  }
+}
+
+// An engine's water column. Holed, it throws a fountain that freezes where it lands.
+function buildColumn(scene, puffs) {
+  const iron = paint('rust', 0x46525a, 1.7, { metalness: .65 })
+  const red = paint('rust', 0xb3402a, 2, { metalness: .4 })
+  const canvas = paint('timber', 0x6d5f44, 1.6, { roughness: .95 })
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8fb, roughness: .08, metalness: .15, transparent: true, opacity: .82 })
+  const body = kit()
+  body.cyl(iron, .3, .34, .14, -4, .07, -8)
+  body.cyl(iron, .2, .23, .5, -4, .39, -8)
+  body.cyl(iron, .13, .15, 2.55, -4, 1.9, -8)
+  for (const y of [.66, 2.15, 3.1]) body.cyl(iron, .19, .19, .09, -4, y, -8)
+  body.add(new THREE.SphereGeometry(.17, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), iron, -4, 3.17, -8)
+  body.cyl(iron, .1, .1, 1.15, -3.45, 2.96, -8, 0, 0, Math.PI / 2)
+  body.cyl(iron, .13, .13, .12, -2.9, 2.93, -8)
+  cord(body, iron, [-3.9, 2.45, -8], [-3.25, 2.92, -8], .035)
+  cord(body, canvas, [-2.9, 2.9, -8], [-2.93, 2.3, -8], .11)
+  cord(body, canvas, [-2.93, 2.3, -8], [-3.12, 1.8, -8], .1)
+  body.add(new THREE.TorusGeometry(.2, .028, 8, 22), red, -3.72, 1.15, -8, 0, Math.PI / 2, 0)
+  for (let i = 0; i < 3; i++) body.box(red, .03, .39, .03, -3.72, 1.15, -8, i * Math.PI / 3, 0, 0)
+  body.cyl(iron, .04, .04, .24, -3.83, 1.15, -8, 0, 0, Math.PI / 2)
+  scene.add(body.group('water column'))
+  const drip = kit()
+  for (let i = 0; i < 16; i++) {
+    const len = .16 + hash(i) * .5
+    drip.add(new THREE.ConeGeometry(.025 + hash(i + 1) * .025, len, 7), glass, -3.9 + i * .066, 2.87 - len / 2, -8 + (hash(i + 2) - .5) * .12, Math.PI, 0, 0)
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2, r = .26 + hash(i + 5) * .25
+    drip.add(new THREE.IcosahedronGeometry(.09 + hash(i + 9) * .13, 0), glass, -4 + Math.cos(a) * r, .08, -8 + Math.sin(a) * r, hash(i) * 3, hash(i + 3) * 3, 0)
+  }
+  const icicles = drip.group('icicles')
+  scene.add(icicles)
+  const cracks = canvasTexture(512, 512, (g, w, h) => {
+    g.fillStyle = '#c9dded'; g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 260; i++) {
+      const blob = g.createRadialGradient(hash(i) * w, hash(i + 1) * h, 0, hash(i) * w, hash(i + 1) * h, 14 + hash(i + 2) * 44)
+      blob.addColorStop(0, i % 3 ? 'rgba(90,135,170,.22)' : 'rgba(255,255,255,.4)'); blob.addColorStop(1, 'rgba(200,220,235,0)')
+      g.fillStyle = blob; g.fillRect(0, 0, w, h)
+    }
+    g.strokeStyle = 'rgba(248,253,255,.75)'
+    for (let i = 0; i < 34; i++) {
+      let x = w / 2, y = h / 2, a = hash(i + 4) * Math.PI * 2
+      g.lineWidth = .6 + hash(i + 8) * 1.4
+      g.beginPath(); g.moveTo(x, y)
+      for (let k = 0; k < 8; k++) {
+        a += (hash(i * 9 + k) - .5) * 1.1
+        x += Math.cos(a) * 30; y += Math.sin(a) * 30
+        g.lineTo(x, y)
+      }
+      g.stroke()
+    }
+  })
+  const zone = CHANGES.ridge.find(c => c.id === 'column').zone
+  const geo = new THREE.CircleGeometry(zone.r, 72)
+  geo.rotateX(-Math.PI / 2)
+  const ice = groundSheet(geo, { round: true, color: 0x8fb6d6, map: cracks, opacity: .9, rough: .05, metal: .3, bump: .1 })
+  ice.mesh.position.set(zone.x, .055, zone.z)
+  ice.mesh.name = 'Change / ice'
+  scene.add(ice.mesh)
+  const sprays = [spray(scene, 2600, [-4, 2.3, -8], [0, 4.4, 0], [1.6, .9, 1.6], 1.05, 733),
+    spray(scene, 500, [-3.12, 1.8, -8], [1.5, -.3, 0], [.4, .5, .5], .6, 2741)]
+  return function update(age, t, dt) {
+    const open = age > 0
+    icicles.visible = open && age > 1.5
+    ice.mesh.visible = open
+    ice.mesh.scale.setScalar(.12 + .88 * smooth(0, 3, age))
+    for (const s of sprays) {
+      s.lines.visible = open
+      s.uniforms.time.value = t
+      // The main rush gives way to a steady frozen dribble.
+      s.uniforms.amount.value = open ? smooth(0, .4, age) * (1 - .8 * smooth(5, 10, age)) : 0
+    }
+    if (open && age < 4 && dt && Math.random() < dt * 6) puffs.puff(-4, 2.6, -8, 1, 0xdbe8f4, 1.3, 1.4, 2, .35)
+  }
+}
+
+// A loaded snow shed over Cliff Walk. Shoot the chain and it all comes down.
+function buildDrift(scene, puffs) {
+  const timber = paint('timber', 0x8a6a4c, 2.2)
+  const iron = paint('rust', 0x33383b, 1.4, { metalness: .65 })
+  const snow = snowPaint()
+  // A heap: a subdivided box, rounded toward its edges and lumpy on top.
+  const heap = (into, w, h, d, x, y, z, seed) => {
+    const geo = new THREE.BoxGeometry(w, h, d, 22, 5, 10)
+    const at = geo.getAttribute('position')
+    for (let i = 0; i < at.count; i++) {
+      const px = at.getX(i), py = at.getY(i), pz = at.getZ(i)
+      const up = py / h + .5
+      const edge = (1 - .5 * Math.abs(2 * px / w) ** 6) * (1 - .55 * Math.abs(2 * pz / d) ** 3)
+      const lump = 1 + .16 * Math.sin(px * 4.1 + seed) * Math.sin(pz * 5.3 + seed * 2) + .09 * Math.sin(px * 11.3 + pz * 7.1)
+      at.setXYZ(i, px, -h / 2 + up * h * edge * lump, pz * (1 + .12 * (1 - up) * Math.sin(px * 6 + seed)))
+    }
+    geo.computeVertexNormals()
+    into.add(geo, snow, x, y, z)
+  }
+  const fixed = kit()
+  for (const x of [-33.7, -31.8]) {
+    fixed.box(iron, .12, .5, .08, x, 3.45, -9.96)
+    cord(fixed, timber, [x, 2.55, -9.98], [x, 3.62, -9.05], .07)
+  }
+  fixed.box(timber, 4.2, .16, .14, -32, 3.68, -9.93)
+  scene.add(fixed.group('snow shed brackets'))
+  const roof = kit()
+  for (let i = 0; i < 9; i++) roof.box(timber, .43, .08, 2.25, -1.9 + i * .475, 0, 1.12, 0, (hash(i) - .5) * .03, 0)
+  roof.box(timber, 4.2, .16, .12, 0, -.06, 2.2)
+  for (const x of [-1.6, 0, 1.6]) roof.box(timber, .14, .12, 2.2, x, -.1, 1.1)
+  const shed = roof.group('snow shed')
+  shed.position.set(-32, 3.75, -10)
+  const load = kit()
+  heap(load, 4.15, .7, 2.3, 0, .38, 1.14, 1)
+  for (let i = 0; i < 22; i++) {
+    const len = .1 + hash(i + 3) * .35
+    load.add(new THREE.ConeGeometry(.025, len, 6), snow, -1.95 + i * .186, -.12 - len / 2, 2.22, Math.PI, 0, 0)
+  }
+  const burden = load.group('snow load')
+  shed.add(burden)
+  const chain = kit()
+  cord(chain, iron, [-32, 3.72, -7.78], [-32, 4.62, -9.98], .026)
+  const stay = chain.group('snow shed chain')
+  const down = kit()
+  heap(down, 4, .98, 1.55, -32, .48, -8.3, 4)
+  for (let i = 0; i < 30; i++) {
+    const side = i % 2 ? 1 : -1
+    down.add(new THREE.IcosahedronGeometry(.08 + hash(i) * .2, 1), snow, -34 + hash(i + 1) * 4, .07, -8.3 + side * (.62 + hash(i + 2) * .55), hash(i) * 3, hash(i + 4) * 3, 0)
+  }
+  for (let i = 0; i < 6; i++) down.box(timber, .2, .07, 1.3 + hash(i) * .7, -33.6 + i * .66, .75 + hash(i + 2) * .25, -8.35 + (hash(i + 3) - .5) * .4,
+    (hash(i + 5) - .5) * 1.1, (hash(i + 6) - .5) * 1.3, (hash(i + 7) - .5) * .6)
+  const pile = down.group('snow drift')
+  const clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.3, 1), snow, 40)
+  clumps.frustumCulled = false
+  scene.add(shed, stay, pile, clumps)
+  const dummy = new THREE.Object3D()
+  let landed = true
+  return function update(age) {
+    const falling = age > .5, hit = age > .95
+    const creak = age > 0 && !falling ? Math.sin(age * 55) * .02 * age : 0
+    shed.rotation.x = creak + (falling ? 1.45 * smooth(.5, .95, age) : 0)
+    burden.visible = !falling
+    stay.visible = !(age > 0)
+    pile.visible = hit
+    clumps.visible = falling && !hit
+    if (clumps.visible) {
+      for (let i = 0; i < clumps.count; i++) {
+        const t = age - .5 - hash(i + 7) * .1
+        dummy.position.set(-34 + hash(i) * 4, Math.max(.2, 3.9 - 16 * Math.max(0, t) ** 2), -9.6 + hash(i + 1) * 1.8)
+        dummy.rotation.set(t * 5 + i, t * 3, 0)
+        dummy.scale.setScalar(.6 + hash(i + 2))
+        dummy.updateMatrix()
+        clumps.setMatrixAt(i, dummy.matrix)
+      }
+      clumps.instanceMatrix.needsUpdate = true
+    }
+    if (hit && !landed && age < 2.3) {
+      for (const x of [-33.6, -32, -30.4]) puffs.puff(x, .3, -7.9, 6, 0xf2f6fc, 2, 2.6, 2.6, .65)
+    }
+    landed = hit
+  }
+}
+
+// Each map: where its brass tags hang, and one update(age, t, dt, pending) per change.
+const MAPS = {
+  storm: (scene, sparks, puffs) => ({
+    tags: [['hydrant', -6.36, .95, 13.2], ['chandlery', -13.9, 1.0, 8.95], ['crane', 23.2, 4.78, 18.12], ['fusebox', -6.62, 1.42, 5.6]],
+    parts: {
+      hydrant: buildHydrant(scene),
+      chandlery: buildShop(scene, sparks, puffs, { name: 'chandlery', cx: -13.9, z0: 4.5, z1: 8.1, w: 2.6, high: 4.15, ceiling: 3.4,
+        wall: ['brick', 0xb88a76, 1.3], sign: 'SHIP CHANDLER', vessel: paraffinDrum }),
+      crane: buildCrane(scene, sparks, puffs),
+      fusebox: buildFusebox(scene, sparks, puffs)
+    }
+  }),
+  cape: (scene, sparks, puffs) => ({
+    tags: [['net', 0, 3.1, 19.38, 1.8], ['bond', -22.2, 1, 5.62]],
+    parts: {
+      net: buildNet(scene, sparks, puffs),
+      sluice: buildSluice(scene, puffs),
+      bond: buildShop(scene, sparks, puffs, { name: 'bonded store', cx: -22.2, z0: -2, z1: 4.75, w: 2.4, high: 3.2, ceiling: 3.15,
+        wall: ['plaster', 0xd8d2c2, 1.15], sign: 'BONDED STORE No.2', plank: 0x52685c, vessel: rumCask })
+    }
+  }),
+  ridge: (scene, sparks, puffs) => ({
+    tags: [['column', -3.74, 1.72, -7.72, 1.3], ['drift', -32, 3.45, -7.66, 1.6]],
+    parts: { shutter: buildShutter(scene, puffs), column: buildColumn(scene, puffs), drift: buildDrift(scene, puffs) }
+  })
+}
+
+export function buildCityChanges(scene, map = 'storm') {
+  const list = CHANGES[map]
+  const sparks = makeSparks(scene), puffs = makePuffs(scene)
+  const { tags: spots, parts } = MAPS[map](scene, sparks, puffs)
+  const tags = makeTags(scene, spots)
   const since = list.map(() => Infinity)
   let seen = null, hp = [], last = 0
 
-  // Returns how dark the avenue is (0 or 1) for the lamps.
+  // Returns true once the avenue is dark, for the lamps.
   return function update(game, t, camera) {
     const dt = Math.min(.1, Math.max(0, t - last))
     last = t
@@ -780,31 +1278,31 @@ export function buildCityChanges(scene) {
       else if (since[i] === Infinity) since[i] = seen === null ? LONG_AGO : t
     })
     if (game) seen = mask
-    const age = id => since[index[id]] === Infinity ? -10 : Math.max(.001, t - since[index[id]])
+    const age = i => since[i] === Infinity ? -10 : Math.max(.001, t - since[i])
 
     list.forEach((c, i) => {
-      const item = tags[c.id], target = targets[c.id]
-      const left = game?.city?.hp?.[i] ?? target.hp
-      if (hp[i] !== undefined && left < hp[i]) {
-        item.hurt = t
-        sparks.burst(target.x, target.y, target.z, 18, 2.6)
+      const item = tags[c.id], target = c.trigger.shoot
+      if (item) {
+        const left = game?.city?.hp?.[i] ?? target.hp
+        if (hp[i] !== undefined && left < hp[i]) {
+          item.hurt = t
+          sparks.burst(target.x, target.y, target.z, 18, 2.6)
+        }
+        hp[i] = left
+        const { tag, holes } = item
+        tag.visible = !(mask & 1 << i)
+        const damage = 1 - Math.max(0, left) / target.hp
+        holes.forEach((h, n) => { h.visible = n < Math.ceil(damage * holes.length - .01) })
+        const ring = Math.max(0, 1 - (t - item.hurt) / 1.2)
+        tag.rotation.set(Math.sin((t - item.hurt) * 17) * ring * .5,
+          Math.atan2(camera.position.x - tag.position.x, camera.position.z - tag.position.z) + Math.sin(t * 1.3 + i) * .3,
+          Math.sin(t * 2.1 + i * 2) * .07 + damage * .42)
       }
-      hp[i] = left
-      const { tag, holes } = item
-      tag.visible = !(mask & 1 << i)
-      const damage = 1 - Math.max(0, left) / target.hp
-      holes.forEach((h, n) => { h.visible = n < Math.ceil(damage * holes.length - .01) })
-      const ring = Math.max(0, 1 - (t - item.hurt) / 1.2)
-      tag.rotation.set(Math.sin((t - item.hurt) * 17) * ring * .5,
-        Math.atan2(camera.position.x - tag.position.x, camera.position.z - tag.position.z) + Math.sin(t * 1.3 + i) * .3,
-        Math.sin(t * 2.1 + i * 2) * .07 + damage * .42)
+      parts[c.id]?.(age(i), t, dt, !!(game?.city?.pending & 1 << i))
     })
-    hydrant(age('hydrant'), t)
-    chandlery(age('chandlery'), t, dt)
-    crane(age('crane'), t)
-    fusebox(age('fusebox'), t, dt)
     sparks.step(dt)
     puffs.step(dt)
-    return age('fusebox') > .15 ? 1 : 0
+    const fuse = list.findIndex(c => c.kind === 'dark')
+    return fuse >= 0 && age(fuse) > .15
   }
 }

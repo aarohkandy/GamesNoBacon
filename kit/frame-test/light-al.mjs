@@ -11,6 +11,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
   page.on('pageerror', e => console.log('pageerror:', e.message))
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('console:', m.text().slice(0, 300)) })
+  // NOSIL=1: same camera, Sil not drawn (her head is being replaced)
+  if (process.env.NOSIL) await page.route('**/src/film/film.js', async route => {
+    const res = await route.fetch(), body = await res.text(), from = 'actor.root.visible = cast.includes(who);'
+    if (!body.includes(from)) console.log('pageerror: could not hide Sil')
+    await route.fulfill({ response: res, body: body.replace(from, "actor.root.visible = cast.includes(who) && who !== 'sil';") })
+  })
   await page.goto(`http://127.0.0.1:${server.address().port}/`)
   await page.evaluate(async () => {
     const { createFilm } = await import('/src/film/film.js')

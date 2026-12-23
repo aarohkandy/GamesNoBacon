@@ -8,7 +8,7 @@
   farm.py mirror                           the background uploader (starts by itself)
   farm.py setup --box render-2             once per new box (seeded from GitHub)
 Options (before --): --out DIR, --no-build, --timeout SECONDS, --box NAME, --cores N, --scale F.
-render-2 is filled first, render-1 takes the overflow. Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
+Each job goes to the box with the most free cores. Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
 A background loop keeps a copy of the working tree on the box: code within seconds, big binaries last (taken from
 GitHub when the box can). Jobs never wait for it; your latest small files and the files you name go with the job,
 and the job prints what is still uploading. Commands run at the SAME absolute paths as on the Mac, where you stand
@@ -22,21 +22,31 @@ clip steps page and game server 16 ms per frame (62.5 fps, real speed). Audio cl
 """
 import fcntl, glob, hashlib, io, json, os, re, shlex, shutil, subprocess, sys, tarfile, tempfile, time, uuid
 
-# one line per box, in the order they are filled: Azure resource group, CPU weight against other services there
-# (100 is normal), cores reserved for browsers, jobs at once by kind. Addresses live in the ssh config.
+# one line per box: Azure resource group, CPU weight against other services there (100 is normal), cores for
+# browsers, cores for everything else, (first Blender core, Blender processes), jobs at once by kind.
+# Addresses live in the ssh config.
 BOXES = {
-    "render-2": ("HOMEBASE-RG", 100, "32-79", {"browser": 8, "run": 8, "sim": 1, "blender": 2}),  # voices set 400, so they win
-    "render-1": ("HOMEBASE-RG", 50, "48-79", {"browser": 6, "run": 6, "sim": 1, "blender": 1}),  # shared with the owner
+    "render-1": ("HOMEBASE-RG", 50, "48-79", "0-79", (0, 2), {"browser": 6, "run": 6, "sim": 1, "blender": 2}),
+    "render-2": ("HOMEBASE-RG", 100, "32-79", "0-79", (0, 2), {"browser": 8, "run": 8, "sim": 1, "blender": 2}),
 }
-# Stands in for the Blender binary inside every job: at most 2 Blender processes per box (4 in all), 16 cores each,
-# on cores 0-31, which browsers never get. It counts processes, so one job that starts nine waits like nine jobs.
+if time.time() < time.mktime((2026, 12, 22, 18, 45, 0, 0, 0, -1)):  # until then voices own cores 0-39 of render-2
+    BOXES["render-2"] = ("HOMEBASE-RG", 100, "40-79", "40-79", (40, 1), {"browser": 4, "run": 4, "sim": 1, "blender": 1})
+
+
+def core_count(spec):
+    lo, hi = map(int, spec.split("-"))
+    return hi - lo + 1
+
+
+# Stands in for the Blender binary inside every job: 4 Blender processes in all across the boxes, 16 threads each,
+# on cores browsers do not rely on. It counts processes, so one job that starts nine waits like nine jobs.
 BLENDER_WRAP = """#!/bin/sh
 real=/blender-real/blender
 case "$1" in -v|--version) exec $real "$@";; esac
 [ -n "$FARM_BLENDER_SLOT" ] && exec $real "$@"
-while :; do for i in 0 1; do exec 9>>@B@/lock/blender_proc_$i; flock -n 9 && break 2; done; sleep 2; done
+while :; do for i in @SLOTS@; do exec 9>>@B@/lock/blender_proc_$i; flock -n 9 && break 2; done; sleep 2; done
 export FARM_BLENDER_SLOT=$i
-exec taskset -c $((i*16))-$((i*16+15)) $real -t 16 "$@"
+exec taskset -c $((@LO@+i*16))-$((@LO@+i*16+15)) $real -t 16 "$@"
 """
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = next((p for p in (os.path.join(os.path.dirname(HERE), "GamesNoBacon"), os.path.dirname(HERE))
@@ -452,26 +462,38 @@ def mpfb_missing(box):
 
 
 def pick_box(kind):
-    """The first box in BOXES with a free place. A box whose disk is nearly full gets nothing."""
+    """The box with the most free cores for this kind of job. A box whose disk is nearly full gets nothing."""
     ask = (f"systemctl list-units 'farm-{kind}-*' --state=active,activating --no-legend | wc -l; "
-           "df --output=avail -k / | tail -1")
-    for box in BOXES:
+           "df --output=avail -k / | tail -1; pgrep -fc '^/blender-real/' ; grep '^cpu[0-9]' /proc/stat; sleep 1; grep '^cpu[0-9]' /proc/stat")
+    best = None
+    for box, cfg in BOXES.items():
         if not ready(box) or (kind == "blender" and mpfb_missing(box)):
             continue
         r = ssh(box, ask, tries=1)
         if r.returncode:
-            return box  # asleep: wake() starts it
-        jobs, free = (int(x) for x in r.stdout.split())
+            continue  # asleep or unreachable: only woken if nothing else answers
+        lines = r.stdout.decode().splitlines()
+        jobs, free, blenders = map(int, lines[:3])
         if free < 1500000:
             print(f"farm: WARNING {box} has {free / 1e6:.1f} GB of disk free, not sending work there")
-        elif jobs < BOXES[box][3][kind]:
-            return box
-    return next(iter(BOXES))  # all full: queue on the first
+            continue
+        lo, hi = map(int, (cfg[2] if kind == "browser" else cfg[3]).split("-"))
+        half = (len(lines) - 3) // 2
+        ticks = [[int(x) for x in l.split()[1:9]] for l in lines[3:]]
+        idle = sum((b[3] - a[3]) / max(1, sum(b) - sum(a)) for a, b in list(zip(ticks[:half], ticks[half:]))[lo:hi + 1])
+        # a job that just started has not loaded the cores yet, so each one running counts against the box too
+        # a long render inside a test job holds a Blender place too
+        rank = (jobs < cfg[5][kind] and (kind != "blender" or blenders < cfg[4][1]), idle - 4 * jobs)
+        if best is None or rank > best[0]:
+            best = rank, box
+    return best[1] if best else "render-1"
 
 
 SETUP = r"""set -e
 B=$HOME/gamesnobacon; mkdir -p $B/{tools/node,jobs,lock,pw,live}
-command -v ffmpeg >/dev/null && command -v rsync >/dev/null || { sudo apt-get update -q; sudo apt-get install -y -q ffmpeg rsync; }
+idle() { [ $(cut -d. -f1 /proc/loadavg) -lt 4 ] || { echo "box busy: not running apt (it restarts services)"; false; }; }
+command -v ffmpeg >/dev/null && command -v rsync >/dev/null || { idle; sudo apt-get update -q
+  sudo NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1 apt-get install -y -q ffmpeg rsync; }
 if [ ! -x $B/tools/node/bin/node ]; then
   cd $B/tools; S=https://nodejs.org/dist/latest-v22.x; curl -fsSLO $S/SHASUMS256.txt
   f=$(awk '/linux-x64.tar.xz$/{print $2}' SHASUMS256.txt); curl -fsSLO $S/$f
@@ -487,7 +509,9 @@ for g in crosswind parallax afterlight; do cd $B/live/GamesNoBacon/$g
   [ -d node_modules ] || { npm ci --no-audit --no-fund; sha1sum < package-lock.json > node_modules/.farm-lock; }
 done
 ls $B/pw/chromium-*/chrome-linux64/chrome >/dev/null 2>&1 || { cd $B/live/GamesNoBacon/crosswind
-  npx playwright install --no-shell chromium; sudo env PATH=$PATH npx playwright install-deps chromium; }"""
+  npx playwright install --no-shell chromium
+  if [ $(cut -d. -f1 /proc/loadavg) -lt 4 ]; then sudo env PATH=$PATH NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1 npx playwright install-deps chromium
+  else echo "box busy: skipped install-deps (apt restarts services)"; fi; }"""
 
 
 def main():
@@ -582,7 +606,7 @@ def main():
             continue
         break
     box = box or pick_box(kind)
-    _, weight, webcores, limits = BOXES[box]
+    _, weight, webcores, allcores, (blo, bn), limits = BOXES[box]
     if not limits[kind]:
         die(f"{box} does not take {kind} jobs")
     wake(box)
@@ -637,7 +661,7 @@ def main():
         logs = os.path.join(GB, "kit", "out", "sim-" + job)
         todo = "\n".join(f"{shlex.join([t.replace('{seed}', str(s)) for t in cmd])} > {shlex.quote(logs)}/seed-{s}.log 2>&1; "
                          f"echo {s} $? >> {shlex.quote(logs)}/status.txt" for s in seeds)
-        lines += [f"mkdir -p {shlex.quote(logs)}", f"xargs -d '\\n' -P {int(opt['--jobs'] or 32)} -n 1 bash -c <<'TODO'\n{todo}\nTODO",
+        lines += [f"mkdir -p {shlex.quote(logs)}", f"xargs -d '\\n' -P {int(opt['--jobs'] or min(32, core_count(allcores) // 2))} -n 1 bash -c <<'TODO'\n{todo}\nTODO",
                   f"cd {shlex.quote(logs)}; echo \"sim: $(grep -c ' 0$' status.txt)/{len(seeds)} seeds passed\"",
                   "for s in $(awk '$2!=0{print $1}' status.txt | head -5); do echo \"--- seed $s failed\"; tail -5 seed-$s.log; done",
                   "! grep -qv ' 0$' status.txt"]
@@ -679,7 +703,7 @@ rsync -a --exclude=node_modules --exclude=/downloads $R/base/ $J/gb/
 cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done) 8>$B/lock/base
 tar -xzf - -C $J
 (cd $J; xargs -d '\\n' -r mkdir -p < dirs)
-sed -i "s|@B@|$B|g" $J/blender-wrap; chmod +x $J/blender-wrap
+sed -i "s|@B@|$B|g; s|@LO@|{blo}|g; s|@SLOTS@|{' '.join(map(str, range(bn)))}|" $J/blender-wrap; chmod +x $J/blender-wrap
 {deps}
 touch $J/stamp"""
     r = ssh(box, prep, data=packed)
@@ -691,7 +715,7 @@ touch $J/stamp"""
 
     start = f"""J={J}; [ -e $J/started ] && exit 0; touch $J/started
 sudo -n systemd-run --quiet --collect --unit=farm-{kind}-{job} --uid=$(id -u) --gid=$(id -g) --setenv=HOME=$HOME \
- -p BindPaths="$J/gb:{GB} $J/private:/private $J/apps:/Applications" {f"-p AllowedCPUs={webcores}" if kind == "browser" else ""} \
+ -p BindPaths="$J/gb:{GB} $J/private:/private $J/apps:/Applications" -p AllowedCPUs={webcores if kind == "browser" else allcores} \
 -p BindReadOnlyPaths="$HOME/blender-5.3.1-linux-x64:/blender-real:norbind $J/blender-wrap:$HOME/blender-5.3.1-linux-x64/blender" \
 -p Nice=10 -p CPUWeight={weight} \
  -p PrivateNetwork=yes -p TemporaryFileSystem=/tmp:mode=1777 -p TemporaryFileSystem=/var/tmp:mode=1777 -p RuntimeMaxSec={limit + 3600} \

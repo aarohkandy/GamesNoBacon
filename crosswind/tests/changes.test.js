@@ -5,6 +5,7 @@ import { clearPath, traceShot, visible } from '../shared/physics.js'
 import { botRoute } from '../shared/bots.js'
 import { CHANGES } from '../shared/changes.js'
 import { createGame, step } from '../shared/game.js'
+import { movePlayer } from '../shared/physics.js'
 import { startHost } from '../server/host.js'
 import { once } from 'node:events'
 import { WebSocket } from 'ws'
@@ -153,6 +154,116 @@ test('neither start can see the other, tram standing or sent east, and both can 
         assert.ok(botRoute(from, site).length, `no way from ${from.x},${from.z} to ${site.id}`)
       }
     }
+  } finally {
+    activateMap('cape')
+  }
+})
+
+// Where a man stands to shoot each tag on the other two maps, as an offset from it.
+const FROM = { column: [4, 0], drift: [0, 4], net: [0, 8], bond: [0, 3] }
+const match = map => {
+  const g = createGame({ map })
+  for (const p of g.players) p.bot = false
+  g.phase = 'live'
+  return g
+}
+function work(g, p, c) {
+  const bitOf = 1 << CHANGES[g.map].indexOf(c)
+  const { shoot, hold } = c.trigger
+  if (hold) {
+    Object.assign(p, { x: hold.x, y: 0, z: hold.z, vx: 0, vz: 0, grounded: true })
+    for (let i = 0; i < hold.seconds * 60 + 5; i++) step(g, new Map([[p.id, { yaw: 0, pitch: 0, interact: true }]]))
+    return
+  }
+  const [dx, dz] = FROM[c.id]
+  Object.assign(p, { x: shoot.x + dx, y: 0, z: shoot.z + dz, vx: 0, vz: 0, grounded: true })
+  const aim = { yaw: Math.atan2(dx, dz), pitch: Math.atan2(shoot.y - 1.55, Math.hypot(dx, dz)) }
+  for (let i = 0; i < 12 && !(g.city.mask & bitOf); i++) {
+    Object.assign(p, { cooldown: 0, bloom: 0, burst: 0, ammo: 14 })
+    step(g, new Map([[p.id, { ...aim, fire: true, firePressed: true, seq: p.lastSeq + 1 }]]))
+    step(g, new Map([[p.id, aim]]))
+  }
+}
+
+test('every Cape and Frostline change fires, is the side\'s one for the round, and persists', () => {
+  try {
+    for (const map of ['cape', 'ridge']) {
+      assert.equal(CHANGES[map].length, 3)
+      for (const [i, c] of CHANGES[map].entries()) {
+        const g = match(map)
+        work(g, g.players[0], c)
+        assert.equal(g.city.mask, 1 << i, c.id)
+        assert.deepEqual(g.ledger.map(e => e.change), [c.id])
+        work(g, g.players[0], CHANGES[map][(i + 1) % 3])
+        assert.equal(g.city.mask, 1 << i, 'one change a side a round')
+        g.remaining = .01
+        wait(g, 6)
+        assert.deepEqual([g.round, g.city.mask, g.city.pending], [2, 1 << i, 0], c.id)
+      }
+    }
+  } finally {
+    activateMap('cape')
+  }
+})
+
+test('with every change on, spawns are clear and both sides can still reach both sites', () => {
+  try {
+    for (const map of ['cape', 'ridge', 'storm']) {
+      for (const shift of map === 'storm' ? [0, 12] : [0]) {
+        activateMap(map, shift, (1 << CHANGES[map].length) - 1)
+        for (const from of [...spawns.a, ...spawns.b]) {
+          assert.ok(clearPath(from.x, from.z, from.x, from.z, .38), `${map} spawn ${from.x},${from.z} is blocked`)
+          for (const site of sites) assert.ok(botRoute(from, site).length, `${map}: no way from ${from.x},${from.z} to ${site.id}`)
+        }
+      }
+    }
+  } finally {
+    activateMap('cape')
+  }
+})
+
+test('the net and the snow crush, the shutter waits for a man, the bonded store opens through', () => {
+  try {
+    for (const [map, id] of [['cape', 'net'], ['ridge', 'drift']]) {
+      const g = match(map), c = CHANGES[map].find(o => o.id === id)
+      Object.assign(g.players[5], { x: c.boxes[0].x + 1, z: c.boxes[0].z })
+      work(g, g.players[0], c)
+      wait(g, 1)
+      assert.equal(g.players[5].alive, false, id)
+    }
+    const g = match('ridge'), man = g.players[5]
+    Object.assign(man, { x: 20.7, z: -.1 })
+    work(g, g.players[0], CHANGES.ridge[0])
+    wait(g, 3)
+    assert.equal(man.hp, 100)
+    assert.ok(g.city.pending, 'the shutter hangs over him')
+    assert.ok(clearPath(20.7, 2, 20.7, -2, .36))
+    Object.assign(man, { x: 0, z: 30 })
+    wait(g, .1)
+    assert.equal(g.city.pending, 0)
+    assert.equal(clearPath(20.7, 2, 20.7, -2, .36), false)
+
+    const store = match('cape')
+    assert.equal(clearPath(-22.2, 6, -22.2, -4, .38), false)
+    work(store, store.players[0], CHANGES.cape[2])
+    wait(store, 12.1)
+    assert.equal(clearPath(-22.2, 6, -22.2, -4, .38), true)
+  } finally {
+    activateMap('cape')
+  }
+})
+
+test('ice takes two thirds of the grip, only where it has spread', () => {
+  try {
+    const speed = (mask, x, z) => {
+      activateMap('ridge', 0, mask)
+      const p = { x, y: 0, z, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true }
+      movePlayer(p, { forward: 1, strafe: 0, yaw: 0 }, 1 / 60)
+      return Math.hypot(p.vx, p.vz)
+    }
+    const dry = speed(0, -2, -6)
+    assert.ok(Math.abs(speed(2, -2, -6) / dry - .3) < 1e-6)
+    assert.equal(speed(2, -3, 29), dry)
   } finally {
     activateMap('cape')
   }

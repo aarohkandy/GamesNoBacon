@@ -27,6 +27,9 @@ class Clip:
         self.visible = {s: np.array([f[s]['inside'] >= 18 for f in M['frames']]) for s in SIDES}
         self.scale = np.array([100, 100 * aspect])
         frm = T['from']
+        # what is drawn is judged on the screen: its height in units of its width
+        screen = T.get('screen', [16, 9])
+        self.drawn_scale = np.array([100, 100 * screen[1] / screen[0]]) if T.get('own') else self.scale
         pts = [(c['t'], c['f']) for c in T['captures'] if c['t'] >= frm] + [(d['t'], d['f']) for d in T['draws'] if d['t'] >= frm and d['f'] is not None]
         pts.sort()
         end = float('inf')
@@ -132,7 +135,7 @@ def judge(c):
     big = c.lag_samples = []
     for s, d in draws:
         for side in SIDES:
-            p = d[side] and np.array(d[side]) * c.scale
+            p = d[side] and np.array(d[side]) * c.drawn_scale
             if not c.vis(side, s):
                 ghost[1] += 1
                 ghost[0] += p is not None

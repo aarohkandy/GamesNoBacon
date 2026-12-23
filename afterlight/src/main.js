@@ -48,7 +48,8 @@ const endings = nodes.filter(n => n.chapter === 7);
 const byId = new Map(nodes.map(n => [n.id, n]));
 const SETTINGS_KEY = 'afterlight.settings.v1';
 const defaults = {volume:72, muted:false, voices:true, quality:'high', timers:'normal', text:'normal',
-  motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches, effects:true};
+  motion:!window.matchMedia('(prefers-reduced-motion: reduce)').matches, effects:true,
+  ambienceVolume:100, musicVolume:100, voiceVolume:100, effectsVolume:100};
 let prefs = {...defaults};
 let game = new Game(nodes);
 let hasStory = false, invalidSave = false, unsaved = false;
@@ -56,7 +57,7 @@ let panelInvoker = null;
 let baseline = null, lastStored = 'null';
 let view = 'title', panel = '', lastPanel = '', cleanup = null, interaction = null;
 let audioReady = false, hideWarning = 0, eventTimer = 0;
-let frame = 0, music = '', reminder = '', walked = false;
+let frame = 0, reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
@@ -82,7 +83,7 @@ try {
     if (!['high','low','off'].includes(prefs.quality)) prefs.quality = defaults.quality;
     if (!['normal','long','off'].includes(prefs.timers)) prefs.timers = defaults.timers;
     if (!['normal','large','larger'].includes(prefs.text)) prefs.text = defaults.text;
-    prefs.volume = Math.max(0, Math.min(100, prefs.volume));
+    for (const key of ['volume','ambienceVolume','musicVolume','voiceVolume','effectsVolume']) prefs[key] = Math.max(0, Math.min(100, prefs[key]));
   }
 } catch (error) {
   warn('Could not read your preferences. Using standard settings.', error);
@@ -127,8 +128,9 @@ function save() {
 function applyOptions(store = false) {
   const volume = prefs.muted ? 0 : prefs.volume / 100;
   sound.setVolume(volume);
-  voice.setVolume(volume);
-  replayAudio.setVolume(volume);
+  for (const bus of ['ambience','music','effects']) sound.setLevel(bus, prefs[bus + 'Volume'] / 100);
+  voice.setVolume(volume * prefs.voiceVolume / 100);
+  replayAudio.setVolume(volume * prefs.voiceVolume / 100);
   if (!prefs.voices) voice.stop();
   film.motion = prefs.motion;
   app.classList.toggle('still', !prefs.motion);
@@ -146,8 +148,9 @@ async function unlock() {
 // Music follows the mood; the picture is staged in 3D, or cuts to black
 // where the story has no set.
 function changeScene(mood, spec) {
-  if (music !== mood) { music = mood; sound.scene(mood); }
+  if (spec.title) sound.scene(mood); else sound.story(game.node, game.line);
   app.dataset.film = film.show({node:game.node, state:game.state, ...spec, mood}) ? 'set' : 'black';
+  sound.place(film.place);
 }
 function screenMode(mode) { view = mode; app.dataset.view = mode; }
 function clearView() {
@@ -471,10 +474,10 @@ function render(cut = false,firstEnding = false,kept = false) {
   if (node.id === 'returns' && !line && !walked && film.ok) {
     screenMode('walk');
     header();
-    if (music !== node.mood) { music = node.mood; sound.scene(node.mood); }
+    sound.story(node); sound.place('quay');
     if (cut && node.cue) sound.cue(node.cue);
     app.dataset.film = 'set';
-    interaction = film.walk(screen,{onDone:() => { walked = true; render(); }});
+    interaction = film.walk(screen,{onStep:(camera,position,dt) => sound.feet(camera,position,dt), onDone:() => { walked = true; render(); }});
     syncPause();
     return;
   }
@@ -638,6 +641,8 @@ function options() {
   panelTemplate('Settings', `<div class="preferences">
     <label class="preference volume"><span>Volume</span>
     <div><input aria-label="Volume" type="range" min="0" max="100" value="${prefs.muted ? 0 : prefs.volume}"><output>${prefs.muted ? 0 : prefs.volume}%</output></div></label>
+    ${[['ambienceVolume','Ambience'],['musicVolume','Music'],['voiceVolume','Voices'],['effectsVolume','Effects']].map(([key,name]) => `<label class="preference volume"><span>${name}</span>
+    <div><input aria-label="${name}" data-level="${key}" type="range" min="0" max="100" value="${prefs[key]}"><output>${prefs[key]}%</output></div></label>`).join('')}
     ${voiced ? segment('voices','Spoken dialogue',{true:'On',false:'Off'},'Synthetic voices · Subtitles always on · V') : ''}
     ${segment('quality','Graphics',{high:'High',low:'Low',off:'Minimal'},'Weather, reflections and 3D detail. Applies on scene entry.')}
     ${segment('motion','Motion',{true:'Full',false:'Reduced'},'Reduced motion stops the weather')}
@@ -652,7 +657,7 @@ function credits() {
     <div class="eyebrow">An original interactive drama</div>
     <p>Bellweather gives its dead one last journey home. The story you take through it belongs to you.</p>
     <h3>Story, direction &amp; game design</h3><p>Afterlight &nbsp; / &nbsp; An original production with Codex</p>
-    <h3>Image &amp; sound</h3><p>Every scene is staged live in 3D. Original music, field textures and effects synthesized for Bellweather.</p>
+    <h3>Image &amp; sound</h3><p>Every scene is staged live in 3D. Original score played on VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples. Rain, water and footsteps from CC0 and public-domain recordings.</p>
     ${voiced ? '<h3>Voices</h3><p>Dialogue performed by synthetic voices rendered with Kokoro-82M by hexgrad, CC0 voice styles by n33kos and kokoro-onnx. Available offline. Press V to play with subtitles alone.</p>' : ''}
     <h3>Typography</h3><p>Bodoni Moda, Fraunces, Manrope and IBM Plex Mono, licensed under the SIL Open Font License.</p>
     <h3>On this device</h3><p>All artwork, music and decisions stay local. Your place is saved after every line.</p>
@@ -785,9 +790,10 @@ overlay.addEventListener('input',e => {
   if (panel !== 'settings') return;
   const input = /** @type {HTMLInputElement} */ (e.target);
   if (input.type !== 'range') return;
-  prefs.volume = Number(input.value);
-  prefs.muted = false;
-  overlay.querySelector('output').textContent = prefs.volume + '%';
+  const key = input.dataset.level;
+  if (key) prefs[key] = Number(input.value);
+  else { prefs.volume = Number(input.value); prefs.muted = false; }
+  input.nextElementSibling.textContent = input.value + '%';
   applyOptions(true);
   header();
 });

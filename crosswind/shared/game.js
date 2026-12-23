@@ -2,7 +2,7 @@ import { spawns, sites, activateMap } from './arena.js'
 import { botInput } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
-import { CHANGES, TRAM_BIT } from './changes.js'
+import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
 import { movePlayer, eyeHeight, traceShot, visible, displaceTram } from './physics.js'
 
 export const RULES = Object.freeze({
@@ -81,13 +81,15 @@ export function activate(g) {
   activateMap(g.map, g.tram?.shift, g.city.mask & ~g.city.pending)
 }
 
-const BURN = 12, CREAK = .5
+const BURN = 12, CREAK = .5, ROLL = 1.2
+const under = (c, p) => p.alive && c.boxes.some(b => p.y < b.y + b.h &&
+  Math.hypot(Math.max(Math.abs(p.x - b.x) - b.w / 2, 0), Math.max(Math.abs(p.z - b.z) - b.d / 2, 0)) < .36)
 // One mark on the city per side per round.
 const spent = (g, team) => g.ledger.some(e => e.round === g.round && e.team === team)
 
 function change(g, i, p) {
   const c = CHANGES[g.map][i]
-  const delay = c.kind === 'open' ? BURN : c.crush ? CREAK : 0
+  const delay = c.kind === 'open' ? BURN : c.crush ? CREAK : c.boxes ? ROLL : 0
   g.city.mask |= 1 << i
   g.city.hp[i] = 0
   remember(g, p, c.id)
@@ -134,15 +136,14 @@ function resolveCity(g, dt) {
         if (!p.hp) down(g, p, actor, 'fire')
       }
     }
-    if (g.time < due.at) continue
+    // A shutter waits on whoever is under it; only falling loads kill.
+    if (g.time < due.at || (c.boxes && !c.crush && g.players.some(p => under(c, p)))) continue
     g.city.due.splice(g.city.due.indexOf(due), 1)
     g.city.pending &= ~(1 << due.i)
     activate(g)
     if (!c.crush) continue
     for (const p of g.players) {
-      const under = c.boxes.some(b => p.y < b.y + b.h &&
-        Math.hypot(Math.max(Math.abs(p.x - b.x) - b.w / 2, 0), Math.max(Math.abs(p.z - b.z) - b.d / 2, 0)) < .36)
-      if (!p.alive || !under) continue
+      if (!under(c, p)) continue
       p.hp = 0
       down(g, p, actor, 'load')
       const entry = g.ledger.findLast(e => e.change === c.id)
@@ -483,18 +484,21 @@ function objective(g, p, input, dt) {
   const canUnlink = p.team === 'b' && g.device && distance(p, g.device) <= 2.5 &&
     visible(p.x, p.z, g.device.x, g.device.z, p.y + eyeHeight(p), 0.44)
   const panel = g.tram && g.tram.activatedBy == null && tramControl(p)
-  if (panel && spent(g, p.team)) {
+  // A wheel or winch that changes the city when held.
+  const i = !s && !canUnlink && !panel ? holdAt(g.map, g.city.mask, p) : -1
+  const wheel = CHANGES[g.map][i]
+  if ((panel || wheel) && spent(g, p.team)) {
     p.action = 'The city has had enough from you tonight'
     p.interact = 0
     return
   }
-  p.action = s ? 'Link ' + s.id : canUnlink ? 'Unlink ' + g.device.site : panel ? 'Move tram east' : ''
+  p.action = s ? 'Link ' + s.id : canUnlink ? 'Unlink ' + g.device.site : panel ? 'Move tram east' : wheel?.prompt ?? ''
   if (!p.action || !p.grounded || !input.interact || Math.hypot(p.vx, p.vz) > 1.15) {
     p.interact = 0
     return
   }
   p.reload = 0
-  p.interact += dt / (panel ? TRAM_HOLD : s ? RULES.link : RULES.unlink)
+  p.interact += dt / (panel ? TRAM_HOLD : wheel ? wheel.trigger.hold.seconds : s ? RULES.link : RULES.unlink)
   if (p.interact < 1 - 1e-8) return
   p.interact = 0
   p.action = ''
@@ -505,6 +509,7 @@ function objective(g, p, input, dt) {
     event(g, { type: 'tram', id: p.id })
     return
   }
+  if (wheel) return change(g, i, p)
   award(p, RULES.linkPay)
   if (s) {
     g.calls = {}

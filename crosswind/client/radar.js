@@ -244,6 +244,15 @@ function drawChanges(ctx, mask) {
   done.sort((a, b) => Number(b.kind === 'dark') - Number(a.kind === 'dark'))
   for (const { kind, zone } of done) {
     const [fill, edge] = changeInk[kind]
+    if (zone.r) {
+      circle(ctx, mapX(zone.x), mapZ(zone.z), zone.r * scale)
+      ctx.fillStyle = fill
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.strokeStyle = edge
+      ctx.stroke()
+      continue
+    }
     const x = mapX(zone.minX), y = mapZ(zone.minZ)
     const w = (zone.maxX - zone.minX) * scale, h = (zone.maxZ - zone.minZ) * scale
     ctx.fillStyle = fill

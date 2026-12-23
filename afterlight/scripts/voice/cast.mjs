@@ -4,6 +4,7 @@ import { nodes } from '../../src/story/index.js';
 // Owner heard Mara, Teo, Sil, Ines, Oda. The rest: Maya1 where feeling shows, Qwen3 where the person holds it in.
 const MAYA = new Set(['Mara', 'Teo', 'Sil', 'Mrs Pike', 'Porter', 'Bride', 'Nurse', 'Old man', 'Aboard the Mercy']);
 const TAPE_LAST_WORDS = 12;
+const MAIN = new Set(['Mara', 'Teo', 'Sil', 'Ines', 'Oda']);
 const tags = new Map(readFileSync(new URL('maya-tags.txt', import.meta.url), 'utf8').split('\n').filter(l => /^\d/.test(l))
   .map(l => { const [n, tag, where] = l.split('|'); return [+n, [tag, where.trim()]]; }));
 const rows = JSON.parse(readFileSync(process.argv[2], 'utf8'));
@@ -17,8 +18,9 @@ for (const s of nodes) for (const r of rows) {
 for (const r of rows) {
   r.engine = r.n === TAPE_LAST_WORDS || MAYA.has(r.speaker) ? 'maya1' : 'qwen3';
   const at = (uses.get(r.id) ?? []).map(id => scenes.get(id));
-  const opening = at.some(s => s.chapter <= 4), ending = at.some(s => s.ending);
-  r.priority = r.n === TAPE_LAST_WORDS ? 0 : opening && ['Mara', 'Teo'].includes(r.speaker) ? 1 : ending ? 2 : opening ? 3 : 4;
+  // Render order: the tape, the first chapter, the endings, the rest. Minor roles come last: they are the ones that may be missed.
+  r.priority = r.n === TAPE_LAST_WORDS ? 0 : at.some(s => s.chapter === 1) ? 1 : !MAIN.has(r.speaker) ? 5
+    : at.some(s => s.ending) ? 2 : at.some(s => s.chapter <= 4) ? 3 : 4;
   r.tag = tags.get(r.n) ?? null;
 }
 writeFileSync(process.argv[2], JSON.stringify(rows));

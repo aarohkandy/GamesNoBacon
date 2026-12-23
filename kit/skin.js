@@ -266,9 +266,10 @@ float dots(vec3 p, float cell, float seed, float density){
   for(int i=0;i<8;i++){
     vec3 c = b + vec3(i&1, (i>>1)&1, (i>>2)&1);
     vec4 h = fract(sin(vec4(dot(c,vec3(127.1,311.7,74.7)), dot(c,vec3(269.5,183.3,246.1)), dot(c,vec3(113.5,271.9,124.6)), dot(c,vec3(419.2,371.9,93.7))) + seed) * 43758.5453);
-    if(h.w > density) continue;
-    float r = mix(.13,.4, fract(h.w*37.));
-    v = max(v, smoothstep(r, r*.4, length(q - c - .5 - (h.xyz-.5)*.45)) * (.3+.7*fract(h.w*91.)));
+    if(h.w > density*.67) continue;
+    float r = mix(.13,.5, fract(h.w*37.)), s = fract(h.w*91.);
+    float edge = fract(h.w*53.) < .25 ? .45 : -.45; // a few are crisp, most are blurred
+    v = max(v, smoothstep(r, r*edge, length(q - c - .5 - (h.xyz-.5)*.45)) * (.18+.82*s*s));
   }
   return v;
 }
@@ -360,8 +361,8 @@ base *= 1. + max(creaseH*front*260., -.16); // shade from the relief, never a dr
 if(uFreckle>0.){
   float fx = length(vec2(m.x/.052, (vRest.y - (uNose.y+.022))/.028));
   float where = (exp(-fx*fx*.8) + .12*smoothstep(uEye.y+.018, uEye.y+.04, vRest.y)) * smoothstep(uEye.z-.075, uEye.z-.03, vRest.z) * (1.-lip) * (1.-lid*.7);
-  float dot1 = dots(vRest, .0034, 3., where*.85), dot2 = dots(vRest, .0019, 17., where*.7);
-  base = mix(base, base*vec3(.72,.52,.38), saturate(max(dot1, dot2*.75) * uFreckle));
+  float dot1 = dots(vRest, .0036, 3., where), dot2 = dots(vRest, .0022, 17., where*.9);
+  base = mix(base, base*vec3(.66,.45,.31), saturate(max(dot1, dot2*.85) * uFreckle * 1.35));
 }
 base *= mix(vec3(1.), vec3(.8,.66,.55), smoothstep(.6,.85,TRI(11.3).b) * smoothstep(.4,.75,TRI(29.).a) * uSpots * (1.-lip));
 base *= mix(vec3(1.), vec3(1.14,.8,.74), saturate(noseRed*.25 + cheek) * uRuddy * (.4 + 1.2*smoothstep(.35,.7,TRI(29.).b)));
@@ -550,14 +551,14 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   vec3 hit = vEye + r*max(0., (plane - vEye.z)/min(r.z,-.05));
   float rr = length(hit.xy)/irisR, a = atan(hit.y, hit.x)/6.2831853;
   float fibre = texture(uDetail, vec2(a*9., rr*.35)).b*.6 + texture(uDetail, vec2(a*23.+.3, rr*.9)).b*.4;
-  vec3 iris = uIris * (.45 + 1.9*smoothstep(.3,.72,fibre));
+  vec3 iris = uIris * (.75 + 2.4*smoothstep(.3,.72,fibre));
   iris = mix(iris, vec3(.2,.11,.035)*(.5+fibre), smoothstep(.62,.38,rr)*.6); // amber collar round the pupil
   iris *= 1. + .5*line2(rr-.46,.05);
   iris *= mix(1., .16, smoothstep(.74,1.,rr)); // limbal ring
   iris *= smoothstep(uPupil-.035, uPupil+.035, rr);
   iris *= 1. + .55*clamp(dot(hit.xy/irisR, vec2(-.35,-.8)),-1.,1.); // light pools opposite the source
   float side = abs(vEye.x)/uR;
-  vec3 white = vec3(.43,.41,.4) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
+  vec3 white = vec3(.56,.54,.53) * (.82 + .3*texture(uDetail, vEye.xy*37.).a);
   white = mix(white, vec3(.36,.2,.16), smoothstep(.45,.95,side)*.6);
   float v1 = texture(uDetail, vec2(vEye.x*26., vEye.y*95.)+vec2(texture(uDetail,vEye.xy*55.).a*.35)).b;
   white = mix(white, vec3(.3,.07,.055), smoothstep(.028,.0, abs(v1-.5)) * smoothstep(.35,.9,side) * (.3+uRed));
@@ -570,7 +571,7 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   float x = vFixed.x;
   float top = uTop.x + uTop.y*x + uTop.z*x*x, bottom = uBottom.x + uBottom.y*x + uBottom.z*x*x;
   float lidY = mix(top, bottom, uBlink);
-  gLid = mix(.2, 1., smoothstep(-.001, .0062, lidY - vFixed.y)) * mix(.82, 1., smoothstep(-.0003,.0016, vFixed.y - bottom));
+  gLid = mix(.34, 1., smoothstep(-.001, .0062, lidY - vFixed.y)) * mix(.82, 1., smoothstep(-.0003,.0016, vFixed.y - bottom));
   gLid *= mix(1., .7, smoothstep(.55,1., abs(x)/uR));
   diffuseColor.rgb *= gLid;
 }`)
@@ -579,20 +580,23 @@ varying vec3 vEye, vFixed, vCam, vCatch; float gLid;`)
   vec3 L = normalize(vCatch + vViewPosition);
   vec3 R = reflect(-normalize(vViewPosition), normal);
   float d = dot(R, L);
-  float glint = .6*smoothstep(.9955,.998,d) + .03*smoothstep(.96,.999,d);
-  vec3 sky = normalize(vec3(-.45,.55,.7));
-  float glint2 = .25*smoothstep(.996,.999,dot(R, sky));
-  outgoingLight = outgoingLight*mix(.4,1.,gLid) + (uCatchColor*glint + vec3(.12,.18,.28)*glint2)*mix(.45,1.,gLid);
+  vec3 right = normalize(cross(L, vec3(0.,1.,0.))), up = cross(right, L);
+  vec2 w = vec2(dot(R, right), dot(R, up));
+  float pane = smoothstep(.13,.085, abs(w.x)) * smoothstep(.17,.12, abs(w.y)) * step(0., d); // the window the key stands for
+  pane *= 1. - .6*smoothstep(.018,.006, abs(w.x)); // its bar
+  // lamps and reflections are not mirrored in the eye: only this one shape, over matte colour
+  outgoingLight = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse)*1.15*mix(.45,1.,gLid)
+    + (uCatchColor*(.42*pane + .012*smoothstep(.9,.999,d)))*mix(.45,1.,gLid);
 }
 #include <opaque_fragment>`)
       .replace('void main() {', 'float line2(float d,float w){ return exp(-d*d/(w*w)); }\nvoid main() {')
   }
-  material.customProgramCacheKey = () => 'face-eye-1'
+  material.customProgramCacheKey = () => 'face-eye-2'
   return material
 }
 
 // ---------------------------------------------------------------- hair
-export function hairMaterial(source, color, strands, eye, hd = false, aux = null) {
+export function hairMaterial(source, color, strands, eye, hd = false, aux = null, cap = false) {
   const material = new THREE.MeshStandardMaterial({
     map: strands ? null : source.map, color: strands ? 0xffffff : source.color, vertexColors: strands,
     roughness: .6, side: THREE.DoubleSide, alphaToCoverage: true, envMapIntensity: .15
@@ -603,6 +607,10 @@ export function hairMaterial(source, color, strands, eye, hd = false, aux = null
     shader.uniforms.uFringe = { value: eye ?? V(0, -99, 0) }
     if (aux) { shader.uniforms.uAux = { value: aux }; shader.fragmentShader = '#define HAIR_AUX\nuniform sampler2D uAux;\n' + shader.fragmentShader }
     if (hd) shader.fragmentShader = '#define HAIR_HD\n' + shader.fragmentShader
+    if (cap) {
+      shader.vertexShader = 'attribute float aEdge; varying float vEdge;\n' + shader.vertexShader.replace('void main() {', 'void main() { vEdge = aEdge;')
+      shader.fragmentShader = '#define HAIR_CAP\nvarying float vEdge;\n' + shader.fragmentShader
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aFlow; varying vec3 vFlow; varying vec3 vHairRest;')
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
@@ -648,6 +656,10 @@ gStrand = .5;
   diffuseColor.a = saturate(diffuseColor.a*(1.+level*.18) * mix(.25+1.5*a, 1., solid));
   diffuseColor.rgb *= .6 + .8*gStrand;
 #endif
+#ifdef HAIR_CAP
+  { float n = fract(sin(dot(floor(vHairRest*1100.), vec3(12.99,78.23,37.72)))*43758.5453);
+    diffuseColor.a *= smoothstep(0., .016, vEdge - .007*n) ; }
+#endif
   vec3 f = vHairRest - uFringe; // ragged ends where the fringe was cut
   float infront = smoothstep(-.016,-.004,f.z) * smoothstep(.068,.05,abs(f.x)) * step(-.1,f.y);
   diffuseColor.a *= 1. - infront*smoothstep(.031+.012*a, .026+.012*a, f.y);
@@ -655,7 +667,7 @@ gStrand = .5;
 #endif`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (dot(normal, vViewPosition) < 0.) normal = -normal;')
   }
-  material.customProgramCacheKey = () => 'face-hair-1' + strands + hd + !!aux
+  material.customProgramCacheKey = () => 'face-hair-1' + strands + hd + !!aux + cap
   return material
 }
 
@@ -669,6 +681,25 @@ function trimFringe(geometry, E) {
     if (!(sum.z > E.z - .006 && Math.abs(sum.x - E.x) < .056 && sum.y < E.y + .019 && sum.y > E.y - .1)) keep.push(src[t], src[t + 1], src[t + 2])
   }
   geometry.setIndex(keep)
+}
+
+// how far each vertex is from the open edge of a shell, in metres
+function edgeDistance(geometry) {
+  const p = geometry.attributes.position, index = geometry.index.array, id = [], seen = new Map(), used = new Map()
+  for (let i = 0; i < p.count; i++) { // seams split vertices: weld by position
+    const key = `${p.getX(i).toFixed(5)},${p.getY(i).toFixed(5)},${p.getZ(i).toFixed(5)}`
+    if (!seen.has(key)) seen.set(key, i)
+    id.push(seen.get(key))
+  }
+  for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = id[index[t + k]], b = id[index[t + (k + 1) % 3]], key = a < b ? a + ':' + b : b + ':' + a
+    used.set(key, (used.get(key) ?? 0) + 1)
+  }
+  const rim = new Set()
+  for (const [key, n] of used) if (n === 1) key.split(':').forEach(v => rim.add(+v))
+  const edge = [...rim].map(i => V().fromBufferAttribute(p, i)), out = new Float32Array(p.count).fill(1), v = V()
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const e of edge) out[i] = Math.min(out[i], v.distanceTo(e)) }
+  return new THREE.BufferAttribute(out, 1)
 }
 
 // strand direction = the V axis of the card UVs
@@ -735,7 +766,7 @@ export function ribbons(list, width, segments = 4, pointed = false) {
     const base = position.length / 3
     side.crossVectors(s.dir, s.normal).normalize()
     for (let i = 0; i <= segments; i++) {
-      const t = i / segments, w = width * (pointed ? Math.sin(Math.PI * (.1 + .88 * t)) : 1 - t * .85) * .5
+      const t = i / segments, w = (s.thin ?? 1) * width * (pointed ? Math.sin(Math.PI * (.1 + .88 * t)) : 1 - t * .85) * .5
       point.copy(s.root).addScaledVector(s.dir, s.length * t).addScaledVector(s.bend, t * t * s.length)
       tangent.copy(s.dir).addScaledVector(s.bend, 2 * t).normalize()
       for (const k of [-1, 1]) {
@@ -841,11 +872,11 @@ function expression(meshes, R) {
 // thin veined see-through skin, tint skin tone (linear multiplier), brow strand colour (linear), fake procedural albedo variation.
 const person = { fake: .35, wet: .06, lines: 1, old: 0, spots: 0, ruddy: 0, stubble: 0, thin: 0, freckles: 0 }
 export const CAST = {
-  sil: { ...person, age: .28, lines: 1.25, freckles: .9, ruddy: .6, iris: 0x383a2a, tint: [1, .92, .84], seed: 7, brow: [.075, .033, .014] },
-  mara: { ...person, age: .2, wet: .12, ruddy: .15, thin: .35, iris: 0x342114, tint: [.99, .94, .9], seed: 3, brow: [.022, .013, .008] },
+  sil: { ...person, age: .28, lines: 1.25, freckles: .9, ruddy: .35, iris: 0x383a2a, tint: [1, .92, .84], seed: 7, brow: [.075, .033, .014] },
+  mara: { ...person, age: .2, wet: .12, ruddy: .15, thin: .35, iris: 0x342114, tint: [.99, .94, .9], seed: 3, brow: [.04, .025, .016] },
   teo: { ...person, age: .08, stubble: .85, ruddy: .3, iris: 0x3b2715, tint: [.97, .9, .83], seed: 5, brow: [.02, .012, .007] },
-  ines: { ...person, age: .72, lines: 1.3, old: .65, spots: .45, thin: .4, iris: 0x56656e, tint: [1.02, .97, .96], seed: 11, brow: [.085, .072, .062] },
-  oda: { ...person, age: 1, lines: 1.8, old: 1, spots: 1, ruddy: .45, thin: 1, iris: 0x3a2a1a, tint: [.98, .9, .83], seed: 9, brow: [.13, .115, .1] }
+  ines: { ...person, age: .72, lines: 1.3, old: .65, spots: .45, thin: .4, iris: 0x56656e, tint: [1.02, .97, .96], seed: 11, brow: [.07, .052, .038] },
+  oda: { ...person, age: 1, lines: 1.8, old: 1, spots: 1, ruddy: .45, thin: 1, iris: 0x3a2a1a, tint: [.98, .9, .83], seed: 9, brow: [.1, .08, .062] }
 }
 
 export function createFace(model, options = {}) {
@@ -958,7 +989,9 @@ export function createFace(model, options = {}) {
       aux = own(new THREE.TextureLoader().load(new URL(source.userData.hdMaps.aux, new URL(base, globalThis.location?.href)).href))
       aux.flipY = false
     }
-    mesh.material = own(hairMaterial(source, source.color, false, hd ? undefined : A.E, hd, aux))
+    const cap = hd && /scalp/.test(source.name)
+    if (cap) g.setAttribute('aEdge', edgeDistance(g))
+    mesh.material = own(hairMaterial(source, source.color, false, hd ? undefined : A.E, hd, aux, cap))
     mesh.receiveShadow = true
     mesh.castShadow = !hd || /scalp/.test(mesh.material.name) // thin high-detail cards cast a speckled shadow across the temples
     if (hd) continue
@@ -1000,9 +1033,12 @@ export function createFace(model, options = {}) {
   const browStrands = []
   for (const mesh of [...named('brows_'), ...named('mybrows_')]) {
     const source = mesh.material, ribbon = !source.map, sample = ribbon ? () => [1, 1, 1, 1] : pixelsOf(source.map), g = mesh.geometry
-    const picked = scatter(mesh, ribbon ? 3600 : 2200, .4, R, sample)
+    let picked = scatter(mesh, ribbon ? 3900 : 2200, .4, R, sample)
     if (!picked.length) continue
     const normals = g.attributes.normal
+    const innerMost = ribbon ? picked.reduce((m, s) => Math.min(m, Math.abs(s.point.x - A.E.x)), 1) : 0
+    const fade = s => ribbon ? smoothstep(Math.abs(s.point.x - A.E.x) - innerMost, -.002, .014) : 1
+    if (ribbon) picked = picked.filter(s => R() < .1 + .9 * fade(s))
     const c = new THREE.Color()
     for (const s of picked) { c.r += s.texel[0]; c.g += s.texel[1]; c.b += s.texel[2] }
     c.multiplyScalar(1 / picked.length).convertSRGBToLinear().multiply(source.color).multiplyScalar(ribbon ? 1.5 : 1.15).add(new THREE.Color(.022, .012, .006))
@@ -1019,7 +1055,7 @@ export function createFace(model, options = {}) {
       dir.addScaledVector(n, -dir.dot(n)).normalize().addScaledVector(n, .12).normalize()
       const shade = .55 + R() * R() * 1.3
       const tail = smoothstep(ax, .04, .058)
-      return { root: s.point.clone().addScaledVector(n, .0005).sub(A.E), normal: n, dir, length: (.0018 + R() * .0058) * (1 - inner * .25) * (1 - tail * .55),
+      return { root: s.point.clone().addScaledVector(n, .0005).sub(A.E), normal: n, dir, length: (.0018 + R() * .0058) * (1 - inner * .25) * (1 - tail * .55) * (.4 + .6 * fade(s)), thin: .45 + .55 * fade(s),
         bend: V(0, -.18 * R(), 0), color: [c.r * shade, c.g * shade, c.b * shade], source: s }
     })
     if (browColor) for (const s of list) { const k = s.color[0] / Math.max(c.r, 1e-4); s.color = browColor.map(v => v * clamp(k, .6, 1.7)) }
@@ -1119,7 +1155,9 @@ export function createFace(model, options = {}) {
 // light for hair and shoulders. No coloured rims. const look = createLookLight(scene, { head }); face.lamp(look.lamp)
 // `head` is the point between the eyes. lite: three lights and one 512 shadow, for faces that are not the close-up.
 // Use with renderer exposure 1.15, scene.environmentIntensity .45, lens bloom { strength: .02, threshold: 1.2 }.
-export function createLookLight(parent, { head = V(0, 1.6, 0), facing = V(0, 0, 1), side = 1, intensity = 1, lite = false, shadows = true } = {}) {
+// Inside a warm lit set (the wheelhouse): intensity .9, color 0xd4deee, exposure .75, and dim the set's lamps to half
+// for the close-up, or its tungsten paints the whole face orange.
+export function createLookLight(parent, { head = V(0, 1.6, 0), facing = V(0, 0, 1), side = 1, intensity = 1, lite = false, shadows = true, color = 0xf0e4d4 } = {}) {
   const group = new THREE.Group(), lights = []
   parent.add(group)
   const yaw = Math.atan2(facing.x, facing.z)
@@ -1138,9 +1176,9 @@ export function createLookLight(parent, { head = V(0, 1.6, 0), facing = V(0, 0, 
     lights.push(l)
     return l
   }
-  const key = spot(0xf0e4d4, lite ? 4.6 : 2.7, .98, 1.15, .4, .45, true)
-  if (!lite) { spot(0xf0e4d4, 1, .7, 1.15, .58); spot(0xe8e0d6, 1, 1.25, 1.15, .2) } // widen the source
-  spot(0xb8b8bc, .85, -.75, 1.25, .02, .6) // shadow side
+  const key = spot(color, lite ? 4.6 : 2.7, .98, 1.15, .4, .45, true)
+  if (!lite) { spot(color, 1, .7, 1.15, .58); spot(color, 1, 1.25, 1.15, .2) } // widen the source
+  spot(0xb4bac4, 1.15, -.75, 1.25, .02, .6) // shadow side
   spot(0xc6c4c0, 1.1, 2.55, 1.0, .6, .45) // hair and shoulders, from above, not an outline
   if (!lite) { const sky = new THREE.HemisphereLight(0x8d94a0, 0x2a221c, .3 * intensity); group.add(sky); lights.push(sky) }
   const lamp = V()

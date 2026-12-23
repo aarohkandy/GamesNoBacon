@@ -113,54 +113,57 @@ def contact(p, w):
     for i in (B1 - 1, B2 - 1, BREAK + 3):
         p.roll(i * BAR + 6, 6, .2, .85, 2)
     p.hit('crash', A3 * BAR, .8)
+    # the break: somebody is beating the fire alarm, and the trombone slides off his chair
+    for k in range(18):
+        p.hit('anvil', (BREAK + 2) * BAR + k * (2 if k < 6 else 1) + (0 if k < 6 else 6), .45 + .03 * k, .8)
+    for bar, a in ((0, 'G3'), (1, 'G#3'), (2, 'B3'), (3, 'D4')):
+        lead.note((BREAK + bar) * BAR + 6, note(a), 5, .8, '~\\')
 
 
 def quiet(p, w):
-    bass, arco, lead = w('pizz'), w('arco'), w('growl', rasp=.3, gain=.6, pan=.15)
-    reeds = [w('reed'), w('reed', pan=-.25), w('reed', pan=.4)]
-    cellos = w('cellos')
+    bass = w('pizz', gain=1.15)
+    lead = w('growl', rasp=.35, gain=.62, pan=.15)
+    mate = w('bassoon', gain=.55, pan=-.35)
     for i, sym in enumerate(CHORDS):
         at = i * BAR
-        root = near(chord(sym)[0], 36)
-        # the riff with most of it left out
-        bass.note(at, root, 3, .42)
-        if i % 2:
-            bass.note(at + 9, root + 10, 2, .3)
-            bass.note(at + 11, root + 7, 1, .28)
-        arco.note(at, root, 11.6, .28)
+        r, pcs = chord(sym)
+        root = near(r, 36)
+        third = (pcs[1] - r) % 12
+        # the riff on tiptoe: one note to a beat, the pickup into the next bar
+        for beat, step, v in ((0, 0, .46), (3, third, .3), (6, 7, .38), (9, 10, .28), (11, 7, .26)):
+            if i % 4 == 3 and beat > 6:
+                continue
+            bass.note(at + beat, root + step, 2.5 if beat != 11 else 1, v)
+        if i % 8 == 7:
+            mate.note(at + 6, root + 12, 2, .3, '.')
+            mate.note(at + 9, root + 13, 3, .34, '\\')
         if i % 8 == 6:
-            p.hit('bowed', at, .7, 1)
-    for i, n_bars, sym in spans(CHORDS):
-        for who, n in zip(reeds, voicing(sym, 53)):
-            who.note(i * BAR, n, n_bars * BAR - 1, .3)
-        if n_bars == 2:
-            cellos.note(i * BAR, voicing(sym, 50)[2], 22, .3)
-    # a trombone trying the tune to himself, a phrase now and then
+            p.hit('bowed', at, .6, .8)
+        if i in (A2 - 2, B2 - 2):
+            p.whistle(at, 'Fall', .45, .55, pan=.5, cut=1300)
     notes, _ = parse(A, BAR)
     for start, bars in ((A1, (0, 1)), (A2 + 4, (4, 5)), (A3 + 2, (2, 3))):
         for beat, n, dur, flags in notes:
             if int(beat // BAR) in bars:
-                lead.note(start * BAR + beat - bars[0] * BAR, n, dur, .38, flags.replace('>', ''))
+                lead.note(start * BAR + beat - bars[0] * BAR, n, dur, .4, flags.replace('>', ''))
 
 
 def last(p, w):
-    arco, horn = w('arco'), w('horn', pan=.1, gain=1.3)
-    trems = [w('trem'), w('trem', pan=-.3)]
-    bass = w('pizz')
+    arco, horn = w('arco'), w('horn', pan=.1, gain=1.35)
+    low = [w('cellos', gain=.8), w('cellos', gain=.7, pan=-.3)]
     for i, sym in enumerate(CHORDS):
         at = i * BAR
         root = near(chord(sym)[0], 36)
-        # a heart, not a drum kit
+        # a heart, not a drum kit: two thuds a bar
         p.hit('bassdrum', at, .45, .9, cut=350)
         p.hit('bassdrum', at + 2, .25, .7, cut=300)
         arco.note(at, root, 11.6, .36)
-        bass.note(at + 6, root, 4, .34)
-
+    for i, n_bars, sym in spans(CHORDS):
+        if i % 4 >= 2:
+            for who, n in zip(low, voicing(sym, 49, 2)):
+                who.note(i * BAR, n, n_bars * BAR - 1, .28)
     # the strike song's hook, in the minor, very far off
     hook = 'r:6 G3:3 G3:3 | D#4:9 C4:3 | r:6 G#3:3 G#3:3 | F4:3 D#4:9\\ |'
-    for i, n_bars, sym in spans(CHORDS):
-        for who, n in zip(trems, voicing(sym, 52, 2)):
-            who.note(i * BAR, n, n_bars * BAR - 1, .3 + .12 * (i % 8 >= 4))
     for start in (A1, A2, A3):
         horn.line(start * BAR, hook, .42, bar=BAR)
 

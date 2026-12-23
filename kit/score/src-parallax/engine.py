@@ -351,7 +351,8 @@ def export(game, name, x, lufs=-22., *, pad=0., bitrate='112k', loop=True):
     sf.write(wav, x, SR, subtype='FLOAT')
     m4a = d / (name + '.m4a')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav), '-c:a', 'aac', '-b:a', bitrate,
-                    '-movflags', '+faststart', str(m4a)], check=True)
+                    # the edit list is kept in movie ticks: at the default 1000 a loop loses samples in Chromium
+                    '-movie_timescale', str(SR), '-movflags', '+faststart', str(m4a)], check=True)
     meta = {'file': name + '.m4a', 'loop': loop, 'length': round(length, 5), 'start': pad if loop else 0}
     man = d / 'manifest.json'
     data = json.loads(man.read_text()) if man.exists() else {'stems': {}}

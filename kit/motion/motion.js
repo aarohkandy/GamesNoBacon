@@ -48,7 +48,7 @@ function armOut(rest, model) {
   const half = Math.abs(rest.upperarm_l?.p.x ?? .2);
   let coat = false;
   model.traverse(o => { if (/coat_skirt/.test(o.name)) coat = true; });
-  return Math.max(0, (.2 - half) * 110) + (coat ? 5 : 0);
+  return Math.max(0, (.2 - half) * 110) + (coat ? 9 : 0);
 }
 
 const cache = new WeakMap();
@@ -157,7 +157,7 @@ function basis(along, across) {
 }
 
 const UPPER = /^(spine|neck|head|clavicle|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/;
-const LOCO = ['walk', 'walk_slow', 'run', 'run_back', 'walk_back', 'strafe_l', 'strafe_r', 'run_l', 'run_r', 'crouch_walk', 'dark_walk'];
+const LOCO = ['walk', 'walk_slow', 'run', 'run_back', 'walk_back', 'strafe_l', 'strafe_r', 'run_l', 'run_r', 'crouch_walk', 'dark_walk', 'walk_sad', 'carry_walk', 'careful_walk', 'grope_walk'];
 
 export class Motion {
   constructor(model, lib) {

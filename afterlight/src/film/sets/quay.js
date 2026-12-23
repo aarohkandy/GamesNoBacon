@@ -22,8 +22,8 @@ export default async function quay(kit) {
   const fog = new T.FogExp2(0x111c28, .015);
 
   // Setts, wet, with puddles that mirror the lamps.
-  L.wet(kit.pbr('cobble', 'cobblestone_floor_08', 2.3, { color: 0x6f6a62, normal: 1.6 }), { time }, groundMirror);
-  L.wet(kit.pbr('coping', 'rustic_stone_wall_02', 1.6, { color: 0x77726a, normal: 1.2 }), { time }, null, { puddles: .8 });
+  L.wet(kit.pbr('cobble', 'cobblestone_floor_08', 2.3, { mean: [.075, .07, .062], normal: 1.6 }), { time }, groundMirror);
+  L.wet(kit.pbr('coping', 'rustic_stone_wall_02', 1.6, { mean: [.12, .11, .096], normal: 1.2 }), { time }, null, { puddles: .8 });
   batch.add('cobble', new T.PlaneGeometry(9.2, 38).rotateX(-PI / 2), { p: [-1.6, 0, -6.6] });
   for (let z = 12.4; z > -25.6; z -= 1.14) batch.add('coping', box(.52, .2, 1.1), { p: [3.3 + r() * .02, -.05 + r() * .012, z - .57], tint: r() < .3 ? 0xb0aaa0 : 0xffffff });
   for (let x = -6.2; x < 3.2; x += 1.1) batch.add('coping', box(1.06, .2, .52), { p: [x + .55, -.05 + r() * .012, -25.75] });

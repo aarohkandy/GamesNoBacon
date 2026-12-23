@@ -30,8 +30,7 @@ const result = await page.evaluate(async () => {
     const score = createScore(ctx, base);
     await score.load();
     // every piece decoded before the clock starts, so set() starts exactly where it is asked to
-    for (const name of Object.keys(man.pieces)) { await score.set(name); }
-    score.stop(.001);
+    for (const name of Object.keys(man.pieces)) await score.preload(name);
     events.sort((a, b) => a[0] - b[0]);
     const groups = new Map();
     for (const [t, f] of events) {
@@ -49,6 +48,19 @@ const result = await page.evaluate(async () => {
     return {peakDb: +(20 * Math.log10(peak)).toFixed(1), rmsDb: +(10 * Math.log10(sum / l.length)).toFixed(1)};
   };
 
+  // ---- what Chromium actually decodes: long enough, and no step where a loop comes round
+  const seams = [], probe = new OfflineAudioContext(2, 128, 44100);
+  for (const [name, s] of Object.entries(man.stems)) {
+    if (!s.loop) continue;
+    const audio = await probe.decodeAudioData(await (await fetch(new URL(s.file, base))).arrayBuffer());
+    const a = Math.round(s.start * 44100), b = a + Math.round(s.length * 44100);
+    const x = audio.getChannelData(0);
+    let step = 0;
+    for (let i = -2205; i < 2205; i++) step = Math.max(step, Math.abs(x[b + i] - x[b + i - 1]), Math.abs(x[a + i + 1] - x[a + i]));
+    const jump = Math.abs(x[b - 1] - x[a]);
+    seams.push({name, short: audio.length < b, jump: +(jump / (step + 1e-9)).toFixed(2)});
+  }
+
   // ---- the performance: a player throwing light in the rhythm of the tune
   const beat = 60 / 84, t0 = 2.03;
   const at = (bar, b) => t0 + ((bar - 1) * 4 + b) * beat;
@@ -61,7 +73,9 @@ const result = await page.evaluate(async () => {
   const events = [[.05, (s) => s.charge()], [t0 - .03, async (s) => { await s.set('main'); }]];
   for (let bar = 1; bar <= 16; bar++) {
     for (const [b, power] of THEME[(bar - 1) % 8]) {
-      events.push([Math.max(t0 - .02, at(bar, b) - .09), (s) => s.burst(power)]);
+      // a careful first street, a confident last one
+      const held = bar <= 4 ? Math.min(power, .5) * (power > .5 ? 1 : .6) : bar <= 8 ? Math.min(power, .6) : power;
+      events.push([Math.max(t0 - .02, at(bar, b) - .09), (s) => s.burst(held)]);
     }
   }
   const lights = [[3, 2], [5, 3], [7, 4], [9, 5], [11, 6], [13, 7]];
@@ -95,7 +109,8 @@ const result = await page.evaluate(async () => {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return {hands: level(hands), secs: +(n / 44100).toFixed(1), tour: level(all), tourSecs: t + 6,
-    files: Object.keys(man.stems).length, pcm: btoa(bin)};
+    files: Object.keys(man.stems).length, loops: seams.length, short: seams.filter((q) => q.short).map((q) => q.name),
+    worstSeam: seams.sort((p, q) => q.jump - p.jump)[0], pcm: btoa(bin)};
 });
 await mkdir('out/demo', {recursive: true});
 const pcm = Buffer.from(result.pcm, 'base64');

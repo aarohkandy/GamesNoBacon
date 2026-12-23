@@ -18,5 +18,8 @@
     "shared/**/*.js",
     "server/**/*.js",
     "client/**/*.js"
+  ],
+  "exclude": [
+    "client/kit/*.js"
   ]
 }

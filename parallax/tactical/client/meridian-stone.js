@@ -17,6 +17,7 @@ float mFbm(vec2 p){ return mNoise(p)*.55 + mNoise(p*2.7)*.3 + mNoise(p*7.3)*.15;
 export function batch() {
   const parts = []
   return {
+    /** @param {THREE.BufferGeometry} geometry @param {THREE.Matrix4} matrix @param {THREE.ColorRepresentation} [tint] */
     add(geometry, matrix, tint = 0xffffff) {
       let g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
       g.applyMatrix4(matrix)

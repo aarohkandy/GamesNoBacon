@@ -36,7 +36,7 @@ export function lampRain(perLamp) {
       }`,
     fragmentShader: /* glsl */`
       varying float shine;
-      void main() { gl_FragColor = vec4(vec3(1., .78, .52)*shine*.3, 1.); }`
+      void main() { gl_FragColor = vec4(vec3(1., .78, .52)*max(shine, 0.)*.3, 1.); }`
   })
   const mesh = new T.Mesh(geometry, material)
   mesh.name = 'Rain District / lamp rain'

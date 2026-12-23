@@ -99,6 +99,8 @@ function settings(s) {
   renderer?.settings(s.quality)
   sound?.setVolume(s.volume)
   soundscape.setVolume(s.volume)
+  audio.setMix(s)
+  soundscape.setMix(s)
   if (story) audio.setVolume(0)
 }
 
@@ -256,10 +258,11 @@ function ghostHand(kind, dt) {
     ghost = createViewModel(/** @type {THREE.PerspectiveCamera} */ (eyes))
     // Its ember lights would rebuild the hand shaders, and a ghost has none.
     for (const light of ghost.group.children.filter(c => /** @type {any} */ (c).isLight)) light.removeFromParent()
+    const lefts = /** @type {any} */ (ghost).lefts = []
     ghost.ready.then(() => ghost.group.traverse(node => {
       const mesh = /** @type {any} */ (node)
       if (!mesh.isSkinnedMesh) return
-      if (/_L$/.test(mesh.name)) { mesh.visible = false; return }
+      if (/_L$/.test(mesh.name)) lefts.push(mesh)
       Object.assign(mesh.material, { transparent: true, opacity: .42, depthWrite: false })
       mesh.material.emissive.set(0x8fa6c8)
       mesh.material.emissiveIntensity = .55
@@ -273,9 +276,15 @@ function ghostHand(kind, dt) {
   else if (kind === 'open') hand.open = ease((k - .55) / .1)
   else if (kind === 'palm') hand.shield = k > .3
   else if (kind === 'give') hand.open = ease((k - .3) / .6)
-  else hand.present = k > .4
+  else if (kind === 'join') {
+    // Both fists together, then thrown open.
+    hand.open = ease((k - .6) / .1)
+    hand.aim = { yaw: .2, pitch: .25 }
+  } else hand.present = k > .4
+  const left = kind === 'join' ? { ...hand, aim: { yaw: -.2, pitch: .25 } } : idleHand()
+  for (const mesh of /** @type {any} */ (ghost).lefts) mesh.visible = kind === 'join'
   ghost.group.visible = true
-  ghost.update({ light: { left: idleHand(), right: hand, lean: 0, lostMs: 0 }, time: ghostTime, alive: true }, dt)
+  ghost.update({ light: { left, right: hand, lean: 0, lostMs: 0 }, time: ghostTime, alive: true }, dt)
 }
 
 function storyFrame(dt, now) {
@@ -291,10 +300,11 @@ function storyFrame(dt, now) {
   soundscape.update(renderer.world.camera, dt, crew, story.run.state.phase, view.light)
   const line = ui.paintStory(dt, view)
   if (line) sound.radio(line.text, line.who)
-  const beat = line && BEATS.find(b => b.line === line)
+  const beat = line && BEATS.find(b => b.line === line || b.mouse === line)
   if (beat) hint((story.camera ? HANDS : HINTS)[beat.id] || '')
   if (story.camera && view.ghost) hint(CAMERA_HELP[view.ghost] || '')
   if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
+  if (view.teach) hint(story.camera ? 'Close both fists together, hold, then open' : 'Hold the left button and Space together, then let go')
   reticle.hidden = story.camera
   if (++story.frames === 2) ui.veil('')
 }
@@ -308,12 +318,12 @@ let titleTime = 0, held = 0, thrown = false
 // The title's own weather: a low cool sky, wet stone catching it and the near
 // lamps burning. The night itself is darker, so everything is put back on leaving.
 const LOOK = {
-  sky: 0x222f45, fog: 0x202a3c, density: .013, hemi: 1.35, env: 1, key: .7, rim: .45, spill: 70,
+  sky: 0x222f45, fog: 0x202a3c, density: .015, hemi: .8, env: .6, key: .45, rim: .35, spill: 60,
   lamps: [1, 3, 4, 22, 25]
 }
 // The gathering fist's light, thrown onto the cobbles and the tram. Added once, so no shader rebuild later.
 const spill = new THREE.PointLight(0xff5c22, 0, 17, 1.2)
-let daylight = null, litFor
+let daylight = null, litFor, upstairs
 function titleLight(on) {
   const { scene } = renderer.world
   const lights = scene.children.filter(l => /** @type {any} */ (l).isHemisphereLight || /** @type {any} */ (l).isDirectionalLight)
@@ -344,6 +354,9 @@ function titleLight(on) {
     titleWindows(scene, [])
     lightWindows(scene, TITLE, TITLE.yaw, earnedWindows(loadSave(localStorage).windows), .95)
   }
+  // Someone upstairs, top left, who lights a lamp now and then.
+  upstairs ??= lightWindows(scene, TITLE, TITLE.yaw + .62, 2, .4)
+  if (!on) for (const w of upstairs) w.mesh.visible = false
   for (const l of /** @type {any[]} */ (lights)) l.intensity = l.isHemisphereLight ? LOOK.hemi : l.castShadow ? LOOK.key : LOOK.rim
   scene.environmentIntensity = LOOK.env
   sky.set(LOOK.sky)
@@ -362,6 +375,8 @@ function titleFrame(dt) {
   }, dt, { left: hand, right: held && !thrown ? { ...hand, open: 0, charge: held } : hand, lean: 0, lostMs: 0 })
   // After the walk: the district darkens its sky on the very first frame it draws.
   titleLight(true)
+  // one window stays on for a while, the other only drops by
+  upstairs.forEach((w, i) => w.mesh.visible = (titleTime + i * 5) % (13 + i * 4) < 7 - i * 3)
 }
 
 document.addEventListener('keydown', e => {

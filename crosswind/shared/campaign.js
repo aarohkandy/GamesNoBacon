@@ -57,7 +57,13 @@ const PHRASES = {
   hydrant: 'The standpipe is running and the street is under water.',
   chandlery: 'The chandlery is burned through.',
   crane: 'The crane load lies across Dock Lane.',
-  fusebox: 'The avenue is dark.'
+  fusebox: 'The avenue is dark.',
+  shutter: 'The Gallery shutter is down.',
+  column: 'The water column has burst and the yard is ice.',
+  drift: 'The snow ledge lies across Cliff Walk.',
+  net: 'The cargo net is down across the Portico.',
+  sluice: 'The sluice is open and the yard is under water.',
+  bond: 'The bonded store is burned through.'
 }
 
 export const changeText = id => PHRASES[id] ||

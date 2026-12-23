@@ -58,8 +58,10 @@ export function createAmbience(ctx, output, rain) {
   const weather = ctx.createGain()
   const score = ctx.createGain()
   weather.gain.value = score.gain.value = 0
-  weather.connect(output)
-  score.connect(output)
+  // One level each for the settings sliders, after the automated gains.
+  const ambient = ctx.createGain(), music = ctx.createGain()
+  weather.connect(ambient).connect(output)
+  score.connect(music).connect(output)
   weather.gain.setTargetAtTime(0.04, ctx.currentTime, 0.6)
   const color = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.36, 0.13, 0.085, 0.024, 0.019]))
   let bed
@@ -76,7 +78,7 @@ export function createAmbience(ctx, output, rain) {
     loop.start(ctx.currentTime, side < 0 ? 0.1 : 2.8)
   }
 
-  const engine=rain?null:createFlypastAudio(ctx,output,bed)
+  const engine=rain?null:createFlypastAudio(ctx,ambient,bed)
   let active = 0
   let phase = ''
   let urgent = false
@@ -194,10 +196,15 @@ export function createAmbience(ctx, output, rain) {
     cooldown.set(name, t + 0.28)
     const result = name === 'win' || name === 'loss'
     accents[name].forEach((midi, i) => {
-      voice(output, t + i * 0.138, midi, i ? 0.063 : 0.119, i ? (i % 2 ? -0.26 : 0.26) : 0,
+      voice(music, t + i * 0.138, midi, i ? 0.063 : 0.119, i ? (i % 2 ? -0.26 : 0.26) : 0,
         0.011, result ? 0.32 : 0.055, result ? 2.64 : 0.78, i ? 1 : 1.8)
     })
   }
 
-  return { update, accent }
+  function setMix(mix) {
+    ambient.gain.setTargetAtTime(mix.ambience, ctx.currentTime, 0.015)
+    music.gain.setTargetAtTime(mix.music, ctx.currentTime, 0.015)
+  }
+
+  return { update, accent, setMix }
 }

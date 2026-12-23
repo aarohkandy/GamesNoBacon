@@ -452,6 +452,7 @@ export function buildRidge(scene, quality = 'high') {
       case 'bin': crate(b); break
       case 'canopy': canopy(b); break
       case 'plug': break
+      case 'column': break // client/city-changes.js draws the standpipe.
       default: throw new Error('Unexpected Frostline fixture: '+b.kind)
     }
   }

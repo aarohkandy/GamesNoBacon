@@ -1,5 +1,6 @@
 // Metres, seconds, right-handed Y-up. This module runs on client and server.
-import { boxes, bounds, tramShift } from './arena.js'
+import { boxes, bounds, tramShift, ice } from './arena.js'
+import { inZone } from './changes.js'
 import { TRAM_DISTANCE } from './tram.js'
 
 const RADIUS = 0.36
@@ -174,7 +175,9 @@ function sweep(start, other, target, y, height, nearby, alongX) {
 function integrate(p, destX, destZ, dt) {
   const changeX = destX - p.vx, changeZ = destZ - p.vz
   const moving = destX !== 0 || destZ !== 0
-  const acceleration = p.grounded ? (moving ? 43 : 50) : (moving ? 11 : 1)
+  // Ice: a third of the grip, to start, stop or turn.
+  const grip = p.grounded && p.y < .5 && ice.some(z => inZone(z, p)) ? .3 : 1
+  const acceleration = (p.grounded ? (moving ? 43 : 50) : (moving ? 11 : 1)) * grip
   const scale = Math.min(1, acceleration * dt / (Math.hypot(changeX, changeZ) || 1))
   p.vx += changeX * scale
   p.vz += changeZ * scale

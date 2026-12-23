@@ -1,7 +1,7 @@
 // Hits that land: brass hit mark, tram-ticket kill stub, damage smear,
 // last-one-standing plate and the cap that leaves a struck head.
 import * as THREE from 'three'
-import { CHANGES, changed } from '../shared/changes.js'
+import { CHANGES, changed, inZone } from '../shared/changes.js'
 
 const TEAM = { a: 'Ember', b: 'Tide' }
 
@@ -11,8 +11,7 @@ export const bearingTo = (view, source) => Math.atan2(view.x - source.x, view.z 
 // Is this spot inside a change that has happened and is of this kind?
 export function inChange(game, p, kind) {
   if (!game?.city?.mask || p?.x == null) return false
-  return (CHANGES[game.map] ?? []).some(c => c.kind === kind && c.zone && changed(game.city.mask, game.map, c.id) &&
-    p.x >= c.zone.minX && p.x <= c.zone.maxX && p.z >= c.zone.minZ && p.z <= c.zone.maxZ)
+  return (CHANGES[game.map] ?? []).some(c => c.kind === kind && changed(game.city.mask, game.map, c.id) && inZone(c.zone, p))
 }
 
 // What the ticket stub may truthfully say about a kill.

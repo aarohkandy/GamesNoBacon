@@ -250,10 +250,9 @@ function atmosphere(root, bulbs) {
       config.push(mode,radius,height,power*b.strength)
       tint.push(.985,.56+.063*Math.cos(b.phase),.219,b.phase)
     }
-    // A small glow at the glass and a faint cone in the rain; no pasted halo or streak.
-    add(0,.5*s,.5*s,.35)
+    // Only a pin of glow on the glass, no halo or haze cone: a lamp shows by its pool.
+    add(0,.26*s,.26*s,.22)
     add(1,1.96*s,y-b.pavement,.06)
-    add(2,2.52*s,2.78*s,.09,b.pavement)
   }
   const base=new THREE.PlaneGeometry(2,2)
   const geometry=new THREE.InstancedBufferGeometry()
@@ -405,7 +404,7 @@ export function buildLamps(scene,quality='medium') {
   const halos=[false,true].map(avenue => atmosphere(group,bulbs.filter(b => b.avenue===avenue)))
   const animate=faults.map(ends=>faultArc(group,ends,low))
   const lights=Array.from({length:2},()=>{
-    const light=new THREE.PointLight(0xffc486,0,11.25,2)
+    const light=new THREE.PointLight(0xffc084,0,11.25,2)
     light.name='Blackwater / nearby streetlight'
     group.add(light)
     return light
@@ -436,7 +435,7 @@ export function buildLamps(scene,quality='medium') {
       const strength=(1-THREE.MathUtils.smoothstep(distance,72,324))*fade
       light.position.copy(b.at)
       light.position.y-=.157
-      light.intensity=70*b.strength*b.scale*strength
+      light.intensity=125*b.strength*b.scale*strength
     }
   }
   updateLamps.bulbs=bulbs

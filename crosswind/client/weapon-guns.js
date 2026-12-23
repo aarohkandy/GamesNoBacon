@@ -6,7 +6,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { weaponMaterials } from './weapon-surfaces.js'
 
 const repeat = { walnut: [2.6, 9], leather: [11, 11], wool: [9, 9], armA: [9, 9], armB: [9, 9], steel: [5, 5], bright: [5, 5], brass: [6, 6], bakelite: [7, 7] }
-const wear = { steel: 9, bright: 0.8, brass: 0.9, walnut: 1.1, bakelite: 1.1, leather: 0.5 }
+const wear = { steel: 6, bright: 0.8, brass: 0.9, walnut: 2.4, bakelite: 1.1, leather: 0.5 }
 
 export class Build {
   constructor(simple = false) {
@@ -34,8 +34,10 @@ export class Build {
       uv[i * 2 + 1] = v * fv
       const corner = Math.min(1, 2.1 * Math.max(nx * Math.hypot(ny, nz), ny * nz))
       const patch = 0.5 + 0.5 * Math.sin(p.getX(i) * 310 + p.getZ(i) * 57) * Math.sin(p.getY(i) * 190 - p.getZ(i) * 131)
-      const lit = tint * (1 + rub * corner ** 2 * (0.25 + patch))
-      color.fill(lit, i * 3, i * 3 + 3)
+      const worn = rub * corner ** 2 * (0.25 + patch)
+      // Wood wears through to a pale tan rather than a brighter red.
+      const pale = material === 'walnut' ? [1, 1.3, 1.7] : [1, 1, 1]
+      color.set(pale.map(k => tint * (1 + worn * k)), i * 3)
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
     g.setAttribute('color', new THREE.BufferAttribute(color, 3))

@@ -57,8 +57,8 @@ def note_voices(ctx, s, midi):
         s.n('all', 'piano', midi, 1, T, 1.1, .82, 1.3, rev=.3)
         s.n('all', 'glass', midi + 12, 1, T, .7, .5, .12, .3, rev=.5)
     elif ctx == 'rain':
-        s.n('all', 'mbira', midi, 1, T, 1.1, .85, 1.3, rev=.34)
-        s.n('all', 'piano', midi, 1, T, .7, .42, .6, -.2, rev=.34)
+        s.n('all', 'mbira', midi, 1, T, 1.1, .85, 1.0, rev=.34)
+        s.n('all', 'piano', midi, 1, T, .9, .55, .9, -.2, rev=.34)
     elif ctx == 'aphelion':
         s.n('all', 'chimes', midi, 1, T, 1.0, .75, 1.0, rev=.45)
         s.n('all', 'glass', midi, 1, T, .8, .5, .3, -.3, rev=.5)
@@ -66,6 +66,8 @@ def note_voices(ctx, s, midi):
     else:
         s.n('all', 'shout' if midi < m('A#4') else 'shout-a', midi, 1, T, .5, .85, .95, rev=.45)
         s.n('all', 'piano', midi - 12, 1, T, .9, .7, .85, -.2, rev=.35)
+        if midi < m('C4'):    # the men's shout is weakest down here: the piano doubles it in unison
+            s.n('all', 'piano', midi, 1, T, .9, .7, .9, .2, rev=.35)
 
 
 def hits():

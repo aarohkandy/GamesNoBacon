@@ -29,13 +29,13 @@ const pia = text => ({ who: 'Pia', text })
 export const BEATS = Object.freeze([
   { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 0, need: 'raise', auto: 5, hold: 0 },
   { id: 'fist', line: iri('There you are. Close one. Tight.'), min: 0, need: 'fist', auto: 5, hold: 0 },
-  { id: 'release', line: iri("That red is you. Now let go, all at once."), min: 0, need: 'open', auto: 5, hold: 1.2 },
+  { id: 'release', line: iri("That red is you. Now let go, all at once."), mouse: iri('That red is you. Now click, and let it go.'), min: 0, need: 'open', auto: 5, hold: 1.2 },
   { id: 'prybars', line: iri("Crowbars. Don't hurt them. Just make them look away."), min: 3, need: 'open',
-    spawn: [['prybar', -3.4, 17], ['prybar', -.2, 16.6]] },
+    spawn: [['prybar', -3.3, 18], ['prybar', -.6, 17.6]] },
   { id: 'look', line: iri('Forty windows on this quay. Somebody is behind every one.'), min: 4 },
   { id: 'bike', line: iri('The tall one mended my bike when I was nine.'), min: 4 },
-  { id: 'lamp', line: iri('Lamp coming. Hand flat, palm out. Hold it there.'), min: 3, need: 'palm',
-    spawn: [['thrower', -2.6, 17]] },
+  { id: 'lamp', line: iri('Lamp coming. Hand flat, palm out. Hold it there.'), mouse: iri('Lamp coming. Hold the right button. Keep it held.'), min: 3, need: 'palm',
+    spawn: [['thrower', -2.6, 17.5]] },
   { id: 'morrow', line: iri('The Morrow is out in that fog. Forty people, no harbour light.'), min: 5 },
   { id: 'only', line: iri("Those hands are the only light I've got for them."), min: 4 },
   { id: 'shelter', line: iri('Under the tram shelter. Someone small. Go gently.'), min: 4 },
@@ -57,7 +57,7 @@ export function createIntro({ crew, say, warm = false }) {
     told = {}
     const beat = BEATS[i]
     if (!beat) return
-    say(beat.line)
+    say(warm && beat.mouse || beat.line)
     spawnAll(beat)
     if (beat.id === 'warm') lit = true
   }

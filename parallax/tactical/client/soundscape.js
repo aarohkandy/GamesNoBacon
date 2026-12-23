@@ -10,8 +10,9 @@ const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare w
 const warn = error => console.warn('Parallax music or ambience unavailable.', error)
 
 export function createSoundscape() {
-  let ctx, mix, score, base = null, space = null, ship = false, volume = .8, stem = 'title'
-  let people = new WeakMap(), fought = 0, charging = false, gaveAt = 0, given = false
+  let ctx, mix, score, base = null, space = null, ship = false, volume = .8, setting = .8, stem = 'title'
+  let people = new WeakMap(), fought = 0, charging = false, gaveAt = 0, given = false, music = null
+  const sliders = { ambience: 1, music: 1, voices: 1, effects: 1 }
 
   const level = () => document.hidden ? 0 : volume
   function play(name) {
@@ -26,8 +27,8 @@ export function createSoundscape() {
     mix = ctx.createGain()
     mix.gain.value = level()
     mix.connect(ctx.destination)
-    const music = ctx.createGain()
-    music.gain.value = MUSIC
+    music = ctx.createGain()
+    music.gain.value = MUSIC * sliders.music
     music.connect(mix)
     score = createScore(ctx, new URL('/audio/score/parallax/', location.href), music)
     return true
@@ -45,10 +46,23 @@ export function createSoundscape() {
     if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(warn)
   })
 
+  // The story mutes through wrap() while paused; leaving goes back to the player's own setting.
   function setVolume(value) {
     if (!Number.isFinite(value)) return
     volume = Math.max(0, Math.min(1, value))
     mix?.gain.setTargetAtTime(level(), ctx.currentTime, .015)
+  }
+
+  // The settings sliders. 100% is the designed mix, and space.js keeps its ambience at .7 of that.
+  function levels() {
+    music?.gain.setTargetAtTime(MUSIC * sliders.music, ctx.currentTime, .05)
+    space?.level('ambience', .7 * sliders.ambience)
+    space?.level('effects', sliders.effects)
+  }
+  function setMix(next) {
+    for (const key in sliders) if (Number.isFinite(next?.[key])) sliders[key] = Math.max(0, Math.min(1, next[key]))
+    levels()
+    base?.setMix?.(sliders)
   }
 
   function clear() {
@@ -58,6 +72,7 @@ export function createSoundscape() {
     fought = 0
     charging = given = false
     score?.fizzle()
+    setVolume(setting)
   }
   function enter(name) {
     if (!open()) return
@@ -66,6 +81,7 @@ export function createSoundscape() {
       base: new URL('/audio/space/', location.href),
       walls: (from, to) => visible(from[0], from[2], to[0], to[2], from[1], 1.2) ? 0 : 1
     })
+    levels()
     // The ship keeps sound.js's dry hull; the street gets the rain bed in place of sound.js's.
     if (ship) space.room('open')
     else space.scene('blackout')
@@ -116,6 +132,7 @@ export function createSoundscape() {
 
   function wrap(sound) {
     base = sound
+    sound.setMix?.(sliders)
     return {
       ...sound,
       unlock() {
@@ -143,7 +160,11 @@ export function createSoundscape() {
   }
 
   return {
-    wrap, update, setVolume,
+    wrap, update, setMix,
+    setVolume(value) {
+      if (Number.isFinite(value)) setting = value
+      setVolume(value)
+    },
     title() { if (!space) play('title') },
     stop() {
       clear()

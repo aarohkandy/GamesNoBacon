@@ -155,6 +155,9 @@ curb(17,3.45,18.75,4.8,1.15)
 bin(24,21,26.7,24.35,2.15,0)
 bin(26.7,21,28,23,1.12,2)
 
+// The water column in the Service Yard: an iron standpipe for the engines.
+extent('column', -4.15, -8.15, -3.85, -7.85, 3.2)
+
 // Tactical anchors are placed in pairs across doorways for short route segments.
 export const nav = [
   [-3,29],[-17,28],[-23,26.5],[-27,23.8],[-32,21],[-31.5,13],[-33,6],

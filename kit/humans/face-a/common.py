@@ -7,20 +7,21 @@ import ict
 ODA = 38
 ROLES = {
     'sil': dict(seeds=[(1, .80), (27, .45)], age=35, female=1, freckles=1, eye=(.27, .34, .25), brow=(.075, .036, .018),
-                shape=dict(ear=.76, earup=.45, tip=(.35, -.65), hook=.25, thin=.10, planes=.20, crease=.18, jaw=-.15, cheek=.20, bone=.45,
-                           hollow=.10, chin=-.1, point=.03, eyes=.16, eyesize=1.09, lips=1.08, short=.93, girth=.93)),
+                shape=dict(ear=.76, earup=.45, tip=(.35, -.65), hook=.25, thin=.10, planes=.20, crease=.18, jaw=-.55, cheek=.20, bone=.45,
+                           hollow=.10, chin=-.1, point=.03, eyes=.16, eyesize=1.09, lips=1.08, short=.93, girth=1.08)),
     'mara': dict(seeds=[(85, .85), (ODA, .55)], age=34, female=1, freckles=0, eye=(.20, .14, .09), brow=(.016, .010, .007),
                  shape=dict(ear=.80, earup=.35, tip=(.20, -.40), thin=.14, planes=.22, crease=.16, jaw=-.40, bone=.30,
-                            hollow=.12, point=.08, chin=.15, eyesize=1.04, mouth=1.13, lips=.80, pout=.38, short=.98, girth=.93)),
+                            hollow=.12, point=.08, chin=.15, eyesize=1.04, mouth=1.13, lips=.80, pout=.38, short=.98, girth=1.06)),
     'teo': dict(seeds=[(39, .95), (ODA, .50)], age=27, female=0, freckles=0, eye=(.22, .15, .09), brow=(.022, .013, .008),
                 shape=dict(ear=.94, earup=.1, jaw=.60, chin=.55, brow=.60, planes=.28, crease=.14, bone=.15, hollow=.18, mouth=1.10, lips=.85,
-                           tip=(-.2, .2), ala=.18, eyesize=.95, deep=.18, girth=1.12, short=1.03)),
+                           tip=(-.2, .2), ala=.18, eyesize=.95, deep=.18, girth=1.20, short=1.03, neckup=1.3)),
     'ines': dict(seeds=[(13, 1.0)], age=58, female=1, freckles=0, eye=(.30, .37, .46), brow=(.11, .095, .085),
                  shape=dict(ear=.88, earup=.2, planes=.30, crease=.22, thin=.12, hook=-.15, bone=.50, hollow=.32, deep=.10, hood=.14,
-                            jowl=.25, naso=.22, bags=.08, lips=.66, sunk=.15, short=1.04, jaw=.55, chin=.2, brow=.25, neck=.5)),
-    'oda': dict(seeds=[(ODA, 1.15)], age=61, female=1, freckles=0, eye=(.27, .22, .15), brow=(.30, .285, .27),
-                shape=dict(ear=1.02, earup=-.1, tip=(-.38, .10), hook=-.25, ala=.38, planes=.14, crease=.28, bone=.45, hollow=.55,
-                           sunk=.45, deep=.22, hood=.28, bags=.24, naso=.42, jowl=.62, lips=.55, eyesize=.95, short=.975, chin=.1, neck=1.0)),
+                            jowl=.25, naso=.22, bags=.08, lips=.66, sunk=.15, short=1.04, jaw=.55, chin=.2, brow=.25, neck=.5, girth=1.13)),
+    'oda': dict(seeds=[(ODA, 1.15)], age=76, female=1, freckles=0, eye=(.27, .22, .15), brow=(.34, .325, .31),
+                shape=dict(ear=1.05, earup=-.15, lobe=.65, tip=(-.48, .10), hook=-.25, ala=.42, planes=.14, crease=.30, bone=.55, hollow=.95,
+                           sunk=.90, deep=.38, hood=.55, bags=.55, naso=.42, jowl=.70, sag=.70, droop=.35, lips=.32, pout=.35,
+                           eyesize=.92, short=.955, chin=.25, neck=2.0, girth=1.07, neckup=1.2)),
 }
 LM = [1225,1888,1052,367,1719,1722,2199,1447,966,3661,4390,3927,3924,2608,3272,4088,3443,268,493,1914,2044,1401,3615,4240,4114,2734,2509,978,4527,4942,4857,1140,2075,1147,4269,3360,1507,1542,1537,1528,1518,1511,3742,3751,3756,3721,3725,3732,5708,5695,2081,0,4275,6200,6213,6346,6461,5518,5957,5841,5702,5711,5533,6216,6207,6470,5517,5966]
 SKIN = ('M_Face', 'M_BackHead')
@@ -111,7 +112,7 @@ def shape_field(v, p):
     if p.get('naso'):
         for s, i, mc in ((-1, 31, 48), (1, 35, 54)):
             a, m0 = L[i] + np.float32((s * .5, .5, -.3)), L[mc] + np.float32((s * .7, 0, -.4))
-            Q += groove(a, m0, .38, p['naso'])
+            Q += groove(a, m0, .55, p['naso'])
             Q += groove(L[mc] + np.float32((s * .35, -.4, -.3)), L[mc] + np.float32((s * .7, -2.0, -1.0)), .35, p['naso'] * .6)
     for s, i in ((-1, 4), (1, 12)):
         Q += G(L[i] + np.float32((-s * .4, .9, 1.0)), 1.05) * np.float32((s * .25, -1.0, .35)) * p.get('jowl', 0)
@@ -124,11 +125,25 @@ def shape_field(v, p):
         Q[:, 1] += (mouth[1] - y) * (1 - p['lips']) * w * smooth(1.3, .8, np.abs(y - mouth[1]))
     Q[:, 0] += x * (p.get('mouth', 1) - 1) * G(mouth, 1.6)[:, 0]
     Q[:, 2] -= p.get('pout', 0) * G(mouth + np.float32((0, 0, .4)), 1.1)[:, 0]
+    # very old: long lobes, sagging mouth corners and outer brows, a jawline broken by the jowls
+    if p.get('lobe'):
+        w = smooth(6.6, 7.6, np.abs(x)) * smooth(.4, -1.6, y) * smooth(-4.0, -2.5, y) * smooth(-3.5, -2.0, z) * smooth(3.6, 2.4, z)
+        Q[:, 1] -= w * p['lobe']
+    for i in (48, 54):
+        Q += G(L[i], .7) * np.float32((0, -p.get('droop', 0), 0))
+    for i in (17, 26):
+        Q += G(L[i], 1.2) * np.float32((0, -.8 * p.get('droop', 0), 0))
+    for i, j in ((5, 6), (11, 10)):
+        c = (L[i] + L[j]) / 2
+        Q += G(c + np.float32((0, .25, 0)), .85) * np.float32((np.sign(c[0]) * .25, -1.0, .35)) * p.get('sag', 0)
+        Q += G((c + L[8]) / 2 + np.float32((0, .75, 0)), .6) * np.float32((0, 0, -.8)) * p.get('sag', 0)
+    # a shorter neck: the bust rises towards the head (eyes must stay on their bones)
+    Q[:, 1] += p.get('neckup', 1.0) * smooth(-6.8, -12.0, y)
     # neck girth: thick under Teo, slight under the young women; nothing moves at the seam below
     g = p.get('girth', 1) - 1
     if g:
-        w = smooth(-6.5, -9.0, y) * smooth(-14.5, -11.5, y)
-        Q[:, 0] += g * w * x; Q[:, 2] += g * w * (z - 2.0)
+        w = smooth(-6.0, -10.0, y) * smooth(-17.0, -11.5, y)
+        Q[:, 0] += g * w * x; Q[:, 2] += .7 * g * w * (z - 1.0)
     # height of everything under the eyes: mid-face and chin together
     f = p.get('short', 1)
     if f != 1:
@@ -136,7 +151,26 @@ def shape_field(v, p):
         Q[:, 1] += (1 - f) * t * smooth(0, 1.6, t) * smooth(-13.5, -8.0, y) * front
     return (Q - v).astype(np.float32)
 
+def seal_lids(m, N):
+    """a shaped eye needs its own blink: push closed lids (and lashes) out to clear the eyeball"""
+    balls = [m.part('M_Sclera' + s, 'M_Iris' + s)[0] for s in ('Left', 'Right')]
+    free = np.ones(len(N), bool)
+    for ids in balls: free[ids] = False
+    for k, name in enumerate(m.names):
+        if not name.startswith('eyeBlink'): continue
+        B = N + m.ex[k]
+        for ids in balls:
+            P = N[ids]; c = np.linalg.lstsq(np.c_[2 * P, np.ones(len(P))], (P ** 2).sum(1), rcond=None)[0][:3]
+            rb = np.linalg.norm(P - c, axis=1); dirs = (P - c) / rb[:, None]
+            idx = np.nonzero(free & (np.linalg.norm(m.ex[k], axis=1) > .03) & (np.linalg.norm(B - c, axis=1) < rb.max() + .5))[0]
+            if not len(idx): continue
+            d = B[idx] - c; r = np.linalg.norm(d, axis=1); u = d / r[:, None]
+            need = np.where(u @ dirs.T > np.cos(np.radians(11)), rb[None, :], 0).max(1) + .09
+            push = (r < need) & (need > .1) & (u[:, 2] > .3)
+            m.ex[k][idx[push]] = (c + u[push] * need[push, None] - N[idx[push]]).astype(np.float32)
+
 def neutral(role):
     m = ict.Model(); v = m.shape(weights_id(role))
     m.offset = shape_field(v, ROLES[role]['shape'])
+    seal_lids(m, v + m.offset)
     return m, v + m.offset

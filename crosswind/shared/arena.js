@@ -26,10 +26,17 @@ function cityBoxes(id, mask) {
   return variants.get(key)
 }
 
+// Where the ground is iced over right now (physics slides on it).
+export let ice = []
+const icings = new Map()
+
 export function activateMap(id, shift = 0, mask = 0) {
   if (!Object.hasOwn(maps, id)) throw new RangeError('Unknown arena: ' + id)
   tramShift = id === 'storm' ? Math.max(0, Math.min(TRAM_DISTANCE, shift)) : 0
   boxes = cityBoxes(id, mask)
+  const key = id + ':' + mask
+  if (!icings.has(key)) icings.set(key, CHANGES[id].filter((c, i) => mask & (1 << i) && c.kind === 'ice').map(c => c.zone))
+  ice = icings.get(key)
   if (id === mapId) return
   mapId = id
   const map = maps[id]

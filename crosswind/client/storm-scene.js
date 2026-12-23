@@ -58,12 +58,16 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     // Fusebox blackout: the amber goes and cold moonlight takes the avenue, so it
     // reads as a different night while bodies still cut against road and windows.
     const lit = avenueLit()
-    key.intensity = (lit ? 1.15 : 2.4) + flash * 3.4
-    hemisphere.intensity = (lit ? .36 : .9) + flash * .8
+    key.intensity = (lit ? 1. : 2.2) + flash * 3.4
+    hemisphere.intensity = (lit ? .28 : .32) + flash * .8
+    snuffLevel.value = lit ? 0 : 1
+    snuffTime.value = t
     gi?.set(lit ? 'lit' : 'dark')
-    scene.environmentIntensity = lit ? .24 : .3
+    scene.environmentIntensity = lit ? .18 : .1
     rimLevel.value = lit ? .25 : .5
-    lamps.bulbs.forEach((b, i) => rimLamps.value[i]?.set(b.at.x, b.at.y, b.at.z, b.avenue && !lit ? 0 : b.strength * b.scale))
+    standards.forEach((b, i) => poolLamps.value[i]?.set(b.at.x, b.at.y - .16, b.at.z, lit ? 62 * b.strength * b.scale : 0))
+    // The pools already carry the avenue lamps; a runtime light there would double them.
+    for (const l of lamps.lights) if (standards.some(b => b.at.x === l.position.x && b.at.z === l.position.z)) l.intensity = 0
     // Indoors the one real lamp has to pool over the baked fill.
     if (pool) pool.intensity *= 1.6
     syncFireLight(light, eye, fire.lights)
@@ -82,6 +86,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     return flash
   }
   let gi
+  const standards = lamps.bulbs.filter(b => b.avenue)
+  soak(/** @type {any} */ (scene.getObjectByName('Weathered transit / canvas'))?.material)
+  for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
   const pool = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
   await materialsReady()
   update(0, camera)
@@ -95,6 +102,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   overlay.environmentIntensity = .6
   gi = await bakeBlackwater(renderer, scene, lamps)
   console.info('Blackwater bounce light', gi.stats)
+  pools(scene) // after the bake, which already counts these lamps as emitters
   return {
     audio, update, streetHeight, rim,
     resize(preset) {
@@ -109,38 +117,88 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   }
 }
 
-// Backlight on people from the lamps near them plus a cold sky edge, only from a few
-// metres out, so a dark coat still parts from a dark wall at 20 m. Chained onto
-// whatever shader the body already has.
-const rimLevel = { value: .25 }, rimmed = new WeakSet()
-const rimLamps = { value: Array.from({ length: 32 }, () => new THREE.Vector4()) }
-function rim(body) {
-  body.traverse(node => {
-    const material = /** @type {any} */ (node).material
-    if (!material?.isMeshStandardMaterial || rimmed.has(material)) return
-    rimmed.add(material)
-    const compile = material.onBeforeCompile, key = material.customProgramCacheKey()
-    material.onBeforeCompile = (shader, renderer) => {
-      compile.call(material, shader, renderer)
-      shader.uniforms.rimLevel = rimLevel
-      shader.uniforms.rimLamps = rimLamps
-      shader.fragmentShader = 'uniform float rimLevel;\nuniform vec4 rimLamps[32];\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
-        float away = 1. - saturate(dot(normal, normalize(vViewPosition)));
-        vec3 at = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
-        vec3 facing = transformNormalByInverseViewMatrix(normal, viewMatrix);
-        float warm = 0.;
-        for (int i = 0; i < 32; i++) {
-          vec3 to = rimLamps[i].xyz - at;
-          float far = dot(to, to) + .01;
-          warm += rimLamps[i].w * max(dot(facing, to * inversesqrt(far)), 0.) / (1. + far * .12);
-        }
-        outgoingLight += (vec3(1., .66, .34) * min(warm, 1.) * .55 + vec3(.22, .34, .62) * rimLevel)
-          * away * away * smoothstep(4., 14., length(vViewPosition));
-        #include <opaque_fragment>`)
+// Add to a material's fragment shader, on top of whatever already rewrites it.
+function patch(material, tag, uniforms, header, include, code) {
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer)
+    Object.assign(shader.uniforms, uniforms)
+    shader.fragmentShader = header + shader.fragmentShader.replace(include, code + include)
+  }
+  material.customProgramCacheKey = () => tag + '|' + key
+  material.needsUpdate = true
+}
+const standard = (root, done, apply) => root.traverse(node => {
+  const material = /** @type {any} */ (node).material
+  if (!material?.isMeshStandardMaterial || done.has(material)) return
+  done.add(material)
+  apply(material)
+})
+// World position of the pixel, from what every lit material already carries.
+const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;\n'
+
+// The avenue standards as real light: a pool on the wet road and the wall behind,
+// dark between them, all gone when the fusebox dies. Only two runtime lights
+// exist, so these run through the same BRDF from a short uniform list.
+const poolLamps = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, pooled = new WeakSet()
+function pools(root) {
+  standard(root, pooled, material => patch(material, 'pool', { poolLamps }, 'uniform vec4 poolLamps[16];\n',
+    '#include <lights_fragment_maps>', `{
+      ${spot}
+      if (abs(spot.x) < 10.8) for (int i = 0; i < 16; i++) {
+        vec3 to = poolLamps[i].xyz - spot;
+        float d2 = dot(to, to);
+        if (poolLamps[i].w <= 0. || d2 > 56.) continue;
+        float window = 1. - d2 * d2 / 3136.;
+        IncidentLight lamp;
+        lamp.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
+        lamp.color = vec3(1., .53, .23) * poolLamps[i].w * window * window / (d2 + .8)
+          * smoothstep(-.1, .65, to.y * inversesqrt(d2));
+        lamp.visible = true;
+        RE_Direct(lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      }
     }
-    material.customProgramCacheKey = () => 'rim|' + key
-    material.needsUpdate = true
-  })
+    `))
+}
+
+// Backlight on people: a cold sky edge from a few metres out, so a dark coat still
+// parts from a dark wall at 20 m. The lamps light them too.
+const rimLevel = { value: .25 }, rimmed = new WeakSet()
+function rim(body) {
+  pools(body)
+  standard(body, rimmed, material => patch(material, 'rim', { rimLevel }, 'uniform float rimLevel;\n',
+    '#include <opaque_fragment>', `
+    float away = 1. - saturate(dot(normal, normalize(vViewPosition)));
+    outgoingLight += vec3(.22, .34, .62) * rimLevel * away * away * away * smoothstep(4., 14., length(vViewPosition));
+    `))
+}
+
+// The fusebox takes the avenue's windows and signs with it: most go black and a
+// few keep a candle. Smooth in space, so no window is cut in half by a hard edge.
+const snuffLevel = { value: 0 }, snuffTime = { value: 0 }
+function snuff(material) {
+  if (material) patch(material, 'snuff', { snuffLevel, snuffTime }, 'uniform float snuffLevel;\nuniform float snuffTime;\n',
+    '#include <aomap_fragment>', `{
+      ${spot}
+      float avenue = (1. - smoothstep(11.5, 13., abs(spot.x))) * step(-28., spot.z) * step(spot.z, 26.);
+      float patchy = sin(spot.z * 1.13 + spot.x * .7) * sin(spot.y * 1.71 + spot.z * .37);
+      float candle = smoothstep(.45, .85, patchy) * (.34 + .07 * sin(snuffTime * 9. + spot.z * 3.) + .04 * sin(snuffTime * 23.));
+      totalEmissiveRadiance *= mix(vec3(1.), vec3(.05) + vec3(1., .7, .4) * candle, snuffLevel * avenue);
+    }
+    `)
+}
+
+// The lorry tilt: dirty khaki, rain standing darker in the folds, mud-dark hem.
+function soak(material) {
+  if (material) patch(material, 'soak', {}, '', '#include <lights_physical_fragment>', `{
+      ${spot}
+      float fold = smoothstep(-.6, .5, sin((spot.z + spot.x) * 7. + sin(spot.y * 4.3) * 1.6));
+      float grey = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+      diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(.93, 1., .76), .8)
+        * (.5 + .3 * fold) * mix(.55, 1.05, smoothstep(1.35, 2.5, spot.y));
+      roughnessFactor *= .6 + .4 * fold;
+    }
+    `)
 }
 
 // Practical lamps the runtime cannot all afford as real lights.
@@ -168,10 +226,10 @@ function bakeBlackwater(renderer, scene, lamps) {
     bounces: 2,
     volumes: [{ min: [-36, -.1, -36], max: [36, 8, 36], spacing: [5.6, 2.7, 5.6] }, ...inside],
     // Fusebox blackout: the same bake with the avenue's probes turned right down.
-    states: { dark: { box: [-9, -27, 9, 24], scale: .22 } },
+    states: { dark: { box: [-9, -27, 9, 24], scale: .14 } },
     emitters: [...pendants, ...lamps.bulbs.map(b => ({
       x: b.at.x, y: b.at.y - .34, z: b.at.z, color: 0xffc486,
-      power: 66 * b.strength * b.scale
+      power: 105 * b.strength * b.scale
     }))],
     hide
   })

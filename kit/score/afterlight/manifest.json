@@ -1,51 +1,57 @@
 {
  "stems": {
-  "dawn": {
-   "file": "dawn.m4a",
-   "loop": true,
-   "length": 64.28571,
-   "start": 0.0
-  },
   "title": {
    "file": "title.m4a",
    "loop": true,
-   "length": 51.42857,
+   "length": 40.0,
    "start": 0.0
   },
   "rain": {
    "file": "rain.m4a",
    "loop": true,
-   "length": 57.85714,
-   "start": 0.0
-  },
-  "warm": {
-   "file": "warm.m4a",
-   "loop": true,
-   "length": 51.42857,
+   "length": 26.66667,
    "start": 0.0
   },
   "machine": {
    "file": "machine.m4a",
    "loop": true,
-   "length": 51.42857,
+   "length": 31.81819,
+   "start": 0.0
+  },
+  "warm": {
+   "file": "warm.m4a",
+   "loop": true,
+   "length": 34.28571,
    "start": 0.0
   },
   "tension": {
    "file": "tension.m4a",
    "loop": true,
-   "length": 51.42857,
+   "length": 45.0,
+   "start": 0.0
+  },
+  "oda": {
+   "file": "oda.m4a",
+   "loop": true,
+   "length": 35.59143,
    "start": 0.0
   },
   "storm": {
    "file": "storm.m4a",
    "loop": true,
-   "length": 51.42857,
+   "length": 36.44311,
    "start": 0.0
   },
   "hush": {
    "file": "hush.m4a",
    "loop": true,
-   "length": 61.07143,
+   "length": 64.0,
+   "start": 0.0
+  },
+  "dawn": {
+   "file": "dawn.m4a",
+   "loop": true,
+   "length": 49.54159,
    "start": 0.0
   },
   "grief": {
@@ -55,7 +61,7 @@
    "start": 0.0
   }
  },
- "bpm": 56,
+ "bpm": 72,
  "sync": false,
  "fade": 2.2
 }

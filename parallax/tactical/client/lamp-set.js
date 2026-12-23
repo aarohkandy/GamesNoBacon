@@ -22,7 +22,7 @@ const POSE = {
   cup: { armR: [[-.2, -.9, .45], [.55, .1, .85]], armL: [[.2, -.9, .45], [-.55, .1, .85]], wR: 1, wL: 1 },
 }
 export const PEOPLE = {
-  Pia: 'child', Aurel: 'oldman', Sena: 'nurse', Toma: 'prybar', Neri: 'thrower', Osei: 'visor', Marek: 'line', Lio: 'stripped',
+  Pia: 'child', Aurel: 'oldman', Sena: 'nurse', Toma: 'stripped', Neri: 'thrower', Osei: 'visor', Marek: 'prybar', Lio: 'torch',
 }
 
 /** `glow` is a light the caller already has in the scene: adding one mid-fight would recompile every shader. */
@@ -37,9 +37,11 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   body.group.position.set(x, y, z)
   body.group.rotation.y = face
   stage.add(body.group)
-  const lamp = pose === 'stand' ? null : makeLantern()
-  if (lamp) { lamp.scale.setScalar(look === 'child' ? .55 : .75); stage.add(lamp) }
-  if (glow) glow.intensity = 2.4
+  // Pia keeps hers in the tin she came with: a coal of light above her cupped hands.
+  const tin = look === 'child' && pose !== 'stand'
+  const lamp = pose === 'stand' ? null : tin ? new THREE.Mesh(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.2, 1.4) })) : makeLantern()
+  if (lamp) { if (!tin) lamp.scale.setScalar(.75); stage.add(lamp) }
+  if (glow) glow.intensity = 5
   const at = new THREE.Vector3()
   const state = { speed: 0, drop: 0, body: 0, ...POSE[pose] }
   function update(dt, speed = 0) {
@@ -47,6 +49,12 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
     body.apply(state, dt)
     if (!lamp) return
     body.hand(at)
+    if (tin) {
+      const turn = body.group.rotation.y
+      at.x += Math.cos(turn) * .08 + Math.sin(turn) * .06
+      at.y += .07
+      at.z += -Math.sin(turn) * .08 + Math.cos(turn) * .06
+    }
     lamp.position.copy(at)
     glow?.position.set(at.x + Math.sin(body.group.rotation.y) * .15, at.y, at.z + Math.cos(body.group.rotation.y) * .15)
   }
@@ -54,7 +62,7 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   return {
     group: body.group, body, lamp, update,
     move(px, pz, facing) { body.group.position.x = px; body.group.position.z = pz; body.group.rotation.y = facing },
-    fade(opacity) { body.fade(opacity); if (glow) glow.intensity = 2.4 * opacity; if (lamp) lamp.visible = opacity > .4 },
+    fade(opacity) { body.fade(opacity); if (glow) glow.intensity = 5 * opacity; if (lamp) lamp.visible = opacity > .4 },
     dispose() {
       stage.remove(body.group)
       if (lamp) stage.remove(lamp)
@@ -421,7 +429,7 @@ export function createEnding(stage, { save, say }) {
   // Everyone you gave light to stands behind you, holding it.
   const names = ['Pia', 'Aurel', 'Sena', 'Toma', 'Neri', 'Marek', 'Lio', ...(save.osei === 'give' ? ['Osei'] : [])]
   const spots = [[-1.3, 12.6], [1.2, 12.2], [-2.6, 13.4], [2.7, 13.1], [.1, 14.3], [-1.8, 15], [1.9, 15.2], [-.6, 16]]
-  const lanterns = [0, 1, 2].map(() => new THREE.PointLight(0xff9440, 0, 5, 1.8))
+  const lanterns = [0, 1, 2].map(() => new THREE.PointLight(0xff9440, 0, 8, 1.6))
   set.add(...lanterns)
   const crowd = names.map((name, i) => {
     const [x, z] = spots[i]
@@ -442,24 +450,34 @@ export function createEnding(stage, { save, say }) {
     box(deck, planks, 0, -.2, -4, 11, .4, 22)
     for (let z = -12; z <= 6; z += 1.5) for (const s of [-1, 1]) rod(deck, rail, [s * 5.2, 0, z], [s * 5.2, 1.1, z], .04)
     for (const s of [-1, 1]) for (const y of [.55, 1.1]) rod(deck, rail, [s * 5.2, y, -12], [s * 5.2, y, 6], y > 1 ? .055 : .025)
-    box(deck, cabin, 0, 1.6, -14.5, 9, 3.2, 1)
-    for (let x = -3.4; x <= 3.4; x += 1.36) box(deck, rail, x, 1.9, -13.97, .8, .9, .04)
-    // Forty people. The front rows are near enough to be faces.
-    const looks = ['prybar', 'nurse', 'oldman', 'thrower', 'line', 'child', 'stripped', 'oldman', 'nurse', 'prybar']
+    // The wheelhouse behind them, its lamps still on from the night.
+    const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, .55) })
+    box(deck, cabin, 0, 1.5, -14.5, 7.4, 3, 1.4)
+    box(deck, rail, 0, 3.1, -14.4, 8, .18, 1.9)
+    box(deck, cabin, 0, 3.8, -14.8, 4.2, 1.3, 1)
+    for (let x = -2.8; x <= 2.8; x += 1.4) box(deck, x === 0 ? rail : lit, x, 1.85, -13.78, .7, .72, .04)
+    for (let x = -1.4; x <= 1.4; x += .7) box(deck, rail, x, 3.85, -14.28, .5, .5, .04)
+    rod(deck, rail, [1.6, 4.4, -14.8], [1.6, 7.2, -15], .06)
+    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: .5 }))
+    sun.position.set(-38, 1, -110)
+    sun.scale.set(95, 34, 1)
+    deck.add(sun)
+    // Forty people. The front row is near enough to be faces, with a gap down the middle for yours.
+    const looks = ['prybar', 'oldman', 'thrower', 'child', 'stripped', 'oldman', 'torch', 'nurse', 'prybar']
     for (let i = 0; i < 40; i++) {
       const row = Math.floor(i / 8), col = i % 8
-      const x = (col - 3.5) * 1.18 + (row % 2) * .5 - .25 + (rand() - .5) * .45
-      const z = -3.3 - row * 1.55 - (rand() - .5) * .7
-      const name = i === 3 ? 'nurse' : looks[(i * 7 + row) % looks.length]
-      const person = createPerson(deck, name, { x, z, face: Math.atan2(-x, 3 - z) + (rand() - .5) * .5, pose: 'stand', shadow: row < 2, far: row > 1 })
+      const x = (col - 3.5) * (row ? 1.18 : .92) + (row % 2) * .5 - (row ? .25 : 0) + (rand() - .5) * .3
+      const z = -1.5 - row * 1.5 - (rand() - .5) * .6 - (row ? 0 : Math.abs(col - 3.5) * .1)
+      const name = i === 3 ? 'nurse' : i === 4 ? 'child' : looks[(i * 5 + row) % looks.length]
+      const person = createPerson(deck, name, { x, z, face: Math.atan2(-x, 2.5 - z) + (rand() - .5) * .35, pose: 'stand', shadow: row < 2, far: row > 1 })
       faces.push(person)
     }
     sky.color.set(0xb7c4d2)
     sky.groundColor.set(0x3b3630)
-    sky.intensity = 1.5
+    sky.intensity = 1.7
     moon.color.set(0xffd2b0)
-    moon.intensity = 1.1
-    moon.position.set(14, 9, 6)
+    moon.intensity = 2.2
+    moon.position.set(7, 7, 12)
     stage.background.copy(dawn)
     stage.fog.color.copy(dawn)
     stage.fog.density = .022
@@ -467,7 +485,7 @@ export function createEnding(stage, { save, say }) {
   }
 
   let t = 0, phase = 'arrive', held = 0, waited = 0, open = 0, choice = null, narrowing = false, since = 0, said = {}
-  const pose = { x: 0, y: 1.55, z: Z + 17, yaw: 0, pitch: 0, roll: 0 }
+  const pose = { x: 0, y: 1.55, z: Z + 11, yaw: 0, pitch: 0, roll: 0 }
   const once = (key, line) => { if (!said[key]) { said[key] = true; say(line) } }
   const next = to => { phase = to; since = 0 }
 
@@ -487,7 +505,7 @@ export function createEnding(stage, { save, say }) {
 
     if (phase === 'arrive') {
       dim = 1 - ease(since / 2)
-      camZ = lerp(17, 8.5, ease(since / 9))
+      camZ = lerp(11, 8.5, ease(since / 9))
       pitch = .05
       if (since > 1.5) once('before', ENDING.before)
       if (since > 9) next('behind')
@@ -536,7 +554,7 @@ export function createEnding(stage, { save, say }) {
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(3.6, 1.6, ease(since / 14))
+      camZ = lerp(2.4, .9, ease(since / 14))
       pitch = -.07
       yaw = Math.sin(since * .17) * .09
       if (since > 3.5) once('after', ENDING.after)

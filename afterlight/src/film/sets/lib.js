@@ -31,6 +31,31 @@ export function canvasTexture(width, height, draw, { color = true, repeat = fals
 // Disposing one only frees GPU memory; three.js uploads again if another set still draws it.
 const textureCache = new Map(), modelCache = new Map();
 
+function regrade(image, mean) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, 0, 0);
+  const data = g.getImageData(0, 0, canvas.width, canvas.height), p = data.data;
+  const linear = Float32Array.from({ length: 256 }, (_, i) => new T.Color().setRGB(i / 255, 0, 0, T.SRGBColorSpace).r);
+  const srgb = Uint8ClampedArray.from({ length: 4097 }, (_, i) => Math.round(255 * new T.Color(i / 4096, 0, 0).getRGB({}, T.SRGBColorSpace).r));
+  const sum = [0, 0, 0];
+  for (let i = 0; i < p.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += linear[p[i + k]];
+  const average = sum.map(v => Math.max(v / (p.length / 4), 1e-4));
+  const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
+  const flat = luma(...average);
+  for (let i = 0; i < p.length; i += 4) {
+    const shade = luma(linear[p[i]], linear[p[i + 1]], linear[p[i + 2]]) / flat;
+    for (let k = 0; k < 3; k++) {
+      const value = mean[k] * (1 + (shade - 1) * .45 + (linear[p[i + k]] / average[k] - shade) * .2);
+      p[i + k] = srgb[Math.min(4096, value * 4096 | 0)];
+    }
+  }
+  g.putImageData(data, 0, 0);
+  return canvas;
+}
+
 // One kit per set, so dispose() can free everything that set created.
 export function createKit(renderer, quality = 'medium') {
   const owned = new Set();
@@ -57,11 +82,31 @@ export function createKit(renderer, quality = 'medium') {
     return own(entry.texture);
   }
 
-  // PBR scan. `tile` is the size in metres of one texture repeat.
+  // The same scan regraded to a measured mean linear reflectance, grain and a little hue variation kept.
+  // Several scans are far darker and redder than the real surface (dark wood averaged 0.1, 0.02, 0.008),
+  // and light cannot bounce off that. The regraded map is what the game draws and what the bake measures.
+  function toned(file, mean) {
+    const key = file + '@' + mean.join();
+    let entry = textureCache.get(key);
+    if (!entry) {
+      map(file, true);
+      const source = textureCache.get(file);
+      const texture = new T.Texture();
+      texture.wrapS = texture.wrapT = T.RepeatWrapping;
+      texture.anisotropy = aniso;
+      texture.colorSpace = T.SRGBColorSpace;
+      entry = { texture, ready: source.ready.then(() => { texture.image = regrade(source.texture.image, mean); texture.needsUpdate = true; }) };
+      textureCache.set(key, entry);
+    }
+    pending.push(entry.ready);
+    return own(entry.texture);
+  }
+
+  // PBR scan. `tile` is the size in metres of one texture repeat. `mean` sets its average reflectance.
   function pbr(name, id, tile, options = {}) {
-    const { normal = 1, ...rest } = options;
+    const { normal = 1, mean, ...rest } = options;
     const material = own(new T.MeshStandardMaterial({
-      name, map: map(id + '_diff', true), normalMap: map(id + '_nor'), roughnessMap: map(id + '_rough'),
+      name, map: mean ? toned(id + '_diff', mean) : map(id + '_diff', true), normalMap: map(id + '_nor'), roughnessMap: map(id + '_rough'),
       vertexColors: true, roughness: 1, metalness: 0, ...rest,
     }));
     material.normalScale.setScalar(normal);
@@ -286,20 +331,20 @@ function paint(kit, material, base, rust) {
 
 // The materials every exterior set shares.
 export function commonMaterials(kit) {
-  kit.pbr('brick', 'brick_wall_006', 2.4, { color: 0x776a64, roughness: .9, normal: 1.3 });
-  kit.pbr('plaster', 'plastered_wall_04', 2.6, { color: 0x77756b, roughness: .97 });
+  kit.pbr('brick', 'brick_wall_006', 2.4, { mean: [.17, .085, .06], roughness: .9, normal: 1.3 });
+  kit.pbr('plaster', 'plastered_wall_04', 2.6, { mean: [.24, .23, .195], roughness: .97 });
   kit.pbr('slate', 'roof_slates_02', 2.2, { color: 0x565c64, roughness: .42 });
-  kit.pbr('stone', 'rustic_stone_wall_02', 2.0, { color: 0x6e6a62, roughness: .82, normal: 1.5 });
-  kit.pbr('planks', 'weathered_brown_planks', 1.9, { color: 0x8a7a68, roughness: .68 });
-  kit.pbr('timber', 'dark_wood', 1.1, { roughness: .78 });
+  kit.pbr('stone', 'rustic_stone_wall_02', 2.0, { mean: [.13, .118, .1], roughness: .82, normal: 1.5 });
+  kit.pbr('planks', 'weathered_brown_planks', 1.9, { mean: [.105, .08, .058], roughness: .68 });
+  kit.pbr('timber', 'dark_wood', 1.1, { mean: [.11, .074, .05], roughness: .78 });
   paint(kit, kit.pbr('whitePaint', 'rusty_metal_02', 3.4, { color: 0xc4c6bc, roughness: .5 }), '#d8d6c8', .34);
   kit.pbr('redPaint', 'rusty_painted_metal', 2.4, { color: 0x9a6a60, roughness: .5 });
-  kit.pbr('iron', 'rusty_metal_02', 1.2, { color: 0x2b2a28, roughness: .5, metalness: .55 });
+  kit.pbr('iron', 'rusty_metal_02', 1.2, { mean: [.06, .05, .042], roughness: .5, metalness: .55 });
   kit.pbr('burlap', 'hessian_230', .55, { color: 0xd6cbb4, roughness: 1, normal: 1.6 });
   for (const name of ['brick', 'plaster', 'slate', 'stone']) kit.materials[name].userData.noShadow = true;
-  kit.std('tar', { color: 0x0c0e0f, roughness: .45 });
+  kit.std('tar', { color: 0x27292b, roughness: .45 });
   kit.std('rope', { color: 0x6b5a3e, roughness: .9 });
-  kit.std('rubber', { color: 0x111213, roughness: .55 });
+  kit.std('rubber', { color: 0x3a3c3e, roughness: .55 });
   kit.std('brass', { color: 0x9a7436, roughness: .32, metalness: .9 });
   kit.std('glassDark', { color: 0x05090b, roughness: .06, metalness: .4 });
   // Lamp-lit rooms behind glass: brighter low and to one side, with curtains.

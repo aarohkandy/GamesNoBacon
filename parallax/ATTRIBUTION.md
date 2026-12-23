@@ -19,9 +19,10 @@ Walk and stance in `public/motion/` are cut and retargeted from "The 100STYLE Da
 
 ## Story ambience, footsteps and music
 `public/audio/space/` (played by `tactical/client/kit/space.js`): footsteps, cloth, breath, creaks, drips,
-water, wind and most rain from the USC Cinema / Sunset Editorial effects library, CC0, via archive.org
-(collection `usc-sound-effect-archive`). Rain on a tin shed (Duane Null) and on a glass roof (Piotrek Zyla),
-radio aporee on archive.org, Public Domain Mark.
+water, wind, bell buoy and most rain from the USC Cinema / Sunset Editorial effects library, CC0, via
+archive.org (collection `usc-sound-effect-archive`). Gutter from Wikimedia Commons `Gutter.ogg` by aldor,
+public domain. Rain on a tin shed (Duane Null), on a glass roof (Piotrek Zyla) and single drops (those two
+and maciej janasik), radio aporee on archive.org, Public Domain Mark.
 
 `public/audio/score/parallax/` (played by `tactical/client/kit/score.js`): original score played on
 VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples.

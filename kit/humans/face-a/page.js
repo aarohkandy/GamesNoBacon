@@ -20,6 +20,11 @@ async function assemble(who, spec) {
   model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
   for (const o of [...model.getObjectsByProperty('isMesh', true)])
     if (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent()
+  // the body's eye bones move to this head's eyeballs, or they would turn about the wrong centre
+  for (const n of ['eye_L', 'eye_R']) {
+    const a = head.scene.getObjectByName(n), b = model.getObjectByName(n)
+    if (a && b) { b.position.copy(b.parent.worldToLocal(a.getWorldPosition(new THREE.Vector3()))); b.updateMatrixWorld(true) }
+  }
   const meshes = head.scene.getObjectsByProperty('isMesh', true).slice()
   const jaw = head.scene.getObjectByName('jaw')
   if (jaw) model.getObjectByName('head').attach(jaw)

@@ -574,6 +574,7 @@ class Pose:
         self.rig = rig
         self.rel = {}
         self.loc = {}
+        self.scale = {}
 
     def world(self, name):
         b = self.rig.data.bones[name]
@@ -634,10 +635,13 @@ class Pose:
             pb.rotation_mode = "QUATERNION"
             pb.rotation_quaternion = r.inverted() @ self.rel.get(pb.name, Quaternion()) @ r
             pb.location = r.inverted() @ V(self.loc.get(pb.name, (0, 0, 0)))
+            pb.scale = self.scale.get(pb.name, (1, 1, 1))  # bone space: y runs along the bone
             if frame is not None:
                 pb.keyframe_insert("rotation_quaternion", frame=frame)
                 if pb.name == "pelvis" or pb.name.startswith("skirt_"):
                     pb.keyframe_insert("location", frame=frame)
+                if pb.name.startswith("skirt_f"):
+                    pb.keyframe_insert("scale", frame=frame)
 
 def arms_down(p, swing_l=0, swing_r=0, elbow=12, out=.13):
     out += p.rig.get("coat", 0)
@@ -793,7 +797,8 @@ def clip_kneel(p, t):
     arm(p, "l", (.1, -.45, -.89), (-.35, -.88, -.3), (-.45, -.8, -.4), (0, 0, -1), 24)
     arm(p, "r", (.14, -.05, -1), (.05, -.2, -1), (0, -.14, -1), (-1, .2, 0), 30)
 
-COAT = {"sit": ((1, .96), (1, .96)), "kneel": ((1, .35), (.8, .8))}  # (left f,b), (right f,b)
+COAT = {"sit": ((.97, .96), (.97, .96)), "kneel": ((.95, .5), (.8, .8))}  # (left f,b), (right f,b)
+GATHER = {"sit": (.74, .74), "kneel": (.74, 1)}  # front panels ride up short on a bent thigh instead of jutting past the knee
 
 def coat_follow(p, clip):
     if "skirt_f_l" not in p.rig.data.bones:
@@ -805,6 +810,7 @@ def coat_follow(p, clip):
         # sitting: the lap settles on the thighs, the tail is sat on rather than hanging through the seat
         p.loc["skirt_f_" + s] = (0, 0, -.035 if clip == "sit" else 0)
         p.loc["skirt_b_" + s] = (0, 0, .1 if clip == "sit" else 0)
+        p.scale["skirt_f_" + s] = (1, GATHER.get(clip, (1, 1))["lr".index(s)], 1)
 
 def animate(rig):
     ad = rig.animation_data_create()

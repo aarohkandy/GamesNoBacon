@@ -90,6 +90,10 @@ def contact(p, w):
         if part != 'M':
             p.hit('rail', at, .75, 1.1)
             p.roll(at + 7 * BAR + 4, 3, .2, .8, 2)
+    for s, part in enumerate(FORM):  # the engine calls before the march and as the dance leaves
+        if part == 'M':
+            p.whistle(s * 8 * BAR + 3, 'Double', .8, .9, pan=.5)
+            p.whistle((s + 1) * 8 * BAR - 5, 'Short', .95, 1.0, pan=.4)
     # the march, on the horns and trombones
     for s, part in enumerate(FORM):
         if part != 'M':
@@ -141,47 +145,43 @@ def contact(p, w):
 
 
 def quiet(p, w):
-    arco, bass = w('arco'), w('pizz')
+    horn, horn2 = w('horn', gain=.9, pan=.35), w('horn', gain=.7, pan=-.4)
     reeds = [w('reed'), w('reed', pan=-.3), w('reed', pan=.35)]
-    cellos = w('cellos')
-    far = w('fiddle', gain=.4, pan=.35)
-    for i, sym in enumerate(CHORDS):
-        t = i * BAR
-        r, pcs = chord(sym)
-        root = near(r, 38)
-        bass.note(t, root, 3, .34)
-        if i % 4 == 2:
-            bass.note(t + 4, near(pcs[2], 40), 2, .24)
-        if i % 16 == 6:
-            p.hit('bowed', t, .7, 1)
-        if i % 16 == 0:
-            p.bell(t, 'B2', .35, .8, cut=1100)
+    arco = w('arco')
     for i, n_bars, sym in spans(CHORDS):
-        arco.note(i * BAR, near(chord(sym)[0], 38), n_bars * BAR - .4, .25)
-        for who, n in zip(reeds, voicing(sym, 56)):
-            who.note(i * BAR, n, n_bars * BAR - .4, .27)
-        if n_bars == 2 and i % 8 < 2:
-            cellos.note(i * BAR, voicing(sym, 50)[2], 13.4, .28)
-    notes, _ = parse(A, BAR)
-    for s in (2, 4, 7):
+        arco.note(i * BAR, near(chord(sym)[0], 38), n_bars * BAR - .4, .24)
+        for who, n in zip(reeds, voicing(sym, 58)):
+            who.note(i * BAR, n, n_bars * BAR - .4, .26)
+        if i % 16 == 0:
+            p.bell(i * BAR, 'B2', .4, .9, cut=1100)
+        if i % 16 == 8:
+            p.hit('bowed', i * BAR, .7, 1)
+        if i % 32 == 20:
+            p.whistle(i * BAR, 'Double', .62, .5, pan=.6, cut=1200)
+    notes, _ = parse(MARCH, BAR)
+    for s, part in enumerate(FORM):
+        if part != 'M' and s not in (3, 8):
+            continue
+        base = s * 8 * BAR
         for beat, n, dur, flags in notes:
-            if int(beat // BAR) in (0, 1):
-                far.note(s * 8 * BAR + beat, n - 12, dur, .28, '')
+            sym = CHORDS[s * 8 + int(beat // BAR)]
+            top = n if part == 'M' else near(chord(sym)[1][1], n)
+            horn.note(base + beat, top, dur, .36, '')
+            horn2.note(base + beat, below(top, sym), dur, .28, '')
 
 
 def last(p, w):
-    arco, fiddle = w('arco'), w('fiddle', gain=1.0, pan=0)
-    trems = [w('trem'), w('trem', pan=-.3)]
+    fiddle = w('fiddle', gain=1.1, pan=0)
+    trems = [w('trem', gain=.8), w('trem', gain=.7, pan=-.3)]
     for i, sym in enumerate(CHORDS):
         t = i * BAR
-        r, pcs = chord(sym)
-        root = near(r, 38)
-        p.hit('frame', t, .5, .9, cut=400)
-        p.hit('frame', t + 1, .28, .7, cut=350)
+        # the wheels, far down the line: 2+2+3
+        p.hit('frame', t, .45, .8, cut=450)
+        p.hit('frame', t + 2, .22, .6, cut=400)
+        p.hit('frame', t + 4, .32, .7, cut=420)
     for i, n_bars, sym in spans(CHORDS):
-        arco.note(i * BAR, near(chord(sym)[0], 38), n_bars * BAR - .4, .34)
-        for who, n in zip(trems, voicing(sym, 54, 2)):
-            who.note(i * BAR, n, n_bars * BAR - .4, .24 + .1 * (i % 16 >= 8))
+        for who, n in zip(trems, voicing(sym, 59, 2)):
+            who.note(i * BAR, n, n_bars * BAR - .4, .2 + .1 * (i % 16 >= 8))
     # the fiddle alone, remembering two bars of the dance at a time
     for s, part in enumerate(FORM):
         if part == 'M' or s % 2 == 0:

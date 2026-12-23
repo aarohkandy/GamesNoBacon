@@ -41,7 +41,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   camera.rotation.order = 'YXZ'
   const { key } = setNight(scene, renderer, city)
   const scenery=createScenery(scene,mapId,quality)
-  const lens=createLens(renderer,{tonemap:'agx', balance:[.96,1.1,1.25], grade:{saturation:1.02}})
+  const lens=createLens(renderer,{tonemap:'aces', balance:[.96,1.1,1.25]})
   const carrier=city?null:launchKestrel(scene)
   const recovery=city?null:dockTern(scene,quality)
   const relay=createRelay(scene,mapId,notify)

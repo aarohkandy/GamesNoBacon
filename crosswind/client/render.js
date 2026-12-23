@@ -116,10 +116,10 @@ export async function createRenderer(canvas, quality) {
   scene.add(squad)
   const avatars = []
   const effects = createEffects(squad)
-  // The city remembers: caps of the dead everywhere, Blackwater's changes on storm.
+  // The city remembers: caps of the dead, and what each map lets you change.
   const memory = buildMemory(scene, district?.streetHeight)
-  const city = storm ? await Promise.all([import('./city-changes.js'), import('./lamps.js')]) : null
-  const changes = city?.[0].buildCityChanges(scene)
+  const lamps = storm ? await import('./lamps.js') : null
+  const changes = (await import('./city-changes.js')).buildCityChanges(scene, mapId)
   const caps = createCapSpin(squad)
   let capRound
   const frustum = new THREE.Frustum()
@@ -239,7 +239,8 @@ export async function createRenderer(canvas, quality) {
     }
     camera.updateMatrixWorld()
     memory(game, view)
-    if (changes) city[1].setAvenueLamps(!changes(game, state.time, camera))
+    const dark = changes(game, state.time, camera)
+    lamps?.setAvenueLamps(!dark)
     const flash = district?.update(state.time, camera, game?.tram) ?? 0
     if (game && state.time >= shadowAt) {
       renderer.shadowMap.needsUpdate = true

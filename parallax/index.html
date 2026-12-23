@@ -50,7 +50,7 @@
         <p class="tagline" id="match-kicker" hidden>Five against five. First to five rounds.</p>
       </header>
       <nav id="title-menu" class="list" aria-label="Main menu">
-        <button type="button" id="carry" disabled><span id="carry-label">Carry it home</span><small>With your own hands, through the camera</small></button>
+        <button type="button" id="carry" disabled><span id="carry-label">Carry it home</span><small>With your own hands. The camera stays on this computer.</small></button>
         <button type="button" id="carry-mouse" disabled><span>Play with mouse</span></button>
         <button type="button" id="places-button" hidden><span>Places</span><small id="windows-lit"></small></button>
         <button type="button" id="versus" hidden><span>Five against five</span></button>
@@ -122,7 +122,6 @@
       </div>
     </aside>
     <div id="arena-load" role="status">Waking the district…</div>
-    <p class="privacy">The camera stays on this computer. Nothing is recorded.</p>
   </main>
   <section id="story" aria-label="Carry it home" hidden>
     <div id="story-dim"></div>
@@ -234,6 +233,12 @@
     <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
     <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity, five against five</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
     <div class="adjust"><div class="row"><label for="volume" class="label">Sound volume</label><output for="volume" id="volume-text"></output></div><input id="volume" type="range" min="0" max="1" step=".01"></div>
+    <div class="mix">
+      <div class="adjust"><div class="row"><label for="ambience" class="label">Ambience</label><output for="ambience" id="ambience-text"></output></div><input id="ambience" type="range" min="0" max="1" step=".01"></div>
+      <div class="adjust"><div class="row"><label for="music" class="label">Music</label><output for="music" id="music-text"></output></div><input id="music" type="range" min="0" max="1" step=".01"></div>
+      <div class="adjust"><div class="row"><label for="voices" class="label">Voices</label><output for="voices" id="voices-text"></output></div><input id="voices" type="range" min="0" max="1" step=".01"></div>
+      <div class="adjust"><div class="row"><label for="effects" class="label">Effects</label><output for="effects" id="effects-text"></output></div><input id="effects" type="range" min="0" max="1" step=".01"></div>
+    </div>
     <label class="check"><input id="reduce-flashes" type="checkbox"><span>Reduce flashes <small>Much dimmer bursts, no frozen rain, faint afterimage</small></span></label>
     <label class="check"><input id="subtitles" type="checkbox"><span>Subtitles <small>Iri talks you across town. Keep them on to follow the story.</small></span></label>
     <button class="primary" data-close><span>Done</span></button>

@@ -10,6 +10,7 @@ import { lamps, lampLit, lampState } from './blackout-light.js'
 import { textured } from './blackout-textures.js'
 import { interiorMaterial, roomPane } from './blackout-interiors.js'
 import { lampRain } from './blackout-rain.js'
+import { PLACES } from './places.js'
 import { buildProps, tarpedCart, washing } from './blackout-props.js'
 
 const SKIN = .24
@@ -46,8 +47,33 @@ function materials() {
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
     room: interiorMaterial(),
-    tarp: solid('hessian', .7, { normalScale: new T.Vector2(2, 2), side: T.DoubleSide }),
+    tarp: rimmed(solid('hessian', .7, { normalScale: new T.Vector2(1.2, 1.2), side: T.DoubleSide })),
   }
+}
+
+// Within a few metres of a walk between stops, where a lit window gives the player something to head for.
+const walks = PLACES.filter(p => p.map === 'ridge').flatMap(p => {
+  const route = [p.spawn, ...p.stops.map(s => s.at)]
+  return route.slice(1).map((b, i) => [route[i], b])
+})
+const nearWalk = (x, z) => walks.some(([a, b]) => {
+  const dx = b.x-a.x, dz = b.z-a.z
+  const t = Math.max(0, Math.min(1, ((x-a.x)*dx + (z-a.z)*dz)/(dx*dx+dz*dz || 1)))
+  return Math.hypot(x - a.x - dx*t, z - a.z - dz*t) < 7
+})
+
+// Wet cloth catches the cold sky along its edges, so a covered shape never reads as a hole.
+function rimmed(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float edge = pow(1. - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0., 1.), 3.);
+      outgoingLight += vec3(.014, .022, .038)*edge;
+      #include <opaque_fragment>`)
+  }
+  material.customProgramCacheKey = () => key + '-rim'
+  return material
 }
 
 // Cast concrete after years on a quay: uneven faces, knocked-off corners.
@@ -122,9 +148,12 @@ export function buildBlackout(group, quality = 'medium') {
 
   function windowAt(f, u, y0, ow, oh, style) {
     const mid = y0 + oh/2, v = -SKIN + .015
-    if (style === 'room') {
+    if (style === 'room' || style === 'lantern') {
       const [x,,z] = f.at(u, mid, v)
-      const pane = roomPane(ow, oh, Math.max(.02, y0 - .1), Math.abs(x*7.13 + z*3.71) % 97)
+      const seed = Math.abs(x*7.13 + z*3.71) % 97
+      // The lone shop on South Quay stays open, and people are up along the streets the player walks.
+      const lit = style === 'lantern' || (x > -20.5 && x < -10.5 && z > 17 && z < 24.5) || (nearWalk(x, z) && (seed|0) % 3 === 1)
+      const pane = roomPane(ow, oh, style === 'lantern' ? .9 : Math.max(.02, y0 - .1), lit ? -600 - seed : seed)
       pane.rotateY(Math.atan2(f.nx, f.nz)).translate(x, mid, z)
       if (!batches.has('room')) batches.set('room', [])
       batches.get('room').push(pane)
@@ -229,8 +258,9 @@ export function buildBlackout(group, quality = 'medium') {
     }
     for (const [j, o] of upper.entries()) {
       const { u, w, y0, y1 } = o, oh = y1-y0
-      const lit = (index*7 + j*5 + (nx ? 2 : 0)) % 11 === 3
-      windowAt(f, u, y0, w, oh, lit ? 'candle' : 'glass')
+      const [wx,,wz] = f.at(u, y0, 0)
+      const lit = (index*7 + j*5 + (nx ? 2 : 0)) % (nearWalk(wx, wz) ? 3 : 8) === 1
+      windowAt(f, u, y0, w, oh, lit ? 'lantern' : 'glass')
       f.put('concrete', u, y0-.045, .035, w+.2, .09, .17, 0xa8a297, .02)
       f.put('concrete', u, y1+.07, .02, w+.24, .15, .1, 0x989287, .02)
       const open = rand()
@@ -240,6 +270,22 @@ export function buildBlackout(group, quality = 'medium') {
         f.put('planks', su, y0+oh/2, .045, w*.46, oh, .045, [0x3d5148,0x533a30,0x3a4658][index%3], .01)
         for (let i = 1; i < 9; i++) f.put('planks', su, y0 + oh*i/9, .075, w*.36, .035, .02, 0x22201e)
       }
+    }
+    // Iron gutter, a conduit with its junction box, and here and there a painted sign on a bracket.
+    rod('iron', f.at(u0-.03, h-.24, .17), f.at(u1+.03, h-.24, .17), .055, 0x77746c, 6)
+    if (width > 3) {
+      const u = u0 + width*(.12 + .1*(index%3))
+      rod('trim', f.at(u, split+.34, .06), f.at(u1-.2, split+.34, .06), .018, 0x8a8a86, 4)
+      rod('trim', f.at(u, split+.34, .06), f.at(u, Math.max(split+.34, h-.3), .06), .018, 0x8a8a86, 4)
+      f.put('trim', u, split+.34, .09, .2, .26, .1, 0x9a968a, .01)
+    }
+    if (ground === 0 && width > 4 && (index + Math.round(u0*3) + (nx ? 1 : 0)) % 3 === 0) {
+      const u = u1 - .3, y = Math.min(h - .8, 3.75)
+      rod('iron', f.at(u, y+.36, 0), f.at(u, y+.36, .85), .022, 0x77746c, 5)
+      for (const k of [.2, .74]) rod('trim', f.at(u, y+.36, k), f.at(u, y+.24, k), .008, 0xaaaaaa, 4)
+      f.put('planks', u, y-.06, .47, .06, .6, .66, [0x7a2f26,0x2c5348,0x7a6630,0x2f4266][(index+1)%4], .012)
+      f.put('planks', u, y-.06, .47, .075, .1, .5, 0xb8ad92)
+      f.put('planks', u, y-.22, .47, .075, .04, .36, 0xb8ad92)
     }
     // Cornice, string course and a dark stone plinth.
     f.put('concrete', (u0+u1)/2, h-.11, .02, width+.06, .22, .2, 0x8f8a80, .03)
@@ -355,32 +401,44 @@ export function buildBlackout(group, quality = 'medium') {
     box('iron', x, h-.04, z, w-.2, .05, d-.2, 0x55504a, .015)
   }
 
-  // Sandbags against the flood, slumped into each other.
+  // Sandbags against the flood, thrown down in a hurry: no two sit alike.
   function blocks(b) {
     const { x, z, w, h, d } = b
     const long = w >= d, span = long ? w : d, deep = long ? d : w
-    const courses = Math.max(1, Math.round(h/.24)), ch = h/courses
+    const courses = Math.max(1, Math.round(h/.25)), ch = h/courses
     const rows = Math.max(1, Math.round(deep/.42)), rd = deep/rows
-    const n = Math.max(1, Math.round(span/.66)), step = span/n
+    const bag = (u, y, v, len, tall, wide, tilt, turn) => {
+      const g = new T.SphereGeometry(1, 9, 6), p = g.attributes.position
+      const squash = k => Math.sign(k)*Math.abs(k)**.55
+      const droop = .2 + rand()*.6, lump = rand()*6.3
+      for (let q = 0; q < p.count; q++) {
+        const px = squash(p.getX(q)), py = squash(p.getY(q)), pz = squash(p.getZ(q))
+        // Tied ends pinch, the fill slumps to one side and the whole bag sags over its neighbours.
+        const tie = 1 - .55*Math.max(0, Math.abs(px) - .6)/.4
+        const belly = 1 + .16*Math.sin(px*2.6 + lump)
+        p.setXYZ(q, px*len*.55, py*tall*.6*tie*belly - px*px*px*px*tall*.35*droop, pz*wide*.55*tie*belly)
+      }
+      g.computeVertexNormals()
+      g.rotateZ(tilt).rotateY(turn + (long ? 0 : Math.PI/2))
+      const shade = [0x8a7a58,0x55503f,0x7d735c,0x46463a,0x6e5c42][(rand()*5)|0]
+      add('tarp', g.translate(x + (long ? u : v), y, z + (long ? v : u)), shade)
+    }
     for (let j = 0; j < courses; j++) for (let r = 0; r < rows; r++) {
       // Only the faces of the stack are ever seen.
       if (j < courses-1 && r > 0 && r < rows-1) continue
-      for (let i = 0; i < n + (j%2); i++) {
-        const a = Math.max(0, (i - (j%2)*.5)*step), c = Math.min(span, (i+1 - (j%2)*.5)*step)
-        const u = (a+c)/2 - span/2 + (rand()-.5)*.05, v = (r+.5)*rd - deep/2 + (rand()-.5)*.06, len = c-a
-        const bag = new T.SphereGeometry(1, 9, 6), p = bag.attributes.position
-        const squash = k => Math.sign(k)*Math.abs(k)**.45
-        for (let q = 0; q < p.count; q++) {
-          const px = squash(p.getX(q)), py = squash(p.getY(q)), pz = squash(p.getZ(q))
-          // Tied ends pinch, the belly spreads under the weight above.
-          const tie = 1 - .42*Math.max(0, Math.abs(px) - .72)/.28
-          p.setXYZ(q, px*len*.52, py*ch*.62*tie, pz*rd*.52*tie*(1 - py*.08))
-        }
-        bag.computeVertexNormals()
-        bag.rotateY((rand()-.5)*.14 + (long ? 0 : Math.PI/2)).rotateZ((rand()-.5)*.05)
-        add('tarp', bag.translate(x + (long ? u : v), ch*(j+.46), z + (long ? v : u)), [0x8a7a58,0x6e6248,0x7d735c,0x5f5a48][(rand()*4)|0])
+      let from = -span/2 - rand()*.15*(j%3)
+      while (from < span/2 - .2) {
+        const len = Math.min(.46 + rand()*.42, span/2 - from + .06)
+        const top = j === courses-1
+        // Gaps and odd heights break the top line.
+        if (!top || rand() > .22) bag(from + len/2, ch*(j+.46) - (top ? rand()*ch*.35 : 0), (r+.5)*rd - deep/2 + (rand()-.5)*.13,
+          len, ch*(.82 + rand()*.45), rd*(.85 + rand()*.3), (rand()-.5)*(top ? .3 : .13), (rand()-.5)*.34)
+        from += len*.96
       }
     }
+    // One or two left lying on top, and one that never made it onto the stack.
+    for (let i = 0; i < 2; i++) if (span > 1.2) bag((rand()-.5)*(span-.9), h + ch*.22, (rand()-.5)*deep*.4, .55 + rand()*.15, ch, .34, (rand()-.5)*.5, (rand()-.5)*1.4)
+    bag((rand()-.5)*span*.7, ch*.34, (rand() < .5 ? -1 : 1)*(deep/2 + .2), .6, ch*.85, .36, (rand()-.5)*.15, (rand()-.5)*.9)
   }
 
   function barrier(b) {
@@ -506,6 +564,27 @@ export function buildBlackout(group, quality = 'medium') {
     else if (b.kind === 'canopy') hall(b, i)
     else throw new Error('Unmapped footprint: ' + b.kind)
   }
+
+  // Walkways over the alleys tie the lone shop on South Quay into its street. All above head height.
+  function bridge(x0, x1, z0, z1) {
+    const x = (x0+x1)/2, w = x1-x0, z = (z0+z1)/2, d = z1-z0, lo = 3.12, hi = 5.02
+    box('concrete', x, lo+.09, z, w+.1, .18, d, 0x6a665e, .03)
+    box('concrete', x, hi+.06, z, w+.24, .12, d, 0x77736c, .025)
+    for (const nx of [1, -1]) {
+      const f = face(x + nx*w/2, z, nx, 0)
+      const n = Math.max(2, Math.floor(d/1.7)), bay = d/n
+      const open = Array.from({ length: n }, (_, j) => ({ u: -d/2 + bay*(j+.5), w: .92, y0: lo+.66, y1: hi-.3 }))
+      band(f, 'plaster', 0x75858a, -d/2, d/2, lo+.18, hi, open)
+      for (const [j, o] of open.entries()) {
+        windowAt(f, o.u, o.y0, o.w, o.y1-o.y0, nx > 0 && j === 1 ? 'lantern' : 'glass')
+        f.put('concrete', o.u, o.y0-.045, .03, o.w+.2, .09, .15, 0xa8a297, .02)
+      }
+      rod('iron', f.at(-d/2, lo-.1, -.1), f.at(d/2, lo-.1, -.1), .09, 0x77746c, 8)
+      for (const s of [-1,1]) rod('iron', f.at(s*(d/2-.05), lo-1.1, .02), f.at(s*(d/2-1), lo, .02), .045, 0x5c5850, 6)
+    }
+  }
+  bridge(-18.4, -15.6, 24, 32)
+  bridge(-16.6, -14.4, 9, 17.5)
 
   // Sodium bulkhead lamps: a bracket, a cast hood and a caged bowl you can see.
   const bulbs = []

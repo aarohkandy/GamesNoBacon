@@ -120,14 +120,14 @@ function createCookie() {
       heel.addColorStop(.7, 'rgba(0,0,0,.75)')
       g.fillStyle = heel
       g.fillRect(0, c, N, c)
-      g.filter = 'blur(3px)'
-      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .68 : .9})`
+      g.filter = 'blur(2px)'
+      g.fillStyle = `rgba(0,0,0,${hands.length > 1 ? .8 : .96})`
       for (const hand of hands) for (const [deg, size] of WEDGES) {
         // curled: every finger lies across the middle. open: they stand well apart.
         const a = (90 + (deg - 90) * (.2 + .8 * open) * (hands.length > 1 ? .8 : 1)) * Math.PI / 180
         const x = c + (hands.length > 1 ? hand * N * .09 : 0)
         const ux = Math.cos(a) * (hand > 0 ? 1 : -1), uy = -Math.sin(a)
-        const from = N * (.015 + .1 * open), to = N * .6, near = N * (.075 - .048 * open) * size, far = N * .05 * size
+        const from = N * (.015 + .1 * open), to = N * .6, near = N * (.085 - .045 * open) * size, far = N * .068 * size
         g.beginPath()
         g.moveTo(x + ux * from - uy * near, c + uy * from + ux * near)
         g.lineTo(x + ux * to - uy * far, c + uy * to + ux * far)
@@ -183,9 +183,6 @@ export function createFlash(scene, overlay) {
   let key = null, fill = null
   // the hot spot on the palm: lights only the few centimetres around it
   const glow = new THREE.PointLight(0xffffff, 0, .34, 2)
-  // and the small overexposed source itself, hidden by whatever fingers are in front of it
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.007, 2), new THREE.MeshBasicMaterial({ fog: false }))
-  core.visible = false
   const steamMap = steamTexture()
   const steam = Array.from({ length: 6 }, (_, i) => {
     const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamMap, transparent: true, depthWrite: false, opacity: 0, fog: false, rotation: i * 2.3 }))
@@ -199,7 +196,7 @@ export function createFlash(scene, overlay) {
       else if (light instanceof THREE.DirectionalLight) { light.color.set(0xffb267); light.intensity = 2.2; light.position.set(-3, 1.6, -2.2); key = light }
     }
     overlay.environmentIntensity = .25
-    overlay.add(glow, core, ...steam)
+    overlay.add(glow, ...steam)
   }
 
   // Raindrops caught mid-air by the burst.
@@ -229,6 +226,7 @@ export function createFlash(scene, overlay) {
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3()
   const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
+  const quat = new THREE.Quaternion(), UP = THREE.Object3D.DEFAULT_UP
   let age = 9, level = 0, full = false, own = false, burn = 0, burnAt = -1, rain = 9, lastShadow = 0, frame = 0
   // Draw the invisible things once, so the first shot compiles nothing.
   let warm = 2
@@ -266,6 +264,8 @@ export function createFlash(scene, overlay) {
       dir.normalize()
       from.set(.3, -.17, -.3).applyMatrix4(camera.matrixWorld)
       mouth.copy(from)
+      palm.copy(ember.palm[1])
+      ember.side = 1
     } else {
       from.set(e.x, e.y, e.z)
       dir.set(e.tx - e.x, e.ty - e.y, e.tz - e.z).normalize()
@@ -348,7 +348,7 @@ export function createFlash(scene, overlay) {
     if (frame > 0) spot.distance = front * 1.15
     spot.color.copy(tone)
     spot.intensity = frame === 0 && shape !== KINDS.other ? 0 : level * peak
-    if (alive && age < .22 && !reduced) cookie.draw(THREE.MathUtils.smoothstep(age, 0, .16), hands, brightness)
+    if (alive && age < .34 && !reduced) cookie.draw(THREE.MathUtils.smoothstep(age, .02, .28), hands, brightness)
 
     const flood = shape !== KINDS.spark
     spill.color.copy(tone)
@@ -365,12 +365,8 @@ export function createFlash(scene, overlay) {
     }
 
     glow.color.copy(tone)
-    glow.intensity = own ? level * (flood ? .05 : .025) : 0
-    glow.position.copy(palm).z -= .035
-    core.position.copy(palm).z -= .03
-    core.visible = warm > 0 || (own && alive && level > .02)
-    core.material.color.copy(tone).multiplyScalar(level * (flood ? 7 : 4))
-    core.scale.setScalar(flood ? 1.3 : .8)
+    glow.intensity = own ? level * (flood ? .07 : .03) : 0
+    glow.position.copy(palm).z -= .03
     ember.flash = own ? envelope * (reduced ? .28 : 1) : 0
 
     for (const [i, puff] of steam.entries()) {
@@ -403,10 +399,11 @@ export function createFlash(scene, overlay) {
         mote.v.multiplyScalar(Math.exp(-2.2 * dt))
         mote.at.addScaledVector(mote.v, dt)
       }
-      const r = k > 0 ? .0022 + .002 * k : 0
-      matrix.compose(mote.at, spin, size.set(r, r, r))
+      const r = k > 0 ? .0011 + .0014 * k : 0, speed = mote.v.length()
+      quat.setFromUnitVectors(UP, at.copy(mote.v).divideScalar(speed || 1))
+      matrix.compose(mote.at, quat, size.set(r, r * (1 + speed * 3.5), r))
       embers.setMatrixAt(i, matrix)
-      embers.setColorAt(i, ramp(tone, 1 - Math.max(0, k) * .75).multiplyScalar(Math.max(0, k) * 5))
+      embers.setColorAt(i, ramp(tone, 1 - Math.max(0, k) * .65).multiplyScalar(Math.max(0, k) * 2.2))
     }
     embers.visible = flying
     embers.instanceMatrix.needsUpdate = true
@@ -465,7 +462,7 @@ export function createFlash(scene, overlay) {
       ember.charge = ember.flash = 0
       age = rain = 9
       burnAt = -1
-      core.visible = drops.visible = embers.visible = false
+      drops.visible = embers.visible = false
       burn = red.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
       for (const mote of motes) mote.life = 0
       for (const puff of steam) puff.visible = false

@@ -186,6 +186,13 @@ describe('fist bursts', () => {
     }, 2200)
     expect(bursts(events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
   })
+  it('also raises it for a palm lifted to chest height, and fires the big one when two fists read as one', () => {
+    const lifted = run(t => [hand({ y: ramp(t, .85, .57, 300, 800), o: 1.85 })], 2000)
+    expect(lifted.events.filter(e => e.type === 'shield')).toHaveLength(1)
+    const merged = run(t => t < 300 ? [hand({ x: .5, o: 1.8 })] : t < 1600 ? [hand({ x: .5, o: 1.0, size: .09 })]
+      : [hand({ x: .27, y: .48, o: 1.85, size: .16 }), hand({ x: .72, y: .5, o: 1.85, size: .15 })], 2400)
+    expect(bursts(merged.events).map(s => [s.hand, s.tier])).toEqual([['both', 'big']])
+  })
   it('raises a shield for a flat still upright palm and drops it on a fist', () => {
     const { events } = run(t => [hand({ y: .35, o: t < 1500 ? 1.85 : 1.0 })], 2000)
     const shield = events.filter(e => e.type === 'shield')

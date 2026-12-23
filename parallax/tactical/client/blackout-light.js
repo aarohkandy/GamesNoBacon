@@ -48,7 +48,30 @@ for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } 
     break
   }
 }
-lamps.push({ x: 7.6, y: 2.7, z: 16.6, power: .9, range: 8, color: new T.Color(SODIUM), fixture: true, stage: 'south-quay', pole: true, lit: false })
+// The walks between stops are not black voids: a lamp every few metres, on a wall where there is one.
+for (const place of PLACES) if (place.map === 'ridge') {
+  const route = [place.spawn, ...place.stops.map(s => s.at)]
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i-1], b = route[i], run = Math.hypot(b.x-a.x, b.z-a.z) || 1
+    const sx = (a.z-b.z)/run, sz = (b.x-a.x)/run
+    for (let k = 1, n = Math.ceil(run/7); k < n; k++) {
+      const px = a.x + (b.x-a.x)*k/n, pz = a.z + (b.z-a.z)*k/n
+      if (lamps.some(l => l.fixture && (l.stage === place.id || (!l.stage && l.lit)) && Math.hypot(l.x-px, l.z-pz) < 4)) continue
+      let spot = null
+      for (const side of k%2 ? [1, -1] : [-1, 1]) for (let d = 1.4; d < 5.5 && !spot; d += .25) if (within(px+sx*side*d, pz+sz*side*d, .3)) {
+        const x = px+sx*side*(d-.25), z = pz+sz*side*(d-.25)
+        if (!within(x, z, .1)) spot = { x, z, pole: false }
+      }
+      if (!spot && !within(px+sx*2.4, pz+sz*2.4, .5)) spot = { x: px+sx*2.4, z: pz+sz*2.4, pole: true }
+      if (spot) lamps.push({ ...spot, y: 3.1, power: 1, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, lit: false })
+    }
+  }
+}
+// Light with no lamp to see: the cold sky behind the covered cart, lantern spill from the open shop,
+// and the yards behind it.
+for (const [x, y, z, power, range, color] of [
+  [7.2, 3.2, 15.4, 1.3, 8, 0x8fb4ff], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
+]) lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: false, stage: '', pole: false, lit: true })
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96

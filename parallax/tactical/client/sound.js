@@ -2,6 +2,7 @@
 //
 // const sound = createSound()            options: { context } (tests pass an OfflineAudioContext)
 // sound.unlock()                         call from a click or key; everything is silent before it
+// sound.setMix({ambience, voices, effects})  the settings sliders, 0..1 each
 // sound.setVolume(0..1)   sound.scene('rain' | 'ship' | 'off')   sound.dispose()
 // Every frame:
 //   sound.listen({x, z}, yaw)            player position and camera yaw (same yaw as render pose)
@@ -34,7 +35,8 @@ const BURST = {
 /** @param {{ context?: BaseAudioContext }} [options] */
 export function createSound({ context } = {}) {
   let ctx, out, master, fx, bed, duck, noiseBuffer, hum, held, line, dripAt = 0
-  let volume = .8, place = 'rain', charge = 0, closed = false
+  let volume = .8, place = 'rain', charge = 0, closed = false, buses = null
+  const mix = { ambience: 1, voices: 1, effects: 1 }
   const ear = { x: 0, z: 0, yaw: 0 }
 
   const node = (make, props, to) => {
@@ -94,8 +96,9 @@ export function createSound({ context } = {}) {
     })
     out = node('createWaveShaper', { curve }, ctx.destination)
     master = gain(level(), out)
-    fx = gain(1, master)
-    duck = gain(1, master)
+    buses = { ambience: gain(mix.ambience, master), voices: gain(mix.voices, master), effects: gain(mix.effects, master) }
+    fx = buses.effects
+    duck = gain(1, buses.ambience)
     bed = gain(0, duck)
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const data = noiseBuffer.getChannelData(0)
@@ -135,6 +138,14 @@ export function createSound({ context } = {}) {
     if (!Number.isFinite(value)) return
     volume = clamp(value, 0, 1)
     if (ctx) applyVolume()
+  }
+
+  function setMix(next) {
+    for (const key in mix) {
+      if (!Number.isFinite(next?.[key])) continue
+      mix[key] = clamp(next[key], 0, 1)
+      buses?.[key].gain.setTargetAtTime(mix[key], ctx.currentTime, .015)
+    }
   }
 
   function scene(name) {
@@ -394,7 +405,7 @@ export function createSound({ context } = {}) {
     if (!ctx || !words.length) return 0
     const t = ctx.currentTime, iri = /iri/i.test(who)
     line?.gain.setTargetAtTime(0, t, .02)
-    const own = line = gain(1, master)
+    const own = line = gain(1, buses.voices)
     const mouth = filter('highpass', iri ? 380 : 150, .7, filter('lowpass', iri ? 2600 : 3400, .7, own))
     const seed = [...String(who)].reduce((n, c) => n + c.charCodeAt(0), 0)
     const voice = iri ? 205 : 105 + seed % 130
@@ -432,7 +443,7 @@ export function createSound({ context } = {}) {
   }
 
   return {
-    unlock, setVolume, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
+    unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
     crew, windup, step, radio, hush, dispose
   }
 }

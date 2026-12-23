@@ -336,11 +336,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.scene.add(door);
       ending.push(door);
     }
-    // keep the camera this side of the walls
+    // indoors there is no port to crane out over: rise a little and stay on the object
+    if (row.framing === 'crane' && !['quay', 'deck', 'heights'].includes(set.name)) {
+      f.to = {p:[f.from.p[0], f.from.p[1] + .7, f.from.p[2]], at:f.from.at};
+    }
+    // keep the camera this side of the walls (measured from the object, not from a far view)
+    const on = vec(f.from.at);
     for (const end of [f.from, f.to]) {
-      const at = vec(end.at), from = vec(end.p), distance = at.distanceTo(from);
-      const free = clear(set, at, from);
-      if (free < distance) end.p = from.sub(at).setLength(Math.max(.5, free)).add(at).toArray();
+      const from = vec(end.p), distance = on.distanceTo(from);
+      const free = clear(set, on, from);
+      if (free < distance) end.p = from.sub(on).setLength(Math.max(.5, free)).add(on).toArray();
     }
     // the object is the subject: anyone standing between it and the lens steps out of the picture
     for (const who of cast) {
@@ -353,7 +358,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
       });
       if (blocks) root.visible = false;
     }
-    console.log('ENDDBG', set.name, row.framing, row.prop.kind, JSON.stringify([P.toArray(), f.from.p, f.to.p, f.to.at].map(a => a.map(v => +v.toFixed(2)))));
     light(set, tmp2.copy(P).setY(P.y + prop.userData.height / 2).clone(), new T.Vector3(0, 0, 1), new T.Vector3(1, 0, 0), .55);
     return {move:f, fov:f.fov, aperture:.7, lamp:{p:P.clone().add(tmp.set(.45, prop.userData.height + .4, .35)), power:.9}};
   }
@@ -674,6 +678,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const row = !spec.title && !spec.pov && endings[node.id];
       const last = row && spec.line >= node.lines.length - 1;
       const set = spec.title ? 'quay' : row ? row.set : setFor(node, art);
+      this.place = set;
       const cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
       const kept = inFrame(spec.title ? null : spec.state);
       const who = speaker.toLowerCase();
@@ -757,6 +762,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       cut(current, frame(current, {kind:lantern ? 'insert' : 'profile', on:lantern ? 'lantern' : on, key:'consider'}, shown));
     },
     shotKey:'',
+    place:'',
     /** A timed choice closing in (beats.js pressure), or a hold. null lets go. */
     pressure(value) { squeeze = value; },
     /** The flame stands up once for each knock. */
@@ -799,7 +805,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         }
       };
     },
-    walk(container, {onDone}) {
+    walk(container, {onDone, onStep}) {
       if (dead) return null;
       const request = ++token;
       lastSpec = '';
@@ -847,6 +853,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           if (ahead > 0 && !drag) yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * Math.min(1, dt * .9);
         }
         mara.place(position, heading);
+        onStep?.(camera, position, dt);
         mara.play(speed > 2 ? 'run' : moving ? 'walk' : 'idle', speed > 2 ? speed / 2.9 : moving ? speed / 1.3 : 1);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         camTarget.set(position.x - fz * .42 + fx * .5, position.y + 1.42, position.z + fx * .42 + fz * .5);

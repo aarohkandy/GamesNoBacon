@@ -168,8 +168,8 @@ function materials(kit) {
   cloth('wool', 0x55564c, .3);
   cloth('redCloth', 0x8a241c, .09);
   cloth('oilskin', 0x6d6234, .6);
-  kit.pbr('boards', 'weathered_brown_planks', 1.7, { color: 0x86725e, roughness: .62 });
-  kit.pbr('walnut', 'dark_wood', .9, { color: 0xa89a8a, roughness: .5, normal: .8 }).userData.noShadow = false;
+  kit.pbr('boards', 'weathered_brown_planks', 1.7, { mean: [.11, .084, .062], roughness: .62 });
+  kit.pbr('walnut', 'dark_wood', .9, { mean: [.16, .13, .105], roughness: .5, normal: .8 }).userData.noShadow = false;
   kit.pbr('wall', 'plastered_wall_04', 2.3, { color: 0x8f9484, roughness: .9 }).userData.noShadow = true;
 }
 
