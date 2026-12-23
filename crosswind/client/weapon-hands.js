@@ -24,6 +24,54 @@ const deg = Math.PI / 180
 // then bent `angle` toward the palm.
 const bend = (spread, angle) => V(Math.sin(spread) * Math.cos(angle), Math.cos(spread) * Math.cos(angle), Math.sin(angle))
 
+// Stitch lines: rays from inside the hand out to the leather, on the rest mesh.
+let stitches
+function seams() {
+  if (stitches) return stitches
+  const rest = i => V(...glove.position.subarray(i * 3, i * 3 + 3)).multiplyScalar(1e-5)
+  const ray = new THREE.Ray(), hit = V(0, 0, 0)
+  const surface = (from, towards, reach = 0.028) => {
+    ray.set(from, towards.normalize())
+    let found, far = 0
+    for (let t = 0; t < glove.index.length; t += 3) {
+      const [a, b, c] = glove.index.subarray(t, t + 3)
+      const corners = [rest(a), rest(b), rest(c)]
+      if (corners[0].distanceTo(from) > 0.05 || !ray.intersectTriangle(...corners, false, hit)) continue
+      const d = hit.distanceTo(from)
+      if (d > far && d < reach) {
+        far = d
+        const near = corners.map(v => v.distanceTo(hit))
+        found = { at: hit.clone().addScaledVector(towards, 0.0004), i: [a, b, c][near.indexOf(Math.min(...near))] }
+      }
+    }
+    return found
+  }
+  // Three points down the back of the hand.
+  stitches = [0.0045, -0.0145, -0.033].map(x =>
+    [0.04, 0.055, 0.07, 0.085, 0.098].map(y => surface(V(x, y, 0), V(0, 0, -1))))
+  // Both sides of the thumb, one of each finger.
+  for (const [name, side] of [['thumb', V(1, 0, -0.8)], ['thumb', V(-0.4, 0, -1)], ...['index', 'middle', 'ring', 'pinky'].map(n => [n, V(1, 0, -0.8)])]) {
+    const bones = chain(name), line = []
+    for (let k = 0; k < 3; k++) {
+      const a = glove.bone[bones[k]]
+      const along = k < 2 ? glove.bone[bones[k + 1]].clone().sub(a) : a.clone().sub(glove.bone[bones[1]]).multiplyScalar(0.7)
+      const axis = along.clone().normalize()
+      for (const t of [0.15, 0.6]) line.push(surface(a.clone().addScaledVector(along, t), side.clone().addScaledVector(axis, -side.dot(axis))))
+    }
+    stitches.push(line)
+  }
+  const ring = (centre, axis, reach) => {
+    const u = V(0, 0, 1).cross(axis).normalize(), v = axis.clone().cross(u)
+    return Array.from({ length: 17 }, (_, i) => surface(centre,
+      u.clone().multiplyScalar(Math.cos(i * Math.PI / 8)).addScaledVector(v, Math.sin(i * Math.PI / 8)), reach))
+  }
+  const [root, next] = chain('thumb').map(b => glove.bone[b])
+  stitches.push(ring(root.clone().lerp(next, 0.55), next.clone().sub(root).normalize(), 0.028))
+  for (const y of [0.008, 0.016]) stitches.push(ring(V(0, y, 0), V(0, 1, 0), 0.045))
+  stitches = stitches.map(line => line.filter(Boolean)).filter(line => line.length > 1)
+  return stitches
+}
+
 // A rounded box standing for the part of the gun a hand closes on.
 function solid({ at, half, round = 0.008, rake = 0 }) {
   const turn = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -rake)
@@ -37,7 +85,7 @@ function solid({ at, half, round = 0.008, rake = 0 }) {
 
 // Poses the right glove in gun space. `knuckle` is where the middle finger
 // joins the palm; fingers close until they meet `around`.
-function grasp({ knuckle, forward, palm, around, trigger, thumb }) {
+function grasp({ knuckle, forward, palm, around, thumb, curl }) {
   const z = V(...palm).normalize()
   const y = V(...forward).addScaledVector(z, -V(...forward).dot(z)).normalize()
   const x = new THREE.Vector3().crossVectors(y, z)
@@ -57,22 +105,14 @@ function grasp({ knuckle, forward, palm, around, trigger, thumb }) {
   }
 
   const fingers = [['index', 0.06], ['middle', 0], ['ring', -0.05], ['pinky', -0.11]]
-  for (let [name, spread] of fingers) {
+  for (const [name, spread] of fingers) {
     const bones = chain(name)
     const length = [0, 1, 2].map(k => k < 2 ? glove.bone[bones[k + 1]].distanceTo(glove.bone[bones[k]]) : 0.022)
-    let angles
-    if (name === 'index' && trigger) {
-      // Forefinger: whichever hook puts its tip closest to the trigger.
-      const target = V(...trigger)
-      let best = Infinity
-      for (let curl = 0; curl <= 90; curl += 3) for (let lean = -0.3; lean <= 0.3; lean += 0.05) {
-        const trial = [curl * 0.7, curl * 1.7, curl * 2.3]
-        const tip = glove.bone[bones[0]].clone()
-        trial.forEach((a, i) => tip.addScaledVector(bend(lean, a * deg), length[i]))
-        const miss = tip.applyMatrix4(place).distanceToSquared(target)
-        if (miss < best) { best = miss; angles = trial; spread = lean }
-      }
-    } else {
+    let angles = curl
+    if (name === 'index' && curl) {
+      // Trigger finger laid along the far side of the frame, out of the player's sight.
+      angles = [-14, -6, 2]
+    } else if (!curl) {
       angles = [6, 14, 22]
       // Close one joint at a time until the finger beyond it touches.
       for (let k = 0; k < 3; k++) {
@@ -95,41 +135,53 @@ function grasp({ knuckle, forward, palm, around, trigger, thumb }) {
     }
     pose(bones, angles.map(a => bend(spread, a * deg)))
   }
-  pose(chain('thumb'), thumb.map(d => V(...d).normalize()))
+  // The firing thumb is aimed in gun space so it lies along the grip; the support
+  // thumb is given in hand space.
+  const local = new THREE.Quaternion().setFromRotationMatrix(place).invert()
+  pose(chain('thumb'), thumb.map(d => curl ? V(...d).normalize().applyQuaternion(local) : V(...d).normalize()))
+
+  // Linear blend skinning of one bind-space point, then into gun space.
+  function skin(point, normal, i, out, lean) {
+    const v = V(0, 0, 0), m = V(0, 0, 0)
+    out.set(0, 0, 0)
+    lean?.set(0, 0, 0)
+    let total = 0, main = 0
+    for (let k = 0; k < 4; k++) {
+      const b = glove.joint[i * 4 + k], w = glove.weight[i * 4 + k] / 255
+      if (!w) continue
+      v.copy(point).sub(glove.bone[b]).applyQuaternion(rotation[b]).add(joint[b])
+      out.addScaledVector(v, w)
+      lean?.addScaledVector(m.copy(normal).applyQuaternion(rotation[b]), w)
+      total += w
+      if (w > (glove.weight[i * 4 + main] / 255) - 1e-6) main = k
+    }
+    out.divideScalar(total || 1).applyMatrix4(place)
+    lean?.transformDirection(place)
+    return glove.joint[i * 4 + main]
+  }
 
   const count = glove.joint.length / 4
   const position = new Float32Array(count * 3), normal = new Float32Array(count * 3)
   const uv = new Float32Array(count * 2), color = new Float32Array(count * 3)
-  const p = V(0, 0, 0), n = V(0, 0, 0), v = V(0, 0, 0), m = V(0, 0, 0), sum = V(0, 0, 0), lean = V(0, 0, 0)
+  const p = V(0, 0, 0), n = V(0, 0, 0), sum = V(0, 0, 0), lean = V(0, 0, 0)
   for (let i = 0; i < count; i++) {
     p.fromArray(glove.position, i * 3).multiplyScalar(1e-5)
     n.fromArray(glove.normal, i * 3).divideScalar(127)
-    sum.set(0, 0, 0)
-    lean.set(0, 0, 0)
-    let total = 0, shade = 1, main = 0
-    for (let k = 0; k < 4; k++) {
-      const b = glove.joint[i * 4 + k], w = glove.weight[i * 4 + k] / 255
-      if (!w) continue
-      v.copy(p).sub(glove.bone[b]).applyQuaternion(rotation[b]).add(joint[b])
-      sum.addScaledVector(v, w)
-      lean.addScaledVector(m.copy(n).applyQuaternion(rotation[b]), w)
-      total += w
-      if (w > (glove.weight[i * 4 + main] / 255) - 1e-6) main = k
-    }
-    sum.divideScalar(total || 1).applyMatrix4(place)
-    lean.transformDirection(place)
+    let shade = 1
+    const bone = skin(p, n, i, sum, lean)
     sum.toArray(position, i * 3)
     lean.toArray(normal, i * 3)
     uv[i * 2] = glove.uv[i * 2] / 65535 * 11 / data.uvPerMetre
     uv[i * 2 + 1] = glove.uv[i * 2 + 1] / 65535 * 11 / data.uvPerMetre
     // Wear on knuckles and tips, shadow in the creases and between fingers.
-    const bone = glove.joint[i * 4 + main]
     if (bone) {
       const near = p.distanceTo(glove.bone[bone])
       if (near < 0.011) shade = n.z < -0.2 ? 1.75 : n.z > 0.3 ? 0.45 : 0.8
       else if (Math.abs(n.x) > 0.7) shade = 0.55
       if (data.bones[bone].includes('_03') && near > 0.015) shade = n.z > 0 ? 1.45 : 1.2
     } else if (p.y < -0.012) shade = 0.6
+    // Uneven wear, centimetre-sized, so the hide is never one flat tone.
+    shade *= 1 + 0.4 * Math.sin(p.x * 330) * Math.sin(p.y * 270 + 1) * Math.sin(p.z * 350 + 2) + 0.25 * Math.sin(p.x * 900 + p.y * 500) * Math.sin(p.z * 800 - p.y * 640)
     color.fill(shade, i * 3, i * 3 + 3)
   }
   const geometry = new THREE.BufferGeometry()
@@ -137,8 +189,23 @@ function grasp({ knuckle, forward, palm, around, trigger, thumb }) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
-  geometry.setIndex(new THREE.BufferAttribute(glove.index, 1))
-  return { geometry, wrist: new THREE.Vector3().setFromMatrixPosition(place).toArray() }
+  // Everything behind the wrist is under the coat sleeve.
+  const behind = k => glove.position[k * 3 + 1] < -2000
+  const kept = []
+  for (let i = 0; i < glove.index.length; i += 3) {
+    const tri = glove.index.subarray(i, i + 3)
+    if (!tri.every(behind)) kept.push(...tri)
+  }
+  geometry.setIndex(kept)
+  const threads = seams().map(line => {
+    const points = line.map(({ at, i }) => (skin(at, at, i, sum), sum.clone()))
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 3, 0.0011, 4)
+    const n = tube.attributes.position.count
+    tube.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2))
+    tube.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(4), 3))
+    return tube
+  })
+  return { geometry: mergeGeometries([geometry, ...threads]), wrist: new THREE.Vector3().setFromMatrixPosition(place).toArray() }
 }
 
 // A left hand is a right hand in a mirror: pose it mirrored, then flip back.
@@ -161,13 +228,13 @@ function mirrored(spec) {
 }
 
 // Trigger hand on a pistol grip or stock wrist at [y, z].
-function firing({ grip: [gy, gz], trigger: [ty, tz], w = 0.018 }) {
-  const rake = 0.3
+function firing({ grip: [gy, gz], w = 0.018 }) {
   return grasp({
-    knuckle: [w + 0.013, gy + 0.008, gz - 0.03], forward: [-0.22, 0.16, -1], palm: [-1, -0.05, 0.06],
-    around: { at: [0, gy - 0.01, gz], half: [w, 0.06, 0.022], rake },
-    trigger: [0.004, ty - 0.012, tz - 0.004],
-    thumb: [[0.28, 0.62, 0.73], [0.1, 0.78, 0.62], [-0.12, 0.97, 0.22]],
+    knuckle: [w + 0.012, gy + 0.008, gz - 0.04], forward: [-0.22, 0.16, -1], palm: [-1, -0.05, 0.06],
+    // Across the front strap and back along the far side.
+    curl: [72, 138, 182],
+    // Round the back strap, then forward along the left face, clear of the fingers.
+    thumb: [[-0.82, 0.5, -0.3], [-0.05, -0.02, -1], [0.14, -0.2, -0.97]],
   })
 }
 
@@ -267,15 +334,15 @@ let sleeveParts
 export function createSleeve() {
   if (!sleeveParts) {
     const trim = new Build()
-    for (const z of [0.074, 0.098]) trim.ball('brass', 0.0062, 0, bulk(z) * 0.94 + 0.007, z)
-    trim.box('wool', 0.02, 0.006, 0.068, 0, bulk(0.084) * 0.94 + 0.004, 0.084, 0.002, null, 0.7)
+    for (const z of [0, 0.024]) trim.ball('brass', 0.0062, 0, bulk(z) * 0.94 + 0.007, z)
+    trim.box('wool', 0.02, 0.006, 0.062, 0, bulk(0.012) * 0.94 + 0.004, 0.012, 0.002, null, 0.7)
     const merged = parts => new THREE.Mesh(mergeGeometries(parts.map(p => p.geometry)), parts[0].material)
     sleeveParts = [
-      merged([cloth(0.062, 0.62, bulk, 'wool', z => 0.0035 + 0.007 * Math.exp(-(((z - 0.3) / 0.11) ** 2)), 150),
+      merged([cloth(-0.014, 0.62, bulk, 'wool', z => 0.0035 + 0.007 * Math.exp(-(((z - 0.3) / 0.11) ** 2)), 150),
       // Turned-back cuff with stitched welts.
-      cloth(0.06, 0.112, z => bulk(z) + 0.0048, 'wool', () => 0.0008, 10),
-      cloth(0.058, 0.065, z => bulk(z) + 0.0064, 'wool', () => 0, 2),
-      cloth(0.107, 0.114, z => bulk(z) + 0.0064, 'wool', () => 0, 2)]),
+      cloth(-0.016, 0.04, z => bulk(z) + 0.0048, 'wool', () => 0.0008, 10),
+      cloth(-0.019, -0.012, z => bulk(z) + 0.0064, 'wool', () => 0, 2),
+      cloth(0.036, 0.043, z => bulk(z) + 0.0064, 'wool', () => 0, 2)]),
       merged([cloth(0.132, 0.184, z => bulk(z) + 0.0075, 'armA', () => 0.0032, 24),
       cloth(0.136, 0.141, z => bulk(z) + 0.0078, 'armA', () => 0.0004, 2),
       cloth(0.175, 0.18, z => bulk(z) + 0.0078, 'armA', () => 0.0004, 2)]),

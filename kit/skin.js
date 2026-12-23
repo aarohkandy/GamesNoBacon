@@ -248,7 +248,7 @@ float wrinkles(vec2 q){
   float d=seg(m,vec2(.017,ny+.006),vec2(.031,my+.004),t);
   d=min(d,seg(m,vec2(.031,my+.004),vec2(.033,my-.01+.011*smoothstep(.2,.8,uOld)),t));
   h-=line(d,.0088+.0035*uOld)*.00017*(.35+uAge*.7+uOld*.45)*mix(.3,1.,step(.99,uFake)); // sculpted heads fold by themselves
-  float bag=abs(q.y+.0165-.0055*pow((ax-uSpace)/.017,2.));
+  float side=(ax-uSpace)/.017, bag=abs(q.y+.0165-.0055*side*side); // not pow(): a negative base gives NaN pixels
   h-=line(bag,.0016)*smoothstep(.022,.008,abs(ax-uSpace))*.00022*(.4+uAge*1.4+uTears*.4);
   for(int k=-1;k<=1;k++){ // crow's feet
     d=seg(m,vec2(uSpace+.018,float(k)*.002),vec2(uSpace+.033,float(k)*.0085-.001),t);
@@ -313,7 +313,11 @@ const SKIN_ENV = /* glsl */`
   reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, vec3(dot(reflectedLight.indirectSpecular, vec3(.3,.59,.11))), .7) * keep;
   #ifdef USE_CLEARCOAT
   clearcoatSpecularIndirect = mix(clearcoatSpecularIndirect, vec3(dot(clearcoatSpecularIndirect, vec3(.3,.59,.11))), .7) * keep;
+  clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(.25));
+  clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(.4));
   #endif
+  reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.4));
+  reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(.25));
 }
 `
 
@@ -422,7 +426,8 @@ roughnessFactor = clamp(roughnessFactor, .42, .9); // below this a rim light mak
 
 const SKIN_BUMP = /* glsl */`
 // sculpted heads carry hard baked creases: read those maps blurred, so folds come out wide, soft and shallow
-float foldSoft = uSoft*(1.-lip);
+float lipEdge = saturate(4.*lip*(1.-lip)); // the border sparkled while she spoke: smoother there
+float foldSoft = mix(uSoft*(1.-lip), max(uSoft, 2.), lipEdge);
 #include <normal_fragment_maps>
 gSmooth = nonPerturbedNormal;
 {
@@ -457,6 +462,7 @@ gSmooth = nonPerturbedNormal;
   hx += (texture2D(uHeight, vMapUv+dFdx(vMapUv), foldSoft).r - h)*uDepth*1.3;
   hy += (texture2D(uHeight, vMapUv+dFdy(vMapUv), foldSoft).r - h)*uDepth*1.3;
 #endif
+  hx *= 1. - .75*lipEdge; hy *= 1. - .75*lipEdge;
   vec3 r1=cross(dpy,normal), r2=cross(normal,dpx);
   float det=dot(dpx,r1);
   normal = normalize(abs(det)*normal - sign(det)*(hx*r1+hy*r2));
@@ -472,7 +478,12 @@ const SKIN_LOBES = /* glsl */`
 #ifdef SKIN_SPEC
   material.clearcoat *= .55; // the spec map already places the shine
 #endif
-  material.clearcoatRoughness = clamp(.3 - .14*uWet - .1*lip + .1*(mid.b-.5), .08, 1.);
+  material.clearcoatRoughness = clamp(.3 - .14*uWet - .1*lip + .1*(mid.b-.5), .16, 1.);
+  material.clearcoatRoughness = max(material.clearcoatRoughness, .35*smoothstep(0., .25, lip));
+  vec3 bend = max(abs(dFdx(normal)), abs(dFdy(normal)));
+  float alias = saturate(max(bend.x, max(bend.y, bend.z)));
+  material.roughness = min(1., material.roughness + .3*alias);
+  material.clearcoatRoughness = min(1., material.clearcoatRoughness + .5*alias);
   float tear = uTears * ball(m, vec3(uSpace,uEye.y-.011,uEye.z+.012), vec3(.014,.004,.02));
   material.clearcoat = saturate(material.clearcoat + tear);
   material.clearcoatRoughness = mix(material.clearcoatRoughness, .07, tear);
@@ -492,11 +503,11 @@ const SKIN_COAT_NORMAL = /* glsl */`
   vec3 jit = (vec3(fract(n*13.1),fract(n*31.7),fract(n*57.3))-.5)*.4;
   vec3 off = f - jit;
   off -= normalize(vRestN)*dot(off, normalize(vRestN));
-  float drop = step(1.-uWet*.16, n) * step(length(off), r);
+  float drop = step(1.-uWet*.16, n) * step(length(off), r) * step(length(fwidth(cell)), r*.5); // under 4 px a drop is a white speck
   if(drop>0.){
     vec3 bend = normalize(vec3(off.x, off.y, 0.)+1e-4) * (length(off)/r);
     clearcoatNormal = normalize(clearcoatNormal + bend*.9);
-    material.clearcoat = 1.; material.clearcoatRoughness = .06;
+    material.clearcoat = .7; material.clearcoatRoughness = .2;
   }
 }
 #endif
@@ -660,6 +671,7 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
   sharp = 0.; soft *= .25;
 #endif
   vec3 light = mix(directLight.color, vec3(dot(directLight.color, vec3(.3,.59,.11))), .65); // coloured rims must not dye it
+  light *= 1. - .5*smoothstep(-.1, .4, -dot(L, geometryViewDir)); // a lamp behind the head counts half on hair: less mauve sheen
   reflectedLight.directSpecular += light * lit * (sharp*.05*(.4+gStrand) + soft*(c*.55+.004)*smoothstep(.3,.8,gStrand));
   reflectedLight.directDiffuse += light * lit * c * .24;
   // light coming through the edge of the hair from behind
@@ -1116,7 +1128,7 @@ export function createFace(model, options = {}) {
       })
       const tube = own(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .0003, 6))
       const wetLine = new THREE.Mesh(tube, own(new THREE.MeshStandardMaterial({
-        color: 0x000000, roughness: .12, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: .8 })))
+        color: 0x000000, roughness: .35, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: .4 })))
       h.add(wetLine)
     }
     return { holder: h, ball, uniforms }
@@ -1258,23 +1270,36 @@ export function createFace(model, options = {}) {
     mesh.material.name = source.name
   }
 
-  // ---- lashes: real strands from the lid edge, out and curling up
+  // ---- lashes: one even row of real strands along the upper lid, out, curling up, fine at the tips
   for (const mesh of named('mylashes_')) {
     const g = mesh.geometry
     if (!g.attributes.uv) continue
-    const picked = scatter(mesh, 560, .4, R, () => [1, 1, 1, 1])
+    const picked = scatter(mesh, 5000, .4, R, () => [1, 1, 1, 1])
     const centre = s => V(A.E.x + Math.sign(s.point.x - A.E.x) * spacing, A.E.y, A.E.z - .012)
-    const far = picked.map(s => s.point.distanceTo(centre(s)))
-    const rim = far.slice().sort((a, b) => a - b)[Math.floor(far.length * .42)]
-    const list = picked.filter((s, i) => far[i] <= rim).map(s => {
-      const n = s.point.clone().sub(centre(s)).normalize(), sx = Math.sign(s.point.x - A.E.x)
-      const out = (s.point.x - centre(s).x) * sx // 0 mid-lid, + towards the temple
-      const dir = n.clone().multiplyScalar(.55).add(V(sx * (.12 + Math.max(0, out) * 40) + (R() - .5) * .3, -.05, .8)).normalize()
-      return { root: s.point.clone().sub(A.E), normal: n, dir, length: (.0042 + R() * .0042) * (1 - Math.min(.45, Math.abs(out) * 30)),
-        bend: V(0, .45 + R() * .25, 0), color: [.008, .005, .004], source: s }
-    })
+    const list = []
+    for (const sx of [-1, 1]) {
+      const side = picked.filter(s => Math.sign(s.point.x - A.E.x) === sx)
+      if (side.length < 50) continue
+      const xs = side.map(s => (s.point.x - A.E.x) * sx), x0 = Math.min(...xs), x1 = Math.max(...xs), N = 96
+      // in each step along the lid, the point nearest the eyeball: that is the rim the lashes grow from
+      const rim = Array.from({ length: N }, () => null)
+      side.forEach((s, i) => {
+        const k = Math.min(N - 1, Math.floor((xs[i] - x0) / (x1 - x0) * N)), d = s.point.distanceTo(centre(s))
+        if (!rim[k] || d < rim[k].d) rim[k] = { s, d }
+      })
+      rim.forEach((r, k) => {
+        if (!r) return
+        const s = r.s, u = (k + .5) / N // 0 at the nose, 1 at the temple
+        const n = s.point.clone().sub(centre(s)).normalize(), out = (s.point.x - centre(s).x) * sx
+        const dir = n.clone().multiplyScalar(.55).add(V(sx * (.08 + Math.max(0, out) * 34) + (R() - .5) * .1, -.05, .8)).normalize()
+        const shape = .45 + .55 * Math.sin(Math.PI * Math.min(.92, .1 + .82 * u)) // short at both corners
+        list.push({ root: s.point.clone().sub(A.E), normal: n, dir, length: (.0062 + R() * .0012) * shape,
+          thin: .7 + .3 * shape, bend: V(0, .5 + R() * .1, 0), color: [.008, .005, .004], source: s })
+      })
+    }
     if (!list.length) continue
-    const lashes = new THREE.Mesh(ride(own(ribbons(list, .0002, 4)), list, g), own(hairMaterial(mesh.material, null, true)))
+    mesh.visible = false // only our row draws
+    const lashes = new THREE.Mesh(ride(own(ribbons(list, .0003, 5)), list, g), own(hairMaterial(mesh.material, null, true)))
     Object.assign(lashes.material.defines, { HAIR_MATTE: '' })
     lashes.material.envMapIntensity = .05
     lashes.updateMorphTargets()

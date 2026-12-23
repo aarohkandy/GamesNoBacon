@@ -53,6 +53,7 @@ function materials() {
 }
 
 // Within a few metres of a walk between stops, where a lit window gives the player something to head for.
+const BLUE = 0x697a8b
 const walks = PLACES.filter(p => p.map === 'ridge').flatMap(p => {
   const route = [p.spawn, ...p.stops.map(s => s.at)]
   return route.slice(1).map((b, i) => [route[i], b])
@@ -289,7 +290,7 @@ export function buildBlackout(group, quality = 'medium') {
       const { u, w, y0, y1 } = o, oh = y1-y0
       const [wx,,wz] = f.at(u, y0, 0)
       const lit = (index*7 + j*5 + (nx ? 2 : 0)) % (nearWalk(wx, wz) ? 3 : 8) === 1
-      windowAt(f, u, y0, w, oh, lit ? 'lantern' : 'glass')
+      windowAt(f, u, y0, w, oh, lit || (tint === BLUE && (f.nz === 1 || f.nx === -1) && j === Math.min(1, upper.length-1)) ? 'lantern' : 'glass')
       f.put('concrete', u, y0-.045, .035, w+.2, .09, .17, 0xa8a297, .02)
       f.put('concrete', u, y1+.07, .02, w+.24, .15, .1, 0x989287, .02)
       const open = rand()
@@ -347,7 +348,7 @@ export function buildBlackout(group, quality = 'medium') {
     const { x, z, w, d, h } = b
     const key = ['brick','plaster','brick','concrete'][(index + b.tone) % 4]
     // Their own paint: red and brown brick; faded blue, dirty white, grey-green and salmon render; raw grey.
-    const tint = key === 'brick' ? [0xb08a86,0x808890,0xa3a6a0][index%3] : key === 'plaster' ? [0x5d7d9c,0xc6c6be,0x67877a,0xa57268][index%4] : 0x82888c
+    const tint = key === 'brick' ? [0xb08a86,0x808890,0xa3a6a0][index%3] : key === 'plaster' ? [BLUE,0xc6c6be,0x67877a,0xa57268][index%4] : 0x82888c
     const arcade = x === relayShutter.x && w === relayShutter.w && Math.abs(z-relayShutter.z) < d/2
     const lo = relayShutter.z - relayShutter.d/2, hi = relayShutter.z + relayShutter.d/2
     if (arcade) {
@@ -472,6 +473,8 @@ export function buildBlackout(group, quality = 'medium') {
     bag((rand()-.5)*span*.7, ch*.34, (rand() < .5 ? -1 : 1)*(deep/2 + .2), .6, ch*.85, .36, (rand()-.5)*.15, (rand()-.5)*.9)
   }
 
+  // Where the player stands: at the spawn and at every stop.
+  const eyes = PLACES.filter(p => p.map === 'ridge').flatMap(p => [p.spawn, ...p.stops.map(s => s.at)])
   function barrier(b) {
     const { x, z, w, h, d } = b
     const long = w >= d, span = long ? w : d, deep = long ? d : w
@@ -513,11 +516,27 @@ export function buildBlackout(group, quality = 'medium') {
         if (kind === 0) stencil(mark, side*(long ? 1 : -1), (i*37 + Math.abs(Math.round(x*3 + z))) % 90 + 10, h*.66)
         else if (kind === 1 && rand() < .75) {
           const du = (rand()-.5)*len*.35
-          mark('leaf', du, h*.64, .42, .46, 0xb9b29c)
-          mark('leaf', du, h*.77, .34, .1, 0x8a3a30, .008)
-          for (const k of [.62, .56, .5]) mark('leaf', du - .03, h*k, .3 - (k-.5), .022, 0x2a2a2a, .008)
-          mark('cover', du + .17, h*.4, .1, .08, 0x77746c, .012)
+          // The poster itself goes up once, below, on the face the player sees; du is drawn to keep the dice in step.
+          void du
         }
+      }
+      if (kind === 1) {
+        const cx = x + (long ? u : 0), cz = z + (long ? 0 : u)
+        const eye = eyes.reduce((a, b) => Math.hypot(a.x-cx, a.z-cz) < Math.hypot(b.x-cx, b.z-cz) ? a : b)
+        const run = long ? eye.x - cx : eye.z - cz, face = long ? eye.z - cz : eye.x - cx
+        // The end of the run where that is what faces the walker, the long side otherwise.
+        const cap = Math.abs(run) > Math.abs(face)*1.4 && i === (run < 0 ? 0 : n-1)
+        const side = Math.sign(cap ? run : face) || 1, size = cap ? Math.min(1, half*.85/.42) : 1
+        const post = (key, du, y, wide, tall, tint, proud = 0) => {
+          const out = (cap ? (len-.09)/2 + .03 : shoulder + (crest - shoulder)*(.6 - .36)/.64 + .006) + proud // one flat sheet, however the face slopes
+          const a = cap ? u + side*out : u + du*size, c = cap ? du*size : side*out
+          const thinX = cap === long
+          box(key, x + (long ? a : c), y, z + (long ? c : a), thinX ? .02 : wide*size, tall, thinX ? wide*size : .02, tint)
+        }
+        post('leaf', 0, h*.6, .42, .46, 0xb9b29c)
+        post('leaf', 0, h*.73, .34, .1, 0x8a3a30, .008)
+        for (const k of [.58, .52, .46]) post('leaf', -.03, h*k, .3 - (k-.46), .022, 0x2a2a2a, .008)
+        post('cover', .17, h*.36, .1, .08, 0x77746c, .012)
       }
     }
   }

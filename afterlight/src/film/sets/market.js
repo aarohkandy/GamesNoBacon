@@ -193,7 +193,7 @@ export default async function market(kit) {
   key.shadow.bias = -.0006;
   key.shadow.normalBias = .03;
   key.shadow.radius = 5;
-  const real = [key, warm(lamps[1], 9, 7), warm(lamps[2], 13, 8), warm(lamps[3], 16, 9)];
+  const real = [key, warm(lamps[1], 14, 7), warm(lamps[2], 13, 8), warm(lamps[3], 16, 9)];
   group.add(...real, key.target);
   const practicals = lamps.map((p, i) => ({ p, color: lamp, power: i < 4 ? 1.6 : .8, light: real[i] ?? null }));
   const pools = [
@@ -245,7 +245,6 @@ export default async function market(kit) {
     }
     watchman.root.traverse(o => { o.raycast = () => {}; });
     group.add(watchman.root);
-    if (head) mouths.push({ head, person: { rotation: { y: .32 } } });
   }
 
   const background = new T.Color(0x1a2835);
@@ -440,7 +439,7 @@ const MOTION = new URL('../../../assets/motion/', import.meta.url);
 const POSES = ['idle', 'idle_heavy', 'idle_look', 'look_wary', 'walk_sad', 'hold', 'rail'];
 const HIDDEN = /teeth|tongue|eye|lash|brow|button|pencil/;
 const COATS = [0x1e2936, 0x35261c, 0x252a1f, 0x232326, 0x3b2220, 0x33312d, 0x172a28, 0x44361f];
-const SCARVES = [0x6e2f25, 0x56603f, 0x8f8670, 0x2f4058, 0x8a6a30];
+const SCARVES = [0x6e2f25, 0x56603f, 0x5a5042, 0x2f4058, 0x8a6a30];
 const HEAD = /^head$/i;
 
 // One posed body, or one that keeps moving: every part merged into one skinned mesh, so one draw each.
@@ -537,7 +536,7 @@ function figure(kit, material, gltf, lib, { pose, at, coat, legs, hat, scarf, ba
   if (scarf && hat !== 'kerchief') {
     // round the neck, not the face
     on(new T.TorusGeometry(.062, .024, 8, 16).rotateX(PI / 2).scale(1, 1.2, 1.15), scarf, neck.x, neck.y + .005, neck.z + .012, neckBone);
-    on(box(.066, .24, .024), scarf, neck.x + .038, neck.y - .14, neck.z + .12, neckBone);
+    on(box(.066, .2, .022), scarf, neck.x + .032, neck.y - .13, neck.z + .092, neckBone);
   }
   if (basket) {
     on(cyl(.16, .12, .17, 14), 0x6a5030, hand.x - .04, hand.y - .2, hand.z + .02, handBone);

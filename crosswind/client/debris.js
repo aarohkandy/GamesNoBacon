@@ -4,7 +4,7 @@ import { fires, lamps } from '../shared/storm.js'
 import { sconceSites } from './lamps.js'
 
 // Hurricane lamps hung on the two strike walls. The street shader lights them.
-export const crateLanterns = [[1.15, 1.72, 24.04], [-1.15, 1.72, -24.14]]
+export const crateLanterns = [[-.1, 1.72, 24.04], [.1, 1.72, -24.14]]
 
 const lights = [
   ...crateLanterns,
@@ -26,11 +26,23 @@ const faces = [[4,5,7,6], [1,0,2,3], [5,1,3,7], [0,4,6,2], [6,7,3,2], [0,1,5,4]]
 const turn = new THREE.Euler(), corner = new THREE.Vector3()
 const ab = new THREE.Vector3(), ad = new THREE.Vector3()
 
+const noise = n => { const s = Math.sin(n) * 43758.5453; return s - Math.floor(s) }
+
 // A block of size [w,h,d] at [u,y,v] in the frame, tipped by [yaw,pitch,roll].
-export function block(f, mat, tint, [u, y, v], [w, h, d], [yaw = 0, pitch = 0, roll = 0] = [], lamp = null) {
+// chip knocks its corners in and snaps the end off about half of them.
+export function block(f, mat, tint, [u, y, v], [w, h, d], [yaw = 0, pitch = 0, roll = 0] = [], lamp = null, chip = 0) {
   turn.set(pitch, yaw, roll, 'YXZ')
+  const seed = u * 127.1 + y * 311.7 + v * 74.7
+  const snapped = chip && noise(seed) < .55
   const p = Array.from({ length: 8 }, (_, i) => {
-    corner.set(i & 1 ? w / 2 : -w / 2, i & 2 ? h / 2 : -h / 2, i & 4 ? d / 2 : -d / 2).applyEuler(turn)
+    corner.set(i & 1 ? w / 2 : -w / 2, i & 2 ? h / 2 : -h / 2, i & 4 ? d / 2 : -d / 2)
+    if (chip) {
+      corner.x *= 1 - noise(seed + i * 7.3) * chip
+      corner.y *= 1 - noise(seed + i * 13.1) * chip
+      corner.z *= 1 - noise(seed + i * 3.7) * chip
+      if (snapped && i & 1) corner.x -= noise(seed + i * 5.9) * w * .42
+    }
+    corner.applyEuler(turn)
     return f.pt(u + corner.x, y + corner.y, v + corner.z)
   })
   for (const face of faces) {

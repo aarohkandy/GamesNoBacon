@@ -53,7 +53,7 @@ def cast(under, body, outer, hairline, baby, fly=90, segs=4):
             ("baby", baby, 2, .0022, .0003, (12, 13), 1)]
 
 GAME = {
-    "sil": dict(base=(76, 33, 13), tip=(107, 52, 21), light=(126, 71, 35), grey=0.0, part=-.024, wave=.0016, seed=11,
+    "sil": dict(base=(66, 27, 6), tip=(94, 44, 11), light=(111, 60, 21), grey=0.0, part=-.024, wave=.0016, seed=11,
                 how="sil", side=.082, gloss=.40, fill=.95, fat=1.25, layers=cast(180, 380, 270, 200, 300) + [
         ("fringe", 76, 8, .0062, .0030, (4, 5, 6, 7, 8, 9, 10, 11), 1)]),
     "mara": dict(base=(32, 22, 17), tip=(50, 36, 28), light=(76, 58, 45), grey=0.0, part=.019, wave=.0020, seed=3,
@@ -86,6 +86,8 @@ GAME = {
         ("baby", 260, 2, .0022, .0003, (12, 13), 1)]),
 }
 GREY = (150, 145, 136)
+for _name, _n in (("sil", 620), ("mara", 640), ("teo", 640), ("ines", 560), ("oda", 420)):
+    GAME[_name]["layers"] = list(GAME[_name]["layers"]) + [("edge", _n, 2, .0017, .0002, (12, 13), 1)]
 EXTEND = math.radians(9.5)
 
 def smooth(a, b, x):
@@ -449,6 +451,23 @@ def make_guides(head, st, style):
             guides += picked
             print("INFO layer", name, len(picked))
             continue
+        if name == "edge":  # the hairline as seen: fine short hairs, none the same length, thinning outwards
+            found = []
+            while len(found) < count:
+                found += [r for r in roots(head, rng, 400, -.045, .065) if abs(r[3]) < 1.75 and rng.random() < .3 + .7 * smooth(-.045, .02, r[2])]
+            for root, n, m, th in found[:count]:
+                path = grow(head, rng, root, n, th, 14, lift, "hairline", st)
+                if len(path) < 2:
+                    continue
+                along = path[min(2, len(path) - 1)] - path[0]
+                along = tangent(along.normalized() + V((rng.gauss(0, .28), rng.gauss(0, .28), rng.gauss(0, .28))), n)
+                L_ = .0025 + .0095 * rng.random() ** 1.6
+                pts, L = resample([path[0] + along * (L_ * t) + n * (L_ * .10 * t * t) for t in (0, .5, 1.0)], segs)
+                picked.append(dict(pts=pts, L=L, layer=name, width=width * rng.uniform(.55, 1.35), strip=rng.choice(strips),
+                                   kids=kids, lift=lift, m=m))
+            guides += picked
+            print("INFO layer", name, len(picked))
+            continue
         if name in ("fringe", "wisp"):
             found = []
             if name == "fringe":
@@ -703,17 +722,16 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         line = np.array([hairline_smooth(t) for t in th], np.float32) + math.radians(4.5)
         v = 1 - (np.arange(h, dtype=np.float32)[:, None] + .5) / h
         e = np.degrees(lo + (math.pi / 2 - lo) * v - line)  # degrees above the hairline
-        e = e + (noise(14, 14) - .5) * 5.0 + (noise(4, 22) - .5) * 3.0
+        e = e + (noise(20, 40) - .5) * 1.6
         streak, grain = noise(3, 14), noise(5, 7)
         front = smooth_np(95, 55, np.abs(np.degrees(th)))[None, :]  # the line you see on a face fades in over 1.5 cm
-        deep = np.clip((e + 2.0 + 2.5 * front) / (5.0 + 4.0 * front), 0, 1)
-        under = (.07 * smooth_np(-4.0, 1.0, e) * (.6 + .8 * grain) + (st["fill"] - .10) * deep * deep * (3 - 2 * deep))
+        under = st["fill"] * smooth_np(-4.5, 7.5, e) ** 1.5
         under = np.clip(under * smooth_np(0, .02, v), 0, 1).astype(np.float32)
         base, tip = (np.array(st[k], np.float32) / 255 for k in ("base", "tip"))
         if st.get("grey"):
             base = base * .7 + np.array(st.get("greyc", GREY), np.float32) / 255 * .3
         ground = (base * .75 + tip * .25) * (.70 + .50 * streak)[..., None]
-        have = np.clip(a, 0, 1)[..., None] * smooth_np(-6.0, 4.0, e)[..., None]
+        have = np.clip(a, 0, 1)[..., None] * smooth_np(0.0, 9.0, e)[..., None]
         rgb = (rgb * have + ground * (1 - have)).astype(np.float32)
         a = (have[..., 0] + under * (1 - have[..., 0])).astype(np.float32)
     return rgb, aux, flow, a
@@ -954,7 +972,7 @@ def main():
                               export_extras=True, export_image_format="WEBP", export_image_quality=90, export_apply=False)
     mask_alpha(path(".glb"), {name: .3, name + "_scalp": .12})
     if args.game:  # beyond 2.5 m: the same scalp, a fifth of the cards made wider, maps at a quarter
-        bulk = [g for g in guides if g["layer"] not in ("fly", "baby", "hairline", "wisp")]
+        bulk = [g for g in guides if g["layer"] not in ("fly", "baby", "hairline", "wisp", "edge")]
         far = [dict(g, pts=resample([V(p) for p in g["pts"]], 3)[0], width=g["width"] * 2.4) for g in bulk[::max(1, len(bulk) // 240)]]
         for o in (cards, cap):
             bpy.data.objects.remove(o)

@@ -93,7 +93,7 @@ window.face = async spec => {
   s.actor.root.traverse(o => { if (o.isBone && /^eye_[LR]$/.test(o.name)) eyes.push(o.getWorldPosition(V(0, 0, 0))) })
   const mid = eyes.reduce((a, p) => a.add(p), V(0, 0, 0)).divideScalar(eyes.length || 1)
   camera.fov = spec.fov ?? 13.3
-  const target = mid.clone().add(V(0, -.026, 0))
+  const target = mid.clone().add(V(0, -.026 + (spec.lift ?? 0), 0))
   const dist = spec.dist ?? .252 / 2 / Math.tan(T.MathUtils.degToRad(camera.fov / 2))
   camera.position.copy(target).addScaledVector(s.face, dist).add(V(.03, .02, 0)); camera.lookAt(target)
   camera.near = Math.max(.05, dist - .32); camera.updateProjectionMatrix() // clips the wheel out of a close-up

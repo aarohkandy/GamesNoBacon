@@ -9,10 +9,15 @@
   farm.py setup --box render-2             once per new box (seeded from GitHub)
 Options (before --): --out DIR, --no-build, --timeout SECONDS, --box NAME, --cores N, --scale F.
 render-2 is filled first. Short shots have their own places.
+Every job checks the content of its game's source files (and kit code) against the Mac's, as they were when you
+launched it; it sends what differs or stops with NOT STARTED: stale. Each result says "source <hash> built <time>".
 A job stops before starting if the box has never had some file of its game (--allow-missing runs it anyway). Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
 A background loop keeps a copy of the working tree on the box: code within seconds, big binaries last (taken from
 GitHub when the box can). Jobs never wait for it; your latest small files and the files you name go with the job,
-and the job prints what is still uploading. Commands run at the SAME absolute paths as on the Mac, where you stand
+and the job prints what is still uploading.
+Write-back: only files the job itself changed (by content). Without --out they return to their place only inside its own
+game, demos/ or the scratchpad, and only if the Mac's file is still the one the job was given; every other changed
+file (another game, kit/, edited meanwhile) lands in kit/out/kept-<job>/ instead. --out DIR takes them all. Commands run at the SAME absolute paths as on the Mac, where you stand
 if that is the game, kit/ or a scratchpad (else the game folder), so scripts work unchanged. /Applications/Blender
 and playwright launches are redirected. New images, video, json, models come back to the path they would have here.
 Each job has its own network (fixed ports never clash) and everything it started dies with it.
@@ -81,6 +86,9 @@ SKIP_DIRS = {"node_modules", "dist", ".git", "test-results", "artifacts", ".cach
              "handoff", ".queue", "face-test"}
 SCRIPT = (".mjs", ".js", ".cjs", ".py", ".json", ".sh", ".ts")
 SMALL = 3e5
+# what a job must see exactly as the Mac has it, checked by content
+CODE = (".js", ".mjs", ".cjs", ".py", ".sh")
+SOURCE = CODE + (".ts", ".tsx", ".jsx", ".css", ".html", ".json", ".glsl", ".vert", ".frag", ".wgsl", ".svg")
 
 SHIM = r"""// redirect every playwright launch to the box's own Chromium and software GL
 const Module = require('module'), load = Module._load, gl = process.env.FARM_GL.split(' ')
@@ -234,14 +242,15 @@ def write_state(box, state):
 
 
 def tarball(files):
-    """files: {name in tar: local path or bytes}. Returns a temp file, so nothing big sits in memory."""
+    """files: {name in tar: local path, bytes or (bytes, mtime)}. Returns a temp file, so nothing big sits in memory."""
     buf = tempfile.TemporaryFile()
     with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=1) as tar:
         for name, src in files.items():
-            if isinstance(src, bytes):
+            if isinstance(src, (bytes, tuple)):
+                data, mtime = src if isinstance(src, tuple) else (src, int(time.time()))
                 info = tarfile.TarInfo(name)
-                info.size, info.mtime = len(src), int(time.time())
-                tar.addfile(info, io.BytesIO(src))
+                info.size, info.mtime = len(data), mtime
+                tar.addfile(info, io.BytesIO(data))
             else:
                 try:
                     tar.add(src, name, recursive=False)
@@ -257,6 +266,53 @@ def digest(path, git=False):
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def snapshot(now, games):
+    """{path: (bytes, mtime)} of every source file of these games and of the kit code, read now."""
+    snap = {}
+    for p in now:
+        part = p.split("/")
+        if not (part[0] == "kit" and p.endswith(CODE)
+                or part[0] == "GamesNoBacon" and len(part) > 2 and part[1] in games and p.lower().endswith(SOURCE)):
+            continue
+        path = os.path.join(GB, p)
+        for _ in range(5):  # others edit all the time: take a copy that did not change while it was read
+            try:
+                before = os.stat(path).st_mtime_ns
+                with open(path, "rb") as f:
+                    snap[p] = (f.read(), before / 1e9)
+                if os.stat(path).st_mtime_ns == before:
+                    break
+            except OSError:
+                break  # gone since the scan
+    return snap
+
+
+def source_check(games):
+    """Box side, in the job folder: drop sources the Mac no longer has, then list those whose content differs."""
+    names = " -o ".join(f"-iname '*{e}'" for e in SOURCE)
+    skip = " ".join(f"-not -path '*/{d}/*'" for d in sorted(SKIP_DIRS | {".vite"}))
+    finds = "; ".join(f"[ ! -d GamesNoBacon/{g} ] || find GamesNoBacon/{g} -type f \\( {names} \\) {skip}" for g in games)
+    return f"""cd $J/gb
+{{ {finds or ':'}; }} | {{ grep -vxF -f <(cut -c35- $J/manifest) || true; }} | xargs -d '\\n' -r rm -f
+md5sum -c --quiet $J/manifest 2>/dev/null | sed 's/: FAILED.*//; s/^/STALE /'
+cd $J"""
+
+
+def hashes(out):
+    """Box side: content of every file a job could send back, listed before it starts and again after."""
+    names = " -o ".join(f"-iname '*.{e}'" for e in KEEP)
+    skip = "! -path '*/node_modules/*' ! -path '*/dist/*' ! -path '*/.vite/*' ! -path 'gb/downloads/*' ! -path 'private/farm/*'"
+    return (f"(cd $J && find gb private -type f {skip} ! -name package-lock.json \\( {names} \\) -print0"
+            f" | xargs -0 -r -P 16 -n 16 md5sum > {out})")
+
+
+def belongs(name, game):
+    """May this output be written to its own place on the Mac without --out?"""
+    top, _, rest = name.partition("/")
+    return top == "private" or rest.startswith(("demos/", "GamesNoBacon/demos/")) or \
+        (game != "." and rest.startswith(f"GamesNoBacon/{game}/"))
 
 
 def remote_url():
@@ -345,7 +401,7 @@ def mirror_step(box, state, asked):
         time.sleep(1)
         return True
     r = ssh(box, """set -e; B=$HOME/gamesnobacon; S=$(mktemp -d $B/stage.XXXXXX); trap 'rm -rf "$S"' EXIT; mkdir -p $B/live
-tar -xzf - -C $S; rsync -a $S/ $B/live/""", data=tarball({p: os.path.join(GB, p) for p in batch}), tries=1)
+tar -xzf - -C $S; rsync -a -@-1 $S/ $B/live/""", data=tarball({p: os.path.join(GB, p) for p in batch}), tries=1)
     if r.returncode:
         raise OSError("upload failed: " + r.stderr.decode(errors="replace")[-200:])
     for p in batch:
@@ -443,6 +499,8 @@ def externals(cmd, cwd, mirrored):
     for p in map(os.path.realpath, named):
         if p in (GB, "/private", "/private/tmp", cwd) or not (inside(p, GB) or inside(p, "/private")):
             continue
+        if REPO and inside(p, REPO) and "/dist/" in p:
+            continue  # the Mac's build is old; a job builds its own
         if os.path.isdir(p):
             if not (REPO and inside(p, REPO)) and not inside(p, os.path.join(GB, "kit")) and not p.endswith("/scratchpad"):
                 sizes = {os.path.join(d, n): os.path.getsize(os.path.join(d, n)) for d, _, names in os.walk(p)
@@ -459,7 +517,7 @@ def externals(cmd, cwd, mirrored):
                 todo += [e.path for e in os.scandir(d) if e.name.endswith(SCRIPT) and e.is_file() and e.stat().st_size < SMALL]
     while todo:
         p = os.path.realpath(todo.pop())
-        if p in files or not os.path.isfile(p) or (have(p) and p not in direct):
+        if p in files or not os.path.isfile(p) or (have(p) and p not in direct) or (REPO and inside(p, REPO) and "/dist/" in p):
             continue
         files.add(p)
         if p.endswith(SCRIPT) and os.path.getsize(p) < SMALL:
@@ -578,7 +636,7 @@ def main():
         if a == "--allow-missing":
             allow_missing = True
         elif a == "--no-build":
-            build = False
+            print("farm: --no-build ignored: a job folder has no dist until it is built from the checked source")
         elif a in opt:
             if not head:
                 die(a + " needs a value")
@@ -677,6 +735,15 @@ def main():
         except OSError:
             have = set()
         stale = [p for p in stale if p not in have]
+    # every source file that the mirror may not have goes with the job, however many there are
+    games = [game] if game != "." else ["crosswind", "parallax", "afterlight"]
+    snap = snapshot(now, games)
+    version = hashlib.sha1("".join(f"{p} {hashlib.md5(snap[p][0]).hexdigest()}\n" for p in sorted(snap)
+                                   if p.startswith("GamesNoBacon/")).encode()).hexdigest()[:8]
+    taken = time.strftime("%H:%M:%S")
+    fresh = [p for p in snap if state["files"].get(p) != now[p]]
+    absent = [p for p in absent if p not in snap]
+    stale = [p for p in stale if p not in snap]
     carry, size = [], 0
     for p in stale:
         if ((p in named or p in absent) and size + now[p][1] <= 2e7) or (p.startswith(mine) and now[p][1] <= SMALL and size < 3e6):
@@ -692,7 +759,7 @@ def main():
     age = time.time() - state.get("clean", 0)
     note = "current" if not behind else f"{len(behind)} files ({sum(now[p][1] for p in behind) / 1e6:.0f} MB) still uploading"
     print(f"farm: mirror {note}, last fully current {f'{age:.0f} s ago' if age < 1e8 else 'never'}; "
-          f"carrying {len(carry)} fresh files", flush=True)
+          f"carrying {len(carry) + len(fresh)} fresh files", flush=True)
     code = [p for p in behind if p.startswith(mine)]
     if code:
         print("farm: the job sees an OLD or NO copy of:", ", ".join(code[:6]) + (" ..." if len(code) > 6 else ""))
@@ -749,6 +816,8 @@ def main():
         print(f"farm: {len(late)} named files are too big to send with the job (the mirror is still uploading them):",
               ", ".join(late[:5]) + (" ..." if len(late) > 5 else ""))
     files.update({"gb/" + p: os.path.join(GB, p) for p in carry})
+    files.update({"gb/" + p: snap[p] for p in fresh})
+    files["manifest"] = "".join(f"{hashlib.md5(snap[p][0]).hexdigest()}  {p}\n" for p in sorted(snap)).encode()
     files["private/farm/shim.cjs"] = SHIM.encode()
     files["private/farm/clip.mjs"] = CLIP.encode()
     files["blender-wrap"] = BLENDER_WRAP.encode()
@@ -763,7 +832,6 @@ def main():
     files["dirs"] = "".join(arc(d) + "\n" for d in dirs[:3000] if inside(d, "/private") or inside(d, GB)).encode()
     packed = tarball(files)
     gate.close()
-    games = [game] if game != "." else ["crosswind", "parallax", "afterlight"]
     deps = "\n".join(f"""(exec 7>$B/lock/npm-{g}; flock 7; G=GamesNoBacon/{g}
  [ -f $J/gb/$G/package-lock.json ] || exit 0
  if [ "$(sha1sum < $J/gb/$G/package-lock.json)" != "$(cat $B/live/$G/node_modules/.farm-lock 2>/dev/null)" ]; then
@@ -779,22 +847,26 @@ def main():
         skip = " ".join([f"--exclude='*.{e}'" for e in types] +
                         [f"--exclude='/GamesNoBacon/*/{t}/**.{e}'" for t in trees for e in images])
         any_of = lambda flag, pats: "\\( " + " -o ".join(f"{flag} '{x}'" for x in pats) + " \\)"
-        link = (f"find GamesNoBacon kit -type f -not -path '*/node_modules/*' \\( {any_of('-name', ['*.' + e for e in types])} -o "
+        link = (f"find GamesNoBacon kit -path 'GamesNoBacon/{game}' -prune -o -type f -not -path '*/node_modules/*' \\( {any_of('-name', ['*.' + e for e in types])} -o "
                 f"{any_of('-path', [f'GamesNoBacon/*/{t}/*' for t in trees])} {any_of('-name', ['*.' + e for e in images])} \\) "
                 "-exec cp -al --parents -t $J/gb {} +")
+        if game != ".":
+            link += f"\nrsync -a --exclude=node_modules --exclude=dist GamesNoBacon/{game}/ $J/gb/GamesNoBacon/{game}/"
     prep = f"""set -e; B=$HOME/gamesnobacon; R={R}; J={J}; export PATH=$B/tools/node/bin:$PATH
 [ $(df --output=avail -k /dev/shm | tail -1) -ge 10000000 ] || exit 93
 mkdir -p $R/base $R/jobs $B/lock $B/live; find $R/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
 mkdir -p $J/gb $J/private/tmp $J/apps/Blender.app/Contents/MacOS {' '.join('$J/' + shlex.quote(p) for p in pads)}
 ln -s {BLENDER} $J/apps/Blender.app/Contents/MacOS/Blender
-(flock 8; rsync -a $B/live/ $R/base/ || [ $? = 24 ]
-rsync -a --exclude=node_modules --exclude=/downloads {skip} $R/base/ $J/gb/
+(flock 8; rsync -a -@-1 $B/live/ $R/base/ || [ $? = 24 ]
+rsync -a --exclude=node_modules --exclude=/downloads --exclude=dist {skip} $R/base/ $J/gb/
 cd $R/base; for d in GamesNoBacon/*/node_modules downloads; do [ ! -d $d ] || cp -al --parents $d $J/gb/; done
 {link}) 8>$B/lock/base
 tar -xzf - -C $J
 (cd $J; xargs -d '\\n' -r mkdir -p < dirs)
 sed -i "s|@B@|$B|g; s|@LO@|{blo}|g; s|@SLOTS@|{' '.join(map(str, range(bn)))}|" $J/blender-wrap; chmod +x $J/blender-wrap
 {deps}
+{source_check(games)}
+{hashes('given')}
 touch $J/stamp"""
     sent, t_up = os.fstat(packed.fileno()).st_size, time.time()
     r = ssh(box, prep, data=packed)
@@ -804,6 +876,23 @@ touch $J/stamp"""
         die(f"NOT STARTED: {box} has under 10 GB free on its RAM disk (/dev/shm). Try again later, or --box the other one.")
     if r.returncode:
         die("prepare failed: " + r.stderr.decode(errors="replace")[-600:])
+    wrong = [l[6:] for l in r.stdout.decode(errors="replace").splitlines() if l.startswith("STALE ")]
+    if wrong:  # the mirror's record was wrong about these: send them again, and put the copy on the box right
+        print(f"farm: {len(wrong)} source files differ on {box}, sending them again: {', '.join(wrong[:6])}", flush=True)
+        with tarball({"gb/" + p: snap[p] for p in wrong if p in snap}) as fix:
+            r = ssh(box, f"""set -e; B=$HOME/gamesnobacon; J={J}; export PATH=$B/tools/node/bin:$PATH
+S=$(mktemp -d $B/stage.XXXXXX); trap 'rm -rf "$S"' EXIT; cat > $S/fix.tgz; tar -xzf $S/fix.tgz -C $J
+tar -xzf $S/fix.tgz -C $S
+(flock 8; rsync -a --checksum $S/gb/ $B/live/) 8>$B/lock/base
+{deps}
+{source_check(games)}
+{hashes('given')}
+touch $J/stamp""", data=fix)
+        if r.returncode:
+            die("NOT STARTED: stale source could not be replaced: " + r.stderr.decode(errors="replace")[-400:])
+        wrong = [l[6:] for l in r.stdout.decode(errors="replace").splitlines() if l.startswith("STALE ")]
+        if wrong:
+            die(f"NOT STARTED: stale {', '.join(wrong[:12])}{' ...' if len(wrong) > 12 else ''}")
     t1 = time.time()
 
     start = f"""J={J}; [ -e $J/started ] && exit 0; touch $J/started
@@ -817,46 +906,73 @@ sudo -n systemd-run --quiet --collect --unit=farm-{kind}-{job} --uid=$(id -u) --
     if r.returncode:
         die("could not start job: " + r.stderr.decode(errors="replace")[-600:])
     wait = f"""J={J}; while [ ! -e $J/rc ] && systemctl is-active -q farm-{kind}-{job}; do sleep 2; done
-sleep .2; tail -n {400 if mode == 'run' else 150} $J/log; echo; cat $J/rc 2>/dev/null || echo 125"""
+sleep .2; tail -n {400 if mode == 'run' else 150} $J/log; echo
+echo "BUILT $(find $J/gb/GamesNoBacon/{game}/dist -type f -printf '%T@\\n' 2>/dev/null | sort -n | tail -1)"
+cat $J/rc 2>/dev/null || echo 125"""
     r = ssh(box, wait, tries=20)  # the unit survives a dropped link; we just reattach
     if r.returncode:
         die(f"lost contact; job {job} keeps running on {box}, results in {J}")
     log, _, rc = r.stdout.decode(errors="replace").rstrip().rpartition("\n")
     rc = int(rc)
+    log, _, built = log.rpartition("BUILT")
+    built = time.strftime("%H:%M:%S", time.localtime(float(built))) if built.strip() and game != "." else "nothing (no build in this job)"
     print(log.strip())
     t2 = time.time()
 
-    names = " -o ".join(f"-iname '*.{e}'" for e in KEEP)
-    pull = f"""cd {J} && find gb private -type f -newer stamp -cnewer stamp ! -path '*/node_modules/*' ! -path '*/dist/*' ! -path '*/.vite/*' \
- ! -path 'private/farm/*' ! -name package-lock.json \\( {names} \\) -print0 > outputs
-find $HOME/gamesnobacon/live -type f -cnewer stamp -printf '%P\\n' > newer_live  # the mirror updated these meanwhile
-sed -zn 's|^gb/||p' outputs | grep -zvxFf newer_live | rsync -a --from0 --files-from=- gb/ $HOME/gamesnobacon/live/ >&2
-tar --null -T outputs -cf -"""
+    pull = f"""J={J}; cd $J && {hashes('after')}
+awk 'NR==FNR {{ g[substr($0,35)]=substr($0,1,32); next }} {{ p=substr($0,35); m=substr($0,1,32); o=(p in g)?g[p]:"-"; if (o!=m) print o" "m" "p }}' given after |
+while read -r old new p; do
+  case $p in gb/*) [ "$(md5sum 2>/dev/null < "$HOME/gamesnobacon/live/${{p#gb/}}" | cut -c1-32)" = "$new" ] && continue;; esac  # came in by the mirror
+  echo "$old $p"
+done > changed
+cut -d' ' -f2- changed | tr '\\n' '\\0' > outputs
+tar -cf - changed --null -T outputs"""
     with tempfile.TemporaryFile() as tmp:
         r = ssh(box, pull, out=tmp)
         if r.returncode:
             die(f"fetch failed; results stay on {box} in {J}: " + r.stderr.decode(errors="replace")[-300:])
         tmp.seek(0)
-        got = []
+        got, kept, back = [], [], []
         with tarfile.open(fileobj=tmp) as tar:
+            given = {n: old for old, _, n in
+                     (l.partition(" ") for l in tar.extractfile("changed").read().decode(errors="replace").splitlines())}
             for m in tar:
                 top, _, rest = m.name.partition("/")
-                if not m.isfile() or ".." in rest.split("/"):
+                if m.name not in given or not m.isfile() or ".." in rest.split("/"):
                     continue
-                dest = os.path.join(opt["--out"], rest) if opt["--out"] else \
-                    os.path.join(GB, rest) if top == "gb" else os.path.join("/private", rest)
+                data = tar.extractfile(m).read()
+                if opt["--out"]:
+                    dest = os.path.join(opt["--out"], rest)
+                else:
+                    dest = os.path.join(GB, rest) if top == "gb" else os.path.join("/private", rest)
+                    there = os.path.isfile(dest)
+                    if there and digest(dest) == hashlib.md5(data).hexdigest():
+                        continue  # the Mac already has exactly this
+                    why = None
+                    if not belongs(m.name, game):
+                        why = "outside this job's game"
+                    elif there and (os.path.getmtime(dest) > t0 or given[m.name] not in ("-", digest(dest))):
+                        why = "the Mac's file is not the one the job was given"
+                    if why:
+                        kept.append((dest, why))
+                        dest = os.path.join(STATE, "kept-" + job, rest)
+                    elif top == "gb" and not rest.lower().endswith((".json", ".txt", ".csv", ".log")):
+                        back.append(rest)
                 os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
-                if not opt["--out"] and os.path.exists(dest) and os.path.getmtime(dest) > t0:
-                    print("KEPT the Mac's newer", dest, "(changed while this job ran; rerun, or use --out)")
-                    continue
                 with open(dest + ".part", "wb") as f:
-                    shutil.copyfileobj(tar.extractfile(m), f)
+                    f.write(data)
                 os.replace(dest + ".part", dest)
                 got.append(dest)
+    if back:  # the box learns only what the Mac accepted, so big results are not uploaded back again
+        ssh(box, f"cd {J}/gb && rsync -a --from0 --files-from=- ./ $HOME/gamesnobacon/live/", data="\0".join(back).encode())
+    for dest, why in kept[:8]:
+        print(f"farm: NOT overwritten ({why}): {dest}")
+    if kept:
+        print(f"farm: {len(kept)} changed files were not written to their place; copies are in {os.path.join(STATE, 'kept-' + job)}")
     if rc == 0:
         ssh(box, f"rm -rf {J}")
     elif rc != 125:  # it ended and its outputs are here: drop its copy of the game, keep log, rc and private
-        rest = "gb apps blender blender-wrap job.sh dirs stamp started outputs newer_live"
+        rest = "gb apps blender blender-wrap job.sh dirs manifest stamp started outputs given after changed"
         ssh(box, f"[ -e {J}/rc ] && cd {J} && rm -rf {rest}")
     for p in got[:40]:
         print("got", p)
@@ -864,10 +980,11 @@ tar --null -T outputs -cf -"""
         print(f"... and {len(got) - 40} more")
     with open(os.path.join(STATE, "farm.log"), "a") as f:  # one line per job: id, box, rc, timings, command
         waited = re.search(r"farm: waited (\d+) s", log)  # empty if the line scrolled off a long log
-        f.write(f"{job} {box} rc={rc} wait={waited.group(1) + 's' if waited else '?'} {phases} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
+        f.write(f"{job} {box} rc={rc} wait={waited.group(1) + 's' if waited else '?'} {phases} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s src={version} files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
     result = "ok" if rc == 0 else f"TIMED OUT after {limit} s" if rc == 124 else "STOPPED: the unit ended without a result" if rc == 125 else f"FAILED ({rc}), log, rc and private files kept at {box}:{J}"
     print(f"farm: {result}; prep {t1 - t0:.1f}s, run {t2 - t1:.1f}s, fetch {time.time() - t2:.1f}s, {len(got)} files. "
           "Server frames say nothing about Mac frame rate.")
+    print(f"farm: source {version} (as of {taken}) built {built}")
     sys.exit(rc)
 
 

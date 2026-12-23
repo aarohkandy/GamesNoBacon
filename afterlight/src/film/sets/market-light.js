@@ -21,7 +21,7 @@ export function lantern(batch, [x, y, z], size, cord = .46) {
 }
 
 // Cut long triangles near the lamps, so a pool of light has vertices to live on.
-function refine(geometry, lamps, edge = .3) {
+function refine(geometry, lamps, edge = .42) {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   const names = Object.keys(flat.attributes), size = names.map(n => flat.attributes[n].itemSize);
   const out = names.map(() => []);
@@ -116,8 +116,8 @@ export function catchLamps(material, lamps, fill) {
     shader.fragmentShader = 'uniform vec3 lampPos[8], lampCol[8];\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
       {
         vec3 eye = normalize(cameraPosition - wetPos);
-        vec3 lie = inverseTransformDirection(stoneN, viewMatrix);
-        vec3 back = reflect(-eye, normalize(vec3(lie.x * .28, 1., lie.z * .28)));
+        vec3 lie = inverseTransformDirection(normal, viewMatrix);
+        vec3 back = reflect(-eye, normalize(vec3(lie.x * .16, 1., lie.z * .16)));
         vec2 ahead = normalize(back.xz);
         vec3 streak = vec3(0.);
         for (int i = 0; i < 8; i++) {
@@ -127,10 +127,10 @@ export function catchLamps(material, lamps, fill) {
           vec2 flat2 = normalize(l.xz);
           float side = ahead.x * flat2.y - ahead.y * flat2.x, rise = back.y - l.y;
           streak += lampCol[i] * step(0., dot(ahead, flat2))
-            * exp(-side * side / mix(.0035, .0012, pool) - rise * rise / mix(.11, .055, pool)) / (1. + reach * reach * .025);
+            * exp(-side * side / mix(.014, .0045, pool) - rise * rise / mix(.16, .08, pool)) / (1. + reach * reach * .025);
         }
         float graze = .05 + .95 * pow(1. - max(eye.y, 0.), 4.);
-        outgoingLight += streak * (graze * 1.5 + .16) * mix(.55, 1., pool) * uLamps;
+        outgoingLight += streak * vec3(1., .74, .48) * (graze * 4.2 + .36) * mix(.6, 1., pool) * uLamps;
       }
       #include <opaque_fragment>`);
   };
@@ -180,7 +180,7 @@ export function puffs(kit, group, { steam, mouths }) {
         for (let k = 0; k < EACH; k++) {
           const life = (t * .26 + k / EACH + s * .37) % 1;
           at.set(x + Math.sin(t * .7 + k * 2.1) * .09 * life - .1 * life * life, y + life * .72, z + Math.cos(t * .6 + k) * .08 * life);
-          card(i++, .07 + life * .17, [.62, .47, .34], .55 * Math.sin(life * PI) * (1 - life * .5));
+          card(i++, .05 + life * .14, [.46, .35, .26], .3 * Math.sin(life * PI) * (1 - life * .5));
         }
       });
       for (let m = 0; m < 8; m++) {
@@ -189,11 +189,11 @@ export function puffs(kit, group, { steam, mouths }) {
           const age = mouth ? ((t + m * 1.31) % 3.8) - k * .16 : -1, life = age / 1.3;
           if (life <= 0 || life >= 1) { at.set(0, -50, 0); card(i++, .001, [0, 0, 0], 0); continue; }
           mouth.head.getWorldPosition(at);
-          const yaw = mouth.person.rotation.y, out = .13 + life * .2;
+          const yaw = mouth.person.rotation.y, out = .15 + life * .2;
           at.x += Math.sin(yaw) * out;
           at.z += Math.cos(yaw) * out;
-          at.y += -.045 + life * .08;
-          card(i++, .035 + life * .085, [.34, .42, .54], .5 * Math.sin(life * PI) * (1 - life * .4));
+          at.y += -.035 + life * .05;
+          card(i++, .018 + life * .055, [.26, .32, .42], .24 * Math.sin(life * PI) * (1 - life * .4));
         }
       }
       position.needsUpdate = color.needsUpdate = true;

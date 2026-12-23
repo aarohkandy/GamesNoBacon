@@ -239,17 +239,20 @@ def denoise(e):
     bpy.data.images.remove(r)
     return np.maximum(a.reshape(SIZE, SIZE, 4)[..., :3] * peak, 0)
 
-direct = [o for o, g, s in lamps if g == 'lamp' and not s]
-bounce = [o for o, g, s in lamps if g == 'lamp' and s]
-e_lamp = bake(direct, False, {'DIRECT', 'INDIRECT'})
-log('lamps')
-e_lamp += bake(bounce, False, {'INDIRECT'})
-log('key bounce')
-e_sky = bake([o for o, g, s in lamps if g == 'sky' and not s], True, {'DIRECT', 'INDIRECT'})
-extra = [o for o, g, s in lamps if g == 'sky' and s]
-if extra:
-    e_sky += bake(extra, False, {'INDIRECT'})
-log('sky')
+if cfg.get('aoOnly'):
+    e_lamp = e_sky = None  # the game keeps its own light: occlusion is all it reads
+else:
+    direct = [o for o, g, s in lamps if g == 'lamp' and not s]
+    bounce = [o for o, g, s in lamps if g == 'lamp' and s]
+    e_lamp = bake(direct, False, {'DIRECT', 'INDIRECT'})
+    log('lamps')
+    e_lamp += bake(bounce, False, {'INDIRECT'})
+    log('key bounce')
+    e_sky = bake([o for o, g, s in lamps if g == 'sky' and not s], True, {'DIRECT', 'INDIRECT'})
+    extra = [o for o, g, s in lamps if g == 'sky' and s]
+    if extra:
+        e_sky += bake(extra, False, {'INDIRECT'})
+    log('sky')
 
 # how open each texel is (0..1): shapes the run-time "fill" so dark corners keep their form
 world.light_settings.distance = cfg.get('aoDistance', 1.2)
@@ -263,9 +266,33 @@ ao = ao.reshape(SIZE, SIZE, 4)[..., :3]
 c.samples = SAMPLES
 log('occlusion')
 
+# A face lying flush on another (a patch on canvas, trim on a wall) lets no ray out and bakes black: a visible
+# hole. Such texels take their neighbours' light; a whole face of them takes the typical value.
+dead = ao[..., 0] < .04
+
+def heal(e, rest):
+    e, ok = e.copy(), ~dead
+    for _ in range(8):
+        total, n = np.zeros_like(e), np.zeros((SIZE, SIZE), np.float32)
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            beside = np.roll(ok, step, axis)
+            total += np.roll(e, step, axis) * beside[..., None]
+            n += beside
+        grow = ~ok & (n > 0)
+        e[grow] = total[grow] / n[grow][:, None]
+        ok = ok | grow
+    e[~ok] = rest
+    return e
+
+if e_lamp is not None:
+    e_lamp, e_sky = (heal(e, np.median(e[~dead], axis=0)) for e in (e_lamp, e_sky))
+ao = heal(ao, 1)
+
 def srgb(x): return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-9), 1 / 2.4) - .055)
 scales = {}
 for name, e in (('lamp', e_lamp), ('sky', e_sky), ('ao', ao)):
+    if e is None:
+        continue
     e = denoise(e)
     lit = e.max(2)
     peak = float(np.percentile(lit[lit > 1e-6], cfg.get('clip', 99.6))) if name != 'ao' and (lit > 1e-6).any() else 1

@@ -6,9 +6,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { nodes, summaries } from '../src/story/index.js';
-import { setFor, castFor, daylight, tide } from '../src/film/shots.js';
+import { setFor, castFor, shotFor, daylight, tide } from '../src/film/shots.js';
 import { endings as rows, framings } from '../src/film/endings.js';
-import { moves } from '../src/film/moves.js';
+import { moves, moveFor } from '../src/film/moves.js';
 import { makeProp } from '../src/film/props.js';
 import { voiceCatalog } from '../src/voice-catalog.js';
 import { dialogueId } from '../src/dialogue-id.js';
@@ -119,7 +119,7 @@ const BOATS = ['deck', 'wheelhouse'];
 // Scenes that are deliberately somewhere other than their heading.
 const MEANT = {returns:'deck', cables:'deck', 'ferry-baths':'deck', 'ferry-lift':'deck', 'ferry-customs':'quay'};
 
-const combos = new Map(), voiced = new Map(), meant = new Set();
+const combos = new Map(), voiced = new Map(), meant = new Set(), coats = new Map();
 let lineCount = 0;
 const moments = new Set(); // distinct scene, line and set
 
@@ -133,8 +133,20 @@ function show(node, state, line, art, speaker, choosing) {
   const last = row && line >= node.lines.length - 1;
   const water = +(row ? row.water : tide(node.time)).toFixed(2);
   const light = row ? row.light : daylight(node.time);
-  // a line film.js moves by name, and every market ending (object and camera of its own), gets its own picture
-  const own = moved || (last && set === 'market') ? ' ' + node.id + (moved ? ':' + line : ' ending') : '';
+  // A close-up of a thing: only deck and wheelhouse carry the night bag, so elsewhere film.js aims at a hand
+  // and the frame is filled by the coat beside it.
+  const shot = !choosing && !last && !moveFor(node.id, line) && shotFor({set, art, speaker, cast, line, choosing});
+  const insert = shot && shot.kind === 'insert' ? ' insert:' + shot.on : '';
+  const noTable = insert === ' insert:lantern' && !['deck', 'wheelhouse'].includes(set);
+  // fixed once film.js frame() turns that close-up into one of the person
+  if (noTable && !/want\.on === 'lantern' && !set\.props/.test(filmSource)) {
+    if (!coats.has(node.id)) coats.set(node.id, {node, set, lines:new Set()});
+    coats.get(node.id).lines.add(line);
+  }
+  // every ending (object and camera of its own), a line film.js moves by name, each kind of close-up per set,
+  // and every scene with a close-up that has nothing of its own to look at (no table lantern; the radio)
+  const own = last ? ' ' + node.id + ' ending' : moved ? ' ' + node.id + ':' + line :
+    insert + (noTable || insert === ' insert:radio' ? ' ' + node.id : '');
   const combo = [set, light, water, [...cast].sort().join('+')].join(' ') + own;
   if (!combos.has(combo)) {
     combos.set(combo, {combo, set, light, water, cast, node:node.id, line, state, art, speaker, text:read(node.lines[line]?.[1], state) ?? '',
@@ -190,6 +202,11 @@ for (const node of nodes) {
       }
     }
   }
+}
+
+for (const {node, set, lines} of coats.values()) {
+  fault(node.id, `lines ${[...lines].join(',')}: close-up of a lantern the ${set} set does not have, frame is filled by a coat`,
+    'src/film/film.js frame() insert / shots.js shotFor');
 }
 
 // ---- voices ----

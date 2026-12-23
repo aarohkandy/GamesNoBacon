@@ -50,7 +50,7 @@ const POSES = {
   cover: { armL: [[.28, -.35, .9], [-.75, .64, .12]], armR: [[-.25, -.96, -.08], [-.1, -.9, .4]], spine: [0, .99, -.08], head: [-.72, .69, .05], drop: .08, legs: null },
   buckle: { armL: [[.25, -.6, .76], [-.6, .4, .7]], armR: [[-.3, -.9, .3], [.1, -.7, .7]], spine: [0, .86, .5], head: [-.4, .72, .55], drop: .42, legs: [[.1, -.6, .8], [-.02, -.93, -.36]] },
   sit: { armR: [[-.26, -.78, .57], [.3, -.12, .95]], armL: [[.26, -.78, .57], [-.3, -.12, .95]], spine: [0, .91, .42], head: [0, .82, .57], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
-  spent: { hands: [.55, .42, .72], roll: 1.45, armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .92, .39], head: [0, .93, .37], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
+  spent: { hands: [.62, .2, .76], armR: [[-.1, -.84, .53], [.76, .36, .54]], armL: [[.1, -.84, .53], [-.76, .36, .54]], spine: [0, .92, .39], head: [0, .93, .37], drop: .84, legs: [[.17, .52, .84], [-.03, -.8, .6]] },
   huddle: { armR: [[-.2, -.9, .35], [.85, .25, .5]], armL: [[.2, -.9, .35], [-.85, .1, .55]], spine: [0, .93, .35], head: [0, .8, .6] },
   hide: { armR: [[-.35, .25, .9], [.55, .83, -.1]], armL: [[.35, .25, .9], [-.55, .83, -.1]], spine: [0, .6, .8], head: [0, .55, .85], drop: .58, legs: [[.12, -.15, 1], [0, -.95, -.3]] },
   lit: { armR: [[-.2, -.85, .5], [.5, .05, .85]], armL: [[.2, -.85, .5], [-.5, .05, .85]], spine: [0, 1, 0], head: [0, 1, -.12] }
@@ -70,7 +70,7 @@ export function createCrew(scene, _flash) {
   // One light for one face at a time, in the scene from the start so nothing recompiles.
   // The ember is what a GIVE leaves behind: it stays in their cupped hands and lights them from below.
   const faceLight = new THREE.PointLight(0xffc084, 0, 3.2, 2)
-  const ember = new THREE.Mesh(new THREE.SphereGeometry(.015, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc084).multiplyScalar(1.7) }))
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(.021, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc084).multiplyScalar(1.7) }))
   ember.visible = false
   root.add(faceLight, ember)
   const eye = new THREE.Vector3(), target = new THREE.Vector3(), chest = new THREE.Vector3(), aim = new THREE.Vector3(), hand = new THREE.Vector3()
@@ -152,18 +152,18 @@ export function createCrew(scene, _flash) {
     for (const m of members) {
       const far = Math.hypot(m.x - eye.x, m.z - eye.z)
       // Only a coal in their own hands lights a face; nobody else gets a lamp of their own.
-      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 ? 1.5 : 0
+      const want = m.state === 'lit' ? .65 : m.state === 'stopped' && m.t > 2.2 ? .8 : 0
       if (want && far < 8 && far - want * 3 < best) { best = far - want * 3; who = m; power = want }
     }
     if (who) {
       const yaw = who.body.group.rotation.y
       // Between the two hands, so it sits in them rather than near one.
       ;(who.body.cup || who.body.hand)(hand)
-      ember.position.set(hand.x, hand.y + .02, hand.z)
+      ember.position.set(hand.x, hand.y + .045, hand.z)
       ember.scale.setScalar(1 + .12 * Math.sin(clock * 11) * Math.sin(clock * 7))
       ember.visible = true
       // The light comes from the coal: under the chin, a little in front.
-      faceLight.position.set(ember.position.x + Math.sin(yaw) * .03, ember.position.y + .07, ember.position.z + Math.cos(yaw) * .03)
+      faceLight.position.set(ember.position.x + Math.sin(yaw) * .06, ember.position.y + .14, ember.position.z + Math.cos(yaw) * .06)
     }
     faceLight.intensity += (power - faceLight.intensity) * Math.min(1, dt * 5)
   }
@@ -205,7 +205,6 @@ export function createCrew(scene, _flash) {
     pose.drop = (pose.drop || 0) + ((want.drop || 0) - (pose.drop || 0)) * k
     pose.toolDir = ease(pose.toolDir, want.tool || [0, 1, 0])
     pose.hands = want.hands
-    pose.roll = want.roll
     pose.speed = m.speed
     pose.drop += bounce
     express(m)
@@ -347,7 +346,7 @@ export function createCrew(scene, _flash) {
       for (const m of sitting) if (!m.coal) {
         m.coal = ember.clone()
         ;(m.body.cup || m.body.hand)(m.coal.position)
-        m.coal.position.y += .02
+        m.coal.position.y += .045
         m.coal.visible = true
         root.add(m.coal)
       }

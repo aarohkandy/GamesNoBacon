@@ -1,6 +1,7 @@
 // node kit/humans/hd/probe.mjs OUTDIR SPECS_JSON (run through kit/farm.py shot, never on the laptop)
 import { createRequire } from 'node:module'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,11 +19,14 @@ try {
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 1500)) })
   page.on('pageerror', e => console.log('pageerror', e.message))
   await page.route('http://face.test/**', async route => {
-    const path = join(root, decodeURIComponent(new URL(route.request().url()).pathname))
+    let path = join(root, decodeURIComponent(new URL(route.request().url()).pathname))
+    // candidate hair is served over the game's in the browser only, nothing is written: OVERLAY=dir
+    const name = path.split('/assets/models/humans/')[1]
+    if (name && process.env.OVERLAY && existsSync(join(process.env.OVERLAY, name))) path = join(process.env.OVERLAY, name)
     try { await route.fulfill({ body: await readFile(path), contentType: types[extname(path)] ?? 'application/octet-stream' }) }
     catch { if (!path.endsWith('favicon.ico')) console.log('404', new URL(route.request().url()).pathname); await route.fulfill({ status: 404, body: '' }) }
   })
-  await page.goto('http://face.test/kit/humans/hd/film.html')
+  await page.goto('http://face.test/kit/humans/hd/' + (process.env.PAGE || 'film.html'))
   await page.waitForFunction(() => window.ready, null, { timeout: 180000 })
   for (const spec of specs) {
     const t = Date.now()

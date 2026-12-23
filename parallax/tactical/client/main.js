@@ -14,6 +14,7 @@ import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
 import { setReducedFlashes } from './flash.js'
 import { createCampaign, loadSave, aimDir, SAVE_KEY } from './campaign.js'
+import { createPerson, PEOPLE } from './lamp-set.js'
 import { createMouseSource } from './mouse-light.js'
 import { createSound } from './sound.js'
 import { createSoundscape } from './soundscape.js'
@@ -186,13 +187,16 @@ async function startStory(opts) {
 // One of each of the crew, a burst and a shield, drawn once before the night starts.
 function warmUp() {
   const { pose } = story.run.state, ahead = [-Math.sin(pose.yaw), -Math.cos(pose.yaw)]
-  const { flash } = renderer.world
+  const { flash, scene } = renderer.world
   if (crew.alive?.()) return
   ;['prybar', 'prybar', 'prybar', 'visor', 'thrower', 'stripped', 'frightened', 'snuffer', 'line'].forEach((kind, i) =>
     crew.spawn(kind, pose.x + ahead[0] * 6 + (i - 4) * .6 * ahead[1], pose.z + ahead[1] * 6 - (i - 4) * .6 * ahead[0]))
   crew.update(.016, { player: pose, slow: 1 })
   flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
+  // The people met at the end of a place wear kits the crew does not: build each of them once too.
+  const people = Object.values(PEOPLE).map((look, i) => createPerson(scene, look, { x: pose.x + ahead[0] * 8 + (i - 4) * .5 * ahead[1], z: pose.z + ahead[1] * 8 - (i - 4) * .5 * ahead[0] }))
   renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
+  for (const person of people) person.dispose()
   crew.reset()
   flash.reset()
 }

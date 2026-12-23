@@ -150,13 +150,14 @@ function rubble(b,frame,random,low) {
   const pale=[0xd9d2c2,0xbfb8a8,0xa9a397]
   // Spoil heaped low in the middle: lumps of wall, courses still on them.
   const nu=Math.max(2,Math.round(b.w/.6)), nv=Math.max(2,Math.round(b.d/.6))
-  const cw=(b.w-.2)/nu, cd=(b.d-.2)/nv, height=[]
+  // Kept inside the broken walls, so the banks of brick stay in front of them.
+  const eu=hw-Math.min(.34,hw*.34), ev=hd-Math.min(.34,hd*.34)
+  const cw=2*eu/nu, cd=2*ev/nv, height=[]
   for (let j=0;j<nv;j++) for (let i=0;i<nu;i++) {
     const top=h*(.42+random()*.24)
     height.push(top)
-    const lump=random()<.45
-    block(f,lump ? 'brick' : concrete,pick(lump ? [0xcfc4b8,0x9d928a,0x827a74] : [0x8d8578,0x6f685e,0x9a9286]),
-      [-b.w/2+.1+(i+.5)*cw,top/2-.02,-b.d/2+.1+(j+.5)*cd],[cw*1.12,top,cd*1.12],
+    block(f,'brick',pick([0xa8644e,0x8a5446,0x9c7060,0x7a4a40]),
+      [-eu+(i+.5)*cw,top/2-.02,-ev+(j+.5)*cd],[cw*.96,top,cd*.96],
       [(random()-.5)*.8,(random()-.5)*.28,(random()-.5)*.28],lamp)
   }
   // What is left standing covers only part of each side, broken off on a slant
@@ -172,11 +173,10 @@ function rubble(b,frame,random,low) {
       top=Math.max(h*.32,Math.min(h*.97,top))
       const x=x0+(x1-x0)*t, z=z0+(z1-z0)*t
       block(f,'brick',red,[x,(y0+top)/2,z],[width+.004,top-y0,.14],[yaw,lean,0],lamp)
-      block(f,concrete,pick(brick),[x+(random()-.5)*.08,top+.03,z],[Math.min(width,.19),.066,.11],[yaw,lean,(random()-.5)*.5],lamp)
+      block(f,concrete,pick(brick),[x+(random()-.5)*.08,top+.03,z],[Math.min(width,.19),.066,.11],[yaw,lean,(random()-.5)*.5],lamp,.34)
       s+=width
     }
   }
-  const eu=hw-Math.min(.34,hw*.34), ev=hd-Math.min(.34,hd*.34)
   const span=()=>.62+random()*.26
   stump(-eu,ev,-eu+2*eu*span(),ev,h*.96,-.05)
   stump(eu,-ev,eu-2*eu*span(),-ev,h*.96,.05)
@@ -186,16 +186,16 @@ function rubble(b,frame,random,low) {
   // The fallen face of each side: a bank of bricks and dust against it.
   for (const [along,side] of [[0,1],[0,-1],[1,1],[1,-1]]) {
     const run=along ? b.d : b.w, inner=along ? eu : ev, band=(along ? hw : hd)-inner-.04
-    const at=(s,out,y) => along ? [side*(inner+out),y,s] : [s,y,side*(inner+out)]
-    for (let n=0,count=Math.round(run*(low?5:22));n<count;n++) {
+    const at=(s,out,y) => /** @type {[number,number,number]} */ (along ? [side*(inner+out),y,s] : [s,y,side*(inner+out)])
+    for (let n=0,count=Math.round(run*(low?5:14));n<count;n++) {
       const s=(random()-.5)*(run-.2), out=.06+random()*Math.max(.05,band-.1)
       // The bank swells and thins along its length, so its crest is never a line.
-      const crest=h*(.3+.2*Math.sin(s*3.1+b.x+side*2+along))
+      const crest=h*(.44+.22*Math.sin(s*3.1+b.x+side*2+along))
       const y=floorAt(b.x,b.z)+.03+Math.max(0,crest*(1-out/(band+.05)))*random()**.5
       const dust=n%5===0
-      block(f,concrete,dust ? pick([0x8d8578,0x6f685e,0x9a9286]) : random()<.12 ? pick(pale) : pick(brick),at(s,out,y),
-        dust ? [.2+random()*.14,.09,.16] : random()<.3 ? [.11,.07,.1] : [.21,.07,.1],
-        [random()*tau,(random()-.5)*1.3,(random()-.5)*1.3],lamp)
+      const size=/** @type {[number,number,number]} */ (dust ? [.2+random()*.14,.09,.16] : random()<.3 ? [.11,.07,.1] : [.21,.07,.1])
+      block(f,concrete,dust ? pick([0x8d8578,0x6f685e,0x9a9286]) : random()<.12 ? pick(pale) : pick(brick),at(s,out,y),size,
+        [random()*tau,(random()-.5)*1.3,(random()-.5)*1.3],lamp,.42)
     }
   }
   // Slabs of brickwork that came down whole and lean where they stopped.
@@ -205,23 +205,23 @@ function rubble(b,frame,random,low) {
       [(random()-.5)*.25,-side*(.34+random()*.2),(random()-.5)*.5],lamp)
   }
   // Brick, brick and more brick, banked over the lumps and between the walls.
-  const loose=Math.round(b.w*b.d*(low?16:44))
+  const loose=Math.round(b.w*b.d*(low?14:20))
   for (let n=0;n<loose;n++) {
     const u=(random()-.5)*(b.w-.22), v=(random()-.5)*(b.d-.22)
     const i=Math.min(nu-1,Math.floor((u/b.w+.5)*nu)), j=Math.min(nv-1,Math.floor((v/b.d+.5)*nv))
     block(f,concrete,random()<.16 ? pick(pale) : pick(brick),
       [u,Math.min(h-.07,height[j*nu+i]*(.86+random()*.4)),v],random()<.3 ? [.11,.072,.105] : [.22,.072,.105],
-      [random()*tau,(random()-.5)*1.2,(random()-.5)*1.2],lamp)
+      [random()*tau,(random()-.5)*1.2,(random()-.5)*1.2],lamp,.42)
   }
   // Spilled round the foot, thinning outward, on a skin of mortar dust.
-  for (let n=0;n<(low?22:80);n++) {
+  for (let n=0;n<(low?20:52);n++) {
     const side=random()<.5 ? -1 : 1, on=random()<b.w/(b.w+b.d)
     const u=on ? (random()-.5)*b.w : side*(hw+random()**2*.5)
     const v=on ? side*(hd+random()**2*.5) : (random()-.5)*b.d
     const ground=floorAt(b.x+u,b.z+v)
     const bit=n%3 ? .1+random()*.11 : .03+random()*.04
     block(f,concrete,n%3 ? pick(brick) : pick(pale),[u,ground+bit*.22,v],[bit,n%3 ? .065 : bit*.4,bit*.55],
-      [random()*tau,(random()-.5)*.4,(random()-.5)*.4],lamp)
+      [random()*tau,(random()-.5)*.4,(random()-.5)*.4],lamp,.45)
   }
   // Slabs of fallen plaster lying across the top, pale enough to name the shape.
   for (let n=0;n<(b.w*b.d>5 ? 5 : 3);n++) {

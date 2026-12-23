@@ -21,7 +21,7 @@ import { batch, at, block, rand, stoneMaterial, metalMaterial, NOISE } from './m
 import { createGreatLamp, LENS_Y, BEAM } from './meridian-lamp.js'
 import { createMorrow } from './meridian-ferry.js'
 import { textured } from './blackout-textures.js'
-import { DAWN, SUN, rims, createDawnLife } from './meridian-dawn.js'
+import { DAWN, SUN, RIM, rims, catchSun, createDawnLife } from './meridian-dawn.js'
 
 const SEA = -1.5
 export const LAMP = Object.freeze({ x: 2.1, y: LENS_Y, z: -4.2 })
@@ -66,9 +66,9 @@ function sky(shared) {
         c=mix(c, mix(vec3(.107,.071,.108), c, .25), body*band);
         c=mix(c, mix(vec3(.3,.11,.13), vec3(.82,.11,.06), near), under);
         // The sun itself, climbing from behind the ridge. No halo card: only the sky warming near it.
-        float sun=max(0., dot(r, normalize(vec3(.6, mix(-.03,.128,smoothstep(.05,1.,dawn)), -.79))));
+        float sun=max(0., dot(r, normalize(vec3(.6, mix(-.03,.14,smoothstep(.05,1.,dawn)), -.79))));
         c += vec3(1.,.34,.07)*(pow(sun,400.)*.5+pow(sun,60.)*.09);
-        c = mix(c, vec3(1.815,.444,.068), smoothstep(.99968,.99976,sun)*(1.-body*band*.5));
+        c = mix(c, vec3(1.815,.444,.068), smoothstep(.99958,.99968,sun)*(1.-body*band*.5));
         c = mix(c, mix(air, vec3(.092,.083,.142), .78), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
         c = mix(c, mix(air, vec3(.052,.045,.08), .86), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
         return mix(c, air*.8, smoothstep(.006,-.012,r.y));
@@ -154,11 +154,13 @@ function sea(shared) {
             vec2 from=vec2(-2.6,-6.), run=vec2(-14.5,-45.)-from, at=(vWorld-home).xz-from;
             float t=clamp(dot(at,run)/dot(run,run), 0., 1.);
             float gap=length(at-run*t), wide=mix(.7,4.6,t);
-            float churn=mFbm(vec2(t*55.-clock*.55, (at.x*run.y-at.y*run.x)*.045));
-            float arm=exp(-pow((gap-wide)/(.16+t*.4), 2.))*smoothstep(.25,.6,mNoise(vec2(t*120.-clock*1.1, gap*3.)));
-            float centre=(1.-smoothstep(wide*.15,wide*.8,gap))*smoothstep(.46,.72,churn);
-            float foam=clamp(arm+centre,0.,1.)*(1.-t*.7)*smoothstep(0.,.05,t);
-            c=mix(c, mix(vec3(.55,.42,.52), vec3(1.2,.5,.17), road), min(1.,foam*1.3)*dawn*.85);
+            float side=(at.x*run.y-at.y*run.x)/length(run), along=t*length(run);
+            // Lace drawn out along her course, thinning with distance.
+            float lace=smoothstep(.4,.9, mFbm(vec2(along*.9-clock*.9, side*3.2)));
+            float arm=exp(-pow((gap-wide)/(.24+t*.45), 2.));
+            float centre=1.-smoothstep(wide*.15,wide*.8,gap);
+            float foam=(arm*.8+centre*.65)*lace*(1.-t*.7)*smoothstep(0.,.05,t);
+            c=mix(c, mix(vec3(.17,.15,.25), vec3(.7,.28,.08), road), foam*dawn*.55);
           }
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
@@ -316,7 +318,7 @@ function town(beam) {
         for (let u = -w / 2 + .9 + random() * .6; u < w / 2 - .8; u += 1.4 + random() * 1.1) {
           if (random() > .55) continue
           const y = base + row + (random() - .5) * .3
-          spots.push([x + ux * u + nx * (d / 2 + .06), y, z + uz * u + nz * (d / 2 + .06), turn, .7 + random() * .6, .75 + random() * .6])
+          spots.push([x + ux * u + nx * (d / 2 + .06), y, z + uz * u + nz * (d / 2 + .06), turn, .62 + random() * .72, .7 + random() * .75])
         }
       a += (w + .6 + random() * 3) / range
     }
@@ -398,7 +400,23 @@ function town(beam) {
       }`)
   }
   const shells = stone.mesh(wall, 'Meridian / houses')
-  const windows = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .94), new THREE.MeshBasicMaterial({ fog: false, toneMapped: true }), spots.length)
+  // Each pane: a dark frame, lamplight stronger low in the room, some with a cross bar or a half-drawn blind.
+  const glazing = new THREE.MeshBasicMaterial({ fog: false, toneMapped: true })
+  glazing.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute float style; varying float vStyle; varying vec2 vPane;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPane = uv*2. - 1.; vStyle = style;')
+    shader.fragmentShader = 'varying float vStyle; varying vec2 vPane;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec2 q = vPane, soft = fwidth(q);
+        float frame = smoothstep(.84 - soft.x, .98 + soft.x, max(abs(q.x), abs(q.y)));
+        float cross = 1. - min(smoothstep(.07, .07 + soft.x*1.5, abs(q.x)), smoothstep(.055, .055 + soft.y*1.5, abs(q.y - .12)));
+        float room = .5 + .62*exp(-1.3*length(q - vec2(fract(vStyle*7.3)*.8 - .4, -.35)));
+        float blind = step(.78, vStyle) * step(.25, q.y);
+        diffuseColor.rgb *= room * (1. - .8*frame) * (1. - .5*cross*step(vStyle, .42)) * (1. - .55*blind);
+      }`)
+  }
+  const pane_ = new THREE.PlaneGeometry(.66, .98)
+  pane_.setAttribute('style', new THREE.InstancedBufferAttribute(Float32Array.from(spots, (_, i) => i * .6180339 % 1), 1))
+  const windows = new THREE.InstancedMesh(pane_, glazing, spots.length)
   const dummy = new THREE.Object3D()
   spots.forEach(([x, y, z, turn, wide, tall], i) => {
     dummy.position.set(x, y, z)
@@ -418,9 +436,9 @@ function town(beam) {
   const paint = i => {
     const [a, b] = seeds[i]
     // An unlit window is wet glass: barely there.
-    const warm = (rank[i] < 27 ? 1.6 : .2 + a * .55) * glow[i]
+    const warm = (rank[i] < 27 ? 1.5 : .16 + a * .75) * glow[i]
     const pane = .004 + dayGlass * (.05 + a * .05)
-    windows.setColorAt(i, colour.setRGB(pane + warm, pane * 1.2 + warm * (.5 + b * .16), pane * 1.6 + warm * (.16 + b * .12)))
+    windows.setColorAt(i, colour.setRGB(pane + warm, pane * 1.2 + warm * (.34 + b * .24), pane * 1.6 + warm * (.06 + b * b * .24)))
   }
   spots.forEach((_, i) => paint(i))
   function light(count) {
@@ -498,7 +516,13 @@ export function createHarbour(set) {
     },
     sunrise(k) {
       driven = true
-      shared.dawn.value = THREE.MathUtils.clamp(k, 0, 1)
+      shared.dawn.value = RIM.value = THREE.MathUtils.clamp(k, 0, 1)
+      // Whoever stands on her deck: the caller's groups beside this one that hold a body or a blanket.
+      for (const other of set.children) if (other !== group) for (const thing of other.children) {
+        let person = thing.geometry?.type === 'LatheGeometry'
+        thing.traverse((/** @type {any} */ node) => { person ||= node.isSkinnedMesh })
+        if (person) catchSun(thing)
+      }
     },
     update(dt, eye) {
       clock += dt
@@ -525,6 +549,7 @@ export function createHarbour(set) {
       for (const part of [dock, great.group, morrow.group]) part.visible = false // the town stays, across the water
     },
     dispose() {
+      RIM.value = 0
       set.remove(group)
       water.dispose()
       // Scan textures are shared with the arena (blackout-textures.js) and stay.

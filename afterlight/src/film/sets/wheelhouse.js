@@ -4,6 +4,7 @@ import * as T from 'three';
 import * as L from './lib.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { createCity } from './city.js';
+import { oilskinGeometry } from './oilskin.js';
 
 const { box, cyl, tube, rod, V } = L;
 const PI = Math.PI;
@@ -67,7 +68,7 @@ export default async function wheelhouse(kit) {
   batch.add('glassDark', new T.CircleGeometry(.16, 22), { p: [.24, 1.5, HD + .055], r: [0, PI, 0] });
   batch.add('brass', new T.SphereGeometry(.035, 8, 6), { p: [.85, 1.0, HD] });
   // An oilskin and a coil of line on the hooks.
-  batch.add('oilskin', cyl(.09, .27, 1.05, 14, true), { p: [-1.15, 1.22, HD - .14], s: [1, 1, .5] });
+  batch.add('oilskin', oilskinGeometry(), { p: [-1.15, 1.235, HD - .14] });
   batch.add('brass', box(.16, .03, .06), { p: [-1.15, 1.79, HD - .03] });
   for (let i = 0; i < 3; i++) batch.add('rope', new T.TorusGeometry(.2 - i * .012, .018, 6, 24), { p: [1.35, 1.45 - i * .012, HD - .05 - i * .02] });
 

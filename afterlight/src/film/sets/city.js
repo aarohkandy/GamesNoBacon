@@ -42,7 +42,21 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
         const w = 3 + r() * 6, h = 2.2 + r() * 4.2 + row * 3.4, d = 4;
         const at = spot(s + w / 2, row * 15 + r() * 3);
         add(new T.BoxGeometry(w, h, d), row / 2, at.clone().setY(waterY + h / 2), angle);
-        if (r() < .7) {
+        const kind = row ? r() : 1;
+        if (kind < .09) {   // a gasholder in its frame
+          add(new T.CylinderGeometry(w * .4, w * .4, 2.4, 12), row / 2, at.clone().setY(waterY + h + 1.2), angle);
+          for (const off of [-.44, 0, .44]) add(new T.BoxGeometry(.18, 4.2, .18), row / 2, at.clone().addScaledVector(along, off * w).setY(waterY + h + 2.1), angle);
+          add(new T.BoxGeometry(w * .9, .16, .16), row / 2, at.clone().setY(waterY + h + 4.1), angle);
+        } else if (kind < .16) {   // a church
+          add(new T.BoxGeometry(1.7, 4, 1.7), row / 2, at.clone().setY(waterY + h + 2), angle);
+          add(new T.CylinderGeometry(.01, 1.15, 4.4, 4).rotateY(Math.PI / 4), row / 2, at.clone().setY(waterY + h + 6.2), angle);
+          add(new T.BoxGeometry(.14, 1.1, .14), row / 2, at.clone().setY(waterY + h + 8.8), angle);
+        } else if (kind < .22) {   // a yard crane
+          const head = at.clone().setY(waterY + h + 5.5), jib = head.clone().addScaledVector(along, w * .8).setY(waterY + h + 7);
+          strut(at.clone().setY(waterY + h), head, .2, row / 2);
+          strut(head.clone().addScaledVector(along, -1.8), jib, .13, row / 2);
+          strut(jib, jib.clone().setY(waterY + h + 3.5), .04, row / 2);
+        } else if (kind > .34 && r() < .8) {
           const roof = new T.CylinderGeometry(.01, w * .71, 1 + r() * 2.2, 4).rotateY(Math.PI / 4).scale(1, 1, .6);
           roof.computeBoundingBox();
           add(roof, row / 2, at.clone().setY(waterY + h - roof.boundingBox.min.y), angle);
@@ -87,7 +101,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
     fragmentShader: `${AIR} varying float far; varying vec3 wPos;
       void main(){
         vec3 sky = air();
-        vec3 c = mix(fogColor * .3, sky, far * .78);
+        vec3 c = mix(fogColor * 1.15, sky, far * .78);
         // mist lies on the water and swallows the feet of each row
         float low = 1. - smoothstep(0., 3.5 + far * 4., wPos.y - base);
         c = mix(c, sky * 1.2, low * (.3 + far * .45));

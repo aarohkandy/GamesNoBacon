@@ -158,6 +158,26 @@ const wetLight = /* glsl */`
   }
 `
 
+// Lamps further down the street, set each frame by citysky.js: x, y, z, strength.
+export const deckGlints = { value: Array.from({length: 6}, () => new THREE.Vector4()) }
+// Each lays a warm streak on the wet road, where its mirror image would be seen from the eye. No light is added.
+const glints = /* glsl */`
+  {
+    float glint=0.;
+    for(int i=0;i<6;i++){
+      vec4 l=deckGlints[i];
+      if(l.w<=0.) continue;
+      vec2 way=l.xz-cameraPosition.xz;
+      float reach=max(length(way),.001);
+      way/=reach;
+      vec2 rel=floorXZ-mix(cameraPosition.xz,l.xz,cameraPosition.y/(cameraPosition.y+l.y))+ripple*.3;
+      float along=dot(rel,way)/(.7+reach*.17), across=dot(rel,vec2(-way.y,way.x))/(.11+reach*.011);
+      glint+=l.w*exp(-along*along-across*across);
+    }
+    outgoingLight+=vec3(1.,.5,.19)*glint*.2*(.12+.88*max(puddle,soaked*.55))*(.35+1.3*aggregate.a);
+  }
+`
+
 export function wetMaterial({atlas,stencil,center}, fields, city) {
   const material = new THREE.MeshStandardMaterial({
     map:atlas, roughness: .7, metalness: city ? .064 : .35
@@ -171,6 +191,7 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
   }
   if(city){
     const scan=textured('cobble')
+    uniforms.deckGlints=deckGlints
     Object.assign(uniforms,{settColor:{value:scan.map},settNormal:{value:scan.normalMap},settRough:{value:scan.roughnessMap}})
   }
   material.onBeforeCompile = program => {
@@ -186,13 +207,13 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
       uniform float deckBlend,deckTime;
-    `+(city?'uniform sampler2D settColor,settNormal,settRough;\n':'')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
+    `+(city?'uniform sampler2D settColor,settNormal,settRough;\nuniform vec4 deckGlints[6];\n':'')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
       '#include <roughnessmap_fragment>\n'+materialMask+(city?setts:''))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));
       `)
-      .replace('#include <opaque_fragment>',wetLight+'\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>',wetLight+(city?glints:'')+'\n#include <opaque_fragment>')
   }
   material.addEventListener('dispose',()=>{
     atlas.dispose()

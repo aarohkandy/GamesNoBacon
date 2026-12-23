@@ -533,10 +533,11 @@ function buildShop(scene, sparks, puffs, shop) {
   scene.add(light)
   let smokeAt = 0
   return function update(age, t, dt, pending, game) {
-    const started = age > 0, burning = started && age < 12, open = age >= 12
+    // The server finishes a fire when a round ends, so no longer pending means burnt out.
+    const started = age > 0, open = age >= 12 || (started && !!game && !pending), burning = started && !open
     if (ruin) {
       if (!started) lit = null
-      else if (lit === null && game) lit = game.round
+      else if (lit === null && game) lit = game.ledger?.find(e => e.change === 'bond')?.round ?? game.round
       ruin.visible = open
       coals.visible = open && game?.round === lit
       coalGlow.color.setRGB(1.3, .46, .03).multiplyScalar(.8 + .2 * Math.sin(t * 3.1) * Math.sin(t * 7.3))
@@ -669,7 +670,7 @@ function buildCrane(scene, sparks, puffs) {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 8),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.1, 1.3), toneMapped: false }))
   bulb.position.set(24.88, 3.52, 19.45)
-  const work = new THREE.PointLight(0xffb567, 24, 11, 2)
+  const work = new THREE.PointLight(0xffc084, 24, 11, 2)
   work.position.set(24.5, 3.3, 19.8)
   scene.add(bulb, work)
   const link = new THREE.TorusGeometry(.075, .022, 7, 14)

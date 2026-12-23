@@ -374,8 +374,8 @@ function decision(art) {
       },
     }));
   }
-  // each choice goes beside the person or thing it is about
-  layoutChoices(screen.querySelector('.dilemma'), film, choices.map(c => considerFor(node,c,game.state).on));
+  // clear of the people: odd numbers to their left, even to their right
+  layoutChoices(screen.querySelector('.dilemma'), film);
 }
 function revealEnding(focus = false) {
   clearTimeout(endTimer);
@@ -507,7 +507,8 @@ function render(cut = false,firstEnding = false,kept = false) {
     return;
   }
   const seconds = timeLimit(node, prefs.timers);
-  const opts = {sound, seconds, onChoice:take, choices:game.choices};
+  // the radio has the same thin line as every other timed choice (startClock), not a dial of its own
+  const opts = {sound, seconds:view === 'tuner' ? 0 : seconds, onChoice:take, choices:game.choices};
   if (isWorld(view)) {
     const token = renderCount;
     echo.classList.remove('visible');
@@ -537,7 +538,7 @@ function render(cut = false,firstEnding = false,kept = false) {
   }
   else if (view === 'stations') interaction = mountSwitchboard(screen,opts);
   else decision(art);
-  if (seconds && view !== 'tuner') startClock(seconds);
+  if (seconds) startClock(seconds);
   syncPause();
 }
 function startClock(seconds) {
@@ -559,7 +560,8 @@ function startClock(seconds) {
     if (token !== renderCount || !clock || suspended()) return;
     // turned off from the pause menu: the line goes and nothing happens on its own
     if (prefs.timers === 'off') { clock = null; el.remove(); film.pressure(null); sound.heartbeat(0); return; }
-    if (!held && seen) clock.remaining -= (now - clock.now)/1000;
+    // only time the player could watch counts: a stalled frame never eats the limit
+    if (!held && seen) clock.remaining -= Math.min(.25,(now - clock.now)/1000);
     clock.now = now;
     if (!held) {
       const squeeze = pressure(1 - clock.remaining / seconds);
@@ -666,13 +668,16 @@ function options(section = 'settings') {
     settings:['Settings',audio + subtitles + controls + guide]}[section];
   panelTemplate(title, `<div class="preferences">${body}</div>`);
 }
-function pauseMenu(focus = '') {
+function pauseMenu(focus = 'resume') {
   const limits = {normal:'On', long:'Double', off:'Off'}[prefs.timers];
   panelTemplate('Paused', `<div class="pause-line"><p>${game.node.ending && !game.ended ? 'Afterlight' : game.node.title}</p>
     <span>${chapters[game.node.chapter]} · ${game.node.place} · ${game.node.time}</span></div>
     <nav>${menuItem('resume','Resume')}${menuItem('save','Save',unsaved ? 'This device is blocking saves' : 'Also saved after every line')}
     ${menuItem('chart','Chapters')}${menuItem('notes','Field notes')}${menuItem('audio','Sound')}${menuItem('subtitles','Subtitles')}
     ${menuItem('limits','Time limits: ' + limits)}${menuItem('controls','Controls')}${menuItem('home','Main menu')}</nav>`);
+  // one mark, on the entry that has focus: the pointer moves it too
+  overlay.querySelector('nav').addEventListener('pointerover', e =>
+    /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('.menu-item'))?.focus({preventScroll:true}));
   /** @type {HTMLElement} */ (overlay.querySelector(`[data-do="${focus}"]`))?.focus({preventScroll:true});
 }
 function credits() {
@@ -718,8 +723,8 @@ function openPanel(name, initialSection = 0, returning = false) {
   if (['settings','audio','subtitles','controls'].includes(name)) options(name);
   if (name === 'credits') credits();
   if (name === 'pause') pauseMenu();
-  const initial = /** @type {HTMLElement} */ (overlay.querySelector('.sheet'));
-  initial.tabIndex = -1;
+  const initial = /** @type {HTMLElement} */ (overlay.querySelector(name === 'pause' ? '[data-do=resume]' : '.sheet'));
+  if (name !== 'pause') initial.tabIndex = -1;
   initial.focus({preventScroll:true});
 }
 async function fullscreen() {

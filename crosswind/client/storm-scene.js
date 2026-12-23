@@ -123,6 +123,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
   const pool = /** @type {THREE.PointLight} */ (city.getObjectByName('Blackwater / pooled interior light'))
   await materialsReady()
+  // Path-traced contact shadow on the parts of the street that never move or burn (kit/bake/README.md); ?nobake
+  // turns it off. It only occludes indirect light. Before the first render, so no shader compiles twice.
+  if (!new URLSearchParams(location.search).has('nobake')) await applyBake({ group: scene }, '/light/blackwater/', renderer).catch(e => console.warn('no baked light', e))
   update(0, camera)
   // Bake the actual avenue once, from beside the tram line, so glass and wet
   // fabric catch the same windows, flames and cold sky as the visible scene.
@@ -137,9 +140,6 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
   console.info('Blackwater bounce light', gi.stats)
   pools(scene) // after the bake, which already counts these lamps as emitters
-  // Path-traced contact shadow for the parts of the street that never move or burn (kit/bake/README.md).
-  // It only occludes the indirect light above; ?nobake turns it off.
-  if (!new URLSearchParams(location.search).has('nobake')) await applyBake({ group: scene }, '/light/blackwater/', renderer)
   return {
     audio, update, streetHeight, rim,
     resize(preset) {

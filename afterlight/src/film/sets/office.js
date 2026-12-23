@@ -60,7 +60,7 @@ export default async function office(kit, name = 'office') {
     batch.add('bulb', new T.SphereGeometry(.05, 8, 6), { p: [-1.1, 2.1, -.9] });
     lamp({ p: [-1.1, 2.1, -.9], light: spot, power: 1 });
     hung([-.2, .875, -2.35], 4.5, 5, .85);
-    hung([2.3, 1.9, .95], 7, 7);
+    hung([2.3, 1.9, .95], 3.5, 6);
     batch.add('iron', box(.3, .03, .1), { p: [2.45, 2.08, .95] });
   } else {
     anchors = desk(kit, batch, group, r, lamp);
@@ -74,8 +74,8 @@ export default async function office(kit, name = 'office') {
         practicals.push({ p: [-.2, 3.1, z], light, power: 1 });
       }
     } else {
-      hung([2.34, 1.53, -.95], 7, 7);
-      hung([-2.5, 2.35, 2.75], 11, 8);
+      hung([2.34, 1.53, -.95], 3.5, 6);
+      hung([-2.5, 2.35, 2.75], 5, 7);
     }
   }
   batch.build(group);
@@ -86,7 +86,7 @@ export default async function office(kit, name = 'office') {
     ...(vault ? [[WIDE, .9, .1, CX, .45, Z0 - .05]] : [[WIDE, H, .1, CX, H / 2, Z0 - .05]]),
   ]);
 
-  const fill = new T.HemisphereLight(vault ? 0xa08868 : 0x8298a8, 0x6a4a30, 1.25);
+  const fill = new T.HemisphereLight(vault ? 0x8a8690 : 0x7890a8, vault ? 0x3c2e24 : 0x343438, 1.55);
   const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2);
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
@@ -98,7 +98,7 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: 20, fill: 1.25, lamps: 1, exposure: 1.25 },
+    night: { pane: [.6, .8, 1.15], spill: 22, fill: 1.55, lamps: 1, exposure: 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
     day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3 },
   };
@@ -125,7 +125,7 @@ export default async function office(kit, name = 'office') {
       for (const glow of glows) glow.visible = !!s.lamps;
       shade.emissiveIntensity = s.lamps * .55;
       view?.outside.color.setRGB(...s.pane);
-      daylight.intensity = vault ? 30 : s.spill;
+      daylight.intensity = vault ? 42 : s.spill;
       fill.intensity = vault ? 1.9 : s.fill;
       set.exposure = s.exposure;
     },
@@ -372,7 +372,7 @@ function desk(kit, batch, group, r, lamp) {
   batch.add('brass', new T.SphereGeometry(.018, 10, 8), { p: [lx, DESK + .42, lz + .04], s: [1, .6, 1] });
   batch.add('shadeLit', cyl(.016, .016, .22, 10), { p: [lx, DESK + .355, lz + .04], r: [0, 0, PI / 2] });
   rod(batch, 'brass', [lx + .1, DESK + .33, lz + .08], [lx + .1, DESK + .25, lz + .09], .002);
-  const spot = L.createSpotKey({ color: 0xffc084, intensity: 2.4, distance: 5, angle: 1.3 });
+  const spot = L.createSpotKey({ color: 0xffc084, intensity: 8, distance: 5, angle: 1.35 });
   spot.position.set(lx, DESK + .345, lz + .05);
   spot.target.position.set(lx + .22, DESK - .3, lz + .2);
   spot.shadow.camera.near = .05;
@@ -380,6 +380,11 @@ function desk(kit, batch, group, r, lamp) {
   spot.shadow.radius = 2;
   group.add(spot, spot.target);
   lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6 });
+  // The same lamp off the blotter: warm light on whoever leans over the ledger.
+  const bounce = new T.PointLight(0xffc084, 3.2, 4.5, 2);
+  bounce.position.set(lx + .25, DESK + .6, lz + .35);
+  group.add(bounce);
+  lamp({ p: [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
 
   // The authority key, flat brass, its ring through a white card tag with an empty line.
   const key = new T.Matrix4().makeRotationY(-.35).setPosition(.1, DESK + .008, .17);

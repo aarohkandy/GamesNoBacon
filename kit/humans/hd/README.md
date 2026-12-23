@@ -19,8 +19,11 @@ in a dim close-up turned beige in the film. Keep albedo near real hair, linear: 
 auburn about .08/.035/.018, grey .1 to .2, white at most .3.
 
 ## The hairline
-`skin.js` fades the first 2 cm in from the cap's open edge, so the cap has to reach well below the
-hairline (`EXTEND` in `groom.py`) or its soft ramp is erased and the card roots show as a cut row.
+Two layers make it: an `edge` layer of very short fine cards of random length across the first 6 mm, and
+under them one smooth scalp shadow on the cap (no alpha noise, which read as a rash). `skin.js` fades the
+first 2 cm in from the cap's open edge, so the cap has to reach well below the hairline (`EXTEND` in
+`groom.py`) or the ramp is erased and the card roots show as a cut row. `skin.js` also counts lamps behind
+the head half on hair: at full strength the blue rim dyed red hair mauve.
 
 ## The probe
 `film.js` + `film.html` + `probe.mjs` load the real set, bake, actor and lens and light them as the film

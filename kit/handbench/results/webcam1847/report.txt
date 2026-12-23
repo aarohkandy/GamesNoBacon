@@ -1,0 +1,48 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+face-screen-dark                 0/0     0   0     1      -      -   26%    0.5   3.9   0.27   65
+fast-bright-light                4/4     0   0     0     38      -  100%    1.2   2.6   0.05   30
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.5   2.9   0.53   50
+loose-window-dark                3/3     0   0     0     50      -  100%    3.7   2.8   0.16    5
+relaxed-bright-light             0/0     0   0     0      -      -   76%    2.0   2.9   0.19   25
+shieldbig-bright-dark            2/2     0   0     0     25    1/1   75%    0.9   1.7   0.13   10
+sideup-screen-light              0/4     4   0     0      -      -   81%    0.4   1.6   0.28   30
+slow-bright-light                3/3     0   0     0     74      -  100%    3.0   2.4   0.05   10
+stillmove-bright-light           0/0     0   0     0      -      -   99%    1.1   2.5   0.04    5
+toward-lamp-light                2/3     1   0     0     55      -   94%    1.5   2.9   0.09   35
+
+  clips                  10
+  shots                  19
+  found                  14
+  missed                 5
+  mixup                  0
+  false_shots            1
+  shields                1/1
+  false_shields          0
+  delay_ms_median        50
+  delay_ms_p90           73.9
+  tracker_sees_pct       87.6
+  tracker_err_pct        1.1
+  drawn_present_pct      93.1
+  drawn_ghost_pct        12.0
+  still_err_pct          1.2
+  still_err_p90          3.6
+  move_err_pct           2.5
+  move_err_p90           6.6
+  shake_pct              0.13
+  drawn_lag_ms           10
+  side_swapped_samples   364
+
+worst failures:
+  1. face-screen-dark: false shot - right lance at 6.23s  (results/webcam1847/worst-1.jpg)
+  2. sideup-screen-light: missed shot - burst side right 120ms  (results/webcam1847/worst-2.jpg)
+  3. toward-lamp-light: missed shot - burst forward left 120ms  (results/webcam1847/worst-3.jpg)
+
+all failures:
+  face-screen-dark: false shot - right lance at 6.23s
+  shieldbig-bright-dark: hand drawn far off - 188 still samples over 10% off
+  sideup-screen-light: missed shot - burst side right 120ms
+  sideup-screen-light: missed shot - burst up left 150ms
+  sideup-screen-light: missed shot - burst up right 110ms
+  sideup-screen-light: missed shot - burst side left 100ms
+  toward-lamp-light: missed shot - burst forward left 120ms

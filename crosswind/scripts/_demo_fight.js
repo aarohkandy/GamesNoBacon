@@ -14,10 +14,10 @@ const inspection = `
   // Find a real stretch of a bot match where player 0 gets a kill and then dies.
   window.demoPlan = () => {
     let best = null
-    for (let seed = 1; seed < 160; seed++) {
+    for (let seed = 1; seed < 260; seed++) {
       const g = make(seed), me = g.players[0]
       let last = 0, kill = null
-      for (let i = 0; i < 3600; i++) {
+      for (let i = 0; i < 4500; i++) {
         demoStep(g, new Map(), 1/30)
         for (const e of g.events) {
           if (e.n <= last) continue
@@ -25,14 +25,14 @@ const inspection = `
           if (e.type !== 'shot' || !e.kill) continue
           const d = Math.hypot(e.tx - e.x, e.tz - e.z)
           if (e.id === me.id) kill = { i, d }
-          else if (e.hit === me.id && kill && i - kill.i > 45 && i - kill.i < 450) {
-            const score = kill.d + d
-            if (!best || score < best.score) best = { seed, kill: kill.i, death: i, score, start: Math.max(0, kill.i - 150), end: Math.min(i + 75, Math.max(0, kill.i - 150) + 750) }
+          else if (e.hit === me.id && kill && i - kill.i > 45 && i - kill.i < 600) {
+            const score = kill.d + d + (i - kill.i) / 40
+            if (!best || score < best.score) best = { seed, kill: kill.i, death: i, score, start: Math.max(0, kill.i - 120), end: i + 80 }
           }
         }
-        if (!me.alive || me.deaths > 0) break
+        if (!me.alive) break
       }
-      if (best && best.score < 24) break
+      if (best && best.score < 30) break
     }
     return best
   }

@@ -114,33 +114,33 @@ function steelMaps() {
 
 function leatherMaps() {
   const cells = []
-  for (let j = 0; j < 22; j++) for (let i = 0; i < 22; i++) cells.push([(i + random()) / 22, (j + random()) / 22])
+  for (let j = 0; j < 15; j++) for (let i = 0; i < 15; i++) cells.push([(i + random()) / 15, (j + random()) / 15])
   const crease = noise(8, 8), blotch = noise(5, 5), grit = noise(128, 128)
   const size = 256, field = new Float32Array(size * size)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const u = x / size, v = y / size, ci = (u * 22) | 0, cj = (v * 22) | 0
+    const u = x / size, v = y / size, ci = (u * 15) | 0, cj = (v * 15) | 0
     let first = 9, second = 9
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const [px, py] = cells[((cj + dj + 22) % 22) * 22 + ((ci + di + 22) % 22)]
+      const [px, py] = cells[((cj + dj + 15) % 15) * 15 + ((ci + di + 15) % 15)]
       let dx = Math.abs(px - u), dy = Math.abs(py - v)
       dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy)
       const d = dx * dx + dy * dy
       if (d < first) { second = first; first = d } else if (d < second) second = d
     }
-    field[y * size + x] = smoothstep((Math.sqrt(second) - Math.sqrt(first)) * 22, 0, 0.35)
+    field[y * size + x] = smoothstep((Math.sqrt(second) - Math.sqrt(first)) * 15, 0, 0.35)
   }
   const at = (x, y) => field[y * size + x]
   return {
     map: data(size, (u, v, x, y) => {
       const wear = smoothstep(blotch(u, v), 0.5, 0.82)
-      const s = 0.9 + 0.1 * at(x, y) + 0.24 * (grit(u, v) - 0.5) + 0.34 * wear
-      return [44 * s, 30 * s, 22 * s]
+      const s = 0.72 + 0.34 * at(x, y) + 0.24 * (grit(u, v) - 0.5) + 0.34 * wear
+      return [38 * s, 29 * s, 23 * s]
     }, true),
     roughnessMap: data(size, (u, v, x, y) => {
       const r = 178 + 14 * (1 - at(x, y)) - 40 * smoothstep(blotch(u, v), 0.5, 0.82)
       return [r, r, r]
     }),
-    normalMap: normalFrom(size, (u, v, x, y) => at(x, y) * 0.1 + crease(u, v) * 1.7 + 0.12 * grit(u, v), 0.55),
+    normalMap: normalFrom(size, (u, v, x, y) => at(x, y) * 0.55 + crease(u, v) * 1.7 + 0.12 * grit(u, v), 0.55),
   }
 }
 
@@ -186,8 +186,8 @@ export function weaponMaterials() {
       vertexColors: true, envMapIntensity: 0.8,
     }),
     leather: new THREE.MeshPhysicalMaterial({
-      ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.9,
-      normalScale: new THREE.Vector2(1.1, 1.1), specularIntensity: 0.6,
+      ...leather, color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.75,
+      normalScale: new THREE.Vector2(1.2, 1.2), specularIntensity: 0.5,
     }),
     wool: cloth(0x2a2c32),
     armA: cloth(0xc2491d, 0xff9a62),

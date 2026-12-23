@@ -226,6 +226,9 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
       o.traverse(c => { lit ||= !!/** @type {any} */ (c).isLight })
       if (!lit) { o.visible = true; hidden.push(o) }
     })
+    // Shadow shaders are only built when a shadow map is actually drawn.
+    scene.traverse(o => { const shadow = /** @type {any} */ (o).shadow; if (shadow && /** @type {any} */ (o).castShadow) shadow.needsUpdate = true })
+    renderer.shadowMap.needsUpdate = true
     walk(pose, 0, light)
     for (const o of culled) o.frustumCulled = true
     for (const o of hidden) o.visible = false

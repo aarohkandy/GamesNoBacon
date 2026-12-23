@@ -4,7 +4,7 @@ import { nodes } from '../src/story/index.js';
 import { Game } from '../src/engine.js';
 import { DialogueTrack } from '../src/dialogue.js';
 import { dialogueId } from '../src/dialogue-id.js';
-import { choiceForKey, coversFace, lineSeconds, offered, placeChoices, speakerColour, storyDefault, timeLimit } from '../src/ui.js';
+import { choiceForKey, coversPerson, lineSeconds, offered, placeChoices, speakerColour, storyDefault, timeLimit } from '../src/ui.js';
 
 const timed = nodes.filter(n => n.seconds);
 
@@ -63,40 +63,35 @@ test('a subtitle stays at least as long as its voice, and each speaker keeps one
   assert.equal(new Set(['Mara', 'Sil', 'Teo', 'Ines', 'Oda'].map(speakerColour)).size, 5);
 });
 
-test('choices stand inside the screen, off every face and off each other, at laptop and wide sizes', () => {
-  for (const [width, height] of [[1280, 720], [1440, 810], [2560, 1080]]) {
-    const bar = Math.max(0, (height - width / 2.39) / 2);
-    const area = {left:24, right:width - 24, top:Math.max(24, bar), bottom:height - Math.max(24, bar)};
-    const prompt = {x:width * .2, y:area.bottom - 70, w:width * .6, h:70};
+test('choices read like their keys, stand inside the screen and never on a person, at laptop and wide sizes', () => {
+  for (const [width, height] of [[1280, 720], [1440, 810], [1920, 1080], [2560, 1080]]) {
+    const bar = Math.max(0, (height - width / 2.39) / 2), edge = 24;
+    const screen = {left:edge, right:width - edge, top:edge, bottom:height - edge};
+    const area = {...screen, top:Math.max(edge, bar), bottom:Math.min(height - edge, height - bar)};
+    const prompt = {x:width * .25, y:area.bottom - 60, w:width * .5, h:60};
+    const person = (x, y, r) => ({x:width * x, y:height * y, r:height * r, half:height * r * 2});
     const shots = [
-      [{who:'mara', x:width * .5, y:height * .4, r:height * .13}],
-      [{who:'mara', x:width * .3, y:height * .42, r:height * .08}, {who:'sil', x:width * .72, y:height * .4, r:height * .07}],
-      [{who:'sil', x:width * .15, y:height * .3, r:height * .2}, {who:'mara', x:width * .8, y:height * .45, r:height * .1}],
+      [person(.5, .4, .1)],
+      [person(.26, .44, .15), person(.49, .42, .08)], // over one shoulder on to the other face
+      [person(.4, .4, .07), person(.62, .42, .07)],
       [],
     ];
     for (const faces of shots) {
-      for (const about of [['mara', 'mara'], ['sil', 'mara', 'lantern'], ['teo', 'ines', 'sil', 'mara']]) {
-        const boxes = about.map(who => ({w:300, h:86, about:who}));
-        const at = placeChoices({area, boxes, faces, blocked:[prompt]});
-        const placed = at.map((p, i) => ({x:p.x, y:p.y, w:boxes[i].w, h:boxes[i].h}));
-        const where = `${width}x${height} ${faces.map(f => f.who)} ${about}`;
-        for (const [i, box] of placed.entries()) {
-          assert.ok(box.x >= area.left && box.x + box.w <= area.right && box.y >= area.top && box.y + box.h <= area.bottom, where + ' off screen');
-          for (const face of faces) assert.ok(!coversFace(box, face, 1), where + ' covers ' + face.who);
-          for (const other of placed.slice(i + 1)) {
-            assert.ok(box.x + box.w <= other.x || other.x + other.w <= box.x || box.y + box.h <= other.y || other.y + other.h <= box.y, where + ' overlap');
+      for (const count of [2, 3, 4]) {
+        const boxes = Array.from({length:count}, () => ({w:Math.min(380, width * .25), h:110, narrow:{w:Math.max(190, width * .15), h:150}}));
+        const at = placeChoices({area, screen, boxes, faces, blocked:[prompt]});
+        const where = `${width}x${height} ${faces.length} people, ${count} choices`;
+        for (const [i, box] of at.entries()) {
+          assert.ok(box.x >= screen.left && box.x + box.w <= screen.right && box.y >= screen.top && box.y + box.h <= screen.bottom, where + ' off screen');
+          for (const face of faces) assert.ok(!coversPerson(box, face), where + ': ' + (i + 1) + ' is over a person');
+          const left = box.x + box.w / 2 < width / 2;
+          // 1 on the left and 2 on the right; in a column, a later key is never higher than an earlier one
+          if (i < 2) assert.equal(left, i === 0, where + ': ' + (i + 1) + ' is on the wrong side');
+          for (const before of at.slice(0, i)) {
+            if ((before.x + before.w / 2 < width / 2) === left) assert.ok(box.y >= before.y + before.h, where + ' order down the column');
           }
         }
       }
     }
   }
-});
-
-test('a choice about someone in the picture stands nearer to them than to anyone else', () => {
-  const faces = [{who:'mara', x:420, y:330, r:55}, {who:'sil', x:1040, y:320, r:55}];
-  const area = {left:24, right:1416, top:104, bottom:706};
-  const at = placeChoices({area, faces, boxes:[{w:260, h:80, about:'sil'}, {w:260, h:80, about:'mara'}]});
-  const distance = (p, face) => Math.hypot(p.x + 130 - face.x, p.y + 40 - face.y);
-  assert.ok(distance(at[0], faces[1]) < distance(at[0], faces[0]));
-  assert.ok(distance(at[1], faces[0]) < distance(at[1], faces[1]));
 });

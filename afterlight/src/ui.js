@@ -45,61 +45,72 @@ export const lineSeconds = (text, voiceSeconds = 0) =>
   Math.round(Math.max(3.05, 1 + text.split(/\s+/).length * .365, voiceSeconds + .9) * 100 + 60) / 100;
 
 const overlap = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
-/** How far a box is from a face centre: negative room means it covers the face. */
-export function coversFace(box, face, pad = 1.35) {
+/** Does the box cover a face? face = {x, y, r}: the centre of the head and half its height. */
+export function coversFace(box, face, pad = 1.25) {
   const x = Math.max(box.x, Math.min(face.x, box.x + box.w)), y = Math.max(box.y, Math.min(face.y, box.y + box.h));
   return Math.hypot(face.x - x, face.y - y) < face.r * pad;
 }
+/** Does it cover any of a person: the head, or from the shoulders (half = their half width) on down? */
+export const coversPerson = (box, face) => coversFace(box, face) ||
+  overlap(box, {x:face.x - (face.half ?? face.r * 2), y:face.y + face.r * 1.2, w:(face.half ?? face.r * 2) * 2, h:1e5});
+
 /**
- * Where each choice goes: beside the person or thing it is about, inside `area`, never on a face, never on
- * another choice or anything in `blocked`. All in CSS px. boxes = [{w, h, about}], faces = [{who, x, y, r}],
- * things = {lantern:{x, y}}. Returns [{x, y, anchor}] in the order given.
+ * Where each choice goes: clear space left and right of the people. 1 stands on the left and 2 on the right,
+ * later ones go under them (3 left, 4 right, unless that side is full), so the picture reads like the keys. In CSS px:
+ * area = the picture, screen = everything a choice may use, boxes = [{w, h, narrow:{w, h}}],
+ * faces = [{x, y, r, half}]. Returns [{x, y, w, h, narrow}].
  */
-export function placeChoices({area, boxes, faces = [], things = {}, blocked = []}) {
-  const placed = [];
-  const midX = (area.left + area.right) / 2, lowY = area.top + (area.bottom - area.top) * .72;
-  const used = {};
-  // a little further is better than standing on somebody else
-  const onBody = (here, anchor) => faces.some(f => f !== anchor && overlap(here, {x:f.x - f.r * 1.8, y:f.y + f.r, w:f.r * 3.6, h:f.r * 7}));
+export function placeChoices({area, screen = area, boxes, faces = [], blocked = []}) {
+  const placed = [], width = screen.right - screen.left, rows = Math.ceil(boxes.length / 2);
+  // the third at each side first; then nearer the middle, then the black above and below the picture
+  const tries = [[area, 1 / 3], [area, .45], [screen, .45]];
   return boxes.map((box, i) => {
-    const anchor = faces.find(f => f.who === box.about) ?? things[box.about] ?? null;
-    let want;
-    if (anchor) {
-      // two choices about one person stand either side of them, in reading order
-      const nth = used[box.about] = (used[box.about] ?? -1) + 1;
-      const side = boxes.filter(b => b.about === box.about).length > 1 ? (nth % 2 ? 1 : -1) : (anchor.x < midX ? 1 : -1);
-      const r = anchor.r ?? 30;
-      want = {x:anchor.x + side * (r * 1.6 + box.w / 2 + 12), y:anchor.y + r * 2 + Math.floor(nth / 2) * (box.h + 14)};
-    } else want = {x:area.left + (area.right - area.left) * (i + 1) / (boxes.length + 1), y:lowY};
+    const row = Math.floor(i / 2);
     let best = null;
     let score = Infinity;
-    for (let y = area.top; y <= area.bottom - box.h; y += 8) {
-      for (let x = area.left; x <= area.right - box.w; x += 8) {
-        let d = Math.hypot(x + box.w / 2 - want.x, (y + box.h / 2 - want.y) * 1.35);
-        if (d >= score) continue;
-        const here = {x, y, w:box.w, h:box.h};
-        if (faces.some(f => coversFace(here, f, 1.05)) || blocked.some(b => overlap(here, b, 22)) ||
-          placed.some(p => overlap(here, p, 14))) continue;
-        // room round a face is wanted, but not so much that a tight shot sends a choice across the screen
-        if (faces.some(f => coversFace(here, f, 1.5))) d += 110;
-        if (onBody(here, anchor)) d += 180;
-        if (d >= score) continue;
-        score = d;
-        best = here;
+    const search = (space, share, narrow, clear, left = i % 2 === 0) => {
+      const above = placed.filter(p => (p.x + p.w / 2 < screen.left + width / 2) === left).at(-1);
+      const size = narrow && box.narrow ? box.narrow : box;
+      const x0 = left ? screen.left : screen.right - width * share, x1 = left ? screen.left + width * share : screen.right;
+      const want = {x:left ? screen.left + width / 6 : screen.right - width / 6,
+        y:area.top + (area.bottom - area.top) * .56 + (row - (rows - 1) / 2) * (size.h + 28)};
+      for (let y = above ? Math.max(space.top, above.y + above.h + 12) : space.top; y <= space.bottom - size.h; y += 6) {
+        for (let x = x0; x <= x1 - size.w; x += 8) {
+          // wrapping the words narrower is better than standing a long way off level
+          let d = Math.hypot(x + size.w / 2 - want.x, (y + size.h / 2 - want.y) * 1.3) + (narrow ? 90 : 0);
+          if (d >= score) continue;
+          const here = {x, y, w:size.w, h:size.h, narrow};
+          if (blocked.some(b => overlap(here, b, 16)) || placed.some(p => overlap(here, p, 12))) continue;
+          if (!clear(here)) continue;
+          // the lower of a column leaves the height for the ones under it
+          d += faces.some(f => coversFace(here, f, 1.7)) ? 60 : 0;
+          if (d < score) { score = d; best = here; }
+        }
       }
-    }
-    // nowhere is free: stack from the bottom, still inside the screen
-    best ??= {x:Math.max(area.left, midX - box.w / 2), y:Math.max(area.top, area.bottom - (boxes.length - i) * (box.h + 8)), w:box.w, h:box.h};
+      return best;
+    };
+    const free = here => !faces.some(f => coversPerson(here, f));
+    const clearOfPeople = left => tries.some(([space, share]) => {
+      for (const narrow of [false, true]) search(space, share, narrow, free, left);
+      return best;
+    });
+    clearOfPeople(i % 2 === 0);
+    // a third or fourth may cross to the other column rather than stand on somebody
+    if (!best && i > 1) clearOfPeople(i % 2 === 1);
+    // two heads fill the picture: a shoulder may pass behind the words, a face never
+    best ?? search(screen, .5, true, here => !faces.some(f => coversFace(here, f, 1)));
+    const size = box.narrow ?? box;
+    best ??= {x:i % 2 ? screen.right - size.w : screen.left, y:screen.bottom - (rows - row) * (size.h + 8), w:size.w, h:size.h, narrow:true};
     placed.push(best);
-    return {x:best.x, y:best.y, anchor};
+    return best;
   });
 }
 
 /**
- * Put the .answer buttons of `root` into the picture and keep them clear of faces as the camera moves.
- * `film` gives faces() and thing(); `about` names what each choice concerns, in button order.
+ * Put the .answer buttons of `root` into the clear parts of the picture and keep them off people as the
+ * camera moves. `film.faces()` says where the people are.
  */
-export function layoutChoices(root, film, about) {
+export function layoutChoices(root, film) {
   const answers = [...root.querySelectorAll('.answer')];
   let size = '', timer = 0, frame = 0;
   const rect = el => { const r = el.getBoundingClientRect(); return {x:r.left, y:r.top, w:r.width, h:r.height}; };
@@ -109,23 +120,20 @@ export function layoutChoices(root, film, about) {
     const faces = film.faces?.() ?? [];
     const edge = Math.max(16, Math.min(game.width, game.height) * .03);
     const picture = root.ownerDocument.querySelector('canvas.film')?.getBoundingClientRect();
-    const area = {left:edge, right:game.width - edge,
-      top:Math.max(edge, picture?.height ? picture.top : 0), bottom:Math.min(game.height - edge, picture?.height ? picture.bottom : game.height)};
-    const boxes = answers.map((el, i) => ({...rect(el), about:about[i]}));
+    const screen = {left:edge, right:game.width - edge, top:edge, bottom:game.height - edge};
+    const area = picture?.height ? {...screen, top:Math.max(edge, picture.top), bottom:Math.min(screen.bottom, picture.bottom)} : screen;
     const now = game.width + 'x' + game.height;
-    // stay put unless the window changed or the camera brought a face under a choice
-    if (size === now && !boxes.some(b => faces.some(f => coversFace(b, f, 1)))) return;
+    // stay put unless the window changed or the camera brought somebody under a choice
+    if (size === now && !answers.some(el => faces.some(f => coversFace(rect(el), f, 1)))) return;
     size = now;
-    root.dataset.faces = JSON.stringify(faces.map(f => [f.who, Math.round(f.x), Math.round(f.y), Math.round(f.r)]));
-    answers.forEach((el, i) => { el.dataset.about = about[i]; });
+    const measure = narrow => answers.map(el => { el.classList.toggle('narrow', narrow); const r = rect(el); return {w:r.w, h:r.h}; });
+    const slim = measure(true), boxes = measure(false).map((box, i) => ({...box, narrow:slim[i]}));
+    root.dataset.faces = JSON.stringify(faces.map(f => [f.who, Math.round(f.x), Math.round(f.y), Math.round(f.r), Math.round(f.half ?? 0)]));
     const blocked = [...root.querySelectorAll('.decision-line'), ...root.ownerDocument.querySelectorAll('.pause-mark, .decision-timer')].map(rect);
-    const things = {lantern:film.thing?.('lamp')};
-    placeChoices({area, boxes, faces, things, blocked}).forEach((at, i) => {
-      const el = answers[i];
-      el.style.left = Math.round(at.x) + 'px';
-      el.style.top = Math.round(at.y) + 'px';
-      // a hairline on the side that faces who it is about
-      el.dataset.toward = !at.anchor ? '' : at.anchor.x < at.x ? 'left' : at.anchor.x > at.x + boxes[i].w ? 'right' : 'up';
+    placeChoices({area, screen, boxes, faces, blocked}).forEach((at, i) => {
+      answers[i].classList.toggle('narrow', Boolean(at.narrow));
+      answers[i].style.left = Math.round(at.x) + 'px';
+      answers[i].style.top = Math.round(at.y) + 'px';
     });
     if (root.classList.contains('placed')) root.classList.add('settled');
     root.classList.add('placed');

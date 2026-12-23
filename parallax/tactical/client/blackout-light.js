@@ -67,9 +67,7 @@ for (const place of PLACES) if (place.map === 'ridge') {
       // A lamp this close to a wave burns their faces white.
       if (spot && place.stops.some(({ waves }) => waves.some(([, x, z]) => Math.hypot(spot.x-x, spot.z-z) < 6))) spot = null
       // Never a post in the middle of what the player is looking at when a wave arrives.
-      // The opening view counts too: the way the player faces on arriving.
-      const views = [...place.stops, { at: place.spawn, look: { x: place.spawn.x - Math.sin(place.spawn.yaw), z: place.spawn.z - Math.cos(place.spawn.yaw) } }]
-      if (spot?.pole && views.some(({ at, look }) => {
+      if (spot?.pole && place.stops.some(({ at, look }) => {
         const d = Math.hypot(spot.x-at.x, spot.z-at.z), l = Math.hypot(look.x-at.x, look.z-at.z) || 1
         return d < 15 && ((spot.x-at.x)*(look.x-at.x) + (spot.z-at.z)*(look.z-at.z))/(d*l || 1) > .8
       })) spot = null
@@ -87,7 +85,7 @@ lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SO
 // Light with no lamp to see: the cold sky behind the covered cart, lantern spill from the open shop,
 // and the yards behind it.
 for (const [x, y, z, power, range, color] of [
-  [7.2, 3.2, 15.4, 1.3, 8, 0x8fb4ff], [-26.5, 2.8, 24.5, .5, 7, SODIUM], [2, 3.4, 14.5, .7, 9, 0x9fbcff], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
+  [7.2, 3.2, 15.4, 1.1, 8, 0xa6b4d2], [-26.5, 2.8, 24.5, .5, 7, SODIUM], [2, 3.4, 14.5, .6, 9, 0xaab6d4], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
 ]) lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: false, stage: '', pole: false, lit: true })
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
@@ -246,6 +244,8 @@ export function lampLit(material, { gain = 10, grime = true, glass = false } = {
         float blotch = grimeNoise((lampPos.xz + lampPos.yy*.7)*.62);
         float splash = smoothstep(.02, .95, lampPos.y + (blotch-.5)*.8);
         diffuseColor.rgb *= mix(.55, 1.12, blotch) * mix(.72, 1.05, streak) * mix(.48, 1., splash);
+        // standing damp: patches that never dry, more of them near the ground
+        diffuseColor.rgb *= 1. - .34*smoothstep(.55, .78, grimeNoise(vec2((lampPos.x + lampPos.z)*.9, lampPos.y*.7)) + .28*(1. - smoothstep(0., 1.8, lampPos.y)));
         roughnessFactor = clamp(roughnessFactor * mix(.55, 1.05, smoothstep(.2, .8, streak*blotch*1.6)) * mix(.5, 1., splash), .16, 1.);
         // Rain: tops and run-off streaks go dark and glossy.
         vec3 faceN = normalize(cross(dFdx(lampPos), dFdy(lampPos)));

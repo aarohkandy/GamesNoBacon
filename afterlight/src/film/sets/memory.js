@@ -84,7 +84,7 @@ export default async function memory(kit) {
   lampBatch.build(group);
   const practicals = [high, side];
 
-  group.add(new T.HemisphereLight(0x35707c, 0x18140f, 1.5));
+  group.add(new T.HemisphereLight(0x35707c, 0x2a221a, 2.1));
   const back = new T.DirectionalLight(0x6fb0c4, 1.5);
   back.position.set(4, 5, -3);
   group.add(back);
@@ -96,8 +96,9 @@ export default async function memory(kit) {
   const gateLight = new T.PointLight(0x58a8c0, 22, 9, 2);
   gateLight.position.set(-.4, 2.3, -3.6);
   group.add(gateLight);
-  const spill = new T.PointLight(0xffc084, 3, 5, 2);
-  spill.position.set(1.1, 1.5, .2);
+  // What the grating's light throws back off the water: just enough to read a face by.
+  const spill = new T.PointLight(0xffc084, 7, 5, 2);
+  spill.position.set(.9, 1.85, -1.7);
   group.add(spill);
 
   // Hard shafts: soft-edged cones of lit spray.

@@ -44,30 +44,30 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 .dialogue:focus-visible {outline:none}
 .pad .dialogue:focus .next.rest {opacity:.9}
 
-/* Choices stand in the picture beside whoever they are about (ui.js places them). */
+/* Choices stand in the clear picture either side of the people (ui.js places them). The picture darkens
+   towards its sides to carry them: no boxes. */
 .dilemma {position:absolute;inset:0;pointer-events:none}
-.decision-line {font-size:calc(clamp(17px,1.35vw,27px) * min(var(--type-scale),1.16));animation:fade-in .5s both}
-.dilemma .answer {position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:2px;width:max-content;max-width:min(330px,30vw);padding:clamp(12px,1.6vh,20px) clamp(24px,2.2vw,40px);
-  border:0;text-align:center;color:#f4ecda;background:radial-gradient(ellipse closest-side,#06090be6 30%,#06090bc0 68%,#06090b00);text-shadow:0 1px 2px #000,0 0 12px #000;
+.dilemma::before {content:"";position:absolute;left:0;right:0;top:var(--bar);bottom:var(--bar);animation:fade-in .6s both;
+  background:linear-gradient(90deg,#030507b8,#0305078c 22%,#03050700 42%,#03050700 58%,#0305078c 78%,#030507b8)}
+.decision-line {font-size:calc(clamp(16px,1.15vw,23px) * min(var(--type-scale),1.16));animation:half-in .6s both}
+.dilemma .answer {position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;width:max-content;max-width:min(380px,25vw);padding:14px 30px 16px;
+  border:0;text-align:center;color:#fbf4e4;background:radial-gradient(ellipse closest-side,#03050796 45%,#03050760 72%,#03050700);text-shadow:0 0 3px #000,0 1px 2px #000,0 0 16px #000;
   visibility:hidden;opacity:0;outline:none;transition:opacity .5s,color .2s}
+.dilemma .answer.narrow {max-width:max(190px,15vw);padding-inline:14px}
 .dilemma.placed .answer {visibility:visible;opacity:1}
 .dilemma.settled .answer {transition:opacity .5s,left .4s ease,top .4s ease,color .2s}
-.dilemma .answer::before {content:"";position:absolute;pointer-events:none;background:linear-gradient(90deg,transparent,#e8d2a8aa);height:1px;width:26px;top:50%;left:-10px}
-.dilemma .answer[data-toward=right]::before {left:auto;right:-10px;rotate:180deg}
-.dilemma .answer[data-toward=up]::before {left:calc(50% - 13px);top:-6px;rotate:90deg}
-.dilemma .answer[data-toward=""]::before {display:none}
 /* the line under a choice: drawn when it has focus, filled as a held choice is held */
 .dilemma .answer::after {content:"";position:absolute;left:18%;right:18%;bottom:6px;height:2px;background:var(--gold);scale:var(--held,0) 1;transition:scale .25s}
-.dilemma .answer:is(:hover,:focus-visible,:focus,.chosen) {color:#ffd9a0;background:radial-gradient(ellipse closest-side,#120c06f2 40%,#0c0906d0 70%,#0c090600)}
+.dilemma .answer:is(:hover,:focus-visible,:focus,.chosen) {color:#ffd9a0;background:radial-gradient(ellipse closest-side,#0d0803e0 45%,#0d080390 72%,#0d080300)}
 .dilemma .answer:is(:hover,:focus-visible,:focus,.chosen)::after {scale:1 1}
-.dilemma .answer .number {display:block;width:auto;aspect-ratio:auto;border:0;rotate:none;transform:none;background:none;color:#e8d2a8;opacity:.6;font:600 clamp(11px,.8vw,14px)/1.2 var(--sans)}
-.dilemma .answer:is(:hover,:focus-visible,:focus) .number {opacity:1;background:none;color:#ffd9a0}
-.dilemma .option {display:flex;flex-direction:column;gap:3px;flex:none}
-.dilemma .option strong {font:450 calc(clamp(18px,1.45vw,28px) * min(var(--type-scale),1.16))/1.3 var(--serif);font-variation-settings:"opsz" 24;text-wrap:balance}
-.dilemma .option small {font:400 clamp(13px,.92vw,17px)/1.4 var(--serif);font-variation-settings:"opsz" 14;color:#cfd3cb;text-wrap:balance}
+.dilemma .answer .number,.dilemma .answer:is(:hover,:focus-visible,:focus) .number {display:block;width:auto;aspect-ratio:auto;border:0;rotate:none;transform:none;background:none;color:var(--gold);opacity:1;font:700 clamp(14px,.95vw,19px)/1.3 var(--sans)}
+.dilemma .option {display:flex;flex-direction:column;gap:4px;flex:none}
+.dilemma .option strong {font:500 calc(clamp(21px,1.75vw,36px) * min(var(--type-scale),1.16))/1.25 var(--serif);font-variation-settings:"opsz" 30;text-wrap:balance}
+.dilemma .option small {font:400 clamp(14px,.92vw,18px)/1.4 var(--serif);font-variation-settings:"opsz" 14;color:#e4e6dd;text-wrap:balance}
 /* decided: the chosen words linger a breath, then only the face */
-.dilemma.decided .decision-line,.dilemma.decided .answer {pointer-events:none;opacity:0;animation:none;transition:opacity .25s}
+.dilemma.decided::before,.dilemma.decided .decision-line,.dilemma.decided .answer {pointer-events:none;opacity:0;animation:none;transition:opacity .25s}
 .dilemma.decided .answer.chosen {opacity:0;transition:opacity .45s .3s}
+@keyframes half-in {from {opacity:0} to {opacity:.5}}
 
 /* A time limit is one thin line that runs down. */
 .decision-timer {position:absolute;pointer-events:none;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 1.1vh);width:min(360px,44vw);height:1px;background:#f4ecda22}
@@ -92,6 +92,13 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 #overlay .sheet:has(.pause-line) {padding-block:clamp(20px,5vh,80px)}
 #overlay .sheet:has(.pause-line) .menu-item {min-height:clamp(34px,5vh,58px);font-size:clamp(16px,1.25vw,24px)}
 #overlay .sheet:has(.pause-line) .menu-item small {line-height:1.3}
+/* in the pause menu the one mark belongs to the entry with focus, and nothing shifts to make it */
+#overlay .sheet:has(.pause-line) .menu-item .selector {width:42px;background:#e7dfcf4a}
+#overlay .sheet:has(.pause-line) .menu-item .selector::before {opacity:0}
+#overlay .sheet:has(.pause-line) .menu-item {color:#e6e9e7da;outline:none}
+#overlay .sheet:has(.pause-line) .menu-item:focus {color:var(--gold)}
+#overlay .sheet:has(.pause-line) .menu-item:focus .selector {background:linear-gradient(90deg,#ffd99a30,#ffca86)}
+#overlay .sheet:has(.pause-line) .menu-item:focus .selector::before {opacity:1;transform:rotate(45deg) scale(1)}
 .pad button:focus,.pad input:focus {outline:2px solid var(--gold);outline-offset:4px}
 .pad .dialogue:focus,.pad .dilemma .answer:focus {outline:none}
 table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14px/1.6 var(--serif);color:#c9d2cd;text-align:left}
@@ -106,6 +113,6 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 #game.still .dialogue .next.rest {animation:rest-in 1ms var(--over,8s) forwards!important}
 #game.still .stamp {animation:stamp 6.5s step-end forwards!important}
 @media(max-width:760px) {
-  .dilemma .answer {max-width:44vw;padding:8px 14px}
+  .dilemma .answer,.dilemma .answer.narrow {max-width:44vw;padding:8px 14px}
   .stamp {font-size:13px}
 }

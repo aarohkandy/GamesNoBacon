@@ -223,13 +223,23 @@ describe('fist bursts', () => {
       expect(bursts(run(t => t > gone ? [] : [hand({ x: x(t), o: t < 300 ? 1.8 : 1.0 })], 3200).events)).toEqual([])
     }
   })
+  it('also shields for a palm lifted to forehead height, and ignores little shapes and passing fists on the face', () => {
+    expect(run(t => [hand({ y: ramp(t, .85, .59, 300, 800), o: 1.85 })], 2000).events.filter(e => e.type === 'shield')).toHaveLength(1)
+    // once the player's own hand is known, a much smaller shape cannot make a fist
+    const speck = run(t => t < 600 ? [hand({ size: .14 })] : t < 1100 ? [] : [hand({ x: .5, y: .7, o: 1.0, size: .065 })], 2400)
+    expect(speck.events.filter(e => e.type === 'close')).toEqual([])
+    // flickering in and out over the face never becomes a fist; staying there does
+    const flicker = run(t => Math.floor(t / 100) % 3 ? [] : [hand({ x: .5, y: .45, o: t < 300 ? 1.8 : 1.0 })], 3000)
+    expect(flicker.events.filter(e => e.type === 'close')).toEqual([])
+    expect(run(t => [hand({ x: .5, y: .45, o: t < 300 ? 1.8 : 1.0 })], 1200).events.filter(e => e.type === 'close')).toHaveLength(1)
+  })
   it('raises a shield for a flat still upright palm and drops it on a fist', () => {
     const { events } = run(t => [hand({ y: .35, o: t < 1500 ? 1.85 : 1.0 })], 2000)
     const shield = events.filter(e => e.type === 'shield')
     expect(shield.map(e => (e as { on: boolean }).on)).toEqual([true, false])
     expect(shield[0].at).toBeLessThan(600)
     // resting open at chest or mid height, or tipped over, is not a shield, however long it sits there
-    for (const pose of [{ y: .75 }, { y: .6 }, { y: .54 }, { roll: 60 }]) expect(run(() => [hand({ o: 1.85, y: .35, ...pose })], 6000).events).toEqual([])
+    for (const pose of [{ y: .75 }, { y: .6 }, { y: .53 }, { roll: 60 }]) expect(run(() => [hand({ o: 1.85, y: .35, ...pose })], 6000).events).toEqual([])
     expect(run(t => [hand({ o: 1.85, y: .35, x: .5 + .2 * Math.sin(t / 150) })], 1500).events).toEqual([])
   })
   it('aims where the hand was just before it opened, and snaps to a chest', () => {

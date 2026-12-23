@@ -336,7 +336,7 @@ export function createFlash(scene, overlay) {
     const tap = !shot.big && shot.range <= 12
     const kind = shot.big ? KINDS.big : tap ? KINDS.spark : KINDS.full
     // The source is the hand, held a little out to its side: what it hits casts shadow you can see.
-    from.set((hand || .25) * 1.5, -.9, -.2).applyMatrix4(camera.matrixWorld)
+    from.set((hand || .25) * 2.4, -.95, -.1).applyMatrix4(camera.matrixWorld)
     const strength = tap || shot.big ? 1 : THREE.MathUtils.clamp(shot.range / 28, .8, 1.35)
     // a held lance is tight and hot in the middle; a tap barely spills
     begin(kind, shot.full, true, kind.peak * strength, kind.reach || shot.range * 1.3, tap ? [] : hand ? [hand] : [-1, 1],
@@ -400,9 +400,9 @@ export function createFlash(scene, overlay) {
     if (flood) {
       // on the first frame this is all there is: the stones at your feet and the rain
       spill.position.copy(from).addScaledVector(dir, frame === 0 ? 1.8 : Math.min(front * .6, 9))
-      spill.position.y = from.y - .25
+      spill.position.y = from.y + .35
       spill.distance = 14
-      spill.intensity = level * (own ? frame === 0 ? 9 : 5 : 14)
+      spill.intensity = level * (own ? frame === 0 ? 4 : 1.6 : 14)
     } else {
       // a spark: a small warm pool around the hand and nothing more
       spill.position.copy(mouth).addScaledVector(dir, .5)
@@ -426,17 +426,19 @@ export function createFlash(scene, overlay) {
     core.scale.setScalar((flood ? .027 : .013) * (.6 + .4 * envelope))
     core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 5 : 3))
     if (own && ember.side === 0 && flood) {
-      const blink = 1 - THREE.MathUtils.smoothstep(age, .07, .12)
+      const blink = 1 - THREE.MathUtils.smoothstep(age, .05, .095)
       core.visible = warm > 0 || (alive && full && blink > 0)
       core.position.copy(palm)
-      core.scale.setScalar(.017)
+      core.scale.setScalar(.011)
       core.material.uniforms.tone.value.copy(tone).multiplyScalar(16 * blink * (reduced ? .28 : 1))
     }
     const wall = flood ? level * (own ? shape === KINDS.big ? 4.4 : 2.2 : 1) : 0
     burstLight.burst.value.set(tone.r * wall, tone.g * wall, tone.b * wall, front)
     burstLight.burstAt.value.copy(from)
-    bounce.color.copy(tone)
-    bounce.intensity = flood ? level * .55 : level * .25
+    // bounce light comes up off the lit stones: little of it falls back on them, so shadows there stay dark
+    bounce.color.copy(tone).multiplyScalar(.1)
+    bounce.groundColor.copy(tone).multiply(spill.color.set(0xffc890))
+    bounce.intensity = flood ? level * .8 : level * .25
     ember.flash = own ? envelope * (reduced ? .28 : 1) : 0
 
     for (const [i, puff] of steam.entries()) {
@@ -515,6 +517,8 @@ export function createFlash(scene, overlay) {
         else if (!own || age > shape.life) light(queue.sort((a, b) => distance(a) - distance(b))[0], camera, renderer, now)
         queue.length = 0
       }
+      // draw the burst's shadow once at load, so no map or depth program is made on the first shot
+      if (warm && renderer?.shadowMap) spot.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true
       animate(dt)
       // After your own burst the night is blacker than before, then the street comes back over a second.
       const dark = own && full && (shape === KINDS.full || shape === KINDS.big) && !reduced

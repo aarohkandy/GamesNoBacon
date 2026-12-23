@@ -138,7 +138,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
-      walk:() => null, pins() {}, consider() {}, preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => [], thing:() => null};
+      walk:() => null, pins() {}, consider() {}, preload() {}, prepare() {}, pressure() {}, flare() {}, faces:() => []};
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
@@ -480,6 +480,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
       set.rim.intensity = 30;
       return {pos, target, fov, aperture:.5, focus:pos.distanceTo(target)};
     }
+    // no lantern on a table here: a close-up of whoever carries it, not their coat
+    if (want.kind === 'insert' && want.on === 'lantern' && !set.props && !set.data.anchors.lantern) {
+      want = {kind:'cu', on:cast.includes('mara') ? 'mara' : cast[0]};
+    }
+    if (want.on === 'radio') for (const name of cast) if (set.actors[name]) set.actors[name].root.visible = false;
     const who = set.actors[want.on] ?? set.actors[cast[0]];
     const otherName = cast.find(n => n !== who.name);
     const other = otherName ? set.actors[otherName] : null;
@@ -788,6 +793,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           const item = ['pencil', 'key', 'lamp', 'letters'].includes(spec.insert) && loaded.props;
           if (spec.insert === 'bag' && loaded.props) want = {kind:'bag', on:'mara', key:'bag'};
           else if (spec.insert) want = {kind:'insert', on:item ? 'lantern' : spec.insert, key:'insert:' + spec.insert};
+          else if (node.id === 'ferry-account' && !spec.line) want = {kind:'cu', on:'mara', key:'cu:mara'}; // the wide is behind a cupboard
           else want = shotFor({set:loaded.name, art, speaker, cast, line:spec.line, prev:this.shotKey, choosing:spec.choosing});
           this.shotKey = want.key;
           cut(loaded, frame(loaded, want, cast));
@@ -862,20 +868,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (value) run();
     },
     setPaused(value) { paused = value; if (!value) run(); },
-    /** Heads in the picture: centre and radius in CSS px from the top left of the game, for the choices and words. */
+    /** Who is in the picture, for the choices: head centre, head radius and shoulder half width, CSS px from the top left. */
     faces() {
       if (dead || !current || canvas.style.visibility === 'hidden') return [];
       return Object.values(current.actors).filter(a => a.root.visible).flatMap(a => {
         const head = a.head(new T.Vector3()), at = onScreen(head);
         const top = onScreen(head.addScaledVector(tmp.setFromMatrixColumn(camera.matrixWorld, 1), .14));
-        return at && top && at.seen ? [{who:a.name, x:at.x, y:at.y, r:Math.hypot(top.x - at.x, top.y - at.y)}] : [];
+        if (!at || !top || !at.seen) return [];
+        const r = Math.hypot(top.x - at.x, top.y - at.y);
+        return [{who:a.name, x:at.x, y:at.y, r, half:r * 2}]; // shoulders are 0.28 m a side, the head 0.14
       });
-    },
-    /** A marked prop (the lamp, a letter) on screen, or null. */
-    thing(name) {
-      if (dead || !current?.props) return null;
-      const at = onScreen(current.props.mark(name, new T.Vector3()));
-      return at?.seen ? {x:at.x, y:at.y} : null;
     },
     /** Position DOM pins over the things in the night bag. */
     pins(container) {

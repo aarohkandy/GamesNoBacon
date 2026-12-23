@@ -47,7 +47,7 @@ export function roof(batch, r, { x, z, y, w, len, rise, turn = 0, lit = 0 }) {
 
 /** One table of skies for both sets: night, first light with lamps on, grey day with lamps out. */
 export const SKIES = {
-  night: { fog: 0x0d141c, low: 0x2b3947, high: 0x060a11, glow: 0x2c1c14, sky: 0x6a7c92, ground: 0x2a221c, hemi: 2.1,
+  night: { fog: 0x0d141c, low: 0x2b3947, high: 0x060a11, glow: 0x2c1c14, sky: 0x6a7c92, ground: 0x22242a, hemi: 1.8,
     sun: 0x9fb2cc, power: 1.7, at: [-7, 9, -5], lamps: 1, far: 0x05090d, exposure: 1.15, env: .8 },
   first: { fog: 0x2c3036, low: 0x8d7775, high: 0x222c40, glow: 0x9a5434, sky: 0x8f97ae, ground: 0x2c231d, hemi: 1.5,
     sun: 0xf2b490, power: 1.7, at: [10, 3.2, -6], lamps: .8, far: 0x14181f, exposure: 1.1, env: .8 },
@@ -209,7 +209,7 @@ export default async function heights(kit) {
   stack(2.85, 1.15, .62, 1.2, 2);
   batch.add('rope', new T.TorusGeometry(.5, .018, 6, 4), { p: [-2.75, .62, -1.05], r: [PI / 2, 0, PI / 4], s: [1.3, .92, 1] });
   batch.add('iron', tube([[-2.27, 1.62, -.82], [-2.05, 1.72, -.72], [-1.93, 1.6, -.66]], .014, 12));
-  const lamps = [L.lantern(kit, batch, group, [-1.93, 1.4, -.66], { power: 7, distance: 9, size: .8 })];
+  const lamps = [L.lantern(kit, batch, group, [-1.93, 1.4, -.66], { power: 3.5, distance: 8, size: .8 })];
   // A ladder laid up the far pitch.
   for (const s of [-.2, .2]) rod(batch, 'timber', [1.3 + s, .1, -1.6], [1.3 + s, -1.95, -4.55], .03, { tint: 0x807060 });
   for (let i = 0; i < 11; i++) rod(batch, 'timber', [1.1, -.1 - i * .17, -1.9 - i * .245], [1.5, -.1 - i * .17, -1.9 - i * .245], .018, { tint: 0x807060 });
@@ -235,7 +235,7 @@ export default async function heights(kit) {
   batch.add('tin', cyl(.045, .04, .095, 14, true), { p: [tx - .24, .575, tz - .09] });
   batch.add('tin', new T.TorusGeometry(.028, .007, 6, 12), { p: [tx - .29, .575, tz - .09] });
   batch.add('paper', new T.SphereGeometry(.075, 14, 7, 0, PI * 2, 0, PI / 2), { p: [tx + .24, .524, tz + .08], s: [1.3, .9, .9], tint: 0x8a5a30 });
-  lamps.push(L.lantern(kit, batch, group, [tx + .14, .68, tz - .1], { power: 2.6, distance: 6, size: .62 }));
+  lamps.push(L.lantern(kit, batch, group, [tx + .14, .68, tz - .1], { power: 8, distance: 7, size: .62 }));
   // Rolled blanket, a satchel strap, coiled line, a bucket catching the drip.
   batch.add('cloth', cyl(.14, .14, .8, 14), { p: [-1.9, .14, .78], r: [0, .5, PI / 2] });
   for (const s of [-.22, .2]) batch.add('rope', new T.TorusGeometry(.145, .012, 6, 18), { p: [-1.9 + s * .88, .14, .78 - s * .48], r: [0, .5 + PI / 2, 0] });

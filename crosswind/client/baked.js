@@ -97,7 +97,7 @@ export async function applyBake(set, url, renderer) {
     if (!r.ok) throw new Error(url + file + ' ' + r.status);
     return r;
   };
-  let bake, packed, lamp, sky, ao;
+  let bake, packed, lamp, sky, ao; const T0 = performance.now();
   try {
     const loader = new T.TextureLoader();
     bake = await (await get('bake.json')).json();
@@ -108,6 +108,7 @@ export async function applyBake(set, url, renderer) {
     return null; // the set keeps its live lighting
   }
   const maps = [ao, lamp, sky].filter(Boolean);
+  const T1 = performance.now();
   for (const t of maps) {
     t.colorSpace = T.SRGBColorSpace;
     t.channel = 1;
@@ -163,6 +164,7 @@ export async function applyBake(set, url, renderer) {
     o.material = material;
   }
 
+  console.log('baked timing fetch', Math.round(T1 - T0), 'apply', Math.round(performance.now() - T1));
   if (bake.config.aoOnly) {
     const release = set.dispose;
     set.dispose = () => { [ao, ...made].forEach(x => x.dispose()); release?.(); };
@@ -180,7 +182,7 @@ export async function applyBake(set, url, renderer) {
     if (bake.lights.some(p => here.distanceToSquared(new T.Vector3(...p)) < 1e-4)) o.decay = MARK;
   });
   // The lamp map is colourless: tint it with the lamps' colour and power as they are now (flicker, lamps out, retunes).
-  const flames = set.practicals.map(p => p.light).filter(Boolean);
+  const flames = (set.practicals ?? []).map(p => p.light).filter(Boolean);
   const tint = new T.Vector3();
   function lampLight() {
     // no live lamps handed in (Crosswind): as baked, scaled by gain.lamp alone (0 is the blackout)

@@ -208,9 +208,22 @@ function target(hand, sign, narrow, camera, raised) {
   // Camera play: the palm goes where the player's own palm is on screen, as large as it looks.
   const tan = Math.tan(camera.fov * Math.PI / 360)
   const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .3, 1.2)
-  pose.wrist = V((hand.at.x * 2 - 1) * tan * camera.aspect * d, (1 - hand.at.y * 2) * tan * d, -d)
-    .addScaledVector(forward.clone().normalize(), -.065)
-  return { ...pose, follow: true }
+  const point = V((hand.at.x * 2 - 1) * tan * camera.aspect * d, (1 - hand.at.y * 2) * tan * d, -d)
+  pose.wrist = point.clone().addScaledVector(forward.clone().normalize(), -.065)
+  return { ...pose, point, follow: true }
+}
+
+/** Moves a posed arm so the middle of its palm sits on the player's own, however the hand is turned:
+ *  otherwise closing or opening a hand that is held still would slide it across the screen. */
+function onPalm(group, arm, at, point, repose) {
+  arm.hand.updateWorldMatrix(true, true)
+  const mean = arm.hand.getWorldPosition(V())
+  for (const [root] of arm.fingers) mean.add(root.node.getWorldPosition(V()))
+  const seen = model(group.worldToLocal(mean.divideScalar(5)))
+  const scale = seen.z / point.z
+  at.x += point.x * scale - seen.x
+  at.y += point.y * scale - seen.y
+  repose(at)
 }
 
 export function createViewModel(camera, source) {
@@ -323,6 +336,9 @@ export function createViewModel(camera, source) {
         pose.curls = pose.curls.map((v, j) => lerp(v, aim.curls[j], 1 - Math.exp(-(hand.punch > .65 ? 90 : rate + 9) * step)))
         pose.splay = damp(pose.splay, aim.splay + Math.max(0, hand.punch - .6), rate, step)
       }
+      if (!aim.point) hand.pose.point = undefined
+      else if (hand.pose.point) hand.pose.point.lerp(aim.point, 1 - Math.exp(-55 * step))
+      else hand.pose.point = aim.point.clone()
       const { wrist, forward, palm, elbow, curls, splay } = hand.pose
       // Held too long: the arm shakes with it. The light itself never pulses.
       const shake = charge > 3 ? Math.min(1, (charge - 3) / 1.5) * .0028 : 0
@@ -338,8 +354,10 @@ export function createViewModel(camera, source) {
       const f = forward.clone().normalize()
       const p = palm.clone().addScaledVector(f, -palm.dot(f)).normalize()
       if (hand.arm) {
-        poseArm(hand.arm, model(at), model(f), model(p), model(elbow).normalize())
+        const repose = from => poseArm(hand.arm, model(from), model(f), model(p), model(elbow).normalize())
+        repose(at)
         poseFingers(hand.arm, curls, splay)
+        if (hand.pose.point) onPalm(group, hand.arm, at, hand.pose.point, repose)
       }
       // The light is held where the curled fingers close.
       const heart = at.clone().addScaledVector(f, .07).addScaledVector(p, .028)

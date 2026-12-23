@@ -165,7 +165,7 @@ export default async function tower(kit) {
   add('cordGreen', cyl(.035, .115, .1, 24, true), [lx - .16, y + .35, lz - .02]);
   add('brass', new T.TorusGeometry(.115, .004, 5, 28), [lx - .16, y + .3, lz - .02], [PI / 2, 0, 0]);
   add('bulb', new T.SphereGeometry(.028, 10, 8), [lx - .16, y + .31, lz - .02]);
-  const desk = new T.PointLight(L.WARM, 2.6, 6, 2);
+  const desk = new T.PointLight(L.WARM, 5.5, 6, 2);
   desk.position.set(x + lx - .16, y + .26, z + lz);
   group.add(desk);
 
@@ -210,8 +210,8 @@ export default async function tower(kit) {
   rod(batch, 'iron', onBoard(-.2, 2.62, .05), onBoard(-.2, 2.5, .62), .012);
   rod(batch, 'iron', onBoard(-.2, 2.5, .62), hang, .006);
   const lamps = [
-    L.lantern(kit, batch, group, hang, { power: 7, distance: 7, size: .8 }),
-    L.lantern(kit, batch, group, new T.Vector3(0, .57, -R + .42).applyAxisAngle(V(0, 1, 0), 7 * STEP).toArray(), { power: 3, distance: 5, size: .7 }),
+    L.lantern(kit, batch, group, hang, { power: 3.5, distance: 7, size: .8 }),
+    L.lantern(kit, batch, group, new T.Vector3(0, .57, -R + .42).applyAxisAngle(V(0, 1, 0), 7 * STEP).toArray(), { power: 2, distance: 5, size: .7 }),
     { p: desk.position.toArray(), light: desk, glow: null, power: .5 },
   ];
   batch.build(group);
@@ -271,7 +271,7 @@ export default async function tower(kit) {
   const sun = new T.DirectionalLight(); // through the windows; the walls stop nothing without shadows
   group.add(hemi, sun);
   // The one shadow: from the cap, so desk, stool and boots sit on something.
-  const key = L.createSpotKey({ intensity: 14, distance: 8, angle: 1.1, size: 1024 });
+  const key = L.createSpotKey({ intensity: 10, distance: 8, angle: 1.1, size: 1024 });
   key.position.set(-.9, 2.8, .5);
   key.target.position.set(0, 0, -.7);
   group.add(key, key.target);

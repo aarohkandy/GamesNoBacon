@@ -37,6 +37,34 @@ export function rims() {
   return { add, mesh }
 }
 
+// The people at her rail: the rising sun runs a warm edge along hair, shoulders and cheek, and the
+// blue of the sky fills the rest just enough to tell one coat from another. One shared strength, so a
+// material that outlives the ending is left exactly as it was (0).
+export const RIM = { value: 0 }
+/** @param {THREE.Object3D} root */
+export function catchSun(root) {
+  root.traverse((/** @type {any} */ node) => {
+    for (const material of [node.material].flat()) {
+      if (!material?.isMeshStandardMaterial || material.userData.catchSun) continue
+      material.userData.catchSun = true
+      const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+      material.onBeforeCompile = (shader, renderer) => {
+        before.call(material, shader, renderer)
+        shader.uniforms.sunRim = RIM
+        shader.fragmentShader = 'uniform float sunRim;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          {
+            float edge = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.2);
+            float sunward = smoothstep(-.25, .65, dot(normal, normalize((viewMatrix*vec4(.66,.42,-.62,0.)).xyz)));
+            float above = .65 + .35*dot(normal, normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz));
+            totalEmissiveRadiance += sunRim * (vec3(1.5,.5,.13)*edge*sunward + (diffuseColor.rgb*.8 + .006)*vec3(.1,.15,.27)*above);
+          }`)
+      }
+      material.customProgramCacheKey = () => key + ' catch-sun'
+      material.needsUpdate = true
+    }
+  })
+}
+
 // Two plumes: soft puffs that rise, lean on the wind, widen and thin out.
 function smoke(sources, shared) {
   const each = 24
@@ -88,7 +116,7 @@ function gulls(shared) {
   const flock = [[4, 8.5, -31, 5], [13, 11, -44, 8], [-7, 10, -39, 6], [15, 6.5, -27, 4], [1, 14, -56, 9]]
     .map(([x, y, z, radius]) => ({ x, y, z, radius, phase: random() * 6.28, speed: (.6 + random() * .5) / radius * (random() < .5 ? -1 : 1) }))
   // Per wing: root front, root back, elbow, tip. [out, lift, forward], lift scaled by the beat.
-  const root = [0, 0, .22], tail = [0, 0, -.22], elbow = [.62, 1.3, .08], tip = [1.35, .9, -.28]
+  const root = [0, 0, .15], tail = [0, 0, -.15], elbow = [.45, 1.1, .06], tip = [.98, .75, -.2]
   const shape = [root, tail, elbow, elbow, tail, tip]
   const positions = new Float32Array(flock.length * shape.length * 2 * 3)
   const geometry = new THREE.BufferGeometry()

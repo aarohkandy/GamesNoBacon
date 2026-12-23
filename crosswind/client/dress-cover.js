@@ -51,7 +51,7 @@ function sackMesh(low) {
 const burlap = [0xc4c2b4, 0x9a9a8c, 0xd8d4c2, 0x7d7c70, 0xb0ac9a]
 
 // One boarded crate, its outer faces inside [w,h,d] around the local origin.
-function crate(f, base, w, h, d, tint, open, rand, atlas, make = 0) {
+function crate(f, base, w, h, d, tint, open, rand, atlas, make = 0, marked = false) {
   const half = [w / 2, d / 2]
   f.relief(0, base + h / 2, d / 2 - .045, w - .09, h - .06, d - .09, 0x4a3a2a, 'timber', true)
   for (let side = 0; side < 4; side++) {
@@ -95,10 +95,9 @@ function crate(f, base, w, h, d, tint, open, rand, atlas, make = 0) {
     const x = span / 2 - .12, y0 = base + .11, y1 = base + h - .11, z = -.008, t = .05
     const lean = rand() < .5 ? -1 : 1
     s.quad('timber', 0xd4b48b, s.pt(-x * lean - t, y0, z), s.pt(-x * lean + t, y0, z), s.pt(x * lean + t, y1, z), s.pt(x * lean - t, y1, z))
-    if (rand() < .24) {
+    // No handbill where a shipping mark has to be read.
+    if (rand() < .24 && !marked) {
       s.plane((rand() - .5) * span * .3, base + h * .55, -.001, .3, .45, 0xc9c0ae, 'bill', atlas.tiles[Math.floor(rand() * 6)])
-    } else if (rand() < .4) {
-      for (let k = 0; k < 3; k++) s.plane(-.08 + k * .08, base + h * .46, -.001, .05, .12 - k % 2 * .04, 0x1f1c18, 'timber')
     }
   }
   const n = Math.max(3, Math.round(w / .18))
@@ -158,7 +157,7 @@ function freight(b, frame, y, atlas, low) {
           // Short and shallow cases leave ledges and black slots between them.
           const narrow = low ? 0 : .03 + rand() * .11, shallow = low ? 0 : rand() * rand() * .26
           const cw = w - narrow, cd = d - .04 - shallow
-          crate(cell, base, cw, ht - .012, cd, tint, open, rand, atlas, make)
+          crate(cell, base, cw, ht - .012, cd, tint, open, rand, atlas, make, spawnWall)
           for (let side = 0; side < 4; side++) {
             const span = side % 2 ? cd : cw
             // Marks go on the plain faces, big enough to read across the street.
@@ -176,7 +175,8 @@ function freight(b, frame, y, atlas, low) {
     })
     left += w
   })
-  if (b.w < 3 || low) return
+  // No tarpaulin or lashing on the strike walls: their marks are what a round opens on.
+  if (b.w < 3 || low || spawnWall) return
   for (const turn of [0, Math.PI]) lash(f.child(0, 0, turn), b, y, rand)
 }
 

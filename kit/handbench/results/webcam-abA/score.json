@@ -1,0 +1,99 @@
+{
+ "summary": {
+  "clips": 2,
+  "shots": 7,
+  "found": 7,
+  "missed": 0,
+  "mixup": 0,
+  "false_shots": 0,
+  "shields": "0/0",
+  "false_shields": 0,
+  "delay_ms_median": "48",
+  "delay_ms_p90": "72.1",
+  "tracker_sees_pct": 100.0,
+  "tracker_err_pct": "1.1",
+  "drawn_present_pct": 99.7,
+  "drawn_ghost_pct": 0.3,
+  "still_err_pct": "1.5",
+  "still_err_p90": "2.5",
+  "move_err_pct": "3.1",
+  "move_err_p90": "7.0",
+  "shake_pct": "0.98",
+  "drawn_lag_ms": 35,
+  "side_swapped_samples": 0
+ },
+ "clips": [
+  {
+   "clip": "fast-bright-light",
+   "motion": "fast",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 4,
+   "found": 4,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    514,
+    514
+   ],
+   "cover": [
+    4409,
+    4418
+   ],
+   "swapped": 0,
+   "ghost": [
+    11,
+    912
+   ],
+   "fps": 29.908719375536982,
+   "age": 13.93000000007487,
+   "lag": 40,
+   "delay_ms": "38",
+   "still_err": "1.4",
+   "move_err": "3.0",
+   "shake": "0.72"
+  },
+  {
+   "clip": "slow-bright-light",
+   "motion": "slow",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 3,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    225,
+    225
+   ],
+   "cover": [
+    1871,
+    1879
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    2779
+   ],
+   "fps": 29.788172992056488,
+   "age": 14.520000000018626,
+   "lag": 15,
+   "delay_ms": "72",
+   "still_err": "2.2",
+   "move_err": "6.4",
+   "shake": "1.13"
+  }
+ ]
+}

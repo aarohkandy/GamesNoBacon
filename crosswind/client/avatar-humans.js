@@ -96,6 +96,33 @@ function flat(source, bones, skeleton, face) {
   return geometry
 }
 
+// The models close the back of the head with a few huge flat triangles and let
+// the hair be the skull. A knit hood, open at the face, takes its place.
+function hood(eye, head) {
+  const open = 0.98
+  const geometry = new THREE.SphereGeometry(1, 20, 12, Math.PI / 2 + open, Math.PI * 2 - 2 * open, 0, Math.PI * 0.8)
+    .scale(0.09, 0.125, 0.11).translate(0, eye.y, eye.z - 0.09)
+  const count = geometry.getAttribute('position').count
+  const index = new Uint16Array(count * 4), weight = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) { index[i * 4] = head; weight[i * 4] = 1 }
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
+  return geometry
+}
+
+// Those flat triangles poke out past the hood, so they go.
+function trimSkull(geometry, eye) {
+  const p = geometry.getAttribute('position'), index = geometry.index.array, kept = []
+  const corner = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = corner.map((v, k) => v.fromBufferAttribute(p, index[t + k]))
+    const long = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) > 0.05
+    const behind = (a.y + b.y + c.y) / 3 > eye.y - 0.13 && (a.z + b.z + c.z) / 3 < eye.z - 0.03
+    if (!(long && behind)) kept.push(index[t], index[t + 1], index[t + 2])
+  }
+  geometry.setIndex(kept)
+}
+
 function skinTo(geometry, weightsAt) {
   const p = geometry.getAttribute('position')
   const index = new Uint16Array(p.count * 4), weight = new Float32Array(p.count * 4)
@@ -238,13 +265,14 @@ function build(team, sex, variant) {
     name, color: hex, vertexColors: true, side: THREE.DoubleSide, ...fabric(kind),
     normalScale: new THREE.Vector2(1, 1).multiplyScalar(kind === 'leather' ? 0.8 : 1.3), envMapIntensity: name === 'trousers' ? 0.2 : kind === 'leather' ? 1 : 0.5,
   })
-  const knit = new THREE.MeshStandardMaterial({ name: 'mask', color: look.scarf, side: THREE.DoubleSide, ...fabric('wool') })
+  const knit = new THREE.MeshStandardMaterial({ name: 'mask', color: new THREE.Color(look.scarf).lerp(new THREE.Color(0x14120f), 0.45), side: THREE.DoubleSide, ...fabric('wool') })
   const tilt = look.tilt[variant]
   const points = {
     waist: joint('spine_01').y, depth: joint('spine_01').z, hem: joint('calf_l').y - 0.14,
     elbows: [joint('lowerarm_l'), joint('lowerarm_r')], knees: [joint('calf_l'), joint('calf_r')],
   }
   const eye = joint('eye_L')
+  add('mask', hood(eye, bones.get('head')), knit)
   for (const mesh of worn) {
     // The work jacket's waist tape serves as the strikers' belt.
     const slot = mesh.name === 'tape_waist' ? 'trim' : mesh.material.name.replace(/_(coat|work)_(male|female)$/, '')
@@ -279,6 +307,7 @@ function build(team, sex, variant) {
         geometry.setIndex(kept)
       }
       if (slot === 'skin') {
+        trimSkull(geometry, eye)
         weather(geometry, eye, variant, sex === 'male', Boolean(tilt))
         if (look.masked[variant]) add('mask', mask(geometry, eye), knit)
       }
