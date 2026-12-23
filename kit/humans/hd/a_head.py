@@ -1,22 +1,37 @@
-"""Path A's locked head shape (common.neutral(role), ICT cm) -> a .blend for groom.py plus A's hairline as a table.
-Output space is what kit/humans/face-a/page.js expects for the groom (it adds 0, 1.5963, .0557 itself),
-which is ICT (x, -z, y) / 100 in Blender's axes.
-  FACE_ROOT=<face-a> blender -b --factory-startup --python a_head.py -- ROLE OUT.blend"""
+"""Path A's exported head (kit/humans/out/head_<role>.glb) -> a .blend for groom.py plus A's hairline as a table.
+The geometry is the exported one because its back of head is coarser than the source shape, and a scalp cap built on
+the source sinks under it. Output space is what face-a/page.js expects for the groom (it adds 0, 1.5963, .0557).
+  FACE_ROOT=<face-a> blender -b --factory-startup --python a_head.py -- ROLE head_<role>.glb OUT.blend"""
 import bpy, sys, os, json
 import numpy as np
+from mathutils import Vector, Matrix
 
 sys.path.insert(0, os.path.join(os.environ["FACE_ROOT"], "scripts"))
 from common import neutral, hairline, brow_y
 
-role, out = sys.argv[sys.argv.index("--") + 1:]
+role, src, out = sys.argv[sys.argv.index("--") + 1:]
 m, v = neutral(role)
-B = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1) * .01
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
-for name, mats in (("head", ("M_Face", "M_BackHead")), ("eye_L", ("M_ScleraLeft",)), ("eye_R", ("M_ScleraRight",))):
-    ids, faces = m.part(*mats)[:2]
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(B[ids].tolist(), [], faces)
+bpy.ops.import_scene.gltf(filepath=os.path.abspath(src))
+for o in bpy.data.objects:
+    if o.type == "MESH" and o.data.shape_keys:
+        for k in o.data.shape_keys.key_blocks[1:]:
+            k.value = 0
+bpy.context.view_layer.update()
+dg = bpy.context.evaluated_depsgraph_get()
+back = Matrix.Translation(-Vector((0, -.0557, 1.5963)))  # glTF (x, y, z) is Blender (x, -z, y)
+keep = {}
+for o in list(bpy.data.objects):
+    name = {"head": "head", "eye_L_mesh": "eye_L", "eye_R_mesh": "eye_R"}.get(o.name) if o.type == "MESH" else None
+    if name:
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        me.transform(back @ o.matrix_world)
+        keep[name] = me
+assert len(keep) == 3, ("missing head or eyes", [o.name for o in bpy.data.objects])
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+for name, me in keep.items():
     bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out))
 

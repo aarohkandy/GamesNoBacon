@@ -43,7 +43,7 @@ for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } 
     let d = 3.5
     while (d < 11 && !within(at.x+ux*d, at.z+uz*d, .3)) d += .25
     const wx = at.x+ux*(d-.25), wz = at.z+uz*(d-.25)
-    if (d >= 11 || within(wx, wz, .1) || lamps.some(l => l.stage === place.id && Math.hypot(l.x-wx, l.z-wz) < 5)) continue
+    if (d >= 11 || within(wx, wz, .1) || waves.some(([, x, z]) => Math.hypot(wx-x, wz-z) < 5) || lamps.some(l => l.stage === place.id && Math.hypot(l.x-wx, l.z-wz) < 5)) continue
     lamps.push({ x: wx, y: 3.05, z: wz, power: 1, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, pole: false, lit: false })
     break
   }
@@ -54,7 +54,7 @@ for (const place of PLACES) if (place.map === 'ridge') {
   for (let i = 1; i < route.length; i++) {
     const a = route[i-1], b = route[i], run = Math.hypot(b.x-a.x, b.z-a.z) || 1
     const sx = (a.z-b.z)/run, sz = (b.x-a.x)/run
-    for (let k = 1, n = Math.ceil(run/7); k < n; k++) {
+    for (let k = 1, n = Math.ceil(run/6); k < n; k++) {
       const px = a.x + (b.x-a.x)*k/n, pz = a.z + (b.z-a.z)*k/n
       if (lamps.some(l => l.fixture && (l.stage === place.id || (!l.stage && l.lit)) && Math.hypot(l.x-px, l.z-pz) < 4)) continue
       let spot = null
@@ -63,14 +63,23 @@ for (const place of PLACES) if (place.map === 'ridge') {
         if (!within(x, z, .1)) spot = { x, z, pole: false }
       }
       if (!spot && !within(px+sx*2.4, pz+sz*2.4, .5)) spot = { x: px+sx*2.4, z: pz+sz*2.4, pole: true }
+      // A lamp this close to a wave burns their faces white.
+      if (spot && place.stops.some(({ waves }) => waves.some(([, x, z]) => Math.hypot(spot.x-x, spot.z-z) < 6))) spot = null
+      // Never a post in the middle of what the player is looking at when a wave arrives.
+      if (spot?.pole && place.stops.some(({ at, look }) => {
+        const d = Math.hypot(spot.x-at.x, spot.z-at.z), l = Math.hypot(look.x-at.x, look.z-at.z) || 1
+        return d < 15 && ((spot.x-at.x)*(look.x-at.x) + (spot.z-at.z)*(look.z-at.z))/(d*l || 1) > .8
+      })) spot = null
       if (spot) lamps.push({ ...spot, y: 3.1, power: 1, range: 9, color: new T.Color(DIM), fixture: true, stage: place.id, lit: false })
     }
   }
 }
+// The vendor's lantern on Orchid Row.
+lamps.push({ x: -23.1, y: 1.8, z: 22.75, power: .8, range: 7, color: new T.Color(SODIUM), fixture: true, stage: 'orchid-row', pole: false, lit: false })
 // Light with no lamp to see: the cold sky behind the covered cart, lantern spill from the open shop,
 // and the yards behind it.
 for (const [x, y, z, power, range, color] of [
-  [7.2, 3.2, 15.4, 1.3, 8, 0x8fb4ff], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
+  [7.2, 3.2, 15.4, 1.3, 8, 0x8fb4ff], [-26.5, 2.8, 24.5, .5, 7, SODIUM], [2, 3.4, 14.5, .7, 9, 0x9fbcff], [-10.2, 1.5, 20.8, .55, 5.5, 0xffc084], [-23, 2.8, 26, .8, 9, SODIUM], [-22.6, 2.8, 15.5, .6, 8, DIM]
 ]) lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: false, stage: '', pole: false, lit: true })
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
@@ -265,6 +274,7 @@ export function lampLit(material, { gain = 8, grime = true, glass = false } = {}
         ` : ''}
         float sky = mix(.2, 1., lampC.a);
         reflectedLight.indirectDiffuse *= sky;
+        reflectedLight.directDiffuse += vec3(.03, .054, .1) * diffuseColor.rgb * sky * (.55 + .45*lampN.y);
         reflectedLight.indirectSpecular *= mix(.35, 1., lampC.a);
         reflectedLight.directDiffuse *= mix(.45, 1., lampC.a);
       `)

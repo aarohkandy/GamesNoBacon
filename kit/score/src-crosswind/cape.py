@@ -156,7 +156,7 @@ def quiet(p, w):
         if i % 8 == 0:
             p.bell(at, 'C#3' if i % 16 == 0 else 'F#3', .35, .9, cut=1200)
         if i % 24 == 12:
-            p.whistle(at, 'Sus', .34, 1.1, pan=-.55, cut=1100)  # the foghorn
+            p.whistle(at, 'Sus', .34, .6, pan=-.55, cut=900)  # the foghorn
     # somebody across the basin, playing the sweet tune an octave down, then stopping to listen
     notes, _ = parse(B_, BAR)
     for start in (B1, B2):

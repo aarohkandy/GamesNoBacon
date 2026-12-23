@@ -8,6 +8,8 @@ import { createActor } from './cast.js';
 import { setFor, castFor, shotFor, daylight, tide } from './shots.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createLantern } from '../lantern-model.js';
+import { loadTrack } from './kit/lips.js';
+import { applyBake } from './baked.js';
 import { moveFor } from './moves.js';
 import { inFrame } from './state.js';
 import { endings, framing } from './endings.js';
@@ -129,7 +131,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     console.warn('Afterlight film unavailable', error);
     canvas.remove();
     return {ok:false, motion:false, show:() => false, black() {}, listen() {}, speak() {}, setActive() {}, setPaused() {},
-      walk:() => null, pins() {}, consider() {}, preload() {}, pressure() {}, flare() {}};
+      walk:() => null, pins() {}, consider() {}, preload() {}, prepare() {}, pressure() {}, flare() {}};
   }
 
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
@@ -149,6 +151,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (sets.has(name)) return sets.get(name);
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
+      await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer);
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
       scene.fog = data.fog ?? null;
@@ -167,8 +170,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         scene.add(light, light.target);
         return light;
       };
-      const key = spot(0xffb775, true), rim = spot(0x8db6dd, false);
-      const flame = new T.PointLight(0xff9440, 0, 4, 2);
+      const key = spot(0xffbd82, true), rim = spot(0x8db6dd, false);
+      const flame = new T.PointLight(0xffbc7c, 0, 4, 2);
       scene.add(flame);
       const floor = data.walk?.floorY ?? 0;
       const anchor = id => {
@@ -561,6 +564,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return t < line.length ? Math.max(0, Math.sin(t * 11) * .3 + Math.sin(t * 4.7) * .2 + .2) : 0;
   }
 
+  const speech = who => who === line.who && voiceFor === line.key && voice?.lips && !voice.audio.paused && !voice.audio.ended
+    ? {track:voice.lips, time:voice.audio.currentTime} : null;
+
   function express(actor, {brow = 0, smile = 0, frown = 0}) {
     const values = {browUp:Math.max(0, brow), browDown:Math.max(0, -brow), smile, frown};
     actor.root.traverse((/** @type {any} */ mesh) => {
@@ -600,7 +606,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.z += Math.cos(actor.root.rotation.y);
         look.y -= .55;
       }
-      actor.update(dt, {look, mouth:mouth(who), mood:line.mood});
+      actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
       if (weighed) express(actor, face);
     }
     const sway = api.motion ? 1 : 0;
@@ -694,7 +700,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
       squeeze = flare = null;
       const request = ++token;
       // the person who was speaking a moment ago must not linger into the next set
-      stage(set, cast).then(loaded => {
+      // main.js holds the line's voice until this settles
+      this.loading = stage(set, cast).then(loaded => {
         if (request !== token || dead) return;
         if (walking) return;
         place(loaded, cast, art);
@@ -771,6 +778,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
     preload(...names) {
       names.reduce((before, name) => before.then(() => dead || stage(name, ['mara'])), Promise.resolve()).catch(() => {});
     },
+    /** Load the sets and people of the scenes that can come next. */
+    prepare(nodes) {
+      nodes.reduce((before, node) => before.then(() => {
+        const row = endings[node.id];
+        const set = row ? row.set : setFor(node, typeof node.art === 'string' ? node.art : '');
+        return dead || stage(set, row ? row.who.slice(0, 3) : castFor(set, typeof node.art === 'string' ? node.art : '', node.lines.map(l => l[0])));
+      }), Promise.resolve()).catch(() => {});
+    },
     black() {
       token++;
       lastSpec = '';
@@ -783,6 +798,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const take = {audio, env:null};
       voice = take;
       voiceFor = key;
+      loadTrack(url.replace('/voices/', '/lips/').replace('.m4a', '.json')).then(t => { take.lips = t; }).catch(() => {});
       envelope(url).then(env => { take.env = env; }).catch(error => console.warn('Afterlight lip sync', error));
     },
     setActive(value) {

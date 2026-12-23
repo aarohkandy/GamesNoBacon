@@ -54,8 +54,8 @@ function translucent(material, glow) {
           vec3 through = exp(-max(depth, .28) * vec3(.85, 2.9, 4.6));
           totalEmissiveRadiance += glowK[i] * grain * through * vec3(1.6, .8, .55);
           // a small hot core, white-orange, where the flesh lies closest to the light
-          float core = smoothstep(.062, .018, d) * (1. - .7 * bone) * mix(.6, 1., thin);
-          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(2.4, 1.5, .7);
+          float core = smoothstep(.05, .012, d) * (1. - .8 * bone) * mix(.5, 1., thin);
+          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(1.2, .72, .3);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // What is lit from inside stops reading as lit from outside.
@@ -167,15 +167,17 @@ const curlOf = (lm, [tip, mcp]) => {
 
 // Where a hand wants to be, in camera space. sign > 0 is the left hand. Hands stay low and small:
 // fingertips never reach the aim point, and the two never mirror each other.
-function target(hand, sign, narrow, camera) {
+function target(hand, sign, narrow, camera, raised) {
   const x = -sign, left = sign > 0
-  // at rest: loose, half turned
-  if (!hand.present) return left ? {
-    wrist: V(x * .27 * narrow, -.338, -.54), forward: V(-x * .34, .42, -.84), palm: V(-x * .86, -.42, .2),
-    elbow: V(-x * .3, .45, -.84), curls: [.3, .3, .42, .55, .66], splay: .1,
+  // at rest: low, half closed, half turned. They come up only to do something.
+  const tracked = hand.at || hand.landmarks?.length === 21
+  const sway = Math.sin(clamp(hand.aim?.yaw || 0, -.75, .75)) * .05
+  if (!hand.present || (!raised && !tracked)) return left ? {
+    wrist: V((x * .28 + sway) * narrow, -.362, -.56), forward: V(-x * .36, .4, -.84), palm: V(-x * .88, -.4, .18),
+    elbow: V(-x * .3, .45, -.84), curls: [.42, .48, .58, .7, .8], splay: .04,
   } : {
-    wrist: V(x * .24 * narrow, -.315, -.5), forward: V(-x * .22, .5, -.84), palm: V(-x * .66, -.72, .12),
-    elbow: V(-x * .24, .4, -.88), curls: [.22, .18, .3, .46, .6], splay: .18,
+    wrist: V((x * .255 + sway) * narrow, -.342, -.53), forward: V(-x * .26, .46, -.85), palm: V(-x * .72, -.68, .1),
+    elbow: V(-x * .24, .4, -.88), curls: [.34, .36, .48, .62, .74], splay: .08,
   }
   const gathering = hand.charge > 0, lm = hand.landmarks?.length === 21 ? hand.landmarks : null
   const open = hand.shield ? 1 : clamp(hand.open ?? 1, 0, 1)
@@ -198,10 +200,9 @@ function target(hand, sign, narrow, camera) {
     forward, palm, elbow: V(-x * .36, .74, -.56), curls, splay: hand.shield ? .15 : open * (left ? .3 : .42),
   }
   if (!hand.at || !camera) return pose
-  // Camera play: the palm goes where the player's own palm is on screen, as large as it looks,
-  // but never so near that it fills the view.
+  // Camera play: the palm goes where the player's own palm is on screen, as large as it looks.
   const tan = Math.tan(camera.fov * Math.PI / 360)
-  const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .48, 1.2)
+  const d = clamp(.095 / (Math.max(.02, hand.at.size) * 2 * tan), .3, 1.2)
   pose.wrist = V((hand.at.x * 2 - 1) * tan * camera.aspect * d, (1 - hand.at.y * 2) * tan * d, -d)
     .addScaledVector(forward.clone().normalize(), -.065)
   return { ...pose, follow: true }
@@ -219,7 +220,7 @@ export function createViewModel(camera, source) {
     // no sprite: what you see is the flesh, and this light on the palm side showing through the gaps
     light.name = side + ' ember'
     group.add(light)
-    return { side, light, arm: null, pose: null, charge: 0, punch: 0 }
+    return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1 }
   })
   let time = 0, rig = null
 
@@ -275,7 +276,7 @@ export function createViewModel(camera, source) {
         hand.open = 1 - (curls.length ? clamp(curls.reduce((s, v) => s + v, 0) / curls.length, 0, 1) : .15)
         hand.aim = { yaw: (tracked.x - (side === 'left' ? .34 : .66)) * 1.8, pitch: (.6 - tracked.y) * 1.4 }
       }
-      if (firing) Object.assign(hand, { present: true, open: 1 })
+      if (firing) Object.assign(hand, { present: true, open: 1, fired: true })
       return [side, hand]
     }))
   }
@@ -299,9 +300,14 @@ export function createViewModel(camera, source) {
       if (hand.charge > .1 && !charge && (input.open ?? 1) > .5) hand.punch = 1
       hand.charge = charge
       hand.punch = Math.max(0, hand.punch - step * 1.4)
-      const aim = target(input, hand.side === 'left' ? 1 : -1, narrow, camera)
+      // acting, or only just done: a gather, a throw, the shield, a hand being opened
+      const opening = input.open ?? 1
+      const acting = charge > 0 || input.shield || input.joined || input.fired || hand.punch > .3 || opening < .999 || opening !== hand.open
+      hand.open = opening
+      hand.lift = acting ? .5 : Math.max(0, hand.lift - step)
+      const aim = target(input, hand.side === 'left' ? 1 : -1, narrow, camera, hand.lift > 0)
       const pose = hand.pose
-      const rate = hand.punch > .65 ? 30 : 13, k = pose ? 1 - Math.exp(-rate * step) : 1
+      const rate = hand.punch > .65 ? 30 : hand.lift > 0 ? 13 : 7, k = pose ? 1 - Math.exp(-rate * step) : 1
       if (!pose) hand.pose = aim
       else {
         // a tracked hand is already smoothed and predicted: follow it closely, the arm as one piece
@@ -327,9 +333,12 @@ export function createViewModel(camera, source) {
       // The light is held where the curled fingers close.
       const heart = at.clone().addScaledVector(f, .07).addScaledVector(p, .028)
       // flash.js puts the burst's source here, and says how bright it is this frame
-      ember.palm[i].copy(heart).addScaledVector(p, .02)
+      // on the skin of the palm, so the hand itself cuts it
+      ember.palm[i].copy(heart).addScaledVector(p, -.008)
       const thrown = charge > 0 || (ember.side && ember.side !== (i ? 1 : -1)) || !hand.punch ? 0 : ember.flash
-      const fill = charge > 0 ? .1 + .9 * Math.min(1, charge / TIERS.full.min) ** 1.35 : thrown * .9
+      // camera hands: warm once raised enough to count, and brighter from the first frame the fist opens
+      const fill = charge > 0 ? Math.min(1, .1 + .9 * Math.min(1, charge / TIERS.full.min) ** 1.35 + (input.open || 0) * .6)
+        : Math.max(thrown * .9, input.ready ? .07 : 0)
       // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
       if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
       glow.glowK.value[i] = damp(glow.glowK.value[i], fill, charge > 0 ? 20 : 40, step || 1)

@@ -383,7 +383,8 @@ function burstGeometry(streaks) {
 }
 
 export function createFlash(gun) {
-  const spec = equipment[gun]
+  // The coach gun is period-only: its muzzle and powder colour, not a tagger entry.
+  const spec = gun === 'coach' ? { nose: -0.57, light: 0xffb060 } : equipment[gun]
   const group = new THREE.Group()
   group.name = 'pulseFlash'
   group.position.z = spec.nose - 0.026

@@ -995,14 +995,46 @@ function rumCask(scene, iron) {
   return [whole, husk]
 }
 
+// Painted iron that has stood outdoors: grime runs, and rust weeping from the chips.
+function enamel(colour, roughness = .55) {
+  const map = canvasTexture(512, 512, (g, w, h) => {
+    g.fillStyle = colour; g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = 'rgba(28,22,18,' + (.04 + hash(i) * .09) + ')'
+      g.fillRect(hash(i + 1) * w, hash(i + 2) * h, 2 + hash(i + 3) * 9, 20 + hash(i + 4) * 130)
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = hash(i + 11) * w, y = hash(i + 12) * h, r = 2 + hash(i + 13) ** 3 * 14
+      g.fillStyle = 'rgba(112,62,30,.3)'; g.fillRect(x, y, r * .5, r * 4)
+      g.fillStyle = '#5a3420'; g.beginPath(); g.arc(x, y, r * .6, 0, 7); g.fill()
+    }
+  })
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  return new THREE.MeshStandardMaterial({ map, roughness, metalness: .15, normalMap: scanMaps('rust').normalMap })
+}
+
+// Frostline's lamps: warm, well short of orange.
+function lantern(into, iron, x, y, z, intensity, reach) {
+  into.cyl(iron, .07, .18, .12, x, y + .1, z)
+  for (let i = 0; i < 5; i++) into.cyl(iron, .007, .007, .18, x + Math.cos(i * 1.256) * .08, y - .04, z + Math.sin(i * 1.256) * .08)
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.05, 1.55), toneMapped: false }))
+  bulb.position.set(x, y - .02, z)
+  const light = new THREE.PointLight(0xffdcb4, intensity, reach, 2)
+  // The light stands a little clear of its hood, or the hood burns flat white.
+  light.position.set(x + .08, y - .42, z + .24)
+  return [bulb, light]
+}
+
 const snowPaint = () => new THREE.MeshStandardMaterial({ color: 0xe4ecf6, roughness: .92,
   normalMap: scanMaps('plaster').normalMap, normalScale: new THREE.Vector2(.7, .7) })
 
 // The winch drops a steel curtain across the Gallery's south door.
 function buildShutter(scene, puffs) {
-  const steel = paint('rust', 0x8a9c96, 2.1, { metalness: .5, roughness: .55 })
-  const iron = paint('rust', 0x33383b, 1.4, { metalness: .65 })
-  const red = paint('rust', 0xb3402a, 2, { metalness: .4 })
+  const steel = enamel('#8e9c96')
+  const patch = enamel('#6f7f86', .7)
+  const iron = enamel('#4c5254')
+  const red = enamel('#9c3a28')
   const stripes = canvasTexture(512, 32, (g, w, h) => {
     g.fillStyle = '#d8a62a'; g.fillRect(0, 0, w, h)
     g.fillStyle = '#1b1712'
@@ -1022,6 +1054,9 @@ function buildShutter(scene, puffs) {
     fixed.box(iron, .1, 4.85, .08, x, 2.42, -.5)
   }
   fixed.box(iron, .42, .5, .18, 17.6, 1.15, .39)
+  // A caged lamp over the winch: you can see what it does, and what is under it.
+  fixed.box(iron, .1, .1, .34, 18.15, 2.66, .46)
+  const lit = lantern(fixed, iron, 18.15, 2.56, .66, 8, 8)
   cord(fixed, iron, [17.6, 1.4, .36], [18.45, 4.6, .34], .016)
   cord(fixed, iron, [17.75, 1.4, .36], [18.6, 4.55, .34], .016)
   scene.add(fixed.group('shutter gear'))
@@ -1037,14 +1072,17 @@ function buildShutter(scene, puffs) {
   // Slats hang from the top, so the group stretches downward as it unrolls.
   const slats = kit()
   slats.box(iron, 4.3, 4.85, .56, 0, -2.425, 0)
-  for (let i = 0; i < 40; i++) for (const z of [-.31, .31]) slats.box(steel, 4.3, .095, .07, 0, -.06 - i * .121, z)
+  for (let i = 0; i < 27; i++) for (const z of [-.3, .3]) slats.box(steel, 4.3, .15, .05, 0, -.09 - i * .18, z)
+  // A riveted patch, put on in a hurry and not quite level.
+  slats.box(patch, 1.15, .62, .03, .85, -3.62, .34, 0, 0, .035)
+  for (const x of [.34, .6, .86, 1.12, 1.36]) for (const y of [-3.38, -3.87]) slats.box(iron, .035, .035, .025, x, y + (x - .85) * .035, .365)
   const curtain = slats.group('gallery shutter')
   curtain.position.set(20.7, 4.85, -.1)
   const foot = kit()
   foot.box(hazard, 4.34, .18, .74, 0, 0, 0)
   for (const x of [-1.2, 1.2]) foot.box(iron, .3, .05, .09, x, .02, .4)
   const bar = foot.group('shutter foot')
-  scene.add(sign, wheel, curtain, bar)
+  scene.add(sign, wheel, curtain, bar, ...lit)
   let landed = null
   return function update(age, t, dt, pending) {
     let bottom = 4.2
@@ -1067,9 +1105,9 @@ function buildShutter(scene, puffs) {
 
 // An engine's water column. Holed, it throws a fountain that freezes where it lands.
 function buildColumn(scene, puffs) {
-  const iron = paint('rust', 0x46525a, 1.7, { metalness: .65 })
-  const red = paint('rust', 0xb3402a, 2, { metalness: .4 })
-  const canvas = paint('timber', 0x6d5f44, 1.6, { roughness: .95 })
+  const iron = enamel('#6d8a7c', .45)
+  const red = enamel('#a83e2a')
+  const canvas = paint('timber', 0xb8a47c, 2, { roughness: .95 })
   const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8fb, roughness: .08, metalness: .15, transparent: true, opacity: .82 })
   const body = kit()
   body.cyl(iron, .3, .34, .14, -4, .07, -8)
@@ -1085,6 +1123,9 @@ function buildColumn(scene, puffs) {
   body.add(new THREE.TorusGeometry(.2, .028, 8, 22), red, -3.72, 1.15, -8, 0, Math.PI / 2, 0)
   for (let i = 0; i < 3; i++) body.box(red, .03, .39, .03, -3.72, 1.15, -8, i * Math.PI / 3, 0, 0)
   body.cyl(iron, .04, .04, .24, -3.83, 1.15, -8, 0, 0, Math.PI / 2)
+  // The lamp the drivers took water by. It lights the ice once there is ice.
+  cord(body, iron, [-4, 3.16, -8], [-3.55, 3.42, -7.55], .03)
+  scene.add(...lantern(body, iron, -3.55, 3.3, -7.55, 16, 10))
   scene.add(body.group('water column'))
   const drip = kit()
   for (let i = 0; i < 16; i++) {
@@ -1120,7 +1161,7 @@ function buildColumn(scene, puffs) {
   const zone = CHANGES.ridge.find(c => c.id === 'column').zone
   const geo = new THREE.CircleGeometry(zone.r, 72)
   geo.rotateX(-Math.PI / 2)
-  const ice = groundSheet(geo, { round: true, color: 0x8fb6d6, map: cracks, opacity: .9, rough: .05, metal: .3, bump: .1 })
+  const ice = groundSheet(geo, { round: true, color: 0xa4c2d8, map: cracks, opacity: .92, rough: .08, metal: .2, bump: .12 })
   ice.mesh.position.set(zone.x, .055, zone.z)
   ice.mesh.name = 'Change / ice'
   scene.add(ice.mesh)
@@ -1188,12 +1229,12 @@ function buildDrift(scene, puffs) {
   heap(down, 4, .98, 1.55, -32, .48, -8.3, 4)
   for (let i = 0; i < 30; i++) {
     const side = i % 2 ? 1 : -1
-    down.add(new THREE.IcosahedronGeometry(.08 + hash(i) * .2, 1), snow, -34 + hash(i + 1) * 4, .07, -8.3 + side * (.62 + hash(i + 2) * .55), hash(i) * 3, hash(i + 4) * 3, 0)
+    down.add(new THREE.IcosahedronGeometry(.07 + hash(i) * .16, 0).scale(1.2, .6, 1), snow, -34 + hash(i + 1) * 4, .07, -8.3 + side * (.62 + hash(i + 2) * .55), hash(i) * 3, hash(i + 4) * 3, 0)
   }
   for (let i = 0; i < 6; i++) down.box(timber, .2, .07, 1.3 + hash(i) * .7, -33.6 + i * .66, .75 + hash(i + 2) * .25, -8.35 + (hash(i + 3) - .5) * .4,
     (hash(i + 5) - .5) * 1.1, (hash(i + 6) - .5) * 1.3, (hash(i + 7) - .5) * .6)
   const pile = down.group('snow drift')
-  const clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.3, 1), snow, 40)
+  const clumps = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.19, 0), snow, 130)
   clumps.frustumCulled = false
   scene.add(shed, stay, pile, clumps)
   const dummy = new THREE.Object3D()
@@ -1211,12 +1252,13 @@ function buildDrift(scene, puffs) {
         const t = age - .5 - hash(i + 7) * .1
         dummy.position.set(-34 + hash(i) * 4, Math.max(.2, 3.9 - 16 * Math.max(0, t) ** 2), -9.6 + hash(i + 1) * 1.8)
         dummy.rotation.set(t * 5 + i, t * 3, 0)
-        dummy.scale.setScalar(.6 + hash(i + 2))
+        dummy.scale.set(.5 + hash(i + 2), .35 + hash(i + 8) * .7, .5 + hash(i + 9))
         dummy.updateMatrix()
         clumps.setMatrixAt(i, dummy.matrix)
       }
       clumps.instanceMatrix.needsUpdate = true
     }
+    if (falling && !hit && age < 1.1) puffs.puff(-32, 2.6, -8.4, 2, 0xe8eef8, 1.2, 3, 1.4, .4)
     if (hit && !landed && age < 2.3) {
       for (const x of [-33.6, -32, -30.4]) puffs.puff(x, .3, -7.9, 6, 0xf2f6fc, 2, 2.6, 2.6, .65)
     }

@@ -16,7 +16,7 @@ const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x23291f, roughness: .42, metalness: .55, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
-const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x2a2c26, roughness: .78, side: THREE.DoubleSide })
+const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x55543f, roughness: .78, side: THREE.DoubleSide })
 const oilcloth = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .46, side: THREE.DoubleSide })
 const tin = new THREE.MeshStandardMaterial({ color: 0x8a8f91, roughness: .38, metalness: .8, side: THREE.DoubleSide })
 const walnut = new THREE.MeshStandardMaterial({ color: 0x3b2012, roughness: .34 })
@@ -89,7 +89,7 @@ const clock = () => group(
   mesh(new THREE.BoxGeometry(.22, .018, .1), walnut, 0, -.083, 0))
 // A knitted watch cap, pulled down: ribbed, with a turned-up band. The kit heads need one, their hair
 // stops short of the crown.
-const knit = [0x1b222c, 0x2b2a28, 0x35201a].map(color => new THREE.MeshStandardMaterial({ color, roughness: .92 }))
+const knit = [0x1b222c, 0x2b2a28, 0x35201a, 0x6a221b].map(color => new THREE.MeshStandardMaterial({ color, roughness: .92 }))
 function watchCap(width, depth, material) {
   const crown = new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI * .5)
   const p = crown.attributes.position
@@ -177,8 +177,8 @@ const show = (shader, glsl) => {
     {
       float gap = length(vViewPosition);
       float toEye = abs(dot(normal, normalize(vViewPosition)));
-      // The hands are low and to one side of the eye, so brows, noses and folds cast shape.
-      float hand = max(dot(normal, normalize(vViewPosition + vec3(-2.6, -1.6, 0.))), 0.);
+      // One side only, from the left at 45 degrees at any distance: brows, noses and folds keep their shape.
+      float hand = max(dot(normal, normalize(normalize(vViewPosition) + vec3(-1., .2, 0.))), 0.);
       ${glsl}
     }
     #include <opaque_fragment>`)
@@ -193,22 +193,22 @@ const retroTape = shader => {
 // faces instead of white paper.
 const wool = shader => {
   retroShader(shader, '0.0')
-  show(shader, `outgoingLight += diffuseColor.rgb * vec3(1., .74, .52) * .36 * hand / (1. + gap * gap / 90.);
+  show(shader, `outgoingLight += diffuseColor.rgb * vec3(1., .74, .52) * .46 * hand * hand / (1. + gap * gap / 90.);
       float up = .5 + .5 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);
       outgoingLight += vec3(.022, .03, .046) * pow(1. - toEye, 3.) * (.35 + up);`)
 }
 
 /** @type {Record<string, any>} */
 const looks = {
-  prybar: { file: 'work_male', tool: 'prybar' },
-  visor: { file: 'work_male', slow: true, tool: 'hammer', mask: true, apron: true, scale: [1.1, 1.02, 1.1] },
+  prybar: { file: 'work_male', tool: 'prybar', knit: true },
+  visor: { file: 'work_male', knit: true, slow: true, tool: 'hammer', mask: true, apron: true, scale: [1.1, 1.02, 1.1] },
   thrower: { file: 'work_female', tool: 'lantern' },
-  stripped: { file: 'work_male', tool: 'pipe', bare: true },
+  stripped: { file: 'work_male', tool: 'pipe', bare: true, knit: true },
   snuffer: { file: 'work_female', tool: 'snuffer', hood: true, scale: [1.05, 1.06, 1.05] },
-  line: { file: 'work_male' },
+  line: { file: 'work_male', knit: true },
   tarpline: { file: 'work_male' },
   torch: { file: 'work_female', tool: 'lantern' },
-  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_badge|cap_visor|belt_|coat_(buttons|belt))/, cap: 0x5c241c, held: tinCup },
+  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/, knit: 3, held: tinCup },
   oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_badge|coat_buttons|belt_)/, hair: 0xb9bbbd, held: clock },
   nurse: { file: 'coat_female', scale: [1, 1, 1], tool: 'bag', hide: /^(cap_badge|cap_visor|coat_buttons)/, cap: 0xd8dcd8 }
 }
@@ -274,14 +274,21 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (look.mask) wear(weldingMask(), 'head', 0, .075, .035)
   if (look.apron) wear(apron(), 'spine_01', 0, -.02, .015)
   if (look.hood) wear(hood(), 'head', 0, .05, -.005)
-  if (look.file === 'work_male') {
-    // Fit the cap to this skull: its crown, width and depth.
-    const skull = /** @type {any} */ (model.getObjectByName('body'))?.geometry
-    if (skull) {
-      skull.computeBoundingBox()
-      const { min, max } = skull.boundingBox, head = bones.head.getWorldPosition(from)
-      const cap = watchCap((max.x - min.x) * .53, (max.z - min.z) * .55, knit[Math.floor(Math.random() * knit.length)])
-      wear(cap, 'head', 0, (max.y - .062) * scale[1] - head.y, (min.z + max.z) * .5 * scale[2] - head.z - .008)
+  if (look.knit) {
+    // Fit the cap to this head from the top 7 cm of the hair.
+    const hair = /** @type {any} */ (model.getObjectByName('hair'))?.geometry.attributes.position
+    if (hair) {
+      let top = -Infinity, wide = 0, back = Infinity, front = -Infinity
+      for (let i = 0; i < hair.count; i++) top = Math.max(top, hair.getY(i))
+      for (let i = 0; i < hair.count; i++) {
+        if (hair.getY(i) < top - .07) continue
+        wide = Math.max(wide, Math.abs(hair.getX(i)))
+        back = Math.min(back, hair.getZ(i))
+        front = Math.max(front, hair.getZ(i))
+      }
+      const head = bones.head.getWorldPosition(from)
+      wear(watchCap(wide + .005, (front - back) / 2 + .005, knit[look.knit === true ? Math.floor(Math.random() * 3) : look.knit]),
+        'head', 0, (top - .068) * scale[1] - head.y, (front + back) / 2 * scale[2] - head.z)
     }
   }
   if (look.held) {
@@ -420,7 +427,7 @@ function tarpLine() {
   const root = new THREE.Group()
   root.name = 'crew line'
   const three = ['work_male', 'work_female', 'work_male'].map((file, i) => {
-    const body = createBody('bearer', { file })
+    const body = createBody('bearer', { file, knit: file === 'work_male' })
     body.group.position.set((i - 1) * .82, 0, i === 1 ? .04 : -.02)
     body.group.scale.setScalar([1.02, .97, .99][i])
     root.add(body.group)

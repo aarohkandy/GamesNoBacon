@@ -48,6 +48,8 @@ def one(clip):
     meta['lead'] = LEAD
     meta['frames'] = meta['frames']
     json.dump(meta, open(f'{HERE}/videos/{clip}.json', 'w'), separators=(',', ':'))
+    for i in range(n):
+        os.remove(f'{HERE}/frames/{clip}/{i:04d}.png')     # the renders are large and now unused
     print('posted', clip, n, 'gain %.2f' % gain)
 
 

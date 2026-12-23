@@ -48,6 +48,12 @@ const result = await page.evaluate(async () => {
     return {peakDb: +(20 * Math.log10(peak)).toFixed(1), rmsDb: +(10 * Math.log10(sum / l.length)).toFixed(1)};
   };
 
+  // ---- a drop-in for ../score.js: the game chains .catch on these, and never calls load()
+  const bare = new OfflineAudioContext(2, 44100, 44100), dropIn = createScore(bare, base);
+  await dropIn.set('explore');
+  const notPromises = ['charge', 'burst', 'give', 'miss', 'big', 'load'].filter((f) => typeof dropIn[f]()?.then !== 'function');
+  if (notPromises.length) throw new Error('no promise from ' + notPromises);
+
   // ---- what Chromium actually decodes: long enough, and no step where a loop comes round
   const seams = [], probe = new OfflineAudioContext(2, 128, 44100);
   for (const [name, s] of Object.entries(man.stems)) {
@@ -58,7 +64,12 @@ const result = await page.evaluate(async () => {
     let step = 0;
     for (let i = -2205; i < 2205; i++) step = Math.max(step, Math.abs(x[b + i] - x[b + i - 1]), Math.abs(x[a + i + 1] - x[a + i]));
     const jump = Math.abs(x[b - 1] - x[a]);
-    seams.push({name, short: audio.length < b, jump: +(jump / (step + 1e-9)).toFixed(2)});
+    // the two sides of the loop point are copies of one another in the source, so any difference is the codec's
+    let noise = 0, level = 0;
+    for (let i = -220; i < 220; i++) { noise += (x[b + i] - x[a + i]) ** 2; level += x[a + i] ** 2; }
+    const db = (v) => +(10 * Math.log10(v / 440 + 1e-12)).toFixed(0);
+    seams.push({name, short: audio.length < b, jump: +(jump / (step + 1e-9)).toFixed(2), jumpAbs: +jump.toFixed(4),
+      step: +step.toFixed(4), levelDb: db(level), differsByDb: db(noise)});
   }
 
   // ---- the performance: a player throwing light in the rhythm of the tune
@@ -103,12 +114,19 @@ const result = await page.evaluate(async () => {
   tour.push([t + .01, (s) => s.set('explore')], [t + 1, (s) => s.set('fight')], [t + 3, (s) => s.set(null)]);
   const all = await render(t + 6, tour);
 
+  // ---- a game calling set() every frame must reach the same layers as one call
+  const frames = [[.01, (s) => s.set('rain')]], once = [[.01, (s) => s.set('rain')], [4, (s) => s.layer('fight')]];
+  for (let k = 1; k < 240; k++) frames.push([k * .05, (s) => { s.set(k * .05 < 4 ? 'explore' : 'fight'); }]);
+  const tail = async (events) => level((await render(12, events)).map((c) => c.subarray(8 * 44100)));
+  const layering = {everyFrame: (await tail(frames)).rmsDb, oneCall: (await tail(once)).rmsDb,
+    walkOnly: (await tail([[.01, (s) => s.set('rain')]])).rmsDb};
+
   const n = hands[0].length, pcm = new Int16Array(n * 2);
   for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) pcm[i * 2 + c] = Math.max(-1, Math.min(1, hands[c][i])) * 32767;
   const bytes = new Uint8Array(pcm.buffer);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return {hands: level(hands), secs: +(n / 44100).toFixed(1), tour: level(all), tourSecs: t + 6,
+  return {layering, hands: level(hands), secs: +(n / 44100).toFixed(1), tour: level(all), tourSecs: t + 6,
     files: Object.keys(man.stems).length, loops: seams.length, short: seams.filter((q) => q.short).map((q) => q.name),
     worstSeam: seams.sort((p, q) => q.jump - p.jump)[0], pcm: btoa(bin)};
 });

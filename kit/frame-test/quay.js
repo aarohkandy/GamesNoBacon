@@ -1,7 +1,7 @@
 // Test stage: Afterlight's real quay and people through the hooked lens, deterministic time.
 // ?frame=0|1&scale=auto|0.75&samples=4&shot=wet|wire|hair|walk
 import * as T from 'three'
-import { createLens } from './lens.js'
+import { createLens } from '/kit/lens.js'
 import { createFrame } from '../frame.js'
 
 let seed = 42

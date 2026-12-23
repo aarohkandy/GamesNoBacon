@@ -179,7 +179,7 @@ export function buildFires(scene, quality = 'medium') {
       light.position.set(fire.x + fire.size * .19 * Math.sin(2.945 * t),
         fire.y + fire.size * (1.12 + .18 * Math.sin(4.75 * t) + .18 * value),
         fire.z + fire.size * .28 * Math.cos(3.16 * t))
-      light.intensity = 56 * fire.size * fire.size * value * value * value * (1 - fireOut[i])
+      light.intensity = 40 * fire.size * fire.size * value * value * value * (1 - fireOut[i])
       light.color.setRGB(1, .38 + .12 * (value - 1), .1)
     }
   }

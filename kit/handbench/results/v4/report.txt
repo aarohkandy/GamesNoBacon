@@ -1,0 +1,50 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+face-screen-dark                 0/0     0   0     1      -      -   26%    2.3   3.5   0.88   75
+fast-bright-light                4/4     0   0     0     39      -  100%    1.4   3.0   0.82   45
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.4   4.5   0.54   35
+loose-window-dark                3/3     0   0     0     50      -  100%    1.5   2.9   0.79   35
+relaxed-bright-light             0/0     0   0     0      -      -   78%    2.5   3.3   0.19   45
+shieldbig-bright-dark            2/2     0   0     0     40    0/1   74%    1.1   2.4   0.20   35
+sideup-screen-light              0/4     4   0     0      -      -   79%    1.7   3.6   0.21   75
+slow-bright-light                3/3     0   0     0     38      -  100%    2.2   8.5   0.78   50
+stillmove-bright-light           0/0     0   0     0      -      -   99%    2.0   2.6   0.07    0
+toward-lamp-light                2/3     1   0     1     91      -   94%    1.4   3.1   0.64   65
+
+  clips                  10
+  shots                  19
+  found                  14
+  missed                 5
+  mixup                  0
+  false_shots            2
+  shields                0/1
+  false_shields          0
+  delay_ms_median        44
+  delay_ms_p90           80.8
+  tracker_sees_pct       87.2
+  tracker_err_pct        1.1
+  drawn_present_pct      92.0
+  drawn_ghost_pct        10.7
+  still_err_pct          1.6
+  still_err_p90          2.4
+  move_err_pct           2.9
+  move_err_p90           9.3
+  shake_pct              0.27
+  drawn_lag_ms           20
+  side_swapped_samples   224
+
+worst failures:
+  1. toward-lamp-light: false shot - left full at 6.27s  (results/v4/worst-1.jpg)
+  2. face-screen-dark: false shot - right lance at 6.23s  (results/v4/worst-2.jpg)
+  3. sideup-screen-light: missed shot - burst side right 120ms  (results/v4/worst-3.jpg)
+
+all failures:
+  face-screen-dark: false shot - right lance at 6.23s
+  shieldbig-bright-dark: shield missed - right
+  shieldbig-bright-dark: hand drawn far off - 118 still samples over 10% off
+  sideup-screen-light: missed shot - burst side right 120ms
+  sideup-screen-light: missed shot - burst up left 150ms
+  sideup-screen-light: missed shot - burst up right 110ms
+  sideup-screen-light: missed shot - burst side left 100ms
+  toward-lamp-light: missed shot - burst forward left 120ms
+  toward-lamp-light: false shot - left full at 6.27s

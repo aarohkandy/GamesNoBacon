@@ -281,10 +281,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   function eye() { return { x: pose.x, y: pose.y, z: pose.z } }
 
-  // Three failures, or most of a minute: any burst now does the job of the big one.
-  const assisted = () => phase === 'fight' && (restarts >= 3 || spent > 45)
-  // One failure at the tarp: show how two fists join.
-  const teaching = () => phase === 'fight' && restarts >= 1 && !!place.stops[stop].waves?.some(w => w[0] === 'line')
+  // Three under a tarp need both fists, and say so while any of them stands.
+  const tarp = () => phase === 'fight' && !!crew.members?.().some(m => m.kind === 'line' && m.state !== 'stopped')
+  // A second try at the tarp, three failures anywhere, or most of a minute: any burst does the job of the big one.
+  const assisted = () => phase === 'fight' && (restarts >= 3 || spent > 45 || restarts >= 1 && !!place.stops[stop].waves?.some(w => w[0] === 'line'))
 
   function shot(hand, tier, aim) {
     const rule = TIERS[tier]
@@ -302,6 +302,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const near = count && (crew.members?.() || []).some(m => m.t === 0 && Math.hypot(m.x - pose.x, m.z - pose.z) < 8)
     if (full !== false && (count || !bursts)) photos.take(place.name, !bursts ? 4 : 1 + (count > 1 ? 1.5 : 0) + (near ? 1 : 0))
     bursts++
+    if (!count && phase !== 'intro') sound.miss?.()
   }
 
   function act(event) {
@@ -468,11 +469,12 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     pose.y = EYE + (speed ? Math.sin(stride * 4.4) * .022 : 0) - (shake ? Math.sin(shake * 40) * shake * .08 : 0)
     pose.roll = -lean / LEAN * ROLL
     const dim = Math.max(fade, taught?.dim || 0, dip ? 1 - Math.abs(dip - DIP / 2) / (DIP / 2) : 0, shake * 1.2)
-    return { pose, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting, speed, ghost: teaching() ? 'join' : taught?.ghost || null, teach: teaching() }
+    return { pose, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting, speed, ghost: tarp() ? 'join' : taught?.ghost || null, ask: taught?.ask || null, teach: tarp() }
   }
 
   function lampFrame(dt, events, light) {
     clock += dt
+    for (const event of events) if (event.type !== 'close' && event.type !== 'shield') sound.note?.(event)
     const s = ending.update(dt, { events, light })
     if (s.choice && save.ending !== s.choice) {
       save.ending = s.choice

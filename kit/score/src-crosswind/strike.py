@@ -214,7 +214,9 @@ def menu():
             p.hit('anvil', at + 3.5, .6)
     p.hit('rail', 0, .7, 1.2)
     p.whistle(.5, 'Double', .72, 1.1)
-    oompah(b.tuba, b.bass, 8, ['Dm', 'A7'], .55, pizz=False)
+    # somebody in the yard whistles it first: the hook, before anyone has played a note
+    p.lips(0, 'r:3 C4:.5 C4:.5 | A4:2 F4:1 D4:.5 D4:.5 | A#4:2 G4:1 r:1 |', 1.0)
+    oompah(b.tuba, b.bass, 8, ['Gm', 'A7'], .55, pizz=False)
     b.growl.note(15, band.note('A3'), 1, .7, '/~')
     p.roll(14, 2, .15, .6, 4)
 

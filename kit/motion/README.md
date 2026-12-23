@@ -39,6 +39,7 @@ m.update(dt);                         // every frame, then render
 ```
 
 Try it: `node test.mjs out.png 'body=mara&clip=walk'` (headless, muted).
+Check every clip (loads, no NaN, feet on the floor): `node test.mjs out.png 'body=mara' "$(cat check.js)"`.
 
 ## Sources and licences
 - 100STYLE, Ian Mason (https://www.ianxmason.com/100style/), CC BY 4.0. Credit required: "The 100STYLE Dataset - Ian Mason". Retargeted, trimmed, looped.

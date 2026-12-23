@@ -20,34 +20,128 @@ function glassMaterial(power) {
       {
         float facing = abs(dot(normal, normalize(vViewPosition)));
         float spark = pow(facing, 14.) * 5. + pow(1.-facing, 3.) * .7 + .12;
-        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * 1.3;
+        totalEmissiveRadiance += vec3(1.,.66,.34) * spark * lampPower * 1.05;
         diffuseColor.a = clamp(diffuseColor.a + spark*lampPower*.3, 0., 1.);
       }`)
   }
   return material
 }
 
-function beamMaterial(shared) {
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    uniforms: shared,
-    vertexShader: `varying vec3 vN, vView; varying float vAlong; varying vec2 vAround;
+// The beam has no surface of its own: it is seen only on what it hits (rain, mist, water, walls).
+// lampOn(v) = how much of the lamp reaches a point v metres from the lens.
+export const BEAM = `uniform vec3 beamDir; uniform float beamHalf, lampPower;
+  float lampOn(vec3 v){
+    float far = max(length(v), .01);
+    float a = acos(clamp(dot(v/far, beamDir), -1., 1.));
+    return lampPower * (exp(-a*a/(beamHalf*beamHalf)) / (1.+far*.018) + 2.5/(1.+far*far*.6));
+  }`
+
+const lit = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }
+
+function rain(shared, random) {
+  const count = 2600, position = [], tail = []
+  for (let i = 0; i < count; i++) {
+    const x = (random() - .5) * 90, y = random() * 20, z = 14 - random() * random() * 80
+    for (const end of [0, 1]) { position.push(x, y, z); tail.push(end) }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('tail', new THREE.Float32BufferAttribute(tail, 1))
+  const lines = new THREE.LineSegments(geometry, new THREE.ShaderMaterial({ ...lit, uniforms: shared,
+    vertexShader: `${BEAM}
+      uniform float clock; attribute float tail; varying vec3 glow;
       void main(){
-        vAlong = position.y; vAround = position.xz;
-        vec4 mv = modelViewMatrix*vec4(position,1.);
-        vN = normalize(normalMatrix*normal); vView = -mv.xyz;
+        vec3 p = position;
+        p.y = mod(p.y - clock*8.5, 20.) - 1.4 + tail*.34;
+        p.x += tail*.03;
+        float on = min(lampOn(p - vec3(0., ${LENS_Y}, 0.)), 1.5);
+        vec4 mv = modelViewMatrix*vec4(p,1.);
+        glow = (vec3(1.,.7,.4)*on*.42 + vec3(.012,.017,.028)) * (1.-tail*.8) * smoothstep(.4, 2.5, -mv.z);
         gl_Position = projectionMatrix*mv;
       }`,
-    fragmentShader: `uniform float lampPower, clock; varying vec3 vN, vView; varying float vAlong; varying vec2 vAround;
+    fragmentShader: 'varying vec3 glow; void main(){ gl_FragColor = vec4(glow, 1.);\n#include <colorspace_fragment>\n}' }))
+  lines.name = 'Great lamp / rain'
+  lines.frustumCulled = false
+  return lines
+}
+
+function mist(shared, random) {
+  const count = 150, centre = []
+  for (let i = 0; i < count; i++) {
+    const a = (random() - .5) * 3.6, far = 7 + random() * 75
+    centre.push(Math.sin(a) * far, .4 + random() * random() * 7, -Math.cos(a) * far, 2.5 + random() * 3 + far * .06)
+  }
+  const geometry = new THREE.InstancedBufferGeometry()
+  const quad = new THREE.PlaneGeometry(2, 2)
+  geometry.index = quad.index
+  geometry.setAttribute('position', quad.attributes.position)
+  geometry.setAttribute('centre', new THREE.InstancedBufferAttribute(new Float32Array(centre), 4))
+  geometry.instanceCount = count
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, uniforms: shared,
+    vertexShader: `${BEAM}
+      uniform float clock; attribute vec4 centre; varying vec2 uvq; varying vec3 glow; varying float height;
       void main(){
-        float core = pow(abs(dot(normalize(vN), normalize(vView))), 2.2);
-        float fall = pow(1.-vAlong, 1.2) * smoothstep(0.,.015,vAlong);
-        float a = atan(vAround.y, vAround.x);
-        float drift = .72 + .16*sin(a*7.+clock*.31) + .12*sin(a*17.-clock*.47+vAlong*31.) + .08*sin(vAlong*70.-clock*1.7);
-        gl_FragColor = vec4(vec3(1.,.74,.46)*core*fall*drift*lampPower*.75, 1.);
+        vec3 c = centre.xyz + vec3(sin(clock*.07+centre.z)*1.5, 0., cos(clock*.05+centre.x)*1.1);
+        vec3 world = (modelMatrix*vec4(c,1.)).xyz;
+        // Looking straight down the beam every puff would pile into one disc: thin them there.
+        float along = abs(dot(normalize(world - cameraPosition), beamDir));
+        float on = lampOn(c - vec3(0., ${LENS_Y}, 0.)) * (1. - .85*pow(along, 6.));
+        glow = vec3(1.,.68,.38)*on*.11;
+        uvq = position.xy;
+        vec4 mv = viewMatrix*vec4(world,1.);
+        mv.xy += position.xy*centre.w*vec2(1., .55);
+        height = c.y + position.y*centre.w*.55;
+        glow *= smoothstep(2., 9., -mv.z);
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader: `varying vec2 uvq; varying vec3 glow; varying float height;
+      void main(){
+        float soft = max(0., 1. - dot(uvq,uvq));
+        gl_FragColor = vec4(glow*soft*soft*smoothstep(-1.5, .6, height), 1.);
         #include <colorspace_fragment>
-      }`
-  })
+      }` }))
+  mesh.name = 'Great lamp / mist'
+  mesh.frustumCulled = false
+  mesh.renderOrder = 3
+  return mesh
+}
+
+// Mist placed in the beam's own frame (distance, then across it), so even the narrow beam has a shaft.
+function shaft(shared, random) {
+  const count = 70, seat = []
+  for (let i = 0; i < count; i++) seat.push(1.6 + 85 * Math.pow((i + random()) / count, 1.5), random() * 2 - 1, random() * 2 - 1, .7 + random() * .6)
+  const geometry = new THREE.InstancedBufferGeometry()
+  const quad = new THREE.PlaneGeometry(2, 2)
+  geometry.index = quad.index
+  geometry.setAttribute('position', quad.attributes.position)
+  geometry.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(seat), 4))
+  geometry.instanceCount = count
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, uniforms: shared,
+    vertexShader: `uniform vec3 beamDir; uniform float beamHalf, lampPower, clock; attribute vec4 seat; varying vec2 uvq; varying vec3 glow;
+      void main(){
+        float spreadAt = tan(beamHalf), w = seat.x*spreadAt + .3;
+        vec3 side = normalize(cross(beamDir, vec3(0.,1.,0.)));
+        vec3 c = vec3(0., ${LENS_Y}, 0.) + beamDir*seat.x + (side*seat.y + vec3(0.,.35,0.)*seat.z)*w*.7;
+        vec3 world = (modelMatrix*vec4(c,1.)).xyz;
+        float along = abs(dot(normalize(world - cameraPosition), beamDir));
+        float drift = .75 + .25*sin(seat.x*.9 - clock*1.3 + seat.y*5.);
+        vec4 mv = viewMatrix*vec4(world,1.);
+        mv.xy += position.xy*min(w, 7.)*seat.w;
+        glow = vec3(1.,.68,.38) * lampPower * drift * .06 * min(1., .13/spreadAt + .25) / (1.+seat.x*.022)
+          * (1. - .85*pow(along, 8.)) * smoothstep(1.5, 8., -mv.z);
+        uvq = position.xy;
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader: `varying vec2 uvq; varying vec3 glow;
+      void main(){
+        float soft = max(0., 1. - dot(uvq,uvq));
+        gl_FragColor = vec4(glow*soft*soft, 1.);
+        #include <colorspace_fragment>
+      }` }))
+  mesh.name = 'Great lamp / shaft'
+  mesh.frustumCulled = false
+  mesh.renderOrder = 3
+  return mesh
 }
 
 export function createGreatLamp() {
@@ -137,10 +231,10 @@ export function createGreatLamp() {
     stone.mesh(stoneMaterial({ tide: -3 }), 'Great lamp / plinth'),
     iron.mesh(metalMaterial(0x23211f, { roughness: .5 }), 'Great lamp / iron'),
     brass.mesh(metalMaterial(0xa47c43, { metalness: .95, roughness: .34, tarnish: 0x22200f, amount: .5 }), 'Great lamp / brass'),
-    copper.mesh(metalMaterial(0x42604f, { metalness: .35, roughness: .6, tarnish: 0x2b170c, amount: .8 }), 'Great lamp / copper'))
+    copper.mesh(metalMaterial(0x263a2f, { metalness: .35, roughness: .6, tarnish: 0x2b170c, amount: .8 }), 'Great lamp / copper'))
 
   // The glass: stacked prisms. Belt rings bulge outward, crown rings are sharp wedges.
-  const shared = { lampPower: { value: 0 }, clock: { value: 0 } }
+  const shared = { lampPower: { value: 0 }, clock: { value: 0 }, beamDir: { value: new THREE.Vector3(0, 0, -1) }, beamHalf: { value: .07 } }
   const prisms = batch()
   const rings = 26
   for (let i = 0; i < rings; i++) {
@@ -165,42 +259,32 @@ export function createGreatLamp() {
   light.position.y = LENS_Y
   group.add(wick, light)
 
-  // Beam: two nested open cones, unit length along +Y, turned to point along -Z.
-  const cone = new THREE.CylinderGeometry(1, .06, 1, 40, 1, true).translate(0, .5, 0)
-  const beamMat = beamMaterial(shared)
-  const aim = new THREE.Group()
-  aim.position.y = LENS_Y
-  const tilt = new THREE.Group()
-  tilt.rotation.x = -Math.PI / 2
-  const beams = [1, .5].map(k => {
-    const mesh = new THREE.Mesh(cone, beamMat)
-    mesh.userData.k = k
-    mesh.name = 'Great lamp / beam'
-    mesh.renderOrder = 3
-    mesh.frustumCulled = false
-    tilt.add(mesh)
-    return mesh
-  })
-  aim.add(tilt)
-  group.add(aim)
+  // Lamp light on the faces waiting down the pier.
+  const faces = new THREE.PointLight(0xffc084, 0, 22, 1.6)
+  faces.position.set(-3.6, 2.8, 9)
+  const scatter = rand(9173)
+  const haze = mist(shared, scatter), ray = shaft(shared, scatter)
+  group.add(faces, rain(shared, scatter), haze, ray)
 
-  let power = 0, spread = 0, clock = 0
+  let power = 0, spread = 0, clock = 0, heading = 0
+  // A wide lamp turns slowly, so the town and the water light up where it passes.
+  function aim() {
+    const yaw = heading + Math.sin(clock * .23) * .75 * Math.min(1, spread * 1.6)
+    shared.beamDir.value.set(-Math.sin(yaw), -.015, -Math.cos(yaw)).normalize()
+  }
   // power 0..1, spread 0 = narrow beam .. 1 = wide, yaw in radians (0 = -Z, + = left).
-  function set(p, s = spread, yaw = aim.rotation.y) {
+  function set(p, s = spread, yaw = heading) {
     power = p
     spread = s
-    aim.rotation.y = yaw
+    heading = yaw
     shared.lampPower.value = p
+    haze.visible = ray.visible = p > .001 // nothing to light, nothing to pay for
+    shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
     light.intensity = p * (34 + 30 * s)
-    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 8)
-    const length = 190 - s * 90
-    for (const beam of beams) {
-      const half = THREE.MathUtils.degToRad(2.2 + s * 34) * beam.userData.k
-      beam.visible = p > .001
-      // Wide light spreads sideways over the harbour more than it climbs.
-      beam.scale.set(Math.tan(half) * length, length, Math.tan(half) * length * (1 - s * .72))
-    }
+    faces.intensity = p * 30
+    wick.material.color.copy(WARM).multiplyScalar(.012 + p * 4)
+    aim()
   }
   set(0, 0, 0)
-  return { group, set, get power() { return power }, update(dt) { clock += dt; shared.clock.value = clock } }
+  return { group, set, uniforms: shared, get power() { return power }, update(dt) { clock += dt; shared.clock.value = clock; aim() } }
 }

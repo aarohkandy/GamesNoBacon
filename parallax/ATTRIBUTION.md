@@ -26,3 +26,6 @@ and maciej janasik), radio aporee on archive.org, Public Domain Mark.
 
 `public/audio/score/parallax/` (played by `tactical/client/kit/score.js`): original score played on
 VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples.
+Voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited:
+single sustained notes cut out, retuned, looped, filtered and mixed with other instruments.
+https://zenodo.org/records/1193957 · https://creativecommons.org/licenses/by/4.0/

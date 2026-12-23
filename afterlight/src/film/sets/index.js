@@ -17,6 +17,7 @@ const sets = {
   ward: () => import('./office.js'),
   heights: () => import('./heights.js'),
   tower: () => import('./tower.js'),
+  market: () => import('./market.js'),
 };
 
 export async function createSet(name, { renderer, quality = 'medium' }) {
@@ -29,6 +30,7 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
   let lamps = 1;
   set.light ??= skyLight(kit, set, on => { lamps = on; });
   set.water ??= () => {};
+  set.flood ??= () => {};
 
   set.hide.forEach(o => { o.visible = false; });
   set.environment = bakeEnvironment(kit, set.group, set.background, set.envAt);

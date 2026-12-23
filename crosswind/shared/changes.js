@@ -38,5 +38,5 @@ export const inZone = (zone, p) => !!zone && p.x >= zone.minX && p.x <= zone.max
   (!zone.r || Math.hypot(p.x - zone.x, p.z - zone.z) <= zone.r)
 // The wheel or winch in reach that has not been worked yet, as an index into the map's list; else -1.
 export const HOLD_REACH = 1.4
-export const holdAt = (map, mask, p) => CHANGES[map].findIndex((c, i) => !(mask & 1 << i) && !!c.trigger.hold &&
+export const holdAt = (map, mask, p) => (CHANGES[map] ?? []).findIndex((c, i) => !(mask & 1 << i) && !!c.trigger.hold &&
   Math.hypot(p.x - c.trigger.hold.x, p.z - c.trigger.hold.z) <= HOLD_REACH)

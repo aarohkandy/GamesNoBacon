@@ -142,12 +142,11 @@ export default async function wheelhouse(kit) {
   kit.basic('dialGlow', { color: new T.Color(1.5, 1.05, .55) });
   batch.add('dialGlow', new T.RingGeometry(.082, .112, 28), { p: [-.897, .98, -1.05], r: [0, PI / 2, 0] });
   batch.add('dialGlow', new T.PlaneGeometry(.17, .045), { p: [HW - .345, 1.07, .1], r: [0, -PI / 2, 0] });
-  const dials = [[-.78, 1.04, -1.0, 0xffc47c, .45], [HW - .46, 1.1, .1, 0xe6c488, .35]].map(([x, y, z, color, power]) => {
+  for (const [x, y, z, color, power] of [[-.78, 1.04, -1.0, 0xffc47c, .45], [HW - .46, 1.1, .1, 0xe6c488, .35]]) {
     const light = new T.PointLight(color, power, 2.4, 2);
     light.position.set(x, y, z);
     group.add(light);
-    return light;
-  });
+  }
   batch.build(group);
 
   // Rain on the glass: standing beads and runs that catch the lamps.
@@ -179,7 +178,7 @@ export default async function wheelhouse(kit) {
           float t = wetTime * (.05 + .2 * h(vec2(lane, 4.))) + seed * 9.;
           t += .025 * sin(t * 23. + seed * 6.); // stick and slip
           float split = smoothstep(0., .22, m.y - 1.2 - .7 * h(vec2(lane, 11.))); // 1 above the join
-          float r = (.0045 + .003 * h(vec2(lane, 8.))) * (1.5 - .5 * split), on = step(.4, h(vec2(lane, 5. + float(k))));
+          float r = (.007 + .004 * h(vec2(lane, 8.))) * (1.45 - .45 * split), on = step(.4, h(vec2(lane, 5. + float(k))));
           for (int b = -1; b < 2; b += 2) {
             float x = path + float(b) * .017 * split;
             float above = mod(m.y + t + float(b) * .06 * split, period), dy = above > period * .5 ? above - period : above;
@@ -189,12 +188,12 @@ export default async function wheelhouse(kit) {
             float left = smoothstep(r * .55, r * .3, length(vec2(x, (fract(m.y * 41.) - .5) / 41.)))
               * step(.55, h(vec2(floor(m.y * 41.), lane + float(b)))) * exp(-above * 2.5);
             run = max(run, on * max(head * 1.4, max(trail * .7, left)));
-            lit = max(lit, on * max(head * (.12 + .9 * smoothstep(-r * .2, -r * 1.1, dy)), max(trail * .2, left * .3)));
+            lit = max(lit, on * max(head * (.25 + 1.5 * smoothstep(-r * .1, -r, dy)), max(trail * .5, left * .7)));
           }
         }
         shade += run; glint += lit;
         float side = .5 + .5 * sin(wPos.x * 2.3 + wPos.z * 1.7);
-        vec3 light = mix(vec3(.16, .34, .42), vec3(.85, .46, .16), side * side);
+        vec3 light = mix(vec3(.3, .48, .6), vec3(.85, .62, .4), side * side);
         float alpha = clamp(.05 + shade * .2 + glint * .45, 0., .85);
         gl_FragColor = vec4(light * glint * .75 + vec3(.01, .025, .032), alpha);
         #include <tonemapping_fragment>

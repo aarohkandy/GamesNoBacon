@@ -390,6 +390,8 @@ export function createAudio(arena = 'cape') {
   let hush
   // Recorded places and footsteps (space) and the score; absent in bare test contexts.
   let space, score
+  // A match ending outlasts the results screen, so it gets its own gain to fade with it.
+  let musicOut, finale
   let heard = -Infinity
   let inside = false
   let closed = false
@@ -436,6 +438,7 @@ export function createAudio(arena = 'cape') {
       const level = ctx.createGain()
       level.gain.value = 0.5
       level.connect(master)
+      musicOut = level
       score = createScore(ctx, new URL('/score/', location.href), level)
     }
     world = ctx.createGain()
@@ -617,7 +620,13 @@ export function createAudio(arena = 'cape') {
         }
         if (score && (name === 'win' || name === 'loss')) {
           const sting = (opts.match ? 'match' : '') + (name === 'win' ? 'won' : 'lost')
-          score.set(null).then(() => score.sting(sting)).catch(err => console.warn('Could not play the score.', err))
+          let player = score
+          if (opts.match) {
+            finale = ctx.createGain()
+            finale.connect(musicOut)
+            player = createScore(ctx, new URL('/score/', location.href), finale)
+          }
+          score.set(null).then(() => player.sting(sting)).catch(err => console.warn('Could not play the score.', err))
           return
         }
         if (!Object.hasOwn(music, name)) return
@@ -645,6 +654,10 @@ export function createAudio(arena = 'cape') {
     // Blackwater's layers carry no prefix; the other maps have their own.
     const stem = phase === 'menu' ? 'menu' : layer && (arena === 'storm' ? '' : arena + '-') + layer
     if (stem) score?.set(stem).catch(err => console.warn('Could not play the score.', err))
+    if (finale && (phase === 'finished' ? state.remaining < 3 : phase !== 'live')) {
+      finale.gain.setTargetAtTime(0, now, 0.6)
+      finale = null
+    }
     if (lastPhase !== phase) {
       ambience.gain.setTargetAtTime(phase === 'menu' ? 0.065 : 0.036, now, 0.75)
       if (phase !== 'live') cancelReload()

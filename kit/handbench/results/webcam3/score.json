@@ -1,0 +1,337 @@
+{
+ "summary": {
+  "clips": 6,
+  "shots": 12,
+  "found": 10,
+  "missed": 1,
+  "mixup": 1,
+  "false_shots": 11,
+  "shields": "0/1",
+  "false_shields": 0,
+  "delay_ms_median": "13",
+  "delay_ms_p90": "24.9",
+  "tracker_sees_pct": 91.4,
+  "tracker_err_pct": "1.1",
+  "drawn_present_pct": 95.4,
+  "drawn_ghost_pct": 14.4,
+  "still_err_pct": "1.7",
+  "still_err_p90": "2.5",
+  "move_err_pct": "2.8",
+  "move_err_p90": "8.6",
+  "shake_pct": "0.17",
+  "drawn_lag_ms": 15,
+  "side_swapped_samples": 157
+ },
+ "clips": [
+  {
+   "clip": "fast-bright-light",
+   "motion": "fast",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 4,
+   "found": 4,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    514,
+    514
+   ],
+   "cover": [
+    2041,
+    2046
+   ],
+   "swapped": 0,
+   "ghost": [
+    5,
+    396
+   ],
+   "fps": 29.72726936024956,
+   "age": 17.900000000001455,
+   "lag": 60,
+   "delay_ms": "15",
+   "still_err": "1.3",
+   "move_err": "2.9",
+   "shake": "0.37"
+  },
+  {
+   "clip": "relaxed-bright-light",
+   "motion": "relaxed",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 0,
+   "found": 0,
+   "missed": 0,
+   "mixup": 0,
+   "false": 6,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "false shot",
+     "t0": 2.5748006666667074,
+     "t1": 3.374800666666707,
+     "note": "left spark at 3.27s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 2.801480666666782,
+     "t1": 3.601480666666782,
+     "note": "left spark at 3.50s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 3.0395206666666326,
+     "t1": 3.839520666666633,
+     "note": "right full at 3.74s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 3.572120666666633,
+     "t1": 4.372120666666633,
+     "note": "left spark at 4.27s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 4.76836066666667,
+     "t1": 5.56836066666667,
+     "note": "left spark at 5.47s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 6.075700666666707,
+     "t1": 6.875700666666707,
+     "note": "right full at 6.78s"
+    }
+   ],
+   "tracker_seen": [
+    201,
+    264
+   ],
+   "cover": [
+    1087,
+    1181
+   ],
+   "swapped": 0,
+   "ghost": [
+    88,
+    929
+   ],
+   "fps": 29.812943566472313,
+   "age": 16.019999999925403,
+   "lag": 50,
+   "delay_ms": "-",
+   "still_err": "2.6",
+   "move_err": "3.4",
+   "shake": "0.17"
+  },
+  {
+   "clip": "shieldbig-bright-dark",
+   "motion": "shieldbig",
+   "light": "bright",
+   "skin": "dark",
+   "size": 640,
+   "shots": 2,
+   "found": 1,
+   "missed": 0,
+   "mixup": 1,
+   "false": 3,
+   "shields": 1,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "shield missed",
+     "t0": 2.2,
+     "t1": 3.8,
+     "note": "right"
+    },
+    {
+     "kind": "wrong hand",
+     "t0": 8.92,
+     "t1": 10.48,
+     "note": "big both fists both 160ms: fired right"
+    },
+    {
+     "kind": "false shot",
+     "t0": 4.639413333333221,
+     "t1": 5.439413333333221,
+     "note": "left lance at 5.34s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 8.574773333333184,
+     "t1": 9.374773333333183,
+     "note": "right spark at 9.27s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 9.476033333333334,
+     "t1": 10.276033333333332,
+     "note": "right spark at 10.18s"
+    },
+    {
+     "kind": "hand drawn far off",
+     "t0": 2.5,
+     "t1": 4.5,
+     "note": "92 still samples over 10% off"
+    }
+   ],
+   "tracker_seen": [
+    406,
+    534
+   ],
+   "cover": [
+    1883,
+    2178
+   ],
+   "swapped": 157,
+   "ghost": [
+    486,
+    1028
+   ],
+   "fps": 29.583177771168323,
+   "age": 16.950000000000273,
+   "lag": 30,
+   "delay_ms": "17",
+   "still_err": "1.1",
+   "move_err": "2.5",
+   "shake": "0.16"
+  },
+  {
+   "clip": "slow-bright-light",
+   "motion": "slow",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 3,
+   "missed": 0,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [],
+   "tracker_seen": [
+    222,
+    222
+   ],
+   "cover": [
+    891,
+    896
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    1282
+   ],
+   "fps": 29.376237254768345,
+   "age": 17.490000000037526,
+   "lag": 30,
+   "delay_ms": "-13",
+   "still_err": "2.0",
+   "move_err": "9.2",
+   "shake": "0.22"
+  },
+  {
+   "clip": "stillmove-bright-light",
+   "motion": "stillmove",
+   "light": "bright",
+   "skin": "light",
+   "size": 640,
+   "shots": 0,
+   "found": 0,
+   "missed": 0,
+   "mixup": 0,
+   "false": 2,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "false shot",
+     "t0": 8.335455333333288,
+     "t1": 9.135455333333287,
+     "note": "left spark at 9.04s"
+    },
+    {
+     "kind": "false shot",
+     "t0": 9.344395333333328,
+     "t1": 10.144395333333327,
+     "note": "right full at 10.04s"
+    }
+   ],
+   "tracker_seen": [
+    525,
+    526
+   ],
+   "cover": [
+    2078,
+    2089
+   ],
+   "swapped": 0,
+   "ghost": [
+    87,
+    459
+   ],
+   "fps": 29.604642605657133,
+   "age": 17.880000000073778,
+   "lag": 5,
+   "delay_ms": "-",
+   "still_err": "2.0",
+   "move_err": "2.6",
+   "shake": "0.06"
+  },
+  {
+   "clip": "toward-lamp-light",
+   "motion": "toward",
+   "light": "lamp",
+   "skin": "light",
+   "size": 640,
+   "shots": 3,
+   "found": 2,
+   "missed": 1,
+   "mixup": 0,
+   "false": 0,
+   "shields": 0,
+   "shield_found": 0,
+   "false_shield": 0,
+   "fails": [
+    {
+     "kind": "missed shot",
+     "t0": 4.75,
+     "t1": 5.67,
+     "note": "burst forward left 120ms"
+    }
+   ],
+   "tracker_seen": [
+    422,
+    445
+   ],
+   "cover": [
+    1952,
+    2023
+   ],
+   "swapped": 0,
+   "ghost": [
+    0,
+    545
+   ],
+   "fps": 30.005455537370434,
+   "age": 15.940000000038708,
+   "lag": 55,
+   "delay_ms": "12",
+   "still_err": "1.3",
+   "move_err": "2.6",
+   "shake": "0.35"
+  }
+ ]
+}

@@ -121,8 +121,8 @@ def contact(p, w):
 
 
 def quiet(p, w):
-    bass = w('pizz', gain=1.15)
-    lead = w('growl', rasp=.35, gain=.62, pan=.15)
+    bass = w('pizz', gain=.85)
+    lead = w('growl', rasp=.35, gain=.55, pan=.15)
     mate = w('bassoon', gain=.55, pan=-.35)
     for i, sym in enumerate(CHORDS):
         at = i * BAR

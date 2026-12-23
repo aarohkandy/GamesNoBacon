@@ -26,7 +26,7 @@ const inspection = `
   import { setAvenueLamps as cut } from './lamps.js'
   window.darkAvenue = () => { window.blackout = true }
   window.placeFoes = () => {
-    const spots = [[1.6,3],[-3,4],[-1,14]]
+    const spots = [[1.6,-8],[-3,4],[-1,14]]
     survey.players.filter(p => p.team !== survey.players[0].team).slice(0,3).forEach((p,i) =>
       Object.assign(p,{x:spots[i][0],z:spots[i][1],y:0,yaw:0,hidden:false,alive:true,waiting:false}))
     snapshot(survey)
@@ -156,6 +156,7 @@ async function inspect(check) {
   }
   if (process.env.DARK) {
     await page.evaluate(() => window.darkAvenue())
+    await page.waitForTimeout(9000)
     await page.evaluate(vals => window.inspectArena(...vals), [1.2,19,0.05,.02])
     await snapshot('avenue-dark')
     await page.evaluate(vals => window.inspectArena(...vals), [1.2,22,0,0])

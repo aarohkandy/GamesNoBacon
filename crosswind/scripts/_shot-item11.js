@@ -12,8 +12,8 @@ const views = {
   net: [1.6, 28, 0, 2.2, 19.2],
   sluice: [18.6, 16.4, 10, .6, 12],
   bond: [-22.2, 10.6, -22.2, 1.9, 4.75],
-  shutter: [19.4, 3.1, 19.8, 1.9, 0],
-  column: [1.6, -5.4, -4.4, 1.1, -8.2],
+  shutter: [19.3, 3.2, 19.1, 1.75, 0],
+  column: [.3, -5.3, -4.3, 1.4, -8.1],
   drift: [-32.4, -1.6, -32, 1.9, -9]
 }
 const map = process.argv[2] || 'cape'
@@ -47,7 +47,7 @@ const inspection = `
     input.orient(me)
     predicted = null
     snapshot(survey)
-    for (let i = 0; i < frames; i++) { survey.time += .1; renderer.draw(survey, me, .1, {x:0,y:0}) }
+    for (let i = 0; i < frames; i++) { survey.time += .3; renderer.draw(survey, me, .3, {x:0,y:0}) }
     radar(survey, me)
   }
 `
@@ -82,11 +82,11 @@ try {
       await page.screenshot({ path: `artifacts/item11/${map}-${c.id}-${label}.jpg`, type: 'jpeg', quality: 92, timeout: 120000 })
       console.log('shot', c.id, label)
     }
-    await shot('before', [0, 0, 3, true])
+    await shot('before', [0, 0, 2, true])
     // In the act: the event has just happened and time runs on.
     const slow = c.kind === 'open' || c.boxes
-    await shot('during', [1 << i, slow ? 1 << i : 0, c.kind === 'open' ? 30 : c.boxes ? 9 : 12, false])
-    await shot('after', [1 << i, 0, 4, true])
+    await shot('during', [1 << i, slow ? 1 << i : 0, c.kind === 'open' ? 10 : c.boxes ? 3 : 4, false])
+    await shot('after', [1 << i, 0, 3, true])
   }
 } finally {
   await browser?.close()

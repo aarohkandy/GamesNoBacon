@@ -44,7 +44,7 @@ def throw(track, actions, open_s, direction='forward', loose=False, hold=.7, kin
     track.to(.28, curl=fist, pos=base)
     closed = track.t
     track.hold(hold)
-    dx, dy, dz = {'forward': (0, -.11, .01), 'side': (track.sign * .11, -.02, 0),
+    dx, dy, dz = {'forward': (0, -.11, .01), 'side': (track.sign * .06, -.02, 0),
                   'up': (0, -.02, .10), 'still': (0, -.015, .01)}[direction]
     start = track.t
     track.to(open_s, ease='throw', curl=OPEN, spread=1.0, pos=(base[0] + dx, base[1] + dy, base[2] + dz))
@@ -123,7 +123,7 @@ def m_loose(r, l, a):
 
 
 def m_shield_big(r, l, a):
-    r.up(.7)
+    r.up(.7, pos=(-.21, -.30, 1.63))     # palm in the top half of the picture, where the shield rule looks
     start = r.t
     r.hold(1.6)
     a.append(dict(type='shield', hand='right', kind='shield', t_close=start, t_start=start, t_open=start, t_end=r.t, open_ms=0))

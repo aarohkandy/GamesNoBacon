@@ -37,3 +37,12 @@ small{{display:block;color:#888;font-weight:400;margin-top:6px}}a{{color:#e9b44c
 <script>document.addEventListener('play',ev=>document.querySelectorAll('audio').forEach(a=>a!==ev.target&&a.pause()),true)</script>
 ''')
 print('compare.html:', ', '.join(models))
+
+# Lines as they ship (scripts/voice/samples.py writes <voices dir>/samples/samples.json), shown above the audition.
+samples = root / 'samples' / 'samples.json'
+if samples.exists():
+    block = '<h1>Final cast, as it is in the game</h1>' + ''.join(
+        f'<p><b>{e(s["who"])}</b> {e(s["text"])}<small>{e(s["note"])}</small><audio controls preload="none" src="samples/{s["file"]}"></audio></p>'
+        for s in json.loads(samples.read_text()))
+    page = (root / 'compare.html').read_text()
+    (root / 'compare.html').write_text(page.replace('<h1>Afterlight voice audition</h1>', block + '<h1>Afterlight voice audition</h1>'))

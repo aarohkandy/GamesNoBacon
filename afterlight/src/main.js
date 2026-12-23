@@ -33,10 +33,7 @@ const voice = new DialogueTrack(voiceCatalog,{
   },
   onActivity:active => sound.setSpeaking(active),
   onError(error) {
-    console.warn('Afterlight speech', error);
-    if (prefs.voices && !prefs.muted && prefs.volume) {
-      warn('This line could not be played. The next voice will try again.');
-    }
+    console.warn('Afterlight speech', error); // the subtitle already carries the line
   },
 });
 const voiced = voice.available;
@@ -302,9 +299,14 @@ function textFor(line) { return dynamic(line[1],game.state); }
 function artFor(line) { return dynamic(line?.[2] || game.node.art,game.state); }
 function readLine() {
   if (!voiced || !prefs.voices || view !== 'line') return;
-  const line = game.node.lines[game.line];
-  voice.setPaused(suspended());
-  voice.start(line[0],textFor(line));
+  const line = game.node.lines[game.line], token = renderCount;
+  // no line starts before its set is on screen
+  Promise.resolve(film.loading).then(() => {
+    if (token !== renderCount || view !== 'line') return;
+    voice.setPaused(suspended());
+    voice.start(line[0],textFor(line));
+    scheduleAuto();
+  });
 }
 // After the voice (or the time it takes to read): the written silence, if the line has one, then auto-play.
 function scheduleAuto() {
@@ -492,6 +494,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     speaker:spoken ? node.lines[line][0] : '', text:spoken ? textFor(node.lines[line]) : '',
     insert:view === 'satchel' ? 'bag' : view === 'tuner' ? 'radio' : undefined});
   if (cut && node.cue && !line) sound.cue(node.cue);
+  if (atChoices() || line >= node.lines.length - 1) film.prepare?.(node.choices.map(c => byId.get(c.to)).filter(Boolean));
   if (view === 'end') { echo.classList.remove('visible'); summary(firstEnding); syncPause(); sound.cue('end'); return; }
   if (view === 'line') {
     reminder='';
@@ -658,7 +661,7 @@ function credits() {
     <p>Bellweather gives its dead one last journey home. The story you take through it belongs to you.</p>
     <h3>Story, direction &amp; game design</h3><p>Afterlight &nbsp; / &nbsp; An original production with Codex</p>
     <h3>Image &amp; sound</h3><p>Every scene is staged live in 3D. Original score played on VSCO 2 CE, VCSL (CC0) and University of Iowa MIS samples. Rain, water and footsteps from CC0 and public-domain recordings.</p>
-    ${voiced ? '<h3>Voices</h3><p>Dialogue performed by synthetic voices rendered with Kokoro-82M by hexgrad, CC0 voice styles by n33kos and kokoro-onnx. Available offline. Press V to play with subtitles alone.</p>' : ''}
+    ${voiced ? '<h3>Voices</h3><p>Dialogue performed by invented synthetic voices made with Maya1 by Maya Research and Qwen3-TTS by the Qwen team, both Apache 2.0. Available offline. Press V to play with subtitles alone.</p>' : ''}
     <h3>Typography</h3><p>Bodoni Moda, Fraunces, Manrope and IBM Plex Mono, licensed under the SIL Open Font License.</p>
     <h3>On this device</h3><p>All artwork, music and decisions stay local. Your place is saved after every line.</p>
     </div>`);

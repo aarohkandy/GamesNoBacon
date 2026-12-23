@@ -1,4 +1,5 @@
-// Parallax's score and the hands that play it. A superset of ../score.js with the same calls and file format.
+// Parallax's score and the hands that play it. A superset of ../score.js: the same calls (they return promises
+// there and here) and the same manifest format.
 //   const score = createScore(ctx, new URL('./score/parallax/', import.meta.url), musicGainNode)
 //   await score.load()                 // the hand sounds; a piece loads the first time it is set
 //   score.preload('rain')              // or ahead of time, so set() starts at once
@@ -39,7 +40,7 @@ export function createScore(ctx, base, out = ctx.destination) {
         const audio = await ctx.decodeAudioData(await res.arrayBuffer());
         ready.set(name, audio);
         return audio;
-      }));
+      }).catch((error) => { files.delete(name); throw error; }));  // a failed fetch may be tried again
     }
     return files.get(name);
   };
@@ -53,7 +54,7 @@ export function createScore(ctx, base, out = ctx.destination) {
   /** A one-shot at a time. Returns a handle that can still be taken back. */
   const shot = (name, at, gain = 1, to = hands, attack = .003) => {
     const audio = ready.get(name);
-    if (!audio) { buffer(name); return null; }
+    if (!audio) { buffer(name).catch(() => {}); return null; }
     const source = ctx.createBufferSource(), g = ctx.createGain();
     source.buffer = audio;
     g.gain.setValueAtTime(0, at);
@@ -104,13 +105,16 @@ export function createScore(ctx, base, out = ctx.destination) {
     },
 
     async set(name) {
-      if (name === 'explore') { level = 'walk'; name = place; relayer(); }
-      else if (name === 'fight') { level = 'fight'; name = place; relayer(); }
+      // a game may call these every frame, so layers only move when something has changed
+      if (name === 'explore') { api.layer('walk'); name = place; }
+      else if (name === 'fight') { api.layer('fight'); name = place; }
       if (name === wanted) return;
       wanted = name;
       info = await meta();
+      api.load().catch(() => {});  // the hand sounds come along, for a game that never calls load()
       const p = name && info.pieces[name];
-      const audio = p && await Promise.all(p.stems.map(buffer));
+      let audio;
+      try { audio = p && await Promise.all(p.stems.map(buffer)); } catch (error) { wanted = null; throw error; }
       if (wanted !== name) return;  // a newer request arrived while this one loaded
       const at = ctx.currentTime + .03, fade = info.fade;
       for (const node of playing?.nodes ?? []) node.stop(at, fade);
@@ -140,11 +144,14 @@ export function createScore(ctx, base, out = ctx.destination) {
     },
 
     /** Places: 'walk', 'danger' or 'fight'. Comes and goes on the beat. */
-    layer(name) { level = name; relayer(); },
+    layer(name) { if (name !== level) { level = name; relayer(); } },
     /** The 'main' loop: how many players have joined the heartbeat, 0..7. */
-    lights(n) { lit = Math.max(0, Math.min(7, n | 0)); relayer(1.4); },
+    lights(n) {
+      n = Math.max(0, Math.min(7, n | 0));
+      if (n !== lit) { lit = n; relayer(1.4); }
+    },
 
-    charge() {
+    async charge() {
       if (held || !info) return;
       const step = piece().step, c = kit(), ladder = info.hands[c], at = next(step);
       held = [shot(`${c}-swell`, at, .85, hands, .5)];
@@ -164,7 +171,7 @@ export function createScore(ctx, base, out = ctx.destination) {
       held = null;
     },
 
-    burst(power = .5) {
+    async burst(power = .5) {
       if (!info) return;
       api.fizzle(.07);
       const p = piece(), c = kit(), ladder = info.hands[c], step = p.step, at = next(step);
@@ -201,7 +208,7 @@ export function createScore(ctx, base, out = ctx.destination) {
       return at;
     },
 
-    miss() {
+    async miss() {
       if (!info) return;
       const now = ctx.currentTime;
       api.fizzle(.07);
@@ -214,7 +221,7 @@ export function createScore(ctx, base, out = ctx.destination) {
       shot(`${kit()}-miss`, next(piece().step), .9);
     },
 
-    big() {
+    async big() {
       if (!info) return;
       api.fizzle(.07);
       const p = piece(), c = kit(), at = next(p.step);
@@ -231,7 +238,7 @@ export function createScore(ctx, base, out = ctx.destination) {
       return {at, back};
     },
 
-    give() {
+    async give() {
       if (!info) return;
       api.fizzle(.8);
       shot(`${kit()}-give`, next(piece().step), .85, hands, .15);

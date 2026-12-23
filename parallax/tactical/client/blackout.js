@@ -1,7 +1,7 @@
 // Rain District with the grid down. Every collision footprint gets believable
 // masonry, steel and timber; geometry is merged into one mesh per material.
 import * as T from 'three'
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { boxes } from '../shared/ridge.js'
@@ -36,8 +36,8 @@ function materials() {
   const flat = (options, extra) => lampLit(new T.MeshStandardMaterial({ vertexColors: true, ...options }), { grime: false, ...extra })
   return {
     brick: solid('brick', 2.2),
-    plaster: solid('plaster', 2.8),
-    concrete: solid('concrete', 2.6, { normalScale: new T.Vector2(1.7, 1.7) }),
+    plaster: greyed(solid('plaster', 2.8), .15),
+    concrete: greyed(solid('concrete', 2.6, { normalScale: new T.Vector2(1.7, 1.7) }), .35),
     stone: solid('cobble', 1.7, { roughness: .9 }),
     iron: solid('iron', 1.9, { metalness: .22 }),
     planks: solid('planks', 1.5),
@@ -47,7 +47,8 @@ function materials() {
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
     room: interiorMaterial(),
-    tarp: rimmed(solid('hessian', .7, { normalScale: new T.Vector2(1.2, 1.2), side: T.DoubleSide })),
+    tarp: matte(rimmed(solid('hessian', .7, { normalScale: new T.Vector2(.4, .4), side: T.DoubleSide }))),
+    cover: matte(rimmed(solid('concrete', 1.3, { normalScale: new T.Vector2(.5, .5) }))),
   }
 }
 
@@ -61,6 +62,36 @@ const nearWalk = (x, z) => walks.some(([a, b]) => {
   const t = Math.max(0, Math.min(1, ((x-a.x)*dx + (z-a.z)*dz)/(dx*dx+dz*dz || 1)))
   return Math.hypot(x - a.x - dx*t, z - a.z - dz*t) < 7
 })
+
+// Cloth and cast concrete stay dull: about .9 rough, .5 only where water trickles from the top,
+// and only a trace of the lamp highlight the wet street gets.
+function matte(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_fragment>', `
+        float trickle = smoothstep(.72, .9, grimeNoise(vec2((lampPos.x + lampPos.z)*9., lampPos.y*.7)));
+        roughnessFactor = max(roughnessFactor, mix(.92, .5, trickle));
+        #include <lights_physical_fragment>`)
+      .replace('reflectedLight.directSpecular += lampE * lampF', 'reflectedLight.directSpecular += .12 * lampE * lampF')
+  }
+  material.customProgramCacheKey = () => key + '-matte'
+  material.envMapIntensity = .25
+  return material
+}
+
+// The render and concrete scans are both ochre: take their colour out so each wall's paint shows.
+function greyed(material, keep) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.21,.72,.07))), diffuseColor.rgb, ${keep.toFixed(2)});`)
+  }
+  material.customProgramCacheKey = () => key + '-grey' + keep
+  return material
+}
 
 // Wet cloth catches the cold sky along its edges, so a covered shape never reads as a hole.
 function rimmed(material) {
@@ -78,19 +109,16 @@ function rimmed(material) {
 
 // Cast concrete after years on a quay: uneven faces, knocked-off corners.
 function chipped(source, h) {
-  const split = new TessellateModifier(.24, 4).modify(source)
-  split.deleteAttribute('normal')
-  split.deleteAttribute('uv')
-  const g = mergeVertices(split)
+  // Never weld: each facet keeps its own normal, so edges stay hard like cast stone.
+  const g = new TessellateModifier(.24, 4).modify(source)
   const p = g.attributes.position
   const n = (x, y, z) => Math.sin(x*7.3 + y*5.1) * Math.sin(y*8.7 - z*6.2) * Math.sin(z*7.7 + x*3.9)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
     const bite = y > h - .08 ? Math.max(0, n(x*.7, y, z*.7) - .08)*.2 : 0
-    p.setXYZ(i, x + n(y, z, x)*.01, y - bite, z + n(x, y, z)*.01)
+    p.setXYZ(i, x, y - bite, z)
   }
   g.computeVertexNormals()
-  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
   return g
 }
 
@@ -224,7 +252,7 @@ export function buildBlackout(group, quality = 'medium') {
         // One corrugated curtain. Some were forced: a dark shop shows underneath.
         const gap = rand() < .3 ? .5 + rand()*.75 : 0
         if (gap) windowAt(f, u, y0 + .04, w - .1, gap + .05, 'room')
-        const tall = oh - gap, curtain = new T.PlaneGeometry(w, tall, 8, Math.ceil(tall/.022))
+        const tall = oh - gap, curtain = new T.PlaneGeometry(w, tall, 5, Math.ceil(tall/.022))
         const p = curtain.attributes.position
         for (let i = 0; i < p.count; i++) {
           const up = p.getY(i) + tall/2, rib = (up/.088) % 1
@@ -317,7 +345,8 @@ export function buildBlackout(group, quality = 'medium') {
   function building(b, index) {
     const { x, z, w, d, h } = b
     const key = ['brick','plaster','brick','concrete'][(index + b.tone) % 4]
-    const tint = key === 'brick' ? [0x8b9698,0x737a82,0xa3a6a0][index%3] : key === 'plaster' ? [0x8d8a7c,0x75858a,0x9a8169,0x8a776f][index%4] : 0x8a8a86
+    // Their own paint: red and brown brick; faded blue, dirty white, grey-green and salmon render; raw grey.
+    const tint = key === 'brick' ? [0xb08a86,0x808890,0xa3a6a0][index%3] : key === 'plaster' ? [0x5d7d9c,0xc6c6be,0x67877a,0xa57268][index%4] : 0x82888c
     const arcade = x === relayShutter.x && w === relayShutter.w && Math.abs(z-relayShutter.z) < d/2
     const lo = relayShutter.z - relayShutter.d/2, hi = relayShutter.z + relayShutter.d/2
     if (arcade) {
@@ -408,19 +437,20 @@ export function buildBlackout(group, quality = 'medium') {
     const courses = Math.max(1, Math.round(h/.25)), ch = h/courses
     const rows = Math.max(1, Math.round(deep/.42)), rd = deep/rows
     const bag = (u, y, v, len, tall, wide, tilt, turn) => {
-      const g = new T.SphereGeometry(1, 9, 6), p = g.attributes.position
+      const g = new T.SphereGeometry(1, 8, 6), p = g.attributes.position
       const squash = k => Math.sign(k)*Math.abs(k)**.55
-      const droop = .2 + rand()*.6, lump = rand()*6.3
+      const droop = .5 + rand()*.9, lump = rand()*6.3
       for (let q = 0; q < p.count; q++) {
         const px = squash(p.getX(q)), py = squash(p.getY(q)), pz = squash(p.getZ(q))
         // Tied ends pinch, the fill slumps to one side and the whole bag sags over its neighbours.
         const tie = 1 - .55*Math.max(0, Math.abs(px) - .6)/.4
         const belly = 1 + .16*Math.sin(px*2.6 + lump)
-        p.setXYZ(q, px*len*.55, py*tall*.6*tie*belly - px*px*px*px*tall*.35*droop, pz*wide*.55*tie*belly)
+        // Flat on top where the next one pressed down, slumped at the ends.
+        p.setXYZ(q, px*len*.56, Math.min(py, .72)*tall*.55*tie*belly - px*px*px*px*tall*.35*droop, pz*wide*.6*tie*belly)
       }
       g.computeVertexNormals()
       g.rotateZ(tilt).rotateY(turn + (long ? 0 : Math.PI/2))
-      const shade = [0x8a7a58,0x55503f,0x7d735c,0x46463a,0x6e5c42][(rand()*5)|0]
+      const shade = [0xc2bcae,0x8e8b80,0xd2cab8,0x767568,0xa89a84][(rand()*5)|0]
       add('tarp', g.translate(x + (long ? u : v), y, z + (long ? v : u)), shade)
     }
     for (let j = 0; j < courses; j++) for (let r = 0; r < rows; r++) {
@@ -428,10 +458,10 @@ export function buildBlackout(group, quality = 'medium') {
       if (j < courses-1 && r > 0 && r < rows-1) continue
       let from = -span/2 - rand()*.15*(j%3)
       while (from < span/2 - .2) {
-        const len = Math.min(.46 + rand()*.42, span/2 - from + .06)
+        const len = Math.min(.42 + rand()*.55, span/2 - from + .06)
         const top = j === courses-1
         // Gaps and odd heights break the top line.
-        if (!top || rand() > .22) bag(from + len/2, ch*(j+.46) - (top ? rand()*ch*.35 : 0), (r+.5)*rd - deep/2 + (rand()-.5)*.13,
+        if (!top || rand() > .22) bag(from + len/2, ch*(j+.5) - (top ? rand()*ch*.2 : 0), (r+.5)*rd - deep/2 + (rand()-.5)*.13,
           len, ch*(.82 + rand()*.45), rd*(.85 + rand()*.3), (rand()-.5)*(top ? .3 : .13), (rand()-.5)*.34)
         from += len*.96
       }
@@ -455,7 +485,7 @@ export function buildBlackout(group, quality = 'medium') {
       if (long) g.rotateY(Math.PI/2)
       const u = -span/2 + len*(i+.5)
       g.translate(x + (long ? u : 0), 0, z + (long ? 0 : u))
-      add('concrete', chipped(g, h), [0x6f6c64,0x5c5a54,0x666158][i%3])
+      add('cover', chipped(g, h), [0x6f6c64,0x5c5a54,0x666158][i%3])
       // Faded hazard paint on the crest.
       for (let k = -1; k <= 1; k++) box('trim', x + (long ? u+k*len*.28 : 0), h+.004, z + (long ? 0 : u+k*len*.28), long ? len*.13 : deep*.3, .006, long ? deep*.3 : len*.13, 0x6e5516)
     }
@@ -583,6 +613,31 @@ export function buildBlackout(group, quality = 'medium') {
       for (const s of [-1,1]) rod('iron', f.at(s*(d/2-.05), lo-1.1, .02), f.at(s*(d/2-1), lo, .02), .045, 0x5c5850, 6)
     }
   }
+  // Orchid Row: a night vendor's cart under its awning, a bicycle against the wall, washing overhead.
+  function vendor(x, z) {
+    box('planks', x, .72, z, 1.5, .62, .74, 0x6a7a70, .03)
+    box('cover', x, 1.06, z, 1.62, .07, .84, 0x9a988e, .02)
+    for (const s of [-1,1]) {
+      add('trim', new T.TorusGeometry(.27, .035, 6, 16).translate(x + s*.52, .3, z + .42), 0x55524c)
+      for (const k of [-1,1]) rod('iron', [x+s*.72, 1.08, z+k*.36], [x+s*.72, 2.12, z+k*.36], .022, 0x8a8a86, 5)
+    }
+    const canopy = new T.BoxGeometry(1.9, .04, 1.15, 12, 1, 4), p = canopy.attributes.position
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - .1*Math.abs(Math.sin((p.getX(i)+.95)*Math.PI*1.6)) - p.getZ(i)*.22)
+    canopy.computeVertexNormals()
+    add('tarp', canopy.translate(x, 2.2, z), 0xb0604a)
+    for (const [dx, r] of [[-.4,.17],[.08,.13]]) rod('iron', [x+dx, 1.09, z], [x+dx, 1.09+r*1.7, z], r, 0x9a9c9a, 12)
+  }
+  function bicycle(x, z) {
+    for (const s of [-.52, .52]) add('trim', new T.TorusGeometry(.33, .022, 6, 20).translate(x+s, .35, z), 0x777770)
+    const bb = [x-.05, .33, z], seat = [x-.2, .86, z], head = [x+.38, .84, z]
+    for (const [a, c] of [[[x-.52,.35,z], bb], [bb, seat], [seat, head], [head, bb], [[x-.52,.35,z], seat], [head, [x+.52,.35,z]], [head, [x+.34,1.02,z]]]) rod('iron', a, c, .018, 0x5f7a8a, 5)
+    box('planks', x-.22, .9, z, .24, .05, .1, 0x2a2420, .015)
+    rod('trim', [x+.34, 1.02, z-.2], [x+.34, 1.02, z+.2], .016, 0x999999, 5)
+  }
+  vendor(-23.6, 22.35)
+  bicycle(-26.6, 21.75)
+  washing(add, rod, [-24.9, 3.05, 21.55], [-24.9, 2.9, 27.4])
+
   bridge(-18.4, -15.6, 24, 32)
   bridge(-16.6, -14.4, 9, 17.5)
 

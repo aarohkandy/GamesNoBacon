@@ -3,7 +3,7 @@
 ## Bake
     python3 kit/bake/bake.py afterlight wheelhouse deck quay      # any number of sets, run in parallel
 Output: `kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.json}` (about 1 to 2 MB a set).
-Re-run after the set's geometry or lights change: a mesh whose vertex count differs keeps its live light and warns.
+Re-run after the set's geometry or lights change: a mesh whose vertex count or shape hash differs keeps its live light and warns.
 
 ## Hook up (set owner, Afterlight: sets/index.js)
     cp kit/bake/apply.js  GamesNoBacon/afterlight/src/film/sets/baked.js
@@ -39,6 +39,10 @@ probe grid's irradiance and the hemisphere; people still get both. Meshes are ma
   Rebake only when a light or wall moves.
 - `light('first'|'day')` turns the bake off (only night is baked).
 - People: one THREE.LightProbe, read from a path-traced grid at what the camera looks at.
+
+## Wet ground
+`shadeOnly` (material name regex) + `shade` (0..1): those meshes keep live light and reflections and are only darkened
+by the baked occlusion. `keepEnv: true` keeps the set's own reflection capture. Used on the quay.
 
 ## Strength, per set
 `kit/bake/sets.json`: `skyGain`, `moonGain`, `lampGain` (in the bake), `lamp`, `sky`, `people`, `env`, `fill` (run time).

@@ -41,6 +41,28 @@ function patch(source, uniforms) {
   return material;
 }
 
+// same as export.mjs
+const shapeHash = (a) => { let h = 0; for (let i = 0; i < a.count; i++) h = (Math.imul(h, 31) + Math.round(a.getX(i) * 500) + Math.imul(Math.round(a.getY(i) * 500), 7) + Math.imul(Math.round(a.getZ(i) * 500), 13)) | 0; return h; };
+
+// Wet ground keeps its live light and reflections; the bake only shades it (multiplies, never adds).
+// config.shadeOnly: regex of material names, config.shade: how much of the baked occlusion to apply.
+function shadeOnly(source, uniforms) {
+  const material = source.clone();
+  const compile = source.onBeforeCompile, key = source.customProgramCacheKey();
+  material.defines = { ...source.defines };
+  material.userData = source.userData;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = 'uniform sampler2D bakeAO;\nuniform float bakeShade, bakeOn;\nuniform vec3 bakeAmbient;\n' + shader.fragmentShader
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        irradiance -= lightMapIrradiance;
+        if ( bakeOn > .5 ) irradiance = ( irradiance + bakeAmbient ) * mix( 1., texture2D( bakeAO, vLightMapUv ).r, bakeShade );`);
+  };
+  material.customProgramCacheKey = () => key + '|shade';
+  return material;
+}
+
 async function inflate(response) {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new Uint16Array(bytes.buffer);
@@ -70,15 +92,16 @@ export async function applyBake(set, url, renderer) {
     t.minFilter = T.LinearFilter;
   }
   const uniforms = { bakeSky: { value: sky }, bakeLamp: { value: new T.Vector3() }, bakeSkyScale: { value: bake.scale.sky },
-    bakeAO: { value: ao }, bakeFill: { value: new T.Vector3(...(bake.config.fill ?? [0, 0, 0])) }, bakeOn: { value: 1 } };
+    bakeAO: { value: ao }, bakeShade: { value: bake.config.shade ?? .5 }, bakeAmbient: { value: new T.Color(0) }, bakeFill: { value: new T.Vector3(...(bake.config.fill ?? [0, 0, 0])) }, bakeOn: { value: 1 } };
 
   const wanted = new Map();
   let at = 0;
   for (const m of bake.meshes) {
-    wanted.set(m.id, { count: m.count, at });
+    wanted.set(m.id, { count: m.count, h: m.h, at });
     at += m.count * 2;
   }
   const seen = {}, materials = new Map(), made = [], swapped = [], used = new Set();
+  const shade = bake.config.shadeOnly && new RegExp(bake.config.shadeOnly);
   let missed = 0;
   set.group.updateMatrixWorld(true);
   set.group.traverse(o => {
@@ -87,7 +110,8 @@ export async function applyBake(set, url, renderer) {
     const entry = wanted.get(`${o.name}#${n}`);
     if (!entry) return;
     let geometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
-    if (geometry.attributes.position.count !== entry.count) return void missed++;
+    const P = geometry.attributes.position;
+    if (P.count !== entry.count || (entry.h !== undefined && shapeHash(P) !== entry.h)) return void missed++;
     if (used.has(geometry)) geometry = geometry.clone();
     used.add(geometry);
     if (geometry !== o.geometry) made.push(geometry);
@@ -96,7 +120,8 @@ export async function applyBake(set, url, renderer) {
     geometry.setAttribute('uv1', new T.BufferAttribute(uv, 2, true));
     let material = materials.get(o.material);
     if (!material) {
-      material = patch(o.material, uniforms);
+      const ground = shade?.test(o.material.name);
+      material = (ground ? shadeOnly : patch)(o.material, uniforms);
       material.lightMap = lamp;
       materials.set(o.material, material);
       made.push(material);
@@ -129,6 +154,9 @@ export async function applyBake(set, url, renderer) {
     for (const { color: c, intensity: i } of flames) tint.set(tint.x + c.r * i, tint.y + c.g * i, tint.z + c.b * i);
     return tint.multiplyScalar(gain.lamp / bake.ref.power);
   }
+
+  // The lantern halo sprites read as orange discs pasted behind each lamp: off (material, so set.light can't undo it).
+  set.group.traverse(o => { if (o.isSprite && o.renderOrder === 6 && !bake.config.halos) o.material.visible = false; });
 
   // Live lamps that stand in for baked ones (Crosswind's two nearest): no second helping of diffuse.
   for (const l of set.muted ?? []) l.decay = MARK;
@@ -171,6 +199,8 @@ export async function applyBake(set, url, renderer) {
 
   let on = true;
   const hemiWas = hemis.map(h => h.intensity);
+  // wet ground faces up, so the hemisphere it loses at night is just its sky colour
+  for (const h of hemis) uniforms.bakeAmbient.value.add(h.color.clone().multiplyScalar(h.intensity));
   function night(yes) {
     on = yes;
     uniforms.bakeOn.value = yes ? 1 : 0;
@@ -204,7 +234,7 @@ export async function applyBake(set, url, renderer) {
     dispose?.();
   };
   set.bake = { uniforms, gain, fill: uniforms.bakeFill.value, night, probe, meshes: swapped.length };
-  if (!bake.probes) return set.bake;
+  if (!bake.probes || bake.config.keepEnv) return set.bake;
 
   // Reflections and the faces' fill now come from the lit set.
   const scene = new T.Scene();

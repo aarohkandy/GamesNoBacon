@@ -16,12 +16,14 @@ export const scales = { male: 0.918, female: 1.048 }
 const teams = {
   a: {
     outfit: 'work', colour: 0xe8763c, scarf: 0x5e2618, cap: 0x55422f, masked: [true, true, false],
-    top: ['leather', 'leather', 'wool'], coat: [0x563a28, 0x3c2e27, 0x4f4c42], legs: [0x4a443c, 0x3a3d45, 0x57483a],
+    top: ['leather', 'leather', 'wool'], coat: [0x4a2a18, 0x241f1c, 0x44462c], legs: [0x24262c, 0x4c3e2a, 0x1e2634],
+    boots: [0.5, 0.36, 0.28], belt: 0x120e0a,
     tilt: [[0.07, 0.09], [0.02, -0.1], [0.05, -0.04]],
   },
   b: {
     outfit: 'coat', colour: 0x93c4c0, scarf: 0x1e3a40, cap: 0x23262e, masked: [true, false, true],
-    top: ['wool', 'wool', 'wool'], coat: [0x565d68, 0x6a604a, 0x39455e], legs: [0x3b3d42, 0x45403a, 0x2e3340],
+    top: ['wool', 'wool', 'wool'], coat: [0x222e48, 0x4a3f28, 0x27282d], legs: [0x56544e, 0x2a231e, 0x474d5a],
+    boots: [0.2, 0.2, 0.22], belt: 0x6e4522,
     tilt: [[0.03, -0.07], [0.02, 0.1], [0.08, 0.02]],
   },
 }
@@ -244,7 +246,8 @@ function build(team, sex, variant) {
   }
   const eye = joint('eye_L')
   for (const mesh of worn) {
-    const slot = mesh.material.name.replace(/_(coat|work)_(male|female)$/, '')
+    // The work jacket's waist tape serves as the strikers' belt.
+    const slot = mesh.name === 'tape_waist' ? 'trim' : mesh.material.name.replace(/_(coat|work)_(male|female)$/, '')
     if (hidden.has(slot)) continue
     const geometry = flat(mesh, bones, mesh.skeleton, slot === 'skin' || slot === 'brows' ? faces[variant] : null)
     if (slot.startsWith('cap_')) {
@@ -260,7 +263,7 @@ function build(team, sex, variant) {
       if (slot === 'trim') paint(geometry, 0xffffff)
       else fold(geometry, slot, points)
       const material = slots.get(slot)?.material ?? (slot === 'trousers' ? cloth('trousers', 'wool', look.legs[variant])
-        : slot === 'trim' ? cloth('belt', 'leather', 0x2b1d12) : cloth(slot + '_' + team, look.top[variant], look.coat[variant]))
+        : slot === 'trim' ? cloth('belt', 'leather', look.belt) : cloth(slot + '_' + team, look.top[variant], look.coat[variant]))
       add(slot, geometry, material)
     } else {
       if (slot === 'hair') {
@@ -291,7 +294,10 @@ function build(team, sex, variant) {
       if (slot === 'hair' || slot === 'brows') material.color.setRGB(...hairs[variant])
       // Eyes sit in the shade of the brim.
       if (slot === 'eyes' && tilt) material.color.multiplyScalar(0.55)
-      if (slot === 'boots') material.roughness = 0.42
+      if (slot === 'boots') {
+        material.roughness = 0.42
+        material.color.setRGB(...look.boots)
+      }
       add(slot, geometry, material)
     }
   }
@@ -320,7 +326,7 @@ function build(team, sex, variant) {
   for (const mesh of parent.children) {
     if (!(mesh instanceof THREE.SkinnedMesh)) continue
     const bare = /^human\/(skin|eyes|hair|brows)$/.test(mesh.name) || mesh.material.name === 'bare hands'
-    lift(mesh.material, bare ? 0.07 : 0.3)
+    lift(mesh.material, bare ? 0.1 : 0.08)
   }
   // Narrower and broader heads.
   skeleton.bones[bones.get('head')].scale.set(...[[1, 1, 1], [0.93, 1.03, 0.97], [1.05, 0.97, 1.02]][variant])

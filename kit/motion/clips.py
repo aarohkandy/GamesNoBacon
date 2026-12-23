@@ -21,7 +21,7 @@ CLIPS = {
     # Parallax
     "dark_idle":   dict(bvh=("InTheDark", "ID"), loop=True, len=(5, 10), curl=(.1, .1), arms=.3),
     "dark_walk":   dict(bvh=("InTheDark", "FW"), loop=True, len=(1, 3.4), move=F, curl=(.1, .1), arms=.35, level=True),
-    "grope_walk":  dict(bvh=("InTheDark", "FW"), loop=True, len=(1, 3.4), move=F, curl=(.05, .05)),
+    "grope_walk":  dict(bvh=("InTheDark", "FW"), loop=True, len=(1, 3.4), move=F, curl=(.05, .05), arms=.62),
     # CMU. ref = a standing moment of the same take, so these share the origin where the person stood
     "sit_down":    dict(cmu=("113_15", .9, 3.6), ref=.2),
     "sit":         dict(cmu=("113_15", 3.0, 5.0), ref=.2, loop=True, len=(1.2, 1.9)),

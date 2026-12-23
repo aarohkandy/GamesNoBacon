@@ -48,8 +48,13 @@ export async function wearHead(name, model, load) {
     m.name = m.name.replace(/^(brows|lashes)_/, 'my$1_'); // its own ribbons: skin.js must not regrow them
   }
 
+  // every head is authored on sil's skeleton: carry it up or down to this body's head bone
   model.updateMatrixWorld(true);
+  const top = model.getObjectByName('head');
+  const d = top.getWorldPosition(new T.Vector3()).sub(new T.Vector3(0, 1.5984, .0494));
+  head.position.add(d); // moves its eye and jaw bones; the meshes get the same shift when bound
   head.updateMatrixWorld(true);
+  const shift = new T.Matrix4().makeTranslation(d.x, d.y, d.z);
   for (const o of model.getObjectsByProperty('isMesh', true)) {
     if (OLD.test(o.name) || /^(hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent();
     else if (/^skin_/.test(o.material.name)) behead(o);
@@ -61,17 +66,17 @@ export async function wearHead(name, model, load) {
     bone.position.copy(bone.parent.worldToLocal(to.getWorldPosition(new T.Vector3())));
     bone.updateMatrixWorld(true);
   }
-  const top = model.getObjectByName('head'), jaw = head.getObjectByName('jaw');
+  const jaw = head.getObjectByName('jaw');
   if (jaw) top.attach(jaw);
   for (const mesh of meshes) {
     if (mesh.name === 'hair' && groomFile) continue; // export-time cards, only a fallback without a groom
     const bones = mesh.skeleton.bones.map(b => model.getObjectByName(b.name) ?? b);
     model.add(mesh);
-    mesh.bind(new T.Skeleton(bones), mesh.bindMatrix);
+    mesh.bind(new T.Skeleton(bones), shift.clone().multiply(mesh.bindMatrix));
   }
   if (groomFile) {
     const groom = groomFile.scene.clone();
-    groom.position.set(0, 1.5963, .0557);
+    groom.position.set(0, 1.5963, .0557).add(d);
     model.add(groom);
     model.updateMatrixWorld(true);
     top.attach(groom);
@@ -79,15 +84,20 @@ export async function wearHead(name, model, load) {
   return {hair};
 }
 
-/** After skin.js: the mouth falls to black, only the front upper teeth catch a soft hint. */
+/** After skin.js: dim inside the mouth, the front upper teeth read, the tongue a dull red. */
 export function finishTeeth(model) {
   model.traverse((/** @type {any} */ o) => {
-    if (!o.isMesh || !/^teeth_/.test(o.material.name)) return;
+    if (!o.isMesh) return;
+    if (/^tongue_/.test(o.material.name)) { o.material.color.setRGB(.11, .035, .033); o.material.roughness = .55; }
+    if (!/^teeth_/.test(o.material.name)) return;
     const g = o.geometry = o.geometry.clone(), p = g.attributes.position;
     const box = new T.Box3().setFromBufferAttribute(p), mid = (box.min.y + box.max.y) / 2, colour = [];
+    const centre = (box.min.x + box.max.x) / 2, half = (box.max.x - box.min.x) / 2;
     for (let i = 0; i < p.count; i++) {
-      const k = (p.getY(i) > mid ? .75 : .2) * (.06 + .94 * T.MathUtils.smoothstep(p.getZ(i), box.max.z - .022, box.max.z));
-      colour.push(k, k * .96, k * .9);
+      const k = (p.getY(i) > mid ? 1 : .35) * (.06 + .94 * T.MathUtils.smoothstep(p.getZ(i), box.max.z - .022, box.max.z));
+      // never paper white: dimmed, warm, and falling off into the mouth corners
+      const lit = .6 * k * (1 - .6 * T.MathUtils.smoothstep(Math.abs(p.getX(i) - centre) / half, .35, 1));
+      colour.push(lit, lit * .94, lit * .84);
     }
     g.setAttribute('color', new T.Float32BufferAttribute(colour, 3));
     Object.assign(o.material, {vertexColors:true, roughness:.4, envMapIntensity:.15, needsUpdate:true});

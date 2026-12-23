@@ -22,7 +22,9 @@ game, sets = args[0], args[1:]
 def one(name):
     # "KIND=blender" in the command is what makes farm.py queue it with the Blender jobs
     r = subprocess.run([sys.executable, os.path.join(here, "..", "farm.py"), "run", game, "--timeout", "1500", "--",
-                        "env", "KIND=blender", "BAKE_CFG=" + cfg, "bash", os.path.join(here, "job.sh"), game, name, views], capture_output=True, text=True)
+                        "env", "KIND=blender", "BAKE_CFG=" + cfg, "bash", os.path.join(here, "job.sh"), game, name, views,
+                        # named so farm.py ships today's copy (job.sh ignores them)
+                        os.path.join(here, "sets.json"), os.path.join(here, "views.json")], capture_output=True, text=True)
     lines = r.stdout.splitlines()
     keep = [l for l in lines if l.startswith(("export", "albedo", "before:", "after:", "farm:")) or l.endswith("done") or "packed" in l or "Error" in l]
     print(f"=== {name} {'ready' if r.returncode == 0 else 'FAILED'}\n" + "\n".join(keep if r.returncode == 0 else lines[-30:] + [r.stderr[-800:]]), flush=True)

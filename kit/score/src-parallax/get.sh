@@ -1,3 +1,5 @@
+#!/bin/bash
+# Once, on the render server: the sounds this score adds to ../src/fetch.sh, from their official sources.
 set -e
 mkdir -p ~/gamesnobacon/score-parallax/{src,own,licences,out}
 cd ~/gamesnobacon/score-parallax
@@ -11,4 +13,6 @@ git -C VCSL checkout -q
 cp VCSL/LICENSE ../licences/VCSL-LICENSE.txt
 curl -sS https://zenodo.org/api/records/1193957 > vocalset.json
 python3 -c "import json;d=json.load(open('vocalset.json'));m=d['metadata'];print(m['title'],m.get('license'),[(f['key'],f['size'],f['checksum']) for f in d['files']])"
-echo DONE1
+# the 80 VocalSet takes we use, pulled one by one out of the 2 GB zip
+HERE=~/gamesnobacon/score-parallax
+python3 "$HERE/src/rz.py" "$HERE/src/vocal-list.txt"

@@ -1,3 +1,4 @@
+// @ts-nocheck (copy of kit/sound/space.js, which is plain JS)
 // Places and bodies in sound, on plain Web Audio. See README.md for hookup. Nobody has listened to it yet.
 //   const space = createSpace(ctx, out, {base})   space.scene('quay')   space.listener(camera)
 //   space.step('stone', {own:true})   space.person({surface:'wood'}).update([x,y,z], dt)

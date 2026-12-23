@@ -14,6 +14,9 @@ const loader = new GLTFLoader();
 const files = new Map();
 const load = url => files.get(url) ?? files.set(url, loader.loadAsync(url)).get(url);
 const clamp = T.MathUtils.clamp, damp = T.MathUtils.damp;
+/** @type {[string, (v:number) => number][]} */
+const lidRest = ['Left', 'Right'].flatMap(side => [
+  ['eyeBlink' + side, v => Math.max(v, .2)], ['eyeSquint' + side, () => .15], ['eyeWide' + side, () => 0]]);
 const forward = new T.Vector3(), aim = new T.Vector3(), point = new T.Vector3(), gaze = new T.Vector3();
 const delta = new T.Quaternion(), parent = new T.Quaternion(), turn = new T.Quaternion();
 const euler = new T.Euler(0, 0, 0, 'YXZ');
@@ -164,6 +167,8 @@ export async function createActor(name, {silhouette = false} = {}) {
       layered.forEach((b, i) => b.quaternion.copy(rest[i]));
       mixer.update(still ? 0 : dt);
       layered.forEach((b, i) => rest[i].copy(b.quaternion));
+      // the take's own nods, drift, breath and glances (kit/lips); they replace the made-up ones
+      const cue = lips.motion?.(speech, dt), directed = Boolean(speech && cue);
       const facing = root.rotation.y, speaking = Boolean(speech) || mouth > .02 || loud > .05;
       root.updateWorldMatrix(true, true);
       this.head(point);
@@ -189,7 +194,8 @@ export async function createActor(name, {silhouette = false} = {}) {
         if (Math.abs(yaw) > 2.1) yaw = pitch = 0; // behind the shoulder: do not owl round
         else {
           target = gaze.copy(look);
-          if (away > 0 && !still) target.addScaledVector(forward, -.1).add(aim.set(forward.z * awayX, awayY, -forward.x * awayX).multiplyScalar(reach * .6));
+          if (cue) target.add(aim.set(forward.z * cue.gazeX, cue.gazeY, -forward.x * cue.gazeX).multiplyScalar(reach));
+          if (away > 0 && !still && !directed) target.addScaledVector(forward, -.1).add(aim.set(forward.z * awayX, awayY, -forward.x * awayX).multiplyScalar(reach * .6));
         }
       }
       // eyes go first (skin.js aims them at once); the head eases after, in and out
@@ -206,7 +212,7 @@ export async function createActor(name, {silhouette = false} = {}) {
       swing(bones.thighL, facing, 0, 0, -shift * .022);
       swing(bones.thighR, facing, 0, 0, -shift * .022);
       swing(bones.waist, facing, -shift * .02, 0, -shift * .028);
-      swing(bones.chest, facing, 0, -breath * .018 - inhale * .03, 0);
+      swing(bones.chest, facing, 0, -breath * .018 - (cue ? cue.breath : inhale) * .03, 0);
       swing(bones.shoulderL, facing, 0, 0, breath * .022);
       swing(bones.shoulderR, facing, 0, 0, -breath * .022);
       // arms hang and follow the weight a beat behind, never as a mirrored pair
@@ -222,27 +228,27 @@ export async function createActor(name, {silhouette = false} = {}) {
       jaw = damp(jaw, open, open > jaw ? 40 : 20, dt);
       stress = damp(stress, open > .7 ? 1 : 0, 6, dt);
 
-      const nod = stress * .03 + jaw * .012 * Math.sin(time * 7.3);
+      const nod = directed ? 0 : stress * .03 + jaw * .012 * Math.sin(time * 7.3);
       const tilt = (speaking ? .012 : .035) * Math.sin(time * .29 + phase) + shift * .012 + habit[2] * .035;
       swing(bones.neck, facing, headYaw * .35, headPitch * .35 + breath * .006, tilt * .4);
-      swing(bones.head, facing, headYaw * (bones.neck ? .5 : .85), headPitch * .6 + nod, tilt * .6);
+      swing(bones.head, facing, headYaw * (bones.neck ? .5 : .85) + (cue?.yaw ?? 0), headPitch * .6 + nod + (cue?.pitch ?? 0), tilt * .6 + (cue?.roll ?? 0));
 
       for (const eye of eyes) swing(eye, facing, clamp(yaw - headYaw, -.22, .22) + dartX, clamp(pitch - headPitch, -.15, .15) + dartY);
       // a talking jaw, not a yawning one; a take's own curves replace it
       const talk = speech ? 0 : jaw * .65;
       if (face) {
         face.update(dt, {mood, mouth:talk, look:target, still});
-        // the squint morphs stack on the lowered lids and shut the eyes
-        for (const mesh of faces) for (const key of ['eyeSquintLeft', 'eyeSquintRight']) {
-          const i = mesh.morphTargetDictionary[key];
-          if (i !== undefined) mesh.morphTargetInfluences[i] *= .4;
-        }
       } else plainFace(dt, mood, talk, still);
       if (!speech) {
         if (round && jaw > .02) morph('mouthPucker', jaw * .3, true);
         if (stress > .02) morph('browInnerUp', stress * .22, true);
       }
-      inhale = lips.apply(speech, dt).breath; // last: it reads what is on the face as what lies underneath
+      inhale = lips.apply(speech, dt).breath; // reads what is on the face as what lies underneath
+      // the eyes have the last word: wide-open lids read as a doll, stacked squints shut them
+      if (face) for (const mesh of faces) for (const [key, rest] of lidRest) {
+        const i = mesh.morphTargetDictionary[key], v = mesh.morphTargetInfluences;
+        if (i !== undefined) v[i] = rest(v[i]);
+      }
     },
     dispose() {
       mixer.stopAllAction();

@@ -4,6 +4,8 @@ import bpy, sys, os, zlib, struct, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 import strands
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 role = sys.argv[sys.argv.index('--') + 1]
 m, v = neutral(role)
 OFF = np.array((0, 159.63, 5.57))  # ICT cm -> body skeleton (cm, glTF axes): eye centres meet eye_L / eye_R
@@ -14,6 +16,31 @@ def Bg(a): return (a[0], -a[2], a[1])
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
+
+def body_neck():
+    """this person's own neck (body GLB head_skin + neck stub), in head space (ICT cm), as a BVH"""
+    bpy.ops.import_scene.gltf(filepath=f'{ict.ROOT}/body/{role}.glb')
+    rig = next(o for o in sc.collection.all_objects if o.type == 'ARMATURE')
+    gl = lambda p: np.array((p[0], p[2], -p[1]))  # Blender Z-up back to glTF Y-up
+    d = gl(rig.matrix_world @ rig.data.bones['head'].head_local) - np.array((0, 1.5984, .0494))  # heads are built on sil
+    V, F = [], []
+    for o in sc.collection.all_objects:
+        if o.type == 'MESH' and o.name.split('.')[0] in ('head_skin', 'body'):
+            n = len(V)
+            V += [tuple((gl(o.matrix_world @ q.co) - d) * 100 - OFF) for q in o.data.vertices]
+            F += [[n + i for i in f.vertices] for f in o.data.polygons]
+    for o in list(sc.collection.all_objects): bpy.data.objects.remove(o)
+    return BVHTree.FromPolygons(V, F)
+
+def fit_neck(P):
+    """below the jaw the skin moves onto this body's neck, so collars sit where they were fitted"""
+    t = smooth(-8.0, -10.6, P[:, 1])
+    for i in np.nonzero(t > 0)[0]:
+        loc, nor, _, dist = NECK.find_nearest(Vector(P[i].tolist()))
+        if loc is not None and dist < 6: P[i] += t[i] * (np.array(loc + nor * .15) - P[i])
+    return P
+
+NECK = body_neck()
 
 # ---- morph names
 ARK = {}
@@ -140,8 +167,7 @@ for part in ('face', 'head'):
     save(half(read_png(out(role, part + '_height.png')), 2048), f'head_{role}_{part}_height', jpg=False)
 
 # ---- skin (face + back head stay ONE mesh: two meshes shade with a hard seam at the hairline)
-fids, ffaces, fuvs, _ = m.part('M_Face')
-face_set = set(fids.tolist())
+
 
 def cut(ids, faces, uvs, test):
     nf, nu, k = [], [], 0
@@ -151,20 +177,64 @@ def cut(ids, faces, uvs, test):
     used = sorted({i for f in nf for i in f}); r = {o: n for n, o in enumerate(used)}
     return ids[used], [[r[i] for i in f] for f in nf], np.array(nu)
 
+def under_collar(p): return p[1] > -11.6  # the body's skin ends at neck_01, inside the collar
+fids, ffaces, fuvs = cut(*m.part('M_Face')[:3], under_collar)
+face_set = set(fids.tolist())
 ids, faces, uvs, _ = m.part('M_BackHead')
-ids, faces, uvs = cut(ids, faces, uvs, lambda p: p[1] > -13.0)  # open ring tucked under the collar
+ids, faces, uvs = cut(ids, faces, uvs, under_collar)
 keep = set(ids.tolist()) & face_set
 P, faces, uvs, deltas, jd, rep = cluster(ids, faces, uvs, .85, keep)
 at = {int(i): n for n, i in enumerate(fids)}
 new = [i for i in range(len(P)) if int(rep[i]) not in keep]
 remap = np.array([at.get(int(rep[i]), -1) if int(rep[i]) in keep else -1 for i in range(len(P))])
 remap[new] = np.arange(len(new)) + len(fids)
-allP = np.concatenate([v[fids], P[new]])
+allP = fit_neck(np.concatenate([v[fids], P[new]]).astype(float))
 alljd = np.concatenate([jawd[fids], jd[new]])
 alld = {a: np.concatenate([d[fids], deltas[a][new]]) for a, d in DELTA.items()}
 make('head', allP, ffaces + [[int(remap[i]) for i in f] for f in faces], np.concatenate([fuvs, uvs]), skinmat['face'], alld, weights(allP, alljd), skinmat['head'], len(ffaces))
 
-tm = material(f'teeth_{role}', None, rough=.25); tm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.24, .20, .15, 1)
+
+def scarf(P):
+    """a knit collar over the join between head and body"""
+    ring = P[(np.abs(P[:, 1] + 9.6) < .6)]
+    cz = (ring[:, 2].max() + ring[:, 2].min()) / 2
+    rx, rz = np.abs(ring[:, 0]).max(), (ring[:, 2].max() - ring[:, 2].min()) / 2
+    n, rows = 56, [(-9.3, .02), (-8.9, .42), (-9.25, .72), (-10.0, .55), (-10.7, .85), (-11.5, .75), (-12.3, 1.05), (-13.2, 1.4), (-14.6, 1.9), (-16.4, 2.4)]
+    th = np.arange(n) / n * 2 * np.pi
+    V = []
+    for k, (yy, out_) in enumerate(rows):
+        fold = .16 * np.sin(3 * th + 1.7 * k) + .09 * np.sin(8 * th - 2.3 * k)
+        x = np.sin(th) * (rx + out_ + fold); z = cz + np.cos(th) * (rz + out_ + fold) + .55 * max(0, -11.5 - yy) * np.clip(np.cos(th), 0, 1)  # follow the chest forward
+        y = yy + ROLES[role].get('scarfup', 0) * max(0, 1 - k / 6) - .75 * np.clip(np.cos(th), 0, 1) ** 2 * max(0, 1 - k / 5) + .12 * np.sin(5 * th + k)
+        V.append(np.stack([x, y, z], 1))
+    V = np.concatenate(V)
+    F = [[k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i] for k in range(len(rows) - 1) for i in range(n)]
+    cloth = material(f'scarf_{role}', None, rough=.92)
+    cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*ROLES[role].get('scarf', (.02, .022, .025)), 1)
+    make('scarf', V, F, np.zeros((len(F) * 4, 2)), cloth, {}, weights(V, np.zeros(len(V))))
+
+scarf(allP)
+
+def headscarf():
+    """cloth over the skull from a little behind the hairline, tied at the nape: the face stays open"""
+    ids, faces, _, _ = m.part('M_Face', 'M_BackHead')
+    P = v[ids]; by = brow_y(v)
+    h = hairline(P, by) - 1.1 - .35 * np.sin(P[:, 0] * 1.3) * np.sin(P[:, 2] * .9)
+    on = (h > 0) & (P[:, 1] > -3.0)
+    sel = [f for f in faces if all(on[i] for i in f)]
+    used = sorted({i for f in sel for i in f}); r = {o: n for n, o in enumerate(used)}
+    Q = P[used].astype(float)
+    c = np.array((0, 4.0, 0)); d = Q - c; d /= np.linalg.norm(d, axis=1)[:, None]
+    fold = .18 * np.sin(Q[:, 0] * 1.9 + Q[:, 1]) * np.sin(Q[:, 2] * 1.4 - Q[:, 1] * .7)
+    Q += d * (.55 + .5 * smooth(.0, 3.0, h[used]) + fold)[:, None]
+    cloth = material(f'headscarf_{role}', None, rough=.95)
+    cloth.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*ROLES[role]['headscarf'], 1)
+    F = [[r[i] for i in f] for f in sel]
+    make('headscarf', Q, F, np.zeros((sum(map(len, F)), 2)), cloth, {}, weights(Q, np.zeros(len(Q))))
+
+if 'headscarf' in ROLES[role]: headscarf()
+
+tm = material(f'teeth_{role}', None, rough=.25); tm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.45, .40, .32, 1)
 gm = material(f'tongue_{role}', None, rough=.35); gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.16, .045, .05, 1)
 MOLARS = [(17039, 17606), (18679, 19246), (19247, 19813), (20884, 21450)]
 for name, mat, mats, cell in (('teeth', tm, 'M_Teeth', 0), ('tongue', gm, 'M_GumsTongue', .5)):
@@ -219,7 +289,15 @@ skin_ids = m.part('M_Face', 'M_BackHead')[0]
 L_ = strands.lashes(m, v)
 L_ = L_[L_[:, 0, 1] > v[LM[36:48], 1].mean()][::3]  # upper lids only: the lower row read as a dotted line
 ribbons('lashes', L_[:, [0, 2, 3, 5]], .035, .004, flat(f'lashes_{role}', (.018, .010, .008), .5), lash_ids, up=np.array((0, .3, 1.0)))
-ribbons('brows', strands.brows(m, v, count=850, K=3), .05, .008, flat(f'brows_{role}', ROLES[role]['brow'], .9), skin_ids)
+def brow_shape(B_):
+    """each person's own line: (arch at the middle, drop at the tail), cm"""
+    arch, tail = ROLES[role].get('browline', (0, 0))
+    u = np.clip((np.abs(B_[..., 0]) - 1.0) / 4.5, 0, 1)
+    B_[..., 1] += arch * np.sin(np.pi * u) - tail * u * u
+    B_[..., 2] += .03
+    return B_
+
+ribbons('brows', brow_shape(strands.brows(m, v, count=850, K=3)), .05 * ROLES[role].get('browk', 1), .008, flat(f'brows_{role}', ROLES[role]['brow'], .9), skin_ids)
 
 def hair_texture():
     R = np.random.default_rng(8); H, W, S = 512, 512, 8

@@ -8,7 +8,7 @@
   farm.py mirror                           the background uploader (starts by itself)
   farm.py setup --box render-2             once per new box (seeded from GitHub)
 Options (before --): --out DIR, --no-build, --timeout SECONDS, --box NAME, --cores N, --scale F.
-Each job goes to the box with the most free cores. Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
+render-2 is filled first. Short shots have their own places. Jobs queue by kind; time limits start after the wait. A folder argument over 20 MB sends only its scripts: name the data files you need.
 A background loop keeps a copy of the working tree on the box: code within seconds, big binaries last (taken from
 GitHub when the box can). Jobs never wait for it; your latest small files and the files you name go with the job,
 and the job prints what is still uploading. Commands run at the SAME absolute paths as on the Mac, where you stand
@@ -30,7 +30,27 @@ BOXES = {
     "render-2": ("HOMEBASE-RG", 100, "32-79", "0-79", (0, 2), {"browser": 8, "run": 8, "sim": 1, "blender": 2}),
 }
 if time.time() < time.mktime((2026, 12, 22, 18, 45, 0, 0, 0, -1)):  # until then voices own cores 0-39 of render-2
-    BOXES["render-2"] = ("HOMEBASE-RG", 100, "40-79", "40-79", (40, 1), {"browser": 4, "run": 4, "sim": 1, "blender": 1})
+    BOXES["render-2"] = ("HOMEBASE-RG", 100, "40-79", "40-79", (40, 1), {"browser": 8, "run": 6, "sim": 1, "blender": 1})
+
+
+# extra browser places that only short single pictures may take, so nobody waits long for one frame
+EXPRESS = {"render-2": 4, "render-1": 0}
+
+
+def short(mode, cmd, limit):
+    """A shot that will be over in about a minute and a half: a tight --timeout, or the same script ran that fast."""
+    if mode != "shot":
+        return False
+    if limit <= 150:
+        return True
+    script = next((os.path.basename(t) for t in cmd if t.endswith((".mjs", ".js", ".py"))), None)
+    try:
+        with open(os.path.join(STATE, "farm.log"), errors="replace") as f:
+            runs = [int(m.group(1)) for line in f if script and " shot " in line and script in line
+                    for m in [re.search(r" rc=0 .* run=(\d+)s ", line)] if m][-5:]
+    except OSError:
+        return False
+    return bool(runs) and sorted(runs)[len(runs) // 2] < 90
 
 
 def core_count(spec):
@@ -77,8 +97,8 @@ Module._load = function (...a) {
     const launch = c.launch.bind(c), persist = c.launchPersistentContext.bind(c)
     c.__farm = true; c.launchPersistentContext = (d, o = {}) => persist(d, small(fix(o)))
     c.launch = async (o = {}) => {
-      const b = await launch(fix(o)), page = b.newPage.bind(b), ctx = b.newContext.bind(b)
-      b.newPage = o => page(small(o)); b.newContext = o => ctx(small(o))
+      const b = await launch(fix(o)), ctx = b.newContext.bind(b)
+      b.newContext = o => ctx(small(o))  // browser.newPage goes through here too: wrapping it as well scales twice
       return b
     }
   }
@@ -294,8 +314,19 @@ def mirror_step(box, state, asked):
     if not todo:
         state["clean"] = time.time()
         return bool(gone)
+    # big game assets would wait for ever behind small files that keep changing: every step takes one, newest first
+    games = sorted((p for p in todo if p.startswith("GamesNoBacon/") and now[p][1] > SMALL), key=lambda p: -now[p][0])
+    new = [p for p in games if asked.get(p) != now[p]]
+    if new:
+        have = box_has(box, new)
+        for p in new:
+            asked[p] = now[p]
+            if p in have:
+                sent[p] = now[p]
+    extra = [p for p in games if sent.get(p) != now[p]][:1]
+    todo = [p for p in todo if p not in games]
     big = [p for p in todo if now[p][1] > SMALL and asked.get(p) != now[p]]
-    if big and now[todo[0]][1] > SMALL:  # small files are out; ask what need not be uploaded at all
+    if big and not extra and now[todo[0]][1] > SMALL:  # small files are out; ask what need not be uploaded at all
         have = box_has(box, big)
         for p in big:
             asked[p] = now[p]
@@ -308,6 +339,11 @@ def mirror_step(box, state, asked):
             break
         batch.append(p)
         size += now[p][1]
+    # a file still being written would cut the archive short: leave it for the next round
+    batch = [p for p in batch + extra if time.time() - now[p][0] / 1e9 > 2]
+    if not batch:
+        time.sleep(1)
+        return True
     r = ssh(box, """set -e; B=$HOME/gamesnobacon; S=$(mktemp -d $B/stage.XXXXXX); mkdir -p $B/live
 tar -xzf - -C $S; rsync -a $S/ $B/live/; rm -rf $S""", data=tarball({p: os.path.join(GB, p) for p in batch}), tries=1)
     if r.returncode:
@@ -362,9 +398,9 @@ def mirror():
                 except Exception as e:  # box asleep or network gone: wait, never wake it from here
                     print(time.strftime("%H:%M:%S"), box, "mirror:", e, flush=True)
                     down[box] = time.time() + 30
+            if os.path.getmtime(__file__) != born:
+                return  # the next job starts the new code
             if not more:
-                if os.path.getmtime(__file__) != born:
-                    return
                 time.sleep(10)
 
 
@@ -462,31 +498,26 @@ def mpfb_missing(box):
 
 
 def pick_box(kind):
-    """The box with the most free cores for this kind of job. A box whose disk is nearly full gets nothing."""
+    """render-2 while it has a free place, then render-1, then whichever queue is shortest for its size."""
     ask = (f"systemctl list-units 'farm-{kind}-*' --state=active,activating --no-legend | wc -l; "
-           "df --output=avail -k / | tail -1; pgrep -fc '^/blender-real/' ; grep '^cpu[0-9]' /proc/stat; sleep 1; grep '^cpu[0-9]' /proc/stat")
-    best = None
-    for box, cfg in BOXES.items():
+           "df --output=avail -k / | tail -1; pgrep -fc '^/blender-real/'")
+    waiting = []
+    for box in sorted(BOXES, reverse=True):  # render-2 first
         if not ready(box) or (kind == "blender" and mpfb_missing(box)):
             continue
         r = ssh(box, ask, tries=1)
-        if r.returncode:
+        lines = r.stdout.decode().split()
+        if len(lines) < 3:
             continue  # asleep or unreachable: only woken if nothing else answers
-        lines = r.stdout.decode().splitlines()
         jobs, free, blenders = map(int, lines[:3])
+        limits, (_, bn) = BOXES[box][5], BOXES[box][4]
         if free < 1500000:
             print(f"farm: WARNING {box} has {free / 1e6:.1f} GB of disk free, not sending work there")
-            continue
-        lo, hi = map(int, (cfg[2] if kind == "browser" else cfg[3]).split("-"))
-        half = (len(lines) - 3) // 2
-        ticks = [[int(x) for x in l.split()[1:9]] for l in lines[3:]]
-        idle = sum((b[3] - a[3]) / max(1, sum(b) - sum(a)) for a, b in list(zip(ticks[:half], ticks[half:]))[lo:hi + 1])
-        # a job that just started has not loaded the cores yet, so each one running counts against the box too
-        # a long render inside a test job holds a Blender place too
-        rank = (jobs < cfg[5][kind] and (kind != "blender" or blenders < cfg[4][1]), idle - 4 * jobs)
-        if best is None or rank > best[0]:
-            best = rank, box
-    return best[1] if best else "render-1"
+        elif jobs < limits[kind] and (kind != "blender" or blenders < bn):  # a test job may hold a Blender place
+            return box
+        else:
+            waiting.append((jobs / max(1, limits[kind]), box))
+    return min(waiting)[1] if waiting else "render-1"
 
 
 SETUP = r"""set -e
@@ -526,7 +557,7 @@ def main():
     head, tail = argv[:cut], argv[cut + 1:]
     opt = {"--out": None, "--timeout": None, "--box": None,
            "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None, "--cores": None,
-           "--scale": "0.6667"}
+           "--scale": None}
     build, pos = mode in ("shot", "clip"), []
     while head:
         a = head.pop(0)
@@ -592,7 +623,13 @@ def main():
     blender = mode == "bake" or any("lender" in t for t in cmd)
     kind = "browser" if mode in ("shot", "clip") else "sim" if mode == "sim" else "blender" if blender else "run"
     t0 = time.time()
-    # three preparations at a time: scanning and packing is the only real work this Mac does
+    box = box or pick_box(kind)
+    _, weight, webcores, allcores, (blo, bn), limits = BOXES[box]
+    if not limits[kind]:
+        die(f"{box} does not take {kind} jobs")
+    wake(box)
+    state = current_mirror(box)
+    # three at a time for scanning and packing only, the real work this Mac does; uploads run side by side
     gates = [open(os.path.join(STATE, f".prep{i}"), "w") for i in range(3)]
     while True:
         for gate in gates:
@@ -605,12 +642,7 @@ def main():
             time.sleep(2)
             continue
         break
-    box = box or pick_box(kind)
-    _, weight, webcores, allcores, (blo, bn), limits = BOXES[box]
-    if not limits[kind]:
-        die(f"{box} does not take {kind} jobs")
-    wake(box)
-    state = current_mirror(box)
+    t_gate = time.time()
     now = scan(game, blender)
     inputs = externals([cmd[4]] if mode == "clip" else cmd, cwd, now)
     if inside(cwd, "/private"):  # small data files beside the script, read by relative name
@@ -640,16 +672,26 @@ def main():
     limit = int(opt["--timeout"] or {"shot": 600, "run": 1800, "clip": 1800, "bake": 1800, "sim": 1200}[mode])
     R = "/dev/shm/gamesnobacon"  # RAM disk: job folders must not fill the small system disk
     J = f"{R}/jobs/{job}"
+    # short stills are for judging looks; long playthroughs pay for every pixel in software, so they draw fewer
+    quick = short(mode, cmd, limit)
+    scale = float(opt["--scale"] or (1 if mode == "clip" else 0.6667 if quick else 0.4444))
+    if kind == "browser":
+        print(f"farm: frames at {scale:.0%} of the viewport" + ("" if scale >= 1 else " (--scale 1 for full size)"), flush=True)
     lines = [f"mkdir -p {shlex.quote(cwd)}; cd {shlex.quote(cwd)} || exit 91",
              "export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH",
              "export FARM_CHROME=$(ls $HOME/gamesnobacon/pw/chromium-*/chrome-linux64/chrome | sort -V | tail -1)",
-             f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs FARM_SCALE={float(opt['--scale'])}",
+             f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs FARM_SCALE={scale}",
              *forwarded_env(inputs, cwd, cmd)]
     if blender:  # the MPFB add-on lives in this user folder; each job gets its own writable copy
         lines.append(f"U=${{BLENDER_USER_RESOURCES:-{shlex.quote(GB)}/downloads/mpfb/blender-user}}; "
                      f"cp -r $U {J}/blender 2>/dev/null; export BLENDER_USER_RESOURCES={J}/blender")
-    lines.append(f"""q=$SECONDS; while :; do for ((i=0;i<{slots};i++)); do exec 9>$HOME/gamesnobacon/lock/{kind}_$i
-  flock -n 9 && break 2; done; sleep 1; done; echo "farm: waited $((SECONDS-q)) s in the {kind} queue\"""")
+    names = [f"{kind}_{i}" for i in range(slots)]
+    if kind == "browser" and quick:
+        names = [f"express_{i}" for i in range(EXPRESS[box])] + names
+    # one waiter at a time looks for a place, so they are served in the order they came; short shots do not line up
+    turn = "" if quick else f"exec 8>$HOME/gamesnobacon/lock/{kind}.turn; flock 8; "
+    lines.append(f"""q=$SECONDS; {turn}while :; do for n in {' '.join(names)}; do exec 9>$HOME/gamesnobacon/lock/$n
+  flock -n 9 && break 2; done; sleep 1; done; exec 8>&-; echo "farm: waited $((SECONDS-q)) s in the {kind} queue\"""")
     queued = len(lines)  # the time limit covers the work after this line, not the wait
     if cores:
         lines.append(f"export LP_NUM_THREADS={cores}")
@@ -685,6 +727,7 @@ def main():
             dirs.append(d)
     files["dirs"] = "".join(arc(d) + "\n" for d in dirs[:3000] if inside(d, "/private") or inside(d, GB)).encode()
     packed = tarball(files)
+    gate.close()
     games = [game] if game != "." else ["crosswind", "parallax", "afterlight"]
     deps = "\n".join(f"""(exec 7>$B/lock/npm-{g}; flock 7; G=GamesNoBacon/{g}
  [ -f $J/gb/$G/package-lock.json ] || exit 0
@@ -706,9 +749,10 @@ tar -xzf - -C $J
 sed -i "s|@B@|$B|g; s|@LO@|{blo}|g; s|@SLOTS@|{' '.join(map(str, range(bn)))}|" $J/blender-wrap; chmod +x $J/blender-wrap
 {deps}
 touch $J/stamp"""
+    sent, t_up = os.fstat(packed.fileno()).st_size, time.time()
     r = ssh(box, prep, data=packed)
+    phases = f"slot={t_gate - t0:.0f}s scan={t_up - t_gate:.0f}s up={time.time() - t_up:.0f}s sent={sent / 1e6:.1f}MB"
     packed.close()
-    gate.close()  # let the next job prepare
     if r.returncode:
         die("prepare failed: " + r.stderr.decode(errors="replace")[-600:])
     t1 = time.time()
@@ -724,7 +768,7 @@ sudo -n systemd-run --quiet --collect --unit=farm-{kind}-{job} --uid=$(id -u) --
     if r.returncode:
         die("could not start job: " + r.stderr.decode(errors="replace")[-600:])
     wait = f"""J={J}; while [ ! -e $J/rc ] && systemctl is-active -q farm-{kind}-{job}; do sleep 2; done
-sleep .2; tail -n {400 if mode == 'run' else 150} $J/log; echo; cat $J/rc 2>/dev/null || echo 124"""
+sleep .2; tail -n {400 if mode == 'run' else 150} $J/log; echo; cat $J/rc 2>/dev/null || echo 125"""
     r = ssh(box, wait, tries=20)  # the unit survives a dropped link; we just reattach
     if r.returncode:
         die(f"lost contact; job {job} keeps running on {box}, results in {J}")
@@ -768,8 +812,8 @@ tar --null -T outputs -cf -"""
         print(f"... and {len(got) - 40} more")
     with open(os.path.join(STATE, "farm.log"), "a") as f:  # one line per job: id, box, rc, timings, command
         waited = re.search(r"farm: waited (\d+) s", log)  # empty if the line scrolled off a long log
-        f.write(f"{job} {box} rc={rc} wait={waited.group(1) + 's' if waited else '?'} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
-    result = "ok" if rc == 0 else f"TIMED OUT after {limit} s" if rc == 124 else f"FAILED ({rc}), job kept at {box}:{J}"
+        f.write(f"{job} {box} rc={rc} wait={waited.group(1) + 's' if waited else '?'} {phases} prep={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {game} :: {shlex.join(cmd)}\n")
+    result = "ok" if rc == 0 else f"TIMED OUT after {limit} s" if rc == 124 else "STOPPED: the unit ended without a result" if rc == 125 else f"FAILED ({rc}), job kept at {box}:{J}"
     print(f"farm: {result}; prep {t1 - t0:.1f}s, run {t2 - t1:.1f}s, fetch {time.time() - t2:.1f}s, {len(got)} files. "
           "Server frames say nothing about Mac frame rate.")
     sys.exit(rc)

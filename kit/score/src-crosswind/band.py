@@ -94,6 +94,27 @@ def bank(folder, pattern='*.wav'):
     return e.bank(folder, pattern)
 
 
+@functools.lru_cache(None)
+def spoken(kind):
+    """The bank with each recording started where the note has begun to speak. Some of these players take a
+    second to bloom, which at dance speed means the note never arrives."""
+    out = []
+    for s in e.bank(*B[kind]):
+        x = np.abs(s.audio.mean(axis=1))
+        win = 441
+        env = np.sqrt((x[:len(x) // win * win].reshape(-1, win) ** 2).mean(axis=1))
+        start = int(np.argmax(env > .42 * np.percentile(env[:200], 92)))
+        cut = s.audio[max(0, start - 1) * win:]
+        if len(cut) > e.SR // 3:
+            s = e.Sample(cut, s.midi, s.vel)
+        out.append(s)
+    return out
+
+
+# these are meant to creep in
+SLOW = {'cellos', 'trem'}
+
+
 B = {
     'cornet': ('VSCO/Brass/Trumpet/susvib', '*.wav'),
     'trumpet': ('VSCO/Brass/Trumpet/sus', '*.wav'),
@@ -123,7 +144,7 @@ B = {
 WIND = {'cornet', 'trumpet', 'growl', 'oldbone', 'bone', 'horn', 'clarinet', 'bassoon', 'tuba'}
 # attack, release, pan, gain, lowpass, reverb, lateness (s), looseness (s), vibrato cents, rate
 HABITS = {
-    'cornet': (.03, .14, -.2, 1.0, 5200, .26, -.004, .012, 16, 5.9),
+    'cornet': (.03, .14, -.2, 1.0, 5200, .26, -.004, .012, 25, 6.1),
     'trumpet': (.03, .14, -.3, .9, 4800, .26, .006, .012, 9, 5.2),
     'cornet_s': (.004, .1, -.2, 1.0, 5200, .26, -.004, .010, 0, 5),
     'growl': (.045, .18, .25, 1.05, 3400, .24, .016, .016, 10, 4.6),
@@ -202,7 +223,7 @@ class Player:
             bend = (bend or [(0, 0)]) + [(fall_at, 0), (dur * .8, -90), (dur + rel, -420)]
         hold = dur * (.55 if stac else .94)
         vib = self.vib * (1.5 if beats >= 2 else 1) if beats >= .9 else 0
-        x = e.play(bank(*B[kind]), midi, max(.05, hold), vel, attack=atk, release=rel, loop=not stac,
+        x = e.play(bank(*B[kind]) if kind in SLOW else spoken(kind), midi, max(.05, hold), vel, attack=atk, release=rel, loop=not stac,
                    vib=vib, vib_hz=self.rate + rng.normal(0, .25), slide_from=slide, bend=bend or None,
                    swell=.22 if beats >= 2 and not stac else 0, detune=self.tune + rng.normal(0, 3), rng=rng)
         if self.rasp and not stac:
@@ -357,6 +378,25 @@ class Piece:
         x[:k] *= np.linspace(0, 1, k, dtype=np.float32)[:, None]
         x[-k:] *= np.linspace(1, 0, k, dtype=np.float32)[:, None]
         self.add(e.filt(x, 'lowpass', cut, 2), self.sec(beat), .11 * gain, pan, .6)
+
+    def lips(self, at, text, gain=1., pan=.28, bar=4, octave=24):
+        """A striker whistling to himself: a nearly pure tone, a late vibrato, air round the edges, and he
+        scoops up to the long notes."""
+        notes, _ = parse(text, bar, octave)
+        for beat, midi, beats, flags in notes:
+            a = self.sec(at + beat) + self.rng.normal(0, .018)
+            dur = (self.sec(at + beat + beats) - self.sec(at + beat)) * .86
+            n = int((dur + .08) * SR)
+            t = np.arange(n) / SR
+            cents = self.rng.normal(0, 7) + 22 * np.clip((t - .16) / .25, 0, 1) * np.sin(2 * np.pi * 5.3 * t)
+            cents -= (190 if beats >= 1 else 70) * np.clip(1 - t / .09, 0, 1) ** 2
+            phase = 2 * np.pi * np.cumsum(e.hz(midi) * 2 ** (cents / 1200)) / SR
+            tone = np.sin(phase) + .025 * np.sin(2 * phase)
+            air = e.filt(self.rng.standard_normal(n).astype(np.float32), 'bandpass',
+                         [e.hz(midi) * .93, e.hz(midi) * 1.07], 2)
+            env = np.minimum(np.clip(t / .035, 0, 1), np.clip((dur + .08 - t) / .08, 0, 1))
+            y = ((tone + 1.6 * air) * env * (.85 + .15 * np.sin(np.pi * np.clip(t / dur, 0, 1)))).astype(np.float32)
+            self.add(np.repeat(y[:, None], 2, axis=1) * .055 * gain, a, 1, pan, .45)
 
     def bell(self, beat, name='C3', vel=.5, gain=1., cut=2500):
         x = self._bell(name)

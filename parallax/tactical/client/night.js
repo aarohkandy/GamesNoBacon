@@ -183,10 +183,10 @@ function weather(material) {
         float age = mHash(floor(q/vec2(1.45,1.12)) + 3.);
         diffuseColor.rgb *= .78 + .38*age + .18*mNoise(q*7.);
         float bloom = mFbm(q*1.15 + 11.) + .22*mNoise(q*19.) - .11;
-        float rust = smoothstep(.56, .72, bloom);
+        float rust = smoothstep(.6, .78, bloom);
         float weep = smoothstep(.56,.8,mNoise(vec2(q.x*7.3, q.y*.55))) * smoothstep(.4,.62,mNoise(q*.8+29.));
         rust = max(rust, flatPlate ? 0. : weep*.75);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11,.05,.024)*(.6+.8*mNoise(q*31.)), rust*.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11,.05,.024)*(.6+.8*mNoise(q*31.)), rust*.4);
         float wet = flatPlate ? smoothstep(.45,.7,mFbm(q*.7)) : smoothstep(.6,.82,mNoise(vec2(q.x*13., q.y*.34+5.)))*smoothstep(.32,.6,mNoise(q*.55+2.));
         float foot = smoothstep(.85, .04, vShip.y + mNoise(q*3.3)*.34);
         diffuseColor.rgb *= (1. - .38*wet) * (1. - .6*foot*(1.-float(flatPlate)));`)
@@ -255,8 +255,8 @@ export function blackoutShip(scene) {
 
 export function setNight(scene, renderer, city) {
   renderer.toneMappingExposure = city ? 1.4 : 1.35
-  scene.background = new THREE.Color(city ? 0x0d131f : 0x0b0f16)
-  scene.fog = new THREE.FogExp2(city ? 0x141c2a : 0x0d1017, city ? .016 : .021)
+  scene.background = new THREE.Color(city ? 0x0d131f : 0x222d42)
+  scene.fog = new THREE.FogExp2(city ? 0x141c2a : 0x1b2233, city ? .016 : .019)
   scene.environment = nightImage(renderer)
   scene.environmentIntensity = city ? 1.25 : 1.3
   // City: cloud glow from above, weak enough that the lamps own the street.

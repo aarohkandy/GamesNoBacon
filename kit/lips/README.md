@@ -28,25 +28,38 @@ Copy `lips.js` to `src/film/kit/lips.js` and `data/` to `assets/lips/`. Then:
     import { createLips } from './kit/lips.js';
     const lips = createLips(model);                  // in createActor, after the head is on
     update(dt, {..., speech = null})                 // face.update(.., mouth: speech ? 0 : jaw), no extra pucker while speech
-    const {breath} = lips.apply(speech, dt);         // last line of update(); add breath * .03 to the chest if wanted
+    const cue = lips.motion(speech, dt);             // early in update(): {pitch, yaw, roll, gazeX, gazeY, breath}
+    // add pitch/yaw/roll to the head, offset the look target by gazeX/gazeY * distance, breath * .03 on the chest
+    lips.apply(speech, dt);                          // last line of update()
 
 ## Who drives what (agreed with acting)
-While a take plays: lips own `jaw* mouth* tongueOut cheekPuff`, and the mood's mouth is turned down underneath, not removed.
-Blinks and cheek squint: the stronger of the two. Brows: small accents added on top of acting's. Eyes, gaze, head: acting's.
+While a take plays: lips own `jaw* mouth* tongueOut cheekPuff` and the blinks, and the mood's mouth is turned down
+underneath, not removed. Brows, nose, squint, wide eyes: added to or the stronger of the two. Head nods, drift, chest
+breath and look-aways come from the take through `motion()`; where the eyes look stays acting's.
 
 ## What is in the curves
 Phones from pocketsphinx (BSD-2, `LICENSE-pocketsphinx.txt`; its en-us model and CMUdict come with it) on the known text.
 Overlapping dominance blending, so lips round before a W or OO; m, b, p forced fully shut; f, v lip under teeth.
 Unstressed syllables (from loudness, length, pitch) barely open; quiet direction and level make the whole line smaller.
-Breaths before lines and in long pauses, blinks at phrase ends and hard sounds, brow lifts on leaned-on syllables.
+Breaths in long pauses and before lines that start late enough to hold one; blinks at phrase ends, hard sounds and
+gaze jumps; brow lifts on leaned-on syllables; cheeks and nose folds with wide vowels. One feeling per line (angry,
+scared, sad, tired, warm, neutral) from the voice director's direction: `FEELING` and `UNDER` in `align.py`.
+Head: a dip on stresses, slow drift, lower chin when sad or tired. Eyes: away while finding the words and in long
+pauses, back for the word that matters, small jumps in between.
 Sighs, breaths and "uh"s that are no word in the script open the mouth a little by their loudness, with no shape.
 `assets/voices/words.json` (the voice director's word times), when present, keeps those out of the alignment.
 
-## Checked by number (345 takes, `report.json`; rerun prints the current figures)
+## Checked by number (rerun prints current figures and writes `report.json`)
 Lips start a median 30 ms before the sound (99% within 0 to 60 ms, all within 60). Inside lines, word starts after a
-pause sit a median 30 ms from where sound returns (88% within 60; most of the rest are audible breaths). Every m/b/p
-closure reaches a sealed mouth; 94% of p/b land on a real dip in the sound. Nobody has heard it.
+pause sit a median 25 ms from where sound returns (89% within 60; most of the rest are audible breaths). Every m/b/p
+closure reaches a sealed mouth; 93% of p/b land on a real dip in the sound. Nobody has heard it.
 
 ## Proof
-`node kit/lips/test.mjs` plays every take through `lips.js` (closures, mood handed back).
-`python3 kit/slot.py shot node kit/lips/proof/shot.mjs kit/humans/out/mara.glb` renders five takes: `proof/strip.jpg`.
+`node kit/lips/test.mjs` plays every take through `lips.js` (closures, mood handed back, head and eyes come to rest).
+`python3 kit/farm.py run afterlight --scale 1 -- node kit/lips/proof/live.mjs` films the game's own actor saying two
+takes, with sound, to `proof/live.mp4` (args: who, mood, take ids, output).
+`python3 kit/lips/proof/compose.py --plot ...` draws loudness against jaw and lips for one take.
+
+## Known gaps
+No breath before a line that starts at once: the film would have to hold the audio 0.3 s and pass a negative time.
+Shut lids leave a thin slit of eye on the new heads (mesh, not curves).

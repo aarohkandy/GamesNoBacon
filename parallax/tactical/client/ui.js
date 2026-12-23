@@ -345,6 +345,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
   function say(line) { if (line?.text) lines.push(line) }
+  // Take a line down now, shown or still waiting: its moment has passed.
+  function hush(line) {
+    const at = lines.indexOf(line)
+    if (at >= 0) lines.splice(at, 1)
+    if (line && subtitle === line) subtitleLeft = 0
+  }
   function paintStory(dt, { dim = 0, card = '', waiting = false } = {}) {
     let spoken = null
     subtitleLeft -= dt
@@ -732,6 +738,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    storyStart, say, paintStory, storyPause, veil, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    storyStart, say, hush, paintStory, storyPause, veil, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

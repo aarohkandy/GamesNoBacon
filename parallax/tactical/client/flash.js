@@ -64,12 +64,12 @@ export function retroShader(shader, maskGLSL = '1.0') {
     }`)
 }
 
-const HOLD = .045, TRAVEL = .13, DROPS = 650, FROZEN = .32, EMBERS = 46
+const HOLD = .06, TRAVEL = .13, DROPS = 900, FROZEN = .52, EMBERS = 46
 // how each size of burst behaves: seconds it lasts, decay time, world intensity, cone, how far the front runs
 const KINDS = {
   spark: { life: .34, tau: .07, peak: 26, angle: .5, reach: 11 },
-  full: { life: .6, tau: .14, peak: 150, angle: .92, reach: 0 },
-  big: { life: .75, tau: .18, peak: 210, angle: 1.18, reach: 0 },
+  full: { life: .95, tau: .24, peak: 230, angle: 1.04, reach: 0 },
+  big: { life: 1.05, tau: .28, peak: 300, angle: 1.22, reach: 0 },
   other: { life: .3, tau: .06, peak: 90, angle: .8, reach: 34 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -165,7 +165,7 @@ function steamTexture() {
 
 export function createFlash(scene, overlay) {
   const cookie = createCookie()
-  const spot = new THREE.SpotLight(0xffffff, 0, 55, .9, .45, 1.8)
+  const spot = new THREE.SpotLight(0xffffff, 0, 55, .9, .4, 1.5)
   spot.castShadow = true
   spot.map = cookie.texture
   spot.shadow.mapSize.set(1024, 1024)
@@ -177,10 +177,20 @@ export function createFlash(scene, overlay) {
   // runs out ahead with the front, low, so the wet stones flare back toward the eye
   const spill = new THREE.PointLight(0xffffff, 0, 14, 2)
   const red = new THREE.PointLight(0xff3a18, 0, 6, 1.2)
-  scene.add(spot, spot.target, spill, red)
+  // what the lit street throws back: lifts the facades the cone misses, so the whole place changes at once
+  const bounce = new THREE.HemisphereLight(0xffffff, 0x6a4a30, 0)
+  scene.add(spot, spot.target, spill, red, bounce)
 
   // The viewmodel has its own scene. Make it night there too: during a burst the hands go to silhouette.
   let key = null, fill = null
+  // the source itself: a few overexposed centimetres at the palm, cut by whatever fingers are in front
+  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.ShaderMaterial({
+    uniforms: { tone: { value: new THREE.Color() } },
+    vertexShader: 'varying float facing; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); facing = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform vec3 tone; varying float facing; void main() { gl_FragColor = vec4(tone * pow(facing, 2.5), 1.); }',
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
+  }))
+  core.visible = false
   // the hot spot on the palm: lights only the few centimetres around it
   const glow = new THREE.PointLight(0xffffff, 0, .34, 2)
   const steamMap = steamTexture()
@@ -196,7 +206,7 @@ export function createFlash(scene, overlay) {
       else if (light instanceof THREE.DirectionalLight) { light.color.set(0xffb267); light.intensity = 2.2; light.position.set(-3, 1.6, -2.2); key = light }
     }
     overlay.environmentIntensity = .25
-    overlay.add(glow, ...steam)
+    overlay.add(glow, core, ...steam)
   }
 
   // Raindrops caught mid-air by the burst.
@@ -207,7 +217,7 @@ export function createFlash(scene, overlay) {
   for (let i = 0; i < DROPS; i++) {
     drops.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0))
     // a drop catches the flash or barely does, by how it happens to sit
-    drops.setColorAt(i, new THREE.Color().setScalar(.1 + Math.random() ** 3 * 1.3))
+    drops.setColorAt(i, new THREE.Color().setScalar(.35 + Math.random() ** 2 * 1.8))
   }
   drops.name = 'Frozen rain'
   drops.userData.skipDeckReflection = true
@@ -235,11 +245,11 @@ export function createFlash(scene, overlay) {
     side.crossVectors(dir, THREE.Object3D.DEFAULT_UP).normalize()
     up.crossVectors(side, dir)
     for (let i = 0; i < DROPS; i++) {
-      const d = 1 + Math.random() ** 1.4 * 9
+      const d = .9 + Math.random() ** 1.5 * 10
       const r = Math.sqrt(Math.random()) * .75 * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
-      const w = .0016 + Math.random() ** 4 * .0055
-      matrix.compose(at, spin, size.set(w, w * (1.3 + Math.random() ** 2 * 6), w))
+      const w = .0012 + Math.random() ** 4 * .0038
+      matrix.compose(at, spin, size.set(w, w * (4 + Math.random() ** 2 * 12), w))
       drops.setMatrixAt(i, matrix)
     }
     drops.instanceMatrix.needsUpdate = true
@@ -290,7 +300,7 @@ export function createFlash(scene, overlay) {
     const tap = !shot.big && shot.range <= 12
     const kind = shot.big ? KINDS.big : tap ? KINDS.spark : KINDS.full
     // The source is the hand, held a little out to its side: what it hits casts shadow you can see.
-    from.set((hand || .2) * .5, -.45, -.3).applyMatrix4(camera.matrixWorld)
+    from.set((hand || .25) * .75, -.62, -.25).applyMatrix4(camera.matrixWorld)
     const strength = tap || shot.big ? 1 : THREE.MathUtils.clamp(shot.range / 28, .8, 1.35)
     // a held lance is tight and hot in the middle; a tap barely spills
     begin(kind, shot.full, true, kind.peak * strength, kind.reach || shot.range * 1.3, tap ? [] : hand ? [hand] : [-1, 1],
@@ -353,10 +363,11 @@ export function createFlash(scene, overlay) {
     const flood = shape !== KINDS.spark
     spill.color.copy(tone)
     if (flood) {
-      spill.position.copy(from).addScaledVector(dir, Math.min(front * .6, 9))
-      spill.position.y = from.y - .5
+      // on the first frame this is all there is: the stones at your feet and the rain
+      spill.position.copy(from).addScaledVector(dir, frame === 0 ? 1.8 : Math.min(front * .6, 9))
+      spill.position.y = from.y - .25
       spill.distance = 14
-      spill.intensity = frame === 0 ? 0 : level * (own ? 26 : 14)
+      spill.intensity = level * (frame === 0 ? (own ? 34 : 14) : own ? 26 : 14)
     } else {
       // a spark: a small warm pool around the hand and nothing more
       spill.position.copy(mouth).addScaledVector(dir, .5)
@@ -364,9 +375,19 @@ export function createFlash(scene, overlay) {
       spill.intensity = level * 9
     }
 
+    // the hand is still moving: the source stays in it
+    if (own && ember.side) palm.copy(ember.palm[ember.side < 0 ? 0 : 1])
+    else if (own) palm.copy(ember.palm[0]).add(ember.palm[1]).multiplyScalar(.5)
     glow.color.copy(tone)
-    glow.intensity = own ? level * (flood ? .07 : .03) : 0
+    glow.intensity = own ? level * (flood ? .13 : .05) : 0
     glow.position.copy(palm).z -= .03
+    core.visible = warm > 0 || (own && alive && level > .04)
+    core.position.copy(palm)
+    core.position.z -= .004
+    core.scale.setScalar((flood ? .022 : .012) * (.5 + .5 * envelope))
+    core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? 2.6 : 1.8))
+    bounce.color.copy(tone)
+    bounce.intensity = frame === 0 || !flood ? level * .25 : level * run * 1.1
     ember.flash = own ? envelope * (reduced ? .28 : 1) : 0
 
     for (const [i, puff] of steam.entries()) {
@@ -385,9 +406,9 @@ export function createFlash(scene, overlay) {
 
     retro.retroPower.value = frame === 0 ? 0 : level
     drops.visible = rain < FROZEN || warm > 0
-    drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .35)
+    drops.material.color.copy(tone).lerp(spill.color.set(0xdfe6f2), .3).multiplyScalar(1.25)
     spill.color.copy(tone)
-    drops.material.opacity = rain < FROZEN ? .85 * (1 - (rain / FROZEN) ** 3) : 0
+    drops.material.opacity = rain < FROZEN ? .95 * (1 - (rain / FROZEN) ** 4) : 0
 
     let flying = warm > 0
     for (const [i, mote] of motes.entries()) {

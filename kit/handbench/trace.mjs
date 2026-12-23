@@ -43,16 +43,16 @@ function probe({ K, speed }) {
   window.requestAnimationFrame = callback => raf(t => callback(clock(t)))
   // the video's frame number is printed in its bottom-left corner as 14 black/white blocks
   const strip = document.createElement('canvas')
-  strip.width = 14
-  strip.height = 1
+  strip.width = 14 * 5
+  strip.height = 5
   const pen = strip.getContext('2d', { willReadFrequently: true })
   const frameOf = video => {
     if (!video || !video.videoWidth) return null
     const block = Math.round(video.videoWidth / 64)
-    pen.imageSmoothingEnabled = true
-    for (let i = 0; i < 14; i++) pen.drawImage(video, i * block + block * .3, video.videoHeight - block * .7, block * .4, block * .4, i, 0, 1, 1)
-    const d = pen.getImageData(0, 0, 14, 1).data
-    const bit = i => d[i * 4 + 1] > 127 ? 1 : 0
+    // one draw of the whole strip: fourteen draws could straddle two video frames
+    pen.drawImage(video, 0, video.videoHeight - block, block * 14, block, 0, 0, 70, 5)
+    const d = pen.getImageData(0, 2, 70, 1).data
+    const bit = i => d[(i * 5 + 2) * 4 + 1] > 127 ? 1 : 0
     if (bit(0) !== 1 || bit(13) !== 0) return null
     let n = 0
     for (let i = 1; i <= 12; i++) n = n * 2 + bit(i)
@@ -139,7 +139,7 @@ async function play(name) {
     page.setDefaultTimeout(240000)
     await page.addInitScript(probe, { K, speed })
     await page.goto(`http://127.0.0.1:${server.address().port}/hands.html?qa&quality=${speed ? 'medium' : 'low'}`)
-    await page.click('#camera', { timeout: 120000 })
+    await page.click('#camera', { timeout: 60000 })
     await page.waitForFunction(() => window.__T__.live && window.__T__.captures.length > 1, null, { polling: 200 })
     // one clean pass: from the start of the file to its end
     const lead = meta.lead

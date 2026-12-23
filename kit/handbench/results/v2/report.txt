@@ -1,0 +1,56 @@
+RECOGNITION RUN (slowed clock, every frame processed)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+fast-bright-light                3/4     1   0     1      3      -   99%    1.2   3.3   0.28   70
+relaxed-bright-light             0/0     0   0     7      -      -   78%    2.2   3.3   0.50   40
+shieldbig-bright-dark            1/2     0   1     3     19    0/1   75%    1.1   2.4   0.15   40
+slow-bright-light                3/3     0   0     3     18      -  100%    2.0   9.4   0.31   75
+stillmove-bright-light           0/0     0   0     0      -      -   88%      -   6.9      -   80
+toward-lamp-light                2/3     1   0     0     50      -   98%    1.7   2.8   0.92   75
+
+  clips                  6
+  shots                  12
+  found                  9
+  missed                 2
+  mixup                  1
+  false_shots            14
+  shields                0/1
+  false_shields          0
+  delay_ms_median        18
+  delay_ms_p90           37.7
+  tracker_sees_pct       89.8
+  tracker_err_pct        1.1
+  drawn_present_pct      92.2
+  drawn_ghost_pct        13.4
+  still_err_pct          1.6
+  still_err_p90          2.4
+  move_err_pct           3.0
+  move_err_p90           10.6
+  shake_pct              0.27
+  drawn_lag_ms           50
+  side_swapped_samples   191
+
+worst failures:
+  1. relaxed-bright-light: false shot - left spark at 3.37s  (results/v2/worst-1.jpg)
+  2. shieldbig-bright-dark: false shot - right spark at 9.07s  (results/v2/worst-2.jpg)
+  3. fast-bright-light: missed shot - burst forward right 80ms  (results/v2/worst-3.jpg)
+
+all failures:
+  fast-bright-light: missed shot - burst forward right 80ms
+  fast-bright-light: false shot - right spark at 2.77s
+  relaxed-bright-light: false shot - left spark at 3.37s
+  relaxed-bright-light: false shot - left spark at 3.63s
+  relaxed-bright-light: false shot - right full at 3.77s
+  relaxed-bright-light: false shot - left spark at 4.10s
+  relaxed-bright-light: false shot - left spark at 4.70s
+  relaxed-bright-light: false shot - left spark at 5.44s
+  relaxed-bright-light: false shot - right full at 6.77s
+  shieldbig-bright-dark: shield missed - right
+  shieldbig-bright-dark: wrong hand - big both fists both 160ms: fired right
+  shieldbig-bright-dark: false shot - right spark at 9.07s
+  shieldbig-bright-dark: false shot - right spark at 9.37s
+  shieldbig-bright-dark: false shot - right spark at 9.80s
+  shieldbig-bright-dark: hand drawn far off - 98 still samples over 10% off
+  slow-bright-light: false shot - right spark at 2.58s
+  slow-bright-light: false shot - right spark at 4.94s
+  slow-bright-light: false shot - right spark at 7.24s
+  toward-lamp-light: missed shot - burst forward left 120ms

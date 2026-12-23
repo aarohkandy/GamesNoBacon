@@ -37,7 +37,7 @@ export function tarpedCart({ x, z, w, h, d }, add, rod) {
   }
   g.computeVertexNormals()
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
-  add('tarp', g, 0x56604e)
+  add('tarp', g, 0x4a5c68)
   // Lashings over the top and down to the chassis.
   for (const u of [-.83, -.28, .2, .74]) {
     const px = x + u*(w/2 - .1)

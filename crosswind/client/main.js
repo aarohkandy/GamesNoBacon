@@ -76,6 +76,11 @@ const connection = createConnection({
   }
 })
 
+// Browsers allow sound only after a gesture: the first one starts the menu song.
+for (const type of ['pointerdown', 'keydown']) {
+  document.addEventListener(type, () => { audio.unlock().catch(err => console.warn('Game audio unavailable.', err)) }, true)
+}
+
 document.addEventListener('visibilitychange', () => {
   audio.setVolume(document.hidden ? 0 : ui.settings.volume)
 })
@@ -120,6 +125,7 @@ function welcome(state, id, resumed) {
 function end(error = '') {
   audio.dispose().catch(err => console.warn('Could not close match audio.', err))
   audio = createAudio(mapId)
+  audio.setVolume(ui.settings.volume)
   hitfx.clear()
   game = previous = player = predicted = death = null
   connecting = false

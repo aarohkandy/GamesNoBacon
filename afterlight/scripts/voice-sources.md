@@ -4,28 +4,29 @@ The game plays local AAC files. The optional authoring tools run separately, and
 
 ## Sources
 
-The original dialogue is performed by synthetic voices. Each role mixes two of the [six synthetic styles published by n33kos](https://github.com/n33kos/kokoro-voices#provenance) under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The publisher describes these as original constructions without an identifiable speaker. The production used no reference recordings or cloning.
+Every voice is synthetic and invented. No real person was recorded, cloned or imitated.
 
-[Hexgrad Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) uses [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Its training data includes both human and synthetic audio. The renderer uses the [FP32 ONNX export](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0), the [MIT-licensed Kokoro ONNX wrapper](https://github.com/thewh1teagle/kokoro-onnx), and [eSpeak NG](https://github.com/espeak-ng/espeak-ng) for pronunciation. These authoring tools and weights stay outside the playable build.
+| Model | Licence | Used for |
+| --- | --- | --- |
+| [Maya1](https://huggingface.co/maya-research/maya1) (Maya Research), with the [SNAC 24 kHz](https://huggingface.co/hubertsiuzdak/snac_24khz) decoder | Apache 2.0 (decoder: MIT) | Mara, Teo, Sil, Oda's last words on the tape, and the minor roles whose feelings show |
+| [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | Apache 2.0 | Ines, Oda elsewhere, and the minor roles who hold it in |
+| [Qwen3-TTS 1.7B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) | Apache 2.0 | extra Ines takes that copy her own designed voice, so she stays one woman |
 
-## Regenerating dialogue
+Voices are described in words (age, accent, pitch, manner). The descriptions are in `scripts/voice/audition.py`, `cast_minor.py` and `maya_common.py`. Maya1 runs through [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), quantised to 8 bits, on CPU.
 
-With Node dependencies installed, run the following from the repository root. The authoring environment uses Python 3.12, uv, FFmpeg, and ffprobe on Apple Silicon. The manifest explores reachable story states and records one example state for each conditional reading. Each 16-character key encodes the exact speaker and on-screen wording.
+## How a line is made
 
-```sh
-mkdir -p test-results/voice-work
-node scripts/voices.mjs > test-results/voice-work/manifest.json
-cd test-results/voice-work
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python kokoro-onnx==0.6.1 onnxruntime==1.32.0 numpy==2.5.5
-```
+1. `node scripts/voice/build-full.mjs full.json` joins each 16-character line key with its direction (`direction.txt`, one row per line, written scene by scene).
+2. `node scripts/voice/cast.mjs full.json` adds the model for each speaker, the render order, and the few sigh, breath, whisper or laugh tags (`maya-tags.txt`).
+3. Several takes per line are rendered (`maya_llama.py`, `full.py`, `clone.py`; `cast.sh` runs them side by side). These need a many-core Linux machine and about 30 GB of memory; `llama.sh` prepares llama.cpp.
+4. `judge.py` checks each take: speech recognition against the script, clipping, cut endings, noise, dead air, speaker similarity ([Chatterbox voice encoder](https://huggingface.co/ResembleAI/chatterbox), MIT), [DistillMOS](https://github.com/microsoft/Distill-MOS) naturalness, pitch and pace variation.
+5. `picker.py` keeps the best take, cuts silences longer than 0.35 s, sets loudness by how the line is spoken, adds telephone or tape colour where the scene has one (`radio.txt`), and writes word timings.
+6. `node scripts/voice/install.mjs <finished takes>` copies them into `assets/voices`, and updates `src/voice-catalog.js` and `assets/voices/words.json`. With `--final` it also removes any recording without an acceptable new take, so that line shows as a subtitle only.
 
-Place the FP32 release file `kokoro-v1.0.onnx` and the [voice files](https://github.com/n33kos/kokoro-voices/tree/main/voices) `af_amber.pt`, `af_mica.pt`, `af_quartz.pt`, `am_ash.pt`, `am_granite.pt`, and `am_slate.pt` in this working directory. The renderer verifies their SHA-256 digests and reads raw tensor storage without executing pickle data. It works offline from this point.
+The speech models and renderer scripts expect to run from one working folder holding `full.json`, `out/` and the Python environment (qwen-tts, transformers 4.57, snac, faster-whisper, distillmos, librosa, ffmpeg).
 
-```sh
-.venv/bin/python ../../scripts/render-voices.py manifest.json --output full
-```
+## Limits
 
-An additional manifest of radio or instrument lines may follow the first manifest argument. It uses the same keyed records. The renderer uses one low-priority CPU worker and a default time budget of 2,700 seconds checked between takes. Rerun with the same output directory to resume. Use a new output directory after changing voice blends.
+The checks are machine checks. They find wrong words, noise and drift, not whether a reading is good. Only listening does that.
 
-The output directory contains mono 24 kHz AAC clips, an ID-to-seconds dictionary in `durations.json`, and a per-take report in `reports/`. Each clip is decoded before acceptance. Inspect the flagged readings and audition the results before adding the selected clips to the game. The runtime catalog should include only files shipped with the build.
+The first recordings were made with Kokoro-82M (`render-voices.py`, `install-voices.mjs`). Those tools are kept for reference; none of their recordings should remain after the final install.

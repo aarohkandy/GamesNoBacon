@@ -1,18 +1,16 @@
 // The story's own things: named people, the windows the player earns, and the ending at the great lamp.
 // The director (campaign.js) owns time and input; this file only builds and moves what is seen.
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createHarbour } from './meridian.js'
 import { createBody } from './crew-body.js'
 import { makeLantern } from './lamps.js'
 import { textured } from './blackout-textures.js'
+import { createCloseUp } from './close-up.js'
 import { visible } from '../shared/physics.js'
 import { ENDING, OSEI } from './places.js'
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 const ease = t => smoothstep(clamp(t, 0, 1), 0, 1)
-const WARM = 0xffb060
-let seed = 7
-const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
 
 // ---- people ----
 // Friendly people wear no tape and carry a lantern or nothing.
@@ -26,8 +24,8 @@ export const PEOPLE = {
 }
 
 /** `glow` is a light the caller already has in the scene: adding one mid-fight would recompile every shader. */
-export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true, far = false } = {}) {
-  const body = createBody(look)
+export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose = 'lantern', glow = /** @type {THREE.PointLight | null} */ (null), shadow = true, far = false, spec = /** @type {any} */ (undefined) } = {}) {
+  const body = createBody(look, spec)
   if (body.tool) body.group.remove(body.tool)
   body.group.traverse(node => {
     // Back rows drop what cannot be seen at that distance: it halves their draw calls.
@@ -60,7 +58,7 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   }
   update(0)
   return {
-    group: body.group, body, lamp, update,
+    group: body.group, body, lamp, update, pose: state,
     move(px, pz, facing) { body.group.position.x = px; body.group.position.z = pz; body.group.rotation.y = facing },
     fade(opacity) { body.fade(opacity); if (glow) glow.intensity = 5 * opacity; if (lamp) lamp.visible = opacity > .4 },
     dispose() {
@@ -188,159 +186,6 @@ function glowTexture(stretch = false) {
   map.needsUpdate = true
   return map
 }
-function rippleNormals() {
-  const size = 128, data = new Uint8Array(size * size * 4), height = (x, y) => {
-    let h = 0
-    for (const [fx, fy, p, a] of [[3, 1, 0, 1], [-2, 5, 1.7, .6], [7, 4, 4.1, .35], [11, -9, 2.2, .2], [-13, -6, .4, .16]])
-      h += Math.sin((x * fx + y * fy) / size * Math.PI * 2 + p) * a
-    return h
-  }
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const nx = (height(x - 1, y) - height(x + 1, y)) * 2.2, ny = (height(x, y - 1) - height(x, y + 1)) * 2.2
-    const n = new THREE.Vector3(nx, ny, 1).normalize()
-    data.set([127.5 + 127 * n.x, 127.5 + 127 * n.y, 127.5 + 127 * n.z, 255], (y * size + x) * 4)
-  }
-  const map = new THREE.DataTexture(data, size, size)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.repeat.set(40, 40)
-  map.needsUpdate = true
-  return map
-}
-
-// The great lamp: stone drum, brass cage, rings of ribbed glass, copper cap.
-function greatLamp(set) {
-  const lamp = new THREE.Group()
-  const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a34, roughness: .34, metalness: .92 })
-  const copper = new THREE.MeshStandardMaterial({ color: 0x3f5348, roughness: .55, metalness: .6 })
-  const stone = std('concrete', [4, 1], { color: 0x8d877c })
-  const glass = new THREE.MeshStandardMaterial({ color: 0xbfd0c8, roughness: .06, metalness: .35, transparent: true, opacity: .5, emissive: WARM, emissiveIntensity: .03, side: THREE.DoubleSide })
-  const lathe = (points, material, y = 0, segments = 40) => {
-    const mesh = new THREE.Mesh(new THREE.LatheGeometry(points.map(p => new THREE.Vector2(p[0], p[1])), segments), material)
-    mesh.position.y = y
-    mesh.castShadow = mesh.receiveShadow = true
-    lamp.add(mesh)
-    return mesh
-  }
-  lathe([[0, 0], [1.55, 0], [1.55, .18], [1.3, .26], [1.22, 1.0], [1.36, 1.08], [1.36, 1.2], [0, 1.2]], stone)
-  lathe([[.9, 1.2], [.96, 1.26], [.96, 1.34], [.8, 1.4], [0, 1.4]], brass)
-  // Fresnel: a belly of prisms, each a small tooth.
-  const teeth = []
-  for (let i = 0; i <= 16; i++) {
-    const t = i / 16, r = .5 + Math.sin(Math.PI * (t * .8 + .1)) * .28
-    teeth.push([r, 1.42 + t * 1.5], [r + .07, 1.42 + t * 1.5 + .03], [r - .015, 1.42 + t * 1.5 + .085])
-  }
-  lathe(teeth, glass, 0, 48)
-  for (const y of [1.42, 1.96, 2.46, 2.98]) lathe([[.84, 0], [.9, .02], [.9, .06], [.84, .08]], brass, y)
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2 + .2
-    rod(lamp, brass, [Math.cos(a) * .9, 1.34, Math.sin(a) * .9], [Math.cos(a) * .9, 3.05, Math.sin(a) * .9], .028)
-  }
-  lathe([[.98, 0], [1.02, .08], [.82, .2], [.46, .5], [.14, .66], [.12, .82], [.2, .9], [0, 1.02]], copper, 3.04)
-  const core = new THREE.Mesh(new THREE.SphereGeometry(.16, 20, 14), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }))
-  core.position.y = 2.15
-  core.scale.y = 1.5
-  lamp.add(core)
-  set.add(lamp)
-  return { lamp, glass, core }
-}
-
-// The ferry: a sheared hull, two decks of cabins, a funnel, forty small windows.
-function morrow(windowMaterial) {
-  const ship = new THREE.Group()
-  const paint = std('iron', [3, 1], { color: 0x6d7378, metalness: .35, roughness: .55 })
-  const white = std('plaster', [4, 1], { color: 0xb9b6ac, roughness: .6 })
-  const dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: .5, metalness: .5 })
-  // Seen bow-on and a little to one side: x is her beam, z her length.
-  const plan = new THREE.Shape()
-  plan.moveTo(0, 11)
-  plan.quadraticCurveTo(3.8, 8, 4, 1)
-  plan.lineTo(3.6, -9)
-  plan.quadraticCurveTo(0, -10.4, -3.6, -9)
-  plan.lineTo(-4, 1)
-  plan.quadraticCurveTo(-3.8, 8, 0, 11)
-  const hull = new THREE.ExtrudeGeometry(plan, { depth: 2.6, bevelEnabled: true, bevelSize: .25, bevelThickness: .2, bevelSegments: 2, curveSegments: 20 })
-  hull.rotateX(Math.PI / 2)
-  hull.translate(0, 2.3, 0)
-  const p = hull.attributes.position
-  for (let i = 0; i < p.count; i++) if (p.getY(i) < 1) p.setX(i, p.getX(i) * .72)
-  hull.computeVertexNormals()
-  ship.add(new THREE.Mesh(hull, dark))
-  box(ship, paint, 0, 2.55, -.5, 7.4, .25, 17)
-  box(ship, white, 0, 3.5, -1.5, 5.6, 1.7, 12)
-  box(ship, white, 0, 5.05, -2.2, 4.4, 1.3, 8)
-  box(ship, dark, 0, 5.78, -2.2, 4.8, .14, 8.6)
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(.7, .85, 2.4, 20), paint)
-  funnel.position.set(0, 7, -3)
-  funnel.rotation.x = -.08
-  ship.add(funnel)
-  box(ship, dark, 0, 8.3, -3.1, 1.6, .25, 1.6)
-  rod(ship, dark, [0, 5.8, 2], [0, 11, 1.4], .07)
-  rod(ship, dark, [-1.6, 9.4, 1.6], [1.6, 9.4, 1.6], .04)
-  for (const s of [-1, 1]) for (let z = -9; z <= 9; z += 1.5) rod(ship, dark, [s * 3.6, 2.6, z], [s * 3.6, 3.5, z], .03)
-  for (const s of [-1, 1]) rod(ship, dark, [s * 3.6, 3.5, -9], [s * 3.6, 3.5, 9], .035)
-  // Forty windows: the cabin fronts and both sides.
-  const spots = []
-  for (let i = 0; i < 6; i++) spots.push([-2.2 + i * .88, 3.6, 4.52, 0])
-  for (let i = 0; i < 4; i++) spots.push([-1.5 + i, 5.1, 1.82, 0])
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 9; i++) spots.push([s * 2.82, 3.6, -6.6 + i * 1.3, s])
-    for (let i = 0; i < 6; i++) spots.push([s * 2.22, 5.1, -5.4 + i * 1.2, s])
-  }
-  const pane = new THREE.PlaneGeometry(.44, .6)
-  const windows = new THREE.InstancedMesh(pane, windowMaterial, spots.length)
-  const m = new THREE.Object3D()
-  spots.forEach(([x, y, z, s], i) => {
-    m.position.set(x, y, z)
-    m.rotation.set(0, s * Math.PI / 2, 0)
-    m.updateMatrix()
-    windows.setMatrixAt(i, m.matrix)
-    windows.setColorAt(i, new THREE.Color().setHSL(.08 + rand() * .025, .85, .35 + rand() * .25))
-  })
-  ship.add(windows)
-  return ship
-}
-
-// Two shores of dark houses whose windows the player can wake.
-function town(set) {
-  const walls = [], spots = []
-  for (const side of [-1, 1]) for (let i = 0; i < 16; i++) {
-    const w = 6 + rand() * 7, h = 4 + rand() * 11, x = side * (36 + rand() * 24 + i), z = 4 - i * 8 - rand() * 4
-    const house = new THREE.BoxGeometry(w, h, 6)
-    const roof = new THREE.ConeGeometry(w * .72, 2 + rand() * 2, 4, 1).rotateY(Math.PI / 4).scale(1, 1, .6)
-    walls.push(house.translate(x, h / 2 - 1.5, z).toNonIndexed(), roof.translate(x, h - .5, z).toNonIndexed())
-    for (let wy = .8; wy < h - 2; wy += 2.4) for (let wx = -w / 2 + 1.1; wx < w / 2 - .8; wx += 1.9)
-      if (rand() < .72) spots.push([x + wx, wy, z + 3.06, rand()])
-  }
-  set.add(new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ color: 0x0e1014, roughness: .9 })))
-  const lights = new THREE.InstancedMesh(new THREE.PlaneGeometry(.75, 1.05), new THREE.MeshBasicMaterial({ fog: true }), spots.length)
-  const m = new THREE.Object3D(), black = new THREE.Color(0x020203)
-  spots.forEach(([x, y, z], i) => {
-    m.position.set(x, y, z)
-    m.updateMatrix()
-    lights.setMatrixAt(i, m.matrix)
-    lights.setColorAt(i, black)
-  })
-  set.add(lights)
-  // Shuffled once: the order in which windows wake.
-  const order = spots.map((_, i) => i).sort((a, b) => spots[a][3] - spots[b][3])
-  const tint = new THREE.Color()
-  let lit = 0
-  return {
-    total: spots.length,
-    light(count) {
-      count = Math.min(spots.length, Math.floor(count))
-      if (count === lit) return
-      for (let k = lit; k < count; k++) {
-        const i = order[k], s = spots[i][3]
-        lights.setColorAt(i, tint.setRGB(1.5, .72 + s * .25, .26 + s * .18).multiplyScalar(.55 + rand() * .7))
-      }
-      lit = count
-      lights.instanceColor.needsUpdate = true
-    }
-  }
-}
-
 /** The great lamp, the Morrow and her deck. `stage` is the render scene; everything else in it is hidden until dispose. */
 export function createEnding(stage, { save, say }) {
   const set = new THREE.Group()
@@ -361,69 +206,9 @@ export function createEnding(stage, { save, say }) {
   moon.target.position.set(0, 0, 0)
   set.add(sky, moon, moon.target)
 
-  const pier = new THREE.Group()
-  set.add(pier)
-  const setts = std('cobble', [5, 18], { color: 0x8b8680, roughness: .7 })
-  const blocks = std('concrete', [3, 1], { color: 0x76716a })
-  const iron = std('iron', [1, 1], { color: 0x55565a, metalness: .6 })
-  box(pier, setts, 0, -.25, 8, 8, .5, 30)
-  // Coursed stone below the walkway and a low kerb, each block a little out of true.
-  for (const s of [-1, 1]) for (let z = -6.5; z < 23; z += 1.5) {
-    box(pier, blocks, s * (4.02 + rand() * .06), -.95, z, .3, .9 + rand() * .1, 1.42)
-    box(pier, blocks, s * (3.78 + rand() * .05), .1, z + rand() * .08, .42, .2, 1.3 + rand() * .12).rotation.y = (rand() - .5) * .05
-  }
-  box(pier, blocks, 0, -.9, -7.1, 8.3, 1.3, .35)
-  for (const [x, z] of [[-3.2, -5.4], [3.3, 2.5], [-3.3, 9]]) {
-    const post = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.19, 0], [.14, .08], [.13, .42], [.2, .52], [.14, .6], [0, .6]].map(p => new THREE.Vector2(p[0], p[1])), 16), iron)
-    post.position.set(x, 0, z)
-    post.castShadow = true
-    pier.add(post)
-  }
-  const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-3.2, .45, -5.4], [-3.6, .06, -3.5], [-2.9, .04, -2.4], [-2.4, .05, -3.2], [-3, .06, -3.6]].map(p => new THREE.Vector3(...p))), 48, .045, 6),
-    new THREE.MeshStandardMaterial({ color: 0x4d4130, roughness: .95 }))
-  pier.add(rope)
-
-  const great = greatLamp(set)
-  great.lamp.position.set(2.1, 0, -4.2)
-  const bulb = new THREE.PointLight(WARM, 0, 46, 1.4)
-  bulb.position.set(2.1, 2.2, -4.2)
-  set.add(bulb)
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: WARM, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0 }))
-  halo.position.set(2.1, 2.2, -3.4)
-  set.add(halo)
-  const beamMaterial = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { power: { value: 0 } },
-    vertexShader: 'varying vec3 vN, vE; varying float vT; void main(){ vT = uv.y; vec4 p = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vE = -p.xyz; gl_Position = projectionMatrix*p; }',
-    fragmentShader: 'uniform float power; varying vec3 vN, vE; varying float vT; void main(){ float soft = pow(abs(dot(normalize(vN), normalize(vE))), 2.); gl_FragColor = vec4(vec3(1.,.72,.42)*soft*pow(vT, 2.2)*power, 1.); }'
-  })
-  // A cone with its tip at the lamp; scale.x/y sets how wide it opens.
-  const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true).translate(0, -.5, 0).rotateX(Math.PI / 2), beamMaterial)
-  beam.position.set(2.1, 2.2, -4.6)
-  set.add(beam)
-
-  const normals = rippleNormals()
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(500, 500).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x04070a, roughness: .16, metalness: .75, normalMap: normals, normalScale: new THREE.Vector2(.5, .5) }))
-  water.position.y = -1.5
-  set.add(water)
-  const windowMaterial = new THREE.MeshBasicMaterial({ fog: true, color: new THREE.Color(.5, .5, .5) })
-  const ship = morrow(windowMaterial)
-  set.add(ship)
-  const shipLight = new THREE.PointLight(WARM, 6, 22, 1.6)
-  ship.add(shipLight)
-  shipLight.position.set(0, 4, 8)
-  const streakMap = glowTexture(true)
-  const streak = (x, z, w, length, opacity, color = WARM) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, length).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: streakMap, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity }))
-    mesh.position.set(x, -1.47, z)
-    set.add(mesh)
-    return mesh
-  }
-  const shipStreaks = [-2.4, -.8, .9, 2.2].map(x => ({ x, mesh: streak(x, 0, .5, 9, .3) }))
-  const lampStreak = streak(2.6, -20, 2.4, 30, 0)
-  const houses = town(set)
+  // Pier, lamp, sea, town and the Morrow (meridian.js); this file stages the people.
+  const harbour = createHarbour(set)
+  const ship = harbour.ship, houses = harbour.houses
   const earned = Math.max(1, earnedWindows(save.windows))
 
   // Everyone you gave light to stands behind you, holding it.
@@ -436,52 +221,82 @@ export function createEnding(stage, { save, say }) {
     return createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(2.1 - x, -4.2 - z), pose: name === 'Pia' ? 'cup' : 'lantern', glow: lanterns[i] })
   })
 
-  let deck = null, faces = []
-  // Her deck at dawn: built only when the screen is black.
+  let deck = null, mum = null, iri = null, faces = [], breaths = []
+  // Iri and her mother (close-up.js): built as the player arrives, used forty seconds later. Plain bodies stand in if not ready.
+  let finished = null, gone = false
+  if (typeof document !== 'undefined') Promise.all([createCloseUp('iri'), createCloseUp('mum')])
+    .then(([a, b]) => { if (gone) { a.dispose(); b.dispose() } else finished = { iri: a, mum: b } })
+    .catch(error => console.warn('dawn faces unavailable', error))
+  const stand = (model, x, z, face, clip) => {
+    model.group.position.set(x, 0, z)
+    model.group.rotation.y = face
+    deck.add(model.group)
+    model.lamp(new THREE.Vector3(-7, 2.6, Z + 3.4))
+    const expression = /** @type {any} */ ({})
+    return { group: model.group, pose: {}, body: { head: model.head, expression }, update: dt => model.apply({ look: expression.look, mood: 'dawn', clip }, dt), dispose: () => model.dispose() }
+  }
+  // Her deck at dawn: built only when the screen is black. Two faces at arm's length, a few neighbours behind.
   function board() {
     for (const person of crowd) person.dispose()
     crowd.length = 0
-    set.children.filter(o => o !== water && o !== sky && o !== moon && o !== moon.target).forEach(o => set.remove(o))
+    set.children.filter(o => o !== harbour.group && o !== sky && o !== moon && o !== moon.target).forEach(o => set.remove(o))
+    harbour.board()
+    houses.group.visible = true
+    houses.light(choice === 'wide' ? houses.total : earned)
     deck = new THREE.Group()
     set.add(deck)
-    const planks = std('planks', [3, 12], { color: 0x9b8f80, roughness: .72 })
-    const rail = std('iron', [1, 1], { color: 0x5a5e62, metalness: .65, roughness: .5 })
-    const cabin = std('plaster', [3, 1], { color: 0xaaa69b })
-    box(deck, planks, 0, -.2, -4, 11, .4, 22)
-    for (let z = -12; z <= 6; z += 1.5) for (const s of [-1, 1]) rod(deck, rail, [s * 5.2, 0, z], [s * 5.2, 1.1, z], .04)
-    for (const s of [-1, 1]) for (const y of [.55, 1.1]) rod(deck, rail, [s * 5.2, y, -12], [s * 5.2, y, 6], y > 1 ? .055 : .025)
-    // The wheelhouse behind them, its lamps still on from the night.
-    const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, .55) })
-    box(deck, cabin, 0, 1.5, -14.5, 7.4, 3, 1.4)
-    box(deck, rail, 0, 3.1, -14.4, 8, .18, 1.9)
-    box(deck, cabin, 0, 3.8, -14.8, 4.2, 1.3, 1)
-    for (let x = -2.8; x <= 2.8; x += 1.4) box(deck, x === 0 ? rail : lit, x, 1.85, -13.78, .7, .72, .04)
-    for (let x = -1.4; x <= 1.4; x += .7) box(deck, rail, x, 3.85, -14.28, .5, .5, .04)
-    rod(deck, rail, [1.6, 4.4, -14.8], [1.6, 7.2, -15], .06)
-    const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: .5 }))
-    sun.position.set(-38, 1, -110)
-    sun.scale.set(95, 34, 1)
-    deck.add(sun)
-    // Forty people. The front row is near enough to be faces, with a gap down the middle for yours.
-    const looks = ['prybar', 'oldman', 'thrower', 'child', 'stripped', 'oldman', 'torch', 'nurse', 'prybar']
-    for (let i = 0; i < 40; i++) {
-      const row = Math.floor(i / 8), col = i % 8
-      const x = (col - 3.5) * (row ? 1.18 : .92) + (row % 2) * .5 - (row ? .25 : 0) + (rand() - .5) * .3
-      const z = -1.5 - row * 1.5 - (rand() - .5) * .6 - (row ? 0 : Math.abs(col - 3.5) * .1)
-      const name = i === 3 ? 'nurse' : i === 4 ? 'child' : looks[(i * 5 + row) % looks.length]
-      const person = createPerson(deck, name, { x, z, face: Math.atan2(-x, 2.5 - z) + (rand() - .5) * .35, pose: 'stand', shadow: row < 2, far: row > 1 })
-      faces.push(person)
+    const planks = std('planks', [3, 12], { color: 0x6d5f52, roughness: .3, metalness: .05 })
+    const rail = std('iron', [1, 1], { color: 0x3c4046, metalness: .65, roughness: .35 })
+    box(deck, planks, 0, -.2, -2, 9, .4, 14)
+    for (let z = -8.5; z <= 4; z += 1.25) for (const s of [-1, 1]) rod(deck, rail, [s * 3.6, 0, z], [s * 3.6, 1.05, z], .035)
+    for (let x = -3.6; x <= 3.6; x += 1.2) rod(deck, rail, [x, 0, -9], [x, 1.05, -9], .035)
+    for (const y of [.55, 1.05]) {
+      for (const s of [-1, 1]) rod(deck, rail, [s * 3.6, y, -9], [s * 3.6, y, 4], y > 1 ? .05 : .022)
+      rod(deck, rail, [-3.6, y, -9], [3.6, y, -9], y > 1 ? .05 : .022)
     }
-    sky.color.set(0xb7c4d2)
-    sky.groundColor.set(0x3b3630)
-    sky.intensity = 1.7
-    moon.color.set(0xffd2b0)
-    moon.intensity = 2.2
-    moon.position.set(7, 7, 12)
+    mum = finished ? stand(finished.mum, -.27, .72, .16, 'idle') : createPerson(deck, 'nurse', { x: -.27, z: .72, face: .16, pose: 'stand' })
+    iri = finished ? stand(finished.iri, .36, .62, -.3, 'idle') : createPerson(deck, 'thrower', { x: .36, z: .62, face: -.3, pose: 'stand' })
+    if (!finished) Object.assign(mum.pose, { armR: [[-.2, -.8, .55], [.35, .15, .9]], armL: [[.2, -.8, .55], [-.35, .15, .9]], wR: 0, wL: 0 })
+    faces = [mum, iri,
+      createPerson(deck, 'child', { x: 1.02, z: -.45, face: -.45, pose: 'stand' }),
+      createPerson(deck, 'oldman', { x: -1.05, z: -.7, face: .45, pose: 'stand' }),
+      createPerson(deck, save.osei === 'give' ? 'visor' : 'prybar', { x: .55, z: -2.3, face: -.1, pose: 'stand' })]
+    // Breath in the cold.
+    const puff = glowTexture()
+    breaths = faces.map((person, i) => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xcfd6e0, transparent: true, depthWrite: false, opacity: 0 }))
+      deck.add(sprite)
+      return { sprite, person, phase: i * .43 }
+    })
+    // First sun, low and warm from her side; the rest of the sky fills in cold.
+    sky.color.set(0x8fa6c4)
+    sky.groundColor.set(0x2c2420)
+    sky.intensity = .95
+    moon.color.set(0xffa860)
+    moon.intensity = 3.6
+    moon.position.set(-7, 2.6, 3.4)
+    moon.target.position.set(0, 1.3, 0)
+    moon.castShadow = true
+    moon.shadow.mapSize.set(1024, 1024)
+    moon.shadow.bias = -.0004
+    moon.shadow.normalBias = .02
+    Object.assign(moon.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: .5, far: 20 })
+    moon.shadow.camera.updateProjectionMatrix()
     stage.background.copy(dawn)
     stage.fog.color.copy(dawn)
-    stage.fog.density = .022
-    stage.environmentIntensity = .7
+    stage.fog.density = .008
+    stage.environmentIntensity = .6
+  }
+  const mouth = new THREE.Vector3()
+  function breathe(since) {
+    for (const { sprite, person, phase: offset } of breaths) {
+      const k = ((since / 3.4 + offset) % 1) / .55
+      sprite.material.opacity = k < 1 ? .13 * Math.sin(Math.PI * k) : 0
+      person.body.head(mouth)
+      const face = person.group.rotation.y, out = .11 + Math.min(1, k) * .14
+      sprite.position.set(mouth.x + Math.sin(face) * out, mouth.y - set.position.y + .02 + Math.min(1, k) * .05, mouth.z - set.position.z + Math.cos(face) * out)
+      sprite.scale.setScalar(.04 + Math.min(1, k) * .15)
+    }
   }
 
   let t = 0, phase = 'arrive', held = 0, waited = 0, open = 0, choice = null, narrowing = false, since = 0, said = {}
@@ -554,9 +369,17 @@ export function createEnding(stage, { save, say }) {
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .6) / 2.5)
-      camZ = lerp(2.4, .9, ease(since / 14))
-      pitch = -.07
-      yaw = Math.sin(since * .17) * .09
+      camZ = lerp(2.25, 1.75, ease(since / 9))
+      pitch = -.15
+      yaw = Math.sin(since * .17) * .025
+      // She looks at you, then down at your hands, and reaches for them. Iri cannot look away from her.
+      mum.pose.wR = mum.pose.wL = ease((since - 3.2) / 1.6) * .9
+      const eye = new THREE.Vector3(0, set.position.y + 1.55, set.position.z + camZ)
+      mum.body.expression.look = since > 3.6 && since < 8 ? eye.clone().setY(1.05) : eye
+      mum.body.expression.brow = .4
+      iri.body.expression.look = since < 6 ? mum.body.head(new THREE.Vector3()) : eye
+      iri.body.expression.mouth = .12
+      breathe(since)
       if (since > 3.5) once('after', ENDING.after)
       if (since > 8 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
       shown = quiet(light, ease((since - 2) / 3))
@@ -567,38 +390,25 @@ export function createEnding(stage, { save, say }) {
     pose.z = Z + camZ
     pose.yaw = yaw
     pose.pitch = pitch
-    pose.y = 1.55 + (phase === 'deck' ? Math.sin(since * 1.1) * .03 : 0)
+    pose.y = 1.55 + (phase === 'deck' ? Math.sin(since * 1.1) * .02 : 0)
 
     // The lamp.
     const level = choice ? 1 : flame
     const coming = phase === 'come' ? since : 0
     if (!deck) {
-      great.glass.emissiveIntensity = .03 + level * level * 2.2
-      great.core.material.color.setRGB(14, 8, 3.4).multiplyScalar(level * level)
-      bulb.intensity = level * level * 70
-      halo.material.opacity = level * level * .75
-      halo.scale.setScalar(2 + level * 5)
-      lampStreak.material.opacity = level * level * .5
       // Wide opens a soft fan over the whole town; narrow is one hard lance at the ship.
       const spreadOut = choice === 'wide' ? ease(coming / 3) : choice === 'narrow' ? 0 : open * .5
-      const radius = choice === 'narrow' ? lerp(8, 3.2, ease(coming / 2)) : 6 + spreadOut * 55
-      beam.scale.set(radius, radius * (choice === 'narrow' ? 1 : .32), 90)
-      beamMaterial.uniforms.power.value = level * level * (choice === 'narrow' ? .42 : lerp(.22, .09, spreadOut))
+      harbour.lamp(level, spreadOut, choice === 'narrow' ? undefined : 0)
       const travel = choice === 'narrow' ? ease(coming / 13) : choice === 'wide' ? ease((coming - 5) / 12) : 0
-      ship.position.set(lerp(-9, -7.5, travel), -1.7 + Math.sin(t * .7) * .12, lerp(-88, -27, travel))
+      ship.position.set(lerp(-9, -7.5, travel), -1.5 + Math.sin(t * .7) * .12, lerp(-88, -27, travel))
       ship.rotation.set(Math.sin(t * .5) * .008, lerp(.5, .28, travel), Math.sin(t * .62) * (choice === 'wide' ? .03 : .014))
-      windowMaterial.color.setScalar(.45 + travel * 1.4)
-      for (const s of shipStreaks) {
-        s.mesh.position.set(ship.position.x + s.x, -1.47, ship.position.z + 14)
-        s.mesh.material.opacity = .16 + travel * .3 + Math.sin(t * 3 + s.x) * .03
-      }
+      harbour.shipLit(.3 + travel * .7)
       houses.light(choice === 'wide' ? earned + ease(coming / 8) * houses.total : choice === 'narrow' ? earned * ease(coming / 3) : earned * level)
       stage.fog.density = .0135 - level * .003
     }
-    normals.offset.set(t * .012, t * .02)
+    harbour.update(dt, pose)
     for (const person of crowd) person.update(dt)
-    // Only the front row breathes; forty animated rigs would cost the frame.
-    for (const person of faces.slice(0, 8)) person.update(dt)
+    for (const person of faces) person.update(dt)
     return { pose, light: shown, dim, done, phase, choice }
   }
   // The hands stop being a weapon: whatever they do, show them open and unlit.
@@ -615,6 +425,10 @@ export function createEnding(stage, { save, say }) {
       for (const person of [...crowd, ...faces]) person.dispose()
       faces = []
       crowd.length = 0
+      harbour.dispose()
+      gone = true
+      // Loaded but never shown: the deck was not reached.
+      if (finished && !deck) { finished.iri.dispose(); finished.mum.dispose() }
       stage.remove(set)
       hidden.forEach(o => { o.visible = true })
       stage.fog = before.fog

@@ -100,6 +100,8 @@ const dump = await page.evaluate(async name => {
     }
     return averages.get(map);
   }
+  // order-sensitive shape check, same as apply.js: a same-count edit must not reuse old lightmap coordinates
+  const shapeHash = (a) => { let h = 0; for (let i = 0; i < a.count; i++) h = (Math.imul(h, 31) + Math.round(a.getX(i) * 500) + Math.imul(Math.round(a.getY(i) * 500), 7) + Math.imul(Math.round(a.getZ(i) * 500), 13)) | 0; return h; };
   const chunks = [], meshes = [], lights = [], seen = {};
   const lamps = new Set(set.practicals.map(p => p.light).filter(Boolean));
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -122,6 +124,7 @@ const dump = await page.evaluate(async name => {
     const m = o.material;
     if (o.isInstancedMesh || o.isSkinnedMesh || !m.isMeshStandardMaterial || m.transparent || m.visible === false || !shown(o) || skipped(o)) return;
     const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const h = shapeHash(geo.attributes.position);
     geo.applyMatrix4(o.matrixWorld);
     const P = geo.attributes.position, N = geo.attributes.normal, C = m.vertexColors ? geo.attributes.color : null;
     const avg = average(m.map), data = new Float32Array(P.count * 9);
@@ -133,7 +136,7 @@ const dump = await page.evaluate(async name => {
       }
     }
     const mean = [0, 1, 2].map(k => { let s = 0; for (let i = 0; i < P.count; i++) s += data[i * 9 + 6 + k]; return +(s / P.count).toFixed(3); });
-    meshes.push({ id: `${o.name}#${n}`, count: P.count, albedo: mean });
+    meshes.push({ id: `${o.name}#${n}`, count: P.count, h, albedo: mean });
     chunks.push(data);
   });
   const blob = new Blob(chunks);

@@ -1,0 +1,49 @@
+SPEED RUN (real time)
+clip                            found miss mix false  delay shield  seen still% move% shake%  lag
+fast-bright-light                0/4     3   1     0      -      -   99%   59.4  60.4   2.02  -60
+slow-bright-light                3/3     0   0     0     74      -  100%    2.1   8.3   1.07  115
+stillmove-bright-light           0/0     0   0     1      -      -   97%    2.6   4.2   0.25   20
+toward-lamp-light                0/3     3   0     1      -      -   75%    2.7   6.1   2.04  -60
+
+  clips                  4
+  shots                  10
+  found                  3
+  missed                 6
+  mixup                  1
+  false_shots            2
+  shields                0/0
+  false_shields          0
+  delay_ms_median        74
+  delay_ms_p90           75.3
+  tracker_sees_pct       97.0
+  tracker_err_pct        1.1
+  drawn_present_pct      95.7
+  drawn_ghost_pct        23.2
+  still_err_pct          57.2
+  still_err_p90          60.0
+  move_err_pct           5.6
+  move_err_p90           59.1
+  shake_pct              0.75
+  drawn_lag_ms           40
+  side_swapped_samples   948
+  tracking_fps           17
+  capture_to_result_ms   39
+  capture_to_shot_ms     51
+
+worst failures:
+  1. toward-lamp-light: false shot - left full at 12.10s  (results/now-mac/worst-1.jpg)
+  2. stillmove-bright-light: false shot - right full at 10.70s  (results/now-mac/worst-2.jpg)
+  3. fast-bright-light: missed shot - burst forward right 80ms  (results/now-mac/worst-3.jpg)
+
+all failures:
+  fast-bright-light: missed shot - burst forward right 80ms
+  fast-bright-light: missed shot - burst forward left 100ms
+  fast-bright-light: wrong hand - burst still right 100ms: fired left
+  fast-bright-light: missed shot - burst still left 80ms
+  fast-bright-light: hand drawn far off - 656 still samples over 10% off
+  stillmove-bright-light: false shot - right full at 10.70s
+  toward-lamp-light: missed shot - burst forward right 140ms
+  toward-lamp-light: missed shot - burst forward left 120ms
+  toward-lamp-light: missed shot - burst forward right 90ms
+  toward-lamp-light: false shot - left full at 12.10s
+  toward-lamp-light: hand drawn far off - 18 still samples over 10% off

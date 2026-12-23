@@ -5,13 +5,16 @@ import { createSpace } from './kit/space.js'
 import { createScore } from './kit/score.js'
 
 const MUSIC = .6
-const POWER = { spark: .25, lance: .6, full: 1, big: 1 }
+const POWER = { spark: .25, lance: .6, full: 1 }
+// The score has one piece a district.
+const DISTRICT = { turbine: 'aphelion', 'flight-deck': 'aphelion', 'port-meridian': 'port' }
+const CLOSE = 9 // metres: from here the fight layer joins
 const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare wet slap is found by ear
 const warn = error => console.warn('Parallax music or ambience unavailable.', error)
 
 export function createSoundscape() {
   let ctx, mix, score, base = null, space = null, ship = false, volume = .8, setting = .8, stem = 'title'
-  let people = new WeakMap(), fought = 0, charging = false, gaveAt = 0, given = false, music = null
+  let people = new WeakMap(), fought = 0, threatened = 0, charging = false, gaveAt = 0, given = false, music = null
   const sliders = { ambience: 1, music: 1, voices: 1, effects: 1 }
 
   const level = () => document.hidden ? 0 : volume
@@ -69,9 +72,10 @@ export function createSoundscape() {
     space?.dispose()
     space = null
     people = new WeakMap()
-    fought = 0
+    fought = threatened = 0
     charging = given = false
     score?.fizzle()
+    score?.layer('walk')
     setVolume(setting)
   }
   function enter(name) {
@@ -86,7 +90,6 @@ export function createSoundscape() {
     if (ship) space.room('open')
     else space.scene('blackout')
     space.load('blackout').catch(warn)
-    play('explore')
   }
 
   function react(event) {
@@ -94,7 +97,8 @@ export function createSoundscape() {
     if (event.type === 'burst') {
       charging = false
       space.duck(-18, .4, .6)
-      score.burst(POWER[event.tier] ?? .25).catch(warn)
+      // Both fists drop the band out; one plays the next note of the tune on the beat.
+      ;(event.tier === 'big' ? score.big() : score.burst(POWER[event.tier] ?? .25)).catch(warn)
     } else if (event.type === 'fizzle') {
       charging = false
       score.fizzle()
@@ -110,7 +114,7 @@ export function createSoundscape() {
     }
   }
 
-  function update(camera, dt, crew, phase, light) {
+  function update(camera, dt, crew, state, light) {
     if (!space) return
     space.listener(camera)
     for (const m of crew.members?.() || []) {
@@ -119,11 +123,15 @@ export function createSoundscape() {
       body.update([m.x, 0, m.z], dt)
     }
     const up = crew.alive()
-    // Held a few seconds, so the gap between two waves does not swap the music twice.
-    fought = (Array.isArray(up) ? up.length : Number(up) || 0) ? 4 : fought - dt
-    const ending = phase.startsWith('lamp')
-    play(ending ? 'ending' : fought > 0 ? 'fight' : 'explore')
-    const gathering = !ending && Math.max(light?.left?.charge || 0, light?.right?.charge || 0) > 0
+    const [x, z] = [camera.matrixWorld.elements[12], camera.matrixWorld.elements[14]]
+    const close = (crew.members?.() || []).some(m => m.kind !== 'frightened' && m.state !== 'stopped' &&
+      (m.state === 'windup' || m.state === 'recover' || Math.hypot(m.x - x, m.z - z) < CLOSE))
+    // Held a few seconds, so the gap between two waves does not swap the layers twice.
+    fought = close ? 4 : fought - dt
+    threatened = (Array.isArray(up) ? up.length : Number(up) || 0) ? 4 : threatened - dt
+    play(state.phase.startsWith('lamp') ? 'ending' : DISTRICT[state.id] ?? 'rain')
+    score.layer(fought > 0 ? 'fight' : threatened > 0 ? 'danger' : 'walk')
+    const gathering = Math.max(light?.left?.charge || 0, light?.right?.charge || 0) > 0
     if (gathering === charging) return
     charging = gathering
     if (gathering) score.charge().catch(warn)
@@ -154,6 +162,10 @@ export function createSoundscape() {
         sound.event(event)
         react(event)
       },
+      // At the great lamp the hands only play their notes.
+      note: react,
+      // That burst stopped nobody: a dull thud, and the tune waits.
+      miss() { if (space) score.miss().catch(warn) },
       // person() walks everyone, so sound.js's own footfall would double it.
       crew(events) { sound.crew(space ? events?.filter(e => !(e.type === 'sound' && e.name === 'step')) : events) }
     }

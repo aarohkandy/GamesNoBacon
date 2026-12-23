@@ -3,7 +3,8 @@
 //   const lips = createLips(model)                             // one per actor
 //   every frame, AFTER anything else that writes morphs:  const {breath} = lips.apply(speech, dt)
 //   speech = {track, time: audio.currentTime} while the take plays, else null (the mouth eases shut).
-// While speaking, owns jaw*/mouth*/tongueOut/cheekPuff; blinks and brow accents are added on top of what is there.
+// While speaking, owns jaw*/mouth*/tongueOut/cheekPuff and the blinks; brows, squint and nose are added to what is there.
+// lips.motion(speech, dt) gives the head nods, drift and eye jumps that go with the take.
 
 const files = new Map();
 export function loadTrack(url) {
@@ -12,7 +13,7 @@ export function loadTrack(url) {
     if (!r.ok) throw new Error('No lip data: ' + key);
     return r.json();
   }).then(data => {
-    for (const name in data.ch) data.ch[name] = Uint8Array.from(atob(data.ch[name]), c => c.charCodeAt(0));
+    for (const set of [data.ch, data.mo ?? {}]) for (const name in set) set[name] = Uint8Array.from(atob(set[name]), c => c.charCodeAt(0));
     return data;
   }).catch(error => { files.delete(key); throw error; }));
   return files.get(key);
@@ -36,7 +37,9 @@ const STANDS = {
 };
 // How much of the mood's mouth shows through speech.
 const KEEP = { mouthSmileLeft: .7, mouthSmileRight: .7, mouthFrownLeft: .6, mouthFrownRight: .6, mouthShrugLower: .4, jawOpen: 0 };
-const ADDED = /^(eyeBlink|blink|brow|cheekSquint)/;
+const BLINK = /^(eyeBlink|blink)/, FACE = /^(jaw|mouth|tongue|cheek|eyeBlink|blink|brow|noseSneer|eyeSquint|eyeWide|eyeLook(Up|Down))/;
+const STRONGER = /^(cheekSquint|noseSneer|eyeSquint|eyeWide|eyeLook)/;
+const MOTION = ['pitch', 'yaw', 'roll', 'gazeX', 'gazeY'];
 
 export function createLips(model) {
   const meshes = [];
@@ -44,12 +47,27 @@ export function createLips(model) {
   const slots = [];
   for (const mesh of meshes) for (const [name, index] of Object.entries(mesh.morphTargetDictionary)) {
     const from = STANDS[name]?.filter(k => k === name || !(k in mesh.morphTargetDictionary)) ?? [name];
-    if (from.length && /^(jaw|mouth|tongue|cheek|eyeBlink|blink|brow)/.test(name)) slots.push({ mesh, index, name, from, under: 0, wrote: NaN, last: 0 });
+    if (from.length && FACE.test(name)) slots.push({ mesh, index, name, from, under: 0, wrote: NaN, last: 0, since: 9 });
   }
   const now = {};
   let weight = 0, clock = 0, playing = null;
 
+  const cue = { pitch: 0, yaw: 0, roll: 0, gazeX: 0, gazeY: 0, breath: 0 };
+
   return {
+    // Head and eyes that go with the take, in radians: pitch + is chin down, gazeY + is up, gazeX is sideways.
+    // Add them to the pose and the look target; eased back to 0 without speech. Call once a frame.
+    motion(speech, dt = 1 / 60) {
+      const track = speech?.track, f = track ? Math.max(0, speech.time * track.fps) : 0;
+      for (const name of [...MOTION, 'breath']) {
+        const a = name === 'breath' ? track?.ch.breath : track?.mo?.[name];
+        const at = a ? a[Math.min(a.length - 1, f | 0)] : 0;
+        const want = !a ? 0 : name === 'breath' ? at / 255 : (at - 128) / 127 * .4;
+        const rate = !track ? 4 : name.startsWith('gaze') ? 45 : 14;   // eyes jump, heads ease
+        cue[name] = dt > 0 ? cue[name] + (want - cue[name]) * (1 - Math.exp(-rate * dt)) : want;
+      }
+      return cue;
+    },
     apply(speech, dt = 1 / 60) {
       if (speech?.track) {
         // media clocks step unevenly: run our own and keep it pinned to theirs
@@ -72,9 +90,16 @@ export function createLips(model) {
         if (speech?.track) s.last = ours; else ours = s.last;
         ours *= speech?.track ? 1 : weight;
         // speech is at full strength at once (the curves start from rest); what was on the mouth steps back
-        const value = s.name.startsWith('brow') ? Math.min(1, s.under + ours)
-          : ADDED.test(s.name) ? Math.max(s.under, ours)
-            : Math.min(1, s.under * (1 - weight * (1 - (KEEP[s.name] ?? .25))) + ours);
+        let value;
+        if (BLINK.test(s.name)) {
+          // never hold the lid open against the blink underneath: skin.js shades the eyeball as if it were shut,
+          // which turns both eyes black. Instead the take skips a blink that would follow one of those.
+          s.since = s.under > .45 ? 0 : s.since + dt;
+          value = Math.max(s.under, s.since < 1 && ours > .2 ? .2 : ours);
+        } else if (s.name.startsWith('brow')) value = Math.min(1, s.under + ours * (1 - .7 * s.under));
+        else if (STRONGER.test(s.name)) value = Math.max(s.under, ours);
+        else if (/^mouth(Smile|Frown)/.test(s.name)) value = Math.max(s.under * (1 - weight * (1 - KEEP[s.name])), ours);
+        else value = Math.min(1, s.under * (1 - weight * (1 - (KEEP[s.name] ?? .25))) + ours);
         s.mesh.morphTargetInfluences[s.index] = s.wrote = value;
       }
       return { breath: speech?.track ? now.breath || 0 : 0 };

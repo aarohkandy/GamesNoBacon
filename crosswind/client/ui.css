@@ -303,7 +303,7 @@ output { color: var(--cream) }
 @media (max-height: 640px) {
   .brand { margin-bottom: 1.5vh }
   .brand h1 { font-size: 2.6rem }
-  .brand p,#lobby:has(#options[open]) .secondary,#lobby:has(#options[open]) .blind { display: none }
+  .brand p,#lobby:has(#options[open]) .blind { display: none }
   .primary { min-height: 48px; font-size: 1.9rem }
   #options,.secondary { margin-top: .4rem }
   #options>summary { padding: .35rem }

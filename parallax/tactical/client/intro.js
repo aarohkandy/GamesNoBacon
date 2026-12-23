@@ -117,7 +117,7 @@ export function createIntro({ crew, say, warm = false }) {
   return {
     receiver: (aim, pose) => BEATS[i]?.id === 'pia' && towardPia(aim, pose, 15),
     update(dt, ctx) {
-      let beat = BEATS[i], ghost = null
+      let beat = BEATS[i], ghost = null, done = false
       if (beat) {
         time += dt
         const hit = !beat.need || met(beat, dt, ctx)
@@ -128,6 +128,9 @@ export function createIntro({ crew, say, warm = false }) {
         }
         const auto = beat.need && stuck > (beat.auto ?? AUTO)
         if (stuck > AUTO) offerMouse = true
+        // A prompt leaves as soon as the hand has answered it.
+        if (beat.id === 'prybars' && ctx.events.some(e => e.type === 'burst')) told.used = true
+        done = hit || !!told.used || (beat.need === 'palm' && ready > 0)
         // Once done, a beat with a need holds only a breath, not its whole minimum.
         if (hit) spoke += dt
         if (auto || (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8)))) {
@@ -135,12 +138,14 @@ export function createIntro({ crew, say, warm = false }) {
           enter(beat.id === 'fist' && early ? i + 2 : i + 1)
           beat = BEATS[i]
           ghost = null
+          done = false
         }
       }
       const id = beat?.id
       const near = !beat || i >= BEATS.findIndex(b => b.id === 'shelter')
       return {
         beat: id || null,
+        ask: beat?.need && !done ? id : null,
         at: near ? BESIDE : START,
         look: near ? PIA : QUAY,
         // The thrown lamp hangs at half speed until a palm rises.

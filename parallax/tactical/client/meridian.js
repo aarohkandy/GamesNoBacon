@@ -16,7 +16,7 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { batch, at, block, rand, stoneMaterial, metalMaterial, NOISE } from './meridian-stone.js'
-import { createGreatLamp, LENS_Y } from './meridian-lamp.js'
+import { createGreatLamp, LENS_Y, BEAM } from './meridian-lamp.js'
 import { createMorrow } from './meridian-ferry.js'
 import { textured } from './blackout-textures.js'
 
@@ -33,16 +33,28 @@ function sky(shared) {
         vec3 r=normalize(d);
         float h=max(r.y,0.);
         vec2 p=r.xz/(h+.22)*1.6 + vec2(clock*.006,0.);
-        float cloud=smoothstep(.35,.85,mFbm(p)+.25*mFbm(p*3.1));
-        vec3 c=mix(haze*2.1, haze*.45, smoothstep(.0,.4,h));
-        c += haze*1.7*cloud*smoothstep(.02,.16,h)*(1.-h*.6);
-        // The moon behind the overcast: the source of the cold light on the stones.
-        float moon=max(0., dot(r, normalize(vec3(-.42,.34,-.84))));
-        c += vec3(.55,.66,.9) * (pow(moon,900.)*.5 + pow(moon,40.)*.06) * (1.-cloud*.7) * (1.-dawn);
+        float cloud=smoothstep(.3,.8,mFbm(p)+.25*mFbm(p*3.1));
+        // Night lifts the sky well above the fog colour; a dawn fog is already bright enough.
+        float night=1.-dawn;
+        vec3 c=mix(haze*mix(1.5,6.5,night), haze*mix(.55,2.2,night), smoothstep(.0,.45,h));
+        // The moon behind broken overcast: the source of the cold light on the stones.
+        vec3 toMoon=normalize(vec3(-.3,.27,-.9));
+        float moon=max(0., dot(r, toMoon));
+        float disc=smoothstep(.99955,.99968,moon);
+        c = mix(c, haze*mix(1.15,3.2,night), cloud*smoothstep(.0,.2,h));
+        c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.9 + pow(moon,700.)*.1 + pow(moon,60.)*.035) * (1.-dawn);
+        // Cloud edges near the moon catch it.
+        c += vec3(.4,.5,.75) * cloud*(1.-cloud)*4. * (pow(moon,14.)*.09+.004) * (1.-dawn);
+        // Distant hills: a far ridge in the haze and a nearer, darker one.
+        float az=atan(r.x,-r.z);
+        float farRidge=.07+.13*mFbm(vec2(az*2.3,1.7))+.015*mFbm(vec2(az*11.,4.));
+        float nearRidge=.02+.085*mFbm(vec2(az*3.9+9.,5.2))+.01*mFbm(vec2(az*19.,2.));
+        c = mix(c, haze*mix(.85,3.3,night), 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
+        c = mix(c, haze*mix(.6,1.7,night), 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
         float east=pow(max(0.,dot(normalize(vec3(r.x,0.,r.z)), vec3(.34,0.,-.94))),3.);
         float low=exp(-h*9.);
         c += dawn*(vec3(.075,.092,.125)*(1.-h*.7) + vec3(.34,.2,.11)*low*east) * (1.-cloud*.55*(1.-low));
-        c = mix(c, haze, smoothstep(.03,-.01,r.y));
+        c = mix(c, haze*mix(1.,3.,night), smoothstep(.006,-.012,r.y));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -59,15 +71,17 @@ function sea(shared) {
     textureWidth: 960, textureHeight: 540, multisample: 0, clipBias: .003,
     shader: {
       name: 'MeridianSea',
-      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 } },
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, clock: { value: 0 }, haze: { value: null }, density: { value: .01 },
+        lampAt: { value: null }, lampPower: { value: 0 }, beamDir: { value: null }, beamHalf: { value: .07 } },
       vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
         void main(){
           vUv=textureMatrix*vec4(position,1.);
           vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz;
           gl_Position=projectionMatrix*viewMatrix*w;
         }`,
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density; uniform vec3 haze; varying vec4 vUv; varying vec3 vWorld;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float clock, density; uniform vec3 haze, lampAt; varying vec4 vUv; varying vec3 vWorld;
         ${NOISE}
+        ${BEAM}
         float height(vec2 p){
           return sin(p.x*.23+p.y*.51+clock*.9)*.055 + sin(-p.x*.71+p.y*.37+clock*1.4)*.026
             + mNoise(p*1.3+vec2(clock*.5,clock*.21))*.05 + mNoise(p*3.7-vec2(clock*.6,-clock*.34))*.018;
@@ -93,7 +107,11 @@ function sea(shared) {
           float cosine=clamp(dot(n,normalize(eye)),0.,1.);
           float fresnel=.035+.965*pow(1.-cosine,4.);
           vec3 c=mix(vec3(.0007,.0017,.0016), refl, clamp(fresnel*1.25,0.,1.));
-          c=mix(haze, c, exp(-density*density*far*far*.55));
+          c=mix(haze*mix(2.,1.,min(1.,haze.b*6.)), c, exp(-density*density*far*far*.55));
+          // The beam on the chop: a long broken path running out to whatever it points at.
+          vec3 to=vWorld-lampAt;
+          float chop=pow(clamp(.5+dot(slope, normalize(eye.xz))*7.+(mNoise(p*vec2(2.1,2.6)+clock*.8)-.5)*1.6, 0., 1.), 3.);
+          c+=vec3(1.,.64,.32)*min(lampOn(to),1.2)*(.012+chop*.5)*smoothstep(3.,14.,length(to));
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -176,7 +194,7 @@ function pier() {
 
   // Two hooded sodium lamps on iron posts.
   const lamps = [[-3.9, -3.4], [3.9, 8.6]]
-  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 3.4, .6) })
+  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, .85) })
   const extras = new THREE.Group()
   for (const [x, z] of lamps) {
     const s = -Math.sign(x)
@@ -186,7 +204,7 @@ function pier() {
     iron.add(new THREE.CylinderGeometry(.07, .26, .2, 18, 1, true), at(x + s * .58, 3.3, z))
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(.075, 12, 9), glass)
     bulb.position.set(x + s * .58, 3.2, z)
-    const light = new THREE.PointLight(0xff8a2c, 26, 17, 1.7)
+    const light = new THREE.PointLight(0xffc084, 26, 17, 1.7)
     light.position.set(x + s * .62, 3.05, z)
     extras.add(bulb, light)
   }
@@ -203,7 +221,7 @@ function pier() {
 }
 
 // Port Meridian across the water: roofs against the haze, and every window that can come back on.
-function town() {
+function town(beam) {
   const random = rand(2114)
   const stone = batch()
   const spots = []
@@ -234,7 +252,22 @@ function town() {
 
   const group = new THREE.Group()
   group.name = 'Meridian / town'
-  const shells = stone.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }), 'Meridian / houses')
+  const wall = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })
+  wall.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, beam)
+    shader.vertexShader = 'varying vec3 vAt, vOut;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n vAt = (modelMatrix*vec4(transformed,1.)).xyz; vOut = normalize(mat3(modelMatrix)*objectNormal);')
+    shader.fragmentShader = `uniform vec3 haze, lampAt; varying vec3 vAt, vOut;\n${BEAM}\n` + shader.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        vec3 to = vAt - lampAt;
+        float facing = max(0., dot(normalize(vOut), -normalize(to)));
+        totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 7.;
+      }`)
+      // A thinner haze than the scene's, so the far shore keeps its shape.
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(haze*mix(3.,1.,min(1.,haze.b*6.)), gl_FragColor.rgb, exp(-dot(vAt-cameraPosition, vAt-cameraPosition)*.00005));')
+  }
+  const shells = stone.mesh(wall, 'Meridian / houses')
   const windows = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .94), new THREE.MeshBasicMaterial({ fog: false, toneMapped: true }), spots.length)
   const dummy = new THREE.Object3D()
   spots.forEach(([x, y, z, turn], i) => {
@@ -243,29 +276,41 @@ function town() {
     dummy.updateMatrix()
     windows.setMatrixAt(i, dummy.matrix)
   })
-  // The 27 earned windows are spread across the whole harbour, the front arcs first.
-  const order = spots.map((_, i) => ({ i, k: random() + (spots[i][2] > 20 ? 2 : 0) })).sort((a, b) => a.k - b.k)
+  // Nearest the pier wakes first, so a rising count is a wave running out from the quay.
+  const order = spots.map(([x, , z], i) => ({ i, k: Math.hypot(x - LAMP.x, z - LAMP.z) + random() * 7 })).sort((a, b) => a.k - b.k)
   const rank = new Int32Array(spots.length)
   order.forEach((o, r) => { rank[o.i] = r })
   const seeds = spots.map(() => [random(), random()])
   const colour = new THREE.Color()
-  let shown = -1
+  const glow = new Float32Array(spots.length)
+  let wanted = 0, settled = false
+  const paint = i => {
+    const [a, b] = seeds[i]
+    // An unlit window is wet glass: barely there.
+    const warm = (rank[i] < 27 ? 1.6 : .2 + a * .55) * glow[i]
+    windows.setColorAt(i, colour.setRGB(.004 + warm, .006 + warm * (.5 + b * .16), .011 + warm * (.16 + b * .12)))
+  }
+  spots.forEach((_, i) => paint(i))
   function light(count) {
     count = Math.min(spots.length, Math.floor(count))
-    if (count === shown) return
-    shown = count
+    if (count !== wanted) settled = false
+    wanted = count
+  }
+  // Each window comes up over half a second: a town waking, never a flash.
+  function update(dt) {
+    if (settled) return
+    settled = true
     spots.forEach((_, i) => {
-      const [a, b] = seeds[i]
-      // An unlit window is wet glass: barely there.
-      if (rank[i] >= count) colour.setRGB(.0016, .0022, .0032)
-      else colour.setRGB(1, .5 + b * .16, .16 + b * .12).multiplyScalar(rank[i] < 27 ? 1.6 : .2 + a * .55)
-      windows.setColorAt(i, colour)
+      const target = rank[i] < wanted ? 1 : 0
+      if (glow[i] === target) return
+      glow[i] = target > glow[i] ? Math.min(target, glow[i] + dt * 2) : Math.max(target, glow[i] - dt * 2)
+      paint(i)
+      settled = false
     })
     windows.instanceColor.needsUpdate = true
   }
-  light(0)
   group.add(shells, windows)
-  return { group, total: spots.length, light }
+  return { group, total: spots.length, light, update }
 }
 
 export function createHarbour(set) {
@@ -277,13 +322,15 @@ export function createHarbour(set) {
   const dock = pier()
   const great = createGreatLamp()
   great.group.position.set(LAMP.x, 0, LAMP.z)
-  const across = town()
+  const beam = { ...great.uniforms, lampAt: { value: new THREE.Vector3() }, haze: shared.haze }
+  const across = town(beam)
   const morrow = createMorrow()
   morrow.group.position.set(-9, SEA, -88)
   morrow.group.rotation.y = .5
   group.add(dome, water, dock, great.group, across.group, morrow.group)
   set.add(group)
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
+  Object.assign(sea_, { lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf })
   let clock = 0
 
   return {
@@ -295,6 +342,8 @@ export function createHarbour(set) {
       clock += dt
       shared.clock.value = sea_.clock.value = clock
       great.update(dt)
+      across.update(dt)
+      great.group.getWorldPosition(beam.lampAt.value).y += LENS_Y
       let root = set
       while (root.parent) root = root.parent
       if (root.fog) {
@@ -306,6 +355,7 @@ export function createHarbour(set) {
       if (eye) dome.position.set(eye.x - set.position.x, 0, eye.z - set.position.z)
     },
     board() {
+      great.set(0)
       for (const part of [dock, great.group, across.group, morrow.group]) part.visible = false
     },
     dispose() {

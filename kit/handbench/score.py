@@ -34,11 +34,12 @@ class Clip:
         pts.sort()
         end = float('inf')
         top = -1
-        for t, f in pts:
-            if f < top - 30:
+        for i, (t, f) in enumerate(pts):
+            if f < top - 30 and i + 2 < len(pts) and pts[i + 1][1] < top - 30 and pts[i + 2][1] < top - 30:
                 end = t
                 break
             top = max(top, f)
+        pts = [p for i, p in enumerate(pts) if i == 0 or p[1] >= pts[i - 1][1] - 30]   # a misread number
         self.span = (frm, end)
         lags = [t - f * 1000 / FPS for t, f in pts if t < end]
         self.zero = float(np.percentile(lags, 10))          # page time at which video frame 0 arrived
@@ -51,6 +52,10 @@ class Clip:
         b = min(a + 1, self.n - 1)
         u = i - a
         return self.true[side][a] * (1 - u) + self.true[side][b] * u
+
+    def shown(self, side, seconds):
+        """Where the drawing should be: the true palm, in the same units as what is drawn."""
+        return self.at(side, seconds) / self.scale * self.drawn_scale
 
     def speed(self, side, seconds, half=.1):
         return float(np.linalg.norm(self.at(side, seconds + half) - self.at(side, seconds - half))) / (2 * half)
@@ -146,9 +151,9 @@ def judge(c):
                 flush(side)
                 continue
             cover[0] += 1
-            err = float(np.linalg.norm(p - c.at(side, s)))
+            err = float(np.linalg.norm(p - c.shown(side, s)))
             other = SIDES[side == 'left']
-            if err > 12 and np.linalg.norm(p - c.at(other, s)) < 6:
+            if err > 12 and np.linalg.norm(p - c.shown(other, s)) < 6:
                 swapped += 1
             if c.is_still(side, s):
                 still.append(err)
@@ -166,7 +171,7 @@ def judge(c):
     if len(big_err) > 10:
         r['fails'].append(dict(kind='hand drawn far off', t0=c.lead / FPS + 1, t1=c.lead / FPS + 3, note=f'{len(big_err)} still samples over 10% off'))
     ages = [x['age'] for x in T['raw'] if c.span[0] <= x['t'] < c.span[1]]
-    r['fps'] = len(ages) / max((draws[-1][0] - draws[0][0]) if draws else 1, 1)
+    r['fps'] = len(ages) / max((draws[-1][0] - draws[0][0]) if draws else 1, 1e-3)   # draws are in video seconds
     r['age'] = float(np.median(ages)) if ages else None
     return r
 
@@ -175,7 +180,7 @@ def lag_of(samples):
     if len(samples) < 20:
         return None
     lags = np.arange(-60, 601, 5)
-    err = [np.median([np.linalg.norm(p - c.at(side, s - L / 1000)) for c, side, s, p in samples]) for L in lags]
+    err = [np.median([np.linalg.norm(p - c.shown(side, s - L / 1000)) for c, side, s, p in samples]) for L in lags]
     return int(lags[int(np.argmin(err))])
 
 

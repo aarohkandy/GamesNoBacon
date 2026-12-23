@@ -34,7 +34,7 @@ SHAPE = {
     'P': V(jaw=.06, press=.4, rollL=.12, rollU=.1), 'B': V(jaw=.07, press=.34, rollL=.1, rollU=.08),
     'M': V(jaw=.07, press=.28, rollL=.08, rollU=.06), 'F': V(jaw=.09, rollL=.62, upUp=.22, stretch=.06),
     'V': V(jaw=.1, rollL=.52, upUp=.18), 'TH': V(jaw=.16, tongue=.45, loDn=.12), 'DH': V(jaw=.15, tongue=.3, loDn=.08),
-    'T': V(jaw=.11, stretch=.08, loDn=.1), 'D': V(jaw=.13, loDn=.08), 'N': V(jaw=.13), 'L': V(jaw=.22, tongue=.08),
+    'T': V(jaw=.11, stretch=.08, loDn=.1), 'D': V(jaw=.13, loDn=.08), 'N': V(jaw=.13, tongue=.08), 'L': V(jaw=.24, tongue=.2),
     'S': V(jaw=.06, stretch=.24, loDn=.2, upUp=.12), 'Z': V(jaw=.07, stretch=.2, loDn=.16, upUp=.1),
     'SH': V(jaw=.11, funnel=.56, pucker=.28, upUp=.15, loDn=.15), 'ZH': V(jaw=.11, funnel=.5, pucker=.25),
     'CH': V(jaw=.12, funnel=.52, pucker=.24, upUp=.14, loDn=.14), 'JH': V(jaw=.13, funnel=.45, pucker=.22),
@@ -153,7 +153,29 @@ def only_words(pcm, spans):
     return np.where(keep, pcm, 0).astype(np.int16), keep
 
 
-def curves(line, pcm, phones, level, ref, rest=None):
+# the one feeling under the words, from the voice direction for the line
+FEELING = [('angry', r'angr|anger|furious|snap|bitter|accus|sharp|cold|contempt|hard '),
+           ('scared', r'scare|afraid|fear|panic|urgent|alarm|frighten|desperat|shout|warning|danger'),
+           ('sad', r'grief|griev|hurt|sad|break|broke|crack|mourn|tear|loss|guilt|ashamed|pain'),
+           ('tired', r'tired|weary|flat|heavy|exhaust|resign|numb|hollow|worn|drained'),
+           ('warm', r'warm|gentl|tender|smil|wry|fond|kind|relief|laugh|teas|soft|glad|proud')]
+UNDER = {   # held for the whole line; brows also pulse on top of it
+    'angry': {'browDown': .42, 'eyeSquint': .22, 'noseSneer': .14, 'mouthPress': .12, 'mouthFrown': .14},
+    'scared': {'browInnerUp': .55, 'browOuterUp': .28, 'eyeWide': .34, 'mouthStretch': .1},
+    'sad': {'browInnerUp': .6, 'mouthFrown': .32, 'lids': .12, 'mouthShrugLower': .14},
+    'tired': {'browInnerUp': .18, 'mouthFrown': .12, 'lids': .2},
+    'warm': {'mouthSmile': .3, 'cheekSquint': .24, 'eyeSquint': .14, 'browInnerUp': .08},
+    'neutral': {'browInnerUp': .05},
+}
+
+
+def feeling(direction):
+    scores = [(len(re.findall(pattern, (direction or '').lower())), -i, name) for i, (name, pattern) in enumerate(FEELING)]
+    count, _, name = max(scores)
+    return name if count else 'neutral'
+
+
+def curves(line, pcm, phones, level, ref, rest=None, direction=''):
     """rest: the sounds in the take that are no word (sighs, breaths, gasps), on the same clock."""
     db, f0, effort = analyse(pcm)
     dur = len(pcm) / SR
@@ -217,7 +239,9 @@ def curves(line, pcm, phones, level, ref, rest=None):
     for k in T:
         T[k] *= env
 
-    jaw = T['jaw'] = T['jaw'] * .88
+    jaw = T['jaw'] = T['jaw'] * 1.05
+    T['loDn'] *= .75
+    T['upUp'] = np.maximum(T['upUp'], .32 * np.clip(jaw / .35, 0, 1))   # open vowels show the upper teeth
     close = np.zeros(n)
     marks = []
     for ph, s, e, word in phones:
@@ -278,7 +302,7 @@ def curves(line, pcm, phones, level, ref, rest=None):
         if score < .8 or len(accents) > dur / 1.6 or any(abs(s - u) < 1.2 for u in used):
             continue
         used.append(s)
-        amp = float(np.clip(.1 + .1 * (score - .8), .1, .22)) * min(gain, 1.15)
+        amp = float(np.clip(.26 + .35 * (score - .8), .26, .5)) * min(gain, 1.15)
         inner = np.maximum(inner, amp * bump(t, s + .03, .16, .1, .42))
         outer = np.maximum(outer, amp * .7 * bump(t, s + .05, .16, .08, .4))
         accents.append([round(s, 3), phones[i][3]])
@@ -309,10 +333,68 @@ def curves(line, pcm, phones, level, ref, rest=None):
         blinks.append(round(float(when), 3))
         prev = when
 
+    feel = feeling(direction)
+    tighten = np.zeros(n)
+    if feel == 'angry':   # stresses tighten the brow instead of lifting it
+        tighten, inner, outer = inner * .8, inner * .2, outer * .4
+
+    # gaze: away while finding the words, back on the word that matters
+    gx, gy = np.zeros(n), np.zeros(n)
+    key = max(vowels, key=lambda i: stress[i] + .25 * z_f[i]) if vowels else None
+    key_at = phones[key][1] if key is not None else first
+    side = 1 if rng.random() < .5 else -1
+    def look_away(start, end, far=1.0):
+        nonlocal side
+        if end - start < .18:
+            return
+        side = -side if rng.random() < .6 else side
+        down = {'sad': -.17, 'tired': -.15, 'angry': -.03, 'scared': -.04}.get(feel, .07 if rng.random() < .35 else -.11)
+        hold = (t >= start) & (t < end)
+        gx[hold] = side * rng.uniform(.14, .26) * far
+        gy[hold] = down * far
+    if first > .3:
+        look_away(max(0, first - .9), first - .06, .8 if feel == 'angry' else 1)
+    elif key_at > 1.1 and feel != 'angry':
+        look_away(first + .05, key_at - .12, .8)
+    for s, e in pauses:
+        if e - s >= .34 and s > first and e < last - .1:
+            look_away(s + .08, e - .09)
+    # tiny jumps while holding the other face
+    k = 0
+    while k < n:
+        step = max(8, int(rng.uniform(.3, 1.1 if feel != 'scared' else .6) * FPS))
+        gx[k:k + step] += rng.uniform(-.028, .028)
+        gy[k:k + step] += rng.uniform(-.018, .018)
+        k += step
+    gx, gy = smooth(gx, .7), smooth(gy, .7)
+    # a big gaze jump is where people blink
+    for i in np.where(np.abs(np.diff(np.hypot(gx, gy))) > .06)[0]:
+        when = float(t[i])
+        if all(abs(when - b) > 1.0 for b in blinks) and .1 < when < dur - .15:
+            blink = np.maximum(blink, bump(t, when, .065, .035, .11))
+            blinks.append(round(when, 3))
+
+    # head: a lift with the breath, a dip on each stress, and never quite still between
+    force = min(gain, 1.25) * {'angry': 1.3, 'scared': 1.1, 'sad': .7, 'tired': .65}.get(feel, 1)
+    pitch = np.full(n, {'sad': .055, 'tired': .045, 'angry': .03, 'scared': -.02}.get(feel, 0.0))
+    yaw, roll = np.zeros(n), np.zeros(n)
+    for buf, amp in ((pitch, .016), (yaw, .03), (roll, .02)):
+        for hz in (.17, .43):
+            buf += amp * (.7 if hz > .3 else 1) * np.sin(2 * math.pi * hz * t + rng.uniform(0, 6.3))
+    nods = np.zeros(n)
+    for i in vowels:
+        score = stress[i] + .25 * z_f[i]
+        if score > .62:
+            beat = bump(t, phones[i][1] + .08, .16, .03, .34) * min(1.2, (score - .5) * 2.2) * force
+            nods = np.maximum(nods, beat)
+            roll += beat * .014 * (1 if rng.random() < .5 else -1)
+    pitch += .055 * nods - .045 * smooth(breath, 3)
+
     # nobody's mouth is a mirror image
     side = 1 + .09 * np.sin(t * 1.9 + rng.uniform(0, 6))
     L, R = np.clip(side, 0, 1.12), np.clip(2 - side, 0, 1.12) * .94
     wide = np.clip((T['stretch'] + T['smile']) * 1.4, 0, 1)
+    big = np.clip((jaw - .14) * 3.2, 0, 1)          # an open vowel drags the cheeks and the folds by the nose
     puff = np.zeros(n)
     for s, e, ph, w in marks:
         if ph != 'M':
@@ -326,10 +408,26 @@ def curves(line, pcm, phones, level, ref, rest=None):
         'mouthUpperUpLeft': T['upUp'] * L, 'mouthUpperUpRight': T['upUp'] * R,
         'mouthLowerDownLeft': T['loDn'] * L, 'mouthLowerDownRight': T['loDn'] * R,
         'tongueOut': T['tongue'], 'cheekPuff': puff,
-        'cheekSquintLeft': .28 * wide * max(0, gain - .8) * L, 'cheekSquintRight': .28 * wide * max(0, gain - .8) * R,
+        'cheekSquintLeft': (.2 * wide + .16 * big) * gain * L, 'cheekSquintRight': (.2 * wide + .16 * big) * gain * R,
+        'noseSneerLeft': (.17 * big + .08 * wide) * L, 'noseSneerRight': (.17 * big + .08 * wide) * R,
         'eyeBlinkLeft': blink, 'eyeBlinkRight': blink * .97,
         'browInnerUp': inner, 'browOuterUpLeft': outer, 'browOuterUpRight': outer * .75, 'breath': breath,
+        'browDownLeft': tighten, 'browDownRight': tighten * .85,
+        'eyeLookDownLeft': np.clip(-gy * 3.5, 0, 1), 'eyeLookDownRight': np.clip(-gy * 3.5, 0, 1),
+        'eyeLookUpLeft': np.clip(gy * 3.5, 0, 1), 'eyeLookUpRight': np.clip(gy * 3.5, 0, 1),
     }
+    held = np.clip((t - .05) / .35, 0, 1) * np.clip((dur - t) / .3 + .55, 0, 1)
+    for part, amount in UNDER[feel].items():
+        if part == 'lids':
+            for eye in ('eyeBlinkLeft', 'eyeBlinkRight'):
+                ch[eye] = np.maximum(ch[eye], amount * held)
+            continue
+        names = [part] if part in ('browInnerUp', 'mouthShrugLower') else [part + 'Left', part + 'Right']
+        for j, name in enumerate(names):
+            value = amount * held * (1 - .12 * j)
+            if part.startswith('mouth'):
+                value = value * (1 - close)
+            ch[name] = np.maximum(ch.get(name, np.zeros(n)), value)
 
     # numbers to check by: when the sound starts and when the lips start
     loudish = db > max(loud_db - 34, -55)
@@ -361,10 +459,14 @@ def curves(line, pcm, phones, level, ref, rest=None):
         'words': [w[:2] for w in words], 'mbp': marks, 'blinks': blinks, 'accents': accents, 'inhales': inhales, 'sighs': sighs,
         'ch': {k: base64.b64encode(np.clip(v * 255 + .5, 0, 255).astype(np.uint8).tobytes()).decode()
                for k, v in ch.items() if v.max() > .004},
+        # signed, radians: byte 128 = 0, full scale .4
+        'mo': {k: base64.b64encode(np.clip(v / .4 * 127 + 128.5, 0, 255).astype(np.uint8).tobytes()).decode()
+               for k, v in (('pitch', pitch), ('yaw', yaw), ('roll', roll), ('gazeX', gx), ('gazeY', gy))},
+        'feel': feel,
     }
     stats = {'id': line['id'], 'dur': dur, 'gain': gain, 'sound': onset, 'lips': lip, 'lead_ms': round((onset - lip) * 1000),
              'align_ms': round((first - onset) * 1000), 'mbp': len(marks), 'shut': shut,
-             'jaw': float(np.percentile(jaw[(t >= first) & (t <= last)], 95)), 'resumes': resumes, 'dips': dips, 'joined': bool(joined)}
+             'jaw': float(np.percentile(jaw[(t >= first) & (t <= last)], 95)), 'resumes': resumes, 'dips': dips, 'joined': bool(joined), 'feel': feel, 'blinks': len(blinks)}
     return data, stats
 
 
@@ -375,7 +477,7 @@ def load(path):
 
 
 def one(job):
-    line, path, level, ref, out, spans = job
+    line, path, level, ref, out, spans, direction = job
     try:
         pcm = load(path)
         heard, script = pcm, set(clean(line['text']))
@@ -393,7 +495,7 @@ def one(job):
         for ph, s, e, _ in phones:
             if ph != 'SIL':
                 rest[int(max(0, s - .04) * SR):int((e + .08) * SR)] = 0
-        data, stats = curves(line, pcm, phones, level, ref, rest)
+        data, stats = curves(line, pcm, phones, level, ref, rest, direction)
         if spans:
             # their word times are a second opinion on ours: start of each stretch of speech
             ours = [s for s, _ in data['words']]
@@ -414,9 +516,11 @@ def measure(path):
 
 if __name__ == '__main__':
     manifest, voices, out = sys.argv[1:4]
-    levels = {}
+    levels, directions = {}, {}
     if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
-        levels = {r['id']: r.get('level') for r in json.load(open(sys.argv[4]))}
+        rows = json.load(open(sys.argv[4]))
+        levels = {r['id']: r.get('level') for r in rows}
+        directions = {r['id']: f"{r.get('direction', '')} {r.get('manner', '')}" for r in rows}
     os.makedirs(out, exist_ok=True)
     timed = os.path.join(voices, 'words.json')
     spans = json.load(open(timed)) if os.path.exists(timed) else {}
@@ -424,7 +528,7 @@ if __name__ == '__main__':
     with Pool(min(16, len(os.sched_getaffinity(0)))) as pool:
         # what counts as loud is relative to the whole cast, so measure them all first
         ref = np.median(np.array(pool.map(measure, [os.path.join(voices, l['id'] + '.m4a') for l in lines])), axis=0).tolist()
-        stats = pool.map(one, [(l, os.path.join(voices, l['id'] + '.m4a'), levels.get(l['id']), ref, out, spans.get(l['id'])) for l in lines])
+        stats = pool.map(one, [(l, os.path.join(voices, l['id'] + '.m4a'), levels.get(l['id']), ref, out, spans.get(l['id']), directions.get(l['id'], '')) for l in lines])
     good = [s for s in stats if 'error' not in s]
     json.dump(sorted(s['id'] for s in good), open(os.path.join(out, 'index.json'), 'w'), separators=(',', ':'))
     json.dump({'ref': ref, 'lines': stats}, open(os.path.join(out, '..', 'report.json'), 'w'))
@@ -445,4 +549,6 @@ if __name__ == '__main__':
     if second:
         print(f"against the voice director's word times ({sum('second' in s for s in good)} takes): median {np.median(second):.0f} ms, "
               f"{np.mean(np.array(second) <= 80) * 100:.1f}% within 80")
+    feels = [s['feel'] for s in good]
+    print('feeling under the line:', ', '.join(f'{f} {feels.count(f)}' for f in sorted(set(feels))))
     print(f"m/b/p: {sum(s['mbp'] for s in good)} closures, lines with all shut: {sum(s['shut'] for s in good)}/{len(good)}")

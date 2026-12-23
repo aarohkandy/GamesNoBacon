@@ -20,10 +20,12 @@ async function assemble(who, spec) {
   model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
   for (const o of [...model.getObjectsByProperty('isMesh', true)])
     if (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent()
+  // heads are authored on sil's skeleton; other bodies are taller or shorter, so the head moves to their head bone
+  const d = model.getObjectByName('head').getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(0, 1.5984, .0494))
   // the body's eye bones move to this head's eyeballs, or they would turn about the wrong centre
   for (const n of ['eye_L', 'eye_R']) {
     const a = head.scene.getObjectByName(n), b = model.getObjectByName(n)
-    if (a && b) { b.position.copy(b.parent.worldToLocal(a.getWorldPosition(new THREE.Vector3()))); b.updateMatrixWorld(true) }
+    if (a && b) { b.position.copy(b.parent.worldToLocal(a.getWorldPosition(new THREE.Vector3()).add(d))); b.updateMatrixWorld(true) }
   }
   const meshes = head.scene.getObjectsByProperty('isMesh', true).slice()
   const jaw = head.scene.getObjectByName('jaw')
@@ -31,7 +33,7 @@ async function assemble(who, spec) {
   for (const mesh of meshes) {
     const bones = mesh.skeleton.bones.map(b => model.getObjectByName(b.name) ?? b)
     model.add(mesh)
-    mesh.bind(new THREE.Skeleton(bones), mesh.bindMatrix)
+    mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4().makeTranslation(d).multiply(mesh.bindMatrix))
   }
   // groomed hair cards (kit/humans/hd), fitted to the ICT head before it was moved onto the body
   const groom = (await loader.loadAsync(`/kit/humans/hd/out/a/hair_${who}.glb`)).scene
@@ -40,13 +42,12 @@ async function assemble(who, spec) {
   if (under) !spec.under ? under.removeFromParent() : under.material.color.setRGB(...(spec.underTint ?? [1.5, 1.2, 1.1]))
   groom.traverse(o => { if (o.isMesh) o.material.color.multiplyScalar(/scalp/.test(o.material.name) ? spec.scalpGain ?? 1 : spec.hairGain ?? 1) })
   model.getObjectByName('hair')?.removeFromParent()
-  groom.position.set(0, 1.5963, .0557)
+  groom.position.set(0, 1.5963, .0557).add(d)
   model.add(groom); model.updateMatrixWorld(true)
   model.getObjectByName('head').attach(groom)
   // waxed cloth, not patent leather
   model.traverse(o => { if (o.isMesh && /coat|outfit|jumper|boot/.test(o.name)) { o.material.roughness = .82; o.material.metalness = 0; o.material.envMapIntensity = .35; o.material.color.multiply(new THREE.Color(.8, .82, 1.25)) } })
   model.getObjectByName('jumper_collar')?.removeFromParent()
-  groom.traverse(o => { if (o.isMesh) o.material.color.multiply(new THREE.Color(1.3, .92, .78)) }) // towards the dark red of the Cycles strands
   if (spec.noScalp) groom.traverse(o => { if (o.isMesh && /scalp/.test(o.material.name)) o.visible = false })
   const tex = async (file) => Object.assign(await textures.loadAsync(`/kit/humans/out/${file}`), { flipY: false, anisotropy: 8 })
   for (const mesh of meshes) {

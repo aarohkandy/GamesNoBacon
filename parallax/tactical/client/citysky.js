@@ -162,11 +162,11 @@ function buildRain(scene,uniforms,quality,random) {
           glow+=lampAt[k].w/(1.+dot(miss,miss)*.45);
         }
         warmth=min(glow,1.);
-        intensity*=.12+1.6*warmth;
+        intensity*=.08+.75*warmth;
         vec3 velocity=vec3(1.95,-speed,-.83);
         vec3 side=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
         float width=clamp(.00078*dist,.006,.026);
-        p+=side*width*position.x+velocity*(.012+.006*rainSeed.x)*position.y;
+        p+=side*width*position.x+velocity*(.022+.012*rainSeed.x)*position.y;
         uvDrop=position.xy;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }
@@ -177,7 +177,7 @@ function buildRain(scene,uniforms,quality,random) {
       varying vec2 uvDrop;
       void main() {
         // Multisampled edges extrapolate the quad: without the clamp a streak subtracts light.
-        float k=clamp(1.-abs(uvDrop.x),0.,1.)*clamp(.23+.77*uvDrop.y,0.,1.);
+        float k=clamp(1.-abs(uvDrop.x),0.,1.)*sin(3.14159*clamp(uvDrop.y,0.,1.));
         gl_FragColor=vec4(mix(vec3(.47,.71,.90),vec3(1.,.78,.52),warmth),max(intensity*k,0.));
       }
     `,

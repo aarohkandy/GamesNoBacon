@@ -47,7 +47,7 @@ def one(name, secs, build, *, peak=None, rms=None, rt=1.6, dark=6000, floor=-52)
         x = x * (10 ** (rms / 20) / (np.sqrt(np.mean(head ** 2)) + 1e-9))
     if peak:
         x = x * (10 ** (peak / 20) / np.abs(x).max())
-    x = x * min(1, .7 / np.abs(x).max())
+    x = x * min(1, .6 / np.abs(x).max())    # AAC overshoots sharp attacks by a few dB
     e.export(GAME, name, x, None, loop=False, bitrate='56k')
 
 

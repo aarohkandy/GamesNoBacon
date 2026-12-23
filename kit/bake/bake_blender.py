@@ -139,7 +139,7 @@ def set_world(on):
 
 # Lamp colour and brightness stay out of the lamp map: light adds up linearly per channel, so each lamp is baked as
 # its ratio to the set's mean lamp colour, and apply.js multiplies by whatever colour and power the lamps have today.
-own = [l for l in meta['lights'] if l['lamp']]
+own = [l for l in meta['lights'] if l.get('lamp')]
 power = sum(l['intensity'] for l in own)
 ref = sum(np.array(l['color']) * l['intensity'] for l in own) / power if power > 0 else np.ones(3)
 ref = np.maximum(ref, .05)
@@ -150,7 +150,7 @@ for l in meta['lights']:
     if not kind or l['intensity'] <= 0:
         continue
     r, g, b = l['color']
-    group = l.get('group') or ('lamp' if l['lamp'] or (kind != 'SUN' and r > b) else 'sky')
+    group = l.get('group') or ('lamp' if l.get('lamp') or (kind != 'SUN' and r > b) else 'sky')
     data = bpy.data.lights.new('l', kind)
     data.color = tuple(np.array((r, g, b)) / ref) if group == 'lamp' else (r, g, b)
     gain = cfg.get(group + 'Gain' if group == 'lamp' else 'moonGain', 1)

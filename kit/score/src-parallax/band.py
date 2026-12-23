@@ -267,6 +267,13 @@ def struck(bank, release=.6, lp=0, hp=0):
     return f
 
 
+def i_mbira(midi, dur, vel, rng):
+    """Some tines click far louder than they ring; round the click off so the note is what you hear."""
+    x = struck(mbira, .5, lp=5500, hp=260)(midi, dur, vel, rng)
+    knee = 3. * np.sqrt((x[:int(.45 * SR)] ** 2).mean()) + 1e-9
+    return (knee * np.tanh(x / knee)).astype(np.float32)
+
+
 def i_sax(midi, dur, vel, rng):
     x = _p(sax(), midi, dur, vel, rng, attack=.05, release=.18, loop=True, swell=.22 if dur > .8 else 0,
            slide_from=midi - .8 if rng.uniform() < .45 else None)
@@ -292,7 +299,7 @@ INST = {
     'psal': held(psaltery, .18, .7, .25, hp=200, lp=4200),
     'glass': held(glass, .5, 1.6, .2, hp=300),
     'sax': i_sax,
-    'mbira': struck(mbira, .5, hp=260),
+    'mbira': i_mbira,
     'chimes': struck(chimes, 1.4),
     'didge': held(didge, .8, 1.2, 0, lp=1400),
 }

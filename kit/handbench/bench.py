@@ -33,6 +33,9 @@ def opt(name, fallback=None):
 speed = '--speed' in args
 if speed:
     args.remove('--speed')
+prepare = '--prepare' in args       # --speed only: convert and build, then stop (do it before taking the slot)
+if prepare:
+    args.remove('--prepare')
 app = os.path.abspath(opt('--app', os.path.join(ROOT, 'GamesNoBacon', 'parallax')))
 label = opt('--label', time.strftime('%H%M'))
 box = opt('--box', 'render-2')
@@ -108,8 +111,10 @@ else:
         sh(['node', 'node_modules/vite/bin/vite.js', 'build', '-c', config, '--outDir', build, '--emptyOutDir'], cwd=app)
     finally:
         os.remove(config)
-    traces = os.path.join(work, 'traces')
-    sh(['rm', '-rf', traces])
+    if prepare:
+        sys.exit(0)
+    # perf slots are 60 s at most: run two clips at a time with the same --label, the score covers them all
+    traces = os.path.join(work, 'traces-' + label)
     sh(['node', os.path.join(HERE, 'trace.mjs'), '--speed', '--app', app, '--dist', build,
         '--videos', os.path.join(work, 'videos'), '--out', traces, *names])
     out = sh([sys.executable, os.path.join(HERE, 'score.py'), '--videos', os.path.join(work, 'videos'), '--traces', traces,

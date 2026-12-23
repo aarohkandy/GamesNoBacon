@@ -33,19 +33,19 @@
   "lost": {
    "file": "lost.m4a",
    "loop": false,
-   "length": 15.33469,
+   "length": 12.491,
    "start": 0
   },
   "matchlost": {
    "file": "matchlost.m4a",
    "loop": false,
-   "length": 39.59968,
+   "length": 21.84401,
    "start": 0
   },
   "matchwon": {
    "file": "matchwon.m4a",
    "loop": false,
-   "length": 28.57757,
+   "length": 17.07245,
    "start": 0
   },
   "menu": {
@@ -81,7 +81,7 @@
   "won": {
    "file": "won.m4a",
    "loop": false,
-   "length": 11.30256,
+   "length": 11.30254,
    "start": 0
   }
  },

@@ -59,13 +59,22 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     // reads as a different night while bodies still cut against road and windows.
     const lit = avenueLit()
     key.intensity = (lit ? 1. : 2.2) + flash * 3.4
-    hemisphere.intensity = (lit ? .28 : .32) + flash * .8
+    hemisphere.intensity = (lit ? .28 : .48) + flash * .8
     snuffLevel.value = lit ? 0 : 1
     snuffTime.value = t
     gi?.set(lit ? 'lit' : 'dark')
-    scene.environmentIntensity = lit ? .18 : .1
-    rimLevel.value = lit ? .25 : .5
-    standards.forEach((b, i) => poolLamps.value[i]?.set(b.at.x, b.at.y - .16, b.at.z, lit ? 62 * b.strength * b.scale : 0))
+    darkAt = lit ? null : darkAt ?? t
+    const since = darkAt === null ? 0 : t - darkAt
+    snuffSince.value = since
+    for (const [material, on, off] of boards) material?.color.setScalar(lit ? on : off)
+    lanterns.forEach((lantern, i) => {
+      const burn = since > lantern.userData.after ? .85 + .15 * Math.sin(t * 9 + i * 2) * Math.sin(t * 5.3 + i) : 0
+      lantern.visible = burn > 0
+      poolLamps.value[standards.length + i]?.set(lantern.position.x, lantern.position.y, lantern.position.z, 16 * burn)
+    })
+    scene.environmentIntensity = lit ? .18 : .14
+    rimLevel.value = lit ? .25 : .9
+    standards.forEach((b, i) => poolLamps.value[i]?.set(b.at.x, b.at.y - .16, b.at.z, lit ? 190 * b.strength * b.scale : 0))
     // The pools already carry the avenue lamps; a runtime light there would double them.
     for (const l of lamps.lights) if (standards.some(b => b.at.x === l.position.x && b.at.z === l.position.z)) l.intensity = 0
     // Indoors the one real lamp has to pool over the baked fill.
@@ -85,7 +94,26 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     }
     return flash
   }
-  let gi
+  let gi, darkAt = null
+  // The tram's tubes and destination board die with the fusebox.
+  const boards = ['fluorescent', 'sign'].map((name, i) => {
+    const material = /** @type {any} */ (scene.getObjectByName('Weathered transit / ' + name))?.material
+    return [material, material?.color.r ?? 1, i ? .12 : .03]
+  })
+  // Hurricane lamps someone hangs out along the dark avenue, seconds apart.
+  const lanterns = [[6.95, .5, 2.5], [-7.4, 6.4, 4], [6.2, -11.1, 5.5], [-6.7, 23.65, 7]].map(([x, z, after]) => {
+    const lantern = new THREE.Group()
+    const flame = new THREE.Mesh(new THREE.CylinderGeometry(.06, .075, .16, 10),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, .85) }))
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(.1, .09, 10), new THREE.MeshStandardMaterial({ color: 0x1b1a17, roughness: .5, metalness: .6 }))
+    cap.position.y = .13
+    lantern.add(flame, cap)
+    lantern.position.set(x - Math.sign(x) * .32, 1.25, z)
+    lantern.userData.after = after
+    lantern.visible = false
+    scene.add(lantern)
+    return lantern
+  })
   const standards = lamps.bulbs.filter(b => b.avenue)
   soak(/** @type {any} */ (scene.getObjectByName('Weathered transit / canvas'))?.material)
   for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
@@ -142,7 +170,7 @@ const spot = 'vec3 spot = ((vec4(-vViewPosition, 1.) - viewMatrix[3]) * viewMatr
 // exist, so these run through the same BRDF from a short uniform list.
 const poolLamps = { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, pooled = new WeakSet()
 function pools(root) {
-  standard(root, pooled, material => patch(material, 'pool', { poolLamps }, 'uniform vec4 poolLamps[16];\n',
+  standard(root, pooled, material => patch(material, 'pool', { poolLamps, moon: snuffLevel }, 'uniform vec4 poolLamps[16];\nuniform float moon;\n',
     '#include <lights_fragment_maps>', `{
       ${spot}
       if (abs(spot.x) < 10.8) for (int i = 0; i < 16; i++) {
@@ -150,13 +178,20 @@ function pools(root) {
         float d2 = dot(to, to);
         if (poolLamps[i].w <= 0. || d2 > 56.) continue;
         float window = 1. - d2 * d2 / 3136.;
+        // A shaded lantern throws a cone down: a bright disc with dark road between
+        // lamps. Wet asphalt is nearly black, so upward faces get extra to show it.
+        float cone = mix(.1, 1., smoothstep(.55, .93, to.y * inversesqrt(d2)));
+        float up = max(0., dot(geometryNormal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
         IncidentLight lamp;
         lamp.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
-        lamp.color = vec3(1., .53, .23) * poolLamps[i].w * window * window / (d2 + .8)
-          * smoothstep(-.1, .65, to.y * inversesqrt(d2));
+        lamp.color = vec3(1., .53, .23) * poolLamps[i].w * window * window / (d2 + 1.5) * cone * (1. + 1.8 * up);
         lamp.visible = true;
         RE_Direct(lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
       }
+      // Blackout: moonlight catches the tops of cover and the kerb line.
+      float above = max(0., dot(geometryNormal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
+      if (abs(spot.x) < 10.8) reflectedLight.indirectDiffuse += (diffuseColor.rgb * vec3(.2, .34, .62) + vec3(.004, .007, .015))
+        * moon * above * above * smoothstep(.05, .08, spot.y);
     }
     `))
 }
@@ -175,14 +210,15 @@ function rim(body) {
 
 // The fusebox takes the avenue's windows and signs with it: most go black and a
 // few keep a candle. Smooth in space, so no window is cut in half by a hard edge.
-const snuffLevel = { value: 0 }, snuffTime = { value: 0 }
+const snuffLevel = { value: 0 }, snuffTime = { value: 0 }, snuffSince = { value: 0 }
 function snuff(material) {
-  if (material) patch(material, 'snuff', { snuffLevel, snuffTime }, 'uniform float snuffLevel;\nuniform float snuffTime;\n',
+  if (material) patch(material, 'snuff', { snuffLevel, snuffTime, snuffSince }, 'uniform float snuffLevel;\nuniform float snuffTime;\nuniform float snuffSince;\n',
     '#include <aomap_fragment>', `{
       ${spot}
       float avenue = (1. - smoothstep(11.5, 13., abs(spot.x))) * step(-28., spot.z) * step(spot.z, 26.);
       float patchy = sin(spot.z * 1.13 + spot.x * .7) * sin(spot.y * 1.71 + spot.z * .37);
-      float candle = smoothstep(.45, .85, patchy) * (.34 + .07 * sin(snuffTime * 9. + spot.z * 3.) + .04 * sin(snuffTime * 23.));
+      float lights = smoothstep(0., .8, snuffSince - 2. - 6. * fract(sin(floor(spot.z / 3.) * 12.99) * 43758.5));
+      float candle = lights * smoothstep(.45, .85, patchy) * (.34 + .07 * sin(snuffTime * 9. + spot.z * 3.) + .04 * sin(snuffTime * 23.));
       totalEmissiveRadiance *= mix(vec3(1.), vec3(.05) + vec3(1., .7, .4) * candle, snuffLevel * avenue);
     }
     `)
@@ -195,7 +231,7 @@ function soak(material) {
       float fold = smoothstep(-.6, .5, sin((spot.z + spot.x) * 7. + sin(spot.y * 4.3) * 1.6));
       float grey = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
       diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(.93, 1., .76), .8)
-        * (.5 + .3 * fold) * mix(.55, 1.05, smoothstep(1.35, 2.5, spot.y));
+        * (.7 + .32 * fold) * mix(.66, 1.08, smoothstep(1.35, 2.5, spot.y));
       roughnessFactor *= .6 + .4 * fold;
     }
     `)

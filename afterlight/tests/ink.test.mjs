@@ -73,7 +73,7 @@ test('ink reuses a short mono texture with varied strokes and a quiet, duckable 
   assert.ok(pcm.every(sample => Number.isFinite(sample) && Math.abs(sample) <= 1));
 
   const envelope = first.destination;
-  assert.equal(envelope.destination, ctx.gains[1], 'the stroke must feed the physical effects bed');
+  assert.equal(envelope.destination.destination, ctx.gains[1], 'the stroke must feed the effects bus and then the bed');
   const events = envelope.gain.events;
   assert.equal(events[0].value, 0);
   const peak = Math.max(...events.map(event => event.value));

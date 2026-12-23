@@ -293,15 +293,21 @@ function storyFrame(dt, now) {
   const view = story.run.update(dt, now)
   // The run may have finished and put the title back up.
   if (!story) return
+  const ask = view.ask || null
+  if (ask !== story.ask) {
+    const answered = BEATS.find(b => b.id === story.ask)
+    ui.hush(answered?.line)
+    ui.hush(answered?.mouse)
+    story.ask = ask
+  }
   ghostHand(view.ghost, dt)
   renderer.walk(view.pose, dt, view.light)
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)
-  soundscape.update(renderer.world.camera, dt, crew, story.run.state.phase, view.light)
+  soundscape.update(renderer.world.camera, dt, crew, story.run.state, view.light)
   const line = ui.paintStory(dt, view)
   if (line) sound.radio(line.text, line.who)
-  const beat = line && BEATS.find(b => b.line === line || b.mouse === line)
-  if (beat) hint((story.camera ? HANDS : HINTS)[beat.id] || '')
+  if (story.run.state.phase === 'intro') hint(ask && (story.camera ? HANDS : HINTS)[ask] || '')
   if (story.camera && view.ghost) hint(CAMERA_HELP[view.ghost] || '')
   if (story.run.state.phase !== 'intro' && !hintLine.hidden) hint('')
   if (view.teach) hint(story.camera ? 'Close both fists together, hold, then open' : 'Hold the left button and Space together, then let go')
@@ -323,7 +329,24 @@ const LOOK = {
 }
 // The gathering fist's light, thrown onto the cobbles and the tram. Added once, so no shader rebuild later.
 const spill = new THREE.PointLight(0xff5c22, 0, 17, 1.2)
-let daylight = null, litFor, upstairs
+let daylight = null, litFor, tram
+
+// A far train crosses the empty sky top left, so that corner is never just black.
+function farTram(scene) {
+  const car = new THREE.Group(), glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, .8) })
+  const pane = new THREE.PlaneGeometry(.55, .36)
+  for (let i = 0; i < 9; i++) {
+    const window = new THREE.Mesh(pane, glass)
+    window.position.x = i * .8 + Math.floor(i / 3) * .7
+    car.add(window)
+  }
+  const at = aimDir(TITLE, { yaw: -.72, pitch: .36 })
+  car.position.set(TITLE.x + at.x * 42, TITLE.y + at.y * 42, TITLE.z + at.z * 42)
+  car.lookAt(TITLE.x, car.position.y, TITLE.z)
+  car.userData.home = car.position.clone()
+  scene.add(car)
+  return car
+}
 function titleLight(on) {
   const { scene } = renderer.world
   const lights = scene.children.filter(l => /** @type {any} */ (l).isHemisphereLight || /** @type {any} */ (l).isDirectionalLight)
@@ -354,9 +377,8 @@ function titleLight(on) {
     titleWindows(scene, [])
     lightWindows(scene, TITLE, TITLE.yaw, earnedWindows(loadSave(localStorage).windows), .95)
   }
-  // Someone upstairs, top left, who lights a lamp now and then.
-  upstairs ??= lightWindows(scene, TITLE, TITLE.yaw + .62, 2, .4)
-  if (!on) for (const w of upstairs) w.mesh.visible = false
+  tram ??= farTram(scene)
+  tram.visible = on
   for (const l of /** @type {any[]} */ (lights)) l.intensity = l.isHemisphereLight ? LOOK.hemi : l.castShadow ? LOOK.key : LOOK.rim
   scene.environmentIntensity = LOOK.env
   sky.set(LOOK.sky)
@@ -375,8 +397,8 @@ function titleFrame(dt) {
   }, dt, { left: hand, right: held && !thrown ? { ...hand, open: 0, charge: held } : hand, lean: 0, lostMs: 0 })
   // After the walk: the district darkens its sky on the very first frame it draws.
   titleLight(true)
-  // one window stays on for a while, the other only drops by
-  upstairs.forEach((w, i) => w.mesh.visible = (titleTime + i * 5) % (13 + i * 4) < 7 - i * 3)
+  // fourteen metres either side of its mark, every eleven seconds
+  tram.position.copy(tram.userData.home).addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(tram.quaternion), (titleTime + 4) % 11 * 2.6 - 17)
 }
 
 document.addEventListener('keydown', e => {
