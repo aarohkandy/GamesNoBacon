@@ -295,8 +295,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
   /** One draw of everything a set can show, so the graphics card builds it now and not mid-scene:
       compiled programs still wait for their first draw, and that froze the page for up to 10 s. It runs
       only inside stage(), which is only awaited behind the title or a loading picture. */
-  const nextFrame = () => new Promise(done => { requestAnimationFrame(done); setTimeout(done, 100); });
+  // AbortSignal's timer also runs under a test clock, which freezes frames and setTimeout alike
+  const nextFrame = () => new Promise(done => { requestAnimationFrame(done); AbortSignal.timeout(100).addEventListener('abort', done); });
+  // a software renderer (test servers) has no pipelines to build ahead, and takes minutes to draw them
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   async function warmDraw(set) {
+    if (software) return;
     const drawn = [];
     set.scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) drawn.push(o); });
     const size = Math.max(1, Math.ceil(drawn.length / 24));
@@ -329,6 +334,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   /** The set, with everyone in `cast` loaded and their shaders compiled. */
   // one at a time: two builds of the same place would let one of them finish, and draw, after it is on screen
   let building = Promise.resolve();
+  const builtPlaces = new Set();
   function stage(name, cast) {
     const run = building.then(() => build(name, cast));
     building = run.catch(() => {});
@@ -340,6 +346,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     await Promise.all(cast.map(who => person(set, who)));
     if (fresh) await compile(set);
     if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
+    builtPlaces.add(name);
     return set;
   }
 
@@ -495,6 +502,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   /** A hand-set camera (moves.js) for one line. */
   function stageMove(set, m) {
     for (const who of m.hide ?? []) if (set.actors[who]) set.actors[who].root.visible = false;
+    for (const [who, yaw] of Object.entries(m.turn ?? {})) if (set.actors[who]) set.actors[who].root.rotation.y = yaw;
+    set.data.hold?.(m.wheel ?? null);
     const at = vec(m.to.at);
     const face = flat(vec(m.to.p).sub(at));
     const side = new T.Vector3().crossVectors(UP, face).normalize();
@@ -679,6 +688,28 @@ export function createFilm(host, {quality = 'high'} = {}) {
     return {pos, target, fov:34, aperture:.25, focus:pos.distanceTo(sil)};
   }
 
+  /** Someone whose head is outside the picture stands there as a headless body: out they go, unless they are
+   *  speaking or are the shoulder an over-the-shoulder shot looks past. Never everyone. */
+  let unseen = [];
+  function unbehead(set, cast, speaker) {
+    const views = shot.move ? [shot.move.from, shot.move.to].map(v => [vec(v.p), vec(v.at)]) : [[shot.pos, shot.target]];
+    const there = cast.map(who => [who, set.actors[who]]).filter(([, actor]) => actor?.root.visible);
+    const heads = new Map(there.map(([who, actor]) => [who, actor.head(new T.Vector3())]));
+    const framed = who => views.some(([from, at]) => {
+      camera.position.copy(from);
+      camera.lookAt(at);
+      camera.updateMatrixWorld();
+      const p = heads.get(who).clone().project(camera);
+      return Math.abs(p.x) < .98 && Math.abs(p.y) < .98 && p.z < 1;
+    });
+    const shoulder = shot.kind !== 'ots' ? null : there.filter(([who]) => who !== speaker)
+      .sort((a, b) => heads.get(a[0]).distanceTo(views[0][0]) - heads.get(b[0]).distanceTo(views[0][0]))[0]?.[0];
+    const out = there.filter(([who]) => who !== speaker && who !== shoulder && !framed(who));
+    if (out.length === there.length) return [];
+    for (const [, actor] of out) actor.root.visible = false;
+    return out.map(([, actor]) => actor);
+  }
+
   function cut(set, next) {
     // faces in close-up are never drawn under 85 percent
     size(/^(cu|ots|tight|profile|choose)$/.test(next.kind) || next.fov < 32 ? Math.min(wanted, 1) : wanted);
@@ -714,13 +745,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // A slow machine draws fewer pixels: 85 then 72 percent after half a second over budget. The size
   // only changes on a cut, where it cannot be seen happening, and the grain covers the rest.
   const SIZES = [1, .85, .72];
-  let step = 0, wanted = 0, mean = 1 / 60, slowFor = 0, settling = 0;
+  let step = 0, wanted = 0, mean = 0, slowFor = 0, settling = 0;
   function pace(gap) {
     if (gap > .25) return; // a stall (loading, a hidden tab) is not the frame rate
     if (settling > 0) { settling -= gap; return; } // nor are the first seconds in a place
-    mean += (gap - mean) * .1;
-    slowFor = mean > (wanted ? .02 : .0185) ? slowFor + gap : 0; // 72 percent only when 85 still misses 20 ms
-    if (slowFor > .5 && wanted < SIZES.length - 1) { wanted++; slowFor = 0; mean = 1 / 60; }
+    mean += ((gap > .0205 ? 1 : 0) - mean) * .05; // the share of late frames: over a tenth means p95 past 20 ms
+    slowFor = mean > .1 ? slowFor + gap : 0; // one step to 85 percent; 72 only when that still misses
+    if (slowFor > .5 && wanted < SIZES.length - 1) { wanted++; slowFor = 0; mean = 0; }
   }
   function size(to) {
     if (to === step) return;
@@ -788,7 +819,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       let look = null;
       if (speaking && speaking !== actor) look = speaking.head(lookAt);
       else {
-        const other = Object.values(set.actors).find(a => a !== actor && a.root.visible);
+        const other = Object.values(set.actors).find(a => a !== actor && (a.root.visible || unseen.includes(a)));
         if (other && (!walking || other.root.position.distanceTo(actor.root.position) < 3)) look = other.head(lookAt);
       }
       // turned toward us while chosen about: eyes follow the turn, not the person beside
@@ -877,7 +908,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       wanted = 0;
       size(0); // every place is measured afresh
       slowFor = 0;
-      mean = 1 / 60;
+      mean = 0;
       settling = 2;
       canvas.animate?.([{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
       current = set;
@@ -924,7 +955,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const request = ++token;
       // the person who was speaking a moment ago must not linger into the next set
       // main.js holds the line's voice until this settles
-      this.loading = stage(set, cast).then(loaded => {
+      // a place still to be built comes up behind the loading picture: building it stalls the page
+      host.querySelector(':scope > .world-loading.cover')?.remove();
+      if (!spec.title && !builtPlaces.has(set)) {
+        const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
+        cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
+      }
+      this.loading = stage(set, cast).finally(() => {
+        if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
+      }).then(loaded => {
         if (request !== token || dead) return;
         if (walking) return;
         cast = cast.filter(who => loaded.actors[who]);
@@ -936,6 +975,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
         loaded.data.water?.(water);
         loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
+        loaded.data.hold?.(null);
         if (loaded.props) loaded.props.group.visible = !last;
         for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
         loaded.scene.updateMatrixWorld(true);
@@ -976,6 +1016,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
             cut(loaded, shot);
           }
         }
+        unseen = spec.title || spec.pov || last ? [] : unbehead(loaded, cast, speaker.toLowerCase());
         shown = cast;
         // not for the title or a look through her eyes: those are not a new scene
         if (!spec.title && !spec.pov && node.id !== swept) { swept = node.id; sweep(loaded, cast); }
@@ -1151,6 +1192,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           else { spoken = null; ui.say(); line = {key:'', who:'', mood:'rain', at:0, length:0}; }
         }
       };
+      for (const actor of unseen) actor.root.visible = true; // on foot the camera is free, and they are still there
       walking = {update};
       // everything the opening cuts to is loaded now, never during play
       const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));

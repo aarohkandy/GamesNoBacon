@@ -16,6 +16,8 @@ const rust = new THREE.MeshStandardMaterial({ color: 0x3a2318, roughness: .75, m
 const wood = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .7 })
 const hide = new THREE.MeshStandardMaterial({ color: 0x2c1c11, roughness: .62, side: THREE.DoubleSide })
 const maskShell = new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: .42, metalness: .55, side: THREE.DoubleSide })
+const nurseWool = new THREE.MeshStandardMaterial({ color: 0x485250, roughness: .92 })
+const helmetShell = new THREE.MeshStandardMaterial({ color: 0x2b3236, roughness: .5, metalness: .6, side: THREE.DoubleSide })
 const visorGlass = new THREE.MeshStandardMaterial({ color: 0x07120d, roughness: .04, metalness: .9 })
 const canvasCloth = new THREE.MeshStandardMaterial({ color: 0x4a4330, roughness: .7, side: THREE.DoubleSide, normalMap: foldMap(), normalScale: new THREE.Vector2(.28, .28) })
 function foldMap() {
@@ -82,6 +84,11 @@ function weldingMask() {
     mesh(new THREE.BoxGeometry(.125, .07, .02), maskShell, 0, .03, .132),
     mesh(new THREE.BoxGeometry(.1, .048, .012), visorGlass, 0, .03, .142),
     ...[-1, 1].map(s => mesh(new THREE.CylinderGeometry(.022, .022, .018, 10).rotateZ(Math.PI / 2), steel, s * .132, .02, .02)))
+}
+// The one Osei takes off: a plain steel helmet with a rolled brim, over his wool cap.
+function helmet(width) {
+  return group(mesh(new THREE.SphereGeometry(width * 1.14, 28, 10, 0, Math.PI * 2, 0, Math.PI * .5).scale(1, .86, 1.1), helmetShell),
+    mesh(new THREE.TorusGeometry(width * 1.17, .011, 8, 36).rotateX(Math.PI / 2).scale(1, 1, 1.1), helmetShell))
 }
 function apron() {
   const sheet = new THREE.CylinderGeometry(.2, .23, .74, 14, 1, true, -1.15, 2.3).scale(1, 1, .8)
@@ -183,7 +190,7 @@ let dressed = false
 function dressWorn() {
   if (dressed || mapId !== 'ridge') return
   dressed = true
-  for (const soft of [canvasCloth, oilcloth, hide, maskShell, hemp, ...knit, ...scarfCloth, ...blankets]) {
+  for (const soft of [canvasCloth, oilcloth, hide, maskShell, helmetShell, nurseWool, hemp, ...knit, ...scarfCloth, ...blankets]) {
     soft.onBeforeCompile = wool
     lampLit(soft, { grime: false })
   }
@@ -512,9 +519,9 @@ const looks = {
   tarpline: { file: 'coat_male' },
   bearer: { file: 'coat_male', crew: true },
   torch: { file: 'coat_female', crew: true, tool: 'lantern' },
-  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/, knit: 3, held: tinCup },
-  oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_badge|coat_buttons|belt_)/, hair: 0xb9bbbd, held: clock },
-  nurse: { file: 'coat_female', scale: [1, 1, 1], tool: 'bag', hide: /^(cap_badge|cap_visor|coat_buttons)/, cap: 0xd8dcd8 }
+  child: { file: 'coat_female', scale: [.66, .64, .66], head: 1.24, hide: /^(cap_|belt_|coat_(buttons|belt))/, knit: 3, brim: .055, held: tinCup },
+  oldman: { file: 'coat_male', scale: [.95, .94, .95], hide: /^(cap_|coat_buttons|belt_)/, knit: 1, hair: 0xb9bbbd, held: clock },
+  nurse: { file: 'coat_female', scale: [1, 1, 1], tool: 'bag', hide: /^(cap_|coat_buttons)/, knit: nurseWool }
 }
 
 const v = () => new THREE.Vector3()
@@ -522,6 +529,20 @@ const from = v(), to = v(), want = v(), local = v()
 const q = new THREE.Quaternion(), world = new THREE.Quaternion(), parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
 const UP = v().set(0, 1, 0), identity = new THREE.Quaternion()
 let dealt = 0
+const clipped = new Map()
+function underHat(geometry, file, brim) {
+  const id = file + brim.toFixed(3)
+  if (!clipped.has(id)) {
+    const cut = geometry.clone(), p = cut.attributes.position, index = cut.index, keep = []
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+      if (tri.every(v => p.getY(v) < brim - .022)) keep.push(...tri)
+    }
+    cut.setIndex(keep)
+    clipped.set(id, cut)
+  }
+  return clipped.get(id)
+}
 function oneDraw(tool, key) {
   const lots = new Map()
   tool.updateMatrixWorld(true)
@@ -541,13 +562,17 @@ function oneDraw(tool, key) {
   return tool
 }
 
-export function createBody(kind, look = looks[kind] || looks.prybar) {
+// `roam` is a member of the night crew, dealt what comes next. Anyone else is a person the story names: always
+// the same clothes, a cap that fits, and a face that turns to the player when they are close.
+const DEALS = { visor: 4, stripped: 9, prybar: 24, thrower: 9, torch: 19 }
+export function createBody(kind, look = looks[kind] || looks.prybar, roam = false) {
+  const story = !roam
   if (kits.size) dressWorn()
   // 'tarpline' is the crew's three under one sheet; 'line' alone is one of them (the story's Marek).
   if (kind === 'tarpline' && kits.size) return tarpLine()
   const root = new THREE.Group()
   root.name = 'crew ' + kind
-  const deal = look.crew ? (look.deal ?? dealt++) : -1
+  const deal = look.crew ? (look.deal ?? (roam ? dealt++ : DEALS[kind] ?? 4)) : -1
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
   if (tool) root.add(tool)
   const file = look.file === 'coat' ? (deal % 3 === 1 ? 'coat_female' : 'coat_male') : look.file
@@ -584,10 +609,22 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     }
     Object.assign(skull, { wide, back, front })
   }
+  // A story head is measured from the skull itself, for a cap that sits on it.
+  const hatted = story && (deal >= 0 || look.knit !== undefined), brim = (eye?.y ?? skull.top - .1) + (look.brim ?? .066)
+  if (hatted && facing) {
+    let wide = .074, back = Infinity, front = -Infinity
+    for (let i = 0; i < facing.count; i++) {
+      if (facing.getY(i) < skull.top - .075) continue
+      wide = Math.max(wide, Math.abs(facing.getX(i))); back = Math.min(back, facing.getZ(i)); front = Math.max(front, facing.getZ(i))
+    }
+    Object.assign(skull, { wide: wide * 1.08, back: back - .008, front: front + .004 })
+  }
   model.traverse((/** @type {any} */ node) => {
     if (node.isBone) bones[node.name] = node
     if (!node.isMesh) return
     if (node.morphTargetDictionary) morphs.push(node)
+    // Hair under the hat is cut away, or it pokes through as shards.
+    if (hatted && node.name === 'hair') node.geometry = underHat(node.geometry, file, brim)
     node.frustumCulled = false
     // Only the big shapes throw a shadow: each caster is drawn again in every shadow pass.
     node.receiveShadow = true
@@ -651,7 +688,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
     bones[bone].attach(object)
   }
   // The mask is pushed up: the face under it is what you are fighting for.
-  if (look.mask) {
+  if (look.mask && !story) {
     // Flipped up about the ears, the way a welder rests it.
     const mask = weldingMask()
     mask.rotation.x = -1.15
@@ -662,11 +699,18 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (look.apron) wear(apron(), 'spine_01', 0, -.02, .015)
   if (skull.top && (deal >= 0 || look.knit !== undefined)) {
     const size = (skull.top - skull.nose) / .178
-    if (look.knit !== undefined || !look.mask) {
+    if (story || look.knit !== undefined || !look.mask) {
       const head = bones.head.getWorldPosition(from)
       const wide = skull.wide + .006, depth = (skull.front - skull.back) / 2 + .006, z = (skull.front + skull.back) / 2 * scale[2] - head.z
       const cap = knit[typeof look.knit === 'number' ? look.knit : (deal + 1) % knit.length]
-      wear(watchCap(wide * .99, depth, cap), 'head', 0, (skull.top - .064 * size) * scale[1] - head.y, z)
+      const up = (story ? brim : skull.top - .064 * size) * scale[1] - head.y
+      wear(watchCap(wide * .99, depth, look.knit?.isMaterial ? look.knit : cap), 'head', 0, up, z)
+      if (story && look.mask) {
+        const hat = helmet(wide)
+        hat.name = 'helmet'
+        hat.userData.mask = true
+        wear(hat, 'head', 0, up + .018, z)
+      }
     }
     if (deal >= 0) {
       // A scarf, wound once, one end down the front.
@@ -677,7 +721,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       bones.spine_03.getWorldPosition(from)
       const end = mesh(new THREE.CylinderGeometry(.034 * size, .043 * size, .23 * size, 10, 6).scale(1, 1, .34), scarf)
       end.rotation.z = .12
-      wear(end, 'spine_03', .04, chin - .14 * size - from.y, .15 * scale[2] - from.z)
+      // Up close the loose end reads as a strip of paper, so a named person goes without.
+      if (!story) wear(end, 'spine_03', .04, chin - .14 * size - from.y, .15 * scale[2] - from.z)
     }
   }
   if (deal >= 0) {
@@ -729,7 +774,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
   if (deal >= 0) {
     // The welder's mask stays its own group: the story takes it off a head.
     root.traverse((/** @type {any} */ n) => { if (n.isGroup && n.userData.mask) masks.push(n) })
-    far = merge(model, `${file}|${kind}|${deal % 30}|${look.hue || 0}|${look.load ?? ''}|`, masks).find(m => m.name === 'mirror_copy')
+    far = merge(model, `${file}|${kind}|${deal % 30}|${look.hue || 0}|${look.load ?? ''}|${story ? 'story' : ''}|`, masks).find(m => m.name === 'mirror_copy')
   }
   const clips = captured ? motionClips(model, captured) : gltf.animations
   const clip = name => THREE.AnimationClip.findByName(clips, name) || THREE.AnimationClip.findByName(gltf.animations, name)
@@ -834,7 +879,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
       }
     }
     // Heads turn to the player, or to the neighbour, when nothing else is asking for them.
-    if (deal >= 0 && watched && (!pose.head || pose.gaze || pose.yaw) && (pose.drop || 0) < .2 && bones.neck_01) {
+    if (!story && deal >= 0 && watched && (!pose.head || pose.gaze || pose.yaw) && (pose.drop || 0) < .2 && bones.neck_01) {
       root.updateMatrixWorld(true)
       root.worldToLocal(local.copy(seen))
       bones.neck_01.getWorldPosition(from)
@@ -846,6 +891,27 @@ export function createBody(kind, look = looks[kind] || looks.prybar) {
         bone.rotateOnWorldAxis(UP, yaw * .5)
         // Level, or the walkers stare over the player's head.
         bone.rotateOnWorldAxis(want.set(1, 0, 0).applyQuaternion(root.getWorldQuaternion(world)), pose.nod ?? (pose.yaw ? .04 : .015))
+      }
+    }
+    // Close by, a named person lifts their face to the player, both eyes in view; further off they may bow.
+    if (story && watched && bones.head && bones.neck_01 && eyes[0]?.bone.parent === bones.head) {
+      bones.head.updateWorldMatrix(true, false)
+      bones.head.getWorldPosition(from)
+      if (from.distanceTo(seen) < 5) for (const [bone, share] of /** @type {[any, number][]} */ ([[bones.neck_01, .5], [bones.head, 1]])) {
+        turned.push([bone, bone.quaternion.clone()])
+        bones.head.updateWorldMatrix(true, false)
+        // The resting eyes say which way the face points.
+        to.set(0, 1, 0).applyQuaternion(eyes[0].rest).applyQuaternion(bones.head.getWorldQuaternion(q)).normalize()
+        bones.head.getWorldPosition(from)
+        want.copy(seen).sub(from).normalize()
+        // Yaw and pitch apart, so the head stays level: one arc between the two would roll it.
+        const yaw = Math.atan2(want.x, want.z) - Math.atan2(to.x, to.z), swing = Math.atan2(Math.sin(yaw), Math.cos(yaw))
+        if (Math.abs(swing) > 2.2) break
+        const nod = THREE.MathUtils.clamp(Math.asin(want.y) - Math.asin(THREE.MathUtils.clamp(to.y, -1, 1)), -.8, .8)
+        const step = new THREE.Quaternion().setFromAxisAngle(UP, THREE.MathUtils.clamp(swing, -1, 1) * share)
+          .multiply(q.setFromAxisAngle(from.crossVectors(to, UP).normalize(), nod * share))
+        const frame = bone.parent.getWorldQuaternion(new THREE.Quaternion())
+        bone.quaternion.premultiply(frame.clone().invert().multiply(step).multiply(frame))
       }
     }
     root.updateMatrixWorld(true)
@@ -966,7 +1032,7 @@ function tarpLine() {
   const root = new THREE.Group()
   root.name = 'crew line'
   const three = bearers.map(one => {
-    const body = createBody('bearer', { file: one.file, crew: true, deal: one.deal, hue: one.hue, load: one.load, tool: one.tool })
+    const body = createBody('bearer', { file: one.file, crew: true, deal: one.deal, hue: one.hue, load: one.load, tool: one.tool }, true)
     body.group.position.set(one.at[0], 0, one.at[1])
     body.group.rotation.y = one.turn
     root.add(body.group)

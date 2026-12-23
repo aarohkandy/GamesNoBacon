@@ -90,3 +90,4 @@
 .warming progress {width:100%;max-width:320px;height:3px;accent-color:#e8d2a8}
 .title-block button:disabled {opacity:.4;cursor:progress}
 @keyframes turn {to{transform:rotate(360deg)}}
+.world-loading.cover {background:#04090c;animation:none}

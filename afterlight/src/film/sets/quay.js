@@ -246,7 +246,7 @@ export default async function quay(kit) {
       look_bags: { p: [-3, 0, -7], yaw: -PI / 2 },
       look_board: { p: [-3.9, 0, -13], yaw: -PI / 2 },
       look_water: { p: [2.5, 0, -17], yaw: PI / 2 },
-      sil: { p: [-.6, .8, -27.5], yaw: 0 },
+      sil: { p: [-.6, .8, -27.75], yaw: 0 }, // well inside the ferry's rail: at its edge she seems to stand on it
     },
     walk: {
       floorY: 0,

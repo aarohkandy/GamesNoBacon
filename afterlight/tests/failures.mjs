@@ -163,6 +163,10 @@ try {
       return write.call(this,key,value);
     };
     // no 3D here: this is about saving, and a software renderer stalls every click
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(kind,...args) {
+      return kind === 'webgl2' ? null : get.call(this,kind,...args);
+    };
     localStorage.setItem('afterlight.settings.v1',JSON.stringify({muted:true,motion:false,quality:'off'}));
   });
   await fresh.goto('http://127.0.0.1:'+server.address().port+'/');

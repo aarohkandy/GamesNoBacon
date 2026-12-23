@@ -3,6 +3,8 @@
 // ONLY=regex narrows it (against "set light water cast node"), WORKERS=n, BUDGET=seconds before it stops and reports.
 // RAYS=1 instead tries every camera of the story without drawing, casts rays for what is in the way, then pictures
 // only the moments it flags (RENDER=0: none). Results in rays.json.
+// CURE=node:line,... searches for a clear camera and prints a moves.js entry; SHOOT=node:line,... pictures lines
+// as the film plays them.
 // A picture fails on: the wrong set, a hidden canvas, a console error, a failed request, or 60% or more "lost"
 // (kit/light.py). Frames, contact sheets and results.json land in test-results/scenes/.
 import { execFileSync } from 'node:child_process';
@@ -582,59 +584,32 @@ async function shoot() {
   try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
   catch (error) { if (!existsSync(file)) throw error; }
   const all = JSON.parse(readFileSync(file, 'utf8'));
-  const {browser, page} = await rayPage();
-  try {
-    await page.evaluate(() => { window.__dry = false; });
-    for (const key of process.env.SHOOT.split(',')) {
-      const m = all.find(m => `${m.node}:${m.line}` === key && !m.insert);
-      if (!m) { console.log('SHOOT', key, 'no such moment'); continue; }
-      await page.evaluate(async m => { await window.present(m); window.step(30); document.getAnimations().forEach(a => a.finish()); }, m);
-      await shot(page, `${key.replace(':', '-')}.jpg`, 'canvas.film');
-      console.log('SHOOT', key, await page.evaluate(() => {
-        const {camera, shot} = window.film.probe();
-        const round = v => v.toArray().map(n => +n.toFixed(2));
-        const heads = Object.entries(window.film.probe().set.actors).filter(([, a]) => a.root.visible)
-          .map(([name, a]) => [name, round(a.head(camera.position.clone())), round(a.head(camera.position.clone()).project(camera))]);
-        return JSON.stringify({camera:round(camera.position), aim:shot.target && round(shot.target), fov:+camera.fov.toFixed(1), heads});
-      }));
-    }
-  } finally { await browser.close(); }
-}
-
-// What is at a point of the picture: PROBE='node:line@x,y;x,y ...' (x and y in picture fractions; line 'end' for an ending).
-async function probe() {
-  const file = resolve(out, 'moments.json');
-  try { execFileSync('node', [resolve(root, 'scripts/check-scenes.mjs'), '--moments', file], {stdio:'pipe'}); }
-  catch (error) { if (!existsSync(file)) throw error; }
-  const all = JSON.parse(readFileSync(file, 'utf8'));
-  const {browser, page} = await rayPage();
-  try {
-    for (const spec of process.env.PROBE.split(' ')) {
-      const [key, points] = spec.split('@'), [node, line] = key.split(':');
-      const m = all.find(m => m.node === node && !m.insert && (line === 'end' ? m.ending : `${m.line}` === line));
-      if (!m) { console.log('PROBE', key, 'no such moment'); continue; }
-      console.log('PROBE', key, await page.evaluate(async ([m, points]) => {
-        const T = await import('three');
-        await window.present(m);
-        window.step(30);
-        const {camera, set} = window.film.probe();
-        const scene = set.scene;
-        scene.traverse(o => { if (o.name === 'city') o.raycast = T.Mesh.prototype.raycast; });
-        const ray = new T.Raycaster();
-        ray.camera = camera;
-        const n = v => v.toArray().map(x => +x.toFixed(2));
-        return points.split(';').map(p => {
-          const [x, y] = p.split(',').map(Number);
-          ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), camera);
-          const hit = ray.intersectObject(scene, true).find(h => h.object.isMesh && h.object.visible);
-          if (!hit) return p + ' nothing';
-          const g = hit.object.geometry, box = new T.Box3();
-          for (const i of [hit.face.a, hit.face.b, hit.face.c]) box.expandByPoint(new T.Vector3().fromBufferAttribute(g.attributes.position, i).applyMatrix4(hit.object.matrixWorld));
-          return `${p} ${hit.object.name || hit.object.material.name || hit.object.type} at [${n(hit.point)}] ${hit.distance.toFixed(1)} m, face [${n(box.min)}]..[${n(box.max)}]`;
-        }).join(' | ') + ` | camera [${n(camera.position)}] | anchors ${Object.entries(set.data.anchors ?? {}).map(([k, a]) => k + ':' + (a?.p ? n(new T.Vector3(...(a.p.toArray?.() ?? a.p))) : '?')).join(' ')} | actors ${Object.entries(set.actors).filter(([, a]) => a.root.visible).map(([k, a]) => k + ' [' + n(a.root.position) + '] yaw ' + a.root.rotation.y.toFixed(2)).join(' ')}`;
-      }, [m, points]));
-    }
-  } finally { await browser.close(); }
+  const wanted = process.env.SHOOT.split(',').map(key => [key, all.find(m => `${m.node}:${m.line}` === key && !m.insert)]);
+  for (const [key, m] of wanted) if (!m) console.log('SHOOT', key, 'no such moment');
+  // one place per lane as far as it goes, so its shaders are built once
+  const groups = [...Map.groupBy(wanted.filter(w => w[1]), w => w[1].set).values()].sort((a, b) => b.length - a.length);
+  const lanes = Array.from({length:workers}, () => []);
+  for (const group of groups) lanes.sort((a, b) => a.length - b.length)[0].push(...group);
+  const width = +(process.env.WIDTH || 960);
+  await Promise.all(lanes.filter(lane => lane.length).map(async lane => {
+    const {browser, page} = await rayPage();
+    try {
+      await page.setViewportSize({width, height:Math.round(width * 9 / 16)});
+      await page.evaluate(() => { window.__dry = false; });
+      for (const [key, m] of lane) {
+        if (Date.now() > deadline) { console.log('SHOOT out of time at', key); break; }
+        await page.evaluate(async m => { await window.present(m); window.step(30); document.getAnimations().forEach(a => a.finish()); }, m);
+        await shot(page, `${key.replace(':', '-')}.jpg`, 'canvas.film');
+        console.log('SHOOT', key, await page.evaluate(() => {
+          const {camera, shot, set} = window.film.probe();
+          const round = v => v.toArray().map(n => +n.toFixed(2));
+          const heads = Object.entries(set.actors).filter(([, a]) => a.root.visible)
+            .map(([name, a]) => [name, round(a.head(camera.position.clone())), round(a.head(camera.position.clone()).project(camera))]);
+          return JSON.stringify({camera:round(camera.position), aim:shot.target && round(shot.target), fov:+camera.fov.toFixed(1), heads});
+        }));
+      }
+    } finally { await browser.close(); }
+  }));
 }
 
 async function rays() {
@@ -720,12 +695,6 @@ async function rays() {
 
 if (process.env.CURE) {
   await cure();
-  server.close();
-  process.exit(0);
-}
-
-if (process.env.PROBE) {
-  await probe();
   server.close();
   process.exit(0);
 }

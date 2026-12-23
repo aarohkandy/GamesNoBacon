@@ -99,7 +99,7 @@ void main(){
 }`
 
 const FINAL = TONE + LUMA + `uniform sampler2D tMap, tBloom, tAO, tDof, tBurn, tDepth;
-uniform float hasOverlay, useAO, useBloom, useDof, strength, saturation, vignette, grain, seed, burn, age;
+uniform float hasOverlay, useAO, useBloom, useDof, strength, saturation, vignette, grain, seed, burn, age, sharpen;
 uniform vec3 lift, invGamma, gain;
 float hash(vec2 p){ vec3 q=fract(p.xyx*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 void main(){
@@ -109,6 +109,15 @@ void main(){
   if(useDof>0.){ vec4 d=texture(tDof,vUv); hdr=mix(hdr,d.rgb,d.a*(1.-overlay)); }
   if(useBloom>0.) hdr+=texture(tBloom,vUv).rgb*strength;
   vec3 c=tone(hdr);
+  if(sharpen>0.&&useDof<.5){
+    // For a picture drawn small and stretched: push the centre away from its four neighbours, never past
+    // the darkest or brightest of the five, so lamps get no rings. Before the grain, which stays as soft.
+    vec2 px=1./vec2(textureSize(tMap,0));
+    vec3 o=tone(texture(tMap,vUv).rgb), n=tone(texture(tMap,vUv+vec2(px.x,0.)).rgb), s=tone(texture(tMap,vUv-vec2(px.x,0.)).rgb),
+      e=tone(texture(tMap,vUv+vec2(0.,px.y)).rgb), w=tone(texture(tMap,vUv-vec2(0.,px.y)).rgb);
+    vec3 lo=min(o,min(min(n,s),min(e,w))), hi=max(o,max(max(n,s),max(e,w)));
+    c+=clamp(o+sharpen*(4.*o-n-s-e-w),lo,hi)-o;
+  }
   c=pow(max(c*gain+lift*(1.-c),0.),invGamma);
   c=max(mix(vec3(luma(c)),c,saturation),0.);
   vec2 v=vUv-.5;
@@ -153,7 +162,7 @@ export function createLens(renderer, options = {}) {
   const burnPass = shader(BURN, { tMap: null, tPrev: null })
   const soften = shader(UP, { tMap: null, texel: new THREE.Vector2() })
   const final = shader(FINAL, {
-    tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .014,
+    tMap: null, tBloom: null, tAO: null, tDof: null, tBurn: null, sharpen: 0, hasOverlay: 0, useAO: 0, useBloom: 0, useDof: 0, strength: .014,
     saturation: .94, vignette: .28, grain: .035, seed: 0, burn: 0, age: 0,
     lift: new THREE.Vector3(.004, .006, .012), invGamma: new THREE.Vector3(1, 1, 1), gain: new THREE.Vector3(1.01, 1, .985)
   })
@@ -319,6 +328,7 @@ export function createLens(renderer, options = {}) {
   return {
     set, render, dispose() { dispose(); frame?.dispose(); geometry.dispose(); for (const m of materials) m.dispose() },
     use(next) { frame?.dispose(); frame = next; dispose() },
+    sharpen(amount) { u.sharpen.value = amount },
     imprint(strength) { if (strength > 0) pending = Math.min(1, strength) },
     setQuality(quality) {
       effects = quality !== 'low'

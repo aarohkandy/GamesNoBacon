@@ -74,14 +74,17 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
   let currentQuality=quality, reduced=false, pixelLimit=0
   const autoSize = createAutoSize(), timer = createGpuTimer(renderer.getContext()), seen = new Float32Array(16)
   let fps = 60
-  // ?size=.85 holds the render size still, for measuring.
-  const held = Number(globalThis.location && new URLSearchParams(location.search).get('size')) || 0
+  // ?size=.85 holds the render size still and &sharp=0 leaves it soft, for measuring.
+  const asked = new URLSearchParams(globalThis.location?.search)
+  const held = Number(asked.get('size')) || 0, plain = asked.get('sharp') === '0'
   const pace = rate => { fps = rate }
   let preset
   function resize() {
     const w = window.innerWidth, h = window.innerHeight
     const pixelRatio = Math.min(devicePixelRatio, preset.density, Math.sqrt(Math.min(reduced ? 650000 : preset.budget, pixelLimit || Infinity) / (w * h)))
-    renderer.setPixelRatio(pixelRatio * (held || autoSize.scale))
+    const scale = held || autoSize.scale
+    renderer.setPixelRatio(pixelRatio * scale)
+    lens?.sharpen(scale < 1 && !plain ? .25 : 0)
     renderer.setSize(w, h, false)
     camera.aspect = hands.aspect = w / h
     camera.updateProjectionMatrix()

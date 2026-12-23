@@ -55,18 +55,17 @@ export async function drawInParts(roots, draw, progress = undefined) {
     if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.visible) drawn.push([o, o.frustumCulled, [o.material].flat()[0]])
   })
   const materials = [...new Set(drawn.map(part => part[2]))]
-  // Frames that come quickly have their pipelines already, so they take more each time. The
-  // first slow one ends that.
-  let size = 4, growing = true
-  for (let i = 0; i < materials.length;) {
+  // Two dozen frames a pass: each repaint costs time, too few make each frame long. A frame that
+  // came quickly had its pipelines already, so the next takes twice as much.
+  const base = Math.max(4, Math.ceil(materials.length / 24))
+  for (let i = 0, size = base; i < materials.length;) {
     const now = new Set(materials.slice(i, i += size))
     for (const [o, , material] of drawn) o.visible = now.has(material), o.frustumCulled = false
     const began = performance.now()
     draw()
     progress?.(Math.min(1, i / materials.length))
     await breathe()
-    growing &&= performance.now() - began < 150
-    size = growing ? Math.min(48, size * 3) : 4
+    size = performance.now() - began < 100 ? Math.min(size * 2, base * 4) : base
   }
   for (const [o, culled] of drawn) o.visible = true, o.frustumCulled = culled
 }

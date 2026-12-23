@@ -18,13 +18,16 @@ const home = move(still([-1.42, 1.5, 1.3], [.3, 1.36, .25]), still([-1.42, 1.5, 
 const eyes = move(still([.6, 1.56, 1.45], [-1.2, 1.55, -.55]), still([.45, 1.57, 1.3], [-1.2, 1.57, -.55]), 26, 5);
 
 /** node id -> line index -> move */
+// her face from the front, a long lens through the wheel: she is turned to it and the wheel held with no spoke across her
+const odaFront = move(still([.84, 1.05, -2.99], [.01, 1.52, -.46]), still([.8, 1.08, -2.86], [.01, 1.52, -.46]), 10, 14, {turn:{oda:2.474}, wheel:.42});
+
 export const moves = {
   // the night bag, then up and out to Sil
   returns:{2:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.25, 1.75], [.3, 1.45, -.25]), 30, 6, {hand:1})},
   // two faces over the lantern
   wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
-  // as Oda: the water over her boots, then Ines
-  recording:{0:move(still([1.55, 1.62, -.72], [.08, 1.47, -.39]), still([1.46, 1.61, -.7], [.08, 1.47, -.39]), 30, 8), 2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
+  // as Oda: the water over her boots, then Ines; and twice her own face, through the spokes of the stopped wheel
+  recording:{0:move(still([.93, 1.42, .72], [-.15, 1.4, -.9]), still([.86, 1.42, .62], [-.15, 1.39, -.9]), 34, 8), 1:odaFront, 4:odaFront, 2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
   // up from the desk to every lantern she ever charged rent on
   rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},

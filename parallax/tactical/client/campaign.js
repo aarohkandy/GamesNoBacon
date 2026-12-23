@@ -231,8 +231,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const at = facing(place.stops[stop], 3.2)
     person = meet('Osei', at, { pose: 'stand' })
     choosing = { at: person || at, helmet: null, told: false, asked: 0, chosen: null }
-    const head = person?.body.group.getObjectByName('head')
-    choosing.helmet = head?.children.find(c => c.isGroup) || null
+    choosing.helmet = person?.body.group.getObjectByName('helmet') || null
   }
 
   const towards = (to, aim, within) => Math.abs(angle(pose.yaw - heading(pose, to) - aim.yaw)) < within * Math.PI / 180
@@ -272,7 +271,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         person.dispose()
         person = meet('Osei', at, { pose: 'cup' })
         // Bare-headed now: the helmet stays off, and his hands are full of light.
-        person?.body.group.getObjectByName('head')?.children.filter(o => o.isGroup).forEach(o => { o.visible = false })
+        const spare = person?.body.group.getObjectByName('helmet')
+        if (spare) spare.visible = false
         if (c.falling) c.falling.visible = false
       } else {
         const d = Math.hypot(c.at.x - body.x, c.at.z - body.z) || 1

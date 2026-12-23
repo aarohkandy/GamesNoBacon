@@ -17,7 +17,7 @@ test('every hand-set camera is on a line that exists, and the list is the known 
   for (const [id, lines] of Object.entries(moves)) for (const [line, m] of Object.entries(lines)) {
     assert.ok(node(id).lines[line], id + ' ' + line);
     for (const end of [m.from, m.to]) assert.ok([...end.p, ...end.at].every(Number.isFinite) && len(sub(end.at, end.p)) > .3, id);
-    assert.ok(m.fov >= 20 && m.fov <= 50 && m.secs > 0, id);
+    assert.ok(m.fov >= 9 && m.fov <= 50 && m.secs > 0, id);
   }
   assert.equal(moveFor('home', 1).secs, 12);
   assert.deepEqual(moveFor('home', 1).from, moveFor('home', 1).to, 'no push');

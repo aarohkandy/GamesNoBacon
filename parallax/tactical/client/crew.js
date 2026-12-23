@@ -118,7 +118,7 @@ export function createCrew(scene, _flash) {
   function enter({ id, type, x, z }) {
     if (type === 'line') ({ x, z } = stand(x, z))
     const look = type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type
-    const body = createBody(look === 'line' ? 'tarpline' : look)
+    const body = createBody(look === 'line' ? 'tarpline' : look, undefined, true)
     const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
     body.group.position.set(x, 0, z)
     body.group.rotation.y = m.yaw

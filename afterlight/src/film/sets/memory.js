@@ -143,7 +143,7 @@ export default async function memory(kit) {
   const haze = mist(kit, { time, lamps: lampSet, fog, y: .5, rects: [[-5, 5, -4.4, -1.6]], density: .24 });
   group.add(water, rain, splashes, haze);
 
-  let since = null;
+  let since = null, held = null;
   return {
     group, fog, time, practicals,
     background: new T.Color(0x02090c),
@@ -152,6 +152,7 @@ export default async function memory(kit) {
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
     light() {}, // nine years ago: its clock does not move
+    hold: angle => { held = angle; }, // a close shot through the spokes stops them clear of the face
     hide: [water, rain, splashes, haze, ...shafts],
     tick(t) {
       since ??= t;
@@ -161,7 +162,7 @@ export default async function memory(kit) {
       mirror.height = water.position.y;
       adrift.position.y = water.position.y + .03;
       adrift.rotation.y = .02 * Math.sin(t * .7);
-      wheel.rotation.z = -.35 * Math.min(12, t - since) - .06 * Math.sin(t * 2.1);
+      wheel.rotation.z = held ?? -.35 * Math.min(12, t - since) - .06 * Math.sin(t * 2.1);
     },
     anchors: {
       oda: { p: [0, 0, -.4], yaw: PI },
