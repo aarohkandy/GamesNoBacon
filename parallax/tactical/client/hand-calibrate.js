@@ -94,7 +94,9 @@ export function runCalibration(source, root = document.body) {
   const stop = source.listen(events => { if (events.some(e => e.type === 'burst')) burst = true })
 
   return new Promise(resolve => {
-    let timer = 0, ending = 0
+    let timer = 0
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let ending = null
     const done = () => {
       if (ending) return
       cancelAnimationFrame(timer)
@@ -127,7 +129,7 @@ export function runCalibration(source, root = document.body) {
         title.textContent = step.title
         line.textContent = step.line
       }
-      bars.forEach((bar, i) => { bar.style.width = (i < calibration.index ? 100 : i === calibration.index ? calibration.progress(now) * 100 : 0) + '%' })
+      bars.forEach((bar, i) => { /** @type {HTMLElement} */ (bar).style.width = (i < calibration.index ? 100 : i === calibration.index ? calibration.progress(now) * 100 : 0) + '%' })
       draw(state)
       timer = requestAnimationFrame(frame)
     }

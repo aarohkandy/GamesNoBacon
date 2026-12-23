@@ -5,12 +5,12 @@
 //   ring(origin)                          the big one: every window edge lights as it passes
 //   caught(at)                            a thrown lamp's flame sliding into the fist
 //   guard(on) / blocked()                 the shield, a thin curved sheet of light off the palm, flaring where struck
-//   update(dt, camera, palm)              palm = the hand that threw, in camera space
+//   update(dt, camera, palm, shieldPalm)  the hand that threw and the hand that shields, in camera space
 // Everything exists from the start (lights at zero, meshes drawn once), so nothing compiles mid-play.
 import * as THREE from 'three'
 
 const SPEED = 80 // metres a second, the same as the front the crew answers to (crew.js)
-const STREAKS = 900, WATER = 210, EMBERS = 60
+const STREAKS = 1400, WATER = 210, EMBERS = 60
 
 // Additive drops and sparks share one tiny program: instanced quads stretched along their travel.
 function sparks(count, colour) {
@@ -112,7 +112,7 @@ export function createImpact(scene, overlay) {
 
   // ---- the shield: a sheet curved round the palm, unrolling from the middle out ----
   const sheet = { open: { value: 0 }, time: { value: 0 }, flare: { value: new THREE.Vector3(.5, .5, 0) } }
-  const shield = new THREE.Mesh(new THREE.SphereGeometry(.34, 40, 24, Math.PI * 1.5 - .75, 1.5, Math.PI / 2 - .6, 1.2), new THREE.ShaderMaterial({
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(.24, 40, 24, Math.PI * 1.5 - .95, 1.9, Math.PI / 2 - .7, 1.4), new THREE.ShaderMaterial({
     uniforms: sheet, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: `varying vec2 st; varying vec3 n, e;
       void main() { st = uv; vec4 p = modelViewMatrix * vec4(position, 1.); e = -p.xyz; n = normalMatrix * normal; gl_Position = projectionMatrix * p; }`,
@@ -125,19 +125,21 @@ export function createImpact(scene, overlay) {
         float inside = 1. - smoothstep(out_ - .16, out_, r);
         if (inside <= 0.) discard;
         float graze = 1. - abs(dot(normalize(n), normalize(e)));
-        // thin in the middle, a bright uneven lip where the sheet ends
-        float lip = smoothstep(.62, .92, r) * (1. - smoothstep(.92, 1.08, r)) * (.6 + .4 * sin(atan(c.y, c.x) * 7. + time * 3.));
-        float edge = smoothstep(out_ - .1, out_ - .02, r) * step(open, .98);
+        // nearly nothing in the middle; the sheet shows along its upper edge, where the lamps graze it
+        float crown = smoothstep(-.05, .3, c.y);
+        float rag = .05 * sin(c.x * 23. + time * 2.) + .03 * sin(c.x * 57. - time * 3.);
+        float lip = smoothstep(.72 + rag, .86 + rag, r) * (1. - smoothstep(.86 + rag, .92 + rag, r)) * crown;
+        float edge = smoothstep(out_ - .08, out_ - .02, r) * step(open, .98);
         // rain that lands on it stands a moment as a bead, then runs
-        vec2 g = vec2(st.x * 46., st.y * 34. + time * 1.4);
+        vec2 g = vec2(st.x * 54., st.y * 38. + time * 1.6);
         vec2 cell = floor(g);
-        float alive = step(.9, hash(cell + floor(time * .7 + hash(cell) * 3.)));
-        float bead = alive * smoothstep(.3, .05, length(fract(g) - .5));
+        float alive = step(.88, hash(cell + floor(time * .7 + hash(cell) * 3.)));
+        float bead = alive * smoothstep(.34, .06, length((fract(g) - .5) * vec2(1.4, .8)));
         vec2 f = (st - flare.xy) * vec2(1.25, 1.);
         float d = length(f);
         float struck = flare.z * (exp(-d * d * 60.) + .6 * exp(-pow((d - (1. - flare.z) * .55) * 22., 2.)));
-        float a = (.018 + .06 * graze * graze + .16 * lip + .5 * edge + .3 * bead * (1. - .5 * r)) * inside + struck;
-        gl_FragColor = vec4(vec3(1., .72, .44) * a * (1. - smoothstep(.95, 1.15, r)), 1.);
+        float a = (.006 + .035 * graze * graze + .2 * lip + .35 * edge + .42 * bead * (1. - .7 * r) * (.4 + crown)) * inside + struck;
+        gl_FragColor = vec4(vec3(1., .6, .28) * a * (1. - smoothstep(.9, 1.05, r)), 1.);
       }`
   }))
   shield.name = 'Shield'
@@ -208,7 +210,7 @@ export function createImpact(scene, overlay) {
     blocked(u = .3 + Math.random() * .4, t = .4 + Math.random() * .3) { sheet.flare.value.set(u, t, 1) },
     /** Build what waits for the map (the window edges) while the loading screen is up. */
     warm() { windows ??= edges() },
-    update(dt, camera, palm) {
+    update(dt, camera, palm, held = palm) {
       age += dt
       rimAge += dt
       glintAge += dt
@@ -227,21 +229,24 @@ export function createImpact(scene, overlay) {
           const r = Math.sqrt(a) * tan, th = b * Math.PI * 2
           v.copy(dir).addScaledVector(side, Math.cos(th) * r).addScaledVector(up, Math.sin(th) * r).normalize()
           // each a little ahead or behind, in clumps, so the edge tears
-          const lag = c * c * 1.9 + .6 * Math.sin(th * 5 + d * 2)
+          // most ride the very edge, a few trail: the eye reads a torn shell, not a cloud
+          const lag = c * c * c * 2.2 + .35 * Math.sin(th * 5 + d * 2) + .25 * Math.sin(th * 13)
           const far = Math.min(reach, run - lag)
           if (far < .5) { front.at.setW(i, 0); continue }
           w.copy(from).addScaledVector(v, far)
           const fade = Math.exp(-Math.max(0, age - .07) / .07) * (far >= reach ? .3 : 1)
-          front.at.setXYZW(i, w.x, Math.max(.03, w.y), w.z, power * fade * (.25 + d * d) / (1 + far * .06))
-          const long = .08 + Math.min(.9, run * .06) * d * Math.max(0, 1 - age / .14)
-          front.tail.setXYZW(i, -v.x * long, -v.y * long - .06, -v.z * long, .004 + .006 * d)
+          // where it meets the street it lies along the stones
+          const low = w.y < .04
+          front.at.setXYZW(i, w.x, low ? .04 : w.y, w.z, power * fade * (.5 + 2.2 * d * d) * (low ? 1.5 : 1) / (1 + far * .04))
+          const long = .1 + Math.min(1.1, run * .08) * d * Math.max(0, 1 - age / .16)
+          front.tail.setXYZW(i, -v.x * long, low ? 0 : -v.y * long - .08, -v.z * long, (.008 + .018 * d * d) * Math.min(1, .35 + far * .14))
         }
         front.at.needsUpdate = front.tail.needsUpdate = true
       }
 
       // Rim: hot for a moment, then it lets go.
       const hit = rimAge < .09 ? 1 : Math.exp(-(rimAge - .09) / .16)
-      rim.intensity = rimAge < 1 ? 9 * rimBig * hit : 0
+      rim.intensity = rimAge < 1 ? 32 * rimBig * hit : 0
       // The glint swells and dies in a quarter second.
       const g = glintAge < .26 ? Math.sin(Math.PI * glintAge / .26) : 0
       tick.intensity = g * 2.5
@@ -262,8 +267,8 @@ export function createImpact(scene, overlay) {
         wet = true
         d.v.y -= 9.8 * dt
         d.p.addScaledVector(d.v, dt)
-        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, .75 * (1 - d.t / d.life))
-        water.tail.setXYZW(i, d.v.x * .022, d.v.y * .022, d.v.z * .022, .007)
+        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, 1.6 * (1 - d.t / d.life))
+        water.tail.setXYZW(i, d.v.x * .035, d.v.y * .035, d.v.z * .035, .016)
       }
       water.mesh.visible = wet
       water.at.needsUpdate = water.tail.needsUpdate = true
@@ -299,7 +304,7 @@ export function createImpact(scene, overlay) {
       shield.visible = sheet.open.value > 0
       sheet.flare.value.z = Math.max(0, sheet.flare.value.z - dt / .45)
       // the sheet's middle sits just beyond the palm, curving back toward you
-      shield.position.set(palm.x * .5, palm.y * .5 - .02, palm.z + .34 - .1)
+      shield.position.set(held.x * .8, held.y + .03, held.z + .24 - .07)
     },
     reset() {
       age = rimAge = glintAge = ringAge = 9

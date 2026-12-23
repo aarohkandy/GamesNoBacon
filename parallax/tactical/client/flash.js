@@ -477,7 +477,7 @@ export function createFlash(scene, overlay) {
     core.position.copy(palm)
     core.position.x -= (ember.side || 0) * .006
     core.position.z += .012
-    core.scale.setScalar((flood ? .027 : .013) * (.6 + .4 * envelope) * (age < .045 ? 1.5 : 1))
+    core.scale.setScalar((flood ? .017 : .01) * (.6 + .4 * envelope) * (age < .045 ? 1.3 : 1))
     core.material.uniforms.tone.value.copy(tone).multiplyScalar(level * (flood ? age < .045 ? 9 : 4 : 3))
     if (own && ember.side === 0 && flood) {
       const blink = 1 - THREE.MathUtils.smoothstep(age, .05, .095)
@@ -578,7 +578,7 @@ export function createFlash(scene, overlay) {
       // draw the burst's shadow once at load, so no map or depth program is made on the first shot
       if (warm && renderer?.shadowMap) spot.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true
       animate(dt)
-      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1])
+      impact.update(dt, camera, own && ember.side ? palm : ember.palm[1], ember.palm[0])
       if (warm || dt === 0) impact.warm()
       // One burst's worth of everything, drawn behind the loading screen (render.warm draws at dt 0),
       // so nothing compiles or uploads on the first shot.

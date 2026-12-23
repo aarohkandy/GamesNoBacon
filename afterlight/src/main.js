@@ -153,7 +153,7 @@ async function unlock() {
 function changeScene(mood, spec) {
   if (spec.title) sound.scene(mood); else sound.story(game.node, game.line);
   app.dataset.film = film.show({node:game.node, state:game.state, ...spec, mood}) ? 'set' : 'black';
-  sound.place(film.place);
+  sound.place({lane:'quay', stairs:'quay', kitchen:'wheelhouse'}[film.place] ?? film.place);
 }
 function screenMode(mode) { view = mode; app.dataset.view = mode; }
 function clearView() {

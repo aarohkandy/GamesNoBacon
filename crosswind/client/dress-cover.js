@@ -299,6 +299,26 @@ function strikeLitter(frame, atlas, floorAt) {
   }
 }
 
+// The same scanned cases for Cape Solis and Frostline: each box of the server's cover, filled.
+export function stackFreight(scene, list, low) {
+  if (typeof window === 'undefined' || !list.length) return
+  for (const kind of Object.keys(placed)) delete placed[kind]
+  const frames = masonryBatch(SCAN_METRES)
+  const group = new THREE.Group()
+  group.name = 'Cargo stacks'
+  // A dark core, so no gap between cases shows daylight.
+  const core = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: 1 }), list.length)
+  const at = new THREE.Matrix4()
+  list.forEach((b, i) => {
+    freight(b, frames.frame, 0, low)
+    core.setMatrixAt(i, at.makeScale(b.w - .3, b.h - .16, b.d - .3).setPosition(b.x, (b.h - .16) / 2, b.z))
+  })
+  core.name = 'Cargo stacks / core'
+  group.add(core)
+  scans(group, { ...placed })
+  scene.add(group)
+}
+
 export function buildCover(scene, floorAt, low) {
   for (const kind of Object.keys(placed)) delete placed[kind]
   const batch = masonryBatch(SCAN_METRES)

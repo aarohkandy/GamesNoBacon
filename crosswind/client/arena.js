@@ -5,6 +5,7 @@ import { graphicAtlas } from './arena-graphics.js'
 import { layStreets } from './arena-paving.js'
 import { addLandmarks } from './arena-landmarks.js'
 import { facadeDetails } from './arena-facades.js'
+import { stackFreight } from './dress-cover.js'
 import { contact, wallWear } from './arena-wear.js'
 
 export { configureCapeLighting } from './arena-light.js'
@@ -287,10 +288,14 @@ export function buildArena(scene, quality = 'high') {
   layStreets(frame, loc)
   addLandmarks(frame, low)
   details.gate(frame)
+  const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
+  const cargo = []
   for (const b of boxes) {
     // client/city-changes.js draws what can change.
     if (b.kind === 'plug' || b.kind === 'wheel') continue
     if (b.kind === 'upper') { upper(b); continue }
+    // In a browser the cargo is stacked scanned cases, not a painted block.
+    if (b.kind === 'cargo' && live) { cargo.push(b); continue }
     if (!b.y) facades(b,(f,w) => wallWear(f,loc,w,b.kind,low))
     if (b.kind === 'house') house(b)
     else if (b.kind === 'arch') causeway(b)
@@ -331,5 +336,6 @@ export function buildArena(scene, quality = 'high') {
   const group = build(texture)
   finishCapeMaterials(group, low)
   scene.add(group)
+  stackFreight(scene, cargo, low)
   return group
 }

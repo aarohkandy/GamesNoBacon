@@ -58,13 +58,17 @@ function probe({ K, speed }) {
     for (let i = 1; i <= 12; i++) n = n * 2 + bit(i)
     return n
   }
-  const bitmap = window.createImageBitmap.bind(window)
-  window.createImageBitmap = (source, ...rest) => {
-    if (source instanceof HTMLVideoElement) {
-      const f = frameOf(source)
+  // Slowed time cannot reach into the camera worker's clock, so there the frames go through the page.
+  // At real speed the page keeps whatever path it would use for a player.
+  if (!speed) delete window.MediaStreamTrackProcessor
+  // every new camera picture, as the page sees it arrive
+  const watch = video => {
+    const each = () => {
+      const f = frameOf(video)
       if (f !== null) trace.captures.push({ t: performance.now(), f })
+      video.requestVideoFrameCallback(each)
     }
-    return bitmap(source, ...rest)
+    video.requestVideoFrameCallback(each)
   }
   const Real = window.Worker
   window.Worker = class extends Real {
@@ -91,6 +95,7 @@ function probe({ K, speed }) {
     if (source && source !== hooked && source.video) {
       hooked = source
       trace.live = true
+      watch(source.video)
       const update = source.update.bind(source)
       source.update = (dt, now) => {
         const result = update(dt, now)

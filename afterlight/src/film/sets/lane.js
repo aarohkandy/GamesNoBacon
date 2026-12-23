@@ -91,6 +91,7 @@ export default async function lane(kit) {
   // what stands against the walls
   for (const [x, z] of [[-1.95, -3.2], [-2.0, -3.9]]) batch.model(models.Barrel_01, { p: [x, .01, z], r: [0, r() * 6, 0], tint: 0x8c8276 });
   batch.model(models.wooden_crate_02, { p: [1.95, .02, -6.8], r: [0, .2, 0] });
+  batch.model(models.wooden_crate_02, { p: [-1.05, .02, END + 1.05], r: [0, .35, 0] }); // the night bag rests here
   batch.model(models.wooden_crate_02, { p: [1.97, .5, -6.75], r: [0, -.2, 0], s: .8 });
   batch.model(models.wooden_bucket_01, { p: [1.0, .01, END + .45] });
   batch.model(models.wooden_bucket_01, { p: [-1.9, .01, .4], r: [0, 2, 0] });
@@ -177,6 +178,7 @@ export default async function lane(kit) {
       mara: { p: [.05, 0, -9.4], yaw: PI },
       old_man: { p: [-.05, .34, -10.85], yaw: 0 },
       step: { p: [0, .18, END + .32], yaw: 0 },
+      bag: { p: [-1.05, .56, END + 1.05], yaw: .35 },
       door: { p: [0, 1.3, END], yaw: 0 },
       lantern: { p: [.34, .52, END + .42], yaw: 0 },
       tag: { p: [.37, .44, END + .54], yaw: 0 },

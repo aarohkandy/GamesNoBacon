@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { SCAN_METRES, scanMaps } from './materials.js'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
 export const capeSun = new THREE.Vector3(46, 29, 30)
@@ -62,14 +63,15 @@ export function configureCapeLighting(scene, overlay, key, hemi, renderer) {
   if (pasted) pasted.visible = false
   key.position.copy(capeSun)
   key.color.set(0xffac63)
-  key.intensity = 5.2
-  hemi.color.set(0x7ea2e0)
-  hemi.groundColor.set(0x9a7458)
-  hemi.intensity = 1.35
+  key.intensity = 3.9
+  hemi.color.set(0x8ea6c8)
+  hemi.groundColor.set(0x8a7260)
+  hemi.intensity = 1.6
   if (scene.fog?.isFog) {
-    scene.fog.near = 22
-    scene.fog.far = 165
-    scene.fog.color.set(0xc4a08c)
+    // Sea fog at sunrise: the far end of a street is a shape, the next roof a hint.
+    scene.fog.near = 3
+    scene.fog.far = 78
+    scene.fog.color.set(0xb8a49a)
     if (scene.background?.isColor) scene.background.copy(scene.fog.color)
   }
   for (const light of overlay.children) {
@@ -100,5 +102,18 @@ export function finishCapeMaterials(group, low) {
       mat.metalness = .32
     }
     if (kind === 'paving') mat.roughness = .81
+    // Walls and dressed stone carry scans; the palette stays in the vertex colours.
+    if (kind === 'plaster' || kind === 'stone') {
+      const scan = scanMaps(kind)
+      // The scans are photographed about half as bright as the painted tones they replace.
+      mat.map = scan.map
+      mat.normalMap = scan.normalMap
+      mat.roughnessMap = scan.roughnessMap
+      if (kind === 'plaster') mat.color.setRGB(3.5, 4.3, 6.4)
+      else mat.color.setRGB(7, 9, 13)
+      const uv = mesh.geometry.getAttribute('uv')
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4 / SCAN_METRES[kind], uv.getY(i) * 4 / SCAN_METRES[kind])
+      if (mat.bumpMap) mat.bumpMap = mat.map
+    }
   }
 }

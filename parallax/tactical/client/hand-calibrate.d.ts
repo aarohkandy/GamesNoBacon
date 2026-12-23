@@ -5,4 +5,4 @@ export function createCalibration(): {
   push(frame: { left: { o: number; size: number } | null; right: { o: number; size: number } | null; burst: boolean }, t: number): string
   skip(): void
 }
-export function runCalibration(source: any, root?: HTMLElement): Promise<{ F: number; O: number } | null>
+export function runCalibration(source: object, root?: HTMLElement): Promise<{ F: number; O: number } | null>

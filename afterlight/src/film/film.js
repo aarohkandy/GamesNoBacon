@@ -42,6 +42,14 @@ const spots = {
   kitchen:{old_man:'old_man', oda:'oda', mara:'mara'},
   stairs:{mara:'mara', sil:'sil'},
 };
+// The lane, line by line: over her shoulder at the lit door, closer, the lantern on the step, her bag.
+const hand = (from, to, at, fov) => ({from:{p:from, at}, to:{p:to, at}, fov, secs:9});
+const LANE = [
+  hand([.95, 1.66, -7.7], [.8, 1.63, -8.1], [-.12, 1.3, -10.9], 34),
+  hand([1.25, 1.55, -9.0], [1.1, 1.53, -9.15], [-.1, 1.28, -10.5], 36),
+  hand([-.5, .95, -9.3], [-.3, .9, -9.55], [.3, .55, -10.6], 32),
+  hand([-.3, 1.5, -8.6], [-.45, 1.4, -8.9], [-1.05, .72, -10.0], 32),
+];
 // The opening's own places, by scene (and by line where it moves on).
 const openingPlace = (node, line) => ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
 
@@ -212,13 +220,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
         return {p:vec(a.p), yaw:a.yaw ?? 0};
       };
       let props = null;
-      if (name === 'deck' || name === 'wheelhouse') {
+      if (name === 'deck' || name === 'wheelhouse' || name === 'lane') {
         props = delivery(quality);
-        const rest = anchor(name === 'deck' ? 'bench' : 'table');
+        const rest = anchor(name === 'deck' ? 'bench' : name === 'lane' ? 'bag' : 'table');
         props.group.position.copy(rest.p);
         if (rest.p.y < floor + .25) props.group.position.y = floor + .62;
         props.group.rotation.y = rest.yaw;
-        props.bag.visible = name === 'deck';
+        props.bag.visible = name !== 'wheelhouse';
         scene.add(props.group);
       }
       const set = {name, data, scene, key, rim, flame, actors:{}, loading:{}, props, anchor, floor};
@@ -1011,6 +1019,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         enter(loaded);
         resize();
         // moves.js is set-local: not for a borrowed set, an insert or a choice
+        const doorstep = loaded.name === 'lane' && node.id === 'returns' && !spec.choosing && !spec.insert && LANE[spec.line];
         const move = !spec.insert && !spec.choosing && loaded.name === set && !last && !(TIGHT && STRONG.includes(node.id + ':' + spec.line)) && moveFor(node.id, spec.line);
         if (spec.title) cut(loaded, titleShot(loaded));
         else if (spec.pov) {
@@ -1020,6 +1029,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
         } else if (last) {
           this.shotKey = 'ending';
           cut(loaded, stageEnding(loaded, row, cast));
+        } else if (doorstep) {
+          this.shotKey = 'doorstep';
+          cut(loaded, stageMove(loaded, doorstep));
         } else if (move && shows(loaded, move, speaker.toLowerCase())) {
           this.shotKey = 'move';
           cut(loaded, stageMove(loaded, move));

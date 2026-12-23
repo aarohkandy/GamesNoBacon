@@ -260,7 +260,6 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     beacon?.position.set(at.x, .6, at.z)
     phase = 'deed'
     clock = 0
-    crew.reset()
     if (want.line) say(want.line)
   }
   function dropDeed() {

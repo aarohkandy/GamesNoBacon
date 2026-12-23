@@ -25,9 +25,9 @@ export const FIST = {
   riseMs: 250, openFrames: 2,      // a slower throw: fist to open this fast, open for two frames
   // a throw opens the hand, not a finger: three of the four must be out, and have come well out from the fist.
   // (Measured on 88 minutes of real people pointing, clicking and swiping: this is what tells them apart.)
-  fingerOpen: 1.5, fingerRise: .35,
+  fingerOpen: 1.5, fingerRise: .4,
   // and what the rules let through is put to the learned gate (throw-gate.ts). 0 turns it off.
-  gate: .3,
+  gate: .5,
   // a throw is motion. One frame with the fist opening fast (or the hand rushing at the camera) lights the
   // palm; the next frame confirms the shot, or takes it back.
   windupRise: .22, windupStep: .18, windupGrow: 1.18,

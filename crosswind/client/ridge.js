@@ -4,7 +4,10 @@ import { boxes, sites } from '../shared/ridge.js'
 import { district } from './arena-mesh.js'
 import { dressStation } from './ridge-details.js'
 import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
+import { stackFreight } from './dress-cover.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
+const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
+const cargo = []
 
 const snow = 0xf7fbff, pearl = 0xebe7d7, rock = 0x87909a
 const iron = 0x41515f, steel = 0x62798a, trim = 0x4a5d6e, slate = 0x40545f
@@ -461,7 +464,7 @@ export function buildRidge(scene, quality = 'high') {
       case 'spruce':
       case 'curb': curb(b); break
       case 'panel': panel(b); break
-      case 'bin': crate(b); break
+      case 'bin': if (live) cargo.push(b); else crate(b); break
       case 'canopy': canopy(b); break
       case 'plug': break
       case 'column': break // client/city-changes.js draws the standpipe.
@@ -469,6 +472,7 @@ export function buildRidge(scene, quality = 'high') {
     }
   }
   stationClock()
+  stackFreight(scene, cargo.splice(0), low)
   dressStation(frame, loc, low)
   for (const site of sites) signal(site)
   const group=build(texture)

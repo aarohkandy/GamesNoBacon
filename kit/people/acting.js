@@ -203,6 +203,7 @@ export function createActing(person) {
   const pose = makePose(), tmp = makePose(), acc = makePose(), quiet = makePose();
   sample(find('idle_1'), 0, quiet);
   const D = BONES.map(() => new Qt()), P = BONES.map(() => new V3());
+  const SMALL = BONES.map(n => /Finger|Toe/.test(n));
   const UPPER = new Float32Array(N), ARMS = new Float32Array(N);
   BONES.forEach((n, i) => {
     const arm = /Clavicle|UpperArm|Forearm|Hand|Finger/.test(n);
@@ -264,7 +265,7 @@ export function createActing(person) {
   function play(name, { fade = .4, loop, speed, at = 0, layer: where = 'full', root: moveRoot = true } = {}) {
     let done;
     const promise = new Promise(r => { done = r; });
-    if (name === 'kneel') { kneel = 1; const c = find('crouch'); const v = push(base, c, { fade }); v.done = null; done(); return { done: promise, duration: c.length }; }
+    if (name === 'kneel') { kneel = 1; const v = fromPool(base, 'idle', fade); done(); return { done: promise, duration: v.clip.length }; }
     kneel = 0;
     const pool = POOLS[name];
     const clip = pool ? null : find(name);
@@ -533,12 +534,16 @@ export function createActing(person) {
     _a.crossVectors(gUp, dir);
     gq.setFromRotationMatrix(_m.makeBasis(_a, gUp, dir)).multiply(G.turn);
     gripAt.copy(P[hands.right.upper]);
-    if (G.rifle) gripAt.addScaledVector(gRight, -.075 - .03 * (1 - w)).addScaledVector(gUp, -.085 - .17 * (1 - w)).addScaledVector(dir, .2 + .02 * (1 - w));
-    else gripAt.copy(P[NECK]).addScaledVector(gRight, .045).addScaledVector(gUp, -.03 - .34 * (1 - w)).addScaledVector(dir, .44 - .16 * (1 - w));
+    if (G.rifle) gripAt.addScaledVector(gRight, -.075 + .015 * (1 - w)).addScaledVector(gUp, -.085 * w).addScaledVector(dir, .2 * w);
+    else gripAt.copy(P[NECK]).addScaledVector(gRight, .045).addScaledVector(gUp, -.03 * w).addScaledVector(dir, .44 * w);
+    // carried: below the chest and well in front of the coat
+    _u.set(Math.sin(yaw), 0, Math.cos(yaw));
+    if (G.rifle) gripAt.addScaledVector(_u, .25 * (1 - w)).addScaledVector(Y, -.27 * (1 - w));
+    else gripAt.addScaledVector(_u, .28 * (1 - w)).addScaledVector(Y, -.37 * (1 - w));
     gripAt.addScaledVector(dir, -G.kick).addScaledVector(gUp, G.kick * .25);
-    if (reload >= 0) {   // bring it in and roll it to show the magazine
+    if (reload >= 0) {   // bring it up and roll it to show the magazine
       const k = smooth(clamp(reload / .3, 0, 1) * clamp((RELOAD - reload) / .35, 0, 1));
-      gripAt.addScaledVector(gUp, .06 * k).addScaledVector(dir, -.05 * k).addScaledVector(gRight, -.05 * k);
+      gripAt.addScaledVector(gUp, .16 * k).addScaledVector(_u, .04 * k).addScaledVector(gRight, -.05 * k);
       gq.premultiply(_q.setFromAxisAngle(dir, -.55 * k));
       gq.premultiply(_q.setFromAxisAngle(gRight, .25 * k));
     }
@@ -550,7 +555,7 @@ export function createActing(person) {
     alongV.copy(dir).addScaledVector(gRight, -.28).addScaledVector(gUp, -.3).normalize();
     palmV.copy(gRight).negate().addScaledVector(gUp, -.05).normalize();
     _t.copy(gripAt).addScaledVector(alongV, -.07).addScaledVector(palmV, -.03);
-    poleV.copy(gRight).multiplyScalar(.55).addScaledVector(gUp, -.8).addScaledVector(dir, -.2);
+    poleV.copy(gRight).multiplyScalar(.75).addScaledVector(gUp, -.65).addScaledVector(dir, -.1);
     handGoal(hands.right, _t, alongV, palmV, [.5, reload >= 0 ? .5 : .38, .92, .95, .95], 9, poleV);
 
     // left hand under the fore-end, or wrapped over the right for a pistol
@@ -674,7 +679,7 @@ export function createActing(person) {
   function plant(dt) {
     const v = newest(base);
     const bits = v.clip.contact[Math.min(v.clip.frames - 1, v.t * 30 + .5 | 0)];
-    const off = dead || STAY.has(v.clip.name) || v.clip.kind === 'move' && v.clip.name.startsWith('get_up');
+    const off = dead || kneelW > .02 || STAY.has(v.clip.name) || v.clip.kind === 'move' && v.clip.name.startsWith('get_up');
     for (let i = 0; i < 2; i++) {
       const F = legs[i];
       toWorld(P[F.foot], F.anim);
@@ -717,19 +722,25 @@ export function createActing(person) {
   }
 
   function kneeling(dt) {
-    kneelW = damp(kneelW, kneel, 4, dt);
+    kneelW = damp(kneelW, kneel, 3.2, dt);
     if (kneelW < .01) return;
-    // one knee to the ground: the right foot goes back onto its toes and the hips come down
-    pose.p.y -= .1 * kneelW; fk();
-    const F = legs[1], w = kneelW;
-    _t.copy(P[F.foot]); _t.z -= .34 * w; _t.y = _t.y + (floor + .16 - _t.y) * w;
-    _g.set(-.05, -1, .35);
-    twoBone(F.thigh, F.calf, F.foot, _t, _g);
-    _n.set(1, 0, 0); _r.setFromAxisAngle(_n, .9 * w); turn(F.foot, _r);
-    const L = legs[0];
-    _t.copy(P[L.foot]); _t.z += .16 * w; _t.y = floor + ANKLE - floor;
-    _g.set(.1, 0, 1);
-    twoBone(L.thigh, L.calf, L.foot, _t, _g);
+    // one knee on the ground: right shin lies back along the floor, left foot stays planted ahead
+    const w = smooth(Math.min(1, kneelW * 1.02));
+    const R_ = legs[1], L_ = legs[0];
+    const thigh = OFF[R_.calf].length(), shin = OFF[R_.foot].length();
+    pose.p.y += ((floor + .07 + thigh * .97) - (floor + pose.p.y * HIP)) / HIP * w;
+    fk();
+    _t.copy(P[R_.thigh]); _t.y = floor + .09; _t.z -= shin * .93; _t.lerp(P[R_.foot], 1 - w);
+    _g.set(0, -1, .6);
+    twoBone(R_.thigh, R_.calf, R_.foot, _t, _g);
+    _n.set(1, 0, 0); _r.setFromAxisAngle(_n, 1.0 * w); turn(R_.foot, _r);
+    _t.copy(P[L_.thigh]); _t.y = ANKLE; _t.z += thigh * .92; _t.x += .02;
+    _t.lerp(P[L_.foot], 1 - w);
+    const fx = D[L_.foot].x, fy = D[L_.foot].y, fz = D[L_.foot].z, fw = D[L_.foot].w;
+    _g.set(.12, .5, 1);
+    twoBone(L_.thigh, L_.calf, L_.foot, _t, _g);
+    setWorld(L_.foot, _q.set(fx, fy, fz, fw));
+    _n.set(1, 0, 0); _r.setFromAxisAngle(_n, .14 * w); turn(SPINE1, _r);
   }
 
   // ---------------------------------------------------------------- walking to a place
@@ -830,25 +841,25 @@ export function createActing(person) {
   function fall(direction, { clip } = {}) {
     if (dead) return { done: Promise.resolve(), duration: 0 };
     _a.copy(direction ?? _d.set(0, 0, -1).applyQuaternion(root.quaternion)).setY(0).normalize();
-    _b.copy(_a).applyQuaternion(_q.copy(root.quaternion).invert());
-    const angle = Math.atan2(_b.x, _b.z);
-    const name = clip ?? (Math.abs(angle) < 1 ? 'fall_front' : rand() < .65 ? 'fall_back' : 'fall_crumple');
-    // turn the body while it goes, so it lands along the way it was thrown
-    const natural = name === 'fall_front' ? 0 : Math.PI;
-    turnLeft = Math.atan2(Math.sin(angle - natural), Math.cos(angle - natural)) * (name === 'fall_crumple' ? .5 : 1);
-    turnRate = 7;
-    const wasHit = name !== 'fall_crumple';
-    if (wasHit) { _c.crossVectors(Y, _b).normalize(); jolt.v.addScaledVector(_c, 3.5); jolt.strain = 1; }
-    push_ = 0; walk = null; gunDrop();
-    const r = play(name, { fade: .16, speed: .97 + rand() * .1 });
+    _e.copy(_a).applyQuaternion(_q.copy(root.quaternion).invert());
+    push_ = 0; walk = null; turnLeft = 0; gunDrop();
     act.want = 0; top.want = 0; kneel = 0;
     dead = true; deadT = 0;
-    for (const h of Object.values(hands)) { h.want = 0; h.curlOn = 0; }
-    return r;
+    for (const h of Object.values(hands)) { h.want = 0; h.curlOn = 0; h.w = 0; h.curlW = 0; }
+    // a named clip is for staged deaths; otherwise the body goes down under its own weight
+    if (clip) return play(clip, { fade: .16 });
+    for (let i = 0; i < base.n; i++) base.v[i].speed = 0;
+    ragStart(_e);
+    return { done: new Promise(r => setTimeout(r, 1800)), duration: 1.8 };
   }
   function gunDrop() { if (gun) { gun = null; } }
   function getUp(name = 'get_up') {
     dead = false;
+    if (rag.on) {   // stand up where the body came to rest
+      rag.on = false; rag.pose.q.set(pose.q); rag.pose.p.copy(pose.p);
+      _a.set(pose.p.x * HIP, 0, pose.p.z * HIP).applyQuaternion(root.quaternion);
+      root.position.add(_a); rag.pose.p.x = 0; rag.pose.p.z = 0;
+    }
     const r = play(name, { fade: .5 });
     return r;
   }
@@ -873,14 +884,132 @@ export function createActing(person) {
     deadT += dt;
     let low = 10;
     for (let j = 0; j < N; j++) {
-      if (/Finger|Toe/.test(BONES[j])) continue;
+      if (SMALL[j]) continue;
       const radius = j === 0 ? .1 : j === HEAD ? .1 : j <= SPINE2 ? .11 : .045;
       low = Math.min(low, P[j].y - floor - radius);
+    }
+    // no one holds an arm up once they are gone
+    const slack = smooth(clamp((deadT - 1.1) / 1.4, 0, 1));
+    if (slack > 0) for (let i = 0; i < 2; i++) {
+      const h = i ? hands.right : hands.left;
+      if (P[h.hand].y - floor < .1) continue;
+      _t.copy(P[h.hand]); _t.y += (floor + .055 - _t.y) * slack;
+      _g.subVectors(P[h.fore], P[h.upper]); _g.y -= .25 * slack;
+      twoBone(h.upper, h.fore, h.hand, _t, _g);
     }
     const settled = smooth(clamp((deadT - 1) / 1, 0, 1));
     const fix = low < 0 ? -low : -low * settled;
     if (Math.abs(fix) > .001) { for (let j = 0; j < N; j++) P[j].y += fix; pose.p.y += fix / HIP; }
   }
+
+  // ---------------------------------------------------------------- death: the weight is simulated, not played
+  // Sixteen points joined by the body's own lengths. It starts as the pose and speed the person had,
+  // takes the blow, and the bones are then turned to follow the points.
+  const RJ = ['pelvis', 'chest', 'neck', 'head', 'sL', 'eL', 'wL', 'sR', 'eR', 'wR', 'hL', 'kL', 'aL', 'hR', 'kR', 'aR'];
+  const RB = [0, SPINE2, NECK, HEAD, ...['L', 'R'].flatMap(s => ['UpperArm', 'Forearm', 'Hand'].map(n => ID[`${s} ${n}`])),
+    ...['L', 'R'].flatMap(s => ['Thigh', 'Calf', 'Foot'].map(n => ID[`${s} ${n}`]))];
+  const RAD = [.12, .13, .08, .11, .09, .055, .045, .09, .055, .045, .11, .07, .065, .11, .07, .065];
+  const R_ID = Object.fromEntries(RJ.map((n, i) => [n, i]));
+  // [a, b, stiffness, floor of the distance as a share of it (0 = exact)]
+  const LINKS = [['pelvis', 'hL'], ['pelvis', 'hR'], ['hL', 'hR'], ['pelvis', 'chest'], ['hL', 'chest', .6], ['hR', 'chest', .6],
+    ['chest', 'neck'], ['chest', 'sL'], ['chest', 'sR'], ['sL', 'sR', .8], ['neck', 'sL'], ['neck', 'sR'], ['pelvis', 'sL', .25], ['pelvis', 'sR', .25], ['pelvis', 'neck', .5],
+    ['neck', 'head'], ['chest', 'head', .12], ['sL', 'head', .06], ['sR', 'head', .06],
+    ['sL', 'eL'], ['eL', 'wL'], ['sR', 'eR'], ['eR', 'wR'], ['hL', 'kL'], ['kL', 'aL'], ['hR', 'kR'], ['kR', 'aR'],
+    ['sL', 'wL', 1, .45], ['sR', 'wR', 1, .45], ['hL', 'aL', 1, .42], ['hR', 'aR', 1, .42], ['kL', 'chest', 1, .65], ['kR', 'chest', 1, .65],
+    ['kL', 'kR', 1, .8], ['aL', 'aR', 1, .8], ['eL', 'pelvis', 1, .55], ['eR', 'pelvis', 1, .55]]
+    .map(([a, b, k = 1, min = 0]) => ({ a: R_ID[a], b: R_ID[b], k, min, len: 0 }));
+  const rag = { on: false, w: 0, t: 0, acc: 0, x: RJ.map(() => new V3()), old: RJ.map(() => new V3()), was: RJ.map(() => new V3()), had: false, lastDt: 1 / 60, pose: makePose(), still: 0 };
+  function remember(dt) { for (let i = 0; i < RB.length; i++) rag.was[i].copy(P[RB[i]]); rag.had = true; rag.lastDt = dt; }
+  function ragStart(dir) {   // dir: root space, flat, the way the blow drives
+    const h = 1 / 90;
+    fk();
+    for (let i = 0; i < RB.length; i++) {
+      const x = rag.x[i].copy(P[RB[i]]);
+      _a.set(0, 0, 0);
+      if (rag.had) _a.subVectors(x, rag.was[i]).divideScalar(rag.lastDt).clampLength(0, 3);
+      const high = clamp((x.y - floor) / 1.6, 0, 1);
+      _a.addScaledVector(dir, (.35 + 2.3 * high * high) * (.85 + rand() * .3));
+      _a.x += (rand() - .5) * .35; _a.z += (rand() - .5) * .35;
+      rag.old[i].copy(x).addScaledVector(_a, -h);
+    }
+    // the legs give way first: knees go forward, hips drop
+    _b.set(0, 0, 1).applyQuaternion(D[0]).setY(0).normalize();
+    for (const k of [R_ID.kL, R_ID.kR]) rag.old[k].addScaledVector(_b, -h * (1.1 + rand() * .8));
+    rag.old[R_ID.pelvis].y += h * .7;
+    for (const l of LINKS) l.len = rag.x[l.a].distanceTo(rag.x[l.b]) * (l.min || 1);
+    rag.pose.q.set(pose.q); rag.pose.p.copy(pose.p);
+    rag.on = true; rag.w = 1; rag.t = 0; rag.acc = 0; rag.still = 0;
+  }
+  function ragStep(h) {
+    let moving = 0;
+    for (let i = 0; i < RB.length; i++) {
+      const x = rag.x[i], o = rag.old[i];
+      _a.subVectors(x, o).multiplyScalar(.992);
+      moving = Math.max(moving, _a.lengthSq());
+      o.copy(x); x.add(_a); x.y -= 9.81 * h * h;
+    }
+    for (let it = 0; it < 6; it++) {
+      for (let c = 0; c < LINKS.length; c++) {
+        const l = LINKS[c], a = rag.x[l.a], b = rag.x[l.b];
+        _a.subVectors(b, a);
+        const d = _a.length();
+        if (d < 1e-5 || l.min && d >= l.len) continue;
+        _a.multiplyScalar((d - l.len) / d * .5 * l.k);
+        a.add(_a); b.sub(_a);
+      }
+      // knees only fold one way
+      _b.subVectors(rag.x[R_ID.hL], rag.x[R_ID.hR]);
+      _c.subVectors(rag.x[R_ID.chest], rag.x[R_ID.pelvis]);
+      _b.cross(_c).normalize();                                 // the way the belly faces
+      for (let s = 0; s < 2; s++) {
+        const hip = rag.x[s ? R_ID.hR : R_ID.hL], knee = rag.x[s ? R_ID.kR : R_ID.kL], ankle = rag.x[s ? R_ID.aR : R_ID.aL];
+        _d.addVectors(hip, ankle).multiplyScalar(.5);
+        const out = _e.subVectors(knee, _d).dot(_b);
+        if (out < .01) { knee.addScaledVector(_b, (.01 - out) * .6); ankle.addScaledVector(_b, -(.01 - out) * .15); }
+      }
+      for (let i = 0; i < RB.length; i++) {
+        const x = rag.x[i], low = floor + RAD[i];
+        if (x.y < low) {
+          x.y = low;
+          const o = rag.old[i];                                 // cloth on ground grips
+          o.x += (x.x - o.x) * .22; o.z += (x.z - o.z) * .22; o.y += (x.y - o.y) * .5;
+        }
+      }
+    }
+    rag.still = moving < 2e-5 ? rag.still + h : 0;
+  }
+  const rq1 = new Qt(), rq2 = new Qt(), ex = new V3(), ey = new V3(), ez = new V3(), fx = new V3(), fy = new V3(), fz = new V3(), rm = new M4(), ro = new V3();
+  function frameQ(out, up, side) {
+    ey.copy(up).normalize(); ex.copy(side).addScaledVector(ey, -side.dot(ey)).normalize(); ez.crossVectors(ex, ey);
+    return out.setFromRotationMatrix(rm.makeBasis(ex, ey, ez));
+  }
+  /** turn `j` so the body frame it has now (up: a to b, side: r to l) matches the points */
+  function follow(j, a, b, l, r, share = 1) {
+    frameQ(rq1, fy.subVectors(P[RB[b]], P[RB[a]]), fx.subVectors(P[RB[l]], P[RB[r]])).invert();
+    frameQ(rq2, fz.subVectors(rag.x[b], rag.x[a]), ro.subVectors(rag.x[l], rag.x[r])).multiply(rq1);
+    if (share < 1) rq2.slerp(rq1.identity(), 1 - share);
+    turn(j, rq2);
+  }
+  function aimBone(j, child, from, to) {
+    _a.subVectors(P[child], P[j]).normalize(); _b.subVectors(rag.x[to], rag.x[from]).normalize();
+    _r.setFromUnitVectors(_a, _b); turn(j, _r);
+  }
+  function ragPose(dt) {
+    rag.t += dt;
+    if (rag.still < .5 && rag.t < 8) for (rag.acc += dt; rag.acc >= 1 / 90; rag.acc -= 1 / 90) ragStep(1 / 90);
+    pose.q.set(rag.pose.q); pose.p.copy(rag.pose.p);
+    fk();
+    follow(0, R_ID.pelvis, R_ID.chest, R_ID.hL, R_ID.hR);
+    pose.p.set(rag.x[0].x / HIP, (rag.x[0].y - floor) / HIP, rag.x[0].z / HIP); fk();
+    follow(SPINE1, R_ID.chest, R_ID.neck, R_ID.sL, R_ID.sR);
+    aimBone(SPINE1, NECK, R_ID.chest, R_ID.neck);
+    aimBone(NECK, HEAD, R_ID.neck, R_ID.head);
+    for (const [s, sh, el, wr, hp, kn, an] of SIDES) {
+      aimBone(RB[sh], RB[el], sh, el); aimBone(RB[el], RB[wr], el, wr);
+      aimBone(RB[hp], RB[kn], hp, kn); aimBone(RB[kn], RB[an], kn, an);
+    }
+  }
+  const SIDES = [['L', 4, 5, 6, 10, 11, 12], ['R', 7, 8, 9, 13, 14, 15]];
 
   // ---------------------------------------------------------------- write it to the skeleton
   function write() {
@@ -934,6 +1063,16 @@ export function createActing(person) {
     if (top.w > 0 && top.n) { composite(top, acc); blend(pose, acc, smooth(top.w), UPPER); }
     else if (!top.want) top.n = 0;
 
+    if (rag.on) {
+      ragPose(dt);
+      lookState.ey = damp(lookState.ey, 0, 2, dt); lookState.ep = damp(lookState.ep, -.1, 2, dt);
+      carryProps(); write();
+      face.update(dt, gazeOut, true, 0);
+      root.userData.speaking = 0;
+      return;
+    }
+    if (rag.w > 0) { rag.w = Math.max(0, rag.w - dt * 1.6); blend(pose, rag.pose, smooth(rag.w)); }
+
     // hips keep the weight of a blow
     pose.p.x += jolt.p.x * .35 / HIP; pose.p.z += jolt.p.z * .35 / HIP; pose.p.y -= jolt.p.length() * .25 / HIP;
     fk();
@@ -958,6 +1097,7 @@ export function createActing(person) {
     write();
     face.update(dt, gazeOut, dead, jolt.strain);
     root.userData.speaking = face.out.speaking;
+    remember(dt);
     first = false;
   }
 

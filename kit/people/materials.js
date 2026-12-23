@@ -269,7 +269,7 @@ function patch(material, uniforms, head, body, cards) {
         KIT_LASH
         kitShift = texture2D( kitDetail, vMapUv * vec2( 46.0, 3.0 ) ).b;
       `)
-      .replace('KIT_LASH', cards ? 'kitHair = 1.0 - vLash; diffuseColor.a *= 1.0 - 0.45 * vLash; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.045, 0.028, 0.02 ), vLash * 0.6 );' : '')
+      .replace('KIT_LASH', cards ? 'kitHair = 1.0 - vLash; diffuseColor.a *= 1.0 - 0.65 * vLash; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.045, 0.028, 0.02 ), vLash * 0.6 );' : '')
       // keep thin strands alive in the distance and soft against MSAA
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp( diffuseColor.a * ( 1.0 + 0.25 * min( fwidth( vMapUv.x ) * 1024.0, 4.0 ) ), 0.0, 1.0 );\n#include <alphatest_fragment>')
     shader.fragmentShader = f

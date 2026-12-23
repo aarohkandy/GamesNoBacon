@@ -45,7 +45,8 @@ names = args or [c['name'] for c in (clips.FIRST if which == 'first' else clips.
 results = os.path.join(HERE, 'results', label + ('-mac' if speed else ''))
 os.makedirs(results, exist_ok=True)
 SSH = ['ssh', '-F', CONF]
-R = 'gamesnobacon/handbench'
+# the bench folder on the server, holding videos/ and venv/; --remote /dev/shm/<yours> if the shared one is gone
+R = opt('--remote', 'gamesnobacon/handbench')
 CODE = ['src', 'tactical/client', 'tactical/shared', 'hands.html', 'package.json']
 BENCH_CONFIG = """import { defineConfig } from 'vite'
 export default defineConfig({ publicDir: false, worker: { format: 'es' }, logLevel: 'warn',
@@ -72,18 +73,18 @@ def upload(folder, items, dest):
 if not speed:
     upload(HERE, ['trace.mjs', 'score.py', 'clips.py'], R)
     under = f'{R}/under/{label}'
-    remote(f'rm -rf $HOME/{under} && mkdir -p $HOME/{under}')
+    remote(f'cd ~ && rm -rf {under} && mkdir -p {under}')
     upload(app, CODE, under)
-    remote(f"""set -e; cd $HOME/{under}; L=$HOME/gamesnobacon/live/GamesNoBacon/parallax
+    remote(f"""set -e; cd ~; cd {under}; here=$PWD; L=$HOME/gamesnobacon/live/GamesNoBacon/parallax
 ln -s $L/node_modules node_modules; ln -s $L/public public
 cat > bench.vite.config.mjs <<'EOF'
 {BENCH_CONFIG}EOF
 export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH
 node node_modules/vite/bin/vite.js build -c bench.vite.config.mjs >build.log 2>&1 </dev/null || {{ cat build.log; exit 1; }}
-cd $HOME/{R}; rm -rf results/{label}; mkdir -p results/{label}
+cd ~; cd {R}; rm -rf results/{label}; mkdir -p results/{label}
 export PLAYWRIGHT_BROWSERS_PATH=$HOME/gamesnobacon/pw
 have=""; for n in {' '.join(names)}; do if [ -f videos/$n.json ]; then have="$have $n"; else echo "not rendered yet: $n"; fi; done
-node trace.mjs --app $HOME/{under} --videos $HOME/{R}/videos --out results/{label} --jobs {jobs} $have </dev/null
+node trace.mjs --app $here --videos $PWD/videos --out results/{label} --jobs {jobs} $have </dev/null
 ./venv/bin/python score.py --videos videos --traces results/{label} </dev/null | tee results/{label}/report.txt""")
     packed = os.path.join(results, 'out.tgz')
     with open(packed, 'wb') as f:

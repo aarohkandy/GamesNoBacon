@@ -292,7 +292,7 @@ def peaked_cap(donor, head, arm):
     skull_w = max(abs(p.x) for p in fpts if deye.z - 0.02 < p.z < deye.z + 0.03)
     bpy.data.objects.remove(full)
     eye, top, w = head_frame(head, arm)
-    k = w / skull_w * 1.0
+    k = w / skull_w * 0.95
     wm = head.matrix_world
     inv = wm.inverted()
     o = copy(dmesh, "cap")
@@ -341,6 +341,38 @@ def tuck_hair(head, arm, line):
             for l in layers:
                 v[l] += move
     done(bm, head)
+
+
+def greatcoat(body, arm, who):
+    """Draw a long white coat's skirt down to the knee: the vertices whose own cloth is pale."""
+    img = bpy.data.images.load(glob.glob(f"{RB}/*/{who}/Textures/*body_color.tga")[0])
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[..., :3]
+    uv = body.data.uv_layers.active.data
+    pale = {}
+    for loop in body.data.loops:
+        u, v = uv[loop.index].uv
+        c = px[int(v % 1 * h) % h, int(u % 1 * w) % w]
+        pale.setdefault(loop.vertex_index, []).append(float(c.min()))
+    mw = body.matrix_world
+    inv = mw.inverted()
+    pelvis = bone(arm, "Pelvis").z
+    waist = pelvis + 0.06
+    bm = edit(body)
+    layers = list(bm.verts.layers.shape.values())
+    for v in bm.verts:
+        p = mw @ v.co
+        if sum(pale.get(v.index, [0])) / len(pale.get(v.index, [0])) < 0.42 or not pelvis - 0.45 < p.z < waist:
+            continue
+        t = (waist - p.z)
+        q = Vector((p.x * (1 + 0.16 * t), p.y * (1 + 0.16 * t), waist - t * 1.75))
+        d = inv @ q - v.co
+        v.co += d
+        for layer in layers:
+            v[layer] += d
+    done(bm, body)
 
 
 def age_shape(head, arm, years):
@@ -589,6 +621,7 @@ def smooth_head(head):
     for i, (n, co) in enumerate(zip(names, shapes)):
         k = o.shape_key_add(name=n, from_mix=False)
         k.data.foreach_set("co", co)
+        k.value = 0.0  # new keys start at 1 here, and the exporter writes that as the resting face
     o.show_only_shape_key = False
     o.active_shape_key_index = 0
     for m in o.modifiers:
@@ -645,6 +678,8 @@ def build(name, spec):
         bad = [f for isle in islands(bm) if min((mw @ v.co).z for f in isle for v in f.verts) > eye.z + 0.012 and len(isle) < 500 for f in isle]
         bmesh.ops.delete(bm, geom=bad, context="FACES")
         done(bm, head)
+    if spec.get("long"):
+        greatcoat(body, arm, body_id)
     age_shape(head, arm, spec.get("age", 30))
     rest_lids(head)
     extras = []
