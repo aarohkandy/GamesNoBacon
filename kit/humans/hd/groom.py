@@ -24,7 +24,7 @@ HAIRLINE = [(0, 23.5), (25, 23), (43, 19), (60, 4), (70, -23), (78, -27), (86, -
 
 STYLES = {
     "mara": dict(
-        base=(34, 25, 22), tip=(58, 40, 30), light=(96, 70, 50), grey=0.0, part=.021, wave=.0022, seed=3,
+        base=(27, 20, 18), tip=(48, 33, 25), light=(84, 60, 43), grey=0.0, part=.021, wave=.0022, seed=3,
         layers=[  # name, cards, segments, width, lift, strips, child strands per card
             ("under", 120, 12, .024, .0012, (0, 1, 2, 3, 4, 5), 110),
             ("body", 138, 12, .017, .0042, (0, 2, 4, 6, 7, 8, 9), 80),
@@ -33,7 +33,7 @@ STYLES = {
             ("fly", 40, 8, .007, .010, (12, 13), 5),
             ("hairline", 90, 4, .007, .0007, (14, 15), 14)]),
     "sil": dict(
-        base=(58, 23, 15), tip=(92, 38, 23), light=(126, 63, 37), grey=0.0, part=-.024, wave=.0016, seed=11,
+        base=(52, 24, 18), tip=(84, 38, 27), light=(118, 64, 44), grey=0.0, part=-.024, wave=.0016, seed=11,
         layers=[
             ("under", 200, 5, .015, .0010, (0, 1, 2, 3, 4, 5), 90),
             ("body", 290, 5, .0095, .0035, (4, 5, 6, 7, 8, 9), 55),
@@ -216,7 +216,7 @@ def grow_mara(head, rng, root, n, th, segs_fine, lift, kind, st):
         d.normalize()
         q = p + d * step
         arc += step
-        h = .0007 + lift * smooth(0, .035, arc) * (1 - .45 * smooth(cut + .05, cut, q.y))
+        h = .0007 + lift * smooth(0, .035, arc) * (1 - .45 * smooth(cut + .05, cut, q.y)) * (1 + .9 * smooth(.04, .09, q.y))
         q, nn = head.push(q, h)
         # volume: hair stands off the skull, the bob swings clear of the neck
         if q.y < .02 and q.z < -.045 and not (tuck and wi < 4):
@@ -270,7 +270,7 @@ def grow_sil(head, rng, root, n, th, segs_fine, lift, kind, st):
         h = .0006 + lift * smooth(0, .018, arc) * (1 + .5 * top)
         q, _ = head.push(q, h)
         # fringe stops above the brows
-        if q.z > -.02 and q.y < .032 and abs(q.x) < .058:
+        if q.z > -.02 and q.y < .034 + .022 * (.5 + .5 * math.sin(root.x * 170 + root.z * 60)) * rng.uniform(.3, 1.5) and abs(q.x) < .058:
             break
         d = (q - p).normalized() if (q - p).length > 1e-6 else d
         p = q
@@ -463,7 +463,7 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         lo = hairline_smooth(th)
         return (th / (2 * math.pi) + .5) * w, h * (1 - (ph - lo) / (math.pi / 2 - lo)) - .5, th
     strokes = 0
-    for root, n, m, th in roots(head, rng, 16000, -.02, 9):
+    for root, n, m, th in roots(head, rng, 22000, -.02, 9):
         dens = smooth(-.02, .16, m)  # sparse and fine at the hairline, so skin shows through
         if rng.random() > .10 + .90 * dens:
             continue
@@ -484,7 +484,7 @@ def cap_maps(head, st, style, size=(2048, 1024)):
         ao = np.full(len(g), .42 + .3 * rng.random())
         col = np.tile(a * .85, (len(g), 1)).astype(np.float32)
         width = np.linspace(1.15, .5, len(g)) * (.45 + .75 * dens)
-        canvas.stroke(pts, width, col, ao, t, rng.random(), wrap=True)
+        canvas.stroke(pts, width * 1.35, col, ao, t, rng.random(), wrap=True)
         strokes += 1
     print("INFO cap strokes", strokes)
     return canvas.finish()
@@ -638,7 +638,7 @@ def strands(head, guides, st, from_c, scale, style):
     h = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
     h.parametrization = "COLOR"
     base = (np.array(st["base"]) * .4 + np.array(st["tip"]) * .6) / 255
-    h.inputs["Color"].default_value = (*(base ** 2.2 * (.42 if style == "mara" else 1.0)), 1)
+    h.inputs["Color"].default_value = (*(base ** 2.2 * (.16 if style == "mara" else .52)), 1)
     h.inputs["Roughness"].default_value = .30 if style == "sil" else .34
     h.inputs["Radial Roughness"].default_value = .45
     h.inputs["Random Roughness"].default_value = .4

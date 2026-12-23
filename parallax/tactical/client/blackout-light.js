@@ -5,6 +5,7 @@ import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { extensions } from '../shared/extensions.js'
+import { PLACES } from './places.js'
 
 const SODIUM = 0xff9a45, DIM = 0xff8c38
 // [x, y, z, power, range, colour, fixture]
@@ -21,7 +22,20 @@ const placed = [
   // Candles behind glass: baked glow only, no fixture.
   [-20.4,4.5,32-.45,.16,4,0xffa850,false], [12.1,4.6,24.4,.14,4,0xffa850,false],
 ]
-export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, lit: !fixture || i%2 === 0 }))
+export const lamps = placed.map(([x,y,z,power,range,color=SODIUM,fixture=true], i) => ({ x, y, z, power, range, color: new T.Color(color), fixture, stage: '', pole: false, lit: !fixture || i%2 === 0 }))
+
+// One lamp behind each stop's crew, so they stand as silhouettes against its pool.
+const within = (x, z, pad) => boxes.some(b => !(b.y > 0) && b.h > 1 && Math.abs(x-b.x) < b.w/2+pad && Math.abs(z-b.z) < b.d/2+pad)
+for (const place of PLACES) if (place.map === 'ridge') for (const { at, waves } of place.stops) {
+  const cx = waves.reduce((sum, w) => sum + w[1], 0)/waves.length, cz = waves.reduce((sum, w) => sum + w[2], 0)/waves.length
+  const away = Math.hypot(cx-at.x, cz-at.z) || 1, dx = (cx-at.x)/away, dz = (cz-at.z)/away
+  let reach = 3.2
+  while (reach > -1 && (within(cx+dx*reach, cz+dz*reach, .3) || Math.max(Math.abs(cx+dx*reach), Math.abs(cz+dz*reach)) > 35.5)) reach -= .2
+  let x = cx+dx*reach, z = cz+dz*reach
+  // This one would have stood on a walked route.
+  if (place.id === 'orchid-row' && at === place.stops[2].at) z -= 1.3
+  lamps.push({ x, y: 3.25, z, power: 1.5, range: 12, color: new T.Color(SODIUM), fixture: true, stage: place.id, pole: !within(x, z, .45), lit: false })
+}
 
 const origin = new T.Vector3(-38, 0, -38), size = new T.Vector3(76, 9, 76)
 const NX = 96, NY = 13, NZ = 96
@@ -129,12 +143,12 @@ function compose() {
  * stop, every other one far away), a Set/array of indices into `lamps` (saved
  * lamps included), or nothing for the default half-dark town. Candle windows stay. */
 export function setLampMask(mask) {
-  let pick = i => i%2 === 0
+  let pick = i => i%2 === 0 && !lamps[i].stage
   if (mask?.stops) {
     const points = [mask.spawn, ...mask.stops.map(s => s.look)].filter(Boolean)
     const far = (l, p) => Math.hypot(l.x-p.x, l.z-p.z)
-    const chosen = new Set(points.map(p => lamps.reduce((best, l, i) => l.fixture && (best < 0 || far(l, p) < far(lamps[best], p)) ? i : best, -1)))
-    pick = i => chosen.has(i) || (i%2 === 0 && points.every(p => far(lamps[i], p) > 14))
+    const home = lamps.reduce((best, l, i) => l.fixture && !l.stage && (best < 0 || far(l, mask.spawn) < far(lamps[best], mask.spawn)) ? i : best, -1)
+    pick = i => i === home || lamps[i].stage === mask.id || (!lamps[i].stage && i%2 === 0 && points.every(p => far(lamps[i], p) > 14))
   } else if (mask) {
     const set = new Set(mask)
     pick = i => set.has(i)

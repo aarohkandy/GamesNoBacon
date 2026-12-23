@@ -120,7 +120,7 @@ export function createPractice(motion,audio){
     setText('range-title',!document.hasFocus()?'Click here to resume practice.':!ready?'Rest your arms and face the camera.':
       !motion.enabled?'Arrow keys to aim. Press F to tag.':
       command.progress>0?'Hold to enter the match…':
-      run.hits>=2?'Your gloves are ready. Keep practicing or start the match.':
+      run.hits>=2?'Your hands are ready. Keep practicing or start the match.':
       aimed?'Open your right hand, then pinch to tag.':
       'Raise your right hand. Steer the reticle onto a lit ring.')
     setText('range-move',!motion.enabled?'Move with WASD.':run.moved?(motion.torso?'Movement detected. Return to center to stop.':'Lower your left hand to stop walking.'):

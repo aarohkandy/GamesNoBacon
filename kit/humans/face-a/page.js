@@ -20,7 +20,7 @@ async function assemble(who) {
   model.updateMatrixWorld(true); head.scene.updateMatrixWorld(true)
   for (const o of [...model.getObjectsByProperty('isMesh', true)])
     if (/^(body|brows|lashes|teeth|tongue|hair|eye_[LR]_mesh)/.test(o.name) || /^(skin|hair|brows|lashes|eyes|teeth|tongue)_/.test(o.material.name)) o.removeFromParent()
-  const meshes = head.scene.getObjectsByProperty('isMesh', true)
+  const meshes = head.scene.getObjectsByProperty('isMesh', true).filter(o => !/^hair_/.test(o.material.name))
   const jaw = head.scene.getObjectByName('jaw')
   if (jaw) model.getObjectByName('head').attach(jaw)
   for (const mesh of meshes) {
@@ -28,9 +28,20 @@ async function assemble(who) {
     model.add(mesh)
     mesh.bind(new THREE.Skeleton(bones), mesh.bindMatrix)
   }
+  // groomed hair cards (kit/humans/hd), fitted to the ICT head before it was moved onto the body
+  const groom = (await loader.loadAsync(`/kit/humans/hd/out/a/hair_${who}.glb`)).scene
+  head.scene.getObjectByName('hair')?.removeFromParent()
+  model.getObjectByName('hair')?.removeFromParent()
+  groom.position.set(0, 1.5963, .0557)
+  model.add(groom); model.updateMatrixWorld(true)
+  model.getObjectByName('head').attach(groom)
+  // waxed cloth, not patent leather
+  model.traverse(o => { if (o.isMesh && /coat|outfit|jumper|boot/.test(o.name)) { o.material.roughness = .82; o.material.metalness = 0; o.material.envMapIntensity = .35 } })
+  model.getObjectByName('jumper_collar')?.removeFromParent()
   const tex = async (file) => Object.assign(await textures.loadAsync(`/kit/humans/out/${file}`), { flipY: false, anisotropy: 8 })
   for (const mesh of meshes) {
     const m = mesh.material
+    m.name = m.name.replace(/^(brows|lashes)_/, 'my$1_') // our own ribbons: skin.js must not regrow them
     const part = m.name.match(/^skin_\w+?_(face|head)$/)?.[1]
     if (part) {
       m.name = `skin_${part}`
@@ -105,7 +116,7 @@ async function build(who) {
   const mid = eyes[0].clone().add(eyes[1]).multiplyScalar(.5)
   mid.z -= .012
   scene.add(cityBokeh(mid))
-  const face = createFace(model, { fake: .35, age: .3, wet: .05, iris: 0x56686a })
+  const face = createFace(model, { fake: .35, age: .3, wet: .05, iris: 0x46524c, base: new URL(`/kit/humans/hd/out/a/hair_${who}.glb`, location.href).href })
   const rig = createLanternRig(scene, { head: mid.clone().add(new THREE.Vector3(0, -.03, -.05)), city: true })
   face.lamp(rig.lamp)
   return stage = { who, scene, model, face, rig, mid }
@@ -122,7 +133,7 @@ window.face = async spec => {
   camera.position.set(Math.sin(az) * dist, .03, Math.cos(az) * dist).add(target)
   camera.lookAt(target); camera.updateProjectionMatrix()
   lens.set({ dof: { focus: camera.position.distanceTo(s.mid) - .008, aperture: spec.aperture ?? 8 } })
-  renderer.toneMappingExposure = spec.exposure ?? 1
+  renderer.toneMappingExposure = spec.exposure ?? 1.45
   s.rig.update(0)
   s.model.traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences.fill(0) })
   for (let i = 0; i < 90; i++) s.face.update(1 / 30, { mood: spec.mood ?? 'neutral', look: camera.position, still: true })

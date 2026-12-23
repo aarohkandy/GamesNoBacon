@@ -272,12 +272,12 @@ export function buildScenery(scene, quality = 'medium') {
     [[13.3, 8.5], [22.4, 8], true], [[24.8, 5.7], [32, -7.7]],
     [[18.8, -5.6], [21.3, -21.1]], [[20.7, -32.6], [31.5, -31.4]]
   ]) connect(roofs, a, b, flags, quality)
-  roofs.finish(scene, 'Radio and weather station', true).castShadow = quality === 'high'
+  roofs.finish(scene, 'Radio and weather station', true, 0x9a989a).castShadow = quality === 'high'
 
   const greenery = new District()
   planters(greenery, quality)
   vines(greenery, quality)
-  greenery.finish(scene, 'Agaves and bougainvillea', true).castShadow = quality !== 'low'
+  greenery.finish(scene, 'Agaves and bougainvillea', true, 0xa8a6a4).castShadow = quality !== 'low'
 
   return time => {
     weather(time)

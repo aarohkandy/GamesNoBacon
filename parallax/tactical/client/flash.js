@@ -120,11 +120,15 @@ export function createFlash(scene, overlay) {
   }
 
   // Raindrops caught mid-air by the strobe.
-  const drops = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({
+  const drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshBasicMaterial({
     color: 0xcfdcf0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
   }), DROPS)
   drops.frustumCulled = false
-  for (let i = 0; i < DROPS; i++) drops.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0))
+  for (let i = 0; i < DROPS; i++) {
+    drops.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0))
+    // a drop catches the flash or barely does, by how it happens to sit
+    drops.setColorAt(i, new THREE.Color().setScalar(.12 + Math.random() ** 3 * 1.3))
+  }
   drops.name = 'Frozen rain'
   drops.userData.skipDeckReflection = true
   scene.add(drops)
@@ -161,10 +165,10 @@ export function createFlash(scene, overlay) {
     up.crossVectors(side, dir)
     for (let i = 0; i < DROPS; i++) {
       const d = 1 + Math.random() ** 1.4 * 9
-      const r = Math.sqrt(Math.random()) * Math.max(.25, Math.min(1, Math.tan(spot.angle) * .8)) * d, a = Math.random() * Math.PI * 2
+      const r = Math.sqrt(Math.random()) * .75 * d, a = Math.random() * Math.PI * 2
       at.copy(from).addScaledVector(dir, d).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r)
-      const w = .0022 + Math.random() * .0026
-      matrix.compose(at, spin, size.set(w, w * (1.6 + Math.random() * 3), w))
+      const w = .0016 + Math.random() ** 4 * .0055
+      matrix.compose(at, spin, size.set(w, w * (1.3 + Math.random() ** 2 * 6), w))
       drops.setMatrixAt(i, matrix)
     }
     drops.instanceMatrix.needsUpdate = true
@@ -215,7 +219,7 @@ export function createFlash(scene, overlay) {
     // Light from the eye casts no shadow you can see. Throw it from an arm held out to that side, low.
     from.set(Math.sign(at.x || 1) * .8, -.55, -.35).applyMatrix4(camera.matrixWorld)
     bare = true
-    peak = PEAK * THREE.MathUtils.clamp(shot.range / 16, .9, 2.2) * (shot.big ? 1.5 : 1)
+    peak = PEAK * 2 * THREE.MathUtils.clamp(shot.range / 16, .9, 2.2) * (shot.big ? 1.4 : 1)
     spot.distance = shot.range * 1.5
     spill.distance = 32
     flare.material.color.setScalar(reduced ? 1.1 : 3)

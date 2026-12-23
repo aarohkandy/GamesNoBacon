@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createBody } from './crew-body.js'
 import { makeLantern } from './lamps.js'
 import { textured } from './blackout-textures.js'
+import { visible } from '../shared/physics.js'
 import { ENDING, OSEI } from './places.js'
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils
@@ -63,7 +64,7 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
 }
 
 // ---- windows the player has earned ----
-// A lit room behind a sash: warm cloth, two dark mullions. Placed on real glass found by ray.
+// A lit room behind a sash: warm cloth, two dark mullions. Laid over real glass in the street.
 function roomTexture() {
   const w = 32, h = 48, data = new Uint8Array(w * h * 4)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -81,30 +82,49 @@ function roomTexture() {
 }
 let room = null
 
-/** Up to `count` windows seen from `eye` around heading `yaw`, lit warm. Returns [{position, mesh}]. */
+// Every pane in the merged glass mesh is a thin box of 36 vertices; read the upright ones once.
+const panes = new WeakMap()
+function panesOf(mesh) {
+  let list = panes.get(mesh)
+  if (list) return list
+  const p = mesh.geometry.attributes.position, box = new THREE.Box3(), v = new THREE.Vector3()
+  panes.set(mesh, list = [])
+  for (let i = 0; i + 36 <= p.count; i += 36) {
+    box.makeEmpty()
+    for (let k = i; k < i + 36; k++) box.expandByPoint(v.fromBufferAttribute(p, k))
+    const s = box.getSize(new THREE.Vector3())
+    const thin = s.x < s.z ? 'x' : 'z', wide = thin === 'x' ? s.z : s.x
+    if (s[thin] < .05 && s.y > .5 && wide > .45 && wide < 1.7) list.push({ at: box.getCenter(new THREE.Vector3()), thin, wide, tall: s.y })
+  }
+  return list
+}
+
+/** Up to `count` windows in sight of `eye` around heading `yaw`, lit warm, most central first. Returns [{position, mesh}]. */
 export function lightWindows(stage, eye, yaw, count = 1, spread = .5) {
-  stage.updateMatrixWorld()
-  const glass = []
-  stage.traverse(node => { if (node.name === 'Rain District / glass') glass.push(node) })
-  if (!glass.length) return []
-  const ray = new THREE.Raycaster(), from = new THREE.Vector3(eye.x, eye.y, eye.z), dir = new THREE.Vector3()
-  const solid = []
-  stage.traverse(node => { if (node.isMesh && node.name.startsWith('Rain District /') && !node.name.endsWith('haze')) solid.push(node) })
+  let glass = null
+  stage.traverse(node => { if (node.name === 'Rain District / glass') glass = node })
+  if (!glass) return []
+  room ||= new THREE.MeshBasicMaterial({ map: roomTexture(), color: new THREE.Color(1.7, 1.5, 1.2) })
+  const found = []
+  for (const pane of panesOf(glass)) {
+    const dx = pane.at.x - eye.x, dz = pane.at.z - eye.z, far = Math.hypot(dx, dz)
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(-dx, -dz) - yaw), Math.cos(Math.atan2(-dx, -dz) - yaw)))
+    const up = Math.atan2(pane.at.y - eye.y, far)
+    if (pane.at.y < 2.4 || far > 34 || off > spread || up > .55) continue
+    // The face turned towards us, if nothing stands in the way.
+    const side = pane.thin === 'x' ? Math.sign(eye.x - pane.at.x) : Math.sign(eye.z - pane.at.z)
+    const normal = new THREE.Vector3(pane.thin === 'x' ? side : 0, 0, pane.thin === 'z' ? side : 0)
+    const front = pane.at.clone().addScaledVector(normal, .35)
+    if (!visible(eye.x, eye.z, front.x, front.z, eye.y, front.y)) continue
+    found.push({ pane, normal, score: off + Math.abs(up - .2) + far * .012 })
+  }
   const out = []
-  room ||= new THREE.MeshBasicMaterial({ map: roomTexture(), color: new THREE.Color(1.7, 1.5, 1.2), toneMapped: true })
-  // Spiral outwards from the heading so the first one found is the most central.
-  for (let i = 0; i < 900 && out.length < count; i++) {
-    const turn = i * 2.39996, r = Math.sqrt(i / 900)
-    const a = yaw + Math.cos(turn) * r * spread, p = .22 + Math.sin(turn) * r * .2
-    dir.set(-Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p))
-    ray.set(from, dir)
-    const hit = ray.intersectObjects(solid, false)[0]
-    if (!hit || !glass.includes(hit.object) || hit.point.y < 2.4 || out.some(o => o.position.distanceTo(hit.point) < 1.6)) continue
-    const normal = hit.face.normal.clone().setY(0).normalize()
-    if (normal.dot(dir) > 0) normal.negate()
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.72, 1.02), room)
+  for (const { pane, normal } of found.sort((a, b) => a.score - b.score)) {
+    if (out.length >= count) break
+    if (out.some(o => o.position.distanceTo(pane.at) < 1.2)) continue
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pane.wide * .96, pane.tall * .96), room)
     mesh.name = 'earned window'
-    mesh.position.copy(hit.point).addScaledVector(normal, .02)
+    mesh.position.copy(pane.at).addScaledVector(normal, .03)
     mesh.lookAt(mesh.position.clone().add(normal))
     stage.add(mesh)
     out.push({ position: mesh.position, mesh })

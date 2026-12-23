@@ -324,5 +324,5 @@ export function buildIslands(scene, seaLevel, random, quality) {
   }))
   hills.name = 'Sierra del Aire'
   scene.add(hills)
-  props.finish(scene, 'Fishermen’s cottages and pine groves')
+  props.finish(scene, 'Fishermen’s cottages and pine groves', false, 0x7c828e)
 }

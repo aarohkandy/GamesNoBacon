@@ -27,6 +27,30 @@ score.set('quiet');                           // later: score.set('contact'), sc
 score.sting('won');                           // one-shot; the stem dips under it
 ```
 
+### Crosswind (all stems share a 76 bpm grid; changes land on the beat)
+```js
+// each time the round state changes
+if (game.phase === 'menu') score.set('menu');
+else if (game.phase === 'buy') score.set('quiet');
+else if (game.phase === 'live') score.set(mine === 1 && team.length > 1 ? 'last' : secondsSinceShotOrDamage < 8 ? 'contact' : 'quiet');
+// once, on the 'result' event
+score.set(null); score.sting(winner === myTeam ? 'won' : 'lost');
+```
+`mine` is the number of live players on your team. quiet, contact and last have nothing struck and nothing
+above 1.3 kHz, so footstep clicks stay clear; keep the music gain near .5 during play all the same.
+
+### Parallax (the player plays the tune)
+```js
+score.set('explore');            // walking; 'fight' with enemies up; 'title', 'ending'
+score.charge();                  // fist.ts 'gather'
+score.burst(power);              // 'burst': under .34 SPARK, under .84 LANCE, else FULL (use .25 / .6 / 1)
+score.give();                    // 'give'
+score.fizzle();                  // hand lost while charged
+```
+Each burst advances one note of an eight-note tune; charge is that chord suspended, burst resolves it.
+The dry crack and sub thump stay with the sound effects; the burst music has no hit of its own.
+
 ## Rebuild
 On the render server, in `~/gamesnobacon/score`: `bash src/fetch.sh`, then `venv/bin/python src/afterlight.py`
-(venv: numpy, scipy, soundfile), `venv/bin/python src/check.py afterlight`. Licences in `licences/`.
+(crosswind.py, parallax.py the same; venv: numpy, scipy, soundfile), then `src/check.py <games>`, `src/harmony.py`,
+`src/demo.py`, and `node src/browsertest.mjs <playwright>` with score.js copied into `out/`. Licences in `licences/`.

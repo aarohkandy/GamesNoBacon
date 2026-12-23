@@ -76,7 +76,7 @@ export function bakeStationLight(group, lights, low) {
   g.fillRect(0,0,size,size)
   g.globalCompositeOperation='lighter'
   for (const {x,z,radius,ceiling} of lights) {
-    const u=(x+38)*size/76, v=(z+38)*size/76, r=radius*size/76
+    const u=(x+38)*size/76, v=(z+38)*size/76, r=radius*1.4*size/76
     const light=g.createRadialGradient(u,v,0,u,v,r)
     light.addColorStop(0,ceiling?'#ffa463':'#bc6d2d')
     light.addColorStop(.39,ceiling?'#a46135':'#723c12')
@@ -106,9 +106,9 @@ export function bakeStationLight(group, lights, low) {
     mesh.material.aoMapIntensity=.93
   }
   deck.material.lightMap=map
-  deck.material.lightMapIntensity=2.25
+  deck.material.lightMapIntensity=4
   paving.material.lightMap=map
-  paving.material.lightMapIntensity=1.29
+  paving.material.lightMapIntensity=3.4
 }
 
 // Keep the painted station colours in the vertex stream. The tint compensates

@@ -1,0 +1,320 @@
+{
+ "stems": {
+  "explore": {
+   "file": "explore.m4a",
+   "loop": true,
+   "length": 26.66667,
+   "start": 0.5
+  },
+  "fight": {
+   "file": "fight.m4a",
+   "loop": true,
+   "length": 26.66667,
+   "start": 0.5
+  },
+  "title": {
+   "file": "title.m4a",
+   "loop": true,
+   "length": 53.33333,
+   "start": 0.5
+  },
+  "ending": {
+   "file": "ending.m4a",
+   "loop": true,
+   "length": 53.33333,
+   "start": 0.5
+  },
+  "charge0": {
+   "file": "charge0.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold0": {
+   "file": "hold0.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst0-spark": {
+   "file": "burst0-spark.m4a",
+   "loop": false,
+   "length": 5.04399,
+   "start": 0
+  },
+  "burst0-lance": {
+   "file": "burst0-lance.m4a",
+   "loop": false,
+   "length": 7.96626,
+   "start": 0
+  },
+  "burst0-full": {
+   "file": "burst0-full.m4a",
+   "loop": false,
+   "length": 11.4241,
+   "start": 0
+  },
+  "give0": {
+   "file": "give0.m4a",
+   "loop": false,
+   "length": 10.92383,
+   "start": 0
+  },
+  "charge1": {
+   "file": "charge1.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold1": {
+   "file": "hold1.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst1-spark": {
+   "file": "burst1-spark.m4a",
+   "loop": false,
+   "length": 4.95306,
+   "start": 0
+  },
+  "burst1-lance": {
+   "file": "burst1-lance.m4a",
+   "loop": false,
+   "length": 7.31957,
+   "start": 0
+  },
+  "burst1-full": {
+   "file": "burst1-full.m4a",
+   "loop": false,
+   "length": 7.24252,
+   "start": 0
+  },
+  "give1": {
+   "file": "give1.m4a",
+   "loop": false,
+   "length": 10.75959,
+   "start": 0
+  },
+  "charge2": {
+   "file": "charge2.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold2": {
+   "file": "hold2.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst2-spark": {
+   "file": "burst2-spark.m4a",
+   "loop": false,
+   "length": 4.86127,
+   "start": 0
+  },
+  "burst2-lance": {
+   "file": "burst2-lance.m4a",
+   "loop": false,
+   "length": 8.12769,
+   "start": 0
+  },
+  "burst2-full": {
+   "file": "burst2-full.m4a",
+   "loop": false,
+   "length": 10.77839,
+   "start": 0
+  },
+  "give2": {
+   "file": "give2.m4a",
+   "loop": false,
+   "length": 10.85256,
+   "start": 0
+  },
+  "charge3": {
+   "file": "charge3.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold3": {
+   "file": "hold3.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst3-spark": {
+   "file": "burst3-spark.m4a",
+   "loop": false,
+   "length": 5.04168,
+   "start": 0
+  },
+  "burst3-lance": {
+   "file": "burst3-lance.m4a",
+   "loop": false,
+   "length": 7.61075,
+   "start": 0
+  },
+  "burst3-full": {
+   "file": "burst3-full.m4a",
+   "loop": false,
+   "length": 10.77098,
+   "start": 0
+  },
+  "give3": {
+   "file": "give3.m4a",
+   "loop": false,
+   "length": 10.52712,
+   "start": 0
+  },
+  "charge4": {
+   "file": "charge4.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold4": {
+   "file": "hold4.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst4-spark": {
+   "file": "burst4-spark.m4a",
+   "loop": false,
+   "length": 5.13118,
+   "start": 0
+  },
+  "burst4-lance": {
+   "file": "burst4-lance.m4a",
+   "loop": false,
+   "length": 8.07653,
+   "start": 0
+  },
+  "burst4-full": {
+   "file": "burst4-full.m4a",
+   "loop": false,
+   "length": 11.012,
+   "start": 0
+  },
+  "give4": {
+   "file": "give4.m4a",
+   "loop": false,
+   "length": 10.98363,
+   "start": 0
+  },
+  "charge5": {
+   "file": "charge5.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold5": {
+   "file": "hold5.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst5-spark": {
+   "file": "burst5-spark.m4a",
+   "loop": false,
+   "length": 5.02791,
+   "start": 0
+  },
+  "burst5-lance": {
+   "file": "burst5-lance.m4a",
+   "loop": false,
+   "length": 5.24639,
+   "start": 0
+  },
+  "burst5-full": {
+   "file": "burst5-full.m4a",
+   "loop": false,
+   "length": 11.02293,
+   "start": 0
+  },
+  "give5": {
+   "file": "give5.m4a",
+   "loop": false,
+   "length": 10.71125,
+   "start": 0
+  },
+  "charge6": {
+   "file": "charge6.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold6": {
+   "file": "hold6.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst6-spark": {
+   "file": "burst6-spark.m4a",
+   "loop": false,
+   "length": 4.97045,
+   "start": 0
+  },
+  "burst6-lance": {
+   "file": "burst6-lance.m4a",
+   "loop": false,
+   "length": 7.68991,
+   "start": 0
+  },
+  "burst6-full": {
+   "file": "burst6-full.m4a",
+   "loop": false,
+   "length": 11.1693,
+   "start": 0
+  },
+  "give6": {
+   "file": "give6.m4a",
+   "loop": false,
+   "length": 10.87907,
+   "start": 0
+  },
+  "charge7": {
+   "file": "charge7.m4a",
+   "loop": false,
+   "length": 2.1,
+   "start": 0
+  },
+  "hold7": {
+   "file": "hold7.m4a",
+   "loop": true,
+   "length": 6.0,
+   "start": 0.5
+  },
+  "burst7-spark": {
+   "file": "burst7-spark.m4a",
+   "loop": false,
+   "length": 5.19619,
+   "start": 0
+  },
+  "burst7-lance": {
+   "file": "burst7-lance.m4a",
+   "loop": false,
+   "length": 8.00025,
+   "start": 0
+  },
+  "burst7-full": {
+   "file": "burst7-full.m4a",
+   "loop": false,
+   "length": 11.13537,
+   "start": 0
+  },
+  "give7": {
+   "file": "give7.m4a",
+   "loop": false,
+   "length": 6.61796,
+   "start": 0
+  }
+ },
+ "bpm": 72,
+ "sync": true,
+ "fade": 2.0,
+ "chords": 8
+}

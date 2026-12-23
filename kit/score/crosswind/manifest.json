@@ -1,0 +1,43 @@
+{
+ "stems": {
+  "menu": {
+   "file": "menu.m4a",
+   "loop": true,
+   "length": 75.78948,
+   "start": 0.5
+  },
+  "quiet": {
+   "file": "quiet.m4a",
+   "loop": true,
+   "length": 25.26315,
+   "start": 0.5
+  },
+  "contact": {
+   "file": "contact.m4a",
+   "loop": true,
+   "length": 25.26315,
+   "start": 0.5
+  },
+  "last": {
+   "file": "last.m4a",
+   "loop": true,
+   "length": 25.26315,
+   "start": 0.5
+  },
+  "won": {
+   "file": "won.m4a",
+   "loop": false,
+   "length": 21.82728,
+   "start": 0
+  },
+  "lost": {
+   "file": "lost.m4a",
+   "loop": false,
+   "length": 15.58349,
+   "start": 0
+  }
+ },
+ "bpm": 76,
+ "sync": true,
+ "fade": 1.6
+}

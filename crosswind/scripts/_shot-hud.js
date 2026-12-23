@@ -25,7 +25,7 @@ try {
   await page.click('#play')
   await page.locator('#hud').waitFor({ state: 'visible' })
   await page.keyboard.press('b'); await page.locator('#buy').waitFor({ state: 'visible' }); await shot('buy')
-  await page.click('#buy-close')
+  await page.evaluate(() => document.getElementById('buy-close').click())
   await shot('buystart')
   await page.keyboard.press('Enter'); await page.waitForTimeout(2500)
   await shot('play')

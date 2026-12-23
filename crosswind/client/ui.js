@@ -11,6 +11,9 @@ const currentIndex = arenaOrder.indexOf(mapId)
 const padded = n => String(n).padStart(2, '0')
 const arenaName = ARENAS[mapId]
 const TEAM = { a: 'Ember', b: 'Tide' }
+// Strike Night: you are the strikers whichever spawn you start from. Colours stay with the spawn.
+export const sideName = (team, mine, campaign = globalThis.document?.body?.dataset.campaign) =>
+  !campaign ? TEAM[team] : team === mine ? 'Strikers' : 'Company'
 const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
 const key = 'crosswind.preferences.v1'
 const number = new Intl.NumberFormat('en-US')
@@ -128,7 +131,7 @@ function locationName(p) {
 function scoreTable(game, team, me) {
   const table = element('table', '', TEAM[team].toLowerCase())
   const tr = table.insertRow()
-  for (const title of [TEAM[team] + '  ' + game.score[team], 'Up', 'Kills', 'Aided', 'Fell']) {
+  for (const title of [sideName(team, me.team) + '  ' + game.score[team], 'Up', 'Kills', 'Aided', 'Fell']) {
     tr.append(element('th', title))
   }
   const squad = game.players.filter(p => p.team === team).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
@@ -161,7 +164,7 @@ export function buyPrompt(me, inArena, mode = 'lan') {
   const label = kit && [kit.primary && gearName(kit.primary), kit.armor && (kit.primary ? 'waistcoat' : 'Waistcoat')].filter(Boolean).join(' + ')
   const hint = kit
     ? `<span id="quick-kit"><kbd>Q</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
-    : `<b class="${TEAM[me.team].toLowerCase()}">${TEAM[me.team]}</b>`
+    : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
   const goal = me.team === 'a' ? 'Wire A or B' : 'Hold A and B'
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
   return `<kbd>B</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
@@ -579,6 +582,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       const alive = game.players.reduce((sum, p) => sum + (p.team === team && p.alive ? 1 : 0), 0)
       setText('score-' + team, game.score[team])
       pips[team].forEach((pip, i) => pip.classList.toggle('alive', i < alive))
+      setNodeText(byId('alive-' + team).previousElementSibling, sideName(team, me.team))
       byId('alive-' + team).parentElement.parentElement.classList.toggle('mine', me.team === team)
     }
     setText('stage', linked ? 'Wire ' + device.site : 'Round ' + game.round)
@@ -600,7 +604,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (done) {
       const match = game.phase === 'finished'
       const won = me.team === game.winner
-      setText('outcome', TEAM[game.winner] + '  ·  ' + (REASONS[game.reason] || game.reason))
+      const reason = (REASONS[game.reason] || game.reason).replace(/Ember|Tide/, w => sideName(w === 'Ember' ? 'a' : 'b', me.team))
+      setText('outcome', sideName(game.winner, me.team) + '  ·  ' + reason)
       setText('result', (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
       if (personal) {
         setText('personal-context', match ? 'This round' : 'You')
@@ -622,8 +627,8 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('armor', Math.ceil(view.armor))
     setText('wallet', pounds(view.money))
     const teamTag = byId('my-team')
-    if (teamTag.textContent !== TEAM[me.team]) {
-      teamTag.textContent = TEAM[me.team]
+    if (teamTag.textContent !== sideName(me.team, me.team)) {
+      teamTag.textContent = sideName(me.team, me.team)
       teamTag.className = TEAM[me.team].toLowerCase()
     }
     byId('health-fill').style.width = Math.max(0, view.hp) + '%'

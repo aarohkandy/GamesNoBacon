@@ -236,7 +236,7 @@ export async function createRenderer(canvas, quality) {
     }
     camera.updateMatrixWorld()
     memory(game, view)
-    if (changes) city[1].setAvenueLamps(!changes(game, state.time, camera, viewportHeight * renderer.getPixelRatio()))
+    if (changes) city[1].setAvenueLamps(!changes(game, state.time, camera))
     const flash = district?.update(state.time, camera, game?.tram) ?? 0
     if (game && state.time >= shadowAt) {
       renderer.shadowMap.needsUpdate = true

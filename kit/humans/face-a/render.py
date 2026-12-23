@@ -171,7 +171,19 @@ def build(k):
     bb.inputs['Melanin'].default_value = .70; bb.inputs['Melanin Redness'].default_value = .75; bb.inputs['Roughness'].default_value = .35; bb.inputs['Random Color'].default_value = .4
     nt.links.new(bb.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
     lm_ = principled('lash', (.028, .016, .012), .35)
-    if not k.get('nohair'):
+    groom = os.path.expanduser(f'~/gamesnobacon/heads/out/a/hair_{role}_strands.blend')
+    if os.path.exists(groom):
+        with bpy.data.libraries.load(groom) as (src, dst): dst.objects = ['hair_strands']
+        for o in dst.objects:
+            sc.collection.objects.link(o)
+            for mat in o.data.materials:
+                for n in mat.node_tree.nodes:  # dark red, not orange; a touch glossier, it is damp
+                    if n.type != 'BSDF_HAIR_PRINCIPLED': continue
+                    for name, f in (('Color', .5), ('Melanin', 1.12), ('Roughness', .85)):
+                        s_ = n.inputs.get(name)
+                        if s_ is None or s_.is_linked: continue
+                        s_.default_value = [c * f for c in s_.default_value[:3]] + [1] if name == 'Color' else min(1.0, s_.default_value * f)
+    else:
         curves('hair', strands.hair(m, vv, count=k.get('hairs', 62000), length=k.get('hlen', 1.0), clump=k.get('clump', .85)), .0056, .0012, hm)
     curves('brows', strands.brows(m, vv), .0046, .0008, bm)
     curves('lashes', strands.lashes(m, vv), .0062, .0010, lm_)

@@ -139,10 +139,10 @@ brow = smooth(.62, .1, browd + (n3 - .5) * .45)
 
 # ---- colour
 col = np.tile(np.float32((.665, .515, .445)), (len(P), 1))
-col *= (1 + (n1 - .5) * .09 + (n2 - .5) * .06 + (n4 - .5) * .09)[:, None]
+col *= (1 + (n1 - .5) * .09 + (n2 - .5) * .05 + (n4 - .5) * .06)[:, None]
 col += (n2 - .5)[:, None] * np.float32((.050, -.022, -.018))
 col += (vnoise(P, .9, 11) - .5)[:, None] * np.float32((.02, .025, -.02))
-col = mix(col, (.50, .34, .26), np.clip((n3 - .60) * 2.4, 0, .5))
+col = mix(col, (.55, .40, .32), np.clip((n3 - .68) * 1.1, 0, .22))
 col = mix(col, (.66, .36, .34), np.clip(nosew * .50 + cheeks * .28 + ears * .5 + g(P, chin + (0, 1, 0), 1.6) * .2, 0, .8) * (.55 + .9 * n2))
 col = mix(col, (.45, .33, .35), np.clip(under * (.6 + .4 * n3), 0, 1) * .55)
 col = mix(col, (.56, .31, .30), lid * .55)
@@ -150,10 +150,10 @@ beardc = beard * (.6 + .8 * n2)
 col = mix(col, col * np.float32((.89, .91, .92)), np.clip(beardc, 0, 1))
 d, r = worley(P, .085, 20)
 stub = smooth(.026, .012, d) * beard * (r < .8)
-col = mix(col, (.30, .18, .13), stub * .48)
+col = mix(col, (.30, .18, .13), stub * .36)
 d, r = worley(P, .36, 30)
-freck = smooth(.085, .03, d + (n4 - .5) * .05) * (r < .065) * np.clip(g(P, nose + (0, .8, -1), 3.2) + forehead * .15, 0, 1)
-col = mix(col, (.50, .32, .22), freck * (.08 + .6 * r))
+freck = smooth(.085, .03, d + (n4 - .5) * .05) * (r < .05) * np.clip(g(P, nose + (0, .8, -1), 3.2) + forehead * .15, 0, 1)
+col = mix(col, (.50, .32, .22), freck * (.05 + .35 * r))
 d, r = worley(P, .9, 40)
 mole = smooth(.11, .06, d) * (r < .035) * front
 col = mix(col, (.30, .18, .14), mole * .8)
@@ -163,14 +163,14 @@ col = col + (lipc - col) * np.clip(lips * 1.15, 0, 1)[:, None]
 col = mix(col, (.30, .13, .12), inner.astype(np.float32) * .6)
 col = mix(col, (.36, .21, .15), brow * (.25 + .55 * n4))
 d, r = worley(P, .11, 50)
-col = mix(col, (.34, .22, .18), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
+col = mix(col, (.24, .15, .12), scalp * np.clip(.50 + .45 * smooth(.04, .02, d), 0, 1))
 
 # ---- height (cm)
 h = (vnoise(P, .8, 6) - .5) * .012 + (vnoise(P, .24, 7) - .5) * .007 + (n4 - .5) * .0028
 h += (vnoise(P, .028, 8) - .5) * .0016
 d, r = worley(P, .068, 60)
 pore = smooth(.030, .006, d) * (.35 + r) * (1 - np.clip(lips * 2, 0, 1))
-depth = .0058 * (1 + 2.0 * np.clip(nosew, 0, 1) + .9 * np.clip(cheeks, 0, 1))
+depth = .0038 * (1 + 2.0 * np.clip(nosew, 0, 1) + .9 * np.clip(cheeks, 0, 1))
 h -= pore * depth
 d2, _ = worley(P, .15, 61)
 h += smooth(.02, .09, d2) * .0022  # skin cell plates
@@ -195,7 +195,7 @@ h += stub * .006
 
 # ---- roughness
 rough = .54 - .09 * np.clip(nosew, 0, 1) - .07 * forehead - .04 * np.clip(cheeks, 0, 1)
-rough += (n3 - .5) * .16 + (n2 - .5) * .10 + pore * .12 + beard * .05 + scalp * .06
+rough += (n3 - .5) * .16 + (n2 - .5) * .10 + pore * .12 + beard * .05 + scalp * .25
 rough = rough + (.33 + (n4 - .5) * .2 - rough) * np.clip(lips, 0, 1)
 rough = rough + (.26 - rough) * lid * lid
 

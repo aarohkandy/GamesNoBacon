@@ -8,7 +8,7 @@ import { createIntro, PIA } from './intro.js'
 import { TIERS } from './light-events.js'
 import { OSEI } from './places.js'
 import { setLampMask } from './blackout-light.js'
-import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
+import { createEnding, createPerson, lightWindows, titleWindows, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
 
 export const SAVE_KEY = 'parallax.blackout.v1'
@@ -490,8 +490,18 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     update, receiver, targets,
     get state() { return { place: index, id: place?.id || 'great-lamp', stop, phase: phase === 'lamp' ? 'lamp-' + ending.phase : phase, wave, hits, restarts, done, pose, choosing: choosing?.at } },
     get save() { return save },
-    dispose() { dismiss(); ending?.dispose(); if (candle) stage.remove(candle) }
+    dispose() {
+      dismiss()
+      ending?.dispose()
+      if (!stage) return
+      if (candle) stage.remove(candle)
+      // Back at the title, the town shows what the night earned.
+      titleWindows(stage, save.windows)
+    }
   }
+  // Leaving the story (main.js) only disposes the source, so go with it.
+  const release = source.dispose
+  source.dispose = () => { release?.call(source); api.dispose() }
   // Headless play on this machine reads the run through here.
   if (globalThis.location?.hostname === 'localhost' && /[?&]probe=1/.test(location.search)) Object.assign(globalThis, { __night: api, __crew: crew })
   return api

@@ -111,7 +111,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       }
       if (name === 'glow') {
         paint.emissive.set(0xffdaa1)
-        paint.emissiveIntensity = .64
+        paint.emissiveIntensity = 1.7
       }
       const mesh = new THREE.Mesh(geo, paint)
       mesh.name = 'Solis / ' + name

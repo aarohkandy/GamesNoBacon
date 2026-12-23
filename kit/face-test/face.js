@@ -48,7 +48,7 @@ function cityBokeh(mid) {
     const x = c.getContext('2d'); x.filter = `blur(${blur}px)`; draw(x)
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
   }
-  const discs = [5, 14].map(blur => sprite(x => { x.fillStyle = 'rgba(255,255,255,.72)'; x.beginPath(); x.arc(128, 128, 98, 0, 7); x.fill(); x.lineWidth = 9; x.strokeStyle = '#fff'; x.stroke() }, blur))
+  const discs = [18, 30].map(blur => sprite(x => { x.fillStyle = 'rgba(255,255,255,.72)'; x.beginPath(); x.arc(128, 128, 98, 0, 7); x.fill(); x.lineWidth = 9; x.strokeStyle = '#fff'; x.stroke() }, blur))
   const towers = [0, 1, 2].map(() => sprite(x => {
     for (let y = 24; y < 232; y += 17) for (let i = 0; i < 4; i++) {
       if (R() < .38) continue
@@ -60,12 +60,16 @@ function cityBokeh(mid) {
     m.scale.set(sx, sy, 1); m.position.set(mid.x + x, mid.y + y, mid.z + z); group.add(m)
   }
   const colours = [0x7fc4e8, 0x5fd8d0, 0xd9c79a, 0x9fb4ff, 0xc77fb0]
-  for (let i = 0; i < 170; i++) {
-    const z = -3 - R() * 6, spread = (1.15 - z) * .24, size = .035 + R() * R() * .18
-    add(discs[R() < .5 ? 0 : 1], colours[Math.floor(R() * R() * 5)], .025 + R() * R() * .3, size, size, (R() - .5) * spread * 2, (R() - .62) * spread * 1.1, z)
+  for (let i = 0; i < 55; i++) {
+    const z = -3 - R() * 6, spread = (1.15 - z) * .24, size = .09 + R() * R() * .28
+    add(discs[R() < .5 ? 0 : 1], colours[Math.floor(R() * R() * 5)], .02 + R() * R() * .17, size, size, (R() - .5) * spread * 2, (R() - .62) * spread * 1.1, z)
   }
-  for (const [c, x, y, w, h, k] of [[0x6fd0ff, -.74, .18, .42, .95, .5], [0x8fe0d8, .68, .05, .5, 1.3, .55], [0xbfd6ff, 1.0, .32, .35, .8, .25], [0xd8b8ff, -1.1, -.12, .4, .9, .2], [0x6fb0d8, .34, .4, .3, .6, .18], [0x9fc8ff, -.36, .42, .3, .55, .16]])
+  for (const [c, x, y, w, h, k] of [[0x5aaee8, -.62, .06, .62, 1.5, 1.9], [0x6fd0c8, .62, .02, .56, 1.6, 1.5], [0xbfd6ff, 1.0, .32, .35, .8, .25], [0xd8b8ff, -1.1, -.12, .4, .9, .2], [0x6fb0d8, .34, .4, .3, .6, .18], [0x9fc8ff, -.36, .42, .3, .55, .16]])
     add(towers[Math.floor(R() * 3)], c, k, w, h, x, y, -4)
+  for (let i = 0; i < 70; i++) { // small windows and street lamps further off
+    const z = -5 - R() * 4, spread = (1.15 - z) * .24, size = .03 + R() * .05
+    add(discs[0], colours[Math.floor(R() * 5)], .12 + R() * R() * .8, size, size, (R() - .5) * spread * 2, (R() - .7) * spread * .9, z)
+  }
   return group
 }
 
@@ -78,7 +82,7 @@ async function buildScan(spec) {
   scene.environment = cityRoom()
   scene.add(head.scene, cityBokeh(head.mid))
   scene.updateMatrixWorld(true)
-  const face = createFace(head.scene, { eyes: head.eyes, fake: .2, age: .45, wet: 0, iris: 0x445052, ...spec.face })
+  const face = createFace(head.scene, { eyes: head.eyes, fake: .2, age: .45, wet: 0, iris: 0x3a4648, ...spec.face })
   const rig = createLanternRig(scene, { head: head.mid.clone().add(new THREE.Vector3(0, -.03, -.05)), city: true })
   face.lamp(rig.lamp)
   return stage = { key, scene, model: head.scene, face, rig, mid: head.mid }
@@ -132,7 +136,7 @@ window.face = async spec => {
   renderer.toneMappingExposure = spec.exposure ?? 1
   s.rig.update(0)
   // settle the expression without a blink in frame
-  for (let i = 0; i < 90; i++) s.face?.update(1 / 30, { mood: spec.mood ?? 'neutral', look: camera.position, still: true, ...spec.pose })
+  for (let i = 0; i < 90; i++) s.face?.update(1 / 30, { mood: spec.mood ?? 'neutral', look: s.mid ? new THREE.Vector3(camera.position.x, s.mid.y + .006, camera.position.z) : camera.position, still: true, ...spec.pose })
   lens.render(s.scene, camera, null, null, 1 / 60)
   lens.render(s.scene, camera, null, null, 1 / 60)
   return renderer.domElement.toDataURL('image/jpeg', .93)

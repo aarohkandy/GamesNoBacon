@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lightmaps for one or more sets, baked on the render box.   python3 kit/bake/bake.py [--box render-1] <game> <set>...
-Output: kit/bake/out/<game>/<set>/{lamp.webp, sky.webp, uv.bin, bake.json}. Per-set knobs: kit/bake/sets.json."""
+Output: kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, uv.bin, bake.json}. Per-set knobs: kit/bake/sets.json."""
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__))
@@ -14,7 +14,7 @@ game, sets = args[0], args[1:]
 config = json.load(open(os.path.join(here, "sets.json"))).get(game, {})
 
 def one(name):
-    dump, out = os.path.join(here, "dump", game, name), os.path.join(here, "out", game, name)
+    dump, out = os.path.join(here, "dump", game, name), os.path.join(here, "maps", game, name)
     cfg = {**config.get("default", {}), **config.get(name, {})}
     steps = [["shot", game, "--box", box, "--", "node", os.path.join(here, "export.mjs"), game, name, dump],
              ["bake", "--box", box, "--timeout", "1800", os.path.join(here, "bake_blender.py"), "--", dump, out, json.dumps(cfg)]]

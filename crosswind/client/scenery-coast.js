@@ -146,7 +146,7 @@ export function buildCoast(scene, random, quality) {
   buildIslands(scene, seaLevel, random, quality)
   const village = new District()
   oldTown(village, random, quality)
-  village.finish(scene, 'Orchard terraces')
+  village.finish(scene, 'Orchard terraces', false, 0x8a8e98)
 
   const harbour = new District()
   lightStation(harbour, random)
@@ -158,7 +158,7 @@ export function buildCoast(scene, random, quality) {
       2.4 + random() * 2.3, 2.4, cliff[i % 5], (random() - .5) * .5)
   }
   const boats = buildAnchorage(scene, seaLevel, quality)
-  harbour.finish(scene, 'The breakwater')
+  harbour.finish(scene, 'The breakwater', false, 0x8a8e98)
   return time => {
     boats(time)
   }

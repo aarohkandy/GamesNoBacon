@@ -18,16 +18,16 @@ const sides = [[0,1],[1,0],[0,-1],[-1,0]]
 // A low winter key leaves the lanes cool and gives each bank a long grazing edge.
 export function configureRidgeLighting(scene, overlay, key, hemi, renderer) {
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.15
+  renderer.toneMappingExposure = 1.38
   key.position.copy(ridgeSun)
   // Blue dusk: the last of the sun grazes the snow, the station lamps take over.
   key.color.set(0xffa07c)
-  key.intensity = 1.15
+  key.intensity = 2.5
   key.shadow.normalBias = .021
   key.shadow.radius = 1.75
-  hemi.color.set(0x6d8cd0)
-  hemi.groundColor.set(0x4a5674)
-  hemi.intensity = 1.35
+  hemi.color.set(0x8ba6dc)
+  hemi.groundColor.set(0x6c6a7c)
+  hemi.intensity = 2.2
   scene.fog.color.set(0x2c3a5c)
   scene.fog.near = 16
   scene.fog.far = 190
@@ -451,6 +451,7 @@ export function buildRidge(scene, quality = 'high') {
       case 'panel': panel(b); break
       case 'bin': crate(b); break
       case 'canopy': canopy(b); break
+      case 'plug': break
       default: throw new Error('Unexpected Frostline fixture: '+b.kind)
     }
   }

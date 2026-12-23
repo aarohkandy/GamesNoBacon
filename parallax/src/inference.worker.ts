@@ -35,16 +35,23 @@ async function initialize() {
   })
   // Initializing a task consumes the loader's global ModuleFactory. A distinct
   // module URL runs its initializer again while reusing the same WASM binary.
-  const hands = await HandLandmarker.createFromOptions({
-    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands',
+  const makeHands = (delegate: 'CPU' | 'GPU') => HandLandmarker.createFromOptions({
+    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + (delegate === 'GPU' ? '?hands-gpu' : '?hands'),
   }, {
-    baseOptions: { modelAssetPath: '/vision/hand_landmarker.task', delegate: 'CPU' },
+    baseOptions: { modelAssetPath: '/vision/hand_landmarker.task', delegate },
     runningMode: 'VIDEO',
     numHands: 2,
     minHandDetectionConfidence: 0.45,
     minHandPresenceConfidence: 0.45,
     minTrackingConfidence: 0.5,
   })
+  // The campaign names its worker 'campaign': its hands run on the GPU where that works.
+  const hands = self.name === 'campaign'
+    ? await makeHands('GPU').catch(error => {
+      console.warn('GPU hand tracking unavailable, using the CPU', error)
+      return makeHands('CPU')
+    })
+    : await makeHands('CPU')
 
   const cadence = new HandCadence()
   let count = 0

@@ -27,7 +27,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   key.intensity = .5
   hemisphere.color.set(0x9db8e6)
   hemisphere.groundColor.set(0x4a4038)
-  hemisphere.intensity = .12
+  hemisphere.intensity = .3
   fill.color.set(0xc2d9ff)
   setScanQuality(quality)
   const street = buildRainStreet(scene, quality)
@@ -56,9 +56,9 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
     const flash = stormFlash(t)
     weather.update(t, flash)
     key.intensity = .5 + flash * 3.4
-    hemisphere.intensity = .12 + flash * .8
+    hemisphere.intensity = .3 + flash * .8
     gi?.set(avenueLit() ? 'lit' : 'dark')
-    scene.environmentIntensity = avenueLit() ? .22 : .1
+    scene.environmentIntensity = avenueLit() ? .24 : .16
     syncFireLight(light, eye, fire.lights)
     audio.weatherTime = t
     audio.flash = flash
@@ -83,7 +83,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, hemisphe
   const probe = pmrem.fromScene(scene, 0, .12, 220, { size: 256, position: new THREE.Vector3(0, 2.25, 22) })
   pmrem.dispose()
   scene.environment = overlay.environment = probe.texture
-  scene.environmentIntensity = .22
+  scene.environmentIntensity = .24
   overlay.environmentIntensity = .6
   gi = await bakeBlackwater(renderer, scene, lamps)
   console.info('Blackwater bounce light', gi.stats)
@@ -128,7 +128,7 @@ function bakeBlackwater(renderer, scene, lamps) {
     states: { dark: { box: [-9, -27, 9, 24], scale: .15 } },
     emitters: [...pendants, ...lamps.bulbs.map(b => ({
       x: b.at.x, y: b.at.y - .34, z: b.at.z, color: 0xffb25e,
-      power: 52 * b.strength * b.scale
+      power: 66 * b.strength * b.scale
     }))],
     hide
   })

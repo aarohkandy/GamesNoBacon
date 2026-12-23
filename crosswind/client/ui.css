@@ -165,8 +165,8 @@ output { color: var(--cream) }
 .shop-row p { font-size: .92rem; color: #4c4434 }
 .gear-stats { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #6b5a34; white-space: pre-wrap }
 .shop-row .price { font: 800 1.6rem/1 var(--display); text-align: right }
-.shop-row:disabled { color: var(--fade); background: #0f211c; border-color: var(--line) }
-.shop-row:disabled p,.shop-row:disabled .gear-stats { color: var(--fade) }
+.shop-row:disabled:not(.owned) { color: var(--fade); background: #0f211c; border-color: var(--line) }
+.shop-row:disabled:not(.owned) p,.shop-row:disabled:not(.owned) .gear-stats { color: var(--fade) }
 .shop-row.owned { background: #ebdfc2; border-color: var(--brass) }
 .shop-row.owned .price { font-size: 1.05rem; text-transform: uppercase; letter-spacing: .1em; color: var(--enamel) }
 .shop-row:not(:disabled):hover,.shop-row:focus-visible { border-color: var(--oxide); background: #f7eed8 }

@@ -67,7 +67,7 @@ export default async function office(kit, name = 'office') {
     furniture(kit, batch, group, models, r, vault);
     if (vault) {
       // Only two lamps in the aisle are real; every other flame is paint and glass.
-      for (const [z, power] of [[-5.6, 16], [-13.5, 30]]) {
+      for (const [z, power] of [[-7.5, 34]]) {
         const light = new T.PointLight(0xffa14a, power, 13, 2);
         light.position.set(-.2, 3.1, z);
         group.add(light);
@@ -90,12 +90,17 @@ export default async function office(kit, name = 'office') {
   const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2);
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
+  if (vault) {
+    daylight.color.set(0xe0914a);
+    daylight.position.set(-.5, 2.7, Z0 + .1);
+    daylight.target.position.set(.1, .4, 1);
+  }
   group.add(fill, daylight, daylight.target);
 
   const sky = {
     night: { pane: [.6, .8, 1.15], spill: 16, fill: 1.7, lamps: 1, exposure: 1.25 },
     first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
-    day: { pane: [4.2, 4.5, 4.8], spill: 90, fill: 7, lamps: 0, exposure: 1.3 },
+    day: { pane: [4.2, 4.5, 4.8], spill: 110, fill: 10, lamps: 0, exposure: 1.3 },
   };
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
   const shade = kit.materials.greenGlass;
@@ -120,8 +125,8 @@ export default async function office(kit, name = 'office') {
       for (const glow of glows) glow.visible = !!s.lamps;
       shade.emissiveIntensity = s.lamps * .55;
       view?.outside.color.setRGB(...s.pane);
-      daylight.intensity = s.spill;
-      fill.intensity = s.fill;
+      daylight.intensity = vault ? 30 : s.spill;
+      fill.intensity = vault ? 1.9 : s.fill;
       set.exposure = s.exposure;
     },
     ledger(on) { if (book) book.visible = !!on; },
@@ -265,7 +270,8 @@ function rainWindow(kit, batch, group, time) {
   batch.add('walnut', round(w + .2, .07, .3), { p: [x, 1.0, Z0 + .03], tint: 0xd0c0b0 });
   batch.add('walnut', box(w + .16, .09, .05), { p: [x, y + h / 2 + .03, Z0 + .02] });
   // One cracked pane held with gummed paper.
-  for (const a of [.5, -.62]) batch.add('linen', box(.62, .045, .004), { p: [x - .43, 1.45, Z0 - .075], r: [0, 0, a], tint: 0xd8c090 });
+  batch.add('linen', box(.3, .22, .003), { p: [x - .55, 1.3, Z0 - .076], r: [0, 0, .09], tint: 0x8a7050 });
+  for (const [px, py, len, a] of [[-.4, 1.46, .34, .8], [-.33, 1.55, .2, -.5], [-.52, 1.47, .18, 1.5]]) batch.add('enamel', box(len, .003, .002), { p: [x + px, py, Z0 - .074], r: [0, 0, a] });
   batch.add('brass', box(.02, .12, .02), { p: [x + .06, 1.55, Z0 - .005] });
 
   // The drowned port outside: overcast, roofs, cranes, a few late windows.
@@ -274,12 +280,16 @@ function rainWindow(kit, batch, group, time) {
     const up = g.createLinearGradient(0, 0, 0, H);
     up.addColorStop(0, '#2c3a47'); up.addColorStop(.6, '#66737c'); up.addColorStop(1, '#3a4249');
     g.fillStyle = up; g.fillRect(0, 0, W, H);
-    for (const [base, color] of [[300, '#2e383f'], [345, '#1b2227'], [400, '#0e1215']]) {
+    for (const [base, color] of /** @type {[number, string][]} */ ([[300, '#2e383f'], [345, '#1b2227'], [400, '#0e1215']])) {
       g.fillStyle = color;
       for (let px = -20; px < W;) {
         const bw = 34 + s() * 70, top = base - s() * 75;
         g.beginPath(); g.moveTo(px, H); g.lineTo(px, top); g.lineTo(px + bw / 2, top - 8 - s() * 26); g.lineTo(px + bw, top); g.lineTo(px + bw, H); g.fill();
-        if (s() < .5) g.fillRect(px + bw * .7, top - 40, 8, 40);
+        if (s() < .6) for (const dx of [.62, .76]) g.fillRect(px + bw * dx, top - 30 - s() * 12, 6, 40);
+        g.fillStyle = 'rgba(150,170,185,.12)';
+        g.fillRect(px, top, bw, 2);
+        for (let wy = top + 9; wy < H - 20; wy += 17) for (let wx = px + 6; wx < px + bw - 8; wx += 12) if (s() < .7) g.fillRect(wx, wy, 5, 8);
+        g.fillStyle = color;
         px += bw + s() * 6;
       }
     }
@@ -399,7 +409,7 @@ function desk(kit, batch, group, r, lamp) {
     for (let y = 100; y < 300; y += 22) script(g, 28, y, 120 + s() * 80, s);
     g.strokeStyle = '#842c20'; g.lineWidth = 3; g.strokeRect(150, 305, 74, 30);
   });
-  sheet(kit, 'plan', 512, 360, (g, w, h, s) => {
+  sheet(kit, 'plan', 512, 360, (g, w, h) => {
     g.strokeStyle = 'rgba(46,62,78,.8)'; g.lineWidth = 3;
     g.strokeRect(20, 20, w - 40, h - 40);
     for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(40, 90 + k * 80); g.bezierCurveTo(180, 60 + k * 90, 300, 160 + k * 40, 470, 80 + k * 90); g.stroke(); }
@@ -435,11 +445,11 @@ function desk(kit, batch, group, r, lamp) {
 
   // Mara's red notebook: its own meshes, so the story can put it there or not.
   const book = new T.Group();
-  for (const [g, material, p] of [[round(.13, .024, .19, .006), 'redCloth', [0, .012, 0]], [box(.124, .016, .004), 'linen', [0, .012, .0952]], [box(.008, .027, .192), 'tar', [.035, .012, 0]]]) {
+  for (const [g, material, p] of /** @type {[T.BufferGeometry, string, number[]][]} */ ([[round(.13, .024, .19, .006), 'redCloth', [0, .012, 0]], [box(.124, .016, .004), 'linen', [0, .012, .0952]], [box(.008, .027, .192), 'tar', [.035, .012, 0]]])) {
     const mesh = new T.Mesh(kit.own(g), kit.materials[material]);
     const count = g.attributes.position.count;
     g.setAttribute('color', new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
-    mesh.position.set(...p);
+    mesh.position.fromArray(p);
     mesh.castShadow = mesh.receiveShadow = true;
     book.add(mesh);
   }
@@ -501,15 +511,22 @@ function furniture(kit, batch, group, models, r, vault) {
   }
   // Oilskin and cap on hooks by the door.
   batch.add('walnut', box(.03, .1, .9), { p: [X1 - .015, 1.72, 2.75] });
-  const coat = new T.CylinderGeometry(.07, .24, 1.05, 28, 8, true);
-  const pos = coat.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const a = Math.atan2(pos.getZ(i), pos.getX(i)), low = .5 - pos.getY(i) / 1.05;
-    const fold = 1 + (Math.sin(a * 9) * .12 + Math.sin(a * 4 + 1) * .1) * low;
-    pos.setXYZ(i, pos.getX(i) * fold * .55, pos.getY(i), pos.getZ(i) * fold);
-  }
-  coat.computeVertexNormals();
-  batch.add('oilskin', coat, { p: [X1 - .17, 1.17, 2.55] });
+  const hang = (top, bottom, len, seed, x, y, z, rx = 0) => {
+    const g = new T.CylinderGeometry(top, bottom, len, 28, 10);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i)), low = .5 - p.getY(i) / len;
+      const fold = 1 + (Math.sin(a * 9 + seed) * .12 + Math.sin(a * 4 + seed * 2) * .1) * low + .05 * Math.sin(p.getY(i) * 23 + a * 3);
+      p.setXYZ(i, p.getX(i) * fold * .5, p.getY(i), p.getZ(i) * fold);
+    }
+    g.computeVertexNormals();
+    batch.add('wool', g, { p: [x, y, z], r: [rx, 0, 0], tint: 0x4a5266 });
+  };
+  hang(.17, .26, .98, 1, X1 - .15, 1.12, 2.55);
+  hang(.045, .17, .13, 2, X1 - .14, 1.67, 2.55);
+  for (const side of [-1, 1]) hang(.065, .05, .72, 3 + side, X1 - .15, 1.24, 2.55 + side * .23, -side * .09);
+  for (const side of [-1, 1]) batch.add('wool', box(.02, .22, .08), { p: [X1 - .25, 1.56, 2.55 + side * .05], r: [side * .45, 0, 0], tint: 0x5a6276 });
+  for (let i = 0; i < 4; i++) batch.add('brass', new T.SphereGeometry(.014, 8, 6), { p: [X1 - .28, 1.42 - i * .17, 2.52] });
   batch.add('wool', lathe([[0, .09], [.07, .085], [.1, .05], [.14, .012], [.145, 0]], 18), { p: [X1 - .12, 1.77, 3.02], r: [0, 0, .5] });
   // Bucket under the drip, crates of unanswered post, a wall lamp long dead.
   batch.model(models.wooden_bucket_01, { p: [1.95, 0, -2.05] });
@@ -561,7 +578,7 @@ function drape(width, length, halfW, halfL, top, seed) {
 
 function beds(kit, batch, group, models, r) {
   // Head at local -z. Two along the back wall, one on each side wall.
-  const spots = [[-1.55, -1.72, 0, false], [.95, -1.72, 0, true], [1.55, 2.3, -PI / 2, false], [-3.55, -.9, PI / 2, false]];
+  const spots = /** @type {[number, number, number, boolean][]} */ ([[-1.55, -1.72, 0, false], [.95, -1.72, 0, true], [1.55, 2.3, -PI / 2, false], [-3.55, -.9, PI / 2, false]]);
   spots.forEach(([x, z, turn, turned], n) => {
     const place = new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z);
     const put = (name, g, px = 0, py = 0, pz = 0, tint) => batch.add(name, g, { tint, matrix: place.clone().multiply(new T.Matrix4().makeTranslation(px, py, pz)) });

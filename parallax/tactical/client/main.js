@@ -223,7 +223,7 @@ function hint(text) {
   hintLine.hidden = !text
 }
 addEventListener('mousemove', e => { reticle.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' })
-for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', e.buttons > 0))
+for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', /** @type {MouseEvent} */ (e).buttons > 0))
 
 // Stuck for a while: your right hand acts the move out until you make it yourself.
 function ghostLight(kind, t, light) {

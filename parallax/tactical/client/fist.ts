@@ -113,7 +113,7 @@ function createTrack(side: Side, cfg: FistConfig) {
   const yaw = oneEuro(cfg.minCutoff, cfg.beta), pitch = oneEuro(cfg.minCutoff, cfg.beta)
   return {
     side, yaw, pitch,
-    seen: null as Seen | null, t: -Infinity,
+    seen: null as Seen | null, t: -Infinity, gap: 0,
     aim: { yaw: 0, pitch: 0 } as Aim,
     aims: [] as { t: number; aim: Aim }[],
     spots: [] as { t: number; x: number; y: number }[],
@@ -213,6 +213,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const th = thresholds()
     const fresh = t - track.t
     track.seen = seen
+    if (fresh < cfg.holdLost) track.gap = fresh
     track.t = t
 
     // aim
@@ -401,7 +402,8 @@ export function createFistDetector(options: FistOptions = {}) {
     const hand = (side: Side): Hand => {
       const track = tracks[side]
       if (!track?.seen || now - track.t > cfg.holdLost) return idleHand()
-      const present = now - track.t <= cfg.presentMs
+      // slow tracking must not make the hand blink between frames
+      const present = now - track.t <= Math.max(cfg.presentMs, Math.min(cfg.holdLost, track.gap * 1.6))
       return {
         present,
         open: clamp((track.seen.o - th.closed) / (th.full - th.closed), 0, 1),

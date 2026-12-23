@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // The sky disc, cast shadows and polished metal all face the same sun.
-export const capeSun = new THREE.Vector3(48, 17, 26)
+export const capeSun = new THREE.Vector3(46, 29, 30)
 
 // A low-resolution radiance field for the white quayside, Gulf and high sky.
 // The two scenes share one GPU prefilter, with no scene renders or image loads.
@@ -55,11 +55,11 @@ function harbourLight() {
 // sky fill, and the far end of every street lost in the grey.
 export function configureCapeLighting(scene, overlay, key, hemi) {
   key.position.copy(capeSun)
-  key.color.set(0xffc99a)
-  key.intensity = 1.5
+  key.color.set(0xffb67c)
+  key.intensity = 3.1
   hemi.color.set(0xa9bbcf)
-  hemi.groundColor.set(0x4f4a44)
-  hemi.intensity = 1.15
+  hemi.groundColor.set(0x6e6258)
+  hemi.intensity = 1.55
   if (scene.fog?.isFog) {
     scene.fog.near = 7
     scene.fog.far = 112

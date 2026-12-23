@@ -9,10 +9,10 @@ const face = (x, z, tx, tz, pitch) => [x, z, Math.atan2(x - tx, z - tz), pitch]
 // [change bit, camera, frames to take as seconds after the change]
 const views = {
   hydrant: [0, face(-1.3, 10.6, -5.6, 13.6, -.22), [.7, 6]],
-  chandlery: [1, face(-11.6, 10.6, -14.2, 8, -.08), [5, 13]],
+  chandlery: [1, face(-11.6, 10.6, -14.2, 8, -.08), [6, 12.8]],
   crane: [2, face(23.3, 23.4, 23.2, 17.9, .17), [.95, 4]],
   fusebox: [3, face(-4.4, 4, -6.9, 5.6, -.08), [.3, 6]],
-  avenue: [3, face(0, 24, 0, 0, .04), [3]],
+  avenue: [3, face(1.6, 12.5, 0, -12, .04), [1.5]],
   caps: [null, face(-12.3, 28.3, -12.3, 24.5, -.5), []]
 }
 const inspection = `
@@ -33,6 +33,11 @@ const inspection = `
     input.orient(survey.players[0])
     predicted = null
     snapshot(survey)
+  }
+  window.clock = () => {
+    const draw = renderer.draw
+    window.sim = 0
+    renderer.draw = (...a) => { window.sim += a[2]; return draw(...a) }
   }
   window.die = () => {
     const spots = [[-12.9,24.6],[-11.8,25.1],[-13.3,25.7],[-11.4,24.3],[-12.4,23.9]]
@@ -56,24 +61,30 @@ try {
   await page.goto('http://127.0.0.1:' + host.port + '/?arena=storm')
   await page.locator('#level-bars i').first().waitFor({state:'attached'})
   await page.locator('#loading').waitFor({state:'hidden', timeout: 90000})
+  // Wait in simulation seconds: a software renderer draws only a few frames a second.
+  await page.evaluate(() => window.clock())
+  const pass = async seconds => {
+    const from = await page.evaluate(() => window.sim)
+    await page.waitForFunction(to => window.sim >= to, from + seconds, { timeout: 150000 })
+  }
   const shot = name => page.screenshot({ path: out + '/' + name + '.jpg', type:'jpeg', quality:92 })
   for (const name of which) {
     const [bit, cam, times] = views[name]
     await page.evaluate(a => window.look(...a), [...cam, 0])
-    await page.waitForTimeout(900)
+    await pass(.9)
     if (bit === null) {
       await page.evaluate(() => window.die())
-      await page.waitForTimeout(600)
+      await pass(.6)
       await shot(name)
       await page.evaluate(a => window.look(...a), [-12.45, 25.55, 0, -.9, 0])
-      await page.waitForTimeout(500)
+      await pass(.5)
       await shot(name + '-walk')
     } else {
       await shot(name + '-before')
       await page.evaluate(a => window.look(...a), [...cam, 1 << bit])
       let waited = 0
       for (const [i, at] of times.entries()) {
-        await page.waitForTimeout((at - waited) * 1000)
+        await pass(at - waited)
         waited = at
         await shot(name + (i === times.length - 1 ? '-after' : '-mid'))
       }

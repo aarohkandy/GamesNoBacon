@@ -34,14 +34,18 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const trackState = () => tramShift === 0 ? 0 : tramShift < TRAM_DISTANCE ? 1 : 2
 const open = (a, b, r = .45) => clearPath(a.x, a.z, b.x, b.z, r, trackState() === 1)
 
-// Ground the server is burning right now, grown by the heat's 2 m reach. It is a
-// wall to route around, set afresh for whichever room's bot is thinking.
+// Ground the server is burning right now. It is a wall to route around, set
+// afresh for whichever room's bot is thinking. Heat reaches 2 m past the shop;
+// routes keep a little further out than the line at which a bot turns and leaves.
 let fires = []
+const grow = (z, m) => ({ minX: z.minX - m, maxX: z.maxX + m, minZ: z.minZ - m, maxZ: z.maxZ + m })
 const blaze = game => (game.city?.due || []).map(d => CHANGES[game.map][d.i]).filter(c => c.kind === 'open')
-  .map(({ zone: z }) => ({ minX: z.minX - 2.05, maxX: z.maxX + 2.05, minZ: z.minZ - 2.05, maxZ: z.maxZ + 2.05 }))
+  .map(c => ({ heat: grow(c.zone, 2.05), wide: grow(c.zone, 2.3) }))
+const burning = p => fires.some(f => inZone(f.heat, p))
 // Does the walk from a to b enter the fire? A bot already inside has to be let out.
-const scorches = (a, b) => fires.some(f => {
-  if (inZone(f, a)) return false
+const scorches = (a, b) => fires.some(({ heat, wide }) => {
+  if (inZone(heat, a)) return false
+  const f = inZone(wide, a) ? heat : wide
   let near = 0, far = 1
   for (const [from, to, min, max] of [[a.x, b.x, f.minX, f.maxX], [a.z, b.z, f.minZ, f.maxZ]]) {
     const d = to - from
@@ -609,7 +613,7 @@ function leaveFire(p, u) {
   let exit, limit = Infinity
   for (const n of navigation().nodes) {
     const d = dist(n, p)
-    if (d < limit && !fires.some(f => inZone(f, n)) && open(p, n, .36)) { limit = d; exit = n }
+    if (d < limit && !fires.some(f => inZone(f.wide, n)) && open(p, n, .36)) { limit = d; exit = n }
   }
   if (!exit) return false
   const turn = heading(p, exit) - u.yaw
@@ -627,6 +631,8 @@ function nextStep(b, p, now, goal) {
     b.last = point(p)
     b.check = now + .72 + b.random() * .14
   }
+  // A way planned before the fire, or from inside it, may run back through it.
+  if (b.route.length && scorches(p, b.route[0])) b.route = []
   if (!b.route.length || dist(b.route.at(-1), goal) > .85) {
     if (now < b.retryAt) return null
     b.route = botRoute(p, goal)
@@ -833,7 +839,7 @@ export function botInput(game, p, dt) {
   const waypoint = nextStep(b, p, now, b.goal)
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
-  if (fires.some(f => inZone(f, p))) b.moving = leaveFire(p, u)
+  if (burning(p)) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2
   const low = p.ammo <= GEAR[p.gun].mag * .34

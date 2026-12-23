@@ -198,7 +198,7 @@ export async function applyBake(set, url, renderer) {
   scene.remove(set.group);
   parent?.add(set.group);
   set.environment = target.texture;
-  set.envIntensity = (set.envIntensity ?? .2) * (bake.config.env ?? .6);
+  set.envIntensity = (set.envIntensity ?? .2) * (bake.config.env ?? 1);
 
   const dispose = set.dispose;
   set.dispose = () => {

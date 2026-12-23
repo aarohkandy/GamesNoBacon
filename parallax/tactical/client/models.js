@@ -63,7 +63,7 @@ function translucent(material, glow) {
           // blood is not spread evenly: cloudy patches in the thick of it
           depth += (.5 - sin(vRoughnessMapUv.x * 310. + sin(vRoughnessMapUv.y * 170.) * 2.) * sin(vRoughnessMapUv.y * 260. + sin(vRoughnessMapUv.x * 130.) * 2.) * .5) * .5 - .25;
           vec3 through = exp(-max(depth, .1) * vec3(.85, 2.9, 4.6));
-          totalEmissiveRadiance += glowK[i] * grain * through * vec3(2.1, 1.25, .85);
+          totalEmissiveRadiance += glowK[i] * grain * through * vec3(1.55, .8, .55);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // What is lit from inside stops reading as lit from outside.
@@ -338,7 +338,7 @@ export function createViewModel(camera, source) {
       // only what escapes between the fingers: the sprite sits inside the fist and the flesh hides the rest
       hand.core.visible = lit > .01 && charge > 0
       hand.core.material.opacity = lit * lit * .4
-      hand.core.scale.setScalar(.018 + lit * .045)
+      hand.core.scale.setScalar(.012 + lit * .022)
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
     }
     ember.charge = group.visible ? strongest : 0

@@ -81,7 +81,10 @@ export class LocalCamera {
         video.pause()
         video.srcObject = null
       }, { once: true })
-      const worker = new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
+      // Vite only bundles a worker whose options are literal, hence the two calls.
+      const worker = this.options.campaign
+        ? new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module', name: 'campaign' })
+        : new Worker(new URL('./inference.worker.ts', import.meta.url), { type: 'module' })
       signal.addEventListener('abort', () => worker.terminate(), { once: true })
 
       const { campaign } = this.options

@@ -11,7 +11,7 @@ const tau = Math.PI*2
 // One batch for the ironwork, one for hot glass. The profile rings, scrolls and
 // catenary stay in world metres, including in the mirrored pavement camera.
 // The Crosswind fusebox: every avenue standard (and the torn hanging lantern)
-// goes out together. Wall sconces stay, so the dark avenue is still readable.
+// goes out together, wall sconces facing the avenue too. Windows and fires stay.
 let avenueOn=true
 export function setAvenueLamps(on) { avenueOn=on }
 export const avenueLit=() => avenueOn
@@ -117,7 +117,7 @@ function hardware(root, low, bulbs, faults) {
       const a=1.9+t*tau*1.23,r=.193*(1-.8*t)
       return point(x+dx*(.43+r*Math.sin(a)),h-.161-r*Math.cos(a),z+dz*(.43+r*Math.sin(a)))
     },11,.017,brass)
-    lamp(x+dx,level,z+dz,.369*scale,.73,.099,1.19*x+.59*z)
+    lamp(x+dx,level,z+dz,.369*scale,.73,.099,1.19*x+.59*z,Math.abs(x+dx)<8.5 && z+dz>-26 && z+dz<23)
   }
   for(const args of [
     [-8.5,18.03,1,0,3.03], [8.5,9,-1,0,3.22], [-8.5,-9.09,1,0,3.16],
@@ -436,7 +436,7 @@ export function buildLamps(scene,quality='medium') {
       const strength=(1-THREE.MathUtils.smoothstep(distance,72,324))*fade
       light.position.copy(b.at)
       light.position.y-=.157
-      light.intensity=56*b.strength*b.scale*strength
+      light.intensity=70*b.strength*b.scale*strength
     }
   }
   updateLamps.bulbs=bulbs

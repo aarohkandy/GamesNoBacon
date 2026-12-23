@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const [game, name, out] = process.argv.slice(2);
 const perf = process.argv.includes('--perf');
+const opt = key => { const i = process.argv.indexOf(key); return i < 0 ? null : process.argv[i + 1]; };
+const tune = JSON.parse(opt('--tune') ?? 'null'); // run-time strength overrides, e.g. '{"sky":4}'
 const root = process.cwd();
 const { chromium } = createRequire(join(root, 'package.json'))('playwright');
 const views = JSON.parse(readFileSync(join(here, 'views.json')))[game][name];
@@ -113,8 +115,13 @@ const types = { '.js': 'text/javascript', '.json': 'application/json', '.jpg': '
 const server = createServer((req, res) => {
   const path = decodeURIComponent(req.url.split('?')[0]);
   if (path === '/__view') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(html);
+  if (tune && path === '/__bake/bake.json') {
+    const bake = JSON.parse(readFileSync(join(here, 'maps', game, name, 'bake.json')));
+    Object.assign(bake.config, tune);
+    return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(bake));
+  }
   const file = path === '/__kit/apply.js' ? join(here, 'apply.js')
-    : path.startsWith('/__bake/') ? join(here, 'out', game, name, path.slice(8)) : join(root, path);
+    : path.startsWith('/__bake/') ? join(here, 'maps', game, name, path.slice(8)) : join(root, path);
   if (!existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
   res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
@@ -125,7 +132,7 @@ const browser = await chromium.launch({
   args: ['--mute-audio', '--disable-frame-rate-limit', '--disable-gpu-vsync', '--use-angle=metal', '--enable-gpu'],
 });
 mkdirSync(out, { recursive: true });
-for (const baked of [false, true]) {
+for (const baked of tune ? [true] : [false, true]) {
   const page = await browser.newPage({ viewport: perf ? { width: 1440, height: 810 } : { width: 1280, height: 720 } });
   page.on('pageerror', e => console.error('page error:', e.message));
   page.on('console', m => ['error', 'warning'].includes(m.type()) && console.error('console:', m.text().slice(0, 400)));

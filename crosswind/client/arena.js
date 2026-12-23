@@ -281,6 +281,7 @@ export function buildArena(scene, quality = 'high') {
   addLandmarks(frame, low)
   details.gate(frame)
   for (const b of boxes) {
+    if (b.kind === 'plug') continue
     if (!b.y) facades(b,(f,w) => wallWear(f,loc,w,b.kind,low))
     if (b.kind === 'house') house(b)
     else if (b.kind === 'arch') causeway(b)

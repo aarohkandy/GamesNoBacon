@@ -59,7 +59,7 @@ let audioReady = false, hideWarning = 0, eventTimer = 0;
 let frame = 0, music = '', reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
-let beaten = false, held = false, holds = [], keeping = null, knocks = 0, knockTimer = 0;
+let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
 const atChoices = () => game.line === game.node.lines.length && !game.ended;
@@ -158,6 +158,7 @@ function clearView() {
   voice.stop();
   clearTimeout(nextLine);
   clearTimeout(knockTimer);
+  clearTimeout(keptTimer);
   beaten = held = false;
   knocks = 0;
   keeping = null;
@@ -433,7 +434,7 @@ function knock() {
 }
 // What you kept: the faces you were looking at when you chose, before the ending's title.
 function remember(shots, done) {
-  screenMode('line');
+  screenMode('kept');
   header();
   auto = false;
   sound.music(false);
@@ -441,20 +442,20 @@ function remember(shots, done) {
   let i = 0;
   const finish = () => { if (keeping) { keeping = null; done(); } };
   const step = () => {
-    if (suspended()) { nextLine = window.setTimeout(step,300); return; }
+    if (suspended()) { keptTimer = window.setTimeout(step,300); return; }
     if (i === shots.length) {
       film.black();
       app.dataset.film = 'black';
       screen.replaceChildren();
       sound.knock(3);
-      nextLine = window.setTimeout(finish,1900);
+      keptTimer = window.setTimeout(finish,1900);
       return;
     }
     const s = shots[i++];
     app.dataset.film = film.show({...s, state:game.state}) ? 'set' : 'black';
     voice.stop();
     if (voiced && prefs.voices) voice.start(s.speaker,s.text);
-    nextLine = window.setTimeout(step,4000);
+    keptTimer = window.setTimeout(step,4000);
   };
   keeping = finish;
   step();
@@ -831,7 +832,7 @@ window.addEventListener('keydown',event => {
     revealEnding(true);
     return;
   }
-  if (keeping) { if (['enter',' ','arrowright'].includes(key)) { event.preventDefault(); clearTimeout(nextLine); keeping(); } return; }
+  if (keeping) { if (['enter',' ','arrowright'].includes(key)) { event.preventDefault(); keeping(); } return; }
   if (interaction) { interaction.key?.(event); return; }
   if (key === 'k' && view === 'end') { knock(); return; }
   if (key === 'v' && view === 'line') { command('voices'); return; }

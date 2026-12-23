@@ -23,7 +23,7 @@ lens.setQuality('medium')
 let frame = null
 if (q.get('frame') !== '0') {
   const s = q.get('scale') ?? 'auto'
-  frame = createFrame(renderer, { scale: s === 'auto' ? 'auto' : +s, sharpness: +(q.get('sharp') ?? .55), debug: q.has('debug') })
+  frame = createFrame(renderer, { scale: s === 'auto' ? 'auto' : +s, sharpness: +(q.get('sharp') ?? .55), bias: +(q.get('bias') ?? -.5) })
   lens.use(frame)
 }
 
@@ -49,7 +49,7 @@ const at = id => new T.Vector3(...data.anchors[id].p)
 sil.place(at('sil'), data.anchors.sil.yaw)
 
 const camera = new T.PerspectiveCamera(30, W / H, .08, 600)
-const shot = q.get('shot') ?? 'walk'
+let shot = q.get('shot') ?? 'walk'
 const tmp = new T.Vector3()
 let n = 0
 function pose(t) {
@@ -97,6 +97,8 @@ function step(dt = 1 / 60, move = true) {
 window.run = (frames, move = true) => { for (let i = 0; i < frames; i++) step(1 / 60, move) }
 window.seek = t => { n = Math.round(t * 60) }
 window.shoot = () => renderer.domElement.toDataURL('image/png')
+window.go = (name, frames) => { shot = name; n = 0; frame?.reset(); window.run(frames) }
+window.debug = on => { if (frame) frame.debug = on }
 window.bench = count => new Promise(done => {
   const times = []
   let last = 0, left = count + 60

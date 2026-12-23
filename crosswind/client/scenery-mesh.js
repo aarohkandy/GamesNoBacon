@@ -31,7 +31,7 @@ export class District {
   shape(geometry, paint, position, scale, rotation = new THREE.Quaternion()) {
     matrix.compose(position, rotation, scale)
     normals.getNormalMatrix(matrix)
-    northern(color.set(paint))
+    color.set(paint)
     const offset = this.positions.length / 3
     const { position: xyz, normal: n } = geometry.attributes
     for (let i = 0; i < xyz.count; i++) {
@@ -78,7 +78,7 @@ export class District {
 
   triangle(a, b, c, paint) {
     const i = this.positions.length / 3
-    northern(color.set(paint))
+    color.set(paint)
     normal.subVectors(b, a).cross(point.subVectors(c, a)).normalize()
     for (const p of [a, b, c]) {
       this.positions.push(p.x, p.y, p.z)
@@ -88,14 +88,15 @@ export class District {
     this.indices.push(i, i + 1, i + 2)
   }
 
-  finish(scene, name, receiveShadow = false) {
+  // tint: a multiplier over the whole batch, for weather that dulls all of it.
+  finish(scene, name, receiveShadow = false, tint = 0xffffff) {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
     geometry.setIndex(this.indices)
     geometry.computeBoundingSphere()
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+    const material = new THREE.MeshLambertMaterial({ color: tint, vertexColors: true, side: THREE.DoubleSide })
     const mesh = new THREE.Mesh(geometry, material)
     mesh.name = name
     mesh.receiveShadow = receiveShadow

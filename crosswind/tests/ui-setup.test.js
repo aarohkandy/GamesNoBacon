@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { lobbyAction, setupAction } from '../client/ui.js'
+import { lobbyAction, setupAction, sideName } from '../client/ui.js'
 
 test('only a LAN owner can change the shared match, with confirmation during play', () => {
   for (const phase of ['buy', 'live', 'end', 'finished']) {
@@ -26,4 +26,10 @@ test('taking over hosting deliberately unlocks a vacant LAN room', () => {
 test('solo and offline states remain independent of the guest wait', () => {
   assert.equal(lobbyAction('solo', { lan: false }, true, 'storm'), 'solo')
   assert.equal(lobbyAction('lan', { lan: false }, false, 'storm'), 'offline')
+})
+
+test('Strike Night names the player\'s side the strikers from either spawn', () => {
+  assert.equal(sideName('b', 'b', '2'), 'Strikers')
+  assert.equal(sideName('a', 'b', '2'), 'Company')
+  assert.equal(sideName('b', 'b'), 'Tide')
 })

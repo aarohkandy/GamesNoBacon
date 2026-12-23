@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { powerSites } from '../shared/power.js'
 import { textured } from './blackout-textures.js'
+import { NOISE } from './meridian-stone.js'
 
 // The only reflections left in a blacked out city: a cool overcast dome, a
 // brighter patch of cloud and a few distant sodium lamps.
@@ -31,22 +32,93 @@ function nightImage(renderer) {
   return target.texture
 }
 
-// Aphelion's emergency circuit: five hooded sodium lamps and nothing else.
+// Aphelion's emergency circuit: five hooded sodium lamps and nothing else, each where the
+// campaign stops to fight (turbine, flight deck, Port Meridian) and one over the arrival.
 // ponytail: unshadowed (fragment samplers are nearly spent); bake them like blackout-light.js if leaks show.
-const emergency = [[3.15,3.7,21.9], [-23.25,3.4,18.6], [-2.9,3.4,-13.25], [-22.35,4.7,-17.4], [23,4.7,-18.9]]
-function sodiumLamps(scene) {
-  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 2.3, .45) })
-  const hood = new THREE.MeshStandardMaterial({ color: 0x0c0b0a, roughness: .5, metalness: .6 })
-  const bulbShape = new THREE.BoxGeometry(.34, .09, .16), hoodShape = new THREE.BoxGeometry(.46, .1, .28)
-  for (const [x,y,z] of emergency) {
-    const lamp = new THREE.PointLight(0xff9a45, 44, 16, 1.8)
-    lamp.position.set(x, y - .2, z)
-    const bulb = new THREE.Mesh(bulbShape, glass), cap = new THREE.Mesh(hoodShape, hood)
-    bulb.position.set(x, y, z)
-    cap.position.set(x, y + .09, z)
-    bulb.name = cap.name = 'Emergency lamp'
-    scene.add(lamp, bulb, cap)
+const emergency = [[3.15,3.7,21.9], [-26.3,3.5,1.4], [-22.35,4.7,-17.4], [-2.9,3.4,-13.25], [18,3.7,-6.75]]
+
+// Soft ball of lit mist round a lamp: the hull is sweating and the air is thick with it.
+function hazeTexture() {
+  const size = 64, data = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const r = Math.hypot((i % size + .5) / size * 2 - 1, (Math.floor(i / size) + .5) / size * 2 - 1)
+    data.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 2.6], i * 4)
   }
+  const map = new THREE.DataTexture(data, size, size)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+// Condensate falling through each lamp's pool.
+function drips(scene) {
+  const count = 34, position = [], phase = []
+  let seed = 977
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+  for (const [x, y, z] of emergency) for (let i = 0; i < count; i++) {
+    const dx = (random() - .5) * 2.6, dz = (random() - .5) * 2.6, p = random()
+    // Two ends of one short streak.
+    for (const tail of [0, 1]) { position.push(x + dx, y - .1, z + dz); phase.push(p, tail) }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('phase', new THREE.Float32BufferAttribute(phase, 2))
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { clock: { value: 0 } },
+    vertexShader: `uniform float clock; attribute vec2 phase; varying float glow;
+      void main(){
+        vec3 p = position;
+        float fall = fract(clock*(.34+phase.x*.22) + phase.x*7.);
+        float t = fall*sqrt(2.*p.y/9.8);
+        p.y -= 4.9*t*t - phase.y*(.02+t*.09);
+        glow = (1.-phase.y*.8) * smoothstep(0.,.08,fall) * clamp(1.4 - (position.y-p.y)*.28, .15, 1.);
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: 'varying float glow; void main(){ gl_FragColor = vec4(vec3(.5,.3,.13)*glow, 1.); }'
+  })
+  const lines = new THREE.LineSegments(geometry, material)
+  lines.name = 'Emergency lamp / drips'
+  lines.frustumCulled = false
+  lines.userData.skipDeckReflection = true
+  lines.onBeforeRender = () => { material.uniforms.clock.value = performance.now() / 1000 }
+  scene.add(lines)
+}
+
+function sodiumLamps(scene) {
+  const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 2.6, .5) })
+  const iron = new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: .45, metalness: .7 })
+  const haze = new THREE.SpriteMaterial({ map: hazeTexture(), color: 0xff8a30, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false })
+  const bulbShape = new THREE.CapsuleGeometry(.055, .22, 4, 10).rotateZ(Math.PI / 2)
+  // A half-round tin hood, open underneath, with three wire guards and the conduit it hangs from.
+  const hoodShape = new THREE.CylinderGeometry(.13, .13, .48, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2)
+  const guard = new THREE.TorusGeometry(.105, .007, 5, 14, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2)
+  const bar = new THREE.CylinderGeometry(.006, .006, .42, 5).rotateZ(Math.PI / 2)
+  const conduit = new THREE.CylinderGeometry(.018, .018, 1.5, 8)
+  for (const [x,y,z] of emergency) {
+    const lamp = new THREE.PointLight(0xff9038, 52, 17, 1.8)
+    lamp.position.set(x, y - .22, z)
+    const fixture = new THREE.Group()
+    fixture.position.set(x, y, z)
+    const part = (geometry, material, px = 0, py = 0, pz = 0) => {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.position.set(px, py, pz)
+      fixture.add(mesh)
+    }
+    part(hoodShape, iron, 0, .02)
+    part(bulbShape, glass, 0, -.03)
+    for (const k of [-.15, 0, .15]) part(guard, iron, k, -.01)
+    part(bar, iron, 0, -.115)
+    part(conduit, iron, 0, .89)
+    const bloom = new THREE.Sprite(haze)
+    bloom.position.y = -.12
+    bloom.scale.setScalar(2.1)
+    bloom.userData.skipDeckReflection = true
+    fixture.add(bloom)
+    lamp.name = fixture.name = 'Emergency lamp'
+    scene.add(lamp, fixture)
+  }
+  drips(scene)
 }
 
 const shipRoots = ['Arena scenery', 'Aphelion / launch deck', 'Tern /', 'Shortwave /', powerSites.cape.name]
@@ -54,24 +126,73 @@ const offRoots = ['Aphelion / fuel transfer', 'Kestrel /', 'Swift 07 /']
 const dead = new WeakSet()
 const starts = (node, names) => names.some(name => node.name.startsWith(name))
 
-// The deck keeps its wet shader; paint goes grey and worn iron scans break up the plate.
+// The deck keeps its wet shader; paint goes grey and scuffed and worn iron scans break up the plate.
 function darkDeck(material) {
   const before = material.onBeforeCompile
   const { map, roughnessMap } = textured('iron')
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     Object.assign(shader.uniforms, { ironColor: { value: map }, ironRough: { value: roughnessMap } })
-    shader.fragmentShader = 'uniform sampler2D ironColor, ironRough;\n' + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+    shader.fragmentShader = 'uniform sampler2D ironColor, ironRough;\n' + NOISE + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
       {
         vec3 scan = texture2D(ironColor, floorXZ/2.6).rgb;
         float grey = dot(diffuseColor.rgb, vec3(.21,.72,.07));
+        // Boots have walked most of the painted markings off.
+        float paint = smoothstep(.16,.42,grey);
+        grey = mix(grey, .09, paint*smoothstep(.34,.58,mFbm(floorXZ*2.3)));
+        grey *= 1. - paint*.35;
         diffuseColor.rgb = vec3(grey)*.55*mix(vec3(1.), scan*4., .75);
-        roughnessFactor = clamp(roughnessFactor*mix(.5, 1.5, texture2D(ironRough, floorXZ/2.6).g), .08, 1.);
+        float rust = smoothstep(.55,.78,mFbm(floorXZ*.62+17.));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045,.017,.007)*(.5+mNoise(floorXZ*23.)), rust*.7);
+        roughnessFactor = clamp(roughnessFactor*mix(.5, 1.5, texture2D(ironRough, floorXZ/2.6).g) + rust*.3, .08, 1.);
       }
       #include <normal_fragment_maps>`)
   }
   material.customProgramCacheKey = () => 'blackout-deck'
   material.needsUpdate = true
+}
+
+// Worked steel: every plate its own age. Rust blooms from the seams, condensate runs in
+// streaks that catch the sodium, grime banks up at the foot of each wall.
+function weather(material) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vShip, vShipN;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nvShip = (modelMatrix*vec4(transformed,1.)).xyz; vShipN = mat3(modelMatrix)*objectNormal;')
+    shader.fragmentShader = 'varying vec3 vShip, vShipN;\n' + NOISE + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        bool flatPlate = abs(vShipN.y) > .7;
+        vec2 q = flatPlate ? vShip.xz : vec2(vShip.x + vShip.z, vShip.y);
+        float age = mHash(floor(q/vec2(1.45,1.12)) + 3.);
+        diffuseColor.rgb *= .55 + .9*age*age + .15*mNoise(q*7.);
+        float bloom = mFbm(q*1.15 + 11.) + .22*mNoise(q*19.) - .11;
+        float rust = smoothstep(.54, .66, bloom);
+        float weep = smoothstep(.56,.8,mNoise(vec2(q.x*7.3, q.y*.55))) * smoothstep(.4,.62,mNoise(q*.8+29.));
+        rust = max(rust, flatPlate ? 0. : weep*.75);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.042,.014)*(.45+1.1*mNoise(q*31.)), rust*.85);
+        float wet = flatPlate ? smoothstep(.45,.7,mFbm(q*.7)) : smoothstep(.6,.82,mNoise(vec2(q.x*13., q.y*.34+5.)))*smoothstep(.32,.6,mNoise(q*.55+2.));
+        float foot = smoothstep(.85, .04, vShip.y + mNoise(q*3.3)*.34);
+        diffuseColor.rgb *= (1. - .38*wet) * (1. - .6*foot*(1.-float(flatPlate)));`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor *= 1. - rust*.85;
+        roughnessFactor = mix(clamp(roughnessFactor + rust*.35, 0., 1.), .14, wet*(1.-rust*.6));`)
+  }
+  material.customProgramCacheKey = () => 'blackout-hull'
+}
+
+// Stencilled signs keep their words and lose their colour: old paint, flaking.
+function fadePaint(material) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vSign;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nvSign = (modelMatrix*vec4(transformed,1.)).xyz;')
+    shader.fragmentShader = 'varying vec3 vSign;\n' + NOISE + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float grey = dot(diffuseColor.rgb, vec3(.21,.72,.07));
+        vec2 q = vec2(vSign.x + vSign.z, vSign.y);
+        float flake = smoothstep(.42,.62,mFbm(q*4.6) + .2*mNoise(q*37.) - .1);
+        diffuseColor.rgb = vec3(1.,.94,.84) * mix(grey*.6, .012, flake);
+      }`)
+  }
+  material.customProgramCacheKey = () => 'blackout-paint'
 }
 
 // Power out on the finished ship: no self-lit surface, no blue paint, wet dark steel.
@@ -97,12 +218,15 @@ export function blackoutShip(scene) {
         dead.add(material)
         if (!material.isMeshStandardMaterial) { material.visible = false; continue }
         material.emissive.set(0)
+        material.emissiveMap = null
         if (root.name === 'Aphelion / launch deck') darkDeck(material)
+        else if (material.map?.isCanvasTexture) { fadePaint(material); material.roughness = .7; material.metalness = .1; material.needsUpdate = true }
         else if (!material.transparent && !material.alphaTest) {
           const { map, normalMap, roughnessMap } = textured('iron')
-          Object.assign(material, { map, normalMap, roughnessMap, metalnessMap: null, emissiveMap: null, metalness: .55, roughness: .62 })
-          material.normalScale.set(1, 1)
-          material.color.setScalar(2.2)
+          Object.assign(material, { map, normalMap, roughnessMap, metalnessMap: null, metalness: .55, roughness: .66 })
+          material.normalScale.set(1.35, 1.35)
+          material.color.setScalar(2.5)
+          weather(material)
           material.needsUpdate = true
         } else material.color.multiplyScalar(.45)
       }

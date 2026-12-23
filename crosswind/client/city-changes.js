@@ -203,48 +203,49 @@ function makePuffs(scene, count = 48) {
   return { puff, step, clear: () => { for (const p of puffs) p.life = 0 } }
 }
 
-// Ballistic droplets, looped on the GPU.
-function spray(scene, n, origin, velocity, jitter, life, size, seed) {
+// Ballistic water, looped on the GPU. Each drop is a short streak along its path.
+function spray(scene, n, origin, velocity, jitter, life, seed) {
   const geo = new THREE.BufferGeometry()
-  const data = new Float32Array(n * 4)
-  for (let i = 0; i < n * 4; i++) data[i] = hash(i + seed)
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
+  const data = new Float32Array(n * 8), tail = new Float32Array(n * 2)
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 4; k++) data[i * 8 + k] = data[i * 8 + 4 + k] = hash(i * 4 + k + seed)
+    tail[i * 2 + 1] = 1
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3))
   geo.setAttribute('seed', new THREE.BufferAttribute(data, 4))
-  const uniforms = { time: { value: 0 }, amount: { value: 1 }, height: { value: 900 },
+  geo.setAttribute('tail', new THREE.BufferAttribute(tail, 1))
+  const uniforms = { time: { value: 0 }, amount: { value: 1 },
     origin: { value: new THREE.Vector3(...origin) }, velocity: { value: new THREE.Vector3(...velocity) },
-    jitter: { value: new THREE.Vector3(...jitter) }, life: { value: life }, size: { value: size } }
-  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+    jitter: { value: new THREE.Vector3(...jitter) }, life: { value: life } }
+  const lines = new THREE.LineSegments(geo, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
     vertexShader: `
       attribute vec4 seed;
-      uniform float time, life, size, height, amount;
+      attribute float tail;
+      uniform float time, life, amount;
       uniform vec3 origin, velocity, jitter;
       varying float fade;
       void main(){
-        float age = fract(seed.x + time / life) * life;
+        float age = max(0., fract(seed.x + time / life) * life - tail * (.014 + .02 * seed.w));
         vec3 v = velocity * (.9 + .2 * seed.y) + jitter * (seed.yzw - .5) * 2.;
         vec3 p = origin + v * age;
         p.y -= 4.9 * age * age;
-        fade = amount * step(.09, p.y) * (1. - .5 * age / life);
-        vec4 mv = modelViewMatrix * vec4(p, 1.);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = fade > 0. ? size * (.4 + seed.w) * height / max(.4, -mv.z) : 0.;
+        fade = amount * step(.09, p.y) * (1. - .55 * age / life) * (1. - tail) * (.45 + .55 * seed.z);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: `
       varying float fade;
       void main(){
-        vec2 q = gl_PointCoord * 2. - 1.;
-        float a = max(0., 1. - dot(q, q)) * .55 * fade;
-        if (a < .01) discard;
-        gl_FragColor = vec4(.52, .66, .82, a);
+        if (fade < .004) discard;
+        gl_FragColor = vec4(.5, .62, .76, fade * .85);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   }))
-  points.frustumCulled = false
-  points.layers.set(1)
-  scene.add(points)
-  return { points, uniforms }
+  lines.frustumCulled = false
+  lines.layers.set(1)
+  scene.add(lines)
+  return { lines, uniforms }
 }
 
 // Ankle water that shares the road's mirror, so the street stands in it.
@@ -348,25 +349,24 @@ function buildHydrant(scene) {
   core.layers.set(1)
   scene.add(core)
   const sprays = [
-    spray(scene, 1300, [-6.38, .5, 13.2], [4.15, 3.55, 0], [.3, .42, .34], .86, .05, 3),
-    spray(scene, 520, [-2.9, .12, 13.2], [.9, 1.7, 0], [1.5, 1, 1.6], .42, .04, 977),
-    spray(scene, 160, [-6.45, .5, 13.2], [1.2, 1.1, 0], [.9, 1.1, 1.1], .5, .035, 4111)
+    spray(scene, 3200, [-6.38, .5, 13.2], [4.15, 3.55, 0], [.22, .3, .26], .86, 3),
+    spray(scene, 900, [-2.9, .12, 13.2], [.9, 1.7, 0], [1.5, 1, 1.6], .42, 977),
+    spray(scene, 250, [-6.45, .5, 13.2], [1.2, 1.1, 0], [.9, 1.1, 1.1], .5, 4111)
   ]
   const sheet = waterSheet(scene)
-  return function update(age, t, viewHeight) {
+  return function update(age, t) {
     const open = age > 0
     core.visible = sheet.water.visible = open
     for (const s of sprays) {
-      s.points.visible = open
+      s.lines.visible = open
       s.uniforms.time.value = t
-      s.uniforms.height.value = viewHeight
       s.uniforms.amount.value = smooth(0, .5, age)
     }
     // The cap shoots across the road and lies where it lands.
     const fly = Math.min(Math.max(0, age), .62)
     cap.position.set(-6.38 + (open ? fly * 4.4 : 0), open ? Math.max(.06, .5 + 2.3 * fly - 5 * fly * fly) : .5, 13.2 + fly * .9)
     cap.rotation.set(fly * 17, 0, open && fly >= .62 ? Math.PI / 2 : fly * 9)
-    core.material.opacity = .42 * smooth(0, .3, age)
+    core.material.opacity = .56 * smooth(0, .3, age)
     sheet.uniforms.time.value = t % 600
     sheet.uniforms.spread.value = open ? Math.min(20, 1.5 + age * 3.2) : 0
     fireOut[0] = open ? smooth(1.9, 2.8, age) : 0
@@ -429,9 +429,9 @@ function buildChandlery(scene, sparks, puffs) {
 
   const soot = new THREE.MeshBasicMaterial({ map: sootTexture(), transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -3 })
-  const char = paint('timber', 0x1d1815, 1.3, { roughness: .95 })
+  const char = paint('timber', 0x3a2e26, 1.4, { roughness: .95 })
   const ash = paint('concrete', 0x2a2724, 1.1)
-  const scorched = paint('brick', 0x3b2c26, 1)
+  const scorched = paint('brick', 0x8a6a5a, 1)
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, .75, .07), toneMapped: false })
   const burnt = kit()
   // Linings stand just inside the two walls so the passage reads as gutted.
@@ -525,9 +525,17 @@ function buildChandlery(scene, sparks, puffs) {
         sparks.burst(-13.9 + (Math.random() - .5) * 2, 1 + Math.random(), 8.4, 4, 1.6, 2.2)
       }
     }
+    if (open) {
+      // It smoulders for the rest of the match.
+      smokeAt -= dt
+      if (smokeAt < 0) {
+        smokeAt = 1.3
+        puffs.puff(-13.9, .2, 5.6, 1, 0x6f6a66, .8, 1.6, 4, .2)
+      }
+    }
     const flicker = 1 + .16 * Math.sin(t * 9.3) + .1 * Math.sin(t * 17.7)
-    light.position.set(-13.9, burning ? 1.7 : .6, burning ? 8.9 : 6.3)
-    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 2.6 * flicker : 0
+    light.position.set(-13.9, burning ? 1.7 : 2.3, burning ? 8.9 : 5.6)
+    light.intensity = burning ? 70 * flicker * smooth(0, 1, age) : open ? 11 + flicker : 0
     glow.color.setRGB(4.2, .75, .07).multiplyScalar(.75 + .25 * flicker)
   }
 }
@@ -746,7 +754,7 @@ export function buildCityChanges(scene) {
   let seen = null, hp = [], last = 0
 
   // Returns how dark the avenue is (0 or 1) for the lamps.
-  return function update(game, t, camera, viewHeight) {
+  return function update(game, t, camera) {
     const dt = Math.min(.1, Math.max(0, t - last))
     last = t
     const mask = game?.city?.mask ?? 0
@@ -783,7 +791,7 @@ export function buildCityChanges(scene) {
         Math.atan2(camera.position.x - tag.position.x, camera.position.z - tag.position.z) + Math.sin(t * 1.3 + i) * .3,
         Math.sin(t * 2.1 + i * 2) * .07 + damage * .42)
     })
-    hydrant(age('hydrant'), t, viewHeight)
+    hydrant(age('hydrant'), t)
     chandlery(age('chandlery'), t, dt)
     crane(age('crane'), t)
     fusebox(age('fusebox'), t, dt)

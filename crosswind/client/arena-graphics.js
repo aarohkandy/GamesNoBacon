@@ -153,30 +153,19 @@ export function graphicAtlas() {
     outline(white)
     text(String([7, 18, 24, 31, 42, 56][i]), 248, 119, 164, white)
   })
-  for (const [key, grout, ink] of [['azulejo', '#e8dfc2', '#247482'], ['sandTile', '#ecdfbf', '#b26742']]) {
+  // Salt-glazed brick dado, chipped at the arrises and patched once in a while.
+  for (const [key, grout, glaze] of [['azulejo', '#8d877a', ['#2f4238', '#35493d', '#2a3b33']], ['sandTile', '#9a9080', ['#6a4a34', '#74513a', '#5e422f']]]) {
     tile(key, () => {
       bg(grout)
-      for (let row = 0; row < 2; row++) for (let i = 0; i < 4; i++) {
-        g.save()
-        g.translate(i * 124 + 62, row * 120 + 60)
-        g.strokeStyle = ink
-        g.lineWidth = 3
-        g.strokeRect(-59,-57,118,114)
-        for (let k = 0; k < 4; k++) {
-          g.rotate(Math.PI / 2)
-          g.fillStyle = ink
-          g.beginPath()
-          g.moveTo(0,-8)
-          g.quadraticCurveTo(24,-24,0,-49)
-          g.quadraticCurveTo(-24,-24,0,-8)
-          g.fill()
-          g.fillRect(34,34,16,16)
-        }
-        g.fillStyle = '#cd903c'
-        g.beginPath()
-        g.arc(0,0,7,0,Math.PI * 2)
-        g.fill()
-        g.restore()
+      for (let row = 0; row < 4; row++) for (let i = -1; i < 5; i++) {
+        const n = (row * 7 + i * 5 + 16) % 11
+        const x = i * 124 + (row % 2) * 62, y = row * 60
+        g.fillStyle = n === 4 ? '#8a7a66' : String(glaze[n % 3])
+        g.fillRect(x + 3, y + 3, 118, 54)
+        g.fillStyle = 'rgba(255, 248, 225, .13)'
+        g.fillRect(x + 6, y + 7, 112, 5)
+        g.fillStyle = String(grout)
+        if (n % 4 === 1) g.fillRect(x + 3 + n * 8, y + 48, 13, 9)
       }
     })
   }

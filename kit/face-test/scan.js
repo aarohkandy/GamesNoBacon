@@ -29,7 +29,7 @@ function lidShape(line, centreZ, radius) {
   const chord = x => lerp(line[0][1], line.at(-1)[1], (x - x0) / (x1 - x0))
   const arch = x => Math.sin(Math.PI * clamp((x - x0) / (x1 - x0), 0, 1))
   const cx = (x0 + x1) / 2
-  const upper = x => Math.max(closed(x), chord(x) + .0037 * Math.pow(arch(x), .72) * (1 - .18 * (x - cx) / (x1 - x0)))
+  const upper = x => Math.max(closed(x), chord(x) + .0038 * Math.pow(arch(x), .72) * (1 - .18 * (x - cx) / (x1 - x0)))
   const lower = x => closed(x) - .0016 * Math.pow(arch(x), .8)
   const centre = V(cx, chord(cx) - .0001, centreZ)
   const ball = (x, y) => {

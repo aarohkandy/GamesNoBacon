@@ -1,0 +1,138 @@
+// What people left in the Rain District: scanned Poly Haven props (CC0, see
+// ATTRIBUTION.md), the fish cart under its tarpaulin and three small shirts.
+// Props hug walls and stay off every walked route; nothing here collides.
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { lampLit } from './blackout-light.js'
+
+const gauss = (x, c, w) => Math.exp(-(((x-c)/w)**2))
+
+// The big cover in the arrivals lane: a handcart of goods roped down under canvas.
+export function tarpedCart({ x, z, w, h, d }, add, rod) {
+  const hem = .46
+  // Canvas height over the load, u and v in -1..1 across the cart.
+  const top = (u, v) => hem + (h - hem - .02 - .42 + .42*gauss(u, -.58, .3) + .26*gauss(u, .42, .34)) *
+    (1 - .13*v**4) + .022*Math.sin(u*13 + v*4) * Math.sin(v*9 - u*3)
+  let g = new T.BoxGeometry(2, 1, 2, 44, 16, 26)
+  g.deleteAttribute('uv')
+  g.deleteAttribute('normal')
+  g = mergeVertices(g)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = p.getZ(i), t = p.getY(i) + .5
+    const side = Math.max(Math.abs(u), Math.abs(v)) > .999
+    const along = Math.abs(u) > .999 ? v*d/2 + u*5 : u*w/2 + v*9
+    // Folds hang from the lashings: deep near the hem, flat where it is pulled tight.
+    const fold = side ? (.075*Math.sin(along*7.3 + 1.7*Math.sin(along*2.9)) + .028*Math.sin(along*19)) * (1 - t)**.8 : 0
+    const tuck = .16*t**5
+    const drop = side && t < .001 ? .11*Math.sin(along*3.1) + .07*Math.sin(along*8.7) : 0
+    const flare = 1 + (1 - t)*.04
+    p.setXYZ(i,
+      x + u*(w/2 - .07 - (Math.abs(u) > .999 ? tuck : 0))*flare + (Math.abs(u) > .999 ? fold*Math.sign(u) : 0),
+      hem + drop + t*(top(u, v) - hem - drop),
+      z + v*(d/2 - .07 - (Math.abs(v) > .999 ? tuck : 0))*flare + (Math.abs(v) > .999 ? fold*Math.sign(v) : 0))
+  }
+  g.computeVertexNormals()
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
+  add('tarp', g, 0x77806c)
+  // Lashings over the top and down to the chassis.
+  for (const u of [-.83, -.28, .2, .74]) {
+    const px = x + u*(w/2 - .1)
+    const path = [[px, .5, z - d/2 - .01]]
+    for (let i = 0; i <= 10; i++) { const v = i/5 - 1; path.push([px, top(u, v*.93) + .012, z + v*(d/2 - .1)]) }
+    path.push([px, .5, z + d/2 + .01])
+    for (let i = 1; i < path.length; i++) rod('trim', path[i-1], path[i], .013, 0xb09a70, 5)
+  }
+  // Chassis, axles and the drawbar somebody dropped.
+  for (const s of [-1, 1]) {
+    rod('planks', [x - w/2 + .2, .47, z + s*(d/2 - .34)], [x + w/2 - .2, .47, z + s*(d/2 - .34)], .065, 0x4c3a2a, 6)
+    rod('trim', [x + s*(w/2 - .75), .31, z - d/2 + .12], [x + s*(w/2 - .75), .31, z + d/2 - .12], .035, 0x555555, 6)
+    rod('planks', [x - w/2 + .2, .47, z + s*.34], [x - w/2 - .5, .03, z + s*.1], .04, 0x5a4430, 6)
+  }
+  rod('planks', [x - w/2 - .5, .04, z - .2], [x - w/2 - .5, .04, z + .2], .035, 0x5a4430, 6)
+}
+
+// Three little shirts and a sheet, forgotten on a line.
+export function washing(add, rod, from, to) {
+  const a = new T.Vector3(...from), b = new T.Vector3(...to)
+  const at = t => a.clone().lerp(b, t).add(new T.Vector3(0, -.16*4*t*(1-t), 0))
+  for (let i = 0; i < 12; i++) rod('trim', at(i/12).toArray(), at((i+1)/12).toArray(), .007, 0x777060, 4)
+  const along = b.clone().sub(a).normalize(), yaw = Math.atan2(-along.z, along.x)
+  const hang = (t, w, h, tint, shirt, seed) => {
+    const g = new T.PlaneGeometry(w, h, 24, 28).toNonIndexed()
+    const p = g.attributes.position, keep = []
+    for (let i = 0; i < p.count; i += 3) {
+      let cx = 0, cy = 0
+      for (let k = 0; k < 3; k++) { cx += p.getX(i+k)/3/w; cy += p.getY(i+k)/3/h }
+      const neck = cy > .5 - .12 + cx*cx*2.2 && Math.abs(cx) < .12
+      const under = Math.abs(cx) > .27 && cy < .06 - (Math.abs(cx) - .27)*.6
+      if (!shirt || !(neck || under)) keep.push(i, i+1, i+2)
+    }
+    const flat = new Float32Array(keep.length*3)
+    keep.forEach((v, i) => {
+      const x = p.getX(v), y = p.getY(v), low = .5 - y/h
+      flat.set([x*(1 - .1*low) + .02*low*Math.sin(y*11 + seed),
+        y - h/2 - .012*Math.abs(Math.sin(x*26 + seed)),
+        low*(.05*Math.sin(x*21 + seed + y*5) + .03*Math.sin(x*47 - y*9))], i*3)
+    })
+    const cloth = new T.BufferGeometry()
+    cloth.setAttribute('position', new T.BufferAttribute(flat, 3))
+    cloth.setAttribute('uv', new T.BufferAttribute(new Float32Array(keep.length*2), 2))
+    cloth.computeVertexNormals()
+    const top = at(t)
+    add('tarp', cloth.rotateY(yaw).translate(top.x, top.y - .012, top.z), tint)
+    for (const s of [-1, 1]) {
+      const peg = top.clone().addScaledVector(along, s*w*.36)
+      rod('planks', [peg.x, peg.y + .045, peg.z], [peg.x, peg.y - .045, peg.z], .012, 0xc0a070, 4)
+    }
+    g.dispose()
+  }
+  hang(.2, .5, .46, 0xd8cdb4, true, 1)
+  hang(.37, .46, .42, 0x8fa3ad, true, 4)
+  hang(.53, .42, .4, 0xc9a45c, true, 8)
+  hang(.77, .95, 1.05, 0xb9b4a6, false, 2)
+}
+
+const HALF = Math.PI/2
+// [x, y, z, turn about y, lean about x, lean about z]
+const PLACED = {
+  // South Quay: somebody waiting for the ferry, the chandler's barrels.
+  painted_wooden_bench: [[-10.62, 0, 21.4, HALF], [-28.2, 0, 21.82, 0], [33.0 - .4, 0, 8.2, -HALF]],
+  vintage_suitcase: [[-10.62, .46, 20.95, HALF + .2], [-10.55, 0, 22.35, HALF - .3], [21.2, 0, 27.5, .7]],
+  lifebuoy: [[-10.93, 1.5, 19.1, HALF, 0, .12], [8.43, 1.55, 23.2, -HALF, 0, -.1]],
+  Barrel_01: [[8.14, 0, 22.55, .4], [8.12, 0, 21.9, 2.1], [-24.66, 0, 13.4, 1], [-24.62, 0, 14.1, 4.2], [-32.6, 0, 3.45, 2], [11.55, 0, 6.3, 3]],
+  wooden_crate_02: [[8.12, 0, 20.95, .1], [8.14, .47, 20.98, -.22], [-24.55, 0, 18.6, HALF + .15], [-17.95, 0, 4.2, HALF - .1], [-30.6, 0, -10.2, .2], [-30.55, .47, -10.2, -.15], [-29.3, 0, -9.62, 1.9]],
+  wooden_bucket_01: [[-14.4, 0, 17.14, .5], [-17.95, 0, 5.25, 2], [-28.9, 0, 21.9, 1], [7.95, 0, 19.9, 4]],
+  old_tyre: [[2.5, .31, 16.62, 0], [2.5, .31, 18.98, 0], [5.95, .31, 16.62, 0], [5.95, .31, 18.98, 0], [1.72, .07, 19.55, .4, -HALF], [-24.8, .3, 12.55, HALF, 0, -.18]],
+  planter_pot_clay: [[-28.45, .46, 21.8, 0], [-28.05, .46, 21.86, 2], [-27.6, .46, 21.8, 4], [-27.05, 0, 21.84, 1], [-26.7, 0, 21.72, 3]],
+  painted_wooden_chair_01: [[-13.45, 0, 16.9, -2.2], [27.9, 0, 3.6, 1.1, 0, HALF]],
+  barrel_stove: [[-26.3, 0, -15.62, 0]],
+}
+
+export function buildProps(group) {
+  // Node tests have no image loader, and need no props.
+  if (typeof document === 'undefined' || !document.createElementNS) return
+  const loader = new GLTFLoader()
+  const matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), one = new T.Vector3(1, 1, 1)
+  for (const [name, placed] of Object.entries(PLACED)) loader.load(`/props/${name}/${name}.gltf`, gltf => {
+    gltf.scene.updateMatrixWorld(true)
+    gltf.scene.traverse(node => {
+      const source = /** @type {T.Mesh} */ (node)
+      if (!source.isMesh) return
+      const material = /** @type {T.MeshStandardMaterial} */ (source.material)
+      // Everything out here is wet.
+      material.roughness = .72
+      material.color.multiplyScalar(.8)
+      const mesh = new T.InstancedMesh(source.geometry, lampLit(material, { grime: false }), placed.length)
+      placed.forEach(([x, y, z, ry = 0, rx = 0, rz = 0], i) => {
+        matrix.compose(new T.Vector3(x, y, z), turn.setFromEuler(euler.set(rx, ry, rz, 'YXZ')), one)
+        mesh.setMatrixAt(i, matrix.multiply(source.matrixWorld))
+      })
+      mesh.name = 'Rain District / ' + name
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+    })
+  }, undefined, error => console.warn('A prop did not load: ' + name, error))
+}

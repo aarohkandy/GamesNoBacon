@@ -41,7 +41,7 @@ function capGeometry() {
   const tip = peak.getAttribute('position')
   for (let i = 0; i < tip.count; i++) tip.setY(i, tip.getY(i) - tip.getZ(i) ** 2 * 1.5)
   peak.scale(1.08, 1, .7)
-  peak.translate(0, .022, .122)
+  peak.translate(0, .022, .168)
   peak.computeVertexNormals()
   const band = new THREE.CylinderGeometry(.141, .147, .026, 32, 1, true)
   band.scale(1, 1, 1.09)

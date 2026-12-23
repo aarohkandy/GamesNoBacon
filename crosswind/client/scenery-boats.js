@@ -127,7 +127,7 @@ function sloop(spec, low, index) {
 
 export function buildAnchorage(scene, seaLevel, quality) {
   const boats = moorings.map((spec, i) => {
-    const boat = sloop(spec, quality === 'low', i).finish(scene, 'Solis / sloop ' + (i + 1))
+    const boat = sloop(spec, quality === 'low', i).finish(scene, 'Solis / sloop ' + (i + 1), false, 0x8c909a)
     boat.position.set(spec.x, seaLevel, spec.z)
     boat.scale.setScalar(spec.length / 6)
     return boat

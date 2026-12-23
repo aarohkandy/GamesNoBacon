@@ -7,6 +7,8 @@ import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
 import { lamps, lampLit, lampState } from './blackout-light.js'
 import { textured } from './blackout-textures.js'
+import { interiorMaterial, roomPane } from './blackout-interiors.js'
+import { buildProps, tarpedCart, washing } from './blackout-props.js'
 
 const SKIN = .24
 const insideAny = (x, y, z) => boxes.some(b => Math.abs(x-b.x) < b.w/2 && Math.abs(z-b.z) < b.d/2 && y >= (b.y||0) && y < (b.y||0)+b.h)
@@ -42,7 +44,8 @@ function materials() {
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
     candle: new T.MeshBasicMaterial({ vertexColors: true }),
-    hazard: new T.MeshBasicMaterial({ color: 0x000000 }),
+    room: interiorMaterial(),
+    tarp: solid('hessian', .9, { normalScale: new T.Vector2(1.4, 1.4), side: T.DoubleSide }),
   }
 }
 
@@ -93,12 +96,18 @@ export function buildBlackout(group, quality = 'medium') {
       const [x,,z] = at(u, y, v)
       box(key, x, y, z, nx ? depth : w, h, nx ? w : depth, tint, bevel)
     }
-    return { at, put }
+    return { at, put, nx, nz }
   }
 
   function windowAt(f, u, y0, ow, oh, style) {
     const mid = y0 + oh/2, v = -SKIN + .015
-    if (style === 'candle') {
+    if (style === 'room') {
+      const [x,,z] = f.at(u, mid, v)
+      const pane = roomPane(ow, oh, Math.max(.02, y0 - .1), Math.abs(x*7.13 + z*3.71) % 97)
+      pane.rotateY(Math.atan2(f.nx, f.nz)).translate(x, mid, z)
+      if (!batches.has('room')) batches.set('room', [])
+      batches.get('room').push(pane)
+    } else if (style === 'candle') {
       // A lit room behind half drawn cloth.
       const g = new T.PlaneGeometry(ow, oh, 6, 6)
       const n = f.at(1, 0, 0), o = f.at(0, 0, 0)
@@ -167,22 +176,30 @@ export function buildBlackout(group, quality = 'medium') {
     for (const o of lower) {
       const { u, w, y0, y1, kind } = o, oh = y1-y0
       if (kind === 'shop') {
-        windowAt(f, u, y0, w, oh)
+        windowAt(f, u, y0, w, oh, 'room')
         f.put('planks', u, .29, .025, w+.12, .5, .05, [0x2e3b33,0x3b2622,0x222b38,0x3a352b][index%4], .012)
         f.put('planks', u, 2.9, .06, w+.3, .42, .1, [0x34473c,0x4a2a22,0x27344a,0x4d4534][index%4], .02)
         for (const k of [2.66, 3.14]) f.put('concrete', u, k, .09, w+.38, .07, .18, 0x9a958c, .015)
-        // Merchandise shelves barely visible behind the pane.
-        for (const k of [1.05, 1.65]) f.put('planks', u, k, -SKIN+.04, w-.25, .04, .03, 0x6a5238)
-        for (let i = 0; i < 9; i++) {
-          const n = (i*37 + index*13 + Math.round(u*7)) % 29 + 29, tall = .09 + (n%7)*.035
-          f.put('paint', u - w*.4 + w*.1*i, (i%3 ? 1.07 : 1.67) + tall/2, -SKIN+.05, .05 + (n%5)*.022, tall, .03, [0x6b5a40,0x3f4a48,0x5a3128,0x77705c][n%4])
-        }
       } else if (kind === 'shutter') {
-        const slats = Math.round(oh/.13)
-        for (let i = 0; i < slats; i++) f.put('iron', u, y0 + oh*(i+.5)/slats, -.1 - (i%2)*.022, w, oh/slats-.008, .03, index%2 ? 0x6e7370 : 0x7c6a58)
+        // One corrugated curtain. Some were forced: a dark shop shows underneath.
+        const gap = rand() < .3 ? .5 + rand()*.75 : 0
+        if (gap) windowAt(f, u, y0 + .04, w - .1, gap + .05, 'room')
+        const tall = oh - gap, curtain = new T.PlaneGeometry(w, tall, 8, Math.ceil(tall/.022))
+        const p = curtain.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const up = p.getY(i) + tall/2, rib = (up/.088) % 1
+          // Flat slat, then a tight rolled joint; a kick dent low down and a sag where it was levered.
+          const dent = Math.exp(-((p.getX(i) - w*.18)**2*14 + (up - .5)**2*9))*.035
+          p.setZ(i, (rib < .72 ? .012*Math.sin(rib/.72*Math.PI) : -.012) - dent)
+          if (gap) p.setY(i, p.getY(i) + (1 - up/tall)**3*.09*(.5 + p.getX(i)/w))
+        }
+        curtain.computeVertexNormals()
+        const [cx,,cz] = f.at(u, 0, -.1)
+        add('iron', curtain.rotateY(Math.atan2(f.nx, f.nz)).translate(cx, y0 + gap + tall/2, cz), index%2 ? 0x747a76 : 0x86705c)
+        f.put('trim', u, y0 + gap + .05, -.085, w, .09, .05, 0x8a8a86, .012)
         f.put('trim', u, y1+.11, -.03, w+.16, .24, .2, 0xffffff, .03)
         for (const s of [-1,1]) f.put('trim', u+s*(w/2-.03), y0+oh/2, -.07, .06, oh, .1, 0xffffff)
-        f.put('trim', u, .1, -.05, .34, .05, .05, 0xffffff, .012)
+        f.put('trim', u, y0 + gap + .12, -.06, .34, .04, .05, 0xffffff, .012)
       } else if (kind === 'door') {
         for (const s of [-1,1]) {
           f.put('planks', u+s*w*.25, 1.1, -SKIN+.06, w*.5-.015, 2.18, .07, [0x46332a,0x283a35,0x39302c][index%3], .012)
@@ -194,7 +211,7 @@ export function buildBlackout(group, quality = 'medium') {
         for (const s of [-1,1]) f.put('concrete', u+s*(w/2+.09), 1.3, .035, .18, 2.6, .07, 0xa39e93, .018)
         f.put('concrete', u, 2.68, .07, w+.46, .17, .14, 0xa39e93, .025)
       } else {
-        windowAt(f, u, y0, w, oh)
+        windowAt(f, u, y0, w, oh, 'room')
         f.put('concrete', u, y0-.05, .03, w+.2, .1, .16, 0x9b968c, .02)
         for (let i = 0; i < 6; i++) f.put('trim', u - w/2 + w*(i+.5)/6, y0+oh/2, -.06, .025, oh, .025, 0x777777)
       }
@@ -432,51 +449,28 @@ export function buildBlackout(group, quality = 'medium') {
       box('stone', x+s*(w/2-.14), h/2, z, .28, h, d-.56, 0x978f84, .045)
     }
     box('concrete', x, h-.14, z, w-.5, .14, d-.5, 0x2b2119)
-    for (let i = 0; i < (low ? 18 : 34); i++) {
-      const g = new T.IcosahedronGeometry(.13 + rand()*.2, 1)
-      const p = g.attributes.position
-      for (let k = 0; k < p.count; k++) {
-        const wobble = .65 + .7*Math.abs(Math.sin(p.getX(k)*91 + p.getY(k)*53 + p.getZ(k)*37))
-        p.setXYZ(k, p.getX(k)*wobble, p.getY(k)*wobble*.8, p.getZ(k)*wobble)
-      }
-      g.translate(x + (rand()-.5)*(w-1), h + rand()*.16, z + (rand()-.5)*(d-1))
-      add('leaf', g, [0x1d2b1c,0x27331f,0x182419,0x353523][i%4])
+    // December: bare canes and last summer's stalks, bent over by the rain.
+    const twig = (from, dir, len, thick, depth) => {
+      const to = [from[0]+dir[0]*len, from[1]+dir[1]*len, from[2]+dir[2]*len]
+      rod('planks', from, to, thick, 0x4a3b2c, 3)
+      if (depth) for (let k = 0; k < 2; k++) twig(to, [dir[0]+(rand()-.5)*1.3, dir[1]*.6+rand()*.45-.12, dir[2]+(rand()-.5)*1.3], len*(.55+rand()*.25), thick*.6, depth-1)
+    }
+    for (let i = 0; i < (low ? 9 : 17); i++)
+      twig([x + (rand()-.5)*(w-.8), h-.1, z + (rand()-.5)*(d-.8)], [(rand()-.5)*.6, 1, (rand()-.5)*.6], .14 + rand()*.26, .012, 2)
+    for (let i = 0; i < 46; i++) {
+      const g = new T.CircleGeometry(.035 + rand()*.04, 5).rotateX(-Math.PI/2 + (rand()-.5)*.6).rotateY(rand()*6)
+      add('leaf', g.translate(x + (rand()-.5)*(w-.6), h - .05 + rand()*.02, z + (rand()-.5)*(d-.6)), [0x2e2416,0x3a2c18,0x231d12][i%3])
     }
   }
 
-  // The stalled taxi fills the large cover footprint in the arrivals lane.
-  function taxi(b) {
-    const { x, z, w, h, d } = b
-    const yellow = 0x8a6a1c
-    box('paint', x, .72, z, w, .82, d, yellow, .2)
-    box('paint', x-.38, 1.3, z, w-.86, .42, d-.04, yellow, .1)
-    box('glass', x-.38, 1.66, z, w-.98, .42, d-.1, 0xffffff, .09)
-    box('glass', x+w/2-.62, 1.35, z, .46, .46, d-.16, 0xffffff, .16)
-    box('paint', x-.45, h-.1, z, w-1.02, .19, d-.08, yellow, .09)
-    for (const u of [-w/2+.14, -.75, .6, w/2-.99]) box('paint', x+u, 1.66, z, .11, .46, d-.06, yellow, .03)
-    box('trim', x, .42, z, w+.05, .2, d+.02, 0x555555, .06)
-    box('trim', x-.4, h+.07, z, .55, .15, .3, 0x999999, .05)
-    for (const s of [-1,1]) {
-      for (const u of [-w*.31, w*.31]) {
-        const side = z + s*(d/2-.11)
-        rod('trim', [x+u, .4, side-.14*s], [x+u, .4, side+.14*s], .4, 0x1c1c1c, 16)
-        add('trim', new T.CircleGeometry(.4, 16).rotateY(s > 0 ? 0 : Math.PI).translate(x+u, .4, side+.14*s), 0x141414)
-        add('paint', new T.CircleGeometry(.22, 14).rotateY(s > 0 ? 0 : Math.PI).translate(x+u, .4, side+.145*s), 0x777770)
-      }
-      for (let i = 0; i < 12; i++) box('paint', x-1.2+i*.19, .98, z+s*(d/2+.004), .095, .095, .008, i%2 ? 0xbbbbaa : 0x111111)
-      for (const u of [-.9, .55]) box('trim', x+u, 1.2, z+s*(d/2+.012), .2, .04, .025, 0x999999, .01)
-      for (const u of [-w/2-.005, w/2+.005]) box('hazard', x+u, .86, z+s*(d/2-.3), .03, .13, .24, 0xffffff, .012)
-      box('hazard', x+w*.36, .92, z+s*(d/2+.008), .2, .08, .014, 0xffffff)
-    }
-    for (let i = 0; i < 4; i++) box('trim', x+w/2+.008, .55+i*.09, z, .012, .045, d*.42, 0x888888)
-  }
+  washing(add, rod, [-21.02, 2.75, 1.4], [-17.48, 2.62, 1.6])
 
   let house = 0
   for (const [i, b] of boxes.entries()) {
     if (b.kind === 'lodge') building(b, house++)
     else if (b.kind === 'curb') (Math.max(b.w, b.d) > 12 ? parapet : barrier)(b)
     else if (b.kind === 'bin') {
-      if (b.w > 4.4 && b.h > 2 && b.z > 16) taxi(b)
+      if (b.w > 4.4 && b.h > 2 && b.z > 16) tarpedCart(b, add, rod)
       else if (b.tone === 1) crates(b)
       else if (b.tone === 2 && b.h < 1.6) blocks(b)
       else skip(b, i)
@@ -501,6 +495,12 @@ export function buildBlackout(group, quality = 'medium') {
       rod('trim', [x+Math.cos(a)*.14, y+.07, z+Math.sin(a)*.14], [x+Math.cos(a)*.07, y-.12, z+Math.sin(a)*.07], .008, 0xffffff, 4)
     }
     rod('trim', [x, y+.18, z], [x, y+.34, z], .025, 0xffffff)
+    // Out in the open the emergency lamp stands on its own post, weighted with a block.
+    if (l.pole) {
+      rod('iron', [x+.34, 0, z], [x+.32, y+.34, z], .045, 0x5c5850, 8)
+      rod('trim', [x+.32, y+.34, z], [x, y+.34, z], .022, 0xffffff)
+      box('concrete', x+.34, .09, z, .46, .18, .46, 0x6a665e, .04)
+    }
   }
 
   // Sagging service cables strung between roofs.
@@ -527,13 +527,14 @@ export function buildBlackout(group, quality = 'medium') {
     geometry.computeBoundingSphere()
     const mesh = new T.Mesh(geometry, mats[key])
     mesh.name = 'Rain District / ' + key
-    mesh.castShadow = !['lamp','candle','hazard','glass'].includes(key)
+    mesh.castShadow = !['lamp','candle','glass','room'].includes(key)
     mesh.receiveShadow = mesh.material.isMeshStandardMaterial
     mesh.matrixAutoUpdate = false
     root.add(mesh)
   }
   for (const [key, mat] of Object.entries(mats)) if (!batches.has(key)) mat.dispose()
   group.add(root)
+  buildProps(group)
 
   // Halos around the fixtures and soft cones of lit rain below them: two draws.
   const glow = new T.ShaderMaterial({
@@ -563,11 +564,9 @@ export function buildBlackout(group, quality = 'medium') {
   cone.userData.skipDeckReflection = true
   group.add(cone)
 
-  // Dynamic lights: four follow the lamps nearest the eye (avatars, wet glints), one is the taxi's hazards.
+  // Dynamic lights follow the four lamps nearest the eye (avatars, wet glints).
   const pool = Array.from({ length: 4 }, () => new T.PointLight(0xff8a2a, 0, 9, 2))
-  const hazardLight = new T.PointLight(0xff8c10, 0, 7, 2)
-  hazardLight.position.set(1.6, 1, 19.6)
-  group.add(...pool, hazardLight)
+  group.add(...pool)
   const real = lamps.filter(l => l.fixture)
   // Unlit lamps lose their bulb and haze. Merged meshes, so rewrite their ranges.
   const bulbColor = /** @type {T.Mesh} */ (root.getObjectByName('Rain District / lamp')).geometry.attributes.color
@@ -614,9 +613,6 @@ export function buildBlackout(group, quality = 'medium') {
         light.intensity = 10 * l.power * Math.min(1, (edge-d2)/(edge*.35+1))
       })
     }
-    const on = time % 1.05 < .52
-    mats.hazard.color.setRGB(on ? 4 : .12, on ? 1.5 : .045, on ? .1 : .005)
-    hazardLight.intensity = on ? 7 : 0
     mats.candle.color.setScalar(.92 + .09*Math.sin(time*9.7) + .06*Math.sin(time*23.3))
   }
 }

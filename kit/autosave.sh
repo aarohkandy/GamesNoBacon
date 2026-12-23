@@ -6,7 +6,7 @@ R=/Users/aaroh/gamebacon/GamesNoBacon K=/Users/aaroh/gamebacon/kit B=full-games
 save() {
   cd "$R" || return 1
   [ "$(git branch --show-current)" = "$B" ] || { echo "SAVE FAILED: not on $B"; return 1; }
-  mkdir -p kit && rsync -a --exclude out --exclude '.slot*' --exclude __pycache__ "$K/" kit/
+  mkdir -p kit && rsync -a --exclude out --exclude dump --exclude .queue --exclude .farm-ok --exclude '.slot*' --exclude __pycache__ "$K/" kit/
   git add -A || { echo "SAVE FAILED: git add"; return 1; }
   git diff --cached --quiet || {
     big=$(git diff --cached --name-only --diff-filter=AM -z | xargs -0 stat -f '%z %N' 2>/dev/null | awk '$1>50000000')

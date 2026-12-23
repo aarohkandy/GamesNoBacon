@@ -2,10 +2,13 @@
 """farm.py: run captures, video, Blender bakes and bot sims on the render box, not the Mac.
   farm.py shot <game> -- <capture command>        farm.py shot crosswind -- node scripts/_shot-weapons.js vector
   farm.py clip <game> <driver.mjs> <out.mp4> [--seconds 10] [--size 1280x720]
-  farm.py bake <script.py|file.blend> [more.py] [-- script args]
+  farm.py bake <script.py|file.blend> [more.py] [-- script args]   (Blender 5.3 + MPFB, all 80 cores,
+      downloads/mpfb and downloads/polyhaven-* are there at their Mac paths)   e.g. farm.py bake kit/humans/humans.py -- NAME
   farm.py sim  <game> --seeds 1-64 -- node scripts/matches.js {seed} 4
   farm.py setup --box NAME                       once per new box
-Options (before --): --out DIR, --no-build (server copy has no dist, so only if your script builds itself), --timeout SECONDS, --box NAME, --cores N (default 8).
+Options (before --): --out DIR, --no-build (server copy has no dist, so only if your script builds itself), --timeout SECONDS, --box NAME, --cores N (default 8), --scale F.
+Pages render at --scale 0.667 device pixels: same layout and click points, a 1440x810 shot comes back 960x540.
+Use --scale 1 when you must judge fine detail (about twice as slow).
 SERVER FRAMES ARE FOR LOOKS AND LAYOUT ONLY (software WebGL on CPU). They say NOTHING about Mac frame rate.
 Your command runs in the game folder on a fresh copy of the Mac's working tree, at the SAME absolute paths,
 so scripts in your scratchpad work unchanged; do not wrap them in slot.py. playwright launches are redirected
@@ -35,11 +38,18 @@ SHIM = r"""// redirect every playwright launch to the box's own Chromium and sof
 const Module = require('module'), load = Module._load, gl = process.env.FARM_GL.split(' ')
 const fix = o => ({ ...o, channel: undefined, executablePath: process.env.FARM_CHROME,
   args: [...(o.args || []).filter(a => !/--use-angle|--use-gl|--enable-gpu|swiftshader/.test(a)), ...gl] })
+// same CSS layout and click coordinates, fewer device pixels: software GL cost is per pixel
+const k = +process.env.FARM_SCALE, small = (o = {}) => o.viewport === null ? o : { ...o, deviceScaleFactor: (o.deviceScaleFactor || 1) * k }
 Module._load = function (...a) {
   const m = load.apply(this, a), c = m && typeof m === 'object' && m.chromium
   if (c && c.launch && !c.__farm) {
     const launch = c.launch.bind(c), persist = c.launchPersistentContext.bind(c)
-    c.__farm = true; c.launch = (o = {}) => launch(fix(o)); c.launchPersistentContext = (d, o = {}) => persist(d, fix(o))
+    c.__farm = true; c.launchPersistentContext = (d, o = {}) => persist(d, small(fix(o)))
+    c.launch = async (o = {}) => {
+      const b = await launch(fix(o)), page = b.newPage.bind(b), ctx = b.newContext.bind(b)
+      b.newPage = o => page(small(o)); b.newContext = o => ctx(small(o))
+      return b
+    }
   }
   return m
 }
@@ -139,25 +149,29 @@ def arc(path):
 
 
 def externals(cmd, cwd):
-    """Files the command names that the sync does not carry (scratchpad scripts and their neighbours)."""
+    """What the sync does not carry: files and folders the command names, scripts beside them, what they import."""
     named = re.findall(r"/(?:private|tmp|Users)/[^\s'\"]+", " ".join(cmd)) + [os.path.join(cwd, t) for t in cmd]
-    files = set()
-    for p in named:
-        p = os.path.realpath(p)
-        synced = inside(p, REPO) or inside(p, os.path.join(GB, "kit"))
-        if synced or not os.path.isfile(p):
+    script = (".mjs", ".js", ".cjs", ".py", ".json", ".sh", ".ts")
+    files, todo = set(), []
+    for p in map(os.path.realpath, named):
+        if inside(p, REPO) or inside(p, os.path.join(GB, "kit")) or p in (GB, "/private", "/private/tmp"):
+            continue
+        if os.path.isdir(p) and (inside(p, GB) or inside(p, "/private")):
+            todo += [os.path.join(d, n) for d, _, names in os.walk(p) for n in names if "node_modules" not in d]
+        elif os.path.isfile(p):
+            todo.append(p)
+            d = os.path.dirname(p)
+            if d != GB:
+                todo += [e.path for e in os.scandir(d) if e.name.endswith(script) and e.is_file() and e.stat().st_size < 3e5]
+    while todo:
+        p = os.path.realpath(todo.pop())
+        if p in files or not os.path.isfile(p) or inside(p, REPO) or inside(p, os.path.join(GB, "kit")):
             continue
         files.add(p)
-        m = re.match(r"(.*/scratchpad)/", p)
-        root = m.group(1) if m else os.path.dirname(p)
-        if root == GB:
-            continue
-        for d, dirs, names in os.walk(root):
-            dirs[:] = [x for x in dirs if x != "node_modules" and d[len(root):].count(os.sep) < 3]
-            for n in names:
-                f = os.path.join(d, n)
-                if n.endswith((".mjs", ".js", ".cjs", ".py", ".json", ".sh", ".ts")) and os.path.isfile(f) and os.path.getsize(f) < 3e5:
-                    files.add(f)
+        if p.endswith(script) and os.path.getsize(p) < 3e5:
+            text = open(p, errors="replace").read()
+            todo += [os.path.join(os.path.dirname(p), r)
+                     for r in re.findall(r"""['"`]((?:\.{1,2}|/private|/tmp)/[^'"`\n$]+)['"`]""", text)]
     return files
 
 
@@ -169,38 +183,51 @@ def remote_url():
         return None
 
 
-def sync(box):
+def sync(box, game):
     url = remote_url()
     if url:  # the box pulls what GitHub already has; rsync then only sends what differs
         ssh(box, f"""M=$HOME/gamesnobacon/mirror/GamesNoBacon; mkdir -p $M && cd $M || exit 0
+exec 8>$HOME/gamesnobacon/lock/git; flock -n 8 || exit 0
 [ -d .git ] || {{ git init -q && git remote add origin {shlex.quote(url)}; }}
-[ -n "$(find .git/FETCH_HEAD -mmin -5 2>/dev/null)" ] && exit 0
+[ -n "$(find .git/FETCH_HEAD -mmin -10 2>/dev/null)" ] && exit 0
 git fetch -q --depth 1 origin full-games || exit 0
 [ "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse -q --verify HEAD)" ] || git checkout -qf FETCH_HEAD""")
-    skip = "node_modules dist .git test-results artifacts Gameplay .cache handoff __pycache__ .DS_Store".split()
+    skip = "node_modules dist .git test-results artifacts .cache __pycache__ .DS_Store out .slot* .queue face-test".split()
     base = ["rsync", "-az", "--delete", "-e", shlex.join(SSH)] + [f"--exclude={x}" for x in skip]
-    for src, name, extra in ((REPO, "GamesNoBacon", ["--exclude=/kit"]),
-                             (os.path.join(GB, "kit"), "kit", ["--exclude=out", "--exclude=.slot*", "--exclude=face-test"])):
-        for n in range(3):
-            r = run(base + extra + [src + "/", f"{box}:gamesnobacon/mirror/{name}/"], stdout=subprocess.DEVNULL)
-            if r.returncode in (0, 23, 24):  # 23/24: a file changed or vanished while agents edit the tree
-                break
-            time.sleep(3)
-        else:
-            die("rsync failed: " + r.stderr.decode(errors="replace")[-400:])
+    ssh(box, f"mkdir -p ~/gamesnobacon/mirror/{{GamesNoBacon/{game},kit}}")
+    push(box, base, os.path.join(REPO, game), "GamesNoBacon/" + game)
+    push(box, base, os.path.join(GB, "kit"), "kit")
 
 
-def shared_sync(box):
-    """One sync at a time; a job that queued behind a sync which started after it asked just uses that one."""
+def push(box, rsync, src, name):
+    for n in range(3):
+        r = run(rsync + [src + "/", f"{box}:gamesnobacon/mirror/{name}/"], stdout=subprocess.DEVNULL)
+        if r.returncode in (0, 23, 24):  # 23/24: a file changed or vanished while agents edit the tree
+            return
+        time.sleep(3)
+    die("rsync failed: " + r.stderr.decode(errors="replace")[-400:])
+
+
+def sync_assets(box, _):
+    """Blender inputs (MPFB data, Poly Haven scans). Only named folders: downloads/ also holds the ssh config."""
+    ssh(box, "mkdir -p ~/gamesnobacon/mirror/{downloads,kit/humans/out}")
+    push(box, ["rsync", "-az", "-e", shlex.join(SSH)], os.path.join(GB, "kit", "humans", "out"), "kit/humans/out")
+    for d in glob.glob(os.path.join(GB, "downloads", "*")):
+        name = os.path.basename(d)
+        if name == "mpfb" or name.startswith(("polyhaven", "blackwater")):
+            push(box, ["rsync", "-az", "--delete", "-e", shlex.join(SSH), "--exclude=*.zip", "--exclude=__pycache__"], d, "downloads/" + name)
+
+
+def shared_sync(box, what, arg):
+    """One upload at a time per game; a job that queued behind one that began after it asked just uses that one."""
     asked = time.time()
-    with open(os.path.join(HERE, ".slot-farm-" + box), "a+") as lock:
+    with open(os.path.join(HERE, f".slot-farm-{box}-{arg}"), "a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         lock.seek(0)
         if float(lock.read() or 0) >= asked:
             return
         began = time.time()
-        ssh(box, "mkdir -p ~/gamesnobacon/{mirror,jobs,lock}")
-        sync(box)
+        what(box, arg)
         lock.seek(0)
         lock.truncate()
         lock.write(str(began))
@@ -232,7 +259,8 @@ def main():
     cut = argv.index("--") if "--" in argv else len(argv)
     head, tail = argv[:cut], argv[cut + 1:]
     opt = {"--out": None, "--timeout": "1800" if mode in ("bake", "sim") else "900", "--box": next(iter(BOXES)),
-           "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None, "--cores": "8"}
+           "--seconds": "10", "--size": "1280x720", "--seeds": "1-16", "--jobs": None, "--cores": "8",
+           "--scale": "0.6667"}
     build, pos = True, []
     while head:
         a = head.pop(0)
@@ -254,7 +282,7 @@ def main():
         wake(box)
         for step in (SETUP, None, BROWSER):
             if step is None:
-                sync(box)
+                sync(box, "crosswind")
             elif ssh(box, step, out=None).returncode:
                 die("setup failed")
         print(f"farm: {box} ready")
@@ -293,15 +321,16 @@ def main():
     lines = [f"cd {shlex.quote(cwd)}",
              "export PATH=$HOME/gamesnobacon/tools/node/bin:$PATH",
              "export FARM_CHROME=$(ls $HOME/gamesnobacon/pw/chromium-*/chrome-linux64/chrome | sort -V | tail -1)",
-             f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs LP_NUM_THREADS={cores}"]
+             f"export FARM_GL={shlex.quote(GL)} NODE_OPTIONS=--require=/private/farm/shim.cjs LP_NUM_THREADS={cores} FARM_SCALE={float(opt['--scale'])}"]
     if mode in ("shot", "clip"):  # queue for a free block of cores, then pin everything to it
         lines.append(f"""while :; do for ((i=0;i<{ncores // cores};i++)); do exec 9>$HOME/gamesnobacon/lock/cpu{cores}_$i
   flock -n 9 && break 2; done; sleep 1; done; taskset -pc $(({first}+i*{cores}))-$(({first}+i*{cores}+{cores - 1})) $$ >/dev/null""")
     if build:
         lines.append("npm run --silent --if-present build || exit 90")
     if mode == "bake":
-        lines.append(f"export BLENDER_USER_RESOURCES={J}/blender")
-        lines.append(f"{BLENDER} -b --factory-startup " + shlex.join(cmd))
+        # the MPFB add-on lives in this user folder; each job gets its own writable copy
+        lines.append(f"cp -r {shlex.quote(GB)}/downloads/mpfb/blender-user {J}/blender 2>/dev/null; export BLENDER_USER_RESOURCES={J}/blender")
+        lines.append(f"{BLENDER} -b " + shlex.join(cmd))
     elif mode == "sim":
         lo, _, hi = opt["--seeds"].partition("-")
         seeds = range(int(lo), int(hi or lo) + 1)
@@ -330,8 +359,12 @@ def main():
         add("private/farm/clip.mjs", CLIP.encode())
         add("job.sh", ("\n".join(lines[:-1]) + "\n" + lines[-1] + "\nrc=$?\n" + f"echo $rc > {J}/rc\n").encode())
 
-    shared_sync(box)
     game_dir = os.path.relpath(cwd, REPO)
+    ssh(box, "mkdir -p ~/gamesnobacon/{mirror,jobs,lock}")
+    for g in [game_dir] if game_dir != "." else ["crosswind", "parallax", "afterlight"]:
+        shared_sync(box, sync, g)
+    if mode == "bake":
+        shared_sync(box, sync_assets, "assets")
     prep = f"""set -e; B=$HOME/gamesnobacon; J={J}
 find $B/jobs -mindepth 1 -maxdepth 1 -mmin +720 -exec rm -rf {{}} +
 export PATH=$B/tools/node/bin:$PATH
@@ -390,6 +423,9 @@ sleep .2; tail -n 120 $J/log; echo; cat $J/rc 2>/dev/null || echo 124"""
         print("got", p)
     if len(got) > 40:
         print(f"... and {len(got) - 40} more")
+    os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
+    with open(os.path.join(HERE, "out", "farm.log"), "a") as f:  # one line per job: when, rc, timings, command
+        f.write(f"{job} {box} rc={rc} sync={t1 - t0:.0f}s run={t2 - t1:.0f}s files={len(got)} {mode} {' '.join(pos[:1])} :: {shlex.join(cmd)}\n")
     state = "ok" if rc == 0 else "TIMED OUT" if rc == 124 else f"FAILED ({rc}), job kept at {box}:~/gamesnobacon/jobs/{job}"
     print(f"farm: {state}; sync {t1 - t0:.1f}s, run {t2 - t1:.1f}s, fetch {time.time() - t2:.1f}s, {len(got)} files. "
           "Server frames say nothing about Mac frame rate.")

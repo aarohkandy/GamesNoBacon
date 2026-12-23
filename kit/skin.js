@@ -1044,10 +1044,10 @@ export function createLanternRig(parent, { head = V(0, 1.6, 0), facing = V(0, 0,
   }
   if (city) { // the key goes pale, weak and nearly frontal; both edges get a cool rim
     key.color.set(0xd9dee6)
-    key.intensity = 2.3 * intensity
+    key.intensity = 2.7 * intensity
     key.angle = .3; key.penumbra = 1
     key.shadow.radius = 9
-    place(key, .42, 1.15, .42)
+    place(key, .66, 1.15, .5)
     rim.color.set(0x5b93c4); rim.intensity = 1.7 * intensity
     const other = place(new THREE.SpotLight(0x6fa8b8, 1.15 * intensity, 4, .4, .9, 2), 2.3, 1.0, .12)
     extras.push(other)

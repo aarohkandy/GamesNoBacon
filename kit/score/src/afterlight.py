@@ -97,9 +97,10 @@ class Piece:
         for bar in range(first, last):
             bass, upper = CHORDS[bar]
             beat = (bar + shift) * 3
-            self.key(beat, bass, 3.2, vel)
+            self.key(beat, bass, 2.9, vel)
             for k, note in enumerate(upper):
-                self.key(beat + 1 + k * arpeggio, note, 2.4 - k * .3, vel - .07)
+                # the pedal lifts at the barline, so one bar's harmony does not smear into the next
+                self.key(beat + 1 + k * arpeggio, note, 1.75 - k * arpeggio, vel - .07)
 
     def done(self, name, lufs):
         e.export(GAME, name, self.mix.render(rt=2.9, dark=3600), lufs)
@@ -113,7 +114,7 @@ def whole():
         p.key(beat, note, 4, v)
     p.chords(0, 16, .29, shift=2)
     p.bow(A + B + C + D, shift=6)
-    for beat, note, v in [(10.6, 'D5', .2), (11.4, 'C5', .17), (22.5, 'A4', .2), (34.5, 'C#5', .18),
+    for beat, note, v in [(10.6, 'D5', .2), (11.4, 'C5', .17), (22.5, 'A4', .2), (34.5, 'E5', .18),
                           (46.0, 'F#4', .2), (46.7, 'A4', .18), (47.5, 'D5', .22)]:
         p.key(beat + 6, note, 3, v)  # the piano answers in the gaps
     p.done('dawn', -20)
@@ -123,7 +124,7 @@ def title():
     p = Piece(16, 2)
     p.key(0, 'D2', 8, .22)
     for beat, note, v in [(1, 'A3', .22), (2, 'A3', .26), (3, 'A3', .32), (4, 'F4', .42), (6, 'E4', .3)]:
-        p.key(beat, note, 3, v)
+        p.key(beat, note, 2 if note == 'F4' else 3, v)
     p.key(4.6, 'A#2', 5, .16)
     p.bow([(x[0], x[1], x[2], x[3] * .9) for x in A[:5]], shift=18)
     p.key(18, 'D2', 9, .18)
@@ -139,7 +140,7 @@ def rain():
     for beat, note, beats, v in [
             (0, 'G2', 9, .2), (1, 'D4', 3, .24), (2, 'E4', 3, .22), (3, 'C4', 5, .2),
             (12, 'A2', 8, .18), (13, 'A3', 7, .22),
-            (24, 'A#1', 9, .2), (25.5, 'F4', 4, .24), (28, 'E4', 6, .17),
+            (24, 'A#1', 9, .2), (25.5, 'F4', 2.4, .24), (28, 'E4', 6, .17),
             (39, 'D2', 8, .17), (40, 'D5', 3, .16), (41, 'E5', 3, .15), (42, 'C5', 6, .14)]:
         p.key(beat, note, beats, v)
     p.done('rain', -25)
@@ -184,7 +185,7 @@ def tension():
                           (43, 'E4', .15)]:
         p.key(beat, note, 2.5, v)
     for beat in (0, 24):
-        p.key(beat, 'D1', 8, .25)
+        p.key(beat, 'D2', 8, .22)
     p.done('tension', -23)
 
 
@@ -193,21 +194,16 @@ def storm():
     p.bow([(0, 'D2', 5.6, .55), (6, 'A#2', 3.8, .72), (10, 'A2', 6, .5)], swell=.6, vib=10)
     p.bow([(18, 'C2', 5.6, .56), (24, 'G#2', 3.8, .74), (28, 'G2', 7, .48)], swell=.6, vib=10)
     p.bow([(36, 'D2', 10.5, .5)], swell=.7, vib=12)
-    for beat, note, v in [(0, 'D1', .5), (6, 'A#0', .45), (18, 'C1', .5), (24, 'G#1', .42), (36, 'D1', .4)]:
-        p.key(beat, note, 8, v, gain=.8)
-        p.key(beat + .04, e_up(note), 7, v * .7, gain=.6)
+    for beat, note, v in [(0, 'D2', .5), (6, 'A#1', .45), (18, 'C2', .5), (24, 'G#1', .42), (36, 'D2', .4)]:
+        p.key(beat, note, 8, v, gain=.9)
     for beat, note in [(14, 'F4'), (15.2, 'E4'), (33, 'D#4'), (34.2, 'D4')]:
         p.key(beat, note, 3, .26)
     p.done('storm', -21)
 
 
-def e_up(note):
-    return note[:-1] + str(int(note[-1]) + 1)
-
-
 def hush():
     p = Piece(19, 8)
-    for beat, note, beats, v in [(1, 'A3', 8, .2), (13, 'F4', 8, .22), (16, 'E4', 8, .16),
+    for beat, note, beats, v in [(1, 'A3', 8, .2), (13, 'F4', 2.8, .22), (16, 'E4', 8, .16),
                                  (29, 'D3', 10, .14), (41, 'D4', 6, .14), (43, 'A2', 9, .12)]:
         p.key(beat, note, beats, v)
     p.done('hush', -27)

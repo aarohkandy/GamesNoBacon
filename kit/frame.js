@@ -1,6 +1,7 @@
 // frame.js: temporal anti-aliasing + upscaling + sharpening + dynamic resolution (three r187, WebGL2).
 // With kit/lens.js:  lens.use(createFrame(renderer))  and nothing else. Keep renderer.autoClear=false, antialias:false.
-// createFrame(renderer, {scale:'auto'|0.5..1, target:12 (ms), sharpness:0..1, fx:true})
+// createFrame(renderer, {scale:'auto'|0.5..1, target:12 (ms), sharpness:0..1, fx:true, bias:-.5 texture mip bias})
+// Call it before materials compile: the bias (sharper textures under jitter) is written into three's shader chunks.
 // Own post chain:  const {width,height} = frame.begin(scene, camera, outW, outH)  // jitters; hides additive fx
 //   render scene into your width x height target (needs a depthTexture; MSAA samples are fine)
 //   const out = frame.resolve(target, {ao, overlay, overlayCamera})  // out: outW x outH linear HDR render target
@@ -149,11 +150,21 @@ void main(){
   gl_FragColor=vec4((vNow.xy/vNow.w-vWas.xy/vWas.w)*.5,vWas.w,1.);
 }`
 
+const CHUNKS = ['map_fragment', 'normal_fragment_maps', 'roughnessmap_fragment']
+const original = CHUNKS.map(n => THREE.ShaderChunk[n])
+// lower render resolution picks blurrier mips; pull them back, the temporal filter removes the extra shimmer
+function sharpTextures(bias) {
+  CHUNKS.forEach((n, i) => {
+    THREE.ShaderChunk[n] = !bias ? original[i]
+      : original[i].replace(/texture2D\( (map|normalMap|roughnessMap), (\w+) \)/g, `texture2D( $1, $2, ${bias.toFixed(2)} )`)
+  })
+}
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
 
 export function createFrame(renderer, options = {}) {
-  const opt = { scale: 'auto', target: 12, sharpness: .55, fx: true, ...options }
+  const opt = { scale: 'auto', target: 12, sharpness: .55, fx: true, bias: -.5, ...options }
+  sharpTextures(opt.bias)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
   const quad = new THREE.Mesh(geometry)
@@ -170,7 +181,7 @@ export function createFrame(renderer, options = {}) {
   const resolveMat = shader(RESOLVE, {
     tColor: value(null), tDepth, tVel: value(null), tHist: value(null), tAO: value(null),
     inSize: value(inSize), outSize: value(outSize), jitter: value(jitter), clip: value(clip),
-    reproj: value(reproj), blend: value(1), useAO: value(0), show: value(opt.debug ? 1 : 0)
+    reproj: value(reproj), blend: value(1), useAO: value(0), show: value(0)
   })
   const outputMat = shader(OUTPUT, {
     tMap: value(null), tDepth, tOver: value(null), texel: value(new THREE.Vector2()), jitter: value(jitter),
@@ -421,6 +432,7 @@ export function createFrame(renderer, options = {}) {
     begin, resolve,
     get scale() { return scale },
     set sharpness(v) { outputMat.uniforms.sharpness.value = v },
+    set debug(v) { resolveMat.uniforms.show.value = v ? 1 : 0 }, // red = object motion, green = history rejected, blue = speed
     setScale(v) {
       level = v === 'auto' ? 2 : -1
       scale = v === 'auto' ? LEVELS[2] : v
@@ -430,6 +442,7 @@ export function createFrame(renderer, options = {}) {
       for (const t of history ?? []) t.dispose()
       out?.dispose(); velocity?.dispose(); over?.dispose()
       history = out = velocity = over = null
+      sharpTextures(0)
       geometry.dispose(); resolveMat.dispose(); outputMat.dispose()
       for (const p of proxies.values()) { p.material.dispose(); motion.remove(p) }
       for (const b of bones.values()) b.texture.dispose()

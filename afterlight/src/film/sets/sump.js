@@ -10,7 +10,7 @@ const EDGE = -1.4;           // where the floor stops and the pit begins
 const BACK = -5.8, SIDE = 5.6, FRONT = 6.2;
 const WATER = -.6;           // surface at +0 m; by +0.9 m (02:10) it is just over the plates
 const RISE = .73;            // shown metres per port metre, so the people never wade past the boot
-const MODELS = ['Barrel_01', 'wooden_crate_02', 'wooden_bucket_01'];
+const MODELS = ['Barrel_01', 'wooden_crate_02'];
 
 export default async function sump(kit) {
   L.commonMaterials(kit);
@@ -29,7 +29,7 @@ export default async function sump(kit) {
   kit.pbr('floor', 'rusty_metal_02', 1.35, { color: 0x6a665e, roughness: .65, metalness: .3, normal: 1.3 });
   L.wet(kit.materials.floor, { time }, null, { puddles: .85, rain: .12 });
   // Only the ironwork, timber and barrels throw shadows worth a second draw.
-  for (const name of ['plate', 'brass', 'tar', 'rope', 'burlap']) kit.materials[name].userData.noShadow = true;
+  for (const name of ['plate', 'brass', 'tar']) kit.materials[name].userData.noShadow = true;
 
   const rivet = new T.SphereGeometry(.022, 5, 3);
   const at = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
@@ -38,7 +38,7 @@ export default async function sump(kit) {
   batch.add('brick', box(SIDE * 2, 9, .3), { p: [0, 2.3, BACK - .15], tint: 0xb4aaa4 });
   batch.add('brick', box(SIDE * 2, 9, .3), { p: [0, 2.3, FRONT + .15], tint: 0x8a807a });
   for (const s of [-1, 1]) batch.add('brick', box(.3, 9, FRONT - BACK), { p: [s * (SIDE + .15), 2.3, (FRONT + BACK) / 2], tint: 0xa49a94 });
-  batch.add('tar', box(SIDE * 2, .2, FRONT - BACK), { p: [0, 6.6, (FRONT + BACK) / 2] });
+  batch.add('iron', box(SIDE * 2, .2, FRONT - BACK), { p: [0, 6.6, (FRONT + BACK) / 2] });
 
   // A run of riveted plates from `a` along `dir`, facing `out`.
   function dado(a, dir, out, length, turn, low, rows) {
@@ -82,7 +82,7 @@ export default async function sump(kit) {
       for (const [dx, dz] of [[.08, .08], [1.32, .08], [.08, 1.17], [1.32, 1.17]]) batch.add('plate', rivet, { p: [x + dx, .002, z + dz] });
     }
   }
-  batch.add('tar', box(SIDE * 2, .06, .24), { p: [0, -.06, EDGE + .26] });
+  batch.add('iron', box(SIDE * 2, .06, .24), { p: [0, -.06, EDGE + .26], tint: 0x202020 });
   for (let x = -SIDE; x < SIDE; x += .075) batch.add('plate', box(.028, .05, .24), { p: [x, -.025, EDGE + .26] });
   batch.add('girder', box(SIDE * 2, .16, .14), { p: [0, -.05, EDGE + .07] });
 
@@ -245,7 +245,7 @@ export default async function sump(kit) {
   const profile = [[0, 0], [.044, 0], [.051, .008], [.051, .105], [.055, .11], [.051, .114], [.046, .108], [.046, .012], [0, .012]];
   batch.add('mug', new T.LatheGeometry(profile.map(p => new T.Vector2(...p)), 28), { p: MUG.toArray(), keepUV: true });
   batch.add('mug', new T.TorusGeometry(.03, .009, 8, 18, PI * 1.15), { p: [MUG.x + .05, MUG.y + .058, MUG.z], r: [0, 0, -PI * .575] });
-  batch.add('tar', new T.CircleGeometry(.046, 24).rotateX(-PI / 2), { p: [MUG.x, MUG.y + .07, MUG.z] });
+  batch.add('iron', new T.CircleGeometry(.046, 24).rotateX(-PI / 2), { p: [MUG.x, MUG.y + .07, MUG.z], tint: 0x302418 });
 
   // The fitter's bench, mid-job.
   const B = V(-2.55, .86, -.55);
@@ -256,11 +256,8 @@ export default async function sump(kit) {
   batch.add('plate', new T.TorusGeometry(.045, .016, 6, 12, PI * 1.5), { p: [B.x - .46, .875, B.z + .162], r: [PI / 2, 0, 2.6] });
   batch.add('brass', cyl(.055, .065, .13, 14), { p: [B.x + .18, .925, B.z - .12] });
   rod(batch, 'brass', [B.x + .18, .98, B.z - .12], [B.x + .34, 1.1, B.z - .08], .008);
-  batch.add('burlap', box(.3, .025, .2), { p: [B.x + .2, .875, B.z + .14], r: [0, .5, .03] });
   batch.add('oxide', box(.22, .045, .29), { p: [B.x - .3, .885, B.z - .1], r: [0, -.35, 0] });   // the log book
-  for (let i = 0; i < 4; i++) batch.add('burlap', new T.TorusGeometry(.17 - i * .012, .019, 6, 22), { p: [B.x + .05, .29 + i * .03, B.z], r: [PI / 2, 0, 0] });
 
-  batch.model(models.wooden_bucket_01, { p: [-1.85, 0, -.95], r: [0, .8, 0] });
   batch.model(models.Barrel_01, { p: [-4.4, 0, -.7], tint: 0x8a807a });
   batch.model(models.Barrel_01, { p: [-4.75, 0, .2], r: [0, 2, 0], tint: 0x706a64 });
   batch.model(models.wooden_crate_02, { p: [3.9, 0, -.75], r: [0, .25, 0] });
@@ -272,8 +269,7 @@ export default async function sump(kit) {
     rod(batch, 'iron', [(x + wallX) / 2, y + .42, (z + wallZ) / 2], [wallX, y, wallZ], .016);
     rod(batch, 'iron', [x, y + .42, z], [x, y + .2, z], .008);
     const lamp = L.lantern(kit, batch, group, [x, y, z], options);
-    lamp.glow.scale.setScalar(.55);
-    lamp.glow.material.opacity = .35;
+    lamp.glow.visible = false;   // no painted halo: the lens bloom is glow enough, and it costs a draw
     return lamp;
   };
   const practicals = [
@@ -281,7 +277,11 @@ export default async function sump(kit) {
     hang(-4.5, 2.25, -.9, -SIDE, -.9, { power: 27, distance: 13 }),
     hang(4.5, 2.15, -.3, SIDE, -.3, { power: 18, distance: 11 }),
   ];
+  for (const scene of Object.values(models)) scene.traverse(o => { if (o.isMesh) o.material.userData.noShadow = true; });
+  for (const name of ['staff', 'mug']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
+  // The fixed ironwork gives no shadow worth drawing twice; the wheel and the bench do.
+  for (const o of group.children) if (['girder', 'oxide', 'iron'].includes(o.name)) o.castShadow = false;
   L.blockers(kit, group, [
     [SIDE * 2, 9, .3, 0, 2.3, BACK - .15], [SIDE * 2, 9, .3, 0, 2.3, FRONT + .15],
     [.3, 9, FRONT - BACK, -SIDE - .15, 2.3, (FRONT + BACK) / 2], [.3, 9, FRONT - BACK, SIDE + .15, 2.3, (FRONT + BACK) / 2],
@@ -316,7 +316,7 @@ export default async function sump(kit) {
 
   // Black water in the pit, mirroring the lamps and the wheel.
   const low = kit.quality === 'low';
-  const mirror = L.createMirror(kit, WATER, low ? 384 : 560, low ? 216 : 315);
+  const mirror = L.createMirror(kit, WATER, low ? 320 : 448, low ? 180 : 252);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .14 })));
   const lampColors = lampSet.lampCol.value.map(c => c.clone());
   const water = L.createWater(kit, { y: WATER, size: 12.4, time, lamps: lampSet, mirror, fog, swell: .7, sky: [0x1d2124, 0x0b0d0f] });
@@ -324,20 +324,21 @@ export default async function sump(kit) {
   // Water thrown off the paddles where they go under.
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [W.x - 1.6, W.x + 1.6, W.z - .45, W.z + .45, WATER + .01], count: 160 });
   group.add(water, splashes);
-  // The reflection is redrawn every other frame and leaves out what the pit can never show:
-  // things on the floor, and the people until the water is over it.
-  const unseen = group.children.filter(o => ['floor', 'brass', 'tar', 'burlap', 'mug'].includes(o.name)).concat(face, needle);
+  // The reflection is redrawn every other frame. It only needs the walls, pipes, wheel and staff;
+  // the floor things and the people join once the water has come over the plates.
+  const tall = ['brick', 'plate', 'girder', 'iron', 'oxide', 'staff', 'bulb'];
+  const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water && o !== splashes);
   let flooded = false;
   const reflection = {
     render(scene, camera, hidden) {
-      const people = flooded ? [] : scene.children.filter(o => o.isGroup && o !== group && o.visible);
-      mirror.render(scene, camera, [...hidden, ...unseen, ...people]);
+      const dry = flooded ? [] : [...floorThings, ...scene.children.filter(o => o.isGroup && o !== group && o.visible)];
+      mirror.render(scene, camera, [...hidden, ...dry]);
     },
   };
 
   const hemi = new T.HemisphereLight(0x4a5e6a, 0x2a1e14, 1.1);
   // Window light, raking through the spokes so their shadows sweep the floor.
-  const sun = L.createSpotKey({ color: 0x9fb8cc, intensity: 90, distance: 16, angle: .72 });
+  const sun = L.createSpotKey({ color: 0x9fb8cc, intensity: 45, distance: 16, angle: .72, size: 512 });
   sun.position.set(WIN.x - .3, 3.45, -5.35);
   sun.target.position.set(.5, -.1, .2);
   const spill = new T.PointLight(0x7f9cb0, 7, 7, 2);
@@ -369,7 +370,7 @@ export default async function sump(kit) {
       fog.color.set(sky.fog); background.set(sky.fog);
       set.exposure = sky.exposure;
       // Lamps out by colour: index.js owns their intensity, and a hidden light would recompile.
-      for (const lamp of practicals) { lamp.light.color.set(sky.lamps ? L.WARM : 0); lamp.glow.visible = sky.lamps; }
+      for (const lamp of practicals) lamp.light.color.set(sky.lamps ? L.WARM : 0);
       lampSet.lampCol.value.forEach((c, i) => c.copy(lampColors[i]).multiplyScalar(sky.lamps ? 1 : 0));
       kit.materials.bulb.color.setRGB(...(sky.lamps ? [9, 4.6, 1.7] : [.2, .16, .12]));
     },
@@ -398,7 +399,7 @@ export default async function sump(kit) {
     walk: {
       floorY: 0,
       polygon: [[-3.4, -.95], [3.4, -.95], [3.4, 3.6], [-3.4, 3.6]],
-      blocks: [{ x: B.x - .3, z: B.z, r: .4 }, { x: B.x + .3, z: B.z, r: .4 }, { x: G.x, z: G.z, r: .25 }, { x: -1.85, z: -.95, r: .2 }],
+      blocks: [{ x: B.x - .3, z: B.z, r: .4 }, { x: B.x + .3, z: B.z, r: .4 }, { x: G.x, z: G.z, r: .25 }],
     },
   };
   return set;

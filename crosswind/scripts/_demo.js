@@ -6,7 +6,8 @@ const out = '/private/tmp/claude-501/s/579647489205/scratchpad/demo'
 const inspection = `
   import { createGame as demoGame, step as demoStep } from '../shared/game.js'
   import { visible as demoSees } from '../shared/physics.js'
-  let demo, last
+  let demo, last, seen = 0
+  const feed = () => { const fresh = demo.events.filter(e => e.n > seen); seen = demo.eventId; snapshot({ ...demo, events: fresh }) }
   const near = () => {
     const me = demo.players[0]
     return Math.min(99, ...demo.players.filter(p => p.alive && p.team !== me.team && demoSees(me.x, me.z, p.x, p.z, me.y + 1.5, p.y + 1.4))
@@ -14,14 +15,15 @@ const inspection = `
   }
   // Skip the walk: run the real simulation until player 0 meets an enemy.
   window.demoStart = (range) => {
-    for (let seed = 1; seed < 80; seed++) {
+    for (let seed = Number(window.demoSeed || 1); seed < 90; seed++) {
       demo = demoGame({ map: mapId, seed, level: 4, money: 6000 })
       demo.players[0].bot = true
       for (let i = 0; i < 2400 && demo.players[0].alive; i++) {
         demoStep(demo, new Map(), 1/30)
-        if (demo.phase === 'live' && demo.players[0].alive && near() < range) {
+        if (demo.phase === 'live' && demo.players[0].alive && near() < range && demo.remaining > 40 && demo.players[0].hp > 70) {
           welcome(demo, demo.players[0].id, false)
           window.holdInspection = true
+          seen = demo.eventId
           return { seed, i, near: near() }
         }
       }
@@ -30,11 +32,11 @@ const inspection = `
   window.demoFrame = () => {
     for (let k = 0; k < 2; k++) {
       demoStep(demo, new Map(), 1/30)
-      snapshot(demo)
+      feed()
     }
     renderer.draw(demo, demo.players[0], 1/15, { x: 0, y: 0 })
     hitfx.update(demo.players[0].yaw)
-    return { near: near(), alive: demo.players[0].alive }
+    return { near: near(), alive: demo.players[0].alive, phase: demo.phase }
   }
 `
 let browser, host
@@ -59,12 +61,15 @@ try {
   await page.locator('#loading').waitFor({ state: 'hidden', timeout: 600000 })
   console.log('load ms', Date.now() - t0)
   await page.screenshot({ path: out + '/menu.jpg', type: 'jpeg', quality: 93 })
-  console.log(JSON.stringify(await page.evaluate(() => window.demoStart(14))))
+  await page.addStyleTag({ content: '#toast{display:none!important}' })
+  console.log(JSON.stringify(await page.evaluate(() => window.demoStart(11))))
   mkdirSync(out + '/frames', { recursive: true })
   const count = Number(process.env.FRAMES || 150)
-  for (let i = 0; i < count; i++) {
+  let after = 0
+  for (let i = 0; i < count && after < 25; i++) {
     const s = await page.evaluate(() => window.demoFrame())
     await page.screenshot({ path: out + '/frames/' + String(i).padStart(4, '0') + '.jpg', type: 'jpeg', quality: 90, timeout: 120000 })
+    if (s.phase !== 'live' || !s.alive) after++
     if (i % 10 === 0) console.log(i, s.near.toFixed(1), s.alive, Math.round((Date.now() - t0) / 1000) + 's')
   }
 } finally {
