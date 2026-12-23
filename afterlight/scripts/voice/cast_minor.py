@@ -1,5 +1,10 @@
 # Minor roles: (voice description, reference passage). Invented voices only.
 MINOR = {
+ 'Loudspeaker': ("Man, 60, northern English. Slow, flat, official public announcement voice, tired.", "This is a public announcement. Residents of the lower streets should move to higher ground now."),
+ 'Woman': ("Woman, 45, northern English. Plain, worn out, direct.", "I've been queueing since before it got light, and I'm not going home without him."),
+ 'Boy': ("Boy, about ten, northern English. Small, matter of fact child's voice.", "You can have the end of the bed if you don't kick. My sister kicks."),
+ 'Bridge watchman': ("Man, 45, broad northern English. Strong shouting voice, rough.", "One at a time across the planks, and hold the rope. If you drop something, you leave it."),
+ 'Fishwife': ("Woman, 62, broad northern English. Hearty, raspy alto, a cook who has seen everything.", "Sit down before you fall down, love. There's stew, there's bread, and there's no arguing with either."),
  'Harbor master': ("Man, 55, northern English. Gravelly baritone, official radio manner, tired.", "All craft on the south channel, keep your running lights on and stay clear of the old tram cables until morning."),
  'Watchman': ("Man, 60, northern English. Wheezy, stubborn, decent night watchman.", "I've been on these stairs twenty year, and I've never once lost my keys. Count them if you like. Go on."),
  'Mrs Pike': ("Woman, 62, broad northern English. Hearty, raspy alto, a cook who has seen everything.", "Sit down before you fall down, love. There's stew, there's bread, and there's no arguing with either."),

@@ -3,7 +3,8 @@ CAST = {
     'Mara': "Woman, 34, soft northern English accent. Low-mid pitch, dry and slightly husky from night work. Quiet, specific, understated; holds feeling back.",
     'Teo': "Young man, 27, soft northern English accent. Light baritone with a rough edge. Quick, restless, warm, wears his heart on his sleeve.",
     'Sil': "Woman, 35, northern English accent. Warm husky alto, weathered by wind on a boat. Sharp, wry, tender underneath.",
-    'Ines': "Woman, 58, educated British accent, received pronunciation. Deep, measured, precise. Tired authority with old guilt under it.",
+    'Mum': "Woman, 41, warm low northern English accent, a pump fitter. Direct, plain, intimate.",
+    'Voss': "Woman, 58, educated British accent, received pronunciation. Deep, measured, precise. Tired authority with old guilt under it.",
     'Oda': "Woman, 48, plain northern English accent. Warm, earthy alto, a working pump fitter and a mother. Direct, affectionate, unshowy.",
 }
 # Reference passages (not game dialogue) so every model can hold one voice per character.

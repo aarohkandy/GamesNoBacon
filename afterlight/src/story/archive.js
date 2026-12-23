@@ -1,60 +1,60 @@
-// Each document changes a small, independent rescue. No document can certify
-// who opened the sea gate. That proof still lives in Oda's original ledger.
-// The first beat is on the way into the station. The second reaches the
-// courier's field record once the city has lived through the breach.
+// Each thing Mara took from the shelves changes one small rescue. The first
+// line of the pair is spoken on the way into the station (pump-entry by Teo,
+// spire-entry by Voss, ferry-entry by Sil). The second is what the notebook
+// records once the night is over. None of them proves who opened the gate.
 const cases = {
   'pump-entry': {
     living: [
-      'Your signatures got the duty gate unlocked. Len, the youngest fitter, is carrying his father up the iron stairs. Teo has propped the gate open with his boot.',
-      'Len came back for the man in the next bed. By his fourth trip he’d worked out how to carry the mattress.',
+      'Your signature freed the lads. The youngest is carrying his dad up the stairs.',
+      'The youngest fitter went back for the man in the next bed, and then went back three more times.',
     ],
     rent: [
-      'Nell is selling tea at the pump gate. You give her the ten pounds. She buys the coalman’s handcart on the spot and eases the old watchman into it.',
-      'Nell got the watchman to the infirmary. On his kitchen wall there’s a receipt for one ride, paid in full.',
+      'The fish woman bought a handcart with that ten pounds. Our old watchman’s in it.',
+      'The watchman reached the infirmary. A receipt for one cart ride, paid in full, hangs on his kitchen wall.',
     ],
     receipt: [
-      'At the cage a woman shows you a pink slip. Her dead son couldn’t write. You lay the canceled forgery beside his signature. The clerk lifts the bar and lets her take his light.',
-      'The clerk gave seven more lights back before his supervisor arrived. Every family kept its pink slip.',
+      'That pink slip of yours. They’ve just given a woman her son’s light back.',
+      'The clerk handed back seven more lights before anyone stopped him. Every family kept its pink slip.',
     ],
     empty: [
-      'The fitters are passing their coats through the duty gate to the people on the stairs. Without signed tags they have to stay on the other side.',
-      'The fitters got out when the gate came off its hinges. By then the men had given away every dry coat.',
+      'No signed tags, so the lads can’t leave. They’re passing their coats up the stairs.',
+      'The fitters got out when the gate came off its hinges. By then they had given away every dry coat.',
     ],
   },
   'spire-entry': {
     living: [
-      'The tower’s death roll is already on the music stand. With your twelve signed tags, Ines strikes out the pump crew before the clerk can read their names to their families.',
-      'The clerk telephoned all twelve households before the breach. Len’s father had already covered the mirrors.',
+      'You signed them out. That’s twelve names I can strike off tonight’s death list.',
+      'The clerk telephoned all twelve homes before the sea came in. One father had already covered the mirrors.',
     ],
     rent: [
-      'Nell Ward is at the tower steps. You give her the ten pounds. She feeds the first sixpence into the public phone, calls her street and leaves the receiver off the hook.',
-      'By passing the call from window to window, Nell got the whole street out of its cellars before the surge.',
+      'Your fish woman’s on the public telephone. She’s left it off the hook for her whole street.',
+      'The call passed from window to window. The whole street was out of its cellars before the surge.',
     ],
     receipt: [
-      'The tower clerk sees the pink slip that Voss canceled for you. He finds three more in the broadcast file with the same signature and pulls the notice accusing those families of theft.',
-      'Three families kept their rooms. The clerk had to give evidence in his stocking feet. His shoes were still drying on the tower stove.',
+      'The night clerk saw your pink slip. He’s pulled the notice calling those families thieves.',
+      'Three families kept their rooms. The clerk gave his evidence in his stocking feet.',
     ],
     empty: [
-      'In the tower corridor a clerk is reading the names of the dead. Teo’s is the twelfth. You make him lean out of the window and listen to your brother shouting up from the sump.',
-      'The correction went out after the first eleven households had already been told to come and collect their sons.',
+      'They’re reading out the dead in my corridor. Your brother’s twelfth. Somebody tell that clerk he’s alive.',
+      'The correction went out after eleven other homes had already been told to come and collect their sons.',
     ],
   },
   'ferry-entry': {
     living: [
-      'The twelve tags you signed have released the relief shift. Len and two other fitters lower the yard’s cradle over the quay. The first passenger is a man in a bath chair.',
-      'The cradle kept moving after we cast off. Len counted thirty-four rides up to the quay before the motor went under.',
+      'Those tags you signed. Three fitters are swinging the sickbed crane over the quay.',
+      'The crane kept going after the boat left. It made thirty-four trips before the motor drowned.',
     ],
     rent: [
-      'Nell Ward is knee-deep at the gangway. You give her the ten pounds. She buys a fish float from the man beside her and starts loading it with the children on the steps.',
-      'Nell took six children to the wool exchange on her float. By morning they could all tie a bowline.',
+      'Your fish woman’s knee deep by the ramp, loading children onto a float.',
+      'The fish woman floated six children to the wool hall. By morning every one of them could tie a knot.',
     ],
     receipt: [
-      'A porter is barred from the quay for stealing an undelivered light. You show the guard how the signature on your pink slip was forged. He cuts the porter’s wrists free.',
-      'The porter went back down the steps with his handbarrow. The two women he carried out signed their own names at the inquiry.',
+      'Look. Your pink slip. The guard’s cutting that porter’s hands free.',
+      'The porter went back down the steps with his barrow. The two women he carried out spoke for him at the inquiry.',
     ],
     empty: [
-      'A guard at the gangway is turning a porter away. His pink receipt says he collected a light he swears he never saw. You have nothing to show the guard.',
-      'The porter spent the night behind the customs grille. At dawn his neighbors took the grille off with a jack.',
+      'They’re turning a porter back at the gate, and we’ve nothing to show them.',
+      'The porter spent the night behind the bars. At dawn his neighbours took the gate off with a car jack.',
     ],
   },
 };

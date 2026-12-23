@@ -8,6 +8,9 @@ import { createKit, bakeEnvironment } from './lib.js';
 
 const sets = {
   quay: () => import('./quay.js'),
+  lane: () => import('./lane.js'),
+  kitchen: () => import('./kitchen.js'),
+  stairs: () => import('./stairs.js'),
   deck: () => import('./deck.js'),
   wheelhouse: () => import('./wheelhouse.js'),
   memory: () => import('./memory.js'),
@@ -30,6 +33,11 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
   let lamps = 1;
   set.light ??= skyLight(kit, set, on => { lamps = on; });
   set.water ??= () => {};
+  // surge(metres, seconds): the water climbs while the shot runs
+  let level = 0, climb = null;
+  const place = set.water.bind(set);
+  set.water = metres => { climb = null; level = metres ?? 0; place(level); };
+  set.surge = (to, seconds = 6) => { climb = { from: level, to, seconds, at: null }; };
   set.flood ??= () => {};
 
   set.hide.forEach(o => { o.visible = false; });
@@ -40,6 +48,13 @@ export async function createSet(name, { renderer, quality = 'medium' }) {
   set.update = (t, dt, camera) => {
     set.time.value = t;
     set.tick?.(t, dt, camera);
+    if (climb) {
+      climb.at ??= t;
+      const k = Math.min(1, (t - climb.at) / climb.seconds);
+      level = climb.from + (climb.to - climb.from) * k * k * (3 - 2 * k);
+      place(level);
+      if (k === 1) climb = null;
+    }
     flames.forEach(({ light, base }, i) => {
       light.intensity = lamps * base * (1 + .035 * Math.sin(t * 9.3 + i * 2.1) + .02 * Math.sin(t * 23.7 + i));
     });

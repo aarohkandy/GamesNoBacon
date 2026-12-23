@@ -23,9 +23,9 @@ const odaFront = move(still([.84, 1.05, -2.99], [.01, 1.52, -.46]), still([.8, 1
 
 export const moves = {
   // the night bag, then up and out to Sil
-  returns:{2:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.08, 1.68], [-1.93, .66, .78]), 30, 6, {hand:1, hide:['mara', 'sil']})},
+  returns:{3:move(still([-2.05, 1.15, 1.9], [-1.93, .68, .78]), still([-2.02, 1.08, 1.68], [-1.93, .66, .78]), 30, 6, {hand:1, hide:['mara', 'sil']})},
   // two faces over the lantern
-  wick:{2:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
+  wick:{3:move(still([-1.45, 1.56, .8], [.28, 1.52, .33]), still([-1.4, 1.54, .76], [.28, 1.52, .33]), 38, 10, {lantern:true})},
   // as Oda: the water over her boots, then Ines; and twice her own face, through the spokes of the stopped wheel
   recording:{0:move(still([.93, 1.42, .72], [-.15, 1.4, -.9]), still([.86, 1.42, .62], [-.15, 1.39, -.9]), 34, 8), 1:odaFront, 4:odaFront, 2:move(still([-.55, 1.67, .68], [1.59, 1.35, -2.3]), still([-.44, 1.65, .53], [1.59, 1.35, -2.3]), 30, 8), 3:move(still([.72, 1.38, -.45], [.9, .05, -1.5]), still([.72, 1.32, -.45], [2, 1.55, -2.96]), 46, 8, {hand:1, hide:['oda']})},
   home:{0:home, 1:home, 2:home},
@@ -33,7 +33,7 @@ export const moves = {
   rent:{0:move(still([-.2, 1.35, 1.35], [-.15, .85, -.1]), still([-.2, 2.45, -.8], [-.2, 1.7, -12]), 40, 6, {hide:['mara', 'ines']})},
   // straight down on the tag and the pencil
   authority:{3:move(still([-.1, 1.85, .34], [-.09, .78, .2]), still([-.1, 1.6, .33], [-.09, .78, .2]), 30, 6, {hide:['mara']})},
-  'pump-breath':{3:eyes, 4:move(still([.3, 1.3, 1.05], [-1.05, 1.5, -.45]), still([.15, 1.27, .9], [-1.05, 1.49, -.45]), 34, 5, {hide:['mara']})},
+  'pump-breath':{2:eyes, 3:move(still([.3, 1.3, 1.05], [-1.05, 1.5, -.45]), still([.15, 1.27, .9], [-1.05, 1.49, -.45]), 34, 5, {hide:['mara']})},
   // the night market: the default shots cannot see the watchman or the slip
   stairs:{
     0:move(still([1.4, 2.1, 4.3], [0, 1.2, -2.6]), still([1.1, 1.95, 3.7], [0, 1.2, -2.9]), 36, 8),
@@ -41,7 +41,7 @@ export const moves = {
     2:move(still([-.9, 1.85, 1], [-1.75, 1.8, -3.2]), still([-1, 1.82, .6], [-1.75, 1.8, -3.2]), 32, 6, {hide:['mara']}),
   },
   // the hill stairs are what these lines are about: every one of them looks up the flight
-  rush:{0:upStairs, 1:atSil, 2:upLeft, 3:upStairs},
+  rush:{0:atSil, 1:upLeft, 2:upStairs},
   line:{0:upLeft, 1:atSil, 2:upStairs},
   undertow:{0:upStairs, 1:upLeft, 2:atSil},
   // lines where someone stood in front of the speaker: the cameras the ray check found clear (shot-scenes.mjs, CURE)
@@ -51,7 +51,7 @@ export const moves = {
     2:move(still([1.59, 1.85, 2.53], [.76, 1.67, .42]), still([1.55, 1.84, 2.42], [.76, 1.67, .42]), 24, 8),
   },
   'pump-arcade':{2:move(still([-1.16, 1.92, -1.88], [.6, 1.34, .14]), still([-1.07, 1.89, -1.78], [.6, 1.34, .14]), 29, 8)},
-  'pump-ways':{3:move(still([-1.14, 1.65, 1.73], [.41, 1.47, .09]), still([-1.06, 1.64, 1.65], [.41, 1.47, .09]), 24, 8), 5:move(still([2.65, 1.65, -.57], [.4, 1.48, -.13]), still([2.54, 1.64, -.55], [.4, 1.48, -.13]), 24, 8)},
+  'pump-ways':{3:move(still([-1.14, 1.65, 1.73], [.41, 1.47, .09]), still([-1.06, 1.64, 1.65], [.41, 1.47, .09]), 24, 8)},
   'spire-triage':{
     0:move(still([-.26, 1.65, -1.46], [.1, 1.47, .78]), still([-.24, 1.64, -1.35], [.1, 1.47, .78]), 24, 8),
     1:move(still([-.2, 1.65, -1.53], [.13, 1.47, .71]), still([-.18, 1.64, -1.42], [.13, 1.47, .71]), 24, 8),
@@ -66,15 +66,17 @@ export function moveFor(nodeId, line) {
   return moves[nodeId]?.[line] ?? null;
 }
 
+import { castId } from '../story/stage.js';
+
 const cap = name => name[0].toUpperCase() + name.slice(1);
 
 /** Who the player looks at while weighing `choice`, and how that face takes it. */
 export function considerFor(node, choice, state) {
   const [bond, delta = 0] = Object.entries(choice.bond || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0] || [];
   const label = choice.label || '';
-  const named = ['sil', 'teo', 'ines', 'oda'].find(n => new RegExp('\\b' + cap(n) + '\\b').test(label));
+  const named = ['sil', 'teo', 'voss', 'mum'].map(cap).find(n => new RegExp('\\b' + n + '\\b').test(label));
   const lantern = /lantern/i.test(label) || (choice.set && 'light' in choice.set);
-  const on = bond || named || (lantern ? 'lantern' : 'mara');
+  const on = bond || (named && castId(named)) || (lantern ? 'lantern' : 'mara');
   // a choice that moves nothing still meets the face that the story so far has made
   const feel = delta || Math.sign(state?.bonds?.[on] ?? 0) * .4;
   const up = Math.max(0, Math.min(1, feel)), down = Math.max(0, Math.min(1, -feel));

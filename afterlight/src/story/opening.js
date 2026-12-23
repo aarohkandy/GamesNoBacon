@@ -260,7 +260,8 @@ export const opening = [
   }),
 
   scene('cables', 2, 'Wire', 'Our street · fish pier', '01:17', 'ferry', 'storm', [
-    ['Sil', s => s.flags.fleet ? 'Turn back, all of you! Wire in the channel!' : 'Take the slack out of that line. I’ll get us off.', 'sil'],
+    ['Sil', 'Wire! We’re hung up. Grab that line!', 'sil'],
+    ['Sil', s => s.flags.fleet ? 'Everyone behind us, turn back! There’s wire in the channel!' : 'Take the slack out. I’ll back us off.', 'sil'],
     ['Mara', 'My hands. Sil, I can’t feel my hands.', 'hands'],
   ], step('quay', 'Climb onto the pier', 'stairs', { set: { fleet: false } }), {
     cue: 'splash', goal: 'Cross the market to Teo.',
@@ -403,6 +404,7 @@ export const opening = [
     ['Voss', 'Those are the ones we expect to lose tonight.'],
     ['Mara', 'Unhook him. Now.', 'mara'],
     ['Voss', 'Sign the back. I’ll sign the other eleven.', 'order'],
+    ['Mara', 'No. Give me the pen. I’ll sign all twelve.', 'mara'],
   ], step('register', 'Read the duty list', 'rent'), {
     goal: 'Make Director Voss tell you why.',
     writing: ['TAGS: 12 names under DUTY TONIGHT'],
@@ -418,6 +420,7 @@ export const opening = [
     ['Mara', 'A woman fed your staff every Friday. Eight years. For one husband.'],
     ['Voss', 'Ten pounds. I’ll find the rest on Monday.', 'voss'],
     ['Mara', 'Give it here. I’ll take it to her myself.'],
+    ['Voss', 'Put her name on the envelope. Nell.', 'voss'],
   ], step('count', 'Look for the other bills', 'rent'), {
     goal: 'Make Director Voss tell you why.',
     writing: ['ENVELOPE: NELL. TEN POUNDS.'],
@@ -432,6 +435,7 @@ export const opening = [
     ['Mara', 'Someone signed my name. It says I got Mum back.'],
     ['Voss', 'The courier before you. Every lost lantern came out of his pay.', 'voss'],
     ['Mara', 'So he passed the bill to me.', 'mara'],
+    ['Voss', 'There. Void. Every slip in this drawer is void.', 'order'],
   ], step('slips', 'Turn over the other slips', 'rent'), {
     goal: 'Make Director Voss tell you why.',
     writing: ['RECEIPT: VOID, in red across it', 'a drawer of identical pink slips'],

@@ -110,7 +110,7 @@ def paint_body(name, spec, body_id, d):
 
     def typ(mask, kind):
         cloth[mask] = CLOTH[kind]
-        rough[mask] = ROUGH[kind]
+        rough[mask] = ROUGH.get(kind, 0.55)
 
     for r, kind in spec.get("cloth", {}).items():
         typ(region(r), kind)
@@ -197,7 +197,7 @@ def paint_head(name, spec, head_id, d):
     nm = rgb(head_id, "head_normal", n)
     sp = rgb(head_id, "head_specular", n)
     years = spec.get("age", 30)
-    a = min(max((years - 30) / 45, 0), 1)
+    a = min(max((years - 36) / 40, 0), 1)
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / n
     face = np.clip(1.6 - np.hypot((xx - 0.5) / 0.15, (yy - 0.34) / 0.19) * 1.2, 0, 1)
     h, s, v = hsv(col)
@@ -205,7 +205,7 @@ def paint_head(name, spec, head_id, d):
     skinf = blur(skin.astype(np.float32), 2)
     fine, deep = face_lines()
     crease = (strokes(n, fine, 0.0016, 0.0016, len(name)) * 0.75 + strokes(n, deep, 0.0032, 0.0034, len(name) + 1)) * skinf
-    crease *= a ** 0.8 * 1.15
+    crease *= a ** 0.8 * 0.8
     col = col * (1 - crease[..., None] * np.array([0.22, 0.30, 0.32], np.float32))
     mott = noise(n, 90, 21) - 0.5
     col *= 1 + (mott * (0.07 + 0.12 * a) * skinf)[..., None]
@@ -221,7 +221,7 @@ def paint_head(name, spec, head_id, d):
         col = col * (1 - fr[..., None] * np.array([0.12, 0.28, 0.36], np.float32))
     # skin goes a little duller and less pink than the source: dull first, wet second
     lum = col @ np.array([0.3, 0.55, 0.15], np.float32)
-    col = col + (lum[..., None] - col) * ((0.07 + 0.12 * a) * skinf)[..., None]
+    col = col + (lum[..., None] - col) * ((0.17 + 0.12 * a) * skinf)[..., None]
     # lips and lids age pale
     lips = np.clip(1 - np.hypot((xx - 0.5) / 0.055, (yy - 0.418) / 0.02), 0, 1) * 2
     col += (lum[..., None] * np.array([1.05, 0.97, 0.94], np.float32) - col) * (np.clip(lips, 0, 1) * a * 0.55)[..., None]
@@ -235,6 +235,14 @@ def paint_head(name, spec, head_id, d):
         strands = np.clip((noise(n, 420, 31) - 0.5) * 3 + (noise(n, 90, 32) - 0.5) * 2 + g * 1.6 - 0.55, 0, 1)
         grey = np.clip(lum * 1.5 + 0.22, 0, 0.82)[..., None] * np.array([1.0, 0.98, 0.95], np.float32)
         col += (grey - col) * (hair * strands * min(1, g * 1.2))[..., None]
+    # hairline: no hair ends on a ruled edge
+    hm = blur(((v < 0.5) & (yy < 0.27)).astype(np.float32), 9)
+    edge = np.clip(1 - np.abs(hm - 0.45) * 2.4, 0, 1) * ((yy < 0.27) & (np.abs(xx - 0.5) < 0.22))
+    soft = np.stack([blur(col[..., i], 7) for i in range(3)], 2)
+    col = col + (soft * (1 + (noise(n, 700, 41) - 0.5) * 0.5)[..., None] - col) * edge[..., None]
+    if spec.get("hairTint"):
+        dark = blur(((v < 0.55) & (yy < 0.62) & (face < 0.2)).astype(np.float32), 4)
+        col *= 1 - dark[..., None] * (1 - np.array(spec["hairTint"], np.float32))
     save(f"{d}/head_color.png", col)
     # creases into the normal map: slope of the height field, added to the tangent normal
     height = blur(crease, 1.5) if a > 0 else crease
@@ -262,6 +270,8 @@ def paint_hair(spec, head_id, d):
         grey = np.clip(lum * 1.4 + 0.2, 0, 0.85)[..., None] * np.array([1.0, 0.98, 0.95], np.float32)
         strands = np.clip((noise(1024, 300, 33) - 0.5) * 2 + g * 1.5 - 0.4, 0, 1)
         a[..., :3] += (grey - a[..., :3]) * (strands * min(1, g * 1.1))[..., None]
+    if spec.get("hairTint"):
+        a[..., :3] *= np.array(spec["hairTint"], np.float32)
     save(f"{d}/hair.png", a)
 
 

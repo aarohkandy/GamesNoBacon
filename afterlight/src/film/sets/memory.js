@@ -3,6 +3,9 @@
 import * as T from 'three';
 import * as L from './lib.js';
 import { mist } from './quay.js';
+import { createCity } from './city.js';
+import { addFronts } from './street.js';
+import { makeClockFace } from './clock.js';
 
 const { box, cyl, rod, tube, rng, V } = L;
 const PI = Math.PI;
@@ -14,34 +17,57 @@ export default async function memory(kit) {
   const batch = L.createBatch(kit);
   const r = rng(9);
   const time = { value: 0 };
-  const fog = new T.FogExp2(0x02090c, .085);
+  const fog = new T.FogExp2(0x06121a, .03);
   kit.pbr('gate', 'rusty_metal_02', 1.7, { mean: [.075, .1, .105], roughness: .55, metalness: .4 });
   kit.pbr('wool', 'hessian_230', .4, { color: 0x9a4a3c, roughness: 1, side: T.DoubleSide });
   kit.std('paper', { color: 0xc8c0aa, roughness: .9, side: T.DoubleSide });
-  kit.pbr('wheelRed', 'rusty_painted_metal', 1.3, { color: 0xb05048, roughness: .55, metalness: .35 });
+  // one coat of signal red over old iron: the colour of the thing the whole night turns on
+  kit.std('wheelRed', { color: 0xa81a12, roughness: .9, metalness: .2, roughnessMap: kit.map('rusty_metal_02_rough'), normalMap: kit.map('rusty_metal_02_nor') });
+  kit.materials.wheelRed.userData.tile = .8;
   kit.std('black', { color: 0x020303, roughness: .9 });
 
   batch.add('stone', box(14, .2, 14), { p: [0, -.45, -2], tint: 0x8a9698 });
   // The gate: riveted plates between girders.
+  // a window to the street, right of the wheel: nothing of the gate stands in it
+  const WIN = { x0: 1.35, x1: 4.45, y0: .95, y1: 3.45 };
+  const inWindow = (x, y) => x > WIN.x0 && x < WIN.x1 && y > WIN.y0 && y < WIN.y1;
   for (let x = -4.5; x <= 4.5; x += 1.5) {
+    if (x > WIN.x0 && x < WIN.x1) {
+      batch.add('gate', box(.2, WIN.y0 + .4, .28), { p: [x, (WIN.y0 - .4) / 2, -4.6] });
+      batch.add('gate', box(.2, 5.6 - WIN.y1, .28), { p: [x, (5.6 + WIN.y1) / 2, -4.6] });
+      continue;
+    }
     batch.add('gate', box(.2, 6, .28), { p: [x, 2.6, -4.6] });
     batch.add('gate', box(.42, 6, .05), { p: [x, 2.6, -4.44] });
-    for (let y = .15; y < 5; y += .3) for (const dx of [-.15, .15]) batch.add('iron', new T.SphereGeometry(.024, 5, 4), { p: [x + dx, y, -4.4] });
+    for (let y = .15; y < 5; y += .3) for (const dx of [-.15, .15]) if (!inWindow(x + dx, y)) batch.add('iron', new T.SphereGeometry(.024, 5, 4), { p: [x + dx, y, -4.4] });
   }
-  for (let y = 0; y < 3; y++) for (let x = -3.75; x <= 3.75; x += 1.5) batch.add('gate', box(1.3, 1.42, .08), { p: [x, .4 + y * 1.5, -4.72], tint: r() < .4 ? 0x9a9a9a : 0xffffff });
-  for (const y of [1.2, 2.75, 4.3]) batch.add('gate', box(10, .16, .34), { p: [0, y, -4.6] });
+  { // the plates, cut out round the window
+    const wall = new T.Matrix4().makeTranslation(0, -.4, -4.72);
+    batch.add('gate', L.pierced(10.4, 5.8, .14, [[5.2 + WIN.x0, WIN.y0 + .4, WIN.x1 - WIN.x0, WIN.y1 - WIN.y0]]), { matrix: wall });
+    const w = WIN.x1 - WIN.x0, h = WIN.y1 - WIN.y0, cx = (WIN.x0 + WIN.x1) / 2, cy = (WIN.y0 + WIN.y1) / 2;
+    for (const y of [WIN.y0, WIN.y1]) batch.add('timber', box(w + .24, .12, .3), { p: [cx, y, -4.68] });
+    for (const x of [WIN.x0, WIN.x1]) batch.add('timber', box(.12, h + .12, .3), { p: [x, cy, -4.68] });
+    batch.add('timber', box(.055, h, .07), { p: [cx, cy, -4.76] });
+    batch.add('timber', box(w, .055, .07), { p: [cx, WIN.y0 + h * .68, -4.76] });
+  }
+  for (const y of [1.2, 2.75, 4.3]) {
+    if (y > WIN.y0 && y < WIN.y1) {
+      batch.add('gate', box(5 + WIN.x0, .16, .34), { p: [(WIN.x0 - 5) / 2, y, -4.6] });
+      batch.add('gate', box(5 - WIN.x1, .16, .34), { p: [(WIN.x1 + 5) / 2, y, -4.6] });
+    } else batch.add('gate', box(10, .16, .34), { p: [0, y, -4.6] });
+  }
   // High gantry and rails, to break the light.
   for (let x = -5; x <= 5; x += .42) batch.add('iron', box(.07, .06, 1.7), { p: [x, 4.55, -3.4] });
   for (const z of [-2.55, -4.2]) batch.add('iron', box(10.4, .14, .1), { p: [0, 4.5, z] });
   for (let x = -5; x <= 5; x += .9) rod(batch, 'iron', [x, 4.55, -2.55], [x, 5.45, -2.55], .025);
   rod(batch, 'iron', [-5, 5.45, -2.55], [5, 5.45, -2.55], .035);
   // Pipes and a ladder at the sides.
-  for (const [x, z, rad] of [[-3.4, -3.6, .26], [-2.95, -3.9, .14], [3.6, -3.2, .32]]) {
+  for (const [x, z, rad] of [[-3.4, -3.6, .26], [-2.95, -3.9, .14], [4.75, -3.6, .26]]) {
     batch.add('gate', cyl(rad, rad, 6, 16), { p: [x, 2.6, z] });
     for (let y = .5; y < 5; y += 1.3) batch.add('iron', new T.TorusGeometry(rad + .02, .04, 6, 20), { p: [x, y, z], r: [PI / 2, 0, 0] });
   }
-  for (const x of [2.75, 3.15]) rod(batch, 'iron', [x, 0, -4.2], [x, 4.6, -4.2], .028);
-  for (let y = .3; y < 4.5; y += .3) rod(batch, 'iron', [2.75, y, -4.2], [3.15, y, -4.2], .018);
+  for (const x of [-2.4, -2]) rod(batch, 'iron', [x, 0, -4.2], [x, 4.6, -4.2], .028);
+  for (let y = .3; y < 4.5; y += .3) rod(batch, 'iron', [-2.4, y, -4.2], [-2, y, -4.2], .018);
   batch.add('brick', box(.5, 6, 8), { p: [-5.4, 2.6, -1], tint: 0xb0a49c });
   batch.add('brick', box(.5, 6, 8), { p: [5.4, 2.6, -1], tint: 0xb0a49c });
 
@@ -54,9 +80,16 @@ export default async function memory(kit) {
   const wheel = new T.Group();
   wheel.position.copy(W);
   const spin = L.createBatch(kit);
-  spin.add('wheelRed', new T.TorusGeometry(R, .052, 14, 56));
-  spin.add('wheelRed', cyl(.13, .13, .15, 24), { r: [PI / 2, 0, 0] });
-  spin.add('iron', cyl(.05, .05, .19, 12), { r: [PI / 2, 0, 0] });
+  spin.add('wheelRed', new T.TorusGeometry(R, .058, 18, 96));
+  spin.add('wheelRed', new T.TorusGeometry(R * .2, .03, 12, 32), { p: [0, 0, .05] });
+  spin.add('wheelRed', cyl(.12, .14, .14, 32), { r: [PI / 2, 0, 0] });
+  spin.add('iron', cyl(.07, .07, .2, 6), { r: [PI / 2, 0, 0] });
+  for (let i = 0; i < 6; i++) {
+    const a = i * PI / 3 + PI / 6;
+    spin.add('iron', new T.SphereGeometry(.018, 8, 6), { p: [Math.cos(a) * .095, Math.sin(a) * .095, .075] });
+    const b = i * PI / 3;
+    spin.add('wheelRed', cyl(.026, .03, .13, 12), { p: [Math.cos(b) * (R + .09), Math.sin(b) * (R + .09), 0], r: [0, 0, b - PI / 2] });
+  }
   for (let i = 0; i < 6; i++) {
     const a = i * PI / 3;
     spin.add('wheelRed', tube([[0, 0, 0], [Math.cos(a + .2) * R * .5, Math.sin(a + .2) * R * .5, -.07], [Math.cos(a) * R, Math.sin(a) * R, 0]], .032, 14, 8));
@@ -64,8 +97,83 @@ export default async function memory(kit) {
   spin.build(wheel);
   group.add(wheel);
 
-  // Her mother's red coat, still on the hook by the ladder.
+  // The painted board by the window: what the wheel does, in a picture.
+  kit.std('board', { map: kit.own(gateBoard()), roughness: .65, emissive: 0x141008, emissiveIntensity: 1 });
+  batch.add('timber', box(1.34, .98, .07), { p: [-1.42, 2.1, -4.4] });
+  batch.add('board', new T.PlaneGeometry(1.24, .88), { p: [-1.42, 2.1, -4.36], keepUV: true });
+  // and the same promise on the floor: an arrow from the wheel to the window over the street
+  kit.std('arrow', { color: 0xc99a1c, roughness: .5 });
+  const way = V(2.6, 0, -4.2).sub(V(.55, 0, -.9)), turn = Math.atan2(way.x, way.z), long = way.length();
+  batch.add('arrow', box(.16, .012, long - .5), { p: [.55 + way.x * .42, -.34, -.9 + way.z * .42], r: [0, turn, 0] });
+  batch.add('arrow', new T.ConeGeometry(.3, .5, 3).rotateX(PI / 2).scale(1, .03, 1), { p: [.55 + way.x * .9, -.34, -.9 + way.z * .9], r: [0, turn, 0] });
   batch.build(group);
+
+  // The alarm: a bell up on the gantry and a rope that hangs where she can reach it.
+  const bell = new T.Group(), alarm = L.createBatch(kit);
+  bell.position.set(-1.55, 3.55, -1.3);
+  alarm.add('brass', new T.LatheGeometry([[0, .34], [.07, .33], [.12, .24], [.14, .08], [.23, 0]].map(([x, y]) => new T.Vector2(x, y)), 28), { p: [0, -.34, 0] });
+  alarm.add('iron', box(.34, .07, .08), { p: [0, .04, 0] });
+  alarm.add('rope', tube([[.12, 0, 0], [.14, -.9, .02], [.12, -1.7, 0], [.13, -2.25, .02]], .016, 24));
+  alarm.add('rope', new T.SphereGeometry(.05, 12, 8), { p: [.13, -2.28, .02], s: [1, 1.8, 1] });
+  alarm.build(bell);
+  group.add(bell);
+
+  // The clock, over the board.
+  const clock = makeClockFace(kit, .34);
+  clock.mesh.position.set(-1.42, 3.05, -4.38);
+  group.add(clock.mesh);
+
+  // Through the window: our street, below the gate, and the hill with its hospital.
+  const far = L.createBatch(kit);
+  L.wet(kit.pbr('road', 'cobblestone_floor_08', 2.3, { mean: [.075, .07, .062] }), { time }, null, { puddles: 1 });
+  far.add('road', new T.PlaneGeometry(40, 20).rotateX(-PI / 2), { p: [8, -6.4, -15] });
+  far.add('stone', box(40, 4.4, .5), { p: [8, -5.6, -5.6], tint: 0x55605c });
+  await addFronts(kit, far, [['frontB', [-4, -6.4, -19], 0], ['frontB', [8, -6.4, -19.6], 0], ['frontB', [20, -6.4, -20], 0]]);
+  for (const [x, z] of [[4, -15], [11, -16], [17, -15]]) {
+    far.add('iron', cyl(.06, .09, 3, 8), { p: [x, -4.9, z] });
+    far.add('bulb', new T.SphereGeometry(.11, 10, 8), { p: [x, -3.3, z] });
+  }
+  far.build(group, { shadows: false });
+  for (const x of [4, 11, 17]) {
+    const lamp = new T.PointLight(0xffb266, 26, 13, 2);
+    lamp.position.set(x, -3.1, -16.4);
+    group.add(lamp);
+  }
+  // the window with the paper boat: hers
+  const home = new T.Group();
+  home.position.set(10.7, -1.5, -19.3);
+  const roomGlass = kit.own(new T.MeshBasicMaterial({ color: new T.Color(.012, .016, .022) }));
+  const pane = new T.Mesh(kit.own(new T.PlaneGeometry(1.2, 1.5)), roomGlass);
+  const paperBoat = L.createBatch(kit);
+  paperBoat.add('paper', new T.CylinderGeometry(.34, .2, .2, 4, 1).scale(1, 1, .35), { p: [0, -.45, .08] });
+  paperBoat.add('paper', new T.ConeGeometry(.17, .38, 4).scale(1, 1, .25), { p: [0, -.17, .08] });
+  paperBoat.add('timber', box(1.34, .08, .1), { p: [0, -.78, .06] });
+  paperBoat.add('timber', box(1.34, .08, .1), { p: [0, .78, .06] });
+  for (const x of [-.63, 0, .63]) paperBoat.add('timber', box(.05, 1.56, .06), { p: [x, 0, x ? .06 : -.01] });
+  paperBoat.build(home);
+  home.add(pane);
+  group.add(home);
+  // the hill and the hospital with its red cross
+  createCity(kit, group, { waterY: -9, seed: 51, fog: { color: new T.Color(0x0d1620) }, time, ferries: [], smoke: [9, 0], arcs: [[30, -52, 100, 0, 2]] });
+  const ward = new T.Group();
+  ward.position.set(42, 12, -92);
+  const stone = kit.own(new T.MeshBasicMaterial({ color: new T.Color(.085, .1, .12), fog: false }));
+  const lit = kit.own(new T.MeshBasicMaterial({ color: new T.Color(1.5, 1.15, .7), fog: false }));
+  const cross = kit.own(new T.MeshBasicMaterial({ color: new T.Color(3.2, .06, .03), fog: false }));
+  const slab = (w, h, d, x, y, z, m) => {
+    const mesh = new T.Mesh(kit.own(box(w, h, d)), m);
+    mesh.position.set(x, y, z);
+    ward.add(mesh);
+  };
+  slab(22, 8, 4, 0, 0, 0, stone);
+  slab(7, 6, 4.2, 0, 6, 0, stone);
+  slab(60, 10, 3, 0, -9, -1, stone);
+  for (let i = -5; i <= 5; i++) for (const y of [-1.6, 1.4]) if ((i * 7 + (y > 0 ? 3 : 0) + 40) % 5 > 1) slab(.7, 1.1, .1, i * 1.9, y, 2.05, lit);
+  for (const [w, x, y] of [[23, 0, 4.3], [8, 0, 9.3]]) slab(w, .5, 4.6, x, y, 0, stone);
+  for (const x of [-9, -5, 6, 9.5]) slab(.8, 2, .8, x, 5, 0, stone);
+  slab(3.2, 1, .1, 0, 6.4, 2.2, cross);
+  slab(1, 3.2, .1, 0, 6.4, 2.2, cross);
+  group.add(ward);
   // A child's paper boat and one small shoe, lifted by the rising water.
   const adrift = new T.Group(), drift = L.createBatch(kit);
   const hull = new T.ConeGeometry(.11, .34, 4).rotateZ(PI / 2).scale(1, .42, .7);
@@ -80,7 +188,7 @@ export default async function memory(kit) {
   // Lamps: two high and hot behind the grating, one low and dying by the wall.
   const lampBatch = L.createBatch(kit);
   const high = L.lantern(kit, lampBatch, group, [-1.7, 4.05, -3.9], { power: 30, distance: 12, size: 1.5 });
-  const side = L.lantern(kit, lampBatch, group, [3.0, 2.5, -3.95], { power: 9, distance: 8 });
+  const side = L.lantern(kit, lampBatch, group, [-3.05, 2.5, -3.95], { power: 9, distance: 8 });
   lampBatch.build(group);
   const practicals = [high, side];
 
@@ -124,7 +232,7 @@ export default async function memory(kit) {
         #include <colorspace_fragment>
       }`,
   }));
-  const shafts = /** @type {[number[], number[], number][]} */ ([[[-1.9, 4.7, -2.6], [.2, 0, -.7], .8], [[-3.1, 4.7, -3.4], [-2.2, 0, -1.6], .5], [[1.4, 4.7, -3.6], [2.4, 0, -2.6], .45]]).map(([from, to, radius]) => {
+  const shafts = /** @type {[number[], number[], number][]} */ ([[[-1.9, 4.7, -2.6], [.2, 0, -.7], .8], [[-3.1, 4.7, -3.4], [-2.2, 0, -1.6], .5]]).map(([from, to, radius]) => {
     const a = V(...from), b = V(...to), d = a.clone().sub(b);
     const mesh = new T.Mesh(kit.own(new T.CylinderGeometry(.14, radius, d.length(), 28, 1, true)), shaftMaterial);
     mesh.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
@@ -137,13 +245,14 @@ export default async function memory(kit) {
   const mirror = L.createMirror(kit, .2, kit.quality === 'low' ? 480 : 640, kit.quality === 'low' ? 270 : 360);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .35 })));
   const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x123440, 0x071820] });
+  water.position.z = 15.4; // it stops at the gate: the street beyond is dry, so far
   // Water sheeting off the gantry.
   const rain = L.createRain(kit, { time, lamps: lampSet, count: 1700, area: 12, height: 5, floor: 0 });
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-3, 3, -4.3, 1.5, .1], count: 260 });
   const haze = mist(kit, { time, lamps: lampSet, fog, y: .5, rects: [[-5, 5, -4.4, -1.6]], density: .24 });
   group.add(water, rain, splashes, haze);
 
-  let since = null, held = null;
+  let since = null, held = null, pulled = 0, swing = 0, extra = 0;
   return {
     group, fog, time, practicals,
     background: new T.Color(0x02090c),
@@ -151,25 +260,78 @@ export default async function memory(kit) {
     envIntensity: .6,
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
-    light() {}, // nine years ago: its clock does not move
+    light() {}, // nine years ago: its hour never changes
+    clock: clock.set,
+    /** her window over the street: dark until the bell wakes it */
+    home(on = 1) { roomGlass.color.setRGB(.012 + 1.6 * on, .016 + .9 * on, .022 + .4 * on); },
+    /** 0..1: the rope pulled down, the bell swinging */
+    pull(k) { pulled = k; },
+    water: metres => { extra = metres; },
     hold: angle => { held = angle; }, // a close shot through the spokes stops them clear of the face
     hide: [water, rain, splashes, haze, ...shafts],
     tick(t) {
       since ??= t;
-      const level = Math.min(.52, .06 + (t - since) * .018);
+      const level = Math.min(1.3, Math.min(.52, .06 + (t - since) * .018) + extra);
       water.position.y = level + .02 * Math.sin(t * 1.7);
       splashes.material.uniforms.origin.value.y = water.position.y + .01;
       mirror.height = water.position.y;
       adrift.position.y = water.position.y + .03;
       adrift.rotation.y = .02 * Math.sin(t * .7);
       wheel.rotation.z = held ?? -.35 * Math.min(12, t - since) - .06 * Math.sin(t * 2.1);
+      swing += (pulled - swing) * .12;
+      bell.rotation.z = .5 * swing * Math.sin(t * 9);
+      bell.position.y = 3.55 - .12 * swing;
     },
     anchors: {
       oda: { p: [0, 0, -.4], yaw: PI },
       ines: { p: [2.05, 0, -3], yaw: -.6 },
       wheel: { p: W.toArray(), yaw: 0 },
+      window: { p: [2.9, 2.3, -4.7], yaw: 0 },
+      street: { p: [10.7, -1.5, -19.3], yaw: 0 },
+      board: { p: [-1.42, 2.1, -4.36], yaw: 0 },
+      rope: { p: [-1.42, 1.3, -1.28], yaw: 0 },
+      clock: { p: [-1.42, 3.05, -4.36], yaw: 0 },
       water: { p: [.9, .3, .6], yaw: 0 },
     },
     walk: { floorY: 0, polygon: [[-2, -.3], [2, -.3], [2, 2.5], [-2, 2.5]], blocks: [] },
   };
+}
+
+// The gate, painted for anyone on duty: shut, the sea goes to the hill; open, it goes down our street.
+function gateBoard() {
+  const c = document.createElement('canvas');
+  c.width = 620;
+  c.height = 440;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d8cfae'; g.fillRect(0, 0, 620, 440);
+  const house = (x, y, w) => {
+    g.fillStyle = '#2b2721'; g.fillRect(x, y, w, w * .8);
+    g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + w / 2, y - w * .55); g.lineTo(x + w + 8, y); g.fill();
+    g.fillStyle = '#e3b23c'; g.fillRect(x + w * .3, y + w * .2, w * .4, w * .32);
+  };
+  // the sea on the left, the gate wheel in the middle
+  g.fillStyle = '#2f5266'; g.fillRect(0, 150, 150, 290);
+  g.strokeStyle = '#d8cfae'; g.lineWidth = 6;
+  for (let y = 190; y < 430; y += 44) { g.beginPath(); g.moveTo(14, y); g.quadraticCurveTo(48, y - 16, 76, y); g.quadraticCurveTo(105, y + 16, 138, y); g.stroke(); }
+  g.fillStyle = '#4a4238'; g.fillRect(150, 110, 30, 330);
+  g.strokeStyle = '#b3231a'; g.lineWidth = 12;
+  g.beginPath(); g.arc(165, 150, 48, 0, 7); g.stroke();
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(165, 150); g.lineTo(165 + Math.cos(i * 1.047) * 48, 150 + Math.sin(i * 1.047) * 48); g.stroke(); }
+  // open: the water runs down to the street
+  g.strokeStyle = '#2f5266'; g.lineWidth = 34; g.lineCap = 'butt';
+  g.beginPath(); g.moveTo(182, 370); g.lineTo(330, 370); g.stroke();
+  g.fillStyle = '#2f5266'; g.beginPath(); g.moveTo(322, 325); g.lineTo(386, 370); g.lineTo(322, 415); g.fill();
+  house(400, 350, 56); house(474, 350, 56); house(548, 350, 56);
+  // the hill above, dry, with its hospital
+  g.fillStyle = '#6d6a4c'; g.beginPath(); g.moveTo(250, 290); g.quadraticCurveTo(440, 90, 620, 150); g.lineTo(620, 290); g.fill();
+  g.fillStyle = '#efe9d6'; g.fillRect(455, 90, 110, 80);
+  g.fillStyle = '#b3231a'; g.fillRect(498, 100, 24, 60); g.fillRect(480, 118, 60, 24);
+  g.fillStyle = '#1d1a16'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center';
+  g.fillText('OPEN', 252, 345);
+  g.font = '600 34px Georgia, serif';
+  g.fillText('SEA GATE', 165, 60);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }

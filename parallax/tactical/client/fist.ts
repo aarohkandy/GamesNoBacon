@@ -13,15 +13,23 @@ export const FIST = {
   closed: 1.34, open: 1.5, flat: 1.6, fullOpen: 1.85,
   closedFinger: 1.65,   // any one finger this straight = not a fist (pointing, OK sign)
   // clear intent: a hand is raised, then holds a fist, then throws it open
-  raisedY: .75, loweredY: .78, raisedMs: 200,  // palm height in picture heights; desk and lap hands do nothing
-  fistMs: 250,          // the median of this long must be a fist, three fingers of four curled
+  raisedY: .75, loweredY: .78, raisedMs: 100,  // palm height in picture heights; desk and lap hands do nothing
+  fistMs: 90,           // the median of this long must be a fist, three fingers of four curled
   sureFist: 1.2,        // this tight, and a throw lost to blur still counts
   shrunk: .75,          // an 'open' hand much smaller than the fist was is a fist half out of the picture
   // where a face is, mirrored picture coords: a fist found there has to be tracked a while before it counts
   faceX: .12, faceTop: .2, faceBottom: .65, faceMs: 300,
   sizeOfHand: .55,      // of the player's own open hand: anything smaller is not one of theirs
   armSize: .06,         // smaller than this (wrist to knuckle, picture heights) is a shape on a chin, not a fist
-  riseMs: 250, openFrames: 2, openMs: 30,      // fist to open this fast, and stay open
+  riseMs: 250, openFrames: 2,      // a slower throw: fist to open this fast, open for two frames
+  // a throw opens the hand, not a finger: three of the four must be out, and have come well out from the fist.
+  // (Measured on 88 minutes of real people pointing, clicking and swiping: this is what tells them apart.)
+  fingerOpen: 1.5, fingerRise: .35,
+  // a throw is motion. One frame with the fist opening fast (or the hand rushing at the camera) lights the
+  // palm; the next frame confirms the shot, or takes it back.
+  windupRise: .22, windupStep: .18, windupGrow: 1.18,
+  // the light follows the hand's closing from the very first frame, whatever the rules say about firing
+  glowFrom: .15, glowCharge: .09,
   zWeight: 1,           // how much of MediaPipe's depth to use in distances. 0 = flat picture only
   rise: .38,            // o must climb this far above the fist's median to fire
   minCharge: .15,       // s
@@ -35,10 +43,12 @@ export const FIST = {
   // things that are not the player's hand: a speck beside a real one, a small shape that never moves
   oneHand: .9, crossed: .08,  // nearer than this many hand sizes is one hand; left of the other is 'left'
   twin: .55, stillSize: .07, stillMs: 1000, stillMove: .015, keepSide: 500,
-  // where the hand is: strong smoothing when still, almost none when moving
-  minCutoff: 1, beta: 12, jump: .18,
-  cameraLag: 30, maxLead: 110,  // ms of prediction: camera delay plus data age, capped
-  aimBack: 120, snapDeg: 9,
+  // where the hand is: a constant-velocity predictor. A reading within `noise` hand sizes of the prediction is
+  // jitter (trusted alpha), one far off is movement (trusted fully).
+  noise: .05, alpha: .3, jump: .25,
+  cameraLag: 25, maxLead: 60,  // ms of prediction: camera delay plus data age, capped
+  leadFrom: 1.0, leadFull: 3.5,  // hand sizes per second: below the first there is no lead, so a still hand is still
+  snapDeg: 9,
   // give
   giveDeg: 10, giveRise: .30, giveWindow: 170,
   // both fists
@@ -46,7 +56,7 @@ export const FIST = {
   // shield
   // a shield is a flat upright palm held still in the upper two thirds, with no fist just before. Below the
   // middle it must have been lifted there just now: a hand that has simply been resting is not a shield.
-  shieldDeg: 30, shieldY: .667, shieldHigh: .5, shieldRise: .1, riseWindow: 2000, shieldSpeed: .15, shieldMs: 250, shieldAfterBurstMs: 450, shieldAfterFist: 300,
+  shieldDeg: 30, shieldY: .667, shieldHigh: .5, shieldRise: .1, riseWindow: 2000, shieldSpeed: .15, shieldMs: 160, shieldAfterBurstMs: 350, shieldAfterFist: 300,
   shieldDrop: 1.4, shieldDropY: .72, shieldDropDeg: 55, speedWindow: 200,
   // lean, in shoulder widths
   leanOn: .28, leanOff: .18, leanStill: .15, leanDrift: 4, poseLost: 700,
@@ -66,6 +76,10 @@ export type Hand = {
   present: boolean; open: number; charge: number; shield: boolean; joined: boolean; aim: Aim
   /** Camera only: raised high enough and long enough to make a fist that counts. */
   ready?: boolean
+  /** Camera only: 0 open .. 1 closed, from the very frame the fingers start to close. */
+  closing?: number
+  /** Camera only: 1 while a throw has started and its shot is not yet confirmed (the palm flash). */
+  flare?: number
   /** Camera only: palm centre in mirrored picture coords 0..1 (= screen coords), predicted to now; size = wrist-to-knuckle in picture heights. */
   at?: { x: number; y: number; size: number }
   landmarks?: Landmark[]
@@ -98,7 +112,7 @@ const TAN = Math.tan(36 * Math.PI / 180) // half the walking camera's vertical f
 
 /** Openness per finger from how far its joints are bent, in 3D, so a hand pointing at the camera still reads.
  *  Same scale as the distance ratio: straight about 1.9, fist about 0.9. */
-function jointOpenness(w: Landmark[]) {
+export function jointOpenness(w: Landmark[]) {
   return MCPS.map(mcp => {
     const chain = [0, mcp, mcp + 1, mcp + 2, mcp + 3].map(i => w[i])
     const bones = chain.slice(1).map((q, i) => [q.x - chain[i].x, q.y - chain[i].y, (q.z ?? 0) - (chain[i].z ?? 0)])
@@ -117,7 +131,7 @@ const median = (v: number[]) => v.length ? [...v].sort((a, b) => a - b)[v.length
 type Point = { x: number; y: number; z: number }
 type Seen = {
   raw: Landmark[]; p: Point[]; S: number; wrist: Point; palm: Point
-  o: number; maxFinger: number; curled: number; tilt: number
+  o: number; maxFinger: number; curled: number; tilt: number; ratios: number[]
 }
 
 /** x and z are multiplied by the aspect, so every distance is in frame heights. */
@@ -140,37 +154,54 @@ function measure(raw: Landmark[], aspect: number, zWeight: number, world?: Landm
   const palm = { x: 0, y: 0, z: 0 }
   for (const i of PALM) { palm.x += p[i].x / 5; palm.y += p[i].y / 5; palm.z += p[i].z / 5 }
   const tilt = Math.abs(Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y)) / DEG
-  return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt }
+  return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt, ratios }
 }
 
-/** One Euro filter, one channel. */
-function oneEuro(minCutoff: number, beta: number) {
-  let value: number | undefined, slope = 0, last = 0
-  const alpha = (cutoff: number, dt: number) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt))
-  const step = (next: number, t: number) => {
-    const dt = (t - last) / 1000
-    last = t
-    if (value === undefined || !(dt > 0) || dt > .5) { slope = 0; return value = next }
-    slope += alpha(2, dt) * ((next - value) / dt - slope)
-    return value += alpha(minCutoff + beta * Math.abs(slope), dt) * (next - value)
+/** Constant velocity in two dimensions (units: picture heights). The noise is the hand's own size times
+ *  `noise`, so a near hand and a far one are steadied alike. */
+export function createPredictor(cfg: Pick<FistConfig, 'noise' | 'alpha' | 'cameraLag' | 'maxLead' | 'leadFrom' | 'leadFull'>) {
+  let x = 0, y = 0, vx = 0, vy = 0, S = 0, t = -Infinity, decel = 0
+  return {
+    step(mx: number, my: number, size: number, now: number) {
+      const dt = (now - t) / 1000
+      t = now
+      if (!(dt > 0) || dt > .3) { x = mx; y = my; S = size; vx = vy = decel = 0; return }
+      const speed = Math.hypot(vx, vy)
+      const rx = mx - x - vx * dt, ry = my - y - vy * dt
+      const off = Math.hypot(rx, ry) / (cfg.noise * S)
+      const a = clamp(cfg.alpha + (1 - cfg.alpha) * (off - 1) / 2, cfg.alpha, .9)
+      const b = a * a / (2 - a)
+      x += vx * dt + a * rx; y += vy * dt + a * ry
+      vx += b * rx / dt; vy += b * ry / dt
+      decel = Math.max(0, speed - Math.hypot(vx, vy)) / dt
+      S += .5 * (size - S)
+    },
+    /** Position `ms` after the last reading, plus the camera's own delay. Slow or slowing: little or none. */
+    at(ms: number) {
+      const speed = Math.hypot(vx, vy)
+      const gate = clamp((speed / (S || 1) - cfg.leadFrom) / (cfg.leadFull - cfg.leadFrom), 0, 1)
+      let lead = Math.min(ms + cfg.cameraLag, cfg.maxLead) * clamp(1 - (ms - 150) / 250, 0, 1) / 1000
+      if (decel > 0) lead = Math.min(lead, speed / (2 * decel)) // it stops there
+      return { x: x + vx * lead * gate, y: y + vy * lead * gate, size: S }
+    },
+    get x() { return x }, get y() { return y }, get vx() { return vx }, get vy() { return vy }
   }
-  return Object.assign(step, { value: () => value ?? 0, slope: () => slope })
 }
 
 function createTrack(side: Side, cfg: FistConfig) {
   return {
     side, born: -1,
-    x: oneEuro(cfg.minCutoff, cfg.beta), y: oneEuro(cfg.minCutoff, cfg.beta), size: oneEuro(cfg.minCutoff, cfg.beta),
-    jumped: false,
+    spot: createPredictor(cfg),
+    jumped: false, windup: -1, windO: 0, fistAim: null as Aim | null, closing: 0,
     anchor: { x: 0, y: 0, t: -1 }, still: false,
-    seen: null as Seen | null, t: -Infinity,
+    seen: null as Seen | null, t: -Infinity, aspect: 4 / 3,
     aim: { yaw: 0, pitch: 0 } as Aim,
-    aims: [] as { t: number; aim: Aim }[],
     spots: [] as { t: number; x: number; y: number }[],
     lows: [] as { t: number; o: number }[],
     raisedAt: -1, closedAt: -Infinity,
     heights: [] as { t: number; y: number }[], liftedAt: -Infinity, steadyAt: 0,
     recent: [] as { t: number; o: number; curled: number; max: number }[],  // the last fistMs of real frames
+    fingers: [] as number[],                                               // each finger's openness in the fist
     fist: [] as number[], fistX: 0, fistS: 0, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
     prev: 9, armedAt: -1, low: 9, lowAt: 0, limboAt: -1, giving: false,
     shield: false, flatAt: -1, burstAt: -Infinity, mergedOpen: 0,
@@ -208,15 +239,10 @@ export function createFistDetector(options: FistOptions = {}) {
   /** A real, held fist: a one-off noisy reading does not count. */
   const charged = (track: Track) => track.armedAt >= 0 && track.t - track.armedAt >= cfg.holdProof && track.seen!.o < thresholds().closed
   const holdFor = (track: Track) => charged(track) ? cfg.holdArmed : cfg.holdLost
-  /** Where the palm is now: the last reading carried forward by its speed, easing back if data is late. */
+  /** Where the palm is now, in mirrored picture coords. */
   function predict(track: Track, now: number) {
-    const age = now - track.t
-    const lead = Math.min(age + cfg.cameraLag, cfg.maxLead) * clamp(1 - (age - 150) / 250, 0, 1) / 1000
-    return {
-      x: clamp(track.x.value() + track.x.slope() * lead, 0, 1),
-      y: clamp(track.y.value() + track.y.slope() * lead, 0, 1),
-      size: track.size.value(),
-    }
+    const at = track.spot.at(now - track.t)
+    return { x: clamp(at.x / track.aspect, 0, 1), y: clamp(at.y, 0, 1), size: at.size }
   }
 
   function disarm(track: Track) {
@@ -227,6 +253,8 @@ export function createFistDetector(options: FistOptions = {}) {
     track.low = 9
     track.giving = false
     track.lows.length = 0
+    track.windup = -1
+    track.fistAim = null
   }
   function fizzle(track: Track, t: number) {
     if (track.armedAt >= 0) out.push({ type: 'fizzle', hand: track.side, t })
@@ -238,10 +266,9 @@ export function createFistDetector(options: FistOptions = {}) {
     out.push({ type: 'shield', hand: track.side, on, aim: track.aim, t })
   }
 
-  /** Aim from a moment before the trigger, snapped to a chest. */
-  function shotAim(track: Track, t: number): Aim {
-    let aim = track.aims[0]?.aim ?? track.aim
-    for (const s of track.aims) if (s.t <= t - cfg.aimBack) aim = s.aim
+  /** Where the fist pointed the last time it was closed (a throw carries the hand off), snapped to a chest. */
+  function shotAim(track: Track): Aim {
+    const aim = track.fistAim ?? track.aim
     let best = cfg.snapDeg * DEG
     let snapped = aim
     for (const target of options.targets?.() ?? []) {
@@ -253,7 +280,7 @@ export function createFistDetector(options: FistOptions = {}) {
 
   function burst(track: Track, t: number) {
     const charge = Math.max(cfg.minCharge, (t - track.armedAt) / 1000)
-    out.push({ type: 'burst', hand: track.side, tier: tierFor(charge) as Tier, charge, aim: shotAim(track, t), t })
+    out.push({ type: 'burst', hand: track.side, tier: tierFor(charge) as Tier, charge, aim: shotAim(track), t })
     track.burstAt = t
     disarm(track)
   }
@@ -261,7 +288,7 @@ export function createFistDetector(options: FistOptions = {}) {
   const bigArmed = (t: number) => joinStart >= 0 && t <= joinedUntil && t - joinStart >= TIERS.big.min * 1000 && t >= bigReady
   function big(t: number) {
     const sides = [tracks.left, tracks.right].filter((x): x is Track => !!x)
-    const aims = sides.map(track => shotAim(track, t))
+    const aims = sides.map(track => shotAim(track))
     const aim = aims.length
       ? { yaw: aims.reduce((a, b) => a + b.yaw, 0) / aims.length, pitch: aims.reduce((a, b) => a + b.pitch, 0) / aims.length }
       : { yaw: 0, pitch: 0 }
@@ -297,18 +324,16 @@ export function createFistDetector(options: FistOptions = {}) {
     track.t = t
 
     // position (a single wild frame is ignored; two in a row are believed) and aim
-    const mx = 1 - seen.palm.x / aspect
+    track.aspect = aspect
+    const mx = aspect - seen.palm.x
     const ahead = Math.min(fresh, cfg.maxLead) / 1000
-    const wild = fresh < 150 && Math.hypot(mx - track.x.value() - track.x.slope() * ahead,
-      seen.palm.y - track.y.value() - track.y.slope() * ahead) > cfg.jump
+    const wild = fresh < 150 && Math.hypot(mx - track.spot.x - track.spot.vx * ahead, seen.palm.y - track.spot.y - track.spot.vy * ahead) > cfg.jump
     if (wild && !track.jumped) track.jumped = true
     else {
       track.jumped = false
-      track.x(mx, t); track.y(seen.palm.y, t); track.size(seen.S, t)
+      track.spot.step(mx, seen.palm.y, seen.S, t)
     }
-    track.aim = screenAim(track.x.value(), track.y.value())
-    track.aims.push({ t, aim: track.aim })
-    while (track.aims.length > 1 && t - track.aims[1].t > cfg.aimBack) track.aims.shift()
+    track.aim = screenAim(track.spot.x / aspect, track.spot.y)
 
     // palm speed in frame widths per second, over a window so jitter averages out
     if (fresh > cfg.holdLost) track.spots.length = 0
@@ -320,6 +345,8 @@ export function createFistDetector(options: FistOptions = {}) {
 
     const o = seen.o
     calibrate(o, t)
+    const openRef = th.open + .12
+    track.closing = seen.palm.y < cfg.loweredY ? clamp((openRef - o) / (openRef - th.closed + .08), 0, 1) : 0
 
     const height = seen.palm.y
     track.heights.push({ t, y: height })
@@ -350,7 +377,7 @@ export function createFistDetector(options: FistOptions = {}) {
       recent.push({ t, o, curled: seen.curled, max: seen.maxFinger })
       while (recent.length > 1 && t - recent[1].t >= cfg.fistMs - 10) recent.shift()
       // one flickering finger or one odd frame decides nothing: the whole stretch must read as a fist
-      if (fist && seen.S >= Math.max(cfg.armSize, cfg.sizeOfHand * handSize) && (!inFace || t - track.steadyAt >= cfg.faceMs) && recent[0].o < th.closed && track.raisedAt >= 0 && t - track.raisedAt >= cfg.raisedMs && recent.length >= 3 && t - recent[0].t >= cfg.fistMs - 10 &&
+      if (fist && seen.S >= Math.max(cfg.armSize, cfg.sizeOfHand * handSize) && (!inFace || t - track.steadyAt >= cfg.faceMs) && recent[0].o < th.closed && track.raisedAt >= 0 && t - track.raisedAt >= cfg.raisedMs && recent.length >= 2 && t - recent[0].t >= cfg.fistMs - 10 &&
           median(recent.map(s => s.o)) < th.closed && median(recent.map(s => s.curled)) >= 3 && median(recent.map(s => s.max)) < cfg.closedFinger) {
         track.armedAt = recent[0].t
         track.fist = recent.filter(s => s.o < th.closed).map(s => s.o)
@@ -358,6 +385,8 @@ export function createFistDetector(options: FistOptions = {}) {
         track.fistX = seen.palm.x
         track.fistS = seen.S
         track.low = median(track.fist)
+        track.fingers = [...seen.ratios]
+        track.fistAim = track.aim
         track.lows.push({ t, o })
         out.push({ type: 'close', hand: track.side, aim: track.aim, t })
       }
@@ -378,6 +407,8 @@ export function createFistDetector(options: FistOptions = {}) {
       const level = median(track.fist)
       if (o <= Math.min(level + .12, th.closed)) {
         track.fistAt = t
+        track.fistAim = track.aim
+        track.fingers = track.fingers.map((v, i) => v + .35 * (seen.ratios[i] - v))
         track.fist.push(o)
         if (track.fist.length > 30) track.fist.shift()
       }
@@ -388,7 +419,19 @@ export function createFistDetector(options: FistOptions = {}) {
           track.quick = t - track.fistAt <= cfg.riseMs || track.fistAt === before && level <= cfg.sureFist
         }
       } else track.opened = 0
-      const thrown = track.quick && track.opened >= cfg.openFrames && t - track.openAt >= cfg.openMs
+      // Motion: one frame of fast opening lights the palm, the next one confirms it or takes it back.
+      const rise = o - level
+      const second = (v: number[]) => [...v].sort((a, b) => a - b)[1]
+      const wholeHand = second(seen.ratios) >= Math.min(cfg.fingerOpen, th.open) && second(seen.ratios.map((v, i) => v - track.fingers[i])) >= cfg.fingerRise
+      let thrown = wholeHand && track.quick && track.opened >= cfg.openFrames
+      if (track.windup >= 0) {
+        if (wholeHand && rise >= cfg.windupRise && o >= Math.min(track.windO - .05, th.open)) thrown = true
+        else if (rise < cfg.windupRise) track.windup = -1
+      } else if (!gentle && !track.giving && fresh < 110 && rise >= cfg.windupRise && seen.S >= cfg.shrunk * track.fistS &&
+          (o - track.prev >= cfg.windupStep || seen.S >= cfg.windupGrow * track.fistS)) {
+        track.windup = t
+        track.windO = o
+      }
       if (track.giving && !opening) { disarm(track); return }
       if (gentle && full) track.giving = true
       if (track.giving || (gentle && t - track.lowAt >= cfg.giveWindow)) {
@@ -402,6 +445,7 @@ export function createFistDetector(options: FistOptions = {}) {
         else burst(track, t)
         return
       }
+      if (track.windup >= 0) return
       if (opening) {
         if (track.limboAt < 0) track.limboAt = t
         else if (t - track.limboAt > cfg.limbo) fizzle(track, t)
@@ -473,7 +517,7 @@ export function createFistDetector(options: FistOptions = {}) {
       // one to each side of where the one fist was made
       if (Math.abs(1 - fistX / aspect - .5) < .2 && (a.palm.x - fistX) * (b.palm.x - fistX) < 0 &&
           Math.abs(a.palm.x - b.palm.x) > 2 * from!.S) {
-        out.push({ type: 'burst', hand: 'both', tier: 'big', charge: (t - armed[0].armedAt) / 1000, aim: shotAim(armed[0], t), t })
+        out.push({ type: 'burst', hand: 'both', tier: 'big', charge: (t - armed[0].armedAt) / 1000, aim: shotAim(armed[0]), t })
         bigReady = t + TIERS.big.cooldown * 1000
         tracks = { left: null, right: null }
         lastSeen = {}
@@ -494,9 +538,9 @@ export function createFistDetector(options: FistOptions = {}) {
         const gap = t - track.t
         const ahead = armed && gap > cfg.continuity && gap <= cfg.riseMs ? gap / 1000 : 0
         const d = Math.min(Math.hypot(s.wrist.x - last.wrist.x, s.wrist.y - last.wrist.y),
-          Math.hypot(s.wrist.x - last.wrist.x + track.x.slope() * aspect * ahead, s.wrist.y - last.wrist.y - track.y.slope() * ahead))
+          Math.hypot(s.wrist.x - last.wrist.x + track.spot.vx * ahead, s.wrist.y - last.wrist.y - track.spot.vy * ahead))
         const near = t - track.t <= cfg.continuity
-          ? d <= cfg.wristJump * last.S && Math.abs(s.S / last.S - 1) <= cfg.sizeJump * (armed ? 2 : 1)
+          ? d <= cfg.wristJump * (armed ? 1.5 : 1) * last.S && Math.abs(s.S / last.S - 1) <= cfg.sizeJump * (armed ? 2 : 1)
           : d <= (armed ? cfg.returnArmed : cfg.returnDist) * last.S
         if (near) pairs.push({ side, i, d })
       })
@@ -569,6 +613,14 @@ export function createFistDetector(options: FistOptions = {}) {
       lastSeen = {}
     }
 
+    // a throw that started and then blurred out of sight was still a throw
+    for (const track of [tracks.left, tracks.right]) {
+      if (track && track.windup >= 0 && track.t < t && t - track.windup < 100 && track.seen!.o >= th.open) {
+        if (bigArmed(t)) big(t)
+        else burst(track, t)
+      }
+    }
+
     // both fists: armed and close together; either one's throw then fires the big one
     const { left: l, right: r } = tracks
     if (l && r && l.armedAt >= 0 && r.armedAt >= 0 && t - l.t <= cfg.joinGap && t - r.t <= cfg.joinGap) {
@@ -595,8 +647,11 @@ export function createFistDetector(options: FistOptions = {}) {
       const at = predict(track, now)
       return {
         present: true, at,
-        open: clamp((track.seen.o - th.closed) / (th.full - th.closed), 0, 1),
-        charge: track.armedAt >= 0 ? (now - track.armedAt) / 1000 : 0,
+        open: track.windup >= 0 ? 1 : clamp((track.seen.o - th.closed) / (th.full - th.closed), 0, 1),
+        // armed: seconds held. Not yet: a faint start of it, from the first closing frame.
+        charge: track.armedAt >= 0 ? (now - track.armedAt) / 1000 : track.closing > cfg.glowFrom && !track.shield ? track.closing * cfg.glowCharge : 0,
+        closing: track.closing,
+        flare: track.windup >= 0 ? 1 : 0,
         shield: track.shield,
         joined: joinStart >= 0 && now <= joinedUntil,
         ready: track.raisedAt >= 0 && now - track.raisedAt >= cfg.raisedMs,
@@ -630,6 +685,8 @@ export function createFistDetector(options: FistOptions = {}) {
     push, state, reset, fill, config: cfg,
     get profile() { return profile },
     set profile(value: Profile | null) { profile = value; F = 9; O = 0; fistSince = openSince = -1 },
+    /** The last reading of each hand, for the bench. */
+    seen: (side: Side) => tracks[side]?.seen ?? null,
     /** Raw openness per hand, for the practice readout. */
     openness: () => ({ left: tracks.left?.seen?.o ?? null, right: tracks.right?.seen?.o ?? null }),
     thresholds,
@@ -637,11 +694,15 @@ export function createFistDetector(options: FistOptions = {}) {
 }
 
 /** The webcam as an input source. Asks for the camera; rejects with a readable message.
- *  Campaign cadence: 30 fps, 640 px, hands on every frame, pose every 4th, no calibration screen.
+ *  Campaign cadence: 30 fps, 640 px, hands on every frame. The body is only watched when leaning is asked
+ *  for (?lean=1). A player with no saved hands is first taken through a five second calibration, and the
+ *  mouse takes over the moment it is used.
  *  Frames stay in this page and its worker: nothing is recorded, saved or sent. */
-export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean } = {}) {
+export async function createCameraSource(options: FistOptions & { body?: boolean; gpu?: boolean; calibrate?: boolean; help?: boolean } = {}) {
   // Loaded here so the detector above stays free of DOM and worker imports.
-  const { LocalCamera } = await import('../../src/camera')
+  const [{ LocalCamera }, { createMouseSource }, { createHelp }, { runCalibration }] = await Promise.all(
+    [import('../../src/camera'), import('./mouse-light.js'), import('./hand-help.js'), import('./hand-calibrate.js')])
+  const params = new URLSearchParams(location.search)
   const video = document.createElement('video')
   video.muted = true
   video.playsInline = true
@@ -649,6 +710,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   video.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none'
   const detector = createFistDetector({ screenAspect: () => innerWidth / innerHeight, ...options })
   let queue: LightEvent[] = []
+  const listeners = new Set<(events: LightEvent[]) => void>()
   const stats = { fps: 0, ageMs: 0, error: '', tracker: '', trackMs: 0, drawnAgeMs: 0, drawMs: 16.7 }
   let captured = 0
   let lastFrame = 0
@@ -658,6 +720,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     const events = detector.push(frame)
     dots?.push({ time: frame.time, hands: frame.hands, world: frame.world, width: frame.sourceWidth, height: frame.sourceHeight, events: events.map(e => e.type === 'burst' ? e.type + ':' + e.tier : e.type) })
     queue.push(...events)
+    for (const listener of listeners) listener(events)
   }
   let disposed = false, failures = 0, retry = 0
   // A stalled tracker or a dropped camera is started again by itself, on the CPU from then on.
@@ -682,9 +745,9 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     if (frame.ms) stats.trackMs += (frame.ms - stats.trackMs) * .1
     // Events carry the capture time, so capture-to-fire latency is measurable.
     feed({ ...frame, time: frame.capturedAt })
-  }, recover, { campaign: true, body: options.body ?? new URLSearchParams(location.search).get('lean') !== '0',
-    // ?gpu=1, ?feed=page and ?lean=0 are for comparing on a real machine
-    gpu: options.gpu ?? new URLSearchParams(location.search).get('gpu') === '1', page: new URLSearchParams(location.search).get('feed') === 'page' })
+  }, recover, { campaign: true, body: options.body ?? params.get('lean') === '1',
+    // ?gpu=1, ?feed=page and ?lean=1 are for comparing on a real machine
+    gpu: options.gpu ?? params.get('gpu') === '1', page: params.get('feed') === 'page' })
   document.body.append(video)
   try {
     await camera.start().catch((error: Error) => {
@@ -698,21 +761,58 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     video.remove()
     throw error
   }
-  return {
+
+  // The mouse is always there. Pressing a button or Space hands the night to it for a few seconds.
+  const mouse = createMouseSource()
+  const HAND_BACK = 4000
+  let mouseUntil = -Infinity
+  const take = (e: Event) => {
+    if ((e.target as Element | null)?.closest?.('button, a, input, dialog, #calibrate')) return
+    if (e.type === 'keydown' && (e as KeyboardEvent).code !== 'Space') return
+    mouseUntil = performance.now() + HAND_BACK
+  }
+  for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) addEventListener(type, take, true)
+  const help = options.help === false ? null : createHelp(video)
+  let helpAt = 0
+
+  const source: any = { // eslint-disable-line @typescript-eslint/no-explicit-any
     video, detector, stats, feed,
+    /** The five second calibration again. */
+    calibrate: () => runCalibration(source),
+    /** Told of the events of every camera frame, as it arrives. Returns how to stop. */
+    listen(listener: (events: LightEvent[]) => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     record() { dots = [] },
     /** Ends a recording and returns it. */
     recorded() { const out = dots ?? []; dots = null; return out },
+    get mouse() { return performance.now() < mouseUntil },
     update(dt: number, now = performance.now()) {
       if (dt > 0) stats.drawMs += (dt * 1000 - stats.drawMs) * .05
       if (captured) stats.drawnAgeMs += (now - captured - stats.drawnAgeMs) * .05
       const events = queue
       queue = []
-      return { events, light: detector.state(now) }
+      const byMouse = mouse.update(dt, now)
+      // a fist held on the button keeps the mouse in charge however long it is held
+      if (byMouse.light.right.charge || byMouse.light.left.charge || byMouse.light.left.shield) mouseUntil = Math.max(mouseUntil, performance.now() + HAND_BACK)
+      if (performance.now() < mouseUntil) {
+        help?.hide()
+        return byMouse
+      }
+      const light = detector.state(now)
+      if (events.some(e => e.type === 'fizzle')) help?.fizzled(now)
+      if (now - helpAt > 200) {
+        helpAt = now
+        // a recovered camera is not yet a slow one
+        help?.tick(light, stats.fps || 30, now)
+      }
+      return { events, light }
     },
-    fill: detector.fill,
+    fill(hand: Side | 'both') {
+      if (performance.now() < mouseUntil) mouse.fill(hand)
+      else detector.fill(hand)
+    },
     reset() {
       detector.reset()
+      mouse.reset()
       queue = []
     },
     /** {F, O} once this player's fist and open hand have been learned; save it. */
@@ -722,7 +822,13 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       clearTimeout(retry)
       camera.stop()
       video.remove()
+      help?.dispose()
+      mouse.dispose()
+      for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) removeEventListener(type, take, true)
+      listeners.clear()
       queue = []
     },
   }
+  if (options.calibrate ?? (!options.profile && params.get('calibrate') !== '0')) await runCalibration(source)
+  return source
 }

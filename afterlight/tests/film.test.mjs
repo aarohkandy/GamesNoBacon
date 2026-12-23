@@ -45,7 +45,7 @@ test('every scene, every line and every ending has a room, a cast and a setup, n
 
 test('the light and the water follow the clock', () => {
   assert.deepEqual(['01:06', '04:29', '04:30', '06:30', '06:31', 'later'].map(daylight), ['night','night','first','first','day','day']);
-  assert.deepEqual(['01:06', '01:50', '02:10', '09:00'].map(t => Math.round(tide(t) * 10) / 10), [0, .3, .9, .9]);
+  assert.deepEqual(['01:00', '01:35', '02:00', '09:00'].map(t => Math.round(tide(t) * 10) / 10), [0, .3, .9, .9]);
 });
 
 test('the camera does not repeat a setup while one person keeps talking', () => {

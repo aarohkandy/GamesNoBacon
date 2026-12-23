@@ -3,6 +3,9 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { createPeriodView } from '../client/weapon-view.js'
 import { GEAR } from '../shared/gear.js'
+import { firstPerson } from './load-fp.js'
+
+await firstPerson()
 
 test('period guns keep the reticle clear, flash on fire and drop the magazine on reload', () => {
   const camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.01, 5)
@@ -24,15 +27,16 @@ test('period guns keep the reticle clear, flash on fire and drop the magazine on
       // Just above the aim point; the front sight tip sits exactly on it.
       ray.setFromCamera(new THREE.Vector2(0, 0.004), camera)
       const solid = shown().filter(mesh => !(mesh.material instanceof THREE.ShaderMaterial))
-      assert.equal(ray.intersectObjects(solid, false).length, 0, gun + ' covers the reticle')
+      const h = ray.intersectObjects(solid, false); assert.equal(h.length, 0, gun + ' covers ' + aim + ' ' + h.map(i => i.object.name + ' ' + i.object.parent.name + ' ' + i.point.toArray().map(v => v.toFixed(3))))
     }
     pose({ gun })
-    // A bad bone pose throws vertices far from the hand or collapses them.
-    for (const name of ['glove/firing', 'glove/support']) {
-      const hand = view.group.getObjectByName(name).geometry
-      hand.computeBoundingBox()
-      const size = hand.boundingBox.getSize(new THREE.Vector3()).toArray()
-      assert.ok(size.every(v => v > 0.04 && v < 0.32), `${gun} ${name} is ${size}`)
+    // A bad bone pose throws fingers far from the wrist.
+    const team = view.group.getObjectByName('arms/striker')
+    for (const side of ['R', 'L']) {
+      const hand = team.getObjectByName('Bip01_' + side + '_Hand')
+      const tip = team.getObjectByName('Bip01_' + side + '_Finger22')
+      const reach = hand.getWorldPosition(new THREE.Vector3()).distanceTo(tip.getWorldPosition(new THREE.Vector3()))
+      assert.ok(reach > 0.03 && reach < 0.17, `${gun} ${side} hand reaches ${reach}`)
     }
     const model = view.group.getObjectByName('period/' + gun)
     const mag = model.getObjectByName('magazine')

@@ -2,7 +2,8 @@
 # Stage 1 of the people build: assembles each person from Rocketbox parts (head, body, cap), edits them
 # (strips modern gear, knit caps, scarves, hoods, age) and writes <name>_<lod>.glb with untextured materials,
 # plus <name>.uv.json (UV triangles per body region) for tex.py. See README.md beside this file.
-import bpy, bmesh, sys, os, glob, json, math
+import bpy, bmesh, sys, os, glob, json, math, random
+import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -121,6 +122,16 @@ def strip_body(obj, arm, kinds, chest_junk):
     done(bm, obj)
 
 
+def drop_headgear(body, arm):
+    """Loose pieces of the body mesh that sit entirely above the jaw: hard hats, goggles, ear defenders."""
+    jaw = bone(arm, "Head").z + 0.02
+    mw = body.matrix_world
+    bm = edit(body)
+    bad = [f for isle in islands(bm) if min((mw @ v.co).z for f in isle for v in f.verts) > jaw for f in isle]
+    bmesh.ops.delete(bm, geom=bad, context="FACES")
+    done(bm, body)
+
+
 def seam_snap(body, head):
     """A head from one avatar on another's clothes: pull the collar ring onto the donor neck."""
     bvh = BVHTree.FromPolygons([head.matrix_world @ v.co for v in head.data.vertices], [p.vertices for p in head.data.polygons])
@@ -149,7 +160,7 @@ def head_frame(head, arm):
     return eye, top, max(side)
 
 
-def shell(head, name, keep, push, mat, smooth=0):
+def shell(head, name, keep, push, mat, smooth=0, cuts=()):
     """A close garment (knit cap, scarf, hood) lifted off the head's own surface, so it fits and moves with it."""
     o = copy(head, name)
     mw, inv = o.matrix_world, o.matrix_world.inverted()
@@ -162,6 +173,20 @@ def shell(head, name, keep, push, mat, smooth=0):
     keepf = set(big)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f not in keepf], context="FACES")
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    for point, normal in cuts:  # everything on the normal's side of each plane is cut away
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), dist=0.0004,
+                               plane_co=inv @ point, plane_no=(mw.to_3x3().transposed() @ normal).normalized(), clear_outer=True)
+    for _ in range(12):
+        ring = [v for v in bm.verts if v.is_boundary]
+        aim = {}
+        for v in ring:
+            near = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+            if len(near) == 2:
+                aim[v] = v.co.lerp((near[0].co + near[1].co) / 2, 0.5)
+        for v, p in aim.items():
+            for l in bm.verts.layers.shape.values():
+                v[l] += p - v.co
+            v.co = p
     bm.normal_update()
     layers = list(bm.verts.layers.shape.values())
     for _ in range(smooth):
@@ -206,7 +231,9 @@ def watch_cap(head, arm):
         fold = 0.0075 if h < 0.032 else 0.0035  # turned-up brim
         slouch = max(0, (p.z - (top - 0.06)) / 0.06)
         return n * (0.006 + fold) + Vector((0, 0.012 * slouch, 0.012 * slouch))
-    o = shell(head, "knit", lambda c: c.z > line(c), push, "knit", smooth=3)
+    a = Vector((0, eye.y + 0.01, front))
+    tilt = Vector((0, (front - back) / 0.11, 1)).normalized()
+    o = shell(head, "knit", lambda c: c.z > line(c) - 0.02, push, "knit", smooth=3, cuts=[(a, -tilt)])
     add_uv_planar(o, 3, Vector((0, eye.y + 0.07, eye.z)))
     return o, line
 
@@ -214,12 +241,13 @@ def watch_cap(head, arm):
 def scarf_mask(head, arm):
     """Wool muffler pulled up over mouth and nose."""
     eye, top, w = head_frame(head, arm)
-    lo, hi = bone(arm, "Neck").z + 0.015, eye.z - 0.022
+    lo, hi = bone(arm, "Neck").z + 0.012, eye.z - 0.024
     def push(p, n):
         drape = max(0, (eye.z - 0.05 - p.z) / 0.05)
-        fold = 0.0035 * math.sin(p.z * 310 + p.x * 40)
-        return n * (0.009 + 0.006 * min(drape, 1) + fold)
-    o = shell(head, "scarf", lambda c: lo < c.z < hi and c.y < eye.y + 0.11, push, "scarf", smooth=2)
+        fold = 0.004 * math.sin(p.z * 260 + p.x * 55) + 0.002 * math.sin(p.x * 190 - p.z * 90)
+        return n * (0.012 + 0.008 * min(drape, 1) + fold)
+    o = shell(head, "scarf", lambda c: lo - 0.02 < c.z < hi + 0.02 and c.y < eye.y + 0.13, push, "scarf", smooth=7,
+              cuts=[(Vector((0, eye.y, hi)), Vector((0, 0.12, 1)).normalized()), (Vector((0, eye.y, lo)), Vector((0, 0, -1)))])
     add_uv_planar(o, 4, Vector((0, eye.y + 0.07, eye.z)))
     return o
 
@@ -277,6 +305,9 @@ def peaked_cap(donor, head, arm):
     for i, m in enumerate(o.data.materials):
         o.data.materials[i] = material("cap")
     o.shape_key_clear()
+    for m in o.modifiers:
+        if m.type == "ARMATURE":
+            m.object = arm
     o.vertex_groups.clear()
     o.vertex_groups.new(name="Bip01 Head").add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
     low = min((o.matrix_world @ v.co).z for v in o.data.vertices)
@@ -377,6 +408,126 @@ def decimate(obj, ratio):
     bpy.ops.object.modifier_apply(modifier=m.name)
 
 
+def rest_lids(head, amount=0.13):
+    """The source stares. A resting face has its lids a little way down."""
+    keys = head.data.shape_keys.key_blocks
+    base = [v.co.copy() for v in keys[0].data]
+    for side in ("Left", "Right"):
+        blink = next(k for k in keys if k.name.endswith("EyeBlink" + side))
+        shift = [(b.co - a) * amount for a, b in zip(base, blink.data)]
+        for k in keys:
+            if k.name != blink.name:
+                for i, d in enumerate(shift):
+                    if d.length_squared:
+                        k.data[i].co += d
+    for i, v in enumerate(head.data.vertices):
+        v.co = keys[0].data[i].co
+
+
+def strands(head, arm, spec, head_id):
+    """Loose hair over the painted scalp: thin ribbons rooted where the texture says hair, combed along the head,
+    coloured by the texel they grow from. Breaks the hard hairline and the outline."""
+    path = glob.glob(f"{RB}/*/{head_id}/Textures/*head_color.tga")[0]
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    eye, top, wid = head_frame(head, arm)
+    style = spec.get("hair", {})
+    length, count, flow = style.get("length", 0.05 if spec["sex"] == "f" else 0.022), style.get("count", 1500), style.get("flow", "back")
+    if not count:
+        return None
+    mw = head.matrix_world
+    me = head.data
+    me.calc_loop_triangles()
+    uvs = me.uv_layers.active.data
+    is_head = [m.name == "head" for m in me.materials]
+
+    def hairy(u, v):
+        c = px[int(v % 1 * (h - 1)), int(u % 1 * (w - 1)), :3]
+        lum = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]
+        warm = c[0] - c[2]
+        return (lum < 0.36 and not (lum > 0.26 and warm > 0.2)) or spec.get("grey", 0) > 0.7 and warm < 0.09 and lum > 0.36
+
+    tris, areas, verts = [], [], [mw @ v.co for v in me.vertices]
+    for t in me.loop_triangles:
+        if not is_head[t.material_index]:
+            continue
+        p = [verts[i] for i in t.vertices]
+        c = (p[0] + p[1] + p[2]) / 3
+        # the scalp only: above the ears at the sides and back, above the brow in front
+        if c.z < eye.z - 0.01 or (c.y < eye.y + 0.035 and c.z < eye.z + 0.045):
+            continue
+        uv = [uvs[i].uv for i in t.loops]
+        edge = c.y < eye.y + 0.075 and c.z > eye.z + 0.045
+        if not hairy(sum(u.x for u in uv) / 3, sum(u.y for u in uv) / 3):
+            continue
+        tris.append((p, uv, (p[1] - p[0]).cross(p[2] - p[0]).normalized()))
+        areas.append((p[1] - p[0]).cross(p[2] - p[0]).length * (2.5 if edge else 1))
+    if not tris:
+        return None
+    bvh = BVHTree.FromPolygons(verts, [t.vertices for t in me.loop_triangles])
+    rng = random.Random(len(head_id) * 7 + count)
+    centre = Vector((0, eye.y + 0.075, eye.z + 0.01))
+    pts, faces, fuv = [], [], []
+    made = 0
+    for tri in rng.choices(range(len(tris)), weights=areas, k=count * 2):
+        if made >= count:
+            break
+        p, uv, normal = tris[tri]
+        a, b = rng.random(), rng.random()
+        if a + b > 1:
+            a, b = 1 - a, 1 - b
+        root = p[0] * (1 - a - b) + p[1] * a + p[2] * b
+        u = uv[0] * (1 - a - b) + uv[1] * a + uv[2] * b
+        if not hairy(u.x, u.y):
+            continue
+        made += 1
+        side = 1 if root.x > 0.012 else -1
+        comb = {"back": Vector((side * 0.25, 1.0, -0.55)), "down": Vector((side * 0.3, 0.25, -1.0)),
+                "side": Vector((1.0, 0.45, -0.4)), "up": Vector((side * 0.15, 0.5, 0.35))}[flow]
+        L = length * rng.uniform(0.55, 1.35)
+        fly = rng.random() < 0.03
+        width = rng.uniform(0.00028, 0.0006)
+        at, out = root.copy(), (root - centre).normalized()
+        lift = 0.0006
+        chain = [at + out * lift]
+        for step in range(4):
+            d = comb - out * comb.dot(out)
+            d += Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * (0.5 if fly else 0.16)
+            at = at + d.normalized() * (L / 4)
+            hit, n, _, _ = bvh.find_nearest(at)
+            if hit is not None and (at - hit).dot(n) < 0.012:
+                at = hit
+                out = (hit - centre).normalized()
+            lift += rng.uniform(0.0002, 0.0014) * (2.5 if fly else 1)
+            chain.append(at + out * lift)
+        base = len(pts)
+        for k, q in enumerate(chain):
+            along = (chain[min(k + 1, 4)] - chain[max(k - 1, 0)]).normalized()
+            across = along.cross(out).normalized() * width * (1 - (k / 4) ** 2 * 0.85)
+            pts += [q - across, q + across]
+        for k in range(4):
+            i = base + k * 2
+            faces.append((i, i + 1, i + 3, i + 2))
+            fuv.append(u.copy())
+    inv = mw.inverted()
+    mesh = bpy.data.meshes.new("strand")
+    mesh.from_pydata([inv @ p for p in pts], [], faces)
+    layer = mesh.uv_layers.new(name=me.uv_layers.active.name)
+    for poly, u in zip(mesh.polygons, fuv):
+        for li in poly.loop_indices:
+            layer.data[li].uv = u
+    mesh.materials.append(material("strand"))
+    o = copy(head, "strand")
+    o.shape_key_clear()
+    o.data = mesh
+    o.vertex_groups.clear()
+    o.vertex_groups.new(name="Bip01 Head").add(list(range(len(pts))), 1.0, "REPLACE")
+    return o
+
+
 def export(path, objs, arm):
     for o in bpy.context.scene.objects:
         o.select_set(o in objs or o is arm)
@@ -404,6 +555,7 @@ def build(name, spec):
     bk = [slot(m) for m in body.data.materials]
     drop(body, lambda f: bk[f.material_index] in ("head", "opacity"))
     strip_body(body, arm, bk, spec.get("strip", False))
+    drop_headgear(body, arm)
     drop(head, lambda f: kinds[f.material_index] not in ("head", "opacity"))
     head.name = "face"
     set_materials(head, kinds, {"head": "head", "opacity": "hair", "body": "body"})
@@ -413,6 +565,7 @@ def build(name, spec):
     if body_id != head_id:
         seam_snap(body, head)
     age_shape(head, arm, spec.get("age", 30))
+    rest_lids(head)
     extras = []
     line = None
     if spec.get("cap"):
@@ -434,8 +587,11 @@ def build(name, spec):
     json.dump(uv_regions(body), open(f"{OUT}/{name}.uv.json", "w"))
     objs = [head, body] + extras
     tris = lambda: sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons)
-    export(f"{OUT}/{name}_hero.glb", objs, arm)
+    hair = None if spec.get("knit") or spec.get("hood") or spec.get("cap") else strands(head, arm, spec, head_id)
+    export(f"{OUT}/{name}_hero.glb", objs + ([hair] if hair else []), arm)
     export(f"{OUT}/{name}_near.glb", objs, arm)
+    if hair:
+        bpy.data.objects.remove(hair)
     print("PERSON", name, "hero tris", tris())
     # far: a handful of hundred triangles each, no morphs
     for o in objs:

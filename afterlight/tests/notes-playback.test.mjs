@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game } from '../src/engine.js';
 import { mountNotes } from '../src/notes.js';
-import { nodes, chapters } from '../src/story/index.js';
+import { nodes as story, chapters } from '../src/story/index.js';
+
+// The first scene with two voices in a fixed order, so the ledger's buttons can
+// be told apart whatever the script says there.
+const nodes = [{...story[0], choices: story[0].choices, lines: [
+  ['', 'A quiet room.'], ['Sil', 'You took your time.'], ['', 'She sets it down.'], ['Mara', 'I came.'],
+]}, ...story.slice(1)];
 
 // Mount the real ledger with just enough DOM for its tabs, lines and buttons.
 class Item extends EventTarget {

@@ -1,43 +1,43 @@
 export const pumpSummaries = {
   'pump-ninety': s => s.flags.ledger
-    ? 'Oda’s light started the pumps before either of you heard her last words. Low Bell stayed dry, and you kept the signed order that could clear her name.'
-    : 'Oda’s light started the pumps and kept Low Bell dry. With her voice gone and no ledger, you and Teo had no proof of who gave the order.',
-  'pump-palm': 'You burned your palm winding the starter by hand. Low Bell stayed dry, and the people at the infirmary heard Oda’s last words.',
-  'pump-mark': 'You spent an unclaimed light to stop the water at the school steps. At opening time, a girl came to collect her father’s last ninety seconds.',
+    ? 'Mum’s light started the pumps before either child heard her last words. Their street stayed dry, and Mara kept the signed order that could clear her name.'
+    : 'Mum’s light started the pumps and kept the street dry. With her voice gone and no notebook, Mara and Teo had no proof of who gave the order.',
+  'pump-palm': 'Mara burned her palm winding the pumps into life by hand. The street stayed dry, and a full ward heard Mum’s last words.',
+  'pump-mark': 'Mara spent a light nobody had claimed and stopped the water at the school steps. Next morning a girl came to hear her father.',
 
-  'pump-lots': 'You put the hill and the harbor in the same draw. The water stopped at the tram line, and Ines lost her post for letting you use her key.',
-  'pump-jam': 'Teo’s lead weights jammed the sorter and set the vault alight. The pump never turned, and the sea took the lower city.',
-  'pump-street': 'You kept every house on your round above water by burning six thousand Low Bell lights. You delivered the empty hooks yourself.',
+  'pump-lots': 'Mara put the hill and the docks in the same draw. The water stopped short, and Voss lost her office for letting it happen.',
+  'pump-jam': 'Teo’s lead weights jammed the sorter and set the vault on fire. The pumps never turned, and the sea took the lower city.',
+  'pump-street': 'Mara kept every house on her round dry by burning their own dead. Then she delivered the empty hooks herself.',
 
-  'pump-ledge': 'Teo jumped on your word and carried seven lights clear of the furnace. The pump kept running, and Mrs Pike got her men back.',
+  'pump-ledge': 'Teo jumped on his sister’s word and carried seven lights clear of the furnace. The pumps ran, and seven families got their men back.',
   'pump-seven': s => s.flags.teoCarries
-    ? 'The pump saved Low Bell. Teo couldn’t make the blind jump, and the furnace took him with Oda’s lantern still on his belt.'
-    : 'You kept the pump running, but Teo couldn’t make the blind jump. He was the only person Low Bell lost that night.',
-  'pump-stew': 'You stopped the pump to haul Teo out with all seven lights. The old street flooded, and Mrs Pike fed its neighbors on the roof.',
+    ? 'The pumps saved the street. Teo could not make the blind jump, and the furnace took him with Mum’s lantern still on his belt.'
+    : 'Mara kept the pumps running, but Teo could not make the blind jump. He was the only one the street lost that night.',
+  'pump-stew': 'Mara stopped the pumps to haul her brother out with all seven lights. The old street flooded, and its neighbours ate on the roof.',
 
-  'pump-porter': 'Ines cut power to the exchange to run all three lifts. The garden took the flood, and 110 people reached the roof, including a girl missing from the rolls.',
-  'pump-first': 'Ines held back the emergency current. Only the children’s lift rose before the garden flooded, sparing Low Bell at the cost of the people below.',
-  'pump-cellar': 'You sealed the garden and let the valley flood. A thousand people climbed the hill to join the families you’d spared in the palm house.',
+  'pump-porter': 'Voss darkened the hospital to run all three lifts. The garden took the flood, and a hundred and ten people reached the roof.',
+  'pump-first': 'Voss held back the emergency power. Only the children’s cage rose before the garden flooded, and the street never knew the price.',
+  'pump-cellar': 'Mara sealed the garden and flooded the valley. A thousand people climbed the hill to join the sleepers she had spared.',
 
-  'pump-scales': 'You sent the flood through the empty fish market. Everyone survived, but eleven minutes of seawater cost Bellweather its winter stores.',
-  'pump-ice': 'You opened the overflow while the market was still full. The fish sellers got six children to safety, then joined the list of the missing.',
-  'pump-bones': 'You saved the market and the garden by flooding the burial terraces. The families of Bellweather had to bury their dead together.',
+  'pump-scales': 'Mara sent the flood through the empty market. Everyone lived, and the sea took the city’s winter food.',
+  'pump-ice': 'Mara drained the water through a full market. The fish sellers passed six children to safety, then joined the missing.',
+  'pump-bones': 'Mara saved the market and the garden by flooding the burial steps. The city had to bury its dead all over again, together.',
 
-  'pump-waltz': 'Your volunteers towed the bridge clear with the wedding party aboard. The marsh took the surge, and a month of passing trade bought Teo a job at the bakery.',
-  'pump-hem': 'Sil tried to tow the bridge alone. The Quince sank and took her down, pulling the span clear so everyone on it could reach the bank.',
-  'pump-mattresses': 'You let the bridge swing into the houses, opening the spillway to the marsh. Nineteen homes lost their front walls, and everyone survived.',
+  'pump-waltz': 'Little boats towed the bridge clear with a wedding still aboard. The reeds took the sea, and Teo found work at a bakery.',
+  'pump-hem': 'Sil tried to tow the bridge alone. Her boat went down with her, after it had pulled everyone on the bridge to the bank.',
+  'pump-mattresses': 'Mara let the bridge hit the houses, and the water escaped to the marsh. Nineteen homes lost their fronts and nobody died.',
 
-  'pump-socks': 'Teo let go in time and rode the current out to the beach. The tide wheel drained Low Bell without burning a single light.',
-  'pump-blue': 'Teo held on until the spoke caught him. The wheel drained Low Bell, and Works started looking for his replacement at the inquest.',
-  'pump-brake': 'You broke the wheel to get Teo out alive. The flood reached the second floor, driving nine streets of neighbors into the upper station.',
+  'pump-socks': 'Teo let go when his sister said to, and rode the water out to the beach. Mum’s old wheel drained the street without burning one light.',
+  'pump-blue': 'Teo held on until the wheel struck him. The street drained, and Mara brought his baby sandals to the inquest.',
+  'pump-brake': 'Mara broke the old wheel to get her brother out alive. The flood climbed two floors, and nine streets slept under one roof.',
 
   'pump-almanac': s => s.flags.light === 'sealed'
-    ? 'Opening the tide tables saved the city but ruined both signatures. The inquiry left Oda’s light sealed and held her responsible for the old flood.'
-    : 'Opening the tide tables saved the city but ruined both signatures. The inquiry heard Oda’s recording three times and refused to clear her.',
-  'pump-backward': 'You chose the wrong arrow, and the wheel pumped seawater into the drinking mains. For three weeks Bellweather drew water at the railway siding.',
-  'pump-winter': 'The city setting bought nine minutes before the wheel tore loose. The night staff got every patient across the bridge before the sea took the ward.',
+    ? 'Mum’s tide book saved the city but the sea ruined the signatures. The inquiry left her light sealed and left the blame on her.'
+    : 'Mum’s tide book saved the city but the sea ruined the signatures. The inquiry played her voice three times and still would not clear her.',
+  'pump-backward': 'Mara read the wrong arrow, and the wheel pushed the sea into the drinking water. For three weeks the city queued with mugs.',
+  'pump-winter': 'The city’s setting bought nine minutes before the wheel tore loose. Every patient crossed the bridge before the sea took the ward.',
 
-  'pump-eighth': 'Sil jumped clear as the Quince tore herself apart freeing the wheel. The water stayed out, and the pear tree took root on your roof.',
-  'pump-refusal': 'Sil cut the line against your orders. The stalled wheel let the water in, but she made eleven rescue trips aboard the Quince.',
-  'pump-grove': 'You released the towline and let the low streets flood. The Quince carried seven trees and a boatload of neighbors to a new Bellweather upriver.',
+  'pump-eighth': 'Sil jumped clear as her boat tore itself apart freeing the wheel. The water stayed out, and her pear tree took root on Mara’s roof.',
+  'pump-refusal': 'Sil cut the line rather than give up her boat. The wheel rolled back and the sea came in, and she ferried people all night.',
+  'pump-grove': 'Mara cut the tow and let the low streets flood. Sil’s boat carried seven trees and a deck of neighbours upriver to start again.',
 }

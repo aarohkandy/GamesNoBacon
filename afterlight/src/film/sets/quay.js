@@ -3,6 +3,7 @@
 import * as T from 'three';
 import * as L from './lib.js';
 import { createCity } from './city.js';
+import { addClockTower } from './clock.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFerry, ferryMaterials, FERRY_MODELS } from './ferry.js';
 import { skiff } from './heights.js';
@@ -80,18 +81,6 @@ export default async function quay(kit) {
     }
     batch.add('brick', box(.45, 1.5, .45), { p: [x + w * .28, at[1] + .9, z], r: [0, turn, 0] });
   }
-  // The bell tower that gave the district its name.
-  batch.add('brick', box(2.6, 5.4, 2.6), { p: [20.5, WATER + 2, -27], r: [0, .4, 0], tint: 0xb0a898 });
-  batch.add('stone', box(2.9, .25, 2.9), { p: [20.5, WATER + 4.8, -27], r: [0, .4, 0] });
-  for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const c = Math.cos(.4), s = Math.sin(.4);
-    batch.add('stone', box(.3, 1.7, .3), { p: [20.5 + (dx * c + dz * s) * 1.05, WATER + 5.7, -27 + (dz * c - dx * s) * 1.05], r: [0, .4, 0] });
-  }
-  const spire = cyl(.02, 2.1, 2.2, 4);
-  spire.rotateY(PI / 4);
-  batch.add('slate', spire, { p: [20.5, WATER + 7.6, -27], r: [0, .4, 0] });
-  batch.add('brass', new T.LatheGeometry([[0, .7], [.2, .66], [.3, .45], [.36, .1], [.52, 0]].map(([x, y]) => new T.Vector2(x, y)), 16), { p: [20.5, WATER + 5.2, -27] });
-
   // Flood-line post at the edge.
   batch.add('timber', cyl(.19, .22, 4, 12), { p: [3.85, .3, -17], tint: 0x6a6258 });
   batch.add('redPaint', cyl(.2, .2, .09, 12, true), { p: [3.85, 1.62, -17], tint: 0xff6a5a });
@@ -176,6 +165,8 @@ export default async function quay(kit) {
 
   for (const name of ['rope', 'rubber', 'burlap']) kit.materials[name].userData.noShadow = true;
   batch.build(group);
+  // The clock on its tower off the quay head: what is left of the night, red on white.
+  const clock = addClockTower(kit, group, { at: [9.5, WATER - .6, -30], turn: -.42, height: 11.5 });
   L.blockers(kit, group, [
     [1, 8, 38, -5.75, 4, -6], // warehouse fronts
     [9.6, 2.4, 3.7, -5.2, 2, -29.9], // saloon of the Quince
@@ -236,6 +227,7 @@ export default async function quay(kit) {
     mirrorEvery: 2,
     // Small clutter never reads in a rippled reflection, so it is not drawn there.
     hide: [water, rain, splashes, haze, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|tarp|chalk|sign-)/.test(o.name))],
+    clock: clock.set,
     water(m) {
       water.position.y = seaMirror.height = WATER + m;
     },
@@ -247,6 +239,7 @@ export default async function quay(kit) {
       look_board: { p: [-3.9, 0, -13], yaw: -PI / 2 },
       look_water: { p: [2.5, 0, -17], yaw: PI / 2 },
       sil: { p: [-.6, .8, -27.75], yaw: 0 }, // well inside the ferry's rail: at its edge she seems to stand on it
+      clock: { p: clock.face.toArray(), yaw: 0 },
     },
     walk: {
       floorY: 0,

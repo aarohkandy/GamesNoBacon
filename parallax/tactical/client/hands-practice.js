@@ -207,7 +207,7 @@ async function useCamera() {
   note.textContent = 'Starting the camera and the hand model...'
   listenUp() // inside the click, so the browser allows sound
   try {
-    const next = await createCameraSource({ targets, body: false, gpu: query.get('gpu') === '1' })
+    const next = await createCameraSource({ targets, gpu: query.get('gpu') === '1', calibrate: query.get('calibrate') === '1', help: false })
     overrides(next.detector.config)
     source?.dispose()
     source = next
@@ -225,7 +225,7 @@ $('#mouse').addEventListener('click', () => useMouse())
 addEventListener('keydown', e => {
   if (e.repeat) return
   if (e.code === 'KeyH') for (const node of [panel, map]) node.hidden = !node.hidden
-  if (e.code === 'KeyC' && kind === 'camera') source.detector.profile = null
+  if (e.code === 'KeyC' && kind === 'camera') source.calibrate()
   if (e.code === 'KeyF') setReducedFlashes(reduced = !reduced)
   if (e.code === 'KeyM') useMouse()
 })
@@ -318,7 +318,7 @@ function draw(light) {
     `targets hit  ${hits}${light.lean ? '   leaning ' + (light.lean < 0 ? 'left' : 'right') : ''}`,
     kind === 'camera' && light.lostMs > 1500 ? 'Show me your hands.' : '',
     '',
-    kind === 'mouse' ? 'hold left = fist · right = shield · space = second fist' : 'C relearn my hands · M mouse',
+    kind === 'mouse' ? 'hold left = fist · right = shield · space = second fist' : 'C calibrate my hands · M mouse',
     `H hide this · F flashes ${reduced ? 'reduced' : 'full'}`,
   ].filter((line, i) => line || i === 10).join('\n')
 }

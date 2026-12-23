@@ -30,10 +30,10 @@ test('shot changes refer to existing beats and leave all dialogue and consequenc
 
 test('each vault document gets a distinct corresponding cutaway at every rescue station', async () => {
   const frames = new Set();
-  for (const [route, line] of [['pump',2],['ferry',2],['spire',0]]) {
+  for (const [route, line, who] of [['pump',1,'Teo'],['ferry',1,'Sil'],['spire',0,'Voss']]) {
     const entry = nodes.find(n => n.id === route+'-entry');
     const [speaker, caption, frame] = entry.lines[line];
-    assert.equal(speaker,'');
+    assert.equal(speaker,who);
     for (const archive of ['living','rent','receipt','empty']) {
       const state = {flags:{archive}};
       assert.ok(caption(state).trim());

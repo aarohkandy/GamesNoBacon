@@ -1,5 +1,6 @@
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision'
 import type { Capture, Feed, InferenceMessage } from './inference-protocol'
+import type { Landmark } from './tracking'
 import { HandCadence } from './camera-timing'
 
 // The browser worker is the only place where inference runs. Permit reads of
@@ -38,15 +39,18 @@ async function initialize() {
   }) : undefined
   // Initializing a task consumes the loader's global ModuleFactory. A distinct
   // module URL runs its initializer again while reusing the same WASM binary.
-  const makeHands = (delegate: 'CPU' | 'GPU', numHands = 2) => HandLandmarker.createFromOptions({
-    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands-' + delegate + numHands,
+  // The campaign's throws need a fist that is seen: a clenched hand in dim light scores low. Measured on the
+  // hand bench, these find a fist far more often (and the detector's own rules weed out what is not a hand).
+  const sure = role ? { detect: 0.25, presence: 0.25, track: 0.3 } : { detect: 0.45, presence: 0.45, track: 0.5 }
+  const makeHands = (delegate: 'CPU' | 'GPU', numHands = 2, runningMode: 'VIDEO' | 'IMAGE' = 'VIDEO') => HandLandmarker.createFromOptions({
+    ...runtime, wasmLoaderPath: runtime.wasmLoaderPath + '?hands-' + delegate + numHands + runningMode,
   }, {
     baseOptions: { modelAssetPath: '/vision/hand_landmarker.task', delegate },
-    runningMode: 'VIDEO',
+    runningMode,
     numHands,
-    minHandDetectionConfidence: 0.45,
-    minHandPresenceConfidence: 0.45,
-    minTrackingConfidence: 0.5,
+    minHandDetectionConfidence: sure.detect,
+    minHandPresenceConfidence: sure.presence,
+    minTrackingConfidence: sure.track,
   })
   // The GPU is only used when asked for: it is shared with the game's own drawing.
   let tracker = role === 'hands-gpu' ? 'GPU' as const : 'CPU' as const
@@ -77,11 +81,48 @@ async function initialize() {
     const task = forced ? loaded.get(by + hunting)! : single ? one : hands!
     const start = performance.now()
     const found = task.detectForVideo(image, time)
-    const ms = performance.now() - start
     const count = found.landmarks?.length ?? 0
+    const landmarks = [...(found.landmarks ?? [])], worldLandmarks = [...(found.worldLandmarks ?? [])]
+    if (close && !forced) lookAgain(image, time, landmarks, worldLandmarks)
+    const ms = performance.now() - start
     if (count !== 1) alone = -1
     else if (alone < 0) alone = time
-    return { landmarks: found.landmarks, worldLandmarks: found.worldLandmarks, tracker: by, ms, looked: hunting }
+    return { landmarks, worldLandmarks, tracker: by, ms, looked: hunting }
+  }
+
+  // A hand seen a moment ago and not now is looked for once more in a close crop around where it was: the
+  // model sees it twice as large there, which is what finds a clenched fist again.
+  const LATELY = 1500, CROP = 256
+  let close: HandLandmarker | undefined
+  const patch = (role === 'hands' || role === 'hands-gpu') && typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(CROP, CROP) : undefined
+  const pen = patch?.getContext('2d')
+  let recent: { x: number; y: number; size: number; time: number }[] = []
+  function lookAgain(image: ImageBitmap, time: number, landmarks: Landmark[][], world: Landmark[][]) {
+    const { width: w, height: h } = image
+    const spot = (hand: Landmark[]) => ({
+      x: [0, 5, 9, 13, 17].reduce((a, i) => a + hand[i].x * w, 0) / 5,
+      y: [0, 5, 9, 13, 17].reduce((a, i) => a + hand[i].y * h, 0) / 5,
+      size: Math.hypot((hand[9].x - hand[0].x) * w, (hand[9].y - hand[0].y) * h), time,
+    })
+    const near = (a: { x: number; y: number }, b: { x: number; y: number }, within: number) => Math.hypot(a.x - b.x, a.y - b.y) < within * w
+    const seen = landmarks.filter(hand => hand.length === 21).map(spot)
+    recent = recent.filter(r => time - r.time <= LATELY && !seen.some(s => near(s, r, .15)))
+    const lost = recent.filter(r => !seen.some(s => near(s, r, .12))).sort((a, b) => b.time - a.time)[0]
+    if (lost && landmarks.length < 2 && pen && patch) {
+      const side = Math.min(h, Math.max(.3 * w, lost.size * 4.5))
+      const x0 = Math.max(0, Math.min(w - side, lost.x - side / 2)), y0 = Math.max(0, Math.min(h - side, lost.y - side / 2))
+      pen.drawImage(image, x0, y0, side, side, 0, 0, CROP, CROP)
+      const again = close!.detect(patch)
+      if (again.landmarks.length) {
+        const hand = again.landmarks[0].map(p => ({ ...p, x: (p.x * side + x0) / w, y: (p.y * side + y0) / h, z: (p.z ?? 0) * side / w }))
+        if (!seen.some(s => near(s, spot(hand), .1))) {
+          landmarks.push(hand)
+          world.push(again.worldLandmarks[0])
+          seen.push(spot(hand))
+        }
+      }
+    }
+    recent.push(...seen)
   }
 
   const cadence = new HandCadence()
@@ -138,13 +179,17 @@ async function initialize() {
     const { image, time, campaign = false, body = true } = data
     run(image, time, campaign, body)
   }
-  if (role === 'hands' || role === 'hands-gpu') await load({ delegate: tracker, numHands: 1 }).catch(error => console.warn('One-hand tracking unavailable', error))
+  if (role === 'hands' || role === 'hands-gpu') {
+    await load({ delegate: tracker, numHands: 1 }).catch(error => console.warn('One-hand tracking unavailable', error))
+    close = await makeHands(tracker, 1, 'IMAGE').catch(error => { console.warn('No second look for lost hands', error); return undefined })
+  }
   // Run the hands once now, so the first real picture is not the one that waits for the model to compile.
   // Only a warm-up: if it cannot run, the first real frame reports what is wrong.
   try {
     const blank = new OffscreenCanvas(480, 360) // the size real pictures come in
     blank.getContext('2d')
     for (const task of loaded.values()) task.detectForVideo(blank, 0)
+    close?.detect(blank)
   } catch (error) {
     console.warn('Hand warm-up skipped', error)
   }

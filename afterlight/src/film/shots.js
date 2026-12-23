@@ -1,3 +1,5 @@
+import { castId } from '../story/stage.js';
+
 // The shot list: which set a scene plays on, who is in it, and which camera
 // setup a line gets. Pure data and functions so it can be tested without WebGL.
 
@@ -6,14 +8,14 @@
 const rooms = [
   ['memory', /nine years ago/],
   ['wheelhouse', /wheelhouse|wireless/],
-  ['market', /[Nn]ight market|fish pier|freight slip|hill stairs|Fish stairs|salt pans/],
+  ['market', /[Nn]ight market|fish pier|freight slip|hill stairs|Fish stairs|Market drain|salt pans/],
   ['tower', /^Signal tower/],
   ['vault', /vault|Records hall|Burial|bonded|counting room|gangway/],
-  ['office', /Office|office|intake desk|court|canteen|reception|holding room|infant room|gymnasium|Customs|Dock Nine · pay/],
+  ['office', /Director Voss|Office|office|intake desk|court|canteen|reception|holding room|infant room|gymnasium|Customs|Dock Nine · pay/],
   ['ward', /sick bay|Fever ward|Palm house$|goods lift|upper floor|infirmary/],
-  ['sump', /Sump|Starter|Sorting|Rack lift|tide house|Wheel pit|Fitter|service landing|distribution|Pump gallery|Engine house|culvert|Intake yard/],
+  ['sump', /Pump house|Sump|Starter|Sorting|Rack lift|tide house|Wheel pit|Fitter|service landing|distribution|Pump gallery|Engine house|culvert|Intake yard/],
   ['heights', /Thread|bridge|viaduct|Reed|tiled roof|Palm house roof|chimney|The hill$|High road|bypass|Upper|reservoir|salt pans|Mud flats|Bridge Street|Garden/],
-  ['deck', /Quince|channel|Tow basin|moorings|Mercy|Harbor|[Oo]ld basin|Salt pier|Off Bellweather|Outlet|Under the pier|Dock Nine|Hospital quay|crossing/],
+  ['deck', /Quince|Sil’s boat|Debt ship|Old baths · basin|channel|Tow basin|moorings|Mercy|Harbor|[Oo]ld basin|Salt pier|Off Bellweather|Outlet|Under the pier|Dock Nine|Hospital quay|crossing/],
 ];
 
 export function setFor({id = '', place = ''}, art = '') {
@@ -36,7 +38,7 @@ export function castFor(set, art = '', speakers = []) {
   if (set === 'memory') return /^(memory|oldgate)/.test(art) ? ['oda', 'ines'] : ['mara'];
   if (art === 'teo-phone' || (art === 'teo' && set === 'sump' && !speakers.includes('Mara'))) return ['teo'];
   if (art === 'mara-phone') return ['mara'];
-  const named = [...art.split('-'), ...speakers.map(s => s.toLowerCase())];
+  const named = [...art.split('-'), ...speakers.map(castId)];
   if (named.includes('siblings')) named.push('teo');
   // in the tower and the wheelhouse Teo is only ever a voice
   const here = named.filter(n => people.includes(n) && !(n === 'teo' && /^(tower|wheelhouse)$/.test(set)));
@@ -51,18 +53,18 @@ export function daylight(time = '') {
   return minutes < 270 ? 'night' : minutes <= 390 ? 'first' : 'day';
 }
 
-/** How far the water has risen, in metres: +0 at 01:06, +0.3 at 01:50, +0.9 from 02:10. */
+/** How far the water has risen, in metres: +0 at 01:00, +0.3 at 01:35, +0.9 from 02:00. */
 export function tide(time = '') {
   const m = /^(\d\d):(\d\d)/.exec(time);
-  const t = m ? +m[1] * 60 + +m[2] : 130;
-  if (t <= 66) return 0;
-  if (t <= 110) return (t - 66) / 44 * .3;
-  return Math.min(.9, .3 + (t - 110) / 20 * .6);
+  const t = m ? +m[1] * 60 + +m[2] : 120;
+  if (t <= 60) return 0;
+  if (t <= 95) return (t - 60) / 35 * .3;
+  return Math.min(.9, .3 + (t - 95) / 25 * .6);
 }
 
 /** A setup is {kind, on, key}. Never the same key twice in a row while someone talks. */
 export function shotFor({set, art = '', speaker = '', line = 0, prev = '', choosing = false, cast = castFor(set, art, [speaker])}) {
-  const who = speaker.toLowerCase();
+  const who = castId(speaker);
   const lead = cast.includes('mara') ? 'mara' : cast[0];
   const make = (kind, on = lead) => ({kind, on, key:kind + ':' + on});
   if (set === 'memory' && cast.includes('oda')) {

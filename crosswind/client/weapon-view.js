@@ -1,24 +1,89 @@
-// Blackwater first person: the period gun, gloved hands and sleeves, with
-// recoil, bolt cycle, magazine change, flash, smoke and ejected brass.
+// Blackwater first person: the period gun held by real hands, with draw, recoil, bolt
+// cycle, magazine change, inspecting, wire work, flash, smoke and ejected brass.
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
 import { createFlashGate } from './flash.js'
-import { Build, createPeriodGun, COACH_HINGE } from './weapon-guns.js'
-import { createHands, createHandset, createSleeve } from './weapon-hands.js'
+import { Build } from './weapon-guns.js'
+import { createRealGun, whenLoaded, COACH_HINGE } from './weapon-assets.js'
+import { createArms, createPose, surface } from './weapon-arms.js'
 
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
 const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
-const zAxis = new THREE.Vector3(0, 0, 1)
 
 // hip: carried position. eye: rear sight distance when aiming. kick: metres
-// back, radians up, decay. grip: firing hand [y, z]. fore: [z, underside,
-// half width, finger top]. magHand: support hand travel to the magazine.
+// back, radians up, decay. grip: firing hand [y, z]. trigger: [y, z]. fore: z of the
+// support hand under the stock, or `front` for a second grip [y, z].
 const poses = {
-  pulse: { hip: [0.15, -0.135, -0.62], eye: 0.45, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.068, 0.103], magHand: [0.035, -0.07, 0.03] },
-  gust: { hip: [0.19, -0.2, -0.63], eye: 0.33, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.115], fore: [-0.2, -0.042, 0.023, 0.006], magHand: [0, -0.15, 0.15] },
-  vector: { hip: [0.2, -0.215, -0.63], eye: 0.37, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.068, 0.118], fore: [-0.23, -0.022, 0.025, 0.026], magHand: [0, -0.15, 0.17] },
-  prism: { hip: [0.2, -0.22, -0.64], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.055, 0.14], fore: [-0.24, -0.03, 0.024, 0.02], magHand: [0, -0.055, 0.22] },
-  coach: { hip: [0.2, -0.21, -0.63], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.052, 0.138], fore: [-0.23, -0.024, 0.027, 0.012], magHand: [0, 0.02, 0.16] },
+  pulse: { hip: [0.13, -0.135, -0.5], eye: 0.4, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043] },
+  gust: { hip: [0.17, -0.18, -0.5], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], front: [-0.058, -0.152] },
+  vector: { hip: [0.18, -0.19, -0.48], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], fore: -0.2 },
+  prism: { hip: [0.18, -0.19, -0.5], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], fore: -0.23 },
+  coach: { hip: [0.18, -0.19, -0.48], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.058, 0.122], trigger: [-0.042, 0.06], fore: -0.19 },
+}
+// Where each gun's working parts are, measured on the models.
+const guns = {
+  pulse: { muzzle: [0, 0.003, -0.078], sight: 0.0196, rear: 0.1, port: [0.014, 0.008, 0.01] },
+  gust: { muzzle: [0, 0.0245, -0.39], sight: 0.055, rear: 0.085, port: [0.024, 0.02, -0.01] },
+  vector: { muzzle: [0, 0.0045, -0.514], sight: 0.031, rear: 0.052, port: [0.022, 0.012, -0.01] },
+  prism: { muzzle: [0, 0.0065, -0.758], sight: 0.048, rear: -0.06, port: [0.024, 0.012, -0.02] },
+  coach: { muzzle: [0, 0.02, -0.534], sight: 0.038, rear: 0.009, port: [0, 0.035, 0.02] },
+}
+const THUMB = [[-0.82, 0.45, -0.34], [-0.1, -0.02, -1], [0.14, -0.2, -0.97]]
+const mirror = list => list.map(([x, y, z]) => [-x, y, z])
+
+// The hands of one person on one gun: trigger hand, support hand, and the hand on the magazine.
+function hold(arms, id, gun) {
+  const spec = poses[id]
+  const meshes = []
+  gun.model.updateMatrixWorld(true)
+  for (const part of [gun.model.children.filter(o => o instanceof THREE.Group), [gun.model]].flat()) {
+    part.traverse(o => { if (o instanceof THREE.Mesh && o.name !== 'muzzleFlash' && o.parent !== gun.mag && o.geometry.getAttribute('position')) meshes.push(o) })
+  }
+  const touch = surface(meshes.filter(m => !(m.material instanceof THREE.MeshBasicMaterial)))
+  const [gy, gz] = spec.grip, [ty, tz] = spec.trigger
+  const right = createPose(arms.sides.R, {
+    knuckle: [0.03, gy + 0.012, gz - 0.042], forward: [-0.3, 0.12, -1], palm: [-1, -0.05, 0.1],
+    thumb: THUMB, touch, trigger: [0, ty + 0.002, tz - 0.004], press: 7
+  })
+  let left
+  if (spec.front) {
+    const [fy, fz] = spec.front
+    left = createPose(arms.sides.L, {
+      knuckle: [-0.03, fy + 0.012, fz - 0.028], forward: [0.3, 0.1, -1], palm: [1, -0.05, 0.1], thumb: mirror(THUMB), touch
+    })
+  } else {
+    // Measure the fore-end where the hand goes, and cup it from below.
+    const z = spec.fore ?? gz
+    let low = -0.025, high = 0.015, wide = 0.018
+    for (let y = -0.12; y <= 0.08; y += 0.004) if (touch(new THREE.Vector3(0, y, z), 0.005)) { low = y; break }
+    for (let y = 0.08; y >= -0.12; y -= 0.004) if (touch(new THREE.Vector3(0, y, z), 0.005)) { high = y; break }
+    left = createPose(arms.sides.L, {
+      knuckle: [wide + 0.012, Math.min(low - 0.008, high - 0.068), z - 0.008], forward: [1, 0.16, -0.5], palm: [-0.4, 1, 0.05],
+      thumb: [[-0.3, 0.7, -0.65], [0.0, 0.4, -0.92], [0.2, 0.2, -0.96]], touch
+    })
+  }
+  const box = new THREE.Box3().setFromObject(gun.mag)
+  if (box.isEmpty()) box.set(new THREE.Vector3(-0.01, -0.1, 0), new THREE.Vector3(0.01, 0, 0.04))
+  const mz = (box.min.z + box.max.z) / 2
+  const magazine = createPose(arms.sides.L, {
+    knuckle: [0.018, box.min.y - 0.012, mz - 0.01], forward: [0.75, 0.25, -0.6], palm: [-0.15, 1, 0.05],
+    thumb: [[-0.3, 0.8, -0.5], [0, 0.9, -0.45], [0.1, 0.9, -0.4]], curl: [[24, 34, 30]]
+  })
+  return { right, left, magazine }
+}
+
+// Hands at the wire set, in view space: palms down, one pinching the lead, one on the terminal.
+function wireWork(arms) {
+  return {
+    right: createPose(arms.sides.R, {
+      knuckle: [0.085, -0.2, -0.46], forward: [-0.35, -0.3, -0.9], palm: [-0.35, -0.93, 0.1],
+      thumb: [[-0.7, -0.4, -0.6], [-0.4, -0.5, -0.75], [-0.3, -0.6, -0.75]], curl: [[35, 40, 30], [55, 60, 40], [65, 70, 45], [70, 75, 45]]
+    }),
+    left: createPose(arms.sides.L, {
+      knuckle: [-0.07, -0.21, -0.47], forward: [0.4, -0.25, -0.88], palm: [0.35, -0.93, 0.1],
+      thumb: [[0.7, -0.4, -0.6], [0.4, -0.5, -0.75], [0.3, -0.6, -0.75]], curl: [[25, 35, 25], [40, 50, 35], [55, 60, 40], [60, 65, 45]]
+    })
+  }
 }
 
 function alphaTexture(size, paint) {
@@ -123,10 +188,6 @@ export function createPeriodView(camera) {
   const mount = new THREE.Group()
   mount.name = 'Carry'
   group.add(mount)
-  const rightHand = new THREE.Group(), leftHand = new THREE.Group()
-  group.add(rightHand, leftHand)
-  const rightArm = createSleeve(), leftArm = createSleeve()
-  group.add(rightArm, leftArm)
   const flash = muzzleFlash()
   const front = flash.children.at(-2)
   const gate = createFlashGate()
@@ -144,9 +205,28 @@ export function createPeriodView(camera) {
   group.add(edge, bounce, key)
   const scope = scopeView()
   group.add(scope)
-  const signal = createHandset()
-  group.add(signal.panel)
   const rack = new Map()
+  // Every gun and both pairs of arms are built at load, never mid-match.
+  const people = {}
+  whenLoaded(() => {
+    for (const [team, kind] of [['a', 'striker'], ['b', 'company']]) {
+      const arms = createArms(kind, group)
+      const holds = {}
+      for (const id in poses) holds[id] = hold(arms, id, take(id).gun)
+      arms.group.visible = team === 'a'
+      people[team] = { arms, holds, work: wireWork(arms) }
+    }
+  })
+  function take(id) {
+    if (!rack.has(id)) {
+      const gun = createRealGun(id, guns[id])
+      gun.model.visible = false
+      mount.add(gun.model)
+      rack.set(id, { gun, pose: poses[id] })
+    }
+    return rack.get(id)
+  }
+  for (const id in poses) take(id)
 
   const casingSource = casingGeometry()
   const hot = casingSource.material.clone()
@@ -167,29 +247,19 @@ export function createPeriodView(camera) {
   let nextWisp = 0
 
   const dummy = new THREE.Object3D()
-  const temp = new THREE.Vector3(), port = new THREE.Vector3(), elbow = new THREE.Vector3()
-  const linkTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0.35, 0.1))
+  const rp = new THREE.Vector3(), lp = new THREE.Vector3(), mp = new THREE.Vector3(), wp = new THREE.Vector3()
+  const rq = new THREE.Quaternion(), lq = new THREE.Quaternion(), mq = new THREE.Quaternion()
+  let still = 0, inspect = 0
   let time = 0, stride = 0, motion = 0, focus = 0, draw = 1, link = 0
   let horizontal = 0, vertical = 0, lateral = 0, drift = 0, falling = 0, airborne = false, landing = 1, strength = 0
   let warm = 4, activeId, current, lastOwner, lastShot, previousAge = 10, age = 10, ejected = true, heat = 0
 
   function equip(id) {
-    if (current) {
-      current.gun.model.visible = false
-      rightHand.remove(current.hands.right.mesh)
-      leftHand.remove(current.hands.left.mesh)
-    }
-    if (!rack.has(id)) {
-      const gun = createPeriodGun(id)
-      mount.add(gun.model)
-      rack.set(id, { gun, hands: createHands(id, poses[id]), pose: poses[id] })
-    }
-    current = rack.get(id)
+    if (current) current.gun.model.visible = false
+    current = take(id)
     current.gun.model.visible = true
     current.gun.model.add(flash)
     flash.position.fromArray(current.gun.muzzle)
-    rightHand.add(current.hands.right.mesh)
-    leftHand.add(current.hands.left.mesh)
     draw = activeId ? 1 : 0
     activeId = id
   }
@@ -212,19 +282,10 @@ export function createPeriodView(camera) {
     wisp.sprite.material.rotation = Math.random() * 6
   }
 
-  // Wrist rides on the gun; the elbow stays with the body.
-  // With `from` the three numbers are the way to the elbow; without, where it is.
-  function dress(arm, hand, wrist, ex, ey, ez, from) {
-    arm.position.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)
-    elbow.set(ex, ey, ez)
-    if (!from) elbow.sub(arm.position)
-    elbow.normalize()
-    arm.quaternion.setFromUnitVectors(zAxis, elbow)
-  }
-
-  function place(hand, x, y, z) {
-    hand.quaternion.copy(mount.quaternion)
-    hand.position.set(x, y, z).applyQuaternion(mount.quaternion).add(mount.position)
+  // A pose held in gun space, carried by the gun and nudged by `x, y, z` in gun space.
+  function carried(pose, x, y, z, position, quaternion) {
+    position.copy(pose.position).add(wp.set(x, y, z)).applyQuaternion(mount.quaternion).add(mount.position)
+    quaternion.copy(mount.quaternion).multiply(pose.quaternion)
   }
 
   // Barrels and shells tip about the hinge pin; spent shells fly, fresh ones slide in.
@@ -258,10 +319,8 @@ export function createPeriodView(camera) {
       focus = state.aim ? 1 : 0
       draw = 0
     }
-    const { gun, hands, pose } = current
+    const { gun, pose } = current
     const team = state.team === 'b' ? 'b' : 'a'
-    rightArm.userData.team(team)
-    leftArm.userData.team(team)
 
     const speed = clamp(state.speed ?? 0, 0, 6)
     const timing = state.reloadTime || GEAR[id].reload
@@ -301,6 +360,13 @@ export function createPeriodView(camera) {
     const bob = motion * Math.cos(stride * 2) * free
     const breath = (1 - 0.6 * motion) * Math.sin(time * 1.9) * free
     const lowering = smoothstep(draw, 0, 1)
+    // Stand still long enough and the hands turn the gun over to look at it.
+    const busy = speed > 0.2 || state.aim || reload || progress || age < 1 || changed
+    still = busy ? 0 : still + step
+    if (state.inspect || still > 14) inspect = inspect || step, still = 0
+    if (inspect) inspect = busy || inspect > 3.2 ? 0 : inspect + step
+    const gaze = inspect ? window4(inspect, 0, 0.6, 2.4, 3.2) : 0
+    const flip = inspect ? window4(inspect, 1.2, 1.7, 2.1, 2.6) : 0
 
     const [back, rise, decay] = pose.kick
     const punch = age < 0.6 ? (1 - Math.exp(-90 * age)) * Math.exp(-decay * age) * 1.25 : 0
@@ -318,16 +384,16 @@ export function createPeriodView(camera) {
     const span = clamp(camera.aspect / (16 / 9), 0.6, 1.08)
     const [hx, hy, hz] = pose.hip
     mount.position.set(
-      free * (hx * span + horizontal * 0.3 + 0.012 * roll + 0.002 * lateral) - 0.07 * tilt - 0.05 * link,
+      free * (hx * span + horizontal * 0.3 + 0.012 * roll + 0.002 * lateral) - 0.07 * tilt - 0.05 * link - 0.1 * gaze,
       lerp(hy, -gun.sight, focus) + 0.0026 * breath + 0.007 * bob + vertical * 0.3 * free + (drift - settle) * free
-        + punch * back * 0.12 * free - 0.3 * lowering - 0.2 * link + 0.045 * tilt + 0.014 * seat,
+        + punch * back * 0.12 * free - 0.3 * lowering - 0.42 * link + 0.045 * tilt + 0.014 * seat + 0.03 * gaze,
       lerp(hz, -pose.eye - gun.rear, focus) + punch * back * (1 - focus * 0.35) + 0.07 * lowering + 0.012 * motion * free + 0.035 * tilt
     )
     mount.rotation.set(
       punch * rise * (1 - focus * 0.62) + free * (0.03 + vertical * 0.7 + 0.006 * breath) + 0.009 * bob
-        + 0.3 * tilt - 0.6 * lowering - 0.55 * link + seat * 0.05,
-      free * (0.085 * span + horizontal * 0.9) + 0.012 * roll + twist * 0.035 + 0.2 * tilt - 0.15 * lowering,
-      free * -0.035 - 0.004 * lateral * free - 0.026 * roll + twist * 0.11 - 0.55 * tilt + 0.3 * lowering,
+        + 0.3 * tilt - 0.6 * lowering - 0.55 * link + seat * 0.05 + 0.12 * gaze,
+      free * (0.085 * span + horizontal * 0.9) + 0.012 * roll + twist * 0.035 + 0.2 * tilt - 0.15 * lowering + 0.75 * gaze - 1.1 * flip,
+      free * -0.035 - 0.004 * lateral * free - 0.026 * roll + twist * 0.11 - 0.55 * tilt + 0.3 * lowering - 0.5 * gaze + 0.9 * flip,
       'YXZ'
     )
 
@@ -350,43 +416,52 @@ export function createPeriodView(camera) {
     const spin = 1.05 * lift
     gun.moving.rotation.z = spin
     gun.moving.position.set(0.038 * Math.sin(spin), 0.038 * (1 - Math.cos(spin)), stroke)
+    gun.hammer.position.set(0, 0, cycle * 0.004)
 
     gun.mag.position.set(-0.05 * out, -0.34 * out, 0.06 * out)
     gun.mag.rotation.set(-0.25 * out, 0, 0.5 * out)
     if (id === 'coach') breakOpen(gun, window4(reload, 0.05, 0.2, 0.76, 0.9), out)
 
-    // Hands: the trigger hand works the bolt; the support hand swaps boxes.
-    place(rightHand, 0.032 * handOn + 0.012 * lift, 0.072 * handOn + 0.024 * lift, -0.035 * handOn + stroke * handOn)
-    const [mx, my, mz] = pose.magHand
-    // A one-handed hold keeps the free hand low until it has work to do.
-    const away = pose.oneHand ? 1 - reach : 0
-    place(leftHand, mx * reach - 0.05 * out - 0.1 * away, my * reach - 0.34 * out - 0.32 * away, mz * reach + 0.06 * out + 0.08 * away)
-    if (link > 0.001) {
-      temp.set(-0.085, -0.105 + Math.sin(time * 4) * 0.003, -0.34)
-      signal.panel.position.copy(temp)
-      signal.panel.position.y -= 0.25 * (1 - link)
-      signal.panel.quaternion.copy(linkTurn)
-      temp.copy(signal.panel.position)
-      temp.x -= 0.005
-      temp.y -= 0.06
-      if (pose.fore) temp.sub(port.set(0, pose.fore[1], pose.fore[0]).applyQuaternion(linkTurn))
-      else temp.sub(port.set(-0.02, pose.grip[0], pose.grip[1]).applyQuaternion(linkTurn))
-      leftHand.position.lerp(temp, link)
-      leftHand.quaternion.slerp(linkTurn, link)
-      signal.needle.rotation.z = lerp(0.9, -0.9, progress) + 0.03 * Math.sin(time * 23)
-    }
-    signal.panel.visible = link > 0.03
-    // The lone firing arm reaches out far enough to show its armband.
-    if (pose.oneHand) dress(rightArm, rightHand, hands.right.wrist, 0.37, -0.31, -0.2)
-    else dress(rightArm, rightHand, hands.right.wrist, 0.36, -0.52, 0.02)
-    // Support elbow down and out, so the forearm leaves the bottom of the view at once.
-    dress(leftArm, leftHand, hands.left.wrist, -0.6 - 0.05 * reach, -0.65 - 0.15 * out, 0.45, true)
-
+    // Hands: the trigger hand works the bolt; the support hand swaps magazines.
     const scoped = id === 'prism' ? smoothstep(focus, 0.82, 0.97) : 0
+    const person = people[team]
+    let supportShown = false
+    for (const other of Object.values(people)) other.arms.group.visible = other === person && scoped < 0.6
+    if (person) {
+      const { arms, holds, work } = person
+      const grip = holds[id]
+      carried(grip.right, 0.02 * handOn + 0.01 * lift, 0.06 * handOn + 0.02 * lift, -0.02 * handOn + stroke * handOn, rp, rq)
+      carried(grip.left, 0, 0, 0, lp, lq)
+      if (reach > 0) {
+        carried(grip.magazine, gun.mag.position.x, gun.mag.position.y, gun.mag.position.z, mp, mq)
+        lp.lerp(mp, reach)
+        lq.slerp(mq, reach)
+      }
+      // A one-handed hold keeps the free hand low until it has work to do.
+      const away = pose.oneHand ? 1 - reach : 0
+      lp.y -= 0.3 * away
+      // At the wire both hands leave the gun and work in front of the chest.
+      const twiddle = Math.sin(time * 6.5) * link
+      let squeeze = age < 0.14 ? window4(age, 0, 0.02, 0.07, 0.14) : 0
+      if (link > 0.001) {
+        rp.lerp(wp.copy(work.right.position), link)
+        rp.x += 0.008 * twiddle
+        rp.y += 0.006 * Math.sin(time * 9) * link
+        rq.slerp(work.right.quaternion, link)
+        lp.lerp(wp.copy(work.left.position), link)
+        lp.y += 0.004 * twiddle
+        lq.slerp(work.left.quaternion, link)
+        squeeze = link * (0.5 + 0.5 * twiddle) * 3
+      }
+      arms.place('R', rp, rq, grip.right, link > 0.001 ? work.right : grip.right, link, squeeze)
+      arms.place('L', lp, lq, grip.left, link > 0.001 ? work.left : reach > 0 ? grip.magazine : grip.left, link > 0.001 ? link : reach)
+      supportShown = !pose.oneHand || reload > 0.03 || link > 0.03
+      arms.show('L', supportShown)
+    }
+
     scope.visible = scoped > 0.01
     scope.material.uniforms.opacity.value = scoped
-    mount.visible = rightHand.visible = rightArm.visible = scoped < 0.6
-    leftHand.visible = leftArm.visible = scoped < 0.6 && (!pose.oneHand || reload > 0.03 || link > 0.03)
+    mount.visible = scoped < 0.6 && link < 0.97
 
     if (fired) {
       ejected = false
@@ -443,16 +518,15 @@ export function createPeriodView(camera) {
     // does not stop to compile its shaders.
     if (warm > 0 && state.id !== undefined) {
       warm--
-      flash.visible = scope.visible = signal.panel.visible = wisps[0].sprite.visible = true
+      flash.visible = scope.visible = wisps[0].sprite.visible = true
       flash.scale.setScalar(1e-4)
-      signal.panel.scale.setScalar(1e-4)
       wisps[0].sprite.material.opacity = 0
       dummy.scale.setScalar(0)
       dummy.updateMatrix()
       casings.setMatrixAt(live, dummy.matrix)
       casings.count = live + 1
       casings.instanceMatrix.needsUpdate = true
-    } else signal.panel.scale.setScalar(1)
+    }
   }
 
   function dispose() {

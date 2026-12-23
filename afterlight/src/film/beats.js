@@ -19,9 +19,9 @@ const BEATS = {
   little: {4: {seconds:3}},
   truth: {2: {seconds:3, knocks:3}},
   number: {2: {seconds:3}},
-  name: {3: {seconds:3}},
+  name: {2: {seconds:3}},
   sealed: {1: {seconds:2.5}},
-  home: {3: {seconds:3}},
+  home: {2: {seconds:3}},
 };
 for (const node of nodes) {
   if (node.ending) BEATS[node.id] = {[node.lines.length - 1]: {seconds:4}};

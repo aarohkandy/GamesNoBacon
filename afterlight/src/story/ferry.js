@@ -1,6 +1,6 @@
 import { archiveBeat, archiveFrame } from './archive.js';
 
-// The Quince can make a single call before the surge. Each landing has its own
+// Sil's boat can answer one call before the sea wall goes. Each landing has its own
 // last decision. The two sides of a conditional choice are separate graph edges.
 const route = id => 'ferry-' + id;
 const go = (id, label, to, options = {}) => ({ id, label, to: route(to), ...options });
@@ -12,10 +12,10 @@ const fork = (test, yes, no) => [
 const scene = (id, chapter, title, place, time, art, mood, lines, choices = [], extra = {}) => ({
   id: route(id), chapter, title, place, time, art, mood, lines, choices, ...extra,
 });
-const crisis = (id, title, place, time, art, mood, lines, choices) =>
-  scene(id, 6, title, place, time, art, mood, lines, choices);
-const end = (id, title, place, time, art, mood, lines) =>
-  scene(id, 7, title, place, time, art, mood, lines, [], { ending: true });
+const crisis = (id, title, place, time, art, mood, lines, choices, extra) =>
+  scene(id, 6, title, place, time, art, mood, lines, choices, extra);
+const end = (id, title, place, time, art, mood, lines, extra) =>
+  scene(id, 7, title, place, time, art, mood, lines, [], { ending: true, ...extra });
 
 const hasRaft = s => s.flags.ferryLoad === 'raft';
 const hasSeats = s => s.flags.ferryLoad === 'seats';
@@ -25,432 +25,622 @@ const trustsTeo = s => s.bonds.teo >= 1;
 const trustsInes = s => s.bonds.ines >= 1;
 
 const castOff = [
-  scene('entry', 5, 'The orchard', 'Quince · aft deck', '01:52', 'ferry-orchard', 'rain', [
-    ['', 'You jump onto the Quince. Eight stubborn little trees in cork tubs crowd her stern. One still has a fruit on it.'],
-    ['Sil', 'Thought we’d get them in the ground this spring.', 'sil'],
-    ['', s => archiveBeat('ferry-entry', s), s => archiveFrame('ferry-entry', s)],
-    ['Sil', 'Tip the trees and we can take twenty more on deck. Or give me a minute to lash those tubs into a raft.'],
-    ['Mara', 'A minute’s about what we’ve got. Here comes the undertow.', 'ferry-orchard'],
+  scene('entry', 5, 'The trees', 'Sil’s boat · back deck', '01:33', 'ferry-orchard', 'rain', [
+    ['Sil', 'Thought we’d get these in the ground this spring.', 'sil'],
+    ['Sil', s => archiveBeat('ferry-entry', s), s => archiveFrame('ferry-entry', s)],
+    ['Sil', 'Tip the trees for twenty more people. Or lash the tubs into a raft.'],
+    ['Mara', 'We’ve got one minute. Here comes the pull.', 'ferry-orchard'],
   ], [
-    go('raft', 'Help Sil lash the tubs together', 'promise', { set: { ferryLoad: 'raft' }, hint: 'Tow a small raft for the shallows.' }),
-    go('seats', 'Clear the deck for passengers', 'promise', { set: { ferryLoad: 'seats' }, hint: 'Trade the orchard for twenty places.' }),
+    go('raft', 'Lash the tubs into a raft', 'promise', { set: { ferryLoad: 'raft' }, hint: 'Something that floats in the shallows.' }),
+    go('seats', 'Tip the trees over the side', 'promise', { set: { ferryLoad: 'seats' }, hint: 'Twenty more places on deck.' }),
     go('lost', 'The current takes the trees', 'promise', { set: { ferryLoad: 'adrift' }, timeout: true }),
-  ], { seconds: 16 }),
+  ], { seconds: 16,
+    writing: ['EIGHT TREES in cork tubs, one with a single fruit'],
+    stage: [
+      'open | wide:deck | mara: jump-onto-boat, nervous, >sil',
+      '0 | medium:sil | sil: touch-quince-fruit, warm, >tree',
+      '2 | two:sil:mara | sil: hold-rope-and-look-at-the-rail, worry, >mara ; mara: hand-on-tub, grief, >sil | raft or places: two things for one deck',
+      '3 | wide:water | the undertow rocks the deck',
+    ],
+  }),
 
-  scene('promise', 5, 'Both hands', 'Quince · wheelhouse', '01:54', 'crossing', 'warm', [
-    ['', s => hasRaft(s)
-      ? 'You lash the tubs in pairs. The little orchard takes its first swim, eight green heads bobbing in your wake.'
-      : hasSeats(s)
-        ? 'Over they go. Sil shakes the last half-ripe quince out of a branch and slips it in your pocket.'
-        : 'The current takes the trees, the rail and half the seats. You haul Sil in by the belt of her coat.'],
-    ['', 'Sil draws a grease pencil line across the wheelhouse glass. It runs level with the highest lamp on shore.'],
-    ['Sil', 'That’s where the water will be. Once we have people aboard, no turning back. Even if one of us goes over.', 'sil'],
-    ['Mara', 'You used to turn that thing around if I lost a glove.', 'hands'],
-    ['Sil', 'I still have the one with the little red birds. I need you to say it, Mara.', 'hands'],
+  scene('promise', 5, 'Both hands', 'Sil’s boat · wheelhouse', '01:36', 'crossing', 'warm', [
+    ['Sil', s => hasRaft(s) ? 'Look at them. Eight little green heads bobbing behind us.' : hasSeats(s) ? 'Last fruit. Put it in your pocket. Don’t argue.' : 'Trees, rail and half the seats. You pulled me in by the belt.'],
+    ['Sil', 'Water’ll be up to here. Once people are aboard, we don’t turn back.', 'sil'],
+    ['Mara', 'You used to turn round if I lost a glove.', 'hands'],
+    ['Sil', 'I still have it. Little red birds. I need you to say it, Mar.', 'hands'],
   ], [
     go('go', '“Keep going. Even if it’s me.”', 'landings', { set: { ferryPromise: 'go' }, bond: { sil: 1 } }),
     go('return', '“I’d turn for you. I always will.”', 'landings', { set: { ferryPromise: 'return' }, bond: { sil: -1 } }),
-  ]),
+  ], {
+    writing: ['GREASE-PENCIL LINE on the glass, level with the highest lamp'],
+    stage: [
+      '1 | insert:glass | sil: draw-line-on-window, worry, >glass',
+      '2 | cu:mara | mara: small-smile, warm, >sil',
+      '3 | two:sil:mara | sil: hold-out-both-hands-palm-up, grief, >mara | two promises in two hands',
+    ],
+  }),
 
-  scene('landings', 5, 'One call', 'South channel', '01:56', 'ferry', 'tension', [
-    ['Sil', s => keepGoing(s) ? 'Good. Keep both hands on the wheel, then.' : 'That’s why I never let you take the wheel on a night crossing.', 'sil'],
-    ['', 'Three distress bells. Three brass tags rattle on their hooks. You can reach one landing before the breakwater goes.', 'radio'],
-    ['Teo', 'Salt Baths is calling for a hospital boat. The footbridge is six yards short of the hill. People are jumping.', 'teo'],
-    ['Ines', 'Dock Nine has lost its tug. The debt ship is still full. I can give you the channel, Mara. Pick one.', 'spire'],
-    ['', s => s.flags.fleet
-      ? 'Your volunteers wait in the lee of the pier. Little engines, coughing in the dark. They’ll follow your light.'
-      : 'The other berths are empty. For the next seventeen minutes, the Quince is on her own.', 'ferry'],
+  scene('landings', 5, 'Three calls', 'South channel', '01:39', 'ferry', 'tension', [
+    ['Sil', s => keepGoing(s) ? 'Good. Both hands on the wheel, then.' : 'That’s why I never let you steer at night.', 'sil'],
+    ['Teo', 'Old baths calling. Footbridge is short of the hill. People are jumping.', 'teo'],
+    ['Voss', 'The debt ship at Dock Nine is still full. Her tug’s gone.', 'spire'],
+    ['Sil', s => s.flags.fleet ? 'Your little boats are behind the pier. They’ll follow our lamp.' : 'No one else out. Seventeen minutes, just us.', 'ferry'],
   ], [
-    go('baths', 'Answer the hospital bell', 'baths', { hint: 'Reach the patients at the Salt Baths.' }),
-    go('bridge', 'Make for the broken footbridge', 'bridge', { hint: 'Open a way up to the hill.' }),
-    go('nine', 'Go to Dock Nine', 'nine', { hint: 'Free the people on the debt ship.' }),
-  ]),
+    go('baths', 'Go to the old baths', 'baths', { hint: 'Patients trapped above the water.' }),
+    go('bridge', 'Go to the broken footbridge', 'bridge', { hint: 'Four hundred people, no way up the hill.' }),
+    go('nine', 'Go to the debt ship', 'nine', { hint: 'A hundred and six chained to the quay.' }),
+  ], {
+    writing: ['THREE BRASS TAGS rattle: BATHS, BRIDGE, DOCK 9'],
+    stage: [
+      '1 | insert:radio | teo: speak-from-pump-house, fear, >radio',
+      '2 | insert:radio | voss: hold-microphone-in-tower, tired, >radio',
+      '3 | two:sil:mara | mara: hand-over-three-tags, nervous, >tags | one boat, three tags: she takes one',
+    ],
+  }),
 
-  scene('baths', 5, 'The floating ward', 'Salt Baths · infirmary', '02:02', 'ferry-baths', 'rain', [
-    ['', 'The Salt Baths stand on two old barges. One was sunk for a foundation. The other still knocks at its posts.'],
-    ['Sil', 'Listen. Someone’s doing scales.', 'sil'],
-    ['', 'A porter sings to twelve patients in a stretcher lift. It hangs by the brick wall, halfway down to the water.'],
-    ['', 'Above him the walking patients carry white sheets out onto the roof. Across the dock, the floating ward lists against a chain.'],
-    ['Teo', 'We laid Mum out on that ward. I remember the floor moving under my feet.', 'teo'],
-    ['Sil', 'Which lot are we going in for?', 'crossing'],
+  scene('baths', 5, 'The floating ward', 'Old baths · infirmary', '01:45', 'ferry-baths', 'rain', [
+    ['Sil', 'Listen. Someone’s singing scales.', 'sil'],
+    ['Porter', 'Twelve beds in the lift, halfway down the wall. Can you get under us?'],
+    ['Teo', 'We laid Mum out on that ward. I remember the floor moving.', 'teo'],
+    ['Sil', 'Lift, roof or the floating ward. Which lot?', 'crossing'],
   ], [
-    go('lift', 'Get under the stretcher lift', 'lift'),
+    go('lift', 'Get under the stuck lift', 'lift'),
     go('roof', 'Reach the people on the roof', 'roof'),
     go('ward', 'Tow the whole floating ward', 'ward'),
-  ]),
+  ], { stage: [
+    '1 | medium:porter | porter: sing-scale-to-make-patients-laugh, warm, >patients',
+    '2 | cu:mara | mara: hold-radio-to-chest, grief, >ward',
+    '3 | wide:baths | roof patients wave white sheets; the ward barge tugs its chain',
+  ] }),
 
-  scene('bridge', 5, 'Six yards of water', 'The Thread · west bank', '02:03', 'ferry-thread', 'tension', [
-    ['', 'The Thread is an old fleet of skiffs tied gunwale to gunwale. Every morning you walk across them to work.'],
-    ['', 'The last two skiffs are gone. You count four hundred people on the bridge before you lose count.'],
-    ['Sil', 'We could put the Quince in that hole. Get them up to the hill.', 'sil'],
-    ['Mara', 'Or take them in at Customs. The parcel steps come right down to the water.'],
-    ['Sil', 'There’s the freight line, too. Tow the whole bridge round to the market viaduct.', 'crossing'],
-    ['', s => s.flags.evacuated
-      ? 'You picture the empty arcade, its bare hooks swinging.'
-      : 'The night market is still full. Not everyone there can walk.', 'market'],
+  scene('bridge', 5, 'Six yards of water', 'The boat bridge', '01:45', 'ferry-thread', 'tension', [
+    ['Sil', 'Last two skiffs are gone. Four hundred people with nowhere to step.', 'sil'],
+    ['Sil', 'We could put the boat in that hole. Walk them over to the hill.'],
+    ['Mara', 'Or take them in at Customs. The parcel steps reach the water.'],
+    ['Sil', s => s.flags.evacuated ? 'Or swing the whole bridge to the empty market.' : 'Or swing it to the market. Still full, mind.', 'market'],
   ], [
-    go('gap', 'Put the Quince in the gap', 'gap'),
+    go('gap', 'Put the boat in the gap', 'gap'),
     go('customs', 'Take them in through Customs', 'customs'),
     go('arcade', 'Swing the bridge to the market', 'arcade'),
-  ]),
+  ], { stage: [
+    'open | wide:bridge | four hundred people crowd the chain of skiffs',
+    '1 | cu:sil | sil: mime-the-gap-with-both-hands, worry, >gap',
+    '2 | insert:steps | mara: point-at-grille-steps, think, >steps',
+    '3 | two:sil:mara | sil: squint-toward-market, worry, >market',
+  ] }),
 
-  scene('nine', 5, 'Room and board', 'Dock Nine · debt ship', '02:01', 'ferry-mercy', 'hush', [
-    ['', 'The Mercy used to carry day trippers. Now a hundred and six people on her work off unpaid rent on family lights.'],
-    ['', 'In the windows you see men and women still wearing their white polishing gloves.', 'vault'],
-    ['Sil', 'My dad did two winters there. I used to pass him oranges through the laundry hatch.', 'sil'],
-    ['Keeper', 'We have a standing order to stay moored. If I let them walk ashore, their families inherit the debt. Plus interest.'],
+  scene('nine', 5, 'Room and board', 'Dock Nine · debt ship', '01:45', 'ferry-mercy', 'hush', [
+    ['Sil', 'My dad did two winters on her. Oranges through the laundry hatch.', 'sil'],
+    ['Woman', 'A hundred and six of us, working off rent on our own family’s lights.', 'vault'],
+    ['Keeper', 'Let them walk and their families get the debt. Plus interest.'],
     ['Mara', 'Even if the ship goes down?', 'mara'],
     ['Keeper', 'In that case the account is closed.', 'ferry'],
   ], [
     go('account', 'Challenge the debts in person', 'account'),
-    go('order', 'Get Ines to cancel the order', 'order'),
+    go('order', 'Get Voss to cancel the order', 'order'),
     go('hatch', 'Take Sil to the laundry hatch', 'hatch'),
-  ]),
+  ], {
+    writing: ['BOARD: DOCK NINE · PERSONS IN DEBT 106', 'WHITE GLOVES on every hand at the windows'],
+    stage: [
+      '0 | medium:sil | sil: hold-orange-shaped-hand, grief, >hatch',
+      '1 | insert:window | hands in white polishing gloves press the glass',
+      '2 | medium:keeper | keeper: tap-debt-book-with-pencil, neutral, >mara',
+      '3 | two:keeper:mara | mara: put-hand-on-book, anger, >keeper',
+    ],
+  }),
 ];
 
 const baths = [
-  crisis('lift', 'The long note', 'Salt Baths · goods lift', '02:09', 'ferry-baths', 'machine', [
-    ['', 'You stop beneath the lift. The porter reaches the top of his scale. He holds the note to make the patients laugh.'],
-    ['Teo', 'I can bring the cage down on the service line. But that kills the lights in my tunnel.', 'teo'],
-    ['Mara', 'You’d have to feel your way out. Twenty flights.', 'pump'],
-    ['Teo', s => trustsTeo(s)
-      ? 'Tell me where to put my feet, like you did on the breakwater. Stay on the line.'
-      : 'You’ve left me in the dark once tonight. I can’t go down those stairs on your word.'],
-    ['Sil', 'Or lift me up there. We can get some out through the floor. The narrow beds first.', 'sil'],
+  crisis('lift', 'The long note', 'Old baths · goods lift', '01:55', 'ferry-baths', 'machine', [
+    ['Teo', 'I can lower the cage from here. It kills the lamps in my tunnel.', 'teo'],
+    ['Mara', 'Then you’d have to feel your way out. Twenty flights.', 'pump'],
+    ['Teo', s => trustsTeo(s) ? 'Tell me where to put my feet. Stay on the line.' : 'You’ve left me in the dark once tonight. Not on your word.'],
+    ['Sil', 'Or lift me up there. Narrow beds out through the floor first.', 'sil'],
   ], [
     ...fork(trustsTeo,
       go('guide', 'Talk Teo down the dark stairs', 'count', { hold: { mode: 'taps', taps: 4 } }),
       go('plead', 'Ask Teo to trust you again', 'note')),
     go('floor', 'Lift Sil to the floor hatch', 'beds'),
-  ]),
+  ], { stage: [
+    'open | wide:lift | the porter holds his top note; the cage hangs on the wall',
+    '0 | insert:radio | teo: hand-on-cable-brake, worry, >radio',
+    '1 | cu:mara | mara: hold-radio, worry, >lift',
+    '3 | two:sil:mara | sil: hold-hands-up-to-be-lifted, warm, >mara',
+  ] }),
 
   end('count', 'Three hundred steps', 'Hill school · gymnasium', '05:11', 'dawn', 'warm', [
-    ['', 'You count the first two flights to Teo. The porter takes up the count as the lift settles on the deck.', 'ferry-baths'],
-    ['', 'By the tenth flight every bed on the Quince has a number singing from it. All twelve rise and fall with your brother’s feet.', 'ferry-landing'],
-    ['', 'At the school, where Low Bell sleeps on gym mats, someone shakes you awake.'],
-    ['Teo', 'The last flight’s got sixteen steps, not fifteen. I’ve got a bruise like a pear.', 'teo'],
-    ['', 'You sit up. For the first time in nine years, you let him get into bed beside you.'],
-  ]),
-  end('note', 'The porter’s song', 'Salt Baths · chimney', '06:08', 'grief', 'grief', [
-    ['Teo', 'I’ve got forty fitters in this tunnel, Mara. I have to take them out.', 'teo'],
-    ['', 'You wait for a lift that never moves. The surge drives the Quince out from under it. The singing stops.', 'ferry-baths'],
-    ['', 'At first light the roof patients come down the chimney ladder to your boat. The cage is still under water.', 'storm'],
-    ['', 'One woman asks if you heard her husband singing. You give her the last note. She gives you the rest of the song.'],
-  ]),
+    ['Porter', 'He counted them down and all twelve beds sang it back.', 'ferry-landing'],
+    ['Teo', 'Last flight’s sixteen steps, not fifteen. Got a bruise like a pear.', 'teo'],
+    ['Teo', 'Budge up.'],
+  ], {
+    writing: ['CHALK on the gym wall: tally marks to 300'],
+    stage: [
+      'open | wide:gym | the city sleeps on gym mats',
+      '0 | two:porter:mara | porter: count-on-fingers, warm, >mara',
+      '2 | two:teo:mara | teo: climb-into-bed-beside-her, tired, >mara | first time in nine years',
+    ],
+  }),
+  end('note', 'The porter’s song', 'Old baths · chimney', '06:08', 'grief', 'grief', [
+    ['Teo', 'Forty fitters in this tunnel, Mar. I have to take them out.', 'teo'],
+    ['Woman', 'Did you hear him singing? My husband, in the lift.'],
+    ['Mara', 'This was his last note.', 'storm'],
+    ['Woman', 'Here’s the rest of the song.'],
+  ], {
+    writing: ['EMPTY LIFT CAGE under brown water'],
+    stage: [
+      'open | insert:cage | the lift never moves; the surge drives the boat out; the singing stops',
+      '1 | two:woman:mara | woman: hold-mara-by-arms, grief, >mara',
+      '2 | cu:mara | mara: hum-one-note, grief, >woman',
+      '3 | cu:woman | woman: sing-quietly, grief, >mara',
+    ],
+  }),
   end('beds', 'The width of a door', 'North landing', '04:24', 'ferry', 'grief', [
-    ['', 'Seven narrow beds come through the hatch. The eighth jams. Sil stays in the cage to turn it sideways.', 'ferry-baths'],
-    ['', s => keepGoing(s)
-      ? 'She shows you both palms. You keep going, as you promised. The empty place by the wheel fills with spray.'
-      : 'You turn for her. Sil catches the rail. The seventh bed rolls across the wet deck and goes over the side.'],
-    ['', s => keepGoing(s)
-      ? 'All seven patients reach the north landing. At noon they bring Sil ashore under a sheet. A porter hands you her coat.'
-      : 'Six patients reach the north landing. Sil goes back in the dinghy for the seventh. She brings back an empty bed.', 'grief'],
-    ['', s => keepGoing(s)
-      ? 'In the pocket, the glove with the little red birds. You wear it home.'
-      : 'You meet the family together. Halfway through the telling Sil takes your hand. You have never wanted it less.'],
-  ]),
+    ['Porter', s => keepGoing(s)
+      ? 'Seven beds through. The eighth jammed. She stayed to turn it.'
+      : 'You turned for her. She’s safe. The seventh bed went over.', 'ferry-baths'],
+    ['Porter', s => keepGoing(s)
+      ? 'She showed you both palms. You kept going. Here’s her coat.'
+      : 'She went back in the dinghy for it. Brought back an empty bed.', 'grief'],
+    ['Mara', s => keepGoing(s) ? 'There’s a glove in the pocket. Little red birds.' : 'Come with me. We’ll tell the family together.'],
+  ], {
+    writing: ['SEVEN BEDS on the landing, the eighth place empty'],
+    stage: [
+      'open | insert:hatch | seven narrow beds come through; the eighth jams; Sil stays in the cage',
+      '0 | medium:porter | porter: count-beds, worry, >beds',
+      '1 | two:porter:mara | porter: hand-over-coat-or-point-at-dinghy, grief, >mara',
+      '2 | cu:mara | mara: find-glove-or-take-sils-hand, grief, >glove',
+    ],
+  }),
 
-  crisis('roof', 'Two white flags', 'Salt Baths · tiled roof', '02:08', 'storm', 'tension', [
-    ['', 'The roof is two roofs. Between them a glass skylight opens into a blue well six floors deep. A sheet waves from either side.', 'ferry-baths'],
-    ['', 'On the near slope, forty patients in flannel. Across the glass, the kitchen shift with the children from the night nursery.'],
-    ['Sil', s => hasSeats(s)
-      ? 'Even with that deck clear I can’t take both lots. Get the little ones in the cabin, we could do the far side alone.'
-      : 'I can take one side. Just. We’d have to put the little ones in the cabin if we take the far side.', 'sil'],
-    ['Mara', s => s.flags.fleet
-      ? 'The volunteers can take the far side. But they’ll have to cross the wash from the breach.'
-      : 'There’s a harbor launch on the far bank. I could signal her to take the nursery. I don’t see anyone at the wheel.', 'ferry'],
+  crisis('roof', 'Two white flags', 'Old baths · tiled roof', '01:52', 'storm', 'tension', [
+    ['Woman', 'Two roofs! Kids from the nursery this side. Patients that side!'],
+    ['Sil', s => hasSeats(s) ? 'Deck’s clear and it’s still not enough. Little ones in the cabin?' : 'One lot. Just. Little ones in the cabin if we take theirs.', 'sil'],
+    ['Mara', s => s.flags.fleet ? 'The volunteers can take the far side. Across the wash.' : 'There’s a harbour launch. I could signal her. No one at her wheel.', 'ferry'],
   ], [
     ...fork(s => s.flags.fleet,
-      go('share', 'Send the volunteers across the wash', 'tea'),
-      go('signal', 'Signal the launch to take the nursery', 'empty')),
-    go('nursery', 'Take the nursery on the Quince', 'roll'),
-  ]),
+      go('share', 'Send the volunteers across', 'tea'),
+      go('signal', 'Signal the launch for the nursery', 'empty')),
+    go('nursery', 'Take the nursery yourself', 'roll'),
+  ], { stage: [
+    'open | wide:roofs | a glass skylight well between two roofs; a sheet waves on each',
+    '0 | two:woman:mara | woman: wave-sheet, fear, >mara',
+    '1 | cu:sil | sil: hold-wheel-hard, worry, >mara',
+    '2 | cu:mara | mara: raise-lamp-to-signal-or-point-at-boats, worry, >far-side',
+  ] }),
 
   end('tea', 'The first contract', 'North landing · canteen', '05:40', 'dawn', 'dawn', [
-    ['', 'The boats go over the wash like spoons dropped one by one into a sink. All but one come up.'],
-    ['', 'The last skipper swims in with a coil of line around her chest. She wants a receipt for the boat.', 'ferry-landing'],
-    ['', 'Two roofs’ worth of people sign the back of a menu. By breakfast she has the first public ferry contract in Low Bell.'],
-    ['Sil', 'Put me down for the second. She can have my boat till then.', 'sil'],
-  ]),
-  end('empty', 'A light left on', 'Harbor launch · downstream', '03:01', 'ferry', 'hush', [
-    ['', 'You bring the forty patients ashore. The harbor launch keeps a brave green light through every gust. It never leaves the wall.', 'ferry-landing'],
-    ['', 'You go aboard alone. Three cups of cold broth. A brass tag on the switch that says the crew were called up to the hill.'],
-    ['', 'Two cooks reach the bank with a child between them. They give you the names of the missing.', 'grief'],
-    ['', 'By morning the names cover the wheelhouse glass. You leave one clear patch, just big enough to steer.'],
-  ]),
+    ['Woman', 'All but one boat came up. I swam in with her line round me.'],
+    ['Woman', 'I want a receipt for that boat, mind.', 'ferry-landing'],
+    ['Sil', 'Sign for her. Put me down for the second.', 'sil'],
+  ], {
+    writing: ['BACK OF A MENU: FERRY CONTRACT, two roofs’ worth of signatures'],
+    stage: [
+      'open | wide:wash | little boats go over the wash one by one; one does not come up',
+      '0 | medium:woman | woman: drop-coil-of-line, tired, >mara',
+      '2 | two:sil:mara | sil: sign-menu, warm, >mara',
+    ],
+  }),
+  end('empty', 'A light left on', 'Harbour launch · downstream', '03:01', 'ferry', 'hush', [
+    ['Woman', 'The launch never moved. Her crew got called up the hill.', 'ferry-landing'],
+    ['Woman', 'Two cooks got one child out. Here are the ones we didn’t.', 'grief'],
+    ['Mara', 'Read them again. I’m writing them on the glass.'],
+  ], {
+    writing: ['BRASS TAG on the launch switch: CREW CALLED TO HILL', 'NAMES in grease pencil covering the wheelhouse glass'],
+    stage: [
+      'open | insert:launch | a green lamp burning on an empty boat that never leaves the wall',
+      '1 | medium:woman | woman: hand-mara-the-names, grief, >mara',
+      '2 | cu:mara | mara: write-names-on-glass-leaving-one-patch, grief, >glass',
+    ],
+  }),
   end('roll', 'The names they answer to', 'Hill school · infant room', '07:30', 'dawn', 'hush', [
-    ['', 'The nursery comes aboard in flour sacks, two warm feet sticking out of each. The cooks have tied labels to the string.'],
-    ['', 'You watch the near slope fold up like a tent. Forty people in flannel go with it.', 'storm'],
-    ['', 'In the schoolhouse a clerk reads out the names on the labels. The children keep playing.'],
-    ['Sil', 'That one’s Pip. The two in blue are both called Cricket. Don’t you know anybody?', 'sil'],
-    ['', 'The clerk gives her the book. For the next eleven years, children come to the Quince to find out who brought them home.'],
-  ]),
+    ['Clerk', 'Name? Name, please. These labels are tied on with string.'],
+    ['Sil', 'That’s Pip. Both in blue are Cricket. Don’t you know anybody?', 'sil'],
+    ['Mara', 'Forty on the other roof. I watched it fold up.', 'storm'],
+    ['Clerk', 'Here. You keep the book, then.'],
+  ], {
+    writing: ['FLOUR-SACK LABELS on children’s feet', 'REGISTER BOOK passed to Sil'],
+    stage: [
+      'open | wide:room | children play in flour sacks, warm feet sticking out',
+      '1 | medium:sil | sil: point-at-children, warm, >children',
+      '2 | cu:mara | mara: look-out-at-the-bare-roof, grief, >window',
+      '3 | two:clerk:sil | clerk: give-book, tired, >sil',
+    ],
+  }),
 
-  crisis('ward', 'The chain boom', 'Salt Baths · old basin', '02:10', 'gate', 'machine', [
-    ['', 'The ward comes free with a cough of black mud. Your towline draws tight. An iron boom still guards the mouth of the basin.', 'ferry-baths'],
-    ['Sil', 'The boom winch takes a sealed light. All the ones in the ward have been played.', 'sil'],
-    ['', s => s.flags.light === 'sealed'
-      ? 'Warm against your ribs, the last minute and a half of your mother’s life. Enough to lift the boom. It would leave nothing to hear.'
-      : 'You have already heard your mother’s voice. Her light has only a trickle left. A few links of chain, if you’re lucky.', 'light'],
-    ['Teo', 'Or turn the ward loose in the basin. Take who you can. The old hull might ride it out.', 'teo'],
+  crisis('ward', 'The harbour chain', 'Old baths · basin', '01:56', 'gate', 'machine', [
+    ['Sil', 'The winch on that chain takes a sealed light. Ours are all played.', 'sil'],
+    ['Mara', s => s.flags.light === 'sealed' ? 'Mine isn’t. It’d lift the chain. Then nobody ever hears her.' : 'I’ve played Mum’s. Trickle left. A few links, if we’re lucky.', 'light'],
+    ['Teo', 'Or cut the ward loose. Take who you can. The old hull might ride it.', 'teo'],
   ], [
     ...fork(s => s.flags.light === 'sealed',
-      go('spend', 'Spend Oda’s light on the boom', 'orchard'),
-      go('trickle', 'Try the last of Oda’s current', 'bell')),
-    go('release', 'Let the ward ride out the surge', 'island'),
-  ]),
+      go('spend', 'Spend Mum’s light on the chain', 'orchard'),
+      go('trickle', 'Try the last of Mum’s current', 'bell')),
+    go('release', 'Cut the ward loose', 'island'),
+  ], {
+    writing: ['WINCH: FIT ONE SEALED LIGHT'],
+    stage: [
+      'open | wide:basin | the ward barge comes free in black mud; the chain still bars the basin',
+      '0 | insert:winch | sil: slap-winch-housing, worry, >mara',
+      '1 | insert:lantern | mara: hold-mums-lantern-to-winch, grief, >winch',
+      '2 | insert:radio | teo: grip-radio, worry, >radio',
+    ],
+  }),
 
   end('orchard', 'What a minute buys', 'Hill school · sick bay', '08:17', 'light', 'dawn', [
-    ['', 'For ninety seconds the winch sounds like somebody grinding coffee. You try to hear a voice in it. The boom goes up.'],
-    ['', 'Thirty-one patients and the night staff sail out of Low Bell in their own beds.', 'ferry-landing'],
     ['Teo', 'I was going to ask if she sounded scared.', 'teo'],
-    ['', 'He takes the empty brass shell from your hands. By spring he has made it into a little lamp for the door of the free clinic.'],
-    ['', 'It burns fish oil. Nobody has to die to keep it lit.'],
-  ]),
+    ['Teo', 'Thirty-one patients sailed out in their own beds.', 'ferry-landing'],
+    ['Teo', 'I’ll make her shell a lamp for the clinic door. Fish oil. Nobody dies for it.'],
+  ], {
+    writing: ['CLINIC DOOR LAMP: brass, burning fish oil'],
+    stage: [
+      'open | insert:winch | the winch grinds for ninety seconds; the chain goes up',
+      '0 | two:teo:mara | teo: take-empty-shell-from-her-hands, grief, >shell',
+      '2 | insert:lamp | teo: hang-lamp-by-door, warm, >lamp',
+    ],
+  }),
   end('bell', 'An inch of chain', 'Old basin · east wall', '03:32', 'storm', 'grief', [
-    ['', 'The winch takes up one link and stops. Oda’s light glows on, patient and useless.'],
-    ['', 'The ward comes against the boom broadside. Windows burst down its length. You fish five nurses out of the water.', 'ferry-baths'],
-    ['', 'One of them has a little bell in her fist. She rang it every time a patient came out of surgery alive.'],
-    ['', 'You go back along the wall with her, ringing and listening. By morning all of Low Bell knows that sound.', 'grief'],
-  ]),
-  end('island', 'Visiting hours', 'Salt Baths · upper floor', '10:00', 'dawn', 'warm', [
-    ['', s => hasSeats(s)
-      ? 'You fill every place the trees left and take the worst cases uphill. The ward swings away, high in the water.'
-      : 'You take the four most urgent cases uphill. The ward swings away, every face at its windows watching you.'],
-    ['', 'At daybreak the barge sits crooked across two roofs. Its kitchen stove still draws. The patients have tea on.'],
-    ['Sil', 'They’ve sent us a shopping list. Bread, candles, a midwife. And six hundred feet of stairs.', 'sil'],
-    ['', 'For the year it takes to drain Low Bell, the Quince runs a visiting service to the second floor. Your first trip is free.'],
-  ]),
+    ['Nurse', 'One link. The winch took one link and stopped.'],
+    ['Nurse', 'I rang this every time somebody came out of surgery alive.'],
+    ['Mara', 'Then ring it. We’ll walk the wall till they answer.', 'grief'],
+  ], {
+    writing: ['A LITTLE HAND BELL in a nurse’s fist'],
+    stage: [
+      'open | wide:basin | the ward swings broadside into the chain; windows burst; five nurses fished out',
+      '1 | medium:nurse | nurse: hold-up-little-bell, grief, >mara',
+      '2 | two:nurse:mara | nurse: ring-and-listen, grief, >water ; mara: hold-lamp, grief, >water',
+    ],
+  }),
+  end('island', 'Visiting hours', 'Old baths · upper floor', '10:00', 'dawn', 'warm', [
+    ['Nurse', s => hasSeats(s) ? 'You filled every place the trees left. The worst went uphill.' : 'You took the four worst. The rest of us watched you go.'],
+    ['Nurse', 'Stove still draws. We’ve got tea on. Sat crooked on two roofs.'],
+    ['Sil', 'Shopping list. Bread, candles, a midwife, six hundred feet of stairs.', 'sil'],
+  ], {
+    writing: ['SHOPPING LIST on the back of a chart: BREAD, CANDLES, MIDWIFE, STAIRS'],
+    stage: [
+      'open | wide:roofs | the barge sits crooked across two roofs, chimney smoking',
+      '1 | medium:nurse | nurse: pour-tea, warm, >window',
+      '2 | two:sil:mara | sil: read-list, warm, >mara',
+    ],
+  }),
 ];
 
 const bridge = [
-  crisis('gap', 'All astern', 'The Thread · missing span', '02:11', 'ferry-thread', 'tension', [
-    ['', 'Both ends of the broken bridge grind against the Quince. The crowd begins to cross. Every shoe sounds a different note on the deck.', 'ferry'],
-    ['Sil', 'Current’s twisting us out. I need the stern against that post.', 'sil'],
-    ['Mara', 'Give me the throttle. I’ll put you close enough to throw a loop.', 'ferry-stern'],
-    ['Sil', s => trustsSil(s)
-      ? 'I’ll be out of sight. Once I’m over the rail you keep her hard astern. Whatever you hear.'
-      : 'I know you. One sound from me and you’ll ease off. We’ll take the whole bridge with us.'],
-    ['', 'You can also pull the bilge plugs. Sink your old home in the gap and let the crowd walk over her roof.', 'ferry-stern'],
+  crisis('gap', 'All astern', 'The boat bridge · missing span', '01:56', 'ferry-thread', 'tension', [
+    ['Sil', 'Current’s swinging us out. The back needs to be against that post.', 'sil'],
+    ['Mara', 'Give me the throttle. I’ll put you close enough to loop it.', 'ferry-stern'],
+    ['Sil', s => trustsSil(s) ? 'Once I’m over the rail, keep her pulling back. Whatever you hear.' : 'I know you. One yelp from me and you’ll ease off.'],
+    ['Sil', 'Or pull the plugs. Sink my home in the gap. They walk on the roof.', 'ferry-stern'],
   ], [
     ...fork(trustsSil,
-      go('astern', 'Hold her hard astern for Sil', 'glove', { hold: { mode: 'keep', seconds: 3.5 } }),
+      go('astern', 'Hold the throttle for Sil', 'glove', { hold: { mode: 'keep', seconds: 3.5 } }),
       go('convince', 'Swear you’ll hold the throttle', 'following', { hold: { mode: 'keep', seconds: 3.5 } })),
-    go('sink', 'Sink the Quince in the gap', 'keel'),
-  ]),
+    go('sink', 'Sink the boat in the gap', 'keel'),
+  ], { stage: [
+    'open | wide:bridge | the two broken ends grind against the boat; people begin to cross',
+    '0 | cu:sil | sil: coil-line-over-shoulder, worry, >post',
+    '1 | insert:throttle | mara: take-throttle, nervous, >sil',
+    '2 | two:sil:mara | sil: grip-her-wrist, worry, >mara',
+    '3 | insert:plugs | sil: rest-hand-on-bilge-plug, grief, >mara',
+  ] }),
 
-  end('glove', 'A hand on the post', 'The Thread · east post', '04:42', 'ferry-stern', 'warm', [
-    ['', 'Sil cries out once. Your hand goes on shaking long after the line takes. Four hundred pairs of feet pass over you.'],
-    ['', 'When the water falls she is still hanging from the post, laughing and swearing. Her sleeve has frozen to the iron.', 'sil'],
-    ['Mara', 'I haven’t got anything to cut you out with.', 'hands'],
-    ['Sil', 'Then you’ll have to put your hand up here with mine.'],
-    ['', 'That winter, every morning, somebody clears the ice off the Thread before the two of you wake up.', 'dawn'],
-  ]),
+  end('glove', 'A hand on the post', 'The boat bridge · east post', '04:42', 'ferry-stern', 'warm', [
+    ['Sil', 'Heard me yell, did you? And you kept her pulling.', 'sil'],
+    ['Mara', 'Your sleeve’s frozen to the iron. I’ve nothing to cut you out with.', 'hands'],
+    ['Sil', 'Then put your hand up here with mine.'],
+  ], {
+    writing: ['CHIPPED ICE on the post, a glove with little red birds'],
+    stage: [
+      'open | insert:throttle | she cries out once; mara’s hand shakes on the lever; feet cross above',
+      '0 | medium:sil | sil: hang-from-post-laughing, warm, >mara',
+      '2 | insert:hands | mara: lay-hand-over-hers, warm, >sil',
+    ],
+  }),
   end('following', 'The turn', 'South channel · mudflats', '05:06', 'storm', 'grief', [
-    ['Sil', 'No. You throw. I’ll hold.'],
-    ['', 'You miss the post. Under water, you hear the engine change pitch. Sil is turning the boat for you.'],
-    ['', 'A hundred people reach the hill before the Thread comes apart. All morning the tide brings skiffs in upside down.', 'grief'],
-    ['Mara', s => keepGoing(s) ? 'You made me promise.' : 'You said you wouldn’t.'],
+    ['Sil', 'No. You throw, I’ll hold. ... You missed, love.'],
+    ['Mara', s => keepGoing(s) ? 'You made me promise. Then you turned round.' : 'I said I’d turn for you. You did it first.'],
     ['Sil', 'I know.', 'sil'],
-    ['', 'She carries you to the hearing on her back. You both surrender your ferry papers.'],
-  ]),
-  end('keel', 'A permanent address', 'The Thread · number one', '06:45', 'dawn', 'hush', [
-    ['', 'Water climbs the galley stairs. A tin of tea floats out the door. The Quince settles in the gap with a sigh.'],
-    ['', 'The last woman across kneels to put a coin on the wheelhouse roof. By morning you could buy a little boat with what’s lying there.'],
+  ], {
+    writing: ['TWO FERRY PAPERS surrendered on the hearing table'],
+    stage: [
+      'open | wide:channel | under water the engine changes pitch; Sil is turning the boat; the bridge comes apart behind',
+      '0 | cu:sil | sil: swing-the-wheel-hard, fear, >mara',
+      '1 | two:sil:mara | sil: carry-mara-on-her-back, grief, >courthouse ; mara: cling, grief, >sil',
+    ],
+  }),
+  end('keel', 'A permanent address', 'The boat bridge · number one', '06:45', 'dawn', 'hush', [
+    ['Woman', 'Last one over. Here’s a coin for your roof.'],
     ['Sil', 'That was the only place I ever wanted to live.', 'sil'],
-    ['', 'You spend the coins on planks and railings. The postman still brings Sil’s letters out to the middle of the bridge.'],
-  ]),
+    ['Mara', 'Planks and railings, then. Look at all these coins.'],
+  ], {
+    writing: ['LETTERBOX on the wheelhouse roof: S. ADER, NUMBER ONE'],
+    stage: [
+      'open | insert:galley | water climbs the galley stairs; a tea tin floats out',
+      '0 | medium:woman | woman: kneel-and-lay-coin, warm, >roof',
+      '1 | cu:sil | sil: watch-her-door-go-under, grief, >boat',
+      '2 | two:sil:mara | mara: hold-handful-of-coins, warm, >sil',
+    ],
+  }),
 
-  crisis('customs', 'Goods to declare', 'Customs · parcel steps', '02:08', 'vault', 'hush', [
-    ['', 'You run a line from the first skiff to the parcel steps. Through the grille you can see a carpeted stair up to the hill.', 'ferry-thread'],
-    ['Clerk', 'You can bring them through on a Works bond. I’ll need one name to answer for everything that goes missing tonight.'],
-    ['', s => s.flags.key
-      ? 'The teeth of Ines’s key press into your palm. Turn it in the register and the city itself stands surety.'
-      : 'You check your pockets by habit. No Works key. The only stamp you have is your own, the little brass M.', 'mara'],
-    ['Sil', 'Or the packing hall. We could go straight through that glass with the bow. You’ll never get her back out.', 'ferry'],
+  crisis('customs', 'Goods to declare', 'Customs · parcel steps', '01:53', 'vault', 'hush', [
+    ['Clerk', 'Bring them through on the city’s bond. One name answers for losses.'],
+    ['Mara', s => s.flags.key ? 'I’ve got the director’s key. Put the city’s name down.' : 'No key. Just my own stamp. Little brass M.', 'mara'],
+    ['Sil', 'Or bow first through the packing-hall glass. She’ll never come out.', 'ferry'],
   ], [
     ...fork(s => s.flags.key,
       go('city', 'Put the bond on the city', 'surety'),
-      go('mine', 'Sign for the crowd in your own name', 'installments')),
-    go('glass', 'Take the bow through the packing hall', 'cargo'),
-  ]),
+      go('mine', 'Sign for the crowd yourself', 'installments')),
+    go('glass', 'Ram the packing-hall glass', 'cargo'),
+  ], {
+    writing: ['REGISTER: BOND SIGNATORY ______'],
+    stage: [
+      '0 | medium:clerk | clerk: turn-register-toward-her, neutral, >mara',
+      '1 | insert:key | mara: press-key-or-stamp-into-palm, nervous, >register',
+      '2 | two:sil:mara | sil: point-at-the-hall-glass, worry, >glass',
+    ],
+  }),
 
-  end('surety', 'On the city’s account', 'Customs · bonded store', '06:17', 'vault', 'dawn', [
-    ['', 'You turn the key. The clerk tears a strip of paper from the register so long he has to wind it around his arm.'],
-    ['', 'Every last walker gets upstairs. On the way they help themselves to blankets, boots and five hundred jars of preserved pears.'],
-    ['Ines', 'Someone’s taken a grand piano.', 'ines'],
-    ['Mara', 'I know. We’re using it to keep the door open.'],
-    ['', 'For the first time since the hill was settled, the stair stays open to the public.', 'dawn'],
-  ]),
-  end('installments', 'Payable in salt', 'Dock Nine · office', '07:05', 'light', 'grief', [
-    ['', 'You put your M on a clean sheet. The Thread empties up the stairs in four minutes. The clerk spends the next three hours filling in the sheet.'],
-    ['', 'Twenty-six years at the polishing tables. You are the first debtor in the new book.'],
-    ['Sil', 'I got them to put your bunk by the water. There’s a hatch there.', 'sil'],
-    ['', 'Every Friday, through it, comes one orange and an envelope of coins. On the envelope, in four hundred different hands, your name.'],
-  ]),
+  end('surety', 'On the city’s account', 'Customs · store', '06:17', 'vault', 'dawn', [
+    ['Voss', 'Someone’s taken a grand piano.', 'ines'],
+    ['Mara', 'I know. It’s holding the door open.'],
+    ['Voss', 'Then the stair stays open. To anyone.', 'dawn'],
+  ], {
+    writing: ['RECEIPT a yard long wound round the clerk’s arm', 'SIGN: PUBLIC STAIR'],
+    stage: [
+      'open | insert:register | the clerk tears a strip of paper so long he winds it round his arm',
+      '0 | medium:voss | voss: watch-blankets-boots-and-pear-jars-go-up, warm, >stair',
+      '1 | two:voss:mara | mara: lean-on-piano, warm, >voss',
+    ],
+  }),
+  end('installments', 'Paid off by the year', 'Dock Nine · office', '07:05', 'light', 'grief', [
+    ['Clerk', 'All up the stairs in four minutes. Twenty-six years at the tables.'],
+    ['Sil', 'Got your bunk by the water. There’s a hatch there.', 'sil'],
+    ['Woman', 'One orange and coins, every Friday. Your name on the envelope.'],
+  ], {
+    writing: ['ENVELOPE with four hundred hands’ worth of signatures: MARA'],
+    stage: [
+      'open | insert:sheet | mara: press-brass-stamp-on-clean-sheet, tired, >sheet',
+      '1 | medium:sil | sil: show-her-the-hatch, grief, >mara',
+      '2 | insert:hatch | a hand passes an orange and envelope through',
+    ],
+  }),
   end('cargo', 'Undeliverable', 'Customs · packing hall', '04:49', 'gate', 'machine', [
-    ['', 'The Quince lands among the parcels, trailing a perfect row of brass window catches. People pour across her bow into the hall.'],
-    ['', 'The water comes too. It lifts the lids off tea chests marked for export. Out roll hundreds of family lights.', 'light'],
-    ['', 'You spend the night reading labels into the Customs loudspeaker. By dawn people are coming back down from the hill to claim their dead.'],
+    ['Mara', 'Lights! Hundreds, out of the export chests. I’m reading the labels.'],
+    ['Old man', 'They’re coming back down off the hill to claim their dead.'],
     ['Sil', 'You got any more room in that bag of yours?', 'sil'],
-    ['', 'The Office of Returns never gets the cargo back. Or you.'],
-  ]),
+  ], {
+    writing: ['TEA CHESTS stencilled EXPORT, lanterns spilling out'],
+    stage: [
+      'open | wide:hall | the boat crashes through the glass; people pour over her bow; the water lifts chest lids',
+      '0 | cu:mara | mara: read-labels-into-loudspeaker, anger, >lights',
+      '2 | two:sil:mara | sil: hold-up-two-lanterns, warm, >mara',
+    ],
+  }),
 
-  crisis('arcade', 'The turntable', 'Night market · freight slip', '02:10', 'market', 'tension', [
-    ['', 'The bridge swings on the freight cable. Hundreds of people bend at the knees together as the first skiff touches the market slip.', 'ferry-thread'],
-    ['Mara', 'Straight through the arcade. The viaduct’s at the top.'],
-    ['Sil', s => s.flags.evacuated
-      ? 'Good thing you cleared it. I can see all the way up to the clock. Let them run.'
-      : 'Look at those barrows. The traders are trying to get out this way. They’ll meet head on.', 'sil'],
-    ['', 'Beside the slip a crane hoists fish up to the railway. A hook, a net and a pedal. Ten people a lift, if they hold on.', 'gate'],
+  crisis('arcade', 'The turntable', 'Night market · freight slip', '01:58', 'market', 'tension', [
+    ['Mara', 'Straight through the arcade. The railway’s at the top.'],
+    ['Sil', s => s.flags.evacuated ? 'Good thing you cleared it. Clear to the clock. Let them run.' : 'Traders are coming out this way with barrows. They’ll meet head on.', 'sil'],
+    ['Watchman', 'Or the fish crane. Hook, net and a pedal. Ten a time.', 'gate'],
   ], [
     ...fork(s => s.flags.evacuated,
-      go('run', 'Open the way through the empty arcade', 'clock'),
-      go('divide', 'Try to split the crowd into two lanes', 'carts')),
-    go('net', 'Work the fish crane in small loads', 'catch'),
-  ]),
+      go('run', 'Open the way through the arcade', 'clock'),
+      go('divide', 'Split the crowd into two lanes', 'carts')),
+    go('net', 'Work the fish crane, ten a time', 'catch'),
+  ], { stage: [
+    'open | wide:slip | the bridge swings; a hundred knees bend together as the first skiff touches',
+    '0 | cu:mara | mara: point-through-arcade, worry, >arcade',
+    '1 | two:sil:mara | sil: look-down-aisle, worry, >aisle',
+    '2 | insert:crane | watchman: set-foot-on-pedal, nervous, >net',
+  ] }),
 
   end('clock', 'An early train', 'Market viaduct', '03:16', 'dawn', 'dawn', [
-    ['', 'People run the length of the empty arcade. Their feet startle the pigeons into one great clap under the iron roof.', 'market'],
-    ['', 'The last skiff tears loose as the last two walkers reach the station clock. Up on the line, a milk train waits with its doors open.'],
     ['Sil', 'Ever ridden out past the orchards?', 'sil'],
     ['Mara', 'I’ve never ridden out past anything.'],
-    ['', 'You leave the Quince tied to the clock and go with them. By summer there is a second Low Bell, sixty miles inland.'],
-  ]),
+    ['Watchman', 'Milk train’s waiting. Doors open. Come on.', 'market'],
+  ], {
+    writing: ['DEPARTURE BOARD: INLAND, FIRST TRAIN'],
+    stage: [
+      'open | wide:arcade | people run the empty arcade; pigeons clap up under the iron roof; the last skiff tears loose',
+      '0 | two:sil:mara | sil: hold-train-door, warm, >mara',
+      '2 | medium:watchman | watchman: wave-them-aboard, warm, >train',
+    ],
+  }),
   end('carts', 'The price of a barrow', 'Night market · arcade', '05:59', 'market', 'grief', [
-    ['', 'You draw a chalk line down the aisle. People keep to it until the first barrow turns across both lanes.'],
-    ['', 'The iron roof lifts off its posts. When the water runs out it leaves two crowds pressed together, so still you can hear the clock.', 'grief'],
-    ['', 'Sil and the porters spend six hours carrying people to the viaduct on barrows. Nine go up with their faces covered.'],
-    ['', 'Every winter after that the market closes for one morning. Down the middle of the aisle, nine white lines.'],
-  ]),
+    ['Watchman', 'They kept to the chalk line. Till the first barrow turned across.'],
+    ['Sil', 'Nine we carried up on barrows with their faces covered.', 'grief'],
+    ['Mara', 'Then we shut this market one morning every winter. For them.'],
+  ], {
+    writing: ['NINE WHITE LINES painted down the aisle'],
+    stage: [
+      'open | wide:aisle | the roof lifts off its posts; two crowds pressed together, a clock ticking',
+      '0 | medium:watchman | watchman: kneel-by-chalk-line, grief, >line',
+      '1 | medium:sil | sil: push-covered-barrow, grief, >mara',
+    ],
+  }),
   end('catch', 'Ten at a time', 'Market viaduct · railhead', '04:23', 'gate', 'warm', [
-    ['', 'The first ten swing up, shoes sticking through the mesh. At the top they spill onto the platform in a great shining heap.'],
-    ['', 'By the eighth lift the pedal jams. The people up top take the rope in their hands and haul. The ones below pass children overhead.'],
-    ['', s => s.flags.fleet
-      ? 'Your volunteer boats sweep behind the broken bridge. They find the last three stragglers sitting in a bathtub.'
-      : 'The bridge breaks up before you finish. You spend the rest of the dark trawling the channel for the ones the net missed.', 'ferry'],
-    ['Sil', 'We’re going to need this thing again tomorrow.', 'sil'],
-    ['', 'You stay to mend the net. It becomes the first lift in Low Bell that costs nothing to ride.'],
-  ]),
+    ['Watchman', 'Eighth lift the pedal jammed. They hauled by hand, kids overhead.'],
+    ['Sil', s => s.flags.fleet ? 'Little boats found the last three sat in a bathtub.' : 'Bridge broke before we were done. Trawled till light for the rest.', 'ferry'],
+    ['Sil', 'We’ll need this thing again tomorrow.', 'sil'],
+  ], {
+    writing: ['NET on the crane, patched; sign: LIFT, NO CHARGE'],
+    stage: [
+      'open | wide:crane | ten swing up, shoes through the mesh, spilling onto the platform',
+      '0 | medium:watchman | watchman: show-rope-burns, warm, >mara',
+      '2 | two:sil:mara | mara: mend-net, warm, >net',
+    ],
+  }),
 ];
 
 const mercy = [
-  crisis('account', 'The first entry', 'Mercy · counting room', '02:08', 'vault', 'hush', [
-    ['', 'The first entry in the debt book is a charge for the lights of the drowned, the night your mother died. All the interest runs from there.', 'ferry-mercy'],
-    ['Keeper', 'There’s an old exemption for losses by order of Works. Prove the gate was opened on orders and the whole column comes out.'],
-    ['', s => s.flags.ledger
-      ? 'In Oda’s red notebook, under a sketch of a leaky washer, the order in her own hand. The countermark of Works beside it.'
-      : 'You have no signed record. A spoken account could earn a stay until morning, if the keeper puts his own name to it.', 'light'],
-    ['Sil', 'There’s another way. He’ll take the Quince at book value. It’ll buy out the people with the smallest debts.', 'sil'],
+  crisis('account', 'The first entry', 'Debt ship · counting room', '01:53', 'vault', 'hush', [
+    ['Keeper', 'There’s an old clause. Losses caused by city order come off.'],
+    ['Mara', s => s.flags.ledger ? 'Mum’s red notebook. The order, in her own hand.' : 'I’ve nothing on paper. Would you sign for what you saw?', 'light'],
+    ['Sil', 'Or he takes my boat at book value. Buys out the smallest debts.', 'sil'],
     ['Keeper', 'Sixty-three. You can check the addition.'],
   ], [
     ...fork(s => s.flags.ledger,
-      go('proof', 'Lay Oda’s notebook on the desk', 'margin'),
-      go('witness', 'Ask the keeper to stand witness', 'stay')),
-    go('sell', 'Buy sixty-three freedoms with the boat', 'deed'),
-  ]),
+      go('proof', 'Lay Mum’s notebook on the desk', 'margin'),
+      go('witness', 'Ask the keeper to sign as witness', 'stay')),
+    go('sell', 'Buy sixty-three free with the boat', 'deed'),
+  ], {
+    writing: ['FIRST ENTRY in the debt book: LIGHTS OF THE DROWNED, the night Mum died'],
+    stage: [
+      'open | insert:book | keeper: open-book-to-first-page, neutral, >mara',
+      '1 | insert:notebook | mara: lay-notebook-or-empty-hands-on-desk, anger, >keeper',
+      '2 | two:sil:mara | sil: put-boat-key-on-desk, grief, >mara | notebook, pen or key: what goes on the desk',
+    ],
+  }),
 
-  end('margin', 'A line in red', 'Mercy · gangway', '04:34', 'light', 'warm', [
-    ['', 'The keeper checks the countermark against the one on his watch. Then he takes up a red pencil, the kind Oda wore behind her ear.'],
-    ['', 'One line through the column. A hundred and six white gloves on the rail, waving to their families as the Mercy slips her chain.', 'ferry-mercy'],
+  end('margin', 'A line in red', 'Debt ship · gangway', '04:34', 'light', 'warm', [
+    ['Keeper', 'Countersigned by the city. That’s her mark. One line through the lot.'],
     ['Teo', 'Did you see what she wrote in the margin? By the washer?', 'teo'],
-    ['', 'Two measurements for school shoes. One foot much bigger than the other.'],
-    ['', 'When the city prints the order in the paper, you make them print that part too.'],
-  ]),
+    ['Mara', 'Our shoe sizes. One foot much bigger than the other.', 'ferry-mercy'],
+    ['Teo', 'Make them print that bit too.'],
+  ], {
+    writing: ['NOTEBOOK MARGIN: TEO 3, MARA 1, two little traced feet'],
+    stage: [
+      'open | wide:gangway | a hundred and six white gloves on the rail wave to families',
+      '0 | insert:pencil | keeper: draw-red-line-through-column, neutral, >book',
+      '1 | two:teo:mara | teo: point-at-margin, grief, >notebook',
+    ],
+  }),
   end('stay', 'Until morning', 'Dock Nine · pay window', '06:01', 'dawn', 'hush', [
-    ['', 'The keeper listens. He signs a stay until six and pulls the gangway onto the quay. A hundred and six people walk up the hill.', 'ferry-landing'],
-    ['', 'At six the debt comes due again. By then every polishing glove in Bellweather hangs from the rail outside the pay window.', 'vault'],
-    ['Sil', 'They’re asking their families to stop paying rent. All at once.', 'sil'],
-    ['', 'You go first. By the time Works comes to post the seizure notices, there is no one left behind the glass to take the money.'],
-  ]),
+    ['Keeper', 'You have until six. That’s my name on it. Don’t make me regret it.', 'ferry-landing'],
+    ['Sil', 'At six their families stop paying. Every one of them.', 'sil'],
+    ['Mara', 'I’ll go first. Take my glove.', 'vault'],
+  ], {
+    writing: ['ROW OF WHITE GLOVES hung on the rail by the pay window'],
+    stage: [
+      'open | insert:gangway | keeper: lower-gangway, worry, >quay',
+      '1 | medium:sil | sil: hang-glove-on-rail, warm, >mara',
+      '2 | two:sil:mara | mara: hang-own-glove, warm, >window | nobody behind the glass to take money',
+    ],
+  }),
   end('deed', 'Sixty-three fares', 'Dock Nine · ferry berth', '05:55', 'grief', 'grief', [
-    ['', 'Sil signs over the Quince. The keeper lets her steer him and his sixty-three passengers to the hill.'],
-    ['', 'You stay aboard the Mercy with the other forty-three. A man turns out his pockets. He was short by the price of a stamp.', 'ferry-mercy'],
-    ['', 'The Mercy rolls against the quay. Twenty of you reach the upturned keel. You count and count. Twenty.', 'storm'],
-    ['', 'A familiar bow nudges your foot. Sil throws you a line. Behind the wheel, alone, she is grinning like a thief.', 'ferry'],
-    ['Sil', 'I put him ashore with the rest of them. Quick, before he gets round to missing his boat.', 'sil'],
-    ['', 'Twenty climb aboard. The Quince is listed as stolen. For the rest of her life Sil sails under a borrowed name.'],
-  ]),
+    ['Woman', 'He was short by a stamp. There’s twenty of us on the keel.', 'ferry-mercy'],
+    ['Sil', 'Put him ashore with the rest. Quick, before he misses his boat.', 'sil'],
+    ['Mara', 'You stole your own boat.'],
+    ['Sil', 'Under a new name, for good. Get on.'],
+  ], {
+    writing: ['NOTICE: STOLEN, FERRY QUINCE'],
+    stage: [
+      'open | wide:hull | the ship rolls against the quay; twenty reach the upturned keel',
+      '0 | medium:woman | woman: count-heads, fear, >water',
+      '1 | medium:sil | sil: throw-line-grinning, warm, >mara',
+      '2 | two:sil:mara | mara: catch-line, warm, >sil',
+    ],
+  }),
 
-  crisis('order', 'All stations', 'Mercy · ship’s wireless', '02:09', 'radio', 'tension', [
-    ['', 'The wireless operator has wedged the talk switch down with a teaspoon. Every debt berth on the coast can hear you breathing.'],
-    ['Ines', 'The mooring order bears my seal. If I revoke it on this frequency, every ship on the list goes free. Even the ones in dry dock.', 'ines'],
+  crisis('order', 'All stations', 'Debt ship · radio room', '01:55', 'radio', 'tension', [
+    ['Voss', 'The mooring order has my seal. Revoke it here and every ship goes.', 'ines'],
     ['Mara', 'How many ships?'],
-    ['Ines', s => trustsInes(s)
-      ? 'Eleven. I can live with eleven. You’ll have to answer for me when they come for the seal.'
-      : 'Eleven. I can’t put eleven ships on your conscience. I don’t know what that’s worth to you.'],
-    ['Sil', 'I know her call sign. You could pass yourself off as Ines, clear just the Mercy. They’ll have your voice on wax.', 'sil'],
+    ['Voss', s => trustsInes(s) ? 'Eleven. I can live with that. You’ll answer for me after.' : 'Eleven. I can’t put eleven ships on your conscience.'],
+    ['Sil', 'Or borrow her call sign. Free just this one. Your voice on tape.', 'sil'],
   ], [
     ...fork(trustsInes,
-      go('seal', 'Stand surety for Ines on the air', 'eleven'),
-      go('demand', 'Demand she free all eleven ships', 'spoon')),
-    go('impostor', 'Forge a clearance in Ines’s name', 'forgery'),
-  ]),
+      go('seal', 'Stand surety for Voss on air', 'eleven'),
+      go('demand', 'Demand she free all eleven', 'spoon')),
+    go('impostor', 'Fake her clearance for this ship', 'forgery'),
+  ], {
+    writing: ['TALK SWITCH wedged down with a teaspoon'],
+    stage: [
+      'open | insert:spoon | operator: wedge-switch-with-teaspoon, nervous, >mara',
+      '0 | insert:radio | voss: hold-microphone, worry, >mara',
+      '3 | two:sil:mara | sil: offer-handset, worry, >mara',
+    ],
+  }),
 
-  end('eleven', 'The white fleet', 'Off Bellweather', '07:16', 'dawn', 'dawn', [
-    ['Ines', 'By the authority vested in me, I release you from your moorings. I release you from your debts.', 'ines'],
-    ['', 'One after another, eleven ships ring off. The first three to reach Low Bell take on so many survivors the water laps their painted names.', 'ferry'],
-    ['', 'You go with Ines to surrender the seal. Outside the court a crowd stands with one white glove on every raised hand.'],
-    ['Ines', 'I wish I’d known, the first time, how little breath it takes.'],
-    ['', 'You sit at opposite tables. When they call Oda Venn’s name, both of you stand.'],
-  ]),
-  end('spoon', 'Dead air', 'Mercy · boat deck', '03:20', 'storm', 'grief', [
-    ['', 'Ines cuts the carrier. You hear a teaspoon drop. The keeper locks the gangway in the upright position.', 'ferry-mercy'],
-    ['', 'The surge carries the Mercy clean over the quay. She stops with her bow in the third floor of the Office of Returns.', 'vault'],
-    ['', 'Everyone above deck walks out through the payroll department. Nobody on the polishing floor makes it up the stairs.'],
-    ['', 'Ines resigns by wireless at noon. Every night for a month somebody opens the same channel and lets the whole city listen to the sea.', 'grief'],
-  ]),
-  end('forgery', 'In another woman’s voice', 'Mercy · open channel', '05:32', 'spire', 'hush', [
-    ['Mara', 'Works to Dock Nine. Mercy, you are clear to go. Your accounts are settled. Repeat, settled.'],
-    ['', 'You give the call sign twice. The keeper salutes an empty chair. Under tow from the Quince, the Mercy clears the breakwater.', 'ferry-mercy'],
-    ['', 'A hundred and six people take your voice as their release paper. They play it at every port until somebody lets them settle.'],
-    ['Ines', 'You flatten your vowels when you’re frightened. I do it too.', 'ines'],
-    ['', 'She never quite denies the order. You never go back to Bellweather.'],
-  ]),
+  end('eleven', 'The white fleet', 'Off the city', '07:16', 'dawn', 'dawn', [
+    ['Voss', 'I release you from your moorings. I release you from your debts.', 'ines'],
+    ['Voss', 'I wish I’d known, the first time, how little breath it takes.'],
+    ['Mara', 'They’re calling Mum’s name. Stand up with me.'],
+  ], {
+    writing: ['ELEVEN SHIPS ringing off; crowd holding white gloves'],
+    stage: [
+      'open | wide:harbour | ship after ship rings off; decks heavy with survivors',
+      '0 | medium:voss | voss: speak-into-microphone, grief, >mara',
+      '2 | two:voss:mara | voss: stand, grief, >mara ; mara: stand, grief, >voss | at two tables, both rise',
+    ],
+  }),
+  end('spoon', 'Dead air', 'Debt ship · boat deck', '03:20', 'storm', 'grief', [
+    ['Sil', 'She cut the line. I heard the spoon drop.', 'ferry-mercy'],
+    ['Keeper', 'Gangway’s locked. She went through the third floor of the pay office.', 'vault'],
+    ['Sil', 'Nobody from below made the stairs. Nobody.', 'grief'],
+  ], {
+    writing: ['NEWSPAPER: DIRECTOR RESIGNS BY RADIO', 'the ship’s bow through a third-floor window'],
+    stage: [
+      'open | insert:spoon | the teaspoon drops; the carrier is cut',
+      '1 | wide:wreck | the surge carries the ship clean over the quay into the office',
+      '2 | cu:sil | sil: close-eyes, grief, >radio | every night for a month someone opens the channel to the sea',
+    ],
+  }),
+  end('forgery', 'In another woman’s voice', 'Debt ship · open channel', '05:32', 'spire', 'hush', [
+    ['Mara', 'Works to Dock Nine. You are clear to go. Accounts settled. Repeat, settled.'],
+    ['Keeper', 'Yes, ma’am. Yes, Director.', 'ferry-mercy'],
+    ['Voss', 'You flatten your vowels when you’re frightened. I do it too.', 'ines'],
+  ], {
+    writing: ['RECORDING TAPE labelled RELEASE, copied at every port', 'WANTED: M. VENN, IMPERSONATION'],
+    stage: [
+      'open | insert:radio | mara: give-call-sign-twice, nervous, >radio',
+      '1 | medium:keeper | keeper: salute-empty-chair, worry, >none',
+      '2 | two:voss:mara | voss: almost-smile, warm, >mara ; mara: pick-up-bag, grief, >door | she never goes back',
+    ],
+  }),
 
-  crisis('hatch', 'The orange hole', 'Mercy · waterline', '02:10', 'ferry-mercy', 'storm', [
-    ['', 'Sil finds the laundry hatch by touch. Beyond it, a row of white gloves passes wet linen up from the polishing floor.'],
-    ['Sil', 'Under the pier there’s a stair straight up to the hill. Half a yard of water over the stone. Too shallow for us.', 'sil'],
-    ['Mara', s => hasRaft(s)
-      ? 'Our tubs will fit. Rig a line through the hatch, they can pull themselves across.'
-      : 'We lost the tubs. We’d have to swim a line across and get them to pull themselves along it.'],
-    ['Sil', 'Or we take the whole ship off her post. Let the tide swing her into the pier. If the pier goes, that’s the end of Dock Nine.', 'gate'],
+  crisis('hatch', 'The orange hatch', 'Debt ship · waterline', '01:56', 'ferry-mercy', 'storm', [
+    ['Sil', 'Under the pier there’s a stair up the hill. Too shallow for us.', 'sil'],
+    ['Mara', s => hasRaft(s) ? 'Our tubs will fit. Run a line, they pull themselves over.' : 'We lost the tubs. I swim a line across, they follow it.'],
+    ['Sil', 'Or cut the ship loose. The tide swings her into the pier. Ends Dock Nine.', 'gate'],
   ], [
     ...fork(hasRaft,
-      go('raft', 'Pass the orchard in through the hatch', 'roots'),
+      go('raft', 'Float the trees in through the hatch', 'roots'),
       go('swim', 'Swim the first line across', 'current')),
-    go('swing', 'Let the Mercy take the pier', 'breach'),
-  ]),
+    go('swing', 'Let the ship take the pier', 'breach'),
+  ], { stage: [
+    'open | insert:hatch | white gloves pass wet linen up from below',
+    '0 | medium:sil | sil: hold-lamp-under-pier, worry, >stair',
+    '1 | cu:mara | mara: tie-line-to-tub-or-round-own-waist, fear, >stair',
+    '2 | two:sil:mara | sil: hand-on-mooring-pin, worry, >mara',
+  ] }),
 
   end('roots', 'An orchard on the hill', 'Upper steps · old pier', '07:21', 'dawn', 'warm', [
-    ['', 'Back and forth on the laundry line go the little trees. Three people at a time, lying flat under the branches.', 'ferry-orchard'],
-    ['', 'By dawn all the white gloves are brown with earth. The Mercy sinks at her mooring with the debt book still on the desk.', 'dawn'],
-    ['', 'Nobody on the hill can make a hundred and six people move. By the second week someone has dug eight holes in the public lawn.'],
-    ['Sil', s => trustsSil(s)
-      ? 'I found a place with a room big enough for both of us. Two rooms, if you’d rather.'
-      : 'I found a place up here. I think I’d like to have a door that only opens for me.', 'sil'],
-    ['Mara', s => trustsSil(s)
-      ? 'Just the one. I’d like a window on the trees.'
-      : 'I’ll leave your letters in the box, then. Same as the rest of the street.'],
-  ]),
+    ['Woman', 'Eight holes in the public lawn. Who do we have to pay?', 'ferry-orchard'],
+    ['Sil', s => trustsSil(s) ? 'I found a room big enough for two. Two rooms if you’d rather.' : 'I found a place up here. I think I want a door of my own.', 'sil'],
+    ['Mara', s => trustsSil(s) ? 'Just the one. A window on the trees.' : 'I’ll leave your letters in the box, then.'],
+  ], {
+    writing: ['EIGHT TREES planted on a lawn; sign: KEEP OFF THE GRASS, knocked over'],
+    stage: [
+      'open | insert:line | three at a time lie flat on tubs under branches; the ship sinks with the book on the desk',
+      '0 | medium:woman | woman: dig-with-shovel, warm, >mara',
+      '1 | two:sil:mara | sil: hold-out-key, warm, >mara',
+    ],
+  }),
   end('current', 'The distance across', 'Under the pier', '04:07', 'storm', 'grief', [
-    ['', 'You swim the line across. The first woman follows hand over hand. The second cries halfway and keeps going.', 'ferry-mercy'],
-    ['', 'When the pier lights go out, the line jerks free of the stair. The whole sea seems to come through your hands at once.'],
-    ['', s => hasSeats(s)
-      ? 'Sil hauls twenty more out of the water, one for each place the trees left. For years you can tell her where each person sat.'
-      : 'Sil hauls six more over the broken rail. She comes back for you and the women on a door torn from the wheelhouse.', 'ferry'],
-    ['', s => hasSeats(s)
-      ? 'Twenty-two people from the Mercy survive. The other eighty-four go down with her behind the lit squares of glass.'
-      : 'Eight people from the Mercy survive. The other ninety-eight go down with her behind the lit squares of glass.', 'ferry-mercy'],
-    ['', 'The women on the stair go on to open a swimming bath on the hill. Nobody has to give a name to come in.', 'dawn'],
-  ]),
-  end('breach', 'The inland harbor', 'Dock Nine · new inlet', '09:12', 'gate', 'dawn', [
-    ['', 'The Mercy swings through the pier as easily as a finger through icing. The old stone stair falls neatly across her deck.'],
-    ['', 'The debtors walk up it. So does the keeper, carrying a book that comes apart under his arm. Dock Nine opens to the sea.', 'ferry-landing'],
-    ['', 'No ship will ever tie up there again. Six hundred people lose their work in the time it takes Sil to let out the line.'],
-    ['Sil', 'Dad used to say you’d have to take the place down around their ears.', 'sil'],
-    ['', 'The new harbor goes thirty miles east. By spring half the street is empty. Your last paying cargo is a family’s furniture.'],
-  ]),
+    ['Woman', 'She followed your line. I cried halfway and kept going.', 'ferry-mercy'],
+    ['Sil', s => hasSeats(s) ? 'Twenty more out of the water. One for every tree we tipped.' : 'Six over the rail. Then you, on my own door.', 'ferry'],
+    ['Mara', s => hasSeats(s) ? 'Twenty-two of a hundred and six.' : 'Eight of a hundred and six.', 'ferry-mercy'],
+    ['Woman', 'We’ll open a bath house on the hill. No names at the door.', 'dawn'],
+  ], {
+    writing: ['SIGN: BATHS, NO NAME NEEDED'],
+    stage: [
+      'open | wide:pier | the pier lamps die; the line jerks free; the sea comes through her hands',
+      '1 | medium:sil | sil: haul-woman-onto-door, fear, >water',
+      '2 | cu:mara | mara: look-at-raw-hands, grief, >hands',
+    ],
+  }),
+  end('breach', 'The inland harbour', 'Dock Nine · new inlet', '09:12', 'gate', 'dawn', [
+    ['Keeper', 'My book’s coming apart. Let them walk, then.', 'ferry-landing'],
+    ['Sil', 'Dad said you’d have to take the place down round their ears.', 'sil'],
+    ['Sil', 'No ship ties up here again. Six hundred people out of work.'],
+    ['Mara', 'Who’s your next fare, then?'],
+  ], {
+    writing: ['A BOARD on a cart: REMOVALS, NEW HARBOUR 30 MILES'],
+    stage: [
+      'open | wide:dock | the ship swings through the pier like a finger through icing; the stone stair falls across her deck',
+      '0 | medium:keeper | keeper: clutch-falling-book, tired, >people',
+      '2 | two:sil:mara | sil: coil-line, tired, >mara | a family’s furniture waits on the quay',
+    ],
+  }),
 ];
 
 export const ferry = [...castOff, ...baths, ...bridge, ...mercy];

@@ -24,6 +24,7 @@ const selected = [
   'lighting/LightProbeGridWebGL.js',
   'libs/meshopt_decoder.module.js',
   'loaders/GLTFLoader.js',
+  'loaders/KTX2Loader.js',
   'postprocessing/GTAOPass.js',
   'utils/SkeletonUtils.js',
   'utils/BufferGeometryUtils.js',

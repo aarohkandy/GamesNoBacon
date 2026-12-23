@@ -76,21 +76,23 @@ test('replaying a scene on the current route keeps the new document over the fir
 });
 
 function entryScript(game) {
-  const spoken = [], narration = [];
+  const spoken = [], echo = [];
   for (const [who, text] of game.node.lines) {
     const words = dynamic(text, game.state);
     assert.equal(typeof words, 'string');
     assert.ok(words.trim());
-    if (who) spoken.push([who, words]);
-    else narration.push(words);
+    assert.ok(who, game.node.id + ' is narrating');
+    // the one line that depends on what she took from the shelves
+    if (typeof text === 'function' && words === archiveBeat(game.node.id, game.state)) echo.push(words);
+    else spoken.push([who, words]);
   }
   const choices = game.choices.map(({id, label, to, timeout}) => [id, dynamic(label, game.state), to, Boolean(timeout)]);
   assert.ok(spoken.length && choices.length, game.node.id + ' lost its dialogue or decisions');
-  return {spoken, choices, narration};
+  return {spoken, choices, echo};
 }
 
 for (const [station, entry] of stations) {
-  test(entry + ' recalls four distinct visits without changing voiced dialogue or available decisions', () => {
+  test(entry + ' recalls four distinct visits without changing the other dialogue or available decisions', () => {
     let baseline;
     const echoes = new Set();
     for (const [choice, steps] of Object.entries(visits)) {
@@ -98,13 +100,13 @@ for (const [station, entry] of stations) {
       assert.equal(game.node.id, entry);
       assert.equal(game.state.flags.archive, choice);
       const script = entryScript(game);
-      assert.ok(script.narration.includes(archiveBeat(entry, game.state)));
+      assert.ok(script.echo.includes(archiveBeat(entry, game.state)));
       baseline ??= script;
       assert.deepEqual(script.spoken, baseline.spoken);
       assert.deepEqual(script.choices, baseline.choices);
       // Ignore typography and line breaks. The words themselves have to change.
-      const words = script.narration.join(' ').toLowerCase().match(/\p{L}+/gu);
-      assert.ok(words, 'missing narration for ' + choice);
+      const words = script.echo.join(' ').toLowerCase().match(/\p{L}+/gu);
+      assert.ok(words, 'missing echo for ' + choice);
       echoes.add(words.join(' '));
 
       game = reload(game);

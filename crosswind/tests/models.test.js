@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { createTagger, createViewModel } from '../client/models.js'
 import { GEAR } from '../shared/gear.js'
+import { firstPerson } from './load-fp.js'
+
+await firstPerson()
 
 function playerView(aspect = 16 / 9) {
   const camera = new THREE.PerspectiveCamera(68, aspect, 0.01, 20)
