@@ -84,7 +84,10 @@ export const FIST = {
   holdLost: 400, returnDist: 2.5, sizeJump: .4, wristJump: 2, continuity: 110,
   // a charged fist survives motion blur this long, and may come back further off
   holdArmed: 1000, returnArmed: 3.5, holdProof: 150,  // only a fist held this long (ms) earns it
-  // things that are not the player's hand: a speck beside a real one, a small shape that never moves
+  // things that are not the player's hand: their own face (below), a speck beside a real one, a shape that never moves
+  // The head, from the body (frame.body): this far round the nose, in shoulder widths. Something there, no bigger
+  // than headBig of that, without spread fingers, is a hand only if one walked there, in steps of headStep hand sizes.
+  headReach: .35, headBig: 1.5, headStep: 1.2, headKeep: 3000,
   oneHand: .9, crossed: .08,  // nearer than this many hand sizes is one hand; left of the other is 'left'
   twin: .55, stillSize: .07, stillMs: 1000, stillMove: .015, keepSide: 500,
   // where the hand is: a constant-velocity predictor. A reading within `noise` hand sizes of the prediction is
@@ -135,6 +138,8 @@ export type Frame = {
   /** metric 3D points per hand, same order as `hands` */
   world?: Landmark[][]
   poses?: Landmark[][]
+  /** The player's body as last looked at, in picture coords: says where their head is (lean is `poses`). */
+  body?: Landmark[]
   /** What the light net saw: hand centres in picture coords 0..1, size in picture heights, p = [fist, half, open]. */
   seen?: Glimpse[]
   sourceWidth?: number
@@ -280,6 +285,8 @@ function createTrack(side: Side, cfg: FistConfig) {
     /** A place has taken this hand's light for itself (a flame carried): it does not shoot. */
     held: false,
     shield: false,
+    /** Seen somewhere a face could not be, or with its fingers spread: it may go in front of the face. */
+    came: false,
   }
 }
 type Track = ReturnType<typeof createTrack>
@@ -300,6 +307,8 @@ export function createFistDetector(options: FistOptions = {}) {
   // lean
   let lean: -1 | 0 | 1 = 0, neutral: number | null = null, poseAt = -Infinity
   let box: Frame['reach']
+  // the player's head in the picture: nose, and how far round it (picture heights)
+  let head: { t: number; x: number; y: number; r: number } | null = null
   // calibration
   let fistSince = -1, openSince = -1, F = 9, O = 0
 
@@ -602,6 +611,10 @@ export function createFistDetector(options: FistOptions = {}) {
     const pose = frame.poses?.[0]
     if (pose) updateLean(pose, aspect, t)
     else if (t - poseAt > cfg.poseLost) lean = 0
+    const [nose, ls, rs] = [0, 11, 12].map(i => frame.body?.[i])
+    if (nose && ls && rs && Math.min(nose.visibility ?? 1, ls.visibility ?? 1, rs.visibility ?? 1) >= .5)
+      head = { t, x: nose.x, y: nose.y, r: cfg.headReach * Math.hypot((ls.x - rs.x) * aspect, ls.y - rs.y) }
+    else if (head && t - head.t > cfg.headKeep) head = null
 
     // from here on everything is measured within the player's reach, so it is the same at any distance
     const picture = frame.hands, own = box = frame.reach
@@ -616,10 +629,27 @@ export function createFistDetector(options: FistOptions = {}) {
       if (s) s.raw = picture[i]  // drawers lay the points on the camera's picture
       return s
     }).filter((s): s is Seen => !!s)
+    // A face read as a hand. What stands on the head is one only with its fingers spread, or if it came there:
+    // a hand was a step away a moment ago and nothing else is nearer to where that hand was.
+    const face = head && (own ? { x: (head.x - own.x) / own.w * aspect, y: (head.y - own.y) / own.h, r: head.r / own.h }
+      : { x: head.x * aspect, y: head.y, r: head.r })
+    const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
+    const plain = (at: { x: number; y: number }, S: number, spread: boolean) =>
+      spread || !!face && (S > cfg.headBig * face.r || far(at, face) > face.r)
+    const isHand = (at: { x: number; y: number }, S: number, spread: boolean) =>
+      !face || plain(at, S, spread) ||
+      (['left', 'right'] as const).some(side => {
+        const k = tracks[side]
+        if (!k?.seen || !k.came || t - k.t > cfg.holdLost) return false
+        const step = far(at, k.seen.palm)
+        return step <= cfg.headStep * S && !measured.some(m => far(m.palm, k.seen!.palm) < step - .001)
+      })
+    const hands = measured.filter(s => isHand(s.palm, s.S, s.o >= th.open))
     // a much smaller shape overlapping a hand is a piece of it, or a face behind it
-    const all = measured.filter(s => !measured.some(big => big !== s && s.S < cfg.twin * big.S &&
+    const all = hands.filter(s => !hands.some(big => big !== s && s.S < cfg.twin * big.S &&
       Math.hypot(s.palm.x - big.palm.x, s.palm.y - big.palm.y) < 1.5 * big.S))
     const glimpses = (frame.seen ?? []).map(g => ({ x: g.x * aspect, y: g.y, S: g.size, fist: g.p[0], open: g.p[2], used: false }))
+      .filter(g => isHand(g, g.S, g.open >= cfg.netOpenBirth && g.open > 2 * g.fist))
     // a speck MediaPipe calls a hand and the net sees nothing at (a collar, a poster) must not take a hand's place
     if (frame.seen) for (let i = all.length - 1; i >= 0; i--) {
       const s = all[i]
@@ -772,6 +802,7 @@ export function createFistDetector(options: FistOptions = {}) {
         continue
       }
       lastSeen[side] = { t, wrist: s.wrist, S: s.S }
+      if (face && plain(s.palm, s.S, s.o >= th.open)) track.came = true
       update(track, s, aspect, t)
     }
 
@@ -840,6 +871,7 @@ export function createFistDetector(options: FistOptions = {}) {
   function reset() {
     out = []
     box = undefined
+    head = null
     tracks = { left: null, right: null }
     blocking = false
     blockFrom = blockSeen = -1

@@ -35,7 +35,7 @@ export const BOYS = Object.freeze({ at: [[10, -20], [13.5, -18]], reach: 2.8, se
 // Tuesday: the street is under water and a running step carries to the other side.
 export const WADE = Object.freeze({ speed: 3.4, after: .5, ring: .34, hear: 34, hold: 3 })
 // Friday: the crane lets a crate of guns down on the Plaza; the side that opens it takes them all.
-export const CRATE = Object.freeze({ x: 0, z: 0, reach: 2, seconds: 1.5, lands: 6, drop: 14, gun: 'vector', patience: 8 })
+export const CRATE = Object.freeze({ x: 0, z: 0, reach: 2, seconds: 1.5, lands: 6, drop: 14, gun: 'prism', patience: 8 })
 // Sunday: the set only carries from one end, and the clock moves it.
 export const CLOCK = Object.freeze({ every: 18, warn: 4 })
 
@@ -117,7 +117,7 @@ const RULES = {
 
   crate: {
     start() {
-      return { line: both('The crane is lowering guns onto the Plaza. GET THERE FIRST'), marks: [{ x: CRATE.x, y: 2.2, z: CRATE.z, tag: '!', label: 'Guns', kind: 'change' }], taken: null, height: CRATE.drop }
+      return { line: both('The crane is lowering a Signal Rifle for you onto the Plaza. GET THERE FIRST'), marks: [{ x: CRATE.x, y: 2.2, z: CRATE.z, tag: '!', label: 'Guns', kind: 'change' }], taken: null, height: CRATE.drop }
     },
     tick(g, d) {
       const t = g.time - g.liveAt
@@ -125,7 +125,7 @@ const RULES = {
       if (d.taken) {
         const mine = d.taken.team === ours(g)
         d.line = both(null)
-        if (g.time - d.taken.at < 5) d.line[ours(g)] = mine ? 'YOUR SIDE HAS THE GUNS' : 'THEY HAVE THE GUNS. Hit them from cover'
+        if (g.time - d.taken.at < 5) d.line[ours(g)] = mine ? 'THE CRATE IS OURS: A SIGNAL RIFLE AND A WAISTCOAT' : 'THEY HAVE THE CRATE. Hit them from cover'
         return
       }
       d.line = both(d.height > 0 ? 'Guns coming down on the Plaza. RUN FOR THEM' : t < 25 ? 'The guns are down on the Plaza: hold E at the crate' : null)
@@ -135,7 +135,9 @@ const RULES = {
       if (!hands(p, input, dt, CRATE.seconds, 'Break open the crate')) return true
       d.taken = { team: p.team, at: g.time, by: p.id }
       d.marks = []
-      for (const q of g.players) if (q.team === p.team && q.alive) arm(g, q, CRATE.gun)
+      // Every one of that side is made whole. The Signal Rifle is for people: in the bots' hands it
+      // won the night without the man in the seat.
+      for (const q of g.players) if (q.team === p.team && q.alive) arm(g, q, q.bot ? q.primary || 'vector' : CRATE.gun)
       tell(g, { type: 'crate', id: p.id, team: p.team })
       return true
     },

@@ -258,4 +258,40 @@ describe('the rest', () => {
     expect(detector.state(1500).lean).toBe(0)
     expect(detector.state(1500).lostMs).toBeGreaterThan(900)
   })
+  it('takes no face for a hand, and still counts hands held before it', () => {
+    // nose in the middle at .32, shoulders .36 wide
+    const body = Array.from({ length: 33 }, () => ({ x: .5, y: .6, visibility: 1 }))
+    body[0].y = .32; body[11].x = .68; body[12].x = .32
+    const face = () => hand({ x: .52, y: .39, o: .95, size: .13 })
+    const targets = () => [aimAt(.5, .39), aimAt(.78, .6)]
+    const play = (script: Script, ms: number) => {
+      const detector = createFistDetector({ targets }), shown = new Set<number>(), events: LightEvent[] = []
+      for (let t = 0; t <= ms; t += 1000 / 30) {
+        events.push(...detector.push({ time: 1000 + t, hands: script(t), body, sourceWidth: 640, sourceHeight: 480 }))
+        const s = detector.state(1000 + t)
+        shown.add(+s.left.present + +s.right.present)
+      }
+      return { shown: [...shown], events, last: detector.state(1000 + ms) }
+    }
+    // the face alone, 20 s
+    const alone = play(() => [face()], 20000)
+    expect(alone.shown).toEqual([0])
+    expect(alone.events).toEqual([])
+    // one hand up, the face read now and then as a second one, and once instead of it
+    const one = play(t => {
+      const n = Math.round(t * .03), up = hand({ x: .78, y: .6, size: .2 })
+      return n % 40 === 39 ? [face()] : n % 7 < 3 ? [up, face()] : [up]
+    }, 4000)
+    expect(one.shown).toEqual([1])
+    expect(one.events.some(e => e.type === 'burst' && Math.abs(e.aim.yaw - aimAt(.78, .6).yaw) > .1)).toBe(false)
+    // two hands that come up from below and close in front of the face: the block
+    const block = play(t => [-1, 1].map(side => hand({ x: .5 + side * .09, y: Math.max(.36, .7 - t / 3000), o: t < 1200 ? 1.8 : 1.1, size: .13 })), 2500)
+    expect(block.last.left.shield && block.last.right.shield).toBe(true)
+    // a face taken before the body was found is dropped once it is
+    const late = createFistDetector()
+    for (let i = 0; i < 60; i++) late.push({ time: 1000 + i * 33, hands: [face()], body: i < 30 ? undefined : body, sourceWidth: 640, sourceHeight: 480 })
+    expect(late.state(2980).left.present || late.state(2980).right.present).toBe(false)
+    // and an open palm that is simply there
+    expect(play(() => [hand({ x: .5, y: .36, size: .13 })], 1000).last.left.present || play(() => [hand({ x: .5, y: .36, size: .13 })], 1000).last.right.present).toBe(true)
+  })
 })

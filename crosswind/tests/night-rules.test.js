@@ -274,8 +274,11 @@ test('the crate lands, and the side that opens it takes long guns', () => {
   assert.equal(man.action, 'Break open the crate')
   run(g, man, CRATE.seconds + .2, { interact: true })
   assert.equal(g.deed.taken.team, man.team)
-  assert.equal(man.gun, 'vector')
+  // Better than the Relief Carbine everyone already carries tonight; the mates keep theirs.
+  assert.equal(man.gun, 'prism')
   assert.equal(man.armor, 100)
+  const mate = g.players.find(p => p !== man && p.team === man.team && p.alive)
+  assert.deepEqual([mate.gun, mate.armor], ['vector', 100])
 })
 
 test('the clock moves the only set that can send', () => {

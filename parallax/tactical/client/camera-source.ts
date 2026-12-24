@@ -142,8 +142,8 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     if (luma !== undefined) personLight(luma)
     if (frame.ms) stats.trackMs += (frame.ms - stats.trackMs) * .1
     // Events carry the capture time, so capture-to-fire latency is measurable.
-    // the body is always watched, for the hands' window; leaning on it only when asked for
-    feed({ ...frame, time: frame.capturedAt, poses: lean ? frame.poses : [] })
+    // the body is always watched, for the hands' window and where the head is; leaning on it only when asked for
+    feed({ ...frame, time: frame.capturedAt, body: frame.poses[0], poses: lean ? frame.poses : [] })
   }, recover, { campaign: true, body: true,
     // ?gpu=1, ?feed=page and ?lean=1 are for comparing on a real machine
     gpu: options.gpu ?? params.get('gpu') === '1', page: params.get('feed') === 'page' })
