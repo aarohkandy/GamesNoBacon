@@ -269,7 +269,7 @@ if (!isMainThread) {
   })
 }
 
-const rgb9e5 = (r, g, b) => {
+export const rgb9e5 = (r, g, b) => {
   const top = Math.min(65408, Math.max(r, g, b, 0))
   let exp = Math.max(-16, Math.floor(Math.log2(top || 1e-30))) + 16, unit = 2 ** (exp - 24)
   if (Math.floor(top / unit + .5) === 512) {

@@ -10,16 +10,18 @@ import { standing } from '../avatars.js'
 import { perches, strew } from '../nights.js'
 
 // The beam never blinds: its whole cone stays above head height everywhere a player can stand
-// (tests/night-scenes.test.js), and the fog shows it. It sweeps over the avenue, not into it, and
-// twice a minute it swings out over one side of town and the other, lifted a little over the roofs.
-export const BEAM = { angle: .095, height: 10.8, swing: 9, reach: 6, wide: 1.25, lift: .07 }
+// (tests/night-scenes.test.js). It rakes the avenue's house fronts and roof edges from side to side,
+// passing over everybody's head, and now and then lifts out over one side of town or the other.
+export const BEAM = { angle: .08, wide: 1.2, lift: .15, drum: 1.6 }
 
 // A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
 export const row = { fog: [0x1a2434, 20, 120], sky: [0x080d18, 0x1a2434], key: [0x6a80a8, .25], lampLevel: .8, rain: 0, fires: [true, false, false] }
 
 // The deck the lamp stands on, and the tower face that holds it up (skyline-station.js, z -38.57).
 const DECK = 11.3, FACE = -38.4, LIP = -35.05
-const LAMP = new THREE.Vector3(0, DECK + 1.15, -35.6)
+const LAMP = new THREE.Vector3(0, DECK + 1.68, -35.6)
+// The yoke and drum are drawn about this height, then stood at LAMP and scaled up.
+const BASE = DECK + 1.15
 
 // Parts of one material are merged into one mesh: one draw each.
 function parts() {
@@ -79,10 +81,77 @@ function glareMap() {
 
 // Where the beam points t seconds in: a yaw from due south and a climb, both in radians.
 export function sweep(t) {
-  const u = Math.max(0, t % 32 - 16) / 16, out = Math.sin(Math.PI * u) ** 2
-  const avenue = Math.atan2(BEAM.swing * Math.sin(t * .45), BEAM.reach - LAMP.z)
-  const level = Math.atan2(BEAM.height - LAMP.y, BEAM.reach - LAMP.z)
-  return { yaw: avenue * (1 - out) + (Math.floor(t / 32) % 2 ? -1 : 1) * BEAM.wide * out, climb: level + (BEAM.lift - level) * out }
+  const x = 9.5 * Math.sin(t * .34 + .8), y = 13.8 + 2.6 * Math.sin(t * .53), z = 4 + 13 * Math.sin(t * .21 + .3)
+  const u = Math.max(0, t % 40 - 28) / 12, out = Math.sin(Math.PI * u) ** 2, side = Math.floor(t / 40) % 2 ? -1 : 1
+  const yaw = Math.atan2(x, z - LAMP.z), climb = Math.atan2(y - LAMP.y, Math.hypot(x, z - LAMP.z))
+  return { yaw: yaw + (side * BEAM.wide - yaw) * out, climb: climb + (BEAM.lift - climb) * out }
+}
+
+// How far a ray from the lamp goes before it lands on a house, or `reach` if it goes on into the sky.
+function lands(boxes, from, dir, reach) {
+  let near = reach
+  for (const b of boxes) {
+    if (b.y + b.h < 8) continue
+    let lo = 0, hi = near
+    for (const [o, d, min, max] of [[from.x, dir.x, b.x - b.w / 2, b.x + b.w / 2], [from.y, dir.y, b.y, b.y + b.h], [from.z, dir.z, b.z - b.d / 2, b.z + b.d / 2]]) {
+      const t0 = (min - o) / (d || 1e-9), t1 = (max - o) / (d || 1e-9)
+      lo = Math.max(lo, Math.min(t0, t1))
+      hi = Math.min(hi, Math.max(t0, t1))
+    }
+    if (lo < hi && lo > 1) near = lo
+  }
+  return near
+}
+
+// The shaft itself, seen in the smoke and mist the whole way: a hard-edged cone of added light, from
+// the glass to wherever it lands. Depth tested, so houses cut it. One draw; a few noise lookups a pixel.
+function shaft() {
+  const geometry = new THREE.CylinderGeometry(1, 1, 1, 40, 24, true).translate(0, .5, 0).rotateX(Math.PI / 2)
+  const material = new THREE.ShaderMaterial({
+    uniforms: { long: { value: 80 }, wide: { value: .05 }, mouth: { value: 1.2 }, seconds: { value: 0 }, glow: { value: new THREE.Color(0xcfe4ff) } },
+    vertexShader: `
+      uniform float long, wide, mouth;
+      varying vec3 at, out_; varying float h;
+      void main() {
+        h = position.z * long;
+        float r = mouth + h * wide;
+        vec4 world = modelMatrix * vec4(position.xy * r, h, 1.);
+        at = world.xyz;
+        out_ = mat3(modelMatrix) * normalize(vec3(position.xy, -wide));
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `
+      uniform float long, seconds; uniform vec3 glow;
+      varying vec3 at, out_; varying float h;
+      float grain(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float smoke(vec3 p) {
+        vec3 i = floor(p), f = fract(p);
+        f = f * f * (3. - 2. * f);
+        return mix(mix(mix(grain(i), grain(i + vec3(1, 0, 0)), f.x), mix(grain(i + vec3(0, 1, 0)), grain(i + vec3(1, 1, 0)), f.x), f.y),
+          mix(mix(grain(i + vec3(0, 0, 1)), grain(i + vec3(1, 0, 1)), f.x), mix(grain(i + vec3(0, 1, 1)), grain(i + 1.), f.x), f.y), f.z);
+      }
+      void main() {
+        // A hard edge, a body, and a hot core down the middle.
+        float through = abs(dot(normalize(out_), normalize(cameraPosition - at)));
+        float body = smoothstep(.02, .14, through) * (.45 + .4 * through + 1.6 * pow(through, 7.));
+        vec3 drift = vec3(.21, -.06, .13) * seconds;
+        float cloud = smoke(at * .17 + drift);
+        float mist = .4 + 1.2 * cloud * cloud + .45 * smoke(at * .6 - drift * 2.);
+        // Denser where it crosses the columns over the brazier and the burnt car.
+        vec2 lean = at.xz - vec2(.5, -.3) * (at.y - 3.) * .2;
+        float column = exp(-dot(lean - vec2(-3.5, 19.55), lean - vec2(-3.5, 19.55)) / 9.) + exp(-dot(lean - vec2(3., -8.7), lean - vec2(3., -8.7)) / 9.);
+        mist += 1.6 * column * cloud;
+        float fade = (.45 + .55 * exp(-h / 34.)) * smoothstep(long, long * .92, h);
+        gl_FragColor = vec4(glow * body * mist * fade * .62, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  })
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 119
+  return mesh
 }
 
 // The strikers' red poster, torn, with the Company's white notice pasted crooked over it.
@@ -198,15 +267,16 @@ export function build(ctx) {
   // The yoke turns with the drum about the upright; the drum also tips in it.
   const yoke = parts()
   for (const side of [-1, 1]) {
-    yoke.add(paint, box(.1, 1.02, .22), side * .94, DECK + .76 - LAMP.y, 0)
+    yoke.add(paint, box(.1, 1.02, .22), side * .94, DECK + .76 - BASE, 0)
     yoke.add(paint, rod(.17, .18, 12), side * .94, 0, 0, 0, 0, Math.PI / 2)
-    yoke.add(brass, rod(.07, .24, 10), side * .98, 0, 0, 0, 0, Math.PI / 2)
+    yoke.add(paint, rod(.07, .24, 10), side * .98, 0, 0, 0, 0, Math.PI / 2)
   }
-  yoke.add(paint, box(1.98, .14, .26), 0, DECK + .32 - LAMP.y, 0)
-  yoke.add(brass, ring(.23, .022, 24), 1.1, 0, 0, 0, Math.PI / 2)
-  for (let k = 0; k < 4; k++) yoke.add(brass, box(.02, .46, .025), 1.1, 0, 0, k * Math.PI / 4)
+  yoke.add(paint, box(1.98, .14, .26), 0, DECK + .32 - BASE, 0)
+  yoke.add(paint, ring(.23, .022, 24), 1.1, 0, 0, 0, Math.PI / 2)
+  for (let k = 0; k < 4; k++) yoke.add(paint, box(.02, .46, .025), 1.1, 0, 0, k * Math.PI / 4)
   const fork = yoke.finish(new THREE.Group())
   fork.position.copy(LAMP)
+  fork.scale.setScalar(BEAM.drum)
 
   // The drum, its axis along +z so that lookAt() aims the lens.
   const drum = parts()
@@ -234,6 +304,7 @@ export function build(ctx) {
   lens.position.z = .555
   head.add(lens)
   head.position.copy(LAMP)
+  head.scale.setScalar(BEAM.drum)
 
   // What the eye does with a lamp this bright, strongest straight down the beam. It hangs well
   // above the street: nobody at head height is hidden by it.
@@ -244,14 +315,15 @@ export function build(ctx) {
   const paper = new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8a8478, alphaTest: .5, roughness: .85 })
   strew(group, perches(ctx.boxes, { height: [1.45, 1.85], every: 6, chance: .6, seed: 11 }), new THREE.PlaneGeometry(.64, .96), paper, { tilt: .06, size: [.9, 1.15] })
 
-  const aim = v(0, BEAM.height, BEAM.reach), dir = v(0, 0, 1), to = v(0, 0, 0)
+  const beam = shaft()
+  const aim = v(0, 13, 4), dir = v(0, 0, 1), to = v(0, 0, 0)
   glare.onBeforeRender = (_, __, camera) => {
     to.setFromMatrixPosition(camera.matrixWorld).sub(glare.position)
     const distance = to.length()
     const facing = Math.max(0, to.divideScalar(distance).dot(dir))
     glare.material.opacity = Math.min(1, .12 + 1.1 * facing ** 12) * Math.min(1, Math.max(.25, (distance - 8) / 40))
   }
-  group.add(fork, head, glare)
+  group.add(fork, head, glare, beam)
 
   // Two watchers, one shading his eyes down the beam, one with both hands on the rail.
   const men = [{ x: -2.35, pose: 'beam' }, { x: 2.35, pose: 'parapet' }].map(({ x, pose }, variant) => {
@@ -267,18 +339,23 @@ export function build(ctx) {
     const step = last === null ? 0 : Math.min(.05, Math.max(0, time - last))
     last = time
     const { yaw, climb } = sweep(time)
-    aim.set(Math.sin(yaw) * Math.cos(climb), Math.sin(climb), Math.cos(yaw) * Math.cos(climb)).multiplyScalar(42).add(LAMP)
+    dir.set(Math.sin(yaw) * Math.cos(climb), Math.sin(climb), Math.cos(yaw) * Math.cos(climb))
+    aim.copy(dir).multiplyScalar(42).add(LAMP)
     head.lookAt(aim)
-    fork.rotation.y = Math.atan2(aim.x - LAMP.x, aim.z - LAMP.z)
-    dir.copy(aim).sub(LAMP).normalize()
-    glare.position.copy(LAMP).addScaledVector(dir, .9)
-    glare.scale.setScalar(7.5 + .25 * Math.sin(time * 23) * Math.sin(time * 7.3))
+    fork.rotation.y = yaw
+    glare.position.copy(LAMP).addScaledVector(dir, 1.5)
+    glare.scale.setScalar(12 + .4 * Math.sin(time * 23) * Math.sin(time * 7.3))
+    beam.position.copy(LAMP).addScaledVector(dir, 1.1)
+    beam.lookAt(aim)
+    beam.material.uniforms.long.value = lands(ctx.boxes, beam.position, dir, 130)
+    beam.material.uniforms.wide.value = Math.tan(BEAM.angle) * .7
+    beam.material.uniforms.seconds.value = time
     const spot = ctx.lights.spot1
-    spot.position.copy(LAMP).addScaledVector(dir, .7)
+    spot.position.copy(LAMP).addScaledVector(dir, 1.3)
     spot.target.position.copy(aim)
     spot.color.set(0xcfe4ff)
-    Object.assign(spot, { intensity: 5000, distance: 100, decay: 2, angle: BEAM.angle, penumbra: .5 })
-    spot.userData.beam = 1
+    Object.assign(spot, { intensity: 12000, distance: 130, decay: 2, angle: BEAM.angle, penumbra: .25 })
+    spot.userData.beam = .5
     for (const man of men) man.update(step)
     // The clock creeps from five to nine up to nine over the first round (blackwater's hands).
     hands ??= { minute: ctx.b.find('Blackwater / clock minute'), hour: ctx.b.find('Blackwater / clock hour') }

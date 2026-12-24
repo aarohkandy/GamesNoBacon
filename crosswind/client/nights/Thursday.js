@@ -6,6 +6,8 @@ import { District } from '../scenery-mesh.js'
 import { seaLevel } from '../scenery-coast.js'
 import { setSky } from '../scenery-sky.js'
 import { shoreLines, softPuff, steamer } from '../scenery-steamer.js'
+import { perches } from '../nights.js'
+import { lay, openGround, silk } from './cape-strew.js'
 
 // The town's light is the key: red from a fixed quarter so its shadows stand still, teal in the shade.
 export const row = { fog: [0x2a1214, 14, 95], sky: [0x05070d, 0x4a1a18], key: [0xff4a30, 2.2, [-30, 34, 20]], probe: [.18, 0x4a7078], rain: 0 }
@@ -85,6 +87,20 @@ export function build(ctx) {
   group.add(halos)
   ctx.night.addLamps(LANTERNS.map(z => ({ x: -36.3, y: 1.4, z, color: [13, 7, 2.3], radius: 6, soft: .3, mark: 'thursday-quay', night: 'Thursday' })))
 
+  // Burnt-out parachute silk caught on every gutter of the town and on the sea wall's coping, and smoke
+  // lying along the lanes: the same red and the same smell in every street, not only under the flares.
+  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide })
+  const draped = perches(ctx.boxes, { gutters: true, every: 5.5, chance: .8, seed: 11 }).map(p => ({ ...p, y: p.y - .15 }))
+  for (let z = -33; z <= 33; z += 5.2) draped.push({ x: -36.5, y: 1.04, z, nx: 1, nz: 0, scale: .42 })
+  lay(group, draped, silk(), cloth, { lift: .02, name: 'Night / burnt silk' })
+  const lanes = openGround(ctx.boxes, 110, 21, 1.2)
+  const haze = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lanes.flatMap(([x, z], i) => [x, .5 + 1.2 * (i % 5) / 4, z]), 3)),
+    new THREE.PointsMaterial({ map: puff, color: 0x3a1210, size: 7, transparent: true, opacity: .2, depthWrite: false }))
+  haze.name = 'Night / lane smoke'
+  haze.frustumCulled = false
+  haze.renderOrder = 22
+  group.add(haze)
+
   // Black fog lying on the water along the wall, eight soft banks in one mesh.
   const banks = []
   for (let i = 0; i < 8; i++) banks.push({ z: -35 + i * 10, y: SEA + 2.2 + (i % 3) * .4, dx: (i % 2) * .7 })
@@ -109,14 +125,14 @@ export function build(ctx) {
   canopy.shape(new THREE.ConeGeometry(1.8, .95, 12, 1, true), 0xb02818, new THREE.Vector3(0, 2.6, 0), new THREE.Vector3(1, 1, 1))
   for (const [x, z] of [[-1.75, 0], [1.75, 0], [0, -1.75], [0, 1.75]]) canopy.span(new THREE.Vector3(x, 2.15, z), new THREE.Vector3(0, .15, 0), .025, 0x3a1a14, 3)
   const holder = new THREE.Group()
-  const silk = /** @type {THREE.Mesh} */ (canopy.finish(holder, 'canopy'))
-  const chutes = new THREE.InstancedMesh(silk.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, fog: false }), FLARES.length)
+  const fabric = /** @type {THREE.Mesh} */ (canopy.finish(holder, 'canopy'))
+  const chutes = new THREE.InstancedMesh(fabric.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, fog: false }), FLARES.length)
   chutes.name = 'Night / parachutes'
   chutes.frustumCulled = false
-  ;/** @type {THREE.Material} */ (silk.material).dispose()
+  ;/** @type {THREE.Material} */ (fabric.material).dispose()
   group.add(chutes)
-  const cores = points(FLARES.length, 1.1, puff, new THREE.Color(0xff8a6a).multiplyScalar(14))
-  const glares = points(FLARES.length, 5, puff, new THREE.Color(0xff3a22).multiplyScalar(.6))
+  const cores = points(FLARES.length, 1.6, puff, new THREE.Color(0xff8a6a).multiplyScalar(14))
+  const glares = points(FLARES.length, 9, puff, new THREE.Color(0xff3a22).multiplyScalar(.6))
   const embers = points(60, .16, puff, new THREE.Color(0xff7a32).multiplyScalar(4))
   for (const cloud of [cores, glares, embers]) {
     /** @type {THREE.PointsMaterial} */ (cloud.material).fog = false
@@ -193,7 +209,7 @@ export function build(ctx) {
       glares.geometry.attributes.color.setXYZ(f, gutter, gutter, gutter)
       dummy.position.copy(star)
       dummy.rotation.set(0, f, -sway * .12)
-      dummy.scale.setScalar(Math.min(1, .15 + since * 1.3))
+      dummy.scale.setScalar(1.45 * Math.min(1, .15 + since * 1.3))
       dummy.updateMatrix()
       chutes.setMatrixAt(f, dummy.matrix)
       // The rope falls away towards the boat, waving more the older its smoke.
@@ -240,6 +256,9 @@ export function build(ctx) {
       sky.lampTint.value[i].setRGB(.5, .24, .06).multiplyScalar(stutter)
     }
 
+    // The lane smoke drifts east on the sea wind and breathes.
+    haze.position.set(1.4 * Math.sin(time * .11), .15 * Math.sin(time * .3), .9 * Math.sin(time * .09 + 1))
+    ;/** @type {THREE.PointsMaterial} */ (haze.material).opacity = .2 + .05 * Math.sin(time * .4)
     ctx.night.level('thursday-quay', 1 + .08 * Math.sin(time * 12) * Math.sin(time * 29))
 
     // The fog banks slide along the wall and breathe.

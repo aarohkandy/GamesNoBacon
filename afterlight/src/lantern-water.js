@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createLantern } from './lantern-model.js';
+import { ready } from './film/ready.js';
 
 // The choice over her mother's lantern: the lantern lit, black water under it, nothing else.
 // It covers the film while she decides and clears when she has (film.css), so the face comes through.
@@ -61,11 +62,7 @@ export function mountLanternWater(screen, {quality = 'high', motion = true, held
   renderer.setClearColor(0x000000, 1);
   const scene = new T.Scene();
   const room = new RoomEnvironment();
-  const pmrem = new T.PMREMGenerator(renderer);
-  const sky = pmrem.fromScene(room, .04);
-  pmrem.dispose();
-  room.dispose();
-  scene.environment = sky.texture;
+  let sky;
   scene.environmentIntensity = .07;
   const lantern = createLantern({quality});
   // the metal and glass only: the flame's halo sprites reach below the base
@@ -132,9 +129,25 @@ export function mountLanternWater(screen, {quality = 'high', motion = true, held
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     renderer.render(flat, camera);
+    if (!canvas.dataset.ready) canvas.style.animationName = canvas.style.opacity = '';
     canvas.dataset.ready = 'true';
   }
-  frame = requestAnimationFrame(draw);
+  // Its programs are linked before anything is drawn: the film behind carries the choice until then. Unseen
+  // until its first frame, or its fade-in would bring a black rectangle over that film.
+  canvas.style.animationName = 'none';
+  canvas.style.opacity = '0';
+  (async () => {
+    await ready(renderer, room, camera);
+    if (closed) return;
+    const pmrem = new T.PMREMGenerator(renderer);
+    sky = pmrem.fromScene(room, .04);
+    pmrem.dispose();
+    room.dispose();
+    scene.environment = sky.texture;
+    await ready(renderer, scene, camera);
+    await ready(renderer, flat, camera, null, null);
+    if (!closed) frame = requestAnimationFrame(draw);
+  })().catch(error => console.warn('Afterlight lantern water', error));
 
   return {
     setPaused(value) { paused = value; },
@@ -143,7 +156,7 @@ export function mountLanternWater(screen, {quality = 'high', motion = true, held
       closed = true;
       cancelAnimationFrame(frame);
       lantern.dispose();
-      sky.dispose();
+      sky?.dispose();
       target.dispose();
       material.dispose();
       quad.geometry.dispose();

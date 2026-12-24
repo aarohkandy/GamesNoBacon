@@ -1,8 +1,10 @@
 // The speed gate: loading time and every frame of a live match, on all three maps, in one command.
-//   node scripts/perf-live.js [--arena storm|cape|ridge] [--out DIR] [--vsync] [--cpu] [--warm] [--headed]
+//   node scripts/perf-live.js [--arena storm|cape|ridge] [--out DIR] [--vsync] [--cpu] [--warm] [--headed] [--overlay DIR]
 //   M3_VSYNC=1 python3 round2/leads/crosswind/gate.py m3 perf crosswind --no-build --timeout 600 --out DIR -- node scripts/perf-live.js --out DIR
 // --vsync (or M3_VSYNC=1) keeps the screen's 60 a second; without it the frame rate is uncapped and shows the headroom.
 // --cpu samples the JavaScript and names, for loading and for every frame over the limit, what ran in it.
+// --overlay DIR builds with the files in DIR (crosswind/client/x.js, kit/people/y.js) in place of the game's: a
+// change can be measured before it is made.
 // Real build, server and menu in Chrome at 1920x1080, medium quality, muted, no window unless --headed.
 // Each map: load on shaders nothing has cached (--warm to allow the cache), buy, every gun, hits, the
 // city's changes, the tram, a planted wire, death and spectating, round resets, the last round, then a
@@ -12,7 +14,7 @@ import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { cpus, loadavg, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { startHost } from '../server/host.js'
@@ -36,6 +38,11 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const dist = mkdtempSync(join(tmpdir(), 'crosswind-live-'))
 const mac = process.platform === 'darwin'
 const vsync = flag('--vsync') || !!process.env.M3_VSYNC, cpu = flag('--cpu')
+const overlay = arg('--overlay'), games = dirname(join(root, '.'))
+const swap = overlay && { name: 'overlay', enforce: 'pre', load(id) {
+  const file = relative(games, id.split('?')[0])
+  return !file.startsWith('..') && existsSync(join(overlay, file)) ? readFileSync(join(overlay, file), 'utf8') : null
+} }
 // A software renderer (the servers) proves the flow only; it is told to wait longer.
 const slow = mac ? 1 : 10
 
@@ -289,7 +296,7 @@ const save = () => {
 }
 let host, browser
 try {
-  await build({ root, logLevel: 'error', build: { outDir: dist, emptyOutDir: true, ...(cpu ? { sourcemap: true, minify: false } : {}) } })
+  await build({ root, logLevel: 'error', plugins: swap ? [swap] : [], build: { outDir: dist, emptyOutDir: true, ...(cpu ? { sourcemap: true, minify: false } : {}) } })
   host = await startHost({ port: 0, root: dist })
   browser = await chromium.launch({
     executablePath: mac ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined, headless: !flag('--headed'),

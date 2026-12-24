@@ -2,9 +2,9 @@
 // furnace behind the blades; every throw kicks her round one blade and at the end she runs by herself.
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
 const FROST = 0xc4d6ff
-const CENTRE = [-29.5, 17.5, -40]
+const CENTRE = [-30.2, 21.4, -34]
 // The place lamp stands behind her, so the only things between it and the deck are her blades.
-const LAMP = [-29.5, 27, -75]
+const LAMP = [-29.8, 32, -69]
 const BLADES = 14, BEAT = Math.PI*2/BLADES
 
 export const mood = {
@@ -12,16 +12,16 @@ export const mood = {
   lamps: [[-30.4, 3.2, -1.6, 2.4, 11, FROST]],
   key: { at: [-33.4, 3.1, -3], colour: 0x7fd8c0, power: 70, woken: 0xffc48c },
   dim: .35, litDim: .9,
-  sky: { zenith: 0x05090a, horizon: 0x1c130f, glow: 0xff5a14, glowDir: [0, .2, -1], stars: 0, cloud: .72, scroll: 1.2, land: .4 },
-  litSky: { zenith: 0x0a0a0a, horizon: 0x3a1a0c, glow: 0xff7a26, glowDir: [0, .25, -1], stars: 0, cloud: .72, scroll: 2, land: .4 },
+  sky: { zenith: 0x030607, horizon: 0x0d1614, glow: 0x6e2408, glowDir: [0, .2, -1], stars: 0, cloud: .5, scroll: 1.2, land: .4 },
+  litSky: { zenith: 0x070606, horizon: 0x24120a, glow: 0xb8501a, glowDir: [0, .25, -1], stars: 0, cloud: .55, scroll: 2, land: .4 },
   ring: { at: [240, 40, -390], radius: 220, tilt: [0, -.5, .1], edge: 0xff8040, gap: .2 },
   moon: { colour: 0x9fc8bc, intensity: .35, dir: [.75, .55, -.35] },
   fog: 0x0f1512, litFog: 0x1c120c, density: .011,
-  spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 2600, angle: .44, penumbra: .3, distance: 220, decay: 1.5 },
+  spot: { at: LAMP, to: [-30.5, 0, -4], colour: 0xff6a20, intensity: 14000, angle: .44, penumbra: .3, distance: 220, decay: 1.5 },
   hands: { rim: 0xff6a20, rimDir: [.1, .25, -1], fill: 0x2f6a5c, fillLevel: .35 },
   hemi: 0.03, litHemi: 0.08, litMoon: .8,
-  steam: [[-28.9, .05, -.2, 3.4, .6, 1.3, .2, .5], [-31.6, .05, -3.5, 3.6, .8, 1.6, .18, .35], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
-    [-33.6, .05, 5.2, 2.6, .5, 1, .16, .7], [-35.2, 1.4, -1, 2, .4, .8, .14, .1], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
+  steam: [[-28.9, .05, -.2, 3.4, .9, 1.5, .1, .7], [-31.6, .05, -3.5, 3.6, 1.1, 1.8, .085, .6], [-27.2, .05, 2.2, 2, 1, 1.1, .12, .4],
+    [-33.6, .05, 5.2, 2.6, .7, 1.2, .09, .8], [-35.2, 1.4, -1, 2, .4, .8, .14, .1], [-22.4, 8.4, -20, 2.4, 2.2, 3, .1, 0]],
 }
 
 const NOISE = `
@@ -50,9 +50,9 @@ void main(){
   vec2 q = vO.xy + vO.z*vec2(.7, .4);
   float fine = tNoise(q*5.3), age = tNoise(q*.45 + 7.);
   // Old verdigris paint over dark steel, rust blooming and running.
-  vec3 base = mix(vec3(.021,.024,.025), vec3(.028,.078,.062), smoothstep(.38,.62, age + fine*.25 - .12));
+  vec3 base = mix(vec3(.014,.015,.016), vec3(.018,.040,.034), smoothstep(.38,.62, age + fine*.25 - .12));
   float rust = smoothstep(.6,.78, tNoise(q*1.25 + 31.)*.7 + tNoise(q*3.7)*.35);
-  base = mix(base, vec3(.11,.040,.012)*(.55 + fine), rust);
+  base = mix(base, vec3(.060,.024,.009)*(.55 + fine), rust);
   float gloss = 1. - rust*.8;
   if (vPart < .5) {
     float along = abs(fract(vS.x/1.55) - .5);
@@ -67,9 +67,8 @@ void main(){
     // Weeping lines down the face, and grime thick at the root.
     base *= .72 + .5*tNoise(vec2(vS.y*19., vS.x*.7));
     base *= mix(.55, 1., smoothstep(2., 6., vS.x));
-    base = mix(base, vec3(.42,.25,.03)*(.45 + fine), step(11.45, vS.x)*step(.45, tNoise(q*6.) + .2));
   } else if (vPart > 2.5) {
-    base = mix(vec3(.3,.18,.02)*(.5 + fine), base, step(.62, tNoise(q*2.6)));
+    base = mix(vec3(.10,.07,.02)*(.5 + fine), base, step(.45, tNoise(q*2.6)));
   } else {
     float panel = abs(fract(atan(vO.y, vO.x)*(vPart > 1.5 ? 36./6.2831 : 8./6.2831)) - .5);
     base *= (1. - smoothstep(.46, .49, panel)*.7)*(.75 + .5*tHash(vec2(floor(atan(vO.y, vO.x)*36./6.2831), vPart)));
@@ -80,16 +79,16 @@ void main(){
   float wrap = max(dot(n, toFire)*.75 + .25, 0.);
   float fres = pow(1. - clamp(abs(dot(n, V)), 0., 1.), 4.);
   vec3 fire = vec3(1., .26, .045)*uLevel;
-  vec3 light = vec3(.42,.72,.66)*moon*1.3 + vec3(.11,.15,.17)*(n.y*.45 + .55) + fire*wrap*wrap*5.;
+  vec3 light = vec3(.42,.72,.66)*moon*.75 + vec3(.11,.15,.17)*(n.y*.45 + .55) + fire*wrap*wrap*5.;
   // Bounce off the hot wall under the casing and off the wet deck.
   light += fire*max(-n.y, 0.)*.6 + fire*.22*n.z;
   float k = clamp(dot(uBurst.rgb, vec3(.6)), 0., 1.);
   vec3 toYou = normalize(cameraPosition - vW);
-  light += uBurst.rgb/max(1., max(uBurst.r, max(uBurst.g, uBurst.b)))*k*(max(dot(n, toYou), 0.)*3.2 + .25);
+  light += uBurst.rgb/max(1., max(uBurst.r, max(uBurst.g, uBurst.b)))*k*(max(dot(n, toYou), 0.)*7. + .7);
   vec3 c = base*light;
-  c += fire*fres*.2*gloss;
+  c += fire*fres*.08*gloss;
   c += vec3(.5,.75,.7)*pow(max(dot(reflect(-V, n), normalize(vec3(.75,.55,.35))), 0.), 24.)*.16*gloss;
-  if (vPart < .5) c += fire*smoothstep(.93, 1., vS.y)*.55;
+  if (vPart < .5) c += fire*smoothstep(.95, 1., vS.y)*.4;
   // The hot, wet air between you and her.
   c = mix(c, vec3(.028,.013,.008)*(.6 + uLevel*1.6), .14);
   c += (tHash(gl_FragCoord.xy) - .5)*.002;
@@ -127,7 +126,7 @@ void main(){
   c *= 1. - bars*.9;
   c += vec3(.35,.06,.004)*bars*hearth*.5;
   c *= 1. - .75*smoothstep(10.5, 13.6, r);
-  c *= .16 + uLevel*.95;
+  c *= .55 + uLevel*1.25;
   c += uBurst.rgb*.004;
   c += (tHash(gl_FragCoord.xy) - .5)*.003;
   gl_FragColor = vec4(c, 1.);
@@ -197,7 +196,7 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
     const spans = 18, round = 14, position = [], surf = [], index = []
     for (let i = 0; i <= spans; i++) {
       const s = i/spans, r = 2.3 + s*10.2
-      const chord = (1.55 + 2.25*Math.sin(Math.min(1, s*1.25)*Math.PI*.52))*(1 - .12*s*s), twist = (62 - 36*s)*Math.PI/180, thick = .34 - .24*s
+      const chord = (1.9 + 2.7*Math.sin(Math.min(1, s*1.25)*Math.PI*.52))*(1 - .12*s*s), twist = (62 - 36*s)*Math.PI/180, thick = .34 - .24*s
       const c = [Math.cos(twist), -Math.sin(twist)], nn = [Math.sin(twist), Math.cos(twist)]
       const sweep = .2 - 1.15*s*s
       for (let j = 0; j <= round; j++) {
@@ -323,7 +322,7 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
   group.add(fire, stator, rotor, shafts)
 
   // Battery lamps on her casing, amber: every light has a reason.
-  const lampDots = [[.5, 15.9], [1.57, 17.05], [2.65, 15.9], [3.55, 15.9], [5.9, 16.2]]
+  const lampDots = [[1.2, 17.0], [2.65, 15.9]]
   for (const [a, r] of lampDots) {
     const at = [CENTRE[0] + Math.cos(a)*r, CENTRE[1] + Math.sin(a)*r, CENTRE[2] + .9]
     card({ at, size: [.55, .55], colour: [5, 2.2, .5], face: true })
@@ -409,12 +408,14 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
   rod('steel', [-35.7, 0, -3], [-35.7, 4.8, -3], .09, 0x77756e, 10)
   rod('steel', [-35.7, 4.78, -3], [-33.3, 4.78, -3], .05, 0x77756e, 8)
   rod('steel', [-35.7, 3.9, -3], [-34.8, 4.78, -3], .035, 0x77756e, 6)
-  rod('steel', [-30.35, 4.4, 10.1], [-30.35, 5.1, 10.1], .05, 0x77756e, 8)
-  rod('steel', [-30.35, 5.05, 10.1], [-30.6, 5.05, 7.4], .035, 0x77756e, 8)
+  rod('steel', [-30.3, 4.4, 10.15], [-30.3, 5.35, 10.15], .12, 0x55524a, 10)
+  rod('steel', [-30.3, 5.25, 10.15], [-30.6, 5.12, 7.3], .09, 0x55524a, 8)
+  rod('steel', [-30.3, 4.45, 10.1], [-30.47, 5.16, 8.5], .06, 0x55524a, 6)
+  box('steel', -30.3, 4.52, 10.15, .5, .12, .5, 0x3a3832)
 
   // ---- how she moves ----
   // turn(n): the n-th beat of the player (ten wind her up). Until somebody calls it, each throw counts as one.
-  let beats = 0, told = false, running = false, angle = 0, speed = 0, thrown = false, kick = 0, heat = .34
+  let beats = 0, told = false, running = false, angle = 0, speed = 0, thrown = false, kick = 0, heat = .5
   function turn(n) {
     told = true
     const next = Math.max(0, Math.min(10, n))
@@ -446,7 +447,7 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
       kick = Math.max(0, kick - dt*1.6)
       const creak = wound ? 0 : Math.sin(time*.43)*.035 + Math.sin(time*1.9)*.006
       rot.value = rotor.rotation.z = -(angle + creak)
-      const goal = wound ? 1.25 : .34 + beats*.066
+      const goal = wound ? 1.55 : .5 + beats*.09
       const flicker = 1 + .06*Math.sin(time*7.3) + .04*Math.sin(time*17.9) + kick*.45
       heat += (goal - heat)*Math.min(1, dt*3 || 1)
       level.value = heat*(1 + (flicker - 1)*.6)

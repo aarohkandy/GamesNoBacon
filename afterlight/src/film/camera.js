@@ -7,6 +7,7 @@ import { moveFor } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
 import { makeProp } from './props.js';
+import { faceLight } from './facelight.js';
 
 export const UP = T.Object3D.DEFAULT_UP;
 export const vec = p => new T.Vector3(...p);
@@ -147,7 +148,8 @@ export function createCamera({camera, lens, canvas, fit}) {
     }
     if (mara) mara.root.visible = false;
     light(set, target, flat(pos.clone().sub(target)), new T.Vector3(1, 0, 0), .8);
-    return {pos, target, fov:who?.root.visible ? 17 : 52, aperture:.6, focus:pos.distanceTo(target)};
+    return {pos, target, fov:who?.root.visible ? 17 : 52, aperture:.6, focus:pos.distanceTo(target),
+      person:who?.root.visible ? {at:target.clone(), from:pos.clone()} : undefined};
   }
 
   // How far the camera can stand before something in the set is in the way.
@@ -231,6 +233,9 @@ export function createCamera({camera, lens, canvas, fit}) {
       set.rim.target.position.copy(next.look);
     }
     if (next.look) { set.key.intensity *= .35; set.rim.intensity = next.kind === 'choose' ? 14 * (set.data.rig?.rim ?? 1) : set.rim.intensity * DIM; }
+    // the face is lit by the lamp that is in the room (facelight.js)
+    next.lamplit = faceLight(set, next, clear);
+    canvas.dataset.lamp = next.lamplit?.info ?? '';
     canvas.dataset.cam = [next.pos, next.target].map(v => v?.toArray().map(n => +n.toFixed(2)).join()).join(' ');
     canvas.dataset.shot = next.kind + ':' + (next.on ?? '');
     camera.fov = next.fov;
@@ -334,6 +339,8 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (move && (move.through || shows(loaded, move, speaker))) { // through: shot through a window
       const next = stageMove(loaded, move);
       Object.assign(next, {kind:beat?.kind ?? 'two', on:beat?.on ?? speaker, hide:move.hide});
+      const seen = [next.on, speaker, 'mara'].map(who => loaded.actors[who]).find(actor => actor?.root.visible);
+      if (seen) next.person = {at:seen.head(new T.Vector3()), from:vec(move.to.p)};
       done(next, 'move');
       cut(loaded, next);
       return;

@@ -175,8 +175,10 @@ function streets() {
       strips.push(piece)
     }
     const point = (x, y, z) => new THREE.Vector3(...face.at(x, y, z))
-    rods.push(tube([point(u - w / 2 - .06, top + .02, v), point(u + w / 2 + .06, top + .02, v)], .018))
-    for (const side of [-1, 1]) rods.push(tube([point(u + side * w * .5, top + .02, v), point(u + side * w * .5, top + .16, .01)], .012))
+    // Three-sided sticks: a few triangles each, and there are hundreds.
+    const stick = (a, b, r) => new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, r, 3, false)
+    rods.push(stick(point(u - w / 2 - .06, top + .02, v), point(u + w / 2 + .06, top + .02, v), .018))
+    for (const side of [-1, 1]) rods.push(stick(point(u + side * w * .5, top + .02, v), point(u + side * w * .5, top + .16, .01), .012))
   }
   for (const face of faces()) {
     const { width, open } = face

@@ -12,7 +12,7 @@ export const mood = {
   lamps: [
     [-7.5, 2.5, -21.5, 2.6, 11, DOOR],
     [8.8, 6.05, -39.5, 1.1, 11, PALE],
-    [-6.4, 3.3, -25.4, .55, 9, WARM, { post: true }],
+    [-3.4, 3.3, -24.6, .55, 9, WARM, { post: true }],
     [-10.5, 3.2, -30.5, .65, 8, WARM, { wake: true, post: true }],
     [8.8, 6.1, -39.3, 1.5, 15, PALE, { wake: true }],
   ],
@@ -122,11 +122,12 @@ void main(){
 // Your throw, hanging in the fog: a broad glow with shafts in it. It sits where the light has got to,
 // so anyone between you and it stands black against it.
 const HALO_V = `
-varying vec2 uv2; void main(){ uv2 = position.xy*2.;
+varying vec2 uv2; varying float high; void main(){ uv2 = position.xy*2.;
   vec4 mv = viewMatrix*vec4(modelMatrix[3].xyz, 1.); mv.xy += position.xy*modelMatrix[0].x;
+  high = modelMatrix[3].y + position.y*modelMatrix[0].x*viewMatrix[1][1];
   gl_Position = projectionMatrix*mv; }`
 const HALO_F = NOISE + `
-uniform vec3 colour; uniform float power, seed, time; varying vec2 uv2;
+uniform vec3 colour; uniform float power, seed, time; varying vec2 uv2; varying float high;
 void main(){
   float r = length(uv2);
   if (r > 1.) discard;
@@ -135,7 +136,7 @@ void main(){
   float curl = noise(uv2*3.5 + vec2(-time*.3, seed))*.6 + noise(uv2*9. + time*.2)*.4;
   float soft = pow(1. - r, 2.);
   float glow = soft*(.55 + .9*curl) + pow(1. - r, 1.2)*smoothstep(.45, .85, shaft)*.55 + exp(-r*r*60.)*.9;
-  gl_FragColor = vec4(colour*glow*power, 1.);
+  gl_FragColor = vec4(colour*glow*power*smoothstep(.05, 1.7, high), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -238,7 +239,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
 
   // ---- the bell buoy, huge and unsure ----
   const buoy = new T.Group()
-  buoy.position.set(10, -.2, -41)
+  buoy.position.set(10, 1.25, -41)
+  buoy.scale.setScalar(1.18)
   group.add(buoy)
   {
     const parts = []
@@ -267,14 +269,14 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     for (let i = 0; i < 8; i++) { const a = i*Math.PI/4; parts.push([tube([Math.cos(a)*.8, 9.3, Math.sin(a)*.8], [Math.cos(a)*.8, 9.85, Math.sin(a)*.8], .03), 0x2a3236]) }
     for (let i = 0; i < 4; i++) { const a = i*Math.PI/2; parts.push([tube([Math.cos(a)*.42, 9.3, Math.sin(a)*.42], [Math.cos(a)*.1, 10.55, Math.sin(a)*.1], .03), 0x2a3236]) }
     parts.push([new T.ConeGeometry(.3, .3, 12).translate(0, 10.6, 0), 0x2a3236])
-    buoy.add(weld(parts, sea(.5, 1), 'Bell buoy'))
+    buoy.add(weld(parts, sea(.36, 1), 'Bell buoy'))
   }
   const bell = new T.Group()
   bell.position.y = 7.6
   {
-    const shape = [[0, 0], [.34, -.04], [.58, -.34], [.68, -1.1], [.92, -1.52], [1.1, -1.62], [1.02, -1.68]].map(([r, y]) => new T.Vector2(r, y))
+    const shape = [[0, 0], [.34, -.04], [.58, -.34], [.68, -1.1], [.92, -1.52], [1.1, -1.62], [1.02, -1.68]].map(([r, y]) => new T.Vector2(r*1.15, y*1.15))
     bell.add(weld([[new T.LatheGeometry(shape, 28), 0x6a5a30], [new T.TorusGeometry(.69, .045, 6, 28).rotateX(Math.PI/2).translate(0, -1.1, 0), 0x3a3018],
-      [tube([0, .5, 0], [0, 0, 0], .09), 0x23201a], [ball(.17, 0, -1.72, 0, 1), 0x23201a], [tube([0, -.1, 0], [0, -1.7, 0], .035), 0x23201a]], sea(.5, 1.6), 'Buoy bell'))
+      [tube([0, .5, 0], [0, 0, 0], .09), 0x23201a], [ball(.17, 0, -1.72, 0, 1), 0x23201a], [tube([0, -.1, 0], [0, -1.7, 0], .035), 0x23201a]], sea(.36, 1.6), 'Buoy bell'))
     buoy.add(bell)
   }
   const lamp = new T.Mesh(ball(.3, 0, 9.9, 0, 2), new T.MeshBasicMaterial({ color: new T.Color(9, 6.5, 2), fog: false }))
@@ -403,13 +405,16 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     // banks across the walk, drifting east to west
     puffs(26, i => [[-24 + rand()*44, .5 + rand()*1.3, -19 - rand()*17, 0], [5 + rand()*4, 1.7 + rand()*1.6, 0, .15 + rand()*.13], [...pale(.95 + rand()*.55), rand()]])
     // over the water, taller and thicker
-    puffs(20, i => [[-22 + rand()*42, .6 + rand()*3, -39 - rand()*15, 0], [8 + rand()*6, 3 + rand()*2.5, 0, .2 + rand()*.15], [...pale(1 + rand()*.6), rand()]])
+    puffs(20, i => [[-22 + rand()*42, .6 + rand()*3, -47 - rand()*12, 0], [8 + rand()*6, 3 + rand()*2.5, 0, .2 + rand()*.15], [...pale(1 + rand()*.6), rand()]])
     // the pale patch behind the crew, where the light from the harbour gets in
     puffs(3, i => [[3.5 + i*2.5, 2.6 + i*.7, -24 - i*3.5, 2], [13, 6.5, 0, .2], [.34, .5, .5, rand()]])
     puffs(3, i => [[-3 + i*7, 3, -40, 2], [12, 6, 0, .22], [.3, .45, .46, rand()]])
     // steam shouldering out of the door, orange where the room lights it
-    puffs(26, i => [[x + (rand() - .5)*1.3, .5 + rand()*1.1, face - .35, 1], [1.5 + rand(), 1.5 + rand()*.8, 2.2 + rand()*1.6, .3 + rand()*.16], [.95, .34 + rand()*.08, .085, i/26 + rand()*.02]])
-    puffs(10, i => [[x + (rand() - .5)*1.6, 1.8 + rand(), face - .7, 1], [2.6, 2.3, 3.4, .16], [.5, .34, .2, i/10]])
+    puffs(34, i => [[x + (rand() - .5)*1.5, .4 + rand()*1.4, face - .5, 1], [1.7 + rand()*1.2, 1.8 + rand(), 2.8 + rand()*2, .5 + rand()*.25], [.8, .24 + rand()*.07, .045, i/34 + rand()*.02]])
+    puffs(10, i => [[x + (rand() - .5)*1.6, 1.8 + rand(), face - .9, 1], [2.8, 2.5, 4.2, .34], [.6, .3, .12, i/10]])
+    // the city behind goes under: tall soft walls of white past the water and the east roofs
+    puffs(26, i => [[-34 + i*2.9 + rand()*3, 3 + rand()*11, -52 - rand()*14, 2], [20 + rand()*9, 12 + rand()*7, 0, .26 + rand()*.14], [...pale(1.05 + rand()*.35), rand()]])
+    puffs(14, i => [[40 + rand()*10, 4 + rand()*12, -48 + i*3.4, 2], [18 + rand()*8, 12 + rand()*6, 0, .24 + rand()*.12], [...pale(1 + rand()*.3), rand()]])
     const geometry = new T.InstancedBufferGeometry(), quad = new T.PlaneGeometry(1, 1)
     geometry.setIndex(quad.index)
     geometry.setAttribute('position', quad.getAttribute('position'))
@@ -424,7 +429,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     group.add(banks)
   }
   // The buoy lamp's own sphere of lit fog.
-  const ring = card({ at: [10, 9.6, -40.6], size: [9, 9], colour: [.95, .62, .2], additive: true, face: true, alpha: .5 })
+  const ring = card({ at: [10, 13, -40.6], size: [10, 10], colour: [.95, .62, .2], additive: true, face: true, alpha: .5 })
   ring.material.fog = false
 
   // ---- your light, hanging in the white ----
@@ -457,7 +462,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
         h.mesh.position.set(from.x + way.x*reach, 1.55 + age*.12, from.z + way.z*reach)
         h.mesh.scale.setScalar((i ? 3.4 : 7) + age*(i ? 1.6 : 4))
         h.mesh.updateMatrixWorld()
-        h.own.power.value = age < 4 ? (i ? .3 : .55)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
+        h.own.power.value = age < 4 ? (i ? .2 : .36)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
         h.mesh.visible = h.own.power.value > .004
       })
 

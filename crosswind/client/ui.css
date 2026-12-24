@@ -491,3 +491,15 @@ dialog.panel { overflow: auto }
 
 /* The ticket's shadow is its own: a filter would repaint the street behind it in every frame. */
 #downed .fx-stub { box-shadow: 0 6px 16px #000c }
+
+/* With the setup drawer open, the column's height goes to the drawer, so the foot of the menu stays on the glass. */
+@media (max-height: 920px) {
+  #lobby:has(#options[open]) .brand p { display: none }
+}
+@media (max-height: 760px) {
+  #lobby:has(#options[open]) .brand { margin-bottom: 1vh }
+  #lobby:has(#options[open]) .brand h1 { font-size: 2.8rem }
+  #lobby:has(#options[open]) .blind,#lobby:has(#options[open]) #campaign small { display: none }
+  #lobby:has(#options[open]) :is(#campaign,#play) { min-height: 46px; font-size: 1.7rem }
+  #lobby:has(#options[open]) :is(#options,.secondary,#lan-guide) { margin-top: .4rem }
+}

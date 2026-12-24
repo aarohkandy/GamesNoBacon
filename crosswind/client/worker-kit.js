@@ -20,6 +20,42 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0)
 const materialName = mesh => /** @type {THREE.Material} */ (mesh.material).name
 
+/** How hard it is raining on the people: 1 where it rains, 0 where it does not. */
+export const rain = { value: 0 }
+const rained = new WeakSet()
+/**
+ * Rain on whatever faces the sky: shoulders, the crown of a cap. With `lamplit`, the surface also
+ * reads the attribute `lit`: x is a lantern's burning glass, y the lantern's own light falling on
+ * him (worked out when the clothes are made, so it costs no light), z is polished brass.
+ */
+export function weathered(material, lamplit = false) {
+  if (rained.has(material)) return material
+  rained.add(material)
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.uniforms.rain = rain
+    let fragment = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float rain;' + (lamplit ? '\nvarying vec3 vLit;' : ''))
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float soaked = rain * smoothstep(0.2, 0.75, inverseTransformDirection(normal, viewMatrix).y);
+        roughnessFactor = mix(roughnessFactor, 0.24, soaked);
+        diffuseColor.rgb *= 1.0 - 0.2 * soaked;` + (lamplit ? `
+        roughnessFactor = mix(roughnessFactor, 0.28, vLit.z);
+        metalnessFactor = mix(metalnessFactor, 0.85, vLit.z);` : ''))
+    if (lamplit) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;')
+      fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vLit.x * vec3(7.0, 3.1, 0.8) + vLit.y * (diffuseColor.rgb * 5.0 + 0.012) * vec3(1.0, 0.55, 0.22);`)
+    }
+    shader.fragmentShader = fragment
+  }
+  material.customProgramCacheKey = () => key + (lamplit ? ' lamplit' : ' rained')
+  return material
+}
+
 // A woven wool, worn by everything here; the colour comes from each piece.
 let cloth
 function wool() {
@@ -53,7 +89,7 @@ function wool() {
   map.colorSpace = THREE.SRGBColorSpace
   cloth = new THREE.MeshStandardMaterial({ map, normalMap: texture(normal), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide })
   cloth.name = 'worker-wool'
-  return cloth
+  return weathered(cloth, true)
 }
 
 // The person's own surface in the standing pose, with the weights that move each point.
@@ -79,12 +115,12 @@ function surface(person, bones, names) {
  * Colour, woven uv and skinning for one piece; `bind(point)` gives a vertex its weights unless
  * the piece already carries them. `soil(point)` darkens it where work has.
  */
-function piece(geometry, colour, bind, soil) {
+function piece(geometry, colour, bind, soil, lit) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry
   const p = g.attributes.position, count = p.count
   if (!g.attributes.normal) g.computeVertexNormals()
   const n = g.attributes.normal
-  const uv = new Float32Array(count * 2), tint = new Float32Array(count * 3)
+  const uv = new Float32Array(count * 2), tint = new Float32Array(count * 3), shine = new Float32Array(count * 3)
   const skinned = !!g.attributes.skinIndex
   const index = new Uint16Array(count * 4), weight = new Float32Array(count * 4)
   const c = new THREE.Color(colour), at = V()
@@ -97,6 +133,7 @@ function piece(geometry, colour, bind, soil) {
     // blotches a hand's breadth across, so no two panels are one flat tone
     const grime = (soil?.(at) ?? 1) * (0.93 + 0.07 * Math.sin(at.x * 47 + at.y * 31) * Math.sin(at.y * 59 - at.z * 43))
     tint.set([c.r * grime, c.g * grime, c.b * grime], i * 3)
+    if (lit) shine.set(lit(at, i, n), i * 3)
     if (skinned) continue
     const bound = bind(at)
     index.set(bound.index, i * 4)
@@ -104,12 +141,13 @@ function piece(geometry, colour, bind, soil) {
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   g.setAttribute('color', new THREE.BufferAttribute(tint, 3))
+  g.setAttribute('lit', new THREE.BufferAttribute(shine, 3))
   if (!skinned) {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
     g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4))
   }
   for (const name of Object.keys(g.attributes)) {
-    if (!['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].includes(name)) g.deleteAttribute(name)
+    if (!['position', 'normal', 'uv', 'color', 'lit', 'skinIndex', 'skinWeight'].includes(name)) g.deleteAttribute(name)
   }
   return g
 }
@@ -281,6 +319,7 @@ function flatCap(head, colour, bind) {
   return [piece(crown, colour, bind), piece(band, dark, bind), piece(brim, dark, bind)]
 }
 
+const PALE = 0xb3a983, BRASS = 0xd9a843
 // The skirt of a watchman's greatcoat, from the belt to mid-calf, flaring as it falls, and the
 // lantern that hangs outside it on his left hip.
 function watchKit(person, bones, look) {
@@ -321,26 +360,91 @@ function watchKit(person, bones, look) {
     const right = THREE.MathUtils.smoothstep(p.x - pelvis.x, -0.1, 0.1)
     return { index: [...legs, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
   }
-  const fixed = { index: [legs[0], 0, 0, 0], weight: [1, 0, 0, 0] }, hips = () => fixed
-  // mud along the hem
-  const kit = [piece(sheet(rows), look.coat, onLegs, p => 1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))]
-  const belt = rows[0].slice(0, around)
-  kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt, true), 64, 0.018, 5, true), 0x20160f, hips))
-  // The lantern, against the skirt a little back of the hip, on a strap from the belt: hung clear
-  // of the coat it read as a thing floating beside him.
+  const only = bone => {
+    const fixed = { index: [bones.indexOf(person.bones['Bip01 ' + bone]), 0, 0, 0], weight: [1, 0, 0, 0] }
+    return () => fixed
+  }
+  const hips = only('Pelvis')
+  // Where the lantern hangs: on his left hip, far enough forward to be seen from in front.
   const y = pelvis.y - 0.11, row = rows[Math.round((waist - y) / (waist - hem) * down)]
-  const hang = row[Math.round(around * 0.72)]
-  const at = V(hang.x - 0.035, y, hang.z)
-  const from = belt[Math.round(around * 0.72)], to = V(at.x, at.y + 0.165, at.z)
-  const along = to.clone().sub(from)
+  const hook = Math.round(around * 0.82), hang = row[hook]
+  const outward = V(hang.x - pelvis.x, 0, hang.z - pelvis.z).normalize()
+  const at = V(hang.x, y, hang.z).addScaledVector(outward, 0.055)
+  // What his lantern throws on him: near and facing it, bright; gone within a stride.
+  const to = V(), facing = V()
+  const lamp = (p, i, n) => {
+    to.copy(at).sub(p)
+    const d = to.length()
+    facing.fromBufferAttribute(n, i)
+    // the sheets are seen from both sides: the side towards the lantern is the one it lights
+    const turned = Math.abs(facing.dot(to)) / (d || 1)
+    return [0, (0.25 + 0.75 * turned) / (1 + (d / 0.2) ** 2), 0]
+  }
+  const brass = () => [0, 0, 1], glass = () => [1, 0, 0]
+  // mud along the hem
+  const kit = [piece(sheet(rows), look.coat, onLegs, p => 1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16), lamp)]
+  // A pale webbing belt with a brass buckle, over the dark greatcoat.
+  const belt = rows[0].slice(0, around)
+  kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt, true), 64, 0.026, 5, true), PALE, hips, undefined, lamp))
+  kit.push(piece(new THREE.BoxGeometry(0.07, 0.056, 0.02).translate(belt[0].x, belt[0].y, belt[0].z - 0.026), BRASS, hips, undefined, brass))
+  // Two rows of brass buttons, down to the belt.
+  const chest = where('Spine2')
+  const nearest = point => {
+    let best = body[0], near = Infinity
+    for (const q of body) {
+      const d = q.p.distanceToSquared(point)
+      if (d < near) { near = d; best = q }
+    }
+    return best
+  }
+  for (const side of [-1, 1]) for (let k = 0; k < 4; k++) {
+    const height = THREE.MathUtils.lerp(chest.y + 0.07, waist + 0.07, k / 3), x = chest.x + side * (0.085 - 0.012 * k)
+    let front = pelvis.z
+    for (const { p } of body) if (Math.abs(p.x - x) < 0.035 && Math.abs(p.y - height) < 0.035) front = Math.min(front, p.z)
+    const button = V(x, height, front - 0.006)
+    const bound = nearest(button)
+    kit.push(piece(new THREE.SphereGeometry(0.017, 8, 6).scale(1, 1, 0.55).translate(button.x, button.y, button.z),
+      BRASS, () => bound, undefined, brass))
+  }
+  // A pale band round the peaked cap.
+  const cap = surface(person, bones, ['cap'])
+  if (cap.length) {
+    const box = new THREE.Box3().setFromPoints(cap.map(q => q.p))
+    const mid = box.getCenter(V()), high = box.max.y - 0.075, ring = []
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a)
+      let r = 0.06
+      for (const { p } of cap) {
+        if (Math.abs(p.y - high) > 0.016) continue
+        const dx = p.x - mid.x, dz = p.z - mid.z - 0.02, d = Math.hypot(dx, dz)
+        // the peak sticks out in front: the band goes round the crown behind it
+        if (d < 0.14 && (dx * x + dz * z) / d > 0.95) r = Math.max(r, d)
+      }
+      ring.push(V(mid.x + x * (r + 0.003), high, mid.z + 0.02 + z * (r + 0.003)))
+    }
+    kit.push(piece(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 48, 0.011, 5, true), PALE, only('Head')))
+  }
+  // The lantern itself hangs from the belt on a strap and rides on the coat under it.
+  const coat = onLegs(hang), share = 0.5 * (coat.weight[1] + coat.weight[2])
+  const carried = { index: coat.index, weight: [1 - share, coat.weight[1] / 2, coat.weight[2] / 2, 0] }
+  const rides = () => carried
+  const from = belt[hook], top = V(at.x, at.y + 0.165, at.z)
+  const along = top.clone().sub(from)
   kit.push(piece(new THREE.BoxGeometry(0.03, along.length(), 0.012)
     .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, along.clone().normalize()))
-    .translate(from.x + along.x / 2, from.y + along.y / 2, from.z + along.z / 2), 0x20160f, hips))
-  kit.push(piece(new THREE.CylinderGeometry(0.048, 0.052, 0.11, 8).translate(at.x, at.y, at.z), 0x8a7a52, hips),
-    piece(new THREE.CylinderGeometry(0.064, 0.064, 0.016, 10).translate(at.x, at.y - 0.064, at.z), 0x2b2317, hips),
-    piece(new THREE.ConeGeometry(0.068, 0.05, 10).translate(at.x, at.y + 0.08, at.z), 0x2b2317, hips),
-    piece(new THREE.TorusGeometry(0.036, 0.006, 5, 14).translate(at.x, at.y + 0.135, at.z), 0x2b2317, hips))
-  return { cap: null, kit: mergeGeometries(kit), inverses: bones.map(bone => bone.matrixWorld.clone().invert()) }
+    .translate(from.x + along.x / 2, from.y + along.y / 2, from.z + along.z / 2), 0x20160f, rides))
+  kit.push(piece(new THREE.CylinderGeometry(0.05, 0.054, 0.12, 10).translate(at.x, at.y, at.z), 0xffd9a0, rides, undefined, glass),
+    piece(new THREE.CylinderGeometry(0.064, 0.064, 0.016, 10).translate(at.x, at.y - 0.068, at.z), 0x2b2317, rides),
+    piece(new THREE.ConeGeometry(0.068, 0.05, 10).translate(at.x, at.y + 0.085, at.z), 0x2b2317, rides),
+    piece(new THREE.TorusGeometry(0.036, 0.006, 5, 14).translate(at.x, at.y + 0.14, at.z), 0x2b2317, rides))
+  // the cage round the glass
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    kit.push(piece(new THREE.BoxGeometry(0.008, 0.12, 0.008).translate(at.x + dx * 0.054, at.y, at.z + dz * 0.054), 0x2b2317, rides))
+  }
+  const inverses = bones.map(bone => bone.matrixWorld.clone().invert())
+  // Where the flame is, in the bones' own terms: a light can be hung there as he moves.
+  const flame = at.clone().applyMatrix4(inverses[legs[0]])
+  return { cap: null, kit: mergeGeometries(kit), inverses, flame }
 }
 
 function build(person, name, bones) {
@@ -421,11 +525,13 @@ function build(person, name, bones) {
       const q = g.attributes.position
       for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) + rest(q.getY(i)))
       g.computeVertexNormals()
-      // the foot of the bag goes with the small of his back, or a crouch swallows it
-      const upper = bones.indexOf(person.bones['Bip01 Spine2']), lower = bones.indexOf(person.bones['Bip01 Spine'])
+      // Each height of the bag moves as the back under it moves, or a crouch swallows its foot.
+      const under = new Map()
       kit.push(piece(g, colour, point => {
-        const t = THREE.MathUtils.clamp((point.y - spine.y + 0.2) / 0.28, 0, 1)
-        return { index: [upper, lower, 0, 0], weight: [t, 1 - t, 0, 0] }
+        const height = Math.round(THREE.MathUtils.clamp(point.y, pelvis.y + 0.08, shoulder - 0.09) / 0.03) * 0.03
+        let bound = under.get(height)
+        if (!bound) under.set(height, bound = nearest(skin(middle, height, 1)))
+        return bound
       }))
     }
     strap(-1, leather)
@@ -474,7 +580,8 @@ function build(person, name, bones) {
 const wardrobe = new Map()
 /**
  * Dresses a freshly made person, before he first moves and with his root already scaled and
- * turned. Returns {cap, kit} (cap is null for a watchman, whose own is on him), or null for
+ * turned. Returns {cap, kit, lantern} (a watchman keeps his own cap and carries a lantern, whose
+ * flame is `at` in the space of `bone`; a striker has neither), or null for
  * someone with no outfit.
  */
 export function dressWorker(person) {
@@ -495,5 +602,7 @@ export function dressWorker(person) {
     mesh.bind(new THREE.Skeleton(bones, worn.inverses), new THREE.Matrix4())
     return mesh
   })
-  return { cap, kit }
+  for (const mesh of person.meshes) if (['body', 'cap'].includes(materialName(mesh))) weathered(mesh.material)
+  const lantern = worn.flame && { bone: person.bones['Bip01 Pelvis'], at: worn.flame }
+  return { cap, kit, lantern }
 }

@@ -64,21 +64,25 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   const tube = (points, radius, seg = 24, radial = 10) => new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => V(...p))), seg, radius, radial);
   const rbox = (w, h, d, rad = .012) => new RoundedBoxGeometry(w, h, d, 3, Math.min(rad, w / 2.2, h / 2.2, d / 2.2));
 
-  // ---------- the bilge pump: a wheel to turn, a pipe over the rail ----------
-  const HUB = V(-1.66, .93, -1.02), R = .17;
-  const pumpBody = new T.Group();
-  root.add(pumpBody);
-  mesh(new T.CylinderGeometry(.11, .14, .06, 24), iron, HUB.x, .03, -1.16, pumpBody);
-  mesh(new T.CylinderGeometry(.045, .055, .84, 18), iron, HUB.x, .45, -1.16, pumpBody);
-  mesh(new T.CylinderGeometry(.13, .13, .16, 32), iron, HUB.x, HUB.y, -1.14, pumpBody).rotation.x = PI / 2;
-  mesh(new T.TorusGeometry(.122, .012, 8, 36), brass, HUB.x, HUB.y, -1.058, pumpBody);
-  for (let i = 0; i < 8; i++) mesh(new T.SphereGeometry(.012, 10, 8), brass, HUB.x + Math.cos(i * PI / 4) * .1, HUB.y + Math.sin(i * PI / 4) * .1, -1.056, pumpBody);
-  mesh(new T.CylinderGeometry(.05, .065, .12, 18), brass, HUB.x, HUB.y + .17, -1.14, pumpBody);
-  mesh(tube([[HUB.x, .72, -1.16], [-1.95, .72, -1.16], [-2.2, .98, -1.16], [-2.36, 1.08, -1.16], [-2.48, .96, -1.16]], .038, 40, 12), iron, 0, 0, 0, pumpBody);
-  mesh(new T.TorusGeometry(.042, .009, 8, 20), brass, -2.48, .962, -1.16, pumpBody).rotation.set(PI / 2, -.5, 0);
+  // ---------- the bilge pump: a wheel to turn, a hose down the hatch and one over the rail ----------
+  // built facing +z, then turned to whoever stands at it
+  const R = .17, pumpGroup = new T.Group();
+  pumpGroup.position.set(-.25, 0, -1.15);
+  pumpGroup.rotation.y = -.5;
+  root.add(pumpGroup);
+  mesh(new T.CylinderGeometry(.11, .14, .06, 24), iron, 0, .03, -.02, pumpGroup);
+  mesh(new T.CylinderGeometry(.045, .055, .84, 18), iron, 0, .45, -.02, pumpGroup);
+  mesh(new T.CylinderGeometry(.13, .13, .16, 32), iron, 0, .93, 0, pumpGroup).rotation.x = PI / 2;
+  mesh(new T.TorusGeometry(.122, .012, 8, 36), brass, 0, .93, .082, pumpGroup);
+  for (let i = 0; i < 8; i++) mesh(new T.SphereGeometry(.012, 10, 8), brass, Math.cos(i * PI / 4) * .1, .93 + Math.sin(i * PI / 4) * .1, .084, pumpGroup);
+  mesh(new T.CylinderGeometry(.05, .065, .12, 18), brass, 0, 1.1, 0, pumpGroup);
+  const canvasHose = mat({color:0x4a4232, roughness:.82});
+  mesh(tube([[-.3, .78, -1.22], [-.42, .2, -1.42], [-.8, .045, -1.6], [-1.6, .045, -1.5], [-2.12, .1, -1.55], [-2.2, .9, -1.55], [-2.36, 1.09, -1.55], [-2.49, .93, -1.55]], .036, 80, 10), canvasHose);
+  mesh(tube([[-.18, .78, -1.22], [0, .25, -1.4], [.35, .05, -1.6], [.72, .09, -1.8], [.9, .02, -1.86]], .032, 40, 10), canvasHose);
+  mesh(new T.TorusGeometry(.04, .009, 8, 20), brass, -2.49, .932, -1.55).rotation.set(PI / 2, -.5, 0);
   const wheel = new T.Group();
-  wheel.position.copy(HUB);
-  root.add(wheel);
+  wheel.position.set(0, .93, .12);
+  pumpGroup.add(wheel);
   mesh(new T.TorusGeometry(R, .016, 10, 48), brass, 0, 0, 0, wheel);
   for (let i = 0; i < 3; i++) {
     const a = i * PI * 2 / 3 + .35;
@@ -86,14 +90,14 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   }
   mesh(new T.CylinderGeometry(.035, .035, .05, 20), iron, 0, 0, 0, wheel).rotation.x = PI / 2;
   mesh(new T.CylinderGeometry(.01, .01, .1, 10), iron, R, 0, .045, wheel).rotation.x = PI / 2;
-  const knob = mesh(new T.CylinderGeometry(.022, .026, .085, 14), wood, R, 0, .085, wheel);
-  knob.rotation.x = PI / 2;
+  mesh(new T.CylinderGeometry(.022, .026, .085, 14), wood, R, 0, .085, wheel).rotation.x = PI / 2;
   let angle = .9;
   wheel.rotation.z = angle;
+  pumpGroup.updateMatrixWorld(true);
 
   // the water leaving over the side
   const streamMat = mat({color:0x9fc4cc, roughness:.15, metalness:0, transparent:true, opacity:0, depthWrite:false, emissive:0x10282e});
-  const stream = mesh(tube([[-2.48, .95, -1.16], [-2.6, .8, -1.16], [-2.7, .35, -1.15], [-2.74, -.4, -1.14], [-2.76, -1.35, -1.14]], .028, 30, 8), streamMat);
+  const stream = mesh(tube([[-2.49, .92, -1.55], [-2.6, .78, -1.55], [-2.7, .35, -1.54], [-2.74, -.4, -1.53], [-2.76, -1.35, -1.53]], .028, 30, 8), streamMat);
   stream.castShadow = false;
 
   // the water she has taken: a skin over the boards, ragged at the edge, sliding as the hull rolls
@@ -115,7 +119,7 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
     }
   }, {color:false});
   const bilgeMat = mat({color:0x0b1b20, roughness:.06, metalness:.25, transparent:true, opacity:.82, depthWrite:false, normalMap:ripples, normalScale:new T.Vector2(.5, .5), alphaMap:pool, envMapIntensity:2.2});
-  const bilge = mesh(new T.PlaneGeometry(2.9, 3.2), bilgeMat, -.85, .022, -.85);
+  const bilge = mesh(new T.PlaneGeometry(2.9, 3.2), bilgeMat, -.55, .022, -.9);
   bilge.rotation.x = -PI / 2;
   bilge.castShadow = false;
 
@@ -369,7 +373,8 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
     const profile = [[0, 0], [.04, 0], [.047, .006], [.049, .09], [.052, .097], [.048, .1], [.044, .094], [.042, .012], [0, .01]].map(([a, b]) => new T.Vector2(a, b));
     mesh(new T.LatheGeometry(profile, 36), enamelMat, 0, 0, 0, g);
     mesh(new T.TorusGeometry(.027, .0075, 10, 24, PI * 1.25), enamelMat, .052, .052, 0, g).rotation.z = -PI * .62;
-    const base = mesh(new T.CircleGeometry(.043, 36).rotateX(PI / 2), chipped ? baseMat : chipMat, 0, -.0012, 0, g);
+    // turned half round so the letter stands upright when the cup comes over in your fingers
+    const base = mesh(new T.CircleGeometry(.043, 36).rotateX(PI / 2).rotateY(PI), chipped ? baseMat : chipMat, 0, -.0012, 0, g);
     base.castShadow = false;
     if (chipped) for (const [a, s] of [[.35, 1], [.55, .65]]) {
       const c = mesh(new T.CircleGeometry(.009 * s, 7), chipMat, Math.sin(a) * .0525, .093, Math.cos(a) * .0525, g);
@@ -382,12 +387,6 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   }
   const chipped = mug(1.47, -.19, -.5, true);
   mug(1.585, -.125, 2.3, false);
-  const cupAt = chipped.position.clone(), cupTurn = chipped.quaternion.clone();
-  const toEye = V(-.34, .5, .52).normalize();
-  const upright = V(0, 1, 0).addScaledVector(toEye, -toEye.y).normalize();
-  const under = toEye.clone().negate();
-  const shown = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(under.clone().cross(upright), under, upright));
-
   // the hurricane lamp whose light the piece moves here
   const lampAt = V(1.85, .7, -.48);
   mesh(new T.CylinderGeometry(.05, .058, .045, 20), brass, lampAt.x, .535, lampAt.z);
@@ -421,9 +420,8 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   // ---------- what the piece asks of them ----------
   let spill = 0, water = 1;
   const pump = {
-    hub:HUB.clone().setZ(-.94),
-    brace:V(HUB.x, HUB.y + .22, -1.14),
-    grip(into) { return into.set(HUB.x + Math.cos(angle) * R, HUB.y + Math.sin(angle) * R, HUB.z + .09); },
+    hub:pumpGroup.localToWorld(V(0, .93, .2)),
+    grip(into) { return pumpGroup.localToWorld(into.set(Math.cos(angle) * R, .93 + Math.sin(angle) * R, .22)); },
     turn(total, p) {
       const next = .9 - total;
       spill = Math.max(spill, Math.min(1, Math.abs(next - angle) * 8));
@@ -453,22 +451,14 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   return {
     pump, bunk,
     chart:{at:V(1.64, .56, -.36)},
-    cups:{
-      at:V(1.47, .66, -.19),
-      tip(p, hand) {
-        const e = p * p * (3 - 2 * p);
-        chipped.position.copy(cupAt).add(V(-.05 * e, .2 * e, .05 * e));
-        chipped.quaternion.copy(cupTurn).slerp(shown, e);
-        hand.copy(chipped.position).add(V(.07, -.02 * e + .03, -.02));
-      },
-    },
+    cups:{at:V(1.47, .66, -.19), mesh:chipped},
     slip:{at:V(1.33, .36, -.3)},
     lanternAt:set.props ? set.props.mark('lamp', V()).add(V(0, .08, 0)) : V(-1.97, .72, .73),
     tableLampAt:lampAt.clone().add(V(-.06, .1, .08)),
     tick(dt, t, heel) {
       ripples.offset.set(t * .06 + Math.sin(t * .9) * .12 * heel, t * .035);
       // the whole pool slides to the low side and back
-      bilge.position.x = -.85 + Math.sin(t * .9) * .16 * heel;
+      bilge.position.x = -.55 + Math.sin(t * .9) * .16 * heel;
       bilge.scale.setScalar(.35 + .65 * water ** .5);
       bilgeMat.opacity = .84 * Math.min(1, water * 2.5);
       bilge.visible = water > .09;

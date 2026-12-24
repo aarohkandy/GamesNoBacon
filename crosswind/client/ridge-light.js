@@ -2,11 +2,13 @@
 // (ridge-interior.js models the fittings, ridge.js the windows), and nothing else
 // lights the station but the sun and the baked sky (ridge-bounce.js).
 //
-// They are written into three.js's light chunk as constant tables rather than added
-// as PointLights: one loop walks only the lamps of the room a fragment is in, players
-// and crates are lit by the same code as the walls, and cover throws a real shadow.
-// The loop matters: with a copy of RE_Direct per lamp, the first enemy to appear
-// compiled so large a shader that the graphics context was lost.
+// They are read by three.js's light chunk from one small float texture rather than
+// added as PointLights: one loop walks only the lamps of the room a fragment is in,
+// players and crates are lit by the same code as the walls, and cover throws a real
+// shadow. The loop matters: with a copy of RE_Direct per lamp, the first enemy to
+// appear compiled so large a shader that the graphics context was lost. So does the
+// texture: as constant arrays the lamps were thousands of lines in every program,
+// which was slow to link.
 import * as THREE from 'three'
 import { boxes } from '../shared/ridge.js'
 
@@ -59,11 +61,14 @@ export const doorways = [
 
 const n = v => v.toFixed(4)
 const vec = a => `vec${a.length}(${a.map(n).join(', ')})`
-const table = (type, name, values) => `const ${type} ${name}[${values.length}] = ${type}[${values.length}](${values.join(', ')});\n`
 const cargo = boxes.filter(b => b.kind === 'bin')
+
 // How each kind spreads: a shade throws the light down, a skylight only looks down,
 // a stove or a dusk opening spills all round; a lit window is projected through its pane.
 const spread = { pendant: 0, lantern: 0, skylight: 1, stove: 2, clerestory: 2, window: 3 }
+
+// The texture is this many texels wide.
+const WIDE = 128
 
 const block = `
 // Length of the way from a point to a lamp that lies inside a box of cargo.
@@ -121,22 +126,32 @@ export function lampField(shadows, outside = []) {
     }
     return [from, list.length]
   })
-  const tables = (shadows ? block : '') +
-    table('vec4', 'frostLampAt', lamps.map(l => vec(l.at))) +
-    table('vec4', 'frostLampColour', lamps.map(l => vec(l.colour))) +
-    table('vec4', 'frostLampFace', lamps.map(l => vec(l.face))) +
-    table('vec4', 'frostLampExtra', lamps.map(l => vec(l.extra))) +
-    table('int', 'frostList', list) + table('int', 'frostCell', starts) +
-    (cover.length ? table('vec3', 'frostLo', cargo.map(b => vec([b.x - b.w / 2, -.1, b.z - b.d / 2]))) +
-      table('vec3', 'frostHi', cargo.map(b => vec([b.x + b.w / 2, b.h - .02, b.z + b.d / 2]))) +
-      table('int', 'frostCover', cover) : '')
+  // Lamps take four texels each; the lists are packed four to a texel; then the cargo.
+  const data = []
+  for (const l of lamps) data.push(...l.at, ...l.colour, ...l.face, ...l.extra)
+  const pack = values => {
+    const base = data.length / 4
+    for (let i = 0; i < Math.ceil(values.length / 4) * 4; i++) data.push(values[i] ?? 0)
+    return base
+  }
+  const at = { list: pack(list), cell: pack(starts), cover: pack(cover) }
+  at.lo = data.length / 4
+  for (const b of cargo) data.push(b.x - b.w / 2, -.1, b.z - b.d / 2, 0)
+  at.hi = data.length / 4
+  for (const b of cargo) data.push(b.x + b.w / 2, b.h - .02, b.z + b.d / 2, 0)
+  while (data.length % (WIDE * 4)) data.push(0)
+  const tables = `
+uniform highp sampler2D frostData;
+vec4 frostTexel(int i) { return texelFetch(frostData, ivec2(i & ${WIDE - 1}, i >> ${Math.log2(WIDE)}), 0); }
+int frostInt(int base, int i) { return int(frostTexel(base + (i >> 2))[i & 3]); }
+` + (shadows ? block : '')
   const where = rooms.map((room, i) => `${i ? 'else ' : ''}if (all(greaterThan(frostAt, ${vec(room.min)})) && all(lessThan(frostAt, ${vec(room.max)}))) {
     frostFrom = ${ranges[i][0]}; frostTo = ${ranges[i][1]};
   }`).join('\n  ')
   const shade = !cover.length ? '' : `
     for (int j = int(extra.z); j < int(extra.w); j++) {
-      int b = frostCover[j];
-      open_ *= frostBlock(frostAt + frostN * .05, shadeAt, frostLo[b], frostHi[b]);
+      int b = frostInt(${at.cover}, j);
+      open_ *= frostBlock(frostAt + frostN * .05, shadeAt, frostTexel(${at.lo} + b).xyz, frostTexel(${at.hi} + b).xyz);
     }`
   // The first-person hands are drawn by a camera at the origin: they are not in a room.
   const field = `
@@ -145,11 +160,12 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
   vec3 frostAt = ((vec4(geometryPosition, 1.) - viewMatrix[3]) * viewMatrix).xyz;
   vec3 frostN = transformNormalByInverseViewMatrix(geometryNormal, viewMatrix);
   ivec2 frostGround = ivec2(clamp((frostAt.xz + 37.) / ${n(side)}, 0., ${n(cells - 1)}));
-  int frostFrom = frostCell[frostGround.y * ${cells} + frostGround.x], frostTo = frostCell[frostGround.y * ${cells} + frostGround.x + 1];
+  int frostAcross = frostGround.y * ${cells} + frostGround.x;
+  int frostFrom = frostInt(${at.cell}, frostAcross), frostTo = frostInt(${at.cell}, frostAcross + 1);
   ${where}
   for (int k_ = frostFrom; k_ < frostTo; k_++) {
-    int i = frostList[k_];
-    vec4 at = frostLampAt[i], colour = frostLampColour[i], face = frostLampFace[i], extra = frostLampExtra[i];
+    int i = frostInt(${at.list}, k_) * 4;
+    vec4 at = frostTexel(i), colour = frostTexel(i + 1), face = frostTexel(i + 2), extra = frostTexel(i + 3);
     vec3 rel = frostAt - at.xyz, shadeAt = at.xyz, L;
     float d2 = dot(rel, rel), k = d2 / (at.w * at.w), power;
     if (k >= 1.) continue;
@@ -188,14 +204,20 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
 }
 #endif
 `
-  return { tables, field }
+  return { tables, field, data: new Float32Array(data), lamps: lamps.length, list, starts, at }
 }
 
 let stock
 // Must run before the first Frostline material compiles. One map per page load.
 export function lightRooms(low, outside = []) {
   stock ??= { begin: THREE.ShaderChunk.lights_fragment_begin, pars: THREE.ShaderChunk.lights_pars_begin }
-  const { tables, field } = lampField(!low, [...outside, ...doorways])
-  THREE.ShaderChunk.lights_pars_begin = stock.pars + tables
-  THREE.ShaderChunk.lights_fragment_begin = stock.begin + field
+  const { tables, field, data } = lampField(!low, [...outside, ...doorways])
+  const texture = new THREE.DataTexture(data, WIDE, data.length / 4 / WIDE, THREE.RGBAFormat, THREE.FloatType)
+  texture.name = 'Frostline / lamps'
+  texture.needsUpdate = true
+  // Three clones these for every built-in material it compiles, walls and men alike.
+  for (const id of ['standard', 'physical', 'lambert', 'phong', 'toon']) THREE.ShaderLib[id].uniforms.frostData = { value: texture }
+  // Three's chunks can end on a directive with no newline; ours must start on a line of its own.
+  THREE.ShaderChunk.lights_pars_begin = stock.pars + '\n' + tables
+  THREE.ShaderChunk.lights_fragment_begin = stock.begin + '\n' + field
 }

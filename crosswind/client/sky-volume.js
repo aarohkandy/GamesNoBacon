@@ -6,6 +6,64 @@ import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { layersFor, probeBoxes } from './light-table.js'
 
+// The baker's files: a length, a JSON header, then 32-bit words, all gzipped.
+async function unpack(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(response.status + '')
+  let bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  }
+  const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)
+  return { head: JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length))), words: new Uint32Array(bytes.slice(4 + length).buffer) }
+}
+
+// A place as steel and glass see it, stored (scripts/bake-gi.js takes it): a match draws nothing and
+// links nothing for its reflections. Null, and a message, if the file is not there.
+export async function storedPicture(url) {
+  try {
+    const { head, words } = await unpack(url)
+    const texture = new THREE.DataTexture(words, head.width, head.height, THREE.RGBFormat, THREE.UnsignedInt5999Type)
+    Object.assign(texture, { internalFormat: 'RGB9_E5', mapping: THREE.EquirectangularReflectionMapping, colorSpace: THREE.LinearSRGBColorSpace })
+    texture.magFilter = texture.minFilter = THREE.LinearFilter
+    texture.needsUpdate = true
+    return texture
+  } catch (error) {
+    console.error(`no reflections from ${url} (${error.message}): take them with scripts/bake-gi.js`)
+    return null
+  }
+}
+
+// For the baker: everything round a point as one wide picture, in linear light.
+export function takePicture(renderer, scene, at, width = 512) {
+  const height = width / 2, before = renderer.getRenderTarget(), intensity = scene.environmentIntensity
+  const cube = new THREE.WebGLCubeRenderTarget(width / 4, { type: THREE.HalfFloatType })
+  const eye = new THREE.CubeCamera(.12, 220, cube)
+  eye.position.copy(at)
+  scene.environmentIntensity = 0
+  eye.update(renderer, scene)
+  scene.environmentIntensity = intensity
+  const flat = new THREE.WebGLRenderTarget(width, height, { type: THREE.FloatType, depthBuffer: false })
+  const unfold = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { cube: { value: cube.texture } },
+    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform samplerCube cube; varying vec2 at;
+      void main() {
+        float a = (at.x - .5) * 6.2831853, e = (at.y - .5) * 3.14159265;
+        gl_FragColor = vec4(textureCube(cube, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a))).rgb, 1.);
+      }`
+  }))
+  renderer.setRenderTarget(flat)
+  unfold.render(renderer)
+  const pixels = new Float32Array(width * height * 4)
+  renderer.readRenderTargetPixels(flat, 0, 0, width, height, pixels)
+  renderer.setRenderTarget(before)
+  cube.dispose()
+  flat.dispose()
+  unfold.dispose()
+  return { width, height, pixels }
+}
+
 export function skyVolume(renderer, map, rooms = []) {
   const { boxes, face, width, height, depth } = probeBoxes(map, rooms)
   const names = layersFor(map)
@@ -52,21 +110,13 @@ export function skyVolume(renderer, map, rooms = []) {
     renderer.setRenderTarget(before)
   }
 
-  // The bake's file: a length, a JSON header, then the layers, all gzipped.
   async function load(url = '/light/' + map + '.bin') {
     try {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(response.status + '')
-      let bytes = new Uint8Array(await response.arrayBuffer())
-      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-        bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-      }
-      const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)
-      const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length)))
+      const { head, words } = await unpack(url)
       if (head.width !== width || head.height !== height || head.depth !== depth || head.layers.join() !== names.join()) {
         throw new Error('baked for another layout')
       }
-      data.set(new Uint32Array(bytes.slice(4 + length).buffer))
+      data.set(words)
       layers.needsUpdate = true
       stale = true
     } catch (error) {

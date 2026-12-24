@@ -1,7 +1,7 @@
 import { dye } from './weapon-surfaces.js';
 import * as THREE from 'three';
 import { createFlash } from './taggers.js';
-import { dressWorker } from './worker-kit.js';
+import { dressWorker, rain } from './worker-kit.js';
 
 // Players are the shared cast (kit/people): strikers against company men. The kit acts
 // (gait, aim, reload, hits, falls); here it is driven from the server's state and fitted
@@ -123,6 +123,37 @@ const holds = {
   coach: hold([0, -0.05, 0.12], [0, -0.02, -0.19], [0, 0.01, 0.01], [0.02, 0.03, 0.02]),
 };
 
+// The watch's lanterns burn on the man (worker-kit.js). The one nearest the eye also lights the
+// street: one light for all of them, in the scene before its materials are compiled, and only moved
+// and dimmed after.
+const lanterns = new Set(), lamped = new WeakSet();
+const LAMP = 1.4;
+function lampFor(scene) {
+  if (lamped.has(scene)) return;
+  lamped.add(scene);
+  const light = new THREE.PointLight(0xff9c4a, 0, 6, 2);
+  light.name = 'Lantern light';
+  scene.add(light);
+  const before = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, drawn, camera, target) {
+    before.call(this, renderer, drawn, camera, target);
+    // The road's mirror looks from below: it keeps the choice made for the eye.
+    if (/reflected/i.test(camera.name)) return;
+    let best = null, near = Infinity;
+    for (const flame of lanterns) {
+      const at = flame(scene);
+      const d = at ? camera.position.distanceToSquared(at) : Infinity;
+      if (d < near) { near = d; best = at; }
+    }
+    if (best) light.position.copy(best);
+    light.intensity = best ? LAMP : 0;
+    light.updateMatrixWorld();
+  };
+}
+
+// How far a kneeling man bends over his work, in radians.
+const KNEEL_LEAN = 0.55;
+
 const bandGeometry = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
 const bands = {
   strikers: dye(new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide }), 'strikers'),
@@ -194,7 +225,7 @@ function createBody(side, variant) {
     }
   }
   return {
-    near, far, scale, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f',
+    near, far, scale, range, mirror, caps, cap: worn?.cap, sex: near.spec.sex === 'm' ? 'm' : 'f', lantern: worn?.lantern,
     dispose() {
       band.removeFromParent();
       // The person frees the skeletons it was made with, not those of what was put on him.
@@ -384,7 +415,8 @@ export function createAthlete(team, createTagger, side) {
   // Aimed at, never drawn: where the server says this player is looking.
   const sight = new THREE.Object3D(), hand = new THREE.Object3D(), other = new THREE.Object3D(), gaze = new THREE.Object3D();
   const muzzle = new THREE.Vector3(0, 0, -1);
-  let bowed = false;
+  // Where his eyes are: on the road going home, on the wire while planting, or wherever he likes.
+  let watching = '', knelt = false;
   const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
   let body, gun, current, held, range = 0, elapsed = 0, crouch = 0, deploy = 0, fall = 0;
@@ -415,7 +447,8 @@ export function createAthlete(team, createTagger, side) {
     phase = rhythm;
     planting = reloading = false;
     body.near.look(null);
-    bowed = false;
+    watching = '';
+    knelt = false;
     body.near.act('idle');
   }
   function spawn() {
@@ -465,6 +498,11 @@ export function createAthlete(team, createTagger, side) {
     }
   }
 
+  // A turn of the back about his own left-to-right line.
+  const bow = new THREE.Quaternion();
+  function lay(angle, yaw) {
+    return bow.setFromAxisAngle(_right.set(Math.cos(yaw), 0, -Math.sin(yaw)), angle);
+  }
   function hang() {
     group.updateWorldMatrix(false, true);
     group.worldToLocal(body.near.bones['Bip01 R Hand'].getWorldPosition(socket.position));
@@ -495,7 +533,8 @@ export function createAthlete(team, createTagger, side) {
       health = null;
       reloading = false;
       lastFire = 10;
-      bowed = false;
+      watching = '';
+      knelt = false;
       body?.near.look(null);
     }
     const died = !alive && prevAlive;
@@ -513,6 +552,10 @@ export function createAthlete(team, createTagger, side) {
     }
     // The person depends on the player id, so wait for a real state.
     if (!body && kit && (state.id != null || dt > 0)) spawn();
+    if (state.mapId) {
+      rain.value = state.mapId === 'storm' ? 1 : 0;
+      if (group.parent?.parent) lampFor(group.parent.parent);
+    }
     const time = state.time ?? elapsed;
     const speed = alive ? clamp(state.speed ?? 0, 0, 6) : 0;
     const fireAge = state.fireAge ?? 10;
@@ -550,10 +593,19 @@ export function createAthlete(team, createTagger, side) {
     crouch = THREE.MathUtils.damp(crouch, state.crouch ? 1 : 0, 14, step);
     deploy = THREE.MathUtils.damp(deploy, alive && state.interact > 0 ? 1 : 0, 9, step);
     group.updateWorldMatrix(true, false);
+    // He goes down on one knee at the wire. The kit drops the pose at the next clip played, so the
+    // gait stays quiet meanwhile and starts afresh when he gets up.
+    const kneeling = alive && deploy > 0.5;
+    if (kneeling !== knelt) {
+      if (kneeling) near.play('kneel');
+      else key = gait = '';
+      knelt = kneeling;
+    }
     // The game owns where a player is; the kit's own shoves last one frame.
     if (alive) {
       near.root.position.set(0, 0, 0);
-      legs(state, speed, step, yaw);
+      if (kneeling) facing = yaw;
+      else legs(state, speed, step, yaw);
       near.root.rotation.y = Math.PI + wrap(facing - group.rotation.y);
     }
     if (state.hp != null) {
@@ -594,36 +646,49 @@ export function createAthlete(team, createTagger, side) {
         .multiplyScalar(30).add(group.getWorldPosition(_b));
       sight.position.y += state.crouch ? 1.02 : 1.55;
       if (held) near.aim(sight);
-      if (leaving !== bowed) {
-        near.look(leaving ? gaze : null, 0.9);
-        bowed = leaving;
+      const eyes = leaving ? 'road' : kneeling ? 'wire' : '';
+      if (eyes !== watching) {
+        near.look(eyes ? gaze : null, 0.95);
+        watching = eyes;
       }
-      if (leaving) group.localToWorld(gaze.position.set(-Math.sin(yaw) * 2.5, 0, -Math.cos(yaw) * 2.5));
+      if (eyes) {
+        // Head down to the work, with a look up now and then for whoever is coming.
+        const up = eyes === 'wire' && (time + rhythm) % 3.6 > 2.9;
+        const ahead = eyes === 'road' ? 2.5 : up ? 8 : 0.55;
+        group.localToWorld(gaze.position.set(-Math.sin(yaw) * ahead, up ? 1.3 : eyes === 'road' ? 0 : 0.25, -Math.cos(yaw) * ahead));
+      }
       const reload = state.reload > 0;
       if (reload && !reloading && held) near.reload();
       reloading = reload;
       if (fireAge < lastFire && fireAge < 0.1) near.fire();
       lastFire = fireAge;
-      // Both hands go to the wire set in front of him.
-      const busy = deploy > 0.5;
-      if (busy) {
-        const wobble = Math.sin(time * 9 + rhythm) * 0.025;
-        hand.position.set(0.1, 0.72 - 0.35 * crouch + wobble, -0.42);
-        other.position.set(-0.11, 0.72 - 0.35 * crouch - wobble, -0.4);
-        group.localToWorld(hand.position);
-        group.localToWorld(other.position);
+      // Both hands work at the wire set on the ground before his right knee: one twists, one holds.
+      if (kneeling) {
+        const twist = time * 11 + rhythm, pull = Math.sin(time * 2.3 + rhythm) * 0.025;
+        hand.position.set(0.17 + Math.cos(twist) * 0.022, 0.43 + Math.sin(twist) * 0.022, -0.43 + pull);
+        other.position.set(0, 0.46 + Math.max(0, -pull), -0.47 - pull);
+        // His back is bent over after the arms are placed, so aim each hand where the bend starts.
+        near.bones['Bip01 Spine'].getWorldPosition(_b);
+        lay(-KNEEL_LEAN * deploy, facing).invert();
+        for (const target of [hand, other]) group.localToWorld(target.position).sub(_b).applyQuaternion(bow).add(_b);
       }
-      if (busy !== planting) {
-        near.reach('right', busy ? hand : null);
-        near.reach('left', busy ? other : null);
-        planting = busy;
+      if (kneeling !== planting) {
+        near.reach('right', kneeling ? hand : null);
+        near.reach('left', kneeling ? other : null);
+        planting = kneeling;
       }
     }
     near.update(step);
+    if (kneeling) {
+      near.root.updateWorldMatrix(true, true);
+      lay(-KNEEL_LEAN * deploy / 2, facing);
+      turnBone(near.bones['Bip01 Spine'], bow);
+      turnBone(near.bones['Bip01 Spine1'], bow);
+    }
     if (leaving && current) hang();
     // The kit keeps the trunk on the floor but not the toes.
     if (!alive) near.root.position.y = 0.05 * fall;
-    if (alive) {
+    if (alive && !kneeling) {
       // A docker carries his back a little forward; the watch stand straight.
       const set = body === bodies.strikers ? 1 - crouch : 0;
       const drop = 0.4 * crouch + 0.07 * deploy + 0.012 * set, lean = 0.6 * crouch + 0.22 * deploy + 0.16 * set;
@@ -631,7 +696,9 @@ export function createAthlete(team, createTagger, side) {
         const moved = stoop(body, drop, lean, facing);
         if (held) socket.position.add(moved.applyQuaternion(group.getWorldQuaternion(_q).invert()));
       }
-      socket.visible = deploy <= 0.5;
+      socket.visible = true;
+    } else if (kneeling) {
+      socket.visible = false;
     } else {
       // The gun leaves the hands and settles flat beside the body.
       const k = fall * fall;
@@ -660,7 +727,20 @@ export function createAthlete(team, createTagger, side) {
   }
 
   update({ alive: true }, 0);
+  // Where this man's lantern would light from: a little before and beside it, so that the glass at
+  // his hip does not burn a hole in his own coat.
+  const spot = new THREE.Vector3();
+  function flame(scene) {
+    if (!body?.lantern || !group.visible || group.parent?.parent !== scene) return null;
+    body.lantern.bone.localToWorld(spot.copy(body.lantern.at));
+    const yaw = facing ?? 0;
+    spot.x += -Math.sin(yaw) * 0.32 - Math.cos(yaw) * 0.16;
+    spot.z += -Math.cos(yaw) * 0.32 + Math.sin(yaw) * 0.16;
+    return spot;
+  }
+  lanterns.add(flame);
   function dispose() {
+    lanterns.delete(flame);
     for (const of of Object.values(bodies)) of.dispose();
     shadow.geometry.dispose();
     // Guns and people are shared. Flashes belong only to this rig,

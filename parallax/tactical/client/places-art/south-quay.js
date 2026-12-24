@@ -8,7 +8,7 @@ export const mood = {
   word: 'waiting', map: 'ridge',
   fill: [0.24, 0.25, 0.46], floor: [0.0017, 0.0024, 0.0048], litFill: [0.330, 0.363, 0.512], fog: 0x232a3c, litFog: 0x211e26, density: .022,
   rim: 0x9db6e8,
-  spot: { at: LANTERN, to: [1.2, 1, 22], colour: 0xffb266, intensity: 55, angle: 1.1, penumbra: .7, distance: 26 },
+  spot: { at: LANTERN, to: [1.2, 1, 22], colour: 0xffb266, intensity: 20, angle: 1.1, penumbra: .7, distance: 26 },
   lamps: [
     [-3.4, 3.15, 9.2, 2.7, 13, WARM, { post: true }],
     [-9.2, 3.45, 11.25, .4, 4.5, PALE],
@@ -65,6 +65,17 @@ function linen(T) {
   return map
 }
 
+// The kit's cloth shader names a variable `cast`, a reserved word in GLSL, and so never compiles
+// (blackout-places.js, another owner's file). Rename it on the way through; does nothing once it is fixed.
+function mend(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp')
+  }
+  material.customProgramCacheKey = () => key + '-mended'
+}
+
 export function build({ T, add, box, rod, glow, letters, dress, group, sheet, load, uniforms, rand }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
   const cloth = linen(T)
@@ -80,7 +91,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   }
   // One thing on a line: top middle, size, colour; hung with two pegs.
   function hang(x, y, z, width, height, colour, { cut, yaw = 0, through = 1 } = {}) {
-    const mesh = sheet({ at: [x, y, z], width, height, yaw, colour, sag: cut ? .012 : .07, folds: cut ? .025 : .045, sway: cut ? .05 : .08, through })
+    const mesh = sheet({ at: [x, y, z], width, height, yaw, colour, sag: cut ? .012 : .13, folds: cut ? .03 : .085, sway: cut ? .05 : .09, through: through*.6 })
     const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
     if (cut) {
       const keep = [], index = g.index.array
@@ -90,6 +101,14 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
         if (CUTS[cut](u, v)) keep.push(index[i], index[i+1], index[i+2])
       }
       g.setIndex(keep)
+    }
+    // Gathered where it is pegged, falling away between, one corner kicked over by the wind.
+    if (!cut) for (let i = 0; i < p.count; i++) {
+      const low = -uv.getY(i)*1.2/height, px = p.getX(i), u = px/width + .5
+      const top = (1 - low)**3, gap = Math.abs(Math.sin((u*width/.55 + x)*Math.PI))
+      p.setY(i, p.getY(i) - .07*top*gap + (low > .8 ? (low - .8)**2*6*Math.max(0, u - .72)*(Math.sin(x*5) > 0 ? 1 : .2) : 0))
+      p.setX(i, px*(1 - .09*Math.sin(low*Math.PI)) + .05*low*low*Math.sin(x*3))
+      p.setZ(i, p.getZ(i) + .05*gap*(1 - low)*Math.sin(u*width*11))
     }
     // The hem is never straight.
     for (let i = 0; i < p.count; i++) {
@@ -101,6 +120,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
     map.repeat.set(1.2/width, 1.2/height)
     map.offset.set(.5, 1)
     mesh.material.map = map
+    mend(mesh.material)
     const c = Math.cos(yaw), s = Math.sin(yaw)
     for (const side of [-.38, .38]) rod('planks', [x + c*side*width, y + .07, z - s*side*width], [x + c*side*width, y - .06, z - s*side*width], .014, 0xb89868, 4)
     return mesh
@@ -123,6 +143,8 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
     line([-6.55, 3.05, 15.05], [-3.35, 2.98, 15.0])
     line([-7.6, 3.12, 13.4], [1.5, 3.08, 13.4])
     line([-7.4, 3.16, 11.5], [1.5, 3.2, 11.5])
+    // A near line off the walk, on the left: it frames what stands behind.
+    line([-7.3, 3.02, 17.5], [-4.3, 2.94, 16.3])
 
     // ---- The ferry road: a sign, then twelve dead posts leading away west. ----
     for (const x of [-10.35, -8.05]) rod('planks', [x, 0, 10.86], [x, 3.2, 10.9], .06, 0x5a4a3a, 6)
@@ -180,6 +202,12 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   hang(-2.4, 3.1, 11.5, .7, 1.3, DARK, { cut: 'trousers', through: .5 })
   hang(-.7, 3.11, 11.5, 1.6, 1.15, BLUE, { through: .5 })
   hang(.9, 3.14, 11.5, .55, .62, ROSE, { cut: 'shirt', through: .5 })
+
+  // The near line.
+  const slant = Math.atan2(1.2, 3)
+  hang(-6.55, 2.95, 17.2, 1.3, 2.35, OLD, { yaw: slant })
+  hang(-5.45, 2.92, 16.76, .8, 1.3, DARK, { cut: 'trousers', yaw: slant })
+  hang(-4.75, 2.9, 16.48, .62, .72, LINEN, { cut: 'shirt', yaw: slant })
 
   // ---- Water still running off the hems. ----
   const hems = [[-4.95, .55, 15.03, 1.7], [-1.95, .52, 13.4, 1.6], [.62, .74, 13.4, 1.1], [-6.9, .9, 13.4, 1]]

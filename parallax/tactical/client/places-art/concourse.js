@@ -3,12 +3,12 @@
 const PALE = 0xffd6a8, FIRE = 0xffa45c, WARM = 0xffc084
 
 export const mood = {
-  word: 'remembrance', map: 'ridge',
+  word: 'remembrance', map: 'ridge', rain: 0,
   fill: [0.22, 0.24, 0.56], floor: [0.0018, 0.0022, 0.0049], litFill: [0.380, 0.347, 0.455], fog: 0x10122e, litFog: 0x1c1522, density: .016,
   rim: 0xaab4ee, tint: 0xd4dcf2,
   sky: { zenith: 0x070818, horizon: 0x222860, glow: 0x39418a, glowDir: [.96, .25, .12], stars: 1, cloud: .1, scroll: .12 },
   // A halo round the dial as the first stop sees it.
-  ring: { at: [359, 135, 46], radius: 94, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0 },
+  ring: { at: [72, 27.2, 9.2], radius: 19, tilt: [0, -1.71, 0], edge: 0xffffff, gap: 0, haze: 0 },
   moon: { colour: 0x9aa4ff, intensity: .55, dir: [.84, .52, .14] },
   hands: { rim: 0x8c94ff, rimDir: [.4, .5, -.75], fill: 0xffa45c, fillLevel: .35 },
   lamps: [
@@ -222,7 +222,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     const r = (kind > .93 ? .05 : .016 + rand()*.022)*scale, h = (.05 + rand()*rand()*.26)*scale
     add('leaf', new T.CylinderGeometry(r*.92, r*1.05, h, 8).translate(x, y + h/2, z), pick(WAX))
     // Run wax round its foot.
-    add('leaf', new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), pick(WAX))
+    add('leaf', new T.CylinderGeometry(r*(1.6 + rand()), r*(2 + rand()), .008, 9).scale(1, 1, .7 + rand()*.5).rotateY(rand()*6).translate(x, y + .006, z), 0x8a8270)
     rod('leaf', [x, y + h, z], [x, y + h + .018, z], .003, 0x14100c, 3)
     flame(x, y + h + .045*scale, z, scale*(.8 + rand()*.45))
   }
@@ -289,16 +289,24 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     slip(x, stands ? .13 : .012 + rand()*.004, z, yaw, stands ? { pitch: -.28, tilt: (rand() - .5)*.2 } : { pitch: -Math.PI/2, tilt: rand()*6 })
   }
 
-  // Where people left things in front of the first list: a cloth on the crates, frames and candles.
+  // The crates in front of the list have become where people leave things: a dark cloth over them to the
+  // ground, a runner, photographs pinned to it and candles on top.
   {
-    const front = 12.97, top = 1.44
-    const cloth = new T.PlaneGeometry(1.86, 1.16, 30, 10), p = cloth.attributes.position
-    for (let i = 0; i < p.count; i++) p.setZ(i, .03*Math.sin(p.getX(i)*13) * (.6 - p.getY(i)) + .012*Math.sin(p.getX(i)*31 + p.getY(i)*7))
-    cloth.computeVertexNormals()
-    add('tarp', cloth.rotateY(-Math.PI/2).translate(front - .03, top - .58, -26.25), 0xb8ac98)
-    add('tarp', new T.PlaneGeometry(.9, 1.9).rotateX(-Math.PI/2).translate(front + .45, top + .012, -26.25), 0xb0a490)
-    for (let i = 0; i < 13; i++) slip(front - .08 - i*.0012, (i < 7 ? 1.14 : .72) + (rand() - .5)*.2, -27.02 + (i % 7)*.26 + (rand() - .5)*.12, -Math.PI/2, { scale: .7 + rand()*.35 })
-    for (let i = 0; i < 26; i++) candle(front + .06 + rand()*.6, -27.05 + rand()*1.6, top, .9)
+    const x0 = 12.8, x1 = 16.95, z0 = -27.42, z1 = -25.06, top = 1.52
+    const drape = new T.BoxGeometry(x1 - x0, top, z1 - z0, 64, 14, 40), p = drape.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), hang = Math.min(1, (top/2 - y)/top)
+      const side = Math.abs(x) > (x1 - x0)/2 - .001, end = Math.abs(z) > (z1 - z0)/2 - .001, u = side ? z : x
+      const fold = hang*(.085*Math.sin(u*9 + Math.sin(u*3.1)*2) + .035*Math.sin(u*23 + 1)) + hang*hang*.05
+      if (side) p.setX(i, x + Math.sign(x)*fold)
+      if (end) p.setZ(i, z + Math.sign(z)*fold)
+    }
+    drape.computeVertexNormals()
+    add('tarp', drape.translate((x0 + x1)/2, top/2, (z0 + z1)/2), 0x3c2a48)
+    add('tarp', new T.PlaneGeometry(x1 - x0 + .06, .9).rotateX(-Math.PI/2).translate((x0 + x1)/2, top + .012, -26.2), 0xb0a490)
+    add('tarp', new T.PlaneGeometry(.9, .7, 12, 4).rotateY(-Math.PI/2).translate(x0 - .14, top - .34, -26.2), 0xb0a490)
+    for (let i = 0; i < 17; i++) slip(x0 - .2 - i*.0012, .62 + (i % 3)*.27 + rand()*.14, -27.3 + rand()*2.1, -Math.PI/2, { scale: .7 + rand()*.45 })
+    for (let i = 0; i < 34; i++) candle(x0 + .1 + rand()*rand()*1.4, -27.3 + rand()*2.1, top + .012, .9)
   }
 
   // ---- The paper: one draw, lit by the candles below it and by whatever light passes. ----
@@ -325,12 +333,12 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
           vec4 paper = texture2D(map, vUv);
           if (paper.a < .5) discard;
           // moon on it, then the candles from below, dying out up the wall
-          vec3 light = vec3(.028, .032, .085);
+          vec3 light = vec3(.014, .017, .05);
           float flick = .9 + .1*sin(time*7. + world.x*4. + world.z*5.)*sin(time*3.3 + world.z*2.);
           light += vec3(1., .5, .18)*exp(-max(world.y - .2, 0.)*1.5)*(.2 + .25*awake)*flick*(.6 + .8*seed);
           light += vec3(.5, .36, .2)*awake*.22;
           float hit = 1. - smoothstep(burst.w*.6, max(burst.w, .01), distance(burstAt, world));
-          light += burst.rgb*hit*.75/(1. + .012*dot(burstAt - world, burstAt - world));
+          light += burst.rgb*hit*2.2/(1. + .012*dot(burstAt - world, burstAt - world));
           gl_FragColor = vec4(paper.rgb*light*(.75 + .35*seed), 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -380,7 +388,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
         void main(){
           float d = length(q);
           vec3 c;
-          if (pool > .5) c = vec3(1., .42, .1)*pow(max(1. - d, 0.), 2.2)*.16;
+          if (pool > .5) c = vec3(1., .42, .1)*pow(max(1. - d, 0.), 2.2)*.11;
           else {
             vec2 f = vec2(q.x*5.4*(1. + max(q.y, 0.)*1.7), (q.y + .03)*(q.y > 0. ? 2.6 : 4.2));
             float body = smoothstep(1., .35, length(f));

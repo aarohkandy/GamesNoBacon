@@ -10,6 +10,7 @@ const Y = V(0, 1, 0);
 const smooth = k => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 const CAST = ['mara', 'sil', 'townsfolk_1', 'townsfolk_2', 'townsfolk_3'];
 const BUNK = .42; // Sil's bunk, along the starboard wall
+const SEAT = .44; // the sea chests
 
 export async function loadedWheelhouse(ctx) {
   const load = ctx.state.flags.ferryLoad;
@@ -39,12 +40,13 @@ export async function loadedWheelhouse(ctx) {
     // on her back on the bunk, head to the back wall, boots toward the bow
     const lying = new T.Quaternion().setFromAxisAngle(Y, Math.PI).multiply(new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2));
     const child = put('townsfolk_1', V(1.29, BUNK + .14, .5), lying, 'idle', .72);
-    const woman = put('townsfolk_2', V(-1.08, -.4, 1.36), Math.PI, 'sit_2');
-    const man = put('townsfolk_3', V(-1.2, -.4, -.72), Math.PI / 2 - .25, 'sit_relaxed');
+    const woman = put('townsfolk_2', V(-1.14, 0, 1.38), Math.PI - .12, 'sit_2');
+    const man = put('townsfolk_3', V(-1.24, 0, -.7), Math.PI / 2 - .3, 'sit_1');
 
     // ---- her bunk ----
     const wood = props.std({color:0x2a180e, roughness:.42});
     const ticking = props.std({color:0x8d8674, roughness:.9});
+    const iron = props.std({color:0x15120f, roughness:.5, metalness:.6});
     const bunk = new T.Group();
     const part = (g, m, x, y, z) => { const o = props.mesh(g, m); o.position.set(x, y, z); bunk.add(o); return o; };
     part(new RoundedBoxGeometry(.58, .3, 1.22, 2, .012), wood, 1.3, .15, 1.08);
@@ -58,6 +60,24 @@ export async function loadedWheelhouse(ctx) {
       const quince = props.mesh(new T.SphereGeometry(.05, 20, 14).scale(1, 1.12, .95), props.std({color:0xc99a22, roughness:.55}));
       quince.position.set(.36, 1.0, -1.5);
       props.add(quince);
+    }
+
+    // into their sitting and lying before anything is measured off them
+    for (const actor of Object.values(actors)) for (let i = 0; i < 16; i++) actor.update(.05);
+    set.scene.updateMatrixWorld(true);
+    // two sea chests: each sitter's hips on the lid, whatever height the pose was made for
+    for (const a of [woman, man]) {
+      if (!a) continue;
+      const hips = a.person.bones['Bip01 Pelvis'].getWorldPosition(V());
+      a.root.position.y += SEAT + .1 - hips.y;
+      const chest = new T.Group(), yaw = a.root.rotation.y;
+      const box = (g, m, y) => { const o = props.mesh(g, m); o.position.y = y; chest.add(o); };
+      box(new RoundedBoxGeometry(.58, SEAT - .05, .36, 2, .012), wood, (SEAT - .05) / 2);
+      box(new RoundedBoxGeometry(.6, .05, .38, 2, .016), wood, SEAT - .025);
+      for (const y of [.07, SEAT - .09]) box(new T.BoxGeometry(.586, .022, .366), iron, y);
+      chest.position.set(hips.x - Math.sin(yaw) * .03, 0, hips.z - Math.cos(yaw) * .03);
+      chest.rotation.y = yaw;
+      props.add(chest);
     }
 
     // the chart, and what she writes on it every week
@@ -75,13 +95,10 @@ export async function loadedWheelhouse(ctx) {
     // ---- the blankets in your arms ----
     const sleepers = [
       {a:child, id:'child', label:'Hold: a blanket over her', cam:[[.3, 1.46, .12], [1.3, .55, 1.02], 40]},
-      {a:woman, id:'woman', label:'Hold: a blanket for her knees', cam:[[-.3, 1.5, .05], [-1.1, .42, 1.12], 42]},
-      {a:man, id:'man', label:'Hold: the last one for him', cam:[[-.12, 1.5, .28], [-1.18, .38, -.56], 42]},
+      {a:woman, id:'woman', label:'Hold: a blanket for her knees', cam:[[-.1, 1.5, .1], [-1.12, .74, 1.14], 42]},
+      {a:man, id:'man', label:'Hold: the last one for him', cam:[[-.02, 1.52, .22], [-1.16, .74, -.64], 42]},
     ].filter(s => s.a);
-    // into their sitting and lying before the cloth is shaped over them
-    for (const actor of Object.values(actors)) for (let i = 0; i < 16; i++) actor.update(.05);
     set.scene.updateMatrixWorld(true);
-    await ctx.wait(.05);
     const blankets = sleepers.map((s, i) => {
       let area, capsules = bodyOf(s.a, {arms:s.id !== 'man'});
       if (s.id === 'child') area = {x:1.29, z:1.08, w:.66, d:.86, floor:BUNK + .045, slope:2.2};
@@ -163,7 +180,7 @@ export async function loadedWheelhouse(ctx) {
     ctx.tip('');
 
     // ---- look round ----
-    const chartSpot = V(-1.1, .875, .36), tinSpot = V(-1.11, .99, .74);
+    const chartSpot = V(-1.1, .875, .36), tinSpot = V(-1.11, .925, .74);
     const room = () => rig.cam([.42, 1.62, 1.12], [-.72, 1.0, .02], 40, 1.1);
     const done = new Set();
     const askTrees = load === 'raft' || load === 'adrift';

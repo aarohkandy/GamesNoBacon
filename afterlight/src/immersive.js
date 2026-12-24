@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ready } from './film/ready.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const cap = (width,height,high) => Math.min(
@@ -141,7 +142,7 @@ export function mountWorld(container, build, options) {
     resize();
     canvas.addEventListener('webglcontextlost', () => fail(new Error('Graphics context lost.')), {signal:events.signal});
     // all the programs side by side, and only then a frame: the page is not held while they link
-    renderer.compileAsync(scene, camera).catch(() => {}).then(() => {
+    ready(renderer, scene, camera, null, null).catch(error => console.warn('Afterlight walk shaders', error)).then(() => {
       built = true;
       if (!closed && !paused) { previous = 0; tick = requestAnimationFrame(draw); }
     });

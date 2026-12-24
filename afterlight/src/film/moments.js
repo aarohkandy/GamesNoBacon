@@ -4,9 +4,10 @@
 // Optional only: the story goes on by itself.
 
 /** Something of your own to work on. */
+// `anchor` names the real one in the set: the hand goes to that, and the prop is only for a set without it.
 const own = (kind, verb, prop, opts, more) => ({kind, verb, target:'hand', prop, ...(opts && {opts}), ...more});
 const look = (verb, prop, opts) => own('look', verb, prop, opts);
-const hold = (verb, prop, opts) => own('hold', verb, prop, opts);
+const hold = (verb, prop, opts, more) => own('hold', verb, prop, opts, more);
 const let_ = (verb, prop, opts) => own('let', verb, prop, opts);
 const turn = (verb, prop, opts) => own('turn', verb, prop, opts);
 const sheet = (verb, words, opts, kind = 'hold') => own(kind, verb, 'sheet', {words, ...opts});
@@ -92,7 +93,7 @@ export const MOMENTS = {
   'pump-pilot:2':[turn('Wind', 'crank')],
   'pump-lottery:1':[hold('Weigh', 'key', {move:'take'})],
   'pump-lift:1':[hold('Reach', 'hand', {grip:'open'})],
-  'pump-lift:3':[hold('Grip', 'lever', {part:.2})],
+  'pump-lift:3':[hold('Grip', 'lever', {part:.2}, {anchor:'lever'})],
   'pump-garden:2':[hold('Listen', 'handset')],
   'pump-sleepers:2':[hold('Flip', 'switch', {guard:true})],
   'pump-arcade:2':[read('Trace', 'TWO ARROWS', 'DOCKS', 'BURIAL STEPS')],
@@ -106,7 +107,7 @@ export const MOMENTS = {
   'pump-marks:2':[hold('Open', 'book')],
   'pump-hawser:1':[hold('Touch', 'plant', {tub:true})],
   'pump-breath:1':[clasp('Reach', 'teo')],
-  'pump-breath:3':[hold('Grip', 'lever', {part:.2})],
+  'pump-breath:3':[hold('Grip', 'lever', {part:.2}, {anchor:'lever'})],
   'pump-arrows:2':[sheet('Trace', ['TIDE MARKS', 'W   winter', 'S   summer'], {mark:'circle', row:0})],
   'pump-pull:1':[hold('Haul', 'rope', {coil:true})],
   // ---- the tower ----

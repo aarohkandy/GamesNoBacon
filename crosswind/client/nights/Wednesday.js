@@ -1,20 +1,21 @@
 // Wednesday, "Lamplighters": the company's barrage balloon is moored far too low and has snagged
 // between the roofs, a giant silver belly on top of the avenue. Twenty-two metres of doped fabric,
 // three fat fins against the east roofs, four mooring cables, a basket with a lamp that drifts over
-// Clock Court, one red lamp under the flank, and the stars of a clear night. Lowest point 13 m.
+// Clock Court, one red lamp under the flank, and the stars of a clear night. Lowest point 10 m.
 // Owner: landmarks. PLACES.md has the plan.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
 import { avenueLit } from '../lamps.js'
+import { perches, strew } from '../nights.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
 export const row = { fog: [0x131c38, 18, 130], sky: [0x070b1c, 0x283866], key: [0x9db6e8, .9, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0 }
 
 // Over the avenue, nose south-west, fins north-east against the east roofs.
-const HOME = new THREE.Vector3(0, 19, -6), SCALE = 1.375, HEADING = .58
+const HOME = new THREE.Vector3(1, 16.5, -6), SCALE = 1.375, HEADING = .58
 const LENGTH = 16, GIRTH = 6
-const BASKET = new THREE.Vector3(0, 13.4, -6)
+const BASKET = new THREE.Vector3(1, 10.9, -6)
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 
 // Gores, hoop seams, patches, and the dirt that runs down to the belly. u goes round, w nose to tail.
@@ -131,6 +132,28 @@ function band() {
   return mergeGeometries(parts.map(g => g.toNonIndexed()))
 }
 
+// A length of mooring rope that came over a gutter: a slack loop along the wall and one loose end.
+function slackRope() {
+  const run = (points, segments) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => v(...p))), segments, .045, 4)
+  return mergeGeometries([
+    run([[-2.6, .06, -.1], [-2.2, .05, .03], [-1.1, -.85, .06], [.3, -1.25, .05], [1.5, -.6, .06], [2.1, .05, .03], [2.6, .08, -.1]], 36),
+    run([[1.7, .06, .02], [1.9, -.7, .06], [1.75, -1.5, .04], [2.05, -2.15, .05]], 12)
+  ])
+}
+
+// A rag of the envelope, torn off and hanging by its top edge: ragged below, creased all over.
+function shred() {
+  const g = new THREE.PlaneGeometry(1.15, .95, 9, 6).translate(0, -.475, 0), p = g.getAttribute('position')
+  let seed = 23
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), low = -y / .95
+    p.setXYZ(i, x * (1 - .45 * low * low) + (rand() - .5) * .09, y * (1 - .55 * rand() * (low > .8 ? 1 : .15)), .05 + .045 * Math.sin(x * 11 + y * 6) * low + (rand() - .5) * .03)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 // Silver that the gas mantles below can warm: only what faces down takes it.
 function silverSkin(map, belly) {
   const material = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.6, color: 0xc6cedb, roughness: .45, metalness: .6, fog: false })
@@ -147,7 +170,8 @@ export function build(ctx) {
   const group = new THREE.Group()
   const belly = { value: .16 }
   // It takes no fog: the mist lies below it and the moon must pick out its back.
-  const silver = silverSkin(fabric(), belly)
+  const cloth = fabric()
+  const silver = silverSkin(cloth, belly)
   const cord = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: .75, metalness: .35, fog: false })
   const wood = scannedMaterial('timber', { roughness: .8 })
 
@@ -171,24 +195,25 @@ export function build(ctx) {
     new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, .5, 0),
     new THREE.BoxGeometry(2.04, .09, 1.44).translate(0, -.5, 0)
   ]
-  const basket = new THREE.Mesh(mergeGeometries(car), wood)
-  basket.position.copy(BASKET)
-  basket.rotation.y = HEADING
+  // The basket never moves, so its wicker and iron join the other wood and iron of the night.
+  const place = new THREE.Matrix4().makeRotationY(HEADING).setPosition(BASKET)
+  const timbers = car.map(g => g.applyMatrix4(place))
   const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
   for (const x of [-.95, .95]) for (const z of [-.65, .65]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
-  basket.add(new THREE.Mesh(mergeGeometries(iron), cord))
-  const lamp = new THREE.Mesh(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xdfe8ff).multiplyScalar(5), fog: false }))
-  lamp.position.y = -.93
-  const flare = glow(0xdfe8ff)
-  flare.position.copy(lamp.position)
-  flare.scale.setScalar(1.8)
-  basket.add(lamp, flare)
-  group.add(basket)
+  for (const g of iron) g.applyMatrix4(place)
+  // Every flame of the night, the gondola's lens among them, is one mesh with its colour per vertex.
+  const painted = (g, r, gr, b) => {
+    const flat = g.toNonIndexed(), colours = new Float32Array(flat.getAttribute('position').count * 3)
+    for (let i = 0; i < colours.length; i += 3) colours.set([r, gr, b], i)
+    return flat.setAttribute('color', new THREE.BufferAttribute(colours, 3))
+  }
+  const white = new THREE.Color(0xdfe8ff).multiplyScalar(5)
+  const lights = [painted(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(BASKET.x, BASKET.y - .93, BASKET.z), white.r, white.g, white.b)]
 
   // Every rope in one batch: four mooring cables that sag and pull taut, and the basket's rigging.
   const moorings = [
-    { skin: v(-5.2, -1.3, -2.3), roof: v(-8.55, 17.4, -4.5), sag: .55 }, { skin: v(-4.4, -1.2, 2.45), roof: v(8.55, 14.2, -3.8), sag: .7 },
-    { skin: v(4.6, -1.3, -2.1), roof: v(-8.55, 17.5, -14.2), sag: .65 }, { skin: v(4.2, -1.1, 2.2), roof: v(8.55, 17.5, -14.2), sag: .5 }
+    { skin: v(-5.2, -1.3, -2.3), roof: v(-8.5, 14.3, 6.3), sag: .5 }, { skin: v(-4.4, -1.2, 2.45), roof: v(8.5, 14.3, 7.5), sag: .7 },
+    { skin: v(4.6, -1.3, -2.1), roof: v(-8.5, 17.6, -15), sag: .65 }, { skin: v(4.2, -1.1, 2.2), roof: v(8.5, 14.3, -5.5), sag: .5 }
   ]
   const rigging = []
   for (const x of [-4.2, -1.6, 1.2, 3.6]) for (const z of [-1, 1]) {
@@ -196,7 +221,9 @@ export function build(ctx) {
     rigging.push({ skin: v(x, -2.62 * taper, z * 1.45 * taper), foot: v(Math.sign(x) * .95, .55, z * .65) })
   }
   const PIECES = 10
-  const ropes = new THREE.InstancedMesh(unit(), cord, moorings.length * PIECES + rigging.length)
+  // Steel wire, pale enough under the moon to be followed all the way to the roofs.
+  const wire = new THREE.MeshStandardMaterial({ color: 0x9a9ea8, roughness: .38, metalness: .5, emissive: 0x14171f, fog: false })
+  const ropes = new THREE.InstancedMesh(unit(), wire, moorings.length * PIECES + rigging.length)
   ropes.frustumCulled = false
   group.add(ropes)
   const a = v(0, 0, 0), b = v(0, 0, 0), top = v(0, 0, 0), along = v(0, 0, 1), turn = new THREE.Quaternion(), size = v(1, 1, 1), matrix = new THREE.Matrix4()
@@ -216,7 +243,7 @@ export function build(ctx) {
       for (let i = 0; i < PIECES; i++, n++) {
         hang(from, m.roof, i / PIECES, sag)
         hang(to, m.roof, (i + 1) / PIECES, sag)
-        span(n, from, to, .045)
+        span(n, from, to, .075)
       }
     }
     for (const r of rigging) {
@@ -232,20 +259,27 @@ export function build(ctx) {
   const rungs = []
   for (const z of [-.19, .19]) rungs.push(new THREE.BoxGeometry(.045, 3.6, .035).translate(6.43, 1.8, 4.9 + z))
   for (let i = 0; i < 11; i++) rungs.push(new THREE.CylinderGeometry(.018, .018, .38, 6).rotateX(Math.PI / 2).translate(6.43, .28 + i * .31, 4.9))
-  const ladder = new THREE.Mesh(mergeGeometries(rungs), wood)
-  ladder.castShadow = ladder.receiveShadow = true
-  group.add(ladder)
+  const timber = new THREE.Mesh(mergeGeometries([...timbers, ...rungs]), wood)
+  timber.castShadow = timber.receiveShadow = true
+  group.add(timber)
 
   // Hurricane lamps hung at the doors, flush to the walls.
   const doors = [[-8.45, 13.85, 1], [-8.45, 18.05, 1], [8.45, 12.95, -1]]
-  const flames = new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .055, .12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2, .8) }), doors.length)
-  const frames = []
-  for (const [i, [x, z]] of doors.entries()) {
-    flames.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 2.02, z))
-    frames.push(new THREE.ConeGeometry(.095, .09, 10).translate(x, 2.14, z), new THREE.CylinderGeometry(.08, .08, .04, 10).translate(x, 1.94, z),
+  for (const [x, z] of doors) {
+    lights.push(painted(new THREE.CylinderGeometry(.045, .055, .12, 10).translate(x, 2.02, z), 3.4, 2, .8))
+    iron.push(new THREE.ConeGeometry(.095, .09, 10).translate(x, 2.14, z), new THREE.CylinderGeometry(.08, .08, .04, 10).translate(x, 1.94, z),
       new THREE.TorusGeometry(.07, .007, 4, 12).translate(x, 2.23, z))
   }
-  group.add(flames, new THREE.Mesh(mergeGeometries(frames), cord))
+  group.add(new THREE.Mesh(mergeGeometries(lights), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), new THREE.Mesh(mergeGeometries(iron), cord))
+
+  // What it dragged off on its way down, all over town: rope slack across the gutters, and rags of
+  // its silver skin caught on gutters and lamp posts. Flat on the walls or well overhead.
+  const roofs = perches(ctx.boxes, { gutters: true, every: 7, chance: .75, seed: 5 })
+  const posts = []
+  for (const x of [-6.65, 6.65]) for (const z of [-25, -10, 4.9, 21.6]) posts.push({ x: x - Math.sign(x) * .2, y: 4.65, z, nx: -Math.sign(x), nz: 0 })
+  strew(group, roofs.filter((_, i) => i % 2), slackRope(), new THREE.MeshStandardMaterial({ color: 0x9a8862, roughness: .9 }), { lift: .06, size: [.8, 1.2] })
+  strew(group, [...roofs.filter((_, i) => i % 2 === 0), ...posts], shred(),
+    new THREE.MeshStandardMaterial({ map: cloth, color: 0xc6cedb, roughness: .42, metalness: .45, side: THREE.DoubleSide }), { lift: .05, tilt: .3, size: [.75, 1.25] })
   ctx.night.addLamps(doors.map(([x, z, out]) => ({ x: x + out * .1, y: 2.02, z, color: [26, 14, 5], radius: 6, soft: .3, mark: 'wednesday-doors' })))
 
   // Every ten seconds or so the upper fin drags on a chimney and grit comes down the east wall.
@@ -255,7 +289,7 @@ export function build(ctx) {
   dust.frustumCulled = false
   group.add(dust)
 
-  const aim = v(0, 0, -32), at = v(0, 0, 0)
+  const aim = v(0, 0, -39), at = v(0, 0, 0)
   let last = null, litAt = -10, was = true
   function update(time) {
     const step = last === null ? 0 : Math.min(.1, Math.max(0, time - last))

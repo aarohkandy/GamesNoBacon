@@ -157,7 +157,7 @@ const setts = /* glsl */`
     vec3 heightRough = texture2D(settRough,settUV).rgb;
     high = heightRough.r;
     // Where water gathers: the low ground of the street, in the ruts and against the kerbs.
-    float level = smoothstep(.5,.78,rainfall+.12*(wide-.5))*.78;
+    float level = smoothstep(.45,.72,rainfall+.2*(wide-.5))*.86;
     puddle = smoothstep(-.015,.05,level-high);
     float joint = 1.-smoothstep(.18,.46,high);
     float filled = joint*soaked;
@@ -180,6 +180,11 @@ const setts = /* glsl */`
     // Crowns polished by feet and wet catch a little of the street; standing water catches all of it.
     sheen = .015 + .16*soaked*smoothstep(.55,.95,high) + .3*filled + .2*edge + .9*puddle;
   }
+`
+// The ship: welds, rivet rows and dents of the steel underfoot, at the walls' own true size.
+const plates = /* glsl */`
+  vec2 dent = texture2D(deckPlate,floorXZ/3.1+vec2(.13,.41)).rg*2.-1.;
+  bumps += dent*.9*(1.-.8*puddle);
 `
 const wetLight = /* glsl */`
   if(deckBlend>0. && deckClip.w>.05){
@@ -231,7 +236,7 @@ const glints = /* glsl */`
     }
     // The joints between the stones break it up.
     float stones=1.-.85*smoothstep(.12,.5,length(settBump))*(1.-puddle);
-    outgoingLight+=hue/max(glint,1e-4)*min(glint,1.)*.19*stones*(.12+.88*max(puddle,soaked*.55))*(.3+1.4*aggregate.a);
+    outgoingLight+=hue/max(glint,1e-4)*min(glint,1.)*.19*stones*(.12+.88*max(puddle,soaked*(deckSoft<.5?.55:.3)))*(.3+1.4*aggregate.a);
   }
 `
 
@@ -253,6 +258,7 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     uniforms.deckTints=deckTints
     Object.assign(uniforms,{settColor:{value:scan.map},settNormal:{value:scan.normalMap},settRough:{value:scan.roughnessMap}})
   }
+  else uniforms.deckPlate={value:textured('iron').normalMap}
   material.onBeforeCompile = program => {
     Object.assign(program.uniforms,uniforms)
     program.vertexShader = vary+'uniform mat4 deckProject;\n'+program.vertexShader
@@ -266,8 +272,8 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
       uniform float deckBlend,deckTime,deckSoft;
-    `+(city?'uniform sampler2D settColor,settNormal,settRough;\nuniform vec4 deckGlints[6];\nuniform vec3 deckTints[6];\n':'')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\n'+materialMask+(city?setts:''))
+    `+(city?'uniform sampler2D settColor,settNormal,settRough;\nuniform vec4 deckGlints[6];\nuniform vec3 deckTints[6];\n':'uniform sampler2D deckPlate;\n')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\n'+materialMask+(city?setts:plates))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         normal=normalize(normal + mat3(viewMatrix)*vec3(bumps.x,0.,bumps.y));

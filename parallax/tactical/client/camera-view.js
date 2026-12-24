@@ -191,6 +191,7 @@ const STYLE = `
 #cam-mirror .why{display:grid;gap:7px;max-width:270px;padding:9px 13px 10px;border-radius:3px;background:rgba(${NIGHT},.88);font-size:15px;line-height:1.35;opacity:0;transition:opacity .3s}
 #cam-mirror.lost .why{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);width:max-content;max-width:min(88vw,620px);padding:16px 28px;text-align:center;font-size:clamp(20px,2vw,28px);border:1px solid rgb(${AMBER})}
 #cam-mirror .why.on{opacity:1}
+#cam-mirror.away canvas{opacity:.3}
 #cam-mirror .why i{height:6px;background:#f4efe322;border-radius:2px;overflow:hidden}
 #cam-mirror .why b{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER})}
 @media (max-height:520px){#cam-mirror{bottom:8px}}
@@ -551,7 +552,7 @@ export function createMirror(source, root = document.body) {
   const advise = createAdvice()
   const meter = lightMeter(video, 900)
   const fresh = createFresh()
-  let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = ''
+  let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = '', goneAt = -1
   const thrown = { left: null, right: null }
   const stop = source.listen?.(events => {
     const now = performance.now()
@@ -581,14 +582,19 @@ export function createMirror(source, root = document.body) {
       }
       // a reason already put right is not why the hands go next time
       if (line || present) reason = line
-      const words = lost ? back > 0 ? 'Hold still. Finding you again.' : reason || 'Hold your hands up to the camera.' : line
+      // the camera itself has gone: said large for a few seconds, then quietly in the corner until it is back
+      if (!source.away) goneAt = -1
+      else if (goneAt < 0) goneAt = t
+      box.classList.toggle('away', goneAt >= 0)
+      if (goneAt >= 0) lost = false
+      const words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || 'Hold your hands up to the camera.' : line
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''
       why.classList.toggle('on', !!words)
       fill.parentElement.style.display = lost && back > 0 ? '' : 'none'
       fill.style.transform = `scaleX(${clamp(back / 700)})`
-      box.classList.toggle('lost', lost)
+      box.classList.toggle('lost', lost || goneAt >= 0 && t - goneAt < 6000)
       if (box.classList.contains('off') || !video.videoWidth) return
 
       const shape = video.videoWidth / video.videoHeight

@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLens } from './kit/lens.js';
-import { createActor, direct } from './cast.js';
+import { createActor, direct, rainOn } from './cast.js';
 import { partnerOf, turnToward } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
@@ -16,14 +16,18 @@ import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { offerTarget, clearOfFaces } from './prompt.js';
 import { places, canStand, slide, walkUI } from './walk.js';
+import { createStride } from './stride.js';
 import { createLantern } from '../lantern-model.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { createLookLight } from './kit/skin.js';
+import { holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
 import { endings } from './endings.js';
 
 const damp = T.MathUtils.damp;
+// how hard the two helper lamps still follow her on foot: the lane's lamps and her lantern do the rest
+const KEY = 2, RIM = 2.5;
 // A set still being built, or one that failed, borrows its neighbour.
 const borrow = {lane:'quay', kitchen:'wheelhouse', stairs:'market', quay:'deck', wheelhouse:'deck', memory:'deck', vault:'office', ward:'office', office:'wheelhouse', tower:'wheelhouse', sump:'deck', heights:'deck', market:'quay'};
 // Where each person stands in the sets that already have marks. Elsewhere an anchor
@@ -276,6 +280,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (!actor) return null;
       }
       actor.name = who;
+      litEyes(actor.root);
       wardrobe(actor, set.name, who);
       actor.root.visible = false;
       set.actors[who] = actor;
@@ -649,17 +654,21 @@ export function createFilm(host, {quality = 'high'} = {}) {
       power *= 1 + flare.add * beats * Math.max(0, 1 - Math.max(0, since - .45 * flare.count) / 1.5);
     }
     // the wheelhouse lamp hangs over their heads and put a white shine on both crowns: always half there
+    const lamplit = walking ? null : shot?.lamplit;
     const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
     set.data.update?.(time, dt, camera);
+    set.data.face?.(set.actors.mara);
     // the tower's city swells with the voice that is speaking: the take's own loudness, 60 values a second
     set.data.voice?.(voice?.env && !voice.audio.paused && !voice.audio.ended ? voice.env[Math.floor(voice.audio.currentTime * 60)] || 0 : 0);
     if (!walking) acts.update(current, dt, time);
-    // update() sets every practical from its base each frame, so this does not compound
-    if (dim < 1) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
+    // update() sets every practical from its base each frame, so this does not compound.
+    // In a picture of a face its own lamp stays up and the ones in front of it go down (facelight.js).
+    holdLamps(set, lamplit);
+    if (dim < 1 && !lamplit) for (const {light:lamp} of set.data.practicals ?? []) if (lamp) lamp.intensity *= dim;
     // the wheelhouse's own warm key at full strength burned nose tips and lips orange in close-ups
     const own = set.data.closeKey;
-    if (own) own.light.intensity = own.base * (dim < 1 ? .6 : 1);
+    if (own && !lamplit) own.light.intensity = own.base * (dim < 1 ? .6 : 1);
     // the gate nine years ago is silhouettes; lift it so it never reads as an empty black card
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
     if (set.data.lean) lamps(set);
@@ -683,6 +692,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       settling = 2;
       canvas.animate?.([{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
       current = set;
+      rainOn(set.name); // how wet the people here are
     }
     canvas.style.visibility = 'visible';
   }
@@ -1059,7 +1069,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       let heading = 0, yaw = 0, ready = false, stopped = false, drag = null, near = null, spoken = null, finished = false;
       const seen = new Set();
       const ui = walkUI(container, {onSkip:() => finish(), onUse:() => use()});
-      let opened = null;
+      let opened = null, body = null;
       const finish = () => { if (!finished) { finished = true; onDone(); } };
       function speak(entry) {
         const [who, words] = entry.lines[entry.index];
@@ -1088,23 +1098,25 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const ahead = (has('w', 'arrowup') ? 1 : 0) - (has('s', 'arrowdown') ? 1 : 0);
         const right = (has('d', 'arrowright') ? 1 : 0) - (has('a', 'arrowleft') ? 1 : 0);
         const moving = Boolean(ahead || right);
-        const speed = moving ? (has('shift') ? 2.7 : 1.35) : 0;
+        // the lantern she is bringing home hangs from her hand (stride.js)
+        body ??= createStride(mara, set.data.lantern);
+        const want = moving ? yaw + Math.atan2(-right, ahead) : heading;
+        const [px, pz] = slide(set.data.walk, position.x, position.z, Math.sin(want) * .05, Math.cos(want) * .05);
+        const open = Math.hypot(px - position.x, pz - position.z) > .01; // against a wall she stands
+        const speed = body.pace(moving && open ? (has('shift') ? 2.7 : 1.25) : 0, dt);
         if (moving) {
-          const want = yaw + Math.atan2(-right, ahead);
           const turn = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
           heading += turn * Math.min(1, dt * 9);
-          const [x, z] = slide(set.data.walk, position.x, position.z, Math.sin(want) * speed * dt, Math.cos(want) * speed * dt);
-          position.set(x, position.y, z);
           // the camera drifts round behind her, never while she walks towards it
           if (ahead > 0 && !drag) yaw += Math.atan2(Math.sin(heading - yaw), Math.cos(heading - yaw)) * Math.min(1, dt * .9);
         }
+        if (speed > 0) {
+          const [x, z] = slide(set.data.walk, position.x, position.z, Math.sin(want) * speed * dt, Math.cos(want) * speed * dt);
+          position.set(x, position.y, z);
+        }
         mara.place(position, heading);
-        // the lantern she is bringing home, carried at her side
-        const lamp = set.data.lantern, side = Math.sin(time * 5) * (moving ? .015 : 0);
-        lamp.position.set(position.x - Math.cos(heading) * .3, position.y + .62 + side, position.z + Math.sin(heading) * .3);
-        lamp.rotation.y = heading + Math.PI;
+        body.update(dt, position, heading);
         onStep?.(camera, position, dt);
-        mara.play(speed > 2 ? 'run' : moving ? 'walk' : 'idle', speed > 2 ? speed / 2.9 : moving ? speed / 1.3 : 1);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         camTarget.set(position.x - fz * .42 + fx * .5, position.y + 1.42, position.z + fx * .42 + fz * .5);
         tmp.set(position.x - fz * .72 - fx * 2.25, position.y + 1.78, position.z + fx * .72 - fz * 2.25);
@@ -1119,10 +1131,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
         const head = mara.head(tmp2.set(0, 0, 0));
         set.key.position.set(head.x + fz * 1.6 - fx * .4, head.y + 1.1, head.z - fx * 1.6 - fz * .4);
         set.key.target.position.copy(head).y -= .5;
-        set.key.intensity = 9;
+        set.key.intensity = KEY;
         set.rim.position.set(head.x - fz * 1.2 + fx * 1.6, head.y + .9, head.z + fx * 1.2 + fz * 1.6);
         set.rim.target.position.copy(head).y -= .3;
-        set.rim.intensity = 11;
+        set.rim.intensity = RIM;
         near = null;
         let best = 1;
         for (const place of places) {
@@ -1203,6 +1215,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
         destroy() {
           signal.abort();
           walking = null;
+          body?.dispose();
+          body = null;
           ui.destroy();
           delete canvas.dataset.walk;
           resize();

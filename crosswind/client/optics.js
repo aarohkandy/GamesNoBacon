@@ -109,7 +109,12 @@ const develop = /* glsl */ `
     color *= mix(vec3(.89,.962,1.075),vec3(1.03,1.,.98),smoothstep(.055,.62,luma));
     vec2 edge = st - .5;
     color *= 1. - .42*dot(edge,edge);
-    gl_FragColor = vec4(max(color*balance,vec3(0.)),1.);
+    color = max(color*balance,vec3(0.));
+    // The film's toe. ACES sends anything darker than a wall between two lamps to plain black, brick
+    // and all. This multiplies only the darkest values, so nothing is filled in: black stays black,
+    // and lamp light and mid tones are untouched.
+    color *= 1. + .7 * (1. - smoothstep(0., .045, dot(color,vec3(.2126,.7152,.0722)) * toneMappingExposure / .6));
+    gl_FragColor = vec4(color,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb += (hash(gl_FragCoord.xy + fract(clockTime)*123.) - .5) * .009;

@@ -9,7 +9,7 @@ import { buildStreetProps } from './streetprops.js'
 import { buildRailControls } from './rail-controls.js'
 import { buildLamps, avenueLit, lampRank } from './lamps.js'
 import { lampGrid } from './lamp-grid.js'
-import { skyVolume } from './sky-volume.js'
+import { skyVolume, storedPicture, takePicture } from './sky-volume.js'
 import { lightBeam } from './light-beam.js'
 import { DOORS, KINDS, MAPS, PENDANTS, kelvin, lampsFor } from './light-table.js'
 import { night } from './nights.js'
@@ -20,7 +20,7 @@ import { applyBake, loadBake } from './baked.js'
 import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
-import { breathe, compileAll, drawInParts } from './loading.js'
+import { breathe } from './loading.js'
 
 export async function stageStorm(renderer, scene, camera, overlay, key, _hemisphere, _fill, quality, progress = (_done, _doing) => {}) {
   renderer.toneMapping = THREE.AgXToneMapping
@@ -282,36 +282,16 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   update(0, camera)
   progress(.08, 'mixing the paint')
   await breathe()
-  // The city's own reflection, once, from beside the tram line: glass, wet stone and steel catch the
-  // lit windows and flames. It gives no diffuse light (light-rig.js): that is the probes' work.
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const blank = pmrem.fromScene(new THREE.Scene(), 0, .12, 220, { size: 256 })
-  scene.environment = overlay.environment = blank.texture
-  scene.environmentIntensity = overlay.environmentIntensity = 0
-  pools(scene)
-  // Stand-ins for the lamps built after the arena, so that the city is compiled once for the probe
-  // and the match alike.
-  const unlit = Array.from({ length: 3 }, () => new THREE.PointLight(0, 0))
-  scene.add(...unlit)
-  // Half float and no multisampling: what the probe and the puddle mirror draw into.
-  const half = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType })
-  await compileAll(renderer, scene, camera, half, part => progress(.08 + .1 * part, 'mixing the paint'))
-  await drawInParts([scene], () => {
-    renderer.setRenderTarget(half)
-    renderer.render(scene, camera)
-    renderer.setRenderTarget(null)
-  }, part => progress(.18 + .1 * part, 'mixing the paint'))
-  half.dispose()
-  const probe = pmrem.fromScene(scene, 0, .12, 220, { size: 256, position: new THREE.Vector3(0, 2.25, 22) })
-  pmrem.dispose()
-  scene.remove(...unlit)
-  scene.environment = overlay.environment = probe.texture
-  blank.dispose()
+  // The city's own reflection, taken once by the baker from beside the tram line: glass, wet stone and
+  // steel catch the lit windows and flames. It gives no diffuse light (light-rig.js): that is the probes'
+  // work. Drawn here instead, it made every material link twice over, seconds of the loading screen.
+  scene.environment = overlay.environment = await storedPicture('/light/storm-probe.bin')
   console.info('Blackwater lamps', lamps_.count, 'in the grid,', lamps_.dropped, 'crowded out')
   // The baker (scripts/bake-gi.js) reads the street and its lamps from here.
   if (new URLSearchParams(location.search).has('lights')) {
     /** @type {any} */ (globalThis).__lights = {
       map: 'storm', scene, rooms,
+      picture: takePicture(renderer, scene, new THREE.Vector3(0, 2.25, 22)),
       lamps: [...list.map((l, i) => ({ ...l, group: hung.includes(i) ? 'lantern' : moving.has(i) ? 'avenue' : 'steady' })),
         ...lampsFor('storm', fires.map((f, i) => ({ id: 'fire-' + (i + 1), kind: 'fire', at: [f.x, f.y + .98, f.z], scale: f.size * f.size, group: 'fire' })))]
     }

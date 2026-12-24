@@ -190,10 +190,21 @@ export function createActs({camera, canvas, lens, motion}) {
     act.shown += (act.p - act.shown) * Math.min(1, dt * 12);
     const k = act.shown, come = motion() ? smooth(act.age / (act.held ? .45 : .9)) : 1;
     if (act.held) return holding(set, k, come);
+    for (const [who] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = false;
     if (world === 'walk') { // a few hurried steps toward it
       act.base ??= camera.position.clone();
       camera.getWorldDirection(aimed).setY(0).normalize();
-      camera.position.copy(act.base).addScaledVector(aimed, 1.5 * smooth(k));
+      if (act.reach === undefined) { // never into anybody
+        act.reach = 1.3;
+        for (const actor of Object.values(set.actors)) {
+          if (!actor.root.visible) continue;
+          actor.head(tmp).sub(act.base);
+          const along = tmp.dot(aimed);
+          if (along > 0 && Math.abs(tmp.x * aimed.z - tmp.z * aimed.x) < along * .7) act.reach = Math.min(act.reach, Math.max(0, along - 1.7));
+        }
+      }
+      camera.position.copy(act.base).addScaledVector(aimed, act.reach * smooth(k));
+      camera.fov = act.fov * (1 - .14 * smooth(k)); // and the eyes fix on it
       if (motion()) camera.position.y += Math.abs(Math.sin(k * Math.PI * 5)) * .035;
     } else if (!act.offer && view && thing(set, target, spot)) {
       from.copy(spot).add(tmp.fromArray(world === 'together' ? [0, .35, 2.7] : view));
@@ -305,6 +316,9 @@ export function createActs({camera, canvas, lens, motion}) {
   /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
   function start(current, want) {
     clearAct();
+    // the real one is in this room: the hand goes to it
+    const real = want.anchor && current.data.anchors[want.anchor];
+    if (real) want = {...want, target:want.anchor, prop:undefined};
     let held = null;
     if (want.prop === 'clasp') {
       const {who = 'sil', from = [-1.7, .6]} = want.opts ?? {};
@@ -322,7 +336,7 @@ export function createActs({camera, canvas, lens, motion}) {
     if (want.prop === 'lantern') current.scene.traverse(o => {
       if (o.visible && o.name === 'Afterlight · Oda Venn' && !within(o, held.holder) && !within(o, current.things.swatch)) doubles.push(o);
     });
-    const gone = held && !want.offer ? [HANDS[current.name] ?? 'mara', ...(held.clasp ? [held.who] : [])] : [];
+    const gone = (held || real) && !want.offer ? [HANDS[current.name] ?? 'mara', ...(held?.clasp ? [held.who] : [])] : [];
     const hidden = gone.filter(who => current.actors[who]).map(who => [who, current.actors[who].root.visible]);
     const now = act = {...want, held, doubles, hidden, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, at:new T.Vector3(), rest:new T.Vector3()};
     // an offer with nothing to offer is not made

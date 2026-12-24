@@ -1,7 +1,8 @@
+import * as THREE from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxes } from '../shared/ridge.js'
-import { lampField, indoors, rooms } from '../client/ridge-light.js'
+import { lampField, lightRooms, indoors, rooms } from '../client/ridge-light.js'
 import { bootSheet, lanes, rutSheet, tracks } from '../client/ridge-snow.js'
 
 const inside = (b, x, z, margin) => Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin
@@ -19,18 +20,23 @@ test('Every lamp hangs or stands in its own room, clear of the cargo', () => {
     }
   }
   assert.ok(!indoors(0, 1, 20) && !indoors(-23, 1, -10), 'the open yard and cableway stay under the sky')
-  const { tables, field } = lampField(true)
+  const { tables, field, data, lamps: held, list } = lampField(true)
   assert.ok(!(tables + field).includes('NaN') && !(tables + field).includes('undefined'))
   // One copy of the lighting model however many lamps there are: a copy per lamp
   // made shaders so large that the graphics context was lost.
   assert.equal(field.match(/RE_Direct\(/g).length, 1)
   const total = rooms.reduce((n, r) => n + r.lamps.length, 0)
-  assert.ok(tables.includes(`vec4 frostLampAt[${total}]`))
+  assert.equal(held, total)
+  assert.ok(data.every(Number.isFinite) && data.length % (128 * 4) === 0)
+  assert.ok(list.every(i => i >= 0 && i < held))
+  // The lamps are data: no number about any one of them is written into the program.
+  assert.ok(tables.includes('uniform highp sampler2D frostData'))
+  assert.equal(lampField(true, [{ kind: 'lantern', x: -30, y: 4, z: -30, power: 1, range: 5 }]).tables, tables)
   assert.ok(tables.includes('frostBlock(') && field.includes('frostBlock('))
   // Outdoors a lamp is listed only in the ground cells it can reach.
   const lamp = { kind: 'lantern', x: -30, y: 4, z: -30, power: 1, range: 5 }
-  const [, listed] = /int frostList\[\d+\] = int\[\d+\]\(([^)]*)\)/.exec(lampField(false, [lamp]).tables)
-  const outdoor = listed.split(', ').filter(i => i === '0').length
+  const listed = lampField(false, [lamp]).list
+  const outdoor = listed.filter(i => i === 0).length
   assert.ok(outdoor > 0 && outdoor <= 4, 'listed in ' + outdoor + ' cells')
   const flat = lampField(false)
   assert.ok(!(flat.tables + flat.field).includes('frostBlock('))
@@ -64,5 +70,14 @@ test('Snow sheets are sized by quality and wrap without a seam in height', () =>
     assert.ok(covered > height * 8 && covered < width * height * .4, kind + ' ' + covered)
     // The verges are clear, so a ribbon has no hard edge.
     for (let y = 0; y < height; y += 17) assert.ok(data[y * width * 4 + 3] < 20)
+  }
+})
+
+test('The lamp code starts on its own line, with cover shadows or without', () => {
+  for (const low of [true, false]) {
+    lightRooms(low)
+    for (const chunk of [THREE.ShaderChunk.lights_pars_begin, THREE.ShaderChunk.lights_fragment_begin]) {
+      assert.doesNotMatch(chunk, /#(endif|else)[ \t]*[^ \t\n/]/, 'a directive runs into the next line at low=' + low)
+    }
   }
 })

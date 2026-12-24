@@ -227,6 +227,12 @@ export default async function tower(kit) {
   batch.add('onAir', new T.SphereGeometry(.045, 20, 14), { p: [air[0], y + .155, air[2]], s: [1, 1.25, 1] });
   for (let i = 0; i < 4; i++) batch.add('iron', new T.TorusGeometry(.058, .003, 5, 28), { p: [air[0], y + .155, air[2]], r: [0, i * PI / 4, 0], s: [1, 1.2, 1] });
   batch.add('iron', cyl(.02, .02, .016, 10), { p: [air[0], y + .228, air[2]] });
+  // The lamp's edge on her: a red light just past her face as the lens sees it, so brow, nose, lips and hand
+  // carry one clear line and the rest of her stays dark. It follows the ON AIR lamp's own strength.
+  const edge = new T.PointLight(0xff1a0c, 0, 1.5, 2);
+  group.add(edge);
+  let face = null;
+  const head = V(), away = V();
   const red = new T.PointLight(0xff1008, 3, 2.5, 2);
   red.position.set(air[0] - .08, y + .2, air[2] + .12);
   group.add(red);
@@ -313,7 +319,7 @@ export default async function tower(kit) {
     background: new T.Color(0x0d141c),
     exposure: 1.15,
     envIntensity: .18,
-    rig: { key: .12, rim: .45, look: .35 },
+    rig: { key: .05, rim: .3, look: .1 }, // the film's own warm lights stay low: the lamp is red
     envAt: [0, 1.6, .3],
     mirrors: [],
     hide: [water, rain, glazing],
@@ -357,6 +363,7 @@ export default async function tower(kit) {
   // The answer. Reach 0..100 is the whole port (metres of the plan; 125 takes the last of the horizon).
   set.answer = (from, to, seconds = 8) => city.answer(from, to, seconds);
   set.voice = level => { city.hear(level); };
+  set.face = actor => { face = actor; };
   const write = set.write;
   set.write = (entries, node) => {
     if (node?.id === 'spire-entry') city.answer(0, 0, 0); // a new night in the tower: nobody has spoken yet
@@ -378,6 +385,15 @@ export default async function tower(kit) {
     time.value = t;
     hung.forEach((pivot, i) => { pivot.rotation.z = Math.sin(t * (1.1 + i * .23) + i * 2) * .035; pivot.rotation.x = Math.sin(t * .8 + i) * .02; });
     stage.tick(dt, camera);
+    edge.intensity = 0;
+    if (dark && face?.root.visible && camera) {
+      face.head(head);
+      const yaw = face.root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      away.subVectors(head, camera.position).setY(0).normalize();
+      // beyond her and ahead of her nose, a little below: where the lamp on the desk would catch a profile
+      edge.position.set(head.x + away.x * .34 + fx * .42, head.y - .16, head.z + away.z * .34 + fz * .42);
+      edge.intensity = 1.5 * Math.min(1.2, red.color.r);
+    }
   };
   set.light('night');
   return set;

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { NOISE } from './meridian-stone.js'
 import { DAWN } from './meridian-dawn.js'
 
-export const RING = 230, RING_AT = Object.freeze([0, 8, -420])
+export const RING = 230, RING_AT = Object.freeze([-85, 6, -420])
 
 // How far up the arch a point is (0 at the sea, 1 at the crown), in 45 steps a side, and whether it is lit.
 export const ARCH = `

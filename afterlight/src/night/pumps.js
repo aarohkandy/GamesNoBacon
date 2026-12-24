@@ -14,11 +14,11 @@ const HAND = '"Bradley Hand", "Segoe Print", cursive';
 // camera: [position, look, vertical fov]
 const SHOT = {
   wide:  [[-.35, .95, 4.1], [-.9, 1.35, -2.6], 38],
-  take:  [[-.78, 1.5, -.08], [-1.66, 1.08, -1.12], 34],
+  take:  [[-1.2, 1.9, -.02], [-1.66, 1.14, -1.1], 40],     // over her shoulder: his head, both their hands
   bench: [[-1.45, 1.6, 1.3], [-2.75, .72, -.5], 40],
   wheel: [[-.2, 1.15, 3], [-.25, 1.55, -3], 40],
-  teo:   [[-2.35, 1.55, -.1], [-1.3, 1.42, -.98], 30],
-  count: [[-.82, 1.52, -.12], [-1.68, 1.2, -1.12], 33],
+  teo:   [[-2.35, 1.68, .15], [-1.35, 1.45, -.95], 32],    // past her cap to him
+  count: [[-1.2, 1.86, -.12], [-1.67, 1.14, -1.1], 38],
   coda:  [[.3, 1.05, 2.3], [-1.35, 1.35, -1.6], 36],
 };
 
@@ -584,7 +584,7 @@ async function look(ctx, {set, art, mara, teo, hands, cam, head, stand, setLight
     atWheel();
     hands.mara.left = hands.mara.right = null;
     hands.teo.right = rim(-.45);
-    stand(mara, -1.9, -.55, -1.27, -.93);
+    stand(mara, -2.2, -.45, -1.27, -.93);
     set.looks.mara = head(teo);
     set.looks.teo = V(R.x, R.y - .1, R.z);
     setLight({p:V(-1.3, 1.65, -.45), power:.6, distance:3});

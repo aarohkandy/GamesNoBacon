@@ -113,7 +113,7 @@ function serverInfo() {
 }
 
 function play(opts) {
-  if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
+  if (!renderer) throw new Error('The street did not load, so no match can start. Press Try again.')
   connecting = true
   settings(opts)
   audio.unlock().catch(err => console.warn('Game audio unavailable.', err))

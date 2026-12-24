@@ -174,7 +174,7 @@ export function createAisle({ x = 0, z0 = -3, z1 = -23, time = { value: 0 }, own
   file(back, small, glass, 'far lantern flames');
   // the polished floor gives them back
   file(front, chimney, below, 'flames in the floor', true);
-  file(front, cage, brass, 'cages in the floor', true);
+  file(front, plain, brass, 'cages in the floor', true);
 
   // soft bloom in the dusty air round the front file
   const halo = own(canvas(64, 64, (g, w) => {

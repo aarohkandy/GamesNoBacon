@@ -1,3 +1,4 @@
+import './lamp-loop.js' // first: every shader in the game is written from what it changes
 import { createMotionBudget } from './frame-budget.js'
 import { createPractice } from './practice.js'
 import { createQuickKit } from './quick-kit.js'
@@ -821,7 +822,8 @@ let lapAt = 0
 function lap(part) {
   const now = performance.now()
   loadTimes[part] = Number(((now - lapAt) / 1000).toFixed(2))
-  /** @type {any} */ (window).__lap?.(part) // the loading trace (round2/leads/parallax/sweep/load.mjs)
+  const trace = /** @type {any} */ (window).__lap // round2/leads/parallax/sweep/load.mjs
+  trace?.(part)
   lapAt = now
 }
 async function boot() {

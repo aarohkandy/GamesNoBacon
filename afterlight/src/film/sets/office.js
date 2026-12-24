@@ -69,7 +69,7 @@ export default async function office(kit, name = 'office') {
     baths = await createBaths(kit, batch, group, { time, lamp });
   } else {
     anchors = desk(kit, batch, group, r, lamp, office_);
-    furniture(kit, batch, group, models, r, vault);
+    furniture(kit, batch, group, models, r, vault, ward);
     if (vault) {
       // the clerk's white lamp: it shapes their hands and the side of their face
       const clerk = clerkLamp([.76, DESK, -.08], kit.own);
@@ -603,7 +603,7 @@ function chair(batch, x, z, turn, mended) {
 }
 
 // Shelves, cabinet, coat, wall things and floor clutter round the desk.
-function furniture(kit, batch, group, models, r, vault) {
+function furniture(kit, batch, group, models, r, vault, ward) {
   chair(batch, -.28, -1.45, .25, true);
   chair(batch, 2.05, 1.7, -PI / 2 + .3, false);
   // Ledger shelves on the right wall.

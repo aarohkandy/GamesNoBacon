@@ -335,7 +335,7 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
     return pods
   }
   return { draw, walk, warm, precompile, settle, pace, world: { scene, camera, overlay, flash }, shot, settings, limit, conserve, practice, stats:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-    width:canvas.width,height:canvas.height,scale:frame.scale,quality:currentQuality,conserving:reduced}) }
+    width:canvas.width,height:canvas.height,scale:frame.scale,gpu:timer.ms,quality:currentQuality,conserving:reduced}) }
 }
 
 // Smooth remote motion between 30 Hz snapshots without delaying local look.

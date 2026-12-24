@@ -20,7 +20,7 @@ const ranges = {
   brick_wall_10: [.45, .90], large_sandstone_blocks: [.40, .85], painted_plaster_wall: [.55, .95],
   concrete_pavement: [.20, .70], brown_planks_03: [.35, .80], distressed_painted_planks: [.45, .85],
   roof_slates_02: [.20, .60], rusty_metal_02: [.22, .65], green_metal_rust: [.48, .80],
-  hessian_230: [.65, 1], cobblestone_floor_08: [.16, .50]
+  hessian_230: [.65, 1], cobblestone_floor_08: [.27, .56]
 }
 // The colour maps of the painted scans are grey wear at this brightness: the paint is the caller's
 // colour. Without one, the paint is what was scanned.

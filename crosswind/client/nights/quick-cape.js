@@ -10,6 +10,8 @@ import { capeSun } from '../arena-light.js'
 import { seaLevel } from '../scenery-coast.js'
 import { scanMaps } from '../materials.js'
 import { Bag, noise, stream, weatherRow } from './quick-kit.js'
+import { KIND, dice, groundSpots, litter, lowSolids } from './quick-street.js'
+import { perches } from '../nights.js'
 
 export const row = {
   fog: [0xb3c9de, 60, 480], sky: [0x3a68a8, 0xc6d9ea], key: [0xfff0d8, 3.2], rain: 0
@@ -24,6 +26,10 @@ const tar = 0x1c1a17, iron = 0x26282a, spar = 0xa8834f, black = 0x15171a, white 
 export const berth = { x: -55.5, z: -1, heading: Math.PI + .08, run: 28 }
 // The builder below draws her in its own metres; she stands this much bigger (masthead near 50 m).
 const SCALE = v3(1.5, 1.45, 1.5)
+// She rides high, light in the water: the whole of her stands this far (in the world) above where
+// her drawing has its waterline, and the drawing runs on down below it.
+const LIFT = 3.4
+const WATERLINE = -LIFT / 1.45
 function v3(x, y, z) { return new THREE.Vector3(x, y, z) }
 // The yards are braced to a wind over the starboard quarter. This is the way the canvas bellies,
 // in the ship's own frame (x athwartships, +z forward): the town sees her starboard side.
@@ -49,8 +55,9 @@ export function beamAt(z) {
 
 // Cross-section from under the water to the rail: [share of half breadth, height, or height
 // measured down from the deck when negative]. Black topsides, the bulwark a white band 1.1 m deep.
-const strakes = [[.8, -.7], [.9, 0], [.955, .5], [.958, .56], [.99, 1.5], [1.02, -2.2], [1.02, -1.1], [1.0, -.08], [1.015, -.02], [1.0, .05], [.985, .8], [.99, .86], [1.01, 1.12]]
-const paint = [0x50231c, 0x6a2c22, 0x6a2c22, black, black, black, black, black, black, white, white, black, teak]
+const strakes = [[.45, -4.8], [.85, -3.8], [.94, -2.7], [.955, -2.2], [.96, -1.9], [.99, 1.5], [1.02, -2.2], [1.02, -1.1], [1.0, -.08], [1.015, -.02], [1.0, .05], [.985, .8], [.99, .86], [1.01, 1.12]]
+const ABSOLUTE = 6
+const paint = [0x2a1a14, 0x3d1c15, 0x6a2c22, 0x6a2c22, black, black, black, black, black, black, white, white, black, teak]
 
 function hull(bag, random) {
   const zs = []
@@ -63,7 +70,7 @@ function hull(bag, random) {
     const rings = zs.map(z => {
       const { half, deck } = beamAt(z)
       return strakes.map(([share, at], j) => {
-        const y = j < 5 ? at : deck + at
+        const y = j < ABSOLUTE ? at : deck + at
         // Raked stem and overhanging counter.
         const fore = max(0, z - 9) / 9.6, aft = max(0, -15 - z) / 5
         const dz = fore * fore * (y - 3) * .72 + aft * aft * max(0, 3.4 - y) * .95
@@ -102,20 +109,20 @@ function hull(bag, random) {
     bag.triangle(p, r, q, 0x8d7350); bag.triangle(p, s, r, 0x8d7350)
   }
   const stern = beamAt(-20)
-  for (const [y0, y1, hue] of [[2.4, stern.deck, black], [stern.deck, stern.deck + .8, white], [stern.deck + .8, stern.deck + 1.12, black]]) {
+  for (const [y0, y1, hue] of [[-2.7, stern.deck, black], [stern.deck, stern.deck + .8, white], [stern.deck + .8, stern.deck + 1.12, black]]) {
     const z = y => -20 + max(0, 3.4 - y) * .95
     const p = v(-stern.half * 1.01, y0, z(y0)), q = v(stern.half * 1.01, y0, z(y0))
     const r = v(stern.half * 1.0, y1, z(y1)), s = v(-stern.half, y1, z(y1))
     bag.triangle(p, q, r, hue); bag.triangle(p, r, s, hue)
   }
   for (let x = -1.5; x <= 1.5; x += .75) bag.box(x, 4.5, -20.03, .42, .5, .04, 0x10161c)
-  bag.box(0, 2.1, -20.9, .18, 2.8, .9, black)   // rudder
+  bag.box(0, 0, -20.9, .18, 5.4, .9, black)   // rudder
 
   // Deckhouses, boats on their skids, hatches, the wheel, anchor at the cathead.
   for (const [z, long, wide] of [[3.6, 4.4, 4], [-7, 3.4, 3.6]]) {
     const deck = beamAt(z).deck
-    bag.box(0, deck + 1.05, z, wide, 2.1, long, white)
-    bag.box(0, deck + 2.16, z, wide + .3, .12, long + .3, 0x6d665a)
+    bag.box(0, deck + 1.05, z, wide, 2.1, long, 0x3c2c22)
+    bag.box(0, deck + 2.16, z, wide + .3, .12, long + .3, 0x241d18)
     for (let k = -long / 2 + .7; k < long / 2 - .4; k += 1.1) for (const s of [-1, 1]) bag.box(s * wide / 2, deck + 1.3, z + k, .04, .48, .5, 0x1a2228)
     boat(bag, 0, deck + 2.75, z, 4.6)
   }
@@ -381,7 +388,7 @@ function setSails(sails, bag, random) {
 function sailMaterial(uniforms) {
   const scan = scanMaps('hessian_230')
   const material = new THREE.MeshStandardMaterial({
-    name: 'Quick / canvas', color: 0x8c2c18, roughness: .93, side: THREE.DoubleSide,
+    name: 'Quick / canvas', color: 0x7a2616, roughness: .95, side: THREE.DoubleSide,
     normalMap: scan.normalMap, normalScale: new THREE.Vector2(.35, .35)
   })
   material.onBeforeCompile = shader => {
@@ -432,7 +439,7 @@ function sailMaterial(uniforms) {
             diffuseColor.rgb *= (.93 + .12 * qHash(vec2(bolt, floor(h * 7.)))) * (.9 + .2 * qHash(vec2(floor(bolt / 3.), floor(w * 5.))));
             float seam = qLine(abs(fract(m.x / .61 + .5) - .5) * .61, .022);
             qThick += seam * .5;
-            diffuseColor.rgb *= 1. - .22 * seam;
+            diffuseColor.rgb *= 1. - .42 * seam;
             // Reef bands with their points hanging, on courses and topsails.
             if (reefs > .5) for (int k = 0; k < 2; k++) {
               float at = h * (.17 + .15 * float(k));
@@ -454,7 +461,13 @@ function sailMaterial(uniforms) {
             diffuseColor.rgb *= mix(vec3(1.), vec3(.7, .66, .56), smoothstep(.52, .86, blot));
             float run = smoothstep(.62, .9, qFbm(vec2(m.x * 3.4, m.y * .22 + w)));
             diffuseColor.rgb *= mix(vec3(1.), vec3(.72, .66, .55), run * .7);
-            diffuseColor.rgb *= mix(vec3(1.), vec3(.8, .77, .68), smoothstep(.55, 1., qEdge.y) * .6);
+            float foot = smoothstep(.62, 1., qEdge.y);
+            diffuseColor.rgb *= mix(vec3(1.), vec3(.5, .46, .42), foot * (.55 + .4 * qFbm(vec2(m.x * 2.4, m.y * .6))));
+            // Old tanned cloth: the red fades toward brown where the sun has had it.
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.82, .9, .86) + vec3(.03, .02, .0), smoothstep(.4, .8, qFbm(m * .35 + 4.)) * .6);
+            // Salt in streaks and tide-marks.
+            float tide = smoothstep(.66, .9, qFbm(vec2(m.x * .8, m.y * 1.6))) * smoothstep(.2, .7, qEdge.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.58, .5, .42), tide * .45);
             // Hard creases fanning from the clews and from the lacing at the head.
             float creases = 0.;
             for (int s = 0; s < 2; s++) {
@@ -470,8 +483,15 @@ function sailMaterial(uniforms) {
               q += (vec2(qNoise(m * 1.3), qNoise(m * 1.3 + 9.)) - .5) * .22;
               float upper = abs(length((q - vec2(0., -1.62)) / vec2(1.38, 1.52)) - 1.) * 1.42;
               float lower = abs(length((q - vec2(0., 1.55)) / vec2(1.72, 1.78)) - 1.) * 1.74;
-              float ink = qLine(min(upper, lower), .52);
-              float thin = smoothstep(.62, .9, qFbm(vec2(q.x * 6., q.y * .8)));
+              float dd = min(upper, lower);
+              float ink = qLine(dd, .6 + .1 * qNoise(q * 3.));
+              // Bristle streaks run along the stroke; the brush ran dry at the ends of the turns.
+              float bristle = qFbm(vec2(dd * 26., atan(q.y, q.x) * 2.5));
+              float thin = smoothstep(.4, .8, bristle) * .55 + smoothstep(.62, .9, qFbm(vec2(q.x * 6., q.y * .8))) * .35;
+              // Cracked where the sail was folded: across at each fold, down each seam.
+              float fold = qLine(abs(fract(m.y / 2.3 + .5) - .5) * 2.3, .05 + .04 * qNoise(m * 4.));
+              float split = max(fold, qLine(abs(fract(m.x / .61 + .5) - .5) * .61, .018)) * smoothstep(.3, .6, qFbm(m * 5.));
+              ink *= 1. - split * .9;
               vec3 cream = vec3(.8, .73, .57) * (1. - .2 * seam - .18 * smoothstep(.5, .85, qFbm(m * .9)));
               diffuseColor.rgb = mix(diffuseColor.rgb, cream, ink * (.96 - .45 * thin));
               qThick += ink * .9;
@@ -500,8 +520,8 @@ function sailMaterial(uniforms) {
           // The sun comes through canvas: the side away from it glows, less where cloth is doubled.
           vec3 toSun = normalize((viewMatrix * vec4(qSun, 0.)).xyz);
           float through = max(0., -dot(normal, toSun));
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .6) * through * 1.1 / (qThick * qThick);
-          totalEmissiveRadiance += vec3(.036, .0036, .0013) / qThick;
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .6) * through * .5 / (qThick * qThick);
+          totalEmissiveRadiance += vec3(.012, .0016, .0006) / qThick;
         }`)
   }
   material.customProgramCacheKey = () => 'quick-canvas'
@@ -515,26 +535,31 @@ function timberMaterial() {
       .replace('#include <common>', '#include <common>\nattribute float kind;\nvarying float qKind;\nvarying vec3 qAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nqKind = kind; qAt = position;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float qKind;\nvarying vec3 qAt;\n${noise}`)
+      .replace('#include <common>', `#include <common>\nvarying float qKind;\nvarying vec3 qAt;\nfloat qWet;\n${noise}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wear = qFbm(vec2(qAt.z + qAt.x * .7, qAt.y * 2.3) * .9);
         diffuseColor.rgb *= .78 + .44 * wear;
         float qSalt = 0.;
+        qWet = 0.;
         if (qKind > .5) {
           // Planking 25 cm wide with butts, caulked seams, salt bloom above the water, weed at it.
+          float wy = qAt.y - (${WATERLINE.toFixed(3)});
           float strake = floor(qAt.y / .25);
           float seam = qLine(abs(fract(qAt.y / .25 + .5) - .5) * .25, .009);
           float butt = qLine(abs(fract(qAt.z / 4.6 + qHash(vec2(strake, 3.))) - .5) * 4.6, .01);
           diffuseColor.rgb *= (1. - .5 * max(seam, butt)) * (.86 + .28 * qHash(vec2(strake, floor(qAt.z / 4.6))));
-          qSalt = smoothstep(1.5, .1, qAt.y) * smoothstep(.35, .75, qFbm(vec2(qAt.z * 1.3, qAt.y * 3.)));
+          qSalt = smoothstep(1.7, .2, wy) * smoothstep(.35, .75, qFbm(vec2(qAt.z * 1.3, qAt.y * 3.)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.32, .31, .28), qSalt * .5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .028, .014), smoothstep(.38, .05, qAt.y + .2 * qNoise(qAt.zx * 2.)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .028, .014), smoothstep(.38, .05, wy + .2 * qNoise(qAt.zx * 2.)));
+          // Wet to a man's height above the sea: dark, glossy, tide-marked.
+          qWet = smoothstep(1.3, .1, wy + .4 * qFbm(vec2(qAt.z * 2., qAt.y * 5.)));
+          diffuseColor.rgb *= 1. - .45 * qWet;
           float weep = smoothstep(.62, .9, qFbm(vec2(qAt.z * 4.5, qAt.y * .5)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .045, .018), weep * .45);
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         // Wet and weathered paint never shines evenly.
-        roughnessFactor = clamp(mix(.3, .8, wear) + qSalt * .3, .25, .9);`)
+        roughnessFactor = clamp(mix(.3, .8, wear) + qSalt * .3 - qWet * .22, .12, .9);`)
   }
   material.customProgramCacheKey = () => 'quick-ship'
   return material
@@ -644,10 +669,10 @@ function reflection(uniforms) {
         if (ray.x > -.02) discard;
         vec3 hit = world + ray * ((qShip.x - world.x) / ray.x);
         // In the builder's metres: along her (bow positive) and up.
-        float u = -(hit.z - qShip.y) / ${SCALE.z.toFixed(2)}, h = (hit.y - ${seaLevel.toFixed(2)}) / ${SCALE.y.toFixed(2)};
+        float u = -(hit.z - qShip.y) / ${SCALE.z.toFixed(2)}, h = (hit.y - ${seaLevel.toFixed(2)} - ${LIFT.toFixed(2)}) / ${SCALE.y.toFixed(2)};
         float deck = u < -12. ? 5.6 : u > 11. ? 5.6 : 4.25;
         float along = step(-20., u) * step(u, 18.8);
-        float body = along * step(0., h) * step(h, deck + 1.1);
+        float body = along * step(${WATERLINE.toFixed(3)}, h) * step(h, deck + 1.1);
         float band = along * step(deck, h) * step(h, deck + .8);
         float canvas_ = 0.;
         float m[3] = float[3](9., -2.2, -13.5);
@@ -742,8 +767,30 @@ function sky(uniforms) {
   return mesh
 }
 
+// What of her reaches every street: a painted 8 on walls and crates, offcuts of red canvas and
+// coils of fresh rope on the ground, the crates and hung from the walls. Flat, low, no collision.
+function streets(boxes, ground) {
+  const random = dice(8808), items = []
+  const pick = (a, b) => a + random() * (b - a)
+  for (const p of perches(boxes, { height: [1.1, 2.4], every: 4.2, chance: .8, seed: 3 }).slice(0, 150)) {
+    const r = random()
+    if (r < .5) items.push({ kind: KIND.eight, ...p, size: pick(1.3, 1.9), turn: 0 })
+    else if (r < .8) items.push({ kind: KIND.offcut, ...p, y: p.y + .3, size: pick(.9, 1.4), aspect: 1.2 })
+    else items.push({ kind: KIND.rope, ...p, size: pick(.5, .7) })
+  }
+  for (const c of lowSolids(boxes).slice(0, 70)) {
+    const face = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(random() * 4)]
+    if (random() < .55) items.push({ kind: KIND.eight, x: c.x + face[0] * c.w / 2, y: c.y + c.h * .5, z: c.z + face[1] * c.d / 2, nx: face[0], nz: face[1], size: Math.min(1.5, c.h * .9) })
+    items.push({ kind: random() < .6 ? KIND.offcut : KIND.rope, x: c.x + pick(-.3, .3) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.3, .3) * c.d, size: pick(.6, 1), turn: random() * 6.28, aspect: 1.3 })
+  }
+  for (const [i, p] of groundSpots({ boxes, ground, count: 150, seed: 11, west: -35 }).entries()) {
+    items.push(i % 3 ? { kind: KIND.offcut, ...p, y: p.y + .03, size: pick(.6, 1.1), turn: random() * 6.28, aspect: 1.4 } : { kind: KIND.rope, ...p, y: p.y + .03, size: pick(.5, .75), turn: random() * 6.28 })
+  }
+  return items
+}
+
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-export function build({ scene }) {
+export function build({ scene, b, boxes = [] }) {
   const group = new THREE.Group()
   const uniforms = { qTime: { value: 0 }, qSun: { value: capeSun.clone().normalize() }, qShip: { value: new THREE.Vector2(berth.x, berth.z) } }
   const random = stream(19471223)
@@ -755,6 +802,7 @@ export function build({ scene }) {
   ship.add(roll)
   const hullShape = new THREE.Group()
   hullShape.scale.copy(SCALE)
+  hullShape.position.y = LIFT
   roll.add(hullShape)
   group.add(ship)
 
@@ -782,6 +830,7 @@ export function build({ scene }) {
   ship.add(wake.mesh)
   const mirror = reflection(uniforms)
   group.add(mirror)
+  group.add(litter(streets(boxes, b?.ground)))
   const clear = sky(uniforms)
   group.add(clear)
 

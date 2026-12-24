@@ -14,15 +14,18 @@ export const nextFrame = () => new Promise(done => { requestAnimationFrame(done)
  * setup: puts the scene in the state it will be drawn in and returns the undo; both happen inside one slice.
  * (compileAsync is not enough: it asks only after the last program of each material, and a material shared by
  * skinned, instanced and plain meshes has several. It also builds nothing for the shadow pass.)
+ * target: what the scene will be drawn into; null for a renderer that draws straight to its canvas.
  */
-export async function ready(renderer, scene, camera, setup) {
+export async function ready(renderer, scene, camera, setup, target = offscreen) {
+  // a view closed while this waits has no context left, and a lost one never says a program is linked
+  const gone = () => renderer.getContext().isContextLost();
   // compile() takes lights, fog and sky light from the target; the shadow pass has neither fog nor sky light
   const bare = Object.create(scene, {fog:{value:null}, environment:{value:null}});
   const run = fn => {
-    const target = renderer.getRenderTarget(), undo = setup?.();
-    renderer.setRenderTarget(offscreen);
-    fn();
+    const before = renderer.getRenderTarget(), undo = setup?.();
     renderer.setRenderTarget(target);
+    fn();
+    renderer.setRenderTarget(before);
     undo?.();
   };
   let since = performance.now();
@@ -32,17 +35,19 @@ export async function ready(renderer, scene, camera, setup) {
   const parts = [];
   scene.traverse(o => { if (o.material) parts.push(o); });
   for (const part of parts) {
+    if (gone()) return;
     run(() => renderer.compile(part, camera, scene));
     await breathe();
   }
-  for (const [object, material, side, map, alphaMap, alphaTest] of shadowCasts()) {
+  for (const [object, material, side, map, alphaMap, alphaTest] of gone() ? [] : shadowCasts()) {
+    if (gone()) return;
     run(() => {
       Object.assign(material, {side, map, alphaMap, alphaTest});
       renderer.compile(Object.create(object, {material:{value:material}, children:{value:[]}}), camera, bare);
     });
     await breathe();
   }
-  while (renderer.info.programs.some(program => !program.isReady())) await nextFrame();
+  while (!gone() && renderer.info.programs.some(program => !program.isReady())) await nextFrame();
 
   /** What the shadow map would draw here, people not yet placed included: asked in a render that draws nothing. */
   function shadowCasts() {

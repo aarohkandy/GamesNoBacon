@@ -242,7 +242,8 @@ export default async function market(kit) {
     light.position.set(at[0], at[1] - .03, at[2]);
     return light;
   };
-  const key = new T.SpotLight(new T.Color(1, .46, .16), 18, 11, 1.32, .8, 2);
+  // short of the stairs: nothing warm reaches the flight
+  const key = new T.SpotLight(new T.Color(1, .46, .16), 18, 7, 1.32, .8, 2);
   key.position.set(lamps[0][0], lamps[0][1] - .03, lamps[0][2]);
   key.target.position.set(-.5, .4, -.6);
   key.castShadow = true;
@@ -251,7 +252,7 @@ export default async function market(kit) {
   key.shadow.bias = -.0006;
   key.shadow.normalBias = .03;
   key.shadow.radius = 5;
-  const real = [key, warm(lamps[1], 11, 7), warm(lamps[2], 10, 8)];
+  const real = [key, warm(lamps[1], 11, 7), warm(lamps[2], 8, 4.5)];
   group.add(...real, key.target);
   const green = new T.PointLight(0x6dffb0, 1.6, 2.6, 2);
   green.position.set(.38, 1.84, .4).applyMatrix4(booth);
@@ -315,15 +316,17 @@ export default async function market(kit) {
   };
 
   stage.on(node => { gates.visible = !(folded.visible = GATES_OPEN.includes(node.id)); });
-  // hand-set wide shots marked `bare` are lit by the set's own lamps alone: the camera's portrait key and rim go out
-  const bare = Object.values(moves).flatMap(Object.values).filter(m => m.bare).map(m => new T.Line3(V(...m.from.p), V(...m.to.p)));
-  const near = V();
-  let portrait = null;
+  // hand-set shots marked `bare` are lit by the set's own lamps alone: the camera's portrait key and rim go out
+  const path = new T.Line3(), near = V();
   const unlight = camera => {
     let scene = group;
     while (scene.parent) scene = scene.parent;
-    portrait ??= scene === group ? null : scene.children.filter(o => o.isSpotLight);
-    if (portrait && bare.some(line => line.closestPointToPoint(camera.position, true, near).distanceTo(camera.position) < .08)) for (const l of portrait) l.intensity = 0;
+    if (scene === group) return;
+    for (const shots of Object.values(moves)) for (const m of Object.values(shots)) {
+      if (!m.bare || path.set(path.start.fromArray(m.from.p), path.end.fromArray(m.to.p)).closestPointToPoint(camera.position, true, near).distanceTo(camera.position) > .08) continue;
+      for (const l of scene.children) if (l.isSpotLight) l.intensity = 0;
+      return;
+    }
   };
 
   let tide = 0, flood = 0;

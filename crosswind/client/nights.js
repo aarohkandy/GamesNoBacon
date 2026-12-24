@@ -47,7 +47,9 @@ export function perches(boxes, { height = [3.4, 5], gutters = false, every = 5, 
         const x = b.x + (nx ? nx * b.w / 2 : along), z = b.z + (nz ? nz * b.d / 2 : along)
         const y = gutters ? top : height[0] + share * (Math.min(height[1], top - .3) - height[0])
         if (!keep || y < b.y || Math.abs(x) > 35.5 || Math.abs(z) > 35.5) continue
-        if (!solid(x + nx * .4, gutters ? top - .3 : y, z + nz * .4)) points.push({ x, y, z, nx, nz })
+        // A gutter has nothing above it; a wall face has nothing in front of it.
+        if (solid(x + nx * .4, gutters ? top - .3 : y, z + nz * .4) || gutters && solid(x - nx * .2, top + .3, z - nz * .2)) continue
+        points.push({ x, y, z, nx, nz })
       }
     }
   }

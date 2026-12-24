@@ -6,6 +6,8 @@
 import * as THREE from 'three'
 import { ridgeSun } from '../alpine-weather.js'
 import { Bag, noise, stream } from './quick-kit.js'
+import { KIND, dice, groundSpots, litter, lowSolids } from './quick-street.js'
+import { perches } from '../nights.js'
 
 export const row = {
   fog: [0xa8b0d0, 60, 500], sky: [0x2c58a0, 0xf0b8a8], key: [0xffa890, 3.2, [-44, 20, 28]]
@@ -176,7 +178,7 @@ function engine(bag, long) {
     for (let k = 0; k < 9; k++) {
       const a = k / 9 * PI * 2 + .2, at = r => v(x + cos(a) * r, y + sin(a) * r, lip - .36)
       bag.span(at(.17), at(.72), .1, 0x55585c, 8)
-      for (let r = .26; r < .7; r += .075) bag.span(at(r), at(r + .025), .155, 0x6a6e72, 8)
+      for (let r = .26; r < .7; r += .11) bag.span(at(r), at(r + .03), .155, 0x6a6e72, 6)
       bag.span(at(.72), at(.79), .07, iron, 6)
       bag.span(v(x + cos(a + .2) * .24, y + sin(a + .2) * .24, lip - .2), at(.67).add(v(0, 0, .13)), .017, 0x86765a, 3)
     }
@@ -325,8 +327,8 @@ function airframe(bag, random) {
 function sack(bag, at, turn, long, hue, random) {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((random() - .5) * .4, turn, (random() - .5) * .4))
   const rings = [[-.5, .05], [-.46, .24], [-.3, .31], [0, .33], [.24, .28], [.38, .16], [.44, .06], [.52, .1], [.56, .02]].map(([t, r]) =>
-    Array.from({ length: 12 }, (_, j) => {
-      const a = j / 12 * PI * 2, lump = 1 + .16 * sin(a * 3 + t * 11) * sin(t * 7 + j)
+    Array.from({ length: 9 }, (_, j) => {
+      const a = j / 9 * PI * 2, lump = 1 + .16 * sin(a * 3 + t * 11) * sin(t * 7 + j)
       return v(cos(a) * r * long * lump, max(-.12, sin(a) * r * long * .72 * lump), t * long).applyQuaternion(q).add(at)
     }))
   bag.loft(rings, i => i > 5 ? 0x3a342a : hue, { closed: true })
@@ -707,8 +709,22 @@ function finish(bag, own, material, name) {
   return mesh
 }
 
+function streets(boxes, ground) {
+  const random = dice(1947), items = []
+  const pick = (a, b) => a + random() * (b - a)
+  for (const p of perches(boxes, { height: [.9, 2.3], every: 4.5, chance: .75, seed: 5 }).slice(0, 140)) items.push({ kind: KIND.letter, ...p, size: pick(.3, .45), aspect: 1.3 })
+  for (const c of lowSolids(boxes).slice(0, 70)) {
+    items.push({ kind: KIND.letter, x: c.x + pick(-.3, .3) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.3, .3) * c.d, size: pick(.3, .4), turn: random() * 6.28, aspect: 1.3 })
+    items.push({ kind: KIND.splinter, x: c.x + pick(-.4, .4) * c.w, y: c.y + c.h + .02, z: c.z + pick(-.4, .4) * c.d, size: pick(.5, 1), turn: random() * 6.28, aspect: 3 })
+  }
+  for (const [i, p] of groundSpots({ boxes, ground, count: 330, seed: 31, west: -35 }).entries()) {
+    items.push(i % 3 ? { kind: KIND.letter, ...p, y: p.y + .03, size: pick(.28, .42), turn: random() * 6.28, aspect: 1.3 } : { kind: KIND.splinter, ...p, y: p.y + .03, size: pick(.5, 1.2), turn: random() * 6.28, aspect: 3 })
+  }
+  return items
+}
+
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-export function build() {
+export function build({ b, boxes = [] } = {}) {
   const group = new THREE.Group()
   const time = { value: 0 }
   const random = stream(19470207)
@@ -762,6 +778,19 @@ export function build() {
   loose.mark()
   for (let i = 0; i < loose.positions.length; i += 3) looseOwn.push(loose.positions[i], loose.positions[i + 1], loose.positions[i + 2], LOOSE)
   group.add(finish(loose, looseOwn, material, 'Quick / wreckage'))
+
+  // What of her reaches every street: letters pinned against the walls and lying in the snow,
+  // splinters of the hall, a few mail sacks half buried. Low, flat, no collision.
+  group.add(litter(streets(boxes, b?.ground), 'Quick / litter'))
+  const spill = new Bag(), spillOwn = [], spot = random
+  spill.as(CLOTH, () => {
+    for (const [i, p] of groundSpots({ boxes, ground: b?.ground, count: 18, seed: 29, pad: 1.4 }).entries()) {
+      sack(spill, v(p.x, p.y + .05, p.z), spot() * 6, .62 + spot() * .3, [0x8d8064, 0x6f6650, 0x4f5660, 0x9a8c6a][i % 4], spot)
+    }
+  })
+  spill.mark()
+  for (let i = 0; i < spill.positions.length; i += 3) spillOwn.push(spill.positions[i], spill.positions[i + 1], spill.positions[i + 2], LOOSE)
+  group.add(finish(spill, spillOwn, material, 'Quick / litter sacks'))
   group.add(mail(random, time, v(1.7, 0, -3.7).applyMatrix4(body)))
 
   // Black smoke out of the roof and off the southern engine; spindrift off the roof's edge.

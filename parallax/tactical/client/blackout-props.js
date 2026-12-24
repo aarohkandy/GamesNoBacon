@@ -30,7 +30,11 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
     const drop = side && t < .001 ? .11*Math.sin(along*3.1) + .07*Math.sin(along*8.7) : 0
     const flare = 1 + (1 - t)*.04
     // Creases left from being folded in a shed all summer.
+    // Sharp ridges where canvas has been folded and dragged, and pulls running to the lashings.
+    const ridge = (a) => (1 - Math.abs(Math.sin(a)))**3
     const crease = .03*Math.sin(u*23 + v*11 + t*9) * Math.sin(v*31 - u*7 - t*13)
+      + .05*ridge(u*7.1 + v*4.3 + 1.6*Math.sin(v*5)) + .035*ridge(u*3.7 - v*9.4 + 1.3*Math.sin(u*6))
+      - .045*[-.83, -.28, .2, .74].reduce((sum, k) => sum + gauss(u, k, .07), 0)*(1 - .4*v*v)
     p.setXYZ(i,
       x + u*(w/2 - .07 - (Math.abs(u) > .999 ? tuck : 0))*flare + (Math.abs(u) > .999 ? fold*Math.sign(u) : 0),
       hem + drop + t*(top(u, v) - hem - drop) + crease*t,
@@ -44,7 +48,12 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
   for (let i = 0; i < c.count; i++) {
     const wet = at.getY(i) - hem - .13 - .07*Math.sin(at.getX(i)*9 + at.getZ(i)*7)
     const k = Math.min(1, .38 + Math.max(0, wet)*3.2)
-    c.setXYZ(i, c.getX(i)*k, c.getY(i)*k, c.getZ(i)*k)
+    // Faded on top, stained where water has lain, a patch sewn on.
+    const px = at.getX(i), py = at.getY(i), pz = at.getZ(i)
+    const blot = Math.sin(px*3.1 + 2*Math.sin(pz*2.3)) * Math.sin(pz*4.7 - py*3.9 + Math.sin(px*5.3))
+    const patched = Math.abs(px - x - w*.17) < .27 && Math.abs(pz - z - d*.2) < .34 && py > h*.45
+    const m = k*(1 + .34*blot)*(patched ? .6 : 1)
+    c.setXYZ(i, c.getX(i)*m*(1 + .16*Math.max(0, -blot)), c.getY(i)*m, c.getZ(i)*m*(1 - .12*Math.max(0, -blot)))
   }
   // Lashings over the top and down to the chassis.
   for (const u of [-.83, -.28, .2, .74]) {
@@ -53,13 +62,13 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
     const path = [[px, foot, z - d/2 - .01]]
     for (let i = 0; i <= 10; i++) { const v = i/5 - 1; path.push([px, top(u, v*.93) + .012, z + v*(d/2 - .1)]) }
     path.push([px, foot, z + d/2 + .01])
-    for (let i = 1; i < path.length; i++) rod('leaf', path[i-1], path[i], .014, 0x6a5a3c, 5)
+    for (let i = 1; i < path.length; i++) rod('leaf', path[i-1], path[i], .011, 0x40351f, 5)
   }
   // One rope lengthwise, sagging into the dip between the two heaps.
   let last = [x - w/2 - .01, hem + .05, z]
   for (let i = 0; i <= 14; i++) {
     const next = [x + (i/7 - 1)*(w/2 - .08), top(i/7 - 1, 0) + .016, z]
-    rod('leaf', last, next, .012, 0x6a5a3c, 5)
+    rod('leaf', last, next, .01, 0x40351f, 5)
     last = next
   }
   if (!cart) {

@@ -81,8 +81,8 @@ export const moves = {
   'ferry-count':{2:WARD_PAIR()},
   'pump-span':{0:BRIDGE_ROAD(), 2:BRIDGE_CROSSING()}, 'pump-tow':{0:BRIDGE_ROAD(), 2:BRIDGE_ROPE()}, 'ferry-bridge':{open:BRIDGE_ROAD()},
   // the signal tower: from above her shoulder, the red lamp and the mic, the whole port in streets below
-  ...Object.fromEntries(['entry', 'needle', 'jack', 'pledge', 'case', 'calls', 'orders', 'stay', 'claims', 'bells', 'shutters', 'bridge', 'seal', 'office']
-    .map(id => ['spire-' + id, {open:TOWER()}])),
+  'spire-entry':{open:TOWER()}, 'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
+  'spire-calls':{3:TOWER()}, 'spire-bells':{0:TOWER()},
   // down the aisle, dead centre
   archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9),
     // behind Mara's cheek: them against the flames

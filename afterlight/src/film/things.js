@@ -281,8 +281,10 @@ const make = {
     if (scratched) { // two letters scratched on its foot, turned up to the light
       scratched.sheet.scale.set(.3, .3, 1);
       scratched.sheet.position.set(0, -.124, 0);
-      scratched.sheet.rotation.x = Math.PI / 2;
-      scratched.sheet.material.color.set(0xc9a056);
+      scratched.sheet.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+      scratched.sheet.material.color.set(0x9a7638);
+      scratched.sheet.material.metalness = .6;
+      scratched.sheet.material.roughness = .42;
       root.add(scratched.sheet);
       scratched.ink({words:['M · T'], big:true}, 0);
     }

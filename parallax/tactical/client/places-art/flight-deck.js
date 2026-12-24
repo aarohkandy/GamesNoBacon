@@ -1,76 +1,202 @@
-// Flight Deck: people asleep, the landing ring, the windsock.
-// Moved as it was from blackout-places.js and blackout-moods.js. Imports nothing from the game:
-// everything comes through kit (ART-KIT.md).
-const WARM = 0xffc084, FROST = 0xc4d6ff
+// Flight Deck: above the weather, people asleep round one honey lantern. Their shadows stand up the
+// windbreak behind them as a country of hills. Imports nothing from the game: everything comes through kit.
+const HONEY = 0xffa648, FROST = 0xc4d6ff
+// The lantern, and the canvas its light is thrown on.
+const LAMP = [7.3, .14, -4.86], WALL = -6.64
 
 export const mood = {
   word: 'hush', map: 'cape',
-  lamps: [[6.9, .9, -5.9, 1.5, 6, WARM], [1.4, 2.6, -5.8, .7, 6, FROST]],
-  key: { at: [6.85, 1.1, -5.6], colour: 0xffb46c, power: 20, woken: 0xffc084 },
-  // The work lamps are turned down so that nobody wakes.
-  dim: .34, litDim: .75,
-  sky: 0x171d2b, litSky: 0x28242a, density: .017, hemi: 0.04, litHemi: 0.09, moon: .62, litMoon: .8,
-  steam: [[9.3, .05, -4.6, 1.4, .5, 1.1, .08, .3]],
+  lamps: [[LAMP[0], .7, LAMP[2] + .25, .35, 3.5, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST]],
+  key: { at: [LAMP[0] - .2, 1.05, LAMP[2] + .9], colour: 0xffa648, power: 3.5, woken: 0xffc084 },
+  spot: { at: [LAMP[0], .2, LAMP[2]], to: [LAMP[0] + .1, 1.15, WALL], colour: HONEY, intensity: 36, angle: 1.27, penumbra: .35, distance: 16, decay: 1.4 },
+  // The work lamps are off so that nobody wakes.
+  dim: .09, litDim: .6,
+  sky: 0x171d2b, litSky: 0x28242a, fog: 0x16233f, density: .004, hemi: 0.035, litHemi: 0.09, moon: .62, litMoon: .8,
+  hands: { rim: 0xb8ccff, rimDir: [.2, .9, -.35], fill: 0xffa648, fillLevel: .3 },
+  steam: [],
 }
 
-// Height of a body on its side from the neck (-.62) to the feet (.82): shoulder, waist, hip, knees, ankles.
-const BODY = [[-.72, .06], [-.56, .3], [-.42, .34], [-.18, .25], [.04, .3], [.24, .22], [.4, .23], [.62, .12], [.76, .13], [.9, .02]]
-function lie(u) {
-  if (u <= BODY[0][0] || u >= BODY[BODY.length-1][0]) return 0
-  const i = BODY.findIndex(([at]) => at > u), [a, low] = BODY[i-1], [b, high] = BODY[i], t = (u - a)/(b - a)
-  return low + (high - low)*t*t*(3 - 2*t)
+// One sleeper's shape: rounded lumps [along, across, height, half length, half width], head toward -along.
+const SHAPES = {
+  side: [[-.5, 0, .5, .24, .28], [-.18, .02, .3, .26, .24], [.1, -.02, .46, .24, .27], [.42, .12, .6, .2, .19], [.66, -.04, .24, .2, .16], [.86, -.02, .2, .1, .14]],
+  back: [[-.5, 0, .3, .26, .3], [-.12, 0, .27, .32, .26], [.28, -.1, .58, .2, .15], [.56, .12, .22, .34, .12], [.86, .13, .2, .09, .09]],
+  curl: [[-.3, 0, .34, .2, .22], [-.02, .1, .26, .22, .2], [.18, -.05, .36, .18, .2], [.36, .1, .2, .14, .14]],
+  sit: [[-.34, 0, .9, .3, .34], [-.2, 0, .72, .3, .3], [.02, 0, .4, .3, .28], [.26, .02, .62, .17, .24], [.5, 0, .14, .16, .2]],
 }
-function sleeper({ T, add, rand }, x, z, yaw, tint, bend) {
-  const place = g => g.rotateY(yaw).translate(x, 0, z)
-  const g = new T.PlaneGeometry(1.7, 1, 34, 18).rotateX(-Math.PI/2), p = g.attributes.position
+
+// A blanket over that shape: it touches the lumps, hangs between them and lies in folds on the deck.
+function blanket(T, shape, seed, bands) {
+  const long = 1.74, wide = 1.3, nx = 76, nz = 46
+  const g = new T.PlaneGeometry(long, wide, nx, nz).rotateX(-Math.PI/2).translate(.18, 0, 0), p = g.attributes.position
+  const h = new Float32Array(p.count)
   for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i) + .1, v = p.getZ(i)
-    // Knees drawn up a little to one side; the blanket falls round the body and lies flat past it.
-    const spine = bend*.16*Math.exp(-(((u - .38)/.24)**2)), across = Math.min(1, Math.abs(v - spine)/.34)
-    const fold = .006*Math.sin(u*13 + v*11)*Math.sin(v*17 - u*4)
-    p.setY(i, .025 + lie(u)*Math.sqrt(1 - across*across)*(1 - .25*across) + fold)
-    p.setX(i, u)
+    const u = p.getX(i), v = p.getZ(i)
+    for (const [a, b, top, ra, rb] of shape) {
+      const d = ((u - a)/ra)**2 + ((v - b)/rb)**2
+      if (d < 1) h[i] = Math.max(h[i], top*Math.sqrt(1 - d*d*.35 - d*.65))
+    }
   }
+  // Cloth does not follow hollows: it spans them, sagging a little for every step.
+  const row = nx + 1, lift = new Float32Array(h)
+  for (let pass = 0; pass < 22; pass++) for (let z = 1; z < nz; z++) for (let x = 1; x < nx; x++) {
+    const i = z*row + x
+    lift[i] = Math.max(h[i], (lift[i - 1] + lift[i + 1] + lift[i - row] + lift[i + row])/4 - .0035)
+  }
+  const colour = new Float32Array(p.count*3), c = new T.Color(), stripe = new T.Color()
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = p.getZ(i), y = lift[i]
+    const slack = Math.max(0, 1 - y*2.4)
+    const fold = .03*Math.sin(u*9 + 3*Math.sin(v*7 + seed) + seed) *Math.sin(v*11 + u*4) + .012*Math.sin(u*27 - v*19 + seed*3) + slack*.016*Math.sin((Math.abs(u) + Math.abs(v))*23 + Math.sin(u*5 + seed)*3)
+    p.setY(i, Math.max(.006, (y + .014)*Math.min(1, .45 + (u + .69)*3) + fold*(.5 + slack)))
+    p.setX(i, u + .02*Math.sin(v*9 + seed))
+    p.setZ(i, v + .035*Math.sin(u*6.5 + seed*2)*(1 - y))
+    c.set(bands[0])
+    const t = ((u + 2)*3.1 + seed*.37) % 1
+    if (t < .16) c.lerp(stripe.set(bands[1]), .9)
+    else if (t > .24 && t < .29) c.lerp(stripe.set(bands[1]), .6)
+    if (Math.abs(((v + 2)*4.3) % 1 - .5) < .05) c.lerp(stripe.set(bands[1]), .4)
+    c.multiplyScalar(.56 + .16*Math.sin(u*31 + seed)*Math.sin(v*37) + y*.12).toArray(colour, i*3)
+  }
+  g.setAttribute('color', new T.BufferAttribute(colour, 3))
   g.computeVertexNormals()
-  add('wool', place(g), tint)
-  // Pillow, then the head: a face turned to the lamp and hair over the crown.
-  add('wool', place(new T.SphereGeometry(1, 12, 8).scale(.2, .075, .27).translate(-.74, .05, 0)), 0xc4bcaa)
-  add('skin', place(new T.SphereGeometry(.12, 14, 10).scale(1.08, .96, .94).translate(-.69, .19, .03)), 0xb07a5c)
-  add('skin', place(new T.SphereGeometry(.128, 14, 10, 0, Math.PI*2, 0, Math.PI*.6).rotateX(-.6).rotateZ(.95).translate(-.705, .198, .02)), [0x1c120c, 0x3a2416, 0x6a6258][Math.floor(rand()*3)])
-  // The blanket turned back at the shoulders, and an arm left out on top of it: a person, not a heap.
-  const turn = new T.PlaneGeometry(.17, .72, 4, 16).rotateX(-Math.PI/2), q = turn.attributes.position
-  for (let i = 0; i < q.count; i++) {
-    const u = q.getX(i) - .43, across = Math.min(1, Math.abs(q.getZ(i))/.34)
-    q.setXYZ(i, u, .04 + lie(u)*Math.sqrt(1 - across*across)*(1 - .25*across) + .01*Math.sin(q.getZ(i)*31), q.getZ(i))
-  }
-  turn.computeVertexNormals()
-  add('wool', place(turn), 0xc4bcaa)
-  add('wool', place(new T.CapsuleGeometry(.05, .34, 4, 8).rotateZ(Math.PI/2 - .12).translate(-.22, lie(-.22) + .035, -.13)), tint)
-  add('skin', place(new T.SphereGeometry(.045, 8, 6).scale(1.5, .7, 1).translate(.04, lie(.04) + .045, -.13)), 0xb07a5c)
-  // Boots, set down beside the blanket, one leaning on the other.
-  const shaft = [[0, .02], [.055, .02], [.06, .1], [.078, .3], [.066, .3], [.052, .12]].map(([r, y]) => new T.Vector2(r, y))
-  for (const side of [0, 1]) {
-    const boot = new T.LatheGeometry(shaft, 10).rotateZ(side ? .22 : 0).translate(.5 + side*.17, 0, .62)
-    add('skin', place(boot), 0x3a2a1c)
-    add('skin', place(new T.SphereGeometry(.066, 10, 8).scale(1, .7, 2).translate(.5 + side*.15, .042, .71)), 0x3a2a1c)
-  }
+  return g
 }
 
-export function build({ T, add, rod, rand, root, load }) {
-  // Flight deck: people asleep along the deckhouse, a storm lantern left among them.
-  const blankets = [0x6a6e74, 0x7a4a34, 0x5a5e3c, 0x4a5a70, 0x8a7a5a, 0x6a3a38]
-  ;[[4.3, -6.35, 3.16, .5], [6.9, -6.4, .08, -.7], [8.1, -3.5, 1.5, .6], [6.6, -2.2, -2.75, -.5], [7.6, -.3, 3.0, .8], [-.2, -6.55, .05, -.4]]
-    .forEach(([x, z, yaw, bend], i) => sleeper({ T, add, rand }, x, z, yaw, blankets[i], bend))
+const BANDS = [[0x8a8078, 0x4a3a34], [0x9a5438, 0xd8b88a], [0x6a7048, 0x2e3424], [0x4a6080, 0xc8c0a8], [0xa88a58, 0x5a3a28], [0x7a3c3c, 0x2c2024], [0x70767c, 0x9a5a30]]
+const SKINS = [0xc08a6a, 0x8a5a40, 0xd4a888, 0x6a4430], HAIR = [0x1c120c, 0x3a2416, 0x77706a, 0x8a5a2a]
+
+export function build({ T, add, rod, box, rand, root, group, load, sheet, card }) {
+  const blankets = [new Map(), new Map()]
+  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .96, side: T.DoubleSide, normalScale: new T.Vector2(1.6, 1.6) })
+  let child = null
+
+  // x, z, which way the feet point, shape, size.
+  function sleeper(i, x, z, yaw, kind, size = 1) {
+    const place = g => g.scale(size, size, size).rotateY(yaw).translate(x, 0, z)
+    blankets[i % 2].set(i, place(blanket(T, SHAPES[kind], i*2.7 + 1, BANDS[i % BANDS.length])))
+    const skin = SKINS[(i*3 + 1) % 4], hair = HAIR[(i*5 + 2) % 4]
+    const [hx, hy] = kind === 'sit' ? [-.32, .98] : kind === 'curl' ? [-.56, .17] : [-.82, .17]
+    const head = []
+    const part = (g, tint) => head.push([g.translate(0, 0, 0), tint])
+    part(new T.SphereGeometry(.112, 20, 16).scale(1.05, 1, .94), skin)
+    part(new T.SphereGeometry(.122, 20, 14, 0, Math.PI*2, 0, Math.PI*.58).rotateZ(kind === 'sit' ? .5 : 1.2).rotateX(-.35), hair)
+    part(new T.SphereGeometry(.02, 8, 6).scale(1, 1.5, .9).translate(kind === 'sit' ? .02 : .035, -.005, .103), skin)
+    for (const s of [-1, 1]) {
+      // Shut eyes and the brow over them.
+      part(new T.CapsuleGeometry(.004, .022, 2, 5).rotateZ(Math.PI/2).translate(s*.038 + .01, .022, .104), 0x3a241a)
+      part(new T.CapsuleGeometry(.005, .03, 2, 5).rotateZ(Math.PI/2 + s*.12).translate(s*.04 + .01, .046, .101), hair)
+    }
+    part(new T.CapsuleGeometry(.006, .03, 2, 5).rotateZ(Math.PI/2).translate(.012, -.045, .098), 0x7a3a30)
+    if (i === 2) {
+      child = new T.Group()
+      for (const [g, tint] of head) child.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: tint, roughness: .7 })))
+      child.position.set(hx, hy, 0)
+      const holder = new T.Group()
+      holder.add(child)
+      holder.scale.setScalar(size)
+      holder.rotation.y = yaw
+      holder.position.set(x, 0, z)
+      group.add(holder)
+    } else for (const [g, tint] of head) add('skin', place(g.translate(hx, hy, 0)), tint)
+    if (kind === 'sit') {
+      // A scarf, and the duffel at the back.
+      add('wool', place(new T.TorusGeometry(.1, .045, 8, 16).rotateX(Math.PI/2).translate(hx, hy - .11, 0)), 0x7a3a2a)
+      add('wool', place(new T.CapsuleGeometry(.24, .42, 6, 14).rotateZ(.25).translate(-.68, .4, 0)), 0x4c5040)
+    } else {
+      // A rolled coat under the head, and a hand left out.
+      add('wool', place(new T.CapsuleGeometry(.075, .24, 4, 10).rotateX(Math.PI/2).translate(hx, .06, 0)), BANDS[(i + 3) % 7][0])
+      add('skin', place(new T.CapsuleGeometry(.028, .07, 4, 8).rotateZ(Math.PI/2 - .2).translate(hx + .2, .045, .36)), skin)
+      for (let f = 0; f < 4; f++) add('skin', place(new T.CapsuleGeometry(.009, .045, 2, 5).rotateZ(Math.PI/2).translate(hx + .14, .03, .33 + f*.022)), skin)
+    }
+  }
+  // The row under the lantern: their shadows are the hills.
+  sleeper(0, 7.02, -5.52, 0, 'side')
+  sleeper(1, 8.3, -5.62, -.12, 'sit', .95)
+  sleeper(2, 6.12, -5.42, .18, 'curl', .85)
+  // The rest round it, further off.
+  sleeper(3, 4.55, -6.0, .25, 'back')
+  sleeper(4, 8.6, -3.5, 1.5, 'side')
+  sleeper(5, 6.75, -1.9, -2.75, 'back', .95)
+  sleeper(6, 7.6, -.2, 3.0, 'curl')
+  sleeper(7, -.2, -6.5, .05, 'back')
+
+  const hessian = new T.TextureLoader && typeof document !== 'undefined' && document.createElementNS ? new T.TextureLoader().load('/textures/hessian_n.jpg') : null
+  if (hessian) {
+    hessian.wrapS = hessian.wrapT = T.RepeatWrapping
+    hessian.repeat.set(5, 3)
+    cloth.normalMap = hessian
+  }
+  const breathing = blankets.map((map, n) => {
+    const list = [...map.values()], total = list.reduce((a, g) => a + g.index.count, 0)
+    const all = new T.BufferGeometry()
+    for (const name of ['position', 'normal', 'uv', 'color']) {
+      const size = list[0].attributes[name].itemSize, data = new Float32Array(list.reduce((a, g) => a + g.attributes[name].array.length, 0))
+      let at = 0
+      for (const g of list) { data.set(g.attributes[name].array, at); at += g.attributes[name].array.length }
+      all.setAttribute(name, new T.BufferAttribute(data, size))
+    }
+    const index = new Uint32Array(total)
+    let at = 0, from = 0
+    for (const g of list) {
+      for (const k of g.index.array) index[at++] = k + from
+      from += g.attributes.position.count
+      g.dispose()
+    }
+    all.setIndex(new T.BufferAttribute(index, 1))
+    const mesh = new T.Mesh(all, cloth)
+    mesh.name = 'blankets ' + n
+    mesh.castShadow = mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  })
+
+  // ---- The windbreak: sailcloth lashed to the deckhouse, patched, hanging in its own folds. ----
+  const wind = sheet({ at: [7.4, 3.5, WALL], width: 6.8, height: 3.48, colour: 0xb4a284, sag: .09, folds: .03, sway: .012, through: 0 })
+  // kit.sheet's shader names a variable `cast`, a reserved word: without this the cloth is not drawn at all.
+  const own = /** @type {any} */ (wind.material), before = own.onBeforeCompile, key = own.customProgramCacheKey()
+  own.onBeforeCompile = (shader, renderer) => {
+    before.call(own, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b/g, 'castBy')
+  }
+  own.customProgramCacheKey = () => key + '-deck'
+  rod('steel', [3.9, 3.52, WALL - .03], [10.95, 3.52, WALL - .03], .045, 0x6a6258, 8)
+  for (let x = 4.05; x < 10.9; x += .62) {
+    add('skin', new T.TorusGeometry(.05, .011, 6, 10).translate(x, 3.49, WALL + .02), 0x6a5a44)
+    rod('skin', [x, 3.5, WALL + .02], [x + (rand() - .5)*.3, 3.95, WALL - .2], .008, 0x8a7a5a, 4)
+  }
+  for (let x = 4.2; x < 10.8; x += .55 + rand()*.3) add('wool', new T.CapsuleGeometry(.09, .24, 4, 10).rotateZ(Math.PI/2 + (rand() - .5)*.2).scale(1, .75, 1).translate(x, .07, WALL + .1), [0x6a6250, 0x5a5448, 0x73654c][Math.floor(rand()*3)])
+
+  // ---- What they set down before they slept. ----
+  const boot = [[0, .02], [.055, .02], [.06, .1], [.078, .3], [.066, .3], [.052, .12]].map(([r, y]) => new T.Vector2(r, y))
+  for (const [x, z, yaw] of [[7.95, -4.55, .4], [5.55, -4.9, -1], [9.6, -3.0, 2], [5.6, -1.5, 1.2], [.9, -6.2, 0]]) {
+    for (const side of [0, 1]) {
+      const at = g => g.translate(side*.17 - .08, 0, side*.04).rotateY(yaw).translate(x, 0, z)
+      add('skin', at(new T.LatheGeometry(boot, 14).rotateZ(side && rand() < .5 ? .2 : 0)), 0x3a2a1c)
+      add('skin', at(new T.SphereGeometry(.066, 14, 10).scale(1, .72, 2).translate(0, .045, .09)), 0x3a2a1c)
+      add('skin', at(new T.BoxGeometry(.13, .022, .29).translate(0, .011, .08)), 0x14100c)
+    }
+  }
+  for (const [x, z, tint] of [[7.62, -4.6, 0x8a9498], [7.85, -4.95, 0x5a7a8a], [6.85, -4.55, 0xb8ac90]]) {
+    add('steel', new T.CylinderGeometry(.045, .04, .1, 14, 1, true).translate(x, .05, z), tint)
+    add('steel', new T.TorusGeometry(.03, .008, 6, 10).translate(x + .055, .05, z), tint)
+  }
+  add('steel', new T.CylinderGeometry(.06, .06, .26, 14).translate(8.0, .13, -4.75), 0x4a6a5a)
+  add('steel', new T.CylinderGeometry(.03, .045, .06, 12).translate(8.0, .29, -4.75), 0xa8a8a0)
+  for (const [x, z, yaw, w, h, d, tint] of [[9.9, -5.6, .2, .62, .42, .4, 0x6a4a2c], [9.95, -5.55, -.15, .46, .3, .34, 0x8a2a20], [3.85, -5.0, .7, .5, .34, .36, 0x3a4a5a]]) {
+    const y = x === 9.95 ? .57 : h/2
+    add('wool', new T.BoxGeometry(w, h, d, 2, 2, 2).rotateY(yaw).translate(x, y, z), tint)
+    for (const s of [-.3, .3]) add('skin', new T.BoxGeometry(.035, h + .012, d + .012).translate(s*w, 0, 0).rotateY(yaw).translate(x, y, z), 0x2a1c12)
+  }
 
   // Flight deck: the landing ring and its H, worn but still there, and the windsock over the sleepers.
   {
     const x = 2.6, z = -1.3
-    const worn = hex => new T.Color(hex).multiplyScalar(.3 + .6*rand()*(.4 + rand()))
-    for (let i = 0; i < 44; i++) if (i % 11 !== 6) for (let k = 0; k < 12; k++) if (rand() > .22) add('paint', new T.RingGeometry(3.05 + .118*(k % 3), 3.05 + .118*(k % 3) + .1 + rand()*.02, 2, 1,
+    const worn = hex => new T.Color(hex).multiplyScalar(.07 + .3*rand()*rand())
+    for (let i = 0; i < 44; i++) if (i % 11 !== 6) for (let k = 0; k < 12; k++) if (rand() > .34) add('paint', new T.RingGeometry(3.05 + .118*(k % 3), 3.05 + .118*(k % 3) + .1 + rand()*.02, 2, 1,
       (i + .24*Math.floor(k/3))*Math.PI/22, Math.PI/22*(.18 + .08*rand())).rotateX(-Math.PI/2).translate(x, .012, z), worn(0xc49a30))
     for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) {
-      const nx = Math.round(w/.11), nz = Math.round(d/.11)
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (rand() > .18) add('paint', new T.PlaneGeometry(w/nx*(.8 + rand()*.35), d/nz*(.8 + rand()*.35))
+      const nx = Math.round(w/.07), nz = Math.round(d/.07)
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (rand() > .3) add('paint', new T.PlaneGeometry(w/nx*(.7 + rand()*.5), d/nz*(.7 + rand()*.5))
         .rotateX(-Math.PI/2).translate(x + dx - w/2 + w/nx*(i + .5), .013, z - d/2 + d/nz*(j + .5)), worn(0xb8b4a4))
     }
     const foot = [7.6, 0, -6.9], head = [7.6, 4.5, -6.9]
@@ -78,22 +204,48 @@ export function build({ T, add, rod, rand, root, load }) {
     // Five bands, filled by a light wind and drooping.
     for (let i = 0; i < 5; i++) {
       const r = .34 - i*.045, len = .34
-      add('paint', new T.CylinderGeometry(r - .045, r, len, 12, 1, true).rotateZ(Math.PI/2 + .14 + i*.07).translate(7.6 - .26 - i*.32, 4.44 - i*i*.022, -6.9), i % 2 ? 0xe8e2d4 : 0xe0641e)
+      add('paint', new T.CylinderGeometry(r - .045, r, len, 16, 1, true).rotateZ(Math.PI/2 + .14 + i*.07).translate(7.6 - .26 - i*.32, 4.44 - i*i*.022, -6.9), i % 2 ? 0xc8c2b4 : 0xb8501a)
     }
   }
 
-  // The lantern's flame, and the scanned lantern around it.
-  const flame = new T.Mesh(new T.SphereGeometry(.035, 8, 6).scale(1, 1.6, 1), new T.MeshBasicMaterial({ color: new T.Color(4.5, 2.4, .8) }))
-  flame.position.set(6.85, .2, -5.7)
-  root.add(flame)
+  // Breath in the cold: a small cloud from each near mouth, every four seconds.
+  const breath = [[6.22, .34, -5.3], [6.2, .28, -5.25], [8.0, 1.0, -5.45]].map(at => card({ at, size: [.3, .22], colour: 0x9aa8c4, alpha: 0, face: true }))
+
+  // The lantern: its flame, its halo, the pool it lies in, and the scanned lantern round them.
+  const flame = new T.Mesh(new T.SphereGeometry(.028, 10, 8).scale(1, 1.9, 1), new T.MeshBasicMaterial({ color: new T.Color(6, 3, .8) }))
+  flame.position.set(LAMP[0], .2, LAMP[2])
+  group.add(flame)
+  const halo = card({ at: [LAMP[0], .22, LAMP[2] + .05], size: [.62, .62], colour: [1.1, .5, .12], alpha: .5, additive: true, face: true })
   load('/props/wooden_lantern_01.glb', { lit: false }).then(lantern => {
-    lantern.position.set(6.85, 0, -5.7)
+    lantern.position.set(LAMP[0], 0, LAMP[2])
     lantern.rotation.y = -.6
     lantern.traverse(node => {
       const mesh = /** @type {any} */ (node)
-      if (mesh.isMesh) mesh.visible = !/glass/.test(mesh.material.name)
+      // It must not stand in its own light.
+      if (mesh.isMesh) { mesh.visible = !/glass/.test(mesh.material.name); mesh.castShadow = false }
     })
     root.add(lantern)
   })
-  flame.position.y = .2
+
+  let stir = 0
+  return {
+    frame(dt, time, state) {
+      // Chests rise and fall.
+      breathing.forEach((mesh, n) => { mesh.scale.y = 1 + .022*Math.sin(time*1.5 + n*2.1) })
+      breath.forEach((puff, i) => {
+        const t = (time*1.5 + (i === 2 ? 0 : 2.1))/(Math.PI*2) % 1
+        puff.material.opacity = t < .6 ? .11*Math.sin(t/.6*Math.PI) : 0
+        puff.scale.setScalar(.5 + t*1.6)
+        puff.position.y = [.34, .28, 1.0][i] + t*.22
+      })
+      const flick = .95 + .03*Math.sin(time*11) + .02*Math.sin(time*29 + 1)
+      halo.material.opacity = .42*flick
+      flame.scale.set(1, flick*flick, 1)
+      const spot = state.spot
+      if (spot && spot.intensity > 0) spot.intensity = mood.spot.intensity*flick*(state.woken ? 1.35 : 1)
+      // Too much light and one of them turns her head.
+      stir = Math.max(0, stir - dt*.25) + (state.burst.k > .25 ? dt*2.5 : 0)
+      if (child) child.rotation.x = -Math.min(1, stir)*.7
+    },
+  }
 }

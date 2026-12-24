@@ -57,6 +57,18 @@ function dyed(T) {
   return map
 }
 
+// The kit's cloth shader names a variable `cast`, a reserved word in GLSL, and so never compiles
+// (blackout-places.js, another owner's file). Rename it on the way through; does nothing once it is fixed.
+function mend(material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    // Unlit it is nearly black; your light gives it its colour.
+    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp').replace('hit*.55', 'hit*2.2')
+  }
+  material.customProgramCacheKey = () => key + '-dyed'
+}
+
 export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
 
@@ -96,29 +108,48 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
   for (const [wire, z, width, length, dye] of HUNG) {
     const x = WIRES[wire], top = wireY(x, z) - .02, height = Math.min(length, top - 3.2)
     const yaw = -Math.PI/2 + (rand() - .5)*.34
-    const mesh = sheet({ at: [x, top, z], width, height, yaw, colour: DYES[dye], sag: .09, folds: .07, sway: .12, through: .22 })
+    const mesh = sheet({ at: [x, top, z], width, height, yaw, colour: new T.Color(DYES[dye]).multiplyScalar(.34).getHex(), sag: .09, folds: .12, sway: .12, through: .25 })
     const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv
     for (let i = 0; i < p.count; i++) {
       // Wet weight pulls the foot narrow and the hem into points.
       const low = -uv.getY(i)*1.2/height, px = p.getX(i)
-      p.setX(i, px*(1 - .12*low*low) + .03*Math.sin(low*7 + z)*low)
+      p.setX(i, px*(1 - .12*low*low - .18*Math.sin(low*Math.PI)*(z % 1)) + .03*Math.sin(low*7 + z)*low)
       if (low > .9) p.setY(i, p.getY(i) + (low - .9)*(1.1*Math.abs(Math.sin(px*4.3 + z)) + .35*Math.sin(px*23 + x) - .3))
+    }
+    // Each hangs its own way: twisted by its own weight.
+    const twist = Math.sin(z*5.3 + wire)*.75
+    for (let i = 0; i < p.count; i++) {
+      const low = -uv.getY(i)*1.2/height, a = twist*low*low, px = p.getX(i), pz = p.getZ(i)
+      p.setX(i, px*Math.cos(a) - pz*Math.sin(a))
+      p.setZ(i, px*Math.sin(a) + pz*Math.cos(a))
     }
     g.computeVertexNormals()
     const map = cloth.clone()
     map.repeat.set(1.2/width, 1.2/height)
     map.offset.set(.5 + rand()*.02, 1)
     mesh.material.map = map
-    // Thrown over the wire: the short end shows behind.
+    mend(mesh.material)
+    // Thrown over the wire: on every third the short end shows behind.
+    if ((wire + Math.round(z)) % 3 === 0) {
+      const short = sheet({ at: [x + .09, top, z + width*.12], width: width*.8, height: height*.42, yaw: -yaw - Math.PI, colour: new T.Color(DYES[dye]).multiplyScalar(.3).getHex(), sag: .06, folds: .09, sway: .14, through: .25 })
+      mend(short.material)
+    }
     rod('planks', [x, top + .05, z - width*.42], [x, top - .06, z - width*.42], .016, 0x9a7c50, 4)
     rod('planks', [x, top + .05, z + width*.42], [x, top - .06, z + width*.42], .016, 0x9a7c50, 4)
   }
 
   // ---- Hanks on racks along both edges, the four dyes. ----
   const hank = (x, y, z, tint, long) => {
-    for (let k = 0; k < 4; k++) add('tarp', new T.TorusGeometry(.1, .022, 5, 18).scale(1, long*(3.1 - k*.16), 1)
-      .rotateY(Math.PI/2 + (k - 1.5)*.42 + (rand() - .5)*.2).translate(x + (rand() - .5)*.03, y - .31*long, z + (rand() - .5)*.03), tint)
-    add('tarp', new T.TorusGeometry(.045, .02, 5, 8).rotateX(Math.PI/2).translate(x, y - .5*long, z), tint)
+    const drop = .55*long, lean = (rand() - .5)*.12
+    for (let k = 0; k < 6; k++) {
+      const a = (rand() - .5)*.14, b = (rand() - .5)*.12, d = drop*(.8 + rand()*.25)
+      const loop = new T.CatmullRomCurve3([[a*.3, 0, b*.3], [a - .05, -d*.3, b], [a + lean - .06, -d*.82, b], [a + lean, -d, b*.6], [a + lean + .06, -d*.8, b], [a + .04, -d*.3, b], [a*.3, 0, -b*.3]]
+        .map(([px, py, pz]) => new T.Vector3(x + px, y + py, z + pz)))
+      add('tarp', new T.TubeGeometry(loop, 16, .014 + rand()*.008, 4), tint)
+    }
+    // the tie, and a tail that slipped it
+    add('tarp', new T.CylinderGeometry(.05, .04, .06, 7).translate(x + lean*.3, y - drop*.22, z), tint)
+    if (rand() < .5) rod('tarp', [x + lean, y - drop*.8, z], [x + lean + (rand() - .5)*.2, y - drop*(1.15 + rand()*.3), z + .03], .008, tint, 3)
   }
   dress('needle-lane', () => {
     for (const [x0, x1, z] of [[-6.2, 5.8, 8.05], [-7.2, 1.4, 17.85]]) {
@@ -127,8 +158,8 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
         rod('planks', [x, 0, z + .22], [x, 2.12, z], .035, 0x5a4632, 6)
       }
       rod('planks', [x0 - .2, 2.1, z], [x1 + .2, 2.1, z], .035, 0x6a5238, 8)
-      for (let x = x0 + .25, i = 0; x < x1 - .1; x += .34 + rand()*.2, i++)
-        hank(x, 2.12, z, DYES[Math.floor(i/3 + z) % 4], 1.5 + rand()*.5)
+      for (let x = x0 + .2, i = 0; x < x1 - .1; x += rand() < .14 ? .65 : .17 + rand()*.12, i++)
+        hank(x, 2.11, z + (rand() - .5)*.06, DYES[Math.floor(i/4 + z) % 4], 1.25 + rand()*.95)
     }
 
     // ---- The wringer: two iron rollers in an oak frame, a red length half through. ----

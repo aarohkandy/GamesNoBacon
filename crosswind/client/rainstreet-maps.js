@@ -68,15 +68,11 @@ const smooth = (a, b, v) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
-// Low spots in the setts: x, z, half width, half length. Most sit where a lamp or
-// window can lie in them.
+// Low spots in the setts: x, z, half width, half length. Only where water really gathers:
+// the kerb channels, beside the rails and a few sunken corners.
 const hollows = [
-  [2,8.2,1.5,1.1], [-2.4,16.5,1.3,2.4], [3.6,23.8,1.7,1.2], [-4.8,2.6,1.4,.9], [4.3,-2.4,1.8,1.3],
-  [-3.2,-6.4,1.1,2.2], [2.4,-17.6,1.5,2], [-4.6,-21.5,1.6,1.2], [1.2,31.6,1.4,.8], [5.4,13.2,.8,2.6],
-  [-5.6,24.2,.9,2.1], [5.5,-12,.9,2.4], [-5.5,-14.6,.8,2], [-23,1.2,2.6,1.1], [-31,-1,1.8,1.4],
-  [23,-.8,2.8,1], [31,3,1.4,2.2], [-15,27.5,2.4,1.1], [14,27,2,1.3], [-26,-25,2,1.6],
-  [24,-20.5,2.2,.9], [-12,-11,1.6,1], [-21.5,-6,1.2,1.8], [13,1.5,1.7,.8],
-  [1.7,13.4,2,2.6], [-3.1,10.2,2.4,2], [4.1,3.4,2,1.4], [-1.6,4.4,1.5,1.2], [.4,23,1.6,1.5], [-1,-12.5,2.2,2.6]
+  [2,8.2,1,.9], [-5.9,24.2,.5,1.5], [5.9,13.2,.5,1.7], [5.9,-12,.5,1.6], [-5.9,-14.6,.5,1.3],
+  [-1.2,-17.6,.6,1.1], [1.1,23.6,.5,.9], [-23,1.2,1.4,.7], [23,-.8,1.5,.6], [-26,-25,1.2,.9], [14,27,1.1,.8]
 ]
 
 const WATER = .408
@@ -94,11 +90,11 @@ function groundField(n) {
     const gutter = 1 - smooth(.08, .42, Math.abs(lateral - 6.24))
     const rut = Math.max(1 - smooth(.08, .4, Math.abs(lateral - 3.38)), 1 - smooth(.06, .34, Math.abs(lateral - 1.9)))
     const broken = noise(x, z, .037, 1)
-    // Water height over the setts: broad sags that join up, then the groove beside
-    // each rail, the channel under each kerb and the ruts the lorries have worn.
+    // Water height over the setts: shallow sags that stay under the surface, then the groove
+    // beside each rail, the channel under each kerb and the ruts the lorries have worn.
     const rail = Math.max(1 - smooth(.1, .55, Math.abs(lateral - .72)), 1 - smooth(.08, .42, Math.abs(Math.abs(z - .5) - .72)))
-    const level = WATER + (noise(x, z, .024) - .5) * .5 + (noise(x, z, .085, 2) - .5) * .26 +
-      rail * (.02 + .12 * noise(x, z, .05, 8)) + gutter * (.06 + .18 * broken) + rut * (broken - .3) * .26
+    const level = WATER + (noise(x, z, .024) - .5) * .2 + (noise(x, z, .085, 2) - .5) * .12 +
+      rail * .1 * noise(x, z, .05, 8) + gutter * (.01 + .17 * broken) + rut * (broken - .5) * .16
     data[at] = Math.max(0, Math.min(255, level * 255))
     data[at + 2] = 255 * Math.min(1, gutter * (.35 + .65 * noise(x, z, .06, 3)) + rut * .45 * broken)
     data[at + 3] = 255
@@ -106,7 +102,7 @@ function groundField(n) {
   for (const [cx, cz, rx, rz] of hollows) {
     eachTexel(cx - rx * 1.7, cz - rz * 1.7, cx + rx * 1.7, cz + rz * 1.7, (at, x, z) => {
       // Warped so no puddle reads as an ellipse.
-      const wx = x + (noise(x, z, .07, 4) - .5) * 2.2, wz = z + (noise(x, z, .07, 5) - .5) * 2.2
+      const wx = x + (noise(x, z, .07, 4) - .5) * rx * 1.6, wz = z + (noise(x, z, .07, 5) - .5) * rz * 1.6
       const d = Math.hypot((wx - cx) / rx, (wz - cz) / rz)
       const deep = .7 - .19 * d
       if (deep * 255 > data[at]) data[at] = deep * 255

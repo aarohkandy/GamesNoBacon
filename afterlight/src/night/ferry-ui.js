@@ -76,7 +76,9 @@ export function choose(ctx, {rings = [], buttons = [], idle = 14, fallback = but
       offs.push(ctx.frame(() => {
         const at = ctx.screen(ring.point);
         el.hidden = !at?.seen;
-        if (at) el.style.translate = `${at.x}px ${at.y}px`;
+        // whole pixels: a ring that trembles is hard to press
+        const place = at && `${Math.round(at.x)}px ${Math.round(at.y)}px`;
+        if (place && el.style.translate !== place) el.style.translate = place;
       }));
     }
     const row = document.createElement('div');

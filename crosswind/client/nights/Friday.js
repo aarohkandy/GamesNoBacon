@@ -8,18 +8,21 @@ import { crane } from '../scenery-harbour.js'
 import { buildLaunch } from '../scenery-launch.js'
 import { softPuff } from '../scenery-steamer.js'
 import { setSky } from '../scenery-sky.js'
+import { perches } from '../nights.js'
+import { lay, tackle } from './cape-strew.js'
 
 export const row = { fog: [0x8a5a50, 45, 200], sky: [0x34456a, 0xe08c52], key: [0xff9455, 2.8, [-46, 17, 22]], probe: [.55, 0xc89088], rain: 0 }
 
 const rad = THREE.MathUtils.degToRad
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
-// The launch hangs from a hook 6 m east of the plaza's middle: bow west-north-west and out over the
-// anchor, heeled 24 degrees so that her deck and funnel show to the south.
-const HANGS = v(6, 23, -4), HOOK = v(6, 39, -4)
-const BOW = v(-.766, 0, -.643), SOUTH = v(-.643, 0, .766)
-const UP = v(0, Math.cos(rad(24)), 0).addScaledVector(SOUTH, Math.sin(rad(24)))
+// The launch hangs from a hook over the plaza's east side, bow to the west-south-west so that her port
+// hawse, and the anchor under it, stand in the start arch's line from the south spawn (x 0, z 3). She is
+// heeled 24 degrees to the south-east so that her deck and funnel show to the south.
+const HANGS = v(5.3, 23, -2.4), HOOK = v(5.3, 39, -2.4)
+const BOW = v(-.8, 0, .6), TILT = v(.6, 0, .8)
+const UP = v(0, Math.cos(rad(24)), 0).addScaledVector(TILT, Math.sin(rad(24)))
 // The dock crane outside the east wall, jib tip over the hook.
-const CRANE = { x: 48, z: 8, height: 46.2, swing: Math.atan2(12, -42), reach: Math.hypot(42, 12) }
+const CRANE = { x: 48, z: 8, height: 46.2, swing: Math.atan2(8 - HOOK.z, HOOK.x - 48), reach: Math.hypot(48 - HOOK.x, 8 - HOOK.z) }
 const ANCHOR_FOOT = 5.6
 const DOOR = v(-22.2, 3.5, 4.98) // on the upper floor: the plug below can burn away
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -147,16 +150,23 @@ export function build(ctx) {
   const curtains = new THREE.Mesh(sheet, curtain)
   curtains.name = 'Night / water'
   group.add(curtains)
-  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .5), wet(.4), 300)
+  // The tackle that dockers cut away from the launch hangs from every gutter, wet, and drips: rope, chain and weed.
+  const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
+  lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
+  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .5), wet(.4), 300 + hangs.length * 2)
   drops.frustumCulled = false
+  /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean }[]} */
   const falls = Array.from({ length: 300 }, (_, i) => {
     const top = keel(hash(i, 11) * 17 - 9)
     return { x: top.x + (hash(i, 12) - .5) * 1.6, z: top.z + (hash(i, 13) - .5) * 1.6, top: top.y, start: hash(i, 14) }
   })
+  // Two threads off the lower end of each rope, falling the rest of the way to the setts.
+  const dripping = hangs.flatMap((p, i) => [0, 1].map(k => ({ x: p.x + p.nx * .1 + (k - .5) * .05, z: p.z + p.nz * .1, top: Math.max(.6, p.y - 2.3), start: hash(i, 20 + k), slow: true })))
+  falls.push(...dripping)
   group.add(drops)
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(.78, 1, 20).rotateX(-Math.PI / 2), wet(.3), 14)
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(.78, 1, 20).rotateX(-Math.PI / 2), wet(.3), 14 + dripping.length)
   rings.frustumCulled = false
-  const splashes = Array.from({ length: 14 }, (_, i) => falls[i * 21])
+  const splashes = [...Array.from({ length: 14 }, (_, i) => falls[i * 21]), ...dripping]
   group.add(rings)
 
   // Sixty of the strikers' leaflets on the wind.
@@ -166,12 +176,9 @@ export function build(ctx) {
   group.add(paper)
 
   // The lantern over the bonded store's south door.
-  const flame = new THREE.Mesh(new THREE.BoxGeometry(.18, .34, .18), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff6a1e).multiplyScalar(6) }))
-  flame.position.copy(DOOR)
-  group.add(flame)
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuff(), color: new THREE.Color(0xff6a1e), opacity: .45, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuff(), color: new THREE.Color(0xff6a1e).multiplyScalar(2.2), opacity: .8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
   halo.position.copy(DOOR)
-  halo.scale.setScalar(1.3)
+  halo.scale.setScalar(.9)
   group.add(halo)
 
   const dummy = new THREE.Object3D(), shade = new THREE.Color(), swing = new THREE.Quaternion(), lean = new THREE.Euler()
@@ -196,7 +203,7 @@ export function build(ctx) {
     water.offset.y = (time * 1.9) % 1
     curtain.opacity = .25 - .13 * drained
     for (const [i, drop] of falls.entries()) {
-      const fallen = (time * 11 / drop.top + drop.start) % 1
+      const fallen = (time * (drop.slow ? 2.2 : 11) / drop.top + drop.start) % 1
       dummy.position.set(drop.x, drop.top * (1 - fallen * fallen), drop.z)
       dummy.rotation.set(0, 0, 0)
       dummy.scale.set(1, .35 + fallen * 1.4, 1).multiplyScalar(i % 2 && drained > (i % 10) / 10 ? 0 : 1)
@@ -206,8 +213,8 @@ export function build(ctx) {
     drops.instanceMatrix.needsUpdate = true
     for (const [i, drop] of splashes.entries()) {
       const age = (time * 1.7 + hash(i, 15)) % 1
-      dummy.position.set(drop.x, .025, drop.z)
-      dummy.scale.setScalar(.12 + age * .55)
+      dummy.position.set(drop.x, .03, drop.z)
+      dummy.scale.setScalar(drop.slow ? .05 + age * .22 : .12 + age * .55)
       dummy.updateMatrix()
       rings.setMatrixAt(i, dummy.matrix)
       rings.setColorAt(i, shade.setScalar(1 - age))

@@ -14,7 +14,8 @@ export const capeSun = new THREE.Vector3(-46, 17, 22)
 function harbourLight() {
   const width = 128, height = 64
   const data = new Uint16Array(width * height * 4)
-  const sun = capeSun.clone().normalize()
+  // The disc stands where the day's key does: it is by day that it shows in steel and wet stone.
+  const sun = new THREE.Vector3(...MAPS.cape.day.sun).normalize()
   const half = THREE.DataUtils.toHalfFloat
   let i = 0
   for (let y = 0; y < height; y++) {
@@ -87,18 +88,23 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
   const lantern = () => (night.row?.lampLevel ?? (night.row?.probe ? 1 : 0))
   let extra = 0
   const weights = Object.fromEntries(sky?.names.map(name => [name, new THREE.Color()]) ?? [])
-  const tint = new THREE.Color(), sun = new THREE.Color(...table.moon.color)
-  const bright = new THREE.Color(...table.sky.zenith), low = new THREE.Color(...table.sky.horizon)
+  const tint = new THREE.Color()
+  const bright = new THREE.Color(), low = new THREE.Color(), aim = new THREE.Vector3()
+  const toward = table.keys.map(at => new THREE.Vector3(...at).normalize())
 
   // The night's row (nights.js) is the base of every frame: nothing is made or compiled.
   function apply() {
     const row = night.row ?? {}
     // The bake is by daylight: a night scales and tints it, and the reflections with it.
     const [scale, hex] = row.probe ?? [1, 0xffffff]
-    tint.setHex(hex).multiplyScalar(scale)
+    const day = night.key === 'quick' ? table.day : null, shade = table.shade[night.key]
+    const air = day?.sky ?? table.sky
+    tint.setHex(hex)
+    if (shade) tint.multiplyScalar(shade / Math.max(.01, .2126 * tint.r + .7152 * tint.g + .0722 * tint.b))
+    else tint.multiplyScalar(scale)
     key.color.setHex(row.key?.[0] ?? 0xffc492)
-    key.intensity = row.key?.[1] ?? table.moon.intensity
-    if (row.key?.[2]) key.position.fromArray(row.key[2])
+    key.intensity = (row.key?.[1] ?? table.moon.intensity) * (day?.power ?? 1)
+    if (row.key?.[2] ?? day?.sun) key.position.fromArray(row.key?.[2] ?? day.sun)
     else key.position.copy(capeSun)
     if (scene.fog?.isFog) {
       // Harbour fog at first light: a street away is soft, the ships are shapes.
@@ -107,13 +113,17 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
       scene.fog.far = row.fog?.[2] ?? 96
       if (scene.background?.isColor) scene.background.copy(scene.fog.color)
     }
-    if (renderer) renderer.toneMappingExposure = table.exposure.out * (row.exposure ?? 1)
+    if (renderer) renderer.toneMappingExposure = table.exposure.out * (day?.exposure ?? 1) * (row.exposure ?? 1)
     scene.environmentIntensity = .34 * scale
     overlay.environmentIntensity = .59 * scale
     if (!sky) return
-    weights.zenith.copy(bright).multiplyScalar(table.sky.gain).multiply(tint)
-    weights.horizon.copy(low).multiplyScalar(table.sky.gain).multiply(tint)
-    weights.key0.copy(sun).multiplyScalar(table.moon.intensity).multiply(tint)
+    weights.zenith.copy(bright.fromArray(air.zenith)).multiplyScalar(air.gain).multiply(tint)
+    weights.horizon.copy(low.fromArray(air.horizon)).multiplyScalar(air.gain).multiply(tint)
+    // What bounces off the walls from the key is the key as it now is, from the baked direction nearest it.
+    aim.copy(key.position).normalize()
+    const nearest = toward[1].dot(aim) > toward[0].dot(aim) ? 1 : 0
+    weights.key0.copy(key.color).multiplyScalar(nearest === 0 ? key.intensity : 0)
+    weights.key1.copy(key.color).multiplyScalar(nearest === 1 ? key.intensity : 0)
     const level = lantern()
     weights.steady.setScalar(level)
     weights.avenue.setScalar(level)
@@ -166,11 +176,11 @@ function wet(material) {
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float pool = quayNoise(quay * .27) * .62 + quayNoise(quay * .93) * .28 + quayNoise(quay * 3.1) * .1;
-        float puddle = smoothstep(.55, .63, pool);
+        float puddle = smoothstep(.64, .69, pool);
         float damp = smoothstep(.34, .56, pool);
         diffuseColor.rgb *= mix(1., .66, damp) * mix(1., .5, puddle);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor * mix(.85, .55, damp), .045, puddle);`)
+        roughnessFactor = mix(roughnessFactor * mix(.95, .8, damp), .045, puddle);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(mix(normal, nonPerturbedNormal, puddle * .94));`)
   }

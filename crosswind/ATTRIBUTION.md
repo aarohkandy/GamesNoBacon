@@ -61,7 +61,7 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 
 ## First-person arms
 
-`public/fp/arms-*.glb`: hands and sleeves cut from two Microsoft Rocketbox avatars (Male_Adult_03 and Pilot_Male_02), [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence (`../kit/people/LICENSE-rocketbox.txt`). Modified: arms only, clothes recoloured, skin repainted with a roughness map and finer normals.
+`public/fp/arms-*.glb`: hands and sleeves cut from two Microsoft Rocketbox avatars (Male_Adult_03 and Pilot_Male_02), [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence (`../kit/people/LICENSE-rocketbox.txt`). Modified: arms only, clothes recoloured, skin repainted with a roughness map and finer normals, sleeves rewoven in a herringbone drawn by our own script.
 
 ## Guns, vehicles, cargo and the wire set
 

@@ -11,6 +11,11 @@ export { direct };
 let kit = null;
 const people = () => kit ??= import('../../../kit/people/people.js');
 
+// how wet skin and cloth are, by place: out in the rain, or just come in from it. Every other place is dry,
+// and so is the gate nine years ago.
+const WET = {lane:.9, quay:.9, deck:.9, stairs:.85, market:.8, heights:.9, wheelhouse:.4, kitchen:.4, sump:.35};
+export const rainOn = place => people().then(k => k.setWet(WET[place] ?? 0));
+
 // names the sets and film still ask for that are not in the cast
 const ALIAS = {voss:'ines', mum:'oda', oldman:'old_man', spare:'company_2',
   // the people the story names by their work wear townsfolk and crew bodies

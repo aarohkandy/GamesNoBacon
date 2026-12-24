@@ -62,14 +62,14 @@ function rain(shared, random) {
   geometry.setAttribute('tail', new THREE.Float32BufferAttribute(tail, 1))
   const lines = new THREE.LineSegments(geometry, new THREE.ShaderMaterial({ ...lit, uniforms: shared,
     vertexShader: `${BEAM}
-      uniform float clock; attribute float tail; varying vec3 glow;
+      uniform float clock, calm; attribute float tail; varying vec3 glow;
       void main(){
         vec3 p = position;
         p.y = mod(p.y - clock*8.5, 20.) - 1.4 + tail*.34;
         p.x += tail*.03;
         float on = min(lampOn(p - vec3(0., ${LENS_Y}, 0.)), 1.5);
         vec4 mv = modelViewMatrix*vec4(p,1.);
-        glow = (vec3(1.,.7,.4)*on*.42 + vec3(.012,.017,.028)) * (1.-tail*.8) * smoothstep(.4, 2.5, -mv.z);
+        glow = (vec3(1.,.7,.4)*on*.42 + vec3(.012,.017,.028)) * (1.-tail*.8) * smoothstep(.4, 2.5, -mv.z) * (1.-calm);
         gl_Position = projectionMatrix*mv;
       }`,
     fragmentShader: 'varying vec3 glow; void main(){ gl_FragColor = vec4(glow, 1.);\n#include <colorspace_fragment>\n}' }))
@@ -259,7 +259,7 @@ export function createGreatLamp() {
 
   // The glass: stacked prisms. Belt rings bulge outward, crown rings are sharp wedges.
   const filled = { value: 0 }
-  const shared = { lampPower: { value: 0 }, clock: { value: 0 }, beamDir: { value: new THREE.Vector3(0, 0, -1) }, beamHalf: { value: .07 } }
+  const shared = { lampPower: { value: 0 }, clock: { value: 0 }, beamDir: { value: new THREE.Vector3(0, 0, -1) }, beamHalf: { value: .07 }, calm: { value: 0 } }
   const prisms = batch()
   const step = HALF * 2 / RINGS
   for (let i = 0; i < RINGS; i++) {

@@ -3,6 +3,8 @@
 // say what she has written most winters and never sent.
 // On Air: the talk key with a whole city listening. Every sentence lights windows across the water.
 import * as T from 'three';
+import { runPlace } from './place.js';
+import { createTalk, talkCards } from './talk.js';
 
 const PI = Math.PI;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -380,463 +382,319 @@ function blankDisc(shop) {
 
 // ---------- her room ----------
 
-const VIEWS = {
-  basket:{pos:V(-.02, 1.22, .62), look:V(.62, .3, -.16), fov:34, label:'The basket'},
-  desk:{pos:V(.1, 1.7, .5), look:V(.05, 1.14, -.9), fov:44, label:'The desk'},
-  window:{pos:V(-.55, 2.15, -.75), look:V(9, -7.5, -15), fov:42, label:'The window'},
-};
-const ORDER = ['window', 'desk', 'basket']; // left to right in the room
+// left to right: the window she stands at, the desk, the basket
+const VIEWS = [
+  {pos:[-.3, 1.95, -.2], look:[1.6, .2, -6], fov:46},
+  {pos:[.1, 1.7, .5], look:[.05, 1.14, -.9], fov:44},
+  {pos:[-.02, 1.3, .66], look:[.6, .42, -.2], fov:36},
+];
+const SPOT = V(-1.15, 0, -2.4); // where Voss stands, her back to you
+const BASKET = V(.66, 0, -.14);
+const STREET = V(24, -11, -32); // our street: the hole in the grid of lamps, ahead and to the right
 const HELD = V(.2, 1.14, -.1);
-const PAGE_SHOT = {pos:V(.2, 1.3, .42), look:V(.2, 1.125, -.12), fov:27};
+const PAGE_SHOT = {pos:[.2, 1.3, .42], look:[.2, 1.125, -.12], fov:27};
+const PLUGS = {pos:[.19, 1.46, .02], look:[.24, .84, -.58], fov:40};
 
-async function herRoom(ctx) {
-  const set = await ctx.direct('tower', ['mara', 'ines']);
-  const shop = workshop(ctx, set), marks = [];
-  try {
-    const voss = set.actors.ines, mara = set.actors.mara;
-    if (mara) mara.root.visible = false; // her own eyes
-    clearRoom(shop, set);
-    // the jacks the set keeps plugged in: tonight they are pulled, and lie where hers would
-    const jacks = set.data.group.children.find(o => o.name === 'prop' && o.position.distanceTo(V(.22, DESK, -.56)) < .05);
-    if (jacks) shop.change(jacks, 'visible', false);
-    // she stands at her window with her back to you
-    const spot = V(-1.15, 0, -2.4);
-    if (voss) { voss.place(spot, PI + .25); voss.play('idle_1'); }
-    set.looks.ines = V(-6, 1.3, -30);
-    const headAt = () => voss ? voss.head(new T.Vector3()) : V(spot.x, 1.6, spot.z);
-    skyRim(shop, set, V(spot.x, 1.5, spot.z), 9);
-    const lamp = {p:V(.36, 1.04, -.64), power:0, distance:3}; // at the desk lamp's bulb: it burns up as the room wakes
-    set.lamp = lamp;
-    const awake = set.data.exposure ?? 1;
-    shop.change(set.data, 'exposure', awake * .7);
+/** A piece of her room as the place engine takes it (place.js). Built per run: it holds this run's things. */
+function herRoom(ctx) {
+  let shop = null, voss = null, city = null, lines = null, balls = null, disc = null, awake = 1.15, pagesRead = 0;
+  const TEXTS = [['STAY CALM'], ['STAY CALM'], ['THE ORDER WAS MINE.', 'NOT ODA VENN’S.']];
+  const BALLS = [V(.58, .335, -.08), V(.71, .345, -.17), V(.64, .35, -.22)];
+  const vossHead = () => voss ? voss.head(new T.Vector3()) : V(SPOT.x, 1.6, SPOT.z);
 
-    const lines = exchange(shop);
-    const winText = shop.paint(256, 256, (g, w) => {
-      g.fillStyle = '#cfc6ae'; g.fillRect(0, 0, w, w);
-      g.strokeStyle = 'rgba(30,26,40,.6)'; g.lineWidth = 3;
-      const r = rng(3);
-      for (let y = 20; y < w; y += 24) scribble(g, r, 14 + r() * 20, y, 150 + r() * 80);
-    });
-    const basketAt = V(.66, 0, -.14);
-    ctx.add(basket(shop, basketAt, winText), set.scene);
-    const TEXTS = [['STAY CALM'], ['STAY CALM'], ['THE ORDER WAS MINE.', 'NOT ODA VENN’S.']];
-    const balls = [V(.58, .335, -.08), V(.71, .345, -.17), V(.64, .35, -.22)].map((p, i) => {
-      const ball = crumpled(shop, winText, 21 + i * 13);
-      ball.position.copy(p);
-      ball.rotation.set(i, i * 2, 0);
-      return {ball, p, open:false};
-    });
-    const disc = blankDisc(shop);
-    const city = cityWave(ctx, shop, set, .4);
-    airLamp(ctx, shop, set); // nobody is on the air yet
-    // our street: the hole in the grid of lamps, ahead and to the right
-    const street = V(24, -11, -32);
-    await warm(ctx, set);
-
-    let view = 'desk';
-    const look = (name, seconds = 1.3) => { view = name; const v = VIEWS[name]; ctx.cam(v.pos, v.look, v.fov, seconds); };
-    look('desk', 0);
-    ctx.cue('radio');
-
-    // ---- the screen ----
-    const idle = idleClock(ctx);
-    const pad = el('div', 'night-pad', ctx.root);
-    pad.style.cssText = 'position:absolute;inset:0;pointer-events:auto;touch-action:none';
+  /** Three cords, pulled out. Drag each home, or tap it; a lamp lights and the room wakes a third further. */
+  async function plugIn(room) {
+    const set = room.set;
+    await room.walk(PLUGS);
+    ctx.tip('Drag the three cords home.');
     const layer = el('div', '', ctx.root);
     layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-    const hidden = el('p', '', ctx.root);
-    hidden.setAttribute('aria-live', 'polite');
-    hidden.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
-    const sides = [-1, 1].map(dir => {
-      const b = el('button', 'night-side', ctx.root);
-      b.type = 'button';
-      b.style.cssText = `position:absolute;${dir < 0 ? 'left' : 'right'}:var(--pad);top:50%;translate:0 -50%;min-height:48px;padding:8px 14px;pointer-events:auto;font:400 clamp(13px,1vw,18px)/1.3 var(--serif);letter-spacing:.1em;text-transform:uppercase;color:#f3ecdd;text-shadow:0 1px 3px #000,0 0 12px #000`;
-      b.addEventListener('click', () => turn(dir));
-      return b;
-    });
-    const tray = el('div', 'night-cards', ctx.root);
-    tray.style.pointerEvents = 'none';
+    const table = new T.Mesh(shop.own(new T.PlaneGeometry(3, 2).rotateX(-PI / 2)));
+    table.position.set(.2, DESK + .05, -.5);
+    table.updateMatrixWorld();
+    const idle = idleClock(ctx);
+    let drag = null, dragged = false, plugged = 0, finish = () => {};
+    const all = new Promise(resolve => { finish = resolve; });
 
-    let busy = false, woken = false, done = false, pagesRead = 0, drag = null, leave = null;
-    const turn = dir => {
-      const i = ORDER.indexOf(view) + dir;
-      if (busy || !ORDER[i]) return;
-      idle.poke();
-      writing?.remove();
-      look(ORDER[i]);
-    };
-    ctx.listen(window, 'keydown', e => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); turn(-1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); turn(1); }
-      else if (e.key === 'e' && !busy) { e.preventDefault(); (layer.querySelector('.night-ring:focus') ?? layer.querySelector('.night-ring'))?.click(); }
-    }, true);
-    let swipe = null;
-    pad.addEventListener('pointerdown', e => { swipe = e.clientX; });
-    pad.addEventListener('pointerup', e => {
-      if (swipe != null && Math.abs(e.clientX - swipe) > 60) turn(e.clientX < swipe ? 1 : -1);
-      swipe = null;
-    });
-
-    let writing = null;
-    const note = text => { writing?.remove(); writing = ctx.writing(text); };
-    const ring = (name, at, run) => {
-      const b = el('button', 'night-ring', layer);
-      b.type = 'button';
-      b.setAttribute('aria-label', name);
-      b.style.pointerEvents = 'auto';
-      return {b, at, run};
-    };
-    const act = async (fn, {quiet = true} = {}) => {
-      busy = true;
-      writing?.remove();
-      if (quiet) ctx.quiet(); // a cord going home does not cut off the voice the last one woke
-      try { await fn(); } finally { busy = false; idle.poke(); }
-    };
-
-    // ---- the cords (required) ----
-    const floor = new T.Mesh(shop.own(new T.PlaneGeometry(3, 2).rotateX(-PI / 2)));
-    floor.position.set(.2, DESK + .05, -.5);
-    floor.updateMatrixWorld();
-    const seat = line => new Promise(resolve => {
-      if (line.home) { resolve(); return; }
-      line.home = true;
-      const from = line.plug.position.clone(), tilt = line.plug.rotation.z, top = line.socket.clone().setY(line.socket.y + .07);
-      let age = 0;
-      const off = ctx.frame(dt => {
-        age += dt;
-        const k = ctx.reducedMotion ? 1 : Math.min(1, age / .55);
-        if (k < .65) line.plug.position.lerpVectors(from, top, ease(k / .65));
-        else line.plug.position.lerpVectors(top, V(line.socket.x, line.socket.y + .016, line.socket.z), ease((k - .65) / .35));
-        line.plug.rotation.z = tilt * (1 - ease(Math.min(1, k / .65)));
-        line.draw();
-        if (k === 1) { off(); resolve(); }
-      });
-    }).then(() => {
-      ctx.cue('brass');
-      let age = 0;
-      const off = ctx.frame(dt => {
-        age += dt;
-        line.glass.emissiveIntensity = Math.min(1, age * 3) * 2.6;
-        if (age > .4) off();
-      });
-      wake(line);
-    });
-    let plugged = 0, dragged = false;
     const wake = line => {
       plugged++;
-      const goal = awake * (.7 + .1 * plugged);
+      ctx.cue('brass');
+      const from = set.data.exposure, goal = awake * (.7 + .1 * plugged);
       let age = 0;
-      const from = set.data.exposure;
       const off = ctx.frame(dt => {
         age += dt;
         set.data.exposure = from + (goal - from) * Math.min(1, age / 1.2);
+        line.glass.emissiveIntensity = Math.min(1, age * 3) * 2.6;
         if (age > 1.2) off();
       });
       if (line.name === 'KITCHENS') city.level(.75);
       if (line.name === 'GATES') ctx.cue('rotate');
       if (line.name === 'CALLS') { ctx.cue('phone'); ctx.say('r1').catch(() => {}); }
-      if (plugged === 3) {
-        woken = true;
-        city.level(1);
-        lightning(ctx, set);
-        ctx.tip('What was she going to say tonight? Look around.');
-        offer();
-      }
+      if (plugged === 3) finish();
     };
-    ctx.frame(() => { lamp.power = .25 * plugged + (view === 'basket' || busy ? .5 : 0); });
-    const grab = line => e => {
-      if (busy || line.home) return;
-      e.preventDefault();
-      dragged = false;
-      drag = {line, x:e.clientX, y:e.clientY, moved:false};
-    };
-    ctx.listen(window, 'pointermove', e => {
-      if (!drag) return;
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-      if (!drag.moved) return;
-      const hit = ctx.pick(e, [floor]);
-      if (!hit) return;
-      drag.line.plug.position.set(T.MathUtils.clamp(hit.point.x, -.25, .65), DESK + .075, T.MathUtils.clamp(hit.point.z, -.75, -.35));
-      drag.line.draw();
-    });
-    ctx.listen(window, 'pointerup', () => {
-      if (!drag) return;
-      const {line, moved} = drag;
-      drag = null;
-      if (!moved) return; // the click that follows seats it
-      dragged = true; // and the click that follows a drag does nothing
-      if (line.plug.position.distanceTo(line.socket) < .14) seat(line);
-      else { line.plug.position.copy(line.start); line.draw(); }
-    });
-
-    // ---- the pages ----
-    const flatStack = [];
-    const fly = (object, to, rotation, seconds = .8) => new Promise(resolve => {
-      const from = object.position.clone(), q0 = object.quaternion.clone(), q1 = new T.Quaternion().setFromEuler(rotation);
+    const seat = line => {
+      if (line.home) return;
+      line.home = true;
+      idle.poke();
+      const from = line.plug.position.clone(), tilt = line.plug.rotation.z, top = line.socket.clone().setY(line.socket.y + .07);
+      const home = line.socket.clone().setY(line.socket.y + .016);
       let age = 0;
       const off = ctx.frame(dt => {
         age += dt;
-        const k = ctx.reducedMotion ? 1 : ease(Math.min(1, age / seconds));
-        object.position.lerpVectors(from, to, k);
-        object.position.y += Math.sin(k * PI) * .12;
-        object.quaternion.slerpQuaternions(q0, q1, k);
-        if (k === 1) { off(); resolve(); }
+        const k = ctx.reducedMotion ? 1 : Math.min(1, age / .55);
+        if (k < .65) line.plug.position.lerpVectors(from, top, ease(k / .65));
+        else line.plug.position.lerpVectors(top, home, ease((k - .65) / .35));
+        line.plug.rotation.z = tilt * (1 - ease(Math.min(1, k / .65)));
+        line.draw();
+        if (k === 1) { off(); wake(line); }
       });
-    });
-    const facing = () => new T.Euler(Math.atan2(PAGE_SHOT.pos.y - HELD.y, PAGE_SHOT.pos.z - HELD.z) * -1, 0, 0);
-    const smooth = item => act(async () => {
-      const written = TEXTS[pagesRead];
-      item.open = true;
-      const sheet = item.ball;
-      const art = pageArt(shop, written, 31 + pagesRead * 7);
-      ctx.cam(PAGE_SHOT.pos, PAGE_SHOT.look, PAGE_SHOT.fov, 1.1);
-      ctx.cue('ink');
-      await fly(sheet, HELD, facing(), 1);
-      // it is her own paper that shows as it opens
-      sheet.material.map = sheet.material.emissiveMap = art;
-      const b = el('button', 'night-btn', ctx.root, 'Smooth it flat');
-      b.type = 'button';
-      let opened = 0;
-      await ctx.hold(b, {seconds:1.6, onProgress:p => {
-        if (p > opened + .24 || p < opened - .3) { opened = p; ctx.cue('ink'); }
-        sheet.userData.open(p * .97);
-      }});
-      b.remove();
-      sheet.userData.open(1);
-      ctx.cue('ink');
-      pagesRead++;
-      hidden.textContent = written.join(' ');
-      await ctx.wait(pagesRead < 3 ? 1.9 : 3.2);
-      if (pagesRead === 1) {
-        if (voss) turnTo(ctx, voss, PI - .7);
-        set.looks.ines = V(.2, 1.3, .4);
-        await ctx.say('r2');
-      }
-      if (pagesRead < 3) {
-        const n = pagesRead - 1;
-        flatStack.push(sheet);
-        ctx.cue('ink');
-        await fly(sheet, V(-.42 + n * .02, DESK + .013 + n * .002, -.52), new T.Euler(-PI / 2, 0, .3 - n * .45, 'XYZ'), .9);
-        look('basket', 1.1);
-        ctx.tip(pagesRead === 1 ? 'There are more.' : 'One more on top.');
-      } else await truth(sheet);
-    });
-    const truth = async sheet => {
-      ctx.tip('');
-      await ctx.say('t1');
-      // every ball in the basket is this page
-      ctx.cam(V(.3, 1.05, .46), V(.66, .2, -.15), 30, 2.2);
-      sheet.visible = false;
-      await ctx.say('t2');
-      await ctx.wait(1.2);
-      ctx.cam(V(.1, 1.62, -.75), V(spot.x, 1.52, spot.z), 22, 1.6);
-      if (voss) turnTo(ctx, voss, PI / 2 + .35, 2.2); // her profile against the glass
-      set.looks.ines = V(2, 1.5, -2);
-      await ctx.say('t3');
-      await ctx.wait(.7);
-      await ctx.say('t4');
-      await ctx.wait(1.6);
-      sheet.visible = true;
-      ctx.cam(PAGE_SHOT.pos, PAGE_SHOT.look, PAGE_SHOT.fov, 1.2);
-      await ctx.wait(.8);
-      const keep = el('button', 'night-btn', ctx.root, 'Keep it');
-      keep.type = 'button';
-      const back = el('button', 'night-skip', ctx.root, 'Put it back');
-      back.type = 'button';
-      back.style.opacity = '.9';
-      const kept = await Promise.race([
-        ctx.hold(keep, {seconds:1.4, idle:0, onProgress:p => { sheet.position.y = HELD.y - p * .035; sheet.scale.setScalar(1 - p * .12); }}).then(() => true),
-        new Promise(resolve => {
-          back.addEventListener('click', () => resolve(false));
-          const off = ctx.frame(() => { if (idle.seconds > 14) { off(); resolve(false); } });
-        }),
-      ]);
-      keep.remove();
-      back.remove();
-      if (kept) {
-        marks.push('page');
-        ctx.cue('ink');
-        await fly(sheet, V(.04, .82, .25), new T.Euler(-1.4, .4, .5), 1);
-        sheet.visible = false;
-      } else {
-        sheet.scale.setScalar(1);
-        await fly(sheet, V(-.36, DESK + .02, -.5), new T.Euler(-PI / 2, 0, -.1, 'XYZ'), .9);
-      }
-      look('desk', 1.6);
-      if (voss) turnTo(ctx, voss, PI - .5, 2);
-      set.looks.ines = V(.1, 1.3, .3);
-      ctx.tip('');
     };
-
-    // ---- the disc and the window ----
-    let heard = false;
-    const readDisc = () => act(async () => {
-      ctx.cam(V(-.18, 1.3, -.05), V(-.2, DESK, -.55), 24, 1);
-      ctx.cue('select');
-      note('NINE YEARS AGO.\nNOT RECORDED.');
-      await ctx.wait(3.4);
-      writing?.remove();
-      look(view, 1);
-    });
-    let found = false;
-    const findWindow = () => act(async () => {
-      const b = el('button', 'night-btn', ctx.root, 'Find your window');
+    const rings = lines.map(line => {
+      const b = el('button', 'night-ring', layer);
       b.type = 'button';
-      const far = VIEWS.window, at = street.clone();
-      await ctx.hold(b, {seconds:2, onProgress:p => {
-        const k = ease(p);
-        ctx.cam(far.pos, far.look.clone().lerp(at, k), far.fov - k * 24, 0);
-      }});
-      b.remove();
-      found = true;
-      ctx.cam(far.pos, at, 18, 0);
-      await ctx.wait(.9);
-      await ctx.say('r3');
-      await ctx.wait(.8);
-      look('window', 1.4);
+      b.setAttribute('aria-label', 'Push the ' + line.name.toLowerCase() + ' cord home');
+      b.style.pointerEvents = 'auto';
+      b.addEventListener('pointerdown', e => {
+        if (line.home || e.button !== 0) return;
+        e.preventDefault();
+        dragged = false;
+        drag = {line, x:e.clientX, y:e.clientY, moved:false};
+      });
+      b.addEventListener('click', () => { if (!dragged) seat(line); dragged = false; });
+      return {b, line, put:null};
     });
-
-    // ---- the things, and where they are on the screen ----
-    const things = [
-      ...lines.map(line => {
-        const thing = ring('Push the ' + line.name.toLowerCase() + ' cord home', () => line.plug.position, () => act(() => seat(line), {quiet:false}));
-        thing.view = 'desk';
-        thing.gone = () => line.home;
-        thing.b.addEventListener('pointerdown', grab(line));
-        return thing;
+    const offs = [
+      ctx.listen(window, 'pointermove', e => {
+        if (!drag) return;
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
+        const hit = drag.moved && ctx.pick(e, [table]);
+        if (!hit) return;
+        drag.line.plug.position.set(T.MathUtils.clamp(hit.point.x, -.1, .6), DESK + .075, T.MathUtils.clamp(hit.point.z, -.75, -.35));
+        drag.line.draw();
       }),
-      ...balls.map(item => Object.assign(ring('Pick up a balled page', () => item.ball.position, () => smooth(item)),
-        {view:'basket', gone:() => item.open})),
-      Object.assign(ring('Look at the recording disc', () => disc, () => { heard = true; return readDisc(); }),
-        {view:'desk', gone:() => heard || !woken}),
-      Object.assign(ring('Look for your window', () => street, findWindow),
-        {view:'window', gone:() => found}),
+      ctx.listen(window, 'pointerup', () => {
+        if (!drag) return;
+        const {line, moved} = drag;
+        drag = null;
+        if (!moved) return; // the click that follows seats it
+        dragged = true; // and the click that follows a drag does nothing
+        if (line.plug.position.distanceTo(line.socket) < .14) seat(line);
+        else { line.plug.position.copy(line.start); line.draw(); }
+      }),
+      ctx.listen(window, 'keydown', e => {
+        if (e.key.toLowerCase() !== 'e' || e.repeat) return;
+        e.preventDefault();
+        const next = lines.find(line => !line.home);
+        if (next) seat(next);
+      }, true),
     ];
-    for (const thing of things) thing.b.addEventListener('click', () => {
-      if (!busy && !dragged) thing.run().catch(() => {});
-      dragged = false;
-    });
-
-    // ---- the asks, and the way out ----
-    const asks = [['Do you sleep here?', 'r4'], ['What will you say?', 'r5']];
-    const card = (label, onClick) => {
-      const b = el('button', 'night-card', tray, `<span><strong>${label}</strong></span>`);
-      b.type = 'button';
-      b.style.cssText = 'pointer-events:auto;flex:0 1 auto';
-      b.addEventListener('click', () => { if (!busy) onClick(b); });
-      return b;
-    };
-    const offer = () => {
-      for (const [label, key] of asks) {
-        card(label, b => act(async () => {
-          b.remove();
-          if (voss) turnTo(ctx, voss, .65, 1.2);
-          set.looks.ines = V(.1, 1.45, .4);
-          const was = view;
-          ctx.cam(V(.05, 1.66, -.2), headAt().add(V(.1, -.1, 0)), 22, 1);
-          await ctx.say(key);
-          await ctx.wait(.5);
-          look(was, 1);
-        }));
-      }
-      card('Stand with her at the desk', () => { done = true; leave?.(); });
-    };
-    ctx.tip('What was she going to say tonight? Drag the three cords home.');
-
-    const box = () => ctx.root.getBoundingClientRect();
-    ctx.frame(() => {
-      const size = box();
-      for (const thing of things) {
-        const p = ctx.screen(thing.at());
-        const show = !busy && !thing.gone() && view === thing.view && p?.seen;
-        thing.b.hidden = !show;
-        if (!show) continue;
-        // the picture breathes; the ring only moves when the thing really has
+    offs.push(ctx.frame(() => {
+      const size = ctx.root.getBoundingClientRect();
+      for (const ring of rings) {
+        const p = ctx.screen(ring.line.plug.position);
+        ring.b.hidden = ring.line.home || !p?.seen;
+        if (ring.b.hidden) continue;
         const x = Math.min(size.width - 30, Math.max(30, p.x));
-        if (!thing.put || Math.hypot(x - thing.put.x, p.y - thing.put.y) > 3) {
-          thing.put = {x, y:p.y};
-          thing.b.style.translate = `${Math.round(x)}px ${Math.round(p.y)}px`;
+        // the picture breathes; the ring only moves when the thing really has
+        if (!ring.put || Math.hypot(x - ring.put.x, p.y - ring.put.y) > 3) {
+          ring.put = {x, y:p.y};
+          ring.b.style.translate = `${Math.round(x)}px ${Math.round(p.y)}px`;
         }
       }
-      const i = ORDER.indexOf(view);
-      sides.forEach((b, side) => {
-        const to = ORDER[i + (side ? 1 : -1)];
-        b.hidden = busy || !to;
-        if (to) b.textContent = side ? VIEWS[to].label + '  ›' : '‹  ' + VIEWS[to].label;
-      });
-      tray.hidden = busy;
       // nobody is kept waiting
-      if (busy || drag) return;
       const next = lines.find(line => !line.home);
-      if (next && idle.seconds > 14) { idle.poke(); look('desk'); seat(next); }
-      else if (woken && idle.seconds > 30) { done = true; leave?.(); }
-    });
-    await new Promise(resolve => {
-      if (done) resolve();
-      leave = resolve;
-      ctx.signal.addEventListener('abort', resolve, {once:true});
-    });
-    return {marks};
-  } finally {
-    shop.end();
+      if (next && !drag && idle.seconds > 14) seat(next);
+    }));
+    await all;
+    offs.forEach(off => off());
+    layer.remove();
+    ctx.tip('');
+    city.level(1);
+    lightning(ctx, set);
+    await room.walk(VIEWS[1], 1.4);
+    await ctx.wait(1.2);
+    PLACE.question = 'What was she going to say tonight?';
   }
+
+  const fly = (object, to, rotation, seconds = .8) => new Promise(resolve => {
+    const from = object.position.clone(), q0 = object.quaternion.clone(), q1 = new T.Quaternion().setFromEuler(rotation);
+    let age = 0;
+    const off = ctx.frame(dt => {
+      age += dt;
+      const k = ctx.reducedMotion ? 1 : ease(Math.min(1, age / seconds));
+      object.position.lerpVectors(from, to, k);
+      object.position.y += Math.sin(k * PI) * .12;
+      object.quaternion.slerpQuaternions(q0, q1, k);
+      if (k === 1) { off(); resolve(); }
+    });
+  });
+  const tilted = () => new T.Euler(-Math.atan2(PAGE_SHOT.pos[1] - HELD.y, PAGE_SHOT.pos[2] - HELD.z), 0, 0);
+
+  /** Her turned to face you (or away), and her head with her. */
+  const turnVoss = (room, yaw, head, seconds) => {
+    if (voss) turnTo(ctx, voss, yaw, seconds);
+    room.look(voss, head);
+  };
+
+  /** One ball out of the basket, smoothed flat by holding. STAY CALM, STAY CALM, and then what she meant. */
+  async function smooth(room, sheet) {
+    const written = TEXTS[pagesRead];
+    const art = pageArt(shop, written, 31 + pagesRead * 7);
+    ctx.tip('');
+    ctx.cue('ink');
+    room.walk(PAGE_SHOT, 1.1);
+    await fly(sheet, HELD, tilted(), 1);
+    room.lamp(HELD, .9);
+    // it is her own paper that shows as it opens
+    sheet.material.map = sheet.material.emissiveMap = art;
+    let opened = 0;
+    await room.hold('Smooth it flat', {seconds:1.6, onProgress:p => {
+      if (p > opened + .24 || p < opened - .3) { opened = p; ctx.cue('ink'); }
+      sheet.userData.open(p * .97);
+    }});
+    sheet.userData.open(1);
+    ctx.cue('ink');
+    pagesRead++;
+    room.said.textContent = written.join(' ');
+    await ctx.wait(pagesRead < 3 ? 1.9 : 3.2);
+    if (pagesRead === 1) {
+      turnVoss(room, PI - .7, 'me');
+      await room.say('r2');
+    }
+    if (pagesRead < 3) {
+      const n = pagesRead - 1;
+      ctx.cue('ink');
+      room.walk(VIEWS[2], 1.1);
+      await fly(sheet, V(-.42 + n * .02, DESK + .013 + n * .002, -.52), new T.Euler(-PI / 2, 0, .3 - n * .45), .9);
+    } else await truth(room, sheet);
+    room.lamp(null);
+  }
+
+  async function truth(room, sheet) {
+    await room.say('t1');
+    // every ball in the basket is this page
+    sheet.visible = false;
+    room.walk({pos:[.3, 1.08, .5], look:[BASKET.x, .2, BASKET.z], fov:30}, 2.2);
+    await room.say('t2');
+    await ctx.wait(1.2);
+    room.walk({pos:[-.5, 1.62, -.85], look:[SPOT.x, 1.54, SPOT.z], fov:24}, 1.6);
+    turnVoss(room, PI / 2 + .25, [2, 1.5, -2.4], 2.2); // her profile against the glass
+    await room.say('t3');
+    await ctx.wait(.7);
+    await room.say('t4');
+    await ctx.wait(1.6);
+    sheet.visible = true;
+    room.walk(PAGE_SHOT, 1.2);
+    await ctx.wait(.8);
+    const back = el('button', 'night-skip', ctx.root, 'Put it back');
+    back.type = 'button';
+    back.style.opacity = '.9';
+    const idle = idleClock(ctx);
+    let off = () => {};
+    const kept = await Promise.race([
+      room.hold('Keep it', {seconds:1.4, idle:0, onProgress:p => { sheet.position.y = HELD.y - p * .035; sheet.scale.setScalar(1 - p * .12); }}).then(() => true),
+      new Promise(resolve => {
+        back.addEventListener('click', () => resolve(false));
+        off = ctx.frame(() => { if (idle.seconds > 14) resolve(false); });
+      }),
+    ]);
+    off();
+    back.remove();
+    ctx.root.querySelector('.night-btn')?.remove();
+    if (kept) {
+      room.mark('page');
+      ctx.cue('ink');
+      await fly(sheet, V(.04, .82, .25), new T.Euler(-1.4, .4, .5), 1); // into your coat
+      sheet.visible = false;
+    } else {
+      sheet.scale.setScalar(1);
+      await fly(sheet, V(-.36, DESK + .02, -.5), new T.Euler(-PI / 2, 0, -.1), .9);
+    }
+    turnVoss(room, PI - .5, 'me', 2);
+  }
+
+  async function findWindow(room) {
+    const from = VIEWS[0];
+    await room.walk(from, .6);
+    ctx.tip('');
+    await room.hold('Find your window', {seconds:2, onProgress:p => {
+      const k = ease(p);
+      room.walk({pos:from.pos, look:V(...from.look).lerp(STREET, k), fov:from.fov - k * 28}, 0);
+    }});
+    await room.walk({pos:from.pos, look:STREET, fov:18}, 0);
+    await ctx.wait(.9);
+    await room.say('r3');
+    await ctx.wait(.8);
+  }
+
+  const ask = (id, label, key) => ({id, label, at:vossHead, say:[], after:'cords', async run(room) {
+    turnVoss(room, .65, 'me', 1.2);
+    await room.walk({pos:[-.35, 1.66, -.7], look:vossHead().add(V(.12, -.1, 0)), fov:26}, 1.3);
+    await room.say(key);
+    await ctx.wait(.5);
+    turnVoss(room, PI + .25, [-6, 1.3, -30], 1.4);
+  }});
+  const page = (i, label) => ({id:'page' + i, label, after:'cords', verb:'hold', at:() => balls[i].position,
+    run:room => smooth(room, balls[i])});
+
+  const PLACE = {
+    set:'tower', cast:['ines'],
+    question:'What was she going to say tonight?',
+    views:VIEWS, start:1,
+    lamps:[[.34, 1.04, -.66], [.2, .94, -.79]],
+    async enter(room) {
+      const set = room.set;
+      shop = workshop(ctx, set);
+      room.onEnd(() => shop.end());
+      room.said = el('p', '', ctx.root);
+      room.said.setAttribute('aria-live', 'polite');
+      room.said.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
+      voss = set.actors.ines;
+      clearRoom(shop, set);
+      // the jacks the set keeps plugged in: tonight they are pulled, and lie where hers would
+      const jacks = set.data.group.children.find(o => o.name === 'prop' && o.position.distanceTo(V(.22, DESK, -.56)) < .05);
+      if (jacks) shop.change(jacks, 'visible', false);
+      // she stands at her window with her back to you
+      if (voss) { voss.place(SPOT, PI + .25); voss.play('idle_1'); }
+      room.look(voss, [-6, 1.3, -30]);
+      skyRim(shop, set, V(SPOT.x, 1.5, SPOT.z), 9);
+      awake = set.data.exposure ?? 1;
+      shop.change(set.data, 'exposure', awake * .7); // the room asleep
+      lines = exchange(shop);
+      const scrawl = shop.paint(256, 256, (g, w) => {
+        g.fillStyle = '#cfc6ae'; g.fillRect(0, 0, w, w);
+        g.strokeStyle = 'rgba(30,26,40,.6)'; g.lineWidth = 3;
+        const r = rng(3);
+        for (let y = 20; y < w; y += 24) scribble(g, r, 14 + r() * 20, y, 150 + r() * 80);
+      });
+      ctx.add(basket(shop, BASKET, scrawl), set.scene);
+      balls = BALLS.map((p, i) => {
+        const ball = crumpled(shop, scrawl, 21 + i * 13);
+        ball.position.copy(p);
+        ball.rotation.set(i, i * 2, 0);
+        return ball;
+      });
+      disc = blankDisc(shop);
+      PLACE.things.find(t => t.id === 'disc').at = disc;
+      city = cityWave(ctx, shop, set, .4);
+      airLamp(ctx, shop, set); // nobody is on the air yet
+      await warm(ctx, set);
+      ctx.cue('radio');
+    },
+    things:[
+      {id:'cords', label:'Three cords, pulled out', at:[.24, DESK + .1, -.55], required:true, run:plugIn},
+      page(0, 'A balled page'), page(1, 'Another'), page(2, 'The one on top'),
+      {id:'disc', label:'A disc, never cut', after:'cords', verb:'look', at:[0, 0, 0], shot:{pos:[-.18, 1.3, -.05], look:[-.2, DESK, -.55], fov:24},
+        write:{text:'NINE YEARS AGO.\nNOT RECORDED.'}},
+      {id:'window', label:'Your window', after:'cords', at:STREET, glow:0, run:findWindow},
+    ],
+    asks:[ask('sleep', 'Do you sleep here?', 'r4'), ask('say', 'What will you say?', 'r5')],
+    out:{label:'Stand with her at the desk'},
+  };
+  return PLACE;
 }
 
 // ---------- on air ----------
-
-/** A stand-in for the talk key (owner B): hold it, or Space; a quick click keeps it down until the next. */
-function talkKey(ctx) {
-  const verb = ctx.reducedMotion ? 'Press' : 'Hold', off = ctx.reducedMotion ? 'Press again' : 'Let go';
-  const key = el('button', 'night-key', ctx.root, `<span><i class="night-lamp"></i> <b>${verb} to talk</b></span><small>${verb}: you are on air. ${off}: you hear them.</small>`);
-  key.type = 'button';
-  key.hidden = true;
-  const lamp = key.querySelector('.night-lamp'), words = key.querySelector('b');
-  let down = false, since = 0, now = 0;
-  const changed = new Set();
-  const set = value => {
-    if (down === value) return;
-    down = value;
-    since = now;
-    key.toggleAttribute('data-down', down);
-    key.setAttribute('aria-pressed', String(down));
-    lamp.classList.toggle('on', down);
-    words.textContent = down ? 'On air' : verb + ' to talk';
-    ctx.cue(down ? 'radio' : 'select');
-    for (const fn of [...changed]) fn(down);
-  };
-  ctx.frame(dt => { now += dt; });
-  const press = () => { if (!ctx.paused && !key.hidden) set(!down); };
-  const release = () => { if (!ctx.reducedMotion && down && now - since > .3) set(false); };
-  key.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
-  key.addEventListener('click', e => { if (e.detail === 0) press(); }); // a screen reader's press: it toggles
-  ctx.listen(window, 'pointerup', release);
-  ctx.listen(window, 'pointercancel', release);
-  const space = e => e.code === 'Space' || (e.key === 'Enter' && e.target === key);
-  ctx.listen(window, 'keydown', e => {
-    if (!space(e) || key.hidden) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!e.repeat) press();
-  }, true);
-  ctx.listen(window, 'keyup', e => { if (space(e) && !key.hidden) { e.preventDefault(); release(); } }, true);
-  return {
-    el:key,
-    get down() { return down; },
-    set,
-    show(on) { key.hidden = !on; },
-    on(fn) { changed.add(fn); return () => changed.delete(fn); },
-    /** Resolves when the key is (or goes) `state`. After `idle` seconds it goes there by itself. */
-    until(state, idle = 14) {
-      return new Promise(resolve => {
-        if (down === state) { resolve(); return; }
-        let age = 0;
-        const off = ctx.frame(dt => { age += dt; if (idle && age >= idle) set(state); });
-        const on = value => { if (value !== state) return; off(); changed.delete(on); resolve(); };
-        changed.add(on);
-      });
-    },
-  };
-}
 
 async function onAir(ctx) {
   const set = await ctx.direct('tower', ['mara', 'ines']);
@@ -872,7 +730,8 @@ async function onAir(ctx) {
     cam(LAMP, 0);
     cam({pos:LAMP.pos.clone().add(V(-.06, .01, -.05)), look:LAMP.look, fov:LAMP.fov}, 5);
 
-    const key = talkKey(ctx);
+    const key = createTalk(ctx, {voss:false});
+    key.show(false);
     ctx.frame((dt, t) => {
       onAirLamp += ((key.down || live ? 1 : 0) - onAirLamp) * Math.min(1, dt * 18);
       tally.on(onAirLamp * (1 + .04 * Math.sin(t * 31)));
@@ -893,39 +752,20 @@ async function onAir(ctx) {
     await key.until(true);
     ctx.tip('');
 
-    // ---- the cards, one at a time, while the key is down ----
+    // ---- her words, one card at a time; the card keys the microphone while she says it ----
     const cards = [['t6', 30], ['t7', 62], [played ? 't8' : 't9', 90]]; // metres of city that have heard her
-    const LABEL = {t6:'This is Mara Venn. I carry the lanterns home.', t7:'The sea wall breaks at two. Get to high ground.',
-      t8:'Oda Venn held that wheel as long as she could.', t9:'Nobody here can tell you what Oda Venn did.'};
     let sent = 0;
-    for (const [line, lights] of cards) {
-      for (;;) {
-        await key.until(true);
-        const tray = el('div', 'night-cards', ctx.root);
-        const b = el('button', 'night-card', tray, `<span class="number">1</span><span><strong>${LABEL[line]}</strong></span>`);
-        b.type = 'button';
-        const picked = await new Promise(resolve => {
-          let age = 0;
-          const off = [];
-          const end = value => { off.forEach(f => f()); tray.remove(); resolve(value); };
-          b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); end(true); });
-          b.addEventListener('click', () => end(true));
-          off.push(ctx.listen(window, 'keydown', e => { if (e.key === '1' && !e.repeat) { e.preventDefault(); e.stopPropagation(); end(true); } }, true));
-          off.push(ctx.frame(dt => { age += dt; if (age > 14) end(true); }));
-          off.push(key.on(down => { if (!down) end(false); }));
-        });
-        if (picked) break;
-        ctx.tip('Hold the key to talk.');
-      }
-      ctx.tip('');
-      ctx.cue('select');
+    for (const [line, reach] of cards) {
+      await talkCards(ctx, [line]).picked;
+      key.set(true, 'card');
       const speaking = ctx.say(line);
-      city.to(lights);
+      city.to(reach);
       const breathing = ctx.frame(() => city.voice());
       if (sent === 1) lightning(ctx, set);
       cam(sent === 2 ? EYES : SHOULDER, sent === 2 ? 2.4 : 1.4);
       await speaking;
       breathing();
+      key.set(false, 'card');
       sent++;
       await ctx.wait(.5);
     }
@@ -949,6 +789,7 @@ async function onAir(ctx) {
     // Teo, on the loudspeaker, into your open microphone
     let age = 0, inTime = false;
     ctx.cue('radio');
+    key.speaker('teo');
     const speaking = ctx.say('t12');
     const stopCounting = ctx.frame(dt => { age += dt; });
     const grace = ctx.timers ? 2 * ctx.timers : Infinity; // no clock with timers off, twice as long with long ones
@@ -958,6 +799,7 @@ async function onAir(ctx) {
     await ctx.wait(.3);
     stopCounting();
     off();
+    key.speaker(null);
     if (inTime && sent >= 2) marks.push('aired');
     if (key.down) { await key.until(false, 2); }
     key.show(false);
@@ -973,7 +815,7 @@ async function onAir(ctx) {
 
 /** @type {import('./play.js').Piece[]} */
 export default [
-  {id:'tower', at:[{node:'spire-entry', line:0}], run:herRoom},
+  {id:'tower', at:[{node:'spire-entry', line:0}], run:ctx => runPlace(ctx, herRoom(ctx))},
   {id:'onair', at:['spire-case', 'spire-calls', 'spire-orders'].map(node => ({node, line:0})),
     if:state => !state.flags.spirePatch, run:onAir},
 ];

@@ -3,13 +3,13 @@
 // The game itself is opened once in a browser to hand over its own triangles and lamps; the tracing
 // (light-trace.js) is plain JavaScript on every core. RAYS and PASSES override the defaults.
 import { build } from 'vite'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { startHost } from '../server/host.js'
 import { launch } from './chrome.js'
-import { traceLight } from './light-trace.js'
+import { rgb9e5, traceLight } from './light-trace.js'
 
 // Runs in the page: what stands in the scene and does not move, as world triangles and their albedo.
 function take() {
@@ -99,6 +99,57 @@ function take() {
   return fetch('/__dump', { method: 'POST', body: new Blob([new Uint32Array([head.length]), head, new Uint8Array((4 - head.length % 4) % 4), new Float32Array(tris), new Float32Array(paint)]) }).then(r => r.status)
 }
 
+// The baker's files: a length, a JSON header, then 32-bit words, all gzipped.
+async function store(path, head, words) {
+  const json = Buffer.from(JSON.stringify(head))
+  const header = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, ' ')])
+  const length = Buffer.alloc(4)
+  length.writeUInt32LE(header.length)
+  const file = gzipSync(Buffer.concat([length, header, Buffer.from(words.buffer)]), { level: 9 })
+  await writeFile(path, file)
+  return Math.round(file.length / 1024)
+}
+
+// Blackwater's reflections: the street as baked, seen from beside the tram line, softened as a rough
+// surface would see it (.12 rad).
+async function reflections(url, outDir) {
+  await copyFile('public/light/storm.bin', join(outDir, 'light/storm.bin'))
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  page.on('pageerror', e => console.error(e.message))
+  let body
+  await page.route('**/__dump', route => {
+    body = route.request().postDataBuffer()
+    return route.fulfill({ status: 200 })
+  })
+  await page.goto(url)
+  await page.waitForFunction(() => '__lights' in window, null, { timeout: 600000, polling: 500 })
+  const size = await page.evaluate(async () => {
+    const { width, height, pixels } = /** @type {any} */ (window).__lights.picture
+    await fetch('/__dump', { method: 'POST', body: new Blob([pixels]) })
+    return { width, height }
+  })
+  await page.close()
+  const { width, height } = size
+  let pixels = new Float32Array(body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength))
+  const sigma = .12 * width / (2 * Math.PI), reach = Math.ceil(sigma * 2.5)
+  const bell = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)))
+  const total = bell.reduce((a, b) => a + b, 0)
+  for (const along of [true, false]) {
+    const out = new Float32Array(pixels.length)
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) for (let c = 0; c < 3; c++) {
+      let sum = 0
+      for (let k = -reach; k <= reach; k++) {
+        const u = along ? (x + k + width) % width : x, v = along ? y : Math.max(0, Math.min(height - 1, y + k))
+        sum += pixels[(v * width + u) * 4 + c] * bell[k + reach]
+      }
+      out[(y * width + x) * 4 + c] = sum / total
+    }
+    pixels = out
+  }
+  const words = Uint32Array.from({ length: width * height }, (_, i) => rgb9e5(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]))
+  console.log(`public/light/storm-probe.bin ${await store('public/light/storm-probe.bin', size, words)} KB`)
+}
+
 const maps = process.argv.slice(2).length ? process.argv.slice(2) : ['storm']
 const outDir = await mkdtemp(join(tmpdir(), 'bake-gi-'))
 let browser, host
@@ -134,13 +185,9 @@ try {
     const baked = await traceLight({ ...head, tris, paint }, {
       ...(process.env.RAYS && { rays: +process.env.RAYS }), ...(process.env.PASSES && { passes: +process.env.PASSES })
     })
-    const json = Buffer.from(JSON.stringify(baked.head))
-    const header = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, ' ')])
-    const length = Buffer.alloc(4)
-    length.writeUInt32LE(header.length)
-    const file = gzipSync(Buffer.concat([length, header, Buffer.from(baked.data.buffer)]), { level: 9 })
-    await writeFile(`public/light/${map}.bin`, file)
-    console.log(`public/light/${map}.bin ${Math.round(file.length / 1024)} KB, ${Math.round(baked.data.byteLength / 1024)} KB unpacked, ${baked.head.probes} probes (${baked.head.inside} in solids), ${((performance.now() - began) / 1000).toFixed(0)} s`)
+    const kb = await store(`public/light/${map}.bin`, baked.head, baked.data)
+    console.log(`public/light/${map}.bin ${kb} KB, ${Math.round(baked.data.byteLength / 1024)} KB unpacked, ${baked.head.probes} probes (${baked.head.inside} in solids), ${((performance.now() - began) / 1000).toFixed(0)} s`)
+    if (map === 'storm') await reflections('http://127.0.0.1:' + host.port + '/?lights&arena=storm', outDir)
   }
 } finally {
   await browser?.close()

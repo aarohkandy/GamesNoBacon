@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildBlaze } from '../fires.js'
 import { WALL } from './Tuesday.js'
+import { litter } from './litter.js'
 
 // A field left out keeps today's value. fog: [colour, near, far]. sky: [zenith, horizon]. key: [colour,
 // intensity, position]. exposure (times today's). rain: 0..1.6. lampTint (avenue lamps). lampLevel.
@@ -196,9 +197,97 @@ function face(source) {
   return { group, glass }
 }
 
-// Everything iron, torn or nailed that does not swing: the arm that still holds it, the parted cable, the
-// timbers across the hole, and Tuesday's hole boarded over.
-function ironwork(hung) {
+// The stone lip of the hole, broken all round: soot-black above the fire, paler broken stone below.
+function lip(parts) {
+  const at = new THREE.Object3D(), count = 96
+  for (let i = 0; i < count; i++) {
+    const a = i / count * TAU + rand() * .1, r = 3.75 + rand() * .8
+    at.position.set(SEAT.x + Math.cos(a) * r, SEAT.y + Math.sin(a) * r, SEAT.z + .2 + rand() * .35)
+    at.rotation.set((rand() - .5) * .8, (rand() - .5) * .8, a + (rand() - .5))
+    at.scale.set(.6 + rand() * rand() * 2, .6 + rand(), .6 + rand())
+    at.updateMatrix()
+    const stone = tinted(new THREE.BoxGeometry(.44, .24, .3), 0x8a8479)
+    const shade = Math.sin(a) > .2 ? .16 + rand() * .22 : .55 + rand() * .5
+    const colour = stone.getAttribute('color')
+    for (let k = 0; k < colour.array.length; k++) colour.array[k] *= shade
+    parts.push(stone.applyMatrix4(at.matrix))
+  }
+}
+
+// The strikers' red banner, torn to strips by the same blast and washed into the gutters.
+function rags(parts, points) {
+  for (let i = 0; i < points.length; i += 5) {
+    const p = points[i], g = new THREE.PlaneGeometry(.45 + rand() * .6, .1 + rand() * .2, 8, 2), at = g.getAttribute('position')
+    const ragged = rand() * 6
+    for (let k = 0; k < at.count; k++) {
+      const x = at.getX(k), y = at.getY(k)
+      at.setXYZ(k, x, y * (1 + .5 * Math.sin(x * 17 + ragged)) + .04 * Math.sin(x * 9 + ragged), .012 + .018 * Math.abs(Math.sin(x * 21 + y * 30 + ragged)))
+    }
+    g.computeVertexNormals()
+    g.rotateX(-Math.PI / 2).rotateY(rand() * TAU).translate(p.x, p.y, p.z)
+    parts.push(tinted(g, rand() < .7 ? 0x8a1a12 : 0x5c120e))
+  }
+}
+
+// Broken opal from the dial, everywhere it was thrown, still giving back a little of its light.
+function shards(points) {
+  const corners = [], shade = []
+  for (let n = 0; n < 6; n++) {
+    const x = (rand() - .5) * .7, z = (rand() - .5) * .5, size = .025 + rand() * rand() * .09, turn = rand() * TAU, lit = .35 + rand() * .65
+    for (let k = 0; k < 3; k++) {
+      const a = turn + k * 2.1 + (rand() - .5)
+      corners.push(x + Math.cos(a) * size, .004 + (k ? 0 : rand() * size * .5), z - Math.sin(a) * size)
+      shade.push(lit, lit, lit)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+  const material = new THREE.MeshBasicMaterial({ color: 0xa9d8c8, vertexColors: true, side: THREE.DoubleSide })
+  const mesh = new THREE.InstancedMesh(geometry, material, points.length), at = new THREE.Object3D()
+  mesh.name = 'Sunday / opal shards'
+  points.forEach((p, i) => {
+    at.position.set(p.x, p.y, p.z)
+    at.rotation.y = rand() * TAU
+    at.scale.setScalar(.6 + rand() * .9)
+    at.updateMatrix()
+    mesh.setMatrixAt(i, at.matrix)
+  })
+  return mesh
+}
+
+// Burning paper off the tower, coming down all over the district.
+function papers() {
+  const geometry = new THREE.PlaneGeometry(1, .75, 2, 2), at = geometry.getAttribute('position'), shade = []
+  const char = new THREE.Color(0x1a120c), ember = new THREE.Color(0xff6a1e).multiplyScalar(2.2)
+  for (let i = 0; i < at.count; i++) {
+    // The middle is char; the eaten edge glows, more on one side than the other.
+    const rim = i === 4 ? 0 : at.getX(i) + at.getY(i) > -.2 ? 1 : .12
+    shade.push(...char.clone().lerp(ember, rim).toArray())
+    at.setXYZ(i, at.getX(i) * (.8 + rand() * .4), at.getY(i) * (.8 + rand() * .4), (rand() - .5) * .2)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 90)
+  mesh.name = 'Sunday / burning paper'
+  mesh.frustumCulled = false
+  const home = Array.from({ length: mesh.count }, () => ({ x: (rand() - .5) * 56, z: (rand() - .5) * 60, phase: rand(), size: .09 + rand() * .13 }))
+  const one = new THREE.Object3D()
+  return { mesh, update(time) {
+    for (let i = 0; i < home.length; i++) {
+      const h = home[i], fall = (h.phase + time * (.035 + h.size * .12)) % 1
+      one.position.set(h.x + Math.sin(time * .7 + h.phase * 20) * .8 + fall * 3, 7.5 * (1 - fall) + .05, h.z + Math.cos(time * .5 + h.phase * 31) * .6)
+      one.rotation.set(time * 1.7 + h.phase * 9, time + h.phase * 23, Math.sin(time * 2 + i))
+      one.scale.setScalar(h.size)
+      one.updateMatrix()
+      mesh.setMatrixAt(i, one.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  } }
+}
+
+// Everything iron, stone, torn or nailed that does not swing: the arm that still holds the dial, the parted
+// cable, the broken lip and the timbers across the hole, Tuesday's hole boarded over, the rags.
+function ironwork(hung, ground) {
   const v = (x, y, z) => new THREE.Vector3(x, y, z)
   const hold = v(-1.1, 3.95, -.55).applyMatrix4(hung.matrixWorld)
   const parts = []
@@ -227,8 +316,10 @@ function ironwork(hung) {
     const x = WALL.x + (rand() - .5) * .5
     parts.push(bar(v(x - Math.cos(lean) * half, y - Math.sin(lean) * half, z), v(x + Math.cos(lean) * half, y + Math.sin(lean) * half, z), .07, i % 3 ? 0x5c4a38 : 0x41382e, .42))
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .35 }))
-  mesh.name = 'Sunday / arm, cable and boards'
+  lip(parts)
+  rags(parts, ground)
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .2, side: THREE.DoubleSide }))
+  mesh.name = 'Sunday / arm, rubble, boards and rags'
   mesh.castShadow = true
   return mesh
 }
@@ -287,20 +378,6 @@ function seat(group) {
   cavity.position.set(SEAT.x, SEAT.y, SEAT.z + .2)
   cavity.name = 'Sunday / burning tower'
   group.add(cavity)
-  const stones = new THREE.InstancedMesh(new THREE.BoxGeometry(.44, .24, .3), new THREE.MeshStandardMaterial({ color: 0x8a8479, roughness: .9 }), 96)
-  stones.name = 'Sunday / broken lip'
-  const at = new THREE.Object3D(), tone = new THREE.Color()
-  for (let i = 0; i < stones.count; i++) {
-    const a = i / stones.count * TAU + rand() * .1, r = 3.75 + rand() * .8
-    at.position.set(SEAT.x + Math.cos(a) * r, SEAT.y + Math.sin(a) * r, SEAT.z + .2 + rand() * .35)
-    at.rotation.set((rand() - .5) * .8, (rand() - .5) * .8, a + (rand() - .5))
-    at.scale.set(.6 + rand() * rand() * 2, .6 + rand(), .6 + rand())
-    at.updateMatrix()
-    stones.setMatrixAt(i, at.matrix)
-    // Soot-black above the fire, paler broken stone below.
-    stones.setColorAt(i, tone.setScalar(Math.sin(a) > .2 ? .14 + rand() * .2 : .55 + rand() * .5))
-  }
-  group.add(stones)
   const fire = buildBlaze({ x: SEAT.x, z: SEAT.z + .5, size: 1.5 }, [
     [0, .9, 0, 2.6, 3.6, 1.05], [-1.6, .5, 0, 1.6, 2.6, 1], [1.7, .6, 0, 1.7, 2.8, 1], [-.6, 1.8, -.02, 1.5, 3.4, .96],
     [.9, 1.7, -.02, 1.3, 3, .95], [-2.4, 1.3, 0, 1, 1.8, .9], [2.4, 1.5, 0, .9, 1.7, .9], [0, .1, .05, 3.4, 1.3, .92]
@@ -422,7 +499,8 @@ export function build(ctx) {
   const real = ctx.b.find('Blackwater / clock face')
   const { group: hung, glass } = face(real)
   const hanging = chains(hung)
-  group.add(hung, hanging.links, ironwork(hung))
+  const ground = litter(ctx, { every: 3, open: 130 }), drifting = papers(), glints = shards(ground)
+  group.add(hung, hanging.links, ironwork(hung, ground), glints, drifting.mesh)
   const { fire, glow } = seat(group)
   const fumes = smoke(), sparks = sparking()
   group.add(fumes.mesh, sparks.mesh)
@@ -450,6 +528,8 @@ export function build(ctx) {
       glass.color.setScalar(1.45 * lit)
       const flare = 1 + .2 * Math.sin(time * 6.3) + .14 * Math.sin(time * 13.9)
       fire.tick(time)
+      drifting.update(time)
+      glints.material.color.set(0xa9d8c8).multiplyScalar(.5 + .12 * Math.sin(time * 1.3) + .2 * lit)
       glow.color.setScalar(1.3 * flare)
       fumes.uniforms.time.value = time
       fumes.uniforms.flare.value = flare

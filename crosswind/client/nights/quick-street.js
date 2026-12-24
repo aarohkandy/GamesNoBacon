@@ -1,0 +1,154 @@
+// The one thing a quick-match night repeats so that it reaches every street: small flat pieces
+// strewn over the ground, crate tops and wall faces, all from one atlas, one draw, no collision.
+//   cape:   a painted 8, red canvas offcuts, coils of fresh rope
+//   ridge:  letters, splinters
+// Owner: quickmaps. Nothing here is solid, nothing stands higher than a hand, and none of it is
+// built after the match starts.
+import * as THREE from 'three'
+
+export const KIND = { eight: 0, offcut: 1, rope: 2, letter: 3, splinter: 4 }
+const CELL = 128, COLS = 4, ROWS = 2
+
+const fract = x => x - Math.floor(x)
+const hash = (x, y) => fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453)
+const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
+function noise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = fract(x), fy = fract(y)
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+  const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1)
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
+}
+const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1, y * 2.1) * .3 + noise(x * 4.3, y * 4.3) * .15
+
+// Each returns [r, g, b, alpha] in 0..1 for u, v in 0..1 (v up).
+const paint = [
+  // A painted 8, a wide brush's width, bristle streaks along the stroke, cracked where it was folded.
+  (u, v) => {
+    const ring = (cx, cy, rx, ry) => Math.abs(Math.hypot((u - cx) / rx, (v - cy) / ry) - 1) * Math.min(rx, ry)
+    const wob = (fbm(u * 6, v * 6) - .5) * .035
+    const d = Math.min(ring(.5, .73, .2, .17), ring(.5, .32, .26, .22)) + wob
+    const across = fbm(d * 70, Math.atan2(v - .5, u - .5) * 2.3)
+    let a = 1 - smooth(.062, .082, d)
+    a *= .72 + .28 * smooth(.25, .7, across)
+    const crack = Math.abs(v - .52 - .01 * Math.sin(u * 30)) < .005 || Math.abs(u - .5 + .02 * Math.sin(v * 22)) < .004 ? 1 : 0
+    a *= 1 - crack * .85 * smooth(.35, .6, fbm(u * 20, v * 20))
+    const tone = .8 + .2 * fbm(u * 9, v * 9)
+    return [.9 * tone, .84 * tone, .66 * tone, a > .45 ? 1 : 0]
+  },
+  // Offcut of red canvas: ragged and frayed, sewn seams, the selvedge paler.
+  (u, v) => {
+    const n = (fbm(u * 9, v * 9) - .5) * .16 + (hash(Math.floor(u * 64), Math.floor(v * 64)) - .5) * .03
+    const edge = Math.max(Math.abs(u - .5) / .44, Math.abs(v - .5) / .3) + n
+    const seam = Math.abs(fract(u * 4 + .5) - .5) < .02 ? .72 : 1
+    const stain = .75 + .4 * fbm(u * 5 + 3, v * 5)
+    const rim = smooth(.88, 1, edge)
+    return [(.48 + .14 * rim) * seam * stain, (.1 + .1 * rim) * seam * stain, (.06 + .06 * rim) * seam * stain, edge < 1 ? 1 : 0]
+  },
+  // A coil of fresh manila: turns of rope with a gap between each.
+  (u, v) => {
+    const x = u - .5, y = v - .5, r = Math.hypot(x, y) + (fbm(u * 7, v * 7) - .5) * .018
+    const turn = fract((r - .08) / .07)
+    const strand = .72 + .28 * Math.sin(Math.atan2(y, x) * 26 + r * 90)
+    const inside = r > .08 && r < .45 && turn > .12 && turn < .9 ? 1 : 0
+    return [.7 * strand, .58 * strand, .36 * strand, inside]
+  },
+  // A letter, folded corner, three lines of address and a stamp.
+  (u, v) => {
+    const inside = u > .08 && u < .92 && v > .16 && v < .84 && u + (1 - v) > .3 ? 1 : 0
+    const line = [.62, .5, .38].some(l => Math.abs(v - l) < .014) && u > .2 && u < .6 ? 1 : 0
+    const stamp = u > .66 && u < .86 && v > .6 && v < .78 ? 1 : 0
+    const base = .86 + .08 * fbm(u * 6, v * 6) - (u + (1 - v) < .38 ? .16 : 0)
+    return [Math.min(1, base * (1 - .75 * line) * (stamp ? .6 : 1)), base * (1 - .75 * line) * (stamp ? .13 : 1), (base - .08) * (1 - .6 * line) * (stamp ? .1 : 1), inside]
+  },
+  // A splinter of board: thin, pale where it broke.
+  (u, v) => {
+    const half = .09 * (1 - .75 * u) + .012 + (fbm(u * 11, v * 3) - .5) * .02
+    const inside = Math.abs(v - .5) < half && u > .04 && u < .96 - .05 * Math.sin(v * 40) ? 1 : 0
+    const end = smooth(.8, .96, u) + smooth(.2, .05, u) * .6
+    const grain = .8 + .2 * Math.sin(v * 160 + fbm(u * 3, v * 40) * 6)
+    return [(.5 + .35 * end) * grain, (.34 + .34 * end) * grain, (.2 + .26 * end) * grain, inside]
+  }
+]
+
+let atlas
+export function atlasTexture() {
+  if (atlas) return atlas
+  const w = COLS * CELL, h = ROWS * CELL, data = new Uint8Array(w * h * 4)
+  paint.forEach((fn, k) => {
+    const ox = (k % COLS) * CELL, oy = Math.floor(k / COLS) * CELL
+    for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) {
+      // Rows run bottom to top in texture space.
+      const [r, g, b, a] = fn((i + .5) / CELL, 1 - (j + .5) / CELL)
+      const at = ((oy + CELL - 1 - j) * w + ox + i) * 4
+      data[at] = Math.min(255, r * 255); data[at + 1] = Math.min(255, g * 255); data[at + 2] = Math.min(255, b * 255); data[at + 3] = a * 255
+    }
+  })
+  atlas = new THREE.DataTexture(data, w, h)
+  atlas.colorSpace = THREE.SRGBColorSpace
+  atlas.magFilter = THREE.LinearFilter
+  atlas.minFilter = THREE.LinearMipmapLinearFilter
+  atlas.generateMipmaps = true
+  atlas.anisotropy = 4
+  atlas.needsUpdate = true
+  return atlas
+}
+
+const dice = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+const solidAt = (boxes, x, z, pad = .5, ceiling = 3) => boxes.some(b => b.y < ceiling && b.y + b.h > .2 && Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad)
+
+/** Points on the open ground: { x, y, z }, clear of every solid by `pad` metres. */
+export function groundSpots({ boxes = [], ground = () => 0, count, seed = 5, reach = 34.5, west = -reach, pad = .5 }) {
+  const random = dice(seed), out = []
+  for (let tries = 0; out.length < count && tries < count * 20; tries++) {
+    const x = west + random() * (reach - west), z = (random() * 2 - 1) * reach
+    if (!solidAt(boxes, x, z, pad)) out.push({ x, y: ground(x, z), z })
+  }
+  return out
+}
+
+/** Tops and faces of crates and low solids: where a thing can lie, or be painted at hand height. */
+export function lowSolids(boxes, { reach = 35.5, west = -35.5 } = {}) {
+  return boxes.filter(b => b.h >= .5 && b.y + b.h <= 2.8 && b.w <= 5 && b.d <= 5 && b.x > west && Math.abs(b.x) < reach && Math.abs(b.z) < reach)
+}
+
+/**
+ * items: { kind, x, y, z, nx?, nz?, size, turn?, aspect? }. With (nx, nz) the piece stands on a
+ * wall face; without, it lies flat. One mesh, one draw.
+ */
+export function litter(items, name = 'Quick / litter') {
+  const position = [], uv = [], normal = [], index = []
+  for (const { kind, x, y, z, nx = 0, nz = 0, size, turn = 0, aspect = 1 } of items) {
+    const wall = nx !== 0 || nz !== 0
+    const w = size * aspect / 2, h = size / 2
+    // Right and up of the piece, and the way it faces.
+    const right = wall ? [nz, 0, -nx] : [Math.cos(turn), 0, Math.sin(turn)]
+    const up = wall ? [0, 1, 0] : [-Math.sin(turn), 0, Math.cos(turn)]
+    const out = wall ? [nx, 0, nz] : [0, 1, 0]
+    // On the ground "up" of the piece runs along -z of its own turn; a flat piece faces +y.
+    const c0 = (kind % COLS) / COLS, r0 = Math.floor(kind / COLS) / ROWS
+    const base = position.length / 3
+    for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      position.push(x + right[0] * s * w + up[0] * t * h, y + right[1] * s * w + up[1] * t * h, z + right[2] * s * w + up[2] * t * h)
+      normal.push(...out)
+      uv.push(c0 + (s + 1) / 2 / COLS, r0 + (t + 1) / 2 / ROWS)
+    }
+    // Wind the quad so it faces out.
+    const cross = right[1] * up[2] - right[2] * up[1], crossY = right[2] * up[0] - right[0] * up[2], crossZ = right[0] * up[1] - right[1] * up[0]
+    const flip = cross * out[0] + crossY * out[1] + crossZ * out[2] < 0
+    index.push(...(flip ? [base, base + 2, base + 1, base, base + 3, base + 2] : [base, base + 1, base + 2, base, base + 2, base + 3]))
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(index)
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    name, map: atlasTexture(), roughness: .92, alphaTest: .45, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  }))
+  mesh.name = name
+  mesh.receiveShadow = true
+  return mesh
+}
+
+export { dice }

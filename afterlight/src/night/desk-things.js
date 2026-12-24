@@ -141,6 +141,11 @@ export async function order(own, renderer) {
 /** What Mara saw: the lantern, what is left in it, set down on the desk. */
 export function lantern(own) {
   const made = createLantern({quality:'high'});
+  // its own lamp would be one light more, and every material in the room would be built again: the piece's
+  // carried light (set.lamp) does its work
+  const lights = [];
+  made.group.traverse(o => { if (/** @type {any} */ (o).isLight) lights.push(o); });
+  for (const light of lights) light.removeFromParent();
   const box = new T.Box3().setFromObject(made.group), size = box.getSize(V());
   const k = .25 / size.y;
   made.group.scale.setScalar(k);

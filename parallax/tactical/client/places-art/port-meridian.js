@@ -4,13 +4,15 @@
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
 const PALE = 0xffd6a8
 // The two flares: the nearer one carries the casting place lamp, the further one the walk's key lamp.
-const FLARES = [[21.2, .1, .4], [26.4, .1, -4.6]]
+const FLARES = [[21.2, .1, .4], [24.7, .1, -1.5]]
 const TOWER = [45, -27]
+// Raised on its rock so that it stands clear of the deckhouses.
+const LIFT = 3.8
 
 export const mood = {
   word: 'nearly', map: 'cape',
   lamps: [[25.4, 3.3, -5.2, 2, 10, PALE]],
-  key: { at: [26.5, 1.25, -4.6], colour: 0xff2a1a, power: 34, woken: 0xff6a34 },
+  key: { at: [24.8, 1.25, -1.5], colour: 0xff2a1a, power: 34, woken: 0xff6a34 },
   dim: .3, litDim: .9,
   sky: { zenith: 0x0a0e15, horizon: 0x222e3c, glow: 0x55687e, glowDir: [.64, .22, -.74], stars: 0, cloud: .93, scroll: 7, land: 0 },
   litSky: { zenith: 0x10121a, horizon: 0x3a3438, glow: 0xa08878, glowDir: [.64, .22, -.74], stars: 0, cloud: .88, scroll: 5, land: 0 },
@@ -37,9 +39,9 @@ void main(){
   vec3 p = position;
   float t = aWave.x, v = aWave.y;
   // It rolls slowly and never arrives.
-  float crest = 1. + .1*sin(t*5. + 1. + uTime*.3) + .045*sin(t*17. - uTime*.5) + .022*sin(t*43. + uTime*.9);
+  float crest = 1. + .1*sin(t*5. + 1. + uTime*.3) + .03*sin(t*13. - uTime*.5);
   if (p.y > 0.) p.y *= crest;
-  p.y += (sin(t*61. + uTime*1.3) + sin(t*131. - uTime*2.1)*.6)*(.3 + 1.1*aWave.z);
+  p.y += sin(t*27. + uTime*1.3)*1.1*aWave.z;
   vW = (modelMatrix*vec4(p, 1.)).xyz; vA = aWave;
   gl_Position = projectionMatrix*viewMatrix*vec4(vW, 1.);
 }`
@@ -48,27 +50,31 @@ uniform float uTime, uFlash, uDawn;
 varying vec3 vW; varying vec3 vA;
 float fbm(vec2 p){ return pNoise(p)*.55 + pNoise(p*2.31 + 4.)*.28 + pNoise(p*5.3 + 11.)*.17; }
 void main(){
-  float u = vA.x*100., v = vA.y, lip = smoothstep(.72, 1., v);
-  // Water climbing the face, drawn out into long ropes.
-  vec2 q = vec2(u*.16, v*9. - uTime*.55);
-  vec2 warp = vec2(fbm(q*.5), fbm(q*.5 + 7.)) - .5;
-  float swell = fbm(vec2(u*.07, v*5. - uTime*.3) + warp*1.6);
-  float ropes = fbm(vec2(u*.55, v*3.2 - uTime*.5) + warp*2.4);
-  float chop = fbm(vec2(u*.45, v*34. - uTime*1.6) + warp*3.);
-  float foam = smoothstep(.62, .8, ropes*.7 + chop*.34)*smoothstep(.25, .9, v);
-  float face = smoothstep(.3, .75, swell);
+  float u = vA.x*100., v = vA.y, lip = smoothstep(.7, 1., v);
+  vec2 warp = vec2(fbm(vec2(u*.06, v*3. - uTime*.2)), fbm(vec2(u*.06 + 7., v*3. - uTime*.25))) - .5;
+  // Water pouring: long threads, stretched hard along the fall, on a slow heaving body.
+  float heave = fbm(vec2(u*.045, v*4. - uTime*.3) + warp*1.8);
+  float pour = fbm(vec2(u*1.25 + warp.x*7., v*4.5 + uTime*1.5));
+  float thread = smoothstep(.55, .82, pour)*(.25 + .75*smoothstep(.45, 1., v));
+  // Wind ripples lying across the face.
+  float ripple = pNoise(vec2(u*.5 + warp.x*5., v*95. + warp.y*22. - uTime*2.));
+  // Foam that hangs off the lip in fingers.
+  float finger = smoothstep(.5, .72, pNoise(vec2(u*.9 + warp.x*5., v*2. + uTime*.2))*.6 + pNoise(vec2(u*2.7, v*9. + uTime*2.4))*.4);
+  float curtain = finger*smoothstep(.72, .965, v);
   // The ragged edge where it breaks.
   float torn = fbm(vec2(u*.9, uTime*1.4)) + fbm(vec2(u*3.1, uTime*3.));
   if (v > .985 && torn < .72 + (v - .985)*40.) discard;
-  float line = smoothstep(.09, .0, abs(v - .955 - (fbm(vec2(u*.6, uTime*.5)) - .5)*.07));
-  float spume = smoothstep(.5, .75, fbm(vec2(u*1.3, v*40. + uTime*2.)));
-  vec3 dark = vec3(.0016,.0055,.008) + vec3(.004,.014,.017)*face + vec3(.010,.022,.026)*foam + vec3(.0,.012,.013)*lip;
-  vec3 lit = vec3(.006,.030,.036) + vec3(.018,.085,.085)*face*(.4 + chop) + vec3(.06,.26,.23)*lip*(.4 + swell)
-           + vec3(.3,.42,.42)*foam*(.35 + lip);
+  float line = smoothstep(.035, .012, abs(v - .962 - (fbm(vec2(u*.5, uTime*.5)) - .5)*.03));
+  float spume = smoothstep(.3, .75, fbm(vec2(u*1.6, v*60. + uTime*2.)));
+  vec3 dark = vec3(.0016,.0055,.008) + vec3(.003,.011,.014)*smoothstep(.3,.75,heave) + vec3(.012,.026,.03)*(thread + curtain*2.) + vec3(.0,.010,.011)*lip;
+  vec3 lit = vec3(.004,.022,.028) + vec3(.008,.050,.054)*smoothstep(.3,.75,heave)*(.55 + ripple)
+           + vec3(.02,.20,.17)*lip*lip*(.35 + heave)
+           + vec3(.25,.40,.41)*thread*(.45 + ripple*.8)
+           + vec3(.55,.76,.74)*curtain*(.4 + spume*.8);
   vec3 c = mix(dark, lit, clamp(uFlash, 0., 1.));
   // Always just visible: the broken white along its top.
-  c += mix(vec3(.055,.085,.095), vec3(.62,.86,.84), uFlash)*line*(.35 + spume);
-  c += vec3(.05,.02,.014)*uDawn*face;
+  c += mix(vec3(.05,.08,.09), vec3(.8,1.05,1.02), uFlash)*line*(.4 + spume);
+  c += vec3(.05,.02,.014)*uDawn*smoothstep(.3,.75,heave);
   // Spray hanging in front of its foot.
   c = mix(c, mix(vec3(.008,.014,.02), vec3(.09,.13,.16), uFlash), smoothstep(.45, .0, v)*.75);
   c += (pHash(gl_FragCoord.xy) - .5)*.0025;
@@ -90,11 +96,11 @@ void main(){
   p = corner + mod(p - corner, box);
   vec3 side = normalize(cross(fall, cameraPosition - p));
   float len = .22 + aDrop.w*.34;
-  p += fall*(uv.y - .5)*len + side*(uv.x - .5)*.009;
+  p += fall*(uv.y - .5)*len*1.4 + side*(uv.x - .5)*.014;
   vec3 c = vec3(.16,.2,.27) + vec3(1.1,1.25,1.4)*uFlash;
   c += vec3(2.2,.16,.07)*(exp(-distance(p, uFlareA)*.55) + exp(-distance(p, uFlareB)*.55));
   float near = smoothstep(.8, 3., distance(p, cameraPosition));
-  vColour = vec4(c, (.16 + .2*aDrop.w)*near*smoothstep(-.1, .4, p.y));
+  vColour = vec4(c*1.5, (.2 + .3*aDrop.w)*near*smoothstep(-.1, .4, p.y));
   vUv = uv;
   gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
 }`
@@ -152,7 +158,7 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function build({ T, add, rod, box, rand, root, group, card, load, uniforms, materials }) {
+export function build({ T, add, rod, box, since, rand, root, group, card, load, uniforms, materials }) {
   const calm = () => {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem('parallax.tactical.preferences.v1') || 'null')
@@ -164,16 +170,16 @@ export function build({ T, add, rod, box, rand, root, group, card, load, uniform
 
   // ---- the lighthouse: a stone drum out of the sea, its lamp dead ----
   {
-    const [x, z] = TOWER
-    const radius = y => y < 2 ? 4.3 - (y + 6)*.075 : 3.7 - (y - 2)*.135
+    const [x, z] = TOWER, raised = since()
+    const radius = y => y < 2 ? 4.3 - Math.max(0, y + 6)*.075 : 3.7 - (y - 2)*.135
     const drum = (from, to, grow, tint, key = 'plaster') => {
       const g = new T.CylinderGeometry(radius(to) + grow, radius(from) + grow, to - from, 40, 1, true)
       add(key, scaled(g, 12, (to - from)/2.2).translate(x, (from + to)/2, z), tint)
     }
     // Weathered limewash in courses, two iron-red bands.
-    for (let y = -6, i = 0; y < 14; y += 1, i++) {
-      const band = (i === 14 || i === 15 || i === 9)
-      drum(y, Math.min(14, y + 1), 0, band ? 0x6a2a20 : [0xb4ada0, 0xa8a296, 0xbab3a4, 0x9e998c][i % 4])
+    for (let y = -10, i = 0; y < 14; y += 1, i++) {
+      const band = (i === 18 || i === 19 || i === 13)
+      drum(y, Math.min(14, y + 1), 0, band ? 0x6a2a20 : [0xeee6d6, 0xded6c6, 0xf6eee0, 0xd2ccbc][i % 4])
     }
     for (const y of [2, 8, 11.6]) add('steel', new T.CylinderGeometry(radius(y) + .14, radius(y) + .14, .26, 40).translate(x, y, z), 0x3a3836)
     // Window slits and their sills, facing the deck.
@@ -217,9 +223,10 @@ export function build({ T, add, rod, box, rand, root, group, card, load, uniform
       const a = i*Math.PI/8, s = 1.4 + rand()*1.9
       add('concrete', new T.DodecahedronGeometry(s, 0).scale(1.2, .7, 1).rotateY(rand()*6).translate(x + Math.cos(a)*5.4, -4.6 + rand()*1.6, z + Math.sin(a)*5.4), 0x34383a)
     }
+    raised(new T.Matrix4().makeTranslation(0, LIFT, 0))
     const glass = new T.Mesh(new T.CylinderGeometry(1.93, 1.93, 2.55, 14, 1, true), new T.MeshStandardMaterial({ color: 0x2a3c48, metalness: .9, roughness: .14, transparent: true, opacity: .42, depthWrite: false }))
     glass.name = 'port lantern glass'
-    glass.position.set(x, 16.4, z)
+    glass.position.set(x, 16.4 + LIFT, z)
     group.add(glass)
   }
 
@@ -322,8 +329,8 @@ export function build({ T, add, rod, box, rand, root, group, card, load, uniform
           float slope = 9.*cos(fu*9. - flagTime*13. + fphase) + 9.5*cos(fu*19. - flagTime*23. + position.y*5.);
           vec3 objectNormal = normalize(vec3(-slope*.11*fu, 0., 1.));`)
         .replace('#include <begin_vertex>', `vec3 transformed = position; vFlag = vec2(position.x, -position.y);
-          transformed.z += wave*.11*fu;
-          transformed.y += sin(fu*5. - flagTime*7. + fphase)*.14*fu - fu*fu*.12;`)
+          transformed.z += wave*.2*fu + sin(fu*3.5 - flagTime*4. + fphase)*.25*fu;
+          transformed.y += sin(fu*5. - flagTime*7. + fphase)*.24*fu - fu*fu*.3 + position.y*fu*.35*sin(flagTime*5. + fphase + fu*4.);`)
       shader.fragmentShader = 'varying vec2 vFlag;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         // Torn at the fly, stitched in panels.
         float torn = vFlag.x - (.84 + .15*fract(sin(floor(vFlag.y*11.)*91.7)*43758.5));
@@ -333,7 +340,7 @@ export function build({ T, add, rod, box, rand, root, group, card, load, uniform
     material.customProgramCacheKey = () => 'port-flag'
     return material
   }
-  const tints = [0x8a2a20, 0xb0a890, 0x2a4a58, 0x9a6a20, 0x8a2a20].map(cloth)
+  const tints = [0x4a1610, 0x6a6656, 0x182c36, 0x5a3e14, 0x3e1410].map(cloth)
   for (const [i, [x, foot, top, z, long, deep]] of [[35.2, 0, 6.2, 2.6, 2.8, 1.1], [15.2, 4.7, 7.8, -3.2, 2.2, .9], [20.6, 4.7, 8.6, -5.8, 3.4, 1.2], [33.6, 5.3, 9.4, -12.5, 3, 1.1], [27.5, 0, 6.6, -17.5, 2.4, 1]].entries()) {
     rod('steel', [x, foot, z], [x, top + .15, z], .055, 0x55514a, 8)
     add('steel', new T.SphereGeometry(.09, 8, 6).translate(x, top + .2, z), 0x8a7a50)
@@ -407,7 +414,7 @@ export function build({ T, add, rod, box, rand, root, group, card, load, uniform
     for (let i = 0; i <= around; i++) {
       const a = i/around*Math.PI*2
       for (const [j, [r, h, loose]] of profile.entries()) {
-        const wide = r + (j > 4 ? Math.sin(a*11 + j)*1.6 + Math.sin(a*29)*.8 : 0)
+        const wide = r + (j > 4 ? Math.sin(a*9 + j*.3)*2.2 : 0)
         position.push(Math.sin(a)*wide, h, -Math.cos(a)*wide)
         wave.push(Math.atan2(Math.sin(a - .7), Math.cos(a - .7)), face[j], loose)
       }

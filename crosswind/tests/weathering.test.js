@@ -69,6 +69,10 @@ test('a map builder can set every amount, colour and height', () => {
   assert.equal(u.wxPool.value.w, .01)
   assert.equal(u.wxSag.value, 2)
   assert.deepEqual(u.wxRuts.value[1].toArray(), [1, 2, .4, .02])
+  // Sunken corners: always four slots, so every road keeps one program.
+  standingWater(material, { dips: [[3, -8, 1.4]], mirror: .1 })
+  assert.deepEqual(u.wxDips.value.map(v => v.toArray()), [[3, -8, 1.4, .022], [0, 0, 1, 0], [0, 0, 1, 0], [0, 0, 1, 0]])
+  assert.equal(u.wxMirror.value, .1)
 })
 
 test('water takes over an older puddle mask so its mirror lies in the same water', () => {

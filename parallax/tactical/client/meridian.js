@@ -51,8 +51,8 @@ function sky(shared) {
         c = mix(c, haze*3., cloud*smoothstep(.02,.25,h)*.7);
         vec2 sky=vec2(atan(r.x,-r.z)*260., r.y*300.);
         vec2 cell=floor(sky); float pick=mHash(cell);
-        float star=step(.965,pick)*smoothstep(.42,.08,length(fract(sky)-.5-(vec2(mHash(cell+3.),mHash(cell+7.))-.5)*.5));
-        c += vec3(.55,.62,.8)*star*(.08+.9*pow(mHash(cell+11.),6.))*smoothstep(.05,.2,h)*(1.-cloud);
+        float star=step(.984,pick)*smoothstep(.42,.08,length(fract(sky)-.5-(vec2(mHash(cell+3.),mHash(cell+7.))-.5)*.5));
+        c += vec3(.55,.62,.8)*star*(.05+.7*pow(mHash(cell+11.),6.))*smoothstep(.05,.2,h)*(1.-cloud);
         c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.7 + pow(moon,900.)*.07 + pow(moon,60.)*.02);
         c = mix(c, haze*2.6, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
         c = mix(c, haze*1.3, 1.-smoothstep(nearRidge-.0015,nearRidge+.0015,r.y));
@@ -312,6 +312,7 @@ function town(beam) {
   const chimneys = []
   const arcs = [[-1.7, -.26], [.2, 1.7], [2.1, 4.18]]
   // A unit gable: ridge along X, eaves at y=0, apex at y=1.
+  const cube = new THREE.BoxGeometry(1, 1, 1)
   const gable = new THREE.ExtrudeGeometry(new THREE.Shape([[-.5, 0], [.5, 0], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false })
   gable.translate(0, 0, -.5).rotateY(Math.PI / 2)
   const ground = SEA + 1.2
@@ -351,8 +352,19 @@ function town(beam) {
         for (let u = -w / 2 + .9 + random() * .6; u < w / 2 - .8; u += 1.4 + random() * 1.1) {
           if (random() > .55) continue
           const y = base + row + (random() - .5) * .3
-          spots.push([x + ux * u + nx * (d / 2 + .06), y, z + uz * u + nz * (d / 2 + .06), turn, .62 + random() * .72, .7 + random() * .75])
+          const wide = .62 + random() * .72, tall = .7 + random() * .75, deep = d / 2
+          spots.push([x + ux * u + nx * (deep + .06), y, z + uz * u + nz * (deep + .06), turn, wide, tall])
+          const trim = (du, dv, bw, bh, out_, paint_) => stone.add(cube, at(x + ux * (u + du) + nx * (deep + out_ / 2), y + dv, z + uz * (u + du) + nz * (deep + out_ / 2), turn, 0, 0, bw, bh, out_), paint_)
+          const fw = .66 * wide, fh = .98 * tall
+          trim(0, -fh / 2 - .07, fw + .28, .13, .26, 0x77736c) // sill, proud enough to catch the lamps
+          trim(0, fh / 2 + .11, fw + .24, .2, .16, 0x5d5952)
+          for (const s of [-1, 1]) trim(s * (fw / 2 + .06), 0, .11, fh, .13, 0x35332f)
         }
+      const front = (du, y, bw, bh, deep, paint_) => stone.add(cube, at(x + ux * du + nx * (d / 2 + deep / 2), y, z + uz * du + nz * (d / 2 + deep / 2), turn, 0, 0, bw, bh, deep), paint_)
+      front(0, base + h - .12, w + .3, .26, .34, 0x55514b) // cornice
+      front(0, base + .35, w + .06, .7, .14, 0x26252a) // plinth
+      front((random() - .5) * w * .5, base + 1.15, 1.15, 2.3, .1, 0x16100c) // the street door
+      front((random() < .5 ? -1 : 1) * (w / 2 - .2), base + h / 2, .14, h, .2, 0x0e0f11) // downpipe
       a += (w + .6 + random() * 3) / range
     }
     // The land the town stands on, its quay wall and the pale coping that draws the waterline.
@@ -369,6 +381,7 @@ function town(beam) {
     }
   }
   gable.dispose()
+  cube.dispose()
   // The lamps along the far quay (the wall shader below lights by them): posts, and bulbs the water doubles.
   const bulbs = []
   for (const [from, to] of arcs) for (let k = Math.ceil((from - .08) / QUAY_STEP); k * QUAY_STEP <= to + .08; k++) {
@@ -414,11 +427,12 @@ function town(beam) {
   const group = new THREE.Group()
   group.name = 'Meridian / town'
   const wall = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })
+  const scans = { brickScan: { value: textured('brick').map }, plasterScan: { value: textured('plaster').map } }
   wall.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, beam)
+    Object.assign(shader.uniforms, beam, scans)
     shader.vertexShader = 'varying vec3 vAt, vOut;\n' + shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n vAt = (modelMatrix*vec4(transformed,1.)).xyz; vOut = normalize(mat3(modelMatrix)*objectNormal);')
-    shader.fragmentShader = `uniform vec3 haze, lampAt, home; uniform float dawn, clock; varying vec3 vAt, vOut;\n${BEAM}\n${NOISE}\n${DAWN}\n` + shader.fragmentShader
+    shader.fragmentShader = `uniform sampler2D brickScan, plasterScan; uniform vec3 haze, lampAt, home; uniform float dawn, clock; varying vec3 vAt, vOut;\n${BEAM}\n${NOISE}\n${DAWN}\n` + shader.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 to = vAt - lampAt;
@@ -426,6 +440,23 @@ function town(beam) {
         // Weathering a couple of metres across, and the damp that climbs from the water: no two walls one flat colour.
         vec3 from = vAt - home;
         diffuseColor.rgb *= (.66 + .7*mNoise(vec2(from.x*.8 + from.z*.6, from.y*1.7)*.55)) * (.72 + .28*smoothstep(0., 3.5, from.y));
+        // Scanned masonry laid in metres along each face: brick where the paint is warm, old render elsewhere.
+        {
+          vec3 face = normalize(vOut);
+          if (abs(face.y) < .7) {
+            vec2 along = normalize(vec2(-face.z, face.x));
+            vec2 uvw = vec2(dot(from.xz, along), from.y);
+            float warm = step(1.8*vColor.b, vColor.r);
+            vec3 scan = mix(texture2D(plasterScan, uvw/3.1).rgb, texture2D(brickScan, uvw/2.4).rgb, warm);
+            float grey = dot(scan, vec3(.333));
+            diffuseColor.rgb *= mix(.3 + grey*2.6, .35 + grey*5., warm);
+            // Rain streaks under the eaves and sills.
+            diffuseColor.rgb *= 1. - .35*smoothstep(.55, .85, mNoise(vec2(uvw.x*2.6, uvw.y*.22)));
+          } else if (from.y > 1.5) {
+            // Slate courses on the roofs.
+            diffuseColor.rgb *= .75 + .4*mHash(floor(vec2(from.x*1.6 + from.z*1.1, from.y*3.4))) - .25*step(.82, fract(from.y*3.4));
+          }
+        }
         // The nearest quay lamp: its own pool on the flags and up the front beside it, falling off as it should.
         float bearing = floor(atan(from.x, -(from.z + 6.))/${QUAY_STEP} + .5)*${QUAY_STEP};
         vec3 bulb = vec3(sin(bearing)*${QUAY_RANGE}, ${QUAY_HIGH}, -cos(bearing)*${QUAY_RANGE} - 6.) - from;
@@ -463,7 +494,14 @@ function town(beam) {
         float cross = 1. - min(smoothstep(.07, .07 + soft.x*1.5, abs(q.x)), smoothstep(.055, .055 + soft.y*1.5, abs(q.y - .12)));
         float room = .5 + .62*exp(-1.3*length(q - vec2(fract(vStyle*7.3)*.8 - .4, -.35)));
         float blind = step(.78, vStyle) * step(.25, q.y);
-        diffuseColor.rgb *= room * (1. - .8*frame) * (1. - .5*cross*step(vStyle, .42)) * (1. - .55*blind);
+        float hang = fract(vStyle*13.7);
+        // Curtains drawn back, their folds; a table or a dresser; now and then someone looking out.
+        float curtain = smoothstep(.34, .5, abs(q.x) - .16*(q.y+1.)*step(.5, hang)) * step(.25, hang);
+        float low = step(q.y, -.45 - .3*fract(vStyle*5.1)) * step(abs(q.x - (fract(vStyle*3.3) - .5)), .42);
+        vec2 who = q - vec2(fract(vStyle*9.1)*.8 - .4, -.2);
+        float person = step(.86, fract(vStyle*4.7)) * max(1. - smoothstep(.17, .21, length(who*vec2(1.3, 1.))), step(who.y, -.2) * step(abs(who.x), .3));
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.55, .28, .2)*(.7 + .3*sin(q.x*23.)), curtain);
+        diffuseColor.rgb *= room * (1. - .9*frame) * (1. - .75*cross) * (1. - .55*blind) * (1. - .7*low) * (1. - .85*person);
       }`)
   }
   const pane_ = new THREE.PlaneGeometry(.66, .98)
@@ -540,6 +578,56 @@ function town(beam) {
   return { group, total: spots.length, light, update, scatter, sunlit, smoking }
 }
 
+// Everyone who had a lamp, coming down to the water as the ring lights: a figure and its flame, far off.
+function quayFolk() {
+  const random = rand(404), count = 46
+  const seat = [], own = []
+  for (let i = 0; i < count; i++) {
+    // In knots of two and three, not a row of posts.
+    const knot = Math.floor(i / 3), a = (rand(knot + 11)() * 2 - 1) * 1.15 + (i % 3) * .018 + (random() - .5) * .006
+    const range = 56.9 + random() * 1.6
+    seat.push(Math.sin(a) * range, SEA + 1.36, -Math.cos(a) * range - 6, .82 + random() * .3)
+    own.push(random(), random())
+  }
+  const geometry = new THREE.InstancedBufferGeometry()
+  const quad = new THREE.PlaneGeometry(2.4, 2.4).translate(0, 1, 0)
+  geometry.index = quad.index
+  geometry.setAttribute('position', quad.attributes.position)
+  geometry.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(seat), 4))
+  geometry.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(own), 2))
+  geometry.instanceCount = count
+  const lit = { value: 0 }
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { lit }, transparent: true, depthWrite: false, fog: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec4 seat; attribute vec2 own; uniform float lit; varying vec2 q; varying float come, side, pick;
+      void main(){
+        come=smoothstep(own.x*.8, own.x*.8+.12, lit); side=own.y<.5?-1.:1.; pick=own.y;
+        vec4 v=modelViewMatrix*vec4(seat.xyz,1.);
+        q=position.xy;
+        v.xy+=position.xy*seat.w;
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader: `varying vec2 q; varying float come, side, pick;
+      void main(){
+        float head=1.-smoothstep(.1,.14,length((q-vec2(0.,1.56))*vec2(1.15,1.)));
+        float coat=step(0.,q.y)*step(q.y,1.42)*(1.-smoothstep(0.,.03, abs(q.x) - mix(.2,.27, smoothstep(.5,1.3,q.y))*(q.y<.55?.62:1.)));
+        float body=max(head,coat)*come;
+        vec2 lamp=q-vec2(.36*side, .72+.5*step(.7,fract(pick*7.)));
+        float d=dot(lamp,lamp);
+        vec3 flame=vec3(1.,.55,.18)*(2.6*exp(-d*260.)+.22*exp(-d*9.))*come*smoothstep(1.4,.6,sqrt(d));
+        // The side of the coat by the lamp takes its light.
+        vec3 cloth=vec3(.006,.005,.006)+vec3(.2,.08,.025)*exp(-d*2.6);
+        gl_FragColor=vec4(cloth*body+flame, body);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }))
+  mesh.name = 'Meridian / quay folk'
+  mesh.frustumCulled = false
+  return { mesh, lit }
+}
+
 export function createHarbour(set) {
   const group = new THREE.Group()
   group.name = 'Meridian'
@@ -554,12 +642,13 @@ export function createHarbour(set) {
   const across = town(beam)
   const life = createDawnLife(across.smoking, shared)
   const aphelion = createRing(shared)
+  const folk = quayFolk()
   let answered = 0
   let driven = false
   const morrow = createMorrow()
   morrow.group.position.set(-9, SEA, -88)
   morrow.group.rotation.y = .5
-  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group, aphelion.group)
+  group.add(dome, water, dock, great.group, across.group, morrow.group, life.group, aphelion.group, folk.mesh)
   set.add(group)
   // The great lamp's beam on her hull: it finds the Morrow only while it is pointing at her.
   const found = new THREE.SpotLight(0xffd9a0, 0, 70, .2, .7, 1.4)
@@ -600,6 +689,8 @@ export function createHarbour(set) {
       // The beam finds her, and after a breath the ring answers.
       if (great.power > .98) answered += dt
       if (answered > 2) aphelion.lit.value = Math.min(1, aphelion.lit.value + dt / 11)
+      great.uniforms.calm.value = Math.min(1, aphelion.lit.value * 1.3)
+      folk.lit.value = aphelion.lit.value
       great.group.getWorldPosition(beam.lampAt.value).y += LENS_Y
       let root = set
       while (root.parent) root = root.parent

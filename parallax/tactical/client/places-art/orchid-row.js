@@ -5,10 +5,10 @@ const WARM = 0xffc084, PALE = 0xffd6a8, GREEN = 0xc8ffd8
 
 export const mood = {
   word: 'tending', map: 'ridge',
-  fill: [0.10, 0.30, 0.23], floor: [0.0008, 0.0024, 0.0019], litFill: [0.34, 0.36, 0.28], fog: 0x0c201c, litFog: 0x17251c, density: .024,
+  fill: [0.072, 0.215, 0.165], floor: [0.0008, 0.0024, 0.0019], litFill: [0.34, 0.36, 0.28], fog: 0x0c201c, litFog: 0x17251c, density: .024,
   rim: 0x8fe0b4, tint: 0x9fd8b4,
   lamps: [
-    [-36.5, 2.9, 21.4, 1.7, 10, GREEN],
+    [-36.5, 2.9, 21.4, 1.2, 10, GREEN],
     [-37.9, 2.7, 19.2, .9, 6, GREEN],
     [-37.9, 2.7, 23.6, .9, 6, GREEN],
     // A bulkhead lamp on the works beside you.
@@ -18,7 +18,7 @@ export const mood = {
   ],
   steam: [[-37.3, 2.6, 19.5, 1.3, .8, 1.3, .07, .2], [-36.8, 1.1, 23, 1.6, .9, 1.2, .08, .2]],
   // From inside, so the frame of the house lies in stripes across the street, the crew and your hands.
-  spot: { at: [-39.2, 3.9, 21.4], to: [-29, .4, 22.4], colour: 0xb8ffcf, intensity: 150, angle: 1.15, penumbra: .5, distance: 32, decay: 1.5 },
+  spot: { at: [-39.2, 3.9, 21.4], to: [-29, .4, 22.4], colour: 0xb8ffcf, intensity: 230, angle: 1.15, penumbra: .5, distance: 32, decay: 1.5 },
   hands: { rim: 0x7fe0b0, rimDir: [-.6, .3, -.75], fill: 0x123a2c, fillLevel: .3 },
 }
 
@@ -76,8 +76,8 @@ function garden(T, rand) {
       for (let i = 1; i <= 14; i++) {
         const qx = px + Math.cos(dir)*len/14, qy = py + Math.sin(dir)*len/14
         stem(layer, px, py, qx, qy, .007)
-        const s = size*.17*(1 - i/17)
-        for (const side of [1, -1]) leaf(layer, qx, qy, dir + side*1.15, s, s*.2, .3, a)
+        const s = size*.24*(1 - i/18)
+        for (const side of [1, -1]) leaf(layer, qx, qy, dir + side*1.15, s, s*.26, .3, a)
         px = qx; py = qy; dir -= bend
       }
     }
@@ -114,8 +114,10 @@ function garden(T, rand) {
   }
   const [far, close] = layers
   const u = z => z - Z0
-  for (const [z, tall] of [[.7, 3.6], [3.3, 2.7], [8.1, 3.9], [10.4, 2.9]]) broad(far, z, 0, tall, 1)
-  for (let z = .3; z < 11; z += .85) fern(far, z + rand()*.4, .2 + rand()*.9, .6 + rand()*.5, 1)
+  for (const [z, tall] of [[.7, 3.9], [2.4, 2.9], [3.9, 3.5], [7.4, 3.2], [8.6, 4.2], [10.4, 3.1]]) broad(far, z, 0, tall, 1)
+  // palms, the biggest things in the house: their fronds stand up into the roof
+  for (const [z, h] of [[2.1, 3.1], [6.9, 2.5], [9.6, 2.2]]) { stem(far, z, 0, z, h, .06); fern(far, z, h, 1.55, 1); fern(far, z + .1, h - .15, 1.3, 1) }
+  for (let z = .3; z < 11; z += .65) fern(far, z + rand()*.4, .2 + rand()*1.1, .75 + rand()*.6, 1)
   // Vines and baskets down from the roof.
   for (let z = .5; z < 11; z += 1.35) {
     const drop = .7 + rand()*1.5, x = z + rand()*.5
@@ -123,9 +125,12 @@ function garden(T, rand) {
     if (rand() < .5) fern(far, x, 4.5 - drop, .5, 1)
     else for (let i = 0; i < 14; i++) leaf(far, x + Math.sin(i)*.05, 4.45 - drop*i/14, (i % 2 ? -.2 : Math.PI + .2) - .3, .16, .055, .4)
   }
-  broad(close, u(17.2), 0, 2.6, 1)
-  fern(close, u(19), .35, .75, 1)
-  broad(close, u(24.9), 0, 3.3, 1)
+  broad(close, u(17.2), 0, 3.1, 1)
+  broad(close, u(18.3), 0, 2.2, 1)
+  fern(close, u(19.6), .35, 1.15, 1)
+  fern(close, u(23.4), 2.6, .8, 1)
+  stem(close, u(23.4), 2.6, u(23.4), 4.5, .012)
+  broad(close, u(24.9), 0, 3.8, 1)
   fern(close, u(26.6), .2, .9, 1)
   // The staging along the glass, and her orchids on it.
   fill(close, [[0, .3*PY], [W, .3*PY], [W, .36*PY], [0, .36*PY]])
@@ -196,10 +201,10 @@ void main(){
   // the far bed, thrown outwards by the candle
   vec3 through = world - candle;
   float toBed = clamp(1.15/max(abs(through.x), .3), .3, 1.);
-  float shadow = texture2D(garden, onHouse(candle + through*toBed) + jog, 1.6*(1. - clear)).r;
+  float shadow = texture2D(garden, onHouse(candle + through*toBed) + jog, -.3).r;
   // what stands against the glass, seen behind it from where you are
   vec3 behind = world + view*(.22/max(abs(view.x), .25));
-  vec4 near_ = texture2D(garden, onHouse(behind) + jog, 2.2*(1. - clear)*(.5 + fogged));
+  vec4 near_ = texture2D(garden, onHouse(behind) + jog, -.6 + 1.3*(1. - clear)*fogged);
   // Mrs Han, between the candle and the glass, going from pot to pot.
   vec3 han = candle + through*clamp(.9/max(abs(through.x), .3), .2, 1.);
   float step_ = sin(time*.11);
@@ -216,20 +221,21 @@ void main(){
   // one candle in wet air: brightest behind the pane nearest it, gone to bottle green at the far ends
   float d = length((world - candle)*vec3(.25, 1., .72));
   float flick = 1. + .06*sin(time*11.)*sin(time*4.3) + .03*sin(time*23.);
-  float light = (.075 + 1.25/(1. + d*d*.34))*flick*mix(1., 2.6, woken);
-  vec3 glass = mix(vec3(.018, .11, .075), vec3(.19, .64, .33), clamp(light, 0., 1.));
-  glass = mix(glass, vec3(.78, 1., .66), clamp(light - .8, 0., 1.)*.6);
+  float light = (.08 + 1.35/(1. + d*d*.26))*flick*mix(1., 2.2, woken);
+  vec3 glass = mix(vec3(.01, .085, .06), vec3(.07, .56, .24), clamp(light, 0., 1.));
+  glass = mix(glass, vec3(.6, 1., .5), clamp(light - .9, 0., 1.)*.5);
   vec3 colour = glass*light*(.72 + .5*fogged);
-  // the candle itself, a soft hot heart in the mist
-  float ray = length(cross(candle - cameraPosition, view));
-  colour += vec3(1., .72, .34)*(exp(-ray*ray*22.)*1.1 + exp(-ray*ray*2.)*.18)*flick*(1. - side*.5)*mix(.6, 1.4, woken);
-  colour *= 1. - .62*shadow*(1. - .3*woman);
+  colour *= 1. - .93*smoothstep(.0, .55, shadow)*(1. - .3*woman);
   float press = near_.g;
-  colour *= 1. - .86*press*(.7 + .3*clear);
+  colour *= 1. - .93*press*(.75 + .25*clear);
   colour *= 1. - .8*woman*(1. - .4*fogged);
   // Glass that has run clear is darker than the fog round it; beads catch a point of light.
   colour *= 1. - .3*run;
   colour += glass*(bead*.9 + dew*.22*(1. - run))*light;
+  // the candle itself: a flame, and the warm ball of mist round it that everything else is lit from
+  float ray = length(cross(candle - cameraPosition, view));
+  float flame = length(cross(candle - cameraPosition, view)*vec3(1., .5, 1.));
+  colour += (vec3(3.4, 2.1, .8)*exp(-flame*flame*160.) + vec3(.9, .5, .13)*exp(-ray*ray*5.) + vec3(.2, .16, .02)*exp(-ray*ray*.6))*flick*(1. - side)*mix(1., 1.6, woken)*(1. - .55*press);
   // grime in the corners and lime along the foot
   vec2 pane = vec2(fract(f.x/.7333), fract(f.y/1.1));
   vec2 edge = min(pane, 1. - pane)*vec2(.7333, 1.1);
@@ -253,7 +259,7 @@ void main(){
   // a sheen where the eye grazes it
   float graze = pow(1. - abs(dot(view, normalize(n))), 4.);
   colour += vec3(.03, .08, .07)*graze;
-  float solid = clamp(.9 - .34*clear + rime + .5*press + .4*woman + lost, 0., 1.);
+  float solid = clamp(.95 - .25*clear + rime + .5*press + .4*woman + lost, 0., 1.);
   gl_FragColor = vec4(colour, mix(solid, solid*.8, side));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -273,8 +279,8 @@ void main(){
   float near_ = 1./(1. + .1*dot(p - vec3(-36.5, 3., 21.5), p - vec3(-36.5, 3., 21.5)));
   float hit = clamp(dot(burst.rgb, vec3(.5)), 0., 1.)*(1. - smoothstep(burst.w*.6, max(burst.w, .01), distance(burstAt, p)));
   tone = mix(vec3(.45, .85, .65), normalize(burst.rgb + 1e-4)*1.7, min(1., hit*2.));
-  bright = (.07 + near_*.7 + hit*1.6)*smoothstep(.5, 2., -mv.z);
-  gl_PointSize = clamp((2.2 + 3.*seed)*9./max(-mv.z, .5), 1., 7.);
+  bright = (.035 + near_*.45 + hit*1.4)*smoothstep(.5, 2., -mv.z);
+  gl_PointSize = clamp((1.2 + 1.6*seed)*9./max(-mv.z, .5), 1., 3.5);
 }`
 const SLEET_F = `
 varying float bright; varying vec3 tone;
@@ -439,7 +445,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
 
   // ---- sleet, and a moth that wants the candle ----
   const flakes = new T.BufferGeometry(), where = [], seeds = []
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 520; i++) {
     where.push(-36.6 + rand()*10, rand()*6.5, 13 + rand()*18)
     seeds.push(rand())
   }

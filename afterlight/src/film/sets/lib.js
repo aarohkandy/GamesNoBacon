@@ -833,15 +833,17 @@ export function createSpotKey({ color = WARM, intensity = 60, distance = 18, ang
   return key;
 }
 
+// one per renderer, never disposed: disposing one deletes its programs, and the next bake compiles them again
+const generators = new WeakMap();
+export const prefilter = renderer => generators.get(renderer) ?? generators.set(renderer, new T.PMREMGenerator(renderer)).get(renderer);
+
 // Capture the finished set into a PMREM so wet and metal surfaces reflect it.
 export async function bakeEnvironment(kit, group, fogColor, at = [0, 1.7, 0]) {
   const scene = new T.Scene();
   scene.background = new T.Color(fogColor);
   scene.add(group);
   await precompile(kit.renderer, scene);
-  const pmrem = new T.PMREMGenerator(kit.renderer);
-  const target = kit.own(pmrem.fromScene(scene, .02, .1, 420, { position: V(...at), size: 128 }));
-  pmrem.dispose();
+  const target = kit.own(prefilter(kit.renderer).fromScene(scene, .02, .1, 420, { position: V(...at), size: 128 }));
   scene.remove(group);
   return target.texture;
 }

@@ -22,7 +22,7 @@ const all = athlete => {
   return list
 }
 // The first match is the near body, the one that acts.
-const bones = { head: 'Bip01 Head', hand_l: 'Bip01 L Hand', hand_r: 'Bip01 R Hand', foot_l: 'Bip01 L Foot', foot_r: 'Bip01 R Foot' }
+const bones = { head: 'Bip01 Head', hand_l: 'Bip01 L Hand', hand_r: 'Bip01 R Hand', foot_l: 'Bip01 L Foot', foot_r: 'Bip01 R Foot', calf_l: 'Bip01 L Calf', calf_r: 'Bip01 R Calf' }
 const bone = (athlete, name) => {
   let found
   athlete.group.traverseVisible(node => { if (!found && (node.userData.name ?? node.name) === (bones[name] ?? name)) found = node })
@@ -97,6 +97,33 @@ test('a striker wears a flat cap and a bag, a watchman a long skirt and a lanter
       actor.dispose()
     }
   }
+})
+
+test('one real light goes to the nearest watchman in sight, and glass and brass are marked to shine', () => {
+  const scene = new THREE.Scene(), squad = new THREE.Group(), camera = new THREE.PerspectiveCamera()
+  scene.add(squad)
+  const men = ['a', 'b', 'b'].map(team => createAthlete(team, createTagger))
+  const places = [[0, -4], [3, -6], [1, -20]]
+  men.forEach((man, i) => {
+    man.group.position.set(places[i][0], 0, places[i][1])
+    squad.add(man.group)
+    man.update({ id: 'p' + i, gun: 'vector', yaw: 0, alive: true, mapId: 'storm' }, 1 / 60)
+  })
+  const lights = () => scene.children.filter(child => child.isPointLight)
+  const draw = () => { scene.updateMatrixWorld(true); scene.onBeforeRender(null, scene, camera, null) }
+  assert.equal(lights().length, 1, 'one light for all of them')
+  draw()
+  const [light] = lights()
+  assert.ok(light.intensity > 0 && light.position.distanceTo(men[1].group.position.clone().setY(0.8)) < 1, 'by the nearer watchman, not the striker nearer still: ' + light.position.toArray())
+  let worn
+  men[1].group.traverseVisible(node => { if (node.name === 'worker-kit') worn = node })
+  const kit = worn.geometry.getAttribute('lit')
+  const some = axis => Array.from({ length: kit.count }, (_, i) => kit.getComponent(i, axis)).filter(v => v > 0.1).length
+  assert.ok(some(0) > 10 && some(1) > 50 && some(2) > 50, ['glass, lamplight on the coat and brass', some(0), some(1), some(2)].join(' '))
+  for (const man of men) man.group.visible = false
+  draw()
+  assert.equal(light.intensity, 0, 'no man in sight, no light')
+  for (const man of men) man.dispose()
 })
 
 test('clothes, armband and body follow the side, not the spawn letter', () => {
@@ -174,6 +201,25 @@ test('a man going home walks with the gun hanging from his hand', () => {
   for (let i = 0; i < 60; i++) actor.update(state, 1 / 60)
   assert.ok(Math.abs(barrel()) < 0.5, 'and level again')
   actor.dispose()
+})
+
+test('a man planting goes down on one knee, both hands low in front of him, and gets up again', () => {
+  for (const team of ['a', 'b']) {
+    const actor = createAthlete(team, createTagger)
+    const state = { id: 'p3', gun: 'vector', yaw: 0, alive: true }
+    for (let i = 0; i < 30; i++) actor.update(state, 1 / 60)
+    actor.group.updateMatrixWorld(true)
+    const at = name => where(actor, name), standing = at('head').y
+    for (let i = 0; i < 90; i++) actor.update({ ...state, interact: 0.5 }, 1 / 60)
+    actor.group.updateMatrixWorld(true)
+    assert.ok(Math.min(at('calf_l').y, at('calf_r').y) < 0.22, 'a knee on the ground, ' + at('calf_r').y)
+    assert.ok(at('head').y < standing - 0.4, 'head down, ' + at('head').y)
+    for (const hand of ['hand_l', 'hand_r']) assert.ok(at(hand).y < 0.68 && at(hand).z < -0.25, hand + ' at the work, ' + at(hand).toArray())
+    for (let i = 0; i < 90; i++) actor.update(state, 1 / 60)
+    actor.group.updateMatrixWorld(true)
+    assert.ok(at('head').y > standing - 0.08, 'up again, ' + at('head').y)
+    actor.dispose()
+  }
 })
 
 test('a new round stands the same body up again and builds nothing', () => {

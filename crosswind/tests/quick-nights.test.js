@@ -32,7 +32,7 @@ for (const map of ['cape', 'ridge']) {
       if (o.isPoints) return
       triangles += (o.geometry.index?.count ?? position.count) / 3
       // Skies sit round the eye and haze is nothing to walk into.
-      if (/sky|spindrift|smoke|letters|reflection/.test(o.name) || o.matrixAutoUpdate === false) return
+      if (/sky|spindrift|smoke|letters|reflection|litter/.test(o.name) || o.matrixAutoUpdate === false) return
       for (let i = 0; i < position.count; i++) {
         p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)
         const inside = Math.abs(p.x) < 36 && Math.abs(p.z) < 36 && p.y > -.3 && p.y < 5.5
