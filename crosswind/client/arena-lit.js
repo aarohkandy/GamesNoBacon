@@ -34,7 +34,7 @@ const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
 const smooth = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b)
 function room(u, v) {
   const x = u - .5, y = v - .5, q = Math.max(Math.abs(x), Math.abs(y)) / .33
-  const lamp = .17 + .86 * Math.exp(-((x / .34) ** 2) - (((v - .62) / .4) ** 2))
+  const lamp = .48 + .74 * Math.exp(-((x / .4) ** 2) - (((v - .58) / .46) ** 2))
   let light
   if (q <= 1) {
     // the back wall: limewashed boards, a tie beam, racking with cases at each side
@@ -51,15 +51,15 @@ function room(u, v) {
   } else if (Math.abs(x) > Math.abs(y)) {
     // side walls, going into shadow towards the door, with their posts
     const near = (Math.abs(x) - .33) / .17
-    light = lamp * (.74 - .34 * near)
+    light = lamp * (1.04 - .24 * near)
     if (Math.abs(near - .12) < .05 || Math.abs(near - .62) < .07) light *= .45
   } else if (y < 0) {
     // plank floor running away from the door
     const run = x / -y * 5.5, plank = Math.floor(run)
-    light = lamp * (run - plank < .08 ? .45 : .68 + .18 * hash(plank, 4))
+    light = lamp * (run - plank < .08 ? .55 : .86 + .16 * hash(plank, 4))
   } else {
     const near = (y - .33) / .17
-    light = lamp * (.42 - .2 * near)
+    light = lamp * (.48 - .22 * near)
     if ((near * 3.2) % 1 < .3) light *= .45
   }
   // casks on the left, round in the lamp's light, and the shadow each throws away from it
@@ -87,7 +87,7 @@ function room(u, v) {
   if (v > .84 && Math.abs(x) < .004) light = .1
   if (v > .832 && v < .862 && Math.abs(x) < .018 + (.862 - v) * 1.1) light = .12
   // the reveal of the doorway
-  return light * (.42 + .58 * smooth(0, .07, Math.min(u, 1 - u, (1 - v) * .8))) * (.96 + .08 * hash(Math.floor(u * SIZE), Math.floor(v * SIZE)))
+  return light * (.64 + .36 * smooth(0, .05, Math.min(u, 1 - u, (1 - v) * .8))) * (.96 + .08 * hash(Math.floor(u * SIZE), Math.floor(v * SIZE)))
 }
 function interior() {
   const data = new Uint8Array(SIZE * SIZE * 4)
@@ -166,19 +166,19 @@ export function litPlaces() {
     const face = faceOf(d), { p, box } = face, half = d.w / 2
     quad(open, [p(-half, .03, .13), p(half, .03, .13), p(half, d.h, .13), p(-half, d.h, .13)], n % 2 ? mirrored : whole)
     // the two leaves standing part open, plank by plank with their iron straps
-    const leaf = Math.min(.62, d.w * .17), top = d.h - .02
+    const leaf = Math.min(.42, d.w * .11), top = d.h - .02
     for (const side of [-1, 1]) {
-      const u = t => side * (half - leaf * t), out = t => .16 + .22 * t
+      const u = t => side * (half - leaf * t), out = t => .15 + .05 * t
       for (let k = 0; k < 4; k++) board(p, u(k / 4), out(k / 4), u((k + .92) / 4), out((k + .92) / 4), .05, top, k % 2 ? 0x3a2a1c : 0x2a1e14)
       board(p, u(.96), out(.96), u(1.04), out(1.04), .05, top, 0x7a5a36)
       for (const y of [.35, top * .52, top - .3]) board(p, u(0), out(0) + .012, u(.8), out(.8) + .012, y, y + .09, black)
     }
     // a deep timber frame in a stone surround, lintel, sill, the door's rail, the lamp's flex and shade
     for (const side of [-1, 1]) {
-      box(side * (half + .08), (d.h + .1) / 2, .2, .16, d.h + .1, .34, timber)
-      box(side * (half + .26), (d.h + .2) / 2, .13, .2, d.h + .2, .14, 0x34302d)
+      box(side * (half + .08), (d.h + .1) / 2, .12, .16, d.h + .1, .16, timber)
+      box(side * (half + .23), (d.h + .2) / 2, .1, .14, d.h + .2, .08, 0x34302d)
     }
-    box(0, d.h + .11, .2, d.w + .36, .2, .34, timber)
+    box(0, d.h + .11, .15, d.w + .36, .2, .22, timber)
     box(0, .03, .2, d.w + .1, .06, .2, 0x55524c)
     box(0, d.h + .29, .2, d.w + .5, .05, .06, black)
     box(0, d.h - .2, .15, .025, .4, .02, black)

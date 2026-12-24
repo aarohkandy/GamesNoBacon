@@ -46,48 +46,6 @@ export function prepareWindows(geometry) {
   return lit
 }
 
-// Shop fronts left burning behind the places men fight from (bot fights, Dec 24), so that whoever
-// stands there is a dark shape against frosted glass. [face normal x, z, the face's plane, from, to
-// along it, lamp: 3 gas-warm, 4 the colder white of a night chemist or fish store]. Not in the list
-// prepareWindows returns: the lamps numbered from that list (light-table.js) keep their numbers.
-export const FRONTS = [
-  [0, 1, -16.8, -29, -17.5, 3],    // Blackwater Square, north side
-  [1, 0, -31, -9.15, -3.5, 4],     // Blackwater Square, west end
-  [-1, 0, 8.5, -8.15, -3.5, 3],    // Tram crossing, east corner
-  [1, 0, -8.5, -9.45, -3.5, 4],    // Tram crossing, west corner
-  [-1, 0, 8.5, -20.8, -12.9, 3],   // Northbound
-  [0, 1, -13.8, -17.5, -8.5, 4],   // Bank Steps
-  [0, -1, 22.5, -36, -29, 3],      // Coach Yard
-  // The first look from each start has one of these, or those above, at its end.
-  [-1, 0, 8.5, 17, 23.8, 3],       // South Gate, the hotel corner
-  [1, 0, -8.5, 32, 36, 3],         // South Gate, west side
-  [0, -1, -21.7, -29, -8.5, 3],    // Clock Court, towards the Arcade
-  [0, -1, -20.8, 8.5, 15, 4],      // Clock Court, the chemist's on the east lane
-  [1, 0, -8.5, -21.7, -13.8, 3]    // Northbound, seen past the west end of the strike wall
-]
-// Sets the panes of each front below 3.2 m alight and returns one place for each front that has any.
-export function lightFronts(geometry) {
-  const { position, normal } = geometry.attributes, box = geometry.attributes.paneBox
-  const found = FRONTS.map(() => [])
-  for (let i = 0; i + 3 < position.count; i += 4) {
-    const x = (position.getX(i) + position.getX(i + 2)) / 2, y = (position.getY(i) + position.getY(i + 2)) / 2
-    const z = (position.getZ(i) + position.getZ(i + 2)) / 2
-    // shop glass, and on the Exchange (the Square's north side) its arched door lights and fanlights
-    if (y > 3.2) continue
-    const k = FRONTS.findIndex(([nx, nz, at, from, to]) => Math.abs(normal.getX(i) - nx) < .1 && Math.abs(normal.getZ(i) - nz) < .1 &&
-      Math.abs((nx ? x : z) - at) < .4 && (nx ? z : x) > from && (nx ? z : x) < to)
-    if (k < 0) continue
-    for (let v = 0; v < 4; v++) box.setW(i + v, FRONTS[k][5])
-    found[k].push(FRONTS[k][0] ? z : x)
-  }
-  box.needsUpdate = true
-  return FRONTS.flatMap(([nx, nz, at, , , lamp], k) => {
-    if (!found[k].length) return []
-    const along = found[k].reduce((a, b) => a + b, 0) / found[k].length
-    return [{ x: nx ? at + nx * .4 : along, y: 2.1, z: nz ? at + nz * .4 : along, nx, nz, cold: lamp === 4, panes: found[k].length }]
-  })
-}
-
 // The window mesh is recessed behind its stone opening. Behind the glass the eye's ray is carried on
 // into a small room: walls, floor, ceiling, a bulb, furniture and curtains, which slide against the
 // mullions as the player walks past.
@@ -197,26 +155,14 @@ export function installGlass(material) {
         inside = mix(inside, vec3(.55,.45,.3) * tint * lit * (.25 + .08*sin(near.x*60.)), .7);
         hung = .5;
       }
-      // A shop front left burning (FRONTS): frosted to the lintel, evenly lit, its shelves soft behind.
-      float front = step(2.5, lit);
-      if (front > .5) {
-        // Brightest at a man's chest, where his shape is read; dimmer overhead and in the corners.
-        float shelf = smoothstep(.0, .12, abs(fract(p0.y*1.7 + .3) - .5));
-        float thing = .5 + .5*sin(p0.x*7. + seed*30.)*sin(p0.x*2.9 + seed*11.);
-        float high = (p0.y - .8) / .95, across = p0.x/W - .3 - .4*paneRand(seed+8.);
-        inside = (lit > 3.5 ? vec3(.3,.56,.46) : vec3(1.,.52,.19))
-          * (.12 + .78*exp(-high*high)) * (1. - 1.1*across*across)
-          * (1. - .25*(1. - shelf) - .35*thing*step(p0.y, H*.36));
-        hung = 0.;
-      }
       vec3 glass = texture2D(map, vMapUv).rgb;
-      float grime = mix(.7 + .6*smoothstep(0., .25, dot(glass, vec3(.3,.6,.1))), 1., .7*front);
+      float grime = .7 + .6*smoothstep(0., .25, dot(glass, vec3(.3,.6,.1)));
       float droplet = paneRand(dot(floor(vec2(dot(paneWorld,PT)*147.,paneWorld.y*7.+paneTime*.45)), vec2(44.53,16.28)));
       float drip = max(0.,droplet-.915);
       // A broken pane: a black hole with no film over the room.
       vec2 cell = floor(vMapUv * vec2(8.,3.));
       float broken = (1.-step(.5,cell.y))*step(2.5,cell.x);
-      float hole = broken*(1.-front)*(1.-smoothstep(.005,.012,glass.b));
+      float hole = broken*(1.-smoothstep(.005,.012,glass.b));
       vec3 RR = reflect(-PV,PN);
       float face = max(.09,dot(PV,PN));
       vec3 mirrored = vec3(.002,.0035,.006) * (1.+4.*max(RR.y,0.));
@@ -235,9 +181,9 @@ export function installGlass(material) {
       diffuseColor.rgb *= vec3(.012) + hung * cloth * .12 * (1. - hole);
       diffuseColor.rgb += broken * glass * .3 * (1. - hole);
     `).replace('#include <emissivemap_fragment>', `
-      totalEmissiveRadiance = paneShine + paneInside * mix(paneGlow, max(paneGlow, .7), front);
+      totalEmissiveRadiance = paneShine + paneInside * paneGlow;
     `)
   }
-  material.customProgramCacheKey = () => 'blackwater-glass-v8'
+  material.customProgramCacheKey = () => 'blackwater-glass-v5'
   return clock
 }

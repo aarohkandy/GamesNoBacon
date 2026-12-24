@@ -50,8 +50,9 @@ const HASH = `float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32
 /** arcs: [x, z, length, angle, rows] each a shore facing +Z before turning by angle.
  * smoke: [arc, place along it -.5..5] of the working chimney. ferries: [arc, start -.5..5] each.
  * haze: lighter air where the houses meet the water. hill: index of the arc whose back rows climb.
+ * plain: soft fronts in heavier haze (the quay, where the crisp ones read as a toy model).
  * Returns reflect(water) for sets whose water has no mirror. */
-export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smoke: stack = [0, .09], ferries = [[0, -.1], [1, .2]], haze = 0, hill = 0 }) {
+export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smoke: stack = [0, .09], ferries = [[0, -.1], [1, .2]], haze = 0, hill = 0, plain = false }) {
   const r = rng(seed);
   const BINS = 256, columns = new Float32Array(arcs.length * 3 * BINS * 3), span = arcs.map(a => a[2] + 24);
   const atlas = kit.map('city-colour', true), mask = kit.map('city-mask');
@@ -145,7 +146,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
       float far = 1. - exp(-max(dist - 25., 0.) / 210.);
       float low = (1. - smoothstep(0., 7., w.y - base)) * smoothstep(20., 90., dist);
       // by day the air is thinner, or every front turns to one pale sheet
-      c = mix(c, air(), clamp(far * mix(.6, 1., night) + low * (mix(.1, .22, night) + haze * .5), 0., .95));
+      c = mix(c, air(), clamp(${plain ? 'far + low * (.22 + haze * .5)' : 'far * mix(.6, 1., night) + low * (mix(.1, .22, night) + haze * .5)'}, 0., .95));
       return c;
     }`;
   const material = kit.own(new T.ShaderMaterial({
@@ -157,7 +158,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
         float c = cos(at.w), s = sin(at.w);
         mat3 turn = mat3(c, 0., -s, 0., 1., 0., s, 0., c);
         // one in three has a flat roof behind a parapet; the rest pitch as they please
-        float roof = fract(who.x * .617) < .32 ? .18 + fract(who.x * .91) * .3 : 1. + fract(who.x * .37) * 2.6;
+        float roof = ${plain ? '1.3 + fract(who.x * .37) * 1.9' : 'fract(who.x * .617) < .32 ? .18 + fract(who.x * .91) * .3 : 1. + fract(who.x * .37) * 2.6'};
         vec3 p = position;
         if (part < .5) p *= box.xyz;
         else p = vec3(p.x * box.x, box.y + p.y * roof, p.z * box.z);
@@ -181,7 +182,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
         float lamp = step(.45, fract(vWho.x * .71)) * exp(-max(lPos.y - 2.2, 0.) * .5)
           * exp(-pow((lPos.x + lPos.z - (fract(vWho.x * .13) - .5) * vBox.x) * .45, 2.));
         float side = max(dot(n, normalize(vec3(.75, .45, .5))), 0.);
-        vec3 light = sky * mix(.45 + 1.3 * side, moon * 1.5, night) + vec3(1., .62, .3) * lamp * 1.3 * night + (1. - night) * vec3(.2 + .6 * side);
+        vec3 light = ${plain ? 'sky * moon * 1.5' : 'sky * mix(.45 + 1.3 * side, moon * 1.5, night)'} + vec3(1., .62, .3) * lamp * 1.3 * night + (1. - night) * vec3(${plain ? '.55' : '.2 + .6 * side'});
         vec3 c;
         if (vPart < .5) {
           // metres along the wall, from its left corner
@@ -198,7 +199,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
           vec3 wall = textureGrad(atlas, uv, dFdx(cont), dFdy(cont)).rgb;
           float glass = textureGrad(maskMap, uv, dFdx(cont), dFdy(cont)).r;
           wall *= mix(vec3(1.), vec3(.62, .66, .72) + .5 * fract(vWho.x * vec3(.173, .311, .533)), .55);
-          // no two fronts the same stuff: brick, ochre wash, soot, lime, green paint
+          ${plain ? '' : `// no two fronts the same stuff: brick, ochre wash, soot, lime, green paint
           float stuff = fract(vWho.x * .7137 + .3);
           wall *= stuff < .28 ? vec3(1.2, .66, .5) : stuff < .48 ? vec3(1.1, .86, .52) : stuff < .68 ? vec3(.46, .46, .49)
             : stuff < .82 ? vec3(1.25, 1.18, 1.02) : vec3(.62, .76, .68);
@@ -209,20 +210,20 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
           // the flood's mark: black green up to the tide, a rim of salt above it
           float tide = v - .9 - .5 * vn(vec2(u * .8, vWho.x));
           wall *= mix(vec3(.2, .27, .22), vec3(1.), smoothstep(-.05, .12, tide));
-          wall += vec3(.05, .052, .045) * smoothstep(.34, .1, tide) * smoothstep(.02, .12, tide) * vn(vec2(u * 7., v * 9.));
+          wall += vec3(.05, .052, .045) * smoothstep(.34, .1, tide) * smoothstep(.02, .12, tide) * vn(vec2(u * 7., v * 9.));`}
           wall *= .55 + .45 * smoothstep(0., 2.5, v);
           c = wall * light * .9;
           if (glass > .2) {
             float bay = floor(u / 3. + fract(vWho.x * .29) * 4.), storey = floor(vv / 3.);
             float pick = h13(vec3(bay, storey + 7. * floor(face.y), vWho.x));
             vec3 glassC = sky * (.35 + .9 * pow(1. - abs(dot(normalize(cameraPosition - wPos), n)), 3.)) + vec3(.004, .006, .008);
-            // each window its own: a dirty pane, a drawn blind, boards nailed over, a black hole
+            ${plain ? '' : `// each window its own: a dirty pane, a drawn blind, boards nailed over, a black hole
             float kind = h13(vec3(bay + 17., storey, vWho.x * 3.));
             vec2 pane = vec2(fract(u / 3. + fract(vWho.x * .29) * 4.), fract(vv / 3.));
             glassC *= .12 + 1.15 * h13(vec3(storey, bay, vWho.x + 9.));
             if (kind < .22) glassC = vec3(.075, .048, .028) * light * (.45 + .8 * step(.16, fract(pane.y * 5. + .18 * pane.x))) * (.6 + vn(pane * vec2(3., 30.)));
             else if (kind < .4) glassC = mix(glassC, vec3(.2, .18, .13) * light, step(.3 + .5 * h13(vec3(kind, bay, 2.)), pane.y));
-            else if (kind < .55) glassC = vec3(.004, .005, .007);
+            else if (kind < .55) glassC = vec3(.004, .005, .007);`}
             if (pick < vWho.z && night > .5) {
               // a room 3 m square and 3 m deep behind this bay
               vec3 t = vec3(cross(vec3(0., 1., 0.), n));

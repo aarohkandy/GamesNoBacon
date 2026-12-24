@@ -198,7 +198,7 @@ export default async function quay(kit) {
     [2.5, 1.9, 2.7, -1.7, 4.1, -29.9], // wheelhouse
   ]);
   createCity(kit, group, {
-    waterY: WATER, fog, time,
+    waterY: WATER, fog, time, plain: true,
     arcs: [[8, -92, 130, 0, 3], [75, -18, 90, -PI / 2, 3], [-48, -20, 70, PI / 2, 2], [10, 85, 120, PI, 2],
       [72, -80, 55, -PI / 4, 2], [-55, -75, 55, PI / 4, 2], [70, 55, 55, -3 * PI / 4, 1]],
   });

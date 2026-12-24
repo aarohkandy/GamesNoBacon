@@ -1,5 +1,4 @@
 import { boxes } from '../shared/ridge.js'
-import { indoors } from './ridge-light.js'
 
 const iron = 0x263945, steel = 0x5e7279, red = 0x9a3422, brass = 0xc9a25e
 const warm = 0xffd69b, white = 0xffffff
@@ -39,83 +38,15 @@ export function dressStation(frame, loc, low, lights = [], caps) {
   }
 
   // A swan-neck wall lamp with an enamel shade.
-  function fixture(f,u,y,power=7,range=7) {
+  function fixture(f,u,y) {
     f.solid(u,y+.16,.04,.13,.19,.05,iron,'metal')
     f.solid(u,y+.2,.24,.035,.035,.42,iron,'metal')
     f.solid(u,y+.13,.44,.035,.13,.035,iron,'metal')
     for (let k=0;k<3;k++) f.solid(u,y+.05-k*.04,.44,.14+k*.11,.042,.14+k*.11,0x2c4a3e,'metal')
     f.solid(u,y-.07,.44,.11,.09,.11,warm,'glow')
     const [x,,z]=f.p(u,0,.44), [ox,,oz]=f.p(u,0,1.44)
-    lights.push({kind:'lantern',x,y:y-.07,z,nx:ox-x,nz:oz-z,power,range,color:[1,.66,.34]})
+    lights.push({kind:'lantern',x,y:y-.07,z,nx:ox-x,nz:oz-z,power:7,range:7,color:[1,.66,.34]})
   }
-  // A station bay window with the lamps burning behind frosted panes: brightest at
-  // table height in the middle, dying towards the eaves and the ends.
-  function bay(x,z,nx,nz,w,top,lamps=0,lampY=2.75) {
-    const f=frame(x,z,nx,nz), foot=.42, n=Math.round(w/.82), pane=w/n
-    const rows=[foot,foot+(top-foot)*.36,foot+(top-foot)*.72,top]
-    const tones=[[0xefc488,0xd69c5e,0xaa7038],[0xfcdaa4,0xecba76,0xc28a4c],[0xd29c60,0xb07a44,0x825630]]
-    for (let i=0;i<n;i++) {
-      const u=(i+.5)*pane-w/2, from=Math.abs(u)/(w/2), odd=(i*7+Math.round(x*3+z))%3===0
-      for (let j=0;j<3;j++) {
-        const tone=tones[from<.45?1:from<.8?0:2][j]
-        f.face(u,(rows[j]+rows[j+1])/2,.2+(odd?.002:0),pane,rows[j+1]-rows[j],odd&&j===2?0x8a5a2e:tone,'glow')
-      }
-      // Flat bars: the station is near its triangle budget.
-      if (i) f.face(u-pane/2,(foot+top)/2,.222,i%3?.034:.075,top-foot,iron,'metal')
-    }
-    for (const y of [rows[1],rows[2]]) f.face(0,y,.224,w,.036,iron,'metal')
-    // The casing: cheeks, a deep sill and a hood, both with snow lying on them.
-    for (const s of [-1,1]) f.solid(s*(w/2+.07),(foot+top)/2,.13,.16,top-foot+.1,.27,oak,'timber')
-    f.solid(0,foot-.09,.14,w+.34,.16,.31,oak,'timber')
-    f.top(0,foot-.006,.25,w+.2,.09,white,'plaster')
-    f.solid(0,top+.08,.14,w+.34,.15,.31,oak,'timber')
-    f.solid(0,top+.18,.15,w+.3,.06,.3,white,'plaster')
-    // What falls out of it onto the trodden snow. Short in reach: every lamp costs each
-    // pixel near it. Under a roof the room's own lamps are all that light the floor.
-    const [px,,pz]=f.p(0,0,.24), [ox,,oz]=f.p(0,0,1.24)
-    if (!indoors(ox,1,oz)) lights.push({kind:'window',x:px,y:(foot+top)/2,z:pz,nx:ox-px,nz:oz-pz,w,h:top-foot,power:11,range:4.6,back:1.6})
-    if (lamps) for (const s of [-1,1]) fixture(f,s*(w/2+.55),lampY,lamps,5.5)
-  }
-  // Where the fighting is done from, measured with three hundred bot matches: a lit
-  // window on each wall a man there is seen against, so whoever stands before one is a
-  // dark shape. Nothing of this falls on a man more than on a crate. Lamp fittings only
-  // on the two main ones: the station is near its triangle budget.
-  // Chalet front behind Site A, under the cocoa sign; the arrivals lodge facing it.
-  bay(-20.1,-16,0,1,6.2,3.05,14)
-  bay(-17.6,17.5,0,-1,4.4,3.05,14)
-  // The gallery: north and east walls, and outside its west and south.
-  bay(17.3,-17.45,0,1,4.6,3.1)
-  bay(29.2,-8.1,-1,0,3.8,3.05)
-  bay(14,-4.5,-1,0,4,3.05)
-  bay(16.6,.3,0,1,3.4,2.9)
-  // Both faces of the headwall screen: the Pass, and the first thing seen from the Summit.
-  bay(1.1,-22.3,0,1,4.4,2.32)
-  for (const s of [-1,1]) fixture(frame(1.1,-24,0,-1),s*2.25,2.3,14,5.5)
-  // The two chalets either side of the Pass, and dispatch behind the hall's north door.
-  bay(3.7,-14.6,-1,0,3.8,3.05)
-  bay(10.45,-9.5,1,0,3.6,3.05)
-  bay(-9.45,-15,-1,0,3.6,3.05)
-  bay(-6.65,-10,0,1,4,3.05)
-  // Site A's west: the screens and the end chalet.
-  bay(-28.4,-25.4,0,1,2.7,1.95)
-  bay(-13.2,-10.3,1,0,3.2,1.95)
-  bay(-31.5,-12.9,1,0,3.4,3.05)
-  // Behind the checkpoint and the arrivals yard.
-  bay(-27.25,12,0,-1,3.5,3.05)
-  bay(1.05,10.1,0,-1,3.9,2.15)
-  // The hall: its east wall outside and in.
-  bay(8.5,5.45,1,0,3.4,2.25)
-  bay(8.5,-2.4,1,0,3,2.25)
-  bay(7.7,5.05,-1,0,3,2.9)
-  // The workshop wall and the loading screen south of B.
-  bay(23.5,12.6,-1,0,9.4,3.05)
-  bay(21.6,3.45,0,-1,4,2.1)
-  // At the end of each street as it is first seen from a start.
-  bay(8.5,20.4,-1,0,2.8,3.05)
-  bay(-15,34,1,0,2.8,3.05)
-  bay(-19.4,-22.1,0,-1,3.8,3.05)
-  bay(-15,-34,1,0,2.9,3.05)
-
   // Red fire buckets on their board, as on every station of the line.
   function buckets(f,u,y) {
     f.solid(u,y+.3,.035,1.32,.14,.05,oak,'timber')

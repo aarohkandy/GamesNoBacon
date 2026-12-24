@@ -37,7 +37,7 @@ function streaks() {
     const rope = Math.max(0, .45 + .75 * Math.sin(x * .19 + 1) * Math.sin(x * .071 + 2)), bright = (110 + hash(n, 4) * 145) * rope
     for (let s = 0; s < long; s++) {
       const y = (from + s) % H, i = (y * W + x) * 4 + 3
-      data[i] = Math.max(data[i], bright * Math.sin((s + .5) / long * Math.PI) * (.55 + .45 * Math.sin(s * .9 + n)))
+      data[i] = Math.max(data[i], bright * Math.sin((s + .5) / long * Math.PI) * (.75 + .25 * Math.sin(s * .35 + n)))
     }
   }
   const map = new THREE.DataTexture(data, W, H)
@@ -52,7 +52,7 @@ function column() {
   const W = 32, H = 128, data = new Uint8Array(W * H * 4).fill(255)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = (x + .5) / W * 2 - 1, v = (y + .5) / H
-    data[(y * W + x) * 4 + 3] = 255 * Math.exp(-((u * 2.1) ** 2)) * (1 - u * u) * THREE.MathUtils.smoothstep(v, 0, .14) * (1 - v) ** .6
+    data[(y * W + x) * 4 + 3] = 255 * Math.exp(-((u * 2.1) ** 2)) * (1 - u * u) * THREE.MathUtils.smoothstep(v, 0, .05) * (1 - v) ** .6
   }
   const map = new THREE.DataTexture(data, W, H)
   map.magFilter = map.minFilter = THREE.LinearFilter
@@ -199,15 +199,15 @@ export function build(ctx) {
     // Two sheets crossing, so the stream reads from every side. Nothing at their sides and nothing
     // below roof height, each strand of them ending at its own height: no edge and no veil on a man.
     for (const [k, half] of [BOW.clone().multiplyScalar(1.25), BOW.clone().cross(v(0, 1, 0)).multiplyScalar(1.25)].entries()) {
-      const first = at.length / 3, ACROSS = 8, ROWS = [[0, 0], [.2, 0], [.34, .12], [.52, .38], [.74, .72], [1, 1]]
+      const first = at.length / 3, ACROSS = 8, ROWS = [[0, 0], [.07, .1], [.16, .34], [.34, .6], [.64, .85], [1, 1]]
       for (const [r, [share, bright]] of ROWS.entries()) for (let c = 0; c <= ACROSS; c++) {
         const side = c / ACROSS * 2 - 1, seed = i * 20 + k * 10 + c
-        const ragged = r > 0 && r < ROWS.length - 1 ? (hash(seed, 70) - .5) * .16 : 0
+        const ragged = r > 0 && r < ROWS.length - 1 ? (hash(seed, 70) - .5) * .09 * Math.min(1, share * 6) : 0
         const wide = (1 + (1 - share) * .9) * (1 + (r < ROWS.length - 1 ? (hash(seed, 71 + r) - .5) * .25 : 0))
         const high = Math.max(0, share + ragged)
         at.push(top.x + half.x * side * wide, top.y * high, top.z + half.z * side * wide)
         uv.push((side + 1) / 2 + (i + k) * .37, high * top.y / 7)
-        const lit = bright * (1 - Math.abs(side) ** 1.5) * (.45 + .55 * hash(seed, 80))
+        const lit = bright * (1 - Math.abs(side) ** 2) * (.45 + .55 * hash(seed, 80))
         fade.push(lit, lit, lit)
       }
       for (let r = 0; r < ROWS.length - 1; r++) for (let c = 0; c < ACROSS; c++) {
@@ -230,7 +230,7 @@ export function build(ctx) {
     }
     return material
   }
-  const curtain = wet(.62)
+  const curtain = wet(.95)
   curtain.vertexColors = true
   curtain.map = water
   const curtains = new THREE.Mesh(sheet, curtain)
@@ -240,10 +240,10 @@ export function build(ctx) {
   const hangs = perches(ctx.boxes, { gutters: true, every: 6, chance: .6, seed: 7 }).map(p => ({ ...p, y: p.y - .2 }))
   lay(group, hangs, tackle(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1, side: THREE.DoubleSide }), { lift: .03, name: 'Night / wet tackle' })
   const SPRAY = 80
-  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 650 + hangs.length * 2 + SPRAY * 3)
+  const drops = new THREE.InstancedMesh(new THREE.PlaneGeometry(.022, .4), wet(.55), 1300 + hangs.length * 2 + SPRAY * 3)
   drops.frustumCulled = false
   /** @type {{ x: number, z: number, top: number, start: number, slow?: boolean, cx?: number, cz?: number }[]} */
-  const falls = Array.from({ length: 650 }, (_, i) => {
+  const falls = Array.from({ length: 1300 }, (_, i) => {
     const top = keel(hash(i, 11) * 17 - 9)
     return { x: top.x + (hash(i, 12) - .5) * 2.4, z: top.z + (hash(i, 13) - .5) * 2.4, top: top.y, start: hash(i, 14), cx: top.x, cz: top.z }
   })
@@ -312,7 +312,7 @@ export function build(ctx) {
     // The streams thin as she drains.
     const drained = THREE.MathUtils.smoothstep(time - began, 0, 60)
     water.offset.y = (time * 1.9) % 1
-    curtain.opacity = .62 - .28 * drained
+    curtain.opacity = .95 - .4 * drained
     for (const [i, drop] of falls.entries()) {
       const fallen = (time * (drop.slow ? 2.2 : 11) / drop.top + drop.start) % 1
       // Threads break into spray and spread as they fall; every third holds to the stream.
@@ -329,7 +329,7 @@ export function build(ctx) {
       const age = (time * 1.7 + hash(k, 30 + l)) % 1, angle = hash(k, 40 + l) * Math.PI * 2, reach = .15 + age * (.5 + 1.1 * hash(k, 50 + l))
       dummy.position.set(land.x + Math.cos(angle) * reach, .04 + (.55 * hash(k, 60 + l) + .2) * Math.sin(Math.PI * age), land.z + Math.sin(angle) * reach)
       dummy.rotation.set(0, angle, 0)
-      dummy.scale.set(1 + hash(k, 90 + l) * 1.6, .12 + .3 * hash(k, 95 + l) * (1 - age), 1).multiplyScalar(age > .85 ? 0 : 1)
+      dummy.scale.set(.8 + hash(k, 90 + l) * .6, .2 + .45 * hash(k, 95 + l) * (1 - age), 1).multiplyScalar(age > .85 ? 0 : 1)
       dummy.updateMatrix()
       drops.setMatrixAt(n++, dummy.matrix)
     }

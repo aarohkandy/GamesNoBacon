@@ -74,19 +74,37 @@ export function sandbag(seed) {
   }
   return geometry
 }
+// Stacks and street barriers use the scanned sack, slumped: full in the belly, gathered flat at the
+// ends, dark where it sits.
+function slump(source) {
+  const geometry = source.clone()
+  const p = geometry.getAttribute('position'), shade = []
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const end = THREE.MathUtils.smoothstep(Math.abs(x), .36, .5), side = THREE.MathUtils.smoothstep(Math.abs(z), .22, .5)
+    const full = 1.12 - .36 * end - .22 * side
+    p.setXYZ(i, x, .5 + (y - .5) * full - .05 * end, z * (1 - .1 * end) + .025 * Math.sin(x * 11) * side)
+    const k = .45 + .55 * THREE.MathUtils.smoothstep(y, .05, .8) * (1 - .25 * end)
+    shade.push(k, k, k)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 // Instance tints over the scans: fresh, weathered, tarred and damp.
 const woods = [0xffffff, 0xe8e0d0, 0xc4bcae, 0x9a948a, 0xf2e2c4]
 const tarred = [0xc4bcb0, 0xa89e92, 0xd8cab6, 0xb4a28c, 0xccc0ae]
 const pale = [0xffffff, 0xfff0d0, 0xe6dccb, 0xf4e6c8, 0xd8cdb8]
 
-export function scans(group, items, prefix = 'Blackwater / cover / ') {
+// sewn: the rebuilt barricades' own bags (sandbag above); everything else gets the slumped scan.
+export function scans(group, items, prefix = 'Blackwater / cover / ', sewn = false) {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
   alsoWait(new GLTFLoader().loadAsync('/dress/cover/cover.glb').then(gltf => {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
     const roll = new THREE.Quaternion(), tilt = new THREE.Euler()
     const colour = new THREE.Color(), position = new THREE.Vector3(), scale = new THREE.Vector3()
     const hash = n => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1
-    if (items.bag?.length) {
+    if (sewn && items.bag?.length) {
       const cloth = dressMaterial('hessian_230', { gain: 1.2, roughness: 1, envMapIntensity: .5 })
       for (let v = 0; v < 3; v++) {
         const list = items.bag.filter((_, i) => i % 3 === v)
@@ -113,18 +131,27 @@ export function scans(group, items, prefix = 'Blackwater / cover / ') {
       }
     }
     for (const [kind, list] of Object.entries(items)) {
-      if (kind === 'bag') continue
+      if (kind === 'bag' && sewn) continue
       const node = gltf.scene.getObjectByName(kind)
       const parts = []
       node.traverse(o => { if (o instanceof THREE.Mesh) parts.push(o) })
       for (const part of parts) {
         let material = part.material
-        // Rain has been on it, but freight is rough timber, not varnish.
-        material.roughness = 1.25
-        material.color.setRGB(1.2, 1.42, 1.68)
-        const mesh = new THREE.InstancedMesh(part.geometry, material, list.length)
+        if (kind === 'bag') {
+          // The scanned cement sack keeps its folds; the paper print gives way to hessian.
+          const cloth = dressMaterial('hessian_230', { gain: 1.25, roughness: .9 })
+          cloth.normalMap = material.normalMap
+          material = cloth
+        } else {
+          // Rain has been on it, but freight is rough timber, not varnish.
+          material.roughness = 1.25
+          material.color.setRGB(1.2, 1.42, 1.68)
+        }
+        const mesh = new THREE.InstancedMesh(kind === 'bag' ? slump(part.geometry) : part.geometry, material, list.length)
         list.forEach((item, i) => {
           turn.setFromAxisAngle(up, item.yaw)
+          // Each bag settles its own way.
+          if (kind === 'bag') turn.multiply(roll.setFromEuler(tilt.set(Math.sin(i * 7.3) * .07, Math.sin(i * 3.7) * .06, Math.sin(i * 5.1) * .06)))
           if (item.roll) turn.multiply(roll.setFromEuler(tilt.set(0, 0, item.roll)))
           at.compose(position.fromArray(item.at), turn, scale.fromArray(item.size))
           mesh.setMatrixAt(i, at)
@@ -496,7 +523,7 @@ export function buildCover(scene, floorAt, low) {
   }
   for (const list of gates) {
     const wall = buildBarricade(list, atlas)
-    scans(wall.group, wall.scans, `Blackwater / barricade cover / ${wall.name} `)
+    scans(wall.group, wall.scans, `Blackwater / barricade cover / ${wall.name} `, true)
     stacks.push(...wall.feet)
     // High up in the heap, against the sky: its own shadow would not be seen and costs a draw.
     placeProps(wall.group, 'barricade ' + wall.name, wall.props)

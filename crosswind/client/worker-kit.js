@@ -2,8 +2,8 @@
 // any side. Each side has its own outline and one large thing no one on the other side wears.
 // A striker: dark flat cap, short jacket, kitbag or haversack, and RED: a fat muffler with its ends
 // down his chest and its corner down his back, a broad band on each arm. Nothing on him is pale.
-// A watchman: a long dark skirted coat, a lantern on his hip, a pale band on his peaked cap, one
-// narrow pale cross-belt and belt, and a paler face and hands. Nothing on him is red.
+// A watchman: a long skirted coat of pale wet oilskin and a pale cap cover (dark on the snow map),
+// a lantern on his hip, one cross-belt and belt, and a paler face and hands. Nothing on him is red.
 // Each set is built once from that person's own standing pose. Whatever lies on the body takes the
 // body's skin weights, so it moves with him and nothing pokes through.
 import * as THREE from 'three'
@@ -32,6 +32,12 @@ globalThis.addEventListener?.('crosswind:settings', (/** @type {CustomEvent} */ 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0)
 const materialName = mesh => /** @type {THREE.Material} */ (mesh.material).name
+
+// The Company's oilskin, straw grey. The coat is built in the dark dye above and lifted to this in
+// the shader, so that one uniform gives him the dark coat again where pale is lost (the snow).
+const OILSKIN = new THREE.Color(0xaaa48e), OILSKIN_ROUGH = 0.72
+export const paleCoat = { value: 1 }
+const glslColour = c => `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`
 
 /** How hard it is raining on the people: 1 where it rains, 0 where it does not. */
 export const rain = { value: 0 }
@@ -83,6 +89,28 @@ const guardGlsl = `
     #define RE_Direct RE_Direct_Guard
   #endif`
 
+// The vertex dye of the coat's skirt, lifted to the oilskin.
+function coatLift() {
+  const dark = new THREE.Color(outfits.company_1.coat)
+  return new THREE.Color(OILSKIN.r / dark.r, OILSKIN.g / dark.g, OILSKIN.b / dark.b)
+}
+
+// The same oilskin on the kit's own clothes: trunk, arms and hips of the body (never skin, leather,
+// hands or legs), and the whole cap as its cover. The weave and creases of the dark cloth are kept.
+// kitId is the people kit's: 0 skin, 1 wool, 2 cotton, 3 oilskin, 4 leather.
+const paleCloth = `
+        #ifdef PALE_COAT
+        {
+          float coated = paleCoat;
+          #ifdef GUARD_HANDS
+            coated *= vCoat * step(0.5, kitId) * step(kitId, 3.5);
+          #endif
+          float grain = clamp(sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) / 0.085, 0.7, 1.25);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColour(OILSKIN)} * 0.65 * grain, coated);
+          roughnessFactor = mix(roughnessFactor, ${OILSKIN_ROUGH}, coated);
+        }
+        #endif`
+
 /**
  * Rain on whatever faces the sky: shoulders, the crown of a cap. With `lamplit`, the surface also
  * reads the attribute `lit`: x is a lantern's burning glass, y is -1 where it is no cloth, -2 on
@@ -95,21 +123,30 @@ export function weathered(material, lamplit = false) {
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     shader.uniforms.rain = rain
+    shader.uniforms.paleCoat = paleCoat
     let fragment = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float rain;' + (lamplit ? '\nvarying vec3 vLit;' + tweed : ''))
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      .replace('#include <common>', '#include <common>\nuniform float rain;\nuniform float paleCoat;' + (lamplit ? '\nvarying vec3 vLit;' + tweed : ''))
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>` + (lamplit ? '' : paleCloth) + `
         float soaked = rain * smoothstep(0.2, 0.75, inverseTransformDirection(normal, viewMatrix).y);
         roughnessFactor = mix(roughnessFactor, 0.66, soaked);
         diffuseColor.rgb *= 1.0 - 0.22 * soaked;` + (lamplit ? creased + `
-        roughnessFactor = mix(roughnessFactor, 0.28, vLit.z);
-        metalnessFactor = mix(metalnessFactor, 0.85, vLit.z);` : ''))
+        roughnessFactor = mix(roughnessFactor, 0.28, max(vLit.z, 0.0));
+        metalnessFactor = mix(metalnessFactor, 0.85, max(vLit.z, 0.0));
+        #ifdef GUARD
+        {
+          // lit.z of -0.5 to -1.4 is his coat, -1.4 being the hem, where it is dirty
+          float coated = paleCoat * step(0.25, -vLit.z), hem = clamp((-vLit.z - 0.5) / 0.9, 0.0, 1.0);
+          diffuseColor.rgb *= mix(vec3(1.0), ${glslColour(coatLift())} * (1.0 - 0.45 * hem) / (1.0 + 0.5 * hem), coated);
+          roughnessFactor = mix(roughnessFactor, ${OILSKIN_ROUGH}, coated);
+        }
+        #endif` : ''))
     // before main: the people kit has already written the lighting chunk out in full
     fragment = fragment.replace('void main() {', guardGlsl + '\nvoid main() {')
     if (!lamplit) {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nattribute float pale;\nvarying float vPale;\n#endif')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef GUARD_HANDS\nvPale = pale;\n#endif')
-      fragment = fragment.replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nvarying float vPale;\n#endif')
+        .replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nattribute float pale;\nattribute float coat;\nvarying float vPale;\nvarying float vCoat;\n#endif')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef GUARD_HANDS\nvPale = pale;\nvCoat = coat;\n#endif')
+      fragment = fragment.replace('#include <common>', '#include <common>\n#ifdef GUARD_HANDS\nvarying float vPale;\nvarying float vCoat;\n#endif')
         .replace('#include <color_fragment>', `#include <color_fragment>
         #ifdef GUARD_HANDS
           diffuseColor.rgb *= 1.0 + vPale * ${HANDS.toFixed(2)};
@@ -184,11 +221,16 @@ const guarded = new Set()
 function paleHands(mesh) {
   const g = mesh.geometry
   if (!mesh.skeleton || g.attributes.pale) return
-  const hand = mesh.skeleton.bones.map(bone => /Hand|Finger/.test(bone.userData.name ?? bone.name))
-  const { skinIndex, skinWeight, position } = g.attributes, pale = new Float32Array(position.count)
-  for (let i = 0; i < position.count; i++) for (let j = 0; j < 4; j++)
-    if (hand[skinIndex.getComponent(i, j)]) pale[i] += skinWeight.getComponent(i, j)
+  const names = mesh.skeleton.bones.map(bone => bone.userData.name ?? bone.name)
+  const hand = names.map(name => /Hand|Finger/.test(name)), bare = names.map(name => /Hand|Finger|Thigh|Calf|Foot|Toe/.test(name))
+  const { skinIndex, skinWeight, position } = g.attributes, pale = new Float32Array(position.count), coat = new Float32Array(position.count).fill(1)
+  for (let i = 0; i < position.count; i++) for (let j = 0; j < 4; j++) {
+    const bone = skinIndex.getComponent(i, j), weight = skinWeight.getComponent(i, j)
+    if (hand[bone]) pale[i] += weight
+    if (bare[bone]) coat[i] -= weight
+  }
   g.setAttribute('pale', new THREE.BufferAttribute(pale, 1))
+  g.setAttribute('coat', new THREE.BufferAttribute(coat, 1))
 }
 
 function guardSkin(meshes) {
@@ -201,7 +243,7 @@ function guardSkin(meshes) {
     if (name === 'body') paleHands(mesh)
     if (isFace) material.color.setScalar(FACE)
     if (material.defines?.GUARD != null) continue
-    material.defines = { ...material.defines, GUARD: '', ...(name === 'body' && { GUARD_HANDS: '' }) }
+    material.defines = { ...material.defines, GUARD: '', ...(name === 'body' && { GUARD_HANDS: '' }), ...((name === 'body' || name === 'cap') && { PALE_COAT: '' }) }
     weathered(material)
     material.needsUpdate = true
   }
@@ -730,7 +772,8 @@ function watchKit(person, bones, look) {
     const edge = t > 0.1 && a > 0.4 && a < 0.62 ? 0.5 : 1
     return shade * edge * (1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))
   }
-  const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil))
+  const coated = p => [0, 0, -0.5 - 0.9 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16)]
+  const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil, coated))
   // A pale webbing belt with a brass buckle over the dark greatcoat.
   const belt = ring.slice(0, around)
   const strapping = [0.028, -0.026].map(lift => ring.map(p => {

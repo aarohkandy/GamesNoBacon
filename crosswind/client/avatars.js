@@ -564,6 +564,8 @@ export function rider({ rim = 1, front = .5 } = {}) {
     const geometry = mesh.geometry = mesh.geometry.clone();
     const { position, lit } = geometry.attributes;
     for (let i = 0; i < position.count; i++) if (lit.getY(i) < -2.5) position.setXYZ(i, 0, 1, 0);
+    // He keeps the dark coat: the skirt loses its mark as coat cloth, which the pale oilskin goes by.
+    for (let i = 0; i < lit.count; i++) if (lit.getZ(i) < -.25) lit.setZ(i, 0);
   }
   meshes.push(collar(near));
   // Materials of his own, the guards share theirs: and drawn after everything, the avenue's blackout
@@ -574,6 +576,7 @@ export function rider({ rim = 1, front = .5 } = {}) {
     // (A clone forgets its defines, GUARD among them, and its patches.)
     if (!own.has(was)) own.set(was, Object.assign(was.clone(), { defines: { ...was.defines }, onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, transparent: true }));
     mesh.material = own.get(was);
+    delete mesh.material.defines.PALE_COAT;   // nor his jacket or cap
     mesh.renderOrder = 101.5;
   }
   near.act('idle');
