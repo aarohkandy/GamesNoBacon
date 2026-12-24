@@ -131,6 +131,7 @@ export function layStreets(frame, atlas, grime, low) {
 
   // The survey crew painted paired chevrons over the pavers at each fork.
   // Keeping the same stone coordinates carries the grout through the paint.
+  // Limewash bright: in a darker tint they read as stray bars of shadow on the setts.
   function chevrons(x, z, nx, nz, color) {
     const mark = frame(x, z, nx, nz)
     for (const offset of [-.22, .22]) {
@@ -139,7 +140,7 @@ export function layStreets(frame, atlas, grime, low) {
       mark.quad('paving', color, p(0, .23), p(.54, -.08), p(.54, -.253), p(0, .057))
     }
   }
-  const jetty = 0xa8684c, atrium = 0x4a767c
+  const jetty = 0xf2b48a, atrium = 0x9fd6da
   for (const z of [25.64, -25.84]) {
     chevrons(-2.65, z, -1, 0, jetty)
     chevrons(2.65, z, 1, 0, atrium)

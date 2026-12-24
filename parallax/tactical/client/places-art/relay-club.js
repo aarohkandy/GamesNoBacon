@@ -508,7 +508,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       for (const f of fruit) {
         const ground = f.y < .1, stallTop = Math.abs(f.y - .93) < .035
         if (!ground && !stallTop) continue
-        soles.put(new T.PlaneGeometry(f.r*3.4, f.r*3.4).rotateX(-Math.PI/2).translate(f.x, ground ? .016 + Math.abs(f.x*7.3 % 1)*.002 : f.y - f.r*.8, f.z), 0x000000)
+        soles.put(new T.PlaneGeometry(f.r*4.2, f.r*4.2).rotateX(-Math.PI/2).translate(f.x, ground ? .016 + Math.abs(f.x*7.3 % 1)*.002 : f.y - f.r*.8, f.z), 0x000000)
       }
       // Dark right up to where it touches, gone a fruit's width out.
       const dot = new Uint8Array(64*64*4)
@@ -516,8 +516,9 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       const contact = new T.DataTexture(dot, 64, 64)
       contact.magFilter = contact.minFilter = T.LinearFilter
       contact.needsUpdate = true
-      const under = card({ at: [0, 0, 0], colour: 0x00ff00, alpha: 1, additive: true })
+      const under = card({ at: [0, 0, 0], colour: 0x000000, map: contact, alpha: .86 })
       ;/** @type {any} */ (under.material).fog = false
+      ;/** @type {any} */ (under.material).side = T.FrontSide
       under.geometry.dispose()
       under.geometry = soles.done()
       under.frustumCulled = false

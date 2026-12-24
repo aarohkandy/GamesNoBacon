@@ -315,14 +315,15 @@ export default async function memory(kit) {
 
   let since = null, held = null, pulled = 0, swing = 0, extra = 0, flooded = null;
   let turned = 0, woken = false; // STREET: how far the water has come, and whether the bell has been answered
-  const anchorY = hers.y;
-  /** STREET: the outside at the wheel's height (0), or lying low as it did before the wheel (below 0) */
-  const sink = by => {
-    outside.position.y = by;
-    street.visible = by === 0;
-    const u = street.material.uniforms;
-    u.winPos.value.y = anchorY + by;
-    lamps.forEach((lamp, i) => { u.lampPos.value[i].y = rainLamps.lampPos.value[i].y = lamp.y + by; });
+  /** STREET: the outside where the wheel needs it, or `far`: where it lies with the switch off, the hill over it */
+  const sink = far => {
+    const [x, y, z] = far ? TOWN.map(v => -v) : [0, 0, 0];
+    outside.position.set(x, y, z);
+    street.visible = !far;
+    street.material.uniforms.winPos.value.set(hers.x + x, hers.y + y, hers.z + z);
+    lamps.forEach((lamp, i) => {
+      for (const u of [street.material.uniforms, rainLamps]) u.lampPos.value[i].set(lamp.x + x, lamp.y + y, lamp.z + z);
+    });
   };
   /** her window over the street: a night light, and full once the bell wakes it */
   const lightHome = on => {
@@ -347,8 +348,8 @@ export default async function memory(kit) {
         woken = false;
         for (const lamp of lamps) Object.assign(lamp, { died: null, dark: false });
       }
-      sink(line < 3 ? -4.6 : 0);
-      this.anchors.street.p[1] = anchorY + outside.position.y;
+      sink(line < 3);
+      this.anchors.street.p = hers.clone().add(outside.position).toArray();
     },
     /** the window lights full, on the water */
     wake() { woken = true; lightHome(1); pulled = 1; },
@@ -386,6 +387,8 @@ export default async function memory(kit) {
       // as the water comes the gate room sinks into the dark, and the eye goes out to the street
       const dim = 1 - .6 * Math.min(1, turned * 4);
       gateLight.intensity = outside.position.y ? 1.6 : 0; // over the street there is no cold pool from nowhere
+      // up by the wheel the room's water lies heavy: at full ripple it drew the wheel out into red threads
+      water.material.uniforms.swell.value = 2.4 - 1.9 * Math.min(1, turned * 1.6);
       spill.intensity = 11 * (.45 + .55 * dim);
       shaftMaterial.uniforms.strength.value = .13 * dim;
       const y = streetAt(turned);

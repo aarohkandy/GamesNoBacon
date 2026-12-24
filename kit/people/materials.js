@@ -314,15 +314,27 @@ function patch(material, uniforms, head, body, cards) {
           float white = smoothstep( 0.12, 0.4, kitLum );
           diffuseColor.rgb *= mix( 0.85, 0.66, white );
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.04, 0.94, 0.9 ), white );
-          kitAO = 1.0 - 0.4 * smoothstep( -0.1, 0.9, vKit.y ) - 0.1 * smoothstep( -0.5, -1.0, vKit.y );
+          // both lids shade the ball: without the lower shadow a bright ring runs round the eye
+          kitAO = 1.0 - 0.4 * smoothstep( -0.1, 0.9, vKit.y ) - 0.34 * smoothstep( -0.25, -0.95, vKit.y );
         }
+        // teeth stand back in the shade of the lips: lit like the cheek they read as a white hole cut in the face
+        float kitHi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+        float kitTooth = ( 1.0 - kitEye ) * smoothstep( -1.55, -1.38, vFace.y ) * ( 1.0 - smoothstep( -0.95, -0.82, vFace.y ) ) * ( 1.0 - smoothstep( 0.32, 0.46, abs( vFace.x ) ) )
+          * ( 1.0 - smoothstep( 0.24, 0.42, ( kitHi - min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) ) / max( kitHi, 0.001 ) ) ) * smoothstep( 0.08, 0.2, kitLum );
+        diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.5, 0.42, 0.34 ), kitTooth );
+        kitAO *= 1.0 - 0.45 * kitTooth;
+        // skin is never one colour: blotches a finger wide, redder where they are darker
+        float kitBlotch = ( texture2D( kitDetail, vMapUv * 6.0 ).b - 0.5 ) * kitSkin;
+        diffuseColor.rgb *= 1.0 + kitBlotch * vec3( 0.12, 0.22, 0.2 );
         diffuseColor.rgb *= 1.0 - 0.22 * kitWet * kitSkin;
       `)
       .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
         vec4 kitD = texture2D( kitDetail, vMapUv * 30.0 );
         roughnessFactor = roughness * kitOrm.g * ( 1.0 + ( kitD.b - 0.5 ) * 0.7 * kitSkin );
         roughnessFactor = mix( roughnessFactor, 0.5, kitHair );
-        roughnessFactor *= 1.0 - 0.4 * kitWet * kitSkin;
+        // rain sits on skin in beads, it does not glaze it
+        roughnessFactor *= 1.0 - 0.2 * kitWet * kitSkin;
+        roughnessFactor = mix( roughnessFactor, min( 1.0, roughnessFactor * 1.12 ), kitSkin );
         if ( kitEye > 0.5 ) roughnessFactor = 0.075;
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>

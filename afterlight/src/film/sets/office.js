@@ -311,7 +311,7 @@ function echo(kit, batch, group) {
       const x0 = w * (.1 + .2 * street) + s() * 30, x1 = w / 2 + (s() - .5) * 90;
       for (let i = 0; i < 16; i++) { const k = i / 16; dot(x0 + (x1 - x0) * k + s() * 4, h * (.95 - .55 * Math.sqrt(k)), 2.6 - 1.8 * k, '255,190,100', .9); }
     }
-    for (let i = 0; i < 260; i++) { // beads on the pane
+    for (let i = 0; i < 70; i++) { // beads on the pane
       g.fillStyle = `rgba(150,180,200,${.04 + s() * s() * .3})`; g.beginPath(); g.ellipse(s() * w, s() * h, .5 + s() * s() * 2.2, .6 + s() * s() * 2.8, 0, 0, 7); g.fill();
     }
   }));
@@ -350,6 +350,8 @@ function windowWall(kit, batch, group, time, fog) {
       void main(){
         vec4 w = paneWater(vUv * vec2(${w.toFixed(2)}, ${H.toFixed(2)}), wPos, wetTime, vec3(.17, .23, .29),
           vec3(-9., ${(TOWN + 2).toFixed(2)}, -20.), vec3(2.2, 1.2, .45), vec3(8., ${(TOWN + 2).toFixed(2)}, -28.), vec3(2.2, 1.2, .45));
+        // wet in patches and toward the foot, not sown evenly over the pane
+        w.a *= .75 * smoothstep(.25, .95, sin(vUv.x * 11. + sin(vUv.y * 4.3) * 2.6) * .35 + sin(vUv.x * 4.1 - vUv.y * 7.) * .35 + .62 - vUv.y * .55);
         float alpha = .02 + w.a * .98;
         gl_FragColor = vec4(mix(vec3(.05, .07, .09), w.rgb, w.a / alpha), alpha);
         #include <tonemapping_fragment>
@@ -369,21 +371,27 @@ function windowWall(kit, batch, group, time, fog) {
   for (let i = 0; i < 16; i++) roof(far, roofs, { x: -30 + i * 4 + (roofs() - .5) * 3, z: -16 - roofs() * 16, y: TOWN + .8 + roofs() * 2.5, w: 4 + roofs() * 2.5, len: 4 + roofs() * 4, rise: 1.4 + roofs() * 1.4, turn: roofs() * PI, lit: roofs() < .55 ? (roofs() < .5 ? 1 : -1) : 0 });
   far.build(group, { shadows: false });
   const city = createCity(kit, group, {
-    waterY: TOWN, seed: 12, fog, time, ferries: [], hill: 3,
+    // no hill behind: lit windows climbing to the lintel read as star paper. Sky, then a ragged roof line.
+    waterY: TOWN, seed: 12, fog, time, ferries: [],
     arcs: [[0, -44, 80, 0, 3], [-40, -30, 46, PI / 3, 2], [40, -30, 46, -PI / 3, 2], [0, -100, 180, 0, 3]],
   });
   // and while you talk, the low streets go out: another block every twenty seconds
   const houses = /** @type {T.Mesh<T.BufferGeometry, T.ShaderMaterial>} */ (group.getObjectByName('city'));
   houses.material.uniforms.dying = time;
   const gone = houses.material.fragmentShader.replace('if (pick < vWho.z && night > .5) {',
-    'if (pick < vWho.z && night > .5 && fract(sin(floor(wPos.x / 9.) * 12.9898) * 43758.5453) > mod(floor(dying / 20.), 8.) * .11) {');
+    'if (pick < vWho.z * 1.5 && h13(floor(vec3(wPos.x / 13., 3., wPos.z / 17.))) < .46 && night > .5 && fract(sin(floor(wPos.x / 9.) * 12.9898) * 43758.5453) > mod(floor(dying / 20.), 8.) * .11) {');
   houses.material.fragmentShader = 'uniform float dying;\n' + gone;
   // lamps still burning in the streets below
   const spots = [];
-  for (let i = 0; i < 260; i++) spots.push((roofs() - .5) * 90, TOWN + .6 + roofs() * .8, -9 - roofs() ** 1.6 * 60);
+  // in streets running away, unevenly spaced, whole stretches out
+  for (const [x, lean, from, to] of [[-27, -.12, 14, 52], [-11, .3, 11, 40], [3, -.18, 20, 66], [18, .1, 12, 47], [34, -.35, 18, 60]])
+    for (let d = from; d < to; d += 2.2 + roofs() * 3.4) {
+      if (roofs() < .22) { d += 6; continue; }
+      spots.push(x + lean * d + (roofs() - .5) * .9, TOWN + .9 + roofs() * .3, -d);
+    }
   const points = new T.BufferGeometry();
   points.setAttribute('position', new T.Float32BufferAttribute(spots, 3));
-  const embers = new T.Points(kit.own(points), kit.own(new T.PointsMaterial({ color: new T.Color(3.2, 1.5, .45), size: .22, fog: false })));
+  const embers = new T.Points(kit.own(points), kit.own(new T.PointsMaterial({ color: new T.Color(3.2, 1.5, .45), size: .3, fog: false })));
   embers.raycast = () => {};
   group.add(embers);
   const water = L.createWater(kit, { y: TOWN, time, fog, lamps: L.lampUniforms([{ p: [-9, TOWN + 2, -20], power: 14 }, { p: [8, TOWN + 2, -28], power: 14 }, { p: [-24, TOWN + 2, -44], power: 14 }, { p: [22, TOWN + 2, -40], power: 14 }]) });

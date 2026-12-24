@@ -296,7 +296,10 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     for (let i = 0; i < 9; i++) {
       const px = (rand() - .5)*.17, py = .045 + rand()*.11, pz = .15 + rand()*.13
       small(at(new T.CylinderGeometry(.004, .004, .3, 3).rotateX(Math.PI/2).translate(px*.6, py*.8, .03)), 0x3a5a30)
-      small(at(new T.IcosahedronGeometry(.024 + rand()*.016, 1).scale(1, .75, 1).translate(px, py, pz)), bloom)
+      // a head of loose petals, none lying like the next
+      const size = .022 + rand()*.016
+      for (let k = 0, from = rand()*6; k < 6; k++)
+        small(at(new T.SphereGeometry(size, 6, 3).scale(.5, .12, 1.05).translate(0, 0, size*.8).rotateX(-.25 - rand()*.7).rotateY(from + k*1.05 + rand()*.4).translate(px, py, pz)), bloom)
       if (i % 2) small(at(new T.SphereGeometry(.035, 6, 4).scale(.5, .12, 1).rotateY(rand()*2 - 1).translate(px*1.2, py*.6, pz*.6)), 0x3f6034)
     }
   }
@@ -345,13 +348,15 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
       for (const a of [-1, 1]) for (const b of [-1, 1]) add('planks', new T.BoxGeometry(.035, high, .035).translate(a*deep/2, high/2, b*wide/2).rotateY(turn).translate(x, 0, z), 0x3a2a1c)
       for (let i = 0; i < 3 + wide*8; i++) candle(x + (rand() - .5)*deep*.6, z + (rand() - .5)*wide*.85, high, .55 + rand()*.55)
     }
-    // Frames leaning there, the glass gone dull.
-    for (const [z, w, h, yaw] of [[-26.68, .3, .4, .16], [-25.98, .24, .3, -.3], [-25.9, .34, .26, .1], [-24.98, .26, .36, -.2]]) {
-      const at = g => g.rotateZ(-.2).rotateY(yaw).translate(x0 - .5, h/2 + .005, z)
-      small(at(new T.BoxGeometry(.025, h, w)), 0x2c1c10)
-      small(at(new T.BoxGeometry(.008, h - .07, w - .07).translate(-.016, 0, 0)), 0x8a7a66)
-      small(at(new T.SphereGeometry(w*.17, 10, 8).scale(.1, 1.25, 1).translate(-.022, h*.08, 0)), 0x4a3024)
-      small(at(new T.SphereGeometry(w*.3, 10, 6).scale(.1, .7, 1).translate(-.022, -h*.24, 0)), 0x1c1a20)
+    // Frames leaning there, each round one of the photographs, the moulding round it and not over it.
+    for (const [z, w, h, yaw] of [[-26.68, .22, .29, .16], [-25.98, .17, .22, -.3], [-24.98, .2, .27, -.2]]) {
+      const at = g => g.rotateZ(-.2).rotateY(yaw).translate(x0 - .52, h/2 + .006, z)
+      for (const side of [-1, 1]) {
+        small(at(new T.BoxGeometry(.026, h, .024).translate(0, 0, side*(w/2 - .012))), 0x241810)
+        small(at(new T.BoxGeometry(.026, .024, w - .048).translate(0, side*(h/2 - .012), 0)), 0x241810)
+      }
+      small(at(new T.BoxGeometry(.006, h - .02, w - .02).translate(.008, 0, 0)), 0x1a120c)
+      slip(x0 - .522, h/2 + .006, z, -Math.PI/2 + yaw, { pitch: -.2, tilt: 0, scale: (h - .048)/.25 })
     }
     // and at its foot, more, against the cloth
     for (let i = 0; i < 30; i++) candle(x0 - .12 - rand()*.3, -27.35 + rand()*2.2)

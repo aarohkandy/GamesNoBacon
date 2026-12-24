@@ -204,7 +204,7 @@ function shell(kit, batch, r) {
 // Three more iron cots, so the beds stand in rows. Head at local -z.
 function cots(batch) {
   const spots = [[2.08, -1.72, 0], [-3.55, -2.18, PI / 2], [-3.55, .42, PI / 2]];
-  spots.forEach(([x, z, turn], n) => {
+  spots.forEach(([x, z, turn]) => {
     const place = new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z);
     const put = (name, g, px = 0, py = 0, pz = 0, tint) => batch.add(name, g, { tint, matrix: place.clone().multiply(new T.Matrix4().makeTranslation(px, py, pz)) });
     const bar = (a, b, rad) => rod(batch, 'iron', V(...a).applyMatrix4(place).toArray(), V(...b).applyMatrix4(place).toArray(), rad, { seg: 8, tint: 0xc0c4c0 });
@@ -269,6 +269,7 @@ async function blankets(kit, group, time) {
     }
   });
   const merged = (parts, material, shadow) => {
+    if (!parts.length) return; // (the headless tests load a stand-in)
     const mesh = new T.Mesh(kit.own(mergeGeometries(parts)), material);
     parts.forEach(g => g.dispose());
     mesh.castShadow = shadow;

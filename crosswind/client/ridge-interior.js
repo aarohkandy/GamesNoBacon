@@ -51,7 +51,8 @@ function ceiling(world, room, low) {
   const b = room.box
   const x0 = b.x - b.w / 2 + .02, x1 = b.x + b.w / 2 - .02
   const z0 = b.z - b.d / 2 + .02, z1 = b.z + b.d / 2 - .02
-  const y = b.y - .008
+  // Clear of the roof slab's underside (b.y - .011): 3 mm above it, the boards hid and bare gloss metal showed.
+  const y = b.y - .02
   const board = low ? .62 : .31
   const count = Math.ceil((z1 - z0) / board)
   const tones = [0xa49d8e, 0x969082, 0xb0a999, 0x8b8477]

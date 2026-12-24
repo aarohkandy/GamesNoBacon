@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 5000, BIG = 34
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8600, BIG = 48
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -176,9 +176,9 @@ function heldRain() {
         vec3 see = (p - cameraPosition) / max(eye, .01);
 
         float d = distance(p, heart);
-        float byHand = (4. + 2. * handK) / (1. + 20. * d * d) * (1. - smoothstep(.34, .62, d));
+        float byHand = (4. + 2. * handK) / (1. + 20. * d * d) * (1. - smoothstep(.4, .68, d));
         if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.24, .38, distance(p, mid)));
-        vec3 light = mix(vec3(1., .74, .44), vec3(1., .6, .32), smoothstep(.12, .55, d)) * byHand;
+        vec3 light = mix(vec3(1., .62, .27), vec3(1., .5, .2), smoothstep(.12, .55, d)) * byHand;
         for (int i = 0; i < 3; i++) {
           float far = distance(p, lampAt[i].xyz);
           light += lampTone[i] * lampAt[i].w / (1. + .6 * far * far) * (1. - smoothstep(1.2, 2.4, far));
@@ -201,12 +201,12 @@ function heldRain() {
 
         float r, shine = max(light.r, max(light.g, light.b));
         if (large > .5) {
-          r = .007 + .012 * fract(w * 7.31) * fract(w * 3.3);
+          r = .009 + .017 * fract(w * 7.31) * fract(w * 3.3);
           fade = stilled * exp(-since * 2.2) * smoothstep(.38, .55, eye) * min(1., byHand * 1.6) * step(.02, p.y);
           tone = vec3(.72) + .08 * light;
         } else {
           float each = fract(w * 3.7);
-          r = max(.0015 + .0036 * pow(fract(w * 7.31), 3.), eye * .0017);
+          r = max(.0021 + .0046 * pow(fract(w * 7.31), 3.), eye * .0023);
           fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * (1. - smoothstep(1.3, 2.6, eye) * (1. - step(.91, kind))) * step(.02, p.y);
           wet = fade * (.3 + .7 * each);
           light *= fade * (.35 + .95 * each * each);
@@ -235,7 +235,7 @@ function heldRain() {
         float crescent = smoothstep(.22, .72, rr) * smoothstep(.05, .9, dot(q, normalize(vec2(-l.x, -l.y - 1.2))));
         if (big < .5) {
           vec2 g = q - .45 * l;
-          vec3 drop = tone * edge * (.04 + .42 * crescent * smoothstep(.1, -.5, q.y) + 2.4 * exp(-dot(g, g) * 34.));
+          vec3 drop = tone * edge * (.04 + .42 * crescent * smoothstep(.1, -.5, q.y) + 4.2 * exp(-dot(g, g) * 28.));
           // its own dark body stands in front of what is behind it
           gl_FragColor = vec4(mix(drop, tone * streak, fall), .5 * edge * wet * (1. - fall));
           return;

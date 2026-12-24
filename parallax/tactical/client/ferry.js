@@ -16,7 +16,7 @@ export const LAMP = Object.freeze({ x: -22.98, z: 12.35 }), PIA_STAND = Object.f
 /** The town is dark from the walk until the road is lit and the windows are on (every lamp at this much of itself);
  *  the road itself catches by this flag (places-art/south-quay.js), not by the street waking. */
 export const DARK = .03, ferryRoad = { lit: false }
-const FALLING = 1.6 // seconds the town takes to go dark as you start walking
+const FALLING = 6 // seconds the town takes to go dark: it dies round you as you are walked there
 export const WALK = .6 // the slowest you are walked there, of the walking pace
 export const GATHER = 1.5, FLIGHT = 1.5
 // seconds after the light leaves the hand
@@ -78,7 +78,7 @@ export function createFerry({ miss, launch, land, answer, end, dusk = _k => {}, 
 
   return {
     pace: WALK,
-    /** The town going dark, while you are walked there. */
+    /** The town going dark, a step at a time (campaign.js calls it on the walk). */
     falls,
     /** The dead lamp, hung by campaign.js when the walk starts. */
     lamps: /** @type {any[]} */ ([]),
@@ -104,8 +104,9 @@ export function createFerry({ miss, launch, land, answer, end, dusk = _k => {}, 
       return words('ferry', camera)
     },
     update(dt, light) {
+      // (a short walk, or a quick hand: it goes on falling until the street is paid back)
+      if (!paid) falls(dt)
       if (flown < 0) {
-        falls(dt)
         const g = light.gathering?.() || null
         if (g) {
           k = Math.max(.001, g.k)

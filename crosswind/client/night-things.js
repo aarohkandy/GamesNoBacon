@@ -139,7 +139,8 @@ function winch(map, ground) {
         wire.quaternion.setFromUnitVectors(up, side.set(Math.cos(turn), .7 + .2 * Math.sin(time * 5 + i), Math.sin(turn)).normalize())
         wire.scale.y = .16 + .1 * (i % 3) / 2
       })
-      lamp.visible = cut == null && time % 1 < .6
+      // While he hangs there its red haze would lie across him.
+      lamp.visible = cut == null && time % 1 < .6 && (plain || !parted)
     }
   }
 }

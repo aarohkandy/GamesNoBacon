@@ -665,7 +665,7 @@ export function rider({ rim = 1, front = .5 } = {}) {
   let risen = 0, felt = 0;
   // [position], fingers, palm, curl: all in the group's space.
   const RIM = { right: [[-.27, rim + .02, front], [.1, -.35, 1], [0, -1, -.35], .75], left: [[.27, rim + .02, front], [-.1, -.35, 1], [0, -1, -.35], .75] };
-  const OPEN = [[-.37, rim + .66, front + .16], [-.08, 1, .08], [0, 0, 1], .04];
+  const OPEN = [[-.27, rim + .63, front + .22], [-.08, 1, .08], [0, 0, 1], .04];
   const HOLD = [[.4, rim + .34, front + .3], [-.1, 0, 1], [-1, 0, 0], .8];
   function hand(name, spec, dt) {
     if (!spec) {
@@ -698,6 +698,8 @@ export function rider({ rim = 1, front = .5 } = {}) {
       if ((felt -= dt) < 0) { near.feel(state.stand ? 'fear' : 'grief', state.open || state.shake >= 0 ? .45 : .7, 1.4); felt = .7; }
       near.update(dt);
       wind(dt);
+      // Chin down: it is the man below the rim he is looking at.
+      if (state.stand) turnBone(near.bones['Bip01 Head'], nod.setFromAxisAngle(gaze.set(1, 0, 0).applyQuaternion(turn), .12 * risen));
       const yaw = Math.atan2(2 * (turn.w * turn.y + turn.x * turn.z), 1 - 2 * (turn.y * turn.y + turn.x * turn.x));
       // The kit's body is turned half round inside the group, so its own heading is the group's and a half.
       shift.copy(stoop(body, THREE.MathUtils.lerp(.8, .05, risen), THREE.MathUtils.lerp(.7, state.grab && !state.open ? .34 : .16, risen), yaw + Math.PI));

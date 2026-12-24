@@ -412,14 +412,15 @@ function street(material) {
 // Pia's body is a grown woman's in a bare-shouldered dress of nearly her skin's colour. She is a child out on a cold
 // night: everything but head and hands gets a long coat, a scarf at the neck and dark stockings, a finger proud of the
 // body so that it hangs like cloth. Marked once on the shared geometry, by which bone each point follows.
-// The same coat, in their own colour, on those who come against you in too little for the night.
-const COATS = { teo: [.062, .043, .022], sil: [.095, .03, .016], oda: [.058, .026, .042], company_3: [.034, .028, .022] }
+// A jacket in their own colour (over their own trousers and shoes) for those who come against you in too little for
+// the night. The constable's is near his own coat's black: it only hides the tie.
+const COATS = { teo: [.062, .043, .022], sil: [.095, .03, .016], oda: [.058, .026, .042], crew_4: [.07, .036, .018], company_3: [.012, .011, .01] }
 function coat(person, dye) {
   for (const { geometry, skeleton, bindMatrix, material } of person.meshes) {
     if (!/^(body|head)$/.test(material.name) || geometry.attributes.aCoat) continue // never the hair, eyes or teeth
     const { position, normal, skinIndex, skinWeight } = geometry.attributes
     const units = new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().multiplyMatrices(skeleton.bones[0].matrixWorld, skeleton.boneInverses[0]).multiply(bindMatrix), 0).length()
-    const part = skeleton.bones.map(({ name }) => /Neck/.test(name) ? 1 : /Calf|Foot|Toe/.test(name) ? 2 : /Pelvis|Spine|Thigh|Clavicle|UpperArm|Fore/.test(name) ? 0 : -1)
+    const part = skeleton.bones.map(({ name }) => /Neck/.test(name) ? 1 : dye && /Thigh|Calf|Foot|Toe/.test(name) ? -1 : /Calf|Foot|Toe/.test(name) ? 2 : /Pelvis|Spine|Thigh|Clavicle|UpperArm|Fore/.test(name) ? 0 : -1)
     const cloth = new Float32Array(position.count * 3), at = new Float32Array(position.count * 3)
     for (let i = 0; i < position.count; i++) {
       for (let k = 0; k < 4; k++) {
@@ -575,6 +576,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     visor = mask.getObjectByName('visor')
     wear(mask, bone('Head'), 0, .085, .012)
   }
+  // Without his constable's cap the crown is bare: a wool one.
+  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.108, 24, 10, 0, Math.PI * 2, 0, Math.PI * .52).scale(1, .9, 1.12), blankets[0]), bone('Head'), 0, .125, .008)
   // The one Osei takes off.
   if (look.mask && story) {
     const hat = helmet(.092)

@@ -541,6 +541,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     for (const at of riser) { const g = new T.SphereGeometry(.172, 14, 10).translate(...at).toNonIndexed(); trueSize(g); bins.metal.push([weather(g, 0x8fb09a), null]) }
 
     // Two cans left where they were set down, one gone over: rounded pressed steel, dented, no two alike.
+    const soles = []
     const can = (x, z, turn, tint, over, seed) => {
       const side = new T.Shape([[-.165, .012], [-.15, 0], [.15, 0], [.165, .012], [.165, .36], [.105, .43], [-.14, .43], [-.165, .405]].map(([a, b]) => new T.Vector2(a, b)))
       const parts = [new T.ExtrudeGeometry(side, { depth: .1, bevelThickness: .03, bevelSize: .026, bevelSegments: 3, curveSegments: 2, steps: 3 }).translate(0, 0, -.05)]
@@ -571,11 +572,17 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
         g.translate(x, over ? .082 : 0, z)
         bins.metal.push([weather(g, tint, !over), null])
       }
-      card({ at: [x + (over ? .2*Math.sin(turn) : 0), .026, z + (over ? .2*Math.cos(turn) : 0)], size: over ? [.5, .7] : [.55, .45], colour: 0x000000, alpha: .75, pitch: -Math.PI/2 })
+      soles.push(new T.PlaneGeometry(...(over ? [.5, .7] : [.55, .45])).rotateX(-Math.PI/2).translate(x + (over ? .2*Math.sin(turn) : 0), .026, z + (over ? .2*Math.cos(turn) : 0)).toNonIndexed())
     }
     can(-35.02, 8.55, 1.75, 0x9aa070, false, 1)
     can(-34.92, 9.02, 1.32, 0x848a66, false, 4)
     can(-34.45, 9.45, 2.3, 0xb4664c, true, 2)
+    // their weight on the deck, all in one draw
+    const under = card({ at: [0, 0, 0], colour: 0x000000, alpha: .75 }), all = new T.BufferGeometry()
+    for (const name of ['position', 'uv']) all.setAttribute(name, new T.Float32BufferAttribute(soles.flatMap(g => [...g.attributes[name].array]), name === 'uv' ? 2 : 3))
+    under.geometry.dispose()
+    under.geometry = all
+    ;/** @type {any} */ (under.material).side = T.FrontSide
     set('paint', new T.TorusGeometry(.48, .05, 8, 32).rotateY(Math.PI/2).translate(-30.8, 1.62, -10.1), 0x9a2a1a)
     for (let i = 0; i < 6; i++) { const a = i*Math.PI/3 + .2; line('paint', [-30.82, 1.62, -10.1], [-30.8, 1.62 + Math.cos(a)*.48, -10.1 + Math.sin(a)*.48], .025, 0x9a2a1a, 6) }
     line('steel', [-31.03, 1.62, -10.1], [-30.78, 1.62, -10.1], .06, 0x8a847a, 8)

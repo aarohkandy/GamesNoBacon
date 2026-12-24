@@ -49,7 +49,7 @@
   padding: .25em .9em; font-weight: 600; color: #efe6cc; background: #0f211cb8; border-bottom: 2px solid var(--brass) }
 .fx-goal:empty { display: none }
 .fx-goal.wire { background: #6a2417e0 }
-.fx-radio { position: absolute; left: var(--edge); bottom: 16vh; opacity: 0; transition: opacity .2s; pointer-events: none; color: #efe6cc; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-weight: 500 }
+.fx-radio { position: absolute; left: var(--edge); bottom: 16vh; opacity: 0; pointer-events: none; color: #efe6cc; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-weight: 500 }
 .fx-radio b { color: var(--brass); margin-right: .2em }
 .fx-radio.on { opacity: 1 }
 /* Places pinned on the street: a brass plate with the letter and how far. */

@@ -308,13 +308,14 @@ function streetAct() {
     event(name) { if (name === 'nudge' || name === 'press') nudged = name === 'nudge'; },
   };
 }
-// The water is at her sill and the wheel has stopped: nothing, a bell, the window lit, two soft knocks, and three
-// seconds of her window on the black water with nothing else on screen. Then the drowning, as ever. A paused game
+// The water is at her sill and the wheel has stopped. The picture is clean from here: the eye goes out to her
+// window (acts.js, 2.2 s), and as it arrives a bell, the window lit, two soft knocks. It is held, with nothing else on
+// screen, until three seconds after the knocks (four after the eye arrived). Then the drowning, as ever. A paused game
 // holds it.
 function lightWindow(token, done) {
-  const steps = [[1.5, () => { app.dataset.street = 'wake'; sound.cue('bell'); film.wake?.(); }],
+  const steps = [[1.8, () => { app.dataset.street = 'wake'; sound.cue('bell'); film.wake?.(); }],
     [1, () => sound.knock(2,{soft:true})],
-    [3.6, () => { app.dataset.street = 'deep'; done(); }]]; // 3 s after the second knock
+    [3.6, () => { app.dataset.street = 'deep'; done(); }]];
   let i = 0, left = steps[0][0];
   const tick = () => {
     if (token !== renderCount) return;
@@ -326,7 +327,7 @@ function lightWindow(token, done) {
     }
     actTimer = window.setTimeout(tick,100);
   };
-  app.dataset.street = 'deep';
+  app.dataset.street = 'still';
   sound.music(false, {hold:false}); // a wheel turned at one press (calm) never passed the lamps
   sound.hush(1);
   actTimer = window.setTimeout(tick,100);

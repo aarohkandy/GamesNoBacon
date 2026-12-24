@@ -26,7 +26,7 @@ const burlap = [0x9ea092, 0x7a7e70, 0xb0b0a2, 0x5e6256, 0x8a887a]
 // A sewn hessian bag of sand, built in a unit box (x, z centred, y from 0): full and lumpy in
 // the belly, flat where it rests, one end sewn into ears and the other tied to a neck.
 export function sandbag(seed) {
-  const long = 16, round = 12, wrap = round + 1
+  const long = 14, round = 10, wrap = round + 1
   const position = [], uv = [], shade = [], index = []
   const lump = (t, a) => .075 * Math.sin(t * 4.7 + seed * 2.1) * Math.sin(a * 2 + seed * 4.3) +
     .045 * Math.sin(t * 11.3 + a * 3 + seed * 5.7) + .025 * Math.sin(t * 23 - a * 5 + seed)
@@ -175,8 +175,8 @@ function freight(b, frame, y, low) {
         if (!top && j > 0 && j < rows - 1 && i > 0 && i < widths.length - 1) return
         if (load === 2 ? k > 0 : top && courses.length > 1 && (i + j + ((b.x + b.z) | 0)) % 4 === 0) {
           for (let n = 0; n < 2; n++) {
-            sack(f, u + (rand() - .5) * .07, base + (n + .5) * ht / 2, v + (rand() - .5) * .05, w * (.94 + rand() * .08), ht * .6, dep * .98,
-              burlap[Math.floor(rand() * 5)])
+            sack(f, u + (rand() - .5) * .1, base + (n + .5) * ht / 2, v + (rand() - .5) * .07, w * (.84 + rand() * .22), ht * (.52 + rand() * .2), dep * (.84 + rand() * .14),
+              burlap[Math.floor(rand() * 5)], (rand() - .5) * (top ? .5 : .22))
           }
           return
         }
@@ -452,7 +452,7 @@ function footShade(list) {
   })
   const patch = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, list.length)
   const at = new THREE.Matrix4()
-  list.forEach((b, i) => patch.setMatrixAt(i, at.makeScale(b.w + reach * 2, 1, b.d + reach * 2).setPosition(b.x, .012, b.z)))
+  list.forEach((b, i) => patch.setMatrixAt(i, at.makeScale(b.w + reach * 2, 1, b.d + reach * 2).setPosition(b.x, (b.y || 0) + .012, b.z)))
   patch.name = 'Cargo stacks / foot shade'
   return patch
 }
@@ -483,12 +483,15 @@ export function buildCover(scene, floorAt, low) {
   const atlas = makeDressAtlas()
   let barriers = 0
   // The two walls across the avenue are built whole; every other crate box is freight.
-  const gates = [[], []]
+  const gates = [[], []], stacks = []
   for (const b of boxes) {
     if (b.kind === 'barrier') barricade(b, batch.frame, floorAt(b.x, b.z), atlas, barriers++)
     if (b.kind !== 'crate') continue
     if (Math.abs(b.x) < 6 && Math.abs(b.z) > 20) gates[b.z > 0 ? 0 : 1].push(b)
-    else freight(b, batch.frame, floorAt(b.x, b.z), low)
+    else {
+      freight(b, batch.frame, floorAt(b.x, b.z), low)
+      stacks.push({ x: b.x, z: b.z, w: b.w, d: b.d, y: floorAt(b.x, b.z) })
+    }
   }
   for (const list of gates) {
     const wall = buildBarricade(list, atlas)
@@ -500,6 +503,7 @@ export function buildCover(scene, floorAt, low) {
     placeProps(wall.group, 'barricade ' + wall.name, wall.props, { shadow: true })
     scene.add(wall.group)
   }
+  scene.add(footShade(stacks))
   strikeLitter(batch.frame, atlas, floorAt)
   const timber = scannedMaterial('timber', { vertexColors: true, roughness: .95 })
   // The scan is a red-brown floor; freight is grey-gold softwood.

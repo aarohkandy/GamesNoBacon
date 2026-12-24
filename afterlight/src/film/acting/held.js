@@ -37,7 +37,6 @@ function kinds() {
   const green = std(0x3d5a2c, .8), silver = std(0x9da2a4, .35, .9);
   const box = (x, y, z, r = .006) => new RoundedBoxGeometry(x, y, z, 2, Math.min(r, x / 2.2, y / 2.2, z / 2.2));
   const cyl = (a, b, h, n = 16) => new T.CylinderGeometry(a, b, h, n);
-  const cap = (r, l) => new T.CapsuleGeometry(r, l, 4, 10);
   const lantern = createLantern({quality:'low'}).group;
   const bounds = new T.Box3().setFromObject(lantern), tall = .3 / (bounds.max.y - bounds.min.y);
   lantern.scale.setScalar(tall);

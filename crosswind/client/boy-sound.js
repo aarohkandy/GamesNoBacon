@@ -70,7 +70,7 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
     } else {
       creak(1, 1.05, .72, { delay: .08, pan })
       // He sees which way it is going.
-      breath(5, .95, 1.3, { delay: .42, pan })
+      breath(5, 1.6, 1.3, { delay: .42, pan })
       breathe = time + 1.9
       speech?.quiet(3)
     }
@@ -168,7 +168,7 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
       if (!breathe) breathe = time + 1.4
       if (time >= breathe) {
         const { pan, far } = where()
-        breath(BOY_BREATHS[breaths++ % 2], (strands > 1 ? .9 : .65) * far, strands > 1 ? 1.14 : 1, { pan, lp: 6500 })
+        breath(BOY_BREATHS[breaths++ % 2], (strands > 1 ? 1.7 : 1.2) * far, strands > 1 ? 1.14 : 1, { pan, lp: 6500 })
         breathe = time + (strands > 1 ? between(1.5, 1.8) : between(2.1, 2.5))
       }
     } else breathe = 0
@@ -198,7 +198,7 @@ export function createBoySound({ ctx, bank, hear, out, music, air, speech }) {
       }
       if (relief != null && time >= relief) {
         relief = null
-        if (deed.boy && !holding) breath(3, .8 * where().far, .9, { pan: where().pan })
+        if (deed.boy && !holding) breath(3, 1.5 * where().far, .9, { pan: where().pan })
       }
     } else relief = null
 

@@ -179,7 +179,7 @@ body.story-morning #menu, body.story-morning #hud { visibility: hidden }
 .story-line { white-space: pre; position: fixed; z-index: 40; left: clamp(24px, 5vw, 96px); bottom: clamp(24px, 8vh, 96px); pointer-events: none;
   font: 800 clamp(1.6rem, 3.6vh, 2.6rem)/1.1 var(--display); text-transform: uppercase; letter-spacing: .09em;
   color: #f1e6c8; text-shadow: 0 2px 14px #000c, 0 1px 2px #000; animation: story-in .5s .25s both }
-.story-line.out { opacity: 0; transition: opacity .5s }
+.story-line.out { visibility: hidden }
 .story-letter { position: fixed; z-index: 40; left: 50%; bottom: clamp(32px, 9vh, 110px); translate: -50% 0; width: min(90vw, 1100px);
   pointer-events: none; text-align: center; font: 400 clamp(1rem, 2.5vh, 1.6rem)/1.5 Plex, monospace; text-transform: uppercase;
   letter-spacing: .1em; color: #f4ead0; text-shadow: 0 1px 3px #000, 0 0 22px #000d }
@@ -187,7 +187,7 @@ body.story-morning #menu, body.story-morning #hud { visibility: hidden }
 .story-letter p:last-of-type, .story-letter small:last-child { animation: story-in .9s both }
 .story-letter small { display: block; margin-top: .9em; color: #e3c27a; font-size: .72em; letter-spacing: .18em }
 .story-dip { position: fixed; inset: 0; z-index: 39; background: #000; pointer-events: none; opacity: 0 }
-@keyframes story-in { from { opacity: 0 } }`
+@keyframes story-in { from { visibility: hidden } }`
 
 let plate, dip
 // rows: [tag, text] pairs, set as text and never as markup.
