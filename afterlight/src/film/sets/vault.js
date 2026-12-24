@@ -380,12 +380,13 @@ function canvas(w, h, draw) {
 /** A small white-shaded lamp for the desk the aisle stands behind. No shadow. */
 export function clerkLamp(at, own = v => v) {
   const group = new T.Group();
+  // an old opal-globe oil lamp, not a modern shade
   const foot = new T.Mesh(own(join([
-    new T.CylinderGeometry(.055, .065, .018, 16).translate(0, .009, 0), new T.CylinderGeometry(.007, .007, .3, 8).translate(0, .16, 0),
-  ])), own(new T.MeshStandardMaterial({ color: 0x8a6a32, roughness: .35, metalness: .85 })));
-  const shade = new T.Mesh(own(new T.CylinderGeometry(.045, .095, .085, 20, 1, true)),
-    own(new T.MeshBasicMaterial({ color: new T.Color(2.1, 1.85, 1.5), side: T.DoubleSide })));
-  shade.position.y = .33;
+    lathe([[0, 0], [.07, 0], [.066, .014], [.026, .03], [.014, .07], [.03, .11], [.052, .15], [.04, .185], [.022, .2], [.028, .212], [0, .214]], 20),
+    new T.CylinderGeometry(.019, .022, .07, 12, 1, true).translate(0, .355, 0),
+  ])), own(new T.MeshStandardMaterial({ color: 0x8a6a32, roughness: .35, metalness: .85, side: T.DoubleSide })));
+  const shade = new T.Mesh(own(new T.SphereGeometry(.062, 20, 14)), own(new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.42, 1.12) })));
+  shade.position.y = .27;
   const light = new T.PointLight(0xffd9b0, 1.3, 2.6, 2);
   light.position.set(at[0] - .06, at[1] + .34, at[2] + .02);
   foot.position.fromArray(at);

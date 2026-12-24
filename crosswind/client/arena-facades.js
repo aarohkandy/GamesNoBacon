@@ -12,15 +12,16 @@ const red = 0xcc6230, deepRed = 0xaa5832, bared = 0xb4603a, yellow = 0xe8b707, g
 const brickTones = [red, greyYellow, deepRed, yellow]
 // Houses that are not left to their tone: what the wall is, and how large its bricks are drawn
 // (1 is true size, under 1 larger).
-/** @type {[number, number, {color: number, skin: string, style?: string, size?: number}][]} */
+// lintels: a house laid in brick that keeps the dressed stone heads over its windows.
+/** @type {[number, number, {color: number, skin: string, style?: string, size?: number, lintels?: boolean}][]} */
 const variants = [
   [9, 19.25, { color: 0xfaf6ea, skin: 'plaster', style: 'limewash' }],
   [-6, -10.9, { color: 0xc9a472, skin: 'plaster', style: 'cracked' }],
-  [-11.5, 1.35, { color: 0x5f4438, skin: 'brick', style: 'sooty', size: 1.14 }],
+  [-11.5, 1.35, { color: 0x5f4438, skin: 'brick', style: 'sooty', size: 1.14, lintels: true }],
   [7.55, -12.5, { color: 0xd5c5a2, skin: 'plaster', style: 'ashlar' }],
   [-8, 19.5, { color: red, skin: 'brick', size: .86 }],
   // The bonded store and its twin, and the houses with dark lettering panels, are yellow stock.
-  [-24.7, 1.375, { color: greyYellow, skin: 'brick' }], [-20, 1.375, { color: greyYellow, skin: 'brick' }],
+  [-24.7, 1.375, { color: greyYellow, skin: 'brick', lintels: true }], [-20, 1.375, { color: greyYellow, skin: 'brick', lintels: true }],
   [34, 9, { color: yellow, skin: 'brick', size: .86 }], [21.4, -22.8, { color: yellow, skin: 'brick' }],
   [-22.35, -21.2, { color: deepRed, skin: 'brick', size: .86 }]
 ]
@@ -51,11 +52,16 @@ export function architecture({ frame, grime, low }) {
   let seed = 15391
   const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
   const pick = list => list[Math.floor(rnd() * list.length)]
+  // Dirt, breakage and lamps draw from their own run of numbers: changing them must not move a door,
+  // a window or a net (posters are placed against these walls).
+  let other = 90127
+  const wear = () => (other = Math.imul(other, 1664525) + 1013904223 >>> 0) / 4294967296
   const shade = (color, k) => {
     const c = [(color >> 16) & 255, (color >> 8) & 255, color & 255].map(v => Math.min(255, Math.round(v * k)))
     return c[0] << 16 | c[1] << 8 | c[2]
   }
   // What the front being built is made of.
+  /** @type {{color: number, skin: string, style?: string, size?: number, lintels?: boolean}} */
   let wall = { color: red, skin: 'brick' }
 
   const decal = (f, tile, u, y, v, w, h, flip = rnd() < .5) => {
@@ -123,10 +129,10 @@ export function architecture({ frame, grime, low }) {
     decal(f, 'streak', o.u, o.y0 - .55, .006, o.w + .25, .85)
   }
 
-  function sash(f, o, d, paint, lamp) {
+  function sash(f, o, d, paint, lamp, was) {
     const y = (o.y0 + o.y1) / 2, h = o.y1 - o.y0, v = -d + .04
     // Now and then the lower half is pushed up for air.
-    const open = lamp > .55 && rnd() < .16
+    const open = !was && rnd() < .14
     pane(f, o.u, o.y0, o.y1, o.w, -d + .006, open ? 4 : 0, open ? 9 : lamp)
     for (const s of [-1, 1]) f.face(o.u + s * (o.w / 2 - .035), y, v, .07, h, paint, 'timber')
     f.face(o.u, o.y1 - .035, v, o.w, .07, paint, 'timber')
@@ -137,9 +143,9 @@ export function architecture({ frame, grime, low }) {
     else bar(f, o.u, y - .09, v - .02, o.w, .05, .03, paint, 'timber')
   }
 
-  function loft(f, o, d, lamp) {
+  function loft(f, o, d, lamp, was) {
     const y = (o.y0 + o.y1) / 2, h = o.y1 - o.y0, v = -d + .03
-    const boarded = lamp > .55 && rnd() < .16
+    const boarded = !was && rnd() < .13
     pane(f, o.u, o.y0, o.y1, o.w, -d + .006, 1, boarded ? 9 : lamp)
     for (let i = 0; i <= 3; i++) f.face(o.u - o.w / 2 + i * o.w / 3, y, v, i % 3 ? .026 : .06, h, black, 'metal')
     for (let i = 0; i <= 3; i++) f.face(o.u, o.y0 + i * h / 3, v + .001, o.w, i % 3 ? .026 : .06, black, 'metal')
@@ -152,11 +158,11 @@ export function architecture({ frame, grime, low }) {
     }
   }
 
-  function bars(f, o) {
+  function bars(f, o, flip) {
     const n = Math.round(o.w / .17)
     for (let i = 1; i < n; i++) bar(f, o.u - o.w / 2 + i * o.w / n, (o.y0 + o.y1) / 2, -.045, .022, o.y1 - o.y0 + .02, .022, rust)
     for (const y of [o.y0 + .2, o.y1 - .2]) bar(f, o.u, y, -.04, o.w + .06, .03, .012, rust)
-    decal(f, 'streak', o.u, o.y0 - .4, .007, o.w * .8, .6)
+    decal(f, 'streak', o.u, o.y0 - .4, .007, o.w * .8, .6, flip)
   }
 
   // One leaf of a ledged plank door, set at depth v, with its strap hinges on the hinge side.
@@ -316,13 +322,13 @@ export function architecture({ frame, grime, low }) {
   function flake(f, u, y, rx, ry, holes) {
     const blobs = [[u, y, rx, ry]]
     for (let i = 0; i < 3; i++) {
-      blobs.push([u + (rnd() - .5) * rx * 1.9, y + (rnd() - .5) * ry * 1.7, rx * (.3 + rnd() * .4), ry * (.3 + rnd() * .4)])
+      blobs.push([u + (wear() - .5) * rx * 1.9, y + (wear() - .5) * ry * 1.7, rx * (.3 + wear() * .4), ry * (.3 + wear() * .4)])
     }
     for (const [x, at, w, h] of blobs) {
       if (holes.some(o => Math.abs(x - o.u) < o.w / 2 + w * 1.2 + .08 && at + h * 1.2 > o.y0 - .2 && at - h * 1.2 < o.y1 + .28)) continue
-      const n = 18, turn = rnd() * 6
+      const n = 18, turn = wear() * 6
       const edge = Array.from({ length: n }, (_, i) => {
-        const a = i * PI * 2 / n, r = .72 + .2 * Math.sin(a * 3 + turn) + (rnd() - .5) * .42
+        const a = i * PI * 2 / n, r = .72 + .2 * Math.sin(a * 3 + turn) + (wear() - .5) * .42
         return [Math.cos(a) * w * r, Math.sin(a) * h * r]
       })
       /** @type {[string, number, number, number][]} */
@@ -337,7 +343,7 @@ export function architecture({ frame, grime, low }) {
   // A short jagged crack running down from the corner of an opening, forking once.
   function crack(f, u, y, holes, lean, forks = true) {
     for (let i = 0; i < 6 && y > .6; i++) {
-      const nu = u + lean * .09 + (rnd() - .5) * .26, ny = y - .07 - rnd() * .15
+      const nu = u + lean * .09 + (wear() - .5) * .26, ny = y - .07 - wear() * .15
       if (holes.some(o => Math.abs(nu - o.u) < o.w / 2 + .03 && ny > o.y0 - .1 && ny < o.y1 + .2)) return
       const w = .024 * (1 - i / 7)
       f.quad('flat', 0x6e5a46, f.p(nu - w / 2, ny, .011), f.p(nu + w / 2, ny, .011), f.p(u + w / 2, y, .011), f.p(u - w / 2, y, .011))
@@ -443,19 +449,21 @@ export function architecture({ frame, grime, low }) {
     const holes = [], fittings = [], doors = []
     const cut = (o, draw) => { holes.push(o); fittings.push(() => draw(o)); return o }
     const window = (u, y0, y1, w, kind) => {
-      const lamp = rnd() * (away ? .9 : 1.8) * (kind === 'loft' ? 1.4 : 1) * (y0 < 2.4 ? .85 : 1.15)
+      // Which rooms were lit when the layout was drawn: it still decides which windows stand open or boarded.
+      const was = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2) * (away ? 1.7 : .7)
+      const lamp = wear() * (away ? .9 : 1.8) * (kind === 'loft' ? 1.4 : 1) * (y0 < 2.4 ? .85 : 1.15)
       cut({ u, w, y0, y1 }, o => {
         const d = kind === 'sash' ? .19 : .24
         reveal(f, o, d, color, skin)
         if (kind === 'sash') {
-          sash(f, o, d, paint, lamp)
-          if (skin === 'brick') arch(f, o)
+          sash(f, o, d, paint, lamp, was)
+          if (skin === 'brick' && !wall.lintels) arch(f, o)
           else bar(f, o.u, o.y1 + .09, .012, o.w + .28, .18, .06, pick([stoneLight, stoneMid]), 'stone')
-          if (!low && number % 3 === 1 && nz >= 0 && !style) shutters(f, o, paint)
+          if (!low && number % 3 === 1 && nz >= 0) shutters(f, o, paint)
           // The street windows of the sheltered side are barred.
-          else if (o.y0 < 2 && away) bars(f, o)
+          else if (o.y0 < 2 && away) bars(f, o, wear() < .5)
         } else {
-          loft(f, o, d, lamp)
+          loft(f, o, d, lamp, was)
           arch(f, o)
           if (o.y0 < 2) bars(f, o)
         }
@@ -505,22 +513,22 @@ export function architecture({ frame, grime, low }) {
     for (const draw of fittings) draw()
     if (style === 'limewash') {
       // Rising damp has had the limewash off along the foot, higher than whatever stands against it.
-      for (let u = -span / 2 + .7; u < span / 2 - .6; u += 1.1 + rnd() * .9) {
-        const ry = .32 + rnd() * .5
-        flake(f, u, .55 + ry * .9 + rnd() * .35, .3 + rnd() * .34, ry, holes)
+      for (let u = -span / 2 + .7; u < span / 2 - .6; u += 1.1 + wear() * .9) {
+        const ry = .32 + wear() * .5
+        flake(f, u, .55 + ry * .9 + wear() * .35, .3 + wear() * .34, ry, holes)
       }
     } else if (style === 'cracked') {
       // Low down where the carts throw water, under the gutter, and one great fall of it in between.
-      for (let u = -span / 2 + .8; u < span / 2 - .6; u += 1.5 + rnd()) flake(f, u, .85 + rnd() * .4, .34 + rnd() * .3, .25 + rnd() * .3, holes)
-      flake(f, (rnd() - .5) * (span - 2), h - .85 - rnd() * .3, .5 + rnd() * .3, .26 + rnd() * .15, holes)
-      flake(f, (rnd() < .5 ? -1 : 1) * (span / 2 - .9), h * .5 + rnd() * .4, .42, .65, holes)
+      for (let u = -span / 2 + .8; u < span / 2 - .6; u += 1.5 + wear()) flake(f, u, .85 + wear() * .4, .34 + wear() * .3, .25 + wear() * .3, holes)
+      flake(f, (wear() - .5) * (span - 2), h - .85 - wear() * .3, .5 + wear() * .3, .26 + wear() * .15, holes)
+      flake(f, (wear() < .5 ? -1 : 1) * (span / 2 - .9), h * .5 + wear() * .4, .42, .65, holes)
       for (const o of holes) {
-        for (const side of [-1, 1]) if (rnd() < .6) crack(f, o.u + side * (o.w / 2 + .1), o.y0 + .05, holes, side * .8)
+        for (const side of [-1, 1]) if (wear() < .6) crack(f, o.u + side * (o.w / 2 + .1), o.y0 + .05, holes, side * .8)
       }
     } else if (style === 'ashlar') ashlar(f, span, h, holes)
     else if (style === 'sooty') {
       // Black runs from under the gutter.
-      for (let u = -span / 2 + .7; u < span / 2 - .5; u += 1.3 + rnd()) decal(f, 'streak', u, h - 1.3, .008, .7 + rnd() * .5, 2.1)
+      for (let u = -span / 2 + .7; u < span / 2 - .5; u += 1.3 + wear()) decal(f, 'streak', u, h - 1.3, .008, .7 + wear() * .5, 2.1, wear() < .5)
     }
     plinth(f, span, doors, big ? .52 : .4)
     moss(f, span, nz, clear)
@@ -543,14 +551,15 @@ export function architecture({ frame, grime, low }) {
     }
 
     const name = names.find(([x, z, ax, az]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5 && ax === nx && az === nz)
-    // Iron crosses on white or dressed stone read as chalked marks: those two have their ties hidden.
-    if (big && !low && style !== 'limewash' && style !== 'ashlar') {
+    if (big && !low) {
       for (let y = 2.85; y < h - .8; y += 2.5) {
-        // No iron through the painted name.
-        if (name && Math.abs(y - 5.32) < .6) continue
         for (let i = 0; i <= count; i += 2) {
           const u = Math.max(-span / 2 + .45, Math.min(span / 2 - .45, i * bay - span / 2))
-          if (clear(f, u, y)) plate(f, u, y, (b.tone + Math.round(y)) % 2 === 0)
+          if (!clear(f, u, y)) continue
+          // Iron crosses on white or dressed stone read as chalk marks, and no iron goes through a
+          // painted name. A hidden tie still takes its draw.
+          if (style === 'limewash' || style === 'ashlar' || name && Math.abs(y - 5.32) < .6) rnd()
+          else plate(f, u, y, (b.tone + Math.round(y)) % 2 === 0)
         }
       }
     }

@@ -545,6 +545,8 @@ export function createCamera({camera, lens, canvas, fit}) {
       Object.assign(next, {kind:beat?.kind ?? 'two', on:beat?.on ?? speaker, hide:move.hide});
       const seen = [next.on, speaker, 'mara'].map(who => loaded.actors[who]).find(actor => actor?.root.visible);
       if (seen) next.person = {at:seen.head(new T.Vector3()), from:vec(move.to.p)};
+      // a hand-set picture of a line too is sharp on the speaker's eye and soft behind them
+      if (spoken && voice) Object.assign(next, {aperture:1.8, focusOn:loaded.actors[voice].head(new T.Vector3())});
       up(next, cut, 'move');
       return;
     }
@@ -604,7 +606,7 @@ export function createCamera({camera, lens, canvas, fit}) {
         camera.position.y += Math.sin(time * 2.3) * .005 * sway;
       }
       camera.lookAt(lookAt);
-      lens.set({dof:{focus:camera.position.distanceTo(lookAt), aperture:(shot.aperture ?? .7) * SOFT}});
+      lens.set({dof:{focus:camera.position.distanceTo(shot.focusOn ?? lookAt), aperture:(shot.aperture ?? .7) * SOFT}});
     } else if (shot) {
       // slow push-in and a breathing, hand-held frame; still for reduced motion
       const k = Math.min(1, shotTime / 11);

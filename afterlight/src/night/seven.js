@@ -10,7 +10,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const smooth = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp;
 // where she stands: close to where the eyes of the afterlight were
-const EYE = V(-.05, 1.55, 1.2), LOOK = V(-.3, .98, -.9), FOV = 42;
+const EYE = V(-.25, 1.55, 1.2), LOOK = V(-.3, .98, -.9), FOV = 42;
 // what she saw, and the one thing she did not
 const SPOTS = {
   flour:{at:V(-.14, .8, -.42), name:'the table'},
@@ -20,7 +20,8 @@ const SPOTS = {
 };
 const DWELL = .9, IDLE = 14;
 // his chair: the one against the left wall, its seat
-const CHAIR = V(-1.17, .47, -.53), CHAIR_YAW = 1.32;
+// turned on it towards the window, so the dark lamp on the table is beside his face and not in front of it
+const CHAIR = V(-1.2, .47, -.55), CHAIR_YAW = .85;
 
 const STYLE = `
 .night > .seven-veil {position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .7s}
@@ -77,13 +78,13 @@ async function door(ctx, {fade, undo}) {
   mara.place(stand, Math.PI);
   set.looks.mara = V(at.x, 1.45, at.z);
   // over her shoulder, turning back to the door
-  const from = stand.clone().add(V(.72, 1.62, 1.05));
+  const from = stand.clone().add(V(.45, 1.66, 1.15));
   ctx.cam(from, V(stand.x - 1.3, 1.3, stand.z - .8), 34);
   await fade(false);
-  ctx.cam(from, V(at.x + .12, 1.32, at.z), 30, 2.6);
+  ctx.cam(from, V(at.x + .1, 1.34, at.z), 30, 2.6);
   await ctx.wait(1.4);
   await ctx.say('s1');
-  ctx.cam(stand.clone().add(V(.5, 1.58, .55)), V(at.x + .1, 1.3, at.z), 24, 5);
+  ctx.cam(stand.clone().add(V(.42, 1.62, .82)), V(at.x + .08, 1.33, at.z), 27, 5);
   await ctx.wait(.6);
   await ctx.say('s2');
   // the door, by hand
@@ -176,7 +177,12 @@ async function kitchen(ctx, {element, fade, undo}) {
   };
 
   // ---- the shots
-  let shot = '', time = 0;
+  let shot = '', time = 0, move = /** @type {any} */ (null);
+  /** Cut to pos/look/fov; with `then` [pos, look, fov, seconds] the camera creeps there. */
+  function frame(pos, look, fov, then) {
+    ctx.cam(pos, look, fov);
+    move = then && !ctx.reducedMotion ? {pos:pos.clone(), look:look.clone(), fov, then, t:0, p:V(0, 0, 0), l:V(0, 0, 0)} : null;
+  }
   const camLook = LOOK.clone(), hisEyes = V(), at = V();
   const around = (forward, sideways, up) => hisEyes.clone().addScaledVector(facing, forward).addScaledVector(right, sideways).addScaledVector(UP, up);
   /** Cut to a shot; secs: and then creep in. The lamp moves where that shot needs it. */
@@ -186,23 +192,19 @@ async function kitchen(ctx, {element, fade, undo}) {
     ctx.tip('');
     if (name === 'wide') {
       camLook.copy(LOOK);
-      ctx.cam(EYE, camLook, FOV);
+      frame(EYE, camLook, FOV);
       want.from = null; want.at.copy(hisEyes).addScaledVector(UP, -.35).addScaledVector(facing, .25); want.key = 11; want.glow = .9;
     } else if (name === 'near') { // the thing the light is on
-      ctx.cam(EYE, at.copy(where).lerp(LOOK, .25), 36);
-      ctx.cam(EYE.clone().lerp(where, .12), at.copy(where).lerp(LOOK, .12), 29, secs);
+      frame(EYE, at.copy(where).lerp(LOOK, .25), 34, [EYE.clone().lerp(where, .12), where.clone().lerp(LOOK, .12), 29, secs]);
       want.from = null; want.at.copy(where); want.key = 11; want.glow = .9;
     } else if (name === 'face') { // three quarters, the lantern low on this side of him
-      ctx.cam(around(1.12, .72, .02), around(0, 0, -.035), 17);
-      if (secs) ctx.cam(around(.94, .6, .02), around(0, 0, -.025), 15, secs);
-      want.from = around(.62, .5, -.27); want.at.copy(around(0, 0, -.08)); want.key = 2.1; want.glow = .34;
+      frame(around(.95, .8, .03), around(0, 0, -.04), 17, secs ? [around(.8, .68, .02), around(0, 0, -.03), 15.5, secs] : null);
+      want.from = around(.55, .55, -.27); want.at.copy(around(0, 0, -.08)); want.key = 2.1; want.glow = .34;
     } else if (name === 'side') { // profile against the night window, the lamp low on the table
-      ctx.cam(around(.18, 1.5, .01), around(.04, 0, -.04), 15);
-      if (secs) ctx.cam(around(.22, 1.12, 0), around(.04, 0, -.035), 13.5, secs);
-      want.from = around(.66, .16, -.34); want.at.copy(around(0, 0, -.07)); want.key = 2; want.glow = .26;
+      frame(around(.16, 1.45, .02), around(.05, 0, -.04), 15.5, secs ? [around(.2, 1.12, .01), around(.04, 0, -.035), 14, secs] : null);
+      want.from = around(.66, .2, -.34); want.at.copy(around(0, 0, -.07)); want.key = 2; want.glow = .26;
     } else if (name === 'stand') { // his shadow gets up the wall behind him
-      ctx.cam(V(.34, 1.02, .82), V(-1.55, 1.34, -.72), 40);
-      ctx.cam(V(.2, 1.02, .66), V(-1.55, 1.46, -.72), 38, secs || 8);
+      frame(V(.34, 1.02, .82), V(-1.55, 1.34, -.72), 40, [V(.2, 1.02, .66), V(-1.55, 1.46, -.72), 38, secs || 8]);
       want.from = V(-.25, .5, .12); want.at.set(-2.1, 1.45, -.75); want.key = 9; want.glow = .28;
     }
     if (want.from) light.from.copy(want.from);
@@ -215,6 +217,10 @@ async function kitchen(ctx, {element, fade, undo}) {
   ctx.frame(dt => {
     time += dt;
     night.frame(time);
+    if (move) {
+      const [pos, look, fov, secs] = move.then, t = smooth(move.t += dt, 0, secs);
+      ctx.cam(move.p.lerpVectors(move.pos, pos, t), move.l.lerpVectors(move.look, look, t), lerp(move.fov, fov, t));
+    }
     const target = searching && !talking ? pointed() : want.at;
     const nx = cursor.x * 2 - 1, ny = cursor.y * 2 - 1;
     // a hand is never quite still, and every shadow in the room says so

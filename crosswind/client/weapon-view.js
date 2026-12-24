@@ -108,6 +108,16 @@ function wireWork(arms) {
   }
 }
 
+// Dead: the left hand lies open on the setts, palm up, the fingers slack.
+const limpHand = arms => createPose(arms.sides.L, {
+  // render.js turns the whole rig when he is down: this is where it lands left of the gun, in frame.
+  knuckle: [0.02, -0.14, -0.56], forward: [0.5, -0.2, -0.84], palm: [0.1, 0.9, 0.42],
+  thumb: [[-0.6, 0.3, -0.74], [-0.25, 0.4, -0.88], [0, 0.42, -0.9]], curl: [[10, 16, 12], [16, 24, 18], [24, 32, 24], [32, 38, 28]]
+})
+// Where the gun comes to rest beside him: on its side, across, low to the right.
+const LAIN = new THREE.Vector3(0.27, -0.3, -0.6)
+const LAIN_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.05, 1.15, 1.45, 'YXZ'))
+
 // What the hands work with: the field wire being joined or cut, and the linesman's cutters.
 function wireTools() {
   const group = new THREE.Group()
@@ -290,7 +300,7 @@ export function createPeriodView(camera) {
       const holds = {}
       for (const id in poses) holds[id] = hold(arms, kind, id)
       arms.group.visible = side === 'strikers'
-      people[side] = { arms, holds, work: wireWork(arms) }
+      people[side] = { arms, holds, work: wireWork(arms), limp: limpHand(arms) }
     }
   })
   function take(id) {
@@ -535,10 +545,25 @@ export function createPeriodView(camera) {
         lq.slerp(work.left.quaternion, link)
         squeeze = link * (0.5 + 0.5 * twiddle) * 3
       }
+      // Dead: the hands let go.
+      const gone = smoothstep(state.fallen ?? 0, 250, 550)
+      if (gone) {
+        lp.lerp(person.limp.position, gone); lq.slerp(person.limp.quaternion, gone)
+        rp.x += 0.09 * gone; rp.y -= 0.2 * gone
+      }
       arms.place('R', rp, rq, grip.right, link > 0.001 ? work.right : grip.right, link, squeeze)
-      arms.place('L', lp, lq, grip.left, link > 0.001 ? work.left : reach > 0 ? grip.magazine : grip.left, link > 0.001 ? link : reach)
-      const supportShown = !pose.oneHand || reload > 0.03 || link > 0.03
+      arms.place('L', lp, lq, grip.left, gone ? person.limp : link > 0.001 ? work.left : reach > 0 ? grip.magazine : grip.left, gone || (link > 0.001 ? link : reach))
+      const supportShown = gone > 0 || !pose.oneHand || reload > 0.03 || link > 0.03
       arms.show('L', supportShown)
+    }
+
+    // The gun drops out of them and knocks once on the stones.
+    const slip = clamp(((state.fallen ?? 0) - 300) / 380, 0, 1)
+    if (slip) {
+      const bounce = clamp((state.fallen - 680) / 220, 0, 1)
+      mount.position.lerp(LAIN, slip * slip)
+      mount.position.y += 0.035 * Math.sin(bounce * Math.PI) * (1 - bounce)
+      mount.quaternion.slerp(LAIN_TURN, slip * slip)
     }
 
     scope.visible = scoped > 0.01

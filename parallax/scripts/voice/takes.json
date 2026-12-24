@@ -153,6 +153,20 @@
   "peak": 0.787,
   "similarity": null
  },
+ "1629bf54": {
+  "who": "Iri",
+  "text": "That lamp's gone out. The ferry road stays dark.",
+  "seconds": 3.45,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "That lamp's gone out. The ferry road stays dark.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.267,
+  "pitch_hz": 180,
+  "peak": 0.52,
+  "similarity": 0.911
+ },
  "19a28c9a": {
   "who": "Iri",
   "text": "Her horn's going. It's your choice, not mine.",
@@ -545,6 +559,20 @@
   "peak": 0.65,
   "similarity": 0.918
  },
+ "4a732f19": {
+  "who": "Iri",
+  "text": "See that window? Somebody woke up because of you.",
+  "seconds": 3.07,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "See that window? Somebody woke up because of you.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.549,
+  "pitch_hz": 213,
+  "peak": 0.504,
+  "similarity": 0.912
+ },
  "4ac46fea": {
   "who": "Iri",
   "text": "My mum is on that boat.",
@@ -740,6 +768,20 @@
   "pitch_hz": 190,
   "peak": 0.634,
   "similarity": 0.93
+ },
+ "618112db": {
+  "who": "Osei",
+  "text": "Nothing, then. That's an answer too.",
+  "seconds": 2.79,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "Nothing then. That's an answer too.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.234,
+  "pitch_hz": 94,
+  "peak": 0.747,
+  "similarity": 0.912
  },
  "61fe7add": {
   "who": "Neri",
@@ -965,6 +1007,20 @@
   "peak": 0.578,
   "similarity": 0.918
  },
+ "79f91448": {
+  "who": "Iri",
+  "text": "They knocked you back. Somebody's window just went dark.",
+  "seconds": 3.19,
+  "take": "c0-2",
+  "takes": 6,
+  "heard": "They knocked you back. Somebody's window just went dark.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.491,
+  "pitch_hz": 223,
+  "peak": 0.57,
+  "similarity": 0.924
+ },
  "7aa02ac9": {
   "who": "Pia",
   "text": "It's warm. It stays if I don't breathe on it.",
@@ -1049,6 +1105,20 @@
   "peak": 0.603,
   "similarity": 0.885
  },
+ "848e6ff9": {
+  "who": "Iri",
+  "text": "It's gone out. We'll have to leave it dark.",
+  "seconds": 3,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "It's gone out. We'll have to leave it dark.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.415,
+  "pitch_hz": 170,
+  "peak": 0.576,
+  "similarity": 0.875
+ },
  "85c4fa85": {
   "who": "Iri",
   "text": "I didn't know about the ward. Nobody told the radio.",
@@ -1090,6 +1160,20 @@
   "pitch_hz": 188,
   "peak": 0.494,
   "similarity": 0.922
+ },
+ "899e5993": {
+  "who": "Iri",
+  "text": "We've left somebody back there in the dark.",
+  "seconds": 2.38,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "We've left somebody back there in the dark.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.432,
+  "pitch_hz": 194,
+  "peak": 0.513,
+  "similarity": 0.86
  },
  "8a8eada5": {
   "who": "Iri",
@@ -1833,6 +1917,20 @@
   "peak": 0.728,
   "similarity": 0.918
  },
+ "e1608610": {
+  "who": "Iri",
+  "text": "The pilot light died. The foundry stays cold.",
+  "seconds": 3.84,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "The pilot light died. The foundry stays cold.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.376,
+  "pitch_hz": 173,
+  "peak": 0.684,
+  "similarity": 0.899
+ },
  "e23d2a36": {
   "who": "Iri",
   "text": "You've got three to give. You choose.",
@@ -1959,6 +2057,20 @@
   "peak": 0.512,
   "similarity": 0.921
  },
+ "f04c7932": {
+  "who": "Iri",
+  "text": "The windows stayed dark. We couldn't read the names.",
+  "seconds": 3.42,
+  "take": "c0-1",
+  "takes": 6,
+  "heard": "The windows stayed dark. We couldn't read the names.",
+  "wer": 0,
+  "letters": 1,
+  "mos": 4.486,
+  "pitch_hz": 186,
+  "peak": 0.484,
+  "similarity": 0.919
+ },
  "f10b0b73": {
   "who": "Sena",
   "text": "That's the tram crew. Their children are burning up on my ward.",
@@ -2084,6 +2196,20 @@
   "pitch_hz": 211,
   "peak": 0.737,
   "similarity": 0.916
+ },
+ "f93226fa": {
+  "who": "Iri",
+  "text": "We have to light the great lamp before the ferry comes in.",
+  "seconds": 2.95,
+  "take": "c0-0",
+  "takes": 6,
+  "heard": "We have to light the great lamp before the fairy comes in.",
+  "wer": 0.083,
+  "letters": 0.957,
+  "mos": 4.51,
+  "pitch_hz": 188,
+  "peak": 0.751,
+  "similarity": 0.837
  },
  "fa38a06a": {
   "who": "Iri",

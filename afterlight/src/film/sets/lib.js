@@ -4,6 +4,7 @@ import * as T from 'three';
 import { ready, nextFrame as frame } from '../ready.js';
 import { steady } from '../stand-ins.js';
 import { dryGLSL } from './dry.js';
+import { stormLamp, stormMaterials } from './parts/stormlamp.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -288,7 +289,7 @@ export function createBatch(kit) {
     bins.clear();
   }
 
-  return { add, model, build, base };
+  return { add, model, build, base, kit };
 }
 
 export const box = (w, h, d) => new T.BoxGeometry(w, h, d);
@@ -398,6 +399,7 @@ export function commonMaterials(kit) {
   kit.std('rubber', { color: 0x3a3c3e, roughness: .55 });
   kit.std('brass', { color: 0x9a7436, roughness: .32, metalness: .9 });
   kit.std('glassDark', { color: 0x05090b, roughness: .06, metalness: .4 });
+  stormMaterials(kit);
   // Lamp-lit rooms behind glass. The map only gives the shader its uv; the room is traced.
   const white = kit.own(canvasTexture(4, 4, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }));
   room(kit.basic('glassLit', { map: white, color: new T.Color(1.5, 1.4, 1.3) }));
@@ -749,7 +751,8 @@ const LIT = /* glsl */`
       float g = 1.49 - 1.4 * dot(eye, d) * inversesqrt(max(d2, 1e-4));
       sum += lampCol[i] * (.035 + .06 / (g * sqrt(g))) / (1. + d2 * .6);
     }
-    return sum;
+    // a knee: a sodium mast is many times a hand lantern, and its drops must not burn to white bars
+    return sum / (1. + .7 * max(sum.r, max(sum.g, sum.b)));
   }
 `;
 
@@ -933,14 +936,8 @@ export function createCity(kit, group, { waterY, arcs, seed = 5, pane = 1, haze 
 
 export function lantern(kit, batch, group, p, { power = 14, distance = 16, light = true, size = 1 } = {}) {
   const [x, y, z] = p;
-  batch.add('bulb', new T.SphereGeometry(.055 * size, 8, 6), { p, s: [1, 1.35, 1] });
-  batch.add('iron', cyl(.05 * size, .19 * size, .11 * size, 12), { p: [x, y + .15 * size, z] });
-  batch.add('iron', cyl(.09 * size, .07 * size, .05 * size, 8), { p: [x, y - .13 * size, z] });
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + Math.PI / 4;
-    rod(batch, 'iron', [x + Math.cos(a) * .085 * size, y - .12 * size, z + Math.sin(a) * .085 * size],
-      [x + Math.cos(a) * .085 * size, y + .1 * size, z + Math.sin(a) * .085 * size], .007 * size, { seg: 4 });
-  }
+  // a storm lantern whose flame sits where the light is; hung ones keep their handle up (parts/stormlamp.js)
+  stormLamp(kit, batch, [x, y - .155 * size, z], { unit: .155 * size, hung: y > 1.5 });
   // No halo sprite: it read as an orange disc pasted behind the lamp. The stub keeps callers that tune it working.
   const glow = { material: {}, scale: V(), visible: false };
   const world = V(x, y, z).applyMatrix4(batch.base);

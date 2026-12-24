@@ -349,6 +349,13 @@
   .as-action { margin-top: 17px }
   .as-action .as-confirm { min-height: 42px }
 }
+/* a phone lying down: the send button has to be on the screen with the board */
+@media (max-height: 430px) {
+  .as-root { --as-face: 176px; padding-top: 46px; padding-bottom: 10px }
+  .as-assembly h2 { font-size: 24px }
+  .as-assembly .as-guide { margin: 2px 0 8px }
+  .as-action { margin-top: 10px }
+}
 @media (prefers-reduced-motion: reduce) {
   .as-root, .as-root * { animation: none; transition: none }
 }

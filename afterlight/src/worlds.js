@@ -48,6 +48,16 @@ export function enterWorld(screen, options) {
     loading.remove();
     options.fallback(error);
   };
+  // plain black stands 4 s at the most; then the clock card, until the view has drawn. The card swallows keys and
+  // clicks, so it goes at once if the game is paused (a paused view never draws) and never stays for ever
+  const late = setTimeout(() => {
+    if (shown || closed || paused) return;
+    const given = performance.now();
+    options.card?.(() => new Promise(done => {
+      const look = () => shown || closed || paused || performance.now() - given > 40000 ? done() : setTimeout(look, 100);
+      look();
+    }))?.catch(error => console.warn('Afterlight clock card', error));
+  }, 4000);
   Promise.all([import('./immersive.js'),builders[options.kind](),painted()])
     .then(([{mountWorld},build]) => {
       if (closed) return;
@@ -57,7 +67,7 @@ export function enterWorld(screen, options) {
     }).catch(onError);
   return {
     setPaused(value) { paused = value; world?.setPaused(value); },
-    destroy() { closed = true; world?.destroy(); loading.remove(); },
+    destroy() { closed = true; clearTimeout(late); world?.destroy(); loading.remove(); },
     key(event) { if (shown) world?.key(event); }, // a key meant for the story must not choose in the dark
   };
 }

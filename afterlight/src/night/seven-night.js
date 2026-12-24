@@ -58,7 +58,7 @@ export function nightKitchen(set) {
         float y = fract(v.y * (.7 + h(column)) + time * (.12 + .5 * h(column + 3.)) + h(column + 7.));
         float run = smoothstep(.0, .03, y) * smoothstep(.2, .03, y) * smoothstep(.22, .0, abs(x + .12 * sin(v.y * 23. + column)));
         float bead = smoothstep(.985, 1., h(floor(v.x * 190.) + 211. * floor(v.y * 150.)));
-        gl_FragColor = vec4(vec3(.22, .34, .5) * (run * .5 * step(.55, h(column + 11.)) + bead * .22), 1.);
+        gl_FragColor = vec4(vec3(.14, .22, .34) * (run * .5 * step(.55, h(column + 11.)) + bead * .22), 1.);
       }`,
   }));
   rain.position.set(-.3, 1.62, -2.045);

@@ -101,8 +101,8 @@ export function turnToward(actors, node, line, busy = /** @type {(who: string) =
   for (const [actor, yaw] of turns) actor.root.rotation.y = yaw;
 }
 
-/** After the hands are placed: a helmsman whose listener stands behind them turns half round, a hand still on
- *  the wheel. Head and eyes reach about 95 degrees, so the body takes what is left. turnToward cannot do this:
+/** After the hands are placed: one who steers one-handed with the other behind them turns half round, the hand
+ *  still on the wheel. Head and eyes reach about 95 degrees, so the body takes what is left. turnToward cannot do this:
  *  the wheel's own stance is put back over it. */
 export function halfTurn(actors, node, line, atHelm = /** @type {(who: string) => boolean} */ (() => false)) {
   for (const [who, actor] of Object.entries(actors)) {

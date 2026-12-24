@@ -463,7 +463,9 @@ function watchKit(person, bones, look) {
     let deep = 0
     for (const [at, much] of folds) deep += much * (bump(a, at, 0.2) - 0.7 * bump(a, at + 0.32, 0.17))
     // one front edge lapped over the other
-    const fold = t * 0.022 * deep + (a < 0.5 ? 0.012 : 0)
+    // room over the seat, which moves further than the skirt does when he shifts his weight
+    const seat = 0.018 * bump(a, Math.PI, 0.9) * THREE.MathUtils.smoothstep(t, 0, 0.25)
+    const fold = t * 0.022 * deep + (a < 0.5 ? 0.012 : 0) + seat
     const r = Math.max(out(y, x, z) + 0.018, out(waist, x, z) + 0.018 + 0.04 * t, least) + fold
     return V(pelvis.x + x * r, y, pelvis.z + z * r)
   }
@@ -814,6 +816,21 @@ function build(person, name, bones) {
 }
 
 const wardrobe = new Map()
+// One guard's scalp stands a few millimetres out of his crown, so every cap is eased a little
+// wider about its own middle. Once for each shared geometry, and written as floats because the
+// kit may keep positions as small integers that would not hold the larger figure.
+function easeCap(geometry) {
+  if (geometry.userData.eased) return
+  geometry.userData.eased = true
+  const from = geometry.attributes.position, p = new Float32Array(from.count * 3)
+  for (let i = 0; i < from.count; i++) p.set([from.getX(i), from.getY(i), from.getZ(i)], i * 3)
+  const to = new THREE.BufferAttribute(p, 3), mid = new THREE.Box3().setFromBufferAttribute(to).getCenter(V())
+  for (let i = 0; i < from.count; i++) to.setXYZ(i, mid.x + (to.getX(i) - mid.x) * 1.1, mid.y + (to.getY(i) - mid.y) * 1.1, mid.z + (to.getZ(i) - mid.z) * 1.1)
+  geometry.setAttribute('position', to)
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+}
+
 /**
  * Dresses a freshly made person, before he first moves and with his root already scaled and
  * turned. Returns {cap, kit, lantern} (a watchman keeps his own cap and carries a lantern, whose
@@ -829,6 +846,7 @@ export function dressWorker(person) {
   person.bones['Bip01 Head'].add(band)
   band.updateMatrixWorld(true)
   const bones = [...skinned.skeleton.bones, band]
+  for (const mesh of person.meshes) if (materialName(mesh) === 'cap') easeCap(mesh.geometry)
   let worn = wardrobe.get(person.name)
   if (!worn) wardrobe.set(person.name, worn = build(person, person.name, bones))
   const [cap, kit] = [worn.cap, worn.kit].map((geometry, i) => {

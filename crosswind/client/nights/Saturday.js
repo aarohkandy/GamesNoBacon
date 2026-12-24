@@ -1,8 +1,10 @@
 // Saturday, "Troop Train" (ridge). Owner: frostline. PLACES.md section 9.
-// The soldiers' train stands on a stone viaduct above the station, every window lit,
-// breathing steam. It is south of the map because the defenders start north and face it.
+// The soldiers' train rolls in along a stone viaduct above the station as the round opens,
+// every window lit, stops with a jolt and stands breathing steam. It is south of the map
+// because the defenders start north and face it.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RULES } from '../../shared/game.js'
 import { SCAN_METRES, scannedMaterial } from '../materials.js'
 import { perches, strew } from '../nights.js'
 
@@ -14,10 +16,23 @@ export const row = {
   glow: 0xb0708c, probe: [.8, 0x7488c8], land: [.46, 0x98a8d8]
 }
 
-const Z = 54, DECK = 32          // the viaduct's middle line and the track on it
-const PITCH = 12.4, ARCHES = 12, WEST = -ARCHES * PITCH / 2
-const CARS = [-24, -13.8, -3.6, 6.6, 16.8]
-const FUNNEL = [32.6, DECK + 4.9]
+const Z = 42, DECK = 31          // the viaduct's middle line and the track on it
+// It runs on further east than west: the train comes in from there.
+const PITCH = 12.4, ARCHES = 16, WEST = -74.4, MIDDLE = WEST + ARCHES * PITCH / 2
+// The train is built engine to the east, then turned about and drawn SIZE times as large
+// (length and height, not width) so that it reads from the north start, 73 m away.
+const CARS = [-13.8, -3.6, 6.6, 16.8]
+const FUNNEL = [32.6, 4.9]       // along the train, and above the track
+const SIZE = 1.75, STAND = 26    // where it stops: a point at x along it stands at STAND - SIZE * x
+const RUN = 60, ARRIVES = 6      // metres it rolls in, and the seconds that takes
+
+/** How far east of its stopping place the train is, `t` seconds into the round. */
+export function arrival(t) {
+  const u = Math.min(1, t / ARRIVES), s = t - ARRIVES
+  // Still moving when the brakes bite, so it stops dead and rocks back.
+  if (s <= 0) return RUN * (1 - u * (1.6 - .6 * u))
+  return s < 1.6 ? .8 * Math.exp(-3.2 * s) * Math.sin(13 * s) : 0
+}
 
 let seed = 9
 const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -67,21 +82,22 @@ function dataTexture(width, height, paint) {
   return texture
 }
 
-// Four compartments side by side: a blind half down, one man, two men, kit on the rack.
+// Four compartments side by side, soldiers in all of them: a man and his rifle, two men,
+// a man under a half blind, a big man close to the glass.
 function compartments() {
   return dataTexture(160, 56, (u, v) => {
     const kind = Math.floor(u * 4), x = u * 4 - kind
     const lamp = 1 - .45 * Math.hypot(x - .5, v - .95)
     let c = [255 * lamp, 190 * lamp, 108 * lamp]
-    const head = (cx, cy, r) => Math.hypot((x - cx) * 1.05, v - cy) < r || v < cy - r * .7 && Math.abs(x - cx) < r * 1.8 - (cy - r - v) * .2
-    const man = kind === 1 && head(.42, .42, .15) || kind === 2 && (head(.27, .38, .13) || head(.72, .46, .14))
-    // A side cap sits on each head.
-    const cap = kind === 1 && Math.abs(x - .44) < .17 && v > .52 && v < .62 || kind === 2 && Math.abs(x - .28) < .14 && v > .46 && v < .55
-    const kit = kind === 3 && (v > .7 && v < .86 && x > .12 && x < .8 || Math.abs(x - .7 - (v - .4) * .12) < .025 && v < .7)
-    if (man || cap || kit) c = [58, 34, 24]
-    if (kind === 0 && v > .55) c = [168 - 30 * v, 96, 52]
+    // Head, shoulders and a side cap worn over one ear.
+    const man = (cx, cy, r) => Math.hypot((x - cx) * 1.1, v - cy) < r || v < cy - r * .8 && Math.abs(x - cx) < r * 2 - (cy - r - v) * .2 ||
+      Math.abs(x - cx - .02) < r * 1.1 && v > cy + r * .55 && v < cy + r * 1.3
+    const soldier = kind === 0 && (man(.34, .42, .17) || Math.abs(x - .72 - (v - .4) * .12) < .035 && v < .82) ||
+      kind === 1 && (man(.27, .4, .15) || man(.7, .46, .16)) || kind === 2 && man(.6, .34, .16) || kind === 3 && man(.48, .4, .22)
+    if (soldier) c = [38, 22, 18]
+    if (kind === 2 && v > .58) c = [168 - 30 * v, 96, 52]
     // The sash and its one glazing bar.
-    if (x < .07 || x > .93 || v < .06 || v > .94 || Math.abs(v - .68) < .025) c = [34, 24, 18]
+    if (x < .06 || x > .94 || v < .05 || v > .95 || Math.abs(v - .7) < .02) c = [34, 24, 18]
     return [c[0], c[1], c[2], 255]
   })
 }
@@ -150,18 +166,22 @@ function viaduct(stone, snow) {
     }
   }
   const length = ARCHES * PITCH + 3
-  stone.box(length, .34, 3.9, 0xa6abb4, 0, DECK - .92, Z)
-  stone.box(length, .78, 4.2, 0x7e8491, 0, DECK - .39, Z)
+  stone.box(length, .34, 3.9, 0xa6abb4, MIDDLE, DECK - .92, Z)
+  stone.box(length, .78, 4.2, 0x7e8491, MIDDLE, DECK - .39, Z)
   for (const side of [-1.95, 1.95]) {
-    stone.box(length, .86, .34, 0x8b909c, 0, DECK + .43, Z + side)
-    stone.box(length, .16, .5, 0xa6abb4, 0, DECK + .93, Z + side)
-    for (let x = -length / 2 + 1; x < length / 2 - 1; x += 2.2) {
+    stone.box(length, .86, .34, 0x8b909c, MIDDLE, DECK + .43, Z + side)
+    stone.box(length, .16, .5, 0xa6abb4, MIDDLE, DECK + .93, Z + side)
+    for (let x = MIDDLE - length / 2 + 1; x < MIDDLE + length / 2 - 1; x += 2.2) {
       snow.box(2.25, .09 + rand() * .11, .46, 0xffffff, x, DECK + 1.06, Z + side)
     }
   }
+  // The rails.
+  for (const z of [-.72, .72]) snow.box(ARCHES * PITCH, .14, .09, 0x22242a, MIDDLE, DECK + .09, Z + z)
 }
 
-function train(iron, snow, glass, spill) {
+function train(iron, glass, spill) {
+  // Its roof snow is painted into the engine's own draw, so it travels with it.
+  const snow = { add: (geometry, hex, x, y, z) => iron.add(geometry, 0xc4cfe4, x, y, z) }
   const olive = 0x35432f, dark = 0x17191c, roof = 0x34383e, red = 0x7e2015, brass = 0x9a7838
   // One window on both sides: tile `kind` of the four compartments, with its own brightness.
   const pane = (x, y, w, h, kind, shade) => {
@@ -173,7 +193,7 @@ function train(iron, snow, glass, spill) {
       glass.add(quad, 0xffffff, x, y, Z + side * 1.43, shade)
     }
     const fall = new THREE.PlaneGeometry(1.8, 1.5).rotateX(-Math.PI / 2)
-    spill.add(fall, 0xffc585, x, DECK + 1.19, Z - 1.95, shade * .55)
+    spill.add(fall, 0xffc585, x, DECK + 1.19 / SIZE, Z - 1.95, shade * .55)
   }
   const wheel = (x, r, hex) => {
     for (const side of [-1, 1]) {
@@ -187,7 +207,6 @@ function train(iron, snow, glass, spill) {
     half.scale(1, rise / radius, 1)
     into.add(half, hex, x, y, Z)
   }
-  for (const z of [-.72, .72]) iron.box(ARCHES * PITCH, .14, .09, 0x22242a, 0, DECK + .09, Z + z)
   for (const x of CARS) {
     iron.box(9.4, 2.35, 2.8, olive, x, DECK + 2.3, Z, .9 + rand() * .2)
     iron.box(9.44, .09, 2.84, 0x8d7c4d, x, DECK + 1.83, Z)
@@ -204,7 +223,7 @@ function train(iron, snow, glass, spill) {
     for (const end of [-4.35, 4.35]) iron.box(.62, 2.0, 2.86, 0x26301f, x + end, DECK + 2.2, Z)
     for (let i = 0; i < 6; i++) pane(x - 3.4 + i * 1.36, DECK + 2.45, .85, 1, Math.floor(rand() * 4), .85 + rand() * .3)
   }
-  // The engine faces east: cab, boiler, smokebox, funnel, dome.
+  // The engine, built facing east: cab, boiler, smokebox, funnel, dome.
   iron.box(3.0, 2.9, 2.9, dark, 24, DECK + 2.6, Z, 1.2)
   arched(iron, roof, 24, 3.4, DECK + 4.05, 1.55, .5)
   arched(snow, 0xffffff, 24, 2.9, DECK + 4.2, 1.25, .42)
@@ -212,7 +231,7 @@ function train(iron, snow, glass, spill) {
   iron.add(new THREE.CylinderGeometry(1.2, 1.2, 7.6, 20).rotateZ(Math.PI / 2), 0x202327, 29.3, DECK + 2.95, Z)
   for (const x of [27.2, 29.4, 31.6]) iron.add(new THREE.CylinderGeometry(1.23, 1.23, .09, 20).rotateZ(Math.PI / 2), brass, x, DECK + 2.95, Z)
   iron.add(new THREE.CylinderGeometry(1.3, 1.3, 1.1, 20).rotateZ(Math.PI / 2), dark, 33.5, DECK + 2.95, Z)
-  iron.add(new THREE.CylinderGeometry(.42, .3, 1.15, 14), dark, FUNNEL[0], DECK + 4.55, Z)
+  iron.add(new THREE.CylinderGeometry(.42, .3, 1.15, 14), dark, FUNNEL[0], DECK + FUNNEL[1] - .35, Z)
   iron.add(new THREE.SphereGeometry(.56, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), brass, 29, DECK + 4.05, Z)
   arched(snow, 0xffffff, 28.6, 6, DECK + 3.95, .62, .28)
   iron.box(.34, .5, 3, red, 34.55, DECK + 1.6, Z)
@@ -225,10 +244,8 @@ function train(iron, snow, glass, spill) {
   }
   pane(23.3, DECK + 3.2, .6, .7, 0, .6)
   pane(24.6, DECK + 3.2, .6, .7, 3, .5)
-  // Headlamp housing, and the signal post the train is waiting at.
+  // Headlamp housing.
   iron.box(.45, .55, .55, dark, 34.25, DECK + 3.55, Z)
-  iron.box(.16, 4.6, .16, dark, 38.5, DECK + 2.3, Z - 1.6)
-  iron.box(1.5, .3, .08, red, 37.9, DECK + 4.4, Z - 1.6)
 }
 
 // The station clock burns from inside on this night: its own two dials, lifted off the sign
@@ -309,7 +326,7 @@ export function build(ctx) {
   const group = new THREE.Group()
   const stone = bag(), snow = bag(), iron = bag(), glass = bag(), spill = bag()
   viaduct(stone, snow)
-  train(iron, snow, glass, spill)
+  train(iron, glass, spill)
   const station = ctx.b.find('Frostline / alpine weather station')?.userData
   const spots = station?.lanes ? kitSpots(station.lanes) : []
   spots.forEach((spot, i) => kit(spot, i, iron, snow))
@@ -318,29 +335,35 @@ export function build(ctx) {
   masonry.color.setRGB(3.4, 4, 5)
   const dot = softDot()
   const windows = glass.mesh('windows', new THREE.MeshBasicMaterial({ map: compartments(), vertexColors: true, color: new THREE.Color(1.9, 1.9, 1.9) }))
+  // Everything that rolls: turned about the track under it, so the engine leads westwards.
+  const rolling = new THREE.Group()
+  rolling.name = 'Saturday / rolling stock'
+  rolling.scale.set(-SIZE, SIZE, 1)
+  rolling.position.set(STAND, DECK * (1 - SIZE), 0)
+  rolling.add(iron.mesh('train', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25 })), windows)
   group.add(stone.mesh('viaduct', masonry, SCAN_METRES.stone),
-    snow.mesh('snow', new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc4cfe4, roughness: .9 })),
-    iron.mesh('train', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .25 })), windows)
+    snow.mesh('snow', new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xc4cfe4, roughness: .9 })), rolling)
 
   const signs = ctx.b.find('Frostline / graphics')
   const dials = signs && litDials(signs)
   if (dials) group.add(dials)
 
-  // Headlamp beam, thrown east through the falling snow.
+  // Headlamp beam, thrown ahead through the falling snow.
   const beam = ctx.cone(17, .22, 2.3, { color: 0xfff0c8, opacity: .045 })
   beam.position.set(34.5, DECK + 3.55, Z)
   beam.rotation.y = Math.PI / 2
-  group.add(beam)
+  rolling.add(beam)
 
-  // Every additive glow in one draw: window light on the parapet, the lens, the signal lamp.
+  // Every additive glow in one draw: window light on the parapet, the headlamp, the red
+  // tail lamp, and the firebox under the steam.
   const card = (x, y, z, size, hex, gain) => spill.add(new THREE.PlaneGeometry(size, size), hex, x, y, z, gain)
   card(34.6, DECK + 3.55, Z - .4, 1.9, 0xfff0c8, 2.6)
-  card(37.3, DECK + 3.95, Z - 1.75, 1.1, 0xff2a12, 3)
+  card(CARS[0] - 4.9, DECK + 2.6, Z - 1.6, .9, 0xff2a12, 3)
+  card(FUNNEL[0], DECK + FUNNEL[1] + .5, Z - .5, 2.6, 0xff3a14, 1.1)
   const glow = spill.mesh('glows', new THREE.MeshBasicMaterial({ map: dot, vertexColors: true, side: THREE.DoubleSide,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }))
   glow.renderOrder = 3
-  group.add(glow)
-  const lamp = glow.geometry.attributes.position, hung = Float32Array.from(lamp.array.subarray(lamp.array.length - 18))
+  rolling.add(glow)
 
   // What reaches the streets: the soldiers' kit and tracks, the engine's steam rolling
   // over the roofs, and snow turning slowly under every lamp.
@@ -370,6 +393,13 @@ export function build(ctx) {
   }
   const paint = (i, r, g, b, a) => {
     for (let k = 0; k < 4; k++) tint.set([r, g, b, a], i * 16 + k * 4)
+  }
+  // One of the engine's puffs: blue with moonlight on top, red from the firebox below.
+  const puff = (n, middle, red, a) => {
+    for (let k = 0; k < 4; k++) {
+      const under = at[n * 12 + k * 3 + 1] < middle ? red : red * .12
+      tint.set([.2 + .95 * under, .25 - .02 * under, .37 - .28 * under, a], n * 16 + k * 4)
+    }
   }
   prints.forEach(([x, z, dx, dz], i) => {
     // The sole on the sheet runs heel to toe along the way walked.
@@ -447,7 +477,12 @@ export function build(ctx) {
   const perPane = 6 * 2 * 3   // two quads of six corners, three channels
   let dark = -1, until = 0
 
-  const update = time => {
+  const update = (time, game) => {
+    // It comes in while the stores are open; after that it stands.
+    const t = game?.phase === 'buy' ? Math.max(0, RULES.buy - game.remaining) : RULES.buy
+    const out = arrival(t), moving = t < ARRIVES
+    rolling.position.x = STAND + out
+    const funnelX = STAND + out - SIZE * FUNNEL[0], funnelY = DECK + SIZE * FUNNEL[1]
     under.frostFall.value = time % 3600
     // The street steam rolls north off the viaduct, over head height, and fades at both ends.
     roll.forEach((puff, i) => {
@@ -462,38 +497,31 @@ export function build(ctx) {
       paint(first + 1, .2, .25, .37, alpha)
     })
     for (let i = 0; i < puffs; i++) {
-      const age = (time * .085 + i / puffs) % 1, size = 1.5 + 4.5 * age
-      const x = FUNNEL[0] - age ** 1.25 * 24 + Math.sin(i * 7) * age
-      const y = FUNNEL[1] + .4 + Math.sqrt(age) * 5.4 + Math.sin(i * 3 + age * 5) * .5 * age
+      const age = (time * (moving ? .17 : .085) + i / puffs) % 1, size = 2.6 + 7 * age
+      // The engine heads west, so the steam lies back eastwards, flatter while it runs.
+      const x = funnelX + age ** 1.25 * (moving ? 40 : 24) + Math.sin(i * 7) * age
+      const y = funnelY + .6 + Math.sqrt(age) * (moving ? 4.5 : 8) + Math.sin(i * 3 + age * 5) * .5 * age
       const z = Z - .3 + Math.sin(i * 5) * 1.6 * age
       const turn = i * 2.4 + age * 1.3, c = Math.cos(turn) * size / 2, s = Math.sin(turn) * size / 2
       const n = prints.length + drifts * 2 + i
       at.set([x - c + s, y - s - c, z, x + c + s, y + s - c, z, x + c - s, y + s + c, z, x - c - s, y - s + c, z], n * 12)
-      // Warm from the firebox and lamps where it leaves the funnel, moonlit blue above.
-      const warm = Math.max(0, 1 - age * 5), alpha = .7 * (1 - age) ** 1.3 * Math.min(1, age * 14)
-      paint(n, .17 + .4 * warm, .21 + .2 * warm, .31 + .06 * warm, alpha)
+      puff(n, y, Math.max(0, 1 - age * 2.2), .85 * (1 - age) ** 1.2 * Math.min(1, age * 14))
     }
     cloud.attributes.position.needsUpdate = true
     cloud.attributes.color.needsUpdate = true
     // Now and then a man stands up in front of his lamp.
     if (time > until) {
       if (dark >= 0) panes.array.set(lit.subarray(dark * perPane, (dark + 1) * perPane), dark * perPane)
-      dark = Math.floor(Math.random() * 30)
+      dark = Math.floor(Math.random() * CARS.length * 6)
       for (let i = dark * perPane; i < (dark + 1) * perPane; i++) panes.array[i] = lit[i] * .16
       panes.needsUpdate = true
       until = time + 2.5 + Math.random() * 4
     }
-    const swing = Math.sin(time * 1.6) * .22, dip = -Math.abs(Math.cos(time * 1.6)) * .06, off = lamp.array.length - 18
-    for (let i = 0; i < 18; i += 3) {
-      lamp.array[off + i] = hung[i] + swing
-      lamp.array[off + i + 1] = hung[i + 1] + dip
-    }
-    lamp.needsUpdate = true
     const fire = ctx.lights.point
-    fire.position.set(23.8, DECK + 2.4, Z - 2.3)
+    fire.position.set(STAND + out - SIZE * 23.8, DECK + SIZE * 2.4, Z - 2.3)
     fire.color.setHex(0xff5a1a)
-    fire.distance = 11
-    fire.intensity = 42 * (.82 + .1 * Math.sin(time * 9.3) + .08 * Math.sin(time * 23))
+    fire.distance = 19
+    fire.intensity = 120 * (.82 + .1 * Math.sin(time * 9.3) + .08 * Math.sin(time * 23))
   }
   update(0)
 

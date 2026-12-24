@@ -11,6 +11,8 @@ import { makeDressAtlas } from './dress-posters.js'
 
 const PI = Math.PI
 const teal = 0x4f6f6a, red = 0x86392d, ochre = 0xa98a4c, blue = 0x55687c
+// The cape's day sun, for the cloth that lets it through (light-table.js, MAPS.cape.day.sun).
+const SUN = new THREE.Vector3(22, 20, 26).normalize()
 
 /** What hangs or lies where: [kind, ...arguments]; on walls the arguments start x, z and the way the wall faces. */
 export const places = [
@@ -172,11 +174,57 @@ export function capeLife(atlas, rows = places) {
       return [u, sag(u), 0]
     }), 0xb8a880)
     for (const end of [-1, 1]) k.rod('iron', [end * length / 2, y, 0], [end * (length / 2 - .12), y, 0], .025, 0x4a4d4c)
-    for (let u = -length / 2 + .45; u < length / 2 - .7;) {
-      const kind = Math.floor(rand() * 4)
+    // The canvas photograph is brown hessian, so a dyed cloth has to be lifted over it: these are the
+    // colours to multiply it by, not the colours seen.
+    const linen = () => pick([[2.3, 2.8, 4], [2, 2.45, 3.5], [1.75, 2.25, 3.5]])
+    const blue = [.5, 1.05, 2.9], scarlet = [1.3, .27, .32]
+    // Thin cloth: both faces answer to the sun's side of the line, so against it the light comes through.
+    const across = new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(world))
+    if (across.dot(SUN) < 0) across.negate()
+    function cloth(g, local, rgb) {
+      for (const behind of [false, true]) {
+        const copy = g.index ? g.toNonIndexed() : g.clone()
+        if (behind) {
+          for (const name of ['position', 'normal']) {
+            const data = copy.getAttribute(name)
+            for (let i = 0; i < data.count; i += 3) {
+              for (let c = 0; c < 3; c++) {
+                const first = data.getComponent(i + 1, c)
+                data.setComponent(i + 1, c, data.getComponent(i + 2, c))
+                data.setComponent(i + 2, c, first)
+              }
+            }
+          }
+        }
+        add('canvas', copy, world, local, new THREE.Color(...rgb), { flat: 1 })
+        const made = b.parts.canvas.at(-1), position = made.getAttribute('position'), normal = made.getAttribute('normal')
+        const out = new THREE.Vector3(), n = new THREE.Vector3()
+        // Which side of the line this copy is on: its own face, before the light is turned to the sun.
+        out.fromBufferAttribute(normal, 0)
+        const side = Math.sign(out.dot(across)) * (behind ? -1 : 1) || 1
+        for (let i = 0; i < position.count; i++) {
+          n.fromBufferAttribute(normal, i)
+          if (n.dot(across) < 0) n.negate()
+          n.multiplyScalar(.45).addScaledVector(across, .55)
+          n.y += .55
+          n.normalize()
+          normal.setXYZ(i, n.x, n.y, n.z)
+          position.setXYZ(i, position.getX(i) + across.x * side * .004, position.getY(i), position.getZ(i) + across.z * side * .004)
+        }
+      }
+    }
+    // The second or third thing pegged out, the first on a short line.
+    let item = 0
+    const blanket = length < 4 ? 0 : 1 + Math.floor(rand() * 2)
+    for (let u = -length / 2 + .45; u < length / 2 - .7; item++) {
+      // One red blanket to a line; the rest is linen, ticking and what people wear.
+      const red = item === blanket
+      const kind = red ? 0 : Math.floor(rand() * 4)
       const w = [1.05, .56, .46, .34][kind], tall = [.86, .66, .8, .5][kind]
-      const tint = pick([0xe4ded0, 0xe4ded0, 0xd0d8dc, 0x8aa4bc, 0xb85a4a, 0xa4a488, 0x7a8890])
-      let g
+      const ticking = !red && (kind === 3 || (kind === 0 && rand() < .5))
+      const mid = u + w / 2
+      const slope = (sag(mid + .05) - sag(mid - .05)) * 10
+      const local = at(mid, sag(mid) - .01, 0, (rand() - .5) * .22, (rand() - .5) * .18, Math.atan(slope))
       if (kind === 1 || kind === 2) {
         const s = new THREE.Shape()
         const outline = kind === 1
@@ -184,16 +232,20 @@ export function capeLife(atlas, rows = places) {
           ? [[-.28, 0], [.28, 0], [.28, -.42], [.44, -.34], [.5, -.5], [.26, -.66], [-.26, -.66], [-.5, -.5], [-.44, -.34], [-.28, -.42]]
           : [[-.23, 0], [.23, 0], [.22, -.8], [.07, -.8], [0, -.26], [-.07, -.8], [-.22, -.8]]
         outline.forEach(([px, py], i) => i ? s.lineTo(px, py) : s.moveTo(px, py))
-        g = new THREE.ShapeGeometry(s)
+        cloth(new THREE.ShapeGeometry(s), local, kind === 2 ? pick([blue, [1.1, 1.5, 2.6]]) : linen())
       } else {
-        g = new THREE.PlaneGeometry(w, tall, 10, 6).translate(0, -tall / 2, 0)
-        const p = g.getAttribute('position'), phase = rand() * 6
-        for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 11 + phase) * .05 * -p.getY(i) / tall)
-        g.computeVertexNormals()
+        const phase = rand() * 6, ground = linen()
+        // Ticking is linen with narrow blue stripes: sewn here from upright strips that share the folds.
+        const strips = ticking ? 11 : 1
+        for (let strip = 0; strip < strips; strip++) {
+          const wide = w / strips
+          const g = new THREE.PlaneGeometry(wide, tall, ticking ? 1 : 10, 6).translate(-w / 2 + wide * (strip + .5), -tall / 2, 0)
+          const p = g.getAttribute('position')
+          for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 11 + phase) * .05 * -p.getY(i) / tall)
+          g.computeVertexNormals()
+          cloth(g, local, red ? scarlet : strip % 2 ? blue : ground)
+        }
       }
-      const mid = u + w / 2
-      const slope = (sag(mid + .05) - sag(mid - .05)) * 10
-      add('canvas', g, world, at(mid, sag(mid) - .01, 0, (rand() - .5) * .22, (rand() - .5) * .18, Math.atan(slope)), tint, { flat: 1 })
       for (const side of [-.38, .38]) add('wood', new THREE.BoxGeometry(.022, .07, .03), world, at(mid + side * w, sag(mid + side * w), 0), 0xd0b080, { flat: 1 })
       u += w + .14 + rand() * .3
     }

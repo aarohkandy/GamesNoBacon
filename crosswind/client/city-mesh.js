@@ -19,8 +19,9 @@ export function masonryBatch(metres, dynamic = false) {
     if (!batches.has(material)) {
       batches.set(material, { pos: [], nor: [], col: [], uv: [], idx: [], extras: [] })
     }
-    if (!colours.has(tint)) colours.set(tint, new THREE.Color(tint))
-    const color = colours.get(tint)
+    // One colour, or one for each corner where light falls across the piece.
+    const hexes = Array.isArray(tint) ? tint : [tint, tint, tint, tint]
+    for (const hex of hexes) if (!colours.has(hex)) colours.set(hex, new THREE.Color(hex))
     const data = batches.get(material)
     const base = data.pos.length / 3
     const indices = extra ? data.extras : data.idx
@@ -33,6 +34,7 @@ export function masonryBatch(metres, dynamic = false) {
     for (const [x,y,z] of [a,b,c,d]) {
       const foot = y < .48 && !horizontal ? Math.max(.38, .38 + y * 1.29) : 1
       const brightness = (shade ? shade[i] : 1) * foot * sky
+      const color = colours.get(hexes[i])
       data.pos.push(x, y, z)
       data.nor.push(nx, ny, nz)
       data.col.push(color.r * brightness, color.g * brightness, color.b * brightness)

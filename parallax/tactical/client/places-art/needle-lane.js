@@ -57,14 +57,13 @@ function dyed(T) {
   return map
 }
 
-// The kit's cloth shader names a variable `cast`, a reserved word in GLSL, and so never compiles
-// (blackout-places.js, another owner's file). Rename it on the way through; does nothing once it is fixed.
+// What this place asks of the kit's cloth (blackout-places.js sheet()), changed on the way to the shader.
 function mend(material) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     // Unlit it is nearly black; your light gives it its colour.
-    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp').replace('hit*.55', 'min(hit*9., 2.6)')
+    shader.fragmentShader = shader.fragmentShader.replace('hit*.55', 'min(hit*9., 2.6)')
       // The street's own lamps barely touch the dye; what you throw meets all of it.
       .replace('lampE * shade * facing * diffuseColor.rgb', 'lampE * shade * facing * diffuseColor.rgb * .28')
       .replace('lampE * .32', 'lampE * .05').replace('transformed.z += hang', 'transformed += objectNormal*hang')

@@ -8,6 +8,7 @@ import { buildRidge, configureRidgeLighting } from '../client/ridge.js'
 import { buildSky } from '../client/alpine-weather.js'
 import { night } from '../client/nights.js'
 import { scanMaps } from '../client/materials.js'
+import { arrival } from '../client/nights/Saturday.js'
 
 test('Frostline spawns, flanks and both relay centres share a connected walkable plan', () => {
   const previous = mapId
@@ -207,4 +208,12 @@ test('Frostline shares a winter sun direction across the sky, mountain shader an
   frame()
   assert.deepEqual([scene.fog.color.getHex(), scene.fog.far, key.intensity, renderer.toneMappingExposure], [dusk.fog, dusk.far, dusk.key, dusk.exposure])
   night.row = was
+})
+
+test('the troop train rolls in from the east, stops in six seconds and stays there', () => {
+  assert.equal(arrival(0), 60)
+  for (let t = .25; t < 6; t += .25) assert.ok(arrival(t) < arrival(t - .25) && arrival(t) > 0)
+  assert.ok(Math.abs(arrival(6)) < 1e-9)
+  for (let t = 6; t < 8; t += .05) assert.ok(Math.abs(arrival(t)) < .8)
+  assert.equal(arrival(15), 0)
 })

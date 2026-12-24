@@ -205,9 +205,10 @@ export function createJob(api, name, seed = 0) {
     while (at >= phases[i][0]) { at -= phases[i][0]; i++; }
     return {i, at};
   }
+  const owned = {right:false, left:false};
   for (const [side, s, column] of [['right', 1, 1], ['left', -1, 2]]) {
     const now = blank(), was = blank();
-    api.hand(side, target => {
+    owned[side] = null !== api.hand(side, target => {
       const {i, at} = when(state.t);
       let pose = phases[i][column];
       const before = phases[(i + phases.length - 1) % phases.length][column];
@@ -256,7 +257,7 @@ export function createJob(api, name, seed = 0) {
   state.free = () => {
     const {i} = when(state.t), [, right, left] = phases[i];
     const idle = pose => !pose || ['pocket', 'hip', 'collar', 'neck', 'elbow', 'chest', 'eyes', 'hair', 'crossed', 'forearm'].includes(pose);
-    return idle(right) ? 'right' : idle(left) ? 'left' : null;
+    return owned.right && idle(right) ? 'right' : owned.left && idle(left) ? 'left' : null;
   };
   return state;
 }

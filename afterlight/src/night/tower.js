@@ -74,60 +74,6 @@ async function warm(ctx, set) {
 }
 
 /**
- * The port's lamps (the set's own points, street by street) as a wave from the tower: `level` is how much of the
- * city is awake before she speaks, to(metres) lets the answer run outward, and each new lamp flickers up and
- * then swells with her voice.
- */
-function cityWave(ctx, shop, set, level) {
-  const port = set.data.group.children.find(o => o.isPoints && o.material.isPointsMaterial);
-  if (!port) return {to() {}, level() {}, voice() {}};
-  shop.change(port, 'visible', false);
-  const size = ctx.renderer?.getDrawingBufferSize(new T.Vector2()).y ?? 720;
-  const uniforms = {wave:{value:0}, level:{value:level}, swell:{value:0}, time:{value:0}, scale:{value:size / 2}};
-  const material = shop.own(new T.ShaderMaterial({
-    uniforms, vertexColors:true, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
-    vertexShader:`uniform float wave, level, swell, time, scale; varying vec3 tone;
-      void main(){
-        float d = length(position.xz), n = fract(sin(dot(position.xz, vec2(12.9898,78.233)))*43758.5453);
-        float since = wave - d - n*9.;
-        float on = step(0., since) * (since < 5. ? step(.5, fract(since*1.7 + n)) * .6 + .4 : 1.);
-        float awake = max(on * (1. + swell*.7), level * step(.35, n));
-        tone = color * awake * (1. + .12*sin(time*3. + n*40.));
-        vec4 mv = modelViewMatrix * vec4(position, 1.);
-        gl_PointSize = max(1.5, (.5 + .35*on*swell) * scale / -mv.z);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader:`varying vec3 tone;
-      void main(){
-        float r = length(gl_PointCoord - .5) * 2.;
-        float a = smoothstep(1., .25, r);
-        if (a * (tone.r + tone.g + tone.b) < .004) discard;
-        gl_FragColor = vec4(tone, a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  }));
-  const lamps = new T.Points(port.geometry, material);
-  lamps.raycast = () => {};
-  lamps.frustumCulled = false;
-  ctx.add(lamps, set.scene);
-  let target = 0, voice = 0, want = 0;
-  ctx.frame((dt, t) => {
-    uniforms.time.value = t;
-    uniforms.wave.value = ctx.reducedMotion ? target : Math.min(target, uniforms.wave.value + dt * 17);
-    want = Math.max(0, want - dt * 2.4);
-    voice += (want - voice) * Math.min(1, dt * 7);
-    uniforms.swell.value = voice * (.75 + .25 * Math.sin(t * 11));
-  });
-  return {
-    to(metres) { target = Math.max(target, metres); },
-    level(value) { uniforms.level.value = value; },
-    /** Call while she talks: the lamps she has woken breathe with it. */
-    voice() { want = 1; },
-  };
-}
-
-/**
  * The set's own red caged lamp by the microphone is her key: dark until the microphone is open.
  * on(0..1); it is put back as the set had it at the end.
  */
@@ -389,14 +335,14 @@ const VIEWS = [
 ];
 const SPOT = V(-1.15, 0, -2.4); // where Voss stands, her back to you
 const BASKET = V(.66, 0, -.14);
-const STREET = V(24, -11, -32); // our street: the hole in the grid of lamps, ahead and to the right
-const PAGE_AT = V(-.36, DESK + .016, -.58); // smoothed out on the desk, left of the microphone
+const STREET = V(29, -10, -61); // our street: the hole the set leaves in its lamps, ahead and to the right
+const PAGE_AT = V(-.36, DESK + .032, -.58); // smoothed out on the desk, left of the microphone
 const PAGE_SHOT = {pos:[-.36, 1.24, -.28], look:[-.36, .8, -.585], fov:34};
 const PLUGS = {pos:[.19, 1.46, .02], look:[.24, .84, -.58], fov:40};
 
 /** A piece of her room as the place engine takes it (place.js). Built per run: it holds this run's things. */
 function herRoom(ctx) {
-  let shop = null, voss = null, city = null, lines = null, balls = null, disc = null, awake = 1.15, pagesRead = 0;
+  let shop = null, voss = null, lines = null, balls = null, disc = null, awake = 1.15, pagesRead = 0;
   const TEXTS = [['STAY CALM'], ['STAY CALM'], ['THE ORDER WAS MINE.', 'NOT ODA VENN’S.']];
   const BALLS = [V(.58, .335, -.08), V(.71, .345, -.17), V(.64, .35, -.22)];
   const vossHead = () => voss ? voss.head(new T.Vector3()) : V(SPOT.x, 1.6, SPOT.z);
@@ -426,7 +372,6 @@ function herRoom(ctx) {
         line.glass.emissiveIntensity = Math.min(1, age * 3) * 2.6;
         if (age > 1.2) off();
       });
-      if (line.name === 'KITCHENS') city.level(.75);
       if (line.name === 'GATES') ctx.cue('rotate');
       if (line.name === 'CALLS') { ctx.cue('phone'); ctx.say('r1').catch(() => {}); }
       if (plugged === 3) finish();
@@ -508,7 +453,6 @@ function herRoom(ctx) {
     offs.forEach(off => off());
     layer.remove();
     ctx.tip('');
-    city.level(1);
     lightning(ctx, set);
     await room.walk(VIEWS[1], 1.4);
     await ctx.wait(1.2);
@@ -564,7 +508,7 @@ function herRoom(ctx) {
       const n = pagesRead - 1;
       ctx.cue('ink');
       room.walk(VIEWS[2], 1.1);
-      await fly(sheet, V(-.66 + n * .03, DESK + .008 + n * .003, -.7), new T.Euler(-PI / 2, 0, .3 - n * .45), .9);
+      await fly(sheet, V(-.66 + n * .03, DESK + .022 + n * .004, -.7), new T.Euler(-PI / 2, 0, .3 - n * .45), .9);
     } else await truth(room, sheet);
     room.lamp(null);
   }
@@ -578,6 +522,7 @@ function herRoom(ctx) {
     await ctx.wait(1.2);
     room.walk({pos:[-.5, 1.62, -.85], look:[SPOT.x, 1.54, SPOT.z], fov:24}, 1.6);
     turnVoss(room, PI / 2 + .25, [2, 1.5, -2.4], 2.2); // her profile against the glass
+    room.set.face?.(voss);
     await room.say('t3');
     await ctx.wait(.7);
     await room.say('t4');
@@ -609,6 +554,7 @@ function herRoom(ctx) {
       await fly(sheet, PAGE_AT, new T.Euler(-PI / 2, 0, -.1), .9);
     }
     turnVoss(room, PI - .5, 'me', 2);
+    room.set.face?.(null);
   }
 
   async function findWindow(room) {
@@ -675,7 +621,7 @@ function herRoom(ctx) {
       });
       disc = blankDisc(shop);
       PLACE.things.find(t => t.id === 'disc').at = disc;
-      city = cityWave(ctx, shop, set, .4);
+      set.answer?.(0, 0, 0); // nobody has spoken yet: the port below is asleep
       airLamp(ctx, shop, set); // nobody is on the air yet
       await warm(ctx, set);
       ctx.cue('radio');
@@ -687,7 +633,7 @@ function herRoom(ctx) {
         write:{text:'NINE YEARS AGO.\nNOT RECORDED.'}},
       {id:'window', label:'Your window', after:'cords', at:STREET, glow:0, run:findWindow},
     ],
-    asks:[ask('sleep', 'Do you sleep here?', 'r4', 0), ask('say', 'What will you say?', 'r5', .34)],
+    asks:[ask('sleep', 'Do you sleep here?', 'r4', .5), ask('say', 'What will you say?', 'r5', .85)],
     out:{label:'Stand with her at the desk'},
   };
   return PLACE;
@@ -717,7 +663,11 @@ async function onAir(ctx) {
     const lever = shop.mesh(new T.BoxGeometry(.022, .012, .085), brass, V(0, .012, .005), paddle);
     shop.mesh(new T.SphereGeometry(.017, 14, 10), shop.mat({color:0x0d0b0a, roughness:.25}), V(0, .008, .045), lever);
     const tally = airLamp(ctx, shop, set);
-    const city = cityWave(ctx, shop, set, .08);
+    // the port below: dark until she speaks, then it answers street by street and swells with her voice
+    let reached = 0, talking = false;
+    const answer = (to, seconds) => { set.answer?.(reached, to, ctx.reducedMotion ? 0 : seconds); reached = to; };
+    set.answer?.(0, 0, 0);
+    ctx.frame((dt, t) => set.voice?.(talking ? .5 + .5 * Math.abs(Math.sin(t * 5.3) * Math.sin(t * 1.7)) : 0));
     let onAirLamp = 0, live = false;
     await warm(ctx, set);
 
@@ -736,7 +686,7 @@ async function onAir(ctx) {
       tally.on(onAirLamp * (1 + .04 * Math.sin(t * 31)));
       lever.rotation.x += ((key.down ? .16 : 0) - lever.rotation.x) * Math.min(1, dt * 22);
       lever.position.y = .012 - lever.rotation.x * .03;
-      if (mara) mara.person.reach('right', paddle.position.clone().add(V(.02, key.down ? .045 : .075, .06)), key.down ? 1 : .75);
+      if (mara) mara.person.reach('right', paddle.position.clone().add(V(.004, key.down ? .026 : .055, .032)), key.down ? 1 : .8);
     });
     await ctx.wait(.9);
     live = true;
@@ -758,12 +708,13 @@ async function onAir(ctx) {
       await talkCards(ctx, [line]).picked;
       key.set(true, 'card');
       const speaking = ctx.say(line);
-      city.to(reach);
-      const breathing = ctx.frame(() => city.voice());
+      answer(reach, 4);
+      talking = true;
       if (sent === 1) lightning(ctx, set);
       cam(sent === 2 ? EYES : SHOULDER);
+      if (sent === 2) set.face?.(mara);
       await speaking;
-      breathing();
+      talking = false;
       key.set(false, 'card');
       sent++;
       await ctx.wait(.5);
@@ -771,6 +722,7 @@ async function onAir(ctx) {
 
     // ---- let go, and someone answers ----
     cam(SHOULDER);
+    set.face?.(null);
     ctx.tip('Let go. Listen.');
     await key.until(false, 9);
     ctx.tip('');
@@ -803,11 +755,13 @@ async function onAir(ctx) {
     if (key.down) { await key.until(false, 2); }
     key.show(false);
     cam(SHOULDER);
-    city.to(125);
+    answer(125, 4);
     await ctx.wait(2.4);
     return {marks};
   } finally {
     set.actors.mara?.person.reach('right', null);
+    set.voice?.(0);
+    set.face?.(null);
     shop.end();
   }
 }

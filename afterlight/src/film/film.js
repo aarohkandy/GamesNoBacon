@@ -19,7 +19,7 @@ import { keepApart } from './apart.js';
 import { createStride } from './stride.js';
 import { createLantern } from '../lantern-model.js';
 import { buildNightBag } from './bag.js';
-import { findDesk } from './read.js';
+import { findDesk, warmPaper } from './read.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { slice, upload, budget } from './sets/lib.js';
@@ -216,7 +216,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       await upload(renderer, scene); // the bag, the papers, the hands and what they hold
       await slice();
       // where a paper can lie here is looked for now, behind the loading picture, not when it is wanted
-      try { findDesk(set); } catch (error) { console.warn('Afterlight reading place', name, error); }
+      try { findDesk(set); warmPaper(scene); } catch (error) { console.warn('Afterlight reading place', name, error); }
       await slice();
       await compile(set);
       return set;
@@ -863,7 +863,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           turnToward(loaded.actors, node, spec.line, id => Boolean(beats.get(id)?.do));
           direct(loaded.actors, staged, spec.line, {choosing:spec.choosing, set:loaded});
           keepApart(loaded.actors, {set:loaded});
-          halfTurn(loaded.actors, node, spec.line, id => /steer|wheel/.test(beats.get(id)?.do ?? ''));
+          halfTurn(loaded.actors, node, spec.line, id => /^steer/.test(beats.get(id)?.do ?? '')); // not a wheel held hard
           loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
           loaded.data.water?.(water);
           loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);

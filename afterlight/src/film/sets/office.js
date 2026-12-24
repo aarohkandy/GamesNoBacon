@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import * as L from './lib.js';
 import { createCity } from './city.js';
 import { createStage } from './city-stage.js';
+import { deskLamp } from './parts/desklamp.js';
 import { createBaths, WARD_SKY } from './baths.js';
 import { stageOffice } from './office-stage.js';
 import { roof } from './heights.js';
@@ -429,19 +430,7 @@ function desk(kit, batch, group, r, lamp, black) {
 
   // Green banker's lamp.
   const lx = -.68, lz = -.24; // back left, out of the line of an insert
-  batch.add('brass', lathe([[0, 0], [.11, 0], [.105, .014], [.05, .026], [.018, .05], [0, .05]], 24), { p: [lx, DESK, lz] });
-  batch.add('brass', tube([[lx, DESK + .03, lz], [lx, DESK + .24, lz - .03], [lx, DESK + .35, lz - .01], [lx, DESK + .365, lz + .03]], .009, 20));
-  const hood = new T.CylinderGeometry(.075, .075, .32, 24, 1, true, 0, PI);
-  batch.add('greenGlass', hood, { p: [lx, DESK + .34, lz + .04], r: [0, 0, PI / 2] });
-  for (const dx of [-.16, .16]) {
-    batch.add('greenGlass', new T.CircleGeometry(.075, 16, 0, PI), { p: [lx + dx, DESK + .34, lz + .04], r: [PI / 2, PI / 2, 0] });
-    batch.add('brass', new T.SphereGeometry(.011, 8, 6), { p: [lx + dx, DESK + .34, lz + .04] });
-  }
-  // The shade is a half-barrel along x; brass beads run its two open edges.
-  for (const dz of [-.075, .075]) batch.add('brass', cyl(.0055, .0055, .33, 8), { p: [lx, DESK + .34, lz + .04 + dz], r: [0, 0, PI / 2] });
-  batch.add('brass', new T.SphereGeometry(.018, 10, 8), { p: [lx, DESK + .42, lz + .04], s: [1, .6, 1] });
-  batch.add('shadeLit', cyl(.016, .016, .22, 10), { p: [lx, DESK + .355, lz + .04], r: [0, 0, PI / 2] });
-  rod(batch, 'brass', [lx + .1, DESK + .33, lz + .08], [lx + .1, DESK + .25, lz + .09], .002);
+  deskLamp(batch, [lx, DESK, lz]); // cased-glass shade, brass, pull chain (parts/desklamp.js)
   const spot = L.createSpotKey({ color: 0xffc084, intensity: 4.5, distance: 5, angle: 1.35 });
   spot.position.set(lx, DESK + .345, lz + .05);
   spot.target.position.set(lx + .22, DESK - .3, lz + .2);

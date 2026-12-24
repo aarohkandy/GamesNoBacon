@@ -297,8 +297,12 @@ export function build(ctx) {
   const posts = []
   for (const x of [-6.65, 6.65]) for (const z of [-25, -10, 4.9, 21.6]) posts.push({ x: x - Math.sign(x) * .2, y: 4.65, z, nx: -Math.sign(x), nz: 0 })
   strew(group, roofs.filter((_, i) => i % 2), slackRope(), new THREE.MeshStandardMaterial({ color: 0x9a8862, roughness: .9 }), { lift: .06, size: [.8, 1.2] })
-  strew(group, [...roofs.filter((_, i) => i % 2 === 0), ...posts], shred(),
+  const caught = roofs.filter((_, i) => i % 2 === 0)
+  const rags = strew(group, [...caught, ...posts], shred(),
     new THREE.MeshStandardMaterial({ map: cloth, color: 0xc6cedb, roughness: .42, metalness: .45, side: THREE.DoubleSide }), { lift: .05, tilt: .3, size: [.75, 1.25] })
+  // Those on the posts hang a hand from the mantle, which would burn them out to flat white.
+  const bright = new THREE.Color(1, 1, 1), sooted = new THREE.Color(.1, .1, .11)
+  for (let i = 0; i < rags.count; i++) rags.setColorAt(i, i < caught.length ? bright : sooted)
   strew(group, perches(ctx.boxes, { height: [.02, .02], every: 9, chance: .17, seed: 31 }), wallLadder(), wood, { lift: .09, tilt: .012 })
   ctx.night.addLamps(doors.map(([x, z, out]) => ({ x: x + out * .1, y: 2.02, z, color: [26, 14, 5], radius: 6, soft: .3, mark: 'wednesday-doors' })))
 

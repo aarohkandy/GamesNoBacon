@@ -4,6 +4,7 @@ import * as T from 'three';
 import * as L from '../lib.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { cargo } from '../ferry.js';
+import { stormGroup } from './stormlamp.js';
 
 const TREES = [[-1.9, -1.9, 1.15], [1.85, -2.2, 1.25], [1.95, .3, .9], [-2.0, 2.0, 1.0]];
 export const TREE_BLOCKS = TREES.map(([x, z]) => ({ x, z, r: .34 }));
@@ -24,13 +25,9 @@ export function orchardAfloat(kit, parent, models, r) {
   L.rod(wire, 'iron', [.15, 0, -3.38], [.15, 2.5, -3.35], .025);
   wire.build(trees, { shadows: false });
 
-  const glass = kit.own(new T.MeshStandardMaterial({ color: 0x9ab0a0, roughness: .05, metalness: .2, transparent: true, opacity: .22, depthWrite: false }));
-  const flame = kit.own(new T.MeshBasicMaterial({ color: new T.Color(0xffc060).multiplyScalar(5) }));
   const cord = kit.own(new T.MeshStandardMaterial({ color: 0x1c1a16, roughness: .8 }));
-  const jarG = kit.own(new T.CylinderGeometry(.06, .052, .15, 14, 1, true));
-  const flameG = kit.own(new T.SphereGeometry(.021, 8, 6));
-  const lidG = kit.own(new T.CylinderGeometry(.064, .064, .022, 14));
-  const cordG = kit.own(new T.CylinderGeometry(.004, .004, .14, 4));
+  const cordG = kit.own(new T.CylinderGeometry(.004, .004, .06, 4));
+  const KINDS = ['brass', 'tin', 'green', 'brass', 'red', 'brass', 'tin', 'red', 'brass'];
   const jars = [], lamps = [];
   for (let i = 0; i < 9; i++) {
     const at = curve.getPoint((i + .6) / 9.4);
@@ -43,10 +40,10 @@ export function orchardAfloat(kit, parent, models, r) {
       mesh.raycast = () => {};
       jar.add(mesh);
     };
-    add(cordG, cord, -.07);
-    add(lidG, cord, -.145);
-    add(jarG, glass, -.23);
-    add(flameG, flame, -.255, [1, 1.7, 1]);
+    add(cordG, cord, -.025);
+    const lamp = stormGroup(kit, { unit: .12, kind: KINDS[i], seed: 31 + i * 7, hung: true, yaw: r() * 6.3 });
+    lamp.position.y = -.255;
+    jar.add(lamp);
     trees.add(jar);
     jars.push({ jar, at, phase: r() * 6 });
     const k = KEYS.indexOf(i);
@@ -69,19 +66,11 @@ export function orchardAfloat(kit, parent, models, r) {
   bench.add('tin', L.cyl(.042, .038, .095, 16, true), { p: [-1.8, .51, 1.0] });
   bench.build(trees);
 
-  // what comes between the lens and her (parts/silshots.js): a jar that glows
+  // what comes between the lens and her (parts/silshots.js): a storm lantern, its handle folded back off her face
   const hero = new T.Group();
-  const amber = kit.own(new T.MeshBasicMaterial({ color: new T.Color(0xffa850).multiplyScalar(.95) }));
-  const part = (g, m, y) => {
-    const mesh = new T.Mesh(kit.own(g), m);
-    mesh.position.y = y;
-    mesh.raycast = () => {};
-    hero.add(mesh);
-  };
-  part(new T.CylinderGeometry(.05, .046, .11, 18), amber, -.015);
-  part(new T.CylinderGeometry(.054, .054, .022, 18), cord, .052);
-  part(new T.CylinderGeometry(.05, .052, .02, 18), cord, -.078);
-  part(new T.TorusGeometry(.04, .003, 6, 20, Math.PI), cord, .064);
+  const stood = stormGroup(kit, { unit: .09, kind: 'brass', seed: 7, lean: 1.25 });
+  stood.position.y = -.045;
+  hero.add(stood);
   const park = () => { hero.position.set(0, -30, 0); };
   park();
   const warm = new T.PointLight(0xffb066, 0, 1.6, 2); // the jar's own light on her eyes; dark until used

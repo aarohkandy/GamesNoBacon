@@ -41,3 +41,11 @@ test('the gallery never stores a black frame, and waits for the light', async ()
   delete globalThis.document
   delete globalThis.requestAnimationFrame
 })
+
+test('one picture for each place: the weightiest, and old doubles are thinned', () => {
+  const stored = [{ label: 'Quay', p: 1, n: 0, url: 'a' }, { label: 'Quay', p: 10, n: 1, url: 'b' }, { label: 'Lane', p: 2, n: 2, url: 'c' }]
+  const photos = createPhotos({ getItem: () => JSON.stringify(stored), setItem() {} })
+  assert.equal(photos.wants(3, 'Quay'), false)
+  assert.equal(photos.wants(10, 'Quay'), true)
+  assert.equal(photos.wants(1, 'Square'), true)
+})

@@ -51,6 +51,9 @@ export const KINDS = {
 const END = { power: 720 }, BESIDE = { power: 190 }
 export const EDITS = {
   storm: {
+    // The lit window in the west wall of the south start: the only source beside the team as it waits,
+    // so it carries across them and each man has a lit side and a dark one.
+    'window-6': { power: 75, radius: 14 },
     'sconce-5': END, // the Wet Market, which no night's lamps reach
     'sconce-12': END, // behind site A, seen from the middle
     'sconce-13': END, // site A, seen from the south

@@ -27,6 +27,6 @@ export function loopLamps(chunk) {
 
 /** The spot and sun loops stay written out (their shadows), but a dark one of them is not worked out either. */
 export const skipDark = chunk => ['NUM_SPOT_LIGHTS', 'NUM_DIR_LIGHTS'].reduce((out, count) => out.replace(
-  new RegExp(`(for \\( int i = 0; i < ${count}; i \\+\\+ \\) \\{[\\s\\S]*?)(RE_Direct\\( directLight[^;]*;)`), '$1if ( directLight.color != vec3( 0.0 ) ) { $2 }'), chunk)
+  new RegExp(`(for \\( int i = 0; i < ${count}; i \\+\\+ \\) \\{[\\s\\S]*?)(RE_Direct\\( directLight[^;]*;)`), '$1if ( directLight.color != vec3( 0.0 ) ) {\n$2\n}'), chunk) // the braces on their own lines: baked.js ends $2 with #endif
 
 THREE.ShaderChunk.lights_fragment_begin = skipDark(loopLamps(THREE.ShaderChunk.lights_fragment_begin))

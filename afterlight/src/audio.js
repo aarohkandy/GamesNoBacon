@@ -124,6 +124,9 @@ export class Soundscape {
   /** space.js, once audio has started. */
   space;
 
+  /** For what must be set on the audio clock ahead of a stall (clock-radio.js); none before audio starts. */
+  get context() { return this.#ctx; }
+
   async start() {
     if (!globalThis.AudioContext) return false;
     try {

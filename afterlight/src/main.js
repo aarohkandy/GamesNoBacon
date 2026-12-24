@@ -22,6 +22,7 @@ import { mountSwitchboard } from './switchboard.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
 import { clockCard } from './clock-card.js';
+import { forgetRadio, radioQuiet } from './clock-radio.js';
 import { bindPad, choiceForKey, dynamic, icon, layoutChoices, lineSeconds, mark, num, offered, speakerColour,
   storyDefault, timeLimit, tool } from './ui.js';
 import { dialogueId } from './dialogue-id.js';
@@ -110,12 +111,19 @@ try {
 }
 const film = createFilm(stage,{quality:prefs.quality === 'high' ? 'high' : 'low'});
 // a change of place: the film calls this while it builds (clock-card.js)
-film.card = until => clockCard({time:game.node.time, place:game.node.place, until,
-  // what she has done, newest first, for a long wait
-  did:game.history.reverse().flatMap(({id, choice}) => {
-    const node = byId.get(id), made = node.choices.find(c => c.id === choice);
-    return made && consequence(node, made) || [];
-  })});
+film.card = until => {
+  const history = game.history;
+  if (!history.length) forgetRadio();
+  const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;
+  return clockCard({time:game.node.time, place:game.node.place, until, visited:history.map(step => step.id),
+    radio:sound.context && {context:sound.context, level,
+      onStart:() => sound.setSpeaking(level > 0), onEnd:() => sound.setSpeaking(voice.speaking)},
+    // what she has done, newest first, for a long wait
+    did:history.reverse().flatMap(({id, choice}) => {
+      const node = byId.get(id), made = node.choices.find(c => c.id === choice);
+      return made && consequence(node, made) || [];
+    })});
+};
 // the night's pieces, which run between the story's lines (src/night)
 const night = createNight({game:() => game, film, voice, sound, catalog:voiceCatalog, voiced, prefs, screen, app,
   volume:() => prefs.muted ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100,
@@ -692,7 +700,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     // a slow set does not hold the line for ever: the last picture stays and the words go on
     const moment = app.dataset.film === 'set' ? MOMENTS[node.id + ':' + line] : undefined;
     // something to do needs its place on screen, however long that takes
-    Promise.race([film.loading, new Promise(done => setTimeout(done, moment || covered() ? 60000 : 2500))]).then(() => {
+    Promise.race([film.loading, new Promise(done => setTimeout(done, moment || covered() ? 60000 : 2500))]).then(radioQuiet).then(() => {
       if (token !== renderCount) return;
       delete app.dataset.staging;
       readLine();
@@ -708,7 +716,7 @@ function render(cut = false,firstEnding = false,kept = false) {
   if (isWorld(view) && view !== 'lantern') {
     const token = renderCount;
     echo.classList.remove('visible');
-    interaction = enterWorld(screen,{...opts,kind:view, state:game.state,
+    interaction = enterWorld(screen,{...opts,kind:view, state:game.state, card:film.card,
       onVoice(speaker, words) {
         if (renderCount === token && voiced && prefs.voices) voice.start(speaker, words);
       },

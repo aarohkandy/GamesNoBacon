@@ -7,7 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
 import { dressMaterial } from '../dress-kit.js'
 import { standing } from '../avatars.js'
-import { perches, strew } from '../nights.js'
+import { perches } from '../nights.js'
+import { rooms } from '../../shared/storm.js'
 
 // The beam never blinds: its whole cone stays above head height everywhere a player can stand
 // (tests/night-scenes.test.js). It rakes the avenue's house fronts and roof edges from side to side,
@@ -213,6 +214,49 @@ function poster() {
   return map
 }
 
+// The same sheet all over town, so every street says whose night it is. On bare wall, door and pillar:
+// indoors the broad walls carry paintings, coats and photographs, so only the narrow pillar and jamb
+// faces take one there, and none goes near the gallery's busts. Never two within 3 m, none hung
+// straight, a quarter of them torn short and a few dangling from one corner. All one mesh.
+const BUSTS = [[15.9, -17.6], [28.1, -17.6], [28.05, -4.45]]
+function pasted(boxes, material) {
+  let seed = 11
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const indoors = (x, z) => rooms.some(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2)
+  const solid = (x, z) => boxes.some(b => b.y < 1.6 && b.y + b.h > 1.6 && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)
+  const found = []
+  // The gallery's two tall display cases, one sheet each on the side toward the doors.
+  for (const b of boxes) if (b.room === 'gallery' && b.kind === 'counter' && b.h > 1.05) found.push({ x: b.x - b.w / 2, y: .56, z: b.z, nx: -1, nz: 0, most: .8 })
+  for (const b of boxes) {
+    if (b.y > .5 || b.y + b.h < 3.9) continue
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const wide = nx ? b.d : b.w, x = b.x + nx * b.w / 2, z = b.z + nz * b.d / 2
+      if (wide < .65 || wide > 1.75 || !indoors(x + nx * .2, z + nz * .2) || solid(x + nx * .4, z + nz * .4) || BUSTS.some(([u, w]) => Math.hypot(x - u, z - w) < 1.3)) continue
+      found.push({ x, y: 1.55 + .35 * rand(), z, nx, nz, most: (wide - .04) / .64 })
+    }
+  }
+  found.push(...perches(boxes, { height: [1.4, 2.1], every: 3.6, chance: .6, seed: 11 }).filter(p => !indoors(p.x + p.nx * .2, p.z + p.nz * .2)))
+  const kept = []
+  for (const p of found) if (kept.every(q => Math.hypot(p.x - q.x, p.z - q.z) > 3)) kept.push(p)
+  const sheets = kept.map((p, i) => {
+    const g = new THREE.PlaneGeometry(.64, .96, 8, 1), at = g.getAttribute('position'), uv = g.getAttribute('uv')
+    if (i % 4 === 1) for (let k = 9; k < 18; k++) {
+      const gone = .3 + .25 * rand()
+      at.setY(k, -.48 + .96 * gone)
+      uv.setY(k, gone)
+    }
+    const side = rand() < .5 ? -1 : 1
+    if (i % 9 === 4) g.translate(-side * .32, -.48, 0).rotateZ(side * (.45 + .3 * rand())).translate(side * .32, .48, 0)
+    else g.rotateZ(side * (.035 + .07 * rand()))
+    const size = Math.min(1 + .25 * rand(), p.most ?? 9)
+    return g.scale(size, size, 1).rotateY(Math.atan2(p.nx, p.nz)).translate(p.x + p.nx * .11, p.y, p.z + p.nz * .11)
+  })
+  const mesh = new THREE.Mesh(mergeGeometries(sheets), material)
+  mesh.name = 'Night / strike sheets'
+  mesh.userData.count = sheets.length
+  return mesh
+}
+
 export function build(ctx) {
   const group = new THREE.Group()
   const paint = scannedMaterial('rust', { roughness: .62, metalness: .45 })
@@ -318,10 +362,8 @@ export function build(ctx) {
   // above the street: nobody at head height is hidden by it.
   const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareMap(), color: 0xcfe4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   glare.renderOrder = 4
-  // The same sheet on walls all over town, so every street says whose night it is.
   const map = poster()
-  const paper = new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8a8478, alphaTest: .5, roughness: .85 })
-  strew(group, perches(ctx.boxes, { height: [1.5, 1.9], every: 3.6, chance: .75, seed: 11 }), new THREE.PlaneGeometry(.64, .96), paper, { lift: .11, tilt: .06, size: [1, 1.35] })
+  group.add(pasted(ctx.boxes, new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8a8478, alphaTest: .5, roughness: .85 })))
 
   // Off the avenue its light is caught on walls, a cold pool in the Square, the Market and the Dock
   // that swells as the beam goes by: [x, y, z] a little out from the wall it lies on.

@@ -2,6 +2,7 @@
 // The rain is over, a low sun stands up Clock Avenue on wet setts, the tower is boarded and in
 // scaffolding where the face came off, and either tram 17 runs or the depot is chained.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scannedMaterial } from '../materials.js'
 import { WALL } from './Tuesday.js'
 
@@ -115,8 +116,52 @@ function hall(group, ctx) {
   group.add(pane, halo)
 }
 
+// Tram 17 lit and full: a saloon card just inside each wall (the windows of the scanned tram are
+// open), people's heads and shoulders against the lamps, and the headlamp.
+function saloon(ctx) {
+  const W = 256, H = 64, data = new Uint8Array(W * H * 4)
+  const riders = Array.from({ length: 13 }, (_, i) => ({ x: 10 + i * 19.5 + (rand() - .5) * 9, y: 24 + rand() * 9, r: 5 + rand() * 1.6, hat: rand() < .55, gone: i % 6 === 4 }))
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    // Row 0 is the bottom of the card. A lamp every third of the way, under the roof.
+    const lamp = Math.max(0, 1 - Math.hypot(((x + 21) % 85 - 42) / 46, (y - 62) / 44))
+    let shade = .42 + .58 * lamp
+    for (const p of riders) {
+      if (p.gone) continue
+      const head = Math.hypot(x - p.x, y - p.y) < p.r, body = y < p.y - p.r * .7 && Math.abs(x - p.x) < p.r * 1.75 - Math.max(0, y - p.y + p.r * 2.2) * .6
+      const brim = p.hat && y > p.y + p.r * .55 && y < p.y + p.r * (Math.abs(x - p.x) < p.r * .75 ? 1.45 : .9) && Math.abs(x - p.x) < p.r * 1.35
+      if (head || body || brim) shade = .09 + .05 * lamp
+    }
+    data.set([255 * shade, 196 * shade, 118 * shade, 255], (y * W + x) * 4)
+  }
+  const map = new THREE.DataTexture(data, W, H)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const sides = [-1, 1].map(side => new THREE.PlaneGeometry(5.9, 1.05).rotateY(side * Math.PI / 2).translate(side * 1.08, 1.93, 0))
+  const windows = new THREE.Mesh(mergeGeometries(sides), new THREE.MeshBasicMaterial({ map }))
+  windows.material.color.setScalar(1.5)
+  windows.name = 'Morning / tram 17 passengers'
+  // A round glow, not a square of it.
+  const spot = new Uint8Array(32 * 32 * 4)
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const k = Math.max(0, 1 - Math.hypot(x - 15.5, y - 15.5) / 15.5) ** 2
+    spot.set([255 * k, 255 * k, 255 * k, 255], (y * 32 + x) * 4)
+  }
+  const round = new THREE.DataTexture(spot, 32, 32)
+  round.magFilter = THREE.LinearFilter
+  round.needsUpdate = true
+  const lamp = ctx.card(1.4, 1.4, { color: 0xffe2ae, opacity: .8, texture: round, fog: false })
+  lamp.position.set(0, 1.2, 5.42)
+  lamp.name = 'Morning / tram 17 headlamp'
+  const car = new THREE.Group()
+  car.add(windows, lamp)
+  return car
+}
+
 export function build(ctx) {
   const group = new THREE.Group()
+  const car = saloon(ctx)
+  group.add(car)
   const planks = tower(group)
   group.add(instances(new THREE.BoxGeometry(1, 1, 1), timber(), planks, 'Morning / boards'))
   const shut = new THREE.Group()   // only when the strike is lost
@@ -153,10 +198,13 @@ export function build(ctx) {
       const m = game?.morning
       if (face) face.visible = false
       shut.visible = !!m && !m.won
+      car.visible = !!m && m.won
       if (!m) return home()
       if (!tram) return
       tram.visible = m.won
-      if (m.won) stand(m.tram, .012 * Math.sin(m.t * 9.3) * Math.sin(m.t * 2.1))
+      const sway = .012 * Math.sin(m.t * 9.3) * Math.sin(m.t * 2.1)
+      if (m.won) stand(m.tram, sway)
+      car.position.set(RAIL_X, sway, m.tram ?? 0)
     }
   }
 }

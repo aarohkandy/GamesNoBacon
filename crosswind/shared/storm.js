@@ -7,9 +7,11 @@ export const sites = [
   { id: 'B', x: 23, z: -10, r: 4.2 }
 ]
 // Each start faces down an open lane past its barricade, not into it.
+// Uneven on purpose, so no first view shows the team as a mirror picture. A mate moved here must
+// keep his running time to both sites; slot 0 and the slots in LOOKS do not move.
 export const spawns = {
-  a: [[0,34,-.56],[-2.4,30.5,-1.13],[2.4,30.5,1.13],[-4.8,32,.1],[4.8,32,1.15]].map(([x,z,yaw]) => ({ x,z,yaw })),
-  b: [[0,-29,-1.99],[3.4,-31.5,1.96],[-3.9,-30,-1.94],[7.3,-32.5,1.96],[-4.3,-32.5,-1.68]].map(([x,z,yaw]) => ({ x,z,yaw }))
+  a: [[0,34,-.56],[-2.6,29.9,-1.13],[2.8,31.7,1.13],[-4.5,30.7,.1],[5.6,32.8,1.15]].map(([x,z,yaw]) => ({ x,z,yaw })),
+  b: [[0,-29,-1.99],[2.4,-31.3,1.96],[-3.3,-28.6,-1.94],[7.3,-32.5,1.96],[-3.8,-31.2,-1.68]].map(([x,z,yaw]) => ({ x,z,yaw }))
 }
 export const callouts = [
   ['South Gate',0,29], ['Clock Court',0,-29], ['Wet Market',-16,28],

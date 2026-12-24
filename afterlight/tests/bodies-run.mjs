@@ -45,7 +45,7 @@ const v = () => new T.Vector3();
 // the bones as drawn: person.joint() is the captured pose, before the stance is laid over it
 const joint = (a, name, out) => a.person.bones['Bip01 ' + name].getWorldPosition(out);
 /** Act one picture for `seconds`, sampling every .5 s. */
-export async function act(picture, seconds = 9) {
+export async function act(picture, seconds = 9, speaker = '') {
   const { node, line, set, cast:here, choosing, note } = picture;
   const people = {};
   for (const [i, who] of here.entries()) {
@@ -70,6 +70,9 @@ export async function act(picture, seconds = 9) {
   }
   const samples = [];
   for (let step = 0; step <= seconds / .05; step++) {
+    // what film.js tells each body on every frame of a spoken line
+    if (speaker) for (const [who, a] of Object.entries(people)) a.eyes = {own:false, partner:people[who === speaker ? Object.keys(people).find(o => o !== who) : speaker],
+      speaking:who === speaker, feel:'neutral', since:step * .05, length:6, clock:step * .05, level:true};
     for (const a of Object.values(people)) {
       a.person.update(.05);
       a.staged.after(.05);

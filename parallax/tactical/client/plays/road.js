@@ -7,7 +7,7 @@ import { LINES } from '../places.js'
 
 export const at = { place: 'port-meridian', stop: 1, deed: false }
 
-const HELD = .6, GRACE = 1.5, DWELL = 2.4, LAST = 75
+const HELD = .6, GRACE = 1.5, DWELL = 3.2, LAST = 75
 const HANDS = /** @type {const} */ (['left', 'right'])
 // [who, x, z, lamps lit, seconds after]: they come for each lamp you light.
 const FOES = /** @type {[string, number, number, number, number][]} */ ([['thrower', 23, -12.7, 0, 2], ['prybar', 20.3, -10.4, 1, 1], ['thrower', 26.4, -12.9, 2, .5], ['prybar', 23, -12.7, 2, 3]])

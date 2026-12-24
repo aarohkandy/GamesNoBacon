@@ -360,7 +360,7 @@ export default async function sump(kit) {
   const staged = await stageSump(kit, props, stage, models, { bench: B, gauge: G, wheel: W, window: WIN });
   // The reflection is redrawn every third frame. It only needs the walls, pipes, wheel and staff;
   // the floor things and the people join once the water has come over the plates.
-  const tall = ['brick', 'plate', 'girder', 'iron', 'staff', 'bulb'];
+  const tall = ['brick', 'plate', 'girder', 'iron', 'staff', 'bulb', 'lampMetal', 'lampGlow', 'stormGlass'];
   const floorThings = group.children.filter(o => o.isMesh && o.material.visible && !tall.includes(o.name) && o !== water);
   let flooded = false;
   const reflection = {

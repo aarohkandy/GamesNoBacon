@@ -97,7 +97,9 @@ export function createAudio(arena = 'cape') {
   let volume = 0.8, music = 1, voiceLevel = 1
   let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
   let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false, round = '', breath = null, breathe = 0
-  let scene = [], sceneMusic = 0, morningOn = false
+  /** @type {any} */
+  let sceneMusic
+  let scene = [], morningOn = false
   let rain = -1, key = '', duckedUntil = 0
   let loaded = Promise.resolve()
   const voices = new Set()
@@ -820,6 +822,7 @@ export function createAudio(arena = 'cape') {
 
   function dispose() {
     closed = true
+    clearTimeout(sceneMusic)
     city?.dispose()
     space?.dispose()
     score?.stop(0.1)

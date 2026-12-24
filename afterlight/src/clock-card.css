@@ -20,30 +20,53 @@
 .clock-card.cc-out { animation: cc-out .5s ease both }
 .clock-card p { margin: 0 }
 .cc-time {
-  font: 400 clamp(68px, 17vmin, 190px)/1 var(--display);
-  font-variation-settings: "opsz" 96;
+  font: 500 clamp(84px, 17vmin, 190px)/1 var(--display);
+  font-variation-settings: "opsz" 30;
   letter-spacing: .04em;
   font-variant-numeric: lining-nums;
 }
 .cc-place {
   max-width: 100%;
   padding-left: .2em;
-  font: 400 clamp(14px, 2.5vmin, 27px)/1.6 var(--serif);
+  font: 500 clamp(15px, 2.5vmin, 27px)/1.6 var(--serif);
+  font-variation-settings: "opsz" 20;
   letter-spacing: .2em;
   text-transform: uppercase;
   text-wrap: balance;
   color: #e8dcc0;
 }
-.cc-line {
+.cc-foot {
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: 14%;
-  font: italic 400 clamp(13px, 2.1vmin, 22px)/1.5 var(--serif);
-  color: #9fb0ae;
+  bottom: 6%;
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 2.4vmin, 26px);
+}
+.cc-line {
+  grid-area: 1 / 1;
+  font: italic 400 clamp(15px, 2.1vmin, 22px)/1.5 var(--serif);
+  font-variation-settings: "opsz" 14;
+  color: #adbebc;
   animation: cc-in .8s 3s ease both;
 }
 .cc-line:has(+ .cc-next) { animation: cc-in .8s 3s ease both, cc-out .6s 8.4s ease forwards }
 .clock-card .cc-next { animation-delay: 9s }
+.cc-radio {
+  max-width: 34em;
+  font: 400 clamp(14px, 1.9vmin, 20px)/1.5 var(--serif);
+  font-variation-settings: "opsz" 14;
+  color: #d6c9a9;
+  text-wrap: balance;
+  animation: cc-in .4s 1.5s ease both;
+}
+.cc-radio b {
+  display: block;
+  font: 500 clamp(9px, 1.2vmin, 12px)/2.2 var(--mono);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: #9d8a68;
+}
 @keyframes cc-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes cc-out { from { opacity: 1 } to { opacity: 0 } }

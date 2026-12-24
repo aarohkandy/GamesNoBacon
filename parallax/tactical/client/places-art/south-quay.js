@@ -44,9 +44,9 @@ function linen(T) {
     // hems, doubled cloth
     const edge = Math.min(u, 1 - u, v*1.3, (1 - v)*1.3)
     if (edge < .035) k *= edge > .026 && (x + y) % 6 < 3 ? .6 : .8
-    // still wet at the bottom, with its tide line
+    // still wet at the bottom
     const wet = .26 + .12*noise(u*5, 3.3) - v
-    if (wet > 0) k *= .72 + (wet < .02 ? -.1 : 0)
+    if (wet > 0) k *= 1 - .22*Math.min(1, wet*9)
     for (const [mx, my, mr, dark] of marks) {
       const d = Math.hypot(u - mx, v - my)/mr
       if (d < 1) k *= 1 - dark*(1 - d*d*.4)
@@ -95,14 +95,13 @@ float whoStands(vec3 p){
 }
 `
 
-// The kit's cloth shader names a variable `cast`, a reserved word in GLSL, and so never compiles
-// (blackout-places.js, another owner's file). Rename it on the way through; does nothing once it is fixed.
+// What this place asks of the kit's cloth (blackout-places.js sheet()), changed on the way to the shader.
 function mend(material) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     Object.assign(shader.uniforms, behind)
-    shader.fragmentShader = SHADOW + shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp')
+    shader.fragmentShader = SHADOW + shader.fragmentShader
       .replace('float thin =', '// (your own light washes the shadows off it)\n        float stands = mix(whoStands(lampPos), 1., clamp(dot(burst.rgb, vec3(2.)), 0., 1.));\n        glowThrough *= stands;\n        outgoingLight *= .2 + .8*stands;\n        float thin =')
       // The cloth is lit from behind: the street's own lamps give its near face little.
       .replace('lampE * shade * facing * diffuseColor.rgb', 'lampE * shade * facing * diffuseColor.rgb * .45')

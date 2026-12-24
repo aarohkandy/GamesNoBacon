@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { Bag, noise } from './quick-kit.js'
 import { dice, groundSpots } from './quick-street.js'
 import { perches } from '../nights.js'
+import { places } from '../arena-life.js'
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const { sin, cos, PI, abs, hypot, floor } = Math
@@ -45,6 +46,16 @@ function awnings(bag, boxes, random) {
   }
 }
 
+/** Where the harbour already has washing out (arena-life.js): no second line through it. */
+const HUNG = places.filter(row => row[0] === 'washing').map(([, ax, az, bx, bz]) => [Number(ax), Number(az), Number(bx), Number(bz)])
+function taken(a, c) {
+  return HUNG.some(([ax, az, bx, bz]) => [0, .25, .5, .75, 1].some(t => {
+    const x = a.x + (c.x - a.x) * t, z = a.z + (c.z - a.z) * t
+    const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    return Math.hypot(x - ax - dx * u, z - az - dz * u) < 2.5
+  }))
+}
+
 /** Lines of washing across the alleys, between two facing walls: pegged sheets and shirts that billow. */
 function washing(bag, boxes, random) {
   const walls = perches(boxes, { height: [3.7, 4.3], every: 4, chance: .9, seed: 13 })
@@ -55,7 +66,7 @@ function washing(bag, boxes, random) {
     for (const [j, q] of walls.entries()) {
       if (j === i || used.has(j) || q.nx !== -p.nx || q.nz !== -p.nz) continue
       const dn = (q.x - p.x) * p.nx + (q.z - p.z) * p.nz, tl = (q.x - p.x) * p.nz - (q.z - p.z) * p.nx
-      if (dn < 3 || dn > 8.5 || abs(tl) > 1.6 || abs(q.y - p.y) > .8) continue
+      if (dn < 3 || dn > 8.5 || abs(tl) > 1.6 || abs(q.y - p.y) > .8 || taken(p, q)) continue
       used.add(i); used.add(j); lines++
       const a = v(p.x + p.nx * .06, p.y, p.z + p.nz * .06), c = v(q.x + q.nx * .06, q.y, q.z + q.nz * .06)
       const length = a.distanceTo(c), sagAt = t => a.y + (c.y - a.y) * t - .28 * sin(t * PI)

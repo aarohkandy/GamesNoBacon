@@ -163,9 +163,9 @@ export function createImpact(scene) {
         intensity=max(intensity,flare*(.45+2.*rainSeed.w*rainSeed.w));
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
-      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+2.5*flare*smoothstep(2.,6.,dist))*position.y')
+      .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*position.y')
     material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
-      .replace('warmth),max(', 'warmth)+vec3(1.3,.95,.55)*flare,max(')
+      .replace('warmth),max(', 'warmth)+vec3(.95,.7,.42)*flare,max(')
     material.needsUpdate = true
   }
 

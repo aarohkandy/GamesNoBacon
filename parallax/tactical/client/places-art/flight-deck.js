@@ -1,14 +1,13 @@
-// Flight Deck: above the weather, people asleep round one honey lantern. Their shadows stand up the
-// windbreak behind them as a country of hills. Imports nothing from the game: everything comes through kit.
+// Flight Deck: above the weather, people asleep round one honey lantern. One sleeper's shadow lies
+// eight metres long on the windbreak behind them, breathing. Imports nothing from the game: everything comes through kit.
 const HONEY = 0xffa648, FROST = 0xc4d6ff
 // The lantern, and the canvas its light is thrown on.
-const LAMP = [7.3, .14, -5.02], WALL = -6.64
+const LAMP = [7.3, .14, -5.02], WALL = -6.55
 
 export const mood = {
   word: 'hush', map: 'cape',
-  lamps: [[LAMP[0], .7, LAMP[2] + .25, .35, 3.5, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST], [2.3, .55, -11.7, .55, 4.5, 0xffa648]],
-  key: { at: [LAMP[0] - .2, 1.05, LAMP[2] + .9], colour: 0xffa648, power: 3.5, woken: 0xffc084 },
-  spot: { at: [LAMP[0], .2, LAMP[2]], to: [LAMP[0] + .1, 1.15, WALL], colour: HONEY, intensity: 31, angle: 1.27, penumbra: .35, distance: 16, decay: 1.4 },
+  lamps: [[LAMP[0], .6, LAMP[2] + .2, .9, 5, 0xffb050], [1.4, 2.6, -5.8, .25, 4, FROST], [2.3, .55, -11.7, .55, 4.5, 0xffa648]],
+  key: { at: [LAMP[0] - .2, 1.05, LAMP[2] + .9], colour: 0xffa648, power: 7, woken: 0xffc084 },
   // The work lamps are off so that nobody wakes.
   dim: .09, litDim: .6,
   sky: 0x171d2b, litSky: 0x28242a, fog: 0x16233f, density: .004, hemi: 0.035, litHemi: 0.09, moon: .62, litMoon: .8,
@@ -65,7 +64,39 @@ function blanket(T, shape, seed, bands) {
 const BANDS = [[0x8a8078, 0x4a3a34], [0x9a5438, 0xd8b88a], [0x6a7048, 0x2e3424], [0x4a6080, 0xc8c0a8], [0xa88a58, 0x5a3a28], [0x7a3c3c, 0x2c2024], [0x70767c, 0x9a5a30]]
 const SKINS = [0xc08a6a, 0x8a5a40, 0xd4a888, 0x6a4430], HAIR = [0x1c120c, 0x3a2416, 0x77706a, 0x8a5a2a]
 
-export function build({ T, add, rod, rand, group, sheet, card }) {
+// One person asleep on their back, in profile, head left: a bag, round head with nose and chin, chest, folded
+// hands, one knee up, feet. Red = the body, green = the head alone (it can turn), blue = both, out of focus.
+function shadowMap(T) {
+  if (typeof document === 'undefined' || !document.createElementNS) return new T.Texture()
+  const c = document.createElement('canvas'), W = 1024, H = 512
+  c.width = W; c.height = H
+  const g = c.getContext('2d')
+  const bag = [[0, 0], [0, .14], [.04, .2], [.16, .18], [.19, 0]]
+  const head = [[.018, .2], [.016, .38], [.032, .55], [.062, .64], [.095, .63], [.113, .55], [.12, .56], [.131, .76], [.14, .57], [.149, .55], [.155, .6], [.162, .52], [.171, .57], [.18, .46], [.171, .33], [.168, .2], [.175, .1], [.04, .1]]
+  const body = [[.16, 0], [.19, .17], [.215, .2], [.255, .46], [.31, .57], [.355, .54], [.385, .7], [.405, .66], [.425, .71], [.445, .5], [.51, .38], [.56, .4], [.63, .7], [.672, .99], [.708, .96], [.77, .58], [.83, .3], [.91, .22], [.938, .47], [.97, .5], [.99, .2], [1, 0]]
+  // Heights are shares of 2.75 m standing on a floor line 1 m up a 4.4 m cloth; the figure spans 7.9 m of 8.4.
+  const at = ([x, y]) => [(.03 + x*.94)*W, H - (1 + y*2.75)/4.4*H]
+  const fill = (points, colour) => {
+    const p = points.map(at), n = p.length
+    g.fillStyle = colour
+    g.beginPath()
+    g.moveTo((p[n - 1][0] + p[0][0])/2, (p[n - 1][1] + p[0][1])/2)
+    for (let i = 0; i < n; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[(i + 1) % n][0])/2, (p[i][1] + p[(i + 1) % n][1])/2)
+    g.fill()
+    g.fillRect(p[0][0], H - 1/4.4*H, p[n - 1][0] - p[0][0], H/4.4)
+  }
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
+  g.globalCompositeOperation = 'lighter'
+  g.filter = 'blur(2px)'
+  fill(bag, '#f00'); fill(body, '#f00'); fill(head, '#0f0')
+  g.filter = 'blur(11px)'
+  for (const p of [bag, body, head]) fill(p, '#00f')
+  const map = new T.CanvasTexture(c)
+  map.wrapS = map.wrapT = T.ClampToEdgeWrapping
+  return map
+}
+
+export function build({ T, add, rod, rand, group, card }) {
   const blankets = [new Map(), new Map()]
   const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .96, side: T.DoubleSide, normalScale: new T.Vector2(1.6, 1.6) })
   let child = null
@@ -154,30 +185,66 @@ export function build({ T, add, rod, rand, group, sheet, card }) {
     return mesh
   })
 
-  // ---- The windbreak: sailcloth lashed to the deckhouse, patched, hanging in its own folds. ----
-  const wind = sheet({ at: [7.4, 3.5, WALL], width: 6.8, height: 3.48, colour: 0xa89474, sag: .15, folds: .016, sway: .012, through: 0 })
-  // kit.sheet's shader names a variable `cast`, a reserved word: without this the cloth is not drawn at all.
-  const own = /** @type {any} */ (wind.material), before = own.onBeforeCompile, key = own.customProgramCacheKey()
-  own.onBeforeCompile = (shader, renderer) => {
-    before.call(own, shader, renderer)
-    shader.fragmentShader = shader.fragmentShader.replace(/\bcast\b/g, 'castBy')
+  // ---- The windbreak: canvas lashed to the deckhouse, and on it one sleeper, eight metres long. ----
+  // The lantern's wash and the shadow are painted by one shader (PLACES.md 9): no shadow map to go stale.
+  const uniforms = { mask: { value: shadowMap(T) }, weave: { value: null }, breath: { value: 0 }, turn: { value: 0 }, more: { value: 0 }, flick: { value: 1 } }
+  if (typeof document !== 'undefined' && document.createElementNS) {
+    const weave = new T.TextureLoader().load('/textures/hessian_d.jpg')
+    weave.wrapS = weave.wrapT = T.RepeatWrapping
+    uniforms.weave.value = weave
   }
-  own.customProgramCacheKey = () => key + '-deck'
-  // Old repairs, sewn on by hand, and the seams between the bolts of cloth.
-  for (const [x, y, w, h, turn] of [[5.0, 2.4, .5, .42, .06], [6.35, .9, .34, .3, -.1], [9.5, 2.75, .62, .36, .03], [10.1, 1.2, .28, .44, .12], [8.05, 3.05, .3, .22, -.05]]) {
-    add('wool', new T.BoxGeometry(w, h, .012).rotateZ(turn).translate(x, y, WALL + .075), [0x9a8664, 0x8c7a5c, 0xa8906a][Math.floor(rand()*3)])
-    for (const [dx, dy, long, up] of [[0, h/2, w, 0], [0, -h/2, w, 0], [-w/2, 0, h, 1], [w/2, 0, h, 1]])
-      for (let k = -long/2 + .03; k < long/2; k += .055) add('skin', new T.BoxGeometry(up ? .03 : .008, up ? .008 : .03, .006).translate(dx + (up ? 0 : k), dy + (up ? k : 0), 0).rotateZ(turn).translate(x, y, WALL + .085), 0x2a1c12)
+  const wind = new T.Mesh(new T.PlaneGeometry(8.4, 4.4, 84, 12).translate(7.6, 2.2, WALL), new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `varying vec2 q; varying vec3 world;
+      void main(){
+        q = uv;
+        vec3 p = position;
+        // it hangs in folds, and sags between its lashings
+        p.z += .035*sin(p.x*7.3 + sin(p.y*1.7))*(1.1 - uv.y) + .02*sin(p.x*17.);
+        p.y -= .05*abs(sin(p.x*5.07))*uv.y*uv.y;
+        vec4 w = modelMatrix*vec4(p, 1.);
+        world = w.xyz;
+        gl_Position = projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader: `uniform sampler2D mask, weave; uniform float breath, turn, more, flick; varying vec2 q; varying vec3 world;
+      float body(vec2 at, float rise){
+        // the chest lifts; only what is above the floor line moves
+        float chest = exp(-pow((at.x - .36)/.13, 2.));
+        vec2 b = vec2(at.x, .23 + (at.y - .23)/(1. + rise*chest*step(.23, at.y)));
+        // the head turns about the neck
+        vec2 neck = vec2(.175, .3), d = (at - neck)*vec2(1.9, 1.);
+        float c = cos(turn), n = sin(turn);
+        vec2 h = neck + vec2(c*d.x - n*d.y, n*d.x + c*d.y)/vec2(1.9, 1.);
+        float sharp = max(texture2D(mask, b).r, texture2D(mask, h).g);
+        float soft = texture2D(mask, b).b;
+        return mix(sharp, soft, smoothstep(.35, .95, at.y)*.4);
+      }
+      void main(){
+        vec2 from = world.xy - vec2(7.3, .1);
+        float reach = length(from*vec2(.72, 1.));
+        float pool = pow(max(1. - reach/5.4, 0.), 1.5);
+        float shade = body(q, .06*breath);
+        // the second sleeper's, higher and fainter, once one has been left a light
+        shade = max(shade, more*.5*body(vec2(1.12 - q.x*1.25, q.y - .2), -.05*breath));
+        float cloth = texture2D(weave, world.xy*.9).g;
+        float fold = .82 + .18*sin(world.x*7.3 + sin(world.y*1.7) + 1.4) + .07*sin(world.x*17. + world.y);
+        float seam = 1. - .35*smoothstep(.012, 0., abs(fract(world.x/1.37) - .5)*1.37);
+        vec3 warm = vec3(1., .34, .045)*pool*1.15*flick*(1. - .93*shade);
+        vec3 moon = vec3(.012, .017, .034)*(.5 + .5*q.y);
+        vec3 colour = (warm + moon)*(.45 + 1.1*cloth)*fold*seam;
+        gl_FragColor = vec4(colour, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }))
+  wind.name = 'the shadow wall'
+  group.add(wind)
+  rod('steel', [3.3, 4.42, WALL - .03], [11.9, 4.42, WALL - .03], .045, 0x6a6258, 8)
+  for (let x = 3.45; x < 11.8; x += .62) {
+    add('skin', new T.TorusGeometry(.05, .011, 6, 10).translate(x, 4.38, WALL + .03), 0x6a5a44)
+    rod('skin', [x, 4.4, WALL + .03], [x + (rand() - .5)*.3, 4.85, WALL - .2], .008, 0x8a7a5a, 4)
   }
-  // The night draws shadows only when asked (render.js): ask while the sleepers breathe, a few times a second.
-  let drawn = 0
-  wind.onBeforeRender = renderer => { if (drawn++ % 5 === 0) /** @type {any} */ (renderer).shadowMap.needsUpdate = true }
-  rod('steel', [3.9, 3.52, WALL - .03], [10.95, 3.52, WALL - .03], .045, 0x6a6258, 8)
-  for (let x = 4.05; x < 10.9; x += .62) {
-    add('skin', new T.TorusGeometry(.05, .011, 6, 10).translate(x, 3.49, WALL + .02), 0x6a5a44)
-    rod('skin', [x, 3.5, WALL + .02], [x + (rand() - .5)*.3, 3.95, WALL - .2], .008, 0x8a7a5a, 4)
-  }
-  for (let x = 4.2; x < 10.8; x += .55 + rand()*.3) add('wool', new T.CapsuleGeometry(.09, .24, 4, 10).rotateZ(Math.PI/2 + (rand() - .5)*.2).scale(1, .75, 1).translate(x, .07, WALL + .1), [0x6a6250, 0x5a5448, 0x73654c][Math.floor(rand()*3)])
+  for (let x = 3.6; x < 11.7; x += .55 + rand()*.3) add('wool', new T.CapsuleGeometry(.09, .24, 4, 10).rotateZ(Math.PI/2 + (rand() - .5)*.2).scale(1, .75, 1).translate(x, .07, WALL + .12), [0x6a6250, 0x5a5448, 0x73654c][Math.floor(rand()*3)])
 
   // ---- What they set down before they slept. ----
   const boot = [[0, .02], [.055, .02], [.06, .1], [.078, .3], [.066, .3], [.052, .12]].map(([r, y]) => new T.Vector2(r, y))
@@ -219,12 +286,12 @@ export function build({ T, add, rod, rand, group, sheet, card }) {
         u += run + rand()*rand()*.14
       }
     }
-    const foot = [7.6, 0, -6.9], head = [7.6, 4.5, -6.9]
+    const foot = [7.6, 0, -6.9], head = [7.6, 5.7, -6.9]
     rod('steel', foot, head, .06, 0xd8d4c4, 8)
     // Five bands, filled by a light wind and drooping.
     for (let i = 0; i < 5; i++) {
       const r = .34 - i*.045, len = .34
-      add('paint', new T.CylinderGeometry(r - .045, r, len, 16, 1, true).rotateZ(Math.PI/2 + .14 + i*.07).translate(7.6 - .26 - i*.32, 4.44 - i*i*.022, -6.9), i % 2 ? 0xc8c2b4 : 0xb8501a)
+      add('paint', new T.CylinderGeometry(r - .045, r, len, 16, 1, true).rotateZ(Math.PI/2 + .14 + i*.07).translate(7.6 - .26 - i*.32, 5.64 - i*i*.022, -6.9), i % 2 ? 0xc8c2b4 : 0xb8501a)
     }
   }
 
@@ -277,11 +344,14 @@ export function build({ T, add, rod, rand, group, sheet, card }) {
       const flick = .95 + .03*Math.sin(time*11) + .02*Math.sin(time*29 + 1)
       halo.material.opacity = .42*flick
       flame.scale.set(1, flick*flick, 1)
-      const spot = state.spot
-      if (spot && spot.intensity > 0) spot.intensity = mood.spot.intensity*flick*(state.woken ? 1.35 : 1)
+      uniforms.breath.value = Math.sin(time*1.4)
+      uniforms.flick.value = flick
+      uniforms.more.value += ((state.woken ? 1 : 0) - uniforms.more.value)*Math.min(1, dt*.6)
       // Too much light and one of them turns her head.
       stir = Math.max(0, stir - dt*.25) + (state.burst.k > .25 ? dt*2.5 : 0)
       if (child) child.rotation.x = -Math.min(1, stir)*.7
+      // The big head turns a little before the real one does.
+      uniforms.turn.value = Math.min(1, stir*1.6)*.16
     },
   }
 }

@@ -251,32 +251,56 @@ function buttressWings(frame, f, low) {
   }
 }
 
-// What the booking hall shows through its doors, one bay unlike the next: the lamp is low, the
-// head of the pane is dim, and a curtain, a bench or the ticket board stands against the light.
+// What the booking hall shows through its doors after hours: dark rooms. Two have a lamp burning,
+// one a weak glow from the room behind, three only the cold sky in the upper glass. All of it is
+// painted by vertex, falling off from the lamp, so nothing shows where no light reaches.
 // Bay 0 to 5, west to east.
+const ROOM = [0x1c, 0x17, 0x20]
+const BAYS = [null, null, { u: .16, v: .73, reach: .46, warm: [0xd2, 0x92, 0x4c], holds: 'board' },
+  { u: -.62, v: .3, reach: .55, warm: [0x70, 0x48, 0x2a], holds: 'curtain' }, null,
+  { u: -.14, v: .7, reach: .5, warm: [0xdc, 0x9c, 0x54], holds: 'bench' }]
+
 function stationWindow(f,x,y,w,h,bay) {
-  const level = [.78,.46,.92,.34,.62,.84][bay]
-  const tone = k => [0xa9, 0x78, 0x48].reduce((hex,c) => hex * 256 + Math.round(c * level * k), 0)
-  const low = y-h/2
-  f.plane(x,y,.15,w,h,tone(1),'lit',null,[.9,.9,.3,.3])
-  const shape = (u,v,du,dv,k,z=.153) => f.plane(x+u*w,low+v*h,z,du*w,dv*h,tone(k),'lit')
-  if (bay%3 === 0) {
-    // A curtain drawn half across, in folds, on its rail.
-    for (let i=0;i<4;i++) shape(-.43+i*.11,.64-(i%2)*.03,.085,.64+(i%2)*.06,i%2 ? .3 : .22,.153+i*.0004)
-    shape(0,.965,.98,.025,.12,.156)
-  } else if (bay%3 === 1) {
-    // A waiting bench with a man's hat left on it.
-    shape(.06,.2,.82,.045,.16); shape(.06,.31,.82,.035,.16); shape(.06,.37,.82,.035,.16)
-    for (const u of [-.3,.04,.42]) shape(u,.21,.04,.4,.16,.154)
-    shape(.18,.245,.22,.03,.12,.155); shape(.18,.275,.11,.06,.12,.155)
+  const low = y-h/2, lamp = BAYS[bay]
+  // u runs -.5 to .5 across the pane and v 0 to 1 up it.
+  const piece = (u0,v0,u1,v1,z,colour) => f.quad('lit',[colour(u0,v0),colour(u1,v0),colour(u1,v1),colour(u0,v1)],
+    f.pt(x+u0*w,low+v0*h,z),f.pt(x+u1*w,low+v0*h,z),f.pt(x+u1*w,low+v1*h,z),f.pt(x+u0*w,low+v1*h,z))
+  const hex = rgb => rgb.reduce((n,c) => n*256+Math.min(255,Math.round(c)),0)
+  if (!lamp) {
+    piece(-.5,0,.5,.5,.15,() => hex(ROOM))
+    piece(-.5,.5,.5,1,.15,(u,v) => hex(ROOM.map((c,i) => c+([0x3c,0x4e,0x68][i]-c)*(v-.5)*(u > 0 ? 1.7 : 1.25))))
   } else {
-    // The ticket board with its rows of times.
-    shape(0,.58,.7,.42,.2)
-    for (let i=0;i<6;i++) shape(-.05+(i*5%3)*.04,.74-i*.062,.5-(i*7%4)*.06,.013,.72,.154+i*.0001)
+    // The pool on the back wall, round where the lamp hangs, and a floor that takes little of it.
+    const lit = (gain = 1) => (u,v) => {
+      const d = Math.hypot((u-lamp.u)*w, (v-lamp.v)*h) / lamp.reach
+      const pool = Math.exp(-d*d) * (v < .14 ? .35 : 1)
+      return hex(ROOM.map((c,i) => (c+(lamp.warm[i]-c)*pool)*gain))
+    }
+    const cols = bay === 3 ? 4 : 6, rows = bay === 3 ? 5 : 8
+    for (let i=0;i<cols;i++) for (let j=0;j<rows;j++) piece(-.5+i/cols,j/rows,-.5+(i+1)/cols,(j+1)/rows,.15,lit())
+    // Each thing stands dark against the pool, with its edge toward the lamp caught.
+    const thing = (u,v,du,dv,z=.154) => {
+      piece(u-du/2,v-dv/2,u+du/2,v+dv/2,z,lit(.42))
+      if (du > dv) piece(u-du/2,v+dv/2-.008,u+du/2,v+dv/2,z+.001,lit(1.5))
+      else { const e = u > lamp.u ? u-du/2 : u+du/2-.014; piece(e,v-dv/2,e+.014,v+dv/2,z+.001,lit(1.5)) }
+    }
+    if (lamp.holds === 'bench') {
+      for (const v of [.2,.31,.38]) thing(.06,v,.82,.038)
+      for (const u of [-.3,.42]) thing(u,.19,.05,.36,.1545)
+      thing(.2,.245,.22,.03,.156); thing(.2,.285,.11,.06,.156)
+    } else if (lamp.holds === 'board') {
+      thing(-.08,.4,.66,.34)
+      for (let i=0;i<5;i++) piece(-.33,.52-i*.06,.1+(i*7%4)*.04,.532-i*.06,.156,lit(1.15))
+    } else for (let i=0;i<4;i++) thing(-.42+i*.13,.47-(i%2)*.02,.1,.9+(i%2)*.03,.154+i*.0004)
+    if (lamp.u > -.5) {
+      // Its cord, the enamel shade and the bare bulb under it.
+      const bulb = lamp.v + .03
+      piece(lamp.u-.008,bulb+.06,lamp.u+.008,1,.157,() => 0x120d0c)
+      f.quad('lit',0x1d241f,f.pt(x+(lamp.u-.15)*w,low+bulb*h+.01,.159),f.pt(x+(lamp.u+.15)*w,low+bulb*h+.01,.159),
+        f.pt(x+(lamp.u+.04)*w,low+(bulb+.075)*h,.159),f.pt(x+(lamp.u-.04)*w,low+(bulb+.075)*h,.159))
+      piece(lamp.u-.05,bulb-.026,lamp.u+.05,bulb+.006,.158,() => 0xfff0c8)
+    }
   }
-  // Grime banked in the lower corners.
-  for (const s of [-1,1]) f.quad('lit',tone(.42),f.pt(x+s*w/2,low,.158),f.pt(x+s*w*.16,low,.158),
-    f.pt(x+s*w*.36,low+h*.07,.158),f.pt(x+s*w/2,low+h*(.16+.05*(bay%2)),.158))
   // Glazing bars in painted iron.
   f.plane(x,y,.162,.035,h,mullion,'trim')
   for (const v of [.3,.62,.82]) f.plane(x,low+v*h,.163,w,.032,mullion,'trim')

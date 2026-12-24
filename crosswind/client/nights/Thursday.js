@@ -89,6 +89,13 @@ export function build(ctx) {
     panes.box(...out(.17, p.y), .13, .26, .13, 0xffffff)
   }
   ctx.night.addLamps(wallLamps.map(p => ({ x: p.x + p.nx * .4, y: p.y, z: p.z + p.nz * .4, color: [13, 7, 2.3], radius: 8, soft: .35, mark: 'thursday-wall', night: 'Thursday' })))
+  // The crate stack right of the north start turns only its shaded faces to that team. The flares'
+  // own red, in the lamp grid: one share from their side of the sky onto its top and east face, and
+  // the little that the red-lit setts throw back up its front.
+  ctx.night.addLamps([
+    { x: -9.2, y: 4.3, z: -23.6, color: [90, 8, 4.5], dir: [-2.8, -2.9, -2], inner: .93, outer: .8, radius: 7.5, soft: .5, mark: 'thursday-crate', night: 'Thursday' },
+    { x: -11.2, y: .45, z: -28.3, color: [6, .5, .3], radius: 3.5, soft: .8, mark: 'thursday-crate', night: 'Thursday' }
+  ])
   frames.finish(group, 'Night / quay lantern frames')
   const flames = panes.finish(group, 'Night / quay lantern glass')
   const flame = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa452).multiplyScalar(4) })

@@ -10,6 +10,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as L from './lib.js';
+import { stormLamp, stormMaterials } from './parts/stormlamp.js';
 import { createActor } from '../cast.js';
 
 const PI = Math.PI;
@@ -289,23 +290,14 @@ export function createStage(kit, group) {
 // ---------- small things the city sets share ----------
 
 /** A storm lantern a hand could carry, lit or with clear empty glass. Feet on y = 0. */
-export function handLantern(batch, [x, y, z], s = 1, { lit = true, glass = 'clear' } = {}) {
-  const at = (dy) => [x, y + dy * s, z];
-  batch.add('brass', lathe([[0, 0], [.07, 0], [.072, .012], [.052, .024], [.05, .045], [.06, .052], [0, .052]], 24), { p: at(0), s });
-  if (lit) batch.add('flame', lathe([[0, 0], [.014, .012], [.016, .03], [.006, .055], [0, .065]], 10), { p: at(.072), s });
-  batch.add('brass', lathe([[0, .052], [.012, .056], [.01, .072], [0, .072]], 10), { p: at(0), s });
-  batch.add(glass, lathe([[.042, .052], [.058, .09], [.052, .14], [.032, .172]], 24), { p: at(0), s });
-  for (let i = 0; i < 4; i++) {
-    const a = i * PI / 2 + PI / 4;
-    batch.add('brass', new T.CylinderGeometry(.0035, .0035, .14, 6), { p: [x + Math.cos(a) * .062 * s, y + .115 * s, z + Math.sin(a) * .062 * s], s });
-  }
-  batch.add('brass', lathe([[0, .2], [.02, .198], [.062, .182], [.066, .172], [.03, .168], [0, .17]], 24), { p: at(0), s });
-  batch.add('brass', new T.TorusGeometry(.038, .0042, 8, 28, PI), { p: at(.196), s });
+export function handLantern(batch, at, s = 1, { lit = true } = {}) {
+  stormLamp(batch.kit, batch, at, { unit: .105 * s, lit, foot: lit ? undefined : .072 * s });
 }
 
 /** Materials handLantern and the props below want, if the set has not made them. */
 export function propMaterials(kit) {
   const m = kit.materials;
+  stormMaterials(kit);
   m.brass ?? kit.std('brass', { color: 0x9a7436, roughness: .32, metalness: .9 });
   m.flame ?? kit.basic('flame', { color: new T.Color(5, 2.6, .9) });
   m.clear ?? kit.std('clear', { color: 0xbfd0d4, roughness: .05, metalness: .2, transparent: true, opacity: .26, depthWrite: false, side: T.DoubleSide });

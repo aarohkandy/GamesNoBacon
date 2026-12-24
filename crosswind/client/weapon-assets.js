@@ -44,6 +44,24 @@ if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
 const HINGE = [-0.012, -0.035]
 export const COACH_HINGE = HINGE
 
+// Blued steel. The pistol's and the carbine's scans are bare grey metal, which mirrors a white street
+// like chrome; the other guns' steel is already dark. Only the brightest worn spots stay bright.
+function blue(material) {
+  if (material.userData.blued) return material
+  material.userData.blued = true
+  const compile = material.onBeforeCompile, key = material.customProgramCacheKey
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+float worn = smoothstep(.24, .4, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
+diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.36, .39, .47), vec3(.85), worn), metalnessFactor);`)
+  }
+  material.customProgramCacheKey = function () { return key.call(this) + '|blued' }
+  return material
+}
+// Third-person guns share one atlas: the two pale ones get one blued copy of its material.
+let bluedWorld
+
 // A fresh instance laid out as the view expects: model / bolt, magazine, hammer.
 export function createRealGun(id, info) {
   const model = new THREE.Group()
@@ -63,6 +81,7 @@ export function createRealGun(id, info) {
         if (o instanceof THREE.Mesh) {
           o.frustumCulled = false
           o.material.envMapIntensity = 1.4
+          if (id === 'pulse' || id === 'vector') blue(o.material)
         }
       })
       home.add(copy)
@@ -112,7 +131,7 @@ export function createWorldGun(id) {
     const fill = (mesh, level) => {
       const source = /** @type {THREE.Mesh} */ (assets.world.getObjectByName(id + level))
       mesh.geometry = source.geometry
-      mesh.material = source.material
+      mesh.material = id === 'pulse' || id === 'vector' ? (bluedWorld ??= blue(source.material.clone())) : source.material
     }
     fill(near, '_near')
     fill(far, '_far')

@@ -27,14 +27,15 @@ function lampsFor(b) {
     // The middle hall is fought through: a man at the far side has to stand out, so its
     // lamps are strong enough to light boards, posts and beams, and the snow outside
     // throws its light in at the three open sides.
-    return [pendant(-4.7, 3.2, -1.6, 28, 12), pendant(4.9, 3.2, -1.5, 28, 12), pendant(-4.5, 3.2, 4.5, 28, 12),
-      pendant(2.1, 3.2, 5, 28, 12), pendant(-.3, 3.3, .5, 22, 10, oil), stove(-7.05, -3.05, .8),
-      opening(0, 2.3, 6.35, 7, 8), opening(-7.3, 2.3, 5.2, 7, 8), opening(7.3, 2.3, -2.1, 7, 8)]
+    // Power, not reach, does it: a longer reach puts more cargo in each pixel's shadow loop.
+    return [pendant(-4.7, 3.2, -1.6, 32), pendant(4.9, 3.2, -1.5, 32), pendant(-4.5, 3.2, 4.5, 32),
+      pendant(2.1, 3.2, 5, 32), pendant(-.3, 3.3, .5, 28, 8, oil), stove(-7.05, -3.05, .8),
+      opening(0, 2.3, 6.35, 8.5), opening(-7.3, 2.3, 5.2, 8.5), opening(7.3, 2.3, -2.1, 8.5)]
   }
   if (b.w > 10) {
     // The gallery is where men fight for Site B: its lamps are the big ones.
-    return [pendant(18, 3.6, -14.3, 34, 13), pendant(26.3, 3.6, -13.2, 34, 13), pendant(21.3, 3.6, -9.9, 38, 13),
-      pendant(17.6, 3.6, -3.3, 32, 13), pendant(26.9, 3.6, -3.6, 32, 13), stove(28.6, -16.85, -.8),
+    return [pendant(18, 3.6, -14.3, 39, 11), pendant(26.3, 3.6, -13.2, 39, 11), pendant(21.3, 3.6, -9.9, 44, 11),
+      pendant(17.6, 3.6, -3.3, 37, 11), pendant(26.9, 3.6, -3.6, 37, 11), stove(28.6, -16.85, -.8),
       skylight(22, 4.6, -5.8), skylight(22, 4.6, -12)]
   }
   return [pendant(b.x, b.y - .62, b.z, 9, 6.5, oil)]

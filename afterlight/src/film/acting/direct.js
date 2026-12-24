@@ -30,6 +30,8 @@ export const debug = {actors:null, set:null};
 
 // one gesture to a thought: where each thought of a line begins, as a share of the line
 export function thoughts(text = '') {
+  // a line whose words depend on what the player did is written as a function: two thoughts, then
+  if (typeof text !== 'string') return [0, .55];
   const parts = String(text).split(/(?<=[.?!…;])\s+|\s+—\s+/).filter(Boolean);
   let before = 0;
   return parts.map(part => { const at = before / Math.max(1, text.length); before += part.length + 1; return at; });
@@ -42,7 +44,7 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   const beats = beatsFor(node, line, choosing);
   const all = Object.entries(actors);
   const said = node.lines?.[Math.min(line, (node.lines?.length ?? 1) - 1)]?.[1] ?? '';
-  const starts = thoughts(typeof said === 'string' ? said : '');
+  const starts = thoughts(said);
   for (const [, actor] of all) actor.said = starts;
   const keyOf = (id, actor) => {
     if (!actor.root.visible) return '';

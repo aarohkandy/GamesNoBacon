@@ -217,6 +217,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
     grip(thing, side);
     return thing;
   }
+  /** @param {any} side @param {any} spot
+   *  @param {{along?:any, palm?:any, curl?:number, within?:number}} [how] */
   const touch = (side, spot, {along, palm, curl = .15, within = 0} = {}) => {
     const p = v(), w = v(), n = v(), shoulder = v();
     let near = true;

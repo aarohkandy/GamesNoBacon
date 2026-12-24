@@ -74,7 +74,7 @@ export const shoulder = (k, knee, room) => `
   #ifndef BURST_SHOULDER
   #define BURST_SHOULDER
   {
-    float kneeAt = ${knee} * 1.5 + .25, roomAt = ${room} * 1.1 + .15;
+    float kneeAt = ${knee} * 1.3 + .12, roomAt = ${room} * .8 + .1;
     float hot = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
     float over = max(hot - kneeAt, 0.);
     gl_FragColor.rgb *= mix(1., (min(hot, kneeAt) + over / (1. + over / roomAt)) / max(hot, 1e-4), clamp((${k}) * 30., 0., 1.));
@@ -98,16 +98,16 @@ export function retroShader(shader, maskGLSL = '1.0') {
       totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * .08 * clamp(1.4 - away / 45., 0., 1.);
     }`)
   // faces and coats keep their texture at the peak
-  shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', shoulder('clamp(retroPower, 0., 1.)', '.17', '.3'))
+  shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', shoulder('clamp(retroPower, 0., 1.)', '.13', '.2'))
 }
 
 // How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m), and
 // what it leaves on every wall around (burstLight: no shadow, no cone).
 const KINDS = {
-  spark: { life: .45, peak: 26, angle: .45, reach: 12, after: .05 },
-  lance: { life: 1.3, peak: 90, angle: .17, reach: 46, after: .02 },
-  full: { life: 1.35, peak: 125, angle: .92, reach: 32, after: .3 },
-  big: { life: 1.35, peak: 85, angle: 1.25, reach: 30, after: 1.1 },
+  spark: { life: .45, peak: 22, angle: .45, reach: 12, after: .05 },
+  lance: { life: 1.3, peak: 60, angle: .17, reach: 46, after: .02 },
+  full: { life: 1.35, peak: 80, angle: .92, reach: 32, after: .3 },
+  big: { life: 1.35, peak: 62, angle: 1.25, reach: 30, after: 1.1 },
   other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
 // A palm held up: metres its light reaches, how it falls off, candela.

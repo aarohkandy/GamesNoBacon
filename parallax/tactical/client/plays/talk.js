@@ -102,6 +102,7 @@ export function create(ctx) {
     get next() { return over < 0 && call < CALLS.length ? CALLS[call][thrown.length] : null },
     get answered() { return answered },
     get dist() { return dist },
+    get bright() { return bright },
     get ghost() {
       if (over >= 0) return null
       return api.next === 'L' ? taughtLong ? null : 'fist' : taughtQuick ? null : 'fist'
@@ -149,6 +150,8 @@ export function create(ctx) {
           if (over < dt * 1.5) ring()
           if (over > 3.6 && !woke) {
             woke = true
+            // She steps out at your side to watch him in: never between you and the boat.
+            ctx.meet('Sena', { x: 7.4, z: -32.6 })
             ring()
             ctx.sound?.wake?.()
             ctx.setLampMask()

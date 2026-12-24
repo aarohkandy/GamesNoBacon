@@ -7,7 +7,7 @@ export const sites = [
 ]
 // The third coordinate turns each slot from team forward into a clear lane.
 export const spawns = {
-  a: [[-3, 29, 0], [-.5, 30, -5], [-5.5, 30, 20], [2.5, 30.5, 6], [-8, 31, 73]]
+  a: [[-3, 29, 0], [0, 31, -5], [-5.5, 30, 20], [2.2, 29.5, 6], [-7.5, 31, 73]]
     .map(([x, z, turn]) => ({ x, z, yaw: turn * Math.PI / 180 })),
   b: [[4, -29, 40], [1.5, -30, -50], [6.5, -30, 33], [-1, -31.5, -78], [9, -31, 28]]
     .map(([x, z, turn]) => ({ x, z, yaw: Math.PI + turn * Math.PI / 180 }))

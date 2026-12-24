@@ -155,6 +155,30 @@ function folds(w, h) {
   return c;
 }
 
+// The blank sheet and what lies over the ink are the same for every paper: 14,000 strokes, painted once a size.
+const blanks = new Map();
+function blank(w, h) {
+  if (!blanks.has(w)) blanks.set(w, {base:stock(w, h), over:folds(w, h)});
+  return blanks.get(w);
+}
+
+/** With the scene, behind its loading picture: the blank sheets are painted and the sheet's programs have something to
+    be built from (a sheet far under the floor, never seen), so that taking up a paper does not stop the picture. */
+export function warmPaper(scene) {
+  blank(1408, 1024);
+  blank(1024, 1300);
+  const map = new T.CanvasTexture(canvas(4, 4));
+  map.colorSpace = T.SRGBColorSpace;
+  const sample = new T.Mesh(new T.PlaneGeometry(.3, .2), new T.MeshStandardMaterial({
+    map, emissiveMap:map, emissive:0xffffff, emissiveIntensity:.2, color:0xc9c2b4, roughness:.86, side:T.DoubleSide,
+  }));
+  sample.receiveShadow = true;
+  const under = shade(.3, .2);
+  under.visible = sample.visible = false;
+  under.position.y = sample.position.y = -500;
+  scene.add(sample, under);
+}
+
 /** A sheet of this size with its two folds still in it, curled at two corners, its edge worn. */
 function leaf(width, height) {
   const g = new T.PlaneGeometry(width, height, 40, 48), p = g.attributes.position, r = noise(9);
@@ -209,7 +233,7 @@ export function readPaper(set, want, {camera, lens} = {}) {
   if (made) map = made.material.map;
   else {
     const w = wide ? 1408 : 1024, h = wide ? 1024 : 1300;
-    const page = canvas(w, h), g = page.getContext('2d'), base = stock(w, h), over = folds(w, h);
+    const page = canvas(w, h), g = page.getContext('2d'), {base, over} = blank(w, h);
     map = own(new T.CanvasTexture(page));
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 8;

@@ -130,6 +130,8 @@ const holds = {
 // and only moved and dimmed after.
 const lanterns = new Set(), lamped = new WeakSet();
 const LAMP = 1.4;
+// Where the player's own eye is, so that a mate waiting beside him can look round at him.
+const viewer = new THREE.Vector3(1e9, 0, 0);
 // The pools are one draw for all of them: a disc, bright in the middle and nothing at its edge.
 function lanternPools() {
   const radius = 0.95, disc = new THREE.RingGeometry(0, radius, 24, 4).rotateX(-Math.PI / 2);
@@ -159,6 +161,7 @@ function lampFor(scene) {
     before.call(this, renderer, drawn, camera, target);
     // The road's mirror looks from below: it keeps the choice made for the eye.
     if (/reflected/i.test(camera.name)) return;
+    viewer.copy(camera.position);
     let best = null, near = Infinity, count = 0;
     for (const flame of lanterns) {
       const lit = flame(scene);
@@ -502,6 +505,8 @@ export function createAthlete(team, createTagger, side) {
   const muzzle = new THREE.Vector3(0, 0, -1);
   // Where his eyes are: on the road going home, on the wire while planting, or wherever he likes.
   let watching = '', knelt = false;
+  // Before the round: whether he was waiting last frame, and the round of his habit already begun.
+  let waited = false, checked = -1;
   const locks = [0, 1].map(() => ({ at: new THREE.Vector3(), off: new THREE.Vector3(), held: false }));
   const dropped = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   const rest = new THREE.Vector3(0.45, 0.05, -0.15), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.7, Math.PI / 2));
@@ -590,10 +595,62 @@ export function createAthlete(team, createTagger, side) {
   function lay(angle, yaw) {
     return bow.setFromAxisAngle(_right.set(Math.cos(yaw), 0, -Math.sin(yaw)), angle);
   }
+  // The way ahead of a man at `angle`, in the space of the group that holds him.
+  const within = angle => angle - group.rotation.y;
+  // Where his eyes go. `gaze` is in world space: the kit turns his head after it.
+  function gazeAt(eyes, habit, beat, time, yaw) {
+    const at = group.getWorldPosition(gaze.position);
+    let turn = 0, far = 8, height = 1.5;
+    if (eyes === 'road') far = 2.5, height = 0;
+    else if (eyes === 'wire') {
+      // Head down to the work, with a look up now and then for whoever is coming.
+      const up = (time + rhythm) % 3.6 > 2.9;
+      far = up ? 8 : 0.55, height = up ? 1.3 : 0.25;
+    } else if (habit === 0) {
+      // down at the gun while his hands are busy with it
+      if (beat > 1 && beat < 3.6) far = 0.7, height = 0.85;
+      else turn = 0.4 * Math.sin(time * 0.5 + rhythm);
+    } else if (habit === 1) {
+      const east = viewer.x - at.x, south = viewer.z - at.z, away = Math.hypot(east, south);
+      const round = wrap(Math.atan2(-east, -south) - yaw);
+      if (beat > 2 && beat < 4.8 && away < 9 && Math.abs(round) < 1.9) {
+        // round to the man beside him, and two nods
+        turn = clamp(round, -1.2, 1.2), far = away;
+        height = viewer.y - at.y - ((beat > 3 && beat < 3.3) || (beat > 3.55 && beat < 3.85) ? 0.35 * away : 0);
+      } else turn = beat < 2 ? 0.1 : -0.7;
+    } else if (habit === 2) turn = 0.55 * Math.sin(time * 0.55 + rhythm), height = 1.15;
+    else if (beat < 3.2) far = 0.45, height = 1.2;
+    else turn = 0.6 * Math.sin(time * 0.4 + rhythm);
+    at.x -= Math.sin(yaw + turn) * far;
+    at.y += height;
+    at.z -= Math.cos(yaw + turn) * far;
+  }
+  // Both hands cupped before his mouth, rubbing one on the other.
+  function cupped(beat, yaw) {
+    const head = body.near.bones['Bip01 Head'].getWorldPosition(_b);
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+    const rub = 0.012 * Math.sin(beat * 13);
+    for (const [i, target] of [hand, other].entries()) {
+      const side = i ? -1 : 1;
+      target.position.set(head.x + fx * 0.15 + rx * 0.035 * side, head.y - 0.03 + rub * side, head.z + fz * 0.15 + rz * 0.035 * side);
+      along[i].set(-rx * 0.35 * side + fx * 0.15, 0.9, -rz * 0.35 * side + fz * 0.15).normalize();
+      palm[i].set(-rx * side - fx * 0.3, 0.1, -rz * side - fz * 0.3).normalize();
+    }
+  }
+  // The gun on its sling behind his right shoulder, muzzle up. A pistol goes in the pocket.
+  function sling() {
+    if (gun === 'pulse' || !current) { socket.visible = false; return; }
+    group.updateWorldMatrix(false, true);
+    group.worldToLocal(body.near.bones['Bip01 Spine2'].getWorldPosition(socket.position));
+    const f = within(facing);
+    socket.position.x += Math.sin(f) * 0.17 + Math.cos(f) * 0.13;
+    socket.position.z += Math.cos(f) * 0.17 - Math.sin(f) * 0.13;
+    socket.quaternion.setFromUnitVectors(muzzle, _a.set(Math.cos(f) * 0.12, 1, -Math.sin(f) * 0.12).normalize());
+  }
   function hang() {
     group.updateWorldMatrix(false, true);
     group.worldToLocal(body.near.bones['Bip01 R Hand'].getWorldPosition(socket.position));
-    socket.quaternion.setFromUnitVectors(muzzle, _a.set(-Math.sin(facing) * 0.25, -1, -Math.cos(facing) * 0.25).normalize());
+    socket.quaternion.setFromUnitVectors(muzzle, _a.set(-Math.sin(within(facing)) * 0.25, -1, -Math.cos(within(facing)) * 0.25).normalize());
     socket.position.sub(_b.fromArray(holds[gun].grip).applyQuaternion(socket.quaternion));
     socket.position.y -= 0.07;
   }
@@ -677,7 +734,17 @@ export function createAthlete(team, createTagger, side) {
     const yaw = state.yaw ?? group.rotation.y;
     const pitch = clamp(state.pitch ?? 0, -1.18, 1.18);
     fall = alive ? 0 : Math.min(1, fall + step * 1.7);
-    crouch = THREE.MathUtils.damp(crouch, state.crouch ? 1 : 0, 14, step);
+    // While the stores are open nobody can shoot. Each man waits his own way, so that no two side by
+    // side match: 0 looks to his magazine, 1 looks round and nods, 2 crouches and peers ahead,
+    // 3 slings his gun and blows into his hands. Looks only.
+    const lowered = alive && state.phase === 'buy';
+    const habit = lowered && speed < 0.2 ? (Number(state.id) || variant) % 4 : -1;
+    const own = time + rhythm * 3, beat = own % 7;
+    const blowing = habit === 3 && beat < 3.2;
+    // the round starts: hold the gun afresh, whatever he was doing with it
+    if (waited && !lowered) held = undefined;
+    waited = lowered;
+    crouch = THREE.MathUtils.damp(crouch, state.crouch || habit === 2 ? 1 : 0, habit === 2 ? 4 : 14, step);
     deploy = THREE.MathUtils.damp(deploy, alive && state.interact > 0 ? 1 : 0, 9, step);
     group.updateWorldMatrix(true, false);
     // He goes down on one knee at the wire. The kit drops the pose at the next clip played, so the
@@ -710,7 +777,7 @@ export function createAthlete(team, createTagger, side) {
     }
     // Going home: the gun hangs from one hand, muzzle down, and he looks at the road.
     const leaving = alive && state.action === 'Going home';
-    const wanted = current && alive && !leaving && !(deploy > 0.5) ? gun : null;
+    const wanted = current && alive && !leaving && !(deploy > 0.5) && habit !== 3 ? gun : null;
     if (wanted !== held) {
       if (wanted) near.hold(socket, 'right', holds[gun]);
       else near.hold(null, 'right');
@@ -733,21 +800,20 @@ export function createAthlete(team, createTagger, side) {
       sight.position.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
         .multiplyScalar(30).add(group.getWorldPosition(_b));
       sight.position.y += state.crouch ? 1.02 : 1.55;
-      if (held) near.aim(sight);
-      const eyes = leaving ? 'road' : kneeling ? 'wire' : '';
+      // No aim before the round: the kit then carries the gun low across the body.
+      if (held) near.aim(lowered ? null : sight);
+      const eyes = leaving ? 'road' : kneeling ? 'wire' : habit >= 0 ? 'wait' : '';
       if (eyes !== watching) {
         near.look(eyes ? gaze : null, 0.95);
         watching = eyes;
       }
-      if (eyes) {
-        // Head down to the work, with a look up now and then for whoever is coming.
-        const up = eyes === 'wire' && (time + rhythm) % 3.6 > 2.9;
-        const ahead = eyes === 'road' ? 2.5 : up ? 8 : 0.55;
-        group.localToWorld(gaze.position.set(-Math.sin(yaw) * ahead, up ? 1.3 : eyes === 'road' ? 0 : 0.25, -Math.cos(yaw) * ahead));
-      }
+      if (eyes) gazeAt(eyes, habit, beat, time, yaw);
       const reload = state.reload > 0;
       if (reload && !reloading && held) near.reload();
       reloading = reload;
+      // out comes the magazine, a look at it, home again and the bolt closed
+      const cycle = Math.floor(own / 7);
+      if (habit === 0 && held && beat > 1 && cycle !== checked) { near.reload(); checked = cycle; }
       if (fireAge < lastFire && fireAge < 0.1) near.fire();
       lastFire = fireAge;
       // Both hands work at the wire set on the ground before his right knee: one twists, one holds.
@@ -766,10 +832,12 @@ export function createAthlete(team, createTagger, side) {
           palm[i].set(inward * 0.45, -0.88, 0.1).applyQuaternion(_q).applyQuaternion(bow);
         }
       }
-      if (kneeling !== planting) {
-        near.reach('right', kneeling ? hand : null);
-        near.reach('left', kneeling ? other : null);
-        planting = kneeling;
+      if (blowing) cupped(beat, yaw);
+      const working = kneeling || blowing;
+      if (working !== planting) {
+        near.reach('right', working ? hand : null);
+        near.reach('left', working ? other : null);
+        planting = working;
       }
     }
     near.update(step);
@@ -794,6 +862,7 @@ export function createAthlete(team, createTagger, side) {
         if (held) socket.position.add(moved.applyQuaternion(group.getWorldQuaternion(_q).invert()));
       }
       socket.visible = true;
+      if (habit === 3) sling();
       // Straight ahead and straight back the kit's walk already keeps a foot still.
       holdFeet(body, locks, group.getWorldPosition(_a).y, speed > 0.25 && !staggered && (sideways || crouch > 0.5), step, facing);
     } else if (kneeling) {

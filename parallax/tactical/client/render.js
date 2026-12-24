@@ -304,18 +304,24 @@ export function createRenderer(canvas, quality, notify = _message => {}) {
         if (!o.visible && dark(o)) { o.visible = true; unhide.push(o) }
       })
       for (const o of parts) o.layers.mask = 0
-      const [least, long] = all ? [24, 90] : [8, 24]
+      // Behind a loading bar only the whole wait counts. In the night no single frame may be long, and one new
+      // material can take 40 ms, so there a bite may be a single object.
+      const [least, long, short] = all ? [24, 90, 45] : [1, 34, 21]
+      let t = performance.now()
       for (let i = 0, step = least; i < parts.length;) {
-        const batch = parts.slice(i, i + step), t = performance.now()
+        const batch = parts.slice(i, i + step)
+        if (all) t = performance.now()
         batch.forEach((o, k) => { o.layers.mask = masks[i + k] })
         shadows()
         draw(() => renderer.render(scene, camera))
         for (const o of batch) o.layers.mask = 0
         i += batch.length
-        const ms = performance.now() - t
-        step = ms > long ? Math.max(least, step >> 1) : ms < long / 2 ? Math.min(256, step * 2) : step
+        if (all) step = next(performance.now() - t)
         told(i / parts.length)
         await new Promise(resolve => requestAnimationFrame(resolve))
+        // From frame to frame, for much of the work is done by the graphics process after the call is back.
+        if (!all) { step = next(performance.now() - t); t = performance.now() }
+        function next(ms) { return ms > long ? Math.max(least, step >> 1) : ms < short ? Math.min(256, step * 2) : step }
       }
     } finally {
       parts.forEach((o, i) => { o.layers.mask = masks[i] })

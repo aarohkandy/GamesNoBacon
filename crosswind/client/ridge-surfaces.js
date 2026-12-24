@@ -380,6 +380,35 @@ export function ridgeSigns() {
     }
     for (let i=0;i<3200;i++) block(rnd()*496,rnd()*240,1+rnd()*1.6,1+rnd(),i%3?'#f1f5ff1c':'#0b12261c')
   })
+  // The departures boards over the hall's side doors: dark green, chalked up by hand, and
+  // the strike written across the morning cars.
+  for (const [site,way] of [['A','CABLEWAY'],['B','GALLERY']]) tile('departs'+site, 2.3, w => {
+    const chalk = '#e8e4d2', faint = '#b9bfae', hand = '"Chalkboard SE", "Segoe Print", "Comic Sans MS", cursive'
+    block(0,0,w,240,'#1d382c')
+    for (let i=0;i<500;i++) block(rnd()*w,rnd()*240,4+rnd()*30,1+rnd()*3,'#dfe4d40a')
+    text('DEPARTURES',w*.4,31,44,chalk,w*.68,serif)
+    g.strokeStyle=chalk
+    g.lineWidth=5
+    g.beginPath()
+    g.arc(w-52,42,30,0,Math.PI*2)
+    g.stroke()
+    text(site,w-52,43,44,chalk,50,serif)
+    block(18,62,w-36,3,faint)
+    for (const [i,[time,place]] of [['07.40',way],['09.15',way],['13.05','HARBOUR JN'],['16.30','SUMMIT']].entries()) {
+      const y=88+i*42
+      text(time,78,y,34,chalk,110,hand)
+      g.textAlign='left'
+      text(place,150,y,34,chalk,w-175,hand)
+      g.textAlign='center'
+      if (i<2) block(30,y-2+i*3,w-90,5,chalk)
+    }
+    g.save()
+    g.translate(w*.62,116)
+    g.rotate(-.16)
+    text('STRIKE',0,0,104,'#f4efe2',w*.7,hand)
+    block(-w*.3,48,w*.6,7,'#d8563c')
+    g.restore()
+  })
   // The pane shader reads the four rooms from the bottom row of the sheet.
   index = 28
   paintLodgeRooms(g, (key, paint) => tile(key, 496/240, paint), block, polygon)

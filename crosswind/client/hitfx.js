@@ -204,6 +204,7 @@ export function createHitFX(root = document.getElementById('hud')) {
 function capMaker() {
   const wool = new THREE.MeshStandardMaterial({ color: 0x3b3128, roughness: 1 })
   const band = new THREE.MeshStandardMaterial({ color: 0x1d1814, roughness: .8 })
+  const lining = new THREE.MeshStandardMaterial({ color: 0x8a7a62, roughness: .9 })
   const crown = new THREE.SphereGeometry(.14, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .5, 1.12)
   const under = new THREE.CircleGeometry(.14, 16).rotateX(Math.PI / 2).scale(1, 1, 1.12)
   const peak = new THREE.CylinderGeometry(.115, .115, .012, 14, 1, false, -Math.PI / 2, Math.PI).translate(0, .006, .105)
@@ -213,8 +214,8 @@ function capMaker() {
   const tall = new THREE.SphereGeometry(.14, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .72, 1.08).translate(0, .026, 0)
   const ring = new THREE.CylinderGeometry(.14, .14, .03, 16, 1, true).translate(0, .015, 0).scale(1, 1, 1.09)
   return company => company
-    ? new THREE.Group().add(new THREE.Mesh(tall, navy), new THREE.Mesh(ring, pale), new THREE.Mesh(under, band), new THREE.Mesh(peak, band))
-    : new THREE.Group().add(new THREE.Mesh(crown, wool), new THREE.Mesh(under, band), new THREE.Mesh(peak, wool))
+    ? new THREE.Group().add(new THREE.Mesh(tall, navy), new THREE.Mesh(ring, pale), new THREE.Mesh(under, lining), new THREE.Mesh(peak, band))
+    : new THREE.Group().add(new THREE.Mesh(crown, wool), new THREE.Mesh(under, lining), new THREE.Mesh(peak, wool))
 }
 
 // The struck man's cap: up and back off his head, tumbling to the cobbles.
@@ -258,7 +259,9 @@ export function createCapSpin(scene) {
       f.cap.position.y = f.floor
       if (f.velocity.y > -1.2) {
         f.resting = true
-        f.cap.rotation.set(0, f.cap.rotation.y, 0)
+        // Tipped on its peak with the lining half showing: lying flat it reads as a black disc.
+        f.cap.rotation.set(.75, f.cap.rotation.y, f.spin.z > 0 ? .3 : -.3)
+        f.cap.position.y = f.floor + .08
       } else {
         f.velocity.y *= -.28
         f.velocity.x *= .5

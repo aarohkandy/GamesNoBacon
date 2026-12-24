@@ -90,7 +90,7 @@ function skyLight(kit, set, setLamps) {
   });
   for (const c of [set.background, set.fog?.color]) if (c) colors.push([c, c.clone()]);
   for (const u of skies) for (const key of ['low', 'high']) u[key].night ??= u[key].value.clone();
-  const glows = ['bulb', 'farLight', 'glassLit'].map(n => kit.materials[n]).filter(Boolean).map(m => [m.color, m.color.clone()]);
+  const glows = ['bulb', 'farLight', 'glassLit', 'lampGlow', 'stormGlass'].map(n => kit.materials[n]).filter(Boolean).map(m => [m.color, m.color.clone()]);
   set.group.traverse(o => { if (o.isSpotLight) glows.push([o.color, o.color.clone()]); });
   return mode => {
     const sky = SKIES[mode];
