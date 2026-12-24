@@ -649,7 +649,8 @@ export function createFistDetector(options: FistOptions = {}) {
     const all = hands.filter(s => !hands.some(big => big !== s && s.S < cfg.twin * big.S &&
       Math.hypot(s.palm.x - big.palm.x, s.palm.y - big.palm.y) < 1.5 * big.S))
     const glimpses = (frame.seen ?? []).map(g => ({ x: g.x * aspect, y: g.y, S: g.size, fist: g.p[0], open: g.p[2], used: false }))
-      .filter(g => isHand(g, g.S, g.open >= cfg.netOpenBirth && g.open > 2 * g.fist))
+      // (the net's second look at a hand that counts stays with it)
+      .filter(g => all.some(s => far(s.palm, g) < 1.2 * Math.max(s.S, g.S)) || isHand(g, g.S, g.open >= cfg.netOpenBirth && g.open > 2 * g.fist))
     // a speck MediaPipe calls a hand and the net sees nothing at (a collar, a poster) must not take a hand's place
     if (frame.seen) for (let i = all.length - 1; i >= 0; i--) {
       const s = all[i]

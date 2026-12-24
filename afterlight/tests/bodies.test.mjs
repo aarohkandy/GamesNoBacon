@@ -5,9 +5,7 @@ import assert from 'node:assert/strict';
 import { run, act, pictures } from './bodies-run.mjs';
 
 // the script itself asks for empty hands here: the old man before he is given her lantern
-// pump-lots:2: Voss is told to sit in grief; her breathing alone is 1.3 to 3 cm in five seconds, and which depends on how many
-// pictures she was acted in before this one (the actors carry over), so it crossed the 1.5 cm line when lines were cut.
-const BY_SCRIPT = new Set(['idle returns:0 shot 0 old_man', 'frozen pump-lots:2 shot 0 ines']);
+const BY_SCRIPT = new Set(['idle returns:0 shot 0 old_man']);
 // ('for apart.js' is not a fault of the acting: film.js keeps bodies apart with film/apart.js)
 const KINDS = ['idle', 'clasped', 'same job', 'same pose', 'hand in a body', 'through the body', 'short', 'feet slide', 'frozen'];
 

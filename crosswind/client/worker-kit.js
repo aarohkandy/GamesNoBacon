@@ -1113,7 +1113,7 @@ function build(person, name, bones) {
   })
   kit.push(piece(sheet(corner), 0xffffff, nearest, p => 0.62 + 0.38 * Math.abs(Math.sin((p.x - middle) * 42 + p.y * 17)), dyedStrikers))
   // A broad band on each arm.
-  for (const side of ['L', 'R']) red(armband(person, side, over, 0.66, 0.11), null)
+  for (const side of ['L', 'R']) red(armband(person, side, over, 0.8, 0.085), null)
   return { cap, kit: mergeGeometries(kit), inverses: bones.map(bone => bone.matrixWorld.clone().invert()) }
 }
 

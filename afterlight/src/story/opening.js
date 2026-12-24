@@ -271,37 +271,42 @@ export const opening = [
   }),
 
   scene('rush', 2, 'A street of shoes', 'The hill stairs', '01:20', 'market', 'tension', [
+    ['Sil', 'Easy. Easy now. Take my arm.', 'sil'],
     ['Girl', 'That’s my dad under there. Why couldn’t you wait?'],
+    ['Mara', 'Everyone’s up. Keep climbing. Don’t look down.'],
   ], step('phone', 'Answer the city telephone', 'little'), {
     cue: 'door', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
-      'open | wide:stairs | townsfolk: rush-up-stairs, fear, >top | gates fold back ; sil: steady-old-woman, warm, >woman',
-      '0 | cu:girl | watchman: lie-with-broom-splint, grief, >roof ; girl: kneel-by-him, anger, >mara ; mara: stand-still, grief, >girl',
+      '0 | wide:stairs | townsfolk: rush-up-stairs, fear, >top | gates fold back ; sil: steady-old-woman, warm, >woman',
+      '1 | cu:girl | watchman: lie-with-broom-splint, grief, >roof ; girl: kneel-by-him, anger, >mara ; mara: stand-still, grief, >girl',
+      '2 | medium:mara | mara: push-people-up, fear, >stairs | among the drowned shoes a man hunts for a pair that match',
     ],
   }),
 
   scene('line', 2, 'Two abreast', 'The hill stairs', '01:20', 'market', 'hush', [
     ['Watchman', 'That’s the first lot clear. Now the roof.'],
+    ['Sil', 'Stall’s jammed the gate. We’ll fetch them with boats.', 'sil'],
     ['Watchman', 'Here. Supper. No, put your money away.'],
   ], step('phone', 'Answer the city telephone', 'little'), {
     goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       '0 | medium:watchman | families: file-up-two-abreast, worry, >stairs ; watchman: point-up-at-roof@.8, tired, >mara ; sil: wring-sleeve, tired, >watchman',
-      '0 | two:sil:mara | a floating stall wedges in the turnstiles ; sil: climb-toward-roof, worry, >roof',
-      '1 | insert:parcel | watchman: offer-wrapped-fish-over-rail, warm, >mara ; mara: take-it, warm, >watchman',
+      '1 | two:sil:mara | a floating stall wedges in the turnstiles ; sil: climb-toward-roof, worry, >roof',
+      '2 | insert:parcel | watchman: offer-wrapped-fish-over-rail, warm, >mara ; mara: take-it, warm, >watchman',
     ],
   }),
 
   scene('undertow', 2, 'An inch short', 'The hill stairs', '01:20', 'storm', 'storm', [
     ['Sil', 'Mara! Mara, take my hand!', 'sil'],
     ['Mara', 'I’m all right. The gate’s still locked.'],
+    ['Sil', 'Everyone up on the roof. Up!', 'sil'],
   ], step('phone', 'Answer the city telephone', 'little'), {
     cue: 'splash', goal: 'Get to your brother Teo. The sea wall breaks at two.',
     stage: [
       'open | underwater | the rope snaps up into the rafters; a sheet of water rolls her under a stall',
       '0 | low:sil | sil: reach-down-into-water, fear, >mara ; mara: grab-hand, fear, >sil | player holds: take her hand',
       '1 | cu:mara | mara: cough-hold-rail, fear, >gate',
-      '1 | wide:market | townsfolk: climb-onto-roof, fear, >water',
+      '2 | wide:market | townsfolk: climb-onto-roof, fear, >water',
     ],
   }),
 
@@ -376,6 +381,7 @@ export const opening = [
   }),
 
   scene('sixpence', 3, 'Eight years of fish', 'Director Voss’s desk', '01:25', 'order', 'warm', [
+    ['Mara', 'A woman fed your staff every Friday. Eight years. For one husband.'],
     ['Voss', 'Ten pounds. I’ll find the rest on Monday.', 'voss'],
     ['Mara', 'Give it here. I’ll take it to her myself.'],
   ], step('count', 'Look for the other bills', 'rent'), {
@@ -383,8 +389,8 @@ export const opening = [
     writing: ['ENVELOPE: NELL. TEN POUNDS.'],
     stage: [
       '0 | insert:bill | mara: lay-bill-on-desk, anger, >voss',
-      '0 | cu:voss | voss: open-petty-cash-drawer-count-notes, tired, >money',
-      '1 | two:voss:mara | mara: take-envelope, warm, >envelope ; voss: watch-her, worry, >mara',
+      '1 | cu:voss | voss: open-petty-cash-drawer-count-notes, tired, >money',
+      '2 | two:voss:mara | mara: take-envelope, warm, >envelope ; voss: watch-her, worry, >mara',
     ],
   }),
 
@@ -429,12 +435,14 @@ export const opening = [
 
   scene('name', 3, 'In her own words', 'Director Voss’s desk', '01:27', 'voss', 'tension', [
     ['Voss', 'Oda Venn. Pump fitter. Two children. A red pencil behind her ear.'],
+    ['Mara', 'I didn’t ask you to read me her file.', 'mara'],
     ['Voss', 'She slept on my sofa after double shifts. She burnt the arm with her cigarette.', 'order'],
   ], step('ask', 'Ask about tonight', 'authority'), {
     goal: 'Make Director Voss tell you why.',
     stage: [
       '0 | cu:voss | voss: square-papers-on-desk, tired, >pencil | she looks at the pencil behind Mara’s ear',
-      '1 | cu:voss | voss: touch-scorch-mark-on-sofa-arm, grief, >sofa',
+      '1 | cu:mara | mara: stand, anger, >voss',
+      '2 | cu:voss | voss: touch-scorch-mark-on-sofa-arm, grief, >sofa',
     ],
   }),
 
@@ -456,13 +464,14 @@ export const opening = [
 
   scene('signature', 4, 'Your name on it', 'Director Voss’s desk', '01:29', 'order', 'hush', [
     ['Voss', s => s.bonds.ines > 0 ? 'Call me tonight. Even just to ask what I’d do.' : 'Give it back after. I’ll scratch your name off.'],
+    ['Mara', s => s.bonds.ines > 0 ? 'I might. Keep your line open.' : 'No. Leave my name where it is.', 'mara'],
   ], step('board', 'Go to the switchboard', 'switch'), {
     goal: 'One place gets power. Choose by 1:30.',
     writing: ['KEY TAG: M. VENN'],
     stage: [
       '0 | insert:tag | mara: print-name-on-tag-off-the-wall, neutral, >tag ; voss: hands-behind, worry, >mara',
       '0 | two:voss:mara | voss: offer-hand, worry, >mara ; mara: hold-key, worry, >voss',
-      '0 | two:voss:mara | mara: bring-key-to-coat, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
+      '1 | two:voss:mara | mara: bring-key-to-coat, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
     ],
   }),
 

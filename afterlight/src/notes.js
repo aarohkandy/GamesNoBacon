@@ -76,12 +76,12 @@ function profiles(entries, state) {
   if (reached('archive') || reached('rent')) cast.push({
     key: 'ines', name: 'Director Voss', role: 'Runs the city', caption: 'Her office',
     bio: reached('number', 2) ? 'She can name the number we lost. Six hundred and eleven. She says the plaque is wrong.'
-      : reached('name', 2) ? 'Mum used to sleep on her sofa after a double shift. I never knew.'
+      : reached('name', 3) ? 'Mum used to sleep on her sofa after a double shift. I never knew.'
       : reached('rent') ? 'She signed both orders, nine years ago and tonight.'
       : 'She saw me coming before I could see her.',
     note: flags.key === true ? 'I signed for her authority key. My name belongs beside hers now.'
       : flags.key === false ? 'I left the key with her. This time she can keep the responsibility, too.'
-      : reached('sixpence') ? 'She found ten pounds for Nell. It took eight years.'
+      : reached('sixpence', 2) ? 'She found ten pounds for Nell. It took eight years.'
       : reached('backhand') ? 'She voided my receipt. A whole drawer of pink slips was waiting behind it.'
       : reached('advance-tag') ? 'She had tags ready for the men she expected to lose tonight.'
       : 'She told me to come straight to her office.',
@@ -119,8 +119,8 @@ function fieldRecord(entries, flags) {
       : answered ? 'Sil turned the six boats back. Her boat was on her own.'
       : lines.length >= 2 ? 'Sil backed us off the cable. I could feel the rope in my palms all the way to the market.'
       : 'Sil told me to pull the line tight. There was wire under the keel.');
-    if (id === 'rush' && lines.length >= 1) add('Market cleared', 'The bell opened the turnstiles. Everyone made it to the stairs.');
-    if ((id === 'line' && lines.length >= 2) || (id === 'undertow' && lines.length >= 2)) {
+    if (id === 'rush' && lines.length >= 3) add('Market cleared', 'The bell opened the turnstiles. Everyone made it to the stairs.');
+    if ((id === 'line' && lines.length >= 2) || (id === 'undertow' && lines.length >= 3)) {
       add('Market stranded', 'The turnstiles stayed blocked. People had to climb to the roof.');
     }
     if (id === 'archive') add('Returns tunnel', action?.id === 'empty'
@@ -130,9 +130,10 @@ function fieldRecord(entries, flags) {
     if (id === 'advance-tag') add('Teo’s intake tag', lines.length >= 3
       ? 'I signed all twelve tags. The fitters had permission to leave the pumps.'
       : 'The city had already made tags for the men it expected to lose tonight.');
-    if (id === 'sixpence') add('Nell Ward’s account', lines.length >= 2
+    if (id === 'sixpence') add('Nell Ward’s account', lines.length >= 3
       ? 'Ten pounds in an envelope for Nell. Voss promised the balance on Monday.'
-      : 'Voss offered ten pounds now and the rest on Monday.');
+      : lines.length >= 2 ? 'Voss offered ten pounds now and the rest on Monday.'
+      : 'Nell has fed the staff every Friday for eight years to get her husband’s light back.');
     if (id === 'backhand') add('Forged receipt', 'The last courier signed my name, so the light would not come out of his pay. Voss wrote “void” across the slip.');
     if (id === 'rent') add('Municipal vault', 'Voss signed the order nine years ago, and she signed tonight’s.');
     if (id === 'authority' && action) add('Authority key', flags.key
