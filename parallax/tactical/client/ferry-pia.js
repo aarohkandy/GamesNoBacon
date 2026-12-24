@@ -9,7 +9,7 @@ const SHORT = .85 // crew-body `short`: under her scale, a stride covers that mu
 /** @type {[string, number, number][]} */
 const GAITS = [['walk_slow', .891, .7], ['walk', 1.222, .95], ['walk_fast', 1.538, 1.7], ['run', 2.932, 3]]
 const TURN = 75 * Math.PI / 180 // from facing you to facing down the road
-const STEP = .45
+const STEP = .3
 // the arm: a little left of her chest and up at the lamps, the forefinger out
 const AIM = 40 * Math.PI / 180, UP = 15 * Math.PI / 180, FINGERS = [.5, 0, .85, .95, .95]
 
@@ -20,9 +20,11 @@ export function createFerryPia(p, { route, speed, eye, lamp, far }) {
   const S = (root.scale.x || 1) * SHORT
   const spot = route.at(-1), turned = Math.atan2(eye.x - spot.x, eye.z - spot.z) + TURN
   let way = [...route], walking = false, road = -1, back = false, stepped = 0, gazing = false, pointing = 0
-  const at = new Vector3(), dir = new Vector3(), gaze = new Vector3()
+  const at = new Vector3(), dir = new Vector3(), gaze = new Vector3(), you = new Vector3(eye.x, 1.55, eye.z)
   const goal = { position: new Vector3(), along: new Vector3(), palm: new Vector3(0, -1, 0), curl: FINGERS }
 
+  // the tin's forearm: as she cups it, and lifted toward her chin once she has it in one hand
+  const [upper, cupped] = p.pose.armL || [[.2, -.9, .45], [-.55, .1, .85]], lifted = [-.5, .42, .76]
   const [clip, made, most] = GAITS.find(g => speed <= g[2]) || GAITS.at(-1)
   const pace = Math.min(most, speed)
   const yaw = () => { dir.set(0, 0, 1).applyQuaternion(root.quaternion); return Math.atan2(dir.x, dir.z) }
@@ -61,6 +63,7 @@ export function createFerryPia(p, { route, speed, eye, lamp, far }) {
   function point(dt) {
     pointing = Math.min(1, pointing + dt / .4)
     p.pose.wR = 1 - pointing
+    p.pose.armL = [upper, cupped.map((v, i) => v + (lifted[i] - v) * pointing)]
     if (!kit) return
     const from = yaw() + AIM
     goal.along.set(Math.sin(from) * Math.cos(UP), Math.sin(UP), Math.cos(from) * Math.cos(UP))
@@ -88,7 +91,7 @@ export function createFerryPia(p, { route, speed, eye, lamp, far }) {
       head(yaw())
       if (road < 0) {
         if (walking || way.length) walk(dt)
-        face.look = gazing ? gaze.set(lamp.x, lamp.y, lamp.z) : undefined
+        face.look = gazing ? gaze.set(lamp.x, lamp.y, lamp.z) : walking ? undefined : you
       } else {
         const was = road
         road += dt
@@ -107,10 +110,11 @@ export function createFerryPia(p, { route, speed, eye, lamp, far }) {
         else if (road >= 6.5) {
           kit?.reach('right', null)
           p.pose.wR = Math.min(1, (p.pose.wR ?? 1) + dt / .5)
+          p.pose.armL = [upper, lifted.map((v, i) => v + (cupped[i] - v) * p.pose.wR)]
         }
-        // her eyes run down the road with the posts, then come back to you (crew-body finds the camera)
+        // her eyes run down the road with the posts, then come back to you
         const k = Math.min(1, road / 2)
-        face.look = back ? undefined : gaze.set(lamp.x + (far.x - lamp.x) * k, lamp.y, lamp.z + (far.z - lamp.z) * k)
+        face.look = back ? you : gaze.set(lamp.x + (far.x - lamp.x) * k, lamp.y, lamp.z + (far.z - lamp.z) * k)
         // her mouth moves for her line
         const said = road - 3.5
         face.mouth = said > 0 && said < 1.7 ? .06 + .3 * Math.abs(Math.sin(said * 11) * Math.sin(said * 4.3)) : 0

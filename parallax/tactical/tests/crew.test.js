@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { createCrew } from '../client/crew.js'
+import { createCrew, FIRST_FOE } from '../client/crew.js'
 import { flightTime } from '../client/flash.js'
 import { clearPath } from '../shared/physics.js'
 
@@ -306,4 +306,21 @@ test('whoever comes against you carries a cold lamp that dies under your light; 
   assert.ok(glows(), 'still lit while the light is on its way')
   run(crew, 1)
   assert.ok(!glows())
+})
+
+test('the first foe of each place is somebody else, and the same one after a restart', () => {
+  const crew = createCrew(new THREE.Scene())
+  const who = Object.entries(FIRST_FOE).map(([place, name]) => {
+    crew.open(place)
+    crew.reset()
+    crew.spawn('frightened', 3, -3)
+    crew.spawn('prybar', 0, -6)
+    crew.spawn('prybar', 1, -6)
+    const [, first, second] = crew.members()
+    assert.equal(first.body.who, name, place)
+    assert.notEqual(second.body.who, name, place)
+    crew.reset()
+    return name
+  })
+  assert.equal(new Set(who).size, who.length)
 })

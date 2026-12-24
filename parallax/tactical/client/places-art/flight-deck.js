@@ -264,6 +264,16 @@ export function build({ T, add, rod, rand, group, card }) {
     g.computeVertexNormals()
     return g
   }
+  // Set down on a bed at u along it: it follows the sag and the cup, so nothing shows through the canvas.
+  const laid = (g, u, up) => {
+    const p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + u, z = p.getZ(i)
+      p.setXYZ(i, x, Math.max(bed(x, z/broad(x)) + .008, bed(x, z/broad(x)) + up + p.getY(i)), z)
+    }
+    g.computeVertexNormals()
+    return g
+  }
   const still = []
   const paint = (geometry, colour) => still.push(tinted(geometry, colour))
   const line = (a, b, r, colour, sides = 5) => {
@@ -327,8 +337,8 @@ export function build({ T, add, rod, rand, group, card }) {
       const ring = out(s*(HALF + .2), RISE + .1, 0), post = out(s*(HALF + .34), 0, 0)
       post[1] = 0
       const top = [post[0], 1.9, post[2]]
-      for (let k = -3; k <= 3; k++) line(out(s*HALF*.985, bed(.985, k/3), k/3*broad(.985)), ring, .0055, 0xcdb890, 4)
-      line(ring, [top[0], top[1] - .12, top[2]], .013, 0xcdb890)
+      for (let k = -3; k <= 3; k++) line(out(s*HALF*.985, bed(.985, k/3), k/3*broad(.985)), ring, .0045, 0x8a7656, 4)
+      line(ring, [top[0], top[1] - .12, top[2]], .011, 0x8a7656)
       paint(new T.TorusGeometry(.03, .008, 6, 10).translate(...ring), 0x3a3430)
       // a ship's stanchion, black iron, with the hook the hammock hangs from
       line(post, top, .05, 0x1c1a1a, 10)
@@ -345,10 +355,10 @@ export function build({ T, add, rod, rand, group, card }) {
     const cover = mesh(drape(T, ASSUMED, n*2.3 + 1, b.blanket, b.band, side), cradle)
     if (b.who) cover.userData.live = true // takes the sleeper's shape once they load: no bake can fit it
     // A rolled coat under the head.
-    paint(heaped(new T.SphereGeometry(1, 22, 16), n*3.7, .17, [.15, .065, .24]).rotateY((n % 3 - 1)*.18).translate(.73, bed(.72, 0) + .062, .012*(n % 5 - 2)).rotateY(yaw).translate(x, y, z), [0xbdb6a4, 0xa8a898, 0xc4b496][n % 3])
+    paint(laid(heaped(new T.SphereGeometry(1, 22, 16), n*3.7, .17, [.13, .07, .19]).rotateY((n % 3 - 1)*.18), .72, .066).rotateY(yaw).translate(x, y, z), [0x938c7c, 0x848478, 0x9a8c74][n % 3])
     if (!b.who) {
       // Turned away: only the hair over the edge of the blanket.
-      paint(heaped(new T.SphereGeometry(1, 30, 22), n*5.1, .14, [.127, .106, .115], 4).translate(.56, bed(.56, 0) + .14, 0).rotateY(yaw).translate(x, y, z), [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4])
+      paint(laid(heaped(new T.SphereGeometry(1, 30, 22), n*5.1, .14, [.127, .106, .115], 4), .56, .14).rotateY(yaw).translate(x, y, z), [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4])
       if (b.arm) paint(new T.CapsuleGeometry(.03, .24, 4, 8).rotateZ(.25).translate(.1, .12, (b.arm || 1)*(WIDE + .02)).rotateY(yaw).translate(x, y, z), 0xb08060)
     }
     if (b.boots) {
@@ -383,8 +393,16 @@ export function build({ T, add, rod, rand, group, card }) {
   const lantern = ([x, y, z]) => {
     // on an upturned crate, or on the planks
     if (y > .3) {
-      paint(new T.BoxGeometry(.24, y - .03, .24).translate(x, (y - .03)/2, z), 0x5a3c24)
-      paint(new T.BoxGeometry(.27, .03, .27).translate(x, y - .015, z), 0x7a5432)
+      // a slatted crate, open between the boards, knocked together and none of them quite straight
+      const turn = lumpy(x*5, z*3)*.3, high = y - .03
+      const board = (bx, by, bz, w, h, d, tint, lean = 0) => paint(new T.BoxGeometry(w, h, d).rotateZ(lean).translate(bx, by, bz).rotateY(turn).translate(x, 0, z), tint)
+      for (const sx of [-.115, .115]) for (const sz of [-.115, .115]) board(sx, high/2, sz, .028, high, .028, 0x3a2818)
+      const rows = Math.max(2, Math.round(high/.11))
+      for (let i = 0; i < rows; i++) for (const [s, along] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
+        const h = high/rows*.66, at = (i + .5)*high/rows, lean = .05*lumpy(i*3 + s, along + x), tint = [0x6a4a2c, 0x5a3c24, 0x75563a][(i + along + (s > 0 ? 1 : 0)) % 3]
+        if (along) board(s*.132, at, 0, .012, h, .26, tint); else board(0, at, s*.132, .26, h, .012, tint, lean)
+      }
+      for (let i = 0; i < 3; i++) board((i - 1)*.092, y - .016, 0, .084, .02, .275 - .012*(i % 2), [0x7a5432, 0x6a4a2c, 0x80603c][i])
     }
     const first = still.length
     hurricane(x, y, z)

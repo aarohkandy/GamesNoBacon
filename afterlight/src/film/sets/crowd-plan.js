@@ -18,7 +18,7 @@ const PI = Math.PI;
 // A place is either {at, yaw} or {route:[[x, z, wait, face?]...], speed}. face: the way they turn while waiting.
 // reach: {left|right: [x, y, z]} in the set, or {carry:...} handled by crowd.js. cue: a gesture of the shared cast.
 // Few people, most of them left in the dark (shade: how much light falls on them); the three nearest at work
-// (job: 'push' at the gate, 'lift' a child out of the water, 'haul' the bedding). Heads are their own: no hoods.
+// (job: 'push' at the gate, 'lift' a hamper of stock clear of the water, 'haul' the bedding). Heads are their own: no hoods.
 export const FOLK = [
   {id:'gate', body:'striker_1', lod:'near', size:1, coat:'slate', head:'none', load:'none', job:'push', shade:.8,
     flood:{at:[-.95, -3], yaw:PI, cue:'nervous', reach:{left:[-1.15, 1.3, -3.69], right:[-.75, 1.34, -3.69]}},
@@ -28,10 +28,10 @@ export const FOLK = [
   {id:'tall', body:'crew_3', size:1.07, coat:'charcoal', head:'none', load:'sack', shade:.3,
     flood:{at:[1.22, -3.32], yaw:PI - .2, cue:'nervous'},
     calm:{at:[.82, -2.7], yaw:-PI / 2, cue:'talk', reach:{left:[.48, .86, -2.58], right:[.48, .86, -2.84]}}},
-  // the child is swung up out of the water onto her chest
+  // heaving a hamper of stock up out of the water
   {id:'lifts', body:'townsfolk_6', lod:'near', size:1, coat:'bottle', head:'none', load:'none', job:'lift', shade:.85,
-    flood:{at:[.3, -1.9], yaw:-.9, cue:'wait', rise:.3},
-    wedged:{at:[.45, -1.85], yaw:.5, cue:'wait', rise:.3},
+    flood:{at:[1.46, -2.5], yaw:-.75, cue:'wait'},
+    wedged:{at:[1.45, -2.3], yaw:-.75, cue:'wait'},
     calm:{at:[-.75, -3.3], yaw:PI, cue:'wait'}},
   {id:'old', body:'striker_4', size:.9, bent:.32, coat:'brown', head:'none', load:'basket', shade:.4,
     flood:{at:[-1.5, -2.15], yaw:PI + .35, cue:'nervous'},
@@ -42,7 +42,7 @@ export const FOLK = [
     calm:{route:[[2.5, -.1, 9, PI], [2.3, -1.6, 0], [1.95, -1.95, 11, -2.2], [2.3, -1.6, 0]], speed:.5, cue:'wait'}},
   // hauling the bedding toward the stairs and back for more
   {id:'past', body:'townsfolk_5', lod:'near', size:1, bent:.14, coat:'navy', head:'none', load:'none', job:'haul', shade:.85,
-    flood:{route:[[1.25, -2.65, 1.2], [1.6, -2.3, 1.5]], speed:.5, cue:'nervous'},
+    flood:{route:[[-.25, -1.85, 1.5], [.2, -2.3, 1.2]], speed:.5, cue:'nervous'},
     calm:{route:[[2.42, 1.15, 8, -PI / 2], [2.42, 4.4, 6, PI]], speed:.6, cue:'wait'}},
   // seen at the edge: looking back over the market toward the water
   {id:'calls', body:'townsfolk_2', lod:'near', size:.99, coat:'teal', head:'none', load:'basket', shade:.45,
@@ -53,11 +53,9 @@ export const FOLK = [
     flood:{at:[4.2, .35], yaw:PI / 2 + .3, cue:'wait'}, calm:{at:[4.2, .35], yaw:PI / 2 + .3, cue:'wait'}},
 ];
 
-// Children are carried: `on` is who has them.
-export const CHILDREN = [
-  {id:'handed', on:'lifts', body:'townsfolk_1', size:.5, coat:'tan', head:'none', load:'none', shade:.8,
-    flood:{seat:[0, 1.15, .34]}, calm:{seat:[.2, 1.02, .2]}},
-];
+// Children are carried: `on` is who has them. None here: the cast has no child's body, and a grown one made
+// small reads as a doll this near.
+export const CHILDREN = [];
 
 /** Scenes where the watchman has folded the gates back: nobody can push at them. */
 const OPEN = new Set(['rush', 'line']);

@@ -30,9 +30,11 @@ export const FIST = {
   // The palm: an open hand resting on something it can hit (options.targets) sends its light there, and goes on
   // sending it, one shot a beat, until the hand closes, drops or leaves. Lengths are the player's own hand sizes
   // (wrist to knuckle), so it is the same near and far.
-  lockMs: 450, beatMs: 800, lockReach: .85, lockSpeed: 1.2,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
+  lockMs: 550, beatMs: 800, lockReach: .85, lockSpeed: 1.2,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
   lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
-  lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  lockOpen: 1.5, lockTilt: 20,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  // A palm that leans more, up to tiltMax, is not ignored: close (hand sizes) to what it is on, it counts at tiltRate.
+  tiltMax: 35, tiltRate: .3, leanReach: .6,
   lockY: .8,                                 // palm height it may rest at
   // The beat goes on only while the palm stays put. Once that is broken, the same thing is shot again from the same
   // place only after rearmMs, or at once if the hand has moved lockLeave hand sizes, closed or dropped.
@@ -42,7 +44,11 @@ export const FIST = {
   lockFacing: .85,
   speedWindow: 200,                          // ms over which a palm's speed is taken
   riseMs: 250,                               // how far ahead a fast hand is looked for after a short loss
-  lockMisses: 8,                             // this many frames in a row off it and the gather starts over
+  // A gather once begun remembers. Frames where the hand is lost, turned or half read count with the rest for up to
+  // holdGather ms after the last good one, so long as cleanShare of the frames MediaPipe did see were good. A palm
+  // turned as far as stickFacing still adds, at stickRate.
+  holdGather: 600, cleanShare: .5, stickFacing: .6, stickRate: .5,
+  lowOn: .9,           // over a target, or gathering, a palm is only "lowered" below here
   // The squeeze: a fist held this long and opened again makes the palm's next shot the big one; longer, wider.
   squeezeMs: 450, bigMs: 1300, squeezeKeep: 1800,
   // The reach: where a thing wants giving, an open hand resting on it gives: nothing for reachMs, then open
@@ -63,6 +69,9 @@ export const FIST = {
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
   netBlock: .35,               // two shapes the net is this sure of, before the face, are two hands: enough for the block
   netFist: .45, netOpen: .3,  // this sure, and it is a fist, or an open hand
+  netShut: .6,                 // this sure before a gathering hand MediaPipe lost counts as closed
+  netOpenBirth: .35,           // a raised open hand only the net sees, on a target, is a hand (a dark room)
+  netKeep: 1000,               // ms after MediaPipe last saw a hand that the net's open reading still follows it
   netBirth: .45,               // this sure of a fist (and twice as sure as of anything else) starts a hand MediaPipe never saw
   netSpeck: .075,              // MediaPipe hands smaller than this that the net sees nothing at are not hands
   netOver: .5,                // this sure of a fist, it outvotes a half-open reading of the same hand
@@ -255,7 +264,7 @@ function createTrack(side: Side, cfg: FistConfig) {
     fist: [] as number[], fistS: 0, fistSpot: { x: 0, y: 0, S: 1 }, opened: 0,  // the armed fist and its opening
     armedAt: -1, limboAt: -1,
     // the palm: when it started gathering for the next shot, and on what
-    lockFrom: -1, lockSeen: 0, lockOnAt: -1, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
+    lockFrom: -1, palmAt: 0, lockBad: 0, lockSeen: 0, lockOnAt: -1, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
     spent: null as { x: number; y: number; t: number; on: Aim } | null,      // where this hand last fired from, at what
     // open and raised: holding light, since when
     upFrom: -1, shut: 0, wait: 1,
@@ -348,6 +357,7 @@ export function createFistDetector(options: FistOptions = {}) {
     // the palm gathers again for the next beat
     track.lockFrom = t + cfg.beatMs - cfg.lockMs
     track.lockSeen = 3
+    track.lockBad = 0
     track.lockMiss = 0
   }
 
@@ -367,20 +377,29 @@ export function createFistDetector(options: FistOptions = {}) {
    *  resting on someone to be given light it gives. A gap of lockGap is bridged with the last reading. */
   function palm(track: Track, t: number) {
     const seen = track.seen!
-    if (t - track.t > cfg.lockGap) { track.lockFrom = track.upFrom = track.reachFrom = -1; return }
+    if (track.lockFrom >= 0 && t - track.lockOnAt > cfg.holdGather) track.lockFrom = -1
+    if (t - track.t > cfg.lockGap) {
+      track.upFrom = track.reachFrom = -1
+      if (t - track.t > cfg.holdGather) track.lockFrom = -1
+      return
+    }
     if (track.t !== t) return
     const th = thresholds()
+    const dt = Math.max(0, t - (track.palmAt || t))
+    track.palmAt = t
+    const low = track.lockFrom >= 0 || under(track.spot.x, track.spot.y, seen.S, track.aspect, cfg.lockReach) ? cfg.lowOn : cfg.loweredY
+    const floor = Math.max(cfg.lockY, low)
     // open and raised: two frames of a closed hand end it, one odd frame does not
-    if (seen.o < th.closed || seen.palm.y > cfg.loweredY || track.armedAt >= 0) {
+    if (seen.o < th.closed || seen.palm.y > low || track.armedAt >= 0) {
       if (++track.shut >= 2 || track.armedAt >= 0) { track.upFrom = track.lockFrom = track.reachFrom = -1; track.spent = null; return }
     } else track.shut = 0
     if (track.upFrom < 0) {
-      if (!(seen.o >= cfg.lockOpen && seen.palm.y < cfg.lockY)) return
+      if (!(seen.o >= cfg.lockOpen && seen.palm.y < floor)) return
       track.upFrom = t
     }
     const x = track.spot.x, y = track.spot.y, S = seen.S
     const resting = track.speed === Infinity || track.speed * track.aspect / S <= cfg.lockSpeed
-    const open = seen.o >= cfg.lockOpen && seen.palm.y < cfg.lockY && !blocking
+    const open = seen.o >= cfg.lockOpen && seen.palm.y < floor && !blocking
     const receiving = open && !!options.receiver?.(track.aim), everywhere = receiving && anywhere()
 
     // the reach: a hand held to something that takes light. It catches what flies at it and gives what is asked.
@@ -396,7 +415,8 @@ export function createFistDetector(options: FistOptions = {}) {
     } else track.reachFrom = -1
 
     const on = open && (!receiving || everywhere) ? under(x, y, S, track.aspect, cfg.lockReach * (track.lockFrom >= 0 ? 1.3 : 1)) : null
-    const upright = seen.blind || seen.tilt <= cfg.lockTilt
+    const square = seen.blind || seen.tilt <= cfg.lockTilt
+    const upright = square || seen.tilt <= cfg.tiltMax && !!under(x, y, S, track.aspect, cfg.leanReach)
     const was = track.spent
     if (was && Math.hypot(x - was.x, y - was.y) > cfg.lockLeave * S) track.spent = null
     // (a beat already running is not stopped by this)
@@ -404,19 +424,23 @@ export function createFistDetector(options: FistOptions = {}) {
     // A long gather, once begun, asks only that the open palm stays on it: stillness for a second and a half is
     // more than a hand has in a dim room.
     const long = track.lockFrom >= 0 && !!track.lockOn?.gather
-    if (on && (long || resting && upright) && !done && !track.held && seen.facing >= cfg.lockFacing) {
-      if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = 0 }
+    // how much this frame counts: all of it square and upright, part of it turned or leaning
+    const q = (long || square ? 1 : cfg.tiltRate) *
+      (seen.facing >= cfg.lockFacing ? 1 : track.lockFrom >= 0 && seen.facing >= cfg.stickFacing ? cfg.stickRate : 0)
+    if (on && (long || resting && upright) && !done && !track.held && q > 0) {
+      if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = track.lockBad = 0 }
+      else track.lockFrom += dt * (1 - q)
       track.lockSeen++
       track.lockMiss = 0
       track.lockOnAt = t
       track.lockOn = on
-    // one odd frame decides nothing, two do (a long gather: lockGap of them)
     } else if (track.lockFrom >= 0) {
+      // not a good frame: it goes on counting until holdGather has passed without one (the top of this function)
       track.lockMiss++
-      if (long ? t - track.lockOnAt > cfg.lockGap : track.lockMiss >= cfg.lockMisses) track.lockFrom = -1
+      if (!seen.blind) track.lockBad++
     }
     const wait = track.wait = track.lockOn?.gather ? track.lockOn.gather * 1000 : everywhere ? cfg.longMs : cfg.lockMs
-    if (track.lockFrom < 0 || track.lockMiss || track.lockSeen < 3 || t - track.lockFrom < wait) return
+    if (track.lockFrom < 0 || track.lockMiss || track.lockSeen < 3 || track.lockSeen < cfg.cleanShare * (track.lockSeen + track.lockBad) || t - track.lockFrom < wait) return
     shoot(track, everywhere ? TIERS.lance.min + .2 : TIERS.lance.min, track.lockOn!, t)
   }
 
@@ -661,9 +685,11 @@ export function createFistDetector(options: FistOptions = {}) {
       // unarmed, only a fist is worth holding on to: anything else the net says there is a shape, not this hand
       // (and an open one that is gathering its light)
       if (track.armedAt < 0 && !two.includes(best) && !(best.fist >= cfg.netFist && best.fist > best.open) &&
-        !(track.upFrom >= 0 && best.open >= cfg.netOpen && best.open > best.fist)) continue
+        !((track.upFrom >= 0 || track.lockFrom >= 0 || t - track.realAt < cfg.netKeep) && best.open >= cfg.netOpen && best.open > best.fist)) continue
       best.used = true
-      const o = best.fist >= cfg.netFist && best.fist > best.open ? th.closed - .25
+      // (a gathering hand is closed only when the net is surer of it: in the dark it calls open palms fists)
+      const shut = best.fist >= (track.lockFrom >= 0 ? cfg.netShut : cfg.netFist) && best.fist > best.open
+      const o = shut ? th.closed - .25 : track.lockFrom >= 0 ? th.open + .3
         : best.open >= cfg.netOpen && best.open > best.fist ? th.open + .3 : (th.closed + th.open) / 2
       lost.push([side, guess(best.x, best.y, last.S, o)])
     }
@@ -702,9 +728,15 @@ export function createFistDetector(options: FistOptions = {}) {
     // and a fist MediaPipe never found at all (a dim room, knuckles first)
     for (const g of glimpses) {
       // only a raised one: resting hands in a lap read half closed, and must not take a side's name
-      if (g.used || !two.includes(g) && (g.y >= cfg.raisedY || g.fist < cfg.netBirth || g.fist <= 2 * g.open)) continue
+      // an open hand on something to hit: the game knows what is there, so the net's word is enough
+      const palm = g.y < cfg.raisedY && g.open >= cfg.netOpenBirth && g.open > 2 * g.fist && !!under(aspect - g.x, g.y, g.S, aspect, cfg.lockReach)
+      if (g.used || !two.includes(g) && !palm && (g.y >= cfg.raisedY || g.fist < cfg.netBirth || g.fist <= 2 * g.open)) continue
       // (hands held up to block are close together)
       if ([...matched.values()].some(m => Math.hypot(m.palm.x - g.x, m.palm.y - g.y) < (two.includes(g) ? .8 : 1.5) * Math.max(m.S, g.S))) continue
+      // near a hand that is missing this frame it is that hand, not a second one
+      const gone = palm && (['left', 'right'] as const).find(k => !matched.has(k) && tracks[k]?.seen &&
+        Math.hypot(tracks[k]!.seen!.palm.x - g.x, tracks[k]!.seen!.palm.y - g.y) < cfg.returnArmed * tracks[k]!.seen!.S)
+      if (gone) { matched.set(gone, guess(g.x, g.y, g.S, th.open + .3)); continue }
       const home: Side = 1 - g.x / aspect < .5 ? 'left' : 'right', away: Side = home === 'left' ? 'right' : 'left'
       const side = !tracks[home] ? home : !tracks[away] ? away : null
       if (!side) continue

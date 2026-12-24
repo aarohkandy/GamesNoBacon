@@ -13,12 +13,6 @@ const burlap = [0x9ea092, 0x7a7e70, 0xb0b0a2, 0x6c705f, 0x8a887a]
 const timber = [0xffffff, 0xe0d6c4, 0xb9ad9a, 0x968b7c, 0xf0ddb8]
 const paints = { green: 0x58705f, oxblood: 0x7c3d30, ochre: 0xa98a4c, blue: 0x55687c, cream: 0xc6b996, black: 0x2e2c29 }
 
-// What each face shows, west box to east: [south face, north face].
-const layouts = {
-  south: [['doors', 'crates'], ['bench', 'cart'], ['cart', 'doors']],
-  north: [['cart', 'bench'], ['doors', 'crates'], ['bench', 'doors']]
-}
-
 // The flag's: a plain red with no sacking photograph over it, which turned it brown. It stirs slowly in the
 // vertex shader, the pole edge still.
 function flagCloth() {
@@ -39,7 +33,7 @@ export function materials(atlas) {
   if (shared) return shared
   const wood = scannedMaterial('timber', { vertexColors: true, roughness: .95 })
   wood.color.setRGB(2.1, 2.7, 3.3)
-  const paint = dressMaterial('painted_plaster_wall', { gain: 1.3, roughness: .68 })
+  const paint = dressMaterial('painted_plaster_wall', { gain: 1.05, roughness: .9 })
   paint.normalMap = scanMaps('timber').normalMap
   const iron = scannedMaterial('rust', { vertexColors: true, roughness: .7 })
   iron.side = THREE.DoubleSide
@@ -283,98 +277,191 @@ export function kit(b, world) {
   return { board, rod, rope, wheel, cart, door, bench, sleeper, corrugated, tarp, placard, flag, crate, sacks }
 }
 
-// Behind the big pieces: a different heap in every stretch, never a hole.
-function fill(b, k, w, h) {
-  const { rand, pick } = b
-  // The bottom courses lap a finger past the corners, so no slit opens there.
-  for (let course = 0; course < 3; course++) k.sacks(-w / 2 - .03, w / 2 + .03, course * .27, .07, .3, .38, course % 2 ? .55 : .7)
-  const n = Math.max(1, Math.round(w / .85))
-  const first = Math.floor(rand() * 4)
-  for (let i = 0; i < n; i++) {
-    const span = w / n, u = -w / 2 + (i + .5) * span, kind = (first + i) % 4, base = .76
-    if (kind === 0) {
-      for (let x = u - span / 2; x < u + span / 2 - .05; x += .175) {
-        const tall = h - base - .02 - rand() * .08
-        k.board('wood', x + .085, base + tall / 2, .13 + rand() * .06, tall, .165, .035, PI / 2 + (rand() - .5) * .05, pick(timber))
-      }
-      k.board('wood', u, base + (h - base) * (.3 + rand() * .4), .08, span, .13, .035, (rand() - .5) * .22, pick(timber))
-    } else if (kind === 1) {
-      let y = base
-      while (y < h - .12) {
-        let tall = Math.min(.42 + rand() * .3, h - y)
-        if (h - y - tall < .3) tall = h - y
-        const wide = span * (.82 + rand() * .17)
-        // The outermost cases stand flush with the corner of the box.
-        const slide = i === 0 ? -.5 : i === n - 1 ? .5 : rand() - .5
-        k.crate(u + slide * (span - wide), y, .08 + rand() * .07, [wide, tall - .012, .42])
-        y += tall
-      }
-    } else if (kind === 2) {
-      k.corrugated(u, (base + h) / 2 - .01, .1, span + .04, h - base - .02, (rand() - .5) * .03, pick([0x8c9088, 0xb08a68, 0x76807a]))
-      k.board('wood', u + (rand() - .5) * .3, (base + h) / 2, .045, h - base + .05, .11, .03, PI / 2 + (rand() - .5) * .5, pick(timber))
-    } else {
-      for (let y = base; y < h - .1;) {
-        const tall = h - y < .55 ? h - y : .27
-        k.sacks(u - span / 2 - .03, u + span / 2 + .03, y, .1, tall, .34, .55)
-        y += tall
-      }
+// Filled sacks, wet at the foot and darker the further they sit back in the heap.
+function bagTint(rand, y, depth) {
+  const k = (.66 + .34 * Math.min(1, y / .8)) * (1 - .9 * Math.max(0, depth - .04)) * (.82 + .3 * rand())
+  return new THREE.Color(burlap[Math.floor(rand() * burlap.length)]).multiplyScalar(k).getHex()
+}
+
+// A plank, pole or sleeper between two points of a face: [u, y, depth into it].
+function strut(b, world, mat, from, to, wide, thick, tint) {
+  const a = new THREE.Vector3(from[0], from[1], -from[2]), c = new THREE.Vector3(to[0], to[1], -to[2])
+  const along = c.clone().sub(a), length = along.length()
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), along.normalize())
+  b.add(mat, new RoundedBoxGeometry(length, wide, thick, 1, Math.min(.012, thick / 3)), world,
+    new THREE.Matrix4().compose(a.add(c).multiplyScalar(.5), turn, new THREE.Vector3(1, 1, 1)), tint)
+}
+
+// A cask of bulged staves and three rusted hoops, its own frame: standing on y = 0.
+function cask(b, world, matrix) {
+  const profile = [[.235, 0], [.29, .18], [.31, .4], [.29, .62], [.235, .8]].map(([r, y]) => new THREE.Vector2(r, y - .4))
+  for (let i = 0; i < 17; i++) {
+    b.add('wood', new THREE.LatheGeometry(profile, 1, i * Math.PI * 2 / 17, Math.PI * 2 / 17 - .025), world, matrix,
+      new THREE.Color(b.pick(timber)).multiplyScalar(.55 + .35 * b.rand()), { flat: 1 })
+  }
+  for (const [y, r] of [[-.34, .256], [-.14, .305], [.14, .305], [.34, .256]]) {
+    b.add('iron', new THREE.TorusGeometry(r, .011, 4, 34), world, matrix.clone().multiply(b.at(0, y, 0, Math.PI / 2)), 0x6e665c, { flat: 1 })
+  }
+  for (const y of [-.375, .375]) b.add('wood', new THREE.CircleGeometry(.235, 17), world, matrix.clone().multiply(b.at(0, y, 0, y < 0 ? Math.PI / 2 : -Math.PI / 2)), 0x6a5a48, { flat: 1 })
+}
+
+/**
+ * Behind the big pieces: a heap, not a wall. Sacks mound high in one place and slump low in the next,
+ * each course sitting a little back from the one under it; over them cases, sheet iron and boards as
+ * they were thrown; a ragged course of sacks along the crown. Returns nothing: it only fills.
+ */
+function heap(b, k, world, w, h, gaps = []) {
+  // How far the heap stands back to leave a named thing its place.
+  const back = (u, y) => gaps.some(([from, to, top]) => u > from && u < to && y < top) ? .24 : 0
+  const { rand, pick, scan } = b
+  const phase = rand() * 6.3, mound = u => .62 + .36 * Math.sin(u * 2.1 + phase) + .2 * Math.sin(u * 4.7 + phase * 2)
+  for (let course = 0, y = 0; course < 5; course++, y += .24) {
+    for (let u = -w / 2 + .04; u < w / 2 - .12;) {
+      const len = Math.min(.45 + rand() * .45, w / 2 - .04 - u)
+      const mid = u + len / 2
+      u += len * (.9 + rand() * .08)
+      if (course > 1 && y > mound(mid)) continue
+      // Nothing stands out past the face by more than a few fingers.
+      const depth = Math.max(0, .015 + course * .045 + (rand() - .5) * .13) + back(mid, y)
+      scan('bag', world, mid, Math.max(0, y - .02 + (course ? (rand() - .5) * .07 : 0)), depth, [len, .25 + rand() * .11, .34 + rand() * .1],
+        bagTint(rand, y, depth), (rand() - .5) * (course ? .34 : .08), (rand() - .5) * .3)
     }
+  }
+  // Freight and iron on the mound, none square to the street or to its neighbour.
+  for (let u = -w / 2; u < w / 2 - .2;) {
+    const span = Math.min(.55 + rand() * .55, w / 2 - u), mid = u + span / 2
+    u += span
+    let y = Math.max(.5, mound(mid) - .06)
+    while (y < h - .42) {
+      const tall = Math.min(.34 + rand() * .42, h - .2 - y), yaw = (rand() - .5) * .3, roll = (rand() - .5) * .42
+      // A case turned askew sits further in, so its near corner does not stand out of the heap.
+      const depth = .07 + Math.abs(yaw) * span * .5 + rand() * .14 + back(mid, y)
+      if (rand() < .72) {
+        const kind = span > .95 ? rand() < .2 ? 'ammo' : 'long' : rand() < .3 ? 'case' : 'chest'
+        // Kept inside the box's own width: the neighbour's face may sit further back.
+        const wide = span * (.76 + rand() * .2), room = Math.max(0, w / 2 - wide / 2 - Math.abs(roll) * tall * .7)
+        scan(kind, world, Math.max(-room, Math.min(room, mid + (rand() - .5) * .16)), y, depth, [wide, tall, .38],
+          new THREE.Color(pick(timber)).multiplyScalar(.5 + rand() * .42).getHex(), roll, yaw)
+      } else if (rand() < .55) {
+        k.corrugated(Math.max(-w / 2 + span / 2 + .1, Math.min(w / 2 - span / 2 - .1, mid)), y + tall / 2, depth, span * .94, tall * 1.1, roll * .6, pick([0x777b74, 0x96704f, 0x5f6a64]))
+      } else {
+        for (let n = 0; n < 4; n++) {
+          const yy = y + n * tall / 4 + .05
+          k.board('wood', mid + (rand() - .5) * .14, yy, depth + rand() * .1, span * (.85 + rand() * .35), .09 + rand() * .06, .03, roll + (rand() - .5) * .2,
+            new THREE.Color(pick(timber)).multiplyScalar(.45 + rand() * .4))
+        }
+      }
+      y += tall * (.82 + rand() * .14)
+    }
+  }
+  // The crown.
+  for (let u = -w / 2 + .05; u < w / 2 - .12;) {
+    const len = Math.min(.4 + rand() * .5, w / 2 - .05 - u)
+    const tall = .24 + rand() * .1, depth = .05 + rand() * .2, y = h - .3 - rand() * .09 + (rand() < .3 ? .09 : 0)
+    scan('bag', world, u + len / 2, y, depth, [len * 1.02, tall, .36], bagTint(rand, 1, depth), (rand() - .5) * .45, (rand() - .5) * .45)
+    u += len * .94
+  }
+  // Timber driven in from the street and left where it stuck, feet on the setts.
+  for (let n = 0; n < Math.round(w / 1.1); n++) {
+    const u = -w / 2 + .35 + rand() * (w - .7), lean = (rand() - .5) * 1.1
+    strut(b, world, 'wood', [u, .02, -.035], [Math.max(-w / 2 + .1, Math.min(w / 2 - .1, u + lean)), .9 + rand() * (h - 1), .08],
+      .07 + rand() * .06, .035, new THREE.Color(pick(timber)).multiplyScalar(.55 + rand() * .35))
+  }
+  // And a couple of ends standing proud of the crown: thin, so a round still goes where it looks to.
+  for (let n = 0; n < 2; n++) {
+    const u = -w / 2 + .3 + rand() * (w - .6)
+    strut(b, world, 'wood', [u, h - .55, .2], [u + (rand() - .5) * .7, h + .24 + rand() * .42, .14], .05 + rand() * .05, .03,
+      new THREE.Color(pick(timber)).multiplyScalar(.4 + rand() * .3))
+  }
+  // Loose on the setts under it all: broken laths and a few stones' worth of rubbish.
+  for (let n = 0; n < Math.round(w * 2.5); n++) {
+    const u = -w / 2 + rand() * w, z = -(.06 + rand() * .42), turn = rand() * 3.2
+    b.add('wood', new THREE.BoxGeometry(.1 + rand() * .42, .014, .025 + rand() * .06), world, b.at(u, .014 + rand() * .02, -z, 0, turn, (rand() - .5) * .06),
+      new THREE.Color(pick(timber)).multiplyScalar(.25 + rand() * .3), { flat: 1 })
   }
 }
 
+// The named things, three to a face: [south face, north face] of each box, west to east.
+const layouts = {
+  south: [['door', 'cart'], ['bench', 'cask'], ['cart', 'door']],
+  north: [['cask', 'door'], ['cart', 'bench'], ['door', 'cart']]
+}
+const stains = [paints.green, paints.oxblood, paints.blue]
+
+// Where each leaves the heap open for itself: [from, to, up to] along the face.
+const gaps = {
+  door: w => [[-w / 2 + .3, w / 2 - .5, 1.6]],
+  cart: (w, h, i) => [[i === 0 ? -w / 2 : -w * .4, i === 0 ? w * .4 : w / 2, 1.05]],
+  cask: (w, h, i) => i === 1 ? [[-w * .1, w * .34, 1.2]] : [[-w * .34, w * .1, 1.2]]
+}
+
+// A scanned chair, table or bench (public/dress), where the heap has it: [id, u, y, depth, yaw, scale, tilt].
+function thrown(props, world, id, u, y, depth, yaw = 0, tilt = 0, scale = 1) {
+  const at = new THREE.Vector3(u, y, -depth).applyMatrix4(world)
+  const turn = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().extractRotation(world), 'YXZ')
+  props.push([id, at.x, at.y, at.z, turn.y + yaw, scale, tilt])
+}
+
 const compose = {
-  doors(b, k, w, h, bill) {
-    const tall = Math.min(2.02, h - .14)
-    k.corrugated(.1, .55 + (h - .6) / 2, .075, 1.05, h - .6, -.03, 0x9a7a60)
-    k.door(-w * .26, tall / 2 + .06, .02, .9, tall, .085, paints.green)
-    k.door(w * .2, tall * .47 + .09, -.02, .84, tall * .93, -.17, paints.oxblood)
-    k.sleeper(.14, h * .52, -.045, Math.min(w - .5, 2.5), .43)
-    k.sacks(-w * .5 + .03, -w * .06, 0, -.035, .3)
-    k.sacks(w * .06, w * .5 - .03, 0, -.03, .31)
-    k.sacks(-w * .42, -w * .16, .27, -.015, .27)
-    k.board('wood', w / 2 - .17, h - .34, .02, .9, .15, .04, PI / 2 - .14, 0xd9c8a8)
-    k.placard(w * .42, 1.3, -.035, -.12, bill[0])
-    k.rope([[-w / 2 + .05, h - .3, .03], [-w * .2, h - .52, -.03], [w * .1, h - .36, -.045], [w / 2 - .06, h - .55, .03]])
+  // A house door off its hinges, foot out on the setts, head fallen back into the sacks.
+  door({ b, k, world, w, h, bill, props, foot, i }) {
+    const u = (b.rand() - .5) * (w - 2) - .15, tall = Math.min(1.92, h - .2), roll = (b.rand() < .5 ? -1 : 1) * (.11 + b.rand() * .12)
+    const lean = new THREE.Matrix4().makeTranslation(u, 0, -.02).multiply(new THREE.Matrix4().makeRotationX(-.085))
+    const leant = kit(b, world.clone().multiply(lean))
+    leant.door(0, tall / 2 + .06, -.035, .86, tall, roll, new THREE.Color(stains[i % 3]).multiplyScalar(.82).getHex())
+    // Kicked and handled: bare wood shows along the bottom rail and round the knob.
+    for (let n = 0; n < 16; n++) {
+      const x = n < 10 ? (b.rand() - .5) * .76 : .2 + b.rand() * .17, y = n < 10 ? .1 + b.rand() * .22 : tall * .42 + (b.rand() - .5) * .3
+      leant.board('wood', x - roll * (y - tall / 2), y, -.06, .02 + b.rand() * .07, .008 + b.rand() * .022, .004, (b.rand() - .5) * .5, 0x8a745a)
+    }
+    foot(u, -.02, 1, .3)
+    thrown(props, world, 'painted_wooden_chair_01', u + .95, h - .42, .22, .5 + b.rand(), -.9)
+    k.placard(Math.min(w / 2 - .3, u + .95), 1.34, -.01, .1 - b.rand() * .3, bill[0])
   },
-  cart(b, k, w, h, bill) {
-    const len = Math.min(2.35, w - .72)
-    k.cart(-w / 2 + len / 2 + .12, .62, len, .06, paints.blue)
-    const right = -w / 2 + len + .2
-    k.crate((right + w / 2) / 2, 0, -.03, [w / 2 - right - .04, .66, .5])
-    k.crate((right + w / 2) / 2 - .03, .66, .01, [w / 2 - right - .14, .52, .46], 0xe4d6bc, .05)
-    for (const [y, depth] of [[1.14, .02], [1.39, .04]]) k.sacks(-w / 2 + .05, w * .02, y, depth, .28)
-    k.tarp(w * .17, h, w * .44, h - 1.12, 0x767c62)
-    k.rod('wood', [-w * .1, .9, .0], [w / 2 - .12, h - .1, -.01], .036, 0xd0b48a)
-    k.rod('wood', [-w * .22, .98, .01], [w / 2 - .42, h - .02, .0], .036, 0xc4a67e)
-    k.board('wood', -w * .28, h - .26, -.02, 1.3, .17, .04, -.11, 0xcbb694)
-    k.placard(-w * .32, h - .5, -.045, .09, bill[1])
+  // A handcart on its side: bed boards, one wheel still on the axle, the other come off and propped.
+  cart({ b, k, world, w, h, bill, foot, i }) {
+    const side = i === 0 ? 1 : -1, u = side * (w * .12), len = Math.min(1.9, w - 1.2), roll = side * (.13 + b.rand() * .07)
+    const tint = new THREE.Color(stains[(i + 2) % 3]).multiplyScalar(.8).getHex()
+    const bed = kit(b, world.clone().multiply(new THREE.Matrix4().makeTranslation(u, .72, -.02).multiply(new THREE.Matrix4().makeRotationZ(roll))))
+    for (let n = 0; n < 5; n++) {
+      if (n === 3) continue
+      bed.board('paint', (b.rand() - .5) * .09, -.32 + n * .165, .02 + b.rand() * .04, len * (.9 + b.rand() * .12), .15, .04, (b.rand() - .5) * .035, tint)
+    }
+    for (const x of [-len * .42, -len * .02, len * .4]) bed.board('wood', x, -.01, .0, .07, .86, .034, (b.rand() - .5) * .06, 0xa8977e)
+    // The wheel on the axle stands up over the bed; its twin leans on the heap with its rim in the dirt.
+    bed.wheel(-side * len * .28, .2, -.03, .44, b.rand(), 0x7a5a3a)
+    const lean = new THREE.Matrix4().makeTranslation(u + side * (len * .36), 0, -.015)
+      .multiply(new THREE.Matrix4().makeRotationY(side * .1)).multiply(new THREE.Matrix4().makeRotationX(-.22))
+    kit(b, world.clone().multiply(lean)).wheel(0, .49, -.05, .49, b.rand(), 0x6c4c32)
+    foot(u + side * (len * .36), 0, .9, .22)
+    for (const [from, to] of [[-.55, -.1], [.1, .5]]) {
+      strut(b, world, 'wood', [Math.max(-w / 2 + .1, Math.min(w / 2 - .1, u + from * len * side)), .62, .02], [Math.max(-w / 2 + .1, Math.min(w / 2 - .1, u + to * len * side * 1.4)), h + .12 + b.rand() * .2, .08], .075, .06, 0xa8896a)
+    }
+    k.placard(-side * (w / 2 - .42), h - .5, -.015, side * .13, bill[1])
   },
-  bench(b, k, w, h, bill) {
-    k.sacks(-w / 2 + .03, w / 2 - .66, 0, -.03, .32)
-    k.sacks(-w / 2 + .2, w / 2 - .8, .28, -.02, .29)
-    k.bench(-w * .1, 1.04, -.015, Math.min(2.2, w - .8), -.085, paints.green)
-    // Sleepers driven upright at one end, wired together.
-    for (const [x, tall, lean] of [[w / 2 - .17, h - .06, .02], [w / 2 - .44, h - .3, -.07]]) k.sleeper(x, tall / 2, -.02, tall, PI / 2 + lean)
-    k.crate(-w * .29, 1.52, .01, [.82, Math.min(.68, h - 1.53), .5], 0xf0ddb8, .03)
-    k.tarp(w * .06, h, w * .3, h - 1.42, 0x545c58)
-    k.board('paint', -w * .05, h - .2, -.015, w * .55, .14, .035, .07, paints.cream)
-    k.rope([[w / 2 - .05, 1.55, -.05], [w / 2 - .5, 1.38, -.06], [w * .1, 1.7, -.02], [-w * .45, 1.5, .04]])
-    k.rope([[w / 2 - .06, 1.63, -.05], [w / 2 - .46, 1.48, -.06], [w * .16, 1.9, -.01]])
-    k.placard(-w * .4, 1.28, -.04, .14, bill[2])
+  // A depot bench heaved up crooked, and sleepers with their chair plates stood against it.
+  bench({ b, k, world, w, h, bill, props, foot }) {
+    thrown(props, world, 'painted_wooden_bench', -.22, .86, .14, .14, -.42, 1.25)
+    for (const [u, tall, lean] of [[w / 2 - .42, h - .08, .2], [-w / 2 + .5, h * .62, -.34]]) {
+      const frame = new THREE.Matrix4().makeTranslation(u, 0, -.03).multiply(new THREE.Matrix4().makeRotationX(-.06))
+      kit(b, world.clone().multiply(frame)).sleeper(0, tall / 2 - .02, -.02, tall, Math.PI / 2 + lean)
+      foot(u, -.03, .5, .25)
+    }
+    thrown(props, world, 'wooden_table_02', .72, h + .3, .38, .35, Math.PI - .28)
+    k.rope([[-w / 2 + .1, h - .4, .0], [-w * .15, h - .72, -.04], [w * .2, h - .46, -.02], [w / 2 - .1, h - .66, .03]])
+    k.placard(w * .2, 1.24, -.02, -.15, bill[2])
   },
-  crates(b, k, w, h, bill) {
-    k.crate(-w / 2 + .54, 0, -.02, [1.02, .7, .5])
-    k.crate(-w / 2 + .46, .7, .01, [.74, .62, .48], 0xd2c4aa, -.035)
-    k.crate(-w / 2 + 1.34, 0, .0, [.56, .5, .46], 0xb9ad9a)
-    k.wheel(w * .04, .74, -.02, .72, b.rand(), paints.ochre)
-    k.sacks(w * .12, w / 2 - .03, 0, -.03, .32)
-    k.sacks(w * .2, w / 2 - .08, .28, -.015, .28)
-    k.door(w * .32, 1.36, .015, .8, Math.min(1.7, h - .5), -1.36, paints.cream)
-    k.sleeper(-w * .14, h - .2, -.03, Math.min(2.2, w - .7), -.06)
-    k.tarp(-w * .27, h, w * .36, h - 1.25, 0x6a6e58)
-    k.board('wood', w * .34, h - .28, -.02, 1.15, .16, .04, .2, 0xe0cca6)
-    k.rope([[-w * .46, h - .42, -.045], [-w * .2, h - .66, -.06], [w * .02, h - .4, -.04], [w * .3, h - .12, .02]])
-    k.placard(w * .42, 1.12, -.045, -.08, bill[3])
+  // Casks: one stood up and one on its side at the foot, a tarpaulin dragged over the crown.
+  cask({ b, k, world, w, h, bill, props, foot, i }) {
+    const side = i === 1 ? 1 : -1, u = side * w * .22
+    cask(b, world, b.at(u, .39, -.3, .03, b.rand() * 3, -.06))
+    cask(b, world, b.at(u - side * .72, .28, -.34, 0, side * .1, Math.PI / 2 + .09))
+    cask(b, world, b.at(u - side * .22, .99, -.36, .05, b.rand() * .3 - .15, Math.PI / 2 - .5))
+    foot(u, 0, .75, .32)
+    foot(u - side * .72, 0, .95, .32)
+    k.tarp(-u * .9, h + .06, w * .3, h * .5, 0x4f564c, .3)
+    thrown(props, world, 'painted_wooden_chair_01', u + side * .2, h - .2, .3, -1.1 * side, 1.85)
+    k.placard(-u - side * .15, 1.4, -.02, side * .18, bill[3])
   }
 }
 
@@ -386,30 +473,52 @@ export function buildBarricade(boxes, atlas) {
   const b = builder(), { add, at, rand, pick } = b
   const gate = boxes[0].z > 0 ? 'south' : 'north'
   const bill = [0, 1, 5, 2].map(i => atlas.tiles[i])
+  const props = [], feet = []
   ;[...boxes].sort((a, c) => a.x - c.x).forEach((box, i) => {
     const h = box.h
     const centre = at(box.x, 0, box.z)
-    // Dark mass behind it all, well back from every face.
-    add('wood', new THREE.BoxGeometry(box.w - .02, h - .015, box.d - .6), centre, at(0, (h - .015) / 2, 0), 0x3b342c, { flat: 1 })
+    // Dark mass behind it all, well back from every face, in uneven lengths so no edge of it rules a line.
+    for (let x = -box.w / 2 + .01; x < box.w / 2 - .02;) {
+      const wide = Math.min(.25 + rand() * .3, box.w / 2 - .01 - x), tall = h - .015 - rand() * .004
+      add('wood', new THREE.BoxGeometry(wide + .004, tall, box.d - .6), centre, at(x + wide / 2, tall / 2, 0), 0x241f1a, { flat: 1 })
+      x += wide
+    }
     for (const [turn, w, out, name] of /** @type {[number, number, number, number][]} */ ([
       [0, box.w, box.d / 2, 0], [PI, box.w, box.d / 2, 1], [PI / 2, box.d, box.w / 2, -1], [-PI / 2, box.d, box.w / 2, -1]
     ])) {
+      // The two sides of a box that stand against its neighbour are never seen.
       const world = new THREE.Matrix4().makeRotationY(turn).setPosition(box.x, 0, box.z)
         .multiply(new THREE.Matrix4().makeTranslation(0, 0, out))
-      const k = kit(b, world)
-      fill(b, k, w, h)
-      if (name >= 0) {
-        compose[layouts[gate][i][name]](b, k, w, h, bill)
+      const end = name < 0 && (turn > 0 ? i === 2 : i === 0)
+      if (name < 0 && !end) continue
+      // Ends sit a little inside their box.
+      if (end) world.multiply(new THREE.Matrix4().makeTranslation(0, 0, -.16))
+      const deed = name >= 0 ? layouts[gate][i][name] : ''
+      heap(b, kit(b, world), world, w, h, gaps[deed]?.(w, h, i) || [])
+      const foot = (u, depth, wide, deep) => {
+        const p = new THREE.Vector3(u, 0, -depth).applyMatrix4(world)
+        const along = Math.abs(Math.sin(turn)) > .5
+        feet.push({ x: p.x, z: p.z, w: along ? deep : wide, d: along ? wide : deep })
+      }
+      // The long line where the heap meets the street, in short lengths of uneven reach.
+      for (let u = -w / 2; u < w / 2 - .05;) {
+        const wide = Math.min(.45 + rand() * .5, w / 2 - u)
+        foot(u + wide / 2, -.02 + rand() * .06, wide + .1, .22 + rand() * .2)
+        u += wide
+      }
+      if (deed) compose[deed]({ b, k: kit(b, world), world, w, h, bill, props, foot, i })
+      // Where the lantern is (debris.js crateLanterns): a post for it, not thin air.
+      if (name >= 0 && i === 1 && name === (gate === 'south' ? 0 : 1)) {
+        strut(b, world, 'wood', [.04, 0, .02], [-.02, 1.98, .02], .07, .07, 0x8a7760)
+        strut(b, world, 'wood', [-.02, 1.93, .02], [0, 1.93, -.15], .045, .045, 0x8a7760)
       }
     }
-    // Planks and sacking over the top, for whoever looks down on it.
+    // Sacking and broken board over the top, for whoever looks down on it.
     const world = new THREE.Matrix4().makeTranslation(box.x, 0, box.z)
-    for (let x = -box.w / 2 + .12; x < box.w / 2 - .05; x += .23) {
-      add('wood', new THREE.BoxGeometry(.2, .035, box.d - .12 - rand() * .2), world,
-        at(x, h - .04 - rand() * .015, 0, 0, (rand() - .5) * .14), new THREE.Color(pick(timber)).multiplyScalar(.42), { flat: 1 })
+    for (let x = -box.w / 2 + .12; x < box.w / 2 - .12; x += .2 + rand() * .2) {
+      add('wood', new THREE.BoxGeometry(.11 + rand() * .12, .035, box.d * (.45 + rand() * .4)), world,
+        at(x, h - .12 - rand() * .08, (rand() - .5) * .2, 0, (rand() - .5) * .7, (rand() - .5) * .2), new THREE.Color(pick(timber)).multiplyScalar(.36), { flat: 1 })
     }
-    const top = kit(b, world.clone())
-    top.sacks(-box.w / 2 + .3 + rand() * .5, -box.w / 2 + 1.5 + rand() * .6, h - .2, -.18, .22, .36)
   })
   const group = new THREE.Group()
   group.name = 'Blackwater / barricade ' + gate
@@ -422,7 +531,7 @@ export function buildBarricade(boxes, atlas) {
     mesh.castShadow = mesh.receiveShadow = name !== 'cloth'
     group.add(mesh)
   }
-  return { group, scans: b.items, name: gate }
+  return { group, scans: b.items, props, feet, name: gate }
 }
 
 // A hurricane lamp: brass font, smoked chimney, wire guard, tin cap and bail.

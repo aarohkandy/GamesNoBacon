@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { GEAR } from '../shared/gear.js'
 import { createFlashGate } from './flash.js'
+import { createKick } from './shot-kick.js'
 import { Build } from './weapon-guns.js'
 import { createRealGun, whenLoaded, COACH_HINGE } from './weapon-assets.js'
 import { createArms, createPose, surface, packPose, unpackPose } from './weapon-arms.js'
@@ -264,6 +265,7 @@ export function casingGeometry(length = 0.028, radius = 0.0056) {
 }
 
 export function createPeriodView(camera) {
+  const kick = createKick()
   const group = new THREE.Group()
   group.name = 'First person'
   camera.add(group)
@@ -355,6 +357,7 @@ export function createPeriodView(camera) {
   function eject(gun) {
     const shell = shells[nextShell++ % shells.length]
     shell.age = 0
+    shell.brief = activeId !== 'coach'
     shell.position.fromArray(gun.port).applyQuaternion(mount.quaternion).add(mount.position)
     shell.velocity.set(0.75 + Math.random() * 0.35, 0.55 + Math.random() * 0.3, 0.05 + Math.random() * 0.25)
     shell.spin.set(Math.PI / 2, Math.random(), 0)
@@ -471,9 +474,10 @@ export function createPeriodView(camera) {
     const gaze = inspect ? window4(inspect, 0, 0.6, 2.4, 3.2) : 0
     const flip = inspect ? window4(inspect, 1.2, 1.7, 2.1, 2.6) : 0
 
-    const [back, rise, decay] = pose.kick
-    const punch = age < 0.6 ? (1 - Math.exp(-90 * age)) * Math.exp(-decay * age) * 1.25 : 0
-    const twist = punch * Math.sin((state.lastShot ?? 0) * 91.7)
+    // Recoil and the gun's way home (shot-kick.js).
+    if (newOwner || changed) kick.reset()
+    if (fired) kick.fire(pose.kick)
+    const jolt = kick.step(step)
     const bolted = id === 'prism' && !reload
     const cycle = bolted ? 0 : age < 0.085 ? Math.sin(Math.PI * age / 0.085) : 0
 
@@ -489,14 +493,14 @@ export function createPeriodView(camera) {
     mount.position.set(
       free * (hx * span + horizontal * 0.3 + 0.012 * roll + 0.002 * lateral) - 0.07 * tilt - 0.05 * link - 0.1 * gaze,
       lerp(hy, -gun.sight, focus) + 0.0026 * breath + 0.007 * bob + vertical * 0.3 * free + (drift - settle) * free
-        + punch * back * 0.12 * free - 0.004 * Math.abs(surge) - 0.3 * lowering - 0.42 * link + 0.045 * tilt + 0.014 * seat + 0.03 * gaze,
-      lerp(hz, -pose.eye - gun.rear, focus) + punch * back * (1 - focus * 0.35) + 0.07 * lowering + 0.012 * motion * free + 0.035 * tilt + 0.008 * surge
+        + jolt.back * 0.12 * free - 0.004 * Math.abs(surge) - 0.3 * lowering - 0.42 * link + 0.045 * tilt + 0.014 * seat + 0.03 * gaze,
+      lerp(hz, -pose.eye - gun.rear, focus) + jolt.back * (1 - focus * 0.35) + 0.07 * lowering + 0.012 * motion * free + 0.035 * tilt + 0.008 * surge
     )
     mount.rotation.set(
-      0.01 * surge + punch * rise * (1 - focus * 0.62) + free * (0.03 + vertical * 0.7 + 0.006 * breath) + 0.009 * bob
+      0.01 * surge + jolt.rise * (1 - focus * 0.62) + free * (0.03 + vertical * 0.7 + 0.006 * breath) + 0.009 * bob
         + 0.3 * tilt - 0.6 * lowering - 0.55 * link + seat * 0.05 + 0.12 * gaze,
-      free * (0.085 * span + horizontal * 0.9) + 0.012 * roll + twist * 0.035 + 0.2 * tilt - 0.15 * lowering + 0.75 * gaze - 1.1 * flip,
-      free * -0.035 - 0.004 * lateral * free - 0.026 * roll + twist * 0.11 - 0.55 * tilt + 0.3 * lowering - 0.5 * gaze + 0.9 * flip,
+      free * (0.085 * span + horizontal * 0.9) + 0.012 * roll + jolt.side * (1 - focus * 0.6) + 0.2 * tilt - 0.15 * lowering + 0.75 * gaze - 1.1 * flip,
+      free * -0.035 - 0.004 * lateral * free - 0.026 * roll + jolt.roll * (1 - focus * 0.6) - 0.55 * tilt + 0.3 * lowering - 0.5 * gaze + 0.9 * flip,
       'YXZ'
     )
 
@@ -612,7 +616,7 @@ export function createPeriodView(camera) {
     let live = 0
     for (const shell of shells) {
       shell.age += step
-      if (shell.age > 0.75) continue
+      if (shell.age > (shell.brief ? 0.16 : 0.75)) continue
       shell.velocity.y -= 4.2 * step
       shell.position.addScaledVector(shell.velocity, step)
       shell.spin.x += shell.rate * step

@@ -8,7 +8,7 @@ import { streetHeight } from './rainstreet-height.js'
 import { PANELS } from '../shared/tram.js'
 import { masonryBatch } from './city-mesh.js'
 import { SCAN_METRES, scannedMaterial, alsoWait } from './materials.js'
-import { dressMaterial } from './dress-kit.js'
+import { dressMaterial, placeProps } from './dress-kit.js'
 import { makeDressAtlas } from './dress-posters.js'
 import { block, lampward } from './debris.js'
 import { buildBarricade } from './dress-barricade.js'
@@ -23,20 +23,55 @@ const sack = (f, u, y, v, len, ht, dep, tint, turn = 0) => put('bag', f, u, y - 
 // Filled with sand, tied, rained on: never two the same shade.
 const burlap = [0x9ea092, 0x7a7e70, 0xb0b0a2, 0x5e6256, 0x8a887a]
 
-// A filled bag slumps: full in the belly, gathered flat at the ends, dark where it sits.
-function slump(source) {
-  const geometry = source.clone()
-  const p = geometry.getAttribute('position'), shade = []
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-    const end = THREE.MathUtils.smoothstep(Math.abs(x), .36, .5), side = THREE.MathUtils.smoothstep(Math.abs(z), .22, .5)
-    const full = 1.12 - .36 * end - .22 * side
-    p.setXYZ(i, x, .5 + (y - .5) * full - .05 * end, z * (1 - .1 * end) + .025 * Math.sin(x * 11) * side)
-    const k = .45 + .55 * THREE.MathUtils.smoothstep(y, .05, .8) * (1 - .25 * end)
-    shade.push(k, k, k)
+// A sewn hessian bag of sand, built in a unit box (x, z centred, y from 0): full and lumpy in
+// the belly, flat where it rests, one end sewn into ears and the other tied to a neck.
+export function sandbag(seed) {
+  const long = 16, round = 12, wrap = round + 1
+  const position = [], uv = [], shade = [], index = []
+  const lump = (t, a) => .075 * Math.sin(t * 4.7 + seed * 2.1) * Math.sin(a * 2 + seed * 4.3) +
+    .045 * Math.sin(t * 11.3 + a * 3 + seed * 5.7) + .025 * Math.sin(t * 23 - a * 5 + seed)
+  for (let i = 0; i <= long; i++) {
+    const t = i / long * 2 - 1, end = Math.abs(t)
+    // How full the section is (tall, wide) along the bag.
+    let tall = Math.pow(Math.max(0, 1 - Math.pow(end, 4)), .55), wide = Math.pow(Math.max(0, 1 - Math.pow(end, 7)), .42)
+    if (t < -.9) { tall = Math.max(tall, .1); wide = Math.max(wide, .74) }
+    const neck = THREE.MathUtils.smoothstep(t, .55, .84), flare = THREE.MathUtils.smoothstep(t, .86, 1)
+    wide = THREE.MathUtils.lerp(wide, .24 + .3 * flare, neck)
+    tall = THREE.MathUtils.lerp(tall, .26 - .14 * flare, neck)
+    for (let j = 0; j <= round; j++) {
+      const a = j / round * Math.PI * 2, s = Math.sin(a), c = Math.cos(a)
+      const k = 1 + lump(t, a) + .09 * Math.sin(a * 7 + seed) * THREE.MathUtils.smoothstep(t, .45, .8)
+      const z = Math.sign(c) * Math.pow(Math.abs(c), .62) * .5 * wide * k * (s < 0 ? 1.04 : .95)
+      // The middle of the top has sunk; the underside lies flat.
+      const dip = s > 0 ? .11 * s * Math.exp(-Math.pow((t - .22 * Math.sin(seed * 3)) / .42, 2)) : 0
+      let y = s >= 0 ? .42 + .58 * Math.pow(s, .68) * tall * k - dip : .42 - .42 * Math.pow(-s, .42) * Math.max(tall, .42)
+      y = THREE.MathUtils.clamp(y + .04 * t * Math.sin(seed * 5), 0, 1.04)
+      position.push(t * .5 + .012 * Math.sin(a * 2 + seed) * end, y, THREE.MathUtils.clamp(z, -.52, .52))
+      uv.push((t + 1) * 1.5 + seed * .37, j / round * 4)
+      const blot = Math.max(0, Math.sin(t * 3.1 + seed * 7) * Math.sin(a * 2 + seed * 3))
+      const dark = (.42 + .58 * THREE.MathUtils.smoothstep(y, .02, .72)) * (1 - .2 * neck) * (1 - .24 * blot)
+      shade.push(dark, dark * (1 - .03 * blot), dark * (1 - .09 * blot))
+      if (i < long && j < round) {
+        const n = i * wrap + j
+        index.push(n, n + wrap, n + 1, n + 1, n + wrap, n + wrap + 1)
+      }
+    }
   }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setIndex(index)
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
   geometry.computeVertexNormals()
+  // The seam column is doubled for the weave: give both copies one normal.
+  const normal = geometry.getAttribute('normal')
+  for (let i = 0; i <= long; i++) {
+    const p = i * wrap, q = p + round
+    const x = normal.getX(p) + normal.getX(q), y = normal.getY(p) + normal.getY(q), z = normal.getZ(p) + normal.getZ(q)
+    const l = Math.hypot(x, y, z) || 1
+    normal.setXYZ(p, x / l, y / l, z / l)
+    normal.setXYZ(q, x / l, y / l, z / l)
+  }
   return geometry
 }
 // Instance tints over the scans: fresh, weathered, tarred and damp.
@@ -50,28 +85,46 @@ export function scans(group, items, prefix = 'Blackwater / cover / ') {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
     const roll = new THREE.Quaternion(), tilt = new THREE.Euler()
     const colour = new THREE.Color(), position = new THREE.Vector3(), scale = new THREE.Vector3()
+    const hash = n => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1
+    if (items.bag?.length) {
+      const cloth = dressMaterial('hessian_230', { gain: 1.2, roughness: 1, envMapIntensity: .5 })
+      for (let v = 0; v < 3; v++) {
+        const list = items.bag.filter((_, i) => i % 3 === v)
+        if (!list.length) continue
+        const mesh = new THREE.InstancedMesh(sandbag(v + 1), cloth, list.length)
+        list.forEach((item, n) => {
+          const i = n * 3 + v
+          // Laid by hand: necks either way, each one settled and filled its own way.
+          turn.setFromAxisAngle(up, item.yaw + (hash(i + 3) < .5 ? Math.PI : 0) + (hash(i + 7) - .5) * .16)
+          turn.multiply(roll.setFromEuler(tilt.set((hash(i) - .5) * .16, 0, (hash(i + 1) - .5) * .12)))
+          if (item.roll) turn.multiply(roll.setFromEuler(tilt.set(0, 0, item.roll)))
+          scale.fromArray(item.size)
+          scale.x *= 1.02 + .14 * hash(i + 5)
+          scale.y *= 1.06 + .24 * hash(i + 9)
+          scale.z *= 1.06
+          at.compose(position.fromArray(item.at), turn, scale)
+          mesh.setMatrixAt(n, at)
+          mesh.setColorAt(n, colour.setHex(item.tint))
+        })
+        mesh.computeBoundingSphere()
+        mesh.name = prefix + 'bag'
+        mesh.castShadow = mesh.receiveShadow = true
+        group.add(mesh)
+      }
+    }
     for (const [kind, list] of Object.entries(items)) {
+      if (kind === 'bag') continue
       const node = gltf.scene.getObjectByName(kind)
       const parts = []
       node.traverse(o => { if (o instanceof THREE.Mesh) parts.push(o) })
       for (const part of parts) {
         let material = part.material
-        if (kind === 'bag') {
-          // The scanned cement sack keeps its folds; the paper print gives way to hessian.
-          const cloth = dressMaterial('hessian_230', { gain: 1.25, roughness: .9 })
-          cloth.normalMap = material.normalMap
-          material = cloth
-        }
         // Rain has been on it, but freight is rough timber, not varnish.
-        if (kind !== 'bag') {
-          material.roughness = 1.25
-          material.color.setRGB(1.2, 1.42, 1.68)
-        }
-        const mesh = new THREE.InstancedMesh(kind === 'bag' ? slump(part.geometry) : part.geometry, material, list.length)
+        material.roughness = 1.25
+        material.color.setRGB(1.2, 1.42, 1.68)
+        const mesh = new THREE.InstancedMesh(part.geometry, material, list.length)
         list.forEach((item, i) => {
           turn.setFromAxisAngle(up, item.yaw)
-          // Each bag settles its own way.
-          if (kind === 'bag') turn.multiply(roll.setFromEuler(tilt.set(Math.sin(i * 7.3) * .07, Math.sin(i * 3.7) * .06, Math.sin(i * 5.1) * .06)))
           if (item.roll) turn.multiply(roll.setFromEuler(tilt.set(0, 0, item.roll)))
           at.compose(position.fromArray(item.at), turn, scale.fromArray(item.size))
           mesh.setMatrixAt(i, at)
@@ -375,6 +428,35 @@ function setts(group, floorAt) {
 }
 
 // The same scanned cases for Cape Solis and Frostline: each box of the server's cover, filled.
+// Where a stack stands the floor loses the sky and the lamps: darkest under its foot, gone a
+// forearm's length out. One instanced patch a stack, sized from what is drawn there.
+function footShade(list) {
+  const reach = .42
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: `
+      varying vec2 at, half_;
+      void main() {
+        half_ = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)) * .5 - ${reach.toFixed(2)};
+        at = position.xz * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 at, half_;
+      void main() {
+        float out_ = length(max(abs(at) - half_ + .05, 0.));
+        float ragged = .86 + .14 * sin(at.x * 9.1 + sin(at.y * 7.3)) * sin(at.y * 11.7);
+        float dark = .72 * pow(1. - smoothstep(0., ${(reach + .05).toFixed(2)}, out_), 1.8) * ragged;
+        gl_FragColor = vec4(.012, .008, .006, dark);
+      }`
+  })
+  const patch = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, list.length)
+  const at = new THREE.Matrix4()
+  list.forEach((b, i) => patch.setMatrixAt(i, at.makeScale(b.w + reach * 2, 1, b.d + reach * 2).setPosition(b.x, .012, b.z)))
+  patch.name = 'Cargo stacks / foot shade'
+  return patch
+}
+
 export function stackFreight(scene, list, low) {
   if (typeof window === 'undefined' || !list.length) return
   for (const kind of Object.keys(placed)) delete placed[kind]
@@ -390,6 +472,7 @@ export function stackFreight(scene, list, low) {
   })
   core.name = 'Cargo stacks / core'
   group.add(core)
+  group.add(footShade(list))
   scans(group, { ...placed })
   scene.add(group)
 }
@@ -410,6 +493,11 @@ export function buildCover(scene, floorAt, low) {
   for (const list of gates) {
     const wall = buildBarricade(list, atlas)
     scans(wall.group, wall.scans, `Blackwater / barricade cover / ${wall.name} `)
+    // Where it rests on the street the setts lose the sky and the lamps.
+    const shade = footShade(wall.feet)
+    shade.name = `Blackwater / barricade cover / ${wall.name} foot shade`
+    wall.group.add(shade)
+    placeProps(wall.group, 'barricade ' + wall.name, wall.props, { shadow: true })
     scene.add(wall.group)
   }
   strikeLitter(batch.frame, atlas, floorAt)

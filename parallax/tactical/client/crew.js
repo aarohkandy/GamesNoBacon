@@ -44,6 +44,8 @@ export const CREW = {
   frightened: { speed: 0, reach: 0, needs: 'spark' }
 }
 const FRIGHTENED = ['child', 'oldman', 'nurse']
+// The first one you meet in each place is somebody else: man and woman by turns, never the same clothes.
+export const FIRST_FOE = { lesson: 'crew_3', 'south-quay': 'crew_4', 'orchid-row': 'company_4', 'needle-lane': 'striker_4', concourse: 'teo', 'relay-club': 'oda', turbine: 'company_3', 'port-meridian': 'sil' }
 
 // Poses, body space: +x left, +z forward; the right arm is on -x.
 // A foe's cold lamp, held out at the chest where it is seen from across the street.
@@ -161,6 +163,7 @@ export function createCrew(scene, flash) {
   scene.add(root)
   let members = [], queue = [], events = [], falling = []
   let nextId = 1, clock = 0, lastWindup = -GAP, frightened = 0, guard = null, favourite = 0
+  let opened = '', met = false
   const flame = new THREE.Vector3()
   // The ember is what the light leaves behind: it stays in their cupped hands and lights them from below
   // (crew-body's `coals`). One faint real light under the nearest, for the wet stones at their knees; it is
@@ -204,7 +207,9 @@ export function createCrew(scene, flash) {
   function enter({ id, type, x, z, opts = /** @type {any} */ ({}) }) {
     if (type === 'line') ({ x, z } = stand(x, z))
     const look = opts.look || (type === 'frightened' ? FRIGHTENED[frightened++ % 3] : type)
-    const body = createBody(look === 'line' ? 'tarpline' : look, undefined, true)
+    const first = !met && type !== 'line' && type !== 'frightened' && type !== 'torch' ? FIRST_FOE[opened] : ''
+    if (first) met = true
+    const body = createBody(look === 'line' ? 'tarpline' : look, undefined, true, first)
     const m = { id, kind: type, look, x, z, state: 'walk', t: 0, cool: 0, jolt: 0, speed: 0, step: 0, yaw: heading(eye.x - x, eye.z - z), turned: 0, body, pose: {} }
     Object.assign(m, tuned(opts))
     // Not the three under the sheet, and nobody a situation has placed to throw.
@@ -689,6 +694,8 @@ export function createCrew(scene, flash) {
 
   return {
     ready: loadBodies(),
+    /** The place you are in now: who its first foe is. */
+    open(place) { opened = place; met = false },
     // `now` puts them in past the four-hostile cap: the warm-up has to draw every kind before the night.
     spawn(type, x, z, opts = {}) {
       const now = opts === true || !!opts.now
@@ -847,7 +854,7 @@ export function createCrew(scene, flash) {
       members.forEach(remove)
       for (const f of falling) root.remove(f.tool)
       members = []; queue = []; events = []; falling = []
-      guard = null; favourite = 0; frightened = 0; lastWindup = -GAP; clock = 0
+      guard = null; favourite = 0; frightened = 0; lastWindup = -GAP; clock = 0; met = false
       spill.intensity = 0
       for (const light of chilly) light.intensity = 0
       for (const coal of coals) coal.w = 0

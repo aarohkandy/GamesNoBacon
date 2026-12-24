@@ -283,15 +283,18 @@ export function architecture({ frame, grime, low }) {
   }
 
   function lantern(f, x, y) {
-    bar(f, x, y + .13, .071, .148, .23, .145, iron)
-    bar(f, x, y + .18, .235, .053, .053, .431, iron)
-    f.solid(x, y - .026, .421, .17, .27, .163, 0xf5d199, 'glow')
+    bar(f, x, y + .13, .071, .148, .23, .145, iron, 'fitting')
+    bar(f, x, y + .18, .235, .053, .053, .431, iron, 'fitting')
+    f.solid(x, y - .026, .421, .17, .27, .163, 0x8a6434, 'glow')
+    // Glazing bars across the pane.
+    bar(f, x, y - .026, .506, .012, .27, .008, black, 'fitting')
+    bar(f, x, y - .05, .506, .17, .012, .008, black, 'fitting')
     for (const s of [-1, 1]) {
-      bar(f, x, y + .134 * s - .024, .421, .204, .045, .214, iron)
-      bar(f, x + s * .091, y - .024, .512, .021, .235, .023, iron)
+      bar(f, x, y + .134 * s - .024, .421, .204, .045, .214, iron, 'fitting')
+      bar(f, x + s * .091, y - .024, .512, .021, .235, .023, iron, 'fitting')
     }
-    bar(f, x, y + .146, .421, .29, .051, .269, black)
-    bar(f, x, y - .192, .421, .117, .043, .111, brass)
+    bar(f, x, y + .146, .421, .29, .051, .269, black, 'fitting')
+    bar(f, x, y - .192, .421, .117, .043, .111, brass, 'fitting')
     decal(f, 'streak', x, y - .7, .01, .34, .9)
     lamps.push(f.p(x, y - .03, .42))
   }

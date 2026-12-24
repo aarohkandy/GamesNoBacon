@@ -13,7 +13,7 @@ function brass() {
 /** onLand({x, y, z, speed, surface}) is called for a shell the first two times it strikes. */
 export function createDebris(root, onLand) {
   const shellMesh = new THREE.InstancedMesh(brass(),
-    new THREE.MeshStandardMaterial({ color: 0xe0b256, metalness: .7, roughness: .28, emissive: 0x5a3f0c, side: THREE.DoubleSide }), SHELLS)
+    new THREE.MeshStandardMaterial({ color: 0xe0b256, metalness: .7, roughness: .28, emissive: 0x42300a, side: THREE.DoubleSide }), SHELLS)
   const chipMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1),
     new THREE.MeshLambertMaterial({ color: 0xffffff }), CHIPS)
   shellMesh.name = 'Spent brass'
@@ -49,7 +49,7 @@ export function createDebris(root, onLand) {
   function shell(position, velocity, floor = 0, long = 1) {
     const s = shells[nextShell++ % SHELLS]
     launch(s, position, velocity, floor, SHELL_LIFE + Math.random())
-    s.size.set(.0064, .03 * long, .0064)
+    s.size.set(.0058, .028 * long, .0058)
   }
 
   function chip(position, velocity, color, size, long = 1) {

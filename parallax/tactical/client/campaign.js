@@ -13,7 +13,7 @@ import * as blackoutLight from './blackout-light.js'
 import { choiceLines, keepsDeed, playFor } from './plays/index.js'
 import { createEnding, createPerson, lightWindows, PEOPLE } from './lamp-set.js'
 import { createPhotos } from './photos.js'
-import { around, createFerry, ferryOn, FLIGHT, HOUSE, LAMP, LOOK, PIA_STAND, STAND, WALK } from './ferry.js'
+import { around, createFerry, ferryOn, ferryRoad, FLIGHT, LAMP, LOOK, PIA_STAND, STAND, WALK } from './ferry.js'
 import { createFerryPia } from './ferry-pia.js'
 import { mouseTargets } from './mouse-light.js'
 import { endFinale, startFinale } from './places-art/finale.js'
@@ -336,7 +336,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     for (const p of cast) p.dispose()
     lanterns.forEach(unlantern)
     ferry?.lamps?.forEach(unlantern)
-    if (ferry) blackoutLight.dimLamp?.(HOUSE.x, HOUSE.z, 1)
+    if (ferry) blackoutLight.dusk?.(1), ferryRoad.lit = false
     if (playing) source.join?.(true)
     playing = ferry = null
     played = []; cast = []; lanterns = []; heard = []
@@ -426,6 +426,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     shielded = {}
     card = place.card ? place.card + ' · ' + place.name : place.name
     intro = null
+    crew.open?.(!i && !save.seenIntro ? 'lesson' : place.id)
     // The first night starts with the two-minute lesson in place of South Quay's stops.
     if (!i && !save.seenIntro) {
       card = ''
@@ -574,12 +575,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // The beats of the ferry moment ('palm' | 'road' | 'windows', ferry.js): whoever acts them (Pia) hangs here.
   function ferryCue(beat) {
     ferry?.pia?.cue(beat)
-    if (beat === 'windows') blackoutLight.dimLamp?.(HOUSE.x, HOUSE.z, 1)
   }
   function toFerry() {
-    blackoutLight.dimLamp?.(HOUSE.x, HOUSE.z, .03)
     ferry = createFerry({
       launch: ferryThrow, miss: hand => ferryThrow(hand, true), end: () => onward(),
+      dusk: k => blackoutLight.dusk?.(k),
+      rooms: metres => blackoutLight.roomsOn?.value.set(STAND.x, STAND.z, metres),
+      wake() {
+        setLampMask()
+        photos.take(place.name, 3)
+      },
       land() {
         const before = lit3.length
         lit()
@@ -656,14 +661,15 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     for (const l of deed.lamps) if (l.glass) l.glass.emissiveIntensity = 2.2
     if (beacon) beacon.intensity = 6
     for (const l of deed.lamps) l.lamp.rotation.z = 0
-    // The payment: the street's lamps come back and the windows round it wake.
-    setLampMask()
+    // The payment: the street's lamps come back and the windows round it wake. The ferry road stays dark until its
+    // own lamps and windows are on (ferry.js wake).
+    if (!deed.ferry) setLampMask()
     // The last thing this place asks of your light: the whole place answers (places-art/finale.js).
     if (stop === stopsOf(place).at(-1)) startFinale(place.id, sound)
     if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, deed.ferry ? 12 : 7, 1.1))
     flash.caught?.({ x: deed.x, y: deed.verb === 'far' ? FAR_HIGH : .7, z: deed.z })
     sound.wake?.()
-    photos.take(place.name, 3)
+    if (!deed.ferry) photos.take(place.name, 3)
     if (deed.answer && !deed.ferry) say(deed.answer)
   }
   // Out of time: the lamp dies and stays dead where you can see it, and one line says so.
@@ -1310,6 +1316,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       else if (phase === 'walk') {
         pose.pitch -= pose.pitch * Math.min(1, dt * 2)
         const road = ferry && !deed
+        if (road) ferry.falls(dt)
         move(road ? dt * ferry.pace : dt)
         if (road) ferry.pia?.update(dt)
         speed = road ? SPEED * ferry.pace : SPEED

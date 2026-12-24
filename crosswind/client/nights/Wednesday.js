@@ -171,7 +171,7 @@ function clouds() {
   deck.onBeforeRender = (_, __, camera) => { deck.position.setFromMatrixPosition(camera.matrixWorld); deck.updateMatrixWorld() }
   here.add(deck)
   const rag = cloudTexture(256, 128, 5, (u, w) => smooth(1 - Math.hypot((u - .5) / .48, (w - .5) / .46)) * 1.5, 77)
-  const rags = [[-9, 50, -28, 30], [8, 60, -46, 36], [-2, 72, -58, 30], [14, 45, -18, 24], [-16, 66, -40, 40], [4, 86, -76, 46]].map(([x, y, z, size], i) => {
+  const rags = [[-6, 27, -6, 17], [7, 36, -15, 22], [-4, 45, -21, 24], [11, 31, -3, 16], [-14, 52, -26, 34], [3, 64, -36, 40]].map(([x, y, z, size], i) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial(paint(rag, .6)))
     sprite.position.set(x, y, z)
     sprite.scale.set(size, size * .42, 1)
@@ -475,8 +475,8 @@ export function build(ctx) {
 
   const eye = v(WINCH_EYE.x, WINCH_EYE.y, WINCH_EYE.z)
   group.add(stars(eye))
-  const shade = MAN ? blackout() : null, sky = MAN ? clouds() : null
-  if (sky) group.add(sky, shade)
+  const veil = MAN ? blackout() : null, rack = MAN ? clouds() : null
+  if (rack) group.add(rack, veil)
 
   // The lamplighter's ladder, flat against the post at (6.65, 4.9): two rails and eleven rungs.
   const rungs = []
@@ -531,9 +531,9 @@ export function build(ctx) {
     const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
     const low = drop * (1 - haul)
     const since = cut == null ? 0 : Math.max(0, now - cut)
-    const rise = cut == null ? 0 : Math.min(90, riding ? .6 * since ** 1.7 : 2.2 * since ** 1.6)
+    const rise = cut == null ? 0 : Math.min(90, riding ? .35 * since ** 1.75 : 2.2 * since ** 1.6)
     // Away from the man at the winch, so he stays in front of him all the way up.
-    const driftX = riding ? -.05 : .18, driftZ = riding ? -1.05 : -.3
+    const driftX = riding ? -.05 : .18, driftZ = riding ? -.6 : -.3
     const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
     gondola.position.lerpVectors(BASKET, LOW, low)
     gondola.position.x += .35 * swing + driftX * rise
@@ -612,12 +612,12 @@ export function build(ctx) {
       } else point.intensity = 0, skyward.on = false
     }
 
-    if (sky) {
-      sky.userData.tick(time)
+    if (rack) {
+      rack.userData.tick(time)
       // The snap, and the street is black for three seconds: only his lamp goes up.
       const black = riding && cut != null ? Math.min(1, since / .1) * (1 - smooth((since - 3) / 1.4)) : 0
-      shade.visible = black > 0
-      shade.material.opacity = .9 * black
+      veil.visible = black > 0
+      veil.material.opacity = .9 * black
       // His face keeps the lamp through it.
       if (black) point.intensity += 5 * black
     }

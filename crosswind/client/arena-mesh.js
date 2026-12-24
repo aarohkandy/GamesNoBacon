@@ -30,7 +30,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
     nx *= inv
     ny *= inv
     nz *= inv
-    const scale = kind === 'timber' || kind === 'metal' ? .5 : .25
+    const scale = kind === 'timber' || kind === 'metal' || kind === 'fitting' ? .5 : .25
     const flat = Math.abs(ny) > .7
     const side = Math.abs(nx) > Math.abs(nz)
     const i = batch.positions.length / 3
@@ -89,9 +89,9 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       const paint = new THREE.MeshStandardMaterial({
         vertexColors: true,
         // Dawn damp: the quay holds a film of water.
-        roughness: name === 'metal' ? .5 : name === 'paving' ? .5 : name === 'rail' ? .3 : .9,
-        metalness: name === 'metal' ? .23 : name === 'rail' ? .85 : 0,
-        map: name === 'grime' ? grime : name === 'graphics' || overlay ? atlas : maps[name] || null,
+        roughness: name === 'metal' || name === 'fitting' ? .5 : name === 'paving' ? .5 : name === 'rail' ? .3 : .9,
+        metalness: name === 'metal' || name === 'fitting' ? .23 : name === 'rail' ? .85 : 0,
+        map: name === 'grime' ? grime : name === 'graphics' || overlay ? atlas : maps[name === 'fitting' ? 'metal' : name] || null,
         transparent: overlay,
         depthWrite: !overlay,
         alphaTest: name === 'graphics' ? .42 : 0
@@ -112,10 +112,16 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       if (name === 'glow') {
         paint.emissive.set(0xffdaa1)
         paint.emissiveIntensity = 1.7
+        // A pane painted dark burns low (the lanterns by day); everything paler burns in full.
+        paint.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\n totalEmissiveRadiance *= min(1., vColor.r * 1.3);')
+        }
+        paint.customProgramCacheKey = () => 'solis-glow'
       }
       const mesh = new THREE.Mesh(geo, paint)
       mesh.name = 'Solis / ' + name
-      mesh.castShadow = !overlay && !['paving', 'graphics', 'glow', 'flags', 'gutter', 'rail'].includes(name)
+      mesh.castShadow = !overlay && !['paving', 'graphics', 'glow', 'flags', 'gutter', 'rail', 'fitting'].includes(name)
       if (name === 'grime') mesh.renderOrder = -1
       mesh.receiveShadow = true
       group.add(mesh)

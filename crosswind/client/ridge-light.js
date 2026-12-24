@@ -184,7 +184,7 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
       L = -rel * inversesqrt(d2);
       if (dot(frostN, L) <= 0.) continue;
       float fade = 1. - k * k;
-      float cone = colour.w < .5 ? mix(.19, 1., smoothstep(-.05, .62, L.y)) : colour.w < 1.5 ? smoothstep(-.05, .7, L.y) : 1.;
+      float cone = colour.w < .5 ? mix(.15, 1.9, smoothstep(.55, .9, L.y)) : colour.w < 1.5 ? smoothstep(-.05, .7, L.y) : 1.;
       power = fade * fade * cone / (1. + d2 * .5);
     } else {
       // A lit window: a lamp standing back inside the room, seen through the pane, so

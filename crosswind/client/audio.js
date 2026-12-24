@@ -15,9 +15,10 @@ import { boxes as ridgeBoxes } from '../shared/ridge.js'
 import { createBank, SOUND_FILES, GUN_FILES } from './audio-bank.js'
 import { createSpeech } from './voice.js'
 import { createCity } from './audio-city.js'
-import { surfaceAt } from './footing.js'
 import { night } from './nights.js'
 import { createSpace } from './space/space.js'
+import { createShotSound } from './shot-sound.js'
+import { hitSurface } from './shot-surface.js'
 import { createScore } from './score/score.js'
 import { createBoySound, BOY_SOUNDS } from './boy-sound.js'
 
@@ -94,6 +95,7 @@ function roomImpulse(ctx) {
 }
 
 export function createAudio(arena = 'cape') {
+  let gunfire
   let ctx, master, dulled, dulledGain, self, world, beds, musicOut, voiceBus, roomSend, echo
   let space, score, bank, city, speech, port, boy
   let volume = 0.8, music = 1, voiceLevel = 1
@@ -156,12 +158,10 @@ export function createAudio(arena = 'cape') {
       roomSend = gain(1, verb)
       verb.connect(gain(0.55, world))
     }
-    // The wall across the street: one dark, late copy of the close shots.
-    if (ctx.createDelay) {
-      const delay = ctx.createDelay(0.3), dark = lowPass(ctx, 2400), back = gain(0.2, world)
-      delay.delayTime.value = 0.093
-      echo = gain(1, delay)
-      delay.connect(dark).connect(back)
+    // The crack, the walls that stand round you, the tail down the street (shot-sound.js).
+    if (ctx.createBuffer) {
+      gunfire = createShotSound(ctx, { out: world, self, arena })
+      echo = gunfire.walls
     }
     const page = globalThis.location
     if (ctx.createConvolver && ctx.decodeAudioData && page) {
@@ -289,12 +289,16 @@ export function createAudio(arena = 'cape') {
       // The last shot's ring gives way to this one's crack.
       if (ownShot) fade(ownShot, ownShot.gain.gain.value * 0.4, 0.03)
       ownShot = hear(close, world, mix.own * amount, { rate, delay: between(0, 0.006) })
+      gunfire?.own(gun, ownShot, ear, indoors)
+      // The rain and the music give way to your own gun for a moment.
+      makeRoom(0.3, 0.55)
       const action = ACTION[gun]
       if (action) hear(file(action[0]), world, action[2] * amount, { rate: between(0.96, 1.05), delay: action[1] + between(-0.004, 0.008), pan: 0.12 })
       if (indoors && roomSend) hear(close, roomSend, mix.own * 0.8, { rate })
-      else if (echo && arena !== 'ridge') hear(close, echo, mix.own * 0.4, { rate })
+      else if (echo && arena !== 'ridge') hear(close, echo, mix.own * 0.55, { rate })
       tail(name, 'own' + name, mix.tail * amount, 0)
-      if (gun !== 'coach') casing(gun, gun === 'prism' ? 0.75 : 0.46, 0.4, 0.55)
+      // Where the case is seen to fly it rings when it lands (shellLand).
+      if (gun !== 'coach' && !o.shells) casing(gun, gun === 'prism' ? 0.75 : 0.46, 0.4, 0.55)
     } else {
       if (d < 30) heard = ctx.currentTime
       if (d < 12) space?.duck(-6, 0.15, 0.4)
@@ -304,19 +308,22 @@ export function createAudio(arena = 'cape') {
       const near = Math.cos(far * Math.PI / 2) * (wall ? 0.22 : 1)
       const away = wall ? Math.max(0.55, Math.sin(far * Math.PI / 2)) : Math.sin(far * Math.PI / 2)
       const muffled = wall ? 0.85 : 1
+      let report = null
       if (near > 0.02) {
-        hear(close, world, mix.near * near * amount * muffled / (1 + d * 0.09), {
+        report = hear(close, world, mix.near * near * amount * muffled / (1 + d * 0.09), {
           rate, delay: travel, pan: pan * 0.85, lp: wall ? 900 : 17000 / (1 + d * 0.07)
         })
         if (indoors && roomSend) hear(close, roomSend, mix.near * near / (1 + d * 0.15), { rate, delay: travel })
       }
       if (away > 0.02) {
-        hear(take(`gun_${name}_distant`), world, mix.far * away * amount * muffled / (1 + Math.max(0, d - 20) * 0.022), {
+        const boom = hear(take(`gun_${name}_distant`), world, mix.far * away * amount * muffled / (1 + Math.max(0, d - 20) * 0.022), {
           rate, delay: travel, pan: pan * 0.7, lp: wall ? 1100 : 0
         })
+        report ??= boom
       }
+      if (d < 90) gunfire?.other(gun, report, d, pan, wall, travel)
       if (d < 34) tail(name, name + Math.round(pan * 2) + Math.round(d / 8), mix.tail * muffled / (1 + d * 0.1), pan, travel)
-      if (d < 7 && !wall && gun !== 'coach') casing(gun, travel + 0.46, pan, 0.3 / (1 + d * 0.2))
+      if (d < 7 && !wall && gun !== 'coach' && !o.shells) casing(gun, travel + 0.46, pan, 0.3 / (1 + d * 0.2))
     }
     if (to && !hit) strike(to, at, own)
   }
@@ -326,8 +333,10 @@ export function createAudio(arena = 'cape') {
     const [x, y, z] = to
     const d = range(to, 0)
     if (d > 45) return
-    const ground = y < 0.25 ? surfaceAt(arena === 'storm' || arena === 'ridge' ? arena : 'cape', x, z) : null
-    const kind = ground ? UNDER_FOOT[ground] ?? 'brick' : arena === 'ridge' ? 'wood' : 'brick'
+    // The same judge as the picture's (shot-surface.js): chips and knock agree.
+    const eye = from ?? [ear.x, ear.y + 1.6, ear.z]
+    const met = hitSurface({ x, y, z }, { x: x - eye[0], y: y - eye[1], z: z - eye[2] })
+    const kind = met?.material === 'stone' ? 'brick' : met?.material ?? (arena === 'ridge' ? 'wood' : 'brick')
     const flight = own ? d / 700 : from ? Math.hypot(x - from[0], z - from[2]) / 700 : 0
     impact({ kind, at: to, delay: flight + d / 340 })
   }
@@ -364,6 +373,7 @@ export function createAudio(arena = 'cape') {
     const far = 1 / (1 + Math.max(0, distance - 15) * 0.015)
     if (ownShot) fade(ownShot, ownShot.gain.gain.value * 0.45, 0.02)
     const at = 0.055
+    gunfire?.knock(headshot, 0.85 * far, at)
     if (headshot) {
       hear(take('badge'), self, 0.9 * far, { delay: at, rate: between(0.96, 1.06) })
       hear(take('wood'), self, 0.75 * far, { delay: at, rate: between(1.6, 1.8), length: 0.09 })
@@ -563,6 +573,13 @@ export function createAudio(arena = 'cape') {
     if (reloadSounds.size && !distance && ['reload', 'swap', 'eliminated', 'fire', 'start'].includes(name)) cancelReload()
     switch (name) {
       case 'fire': return shot(opts)
+      case 'shellLand': {
+        const d = range(opts.at, 0)
+        if (d < 16 && !opts.again && opts.surface !== 'snow' && opts.surface !== 'puddle' && opts.surface !== 'water') {
+          hear(take('casing'), world, 0.4 / (1 + d * 0.22), { pan: ear.set ? sideOf(opts.at) * 0.8 : 0, rate: between(0.92, 1.1), delay: d / 340, lp: opts.surface === 'wood' ? 4200 : 0 })
+        }
+        return gunfire?.shell(opts.at, ear, opts.surface, opts.speed, opts.again)
+      }
       case 'impact': {
         const kind = UNDER_FOOT[opts.surface] ?? 'brick'
         return impact({ ...opts, kind })

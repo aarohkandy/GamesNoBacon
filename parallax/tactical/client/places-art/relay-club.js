@@ -400,7 +400,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
         normal.push(v.x, v.y, v.z)
         uv.push(base.attributes.uv.getX(i), base.attributes.uv.getY(i))
         // the stalk: a small dry green-brown button, and the peel puckered paler round it
-        if (up > .985) colour.push(.05, .075, .012)
+        if (up > .985) colour.push(.2, .22, .03)
         else if (up > .88) colour.push(c.r*.78, c.g*.95, c.b)
         else colour.push(c.r, c.g, c.b)
         home.push(x, z)
@@ -490,7 +490,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
         // asleep it is still orange under a blue sky, not brown
         outgoingLight += vec3(.075, .019, 0.) * (1. - vWake) * dimple * (.4 + thick*.6);
         // the stalk's scar
-        outgoingLight *= 1. - .55*smoothstep(.93, .98, vStem);
+        outgoingLight *= 1. - .18*smoothstep(.93, .98, vStem);
         // darker towards the underside and where the fruit touches others
         float under = smoothstep(.2, -.8, vUp);
         outgoingLight *= 1. - .52*under - .42*vContact*(.35 + .65*under);
@@ -508,13 +508,20 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       for (const f of fruit) {
         const ground = f.y < .1, stallTop = Math.abs(f.y - .93) < .035
         if (!ground && !stallTop) continue
-        soles.put(new T.PlaneGeometry(f.r*3.5, f.r*3.5).rotateX(-Math.PI/2).translate(f.x, ground ? .016 + Math.abs(f.x*7.3 % 1)*.002 : f.y - f.r*.8, f.z), 0x000000)
+        soles.put(new T.PlaneGeometry(f.r*3.4, f.r*3.4).rotateX(-Math.PI/2).translate(f.x, ground ? .016 + Math.abs(f.x*7.3 % 1)*.002 : f.y - f.r*.8, f.z), 0x000000)
       }
-      const under = card({ at: [0, 0, 0], colour: 0x000000, alpha: .82 })
+      // Dark right up to where it touches, gone a fruit's width out.
+      const dot = new Uint8Array(64*64*4)
+      for (let i = 0; i < 64*64; i++) dot[i*4 + 3] = 255*Math.min(1, Math.max(0, 1 - Math.hypot(i % 64 - 31.5, (i >> 6) - 31.5)/32)*1.9)**1.4
+      const contact = new T.DataTexture(dot, 64, 64)
+      contact.magFilter = contact.minFilter = T.LinearFilter
+      contact.needsUpdate = true
+      const under = card({ at: [0, 0, 0], colour: 0x000000, map: contact, alpha: .86 })
+      ;/** @type {any} */ (under.material).fog = false
       under.geometry.dispose()
       under.geometry = soles.done()
       under.frustumCulled = false
-      under.renderOrder = -1
+      under.renderOrder = 1
       stall.add(under)
     }
 

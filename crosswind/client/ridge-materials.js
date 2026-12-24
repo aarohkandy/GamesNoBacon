@@ -1,3 +1,4 @@
+import { doorways } from './ridge-light.js'
 import { weather } from './weathering.js'
 import * as THREE from 'three'
 import { scanMaps, SCAN_METRES } from './materials.js'
@@ -97,7 +98,8 @@ function boards(mesh, paint) {
   paint.roughnessMap=scan.roughnessMap
   paint.metalness=0
   paint.roughness=.9
-  paint.normalScale.setScalar(1.1)
+  paint.normalScale.setScalar(.8)
+  paint.envMapIntensity=.3
   paint.color.setRGB(2.9,3.55,4.25)
   const uv=mesh.geometry.getAttribute('uv')
   for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*4/SCAN_METRES.timber,uv.getY(i)*4/SCAN_METRES.timber)
@@ -116,12 +118,19 @@ function boards(mesh, paint) {
         }`)
       .replace('#include <map_fragment>',`#include <map_fragment>
         float wear = hallNoise(hallAt * .55) * .65 + hallNoise(hallAt * 2.3) * .35;
-        float melt = smoothstep(.6, .72, wear);
-        float grit = smoothstep(.74, .9, hallNoise(hallAt * 7.) * .5 + wear * .5);
-        diffuseColor.rgb *= mix(.82, 1.12, wear) * mix(1., .55, melt);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .45, .5), grit * .45);`)
+        // Boots bring the snow in at the doors and nowhere else: wet by the threshold, then
+        // dry, scuffed boards, pale along the middle of the walk.
+        float door = 99.;
+        ${doorways.map(d => `door = min(door, distance(hallAt, vec2(${d.x.toFixed(2)}, ${d.z.toFixed(2)})));`).join(' ')}
+        float near = door + (hallNoise(hallAt * 1.7) - .5) * 2.4;
+        float melt = (1. - smoothstep(1.2, 3.4, near)) * smoothstep(.38, .62, hallNoise(hallAt * 2.9 + 7.));
+        float snow = (1. - smoothstep(.5, 2.3, near)) * smoothstep(.56, .8, hallNoise(hallAt * 6.3) * .6 + hallNoise(hallAt * 19.) * .4);
+        float grit = smoothstep(.72, .9, hallNoise(hallAt * 7.) * .5 + wear * .5);
+        diffuseColor.rgb *= mix(.66, 1.2, wear) * mix(1., .58, melt);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .07, .05), grit * .5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .55, .62), snow * .8);`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, .16, melt);`)
+        roughnessFactor = mix(max(roughnessFactor, .9), .42, melt * (1. - snow));`)
   }
   paint.customProgramCacheKey=()=>'frostline-boards'
 }
@@ -189,8 +198,23 @@ export function finishRidgeMaterial(mesh, name, snow, atlas) {
     mesh.material=lodgeGlass(atlas)
     paint.dispose()
     mesh.castShadow=false
+  } else if (name==='ceiling') {
+    // Limewashed boards, dead matt: they wore the snow's maps and shone like oilcloth.
+    const scan=scanMaps('timber')
+    Object.assign(paint,{ map:scan.map, normalMap:scan.normalMap, roughness:1, metalness:0, envMapIntensity:.2 })
+    paint.normalScale.setScalar(.6)
+    paint.color.setRGB(2.6,3.4,4.1)
+    const uv=mesh.geometry.getAttribute('uv')
+    for (let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*4/SCAN_METRES.timber,uv.getY(i)*4/SCAN_METRES.timber)
   } else if (name==='glow') {
-    paint.emissive.set(0xffc084)
-    paint.emissiveIntensity=1.15
+    // Each face burns in its own colour, so a shade is bright at the bulb and dim at its lip.
+    paint.emissive.set(0xffffff)
+    paint.emissiveIntensity=1.6
+    paint.color.setRGB(.05,.04,.03)
+    paint.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;')
+    }
+    paint.customProgramCacheKey=()=>'frostline-glow'
   }
 }

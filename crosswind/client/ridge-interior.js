@@ -8,20 +8,24 @@ const enamel = 0x24443a, iron = 0x2b3136, brass = 0xc9a25e, cream = 0xffe2b0, fl
 // An enamel cone on a rod: dark green outside, white inside round the bulb.
 function pendant(world, f, lamp, ceiling, low) {
   const { x, y, z } = lamp
-  const sides = low ? 8 : 12
+  const sides = low ? 10 : 20
   const ring = (r, h) => Array.from({ length: sides }, (_, i) => {
     const a = i * Math.PI * 2 / sides
     return world.p(x + Math.cos(a) * r, h, z + Math.sin(a) * r)
   })
-  const rim = ring(.34, y), neck = ring(.085, y + .19)
+  const rim = ring(.34, y), lip = ring(.355, y - .018), belly = ring(.235, y + .115), neck = ring(.085, y + .19)
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides
-    f.quad('metal', enamel, rim[i], neck[i], neck[j], rim[j])
-    // The lit white inside of the shade, seen from below.
-    f.quad('glow', 0xd9b27c, neck[i], rim[i], rim[j], neck[j])
+    f.quad('metal', enamel, belly[i], neck[i], neck[j], belly[j])
+    f.quad('metal', enamel, rim[i], belly[i], belly[j], rim[j])
+    // The rolled lip, chipped to bare iron.
+    f.quad('metal', i % 7 === 3 ? 0x6a5442 : iron, lip[i], rim[i], rim[j], lip[j])
+    // The white inside of the shade: hot round the bulb, falling off to the lip.
+    f.quad('glow', 0xd8a868, neck[i], belly[i], belly[j], neck[j])
+    f.quad('glow', 0x94704a, belly[i], rim[i], rim[j], belly[j])
   }
   world.solid(x, y + .24, z, .13, .11, .13, iron, 'metal')
-  world.solid(x, y - .015, z, .1, .11, .1, cream, 'glow')
+  world.solid(x, y + .035, z, .075, .09, .075, cream, 'glow')
   // The bulb's holder, down from the socket inside the shade.
   world.solid(x, y + .12, z, .045, .17, .045, iron, 'metal')
   const top = ceiling - .02
@@ -54,7 +58,7 @@ function ceiling(world, room, low) {
   const span = (z1 - z0) / count
   for (let i = 0; i < count; i++) {
     const lo = z0 + i * span, hi = lo + span - .012
-    world.quad('plaster', tones[(i * 5 + (i >> 2)) % 4], world.p(x0, y, lo), world.p(x1, y, lo), world.p(x1, y, hi), world.p(x0, y, hi))
+    world.quad('ceiling', tones[(i * 5 + (i >> 2)) % 4], world.p(x0, y, lo), world.p(x1, y, lo), world.p(x1, y, hi), world.p(x0, y, hi))
   }
   // Two iron-strapped spine beams run the length of the room, across the rafters.
   if (b.w > 10) {

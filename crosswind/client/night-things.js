@@ -50,7 +50,7 @@ function winch(map, ground) {
   frame.position.set(WINCH.x, y, WINCH.z)
   // Up to her (nights/Wednesday.js says where): a steel cable of three strands twisted together. Each
   // that parts leaves a curled end at the drum and one thrashing under the basket, and shakes the rest.
-  const MAN = rules.BOY !== false
+  const MAN = /** @type {any} */ (rules).BOY !== false
   const steel = MAN ? new THREE.MeshStandardMaterial({ color: 0x646c76, roughness: .34, metalness: .85, emissive: 0x07090c }) : red
   const foot = new THREE.Vector3(WINCH.x, y + .95, WINCH.z)
   const bend = points => new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))

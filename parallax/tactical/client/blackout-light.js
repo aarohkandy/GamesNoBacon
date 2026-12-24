@@ -247,13 +247,20 @@ export function setLampMask(mask) {
   apply()
 }
 
-/** A moment darker: the lamp standing at (x, z) burns at k of itself (1 = as built). Its glass, the wall it baked
- * and the near light follow; no light is added or taken away. */
-export function dimLamp(x, z, k) {
-  const l = lamps.find(l => Math.hypot(l.x - x, l.z - z) < .5)
-  if (!l || (l.dim ?? 1) === k) return
-  l.dim = k
-  apply()
+// How much of a passing light the walls refuse (dusk below); the wet ground takes all of it. Lit rooms behind
+// the glass go down with them (blackout.js).
+export const wallsDark = { value: 0 }
+// (x, z, metres): in that dark, a lit room shows once the windows coming on have reached this far from that point.
+export const roomsOn = { value: new T.Vector3() }
+/** The ferry road's dark (ferry.js): every lamp of the town burns at k of itself (1 = as built), its glass, the wall
+ * it baked and the near light with it, and walls take little of the light thrown past them. Window candles stay.
+ * No light is added or taken away. */
+export function dusk(k) {
+  wallsDark.value = .92*(1 - k)
+  const dim = k < 1 ? k : undefined
+  let changed = false
+  for (const l of lamps) if ((l.fixture || l.power >= .2) && l.dim !== dim) l.dim = dim, changed = true
+  if (changed) apply()
 }
 
 /** The stop of the place that is up: a place with one mood per stop (relay-club) changes to it. */
@@ -284,7 +291,9 @@ function apply() {
     bakeUniforms.placeFill.value.fromArray(woken ? mood.litFill : mood.fill)
     bakeUniforms.placeFloor.value.fromArray(mood.floor).multiplyScalar(woken ? 1.25 : 1)
   }
+  const TT = Date.now()
   if (baked) compose()
+  console.log('TEMPTIME ferry compose', Date.now() - TT)
   lampState.version++
 }
 export const lampState = { version: 0, place: /** @type {string | null} */ (null), woken: false, stop: 0, dark: false }
@@ -300,7 +309,7 @@ export function lampLit(material, { gain = 23, grime = true, glass = false, clot
   const before = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
-    Object.assign(shader.uniforms, bakeUniforms, burstLight)
+    Object.assign(shader.uniforms, bakeUniforms, burstLight, { wallsDark })
     shader.vertexShader = 'varying vec3 lampPos;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
       lampPos = (modelMatrix * vec4(transformed, 1.)).xyz;
@@ -312,6 +321,7 @@ export function lampLit(material, { gain = 23, grime = true, glass = false, clot
       uniform vec3 bakeOrigin, bakeSize, placeFill, placeFloor;
       uniform vec4 burst;
       uniform vec3 burstAt;
+      uniform float wallsDark;
       float grimeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float grimeNoise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -344,6 +354,13 @@ export function lampLit(material, { gain = 23, grime = true, glass = false, clot
       ` : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_end>', `
         #include <lights_fragment_end>
+        // the real lights only: what is baked, added below, is turned down lamp by lamp
+        float walls = 1.;
+        #ifndef USE_SKINNING
+        walls -= wallsDark * smoothstep(.15, .9, lampPos.y);
+        #endif
+        reflectedLight.directDiffuse *= walls;
+        reflectedLight.directSpecular *= walls;
         vec3 lampN = inverseTransformDirection(normal, viewMatrix);
         vec3 lampUv = (lampPos + lampN*.45 - bakeOrigin) / bakeSize;
         vec4 lampC = texture(bakeColor, lampUv), lampD = texture(bakeDir, lampUv);
@@ -389,7 +406,7 @@ export function lampLit(material, { gain = 23, grime = true, glass = false, clot
         float reached = 1. - smoothstep(burst.w * .7, max(burst.w, .01), away);
         float faces = max(dot(lampN, toBurst / max(away, .001)), 0.);
         // the ground gets only the shadowed beam, so what stands on it throws a shadow you can see
-        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004) * (1. - smoothstep(.6, .95, lampN.y));
+        reflectedLight.directDiffuse += burst.rgb * diffuseColor.rgb * reached * (.35 + .65 * faces) / (1. + away * away * .004) * (1. - smoothstep(.6, .95, lampN.y)) * walls;
       `)
       // near walls and sandbags keep their texture at the peak of a burst
       .replace('#include <fog_fragment>', shoulder('clamp(dot(burst.rgb, vec3(.6)), 0., 1.)', 'mix(.19, .12, smoothstep(.6, .95, lampN.y))', 'mix(.29, .2, smoothstep(.6, .95, lampN.y))'))

@@ -111,6 +111,13 @@ const lanternFrame = () => merge([
 // what hangs from a hand has its grip at the origin
 const LOADS = {
   roll: mattress,
+  // a wide basket of roots, taken by its two sides
+  hamper: () => merge([
+    new T.CylinderGeometry(.235, .185, .22, 18, 1, true),
+    new T.CircleGeometry(.185, 18).rotateX(-PI / 2).translate(0, -.11, 0),
+    ...[.11, .02, -.07].map(y => new T.TorusGeometry(.232 + (y - .11) * .23, .011, 5, 24).rotateX(PI / 2).translate(0, y, 0)),
+    ...[[0, 0], [.11, .05], [-.1, .06], [.04, -.11], [-.08, -.07], [.12, -.07], [0, .12]].map(([x, z]) => new T.SphereGeometry(.072, 10, 7).scale(1.15, .85, 1).translate(x, .1, z)),
+  ]),
   // what is hauled: bedding tied up in canvas, lumpy, wider than whoever carries it, two ropes biting in
   bundle: () => merge([
     shape(new T.SphereGeometry(.17, 28, 18), (x, y, z) => {
@@ -292,7 +299,6 @@ export async function marketCrowd(kit, group, street = null) {
       quiet(person);
       const dressed = outfit(kit, person, spec, {hang:true, seed:i});
       shade(kit, person, spec.shade ?? .4);
-      if (spec.head === 'none' && 'on' in spec) person.bones['Bip01 Head'].scale.setScalar(1.3); // a child's head is large for its body
       root.name = 'crowd';
       group.add(root);
       root.scale.setScalar(spec.size);
@@ -306,17 +312,6 @@ export async function marketCrowd(kit, group, street = null) {
     }
   }
   const byId = new Map(figures.map(f => [f.spec.id, f]));
-
-  // the umbrella stands over its owner; the handle is where the hand is asked to be
-  const umbrella = byId.get('cross');
-  let handle = null;
-  if (umbrella) {
-    const canopy = wear(kit, 'canopy', () => merge([new T.ConeGeometry(.6, .24, 10, 1, true).translate(0, 1.04, 0), new T.CylinderGeometry(.013, .013, 1.12, 6).translate(0, .52, 0)]), 0x1b2430);
-    canopy.position.set(-.17, 1.02, .2);
-    handle = new T.Object3D();
-    handle.position.set(-.17, 1.1, .2);
-    umbrella.root.add(canopy, handle);
-  }
 
   // a shade under everybody, so nobody floats on the wet setts
   const soft = kit.own(canvasTexture(64, 64, (g, w, h) => {
@@ -361,6 +356,20 @@ export async function marketCrowd(kit, group, street = null) {
     }
   }
 
+  // the hamper that is lifted: it goes up and down in front of its owner and the hands stay on its sides
+  let hamper = null;
+  const lifter = figures.find(f => f.spec.job === 'lift');
+  if (lifter) {
+    hamper = wear(kit, 'hamper', LOADS.hamper, 0x665033);
+    lifter.root.add(hamper);
+    lifter.grips = [-1, 1].map(side => {
+      const grip = new T.Object3D();
+      grip.position.set(-side * .235, .02, -.03);
+      hamper.add(grip);
+      return grip;
+    });
+  }
+
   let node = '', since = null, frame = 0;
   const at = new T.Vector3(), aim = new T.Vector3(), axis = new T.Vector3(), q = new T.Quaternion(), pq = new T.Quaternion(), wq = new T.Quaternion();
   const m = new T.Matrix4(), size = new T.Vector3(), level = new T.Quaternion();
@@ -383,15 +392,19 @@ export async function marketCrowd(kit, group, street = null) {
       f.person.reach('right', f.rightGrip, 1);
       return;
     }
+    if (f === lifter && f.spot.job === 'lift') {
+      f.person.reach('left', f.grips[0], 1);
+      f.person.reach('right', f.grips[1], 1);
+      return;
+    }
     const reach = f.spot.reach ?? {};
     for (const hand of ['left', 'right']) {
       const target = reach[hand];
       if (target) f.targets[hand].position.fromArray(target);
       f.person.reach(hand, target ? f.targets[hand] : null, 1);
     }
-    if (f === umbrella) f.person.reach('right', handle, 1);
     // nobody waits with their arms hanging: at the gate they hold the bars, elsewhere the coat shut against the wet
-    if (!f.spot.reach && !f.spot.route && f !== umbrella && !CHILDREN.some(c => c.on === f.spec.id)) {
+    if (!f.spot.reach && !f.spot.route && !CHILDREN.some(c => c.on === f.spec.id)) {
       const [x, z] = f.spot.at;
       if (z < -2.9 && Math.abs(Math.abs(f.spot.yaw) - PI) < .6) { // facing the gate, near enough to lean on it
         const up = 1.18 + (f.i % 3) * .12;
@@ -428,6 +441,7 @@ export async function marketCrowd(kit, group, street = null) {
       return;
     }
     f.spot = spotOf(f.spec, node);
+    if (f === lifter) hamper.visible = f.spot.job === 'lift';
     place(f, poseAt(f.spot, f.i * 2.3));
     f.person.play('idle', {root:false, fade:0});
     f.person.act(f.spot.cue ?? 'wait');
@@ -435,15 +449,6 @@ export async function marketCrowd(kit, group, street = null) {
   }
 
   const working = f => !f.walking && f.spot?.job;
-
-  /** Where the lifted child's seat is, in the lifter's own frame: up from the chest, held there, down again. */
-  function seatOf(f, on) {
-    const [x, y, z] = f.spot.seat;
-    if (on?.spot?.job !== 'lift') return [x, y, z];
-    const u = on.clock % HOIST / HOIST;
-    on.hoist = eased(u / .3) - eased((u - .62) / .3);
-    return [x, y + on.spot.rise * on.hoist, z];
-  }
 
   /** Before the body plays: how somebody at work holds themselves, and where their hands go. */
   function work(f) {
@@ -455,17 +460,12 @@ export async function marketCrowd(kit, group, street = null) {
       f.root.position.z -= .035 * heave;
       f.root.position.y = -.03 - .02 * heave; // knees give under it
       f.heave = heave;
-    } else if (job === 'lift') {
-      const child = figures.find(c => c.spec.on === f.spec.id);
-      if (!child?.spot) return;
-      const [x, y, z] = seatOf(child, f);
+    } else if (job === 'lift') { // stooped to it, up to the chest, held, and down again
+      const u = f.clock % HOIST / HOIST, up = eased(u / .3) - eased((u - .65) / .3);
+      f.root.rotation.x = .16 - .13 * up;
+      hamper.position.set(0, .98 + .24 * up, .36);
       f.root.updateMatrixWorld(true);
-      // under the arms, a hand each side
-      for (const [hand, side] of [['left', 1], ['right', -1]]) {
-        f.targets[hand].position.copy(group.worldToLocal(f.root.localToWorld(at.set(x + side * .125, y + .11, z - .07))));
-        f.person.reach(hand, f.targets[hand], 1);
-      }
-      f.person.look(f.root.localToWorld(aim.set(x, y + .38, z)), 1);
+      f.person.look(f.root.localToWorld(aim.set(0, .95 + .3 * up, .45)), 1);
     }
   }
 
@@ -509,9 +509,8 @@ export async function marketCrowd(kit, group, street = null) {
     const on = byId.get(f.spec.on);
     if (!on) return;
     on.root.updateMatrixWorld(true);
-    const seat = seatOf(f, on);
-    group.worldToLocal(on.root.localToWorld(at.fromArray(seat)));
-    f.root.rotation.y = on.root.rotation.y + (on.spot.job === 'lift' ? .15 : .35);
+    group.worldToLocal(on.root.localToWorld(at.fromArray(f.spot.seat)));
+    f.root.rotation.y = on.root.rotation.y + .35;
     // sat by their own seat, not by their feet
     f.root.position.copy(at).sub(aim.copy(f.seat).applyAxisAngle(UP, f.root.rotation.y));
     if (dt) f.person.update(dt);

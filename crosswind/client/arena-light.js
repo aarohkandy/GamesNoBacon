@@ -204,7 +204,7 @@ export function finishCapeMaterials(group, low) {
   for (const mesh of group.children) {
     const kind = mesh.name.slice('Solis / '.length)
     const mat = mesh.material
-    if (kind === 'metal') {
+    if (kind === 'metal' || kind === 'fitting') {
       mat.roughness = .42
       mat.metalness = .32
     }

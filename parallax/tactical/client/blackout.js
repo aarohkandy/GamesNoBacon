@@ -7,7 +7,7 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 import { boxes } from '../shared/ridge.js'
 import { relayShutter } from '../shared/arena.js'
-import { lamps, lampLit, lampState, lampColor } from './blackout-light.js'
+import { lamps, lampLit, lampState, lampColor, wallsDark, roomsOn } from './blackout-light.js'
 import { MOODS } from './blackout-moods.js'
 import { ridgePlaces } from './blackout-places.js'
 import { textured } from './blackout-textures.js'
@@ -52,10 +52,26 @@ function materials() {
     shutter: solid('shutter', 1.6, { metalness: .2, normalScale: new T.Vector2(.5, .5) }),
     leaf: flat({ color: 0xffffff, roughness: .75, flatShading: true }),
     lamp: new T.MeshBasicMaterial({ vertexColors: true }),
-    room: interiorMaterial(),
+    room: dusked(interiorMaterial()),
     tarp: matte(rimmed(solid('hessian', .7, { normalScale: new T.Vector2(.4, .4), side: T.DoubleSide }, { cloth: true }))),
     cover: matte(rimmed(solid('concrete', 1.3, { normalScale: new T.Vector2(.5, .5) }))),
   }
+}
+
+// Lit rooms behind the glass go dark with the town (blackout-light.js dusk): the ferry road waits in the dark.
+function dusked(material) {
+  const before = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.uniforms.wallsDark = wallsDark
+    shader.uniforms.roomsOn = roomsOn
+    // by the pane's middle, so that a whole window comes on at once
+    shader.fragmentShader = 'uniform float wallsDark;\nuniform vec3 roomsOn;\n' + shader.fragmentShader.replace('#include <lights_physical_fragment>',
+      `vec2 paneAt = vRoomPos.xz - (vPane.x - .5)*vRoom.x*vec2(vRoomN.z, -vRoomN.x);
+      totalEmissiveRadiance *= max(clamp(1. - 1.08*wallsDark, 0., 1.), step(length(paneAt - roomsOn.xy), roomsOn.z));
+      #include <lights_physical_fragment>`)
+  }
+  return material
 }
 
 // Within a few metres of a walk between stops, where a lit window gives the player something to head for.
@@ -902,7 +918,7 @@ export function buildBlackout(group, quality = 'medium') {
   let dark = null
   return (time, camera) => {
     if (!dark) dark = darken() || null
-    if (version !== lampState.version) { relight(); air() }
+    if (version !== lampState.version) { const TT = Date.now(); relight(); const TU = Date.now(); air(); console.log('TEMPTIME ferry relight', TU - TT, 'air', Date.now() - TU) }
     const eye = camera?.position
     sky?.frame(0, camera && camera.position.y > 0 ? eye : undefined)
     const dt = Math.min(.1, Math.max(0, time - before))

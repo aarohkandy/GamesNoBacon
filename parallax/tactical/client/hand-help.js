@@ -9,13 +9,13 @@
 export const ACTS = {
   // the camera check and the practice page
   raise: ['Show your open hand.', 'Move the mouse.', 'open', 'move'],
-  onLamp: ['Hold your hand on the little lantern.', 'Click on the lamp.', 'rest', 'left click'],
+  onLamp: ['Hold your hand on the lantern.', 'Click on the lamp.', 'rest', 'left click'],
   // the night
   hello: ['Lift your hand so Iri can see you.', 'Move the mouse so Iri can see you.', 'open', 'move'],
   lock: ['Keep your hand still to send light.', 'Click to send your light.', 'rest', 'left click'],
-  atThem: ['Hold your open hand at the men.', 'Click on the men to stop them.', 'throw', 'left click'],
-  protect: ['Show your hand to stop that man.', 'Click that man before he reaches them.', 'throw', 'left click'],
-  guard: ['Show your hand to save the lanterns.', 'Click on the men to save the lanterns.', 'throw', 'left click'],
+  atThem: ['Hold your open hand at them to stop them.', 'Click on them to stop them.', 'throw', 'left click'],
+  protect: ['Show your hand to stop the crowbar.', 'Click the crowbar before it reaches them.', 'throw', 'left click'],
+  guard: ['Show your hand to save the lanterns.', 'Click on them to save the lanterns.', 'throw', 'left click'],
   longer: ['Too weak: keep your hand there longer.', 'Too weak: hold the button longer.', 'rest', 'left'],
   shield: ['Raise both hands to block the lamp.', 'Hold the right button to block the lamp.', 'block', 'right'],
   glass: ['Raise both hands to save the glass.', 'Hold the right button to save the glass.', 'block', 'right'],
@@ -57,7 +57,7 @@ export function missing(act, { seen = false, both = false, open = true, dark = f
   if (act === 'raise') return 'Hold it up and still.'
   if (!open) return 'Open your fingers wide.'
   if (act === 'give') return 'Hold it out toward her.'
-  return act === 'atThem' ? 'Point your hand at him.' : 'Move your hand onto the little lantern.'
+  return act === 'atThem' ? 'Point your hand at them.' : 'Move your hand onto the little lantern.'
 }
 export const DARK = "It's dark. Turn on a room light."
 /** The act a line on screen belongs to, or '' when it is not a control instruction. */

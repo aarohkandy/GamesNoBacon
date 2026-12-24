@@ -3,7 +3,7 @@
 import { catching } from './finale.js'
 // only for the held rain (WOW.md): while the ferry's light is gathered, the drips stop too
 import { ember } from '../flash.js'
-import { ferryOn } from '../ferry.js'
+import { ferryOn, ferryRoad } from '../ferry.js'
 
 // Off (FERRY_MOMENT or ?ferry=0, ferry.js): the low posts and their old timing (WOW.md, the switch).
 const FERRY = ferryOn()
@@ -418,7 +418,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, ca
         drops.setMatrixAt(i, q)
       })
       drops.instanceMatrix.needsUpdate = true
-      lit = state.woken ? lit + dt : 0
+      lit = state.woken || ferryRoad.lit ? lit + dt : 0
       road(lit, time, state)
       // Long stillness, then a quick turn of the head, the way a bird does.
       const beat = Math.floor(time/1.7), want = Math.sin(beat*12.9898)*1.1

@@ -14,6 +14,7 @@ import { createInfoReader } from './lobby-info.js'
 import { createConnection } from './network.js'
 import { createRadar } from './radar.js'
 import { createRenderer, interpolate } from './render.js'
+import { heard } from './effects.js'
 import { createHitFX, bearingTo, killNotes, lastStanding, inChange, fallPose, FALL } from './hitfx.js'
 import { createCampaign } from './campaign-ui.js'
 import { story as shots } from './story.js'
@@ -25,6 +26,8 @@ const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game')
 const crosshair = document.getElementById('crosshair')
 let lastGap
 const audio = createAudio(mapId)
+// Spent brass rings where it is seen to land (shot-debris.js).
+heard.shell = s => audio.play('shellLand', { at: [s.x, s.y, s.z], surface: s.surface, speed: s.speed, again: s.hit > 0 })
 const radar = createRadar(document.getElementById('radar'))
 const hitfx = createHitFX()
 const ui = createUI({
@@ -344,7 +347,7 @@ function cue(e, view) {
     // Walls muffle a report; a round that hit nobody is heard striking where it went.
     const where = distant ? { wall: 1 } : {
       at: local ? undefined : [e.x, e.y, e.z], to: e.tx == null ? undefined : [e.tx, e.ty, e.tz], hit: !!e.hit,
-      wall: local || visible(view.x, view.z, e.x, e.z) ? 0 : 1
+      wall: local || visible(view.x, view.z, e.x, e.z) ? 0 : 1, shells: true
     }
     audio.play('fire', { gun: e.gun, ...sound, ...where })
     if (e.hit === myId) {

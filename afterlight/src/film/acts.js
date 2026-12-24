@@ -352,8 +352,8 @@ export function createActs({camera, lens, motion}) {
   // so they read as the player's own; the other's one comes in from the left edge (height counted from the hand) and
   // the second stays out of it.
   const OVER = [
-    [[-.25, .5, -2.4], [.7, .35, -2.4], [.35, .45, -2.4]],
-    [[Math.PI + .25, -.5, -2.4], [1.85, -.3, -2.4], [Math.PI - .5, -.45, -2.4]],
+    [[-.25, .5, -2.4], [.7, .35, -2.4], [.25, .45, -2.4]],
+    [[Math.PI + .25, -.5, -2.4], [1.85, -.3, -2.4], [Math.PI - .25, -.4, -2.4]],
     [[Math.PI - .45, -1.2, .2], [2.52, -1.2, -.15]],
   ];
   const near0 = new T.PerspectiveCamera(), goal = new T.Vector3(), elbow = [0, 0];

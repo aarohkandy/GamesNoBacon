@@ -160,9 +160,9 @@ function heldRain() {
         vec3 heart = handAt + away * .3;
         vec3 box = vec3(1.8), mid = heart;
         if (large > .5) { box = vec3(1.3, .95, 1.); mid = handAt + away * .2; }
-        else if (kind > .93) { box = vec3(8., 4., 8.); mid = centre; }
-        else if (kind > .84) {
-          int i = int(min(2., (kind - .84) / .03));
+        else if (kind > .97) { box = vec3(8., 4., 8.); mid = centre; }
+        else if (kind > .91) {
+          int i = int(min(2., (kind - .91) / .02));
           box = vec3(3., 3., 3.); mid = lampAt[i].xyz - vec3(0., .9, 0.);
         }
         vec3 p = mod(drop.xyz * box - mid + box * .5, box) - box * .5 + mid;
@@ -201,14 +201,14 @@ function heldRain() {
 
         float r, shine = max(light.r, max(light.g, light.b));
         if (large > .5) {
-          r = .008 + .017 * fract(w * 7.31) * fract(w * 3.3);
+          r = .01 + .015 * fract(w * 7.31) * fract(w * 3.3);
           fade = stilled * exp(-since * 2.2) * smoothstep(.38, .55, eye) * min(1., byHand * 1.6) * step(.02, p.y);
-          tone = vec3(.8) + .2 * light;
+          tone = vec3(.72) + .08 * light;
         } else {
           float each = fract(w * 3.7);
-          r = max(.002 + .004 * pow(fract(w * 7.31), 3.), eye * .0022);
+          r = max(.0024 + .0048 * pow(fract(w * 7.31), 3.), eye * .0025);
           fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * step(.02, p.y);
-          light *= fade * (.25 + .85 * each * each);
+          light *= fade * (.35 + .95 * each * each);
           float roll = max(light.r, light.b) > 1. ? (1. + .3 * (1. - exp(1. - max(light.r, light.b)))) / max(light.r, light.b) : 1.;
           tone = light * roll;
           fade *= shine;
@@ -240,7 +240,7 @@ function heldRain() {
         // the street in it, upside down and bulged: cold sky below, dark houses hanging into it, wet stones above
         vec2 v = q * (.75 + .45 * rr);
         float house = floor((v.x + seed * 7.) * 4.5), hang = -.08 - .42 * fract(sin(house * 78.23 + seed * 5.) * 4375.5);
-        vec3 sky = mix(vec3(.3, .38, .52), vec3(.09, .12, .19), smoothstep(-.9, .1, v.y));
+        vec3 sky = mix(vec3(.08, .115, .2), vec3(.025, .035, .065), smoothstep(-.9, .1, v.y));
         vec3 stones = vec3(.045, .032, .024) + vec3(.2, .11, .045) * smoothstep(.72, 1., sin(v.x * 23. + seed * 9.) * sin(v.y * 31.)) * step(.05, v.y);
         float houses = max(smoothstep(hang - .03, hang + .03, v.y), 0.);
         vec3 scene = mix(sky, vec3(.02, .022, .028), houses);
@@ -250,12 +250,15 @@ function heldRain() {
         scene += vec3(1., .62, .24) * step(.83, fract(sin(dot(floor(cell), vec2(12.9, 4.1))) * 951.3)) * houses * step(v.y, .03)
           * step(.3, fract(cell.x)) * step(.35, fract(cell.y));
         vec2 a = v - bulbs.xy, b = v - bulbs.zw;
-        scene += vec3(1., .72, .36) * (1.5 * exp(-dot(a, a) * 90.) + .25 * exp(-dot(a, a) * 9.) + 1.2 * exp(-dot(b, b) * 110.) + .2 * exp(-dot(b, b) * 10.));
+        scene += vec3(1., .66, .28) * (1.3 * exp(-dot(a, a) * 160.) + .07 * exp(-dot(a, a) * 9.) + exp(-dot(b, b) * 180.) + .05 * exp(-dot(b, b) * 10.));
         scene *= tone * (1. - .75 * smoothstep(.55, .95, rr));
         vec3 warm = vec3(1., .5, .16);
-        vec3 light = warm * (.95 * crescent + .12 * smoothstep(.75, .9, rr)) + vec3(1., .84, .6) * (1.6 * glint
-          + .5 * exp(-dot(q + .42 * vec2(l.x, l.y - .9), q + .42 * vec2(l.x, l.y - .9)) * 60.));
-        float cover = edge * .9 * fade * (1. - fall);
+        // small hard points and a thin lit lip: water, not a metal ball
+        vec2 g = q - .55 * l, k = q + .42 * vec2(l.x, l.y - .9);
+        vec3 light = warm * (.4 * crescent * smoothstep(.45, .8, rr) + .08 * smoothstep(.75, .9, rr)) + vec3(1., .84, .6) * (1.7 * exp(-dot(g, g) * 90.)
+          + .45 * exp(-dot(k, k) * 110.));
+        // clear in the middle, dark toward the rim where it turns the light away
+        float cover = edge * (.6 + .34 * smoothstep(.35, .85, rr)) * fade * (1. - fall);
         gl_FragColor = vec4((scene + light) * cover + tone * warm * streak * fall * fade, cover);
       }`
   }))
@@ -344,6 +347,7 @@ export function createImpact(scene) {
   // The held rain is lit by the three lamps that count most of those you face when it stops. Read only.
   let bulbs = null, near = [], clock = 0
   const lag = new THREE.Vector3(), bulbAt = new THREE.Vector3()
+  let underLamps = null
   function pickLamps(camera) {
     if (!bulbs) scene.traverse(o => { if (o.isPointLight && o !== rim && o !== tick) (bulbs ||= []).push(o) })
     near = (bulbs || []).map(o => {
@@ -546,6 +550,9 @@ export function createImpact(scene) {
       const falling = !still && letGo < .7
       const stopped = still && !held.mesh.visible
       held.mesh.visible = still || falling
+      // the rain that only shows under the lamps cannot stop: out of the picture while the rest hangs
+      if (stopped) underLamps ||= scene.getObjectByName('Rain District / lamp rain')
+      if (underLamps) underLamps.visible = !still
       if (held.mesh.visible) {
         const u = held.uniforms
         camera.getWorldDirection(ahead)

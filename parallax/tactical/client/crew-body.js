@@ -339,13 +339,15 @@ function street(material) {
     const has = (name, or) => shader.fragmentShader.includes('float ' + name) || shader.fragmentShader.includes(', ' + name + ' = ') ? name : or
     const skin = has('kitSkin', '0.'), hair = has('kitHair', '0.'), eye = has('kitEye', '0.')
     // Cloth over skin, where a mesh says so (`coat`, below): x coat, y scarf, z stockings and boots.
-    shader.vertexShader = 'attribute vec3 aCoat;\nvarying vec3 vCoat;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = aCoat;')
-    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight;\nvarying vec3 vCoat;\n' + shader.fragmentShader
+    // (no aDye on a mesh reads as black: Pia's navy coat and red scarf; a foe's coat has its own colour and dull wool)
+    shader.vertexShader = 'attribute vec3 aCoat, aDye;\nvarying vec3 vCoat, vDye;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = aCoat; vDye = aDye;')
+    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight;\nvarying vec3 vCoat, vDye;\n' + shader.fragmentShader
       .replace('#include <lights_physical_fragment>', `
       if (vCoat.x + vCoat.y + vCoat.z > .5) {
         float fold = .7 + .6 * sqrt(clamp(dot(diffuseColor.rgb, vec3(.3, .6, .1)), 0., 1.));
         ${skin === '0.' ? '' : 'fold *= .65 + .7 * texture2D(kitDetail, vMapUv * 26.).b; kitSkin = 0.; // felted wool'}
-        diffuseColor.rgb = fold * (vCoat.y > .35 ? vec3(.2, .022, .018) : vCoat.z > vCoat.x ? vec3(.016, .013, .012) : vec3(.018, .048, .092));
+        bool dyed = vDye.r > 0.;
+        diffuseColor.rgb = fold * (vCoat.y > .35 ? (dyed ? vec3(.07, .058, .045) : vec3(.2, .022, .018)) : vCoat.z > vCoat.x ? vec3(.016, .013, .012) : dyed ? vDye : vec3(.018, .048, .092));
         roughnessFactor = .93;
       }
       #include <lights_physical_fragment>`)
@@ -410,7 +412,9 @@ function street(material) {
 // Pia's body is a grown woman's in a bare-shouldered dress of nearly her skin's colour. She is a child out on a cold
 // night: everything but head and hands gets a long coat, a scarf at the neck and dark stockings, a finger proud of the
 // body so that it hangs like cloth. Marked once on the shared geometry, by which bone each point follows.
-function coat(person) {
+// The same coat, in their own colour, on those who come against you in too little for the night.
+const COATS = { teo: [.062, .043, .022], sil: [.095, .03, .016], oda: [.058, .026, .042], company_3: [.034, .028, .022] }
+function coat(person, dye) {
   for (const { geometry, skeleton, bindMatrix, material } of person.meshes) {
     if (!/^(body|head)$/.test(material.name) || geometry.attributes.aCoat) continue // never the hair, eyes or teeth
     const { position, normal, skinIndex, skinWeight } = geometry.attributes
@@ -426,6 +430,7 @@ function coat(person) {
       at.set([position.getX(i) + normal.getX(i) * out, position.getY(i) + normal.getY(i) * out, position.getZ(i) + normal.getZ(i) * out], i * 3)
     }
     geometry.setAttribute('aCoat', new THREE.BufferAttribute(cloth, 3))
+    if (dye) geometry.setAttribute('aDye', new THREE.BufferAttribute(new Float32Array(Array.from({ length: position.count }, () => dye).flat()), 3))
     geometry.setAttribute('position', new THREE.BufferAttribute(at, 3))
   }
 }
@@ -442,7 +447,7 @@ export function loadBodies() {
     for (const name of CAST) {
       const p = kit.createPerson(name)
       for (const mesh of p.meshes) for (const m of [mesh.material].flat()) street(m)
-      if (name === looks.child.who) coat(p)
+      if (name === looks.child.who || COATS[name]) coat(p, COATS[name])
       p.dispose()
     }
     loaded = true
@@ -512,13 +517,14 @@ const KNEEL = { L: [[.14, -.12, 1], [.02, -1, .04]], R: [[-.3, -.94, .16], [.04,
 // `roam` is a member of the night crew, dealt what comes next. Anyone else is a person the story names: always
 // the same person, and a face that turns to the player when they are close.
 const DEALS = { visor: 4, stripped: 9, prybar: 24, thrower: 9, torch: 19 }
-export function createBody(kind, look = looks[kind] || looks.prybar, roam = false) {
+// `as` names the cast member outright (the first foe of a place, crew.js).
+export function createBody(kind, look = looks[kind] || looks.prybar, roam = false, as = '') {
   const story = !roam
   // 'tarpline' is the crew's three under one sheet; 'line' alone is one of them (the story's Marek).
   if (kind === 'tarpline') return loaded ? tarpLine() : standLine()
   const deal = look.crew ? (look.deal ?? (roam ? (dealt[kind] = (dealt[kind] ?? -1) + 1) : DEALS[kind] ?? 4)) : -1
   const tool = look.tool ? deal >= 0 ? oneDraw(tools[look.tool](), look.tool) : tools[look.tool]() : null
-  const who = enters(roam && deal >= 0 && look.deal === undefined ? deal1(look.pool || []) : look.who)
+  const who = enters(as || (roam && deal >= 0 && look.deal === undefined ? deal1(look.pool || []) : look.who))
   if (!loaded) return standIn(kind, tool, who)
   // Where in the stride this one starts, so two who set off together are never in step.
   const beat = deals * .618 % 1
@@ -539,7 +545,8 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
   for (const mesh of person.meshes) {
     const name = mesh.name + ' ' + (mesh.parent?.name ?? '')
     // crew_2's knit cap draws as a burst white bag on this build of the kit: he goes bareheaded.
-    if (HIDDEN.test(name) || who === 'crew_2' && /knit/i.test(name)) mesh.visible = false
+    // Whoever comes against you wears no constable's cap: a long coat and a bare head, cold like the rest.
+    if (HIDDEN.test(name) || who === 'crew_2' && /knit/i.test(name) || foe && [mesh.material].flat()[0].name === 'cap') mesh.visible = false
     mesh.frustumCulled = false
     mesh.receiveShadow = true
     mesh.castShadow = !/hair|lash/i.test(name)

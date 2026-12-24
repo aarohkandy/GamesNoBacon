@@ -215,12 +215,12 @@ export function buildArena(scene, quality = 'high') {
     const arch = frame(0,21.5)
     for (const x of [-1.825,1.825]) {
       build3.lantern(arch,x,5.131)
-      arch.solid(x,5.506,.073,.034,.416,.043,0x3b4848,'metal')
+      arch.solid(x,5.506,.073,.034,.416,.043,0x3b4848,'fitting')
     }
     const obs = frame(-.575,-24,0,-1)
     for (const side of [-1,1]) {
       build3.lantern(obs,side*1.68,2.494)
-      obs.solid(side*1.68,2.76,.057,.035,.267,.044,0x3b4848,'metal')
+      obs.solid(side*1.68,2.76,.057,.035,.267,.044,0x3b4848,'fitting')
     }
   }
   // The upper floor over the bonded store's passage.
@@ -369,6 +369,7 @@ function dirty(group) {
     stone: { ...wall, splash: .8, rough: .4 },
     timber: { ...wall, streak: .5, soot: 0 },
     metal: { ...wall, splash: .5, crevice: .4, patches: .6, soot: 0 },
+    fitting: { ...wall, splash: 0, crevice: .4, patches: .6, soot: 0 },
     slate: { splash: 0, streak: .4, crevice: .8, patches: 1, wet: .4, rough: .3, soot: .6 },
     flags: { splash: 0, streak: 0, crevice: 1, patches: 1, wet: .5, rough: .3, soot: 0 }
   }

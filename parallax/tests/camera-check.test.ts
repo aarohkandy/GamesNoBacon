@@ -162,7 +162,7 @@ describe('camera check, the palm on the lamp', () => {
   }
   it('asks in four words, lets them be read, then the ring closes on the hand', () => {
     const r = held(() => ({ right: ON }), 5)
-    expect(r.log[1].view).toMatchObject({ title: 'Hold your hand on the little lantern.', line: '', art: 'rest', restP: 0 })
+    expect(r.log[1].view).toMatchObject({ title: 'Hold your hand on the lantern.', line: '', art: 'rest', restP: 0 })
     expect(r.log.filter(l => l.s < .55).every(l => l.view.restP === 0)).toBe(true)
     expect(r.passed).toBeGreaterThan(.9)
     expect(r.passed).toBeLessThan(1.8)

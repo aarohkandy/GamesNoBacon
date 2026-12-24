@@ -809,6 +809,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     still.width = canvas.width;
     still.height = canvas.height;
     still.getContext('2d').drawImage(canvas, 0, 0);
+    // the wide picture sits in a band between two black bars (fit): its copy sits in the same band, not stretched
+    still.style.top = canvas.style.top;
+    still.style.height = canvas.style.height;
     still.getAnimations().forEach(fade => fade.cancel());
     still.style.display = '';
     handing = true;
