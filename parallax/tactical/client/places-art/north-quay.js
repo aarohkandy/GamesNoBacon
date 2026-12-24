@@ -426,6 +426,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     }))
     banks.name = 'Quay fog'
     banks.frustumCulled = false
+    banks.userData.skipDeckReflection = true
     group.add(banks)
   }
   // The buoy lamp's own sphere of lit fog.
@@ -495,6 +496,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       bowHalo.material.opacity = .35 + answered*.6
       answer.material.opacity = boat.visible ? 0 : answered*.9
       spark.material.opacity = boat.visible ? 0 : answered
+      // the same shader as the buoy's ring, so hiding them builds nothing later
+      answer.visible = spark.visible = spark.material.opacity > 0
       answer.position.set(FROM[0] + LINE[0]*34, 4.2, FROM[1] + LINE[1]*34)
       spark.position.copy(answer.position)
     },

@@ -71,9 +71,9 @@ function shadowMap(T) {
   const c = document.createElement('canvas'), W = 1024, H = 512
   c.width = W; c.height = H
   const g = c.getContext('2d')
-  const bag = [[0, 0], [0, .14], [.04, .2], [.16, .18], [.19, 0]]
-  const head = [[.018, .2], [.016, .38], [.032, .55], [.062, .64], [.095, .63], [.113, .55], [.12, .56], [.131, .76], [.14, .57], [.149, .55], [.155, .6], [.162, .52], [.171, .57], [.18, .46], [.171, .33], [.168, .2], [.175, .1], [.04, .1]]
-  const body = [[.16, 0], [.19, .17], [.215, .2], [.255, .46], [.31, .57], [.355, .54], [.385, .7], [.405, .66], [.425, .71], [.445, .5], [.51, .38], [.56, .4], [.63, .7], [.672, .99], [.708, .96], [.77, .58], [.83, .3], [.91, .22], [.938, .47], [.97, .5], [.99, .2], [1, 0]]
+  const bag = [[0, 0], [.004, .12], [.04, .17], [.16, .16], [.2, 0]]
+  const head = [[.03, .16], [.02, .27], [.028, .39], [.052, .48], [.085, .52], [.114, .5], [.127, .44], [.14, .49], [.153, .62], [.16, .46], [.168, .5], [.173, .43], [.181, .47], [.193, .44], [.193, .33], [.178, .26], [.182, .14], [.05, .1]]
+  const body = [[.17, 0], [.2, .15], [.23, .19], [.265, .45], [.315, .56], [.36, .53], [.388, .69], [.408, .65], [.428, .7], [.448, .49], [.51, .37], [.56, .39], [.63, .68], [.672, .95], [.708, .92], [.77, .56], [.83, .29], [.91, .21], [.938, .46], [.97, .49], [.99, .2], [1, 0]]
   // Heights are shares of 2.75 m standing on a floor line 1 m up a 4.4 m cloth; the figure spans 7.9 m of 8.4.
   const at = ([x, y]) => [(.03 + x*.94)*W, H - (1 + y*2.75)/4.4*H]
   const fill = (points, colour) => {
@@ -83,7 +83,7 @@ function shadowMap(T) {
     g.moveTo((p[n - 1][0] + p[0][0])/2, (p[n - 1][1] + p[0][1])/2)
     for (let i = 0; i < n; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[(i + 1) % n][0])/2, (p[i][1] + p[(i + 1) % n][1])/2)
     g.fill()
-    g.fillRect(p[0][0], H - 1/4.4*H, p[n - 1][0] - p[0][0], H/4.4)
+    g.fillRect(p[0][0], H - 1.14/4.4*H, p[n - 1][0] - p[0][0], 1.14*H/4.4)
   }
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
   g.globalCompositeOperation = 'lighter'
@@ -229,8 +229,8 @@ export function build({ T, add, rod, rand, group, card }) {
         float cloth = texture2D(weave, world.xy*.9).g;
         float fold = .82 + .18*sin(world.x*7.3 + sin(world.y*1.7) + 1.4) + .07*sin(world.x*17. + world.y);
         float seam = 1. - .35*smoothstep(.012, 0., abs(fract(world.x/1.37) - .5)*1.37);
-        vec3 warm = vec3(1., .34, .045)*pool*1.15*flick*(1. - .93*shade);
-        vec3 moon = vec3(.012, .017, .034)*(.5 + .5*q.y);
+        vec3 warm = vec3(1., .33, .035)*pool*1.6*flick*(1. - .95*shade);
+        vec3 moon = mix(vec3(.01, .014, .03)*(.5 + .5*q.y), vec3(.012, .006, .003), shade);
         vec3 colour = (warm + moon)*(.45 + 1.1*cloth)*fold*seam;
         gl_FragColor = vec4(colour, 1.);
         #include <tonemapping_fragment>

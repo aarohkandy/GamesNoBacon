@@ -35,6 +35,8 @@ export const warehouse = b => b.h >= 6
 // arches, which would cut the words.
 /** @type {[number, number, number, number, string][]} */
 const names = [[7.55, -12.5, 0, 1, 'bonded'], [-22.35, -21.2, 0, 1, 'dock'], [-8, 19.5, 0, 1, 'dock'], [21.4, -22.8, 0, 1, 'bonded']]
+// Hoist fronts that also carry an enamel board (arena.js): no fall, flap or chain in front of the letters.
+const boards = [[-22.35, -21.2, 0, 1], [21.4, -22.8, 0, 1], [23.1, 10.1, 0, 1]]
 // The bonded store and the floor over its passage are one flat-topped block behind a parapet.
 const flat = b => b.kind !== 'house' || (b.x > -27 && b.x < -18 && b.z > -3 && b.z < 6)
 const riseOf = b => Math.min(2.1, Math.min(b.w, b.d) * .3)
@@ -214,7 +216,7 @@ export function architecture({ frame, grime, low }) {
   }
 
   // Beam, pulley and fall over a column of loading doors, with a hinged flap under each.
-  function hoist(f, u, top) {
+  function hoist(f, u, top, fall) {
     bar(f, u, top, .42, .17, .2, 1.12, 0x6a5038, 'timber')
     bar(f, u, top + .12, .4, .24, .035, 1.2, black)
     f.quad('metal', black, f.p(u - .03, top - .72, .02), f.p(u - .03, top - .12, .62), f.p(u - .03, top - .06, .56), f.p(u - .03, top - .66, .02))
@@ -224,6 +226,7 @@ export function architecture({ frame, grime, low }) {
       f.quad('metal', rust, wheel(i, .13), wheel(i + 1, .13), wheel(i + 1, .075), wheel(i, .075))
       f.quad('metal', rust, wheel(i, .075), wheel(i + 1, .075), wheel(i + 1, .13), wheel(i, .13))
     }
+    if (!fall) return
     const foot = 3.05
     bar(f, u + .02, (top - .24 + foot) / 2, .99, .026, top - .24 - foot, .026, rope, 'timber')
     bar(f, u + .02, foot - .07, .99, .075, .14, .075, black)
@@ -234,7 +237,7 @@ export function architecture({ frame, grime, low }) {
     f.quad('timber', rope, f.p(u + .02, top - .2, .74), f.p(u + .79, 3.5, .06), f.p(u + .79, 3.52, .06), f.p(u + .02, top - .18, .74))
   }
 
-  function loadingDoor(f, o, paint, open) {
+  function loadingDoor(f, o, paint, open, flap) {
     const d = .3, w = o.w / 2
     reveal(f, o, d, wall.color, wall.skin)
     arch(f, o)
@@ -244,9 +247,9 @@ export function architecture({ frame, grime, low }) {
     // The guard rail across an open leaf.
     else bar(f, o.u + w / 2, o.y0 + .95, -.06, w, .05, .05, rust)
     // The flap the sling lands on, braced by two chains.
-    bar(f, o.u, o.y0 - .06, .24, o.w + .24, .09, .48, 0x6e5640, 'timber')
-    bar(f, o.u, o.y0 - .1, .485, o.w + .26, .05, .03, black)
-    for (const s of [-1, 1]) {
+    if (flap) bar(f, o.u, o.y0 - .06, .24, o.w + .24, .09, .48, 0x6e5640, 'timber')
+    if (flap) bar(f, o.u, o.y0 - .1, .485, o.w + .26, .05, .03, black)
+    for (const s of flap ? [-1, 1] : []) {
       const x = o.u + s * (o.w / 2 + .09)
       f.quad('metal', black, f.p(x - .012, o.y0 - .01, .46), f.p(x + .012, o.y0 - .01, .46), f.p(x + .012, o.y0 + .62, .02), f.p(x - .012, o.y0 + .62, .02))
       bar(f, x, o.y0 - .2, .08, .08, .2, .18, black)
@@ -446,11 +449,12 @@ export function architecture({ frame, grime, low }) {
     const free = (u, y, w) => clear(f, u, y) && clear(f, u - w / 2 - .2, y) && clear(f, u + w / 2 + .2, y)
     const doorBay = Math.floor(rnd() * (count + (count > 1 ? 0 : 1)))
     const hoistBay = big && span >= 4.6 ? Math.floor(count / 2) : -1
+    const boarded = boards.some(([x, z, ax, az]) => Math.abs(b.x - x) < .5 && Math.abs(b.z - z) < .5 && ax === nx && az === nz)
     const holes = [], fittings = [], doors = []
     const cut = (o, draw) => { holes.push(o); fittings.push(() => draw(o)); return o }
     const window = (u, y0, y1, w, kind) => {
       // Which rooms were lit when the layout was drawn: it still decides which windows stand open or boarded.
-      const was = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2) * (away ? 1.7 : .7)
+      const was = rnd() < (y0 < 2.4 ? kind === 'loft' ? .12 : .45 : kind === 'loft' ? .08 : .2)
       const lamp = wear() * (away ? .9 : 1.8) * (kind === 'loft' ? 1.4 : 1) * (y0 < 2.4 ? .85 : 1.15)
       cut({ u, w, y0, y1 }, o => {
         const d = kind === 'sash' ? .19 : .24
@@ -481,10 +485,10 @@ export function architecture({ frame, grime, low }) {
         let topDoor = 0
         for (let y = 3; y + 1.95 < h - .45; y += 2.5) {
           if (!free(u, y + 1, 1.35)) continue
-          cut({ u, w: 1.35, y0: y, y1: y + 1.95 }, o => loadingDoor(f, o, paint, rnd() < .28))
+          cut({ u, w: 1.35, y0: y, y1: y + 1.95 }, o => loadingDoor(f, o, paint, rnd() < .28, !(boarded && o.y0 === 3)))
           topDoor = y + 1.95
         }
-        if (topDoor) fittings.push(() => hoist(f, u, Math.min(h - .22, topDoor + .55)))
+        if (topDoor) fittings.push(() => hoist(f, u, Math.min(h - .22, topDoor + .55), !boarded))
         continue
       }
       if (i === doorBay && free(u, 1.3, 1.15)) {
@@ -512,10 +516,9 @@ export function architecture({ frame, grime, low }) {
     shell(f, span, h, holes, color, skin, size, !!nx)
     for (const draw of fittings) draw()
     if (style === 'limewash') {
-      // Rising damp has had the limewash off along the foot, higher than whatever stands against it.
-      for (let u = -span / 2 + .7; u < span / 2 - .6; u += 1.1 + wear() * .9) {
-        const ry = .32 + wear() * .5
-        flake(f, u, .55 + ry * .9 + wear() * .35, .3 + wear() * .34, ry, holes)
+      // Rising damp has had the limewash off in a broken band along the foot, clear of what stands there.
+      for (let u = -span / 2 + .7; u < span / 2 - .6; u += .85 + wear() * .6) {
+        flake(f, u, .72 + wear() * .55, .42 + wear() * .3, .17 + wear() * .2, holes)
       }
     } else if (style === 'cracked') {
       // Low down where the carts throw water, under the gutter, and one great fall of it in between.

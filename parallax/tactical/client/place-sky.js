@@ -11,13 +11,13 @@ const dir = (x, y, z) => { const n = Math.hypot(x, y, z); return [x / n, y / n, 
 export const SKIES = {
   'south-quay': {
     sky: { zenith: 0x171a2b, horizon: 0x8f9db0, glow: 0xaebbd8, glowDir: dir(-.38, .14, -.91), stars: 0, cloud: .62, scroll: 1 },
-    ring: { at: [-90, 30, -380], radius: 260, tilt: [0, .42, 0], edge: 0xc4d0ea, gap: .11, haze: .2 },
+    ring: { at: [-90, 30, -380], radius: 260, tilt: [0, .42, 0], edge: 0xc4d0ea, gap: .11, haze: .1 },
     moon: { colour: 0xaebbd8, intensity: .7, dir: dir(-.34, .6, -.72) }, fog: 0x232a3c, density: .022,
   },
   'orchid-row': {
     sky: { zenith: 0x03100e, horizon: 0x1d5142, glow: 0x6fbf98, glowDir: dir(-.96, .12, -.25), stars: 0, cloud: .7, scroll: .8 },
     // Three quarters on, so it is plainly a wheel: edge-on it read as a tower.
-    ring: { at: [-420, -30, 30], radius: 300, tilt: [0, .85, -.06], edge: 0x8fe0b4, gap: .07, haze: .1 },
+    ring: { at: [-400, 60, 130], radius: 300, tilt: [0, 1.15, -.12], edge: 0x8fe0b4, gap: .08, haze: .08 },
     moon: { colour: 0x9fe0c0, intensity: .55, dir: dir(-.8, .55, .2) }, fog: 0x0c201c, density: .024,
   },
   'needle-lane': {
@@ -45,7 +45,7 @@ export const SKIES = {
   concourse: {
     sky: { zenith: 0x070818, horizon: 0x1b1f52, glow: 0x39418a, glowDir: dir(.93, .2, .12), stars: 1, cloud: .12, scroll: .15 },
     // A halo round the clock dial as the first stop sees it.
-    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .2, haze: .1, bold: 2.3 },
+    ring: { at: [361, 138, 49], radius: 78, tilt: [0, -1.71, 0], edge: 0xc8ccff, gap: 0, face: .16, haze: .08, bold: 2.3 },
     moon: { colour: 0x9aa4ff, intensity: .5, dir: dir(.85, .5, .15) }, fog: 0x10122e, density: .016,
   },
   turbine: {
@@ -59,13 +59,13 @@ export const SKIES = {
   // (never the whole arch: that is the finale's).
   'flight-deck': {
     // A few torn high veils: a clear gradient from rim to zenith reads as a gradient.
-    sky: { zenith: 0x070d24, mid: 0x192c52, horizon: 0x506c9c, glow: 0x93abe0, glowDir: dir(-.442, .225, -.868), stars: .8, cloud: .26, scroll: 1.2, land: 0, sea: 0x9fb4dc, disc: 3 },
+    sky: { zenith: 0x070d24, mid: 0x192c52, horizon: 0x506c9c, glow: 0x93abe0, glowDir: dir(-.442, .225, -.868), stars: .85, cloud: .24, soft: 1.8, scroll: 1.2, land: 0, sea: 0x9fb4dc, disc: 3 },
     ring: { at: [-330, -60, -265], radius: 230, tilt: [0, 0, 0], edge: 0xdbe6ff, gap: .1, haze: .12 },
     moon: { colour: 0xb8ccff, intensity: 1.4, dir: dir(-.442, .45, -.868) }, fog: 0x16233f, density: .004,
   },
   // No ring in this sky: the sea stands up where it would be (places-art/port-meridian.js).
   'port-meridian': {
-    sky: { zenith: 0x10151e, horizon: 0x3a4658, glow: 0x8796ac, glowDir: dir(.68, .16, -.72), stars: 0, cloud: .9, scroll: 6, land: 0, tear: dir(.34, .5, -.8) },
+    sky: { zenith: 0x10151e, horizon: 0x3a4658, glow: 0x8796ac, glowDir: dir(.68, .16, -.72), stars: 0, cloud: .9, scroll: 6, land: 0, tear: dir(.3, .47, -.83) },
     ring: null,
     moon: { colour: 0x9fb0cc, intensity: .7, dir: dir(.55, .55, -.63) }, fog: 0x0e1a20, density: .0075,
   },
@@ -200,7 +200,7 @@ function landMap() {
 // none of them two alike in colour. Points, so each is a pixel or two however wide the screen.
 const BAND = dir(.62, .34, .7)
 function starField() {
-  const random = seeded(12007), count = 9000
+  const random = seeded(12007), count = 14000
   const at = new Float32Array(count * 3), tint = new Float32Array(count * 3), size = new Float32Array(count)
   const around = dir(BAND[2], 0, -BAND[0]), over = [BAND[1] * around[2] - BAND[2] * around[1], BAND[2] * around[0] - BAND[0] * around[2], BAND[0] * around[1] - BAND[1] * around[0]]
   const bell = () => Math.sqrt(-2 * Math.log(1 - random() * .999)) * Math.cos(random() * Math.PI * 2)
@@ -216,11 +216,11 @@ function starField() {
       if (p[1] > .02) break
     }
     at.set(p, i * 3)
-    const bright = .08 + .16 * random() ** 3 + 1.6 * random() ** 22
+    const bright = .055 + .13 * random() ** 3 + 1.7 * random() ** 30
     const heat = random()
-    const colour = heat < .12 ? [1, .72, .5] : heat < .3 ? [1, .9, .76] : heat < .75 ? [.93, .95, 1] : [.72, .82, 1]
+    const colour = heat < .1 ? [1, .83, .68] : heat < .3 ? [1, .93, .83] : heat < .75 ? [.93, .95, 1] : [.72, .82, 1]
     tint.set(colour.map(c => c * bright), i * 3)
-    size[i] = 1.5 + Math.min(1.5, bright * 1.4)
+    size[i] = 1.35 + Math.min(1.4, bright * 1.2)
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(at, 3))
@@ -256,7 +256,7 @@ vec4 weather(vec3 d){
   float near = pow(max(dot(d, glowDir), 0.), 3.);
   float deep = smoothstep(edge + .1, edge + .42, t);
   vec3 body3 = mix(mix(zenith, horizon, .5), zenith*.72, deep*.8);
-  body3 += glow*(lit*(.07 + .66*near) + (1. - deep)*.5*pow(near, 3.)) + flash*vec3(.55, .66, .9)*(.03 + .8*pow(max(dot(d, glowDir), 0.), 2.)*(.2 + lit + body.a*body.a*.7))*(1. - deep*.55);
+  body3 += glow*(lit*(.07 + .66*near) + (1. - deep)*.5*pow(near, 3.)) + flash*vec3(.55, .66, .9)*(.02 + .5*pow(max(dot(d, glowDir), 0.), 3.)*(.12 + lit + .5*(1. - deep)*roll*roll))*(1. - deep*.6);
   return vec4(body3, a);
 }
 vec3 clearSky(vec3 d){
@@ -314,7 +314,7 @@ void main(){
     float wide = exp(-off.x*off.x*9.);
     float slit = exp(-line*line*1400.)*wide*smoothstep(.25, .6, rag.a);
     float lips = exp(-line*line*90.)*wide*(.3 + .7*rag.g);
-    c += (glow*(slit*1.3 + lips*.22) + flash*vec3(.9, 1.05, 1.4)*(slit*1.2 + lips*.5));
+    c += glow*(slit*6. + lips*1.1) + flash*vec3(.9, 1.05, 1.4)*(slit*1.6 + lips*.45);
   }
   // The air low down holds what light there is, so the horizon sits far behind everything.
   float low = exp(-max(up, 0.)*16.);
@@ -331,7 +331,7 @@ void main(){
       vec4 s2 = texture2D(deck, uv*2.7 + vec2(.4, -drift*.0026) + (s1.gb - .5)*.3, 1.4);
       // Columns: taller over some stacks than over others, narrow at the foot and spreading.
       float stacks = texture2D(deck, vec2(a*.37 + .2 - up*.12, .37), 3.).r;
-      float body = s1.r*.75 + (s2.r - .5)*.45 + (stacks - .5)*1.1;
+      float body = s1.r*.75 + (s2.r - .5)*.75 + (stacks - .5)*.7;
       float thickness = smoothstep(.43, .72, body + (.24 - up*.6))*most;
       // The furnaces behind: low, unevenly, and only between the billows.
       float fire = exp(-max(up, 0.)*9.)*smoothstep(.35, .78, stacks)*most;
@@ -368,7 +368,8 @@ void main(){
       vec3 nn = normalize(vec3((.5 - puff.g)*6., (.5 - puff.b)*6. + .35, 1.));
       float sun = max(dot(nn, normalize(vec3(-.55, .7, .45))), 0.);
       vec3 heap = seaColour*(.035 + .03*near) + zenith*.25
-        + seaColour*sun*sun*(.55 - .36*deepIn)*(.75 + .6*towards)*(.3 + puff.r)
+        + seaColour*sun*sun*(.85 - .55*deepIn)*(.8 + .5*towards)*(.3 + puff.r)
+        + seaColour*pow(1. - deepIn, 5.)*(.16 + .2*towards)
         + glow*(1. - deepIn)*(1. - deepIn)*(.04 + .2*towards);
       // The feet stand in the haze of the floor.
       heap = mix(heap, horizon, (.28 - near*.2) + smoothstep(.03, -.02, up)*.35);
@@ -426,15 +427,15 @@ const STAR = `
 varying vec3 shine;
 void main(){
   vec2 p = gl_PointCoord*2. - 1.;
-  gl_FragColor = vec4(shine*max(1. - dot(p, p)*.8, 0.)*1.25, 0.);
+  gl_FragColor = vec4(shine*exp(-dot(p, p)*2.2)*1.7, 0.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `
 
 const RING = SKY + DITHER + `
-uniform vec3 edge, moonDir, spin;
-uniform float gap, haze, face, bold, clock;
+uniform vec3 edge, keyDir, spin;
+uniform float gap, haze, face, bold, clock, halo;
 uniform vec2 litAt;
 varying vec3 ray, n, at3, n3;
 varying vec2 at;
@@ -450,9 +451,8 @@ void main(){
   }
   vec3 nn = normalize(n);
   if (dot(nn, d) > 0.) nn = -nn;
-  // The moon, brought round far enough that what faces us can catch some of it.
-  vec3 key = normalize(moonDir - d*max(.3 - dot(moonDir, -d), 0.));
-  float diff = max(dot(nn, key), 0.);
+  float diff = max(dot(nn, keyDir), 0.);
+  diff *= diff;
   // Half of the wheel stands in the world's shadow: the side turned from the moon.
   float day = smoothstep(-.5, .6, cos(angle - litAt.x) + .25*(h21(vec2(floor(angle*40.), 3.)) - .5)*litAt.y);
   // What is on the far face of the truss is in the shade of what is on the near one.
@@ -461,8 +461,9 @@ void main(){
   float plate = .45 + .55*panel;
   plate *= 1. - .35*step(.9, fract(angle*170.)) - .2*step(.93, fract(length(at3.xy)*.21 + at3.z*.17));
   vec3 air = clearSky(d);
-  vec3 c = mix(zenith, horizon, .2)*(.13 + .17*max(nn.y, 0.))*plate;
-  c += edge*plate*(diff*(.015 + .34*day) + pow(1. - abs(dot(nn, d)), 3.)*.1*day + face*abs(dot(nn, d))*(.12 + .5*panel*panel));
+  if (part > 2.5 && part < 3.5) plate *= .62;
+  vec3 c = mix(zenith, horizon, .2)*(.1 + .14*max(nn.y, 0.))*plate;
+  c += edge*plate*(diff*(.03 + .55*day) + pow(1. - abs(dot(nn, d)), 3.)*.07*day + face*abs(dot(nn, d))*(.12 + .5*panel*panel));
   c *= 1. - .55*back;
   vec3 lamp = vec3(0.);
   if (part > 2.5 && part < 3.5) {
@@ -480,6 +481,11 @@ void main(){
   if (part > 3.5 && part < 4.5) {
     float own = h21(vec2(seg, 17.));
     lamp = (own < .35 ? vec3(2.4, .14, .07) : vec3(1.6, 1.05, .55))*(own < .35 ? .25 + .75*step(.62, fract(clock*.37 + own*7.)) : 1.);
+  }
+  // Seen as a halo, its inner rail still carries a string of small lamps, some of them out.
+  if (halo > 0. && part > .5 && part < 1.5) {
+    float k = angle*84./6.28318;
+    lamp = vec3(1.5, .92, .42)*smoothstep(.34, .08, abs(fract(k) - .5))*step(.3, h21(vec2(floor(k), 41.)));
   }
   c += flash*vec3(.2, .23, .3);
   // Air in front of it: thickest at its feet, and in banks, not in one smooth wash.
@@ -502,7 +508,7 @@ void main(){
 export const skyUniforms = {
   zenith: { value: new T.Color() }, mid: { value: new T.Color() }, horizon: { value: new T.Color() }, glow: { value: new T.Color() },
   glowDir: { value: new T.Vector3(0, 1, 0) }, seaColour: { value: new T.Color() }, edge: { value: new T.Color() },
-  moonDir: { value: new T.Vector3(0, 1, 0) }, spin: { value: new T.Vector3(0, 0, 1) }, litAt: { value: new T.Vector2() },
+  moonDir: { value: new T.Vector3(0, 1, 0) }, keyDir: { value: new T.Vector3(0, 1, 0) }, halo: { value: 0 }, spin: { value: new T.Vector3(0, 0, 1) }, litAt: { value: new T.Vector2() },
   smokeFire: { value: new T.Color() }, tear: { value: 0 }, tearDir: { value: new T.Vector3(0, 1, 0) }, smokeTo: { value: new T.Vector2(-1, 0) }, smoke: { value: 0 },
   stars: { value: 0 }, cover: { value: .5 }, soft: { value: .7 }, drift: { value: 0 }, clock: { value: 0 }, land: { value: 1 }, sea: { value: 0 }, disc: { value: 0 }, flash: { value: 0 },
   gap: { value: 0 }, haze: { value: .3 }, face: { value: 0 }, bold: { value: 1 }, px: { value: 1 },
@@ -677,6 +683,12 @@ export function createPlaceSky(scene) {
       const [rx = 0, ry = 0, rz = 0] = hoop.tilt || []
       ring.rotation.set(rx, ry, rz)
       uniforms.spin.value.set(0, 0, 1).applyQuaternion(ring.quaternion)
+      // The light that models it: the moon's side, a little from above, hardly from here. A moon behind the
+      // watcher or behind the wheel would leave it a flat cut-out, and it is the one big shape in the sky.
+      const across = local.set(-hoop.at[2], 0, hoop.at[0]).normalize()
+      across.multiplyScalar(across.dot(uniforms.moonDir.value) < 0 ? -1 : 1)
+      uniforms.keyDir.value.set(across.x, .55, across.z).addScaledVector(away.clone().normalize(), -.12).normalize()
+      uniforms.halo.value = hoop.radius < 110 ? 1 : 0
       // Where on the wheel the moon falls, and how sharply its shadow side is told (none on a halo).
       local.copy(uniforms.moonDir.value).applyQuaternion(turned.copy(ring.quaternion).invert())
       uniforms.litAt.value.set(Math.atan2(local.y, local.x), hoop.gap ? 1 : 0)

@@ -342,7 +342,7 @@ async function kitchen(ctx, {element, fade, undo}) {
     if (keys.has('ArrowDown')) cursor.y = Math.min(1, cursor.y + speed * 1.8);
     cursor.idle += dt;
     // nobody is kept waiting: her own hand finds the next thing in the end
-    if (cursor.idle > IDLE) {
+    if (cursor.idle > IDLE * (ctx.timers || 1)) {
       const next = Object.keys(SPOTS).find(id => id !== 'wall' && open(id));
       if (next) pressed = next;
     }

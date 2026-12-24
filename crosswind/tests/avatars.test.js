@@ -121,7 +121,8 @@ test('one real light goes to the nearest watchman in sight, and glass and brass 
   men[1].group.traverseVisible(node => { if (node.name === 'worker-kit') worn = node })
   const kit = worn.geometry.getAttribute('lit')
   const some = axis => Array.from({ length: kit.count }, (_, i) => kit.getComponent(i, axis)).filter(v => v > 0.1).length
-  assert.ok(some(0) > 10 && some(1) > 50 && some(2) > 50, ['glass, lamplight on the coat and brass', some(0), some(1), some(2)].join(' '))
+  // the glass burns and the brass shines; what the flame throws on the coat is real light (lamp-grid.js)
+  assert.ok(some(0) > 10 && some(2) > 50 && !some(1), ['glass, brass and no painted glow', some(0), some(1), some(2)].join(' '))
   for (const man of men) man.group.visible = false
   draw()
   assert.equal(light.intensity, 0, 'no man in sight, no light')

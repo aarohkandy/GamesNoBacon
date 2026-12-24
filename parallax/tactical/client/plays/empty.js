@@ -10,7 +10,7 @@ const HANDS = /** @type {const} */ (['left', 'right'])
 const FOES = /** @type {[string, number, number, number][]} */ ([['thrower', 11, 3.5, 1], ['thrower', 11.8, 1.8, 7], ['visor', 9.3, 1.8, 18]])
 // The hands gather by themselves again after this long, or after three blows; the whole thing ends at LAST.
 const GATHER = 45, LAST = 75
-const BALL = new Vector3(14.6, 3.55, 1.1), DOTS = 230
+const BALL = new Vector3(15.4, 3.05, 1.3), DOTS = 230
 
 // The club's ball and its spots, made again here from the same materials (no new shader): the art's own hang
 // in the forecourt, which cannot be seen from the lane.
@@ -21,6 +21,7 @@ function mirror(ctx) {
   const geometry = ballFrom.geometry.clone()
   const ball = new Mesh(geometry, ballFrom.material)
   ball.position.copy(BALL)
+  ball.scale.setScalar(1.15)
   const n = geometry.attributes.position.count, colour = geometry.attributes.color.array
   // Its chain: a thin strip of the same stuff up into the dark.
   const chainGeometry = new BufferGeometry()

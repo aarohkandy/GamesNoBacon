@@ -6,7 +6,7 @@ import { night } from './nights.js'
 
 // The share of rooms with a lamp burning, and how bright a sky the panes throw back: a few by day, most
 // streets awake on the two nights the quay is fought over.
-const hours = { day: [.07, 1], Thursday: [.55, .4], Friday: [.55, .55] }
+const hours = { day: [.07, 1], Thursday: [.68, .4], Friday: [.68, .55] }
 
 /** panes: { corners: [bl, br, tr, tl], w, h, seed, kind, lamp } with kind 0 home, 1 store, 4 open; a room is lit when the hour's share passes its lamp. */
 export function glazing(panes) {
@@ -71,7 +71,7 @@ export function glazing(panes) {
         float kind = floor(vPane.w + .5);
         float store = step(.5, mod(kind, 2.)) * step(kind, 3.5), lit = step(vLamp, paneLit) * step(kind, 3.5);
         // No two lamps alike: paraffin, gas, a bare bulb.
-        float burn = .4 + 1.25 * paneRand(seed + 20.);
+        float burn = .55 + 1.5 * paneRand(seed + 20.);
         vec3 warm = mix(vec3(1., .5, .16), vec3(1., .72, .42), paneRand(seed + 21.));
         vec3 ray = vec3(dot(-V, T), -V.y, min(-.05, dot(-V, N)));
         vec3 p0 = vec3(paneAt * vec2(W, H), 0.);

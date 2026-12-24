@@ -104,7 +104,8 @@ async function pocket(ctx, key, call, hand) {
   for (const turn of [1, 2]) {
     ctx.tip(turn === 1 ? 'Her lamp. Hold, and keep talking to him.' : '');
     await key.ring();
-    const {held, card} = await answered(ctx, key, counted ? [] : ['q9'], 1.4);
+    // about a second to get on the key; with timers off, long enough not to be a clock
+    const {held, card} = await answered(ctx, key, counted ? [] : ['q9'], ctx.timers ? 1.4 * ctx.timers : 6);
     ctx.tip('');
     if (held) {
       if (!counted) {

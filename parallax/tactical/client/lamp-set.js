@@ -159,6 +159,8 @@ export function titleWindows(stage, windows) {
 // ---- the ending ----
 const Z = -600 // far from either map, so nothing of it can leak in
 const LANTERN = { x: .62, z: .52 } // on her deck
+// Everyone close-up.js puts on it, made before they are needed; whoever is missing here is simply made then.
+const ABOARD = save => [['mara', 'hero'], ['ines', 'hero'], ['old_man', 'near'], ['townsfolk_6', 'near'], [save.osei === 'give' ? 'striker_2' : 'striker_1', 'near']]
 
 const std = (name, tile, options) => {
   const { map, normalMap, roughnessMap } = textured(name)
@@ -329,6 +331,7 @@ export function createEnding(stage, { save, say }) {
   })
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
   let deck = null, reunion = null, cast = null, gone = false
+  const aboard = new Map()
   const loading = typeof document === 'undefined' ? Promise.resolve() : loadDeckCast().then(kit => { if (!gone) cast = kit })
     .catch(error => console.warn('nobody on deck', error))
   let arrived = typeof document === 'undefined'
@@ -378,7 +381,8 @@ export function createEnding(stage, { save, say }) {
       rod(deck, rail, [ax, .55, az], [bx, .55, bz], .016).castShadow = true
     }
     // Iri and her mother a step along the rail, the neighbours on crates behind you.
-    try { reunion = cast && createReunion(cast, deck, { osei: save.osei === 'give', seat: crate }) }
+    const ready = cast && { ...cast, createPerson: (who, options) => aboard.get(who) ?? cast.createPerson(who, options) }
+    try { reunion = ready && createReunion(ready, deck, { osei: save.osei === 'give', seat: crate }) }
     catch (error) { console.warn('nobody on deck', error) } // an empty deck beats a game that cannot end
     // The sun is behind them as it comes. What lights their faces until then is here to be seen: a storm lantern
     // on two crates by the rail.
@@ -523,7 +527,10 @@ export function createEnding(stage, { save, say }) {
       once('choice', ENDING[choice])
       if (k > 16) dim = ease((k - 16) / 1.5)
       // Held in the dark a moment longer if the people are still loading, never for good.
-      if (k > 17.6 && (arrived || k > 26)) { board(); next('deck') }
+      // Each of them takes up to 90 ms to make: one a frame, while it is black.
+      const who = k > 17.5 && cast && ABOARD(save).find(([name]) => !aboard.has(name))
+      if (who) aboard.set(who[0], cast.createPerson(who[0], { lod: who[1] }))
+      else if (k > 17.6 && (arrived || k > 26)) { board(); next('deck') }
       shown = quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .4) / 2.2)

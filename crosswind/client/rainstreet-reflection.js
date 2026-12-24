@@ -151,7 +151,13 @@ const waterMask = /* glsl */ `
     if (settHeight > .5) high = texture2D(aoMap, vAoMapUv).b - .55;
   #endif
   float level = ground.r - high * .12 + (rainB.r - .5) * .045;
-  float puddle = outside * smoothstep(.492, .514, level) * (1. - dry);
+  // A pool's edge is soft, and broken at the scale of a few setts; the image in it thins out towards there.
+  level += (texture2D(streetGrain, roadXZ * 1.37).r - .5) * .05;
+  float puddle = outside * smoothstep(.484, .532, level) * (1. - dry);
+  float depth = smoothstep(.495, .6, level);
+  #ifdef WX_OWN
+    depth = puddle;
+  #endif
   float wet = rainCoverage * (1. - dry * .93);
   float damp = smoothstep(.4, .5, ground.r) * wet;
   vec3 stone = diffuseColor.rgb;
@@ -162,7 +168,7 @@ const waterMask = /* glsl */ `
   stone *= mix(.6, 1.34, rainA.r) * mix(.76, 1.22, smoothstep(.2, .8, rainB.g * .3 + rainB.r * .7));
   stone *= mix(1.08, .6, wet) * mix(1., .72, damp);
   stone = mix(stone, vec3(.06, .044, .03), outside * ground.b * (.15 + .85 * joint) * .85);
-  stone *= mix(1., .34, puddle);
+  stone *= mix(1., .26, puddle);
   stone *= mix(.3, 1., ground.a);
   diffuseColor.rgb = mix(diffuseColor.rgb * mix(.95, .6, wet), max(stone, vec3(.012)), outside);
   if (stoneCourse > .5) {
@@ -179,7 +185,7 @@ const wetReflection = /* glsl */ `
   float eyeRange = distance(cameraPosition, vStreetPosition);
   vec2 uvReflect = vStreetMirror.xy / max(.001, vStreetMirror.w) * .5 + .5;
   float inBounds = smoothstep(0., .026, min(min(uvReflect.x, 1.-uvReflect.x), min(uvReflect.y, 1.-uvReflect.y)));
-  vec2 ripple = dropRing(roadXZ * 1.52) * (1. - smoothstep(4.,13.,eyeRange));
+  vec2 ripple = (dropRing(roadXZ * 1.52) + dropRing(roadXZ * 2.41 + 17.3)) * (1. - smoothstep(6.,18.,eyeRange));
   vec2 micro = vec2(0.);
   #ifdef USE_NORMALMAP_TANGENTSPACE
     micro = mapN.xy;
@@ -189,14 +195,21 @@ const wetReflection = /* glsl */ `
   float seen = mirrorValid * inBounds * mix(.4, 1., ground.a);
   // Only standing water holds an image. Wet stone throws each light back as a
   // broken streak: every sett tips it its own way and the tail runs toward the eye.
-  float sheen = seen * puddle * min(.92, .42 + .7 * fresnelWet);
+  float sheen = seen * puddle * mix(.16, 1., depth) * min(.8, .34 + .66 * fresnelWet);
   float gloss = seen * (1. - puddle) * wet * (1. - joint * .85) * (.015 + .09 * fresnelWet) * mix(.2, 1.8, rainB.g);
   if (sheen > .001) {
     // Rain rings and a slow chop break the image up.
     vec2 chop = vec2(
       texture2D(streetGrain, roadXZ * .09 + rainTime * vec2(.021, .013)).r - texture2D(streetGrain, roadXZ * .17 - rainTime * vec2(.017, .026)).r,
       texture2D(streetGrain, roadXZ.yx * .11 - rainTime * vec2(.019, .011)).r - texture2D(streetGrain, roadXZ.yx * .19 + rainTime * vec2(.013, .023)).r);
-    vec3 mirrored = textureLod(streetGlass, clamp(uvReflect + ripple * .03 + chop * .022, .001, .999), .6).rgb;
+    // Drawn out in length, as moving water draws a lamp or a tram towards the eye.
+    vec2 at = uvReflect + ripple * .034 + chop * vec2(.022, .03);
+    vec3 mirrored = textureLod(streetGlass, clamp(at, .001, .999), .8).rgb * .34
+      + textureLod(streetGlass, clamp(at + vec2(chop.x * .02, -.028), .001, .999), 1.3).rgb * .24
+      + textureLod(streetGlass, clamp(at + vec2(-chop.y * .016, .028), .001, .999), 1.3).rgb * .24
+      + textureLod(streetGlass, clamp(at + vec2(chop.x * .03, -.064), .001, .999), 2.).rgb * .18;
+    // Black water over dark stone gives back less than it gets, and less colour.
+    mirrored = mix(vec3(dot(mirrored, vec3(.3, .55, .15))), mirrored, .78) * .82;
     outgoingLight = outgoingLight * (1. - sheen * .7) + mirrored * sheen;
   }
   if (gloss > .001) {
@@ -206,7 +219,7 @@ const wetReflection = /* glsl */ `
       + textureLod(streetGlass, clamp(st + vec2(0., .055), .001, .999), 2.8).rgb * .8;
     outgoingLight += streak / 3. * gloss;
   }
-  outgoingLight += vec3(.13,.17,.21) * dot(ripple, ripple) * puddle;
+  outgoingLight += vec3(.17,.22,.27) * dot(ripple, ripple) * puddle;
 `
 
 export function weatherSurface(material, inputs, coverage, flags = false, checker = false) {

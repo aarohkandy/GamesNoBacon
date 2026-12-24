@@ -51,7 +51,7 @@ export async function clockCard({time, place, did = [], visited = [], radio, unt
     if (text) card.appendChild(Object.assign(document.createElement(tag), {className:cls, textContent:text}))
   }
   add('time', 'cc-time', time)
-  add('p', 'cc-place', place)
+  add('p', 'cc-place', place.replace(' \u00b7 ', '\u00a0\u00b7 ')) // on a narrow screen the dot ends the first line
   // timed by the stylesheet alone, so that they come even while the page cannot run a timer
   const [first, second] = [timeLeft(time, place), ...did].filter(Boolean)
   const foot = card.appendChild(Object.assign(document.createElement('div'), {className:'cc-foot'}))
@@ -73,7 +73,7 @@ export async function clockCard({time, place, did = [], visited = [], radio, unt
     const work = typeof until === 'function' ? Promise.all([wait(IN + 60), Promise.race([cued, wait(800)])]).then(() => until()) : until
     const done = Promise.resolve(work).catch(error => console.warn('Afterlight clock card', error))
     const ready = done.then(async () => {
-      const sent = await cued
+      const sent = await Promise.race([cued, wait(2000)]) // a take that will not load holds nothing up
       // ready before anything was said: nothing is said. Otherwise the line is heard out.
       if (performance.now() - begun < RADIO && sent?.cancel()) words.remove()
       else sent?.heard()

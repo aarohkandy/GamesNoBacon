@@ -34,6 +34,8 @@ export const KINDS = {
   // Enamel over a bare warm bulb: a pool on the flags, the ceiling lit only by what comes back.
   metro: { color: [1, .72, .44], power: 22, cone: [.75, .1], radius: 7, soft: .35 },
   hurricane: { color: kelvin(2000), power: 34, radius: 7, soft: .4 },
+  // The little lantern on a signal box: enough to show the beams it stands on.
+  relay: { color: kelvin(2100), power: 1.6, radius: 2.6, soft: .12 },
   // Cape's wall lanterns: out by day, lit in a night or dusk row.
   lantern: { color: kelvin(2200), power: 26, radius: 6, soft: .4 },
   tramWindow: { color: kelvin(2600), power: 16, cone: [1, -.1], radius: 6, soft: 1 },
@@ -51,15 +53,22 @@ export const KINDS = {
 const END = { power: 720 }, BESIDE = { power: 190 }
 export const EDITS = {
   storm: {
-    // The lit window in the west wall of the south start: the only source beside the team as it waits,
-    // so it carries across them and each man has a lit side and a dark one.
-    'window-6': { power: 75, radius: 14 },
     'sconce-5': END, // the Wet Market, which no night's lamps reach
     'sconce-12': END, // behind site A, seen from the middle
     'sconce-13': END, // site A, seen from the south
     'sconce-15': END, // site B, seen from the middle and from the north start
     'sconce-17': END, // site B, seen from the north
-    'sconce-10': END, // Blackwater Square, on the line out of it to the avenue
+    // Blackwater Square: the lamp on the line out of it turned into the Square, and the lit window
+    // on its north side carried across the crates and whoever stands by them.
+    'sconce-10': { ...END, radius: 12, dir: [-.33, -.7, -.65] },
+    'window-13': { power: 90, radius: 15 },
+    // The five who wait at each start: every one of them has a lamp on one side. South, the window
+    // behind them on the west and the standard ahead on the east, turned back towards them; north,
+    // the standard ahead and the window beside the western man.
+    'window-6': { power: 60, radius: 15 },
+    'post-8': { radius: 13, dir: [0, -.75, .66] },
+    'post-5': { power: 500, radius: 11 },
+    'window-23': { power: 45, radius: 9 },
     'sconce-16': BESIDE, 'sconce-11': BESIDE
   },
   cape: {}

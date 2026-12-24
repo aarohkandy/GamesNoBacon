@@ -136,14 +136,19 @@ export function lampGrid(lights, rooms, seen) {
           vec4 a = lampTexel(at);
           vec3 to = a.xyz - spot;
           float d2 = dot(to, to);
-          if (d2 > a.w * a.w) continue;
+          // A lamp's reach is cut short to save pixels, and its shade stops light above the pool. Both
+          // left a man at chest height, ten steps off, black over lit setts: people (lampWrap) take
+          // it half as far again, with what spills past the shade.
+          float reach = a.w * a.w * (1. + 1.2 * lampWrap);
+          if (d2 > reach) continue;
           vec4 b = lampTexel(at + 1);
           if (b.w != here) continue;
           vec4 c = lampTexel(at + 2), e = lampTexel(at + 3);
           // How far below (or in front of) the lamp this is: an enamel shade stops the rest.
           float cone = e.x < -1.5 ? 1. : smoothstep(e.y, e.x, dot(-to, c.xyz) * inversesqrt(max(d2, 1e-4)));
+          cone = max(cone, .25 * lampWrap);
           if (cone * e.z <= 0.) continue;
-          float window = 1. - d2 * d2 / (a.w * a.w * a.w * a.w);
+          float window = 1. - d2 * d2 / (reach * reach);
           IncidentLight lamp;
           lamp.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
           lamp.color = b.rgb * e.z * cone * window * window / (d2 + c.w);

@@ -182,10 +182,10 @@ export { dice }
 
 /**
  * Wall places checked against the real geometry: from each candidate (a point on a solid's face,
- * { x, y, z, nx, nz }) rays go straight at the wall; it counts only if five of them meet one flat,
+ * { x, y, z, nx, nz }) rays go straight at the wall; it counts only if a grid of them meets one flat,
  * frontal surface, so that nothing hangs in front of a door, a window or a recess. Run at load.
  */
-export function flatWalls(scene, candidates, { limit = 40, key = '' } = {}) {
+export function flatWalls(scene, candidates, { limit = 40, key = '', wide = .85, tall = .55 } = {}) {
   // The answer never changes between loads, so it is worked out once (scripts/bake-flat-walls) and stored.
   const baking = globalThis.quickBake
   if (key && !baking && FLAT_WALLS[key]) return FLAT_WALLS[key].map(([x, y, z, nx, nz]) => ({ x, y, z, nx, nz }))
@@ -211,9 +211,12 @@ export function flatWalls(scene, candidates, { limit = 40, key = '' } = {}) {
     if (out.length >= limit) break
     const centre = hit(p.x, p.y, p.z, p.nx, p.nz)
     if (!centre) continue
-    const tx = p.nz * .55, tz = -p.nx * .55
-    const around = [hit(p.x + tx, p.y, p.z + tz, p.nx, p.nz), hit(p.x - tx, p.y, p.z - tz, p.nx, p.nz), hit(p.x, p.y + .45, p.z, p.nx, p.nz), hit(p.x, p.y - .45, p.z, p.nx, p.nz)]
-    if (around.some(h => !h || Math.abs(h.distance - centre.distance) > .03)) continue
+    // A grid as large as the largest thing hung there, so a window beside the centre is seen too.
+    const flat = [-1, -.65, -.33, 0, .33, .65, 1].every(u => [-1, -.5, 0, .5, 1].every(v => {
+      const h = hit(p.x + p.nz * u * wide, p.y + v * tall, p.z - p.nx * u * wide, p.nx, p.nz)
+      return h && Math.abs(h.distance - centre.distance) <= .03
+    }))
+    if (!flat) continue
     out.push({ x: centre.point.x, y: p.y, z: centre.point.z, nx: p.nx, nz: p.nz })
   }
   if (key && baking) baking[key] = { ms: performance.now() - started, places: out.map(p => [p.x, p.y, p.z, p.nx, p.nz].map(v => Math.round(v * 1000) / 1000)) }

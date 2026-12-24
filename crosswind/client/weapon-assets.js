@@ -131,7 +131,7 @@ export function createWorldGun(id) {
     const fill = (mesh, level) => {
       const source = /** @type {THREE.Mesh} */ (assets.world.getObjectByName(id + level))
       mesh.geometry = source.geometry
-      mesh.material = id === 'pulse' || id === 'vector' ? (bluedWorld ??= blue(source.material.clone())) : source.material
+      mesh.material = id === 'pulse' || id === 'vector' ? (bluedWorld ??= blue(/** @type {THREE.Material} */ (source.material).clone())) : source.material
     }
     fill(near, '_near')
     fill(far, '_far')

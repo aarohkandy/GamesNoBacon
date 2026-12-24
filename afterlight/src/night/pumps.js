@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 import { runPlace } from './place.js';
 import { LINES } from './lines.js';
+import { stormGroup } from '../film/sets/parts/stormlamp.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -196,26 +197,14 @@ function dress(ctx, set, played) {
   const profile = [[0, 0], [.044, 0], [.05, .008], [.05, .1], [.054, .105], [.046, .104], [.046, .012], [0, .012]].map(p => new T.Vector2(...p));
   mesh(new T.LatheGeometry(profile, 24), enamel, root, [-2.05, 0, .42]);
   mesh(new T.TorusGeometry(.028, .008, 8, 18, Math.PI * 1.15), enamel, root, [-2, .055, .42], [0, 0, -Math.PI * .575]);
-  const flame = own(new T.MeshBasicMaterial({color:new T.Color(5, 2.6, .8)}));
-  const glass = std({color:0xffd9a0, transparent:true, opacity:.16, roughness:.05, depthWrite:false});
-  const tin = std({color:0x34302a, metalness:.7, roughness:.48});
-  const turnedShape = (points, sides = 28) => new T.LatheGeometry(points.map(p => new T.Vector2(...p)), sides);
-  const lantern = p => {
-    const g = new T.Group();
-    g.position.set(...p);
-    root.add(g);
-    mesh(turnedShape([[0, 0], [.062, 0], [.066, .006], [.062, .014], [.07, .022], [.068, .046], [.05, .055], [.028, .058], [.028, .07], [0, .07]]), tin, g);
-    mesh(turnedShape([[.028, .07], [.046, .088], [.052, .112], [.044, .15], [.028, .17], [.028, .176]]), glass, g);
-    mesh(turnedShape([[0, .176], [.034, .176], [.038, .184], [.024, .19], [.032, .2], [.03, .214], [.012, .224], [0, .226]]), tin, g);
-    for (const s of [-1, 1]) {
-      const wire = new T.CatmullRomCurve3([V(s * .064, .03, 0), V(s * .075, .09, 0), V(s * .07, .17, 0), V(s * .032, .2, 0)]);
-      mesh(new T.TubeGeometry(wire, 20, .0045, 6), tin, g);
-    }
-    mesh(new T.TorusGeometry(.04, .0028, 6, 24, Math.PI), tin, g, [0, .216, 0]);
-    mesh(new T.SphereGeometry(.008, 10, 8), flame, g, [0, .102, 0]).scale.y = 2.4;
-    return g;
-  };
-  lantern([-3.42, 0, .42]);
+  // his little lamp is one of the town's storm lanterns, dented tin (film/sets/parts/stormlamp.js)
+  const lampMetal = std({vertexColors:true, metalness:.72, roughness:.45});
+  lampMetal.userData.tile = .4;
+  const little = stormGroup({own, materials:{lampMetal,
+    lampGlow:own(new T.MeshBasicMaterial({vertexColors:true})),
+    stormGlass:own(new T.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:.5, depthWrite:false}))}}, {unit:.1, kind:'tin', seed:41, lean:.7});
+  little.position.set(-3.42, .06, .42);
+  root.add(little);
 
   // the log book, open on the bench
   const page = tex(pages());

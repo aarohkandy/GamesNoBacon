@@ -5,7 +5,7 @@
 //   const scene = createReunion(cast, deck, { osei })  behind a black screen
 //   scene.update(seconds since boarding, dt, camera position) · scene.dispose()
 import * as THREE from 'three'
-import { loadBodies } from './crew-body.js'
+import { loadBodies, nightLook } from './crew-body.js'
 
 const UP = new THREE.Vector3(0, 1, 0)
 const { clamp, smoothstep } = THREE.MathUtils
@@ -148,6 +148,7 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
   /** @param {number} t @param {number} dt @param {THREE.Vector3} eye the camera, world */
   function update(t, dt, eye) {
     clock = t
+    nightLook.value = 0
     deck.updateWorldMatrix(true, false)
     world(sunPoint.set(IRI.x + Math.sin(OUT) * 30, 2.4, IRI.z + Math.cos(OUT) * 30), sunPoint)
     once('arrive', .5, () => mum.walkTo(MUM.clone(), { speed: .95, face: IRI.clone() }))
@@ -199,6 +200,7 @@ export function createReunion(kit, deck, { osei = false, seat = undefined } = {}
   return {
     meet, update,
     dispose() {
+      nightLook.value = 1
       for (const p of people) p.dispose()
       for (const { sprite } of breaths) { sprite.material.dispose(); sprite.removeFromParent() }
       puff.dispose()

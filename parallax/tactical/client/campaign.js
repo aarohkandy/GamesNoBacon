@@ -1101,8 +1101,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         speed = path.length ? SPEED : 0
         taught = lesson(dt, events, light)
       } else {
-        // Whoever is speaking is heard out before anything is printed over them.
-        if (talking() && clock < .9 && held3 < 14) held3 += dt
+        // Whoever is speaking is heard out before anything is printed over them, and the count then gets
+        // its own quiet seconds before the dark.
+        if (talking() && clock < 4.2 && held3 < 16) held3 += dt
         else clock += dt
         ended += dt
         step(dt, 1)

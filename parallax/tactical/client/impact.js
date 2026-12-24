@@ -160,7 +160,7 @@ export function createImpact(scene) {
     Object.assign(material.uniforms, shellUniforms, { time: city.own })
     material.vertexShader = LIT + 'varying float flare;\n' + material.vertexShader
       .replace('vec3 velocity=', `flare=min(1.,flashed(p))*smoothstep(roof,roof+.33,y)*smoothstep(.3,1.,dist);
-        intensity=max(intensity,flare*(.45+2.*rainSeed.w*rainSeed.w));
+        intensity=max(intensity,flare*(.25+1.3*rainSeed.w*rainSeed.w));
         vec3 velocity=`)
       .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
       .replace('(.022+.012*rainSeed.x)*position.y', '(.022+.012*rainSeed.x)*(1.+1.2*flare*smoothstep(2.,6.,dist))*position.y')

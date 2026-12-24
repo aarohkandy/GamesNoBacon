@@ -40,6 +40,10 @@ if (!chunk.includes('burstShell') && chunk.includes(SPOT)) THREE.ShaderChunk.lig
 				// warm white at the front, amber in what has been lit a while
 				light.color *= burstShell( lightDistance, spotLight.distance, - spotLight.decay )
 					* mix( vec3( 1.0 ), vec3( 1.0, 0.52, 0.2 ), smoothstep( 0.06, 0.35, passed ) );
+				#ifdef BURST_PEOPLE
+				// people stand close and wear black: at the walls' exposure they would come out chalk
+				light.color *= 0.42;
+				#endif
 			} else ${SPOT}`)
 
 export const ember = {
@@ -64,7 +68,8 @@ export function gathered(charge) {
 export const retro = {
   retroPos: { value: new THREE.Vector3() },
   retroDir: { value: new THREE.Vector3(0, 0, -1) },
-  retroPower: { value: 0 }
+  retroPower: { value: 0 },
+  retroRoll: { value: 0 } // how much of a throw is still on a surface, for the roll-off
 }
 
 // While a burst is on (k 0..1), very bright surfaces roll off instead of clipping to white, hue kept:
@@ -74,7 +79,7 @@ export const shoulder = (k, knee, room) => `
   #ifndef BURST_SHOULDER
   #define BURST_SHOULDER
   {
-    float kneeAt = ${knee} * 1.3 + .12, roomAt = ${room} * .8 + .1;
+    float kneeAt = ${knee} * 1.3 + .08, roomAt = ${room} * .7 + .08;
     float hot = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
     float over = max(hot - kneeAt, 0.);
     gl_FragColor.rgb *= mix(1., (min(hot, kneeAt) + over / (1. + over / roomAt)) / max(hot, 1e-4), clamp((${k}) * 30., 0., 1.));
@@ -87,7 +92,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
   Object.assign(shader.uniforms, retro)
   shader.vertexShader = 'varying vec3 vRetroPos;\n' + shader.vertexShader.replace('#include <project_vertex>',
     '#include <project_vertex>\nvRetroPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-  shader.fragmentShader = 'uniform vec3 retroPos, retroDir;\nuniform float retroPower;\nvarying vec3 vRetroPos;\n' +
+  shader.fragmentShader = '#define BURST_PEOPLE\nuniform vec3 retroPos, retroDir;\nuniform float retroPower, retroRoll;\nvarying vec3 vRetroPos;\n' +
     shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     {
       vec3 toFlash = retroPos - vRetroPos;
@@ -98,7 +103,7 @@ export function retroShader(shader, maskGLSL = '1.0') {
       totalEmissiveRadiance += (diffuseColor.rgb * 7.0 + .6) * (${maskGLSL}) * retroPower * cone * back * .08 * clamp(1.4 - away / 45., 0., 1.);
     }`)
   // faces and coats keep their texture at the peak
-  shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', shoulder('clamp(retroPower, 0., 1.)', '.13', '.2'))
+  shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', shoulder('clamp(retroRoll, 0., 1.)', '.13', '.22'))
 }
 
 // How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m), and
@@ -397,9 +402,10 @@ export function createFlash(scene, overlay) {
     const bright = own && level > .01
     if (bright) {
       glow.color.setRGB(1, .9, .74)
-      glow.intensity = level * .045
+      // from the far side of the hand: the edges glow. In front of it, the wet on the skin turns to beads of light.
+      glow.intensity = level * .025
       glow.position.copy(palm)
-      glow.position.z += .04
+      glow.position.z -= .05
     } else {
       glow.color.setRGB(1, .62, .28)
       glow.intensity = fist * fist * .0016
@@ -419,6 +425,7 @@ export function createFlash(scene, overlay) {
     }
 
     ember.flash = own ? level : 0
+    retro.retroRoll.value = alive ? Math.exp(-Math.max(0, age - .15) / .25) * gain : 0
     // tape blazes as the light leaves, and again for whoever it reaches late
     retro.retroPower.value = Math.max(level * 1.2, ember.tape)
     // the eye keeps what the palm did
@@ -523,7 +530,7 @@ export function createFlash(scene, overlay) {
       burnAt = -1
       impact.reset()
       gutter = 0
-      burn = hold.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = 0
+      burn = hold.intensity = spot.intensity = spill.intensity = glow.intensity = retro.retroPower.value = retro.retroRoll.value = 0
       core.visible = false
     }
   }

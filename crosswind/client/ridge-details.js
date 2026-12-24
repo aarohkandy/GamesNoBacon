@@ -136,12 +136,12 @@ export function dressStation(frame, loc, low, lights = [], caps) {
   // hangs a departures board on two chains: chalk towards the hall, bare boards behind.
   for (const side of [-1,1]) {
     const f=frame(side*7.68,1.25,-side,0)
-    for (let i=0;i<5;i++) f.solid(0,3.264+i*.128,0,1.5,.122,.07,[0xa88660,0x9a7a56,0xb0906a][i%3],'timber')
-    f.face(0,3.52,.038,1.5,.64,white,'graphics',side===1?loc.departsB:loc.departsA)
-    for (const y of [3.17,3.87]) f.solid(0,y,0,1.64,.075,.11,0x8a5f3c,'timber')
-    for (const u of [-.785,.785]) f.solid(u,3.52,0,.075,.63,.11,0x8a5f3c,'timber')
+    for (let i=0;i<5;i++) f.solid(0,3.264+i*.128,0,1.5,.122,.126,[0xa88660,0x9a7a56,0xb0906a][i%3],'timber')
+    f.face(0,3.52,.065,1.5,.64,white,'graphics',side===1?loc.departsB:loc.departsA)
+    for (const y of [3.17,3.87]) f.solid(0,y,0,1.64,.075,.142,0x8a5f3c,'timber')
+    for (const u of [-.785,.785]) f.solid(u,3.52,0,.075,.63,.142,0x8a5f3c,'timber')
     // Battens across the back hold the boards together.
-    for (const u of [-.5,.5]) f.solid(u,3.52,-.048,.11,.64,.028,0x6f5238,'timber')
+    for (const u of [-.5,.5]) f.solid(u,3.52,-.075,.11,.64,.026,0x6f5238,'timber')
     // Chain: links turned about, one along the board and the next across it.
     for (const u of [-.55,.55]) for (let i=0;i<6;i++) {
       f.solid(u,3.94+i*.052,0,i%2?.014:.046,.07,i%2?.046:.014,0x9aa4a8,'metal')

@@ -276,7 +276,8 @@ export function createCall(ctx, talk, hand, {on = /** @type {(who:string|null, d
     /** Mara's turn: cards. Taking one keys the radio for as long as she speaks. Returns the index. */
     async mara(names, {auto = 0, idle = 14, mood = 'resolve'} = {}) {
       if (!said) { said = true; ctx.tip('Tap a card to say it. Saying it holds the key.'); }
-      const i = await talkCards(ctx, names, {auto, idle}).picked;
+      // timers off: the card waits for the player; long: twice as long
+      const i = await talkCards(ctx, names, {auto, idle:idle * ctx.timers}).picked;
       ctx.tip('');
       talk.set(true, 'card');
       speaker('mara');

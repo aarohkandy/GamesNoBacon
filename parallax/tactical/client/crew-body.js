@@ -267,6 +267,8 @@ export const coals = Array.from({ length: 6 }, () => new THREE.Vector4())
 
 // The camera's exposure, so that skin and cloth can have their own limits after it: skin is never white.
 const film = { value: 2 }
+/** 1 at night. The sunrise on the deck (close-up.js) sets 0: there faces take the sun as it comes. */
+export const nightLook = { value: 1 }
 
 // Cloth and skin take the flash the way dark wool does, so a burst shows folds and faces instead of white paper.
 function street(material) {
@@ -278,19 +280,20 @@ function street(material) {
     retroShader(shader, '0.0')
     shader.uniforms.coalAt = { value: coals }
     shader.uniforms.crewFilm = film
+    shader.uniforms.crewNight = nightLook
     // Only the shared cast's skin, hair and cloth shaders say which pixel is what.
     const has = (name, or) => shader.fragmentShader.includes('float ' + name) || shader.fragmentShader.includes(', ' + name + ' = ') ? name : or
     const skin = has('kitSkin', '0.'), hair = has('kitHair', '0.'), eye = has('kitEye', '0.')
-    shader.fragmentShader = 'uniform vec4 coalAt[6];\nuniform float crewFilm;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform vec4 coalAt[6];\nuniform float crewFilm, crewNight;\n' + shader.fragmentShader
       // Little light from everywhere, and what there is has the night's colour: the side away from a flame falls into it.
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n      reflectedLight.indirectDiffuse *= vec3(.45, .55, .8);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n      reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(.45, .55, .8), crewNight);')
       // A soft top for the brightest channel, hue kept. Then the place's own sky on one edge, so a dark figure stands
       // off a dark street with no outline.
       .replace('#include <opaque_fragment>', `
       {
         float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * crewFilm;
         float knee = mix(.16, .11, ${skin}), top = mix(.42, .3, ${skin});
-        if (peak > knee && ${eye} < .5) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
+        if (peak > knee && ${eye} < .5 && crewNight > .5) outgoingLight *= (knee + (peak - knee) / (1. + (peak - knee) / (top - knee))) / peak;
         #ifdef USE_FOG
         vec3 rimN = inverseTransformDirection(normal, viewMatrix);
         float rimEdge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);

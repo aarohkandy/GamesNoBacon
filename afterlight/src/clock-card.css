@@ -21,7 +21,7 @@
 .clock-card p { margin: 0 }
 .cc-time {
   font: 500 clamp(84px, 17vmin, 190px)/1 var(--display);
-  font-variation-settings: "opsz" 30;
+  font-variation-settings: "opsz" 11;
   letter-spacing: .04em;
   font-variant-numeric: lining-nums;
 }

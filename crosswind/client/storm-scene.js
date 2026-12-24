@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { fires, rooms, vehicles } from '../shared/storm.js'
+import { boxes, fires, rooms, vehicles } from '../shared/storm.js'
+import { PANELS } from '../shared/tram.js'
 import { buildCity } from './city.js'
 import { buildFires, syncFireLight } from './fires.js'
 import { buildWrecks } from './wrecks.js'
@@ -21,6 +22,9 @@ import { buildWeather, sheltered } from './weather.js'
 import { materialsReady, setScanQuality } from './materials.js'
 import { createOptics } from './optics.js'
 import { breathe } from './loading.js'
+
+// A hurricane lamp on the long gallery pillar, whose two pendants stand behind it.
+const PILLAR = /** @type {[number, number, number]} */ ([26.55, 2.3, -12.3])
 
 export async function stageStorm(renderer, scene, camera, overlay, key, _hemisphere, _fill, quality, progress = (_done, _doing) => {}) {
   renderer.toneMapping = THREE.AgXToneMapping
@@ -253,6 +257,18 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     scene.add(lantern)
     return lantern
   })
+  // The lantern the sources() table lights as 'pillar-1': a flame, its cap and the bracket.
+  {
+    const flame = new THREE.Mesh(new THREE.CylinderGeometry(.05, .062, .13, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, .85) }))
+    const iron = new THREE.MeshStandardMaterial({ color: 0x1b1a17, roughness: .5, metalness: .6 })
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(.085, .08, 10), iron)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.36, .025, .025), iron)
+    cap.position.y = .11
+    arm.position.set(-.18, .16, 0)
+    flame.add(cap, arm)
+    flame.position.set(...PILLAR)
+    scene.add(flame)
+  }
   soak(/** @type {any} */ (scene.getObjectByName('Weathered transit / canvas'))?.material)
   for (const name of ['pane', 'sign']) snuff(/** @type {any} */ (city.getObjectByName('Blackwater / ' + name))?.material)
   // Shop boards are lit by the goosenecks over them (painted in, city-paint.js). Pictures and posters
@@ -446,6 +462,13 @@ function sources(bulbs, windows, lanterns) {
   for (const side of [-1, 1]) for (const dx of [-2, 2]) {
     sites.push({ id: 'tram-' + ++n, kind: 'tramWindow', at: [tram.x + dx, 2, tram.z + side * (tram.d / 2 + .3)], dir: [0, -.5, side], sweep: 12 })
   }
+  // The signal boxes (rail-controls.js): a thing to walk to and use, so it shows its own beams.
+  PANELS.forEach(({ x, z, side }, i) => {
+    const barrier = boxes.find(b => b.kind === 'barrier' && Math.abs(b.x - x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2 + .1)
+    if (barrier) sites.push({ id: 'relay-' + (i + 1), kind: 'relay', at: [x - .285 * side, barrier.h + .6, z - .155 * side] })
+  })
+  // The gallery's two east-aisle lamps stand behind the long pillar: a hurricane lamp on its face.
+  sites.push({ id: 'pillar-1', kind: 'hurricane', at: PILLAR, scale: .35 })
   const list = lampsFor('storm', sites)
   const carried = list.flatMap((l, i) => l.kind === 'tramWindow' ? [[i, l.x, l.y, l.z]] : [])
   const hung = lanterns.map((_, i) => list.findIndex(l => l.id === 'hurricane-' + (i + 1)))

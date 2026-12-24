@@ -774,13 +774,13 @@ function sky(uniforms) {
 function streets(scene, boxes) {
   const random = dice(8808), items = []
   const pick = (a, b) => a + random() * (b - a)
-  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 30, key: 'cape' })
+  const flat = flatWalls(scene, perches(boxes, { height: [1.35, 2.1], every: 3.2, chance: .8, seed: 3 }), { limit: 30, key: 'cape', wide: .85, tall: .75 })
   // One large 8 to a yard, never two near each other; a few nets hung out to dry, also well apart.
   const far = (list, p, gap) => list.every(q => Math.hypot(q.x - p.x, q.z - p.z) > gap)
   const eights = [], nets = []
   for (const p of flat) {
-    if (eights.length < 3 && far(eights, p, 16)) { eights.push(p); items.push({ kind: KIND.eight, ...p, y: pick(1.5, 1.9), size: pick(.9, 1.15) }) }
-    else if (nets.length < 4 && far(nets, p, 14) && far(eights, p, 4)) { nets.push(p); items.push({ kind: KIND.net, ...p, y: p.y + .35, size: pick(1.3, 1.7), aspect: .9 }) }
+    if (eights.length < 3 && far(eights, p, 16)) { eights.push(p); items.push({ kind: KIND.eight, ...p, y: p.y, size: pick(.9, 1.15) }) }
+    else if (nets.length < 4 && far(nets, p, 14) && far(eights, p, 4)) { nets.push(p); items.push({ kind: KIND.net, ...p, y: p.y + .05, size: pick(1.3, 1.7), aspect: .9 }) }
   }
   return items
 }

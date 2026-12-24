@@ -599,7 +599,7 @@ async function run(ctx) {
       }},
       {id:'case', label:'A man and his case', at:[CASE.x - .02, 1.05, CASE.z + .06], async run(room) {
         const man = people.man;
-        await room.walk({pos:[CASE.x - 1.12, 1.52, CASE.z - .34], look:[CASE.x, 1.06, CASE.z + .2], fov:44});
+        await room.walk({pos:[CASE.x - 1.12, 1.52, CASE.z - .34], look:[CASE.x, 1.14, CASE.z + .2], fov:46});
         room.lamp(CASE.clone().add(V(0, .6, .2)), 1.7, .65);
         await room.say('w4');
         man?.play('idle');

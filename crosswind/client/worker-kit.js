@@ -48,7 +48,7 @@ export function weathered(material, lamplit = false) {
         .replace('#include <common>', '#include <common>\nattribute vec3 lit;\nvarying vec3 vLit;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;')
       fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vLit.x * vec3(7.0, 3.1, 0.8) + vLit.y * (diffuseColor.rgb * 5.0 + 0.012) * vec3(1.0, 0.55, 0.22);`)
+        totalEmissiveRadiance += vLit.x * vec3(7.0, 3.1, 0.8);`)
     }
     shader.fragmentShader = fragment
   }
@@ -509,16 +509,6 @@ function watchKit(person, bones, look) {
   const hook = Math.round(around * 0.82), hang = point((waist - y) / (waist - hem), hook / around * Math.PI * 2)
   const outward = V(hang.x - pelvis.x, 0, hang.z - pelvis.z).normalize()
   const at = V(hang.x, y, hang.z).addScaledVector(outward, 0.055)
-  // What his lantern throws on him: near and facing it, bright; gone within a stride.
-  const to = V(), facing = V()
-  const lamp = (p, i, n) => {
-    to.copy(at).sub(p)
-    const d = to.length()
-    facing.fromBufferAttribute(n, i)
-    // the sheets are seen from both sides: the side towards the lantern is the one it lights
-    const turned = Math.abs(facing.dot(to)) / (d || 1)
-    return [0, (0.25 + 0.75 * turned) / (1 + (d / 0.2) ** 2), 0]
-  }
   const brass = () => [0, 0, 1], glass = () => [1, 0, 0]
   // mud along the hem
   const soil = p => {
@@ -530,7 +520,7 @@ function watchKit(person, bones, look) {
     const edge = t > 0.1 && a > 0.4 && a < 0.62 ? 0.5 : 1
     return shade * edge * (1 + 0.5 * THREE.MathUtils.smoothstep(hem + 0.16 - p.y, 0, 0.16))
   }
-  const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil, lamp))
+  const kit = [0, 1].map(side => piece(sheet(panel(side)), look.coat, onLegs, soil))
   // A pale webbing belt with a brass buckle, over the dark greatcoat: flat, and drawn tight.
   const belt = ring.slice(0, around)
   const strapping = [0.021, -0.019].map(lift => ring.map(p => {
@@ -538,7 +528,7 @@ function watchKit(person, bones, look) {
     const r = Math.max(d, out(waist + Math.max(0, lift), x, z) + 0.02) + 0.006
     return V(pelvis.x + x * r, waist + lift, pelvis.z + z * r)
   }))
-  kit.push(piece(sheet(strapping), PALE, hips, undefined, lamp))
+  kit.push(piece(sheet(strapping), PALE, hips))
   kit.push(piece(new THREE.BoxGeometry(0.052, 0.05, 0.012).translate(belt[0].x, belt[0].y, strapping[0][0].z - 0.006), BRASS, hips, undefined, brass))
   // Two rows of brass buttons, down to the belt.
   const chest = where('Spine2')
