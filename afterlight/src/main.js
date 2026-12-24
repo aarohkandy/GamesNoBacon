@@ -793,7 +793,8 @@ function quiet(done) {
   // a skipped "what you kept" still has its next face waiting: it would take the picture back
   clearTimeout(keptTimer);
   voice.stop();
-  film.black();
+  // a place still being built stands behind its card: black() would drop that picture and leave the card up
+  if (!app.querySelector('.clock-card')) film.black();
   app.dataset.film = 'black';
   screenMode('kept');
   header();

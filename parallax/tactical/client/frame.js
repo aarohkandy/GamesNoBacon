@@ -265,7 +265,8 @@ export function createFrame(renderer, options = {}) {
       let was = list.was.get(o), moved = false
       if (!was) list.was.set(o, was = new Float32Array(world))
       else for (let i = 0; i < 16; i++) if (Math.abs(was[i] - world[i]) > 1e-5) { moved = true; break }
-      if ((o.isSkinnedMesh || moved) && shown(o)) {
+      // A body marked still (a sleeper, its pose frozen) is drawn here once, then treated like any thing that does not move.
+      if ((o.isSkinnedMesh && !(o.userData.still && proxies.has(o)) || moved) && shown(o)) {
         const fresh = !proxies.has(o), p = proxyFor(o)
         p.visible = true
         p.matrixWorld.copy(o.matrixWorld)

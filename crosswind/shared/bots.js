@@ -290,7 +290,15 @@ const owed = (game, p, q) => q && game.foeTeam && p.team === game.foeTeam && p.l
   game.level <= FAIR_UP_TO && (!q.bot || q.level != null) ? q : null
 // Beyond 6 m nothing is fired at him around the end of the night's own grace (game.js, 1.2 s),
 // so from the first hit to his fall is never under 1.5 s.
-const holding = (man, d, now) => d > 6 && now - man.hitAt >= 1.1 && now - man.hitAt < 1.55
+const wounded = new WeakMap()
+function holding(man, d, now) {
+  if (man.hp >= 100) wounded.delete(man)
+  else if (!wounded.has(man)) wounded.set(man, now)
+  const first = wounded.get(man)
+  // Friday's crate makes him whole with the game's grace already spent: then all of it is held here.
+  const spent = first != null && man.hitAt < first - .1 && now - first < 1.55
+  return d > 6 && (spent || (now - man.hitAt >= 1.1 && now - man.hitAt < 1.55))
+}
 
 // This bot's first burst at a man nobody has hit for four seconds: {left} rounds still to go past him.
 function warning(b, man, now, shots) {
@@ -300,10 +308,12 @@ function warning(b, man, now, shots) {
   return w.left > 0 ? w : null
 }
 
-// Past him, on the side where the tracer crosses in front of his eyes and chips what is behind.
-function past(p, man) {
-  const d = Math.max(1, dist(p, man)), at = heading(p, man), off = Math.atan2(1.2, d) + shotSpread(p) + .012
-  const kick = recoil({ gun: p.gun, bloom: p.bloom || 0, burst: p.burst })
+// Past him, on the side where the tracer crosses in front of his eyes and chips what is behind. No point
+// of the line comes within a metre of his eye, so neither the tracer nor the chips are in his face.
+function past(p, man, now) {
+  const d = Math.max(.1, dist(p, man)), at = heading(p, man)
+  const off = Math.asin(Math.min(1, 1.3 / d)) + shotSpread(p) + .012
+  const kick = recoil({ gun: p.gun, bloom: p.bloom || 0, burst: now - p.lastShot > .35 ? 0 : p.burst })
   const front = yaw => (man.x - p.x + Math.sin(yaw) * d) * Math.sin(man.yaw) + (man.z - p.z + Math.cos(yaw) * d) * Math.cos(man.yaw)
   const yaw = front(at + off) >= front(at - off) ? at + off : at - off
   return { yaw: yaw - kick.yaw, pitch: Math.atan2((man.y || 0) + 1.4 - eye(p), d) - kick.pitch }
@@ -951,7 +961,7 @@ function aim(game, p, b, skill, waypoint, u, dt) {
       (focus.off?.y || 0) * loose / range
     const man = owed(game, p, game.players.find(q => q.id === focus.id))
     const warn = man && warning(b, man, now, p.gun === 'coach' || p.gun === 'prism' ? 1 : 3)
-    const wide = warn && past(p, man)
+    const wide = warn && past(p, man, now)
     if (wide) ({ yaw, pitch } = wide)
     if (now >= focus.ready && !(man && holding(man, range, now)) && p.ammo > 0 && !p.reload && p.cooldown <= 0 &&
         now >= b.pause && Math.abs(angle(yaw - p.yaw)) < .012 + .3 / range &&
@@ -1165,7 +1175,7 @@ function comeAt(game, p, b, u, dt) {
     u.pitch += (b.random() - .5) * .05
     const owes = owed(game, p, man), warn = owes && warning(b, man, now, 1)
     if (warn) {
-      Object.assign(u, past(p, man))
+      Object.assign(u, past(p, man, now))
       warn.left--
     }
     if (owes && b.warn?.id === man.id) b.warn.last = now

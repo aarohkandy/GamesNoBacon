@@ -566,6 +566,7 @@ export function build({ T, add, rod, rand, group, card }) {
     mesh.computeBoundingSphere()
     mesh.boundingSphere.radius *= 1.15
     mesh.frustumCulled = true
+    mesh.userData.still = true // frame.js: no motion to draw
     const skeleton = mesh.skeleton, work = skeleton.update.bind(skeleton), now = skeleton.bones[0].matrixWorld.elements, was = new Float64Array(16)
     skeleton.update = () => {
       if (was.every((value, i) => value === now[i])) return

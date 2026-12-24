@@ -220,6 +220,8 @@ const STYLE = `
 #cam-mirror{position:fixed;left:clamp(14px,2vw,40px);bottom:clamp(16px,3vh,40px);z-index:55;display:grid;justify-items:start;gap:8px;pointer-events:none;font-family:Space,system-ui,sans-serif;color:#f4efe3}
 #cam-mirror canvas{display:block;opacity:.9;transition:opacity .3s}
 #cam-mirror.off canvas,#cam-mirror.off .why{display:none}
+#cam-mirror .tip{font-size:14px;color:#f4efe3;text-shadow:0 1px 6px #000,0 0 2px #000;opacity:0;transition:opacity .6s}
+#cam-mirror .tip.on{opacity:.9}
 #cam-mirror.lost canvas{opacity:1}
 #cam-mirror .why{display:grid;gap:7px;max-width:270px;padding:9px 13px 10px;border-radius:3px;background:rgba(${NIGHT},.88);font-size:15px;line-height:1.35;opacity:0;transition:opacity .3s}
 #cam-mirror.lost .why{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);width:max-content;max-width:min(88vw,620px);padding:16px 28px;text-align:center;font-size:clamp(20px,2vw,28px);border:1px solid rgb(${AMBER})}
@@ -614,7 +616,7 @@ export function createMirror(source, root = document.body) {
   style()
   const box = document.createElement('div')
   box.id = 'cam-mirror'
-  box.innerHTML = `<div class="why"><span></span><i><b></b></i></div><canvas role="img" aria-label="Your camera, mirrored"></canvas><span class="sr" role="status"></span>`
+  box.innerHTML = `<div class="why"><span></span><i><b></b></i></div><div class="tip">G: screen light off / on</div><canvas role="img" aria-label="Your camera, mirrored"></canvas><span class="sr" role="status"></span>`
   const why = /** @type {HTMLElement} */ (box.querySelector('.why')), text = why.querySelector('span')
   const fill = /** @type {HTMLElement} */ (why.querySelector('b')), said = box.querySelector('.sr')
   const canvas = box.querySelector('canvas'), pen = canvas.getContext('2d')
@@ -624,7 +626,8 @@ export function createMirror(source, root = document.body) {
   const meter = lightMeter(video, 900)
   const lamp = source.lamp ??= createScreenLight(root)
   const fresh = createFresh()
-  let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = '', goneAt = -1
+  const tip = /** @type {HTMLElement} */ (box.querySelector('.tip'))
+  let drawn = -Infinity, turnedUntil = 0, lost = false, back = 0, reason = '', goneAt = -1, tipAt = -1
   const thrown = { left: null, right: null }
   const stop = source.listen?.(events => {
     const now = performance.now()
@@ -635,7 +638,9 @@ export function createMirror(source, root = document.body) {
   })
   const toggle = () => { box.classList.toggle('off') }
   const key = e => {
-    if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('input, textarea, select')) toggle()
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input, textarea, select')) return
+    if (e.code === 'KeyV') toggle()
+    if (e.code === 'KeyG') lamp.toggle()
   }
   addEventListener('keydown', key)
 
@@ -648,6 +653,10 @@ export function createMirror(source, root = document.body) {
       const luma = meter(t)
       lamp.show(!source.away)
       if (!source.away && video.videoWidth) lamp.tick(luma, t)
+      lamp.hand(present, light.lostMs)
+      // the key is told once, the first time the screen lights up in play, for eight seconds
+      if (tipAt < 0 && document.body.classList.contains('cam-lit')) tipAt = t
+      tip.classList.toggle('on', tipAt >= 0 && t - tipAt < 8000)
       let line = advise({ luma, fps: fps || 30, light, turned: !present && t < turnedUntil }, t)
       line = line && (SHORT.find(([match]) => match.test(line))?.[1] ?? line)
       // gone for a moment, not a blink between two frames

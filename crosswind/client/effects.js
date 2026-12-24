@@ -16,7 +16,9 @@ let viewer
 
 // Draw every streak, glittering tip, wisp and pigment print in a single batch.
 // End points are in world space. Only the ribbon width faces the viewer.
-function createBatch(root) {
+// face: a second batch, the same program, for dust off a wall. It can only multiply what is behind it, so
+// its colour is the wall's own, lit as the wall is lit, and never brighter.
+function createBatch(root, face) {
   const geometry = new THREE.InstancedBufferGeometry()
   geometry.setIndex([0, 1, 2, 0, 2, 3])
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([
@@ -51,6 +53,8 @@ function createBatch(root) {
         float r = originWidth.w;
         vec3 a = (modelViewMatrix * vec4(originWidth.xyz, 1.)).xyz;
         vec3 q = a;
+        // A puff at my own eye would fill the picture: within arm's reach it thins to nothing.
+        if (kind > 3.5) ink.a *= smoothstep(.45, 1.5, length(a));
         if (kind < .5) {
           vec3 b = (modelViewMatrix * vec4(endKind.xyz, 1.)).xyz;
           // Clip in camera space before expanding a streak across the screen.
@@ -155,10 +159,15 @@ function createBatch(root) {
         gl_FragColor.rgb *= own < 0. ? gl_FragColor.a : own;
       }`
   })
+  if (face) Object.assign(material, {
+    blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor
+  })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.visible = false
-  mesh.renderOrder = 2
+  // Wall dust goes under the holes and streaks.
+  mesh.renderOrder = face ? 1.9 : 2
   root.add(mesh)
   let count = 0
   return {
@@ -199,9 +208,10 @@ const THREAD = new THREE.Color(0.1, 0.08, 0.065)
 const colour = (r, g, b) => new THREE.Color(r, g, b)
 
 // What each thing gives up to a bullet. dust: the cloud. rim and core: the mark left.
+// face: brick and plaster (every house front). dust is what the wall behind is multiplied by, grey-brown.
 // chips: [how many, colour, size, long]. sparks: hot streaks. rise: how high the dust goes.
 const MATTER = {
-  brick: { dust: colour(.36, .165, .09), rim: colour(.34, .17, .11), chips: [10, colour(.6, .23, .12), .024, 1], sparks: 2, puffs: 7, big: .4, rise: .35 },
+  brick: { face: true, dust: colour(.46, .39, .31), rim: colour(.34, .17, .11), chips: [10, colour(.6, .23, .12), .024, 1], sparks: 2, puffs: 7, big: .4, rise: .35 },
   stone: { dust: colour(.26, .23, .185), rim: colour(.3, .29, .26), chips: [9, colour(.5, .47, .42), .022, 1], sparks: 4, puffs: 6, big: .33, rise: .3 },
   wood: { dust: colour(.31, .19, .085), rim: colour(.52, .34, .16), chips: [12, colour(.85, .6, .3), .015, 4], sparks: 0, puffs: 5, big: .32, rise: .25 },
   metal: { dust: colour(.18, .18, .2), rim: colour(.48, .5, .54), chips: [0], sparks: 20, puffs: 2, big: .18, rise: .3 },
@@ -215,7 +225,7 @@ const HOLES = { brick: [3, .037], stone: [3, .037], wood: [3.2, .047], metal: [3
 const PROUD = .2
 
 function createTags(root) {
-  const batch = createBatch(root)
+  const batch = createBatch(root), wallDust = createBatch(root, true)
   const debris = createDebris(root, hit => heard.shell?.(hit))
   // Added to the scene itself so the light count never changes mid-match.
   const gunlight = createGunlight(root.parent?.parent ?? root)
@@ -277,8 +287,8 @@ function createTags(root) {
     const wait = (firstPerson ? .14 : .02) + (event.gun === 'prism' ? .38 : 0)
     pending.push({ wait, at, velocity, long, floor: event.y - 1.6 })
   }
-  function puff(start, velocity, color, size, life, alpha, drag = 5) {
-    particles.push({ start, velocity, color, size, life, alpha, drag, age: 0, puff: Math.random() * 40 })
+  function puff(start, velocity, color, size, life, alpha, drag = 5, face = false) {
+    particles.push({ start, velocity, color, size, life, alpha, drag, face, age: 0, puff: Math.random() * 40 })
   }
   function streak(start, velocity, color, size, life, alpha = 1, fall = 5.4) {
     particles.push({ start, velocity, color, size, life, alpha, fall, age: 0 })
@@ -313,8 +323,9 @@ function createTags(root) {
       const jet = i < 2
       const velocity = spread().multiplyScalar(jet ? .45 : 1.7).addScaledVector(normal, jet ? 2.8 - i * 1.1 : 1).addScaledVector(off, .5)
       velocity.y += stuff.rise * (jet ? 1 : 1.6)
-      puff(front, velocity, stuff.dust, stuff.big * (jet ? .7 : .6 + Math.random() * .5), jet ? .4 : .7 + Math.random() * .7,
-        jet ? 1 : .8)
+      // Wall dust is a third as thick as the rest and gone in half the time.
+      puff(front, velocity, stuff.dust, stuff.big * (jet ? .7 : .6 + Math.random() * .5),
+        (jet ? .4 : .7 + Math.random() * .7) * (stuff.face ? .5 : 1), (jet ? 1 : .8) / (stuff.face ? 3 : 1), 5, stuff.face)
     }
     const [count, chipColour, size, long] = stuff.chips
     for (let i = 0; i < count; i++) {
@@ -396,7 +407,8 @@ function createTags(root) {
         // Held clear of the ground, or the road cuts it off along a ruled line.
         a.y = Math.max(a.y, floorHeight(a.x, a.z) + size * .7)
         b.set(p.puff, 0, 0)
-        batch.add(a, b, size, 4, p.color, p.alpha * (1 - t) ** 1.6)
+        const into = p.face ? wallDust : batch
+        into.add(a, b, size, 4, p.color, p.alpha * (1 - t) ** 1.6)
       } else if (p.flash) {
         batch.add(p.start, p.start, p.size * (1 - .4 * t), 1, p.color, 1 - t * t)
       } else if (p.wisp) {
@@ -419,6 +431,7 @@ function createTags(root) {
     }
     debris.update(Math.min(dt, .05))
     batch.flush()
+    wallDust.flush()
     gunlight.update(dt)
   }
   return {
