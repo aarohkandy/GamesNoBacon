@@ -1,5 +1,5 @@
 import { spawns, sites, callouts, activateMap } from './arena.js'
-import { botInput } from './bots.js'
+import { botInput, botRoute } from './bots.js'
 import { GEAR, armorCost, recommendedKit, shotSpread, recoil } from './gear.js'
 import { TRAM_DISTANCE, TRAM_HOLD, TRAM_SECONDS, tramState, tramControl } from './tram.js'
 import { CHANGES, TRAM_BIT, holdAt } from './changes.js'
@@ -16,10 +16,12 @@ export const RULES = Object.freeze({
 export const QUIET = 20
 export const NIGHT = Object.freeze({
   dark: 24, lit: 6, warn: 2, tramAt: 20, leave: 20, leaveReach: 4,
-  // Fair play for the man in the seat: the least time from the first hit to his death, how long
-  // nobody may be in sight before the night sends someone, the least time between two parties,
-  // and how long an order line stands.
-  grace: 1.2, skin: 1, opening: 0, dull: 4, again: 5, order: 8,
+  // Fair play for the man in the seat: the least time from the first hit to his death and the
+  // share of a bullet's harm he takes; how long nobody may be in sight before the night sends
+  // a party, the least time between two, how many go and how long an order line stands.
+  grace: 1.2, skin: .65, dull: 4, again: 5, party: 3, order: 8,
+  // How far from our start two of the company already are when a round opens.
+  picket: 28,
   // When each sentence of the broadcast starts, as a share of the signal.
   sentences: [.04, .36, .68]
 })
@@ -307,8 +309,8 @@ function wide(g, p) {
   return { yaw: at + ((p.id + g.round) % 2 ? 1 : -1) * Math.atan2(1.2, d), pitch: Math.atan2(man.y + 1.5 - p.y - eyeHeight(p), d) }
 }
 
-// No dull stretch: with nobody in his sight for a while, a mate calls it and two of the company
-// come that way.
+// No dull stretch: with nobody in his sight for a while, a mate calls it and a party of the
+// company comes that way.
 function watch(g) {
   const man = leader(g)
   if (!man?.alive) {
@@ -331,7 +333,7 @@ function watch(g) {
 
 function send(g, man) {
   const party = g.players.filter(q => q.team === g.foeTeam && q.alive && q.bot && q.id !== g.leaving?.id)
-    .sort((a, b) => distance(a, man) - distance(b, man)).slice(0, 2)
+    .sort((a, b) => distance(a, man) - distance(b, man)).slice(0, NIGHT.party)
   if (!party.length) return
   const at = turned(bearing(man, party[0]) - man.yaw)
   const side = Math.abs(at) < .8 ? 'ahead of you' : Math.abs(at) > 2.35 ? 'behind you' : at > 0 ? 'on your left' : 'on your right'
@@ -341,10 +343,21 @@ function send(g, man) {
   const why = man.team === 'b' ? (g.device ? 'break through to the wire at Site ' + site : 'stop them wiring Site ' + site)
     : g.device ? 'hold them off the wire at Site ' + site : 'clear them, then wire Site ' + site
   g.hunt = { ids: party.map(q => q.id), x: man.x, z: man.z, at: g.time, until: g.time + NIGHT.order + 4 }
-  g.order = { team: man.team, until: g.time + NIGHT.order, text: (party.length > 1 ? 'Two' : 'One') + ' coming ' + side + ' from ' + from + ': ' + why }
+  g.order = { team: man.team, until: g.time + NIGHT.order, text: ['One', 'Two', 'Three'][party.length - 1] + ' coming ' + side + ' from ' + from + ': ' + why }
   const mate = nearestMate(g, man)
   g.said = { ...g.said, [man.team]: g.time }
   event(g, { type: 'say', id: mate?.id ?? null, ...(!mate && { name: 'Radio' }), team: man.team, line: 'party', text: 'Company ' + side + ', by ' + from + '!' })
+}
+
+// Two of the company are already out in the street when a round opens, out of sight of our start.
+function picket(g) {
+  const ours = spawns[g.foeTeam === 'a' ? 'b' : 'a'][0]
+  const out = g.players.filter(q => q.team === g.foeTeam && q.bot)
+  for (let i = 0; i < 2 && i < out.length; i++) {
+    const route = botRoute(ours, spawns[g.foeTeam][i])
+    const at = route.find(n => distance(ours, n) >= NIGHT.picket + 3 * i && !visible(ours.x, ours.z, n.x, n.z))
+    if (at) Object.assign(out[i], { x: at.x, z: at.z, yaw: bearing(at, ours) })
+  }
 }
 
 // Strike Night only (a match with a company side): the company answers the man in the seat
@@ -398,6 +411,7 @@ function beginRound(g, fresh = false) {
   g.reason = ''
   g.feed.length = 0
   for (const p of g.players) resetPlayer(g, p, fresh)
+  if (g.foeTeam) picket(g)
   for (const team of ['a', 'b']) showPlace(g, team)
   event(g, { type: 'round', round: g.round })
 }
@@ -598,7 +612,8 @@ function tag(g, p, target, head, pellets = 1) {
   // On a story night the man in the seat is never killed from full health by a body shot,
   // nor within a moment of the first hit.
   if (g.foeTeam && target === leader(g)) {
-    removed = Math.min(target.hp, Math.round((damage - shield) * NIGHT.skin))
+    // Night one, the lesson, is already gentle: he takes it whole.
+    if (!g.escort) removed = Math.min(target.hp, Math.round((damage - shield) * NIGHT.skin))
     if (g.time - target.lastHurt > 3) target.hitAt = g.time
     if ((!head && target.hp >= 100) || g.time - target.hitAt < NIGHT.grace) removed = Math.min(removed, target.hp - 1)
   }
@@ -873,7 +888,7 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     g.remaining = g.live
     g.liveAt = g.time
     // Night one's opening hush is not a dull stretch.
-    g.fair.quiet = g.time + (g.round === 1 && g.botWait ? g.botWait - NIGHT.dull : NIGHT.opening - NIGHT.dull)
+    g.fair.quiet = g.time - NIGHT.dull + (g.round === 1 ? g.botWait : 0)
     event(g, { type: 'start' })
   }
   if (g.phase === 'live') {

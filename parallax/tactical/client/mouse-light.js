@@ -1,6 +1,6 @@
 // The mouse mirror of the camera: the same events and LightState (light-events.js).
 // Position = aim. Hold left = right fist, release = burst. Right = shield with the free hand
-// (press as a lamp arrives = catch). Space = second fist; both for 300 ms = joined. E = open slowly, whatever is held; with
+// (press as a lamp arrives = catch; the next left click throws it). Space = second fist; both for 300 ms = joined. E = open slowly, whatever is held; with
 // nothing held the hand gathers first. Shift+release does the same. A/D = lean.
 import { TIERS, tierFor, idleHand } from './light-events.js'
 
@@ -8,7 +8,7 @@ const HALF = Math.tan(36 * Math.PI / 180) // the walking camera's 72 degree vert
 const JOIN = 300, GIVE = 1.2, GATHER = 350
 
 export function createMouseSource({ target = window, size = () => ({ w: innerWidth, h: innerHeight }), now = () => performance.now() } = {}) {
-  let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null, joining = true
+  let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null, joining = true, caught = null
   const since = { left: null, right: null }, giving = { left: null, right: null }, keys = new Set()
 
   function close(hand) {
@@ -21,6 +21,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
   function open(hand, give) {
     const from = since[hand]
     if (from === null) return
+    if (hand === caught) caught = null
     const t = now(), other = hand === 'left' ? 'right' : 'left'
     const joined = joinedSince !== null && t - joinedSince >= JOIN
     since[hand] = joinedSince = null
@@ -65,11 +66,11 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       if (e.target?.closest?.('button, a, input, dialog')) return
       listen.mousemove(e)
       shift = e.shiftKey
-      if (e.button === 0) close('right')
+      if (e.button === 0) close(caught ?? 'right')
       else if (e.button === 2) setShield(true)
     },
     mouseup(e) {
-      if (e.button === 0) open('right', e.shiftKey || shift)
+      if (e.button === 0) open(caught ?? 'right', e.shiftKey || shift)
       else if (e.button === 2) setShield(false)
     },
     keydown(e) {
@@ -95,6 +96,7 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
     events = []
     since.left = since.right = giving.left = giving.right = joinedSince = gentleAt = null
     shield = shift = false
+    caught = null
     keys.clear()
   }
 
@@ -134,7 +136,12 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
     // false: two held fists stay two (one light on each lamp), and no big burst comes of them.
     join(on) { joining = on !== false },
     // A caught lamp jumps the fist to FULL.
-    fill(hand) { if (hand !== 'both') since[hand] = now() - TIERS.full.min * 1000 },
+    // Caught on the right button, it sits in a hand no button is on: the left click has to reach it.
+    fill(hand) {
+      if (hand === 'both') return
+      since[hand] = now() - TIERS.full.min * 1000
+      if (shield) caught = hand
+    },
     dispose() { for (const [type, fn] of Object.entries(listen)) target.removeEventListener(type, fn) }
   }
 }

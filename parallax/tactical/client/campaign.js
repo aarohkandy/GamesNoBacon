@@ -1216,7 +1216,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       : phase === 'choice' && !choosing.chosen && choosing.waited > STUCK ? 'give' : null
     const want = tarp() ? 'join' : taught?.ghost || playing?.ghost || stuck || ASKS[taught?.ask] || null
     // Camera only, until the first time a resting hand has sent its light: said while there is something to rest on.
-    const teach = camera && !waiting && !learned.has('lock') && targets().length
+    const teach = camera && !waiting && !learned.has('lock') && targets().some(aim => !receiver(aim))
       ? `Rest your open hand on ${people().length ? 'them' : 'it'}. Hold still. The light goes by itself.` : ''
     return { teach, pose: seen, light, dim: Math.min(1, dim), card: phase === 'end' && clock > 1 && !talking() ? count3 : fade > .2 ? card : '', waiting, speed, ghost: want && !learned.has(want) && !(teach && want === 'open') ? want : null, ask: taught?.ask || null, still: !!held, goal: objective() }
   }
@@ -1308,9 +1308,15 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: s.ghost || null }
   }
 
-  // The camera source asks: is someone there to give to, and what may a shot snap to or a resting hand light?
+  // The camera source asks two things. targets(): everything a throw is meant for, because fist.ts judges a throw
+  // more strictly with nothing listed near the fist, and a resting hand fires at what is listed. receiver(): may a
+  // slow opening give here? Where it says yes a resting hand never fires (fist.ts), which is what keeps the lock
+  // off the listed things that only a real throw may do.
+  // No one thing to aim at, any throw counts: the lesson's fist and its letting go, and the harbour at the end.
+  const WIDE = [{ yaw: 0, pitch: 0 }, { yaw: -.4, pitch: -.2 }, { yaw: .4, pitch: -.2 }]
+  const anywhere = () => intro?.beat === 'fist' || intro?.beat === 'release' || phase === 'lamp' && (ending.phase === 'join' || ending.phase === 'open')
   function receiver(aim) {
-    if (phase === 'lamp') return true
+    if (phase === 'lamp' || anywhere()) return true
     const theirs = phase === 'play' ? playing.receiver?.(aim) : undefined
     if (theirs !== undefined) return theirs
     if (phase === 'choice') return !choosing.chosen && towards(choosing.at, aim, 16)
@@ -1323,14 +1329,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // Lamps, and whatever else, only while a throw at it is what is asked. A lantern hangs from its origin.
   function marks() {
     if (phase === 'play') return playing.targets?.() || []
+    if (phase === 'choice') return choosing.chosen ? [] : [{ x: choosing.at.x, y: 1.2, z: choosing.at.z }]
     if (phase !== 'deed' || deed.done >= 1 || deed.lost || !(deed.verb === 'far' || TAKES[deed.verb])) return []
     return deed.lamps.map(({ lamp }) => ({ x: lamp.position.x, y: lamp.position.y - .19 * lamp.scale.y, z: lamp.position.z }))
   }
   function targets() {
-    return [...people(), ...marks()].map(p => {
+    const aims = [...people(), ...marks()].map(p => {
       const x = p.x - pose.x, z = p.z - pose.z
       return { yaw: angle(pose.yaw - Math.atan2(-x, -z)), pitch: Math.atan2(p.y - pose.y, Math.hypot(x, z)) - pose.pitch }
     })
+    return anywhere() ? aims.concat(WIDE) : aims
   }
 
   crew.reset()

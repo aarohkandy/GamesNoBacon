@@ -40,13 +40,13 @@ function hand({ x = .66, y = .6, o = 1.8, roll = 0, size = S }: Pose = {}, noise
 
 type Script = (t: number) => Landmark[][]
 /** Run a script of `ms` milliseconds at `fps`, with timestamp jitter and dropped frames. */
-function run(script: Script, ms: number, { fps = 30, jitter = 4, drop = 0, options = {} as FistOptions, detector = createFistDetector(options), start = 1000 } = {}) {
+function run(script: Script, ms: number, { fps = 30, jitter = 4, drop = 0, world = false, options = {} as FistOptions, detector = createFistDetector(options), start = 1000 } = {}) {
   const events: (LightEvent & { at: number })[] = []
   let frames = 0
   for (let t = 0; t <= ms; t += 1000 / fps) {
     if (drop && random() < drop) continue
     const time = start + t + (random() - .5) * 2 * jitter
-    const frame: Frame = { time, hands: script(t), sourceWidth: 640, sourceHeight: 480 }
+    const hands = script(t), frame: Frame = { time, hands, world: world ? hands : undefined, sourceWidth: 640, sourceHeight: 480 }
     for (const event of detector.push(frame)) events.push({ ...event, at: t })
     frames++
   }
@@ -130,12 +130,13 @@ describe('lock and go', () => {
 describe('what a throw can hit', () => {
   const TAN = Math.tan(36 * Math.PI / 180)
   const aimAt = (x: number, y: number) => { const yaw = Math.atan((x * 2 - 1) * TAN * 16 / 9); return { yaw, pitch: Math.atan((1 - y * 2) * TAN * Math.cos(yaw)) } }
-  const thrown = (at: number, target: number) => bursts(run(snap(at, 60, { x: .66, y: .55 }), at + 500, { options: { targets: () => [aimAt(target, .55)] }, detector: createFistDetector({ targets: () => [aimAt(target, .55)], config: { lockMs: 0 } }) }).events)
+  // world points so that the judge is asked; near it is switched off, far it can never be sure enough
+  const thrown = (target: number) => bursts(run(snap(900, 60, { x: .66, y: .55 }), 1500, { world: true,
+    detector: createFistDetector({ targets: () => [aimAt(target, .55)], config: { lockMs: 0, gate: 0, farGate: 2 } }) }).events)
 
-  it('fires a quick throw at something, and with nothing there wants a fist held half a second', () => {
-    expect(thrown(600, .66)).toHaveLength(1)
-    expect(thrown(600, .2)).toHaveLength(0)
-    expect(thrown(1100, .2)).toHaveLength(1)
+  it('asks the judge to be surer of a throw with nothing near it', () => {
+    expect(thrown(.66)).toHaveLength(1)
+    expect(thrown(.1)).toHaveLength(0)
   })
 })
 

@@ -49,7 +49,9 @@ function patch(material) {
           reflectedLight.indirectSpecular *= mix(1., pbOpen, pbGain.w);
           // the bounce is turned up for this city's near-black walls; bright things (dyed cloth) get less of the lift
           float pbPale = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-          reflectedLight.indirectDiffuse += texture2D(pbBounce, vBakeUv).rgb * pbGain.x * min(1., sqrt(.08 / max(pbPale, .001))) * diffuseColor.rgb * (1. - metalnessFactor) * RECIPROCAL_PI;
+          vec3 pbLift = texture2D(pbBounce, vBakeUv).rgb * pbGain.x;
+          pbLift /= 1. + max(pbLift.r, max(pbLift.g, pbLift.b)) / 1.2; // beside a lamp the turned-up bounce would burn flat
+          reflectedLight.indirectDiffuse += pbLift * min(1., sqrt(.08 / max(pbPale, .001))) * diffuseColor.rgb * (1. - metalnessFactor) * RECIPROCAL_PI;
         }`)
   }
   material.customProgramCacheKey = () => key + '|pb'

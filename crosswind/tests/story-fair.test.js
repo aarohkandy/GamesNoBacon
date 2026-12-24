@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, joinGame, step, inView, NIGHT } from '../shared/game.js'
 import { matchOptions, newSave } from '../shared/campaign.js'
+import { spawns } from '../shared/arena.js'
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
 // Tuesday, live, with the man in the seat at his start.
 function night(options = matchOptions({ ...newSave(), match: 1 })) {
@@ -57,7 +60,7 @@ test('a body shot never kills from full health, and death waits for the grace ti
   assert.ok(g.time - first >= NIGHT.grace - 1 / 60, 'lasted ' + (g.time - first))
 })
 
-test('a long quiet brings an order that says where and why, and two guards with it', () => {
+test('a long quiet brings an order that says where and why, and a party with it', () => {
   const { g, man } = night()
   // The company is held far up the street, behind him, and nobody can be worn down.
   const tick = () => {
@@ -73,9 +76,15 @@ test('a long quiet brings an order that says where and why, and two guards with 
   man.acted = true
   while (!g.order && g.time - start < 30) tick()
   assert.ok(g.order, 'an order came')
-  assert.match(g.order.text, /coming .+ from .+: .+Site [AB]/)
-  assert.equal(g.hunt.ids.length, 2)
+  assert.match(g.order.text, /^Three coming .+ from .+: .+Site [AB]$/)
+  assert.equal(g.hunt.ids.length, NIGHT.party)
   assert.ok(g.events.some(e => e.type === 'say' && e.line === 'party'))
+})
+
+test('a story round opens with two of the company already out, unseen from our start', () => {
+  const { g, man } = night()
+  const out = g.players.filter(p => p.team !== man.team && distance(p, spawns[man.team][0]) < NIGHT.picket + 12)
+  assert.ok(out.length >= 2, out.length + ' out')
 })
 
 test('a quick match has none of it', () => {

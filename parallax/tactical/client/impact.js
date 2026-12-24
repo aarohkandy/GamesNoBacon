@@ -267,7 +267,7 @@ export function createImpact(scene) {
       rim.intensity = rimAge < 1 ? 32 * rimBig * hit : 0
       // The glint swells and dies in a quarter second.
       const g = glintAge < .26 ? Math.sin(Math.PI * glintAge / .26) : 0
-      tick.intensity = Math.max(g * 2.5, bloomAge < .7 ? 24 * rimBig * Math.exp(-bloomAge / .15) : 0)
+      tick.intensity = Math.max(g * 2.5, bloomAge < .7 ? 14 * rimBig * Math.exp(-bloomAge / .15) : 0)
       glints.mesh.visible = g > 0
       if (g > 0) {
         for (let i = 0; i < 3; i++) {

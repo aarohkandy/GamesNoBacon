@@ -45,10 +45,11 @@ export const spire = [
     writing: ['THREE JACKS: RED KITCHENS, GREEN CALLS, BLACK GATES', 'ORDER under her wrist: the witness line is empty', 'CLOCK: 1:33',
       'WITH THE PINK RECEIPT ONLY: posted notice headed LIGHT THIEVES, three family names'],
     stage: [
-      '0 | medium:voss | voss: unlock-the-microphone, tired, >mara | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
-      '1 | insert:jacks | voss: touch-each-wire-in-turn, worry, >mara',
-      '2 | cu:mara | mara: wait, nervous, >clock',
-      '3 | two:voss:mara | voss: rest-wrist-on-order, tired, >mara | three wires: three things',
+      '0 | medium:voss | voss: strike-names-off-the-order, tired, >order ; mara: cover-mouth, warm, >voss | with the pink receipt: cut to the posted LIGHT THIEVES notice; a night clerk, pink slip in his hand, tears it down',
+      '1 | insert:jacks | voss: touch-each-jack, worry, >jacks ; mara: hold-coat-closed, worry, >jacks',
+      '1 | two:voss:mara',
+      '2 | medium:mara | mara: hold-coat-closed, nervous, >clock ; voss: hands-behind, tired, >mara',
+      '3 | two:voss:mara | voss: rest-wrist-on-order, tired, >mara ; mara: reach-and-stop-at-jacks, fear, >jacks | three wires: three things',
     ],
   }),
 
@@ -84,9 +85,11 @@ export const spire = [
     writing: ['FEVER WARD lamp across the bay'],
     stage: [
       'open | insert:jack | mara: push-plug-home, neutral, >lamp | water slaps the other end of the line',
-      '0 | insert:jetty | sil: hold-boat-against-jetty, worry, >mara',
-      '2 | cu:nurse | nurse: hug-dressing-case, worry, >boat',
-      '3 | wide:window | mara: look-out-at-bay, worry, >window | one seat: two people on the jetty',
+      '0 | insert:jetty | sil: haul-mooring-line, worry, >mara',
+      '1 | medium:sil | sil: wring-sleeve, tired, >mara',
+      '2 | medium:nurse | nurse: hug-dressing-case, worry, >boat',
+      '3 | wide:window | mara: palm-to-the-glass, worry, >window | one seat: two people on the jetty',
+      '3 | medium:sil | sil: hold-out-hand, warm, >mara',
     ],
   }),
 
@@ -139,9 +142,11 @@ export const spire = [
     wire('stairs', 'Bring the patients down', 'bridge', { hint: 'Get the ward off the hospital stairs.' }),
   ], { stage: [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
-    '1 | cu:mara | mara: write-on-window-in-grease-pencil, worry, >window',
+    '0 | medium:sil',
+    '1 | medium:mara | mara: write-and-stop, worry, >window',
     '2 | insert:market | porter: brace-shutter-with-back, fear, >water',
-    '3 | cu:sil | sil: point-up, fear, >river | patients crowd the stairs',
+    '2 | medium:porter',
+    '3 | medium:sil | sil: point-up-and-cover-mouth, fear, >stairs | patients crowd the stairs',
   ] }),
 
   scene('orders', 'Who gives the order', '01:45', 'spire', 'machine', [
@@ -246,9 +251,11 @@ export const spire = [
   ], {
     writing: ['EVACUATION BOARD: a market square, ticked or blank'],
     stage: [
-      '0 | insert:shutter | porter: both-hands-on-shutter-levers, worry, >phone',
-      '1 | cu:mara | mara: check-board, worry, >board',
-      '3 | two:voss:mara | voss: hold-up-records-key, grief, >mara',
+      '0 | insert:shutter | porter: heave-shutter, worry, >phone',
+      '0 | medium:porter',
+      '1 | medium:mara | mara: phone-and-open-hand, worry, >board',
+      '2 | medium:porter | porter: listen-at-shutter, worry, >phone',
+      '3 | two:voss:mara | voss: dangle-records-key, grief, >mara ; mara: phone-hand-on-coat, grief, >voss',
     ],
   }),
 
@@ -515,9 +522,11 @@ export const spire = [
     writing: ['LIST OF NAMES, two crossed out'],
     stage: [
       'open | insert:arcade | people climb the stalls; then the shutters are gone',
-      '0 | two:trader:mara | trader: hold-list-in-blue-apron, grief, >mara',
-      '1 | insert:list | trader: cross-two-names, grief, >list',
-      '3 | wide:pans | mara: walk-toward-houses, grief, >houses',
+      '0 | two:trader:mara | trader: hold-list-in-blue-apron, grief, >mara ; mara: cover-mouth, grief, >trader',
+      '1 | insert:list | trader: cross-two-names, grief, >list ; mara: hand-on-shoulder, grief, >trader',
+      '1 | two:trader:mara',
+      '2 | two:trader:mara | trader: offer-the-list, warm, >mara ; mara: take-envelope, grief, >trader',
+      '3 | wide:pans | mara: walk-toward-houses, grief, >houses ; trader: sit-down-on-crate, tired, >mara',
     ],
   }),
 

@@ -42,7 +42,9 @@ export function create(ctx) {
     dispose() { deck.held = deck.face = null },
     look: { x: LIO.x, z: LIO.z, y: .75 },
     get sitting() { return !!stayed },
-    receiver: aim => !!(stayed && toLio(aim)),
+    // A throw at him is how you go, so it is listed; a resting hand must not say goodbye for you.
+    receiver: aim => !!(asked && !went && toLio(aim)),
+    targets: () => asked && !stayed && !went ? [{ x: LIO.x, y: .75, z: LIO.z }] : [],
     filter(event) {
       if (event.type === 'give') return true
       if (event.type !== 'burst') return false

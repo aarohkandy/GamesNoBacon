@@ -118,7 +118,7 @@ const KINDS = {
   other: { life: .8, peak: 30, angle: .6, reach: 24, after: .1 }
 }
 // How bright the one being locked is lit, at the moment before the strike (illuminance, whatever the distance).
-const LOCK_LIGHT = 18
+const LOCK_LIGHT = 26
 // A palm held up: metres its light reaches, how it falls off, candela.
 const PALM = { reach: 13, decay: 1.2, power: 22 }
 // linear colour of the light as it dies: warm white, amber, ember
@@ -401,9 +401,9 @@ export function createFlash(scene, overlay) {
       spot.angle = THREE.MathUtils.clamp(Math.atan(2.1 / far), .12, .62)
       spot.decay = 1.4
       spot.distance = shadowFar = far * 2.6
-      spot.color.setRGB(1, .5 + .14 * lockK, .2 + .16 * lockK)
+      spot.color.setRGB(1, .55 + .14 * lockK, .27 + .16 * lockK)
       // (eased off for someone close, or they come out chalk)
-      spot.intensity = LOCK_LIGHT * far ** 1.4 * Math.min(1, far / 5.5) * (.04 + .96 * lockK * lockK) * (reduced ? .5 : 1)
+      spot.intensity = LOCK_LIGHT * far ** 1.4 * Math.min(1, far / 4.5) * (.04 + .96 * lockK * lockK) * (reduced ? .5 : 1)
       if (drawn++ % 2 === 0) shadow(renderer)
     } else if (!alive && ember.guard > 0) {
       const k = ember.guard * ember.guard * (3 - 2 * ember.guard)

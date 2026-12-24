@@ -664,7 +664,7 @@ function decide(game, p, b, radio, skill, elapsed) {
   const now = game.time
   b.think = now + skill.decision * (.78 + .48 * b.random())
   b.retreat = null
-  if (b.focus && (p.reload > 0 || !p.ammo || p.hp < 30) && b.random() < .45 + skill.accuracy * .55) {
+  if (!hunting(game, p) && b.focus && (p.reload > 0 || !p.ammo || p.hp < 30) && b.random() < .45 + skill.accuracy * .55) {
     b.retreat = findCover(p, b.focus)
     if (b.retreat) return b.retreat
   }
@@ -1114,7 +1114,7 @@ export function botInput(game, p, dt) {
   }
   const urgent = deadlineTarget(game, p, b.called, p.team === 'b' && !!game.device && defence(game, radio).save)
   // Shot from somewhere unseen: get behind something instead of standing there.
-  if (!b.focus && !urgent && skill.accuracy > .2 && now - p.lastHurt < .1 && b.sound && now - b.sound.time < .5 &&
+  if (!b.focus && !urgent && !sent && skill.accuracy > .2 && now - p.lastHurt < .1 && b.sound && now - b.sound.time < .5 &&
       !(b.hide && now < b.hideUntil)) {
     b.hide = findCover(p, { ...b.sound, height: 1.4 }, 5)
     b.peek = null

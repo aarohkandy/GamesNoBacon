@@ -85,3 +85,15 @@ test('One flame held on Space: a click throws only the free hand, and the right 
   assert.equal(light.left.shield, false)
   assert.ok(light.left.charge > 3, 'the left is still charged')
 })
+
+test('A lamp caught on the right button is thrown by the next left click, then the right hand is back', () => {
+  const { send, run, source } = rig()
+  send('mousedown', { button: 2 })
+  run(.05)
+  source.fill('left')
+  send('mouseup', { button: 2 })
+  assert.equal(bursts(run(.5)).length, 0, 'letting the shield go holds on to it')
+  const click = () => { send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(.1); send('mouseup', { button: 0 }); return bursts(run(.1)) }
+  assert.deepEqual(click().map(e => [e.hand, e.tier]), [['left', 'full']])
+  assert.deepEqual(click().map(e => e.hand), ['right'])
+})

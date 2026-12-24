@@ -119,6 +119,7 @@ export function createIntro({ crew, say, warm = false }) {
 
   enter(warm ? BEATS.findIndex(b => b.id === 'release') : 0)
   return {
+    get beat() { return BEATS[i]?.id },
     receiver: (aim, pose) => BEATS[i]?.id === 'pia' && towardPia(aim, pose, 15),
     update(dt, ctx) {
       let beat = BEATS[i], ghost = null, done = false

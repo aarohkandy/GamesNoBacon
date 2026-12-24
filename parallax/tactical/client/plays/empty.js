@@ -157,6 +157,8 @@ export function create(ctx) {
     ghost: 'fist',
     look: { x: ctx.here.look.x, z: ctx.here.look.z, y: 2.1 },
     loaded,
+    // The ball: where a caught lamp is thrown back to.
+    targets: () => !done && (free || loaded.left || loaded.right) ? [BALL] : [],
     get free() { return free },
     get returned() { return returned },
     filter(event) {

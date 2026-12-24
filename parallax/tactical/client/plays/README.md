@@ -23,7 +23,7 @@ export function create(ctx, at) { return { update, goal, ... } }
 | `goal()` | the line on screen, what the HAND does, six words or fewer (today the headless test fails past five). `''` for none. Use `ctx.camera` to word it for the mouse |
 | `filter(event) -> true` | swallow a hand event: it then does nothing (no throw, no give, no catch) |
 | `receiver(aim) -> boolean` | camera: may a slow opening GIVE at this aim? Return `undefined` to leave it to the crew |
-| `targets() -> [{x,y,z}]` | camera: what a resting open hand may throw at by itself, ONLY while a throw at it is what you ask |
+| `targets() -> [{x,y,z}]` | camera: everything a throw is meant for (a throw with nothing listed near it is judged more strictly). A resting open hand fires at it by itself unless `receiver` says true there |
 | `hurt(event) -> true` | a blow or lamp reached you and you have dealt with it (no lost window, no reeling) |
 | `ghost` | `'fist'`, `'palm'`, `'give'` or unset: the faint hand showing what to do. Change it whenever |
 | `look` | `{x, z, y?}` where the view turns (default the stop's `look`) |

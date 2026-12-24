@@ -13,7 +13,7 @@ import { Bag, noise, stream, weatherRow } from './quick-kit.js'
 import { KIND, dice, flatWalls, litter } from './quick-street.js'
 import { perches } from '../nights.js'
 import { dayLife } from './quick-life.js'
-import { sailcloth } from './cloth.js'
+import { sail } from './cloth.js'
 
 export const row = {
   fog: [0xb3c9de, 60, 480], sky: [0x3a68a8, 0xc6d9ea], key: [0xfff0d8, 3.2], rain: 0
@@ -842,7 +842,7 @@ export function build({ scene, b, boxes = [] }) {
   // night's group, which is all scenery beyond them.
   const covers = new THREE.Group()
   covers.name = 'Quick / covers'
-  sailcloth(covers, 'cover on the south stack', [-27, 0, 7.45], 3, 2.1, Math.PI)
+  sail(covers, 'sail on the south stack', [-27, 0, 7.45], 3.2, 2.25, Math.PI)
   scene.add(covers)
   return {
     group,

@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RULES } from '../../shared/game.js'
 import { SCAN_METRES, scannedMaterial } from '../materials.js'
 import { perches, strew } from '../nights.js'
-import { sailcloth } from './cloth.js'
+import { snow as drivenSnow } from './cloth.js'
 
 // Cobalt snow night. `probe` scales the baked sky light, `land` the scenery that paints
 // its own. The moon stands behind the defenders, so the arches catch it.
@@ -528,7 +528,7 @@ export function build(ctx) {
   update(0)
 
   // Two dark faces a coat was lost against: the hall's south wall by Arrivals, and the lodge across the hall.
-  sailcloth(group, 'arrivals cloth', [-6.45, 0, 7.56], 2.4, 2.3)
-  sailcloth(group, 'lodge cloth', [14.8, 0, 18.4], 4.4, 3.2, Math.PI)
+  drivenSnow(group, 'driven snow by Arrivals', [-6.3, 0, 7.56], 3, 2.3)
+  drivenSnow(group, 'driven snow on the lodge', [14.8, 0, 18.4], 4.6, 2.6, Math.PI)
   return { group, update }
 }

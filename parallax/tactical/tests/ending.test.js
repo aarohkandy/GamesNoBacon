@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { createEnding } from '../client/lamp-set.js'
+import { createEnding, DOCK } from '../client/lamp-set.js'
 import { freshSave } from '../client/campaign.js'
 import { idleHand } from '../client/light-events.js'
 
@@ -108,4 +108,48 @@ test('the helped stand in front, the rest of the town behind them, and the light
   assert.deepEqual([two.lit - nobody.lit, all.lit - nobody.lit], [1, 4])
   assert.equal(nobody.behind, 0)
   assert.ok(bright.more > all.more * 2, `${bright.more} against ${all.more}`)
+})
+
+test('she comes home where you can see her: broadside off the pier head, all of her in the picture, met by both sides', () => {
+  const stage = new THREE.Scene()
+  stage.fog = new THREE.FogExp2(0, .01)
+  const save = freshSave()
+  for (const name of Object.keys(save.kept)) save.kept[name] = true
+  const ending = createEnding(stage, { save, say: () => {} })
+  const set = stage.getObjectByName('the great lamp'), ship = stage.getObjectByName('Morrow'), play = player('slow')
+  const dt = 1 / 20, way = []
+  let s, t = 0, since = 0
+  const lit = () => { let n = 0; set.traverse(o => { if (/** @type {any} */ (o).isPointLight) n++ }); return n }
+  let lamps = 0
+  for (; since < 24; t += dt) {
+    const { events = [], ...hands } = play(t, s?.phase)
+    s = ending.update(dt, { events, light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0, ...hands } })
+    lamps ||= lit()
+    if (s.phase === 'come') {
+      since += dt
+      if (Math.abs(since % 4) < dt) way.push(ship.position.z)
+    }
+    assert.ok(t < 200, 'never came: ' + s.phase)
+  }
+  // She moves, and only ever nearer.
+  for (let i = 1; i < way.length; i++) assert.ok(way[i] >= way[i - 1] - 1e-6, way.join())
+  assert.ok(way.at(-1) - way[0] > 60, way.join())
+  // Broadside, at rest, clear of the pier.
+  assert.ok(Math.abs(ship.position.x - DOCK.x) < .1 && Math.abs(ship.position.z - DOCK.z) < .1)
+  assert.ok(Math.abs(Math.cos(ship.rotation.y)) < .01)
+  // Stem and stern inside a 16:9 picture (72 degrees high), with room to spare.
+  const half = Math.atan(Math.tan(36 * Math.PI / 180) * 16 / 9)
+  ship.updateWorldMatrix(true, false)
+  for (const end of [-11, 11]) {
+    const at = ship.localToWorld(new THREE.Vector3(0, 0, end)).sub(new THREE.Vector3(s.pose.x, s.pose.y, s.pose.z))
+    const off = Math.atan2(-at.x, -at.z) - s.pose.yaw
+    assert.ok(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half * .9, `${end}: ${off}`)
+  }
+  // People of hers stand on the pier (deck local x beyond the pier's edge), others stay at the rail.
+  const aboard = ship.children.filter(o => o.name.startsWith('crew '))
+  assert.equal(aboard.length, 8)
+  assert.equal(aboard.filter(o => o.position.x > 6.8).length, 3)
+  // No lamp came or went.
+  assert.equal(lit(), lamps)
+  ending.dispose()
 })

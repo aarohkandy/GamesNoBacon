@@ -8,7 +8,7 @@ import { setSky } from '../scenery-sky.js'
 import { shoreLines, softPuff, steamer } from '../scenery-steamer.js'
 import { perches } from '../nights.js'
 import { lay, openGround, silk } from './cape-strew.js'
-import { sailcloth } from './cloth.js'
+import { sail, tarp, limewash } from './cloth.js'
 
 // The town's light is the key: red from a fixed quarter so its shadows stand still, teal in the shade.
 export const row = { fog: [0x2a1214, 14, 95], sky: [0x05070d, 0x4a1a18], key: [0xff4a30, 2.2, [-30, 34, 20]], probe: [.18, 0x4a7078], rain: 0 }
@@ -309,9 +309,9 @@ export function build(ctx) {
     for (const ship of ships) ship.position.y = seaLevel
     for (const bank of mist) bank.visible = true
   }
-  // Where a coat was lost against dark stone: covers over the two dark stacks and the sea wall's end.
-  sailcloth(group, 'cover on the south stack', [-27, 0, 7.45], 3, 2.1, Math.PI)
-  sailcloth(group, 'cover on the plaza stack', [-5.75, 0, 15.15], 3.5, 1.8, Math.PI)
-  sailcloth(group, 'cover on the sea wall', [-31.2, 0, -10.5], 5, 1.28, Math.PI / 2)
+  // Where a coat was lost against dark stone: an old sail and a tarpaulin over the two dark stacks, lime wash on the sea wall's end.
+  sail(group, 'sail on the south stack', [-27, 0, 7.45], 3.2, 2.25, Math.PI)
+  tarp(group, 'tarpaulin on the plaza stack', [-5.75, 0, 15.15], 3.3, 2.2, Math.PI)
+  limewash(group, 'lime wash on the sea wall', [-31.2, 0, -10.5], 5.4, 1.28, Math.PI / 2)
   return { group, update, shown }
 }

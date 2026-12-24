@@ -15,13 +15,13 @@ const MAPS = MATCHES.map(m => m.map)
 const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
 
 // The player's first place each night and where they look (shared/landmarks.js), and how far ahead
-// and to the right of it the thing hangs.
+// and to the right of it the thing hangs. It is drawn `size` times as built, then moved by `lift`.
 const PLACE = {
   Tuesday: { x: 7.3, z: -32.5, yaw: 1.48, ahead: 9.5, right: -3 },
   Wednesday: { x: 0, z: 34, yaw: -.04, ahead: 11, right: 0 },
-  Thursday: { x: -5, z: -32, yaw: 2.85, ahead: 11, right: 0 },
+  Thursday: { x: -5, z: -32, yaw: 2.85, ahead: 11, right: 0, size: 1.12, lift: -1 },
   Friday: { x: 0, z: 29, yaw: 0, ahead: 6.8, right: 0 },
-  Saturday: { x: 9, z: -31, yaw: 3.07, ahead: 11, right: 0 },
+  Saturday: { x: 9, z: -31, yaw: 3.07, ahead: 11, right: 0, size: 1.2, lift: -1.35 },
   Sunday: { x: 0, z: 34, yaw: -.06, ahead: 11, right: 0 }
 }
 
@@ -317,7 +317,7 @@ const THINGS = {
       g.beginPath(); g.arc(770, 385, 30, 0, 7)
       g.moveTo(795, 405); g.lineTo(945, 420); g.moveTo(820, 408); g.lineTo(860, 355); g.moveTo(830, 410); g.lineTo(880, 465)
       g.moveTo(945, 420); g.lineTo(1000, 385); g.moveTo(945, 420); g.lineTo(995, 470); g.stroke()
-    }), glow: .5 })
+    }), glow: .8 })
     const board = new THREE.PlaneGeometry(7, 3.4).translate(0, 5.75, .14)
     const group = make('the count', [[slate, [board]],
       [timber(), [box(7.4, .26, .3, 0, 7.55, 0), box(7.4, .26, .3, 0, 3.95, 0), box(.26, 3.6, .3, -3.6, 5.75, 0), box(.26, 3.6, .3, 3.6, 5.75, 0), box(7, 3.4, .1, 0, 5.75, 0)]],
@@ -492,7 +492,8 @@ export function buildRemembers(scene, map) {
     if (MAPS[DAYS.indexOf(day)] !== map) continue
     const at = PLACE[day], sin = Math.sin(at.yaw), cos = Math.cos(at.yaw)
     const group = thing(lorry)
-    group.position.set(at.x - sin * at.ahead + cos * at.right, 0, at.z - cos * at.ahead - sin * at.right)
+    group.position.set(at.x - sin * at.ahead + cos * at.right, at.lift ?? -.45, at.z - cos * at.ahead - sin * at.right)
+    group.scale.setScalar(at.size ?? 1)
     group.rotation.y = at.yaw
     group.name = 'Remembers / ' + id
     group.visible = false
@@ -516,7 +517,7 @@ export function buildRemembers(scene, map) {
 }
 
 // ---- the word for it ------------------------------------------------------------------------------
-let said = '', since = null
+let said = '', since = null, clock = 0
 
 /** Once a night, a moment into the first round: the one beside you says what hangs there.
  *  Returns { name, text, file } when it is time, else null. `quiet` while an opening shot is on. */
@@ -526,6 +527,9 @@ export function remark(game, player, day, quiet, now, save) {
     since = null
     return null
   }
+  // A match started over is a new night for this.
+  if (game.time < clock) said = ''
+  clock = game.time
   since ??= now
   if (now - since < 700) return null
   const match = game.seed + ' ' + day

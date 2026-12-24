@@ -220,10 +220,12 @@ def main():
             extra.append(p)
     render = kind == "run" and (bool(os.environ.get("M3_FIRST")) or names_blender(cmd))
     if not render: limit = min(limit, 900)  # split longer page work: one long page would hold up every speed test
-    slots = take("speed" if kind == "perf" else "render" if render else "long" if limit > 400 else "short", limit)
-    t0 = time.time()
+    away(); slots = None; t0 = time.time()
     rsh = ["-e", f"ssh -F {CONF}"]
+    # Copy first, then queue: over Wi-Fi a copy can take minutes, and nobody should hold a place meanwhile. Copies stay away while a speed test runs.
+    door, net = open(f"{STATE}/door", "w"), open(f"{STATE}/net", "w")
     try:
+        fcntl.flock(door, fcntl.LOCK_EX); fcntl.flock(net, fcntl.LOCK_SH); fcntl.flock(door, fcntl.LOCK_UN)
         with open(f"{STATE}/sync-{game}", "w") as s:
             fcntl.flock(s, fcntl.LOCK_EX)
             subprocess.run([*SSH, f"mkdir -p gamesnobacon/live/GamesNoBacon gamesnobacon/live/kit {J}"], check=True)
@@ -241,7 +243,10 @@ def main():
             subprocess.run(["rsync", "-a", *NEVER, *rsh, e, f"m3:{J}/gb/{rel}/"], check=True)
         subprocess.run([*SSH, f"cat > {J}/hook.cjs"], input=HOOK.encode(), check=True)
         subprocess.run([*SSH, f"cat > {J}/run.py"], input=REMOTE.encode(), check=True)
+        fcntl.flock(net, fcntl.LOCK_UN)
         print(f"copied in {time.time() - t0:.0f} s", flush=True)
+        slots = take("speed" if kind == "perf" else "render" if render else "long" if limit > 400 else "short", limit); t0 = time.time()
+        if kind == "perf": fcntl.flock(door, fcntl.LOCK_EX); fcntl.flock(net, fcntl.LOCK_EX)
         line = " ".join(shlex.quote(c) for c in cmd).replace(GB, f"$HOME/{J}/gb").replace("'$HOME", '"$HOME"\'')
         go = " ".join(shlex.quote(x) for x in [job, game, str(limit), "1" if kind == "perf" else "0", "0" if kind == "run" or "--no-build" in opts else "1", line])
         p = subprocess.Popen([*SSH, f"M3_VSYNC={'1' if os.environ.get('M3_VSYNC') else ''} /opt/homebrew/bin/python3 -u {J}/run.py {go}"], stdin=subprocess.PIPE)
@@ -256,8 +261,8 @@ def main():
         print(f"rc={rc} total={time.time() - t0:.0f}s", flush=True)
     finally:
         subprocess.run([*SSH, f"rm -rf {J}"])
-        if kind == "perf": open(f"{STATE}/speed-last", "w").close()
-        del slots
+        if kind == "perf" and slots: open(f"{STATE}/speed-last", "w").close()
+        del slots, door, net
     sys.exit(rc)
 
 

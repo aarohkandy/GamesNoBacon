@@ -35,7 +35,7 @@ export function seat(actor) {
       const thigh = hip.distanceTo(knee), shin = knee.distanceTo(ankle);
       // the lower the seat, the further out the feet and the higher the knees
       const drop = hip.y - (spec.floor + .09);
-      const out = T.MathUtils.clamp(.4 + (.46 - drop) * .65, .34, .66);
+      const out = spec.out ?? T.MathUtils.clamp(.4 + (.46 - drop) * .65, .34, .66);
       goal.copy(hip).addScaledVector(f, out).addScaledVector(r, leg.side * (spec.apart ?? .045)).setY(spec.floor + .09);
       way.subVectors(goal, hip);
       const reach = Math.min(way.length(), (thigh + shin) * .995);

@@ -2,8 +2,8 @@
 // The director (campaign.js) owns time and input; this file only builds and moves what is seen.
 import * as THREE from 'three'
 import { createHarbour, LAMP } from './meridian.js'
-import { horn } from './meridian-ferry.js'
-import { createFolk } from './meridian-folk.js'
+import { horn, BROW } from './meridian-ferry.js'
+import { createFolk, glows } from './meridian-folk.js'
 import { catchSun } from './meridian-dawn.js'
 import { rand } from './meridian-stone.js'
 import { createBody } from './crew-body.js'
@@ -228,8 +228,9 @@ const WORDS = {
 // Seconds of both fists closed before letting go opens the lamp, and before it is full.
 const ENOUGH = 1, FULL = 3
 // The Morrow's way in, [seconds after the lamp opens, x, z, heading]: a light out past the harbour mouth, head on,
-// then her side in the beam as she turns, and to rest along the pier.
-const COURSE = [[0, -1, -136, 0], [8, -4, -74, .06], [12.5, -10, -42, .7], [16, -12, -25, .62], [20.5, -9.4, -9.5, .3]]
+// then she swings her whole side to the pier head and lies there, every window toward you.
+export const DOCK = Object.freeze({ x: -7.5, z: -14 })
+const COURSE = [[0, -2, -136, 0], [5, -3, -78, .05], [9, -1, -38, -.4], [12.5, -2.5, -22, -1.05], [16, DOCK.x, DOCK.z, -Math.PI / 2]]
 const way = new THREE.CatmullRomCurve3(COURSE.map(([, x, z]) => new THREE.Vector3(x, -1.5, z)), false, 'centripetal')
 function course(ship, k) {
   let i = 0
@@ -238,6 +239,83 @@ function course(ship, k) {
   if (i === COURSE.length - 2) f = Math.sin(f * Math.PI / 2) // she takes the way off her
   way.getPoint((i + f) / (COURSE.length - 1), ship.position)
   ship.rotation.y = lerp(COURSE[i][3], COURSE[i + 1][3], f)
+}
+
+// ---- the meeting ----
+// A walk over [x, z] points at `speed`, `since` seconds after setting off.
+function along(path, speed, since) {
+  let left = Math.max(0, since) * speed
+  for (let i = 1; i < path.length; i++) {
+    const [ax, az] = path[i - 1], [bx, bz] = path[i], length = Math.hypot(bx - ax, bz - az)
+    if (left < length) return { x: lerp(ax, bx, left / length), z: lerp(az, bz, left / length), face: Math.atan2(bx - ax, bz - az), speed: since > 0 ? speed : 0 }
+    left -= length
+  }
+  return { x: path.at(-1)[0], z: path.at(-1)[1], face: null, speed: 0 }
+}
+// Where each of yours ends up at the pier head, in the order of SPOTS: [x, z, the way they face]. The brow lands
+// between them (x -2.2). Those who set off on the left stay left, so nobody walks in front of your eye.
+const HEAD = [[-1.6, -6.3, -Math.PI / 2], [.55, -6.4, -Math.PI / 2], [-3.6, -5.2, Math.PI], [-4, -4.3, Math.PI],
+  [.9, -5.1, Math.PI], [-3, -4, Math.PI], [-.1, -4.6, Math.PI], [-3.3, -2.8, Math.PI]]
+const LANE = [-2.8, 3.8, -2.8, -2.8, 3.8, -2.8, 3.8, -2.8]
+// Those coming home: [who, along her (z), lamp or waving, where on the pier they go to (world x, z, facing) or nowhere].
+/** @type {[string, number, string, number[]?][]} */
+const HOMEWARD = [
+  ['oda', -5.3, 'lantern', [-2.75, -6.3, Math.PI / 2]], ['company_4', -4.1, 'stand', [-.55, -6.5, Math.PI / 2]],
+  ['company_3', -6.6, 'lantern', [-3.6, -6.4, .5]], ['crew_3', -8, 'stand'], ['teo', -2.4, 'lantern'], ['sil', -.4, 'stand'],
+  ['striker_4', 1.9, 'lantern'], ['crew_4', 4.4, 'stand']]
+const RAISED = [[-.55, .12, .82], [-.12, .98, .14]]
+// Both hands held out to whoever stands in front of you.
+const REACH = { armR: [[-.2, -.72, .66], [.22, .1, 1]], armL: [[.2, -.72, .66], [-.22, .1, 1]], wR: 1, wL: 1 }
+
+// Real people at her rail, on the side the pier sees, riding with her; three of them come ashore.
+function createHomeward(harbour) {
+  const ship = harbour.ship
+  const people = HOMEWARD.map(([who, z, pose, ashore]) => {
+    const person = createPerson(ship, 'torch', { x: 2.35, y: BROW.deck, z, face: Math.PI / 2, pose, spec: { who }, shadow: false, far: !ashore })
+    harbour.dry(person.group)
+    if (person.lamp) harbour.dry(person.lamp)
+    // Her ship in the world: the foot of the brow, then their place (world → her deck, once she lies at DOCK).
+    const local = (x, wz) => [wz - DOCK.z, DOCK.x - x]
+    const path = ashore && [[2.35, z], [2.6, BROW.z], local(DOCK.x - BROW.z, -6.95), local(ashore[0], ashore[1])]
+    return { person, pose, ashore, path }
+  })
+  const halos = glows(people.flatMap(() => [0, -9, 0]), .75, 0x8a4a18)
+  ship.add(halos)
+  return {
+    people,
+    /** `k`: seconds since the lamp opened. */
+    update(dt, k, look) {
+      ship.updateWorldMatrix(true, false)
+      people.forEach(({ person, pose, ashore, path }, i) => {
+        // Arms up as she comes in: lamps held high, empty hands waving.
+        const up = ease((k - 7 - i * .25) / 1.5)
+        const walk = path ? along(path, 1.25, k - 17 - i * 1.6) : null
+        const landed = walk && walk.face === null
+        if (landed) Object.assign(person.pose, REACH)
+        else if (walk?.speed) Object.assign(person.pose, pose === 'stand' ? { wR: 0, wL: 0 } : POSE.lantern)
+        else if (up > 0) Object.assign(person.pose, { armR: pose === 'stand' ? [[-.62, .5, .4], [-.15 + .55 * Math.sin(k * 7 + i * 2), 1, .12]] : RAISED, wR: up })
+        if (walk) {
+          // On the pier their feet are on its stones, however she rides.
+          person.group.position.y = walk.speed || landed ? -ship.position.y : BROW.deck
+          // (her heading is -90°: a facing in the world is that much more on her deck)
+          const face = landed ? /** @type {number[]} */ (ashore)[2] + Math.PI / 2 : walk.speed ? walk.face : Math.PI / 2
+          person.move(walk.x, walk.z, face)
+        }
+        person.body.expression.look = look
+        person.update(dt, walk?.speed || 0)
+        const p = halos.geometry.attributes.position
+        if (person.lamp) p.setXYZ(i, person.lamp.position.x, person.lamp.position.y, person.lamp.position.z)
+      })
+      halos.geometry.attributes.position.needsUpdate = true
+    },
+    dispose() {
+      for (const { person } of people) person.dispose()
+      people.length = 0
+      ship.remove(halos)
+      halos.geometry.dispose()
+      halos.material.dispose()
+    }
+  }
 }
 // Everyone else who came down: places further back on the pier, the nearer rows filled first.
 function behind(count) {
@@ -360,6 +438,7 @@ export function createEnding(stage, { save, say }) {
     return i > 1 && mate < i ? new THREE.Vector3(SPOTS[mate][0], 1.5, Z + SPOTS[mate][1]) : null
   })
   // Behind those, the rest of the town that came: more of them the more windows are lit. None, if nobody was helped.
+  const homeward = createHomeward(harbour)
   const outline = createFolk(behind(waiting.length ? clamp(Math.round(4 + earnedWindows(save.windows) * .85), 4, 27) : 0), 'the great lamp / behind', 58)
   set.add(outline.group)
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
@@ -443,6 +522,7 @@ export function createEnding(stage, { save, say }) {
     for (const person of crowd) person.dispose()
     crowd.length = 0
     outline.dispose()
+    homeward.dispose()
     const kept = [harbour.group, sky, moon, moon.target, ...lanterns, ...spares, deck]
     set.children.filter(o => !kept.includes(o)).forEach(o => set.remove(o))
     for (const light of lanterns) light.intensity = 0
@@ -536,7 +616,6 @@ export function createEnding(stage, { save, say }) {
   }
 
   // Lamps go up: those at the front with their arms, the outlines behind them after.
-  const RAISED = [[-.55, .12, .82], [-.12, .98, .14]]
   const rest = waiting.map((_, i) => crowd[i].pose.armR)
   function raise(k) {
     outline.raise(k)
@@ -547,11 +626,27 @@ export function createEnding(stage, { save, say }) {
     })
   }
 
+  // As she comes round, yours walk down to the pier head to meet her.
+  const paths = waiting.map((_, i) => [[SPOTS[i][0], SPOTS[i][1]], [LANE[i], SPOTS[i][1] - 1.6], [LANE[i], i % 2 && LANE[i] > 0 ? -6.2 : -1], [HEAD[i][0], HEAD[i][1]]])
+  const pace = waiting.map(() => 0)
+  function meet(k) {
+    crowd.forEach((person, i) => {
+      const walk = along(paths[i], 1.45, k - 3.6 - i * .3)
+      pace[i] = walk.speed
+      if (walk.speed) person.move(walk.x, walk.z, walk.face)
+      else if (walk.face === null) {
+        person.move(walk.x, walk.z, HEAD[i][2])
+        // The two nearest the brow put their lamps by and take the hands of whoever comes off it.
+        if (i < 2 && k > 19 + i * 1.6 && waiting[i][0] !== 'Pia') Object.assign(person.pose, REACH)
+      }
+    })
+  }
+
   function update(dt, { events, light }) {
     t += dt
     since += dt
     let dim = 0, shown = light, done = false, hint = 0
-    let camZ = pose.z - Z, yaw = 0, pitch = .02, target = 0
+    let camX = 0, camY = 1.55, camZ = pose.z - Z, yaw = 0, pitch = .02, target = 0
 
     if (phase === 'arrive') {
       // Black a moment longer while her deck is made ready (never for good: a slow load finishes it later).
@@ -605,25 +700,30 @@ export function createEnding(stage, { save, say }) {
       hint = choice ? 0 : ease((stall - 10) / 2)
     } else if (phase === 'come') {
       const k = since, wide = choice === 'wide'
-      // Over your shoulder while she crosses the harbour: the pier lifts its lamps. Then round to meet her.
-      const back = waiting.length ? ease((k - 3) / 1.8) - ease((k - 6.8) / 1.8) : 0
-      const ahead = (wide ? Math.sin(Math.PI * ease(k / 9)) * .42 : 0) + .58 * ease((k - 10) / 7)
+      // Over your shoulder while she crosses the harbour: the pier lifts its lamps and sets off. Then round to her,
+      // and up a step, so that you see all of her over the heads of those who meet her.
+      const back = waiting.length ? ease((k - 3) / 1.6) - ease((k - 6.2) / 1.6) : 0
+      const ahead = (wide ? Math.sin(Math.PI * ease(k / 8)) * .3 : 0) + .26 * ease((k - 8) / 6)
+      const rise = ease((k - 9) / 7)
       yaw = lerp(ahead, Math.PI, back)
-      camZ = lerp(lerp(4, 1.4, ease(k / 16)), 8.3, back)
-      pitch = lerp(.07 + .04 * ease((k - 15) / 5), -.05, back)
+      camX = -.3 * rise
+      camY = lerp(1.55, 3.15, rise)
+      camZ = lerp(lerp(4, 3.6, rise), 8.3, back)
+      pitch = lerp(lerp(.07, -.045, rise), -.05, back)
       raise(ease((k - 3.6) / 2.6))
-      harbour.ferry.raise(ease((k - 15) / 3.5))
+      meet(k)
+      harbour.ferry.brow(ease((k - 15.6) / 1.4))
       once('choice', ENDING[choice])
       if (k > .8 && !said.horn1) { said.horn1 = true; horn(.45) }
-      if (k > 11 && !said.horn2) { said.horn2 = true; horn(.75) }
-      if (k > 18.2 && !said.horn3) { said.horn3 = true; horn(1) }
+      if (k > 9 && !said.horn2) { said.horn2 = true; horn(.75) }
+      if (k > 16 && !said.horn3) { said.horn3 = true; horn(1) }
       target = wide ? 1 : .92
-      dim = ease((k - 22.4) / 1.1)
+      dim = ease((k - 25.4) / 1.1)
       // A load too slow for the first black is finished in this one: nothing of hers is ever built in sight.
-      if (k > 23.5) prepare()
-      if (k > 23.6 && (ready || k > 36)) { board(); boarded = true; next('deck') }
+      if (k > 26.5) prepare()
+      if (k > 26.6 && (ready || k > 39)) { board(); boarded = true; next('deck') }
       // As she draws close your hands come down, so nothing stands between you and her.
-      shown = k > 12 ? lowered(light) : quiet(light, 0)
+      shown = k > 10 ? lowered(light) : quiet(light, 0)
     } else if (phase === 'deck') {
       dim = 1 - ease((since - .1) / 1.7)
       sunrise(ease(since / 14))
@@ -648,8 +748,8 @@ export function createEnding(stage, { save, say }) {
       // Your work is done: your hands are down, out of the picture, and nothing stands between you and her face.
       shown = lowered(light)
     } else {
-      pose.x = 0
-      pose.y = 1.55
+      pose.x = camX
+      pose.y = camY
       pose.z = Z + camZ
       pose.yaw = yaw
       pose.pitch = pitch
@@ -661,14 +761,17 @@ export function createEnding(stage, { save, say }) {
       const coming = phase === 'come' ? since : 0, wide = choice === 'wide'
       // The Morrow comes: straight home for a narrow lamp; a wide one wakes the town first and she follows.
       course(ship, wide ? Math.max(0, coming - 1) * 1.05 : coming)
-      ship.position.y += Math.sin(t * .7) * .12
-      ship.rotation.x = Math.sin(t * .5) * .008
-      ship.rotation.z = Math.sin(t * .62) * .014
+      // Alongside, she lies almost still.
+      const docked = ease((coming - 12.5) / 4), ride = 1 - .85 * docked
+      ship.position.y += Math.sin(t * .7) * .12 * ride
+      ship.rotation.x = Math.sin(t * .5) * .008 * ride
+      ship.rotation.z = Math.sin(t * .62) * .014 * ride
       const on = !choice ? 0 : wide ? ease((coming - 6.5) / 3) : ease(coming / 2.5)
       const at = Math.atan2(LAMP.x - ship.position.x, LAMP.z - ship.position.z)
       const spreadOut = wide ? lerp(.95, .05, on) * ease(coming / 1.2) : 0
       tint.setRGB(1, 1, 1).lerp(wide ? white : warm, choice ? ease(coming / 2) : open)
-      harbour.aim(on, Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
+      // The beam brings her in and then leaves the picture to her.
+      harbour.aim(on * (1 - .9 * docked), Math.hypot(LAMP.x - ship.position.x, LAMP.z - ship.position.z) + 1, tint)
       // Waiting, it breathes toward you, and its rings fill and empty.
       harbour.lamp(level + hint * (.05 + .04 * Math.sin(t * 2.2)), spreadOut, at * on)
       harbour.fill(phase === 'join' ? Math.max(held / FULL, hint * (.3 + .2 * Math.sin(t * 2.2))) : phase === 'open' || phase === 'come' ? 1 : 0)
@@ -688,8 +791,9 @@ export function createEnding(stage, { save, say }) {
     }
     crowd.forEach((person, i) => {
       person.body.expression.look = (phase === 'arrive' || phase === 'behind') && gaze[i] || watched
-      person.update(dt)
+      person.update(dt, pace[i])
     })
+    if (!boarded) homeward.update(dt, phase === 'come' ? since : 0, eye.set(pose.x, pose.y, pose.z))
     if (boarded) reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
     ask()
     return { pose, light: shown, dim, done, phase, choice, ghost: hint > 0 && (phase === 'join' || phase === 'open') ? 'join' : null }
@@ -715,6 +819,7 @@ export function createEnding(stage, { save, say }) {
       for (const person of crowd) person.dispose()
       crowd.length = 0
       outline.dispose()
+      homeward.dispose()
       reunion?.dispose()
       prompt?.remove()
       harbour.dispose()

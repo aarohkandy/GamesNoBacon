@@ -136,11 +136,12 @@ export function create(ctx) {
       return api.next?.endsWith('L') ? taughtLong ? null : 'fist' : taughtQuick ? null : 'fist'
     },
     look: { ...out(FAR[0]), y: 4.2 },
-    receiver: () => false,
-    // His lamp, for a resting hand: once he has said his piece and a quick one is wanted.
+    // A resting hand is a quick one: it fires only once he has said his piece and a quick one is wanted.
+    receiver: () => !(api.shown && api.next?.endsWith('Q')),
+    // His lamp: every answer is a throw at it, the long ones too.
     targets() {
       const want = api.next
-      if (!want?.endsWith('Q') || !api.shown) return []
+      if (!want) return []
       const spot = out(dist), gap = (want.length > 1 ? want[0] === 'l' ? -1 : 1 : 0) * APART * dist / 30
       return [{ x: spot.x + gap * .987, y: 4.3, z: spot.z - gap * .16 }]
     },

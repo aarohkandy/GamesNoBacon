@@ -636,11 +636,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
     time += dt;
     rig.advance(dt);
     // the script's next shot of this line, when its time comes (never over a verb)
-    // A thing only shown: after its wait it is started, and ended after its two seconds (acts.js). The line's next
-    // shot waits for that: a cut under it would be given this shot's lens back when it went.
-    if (later && (later.set !== current || (later.wait -= dt) < -2)) later.end();
-    else if (later && !later.on && later.wait <= 0) later.start();
-    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at) && !later) reel.shoot(reel.at + 1);
+    // A thing only shown: started after its wait, ended after its two seconds (acts.js). The line's shot does not run
+    // on under it: a cut there would be given this shot's lens back when the thing went.
+    if (later && later.set !== current) later.end();
+    if (later && !later.on && (later.wait -= dt) <= 0) later.start();
+    if (later?.on && (later.age += dt) > 2) later.end();
+    if (reel && !walking && !acting && !later?.on && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at)) reel.shoot(reel.at + 1);
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
@@ -1008,10 +1009,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // Only shown: it cuts in after 1.4 s of drawn time, done before camera.js gives up a very close face (3.5 s).
       // Started at once it was the first picture of the line, and the line's own shot was not seen until it had gone.
       // `shows` is told when it cuts in.
+      // Never over a line that is being said: that picture keeps its face (camera.js fault), so the thing is not cut to.
       if (want.auto) {
         let made = null;
-        const mine = later = {set:current, wait:1.4, on:false,
-          start() { mine.on = true; made = acts.start(mine.set, want); if (made) shows?.(); else mine.end(); },
+        const mine = later = {set:current, wait:1.4, age:0, on:false,
+          start() { mine.on = true; made = rig.shot?.said ? null : acts.start(mine.set, want); if (made) shows?.(); else mine.end(); },
           end() { if (later === mine) later = null; made?.end(); }};
         return {progress() {}, event() {}, free() {}, end:mine.end};
       }

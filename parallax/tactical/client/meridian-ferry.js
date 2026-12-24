@@ -3,9 +3,11 @@
 import * as THREE from 'three'
 import { batch, at, rand, metalMaterial } from './meridian-stone.js'
 import { textured } from './blackout-textures.js'
-import { createFolk, glows } from './meridian-folk.js'
+import { glows } from './meridian-folk.js'
 
 const L = 22, B = 2.8, DECK = 1.5
+/** Her deck's height over the waterline, and where the brow goes ashore: at `z` along her, out to `reach` abeam (+X). */
+export const BROW = Object.freeze({ deck: DECK, z: -5.3, reach: 7.2 })
 // Half beam and sheer height along the hull, t = 0 stern .. 1 bow.
 const half = t => B * (t < .18 ? .72 + .28 * Math.sin(t / .18 * Math.PI / 2) : t > .62 ? Math.max(.02, Math.cos((t - .62) / .38 * Math.PI / 2)) ** .8 : 1)
 const sheer = t => DECK + .75 * Math.pow(Math.abs(t - .42) / .58, 2.2)
@@ -122,6 +124,8 @@ export function createMorrow() {
     for (let i = 0; i <= 26; i++) {
       const t = i / 26 * .97, p = [side * (half(t) - .04), sheer(t), (t - .5) * L]
       const top = [p[0], p[1] + .72, p[2]]
+      // Open where the brow goes out, on the side the pier sees.
+      if (side > 0 && Math.abs(p[2] - BROW.z) < .8) { last = null; continue }
       rod(p, top, .022)
       if (last) { rod(last[1], top, .035); rod([last[0][0], last[0][1] + .36, last[0][2]], [p[0], p[1] + .36, p[2]], .016) }
       last = [p, top]
@@ -135,11 +139,26 @@ export function createMorrow() {
     for (const x of [-1.1, 1.1]) rod([x, DECK, z], [x, DECK + .45, z], .035)
   }
 
+  paint.add(new THREE.CylinderGeometry(.04, .05, 2.5, 8), at(2.5, DECK + 1.25, BROW.z + 1), 0x1b1917)
   const { map, normalMap, roughnessMap } = textured('planks')
+  // The brow: planks and two rope rails, stowed until she is alongside. It is always drawn (only folded away), so
+  // nothing of it is built in front of the player.
+  const brow = new THREE.Group(), planked = batch(), ropes = batch(), span = BROW.reach - 2.5
+  for (let i = 0; i < 24; i++) planked.add(new THREE.BoxGeometry(span / 24 - .02, .07, 1.25), at((i + .5) * span / 24, -.035, 0), new THREE.Color().setScalar(.7 + random() * .4))
+  for (const z of [-.62, .62]) {
+    for (let x = .3; x < span; x += 1.4) ropes.add(new THREE.CylinderGeometry(.025, .025, .9, 6), at(x, .45, z), 0xffffff)
+    ropes.add(new THREE.CylinderGeometry(.03, .03, span - .3, 6), at(span / 2, .9, z, 0, 0, Math.PI / 2), 0xffffff)
+  }
+  brow.position.set(2.5, DECK + .1, BROW.z)
+  brow.scale.x = .001
+  group.add(brow)
   group.add(
     paint.mesh(metalMaterial(0xffffff, { metalness: .18, roughness: .55, tarnish: 0x341607, amount: .62 }), 'Morrow / paint'),
     dark.mesh(metalMaterial(0x1b1917, { roughness: .45 }), 'Morrow / iron'),
     wood.mesh(new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap, vertexColors: true, roughness: .7 }), 'Morrow / deck'))
+  const deckWood = /** @type {THREE.Mesh} */ (group.getObjectByName('Morrow / deck')).material
+  const iron = /** @type {THREE.Mesh} */ (group.getObjectByName('Morrow / iron')).material
+  brow.add(planked.mesh(/** @type {THREE.Material} */ (deckWood), 'Morrow / brow'), ropes.mesh(/** @type {THREE.Material} */ (iron), 'Morrow / brow rails'))
 
   // Forty windows: 24 saloon, 4 wheelhouse, 12 portholes. Glass, frame and whoever is behind it.
   const places = []
@@ -180,19 +199,13 @@ export function createMorrow() {
 
   const masthead = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial())
   masthead.position.set(0, DECK + 8.3, 2.6)
-  const cabin = new THREE.PointLight(0xffaa60, 0, 11, 1.8)
-  cabin.position.set(2.9, DECK + 2.7, 1.2)
-  group.add(masthead, cabin)
+  // The lamp on its post at the brow: it lights whoever stands at the rail and whoever comes across.
+  const cabin = new THREE.PointLight(0xffaa60, 0, 16, 1.7)
+  cabin.position.set(3.1, DECK + 2.7, BROW.z + 1)
+  const lantern = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.8, 1), fog: false }))
+  lantern.position.set(2.5, DECK + 2.55, BROW.z + 1)
+  group.add(masthead, cabin, lantern)
 
-  // Everyone who is coming home, out at the rail on the side the pier will see, and at the bow: each with a lantern.
-  const rail = []
-  for (let i = 0; i < 15; i++) {
-    const t = .1 + i / 15 * .74 + (random() - .5) * .025
-    rail.push({ x: half(t) - .42 - random() * .12, y: sheer(t) - .12 - (t > .25 && t < .7 ? .16 : 0), z: (t - .5) * L, face: Math.PI / 2 + (random() - .5) * .8, scale: random() < .15 ? .76 : .97 + random() * .1 })
-  }
-  for (const [x, t] of [[-.55, .9], [.45, .915], [-1.3, .84], [1.2, .85]])
-    rail.push({ x, y: sheer(t) - .12, z: (t - .5) * L, face: (random() - .5) * .7, scale: 1 })
-  const folk = createFolk(rail, 'Morrow / folk', 1931)
   // Deck lamps: strung from the masthead to stem and stern, and hung along the rails.
   const string = []
   for (const [a, b, n] of /** @type {[number[], number[], number][]} */ ([
@@ -219,7 +232,7 @@ export function createMorrow() {
     color: new THREE.Color(3, 2.1, 1.1), sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   flare.position.set(0, DECK + 8.3, 2.6)
   flare.scale.setScalar(.065)
-  group.add(folk.group, bulbs, halos, flare)
+  group.add(bulbs, halos, flare)
 
   const colour = new THREE.Color()
   // glow 0 = no harbour light left aboard .. 1 = every window lit
@@ -231,7 +244,7 @@ export function createMorrow() {
     })
     glass.instanceColor.needsUpdate = true
     masthead.material.color.setRGB(1, .8, .55).multiplyScalar(.3 + glow * 5)
-    cabin.intensity = 24 * glow
+    cabin.intensity = 30 * glow
     for (let i = 0; i < bulbs.count; i++) bulbs.setColorAt(i, colour.setRGB(1, .62, .26).multiplyScalar(.05 + glow * glow * 4.5))
     bulbs.instanceColor.needsUpdate = true
     halos.material.opacity = glow * glow
@@ -240,7 +253,8 @@ export function createMorrow() {
 
   return {
     group, setWindows,
-    raise: folk.raise,
+    /** 0 stowed .. 1 across to the pier. */
+    brow(k) { brow.scale.x = Math.max(.001, THREE.MathUtils.clamp(k, 0, 1)) },
     /** 1: all there is to see of her is one light; 0: she is near enough to be a ship. */
     flare(k) { flare.material.opacity = THREE.MathUtils.clamp(k, 0, 1) }
   }

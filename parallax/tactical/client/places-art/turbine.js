@@ -437,7 +437,7 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   rod('steel', [-30.3, 4.45, 10.1], [-30.47, 5.16, 8.5], .06, 0x55524a, 6)
   box('steel', -30.3, 4.52, 10.15, .5, .12, .5, 0x3a3832)
 
-  // ---- the watch that stayed with her: a spare blade across the crates, their tarpaulin, board and tools ----
+  // ---- the watch that stayed with her: their board and tools ----
   // In meshes of its own, so the ship's shared batches (and their baked light) stay as they are.
   {
     let seed = 313
@@ -455,58 +455,6 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
         .translate(a[0] + way.x/2, a[1] + way.y/2, a[2] + way.z/2), tint)
     }
     const run = (key, points, radius, tint, sides) => { for (let i = 1; i < points.length; i++) line(key, points[i - 1], points[i], radius, tint, sides) }
-
-    // Oilcloth thrown over the near end of the tall crate, hanging in folds: no more square white face.
-    const cloth = (cols, rows, at, tint) => {
-      const position = [], uv = [], index = []
-      for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) { position.push(...at(i/cols, j/rows)); uv.push(i/cols*2.4, j/rows*2.4) }
-      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-        const a = i*(rows + 1) + j, b = a + rows + 1
-        index.push(a, a + 1, b, b, a + 1, b + 1)
-      }
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-      g.setIndex(index)
-      g.computeVertexNormals()
-      set('wool', g, tint)
-    }
-    // v: from the back of the top, over the front edge, down to the hem.
-    cloth(28, 16, (u, v) => {
-      const x = -28.24 + u*2.3, fold = Math.sin(u*27 + Math.sin(u*9)*2.5)
-      if (v < .45) return [x, 2.33 + .05*Math.sin(u*19 + v*17) + .04*fold*v - (u > .9 ? (u - .9)*.8 : 0), -9.3 + v/.45*1.82]
-      const d = (v - .45)/.55, hem = .5 + .95*u*u + .34*Math.sin(u*12.5 + 1)*(.4 + u) - (u < .14 ? .42 : 0)
-      return [x + .11*d*Math.sin(u*31), 2.33 - d*(2.33 - hem), -7.5 + .07*d*(.5 + fold) + .04*Math.sin(d*7 + u*5)*d]
-    }, 0x3a3428)
-    cloth(14, 8, (u, v) => [-28.16 - .045*v*(1 + Math.sin(u*17)), 2.33 - v*(1.6 + .3*Math.sin(u*11)), -9.3 + u*1.82], 0x2e2a20)
-    run('wool', [[-27.55, .55, -7.27], [-27.45, 1.5, -7.38], [-27.5, 2.37, -7.47], [-27.55, 2.4, -9.3]], .028, 0x9a7a48)
-    run('wool', [[-26.3, 1.2, -7.3], [-26.4, 1.8, -7.38], [-26.35, 2.37, -7.47], [-26.3, 2.4, -9.3]], .028, 0x9a7a48)
-
-    // Her spare blade, leant across the crates: the shape that says what this deck is for.
-    const lean = .86, root = [-27.8, .4, -7.07]
-    const place = g => g.rotateZ(lean).rotateY(.02).translate(...root)
-    const spare = blade().translate(-2.3, 0, 0).scale(.32, .25, .25).toNonIndexed()
-    // Verdigris paint worn to bare metal along the leading edge, grime at the root, rust in blooms.
-    const skin = spare.attributes.aSurf, paint = new Float32Array(skin.count*3), shade = new T.Color()
-    for (let i = 0; i < skin.count; i++) {
-      const along = skin.getX(i) - 2.3, across = skin.getY(i)
-      const bloom = Math.sin(along*3.1 + across*9)*Math.sin(along*1.3 - across*17 + 2)
-      shade.set(across < .1 ? 0x8a867a : bloom > .35 ? 0x4a2a18 : 0x2c4a42)
-      shade.multiplyScalar(Math.min(1, .45 + along*.16)*(1 - .16*(Math.floor(along*.8) % 2)))
-      shade.toArray(paint, i*3)
-    }
-    spare.setAttribute('color', new T.BufferAttribute(paint, 3))
-    spare.deleteAttribute('aSurf')
-    set('steel', place(spare), 0xffffff)
-    set('steel', place(new T.CylinderGeometry(.34, .34, .22, 20).rotateZ(Math.PI/2)), 0x4a463e)
-    set('steel', place(new T.CylinderGeometry(.19, .19, .46, 16).rotateZ(Math.PI/2).translate(-.3, 0, 0)), 0x6a665c)
-    for (let i = 0; i < 10; i++) {
-      const a = i*Math.PI/5
-      set('steel', place(new T.CylinderGeometry(.034, .034, .3, 6).rotateZ(Math.PI/2).translate(0, Math.cos(a)*.26, Math.sin(a)*.26)), 0xc0a870)
-    }
-    // A painted yellow tag tied near its tip, and the timber it stands on.
-    set('paint', place(new T.BoxGeometry(.5, .16, .02).translate(2.55, -.1, .16)), 0x9a761c)
-    bx('wool', -27.85, .11, -6.98, .95, .22, .42, 0x6a4a2a, .2)
 
     // The watch board, propped where whoever came up last would see it.
     bx('wool', -24.9, .62, -7.46, 1.66, 1.1, .07, 0x3a2a1c, .06)

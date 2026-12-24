@@ -493,20 +493,42 @@ test('the play lamps are targets only when a throw at them is what is asked', ()
   const step = (play, seconds) => { for (let i = 0; i < seconds * 20; i++) play.update(.05, { events: [], light: {}, crewEvents: [] }) }
   const quick = { type: 'burst', hand: 'right', tier: 'lance', charge: .8, aim: { yaw: 0, pitch: 0 } }
   const talk = KINDS.talk.create(ctx)
-  assert.deepEqual(talk.targets(), []) // he has not said it yet
+  assert.equal(talk.targets().length, 1) // a throw at it counts from the start
+  assert.equal(talk.receiver(), true) // but he has not said it yet: a resting hand does not fire
   step(talk, 4)
-  assert.equal(talk.targets().length, 1)
+  assert.equal(talk.receiver(), false)
   talk.filter(quick)
   talk.filter(quick)
   step(talk, 4)
   assert.equal(talk.next, 'Q')
   talk.filter(quick)
   assert.equal(talk.next, 'L')
-  assert.deepEqual(talk.targets(), []) // a resting hand is a quick one: not offered for a long one
+  assert.equal(talk.targets().length, 1)
+  assert.equal(talk.receiver(), true) // a resting hand is a quick one: not for a long one
   const wind = KINDS.wind.create(ctx)
   assert.deepEqual(wind.targets(), [wind.look])
   wind.filter(quick)
-  assert.deepEqual(wind.targets(), []) // the blade has not come round
-  step(wind, 1.5)
   assert.deepEqual(wind.targets(), [wind.look])
+  assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), true) // the blade has not come round
+  step(wind, 1.5)
+  assert.equal(wind.receiver({ yaw: 0, pitch: 0 }), false)
+})
+
+test('the throw lesson lists somewhere to throw, and a resting hand cannot pass it', () => {
+  routeLegs(PLACES[0])
+  const crew = { spawn() {}, burst: () => 0, reset() {}, calm() {}, alive: () => 0, members: () => [], update: () => [] }
+  const run = createCampaign({
+    places: PLACES, storage: store(), crew, flash: {}, camera: true, scene: new THREE.Scene(),
+    source: { update: () => ({ events: [], light: { left: idleHand(), right: { ...idleHand(), present: true }, lean: 0, lostMs: 0 } }) }
+  })
+  const asked = new Set()
+  for (let i = 0; i < 20 * 14; i++) {
+    const view = run.update(.05, i * 50)
+    if (view.ask !== 'fist' && view.ask !== 'release') continue
+    asked.add(view.ask)
+    assert.equal(view.teach, '')
+    assert.equal(run.targets().length, 3)
+    assert.ok(run.targets().every(aim => run.receiver(aim)), 'a resting hand could fire during ' + view.ask)
+  }
+  assert.deepEqual([...asked], ['fist', 'release'])
 })

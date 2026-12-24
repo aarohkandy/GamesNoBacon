@@ -11,6 +11,8 @@ cp -r /dev/shm/parallax-far/apps/before/tactical/client /dev/shm/parallax-far/ap
 sed -i 's/campaign: true, body: lean,/campaign: true, body: true,/' $B/tactical/client/camera-source.ts
 grep -q 'campaign: true, body: true,' $B/tactical/client/camera-source.ts
 ln -s $P/node_modules $B/node_modules
+# SLOW=1, for a smoke test only: a shared server can take minutes to start a model
+[ "$SLOW" ] && sed -i 's/^const FRAME_TIMEOUT = 4000/const FRAME_TIMEOUT = 600000/; s/^const INITIALIZATION_TIMEOUT = 60000/const INITIALIZATION_TIMEOUT = 600000/' $B/src/camera.ts
 cat > $B/page.vite.config.mjs <<C
 import people from '../kit/people/vite.js'
 export default { publicDir: false, plugins: [people()], worker: { format: 'es' }, resolve: { dedupe: ['three'] },

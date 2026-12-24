@@ -87,9 +87,10 @@ export function create(ctx) {
     get out() { return out },
     get ghost() { return done < 0 && (beats < 2 || still > 10) ? 'fist' : null },
     look: { x: -30.2, z: -34, y: 9.2 },
-    receiver: () => false,
-    // The blade, for a resting hand: only once it has come round.
-    targets: () => done < 0 && !over && since >= SETTLE ? [api.look] : [],
+    // While the blade is still coming round a resting hand does not fire at it (at a snuffer it may).
+    receiver: aim => since < SETTLE && !coming().some(o => ctx.towards(o.m, aim, 15)),
+    // The blade: what every beat is thrown at.
+    targets: () => done < 0 && !over ? [api.look] : [],
     filter(e) {
       if (e.type !== 'burst') return false
       // A throw at one of them is his; the crew decides whether it was long enough.

@@ -897,6 +897,247 @@ export function createBusiness(actor, {set = null, others = [], shared, from = 0
     },
   };
 
+  // ---------------------------------------------------------------- moments with their own clock (t: seconds on screen)
+  const since = (from, over) => smooth((t - from) / over);
+  const RED = new V3(-1.72, 1.08, -1.12); // the sump's red wheel (sets/sump-stage.js), radius .2
+  /** where a hand is in a named pose, s = 1 right, -1 left: [position, fingers, palm, curl] */
+  const POSE = {
+    side:s => [plain('Pelvis', s * .21, -.02, .07), dir(0, -1, .2), dir(-s, 0, 0), .35],
+    lap:s => [plain('Pelvis', s * .13, .07, .3), dir(-s * .3, -.2, 1), dir(0, -1, 0), .3],
+    brow:s => [plain('Head', s * .02, .07, .125), dir(-s * .9, .35, -.05), dir(0, 0, -1), .2],
+    chin:s => [plain('Head', s * .02, -.09, .12), dir(-s * .8, .55, -.05), dir(0, 0, -1), .25],
+    mouth:s => [plain('Head', s * .025, -.035, .115), dir(-s * .9, .38, -.05), dir(0, 0, -1), .08],
+    coat:s => [plain('Spine2', -s * .03, -.04, .17), dir(-s * .9, .45, -.1), dir(0, 0, -1), .25],
+    roof:s => [plain('Head', s * .22, .16, .4), dir(s * .1, .55, 1), dir(0, -1, 0), [.55, 0, .95, 1, 1]],
+    back:s => [plain('Spine2', s * .25, .1, .12), dir(s * .45, .35, -1), dir(-s, 0, 0), [.1, .15, .7, .85, .9]],
+    open:s => [plain('Spine1', s * .15, .02, .4), dir(-s * .1, .05, 1), dir(0, 1, 0), .14],
+    turned:s => [plain('Spine1', s * .1, .06, .32), dir(-s * .15, .05, 1), dir(0, -1, 0), .2],
+    over:s => [plain('Spine1', s * .08, .12, .3), dir(-s * .15, .15, 1), dir(0, 1, 0), .3],
+    fist:s => [plain('Spine2', s * .15, .08, .28), dir(0, 1, .2), dir(0, 0, 1), [.8, .95, 1, 1, 1]],
+    rap:s => [plain('Spine2', s * .15, .08, .42), dir(0, 1, .35), dir(0, 0, 1), [.8, .95, 1, 1, 1]],
+    high:s => [plain('Head', s * .27, -.04, .3), dir(-s * .35, .05, 1), dir(0, -1, 0), .05],
+    low:s => [plain('Pelvis', s * .22, .03, .32), dir(-s * .2, -.05, 1), dir(0, -1, 0), .05],
+    offered:s => [plain('Spine1', s * .1, -.02, .42), dir(-s * .1, 0, 1), dir(-s, .3, 0), .12],
+    glass:s => [plain('Head', s * .16, -.08, .45), dir(-s * .1, 1, .05), dir(0, 0, 1), .06],
+    up:s => [plain('Head', s * .21, -.07, .34), dir(-s * .2, .7, .7), dir(-s, 0, 0), [.55, .6, .75, .85, .9]],
+  };
+  /** one hand through poses: keys = [[seconds, pose], ...] */
+  function track(side, keys, ease = .7, each = null) {
+    const s = side === 'right' ? 1 : -1;
+    hand(side, target => {
+      let i = 0;
+      while (i + 1 < keys.length && t >= keys[i + 1][0]) i++;
+      const from = POSE[keys[Math.max(0, i - 1)][1]](s), to = POSE[keys[i][1]](s);
+      const k = i ? smooth((t - keys[i][0]) / ease) : 1;
+      aim(target, from[0].lerp(to[0], k), from[1].lerp(to[1], k).normalize(), from[2].lerp(to[2], k).normalize(),
+        [0, 1, 2, 3, 4].map(n => T.MathUtils.lerp(from[3][n] ?? from[3], to[3][n] ?? to[3], k)));
+      each?.(target, k, i);
+    });
+  }
+  Object.assign(B, {
+    /** a free hand does one thing while the other holds the telephone, or with no telephone at all */
+    moment({phone = false, keys, ease, prop:kind}) {
+      const free = 'right';
+      if (phone) B.ear({side:'left'});
+      let thing = null;
+      if (kind) thing = prop(kind);
+      track(free, keys, ease);
+      if (thing) grip(thing, free);
+    },
+    /** to the red wheel and not quite: `back` starts with the hand on the rim and takes it away */
+    redWheel({back = false}) {
+      standAt(new V3(RED.x + .36, set?.floor ?? root.position.y, RED.z + .5), Math.PI + .6);
+      B.ear({side:'left'});
+      const rim = new V3(RED.x + .15, RED.y + .15, RED.z + .04);
+      const rest = v(), p = v(), way = v(), from = v();
+      hand('right', target => {
+        at('Spine1', .2, -.1, .17, rest);
+        joint(actor, 'R UpperArm', from);
+        way.subVectors(rim, from);
+        const long = way.length();
+        p.copy(from).addScaledVector(way.normalize(), Math.min(.52, long - (back ? 0 : .11)));
+        const k = back ? 1 - since(1.1, 1.6) : since(.3, 1.7);
+        p.lerpVectors(rest, p, k);
+        p.y += Math.sin(t * 13) * .004 * k;
+        aim(target, p, way, d.set(0, -.6, -.8), back ? .2 + .55 * k : .12);
+      });
+      lookAt(out => out.copy(rim));
+    },
+    /** a hand goes out toward a thing and stops short of it */
+    reachStop({to}, words) {
+      const found = anchorFor(to ?? words, 4);
+      const rest = v(), p = v(), way = v(), from = v(), goal = v();
+      hand('right', target => {
+        at('Spine1', .18, -.12, .14, rest);
+        if (found) goal.copy(found.p); else at('Spine2', .1, 0, .9, goal);
+        joint(actor, 'R UpperArm', from);
+        way.subVectors(goal, from);
+        const long = way.length();
+        p.copy(from).addScaledVector(way.normalize(), Math.min(.5, long - .12));
+        const k = since(.4, 1.8);
+        p.lerpVectors(rest, p, k);
+        p.y += Math.sin(t * 13) * .003 * k;
+        aim(target, p, way, d.set(0, -1, 0), .14);
+      });
+      lookAt(out => out.copy(found ? found.p : at('Spine2', .1, 0, 1.2, out)));
+    },
+    /** down onto a crate (`sink`: seen going down), with the telephone or pointing on */
+    crate({sink = false, phone = false, point = false}) {
+      const floor = set?.floor ?? root.position.y, from = root.position.clone(), yaw = root.rotation.y;
+      const to = from.clone().addScaledVector(f, sink ? -.28 : 0);
+      to.y = floor + .54 - (person.joint('Pelvis', a).y - root.position.y);
+      const box = prop('box'), spot = v();
+      box.object.scale.set(1.15, 2.7, 1.45);
+      self.legs = {floor, apart:.07};
+      const down = () => {
+        const k = sink ? since(.5, 1.5) : 1;
+        root.position.lerpVectors(from, to, k);
+        root.updateMatrixWorld(true);
+        self.stand = {p:root.position.clone(), yaw};
+        if (sink) self.legs.out = .02 + .34 * k;
+        spot.copy(to).addScaledVector(f, -.02).setY(floor + .215);
+        lay(box.object, spot, upright());
+      };
+      ticks.push(down);
+      down();
+      if (phone) B.ear({side:'left'}); else track('left', [[-1, 'lap']]);
+      track('right', point ? [[-1, 'lap'], [.6, 'roof']] : sink ? [[-1, 'side'], [1.1, 'lap']] : [[-1, 'lap']]);
+    },
+    /** the key goes onto the desk and her fingers stay on it; she pushes it part of the way */
+    layKey() {
+      const h = set?.data?.anchors?.tag?.p?.[1] ?? .79;
+      play('work_table');
+      const thing = prop('key'), start = root.position.clone().addScaledVector(f, .37).addScaledVector(r, .1).setY(h + .012);
+      const way = f.clone(), side = r.clone(), p = v();
+      const where = () => p.copy(start).addScaledVector(way, .17 * since(1, 2));
+      ticks.push(() => lay(thing.object, where(), upright(root.rotation.y + Math.PI / 2)));
+      hand('right', target => {
+        where().addScaledVector(way, -.085).addScaledVector(UP, .035);
+        aim(target, p, dir(-.1, -.3, 1, d), dir(0, -1, 0, a), [.2, .15, .5, .65, .7]);
+      });
+      hand('left', target => {
+        b.copy(start).addScaledVector(side, -.34).addScaledVector(UP, .02);
+        aim(target, b, dir(.3, -.1, 1, d), dir(0, -1, 0, a), .12);
+      });
+      where();
+      lookAt(out => out.copy(start).addScaledVector(way, .1));
+    },
+    /** a jack plug in her hand, held short of the board: toward one jack, or across all three */
+    plug({at:where}) {
+      const jacks = set?.data?.anchors?.jacks && set.anchor('jacks').p;
+      if (!jacks) return;
+      approach(jacks, .55);
+      const spots = ['pumps', 'tower', 'ferries'].map(n => set.data.anchors['jack-' + n] ? set.anchor('jack-' + n).p.clone() : jacks.clone());
+      const thing = prop('tool'), cord = prop('cord'), goal = v(), p = v(), way = v(), tip = v(), low = v(), mid = v();
+      const aimAt = () => {
+        if (where !== 'all') return goal.lerpVectors(spots[1], spots[where === 'ferries' ? 2 : where === 'tower' ? 1 : 0], since(.3, 1.6));
+        const order = [1, 0, 1, 2, 1], n = Math.min(3, Math.floor(t / 1.2));
+        return goal.lerpVectors(spots[order[n]], spots[order[n + 1]], since(n * 1.2 + .4, .8));
+      };
+      const hold = () => {
+        joint(actor, 'R UpperArm', p);
+        way.subVectors(aimAt(), p);
+        const long = way.length();
+        return p.addScaledVector(way.normalize(), Math.min(.45, long - .24));
+      };
+      ticks.push(() => {
+        hold();
+        tip.copy(p).addScaledVector(way, .08);
+        lay(thing.object, tip, q.setFromUnitVectors(UP, way));
+        low.copy(jacks).addScaledVector(f, -.06).setY(.78);
+        mid.addVectors(p, low).multiplyScalar(.5);
+        a.subVectors(p, low);
+        cord.object.scale.set(.5, a.length(), .5);
+        lay(cord.object, mid, q.setFromUnitVectors(UP, a.normalize()));
+      });
+      hand('right', target => {
+        hold();
+        aim(target, p, way, d.set(0, -1, 0).addScaledVector(r, -.5), [.6, .7, .8, .9, .95]);
+      });
+      lookAt(out => out.copy(aimAt()));
+    },
+    /** one finger on each jack in turn, as she names them */
+    jackTour() {
+      const jacks = set?.data?.anchors?.jacks && set.anchor('jacks').p;
+      if (!jacks) return;
+      toward(jacks, .5, .62);
+      stoop(jacks);
+      const p = v(), way = v(), from = v();
+      const spot = out => out.copy(jacks).add(a.set(-.11 + .11 * (since(1.2, .5) + since(2.6, .5)), .06, .04));
+      hand('right', target => {
+        spot(p);
+        p.y -= .03 * (since(.6, .25) * (1 - since(.95, .25)) + since(1.9, .25) * (1 - since(2.25, .25)) + since(3.3, .25));
+        joint(actor, 'R UpperArm', from);
+        way.subVectors(p, from);
+        const long = way.length();
+        p.copy(from).addScaledVector(way.normalize(), Math.min(.52, long));
+        aim(target, p, way, d.set(0, -1, 0), [.55, 0, .95, 1, 1]);
+      });
+      lookAt(out => spot(out));
+    },
+    /** chalk on the glass, and it stops in the middle of a word */
+    writeStop() {
+      const pencil = prop('pencil'), spot = v(), p = v(), tip = v();
+      const move = () => {
+        const run = Math.min(t, 1.8), drop = since(2, .9);
+        at('Head', .08 + run * .07 + Math.sin(run * 8) * .016, .02 + Math.sin(run * 11) * .022, .44, p);
+        return p.lerp(at('Spine2', .12, -.02, .25, tip), drop);
+      };
+      ticks.push(() => { move(); p.addScaledVector(f, .05).addScaledVector(UP, .02); lay(pencil.object, p, upright(root.rotation.y + Math.PI / 2, 0, .8)); });
+      hand('right', target => {
+        spot.copy(move());
+        aim(target, spot, dir(-.45, .5, .7, d), dir(-.3, -.3, .9, a), [.55, .45, .6, .85, .9]);
+      });
+      track('left', [[-1, 'side']]);
+      lookAt(out => move());
+    },
+    /** her back to the shutter, both hands flat on it behind her, holding it */
+    braceBack() {
+      const found = anchorFor('shutter door', 3);
+      if (found) { approach(found.p, .3, false); standAt(root.position.clone(), face(found.p) + Math.PI); }
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side,
+        out => at('Pelvis', s * .27, .13 + .015 * Math.sin(t * 7 + s), -.17, out),
+        {along:() => dir(s * .5, -.8, -.2, d), palm:() => dir(0, 0, -1, d), curl:.1});
+      lookAt(out => at('Head', .5, -.45, .7, out));
+    },
+    /** both hands under the shutter's edge, and heave */
+    heave() {
+      const found = anchorFor('shutter door', 3);
+      if (found) toward(found.p, .5, .6);
+      for (const [side, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) touch(side,
+        out => at('Spine1', s * .19, -.22 + .36 * since(1, 1.3) + .012 * Math.sin(t * 9) * since(2.3, .3), .36, out),
+        {along:() => dir(-s * .1, .15, 1, d), palm:() => d.set(0, 1, 0), curl:.6});
+      lookAt(out => at('Head', 0, -.25, .8, out));
+    },
+    /** side on to the shutter, a hand flat on it, listening through it */
+    listenDoor() {
+      const found = anchorFor('shutter door', 3);
+      if (found) { approach(found.p, .42); standAt(root.position.clone(), face(found.p) + 1.15); }
+      const flat = found ? found.p.clone().addScaledVector(a.set(root.position.x - found.p.x, 0, root.position.z - found.p.z).normalize(), .03) : null;
+      touch('right', out => flat ? out.copy(flat) : at('Spine2', .42, .05, .15, out),
+        {along:() => dir(.15, 1, .1, d), palm:() => dir(1, 0, 0, d), curl:.08});
+      track('left', [[-1, 'side'], [1.4, 'coat']]);
+      lookAt(out => at('Head', -.3, -.6, .5, out));
+    },
+    /** the key's cord goes over her head in both hands, and one stays on the key */
+    loopKey() {
+      const thing = prop('key'), p = v(), hi = v(), lo = v(), s0 = v(), side = v();
+      const where = () => {
+        at('Spine2', 0, -.04, .34, p);
+        p.lerp(at('Head', 0, .14, .14, hi), since(.3, .9));
+        return p.lerp(at('Spine2', 0, -.03, .17, lo), since(1.5, .9));
+      };
+      ticks.push(() => lay(thing.object, where(), upright(root.rotation.y, -Math.PI / 2, Math.PI / 2)));
+      for (const [name, s] of /** @type {[string, number][]} */ ([['right', 1], ['left', -1]])) hand(name, target => {
+        where();
+        const off = s > 0 ? 0 : since(2.8, .9);
+        side.copy(p).addScaledVector(r, s * (.05 + .08 * since(.3, .9) * (1 - since(1.5, .9)))).addScaledVector(UP, .03);
+        side.lerp(at('Pelvis', s * .21, -.02, .07, s0), off);
+        aim(target, side, dir(-s * .7, .1 - off, .4, d), dir(-s, 0, -.2, a), .7 - .35 * off);
+      });
+    },
+  });
+
   Object.assign(self, {
     prop,
     run(name, args, words) {

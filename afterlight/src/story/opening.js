@@ -352,11 +352,11 @@ export const opening = [
     writing: ['CLOCK above the red wheel: 1:22', 'GAUGE: one start left, chalked'],
     stage: [
       'open | medium:teo | teo: hook-tea-mug-on-gauge, nervous, >gauge | the mug spills each time the needle jumps',
-      '0 | cu:teo | teo: hold-phone-to-ear, nervous, >window',
-      '1 | cu:mara | mara: speak-into-phone, worry, >stairs',
-      '2 | ots:teo | teo: hand-on-red-wheel, fear, >order',
-      '3 | insert:lantern | mara: hand-over-coat, grief, >lantern',
-      '4 | cu:teo | teo: take-hand-off-wheel, grief, >phone | cut: held on his face until the player chooses',
+      '0 | cu:teo | teo: wipe-face-at-the-phone, nervous, >window',
+      '1 | medium:mara | mara: phone-and-point-at-roof, worry, >stairs',
+      '2 | ots:teo | teo: reach-to-red-wheel, fear, >order',
+      '3 | medium:mara | mara: phone-hand-on-coat, grief, >lantern',
+      '4 | cu:teo | teo: take-hand-back-from-red-wheel, grief, >phone | cut: held on his face until the player chooses',
     ],
   }),
 
@@ -367,9 +367,9 @@ export const opening = [
   ], step('tunnel', 'Go into the lantern store', 'archive'), {
     goal: 'Make Voss explain Teo’s order.',
     stage: [
-      '0 | cu:teo | teo: sit-on-wheel-step, grief, >floor',
-      '1 | cu:mara | mara: press-knuckles-to-the-wall, warm, >wall | three knocks; then three small taps come back down the line',
-      '2 | medium:teo | teo: point-down-the-tunnel, warm, >tunnel',
+      '0 | cu:teo | teo: sit-on-crate-with-phone, grief, >floor',
+      '1 | medium:mara | mara: phone-and-knock, warm, >wall | three knocks; then three small taps come back down the line',
+      '2 | medium:teo | teo: sit-on-crate-and-point, warm, >tunnel',
     ],
   }),
 
@@ -400,8 +400,8 @@ export const opening = [
     writing: ['SHELF TAGS: names from our street, stamped OVERDUE', 'TAG: T. VENN, PUMPS. DUTY TONIGHT.', 'BILL: NELL, FISH, STORAGE, 8 YEARS', 'RECEIPT: RECEIVED, ODA VENN, signed M. VENN'],
     stage: [
       'open | wide:vault | mara: unlock-service-door-with-post-key, nervous, >aisle | warm air; brass tags tick together',
-      '0 | wide:office-window | voss: stand-at-lit-window, neutral, >mara | a small figure high up, the only other person',
-      '1 | crane:vault | mara: walk-the-aisle, grief, >shelves | player walks; four things catch the light',
+      '0 | wide:office-window | voss: stand-at-lit-window, neutral, >mara ; mara: hold-coat-closed, worry, >office-window | a small figure high up, the only other person',
+      '1 | crane:vault | mara: reach-and-stop-at-tags, grief, >tags | player walks; four things catch the light',
     ],
   }),
 
@@ -464,8 +464,9 @@ export const opening = [
     writing: ['ORDER on her desk: tonight’s date, the same words, the same signature'],
     stage: [
       'open | wide:vault-from-window | mara: stand-at-office-window, grief, >lanterns',
-      '0 | two:voss:mara | voss: stand-beside-her-not-looking, tired, >lanterns ; mara: cover-mouth, grief, >lanterns',
-      '1 | insert:order | voss: put-her-finger-on-the-line, worry, >order | two orders, nine years apart, side by side',
+      '0 | two:voss:mara | voss: thumb-over-her-shoulder, tired, >mara ; mara: cover-mouth, grief, >lanterns',
+      '1 | insert:order | voss: turn-her-hand-over, worry, >order ; mara: hold-coat-closed, grief, >voss | two orders, nine years apart, side by side',
+      '1 | medium:voss',
     ],
   }),
 
@@ -477,9 +478,9 @@ export const opening = [
     goal: 'Make Director Voss tell you why.',
     writing: ['PHOTO OF A PLAQUE: 609 LOST, the 9 scratched to 11 in pen'],
     stage: [
-      '0 | cu:voss | voss: recite-without-notes, tired, >window',
-      '1 | cu:mara | mara: wait, anger, >voss',
-      '2 | cu:voss | voss: look-up-for-the-first-time, grief, >mara | cut: on her eyes reaching Mara',
+      '0 | medium:voss | voss: count-on-fingers, tired, >window ; mara: arms-folded, anger, >voss',
+      '1 | medium:mara | mara: lean-on-desk, anger, >voss ; voss: hands-behind, tired, >mara',
+      '2 | medium:voss | voss: hand-over-her-eyes, grief, >mara ; mara: hold-coat-closed, grief, >voss | cut: on her eyes reaching Mara',
     ],
   }),
 
@@ -508,10 +509,12 @@ export const opening = [
     interaction: 'authority', goal: 'One place gets power. Choose by 1:30.',
     writing: ['WALL MAP: three lines lit, PUMPS, TOWER, FERRIES', 'KEY TAG: a blank space for a name', 'CLOCK: 1:28'],
     stage: [
-      '0 | insert:map | voss: draw-three-lines-with-pencil, worry, >map',
-      '1 | cu:mara | mara: wait, worry, >voss',
-      '2 | two:voss:mara | voss: lay-her-hand-over-our-street, grief, >map',
-      '3 | insert:key | voss: push-brass-key-across-desk, tired, >mara | key or desk: two places it can end up',
+      '0 | insert:map | voss: finger-along-map, worry, >map ; mara: arms-folded, worry, >voss',
+      '0 | medium:voss',
+      '1 | medium:mara | mara: lean-on-desk, worry, >voss',
+      '2 | two:voss:mara | voss: drop-flat-hand, grief, >mara ; mara: hold-coat-closed, grief, >voss',
+      '3 | insert:key | voss: lay-key-and-keep-hold, tired, >mara ; mara: reach-and-stop-at-tag@1.2, worry, >tag | key or desk: two places it can end up',
+      '3 | two:voss:mara',
     ],
   }),
 
@@ -523,9 +526,9 @@ export const opening = [
     goal: 'One place gets power. Choose by 1:30.',
     writing: ['KEY TAG: M. VENN'],
     stage: [
-      '0 | insert:tag | mara: print-name-on-tag, neutral, >tag',
-      '1 | cu:voss | voss: offer-hand, worry, >mara',
-      '2 | two:voss:mara | mara: hang-key-round-neck, anger, >voss',
+      '0 | insert:tag | mara: print-name-on-tag, neutral, >tag ; voss: hands-behind, worry, >mara',
+      '1 | two:voss:mara | voss: offer-hand, worry, >mara ; mara: hold-key, worry, >voss',
+      '2 | two:voss:mara | mara: loop-key-over-head, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
     ],
   }),
 
@@ -553,10 +556,10 @@ export const opening = [
     interaction: 'stations', cue: 'radio', goal: 'One place gets power. Choose now.',
     writing: ['SWITCHBOARD: three jacks labelled PUMPS, TOWER, FERRIES', 'CLOCK: 1:30, and Teo’s red wheel seen through the window'],
     stage: [
-      '0 | insert:jack-pumps | teo: wait-at-wheel, worry, >phone',
-      '1 | insert:jack-ferries | sil: idle-boat-engine, worry, >phone',
-      '2 | insert:jack-tower | voss: hold-microphone, tired, >mara',
-      '3 | cu:mara | mara: hold-plug-over-the-three-jacks, nervous, >board | through the window the red wheel is untouched, the order still on its rail; player drags the plug: one of three people',
+      '0 | medium:teo | teo: wipe-face-at-the-phone, worry, >window',
+      '1 | insert:jack-ferries | mara: plug-at-ferries, nervous, >jack-ferries ; sil: idle-boat-engine, worry, >phone',
+      '2 | insert:jack-tower | mara: plug-at-tower, nervous, >jack-tower ; voss: hold-microphone, tired, >mara',
+      '3 | medium:mara | mara: plug-over-jacks, nervous, >board | through the window the red wheel is untouched, the order still on its rail; player drags the plug: one of three people',
       'choice | insert:jacks | on: the plug seats and the other two jack lamps go out',
     ],
   }),

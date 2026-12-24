@@ -273,7 +273,7 @@ function pier() {
   rope.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 700, .033, 6), at(0, 0, 0), 0x8a7351)
 
   // Fish boxes and a ladder down the seaward side.
-  for (const [x, y, z, a] of [[-3.3, 0, 1.6, .2], [-3.36, .34, 1.64, -.12], [-3.2, 0, .7, 1.3], [3.3, 0, 7.4, .5]]) {
+  for (const [x, y, z, a] of [[-3.75, 0, 1.6, .2], [-3.8, .34, 1.64, -.12], [-3.7, 0, .7, 1.3], [3.3, 0, 7.4, .5]]) {
     for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
       wood.add(new THREE.BoxGeometry(.74, .085, .022), at(x + Math.sin(a) * s * .23, y + .06 + k * .11, z + Math.cos(a) * s * .23, a), tone(.4, .3))
       wood.add(new THREE.BoxGeometry(.022, .085, .46), at(x + Math.cos(a) * s * .36, y + .06 + k * .11, z - Math.sin(a) * s * .36, a), tone(.4, .3))
@@ -284,7 +284,7 @@ function pier() {
   for (let y = -1.7; y < .5; y += .28) iron.add(new THREE.CylinderGeometry(.018, .018, .44, 6), at(-width / 2 - .08, y, -4, Math.PI / 2))
 
   // Two hooded sodium lamps on iron posts.
-  const lamps = [[-3.9, -3.4], [3.9, 8.6], [-3.9, 16.4]] // the third lights the backs of those waiting
+  const lamps = [[-4.05, 2.9], [3.9, 8.6], [-3.9, 16.4]] // the third lights the backs of those waiting
   const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, .85) })
   const extras = new THREE.Group()
   for (const [x, z] of lamps) {
@@ -677,6 +677,8 @@ export function createHarbour(set) {
 
   return {
     group, houses: across, ship: morrow.group, shipLit: morrow.setWindows, ferry: morrow,
+    /** Leave `object` out of the water's mirror: too small there to be worth drawing twice. */
+    dry: object => { water.userData.mirror.skip.push(object) },
     aim(lance, metres, tint) {
       great.uniforms.lance.value = lance
       great.uniforms.reach.value = metres
