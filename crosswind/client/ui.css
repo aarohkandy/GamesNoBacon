@@ -282,7 +282,7 @@ dialog.panel { overflow: auto }
   --top: clamp(14px,2.4vh,26px);
   --bottom: clamp(20px,3.6vh,44px);
   --map: clamp(120px,10.5vw,180px);
-  --side: clamp(128px,10vw,176px);
+  --side: clamp(148px,11vw,188px);
   --clock: clamp(84px,6.4vw,108px);
   --height: clamp(50px,6.4vh,66px);
   --shadow: 0 1px 2px #000,0 0 10px #000c;
@@ -297,7 +297,8 @@ dialog.panel { overflow: auto }
 #call-site { text-transform: uppercase; white-space: nowrap; color: var(--brass) }
 #call-ack { grid-column: 1/-1; color: var(--fade) }
 .scorebug { position: absolute; top: var(--top); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: var(--side) var(--clock) var(--side); height: var(--height) }
-.squad { display: flex; align-items: center; justify-content: space-between; padding: 0 .4rem; min-width: 0 }
+.squad { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: 0 .4rem; min-width: 0 }
+.squad strong { font-variant-numeric: tabular-nums }
 .squad strong { color: var(--cream); font: 800 clamp(1.9rem,3.8vh,2.6rem)/1 var(--display) }
 .squad.mine { filter: brightness(1.25) }
 .squad-label { display: grid; gap: .25rem }
@@ -312,7 +313,7 @@ dialog.panel { overflow: auto }
 #timer.urgent,.urgent { color: var(--oxide) }
 .ammo-count .urgent { color: #ff9c7c }
 #phase-note,#toast,#prompt { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .3em .55em; width: max-content; font-weight: 600; background: #0f211ce9; padding: .45em 1em }
-#phase-note { position: absolute; bottom: var(--bottom); left: 50%; transform: translateX(-50%); max-width: min(62vw,900px); border-top: 3px solid var(--brass); box-shadow: 0 4px 14px #0009; font-size: var(--small) }
+#phase-note { position: absolute; bottom: var(--bottom); left: 50%; transform: translateX(-50%); max-width: min(62vw,1100px); border-top: 3px solid var(--brass); box-shadow: 0 4px 14px #0009; font-size: var(--small) }
 #phase-note b { text-transform: uppercase; letter-spacing: .08em }
 #phase-note i { width: 4px; height: 4px; border-radius: 50%; background: var(--brass); margin: 0 .2em }
 #phase-note.linked { top: calc(var(--top) + var(--height) + 7px); bottom: auto; background: var(--oxide) }
@@ -351,8 +352,9 @@ dialog.panel { overflow: auto }
 #downed .death-kicker { margin-top: .25rem; font-size: var(--small); font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: var(--oxide) }
 #downed .death-gun { font-size: 1.05rem; font-weight: 700 }
 #downed .death-from { font-size: var(--small) }
-#spectating { display: grid; justify-items: center; gap: .15rem; bottom: calc(var(--bottom) + 1.4rem); padding: 0 1.2rem; text-align: center }
-#spectating strong { font: 800 1.5rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .08em }
+/* A slim strip on the lower edge: the man watched keeps his gun and his hands in view. */
+#spectating { display: flex; align-items: baseline; gap: .9rem; bottom: 6px; padding: .1rem .7rem; white-space: nowrap; border-width: 5px; border-image-width: 6px; box-shadow: 0 3px 10px #0008 }
+#spectating strong { font: 800 1.15rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .08em }
 #spectating span { font-size: var(--small); color: var(--cream) }
 #spectating.out .kicker { display: none }
 #spectator-controls { display: flex; gap: .75rem; white-space: nowrap }

@@ -357,18 +357,17 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     boat.add(mesh)
     for (const side of [1, -1]) {
       // the name follows the planking
-      const name = lettering('PATIENCE', 0xd8cca8, 4.2, .58), p = name.geometry.attributes.position
-      name.geometry = new T.PlaneGeometry(1, 1, 40, 1)
+      const name = lettering('PATIENCE', 0xd8cca8, 4.2, .58)
+      name.geometry = new T.PlaneGeometry(1, 1, 60, 3)
       const g = name.geometry.attributes.position
       for (let i = 0; i < g.count; i++) {
         const u = g.getX(i) + .5, v = g.getY(i) + .5
-        const at = skin(.1 + .34*(side > 0 ? u : 1 - u), .83 + .14*v, side, .05)
+        const at = skin(.1 + .34*(side > 0 ? u : 1 - u), .83 + .14*v, side, .13)
         g.setXYZ(i, ...at)
       }
       name.geometry.computeVertexNormals()
       name.name = 'boat name'
       boat.add(name)
-      p.needsUpdate = false
     }
   }
   const bowLamp = card({ at: [0, 0, 0], size: [.8, .95], colour: [14, 9, 3.6], additive: true, face: true })

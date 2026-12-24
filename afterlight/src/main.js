@@ -63,7 +63,7 @@ let frame = 0, reminder = '', walked = false;
 let clock = null, committing = 0, weighTimer = 0;
 let auto = false, nextLine = 0, renderCount = 0, endTimer = 0;
 // playing inside the picture: the thing being done, and how long since the player last did anything
-let act = null, acted = 0, actTimer = 0;
+let act = null, acted = 0, actTimer = 0, playing = false;
 let beaten = false, held = false, holds = [], keeping = null, keptTimer = 0, knocks = 0, knockTimer = 0;
 const reduced = () => !prefs.motion;
 const suspended = () => Boolean(panel || modal.open || document.hidden);
@@ -198,39 +198,65 @@ function clearView() {
   delete app.dataset.staging;
 }
 function dropAct() {
-  act?.ui.dispose();
+  act?.ui?.dispose();
   act?.world.end();
   act = null;
+  playing = false;
+}
+// what an action sounds like as things happen to it (hold.js onEvent)
+function actSound(kind, name) {
+  if (name === 'press') sound.cue(kind === 'hold' || kind === 'let' ? 'brass' : 'rotate');
+  else if (name === 'release') sound.cue('close');
+  else if (name === 'throw') sound.cue('rotate');
+  else if (name === 'knock' || name === 'lost') sound.knock(1,{soft:name === 'lost'});
+  else if (name === 'miss') sound.cue('splash');
+  else if (name === 'slip') { sound.cue('splash'); sound.knock(1,{soft:true}); }
+  else if (name === 'slam') { sound.knock(1); sound.cue('brass'); }
+  else if (name === 'help') sound.cue('brass');
 }
 // The things done in the picture at this line, one after another; the story waits for them.
 function play(list, i = 0) {
   const want = list[i], world = want && film.act(want);
   if (!world) return;
+  // only shown: her hand does it while the line is said, and nothing waits for it
+  if (want.auto) { act = {ui:null, world}; return; }
   const token = renderCount;
   clearTimeout(nextLine);
-  const ui = mountAct(screen, {...want, at:world.at, reducedMotion:reduced(),
-    onProgress:(p, done) => {
-      world.progress(p, done);
-      if (want.kind === 'hold' || want.kind === 'let') sound.voyage(p && !done ? p : null);
+  let turned = 0;
+  const ui = mountAct(screen, {...want, reducedMotion:reduced(),
+    onProgress:(p, done, state) => {
+      world.progress(p, done, state);
+      sound.voyage(state.down && !done && want.kind !== 'knock' && want.kind !== 'catch' ? .15 + .85 * p : null);
+      // a wheel creaks as it goes round
+      if ((want.kind === 'turn' || want.kind === 'heavy') && Math.floor(p * 6) !== turned) { turned = Math.floor(p * 6); sound.cue('rotate'); }
     },
-    onDone:() => {
+    onEvent:name => { world.event(name); actSound(want.kind, name); },
+    onDone:({by, slips}) => {
       acted = performance.now();
       sound.voyage(null);
-      sound.cue(want.world === 'bell' ? 'bell' : want.kind === 'turn' ? 'rotate' : 'select');
-      // a breath to see what it did
-      actTimer = window.setTimeout(() => {
+      sound.cue(want.world === 'bell' ? 'bell' : want.kind === 'catch' ? 'splash' : want.kind === 'turn' || want.kind === 'heavy' ? 'rotate' : 'select');
+      const told = by === 'story' ? want.without : slips ? want.hurt : '';
+      if (told) feedback(told);
+      const after = () => {
         if (token !== renderCount) return;
+        playing = false;
         if (i + 1 < list.length) { dropAct(); play(list, i + 1); return; }
-        act?.ui.dispose();
-        if (want.offer) dropAct();
-        else act = null; // the picture keeps what was done until the next shot
+        act?.ui?.dispose();
+        act = null; // the picture keeps what was done until the next shot
         scheduleAuto();
-      }, want.kind === 'look' ? 1600 : 900);
+      };
+      // the gate wheel: the water takes the picture next, and nothing moves on until it has
+      if (want.world === 'together' && film.drowning) {
+        playing = true;
+        world.free();
+        Promise.resolve(film.drowning()).then(after, after);
+      // a breath to see what it did
+      } else actTimer = window.setTimeout(after, by === 'story' || slips ? 2200 : 900);
     },
   });
   act = {ui, world};
 }
-const busy = () => Boolean(act && !act.ui.offer && !act.ui.done) || performance.now() - acted < 700;
+const busy = () => Boolean(act?.ui && !act.ui.done) || playing || performance.now() - acted < 700;
 function feedback(text, glyph = 'lantern') {
   if (!prefs.effects || !text) return;
   clearTimeout(eventTimer);
@@ -417,7 +443,7 @@ function readLine() {
 // After the voice (or the time it takes to read): the written silence, if the line has one, then auto-play.
 function scheduleAuto() {
   clearTimeout(nextLine);
-  if (view !== 'line' || suspended() || app.dataset.staging !== undefined || (act && !act.ui.offer && !act.ui.done)) return;
+  if (view !== 'line' || suspended() || app.dataset.staging !== undefined || (act?.ui && !act.ui.done)) return;
   const beat = !beaten && beatAfter(game.node.id, game.line);
   if (!auto && !beat) return;
   const words = textFor(game.node.lines[game.line]).split(/\s+/).length;
@@ -728,7 +754,7 @@ function syncPause() {
   if (document.hidden) replayAudio.stop();
   voice.setPaused(paused);
   interaction?.setPaused(paused);
-  act?.ui.setPaused(paused);
+  act?.ui?.setPaused(paused);
   film.setActive(!isWorld(view) || view === 'lantern');
   film.setPaused(paused);
   sound.setPaused(document.hidden);

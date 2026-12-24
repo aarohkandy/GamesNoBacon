@@ -26,10 +26,10 @@ function place(ctx, state) {
   const glance = (room, to) => room.look(room.set.actors.sil, to ?? [.4, 1.4, -14]);
 
   /** A verb drawn as the game draws them, with its progress given here. */
-  function verb(room, kind, label, spot, onProgress) {
+  function verb(kind, label, onProgress) {
     return new Promise((resolve, reject) => {
       const stop = () => { ui.dispose(); off(); reject(new DOMException('The piece was stopped', 'AbortError')); };
-      const ui = mountAct(ctx.root, {kind, verb:label, reducedMotion:ctx.reducedMotion, at:() => ctx.screen(spot), onProgress:p => onProgress(p),
+      const ui = mountAct(ctx.root, {kind, verb:label, reducedMotion:ctx.reducedMotion, onProgress:p => onProgress(p),
         onDone:() => { ctx.signal.removeEventListener('abort', stop); ctx.cue('rotate'); onProgress(1); off(); ui.dispose(); resolve(undefined); }});
       const off = ctx.onPause(value => ui.setPaused(value));
       ctx.signal.addEventListener('abort', stop, {once:true});
@@ -39,18 +39,22 @@ function place(ctx, state) {
   // ---------- the boat takes water ----------
   async function pumpIt(room) {
     const {pump} = state.things;
+    // the verb stands under the wheel, not on the words
+    const style = document.createElement('style');
+    style.textContent = '.night[data-piece=deck] .act{left:50%;top:64%}';
+    ctx.root.append(style);
     await room.walk({pos:[-.3, 1.62, .9], look:[-.45, .8, -1.5], fov:42}, 0);
     ctx.cue('water');
     ctx.tip('She’s taking water.');
     await ctx.wait(1.4);
-    await room.walk({pos:[-.92, 1.5, .08], look:[-.02, .98, -1.22], fov:40}, 1.5);
+    await room.walk({pos:[-.92, 1.5, .08], look:[-.2, 1.02, -1.12], fov:40}, 1.5);
     room.lamp(pump.hub, .8);
     const grip = new T.Vector3();
     room.reach(() => pump.grip(grip), {grip:'grip', curl:.92, from:[1.2, -1.8]});
     await ctx.wait(.7);
     ctx.tip('Turn the pump.');
     let k1 = null;
-    await verb(room, 'turn', 'Pump', pump.hub, p => {
+    await verb('turn', 'Pump', p => {
       state.heel = 1 - p * .9;
       pump.turn(p * PI * 7, p);
       if (p > .15 && !k1) {
@@ -69,7 +73,7 @@ function place(ctx, state) {
   // ---------- under her pillow ----------
   async function bunk(room) {
     const {bunk:bed} = state.things;
-    await room.walk({pos:[-.62, 1.45, .82], look:[-1.74, .66, 1.8], fov:32});
+    await room.walk({pos:[-.62, 1.46, .98], look:[-1.74, .66, .28], fov:32});
     room.lamp(bed.pillows, 1.2);
     await ctx.wait(.6);
     await room.say('k2', {mood:'warm'});
@@ -77,7 +81,7 @@ function place(ctx, state) {
     await room.say('k3', {mood:'warm'}); // from behind you: she does not turn round
     await room.say('k4', {mood:'warm'});
     await ctx.wait(1.1); // and nothing comes back
-    await room.walk({pos:[-.95, 1.36, 1.05], look:[-1.66, .66, 1.84], fov:30}, 1.1);
+    await room.walk({pos:[-.92, 1.38, .98], look:[-1.66, .66, .3], fov:30}, 1.1);
     const edge = new T.Vector3();
     const follow = p => bed.lift(p);
     room.reach(() => bed.edge(edge), {grip:'grip', curl:.55});
@@ -88,7 +92,7 @@ function place(ctx, state) {
     await ctx.wait(.3);
     room.rest();
     room.lamp(bed.glove, .9);
-    await room.walk({pos:[-1.14, 1.2, 1.3], look:[-1.5, .62, 1.84], fov:30}, 1.6);
+    await room.walk({pos:[-1.14, 1.2, .8], look:[-1.5, .62, .27], fov:30}, 1.6);
     await ctx.wait(1); // the red birds
     await room.say('k5', {mood:'warm'});
     if (await choose(room)) {
@@ -163,10 +167,10 @@ function place(ctx, state) {
     set:'deck',
     cast:['sil'],
     question:'What did she keep?',
-    views:[
-      {pos:[-.3, 1.55, .55], look:[-1.7, .66, 1.72], fov:40}, // the bed under its canvas
-      {pos:[-.4, 1.62, .75], look:[.05, 1.0, -1.5], fov:42},  // forward: the pump, Sil
-      {pos:[-.3, 1.55, .55], look:[1.5, .82, -.55], fov:40},  // Sil and what is beside her
+    views:[ // one spot on the boards, turning your head
+      {pos:[-.45, 1.55, .95], look:[-1.68, .66, -.05], fov:40}, // the bed under its canvas
+      {pos:[-.35, 1.6, .85], look:[.05, 1.0, -1.5], fov:42},    // forward: the pump, Sil
+      {pos:[-.3, 1.55, .55], look:[1.5, .82, -.55], fov:40},    // Sil and what is beside her
     ],
     start:1,
     lamps:[[-1.97, .72, .73], [1.79, .8, -.4], [-1.45, 2.36, -2.3]], // her lantern, Sil's hurricane lamp, the rail lamp
@@ -174,10 +178,15 @@ function place(ctx, state) {
       const glove = await gloveGeometry(ctx.renderer).catch(error => (console.warn('Afterlight glove missing', error), null));
       room.set.data.write?.(['EIGHT TREES'], ctx.node); // the orchard she is carrying
       state.things = buildDeckThings(ctx, room.set, glove, {uniform});
-      const bag = room.set.props?.bag, hadBag = bag?.visible;
-      if (bag) bag.visible = false; // Sil has been sleeping where the night bag lies
+      // the set leaves pillows and a mug on the bench for this night; her bed here has its own
+      const spare = [], box = new T.Box3();
+      room.set.scene.getObjectByName('orchard')?.children.forEach(o => {
+        if (!o.isMesh || !o.visible) return;
+        box.setFromObject(o);
+        if (box.min.x > -2.35 && box.max.x < -1.55 && box.max.y < .8 && box.min.z > .2 && box.max.z < 1.85) { o.visible = false; spare.push(o); }
+      });
       room.onEnd(() => {
-        if (bag) bag.visible = hadBag;
+        for (const o of spare) o.visible = true;
         state.things.dispose();
         room.set.actors.sil?.person.reach('right', null);
       });

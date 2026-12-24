@@ -161,12 +161,12 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function build({ T, add, rod, box, since, rand, root, group, card, load, uniforms, materials }) {
+export function build({ T, add, rod, since, rand, root, group, card, uniforms, materials }) {
   const calm = () => {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem('parallax.tactical.preferences.v1') || 'null')
       if (typeof saved?.reduceFlashes === 'boolean') return saved.reduceFlashes
-    } catch {}
+    } catch { /* no saved settings: ask the system */ }
     return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   }
   const scaled = (g, u, v) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i)*u, uv.getY(i)*v); return g }
@@ -300,28 +300,32 @@ export function build({ T, add, rod, box, since, rand, root, group, card, load, 
     }
   }
 
-  // Lifebuoys either side of the name.
-  load('/props/lifebuoy.glb', { lit: false }).then(scene => {
-    scene.updateMatrixWorld(true)
-    scene.traverse(node => {
-      const source = /** @type {any} */ (node)
-      if (!source.isMesh) return
-      const mesh = new T.InstancedMesh(source.geometry.clone().applyMatrix4(source.matrixWorld), source.material, 2), at = new T.Matrix4()
-      for (const [i, x] of [16.3, 20.55].entries()) mesh.setMatrixAt(i, at.makeTranslation(x, 1.6, -.04))
-      root.add(mesh)
-    })
-  })
-  // Crates and a barrel lashed down against the weather.
-  for (const [path, spots] of [['/props/wooden_crate_02.glb', [[30.9, 0, 1.9, .3], [31.3, 0, 2.9, 1.2], [15.4, 0, -.1, .1]]], ['/props/Barrel_01.glb', [[34.8, 0, -3.4, 1], [34.9, 0, -4.3, 3]]]]) {
-    load(path, { lit: false }).then(prop => {
-      for (const [x, y, z, a] of spots) {
-        const own = prop.clone(true)
-        own.position.set(x, y, z)
-        own.rotation.y = a
-        own.traverse(n => { if (/** @type {any} */ (n).isMesh) n.castShadow = n.receiveShadow = true })
-        group.add(own)
-      }
-    })
+  // Lifebuoys either side of the name, in the harbour's quarters of red and white, a grab line round each.
+  for (const [i, x] of [16.3, 20.55].entries()) {
+    const at = new T.Matrix4().makeRotationZ(i ? -.12 : .2).setPosition(x, 1.6, .06)
+    for (let q = 0; q < 8; q++) {
+      const g = new T.TorusGeometry(.34, q % 2 ? .088 : .092, 12, 8, Math.PI/4).rotateZ(q*Math.PI/4)
+      add('wool', g.applyMatrix4(at), q % 2 ? 0x8a1c12 : 0xc8c2b0)
+    }
+    for (let q = 0; q < 4; q++) add('wool', new T.TorusGeometry(.33, .014, 5, 16, Math.PI/2).scale(1, 1, 1).rotateZ(q*Math.PI/2 + .4).translate(Math.cos(q*Math.PI/2 + .4 + .785)*.1, Math.sin(q*Math.PI/2 + .4 + .785)*.1, .04).applyMatrix4(at), 0x8a744c)
+    add('steel', new T.BoxGeometry(.06, .16, .1).translate(0, .42, -.05).applyMatrix4(at), 0x2e2a22)
+  }
+
+  // Crates and drums lashed down against the weather.
+  for (const [x, z, turn, size] of [[30.9, 1.9, .3, .78], [31.3, 2.95, 1.2, .62], [15.3, -.45, .1, .55]]) {
+    const at = new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z), h = size/2
+    const part = (w, hh, d, px, py, pz, tint) => add('planks', new T.BoxGeometry(w, hh, d).translate(px, py, pz).applyMatrix4(at), tint)
+    part(size - .05, size - .05, size - .05, 0, h, 0, 0x8a7a5e)
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      part(.09, size, .09, a*(h - .04), h, b*(h - .04), 0x5e503a)
+      part(size, .09, .05, 0, h + a*(h - .05), b*h, 0x6e5e44)
+      part(.05, .09, size, b*h, h + a*(h - .05), 0, 0x6e5e44)
+    }
+    add('steel', new T.BoxGeometry(size + .03, size + .03, .05).translate(0, h, 0).applyMatrix4(at), 0x2e2a22)
+  }
+  for (const [x, z] of [[34.8, -3.4], [34.9, -4.3]]) {
+    add('iron', scaled(new T.CylinderGeometry(.3, .3, .9, 20), 2, .6).translate(x, .45, z), 0x4a6a58)
+    for (const y of [.02, .31, .6, .89]) add('iron', new T.TorusGeometry(.303, .018, 5, 24).rotateX(Math.PI/2).translate(x, y, z), 0x55564f)
   }
 
   // ---- flags that will not hold still ----
@@ -364,7 +368,7 @@ export function build({ T, add, rod, box, since, rand, root, group, card, load, 
 
   // ---- the flares ----
   const flames = []
-  for (const [x, y, z] of FLARES) {
+  for (const [x, , z] of FLARES) {
     rod('paint', [x - .05, .03, z + .04], [x + .04, .34, z - .02], .028, 0x7a1a12, 8)
     rod('steel', [x + .04, .34, z - .02], [x + .055, .39, z - .03], .03, 0x2a2a28, 8)
     const flame = [

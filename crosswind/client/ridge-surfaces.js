@@ -333,53 +333,52 @@ export function ridgeSigns() {
       block(x,0,rnd()*5,h,'#2f211d1f')
     }
   })
-  // What a window in an outside wall shows from within: the last blue of the day,
-  // two ranges, firs on the near slope and frost creeping in from the corners.
+  // What a window in an outside wall shows from within: old glass frosted over, holding
+  // the colour of the evening behind it and showing nothing of it.
   tile('dusk', 496/240, () => {
-    const sky=g.createLinearGradient(0,0,0,170)
-    sky.addColorStop(0,'#14213c')
-    sky.addColorStop(.65,'#2c4066')
-    sky.addColorStop(1,'#5a6686')
+    const sky=g.createLinearGradient(0,0,0,240)
+    sky.addColorStop(0,'#4a5f8c')
+    sky.addColorStop(.55,'#7a86ab')
+    sky.addColorStop(.8,'#a18c9c')
+    sky.addColorStop(1,'#6d6a80')
     block(0,0,496,240,sky)
-    // A skyline broken at three scales, so no two summits are alike.
-    function range(base,swing,color,fine) {
-      const points=[[0,240]]
-      let slow=0, quick=0
-      for (let x=0;x<=500;x+=4) {
-        if (x%64===0) slow=(rnd()-.5)*swing
-        if (x%16===0) quick=(rnd()-.5)*swing*.45
-        const last=points[points.length-1][1]
-        const goal=base+slow+quick+(rnd()-.5)*fine
-        points.push([x, x ? last+(goal-last)*.3 : goal])
-      }
-      points.push([496,240])
-      polygon(points,color)
-      return points
+    // Thicker and thinner frost, so the light through it is uneven.
+    for (let i=0;i<60;i++) {
+      const x=rnd()*496, y=rnd()*240, r=18+rnd()*64
+      const soft=g.createRadialGradient(x,y,1,x,y,r)
+      soft.addColorStop(0, i%2 ? '#dfe6f526' : '#1b28442e')
+      soft.addColorStop(1, i%2 ? '#dfe6f500' : '#1b284400')
+      block(x-r,y-r,r*2,r*2,soft)
     }
-    const far=range(112,84,'#34466a',9)
-    for (let i=2;i<far.length-2;i++) {
-      const [x,y]=far[i]
-      if (y<118) polygon([[x-7,y+5],[x,y+1],[x+6,y+6+rnd()*12],[x+1,y+9]],'#7184a8a0')
-    }
-    range(160,34,'#26344f',6)
-    range(196,18,'#3b4b6c',3)
-    for (let i=0;i<70;i++) {
-      const x=rnd()*496, y=178+rnd()*56, h=(14+rnd()*40)*(y/220)
-      const shade=['#0d1524','#111b2c','#172238'][i%3]
-      for (let tier=0;tier<5;tier++) {
-        const top=y-h+tier*h*.17, half=h*(.05+tier*.045)
-        polygon([[x-half-rnd()*2,top+h*.24],[x,top],[x+half+rnd()*2,top+h*.22]],shade)
-      }
-      block(x-.7,y-h*.2,1.4,h*.2,shade)
-    }
-    for (let i=0;i<2600;i++) block(rnd()*496,rnd()*240,1+rnd()*2,1,rnd()<.5?'#00000018':'#c8d6f012')
-    for (const [x,y] of [[0,240],[496,240],[0,0],[496,0]]) {
-      const reach=y ? 110 : 60
-      for (let i=0;i<420;i++) {
-        const a=rnd()*Math.PI*2, r=rnd()**2.2*reach
-        disc(x+Math.cos(a)*r,y+Math.sin(a)*r,.8+rnd()*3.4,'#aec0dc1c')
+    // Ferns of ice grown in from the frame: a stem, and barbs that shorten to its tip.
+    for (let n=0;n<110;n++) {
+      const side=n%4
+      let x=side===0 ? 0 : side===1 ? 496 : rnd()*496
+      let y=side===2 ? 240 : side===3 ? 0 : 40+rnd()*200
+      let a=Math.atan2(120-y,248-x)+(rnd()-.5)*1.5
+      const length=side===3 ? 14+rnd()*26 : 24+rnd()**2*78
+      for (let t=0;t<length;t+=4) {
+        a+=(rnd()-.5)*.28
+        const nx=x+Math.cos(a)*4, ny=y+Math.sin(a)*4, left=1-t/length
+        for (const [turn,reach] of [[0,0],[.95,left*13],[-.95,left*13]]) {
+          g.strokeStyle='#e8eefb'+(turn ? '3a' : '55')
+          g.lineWidth=turn ? .9 : 1.4
+          g.beginPath()
+          g.moveTo(x,y)
+          g.lineTo(turn ? x+Math.cos(a+turn)*reach : nx, turn ? y+Math.sin(a+turn)*reach : ny)
+          g.stroke()
+        }
+        x=nx
+        y=ny
       }
     }
+    // Where the room's warmth has run a drop down through it.
+    for (let i=0;i<9;i++) {
+      let x=20+rnd()*456, y=60+rnd()*90
+      for (const end=y+30+rnd()*110;y<end;y+=3) block(x+=(rnd()-.5)*1.6,y,2.2,3.2,'#1d2a4668')
+      disc(x+1,y,2.6,'#d5def26a')
+    }
+    for (let i=0;i<3200;i++) block(rnd()*496,rnd()*240,1+rnd()*1.6,1+rnd(),i%3?'#f1f5ff1c':'#0b12261c')
   })
   // The pane shader reads the four rooms from the bottom row of the sheet.
   index = 28

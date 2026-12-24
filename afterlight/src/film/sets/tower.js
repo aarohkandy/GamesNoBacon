@@ -329,6 +329,8 @@ export default async function tower(kit) {
       ines: { p: [.55, 0, -.02], yaw: -PI / 2 },
       teo: { p: [1.5, 0, -.7], yaw: -PI / 2 },
       table: { p: [x, y, z + .14], yaw: 0 },
+      // the one microphone, faced from Mara's side of the desk (moments.js)
+      microphone: { p: [0, y + .34, .14], yaw: -PI / 2 },
       window: { p: [0, 1.55, -R + .1], yaw: 0 },
     }),
     write: stage.write,
@@ -367,6 +369,11 @@ export default async function tower(kit) {
   const write = set.write;
   set.write = (entries, node) => {
     if (node?.id === 'spire-entry') city.answer(0, 0, 0); // a new night in the tower: nobody has spoken yet
+    // the court's one lamp: the shaded desk lamp opens up over the two pages
+    const court = node?.id === 'spire-injunction';
+    desk.intensity = court ? 3.5 : 1;
+    desk.distance = court ? 2.8 : 1.4;
+    if (court) desk.color.set(L.WARM);
     write(entries, node);
   };
   // skies() ticks the sky's share of the light; in this dark room much less of it, and the story's boards turn

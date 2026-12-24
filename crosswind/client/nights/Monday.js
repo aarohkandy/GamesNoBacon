@@ -15,7 +15,7 @@ import { perches, strew } from '../nights.js'
 export const BEAM = { angle: .08, wide: 1.2, lift: .15, drum: 1.6 }
 
 // A field left out keeps today's value. Dry harbour fog: the only night on this map without rain.
-export const row = { fog: [0x1a2434, 20, 120], sky: [0x080d18, 0x1a2434], key: [0x6a80a8, .25], lampLevel: .8, rain: 0, fires: [true, false, false] }
+export const row = { fog: [0x1b2c48, 20, 120], sky: [0x0a1730, 0x2b4468], key: [0x86a8e8, .55], lampLevel: .75, rain: 0, fires: [true, false, false] }
 
 // The deck the lamp stands on, and the tower face that holds it up (skyline-station.js, z -38.57).
 const DECK = 11.3, FACE = -38.4, LIP = -35.05
@@ -133,16 +133,16 @@ function shaft() {
       void main() {
         // A hard edge, a body, and a hot core down the middle.
         float through = abs(dot(normalize(out_), normalize(cameraPosition - at)));
-        float body = smoothstep(.02, .14, through) * (.45 + .4 * through + 1.6 * pow(through, 7.));
+        float body = smoothstep(.02, .1, through) * (.22 + .3 * through + 2.8 * pow(through, 6.));
         vec3 drift = vec3(.21, -.06, .13) * seconds;
         float cloud = smoke(at * .17 + drift);
-        float mist = .4 + 1.2 * cloud * cloud + .45 * smoke(at * .6 - drift * 2.);
+        float mist = .2 + 1.7 * cloud * cloud + .7 * smoke(at * .65 - drift * 2.);
         // Denser where it crosses the columns over the brazier and the burnt car.
         vec2 lean = at.xz - vec2(.5, -.3) * (at.y - 3.) * .2;
         float column = exp(-dot(lean - vec2(-3.5, 19.55), lean - vec2(-3.5, 19.55)) / 9.) + exp(-dot(lean - vec2(3., -8.7), lean - vec2(3., -8.7)) / 9.);
         mist += 1.6 * column * cloud;
         float fade = (.45 + .55 * exp(-h / 34.)) * smoothstep(reach, reach * .92, h);
-        gl_FragColor = vec4(glow * body * mist * fade * .62, 1.);
+        gl_FragColor = vec4(glow * body * mist * fade * .66, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -313,7 +313,7 @@ export function build(ctx) {
   // The same sheet on walls all over town, so every street says whose night it is.
   const map = poster()
   const paper = new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8a8478, alphaTest: .5, roughness: .85 })
-  strew(group, perches(ctx.boxes, { height: [1.45, 1.85], every: 6, chance: .6, seed: 11 }), new THREE.PlaneGeometry(.64, .96), paper, { tilt: .06, size: [.9, 1.15] })
+  strew(group, perches(ctx.boxes, { height: [1.5, 1.9], every: 3.6, chance: .75, seed: 11 }), new THREE.PlaneGeometry(.64, .96), paper, { lift: .11, tilt: .06, size: [1, 1.35] })
 
   const beam = shaft()
   const aim = v(0, 13, 4), dir = v(0, 0, 1), to = v(0, 0, 0)
@@ -321,7 +321,7 @@ export function build(ctx) {
     to.setFromMatrixPosition(camera.matrixWorld).sub(glare.position)
     const distance = to.length()
     const facing = Math.max(0, to.divideScalar(distance).dot(dir))
-    glare.material.opacity = Math.min(1, .12 + 1.1 * facing ** 12) * Math.min(1, Math.max(.25, (distance - 8) / 40))
+    glare.material.opacity = Math.min(1, .35 + 1.1 * facing ** 12) * Math.min(1, Math.max(.25, (distance - 8) / 40))
   }
   group.add(fork, head, glare, beam)
 
@@ -344,7 +344,7 @@ export function build(ctx) {
     head.lookAt(aim)
     fork.rotation.y = yaw
     glare.position.copy(LAMP).addScaledVector(dir, 1.5)
-    glare.scale.setScalar(12 + .4 * Math.sin(time * 23) * Math.sin(time * 7.3))
+    glare.scale.setScalar(14 + .5 * Math.sin(time * 23) * Math.sin(time * 7.3))
     beam.position.copy(LAMP).addScaledVector(dir, 1.1)
     beam.lookAt(aim)
     beam.material.uniforms.reach.value = lands(ctx.boxes, beam.position, dir, 130)

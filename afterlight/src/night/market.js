@@ -10,7 +10,7 @@ const PI = Math.PI;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const HAND = '"Bradley Hand", "Segoe Print", cursive';
 const BELL = V(-1.06, 1.36, -3.04);        // the rope (sets/market.js)
-const SILL = V(-2.0, 1.17, -2.83);         // the watchman's sill
+const SILL = V(-1.99, 1.147, -2.82);       // the watchman's sill
 const PIANO = V(2.3, 0, -.5);
 
 // ---------- the things that are not already in the set ----------
@@ -448,7 +448,7 @@ async function run(ctx) {
 
     things:[
       {id:'tray', label:'Her tray', at:[TRAY1.x, .7, TRAY1.z], required:true, run:async () => {}},
-      {id:'board', label:'The slate on her stall', at:[-2.02, 1.36, -.55], shot:{pos:[-1.2, 1.5, .05], look:[-2.02, 1.3, -.55], fov:32},
+      {id:'board', label:'The slate on her stall', at:[-2.02, 1.36, -.55], shot:{pos:[-1.14, 1.52, .08], look:[-2.02, 1.5, -.55], fov:36},
         verb:'look', write:{text:'N. WARD · FISH\nFRIDAYS UP THE HILL', by:'chalked on her slate'}},
       {id:'coins', label:'The watchman’s coins', at:SILL.toArray(), async run(room) {
         await room.walk({pos:[-1.55, 1.52, -2.08], look:[SILL.x - .05, 1.18, SILL.z], fov:34});
@@ -616,7 +616,7 @@ async function run(ctx) {
         await room.walk({pos:[on.x - 1.3, 1.55, on.z + .9], look:[OLD[0] + .7, 1.05, OLD[1] + .4], fov:40}, 1);
         await room.say('n5', {as:'woman'});
       }},
-      {id:'bell', label:'The bell rope', at:[BELL.x, 1.55, BELL.z], shot:{pos:[-.45, 1.55, -1.9], look:[-1.1, 1.74, -3.05], fov:42},
+      {id:'bell', label:'The bell rope', at:[BELL.x, 1.55, BELL.z], shot:{pos:[-.3, 1.55, -1.7], look:[-1.1, 1.98, -3.05], fov:42},
         verb:'look', write:{text:'PULL BELL,\nGATES OPEN', by:'and the roof post beside it is split'}},
     ],
     asks:[

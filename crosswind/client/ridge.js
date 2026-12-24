@@ -68,6 +68,9 @@ function followNight(scene, overlay, key, renderer) {
     if (row.sky) {
       sky.nightZenith.value.set(row.sky[0])
       sky.nightHorizon.value.set(row.sky[1])
+      // The glow sits behind the ridge on the side the light comes from.
+      sky.glowAt.value.copy(key.position).normalize()
+      sky.glowColour.value.set(row.glow ?? colour)
     }
     const [left, cast = 0xffffff] = row.land ?? [1]
     sky.nightDim.value.set(cast).multiplyScalar(left)

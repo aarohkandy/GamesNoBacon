@@ -1,4 +1,6 @@
 import { castId, stageFor, actors as STAGE_PEOPLE } from '../story/stage.js';
+import { VOICES, MARA } from '../story/where.js';
+import { endings } from './endings.js';
 
 // The shot list: which set a scene plays on, who is in it, and which camera
 // setup a line gets. Pure data and functions so it can be tested without WebGL.
@@ -18,7 +20,16 @@ const rooms = [
   ['deck', /Quince|Sil’s boat|Debt ship|Old baths · basin|channel|Tow basin|moorings|Mercy|Harbor|[Oo]ld basin|Salt pier|Off Bellweather|Outlet|Under the pier|Dock Nine|Hospital quay|crossing/],
 ];
 
+/** Whose far end of a call this art is a picture of, or ''. */
+const farEnd = (id, art) => {
+  const who = castId(art.replace(/-phone$/, ''));
+  return VOICES[id]?.[who]?.set ? who : '';
+};
+
 export function setFor({id = '', place = ''}, art = '') {
+  const far = farEnd(id, art);
+  if (far) return VOICES[id][far].set;
+  if (MARA[id]) return MARA[id];
   if (/^(ines|mara)-office$/.test(art)) return 'office';
   // She boards at the end of the walk, so the rest of the scene is on the Quince.
   if (id === 'returns' || id === 'cables') return 'deck';
@@ -111,32 +122,26 @@ export function beatList(node) {
   return list;
 }
 
-/** A call: the two ends are in two places, so a face never has the other one beside it. */
-const calls = new WeakMap();
-const isCall = node => {
-  let call = calls.get(node);
-  if (call === undefined) calls.set(node, call = node.lines.some(line => /-phone$/.test(line[2] || node.art)));
-  return call;
-};
-// before the night splits into its three routes Teo is at the sea gate, whoever hears him
-const teoAway = (node, set) => !/^(sump|kitchen)$/.test(set) && (/^(tower|wheelhouse)$/.test(set) || node.chapter <= 4);
-
-/** Who is bodily there: who castFor (or an ending's row) puts there, and who the script points a camera at;
- *  not the voices on a radio, a telephone or a jack. */
-export function peopleIn(node, set, base) {
+/** Who is bodily there: who castFor (or an ending's row) puts there, whoever speaks, and whoever the script
+ *  points a camera at; never a voice on a radio, a telephone or a jack (story/where.js). */
+export function peopleIn(node, set, base, art = '') {
   if (set === 'kitchen') return [];
-  const beats = beatList(node);
-  const subjects = beats.flatMap(b => [b.on, b.second]).filter(isPerson);
-  const onAir = beats.filter(b => /^(radio|phone|jack-\w+|loudspeaker)$/.test(b.on)).flatMap(b => b.people.map(p => castId(p.who)));
-  const remote = who => who !== 'mara' && (who === 'teo' && teoAway(node, set) || onAir.includes(who) && !subjects.includes(who));
-  const cast = base.filter(who => !remote(who));
-  if (set !== 'memory' && !isCall(node)) {
-    // walk-ons the script gives something to do, then anyone it names a shot after
-    const named = [...subjects, ...beats.flatMap(b => b.people.map(p => castId(p.who))).filter(who => isPerson(who) && !people.includes(who))];
-    for (const who of named) if (!cast.includes(who) && !remote(who) && !(who === 'woman' && node.id === 'answer')) cast.push(who);
+  const far = farEnd(node.id, art);
+  if (far) return [far]; // their own place: they are alone in the picture
+  const away = VOICES[node.id] ?? {};
+  const cast = base.filter(who => !(who in away));
+  if (set !== 'memory') {
+    const beats = beatList(node);
+    // walk-ons who speak or are given something to do, then anyone the script names a shot after
+    const named = [...beats.flatMap(b => [b.on, b.second]), ...node.lines.map(l => speakerId(l[0])),
+      ...beats.flatMap(b => b.people.map(p => castId(p.who))).filter(who => !people.includes(who))];
+    for (const who of named) if (isPerson(who) && !cast.includes(who) && !(who in away)) cast.push(who);
   }
   return cast.slice(0, 4);
 }
+
+// The thing a voice comes out of, when there is no picture of who is speaking.
+const THING = {radio:'radio', phone:'phone', jack:'jacks', tube:'phone', loudspeaker:'loudspeaker'};
 
 /** The shots the script asks for while this line is said, in order. None: the picture holds. */
 export function planShots(node, line, {set, cast, choosing = false}) {
@@ -149,15 +154,49 @@ export function planShots(node, line, {set, cast, choosing = false}) {
     now = now.filter(b => b !== memory);
     if (memory && line === 2) now.unshift(memory);
   }
+  const away = VOICES[node.id] ?? {};
+  // at the first line of a call, a short cut to the caller in their own place
+  const caller = speakerId(node.lines[line]?.[0] ?? '');
+  if (!choosing && away[caller]?.set && node.lines.findIndex(l => speakerId(l[0]) === caller) === line && !now.some(b => b.on === caller)) {
+    const i = beats.filter(b => b.when === 'open' || (typeof b.when === 'number' && b.when <= line)).at(-1)?.i ?? -1;
+    now = [{i, when:line, kind:'medium', on:caller, second:undefined, people:[], note:'', secs:0}, ...now];
+  }
+  // the line's own picture is the far end: any other face is back where Mara is
+  const there = cast.length === 1 && away[cast[0]]?.set === set ? cast[0] : '';
   return now.map(beat => {
-    let at = set, who = cast;
+    let at = set, who = cast, {kind, on, second} = beat;
     if (node.id === 'returns' && line === 2 && beat.on !== 'memory') { at = 'lane'; who = ['mara', 'old_man']; }
-    if (beat.on === 'memory') { at = 'kitchen'; who = []; }
-    else if (isPerson(beat.on)) {
-      if (beat.on === 'teo' && !cast.includes('teo') && teoAway(node, at)) { at = 'sump'; who = ['teo']; }
-      else if (isCall(node)) who = [beat.on];
-      else if (!who.includes(beat.on)) who = [...who, beat.on];
+    if (second && away[second]) { second = undefined; if (kind === 'two') kind = 'medium'; }
+    if (on === 'memory') { at = 'kitchen'; who = []; }
+    else if (away[on]) {
+      if (away[on].set) { at = away[on].set; who = [on]; second = undefined; if (kind === 'two') kind = 'medium'; }
+      else { kind = 'insert'; on = THING[away[on].by]; second = undefined; }
+    } else if (isPerson(on)) {
+      if (there) { at = setFor(node); who = [on]; }
+      else if (!who.includes(on)) who = [...who, on];
     }
-    return {...beat, set:at, cast:who};
+    return {...beat, kind, on, second, set:at, cast:who};
   });
+}
+
+// ---- the whole answer for one line: the place, and who is in it ----
+const openingPlace = (node, line) => node.id === 'returns' && line === 2 ? 'kitchen' : ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
+// some endings open where the scene heading says, before the ending's own set (first N lines)
+const EARLY = {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
+  'pump-backward':1, 'pump-scales':2, 'pump-ice':2};
+// single lines whose words are somewhere else
+const MOVED = {'pump-terraces:0':'market', 'ferry-clock:0':'market', 'ferry-bridge:5':'market',
+  'ferry-count:0':'deck', 'ferry-count:1':'deck', 'ferry-gap:0':'deck', 'ferry-gap:1':'deck', 'ferry-gap:2':'deck',
+  'ferry-gap:3':'deck', 'ferry-gap:4':'deck', 'ferry-gap:5':'deck'};
+
+/** {set, cast, row} for a line of a node. row: the ending's own staging (endings.js), when this line uses it. */
+export function stageAt(node, line, art = '', {title = false, pov = false} = {}) {
+  if (title) return {set:'quay', cast:['mara', 'sil'], row:undefined};
+  const far = farEnd(node.id, art), moved = MOVED[node.id + ':' + line];
+  // an ending is staged by its own row, not by the scene's place
+  const row = !pov && !far && !(line < EARLY[node.id]) && !moved ? endings[node.id] : undefined;
+  const set = moved ?? (row ? row.set : openingPlace(node, line) ?? setFor(node, art));
+  const base = row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
+  // the kitchen is seen through her eyes
+  return {set, cast:set === 'kitchen' ? [] : peopleIn(node, set, base, art), row, moved:Boolean(moved)};
 }

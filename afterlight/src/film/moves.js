@@ -8,17 +8,20 @@
 const still = (p, at) => ({p, at});
 const move = (from, to, fov, secs, extra) => ({from, to, fov, secs, ...extra});
 
-// The baths ward (sets/baths.js). Wide past the bed foot up to the board; straight down from its tip;
-// her hand under a patient's. No two heads in line, nobody's hair across the front.
+// The baths ward (sets/baths.js). Low on the pool floor, people whole between the beds, the board against
+// the panes and the depth mark whole; no talking head is ever cut by the frame. Every line has one of these.
 const WARD_CAST = ['mara', 'sil', 'teo', 'ines'];
 const ward = (from, to, fov, extra) => move(from, to, fov, 9, {through:true, ...extra});
-const WARD_WIDE = () => ward(still([1.2, 1, 3.1], [-.3, 1.9, -2.8]), still([1.05, 1.06, 2.75], [-.32, 1.92, -2.8]), 46, {lantern:true, hide:WARD_CAST});
-const WARD_DOWN = () => ward(still([-.8, 5.2, .7], [-.85, 0, -.75]), still([-.8, 5, .55], [-.85, 0, -.8]), 38, {lantern:true});
-const WARD_HANDS = () => ward(still([.55, 1.2, -.62], [.6, .69, -1.4]), still([.56, 1.17, -.67], [.6, .69, -1.4]), 14, {lantern:true, hide:WARD_CAST});
-// Voss in profile under the candle; her back black against the panes
-const WARD_VOSS = () => ward(still([1.35, 1.56, -.62], [-.27, 1.54, -.72]), still([1.2, 1.56, -.63], [-.27, 1.54, -.72]), 19, {hide:['mara', 'sil', 'teo']});
-const WARD_BACK = () => ward(still([.12, 1.42, .55], [-.45, 2, -2.8]), still([.08, 1.45, .4], [-.45, 2.02, -2.8]), 32, {lantern:true, hide:['mara', 'sil', 'teo']});
-const WARD_PAIR = () => ward(still([.75, 1.42, 2.55], [.8, 1.3, .2]), still([.78, 1.42, 2.35], [.82, 1.32, .2]), 30, {hide:['ines', 'sil']});
+// from the right and from the left of the shallow end, toward the board
+const W_A = () => ward(still([1.25, 1.15, 3.15], [-.3, 1.85, -2.8]), still([1.12, 1.16, 2.92], [-.32, 1.86, -2.8]), 46);
+const W_B = () => ward(still([-2.35, 1.2, 2.75], [.05, 1.8, -2.6]), still([-2.2, 1.21, 2.55], [.08, 1.81, -2.6]), 46);
+// turned round: from under the board to the steps and whoever looks down from them
+const W_BACK = () => ward(still([-.55, 1.3, -2.45], [.25, 1.45, 3.3]), still([-.52, 1.3, -2.25], [.27, 1.45, 3.3]), 46, {hide:['ines']});
+// the porter and their cage
+const W_CAGE = () => ward(still([-.1, 1.2, 3.1], [-2.4, 1.6, -.4]), still([-.25, 1.2, 2.95], [-2.45, 1.6, -.4]), 46);
+// the plan's two: straight down from the board's tip, and her hand under a patient's
+const W_DOWN = () => ward(still([-.8, 5.2, .7], [-.85, 0, -.75]), still([-.8, 5, .55], [-.85, 0, -.8]), 38, {lantern:true});
+const W_HANDS = () => ward(still([.55, 1.2, -.62], [.6, .69, -1.4]), still([.56, 1.17, -.67], [.6, .69, -1.4]), 14, {lantern:true, hide:WARD_CAST});
 
 /** node id -> when -> move */
 // South Quay: the boat across the water; Sil by her lantern; back up the empty street from the flood.
@@ -42,9 +45,11 @@ const TOWER = () => move(still([.55, 2.4, 2.1], [-.2, .5, -5]), still([.5, 2.34,
 const WH = (p, q, at, fov, extra) => move(still(p, at), still(q, at), fov, 9, {through:true, in:'wheelhouse', ...extra});
 const WH_ROOM = beam => WH([.98, 1.5, 1.62], [.9, 1.49, 1.48], [-.25, 1.33, -1.2], 42, {beam});
 const WH_HANDS = beam => WH([-.95, 1.5, -1.4], [-.85, 1.46, -1.36], [.03, 1.06, -.86], 26, {beam, beamAt:[0, 1.1, -.9]});
-const WH_RADIO = beam => WH([.74, 1.55, 1.55], [.76, 1.55, 1.4], [.93, 1.53, .1], 17, {beam, beamAt:[.82, 1.55, .1]});
+const WH_RADIO = beam => WH([1.52, 1.57, .02], [1.5, 1.57, .12], [.62, 1.52, .08], 30, {beam, beamAt:[.82, 1.55, .1]});
 const WH_SIL = beam => WH([-1.45, 1.6, -.2], [-1.4, 1.6, -.28], [0, 1.53, -.62], 24, {beam, beamAt:[0, 1.55, -.6]});
 const WH_HELM = beam => WH([.52, 1.66, .5], [.46, 1.64, .36], [-.22, 1.45, -1.3], 30, {beam});
+const WH_ENGINE = () => WH([1.3, 1.5, .25], [1.22, 1.47, .15], [.42, .86, -.85], 30);
+const WH_GLASS = () => WH([.3, 1.55, -.55], [.24, 1.54, -.68], [-.05, 1.47, -1.77], 34);
 const WH_MARA = beam => WH([1.5, 1.58, .5], [1.46, 1.58, .55], [.45, 1.53, 1.18], 20, {beam, beamAt:[.55, 1.55, 1.2]});
 // Dock Nine: up her side from the skiff; the tin passed out of her hatch; Sil's face against the falling paper.
 const DEBT_HULL = () => move(still([-2.2, 1, 3.2], [.7, 2.9, -8]), still([-2, 1.02, 2.75], [.75, 2.75, -8]), 42, 10);
@@ -56,29 +61,19 @@ const BRIDGE_ROPE = () => move(still([.4, -.3, -6.6], [-.8, -.8, -8.1]), still([
 const BRIDGE_CROSSING = () => move(still([-.66, -.76, -8.9], [.65, -.3, -21.4]), still([-.63, -.75, -9.2], [.65, -.3, -21.4]), 10, 9, {through:true});
 
 export const moves = {
-  // the ward: every scene played in the drained bath
-  'pump-sleepers':{
-    0:ward(still([-.35, 1.3, 1.25], [-2, 1.4, -.25]), still([-.5, 1.32, 1.05], [-2, 1.42, -.25]), 27, {hide:WARD_CAST}),
-    1:WARD_VOSS(), 2:WARD_HANDS(), 3:WARD_BACK()},
-  'pump-cage':{
-    0:ward(still([-1.25, 1.35, .35], [-3.1, 1.28, 1.75]), still([-1.4, 1.34, .45], [-3.1, 1.28, 1.75]), 30, {hide:WARD_CAST}),
-    1:WARD_VOSS(), 2:WARD_PAIR()},
+  // the ward: every line of every scene played in the drained bath
+  'pump-sleepers':{0:W_B(), 1:W_A(), 2:W_HANDS(), 3:W_A(), choice:W_B()},
+  'pump-cage':{0:W_CAGE(), 1:W_A(), 2:W_A(), choice:W_CAGE()},
   'pump-palm':{
     open:ward(still([.5, 1.3, .8], [.14, .77, .22]), still([.44, 1.22, .72], [.14, .77, .22]), 15, {hide:WARD_CAST}),
-    0:WARD_PAIR(),
-    1:ward(still([.85, 1.6, 2], [0, 1.75, -2.8]), still([.75, 1.62, 1.75], [0, 1.78, -2.8]), 24, {lantern:true, hide:['ines', 'sil', 'teo']}),
-    2:WARD_WIDE()},
-  'pump-first':{open:WARD_DOWN(),
-    0:ward(still([-1.25, 1.35, .35], [-3.1, 1.28, 1.75]), still([-1.4, 1.34, .45], [-3.1, 1.28, 1.75]), 30, {hide:WARD_CAST}),
-    2:WARD_HANDS()},
-  'spire-triage':{open:WARD_WIDE(),
-    0:ward(still([-.05, 1.55, 2.5], [-.3, 1.4, .6]), still([-.1, 1.54, 2.3], [-.32, 1.4, .6]), 26, {hide:['ines', 'sil', 'teo']}),
-    2:ward(still([-2.25, 1.62, 1.3], [-.55, 1.72, -1.2]), still([-2.15, 1.62, 1.18], [-.55, 1.74, -1.2]), 26, {lantern:true, hide:['mara', 'ines', 'teo']}),
+    0:W_A(), 1:W_BACK(), 2:W_B()},
+  'pump-first':{open:W_DOWN(), 0:W_CAGE(), 1:W_CAGE(), 2:W_HANDS()},
+  'spire-triage':{open:W_A(), 0:W_B(), 1:W_BACK(), 2:W_A(),
     3:ward(still([.5, 1.3, .75], [.2, .75, .15]), still([.44, 1.22, .68], [.2, .75, .15]), 16, {hide:WARD_CAST})},
-  'spire-seconds':{open:WARD_DOWN(),
+  'spire-seconds':{open:W_DOWN(), 0:W_A(), 1:W_B(),
     2:ward(still([.75, 1.15, .85], [.28, .86, .14]), still([.68, 1.12, .78], [.28, .86, .14]), 18, {hide:WARD_CAST})},
-  'ferry-orchard':{0:WARD_PAIR()},
-  'ferry-count':{2:WARD_PAIR()},
+  'ferry-orchard':{0:W_A(), 1:W_BACK()},
+  'ferry-count':{2:W_B()},
   'pump-span':{0:BRIDGE_ROAD(), 2:BRIDGE_CROSSING()}, 'pump-tow':{0:BRIDGE_ROAD(), 2:BRIDGE_ROPE()}, 'ferry-bridge':{open:BRIDGE_ROAD()},
   // the signal tower: from above her shoulder, the red lamp and the mic, the whole port in streets below
   'spire-entry':{open:TOWER()}, 'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
@@ -89,28 +84,30 @@ export const moves = {
     1:move(still([.9, 1.56, 2.75], [.32, 1.5, .82]), still([.85, 1.56, 2.6], [.32, 1.5, .82]), 10, 9)},
   // the tag on our street's shelf, stamped OVERDUE (set.anchors.overdue)
   draw:{1:move(still([.55, 1.46, -3.3], [1.63, 1.39, -3.96]), still([.65, 1.45, -3.37], [1.63, 1.39, -3.96]), 10, 8)},
-  wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 3:WH_ROOM(1.5), 4:WH_MARA(3), 8:WH_HANDS(2)},
+  wick:{0:QUAY_TABLE(), 1:QUAY_SIL(), 2:WH_ENGINE(), 3:WH_ROOM(1.5), 4:WH_MARA(3), 8:WH_HANDS(2)},
   'pump-winter':{open:QUAY_BACK()}, 'ferry-current':{open:QUAY_BACK()}, 'ferry-breach':{open:QUAY_BACK()},
   'ferry-entry':{open:DECK_ORCHARD()},
   little:{open:PUMP_WHEEL(), 0:PUMP_PHONE(), 2:PUMP_HAND(), 4:PUMP_HAND()},
   truth:{0:PUMP_WHEEL()}, silence:{0:PUMP_WHEEL()}, 'pump-wheel':{open:PUMP_WHEEL()},
   // the wheelhouse; wick's first two lines are on the quay (above, merged)
-  sealed:{1:WHEEL_GLASS()},
+  sealed:{0:WH_ENGINE(), 1:WHEEL_GLASS()},
   home:{0:WH_HANDS(1.5), 1:WHEEL_GLASS(), 2:WH_SIL(2)},
   uniform:{1:WH_ROOM(1), 2:WH_SIL(1.5)},
-  call:{1:WH_RADIO(1), 2:WH_HANDS(1)},
-  answer:{0:WH_RADIO(1.5), 1:WH_HELM(1)},
+  call:{1:WH_MARA(1), 2:WH_HANDS(1)},
+  answer:{0:WH_MARA(1.5), 1:WH_HELM(1)},
   quiet:{0:WH_RADIO(1), 1:WH_ROOM(2), 2:WH_HELM(1.5)},
   static:{1:WH_RADIO(2.5), 2:WH_HELM(1)},
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
-  'ferry-promise':{0:WH_ROOM(1.5), 2:WH_MARA(1.5), 3:WH_ROOM(1)},
+  'ferry-promise':{0:WH_ROOM(1.5), 1:WH_GLASS(), 2:WH_MARA(1.5), 3:WH_ROOM(1)},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
   // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
   stairs:{
     // bulbs converging on the gate, the white stairs behind it
     open:move(still([.3, 1.1, 5.4], [.2, 1.75, -3.75]), still([.26, 1.1, 4.9], [.2, 1.78, -3.75]), 24, 9, {bare:true, hide:['mara', 'sil', 'watchman']}),
     // the bell rope, the queue soft behind
-    3:move(still([-.15, 1.45, -1.25], [-1.05, 1.6, -3.02]), still([-.25, 1.47, -1.45], [-1.05, 1.6, -3.02]), 17, 8, {bare:true, hide:['sil', 'watchman']}),
+    2:move(still([-.15, 1.45, -1.25], [-1.05, 1.6, -3.02]), still([-.25, 1.47, -1.45], [-1.05, 1.6, -3.02]), 17, 8, {bare:true, hide:['sil', 'watchman']}),
+    // "the water is in the street": low over it, a lantern adrift and the lamps standing in it
+    3:move(still([1.2, .62, 4.4], [.57, .5, 1.45]), still([1.12, .6, 4.05], [.52, .48, 1.2]), 28, 9, {bare:true}),
   },
   // the girl, at a child's height
   rush:{1:move(still([-.35, 1.05, -.45], [-1.45, .92, -2.6]), still([-.42, 1.05, -.6], [-1.47, .92, -2.6]), 17, 8, {bare:true, hide:['mara', 'sil']})},
@@ -122,7 +119,32 @@ export function moveFor(nodeId, when) {
   return moves[nodeId]?.[when] ?? null;
 }
 
+/**
+ * Who a choice or a big line is about, where no hand-set move says (framing.js 'about': that face at three quarters,
+ * on 50 mm, nobody's back across it). Cast ids: Voss is 'ines'. A choice with no entry is about whoever spoke
+ * last who is not Mara. A line where Mara's own hands work (hold.js takes her out) shows the one she answers.
+ */
+export const about = {
+  cables:{2:'sil'},
+  wake:{0:'sil'},
+  'spire-needle':{0:'ines', choice:'ines'},
+  'spire-case':{1:'ines'},
+  'spire-pledge':{1:'ines'},
+  signature:{0:'ines'},
+  'advance-tag':{4:'ines'},
+  little:{4:'teo'},
+  'pump-breath':{1:'teo', 2:'teo', 3:'teo', choice:'teo'},
+  'pump-blue':{0:'teo'},
+};
+
+/** Whom the picture of a line (or of 'choice') is about, of those who are there. -> a cast id, or undefined. */
+export function whomOf(node, when, present) {
+  const said = when === 'choice' ? (node.lines ?? []).map(line => speakerId(line[0])).reverse() : [];
+  return [about[node.id]?.[when], ...said].find(who => who && who !== 'mara' && present(who));
+}
+
 import { castId } from '../story/stage.js';
+import { speakerId } from './shots.js';
 
 const cap = name => name[0].toUpperCase() + name.slice(1);
 

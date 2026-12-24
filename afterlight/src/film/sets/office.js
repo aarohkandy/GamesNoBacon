@@ -54,13 +54,6 @@ export default async function office(kit, name = 'office') {
     lamps.push([entry.light, entry.light.color.clone(), entry.day]);
     if (entry.glow) glows.push(entry.glow);
   };
-  const hung = (p, power, distance, size = 1) => {
-    const entry = L.lantern(kit, batch, group, p, { power, distance, size });
-    entry.glow.material.opacity = .32;
-    entry.glow.scale.setScalar(.6 * size);
-    lamp(entry);
-    return entry;
-  };
 
   let anchors;
   if (ward) {
@@ -292,81 +285,6 @@ function shell(kit, batch, group, r, { vault, ward }) {
   // The corridor lamp is still burning behind the frosted light over the door.
   batch.add('glassLit', new T.PlaneGeometry(.66, .3), { p: [-.9, 1.98, Z1 - .09], r: [0, PI, 0], tint: new T.Color(.6, .55, .48), keepUV: true });
   batch.add('brass', new T.SphereGeometry(.033, 10, 8), { p: [-.52, 1.05, Z1 - .11] });
-}
-
-function rainWindow(kit, batch, group, time) {
-  const x = 1.1, y = 1.775, w = 1.7, h = 1.55;
-  for (const dx of [-w / 2 + .035, 0, w / 2 - .035]) batch.add('walnut', box(.07, h, .1), { p: [x + dx, y, Z0 - .06] });
-  for (const dy of [-h / 2 + .035, .22, h / 2 - .035]) batch.add('walnut', box(w, .06, .1), { p: [x, y + dy, Z0 - .06] });
-  batch.add('walnut', round(w + .2, .07, .3), { p: [x, 1.0, Z0 + .03], tint: 0xd0c0b0 });
-  batch.add('walnut', box(w + .16, .09, .05), { p: [x, y + h / 2 + .03, Z0 + .02] });
-  // One cracked pane held with gummed paper.
-  batch.add('linen', box(.3, .22, .003), { p: [x - .55, 1.3, Z0 - .076], r: [0, 0, .09], tint: 0x8a7050 });
-  for (const [px, py, len, a] of [[-.4, 1.46, .34, .8], [-.33, 1.55, .2, -.5], [-.52, 1.47, .18, 1.5]]) batch.add('enamel', box(len, .003, .002), { p: [x + px, py, Z0 - .074], r: [0, 0, a] });
-  batch.add('brass', box(.02, .12, .02), { p: [x + .06, 1.55, Z0 - .005] });
-
-  // The drowned port outside: overcast, roofs, cranes, a few late windows.
-  const skyline = kit.own(L.canvasTexture(512, 480, (g, W, H) => {
-    const s = rng(31);
-    const up = g.createLinearGradient(0, 0, 0, H);
-    up.addColorStop(0, '#2c3a47'); up.addColorStop(.6, '#66737c'); up.addColorStop(1, '#3a4249');
-    g.fillStyle = up; g.fillRect(0, 0, W, H);
-    for (const [base, color] of /** @type {[number, string][]} */ ([[300, '#2e383f'], [345, '#1b2227'], [400, '#0e1215']])) {
-      g.fillStyle = color;
-      for (let px = -20; px < W;) {
-        const bw = 34 + s() * 70, top = base - s() * 75;
-        g.beginPath(); g.moveTo(px, H); g.lineTo(px, top); g.lineTo(px + bw / 2, top - 8 - s() * 26); g.lineTo(px + bw, top); g.lineTo(px + bw, H); g.fill();
-        if (s() < .6) for (const dx of [.62, .76]) g.fillRect(px + bw * dx, top - 30 - s() * 12, 6, 40);
-        g.fillStyle = 'rgba(150,170,185,.12)';
-        g.fillRect(px, top, bw, 2);
-        for (let wy = top + 9; wy < H - 20; wy += 17) for (let wx = px + 6; wx < px + bw - 8; wx += 12) if (s() < .7) g.fillRect(wx, wy, 5, 8);
-        g.fillStyle = color;
-        px += bw + s() * 6;
-      }
-    }
-    g.strokeStyle = '#141a1f'; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(90, 330); g.lineTo(100, 90); g.lineTo(110, 330); g.moveTo(100, 95); g.lineTo(235, 150); g.stroke();
-    for (let i = 0; i < 22; i++) {
-      g.fillStyle = s() < .8 ? '#c48a42' : '#8fa8b0';
-      g.fillRect(s() * W, 320 + s() * 120, 4, 7);
-    }
-    // Black water with the windows' streaks in it.
-    g.fillStyle = '#0a1014'; g.fillRect(0, 440, W, 40);
-  }));
-  const outside = kit.own(new T.MeshBasicMaterial({ map: skyline, fog: false, color: new T.Color(.55, .75, 1.1) }));
-  const port = new T.Mesh(kit.own(new T.PlaneGeometry(2.9, 2.7)), outside);
-  port.position.set(x + .15, y, Z0 - .62);
-  group.add(port);
-
-  // Standing beads and slow runs on the glass.
-  const glass = new T.Mesh(kit.own(new T.PlaneGeometry(w, h)), kit.own(new T.ShaderMaterial({
-    name: 'rain glass', transparent: true, depthWrite: false, uniforms: { wetTime: time },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform float wetTime; varying vec2 vUv;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-      void main(){
-        vec2 m = vUv * vec2(${w.toFixed(2)}, ${h.toFixed(2)});
-        float glint = 0., shade = 0.;
-        for (int k = 0; k < 2; k++) {
-          vec2 q = m * (k == 0 ? 34. : 71.), c = floor(q);
-          vec2 d = fract(q) - .5 - (vec2(h(c), h(c + 7.)) - .5) * .55;
-          float r = .1 + .2 * h(c + 3.), body = step(.66, h(c + 11.)) * smoothstep(r, r * .7, length(d * vec2(1.3, 1.)));
-          glint += body * smoothstep(.02, -.22, d.y + abs(d.x) * .5) * (.4 + h(c));
-          shade += body;
-        }
-        float lane = floor(m.x * 22.), x = fract(m.x * 22.) - .5 + sin(m.y * 17. + lane) * .12;
-        float head = fract(m.y * .55 + wetTime * (.05 + .18 * h(vec2(lane, 2.))) + h(vec2(lane, 9.)));
-        float run = step(.68, h(vec2(lane, 5.))) * smoothstep(.13, .02, abs(x)) * pow(head, 7.);
-        gl_FragColor = vec4(vec3(.5, .62, .72) * (glint + run * .7) * .45, clamp(.04 + shade * .22 + glint * .3 + run * .35, 0., .8));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  })));
-  glass.position.set(x, y, Z0 - .09);
-  glass.renderOrder = 4;
-  glass.raycast = () => {};
-  group.add(glass);
-  return { outside, glass };
 }
 
 // Her office's back wall: floor to ceiling glass, and nine metres down the city she drowned.

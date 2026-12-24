@@ -221,11 +221,11 @@ void main(){
   // one candle in wet air: brightest behind the pane nearest it, gone to bottle green at the far ends
   float d = length((world - candle)*vec3(.25, 1., .72));
   float flick = 1. + .06*sin(time*11.)*sin(time*4.3) + .03*sin(time*23.);
-  float light = (.08 + 1.35/(1. + d*d*.26))*flick*mix(1., 1.5, woken);
+  float light = (.14 + 1.9/(1. + d*d*.2))*flick*mix(1., 1.4, woken);
   vec3 glass = mix(vec3(.01, .085, .06), vec3(.07, .56, .24), clamp(light, 0., 1.));
   glass = mix(glass, vec3(.6, 1., .5), clamp(light - .9, 0., 1.)*.5);
   vec3 colour = glass*light*(.72 + .5*fogged);
-  colour *= 1. - .93*smoothstep(.0, .55, shadow)*(1. - .3*woman);
+  colour *= 1. - .84*smoothstep(.0, .65, shadow)*(1. - .3*woman);
   float press = near_.g;
   colour *= 1. - .93*press*(.75 + .25*clear);
   colour *= 1. - .8*woman*(1. - .4*fogged);
@@ -235,7 +235,7 @@ void main(){
   // the candle itself: a flame, and the warm ball of mist round it that everything else is lit from
   float ray = length(cross(candle - cameraPosition, view));
   float flame = length(cross(candle - cameraPosition, view)*vec3(1., .5, 1.));
-  colour += (vec3(3.4, 2.1, .8)*exp(-flame*flame*160.) + vec3(.9, .5, .13)*exp(-ray*ray*5.) + vec3(.2, .16, .02)*exp(-ray*ray*.6))*flick*(1. - side)*mix(1., 1.6, woken)*(1. - .55*press);
+  colour += (vec3(3.4, 2.1, .8)*exp(-flame*flame*160.) + vec3(.9, .5, .13)*exp(-ray*ray*3.) + vec3(.26, .22, .03)*exp(-ray*ray*.4))*flick*(1. - side)*mix(1., 1.6, woken)*(1. - .55*press);
   // grime in the corners and lime along the foot
   vec2 pane = vec2(fract(f.x/.7333), fract(f.y/1.1));
   vec2 edge = min(pane, 1. - pane)*vec2(.7333, 1.1);

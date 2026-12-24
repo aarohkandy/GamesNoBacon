@@ -125,9 +125,9 @@
   justify-content: center;
   align-items: center;
   gap: .58em;
-  padding: .75em .55em;
+  padding: .55em .55em;
   width: 88%;
-  min-height: 32px;
+  min-height: 3.6em;
   background:
     repeating-linear-gradient(0deg, transparent 0 1.5px, #47240010 1.6px 2px),
     linear-gradient(108deg, #9e7847, #dcc294 27%, #f2d9a3 52%, #bd965e 96%);
@@ -137,11 +137,14 @@
   letter-spacing: .045em;
   color: #241e16;
   text-transform: uppercase;
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   text-shadow: 0 1px 0 #ffeac27d;
 }
-.as-plate b { font: inherit; opacity: .78; margin-right: .22em }
+.as-plate b { flex: none; font: inherit; opacity: .78; margin-right: .22em }
 .as-bulb {
+  flex: none;
   width: .78em;
   height: .78em;
   background: radial-gradient(circle at 35% 20%, #fff6ca7f 4%, #593017 28%, #251b10 80%);
@@ -339,7 +342,7 @@
   .as-assembly h2 { font-size: 30px }
   .as-assembly .as-guide { margin: 4px 0 13px; font-size: 13px }
   .as-bank { top: 10% }
-  .as-plate { padding: 5px 3px; min-height: 24px }
+  .as-plate { padding: 4px 3px; min-height: 3.2em; line-height: 1.2 }
   .as-bank .as-port { gap: 8px }
   .as-trim { inset: 6px }
   .as-trim i { width: 9px }

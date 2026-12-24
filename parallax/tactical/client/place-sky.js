@@ -223,11 +223,18 @@ void main(){
   if ((part > 1.5 && part < 2.5 && r < .07) || (part > .5 && part < 1.5 && h21(vec2(floor(angle*14.), 8.)) < .09)) discard;
   vec3 air = clearSky(d);
   float panel = h21(vec2(floor(angle*360./6.28318), floor(part) + 2.));
-  vec3 c = mix(zenith, horizon, .15)*(.2 + .3*panel);
+  // Plates, seams and open bays, so it reads as something bolted together and not a drawn arc.
+  float seam = step(.9, fract(angle*180./3.14159*.5)) + step(.8, fract(angle*97.))*step(.6, h21(vec2(seg, 3.)));
+  float bay = step(.82, h21(vec2(floor(angle*720./6.28318), floor(part)*7.)));
+  vec3 c = mix(zenith, horizon, .15)*(.12 + .45*panel)*(1. - .4*bay);
   vec3 nn = normalize(n);
-  float facing = pow(max(dot(nn, glowDir), 0.), 1.4);
+  if (dot(nn, d) > 0.) nn = -nn;
+  // Lit from one side: the glow, taken round far enough that the faces turned to us can catch it.
+  vec3 key = normalize(cross(vec3(0., 1., 0.), glowDir)*.8 + vec3(0., .25, 0.) - d*.35 + glowDir*.3);
+  float facing = pow(max(dot(nn, key), 0.), 2.);
   float rim = pow(1. - abs(dot(nn, d)), 3.);
-  c += edge*(facing*(.34 + .28*panel) + rim*.1*max(dot(d, glowDir), 0.) + face*abs(dot(nn, d))*(.2 + .8*panel*panel));
+  c += edge*(facing*(.16 + .5*panel)*(1. - .7*bay) + rim*(.05 + .12*max(dot(d, glowDir), 0.)) + face*abs(dot(nn, d))*(.2 + .8*panel*panel));
+  c *= 1. - .45*min(seam, 1.);
   c += flash*vec3(.2, .23, .3);
   // Air in front of it: thickest at its feet.
   float h = clamp(haze + (1. - smoothstep(.0, .2, d.y))*.55, 0., .97);

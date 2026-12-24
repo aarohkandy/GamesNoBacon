@@ -1423,15 +1423,9 @@ function buildColumn(scene, puffs) {
     ridge.add(lump(.06 + hash(i + 2) * .09).scale(1.2, .5, 1.2), rime, Math.cos(a) * r, .01, Math.sin(a) * r, 0, hash(i + 3) * 6, 0)
   }
   ice.mesh.add(ridge.group('ice ridge'))
-  // One picture of the lit windows around the yard, taken when the ice first shows, is what it reflects.
-  const around = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
-  const eye = new THREE.CubeCamera(.1, 90, around)
-  eye.position.set(zone.x, .45, zone.z)
-  const capture = (renderer, world) => {
-    eye.update(renderer, world)
-    ice.mesh.material.envMap = around.texture
-    ice.mesh.material.needsUpdate = true
-  }
+  // It reflects the valley picture the whole map is lit by. A picture of its own, of the lit windows round
+  // the yard, made every material compile a second time at load.
+  if (scene.environment) ice.mesh.material.envMap = scene.environment
   ice.mesh.position.set(zone.x, .055, zone.z)
   ice.mesh.name = 'Change / ice'
   scene.add(ice.mesh)
@@ -1450,7 +1444,6 @@ function buildColumn(scene, puffs) {
     }
     if (open && age < 4 && dt && Math.random() < dt * 6) puffs.puff(-4, 2.6, -8, 1, 0xdbe8f4, 1.3, 1.4, 2, .35)
   }
-  update.capture = capture
   return update
 }
 
@@ -1710,12 +1703,6 @@ export function buildCityChanges(scene, map = 'storm') {
     sparks.step(dt)
     puffs.step(dt)
     return night ? !!(mask & night) : fuse >= 0 && age(fuse) > .15
-  }
-  // Behind the loading screen, with the city still whole: whatever needs a picture of it takes one now.
-  update.capture = (renderer, camera) => {
-    if (!parts.column?.capture) return
-    update(null, 0, camera)
-    parts.column.capture(renderer, scene)
   }
   return update
 }

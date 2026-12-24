@@ -56,7 +56,7 @@ export function createRing(shared) {
         float own=.6+.4*mHash(vec2(floor(a/3.14159*90.), floor(out_/8.)));
         float face=max(m.z,0.);
         vec3 gold=vec3(1.,.55,.18)*own*(.34+face*.3+pane*2.4) + vec3(1.,.82,.5)*front*3.;
-        c += gold*on*mix(1.,.5,dawn);
+        c += gold*on*mix(1.,.65,dawn);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

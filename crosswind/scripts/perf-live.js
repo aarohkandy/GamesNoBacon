@@ -45,6 +45,8 @@ const swap = overlay && { name: 'overlay', enforce: 'pre', load(id) {
 } }
 // A software renderer (the servers) proves the flow only; it is told to wait longer.
 const slow = mac ? 1 : 10
+// A server only proves the flow: its software graphics get a quarter of the picture so the run can end.
+const WIDE = mac ? 1920 : 960, HIGH = mac ? 1080 : 540
 
 const { SourceMapConsumer } = createRequire(import.meta.url)('source-map-js')
 
@@ -141,7 +143,7 @@ async function match(page, arena) {
   const turn = (dyaw, dpitch = 0) => page.evaluate(([x, y]) => { document.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y })) }, [-dyaw / .00208, -dpitch / .00208])
   const lookAt = (x, z) => { const want = Math.atan2(-(x - me().x), -(z - me().z)), d = want - me().yaw; return turn(Math.atan2(Math.sin(d), Math.cos(d))) }
   const spin = async () => { for (let i = 0; i < 8; i++) { await turn(Math.PI / 4); await wait(150) } }
-  const shoot = async () => { await page.mouse.move(960, 540); await page.mouse.down(); await wait(300); await page.mouse.up(); await wait(150) }
+  const shoot = async () => { await page.mouse.move(WIDE / 2, HIGH / 2); await page.mouse.down(); await wait(300); await page.mouse.up(); await wait(150) }
   const give = id => { const gear = GEAR[id]; me().inventory[id] = { ammo: gear.mag, reserve: gear.reserve, bloom: 0 }; Object.assign(me(), { gun: id, ammo: gear.mag, reserve: gear.reserve, reload: 0, cooldown: 0 }) }
   const join = async label => {
     await tag(label)
@@ -307,7 +309,7 @@ try {
   })
   for (const arena of arenas) {
     const load = loadavg()[0]
-    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+    const context = await browser.newContext({ viewport: { width: WIDE, height: HIGH }, deviceScaleFactor: 1 })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', err => errors.push(err.message))

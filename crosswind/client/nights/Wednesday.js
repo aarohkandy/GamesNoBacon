@@ -1,7 +1,7 @@
 // Wednesday, "Lamplighters": the company's barrage balloon is moored far too low and has snagged
 // between the roofs, a giant silver belly on top of the avenue. Twenty-two metres of doped fabric,
 // three fat fins against the east roofs, four mooring cables, a basket with a lamp that drifts over
-// Clock Court, one red lamp under the flank, and the stars of a clear night. Lowest point 10 m.
+// Clock Court, one red lamp under the flank, and the stars of a clear night. Lowest point 11 m.
 // Owner: landmarks. PLACES.md has the plan.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -10,12 +10,12 @@ import { avenueLit } from '../lamps.js'
 import { perches, strew } from '../nights.js'
 
 // A clear cold night: moon, knee mist, no rain, and gas mantles on the avenue.
-export const row = { fog: [0x131c38, 18, 130], sky: [0x070b1c, 0x283866], key: [0x9db6e8, .9, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0 }
+export const row = { fog: [0x151a44, 18, 130], sky: [0x0c0a2c, 0x3a3478], key: [0xb4c4ff, 1.15, [-20, 50, 10]], lampTint: 0xd6e29a, rain: 0, fires: ['off', 'off', true] }
 
 // Over the avenue, nose south-west, fins north-east against the east roofs.
-const HOME = new THREE.Vector3(1, 16.5, -6), SCALE = 1.375, HEADING = .58
+const HOME = new THREE.Vector3(1.5, 18, -6), SCALE = 1.375, HEADING = .58
 const LENGTH = 16, GIRTH = 6
-const BASKET = new THREE.Vector3(1, 10.9, -6)
+const BASKET = new THREE.Vector3(1.5, 12.4, -6)
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 
 // Gores, hoop seams, patches, and the dirt that runs down to the belly. u goes round, w nose to tail.

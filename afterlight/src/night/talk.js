@@ -94,6 +94,8 @@ export function createTalk(ctx, {voss = true} = {}) {
   });
   ctx.listen(window, 'keydown', e => {
     if (e.code !== 'Space' || key.hidden || e.metaKey || e.ctrlKey) return;
+    // on a card (Tab, or a controller's cursor) it takes the card instead
+    if (/** @type {Element} */ (e.target)?.closest?.('.talk-cards')) return;
     e.preventDefault(); // play.js sees this and does not skip the line being said
     if (!e.repeat) press('space');
   }, true);

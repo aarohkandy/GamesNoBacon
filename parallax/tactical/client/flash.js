@@ -106,11 +106,11 @@ export function retroShader(shader, maskGLSL = '1.0') {
 
 // How each throw looks: seconds its light lasts, its strength, half-angle (radians), how far it runs (m).
 const KINDS = {
-  spark: { life: .45, peak: 5, angle: .42, reach: 12 },
-  lance: { life: 1.05, peak: 16, angle: .15, reach: 36 },
-  full: { life: 1.15, peak: 12, angle: .72, reach: 42 },
-  big: { life: 1.05, peak: 11, angle: 1.2, reach: 34 },
-  other: { life: .7, peak: 6, angle: .6, reach: 24 }
+  spark: { life: .45, peak: 10, angle: .42, reach: 12 },
+  lance: { life: 1.05, peak: 46, angle: .15, reach: 36 },
+  full: { life: 1.15, peak: 32, angle: .72, reach: 42 },
+  big: { life: 1.05, peak: 26, angle: 1.2, reach: 34 },
+  other: { life: .7, peak: 12, angle: .6, reach: 24 }
 }
 // linear colour of the light as it dies: warm white, amber, ember
 const RAMP = [[0, 1, .84, .64], [.35, 1, .74, .46], [.7, 1, .5, .2], [1, .75, .22, .05]]
@@ -358,7 +358,7 @@ export function createFlash(scene, overlay) {
     // the palm: white hot for a frame or two, gone by a tenth of a second
     level = !alive ? 0 : gain * (age < .05 ? 1 : Math.exp(-(age - .05) / .025))
     // what the street remembers for a moment (lampLit reads this, and rolls bright walls off by it)
-    const after = alive ? Math.exp(-age / .2) * gain * (shape === KINDS.spark ? .12 : shape === KINDS.lance ? .2 : .34) : 0
+    const after = alive ? Math.exp(-age / .2) * gain * (shape === KINDS.spark ? .03 : shape === KINDS.lance ? .05 : .09) : 0
     burstLight.burst.value.set(tone.r * after, tone.g * after, tone.b * after, age * FRONT_SPEED)
     burstLight.burstAt.value.copy(from)
 
@@ -386,16 +386,18 @@ export function createFlash(scene, overlay) {
       glow.color.setRGB(1, .62, .28)
       glow.intensity = fist * .004
       glow.position.copy(ember.at)
+      // deep in the fist, so the fingers hide all but what leaks between them
       core.position.copy(ember.at)
-      core.scale.setScalar(.004 + .007 * fist)
-      core.material.uniforms.tone.value.setRGB(1, .62, .24).multiplyScalar(3.4 * fist)
+      core.position.z -= .016
+      core.scale.setScalar(.003 + .004 * fist)
+      core.material.uniforms.tone.value.setRGB(1, .62, .24).multiplyScalar(2.6 * fist)
     }
     core.visible = bright || fist > .02
 
     ember.flash = own ? level : 0
     // tape blazes as the light leaves, and again for whoever it reaches late
     retro.retroPower.value = Math.max(level * 1.2, ember.tape)
-    retro.retroNear.value = Math.max(level, after)
+    retro.retroNear.value = Math.max(level, alive ? Math.exp(-age / .3) * gain * .18 : 0)
     // the eye keeps what the palm did
     if (burnAt >= 0 && age >= burnAt) { burn = reduced ? .05 : .16; burnAt = -1 }
 
@@ -453,14 +455,15 @@ export function createFlash(scene, overlay) {
         // drawn behind the loading screen (render.warm draws at dt 0)
         core.visible = true
       }
-      // After your own burst the night is blacker than before, then the street comes back over a second.
-      const dark = own && full && shape !== KINDS.spark && !reduced
-        ? THREE.MathUtils.smoothstep(age, .5, .75) * (1 - THREE.MathUtils.smoothstep(age, .85, 1.6)) : 0
+      // The eye stops down as the palm fires, so the band stands out and the street behind it falls to dark;
+      // then the night comes back over a second.
+      const dark = own && full && !reduced
+        ? THREE.MathUtils.smoothstep(age, 0, .07) * (1 - THREE.MathUtils.smoothstep(age, .6, 1.5)) * (shape === KINDS.spark ? .35 : 1) : 0
       if (renderer?.toneMappingExposure) {
         // someone else may set the exposure (a new map): take theirs as the base
         if (renderer.toneMappingExposure !== dimmed) exposure = renderer.toneMappingExposure
         const flicker = gutter * (.3 + .12 * Math.sin(gutter * 41) * Math.sin(gutter * 17))
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .18 * dark - flicker)
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .45 * dark - flicker)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * Math.max(gathered(charge), ember.boost)) * (1 - .3 * ember.flash)

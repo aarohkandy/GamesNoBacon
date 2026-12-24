@@ -99,7 +99,7 @@ export function paintLodgeRooms(g, tile, block, polygon) {
   })
 }
 
-// One opaque pass for the whole district. The reflected ridges are analytic
+// One opaque pass for the whole district. The reflected evening is analytic
 // so the windows need neither a secondary scene render nor a cube map.
 export function lodgeGlass(atlas) {
   return new THREE.ShaderMaterial({
@@ -154,11 +154,10 @@ export function lodgeGlass(atlas) {
         vec2 p = .5+(local-.5)*vec2(.55,.74)-clamp(offset*vec2(.17,.21),vec2(-.218,-.12),vec2(.218,.12));
         vec3 interior = texture2D(sheet,origin+span*p).rgb;
         vec3 ray=reflect(-eye,n);
-        float az = atan(ray.x,ray.z);
-        float skyline = .185+.063*sin(az*11.)+.04*sin(az*28.)+.022*sin(az*57.);
-        float outline = ray.y-skyline;
-        vec3 ambient = mix(vec3(.035,.075,.125),vec3(.34,.45,.62),smoothstep(-.046,.015,outline));
-        ambient = mix(ambient,vec3(.06,.15,.3),smoothstep(.06,.71,outline));
+        // The glass gives back the evening as a soft band and no shapes: nothing painted.
+        float outline = ray.y - .11;
+        vec3 ambient = mix(vec3(.045,.07,.12),vec3(.34,.42,.6),smoothstep(-.2,.07,outline));
+        ambient = mix(ambient,vec3(.06,.15,.3),smoothstep(.02,.71,outline));
         ambient = mix(vec3(.22,.29,.4),ambient,smoothstep(-.31,-.08,ray.y));
         float gleam=pow(max(0.,dot(ray,normalize(sunPosition))),235.);
         float fresnel=.1+.62*pow(1.-facing,3.);

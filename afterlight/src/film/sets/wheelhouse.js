@@ -138,7 +138,6 @@ export default async function wheelhouse(kit) {
   // Caged lamp under the deckhead, off to starboard so it rakes across faces.
   batch.add('iron', cyl(.1, .12, .04, 16), { p: [.95, HEIGHT - .11, -.95] });
   rod(batch, 'iron', [.95, HEIGHT - .1, -.95], [.95, 2.16, -.95], .012);
-  const ceiling = L.lantern(kit, batch, group, [.95, 2.01, -.95], { power: .001, distance: 6, size: .9 }); // dark: this is the room of an instrument
   // A shaded lamp on a bracket over the chart: a warm pool on the paper, the shade keeping it off the deckhead.
   const chartLamp = L.lantern(kit, batch, group, [-1.22, 1.5, .5], { power: 4, distance: 4, size: .45 });
   chartLamp.light.color.set(0xffa04a);
@@ -156,8 +155,8 @@ export default async function wheelhouse(kit) {
   kit.basic('dialGreen', { color: new T.Color(0x6dffb0).multiplyScalar(1.6) });
   batch.add('dialGreen', new T.PlaneGeometry(.2, .065), { p: [HW - .347, 1.07, .1], r: [0, -PI / 2, 0] });
   // (2 cm off the baked spot, so its green reaches the walls live)
-  const dial = new T.PointLight(0x6dffb0, 5, 3, 2);
-  dial.position.set(HW - .54, 1.12, .12);
+  const dial = new T.PointLight(0x6dffb0, .45, 1.5, 2);
+  dial.position.set(HW - .62, 1.12, .12);
   group.add(dial);
   batch.build(group);
 
@@ -244,12 +243,13 @@ export default async function wheelhouse(kit) {
   const townAir = { color: new T.Color() };
   const city = createCity(kit, shore, {
     waterY: -3.92, seed: 21, fog: townAir, time, haze: 0,
-    arcs: [[0, -75, 130, 0], [-60, -10, 110, PI / 2], [58, -16, 90, -PI / 2], [0, 70, 110, PI],
-      [-55, -65, 45, PI / 4], [55, -62, 45, -PI / 4], [55, 55, 45, -3 * PI / 4], [-55, 55, 45, 3 * PI / 4]],
+    hill: -1, // one row, low: a band of roofs with the whole sky over it
+    arcs: [[0, -75, 130, 0, 1], [-60, -10, 110, PI / 2, 1], [58, -16, 90, -PI / 2, 1], [0, 70, 110, PI, 1],
+      [-55, -65, 45, PI / 4, 1], [55, -62, 45, -PI / 4, 1], [55, 55, 45, -3 * PI / 4, 1], [-55, 55, 45, 3 * PI / 4, 1]],
   });
 
   townAir.color.copy(fog.color).multiplyScalar(.22);
-  city.lights(.55);
+  city.lights(.35);
 
   group.add(new T.HemisphereLight(0x4a5a6e, 0x1a120c, .06));
   // Cold harbor light through the front glass.
@@ -262,7 +262,7 @@ export default async function wheelhouse(kit) {
   key.target.position.set(-.2, .7, -.55);
   group.add(key, key.target);
 
-  const practicals = [ceiling, chartLamp, ...ferryLamps];
+  const practicals = [chartLamp, ...ferryLamps];
   L.blockers(kit, group, [
     [.1, HEIGHT, HD * 2, -HW - .05, HEIGHT / 2, 0], [.1, HEIGHT, HD * 2, HW + .05, HEIGHT / 2, 0],
     [HW * 2, HEIGHT, .1, 0, HEIGHT / 2, -HD - .05], [HW * 2, HEIGHT, .1, 0, HEIGHT / 2, HD + .08],
@@ -272,8 +272,8 @@ export default async function wheelhouse(kit) {
   const lampSet = L.lampUniforms([{ p: [-9, -1.5, -66], power: 40 }, { p: [12, -1, -64], power: 30 }, { p: [-28, 0, -52], power: 26 }, { p: [34, -1, -12], power: 22 }, ...ferryLamps, { p: [-14, 1, -40], power: 16 }, { p: [18, 0, -34], power: 14 }, { p: [-30, 1, -10], power: 14 }]);
   const water = L.createWater(kit, { y: -3.92, time, lamps: lampSet, fog, swell: 1.3 });
   city.reflect(water);
-  const rain = L.createRain(kit, { time, lamps: lampSet, count: 2600, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
-  group.add(water, rain, L.createSky(kit, { low: 0x9dbcc6, high: 0x1e2e3a, glow: 0x223038 }));
+  const rain = L.createRain(kit, { time, lamps: lampSet, count: 1400, area: 18, floor: -3.9, dry: [-HW - .1, -.6, -HD - .1, HW + .1, HEIGHT + .2, HD + .1] });
+  group.add(water, rain, L.createSky(kit, { low: 0xc8dde4, high: 0x2a3e4c, glow: 0x2c3c46 }));
 
   // The chart lamp hangs at head height, and in the close shots its shade fills a quarter of the frame.
   // It is merged into meshes the baked light is keyed to, so it cannot be moved: its triangles are
@@ -372,7 +372,7 @@ export default async function wheelhouse(kit) {
 
   const made = {
     group, fog, time, practicals,
-    rig: { key: .12, rim: .3, look: .15 },
+    rig: { key: .12, rim: .3, look: .3 },
     oneShadow: true,
     beam,
     /** the ferry route: people asleep on the floor under blankets */
@@ -384,6 +384,14 @@ export default async function wheelhouse(kit) {
     tick: (t, _dt, camera) => {
       fold(camera);
       sweep(t);
+      // a camera on the radio itself (the insert, the tuner): green stays a hand's width round the dial, and the
+      // cabin lamp's warm edge falls on the wood and brass. Intensity, reach and aim only.
+      const off = camera.position.distanceTo(dial.position), atRadio = off < 1.45 || off < 2.3 && camera.position.y > 1.8;
+      dial.intensity = atRadio ? .1 : .45;
+      dial.distance = atRadio ? .55 : 1.5;
+      if (made.closeKey) made.closeKey.base = atRadio ? 2.2 : .9;
+      key.target.position.set(atRadio ? HW - .2 : -.2, atRadio ? .95 : .7, atRadio ? .15 : -.55);
+      key.target.updateMatrixWorld();
       townAir.color.copy(fog.color).multiplyScalar(.22); // follows first light
       // the bake's fill would grey the dark: this is a night cabin with two small lamps
       const gain = made.bake?.gain;

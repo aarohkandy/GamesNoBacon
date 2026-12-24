@@ -1,11 +1,13 @@
 // The Low Bell night market: wet setts, striped canvas stalls of fish and roots, the watchman's
 // booth, the locked turnstiles with the hill stairs behind them, and the fish slip on the right.
 // Mara and Sil stand at the origin. The camera side is +Z, the stairs -Z, the water +X.
-// flood(metres) lays a sheet of sea over the setts; 0 takes it away again.
+// The flood night: water stands on the setts by the story clock (clock, street-flood.js); flood(metres) sets a
+// floor under it; 0 leaves it to the clock.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
 import { createActor } from '../cast.js';
+import { marketCrowd } from './crowd.js';
 import { bakePools, catchLamps, lampGlass, lantern, puffs } from './market-light.js';
 import { sack, sign } from './quay.js';
 import { createCity } from './city.js';
@@ -14,6 +16,7 @@ import { stageMarket } from './market-stage.js';
 import { createBulbs } from './parts/bulbs.js';
 import { createHill } from './hill.js';
 import { createFishBeds } from './parts/fishbed.js';
+import { createStreetFlood } from './parts/street-flood.js';
 import { grille } from './parts/grille.js';
 import { moves } from '../moves.js';
 
@@ -272,12 +275,14 @@ export default async function market(kit) {
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-5, 4.4, -3.4, 4.5, .006], count: 200 });
   const skyDome = L.createSky(kit, { low: 0x17202b, high: 0x03060a });
   group.add(water, rain, splashes, skyDome);
+  // the water in the street: rings round the fish crates and the two posts by the gate
+  const street = createStreetFlood(kit, group, { rect: [-6.4, 8, -6, 6.4], pierced: [[-1.3, 2.3], [1.85, 1.85], [-2.9, -3.6], [1.66, -3.45]], time, lamps: lampSet, mirror, fog, models });
   const fill = { uSky: { value: new T.Color() }, uLamps: { value: 1 } };
   const night = new T.Color(0x3a5a78).multiplyScalar(.4); // next to nothing: every lit thing has a lamp that lights it
   fill.uSky.value.copy(night);
   for (const m of group.children) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
 
-  const people = await crowd(kit, group, r).catch(error => (console.warn('Afterlight market crowd missing', error), null));
+  const people = await crowd(kit, group, models, street).catch(error => (console.warn('Afterlight market crowd missing', error), null));
 
   // the story's signs, papers, props and walk-ons; before the pools so the lamps reach them too
   const stage = createStage(kit, group);
@@ -288,16 +293,26 @@ export default async function market(kit) {
   const mouths = people?.mouths ?? [];
   const air = puffs(kit, group, { steam: [[3.0, .98, -.3], [3.08, 1, -.92], [2.95, 1, -3.4]], mouths });
 
-  // The watchman has a face: he speaks, and the camera can go to him.
-  const watchman = await createActor('spare').catch(error => (console.warn('Afterlight watchman missing', error), null));
+  // The watchman stands behind his sill, his feet out of sight. On his own lines film.js casts a watchman and puts
+  // him on this spot (a 'walk-on' gives way to him); this one holds the booth whenever that one is not in the picture.
+  const watchman = await createActor('watchman').catch(error => (console.warn('Afterlight watchman missing', error), null));
+  const post = new T.Group();
+  post.name = 'walk-on';
+  post.position.set(watch.x, 0, watch.z);
+  group.add(post);
+  const herHead = V(.6, 1.55, .2);
   if (watchman) {
-    watchman.place(V(0, .36, -.14).applyMatrix4(booth), .32); // far enough back that his shins stay inside
-    watchman.play('sit');
-    watchman.update(.001, { still: true });
-    watchman.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
-    watchman.root.updateMatrixWorld(true);
-    watchman.root.traverse(o => { o.raycast = () => {}; });
-    group.add(watchman.root);
+    watchman.place(V(), .32);
+    // a hand either side of the coins (+x of the booth is his left)
+    for (const [hand, x] of [['left', .26], ['right', -.3]]) {
+      const sill = new T.Object3D();
+      sill.position.copy(V(x, 1.15, .5).applyMatrix4(booth));
+      group.add(sill);
+      watchman.person.reach(hand, sill, 1);
+    }
+    watchman.root.traverse(o => { o.raycast = () => {}; if (o.isMesh) o.castShadow = false; });
+    post.add(watchman.root);
+    for (let i = 0; i < 12; i++) watchman.update(.05, { look: herHead, mood: 'tension' });
   }
 
   const background = new T.Color(0x110f10);
@@ -315,7 +330,12 @@ export default async function market(kit) {
     green.intensity = 1.6 * on;
   };
 
-  stage.on(node => { gates.visible = !(folded.visible = GATES_OPEN.includes(node.id)); });
+  stage.on(node => {
+    gates.visible = !(folded.visible = GATES_OPEN.includes(node.id));
+    people?.mode(node.id);
+    // the one scene that has him down on the floor, over the chalk line
+    if (stage.anchors.watchman) stage.anchors.watchman.p = node.id === 'ferry-carts' ? [-.7, 0, -1.35] : watch.toArray();
+  });
   // hand-set shots marked `bare` are lit by the set's own lamps alone: the camera's portrait key and rim go out
   const path = new T.Line3(), near = V();
   const unlight = camera => {
@@ -329,8 +349,9 @@ export default async function market(kit) {
     }
   };
 
-  let tide = 0, flood = 0;
-  const level = () => { water.position.y = flood > 0 ? flood : WATER + tide; };
+  // the sea comes up the slip with it, and stays just under the setts
+  let tide = 0;
+  const level = () => { water.position.y = Math.min(-.04, WATER + tide + street.level * 4); };
 
   return {
     group, fog, time, practicals,
@@ -342,16 +363,25 @@ export default async function market(kit) {
     mirrors: [mirror],
     mirrorEvery: 2,
     lean: true, // film.js: dark lamps leave the shaders, and the set's lamp is the only shadow caster
-    hide: [water, rain, splashes, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|fish|ice|sign-)/.test(o.name))],
+    hide: [water, rain, splashes, street.mesh, ...group.children.filter(o => /^(cobble|coping|rope|rubber|burlap|fish|ice|sign-)/.test(o.name))],
     water(m) { tide = m; level(); },
-    flood(m = 0) { flood = m; level(); },
+    flood(m = 0) { street.flood(m); level(); },
+    clock(h) { street.clock(h); level(); },
     tick(t, dt, camera) {
       unlight(camera);
       hill.update(t);
+      street.tick(t, dt);
+      level();
+      splashes.position.y = street.level;
       people?.sway(t, dt);
       stage.tick(dt, camera);
       air.tick(t, camera);
-      watchman?.update(dt, { look: camera.position, mood: 'tension' });
+      const cast = group.parent?.children.find(o => o.name === 'watchman');
+      post.visible = !cast?.visible;
+      if (watchman && post.visible) {
+        watchman.root.visible = true;
+        watchman.update(dt, { look: herHead, mood: 'tension' });
+      }
     },
     write: stage.write,
     anchors: stage.merge({
@@ -529,47 +559,15 @@ function wall(batch, r, [x, y, z], turn, width, height, material, tint, share = 
 }
 
 // ---------- the crowd ----------
-// Townsfolk from the shared cast at distance detail; each keeps its own idle (cast.js).
-
-const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_4', 'townsfolk_5', 'townsfolk_6'];
-
-async function crowd(kit, group, r) {
-  const made = [], mouths = [];
-  let n = 0;
-  const put = (x, y, z, yaw, body, pose, extra = {}) => {
-    const size = extra.size ?? .95 + r() * .08;
-    made.push(createActor(FOLK[n++ % FOLK.length], { far: true }).then(actor => {
-      actor.place(V(x, y, z), yaw);
-      actor.root.scale.setScalar(size);
-      actor.root.traverse(o => { o.raycast = () => {}; });
-      actor.root.name = 'crowd';
-      group.add(actor.root);
-      if (extra.live) mouths.push({ head: actor.person.bones['Bip01 Head'], person: actor.root });
-    }).catch(error => console.warn('Afterlight crowd figure', error)));
-  };
-  // at the gates: two talking, a mother and child, a porter with his load, the rest craning at the stairs
-  put(-1.0, 0, -2.7, 1.25, 0, 'idle_heavy', { live: true });
-  put(-.45, 0, -2.45, -1.2, 1, 'idle_look', { live: true });
-  put(1.35, 0, -3.25, PI - .15, 3, 'rail', {  });
-  put(1.15, 0, -2.3, PI + .5, 1, 'idle_look', { live: true });
-  put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { size: .66, live: true });
-  put(-.4, 0, -3.3, PI - .5, 0, 'idle', {  });
-  put(2.3, 0, -2.6, PI + .8, 0, 'hold', {  });
-  // a pair over the fish, shoppers and a porter down the sides
-  put(-2.75, 0, -.35, -1.5, 1, 'idle', { live: true });
-  put(-2.8, 0, -1.6, -2.2, 0, 'idle_heavy', {});
-  put(2.7, 0, -1.3, 1.5, 3, 'idle_look', { live: true });
-  put(2.75, 0, -4.5, 2.2, 3, 'hold', {});
-  put(-3.0, 0, -5.2, .4, 3, 'idle', {});
+// Townsfolk from the shared cast, each with their own coat, head, load and business (crowd.js, crowd-plan.js).
+async function crowd(kit, group, models, street) {
+  const people = await marketCrowd(kit, group, models, street);
   // the boy on the slip who takes the line, in a pale apron
-  put(EDGE - .5, 0, .35, PI / 2 + .3, 3, 'idle_look', { size: .79 });
   const apron = new T.Mesh(kit.own(new T.PlaneGeometry(.26, .52)), kit.materials.cloth);
   apron.geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(apron.geometry.attributes.position.count * 3).fill(.6), 3));
   apron.position.set(EDGE - .5 + Math.sin(PI / 2 + .3) * .16, .66, .35 + Math.cos(PI / 2 + .3) * .16);
   apron.rotation.y = PI / 2 + .3;
   apron.raycast = () => {};
   group.add(apron);
-
-  await Promise.all(made);
-  return { mouths, sway() {} };
+  return people;
 }

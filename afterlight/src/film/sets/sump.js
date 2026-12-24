@@ -454,7 +454,8 @@ export default async function sump(kit) {
     thrown.intensity = on ? 7 : 0;
     glowing.value = on ? 1 : 0;
     lampSet.lampCol.value[practicals.length].setFromColor(new T.Color(GREEN)).multiplyScalar(on ? 1.6 : 0);
-    if (night) { hemi.intensity = on ? .1 : .22; lampTo(practicals[0], on ? .3 : 1); lampTo(near, on ? .6 : 1); }
+    // the two warm lamps on the right are low in every scene: the brick behind people must not out-shine them
+    if (night) { hemi.intensity = on ? .1 : .16; lampTo(practicals[0], .28); lampTo(practicals[2], .45); lampTo(near, on ? .6 : 1); }
     if (group.parent) group.parent.environmentIntensity = on ? .2 : .6;
     set.rig = on ? { key: .45, rim: .8 } : undefined;
   };

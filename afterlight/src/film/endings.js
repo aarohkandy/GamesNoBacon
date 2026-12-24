@@ -26,7 +26,7 @@ const rows = {
   'pump-seven': ['quay', 'day', .3, 'top', 'plate', 0xcfc8b6, 8, 'mara', false],
   'pump-stew': ['heights', 'first', 1.2, 'push', 'pot', 0x3d3a37, 1, 'mara teo', true],
   'pump-porter': ['heights', 'night', .9, 'crane', 'coin', 0xb08a48, 2, 'mara ines', true],
-  'pump-first': ['ward', 'night', .9, 'top', 'receiver', 0x1d1b1a, 1, 'mara', true],
+  'pump-first': ['sump', 'night', .9, 'top', 'receiver', 0x1d1b1a, 1, 'mara', true],
   'pump-cellar': ['heights', 'first', .2, 'door', 'blanket', 0x6d5a48, 1, 'mara teo', true],
   'pump-scales': ['office', 'day', .3, 'crane', 'eye', 0x3f9a62, 1, 'mara teo', true],
   'pump-ice': ['office', 'day', .8, 'push', 'paper', 0xe2ddcc, 3, 'mara teo', true],
@@ -44,7 +44,7 @@ const rows = {
   'pump-refusal': ['deck', 'first', 1.2, 'top', 'tag', 0xc9b98e, 1, 'mara sil', true],
   'pump-grove': ['deck', 'day', .9, 'push', 'treetub', 0x5d7040, 7, 'mara sil teo', true],
 
-  'spire-injunction': ['office', 'first', 0, 'crane', 'paper', 0xd9ceb0, 1, 'mara', true],
+  'spire-injunction': ['tower', 'first', 0, 'crane', 'paper', 0xd9ceb0, 1, 'mara', true],
   'spire-dismissed': ['heights', 'first', 1.2, 'low', 'book', 0x2f3a33, 1, 'mara', true],
   'spire-correction': ['quay', 'day', 0, 'push', 'paper', 0xe2ddcc, 1, 'mara teo', true],
   'spire-first-turn': ['sump', 'first', 0, 'crane', 'wheel', 0x7a3a2c, 1, 'mara teo', true],

@@ -64,3 +64,7 @@
   .satchel.examining .inspect-copy p {font-size:16px}
   .satchel.examining .inspection-actions {gap:10px 20px;margin-top:14px}
 }
+/* a choice has been made: the labels go, and the thing is watched into the bag */
+.satchel.taking .bag-frame,.satchel.taking::before {display:none}
+/* the two things that are a choice are marked brighter than the three that are only looked at */
+.object:is([data-object=pencil],[data-object=lamp]) .point {border-color:var(--gold);box-shadow:0 0 26px #ffb45899}

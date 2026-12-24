@@ -194,10 +194,11 @@ export async function theLines(ctx) {
     button.style.userSelect = 'none';
     ctx.root.append(button);
     button.hidden = true;
-    let down = false, auto = false, idle = 0;
+    let down = false, auto = false, idle = 0, tapped = false;
     // once you have left it to do itself it goes on by itself, until you take it again (reduced motion: a press each stretch)
-    const press = () => { if (!ctx.paused && !button.hidden) { down = true; idle = 0; auto = ctx.reducedMotion; } };
-    const release = () => { down = false; idle = 0; };
+    // a tap shorter than a frame still counts once
+    const press = () => { if (!ctx.paused && !button.hidden) { down = true; tapped = true; auto = ctx.reducedMotion; } };
+    const release = () => { down = false; };
     ctx.listen(button, 'pointerdown', e => { if (e.button === 0) press(); });
     ctx.listen(window, 'pointerup', release);
     ctx.listen(window, 'pointercancel', release);
@@ -211,7 +212,7 @@ export async function theLines(ctx) {
       button.textContent = label;
       if (button.hidden) { button.hidden = false; button.focus({preventScroll:true}); }
     };
-    const put = () => { button.hidden = true; down = false; if (ctx.reducedMotion) auto = false; idle = 0; };
+    const put = () => { button.hidden = true; down = false; tapped = false; if (ctx.reducedMotion) auto = false; idle = 0; };
     const slackSoon = () => ctx.prefs.timers === 'off' ? Infinity : ctx.prefs.timers === 'long' ? 2.4 : 1.2;
 
     /** One stretch of the haul, up to `stop` (0..1). The hold does itself after 14 idle seconds. */
@@ -219,11 +220,11 @@ export async function theLines(ctx) {
       let throwing = s.rope ? 0 : .55, was = false;
       offer(label);
       return until(ctx, dt => {
-        if (!down && !auto) {
-          idle += dt;
-          if (idle >= 14) auto = true;
-        }
-        const on = down || auto;
+        // only hauling counts as doing something: tapping at it still lets it do itself
+        if (down) idle = 0;
+        else if (!auto && (idle += dt) >= 14) auto = true;
+        const on = down || auto || tapped;
+        tapped = false;
         if (on && !was) { ctx.say('f7'); if (!s.rope) ctx.cue('lantern'); }
         was = on;
         button.toggleAttribute('data-down', on);
@@ -309,10 +310,8 @@ export async function theLines(ctx) {
         ctx.cue('splash');
         await ctx.wait(1.4);
         offer('Take his hands');
-        await until(ctx, dt => {
-          if (!down && !auto) { idle += dt; if (idle >= 14) auto = true; }
-          return down || auto;
-        });
+        tapped = false;
+        await until(ctx, dt => down || auto || tapped || (idle += dt) >= 14);
         put();
         ctx.say('f11');
         clasp = {k:0, lift:0, s};

@@ -9,8 +9,9 @@ import { perches, strew } from '../nights.js'
 // Cobalt snow night. `probe` scales the baked sky light, `land` the scenery that paints
 // its own. The moon stands behind the defenders, so the arches catch it.
 export const row = {
-  fog: [0x1c2c4c, 30, 260], sky: [0x0a1230, 0x3a5080], key: [0x8fb1d6, .6, [-30, 34, -26]],
-  probe: [.45, 0x6080c0], land: [.34, 0x90a0d0]
+  fog: [0x2a3a62, 40, 300], sky: [0x101c48, 0x6b7cae], key: [0x8fb1d6, 1.25, [-30, 24, -26]],
+  // The last of the sun, a rose line behind the ridge the light comes over.
+  glow: 0xb0708c, probe: [.8, 0x7488c8], land: [.46, 0x98a8d8]
 }
 
 const Z = 66, DECK = 36          // the viaduct's middle line and the track on it

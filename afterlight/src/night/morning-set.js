@@ -312,9 +312,17 @@ export function buildMorning({exposure = 1} = {}) {
   const spill = new T.PointLight(0xffc99a, 1.5 / exposure, 3.4, 2);
   spill.position.set(wx - .15, 1.5, .38);
   // the cold side of the room, very low: her back never goes to a hole
-  const cold = new T.PointLight(0x6f88ad, 1.1 / exposure, 5, 2);
-  cold.position.set(-1.5, 1.7, 1.8);
-  group.add(spill, cold);
+  const cold = new T.PointLight(0x6f88ad, .4 / exposure, 5, 2);
+  cold.position.set(-.9, 1.7, 2.2);
+  // the same sun, low through the panes onto the boards behind her feet: heels are read against it
+  const pool = new T.SpotLight(0xffc791, 9 / exposure, 6, .36, .8, 2);
+  pool.position.set(1.15, 1.45, .9);
+  pool.target.position.set(-.34, 0, .24);
+  pool.castShadow = true;
+  pool.shadow.mapSize.set(512, 512);
+  pool.shadow.bias = -.0003;
+  pool.map = sun.map;
+  group.add(spill, cold, pool, pool.target);
 
   const marks = {};
   MARKS.forEach((mark, i) => {
@@ -354,6 +362,7 @@ export function buildMorning({exposure = 1} = {}) {
     dispose() {
       group.removeFromParent();
       sun.shadow.dispose();
+      pool.shadow.dispose();
       for (const x of owned) x.dispose?.();
     },
   };

@@ -1,44 +1,47 @@
-// Stops 0 and 1: the Night Market, left in a hurry. A river of oranges runs down the lane from an
-// overturned barrow, under a few wet tarps, to the CLUB bulbs. Stop 2: the Relay Club forecourt, where
+// Stops 0 and 1: the Night Market, left in a hurry. A river of tangerines runs down the lane from a
+// tipped barrow under CLUB; your light runs down it and each fruit lights and stays lit. Stop 2: the Relay Club forecourt, where
 // a dead mirror ball turns the player's own light into a hundred moving spots over smoke, walls, ground
 // and people. Imports nothing from the game: everything comes through kit (ART-KIT.md).
 const TANGERINE = 0xff8a2a, COBALT = 0x3a6aff, GOLD = 0xffc65a, CLUB_WHITE = 0xffe2b0
 
 const market = {
-  word: 'welcome', map: 'ridge', rain: 2,
-  // Cobalt from the sky in every shadow, tangerine from what still burns. The street's own lamps are turned
-  // down to a dim amber so the walls fall away.
-  fill: [0.055, 0.105, 0.36], floor: [0.0012, 0.0016, 0.0045], litFill: [0.16, 0.17, 0.4], fog: 0x0c1234, litFog: 0x161428, density: .022,
-  tint: 0x4a2a1c,
-  rim: TANGERINE,
-  moon: { colour: 0x6c8cff, intensity: .55, dir: [-.33, .7, -.63] },
-  hands: { rim: 0xff8a20, rimDir: [-1, .15, -.3], fill: 0x2a50c8, fillLevel: .3 },
-  spot: { at: [20.9, 3.05, 7.3], to: [18.9, 0, 12.6], colour: 0xff9a48, intensity: 34, angle: .95, penumbra: .75 },
+  word: 'welcome', map: 'ridge', rain: 3,
+  // Electric cobalt on everything above; tangerine only on the ground.
+  sky: { zenith: 0x060b2a, horizon: 0x2346a8, glow: 0x5a80e0, glowDir: [-.17, .2, -.96], stars: 0, cloud: .8, scroll: 1.6 },
+  ring: { at: [-150, -30, -380], radius: 220, tilt: [0, .3, .2], edge: 0x5a80e0, gap: .35, haze: .6 },
+  fill: [0.045, 0.11, 0.4], floor: [0.001, 0.0018, 0.006], litFill: [0.16, 0.17, 0.4], fog: 0x0c1640, litFog: 0x161c38, density: .02,
+  tint: 0x241c30,
+  rim: 0x3a6aff,
+  moon: { colour: 0x4a7aff, intensity: .7, dir: [-.33, .7, -.63] },
+  hands: { rim: 0x5a86ff, rimDir: [-.3, 1, -.3], fill: 0xff7a14, fillLevel: .45 },
+  spot: { at: [20.6, 4.7, 3.4], to: [19.2, 0, 11.5], colour: 0x6a90ff, intensity: 70, angle: .8, penumbra: .7 },
   lamps: [
-    // The hurricane lamp that went over with the barrow: the river is lit from where it starts.
-    [20.7, 1.25, 8.6, 1.5, 7, 0xff9030],
-    [18.9, .85, 11.8, .32, 4, 0xff9030],
-    // The lamp someone left on the stall.
-    [17.2, 1.55, 12.5, .22, 3.5, 0xffc890],
-    // Sky light through the holes in the roof.
-    [17.6, 4.6, 8.0, 1.0, 8, COBALT],
-    [22.0, 3.0, 13.4, .8, 6, COBALT],
+    [18, 5, 8, 1.8, 10, 0x3a6aff],
+    // The pot left on its burner.
+    [17.25, 1.6, 12.9, .42, 4, 0xffd0a0],
+    // The barrow's hurricane lamp: the river starts lit.
+    [20.7, 1.2, 8.6, .9, 5, 0xff8a20],
+    [19.9, .6, 9.9, .4, 3, 0xff8a20, { wake: true }],
+    [19.1, .6, 11.3, .4, 3, 0xff8a20, { wake: true }],
+    [18.6, .6, 12.8, .4, 3, 0xff8a20, { wake: true }],
+    [18.4, .6, 14.4, .4, 3, 0xff8a20, { wake: true }],
+    [22.0, 3.0, 13.4, .5, 6, COBALT],
     // The second stop: a lantern over a stall, the sky between the roofs, one left burning beyond the crew.
-    [17.7, 2.15, .95, .8, 6, 0xff9030],
-    [15.6, 4.4, 3.0, .9, 8, COBALT],
-    [8.3, 2.75, 1.0, 1.3, 8, 0xff8a28],
-    [16.6, 3.8, -3.2, .7, 8, COBALT],
+    [17.7, 2.15, .95, .7, 6, 0xffc080],
+    [15.6, 4.4, 3.0, 1.1, 8, COBALT],
+    [8.3, 2.75, 1.0, 1.2, 8, 0xffa050],
+    [16.6, 3.8, -3.2, .8, 8, COBALT],
+    [11.8, 3.6, -3.0, 1.1, 8, COBALT],
     // The battery sign.
     [20.6, 3.0, 5.35, .4, 5, GOLD],
     [20.0, 3.3, 3.0, .8, 8, 0xffc084, { wake: true }],
-    [18.6, 3.2, 14.6, .45, 6, 0xffd6a8, { wake: true }],
   ],
-  steam: [[16.95, 1.15, 12.2, 1.3, .25, .45, .16, 1], [19.6, .1, 3.6, 1.8, 1.2, 1.4, .06, 0]],
+  steam: [[17.15, 1.15, 12.9, 1.5, .25, .5, .2, 0], [19.6, .1, 3.6, 1.8, 1.2, 1.4, .06, 0]],
 }
 
 const club = {
   word: 'welcome', map: 'ridge', rain: 0,
-  fill: [0.05, 0.028, 0.072], floor: [0.001, 0.0006, 0.0018], litFill: [0.13, 0.08, 0.15], fog: 0x140918, litFog: 0x1c0f1c, density: .024,
+  fill: [0.068, 0.038, 0.1], floor: [0.001, 0.0006, 0.0018], litFill: [0.13, 0.08, 0.15], fog: 0x140918, litFog: 0x1c0f1c, density: .024,
   tint: 0x1c0d18,
   rim: 0xb060a0,
   moon: { colour: 0x8a4a86, intensity: .18, dir: [.3, .7, .65] },
@@ -129,6 +132,26 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     return piece
   }
 
+  // Hung cloths of one kind become one draw, each keeping its own colour.
+  function stitch(pieces) {
+    const geometry = pile(), hang = []
+    for (const piece of pieces) {
+      piece.updateMatrix()
+      const g = piece.geometry.toNonIndexed().applyMatrix4(piece.matrix)
+      geometry.put(g, piece.material.color)
+      hang.push(...g.attributes.hang.array)
+      piece.removeFromParent()
+    }
+    const all = geometry.done()
+    all.setAttribute('hang', new T.Float32BufferAttribute(hang, 1))
+    const material = pieces[0].material
+    material.color.set(0xffffff)
+    material.vertexColors = true
+    const whole = new T.Mesh(all, material)
+    whole.receiveShadow = true
+    return whole
+  }
+
   // ---- The strung bulbs and the CLUB sign (they stand in the town) ----
   dress('relay-club', () => {
     for (const [z, y, x0, x1, sag] of [[7.7, 3.22, 16.8, 23.45, .28], [13.3, 3.45, 16.8, 23.45, .34]]) {
@@ -143,11 +166,11 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     }
     // Battery bulbs beside the passage: most still going, a few dead.
     const x = 20.6, y = 3.0, z = 4.9
-    box('planks', x, y, z - .08, 3.7, .98, .08, 0x241a14, .012)
-    for (const s of [-1, 1]) box('iron', x, y + s*.5, z - .06, 3.8, .06, .1, 0x3a3430, .01)
+    box('planks', x, y, z - .08, 4.15, 1.08, .08, 0x241a14, .012)
+    for (const s of [-1, 1]) box('iron', x, y + s*.55, z - .06, 4.25, .06, .1, 0x3a3430, .01)
     for (const s of [-1, 1]) rod('trim', [x + s*1.6, y + .5, z - .08], [x + s*1.35, 3.9, z - .08], .012, 0x777060, 4)
-    letters('CLUB', .15, (u, v) => glow(ball(.056, x + u, y + v, z, 1), 'relay-club',
-      rand() < .94 ? [2.9, 1.9, .8] : [.12, .07, .03], [3.6, 2.4, 1.1]))
+    letters('CLUB', .172, (u, v) => glow(ball(.06, x + u, y + v, z, 1), 'relay-club',
+      rand() < .93 ? [1.7, 1.1, .45] : [.1, .06, .025], [3.8, 2.6, 1.2]))
   })
 
   // ---- The Night Market's stalls, left as they were ----
@@ -180,10 +203,46 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       }
       for (let i = 0; i < 2; i++) box('planks', x + (rand() - .5)*.2, .2 + i*.33, z + (i ? -.1 : .15), .5, .3, .5, [wood, 0x6a5238][i], .02)
     }
-    // The lamp left burning on the near stall, and a little radio beside it.
-    add('trim', new T.CylinderGeometry(.09, .11, .06, 10).translate(17.15, .9, 12.55), 0x6a5a30)
-    add('trim', new T.ConeGeometry(.09, .09, 10).translate(17.15, 1.2, 12.55), 0x6a5a30)
-    glow(new T.CylinderGeometry(.05, .062, .2, 10).translate(17.15, 1.04, 12.55), 'relay-club', [2.6, 1.6, .7], [3, 2, 1])
+    // Striped awnings out from the wall, one torn loose at a corner.
+    for (const [z, len, y, drop, tint] of /** @type {[number, number, number, number, number][]} */ ([[12.4, 1.9, 2.55, 0, 0x22346a], [9.3, 1.8, 2.45, .3, 0x2a4a5a], [6.9, 1.4, 2.6, 0, 0x22346a]])) {
+      for (let i = 0; i < 9; i++) {
+        const g = new T.PlaneGeometry(.95, len/9, 6, 1).rotateX(-Math.PI/2), p = g.attributes.position
+        for (let k = 0; k < p.count; k++) {
+          const u = p.getX(k)/.95 + .5
+          p.setY(k, -.34*u - .07*Math.sin(u*Math.PI) - drop*u*i/9)
+        }
+        g.computeVertexNormals()
+        add('tarp', g.translate(17.22, y, z - len/2 + (i + .5)*len/9), i % 2 ? 0x8a8c94 : tint)
+        add('tarp', new T.PlaneGeometry(len/9, .16 + .05*(i % 2)).rotateY(Math.PI/2).translate(17.695, y - .43 - drop*i/9, z - len/2 + (i + .5)*len/9), i % 2 ? 0x8a8c94 : tint)
+      }
+    }
+    // What still hangs from the ridges: pans, bundles, a coat somebody did not stop for.
+    for (const [x, from, to] of [[16.95, 6.2, 13.4], [23.15, 11.0, 14.4]]) {
+      for (let z = from; z < to; z += .34 + rand()*.3) {
+        const y = 2.0 - rand()*.3, kind = rand()
+        rod('trim', [x, 2.42, z], [x, y, z], .004, 0x6a5a3c, 3)
+        if (kind < .4) {
+          add('iron', new T.CylinderGeometry(.11 + rand()*.05, .09, .06, 12).rotateZ(Math.PI/2).translate(x, y - .12, z), [0x6a6660, 0x8a5a30][rand()*2 | 0])
+          rod('iron', [x, y - .02, z], [x, y - .14, z], .012, 0x4a4540, 4)
+        } else if (kind < .75) for (let k = 0; k < 7; k++) add('cover', new T.IcosahedronGeometry(.045 + rand()*.02, 1).translate(x + (rand() - .5)*.09, y - .05 - k*.055, z + (rand() - .5)*.09), [0xb8a078, 0x8a3420, 0x7a6a30][(z*3 | 0) % 3])
+        else box('tarp', x, y - .28, z, .06, .55 + rand()*.2, .26, [0x3a3a30, 0x5a2a20, 0x28344a][rand()*3 | 0], .025)
+      }
+    }
+    // Bills pasted and torn on the near wall.
+    for (let i = 0; i < 40; i++) {
+      const w = .18 + rand()*.26, h = .24 + rand()*.36
+      add('cover', new T.PlaneGeometry(w, h).rotateY(Math.PI/2).rotateX((rand() - .5)*.14).translate(16.86 + i*.0005, .55 + rand()*rand()*1.6, 5.9 + rand()*7.6), [0x8a7a5a, 0x7a3424, 0x2c4a6a, 0x9a8e74, 0x6a6458, 0xa8641c][i % 6])
+    }
+    // A pot left boiling on its little blue burner.
+    add('iron', new T.CylinderGeometry(.13, .14, .07, 14).translate(17.15, .9, 12.9), 0x3a3a3e)
+    glow(new T.TorusGeometry(.085, .016, 6, 18).rotateX(Math.PI/2).translate(17.15, .945, 12.9), 'relay-club', [.25, .7, 3], [.25, .7, 3])
+    add('iron', new T.CylinderGeometry(.17, .15, .2, 18).translate(17.15, 1.07, 12.9), 0x9a9a96)
+    add('trim', new T.TorusGeometry(.17, .014, 6, 20).rotateX(Math.PI/2).translate(17.15, 1.17, 12.9), 0xaaaaa4)
+    for (const s of [-1, 1]) box('iron', 17.15, 1.12, 12.9 + s*.2, .04, .03, .09, 0x2a2624, .008)
+    // A child's red shoe.
+    add('cover', new T.SphereGeometry(.055, 10, 8).scale(2, .8, 1).rotateY(.7).translate(18.15, .045, 12.05), 0xc01418)
+    add('cover', new T.SphereGeometry(.05, 10, 8).scale(1, 1.1, 1).translate(18.09, .065, 12.1), 0xa01014)
+    add('trim', new T.TorusGeometry(.03, .007, 6, 10).rotateX(Math.PI/2).translate(18.085, .12, 12.105), 0xd8d0c0)
     box('planks', 17.3, .99, 11.95, .14, .2, .34, 0x2a2624, .02)
     glow(new T.BoxGeometry(.006, .03, .14).translate(17.375, 1.03, 11.93), 'relay-club', [.3, 1.1, .7], [.3, 1.1, .7])
     rod('trim', [17.3, 1.09, 11.82], [17.22, 1.55, 11.7], .005, 0x999999, 3)
@@ -196,11 +255,12 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       part('planks', new T.BoxGeometry(.07, .26, 1.6).translate(s*.5, .16, 0), dark)
       part('planks', new T.BoxGeometry(1.05, .26, .07).translate(0, .16, s*.78), dark)
       part('planks', new T.BoxGeometry(.06, .06, .75).translate(s*.4, 0, 1.15), wood)
+      if (s > 0) continue
       part('iron', new T.TorusGeometry(.42, .035, 6, 24).rotateY(Math.PI/2).translate(s*.6, -.3, -.25), 0x2a2420)
       for (let i = 0; i < 6; i++) part('planks', new T.BoxGeometry(.03, .8, .045).rotateX(i*Math.PI/6).translate(s*.6, -.3, -.25), dark)
     }
     // Crates that went with it, one split.
-    for (const [x, y, z, turn, lean] of [[21.0, .17, 9.0, .5, .1], [22.5, .17, 9.3, -.3, 0], [22.5, .49, 9.3, .2, 0], [20.9, .1, 7.2, 1.2, 1.4]]) {
+    for (const [x, y, z, turn, lean] of [[21.0, .17, 9.0, .5, .1], [22.5, .17, 9.3, -.3, 0], [22.5, .49, 9.3, .2, 0], [20.9, .1, 7.2, 1.2, 1.4], [19.55, .17, 2.25, 1.9, .12]]) {
       const m = new T.Matrix4().makeRotationZ(lean).premultiply(new T.Matrix4().makeRotationY(turn)).setPosition(x, y, z)
       for (const s of [-1, 1]) {
         for (let k = 0; k < 3; k++) {
@@ -232,13 +292,10 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       add('tarp', g, tint)
       for (const [from, to] of [[a, 0], [b, 1], [c, 1], [d, 0]]) rod('trim', from.toArray(), [to ? 23.5 : 16.75, from.y + .35, from.z], .009, 0x8a7a5a, 4)
     }
-    tarp([[16.9, 3.62, 11.9], [19.3, 3.25, 11.7], [19.1, 3.05, 10.1], [16.9, 3.5, 9.9]], .2, 0xc85a18)
-    tarp([[20.4, 3.5, 10.0], [23.3, 3.68, 10.1], [23.3, 3.5, 8.0], [20.7, 3.05, 8.3]], .24, 0x2244a8)
-    tarp([[16.9, 3.95, 7.9], [19.9, 3.7, 7.7], [19.6, 3.6, 5.8], [16.9, 3.9, 5.7]], .18, 0x24408c)
-    tarp([[20.7, 3.6, 14.9], [23.4, 3.7, 15.2], [23.4, 3.55, 12.8], [20.9, 3.2, 12.6]], .22, 0xb04c14)
-    tarp([[16.9, 3.55, 16.2], [18.3, 3.2, 16.0], [18.2, 3.1, 14.2], [16.9, 3.6, 14.0]], .16, 0x1e3a88)
+    tarp([[16.9, 3.62, 11.9], [19.0, 3.25, 11.7], [18.8, 3.05, 10.1], [16.9, 3.5, 9.9]], .2, 0x1a2a66)
+    tarp([[20.6, 3.5, 10.0], [23.3, 3.68, 10.1], [23.3, 3.5, 8.0], [20.9, 3.05, 8.3]], .24, 0x2450b8)
     // Their posts in the lane's edges.
-    for (const [x, y, z] of [[19.3, 3.3, 11.7], [20.4, 3.55, 10.0], [19.9, 3.75, 7.7]]) rod('iron', [x, 3.75, z], [x, y - .02, z], .014, 0x5c5850, 4)
+    for (const [x, y, z] of [[19.0, 3.3, 11.7], [20.6, 3.55, 10.0]]) rod('iron', [x, 3.75, z], [x, y - .02, z], .014, 0x5c5850, 4)
   })
 
   dress('relay-club', () => {
@@ -269,8 +326,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       glow(new T.CylinderGeometry(.065, .075, .21, 10).translate(x, y, z), 'relay-club', [3, 1.7, .6], [3.4, 2.1, 1])
     }
     for (const [corners, tint] of /** @type {[number[][], number][]} */ ([
-      [[[16.6, 3.5, 3.45], [19.2, 3.25, 3.4], [18.8, 3.0, .35], [16.8, 3.4, .35]], 0xc85a18],
-      [[[12.9, 3.6, 4.6], [15.7, 3.3, 4.2], [15.9, 3.15, .4], [13.4, 3.7, .4]], 0x2244a8]])) {
+      [[[13.9, 3.6, 4.4], [17.2, 3.3, 4.0], [17.0, 3.1, .4], [14.2, 3.7, .4]], 0x2244a8]])) {
       const g = new T.PlaneGeometry(1, 1, 12, 12), p = g.attributes.position, uv = g.attributes.uv
       const [a, b, c, d] = corners.map(v => new T.Vector3(...v)), v1 = new T.Vector3(), v2 = new T.Vector3()
       for (let i = 0; i < p.count; i++) {
@@ -301,60 +357,204 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
   })
 
   // The shutter's painted lock notice is a match's business: canvas hangs over it on this night.
-  for (const [z, w, colour] of [[10.35, 1.75, 0x7a3a14], [12.1, 1.8, 0x1c3068], [8.75, 1.45, 0x4a2418]]) {
-    const c = cloth({ at: [23.14, 3.7, z], width: w, height: 3.1, yaw: -Math.PI/2, colour, sway: .035, folds: .05 })
-    stall.add(c)
+  const drapes = []
+  for (const [z, w, h, colour] of [[11.95, .95, 2.2, 0x10182c], [10.95, 1.15, 2.75, 0x101c48], [9.85, .9, 2.35, 0x16141c], [8.85, 1.05, 2.9, 0x14203c], [7.95, .7, 2.0, 0x121830]]) {
+    drapes.push(cloth({ at: [23.14, 3.62, z], width: w, height: h, yaw: -Math.PI/2, colour, sway: .045, folds: .08, sag: .12, through: .18 }))
   }
+  for (const [z, w, h, colour] of [[11.1, .8, 1.9, 0x141c3a], [10.2, .7, 1.5, 0x1c1a22], [8.15, .95, 2.3, 0x0e1430], [5.9, .9, 1.7, 0x161a2c], [14.3, .9, 2.1, 0x121a36]]) {
+    drapes.push(cloth({ at: [16.97, 3.0 + (z % 1)*.4, z], width: w, height: h, yaw: Math.PI/2, colour, sway: .04, folds: .075, sag: .12, through: .1 }))
+  }
+  stall.add(stitch(drapes))
 
-  // ---- The river of oranges ----
-  {
-    const peel = noise(128, 128, (u, v) => 205 + 50*rand() - (rand() < .06 ? 60 : 0))
-    peel.repeat.set(3, 2)
-    const fruit = pile()
-    const near = new T.SphereGeometry(1, 10, 7), far = new T.SphereGeometry(1, 7, 5)
-    const taken = []
+  // ---- The river of tangerines ----
+  // Wet and dark until your light comes near or a throw runs over them; then each one glows, and stays.
+  const feet = { value: new T.Vector2(0, 999) }
+  const river = (() => {
+    const base = new T.SphereGeometry(1, 8, 6), bp = base.attributes.position, bi = base.index.array, V = bp.count
+    const position = [], normal = [], uv = [], colour = [], home = [], index = [], fruit = []
+    const c = new T.Color(), v = new T.Vector3(), turn = new T.Euler()
     const put = (x, y, z, r) => {
-      const g = (z > 11.4 ? near : far).clone().scale(r, r*(.9 + rand()*.1), r).rotateX(rand()*3).rotateY(rand()*6).translate(x, y, z)
-      fruit.put(g, rand() < .06 ? 0xa0a018 : rand() < .1 ? 0xc87010 : [0xffa008, 0xf89804, 0xffb010, 0xf08c06][rand()*4 | 0])
+      const from = fruit.length*V
+      c.set([0xb85a10, 0xb85a10, 0xc86a10, 0xa84a0c, 0xc07410][rand()*5 | 0])
+      turn.set(rand()*3, rand()*6, 0)
+      const squat = .86 + rand()*.1
+      for (let i = 0; i < V; i++) {
+        v.fromBufferAttribute(bp, i).applyEuler(turn)
+        position.push(x + v.x*r, y + v.y*r*squat, z + v.z*r)
+        normal.push(v.x, v.y, v.z)
+        uv.push(base.attributes.uv.getX(i), base.attributes.uv.getY(i))
+        colour.push(c.r, c.g, c.b)
+        home.push(x, z)
+      }
+      for (const i of bi) index.push(from + i)
+      // The stretch nearest the barrow is awake from the start: the first thing to look at.
+      const awake = Math.hypot(x - 21.2, z - 8.6) < 1.55 ? 1 : 0
+      fruit.push({ x, y, z, awake, glow: awake, shown: -1 })
     }
-    // It leaves the barrow narrow and deep, swings across the lane and spreads toward the eye.
-    const bed = t => [21.25 - 2.9*Math.min(1, t*1.35) + .55*Math.sin(t*7.5), 8.3 + 7*t, .2 + .85*t**.8]
-    for (let i = 0, n = 0; n < 500 && i < 6000; i++) {
-      const t = rand()**.85, [cx, cz, wide] = bed(t)
+    const clear = (x, z) => Math.hypot(x - 18.5, z - 5.5) > .8 && Math.hypot(x - 21.9, z - 6.1) > .8
+    const taken = []
+    const room = (x, z, r, tight) => {
+      if (!clear(x, z) || taken.some(([a, b, k]) => (a - x)**2 + (b - z)**2 < (k + r)**2*tight)) return false
+      taken.push([x, z, r])
+      return true
+    }
+    // From the barrow's mouth, narrow and deep, meandering out to three metres at your feet.
+    const bed = t => [21.15 - 2.6*Math.min(1, t*1.25) + .55*Math.sin(t*8), 8.3 + 6.9*t, .28 + 1.2*t**1.2]
+    for (let i = 0, n = 0; n < 640 && i < 9000; i++) {
+      const t = rand()**.95, [cx, cz, wide] = bed(t)
       const across = (rand() + rand() + rand() - 1.5)/1.5
-      const x = cx + across*wide*1.25, z = cz + (rand() - .5)*.5
-      const r = .055 + rand()*.022
-      if (taken.some(([a, b, c]) => (a - x)**2 + (b - z)**2 < (c + r)**2*.62)) continue
-      taken.push([x, z, r]); n++
-      put(x, r*.94, z, r)
-      // Heaped where it pours out.
-      if (t < .32 && Math.abs(across) < .45 && rand() < .7) put(x + .05, r*2.3 + rand()*.05*(1 - t*3), z + .02, r)
+      const x = Math.min(22.3, cx + across*wide*1.3), z = cz + (rand() - .5)*.5
+      const r = .066 + rand()*.022
+      if (!room(x, z, r, .7)) continue
+      n++
+      put(x, r*.88, z, r)
+      if (t < .3 && Math.abs(across) < .4 && rand() < .6) put(x + .05, Math.min(.16, r*2.2), z + .02, r)
     }
-    for (let i = 0; i < 90; i++) put(21.35 + (rand() - .5)*.8, .08 + rand()*rand()*.42, 8.45 + (rand() - .5)*.7, .07 + rand()*.015)
-    // Strays that rolled on alone, and some still in the barrow and the crates.
-    for (let i = 0; i < 45; i++) put(17.6 + rand()*4.6, .07, 6.5 + rand()*9, .07)
-    for (const [x, y, z] of [[21.0, .34, 9.0], [22.5, .66, 9.3]]) for (let i = 0; i < 9; i++) put(x + (i % 3 - 1)*.15, y + (i === 4 ? .07 : 0), z + ((i/3 | 0) - 1)*.12, .072)
-    // The same went on beyond the sign: a crate burst, the fruit run out toward the arcade.
-    for (let i = 0; i < 170; i++) {
-      const t = rand()**1.6, x = 18.6 - 6*t + (rand() - .5)*(.3 + t), z = .9 + 1.5*t + .25*Math.sin(t*9) + (rand() - .5)*(.25 + t*.9)
-      put(x, .062, z, .055 + rand()*.02)
+    // Strays that rolled on alone.
+    for (let i = 0; i < 70; i++) {
+      const x = 17.4 + rand()*4.8, z = 7.5 + rand()*8
+      if (room(x, z, .08, 1)) put(x, .068, z, .066 + rand()*.015)
     }
-    mesh(stall, fruit.done(), painted(.46, peel))
-  }
+    // A second spill from a burst crate runs on to the next stop.
+    for (let i = 0, n = 0; n < 190 && i < 3000; i++) {
+      const t = rand()**1.5, x = 19.4 - 9.4*t + (rand() - .5)*.3, z = 2.0 - .2*t + .28*Math.sin(t*14) + (rand() - .5)*(.3 + t*.7)
+      if (!room(x, z, .075, .75)) continue
+      n++
+      put(x, .068, z, .066 + rand()*.02)
+    }
+    // Some still in the crates.
+    for (const [x, y, z] of [[21.0, .34, 9.0], [22.5, .66, 9.3], [19.55, .34, 2.25]]) for (let i = 0; i < 9; i++) put(x + (i % 3 - 1)*.15, y + (i === 4 ? .07 : 0), z + ((i/3 | 0) - 1)*.12, .072)
+
+    const g = new T.BufferGeometry()
+    for (const [name, data, n] of /** @type {[string, number[], number][]} */ ([['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', colour, 3], ['home', home, 2]])) g.setAttribute(name, new T.Float32BufferAttribute(data, n))
+    g.setAttribute('wake', new T.BufferAttribute(new Float32Array(fruit.length*V), 1))
+    g.setIndex(index)
+    const peel = noise(128, 128, () => 205 + 50*rand() - (rand() < .08 ? 70 : 0))
+    peel.repeat.set(3, 2)
+    const material = painted(.34, peel)
+    const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer)
+      shader.uniforms.fruitFeet = feet
+      // Fruit parts round your feet and drifts back behind you.
+      shader.vertexShader = 'attribute vec2 home; attribute float wake; uniform vec2 fruitFeet; varying float vWake, vUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec2 away = home - fruitFeet;
+        float near = length(away);
+        transformed.xz += away / max(near, .001) * .35 * (1. - smoothstep(.3, 1., near));
+        vWake = wake; vUp = normal.y;`)
+      // Lit from inside: brightest through the top, a darker dimpled underside.
+      shader.fragmentShader = 'varying float vWake, vUp;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float dimple = .72 + .56*grimeNoise(vec2(lampPos.x + lampPos.y, lampPos.z - lampPos.y)*95.);
+        float thick = .25 + .75*pow(clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 1.5);
+        outgoingLight += vec3(1., .2, .006) * vWake * dimple * thick * (.3 + 1.25*smoothstep(-.7, .8, vUp));
+        #include <opaque_fragment>`)
+    }
+    material.customProgramCacheKey = () => key + '-fruit'
+    const whole = mesh(stall, g, material)
+    whole.frustumCulled = false
+    whole.name = 'tangerines'
+
+    // The light woken fruit gives the stones, pooled by where it lies.
+    const cells = new Map()
+    for (const f of fruit) {
+      if (f.y > .2) continue
+      const k = Math.round(f.x/.55) + ',' + Math.round(f.z/.55)
+      if (!cells.has(k)) cells.set(k, [])
+      cells.get(k).push(f)
+    }
+    const pools = [...cells.values()]
+    const quads = pile()
+    for (const list of pools) {
+      const x = list.reduce((n, f) => n + f.x, 0)/list.length, z = list.reduce((n, f) => n + f.z, 0)/list.length
+      quads.put(new T.PlaneGeometry(1.35, 1.35).rotateX(-Math.PI/2).translate(x, .014, z), 0x000000)
+    }
+    const spill = card({ at: [0, 0, 0], colour: [1, 1, 1], additive: true })
+    spill.geometry.dispose()
+    spill.geometry = quads.done()
+    const spillMaterial = /** @type {any} */ (spill.material)
+    spillMaterial.vertexColors = true
+    spillMaterial.fog = false
+    spill.frustumCulled = false
+    stall.add(spill)
+
+    const wake = g.attributes.wake, glowing = spill.geometry.attributes.color
+    // A throw starts a wave that runs down the river on its own.
+    const wave = { x: 0, z: 0, r: 99 }
+    let last = 0
+    return {
+      reset() { wave.r = 99; for (const f of fruit) { f.awake = Math.hypot(f.x - 21.2, f.z - 8.6) < 1.55 ? 1 : 0; f.glow = f.awake } },
+      frame(dt, state) {
+        const eye = state.eye, k = state.burst.k, at = state.burst.at
+        if (k > .2 && k > last + .1) Object.assign(wave, { x: at.x, z: at.z, r: 0 })
+        last = k
+        if (wave.r < 10) wave.r = Math.max(wave.r + 11*dt, Math.min(9, state.burst.front))
+        const reach = wave.r < 10 ? Math.min(10, wave.r) : 0
+        if (eye) feet.value.set(eye.x, eye.z)
+        let changed = false
+        for (let i = 0; i < fruit.length; i++) {
+          const f = fruit[i]
+          if (!f.awake && (state.woken || eye && (f.x - eye.x)**2 + (f.z - eye.z)**2 < 5.3 || (f.x - wave.x)**2 + (f.z - wave.z)**2 < reach*reach)) f.awake = 1
+          f.glow += (f.awake - f.glow)*Math.min(1, dt*3.5)
+          if (Math.abs(f.glow - f.shown) < .02) continue
+          f.shown = f.glow
+          wake.array.fill(f.glow, i*V, (i + 1)*V)
+          changed = true
+        }
+        if (!changed) return
+        wake.needsUpdate = true
+        pools.forEach((list, i) => {
+          const lit = list.reduce((n, f) => n + f.glow, 0)*.06
+          const n = Math.min(.34, lit)
+          for (let q = 0; q < 6; q++) glowing.setXYZ(i*6 + q, n, n*.2, n*.012)
+        })
+        glowing.needsUpdate = true
+      },
+    }
+  })()
+
+  // ---- What they were doing: a wheel still turning, an umbrella rocking ----
+  const tipped = new T.Quaternion().setFromEuler(new T.Euler(0, .35, 1.05, 'YXZ'))
+  const wheel = (() => {
+    const parts = pile()
+    parts.put(new T.TorusGeometry(.42, .038, 8, 28).rotateY(Math.PI/2), 0x2a2420)
+    for (let i = 0; i < 6; i++) parts.put(new T.BoxGeometry(.03, .8, .045).rotateX(i*Math.PI/6), 0x6a5238)
+    parts.put(new T.CylinderGeometry(.06, .06, .14, 10).rotateZ(Math.PI/2), 0x4a4540)
+    const o = mesh(stall, parts.done(), painted(.6))
+    o.position.set(.6, -.3, -.25).applyQuaternion(tipped).add(new T.Vector3(21.75, .5, 8.3))
+    return o
+  })()
+  const umbrella = (() => {
+    const parts = pile()
+    for (let i = 0; i < 8; i++) parts.put(new T.ConeGeometry(.52, .24, 3, 1, true, i*Math.PI/4, Math.PI/4).translate(0, .12, 0), i % 2 ? 0x9a9aa2 : 0x22307a)
+    parts.put(new T.CylinderGeometry(.008, .008, .72, 6).translate(0, -.14, 0), 0x8a8a90)
+    parts.put(new T.TorusGeometry(.04, .012, 6, 10, Math.PI).rotateZ(Math.PI).translate(.04, -.5, 0), 0x3a2414)
+    const m = painted(.3)
+    m.side = T.DoubleSide
+    const o = mesh(stall, parts.done(), m)
+    o.position.set(22.15, .46, 11.9)
+    return o
+  })()
+  const spin = new T.Quaternion(), axle = new T.Vector3(1, 0, 0)
 
   // ---- Water off the tarps ----
   const streaks = noise(16, 128, (u, v) => {
     const edge = Math.max(0, 1 - Math.abs(u - .5)*2)
     const run = .5 + .5*Math.sin(v*Math.PI*14 + Math.floor(u*5)*2.4)
-    return [255, 255*edge*run**6]
+    return [255, 255*edge*run**10]
   })
-  const falls = [[16.95, 3.45, 9.95], [22.6, 3.3, 8.45], [21.0, 3.18, 12.65]].map(([x, y, z]) => {
-    const water = card({ at: [x, y/2, z], size: [.045, y], colour: [.1, .13, .24], map: streaks, additive: true, alpha: .7 })
-    stall.add(water)
-    const splash = card({ at: [x, .1, z], size: [.55, .24], colour: [.09, .11, .2], additive: true, face: true })
-    stall.add(splash)
-    return { water, splash, x, z }
-  })
+  const falls = [[16.95, 3.45, 9.95], [22.6, 3.3, 8.45], [21.0, 3.18, 12.65]]
+  const water = pile(), splashes = pile()
+  for (const [x, y, z] of falls) {
+    for (const turn of [0, Math.PI/2]) water.put(new T.PlaneGeometry(.04, y).rotateY(turn).translate(x, y/2, z), 0xffffff)
+    splashes.put(new T.PlaneGeometry(.6, .6).rotateX(-Math.PI/2).translate(x, .03, z), 0xffffff)
+  }
+  for (const [pieces, map, colour] of /** @type {[any, any, number[]][]} */ ([[water, streaks, [.07, .1, .2]], [splashes, null, [.06, .08, .15]]])) {
+    const piece = card({ at: [0, 0, 0], colour, map, additive: true })
+    piece.geometry.dispose()
+    piece.geometry = pieces.done()
+    piece.geometry.deleteAttribute('color')
+    stall.add(piece)
+  }
   // A paper bag that will not settle.
   const bag = card({ at: [18.9, .2, 9.6], size: [.3, .24], colour: 0x9a7a50, lit: true, map: noise(32, 32, () => 190 + rand()*60) })
   stall.add(bag)
@@ -415,7 +615,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     dot('CLUB', 30.3)
     mesh(dance, front.done(), painted(.55, grain), true)
     // Dark red inside: a heavy curtain the red lamp shows through.
-    for (const [x, w] of [[30.35, 1.35], [31.95, 1.35]]) dance.add(cloth({ at: [x, 3.15, 7.55], width: w + .25, height: 3.15, yaw: Math.PI, colour: 0x6a0c18, folds: .14, sway: .02, sag: .01, through: .8 }))
+    dance.add(cloth({ at: [31.15, 3.15, 7.55], width: 3.2, height: 3.15, yaw: Math.PI, colour: 0x6a0c18, folds: .14, sway: .02, sag: .01, through: .8 }))
   }
 
   // ---- The mirror ball ----
@@ -660,20 +860,38 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     const wisp = .5 + .25*Math.sin(u*13 + Math.sin(v*9)*2) + .25*Math.sin(v*17 - u*11 + Math.sin(u*23))
     return [255, 255*Math.max(0, 1 - d)**1.6*wisp]
   })
-  const smoke = [[31.2, 1.2, 5.6, 2.8], [30.4, 2.2, 6.2, 2.2], [32.6, .7, 4.0, 2.4], [30.2, .5, 2.2, 1.9], [33.4, 2.6, 2.8, 2.6], [31.6, 3.9, 2.6, 2.4], [34.6, 1.4, .6, 2.2], [29.6, 3.0, 1.6, 2.0]].map(([x, y, z, s], i) => {
-    const c = card({ at: [x, y, z], size: [s*1.5, s], colour: [.11, .052, .13], map: puff, alpha: .34, face: true })
-    dance.add(c)
-    return { c, x, y, z, k: i*2.3 }
-  })
+  const smoke = [[31.2, 1.2, 5.6, 2.8], [30.4, 2.2, 6.2, 2.2], [32.6, .7, 4.0, 2.4], [30.2, .5, 2.2, 1.9], [33.4, 2.6, 2.8, 2.6], [31.6, 3.9, 2.6, 2.4], [34.6, 1.4, .6, 2.2], [29.6, 3.0, 1.6, 2.0]]
+  const drift = card({ at: [0, 0, 0], colour: [.11, .052, .13], map: puff, alpha: .34 })
+  {
+    const quads = pile()
+    for (const [, , , s] of smoke) quads.put(new T.PlaneGeometry(s*1.5, s), 0xffffff)
+    drift.geometry.dispose()
+    drift.geometry = quads.done()
+    drift.geometry.deleteAttribute('color')
+    drift.frustumCulled = false
+    dance.add(drift)
+  }
+  const corners = [[-1, 1], [-1, -1], [1, 1], [-1, -1], [1, -1], [1, 1]]
+  function billow(time, eye) {
+    const p = drift.geometry.attributes.position
+    smoke.forEach(([x, y, z, s], i) => {
+      const k = i*2.3, px = x + .35*Math.sin(time*.13 + k), py = y + .12*Math.sin(time*.21 + k*2), pz = z + .3*Math.cos(time*.11 + k)
+      const dx = (eye?.x ?? px) - px, dz = (eye?.z ?? pz - 1) - pz, d = Math.hypot(dx, dz) || 1
+      corners.forEach(([u, v], j) => p.setXYZ(i*6 + j, px + u*s*.75*dz/d, py + v*s*.5, pz - u*s*.75*dx/d))
+    })
+    p.needsUpdate = true
+  }
+  billow(0, null)
 
   // What was carried out and left.
   for (const [name, x, y, z, turn, lean, parent] of /** @type {[string, number, number, number, number, number, any][]} */ ([
     ['painted_wooden_chair_01', 30.0, .23, .9, 2.2, 1.57, dance], ['painted_wooden_chair_01', 33.7, 0, 3.2, -.7, 0, dance], ['wooden_crate_02', 29.2, 0, 2.6, .4, 0, dance],
-    ['painted_wooden_chair_01', 22.1, .23, 12.1, .8, 1.57, stall], ['painted_wooden_chair_01', 17.9, 0, 8.3, -2.4, 0, stall], ['vintage_suitcase', 17.9, 0, 11.1, .7, 0, stall],
-    ['wooden_bucket_01', 22.2, 0, 7.3, 1, 0, stall], ['Barrel_01', 23.05, 0, 7.2, .3, 0, stall],
+    ['painted_wooden_chair_01', 22.1, .23, 12.1, .8, 1.57, stall], ['painted_wooden_chair_01', 17.9, 0, 8.3, -2.4, 0, stall],     ['wooden_bucket_01', 22.2, 0, 7.3, 1, 0, stall], ['Barrel_01', 23.05, 0, 7.2, .3, 0, stall],
   ])) load(`/props/${name}.glb`).then(o => {
     o.position.set(x, y, z)
     o.rotation.set(0, turn, lean, 'YXZ')
+    // Small things on the ground: not worth a second draw for their shadows.
+    o.traverse(n => { n.castShadow = false })
     parent.add(o)
   })
 
@@ -682,21 +900,20 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     show(place) {
       shown = place
       stall.visible = dance.visible = place === 'relay-club'
+      // The night is new again the next time you come.
+      if (place && place !== 'relay-club') river.reset()
     },
     frame(dt, time, state) {
       if (shown !== 'relay-club') return
-      for (let i = 0; i < falls.length; i++) {
-        const f = falls[i]
-        f.water.rotation.y = state.eye ? Math.atan2(state.eye.x - f.x, state.eye.z - f.z) : 0
-        const s = 1 + .25*Math.sin(time*13 + i*2)
-        f.splash.scale.set(s, 2 - s, 1)
-      }
+      river.frame(dt, state)
+      wheel.quaternion.copy(tipped).multiply(spin.setFromAxisAngle(axle, time*.4))
+      umbrella.rotation.set(1.9 + .09*Math.sin(time*1.7), .6, .25*Math.sin(time*1.1) + .1*state.wind)
       streaks.offset.y = (time*2.4) % 1
       streaks.updateMatrix()
       const gust = Math.max(0, state.wind - .45)
       bag.position.set(18.9 + Math.sin(time*.9)*.25, .14 + gust*.5*Math.abs(Math.sin(time*3.1)), 9.6 + Math.sin(time*.5)*.4)
       bag.rotation.set(time*1.3*gust, time*.7, Math.sin(time*2)*.6)
-      for (const s of smoke) s.c.position.set(s.x + .35*Math.sin(time*.13 + s.k), s.y + .12*Math.sin(time*.21 + s.k*2), s.z + .3*Math.cos(time*.11 + s.k))
+      billow(time, state.eye)
       mirrorBall(dt, time, state)
     },
   }

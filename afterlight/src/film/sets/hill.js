@@ -5,14 +5,16 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
+import { outfit } from './crowd.js';
 import { createFlight } from './parts/flight.js';
 
-const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_4', 'townsfolk_5', 'townsfolk_6', 'striker_1', 'striker_2', 'striker_3', 'striker_4'];
+// townsfolk_4 is the watchman's body
+const FOLK = ['townsfolk_1', 'townsfolk_2', 'townsfolk_3', 'townsfolk_5', 'townsfolk_6', 'striker_1', 'striker_2', 'striker_3', 'striker_4'];
 const COUNT = 24;
 // lanes keep clear of the three handrails (x -1.72, .25, 2.22); treads per second, so nobody walks through a neighbour
 const LANES = [
-  { x: -1.2, rate: .46, both: false }, { x: -.5, rate: .36, both: true },
-  { x: .92, rate: .55, both: false }, { x: 1.6, rate: .33, both: true },
+  { x: -1.2, rate: .85, both: false }, { x: -.5, rate: .5, both: true },
+  { x: .92, rate: 1, both: false }, { x: 1.6, rate: .44, both: true },
 ];
 const LOW = -1, SPAN = 20; // treads: from just behind the gate to the glare over the landing
 const COLD = new T.Color(0xcfe0ff), FLAME = new T.Color(1, .5, .17);
@@ -60,10 +62,13 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
 
   function dim(person, lamp, gone, born) {
     const made = new Map();
-    for (const mesh of person.meshes) {
+    // body, face and everything outfit() put on them
+    person.root.traverse(mesh => {
+      if (!mesh.isMesh) return;
       mesh.castShadow = false;
       mesh.raycast = () => {};
       const one = m => {
+        if (!m.isMeshStandardMaterial) return m;
         if (made.has(m)) return made.get(m);
         const c = m.clone(), before = m.onBeforeCompile, key = m.customProgramCacheKey;
         c.color?.multiplyScalar(.62);
@@ -90,7 +95,7 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
         return c;
       };
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(one) : one(mesh.material);
-    }
+    });
   }
 
   const scratch = V(), q = new T.Quaternion(), pq = new T.Quaternion(), wq = new T.Quaternion();
@@ -102,7 +107,6 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
     root.name = 'climber';
     const size = small ? .7 : .95 + r() * .08;
     const lamp = { value: new T.Vector4() }, gone = { value: 0 }, born = { value: 1 };
-    dim(person, lamp, gone, born);
 
     // pose once: idle somewhere in its take, one hand out with the lantern
     const side = r() < .5 ? -1 : 1; // +1 is their left
@@ -113,6 +117,8 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
     person.play('idle', { root: false, at: r() * 6 });
     person.reach(hand, { position: V(side * hold[0], hold[1], hold[2]), curl: .85 }, 1);
     for (let k = 0; k < 40; k++) person.update(1 / 30);
+    outfit(kit, person, i, { busy: hand }); // coat, headwear, load: crowd.js
+    dim(person, lamp, gone, born);
     root.scale.setScalar(size);
     root.updateMatrixWorld(true);
 
@@ -126,13 +132,12 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
     });
     climbers.push({
       i, person, root, lane, used, legs, side, hand: bone(side > 0 ? 'L Hand' : 'R Hand'),
-      chest: bone('Spine2'), other: bone(side > 0 ? 'R Hand' : 'L Hand'), arm: bone(side > 0 ? 'R UpperArm' : 'L UpperArm'),
+      arm: bone(side > 0 ? 'R UpperArm' : 'L UpperArm'),
       lamp, gone, born, size,
       // spread along the lane, and never two on the same beat
       start: (rank + (i % LANES.length) * .29 + (r() - .5) * .35) / (COUNT / LANES.length) * SPAN,
       x: lane.x + (r() - .5) * .14, turn: (r() - .5) * .22, lean: .1 + r() * .14, wob: r() * 7,
       glance: r() < .3 ? (r() - .5) * 1.3 : 0, bright: .75 + r() * .5,
-      load: i % 4 === 1 ? 'roll' : i % 5 === 2 ? 'case' : null,
     });
   }
 
@@ -170,10 +175,6 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
   glow.frustumCulled = false;
   glow.raycast = () => {};
   hill.add(glow);
-  const cloth = new T.MeshStandardMaterial({ color: 0x3a3128, roughness: 1 });
-  const rolls = climbers.filter(c => c.load === 'roll'), cases = climbers.filter(c => c.load === 'case');
-  const rollMesh = inst(new T.CapsuleGeometry(.15, .42, 3, 10).rotateZ(Math.PI / 2), cloth, rolls.length, 'rolls');
-  const caseMesh = inst(merge([new T.BoxGeometry(.12, .3, .44).translate(0, -.21, 0), new T.TorusGeometry(.05, .01, 4, 8, Math.PI).rotateY(Math.PI / 2).translate(0, -.06, 0)]), cloth.clone(), cases.length, 'cases');
 
   // ---------- dropped on the lower steps: a suitcase, a birdcage, one shoe ----------
   const still = (mesh, x, n, y, turn = 0) => {
@@ -301,20 +302,8 @@ export async function createHill(kit, group, models, { foot, run, rise, steps, h
       const n = Math.round((foot + run / 2 - at.z) / run), above = at.y - treadY(n);
       pools.setMatrixAt(i, m.compose(scratch.set(at.x, treadY(n) + .008, treadZ(n)), quat.identity(), size.set(1.2, 1, run * .95)));
       pools.setColorAt(i, tone.copy(FLAME).multiplyScalar(.22 * flame / (1 + above * above * 1.5)));
-
-      const roll = rolls.indexOf(who);
-      if (roll >= 0) {
-        who.chest.getWorldPosition(at).addScaledVector(fwd, -.2 * who.size);
-        at.y += .1;
-        rollMesh.setMatrixAt(roll, m.compose(at, quat.setFromEuler(euler.set(0, heading, .12, 'YXZ')), size.copy(one).multiplyScalar(born > .5 && gone < .7 ? who.size : 0)));
-      }
-      const bag = cases.indexOf(who);
-      if (bag >= 0) {
-        who.other.getWorldPosition(at);
-        caseMesh.setMatrixAt(bag, m.compose(at, quat.setFromEuler(euler.set(Math.sin(t * 2 + i) * .08, heading, 0, 'YXZ')), size.copy(one).multiplyScalar(born > .5 && gone < .7 ? who.size : 0)));
-      }
     }
-    for (const mesh of [cages, flames, pools, shade, rollMesh, caseMesh]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [cages, flames, pools, shade]) mesh.instanceMatrix.needsUpdate = true;
     flames.instanceColor.needsUpdate = pools.instanceColor.needsUpdate = true;
     glowAt.needsUpdate = glowTone.needsUpdate = true;
   }

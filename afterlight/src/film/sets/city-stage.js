@@ -270,7 +270,17 @@ export function createStage(kit, group) {
         const dx = camera.position.x - at.x, dz = camera.position.z - at.z;
         if (dx * dx + dz * dz < 2.2) object.rotation.y = Math.atan2(dx, dz) + (object.userData.yaw ?? 0);
       }
-      for (const actor of people) if (actor.root.visible) actor.update(Math.min(dt, .05), {});
+      // film.js says who is speaking: those standing by look at them, if they can without wringing their necks
+      const voice = group.userData.attend;
+      for (const actor of people) {
+        if (!actor.root.visible) continue;
+        let look = null;
+        if (voice) {
+          const dx = voice.x - actor.root.position.x, dz = voice.z - actor.root.position.z, away = Math.hypot(dx, dz);
+          if (away > .4 && away < 4.5 && Math.cos(Math.atan2(dx, dz) - actor.root.rotation.y) > 0) look = voice;
+        }
+        actor.update(Math.min(dt, .05), {look});
+      }
     },
   };
   return stage;

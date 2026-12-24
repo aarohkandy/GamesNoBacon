@@ -54,7 +54,8 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   const iron = mat({color:0x2a2c2b, roughness:.46, metalness:.75});
   const brass = mat({color:0x9c7c45, roughness:.34, metalness:.9});
 
-  function mesh(geometry, material, x = 0, y = 0, z = 0, into = root) {
+  let target = root;
+  function mesh(geometry, material, x = 0, y = 0, z = 0, into = target) {
     const m = new T.Mesh(own(geometry), material);
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
@@ -123,7 +124,11 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   bilge.rotation.x = -PI / 2;
   bilge.castShadow = false;
 
-  // ---------- her bed, under canvas, at the foot of the bench ----------
+  // ---------- her bed, under canvas, forward of the bench: her lantern burns just past the pillows ----------
+  const BED = V(0, 0, -1.55), bedGroup = new T.Group();
+  bedGroup.position.copy(BED);
+  root.add(bedGroup);
+  target = bedGroup;
   for (const z of [1.15, 2.02]) {
     mesh(rbox(.5, .4, .42, .02), wood, -1.52, .2, z);
     for (const y of [.05, .35]) mesh(rbox(.52, .05, .44, .008), wood, -1.52, y, z);
@@ -202,11 +207,12 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   hers.rotation.y = -.14;
 
   // canvas over the head of the bed: two iron uprights, the slack sheet between them and the rail
+  mesh(new T.CylinderGeometry(.02, .024, 2, 10), iron, -1.14, 1, .82);
   for (const z of [.82, 2.34]) {
-    mesh(new T.CylinderGeometry(.02, .024, 2, 10), iron, -1.14, 1, z);
     mesh(tube([[-1.14, 1.98, z], [-1.7, 2.05, z], [-2.36, 1.72, z]], .014, 20, 8), iron);
     mesh(new T.CylinderGeometry(.018, .018, .8, 8), iron, -2.34, 1.34, z);
   }
+  mesh(tube([[-1.14, 1.98, 2.34], [-1.75, 1.8, 2.45], [-2.34, 1.3, 2.36]], .007, 16, 5), iron);
   const duck = canvas(256, 256, (g, w, h) => {
     g.fillStyle = '#66583f'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(0,0,0,${r() * .12})`; g.fillRect(0, y, w, 1); }
@@ -233,7 +239,7 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   // ---------- the glove: a real hand's shape, knitted, a red bird stitched on the back ----------
   const gloveAt = V(-1.47, .628, 1.83);
   const gloveGroup = new T.Group();
-  root.add(gloveGroup);
+  bedGroup.add(gloveGroup);
   if (gloveShape) {
     const g = own(gloveShape.clone()), p = g.attributes.position, uv = [];
     for (let i = 0; i < p.count; i++) uv.push(p.getX(i) * 14, p.getY(i) * 14);
@@ -301,6 +307,7 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
   gloveGroup.quaternion.copy(lie);
 
   // ---------- beside Sil: a crate, the chart, two cups, a lamp ----------
+  target = root;
   mesh(rbox(.62, .5, .52, .02), wood, 1.66, .25, -.3);
   for (const y of [.04, .48]) mesh(rbox(.65, .05, .55, .008), wood, 1.66, y, -.3);
   const chartMap = canvas(1024, 768, (g, w, h) => {
@@ -432,18 +439,18 @@ export function buildDeckThings(ctx, set, gloveShape, {uniform = false} = {}) {
     dry() { water = .08; },
   };
   const bunk = {
-    at:V(-1.5, .74, 1.85),
-    pillows:V(-1.58, .8, 1.86),
-    glove:gloveAt.clone(),
+    at:V(-1.5, .74, 1.85).add(BED),
+    pillows:V(-1.62, .76, 1.86).add(BED),
+    glove:gloveAt.clone().add(BED),
     /** her pillow up and over toward the other */
     lift(p) {
       const e = p * p * (3 - 2 * p);
-      hers.position.set(REST.x - e * .24, REST.y + Math.sin(e * PI * .62) * .25, REST.z + e * .13);
-      hers.rotation.set(-e * .35, -.14 + e * .25, e * .75);
+      hers.position.set(REST.x - e * .24, REST.y + Math.sin(e * PI * .62) * .25, REST.z - e * .13);
+      hers.rotation.set(e * .35, -.14 - e * .25, e * .75);
     },
-    edge(into) { hers.updateMatrixWorld(); return into.set(.2, .02, -.07).applyMatrix4(hers.matrixWorld); },
+    edge(into) { hers.updateWorldMatrix(true, false); return into.set(.2, .02, .07).applyMatrix4(hers.matrixWorld); },
     takeGlove(at, k) {
-      gloveGroup.position.copy(at);
+      gloveGroup.position.copy(at).sub(BED);
       gloveGroup.quaternion.copy(lie).slerp(new T.Quaternion().setFromEuler(new T.Euler(0, -.6, .5)), k);
     },
     gone() { gloveGroup.visible = false; },

@@ -148,7 +148,8 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
 
   const files = new Map(), loops = new Map(), bags = new Map();   // loops: the beds now playing
   let here = [0, 0, 0], right = [1, 0, 0], scene = null, timer = 0, held = false, closed = false, voices = 0;
-  let due = {}, straying = false, busyUntil = 0, dropDue = 0, density = 1, densityDue = 0;
+  let due = {}, straying = false, busyUntil = 0, dropDue = 0, density = 1, densityDue = 0, wet = 1;
+  const RAIN = ['rain_open', 'rain_roof', 'rain_window', 'gutter'];
 
   function buffer(name) {
     if (!files.has(name)) {
@@ -385,7 +386,7 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     }
     const s = SCENES[scene];
     if (!s) return;
-    if (s.drops) {
+    if (s.drops && wet) {
       // near rain keeps its own weather, apart from the far rain
       if (now >= densityDue) { density = between(.4, 1.8); densityDue = now + between(5, 12); }
       if (now >= dropDue) {
@@ -426,8 +427,16 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
       dropDue = densityDue = 0;
       setRoom(s.room, time);
       indoors(s.indoor, Math.min(time, .9));
-      for (const known of Object.keys(LOOPS)) bed(known, s.beds[known] ?? 0, time);
+      for (const known of Object.keys(LOOPS)) bed(known, (s.beds[known] ?? 0) * (RAIN.includes(known) ? wet : 1), time);
       timer ||= setInterval(tick, 250);
+    },
+
+    /** How hard it rains: 0 dry (no rain, gutter or drops), 1 as the place was made, 1.6 heavy. */
+    rain(amount, time = 2) {
+      if (amount === wet) return;
+      wet = amount;
+      const s = SCENES[scene];
+      if (s) for (const known of RAIN) bed(known, (s.beds[known] ?? 0) * wet, time);
     },
 
     bed, indoors, room: setRoom, play, step, person, tick,
@@ -459,16 +468,15 @@ export function createSpace(ctx, out = ctx.destination, opts = {}) {
     /** Call each frame with the camera (anything with matrixWorld). */
     listener(camera) {
       const m = camera.matrixWorld.elements, L = ctx.listener;
-      here = [m[12], m[13], m[14]];
-      right = [m[0], m[1], m[2]];
-      const ahead = [-m[8], -m[9], -m[10]], up = [m[4], m[5], m[6]];
+      here[0] = m[12]; here[1] = m[13]; here[2] = m[14];
+      right[0] = m[0]; right[1] = m[1]; right[2] = m[2];
       if (L.positionX) {
-        [L.positionX.value, L.positionY.value, L.positionZ.value] = here;
-        [L.forwardX.value, L.forwardY.value, L.forwardZ.value] = ahead;
-        [L.upX.value, L.upY.value, L.upZ.value] = up;
+        L.positionX.value = m[12]; L.positionY.value = m[13]; L.positionZ.value = m[14];
+        L.forwardX.value = -m[8]; L.forwardY.value = -m[9]; L.forwardZ.value = -m[10];
+        L.upX.value = m[4]; L.upY.value = m[5]; L.upZ.value = m[6];
       } else {
-        L.setPosition(...here);
-        L.setOrientation(...ahead, ...up);
+        L.setPosition(m[12], m[13], m[14]);
+        L.setOrientation(-m[8], -m[9], -m[10], m[4], m[5], m[6]);
       }
     },
 

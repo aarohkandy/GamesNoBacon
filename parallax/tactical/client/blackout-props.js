@@ -3,7 +3,7 @@
 // Props hug walls and stay off every walked route; nothing here collides.
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { lampLit } from './blackout-light.js'
 
 const gauss = (x, c, w) => Math.exp(-(((x-c)/w)**2))
@@ -44,8 +44,10 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
   }
   g.computeVertexNormals()
   g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count*2), 2))
+  // Stiff wet canvas breaks sharp over a corner and does not swell like a cushion.
+  const creased = toCreasedNormals(g, .42)
   // Road water has wicked up the hem: near black at the edge, drying toward the top.
-  const cloth = add('tarp', g, cart ? 0x4a5c68 : 0x54634c)
+  const cloth = add('tarp', creased, cart ? 0x46545e : 0x4b544a)
   const c = cloth.attributes.color, at = cloth.attributes.position
   for (let i = 0; i < c.count; i++) {
     const wet = at.getY(i) - hem - .13 - .07*Math.sin(at.getX(i)*9 + at.getZ(i)*7)
@@ -54,7 +56,10 @@ export function tarpedCart({ x, z, w, h, d }, add, rod, cart = true) {
     const px = at.getX(i), py = at.getY(i), pz = at.getZ(i)
     const blot = Math.sin(px*3.1 + 2*Math.sin(pz*2.3)) * Math.sin(pz*4.7 - py*3.9 + Math.sin(px*5.3))
     const patched = Math.abs(px - x - w*.17) < .27 && Math.abs(pz - z - d*.2) < .34 && py > h*.45
-    const m = k*(1 + .34*blot)*(patched ? .6 : 1)
+    // Dirt lies in the low places and the hollows of the folds; the ridges are rubbed pale.
+    const low = 1 - .3*Math.min(1, Math.max(0, (h - .22 - py)/.3)) * (py > h*.4 ? 1 : 0)
+    const grain = .86 + .28*Math.abs(Math.sin(px*13.7 + 3*Math.sin(pz*7.1 + py*9.3)))
+    const m = k*(1 + .34*blot)*(patched ? .6 : 1)*low*grain
     c.setXYZ(i, c.getX(i)*m*(1 + .16*Math.max(0, -blot)), c.getY(i)*m, c.getZ(i)*m*(1 - .12*Math.max(0, -blot)))
   }
   // Lashings over the top and down to the chassis.

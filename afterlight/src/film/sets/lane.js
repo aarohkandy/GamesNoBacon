@@ -247,6 +247,7 @@ export default async function lane(kit) {
     newspaper: { p: [-1.42, 1.62, END + .03], yaw: 0 },
     poster: { p: [-1.42, 1.62, END + .05], yaw: 0 },
     wall: { p: [-1.42, 1.62, END + .04], yaw: 0 },
+    calm: { p: [-HALF + .04, 1.7, END + 1.4], yaw: PI / 2 }, // the older STAY CALM bill on the side wall (walk.js)
     order: { p: [-.16, .47, END + .46], yaw: toLens },
     hands: { p: [-.02, 1.15, END + .55], yaw: 0 },
     lane: { p: [0, 1.3, -9.4], yaw: 0 },

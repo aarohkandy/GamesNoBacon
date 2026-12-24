@@ -27,8 +27,9 @@ export function kept(state, history = [], teoAlive = true) {
 
 const STYLE = `.morning-veil {position:absolute;inset:0;background:#000;opacity:1;transition:opacity 1.4s;pointer-events:none}
 .morning-kept {position:absolute;left:5%;top:50%;translate:0 -50%;width:min(34%,19em);pointer-events:none}
-.morning-kept p {margin:0 0 .8em;font:380 calc(clamp(15px,1.45vw,27px) * var(--type-scale,1))/1.45 var(--serif);color:#f6efdf;text-shadow:0 1px 3px #000,0 0 16px #000;animation:rise 1.1s both}
+.morning-kept p {margin:0 0 .8em;font:380 calc(clamp(16px,1.65vw,31px) * var(--type-scale,1))/1.45 var(--serif);color:#f6efdf;text-shadow:0 1px 3px #000,0 0 16px #000;animation:rise 1.1s both}
 .morning-drag {position:absolute;inset:var(--bar,0) 0;touch-action:none;cursor:ew-resize}
+#game[data-night=morning] .where {visibility:hidden} /* it is not 02:00 any more */
 @media(max-height:590px) {.morning-kept p {font-size:14px}}`;
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -73,6 +74,9 @@ export default {
     const before = {background:scene.background, fog:scene.fog, env:scene.environmentIntensity, update:set.data.update,
       shown:scene.children.map(child => [child, child.visible])};
     for (const [child] of before.shown) if (child !== mara.root) child.visible = false;
+    // whatever she was holding in the last scene is put away
+    const carried = Object.values(mara.root.userData.props ?? {}).filter(prop => prop.visible);
+    for (const prop of carried) prop.visible = false;
     ctx.add(room.group, scene);
     scene.background = new T.Color(0x010101);
     scene.fog = null;
@@ -85,6 +89,7 @@ export default {
       for (const [child, visible] of before.shown) child.visible = visible;
       Object.assign(scene, {background:before.background, fog:before.fog, environmentIntensity:before.env});
       set.data.update = before.update;
+      for (const prop of carried) prop.visible = true;
       for (const limb of ['left', 'right']) { person.reach(limb, null); person.hold(null, limb); }
       hand?.dispose();
       room.dispose();
@@ -98,7 +103,8 @@ export default {
     const pencil = room.pencil(), worn = room.pencil();
     pencil.visible = false;
     const fingers = [];
-    hand?.root.traverse(o => { if (o.isBone && /Finger(12|02)$/.test(o.userData.name ?? o.name)) fingers.push(o); });
+    // her right hand only: the cut hand still carries the bones of the left
+    hand?.root.traverse(o => { if (o.isBone && /[ _]R[ _]Finger(12|02)$/.test(o.userData.name ?? o.name)) fingers.push(o); });
     if (hand) room.group.add(hand.root);
     const a = V(0, 0, 0), b = V(0, 0, 0), side = V(0, 0, 0), ahead = V(0, 0, 0);
     const q = new T.Quaternion(), pq = new T.Quaternion(), turn = new T.Quaternion();
@@ -145,6 +151,7 @@ export default {
         room.handset.quaternion.setFromAxisAngle(V(0, 1, 0), mara.root.rotation.y - Math.PI / 2);
       }
       pencil.visible = writer.on;
+      worn.visible = mara.root.visible;
       if (hand) hand.root.visible = writer.on;
       if (!writer.on) return;
       writer.at.lerp(writer.goal, 1 - Math.exp(-dt * writer.rate));
@@ -228,7 +235,7 @@ export default {
     writer.goal.copy(own.tip);
     writer.at.copy(own.tip);
     writer.rate = 30;
-    ctx.tip('Draw a line at the top of your head: drag across the frame, or hold the button.');
+    ctx.tip('Drag across the frame, at the top of your head.');
     let drawn = 0, inked = 0;
     const draw = p => {
       if (p <= drawn) return;
@@ -311,9 +318,11 @@ export default {
       writer.rate = 4;
       await ctx.wait(.7);
       seeWriter(false);
+      mara.root.visible = false; // only the two lines
       close(1.77, 3.5, 1.9);
       await ctx.wait(2.4); // she does not come down, and says nothing
       await ctx.say('m3', {mood:'warm', gap:.9});
+      mara.root.visible = true;
       heels();
       await ctx.wait(.7);
       await ctx.say('m4', {mood:'warm', gap:.8});

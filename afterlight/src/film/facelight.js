@@ -69,12 +69,31 @@ function rest(spots) {
   }
 }
 
+// A set's own unwired lights in front of a face (a "warm spill" from behind the camera) are held down for the
+// shot and given back at the next cut, unless the set has changed them itself by then.
+function release(set) {
+  for (const [light, was, held] of set.faceHeld ?? []) if (Math.abs(light.intensity - held) < 1e-3) light.intensity = was;
+  set.faceHeld = [];
+}
+function holdFront(set, list, head, camAz) {
+  const wired = new Set([...list.map(l => l.light), set.data.closeKey?.light]);
+  set.data.group.traverse(o => {
+    const light = /** @type {any} */ (o);
+    if (!(light.isPointLight || light.isSpotLight) || wired.has(light) || light.intensity <= .5) return;
+    const p = light.getWorldPosition(new T.Vector3());
+    if (p.distanceTo(head) > 8 || Math.abs(wrap(Math.atan2(p.x - head.x, p.z - head.z) - camAz)) > 80 * DEG) return;
+    set.faceHeld.push([light, light.intensity, light.intensity * .2]);
+    light.intensity *= .2;
+  });
+}
+
 /**
  * Moves the lights that are there so the shot's face is lit by its lamp. Returns what holdLamps() needs, or null
  * when the old light stands. clear(set, from, to) is the camera's ray.
  */
 export function faceLight(set, shot, clear) {
   if (!set.look) return null;
+  release(set);
   const spots = /** @type {any[]} */ (set.look.group.children.filter(o => /** @type {any} */ (o).isSpotLight));
   rest(spots);
   eyeCatch.value.copy(PAINTED);
@@ -164,6 +183,7 @@ export function faceLight(set, shot, clear) {
   set.rim.updateMatrixWorld();
   set.rim.target.updateMatrixWorld();
 
+  if (close) holdFront(set, list, head, camAz);
   // every other lamp on the lens side is a front fill in disguise
   const keep = new Map();
   for (const l of list) {

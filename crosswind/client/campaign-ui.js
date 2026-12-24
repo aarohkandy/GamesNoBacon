@@ -82,7 +82,12 @@ function hands() {
     [keyName('use'), 'hold at A or B to raise the wire'],
     [keyName('stores'), 'buy a gun before the round'],
     ['Esc', 'stop and breathe']
-  ]) list.append(element('dt', '', keys), element('dd', '', does))
+  ]) {
+    // A key never parts from its own words at the end of a line.
+    const pair = element('div')
+    pair.append(element('dt', '', keys), element('dd', '', does))
+    list.append(pair)
+  }
   return list
 }
 

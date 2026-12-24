@@ -8,7 +8,7 @@ import { grip as holdPencil, redPencil } from './sets/signs.js';
 let ready = null;
 const people = () => ready ??= import('../../../kit/people/people.js');
 const KEEP = /^Bip01 R (UpperArm|Forearm|Hand|Finger)/;
-const CUFF = {mara:0xb07a24, sil:0x27362f, oda:0x8d877a, teo:0x77281d};
+const CUFF = {mara:0xb07a24, sil:0x27362f, oda:0x8d877a, teo:0x77281d, ines:0x1b2436};
 // How far each joint closes: thumb, first finger, the other three; `cross` brings the thumb over the palm.
 const STYLES = {
   fist:{thumb:[.15, .5, .6], index:[1.15, 1.35, .95], rest:[1.25, 1.45, 1], cross:.55},
@@ -19,7 +19,7 @@ const STYLES = {
   open:{thumb:[0, 0, 0], index:[.1, .08, .05], rest:[.14, .1, .05], cross:0},
 };
 
-export async function createHand(renderer, who = 'mara') {
+export async function createHand(renderer, who = 'mara', {pencil = true} = {}) {
   const kit = await people();
   kit.setRenderer(renderer);
   await kit.preload([who], {lod:'near'});
@@ -133,7 +133,7 @@ export async function createHand(renderer, who = 'mara') {
     crossing = gap(1) < gap(-1) ? 1 : -1;
     thumb.b.quaternion.copy(thumb.rest);
   }
-  if (who === 'oda') {
+  if (who === 'oda' && pencil) {
     const short = {};
     for (const [name, b] of Object.entries(person.bones)) if (name.startsWith('Bip01 R ')) short[name.slice(8)] = b;
     holdPencil(redPencil(o => (owned.push(o), o)), short);

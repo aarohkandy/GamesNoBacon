@@ -65,7 +65,7 @@ function blanket(T, shape, seed, bands) {
 const BANDS = [[0x8a8078, 0x4a3a34], [0x9a5438, 0xd8b88a], [0x6a7048, 0x2e3424], [0x4a6080, 0xc8c0a8], [0xa88a58, 0x5a3a28], [0x7a3c3c, 0x2c2024], [0x70767c, 0x9a5a30]]
 const SKINS = [0xc08a6a, 0x8a5a40, 0xd4a888, 0x6a4430], HAIR = [0x1c120c, 0x3a2416, 0x77706a, 0x8a5a2a]
 
-export function build({ T, add, rod, box, rand, root, group, load, sheet, card }) {
+export function build({ T, add, rod, rand, group, sheet, card }) {
   const blankets = [new Map(), new Map()]
   const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .96, side: T.DoubleSide, normalScale: new T.Vector2(1.6, 1.6) })
   let child = null
@@ -124,7 +124,7 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
   sleeper(8, 2.5, -10.4, 1.55, 'side', .95)
   sleeper(9, -3.0, -12.1, -1.62, 'curl')
 
-  const hessian = new T.TextureLoader && typeof document !== 'undefined' && document.createElementNS ? new T.TextureLoader().load('/textures/hessian_n.jpg') : null
+  const hessian = typeof document !== 'undefined' && document.createElementNS ? new T.TextureLoader().load('/textures/hessian_n.jpg') : null
   if (hessian) {
     hessian.wrapS = hessian.wrapT = T.RepeatWrapping
     hessian.repeat.set(5, 3)
@@ -201,18 +201,18 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
   // Flight deck: the landing ring and its H, worn but still there, and the windsock over the sleepers.
   {
     const x = 2.6, z = -1.3
-    const worn = hex => new T.Color(hex).multiplyScalar(.09 + .05*rand())
+    const worn = hex => new T.Color(hex).multiplyScalar(.34 + .14*rand())
     for (let a = 0; a < Math.PI*2;) {
       const run = .03 + rand()*.16
-      if (rand() > .12) add('paint', new T.RingGeometry(3.08 + rand()*.02, 3.34 + rand()*.02, 3, 1, a, run + .002).rotateX(-Math.PI/2).translate(x, .011, z), worn(0xb89038))
+      if (rand() > .12) add('wool', new T.RingGeometry(3.08 + rand()*.02, 3.34 + rand()*.02, 3, 1, a, run + .002).rotateX(-Math.PI/2).translate(x, .016, z), worn(0xb89038))
       a += run + (rand() < .08 ? rand()*.12 : 0)
     }
     for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) {
       const along = d > w, long = along ? d : w, thin = (along ? w : d)/10
       for (let i = 0; i < 10; i++) for (let u = 0; u < long;) {
         const run = Math.min(long - u, .06 + rand()*rand()*1.1)
-        if (rand() > (i === 0 || i === 9 ? .5 : .1)) add('paint', new T.PlaneGeometry(along ? thin : run, along ? run : thin).rotateX(-Math.PI/2)
-          .translate(x + dx + (along ? -w/2 + thin*(i + .5) : -w/2 + u + run/2), .012 + i*.00005, z + (along ? -d/2 + u + run/2 : -d/2 + thin*(i + .5))), worn(0xb0aea4))
+        if (rand() > (i === 0 || i === 9 ? .5 : .1)) add('wool', new T.PlaneGeometry(along ? thin : run, along ? run : thin).rotateX(-Math.PI/2)
+          .translate(x + dx + (along ? -w/2 + thin*(i + .5) : -w/2 + u + run/2), .017 + i*.00005, z + (along ? -d/2 + u + run/2 : -d/2 + thin*(i + .5))), worn(0xb0aea4))
         u += run + rand()*rand()*.14
       }
     }
@@ -233,27 +233,32 @@ export function build({ T, add, rod, box, rand, root, group, load, sheet, card }
   flame.position.set(LAMP[0], .2, LAMP[2])
   group.add(flame)
   const halo = card({ at: [LAMP[0], .22, LAMP[2] + .05], size: [.62, .62], colour: [1.1, .5, .12], alpha: .5, additive: true, face: true })
-  load('/props/wooden_lantern_01.glb', { lit: false }).then(lantern => {
-    lantern.position.set(LAMP[0], 0, LAMP[2])
-    lantern.rotation.y = -.6
-    lantern.traverse(node => {
-      const mesh = /** @type {any} */ (node)
-      // It must not stand in its own light.
-      if (mesh.isMesh) { mesh.visible = !/glass/.test(mesh.material.name); mesh.castShadow = false }
-    })
-    root.add(lantern)
-  })
+  // The lantern itself is built here, not loaded: a scan would compile its own shader after the start.
+  const hurricane = (x, z) => {
+    const turned = (profile, tint) => add('steel', new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 20).translate(x, 0, z), tint)
+    turned([[0, 0], [.085, 0], [.092, .015], [.088, .05], [.05, .075], [.036, .09], [.036, .115], [0, .115]], 0x7a3a26)
+    turned([[.052, .29], [.07, .3], [.03, .325], [.038, .345], [.014, .36], [0, .36]], 0x6a3020)
+    turned([[.05, .112], [.058, .12], [.05, .128]], 0x8a7a5a)
+    turned([[.048, .278], [.056, .288], [.048, .296]], 0x8a7a5a)
+    for (const s of [-1, 1]) {
+      rod('steel', [x + s*.082, .045, z], [x + s*.082, .3, z], .007, 0x5a2c1e)
+      rod('steel', [x + s*.082, .3, z], [x + s*.03, .33, z], .007, 0x5a2c1e)
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI/4 + i*Math.PI/2
+      rod('steel', [x + Math.cos(a)*.05, .115, z + Math.sin(a)*.05], [x + Math.cos(a)*.064, .2, z + Math.sin(a)*.064], .0025, 0x9a9080, 4)
+      rod('steel', [x + Math.cos(a)*.064, .2, z + Math.sin(a)*.064], [x + Math.cos(a)*.048, .285, z + Math.sin(a)*.048], .0025, 0x9a9080, 4)
+    }
+    add('steel', new T.TorusGeometry(.085, .0045, 5, 20, Math.PI*.9).rotateZ(Math.PI*.05).translate(x, .29, z), 0x9a9080)
+  }
+  hurricane(LAMP[0], LAMP[2])
+  hurricane(2.42, -11.75)
 
   // The second light: a lamp left burning in the passage.
   const second = flame.clone()
   second.position.set(2.42, .2, -11.75)
   group.add(second)
   card({ at: [2.42, .22, -11.7], size: [.6, .6], colour: [1.1, .5, .12], alpha: .42, additive: true, face: true })
-  load('/props/wooden_lantern_01.glb', { lit: false }).then(lantern => {
-    lantern.position.set(2.42, 0, -11.75)
-    lantern.traverse(node => { const mesh = /** @type {any} */ (node); if (mesh.isMesh) mesh.visible = !/glass/.test(mesh.material.name) })
-    root.add(lantern)
-  })
 
   let stir = 0
   return {

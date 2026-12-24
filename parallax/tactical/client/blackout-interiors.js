@@ -240,7 +240,7 @@ export function interiorMaterial() {
           vec3 across = texture(bakeColor, (vRoomPos + r*2.5 - bakeOrigin)/bakeSize).rgb;
           float shine = clamp(.05 + 1.1*graze, 0., .8);
           totalEmissiveRadiance = totalEmissiveRadiance*(1. - shine*.75)
-            + across*across*shine*.5 + placeFill*(.022 + .2*graze)*mix(.18, 1., skyline)*(1. - dirt*.5);
+            + across*across*shine*.1*smoothstep(.25, .85, rn(vec2(r.x*7. + r.z*5., r.y*9.))) + placeFill*(.022 + .2*graze)*mix(.18, 1., skyline)*(1. - dirt*.5);
         }
         // Old tape across some panes, stuck there against the storms.
         if (rh(vec2(vRoom.w, 9.)) > .62 && vRoom.y > 1.3 && vRoom.w > 0.) {

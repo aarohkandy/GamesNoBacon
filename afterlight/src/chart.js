@@ -387,7 +387,8 @@ export function mountChart(container, {
     const visible = known(id)
     detail.replaceChildren()
     detail.scrollTop = 0
-    if (recapping) { recap(); return }
+    detail.classList.remove('ac-more')
+    if (recapping) { recap(); more(); return }
     // an enamel plate, never a picture: the scene's name, hour and place
     const shot = element(detail,'div','shot')
     if (visible) {
@@ -454,6 +455,12 @@ export function mountChart(container, {
       const play = button(actions,'play', isHere ? 'Return to story' : 'Replay scene', isHere ? onReturnToStory : () => onReplay(id), isHere ? 'next' : 'replay')
       element(play,'span','cta-label',isHere ? 'Return to story' : 'Replay scene')
     }
+    more()
+  }
+  // at a chapter's end the panel says so while there is still something under the fold
+  function more() {
+    const info = finished && detail.querySelector('.ac-info')
+    if (info) detail.classList.toggle('ac-more', info.scrollHeight - info.clientHeight - info.scrollTop > 4)
   }
   function onward(actions) {
     const go = button(actions,'play','Continue',onClose,'next')
@@ -545,7 +552,12 @@ export function mountChart(container, {
     event.stopPropagation()
     if (event.ctrlKey || event.altKey || event.metaKey) return
     const key = event.key
+    // at a chapter's end these read the list, unless the player has gone over to the map
+    const list = finished && !viewport.contains(document.activeElement) && detail.querySelector('.ac-info')
+    const step = list && {ArrowDown:64, ArrowUp:-64, PageDown:list.clientHeight * .8, PageUp:-list.clientHeight * .8,
+      End:list.scrollHeight, Home:-list.scrollHeight}[key]
     if (key === 'Escape') onClose()
+    else if (step) list.scrollBy({top:step})
     else if (key === '0') center(true)
     else if (key === 'Home') visit(current)
     else if (key === '+' || key === '=') scale(zoom * 1.2)
@@ -638,9 +650,10 @@ export function mountChart(container, {
     event.stopPropagation()
     if (event.target.closest('button')) cue('select')
   })
+  detail.addEventListener('scroll',more,{capture:true,passive:true})
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frameId)
-    frameId = requestAnimationFrame(() => center(fitRequested))
+    frameId = requestAnimationFrame(() => { center(fitRequested); more() })
   })
   // the chapter just ended, not the first scene of the next one
   draw(finished ? [...history].reverse().find(({id}) => index.get(id).chapter === finished)?.id : current)

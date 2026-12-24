@@ -186,6 +186,8 @@ nav:not(:has(.menu-item:is(:hover,:focus-visible))) .menu-item:first-child .sele
 
 /* the subtitle waits for its set */
 #game[data-staging] .dialogue { visibility:hidden; }
+/* nor the time and place, over the picture of the place before */
+#game[data-staging] .where, #game:has(.world-loading.cover) :is(.where, .dialogue) { visibility:hidden; }
 
 /* The next place is built behind the picture that is up: no card, no words. */
 .world-loading.cover.held { background: transparent; animation: none; }

@@ -20,7 +20,7 @@ export function create(ctx, at) { return { update, goal, ... } }
 | | |
 |---|---|
 | `update(dt, { events, light, crewEvents }) -> done` | every frame. `events` = all hand events, swallowed ones too (close, burst, give, shield). `light` = both hands now. `crewEvents` = what the crew did (stopped, struck, scared, lit, catch, hit, lamp-hit) |
-| `goal()` | the line on screen, six words or fewer, what the HAND does. `''` for none. Use `ctx.camera` to word it for the mouse |
+| `goal()` | the line on screen, what the HAND does, six words or fewer (today the headless test fails past five). `''` for none. Use `ctx.camera` to word it for the mouse |
 | `filter(event) -> true` | swallow a hand event: it then does nothing (no throw, no give, no catch) |
 | `receiver(aim) -> boolean` | camera: may a slow opening GIVE at this aim? Return `undefined` to leave it to the crew |
 | `hurt(event) -> true` | a blow or lamp reached you and you have dealt with it (no lost window, no reeling) |

@@ -18,7 +18,7 @@ const WATER = 210, FLAME = 6, RAIN = 900
 export const SHELL = `
 float burstShell( const in float d, const in float front, const in float reach ) {
 	float passed = ( front - d ) / ${FRONT_SPEED.toFixed(1)};
-	float band = passed < 0.0 ? exp( - passed * passed / 0.00007 ) : exp( - passed / 0.03 ) + 0.2 * exp( - passed / 0.17 );
+	float band = passed < 0.0 ? exp( - passed * passed / 0.0001 ) : exp( - passed / 0.04 ) + 0.1 * exp( - passed / 0.17 );
 	return band * ( 1.0 - smoothstep( reach * 0.7, reach, d ) ) * smoothstep( 0.3, 2.0, d ) / ( 1.0 + d * d / 160.0 );
 }
 `

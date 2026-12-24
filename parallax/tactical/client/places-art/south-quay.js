@@ -8,7 +8,7 @@ export const mood = {
   word: 'waiting', map: 'ridge',
   fill: [0.24, 0.25, 0.46], floor: [0.0017, 0.0024, 0.0048], litFill: [0.330, 0.363, 0.512], fog: 0x232a3c, litFog: 0x211e26, density: .022,
   rim: 0x9db6e8,
-  spot: { at: LANTERN, to: [1.2, 1, 22], colour: 0xffb266, intensity: 46, angle: 1.1, penumbra: .7, distance: 26 },
+  spot: { at: LANTERN, to: [1.2, 1, 22], colour: 0xffb266, intensity: 64, angle: 1.1, penumbra: .7, distance: 26 },
   lamps: [
     [-3.4, 3.15, 9.2, 2.7, 13, WARM, { post: true }],
     [-9.2, 3.45, 11.25, .4, 4.5, PALE],
@@ -103,7 +103,9 @@ function mend(material) {
     before.call(material, shader, renderer)
     Object.assign(shader.uniforms, behind)
     shader.fragmentShader = SHADOW + shader.fragmentShader.replace(/\bcast\b(?=[ .]=?)/g, 'castLamp')
-      .replace('float thin =', 'glowThrough *= .06 + .94*whoStands(lampPos);\n        float thin =')
+      .replace('float thin =', '// (your own light washes the shadows off it)\n        float stands = mix(whoStands(lampPos), 1., clamp(dot(burst.rgb, vec3(2.)), 0., 1.));\n        glowThrough *= stands;\n        outgoingLight *= .2 + .8*stands;\n        float thin =')
+      // The cloth is lit from behind: the street's own lamps give its near face little.
+      .replace('lampE * shade * facing * diffuseColor.rgb', 'lampE * shade * facing * diffuseColor.rgb * .45')
       // The street lamps glow through only a little: the lantern does it, so that whoever stands between shows.
       .replace('lampE * .32', 'lampE * .08').replace('hit*.55', 'hit*2.4')
       // The folds stand out against the light: thinner where the cloth faces you.
@@ -121,9 +123,10 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   // The night crew who are about, by their bones; looked up again twice a second.
   let bodies = [], looked = -1
   const where = new T.Vector3()
-  function stand(time) {
-    if (time - looked > .5 || time < looked) {
-      looked = time
+  function stand() {
+    const now = performance.now()
+    if (now - looked > 500) {
+      looked = now
       let top = group
       while (top.parent) top = top.parent
       bodies = []
@@ -132,8 +135,8 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
         const bones = {}
         o.traverse(b => {
           if (!b.isBone) return
-          const name = b.name.toLowerCase().replace(/^bip01 /, '')
-          bones[{ hand_l: 'l hand', hand_r: 'r hand', neck_01: 'neck' }[name] || name] = b
+          const name = b.name.toLowerCase().replace(/_/g, ' ').replace(/^bip01 /, '')
+          bones[{ 'hand l': 'l hand', 'hand r': 'r hand', 'neck 01': 'neck' }[name] || name] = b
         })
         if (bones.pelvis) bodies.push({ root: o, bones })
       })
@@ -403,7 +406,7 @@ export function build({ T, add, box, rod, glow, letters, dress, group, sheet, lo
   const q = new T.Matrix4()
   return {
     frame(dt, time, state) {
-      stand(time)
+      stand()
       const wind = uniforms.wind.value
       fall.forEach(([x, y, z, phase, every], i) => {
         const t = ((time + phase) % every)/.42

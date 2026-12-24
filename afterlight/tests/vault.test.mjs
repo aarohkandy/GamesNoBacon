@@ -141,3 +141,25 @@ for (const [i, choice] of ['living','rent','receipt'].entries()) {
     assert.deepEqual(choices,[choice]);
   });
 }
+
+test('at the office, 4 puts down what was picked up and moves the mark', t => {
+  const { key, tick, choices, hud } = fixture(t,true);
+  const marked = () => [0,1,2,3].filter(i =>
+    hud.querySelector('[data-select]' + i)['aria-pressed'] === 'true');
+  key('1');
+  tick(40);
+  key('e');              // take Teo's tag, and walk to the office
+  tick(60);
+  assert.equal(hud.dataset.mode,'exit');
+  assert.match(hud.querySelector('.vault-panel').innerHTML,/data-select="0"[^>]*aria-pressed="true"/);
+  key('4');
+  assert.deepEqual(marked(),[3]);
+  key('Escape');         // away and back again: still empty-handed
+  tick(40);
+  assert.equal(hud.querySelector('.vault-status h2').textContent.startsWith('Carrying'),false);
+  key('4');
+  tick(60);
+  assert.match(hud.querySelector('.vault-panel').innerHTML,/data-select="3"[^>]*aria-pressed="true"/);
+  key('e');
+  assert.deepEqual(choices,['empty']);
+});

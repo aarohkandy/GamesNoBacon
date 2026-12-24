@@ -154,19 +154,6 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     // Stands for any render target: what is drawn into one needs a different shader from the screen's.
     const linear = new THREE.WebGLRenderTarget(1, 1)
     const painting = (from, share) => part => progress(from + share * part, 'mixing the paint')
-    // The ice's reflection, taken once while everything is as it stands at kick-off.
-    if (alpine) {
-      await compileAll(renderer, scene, camera, linear, painting(.45, .08))
-      // The reflection is drawn into half float: its pipelines, a few at a time.
-      const half = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType })
-      await drawInParts([scene], () => {
-        renderer.setRenderTarget(half)
-        renderer.render(scene, camera)
-        renderer.setRenderTarget(null)
-      }, painting(.53, .07))
-      half.dispose()
-    }
-    changes.capture?.(renderer, camera)
     for (let i = 0; i < 10; i++) {
       const avatar = avatars[i] = createAvatar(i < 5 ? 'a' : 'b')
       squad.add(avatar.group)

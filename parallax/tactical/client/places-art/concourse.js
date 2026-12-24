@@ -181,7 +181,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     for (let i = 0; i < n; i++) {
       if (i % 14 === 0) { u = rand()*length; y = low + .35 + rand()*(high - low - .7) }
       // half in knots round the first one pinned, half wherever there was room
-      const loose = rand() < .45, a = loose ? rand()*length : Math.max(0, Math.min(length, u + (rand() - .5)*1.7)), out = .12 + rand()*.02
+      const loose = rand() < .2, a = loose ? rand()*length : Math.max(0, Math.min(length, u + (rand() - .5)*1.7)), out = .12 + rand()*.02
       slip(x + ax*a + nx*out, loose ? low + rand()*rand()*(high - low) + rand()*.2 : Math.max(low, Math.min(high + rand()*.5, y + (rand() - .5)*1.1)), z + az*a + nz*out, yaw)
     }
   }
@@ -189,7 +189,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
   wall(13.2, -32, 0, 11.5, 130)
   wall(23.4, -18.25, Math.PI, 8.4, 110)
   wall(19.5, -22.25, 0, 7, 60)
-  wall(14.8, -18, Math.PI/2, 11, 130)
+  wall(14.8, -12.7, Math.PI/2, 5.4, 100)
   wall(10.45, -8, Math.PI/2, 9, 70)
   wall(14, -8, -Math.PI/2, 7, 40)
   // Strung on cords between nails, where there was no wall left.
@@ -313,7 +313,6 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     drape.computeVertexNormals()
     add('tarp', drape.translate((x0 + x1)/2, top/2, (z0 + z1)/2), 0x3c2a48)
     add('tarp', new T.PlaneGeometry(x1 - x0 + .06, .9).rotateX(-Math.PI/2).translate((x0 + x1)/2, top + .012, -26.2), 0xb0a490)
-    add('tarp', new T.PlaneGeometry(.9, .7, 12, 4).rotateY(-Math.PI/2).translate(x0 - .14, top - .34, -26.2), 0xb0a490)
     for (let i = 0; i < 17; i++) slip(x0 - .2 - i*.0012, .62 + (i % 3)*.27 + rand()*.14, -27.3 + rand()*2.1, -Math.PI/2, { scale: .7 + rand()*.45 })
     for (let i = 0; i < 34; i++) candle(x0 + .1 + rand()*rand()*1.4, -27.3 + rand()*2.1, top + .012, .9)
   }

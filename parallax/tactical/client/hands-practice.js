@@ -389,6 +389,7 @@ addEventListener('pagehide', () => { source?.dispose(); sound.dispose?.() })
 function recordPage() {
   for (const el of [startBox, coach, map, canvas]) el.hidden = true
   document.head.insertAdjacentHTML('beforeend', `<style>
+    @font-face{font-family:Space;font-weight:400 700;src:url('/fonts/space-grotesk-latin.woff2') format('woff2')}
     #rec{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;padding:24px;box-sizing:border-box;text-align:center;font-family:Space,system-ui,sans-serif;color:#f4efe3;background:radial-gradient(120% 85% at 50% 35%,#0d1421,#04060b 70%);cursor:default}
     #rec h1{margin:0;font:500 clamp(32px,4.6vw,68px)/1.12 Space,system-ui,sans-serif;max-width:18em;text-wrap:balance}
     #rec p{margin:0;color:#c3c9d1;font-size:clamp(17px,1.6vw,24px);line-height:1.45;max-width:36em;text-wrap:balance}

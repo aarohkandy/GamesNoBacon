@@ -6,7 +6,7 @@ CC0 scans from Poly Haven (https://polyhaven.com), 1k JPG diffuse, normal and ro
 `planks` = brown_planks_03, `plaster` = peeling_painted_wall (recoloured, run marks added),
 `iron` (painted, welded steel plate) is composed from metal_plate_02 and rusty_metal_04; `cobble_r`
 carries the cobblestone_floor_08 height in red and its roughness in green; `brick` is recoloured with soot.
-`hessian` = hessian_230 (colormass, Rico Cilliers), `shutter` = rusty_painted_metal (Amal Kumar),
+`hessian` = hessian_230 (colormass, Rico Cilliers; stains added), `shutter` = rusty_painted_metal (Amal Kumar),
 both 512 px.
 
 ## Props (Rain District)

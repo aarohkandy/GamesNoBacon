@@ -24,7 +24,7 @@ const median = values => [...values].sort((a, b) => a - b)[values.length >> 1]
 
 const WORDS = {
   asking: ['Turn on your camera.', 'Choose Allow when your browser asks.'],
-  waking: ['Finding you.', 'Lift your hands while tracking loads.'],
+  waking: ['Finding you.', 'Stay where you are while tracking loads.'],
   loading: ['Still getting ready.', 'Tracking is slow to load. Wait, or use the mouse.'],
   ready: ['You are set.', 'In the game, make a fist to gather light.'],
   skipped: ['Carry on.', 'Lift your hands whenever you are ready.'],

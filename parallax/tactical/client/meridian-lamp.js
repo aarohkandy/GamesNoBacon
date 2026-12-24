@@ -158,6 +158,41 @@ function shaft(shared, random) {
   return mesh
 }
 
+// The beam as the wet air shows it: one ribbon turned to the eye, thin and bright at the glass, wide and faint
+// out over the water, broken by what is left of the rain.
+function beam(shared) {
+  const geometry = new THREE.PlaneGeometry(1, 2, 48, 6)
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ ...lit, side: THREE.DoubleSide, uniforms: shared,
+    vertexShader: `uniform vec3 beamDir; uniform float beamHalf; varying float along, across, end_;
+      void main(){
+        along = position.x + .5; across = position.y;
+        float far = 1.3 + along*along*95.;
+        along = far;
+        vec3 origin = (modelMatrix*vec4(0., ${LENS_Y}, 0., 1.)).xyz;
+        vec3 world = origin + beamDir*far;
+        vec3 view = world - cameraPosition;
+        vec3 side = normalize(cross(beamDir, view));
+        world += side*across*(.55 + far*tan(beamHalf)*.75);
+        // Seen end on there is no ribbon to see.
+        end_ = 1. - smoothstep(.985, .999, abs(dot(normalize(view), beamDir)));
+        gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader: `uniform float lampPower, clock, beamHalf; varying float along, across, end_;
+      void main(){
+        float edge = exp(-across*across*5.) * (1. - abs(across));
+        float drift = .82 + .18*sin(along*.55 - clock*1.7 + across*3.) * sin(along*.17 - clock*.6);
+        float fade = exp(-along/55.) * smoothstep(1.3, 4., along) * (1. - smoothstep(75., 96., along));
+        float thin = clamp(.14/(beamHalf+.06), .3, 1.);
+        gl_FragColor = vec4(vec3(1.,.7,.38) * edge*drift*fade*thin*end_*lampPower*lampPower*.42, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }))
+  mesh.name = 'Great lamp / beam'
+  mesh.frustumCulled = false
+  mesh.renderOrder = 3
+  return mesh
+}
+
 export function createGreatLamp() {
   const group = new THREE.Group()
   group.name = 'Great lamp'
@@ -284,8 +319,8 @@ export function createGreatLamp() {
   group.add(wick, light)
 
   const scatter = rand(9173)
-  const haze = mist(shared, scatter), ray = shaft(shared, scatter)
-  group.add(rain(shared, scatter), haze, ray)
+  const haze = mist(shared, scatter), ray = shaft(shared, scatter), lance = beam(shared)
+  group.add(rain(shared, scatter), haze, ray, lance)
 
   let power = 0, spread = 0, clock = 0, heading = 0
   // A wide lamp turns slowly, so the town and the water light up where it passes.
@@ -299,9 +334,9 @@ export function createGreatLamp() {
     spread = s
     heading = yaw
     shared.lampPower.value = p
-    haze.visible = ray.visible = p > .001 // nothing to light, nothing to pay for
+    haze.visible = ray.visible = lance.visible = p > .001 // nothing to light, nothing to pay for
     shared.beamHalf.value = THREE.MathUtils.degToRad(4 + s * 24)
-    light.intensity = p * (34 + 30 * s)
+    light.intensity = p * (30 + 16 * s)
     wick.material.color.copy(WARM).multiplyScalar(.012 + p * 45)
     aim()
   }

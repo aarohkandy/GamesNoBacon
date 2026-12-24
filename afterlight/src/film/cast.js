@@ -73,6 +73,26 @@ function alive(person) {
   };
 }
 
+/** Both eyes catch the lamp: a small light up and to the left of the lens, seen only in the cornea and only
+ *  where the lids leave it open. The set's own lamps seldom sit where an eye can mirror them. */
+function eyeLight(root) {
+  root.traverse(o => {
+    const material = o.userData.eyeKit?.startsWith('eye') ? o.material : null;
+    if (!material) return;
+    const before = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer);
+      if (!shader.fragmentShader.includes('eCornea') || !shader.fragmentShader.includes('eUnderUp')) return; // the kit changed
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `{
+        float glint = pow( max( dot( reflect( -normalize( vViewPosition ), normal ), normalize( vec3( -0.3, 0.34, 0.89 ) ) ), 0.0 ), 110.0 );
+        outgoingLight += vec3( 0.55, 0.57, 0.6 ) * glint * eCornea * smoothstep( 0.1, 0.7, eUnderUp );
+      }
+      #include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey = () => 'kit-eyeball-lit';
+  });
+}
+
 export async function createActor(name, options = {}) {
   const api = await people();
   const {who, lod} = wanted(name, options);
@@ -95,6 +115,9 @@ export async function createActor(name, options = {}) {
   const jaw = person.morphs.map(m => [m, Object.entries(m.morphTargetDictionary).find(([k]) => /(^|_)jawOpen$/i.test(k))?.[1]])
     .filter(([, i]) => i !== undefined);
   const eye = new T.Vector3(), ahead = new T.Vector3(), aim = new T.Vector3();
+  const lids = person.morphs.flatMap(m => Object.entries(m.morphTargetDictionary).filter(([k]) => /eye(Blink|LookDown)/i.test(k))
+    .map(([k, i]) => [m.morphTargetInfluences, i, /Blink/i.test(k)]));
+  if (!options.silhouette && !options.far) eyeLight(root);
   let clip = 'idle', cue = '', felt = '', track = null, said = 0, talking = 0, loud = 0;
   person.update(.05);
   if (options.silhouette || options.far) alive(person);
@@ -131,6 +154,7 @@ export async function createActor(name, options = {}) {
       let feel = actor.reaction ?? eyes?.feel ?? (staged?.feel && staged.feel !== 'neutral' ? [staged.feel, .75] : tone.feel);
       // a listener's face answers once the words have reached it, not before them
       if (!actor.reaction && eyes?.feel && !eyes.speaking && eyes.since < .7 && felt) feel = null;
+      if (feel?.[0] === 'tired') feel = ['tired', Math.min(feel[1], .45)]; // more is a face asleep
       if (feel && felt !== feel.join()) {
         // a feeling comes in within a second and is let go slowly
         const easing = felt && +felt.split(',')[1] > feel[1];
@@ -143,11 +167,12 @@ export async function createActor(name, options = {}) {
       // no line and nothing to look at is a sitting: straight ahead, into the lens
       if (still && !mood) look = actor.head(ahead).add(eye.set(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)));
       let point = eyes?.own ? look : staged?.look?.(actor) ?? look;
-      // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline
-      if (point && eyes?.level) {
+      // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline; further off, work in the
+      // hands may draw the head down, but not so far that the lids shut over it
+      if (point && eyes) {
         const head = actor.head(ahead);
         point = aim.copy(point);
-        point.y = Math.max(point.y, head.y - .27 * Math.hypot(point.x - head.x, point.z - head.z));
+        point.y = Math.max(point.y, head.y - (eyes.level ? .27 : .45) * Math.hypot(point.x - head.x, point.z - head.z));
       }
       person.look(point, 1);
       if (still && !mood) for (let i = 0; i < 20; i++) person.update(.05);
@@ -157,6 +182,12 @@ export async function createActor(name, options = {}) {
       }
       said = speech?.time ?? 0;
       person.update(still ? Math.min(dt, .001) : dt);
+      // never shut in a picture: lids follow a downward look almost closed, and once the line has been said the
+      // picture waits for the player, so a blink there only comes halfway
+      if (!person.dead) {
+        const held = still || Boolean(actor.reaction) || (eyes && eyes.since > eyes.length + .3);
+        for (const [influences, i, blink] of lids) influences[i] = Math.min(influences[i], blink ? held ? .3 : 1 : .55);
+      }
       staged?.after();
       // no voice take (voices off): the mouth still moves with the words
       loud = T.MathUtils.damp(loud, speech ? 0 : mouth, 25, dt);

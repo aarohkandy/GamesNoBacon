@@ -16,6 +16,7 @@ from band import Song, m
 
 W, D, F = three.LAYERS
 up = P.up
+ORDER = ((0, 1, 2, 3), (2, 0, 3, 1), (1, 3, 0, 2), (3, 2, 1, 0))
 
 
 def held_longest(song):
@@ -99,11 +100,13 @@ def rain():
     # ---- danger: something is in the street. Under 500 Hz, uneven, with holes in it
     for bar, name in enumerate(form, 1):
         bass = P.R[name][0]
-        cell = (bar - 1) % 4
+        turn16 = (bar - 1) // 16
+        cell = ORDER[turn16][(bar - 1) % 4]
+        bass = m(bass) + (7 if turn16 % 2 else 0)
         if cell == 0:       # a low bowed swell that dies before the third bar
-            s.n(D, 'trem', up(bass), bar, 0, 9, .5, 1.0, -.3, rev=.25, legato=1.0)
+            s.n(D, 'trem', bass + 12, bar, 0, 9, .5, 1.0, -.3, rev=.25, legato=1.0)
         if cell == 2:
-            s.n(D, 'trem', m(up(bass)) + 1, bar, 3, 5, .34, .8, .3, rev=.25, legato=1.0)
+            s.n(D, 'trem', bass + 13, bar, 3, 5, .34, .8, .3, rev=.25, legato=1.0)
         for beat, v in (((0, .62), (4.5, .4)), ((2.5, .5),), ((0, .55), (1, .38), (5, .45)), ())[cell]:
             s.n(D, 'bpizz', bass, bar, beat, 1, v, 1.15, -.15, rev=.2)
         if cell in (1, 3):
@@ -121,7 +124,8 @@ def rain():
         s.pattern(F, 'dum', bar, 'x..x.o' if not turn else 'x.xx.x', .75, gain=.8, pan=-.45)
         s.pattern(F, 'tek', bar, '..x.o...x.oo' if bar % 2 else '.o..x..o..x.', .6, gain=.5, pan=.45)
         root = up(bass, 2)
-        for i, off in ((0, 0), (1, 0), (2, 7), (3, 7), (4, 12), (5, 10)):       # pairs: three in the bar
+        climb = ((0, 0, 7, 7, 12, 10), (0, 12, 7, 0, 10, 7), (12, 10, 7, 7, 3, 0), (0, 0, 3, 7, 10, 12))
+        for i, off in enumerate(climb[(bar - 1) // 8 % 4]):                  # pairs: three in the bar
             s.n(F, 'cello-s', root + off, bar, i, .7, .8 if i % 2 == 0 else .52, .8, .25, rev=.15)
         if bar % 2 == 0:
             s.line(F, 'sax', bar, 'r:2 %s:1 r:1 %s:1.5 r:.5' % (tones[0], tones[2]), .7, gain=.75, pan=-.1,
@@ -132,7 +136,7 @@ def rain():
             for i in range(6):
                 s.d(F, 'tom' if i < 3 else 'tomlo', bar, 3 + i * .5, .45 + .09 * i, .8, -.5 + .2 * i)
     check(s, 'rain')
-    three.finish('rain', s, (-21.5, -25.5, -23), rt=1.5, dark=5600, seed=31, cut=(.75, .3, .5), mud=.1)
+    three.finish('rain', s, (-21, -25, -22.5), rt=1.5, dark=5600, seed=31, cut=(.75, .3, .5), mud=.1)
 
 
 # ================================================================ APHELION, "Dead Turbine"
@@ -183,10 +187,12 @@ def aphelion():
                 s.d(W, 'slitlo', start + 7, 4, .18, .5, -.2, rev=.3, tune=-2)
     # ---- danger: two even steps against the seven, the flat second, iron far off. Low, with holes
     for bar, name in enumerate(form, 1):
-        cell = (bar - 1) % 4
+        turn16 = (bar - 1) // 16
+        cell = ORDER[turn16][(bar - 1) % 4]
+        low, rub, under = (('C#2', 'D2', 'G#1'), ('G#1', 'A1', 'C#2'), ('C#2', 'C2', 'A1'), ('E2', 'D2', 'B1'))[turn16]
         if cell != 3:
-            s.n(D, 'bpizz', 'C#2' if bar % 2 else 'D2', bar, 0, 2, .55, 1.15, -.2, rev=.2)
-            s.n(D, 'bpizz', 'G#1' if cell == 2 else 'C#2', bar, 3.5, 2, .4, 1.0, .2, rev=.2)
+            s.n(D, 'bpizz', low if bar % 2 else rub, bar, 0, 2, .55, 1.15, -.2, rev=.2)
+            s.n(D, 'bpizz', under if cell == 2 else low, bar, 3.5, 2, .4, 1.0, .2, rev=.2)
         if cell < 2:
             s.d(D, 'heart', bar, 0, .7, 1.1)
             s.d(D, 'heart', bar, 1, .44, .9, tune=2)
@@ -208,7 +214,8 @@ def aphelion():
             s.d(F, 'ka' if i % 4 else 'tek', bar, i * .5, (.6 if i in (0, 4, 8, 10, 12) else .34), .55,
                 .5 if i % 2 else -.5)
         root = up(bass, 2)
-        for i, off in enumerate((0, 12, 1, 0, 7, 0, 1)):
+        run = ((0, 12, 1, 0, 7, 0, 1), (7, 0, 12, 7, 1, 0, 3), (0, 3, 7, 12, 7, 3, 1), (12, 0, 7, 0, 8, 7, 1))
+        for i, off in enumerate(run[(bar - 1) // 8 % 4]):
             s.n(F, 'cello-s', root + off, bar, i, .7, .8 if i in (0, 2, 4) else .52, .8, .1, rev=.18)
         if bar % 2 == 1:
             for b, note in ((0, 'C#4'), (4, 'G#3')):
@@ -217,7 +224,7 @@ def aphelion():
             for i in range(7):
                 s.d(F, 'tom' if i % 2 else 'tomlo', bar, i, .42 + .08 * i, .85, -.6 + .2 * i)
     check(s, 'aphelion')
-    three.finish('aphelion', s, (-22.5, -25.5, -23), rt=2.2, dark=6500, seed=41, cut=(.7, .35, .5), mud=.15)
+    three.finish('aphelion', s, (-22, -25, -22.5), rt=2.2, dark=6500, seed=41, cut=(.95, .35, .5), mud=.15)
 
 
 # ================================================================ PORT, "Haul the Lamp"
@@ -230,10 +237,12 @@ def port():
     form = []
     for caller, shift, second in units:
         form += (B8 + A8) if second else (A8 + B8)
-    voice = dict(rev=.4, legato=.98)
+    voice = dict(rev=.34, legato=.86)
     for u, (caller, shift, second) in enumerate(units):
         first = u * 16 + 1
         call, answer = (P.CALL2, P.ANS2) if second else (P.CALL1, P.ANS1)
+        call = call[:3] + [call[3].split(':')[0] + ':1 r:2']
+        answer = answer[:3] + [answer[3].split(':')[0] + ':1.5 r:1.5']
         three.bars(s, W, caller, first, call, .66, shift=shift, gain=1.0, pan=.05, **voice)
         three.bars(s, W, 'ten', first + 4, answer, .66, gain=.7, pan=-.3, **voice)
         three.bars(s, W, 'bari', first + 4, answer, .66, shift=-12, gain=.66, pan=.3, **voice)
@@ -245,9 +254,9 @@ def port():
             s.d(W, 'kick', bar, 0, .6 if u else .5, .95, rev=.2)
             if u != 4:
                 s.d(W, 'framem', bar, 2, .34, .8, -.4)
-                s.n(W, 'bass', bass, bar, 0, 2.5, .34, .8, 0, legato=1.0)
+                s.n(W, 'bass', bass, bar, 0, 1.6, .34, .8, 0, legato=1.0)
             if i >= 4:
-                s.n(W, 'ch-b', up(bass), bar, 0, 2.6, .46, .55, 0, rev=.4, legato=1.0)
+                s.n(W, 'ch-b', up(bass), bar, 0, 2.0, .46, .55, 0, rev=.34, legato=1.0)
         # everyone stops. A boot settles, the buoy once, and they breathe in together for the next haul
         s.d(W, 'framem', first + 8, 0, .2, .5, .3, rev=.35, tune=-4)
         if u % 2:
@@ -261,7 +270,7 @@ def port():
         cell = (bar - 1) % 6
         if cell == 0:
             s.n(D, 'ch-b', up(bass), bar, 0, 5.5, .34, .75, -.2, rev=.4, legato=1.0)
-            s.n(D, 'ch-b', m(up(bass)) + 1, bar, 2, 3.5, .24, .5, .3, rev=.4, legato=1.0)
+            s.n(D, 'ch-b', up(bass) + 1, bar, 2, 3.5, .24, .5, .3, rev=.4, legato=1.0)
         if cell in (1, 2):
             for i in range(9):
                 v = .18 + .03 * i + (.27 if cell == 2 else 0)
@@ -293,7 +302,7 @@ def port():
             for i in range(6):
                 s.d(F, 'tom' if i < 3 else 'tomlo', bar, 1.5 + i * .25, .45 + .09 * i, .8, -.5 + .2 * i)
     check(s, 'port')
-    three.finish('port', s, (-22, -25.5, -23), rt=1.9, dark=4800, seed=53, cut=(.75, .35, .5), mud=.15)
+    three.finish('port', s, (-21.5, -25, -22.5), rt=1.5, dark=4200, seed=53, cut=(1.25, .35, .5), mud=.15)
 
 
 if __name__ == '__main__':

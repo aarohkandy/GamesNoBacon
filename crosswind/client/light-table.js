@@ -74,15 +74,16 @@ export const MAPS = {
   },
   cape: {
     sky: { zenith: [.30, .39, .56], horizon: [.56, .60, .64], gain: 1 },
-    keys: [[-46, 17, 22], [-20, 34, 26]],
+    keys: [[-46, 17, 22], [22, 20, 26]],
     moon: { color: [1, .55, .29], intensity: 3.1, dark: 3.1 },
     exposure: { out: 1.12 },
-    // The quick match is a clear windy day. The low dawn sun reached 4% of the plaza; this one clears
-    // the roofs (74%). power, exposure: times the row's own. sky: blue, straight up and at the horizon.
-    day: { sun: [-20, 34, 26], power: 1.4, exposure: 1.2, sky: { zenith: [.22, .36, .72], horizon: [.44, .58, .82], gain: 1.6 } },
+    // The quick match by day: one low warm sun from the south-east, 30 degrees up, so that it rakes
+    // the house fronts, throws long shadows and still clears the roofs (56% of the plaza; the dawn
+    // sun reached 4%). color and power replace and scale the row's own; sky: the blue in the shade.
+    day: { sun: [22, 20, 26], color: 0xffcf96, power: 1.55, exposure: 1.2, sky: { zenith: [.22, .36, .72], horizon: [.44, .58, .82], gain: 2.2 } },
     // Nights whose shade is set here: how much sky light, as a part of a day's, in the hue of the
     // row's probe. The eye opens at night; .18 of a dark teal was 2 percent of day, and black.
-    shade: { Thursday: .85 },
+    shade: { Thursday: .85, Friday: .6 },
     probes: { min: [-38, -.1, -38], max: [38, 16, 38], spacing: 1.8, layers: 10 },
     roomSpacing: 1.25
   }

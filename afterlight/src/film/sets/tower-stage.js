@@ -311,9 +311,37 @@ export async function stageTower(kit, group, stage, models, { radius, doorTurn }
   } });
   at('papers', .11, DESK, -.56);
 
+  // ---------- the night court sits at her desk: two pages, a red pad, one lamp ----------
+  const court = ['spire-injunction'];
+  prop(b => {
+    b.add('iron', slab(.14, .022, .1, .008), { p: [.4, DESK + .011, -.55] });
+    b.add('redEnamel', slab(.115, .012, .078, .004), { p: [.4, DESK + .026, -.55] });
+    b.add('iron', slab(.14, .006, .1, .003), { p: [.4, DESK + .06, -.62], r: [-1.25, 0, 0] });
+  }, court);
+  for (const [x, turn] of [[.02, .06], [.2, -.05]]) card({ ids: court, always: '', w: .16, h: .23, px: 2400, p: [x, DESK + .013, -.55], r: [-PI / 2, 0, turn], draw: (g, w, h) => {
+    g.fillStyle = '#e2dabf'; g.fillRect(0, 0, w, h);
+    words(g, 'WITNESS\nagainst the city', w * .08, h * .05, w * .84, h * .18);
+    g.strokeStyle = 'rgba(40,34,26,.55)'; g.lineWidth = 3;
+    for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(w * .1, h * (.34 + i * .065)); g.lineTo(w * (.72 + r() * .18), h * (.34 + i * .065)); g.stroke(); }
+    g.fillStyle = 'rgba(168,26,16,.88)';
+    g.beginPath(); g.ellipse(w * .68, h * .83, w * .09, h * .085, .25, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(226,218,191,.55)'; g.lineWidth = 2;
+    for (let i = 1; i < 6; i++) { g.beginPath(); g.ellipse(w * .68, h * .835, w * .015 * i, h * .014 * i, .25, 0, 6); g.stroke(); }
+  } });
+  for (const [name, p] of /** @type {[string, number[]][]} */ ([['table', [.11, DESK, -.55]], ['pages', [.11, DESK + .02, -.55]], ['page', [.2, DESK + .02, -.55]],
+    ['print', [.25, DESK + .02, -.47]], ['ink', [.4, DESK + .035, -.55]]])) at(name, ...p, court);
+  stage.at('mara', [.05, 0, -.14], PI, undefined, court);
+
+  // ---------- speaking to the whole port: her mark at the microphone, the city behind her ----------
+  stage.at('speak', [-.35, 0, -1.4], .75);
+  stage.at('speak-camera', [-1.28, 1.74, -.05], 2.46);
+  stage.at('speak-look', [-.22, 1.45, -1.28], 0);
+
   // ---------- who else is up here ----------
   const slip = (tint = 'pinkPaper') => { const m = white(new T.Mesh(kit.own(leaf(.1, .15, .006)), kit.materials[tint])); group.add(m); return m; };
   await Promise.all([
+    walk('magistrate', 'townsfolk_2', [.95, 0, -.6], -1.75, 'wait_2', court),
+    walk('court-clerk', 'townsfolk_5', [-1.0, 0, -.55], 1.75, 'docs_hold', court, { holding: slip('paper'), grip: { pos: [.06, .03, 0], type: 'flat' }, anchor: false }),
     walk('clerk', 'townsfolk_5', [1.75, 0, -1.25], -1.75, 'point_right', ['spire-entry'], { holding: slip(), grip: { pos: [.05, .02, 0], type: 'flat' } }),
     walk('night-clerk', 'townsfolk_5', [-1.55, 0, .85], 2.0, 'docs_hold', ['spire-needle', 'spire-case', 'spire-claims'], { holding: slip('paper'), grip: { pos: [.06, .03, 0], type: 'flat' }, anchor: false }),
     walk('nurse', 'townsfolk_4', [-1.45, 0, .9], 2.2, 'idle_2', ['spire-jack']),
@@ -326,5 +354,6 @@ export async function stageTower(kit, group, stage, models, { radius, doorTurn }
   for (const [who, p] of /** @type {[string, number[]][]} */ ([['clerk', [-1.55, 1.55, .85]], ['nurse', [-1.45, 1.55, .9]], ['porter', [1.7, 1.55, -.9]], ['gatekeeper', [-1.9, 1.55, -.2]], ['courier', [1.5, 1.55, 1.95]], ['keeper', [-1.6, 1.55, .9]]])) {
     if (!stage.anchors[who]) at(who, ...p);
   }
+  at('clerk', -1.0, 1.55, -.55, court);
   return { clock: clock.set };
 }

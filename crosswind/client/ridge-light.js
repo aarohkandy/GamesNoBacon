@@ -29,8 +29,9 @@ function lampsFor(b) {
       opening(0, 3.05, 6.35), opening(-7.3, 3.05, 5.2), opening(7.3, 3.05, -2.1)]
   }
   if (b.w > 10) {
-    return [pendant(18, 3.6, -14.3, 20, 11), pendant(26.3, 3.6, -13.2, 20, 11), pendant(21.3, 3.6, -9.9, 22, 11),
-      pendant(17.6, 3.6, -3.3, 19, 11), pendant(26.9, 3.6, -3.6, 19, 11), stove(28.6, -16.85, -.8),
+    // The gallery is where men fight for Site B: its lamps are the big ones.
+    return [pendant(18, 3.6, -14.3, 34, 13), pendant(26.3, 3.6, -13.2, 34, 13), pendant(21.3, 3.6, -9.9, 38, 13),
+      pendant(17.6, 3.6, -3.3, 32, 13), pendant(26.9, 3.6, -3.6, 32, 13), stove(28.6, -16.85, -.8),
       skylight(22, 4.6, -5.8), skylight(22, 4.6, -12)]
   }
   return [pendant(b.x, b.y - .62, b.z, 9, 6.5, oil)]
@@ -176,7 +177,7 @@ if (dot(viewMatrix[3].xyz, viewMatrix[3].xyz) > .3) {
       L = -rel * inversesqrt(d2);
       if (dot(frostN, L) <= 0.) continue;
       float fade = 1. - k * k;
-      float cone = colour.w < .5 ? mix(.1, 1., smoothstep(-.05, .62, L.y)) : colour.w < 1.5 ? smoothstep(-.05, .7, L.y) : 1.;
+      float cone = colour.w < .5 ? mix(.19, 1., smoothstep(-.05, .62, L.y)) : colour.w < 1.5 ? smoothstep(-.05, .7, L.y) : 1.;
       power = fade * fade * cone / (1. + d2 * .5);
     } else {
       // A lit window: a lamp standing back inside the room, seen through the pane, so

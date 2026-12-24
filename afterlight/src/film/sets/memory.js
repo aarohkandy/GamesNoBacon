@@ -257,7 +257,7 @@ export default async function memory(kit) {
   group.add(pencil);
   const holdPencil = inHand(pencil, 'oda');
 
-  let since = null, held = null, pulled = 0, swing = 0, extra = 0;
+  let since = null, held = null, pulled = 0, swing = 0, extra = 0, flooded = null;
   return {
     group, fog, time, practicals,
     background: new T.Color(0x02090c),
@@ -272,13 +272,16 @@ export default async function memory(kit) {
     /** 0..1: the rope pulled down, the bell swinging */
     pull(k) { pulled = k; },
     water: metres => { extra = metres; },
+    /** the water at this height (null: as it was), and rising while the wheel is turned (acts.js) */
+    flood: y => { flooded = y; },
+    rise: p => { flooded = .5 + .5 * p; },
     hold: angle => { held = angle; }, // a close shot through the spokes stops them clear of the face
     hide: [water, rain, splashes, haze, ...shafts],
     tick(t) {
       holdPencil(group.parent);
       since ??= t;
       const level = Math.min(1.3, Math.min(.52, .06 + (t - since) * .018) + extra);
-      water.position.y = level + .02 * Math.sin(t * 1.7);
+      water.position.y = (flooded ?? level) + .02 * Math.sin(t * 1.7) * (flooded === null ? 1 : .3);
       splashes.material.uniforms.origin.value.y = water.position.y + .01;
       mirror.height = water.position.y;
       adrift.position.y = water.position.y + .03;

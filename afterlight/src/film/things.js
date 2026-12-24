@@ -7,6 +7,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createLantern } from '../lantern-model.js';
 import { createKit } from './sets/lib.js';
+import { write } from './lettering.js';
 
 const TEXTURES = new URL('../../assets/textures/', import.meta.url).href;
 const MODELS = ['binder_notebook', 'tea_set_01', 'brass_pot_01', 'wooden_spoon', 'food_apple_01', 'wooden_bucket_01', 'wicker_basket_01'];
@@ -159,9 +160,7 @@ export function inkSheet(g, w, h, {words = [], mark = null, row = 0, sign = 'M. 
     g.beginPath();
     g.rect(w * .18, h * .78, w * .64 * clamp(k * 1.05), h * .16);
     g.clip();
-    g.fillStyle = '#16214a';
-    g.font = `italic ${Math.round(h * .11)}px "Snell Roundhand", "Bradley Hand", cursive`;
-    g.fillText(sign, w / 2, h * .885, w * .6);
+    write(g, sign, w / 2, h * .885, h * .07, {align:'center', color:'#16214a', max:w * .6});
     g.restore();
     pen = {x:w * (.22 + .56 * clamp(k)), y:h * (.875 + Math.sin(k * 40) * .015)};
   } else if (mark === 'strike' && k > 0) {
@@ -205,7 +204,7 @@ export function inkSheet(g, w, h, {words = [], mark = null, row = 0, sign = 'M. 
 
 /** The sheet meshes and their canvas, kept by each set so the same two are reused. */
 function paper(kit, {glass = false, wide = false}) {
-  const w = wide ? 704 : 512, h = wide ? 512 : 640;
+  const w = wide ? 1056 : 1024, h = wide ? 768 : 1280;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;

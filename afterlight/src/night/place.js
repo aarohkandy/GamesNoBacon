@@ -202,7 +202,8 @@ export async function runPlace(ctx, place) {
       ctx.listen(window, 'blur', () => { down = false; }),
       ctx.listen(button, 'click', e => { if (e.detail === 0 || still) itself = true; }),
       ctx.listen(window, 'keydown', e => { if ((e.key === ' ' || e.key.toLowerCase() === 'e') && !e.repeat) { e.preventDefault(); down = true; if (still) itself = true; } }, true),
-      ctx.listen(window, 'keyup', e => { if (e.key === ' ' || e.key.toLowerCase() === 'e') down = false; }, true),
+      // the space bar's own click on release must not count as the one press
+      ctx.listen(window, 'keyup', e => { if (e.key === ' ' || e.key.toLowerCase() === 'e') { e.preventDefault(); down = false; } }, true),
     ];
     return until(dt => {
       waited = down ? 0 : waited + dt;

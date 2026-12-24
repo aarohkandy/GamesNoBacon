@@ -24,7 +24,6 @@ import { BEATS } from './intro.js'
 import { idleHand } from './light-events.js'
 import { setLampMask, lamps } from './blackout-light.js'
 import { titleWindows, lightWindows, earnedWindows } from './lamp-set.js'
-import { createViewModel } from './models.js'
 import { loadBodies } from './crew-body.js'
 import { retryByReload, loadedFine } from './boot-guard.js'
 import * as THREE from 'three'
@@ -177,7 +176,12 @@ async function startStory(opts) {
         location.assign(url)
       },
       // The credits lie over the last picture; the way home starts when they are closed.
-      onDone: closed => { endStory(false); Promise.resolve(closed).then(goHome) }
+      // The ending's set stays up, still, behind the photographs: the town coming back there would build
+      // itself again for nobody to see. Then the page starts afresh at the title.
+      onDone: closed => {
+        story.paused = true
+        Promise.resolve(closed).then(() => { story = null; goHome(true) })
+      }
     })
     sound.scene(PLACES.find(p => p.id === story.run.state.id)?.map === 'cape' ? 'ship' : 'rain')
     keepLampCount()
@@ -271,8 +275,8 @@ function pauseStory(paused, note = '') {
 }
 
 // The title is the town, with every window this night has lit. A story that ends on the other map goes back there.
-function goHome() {
-  if (mapId === 'ridge' || story) return
+function goHome(always = false) {
+  if (story || (mapId === 'ridge' && !always)) return
   const url = new URL(location.href)
   url.searchParams.set('arena', 'ridge')
   ui.veil('South Quay')
@@ -286,7 +290,6 @@ function endStory(home = true) {
   story.source.dispose()
   story = null
   thrown = false
-  ghostHand(null, 0)
   hint('')
   goalLine('')
   crew.reset()
@@ -300,7 +303,7 @@ function endStory(home = true) {
 // The mouse needs to be told its buttons once; a hand is told by Iri.
 const HINTS = {
   release: 'Click. Let it go', prybars: 'Point at them. Hold, then let go',
-  lamp: 'Hold the right mouse button', pia: 'Point at her. Hold, then keep Shift down as you let go'
+  lamp: 'Hold the right mouse button', pia: 'Point at her and press E. Your hand opens slowly'
 }
 const HANDS = { call: 'Hands up, beside your shoulders', fist: 'Close your hand', release: 'Now throw it open, toward the screen' }
 // A hand that has been stuck a while is told what the camera needs to see.
@@ -323,47 +326,23 @@ function hint(text) {
 addEventListener('mousemove', e => { reticle.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)' })
 for (const type of ['mousedown', 'mouseup']) addEventListener(type, e => reticle.classList.toggle('held', /** @type {MouseEvent} */ (e).buttons > 0))
 
-// Stuck in the first lesson: a third, faint hand shows the move to copy,
-// floating just above your own. It never carries light.
-let ghost = null, ghostTime = 0
-function ghostHand(kind, dt) {
-  if (!kind) {
-    if (ghost) ghost.group.visible = false
-    ghostTime = 0
-    return
+// Stuck in a lesson: your own hands, while they rest, make the move once and again. They carry no light.
+let showing = 0
+function acting(kind, dt, light) {
+  const busy = h => h.charge || h.shield || h.joined || h.fired
+  if (!kind || busy(light.left) || busy(light.right)) {
+    showing = 0
+    return light
   }
-  if (!ghost) {
-    const eyes = renderer.world.overlay.children.find(c => /** @type {any} */ (c).isPerspectiveCamera)
-    ghost = createViewModel(/** @type {THREE.PerspectiveCamera} */ (eyes))
-    // Its ember lights would rebuild the hand shaders, and a ghost has none.
-    for (const light of ghost.group.children.filter(c => /** @type {any} */ (c).isLight)) light.removeFromParent()
-    const lefts = /** @type {any} */ (ghost).lefts = []
-    ghost.ready.then(() => ghost.group.traverse(node => {
-      const mesh = /** @type {any} */ (node)
-      if (!mesh.isSkinnedMesh) return
-      if (/_L$/.test(mesh.name)) lefts.push(mesh)
-      Object.assign(mesh.material, { transparent: true, opacity: .42, depthWrite: false })
-      mesh.material.emissive.set(0x8fa6c8)
-      mesh.material.emissiveIntensity = .55
-    }))
-  }
-  ghostTime += dt
-  const k = (ghostTime % 2.6) / 2.6
-  const ease = x => Math.max(0, Math.min(1, x))
-  const hand = { ...idleHand(), present: true, aim: { yaw: -.55, pitch: .4 } }
+  showing += dt
+  const k = (showing % 3.2) / 3.2, ease = x => Math.max(0, Math.min(1, x))
+  const hand = { ...light.right, present: true, landmarks: undefined }
   if (kind === 'fist') hand.open = 1 - ease((k - .25) / .25)
   else if (kind === 'open') hand.open = ease((k - .55) / .1)
   else if (kind === 'palm') hand.shield = k > .3
   else if (kind === 'give') hand.open = ease((k - .3) / .6)
-  else if (kind === 'join') {
-    // Both fists together, then thrown open.
-    hand.open = ease((k - .6) / .1)
-    hand.aim = { yaw: .2, pitch: .25 }
-  } else hand.present = k > .4
-  const left = kind === 'join' ? { ...hand, aim: { yaw: -.2, pitch: .25 } } : idleHand()
-  for (const mesh of /** @type {any} */ (ghost).lefts) mesh.visible = kind === 'join'
-  ghost.group.visible = true
-  ghost.update({ light: { left, right: hand, lean: 0, lostMs: 0 }, time: ghostTime, alive: true }, dt)
+  else if (kind === 'join') hand.open = k < .3 ? 1 - k / .3 : ease((k - .6) / .1) // both fists, held, thrown open
+  return { ...light, right: hand, left: kind === 'join' ? { ...light.left, present: true, landmarks: undefined, open: hand.open } : light.left }
 }
 
 function storyFrame(dt, now) {
@@ -379,7 +358,6 @@ function storyFrame(dt, now) {
     ui.hush(answered?.mouse)
     story.ask = ask
   }
-  ghostHand(view.ghost, dt)
   // The ending brings on a whole new set twice, each time behind a black screen: the night waits there until it
   // is ready to draw, and the page never stands still for it.
   const stage = story.run.state.phase, arrived = stage !== story.stage && (stage === 'lamp-arrive' || stage === 'lamp-deck')
@@ -393,7 +371,7 @@ function storyFrame(dt, now) {
     return
   }
   // The held breath: the rain stands where it is. (Exactly zero would mean "warm up" to flash.js.)
-  renderer.walk(view.pose, view.still ? 1e-5 : dt, view.light)
+  renderer.walk(view.pose, view.still ? 1e-5 : dt, acting(view.ghost, dt, view.light))
   goalLine(view.goal || '')
   sound.listen(view.pose, view.pose.yaw)
   sound.frame(view.light, dt)

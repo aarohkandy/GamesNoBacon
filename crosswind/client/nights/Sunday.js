@@ -112,6 +112,20 @@ function glassGeometry() {
     }
     for (let i = 0; i < rings; i++) index.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2, base + i * 2 + 3, base + i * 2 + 2)
   }
+  // The fire's light along the drum's upper edge: a band on the rim, strongest at the top.
+  const arc = 36, first = position.length / 3, reach = R * 1.17
+  for (let j = 0; j <= arc; j++) {
+    const lean = 1.25 - 2.5 * j / arc, turn = FALL.roll - lean, fade = Math.max(0, Math.cos(lean * 1.2)) ** .8
+    for (const out of [-.04, .2]) {
+      position.push(Math.sin(turn) * (reach + out), Math.cos(turn) * (reach + out), .22)
+      uv.push(.4, .57)
+      colour.push(1.3 * fade, .4 * fade, .08 * fade)
+    }
+  }
+  for (let j = 0; j < arc; j++) {
+    const a = first + j * 2
+    index.push(a, a + 1, a + 3, a, a + 3, a + 2)
+  }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
@@ -344,39 +358,92 @@ function ironwork(hung, ground) {
   return mesh
 }
 
-// Two chains from the old seat down to the drum's shoulders, taut, following the swing.
+// Three chains from the torn tower to the drum's upper rim, taut, and a fourth that has parted and swings.
+// They have to be drawn against the sky from the far gate, so their light is painted on them: the fire's
+// orange where they leave the hole, the dial's own cold light where they reach it.
 function chains(hung) {
-  const ends = [-1, 1].map(side => ({ top: new THREE.Vector3(side * 3.6, 24.9, -38.3), at: new THREE.Vector3(side * 2.7, 3.55, -.3), low: new THREE.Vector3(), sag: side < 0 ? 0 : 3.2 }))
+  const reach = R * 1.17
+  const ends = [[[-4.5, 25.4, -38.1], 1], [[1.2, 26.3, -38.1], .15], [[5.3, 24.8, -38.1], -.75]].map(([top, up]) => ({
+    top: new THREE.Vector3(...top), low: new THREE.Vector3(),
+    // `up` is where on the rim it is made fast, as an angle left of straight up once the drum hangs.
+    at: new THREE.Vector3(Math.sin(FALL.roll - up) * reach, Math.cos(FALL.roll - up) * reach, .1)
+  }))
   hung.updateMatrixWorld(true)
-  const counts = ends.map(e => Math.round(e.low.copy(e.at).applyMatrix4(hung.matrixWorld).distanceTo(e.top) * (e.sag ? 1.14 : 1) / .4))
-  const links = new THREE.InstancedMesh(new THREE.TorusGeometry(.245, .082, 5, 10).scale(1, 1.3, 1),
-    new THREE.MeshStandardMaterial({ color: 0x6a5d4c, roughness: .34, metalness: .8 }), counts[0] + counts[1])
+  const STEP = .5, LOOSE = 13, anchor = new THREE.Vector3(-5.3, 22.6, -37.5)
+  const counts = ends.map(e => Math.round(e.low.copy(e.at).applyMatrix4(hung.matrixWorld).distanceTo(e.top) / STEP))
+  const link = new THREE.TorusGeometry(.29, .105, 5, 10).scale(1, 1.3, 1)
+  const facing = link.getAttribute('normal')
+  link.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: facing.count }, (_, i) => {
+    const lit = .3 + .7 * clamp(facing.getY(i) * .7 + facing.getZ(i) * .7)
+    return [lit, lit, lit]
+  }).flat(), 3))
+  const total = counts[0] + counts[1] + counts[2] + LOOSE
+  const links = new THREE.InstancedMesh(link, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), total)
   links.name = 'Sunday / chains'
-  links.castShadow = true
   links.frustumCulled = false
-  const at = new THREE.Object3D(), along = new THREE.Vector3()
-  function place() {
+  const fire = new THREE.Color(0xe07a38), cold = new THREE.Color(0x9fc4b8), colour = new THREE.Color()
+  let paint = 0
+  for (const count of counts) for (let i = 0; i < count; i++) links.setColorAt(paint++, colour.lerpColors(fire, cold, (i + .5) / count))
+  for (let i = 0; i < LOOSE; i++) links.setColorAt(paint++, colour.lerpColors(fire, cold, i / LOOSE * .5))
+  const at = new THREE.Object3D(), along = new THREE.Vector3(), tail = new THREE.Vector3()
+  let n = 0
+  const put = i => {
+    at.quaternion.setFromUnitVectors(UP, along.normalize())
+    at.rotateY(i % 2 * Math.PI / 2 + .25)
+    at.updateMatrix()
+    links.setMatrixAt(n++, at.matrix)
+  }
+  function place(time) {
     hung.updateMatrixWorld()
-    let n = 0
-    for (let r = 0; r < 2; r++) {
-      const e = ends[r]
+    n = 0
+    ends.forEach((e, r) => {
       e.low.copy(e.at).applyMatrix4(hung.matrixWorld)
       for (let i = 0; i < counts[r]; i++) {
-        const t = (i + .5) / counts[r]
-        at.position.lerpVectors(e.top, e.low, t)
-        at.position.y -= e.sag * 4 * t * (1 - t)
+        at.position.lerpVectors(e.top, e.low, (i + .5) / counts[r])
         along.subVectors(e.low, e.top)
-        along.y -= e.sag * 4 * (1 - 2 * t)
-        at.quaternion.setFromUnitVectors(UP, along.normalize())
-        at.rotateY(i % 2 * Math.PI / 2 + .25)
-        at.updateMatrix()
-        links.setMatrixAt(n++, at.matrix)
+        put(i)
       }
+    })
+    const swing = .34 * Math.sin(time * 1.7) + .1 * Math.sin(time * 3.9)
+    tail.copy(anchor)
+    for (let i = 0; i < LOOSE; i++) {
+      const bend = swing * (.3 + .7 * i / LOOSE)
+      along.set(Math.sin(bend), -Math.cos(bend), Math.sin(time * 1.3 + i * .2) * .12)
+      at.position.copy(tail).addScaledVector(along, STEP / 2)
+      tail.addScaledVector(along, STEP)
+      put(i)
     }
     links.instanceMatrix.needsUpdate = true
   }
-  place()
+  place(0)
   return { links, place }
+}
+
+// The fire on what stands beside it: the belfry roofs, their cornices and the wing's coping, brightest on
+// the side that faces the tower. Light, painted where it falls, and flickering with the hole.
+function roofGlow() {
+  const position = [], uv = [], colour = [], index = []
+  // Corners anticlockwise from lower inner; `lit` is each corner's share.
+  const patch = (corners, lit) => {
+    const first = position.length / 3
+    corners.forEach(([x, y, z], i) => {
+      position.push(x, y, z)
+      uv.push(.5, .15)
+      colour.push(1.2 * lit[i], 2.4 * lit[i], 1.2 * lit[i])
+    })
+    index.push(first, first + 1, first + 2, first, first + 2, first + 3)
+  }
+  for (const side of [-1, 1]) {
+    patch([[side * 7.15, 15.98, -39.33], [side * 11.2, 15.98, -39.33], [side * 10.2, 21.9, -41.7], [side * 9.55, 22.45, -42.02]], [1, .1, 0, .5])
+    patch([[side * 7.3, 15.55, -39.38], [side * 12.3, 15.55, -39.38], [side * 12.3, 15.9, -39.38], [side * 7.3, 15.9, -39.38]], [1.2, 0, 0, 1.2])
+    patch([[side * 12.4, 11.65, -41.4], [side * 19, 11.65, -41.4], [side * 19, 12.2, -41.4], [side * 12.4, 12.2, -41.4]], [.8, 0, 0, .8])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3))
+  geometry.setIndex(index)
+  return geometry
 }
 
 // The hole the face left: the burning inside of the tower, the works and floors black against it, and the
@@ -403,8 +470,9 @@ function seat(group) {
   }))
   const torn = new THREE.ShapeGeometry(mouth), from = torn.getAttribute('position'), uv = torn.getAttribute('uv')
   for (let i = 0; i < uv.count; i++) uv.setXY(i, from.getX(i) / (HOLE * 2.3) + .5, from.getY(i) / (HOLE * 2.3) + .5)
-  const cavity = new THREE.Mesh(torn, new THREE.MeshBasicMaterial({ map: inside }))
-  cavity.position.set(SEAT.x, SEAT.y, SEAT.z + .2)
+  torn.translate(SEAT.x, SEAT.y, SEAT.z + .2)
+  const cavity = new THREE.Mesh(mergeGeometries([tinted(torn, 0xffffff), roofGlow()]),
+    new THREE.MeshBasicMaterial({ map: inside, vertexColors: true, side: THREE.DoubleSide }))
   cavity.name = 'Sunday / burning tower'
   group.add(cavity)
   // Tongues set further east the higher they stand: the gale is in them.
@@ -576,7 +644,7 @@ export function build(ctx) {
       // It swings on its chains in the wind, and its current comes and goes.
       const swing = .035 * Math.sin(time * 1.1) + .008 * Math.sin(time * 4.7)
       hung.rotation.z = FALL.roll + swing
-      hanging.place()
+      hanging.place(time)
       const stutter = Math.sin(time * 31) + Math.sin(time * 9.7) + Math.sin(time * 2.3) > 1.7 ? .25 : 1
       const lit = .45 + .55 * stutter
       glass.color.setRGB(1.55 * lit, 1.75 * lit, 1.64 * lit)

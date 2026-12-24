@@ -180,7 +180,7 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function build({ T, add, rod, box, group, card, load, uniforms, materials }) {
+export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   // ---- the pieces of her, as one geometry each ----
   const bag = () => ({ position: [], normal: [], surf: [], part: [] })
   function put(into, geometry, part, surf) {
@@ -420,16 +420,11 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
     for (const dx of [-.73, .73]) box('steel', x + dx, .024, z, .07, .048, 1.56, 0x4a463e)
     card({ at: [x, .012, z], size: [2.6, 2.9], colour: [1.8, .42, .06], pitch: -Math.PI/2, additive: true, alpha: .5 })
   }
-  // Oil barrels against the ship's side.
-  load('/props/Barrel_01.glb', { lit: false }).then(barrel => {
-    for (const [x, z, a] of [[-35.45, -15.0, .4], [-34.6, -15.1, 2.1], [-35.3, 19.0, 1], [-35.4, 12.6, 4]]) {
-      const own = barrel.clone(true)
-      own.position.set(x, 0, z)
-      own.rotation.y = a
-      own.traverse(n => { if (/** @type {any} */ (n).isMesh) n.castShadow = n.receiveShadow = true })
-      group.add(own)
-    }
-  })
+  // Oil drums against the ship's side.
+  for (const [x, z, tint] of [[-35.45, -15.0, 0x8a3a22], [-34.7, -15.15, 0x4a6a58], [-35.4, 19.0, 0x6a6a60], [-35.45, 12.6, 0x8a3a22]]) {
+    add('iron', scaled(new T.CylinderGeometry(.3, .3, .9, 20), 2, .6).translate(x, .45, z), tint)
+    for (const y of [.02, .31, .6, .89]) add('iron', new T.TorusGeometry(.303, .018, 5, 24).rotateX(Math.PI/2).translate(x, y, z), 0x55564f)
+  }
 
   // The next walk lamps hang from something: a mast at the ship's side, and a stanchion on the deckhouse roof.
   rod('steel', [-35.7, 0, -3], [-35.7, 4.8, -3], .09, 0x77756e, 10)
@@ -452,7 +447,7 @@ export function build({ T, add, rod, box, group, card, load, uniforms, materials
   group.userData.turn = turn
   return {
     turn,
-    show(place, lit) {
+    show(place) {
       // The old bulkhead louvres are hers no more.
       if (materials.louvre) materials.louvre.color.setRGB(.05, .07, .08)
       if (place !== 'turbine') { beats = 0; told = false; angle = speed = 0 }

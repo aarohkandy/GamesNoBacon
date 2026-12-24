@@ -448,6 +448,14 @@ export async function stageOffice(kit, group, stage, models, name) {
       rod(b, 'iron', [SORT[0] + .19, DESK + .16, SORT[2]], [SORT[0] + .19, DESK + .09, SORT[2] + .07], .008);
       b.add('walnut', slab(.026, .05, .026, .012), { p: [SORT[0] + .19, DESK + .09, SORT[2] + .09] });
     }, ['pump-draw']);
+    // the one line to every house: a microphone on the desk, for the call for lights (moments.js 'pump-names')
+    prop(b => {
+      b.add('iron', lathe([[0, 0], [.075, 0], [.06, .02], [.012, .032], [0, .032]]), { p: [.3, DESK, .14] });
+      b.add('brass', cyl(.008, .008, .2, 10), { p: [.3, DESK + .12, .14] });
+      b.add('brass', new T.TorusGeometry(.045, .006, 8, 28), { p: [.3, DESK + .25, .14] });
+      b.add('iron', new T.SphereGeometry(.033, 16, 12), { p: [.3, DESK + .25, .14], s: [1, 1, .55] });
+    }, ['pump-names']);
+    at('microphone', .3, DESK + .24, .14, ['pump-names']);
     at('sorter', SORT[0], DESK + .14, SORT[2]); at('hooks', 1.5, 1.2, -.45); at('lanterns', -.2, 1.2, -3.4); at('lantern', -.45, DESK + .1, .15);
 
     // ---------- the street board, green dots stair by stair ----------

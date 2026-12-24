@@ -67,7 +67,11 @@ export function regard({partner, thing = null, speaking = false, busy = false, s
       out.y -= .42;
       return out;
     }
-    return faceOf(partner, clock, seed, out);
+    faceOf(partner, clock, seed, out);
+    // the listener takes it in: one small nod as a long line comes home, not on every line
+    const nod = length * (.62 + .2 * hash(seed + 3));
+    if (!speaking && length > 2.5 && hash(seed + length * 7) < .6 && since > nod && since < nod + .4) out.y -= .13;
+    return out;
   }
   const eyes = speaking
     // the thing first, then the person: the end of a line is said to somebody

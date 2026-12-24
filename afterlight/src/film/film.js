@@ -8,22 +8,21 @@ import { createActor, direct, rainOn } from './cast.js';
 import { partnerOf, turnToward } from './acting/regard.js';
 import { beatsFor } from './acting/direct.js';
 import { feelingFor } from './acting/feelings.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { setFor, castFor, daylight, tide, peopleIn, planShots, speakerId } from './shots.js';
+import { stageAt, daylight, tide, planShots, speakerId } from './shots.js';
 import { solidFrom } from './framing.js';
 import { ready, nextFrame } from './ready.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
-import { offerTarget, clearOfFaces } from './prompt.js';
+import { createDrowning } from './drowning.js';
 import { places, canStand, slide, walkUI } from './walk.js';
 import { createStride } from './stride.js';
 import { createLantern } from '../lantern-model.js';
+import { buildNightBag } from './bag.js';
 import { loadTrack } from './kit/lips.js';
 import { applyBake } from './baked.js';
 import { createLookLight } from './kit/skin.js';
 import { holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
-import { endings } from './endings.js';
 
 const damp = T.MathUtils.damp;
 // how hard the two helper lamps still follow her on foot: the lane's lamps and her lantern do the rest
@@ -43,7 +42,6 @@ const spots = {
 };
 const LEADS = new Set(['mara', 'sil', 'teo', 'voss', 'ines', 'oda', 'mum', 'old_man']);
 // The opening's own places, by scene (and by line where it moves on).
-const openingPlace = (node, line) => node.id === 'returns' && line === 2 ? 'kitchen' : ['returns', 'notebook', 'postage'].includes(node.id) ? 'lane' : node.id === 'wick' && line < 2 ? 'quay' : null;
 
 // Loudness of a voice take, sixty values a second, for the mouth.
 async function envelope(url) {
@@ -83,79 +81,29 @@ const fleets = {
 // Where people still waiting to be taken off stand.
 const waiting = {quay:[[-2.6,0,-22],[-1.9,0,-21.4],[2,0,-19]], heights:[[-2.4,0,.9],[2.3,0,-.9]]};
 
-// The night bag and what is in it, and the lantern on its own.
-const tmpBox = new T.Vector3();
-let scanned = null;
-const nightBag = () => scanned ??= new GLTFLoader().loadAsync(new URL('../../assets/models/sets/vintage_suitcase/vintage_suitcase.gltf', import.meta.url).href)
-  .then(g => g.scene).catch(() => null);
-function delivery(quality, scan) {
-  const group = new T.Group();
-  const made = [];
-  const mat = (color, roughness, metalness = 0) => {
-    const m = new T.MeshStandardMaterial({color, roughness, metalness});
-    made.push(m);
-    return m;
-  };
-  const add = (geometry, material, x, y, z, into = group) => {
-    made.push(geometry);
-    const mesh = new T.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    into.add(mesh);
-    return mesh;
-  };
-  const wood = mat(0x2a1a10, .75), brass = mat(0xb58a45, .38, .9);
-  const paper = mat(0xbdb198, .9), red = mat(0x7d1f17, .5);
-  add(new RoundedBoxGeometry(.9, .07, .55, 2, .012), wood, 0, -.035, 0);
-  const bag = new T.Group();
-  group.add(bag);
-  // the night bag: a scanned leather case lying open-side up
-  if (scan) {
-    const size = new T.Box3().setFromObject(scan).getSize(new T.Vector3());
-    const flip = size.y > size.z; // some scans stand on edge
-    const laid = new T.Group();
-    laid.add(scan);
-    if (flip) laid.rotation.x = -Math.PI / 2;
-    laid.updateMatrixWorld(true);
-    const box = new T.Box3().setFromObject(laid), span = box.getSize(new T.Vector3());
-    const fit = new T.Vector3(.48 / span.x, .1 / span.y, .34 / span.z);
-    const holder = new T.Group();
-    holder.add(laid);
-    laid.position.sub(box.getCenter(tmpBox));
-    holder.scale.copy(fit);
-    holder.position.set(-.06, .05, -.02);
-    bag.add(holder);
-  }
-  const pencil = add(new T.CylinderGeometry(.009, .009, .19, 6), red, -.2, .112, .05, bag);
-  pencil.rotation.set(0, .5, Math.PI / 2);
-  const keyRing = add(new T.TorusGeometry(.022, .006, 8, 20), brass, -.02, .108, .03, bag);
-  keyRing.rotation.x = -Math.PI / 2;
-  add(new T.BoxGeometry(.075, .01, .012), brass, .035, .108, .03, bag);
-  add(new T.BoxGeometry(.012, .01, .03), brass, .068, .108, .045, bag);
-  for (let i = 0; i < 4; i++) {
-    add(new T.BoxGeometry(.17, .004, .11), paper, .1 + i * .012, .104 + i * .005, .1 - i * .006, bag).rotation.y = -.25 + i * .11;
-  }
-  const lantern = createLantern({quality});
-  const box = new T.Box3().setFromObject(lantern.group), size = box.getSize(new T.Vector3());
-  const scale = .34 / size.y;
-  lantern.group.scale.setScalar(scale);
-  lantern.group.position.set(.27, -box.min.y * scale, -.04);
-  group.add(lantern.group);
-  const marks = {
-    pencil:[-.2, .12, .05], key:[0, .12, .03], lamp:[.27, .2, -.04], letters:[.13, .13, .1], lantern:[.27, .17, -.04],
-  };
-  return {
-    group, bag,
-    mark(name, target) { return group.localToWorld(target.set(...marks[name])); },
-    dispose() { made.forEach(o => o.dispose()); lantern.dispose?.(); },
-  };
-}
+// The night bag and what is in it, and the lantern on its own (bag.js). The pictures are fetched once.
+let shots = null;
+const nightBag = () => shots ??= (() => {
+  const load = (path, color) => new T.TextureLoader().loadAsync(new URL('../../assets/' + path, import.meta.url).href)
+    .then(t => { if (color) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }).catch(() => null);
+  return Promise.all([load('textures/weathered_brown_planks_diff.jpg', true), load('textures/weathered_brown_planks_nor.jpg'), load('art/family-quay.jpg', true)])
+    .then(([wood, woodNormal, photo]) => ({wood, woodNormal, photo}));
+})();
+const page = (width, height) => Object.assign(document.createElement('canvas'), {width, height});
+// `height` of the table it stands on, from its top down to the ground.
+const delivery = (quality, textures, table, height) =>
+  buildNightBag({makeCanvas:page, textures, lantern:createLantern({quality}), table, height});
 
 export function createFilm(host, {quality = 'high'} = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'film';
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
+  // the last picture of the place before, kept on top until the new one has drawn a whole frame of its own
+  const still = canvas.cloneNode();
+  still.style.display = 'none';
+  canvas.after(still);
+  let handing = false;
   let renderer, lens;
   try {
     renderer = new T.WebGLRenderer({canvas, antialias:false, alpha:false, powerPreference:'high-performance'});
@@ -178,9 +126,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const camera = new T.PerspectiveCamera(30, 2.39, .08, 600);
   const sets = new Map();
   const events = new AbortController();
-  let current = null, token = 0, walking = null, pinned = null, face = null, shown = [];
+  let current = null, token = 0, walking = null, pinned = null, bagView = null, face = null, shown = [], drown = null;
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
+  // how the people take what the player's hand did, or did not do (act() below)
+  let remark = /** @type {{node:any, at:number, hurt:boolean}|null} */ (null);
   const talk = {who:'', before:''};
   // the script's shots for the line being said (shots.js planShots), and whether a verb has hold of the picture
   let reel = null, acting = false;
@@ -211,7 +161,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (sets.has(name)) return sets.get(name);
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
-      if (/^(wheelhouse|quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
+      if (/^(quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
       data.bake?.fill.set(0, 0, 0); // no flat fill: what is dark is dark
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);
@@ -244,14 +194,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
       };
       let props = null;
       if (name === 'deck' || name === 'wheelhouse' || name === 'lane') {
-        const scan = (await nightBag())?.clone(true);
-        scan?.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-        props = delivery(quality, scan);
         const rest = anchor(name === 'deck' ? 'bench' : name === 'lane' ? 'bag' : 'table');
-        props.group.position.copy(rest.p);
-        if (rest.p.y < floor + .25) props.group.position.y = floor + .62;
+        const top = rest.p.y < floor + .25 ? floor + .62 : rest.p.y;
+        props = delivery(quality, await nightBag(), name === 'lane', top - floor);
+        props.group.position.set(rest.p.x, top, rest.p.z);
         props.group.rotation.y = rest.yaw;
         props.bag.visible = name !== 'wheelhouse';
+        // in the wheelhouse only the lantern stands on the chart table
+        if (name === 'wheelhouse') for (const child of props.group.children) child.visible = child.name === 'laid-lamp';
         scene.add(props.group);
       }
       const set = {name, data, scene, key, rim, flame, wicks, actors:{}, loading:{}, props, anchor, floor};
@@ -296,9 +246,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // the set and people a scene opens on
   let upcoming = [], swept = null;
   function opening(node) {
-    const row = endings[node.id], art = typeof node.art === 'string' ? node.art : '';
-    const name = row ? row.set : openingPlace(node, 0) ?? setFor(node, art);
-    return [name, peopleIn(node, name, row ? row.who.slice(0, 3) : castFor(name, art, node.lines.map(l => l[0])))];
+    const {set, cast} = stageAt(node, 0, typeof node.art === 'string' ? node.art : '');
+    return [set, cast];
   }
 
   /** At a new scene, free everyone neither it nor a scene that can follow it needs (65 MB each). */
@@ -623,7 +572,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         if (other && (!walking || other.root.position.distanceTo(actor.root.position) < 3)) look = other.head(lookAt);
       }
       // turned toward us while chosen about: eyes follow the turn, not the person beside
-      if (rig.shot?.kind === 'choose' && actor === speaking) {
+      if (rig.shot?.kind === 'choose' && actor === speaking && !rig.shot.gaze) {
         // ...and go from one answer to the other
         const yaw = actor.root.rotation.y, aside = Math.floor(time / 1.5) % 2 ? .6 : -.6;
         look = actor.head(lookAt);
@@ -631,8 +580,13 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.z += Math.cos(yaw) * 1.5 - Math.sin(yaw) * aside;
         mine = true;
       }
+      // the one the picture is about looks to the one who answers, and Mara looks at what she decides over
+      if (rig.shot?.gaze) {
+        const at = rig.shot.on === who ? lookAt.copy(rig.shot.gaze) : who === 'mara' ? set.actors[rig.shot.on]?.head(lookAt) : null;
+        if (at) { look = at; mine = true; }
+      }
       const weighed = face?.on === who;
-      if (weighed && face.eyesDown) {
+      if (weighed && face.eyesDown && who !== 'mara') {
         look = actor.head(lookAt);
         look.x += Math.sin(actor.root.rotation.y);
         look.z += Math.cos(actor.root.rotation.y);
@@ -645,6 +599,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.y -= .42;
         mine = true;
       }
+      // they look at you when you leave it too long or it goes wrong; a burnt hand is held and looked at
+      const took = remark && remark.node === line.node && (remark.hurt || time - remark.at < 6) ? remark : null;
+      if (took && !(who === 'mara' && !took.hurt)) {
+        look = who === 'mara' ? actor.hand(lookAt) : lookAt.copy(camera.position);
+        mine = true;
+      }
+      if (who === 'mara' && Boolean(took?.hurt) !== Boolean(actor.nursing)) {
+        actor.nursing = Boolean(took?.hurt);
+        const yaw = actor.root.rotation.y;
+        actor.person?.reach('right', took?.hurt ? actor.head(new T.Vector3()).add(tmp.set(Math.sin(yaw) * .26, -.32, Math.cos(yaw) * .26)) : null);
+      }
       // acting/direct.js and cast.js read this: whom to attend to, and where this line has got to
       actor.eyes = {own:mine, partner, speaking:who === line.who, feel:feelingFor(line.node, line.i, who === line.who, line.key),
         since:time - line.at, length:line.length || 3, clock:time, level:Boolean(rig.shot?.look && !walking)};
@@ -654,7 +619,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.y = Math.max(look.y, own.y - .27 * Math.hypot(look.x - own.x, look.z - own.z));
       }
       if (directed && set.looks?.[who]) look = set.looks[who].clone();
-      actor.reaction = weighed ? reaction(face) : null;
+      actor.reaction = weighed ? reaction(face) : took ? (who === 'mara' ? took.hurt ? ['grief', .8] : null : ['worry', .75]) : null;
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
     }
     const move = !walking && !directed && rig.follow(time, api.motion ? 1 : 0, squeeze);
@@ -663,6 +628,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
     let power = 0;
     if (shot?.lamp && !walking) { set.flame.position.copy(shot.lamp.p); power = shot.lamp.power; }
     else if (set.props) { set.props.mark('lamp', set.flame.position).y += .02; power = .55; }
+    if (set.props) { // the night bag: its rings, and what has just been taken from it
+      const satchel = bagView?.isConnected ? bagView.querySelector('.satchel') : null;
+      set.props.update(time, Boolean(satchel), satchel?.dataset.taking);
+    }
     set.flame.distance = 4;
     // a light the piece carries (set.lamp = {p, power, distance}), so no new light has to compile
     if (directed && set.lamp) { set.flame.position.copy(set.lamp.p); power = set.lamp.power; set.flame.distance = set.lamp.distance ?? 4; }
@@ -678,6 +647,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const lamplit = walking ? null : shot?.lamplit;
     const dim = current.name === 'wheelhouse' || (shot?.look && !walking) ? DIM : 1;
     set.flame.intensity = power * dim * (1 + Math.sin(time * 9.7) * .05 + Math.sin(time * 23) * .03);
+    if (set.data.group) {
+      const talker = time - line.at > .5 && time - line.at < line.length + 1.5 ? set.actors[line.who] : null;
+      set.data.group.userData.attend = talker?.root.visible ? talker.head(set.voiceAt ??= new T.Vector3()) : null;
+    }
     set.data.update?.(time, dt, camera);
     set.data.face?.(set.actors.mara);
     // the tower's city swells with the voice that is speaking: the take's own loudness, 60 values a second
@@ -694,7 +667,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
     renderer.toneMappingExposure = (set.data.exposure ?? 1) * (set.name === 'memory' ? 1.3 : shot?.look && !walking ? .9 : 1);
     if (set.data.lean) lamps(set);
     carryWicks(set);
+    if (drown?.step(dt)) drown.finish();
     lens.render(set.scene, camera, null, null, dt);
+    if (handing) handOver();
     pinned?.();
   }
   function onScreen(point) {
@@ -705,14 +680,33 @@ export function createFilm(host, {quality = 'high'} = {}) {
   }
   const run = () => { if (!tick && !dead && active && !paused && current) { previous = 0; tick = requestAnimationFrame(draw); } };
 
+  /** The picture on screen, taken while the camera still stands where it was taken from. */
+  function hold() {
+    carryWicks(current);
+    lens.render(current.scene, camera, null, null, 0);
+    still.width = canvas.width;
+    still.height = canvas.height;
+    still.getContext('2d').drawImage(canvas, 0, 0);
+    still.getAnimations().forEach(fade => fade.cancel());
+    still.style.display = '';
+    handing = true;
+  }
+  /** Called once the new place has drawn: one crossfade from the old picture to it. */
+  function handOver() {
+    handing = false;
+    still.animate([{opacity:1}, {opacity:0}], {duration:520, easing:'ease-in-out', fill:'forwards'})
+      .finished.then(() => { if (!handing) still.style.display = 'none'; }, () => {});
+  }
   function enter(set) {
     if (current !== set) {
+      const shown = current && canvas.style.visibility === 'visible';
+      if (shown && !handing) hold(); // twice before a draw: the one on screen is still the first
       wanted = 0;
       size(0); // every place is measured afresh
       slowFor = 0;
       mean = 0;
       settling = 2;
-      canvas.animate?.([{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
+      if (!shown) canvas.animate?.([{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'}); // out of black, the story's own or the title's
       current = set;
       rainOn(set.name); // how wet the people here are
     }
@@ -728,25 +722,14 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** Stage one moment. Returns false when it has to be a black card. */
     show(spec) {
       if (dead) return false;
+      drown?.finish(true);
       const {node = {}, art = '', speaker = '', text = '', mood = 'rain'} = spec;
       directed = null;
       stays = stays.filter(k => k.node === node.id || (k.object.removeFromParent(), false));
-      // an ending is staged by its own row, not by the scene's place
-      // some endings open where the scene heading says, before the ending's own set (first N lines)
-      const early = spec.line < {'pump-jam':3, 'spire-lost-names':3, 'pump-blue':2, 'pump-almanac':2, 'pump-seven':1,
-        'pump-backward':1, 'pump-scales':2, 'pump-ice':2}[node.id];
-      // single lines whose words are somewhere else
-      const moved = {'pump-terraces:0':'market', 'ferry-clock:0':'market', 'ferry-bridge:5':'market',
-        'ferry-count:0':'deck', 'ferry-count:1':'deck', 'ferry-gap:0':'deck', 'ferry-gap:1':'deck', 'ferry-gap:2':'deck',
-        'ferry-gap:3':'deck', 'ferry-gap:4':'deck', 'ferry-gap:5':'deck'}[node.id + ':' + spec.line];
-      const row = !spec.title && !spec.pov && !early && !moved && endings[node.id];
+      // which place and who is in it (shots.js; tests/there.test.mjs holds every scene to it)
+      const {set, cast, row} = stageAt(node, spec.line, art, spec);
       let last = row && spec.line >= node.lines.length - 1;
-      const set = spec.title ? 'quay' : moved ?? (row ? row.set : openingPlace(node, spec.line) ?? setFor(node, art));
       this.place = set;
-      let cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
-      if (!spec.title) cast = peopleIn(node, set, cast);
-      if (set === 'kitchen') cast = []; // seen through her eyes
-      if (node.id === 'ferry-lift') cast = cast.filter(who => who !== 'teo'); // a voice from his tunnel
       const script = () => spec.title || spec.pov || spec.insert ? [] : planShots(node, spec.line, {set, cast, choosing:spec.choosing});
       // an ending's last line keeps its own shot if the script has one; its object closes under the title
       if (last && spec.line < node.lines.length && script().length) last = false;
@@ -887,22 +870,17 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
     act(want) {
       if (dead || !current || walking) return null;
-      // what is offered after a quiet while is the thing the scene is about, clear of every face, or nothing
-      if (want.offer) {
-        const target = offerTarget({set:current, node:line.node, line:line.i, camera, canvas, faces:this.faces(), clear:rig.clear});
-        if (!target) return null;
-        want = {...want, target};
-      }
       const made = acts.start(current, want);
       if (!made) return made;
-      // no verb ever stands on a face, whatever the camera does after
-      const at = () => clearOfFaces(made.at(), this.faces(), canvas);
       // while something is being done with the hands, the camera stays with it
-      if (want.offer) return {...made, at};
-      acting = true;
+      acting = !want.auto;
       return {
-        at,
-        progress(p, done) { if (done) acting = false; made.progress(p, done); },
+        progress(p, done, state) { if (done) acting = false; made.progress(p, done, state); },
+        event(name) {
+          made.event(name);
+          if (['nudge', 'giveup', 'miss', 'slip', 'slam'].includes(name)) remark = {node:line.node, at:time, hurt:name === 'slip' || Boolean(remark?.hurt && remark.node === line.node)};
+        },
+        free() { made.free(); },
         end() { acting = false; made.end(); },
       };
     },
@@ -1022,12 +1000,29 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** The scenes that can come next, so their people are kept. Nothing loads while a picture is live:
         building a set stalls the page for seconds, so it happens under that scene's own loading picture. */
     prepare(nodes) { upcoming = nodes; },
+    /** After the gate wheel: Mum's death (drowning.js), then two seconds of nothing. The story waits for it. */
+    async drowning() {
+      const set = current;
+      if (dead || drown || set?.name !== 'memory') return;
+      const mara = await person(set, 'mara');
+      if (current !== set) return;
+      const left = await new Promise(done => {
+        const scene = createDrowning({set, camera, lens, mara});
+        drown = {step:scene.step, finish(cut = false) { drown = null; scene.end(); done(cut); }};
+      });
+      if (left) return; // somebody left the scene: nothing to black out or wait for
+      api.black(); // the old picture is gone before anything is said about the next
+      await new Promise(done => setTimeout(done, 2000));
+    },
     black() {
+      drown?.finish(true);
       token++;
       reel = null;
       lastSpec = '';
       current = null;
       canvas.style.visibility = 'hidden';
+      handing = false;
+      still.style.display = 'none';
       canvas.dataset.ready = 'black';
     },
     listen(audio, url) {
@@ -1062,6 +1057,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     },
     /** Position DOM pins over the things in the night bag. */
     pins(container) {
+      bagView = container;
       pinned = !container ? null : () => {
         if (!current?.props || !container.isConnected) return;
         for (const el of container.querySelectorAll('[data-object]')) {

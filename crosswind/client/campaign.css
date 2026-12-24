@@ -91,7 +91,8 @@ body[data-campaign] #reason, body[data-campaign] #match-actions { display: none 
 .replays button { min-height: 2.4rem; padding: .3rem .6rem; font: 800 1rem/1.15 var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); background: var(--paper); border: 1px solid #1c161088; box-shadow: 0 2px 5px #0007 }
 
 /* Which keys do what, on the first night's sheet. */
-.hands { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .35rem .5rem; margin: .7rem 0 0; font-size: var(--small) }
+.hands { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.2rem; margin: .7rem 0 0; font-size: var(--small) }
 .hands dt { font: 800 var(--small)/1.35 var(--display); text-transform: uppercase; padding: .05em .5em; color: var(--ink); background: var(--paper); border-radius: 3px }
-.hands dd { margin: 0 .7rem 0 0 }
+.hands dd { margin: 0 }
+.hands div { display: flex; align-items: baseline; gap: .5rem; white-space: nowrap }
 .stands { margin: .6rem 0 0; text-align: center; font-size: var(--small); letter-spacing: .04em; color: #e9c778 }

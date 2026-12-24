@@ -95,8 +95,8 @@ export async function loadedWheelhouse(ctx) {
     // ---- the blankets in your arms ----
     const sleepers = [
       {a:child, id:'child', label:'Hold: a blanket over her', cam:[[.3, 1.46, .12], [1.3, .55, 1.02], 40]},
-      {a:woman, id:'woman', label:'Hold: a blanket for her knees', cam:[[-.1, 1.5, .1], [-1.12, .74, 1.14], 42]},
-      {a:man, id:'man', label:'Hold: the last one for him', cam:[[-.02, 1.52, .22], [-1.16, .74, -.64], 42]},
+      {a:woman, id:'woman', label:'Hold: a blanket for her knees', cam:[[-.06, 1.55, .08], [-1.13, .94, 1.16], 44]},
+      {a:man, id:'man', label:'Hold: the last one for him', cam:[[0, 1.58, .24], [-1.18, .94, -.66], 44]},
     ].filter(s => s.a);
     set.scene.updateMatrixWorld(true);
     const blankets = sleepers.map((s, i) => {
@@ -145,6 +145,7 @@ export async function loadedWheelhouse(ctx) {
     });
 
     rig.cam(...sleepers[0].cam);
+    globalThis.__ferry = {set, rig, actors, blankets}; // DEBUG, remove
     await warm(ctx, set, rig.camera);
     ctx.tip('They are soaked through. Hand out the blankets.');
     for (let i = 0; i < sleepers.length; i++) {

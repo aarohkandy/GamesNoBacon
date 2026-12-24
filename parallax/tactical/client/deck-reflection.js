@@ -51,6 +51,14 @@ export function makeMirror() {
   return { eye, project, align }
 }
 
+// A loose lit thing under 35 cm across cannot be told apart in the wet ground: not worth a draw.
+// Flames and lamps (unlit or glowing materials) stay, they are what a puddle shows.
+function tiny(obj) {
+  if (!obj.isMesh || obj.isInstancedMesh || obj.isSkinnedMesh || !obj.material?.isMeshStandardMaterial || obj.material.emissive.getHex()) return false
+  if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere()
+  return obj.geometry.boundingSphere.radius * obj.matrixWorld.getMaxScaleOnAxis() < .35
+}
+
 export function reflectionPass(scene, ground, uniforms) {
   const mirror = makeMirror()
   const size = new THREE.Vector2()
@@ -143,7 +151,7 @@ export function reflectionPass(scene, ground, uniforms) {
     }
     if (time < lastScan || time - lastScan >= 1) {
       omit.length = 0
-      scene.traverse(obj => { if (obj.userData.skipDeckReflection) omit.push(obj) })
+      scene.traverse(obj => { if (obj.userData.skipDeckReflection || tiny(obj)) omit.push(obj) })
       lastScan = time
     }
     const prev = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel()

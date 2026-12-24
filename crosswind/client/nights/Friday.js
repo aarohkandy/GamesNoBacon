@@ -23,7 +23,7 @@ const BOW = v(-.8, 0, .6), TILT = v(.6, 0, .8)
 const UP = v(0, Math.cos(rad(24)), 0).addScaledVector(TILT, Math.sin(rad(24)))
 // The dock crane outside the east wall, jib tip over the hook.
 const CRANE = { x: 48, z: 8, height: 46.2, swing: Math.atan2(8 - HOOK.z, HOOK.x - 48), reach: Math.hypot(48 - HOOK.x, 8 - HOOK.z) }
-const ANCHOR_FOOT = 5.6
+const ANCHOR_FOOT = 3.7
 const DOOR = v(-22.2, 3.5, 4.98) // on the upper floor: the plug below can burn away
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 
@@ -117,7 +117,7 @@ export function build(ctx) {
   const hung = p => p.clone().applyMatrix4(launch.group.matrix)
 
   // Two strops under her, four cables to the hook, the hook's block, and weed hanging from the bottom.
-  const rigging = new District(), none = v(0, 0, 0)
+  const rigging = new District()
   for (const x of [-6, 6]) {
     const belt = launch.sling(x).map(hung)
     for (let i = 1; i < belt.length; i++) rigging.span(belt[i - 1], belt[i], .16, 0x6a5a40, 6)

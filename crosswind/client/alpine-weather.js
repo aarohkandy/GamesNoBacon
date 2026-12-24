@@ -54,6 +54,8 @@ const skyFragment = `
   uniform float nightMix;
   uniform vec3 nightZenith;
   uniform vec3 nightHorizon;
+  uniform vec3 glowAt;
+  uniform vec3 glowColour;
   void main() {
     vec3 d = normalize(ray);
     vec3 sun = normalize(sunPosition);
@@ -82,9 +84,23 @@ const skyFragment = `
     sky = mix(sky, vec3(.15, .2, .3), smoothstep(.522, .742, cirrus) * .32 * h);
     sky = mix(sky, cloud, mask * .95);
     sky += amber * (.37 * pow(face, 80.) + .83 * pow(face, 860.) );
-    // A night row's own sky: the same clouds, thin against the night's two colours.
-    vec3 dark = mix(nightHorizon, nightZenith, smoothstep(0., .42, h)) * (1. + .5 * mask * (broad - .5));
-    gl_FragColor = vec4(mix(sky * skyLight, dark, nightMix), 1.);
+    // A row's own evening, in its two colours and the colour of its light.
+    float toward = .5 + .5 * dot(normalize(d.xz + 1e-5), normalize(glowAt.xz + 1e-5));
+    vec3 eve = mix(nightHorizon, nightZenith, pow(smoothstep(0., .62, h), .6));
+    // The air lying on the ridges is always paler than the sky over it.
+    eve = mix(eve, nightHorizon * 1.12 + .025, pow(1. - smoothstep(.02, .3, h), 2.) * .75);
+    // The light that falls on the snow: low behind the ridge, on its own side of the sky.
+    eve += glowColour * (pow(toward, 14.) * exp(-h * 6.5) * .85 + pow(toward, 4.) * exp(-h * 2.6) * .22);
+    // Thin high cloud drawn out by the wind, lit from below on the side of the glow.
+    float streak = texture2D(weather, vec2(p.x * .36 + p.y * .14, p.y * 2.1) + drift * .8).r;
+    float wisp = texture2D(weather, p * 1.9 + drift * 1.4 + .31).r;
+    float high = smoothstep(.49, .72, streak * .68 + wisp * .32) * smoothstep(.05, .17, h) * (1. - smoothstep(.5, .95, h));
+    vec3 caught = mix(nightHorizon * .9 + nightZenith * .5, glowColour * .85 + nightHorizon * .45, pow(toward, 2.));
+    eve = mix(eve, caught, high * .8);
+    // A few heavier banks over the ridges: shadow on top, a bright lip toward the light.
+    vec3 bank = mix(mix(nightZenith, nightHorizon, .45), caught * 1.1, lighting * pow(toward, 1.5));
+    eve = mix(eve, bank, mask * .55 * (1. - smoothstep(.25, .6, h)));
+    gl_FragColor = vec4(mix(sky * skyLight, eve, nightMix), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -139,6 +155,9 @@ export function buildSky(scene, quality) {
     nightMix: { value: 0 },
     nightZenith: { value: new THREE.Color(0x0a1230) },
     nightHorizon: { value: new THREE.Color(0x3a5080) },
+    // Where a row's light comes from, and its colour: the glow behind the ridge.
+    glowAt: { value: ridgeSun.clone() },
+    glowColour: { value: new THREE.Color(0xffb07e) },
     // What a night leaves of the light that the far scenery paints on itself.
     nightDim: { value: new THREE.Color(1, 1, 1) }
   }

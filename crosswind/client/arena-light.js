@@ -102,7 +102,7 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
     tint.setHex(hex)
     if (shade) tint.multiplyScalar(shade / Math.max(.01, .2126 * tint.r + .7152 * tint.g + .0722 * tint.b))
     else tint.multiplyScalar(scale)
-    key.color.setHex(row.key?.[0] ?? 0xffc492)
+    key.color.setHex(day?.color ?? row.key?.[0] ?? 0xffc492)
     key.intensity = (row.key?.[1] ?? table.moon.intensity) * (day?.power ?? 1)
     if (row.key?.[2] ?? day?.sun) key.position.fromArray(row.key?.[2] ?? day.sun)
     else key.position.copy(capeSun)
@@ -180,7 +180,10 @@ function wet(material) {
         float damp = smoothstep(.34, .56, pool);
         diffuseColor.rgb *= mix(1., .66, damp) * mix(1., .5, puddle);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor * mix(.95, .8, damp), .045, puddle);`)
+        // Along the sea wall the setts never dry: the low sun and the sky glint off them.
+        float shore = smoothstep(-17., -25., quay.x);
+        roughnessFactor = mix(roughnessFactor * mix(.95, .8, damp), .045, puddle);
+        roughnessFactor *= mix(1., .45, shore * smoothstep(.2, .5, pool));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(mix(normal, nonPerturbedNormal, puddle * .94));`)
   }

@@ -1,9 +1,15 @@
-// The paper in this story, made large enough to read at a quarter of the frame: the lantern's tag
-// with its stamped photograph, the photograph Mara carries, Voss's poster and the old newspaper.
-// The faces on them are photographed here from the same people who walk the game.
+// The paper in this story, made to be held close and read: the lantern's tag with its stamped photograph,
+// the order, the family photograph, Voss's poster and the old newspaper. Each is at its real size with a
+// texture of at least 1024 pixels, has a back and an edge, bent corners and the marks of a wet night.
+// The faces on the tags and posters are photographed here from the same people who walk the game; the
+// family photograph is one picture, taken once (assets/art/family-quay.jpg).
+// City things are printed; what is private is written by hand (lettering.js).
 import * as T from 'three';
 import { createActor } from '../cast.js';
 import { ready } from '../ready.js';
+import { write } from '../lettering.js';
+
+const PHOTO = new URL('../../../assets/art/family-quay.jpg', import.meta.url).href;
 
 /** A head and shoulders of one of the cast as a canvas, lit like a sitting. */
 export async function portrait(renderer, who, size = 512) {
@@ -60,11 +66,12 @@ function print(g, face, x, y, w, h) {
   g.fillRect(x, y, w, h);
 }
 
-function sheet(w, h, paper, draw, age = 1) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+function sheet(w, h, paper, draw, age = 1, wet = 0) {
+  const c = document.createElement('canvas'), scale = Math.max(1, 1024 / Math.min(w, h));
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
   const g = c.getContext('2d');
+  g.scale(scale, scale);
   g.fillStyle = paper;
   g.fillRect(0, 0, w, h);
   draw(g);
@@ -72,13 +79,22 @@ function sheet(w, h, paper, draw, age = 1) {
     g.fillStyle = `rgba(${70 + Math.random() * 60},${50 + Math.random() * 40},20,${Math.random() * .14})`;
     g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 4, 1 + Math.random() * 4);
   }
+  // rain: a darker blot with a harder rim where it has begun to dry
+  for (let i = 0; i < wet; i++) {
+    const x = w * ((i * .618 + .13) % 1), y = h * ((i * .371 + .07) % 1), r = w * (.012 + .03 * ((i * .73) % 1));
+    g.fillStyle = 'rgba(62,46,22,.13)';
+    g.beginPath(); g.ellipse(x, y, r, r * 1.15, i, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(62,46,22,.2)';
+    g.lineWidth = 1.6;
+    g.stroke();
+  }
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
 
-const DESIGNS = {
+export const DESIGNS = {
   // the lantern's tag: a brass plate, the name, the stamped photograph
   tag: { size: [.11, .15], paper: '#c9a764', draw: (g, face) => {
     g.strokeStyle = '#4a3414'; g.lineWidth = 8; g.strokeRect(14, 14, 484, 672);
@@ -88,19 +104,10 @@ const DESIGNS = {
     g.font = '700 82px Georgia, serif'; g.fillText('ODA VENN', 256, 588);
     g.font = '42px Georgia, serif'; g.fillText('SEA GATE', 256, 650);
   }, w: 512, h: 700, metal: .7, rough: .45 },
-  photo: { size: [.18, .13], paper: '#e6ddc6', draw: (g, face, extra) => {
-    g.fillStyle = '#7d705c'; g.fillRect(34, 34, 652, 452);
-    print(g, face, 250, 40, 250, 300);
-    // the two children at the wheel
-    print(g, extra[0], 90, 250, 190, 232);
-    print(g, extra[1], 440, 265, 180, 217);
-    g.strokeStyle = '#3a2a18'; g.lineWidth = 12;
-    g.beginPath(); g.arc(360, 420, 74, 0, 7); g.stroke();
-    g.lineWidth = 8;
-    for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(360, 420); g.lineTo(360 + Math.cos(i * .785) * 98, 420 + Math.sin(i * .785) * 98); g.stroke(); }
-    // her red pencil, the only colour left in it
-    g.strokeStyle = '#b3231a'; g.lineWidth = 11; g.beginPath(); g.moveTo(428, 120); g.lineTo(468, 205); g.stroke();
-  }, w: 720, h: 520 },
+  // the family photograph: one print of one moment, creased and thumbed already in the file
+  photo: { size: [.17, .123], paper: '#dcd4bf', age: 0, rough: .42, draw: (g, picture) => {
+    if (picture) g.drawImage(picture, 0, 0, 1600, 1156);
+  }, w: 1600, h: 1156 },
   // the order she countersigned: typed, two signatures, a stamp, folded in three
   order: { size: [.16, .22], paper: '#d8ceb2', draw: g => {
     g.fillStyle = '#1f1a12'; g.textAlign = 'center';
@@ -111,8 +118,9 @@ const DESIGNS = {
     g.textAlign = 'left'; g.font = '28px "Courier New", monospace';
     g.fillText('By order of the Director.', 54, 312);
     g.fillText('To take effect at once.', 54, 352);
-    g.font = 'italic 62px "Snell Roundhand", "Bradley Hand", cursive'; g.fillStyle = '#1c2540';
-    g.fillText('E. Voss', 210, 478); g.fillText('O. Venn', 170, 600);
+    // two signatures, each in its own hand
+    write(g, 'Voss', 190, 478, 52, {slant:.34, seed:21, color:'#1c2540'});
+    write(g, 'O. Venn', 150, 600, 40, {slant:.08, seed:4, color:'#1c2540'});
     g.fillStyle = '#1f1a12'; g.fillRect(54, 496, 404, 3); g.fillRect(54, 618, 404, 3);
     g.font = '24px "Courier New", monospace'; g.fillText('DIRECTOR', 54, 526); g.fillText('COUNTERSIGNED, GATE DUTY', 54, 648);
     g.strokeStyle = 'rgba(150,40,30,.7)'; g.lineWidth = 8; g.beginPath(); g.arc(110, 450, 56, 0, 7); g.stroke();
@@ -155,16 +163,26 @@ const DESIGNS = {
   }, w: 512, h: 700, metal: .7, rough: .45 },
 };
 
-const WHO = { order: [], tag: ['oda'], oldtag: ['townsfolk_2'], photo: ['oda', 'mara', 'teo'], poster: ['ines'], news: ['oda'] };
+const WHO = { order: [], tag: ['oda'], oldtag: ['townsfolk_2'], photo: [], poster: ['ines'], news: ['oda'] };
 
 /** A sheet of one kind as a mesh, facing +z, at its real size (times scale). */
 export async function makePaper(kit, kind, scale = 1) {
   const d = DESIGNS[kind];
   const faces = [];
-  for (const who of WHO[kind]) faces.push(await portrait(kit.renderer, who, 384));
-  const map = kit.own(sheet(d.w, d.h, d.paper, g => d.draw(g, faces[0], faces.slice(1)), kind === 'news' ? 3 : 1));
+  for (const who of WHO[kind]) faces.push(await portrait(kit.renderer, who, 768));
+  if (kind === 'photo') faces.push(await new T.ImageLoader().loadAsync(PHOTO).catch(() => null));
+  const pasted = kind === 'poster' || kind === 'news';
+  const map = kit.own(sheet(d.w, d.h, d.paper, g => d.draw(g, faces[0], faces.slice(1)), d.age ?? (kind === 'news' ? 3 : 1), pasted ? 5 : 9));
   const geometry = kit.own(new T.PlaneGeometry(d.size[0] * scale, d.size[1] * scale, 6, 8));
-  if (kind === 'poster' || kind === 'news') {
+  if (!pasted) { // carried in a pocket: two corners are bent
+    const at = geometry.attributes.position, w = d.size[0] * scale, h = d.size[1] * scale;
+    for (let i = 0; i < at.count; i++) {
+      const u = at.getX(i) / w + .5, v = at.getY(i) / h + .5;
+      at.setZ(i, .05 * w * (Math.max(0, u + v - 1.55) ** 1.4 + .6 * Math.max(0, .42 - u - v) ** 1.4) + .0007 * Math.sin(u * 5 + v * 3));
+    }
+    geometry.computeVertexNormals();
+  }
+  if (pasted) {
     // pasted up wet: it has bellied and one corner has let go
     const at = geometry.attributes.position, w = d.size[0] * scale, h = d.size[1] * scale;
     for (let i = 0; i < at.count; i++) {
@@ -174,10 +192,16 @@ export async function makePaper(kit, kind, scale = 1) {
     geometry.computeVertexNormals();
   }
   const material = kit.own(new T.MeshStandardMaterial({
-    map, roughness: d.rough ?? .85, metalness: d.metal ?? 0, side: T.DoubleSide,
+    map, roughness: d.rough ?? .85, metalness: d.metal ?? 0, side: pasted ? T.DoubleSide : T.FrontSide,
     emissiveMap: map, emissive: 0xffffff, emissiveIntensity: /tag|photo/.test(kind) ? .12 : .05,
   }));
   const mesh = new T.Mesh(geometry, material);
   mesh.name = 'paper-' + kind;
+  if (!pasted) { // it has a back, and thickness between the two
+    const back = new T.Mesh(geometry, kit.own(new T.MeshStandardMaterial({ color: d.metal ? 0x7a6334 : 0x9c9079, roughness: d.rough ?? .9, metalness: d.metal ?? 0, side: T.BackSide })));
+    back.position.z = d.metal ? -.0022 : -.0012;
+    mesh.castShadow = mesh.receiveShadow = back.castShadow = true;
+    mesh.add(back);
+  }
   return mesh;
 }

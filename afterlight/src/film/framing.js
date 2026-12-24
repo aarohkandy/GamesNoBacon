@@ -413,6 +413,89 @@ function crane(ctx, centre, people, far) {
   return {...start, pos:from, target:at, move};
 }
 
+// ---- the one a choice, a death or a big moment is about (moves.js `about`) ----
+
+// a body as balls hung from the eyes: [metres down, radius]
+const BALLS = [[.02, .12], [.3, .19], [.55, .21], [.85, .18], [1.15, .15], [1.45, .12]];
+const CELLS = [32, 14];
+/** Which cells of a 32 x 14 picture a person takes up (only what is nearer than `than` metres). */
+function takes(cam, actor, than = Infinity) {
+  const eye = actor.head(new T.Vector3()), t = tan(cam.fov), cells = new Set();
+  for (const [down, r] of BALLS) {
+    const p = eye.clone().setY(eye.y - down);
+    if (p.y < actor.root.position.y) break;
+    const s = inFrame(cam, p);
+    if (s.z < .15 || s.z > than) continue;
+    const ry = r / (s.z * t), rx = ry / ASPECT;
+    for (let j = 0; j < CELLS[1]; j++) {
+      const y = 1 - (j + .5) * 2 / CELLS[1];
+      if (Math.abs(y - s.y) > ry) continue;
+      for (let i = 0; i < CELLS[0]; i++) {
+        const x = (i + .5) * 2 / CELLS[0] - 1;
+        if (((x - s.x) / rx) ** 2 + ((y - s.y) / ry) ** 2 < 1) cells.add(j * CELLS[0] + i);
+      }
+    }
+  }
+  return cells;
+}
+/** The share of the picture a person covers. */
+export const coverage = (cam, actor) => takes(cam, actor).size / (CELLS[0] * CELLS[1]);
+/** Nobody's head, back or hair takes more of the picture than this. */
+export const MOST = .2;
+
+/**
+ * The one it is about, at three quarters, on 50 mm, seen from the side of the one who answers: a face that reads
+ * and is never very close, and nobody's back across it. -> a shot with `yaw` (how they are turned to us) and
+ * `gaze` (where their eyes go: past the lens, to the one who answers).
+ */
+function about(ctx, who, from) {
+  const eye = who.head(new T.Vector3()), t = tan(17), facing = forward(who.root.rotation.y);
+  const toward = from ? flat(from.head(new T.Vector3()).sub(eye)) : facing;
+  const others = ctx.people.filter(actor => actor !== who);
+  let chosen = null;
+  // [head height over picture height, what choosing it costs]
+  for (const [size, sizeCost] of [[.3, 0], [.26, .3], [.36, .5], [.22, 1], [.44, 1.4]]) {
+    const d = .25 / (2 * size * t), high = .25 / size;
+    for (const angle of [.25, -.25, .5, -.5, .8, -.8, 0, 1.1, -1.1, 1.45, -1.45, 1.9, -1.9, 2.5, -2.5, Math.PI]) {
+      const dir = toward.clone().applyAxisAngle(UP, angle);
+      const pos = eye.clone().addScaledVector(dir, d).addScaledVector(UP, .05);
+      // they stand on one third and look into the other two
+      const lead = angle > 0 ? -1 : 1;
+      const target = eye.clone().addScaledVector(basis(pos, eye).right, lead * .26 * high * ASPECT / 2).addScaledVector(UP, -high * .1);
+      const cam = {pos, target, fov:17};
+      // a small turn of the body is free; turning somebody right round in their chair is not
+      let cost = sizeCost + Math.abs(angle) * .8 + Math.max(0, Math.acos(T.MathUtils.clamp(facing.dot(dir), -1, 1)) - 1.2) * 1.2;
+      if (ctx.solid.near(pos, .12)) cost += 100;
+      for (const down of [0, .09]) if (ctx.solid.ray(eye.clone().setY(eye.y - down), pos, .22) < d - .15) cost += 14;
+      const {ahead, right, up} = basis(pos, target);
+      let full = 0;
+      for (const [x, y] of GRID) {
+        const to = ahead.clone().addScaledVector(right, x * t * ASPECT).addScaledVector(up, y * t).normalize().multiplyScalar(d * .7).add(pos);
+        if (ctx.solid.ray(pos, to, .04) !== Infinity) full++;
+      }
+      if (full > 3) cost += (full - 3) * 1.5;
+      // whoever would be a back or a head across the picture steps out of it
+      const face = inFrame(cam, eye);
+      const mine = Math.floor((1 - face.y) / 2 * CELLS[1]) * CELLS[0] + Math.floor((face.x + 1) / 2 * CELLS[0]);
+      const hide = [];
+      for (const other of others) {
+        const near = takes(cam, other, face.z - .05);
+        const over = [mine, mine - 1, mine + 1, mine + CELLS[0]].some(cell => near.has(cell));
+        const back = forward(other.root.rotation.y).dot(flat(pos.clone().sub(other.root.position))) < -.2;
+        if (over || coverage(cam, other) > (back ? .14 : MOST)) { hide.push(other); cost += other === from ? .4 : 2; }
+      }
+      if (!chosen || cost < chosen.cost) chosen = {...cam, cost, hide, size, angle};
+    }
+  }
+  const {pos, angle} = chosen;
+  // turned to the one who answers, who stands about where we do: three quarters, never square to the lens
+  const turned = flat(pos.clone().sub(eye)).applyAxisAngle(UP, angle > 0 ? -.6 : .6);
+  const gaze = eye.clone().addScaledVector(turned, pos.distanceTo(eye)).setY(eye.y - .05);
+  return {...chosen, subject:eye, points:[eye], yaw:Math.atan2(turned.x, turned.z), gaze,
+    keep:[who, ...others.filter(actor => !chosen.hide.includes(actor))], bad:chosen.cost, full:0, blockers:[],
+    track:() => who.head(new T.Vector3())};
+}
+
 /**
  * The camera for one staging note.
  *   set: {data, actors, props, anchor, solid, lineSide}
@@ -440,6 +523,12 @@ export function frameShot(set, req) {
       hide:[...new Set(hide)].map(a => a.name), keep:(cam.keep ?? []).map(a => a.name),
       look:['cu', 'tight', 'choose', 'ots', 'profile'].includes(made) ? cam.subject.clone() : null};
   };
+
+  if (kind === 'about' && actor(on)) {
+    const who = actor(on);
+    const from = [second, 'mara'].map(actor).find(a => a && a !== who) ?? present.find(a => a !== who) ?? null;
+    return done(about(ctx, who, from), req.choosing ? 'choose' : 'profile');
+  }
 
   let person = isPerson(on) ? actor(on) : null;
   if (isPerson(on) && !person) person = actor(speaker) ?? actor('mara') ?? present[0] ?? null;

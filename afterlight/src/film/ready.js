@@ -36,7 +36,8 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
   scene.traverse(o => { if (o.material) parts.push(o); });
   for (const part of parts) {
     if (gone()) return;
-    run(() => renderer.compile(part, camera, scene));
+    // alone, without its children: compile() would count a light under it a second time, on top of the scene's
+    run(() => renderer.compile(Object.create(part, {children:{value:[]}}), camera, scene));
     await breathe();
   }
   for (const [object, material, side, map, alphaMap, alphaTest] of gone() ? [] : shadowCasts()) {
@@ -55,7 +56,9 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
     run(() => {
       const draw = renderer.renderBufferDirect, put = [], lamps = [];
       scene.traverse(o => {
-        const hidden = !o.visible && !o.getObjectByProperty('isLight', true);
+        const hidden = !o.visible && !o.isLight;
+        // shown for the dry run, but the lights under it stay out: the count must be the one it will be drawn with
+        if (hidden) o.traverse(lamp => { if (lamp.isLight) { put.push([lamp, lamp.visible, lamp.frustumCulled]); lamp.visible = false; } });
         if (hidden || o.isMesh && o.frustumCulled) put.push([o, o.visible, o.frustumCulled]);
         if (hidden) o.visible = true;
         if (o.isMesh) o.frustumCulled = false;
@@ -69,7 +72,7 @@ export async function ready(renderer, scene, camera, setup, target = offscreen) 
       try { renderer.render(scene, camera); }
       finally {
         renderer.renderBufferDirect = draw;
-        for (const [o, visible, culled] of put) { o.visible = visible; o.frustumCulled = culled; }
+        for (const [o, visible, culled] of put.reverse()) { o.visible = visible; o.frustumCulled = culled; }
         // the maps were cleared and nothing drawn into them: every lamp draws again on the next frame
         for (const [shadow, auto] of lamps) { shadow.autoUpdate = auto; shadow.needsUpdate = true; }
       }

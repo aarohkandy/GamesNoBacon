@@ -1,395 +1,62 @@
+// What the player hears, from recordings (public/sound, public/score): guns, bodies, impacts, the city and
+// the music. Everything is fetched, decoded and built behind the loading screen; the first click only
+// wakes the context. Order of loudness: threat to you, your own hit and kill, enemy footsteps, far guns,
+// the place, music.
+//
+//   master ── ceiling ── speakers
+//     ├ self    (the blow that lands on you, your hit and kill marks: never muffled)
+//     └ dulled  (closes as you die)
+//         ├ world  (guns, bodies, impacts, footsteps and place beds through space.js, the city)
+//         ├ beds ── music, ambience      (step back for enemy feet and voices)
+//         └ voice                        (client/voice.js)
 import { GEAR } from '../shared/gear.js'
-import { createStorm, stormSounds } from './audio-storm.js'
+import { rooms } from '../shared/storm.js'
+import { boxes as ridgeBoxes } from '../shared/ridge.js'
+import { createBank, SOUND_FILES, GUN_FILES } from './audio-bank.js'
+import { createCity } from './audio-city.js'
+import { surfaceAt } from './footing.js'
+import { night } from './nights.js'
 import { createSpace } from './space/space.js'
 import { createScore } from './score/score.js'
 
-// Original synthesized sports gear, arena cues and local ambience.
-// The short mono sounds are rendered once, then shared by every player.
-const TAU = Math.PI * 2
-const RATE = 32000
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
+const level = db => 10 ** (db / 20)
+
+// Gains by gun: your own, another's up close, the distant recording, the tail.
+const GUNS = {
+  pulse: { own: 0.55, near: 0.7, far: 0.55, tail: 0.95 },
+  gust: { own: 0.6, near: 0.72, far: 0.4, tail: 1.1 },
+  vector: { own: 0.68, near: 0.85, far: 0.55, tail: 1.3 },
+  prism: { own: 0.55, near: 0.72, far: 0.55, tail: 1.2 },
+  coach: { own: 0.68, near: 0.85, far: 0.52, tail: 1.15 }
+}
+// The action you hear after your own shot: file, when, how loud.
+const ACTION = {
+  pulse: ['gun_pistol_slide', 0.045, 0.3],
+  gust: ['gun_thompson_dry', 0.034, 0.5],
+  vector: ['gun_carbine_bolt', 0.042, 0.35],
+  prism: ['gun_mosin_cycle', 0.27, 0.75]
+}
+// Fractions of the reload at which the hands reach each piece.
+const RELOAD = {
+  pulse: [['magout', 0.2], ['magin', 0.62], ['slideback', 0.78], ['slide', 0.86]],
+  gust: [['magout', 0.18], ['magin', 0.62], ['bolt', 0.83]],
+  vector: [['magout', 0.2], ['magin', 0.62], ['rack', 0.82]],
+  prism: [['boltup', 0.02], ['boltback', 0.09], ['round_1', 0.32], ['round_2', 0.47], ['round_1', 0.61],
+    ['boltforward', 0.78], ['boltdown', 0.87]],
+  coach: [['open', 0.05], ['shell_1', 0.36], ['shell_2', 0.55], ['shut', 0.8]]
+}
+// Music against the rest, by what is going on. Live layers stay under the place, footsteps come first.
+const MUSIC = { menu: 0.5, buy: 0.15, quiet: 0.035, contact: 0.08, last: 0.05, after: 0.32 }
+const UNDER_FOOT = { puddle: 'water', wood: 'wood', metal: 'metal', snow: 'snow' }
+const decks = ridgeBoxes.filter(b => b.kind === 'canopy' && b.y > 3)
 
 function lowPass(ctx, hz) {
   const filter = ctx.createBiquadFilter()
   // Bluetooth headset modes can change the output rate to 16 kHz or lower.
-  // Leave a little space below Nyquist so the cutoff stays in the usable band.
-  filter.frequency.value = Math.min(hz, ctx.sampleRate * 0.48)
+  filter.frequency.value = Math.min(hz, ctx.sampleRate * 0.45)
   return filter
-}
-
-function soundBuffer(ctx, seconds, draw) {
-  const buffer = ctx.createBuffer(1, Math.ceil(seconds * RATE), RATE)
-  const data = buffer.getChannelData(0)
-
-  // Damped partial with an exponential pitch glide. Frequencies are in Hz.
-  function note(at, gain, frequency, decay, bend = 0, glide = 0.02, attack = 0.001) {
-    const start = Math.floor(at * RATE)
-    const end = Math.min(data.length, start + Math.ceil(6 * decay * RATE))
-    for (let i = start; i < end; i++) {
-      const t = (i - start) / RATE
-      const cycles = frequency * t + bend * glide * (1 - Math.exp(-t / glide))
-      data[i] += gain * Math.min(1, t / attack) * Math.exp(-t / decay) * Math.sin(TAU * cycles)
-    }
-  }
-
-  // Difference of two low passes gives a band of noise for cloth, air and grit.
-  function brush(at, gain, low, high, decay, attack = 0.001) {
-    const start = Math.floor(at * RATE)
-    const end = Math.min(data.length, start + Math.ceil(6 * decay * RATE))
-    const a = 1 - Math.exp(-TAU * low / RATE)
-    const b = 1 - Math.exp(-TAU * high / RATE)
-    let slow = 0
-    let fast = 0
-    for (let i = start; i < end; i++) {
-      const t = (i - start) / RATE
-      const white = Math.random() * 2 - 1
-      slow += (white - slow) * a
-      fast += (white - fast) * b
-      data[i] += gain * (fast - slow) * Math.min(1, t / attack) * Math.exp(-t / decay)
-    }
-  }
-
-  draw(note, brush)
-  const fade = Math.min(400, data.length)
-  for (let i = 0; i < fade; i++) data[data.length - 1 - i] *= i / fade
-  for (let i = 0; i < data.length; i++) data[i] = Math.tanh(data[i])
-  return buffer
-}
-
-// Blackwater's 1947 arms, each built in layers: muzzle crack, chest thump,
-// the steel action, slaps off the brick opposite and a tail that darkens as it
-// rolls down the street.
-const reports = {
-  // Service automatic: a hard, flat snap and a slide that clacks home.
-  pulse: { seconds: 1.1, force: 0.84, base: 148, tail: 0.065, top: 15000, sub: 0.45,
-    slaps: [[0.082, 0.34], [0.17, 0.16]], roll: 0.16,
-    action: [[0.046, 2250, 0.5], [0.074, 1680, 0.42]], casing: 0.43 },
-  // Dockyard machine pistol: dry, short and rattling, the open bolt slamming.
-  gust: { seconds: 0.8, force: 0.74, base: 112, tail: 0.048, top: 9500, sub: 0.35,
-    slaps: [[0.064, 0.3], [0.131, 0.14]], roll: 0.1,
-    action: [[0.021, 640, 0.9], [0.052, 990, 0.7]], casing: 0.36 },
-  // Carbine: a whip of a crack over a deep shove, two walls answering.
-  vector: { seconds: 1.5, force: 1, base: 86, tail: 0.11, top: 16000, sub: 0.75,
-    slaps: [[0.094, 0.42], [0.205, 0.27], [0.34, 0.13]], roll: 0.27,
-    action: [[0.042, 1420, 0.55], [0.068, 2050, 0.4]], casing: 0.55 },
-  // Signal rifle: the whole street hears it, then the bolt is worked.
-  prism: { seconds: 2.4, force: 1.25, base: 56, tail: 0.2, top: 16000, sub: 1,
-    slaps: [[0.11, 0.55], [0.24, 0.38], [0.43, 0.24], [0.68, 0.14]], roll: 0.5,
-    action: [[0.6, 1500, 0.62], [0.72, 980, 0.66], [0.9, 1250, 0.62], [1.03, 1750, 0.7]], casing: 1.25 },
-  // Coach gun: both hammers, one fat low boom off every wall. Shells stay in.
-  coach: { seconds: 2.2, force: 1.3, base: 64, tail: 0.17, top: 8000, sub: 1.15,
-    slaps: [[0.09, 0.6], [0.2, 0.42], [0.37, 0.22]], roll: 0.52,
-    action: [[0.011, 520, 0.8]], casing: 0 },
-}
-
-function report(ctx, gun) {
-  const { seconds, force, base, tail, top, sub, slaps, roll, action, casing } = reports[gun]
-  return soundBuffer(ctx, seconds, (note, brush) => {
-    // Crack, then the muzzle blast and the shove in the chest.
-    brush(0, 4.2 * force, 1100, top, 0.0038, 0.0001)
-    brush(0.001, 2.6 * force, 160, 4200, 0.019)
-    brush(0.006, 1.3 * force, 70, 1300, tail * 0.7, 0.002)
-    note(0, 1.2 * force, base, tail * 0.7, base * 2.2, 0.011)
-    note(0.002, 0.75 * sub, base * 0.5, tail, 55, 0.03)
-    for (const [at, gain] of slaps) {
-      brush(at + between(-0.006, 0.006), gain * force * 1.5, 190, 2600 - at * 2500, 0.026, 0.002)
-      note(at, gain * 0.25, base * 0.8, 0.05)
-    }
-    brush(0.05, roll * force * 1.7, 120, 1500, tail * 1.6, 0.03)
-    brush(0.17, roll * force * 1.3, 60, 620, tail * 2.6, 0.12)
-    for (const [at, hz, gain] of action) {
-      brush(at, gain, 900, 8200, 0.0045, 0.0002)
-      note(at, gain * 0.2, hz, 0.012)
-      note(at + 0.002, gain * 0.09, hz * 2.37, 0.008)
-    }
-    // The spent case rings on the cobbles.
-    for (const [at, gain] of casing ? [[casing, 0.075], [casing + 0.085, 0.04], [casing + 0.13, 0.022]] : []) {
-      note(at, gain, between(3650, 4150), 0.028)
-      note(at, gain * 0.7, between(5600, 6100), 0.02)
-    }
-  })
-}
-
-const signals = {
-  // Body hit: a boot-heel thud into a wet greatcoat. No ring, no top end.
-  hit: [0.22, (n, b) => {
-    // The slap of a round into wet wool, then the weight behind it.
-    b(0, 2.2, 1400, 6500, 0.005, 0.0002)
-    b(0, 3.2, 90, 850, 0.022, 0.002)
-    b(0.004, 1.5, 250, 1500, 0.03, 0.004)
-    n(0, 0.85, 92, 0.04, 110, 0.012)
-  }],
-  // Head hit: the crack of bone and a struck brass cap badge that rings on.
-  head: [0.75, (n, b) => {
-    b(0, 5.5, 2400, 15500, 0.0022, 0.0001)
-    b(0, 3.4, 900, 14000, 0.0028, 0.0001)
-    b(0.002, 1.3, 300, 3200, 0.016)
-    n(0, 0.6, 140, 0.024, 190, 0.008)
-    n(0.004, 0.42, 2093, 0.13)
-    n(0.004, 0.24, 2101, 0.17)
-    n(0.004, 0.22, 3361, 0.082)
-    n(0.004, 0.14, 5236, 0.05)
-  }],
-  // Hands on the wire: a ratchet wound while it goes in, shears biting while it comes out.
-  planting: [0.5, (n, b) => {
-    for (const at of [0, 0.09, 0.17, 0.24]) {
-      b(at, 1.5, 1600, 7200, 0.004, 0.0002)
-      n(at, 0.2, 620, 0.014)
-    }
-  }],
-  cutting: [0.45, (n, b) => {
-    for (const at of [0, 0.2]) {
-      b(at, 2.4, 2600, 12000, 0.0035, 0.0001)
-      n(at, 0.3, 2380, 0.03)
-      n(at + 0.012, 0.18, 3710, 0.018)
-    }
-  }],
-  // Tram conductor's double ding.
-  kill: [0.9, (n, b) => {
-    b(0, 0.9, 90, 1100, 0.03)
-    for (const [at, hz] of [[0, 1318], [0.11, 1760]]) {
-      n(at, 0.34, hz, 0.17)
-      n(at, 0.16, hz * 2.41, 0.07)
-      n(at, 0.12, hz * 1.005, 0.21)
-    }
-  }],
-  // The conductor's punch going through card.
-  ticket: [0.22, (n, b) => {
-    b(0, 0.55, 2500, 9000, 0.022, 0.012)
-    b(0.07, 1.6, 700, 6500, 0.006)
-    n(0.07, 0.3, 940, 0.012)
-    b(0.105, 1.1, 1500, 8000, 0.004)
-  }],
-  // One slow tram bell for the last one standing.
-  lastBell: [3.6, (n, b) => {
-    b(0, 0.7, 500, 4000, 0.008)
-    n(0, 0.32, 523, 0.75, 0, 0.02, 0.002)
-    n(0, 0.2, 526.5, 0.9)
-    n(0, 0.2, 1247, 0.42)
-    n(0, 0.1, 2093, 0.2)
-    n(0, 0.16, 262, 0.8)
-  }],
-}
-
-// Anonymous steps always use the neutral sole. Only visible players supply a
-// ground material, so a sound behind a wall cannot identify a particular room.
-const footfalls = {
-  stone: 'stone', asphalt: 'wetStep', puddle: 'splash', wood: 'wood', metal: 'metal', snow: 'snow'
-}
-
-const samples = {
-  pass: [0.26, (n, b) => {
-    b(0, 0.9, 730, 8300, 0.041, 0.028)
-    n(0, 0.22, 463, 0.047, 1560, 0.032, 0.024)
-    b(0.034, 0.77, 140, 2200, 0.049, 0.017)
-  }],
-  step: [0.23, (n, b) => {
-    b(0, 0.82, 65, 720, 0.031)
-    n(0, 0.28, 86, 0.03, 101, 0.012)
-    b(0.025, 0.39, 450, 3100, 0.042, 0.009)
-    b(0.048, 0.2, 1800, 7700, 0.022)
-  }],
-  // Hobnailed boot on cobble: iron heel, a gritty roll, then the toe.
-  stone: [0.26, (n, b) => {
-    b(0, 1.5, 1500, 7800, 0.0045, 0.0002)
-    n(0, 0.1, 1730, 0.012)
-    n(0.001, 0.3, 96, 0.03, 160, 0.007)
-    b(0, 0.9, 110, 950, 0.024)
-    b(0.02, 0.2, 2500, 7000, 0.02, 0.012)
-    b(0.078, 0.8, 900, 5200, 0.006, 0.0004)
-    n(0.078, 0.06, 2380, 0.008)
-    b(0.08, 0.4, 200, 1500, 0.022, 0.003)
-  }],
-  // Wet setts and tar: a flat slap and water squeezed out from under it.
-  wetStep: [0.29, (n, b) => {
-    n(0, 0.27, 92, 0.028, 115, 0.012)
-    b(0, 0.9, 80, 800, 0.032)
-    b(0.003, 0.7, 1800, 9000, 0.008, 0.0005)
-    b(0.014, 0.4, 2200, 8000, 0.045, 0.012)
-    b(0.074, 0.45, 600, 4600, 0.018, 0.003)
-    b(0.11, 0.16, 3000, 9500, 0.026, 0.015)
-  }],
-  splash: [0.42, (n, b) => {
-    n(0, 0.22, 79, 0.038, 160, 0.013)
-    b(0, 0.7, 87, 860, 0.04)
-    b(0.006, 0.75, 700, 7500, 0.055, 0.009)
-    b(0.07, 0.55, 300, 3600, 0.06, 0.028)
-    b(0.13, 0.22, 1800, 8000, 0.05, 0.03)
-    for (const [at, hz, gain] of [[0.028, 540, 0.14], [0.07, 920, 0.12], [0.11, 1480, 0.08], [0.17, 1120, 0.07], [0.23, 1730, 0.045]]) {
-      n(at, gain, hz, 0.016, hz * 0.7, 0.02, 0.004)
-    }
-  }],
-  // Bar floorboards: a hollow knock, the joist under it and a short creak.
-  wood: [0.34, (n, b) => {
-    n(0, 0.42, 112, 0.05, 60, 0.008)
-    n(0.001, 0.22, 236, 0.036)
-    n(0.002, 0.1, 418, 0.022)
-    b(0, 1.1, 300, 2600, 0.006, 0.0003)
-    b(0, 0.55, 90, 700, 0.022)
-    n(0.076, 0.2, 131, 0.03)
-    b(0.076, 0.6, 500, 3000, 0.008, 0.001)
-    n(0.12, 0.045, 610, 0.045, -140, 0.05, 0.03)
-    n(0.12, 0.03, 663, 0.04, -150, 0.05, 0.03)
-  }],
-  metal: [0.36, (n, b) => {
-    b(0, 0.64, 80, 1150, 0.034)
-    b(0.002, 0.48, 990, 7100, 0.017)
-    n(0, 0.24, 137, 0.052, 60, 0.008)
-    n(0.001, 0.13, 413, 0.062)
-    n(0.002, 0.088, 1089, 0.046)
-    n(0.003, 0.054, 1874, 0.036)
-    b(0.045, 0.37, 1020, 4100, 0.016)
-    n(0.046, 0.067, 427, 0.043)
-  }],
-  snow: [0.32, (n, b) => {
-    n(0, 0.13, 75, 0.034, 57, 0.022, 0.008)
-    b(0, 0.79, 72, 680, 0.069, 0.014)
-    b(0.015, 0.4, 620, 2900, 0.06, 0.023)
-    // Short overlapping cracks as the boot compresses the crust.
-    for (const at of [0.024, 0.038, 0.065, 0.073, 0.112]) {
-      b(at, 0.17, 1150, 4700, 0.009)
-    }
-  }],
-  snowLand: [0.46, (n, b) => {
-    n(0, 0.37, 52, 0.064, 63, 0.024, 0.005)
-    b(0, 1.12, 62, 620, 0.093, 0.007)
-    b(0.024, 0.56, 530, 2600, 0.098, 0.027)
-    b(0.061, 0.36, 970, 4200, 0.046, 0.012)
-  }],
-  land: [0.37, (n, b) => {
-    n(0, 0.52, 52, 0.074, 87)
-    b(0, 1.12, 42, 820, 0.066)
-    b(0.038, 0.81, 180, 3400, 0.072)
-    b(0.11, 0.3, 1700, 4600, 0.052, 0.012)
-  }],
-  // Reload, piece by piece, timed to the hands on screen.
-  magOut: [0.34, (n, b) => {
-    b(0, 1.6, 1400, 9000, 0.004, 0.0002)
-    n(0, 0.16, 1900, 0.012)
-    b(0.03, 0.55, 500, 4200, 0.05, 0.035)
-    n(0.13, 0.22, 310, 0.018, 90, 0.01)
-    b(0.13, 0.8, 300, 2400, 0.012)
-  }],
-  magIn: [0.36, (n, b) => {
-    b(0, 0.4, 700, 5200, 0.035, 0.03)
-    b(0.085, 2.2, 200, 3600, 0.011, 0.0004)
-    n(0.085, 0.42, 190, 0.026, 140, 0.008)
-    n(0.087, 0.13, 1150, 0.02)
-    b(0.15, 1.2, 1600, 8500, 0.004, 0.0002)
-  }],
-  // Drawn back against the spring, then let fly.
-  rack: [0.4, (n, b) => {
-    b(0, 1.7, 900, 8000, 0.006, 0.0003)
-    b(0.012, 0.6, 1200, 6000, 0.03, 0.02)
-    n(0.02, 0.07, 720, 0.04, 500, 0.03)
-    b(0.17, 2.6, 500, 9500, 0.007, 0.0002)
-    n(0.17, 0.3, 1320, 0.022)
-    n(0.171, 0.17, 2870, 0.03)
-    n(0.17, 0.25, 210, 0.02)
-  }],
-  // A cartridge thumbed into the box: brass on brass.
-  round: [0.22, (n, b) => {
-    b(0, 0.9, 2200, 9000, 0.003, 0.0002)
-    n(0, 0.17, 3350, 0.022)
-    n(0.001, 0.1, 5100, 0.016)
-    b(0.05, 1.4, 600, 3800, 0.008)
-    n(0.05, 0.14, 640, 0.014)
-  }],
-  latch: [0.17, (n, b) => {
-    b(0, 0.76, 1500, 10100, 0.008)
-    n(0, 0.29, 323, 0.021, 340, 0.007)
-    n(0.004, 0.13, 1800, 0.018)
-    b(0.023, 0.58, 400, 3600, 0.017)
-  }],
-  slide: [0.39, (n, b) => {
-    b(0, 0.53, 900, 5600, 0.093, 0.049)
-    b(0.077, 0.35, 250, 2700, 0.061, 0.013)
-    n(0.082, 0.11, 410, 0.026, -237)
-    b(0.155, 0.47, 770, 4900, 0.016)
-  }],
-  hit: [0.18, (n, b) => {
-    b(0, 1.05, 2400, 12200, 0.014)
-    n(0, 0.41, 865, 0.028, -341, 0.009)
-    n(0.015, 0.24, 1260, 0.023)
-  }],
-  head: [0.36, (n, b) => {
-    b(0, 0.93, 1900, 9700, 0.014)
-    n(0, 0.38, 1590, 0.068, 318, 0.002)
-    n(0, 0.21, 2444, 0.041)
-    n(0.013, 0.35, 1046, 0.079)
-  }],
-  hurt: [0.29, (n, b) => {
-    n(0, 0.7, 67, 0.057, 152)
-    b(0, 1.28, 80, 1430, 0.056)
-    b(0, 0.72, 1700, 6900, 0.017)
-  }],
-  eliminated: [0.74, (n, b) => {
-    n(0, 0.49, 45, 0.16, 240, 0.086)
-    b(0, 0.94, 60, 1200, 0.125)
-    b(0.12, 0.36, 80, 650, 0.117, 0.03)
-  }],
-  siteCall: [0.19, (n, b) => {
-    b(0, 0.24, 1060, 6400, 0.011)
-    n(0.004, 0.33, 654, 0.029, -81, 0.005)
-    n(0.069, 0.32, 982, 0.033, -53, 0.009)
-    b(0.091, 0.15, 830, 4500, 0.018)
-  }],
-  siteAck: [0.15, (n, b) => {
-    b(0, 0.17, 770, 4900, 0.014)
-    n(0.003, 0.32, 982, 0.021)
-    n(0.045, 0.29, 777, 0.026, 42, 0.008)
-    b(0.057, 0.13, 1430, 5500, 0.011)
-  }],
-  ping: [0.17, (n) => {
-    n(0, 0.37, 1046.5, 0.035, 30, 0.003, 0.003)
-    n(0, 0.092, 2093, 0.032)
-  }],
-  key: [0.78, (n) => {
-    n(0, 0.35, 523.25, 0.148, 4, 0.023, 0.005)
-    n(0, 0.095, 1046.5, 0.07)
-    n(0, 0.05, 1569.75, 0.052)
-    n(0.014, 0.12, 522, 0.136, 0, 0.02, 0.008)
-  }],
-  bell: [3.25, (n) => {
-    n(0, 0.31, 372, 0.61)
-    n(0, 0.15, 376, 0.68)
-    n(0, 0.27, 886, 0.29)
-    n(0, 0.14, 1526, 0.18)
-    n(0, 0.16, 191, 0.46)
-  }],
-  cableBell: [2.95, (n, b) => {
-    for (const [at, hz] of [[0, 681], [0.49, 510]]) {
-      b(at, 0.09, 160, 1850, 0.023)
-      n(at, 0.24, hz, 0.53, 3, 0.016, 0.008)
-      n(at, 0.12, hz + 2.7, 0.42)
-      n(at, 0.11, hz * 2.68, 0.19)
-      n(at, 0.085, hz * 0.5, 0.31)
-    }
-  }],
-  gull: [1.03, (n, b) => {
-    for (const [at, hz, length] of [[0, 1130, 0.18], [0.37, 1010, 0.23]]) {
-      n(at, 0.23, hz, length, -375, 0.043, 0.05)
-      n(at, 0.09, hz * 2.01, length * 0.84, -750, 0.043, 0.06)
-      n(at + 0.1, 0.21, hz * 0.61, length * 0.82, hz * 0.39, 0.18, 0.09)
-      b(at, 0.27, 680, 1550, length, 0.06)
-    }
-  }],
-}
-
-const music = {
-  link: [0, 7, 12],
-  unlink: [12, 7, 0],
-  win: [-12, -5, 0, 4, 7],
-  loss: [0, -2, -5, -12],
-  start: [-12, -5],
-  buy: [0, 7],
-}
-
-// The listener's head as the camera matrix space.js reads: right, up, back, position.
-function earAt({ x, y, z, yaw }) {
-  const c = Math.cos(yaw), s = Math.sin(yaw)
-  return { matrixWorld: { elements: [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, y + 1.6, z, 1] } }
 }
 
 // Last thing before the speakers: untouched below -6 dBFS, bent smoothly above, never past -3.
@@ -402,344 +69,579 @@ function ceiling(ctx) {
   return shaper
 }
 
-// Each sound is synthesised once per page, ahead of the first round: rendering a gun on
-// its first shot stalls that frame. An AudioBuffer is not tied to any context.
-const bank = new Map()
-const shelf = {
-  createBuffer: (numberOfChannels, length, sampleRate) => new AudioBuffer({ numberOfChannels, length, sampleRate })
-}
-function voiced(ctx, key, id = key) {
-  if (!bank.has(key)) {
-    bank.set(key, Object.hasOwn(reports, id) ? report(ctx, id) : soundBuffer(ctx, ...(signals[id] || samples[id])))
+// A small room's answer, for shots fired while you stand in one.
+function roomImpulse(ctx) {
+  const rate = ctx.sampleRate, buffer = ctx.createBuffer(2, Math.ceil(rate * 0.5), rate)
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c)
+    let low = 0
+    for (let i = Math.floor(rate * 0.006); i < data.length; i++) {
+      low += 0.45 * (Math.random() * 2 - 1 - low)
+      data[i] = low * Math.exp(-i / rate * 13)
+    }
+    for (const [at, gain] of [[0.009, 0.6], [0.017, -0.45], [0.028, 0.3], [0.041, -0.2]]) {
+      data[Math.floor((at + c * 0.0021) * rate)] += gain
+    }
   }
-  return bank.get(key)
-}
-let stocked = false
-async function stock(arena) {
-  stocked = true
-  const jobs = [
-    ...Object.keys(reports).flatMap(id => [0, 1, 2].map(n => () => voiced(shelf, id + n, id))),
-    ...Object.keys({ ...signals, ...samples }).map(id => () => voiced(shelf, id)),
-    // Recorded rain replaces the synthesised one wherever the game runs in a page.
-    ...(arena === 'storm' ? stormSounds(shelf, false) : [])
-  ]
-  for (const job of jobs) {
-    await new Promise(resolve => setTimeout(resolve, 20))
-    job()
-  }
+  return buffer
 }
 
 export function createAudio(arena = 'cape') {
-  if (!stocked && typeof AudioBuffer === 'function') stock(arena).catch(err => console.warn('Could not prepare sounds.', err))
-  const alpine = arena === 'ridge'
-  let storm
-  let ctx, master, world, effects, ambience
-  let volume = 0.8
-  let travel = 0
-  let side = 1
-  let nextBird = Infinity
-  let nextBell = Infinity
-  let nextTick = 0
-  let lastPhase = ''
-  let take = 0
-  let hush
-  // Recorded places and footsteps (space) and the score; absent in bare test contexts.
-  let space, score
-  // A match ending outlasts the results screen, so it gets its own gain to fade with it.
-  let musicOut, finale
-  let calm = false, endingUntil = 0
-  let heard = -Infinity
-  let inside = false
-  let closed = false
+  let ctx, master, dulled, dulledGain, self, world, beds, musicOut, voiceBus, roomSend, echo
+  let space, score, bank, city, port
+  let volume = 0.8, music = 1, voiceLevel = 1
+  let musicTarget = MUSIC.menu, stem = '', endingUntil = 0, finale = false
+  let travel = 0, side = 1, heard = -Infinity, dull = 0, closed = false, indoors = false
+  let rain = -1, key = '', duckedUntil = 0
+  let loaded = Promise.resolve()
   const voices = new Set()
   const reloadSounds = new Set()
-
-  function cancelReload() {
-    for (const source of reloadSounds) source.stop()
-    reloadSounds.clear()
-  }
-
-  function setVolume(value) {
-    if (!Number.isFinite(value)) return
-    volume = clamp(value, 0, 1)
-    if (master) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.015)
-  }
+  const tails = new Map()
+  let ownShot = null
+  // Where the listener is. One object and one matrix for the life of the page: update() runs every frame.
+  const ear = { x: 0, y: 0, z: 0, yaw: 0, set: false, surface: 'stone' }
+  const head = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1.6, 0, 1] } }
+  const prefix = arena === 'storm' ? '' : arena + '-'
+  const STEMS = { menu: 'menu', buy: prefix + 'quiet', quiet: prefix + 'quiet', contact: prefix + 'contact', last: prefix + 'last' }
 
   function unlock() {
     if (closed) return Promise.resolve()
-    if (ctx) return ctx.resume()
+    if (!ctx) build()
+    return ctx ? ctx.resume() : Promise.resolve()
+  }
+
+  // Opening the device and making the room's echoes takes 126 ms on an M3, a frozen frame on the first
+  // click. Done behind the loading screen instead: the context waits, suspended, and the click resumes it.
+  function build() {
+    if (ctx || closed) return
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
     if (!Context) {
       console.warn('Crosswind audio requires Web Audio support.')
-      return Promise.resolve()
+      return
     }
     ctx = new Context({ latencyHint: 'interactive' })
-    const ready = ctx.resume()
-    master = ctx.createGain()
-    master.gain.value = volume
+    const gain = (value, to) => {
+      const node = ctx.createGain()
+      node.gain.value = value
+      if (to) node.connect(to)
+      return node
+    }
+    master = gain(volume)
     if (ctx.createWaveShaper) master.connect(ceiling(ctx)).connect(ctx.destination)
     else master.connect(ctx.destination)
-    effects = ctx.createDynamicsCompressor()
-    effects.threshold.value = -13
-    effects.ratio.value = 6
-    effects.knee.value = 9
-    effects.attack.value = 0.002
-    effects.release.value = 0.104
-    effects.connect(master)
-
-    if (ctx.createConvolver && ctx.decodeAudioData && globalThis.location) {
-      space = createSpace(ctx, master, { base: new URL('/sound/', location.href) })
+    self = gain(1, master)
+    dulledGain = gain(1, master)
+    dulled = lowPass(ctx, 20000)
+    dulled.connect(dulledGain)
+    world = gain(1, dulled)
+    beds = gain(1, dulled)
+    voiceBus = gain(voiceLevel, dulled)
+    musicOut = gain(musicTarget * music, beds)
+    if (ctx.createConvolver) {
+      const verb = ctx.createConvolver()
+      verb.buffer = roomImpulse(ctx)
+      roomSend = gain(1, verb)
+      verb.connect(gain(0.55, world))
+    }
+    // The wall across the street: one dark, late copy of the close shots.
+    if (ctx.createDelay) {
+      const delay = ctx.createDelay(0.3), dark = lowPass(ctx, 2400), back = gain(0.2, world)
+      delay.delayTime.value = 0.093
+      echo = gain(1, delay)
+      delay.connect(dark).connect(back)
+    }
+    const page = globalThis.location
+    if (ctx.createConvolver && ctx.decodeAudioData && page) {
+      const base = new URL('/sound/', page.href)
+      space = createSpace(ctx, world, { base })
       space.scene(arena === 'storm' ? 'blackwater' : arena)
-      space.load().catch(err => console.warn('Could not load place sounds.', err))
-      const level = ctx.createGain()
-      level.gain.value = 0.35
-      level.connect(master)
-      musicOut = level
-      score = createScore(ctx, new URL('/score/', location.href), level)
+      bank = createBank(ctx, base)
+      score = createScore(ctx, new URL('/score/', page.href), musicOut)
+      city = createCity({ ctx, bank, space, out: world, beds, arena, base, hear })
+      loaded = Promise.all([
+        space.load(),
+        bank.load(SOUND_FILES).then(() => city.start()),
+        score.load([...new Set([...Object.values(STEMS), 'won', 'lost', 'matchwon', 'matchlost'])])
+      ]).catch(err => console.warn('Some sounds could not be loaded.', err))
     }
-    world = ctx.createGain()
-    world.connect(effects)
-    // Without a room reverb, staggered wall reflections give the courtyards depth.
-    const air = lowPass(ctx, alpine ? 1850 : 2850)
-    world.connect(air)
-    for (const [delay, pan, amount] of space ? [] : [[0.047, -0.68, 0.112], [0.081, 0.73, 0.08], [0.147, -0.18, 0.045]]) {
-      const echo = ctx.createDelay(0.25)
-      echo.delayTime.value = delay
-      const pos = ctx.createStereoPanner()
-      pos.pan.value = pan
-      const gain = ctx.createGain()
-      gain.gain.value = alpine ? amount * 0.55 : amount
-      air.connect(echo).connect(pos).connect(gain).connect(effects)
-    }
-    ambience = ctx.createGain()
-    ambience.gain.value = 0
-    ambience.gain.setTargetAtTime(0.055, ctx.currentTime, 0.7)
-    hush = ctx.createGain()
-    ambience.connect(hush).connect(effects)
-    if (arena === 'storm') {
-      // The recorded rain replaces the synthesized one; fire, thunder and tram stay.
-      storm = createStorm(ctx, ambience, !space)
-    } else {
-      if (!alpine) nextBird = ctx.currentTime + between(3, 8)
-      nextBell = ctx.currentTime + between(11, 28)
-    }
-    return ready
   }
 
-  function emit(id, amount, pitch = 1, delay = 0, pan = 0, distance = 0, spatial = false) {
-    // Preserve local feedback when all ten players fire at once.
-    if (distance > 5 && voices.size >= 45) return
-    const gun = Object.hasOwn(reports, id)
-    // Three takes of each gun, so a burst is not one sample stuttering.
-    const key = gun ? id + (take = (take + 1) % 3) : id
+  // One recording, once. Returns what is needed to fade it, or nothing if it is not there.
+  function hear(buffer, to, amount, { rate = 1, delay = 0, pan = 0, sweep = 0, lp = 0, length = 0, offset = 0 } = {}) {
+    if (!buffer || !to || voices.size >= 110) return null
     const source = ctx.createBufferSource()
-    source.buffer = voiced(ctx, key, id)
-    source.playbackRate.value = pitch
+    source.buffer = buffer
+    source.playbackRate.value = rate
     const gain = ctx.createGain()
-    gain.gain.value = amount / (1 + distance * 0.105)
-    source.connect(gain)
-    let tail = gain
-    if (distance > 3) {
-      const cutoff = Math.max(1250, 13900 / (1 + distance * 0.13))
-      tail = tail.connect(lowPass(ctx, cutoff))
-    }
-    const start = ctx.currentTime + delay + distance / 340
-    if (pan || id === 'pass') {
+    gain.gain.value = amount
+    let end = source
+    if (lp && lp < 15000) end = end.connect(lowPass(ctx, lp))
+    end = end.connect(gain)
+    const start = ctx.currentTime + delay
+    if (pan || sweep) {
       const position = ctx.createStereoPanner()
-      const direction = clamp(pan, -1, 1)
-      if (id === 'pass') {
-        const edge = direction || (Math.random() < 0.5 ? -1 : 1)
-        position.pan.setValueAtTime(-edge * 0.46, start)
-        position.pan.linearRampToValueAtTime(edge, start + 0.082)
-      } else {
-        position.pan.value = direction
-      }
-      tail = tail.connect(position)
+      if (sweep) {
+        position.pan.setValueAtTime(clamp(-sweep, -1, 1), start)
+        position.pan.linearRampToValueAtTime(clamp(sweep, -1, 1), start + 0.11)
+      } else position.pan.value = clamp(pan, -1, 1)
+      end = end.connect(position)
     }
-    tail.connect(spatial ? world : effects)
-    if (gun && space) {
-      const room = ctx.createGain()
-      room.gain.value = 0.35
-      gain.connect(room).connect(space.send)
-    }
-    voices.add(source)
+    end.connect(to)
+    const voice = { source, gain, out: end }
+    voices.add(voice)
     source.onended = () => {
       source.disconnect()
-      tail.disconnect()
-      voices.delete(source)
-      reloadSounds.delete(source)
+      end.disconnect()
+      voices.delete(voice)
+      reloadSounds.delete(voice)
     }
-    source.start(start)
-    return source
+    if (offset || length) source.start(start, offset)
+    else source.start(start)
+    if (length) {
+      // Cut short, with a fade so that the cut does not click.
+      gain.gain.setValueAtTime(amount, start + length * 0.6)
+      gain.gain.linearRampToValueAtTime(0, start + length)
+      source.stop(start + length)
+    }
+    return voice
+  }
+  const take = group => bank?.pick(group)
+  const file = name => bank?.get(name)
+
+  function fade(voice, to, time) {
+    if (voice) voice.gain.gain.setTargetAtTime(to, ctx.currentTime, time)
   }
 
-  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], wall?:number, match?:boolean}} [opts] */
-  function play(name, opts = {}) {
-    if (!ctx || !volume || closed) return
-    const { pan = 0, distance = 0, gun = 'pulse', head = false } = opts
-    if (reloadSounds.size && !distance && ['reload', 'swap', 'eliminated', 'fire', 'start'].includes(name)) {
-      cancelReload()
+  // Ambience and music step back so that a man's feet or a voice are not lost in them.
+  function makeRoom(seconds = 0.7, amount = 0.45) {
+    const now = ctx.currentTime
+    if (now + seconds < duckedUntil) return
+    duckedUntil = now + seconds
+    const g = beds.gain
+    g.cancelScheduledValues?.(now)
+    g.setTargetAtTime(amount, now, 0.03)
+    g.setTargetAtTime(1, now + seconds, 0.3)
+  }
+
+  const underRoof = () => arena === 'storm' ? rooms.some(r => Math.abs(ear.x - r.x) < r.w / 2 && Math.abs(ear.z - r.z) < r.d / 2)
+    : arena === 'ridge' && decks.some(r => Math.abs(ear.x - r.x) < r.w / 2 && Math.abs(ear.z - r.z) < r.d / 2)
+
+  // How far off a thing is, preferring where it stands to what the caller measured.
+  const range = (at, distance) => at && ear.set ? Math.hypot(at[0] - ear.x, at[2] - ear.z) : distance ?? 0
+
+  /* Guns: the shot, its action, the tail of the place you stand in, the case on the ground. */
+
+  function tail(gun, stream, amount, pan, delay = 0) {
+    const buffer = take(`gun_${gun}_tail`)
+    if (!buffer || amount < 0.01) return
+    // One tail per shooter: a burst restarts it, so that twenty never pile into a roar.
+    const last = tails.get(stream)
+    if (last) {
+      last.gain.gain.setTargetAtTime(0, ctx.currentTime + delay, 0.04)
+      last.source.stop(ctx.currentTime + delay + 0.25)
     }
-    const pitch = between(0.955, 1.052)
-    switch (name) {
-      case 'fire':
-        if (distance < 30) heard = ctx.currentTime
-        if (distance < 12) space?.duck(-6, 0.15, 0.4)
-        emit(Object.hasOwn(reports, gun) ? gun : 'pulse', 0.83, pitch, 0, pan, distance, true)
-        break
-      case 'pass':
-        emit('pass', 0.63, between(0.83, 1.18), 0, pan, 0, true)
-        break
-      case 'step': {
-        if (space) {
-          const own = !distance && !opts.at
-          space.step(opts.surface, {
-            // Another player's feet are information: 4 dB up on your own mix.
-            own, gain: (opts.walk ? 0.4 : 1) * (own ? 1 : 1.6), wet: opts.surface === 'asphalt' ? 0.3 : 0,
-            ...(opts.at ? { at: opts.at, wall: opts.wall } : { pan, distance })
-          })
-          break
-        }
-        const sample = footfalls[opts.surface] ?? 'step'
-        const foot = opts.foot ?? 0
-        const pace = between(0.958, 1.042) + 0.048 * foot
-        const weight = (opts.walk ? 0.21 : 0.53) * (1 - 0.042 * foot)
-        emit(sample, weight, pace, 0, pan, distance, true)
-        break
+    const snow = arena === 'ridge'
+    tails.set(stream, hear(buffer, world, amount * (indoors ? 0.3 : snow ? 0.55 : 1), {
+      rate: between(0.94, 1.06), delay: delay + 0.012, pan: pan * 0.5, lp: indoors ? 1300 : snow ? 1900 : 0
+    }))
+  }
+
+  function casing(gun, delay, pan, amount) {
+    const surface = ear.surface
+    hear(take('casing'), world, amount * (surface === 'snow' ? 0.22 : surface === 'puddle' ? 0.55 : 1), {
+      delay: delay + between(0, 0.14), pan,
+      rate: between(0.9, 1.1) * (gun === 'pulse' ? 1.12 : surface === 'wood' ? 0.86 : 1),
+      lp: surface === 'snow' ? 900 : surface === 'wood' ? 4200 : surface === 'puddle' ? 2600 : 0
+    })
+  }
+
+  function shot({ gun: id = 'pulse', distance = 0, pan = 0, wall = 0, at, to, hit }) {
+    const gun = GUN_FILES[id] ? id : 'pulse', name = GUN_FILES[gun], mix = GUNS[gun]
+    const d = range(at, distance), own = !distance && !at
+    // A few decibels and a few per cent apart, so that a burst is never one sample stuttering.
+    const rate = between(0.97, 1.03), amount = level(between(-1.3, 0.7))
+    const close = take(`gun_${name}_close`) ?? take('gun_pistol_close')
+    if (own) {
+      heard = ctx.currentTime
+      // The last shot's ring gives way to this one's crack.
+      if (ownShot) fade(ownShot, ownShot.gain.gain.value * 0.4, 0.03)
+      ownShot = hear(close, world, mix.own * amount, { rate, delay: between(0, 0.006) })
+      const action = ACTION[gun]
+      if (action) hear(file(action[0]), world, action[2] * amount, { rate: between(0.96, 1.05), delay: action[1] + between(-0.004, 0.008), pan: 0.12 })
+      if (indoors && roomSend) hear(close, roomSend, mix.own * 0.8, { rate })
+      else if (echo && arena !== 'ridge') hear(close, echo, mix.own * 0.4, { rate })
+      tail(name, 'own' + name, mix.tail * amount, 0)
+      if (gun !== 'coach') casing(gun, gun === 'prism' ? 0.75 : 0.46, 0.4, 0.55)
+    } else {
+      if (d < 30) heard = ctx.currentTime
+      if (d < 12) space?.duck(-6, 0.15, 0.4)
+      const travel = d / 340 + between(0, 0.009)
+      // Near: the close take. Far: the distant recording. In between: both.
+      const far = clamp((d - 12) / 26, 0, 1)
+      const near = Math.cos(far * Math.PI / 2) * (wall ? 0.22 : 1)
+      const away = wall ? Math.max(0.55, Math.sin(far * Math.PI / 2)) : Math.sin(far * Math.PI / 2)
+      const muffled = wall ? 0.6 : 1
+      if (near > 0.02) {
+        hear(close, world, mix.near * near * amount * muffled / (1 + d * 0.09), {
+          rate, delay: travel, pan: pan * 0.85, lp: wall ? 900 : 17000 / (1 + d * 0.07)
+        })
+        if (indoors && roomSend) hear(close, roomSend, mix.near * near / (1 + d * 0.15), { rate, delay: travel })
       }
-      case 'land': {
-        const surface = footfalls[opts.surface]
-        if (surface === 'snow') {
-          emit('snowLand', 0.65, pitch, 0, pan, distance, true)
-        } else {
-          emit('land', surface ? 0.5 : 0.65, pitch, 0, pan, distance, true)
-          if (surface) emit(surface, 0.62, pitch * 0.83, 0.034, pan, distance, true)
-        }
-        break
-      }
-      case 'siteCall':
-      case 'siteAck':
-        emit(name, 0.52, opts.site === 'B' ? 1.19 : 1)
-        break
-      case 'reload': {
-        const length = clamp(opts.duration ?? GEAR[gun].reload, 0.45, 5)
-        // Fractions of the reload at which the hands reach each piece.
-        const parts = gun === 'coach'
-          ? [['rack', 0.5, 0.66, 0.06], ['round', 0.62, 0.55, 0.3], ['round', 0.55, 0.62, 0.36],
-            ['magIn', 0.5, 1.25, 0.56], ['magIn', 0.55, 1.18, 0.68], ['rack', 0.72, 0.72, 0.84]]
-          : gun === 'prism'
-          ? [['rack', 0.55, 0.78, 0.05], ['round', 0.6, 1, 0.33], ['round', 0.55, 0.94, 0.47],
-            ['round', 0.62, 1.05, 0.61], ['rack', 0.66, 0.9, 0.82]]
-          : [['slide', 0.22, 0.8, 0.05], ['magOut', 0.6, gun === 'gust' ? 0.86 : 1, 0.2],
-            ['magIn', 0.68, gun === 'vector' ? 0.9 : 1.04, 0.64],
-            ['rack', 0.62, { pulse: 1.3, gust: 0.82 }[gun] ?? 1, 0.82]]
-        for (const [id, gain, rate, fraction] of parts) {
-          const source = emit(id, gain, rate, length * fraction, pan, distance, true)
-          if (source && !distance) reloadSounds.add(source)
-        }
-        break
-      }
-      case 'swap':
-        emit('slide', 0.53, 1.3)
-        emit('latch', 0.38, pitch, 0.13)
-        break
-      case 'empty':
-        emit('latch', 0.43, 1.48)
-        break
-      case 'click':
-        emit('ping', 0.3, 1.58)
-        break
-      case 'hit':
-        emit(head ? 'head' : 'hit', head ? 1.05 : 0.9, pitch)
-        break
-      case 'planting':
-      case 'cutting':
-        // Meant to be heard across a site, and to bring someone running.
-        emit(name, distance ? 1.5 : 0.6, pitch, 0, pan, distance, true)
-        break
-      case 'struck':
-        emit(head ? 'head' : 'hit', 0.55, pitch, 0, pan, distance, true)
-        break
-      case 'ticket':
-        emit('ticket', 0.5, 1, 0.14)
-        break
-      case 'lastBell':
-        emit('lastBell', 0.42, 1, 0.1)
-        break
-      case 'hurt':
-      case 'eliminated':
-        heard = ctx.currentTime
-        if (head) emit('head', 0.6, 0.86)
-        emit(name, 0.85, pitch, 0, pan)
-        // The breath knocked out of you, or the last of it.
-        space?.play('breath', { delay: 0.12, gain: 0.9 })
-        break
-      default: {
-        if (name === 'kill') {
-          emit(head ? 'head' : 'hit', head ? 0.85 : 0.75, pitch)
-          return void emit('kill', 0.62, 1, 0.07)
-        }
-        if (score && (name === 'win' || name === 'loss')) {
-          const sting = (opts.match ? 'match' : '') + (name === 'win' ? 'won' : 'lost')
-          let player = score
-          if (opts.match) {
-            finale = ctx.createGain()
-            finale.connect(musicOut)
-            player = createScore(ctx, new URL('/score/', location.href), finale)
-          }
-          if (!opts.match) endingUntil = ctx.currentTime + 13
-          score.set(null).then(() => player.sting(sting)).catch(err => console.warn('Could not play the score.', err))
-          return
-        }
-        if (!Object.hasOwn(music, name)) return
-        const quick = name === 'buy'
-        music[name].forEach((semitone, i) => {
-          emit('key', quick ? 0.48 : 0.59, 2 ** (semitone / 12), i * (quick ? 0.065 : 0.138))
+      if (away > 0.02) {
+        hear(take(`gun_${name}_distant`), world, mix.far * away * amount * muffled / (1 + Math.max(0, d - 20) * 0.022), {
+          rate, delay: travel, pan: pan * 0.7, lp: wall ? 1100 : 0
         })
       }
+      if (d < 34) tail(name, name + Math.round(pan * 2) + Math.round(d / 8), mix.tail * muffled / (1 + d * 0.1), pan, travel)
+      if (d < 7 && !wall && gun !== 'coach') casing(gun, travel + 0.46, pan, 0.3 / (1 + d * 0.2))
+    }
+    if (to && !hit) strike(to, at, own)
+  }
+
+  // Where a round that found nobody ends: brick, boards, iron, water or snow, sometimes a whine off it.
+  function strike(to, from, own) {
+    const [x, y, z] = to
+    const d = range(to, 0)
+    if (d > 45) return
+    const ground = y < 0.25 ? surfaceAt(arena === 'storm' || arena === 'ridge' ? arena : 'cape', x, z) : null
+    const kind = ground ? UNDER_FOOT[ground] ?? 'brick' : arena === 'ridge' ? 'wood' : 'brick'
+    const flight = own ? d / 700 : from ? Math.hypot(x - from[0], z - from[2]) / 700 : 0
+    impact({ kind, at: to, delay: flight + d / 340 })
+  }
+
+  function sideOf(at) {
+    const x = at[0] - ear.x, z = at[2] - ear.z
+    return (x * Math.cos(ear.yaw) - z * Math.sin(ear.yaw)) / (Math.hypot(x, z) || 1)
+  }
+
+  function impact({ kind = 'brick', at, distance, pan, delay = 0, wall = 0 }) {
+    const d = range(at, distance)
+    const where = { delay, pan: (at && ear.set ? sideOf(at) : pan ?? 0) * 0.85, rate: between(0.92, 1.08), lp: wall ? 900 : 16000 / (1 + d * 0.06) }
+    const amount = 0.85 / (1 + d * 0.11) * (wall ? 0.45 : 1)
+    hear(take(kind), world, amount, where)
+    if ((kind === 'brick' || kind === 'metal') && Math.random() < 0.17) {
+      hear(take('ricochet'), world, amount * 0.8, { ...where, delay: delay + 0.02 })
+    }
+  }
+
+  // A round going past your head: the loudest warning there is.
+  function nearMiss(pan) {
+    const edge = pan > 0.05 ? 1 : pan < -0.05 ? -1 : Math.random() < 0.5 ? -1 : 1
+    hear(take('crack'), self, between(0.85, 1.05), { rate: between(0.92, 1.1), pan: edge * 0.7 })
+    hear(take('whizz'), self, between(0.55, 0.75), { rate: between(0.9, 1.15), delay: 0.012, sweep: edge * 0.9 })
+    makeRoom(0.5)
+  }
+
+  /* Bodies: what you land, what lands on you, and men falling. */
+
+  // Your round finding a man. Held back a moment and your own report dipped, so that it is not buried in it.
+  function landed(headshot, distance = 8) {
+    const far = 1 / (1 + Math.max(0, distance - 15) * 0.015)
+    if (ownShot) fade(ownShot, ownShot.gain.gain.value * 0.45, 0.02)
+    const at = 0.055
+    if (headshot) {
+      hear(take('badge'), self, 0.9 * far, { delay: at, rate: between(0.96, 1.06) })
+      hear(take('wood'), self, 0.75 * far, { delay: at, rate: between(1.6, 1.8), length: 0.09 })
+      hear(take('helmet'), self, 0.35 * far, { delay: at + 0.008, rate: between(1.05, 1.2) })
+    } else {
+      hear(take('wool'), self, 1.05 * far, { delay: at, rate: between(0.94, 1.04) })
+      hear(take('flesh'), self, 0.95 * far, { delay: at + 0.006, rate: between(0.9, 1.02) })
+    }
+  }
+
+  function struck({ head: headshot, pan = 0, distance = 8, kill, wall = 0 }) {
+    const amount = 1.1 / (1 + distance * 0.13) * (wall ? 0.4 : 1)
+    const where = { delay: distance / 340, pan: pan * 0.85, lp: wall ? 900 : 16000 / (1 + distance * 0.07), rate: between(0.93, 1.05) }
+    hear(take('wool'), world, amount, where)
+    if (headshot) hear(take('helmet'), world, amount * 0.8, where)
+    if (kill) hear(take('death'), world, amount * 0.9, { ...where, delay: where.delay + 0.09, rate: between(0.92, 1.08) })
+    else if (Math.random() < 0.45) hear(take('hurt'), world, amount * 0.6, { ...where, delay: where.delay + 0.11, rate: between(0.92, 1.08) })
+  }
+
+  function hurt({ head: headshot, pan = 0, strength = 0.35 }, dead) {
+    heard = ctx.currentTime
+    const s = clamp(strength, 0, 1), aside = pan * 0.6
+    hear(take('wool'), self, 0.95 + s * 0.5, { pan: aside, rate: 1.0 - s * 0.18 })
+    hear(take('flesh'), self, 0.75 + s * 0.45, { pan: aside, rate: 0.92 - s * 0.14 })
+    if (headshot) hear(take('helmet'), self, 0.7, { pan: aside, rate: 0.82 })
+    // The breath knocked out of you, or the last of it.
+    if (dead) hear(take('death'), self, 0.8, { delay: 0.09, rate: between(0.95, 1.03) })
+    else hear(take('hurt'), self, 0.55 + s * 0.4, { delay: 0.12, rate: between(0.95, 1.05) })
+    makeRoom(dead ? 2 : 0.8, 0.3)
+  }
+
+  const bodyGroup = surface => surface === 'wood' ? 'bodyWood' : surface === 'puddle' || surface === 'asphalt' ? 'bodyWet' : 'bodyStone'
+  function body(surface, amount, where) {
+    const snow = surface === 'snow'
+    hear(take(bodyGroup(surface)), where.to, amount, { ...where, lp: snow ? 700 : where.lp })
+    if (snow) hear(take('snow'), where.to, amount * 0.8, { ...where, rate: 0.6 })
+  }
+
+  /* Everything else the match says. */
+
+  function reload(gun, duration, distance, pan) {
+    const name = GUN_FILES[gun] ? gun : 'pulse'
+    const length = clamp(duration ?? GEAR[name].reload, 0.45, 5)
+    const quiet = 1 / (1 + distance * 0.2)
+    const put = voice => { if (voice && !distance) reloadSounds.add(voice) }
+    for (const [part, fraction] of RELOAD[name]) {
+      const early = name === 'gust' && part === 'magout'
+      put(hear(file(`gun_${GUN_FILES[name]}_${part}`), world, (early ? 0.45 : 0.8) * quiet, {
+        delay: length * fraction, pan: pan || 0.1, rate: between(0.97, 1.03)
+      }))
+    }
+    space?.play('cloth', { delay: 0.04, gain: 0.55 * quiet, pan, wall: 0 })
+  }
+
+  function cancelReload() {
+    for (const voice of reloadSounds) {
+      // A few milliseconds of fade: a source cut mid-wave is a click.
+      voice.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.008)
+      voice.source.stop(ctx.currentTime + 0.05)
+    }
+    reloadSounds.clear()
+  }
+
+  // Each change to the city, placed where it happens. The delays are part of the sound.
+  function change({ id, distance = 10, pan = 0, wall = 0 }) {
+    const amount = (wall ? 0.5 : 1) / (1 + distance * 0.055), aside = pan * 0.85
+    const lp = wall ? 1100 : 15000 / (1 + distance * 0.04)
+    const put = (buffer, gain, delay = 0, rate = 1, length = 0) =>
+      hear(buffer, world, gain * amount, { delay: delay + distance / 340, rate, pan: aside, lp, length })
+    makeRoom(2, 0.5)
+    if (id === 'hydrant') {
+      put(file('city_steam_burst'), 1.1, 0, 0.75)
+      put(take('water'), 1, 0.02, 0.6)
+      put(file('city_steam_hiss'), 0.8, 0.12, 0.6, 3.2)
+    } else if (id === 'chandlery' || id === 'bond') {
+      put(file('city_fire_close'), 1.6, 0, 1.15, 2.6)
+      put(file('city_steam_burst'), 0.5, 0, 0.55)
+      for (const at of [0.08, 0.31, 0.62, 1.1]) put(take('wood'), 0.9, at, between(0.5, 0.75))
+    } else if (id === 'crane' || id === 'net') {
+      const fall = id === 'crane' ? 1.2 : 0.9
+      put(take('crack'), 0.8, id === 'crane' ? 0.5 : 0.05, 0.5)
+      put(take('metal'), 0.4, 0.2, 0.45)
+      put(take('bodyWood'), 1.5, fall, 0.55)
+      put(take('wood'), 1.1, fall + 0.04, 0.5)
+      put(take('kit'), 0.9, fall + 0.09, 0.7)
+      put(take('wood'), 0.6, fall + 0.3, 0.72)
+    } else if (id === 'fusebox') {
+      put(take('crack'), 1, 0, 0.62)
+      put(take('metal'), 0.8, 0.03, 1.4)
+      put(take('crack'), 0.5, 0.21, 0.9)
+      put(file('gun_shotgun_shut'), 0.8, 0.45, 0.55)
+    } else if (id === 'sluice') {
+      put(take('metal'), 0.8, 0, 0.35)
+      put(file('gun_mosin_boltback'), 0.9, 0.18, 0.35)
+      put(take('water'), 1, 0.45, 0.55)
+      put(file('city_steam_hiss'), 0.9, 0.5, 0.45, 3)
+    } else if (id === 'shutter') {
+      put(take('metal'), 0.5, 0.1, 0.7)
+      put(take('metal'), 1.4, 0.6, 0.38)
+      put(take('kit'), 1, 0.62, 0.6)
+      put(take('metal'), 0.5, 0.78, 0.5)
+    } else if (id === 'column') {
+      put(file('city_steam_burst'), 1.2, 0, 0.9)
+      put(take('metal'), 0.9, 0, 0.55)
+      put(file('city_steam_hiss'), 0.9, 0.2, 0.8, 3)
+      put(take('water'), 0.8, 0.5, 0.7)
+    } else if (id === 'drift') {
+      put(take('wood'), 0.9, 0.1, 0.45)
+      put(take('wood'), 0.6, 0.5, 0.55)
+      put(take('bodyStone'), 1.5, 0.9, 0.42)
+      put(take('snow'), 1.3, 0.92, 0.45)
+      put(take('snow'), 1, 1.12, 0.55)
+    }
+  }
+
+  function sting(name, match) {
+    finale = match
+    if (!match) endingUntil = ctx.currentTime + 13
+    setMusicLevel(MUSIC.after, 0.3)
+    score?.set(null).then(() => score.sting((match ? 'match' : '') + name)).catch(err => console.warn('Could not play the score.', err))
+    stem = ''
+  }
+
+  function setMusicLevel(value, time = 0.6) {
+    if (value === musicTarget && time) return
+    musicTarget = value
+    musicOut?.gain.setTargetAtTime(value * music, ctx.currentTime, time || 0.05)
+  }
+
+  /** @param {{pan?:number, distance?:number, gun?:string, head?:boolean, walk?:boolean, duration?:number, surface?:string, foot?:number, site?:string, at?:number[], to?:number[], hit?:boolean, wall?:number, match?:boolean, strength?:number, kill?:boolean, urgent?:boolean, id?:string, lit?:boolean}} [opts] */
+  function play(name, opts = {}) {
+    if (!ctx || !volume || closed) return
+    const { pan = 0, distance = 0, gun = 'pulse' } = opts
+    if (reloadSounds.size && !distance && ['reload', 'swap', 'eliminated', 'fire', 'start'].includes(name)) cancelReload()
+    switch (name) {
+      case 'fire': return shot(opts)
+      case 'impact': {
+        const kind = UNDER_FOOT[opts.surface] ?? 'brick'
+        return impact({ ...opts, kind })
+      }
+      case 'pass': return nearMiss(pan)
+      case 'step': {
+        const own = !distance && !opts.at
+        if (!own && range(opts.at, distance) < 18) makeRoom()
+        space?.step(opts.surface, {
+          // Another man's feet are information: well up on your own.
+          own, gain: (opts.walk ? 0.4 : 1) * (own ? 1.15 : 2.1), wet: opts.surface === 'asphalt' ? 0.3 : 0,
+          ...(opts.at ? { at: opts.at, wall: opts.wall } : { pan, distance })
+        })
+        return
+      }
+      case 'land':
+        space?.step(opts.surface, { own: true, gain: 2.3 })
+        body(opts.surface, 0.22, { to: world, rate: 1.25, lp: 2600 })
+        return
+      case 'reload': return reload(gun, opts.duration, distance, pan)
+      case 'swap':
+        space?.play('cloth', { gain: 0.8, pan: 0.1 })
+        hear(file(`gun_${GUN_FILES[gun] ?? 'pistol'}_dry`) ?? file('gun_pistol_dry'), world, 0.5, { delay: 0.14, rate: between(0.8, 0.9) })
+        return
+      case 'empty':
+        hear(file(`gun_${GUN_FILES[gun] ?? 'pistol'}_dry`) ?? file('gun_pistol_dry'), world, 0.9, { rate: between(0.97, 1.03) })
+        return
+      case 'hit': return landed(opts.head, opts.distance)
+      case 'kill':
+        landed(opts.head, opts.distance)
+        // One small strike of the tram conductor's bell, and no more.
+        hear(file('city_tram_bell'), self, 0.2, { delay: 0.15, rate: 1.3, length: 0.6 })
+        return
+      case 'struck': return struck(opts)
+      case 'hurt': return hurt(opts, false)
+      case 'eliminated': return hurt(opts, true)
+      case 'fall':
+        body(opts.surface, 1.1, { to: self, rate: between(0.92, 0.98) })
+        space?.play('cloth', { delay: 0.02, gain: 0.9 })
+        return
+      case 'gunDrop': {
+        const rate = gun === 'pulse' ? 1.3 : gun === 'prism' ? 0.85 : 1
+        hear(take('kit'), self, 0.55, { rate, pan: 0.35 })
+        hear(take('metal'), self, 0.2, { rate: rate * 1.2, delay: 0.13, pan: 0.42, length: 0.15 })
+        return
+      }
+      case 'bodyFall': {
+        const amount = 1 / (1 + distance * 0.11) * (opts.wall ? 0.4 : 1)
+        body(opts.surface, amount, { to: world, pan: pan * 0.85, delay: distance / 340, rate: between(0.9, 1.05), lp: opts.wall ? 700 : 5200 / (1 + distance * 0.06) })
+        return
+      }
+      case 'wireKey': {
+        if (distance > 30) return
+        const amount = (opts.urgent ? 1.6 : 1.1) / (1 + distance * 0.14) * (opts.wall ? 0.4 : 1)
+        const where = { pan: pan * 0.85, lp: opts.wall ? 1200 : 0, length: 0.05 }
+        hear(file('gun_pistol_dry'), world, amount, { ...where, rate: 1.9 })
+        hear(file('gun_pistol_dry'), world, amount * 0.8, { ...where, rate: 1.55, delay: 0.055 })
+        return
+      }
+      case 'planting':
+      case 'cutting': {
+        // Meant to be heard across a site, and to bring someone running.
+        const amount = (distance ? 2 : 0.8) / (1 + distance * 0.11) * (opts.wall ? 0.4 : 1)
+        const where = { pan: pan * 0.85, lp: 16000 / (1 + distance * 0.08) }
+        if (name === 'planting') {
+          for (const [i, delay] of [0, 0.1, 0.19].entries()) hear(file(`gun_mosin_round_${1 + i % 2}`), world, amount, { ...where, delay, rate: between(1.1, 1.3) })
+        } else {
+          for (const delay of [0, 0.21]) hear(file('gun_carbine_magout'), world, amount * 0.7, { ...where, delay, rate: between(1.35, 1.5), length: 0.12 })
+        }
+        return
+      }
+      case 'ticket':
+        hear(file('gun_carbine_dry'), self, 0.55, { delay: 0.14, rate: 1.6 })
+        hear(file('gun_pistol_dry'), self, 0.4, { delay: 0.2, rate: 1.25 })
+        return
+      case 'lastBell':
+        hear(file('city_tram_bell'), self, 0.2, { delay: 0.1, rate: 0.72 })
+        return
+      case 'siteCall':
+      case 'siteAck': {
+        // The key of a field telephone: two clicks to ask, one to answer, higher for site B.
+        const rate = (opts.site === 'B' ? 1.4 : 1) * (name === 'siteAck' ? 0.85 : 1)
+        const click = file(name === 'siteAck' ? 'gun_pistol_dry' : 'gun_carbine_dry')
+        hear(click, self, 0.8, { rate })
+        hear(click, self, 0.6, { rate: rate * 1.12, delay: 0.08 })
+        return
+      }
+      case 'click':
+        hear(file('gun_pistol_dry'), self, 0.45, { rate: 1.5 })
+        return
+      case 'buy':
+        hear(take('kit'), self, 0.35, { rate: 1.25 })
+        hear(file('gun_carbine_rack'), self, 0.45, { delay: 0.16 })
+        return
+      case 'start':
+        hear(file('city_tram_bell'), world, 0.22, { rate: 0.92 })
+        return
+      case 'link':
+        for (const delay of [0, 0.07, 0.3]) hear(file('gun_shotgun_shut'), world, 0.6, { delay, rate: 0.8 })
+        return
+      case 'unlink':
+        hear(file('gun_shotgun_open'), world, 0.7, { rate: 0.85 })
+        hear(file('gun_pistol_dry'), world, 0.6, { delay: 0.2, rate: 0.7 })
+        return
+      case 'win': return sting('won', opts.match)
+      case 'loss': return sting('lost', opts.match)
+      case 'horn':
+        // From the water, one long blast.
+        hear(file('city_horn_ship'), world, 0.75, { pan: ear.set ? sideOf([-60, 0, 0]) * 0.6 : -0.3 })
+        makeRoom(5, 0.4)
+        return
+      case 'lamps':
+        hear(file('gun_shotgun_shut'), world, 0.85, { rate: opts.lit ? 0.55 : 0.48 })
+        hear(take('metal'), world, 0.4, { delay: 0.02, rate: 0.5 })
+        if (!opts.lit) hear(take('crack'), world, 0.3, { delay: 0.05, rate: 0.7 })
+        return
+      case 'tramBell':
+        city?.ring(pan)
+        return
+      case 'change': return change(opts)
     }
   }
 
   function update(state, dt) {
     if (!ctx || ctx.state !== 'running' || closed) return
     const now = ctx.currentTime
-    const { phase, speed, grounded, walk, alive, device } = state
-    if (space) {
-      if (state.ear) space.listener(earAt(state.ear))
-      if (inside !== !!state.sheltered) {
-        inside = !!state.sheltered
-        space.indoors(inside ? 1 : 0)
-      }
+    const { phase, speed, grounded, walk, alive } = state
+    const at = state.ear
+    if (at) {
+      ear.x = at.x
+      ear.y = at.y
+      ear.z = at.z
+      ear.yaw = at.yaw
+      ear.set = true
+      const m = head.matrixWorld.elements, c = Math.cos(at.yaw), s = Math.sin(at.yaw)
+      m[0] = c; m[2] = -s; m[8] = s; m[10] = c; m[12] = at.x; m[13] = at.y + 1.6; m[14] = at.z
+      space?.listener(head)
     }
-    const layer = phase === 'buy' ? 'quiet'
+    ear.surface = state.surface ?? ear.surface
+    const roofed = ear.set && underRoof()
+    if (roofed !== indoors) {
+      indoors = roofed
+      space?.indoors(indoors ? 1 : 0)
+    }
+    // The night brings its own weather and its own one named sound.
+    const falling = night.row.rain ?? (arena === 'storm' ? 1 : 0)
+    if (falling !== rain) {
+      rain = falling
+      space?.rain(rain)
+    }
+    if (night.key !== key) {
+      key = night.key
+      city?.night(key)
+    }
+    const layer = phase === 'buy' ? 'buy' : phase === 'menu' ? 'menu'
       : phase === 'live' ? (state.last ? 'last' : now - heard < 8 ? 'contact' : 'quiet') : null
-    // Blackwater's layers carry no prefix; the other maps have their own.
-    const stem = phase === 'menu' ? 'menu' : layer && (arena === 'storm' ? '' : arena + '-') + layer
-    if (stem) score?.set(stem).catch(err => console.warn('Could not play the score.', err))
-    if (finale && (phase === 'finished' ? state.remaining < 3 : phase !== 'live')) {
-      finale.gain.setTargetAtTime(0, now, 0.6)
-      finale = null
-    }
-    // Footsteps are information: quiet layers sit 4 dB under the rest. Endings keep full level.
-    const hushed = layer === 'quiet' && !finale && now >= endingUntil
-    if (hushed !== calm) {
-      calm = hushed
-      musicOut?.gain.setTargetAtTime(calm ? 0.22 : 0.35, now, 0.5)
-    }
-    if (lastPhase !== phase) {
-      ambience.gain.setTargetAtTime(phase === 'menu' ? 0.065 : 0.036, now, 0.75)
-      if (phase !== 'live') cancelReload()
-      lastPhase = phase
-    }
-    storm?.(state)
-    if (now >= nextBird) {
-      emit('gull', 0.067, between(0.83, 1.07), 0, between(-0.9, 0.9), 0, true)
-      nextBird = now + between(18, 39)
-    }
-    if (now >= nextBell) {
-      emit(alpine ? 'cableBell' : 'bell', 0.073, between(0.8, 0.96), 0, between(-0.6, 0.6), 0, true)
-      nextBell = now + between(38, 74)
-    }
+    if (layer) {
+      if (STEMS[layer] !== stem) {
+        stem = STEMS[layer]
+        score?.set(stem).catch(err => console.warn('Could not play the score.', err))
+      }
+      // A match's ending keeps its level until the results are left behind.
+      if (finale && (layer === 'menu' || layer === 'buy')) finale = false
+      if (!finale && now >= endingUntil) setMusicLevel(MUSIC[layer])
+    } else if (finale && state.remaining < 3) setMusicLevel(0)
+    if (phase !== 'live' && reloadSounds.size) cancelReload()
+    city?.update(state, now)
     if (alive && grounded && speed > 0.55 && phase === 'live') {
       travel += speed * Math.min(dt, 0.12)
       const stride = (walk ? 1.36 : 1.88) * (1 + 0.023 * side)
@@ -751,25 +653,71 @@ export function createAudio(arena = 'cape') {
     } else {
       travel = 0.55
     }
-    if (phase === 'live' && device && device.remaining > 0) {
-      if (now >= nextTick) {
-        const urgent = device.remaining < 5
-        emit('ping', 0.56, urgent ? 1.5 : 1, 0, device.pan, device.distance)
-        nextTick = now + (urgent ? 0.24 : device.remaining < 12 ? 0.5 : 1)
-      }
-    } else {
-      nextTick = 0
-    }
   }
 
-  // Last man standing: the city holds its breath (ambience down 6 dB).
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return
+    volume = clamp(value, 0, 1)
+    if (master) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.015)
+  }
+
+  function setMusic(value) {
+    if (!Number.isFinite(value)) return
+    music = clamp(value, 0, 1)
+    if (musicOut) setMusicLevel(musicTarget, 0)
+  }
+
+  function setVoice(value) {
+    if (!Number.isFinite(value)) return
+    voiceLevel = clamp(value, 0, 1)
+    if (voiceBus) voiceBus.gain.setTargetAtTime(voiceLevel, ctx.currentTime, 0.05)
+  }
+
+  // Dying: the world closes over, to 600 Hz and 6 dB down. Called every frame.
+  function muffle(k) {
+    if (!ctx) return
+    const to = clamp(k, 0, 1)
+    if (to === dull || (Math.abs(to - dull) < 0.02 && to > 0 && to < 1)) return
+    dull = to
+    const top = Math.min(20000, ctx.sampleRate * 0.45)
+    dulled.frequency.setTargetAtTime(top * (600 / top) ** to, ctx.currentTime, 0.04)
+    dulledGain.gain.setTargetAtTime(level(-6 * to), ctx.currentTime, 0.04)
+  }
+
+  // Last man standing: the city holds its breath.
   function duck(on) {
-    hush?.gain.setTargetAtTime(on ? 0.5 : 1, ctx.currentTime, on ? 0.12 : 0.6)
     space?.volume(on ? 0.5 : 1)
+    city?.hush(on)
+  }
+
+  // The way in for client/voice.js: one context, the voice bus, a place in the world, room around a line.
+  function voice() {
+    if (!ctx || closed) return null
+    port ??= {
+      ctx,
+      output: voiceBus,
+      /** Ambience and music lean back while someone talks. */
+      duck(seconds = 2) { makeRoom(seconds, 0.55) },
+      /** A node to play into for a man at `at` [x,y,z]; call free() when he has finished. */
+      place(at, wall = 0) {
+        const input = lowPass(ctx, wall ? 1300 : 15000), gain = ctx.createGain(), panner = ctx.createPanner()
+        gain.gain.value = wall ? 0.55 : 1
+        panner.panningModel = 'equalpower'
+        panner.refDistance = 4
+        panner.rolloffFactor = 0.8
+        panner.positionX.value = at[0]
+        panner.positionY.value = at[1] + 1.6
+        panner.positionZ.value = at[2]
+        input.connect(gain).connect(panner).connect(voiceBus)
+        return { input, free() { input.disconnect(); gain.disconnect(); panner.disconnect() } }
+      }
+    }
+    return port
   }
 
   function dispose() {
     closed = true
+    city?.dispose()
     space?.dispose()
     score?.stop(0.1)
     voices.clear()
@@ -778,5 +726,10 @@ export function createAudio(arena = 'cape') {
     return ctx && ctx.state !== 'closed' ? ctx.close() : Promise.resolve()
   }
 
-  return { unlock, setVolume, play, duck, update, dispose }
+  if (globalThis.document) setTimeout(build, 0)
+  return {
+    unlock, setVolume, setMusic, setVoice, play, muffle, duck, update, voice, dispose,
+    /** Settles when every file is in (or has failed). */
+    get loaded() { return loaded }
+  }
 }

@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { shotFor } from './shots.js';
 import { frameShot, inFrame } from './framing.js';
-import { moveFor } from './moves.js';
+import { moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
 import { makeProp } from './props.js';
@@ -39,6 +39,7 @@ export function createCamera({camera, lens, canvas, fit}) {
   const ray = new T.Raycaster();
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   let shot = null, shotTime = 0, ending = null;
+  let asked = null; // the picture a choice was opened on
 
   function dropEnding() {
     ending?.forEach(prop => { prop.removeFromParent(); prop.userData.dispose(); });
@@ -289,6 +290,7 @@ export function createCamera({camera, lens, canvas, fit}) {
    */
   function take(api, loaded, spec, {cast, name, last, row, speaker, beat, scene}) {
     const {node = {}, art = ''} = spec;
+    asked = null;
     const present = who => cast.includes(who) && loaded.actors[who]?.root.visible;
     const lead = present(speaker) ? speaker : present('mara') ? 'mara' : cast.find(present) ?? cast[0];
     const note = beat && {kind:beat.kind, on:beat.on, second:beat.second, people:beat.people};
@@ -297,9 +299,14 @@ export function createCamera({camera, lens, canvas, fit}) {
       next.scene = scene;
       api.shotKey = key;
     };
-    // in the wheelhouse a line with no note of its own still has its hand-set picture (moves.js)
-    const hung = !spec.insert && !spec.choosing && loaded.name === name && !last && moveFor(node.id, beat?.when ?? (loaded.name === 'wheelhouse' ? spec.line : undefined));
-    const move = hung && (!hung.in || hung.in === loaded.name) ? hung : null;
+    // in the wheelhouse and the baths ward a line with no note of its own still has its hand-set picture (moves.js);
+    // in the ward so has a choice
+    const ward = loaded.name === 'ward';
+    const hung = !spec.insert && (!spec.choosing || ward) && loaded.name === name && !last
+      && moveFor(node.id, ward && spec.choosing ? 'choice' : beat?.when ?? (ward || loaded.name === 'wheelhouse' ? spec.line : undefined));
+    // and only for a line's first note with that `when`: the same move twice is a jump back, not a cut
+    const again = Boolean(beat) && node.stage[beat.i - 1]?.startsWith(beat.when + ' |');
+    const move = hung && !again && (!hung.in || hung.in === loaded.name) ? hung : null;
     if (spec.title) { const next = titleShot(loaded); done(next, 'title'); cut(loaded, next); return; }
     if (spec.pov) {
       const next = stageEyes(loaded, spec.face.on);
@@ -311,22 +318,27 @@ export function createCamera({camera, lens, canvas, fit}) {
     if (last) { const next = stageEnding(loaded, row, cast); done(next, 'ending'); cut(loaded, next); return; }
     if (spec.insert) {
       if (spec.insert === 'bag' && loaded.props) {
-        const target = loaded.props.mark('key', new T.Vector3());
+        // the whole table: the open bag behind, what can be taken in a row before it, clear of the words below
+        const target = loaded.props.mark('view', new T.Vector3());
         const toward = new T.Vector3(Math.sin(loaded.props.group.rotation.y), 0, Math.cos(loaded.props.group.rotation.y));
-        const pos = target.clone().addScaledVector(toward, .72).addScaledVector(UP, .62);
-        target.y -= .02;
+        const pos = target.clone().addScaledVector(toward, .84).addScaledVector(UP, .73);
+        target.y -= .03;
         const next = {pos, target, fov:30, aperture:0, focus:pos.distanceTo(target), kind:'bag', subject:target.clone(), front:toward, keep:cast};
         done(next);
         light(loaded, next.subject, toward, new T.Vector3(1, 0, 0), .4);
         cut(loaded, next);
         return;
       }
-      const item = ['pencil', 'key', 'lamp', 'letters'].includes(spec.insert) && loaded.props;
+      const item = ['pencil', 'key', 'lamp', 'letters', 'photo'].includes(spec.insert) && loaded.props;
       const next = frame({kind:'insert', on:item || spec.insert === 'lamp' ? 'lantern' : spec.insert});
       if (item) {
         loaded.props.mark(spec.insert, next.target);
-        next.pos.copy(next.target).add(spec.choosing ? tmp.set(.18, .46, .78) : tmp.set(.12, .34, .42));
-        next.target.x -= .11; // leave the left of frame for the words
+        // close enough to read, from where the reader's head would be
+        const yaw = loaded.props.group.rotation.y;
+        const from = {pencil:[.02, .17, .42], key:[0, .33, .19], letters:[0, .34, .2], photo:[0, .36, .17], lamp:[.05, .3, .72]}[spec.insert];
+        next.pos.copy(next.target).add(spec.choosing ? tmp.set(.18, .46, .78) : tmp.fromArray(from).applyAxisAngle(UP, yaw));
+        // leave the left of frame for the words
+        next.target.addScaledVector(tmp.set(Math.cos(yaw), 0, -Math.sin(yaw)), -.21 * next.pos.distanceTo(next.target));
         Object.assign(next, {fov:28, track:undefined, move:undefined, subject:next.target.clone(),
           focus:next.pos.distanceTo(next.target), front:flat(next.pos.clone().sub(next.target))});
       }
@@ -345,10 +357,22 @@ export function createCamera({camera, lens, canvas, fit}) {
       cut(loaded, next);
       return;
     }
+    // the one a choice or a big line is about, turned part of the way to us (moves.js `about`)
+    const whom = whomOf(node, spec.choosing ? 'choice' : spec.line, present);
+    if (whom) {
+      const next = frame({kind:'about', on:whom, choosing:spec.choosing});
+      const root = loaded.actors[whom].root, turn = next.yaw - root.rotation.y;
+      root.rotation.y += Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(turn), Math.cos(turn))));
+      done(next);
+      if (spec.choosing) asked = next;
+      show(loaded, next);
+      return;
+    }
     if (spec.choosing) {
       const who = note && present(note.on) ? note.on : lead;
       const next = note?.kind === 'two' && cast.length > 1 ? frame(note) : choose(loaded, who, cast, scene);
       done(next);
+      asked = next;
       show(loaded, next);
       return;
     }
@@ -416,7 +440,16 @@ export function createCamera({camera, lens, canvas, fit}) {
       shot.drift.lerp(drift, Math.min(1, dt * 2.5));
     },
     consider(set, want, cast) {
-      const next = frameShot(set, {kind:want.kind === 'insert' ? 'insert' : 'cu', on:want.on, cast, scene:shot?.scene});
+      // the picture stays with the one who asks: it leaves them only for the thing, or the other person, decided over
+      const thing = want.kind === 'insert';
+      if (!thing && (want.on === 'mara' || want.on === asked?.on || !cast.includes(want.on) || !set.actors[want.on])) {
+        if (!asked || shot === asked) return;
+        for (const who of asked.keep ?? []) if (set.actors[who]) set.actors[who].root.visible = true;
+        show(set, asked);
+        return;
+      }
+      if (!thing) set.actors[want.on].root.visible = true;
+      const next = frameShot(set, {kind:thing ? 'insert' : 'about', on:want.on, cast, choosing:true, scene:shot?.scene});
       next.scene = shot?.scene;
       show(set, next);
     },

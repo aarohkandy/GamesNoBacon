@@ -55,9 +55,10 @@ export function createScore(ctx, base, out = ctx.destination) {
     /** Master music level, 0..1. */
     set volume(v) { fade(bus.gain, v, ctx.currentTime, .1); },
 
-    async load() {
+    /** Fetch and decode ahead: the named stems, or all of them. One that fails is left for later. */
+    async load(names) {
       const {stems} = await meta();
-      await Promise.all(Object.keys(stems).map(buffer));
+      await Promise.allSettled((names ?? Object.keys(stems)).filter(name => stems[name]).map(buffer));
     },
 
     async set(name, {secs} = {}) {

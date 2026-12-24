@@ -790,11 +790,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     spent += dt
     const here = place.stops[stop]
-    let waves = here.waves || []
-    // You stayed with Lio: two more have had time to get to the road.
-    if (place.id === 'port-meridian' && !stop && save.kept.lio && playFor('flight-deck', 2)) {
-      waves = [...waves, ['prybar', 22.4, -1.9, 4], ['prybar', 26.1, -1.4, 6]].sort((a, b) => a[3] - b[3])
-    }
+    const waves = here.waves || []
     // Nobody left to wait for: the next one comes now, not on the clock.
     if (wave && wave < waves.length && !count(crew.alive())) clock = Math.max(clock, waves[wave][3] - .6)
     while (wave < waves.length && clock >= waves[wave][3]) {
@@ -1019,7 +1015,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const n = count(crew.alive())
     if (!n) {
       const hiding = (crew.members?.() || []).some(m => m.kind === 'frightened' && m.state === 'walk')
-      return hiding ? camera ? 'Open slowly. Warm them.' : 'Hold, then Shift-release gently.' : ''
+      return hiding ? camera ? 'Open slowly. Warm them.' : 'Press E. Open slowly.' : ''
     }
     if (tarp()) return 'Both hands. Hold, then open.'
     if (crew.lamps?.flying().length) return camera ? 'Palm up. Stop that lamp.' : 'Right button stops lamps.'
@@ -1040,7 +1036,6 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       done = true
       save.place = places.length + 1
       writeSave(storage, save)
-      ending.dispose()
       onDone(photos.show())
     }
     return { pose: s.pose, light: s.light, dim: s.dim, card: clock < 3 ? card : '', waiting: false, speed: 0, ghost: null }

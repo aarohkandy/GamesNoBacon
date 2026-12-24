@@ -3,12 +3,11 @@
 // screen, and the fingers close until they meet the gun. Poses are worked out once per gun.
 import * as THREE from 'three'
 import { assets } from './weapon-assets.js'
-import { weaponMaterials, dye } from './weapon-surfaces.js'
+import { dressArm, trimArm } from './weapon-sleeve.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const deg = Math.PI / 180
 const FINGERS = ['1', '2', '3', '4']
-const TEAM = { striker: 'armA', company: 'armB' }
 
 // An orthonormal frame from a direction and a second direction that only has to lean the right way.
 function frame(along, side, out = new THREE.Matrix4()) {
@@ -235,6 +234,7 @@ ${lighting}`)
   }
 }
 
+const trims = new Map()
 // One person's arms, ready to be posed every frame without allocating.
 export function createArms(kind, parent) {
   const root = assets[kind]
@@ -267,7 +267,11 @@ export function createArms(kind, parent) {
     // Low enough that the sleeve's open end stays under the frame at the longest reach.
     arm.shoulder = side === 'R' ? V(0.21, -0.46, 0.02) : V(-0.27, -0.7, -0.02)
     arm.pole = V(side === 'R' ? 0.75 : -0.75, -0.85, 0.15)
-    holder.add(armband(arm, kind))
+    // The hand is the person's own; the sleeve, cuff and armband are cut anew over the same bones.
+    let trimmed = trims.get(mesh.geometry)
+    if (!trimmed) trims.set(mesh.geometry, trimmed = trimArm(mesh, arm))
+    mesh.geometry = trimmed
+    holder.add(...dressArm(arm, kind))
     sides[side] = arm
   }
 
@@ -361,69 +365,4 @@ function cloneSkinned(source) {
     mesh.bind(skeleton, o.bindMatrix)
   }
   return copy
-}
-
-// The team armband, sewn round the sleeve where it shows in front of the face. It is cut to
-// the sleeve's own cross-section, so there is no gap to look into.
-function armband(arm, kind) {
-  const p = arm.mesh.geometry.getAttribute('position'), cut = arm.mesh.geometry.index
-  const bind = arm.mesh.bindMatrix
-  const elbow = arm.at(arm.fore), axis = arm.at(arm.hand).clone().sub(elbow)
-  const length = axis.length()
-  axis.normalize()
-  const u = V(0, 0, 1).cross(axis).normalize(), w = axis.clone().cross(u)
-  const sectors = 24, at = 0.42, half = 0.022
-  const near = []
-  for (let i = 0; i < (cut ? cut.count : p.count); i += 3) {
-    const corners = [0, 1, 2].map(k => V().fromBufferAttribute(p, cut ? cut.getX(i + k) : i + k).applyMatrix4(bind).sub(elbow))
-    if (corners.every(c => c.lengthSq() < (length * 1.2) ** 2)) near.push(corners)
-  }
-  // How far out the cloth is, from a point on the forearm's axis in one direction.
-  const ray = new THREE.Ray(), hit = V()
-  function reach(along, angle) {
-    ray.origin.copy(axis).multiplyScalar(along)
-    ray.direction.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(w, Math.sin(angle))
-    let far = 0
-    for (const [a, b, c] of near) {
-      if (ray.intersectTriangle(a, b, c, false, hit)) far = Math.max(far, Math.min(0.075, hit.distanceTo(ray.origin)))
-    }
-    return far || 0.042
-  }
-  const positions = [], uv = [], color = [], index = []
-  const rows = [[-half, 0.0006], [-half * 0.82, 0.0034], [-half * 0.3, 0.0028], [half * 0.35, 0.0036], [half * 0.82, 0.0032], [half, 0.0006]]
-  const from = arm.rest.get(arm.fore).world.clone().invert()
-  rows.forEach(([t, lift], j) => {
-    const edge = j === 0 || j === rows.length - 1
-    for (let i = 0; i <= sectors; i++) {
-      const a = (i + 0.5) / sectors * Math.PI * 2
-      const r = reach(length * at + t, a) + lift + (edge ? 0 : 0.0006 * Math.sin(a * 5 + j * 2.1))
-      const v = axis.clone().multiplyScalar(length * at + t)
-        .addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r).applyQuaternion(from)
-      positions.push(v.x, v.y, v.z)
-      uv.push(i / sectors * 4, j * 0.3)
-      const shade = edge ? 0.55 : 0.92 + 0.1 * Math.sin(a * 7 + j)
-      color.push(shade, shade, shade)
-    }
-  })
-  for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < sectors; i++) {
-    const a = j * (sectors + 1) + i, b = a + sectors + 1
-    index.push(a, a + 1, b, a + 1, b + 1, b)
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
-  geometry.setIndex(index)
-  geometry.computeVertexNormals()
-  // Worn and rain-dark: in the hand it must read as cloth, not as a marker.
-  const material = dye(weaponMaterials()[TEAM[kind]].clone(), kind === 'company' ? 'company' : 'strikers', 0.5)
-  const band = new THREE.Mesh(geometry, material)
-  band.name = 'armband'
-  band.frustumCulled = false
-  // Rides the forearm bone without joining the skeleton's clone.
-  band.matrixAutoUpdate = false
-  band.updateMatrixWorld = function () {
-    this.matrixWorld.copy(arm.fore.matrixWorld)
-  }
-  return band
 }

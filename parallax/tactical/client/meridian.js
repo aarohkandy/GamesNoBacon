@@ -47,13 +47,12 @@ function sky(shared) {
         // Ink overhead, the storm gone: only torn rags of it left, and stars.
         vec3 c=mix(haze*4.2, haze*.9, smoothstep(.0,.5,h));
         float moon=max(0., dot(r, normalize(vec3(-.78,.4,-.48))));
-        float disc=smoothstep(.99993,.99995,moon);
         c = mix(c, haze*3., cloud*smoothstep(.02,.25,h)*.7);
         vec2 sky=vec2(atan(r.x,-r.z)*260., r.y*300.);
         vec2 cell=floor(sky); float pick=mHash(cell);
         float star=step(.984,pick)*smoothstep(.42,.08,length(fract(sky)-.5-(vec2(mHash(cell+3.),mHash(cell+7.))-.5)*.5));
         c += vec3(.55,.62,.8)*star*(.05+.7*pow(mHash(cell+11.),6.))*smoothstep(.05,.2,h)*(1.-cloud);
-        c += vec3(.5,.62,.9) * (disc*(1.-cloud*.8)*.7 + pow(moon,900.)*.07 + pow(moon,60.)*.02);
+        c += vec3(.5,.62,.9) * (pow(moon,900.)*.03 + pow(moon,60.)*.015); // no disc: the ring is the one thing in this sky
         // The last of the storm's light low over the open sea, so roofs, hills and the dark ring have an edge against it.
         c += vec3(.014,.017,.03)*exp(-h*9.)*smoothstep(.2,-.9,r.z);
         c = mix(c, haze*2.6, 1.-smoothstep(farRidge-.002,farRidge+.002,r.y));
@@ -152,15 +151,6 @@ function sea(shared) {
           vec3 to=vWorld-lampAt;
           float chop=pow(clamp(.5+dot(slope, normalize(eye.xz))*7.+(mNoise(p*vec2(2.1,2.6)+clock*.8)-.5)*1.6, 0., 1.), 3.);
           c+=vec3(1.,.64,.32)*min(lampOn(to),1.2)*(.012+chop*.5)*smoothstep(3.,14.,length(to));
-          // The ring's other half, standing in the water: traced, so it is whole and trembles with the sea.
-          vec3 ray=reflect(-normalize(eye), n);
-          if(ray.z<-.05 && ringLit>0.){
-            vec3 from_=vWorld-home;
-            vec3 hit=from_+ray*((ringSeat.z-from_.z)/ray.z);
-            vec2 q=hit.xy-ringSeat.xy;
-            float off_=length(q)-${RING - 6}.*ringSize;
-            c+=vec3(1.,.52,.2)*(exp(-off_*off_/60.)*.55+exp(-off_*off_/900.)*.07)*step(archStep(q), ringLit)*(1.-dawn*.6);
-          }
           if(dawn>0.){
             // One gold road from under the sun to your feet; blue lies in the troughs beside it.
             vec2 view=normalize(-eye.xz), sunward=vec2(.605,-.796);
@@ -180,6 +170,15 @@ function sea(shared) {
             float centre=1.-smoothstep(wide*.15,wide*.8,gap);
             float foam=(arm*.8+centre*.65)*lace*(1.-t*.7)*smoothstep(0.,.05,t);
             c=mix(c, mix(vec3(.17,.15,.25), vec3(.7,.28,.08), road), foam*dawn*.55);
+          }
+          // The ring's other half, standing in the water: traced, so it is whole and trembles with the sea.
+          vec3 ray=reflect(-normalize(eye), n);
+          if(ray.z<-.05 && ringLit>0.){
+            vec3 from_=vWorld-home;
+            vec3 hit=from_+ray*((ringSeat.z-from_.z)/ray.z);
+            vec2 q=hit.xy-ringSeat.xy;
+            float off_=length(q)-${RING - 6}.*ringSize;
+            c+=vec3(1.,.52,.2)*(exp(-off_*off_/60.)*.55+exp(-off_*off_/900.)*.07)*step(archStep(q), ringLit)*mix(1.,.8,dawn);
           }
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
@@ -584,9 +583,11 @@ function town(beam) {
 function quayFolk() {
   const random = rand(404), count = 46
   const seat = [], own = []
+  let knot = 0
   for (let i = 0; i < count; i++) {
-    // In knots of two and three, not a row of posts.
-    const knot = Math.floor(i / 3), a = (rand(knot + 11)() * 2 - 1) * 1.15 + (i % 3) * .018 + (random() - .5) * .006
+    // In knots of two and three, not a row of posts, on both sides of the harbour mouth.
+    if (i % 3 === 0) knot = (random() < .5 ? -1 : 1) * (.24 + random() * .8)
+    const a = knot + (i % 3) * .017 + (random() - .5) * .006
     const range = 56.9 + random() * 1.6
     seat.push(Math.sin(a) * range, SEA + 1.36, -Math.cos(a) * range - 6, .82 + random() * .3)
     own.push(random(), random())
@@ -656,7 +657,7 @@ export function createHarbour(set) {
   const found = new THREE.SpotLight(0xffd9a0, 0, 70, .2, .7, 1.4)
   found.position.set(LAMP.x, LENS_Y, LAMP.z)
   group.add(found, found.target)
-  group.traverse(o => { if (/^(Great lamp \/ (rain|mist|shaft)|Meridian \/ (smoke|gulls|rope|boxes))$/.test(o.name)) water.userData.mirror.skip.push(o) })
+  group.traverse(o => { if (/^(Great lamp \/ (rain|mist|shaft|beam)|Meridian \/ (smoke|gulls|rope|boxes))$/.test(o.name)) water.userData.mirror.skip.push(o) })
   const sea_ = /** @type {THREE.ShaderMaterial} */ (water.material).uniforms
   Object.assign(sea_, { dawn: shared.dawn, home, lampAt: beam.lampAt, lampPower: beam.lampPower, beamDir: beam.beamDir, beamHalf: beam.beamHalf, ringLit: aphelion.lit, ringSeat: { value: aphelion.group.position } })
   let clock = 0

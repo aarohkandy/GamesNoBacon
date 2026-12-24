@@ -129,7 +129,7 @@ function shell(kit, batch, r) {
     if (side === 1 && p[0] > SA - .4 && p[0] < SB + .4) p = [p[0] - 2.2, p[1], p[2]];
     batch.add('runoff', new T.PlaneGeometry(w, h), { p, r: [0, [0, PI, PI / 2, -PI / 2][side], 0] });
   }
-  batch.add('depthMark', new T.PlaneGeometry(1.8, .6), { p: [BOARD + .05, 2.02, Z0 + .008] });
+  batch.add('depthMark', new T.PlaneGeometry(1.5, .5), { p: [.85, 2.02, Z0 + .008] });
   // lane lines on the floor, each ending in its T
   for (const x of [-2.4, .1]) {
     batch.add('lane', box(.2, .006, DEEP - 1.3), { p: [x, .002, MID + .05] });
@@ -294,7 +294,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
     batch.add('enamel', cyl(.016, .018, .11, 10), { p: [x, y + .065, z], tint: 0xe8d8b0 });
     batch.add('shadeLit', new T.SphereGeometry(.011, 8, 6), { p: [x, y + .14, z], s: [1, 2.2, 1] });
   }
-  const candle = new T.PointLight(0xffa040, 2.6, 3, 2);
+  const candle = new T.PointLight(0xffa040, 4, 3.6, 2);
   candle.position.set(CANDLE[0], CANDLE[1] + .22, CANDLE[2]);
   group.add(candle);
   lamp({ p: candle.position.toArray(), light: candle, power: 1, day: 0 });
@@ -335,7 +335,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
     fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(.25, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = fade; g.fillRect(0, 0, w, h);
   }));
-  const shaft = new T.MeshBasicMaterial({ map: beam, color: 0xbcd8ea, transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+  const shaft = new T.MeshBasicMaterial({ map: beam, color: 0xbcd8ea, transparent: true, opacity: .12, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
   kit.own(shaft);
   const shafts = [[0, -1.25], [.9, -.9], [-.8, -1.6]].map(([turn, z], i) => {
     const card = new T.Mesh(kit.own(new T.PlaneGeometry(i ? 1.1 : 1.9, 5.6)), shaft);
@@ -388,7 +388,7 @@ export async function createBaths(kit, batch, group, { time, lamp }) {
         const k = (t * .09 + i / steam.length) % 1;
         s.position.set(K[0] + .2 + Math.sin(i * 7 + t * .5) * .16 * k, .7 + k * 2.3, K[1] + Math.cos(i * 4 + t * .4) * .13 * k);
         s.scale.setScalar(.09 + k * .75);
-        s.material.opacity = .34 * Math.min(1, k * 7) * (1 - k);
+        s.material.opacity = .2 * Math.min(1, k * 7) * (1 - k);
         s.material.rotation = i * 2.3 + t * .12 * (i % 2 ? 1 : -1);
       });
       shafts.forEach((card, i) => { card.position.x = BOARD - .35 + i * .15 + Math.sin(t * .13 + i * 2) * .06; });

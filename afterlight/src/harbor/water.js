@@ -147,8 +147,12 @@ const fragmentShader = common + /* glsl */ `
     vec2 half_ = vec2(wide * .5, 3.4);
     vec2 outside = abs(h) - half_;
     float roof = max(outside.x, outside.y);
-    vec3 eave = vec3(.016, .06, .062) * (1. - smoothstep(0., .22, abs(roof)));
-    if (roof > 0.) return eave * exp(-run * .12);
+    vec3 eave = vec3(.02, .075, .078) * (1. - smoothstep(0., .22, abs(roof)));
+    // a gable on the far side of each front, so it is a house and not a floor tile
+    float peak = h.x - half_.x, gable = max(-peak, abs(h.y) - half_.y * (1. - peak / 2.6));
+    eave += vec3(.02, .075, .078) * (1. - smoothstep(0., .24, abs(gable))) * step(0., peak);
+    if (roof > 0.) return (eave + vec3(.003, .016, .019) * step(gable, 0.)) * exp(-run * .12);
+    eave += vec3(.006, .022, .025);
     vec2 cell = floor((h + half_) / vec2(1.7, 2.25));
     vec2 w = mod(h + half_, vec2(1.7, 2.25)) - vec2(.85, 1.125);
     float lit = step(.56, hash21(id * 7.1 + cell)) * step(.2, hash21(id + 9.7));

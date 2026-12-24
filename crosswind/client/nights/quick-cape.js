@@ -6,12 +6,13 @@
 // boat (it lies in front) and the dawn mist. Hull and rigging, canvas, foam, her reflection in the
 // water and a clear sky: five draws. All of her is west of the sea wall.
 import * as THREE from 'three'
-import { capeSun } from '../arena-light.js'
+import { MAPS } from '../light-table.js'
 import { seaLevel } from '../scenery-coast.js'
 import { scanMaps } from '../materials.js'
 import { Bag, noise, stream, weatherRow } from './quick-kit.js'
 import { KIND, dice, groundSpots, litter, lowSolids } from './quick-street.js'
 import { perches } from '../nights.js'
+import { dayLife } from './quick-life.js'
 
 export const row = {
   fog: [0xb3c9de, 60, 480], sky: [0x3a68a8, 0xc6d9ea], key: [0xfff0d8, 3.2], rain: 0
@@ -792,7 +793,7 @@ function streets(boxes, ground) {
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
 export function build({ scene, b, boxes = [] }) {
   const group = new THREE.Group()
-  const uniforms = { qTime: { value: 0 }, qSun: { value: capeSun.clone().normalize() }, qShip: { value: new THREE.Vector2(berth.x, berth.z) } }
+  const uniforms = { qTime: { value: 0 }, qSun: { value: new THREE.Vector3(...MAPS.cape.day.sun).normalize() }, qShip: { value: new THREE.Vector2(berth.x, berth.z) } }
   const random = stream(19471223)
 
   const ship = new THREE.Group(), roll = new THREE.Group()
@@ -831,6 +832,8 @@ export function build({ scene, b, boxes = [] }) {
   const mirror = reflection(uniforms)
   group.add(mirror)
   group.add(litter(streets(boxes, b?.ground)))
+  const life = dayLife({ boxes, ground: b?.ground })
+  group.add(life.group)
   const clear = sky(uniforms)
   group.add(clear)
 
@@ -849,6 +852,7 @@ export function build({ scene, b, boxes = [] }) {
     },
     update(time, game) {
       uniforms.qTime.value = time
+      life.update(time)
       // Under way: up from the south over the first ninety seconds of the match, then she lies.
       const gone = min(1, (game?.time ?? 90) / 90)
       ship.position.z = berth.z + berth.run * (1 - gone * gone * (3 - 2 * gone))

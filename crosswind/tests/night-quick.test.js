@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { BANNER, build } from '../client/nights/quick.js'
+import { BANNER, FLOOD, build } from '../client/nights/quick.js'
 
 test('the big banner leaves the clock clear from the first spawn and stays in its budget', () => {
   const { group, update } = build({})
@@ -34,4 +34,17 @@ test('the big banner leaves the clock clear from the first spawn and stays in it
   assert.ok(bills.count > 300 && bills.array.every(Number.isFinite))
   assert.ok(box.min.y > 5.5 && box.min.x > -8.5 && box.max.x < 8.5 && box.max.y < BANNER.top + .2)
   assert.doesNotThrow(() => { update(12.5, null); update(13, { round: 1 }); update(20, { round: 2 }) })
+})
+
+test('one spare spot lights the banner from a lamp that can be seen, in front of the cloth', () => {
+  const spot2 = new THREE.SpotLight(0xffffff, 0), { group, update } = build({ lights: { spot2 } })
+  update(3, null)
+  assert.ok(spot2.intensity > 0 && spot2.userData.beam > 0)
+  assert.ok(spot2.position.equals(FLOOD.at) && spot2.position.z > BANNER.z + 5)
+  // Every corner of the cloth lies inside the cone.
+  const axis = FLOOD.aim.clone().sub(FLOOD.at)
+  for (const x of [BANNER.left, BANNER.right]) for (const y of [BANNER.bottom, BANNER.top]) {
+    assert.ok(axis.angleTo(new THREE.Vector3(x, y, BANNER.z).sub(FLOOD.at)) < spot2.angle, `corner ${x} ${y} is dark`)
+  }
+  assert.ok(group.getObjectByName('Banner lamp'))
 })

@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { nodes, summaries } from '../src/story/index.js';
-import { setFor, castFor, shotFor, peopleIn, daylight, tide } from '../src/film/shots.js';
+import { stageAt, setFor, castFor, shotFor, peopleIn, daylight, tide } from '../src/film/shots.js';
 import { endings as rows, framings } from '../src/film/endings.js';
 import { moves, moveFor } from '../src/film/moves.js';
 import { makeProp } from '../src/film/props.js';
@@ -33,20 +33,8 @@ function at(node, line) {
   return `${file}${n < 0 ? '' : ':' + (n + 1)}${line === undefined ? '' : ' line ' + line}`;
 }
 
-// Which set and cast film.js shows: its own statements, run here, so this cannot drift from the game.
-const filmSource = source('src/film/film.js');
-const statements = pattern => {
-  const found = filmSource.match(pattern);
-  if (!found) throw new Error('check-scenes: film.js no longer picks the set and cast the way ' + pattern + ' expects');
-  return found[0];
-};
-const filmShot = new Function('spec', 'node', 'art', 'setFor', 'castFor', 'endings', 'peopleIn', [
-  statements(/const openingPlace = [^;]+;/),
-  statements(/(?:const early =[\s\S]*?)?const row = !spec\.title[\s\S]*?const set = [^;]+;/),
-  statements(/(?:const|let) cast = spec\.title [^;]+;(?:\s*if \(.*?\) cast = [^\n]+)*/),
-  // moved: film.js names a different set for this one line
-  "return {row, set, cast, moved:typeof moved === 'string'};",
-].join('\n'));
+// Which set and cast film.js shows: the same function it calls (shots.js).
+const filmShot = (spec, node, art) => stageAt(node, spec.line, art, spec);
 
 const setIndex = new Map([...source('src/film/sets/index.js').matchAll(/^\s*(\w+): \(\) => import\('\.\/([\w-]+)\.js'\)/gm)]
   .map(m => [m[1], m[2]]));
@@ -146,13 +134,13 @@ function camera(node, state, line, art, speaker, choosing, set, cast, last, inse
 function show(node, state, line, art, speaker, choosing) {
   const spec = {title:false, pov:false, line, state};
   // row is null where film.js stages this line like any other scene, not as the ending's own picture
-  const {row, set, cast, moved} = filmShot(spec, node, art, setFor, castFor, rows, peopleIn);
+  const {row, set, cast, moved} = filmShot(spec, node, art);
   if (moved || MEANT[node.id] === set) meant.add(node.id + ' ' + line);
   moments.add(node.id + ' ' + line + ' ' + set);
   if (!setIndex.has(set)) { fault(node.id, `set "${set}" is not in the sets index`, 'src/film/shots.js'); return null; }
   const last = row && line >= node.lines.length - 1;
   camera(node, state, line, art, speaker, choosing, set, cast, last);
-  if (choosing && node.interaction === 'satchel') for (const thing of ['bag', 'pencil', 'key', 'lamp', 'letters']) camera(node, state, line, art, '', false, set, cast, false, thing);
+  if (choosing && node.interaction === 'satchel') for (const thing of ['bag', 'pencil', 'key', 'lamp', 'letters', 'photo']) camera(node, state, line, art, '', false, set, cast, false, thing);
   if (choosing && node.interaction === 'tuner') camera(node, state, line, art, '', true, set, cast, false, 'radio');
   const water = +(row ? row.water : tide(node.time)).toFixed(2);
   const light = row ? row.light : daylight(node.time);
@@ -209,7 +197,7 @@ for (const node of nodes) {
     if (!heading || heading.includes(set)) continue;
     const lines = shown.filter(s => s.set === set && !meant.has(node.id + ' ' + s.i)).map(s => s.i);
     if (!lines.length) continue;
-    const where = rows[node.id] ? 'src/film/endings.js row / film.js early' : 'src/film/shots.js setFor';
+    const where = rows[node.id] ? 'src/film/endings.js row / shots.js EARLY' : 'src/film/shots.js setFor';
     const what = `heading "${node.place}" but lines ${[...new Set(lines)].join(',')} play on ${set}`;
     // words aboard a boat that belong on land are the fault seen in play; other mismatches get read
     const hard = !rows[node.id] && MEANT[node.id] !== set && BOATS.includes(set) && ['market', 'office', 'vault'].some(h => heading.includes(h));

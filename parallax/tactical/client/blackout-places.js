@@ -72,12 +72,12 @@ export function sheet({ at, width = 1.5, height = 2.3, yaw = 0, colour = 0xcfc4a
         // the place lamp: the first shadowed spot without a cookie (the burst's has one and sorts before it)
         #if defined(USE_SHADOWMAP) && NUM_SPOT_LIGHT_SHADOWS > NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS
           SpotLight back = spotLights[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS];
-          SpotLightShadow cast = spotLightShadows[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS];
+          SpotLightShadow backShadow = spotLightShadows[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS];
           vec3 toBack = back.position + vViewPosition;
           float reachBack = length(toBack);
           vec3 backDir = toBack / reachBack;
           float lit = smoothstep(back.coneCos, back.penumbraCos, dot(backDir, back.direction)) * getDistanceAttenuation(reachBack, back.distance, back.decay);
-          lit *= getShadow(spotShadowMap[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS], cast.shadowMapSize, cast.shadowIntensity, cast.shadowBias, cast.shadowRadius, vSpotLightCoord[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS]);
+          lit *= getShadow(spotShadowMap[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS], backShadow.shadowMapSize, backShadow.shadowIntensity, backShadow.shadowBias, backShadow.shadowRadius, vSpotLightCoord[NUM_SPOT_LIGHT_SHADOWS_WITH_MAPS]);
           glowThrough += back.color * lit * smoothstep(0., .2, -dot(normal, backDir)) * .318;
         #endif
         // the player's light: the whole cloth goes white as the front reaches it

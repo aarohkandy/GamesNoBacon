@@ -469,7 +469,7 @@ function clothMaterial(uniforms) {
   const map = painted()
   const material = new THREE.MeshStandardMaterial({
     name: 'Red cloth', map, color: map ? 0xffffff : 0xa01c10, normalMap: weave.normalMap,
-    normalScale: new THREE.Vector2(.8, .8), roughness: .92, metalness: 0, side: THREE.DoubleSide
+    normalScale: new THREE.Vector2(.8, .8), roughness: .8, metalness: 0, side: THREE.DoubleSide
   })
   // The shared dirt: rain runs, blotches, a wet film.
   weather(material, { splash: 0, crevice: 0, streak: .45, patches: .7, wet: .75, broken: .12, tint: .5, base: -100 })
@@ -486,8 +486,12 @@ function clothMaterial(uniforms) {
     // Light from behind comes through the dye: every lamp, the moon and the sky, never the paint.
     shader.fragmentShader = 'varying vec4 vCloth;\n' + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-        // From behind, the words only ghost through.
-        if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .012, .006), .7);
+        // Painted on both sides: from the north the words read the right way round, dark against the
+        // glow where the lamp comes through. The strips on the walls have a plain dull back.
+        #ifdef USE_MAP
+          if (!gl_FrontFacing && vCloth.z < .5) diffuseColor.rgb = texture2D(map, vec2(1. - vMapUv.x, vMapUv.y)).rgb;
+        #endif
+        if (!gl_FrontFacing && vCloth.z > 2.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .012, .006), .7);
         if (abs(vCloth.z - 1.) < .5) diffuseColor.rgb = vec3(.045, .028, .016);`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         vec3 clothThrough(vec3 colour) {
@@ -516,8 +520,38 @@ function tube(points, radius) {
   return new THREE.TubeGeometry(curve, points.length * 8, radius, 5, false)
 }
 
+// The one lamp on it: a shaded depot floodlight on an arm from the corner of the next front, five
+// metres short of the cloth. Its light is one of the night's two spare spots, so nothing recompiles.
+export const FLOOD = { at: new THREE.Vector3(-7.45, 13.6, 4.1), aim: new THREE.Vector3(-5.2, 12.2, BANNER.z) }
+const FOOT = new THREE.Vector3(-8.45, 14.05, 4.55) // where the arm is bolted on
+
+function floodlamp() {
+  const toward = FLOOD.aim.clone().sub(FLOOD.at).normalize(), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), toward)
+  const shade = new THREE.ConeGeometry(.34, .36, 14, 1, true).applyQuaternion(turn).translate(FLOOD.at.x, FLOOD.at.y, FLOOD.at.z)
+  const cap = new THREE.SphereGeometry(.13, 10, 8).translate(FLOOD.at.x - toward.x * .18, FLOOD.at.y - toward.y * .18, FLOOD.at.z - toward.z * .18)
+  const arm = tube([FOOT, new THREE.Vector3(-7.9, 14.15, 4.25), FLOOD.at.clone().addScaledVector(toward, -.2)], .035)
+  const plate = new THREE.BoxGeometry(.3, .34, .08).translate(FOOT.x, FOOT.y, FOOT.z)
+  // The lit glass inside the shade, brighter than white so that it blooms.
+  const glass = new THREE.CircleGeometry(.24, 18).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), toward))
+    .translate(FLOOD.at.x + toward.x * .12, FLOOD.at.y + toward.y * .12, FLOOD.at.z + toward.z * .12)
+  const lens = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 5.2, 3) }))
+  lens.name = 'Banner lamp'
+  return { iron: [shade, cap, arm, plate], lens }
+}
+
+/** Held on every frame of this night: nights.js puts the spare lights out on each change.
+ *  @param {THREE.SpotLight} spot */
+function shine(spot) {
+  spot.position.copy(FLOOD.at)
+  spot.target.position.copy(FLOOD.aim)
+  spot.color.set(0xffd29a)
+  Object.assign(spot, { intensity: LUMENS, distance: 34, decay: 2, angle: .73, penumbra: .75 })
+  spot.userData.beam = .2
+}
+const LUMENS = 420
+
 // The wire between the two house fronts, the ties down to the banner, the iron it is made fast to.
-function ropes(rods) {
+function ropes(extra) {
   const list = [], v = (x, y) => new THREE.Vector3(x, y, BANNER.z), high = BANNER.top + .6
   const sag = x => high - .3 * (x < MIDDLE ? 1 - (MIDDLE - x) / (MIDDLE + 8.5) : 1 - (x - MIDDLE) / (8.5 - MIDDLE))
   list.push(tube([v(-8.5, high), v(BANNER.left + .05, sag(BANNER.left + .05)), v(MIDDLE, sag(MIDDLE)), v(BANNER.right, sag(BANNER.right)), v(8.5, high)], .035))
@@ -527,7 +561,7 @@ function ropes(rods) {
   }
   list.push(tube([v(BANNER.left, BANNER.top + .03), v(MIDDLE, BANNER.top), v(BANNER.right, BANNER.top + .03)], .06))
   for (const x of [-8.46, 8.46]) list.push(new THREE.BoxGeometry(.08, .3, .3).translate(x, high, BANNER.z))
-  return join([...list, ...rods])
+  return join([...list, ...extra])
 }
 
 // Water running off the hem and the lower sides: short threads, thickest where the folds gather it.
@@ -573,22 +607,24 @@ const unrolled = t => t <= 0 ? .01 : t < .55 ? .01 + .99 * (t / .55) ** 2
   : 1 + .055 * Math.sin((t - .55) * 12) * Math.exp(-(t - .55) * 5)
 
 /** ctx: { scene, map, quality, b: { ground(x, z), find(name) }, lights: { spot1, spot2, point }, row, night, card(), cone() } */
-export function build(_ctx) {
+export function build(ctx) {
   const group = new THREE.Group()
   const uniforms = { clothTime: { value: 0 }, unroll: { value: 1 } }
   const { sheets, strips, rods } = streets()
   const cloth = new THREE.Mesh(banner(strips), clothMaterial(uniforms))
   cloth.name = 'Red cloth'
   cloth.frustumCulled = false
-  const hemp = new THREE.Mesh(ropes(rods), new THREE.MeshStandardMaterial({ name: 'Banner rope', color: 0x2b2117, roughness: .95 }))
+  const lamp = floodlamp()
+  const hemp = new THREE.Mesh(ropes([...rods, ...lamp.iron]), new THREE.MeshStandardMaterial({ name: 'Banner rope', color: 0x2b2117, roughness: .95 }))
   hemp.name = 'Banner ropes'
-  group.add(cloth, hemp, water(uniforms), sheets)
+  group.add(cloth, hemp, water(uniforms), sheets, lamp.lens)
   // The strikers let it go as a round begins. Between matches it hangs.
   let round = null, since = 0
   return {
     group,
     update(time, game) {
       uniforms.clothTime.value = time % 600
+      if (ctx.lights?.spot2) shine(ctx.lights.spot2)
       if (!game) round = null
       else if (game.round !== round) { round = game.round; since = time }
       // Held for a moment, so that the eye is on the street when it falls.

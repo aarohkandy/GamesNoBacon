@@ -3,22 +3,26 @@ import { mountBellRope } from './bell-rope.js';
 
 const objects = [
   {
-    id: 'pencil', x: 33, y: 53, name: 'Red pencil', title: 'The carpenter’s mark',
+    id: 'pencil', x: 33, y: 38, name: 'Red pencil', title: 'The carpenter’s mark',
     note: 'Mum shaved her pencils flat on one side so they wouldn’t roll off the pipes. There’s a book stitched into the lining beneath this one.',
     action: 'Take the notebook', choice: 'seam',
   },
   {
-    id: 'key', x: 48.5, y: 42, name: 'Post key', title: 'Number fourteen',
+    id: 'key', x: 31, y: 58, name: 'Post key', title: 'Number fourteen',
     note: 'Your own key to the night bag. It stuck in the lock again. One more winter of salt and it will break off in your hand.',
   },
   {
-    id: 'lamp', x: 69, y: 31, name: 'Lantern', title: 'Oda Venn',
+    id: 'lamp', x: 69, y: 45, name: 'Lantern', title: 'Oda Venn',
     note: 'Your mother’s name is pressed into the brass. Take her now and the bag goes back, lining and all.',
     action: 'Take her. Send the bag back', choice: 'brass',
   },
   {
-    id: 'letters', x: 67, y: 65, name: 'Letters', title: 'Past due',
+    id: 'letters', x: 56, y: 60, name: 'Letters', title: 'Past due',
     note: 'Rent notices for your own street. You wrote them left-handed, turning the paper so the ink wouldn’t smudge. Venn first, then Mara. Always.',
+  },
+  {
+    id: 'photo', x: 43, y: 59, name: 'Photograph', title: 'The ferry quay',
+    note: 'Mum, you and Teo, the summer before the water. He would not let go of that wheel long enough to be photographed without it.',
   },
 ];
 
@@ -34,21 +38,41 @@ export function mountSatchel(container, { sound, onChoice, onInspect }) {
   const copy = root.querySelector('.inspect-copy');
   const pins = /** @type {HTMLButtonElement[]} */ ([...root.querySelectorAll('button.object')]);
   let paused = false;
+  let taking = 0;
   let active = -1;
   function putBack() {
     const previous = active;
     inspect(-1);
     pins[previous]?.focus({ preventScroll:true });
   }
+  /** What is taken is seen going into the bag, and only then does the story go on. */
+  function take(choice) {
+    if (paused || taking) return;
+    inspect(-1);
+    root.dataset.taking = choice;
+    root.classList.add('taking');
+    copy.innerHTML = '';
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let left = still ? 0 : 1700; // a moment for the wide picture, then the thing itself
+    let last = performance.now();
+    taking = window.setInterval(() => {
+      const now = performance.now();
+      if (!paused) left -= now - last;
+      last = now;
+      if (left > 0) return;
+      clearInterval(taking);
+      onChoice(choice);
+    }, 50);
+  }
   function inspect(i) {
-    if (paused) return;
+    if (paused || taking) return;
     active = i;
     for (const [index, el] of pins.entries()) el.setAttribute('aria-pressed', String(i === index));
     const o = objects[i];
     root.classList.toggle('examining',Boolean(o));
     onInspect(o ? 'inspect-' + o.id : 'light');
     if (!o) {
-      copy.innerHTML = '<span class="eyebrow">The night bag</span><h2>Inspect the delivery</h2><p>Click an object or press 1–4 to inspect it. Enter confirms.</p>';
+      copy.innerHTML = '<span class="eyebrow">The night bag</span><h2>Inspect the delivery</h2><p>Click an object or press 1–5 to inspect it. Enter confirms.</p>';
       return;
     }
     sound.cue(o.choice ? 'reveal' : 'open');
@@ -60,7 +84,7 @@ export function mountSatchel(container, { sound, onChoice, onInspect }) {
       </div>`;
     const action = /** @type {HTMLButtonElement} */ (copy.querySelector('[data-take]'));
     const search = /** @type {HTMLButtonElement} */ (copy.querySelector('[data-search]'));
-    if (action) action.addEventListener('click', () => { if (!paused) onChoice(o.choice); });
+    if (action) action.addEventListener('click', () => take(o.choice));
     search.addEventListener('click', putBack);
     (action || search).focus({ preventScroll:true });
   }
@@ -74,14 +98,14 @@ export function mountSatchel(container, { sound, onChoice, onInspect }) {
         putBack();
         return;
       }
-      if (/^[1-4]$/.test(event.key)) { event.preventDefault(); inspect(Number(event.key) - 1); }
+      if (/^[1-5]$/.test(event.key)) { event.preventDefault(); inspect(Number(event.key) - 1); }
       if (event.key === 'Enter' && !event.target.closest('button')) {
         event.preventDefault();
         if (active < 0) inspect(0);
         else copy.querySelector('button')?.click();
       }
     },
-    destroy() { root.remove(); },
+    destroy() { clearInterval(taking); root.remove(); },
   };
 }
 
