@@ -6,8 +6,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createLens } from './kit/lens.js';
 import { createActor, direct } from './cast.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { setFor, castFor, daylight, tide } from './shots.js';
+import { setFor, castFor, daylight, tide, peopleIn, planShots, speakerId } from './shots.js';
 import { castId } from '../story/stage.js';
+import { solidFrom } from './framing.js';
 import { createCamera, DIM, vec, flat } from './camera.js';
 import { createActs, equip } from './acts.js';
 import { places, canStand, slide, walkUI } from './walk.js';
@@ -168,6 +169,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
   let current = null, token = 0, walking = null, pinned = null, face = null, shown = [];
   let active = true, paused = false, dead = false, tick = 0, previous = 0, time = 0;
   let line = {who:'', mood:'rain', length:0, at:0}, voice = null, voiceFor = null;
+  // the script's shots for the line being said (shots.js planShots), and whether a verb has hold of the picture
+  let reel = null, acting = false;
   let carried = inFrame(), squeeze = null, flare = null;
   let unseen = []; // taken out of this picture by the camera (camera.js unbehead); they are still there
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
@@ -260,12 +263,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
   function opening(node) {
     const row = endings[node.id], art = typeof node.art === 'string' ? node.art : '';
     const name = row ? row.set : openingPlace(node, 0) ?? setFor(node, art);
-    return [name, row ? row.who.slice(0, 3) : castFor(name, art, node.lines.map(l => l[0]))];
+    return [name, peopleIn(node, name, row ? row.who.slice(0, 3) : castFor(name, art, node.lines.map(l => l[0])))];
   }
 
   /** At a new scene, free everyone neither it nor a scene that can follow it needs (65 MB each). */
-  function sweep(current, cast) {
-    const keep = new Set(cast.map(who => current.name + ' ' + who));
+  function sweep(now) {
+    const keep = new Set(now.flatMap(([name, cast]) => cast.map(who => name + ' ' + who)));
     for (const [name, people] of upcoming.map(opening)) for (const who of people) keep.add(name + ' ' + who);
     for (const made of sets.values()) made.then(set => {
       for (const [who, actor] of Object.entries(set.actors)) {
@@ -350,6 +353,11 @@ export function createFilm(host, {quality = 'high'} = {}) {
     await Promise.all(cast.map(who => person(set, who)));
     if (fresh) await compile(set);
     if (fresh || !set.warmed) { await warmDraw(set); set.warmed = true; }
+    // what a camera can be blocked by, worked out once behind the loading picture
+    if (!set.solid) {
+      const marks = Object.keys(set.data.anchors).map(id => set.anchor(id).p);
+      set.solid = solidFrom(set.data.group, marks.reduce((sum, v) => sum.add(v), new T.Vector3()).divideScalar(marks.length || 1), set.floor);
+    }
     builtPlaces.add(name);
     return set;
   }
@@ -488,15 +496,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const speech = who => who === line.who && voiceFor === line.key && voice?.lips && !voice.audio.paused && !voice.audio.ended
     ? {track:voice.lips, time:voice.audio.currentTime} : null;
 
-  function express(actor, {brow = 0, smile = 0, frown = 0}) {
-    const values = {browUp:Math.max(0, brow), browDown:Math.max(0, -brow), smile, frown};
-    actor.root.traverse((/** @type {any} */ mesh) => {
-      for (const [key, value] of Object.entries(values)) {
-        const i = mesh.morphTargetDictionary?.[key];
-        if (i !== undefined) mesh.morphTargetInfluences[i] = value;
-      }
-    });
-  }
+  // how the face a choice will cost takes it, in the shared people's own feelings
+  const reaction = ({brow = 0, smile = 0, frown = 0, eyesDown = false}) =>
+    smile > 0 ? ['warm', .55 + brow] : frown > 0 || eyesDown ? ['grief', .55 + frown] : brow < 0 ? ['anger', .55] : ['worry', .6];
 
   const chin = new T.Vector3();
   function draw(now) {
@@ -511,6 +513,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     const dt = Math.min(.05, gap);
     time += dt;
     rig.advance(dt);
+    // the script's next shot of this line, when its time comes (never over a verb)
+    if (reel && !walking && !acting && reel.at + 1 < reel.count && (reel.held += dt) >= reel.seconds(reel.at)) reel.shoot(reel.at + 1);
     const set = current;
     walking?.update(set, dt);
     const speaking = set.actors[line.who]?.root.visible ? set.actors[line.who] : null;
@@ -537,13 +541,20 @@ export function createFilm(host, {quality = 'high'} = {}) {
         look.z += Math.cos(actor.root.rotation.y);
         look.y -= .55;
       }
+      // a hard line lands on the one who hears it: the eyes drop for a moment, then come back
+      if (speaking && speaking !== actor && (line.mood === 'grief' || line.mood === 'hush') && time - line.at > 1.3 && time - line.at < 2.8) {
+        look = actor.head(lookAt);
+        look.x += Math.sin(actor.root.rotation.y);
+        look.z += Math.cos(actor.root.rotation.y);
+        look.y -= .4;
+      }
       // close in, a chin dropped past fifteen degrees hides the eyes behind the hairline
       if (look && rig.shot?.look && !walking) {
         const own = actor.head(chin);
         look.y = Math.max(look.y, own.y - .27 * Math.hypot(look.x - own.x, look.z - own.z));
       }
+      actor.reaction = weighed ? reaction(face) : null;
       actor.update(dt, {look, mouth:mouth(who), mood:line.mood, speech:speech(who)});
-      if (weighed) express(actor, face);
     }
     const move = !walking && rig.follow(time, api.motion ? 1 : 0, squeeze);
     const shot = rig.shot;
@@ -615,14 +626,19 @@ export function createFilm(host, {quality = 'high'} = {}) {
         'ferry-count:0':'deck', 'ferry-count:1':'deck', 'ferry-gap:0':'deck', 'ferry-gap:1':'deck', 'ferry-gap:2':'deck',
         'ferry-gap:3':'deck', 'ferry-gap:4':'deck', 'ferry-gap:5':'deck'}[node.id + ':' + spec.line];
       const row = !spec.title && !spec.pov && !early && !moved && endings[node.id];
-      const last = row && spec.line >= node.lines.length - 1;
+      let last = row && spec.line >= node.lines.length - 1;
       const set = spec.title ? 'quay' : moved ?? (row ? row.set : openingPlace(node, spec.line) ?? setFor(node, art));
       this.place = set;
       let cast = spec.title ? ['mara', 'sil'] : row ? row.who.slice(0, 3) : castFor(set, art, node.lines?.map(l => l[0]));
+      if (!spec.title) cast = peopleIn(node, set, cast);
       if (set === 'kitchen') cast = []; // seen through her eyes
       if (node.id === 'ferry-lift') cast = cast.filter(who => who !== 'teo'); // a voice from his tunnel
+      const script = () => spec.title || spec.pov || spec.insert ? [] : planShots(node, spec.line, {set, cast, choosing:spec.choosing});
+      // an ending's last line keeps its own shot if the script has one; its object closes under the title
+      if (last && spec.line < node.lines.length && script().length) last = false;
+      const plan = last ? [] : script();
       const kept = inFrame(spec.title ? null : spec.state);
-      const who = castId(speaker);
+      const who = speaker ? speakerId(speaker) : '';
       const key = speaker + '|' + text;
       if (key !== line.key) line = {key, who, mood, length:who ? text.split(/\s+/).length * .33 : 0, at:time};
       line.mood = mood;
@@ -634,63 +650,92 @@ export function createFilm(host, {quality = 'high'} = {}) {
       face = null;
       squeeze = flare = null;
       acts.clear();
+      reel = null;
+      acting = false;
       const request = ++token;
       // the person who was speaking a moment ago must not linger into the next set
       // main.js holds the line's voice until this settles
       // a place still to be built comes up behind the loading picture: building it stalls the page
       host.querySelector(':scope > .world-loading.cover')?.remove();
-      if (!spec.title && !builtPlaces.has(set)) {
+      // every place this line cuts to, with everyone it shows there
+      const needed = new Map(plan.length ? [] : [[set, cast]]);
+      for (const shot of plan) needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
+      if (!spec.title && [...needed.keys()].some(name => !builtPlaces.has(name))) {
         // while there is a picture it stays up and the next place is built behind it
         const held = current && canvas.style.visibility !== 'hidden';
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover' + (held ? ' held' : '')}));
         if (!held) cover.innerHTML = '<span class="eyebrow">Bellweather</span>';
       }
-      this.loading = stage(set, cast).finally(() => {
+      this.loading = Promise.all([...needed].map(([name, who]) => stage(name, who))).finally(() => {
         if (request === token) host.querySelector(':scope > .world-loading.cover')?.remove();
-      }).then(loaded => {
+      }).then(stages => {
         if (request !== token || dead) return;
         if (walking) return;
-        cast = cast.filter(who => loaded.actors[who]);
-        place(loaded, cast, art);
+        const places = new Map([...needed.keys()].map((name, i) => [name, stages[i]]));
         rig.dropEnding();
         carried = kept;
         const water = spec.title ? 0 : row ? row.water : tide(node.time);
-        carry(loaded, water);
-        direct(loaded.actors, node, spec.line, {choosing:spec.choosing});
-        loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
-        loaded.data.water?.(water);
-        loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
-        loaded.data.hold?.(null);
-        // the places answer to the story
-        loaded.data.write?.(node.writing ?? [], node); // its signs, tags and headlines, on real things
-        const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
-        if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + hours[2] / 60);
-        if (loaded.name === 'lane') {
-          loaded.data.door(node.id === 'returns' ? 1 : 0);
-          loaded.data.shine(node.id === 'returns' && spec.line >= 2 ? 0 : 1);
-          loaded.data.paste(node.id !== 'returns' && spec.line >= 1);
-          loaded.data.lantern.position.copy(loaded.data.lantern.userData.rest ??= loaded.data.lantern.position.clone());
+        const surged = new Set();
+        /** One shot: the place dressed, the people put and directed, and the camera on what the note says. */
+        const shoot = k => {
+          const note = plan[k];
+          const name = note?.set ?? set;
+          const loaded = places.get(name);
+          const here = (note?.cast ?? cast).filter(who => loaded.actors[who]);
+          place(loaded, here, art);
+          carry(loaded, water);
+          // hands, feelings and looks change on the shot: the notes up to this one
+          direct(loaded.actors, note ? {...node, stage:node.stage.slice(0, note.i + 1)} : node, spec.line, {choosing:spec.choosing});
+          loaded.data.light?.(spec.title ? 'night' : row ? row.light : daylight(node.time));
+          loaded.data.water?.(water);
+          loaded.data.flood?.(node.id === 'undertow' ? .22 : 0);
+          loaded.data.hold?.(null);
+          // the places answer to the story
+          loaded.data.write?.(node.writing ?? [], node); // its signs, tags and headlines, on real things
+          const hours = /^(\d+):(\d+)$/.exec(node.time ?? '');
+          if (hours && loaded.name !== 'memory') loaded.data.clock?.(+hours[1] + hours[2] / 60);
+          if (loaded.name === 'lane') {
+            loaded.data.door(node.id === 'returns' ? 1 : 0);
+            loaded.data.shine(node.id === 'returns' && spec.line >= 2 ? 0 : 1);
+            loaded.data.paste(node.id !== 'returns' && spec.line >= 1);
+            loaded.data.lantern.position.copy(loaded.data.lantern.userData.rest ??= loaded.data.lantern.position.clone());
+          }
+          if (loaded.name === 'memory') {
+            const woken = node.id === 'recording' && spec.line >= node.lines.length - 1;
+            loaded.data.home?.(woken ? 1 : 0);
+            loaded.data.pull?.(woken ? 1 : 0);
+          }
+          if (node.id === 'wick' && loaded.name === 'quay' && !surged.has(loaded)) { surged.add(loaded); loaded.data.surge?.(water + .22, 9); }
+          loaded.data.group.traverse(o => { if (o.name === 'crowd') o.visible = true; });
+          if (loaded.props) loaded.props.group.visible = !last;
+          for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
+          loaded.scene.updateMatrixWorld(true);
+          enter(loaded);
+          resize();
+          if (spec.pov && !spec.title) face = {...spec.face};
+          rig.take(api, loaded, spec, {cast:here, name:set, last, row, speaker:who, beat:note, scene:node.id});
+          unseen = spec.title || spec.pov || last ? [] : rig.unbehead(loaded, here, who);
+          // nobody the camera left out keeps a sheet or a lantern hanging in the air
+          for (const name of here) {
+            const actor = loaded.actors[name];
+            if (actor.root.visible || !actor.staged) continue;
+            actor.staged.clear();
+            actor.staged = null;
+          }
+          shown = here;
+          canvas.dataset.ready = loaded.name;
+          canvas.dataset.cast = here.join(' ');
+          if (reel) { reel.at = k; reel.held = 0; }
+        };
+        if (plan.length > 1) {
+          const words = text.split(/\s+/).length;
+          // a shot gets its share of the line as spoken, never under two seconds, longer where the note says how long
+          const span = () => voice && voiceFor === key && Number.isFinite(voice.audio.duration) ? voice.audio.duration : Math.max(3.05, 1 + words * .365);
+          reel = {at:0, held:0, count:plan.length, shoot, seconds:k => Math.max(2.2, span() / plan.length, Math.min(10, plan[k].secs))};
         }
-        if (loaded.name === 'memory') {
-          const woken = node.id === 'recording' && spec.line >= node.lines.length - 1;
-          loaded.data.home?.(woken ? 1 : 0);
-          loaded.data.pull?.(woken ? 1 : 0);
-        }
-        if (node.id === 'wick' && loaded.name === 'quay') loaded.data.surge?.(water + .22, 9);
-    loaded.data.group.traverse(o => { if (o.name === 'crowd') o.visible = true; });
-        if (loaded.props) loaded.props.group.visible = !last;
-        for (const actor of Object.values(loaded.actors)) actor.update(.001, {still:true});
-        loaded.scene.updateMatrixWorld(true);
-        enter(loaded);
-        resize();
-        if (spec.pov && !spec.title) face = {...spec.face};
-        rig.take(api, loaded, spec, {cast, name:set, last, row, speaker:castId(speaker)});
-        unseen = spec.title || spec.pov || last ? [] : rig.unbehead(loaded, cast, castId(speaker));
-        shown = cast;
+        shoot(0);
         // not for the title or a look through her eyes: those are not a new scene
-        if (!spec.title && !spec.pov && node.id !== swept) { swept = node.id; sweep(loaded, cast); }
-        canvas.dataset.ready = loaded.name;
-        canvas.dataset.cast = cast.join(' ');
+        if (!spec.title && !spec.pov && node.id !== swept) { swept = node.id; sweep([...needed].map(([name, people]) => [places.get(name).name, people])); }
         run();
       }).catch(error => {
         console.warn('Afterlight film shot failed, keeping the last picture:', set, error);
@@ -716,7 +761,15 @@ export function createFilm(host, {quality = 'high'} = {}) {
     /** Something to do in this picture (hold.js). at() is where the verb stands, in the screen's pixels. */
     act(want) {
       if (dead || !current || walking) return null;
-      return acts.start(current, want);
+      const made = acts.start(current, want);
+      // while something is being done with the hands, the camera stays with it
+      if (!made || want.offer) return made;
+      acting = true;
+      return {
+        at:made.at,
+        progress(p, done) { if (done) acting = false; made.progress(p, done); },
+        end() { acting = false; made.end(); },
+      };
     },
     /** A timed choice closing in (beats.js pressure), or a hold. null lets go. */
     pressure(value) { squeeze = value; },
@@ -731,6 +784,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
     prepare(nodes) { upcoming = nodes; },
     black() {
       token++;
+      reel = null;
       lastSpec = '';
       current = null;
       canvas.style.visibility = 'hidden';
@@ -750,6 +804,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
       if (value) run();
     },
     setPaused(value) { paused = value; if (!value) run(); },
+    /** The script's shots for the line on screen, and a way to jump between them: for the tests and picture scripts. */
+    shots:() => reel ? {at:reel.at, count:reel.count} : {at:0, count:1},
+    skip(k) { if (reel && k < reel.count) reel.shoot(k); },
     /** Who is in the picture, for the choices: head centre, head radius and shoulder half width, CSS px from the top left. */
     faces() {
       if (dead || !current || canvas.style.visibility === 'hidden') return [];
@@ -778,6 +835,8 @@ export function createFilm(host, {quality = 'high'} = {}) {
     walk(container, {onDone, onStep}) {
       if (dead) return null;
       const request = ++token;
+      reel = null;
+      acting = false;
       lastSpec = '';
       rig.dropEnding();
       rig.reset();
@@ -794,7 +853,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       function speak(entry) {
         const [who, words] = entry.lines[entry.index];
         ui.say(who, words);
-        line = {key:who + '|' + words, who:castId(who), mood:'rain', at:time, length:who ? words.split(/\s+/).length * .33 : 0};
+        line = {key:who + '|' + words, who:speakerId(who), mood:'rain', at:time, length:who ? words.split(/\s+/).length * .33 : 0};
         entry.until = time + 2.6 + words.length * .055;
       }
       function use() {

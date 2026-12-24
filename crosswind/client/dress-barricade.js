@@ -372,7 +372,7 @@ export function buildBarricade(boxes, atlas) {
     const h = box.h
     const centre = at(box.x, 0, box.z)
     // Dark mass behind it all, well back from every face.
-    add('wood', new THREE.BoxGeometry(box.w - .2, h - .1, box.d - .6), centre, at(0, (h - .1) / 2, 0), 0x3b342c, { flat: 1 })
+    add('wood', new THREE.BoxGeometry(box.w - .02, h - .015, box.d - .6), centre, at(0, (h - .015) / 2, 0), 0x3b342c, { flat: 1 })
     for (const [turn, w, out, name] of /** @type {[number, number, number, number][]} */ ([
       [0, box.w, box.d / 2, 0], [PI, box.w, box.d / 2, 1], [PI / 2, box.d, box.w / 2, -1], [-PI / 2, box.d, box.w / 2, -1]
     ])) {

@@ -24,6 +24,8 @@ import { idleHand } from './light-events.js'
 import { setLampMask, lamps } from './blackout-light.js'
 import { titleWindows, lightWindows, earnedWindows } from './lamp-set.js'
 import { createViewModel } from './models.js'
+import { loadBodies } from './crew-body.js'
+import { retryByReload, loadedFine } from './boot-guard.js'
 import * as THREE from 'three'
 
 // Built by other hands; the glob keeps the build whole until a file lands.
@@ -148,6 +150,7 @@ async function startStory(opts) {
       if (mine !== attempt) { thrown = false; ui.veil(''); return source.dispose() }
     }
     flash.reset()
+    dropStill()
     titleLight(false)
     audio.setVolume(0)
     ui.storyStart()
@@ -209,12 +212,15 @@ async function warmUp(pose) {
   ;[...kinds, ...kinds, ...kinds].forEach((kind, i) =>
     crew.spawn(kind, pose.x + ahead[0] * (6 + Math.floor(i / 8)) + (i % 8 - 4) * .6 * ahead[1], pose.z + ahead[1] * (6 + Math.floor(i / 8)) - (i % 8 - 4) * .6 * ahead[0], true))
   crew.update(.016, { player: pose, slow: 1 })
+  lap('outfits')
   await renderer.precompile()
+  lap('compile')
   flash.burst({ origin: { x: pose.x, y: 1.4, z: pose.z }, dir: { x: ahead[0], y: 0, z: ahead[1] }, cone: 45, range: 30, big: true })
   // The people met at the end of a place wear kits the crew does not: build each of them once too.
   const people = Object.values(PEOPLE).map((look, i) => createPerson(scene, look, { x: pose.x + ahead[0] * 8 + (i - 4) * .5 * ahead[1], z: pose.z + ahead[1] * 8 - (i - 4) * .5 * ahead[0] }))
   const draw = () => renderer.warm(pose, { left: { ...idleHand(), present: true, charge: 1 }, right: { ...idleHand(), present: true, shield: true }, lean: 0, lostMs: 0 })
   draw()
+  lap('firstDraw')
   for (const person of people) person.dispose()
   // Again without them: how many lamps are lit is part of every shader, the shadow ones too, and this is
   // the set the night starts with. Otherwise the first burst compiles them.
@@ -232,13 +238,16 @@ function useMouse() {
 
 async function cameraSource() {
   const fist = /** @type {any} */ (await import('./fist.ts'))
-  if (!fist.createCameraSource) throw new Error('Camera play is not ready yet. Choose Play with mouse.')
+  if (!fist.createCameraSource) throw new Error('Camera play is not ready yet. Choose Play with the mouse.')
   const { F, O } = loadSave(localStorage)
-  return fist.createCameraSource({
+  const source = await fist.createCameraSource({
     profile: F === null ? null : { F, O },
     receiver: aim => !!story?.run.receiver(aim),
     targets: () => story?.run.targets() ?? []
   })
+  // The camera check goes here, before the night gets the source: showCheck(source, { profile }) from
+  // camera-view.js. createMirror(source) starts here too, and is disposed with the source.
+  return source
 }
 
 function pauseStory(paused, note = '') {
@@ -373,16 +382,30 @@ function storyFrame(dt, now) {
 // with your two hands held out. Choosing to play closes one and lights it.
 const TITLE = { x: -3, y: 1.55, z: 29, yaw: -.54, pitch: .03, roll: 0 }
 const OUT = { yaw: .75, pitch: .06 }
+// The right fist is never quite empty: the light in it is what the street has to see by.
+const REST = .3
 let titleTime = 0, held = 0, thrown = false
-
-// The title's own weather: a low cool sky, wet stone catching it and the near
-// lamps burning. The night itself is darker, so everything is put back on leaving.
-const LOOK = {
-  sky: 0x222f45, fog: 0x202a3c, density: .015, hemi: .8, env: .6, key: .45, rim: .35, spill: 60,
-  lamps: [1, 3, 4, 22, 25]
+// Until the live street has drawn, a picture of it (public/title.jpg, made from this build) is on screen.
+let still = document.getElementById('title-still'), titleDrawn = 0
+function dropStill(softly = false) {
+  const picture = still
+  still = null
+  if (!picture) return
+  if (!softly) return picture.remove()
+  picture.classList.add('gone')
+  setTimeout(() => picture.remove(), 900)
 }
-// The gathering fist's light, thrown onto the cobbles and the tram. Added once, so no shader rebuild later.
-const spill = new THREE.PointLight(0xff5c22, 0, 17, 1.2)
+// ?qa=1&still=1 holds the street where the title starts, for taking that picture again.
+const holdStill = new URLSearchParams(location.search).has('still')
+
+// The title's own weather: a low cool sky with one moon, the near lamps burning and the light in your fist.
+// Nothing is filled in from everywhere. The night has its own values, so everything is put back on leaving.
+const LOOK = {
+  sky: 0x222f45, fog: 0x202a3c, density: .015, hemi: .02, env: .12, key: .7, rim: .2, spill: 45,
+  lamps: [0, 1, 2, 3, 4, 7, 8, 22, 23, 25]
+}
+// The fist's light, thrown onto the cobbles just ahead of it. Added once, so no shader rebuild later.
+const spill = new THREE.PointLight(0xffac60, 0, 17, 1.2)
 let daylight = null, litFor, tram
 
 // A far train crosses the empty sky top left, so that corner is never just black.
@@ -438,19 +461,21 @@ function titleLight(on) {
   sky.set(LOOK.sky)
   fog.color.set(LOOK.fog)
   fog.density = LOOK.density
-  spill.intensity = LOOK.spill * held / .7
+  spill.intensity = thrown ? LOOK.spill : LOOK.spill * (REST + held) / (REST + .7)
 }
 
 function titleFrame(dt) {
-  titleTime += dt
+  // The sway waits for the picture to be gone, so the live street takes over exactly where it was taken.
+  if (!still && !holdStill) titleTime += dt
   const reaching = !thrown && document.querySelector('#title-menu:not([hidden]) :is(#carry, #carry-mouse):is(:hover, :focus-visible), #camera-ask:not([hidden]) button:is(:hover, :focus-visible)')
   held = reaching ? Math.min(.7, held + dt * .8) : Math.max(0, held - dt * 2.5)
   const hand = { ...idleHand(), present: true, open: thrown ? 1 : .6, aim: OUT }
   renderer.walk({
     ...TITLE, yaw: TITLE.yaw + Math.sin(titleTime * .09) * .02, pitch: TITLE.pitch + Math.sin(titleTime * .14) * .007
-  }, dt, { left: hand, right: held && !thrown ? { ...hand, open: 0, charge: held } : hand, lean: 0, lostMs: 0 })
+  }, dt, { left: hand, right: thrown ? hand : { ...hand, open: 0, charge: REST + held }, lean: 0, lostMs: 0 })
   // After the walk: the district darkens its sky on the very first frame it draws.
   titleLight(true)
+  if (still && ++titleDrawn === 2) dropStill(true)
   // fourteen metres either side of its mark, every eleven seconds
   tram.position.copy(tram.userData.home).addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(tram.quaternion), (titleTime + 4) % 11 * 2.6 - 17)
 }
@@ -481,6 +506,7 @@ async function serverInfo() {
 async function play(opts) {
   if (!renderer) throw new Error('WebGL 2 is unavailable. Enable hardware acceleration and reload.')
   connecting = true
+  dropStill()
   settings(opts)
   soundscape.stop()
   if (mapId === 'ridge') titleLight(false)
@@ -755,31 +781,50 @@ function publishDiagnostics(){
     })
   })})
 }
+// Said on the loading line, and on screen before the long step that follows holds the page.
+function loading(text) {
+  document.getElementById('load-text').textContent = text
+  return wait(50)
+}
+const loadTimes = {}
+let lapAt = 0
+// Where the wait before the title goes, in seconds from the page's first moment.
+function lap(part) {
+  const now = performance.now()
+  loadTimes[part] = Number(((now - lapAt) / 1000).toFixed(2))
+  lapAt = now
+}
 async function boot() {
+  lap('page')
   settings(ui.settings)
   serverInfo()
   setInterval(serverInfo, 3500)
+  if (mapId !== 'ridge') dropStill()
+  let retrying = false
   try {
     if (new URL(location.href).searchParams.has('carry')) ui.veil('21:14')
-    // Let the HTML shell and the arena status reach the screen before generating the mesh batches.
-    await new Promise(resolve=>setTimeout(resolve,20))
+    // The people start downloading now, while the street is being built. A failure is met below, at crew.ready.
+    loadBodies().catch(() => {})
+    await loading('Building the street…')
     renderer = createRenderer(canvas, ui.settings.quality, ui.notify)
     if (mapId === 'ridge') {
-      // Two metres ahead of the right hand, at chest height.
-      const at = aimDir(TITLE, { yaw: .3, pitch: -.12 })
-      spill.position.set(TITLE.x + at.x * 4, TITLE.y + at.y * 4, TITLE.z + at.z * 4)
+      // Ahead of the right hand, below eye height.
+      const at = aimDir(TITLE, { yaw: .25, pitch: -.2 })
+      spill.position.set(TITLE.x + at.x * 3, TITLE.y + at.y * 3, TITLE.z + at.z * 3)
       renderer.world.scene.add(spill)
     }
     document.getElementById('match-form').inert = false
+    lap('street')
+    await loading('Waking the people who are out tonight…')
     await createNightCrew()
+    lap('people')
     standIns.push(new THREE.PointLight(0xffffff, 0, 1))
     renderer.world.scene.add(...standIns)
-    // The first time on a machine there is nothing cached; say so instead of looking stuck.
-    const first = !localStorage.getItem('parallax.warmed'), loading = document.getElementById('arena-load')
-    if (first) loading.textContent = 'First start takes a little longer.'
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await loading('Lighting the street. This is the longest part.')
     await warmUp(TITLE)
-    localStorage.setItem('parallax.warmed', '1')
+    lap('secondDraw')
+    console.info('Parallax loaded in ' + (performance.now() / 1000).toFixed(1) + ' s ' + JSON.stringify(loadTimes))
+    loadedFine(window)
     for (const id of ['carry', 'carry-mouse']) document.getElementById(id).removeAttribute('disabled')
     publishDiagnostics()
     requestAnimationFrame(frame)
@@ -794,10 +839,16 @@ async function boot() {
       startStory({ ...ui.settings, camera: carry === 'camera', place }).catch(err => ui.showMenu(err.message))
     }
   } catch (err) {
-    console.error(err)
-    ui.showMenu('Could not load the arena. ' + err.message)
+    console.error('Parallax did not load.', err)
+    retrying = retryByReload(window)
+    if (!retrying) {
+      ui.veil('')
+      ui.loadFailed(renderer
+        ? 'The street did not finish loading. Check your connection, then try again. If it keeps happening, restart the browser.'
+        : 'This browser could not draw the street. Turn on graphics acceleration in its settings, then try again.')
+    }
   } finally {
-    document.getElementById('arena-load').hidden=true
+    if (!retrying) document.getElementById('arena-load').hidden=true
   }
 }
 boot()

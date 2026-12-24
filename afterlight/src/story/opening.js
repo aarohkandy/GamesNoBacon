@@ -15,14 +15,15 @@ const reveal = [
   '0 | cu:mara | mara: hold-tag, grief, >tag | cut: her breath stops; her own badge comes sharp behind',
   '1 | wide:wall | mara: look-up, grief, >newspaper | cut: her eyes lift to the wall; the player looks up, or after 6 s the camera does',
   '1 | cu:mara | mara: peel-newer-poster-over-newspaper, anger, >poster | cut: the paste flattens and Voss’s face is all that is left',
+  '2 | insert:poster | mara: stare-at-poster, anger, >poster | cut: the face on the poster fills the frame as she names it',
   'choice | medium:mara | mara: hold-lantern-to-coat, tired, >lantern | hold one button: she buttons the coat over it',
 ];
 
 export const opening = [
   scene('returns', 1, 'The last delivery', 'South Quay', '01:00', 'quince-arrival', 'rain', [
     ['Mara', 'It’s your wife. I’m sorry it took so long.'],
-    ['Mara', 'Her last ninety seconds. Whenever you’re ready.'],
-    ['Old man', 'Thank you for bringing her home.'],
+    ['Mara', 'Her afterlight. Ninety seconds, once. Whenever you’re ready.'],
+    ['Old man', 'I missed her storage rent. I thought they’d burned her for power.'],
     ['Mara', 'One more left in the bag. Then I can go home.'],
   ], [
     go('seam', 'Pull the paper from the torn lining', 'notebook', { set: { ledger: true } }),
@@ -44,6 +45,7 @@ export const opening = [
   scene('notebook', 1, 'Her own name', 'South Quay', '01:02', 'light', 'hush', [
     ['Mara', '“Open the gate. By order of Director Voss.” Signed underneath. O. Venn.'],
     ['Mara', 'Mum.'],
+    ['Mara', 'That’s Voss on the poster. She still runs the city.'],
   ], step('look', 'Button her lantern inside your coat', 'wick'), {
     cue: 'door', goal: 'Find out what Mum did.',
     writing: ['ORDER: OPEN THE SEA GATE. Signed VOSS. Countersigned O. VENN.', TAG, BADGE, PAPER, POSTER],
@@ -58,6 +60,7 @@ export const opening = [
   scene('postage', 1, 'Her own name', 'South Quay', '01:02', 'light', 'hush', [
     ['Mara', 'Mum.'],
     ['Mara', 'They said she opened the gate on her own.'],
+    ['Mara', 'That’s Voss on the poster. She still runs the city.'],
   ], step('turn', 'Button her lantern inside your coat', 'wick'), {
     cue: 'door', goal: 'Find out what Mum did.',
     writing: [TAG, BADGE, PAPER, POSTER],
@@ -69,14 +72,14 @@ export const opening = [
 
   scene('wick', 1, 'One hour', 'The Quince · wheelhouse', '01:04', 'light', 'warm', [
     ['Loudspeaker', 'The sea wall breaks at two. Get to high ground.'],
-    ['Sil', 'Mara! Get on. I’ll take you up the hill.'],
+    ['Sil', 'Mara! We broke up, I know. Get on. I’ll take you uphill.'],
     ['Sil', 'One lantern, one start. And that was my last.'],
     ['Mara', 'Not this one.'],
     ['Teo', 'Mar? They want me to open the sea gate.'],
     ['Mara', 'You’re my little brother. You don’t touch that wheel.'],
     ['Teo', 'Voss signed it. Flood our street by half one, or lose the hill.'],
     ['Teo', 'Is this what Mum did?'],
-    ['Sil', 'Play her lantern and it won’t start my engine.'],
+    ['Sil', 'Play her afterlight and it won’t start my engine.'],
   ], [
     go('listen', 'Play it. See what Mum saw.', 'recording', { hint: 'You watch it once. Then only a trickle is left.', set: { light: 'played' } }),
     go('keep', 'Keep it sealed. Save it for the engine.', 'sealed', { hint: 'Full power for later. Nobody sees it tonight.', set: { light: 'sealed' } }),
@@ -136,10 +139,10 @@ export const opening = [
     ['Mara', s => played(s) ? 'Teo, she rang to warn us. Voss turned that wheel too. Wait for me.' : 'Teo, we hear Mum together. Don’t touch it till I’m there.', 'quince-wake'],
     ['Voss', 'Teo. Open it.'],
     ['Teo', 'I’ll wait for my sister.'],
-    ['Sil', 'We go now. Take my hand, or sign my boat away.'],
+    ['Sil', 'Main channel’s for city boats. Sign mine over, or go my way.'],
   ], [
     go('ours', 'Take Sil’s hand. Go her way.', 'home', { bond: { sil: 1 }, hint: 'Back channels. You trust her with the crossing.' }),
-    go('job', 'Sign her boat over to the city', 'uniform', { bond: { sil: -1 }, hint: 'Her boat is the city’s till morning.' }),
+    go('job', 'Sign her boat over to the city', 'uniform', { bond: { sil: -1 }, hint: 'The lit main channel. Her boat’s the city’s till morning.' }),
   ], {
     cue: 'horn', goal: 'Get to Teo. The sea wall breaks at two.',
     writing: ['CLOCK TOWER behind her: 1:10', 'SLIP: CITY REQUISITION, M. VENN'],
@@ -204,7 +207,7 @@ export const opening = [
     cue: 'radio', goal: 'Get to Teo. The sea wall breaks at two.',
     stage: [
       '0 | cu:mara | mara: speak-into-handset, nervous, >window',
-      '1 | wide:water | six lamps swing toward us one after another; woman: paddle-bathtub, neutral, >boat',
+      '1 | wide:water | six lamps swing toward us one after another ; woman: paddle-bathtub, neutral, >boat',
       '1 | two:sil:mara | sil: half-laugh, warm, >mara ; mara: smile-without-meaning-to, warm, >water',
     ],
   }),
@@ -301,7 +304,7 @@ export const opening = [
   ], step('phone', 'Answer the city telephone', 'little'), {
     cue: 'door', goal: 'Get to Teo. The sea wall breaks at two.',
     stage: [
-      '0 | wide:stairs | townsfolk: rush-up-stairs, fear, >top | gates fold back; sil: steady-old-woman, warm, >woman',
+      '0 | wide:stairs | townsfolk: rush-up-stairs, fear, >top | gates fold back ; sil: steady-old-woman, warm, >woman',
       '1 | cu:girl | watchman: lie-with-broom-splint, grief, >roof ; girl: kneel-by-him, anger, >mara ; mara: stand-still, grief, >girl',
       '2 | medium:mara | mara: push-people-up, fear, >stairs | among the drowned shoes a man hunts for a pair that match',
     ],
@@ -315,7 +318,7 @@ export const opening = [
     goal: 'Get to Teo. The sea wall breaks at two.',
     stage: [
       '0 | medium:watchman | families: file-up-two-abreast, worry, >stairs',
-      '1 | two:sil:mara | a floating stall wedges in the turnstiles; sil: climb-toward-roof, worry, >roof',
+      '1 | two:sil:mara | a floating stall wedges in the turnstiles ; sil: climb-toward-roof, worry, >roof',
       '2 | insert:parcel | watchman: offer-wrapped-fish-over-rail, warm, >mara ; mara: take-it, warm, >watchman',
     ],
   }),
@@ -385,7 +388,7 @@ export const opening = [
 
   scene('archive', 3, 'The long aisle', 'Lantern vault', '01:24', 'vault', 'hush', [
     ['Voss', 'Miss Venn? I can see you. My office is straight ahead.'],
-    ['Mara', 'Ten thousand lanterns. All from our street.'],
+    ['Mara', 'Ten thousand lanterns. The front shelves are all our street.'],
   ], [
     go('living', 'Take the tag with Teo’s name', 'advance-tag', { set: { archive: 'living' } }),
     go('rent', 'Take the fish woman’s bill', 'sixpence', { set: { archive: 'rent' } }),
@@ -449,12 +452,12 @@ export const opening = [
   }),
 
   scene('rent', 3, 'Storage rent', 'Director Voss’s desk', '01:26', 'vault', 'machine', [
-    ['Voss', 'I know what every light down there runs. That row heats the maternity ward.'],
-    ['Voss', s => s.flags.light === 'sealed' ? 'I signed your mother’s order. Then we turned that wheel together.'
+    ['Voss', 'Those are your dead, running the city. That row heats the maternity ward.'],
+    ['Voss', s => s.flags.light === 'sealed' ? 'Your mother’s order, and tonight’s. I signed both. We turned that wheel together.'
       : s.flags.ledger ? 'Tonight’s order, and your mother’s. I signed them both.' : 'Nine years ago and tonight. I signed them both.', 'order'],
   ], [
-    go('cost', 'Ask who she saved that night', 'number', { bond: { ines: 1 } }),
-    go('name', 'Make her say your mother’s name', 'name', { bond: { ines: -1 } }),
+    go('cost', 'Ask who Voss saved that night', 'number', { bond: { ines: 1 }, hint: 'Hear her side. She may trust you for it.' }),
+    go('name', 'Make Voss say your mother’s name', 'name', { bond: { ines: -1 }, hint: 'Make her own it. She won’t forget you pushed.' }),
   ], {
     cue: 'door', goal: 'Make Director Voss tell you why.',
     writing: ['ORDER on her desk: tonight’s date, the same words, the same signature'],
@@ -496,7 +499,7 @@ export const opening = [
     ['Voss', 'At two the sea clears the wall. We can power one place. Pumps, tower or ferries.'],
     ['Mara', 'And if we do nothing?'],
     ['Voss', 'The gate drops under its own weight. Your street goes first.', 'order'],
-    ['Voss', 'Take this key and your orders are law. They’ll still come for you after.'],
+    ['Voss', 'Take this key and your orders are law. The hill will blame you.'],
   ], [
     go('sign', 'Take the key and sign for it', 'signature', { set: { key: true }, hint: 'Every order you give is yours to answer for.' }),
     go('refuse', 'Leave it on her desk', 'refusal', { set: { key: false }, hint: 'Leave the city to answer for tonight.' }),

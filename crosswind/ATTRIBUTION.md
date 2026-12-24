@@ -61,7 +61,7 @@ Strike handbills and port photographs are drawn by `client/dress-posters.js`; th
 
 `public/fp/guns-world.glb`, the guns other players hold, is cut from the five guns of `guns.glb` (the three above and the two Poly Haven ones below): joined, decimated to two levels of detail and baked to one shared texture.
 
-Changed from the original (CC BY): the destination boards in the tram texture were repainted to read SOUTH PIER.
+Changed from the original (CC BY): the destination boards in the tram texture were repainted to read SOUTH PIER, the two blank platform hoods were painted as tarred canvas, and the outer shell draws as a cut-out instead of blended.
 
 Changed from the original (CC BY): the saloon was refitted to the game's car box, its side pipes and lettering removed, the body decimated with a second distant version, and its materials baked to one new colour and one occlusion/roughness/metal texture. Burnt and rain-wet finishes are made in the game.
 
@@ -87,6 +87,12 @@ The local font files are distributed with their license notices in the fonts dir
 Place beds and footsteps (`public/sound/`): USC Cinema / Sunset Editorial effects library (CC0) and radio aporee recordings (Public Domain Mark), both via archive.org.
 Score (`public/score/`): original music played on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples; accordion and reed organ from FluidR3 GM by Frank Wen (MIT, notice in `public/score/FluidR3-GM-MIT.txt`).
 Guns, hits and reloads are synthesized in `client/audio.js`.
+
+## City sounds and period records
+
+`public/sound/city_*.m4a`: cuts from the USC School of Cinematic Arts / Sunset Editorial sound effects library, [CC0](public/sound/CC0-1.0.txt), via archive.org.
+`public/score/record_*.m4a`: public-domain records, transfers from the Great 78 Project on archive.org: Peter Wyper, melodeon (Regal, 1915); Wingates Temperance Prize Band, "Punchinello" (Regal, 1915); John McCormack, "Keep the Home-Fires Burning" (Victrola, 1917).
+File-by-file sources: `public/sound/LICENCES-city-and-records.txt`.
 
 ## Players
 

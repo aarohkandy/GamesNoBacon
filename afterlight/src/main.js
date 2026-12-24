@@ -8,7 +8,7 @@ import { Soundscape } from './audio.js';
 import { DialogueTrack, createReplay } from './dialogue.js';
 import { voiceCatalog } from './voice-catalog.js';
 import { createFilm } from './film/film.js';
-import { considerFor } from './film/moves.js';
+import { consequence, costOf, hintFor } from './prices.js';
 import { beatAfter, knockAnswers, pressure } from './film/beats.js';
 import { bindHold, mountAct, MOMENTS } from './film/hold.js';
 import { montage } from './film/kept.js';
@@ -241,23 +241,51 @@ function feedback(text, glyph = 'lantern') {
   echo.classList.add('visible');
   eventTimer = window.setTimeout(() => echo.classList.remove('visible'), 3400);
 }
+// the two choices made with the story's own buttons: the lantern's is one of them
+const deciding = () => view === 'choices' || view === 'lantern';
 function weigh(id) {
   clearTimeout(weighTimer);
-  if (view !== 'choices' || committing || suspended()) return;
+  if (!deciding() || committing || suspended()) return;
   const choice = game.choices.find(c => c.id === id);
-  // the camera holds while choosing (the choices stand beside people); only the face answers
-  if (choice) weighTimer = window.setTimeout(() => film.consider({...considerFor(game.node,choice,game.state), stay:true}),150);
+  // the camera turns to what this one costs; the words stay where they are (ui.js)
+  if (choice) weighTimer = window.setTimeout(() => {
+    screen.querySelector('.dilemma')?.setAttribute('data-weighing', id);
+    film.consider(costOf(game.node,choice,game.state));
+  },220);
 }
-let stamped = {key:'', at:0};
+let stamped = {key:'', at:0}, aim = {text:'', at:0}, touched = '';
 function header() {
   const {node} = game;
-  if (view === 'title') { hud.innerHTML = ''; return; }
-  // where and when: said once as the place changes, then the picture is left alone
+  if (view === 'title' || view === 'chapter') { hud.innerHTML = ''; return; }
+  const seconds = at => (performance.now() - at) / 1000;
+  // where: said once as the place changes. When: always there.
   const key = node.place + node.time;
   if (key !== stamped.key) stamped = {key, at:performance.now()};
-  const age = (performance.now() - stamped.at) / 1000;
-  hud.innerHTML = `${age < 7 ? `<p class="stamp" style="animation-delay:-${age.toFixed(2)}s"><span>${node.place}</span><time>${node.time}</time></p>` : ''}
+  // what she is trying to do, until the player's first move in a scene; new words light up
+  // (the walk on the quay says its own)
+  const goal = !game.ended && view !== 'walk' && view !== 'kept' && node.goal || '';
+  if (goal && goal !== aim.text) aim = {text:goal, at:performance.now()};
+  const age = seconds(stamped.at), fresh = seconds(aim.at);
+  hud.innerHTML = `<div class="where">
+      <p class="stamp">${age < 7 ? `<span style="animation-delay:-${age.toFixed(2)}s">${node.place}</span>` : ''}<time>${node.time}</time></p>
+      ${goal && touched !== node.id ? `<p class="goal${fresh < 2.6 ? ' new' : ''}" style="animation-delay:-${fresh.toFixed(2)}s">${goal}</p>` : ''}
+    </div>
     <button class="pause-mark" data-do="pause" title="Pause (Esc)" aria-label="Pause (Esc)"><i></i><i></i></button>`;
+}
+// The night's branching so far, at the end of a chapter: what was taken, what was not, and a way back.
+function chapterEnd(finished) {
+  clearView();
+  screenMode('chapter');
+  header();
+  echo.classList.remove('visible');
+  film.setPaused(true);
+  sound.cue('open');
+  const token = renderCount;
+  const onward = () => { if (token === renderCount) render(true); };
+  const dispose = mountChart(screen, {nodes, chapters, sound, finished, history:game.history, discoveries:game.discoveries,
+    completedDecisions:game.completedDecisions, summaryForNode:id => completedSummary(game,id),
+    onClose:onward, onReturnToStory:onward, onReplay:replay});
+  interaction = {destroy:dispose, setPaused() {}, key() {}};
 }
 function menuItem(id, text, caption = '') {
   return `<button class="menu-item" data-do="${id}"><span class="selector"></span><span>${text}${caption ? `<small>${caption}</small>` : ''}</span></button>`;
@@ -343,9 +371,13 @@ function take(choiceId) {
   const commit = () => {
     if (suspended()) { committing = window.setTimeout(commit,200); return; }
     committing = 0;
+    const chapter = game.node.chapter, did = consequence(game.node,choice);
     game.choose(choiceId);
     save();
+    // the last chapter runs straight into its ending, which has its own way back
+    if (game.node.chapter > chapter && chapter < 6) { chapterEnd(chapter); return; }
     render(true);
+    feedback(did);
   };
   // Decided. Stay on their face, in silence, before the film moves on.
   if (view === 'choices' && !choice.timeout && app.dataset.film === 'set') {
@@ -353,7 +385,7 @@ function take(choiceId) {
     voice.stop();
     cancelAnimationFrame(frame);
     clock = null;
-    film.consider(considerFor(game.node,choice,game.state));
+    film.consider(costOf(game.node,choice,game.state));
     screen.querySelector('.dilemma')?.classList.add('decided');
     screen.querySelector(`[data-choice="${choice.id}"]`)?.classList.add('chosen');
     committing = window.setTimeout(commit,1200);
@@ -441,7 +473,7 @@ function decision(art) {
     <p class="decision-line">${who ? `<span class="speaker" style="color:${speakerColour(who)}">${who}</span>` : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
     <div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
       <span class="number">${i+1}</span>
-      <span class="option"><strong>${c.label}</strong>${c.hint ? `<small>${c.hint}</small>` : ''}</span></button>`).join('')}</div></section>`;
+      <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div></section>`;
   // Some choices are held, let go or tapped (hold.js). The clock waits while a hand is on one.
   for (const c of choices.filter(c => c.hold)) {
     holds.push(bindHold(screen.querySelector(`[data-choice="${c.id}"]`), c, {
@@ -758,7 +790,8 @@ function options(section = 'settings') {
 function pauseMenu(focus = 'resume') {
   const limits = {normal:'On', long:'Double', off:'Off'}[prefs.timers];
   panelTemplate('Paused', `<div class="pause-line"><p>${game.node.ending && !game.ended ? 'Afterlight' : game.node.title}</p>
-    <span>${chapters[game.node.chapter]} · ${game.node.place} · ${game.node.time}</span></div>
+    <span>${chapters[game.node.chapter]} · ${game.node.place} · ${game.node.time}</span>
+    ${game.node.goal && !game.ended ? `<strong>${game.node.goal}</strong>` : ''}</div>
     <nav>${menuItem('resume','Resume')}${menuItem('save','Save',unsaved ? 'This device is blocking saves' : 'Also saved after every line')}
     ${menuItem('chart','Chapters')}${menuItem('notes','Field notes')}${menuItem('audio','Sound')}${menuItem('subtitles','Subtitles')}
     ${menuItem('limits','Time limits: ' + limits)}${menuItem('controls','Controls')}${menuItem('home','Main menu')}</nav>`);
@@ -913,10 +946,19 @@ overlay.addEventListener('input',e => {
   applyOptions(true);
   header();
 });
-for (const type of ['pointerover','focusin']) screen.addEventListener(type, event => {
-  const answer = /** @type {HTMLElement} */ (event.target).closest('.answer');
-  if (answer instanceof HTMLElement && answer.dataset.choice) weigh(answer.dataset.choice);
+// A pointer has to move onto a choice: one that appears under a resting mouse turns nothing.
+for (const type of ['pointermove','focusin']) screen.addEventListener(type, event => {
+  const id = /** @type {HTMLElement} */ (event.target).closest('.answer')?.getAttribute('data-choice');
+  if (id && (type === 'focusin' || screen.querySelector('.dilemma')?.getAttribute('data-weighing') !== id)) weigh(id);
 });
+// The player's first move puts the goal away until the next scene.
+for (const type of ['pointerdown','keydown']) window.addEventListener(type, event => {
+  if (view === 'title' || view === 'walk' || view === 'chapter' || panel || modal.open ||
+      /** @type {Element} */ (event.target).closest?.('#hud') ||
+      ['Escape','Tab','Shift','Control','Alt','Meta','n','c','f'].includes(/** @type {KeyboardEvent} */ (event).key)) return;
+  touched = game.node.id;
+  hud.querySelector('.goal')?.classList.add('gone');
+},true);
 document.addEventListener('pointerover', event => {
   const target = /** @type {HTMLElement} */ (event.target);
   const b = target.closest('.menu-item,.tool,.answer,.action,.object,.text-link');

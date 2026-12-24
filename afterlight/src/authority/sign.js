@@ -25,13 +25,13 @@ export function createSigning(scene,options) {
   ui.className='authority-ui';
   ui.setAttribute('aria-label','The authority key');
   ui.innerHTML=`<div class="auth-survey">
-    <div class="eyebrow">Office of Works &nbsp; / &nbsp; 04</div>
+    <div class="eyebrow">Director Voss’s office</div>
     <h2>Whose name<br> goes on the order?</h2>
     <div class="auth-choices">
       <button data-choice="sign" class="answer" aria-keyshortcuts="1">
         <span class="number"><span>1</span></span><span class="option"><strong>Pick up the pen</strong><small>Read the tag before you sign.</small></span>${icon('chevron')}</button>
       <button data-choice="refuse" class="answer" aria-keyshortcuts="2">
-        <span class="number"><span>2</span></span><span class="option"><strong>Leave the key</strong><small>Works will answer for tonight.</small></span>${icon('chevron')}</button>
+        <span class="number"><span>2</span></span><span class="option"><strong>Leave the key</strong><small>The city answers for tonight, not you.</small></span>${icon('chevron')}</button>
     </div></div>
     <div class="auth-toolbar">
       <button class="text-link" data-put-back>${icon('back')} Put it back</button>

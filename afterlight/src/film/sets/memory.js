@@ -6,6 +6,7 @@ import { mist } from './quay.js';
 import { createCity } from './city.js';
 import { addFronts } from './street.js';
 import { makeClockFace } from './clock.js';
+import { inHand, redPencil } from './signs.js';
 
 const { box, cyl, rod, tube, V } = L;
 const PI = Math.PI;
@@ -191,8 +192,8 @@ export default async function memory(kit) {
   lampBatch.build(group);
   const practicals = [high, side];
 
-  group.add(new T.HemisphereLight(0x35707c, 0x2e261e, 2.3));
-  const back = new T.DirectionalLight(0x6fb0c4, .75);
+  group.add(new T.HemisphereLight(0x35707c, 0x2e261e, .3));
+  const back = new T.DirectionalLight(0x6fb0c4, .25);
   back.position.set(4, 5, -3);
   group.add(back);
   const key = L.createSpotKey({ color: 0xffc084, intensity: 130, distance: 12, angle: .6 });
@@ -251,12 +252,17 @@ export default async function memory(kit) {
   const haze = mist(kit, { time, lamps: lampSet, fog, y: .5, rects: [[-5, 5, -4.4, -1.6]], density: .24 });
   group.add(water, rain, splashes, haze);
 
+  // her red pencil is in her fingers all night
+  const pencil = redPencil(kit.own);
+  group.add(pencil);
+  const holdPencil = inHand(pencil, 'oda');
+
   let since = null, held = null, pulled = 0, swing = 0, extra = 0;
   return {
     group, fog, time, practicals,
     background: new T.Color(0x02090c),
     exposure: 1.1,
-    envIntensity: .6,
+    envIntensity: .3,
     envAt: [0, 1.5, .5],
     mirrors: [mirror],
     light() {}, // nine years ago: its hour never changes
@@ -269,6 +275,7 @@ export default async function memory(kit) {
     hold: angle => { held = angle; }, // a close shot through the spokes stops them clear of the face
     hide: [water, rain, splashes, haze, ...shafts],
     tick(t) {
+      holdPencil(group.parent);
       since ??= t;
       const level = Math.min(1.3, Math.min(.52, .06 + (t - since) * .018) + extra);
       water.position.y = level + .02 * Math.sin(t * 1.7);
@@ -325,10 +332,20 @@ function gateBoard() {
   g.fillStyle = '#6d6a4c'; g.beginPath(); g.moveTo(250, 290); g.quadraticCurveTo(440, 90, 620, 150); g.lineTo(620, 290); g.fill();
   g.fillStyle = '#efe9d6'; g.fillRect(455, 90, 110, 80);
   g.fillStyle = '#b3231a'; g.fillRect(498, 100, 24, 60); g.fillRect(480, 118, 60, 24);
-  g.fillStyle = '#1d1a16'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center';
-  g.fillText('OPEN', 252, 345);
-  g.font = '600 34px Georgia, serif';
-  g.fillText('SEA GATE', 165, 60);
+  g.fillStyle = '#1d1a16'; g.font = '900 54px Georgia, serif'; g.textAlign = 'center';
+  g.fillText('OPEN', 262, 338);
+  g.font = '700 30px Georgia, serif';
+  g.fillText('SEA GATE', 96, 60);
+  g.fillText('OUR STREET', 500, 428);
+  g.fillText('THE HILL', 510, 262);
+  g.font = '700 38px Georgia, serif';
+  g.fillText('OPEN = WATER TO OUR STREET', 400, 40, 420);
+  g.fillText('NOT THE HILL', 400, 78, 420);
+  // nine years of spray
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(${i % 3 ? '80,62,40' : '40,52,50'},${.08 + (i * 37 % 19) / 100})`;
+    g.fillRect(i * 263 % 620, i * i * 89 % 440, 1 + i % 4, 1 + i % 3);
+  }
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 8;

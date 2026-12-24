@@ -202,7 +202,7 @@ function roomInterior(room,world,art,high) {
   }
 }
 
-function counter(b,world,art,random,high) {
+function counter(b,world,art) {
   const f=world.frame(b.x,b.z)
   const club = b.room==='bar'
   const metro = b.room==='metro'
@@ -237,7 +237,7 @@ export function buildRooms(world,art,random,high,scene) {
       const room = rooms.find(s => s.id===b.room)
       walls(b,world.frame,(f,w) => wallSection(f,w,b,room,art,random,high))
     }
-    if (b.kind==='counter') counter(b,world,art,random,high)
+    if (b.kind==='counter') counter(b,world,art)
   }
   for (const room of rooms) {
     roomSigns(room,world,art)

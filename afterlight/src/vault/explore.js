@@ -28,7 +28,7 @@ const evidence = [
     title: 'A hand like mine',
     imprint: 'ODA VENN  /  RETURNED  /  YEAR ONE',
     text: 'The pink copy. Two sharp folds. According to this, you signed for your mother’s light eight years ago.',
-    detail: 'Someone has dragged the M from right to left to copy your left-handed scrawl. Close. But you always put Venn first.',
+    detail: 'Someone has dragged the M from right to left to copy your left-handed scrawl. Close. But you sign surname first: Venn, M.',
     take: 'Take the receipt',
   },
 ];
@@ -453,7 +453,7 @@ export function createExploration(scene, { camera, renderer, quality, container,
       <div class="vault-dock">
         <div class="vault-status">
           <div class="eyebrow" role="status"></div>
-          <h2>Find something to show Ines.</h2>
+          <h2>Find something to show Voss.</h2>
           <p class="vault-guide">${keyHint('WASD')} Walk <i></i> Drag to look <i></i> ${keyHint('E')} Inspect</p>
         </div>
         <nav aria-label="Go directly to a shelf or the office">
@@ -490,7 +490,7 @@ export function createExploration(scene, { camera, renderer, quality, container,
       hud.querySelector('.vault-status .eyebrow').textContent = seen.size + ' / 3 inspected';
       hud.querySelector('.vault-status h2').textContent = carried < 3
         ? 'Carrying ' + evidence[carried].object
-        : seen.size===3 ? 'Choose what to take to Ines.' : 'Find something to show Ines.';
+        : seen.size===3 ? 'Choose what to take to Voss.' : 'Find something to show Voss.';
       for (let i=0; i<3; i++) {
         for (const el of [pins[i],jumps[i]]) {
           el.classList.toggle('examined',seen.has(i));
@@ -546,7 +546,7 @@ export function createExploration(scene, { camera, renderer, quality, container,
   function ease(to, duration, arrive, travel = true) {
     if (travel) {
       setMode('travel');
-      progress.textContent = active===3 ? 'Office of Works' : active<0 ? 'Municipal vault' : evidence[active].shelf;
+      progress.textContent = active===3 ? 'Director Voss’s office' : active<0 ? 'Municipal vault' : evidence[active].shelf;
     }
     trip = { from:{...view}, to, time:0, duration, arrive };
     if (!motion) finishTrip();
@@ -599,8 +599,8 @@ export function createExploration(scene, { camera, renderer, quality, container,
     setMode('exit');
     sound.cue('door');
     panel.innerHTML = `
-      <div class="eyebrow">Office of Works</div>
-      <h2 id="vault-heading" tabindex="-1">What will you show Ines?</h2>
+      <div class="eyebrow">Director Voss’s office</div>
+      <h2 id="vault-heading" tabindex="-1">What will you show Voss?</h2>
       <p>${seen.size ? 'You can take one piece of evidence.' : 'You haven’t examined any of the shelves yet.'}</p>
       <div class="vault-evidence" role="group" aria-label="Evidence to carry">
         ${targets.map((item,i) => `<button data-select="${i}" data-ready="${seen.has(i)||i===3}" aria-pressed="${carried===i}">
@@ -609,7 +609,7 @@ export function createExploration(scene, { camera, renderer, quality, container,
         </button>`).join('')}
       </div>
       <div class="vault-actions">
-        <button data-action="commit" class="vault-primary">${keyHint('E')} Go to Ines ${icon('arrow')}</button>
+        <button data-action="commit" class="vault-primary">${keyHint('E')} Go to Voss ${icon('arrow')}</button>
         <button data-action="back" class="vault-back">${icon('back')} Keep looking</button>
       </div>`;
     panel.scrollTop = 0;

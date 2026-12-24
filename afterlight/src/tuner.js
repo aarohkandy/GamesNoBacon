@@ -78,7 +78,7 @@ function dialMarkup() {
 function tunerMarkup(timed) {
   return `<div class="at-instrument">
     <header>
-      <div><div class="at-label">Quince &nbsp; / &nbsp; Shortwave</div><h2>Call the fleet</h2></div>
+      <div><div class="at-label">Sil’s boat &nbsp; / &nbsp; Shortwave</div><h2>Call the fleet</h2></div>
       ${timed ? `<div class="at-clock" role="timer" aria-label="Seconds remaining"><svg viewBox="0 0 46 46" aria-hidden="true">
         <circle cx="23" cy="23" r="21"/><circle class="at-countdown" cx="23" cy="23" r="21" pathLength="1" stroke-dasharray="1"/>
         </svg><span></span></div>` : ''}

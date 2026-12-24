@@ -31,6 +31,7 @@
     <symbol id="i-tide" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 5h7l4 4 4-4h7L12 15zM2 13l10 5 10-5-10 10z"/></symbol>
   </svg>
   <canvas id="game" aria-label="Parallax tactical arena"></canvas>
+  <img id="title-still" src="/title.jpg" alt="">
   <main id="menu" class="surface">
     <section id="lobby">
       <header class="brand">
@@ -50,8 +51,8 @@
         <p class="tagline" id="match-kicker" hidden>Five against five. First to five rounds.</p>
       </header>
       <nav id="title-menu" class="list" aria-label="Main menu">
-        <button type="button" id="carry" disabled><span id="carry-label">Carry it home</span><small>With your own hands. The camera stays on this computer.</small></button>
-        <button type="button" id="carry-mouse" disabled><span>Play with mouse</span></button>
+        <button type="button" id="carry" disabled><span id="carry-label">Play with your hands</span><small>Uses your webcam. The picture stays on this computer.</small></button>
+        <button type="button" id="carry-mouse" disabled><span id="mouse-label">Play with the mouse</span></button>
         <button type="button" id="places-button" hidden><span>Places</span><small id="windows-lit"></small></button>
         <button type="button" id="versus" hidden><span>Five against five</span></button>
         <button type="button" id="settings-button" data-open="settings"><span>Settings</span></button>
@@ -84,6 +85,7 @@
         </div>
       </section>
       <p id="menu-error" role="alert" hidden></p>
+      <div class="list"><button type="button" id="retry" hidden><span>Try again</span></button></div>
       <form id="match-form" inert hidden>
         <div class="tabs" role="group" aria-label="Match type">
           <button type="button" id="mode-solo" aria-pressed="true">Against bots</button>
@@ -121,7 +123,11 @@
         <button id="map-next" aria-label="Next arena"><svg class="icon"><use href="#i-arrow"/></svg></button>
       </div>
     </aside>
-    <div id="arena-load" role="status">Waking the district…</div>
+    <div id="arena-load" role="status">
+      <p id="load-text">Waking the district…</p>
+      <p class="late soon">Loading the people and the street. The first time takes longest.</p>
+      <p class="late never">This is taking much longer than it should. <a href="">Try again</a></p>
+    </div>
   </main>
   <section id="story" aria-label="Carry it home" hidden>
     <div id="story-dim"></div>
@@ -230,9 +236,8 @@
   </div>
   <dialog class="panel settings-panel" id="settings">
     <header><h2>Settings</h2><button class="close" data-close aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button></header>
-    <label for="quality" class="label">Graphics quality</label>
-    <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-    <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity, five against five</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
+    <label class="check"><input id="reduce-flashes" type="checkbox"><span>Reduce flashes <small>Much dimmer bursts, no frozen rain, faint afterimage</small></span></label>
+    <label class="check"><input id="subtitles" type="checkbox"><span>Subtitles <small>Iri talks you across town. Keep them on to follow the story.</small></span></label>
     <div class="adjust"><div class="row"><label for="volume" class="label">Sound volume</label><output for="volume" id="volume-text"></output></div><input id="volume" type="range" min="0" max="1" step=".01"></div>
     <div class="mix">
       <div class="adjust"><div class="row"><label for="ambience" class="label">Ambience</label><output for="ambience" id="ambience-text"></output></div><input id="ambience" type="range" min="0" max="1" step=".01"></div>
@@ -240,8 +245,9 @@
       <div class="adjust"><div class="row"><label for="voices" class="label">Voices</label><output for="voices" id="voices-text"></output></div><input id="voices" type="range" min="0" max="1" step=".01"></div>
       <div class="adjust"><div class="row"><label for="effects" class="label">Effects</label><output for="effects" id="effects-text"></output></div><input id="effects" type="range" min="0" max="1" step=".01"></div>
     </div>
-    <label class="check"><input id="reduce-flashes" type="checkbox"><span>Reduce flashes <small>Much dimmer bursts, no frozen rain, faint afterimage</small></span></label>
-    <label class="check"><input id="subtitles" type="checkbox"><span>Subtitles <small>Iri talks you across town. Keep them on to follow the story.</small></span></label>
+    <label for="quality" class="label">Graphics quality</label>
+    <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+    <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity, five against five</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
     <p class="credit">Voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited. Motion: The 100STYLE Dataset by Ian Mason (CC BY 4.0), retargeted, trimmed and looped.</p>
     <button class="primary" data-close><span>Done</span></button>
   </dialog>

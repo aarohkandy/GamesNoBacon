@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { nodes, summaries } from '../src/story/index.js';
-import { setFor, castFor, shotFor, daylight, tide } from '../src/film/shots.js';
+import { setFor, castFor, shotFor, peopleIn, daylight, tide } from '../src/film/shots.js';
 import { endings as rows, framings } from '../src/film/endings.js';
 import { moves, moveFor } from '../src/film/moves.js';
 import { makeProp } from '../src/film/props.js';
@@ -40,7 +40,7 @@ const statements = pattern => {
   if (!found) throw new Error('check-scenes: film.js no longer picks the set and cast the way ' + pattern + ' expects');
   return found[0];
 };
-const filmShot = new Function('spec', 'node', 'art', 'setFor', 'castFor', 'endings', [
+const filmShot = new Function('spec', 'node', 'art', 'setFor', 'castFor', 'endings', 'peopleIn', [
   statements(/const openingPlace = [^;]+;/),
   statements(/(?:const early =[\s\S]*?)?const row = !spec\.title[\s\S]*?const set = [^;]+;/),
   statements(/(?:const|let) cast = spec\.title [^;]+;(?:\s*if \(.*?\) cast = [^\n]+)*/),
@@ -146,7 +146,7 @@ function camera(node, state, line, art, speaker, choosing, set, cast, last, inse
 function show(node, state, line, art, speaker, choosing) {
   const spec = {title:false, pov:false, line, state};
   // row is null where film.js stages this line like any other scene, not as the ending's own picture
-  const {row, set, cast, moved} = filmShot(spec, node, art, setFor, castFor, rows);
+  const {row, set, cast, moved} = filmShot(spec, node, art, setFor, castFor, rows, peopleIn);
   if (moved || MEANT[node.id] === set) meant.add(node.id + ' ' + line);
   moments.add(node.id + ' ' + line + ' ' + set);
   if (!setIndex.has(set)) { fault(node.id, `set "${set}" is not in the sets index`, 'src/film/shots.js'); return null; }

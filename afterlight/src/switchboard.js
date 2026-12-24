@@ -58,7 +58,7 @@ function center(element, box) {
 export function mountSwitchboard(container, { sound, onChoice, choices }) {
   const root = document.createElement('section');
   root.className = 'as-root';
-  root.setAttribute('aria-label', 'Works distribution switchboard');
+  root.setAttribute('aria-label', 'City power switchboard');
   root.innerHTML = layout(choices);
   container.append(root);
   const part = name => /** @type {HTMLElement} */ (root.querySelector('.as-' + name));

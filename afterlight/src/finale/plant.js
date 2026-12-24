@@ -695,7 +695,7 @@ export function createPlant(scene, { quality = 'high', motion = true, renderer =
   const high = quality === 'high'
   const previous = { fog: scene.fog, background: scene.background }
   const shop = workshop(high)
-  const root = shop.frame('South Sump · engine room', scene)
+  const root = shop.frame('Pump house · engine room', scene)
   const m = surfaces(textureLoader, high)
   const b = shop.batch(root)
   const clock = { value: 0 }

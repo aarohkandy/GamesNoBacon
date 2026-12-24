@@ -36,8 +36,8 @@ test('each gate is three solid boxes and both faces of every one read solid', ()
       for (const side of [1, -1]) {
         const face = b.z + side * b.d / 2
         let holes = 0, deep = 0, rays = 0
-        for (let x = b.x - b.w / 2 + .04; x < b.x + b.w / 2 - .02; x += .08) {
-          for (let y = .04; y < b.h - .08; y += .08) {
+        for (let x = b.x - b.w / 2 + .02; x < b.x + b.w / 2 - .02; x += .04) {
+          for (let y = .03; y < b.h - .02; y += .04) {
             ray.set(new THREE.Vector3(x, y, face + side), new THREE.Vector3(0, 0, -side))
             const hit = ray.intersectObject(group, true)[0]
             rays++

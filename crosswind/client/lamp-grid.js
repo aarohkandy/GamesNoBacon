@@ -7,7 +7,7 @@ const CELL = 3, PER_CELL = 8, WIDTH = 16
 const ORIGIN = -37.5, SIDE = 25
 
 /** @typedef {{ x:number, y:number, z:number, color:number[], dir?:number[], inner?:number, outer?:number,
- *  radius?:number, soft?:number, level?:number }} Lamp */
+ *  radius?:number, soft?:number, level?:number, sweep?:number }} Lamp */
 
 export const roomAt = (rooms, x, z) => rooms.findIndex(r => Math.abs(x - r.x) < r.w / 2 - .08 && Math.abs(z - r.z) < r.d / 2 - .08) + 1
 
@@ -20,13 +20,15 @@ export function assignCells(lights, rooms, seen) {
     const points = []
     for (const fx of [.05, .5, .95]) for (const fz of [.05, .5, .95]) points.push([x0 + fx * CELL, z0 + fz * CELL])
     lights.forEach((l, i) => {
-      const dx = Math.max(x0 - l.x, 0, l.x - x0 - CELL), dz = Math.max(z0 - l.z, 0, l.z - z0 - CELL)
+      // A lamp that rides along x (the tram) belongs to every cell on its way.
+      const sweep = l.sweep ?? 0
+      const dx = Math.max(x0 - l.x - sweep, 0, l.x - x0 - CELL), dz = Math.max(z0 - l.z, 0, l.z - z0 - CELL)
       const radius = l.radius ?? 8, d2 = dx * dx + dz * dz
       if (d2 >= radius * radius) return
       const home = homes[i]
       const inside = points.filter(([x, z]) => roomAt(rooms, x, z) === home)
       if (!inside.length) return
-      if (d2 > 0 && !inside.some(([x, z]) => seen(l.x, l.z, x, z, l.y, 1.4) || seen(l.x, l.z, x, z, l.y, .05))) return
+      if (!sweep && d2 > 0 && !inside.some(([x, z]) => seen(l.x, l.z, x, z, l.y, 1.4) || seen(l.x, l.z, x, z, l.y, .05))) return
       const power = l.color[0] + l.color[1] + l.color[2]
       found.push([power / (d2 + l.y * l.y * .25 + 1.5) * (1 - d2 / (radius * radius)), i])
     })
@@ -99,6 +101,12 @@ export function lampGrid(lights, rooms, seen) {
   return {
     uniforms, header, code, dropped, count: lights.length,
     // How brightly lamp i burns now, 0 for out. Cheap to call every frame.
+    move(i, x, y, z) {
+      const k = base4 + i * 16
+      if (data[k] === Math.fround(x)) return
+      data.set([x, y, z], k)
+      texture.needsUpdate = true
+    },
     level(i, value) {
       const k = base4 + i * 16 + 14, v = Math.fround(value)
       if (data[k] === v) return

@@ -35,8 +35,8 @@ const arrival = [
     ['Teo', s => archiveBeat('pump-entry', s), s => archiveFrame('pump-entry', s)],
     ['Teo', s => sealed(s) ? 'Can I hold her? I won’t break the seal.' : 'You got to see her. Can I at least hold her lantern?', 'teo'],
   ], [
-    action('hands', 'Put the lantern in his hands', { bond: { teo: 1 }, set: { teoCarries: true } }),
-    action('strap', 'Keep it buttoned in your coat', { bond: { teo: -1 }, set: { teoCarries: false } }),
+    action('hands', 'Put the lantern in his hands', { bond: { teo: 1 }, set: { teoCarries: true }, hint: 'Share her. He will trust you more.' }),
+    action('strap', 'Keep it buttoned in your coat', { bond: { teo: -1 }, set: { teoCarries: false }, hint: 'Keep her safe. He will feel shut out.' }),
   ], { stage: [
     'open | medium:teo | teo: hang-mug-on-gauge, nervous, >gauge | tea spills each time the needle jumps',
     '1 | wide:gate | teo: hold-gate-open-with-boot, tired, >stairs',
@@ -316,23 +316,25 @@ const wheel = [
   scene('wheel', 'The fourth tooth', '01:39', drum, 'pump-wheel', 'machine', [
     ['Teo', 'She’d count under her breath. One, two, three, kick. Four always stuck.', 'teo'],
     ['Mara', 'You used to say it in your sleep.'],
+    ['Teo', 'Stuck again. Someone goes under, or we find her marks, or Sil pulls.'],
   ], [
-    action('pit', 'Go below with Teo'),
-    action('marks', 'Look for Mum’s timing marks'),
-    action('hawser', 'Ask Sil to tow it free'),
+    action('pit', 'Go below with Teo', { hint: 'Quickest. You both go into the water.' }),
+    action('marks', 'Look for Mum’s timing marks', { hint: 'Stays dry, if you read her right.' }),
+    action('hawser', 'Ask Sil to tow it free', { hint: 'Keeps Teo dry. It may cost Sil her boat.' }),
   ], {
     writing: ['FLYWHEEL: red pencil marks under old paint'],
     stage: [
       'open | crane:wheel | the old iron wheel lifts out of its pit, salt on its teeth',
       '0 | cu:teo | teo: count-on-fingers, warm, >wheel',
       '1 | two:teo:mara | teo: take-off-boots, worry, >mara ; mara: crack-the-inlet, worry, >wheel | one two three, the wheel stops dead on four; the sea keeps coming',
+      '2 | insert:wheel | teo: point-at-stuck-spoke, worry, >wheel | on: the fourth tooth jams; the whole wheel shudders and stays',
     ],
   }),
 
   scene('pit', 'Under the wheel', '01:45', 'Wheel pit', 'pump', 'tension', [
     ['Mara', 'These were yours.', 'mara'],
     ['Teo', 'She sat me on that beam while she worked. I hated wet socks.'],
-    ['Mara', 'She always said you’d live longer if you couldn’t swim.'],
+    ['Mara', 'Mum always said an awful swimmer lives longer.'],
     ['Teo', 'I know. The city never lets a good swimmer leave the pumps.', 'teo'],
   ], [action('breath', 'Climb out along the beam')], { stage: [
     '0 | insert:sandals | mara: lift-tiny-blue-sandals-buckled, grief, >sandals',
@@ -422,7 +424,7 @@ const wheel = [
 
 const vaultEndings = [
   end('ninety', 'Ninety seconds of daylight', '02:00', 'Starter room', 'light', 'hush', [
-    ['Teo', 'Every pump on the river. She lit every single one.'],
+    ['Teo', 'She lit every pump. Our street’s dry, and so’s the hill.'],
     ['Teo', 'I thought we might get one word.', 'teo'],
     ['Mara', s => s.flags.ledger ? 'We have her name on paper. We start there.' : 'When she was cross she’d get our names the wrong way round.'],
   ], {
@@ -431,12 +433,12 @@ const vaultEndings = [
       'open | wide:room | the cup takes her light; 90 s of white light on every screw',
       '0 | two:teo:mara | teo: watch-gauges-rise, warm, >gauges ; mara: unstrap-empty-brass, grief, >brass',
       '1 | cu:teo | teo: hand-over-mouth, grief, >brass',
-      '2 | dawn:street | both walk dry streets at daybreak; mara: hold-his-arm, warm, >teo',
+      '2 | dawn:street | both walk dry streets at daybreak ; mara: hold-his-arm, warm, >teo',
     ],
   }),
 
   end('palm', 'A print in brass', '05:32', 'City infirmary', 'mara', 'grief', [
-    ['Teo', 'They want to shake your hand. I told them come back in April.', 'teo'],
+    ['Teo', 'Street’s dry, hill’s dry. They all want your hand. I said April.', 'teo'],
     ['Mara', 'It’s my winding hand. I’ll learn the left.'],
     ['Mum', 'My children are down there.', 'light'],
   ], {
@@ -453,7 +455,7 @@ const vaultEndings = [
     ['Girl', 'He used to do my buttons up wrong. I want to see him do it.'],
     ['Mara', 'I knew someone would come. I did it anyway.', 'mara'],
     ['Girl', 'Then tell me what it lit.'],
-    ['Mara', 'Your school. The water stopped at the steps.'],
+    ['Mara', 'Your school. It stopped at the steps. Street and hill stayed dry.'],
   ], {
     writing: ['CUFF: the same laundry mark as the tag'],
     stage: [
@@ -466,7 +468,7 @@ const vaultEndings = [
   }),
 
   end('lots', 'Every sixth window', '05:48', 'The hill', 'dawn', 'warm', [
-    ['Mara', 'Black cloth in every sixth window. The mayor’s too.', 'mara'],
+    ['Mara', 'Street and hill both dry. Black cloth in every sixth window.', 'mara'],
     ['Voss', 'They’ve taken my office. I’ll want my key for the walk down.', 'ines'],
     ['Old man', 'Who gave the order for my wife’s light?'],
     ['Mara', 'I did. Get a chair. She’ll tell you about the first one.', 'mara'],
@@ -481,7 +483,7 @@ const vaultEndings = [
   }),
 
   end('jam', 'A pennyweight', '03:16', 'Sorting floor', 'pump', 'grief', [
-    ['Teo', 'It caught. Lead in the contacts. The whole vault’s burning.'],
+    ['Teo', 'It caught. The vault burned. Our street’s under. The hill’s fine.'],
     ['Teo', 'There was a boy on Temple Street. I took his coin this morning.'],
     ['Mara', 'Then we’ll row there. Every street, till we find him.'],
   ], {
@@ -495,7 +497,7 @@ const vaultEndings = [
   }),
 
   end('street', 'Street of empty hooks', '06:40', 'Our street', 'market', 'hush', [
-    ['Teo', 'Every house on your round is dry. And you’re delivering hooks.', 'teo'],
+    ['Teo', 'Hill’s dry, so’s our street. And you’re delivering hooks.', 'teo'],
     ['Teo', 'You could let somebody else do it.'],
     ['Mara', 'Somebody else would push them through the letterbox.'],
     ['Old man', 'Come in, love. Leave your coat on the peg.'],
@@ -510,7 +512,7 @@ const vaultEndings = [
   }),
 
   end('ledge', 'Seven places set', '04:02', 'Salt pier', 'ferry', 'warm', [
-    ['Fishwife', 'Only enough for seven. You’ll have to share.'],
+    ['Fishwife', 'Street’s dry, hill’s dry. Supper’s only for seven. You’ll share.'],
     ['Teo', 'I shut my eyes when you said jump. Don’t know why that helped.', 'teo'],
     ['Mara', 'You always did. On the high board too.'],
   ], {
@@ -525,7 +527,7 @@ const vaultEndings = [
 
   end('seven', 'Eight plates', '05:10', 'Salt pier', 'grief', 'grief', [
     ['Mara', 'They spelled his name wrong on the list. Twice.'],
-    ['Fishwife', 'Eight plates this year. Here. That spoon’s yours.'],
+    ['Fishwife', 'Street and hill dry, thanks to him. Eight plates. Your spoon.'],
     ['Fishwife', 'Sit as long as you like. Nobody’s taking this table.'],
   ], {
     writing: ['PUBLIC LIST OF THE DEAD: one name, T. VENN, the spelling crossed out'],
@@ -539,8 +541,8 @@ const vaultEndings = [
 
   end('stew', 'A very large pot', '06:05', 'Salt pier', 'storm', 'rain', [
     ['Teo', 'You stopped the pumps. For me.', 'teo'],
-    ['Mara', 'The old street’s gone. I could smell the bakery flour go.'],
-    ['Fishwife', 'A hundred people and no kitchens. I’ve got a very large pot.'],
+    ['Mara', 'Our street went under at two. I smelled the bakery flour go.'],
+    ['Fishwife', 'Hill’s dry, lot of good to us. I’ve got a very large pot.'],
   ], {
     writing: ['CHALKBOARD: SECOND SITTING'],
     stage: [
@@ -555,6 +557,7 @@ const vaultEndings = [
 const gardenEndings = [
   end('porter', 'One hundred and ten', '02:35', 'Palm house roof', 'pump-garden', 'warm', [
     ['Porter', 'Hundred and ten. Counted twice. One more than I started with.'],
+    ['Voss', 'Their street’s dry. The hill garden took all of it.', 'ines'],
     ['Voss', 'Put the little one on the phone, love.', 'ines'],
     ['Girl', 'I didn’t have a bed ticket. I came in under his coat.'],
   ], {
@@ -563,12 +566,13 @@ const gardenEndings = [
       'open | crane:palms | three cages rise through the palms as the sea lays the trees flat; our street stays dry',
       '0 | medium:porter | porter: chalk-count-again, tired, >children',
       '1 | insert:phone | voss: hold-phone-close, grief, >phone',
-      '2 | cu:girl | porter: give-her-one-coin, warm, >girl ; girl: hold-coin, warm, >porter',
+      '2 | insert:phone | voss: hold-phone-close, grief, >phone',
+      '3 | cu:girl | porter: give-her-one-coin, warm, >girl ; girl: hold-coin, warm, >porter',
     ],
   }),
 
   end('first', 'The first cage', '03:04', 'Palm house', 'pump-garden', 'grief', [
-    ['Porter', 'Only the children’s cage went up. The others never moved.'],
+    ['Porter', 'Street’s dry. Up on the hill, only the children’s cage got out.'],
     ['Porter', 'I can see them up there. Tell them I went home, will you?'],
     ['Mara', 'I know your name. I’m going to tell them your name.', 'mara'],
   ], {
@@ -581,7 +585,7 @@ const gardenEndings = [
   }),
 
   end('cellar', 'The high road home', '05:58', 'Hill houses', 'dawn', 'grief', [
-    ['Teo', 'I always wanted to see where that pipe went.', 'teo'],
+    ['Teo', 'Our street’s full, the hill’s dry. So this is that pipe.', 'teo'],
     ['Boy', 'You came out from under my bed. You can have half my blanket.'],
     ['Porter', 'A thousand new lodgers. Who’s on the night door?'],
     ['Mara', 'Me. Yes, you can keep the dog. Bring him in.', 'mara'],
@@ -598,7 +602,7 @@ const gardenEndings = [
   end('scales', 'The green eye', '05:23', 'Fish stairs', 'market', 'dawn', [
     ['Teo', 'Found something you’ll want.', 'teo'],
     ['Mara', 'The fish’s eye. Dad’s slow swimmer.'],
-    ['Teo', 'Nobody drowned. We just haven’t any winter food.'],
+    ['Teo', 'Street and hill dry. Nobody drowned. We’ve just no winter food.'],
   ], {
     writing: ['SIGN: RATION OFFICE, a green glass eye set in the door at a child’s height'],
     stage: [
@@ -610,7 +614,7 @@ const gardenEndings = [
   }),
 
   end('ice', 'The men on the ice', '04:43', 'Fish stairs', 'storm', 'grief', [
-    ['Teo', 'All six kids are up the hill. The men who passed them up aren’t.'],
+    ['Teo', 'Street drained, hill’s dry. Six kids safe. The men under them aren’t.'],
     ['Teo', 'Ask the council who opens the market tomorrow.', 'teo'],
     ['Mara', 'I’ll read the names until the clerk runs out of paper.'],
   ], {
@@ -623,6 +627,7 @@ const gardenEndings = [
   }),
 
   end('bones', 'Kin to everyone', '07:12', 'Burial steps', 'grief', 'hush', [
+    ['Mara', 'Street’s dry. So’s the hill. The sea took the graves instead.'],
     ['Teo', 'How will we know which bits are ours?'],
     ['Mara', 'We won’t.'],
     ['Teo', 'One long grave, then. Everyone’s.', 'teo'],
@@ -630,13 +635,15 @@ const gardenEndings = [
     writing: ['NEW STONE: ALL OUR PEOPLE'],
     stage: [
       'open | wide:hill | the stone steps split along the mortar; a hundred years pour into the harbour; market and garden spared',
-      '0 | two:teo:mara | families: carry-sieves-and-pillowcases, grief, >mud',
-      '1 | cu:mara | mara: kneel-and-sift, grief, >mud',
-      '2 | crane:hill | they dig one long grave on the bare hill',
+      '0 | wide:hill | mara: kneel-and-sift, grief, >mud',
+      '1 | two:teo:mara | families: carry-sieves-and-pillowcases, grief, >mud',
+      '2 | cu:mara | mara: kneel-and-sift, grief, >mud',
+      '3 | crane:hill | they dig one long grave on the bare hill',
     ],
   }),
 
   end('waltz', 'The long way to the altar', '03:30', 'Reed beds', 'ferry', 'warm', [
+    ['Sil', 'Reeds took the lot. Street’s dry, hill’s dry.', 'sil'],
     ['Sil', 'They’re asking if we’ll keep going. His mother’s on the other side.', 'sil'],
     ['Teo', 'Bakery by the bridge wants me. Four in the morning. Dry feet.'],
     ['Mara', 'You said yes?'],
@@ -645,9 +652,10 @@ const gardenEndings = [
     writing: ['BAKERY CARD: HELP WANTED, struck through: TAKEN'],
     stage: [
       'open | crane:bridge | little boats turn the bridge so gently the wedding dances round with it; sea spreads over the reeds',
-      '0 | medium:sil | sil: cast-off-again, warm, >bride',
-      '1 | two:teo:mara | teo: eat-bread-roll, warm, >mara',
-      '2 | cu:mara | mara: laugh, warm, >teo',
+      '0 | medium:sil | sil: point-at-the-reeds, warm, >mara',
+      '1 | medium:sil | sil: cast-off-again, warm, >bride',
+      '2 | two:teo:mara | teo: eat-bread-roll, warm, >mara',
+      '3 | cu:mara | mara: laugh, warm, >teo',
     ],
   }),
 
@@ -655,7 +663,7 @@ const gardenEndings = [
     ['Bride', 'I carried what we found of her in my dress.'],
     ['Bride', 'I’m sorry. I couldn’t get the mud out of it.'],
     ['Mara', 'Sil. You daft thing.'],
-    ['Bride', 'Everyone on the bridge got across. Every last one.'],
+    ['Bride', 'Everyone got across. Your street’s dry, and the hill. She did that.'],
   ], {
     writing: ['THE BOAT’S NAMEBOARD floating by the reeds'],
     stage: [
@@ -667,7 +675,7 @@ const gardenEndings = [
 
   end('mattresses', 'Soft landings', '04:20', 'Bridge Street', 'gate', 'rain', [
     ['Sil', 'Look. You can see straight into everyone’s life.', 'sil'],
-    ['Teo', 'Nineteen house fronts gone. Not one person.'],
+    ['Teo', 'Hill’s dry. Our street lost nineteen house fronts. Not one person.'],
     ['Old man', 'Eggs for the wedding party. Who wants eggs?'],
   ], {
     writing: ['HOUSE NUMBERS on mattresses hung out to dry'],
@@ -684,7 +692,7 @@ const wheelEndings = [
   end('socks', 'Two dry socks', '05:00', 'Outlet beach', 'dawn', 'warm', [
     ['Teo', 'Have you got my shoes?', 'teo'],
     ['Mara', 'Have my socks. Dry ones.'],
-    ['Teo', 'Didn’t burn a single light. Mum would be smug.'],
+    ['Teo', 'Street and hill dry, not one light burned. Mum’d be smug.'],
     ['Mara', 'I’ll tell them you sank like a stone.', 'mara'],
   ], {
     writing: ['STREET CLOCK: 5:00, dry pavement'],
@@ -698,7 +706,7 @@ const wheelEndings = [
 
   end('blue', 'A vacancy at the pumps', '04:50', 'Wheel pit', 'pump', 'grief', [
     ['Teo', 'Don’t let go of me. Don’t...'],
-    ['Voss', 'Do you have another strong swimmer in the family?'],
+    ['Voss', 'Street and hill are dry. Any other strong swimmers in your family?'],
     ['Mara', 'That was the last one.', 'mara'],
   ], {
     writing: ['TWO LITTLE BLUE SANDALS on the inquest table, buckled'],
@@ -711,7 +719,7 @@ const wheelEndings = [
   }),
 
   end('brake', 'Under one roof', '06:15', 'Upper station', 'storm', 'rain', [
-    ['Teo', 'That wheel cost the city a fortune.'],
+    ['Teo', 'Street’s two floors under. Hill’s dry. That wheel cost a fortune.'],
     ['Mara', 'So did you.'],
     ['Teo', 'Give us the dry side of your coat.', 'teo'],
   ], {
@@ -725,7 +733,7 @@ const wheelEndings = [
   }),
 
   end('almanac', 'The missing page', '06:23', 'Fitter’s bench', 'light', 'hush', [
-    ['Voss', 'The court says it can’t take a tide book. The ink ran on the order.', 'ines'],
+    ['Voss', 'Dry street, dry hill. But the ink ran. The court won’t take it.', 'ines'],
     ['Teo', s => sealed(s) ? 'They didn’t even break the seal.' : 'Played it three times. They all knew who it was.', 'teo'],
     ['Mara', 'The city keeps its lights all winter. And Mum keeps the blame.'],
   ], {
@@ -740,7 +748,7 @@ const wheelEndings = [
 
   end('backward', 'Salt in the taps', '03:50', 'Old tide house', 'pump', 'grief', [
     ['Teo', 'Wheel’s going backwards. It’s pushing sea into the drinking pipes.'],
-    ['Teo', 'Three weeks queueing for water. I measure it out in my mug.', 'market'],
+    ['Teo', 'Street and hill dry. And I’m queueing with a mug to drink.', 'market'],
     ['Mara', 'Two buckets a house. I know which doors need an extra knock.'],
   ], {
     writing: ['SIGN: WATER, ONE MUG PER PERSON'],
@@ -753,7 +761,7 @@ const wheelEndings = [
   }),
 
   end('winter', 'A borrowed winter', '05:33', 'Hospital quay', 'ferry', 'rain', [
-    ['Voss', 'The city setting bought nine minutes. Every patient got across.', 'ines'],
+    ['Voss', 'Every patient got across. Then your street went under. Not the hill.', 'ines'],
     ['Mara', 'And the ones down here?'],
     ['Voss', 'I’ll stay on the line while you count them.'],
   ], {
@@ -767,6 +775,7 @@ const wheelEndings = [
   }),
 
   end('eighth', 'The eighth year', '05:19', 'Tow basin', 'dawn', 'warm', [
+    ['Mara', 'Street’s dry. Hill’s dry. Sorry about your boat.'],
     ['Sil', 'I’m going to need a patch of dirt. Above the waterline.', 'sil'],
     ['Mara', 'I’ve got a roof.'],
     ['Sil', 'A roof. With a pear on it. God help me.'],
@@ -774,15 +783,16 @@ const wheelEndings = [
     writing: ['CORK TUB with the pear tree, on a roof between chimneys'],
     stage: [
       'open | wide:basin | Sil jumps; her boat tears itself apart; the wheel takes its first full turn in nine years',
-      '0 | two:sil:mara | mara: fish-roots-out-of-water, warm, >sil',
-      '1 | cu:mara | mara: almost-smile, warm, >sil',
-      '2 | wide:roof | next winter: one hard pear; they pass it back and forth standing up',
+      '0 | two:mara:sil | mara: look-at-the-wreck, warm, >sil',
+      '1 | two:sil:mara | mara: fish-roots-out-of-water, warm, >sil',
+      '2 | cu:mara | mara: almost-smile, warm, >sil',
+      '3 | wide:roof | next winter: one hard pear; they pass it back and forth standing up',
     ],
   }),
 
   end('refusal', 'Her own captain', '05:25', 'South moorings', 'ferry', 'grief', [
     ['Sil', 'You don’t get to spend my boat for me.', 'sil'],
-    ['Sil', 'Eleven trips. Last of the fitters off the roof at five.', 'sil'],
+    ['Sil', 'Street’s under, hill’s dry. Eleven trips. Last fitters off at five.', 'sil'],
     ['Sil', 'Keep your ticket. Free ride back when the water goes.'],
   ], {
     writing: ['TICKET STUB: ONE PASSENGER'],
@@ -796,7 +806,7 @@ const wheelEndings = [
 
   end('grove', 'An orchard adrift', '06:30', 'Above the pump house', 'ferry', 'hush', [
     ['Teo', 'Where are we taking them all?'],
-    ['Mara', 'Anywhere that’ll let us put the trees down.'],
+    ['Mara', 'Our street’s under. The hill’s full. Anywhere with room for trees.'],
     ['Sil', 'Up river. Kids already call it after the old city.', 'sil'],
   ], {
     writing: ['HAND-PAINTED SIGN on the new bank: the old city’s name'],

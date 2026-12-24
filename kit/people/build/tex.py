@@ -44,6 +44,30 @@ def noise(n, cells, seed):
     return np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC), np.float32) / 255
 
 
+def dots(n, seed, places, radius, strength):
+    """Soft round spots, each its own size and depth, scattered over ellipses (x, y, half width, half height, how many).
+    (Thresholded noise gave dashes, all the same size.)"""
+    rng = np.random.default_rng(seed)
+    out = np.zeros((n, n), np.float32)
+    for x, y, w, h, count in places:
+        for _ in range(count):
+            r = radius[0] * (radius[1] / radius[0]) ** (rng.random() ** 2.2) * n / 2048  # many small, a few large
+            px, py = (x + rng.normal() * w / 2) * n, (y + rng.normal() * h / 2) * n
+            m = int(r * 2) + 2
+            x0, y0 = int(px) - m, int(py) - m
+            if x0 < 0 or y0 < 0 or x0 + 2 * m >= n or y0 + 2 * m >= n:
+                continue
+            yy, xx = np.mgrid[y0:y0 + 2 * m, x0:x0 + 2 * m].astype(np.float32)
+            a, b = rng.uniform(0, 2 * np.pi), rng.uniform(1, 1.35)
+            u = (xx - px) * np.cos(a) + (yy - py) * np.sin(a)
+            v = (yy - py) * np.cos(a) - (xx - px) * np.sin(a)
+            d = np.hypot(u / b, v * b) / r * (1 + 0.08 * np.sin(np.arctan2(v, u) * 3 + a))
+            blob = np.clip((1.35 - d) / 0.8, 0, 1) * rng.uniform(*strength)
+            part = out[y0:y0 + 2 * m, x0:x0 + 2 * m]
+            np.maximum(part, blob, out=part)
+    return out
+
+
 def hsv(a):
     mx, mn = a.max(2), a.min(2)
     d = mx - mn + 1e-6
@@ -212,15 +236,19 @@ def paint_head(name, spec, head_id, d):
     col = col * (1 - crease[..., None] * np.array([0.22, 0.30, 0.32], np.float32))
     mott = noise(n, 90, 21) - 0.5
     col *= 1 + (mott * (0.07 + 0.12 * a) * skinf)[..., None]
-    if a > 0.2:  # liver spots and broken veins
-        spots = np.clip((noise(n, 260, 22) - 0.74) * 5, 0, 1) * skinf * a * face
+    if a > 0.2:  # liver spots (forehead, temples, cheekbones) and broken veins
+        k = lambda c: max(1, int(c * a))
+        spots = dots(n, len(name) * 7 + years, [(0.5, 0.205, 0.13, 0.045, k(34)),
+                     (0.365, 0.262, 0.028, 0.04, k(10)), (0.635, 0.262, 0.028, 0.04, k(10)),
+                     (0.392, 0.325, 0.036, 0.028, k(14)), (0.608, 0.325, 0.036, 0.028, k(14)),
+                     (0.5, 0.31, 0.02, 0.035, k(4))], (3, 16), (0.45, 1.0)) * skinf * a
         col = col * (1 - 0.28 * spots[..., None] * np.array([0.5, 0.9, 1.1], np.float32))
         red = np.clip((noise(n, 40, 23) - 0.5) * 2, 0, 1) * skinf * a * face
         col[..., 1] *= 1 - 0.06 * red
         col[..., 2] *= 1 - 0.05 * red
     if spec.get("freckle"):
-        zone = np.clip(1 - np.hypot((xx - 0.5) / 0.14, (yy - 0.325) / 0.075), 0, 1)
-        fr = np.clip((noise(n, 330, 24) - 0.66) * 4.5, 0, 1) * np.clip(zone * 2.5, 0, 1) * skinf * spec["freckle"]
+        fr = dots(n, len(name) * 11, [(0.5, 0.322, 0.035, 0.035, 160), (0.425, 0.33, 0.05, 0.035, 260),
+                  (0.575, 0.33, 0.05, 0.035, 260), (0.5, 0.215, 0.1, 0.04, 90)], (1.6, 5.5), (0.35, 1.0)) * skinf * spec["freckle"]
         col = col * (1 - fr[..., None] * np.array([0.12, 0.28, 0.36], np.float32))
     # skin goes a little duller and less pink than the source: dull first, wet second
     lum = col @ np.array([0.3, 0.55, 0.15], np.float32)

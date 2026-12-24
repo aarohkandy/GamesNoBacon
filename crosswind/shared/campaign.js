@@ -7,7 +7,7 @@ export const SAVE_KEY = 'crosswind.campaign'
 // side: 'attack' plays team a, 'hold' plays team b. `broken` starts that change already done.
 export const MATCHES = [
   {
-    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.3, wins: 3, gear: ['pulse', 'gust'], botWait: 8,
+    day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.4, wins: 3, gear: ['pulse', 'gust'], botWait: 8,
     before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'WE HAVE PISTOLS AND TWO GUNS FROM THE DOCKS', 'GET THE WIRE UP AT A OR B. THEN COME HOME'],
     won: ['THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS', 'YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN', 'I TOLD HER YES'],
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']

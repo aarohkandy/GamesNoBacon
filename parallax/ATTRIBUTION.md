@@ -37,6 +37,13 @@ from the IPN Hand dataset by Benitez-Garcia, Olivares-Mercado, Sanchez-Perez and
 our own rendered hands. None of the videos is shipped.
 https://gibranbenitez.github.io/IPN_Hand/ · https://creativecommons.org/licenses/by/4.0/
 
+## Effects (the throw, the gather, the arrival, what falls, lamps, the hand radio)
+`public/audio/fx/` (played by `tactical/client/sound.js`): cut from recordings of the USC Cinema / Sunset
+Editorial effects library, CC0 1.0, via archive.org (collection `usc-sound-effect-archive`): flashbulb,
+electrical discharge, gas flame and jets, flare, match, handbell, thumps, cloth, tarp, water, iron pipes, metal,
+body falls and radio static. Trimmed, filtered, layered and levelled. Every source file, its address and its
+SHA-1 are in `public/audio/fx/sources.json`; licence text in `public/audio/fx/CC0-1.0.txt`.
+
 ## People
 Every person is from the shared cast in `../kit/people`: Microsoft Rocketbox avatar library and animations,
 MIT, Copyright (c) Microsoft Corporation. Some motion is from mocap.cs.cmu.edu (database created with funding

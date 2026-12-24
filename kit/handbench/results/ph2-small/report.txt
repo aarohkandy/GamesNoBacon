@@ -1,63 +1,39 @@
 RECOGNITION RUN (slowed clock, every frame processed)
 clip                            found miss mix false  delay shield  seen still% move% shake%  lag
-face-screen-dark                 0/0     0   0     0      -      -   43%      -  10.4      -    -
-fast-bright-light                0/4     4   0     0      -      -  100%      -     -      -    -
-fast-screen-light                0/4     4   0     0      -      -   99%      -     -      -    -
-leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.1   4.8   0.18   50
-loose-window-dark                3/3     0   0     0     30      -  100%    3.7   3.9   0.41   20
-relaxed-bright-light             0/0     0   0     0      -      -   90%      -   5.2      -    -
-shieldbig-bright-dark            0/2     2   0     0      -    1/1   86%    1.1   2.7   0.06   20
-sideup-screen-light              0/4     4   0     0      -      -   83%      -     -      -    -
-slow-bright-light                0/3     3   0     0      -      -  100%      -     -      -    -
-slow-window-light                3/3     0   0     0     73      -   99%    2.6   8.5   0.61    -
-stillmove-bright-light           0/0     0   0     0      -      -  100%      -     -      -    -
-stillmove-screen-dark            0/0     0   0     0      -      -   96%    1.3   2.2   0.07   25
-toward-lamp-light                0/3     3   0     0      -      -   99%      -   5.6      -    -
+face-screen-dark                 0/0     0   0     1      -      -   41%    2.9   3.0   4.52   30
+fast-bright-light                4/4     0   0     0     57      -  100%    1.0   2.9   0.50   55
+fast-screen-light                4/4     0   0     0     24      -   99%    1.0   2.9   0.43   40
+leave-lamp-dark                  0/0     0   0     0      -      -   97%    1.3   3.3   0.30   45
+loose-window-dark                3/3     0   0     0     30      -  100%    3.7   3.9   0.40   50
+relaxed-bright-light             0/0     0   0     1      -      -   90%    2.0   2.7   0.11   25
+shieldbig-bright-dark            0/2     0   2     0      -    1/1   84%    1.1   2.1   0.07   35
+sideup-screen-light              4/4     0   0     0     43      -   83%    0.4   2.1   0.23   25
+slow-bright-light                3/3     0   0     0     73      -  100%    2.2   2.6   0.68    -
+slow-window-light                3/3     0   0     0     73      -   97%    1.8   8.1   0.55    -
+stillmove-bright-light           0/0     0   0     0      -      -   99%    1.0   2.2   0.04   25
+stillmove-screen-dark            0/0     0   0     0      -      -   96%    1.3   2.5   0.07   20
+toward-lamp-light                3/3     0   0     0     28      -   99%    1.4   3.9   0.17   70
 
   clips                  13
   shots                  26
-  found                  6
-  missed                 20
-  mixup                  0
-  false_shots            0
+  found                  24
+  missed                 0
+  mixup                  2
+  false_shots            2
   shields                1/1
   false_shields          0
-  delay_ms_median        61
-  delay_ms_p90           73.3
-  tracker_sees_pct       93.5
+  delay_ms_median        44
+  delay_ms_p90           73.1
+  tracker_sees_pct       93.1
   tracker_err_pct        1.2
-  drawn_present_pct      98.4
-  drawn_ghost_pct        11.1
-  still_err_pct          1.3
-  still_err_p90          4.0
-  move_err_pct           2.7
-  move_err_p90           7.5
-  shake_pct              0.16
-  drawn_lag_ms           25
-  side_swapped_samples   0
+  drawn_present_pct      99.6
+  drawn_ghost_pct        32.9
+  still_err_pct          1.1
+  still_err_p90          3.3
+  move_err_pct           2.6
+  move_err_p90           6.2
+  shake_pct              0.15
+  drawn_lag_ms           35
+  side_swapped_samples   1
 
 worst failures:
-  1. fast-bright-light: missed shot - burst forward right 80ms  (results/ph2-small/worst-1.jpg)
-  2. fast-screen-light: missed shot - burst forward right 80ms  (results/ph2-small/worst-2.jpg)
-
-all failures:
-  fast-bright-light: missed shot - burst forward right 80ms
-  fast-bright-light: missed shot - burst forward left 100ms
-  fast-bright-light: missed shot - burst still right 100ms
-  fast-bright-light: missed shot - burst still left 80ms
-  fast-screen-light: missed shot - burst forward right 80ms
-  fast-screen-light: missed shot - burst forward left 100ms
-  fast-screen-light: missed shot - burst still right 100ms
-  fast-screen-light: missed shot - burst still left 80ms
-  shieldbig-bright-dark: missed shot - big both fists both 120ms
-  shieldbig-bright-dark: missed shot - big both fists both 160ms
-  sideup-screen-light: missed shot - burst side right 120ms
-  sideup-screen-light: missed shot - burst up left 150ms
-  sideup-screen-light: missed shot - burst up right 110ms
-  sideup-screen-light: missed shot - burst side left 100ms
-  slow-bright-light: missed shot - burst still right 250ms
-  slow-bright-light: missed shot - burst still right 220ms
-  slow-bright-light: missed shot - burst still right 180ms
-  toward-lamp-light: missed shot - burst forward right 140ms
-  toward-lamp-light: missed shot - burst forward left 120ms
-  toward-lamp-light: missed shot - burst forward right 90ms

@@ -6,39 +6,39 @@
 5|b|Holding back tears, low and unsteady, no performance.
 6|n|Angry and tight, controlled rather than loud.
 7|n|Angry and tight, controlled rather than loud.
-8|n|Plain and natural, talking to someone close by.
-9|s|Worried and careful, keeping the voice level for the other person.
-10|q|Very tired, quiet, at the end of a long night.
-11|u|Frightened and quick, breathing hard.
+8|n|Angry and tight, controlled rather than loud.
+9|n|Plain and natural, talking to someone close by.
+10|s|Worried and careful, keeping the voice level for the other person.
+11|q|Very tired, quiet, at the end of a long night.
 12|u|Frightened and quick, breathing hard.
-13|n|Worried and careful, keeping the voice level for the other person.
-14|u|Frightened and quick, breathing hard.
-15|b|Holding back tears, low and unsteady, no performance.
-16|n|Worried and careful, keeping the voice level for the other person.
-17|q|Very tired, quiet, at the end of a long night.
-18|b|A mother refusing an order face to face. Low, steady, shaking with fear.
-19|n|Worried and careful, keeping the voice level for the other person.
+13|u|Frightened and quick, breathing hard.
+14|n|Worried and careful, keeping the voice level for the other person.
+15|u|Frightened and quick, breathing hard.
+16|b|Holding back tears, low and unsteady, no performance.
+17|n|Worried and careful, keeping the voice level for the other person.
+18|q|Very tired, quiet, at the end of a long night.
+19|b|A mother refusing an order face to face. Low, steady, shaking with fear.
 20|n|Worried and careful, keeping the voice level for the other person.
-21|b|Her last words, water rising, near whisper, breathless. A long pause after each name, then urgent and tender.
-22|n|Worried and careful, keeping the voice level for the other person.
-23|q|Very tired, quiet, at the end of a long night.
-24|n|Angry and tight, controlled rather than loud.
+21|n|Worried and careful, keeping the voice level for the other person.
+22|b|Her last words, water rising, near whisper, breathless. A long pause after each name, then urgent and tender.
+23|n|Worried and careful, keeping the voice level for the other person.
+24|q|Very tired, quiet, at the end of a long night.
 25|n|Angry and tight, controlled rather than loud.
-26|n|Plain and natural, talking to someone close by.
-27|n|Worried and careful, keeping the voice level for the other person.
+26|n|Angry and tight, controlled rather than loud.
+27|n|Plain and natural, talking to someone close by.
 28|n|Worried and careful, keeping the voice level for the other person.
-29|q|Warm and private, a small smile in it.
+29|n|Worried and careful, keeping the voice level for the other person.
 30|q|Warm and private, a small smile in it.
 31|q|Warm and private, a small smile in it.
-32|n|Angry and tight, controlled rather than loud.
-33|q|Very tired, quiet, at the end of a long night.
-34|n|Angry and tight, controlled rather than loud.
-35|n|Plain and natural, talking to someone close by.
-36|u|Frightened and quick, breathing hard.
-37|n|Worried and careful, keeping the voice level for the other person.
-38|u|Frightened and quick, breathing hard.
-39|n|Plain and natural, talking to someone close by.
-40|q|Warm and private, a small smile in it.
+32|q|Warm and private, a small smile in it.
+33|n|Angry and tight, controlled rather than loud.
+34|q|Very tired, quiet, at the end of a long night.
+35|n|Angry and tight, controlled rather than loud.
+36|n|Plain and natural, talking to someone close by.
+37|u|Frightened and quick, breathing hard.
+38|n|Worried and careful, keeping the voice level for the other person.
+39|u|Frightened and quick, breathing hard.
+40|n|Plain and natural, talking to someone close by.
 41|q|Very tired, quiet, at the end of a long night.
 42|n|Plain and natural, talking to someone close by.
 43|q|Very tired, quiet, at the end of a long night.
@@ -59,11 +59,11 @@
 58|n|Worried and careful, keeping the voice level for the other person.
 59|u|Frightened and quick, breathing hard.
 60|n|Plain and natural, talking to someone close by.
-61|n|Plain and natural, talking to someone close by.
+61|q|Warm and private, a small smile in it.
 62|n|Angry and tight, controlled rather than loud.
 63|u|Frightened and quick, breathing hard.
 64|n|Plain and natural, talking to someone close by.
-65|n|Plain and natural, talking to someone close by.
+65|n|Worried and careful, keeping the voice level for the other person.
 66|q|Warm and private, a small smile in it.
 67|u|Frightened and quick, breathing hard.
 68|u|Frightened and quick, breathing hard.
@@ -97,7 +97,7 @@
 96|n|Angry and tight, controlled rather than loud.
 97|q|Very tired, quiet, at the end of a long night.
 98|q|Very tired, quiet, at the end of a long night.
-99|b|Holding back tears, low and unsteady, no performance.
+99|n|Worried and careful, keeping the voice level for the other person.
 100|n|Worried and careful, keeping the voice level for the other person.
 101|n|Worried and careful, keeping the voice level for the other person.
 102|q|Very tired, quiet, at the end of a long night.
@@ -208,58 +208,58 @@
 207|q|Warm and private, a small smile in it.
 208|q|Half laughing, nearly crying, an old family joke.
 209|b|Holding back tears, low and unsteady, no performance.
-210|b|Holding back tears, low and unsteady, no performance.
-211|n|Plain and natural, talking to someone close by.
-212|n|Worried and careful, keeping the voice level for the other person.
+210|n|Plain and natural, talking to someone close by.
+211|n|Worried and careful, keeping the voice level for the other person.
+212|n|Plain and natural, talking to someone close by.
 213|n|Plain and natural, talking to someone close by.
-214|n|Plain and natural, talking to someone close by.
-215|n|Worried and careful, keeping the voice level for the other person.
-216|n|Plain and natural, talking to someone close by.
-217|q|Warm and private, a small smile in it.
-218|q|Very tired, quiet, at the end of a long night.
+214|n|Worried and careful, keeping the voice level for the other person.
+215|n|Plain and natural, talking to someone close by.
+216|q|Warm and private, a small smile in it.
+217|q|Very tired, quiet, at the end of a long night.
+218|u|Frightened and quick, breathing hard.
 219|u|Frightened and quick, breathing hard.
 220|u|Frightened and quick, breathing hard.
 221|u|Frightened and quick, breathing hard.
-222|u|Frightened and quick, breathing hard.
-223|n|Plain and natural, talking to someone close by.
-224|q|Warm and private, a small smile in it.
-225|n|Worried and careful, keeping the voice level for the other person.
+222|n|Plain and natural, talking to someone close by.
+223|q|Warm and private, a small smile in it.
+224|n|Worried and careful, keeping the voice level for the other person.
+225|n|Plain and natural, talking to someone close by.
 226|n|Plain and natural, talking to someone close by.
-227|n|Plain and natural, talking to someone close by.
+227|u|Frightened and quick, breathing hard.
 228|u|Frightened and quick, breathing hard.
-229|u|Frightened and quick, breathing hard.
-230|b|Holding back tears, low and unsteady, no performance.
-231|q|Warm and private, a small smile in it.
-232|b|Holding back tears, low and unsteady, no performance.
-233|b|Holding back tears, low and unsteady, no performance.
-234|b|Holding back tears, low and unsteady, no performance.
-235|q|Warm and private, a small smile in it.
-236|q|Very tired, quiet, at the end of a long night.
+229|b|Holding back tears, low and unsteady, no performance.
+230|q|Warm and private, a small smile in it.
+231|b|Holding back tears, low and unsteady, no performance.
+232|q|Warm and private, a small smile in it.
+233|q|Warm and private, a small smile in it.
+234|q|Warm and private, a small smile in it.
+235|q|Very tired, quiet, at the end of a long night.
+236|b|Holding back tears, low and unsteady, no performance.
 237|b|Holding back tears, low and unsteady, no performance.
 238|b|Holding back tears, low and unsteady, no performance.
 239|b|Holding back tears, low and unsteady, no performance.
-240|b|Holding back tears, low and unsteady, no performance.
-241|n|Plain and natural, talking to someone close by.
-242|q|Very tired, quiet, at the end of a long night.
-243|b|Holding back tears, low and unsteady, no performance.
+240|n|Plain and natural, talking to someone close by.
+241|q|Very tired, quiet, at the end of a long night.
+242|b|Holding back tears, low and unsteady, no performance.
+243|n|Plain and natural, talking to someone close by.
 244|n|Plain and natural, talking to someone close by.
-245|n|Plain and natural, talking to someone close by.
+245|b|Holding back tears, low and unsteady, no performance.
 246|b|Holding back tears, low and unsteady, no performance.
-247|b|Holding back tears, low and unsteady, no performance.
+247|n|Worried and careful, keeping the voice level for the other person.
 248|n|Worried and careful, keeping the voice level for the other person.
-249|n|Worried and careful, keeping the voice level for the other person.
-250|b|Holding back tears, low and unsteady, no performance.
-251|q|Warm and private, a small smile in it.
-252|n|Plain and natural, talking to someone close by.
-253|q|Very tired, quiet, at the end of a long night.
-254|q|Warm and private, a small smile in it.
-255|b|Holding back tears, low and unsteady, no performance.
+249|b|Holding back tears, low and unsteady, no performance.
+250|q|Warm and private, a small smile in it.
+251|n|Plain and natural, talking to someone close by.
+252|q|Very tired, quiet, at the end of a long night.
+253|q|Warm and private, a small smile in it.
+254|b|Holding back tears, low and unsteady, no performance.
+255|n|Plain and natural, talking to someone close by.
 256|n|Plain and natural, talking to someone close by.
-257|n|Plain and natural, talking to someone close by.
+257|b|Holding back tears, low and unsteady, no performance.
 258|b|Holding back tears, low and unsteady, no performance.
-259|b|Holding back tears, low and unsteady, no performance.
-260|n|Plain and natural, talking to someone close by.
-261|q|Very tired, quiet, at the end of a long night.
+259|n|Plain and natural, talking to someone close by.
+260|q|Very tired, quiet, at the end of a long night.
+261|b|Holding back tears, low and unsteady, no performance.
 262|b|Holding back tears, low and unsteady, no performance.
 263|q|Warm and private, a small smile in it.
 264|b|Holding back tears, low and unsteady, no performance.
@@ -275,401 +275,414 @@
 274|b|Holding back tears, low and unsteady, no performance.
 275|b|Holding back tears, low and unsteady, no performance.
 276|b|Holding back tears, low and unsteady, no performance.
-277|n|Plain and natural, talking to someone close by.
-278|b|Holding back tears, low and unsteady, no performance.
-279|n|Plain and natural, talking to someone close by.
-280|q|Warm and private, a small smile in it.
+277|b|Holding back tears, low and unsteady, no performance.
+278|n|Plain and natural, talking to someone close by.
+279|b|Holding back tears, low and unsteady, no performance.
+280|n|Plain and natural, talking to someone close by.
 281|q|Warm and private, a small smile in it.
 282|q|Warm and private, a small smile in it.
 283|q|Warm and private, a small smile in it.
-284|b|Holding back tears, low and unsteady, no performance.
-285|b|Holding back tears, low and unsteady, no performance.
+284|q|Warm and private, a small smile in it.
+285|q|Warm and private, a small smile in it.
 286|b|Holding back tears, low and unsteady, no performance.
 287|b|Holding back tears, low and unsteady, no performance.
-288|q|Warm and private, a small smile in it.
-289|q|Warm and private, a small smile in it.
+288|b|Holding back tears, low and unsteady, no performance.
+289|b|Holding back tears, low and unsteady, no performance.
 290|q|Warm and private, a small smile in it.
-291|q|Very tired, quiet, at the end of a long night.
+291|q|Warm and private, a small smile in it.
 292|q|Warm and private, a small smile in it.
 293|q|Very tired, quiet, at the end of a long night.
 294|q|Warm and private, a small smile in it.
-295|u|Frightened and quick, breathing hard.
-296|b|Holding back tears, low and unsteady, no performance.
-297|b|Holding back tears, low and unsteady, no performance.
-298|q|Very tired, quiet, at the end of a long night.
-299|q|Warm and private, a small smile in it.
+295|q|Very tired, quiet, at the end of a long night.
+296|q|Warm and private, a small smile in it.
+297|u|Frightened and quick, breathing hard.
+298|b|Holding back tears, low and unsteady, no performance.
+299|b|Holding back tears, low and unsteady, no performance.
 300|q|Very tired, quiet, at the end of a long night.
-301|b|Holding back tears, low and unsteady, no performance.
-302|n|Angry and tight, controlled rather than loud.
-303|n|Angry and tight, controlled rather than loud.
-304|b|Holding back tears, low and unsteady, no performance.
-305|u|Frightened and quick, breathing hard.
-306|q|Very tired, quiet, at the end of a long night.
-307|q|Very tired, quiet, at the end of a long night.
-308|b|Holding back tears, low and unsteady, no performance.
-309|b|Holding back tears, low and unsteady, no performance.
+301|q|Warm and private, a small smile in it.
+302|q|Very tired, quiet, at the end of a long night.
+303|b|Holding back tears, low and unsteady, no performance.
+304|n|Angry and tight, controlled rather than loud.
+305|n|Angry and tight, controlled rather than loud.
+306|b|Holding back tears, low and unsteady, no performance.
+307|u|Frightened and quick, breathing hard.
+308|q|Very tired, quiet, at the end of a long night.
+309|q|Very tired, quiet, at the end of a long night.
 310|b|Holding back tears, low and unsteady, no performance.
-311|n|Plain and natural, talking to someone close by.
-312|q|Warm and private, a small smile in it.
-313|n|Plain and natural, talking to someone close by.
-314|n|Angry and tight, controlled rather than loud.
-315|n|Angry and tight, controlled rather than loud.
-316|q|Very tired, quiet, at the end of a long night.
-317|q|Very tired, quiet, at the end of a long night.
-318|n|Plain and natural, talking to someone close by.
-319|q|Warm and private, a small smile in it.
+311|b|Holding back tears, low and unsteady, no performance.
+312|b|Holding back tears, low and unsteady, no performance.
+313|q|Warm and private, a small smile in it.
+314|n|Plain and natural, talking to someone close by.
+315|q|Warm and private, a small smile in it.
+316|n|Plain and natural, talking to someone close by.
+317|n|Angry and tight, controlled rather than loud.
+318|n|Angry and tight, controlled rather than loud.
+319|q|Very tired, quiet, at the end of a long night.
 320|q|Very tired, quiet, at the end of a long night.
-321|q|Very tired, quiet, at the end of a long night.
-322|q|Very tired, quiet, at the end of a long night.
+321|n|Plain and natural, talking to someone close by.
+322|q|Warm and private, a small smile in it.
 323|q|Very tired, quiet, at the end of a long night.
-324|n|Worried and careful, keeping the voice level for the other person.
-325|u|Frightened and quick, breathing hard.
+324|q|Very tired, quiet, at the end of a long night.
+325|q|Very tired, quiet, at the end of a long night.
 326|q|Very tired, quiet, at the end of a long night.
-327|n|Plain and natural, talking to someone close by. Through a radio.
-328|n|Plain and natural, talking to someone close by. Through a radio.
-329|n|Plain and natural, talking to someone close by. Through a radio.
+327|n|Worried and careful, keeping the voice level for the other person.
+328|u|Frightened and quick, breathing hard.
+329|q|Very tired, quiet, at the end of a long night.
 330|n|Plain and natural, talking to someone close by. Through a radio.
 331|n|Plain and natural, talking to someone close by. Through a radio.
 332|n|Plain and natural, talking to someone close by. Through a radio.
-333|n|Angry and tight, controlled rather than loud.
-334|n|Angry and tight, controlled rather than loud.
-335|n|Worried and careful, keeping the voice level for the other person.
-336|u|Frightened and quick, breathing hard.
-337|n|Worried and careful, keeping the voice level for the other person.
+333|n|Plain and natural, talking to someone close by. Through a radio.
+334|n|Plain and natural, talking to someone close by. Through a radio.
+335|n|Plain and natural, talking to someone close by. Through a radio.
+336|n|Angry and tight, controlled rather than loud.
+337|n|Angry and tight, controlled rather than loud.
 338|n|Worried and careful, keeping the voice level for the other person.
-339|n|Worried and careful, keeping the voice level for the other person.
+339|u|Frightened and quick, breathing hard.
 340|n|Worried and careful, keeping the voice level for the other person.
 341|n|Worried and careful, keeping the voice level for the other person.
-342|n|Angry and tight, controlled rather than loud.
+342|n|Worried and careful, keeping the voice level for the other person.
 343|n|Worried and careful, keeping the voice level for the other person.
-344|u|Frightened and quick, breathing hard.
-345|u|Frightened and quick, breathing hard.
-346|n|Angry and tight, controlled rather than loud.
-347|q|Very tired, quiet, at the end of a long night.
-348|n|Worried and careful, keeping the voice level for the other person.
-349|n|Worried and careful, keeping the voice level for the other person.
-350|n|Worried and careful, keeping the voice level for the other person.
-351|n|Plain and natural, talking to someone close by.
-352|n|Plain and natural, talking to someone close by.
+344|n|Worried and careful, keeping the voice level for the other person.
+345|n|Angry and tight, controlled rather than loud.
+346|n|Worried and careful, keeping the voice level for the other person.
+347|u|Frightened and quick, breathing hard.
+348|u|Frightened and quick, breathing hard.
+349|n|Angry and tight, controlled rather than loud.
+350|q|Very tired, quiet, at the end of a long night.
+351|n|Worried and careful, keeping the voice level for the other person.
+352|n|Worried and careful, keeping the voice level for the other person.
 353|n|Worried and careful, keeping the voice level for the other person.
-354|q|Very tired, quiet, at the end of a long night.
-355|q|Very tired, quiet, at the end of a long night.
-356|q|Very tired, quiet, at the end of a long night.
-357|n|Worried and careful, keeping the voice level for the other person.
-358|n|Worried and careful, keeping the voice level for the other person.
-359|u|Frightened and quick, breathing hard.
-360|n|Plain and natural, talking to someone close by.
-361|b|Holding back tears, low and unsteady, no performance.
-362|n|Plain and natural, talking to someone close by.
-363|u|Frightened and quick, breathing hard.
-364|n|Worried and careful, keeping the voice level for the other person.
-365|n|Worried and careful, keeping the voice level for the other person.
-366|b|Holding back tears, low and unsteady, no performance.
-367|n|Plain and natural, talking to someone close by.
-368|u|Frightened and quick, breathing hard.
-369|n|Worried and careful, keeping the voice level for the other person.
-370|b|Holding back tears, low and unsteady, no performance.
-371|b|Holding back tears, low and unsteady, no performance.
+354|n|Plain and natural, talking to someone close by.
+355|n|Plain and natural, talking to someone close by.
+356|u|Frightened and quick, breathing hard.
+357|q|Very tired, quiet, at the end of a long night.
+358|q|Very tired, quiet, at the end of a long night.
+359|q|Very tired, quiet, at the end of a long night.
+360|n|Worried and careful, keeping the voice level for the other person.
+361|n|Worried and careful, keeping the voice level for the other person.
+362|u|Frightened and quick, breathing hard.
+363|n|Plain and natural, talking to someone close by.
+364|b|Holding back tears, low and unsteady, no performance.
+365|n|Plain and natural, talking to someone close by.
+366|u|Frightened and quick, breathing hard.
+367|n|Worried and careful, keeping the voice level for the other person.
+368|n|Worried and careful, keeping the voice level for the other person.
+369|b|Holding back tears, low and unsteady, no performance.
+370|n|Plain and natural, talking to someone close by.
+371|u|Frightened and quick, breathing hard.
 372|n|Worried and careful, keeping the voice level for the other person.
-373|n|Worried and careful, keeping the voice level for the other person.
-374|n|Worried and careful, keeping the voice level for the other person.
-375|q|Very tired, quiet, at the end of a long night.
-376|n|Plain and natural, talking to someone close by.
+373|b|Holding back tears, low and unsteady, no performance.
+374|b|Holding back tears, low and unsteady, no performance.
+375|n|Worried and careful, keeping the voice level for the other person.
+376|n|Worried and careful, keeping the voice level for the other person.
 377|n|Worried and careful, keeping the voice level for the other person.
-378|n|Plain and natural, talking to someone close by.
+378|q|Very tired, quiet, at the end of a long night.
 379|n|Plain and natural, talking to someone close by.
-380|n|Plain and natural, talking to someone close by.
+380|n|Worried and careful, keeping the voice level for the other person.
 381|n|Plain and natural, talking to someone close by.
-382|n|Worried and careful, keeping the voice level for the other person.
+382|n|Plain and natural, talking to someone close by.
 383|n|Plain and natural, talking to someone close by.
 384|n|Plain and natural, talking to someone close by.
-385|b|Holding back tears, low and unsteady, no performance.
-386|u|Frightened and quick, breathing hard.
-387|u|Frightened and quick, breathing hard.
-388|n|Plain and natural, talking to someone close by.
-389|b|Holding back tears, low and unsteady, no performance.
-390|b|Holding back tears, low and unsteady, no performance.
+385|n|Worried and careful, keeping the voice level for the other person.
+386|n|Plain and natural, talking to someone close by.
+387|n|Plain and natural, talking to someone close by.
+388|b|Holding back tears, low and unsteady, no performance.
+389|u|Frightened and quick, breathing hard.
+390|u|Frightened and quick, breathing hard.
 391|n|Plain and natural, talking to someone close by.
-392|n|Worried and careful, keeping the voice level for the other person.
-393|u|Frightened and quick, breathing hard.
-394|u|Frightened and quick, breathing hard.
+392|b|Holding back tears, low and unsteady, no performance.
+393|b|Holding back tears, low and unsteady, no performance.
+394|n|Plain and natural, talking to someone close by.
 395|n|Worried and careful, keeping the voice level for the other person.
 396|u|Frightened and quick, breathing hard.
-397|b|Holding back tears, low and unsteady, no performance.
-398|b|Holding back tears, low and unsteady, no performance.
-399|n|Worried and careful, keeping the voice level for the other person.
-400|u|Frightened and quick, breathing hard.
-401|n|Angry and tight, controlled rather than loud.
-402|b|Holding back tears, low and unsteady, no performance.
-403|b|Holding back tears, low and unsteady, no performance.
-404|b|Holding back tears, low and unsteady, no performance.
+397|u|Frightened and quick, breathing hard.
+398|n|Worried and careful, keeping the voice level for the other person.
+399|u|Frightened and quick, breathing hard.
+400|b|Holding back tears, low and unsteady, no performance.
+401|b|Holding back tears, low and unsteady, no performance.
+402|n|Worried and careful, keeping the voice level for the other person.
+403|q|Half laughing, nearly crying, an old family joke.
+404|n|Angry and tight, controlled rather than loud.
 405|b|Holding back tears, low and unsteady, no performance.
-406|q|Very tired, quiet, at the end of a long night.
-407|n|Plain and natural, talking to someone close by.
-408|q|Warm and private, a small smile in it.
-409|b|Holding back tears, low and unsteady, no performance.
+406|b|Holding back tears, low and unsteady, no performance.
+407|b|Holding back tears, low and unsteady, no performance.
+408|b|Holding back tears, low and unsteady, no performance.
+409|q|Very tired, quiet, at the end of a long night.
 410|n|Plain and natural, talking to someone close by.
-411|n|Plain and natural, talking to someone close by.
+411|q|Warm and private, a small smile in it.
 412|b|Holding back tears, low and unsteady, no performance.
 413|n|Plain and natural, talking to someone close by.
-414|q|Warm and private, a small smile in it.
-415|q|Warm and private, a small smile in it.
+414|n|Plain and natural, talking to someone close by.
+415|b|Holding back tears, low and unsteady, no performance.
 416|n|Plain and natural, talking to someone close by.
-417|n|Plain and natural, talking to someone close by.
-418|q|Warm and private, a small smile in it.
-419|n|Angry and tight, controlled rather than loud.
-420|n|Angry and tight, controlled rather than loud.
-421|q|Very tired, quiet, at the end of a long night.
-422|n|Plain and natural, talking to someone close by.
-423|n|Plain and natural, talking to someone close by.
-424|n|Worried and careful, keeping the voice level for the other person.
-425|n|Angry and tight, controlled rather than loud.
-426|n|Plain and natural, talking to someone close by.
-427|b|Holding back tears, low and unsteady, no performance.
-428|q|Warm and private, a small smile in it.
-429|n|Plain and natural, talking to someone close by.
+417|q|Warm and private, a small smile in it.
+418|n|Plain and natural, talking to someone close by.
+419|n|Plain and natural, talking to someone close by.
+420|q|Warm and private, a small smile in it.
+421|n|Angry and tight, controlled rather than loud.
+422|n|Angry and tight, controlled rather than loud.
+423|q|Very tired, quiet, at the end of a long night.
+424|n|Plain and natural, talking to someone close by.
+425|n|Plain and natural, talking to someone close by.
+426|n|Worried and careful, keeping the voice level for the other person.
+427|n|Angry and tight, controlled rather than loud.
+428|n|Plain and natural, talking to someone close by.
+429|b|Holding back tears, low and unsteady, no performance.
 430|n|Plain and natural, talking to someone close by.
-431|n|Angry and tight, controlled rather than loud.
-432|b|Holding back tears, low and unsteady, no performance.
-433|n|Plain and natural, talking to someone close by.
+431|n|Plain and natural, talking to someone close by.
+432|n|Angry and tight, controlled rather than loud.
+433|b|Holding back tears, low and unsteady, no performance.
 434|n|Plain and natural, talking to someone close by.
 435|n|Plain and natural, talking to someone close by.
-436|q|Warm and private, a small smile in it.
+436|n|Plain and natural, talking to someone close by.
 437|q|Warm and private, a small smile in it.
 438|q|Warm and private, a small smile in it.
-439|n|Plain and natural, talking to someone close by.
+439|q|Warm and private, a small smile in it.
 440|n|Plain and natural, talking to someone close by.
-441|n|Plain and natural, talking to someone close by.
-442|u|Frightened and quick, breathing hard.
-443|u|Frightened and quick, breathing hard.
-444|u|Frightened and quick, breathing hard.
+441|q|Warm and private, a small smile in it.
+442|n|Plain and natural, talking to someone close by.
+443|n|Worried and careful, keeping the voice level for the other person.
+444|n|Plain and natural, talking to someone close by.
 445|u|Frightened and quick, breathing hard.
-446|n|Plain and natural, talking to someone close by.
-447|n|Angry and tight, controlled rather than loud.
-448|q|Very tired, quiet, at the end of a long night.
+446|u|Frightened and quick, breathing hard.
+447|u|Frightened and quick, breathing hard.
+448|u|Frightened and quick, breathing hard.
 449|n|Plain and natural, talking to someone close by.
-450|n|Plain and natural, talking to someone close by.
-451|q|Warm and private, a small smile in it.
-452|b|Holding back tears, low and unsteady, no performance.
-453|b|Holding back tears, low and unsteady, no performance.
-454|b|Holding back tears, low and unsteady, no performance.
+450|n|Angry and tight, controlled rather than loud.
+451|q|Very tired, quiet, at the end of a long night.
+452|n|Plain and natural, talking to someone close by.
+453|n|Plain and natural, talking to someone close by.
+454|q|Warm and private, a small smile in it.
 455|b|Holding back tears, low and unsteady, no performance.
-456|n|Plain and natural, talking to someone close by.
-457|q|Warm and private, a small smile in it.
-458|q|Warm and private, a small smile in it.
-459|q|Warm and private, a small smile in it.
+456|b|Holding back tears, low and unsteady, no performance.
+457|b|Holding back tears, low and unsteady, no performance.
+458|b|Holding back tears, low and unsteady, no performance.
+459|n|Plain and natural, talking to someone close by.
 460|q|Warm and private, a small smile in it.
 461|q|Warm and private, a small smile in it.
-462|b|Holding back tears, low and unsteady, no performance.
-463|n|Plain and natural, talking to someone close by.
-464|b|Holding back tears, low and unsteady, no performance.
-465|q|Very tired, quiet, at the end of a long night.
-466|q|Very tired, quiet, at the end of a long night.
-467|q|Very tired, quiet, at the end of a long night.
-468|q|Very tired, quiet, at the end of a long night.
-469|b|Holding back tears, low and unsteady, no performance.
-470|n|Plain and natural, talking to someone close by.
-471|n|Plain and natural, talking to someone close by.
-472|q|Warm and private, a small smile in it.
-473|n|Plain and natural, talking to someone close by.
-474|n|Plain and natural, talking to someone close by.
-475|b|Holding back tears, low and unsteady, no performance.
+462|q|Warm and private, a small smile in it.
+463|q|Warm and private, a small smile in it.
+464|q|Warm and private, a small smile in it.
+465|b|Holding back tears, low and unsteady, no performance.
+466|b|Holding back tears, low and unsteady, no performance.
+467|b|Holding back tears, low and unsteady, no performance.
+468|b|Holding back tears, low and unsteady, no performance.
+469|q|Very tired, quiet, at the end of a long night.
+470|q|Very tired, quiet, at the end of a long night.
+471|q|Very tired, quiet, at the end of a long night.
+472|q|Very tired, quiet, at the end of a long night.
+473|b|Holding back tears, low and unsteady, no performance.
+474|b|Holding back tears, low and unsteady, no performance.
+475|n|Plain and natural, talking to someone close by.
 476|n|Plain and natural, talking to someone close by.
-477|b|Holding back tears, low and unsteady, no performance.
-478|q|Warm and private, a small smile in it.
+477|q|Warm and private, a small smile in it.
+478|n|Plain and natural, talking to someone close by.
 479|n|Plain and natural, talking to someone close by.
-480|n|Plain and natural, talking to someone close by.
-481|q|Warm and private, a small smile in it.
-482|q|Warm and private, a small smile in it.
-483|n|Plain and natural, talking to someone close by.
+480|b|Holding back tears, low and unsteady, no performance.
+481|n|Plain and natural, talking to someone close by.
+482|b|Holding back tears, low and unsteady, no performance.
+483|q|Warm and private, a small smile in it.
 484|n|Plain and natural, talking to someone close by.
 485|n|Plain and natural, talking to someone close by.
-486|b|Holding back tears, low and unsteady, no performance.
-487|q|Very tired, quiet, at the end of a long night.
-488|q|Very tired, quiet, at the end of a long night.
-489|q|Half laughing, nearly crying, an old family joke.
+486|q|Warm and private, a small smile in it.
+487|q|Warm and private, a small smile in it.
+488|n|Plain and natural, talking to someone close by.
+489|n|Plain and natural, talking to someone close by.
 490|n|Plain and natural, talking to someone close by.
-491|n|Plain and natural, talking to someone close by.
+491|b|Holding back tears, low and unsteady, no performance.
 492|q|Very tired, quiet, at the end of a long night.
-493|n|Plain and natural, talking to someone close by.
-494|n|Plain and natural, talking to someone close by.
+493|q|Very tired, quiet, at the end of a long night.
+494|q|Half laughing, nearly crying, an old family joke.
 495|n|Plain and natural, talking to someone close by.
 496|n|Plain and natural, talking to someone close by.
-497|n|Plain and natural, talking to someone close by.
-498|n|Worried and careful, keeping the voice level for the other person.
-499|n|Angry and tight, controlled rather than loud.
-500|b|Holding back tears, low and unsteady, no performance.
-501|q|Warm and private, a small smile in it.
-502|q|Warm and private, a small smile in it.
-503|q|Warm and private, a small smile in it.
-504|q|Warm and private, a small smile in it.
-505|q|Warm and private, a small smile in it.
-506|n|Worried and careful, keeping the voice level for the other person.
-507|b|Holding back tears, low and unsteady, no performance.
-508|n|Plain and natural, talking to someone close by.
-509|n|Plain and natural, talking to someone close by.
-510|n|Plain and natural, talking to someone close by.
-511|n|Worried and careful, keeping the voice level for the other person.
-512|q|Warm and private, a small smile in it.
-513|b|Holding back tears, low and unsteady, no performance.
-514|n|Plain and natural, talking to someone close by. Through a radio.
-515|n|Plain and natural, talking to someone close by. Through a radio.
-516|u|Frightened and quick, breathing hard. Through a radio.
-517|q|Very tired, quiet, at the end of a long night. Through a radio.
-518|n|Plain and natural, talking to someone close by. Through a radio.
-519|n|Plain and natural, talking to someone close by. Through a radio.
+497|q|Very tired, quiet, at the end of a long night.
+498|n|Plain and natural, talking to someone close by.
+499|n|Plain and natural, talking to someone close by.
+500|n|Plain and natural, talking to someone close by.
+501|n|Plain and natural, talking to someone close by.
+502|n|Plain and natural, talking to someone close by.
+503|b|Holding back tears, low and unsteady, no performance.
+504|n|Worried and careful, keeping the voice level for the other person.
+505|n|Angry and tight, controlled rather than loud.
+506|b|Holding back tears, low and unsteady, no performance.
+507|q|Warm and private, a small smile in it.
+508|q|Warm and private, a small smile in it.
+509|q|Warm and private, a small smile in it.
+510|q|Warm and private, a small smile in it.
+511|q|Warm and private, a small smile in it.
+512|n|Worried and careful, keeping the voice level for the other person.
+513|u|Frightened and quick, breathing hard.
+514|n|Plain and natural, talking to someone close by.
+515|n|Plain and natural, talking to someone close by.
+516|n|Plain and natural, talking to someone close by.
+517|n|Worried and careful, keeping the voice level for the other person.
+518|q|Warm and private, a small smile in it.
+519|b|Holding back tears, low and unsteady, no performance.
 520|n|Plain and natural, talking to someone close by. Through a radio.
 521|n|Plain and natural, talking to someone close by. Through a radio.
-522|n|Plain and natural, talking to someone close by. Through a radio.
-523|n|Plain and natural, talking to someone close by.
-524|q|Warm and private, a small smile in it.
-525|n|Plain and natural, talking to someone close by.
-526|n|Plain and natural, talking to someone close by.
-527|n|Plain and natural, talking to someone close by.
-528|n|Worried and careful, keeping the voice level for the other person.
+522|u|Frightened and quick, breathing hard. Through a radio.
+523|q|Very tired, quiet, at the end of a long night. Through a radio.
+524|n|Plain and natural, talking to someone close by. Through a radio.
+525|n|Plain and natural, talking to someone close by. Through a radio.
+526|n|Plain and natural, talking to someone close by. Through a radio.
+527|n|Plain and natural, talking to someone close by. Through a radio.
+528|n|Plain and natural, talking to someone close by. Through a radio.
 529|n|Plain and natural, talking to someone close by.
-530|n|Worried and careful, keeping the voice level for the other person.
-531|n|Worried and careful, keeping the voice level for the other person.
-532|b|Holding back tears, low and unsteady, no performance.
+530|q|Warm and private, a small smile in it.
+531|n|Plain and natural, talking to someone close by.
+532|n|Plain and natural, talking to someone close by.
 533|n|Plain and natural, talking to someone close by.
-534|n|Plain and natural, talking to someone close by.
-535|n|Angry and tight, controlled rather than loud.
-536|n|Plain and natural, talking to someone close by.
+534|n|Worried and careful, keeping the voice level for the other person.
+535|n|Plain and natural, talking to someone close by.
+536|n|Worried and careful, keeping the voice level for the other person.
 537|n|Worried and careful, keeping the voice level for the other person.
-538|n|Worried and careful, keeping the voice level for the other person.
-539|n|Worried and careful, keeping the voice level for the other person.
-540|n|Worried and careful, keeping the voice level for the other person.
-541|q|Warm and private, a small smile in it.
-542|q|Warm and private, a small smile in it.
-543|n|Plain and natural, talking to someone close by.
-544|q|Very tired, quiet, at the end of a long night.
-545|n|Plain and natural, talking to someone close by.
-546|b|Holding back tears, low and unsteady, no performance.
-547|b|Holding back tears, low and unsteady, no performance.
-548|b|Holding back tears, low and unsteady, no performance.
-549|n|Worried and careful, keeping the voice level for the other person.
-550|n|Worried and careful, keeping the voice level for the other person.
-551|b|Holding back tears, low and unsteady, no performance.
+538|b|Holding back tears, low and unsteady, no performance.
+539|n|Plain and natural, talking to someone close by.
+540|n|Plain and natural, talking to someone close by.
+541|n|Angry and tight, controlled rather than loud.
+542|n|Plain and natural, talking to someone close by.
+543|n|Worried and careful, keeping the voice level for the other person.
+544|n|Worried and careful, keeping the voice level for the other person.
+545|n|Worried and careful, keeping the voice level for the other person.
+546|n|Worried and careful, keeping the voice level for the other person.
+547|q|Warm and private, a small smile in it.
+548|q|Warm and private, a small smile in it.
+549|n|Plain and natural, talking to someone close by.
+550|q|Very tired, quiet, at the end of a long night.
+551|n|Plain and natural, talking to someone close by.
 552|b|Holding back tears, low and unsteady, no performance.
 553|b|Holding back tears, low and unsteady, no performance.
 554|b|Holding back tears, low and unsteady, no performance.
-555|u|Frightened and quick, breathing hard.
+555|b|Holding back tears, low and unsteady, no performance.
 556|n|Worried and careful, keeping the voice level for the other person.
 557|n|Worried and careful, keeping the voice level for the other person.
-558|n|Worried and careful, keeping the voice level for the other person.
-559|n|Worried and careful, keeping the voice level for the other person.
-560|q|Very tired, quiet, at the end of a long night.
-561|q|Very tired, quiet, at the end of a long night.
-562|q|Warm and private, a small smile in it.
-563|n|Plain and natural, talking to someone close by.
-564|b|Holding back tears, low and unsteady, no performance.
-565|b|Holding back tears, low and unsteady, no performance.
-566|n|Plain and natural, talking to someone close by.
-567|q|Warm and private, a small smile in it.
-568|b|Holding back tears, low and unsteady, no performance.
+558|b|Holding back tears, low and unsteady, no performance.
+559|b|Holding back tears, low and unsteady, no performance.
+560|b|Holding back tears, low and unsteady, no performance.
+561|b|Holding back tears, low and unsteady, no performance.
+562|u|Frightened and quick, breathing hard.
+563|n|Worried and careful, keeping the voice level for the other person.
+564|n|Worried and careful, keeping the voice level for the other person.
+565|n|Worried and careful, keeping the voice level for the other person.
+566|n|Worried and careful, keeping the voice level for the other person.
+567|q|Very tired, quiet, at the end of a long night.
+568|q|Very tired, quiet, at the end of a long night.
 569|q|Very tired, quiet, at the end of a long night.
-570|n|Worried and careful, keeping the voice level for the other person.
-571|b|Holding back tears, low and unsteady, no performance.
+570|q|Warm and private, a small smile in it.
+571|n|Plain and natural, talking to someone close by.
 572|b|Holding back tears, low and unsteady, no performance.
-573|n|Worried and careful, keeping the voice level for the other person.
-574|b|Holding back tears, low and unsteady, no performance.
-575|b|Holding back tears, low and unsteady, no performance.
-576|q|Warm and private, a small smile in it.
-577|n|Plain and natural, talking to someone close by.
-578|b|Holding back tears, low and unsteady, no performance.
+573|b|Holding back tears, low and unsteady, no performance.
+574|n|Plain and natural, talking to someone close by.
+575|q|Warm and private, a small smile in it.
+576|b|Holding back tears, low and unsteady, no performance.
+577|q|Very tired, quiet, at the end of a long night.
+578|n|Worried and careful, keeping the voice level for the other person.
 579|b|Holding back tears, low and unsteady, no performance.
-580|n|Plain and natural, talking to someone close by.
-581|n|Plain and natural, talking to someone close by.
-582|q|Warm and private, a small smile in it.
-583|q|Warm and private, a small smile in it.
-584|n|Worried and careful, keeping the voice level for the other person.
-585|u|Frightened and quick, breathing hard.
-586|n|Worried and careful, keeping the voice level for the other person.
-587|n|Worried and careful, keeping the voice level for the other person.
-588|b|Holding back tears, low and unsteady, no performance.
-589|q|Warm and private, a small smile in it.
-590|n|Plain and natural, talking to someone close by.
+580|b|Holding back tears, low and unsteady, no performance.
+581|n|Worried and careful, keeping the voice level for the other person.
+582|b|Holding back tears, low and unsteady, no performance.
+583|b|Holding back tears, low and unsteady, no performance.
+584|q|Warm and private, a small smile in it.
+585|n|Plain and natural, talking to someone close by.
+586|b|Holding back tears, low and unsteady, no performance.
+587|b|Holding back tears, low and unsteady, no performance.
+588|n|Plain and natural, talking to someone close by.
+589|n|Plain and natural, talking to someone close by.
+590|q|Warm and private, a small smile in it.
 591|q|Warm and private, a small smile in it.
-592|u|Frightened and quick, breathing hard.
-593|b|Holding back tears, low and unsteady, no performance.
-594|b|Holding back tears, low and unsteady, no performance.
-595|b|Holding back tears, low and unsteady, no performance.
-596|q|Warm and private, a small smile in it.
-597|b|Holding back tears, low and unsteady, no performance.
-598|q|Warm and private, a small smile in it.
-599|n|Plain and natural, talking to someone close by.
-600|u|Frightened and quick, breathing hard.
+592|n|Worried and careful, keeping the voice level for the other person.
+593|u|Frightened and quick, breathing hard.
+594|n|Worried and careful, keeping the voice level for the other person.
+595|n|Worried and careful, keeping the voice level for the other person.
+596|b|Holding back tears, low and unsteady, no performance.
+597|q|Warm and private, a small smile in it.
+598|n|Plain and natural, talking to someone close by.
+599|q|Warm and private, a small smile in it.
+600|b|Holding back tears, low and unsteady, no performance.
 601|u|Frightened and quick, breathing hard.
-602|n|Worried and careful, keeping the voice level for the other person.
-603|q|Warm and private, a small smile in it.
-604|q|Warm and private, a small smile in it.
+602|b|Holding back tears, low and unsteady, no performance.
+603|b|Holding back tears, low and unsteady, no performance.
+604|b|Holding back tears, low and unsteady, no performance.
 605|q|Warm and private, a small smile in it.
-606|n|Plain and natural, talking to someone close by.
-607|b|Holding back tears, low and unsteady, no performance.
+606|b|Holding back tears, low and unsteady, no performance.
+607|q|Warm and private, a small smile in it.
 608|n|Plain and natural, talking to someone close by.
-609|s|Angry and tight, controlled rather than loud.
-610|n|Plain and natural, talking to someone close by.
-611|q|Warm and private, a small smile in it.
-612|n|Worried and careful, keeping the voice level for the other person.
-613|n|Worried and careful, keeping the voice level for the other person.
-614|n|Worried and careful, keeping the voice level for the other person.
-615|u|Frightened and quick, breathing hard.
-616|q|Warm and private, a small smile in it.
+609|u|Frightened and quick, breathing hard.
+610|u|Frightened and quick, breathing hard.
+611|n|Worried and careful, keeping the voice level for the other person.
+612|q|Very tired, quiet, at the end of a long night.
+613|q|Warm and private, a small smile in it.
+614|q|Warm and private, a small smile in it.
+615|n|Plain and natural, talking to someone close by.
+616|b|Holding back tears, low and unsteady, no performance.
 617|n|Plain and natural, talking to someone close by.
-618|q|Warm and private, a small smile in it.
-619|b|Holding back tears, low and unsteady, no performance.
-620|b|Holding back tears, low and unsteady, no performance.
-621|n|Plain and natural, talking to someone close by.
-622|q|Warm and private, a small smile in it.
-623|n|Plain and natural, talking to someone close by.
-624|n|Plain and natural, talking to someone close by.
-625|n|Plain and natural, talking to someone close by.
+618|s|Angry and tight, controlled rather than loud.
+619|n|Plain and natural, talking to someone close by.
+620|q|Warm and private, a small smile in it.
+621|n|Worried and careful, keeping the voice level for the other person.
+622|n|Worried and careful, keeping the voice level for the other person.
+623|n|Worried and careful, keeping the voice level for the other person.
+624|u|Frightened and quick, breathing hard.
+625|q|Warm and private, a small smile in it.
 626|n|Plain and natural, talking to someone close by.
-627|n|Angry and tight, controlled rather than loud.
-628|n|Angry and tight, controlled rather than loud.
+627|q|Warm and private, a small smile in it.
+628|b|Holding back tears, low and unsteady, no performance.
 629|b|Holding back tears, low and unsteady, no performance.
 630|n|Plain and natural, talking to someone close by.
-631|n|Plain and natural, talking to someone close by.
-632|b|Holding back tears, low and unsteady, no performance.
+631|q|Warm and private, a small smile in it.
+632|n|Plain and natural, talking to someone close by.
 633|n|Plain and natural, talking to someone close by.
-634|b|Holding back tears, low and unsteady, no performance.
-635|n|Worried and careful, keeping the voice level for the other person.
-636|q|Warm and private, a small smile in it.
-637|q|Warm and private, a small smile in it.
-638|u|Frightened and quick, breathing hard.
-639|q|Warm and private, a small smile in it.
-640|q|Warm and private, a small smile in it.
-641|q|Warm and private, a small smile in it.
-642|n|Worried and careful, keeping the voice level for the other person.
-643|n|Plain and natural, talking to someone close by.
+634|n|Plain and natural, talking to someone close by.
+635|n|Plain and natural, talking to someone close by.
+636|n|Angry and tight, controlled rather than loud.
+637|n|Angry and tight, controlled rather than loud.
+638|b|Holding back tears, low and unsteady, no performance.
+639|n|Plain and natural, talking to someone close by.
+640|n|Plain and natural, talking to someone close by.
+641|b|Holding back tears, low and unsteady, no performance.
+642|n|Plain and natural, talking to someone close by.
+643|b|Holding back tears, low and unsteady, no performance.
 644|n|Worried and careful, keeping the voice level for the other person.
-645|n|Worried and careful, keeping the voice level for the other person.
-646|n|Worried and careful, keeping the voice level for the other person.
+645|q|Warm and private, a small smile in it.
+646|q|Warm and private, a small smile in it.
 647|b|Holding back tears, low and unsteady, no performance.
-648|b|Holding back tears, low and unsteady, no performance.
-649|b|Holding back tears, low and unsteady, no performance.
-650|n|Plain and natural, talking to someone close by.
-651|n|Plain and natural, talking to someone close by.
-652|b|Holding back tears, low and unsteady, no performance.
-653|u|Frightened and quick, breathing hard.
+648|u|Frightened and quick, breathing hard.
+649|q|Warm and private, a small smile in it.
+650|q|Warm and private, a small smile in it.
+651|q|Warm and private, a small smile in it.
+652|n|Worried and careful, keeping the voice level for the other person.
+653|n|Plain and natural, talking to someone close by.
 654|n|Worried and careful, keeping the voice level for the other person.
-655|q|Warm and private, a small smile in it.
+655|n|Worried and careful, keeping the voice level for the other person.
 656|n|Worried and careful, keeping the voice level for the other person.
-657|u|Frightened and quick, breathing hard.
-658|u|Frightened and quick, breathing hard.
-659|n|Worried and careful, keeping the voice level for the other person.
-660|q|Warm and private, a small smile in it.
-661|q|Warm and private, a small smile in it.
-662|q|Warm and private, a small smile in it.
+657|b|Holding back tears, low and unsteady, no performance.
+658|b|Holding back tears, low and unsteady, no performance.
+659|b|Holding back tears, low and unsteady, no performance.
+660|b|Holding back tears, low and unsteady, no performance.
+661|n|Plain and natural, talking to someone close by.
+662|b|Holding back tears, low and unsteady, no performance.
 663|n|Plain and natural, talking to someone close by.
-664|n|Plain and natural, talking to someone close by.
-665|n|Plain and natural, talking to someone close by.
+664|b|Holding back tears, low and unsteady, no performance.
+665|u|Frightened and quick, breathing hard.
 666|u|Frightened and quick, breathing hard.
-667|u|Frightened and quick, breathing hard.
-668|b|Holding back tears, low and unsteady, no performance.
-669|b|Holding back tears, low and unsteady, no performance.
-670|n|Plain and natural, talking to someone close by.
-671|q|Very tired, quiet, at the end of a long night.
-672|n|Plain and natural, talking to someone close by.
-673|q|Very tired, quiet, at the end of a long night.
-674|n|Plain and natural, talking to someone close by.
+667|n|Worried and careful, keeping the voice level for the other person.
+668|q|Warm and private, a small smile in it.
+669|n|Worried and careful, keeping the voice level for the other person.
+670|u|Frightened and quick, breathing hard.
+671|u|Frightened and quick, breathing hard.
+672|n|Worried and careful, keeping the voice level for the other person.
+673|q|Warm and private, a small smile in it.
+674|q|Warm and private, a small smile in it.
+675|q|Warm and private, a small smile in it.
+676|n|Plain and natural, talking to someone close by.
+677|n|Plain and natural, talking to someone close by.
+678|n|Plain and natural, talking to someone close by.
+679|u|Frightened and quick, breathing hard.
+680|u|Frightened and quick, breathing hard.
+681|b|Holding back tears, low and unsteady, no performance.
+682|b|Holding back tears, low and unsteady, no performance.
+683|n|Plain and natural, talking to someone close by.
+684|q|Very tired, quiet, at the end of a long night.
+685|n|Plain and natural, talking to someone close by.
+686|q|Very tired, quiet, at the end of a long night.
+687|n|Plain and natural, talking to someone close by.

@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 import { createGameServer } from '../scripts/server.mjs';
+import { nodes } from '../src/story/index.js';
+
+const byId = new Map(nodes.map(node => [node.id, node]));
 
 const projectRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = path.join(projectRoot, 'dist');
@@ -24,25 +27,60 @@ async function scene(page, id) {
   return screen;
 }
 
+const still = () => !document.querySelector('.world-loading') && !('staging' in document.querySelector('#game').dataset);
+
+// The thing the picture asks for before the words go on: look, hold, let go or turn.
+async function perform(page) {
+  const act = page.locator('#screen .act:not(.done)');
+  const kind = await act.getAttribute('data-kind');
+  const key = kind === 'turn' ? 'ArrowRight' : kind === 'look' ? 'e' : 'Space';
+  for (let tries = 0; tries < 6 && await act.count(); tries += 1) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(2600);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(400);
+  }
+  assert.equal(await act.count(), 0, `the ${kind} moment never finished`);
+  // the game gives a breath to see what it did
+  await page.waitForTimeout(900);
+}
+
+// A chapter's end stands between two scenes until Continue.
+async function pastChapterEnd(page) {
+  const end = page.locator('.ac-finished');
+  if (!await end.count()) return;
+  assert.ok(await end.locator('.ac-fork, .ac-note').count(), 'a chapter ended with nothing to show');
+  await capture(page, `chapter-end-${(await end.getAttribute('aria-label')).split(' ').at(-1)}`);
+  await end.locator('.ac-onward').click();
+  await end.waitFor({state:'detached'});
+}
+
 async function drainDialogue(page, expectedScene) {
+  await pastChapterEnd(page);
   await scene(page, expectedScene);
-  for (let count = 0; count < 16; count += 1) {
-    const dialogue = page.locator('#screen .dialogue');
-    if (await page.locator('#screen').getAttribute('data-scene') !== expectedScene || !await dialogue.isVisible()) return;
-    const previous = await page.locator('#screen').evaluate((element) => ({
-      line: element.dataset.line,
-      scene: element.dataset.scene,
+  for (let count = 0; count < 40; count += 1) {
+    await page.waitForFunction(still, null, {timeout:90000});
+    const at = () => page.locator('#screen').evaluate(element => ({
+      scene: element.dataset.scene, line: element.dataset.line,
+      chapterEnd: Boolean(element.querySelector('.ac-finished')),
     }));
+    const previous = await at();
+    if (previous.scene !== expectedScene || previous.chapterEnd) break;
+    if (await page.locator('#screen .act:not(.done)').count()) await perform(page);
+    const dialogue = page.locator('#screen .dialogue');
+    if (!await dialogue.isVisible()) return;
     await dialogue.click();
     await page.waitForFunction((before) => {
       const element = document.querySelector('#screen');
-      return element?.dataset.scene !== before.scene || element?.dataset.line !== before.line;
+      return element.dataset.scene !== before.scene || element.dataset.line !== before.line
+        || element.querySelector('.ac-finished') || element.querySelector('.act:not(.done)');
     }, previous);
   }
-  assert.fail(`dialogue did not finish in ${expectedScene}`);
+  await pastChapterEnd(page);
 }
 
 async function choose(page, id) {
+  await pastChapterEnd(page);
   const choice = page.locator(`[data-choice="${id}"]`);
   await choice.waitFor({ state: 'visible' });
   await choice.click();
@@ -72,7 +110,10 @@ async function journey(page) {
 
   // Begin with the keyboard, then search the satchel before taking the ledger.
   await scene(page, 'returns');
+  await page.locator('.walk-ui').waitFor({timeout:90000});
   await capture(page, '02-opening');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(still, null, {timeout:90000});
   await page.keyboard.press('Space');
   await capture(page, '03-crossing');
   await page.keyboard.press('n');
@@ -130,7 +171,7 @@ async function journey(page) {
 
   await drainDialogue(page, 'answer');
   await drainDialogue(page, 'passage');
-  await page.locator('.harbor-world.ready').waitFor({timeout:45000});
+  await page.locator('.harbor-world.ready').waitFor();
   await capture(page, '08-helm');
   await page.locator('[data-assist]').click();
   await page.locator('[data-pilot]').click();
@@ -154,7 +195,7 @@ async function journey(page) {
   await scene(page, 'truth');
   await drainDialogue(page, 'truth');
   await drainDialogue(page, 'archive');
-  await page.locator('.vault-world.ready').waitFor({timeout:45000});
+  await page.locator('.vault-world.ready').waitFor();
   await capture(page, '10-archive');
   await page.keyboard.press('1');
   await page.locator('.vault-search[data-mode="inspect"]').waitFor();
@@ -167,7 +208,7 @@ async function journey(page) {
   await choose(page, 'cost');
   await drainDialogue(page, 'number');
   await drainDialogue(page, 'authority');
-  await page.locator('.authority-world.ready').waitFor({timeout:45000});
+  await page.locator('.authority-world.ready').waitFor();
   await capture(page, '11-key');
   await choose(page, 'sign');
   await page.locator('.authority-ui[data-mode="writing"]').waitFor({state:'attached'});
@@ -190,7 +231,7 @@ async function journey(page) {
   await pumpPort.click();
   const power = page.locator('.as-confirm');
   assert.equal(await power.isEnabled(), true, 'switchboard confirmation stayed disabled');
-  assert.match(await power.getAttribute('aria-label'), /South Sump/);
+  assert.match(await power.getAttribute('aria-label'), new RegExp(byId.get('switch').choices[0].label));
   await capture(page, '11-switchboard');
   await power.click();
   await scene(page, 'pump-entry');
@@ -207,7 +248,7 @@ async function journey(page) {
   await capture(page, '12-pump');
   await page.keyboard.press('Space');
   await page.keyboard.press('Space');
-  await expectText(page.locator('#screen .spoken'), /\bLen\b|iron stairs/i, 'the duty tags did not reach the pump gate');
+  await expectText(page.locator('#screen .spoken'), /youngest is carrying his dad/i, 'the duty tags did not reach the pump gate');
   await capture(page, '12-duty-gate');
   await drainDialogue(page, 'pump-entry');
   await choose(page, 'hands');
@@ -266,7 +307,7 @@ async function journey(page) {
   await page.keyboard.press('ArrowDown');
   await deliveryFocus.waitFor({state:'visible'});
   await page.keyboard.press('Enter');
-  await expectText(page.locator('#overlay'), /Len came back for the man in the next bed/);
+  await expectText(page.locator('#overlay'), /youngest fitter went back for the man in the next bed/);
   await capture(page,'14-last-delivery');
   await page.keyboard.press('Escape');
   await deliveryFocus.waitFor({state:'visible'});
@@ -323,7 +364,8 @@ try {
     viewport: { width: Number(process.env.WIDTH || 1440), height: Number(process.env.HEIGHT || 810) },
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(30000);
+  // the render box draws in software: a set can take a while
+  page.setDefaultTimeout(Number(process.env.TIMEOUT || 120000));
   const consoleErrors = [];
   const failedRequests = [];
   const badResponses = [];

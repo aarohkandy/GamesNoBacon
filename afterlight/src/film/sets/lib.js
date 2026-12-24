@@ -358,19 +358,9 @@ export function commonMaterials(kit) {
   kit.std('rubber', { color: 0x3a3c3e, roughness: .55 });
   kit.std('brass', { color: 0x9a7436, roughness: .32, metalness: .9 });
   kit.std('glassDark', { color: 0x05090b, roughness: .06, metalness: .4 });
-  // Lamp-lit rooms behind glass: brighter low and to one side, with curtains.
-  const lit = kit.own(canvasTexture(64, 96, (g, w, h) => {
-    const glow = g.createRadialGradient(w * .68, h * .7, 2, w * .55, h * .55, h * .85);
-    glow.addColorStop(0, '#ffd08a');
-    glow.addColorStop(.45, '#a8581f');
-    glow.addColorStop(1, '#22100a');
-    g.fillStyle = glow;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(20,8,4,.72)';
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(w * .42, 0); g.quadraticCurveTo(w * .3, h * .5, w * .08, h); g.lineTo(0, h); g.fill();
-    g.fillRect(w * .15, h * .78, w * .28, h * .22);
-  }));
-  kit.basic('glassLit', { map: lit, color: new T.Color(1.5, 1.4, 1.3) });
+  // Lamp-lit rooms behind glass. The map only gives the shader its uv; the room is traced.
+  const white = kit.own(canvasTexture(4, 4, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }));
+  room(kit.basic('glassLit', { map: white, color: new T.Color(1.5, 1.4, 1.3) }));
   kit.basic('bulb', { color: new T.Color(9, 4.8, 2), toneMapped: true });
 }
 
@@ -462,10 +452,10 @@ export function wet(material, { time }, mirror, { puddles = 1, rain = 1 } = {}) 
       #endif
       ${NOISE}\n` + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        float pool = vnoise(wetPos.xz * .42) * .68 + vnoise(wetPos.xz * 1.7) * .32;
-        pool = smoothstep(.5, .62, pool + (puddleAmount - 1.) * .3);
-        roughnessFactor = max(mix(roughnessFactor * .7, .13, pool), .13);
-        diffuseColor.rgb *= mix(.7, .34, pool);`)
+        float pool = vnoise(wetPos.xz * .42) * .62 + vnoise(wetPos.xz * 1.7) * .28 + vnoise(wetPos.xz * 7.) * .1;
+        pool = smoothstep(.51, .61, pool + (puddleAmount - 1.) * .3);
+        roughnessFactor = max(mix(roughnessFactor * .75, .2, pool), .2);
+        diffuseColor.rgb *= mix(.7, .36, pool);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec2 ring = drops(wetPos.xz, wetTime) * pool * rainAmount;
         vec3 flatN = normalize((viewMatrix * vec4(-ring.x * .5, 1., -ring.y * .5, 0.)).xyz);
@@ -475,18 +465,83 @@ export function wet(material, { time }, mirror, { puddles = 1, rain = 1 } = {}) 
         #ifdef MIRROR
           vec4 m = mirrorVP * vec4(wetPos, 1.);
           vec3 bumpW = inverseTransformDirection(stoneN, viewMatrix);
-          vec2 uvw = m.xy / m.w + ring * .022 + bumpW.xz * mix(.05, .006, pool);
-          float lod = mix(3.4, .3, pool);
-          vec3 seen = textureLod(mirrorMap, uvw, lod).rgb * .5
-            + textureLod(mirrorMap, uvw + vec2(0., .018 * (1. - pool)), lod + .6).rgb * .25
-            + textureLod(mirrorMap, uvw - vec2(0., .018 * (1. - pool)), lod + .6).rgb * .25;
+          // never a mirror: wind and grit shiver the image and drag it down the wet stone
+          vec2 shiver = vec2(vnoise(wetPos.xz * 6.3 + wetTime * .6), vnoise(wetPos.zx * 5.1 - wetTime * .5)) - .5;
+          vec2 uvw = m.xy / m.w + ring * .03 + bumpW.xz * mix(.08, .022, pool) + shiver * mix(.02, .012, pool);
+          float lod = mix(3.8, 1.5, pool), drag = mix(.03, .013, pool);
+          vec3 seen = textureLod(mirrorMap, uvw, lod).rgb * .4
+            + textureLod(mirrorMap, uvw + vec2(0., drag), lod + .5).rgb * .3
+            + textureLod(mirrorMap, uvw - vec2(0., drag), lod + .5).rgb * .3;
           float fres = .03 + .97 * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 4.);
-          outgoingLight += seen * fres * mix(.55, 1.35, pool);
+          outgoingLight += seen * fres * mix(.4, .95, pool);
         #endif
         #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => 'wet' + !!mirror;
   material.userData.noShadow = true;
+  return material;
+}
+
+// A lit window is a room, not a sticker: the pane is traced into a box behind it with a lamp in it,
+// so walls, ceiling, a cabinet and the curtain shift as the camera moves. Works on any unlit material
+// with a map; uv 0..1 is one pane, and the pane's size is read from the screen derivatives.
+export function room(material) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 roomAt;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n roomAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    shader.fragmentShader = `varying vec3 roomAt;
+      float roomHash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      ` + shader.fragmentShader.replace('#include <map_fragment>', `
+      {
+        vec3 ray = roomAt - cameraPosition;
+        vec3 px = dFdx(roomAt), py = dFdy(roomAt);
+        vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv);
+        float det = ux.x * uy.y - uy.x * ux.y;
+        det = abs(det) < 1e-12 ? 1e-12 : det;
+        vec3 tu = (px * uy.y - py * ux.y) / det, tv = (py * ux.x - px * uy.x) / det;
+        vec3 n = normalize(cross(tu, tv));
+        if (dot(n, ray) > 0.) n = -n;
+        float wide = max(length(tu), .05), tall = max(length(tv), .05), deep = 1.6;
+        vec3 o = vec3(fract(vMapUv * .9999), 0.);
+        vec3 d = vec3(dot(ray, tu) / (wide * wide), dot(ray, tv) / (tall * tall), -dot(ray, n) / deep);
+        d = mix(d, vec3(1e-5), vec3(lessThan(abs(d), vec3(1e-5))));
+        vec3 lo = vec3(-.6, -.85, 0.), hi = vec3(1.6, 1.3, 1.);
+        vec3 tt = (mix(lo, hi, step(0., d)) - o) / d;
+        float t = max(0., min(min(tt.x, tt.y), tt.z));
+        vec3 p = o + d * t;
+        vec3 origin = floor((roomAt - tu * o.x - tv * o.y) * 4. + .5);
+        float h = roomHash(origin), h2 = roomHash(origin + 7.), h3 = roomHash(origin + 19.);
+        vec3 size = vec3(wide, tall, deep);
+        vec3 lamp = vec3(.15 + .9 * h, .42 + .2 * h2, .62);
+        vec3 wall = h3 < .33 ? vec3(.5, .36, .22) : h3 < .66 ? vec3(.33, .34, .26) : vec3(.46, .25, .2);
+        vec3 c = wall * (.82 + .18 * step(.5, fract(p.x * wide * 5.))); // papered
+        if (tt.y <= t + 1e-4) c = d.y < 0. ? vec3(.09, .055, .03) : vec3(.4, .33, .24);
+        else if (tt.z > t + 1e-4) c *= .8;
+        vec3 away = (p - lamp) * size;
+        c *= .1 + 1.5 / (1. + 2.2 * dot(away, away));
+        // a cabinet or a dresser against the far half, and a picture on the back wall
+        float tf = .66 / max(d.z, 1e-4);
+        vec3 q = o + d * tf;
+        float left = h2 < .5 ? -.45 : .72;
+        if (d.z > 0. && tf < t && q.x > left && q.x < left + .62 && q.y < .08 + .3 * h3) c = vec3(.035, .022, .014) * (1. + 2. * smoothstep(.02, 0., abs(q.y - .06 - .3 * h3)));
+        if (p.z > .99 && abs(p.x - .25 - .5 * h3) < .14 && abs(p.y - .66) < .13) c *= .35;
+        // the lamp itself, shaded, seen when the eye finds it
+        float tl = lamp.z / max(d.z, 1e-4);
+        vec3 l = o + d * tl;
+        vec2 off = (l.xy - lamp.xy) * size.xy;
+        if (d.z > 0. && tl < t + .01 && abs(off.x) < .1 + (.06 - off.y) * .3 && off.y < .06 && off.y > -.11) c = vec3(2.6, 1.55, .66);
+        // a curtain drawn part way, lit through its folds
+        float fold = .5 + .5 * sin(o.x * wide * 62. + sin(o.y * 7.) * 1.6);
+        float draw = h < .5 ? .14 + .24 * h2 : .08;
+        float side = h3 < .5 ? o.x : 1. - o.x;
+        if (side < draw + .05 * sin(o.y * 3.1 + h * 6.) * (1. - o.y)) c = wall * (.24 + .3 * fold) * (1.35 - .6 * o.y);
+        diffuseColor.rgb *= c * vec3(1.15, .9, .62);
+        // the night on the glass
+        diffuseColor.rgb += vec3(.004, .009, .016) * (.4 + .6 * o.y);
+      }`);
+  };
+  material.customProgramCacheKey = () => 'room';
+  material.needsUpdate = true;
   return material;
 }
 

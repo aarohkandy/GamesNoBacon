@@ -107,8 +107,8 @@ const rockFragment = `
     if (ridge < -.5) {
       shade = texture2D(shadeMap, world.xz / 500. + .5).r;
       // Scrub and dead grass standing through the thin snow of the slopes.
-      float scrub = smoothstep(.54, .66, grit + (fine - .5) * .7 + (drift - .5) * .5);
-      albedo = mix(albedo, vec3(.075, .065, .055), scrub * smoothstep(40., 70., length(world.xz)) * .75);
+      float scrub = smoothstep(.6, .82, fine + (grit - .5) * .5 + (drift - .5) * .6);
+      albedo = mix(albedo, vec3(.1, .09, .075), scrub * smoothstep(40., 70., length(world.xz)) * .4);
       albedo *= mix(vec3(1.), vec3(.36, .46, .62), shade);
     } else {
       vec3 rock = mix(vec3(.04, .04, .044), vec3(.15, .128, .11), texture2D(weather, world.xz * .19 + world.y * .15).r);

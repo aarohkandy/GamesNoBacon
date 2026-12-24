@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createAthlete } from './avatars.js'
-import { ember } from './flash.js'
+import { ember, gathered } from './flash.js'
 import { TIERS, idleHand } from './light-events.js'
 
 // Operators carry nothing: the light is in their hands.
@@ -50,16 +50,17 @@ function translucent(material, glow) {
           float depth = max(0., d - .016) * 74. + (1. - thin) * 2.2 + bone * 1.9 - edge * edge * 1.3;
           // blood is not spread evenly: cloudy patches in the thick of it
           depth += (.5 - sin(vRoughnessMapUv.x * 310. + sin(vRoughnessMapUv.y * 170.) * 2.) * sin(vRoughnessMapUv.y * 260. + sin(vRoughnessMapUv.x * 130.) * 2.) * .5) * .5 - .25;
-          // deep red where the flesh is thick, warm orange only where it is thinnest
-          vec3 through = exp(-max(depth, .28) * vec3(.85, 2.9, 4.6));
-          totalEmissiveRadiance += glowK[i] * grain * through * vec3(1.6, .8, .55);
-          // a small hot core, white-orange, where the flesh lies closest to the light
-          float core = smoothstep(.05, .012, d) * (1. - .8 * bone) * mix(.5, 1., thin);
-          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(1.2, .72, .3);
+          // Amber through the flesh; only where skin is thinnest does it come out red.
+          float through = exp(-max(depth, .28) * 1.9);
+          vec3 hue = mix(vec3(1., .5, .16), vec3(1., .16, .04), smoothstep(.6, .92, thin));
+          totalEmissiveRadiance += glowK[i] * grain * through * hue * .9;
+          // a small hot core, amber-white, where the flesh lies closest to the light
+          float core = smoothstep(.042, .012, d) * (1. - .8 * bone) * mix(.5, 1., thin);
+          totalEmissiveRadiance += glowK[i] * grain * core * core * vec3(1.1, .78, .4);
           held = max(held, glowK[i] * exp(-d * d / .007));
         }
         // What is lit from inside stops reading as lit from outside.
-        diffuseColor.rgb *= 1. - .72 * min(1., held);
+        diffuseColor.rgb *= 1. - .3 * min(1., held);
       }`)
   }
   material.customProgramCacheKey = () => 'bare-hand'
@@ -234,13 +235,13 @@ export function createViewModel(camera, source) {
   const glow = { glowAt: { value: [V(), V()] }, glowK: { value: [0, 0] } }
   const made = []
   const hands = ['left', 'right'].map(side => {
-    const light = new THREE.PointLight(0xff3a18, 0, .4, 2)
+    const light = new THREE.PointLight(0xff9038, 0, .8, 2)
     // no sprite: what you see is the flesh, and this light on the palm side showing through the gaps
     light.name = side + ' ember'
     group.add(light)
     return { side, light, arm: null, pose: null, charge: 0, punch: 0, lift: 0, open: 1, heat: 0 }
   })
-  let time = 0, rig = null
+  let time = 0, rig = null, pair = false
 
   function dress(scene, maps) {
     scene.updateMatrixWorld(true)
@@ -306,6 +307,10 @@ export function createViewModel(camera, source) {
     const light = state.light ?? matchLight(state)
     const narrow = clamp((camera.aspect || 1.78) / 1.5, .5, 1)
     let strongest = 0
+    // Two fists held together and just opened: the big one is coming, and the rain holds its breath with you.
+    const both = [light.left, light.right]
+    if (pair && both.every(h => h && !h.charge && (h.open ?? 1) > .5)) ember.hang = .34
+    pair = both.every(h => h?.joined && h.charge >= TIERS.big.min)
     for (const [i, hand] of hands.entries()) {
       const input = light[hand.side] ?? idleHand()
       const charge = input.present ? input.charge || 0 : 0
@@ -372,11 +377,11 @@ export function createViewModel(camera, source) {
       // on the skin of the palm, so the hand itself cuts it
       ember.palm[i].copy(heart).addScaledVector(p, -.008)
       const thrown = charge > 0 || (ember.side && ember.side !== (i ? 1 : -1)) || !hand.punch ? 0 : ember.flash
-      // the flesh stays hot after the light has gone, and cools slowly from the thin edges
-      hand.heat = Math.max(thrown, hand.heat * Math.exp(-step / .7))
+      // the flesh stays warm a moment after the light has gone, cooling from the thin edges
+      hand.heat = Math.max(thrown, hand.heat * Math.exp(-step / .35))
       // camera hands: warm once raised enough to count, and brighter from the first frame the fist opens
-      const fill = charge > 0 ? Math.min(1, .1 + .9 * Math.min(1, charge / TIERS.full.min) ** 1.35 + (input.open || 0) * .6)
-        : Math.max(thrown * .9, hand.heat > .03 ? hand.heat * .42 : 0, input.ready ? .07 : 0)
+      const fill = ember.hang > 0 ? 1 : charge > 0 ? Math.min(1, gathered(charge) + (input.open || 0) * .5)
+        : Math.max(thrown, hand.heat > .03 ? hand.heat * .3 : 0, input.ready ? .07 : 0, i ? ember.boost * .9 : 0)
       // the source has left the flesh for the air in front of the palm: fingers go dark but for their edges
       if (thrown) heart.addScaledVector(p, .045).addScaledVector(f, .03)
       const gutter = struck ? 1 - struck * (.6 + .35 * Math.sin(time * 61 + i * 2) * Math.sin(time * 23)) : 1
@@ -384,8 +389,9 @@ export function createViewModel(camera, source) {
       const lit = glow.glowK.value[i]
       glow.glowAt.value[i].copy(heart)
       hand.light.position.copy(model(heart))
-      hand.light.intensity = lit * .014
+      hand.light.intensity = lit * .03
       if (charge > strongest) { strongest = charge; ember.at.copy(heart) }
+      else if (!strongest && i) ember.at.copy(heart)
     }
     ember.charge = group.visible ? strongest : 0
   }

@@ -9,6 +9,8 @@ import { createActor } from '../cast.js';
 import { bakePools, catchLamps, lampGlass, lantern, puffs } from './market-light.js';
 import { sack, sign } from './quay.js';
 import { createCity } from './city.js';
+import { createStage } from './city-stage.js';
+import { stageMarket } from './market-stage.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -17,7 +19,7 @@ const EDGE = 4.7;
 
 export default async function market(kit) {
   L.commonMaterials(kit);
-  const models = await kit.models(['wooden_crate_02', 'Barrel_01', 'wooden_bucket_01']);
+  const models = await kit.models(['wooden_crate_02', 'Barrel_01', 'wooden_bucket_01', 'vintage_radio_transceiver', 'brass_pan_01']);
   const group = new T.Group();
   group.name = 'Night market';
   const batch = L.createBatch(kit);
@@ -207,7 +209,7 @@ export default async function market(kit) {
   const skyDome = L.createSky(kit, { low: 0x435a70, high: 0x0b131d });
   group.add(water, rain, splashes, skyDome);
   const fill = { uSky: { value: new T.Color() }, uLamps: { value: 1 } };
-  const night = new T.Color(0x7f98bc).multiplyScalar(2);
+  const night = new T.Color(0x7f98bc).multiplyScalar(.75); // the sky is dim: faces are lit by the lamps they stand near
   fill.uSky.value.copy(night);
   for (const m of group.children) if (/^(cobble|coping)/.test(m.name)) catchLamps(m.material, lampSet, fill);
 
@@ -216,6 +218,9 @@ export default async function market(kit) {
     return null;
   });
 
+  // the story's signs, papers, props and walk-ons; before the pools so the lamps reach them too
+  const stage = createStage(kit, group);
+  await stageMarket(kit, group, stage, models, { hoistX: EDGE - .5 });
   bakePools(kit, group, pools, fill);
   const mouths = people?.mouths ?? [];
   const air = puffs(kit, group, { steam: [[3.15, .96, -.6], [3.25, .96, -1.05]], mouths });
@@ -234,7 +239,7 @@ export default async function market(kit) {
 
   const background = new T.Color(0x1a2835);
   const lit = real.map(l => l.intensity);
-  const skies = { night: [night, 1], first: [new T.Color(0x93a6c4).multiplyScalar(2.4), .8], day: [new T.Color(0xc6cdd4).multiplyScalar(3.6), 0] };
+  const skies = { night: [night, 1], first: [new T.Color(0x93a6c4).multiplyScalar(2), .8], day: [new T.Color(0xc6cdd4).multiplyScalar(3.4), 0] };
   const light = mode => {
     const [sky, on] = skies[mode] ?? skies.night;
     const airColour = mode === 'day' ? 0x7d868c : mode === 'first' ? 0x3d4a59 : 0x1a2835;
@@ -253,7 +258,7 @@ export default async function market(kit) {
     background,
     light,
     exposure: 1.2,
-    envIntensity: 1.25,
+    envIntensity: .55,
     envAt: [0, 1.7, -1],
     mirrors: [mirror],
     mirrorEvery: 2,
@@ -263,10 +268,12 @@ export default async function market(kit) {
     flood(m = 0) { flood = m; level(); },
     tick(t, dt, camera) {
       people?.sway(t, dt);
+      stage.tick(dt);
       air.tick(t, camera);
       watchman?.update(dt, { look: camera.position, mood: 'tension' });
     },
-    anchors: {
+    write: stage.write,
+    anchors: stage.merge({
       mara: { p: [.6, 0, .2], yaw: -PI / 2 },
       sil: { p: [-.6, 0, 0], yaw: PI / 2 },
       teo: { p: [1.3, 0, -.85], yaw: -.6 },
@@ -280,7 +287,7 @@ export default async function market(kit) {
       hoist: { p: [EDGE + 1, 1.2, -2.7], yaw: -PI / 2 },
       boy: { p: [EDGE - .55, 1.1, .35], yaw: -PI / 2 },
       gangway: { p: [3.2, 0, 1], yaw: -PI / 2 },
-    },
+    }),
     walk: {
       floorY: 0,
       polygon: [[-2.6, -2.2], [2.7, -2.2], [2.7, 3.2], [-2.6, 3.2]],

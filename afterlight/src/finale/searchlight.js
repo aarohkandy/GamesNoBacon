@@ -462,7 +462,7 @@ const bearingLabel = degrees => String((Math.round(degrees) + 360) % 360).padSta
 function makeOverlay(container) {
   const ui = document.createElement('section');
   ui.className = 'searchlight';
-  ui.setAttribute('aria-label','Quince searchlight');
+  ui.setAttribute('aria-label','Searchlight on Sil’s boat');
   ui.innerHTML = `
     <nav class="sweep-index" aria-label="Aim the searchlight">
       <div class="sweep-course" aria-hidden="true"><i></i><span></span></div>

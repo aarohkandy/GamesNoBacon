@@ -105,22 +105,24 @@ def targets(y):
     cx, cy = y[:, :, 0] / STRIDE - .5, y[:, :, 1] / STRIDE - .5
     sig = (y[:, :, 2] / STRIDE * .3).clamp(.8, 3)[:, :, None, None]
     g = torch.exp(-((gx - cx.round()[:, :, None, None]) ** 2 + (gy - cy.round()[:, :, None, None]) ** 2) / (2 * sig ** 2))
-    g = g * (cls >= 0)[:, :, None, None]
+    skip = (g * (cls == 3)[:, :, None, None]).amax(1)
+    g = g * ((cls >= 0) & (cls < 3))[:, :, None, None]
     heat = torch.zeros(B, 3, gh, gw)
     for c in range(3):
         heat[:, c] = (g * (cls == c)[:, :, None, None]).amax(1)
     size = torch.log(y[:, :, 2].clamp(min=3))
-    return heat, size, (cx.round().long().clamp(0, gw - 1), cy.round().long().clamp(0, gh - 1), cls >= 0)
+    return heat, size, skip, (cx.round().long().clamp(0, gw - 1), cy.round().long().clamp(0, gh - 1), cls >= 0)
 
 
 def loss_of(out, y):
-    heat, size, (ix, iy, valid) = targets(y)
+    heat, size, skip, (ix, iy, valid) = targets(y)
     p = torch.sigmoid(out[:, :3]).clamp(1e-4, 1 - 1e-4)
     pos = (heat > .999).float()
     l = -(torch.log(p) * (1 - p) ** 2 * pos + torch.log(1 - p) * p ** 2 * (1 - heat) ** 4 * (1 - pos))
     # an unsure hand (another state's channel at a hand's centre) costs less than a hand on the wallpaper
     near = heat.amax(1, keepdim=True)
     l = l * torch.where((pos == 0) & (near > .5), torch.tensor(.35), torch.tensor(1.0))
+    l = l * torch.where((skip > .3)[:, None] & (pos == 0), torch.tensor(0.0), torch.tensor(1.0))
     l = l.sum() / pos.sum().clamp(min=1)
     b = torch.arange(out.shape[0])[:, None].expand_as(ix)
     ls = (out[b, 3, iy, ix] - size).abs()[valid].mean()
@@ -170,6 +172,8 @@ if __name__ == '__main__':
         return v
     out, steps = opt('--out', 'light-net.bin'), int(opt('--steps', 6000))
     init = opt('--init', '')
+    share = float(opt('--synth', .55))
+    lr = float(opt('--lr', 6e-3))
     torch.set_num_threads(int(opt('--threads', 16)))
     torch.manual_seed(1)
     data = [np.load(p) for p in args]
@@ -178,19 +182,22 @@ if __name__ == '__main__':
     src = np.concatenate([d['src'] for d in data])
     # half of every batch rendered, half real; pictures with a fist come up more often
     has_fist = (Y[:, :, 3] == 0).any(1).numpy()
+    # real hands MediaPipe read as neither fist nor open are mostly its own doubt, not a third shape
+    ipn = torch.from_numpy(src == 1)[:, None]
+    Y[:, :, 3] = torch.where(ipn & (Y[:, :, 3] == 1), torch.tensor(3.0), Y[:, :, 3])
     weight = np.ones(len(X))
     for s in (0, 1):
         m = src == s
         weight[m & has_fist] *= 2.5
         if m.any():
-            weight[m] /= weight[m].sum()
+            weight[m] /= weight[m].sum() / (share if s == 0 else 1 - share)
     weight = torch.from_numpy(weight)
     net = Net()
     if init:
         net.load_state_dict(torch.load(init))
     print('parameters', sum(p.numel() for p in net.parameters()), 'pictures', len(X), flush=True)
-    opt_ = torch.optim.AdamW(net.parameters(), lr=6e-3, weight_decay=.02)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt_, 6e-3, total_steps=steps, pct_start=.05)
+    opt_ = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=.02)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt_, lr, total_steps=steps, pct_start=.05)
     total = 0
     for step in range(1, steps + 1):
         i = torch.multinomial(weight, 64, replacement=True)

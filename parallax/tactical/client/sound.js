@@ -1,12 +1,13 @@
-// BLACKOUT sound: everything is synthesized here, no files, no voice.
+// BLACKOUT sound: short CC0 recordings (public/audio/fx and space, see ATTRIBUTION.md), no constant noise, no voice.
 //
-// const sound = createSound()            options: { context } (tests pass an OfflineAudioContext)
+// const sound = createSound()            options: { context, base } (tests pass an OfflineAudioContext)
 // sound.unlock()                         call from a click or key; everything is silent before it
+// sound.ready                            promise: the recordings are decoded (after unlock)
 // sound.setMix({ambience, voices, effects})  the settings sliders, 0..1 each
 // sound.setVolume(0..1)   sound.scene('rain' | 'ship' | 'off')   sound.dispose()
 // Every frame:
 //   sound.listen({x, z}, yaw)            player position and camera yaw (same yaw as render pose)
-//   sound.frame(lightState, dt)          gather hum, ticks at .8 and 1.5 s, tremble after 3 s, shield, ship drips
+//   sound.frame(lightState, dt)          the mantle warming, glass ticks at .8 and 1.5 s, tremble after 3 s, shield, drips
 // On input events (LightEvent from fist.ts or mouse-light.js):
 //   sound.event(e)                       burst (by e.tier), shield, fizzle; others are ignored
 //   sound.burst(tier)  sound.shield(on)  sound.catch(aimYaw)  sound.fizzle()
@@ -18,29 +19,52 @@
 //   sound.thump(pos)  light landing on a person     sound.glint(pos)  steel catching a lamp, before a blow
 //   sound.bell()      a lamp thrown back off the shield    sound.cut(s)  the held breath before the big one
 //   sound.muffle(s)   struck: ears dull and ring           sound.ting(0..1) / sound.wake()  a place's lamp taking
-//   sound.radio(text, who) -> seconds    voice texture under a subtitle; 'Iri' gets the hand-radio squelch
-//   sound.hush(seconds=2)                drop the rain for a quiet moment (GIVE)
-import { renderBed } from './ambience.js'
+//   sound.radio(text, who) -> seconds    the hand radio keying up and dropping; the words are voice.js's job
+//   sound.hush(seconds=2)                drop the drips for a quiet moment (GIVE)
+// The throw is answered by the street: sound.room() names the echo from the walls round the listener.
+import { boxes, mapId } from '../shared/arena.js'
+import { visible } from '../shared/physics.js'
 
 const DUCK = 10 ** (-18 / 20)
-const BED = .11
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const between = (a, b) => a + Math.random() * (b - a)
+const pick = list => list[Math.floor(Math.random() * list.length)]
 
-//            crack  thump  from  to   length
+const FILES = ['crack1', 'thump1', 'thump2', 'air1', 'air2', 'airbig', 'boom', 'flame', 'catchlight', 'ignite', 'match',
+  'glass', 'tick', 'cloth1', 'cloth2', 'cloth3', 'spray', 'iron1', 'iron2', 'iron3', 'clang1', 'clang2', 'sit', 'blow',
+  'key', 'squelch']
+// Sprites of public/audio/space: [takes, seconds a take].
+const SPRITES = { breath: [6, 1.9], creak: [8, 2], drip: [10, .5], drop_glass: [12, .2], drop_stone: [12, .2],
+  step_boot: [10, .45], step_water: [10, .55] }
+
+// The throw: flashbulb, transformer thump, air, how much the street gives back.
 const BURST = {
-  spark: [.45, .34, 120, 55, .13],
-  lance: [.65, .55, 95, 42, .22],
-  full: [.85, .72, 80, 33, .36],
-  big: [.9, .9, 68, 27, .62]
+  spark: { crack: .58, thump: .46, air: .2, echo: .22 },
+  lance: { crack: .68, thump: .6, air: .32, echo: .3 },
+  full: { crack: .82, thump: .82, air: .45, echo: .4 },
+  big: { crack: .95, thump: .95, air: .6, echo: .55 }
 }
 
-/** @param {{ context?: BaseAudioContext }} [options] */
-export function createSound({ context } = {}) {
-  let ctx, out, ears, master, fx, bed, duck, noiseBuffer, hum, held, line, dripAt = 0, dripping = true
-  let volume = .8, place = 'rain', charge = 0, closed = false, buses = null
+// Echoes off the walls: [seconds, gain, side -1..1]; then a thin tail [seconds, gain, lowpass Hz].
+const ROOMS = {
+  // Walls three metres either side: the slap crosses back and forth.
+  lane: { taps: Array.from({ length: 12 }, (_, i) => [.019 * (i + 1) + (i % 3) * .002, .75 * .76 ** i, i % 2 ? .8 : -.8]), tail: [.6, .07, 3200] },
+  // Far fronts: a few separate answers.
+  square: { taps: [[.097, .42, -.6], [.158, .3, .7], [.236, .2, -.2], [.318, .13, .4]], tail: [1.1, .04, 2400] },
+  street: { taps: [[.036, .45, -.7], [.061, .34, .7], [.112, .24, -.3], [.174, .12, .5]], tail: [.7, .05, 2800] },
+  // Under a walkway: many close returns, dark.
+  alley: { taps: Array.from({ length: 22 }, (_, i) => [.006 + i * .0047 + (i * 7 % 5) * .0011, .5 * .89 ** i, (i % 5 - 2) / 2]), tail: [1, .12, 1900] },
+  // Open deck: hard steel underfoot and one bulkhead, then nothing.
+  deck: { taps: [[.012, .5, 0], [.031, .34, -.5], [.074, .18, .8]], tail: [.3, .05, 5200] }
+}
+
+/** @param {{ context?: BaseAudioContext, base?: string | URL }} [options] */
+export function createSound({ context, base } = {}) {
+  let ctx, out, ears, master, buses = null, duck, world, thrown, loading, held, gathering, dripAt = 0, dripping = true
+  let volume = .8, place = 'rain', charge = 0, closed = false, echoRoom = null
   const mix = { ambience: 1, voices: 1, effects: 1 }
   const ear = { x: 0, z: 0, yaw: 0 }
+  const clips = new Map(), rooms = new Map(), backwards = new Map()
 
   const node = (make, props, to) => {
     const n = ctx[make]()
@@ -56,35 +80,93 @@ export function createSound({ context } = {}) {
   const filter = (type, hz, q, to) => node('createBiquadFilter',
     { type, frequency: Math.min(hz, ctx.sampleRate * .45), Q: q }, to)
 
-  function envelope(at, level, attack, decay, to) {
-    const g = gain(0, to)
-    g.gain.setValueAtTime(0, at)
-    g.gain.linearRampToValueAtTime(level, at + attack)
-    g.gain.exponentialRampToValueAtTime(.0001, at + attack + decay)
-    return g
-  }
-  // A filtered burst of noise: cracks, splashes, cloth, breath, grit.
-  function noise(at, level, type, hz, decay, to = fx, { q = .7, attack = .001, end = hz } = {}) {
-    const source = node('createBufferSource', { buffer: noiseBuffer, loop: true })
-    const f = filter(type, hz, q, envelope(at, level, attack, decay, to))
-    if (end !== hz) f.frequency.exponentialRampToValueAtTime(end, at + attack + decay)
-    source.connect(f)
-    source.start(at, Math.random())
-    source.stop(at + attack + decay + .02)
-  }
-  // A pitched body: thumps, knocks, metal and glass partials.
-  function tone(at, level, hz, decay, to = fx, { end = hz, attack = .002, type = 'sine' } = {}) {
-    const osc = node('createOscillator', { type, frequency: hz })
-    if (end !== hz) {
-      osc.frequency.setValueAtTime(hz, at)
-      osc.frequency.exponentialRampToValueAtTime(end, at + attack + decay)
+  // One recording (or one take of a sprite) at `delay` seconds from now. Silent until it has loaded.
+  function play(name, { delay = 0, level = 1, to = world, rate = 1, take, dur, attack = 0, release = .03, reverse = false } = {}) {
+    let buffer = clips.get(name)
+    if (!buffer) return
+    if (reverse) buffer = reversed(name, buffer)
+    const sprite = SPRITES[name]
+    const offset = sprite ? (take ?? Math.floor(Math.random() * sprite[0])) * sprite[1] : 0
+    const length = Math.min(dur ?? Infinity, sprite ? sprite[1] : buffer.duration / rate)
+    const at = ctx.currentTime + delay, g = gain(level, to)
+    if (attack) {
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(level, at + attack)
     }
-    osc.connect(envelope(at, level, attack, decay, to))
-    osc.start(at)
-    osc.stop(at + attack + decay + .02)
+    if (dur !== undefined) {
+      g.gain.setValueAtTime(level, at + Math.max(attack, length - release))
+      g.gain.linearRampToValueAtTime(0, at + length)
+    }
+    const source = node('createBufferSource', { buffer, playbackRate: rate }, g)
+    source.start(at, offset)
+    source.stop(at + length + .02)
+    return source
   }
-  const metal = (at, level, hz, decay, to) =>
-    [1, 2.76, 5.4].forEach((m, i) => tone(at, level / (i + 1), hz * m, decay / (i + 1), to))
+  // A swell that ends on the blow: the same recording run backwards.
+  function reversed(name, buffer) {
+    if (!backwards.has(name)) {
+      const copy = ctx.createBuffer(1, buffer.length, buffer.sampleRate)
+      copy.getChannelData(0).set(Float32Array.from(buffer.getChannelData(0)).reverse())
+      backwards.set(name, copy)
+    }
+    return backwards.get(name)
+  }
+
+  function impulse(kind) {
+    if (rooms.has(kind)) return rooms.get(kind)
+    const { taps, tail: [rt, level, hz] } = ROOMS[kind], rate = ctx.sampleRate
+    const buffer = ctx.createBuffer(2, Math.ceil((rt + .05) * rate), rate)
+    let seed = 7
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1)
+    const smooth = 1 - Math.exp(-2 * Math.PI * hz / rate)
+    for (let c = 0; c < 2; c++) {
+      const d = buffer.getChannelData(c)
+      let low = 0
+      for (let i = Math.floor(.03 * rate); i < d.length; i++) {
+        low += smooth * (random() - low)
+        d[i] = low * level * .06 * Math.exp(-6.9 * i / rate / rt)
+      }
+      // Each wall gives back a smeared millisecond or two, of unit energy times its gain.
+      for (const [at, amount, side] of taps) {
+        const n = Math.floor(.0016 * rate)
+        const grain = Float32Array.from({ length: n }, (_, i) => (low += smooth * (random() - low)) * Math.exp(-3 * i / n))
+        const energy = Math.sqrt(grain.reduce((s, v) => s + v * v, 0)) || 1
+        const share = amount * Math.sqrt((1 + (c ? side : -side)) / 2) / energy
+        const start = Math.floor(at * rate)
+        for (let i = 0; i < n && start + i < d.length; i++) d[start + i] += grain[i] * share
+      }
+    }
+    rooms.set(kind, buffer)
+    return buffer
+  }
+
+  // What the walls round the listener make of a throw.
+  function room() {
+    if (place === 'ship' || mapId === 'cape') return 'deck'
+    const { x, z } = ear
+    if (boxes.some(b => b.kind === 'canopy' && Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1)) return 'alley'
+    const far = Array.from({ length: 8 }, (_, i) => {
+      const dx = Math.sin(i * Math.PI / 4), dz = Math.cos(i * Math.PI / 4)
+      let d = 1.5
+      while (d < 18 && visible(x, z, x + dx * d, z + dz * d, 1.5, 1.5)) d += 1.5
+      return d
+    })
+    if (far.slice(0, 4).some((d, i) => d + far[i + 4] <= 9)) return 'lane'
+    return far.filter(d => d >= 13.5).length >= 5 ? 'square' : 'street'
+  }
+  function echo(amount) {
+    const kind = room()
+    if (kind !== echoRoom) {
+      // A new convolver for a new room: swapping the buffer of one that is ringing clicks.
+      thrown.verb?.disconnect()
+      thrown.send.disconnect()
+      thrown.send.connect(thrown.dry)
+      thrown.verb = node('createConvolver', { normalize: false, buffer: impulse(kind) }, thrown.wet)
+      thrown.send.connect(thrown.verb)
+      echoRoom = kind
+    }
+    thrown.wet.gain.setValueAtTime(amount, ctx.currentTime)
+  }
 
   const level = () => globalThis.document?.hidden ? 0 : volume
   const applyVolume = () => master?.gain.setTargetAtTime(level(), ctx.currentTime, .015)
@@ -92,37 +174,37 @@ export function createSound({ context } = {}) {
   function build() {
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
     ctx = context || new Context({ latencyHint: 'interactive' })
-    // Soft ceiling: linear under .7, never past .91 however many sounds stack.
+    // Soft ceiling: linear under .75, never past .95 however many sounds stack.
     const curve = Float32Array.from({ length: 2049 }, (_, i) => {
       const x = i / 1024 - 1, a = Math.abs(x)
-      return a < .7 ? x : Math.sign(x) * (.7 + .25 * Math.tanh((a - .7) / .25))
+      return a < .75 ? x : Math.sign(x) * (.75 + .2 * Math.tanh((a - .75) / .2))
     })
     out = node('createWaveShaper', { curve }, ctx.destination)
     ears = filter('lowpass', 20000, .5, out)
     master = gain(level(), ears)
     buses = { ambience: gain(mix.ambience, master), voices: gain(mix.voices, master), effects: gain(mix.effects, master) }
-    fx = buses.effects
     duck = gain(1, buses.ambience)
-    bed = gain(0, duck)
-    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
-    const data = noiseBuffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    for (const rain of [true, false]) {
-      const group = gain(place === (rain ? 'rain' : 'ship') ? BED : 0, bed)
-      bed[rain ? 'rain' : 'ship'] = group
-      for (const side of [-1, 1]) {
-        const samples = renderBed(rain, side)
-        const buffer = ctx.createBuffer(1, samples.length, 16000)
-        buffer.getChannelData(0).set(samples)
-        const loop = node('createBufferSource', { buffer, loop: true })
-        // The ship is a dry hull: keep only the low end of the old turbine loop.
-        loop.connect(rain ? panner(side * .8, group) : filter('lowpass', 420, .5, panner(side * .6, group)))
-        loop.start(0, side < 0 ? .1 : 2.8)
-      }
-    }
-    bed.gain.setValueAtTime(0, ctx.currentTime)
-    bed.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.5)
+    world = gain(1, buses.effects)     // everything that steps back for a moment after your own throw
+    const send = gain(1)
+    thrown = { send, dry: gain(1, buses.effects), wet: gain(0, buses.effects), verb: null }
+    send.connect(thrown.dry)
     globalThis.document?.addEventListener('visibilitychange', applyVolume)
+    load()
+  }
+
+  function load() {
+    const root = new URL(base ?? '/audio/', globalThis.location?.href)
+    const all = [...FILES.map(n => [n, 'fx/' + n]), ...Object.keys(SPRITES).map(n => [n, 'space/' + n])]
+    loading = Promise.all(all.map(async ([name, path]) => {
+      try {
+        const reply = await fetch(new URL(path + '.m4a', root))
+        if (!reply.ok) throw new Error('HTTP ' + reply.status)
+        const data = await ctx.decodeAudioData(await reply.arrayBuffer())
+        if (!closed) clips.set(name, data)
+      } catch (error) {
+        console.warn('Parallax sound missing: ' + path, error)
+      }
+    }))
   }
 
   function unlock() {
@@ -156,80 +238,84 @@ export function createSound({ context } = {}) {
   function scene(name, drips = true) {
     place = name
     dripping = drips
-    if (!ctx) return
-    for (const key of ['rain', 'ship']) bed[key].gain.setTargetAtTime(name === key ? BED : 0, ctx.currentTime, .4)
   }
 
-  // Down fast to -18 dB (or lower), hold, back over `release`.
-  function dip(floor, hold, release) {
-    const t = ctx.currentTime, g = duck.gain
+  // Down fast, hold, back over `release`.
+  function dip(bus, floor, hold, release) {
+    const t = ctx.currentTime, g = bus.gain
     g.cancelScheduledValues(t)
     g.setTargetAtTime(floor, t, .012)
     g.setValueAtTime(floor, t + hold)
     g.linearRampToValueAtTime(1, t + hold + release)
   }
   function hush(seconds = 2) {
-    if (ctx) dip(DUCK / 2, seconds, .8)
+    if (ctx) dip(duck, DUCK / 2, seconds, .8)
   }
 
   function burst(tier = 'spark') {
     if (!ctx) return
-    const [crack, thump, from, to, length] = BURST[tier] || BURST.spark
-    const t = ctx.currentTime
-    dip(DUCK, .4, .6)
-    stopHum()
-    // Dry crack: all attack, no ring, no tail.
-    noise(t, crack, 'highpass', 1700, .022, fx, { attack: .0004 })
-    noise(t, crack * .8, 'bandpass', 3400, .007, fx, { q: 1.2, attack: .0003 })
-    noise(t + .002, crack * .5, 'lowpass', 1400, .05)
-    tone(t + .004, thump, from, length, fx, { end: to, attack: .004 })
-    noise(t + .004, thump * .55, 'lowpass', 190, length * .7, fx, { attack: .004 })
-    if (tier === 'big') {
-      for (const side of [-.8, .8]) noise(t + .016 + side * .006, .4, 'bandpass', 2100, .05, panner(side, fx))
-      noise(t + .02, .22, 'lowpass', 600, .8, fx, { attack: .02, end: 90 })
+    const { crack, thump, air, echo: wet } = BURST[tier] || BURST.spark
+    const to = thrown.send, rate = between(.96, 1.04), big = tier === 'big'
+    dip(duck, DUCK, .4, .6)
+    dip(world, .4, .25, .45)
+    stopGather()
+    echo(wet)
+    play('crack1', { level: crack, rate, to })
+    play(big || tier === 'full' ? 'thump2' : 'thump1', { delay: .004, level: thump, rate: tier === 'spark' ? 1.2 : rate, to })
+    play(pick(['air1', 'air2']), { delay: .015, level: air, rate, to })
+    if (big) {
+      play('crack1', { delay: .011, level: crack * .6, rate: rate * .86, to })
+      play('boom', { delay: .01, level: .7, to })
+      play('airbig', { delay: .02, level: .5, to })
     }
   }
 
   function fizzle() {
     if (!ctx) return
-    stopHum()
-    noise(ctx.currentTime, .12, 'bandpass', 900, .2, fx, { end: 220 })
+    stopGather()
+    const source = play('flame', { level: .22, dur: .4, release: .35 })
+    source?.playbackRate.linearRampToValueAtTime(.55, ctx.currentTime + .4)
+    play('catchlight', { delay: .05, level: .14, rate: .7 })
   }
 
-  function stopHum() {
+  function loop(name, to, rate) {
+    const source = node('createBufferSource', { buffer: clips.get(name), loop: true, loopStart: .5, loopEnd: 5.5, playbackRate: rate }, to)
+    source.start(ctx.currentTime, between(.5, 5))
+    return source
+  }
+
+  function stopGather() {
     charge = 0
-    if (!hum) return
+    if (!gathering) return
     const t = ctx.currentTime
-    hum.level.gain.setTargetAtTime(0, t, .02)
-    for (const source of hum.sources) source.stop(t + .15)
-    hum = null
+    gathering.level.gain.setTargetAtTime(0, t, .012)
+    for (const source of gathering.sources) source.stop(t + .08)
+    gathering = null
   }
 
+  // A gas mantle taking: the pop of it catching, then the flame opening up as the fist holds.
   function gather(seconds, pan) {
-    if (!seconds) return stopHum()
+    if (!seconds) return stopGather()
+    if (!clips.has('flame')) return
     const t = ctx.currentTime
-    if (!hum) {
-      const pos = panner(0, fx), level = gain(0, pos)
-      const tremble = gain(1, level), low = filter('lowpass', 250, 3, tremble)
-      const a = node('createOscillator', { type: 'sawtooth', frequency: 58 }, low)
-      const b = node('createOscillator', { type: 'triangle', frequency: 87.4 }, low)
+    if (!gathering) {
+      const pos = panner(0, buses.effects), level = gain(0, pos)
+      const tremble = gain(1, level), low = filter('lowpass', 600, .7, tremble)
+      const flame = loop('flame', low, .9)
       const lfo = node('createOscillator', { frequency: 11 }), depth = gain(0, tremble.gain)
       lfo.connect(depth)
-      for (const source of [a, b, lfo]) source.start(t)
-      hum = { level, low, a, b, depth, pos, sources: [a, b, lfo] }
+      lfo.start(t)
+      gathering = { level, low, flame, depth, pos, sources: [flame, lfo] }
+      play('catchlight', { level: .22, to: pos })
     }
     const full = clamp(seconds / 1.5, 0, 1)
-    hum.level.gain.setTargetAtTime(.05 + .16 * full, t, .05)
-    hum.a.frequency.setTargetAtTime(58 + 76 * full, t, .05)
-    hum.b.frequency.setTargetAtTime(87.4 + 115 * full, t, .05)
-    hum.low.frequency.setTargetAtTime(250 + 900 * full, t, .05)
-    hum.depth.gain.setTargetAtTime(seconds > 3 ? .35 : 0, t, .2)
-    hum.pos.pan.setTargetAtTime(clamp(pan, -.6, .6), t, .08)
-    for (const [mark, hz] of [[.8, 1500], [1.5, 2200]]) {
-      if (charge < mark && seconds >= mark) {
-        noise(t, .3, 'bandpass', hz, .012, fx, { q: 4 })
-        tone(t, .1, hz, .035)
-      }
+    gathering.level.gain.setTargetAtTime(.16 + .7 * full, t, .08)
+    gathering.low.frequency.setTargetAtTime(600 + 6400 * full * full, t, .08)
+    gathering.flame.playbackRate.setTargetAtTime(.85 + .35 * full, t, .08)
+    gathering.depth.gain.setTargetAtTime(seconds > 3 ? .35 : 0, t, .2)
+    gathering.pos.pan.setTargetAtTime(clamp(pan, -.6, .6), t, .08)
+    for (const [mark, rate] of [[.8, 1], [1.5, 1.45]]) {
+      if (charge < mark && seconds >= mark) play('tick', { level: .34, rate, to: gathering.pos })
     }
     charge = seconds
   }
@@ -239,48 +325,52 @@ export function createSound({ context } = {}) {
     const t = ctx.currentTime
     if (!on) {
       held.level.gain.setTargetAtTime(0, t, .05)
-      held.source.stop(t + .3)
+      held.source?.stop(t + .3)
       held = null
       return
     }
-    const level = gain(0, fx)
-    level.gain.setTargetAtTime(.11, t, .04)
-    const source = node('createBufferSource', { buffer: noiseBuffer, loop: true }, filter('bandpass', 420, 2.5, level))
-    source.start(t)
-    held = { level, source }
-    tone(t, .26, 130, .14, fx, { end: 70 })
+    const level = gain(0, buses.effects)
+    level.gain.setTargetAtTime(.09, t, .08)
+    held = { level, source: clips.has('flame') ? loop('flame', filter('lowpass', 1400, .7, level), .7) : null }
+    play('air2', { level: .3, rate: .75, to: buses.effects })
+    play('tick', { delay: .05, level: .22, rate: .7, to: buses.effects })
   }
 
   function caught(aimYaw = 0) {
     if (!ctx) return
-    const t = ctx.currentTime, to = panner(Math.sin(aimYaw), fx)
-    noise(t, .5, 'lowpass', 1500, .05, to)          // palm closing on it
-    tone(t, .14, 2310, .09, to)                     // glass
-    tone(t + .012, .08, 3730, .06, to)
-    tone(t + .02, .32, 98, .55, to, { end: 147, attack: .08 }) // the warmth goes in
+    const to = panner(Math.sin(aimYaw), buses.effects)
+    play('blow', { level: .2, rate: 1.5, to })                             // palm closing on it
+    play('tick', { level: .5, to })                                        // glass
+    play('glass', { delay: .012, level: .26, rate: 1.3, dur: .7, release: .5, to })
+    play('ignite', { delay: .03, level: .4, rate: 1.2, to })                // the warmth goes in
   }
 
   // Panning and distance from the listener; sounds behind you are duller.
+  function at(pos) {
+    const dx = (pos?.x ?? ear.x) - ear.x, dz = (pos?.z ?? ear.z) - ear.z
+    const d = Math.hypot(dx, dz)
+    const sin = Math.sin(ear.yaw), cos = Math.cos(ear.yaw)
+    const behind = d > .1 && (-sin * dx - cos * dz) / d < -.2
+    const g = gain((behind ? .8 : 1) / (1 + Math.max(0, d - 1.5) * .16), world)
+    const pan = panner(d > .1 ? (cos * dx - sin * dz) / d : 0, g)
+    return filter('lowpass', behind ? 1500 : 11000 / (1 + d * .1), .5, pan)
+  }
+
+  // Light arriving on a coat: the cloth takes it, water jumps off.
   function thump(pos) {
     if (!ctx) return
-    const t = ctx.currentTime, to = at(pos)
-    tone(t, .9, 78, .2, to, { end: 34, attack: .004 })
-    noise(t, .5, 'lowpass', 420, .11, to)
-    // water off the coat
-    noise(t + .012, .28, 'highpass', 2600, .16, to, { attack: .008 })
+    const to = at(pos)
+    play(pick(['cloth1', 'cloth2', 'cloth3']), { level: .62, rate: between(.92, 1.08), to })
+    play('blow', { level: .38, to })
+    play('spray', { delay: .02, level: .26, rate: between(.95, 1.2), to })
   }
   function glint(pos) {
-    if (!ctx) return
-    const t = ctx.currentTime, to = at(pos)
-    tone(t, .16, 5200, .16, to)
-    tone(t + .004, .09, 7900, .1, to)
-    noise(t, .2, 'bandpass', 6000, .09, to, { q: 8, end: 9000 })
+    if (ctx) play('clang1', { level: .5, rate: 2.3, dur: .22, release: .18, to: at(pos) })
   }
   function bell() {
     if (!ctx) return
-    const t = ctx.currentTime
-    metal(t, .34, 523, 1.6, fx)
-    tone(t + .003, .14, 1046, 1.1)
+    play('glass', { level: .3, dur: .8, release: .65, to: buses.effects })
+    play('clang2', { level: .28, rate: .9, dur: .5, release: .4, to: buses.effects })
   }
   // Every sound out of the street for a moment.
   function cut(seconds = .3) {
@@ -297,132 +387,116 @@ export function createSound({ context } = {}) {
     f.setValueAtTime(520, t)
     f.setValueAtTime(520, t + seconds * .5)
     f.exponentialRampToValueAtTime(20000, t + seconds * 1.4)
-    tone(t + .05, .05, 3900, seconds, out, { attack: .05 })
+    // The ring in your own ears: the one tone that is not a recording.
+    const ring = gain(0, out), osc = node('createOscillator', { frequency: 3900 }, ring)
+    ring.gain.setValueAtTime(0, t + .05)
+    ring.gain.linearRampToValueAtTime(.025 * volume, t + .1)
+    ring.gain.exponentialRampToValueAtTime(.0001, t + .1 + seconds)
+    osc.start(t)
+    osc.stop(t + .2 + seconds)
   }
   function ting(amount = 0) {
-    if (ctx) tone(ctx.currentTime, .16, 440 + 440 * amount, .5, fx, { attack: .01 })
+    if (ctx) play('glass', { level: .24, rate: .9 + amount * .5, dur: 1, release: .7, to: buses.effects })
   }
+  // A match, the gas taking, the glass warming.
   function wake() {
     if (!ctx) return
-    const t = ctx.currentTime
-    ;[196, 294, 392].forEach((hz, i) => tone(t + i * .18, .2 / (i + 1), hz, 2.6, fx, { attack: .7 }))
-    noise(t, .3, 'lowpass', 300, 1.2, fx, { attack: .5 })
+    const to = buses.effects
+    play('match', { level: .36, to })
+    play('ignite', { delay: .42, level: .4, to })
+    play('boom', { delay: .5, level: .2, rate: 1.3, to })
+    play('glass', { delay: .75, level: .1, rate: .75, to })
   }
 
-  function at(pos) {
-    const dx = (pos?.x ?? ear.x) - ear.x, dz = (pos?.z ?? ear.z) - ear.z
-    const d = Math.hypot(dx, dz)
-    const sin = Math.sin(ear.yaw), cos = Math.cos(ear.yaw)
-    const behind = d > .1 && (-sin * dx - cos * dz) / d < -.2
-    const g = gain((behind ? .8 : 1) / (1 + Math.max(0, d - 1.5) * .16), fx)
-    const pan = panner(d > .1 ? (cos * dx - sin * dz) / d : 0, g)
-    return filter('lowpass', behind ? 1500 : 11000 / (1 + d * .1), .5, pan)
-  }
-
-  const boot = (t, to, weight) => {
-    tone(t, .5 * weight, 85, .07, to, { end: 48 })
-    noise(t, .5 * weight, 'lowpass', 650, .06, to)
-    noise(t + .022, .22 * weight, 'bandpass', 2600, .07, to, { q: .8 })
-  }
-  const STEP = {
-    prybar: (t, to) => { boot(t, to, 1); noise(t + .08, .12, 'bandpass', 3900, .12, to, { q: 6 }) },
-    visor: (t, to) => { boot(t, to, 1.3); noise(t + .04, .08, 'bandpass', 1100, .05, to, { q: 5 }) },
-    thrower: (t, to) => { boot(t, to, .9); tone(t + .07, .07, 2900, .06, to) },
-    // Bare wet slap, bright and clear, so it can be found by ear.
-    stripped: (t, to) => {
-      noise(t, .75, 'bandpass', 1700, .045, to, { q: 1.1 })
-      noise(t + .03, .3, 'bandpass', 4200, .09, to, { q: .9 })
-      tone(t, .2, 140, .04, to, { end: 80 })
-    },
-    frightened: (t, to) => boot(t, to, .35),
-    snuffer: (t, to) => { boot(t, to, .8); metal(t + .05, .05, 620, .12, to) },
-    line: (t, to) => [0, .035, .07].forEach(d => boot(t + d, to, .8)),
-    torch: (t, to) => boot(t, to, .9)
-  }
+  const boot = (delay, to, weight) => play('step_boot', { delay, level: .5 * weight, to })
   function step(type, pos) {
-    if (ctx) (STEP[type] || STEP.prybar)(ctx.currentTime, at(pos))
+    if (!ctx) return
+    const to = at(pos)
+    if (type === 'stripped') play('step_water', { level: .6, rate: 1.15, to })   // bare and wet, to be found by ear
+    else if (type === 'line') [0, .035, .07].forEach(d => boot(d, to, .7))
+    else boot(0, to, type === 'visor' ? 1.2 : type === 'frightened' ? .35 : 1)
   }
 
   // Each plays over `s` seconds and peaks just before the strike.
   const WINDUP = {
     // Steel dragged up off wet stone.
-    prybar: (t, to, s) => {
-      noise(t, 1.3, 'bandpass', 1300, s * .25, to, { q: 9, attack: s * .75, end: 3800 })
-      metal(t + s * .9, .35, 410, .25, to)
+    prybar: (to, s) => {
+      const length = clips.get('iron3')?.duration ?? .8, rate = length / (s * .95)
+      play('iron3', { level: .4, rate: clamp(rate, .5, 1.4), reverse: true, delay: Math.max(0, s * .95 - length / clamp(rate, .5, 1.4)), to })
+      play('clang1', { delay: s * .92, level: .22, rate: 1.3, dur: .3, release: .2, to })
     },
     // Mask slammed down, then one long breath behind it.
-    visor: (t, to, s) => {
-      noise(t, .6, 'bandpass', 900, .04, to, { q: 3 })
-      tone(t, .4, 190, .09, to, { end: 120 })
-      noise(t + s * .2, 1.4, 'bandpass', 520, s * .2, to, { q: 3, attack: s * .55, end: 700 })
+    visor: (to, s) => {
+      play('clang2', { level: .4, rate: .75, dur: .25, release: .18, to })
+      play('breath', { delay: s * .3, level: 1.6, rate: .8, to })
     },
     // Lamp swung on its handle: three whooshes, faster, glass clinking.
-    thrower: (t, to, s) => [0, .42, .76].forEach((when, i) => {
-      noise(t + s * when, .7 + i * .2, 'bandpass', 380 + i * 160, s * .12, to, { q: 1.6, attack: s * .12 })
-      tone(t + s * (when + .12), .12, 2650, .08, to)
-      tone(t + s * (when + .12), .07, 4100, .05, to)
+    thrower: (to, s) => [0, .42, .76].forEach((when, i) => {
+      play('air1', { delay: s * when, level: .34 + i * .14, rate: .8 + i * .17, to })
+      play('tick', { delay: s * (when + .12), level: .2, rate: 1.2 + i * .1, to })
     }),
     // Sharp breath in, no tools.
-    stripped: (t, to, s) => noise(t, .55, 'highpass', 1100, s * .15, to, { attack: s * .8, end: 3200 }),
+    stripped: (to, s) => play('breath', { delay: s * .35, level: 1.9, rate: 1.2, attack: s * .3, to }),
     // Two small shaky breaths. Not an attack.
-    frightened: (t, to, s) => [0, .45].forEach(when =>
-      noise(t + s * when, 1, 'bandpass', 1100, .12, to, { q: 4, attack: .1, end: 1500 })),
+    frightened: (to, s) => [0, .45].forEach(when => play('breath', { delay: s * when, level: 1.1, rate: 1.4, dur: .45, release: .2, to })),
     // Iron hood creaking on its pole, then the cap knocking.
-    snuffer: (t, to, s) => {
-      tone(t, .18, 92, s * .15, to, { end: 250, attack: s * .8, type: 'sawtooth' })
-      metal(t + s * .92, .3, 236, .3, to)
+    snuffer: (to, s) => {
+      play('creak', { level: .6, rate: .8, to })
+      play('clang2', { delay: s * .92, level: .42, rate: .55, to })
     },
     // Three pairs of boots stamp together, tarpaulin snaps.
-    line: (t, to, s) => {
-      for (const when of [0, .4, .8]) for (const d of [0, .03, .06]) boot(t + s * when + d, to, .9)
-      noise(t + s * .9, .4, 'bandpass', 750, .14, to)
+    line: (to, s) => {
+      for (const when of [0, .4, .8]) for (const d of [0, .03, .06]) boot(s * when + d, to, .9)
+      play('cloth1', { delay: s * .9, level: .6, rate: 1.2, to })
     },
-    // Switch clack, then the work lamp's filament winding up to glare.
-    torch: (t, to, s) => {
-      noise(t, .6, 'highpass', 2500, .012, to)
-      tone(t, .14, 100, s * .12, to, { end: 200, attack: s * .85, type: 'square' })
-      noise(t + s * .85, .5, 'highpass', 2500, .012, to)
+    // Switch clack, then the work lamp catching and swelling to glare.
+    torch: (to, s) => {
+      play('key', { level: .5, rate: 1.5, to })
+      play('ignite', { level: .6, reverse: true, delay: Math.max(0, s * .85 - .86), to })
+      play('key', { delay: s * .85, level: .5, rate: 1.2, to })
     }
   }
   function windup(type, pos, seconds = 1.2) {
-    if (ctx) (WINDUP[type] || WINDUP.prybar)(ctx.currentTime, at(pos), seconds)
+    if (ctx) (WINDUP[type] || WINDUP.prybar)(at(pos), seconds)
   }
 
-  function breaks(t, to) {
-    noise(t, .7, 'highpass', 3200, .09, to)
-    for (let i = 0; i < 6; i++) tone(t + Math.random() * .09, .09, between(2200, 6200), between(.04, .14), to)
+  function breaks(to) {
+    play('clang1', { level: .24, rate: 2, dur: .2, release: .15, to })
+    for (let i = 0; i < 6; i++) play('drop_glass', { delay: Math.random() * .12, level: .3, rate: between(.9, 1.7), to })
+  }
+  // Iron on wet stone, a bounce, and somebody sitting down.
+  function fallen(pos) {
+    const to = at(pos), one = pick(['iron1', 'iron2', 'iron3'])
+    play(one, { delay: .15, level: .46, rate: between(.92, 1.06), to })
+    play(one, { delay: .44, level: .16, rate: 1.12, dur: .3, release: .2, to })
+    play('sit', { delay: .55, level: .34, to })
   }
   function crew(events) {
     if (!ctx || !events) return
     for (const e of events) {
-      const pos = e, who = e.kind, t = ctx.currentTime
+      const pos = e, who = e.kind
       if (e.type === 'sound') {
         const cue = e.name || e.sound
         if (cue === 'windup') windup(who, pos, e.duration)
         else if (cue === 'step') step(who, pos)
-        else if (cue === 'throw') noise(t, .9, 'bandpass', 600, .3, at(pos), { q: 1.5, attack: .08, end: 1500 })
-        else if (cue === 'break') breaks(t, at(pos))
-        else if (cue === 'ring') metal(t, .3, 870, .7, at(pos))   // spark off the welding mask
-        else if (cue === 'glance') noise(t, .4, 'bandpass', 1300, .06, at(pos), { q: 2 })
+        else if (cue === 'throw') play('air1', { level: .55, rate: .8, to: at(pos) })
+        else if (cue === 'break') breaks(at(pos))
+        else if (cue === 'ring') play('clang2', { level: .45, rate: 1.15, to: at(pos) })   // off the welding mask
+        else if (cue === 'glance') play('clang1', { level: .25, rate: 1.4, dur: .3, release: .2, to: at(pos) })
       } else if (e.type === 'hit') {
         // Struck: a close dull blow and your breath going out.
-        tone(t, .65, 110, .18, fx, { end: 42 })
-        noise(t, .5, 'lowpass', 500, .12)
-        noise(t + .09, .2, 'bandpass', 800, .28, fx, { q: 2, attack: .05, end: 500 })
+        play('blow', { level: .4, to: buses.effects })
+        play('cloth1', { level: .4, to: buses.effects })
+        play('breath', { delay: .1, level: 1.3, rate: 1.15, to: buses.effects })
       } else if (e.type === 'lamp-hit' || e.type === 'blocked') {
         // The glass itself is the 'break' sound event.
-        tone(t, e.type === 'blocked' ? .3 : .6, 100, .2, fx, { end: 40 })
-      } else if (e.type === 'stopped') {
-        // Tool hits the wet ground, then the person sits.
+        play('blow', { level: e.type === 'blocked' ? .3 : .6, rate: .85, to: buses.effects })
+      } else if (e.type === 'stopped') fallen(pos)
+      else if (e.type === 'scared') play('breath', { level: 1.4, rate: 1.3, to: at(pos) })
+      else if (e.type === 'lit') {
         const to = at(pos)
-        metal(t + .15, .25, between(330, 520), .35, to)
-        metal(t + .34, .1, between(330, 520), .2, to)
-        noise(t + .55, .3, 'lowpass', 800, .3, to, { attack: .08 })
-      } else if (e.type === 'scared') {
-        noise(t, .9, 'bandpass', 1500, .22, at(pos), { q: 3, attack: .06, end: 2600 })
-      } else if (e.type === 'lit') {
-        tone(t, .2, 196, 1.4, at(pos), { attack: .5 })
-        tone(t + .15, .1, 294, 1.3, at(pos), { attack: .5 })
+        play('catchlight', { level: .3, to })
+        play('tick', { delay: .08, level: .25, rate: .8, to })
       }
     }
   }
@@ -439,11 +513,12 @@ export function createSound({ context } = {}) {
     const lead = (left.charge || 0) > (right.charge || 0) ? left : right
     gather(lead.charge || 0, Math.sin(lead.aim?.yaw || 0))
     shield(left.shield || right.shield)
-    if (place === 'ship' && dripping && (dripAt -= dt) <= 0) {
+    // Not a bed: single drops off things near you, and on the ship the odd groan of the hull.
+    if (place !== 'off' && dripping && (dripAt -= dt) <= 0) {
       dripAt = between(.7, 3)
-      const to = panner(between(-.9, .9), duck), t = ctx.currentTime
-      if (Math.random() < .12) tone(t, .09, between(48, 70), 2.2, to, { end: 40, attack: .9, type: 'sawtooth' })
-      else tone(t, .1, between(900, 1600), .07, to, { end: between(1800, 2600) })
+      const to = panner(between(-.9, .9), duck)
+      if (place === 'ship' && Math.random() < .12) play('creak', { level: .18, rate: .55, to })
+      else play(place === 'ship' ? 'drip' : 'drop_stone', { level: .16, rate: between(.85, 1.2), to })
     }
   }
 
@@ -453,51 +528,30 @@ export function createSound({ context } = {}) {
     ear.yaw = yaw
   }
 
-  // Syllables shaped like speech, never words. Returns how long it lasts.
+  // The hand radio keys up and drops around the subtitle. Returns how long the line lasts.
   function radio(text, who = 'Iri') {
     const words = String(text || '').split(/\s+/).filter(Boolean)
     if (!ctx || !words.length) return 0
-    const t = ctx.currentTime, iri = /iri/i.test(who)
-    line?.gain.setTargetAtTime(0, t, .02)
-    const own = line = gain(1, buses.voices)
-    const mouth = filter('highpass', iri ? 380 : 150, .7, filter('lowpass', iri ? 2600 : 3400, .7, own))
-    const seed = [...String(who)].reduce((n, c) => n + c.charCodeAt(0), 0)
-    const voice = iri ? 205 : 105 + seed % 130
-    let when = t + (iri ? .14 : 0)
-    for (const word of words) {
-      const syllables = Math.max(1, (word.match(/[aeiouy]+/gi) || []).length)
-      for (let i = 0; i < syllables; i++) {
-        const long = between(.09, .15), pitch = voice * between(.9, 1.12)
-        for (const [lo, hi, amount] of [[380, 850, .5], [1100, 2100, .28]]) {
-          tone(when, amount, pitch, long, filter('bandpass', between(lo, hi), 4, mouth),
-            { end: pitch * between(.88, 1.06), attack: .022, type: 'sawtooth' })
-        }
-        when += long
-      }
-      when += /[.,?!]$/.test(word) ? .24 : .07
+    const seconds = .3 + words.length * .3
+    if (/iri/i.test(who)) {
+      play('key', { level: .3, to: buses.voices })
+      play('squelch', { delay: seconds, level: .2, to: buses.voices })
     }
-    if (iri) {
-      noise(t, .28, 'bandpass', 1900, .05, own)            // key up
-      const hiss = node('createBufferSource', { buffer: noiseBuffer, loop: true },
-        filter('bandpass', 1900, .6, gain(.035, own)))
-      hiss.start(t + .04)
-      hiss.stop(when + .08)
-      noise(when + .06, .25, 'highpass', 1500, .08, own)   // squelch tail
-      when += .14
-    }
-    return when - t
+    return seconds
   }
 
   function dispose() {
     closed = true
     globalThis.document?.removeEventListener('visibilitychange', applyVolume)
     const old = ctx
-    ctx = hum = held = line = null
+    ctx = gathering = held = null
+    clips.clear()
     return old && !context && old.state !== 'closed' ? old.close() : Promise.resolve()
   }
 
   return {
     unlock, setVolume, setMix, scene, listen, frame, event, burst, shield, catch: caught, fizzle,
-    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake
+    crew, windup, step, radio, hush, dispose, thump, glint, bell, cut, muffle, ting, wake, room,
+    get ready() { return loading ?? Promise.resolve() }
   }
 }

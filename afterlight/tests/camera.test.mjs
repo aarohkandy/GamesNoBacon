@@ -8,38 +8,17 @@ import { nodes } from '../src/story/index.js';
 
 const node = id => nodes.find(n => n.id === id);
 const sub = (a, b) => a.map((v, i) => v - b[i]);
-const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const len = a => Math.hypot(...a);
 
-test('every hand-set camera is on a line that exists, and the list is the known one', () => {
-  assert.deepEqual(Object.keys(moves), ['returns','recording','home','rent','pump-breath','stairs','rush','line','undertow',
-    'pump-cage','pump-arcade','pump-ways','spire-triage','spire-orchard','ferry-order','mooring']);
-  for (const [id, lines] of Object.entries(moves)) for (const [line, m] of Object.entries(lines)) {
-    assert.ok(node(id).lines[line], id + ' ' + line);
+test('every hand-set camera stands in for a note the script still has', () => {
+  assert.deepEqual(Object.keys(moves), ['rent']);
+  for (const [id, byWhen] of Object.entries(moves)) for (const [when, m] of Object.entries(byWhen)) {
+    assert.ok(node(id).stage.some(text => text.split(' | ')[0] === when), id + ' ' + when);
     for (const end of [m.from, m.to]) assert.ok([...end.p, ...end.at].every(Number.isFinite) && len(sub(end.at, end.p)) > .3, id);
     assert.ok(m.fov >= 9 && m.fov <= 50 && m.secs > 0, id);
   }
-  assert.equal(moveFor('home', 1).secs, 12);
-  assert.deepEqual(moveFor('home', 1).from, moveFor('home', 1).to, 'no push');
-  assert.equal(moveFor('returns', 0), null);
-  assert.equal(moveFor('nowhere', 0), null);
-});
-
-// Head positions measured in the running game, per moment.
-const heads = {
-  returns:[[-.58,1.59,-.35],[.57,1.67,-.34]], home:[[.53,1.59,1.15],[.03,1.67,-.5]],
-  recording:[[2,1.61,-2.96]],
-  stairs:[[-2.23,1.58,-3.3]],
-};
-test('no face takes more than a fifth of the frame height', () => {
-  for (const [id, people] of Object.entries(heads)) for (const m of Object.values(moves[id])) for (const end of [m.from, m.to]) {
-    const forward = sub(end.at, end.p).map(v => v / len(sub(end.at, end.p)));
-    for (const head of people) {
-      const depth = dot(sub(head, end.p), forward), half = Math.tan(m.fov * Math.PI / 360) * depth;
-      const off = len(sub(sub(head, end.p), forward.map(v => v * depth)));
-      if (depth > 0 && off < half * 2.39) assert.ok(.23 / (2 * half) <= .2, id + ' ' + (.23 / (2 * half)).toFixed(2));
-    }
-  }
+  assert.equal(moveFor('rent', 0), null);
+  assert.equal(moveFor('nowhere', 'open'), null);
 });
 
 test('a choice looks at the person it costs, and the face says which way', () => {

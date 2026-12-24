@@ -339,39 +339,45 @@ function cloneSkinned(source) {
   return copy
 }
 
-// The team armband, sewn round the sleeve where it shows in front of the face.
+// The team armband, sewn round the sleeve where it shows in front of the face. It is cut to
+// the sleeve's own cross-section, so there is no gap to look into.
 function armband(arm, kind) {
-  const p = arm.mesh.geometry.getAttribute('position')
+  const p = arm.mesh.geometry.getAttribute('position'), cut = arm.mesh.geometry.index
   const bind = arm.mesh.bindMatrix
   const elbow = arm.at(arm.fore), axis = arm.at(arm.hand).clone().sub(elbow)
   const length = axis.length()
   axis.normalize()
   const u = V(0, 0, 1).cross(axis).normalize(), w = axis.clone().cross(u)
-  const sectors = 24, at = 0.2, half = 0.022
-  const radius = new Array(sectors).fill(0)
-  const q = V()
-  for (let i = 0; i < p.count; i++) {
-    q.fromBufferAttribute(p, i).applyMatrix4(bind).sub(elbow)
-    const t = q.dot(axis)
-    if (Math.abs(t - length * at) > 0.07) continue
-    q.addScaledVector(axis, -t)
-    const sector = Math.floor((Math.atan2(q.dot(w), q.dot(u)) / (Math.PI * 2) + 1) * sectors) % sectors
-    radius[sector] = Math.max(radius[sector], Math.min(0.075, q.length()))
+  const sectors = 24, at = 0.42, half = 0.022
+  const near = []
+  for (let i = 0; i < (cut ? cut.count : p.count); i += 3) {
+    const corners = [0, 1, 2].map(k => V().fromBufferAttribute(p, cut ? cut.getX(i + k) : i + k).applyMatrix4(bind).sub(elbow))
+    if (corners.every(c => c.lengthSq() < (length * 1.2) ** 2)) near.push(corners)
   }
-  const mean = radius.reduce((s, r) => s + r, 0) / radius.filter(Boolean).length || 0.042
-  const smooth = radius.map((_, i) => [-1, 0, 1].reduce((s, j) => s + (radius[(i + j + sectors) % sectors] || mean), 0) / 3)
+  // How far out the cloth is, from a point on the forearm's axis in one direction.
+  const ray = new THREE.Ray(), hit = V()
+  function reach(along, angle) {
+    ray.origin.copy(axis).multiplyScalar(along)
+    ray.direction.copy(u).multiplyScalar(Math.cos(angle)).addScaledVector(w, Math.sin(angle))
+    let far = 0
+    for (const [a, b, c] of near) {
+      if (ray.intersectTriangle(a, b, c, false, hit)) far = Math.max(far, Math.min(0.075, hit.distanceTo(ray.origin)))
+    }
+    return far || 0.042
+  }
   const positions = [], uv = [], color = [], index = []
-  const rows = [[-half, 0.001], [-half * 0.82, 0.0055], [-half * 0.3, 0.0045], [half * 0.35, 0.0058], [half * 0.82, 0.0052], [half, 0.001]]
+  const rows = [[-half, 0.0006], [-half * 0.82, 0.0034], [-half * 0.3, 0.0028], [half * 0.35, 0.0036], [half * 0.82, 0.0032], [half, 0.0006]]
   const from = arm.rest.get(arm.fore).world.clone().invert()
   rows.forEach(([t, lift], j) => {
+    const edge = j === 0 || j === rows.length - 1
     for (let i = 0; i <= sectors; i++) {
       const a = (i + 0.5) / sectors * Math.PI * 2
-      const r = smooth[i % sectors] + lift + 0.0012 * Math.sin(a * 5 + j * 2.1)
+      const r = reach(length * at + t, a) + lift + (edge ? 0 : 0.0006 * Math.sin(a * 5 + j * 2.1))
       const v = axis.clone().multiplyScalar(length * at + t)
         .addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r).applyQuaternion(from)
       positions.push(v.x, v.y, v.z)
       uv.push(i / sectors * 4, j * 0.3)
-      const shade = j === 0 || j === rows.length - 1 ? 0.55 : 0.92 + 0.1 * Math.sin(a * 7 + j)
+      const shade = edge ? 0.55 : 0.92 + 0.1 * Math.sin(a * 7 + j)
       color.push(shade, shade, shade)
     }
   })

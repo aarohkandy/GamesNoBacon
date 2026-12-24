@@ -391,10 +391,10 @@ function furnishings(root,b,m) {
     g.fillStyle='#dfcfaa';
     g.fillRect(0,0,512,672);
     g.strokeStyle='#867452'; g.lineWidth=4; g.strokeRect(16,16,480,640);
-    g.fillStyle='#35281d'; g.font='bold 32px Georgia, serif'; g.fillText('PUBLIC WORKS',256,74);
-    g.font='bold 25px monospace'; g.fillText('LOW BELL  /  SEA GATE',256,132);
+    g.fillStyle='#35281d'; g.font='bold 32px Georgia, serif'; g.fillText('CITY ORDER',256,74);
+    g.font='bold 25px monospace'; g.fillText('OUR STREET  /  SEA GATE',256,132);
     for (let i=0;i<10;i++) g.fillRect(58,180+i*24,376-(i%3)*37,4);
-    g.fillStyle='#82514a'; g.font='italic 34px Georgia,serif'; g.fillText('Ines Voss',303,463);
+    g.fillStyle='#82514a'; g.font='italic 34px Georgia,serif'; g.fillText('Director Voss',303,463);
     g.fillRect(60,499,392,2);
     g.fillStyle='#46301e'; g.font='bold 22px monospace'; g.fillText('WITNESS',111,575);
     g.fillRect(178,585,250,2);

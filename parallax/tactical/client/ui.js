@@ -239,13 +239,19 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   const lines = []
   // The title column shows one sheet at a time.
   function sheet(name) {
+    const from = document.activeElement?.closest('.sheet')?.id
     for (const id of ['title-menu', 'camera-ask', 'places', 'confirm-over']) show(id, !versus && id === name)
     show('menu-error', false)
-    if (name !== 'title-menu') /** @type {HTMLElement | null} */ (byId(name).querySelector('button:not([disabled])'))?.focus({ preventScroll: true })
+    if (name !== 'title-menu') return /** @type {HTMLElement | null} */ (byId(name).querySelector('button:not([disabled])'))?.focus({ preventScroll: true })
+    // Back from a sheet, the keyboard stays where it was: on the button that opened it.
+    const opener = from && button({ places: 'places-button', 'confirm-over': 'start-over' }[from] || 'carry-mouse')
+    if (opener) (opener.hidden ? button('carry-mouse') : opener).focus({ preventScroll: true })
   }
   function renderTitle() {
     const save = loadSave(localStorage)
-    setText('carry-label', save.place > 0 && save.place < 10 ? 'Continue' : 'Carry it home')
+    const night = save.place > 0 && save.place < 10 ? 'Continue' : 'Play'
+    setText('carry-label', night + ' with your hands')
+    setText('mouse-label', night + ' with the mouse')
     const lit = save.windows.reduce((sum, bits) => sum + (bits & 1) + (bits >> 1 & 1) + (bits >> 2 & 1), 0)
     setText('windows-lit', lit + ' of ' + PLACES.length * 3 + ' windows lit')
     show('places-button', save.place > 0)
@@ -444,6 +450,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     if (screen === 'pause') button('resume').focus({ preventScroll: true })
     if (screen === 'buy') (shop.find(option => !option.row.disabled)?.row || button('buy-close')).focus({ preventScroll: true })
   }
+  // Nothing to play yet: say so in plain words and offer the one thing that helps.
+  function loadFailed(message) {
+    showMenu(message)
+    for (const id of ['carry', 'carry-mouse', 'places-button']) show(id, false)
+    show('retry', true)
+    button('retry').focus({ preventScroll: true })
+  }
   function cancelPlay() {
     connecting = false
     camera = false
@@ -615,6 +628,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   byId('ask-allow').addEventListener('click', allow)
   byId('ask-mouse').addEventListener('click', () => { cancelAsk(); start(false) })
   byId('ask-back').addEventListener('click', () => { cancelAsk(); sheet('title-menu') })
+  byId('retry').addEventListener('click', () => location.reload())
+  // Escape leaves a sheet the way its Back button does.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || screen !== 'menu' || e.repeat || document.querySelector('dialog[open]')) return
+    const back = { 'camera-ask': 'ask-back', places: 'places-back', 'confirm-over': 'over-no' }
+    for (const [id, to] of Object.entries(back)) if (!byId(id).hidden) return button(to).click()
+  })
   byId('places-button').addEventListener('click', () => sheet('places'))
   byId('places-back').addEventListener('click', () => sheet('title-menu'))
   byId('start-over').addEventListener('click', () => sheet('confirm-over'))
@@ -738,6 +758,6 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' },
     get buyOpen() { return screen === 'buy' },
-    storyStart, say, hush, paintStory, storyPause, veil, showMenu, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
+    storyStart, say, hush, paintStory, storyPause, veil, showMenu, loadFailed, cancelPlay, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, notify, hit, damage, setServer
   }
 }

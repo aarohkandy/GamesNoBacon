@@ -23,6 +23,11 @@ const BEATS = {
   sealed: {1: {seconds:2.5}},
   home: {2: {seconds:3}},
 };
+// and the quiet the staging notes ask for by name
+for (const node of nodes) for (const text of node.stage ?? []) {
+  const when = text.split(' | ')[0], quiet = /\b(?:silence|hold) (\d+) s\b/.exec(text);
+  if (quiet && /^\d+$/.test(when)) (BEATS[node.id] ??= {})[when] ??= {seconds:Math.max(2, +quiet[1])};
+}
 for (const node of nodes) {
   if (node.ending) BEATS[node.id] = {[node.lines.length - 1]: {seconds:4}};
 }

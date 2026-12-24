@@ -276,7 +276,7 @@ export function massifMaterial(uniforms) {
         vec3 rough = normalize(n - bump * 1.9);
         float gully = baked.a * 2. - 1.;
         float lie = n.y + gully * .42 + (middle - .5) * .62 + (fine - .5) * .34 + smoothstep(10., 110., world.y) * .1;
-        float snow = smoothstep(.62, .74, lie);
+        float snow = smoothstep(.57, .77, lie);
         float woods = (1. - smoothstep(-2., 30., world.y + (broad - .5) * 46.)) * smoothstep(.55, .72, n.y) *
           smoothstep(.4, .56, broad + (fine - .5) * .5);
         vec3 rock = mix(vec3(.052, .05, .052), vec3(.145, .125, .108), smoothstep(.36, .66, broad));

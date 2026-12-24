@@ -96,7 +96,8 @@ function skyLight(kit, set, setLamps) {
     const sky = SKIES[mode];
     for (const [c, was] of colors) sky ? c.set(sky.air) : c.copy(was);
     for (const u of skies) for (const key of ['low', 'high']) sky ? u[key].value.set(sky[key]) : u[key].value.copy(u[key].night);
-    for (const [o, was] of fills) o.intensity = was * (sky?.fill ?? 1);
+    // a set lit only by its own lamps asks for a real sky by day (skyFloor): little to multiply there
+    for (const [o, was] of fills) o.intensity = sky ? Math.max(was * sky.fill, set.skyFloor ? (mode === 'day' ? 2.6 : 1.4) : 0) : was;
     const on = sky?.lamps ?? 1;
     setLamps(on);
     halos.forEach(h => { h.visible = on > 0; });

@@ -399,11 +399,11 @@ export function buildDeckPlaces(scene) {
   }
   // Port Meridian: the harbour's own name on the wall you come to, a hawser coiled under it.
   {
-    const x = 18.3, face = -.45
-    add('paint', new T.BoxGeometry(4.1, 1.35, .08).translate(x, 3.05, face), 0x14222e)
-    for (const y of [2.37, 3.73]) add('paint', new T.BoxGeometry(4.2, .07, .11).translate(x, y, face), 0x8a7a50)
-    for (const [text, y, pixel] of [['PORT', 3.4, .07], ['MERIDIAN', 2.82, .074]]) letters(text, pixel, (u, v) =>
-      add('paint', new T.BoxGeometry(pixel*.94, pixel*1.08, .02).translate(x + u, y + v*1.12, face + .05), 0xece4cc))
+    const x = 18.3, face = -.04
+    add('paint', new T.BoxGeometry(2.9, .98, .08).translate(x, 2.95, face), 0x14222e)
+    for (const y of [2.44, 3.46]) add('paint', new T.BoxGeometry(2.98, .05, .11).translate(x, y, face), 0x8a7a50)
+    for (const [text, y, pixel] of [['PORT', 3.2, .05], ['MERIDIAN', 2.78, .052]]) letters(text, pixel, (u, v) =>
+      add('paint', new T.BoxGeometry(pixel*.94, pixel*1.08, .02).translate(x + u, y + v*1.12, face + .05), 0xa8a08c))
     for (let i = 0; i < 5; i++) add('wool', new T.TorusGeometry(.42 - i*.035, .055, 6, 22).rotateX(Math.PI/2).translate(15.7 + i*.02, .06 + i*.085, .25), 0x9a825a)
   }
 
@@ -454,7 +454,7 @@ export function buildDeckPlaces(scene) {
       const source = /** @type {any} */ (node)
       if (!source.isMesh) return
       const mesh = new T.InstancedMesh(source.geometry.clone().applyMatrix4(source.matrixWorld), source.material, 2), at = new T.Matrix4()
-      for (const [i, x] of [15.6, 20.95].entries()) mesh.setMatrixAt(i, at.makeTranslation(x, 1.75, -.36))
+      for (const [i, x] of [16.3, 20.55].entries()) mesh.setMatrixAt(i, at.makeTranslation(x, 1.6, -.04))
       root.add(mesh)
     })
   }, undefined, error => console.warn('The lifebuoys did not load', error))

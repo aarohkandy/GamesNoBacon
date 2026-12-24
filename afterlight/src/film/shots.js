@@ -1,4 +1,4 @@
-import { castId } from '../story/stage.js';
+import { castId, stageFor, actors as STAGE_PEOPLE } from '../story/stage.js';
 
 // The shot list: which set a scene plays on, who is in it, and which camera
 // setup a line gets. Pure data and functions so it can be tested without WebGL.
@@ -90,4 +90,65 @@ export function shotFor({set, art = '', speaker = '', line = 0, prev = '', choos
   if (/^sil/.test(art) && cast.includes('sil')) return make('cu','sil');
   if (!line || /^(storm|ferry|quince-arrival|dawn|market|gate)/.test(art)) return make('wide');
   return make(cast.length > 1 ? 'two' : 'profile');
+}
+
+// ---- the script's own shots (node.stage), line by line ----
+/** speaker or stage word -> the person who has the body and the lips */
+export const speakerId = name => ({fishwife:'woman', 'market porter':'porter', 'hill keeper':'keeper'})[name.toLowerCase()] ?? castId(name);
+const CROWD = new Set(['townsfolk', 'families', 'guests', 'householders']);
+const PERSON = new Set([...STAGE_PEOPLE.filter(who => !CROWD.has(who)).map(castId), 'oda', 'ines', 'old_man']);
+export const isPerson = id => PERSON.has(id);
+
+/** One entry per stage note: {i, when, kind, on, second, people, note, secs}. `on` and `second` are cast ids. */
+export const beatList = node => stageFor(node).map((beat, i) => {
+  const parts = node.stage[i].split(' | ')[1].split(':');
+  const id = word => word && castId(word);
+  return {...beat, i, on:id(beat.on) ?? '', second:id(parts[2]),
+    secs:+(/(\d+) ?s\b/.exec(beat.note)?.[1] ?? 0)};
+});
+
+/** A call: the two ends are in two places, so a face never has the other one beside it. */
+const isCall = node => node.lines.some(line => /-phone$/.test(line[2] || node.art));
+// before the night splits into its three routes Teo is at the sea gate, whoever hears him
+const teoAway = (node, set) => !/^(sump|kitchen)$/.test(set) && (/^(tower|wheelhouse)$/.test(set) || node.chapter <= 4);
+
+/** Who is bodily there: who castFor (or an ending's row) puts there, and who the script points a camera at;
+ *  not the voices on a radio, a telephone or a jack. */
+export function peopleIn(node, set, base) {
+  if (set === 'kitchen') return [];
+  const beats = beatList(node);
+  const subjects = beats.flatMap(b => [b.on, b.second]).filter(isPerson);
+  const onAir = beats.filter(b => /^(radio|phone|jack-\w+|loudspeaker)$/.test(b.on)).flatMap(b => b.people.map(p => castId(p.who)));
+  const remote = who => who !== 'mara' && (who === 'teo' && teoAway(node, set) || onAir.includes(who) && !subjects.includes(who));
+  const cast = base.filter(who => !remote(who));
+  if (set !== 'memory' && !isCall(node)) {
+    // walk-ons the script gives something to do, then anyone it names a shot after
+    const named = [...subjects, ...beats.flatMap(b => b.people.map(p => castId(p.who))).filter(who => isPerson(who) && !people.includes(who))];
+    for (const who of named) if (!cast.includes(who) && !remote(who) && !(who === 'woman' && node.id === 'answer')) cast.push(who);
+  }
+  return cast.slice(0, 4);
+}
+
+/** The shots the script asks for while this line is said, in order. None: the picture holds. */
+export function planShots(node, line, {set, cast, choosing = false}) {
+  const beats = beatList(node);
+  const when = choosing ? 'choice' : line;
+  let now = beats.filter(b => b.when === when || (!choosing && line === 0 && b.when === 'open'));
+  // his wife's ninety seconds play when the shutter is open, which is the line after the note
+  if (node.id === 'returns') {
+    const memory = beats.find(b => b.on === 'memory');
+    now = now.filter(b => b !== memory);
+    if (memory && line === 2) now.unshift(memory);
+  }
+  return now.map(beat => {
+    let at = set, who = cast;
+    if (node.id === 'returns' && line === 2 && beat.on !== 'memory') { at = 'lane'; who = ['mara', 'old_man']; }
+    if (beat.on === 'memory') { at = 'kitchen'; who = []; }
+    else if (isPerson(beat.on)) {
+      if (beat.on === 'teo' && !cast.includes('teo') && teoAway(node, at)) { at = 'sump'; who = ['teo']; }
+      else if (isCall(node)) who = [beat.on];
+      else if (!who.includes(beat.on)) who = [...who, beat.on];
+    }
+    return {...beat, set:at, cast:who};
+  });
 }

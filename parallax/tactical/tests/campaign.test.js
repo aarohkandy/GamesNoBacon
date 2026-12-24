@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { clearPath } from '../shared/physics.js'
-import { createCampaign, routeLegs, loadSave, writeSave, freshSave, SAVE_KEY } from '../client/campaign.js'
+import { createCampaign, routeLegs, vantage, loadSave, writeSave, freshSave, SAVE_KEY } from '../client/campaign.js'
 import { createCrew, CREW } from '../client/crew.js'
 import { createMouseSource } from '../client/mouse-light.js'
 import { PLACES } from '../client/places.js'
@@ -26,22 +26,30 @@ test('every walk follows a route that passes clearPath', () => {
   }
 })
 
-// Plays with a mouse and keyboard only: reads where people stand, points, holds, releases.
-// It takes .6 s to notice anything, so a stall a person would hit, it hits too.
-function player(campaign, crew, lines, { osei = 'give', hands = 'wide' } = {}) {
-  let clock = 0, wait = 0, plan = [], seenFor = 0, shieldUntil = 0, read = 0
+// Plays with a mouse and keyboard only: reads where people stand and what is in the air, points, holds, releases.
+// react = seconds to notice, slip = pointer error in pixels, tier = how often the right throw is chosen,
+// guard = how often a thrown lamp is seen in time, grab = how often it is caught instead, rest = between throws.
+const SKILL = {
+  newcomer: { react: 1.3, slip: 70, tier: .45, guard: .45, grab: 0, rest: 1 },
+  steady: { react: .7, slip: 40, tier: .8, guard: .75, grab: .15, rest: .5 },
+  good: { react: .45, slip: 15, tier: 1, guard: .97, grab: .4, rest: .2 },
+}
+function player(campaign, crew, lines, { osei = 'give', hands = 'wide', skill = SKILL.steady, seed = 1 } = {}) {
+  let clock = 0, wait = 0, plan = [], seenFor = 0, carrying = false
+  const lampsSeen = new Map()
+  const rand = () => (seed = seed * 48271 % 2147483647) / 2147483647
   const target = new EventTarget()
   const mouse = createMouseSource({ target, size: () => ({ w: 1600, h: 900 }), now: () => clock })
   const send = (type, data = {}) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), data))
   const HALF = Math.tan(36 * Math.PI / 180), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
-  function screen(pose, at, height) {
+  function screen(pose, at, height, slip = skill.slip) {
     const yaw = wrap(pose.yaw - Math.atan2(pose.x - at.x, pose.z - at.z))
     const pitch = Math.atan2(height - pose.y, Math.hypot(at.x - pose.x, at.z - pose.z)) - (pose.pitch || 0)
     // The pointer cannot leave the window: what is off screen cannot be hit.
     const clamp = (v, max) => Math.max(0, Math.min(max, v))
     return {
-      clientX: clamp((Math.tan(Math.max(-1.3, Math.min(1.3, yaw))) / (HALF * 16 / 9) + 1) * 800, 1600),
-      clientY: clamp((1 - Math.tan(pitch) / (HALF * Math.cos(yaw))) * 450, 900)
+      clientX: clamp((Math.tan(Math.max(-1.3, Math.min(1.3, yaw))) / (HALF * 16 / 9) + 1) * 800 + (rand() - .5) * 2 * slip, 1600),
+      clientY: clamp((1 - Math.tan(pitch) / (HALF * Math.cos(yaw))) * 450 + (rand() - .5) * 2 * slip, 900)
     }
   }
   const then = (seconds, fn) => plan.push([clock + seconds * 1000, fn])
@@ -55,61 +63,91 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide' } = {}) {
       send('mouseup', { button: 0, shiftKey: give })
       if (big) send('keyup', { code: 'Space' })
     })
-    wait = clock + (seconds + (give ? 1.6 : .45)) * 1000
+    wait = clock + (seconds + (give ? 1.6 : skill.rest)) * 1000
+  }
+  // A lamp in the air comes before everything, even in the middle of a throw.
+  function lamps(pose, relay) {
+    for (const lamp of crew.lamps.flying()) {
+      let seen = lampsSeen.get(lamp)
+      if (!seen || lamp.t < seen.t) lampsSeen.set(lamp, seen = { t: 0, guard: rand() < skill.guard, grab: relay || rand() < skill.grab, done: false })
+      seen.t = lamp.t
+      const left = lamp.seconds - lamp.t, aim = () => screen(pose, lamp.group.position, lamp.group.position.y)
+      if (seen.done || lamp.t < Math.min(skill.react, 1) || !seen.guard && !relay) continue
+      if (seen.grab && left < .26) {
+        seen.done = true
+        send('mouseup', { button: 0 })
+        send('mousedown', { button: 0, ...aim() })
+        plan.length = 0
+        then(.25, () => send('mouseup', { button: 0 }))
+        wait = clock + 500
+      } else if (!seen.grab && left < .8) {
+        seen.done = true
+        send('mousedown', { button: 2, ...aim() })
+        then(left + .15, () => send('mouseup', { button: 2 }))
+        wait = Math.max(wait, clock + (left + .25) * 1000)
+      }
+    }
   }
   function update(dt, now) {
     clock = now
     for (const step of plan.filter(s => s[0] <= clock)) { plan.splice(plan.indexOf(step), 1); step[1]() }
     const run = campaign(), state = run?.state
-    for (; read < lines.length; read++) if (/palm/i.test(lines[read].text)) shieldUntil = clock + 9000
-    if (state && clock >= wait) {
-      const pose = state.pose
-      if (state.phase.startsWith('lamp')) {
-        if (state.phase === 'lamp-open') {
-          send('keydown', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' })
-          send('mouseup', { button: 0, shiftKey: true })
-          send('keyup', { code: 'Space' })
-          wait = clock + 2000
-          then(1.5, () => send('keyup', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' }))
-        } else if (state.phase === 'lamp-join') {
-          send('mousedown', { button: 0, clientX: 800, clientY: 450 })
-          send('keydown', { code: 'Space' })
-          wait = clock + 500
-        }
-      } else if (state.phase === 'deed') {
-        const d = state.deed, aim = () => screen(pose, d, .5)
-        if (d.done >= 1) wait = clock + 500
-        else if (d.verb === 'big') shoot(aim, 1.2, { big: true })
-        else if (d.verb === 'give') shoot(aim, .3, { give: true })
-        else if (d.verb === 'shield') {
-          send('mousemove', aim())
-          send('mousedown', { button: 2, ...aim() })
-          then(3.6, () => send('mouseup', { button: 2 }))
-          wait = clock + 4000
-        } else shoot(aim, d.verb === 'hold' ? 3 : .3)
-      } else if (state.phase === 'choice') {
-        if (osei === 'give') shoot(() => screen(pose, state.choosing, 1.2), .3, { give: true })
-      } else if (shieldUntil > clock && crew.alive() > 0) {
-        send('mousedown', { button: 2, clientX: 800, clientY: 450 })
-        then(2.5, () => send('mouseup', { button: 2 }))
-        wait = clock + 2600
-        shieldUntil = 0
-      } else {
-        const up = crew.members().filter(m => m.state !== 'stopped' && m.state !== 'hidden' && m.state !== 'lit')
-        const foes = up.filter(m => m.kind !== 'frightened' && Math.hypot(m.x - pose.x, m.z - pose.z) < 24)
-        const foe = foes.sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))[0]
-        const kind = foe || up.find(m => m.kind === 'frightened')
-        seenFor = kind ? seenFor + dt : 0
-        if (kind && seenFor > .6) {
-          const aim = () => screen(pose, kind, kind.look === 'child' ? .7 : 1.2)
-          const need = CREW[kind.kind].needs
-          if (kind.kind === 'frightened') shoot(aim, .3, { give: true })
-          else if (need === 'big') shoot(aim, 1, { big: true })
-          else shoot(aim, need === 'lance' ? 1 : .3)
-        } else if (!kind && (state.phase === 'intro' || state.phase === 'walk')) {
-          // Nothing to do: play with the light, as anyone would.
-          shoot(() => ({ clientX: 800, clientY: 450 }), 1.2)
-          wait += 3000
+    if (state) {
+      const pose = state.pose, relay = state.phase === 'deed' && state.deed.verb === 'relay'
+      if (crew.lamps) lamps(pose, relay)
+      if (carrying && (state.phase !== 'deed' || state.deed.done >= 1)) { carrying = false; send('mouseup', { button: 0 }) }
+      if (carrying) {
+        const next = state.deed.lamps.find(l => !l.lit)
+        if (next) send('mousemove', screen(pose, next, .4))
+      } else if (clock >= wait) {
+        if (state.phase.startsWith('lamp')) {
+          if (state.phase === 'lamp-open') {
+            send('keydown', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' })
+            send('mouseup', { button: 0, shiftKey: true })
+            send('keyup', { code: 'Space' })
+            wait = clock + 2000
+            then(1.5, () => send('keyup', { code: hands === 'narrow' ? 'KeyD' : 'KeyA' }))
+          } else if (state.phase === 'lamp-join') {
+            send('mousedown', { button: 0, clientX: 800, clientY: 450 })
+            send('keydown', { code: 'Space' })
+            wait = clock + 500
+          }
+        } else if (state.phase === 'deed') {
+          const d = state.deed, aim = () => screen(pose, d, .4)
+          if (d.done >= 1 || relay) wait = clock + 100
+          else if (d.verb === 'big') shoot(aim, 1.2, { big: true })
+          else if (d.verb === 'give') shoot(aim, .3, { give: true })
+          else if (d.verb === 'shield') {
+            send('mousemove', aim())
+            send('mousedown', { button: 2, ...aim() })
+            then(3.6, () => send('mouseup', { button: 2 }))
+            wait = clock + 4000
+          } else if (d.verb === 'carry') {
+            carrying = true
+            send('mousedown', { button: 0, ...aim() })
+          } else if (d.verb === 'far') shoot(aim, d.short || rand() < skill.tier ? 1.2 : .3)
+          else shoot(aim, d.verb === 'hold' ? 3 : .3)
+        } else if (state.phase === 'choice') {
+          if (osei === 'give') shoot(() => screen(pose, state.choosing, 1.2), .3, { give: true })
+        } else {
+          const up = crew.members().filter(m => m.state !== 'stopped' && m.state !== 'hidden' && m.state !== 'lit')
+          const foes = up.filter(m => m.kind !== 'frightened' && Math.hypot(m.x - pose.x, m.z - pose.z) < 24)
+          const foe = foes.sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))[0]
+          const kind = foe || up.find(m => m.kind === 'frightened')
+          seenFor = kind ? seenFor + dt : 0
+          if (kind && seenFor > skill.react) {
+            const aim = () => screen(pose, kind, kind.look === 'child' ? .7 : 1.2)
+            // Whoever does not know the throw yet learns it from the glance.
+            const need = rand() < skill.tier || kind.jolt > -3 && kind.jolt !== 0 ? CREW[kind.kind].needs : 'spark'
+            if (kind.kind === 'frightened') shoot(aim, .3, { give: true })
+            else if (need === 'big') shoot(aim, 1, { big: true })
+            // Past ten metres only a held throw arrives.
+            else shoot(aim, need === 'lance' || Math.hypot(kind.x - pose.x, kind.z - pose.z) > 10 && rand() < skill.tier ? 1 : .25)
+          } else if (!kind && (state.phase === 'intro' || state.phase === 'walk')) {
+            // Nothing to do: play with the light, as anyone would.
+            shoot(() => ({ clientX: 800, clientY: 450 }), 1.2)
+            wait += 3000
+          }
         }
       }
     }
@@ -118,12 +156,24 @@ function player(campaign, crew, lines, { osei = 'give', hands = 'wide' } = {}) {
   return { update, mouse, dispose: () => mouse.dispose() }
 }
 
-function play(storage, { stopAfter = Infinity, osei, hands } = {}) {
+function play(storage, { stopAfter = Infinity, osei, hands, skill, seed } = {}) {
   const scene = new THREE.Scene(), crew = createCrew(scene)
   let campaign, bot, reloads = 0, reload = true, finished = false, now = 0, since = 0, last = ''
-  const seen = [], lines = [], stalls = [], restarts = {}
+  const seen = [], lines = [], stalls = [], restarts = {}, places = {}, deeds = {}, payoffs = []
+  const at = () => places[campaign.state.id] ||= { seconds: 0, hits: 0, lampHits: 0, scared: 0, restarts: 0 }
+  const update = crew.update
+  crew.update = (dt, ctx) => {
+    const events = update(dt, ctx)
+    for (const e of events) {
+      if (campaign.state.phase === 'deed') break
+      if (e.type === 'hit' || e.type === 'lamp-hit') at().hits++
+      if (e.type === 'lamp-hit') at().lampHits++
+      if (e.type === 'scared') at().scared++
+    }
+    return events
+  }
   const boot = () => {
-    bot = player(() => campaign, crew, lines, { osei, hands })
+    bot = player(() => campaign, crew, lines, { osei, hands, skill, seed })
     const source = { update: bot.update, fill: hand => bot.mouse.fill(hand) }
     return createCampaign({
       places: PLACES, storage, source, crew, scene, flash: { burst: () => true }, say: line => lines.push(line),
@@ -141,12 +191,20 @@ function play(storage, { stopAfter = Infinity, osei, hands } = {}) {
     }
     const dt = 1 / 20
     now += dt * 1000
-    campaign.update(dt, now)
+    const view = campaign.update(dt, now)
     const state = campaign.state
     if (!seen.includes(state.id)) seen.push(state.id)
+    at().seconds += dt
+    if (state.deed) deeds[state.id] = state.deed
+    if (state.phase === 'payoff') {
+      const bodies = crew.members().filter(m => m.state === 'stopped')
+      payoffs.push({ id: state.id, gap: Math.min(...bodies.map(m => Math.hypot(m.x - state.pose.x, m.z - state.pose.z))) })
+    }
+    assert.ok(!view.goal || view.goal.replace(/ \u00b7 \d+$/, '').split(' ').length <= 5, 'goal too long: ' + view.goal)
     const key = state.id + ' stop ' + (state.stop + 1) + ' ' + state.phase
     if (key !== last) { last = key; since = now }
-    if (state.restarts) restarts[state.id + ' ' + (state.stop + 1)] = state.restarts
+    const stopKey = state.id + ' ' + (state.stop + 1)
+    if (state.restarts > (restarts[stopKey] || 0)) { at().restarts += state.restarts - (restarts[stopKey] || 0); restarts[stopKey] = state.restarts }
     // Ninety seconds in one step (the lesson: four minutes) is a stall a player would quit on.
     if (now - since > (state.phase === 'intro' ? 240000 : 90000)) {
       stalls.push(key + ' ' + crew.members().map(m => `${m.kind}:${m.state}@${m.x.toFixed(1)},${m.z.toFixed(1)}`).join(' ') + ` eye ${state.pose.x.toFixed(1)},${state.pose.z.toFixed(1)}`)
@@ -154,21 +212,71 @@ function play(storage, { stopAfter = Infinity, osei, hands } = {}) {
     }
     if (loadSave(storage).place >= stopAfter) break
   }
-  return { seen, lines, stalls, restarts, reloads, finished, seconds: now / 1000 }
+  return { seen, lines, stalls, restarts, places, deeds, payoffs, reloads, finished, seconds: now / 1000 }
 }
 
-test('a mouse player finishes the lesson, nine places and the great lamp', t => {
-  const storage = store()
-  const result = play(storage)
-  t.diagnostic(`${Math.round(result.seconds / 60)} minutes of play, restarts ${JSON.stringify(result.restarts)}`)
-  assert.deepEqual(result.stalls, [])
-  assert.ok(result.finished, 'stopped after ' + result.seen.join(', '))
-  assert.deepEqual(result.seen, [...PLACES.map(p => p.id), 'great-lamp'])
-  const save = loadSave(storage)
-  assert.equal(save.place, PLACES.length + 1)
-  assert.equal(save.ending, 'wide')
-  assert.equal(save.osei, 'give')
-  assert.ok(save.windows.every(bits => bits > 0), JSON.stringify(save.windows))
+const report = (t, name, result) => {
+  t.diagnostic(`${name}: ${(result.seconds / 60).toFixed(1)} minutes`)
+  for (const [id, p] of Object.entries(result.places)) t.diagnostic(`  ${name} ${id}: ${(p.seconds / 60).toFixed(1)} min, ${p.hits} hits (${p.lampHits} lamps), ${p.restarts} restarts`)
+}
+
+for (const [name, skill] of Object.entries(SKILL)) {
+  test(`a ${name} mouse player finishes the lesson, nine places and the great lamp`, t => {
+    routeLegs(PLACES[0])
+    const storage = store()
+    const result = play(storage, { skill })
+    report(t, name, result)
+    assert.deepEqual(result.stalls, [])
+    assert.ok(result.finished, 'stopped after ' + result.seen.join(', '))
+    assert.deepEqual(result.seen, [...PLACES.map(p => p.id), 'great-lamp'])
+    const save = loadSave(storage)
+    assert.equal(save.place, PLACES.length + 1)
+    assert.equal(save.ending, 'wide')
+    assert.equal(save.osei, 'give')
+    // A window says what happened there: dark after a lamp hit or a fright, lit without one.
+    PLACES.forEach((place, i) => {
+      const p = result.places[place.id]
+      assert.equal(!!(save.windows[i] & 1), !p.lampHits, `${place.id}: unhurt window after ${p.lampHits} lamp hits`)
+      assert.equal(!!(save.windows[i] & 2), !p.scared, `${place.id}: gentle window after ${p.scared} frights`)
+    })
+    // Never through a body.
+    for (const view of result.payoffs) assert.ok(view.gap > .7, `${view.id}: ${view.gap.toFixed(2)} m from someone on the ground`)
+    assert.ok(result.payoffs.length > 100)
+    const all = Object.values(result.places)
+    // A newcomer is never ground down, and even a good player is reached now and then.
+    assert.ok(all.every(p => p.restarts <= 4), JSON.stringify(result.restarts))
+    assert.ok(all.reduce((n, p) => n + p.hits, 0) > 0, `${name}: nothing ever reached you`)
+  })
+}
+
+test('every place has its own lamp deed, and each can really be done', () => {
+  routeLegs(PLACES[0])
+  assert.equal(new Set(PLACES.map(p => p.deed.verb)).size, PLACES.length)
+  const result = play(store(), { skill: SKILL.good })
+  for (const place of PLACES) {
+    const deed = result.deeds[place.id]
+    assert.ok(deed?.done >= 1, `${place.id}: ${place.deed.verb} not done (${deed?.done})`)
+    assert.ok(result.lines.some(l => l.text === place.deed.answer.text), place.id)
+  }
+  const far = result.deeds['south-quay']
+  assert.ok(Math.hypot(far.x - .4, far.z - 24.6) > 5, `the far lamp is only at ${far.x.toFixed(1)},${far.z.toFixed(1)}`)
+})
+
+test('no two fights are alike', () => {
+  const fights = PLACES.flatMap(p => p.stops.filter(s => !s.calm && s.waves.some(w => w[0] !== 'frightened')).map(s => s.waves.map(w => w[0]).sort().join()))
+  assert.equal(new Set(fights).size, fights.length, fights.join(' | '))
+})
+
+test('you walk up to them round other people, never through', () => {
+  routeLegs(PLACES[0])
+  const from = { x: -3, z: 29 }, down = { x: -3, z: 21 }, between = { x: -3, z: 24 }
+  const spot = vantage(from, down, [between])
+  assert.ok(spot && Math.hypot(spot.x - down.x, spot.z - down.z) <= 2.91)
+  const along = (p, a, b) => {
+    const x = b.x - a.x, z = b.z - a.z, k = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z)))
+    return Math.hypot(p.x - a.x - x * k, p.z - a.z - z * k)
+  }
+  assert.ok(along(between, from, spot) >= .7 && along(between, spot, down) >= .55)
 })
 
 test('walking past Osei, hands together: the other ending', () => {

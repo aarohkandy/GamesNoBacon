@@ -11,7 +11,11 @@ let kit = null;
 const people = () => kit ??= import('../../../kit/people/people.js');
 
 // names the sets and film still ask for that are not in the cast
-const ALIAS = {voss:'ines', mum:'oda', oldman:'old_man', spare:'company_2'};
+const ALIAS = {voss:'ines', mum:'oda', oldman:'old_man', spare:'company_2',
+  // the people the story names by their work wear townsfolk and crew bodies
+  porter:'townsfolk_3', clerk:'townsfolk_5', nurse:'townsfolk_6', watchman:'townsfolk_4', woman:'townsfolk_2', girl:'townsfolk_1',
+  boy:'townsfolk_3', bride:'townsfolk_1', keeper:'striker_2', attendant:'townsfolk_6', trader:'striker_4', courier:'striker_1',
+  gatekeeper:'company_1', magistrate:'company_2', operator:'striker_3', mayor:'townsfolk_4'};
 // people far off are townsfolk, never a second Mara on the stairs
 const FAR = {spare:'townsfolk_3', sil:'townsfolk_1', ines:'townsfolk_2', teo:'townsfolk_4', mara:'townsfolk_6', oda:'townsfolk_5'};
 const LEADS = new Set(['mara', 'sil', 'teo', 'ines', 'oda', 'old_man']);
@@ -92,6 +96,8 @@ export async function createActor(name, options = {}) {
     root, name, person,
     /** what the staging notes asked for; acting/direct.js fills it, a new line clears it */
     staged:/** @type {any} */ (null),
+    /** [feeling, weight] while a choice is weighed; film.js sets it */
+    reaction:/** @type {[string, number]|null} */ (null),
     play(next) {
       if (next === clip) return;
       clip = next;
@@ -112,7 +118,8 @@ export async function createActor(name, options = {}) {
       const speaking = Boolean(speech) || mouth > .02;
       if (speaking) { talking = .8; heardAt = clock; } else talking -= dt;
       const tone = MOOD[mood] ?? PLAIN, staged = actor.staged;
-      const feel = staged?.feel && staged.feel !== 'neutral' ? [staged.feel, .75] : tone.feel;
+      // weighing a choice (film.js) comes before the staging note, which comes before the line's mood
+      const feel = actor.reaction ?? (staged?.feel && staged.feel !== 'neutral' ? [staged.feel, .75] : tone.feel);
       if (felt !== feel.join()) { felt = feel.join(); person.feel(feel[0], feel[1], still ? .05 : 1.2); }
       // walking, sitting or busy with something: the body keeps to it and only the face talks
       const want = talking > 0 ? TALK[mood] ?? 'talk' : staged?.cue ?? (clock - heardAt < 1.5 ? (tone.still.startsWith('listen') ? tone.still : 'listen') : tone.still);

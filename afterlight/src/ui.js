@@ -115,8 +115,9 @@ export function layoutChoices(root, film) {
     const area = {left:edge, right:game.width - edge,
       top:Math.max(edge, (picture?.height ? picture.top : 0) + 8), bottom:Math.min(game.height - edge, (picture?.height ? picture.bottom : game.height) - 8)};
     const now = game.width + 'x' + game.height;
-    // stay put unless the window changed or the camera brought somebody under a choice
-    if (size === now && !answers.some(el => faces.some(f => coversFace(rect(el), f, 1)))) return;
+    // stay put unless the window changed or the camera brought somebody under a choice. While one is
+    // weighed (main.js) the camera turns to its cost, and the words must not run from the pointer.
+    if (size === now && (root.getAttribute('data-weighing') || !answers.some(el => faces.some(f => coversFace(rect(el), f, 1))))) return;
     size = now;
     const measure = narrow => answers.map(el => { el.classList.toggle('narrow', narrow); const r = rect(el); return {w:r.w, h:r.h}; });
     const slim = measure(true), boxes = measure(false).map((box, i) => ({...box, narrow:slim[i]}));

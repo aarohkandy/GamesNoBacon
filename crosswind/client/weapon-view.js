@@ -15,10 +15,10 @@ const window4 = (x, a, b, c, d) => smoothstep(x, a, b) * (1 - smoothstep(x, c, d
 // support hand under the stock, or `front` for a second grip [y, z].
 const poses = {
   pulse: { hip: [0.13, -0.135, -0.5], eye: 0.52, oneHand: true, kick: [0.035, 0.17, 15], travel: 0.034, grip: [-0.072, 0.082], trigger: [-0.036, 0.043] },
-  gust: { hip: [0.17, -0.18, -0.5], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], front: [-0.058, -0.152] },
-  vector: { hip: [0.18, -0.19, -0.48], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], fore: -0.2 },
-  prism: { hip: [0.18, -0.19, -0.5], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], fore: -0.23 },
-  coach: { hip: [0.18, -0.19, -0.48], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.058, 0.122], trigger: [-0.042, 0.06], fore: -0.19 },
+  gust: { hip: [0.17, -0.16, -0.57], eye: 0.3, kick: [0.022, 0.05, 20], travel: 0.045, grip: [-0.07, 0.108], trigger: [-0.036, 0.053], front: [-0.058, -0.152] },
+  vector: { hip: [0.18, -0.17, -0.55], eye: 0.34, kick: [0.036, 0.075, 17], travel: 0.048, grip: [-0.066, 0.112], trigger: [-0.052, 0.05], fore: -0.2 },
+  prism: { hip: [0.18, -0.17, -0.57], eye: 0.2, kick: [0.085, 0.16, 8], travel: 0, grip: [-0.062, 0.122], trigger: [-0.05, 0.06], fore: -0.23 },
+  coach: { hip: [0.18, -0.17, -0.55], eye: 0.3, kick: [0.1, 0.2, 8], travel: 0, grip: [-0.058, 0.122], trigger: [-0.042, 0.06], fore: -0.19 },
 }
 // Where each gun's working parts are, measured on the models.
 const guns = {

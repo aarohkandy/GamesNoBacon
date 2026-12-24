@@ -1,0 +1,135 @@
+{
+ "bodyfall": {
+  "file": "R15-19-Muffled Body Fall.flac",
+  "item": "Red_Library_Fights",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "280604b9faa88132cef7816400aa18f38bc1bd3f",
+  "url": "https://archive.org/download/Red_Library_Fights/R15-19-Muffled%20Body%20Fall.flac"
+ },
+ "bodyfall2": {
+  "file": "G24-02-Body Fall on Dirt.flac",
+  "item": "GOLD_TAPE_24_Body_Falls",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "49b45bbdb76f420660edacce16bc8417377a71fc",
+  "url": "https://archive.org/download/GOLD_TAPE_24_Body_Falls/G24-02-Body%20Fall%20on%20Dirt.flac"
+ },
+ "clangs": {
+  "file": "R15-07-Metal Clangs and Hollow Hits.flac",
+  "item": "Red_Library_Metal",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "de2b3a3d4809a6937fd0fbf4c1f92d868e3eba48",
+  "url": "https://archive.org/download/Red_Library_Metal/R15-07-Metal%20Clangs%20and%20Hollow%20Hits.flac"
+ },
+ "discharge2": {
+  "file": "G32-10-Massive Electrical Discharges.flac",
+  "item": "GOLD_TAPE_32_Electricity",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "13f7281ca863d2b92d7fb010dcff00235306da14",
+  "url": "https://archive.org/download/GOLD_TAPE_32_Electricity/G32-10-Massive%20Electrical%20Discharges.flac"
+ },
+ "flare": {
+  "file": "WHOOSH/FIREWhsh_Flare whoosh_CS_USC.flac",
+  "item": "SSE_Library_FIRE",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "42f7037d100a88fb12b61184924c93b165b37ad9",
+  "url": "https://archive.org/download/SSE_Library_FIRE/WHOOSH/FIREWhsh_Flare%20whoosh_CS_USC.flac"
+ },
+ "flash": {
+  "file": "G39-17-Flashbulb.flac",
+  "item": "GOLD_TAPE_39_Miscellaneous",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b972c576f437f8b8959d52a93794758cf333c7c4",
+  "url": "https://archive.org/download/GOLD_TAPE_39_Miscellaneous/G39-17-Flashbulb.flac"
+ },
+ "flash2": {
+  "file": "G39-18-Phony Flashbulb.flac",
+  "item": "GOLD_TAPE_39_Miscellaneous",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "8251e65309ba63e564efcba546fe1c6e6fe5aa18",
+  "url": "https://archive.org/download/GOLD_TAPE_39_Miscellaneous/G39-18-Phony%20Flashbulb.flac"
+ },
+ "gas": {
+  "file": "R30-16-Gas Flame Hisses and Sputters.flac",
+  "item": "Red_Library_Air_Industry",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "4759127ba7a557854c8bda35afa2f2ed89bc977e",
+  "url": "https://archive.org/download/Red_Library_Air_Industry/R30-16-Gas%20Flame%20Hisses%20and%20Sputters.flac"
+ },
+ "gasjet": {
+  "file": "GAS/FIREGas_Igniting gas jets; trike and gas flame_CS_USC.flac",
+  "item": "SSE_Library_FIRE",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "626cba57ec2e0a6d592e29ebd35fec447d1f1cae",
+  "url": "https://archive.org/download/SSE_Library_FIRE/GAS/FIREGas_Igniting%20gas%20jets%3B%20trike%20and%20gas%20flame_CS_USC.flac"
+ },
+ "glassbell": {
+  "file": "HANDBELL/BELLHand_Glass bell; medium size_CS_USC.flac",
+  "item": "SSE_Library_BELLS",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "96de63e1e0ecdf8be850cf047aa14f3761666205",
+  "url": "https://archive.org/download/SSE_Library_BELLS/HANDBELL/BELLHand_Glass%20bell%3B%20medium%20size_CS_USC.flac"
+ },
+ "match": {
+  "file": "R16-13-Match Being Struck and Lit.flac",
+  "item": "Red_Library_Foley_Props_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "48be558d183c71360423c7da7ccf35a731f4c9bd",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_1/R16-13-Match%20Being%20Struck%20and%20Lit.flac"
+ },
+ "pipes": {
+  "file": "G26-10-Iron Pipes Dropping.flac",
+  "item": "GOLD_TAPE_26_Crashes",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "6fd92bb1bba8ac42b42e5ec79e3e688feffdf6f3",
+  "url": "https://archive.org/download/GOLD_TAPE_26_Crashes/G26-10-Iron%20Pipes%20Dropping.flac"
+ },
+ "shake": {
+  "file": "R26-10-Shaking Heavy Cloth.flac",
+  "item": "Red_Library_Foley_Props_3",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "e1d7812d855e59e698ed1d232dc291df2b30c073",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_3/R26-10-Shaking%20Heavy%20Cloth.flac"
+ },
+ "splash2": {
+  "file": "R23-09-Water Splashes.flac",
+  "item": "Red_Library_Water_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "54302205cc0cef1b7ebf08d74a6629686f11110c",
+  "url": "https://archive.org/download/Red_Library_Water_1/R23-09-Water%20Splashes.flac"
+ },
+ "static": {
+  "file": "STATIC/COMStatic_Shortwave radio with electrical noises &_CS_USC.flac",
+  "item": "SSE_Library_COMMUNICATIONS",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "0c5bd0dd69f1b525d11f6e281d00a89c5ac72321",
+  "url": "https://archive.org/download/SSE_Library_COMMUNICATIONS/STATIC/COMStatic_Shortwave%20radio%20with%20electrical%20noises%20%26_CS_USC.flac"
+ },
+ "tarp": {
+  "file": "R24-18-Tent or Tarp Whoosh.flac",
+  "item": "Red_Library_Foley_Props_3",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "9373fefb60d23fcbf624b34773d1aeb4791c18e9",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_3/R24-18-Tent%20or%20Tarp%20Whoosh.flac"
+ },
+ "thumps": {
+  "file": "R24-08-Single Thumps or Whacks.flac",
+  "item": "Red_Library_Fights",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "df62263be035470d10fd497299714253ac2fdac7",
+  "url": "https://archive.org/download/Red_Library_Fights/R24-08-Single%20Thumps%20or%20Whacks.flac"
+ },
+ "thumpwood": {
+  "file": "R28-55-Thumps on Large Hollow Wooden Surface.flac",
+  "item": "Red_Library_Impacts",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "6f163e48cdd13fdf0ad5d01cd794fab2658d8d66",
+  "url": "https://archive.org/download/Red_Library_Impacts/R28-55-Thumps%20on%20Large%20Hollow%20Wooden%20Surface.flac"
+ },
+ "whoosh": {
+  "file": "R26-31-Large Sword Whooshes.flac",
+  "item": "Red_Library_Weapons_Swords",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b31c987f23806f1ead64bbe81f928b05def63caf",
+  "url": "https://archive.org/download/Red_Library_Weapons_Swords/R26-31-Large%20Sword%20Whooshes.flac"
+ }
+}

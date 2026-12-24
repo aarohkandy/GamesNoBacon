@@ -6,11 +6,12 @@ import { nodes } from '../src/story/index.js';
 test('every silence sits after a real line, and every ending holds four seconds', () => {
   const found = nodes.flatMap(n => n.lines.map((_, i) => beatAfter(n.id, i) && n.id).filter(Boolean));
   const endings = nodes.filter(n => n.ending);
-  // eight scripted silences: a key past the end of its scene would go missing here
-  assert.equal(found.length, 8 + endings.length);
+  // eight scripted silences and the three the staging notes ask for: a key past the end of its scene would go missing here
+  assert.equal(found.length, 11 + endings.length);
   for (const n of endings) assert.deepEqual(beatAfter(n.id, n.lines.length - 1), {seconds:4});
   assert.deepEqual(beatAfter('returns', 2), {seconds:3, knocks:3, flame:.2});
   assert.equal(beatAfter('returns', 1), null);
+  assert.deepEqual(beatAfter('wick', 7), {seconds:3});
   assert.equal(beatAfter('nowhere', 0), null);
 });
 

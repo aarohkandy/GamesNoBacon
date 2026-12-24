@@ -5,7 +5,7 @@ export const coverage = {
   little: {0:'teo-phone',1:'mara-phone',3:'mara-phone'},
   truth: {1:'mara-phone',2:'teo-phone'},
   silence: {0:'teo-phone',1:'mara-phone'},
-  rent: {2:'ines-office'},
+  rent: {1:'ines-office'},
   name: {0:'ines-office',1:'mara-office'},
   number: {2:'ines-office'},
   authority: {2:'ines-office'},

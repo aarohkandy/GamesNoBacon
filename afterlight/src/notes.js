@@ -30,62 +30,62 @@ function profiles(entries, state) {
   const cast = [{
     key: 'mara', name: 'Mara Venn', role: 'Night courier', caption: 'Office of Returns',
     bio: 'I know which doors to knock on and which ones want me to leave the parcel on the step.',
-    note: reached('rent', 3)
+    note: reached('rent')
       ? 'How much of that storage money have I taken with my own hands?'
       : reached('wick') ? 'I’ve carried hundreds of families home. Tonight it’s mine.'
       : 'For once, the name on the bag is my own.',
   }];
-  if (reached('returns', 2)) cast.push({
-    key: 'sil', name: 'Sil Ader', role: 'Ferry skipper', caption: 'The Quince',
-    bio: reached('home', 3)
-      ? 'We used to share a bed. She still gets my post. I’m the one who puts it through her door.'
+  if (reached('wick', 2)) cast.push({
+    key: 'sil', name: 'Sil Ader', role: 'Ferry skipper', caption: 'Her own boat',
+    bio: reached('home', 2)
+      ? 'We used to be together. Some of my post still goes to her place. I put it there myself.'
       : 'Nine years on the last crossing. I can tell how rough it is by how much of my name she uses.',
     note: reached('ferry-promise') && flags.ferryPromise
       ? flags.ferryPromise === 'go' ? 'I told her to keep going, even for me.' : 'I told her I’d turn the boat around for her.'
       : reached('cables', 2) && reached('answer') ? 'When I caught the wire, Sil turned all six boats back. She wouldn’t risk their crews.'
       : reached('cables', 3) ? 'I caught a tram cable. Sil walked the screw back until the Quince came free.'
       : reached('mooring', 2) && reached('answer') ? 'Six lights in our wake. She counted them all the way to the pier.'
-      : reached('home') ? 'I called Low Bell home. For once I let her take me there.'
-      : reached('uniform') ? 'I handed her a Works requisition. It put a desk between us.'
+      : reached('home') ? 'I took her hand and let her choose the way.'
+      : reached('uniform') ? 'I signed her boat over to the city. It put a desk between us.'
       : 'Some people know the harbor by the lights. I know it by her voice.',
   });
   if (reached('wick')) cast.push({
     key: 'oda', name: 'Oda Venn', role: 'My mother', caption: 'Return to family',
-    bio: reached('recording', 3)
-      ? 'I heard her tell Voss we lived below the gate. Voss knew our names.'
-      : reached('notebook', 2) ? 'She had orders to open Low Bell. On the paper, her name is beside the director’s.'
-      : reached('rent', 5) ? 'Voss let me see the order to open Low Bell. Then she locked the carbon copy away.'
+    bio: reached('recording', 2)
+      ? 'I heard her tell Voss her children were down there.'
+      : reached('notebook', 2) ? 'She had orders to open the gate on our street. On the paper, her name is under the director’s.'
+      : reached('rent', 2) ? 'Voss says she signed Mum’s order herself, nine years ago.'
         : 'Every light holds the last ninety seconds of a life. How long will it take to give her back?',
     note: reached('backhand', 4) ? 'Voss voided a receipt I never signed. For eight years they said I’d already taken Mum home.'
-      : flags.light === 'sealed' ? 'On the Quince I kept my promise to Teo. I left her light sealed.'
-      : flags.light === 'played' ? 'I broke the seal on the Quince. That first play spent the charge.'
+      : flags.light === 'sealed' ? 'On Sil’s boat I kept my promise to Teo. I left her light sealed.'
+      : flags.light === 'played' ? 'I broke the seal on Sil’s boat. That first play spent the charge.'
       : 'The city was allowed one year. It has been nine.',
   });
   if (reached('little')) cast.push({
-    key: 'teo', name: 'Teo Venn', role: 'My younger brother', caption: 'South Sump',
+    key: 'teo', name: 'Teo Venn', role: 'My little brother', caption: 'Pump house',
     bio: reached('truth', 2) ? 'We had seven years on opposite sides of the same wall. Neither of us thought to knock.'
       : 'He was eighteen when we lost Mum. We agreed we’d listen to her light together.',
     note: flags.teoCarries === true ? 'I put her light in his hands. He’s carried enough of the rest by himself.'
       : flags.teoCarries === false ? 'I kept her close. I’m still making decisions for both of us.'
-      : reached('advance-tag', 4) ? 'I signed the back of his tag. For once it was his choice whether to stay at the pumps.'
+      : reached('advance-tag', 5) ? 'I signed the back of his tag. For once it was his choice whether to stay at the pumps.'
       : reached('advance-tag') ? 'His name was on an intake hook. I’d just been speaking to him.'
       : reached('truth') ? 'It took me nine years to tell him I’d had my doubts about Mum.'
       : reached('silence') ? 'He wanted an answer. I gave him his shift back.'
       : 'Some nights I can barely hear him over the water.',
   });
-  if (reached('archive', 2) || reached('rent', 2)) cast.push({
-    key: 'ines', name: 'Ines Voss', role: 'Director of Works', caption: 'Office of Works',
+  if (reached('archive', 2) || reached('rent')) cast.push({
+    key: 'ines', name: 'Director Voss', role: 'Runs the city', caption: 'Her office',
     bio: reached('number', 3) ? 'She can name the number we lost. Six hundred and eleven. She says the plaque is wrong.'
       : reached('name', 3) ? 'Mum used to sleep on her sofa after a double shift. I never knew.'
-      : reached('rent', 4) ? 'She signed both orders. Every light in this room is running something she can name.'
-      : reached('rent', 2) ? 'She knows exactly what these lights are worth to the city.'
-      : 'She saw me from the office window before I could see her.',
+      : reached('rent', 2) ? 'She signed both orders, nine years ago and tonight.'
+      : reached('rent') ? 'She knows exactly what these lights are worth to the city.'
+      : 'She saw me coming before I could see her.',
     note: flags.key === true ? 'I signed for her authority key. My name belongs beside hers now.'
       : flags.key === false ? 'I left the key with her. This time she can keep the responsibility, too.'
-      : reached('sixpence', 4) ? 'She found twelve pounds for Nell in the petty cash drawer. It took eight years to open it.'
+      : reached('sixpence', 2) ? 'She found ten pounds for Nell. It took eight years.'
       : reached('backhand', 4) ? 'She voided my receipt. A whole drawer of pink slips was waiting behind it.'
       : reached('advance-tag', 2) ? 'She had tags ready for the men she expected to lose tonight.'
-      : reached('rent', 2) ? 'She looks at a row of names and sees a ward full of children.'
+      : reached('rent') ? 'She looks at a row of lights and sees the maternity ward.'
       : 'She told me to come straight to her office.',
   });
   return cast;
@@ -100,14 +100,15 @@ function fieldRecord(entries, flags) {
     const add = (title, text) => records.push({ entry, title, text });
     if (id === 'returns') add('Night bag', 'One parcel addressed to the courier. Collected on the last ferry.');
     if (id === 'notebook') add('Shift ledger', lines.length >= 2
-      ? 'The order to open Low Bell carries two signatures. Ines Voss and Oda Venn.'
+      ? 'The order to open the gate carries two names. Director Voss and O. Venn.'
       : 'Mum’s little book was tucked into the lining beside her red pencil.');
-    if (id === 'postage' && lines.length >= 2) add('Storage notice', 'The city sent a bill for eight years with Mum’s light.');
-    if (id === 'wick' && action) add('Oda’s afterlight', flags.light === 'played'
+    if (id === 'postage' && lines.length >= 2) add('Newspaper', 'The paper said Mum opened the gate on her own. It said 611 drowned.');
+    if (id === 'wick') add('Harbor warning', 'The sea wall breaks at two.');
+    if (id === 'wick' && action) add('Mum’s afterlight', flags.light === 'played'
       ? 'Seal broken in the wheelhouse. The first play used up most of the charge.'
       : 'Seal intact. I kept the full charge and my promise to Teo.');
-    if (id === 'recording' && lines.length >= 3) add('The voice on the light', 'Voss gave the order. Mum told her we were down there.');
-    if (id === 'wake' && lines.length >= 3) add('Harbor warning', 'The breakwater is expected to give way at 02:13.');
+    if (id === 'recording' && lines.length >= 2) add('The voice on the light', 'Voss gave the order. Mum told her we were down there.');
+    if (id === 'wake' && lines.length >= 3) add('Voss on the radio', 'She told Teo to open the gate. He said he would wait for me.');
     if (id === 'answer' && lines.length >= 2) add('Volunteer band', 'Six boats answered on 6420. A woman with a bathtub offered to help.');
     if (id === 'quiet') add('Volunteer band', 'I didn’t ask the crews to put their families at risk.');
     if (id === 'static') add('Lost signal', 'The bridge cut the call short. I didn’t get a name.');
@@ -129,25 +130,25 @@ function fieldRecord(entries, flags) {
       ? 'I went straight to the office. The shelf tags stayed where they were.'
       : lines.length >= 3 ? 'A few minutes among the shelves before I had to face the director.'
       : 'My post key opened the service door. The air inside smelled of hot pennies.');
-    if (id === 'advance-tag') add('Teo’s intake tag', lines.length >= 4
+    if (id === 'advance-tag') add('Teo’s intake tag', lines.length >= 5
       ? 'I signed all twelve tags. The fitters had permission to leave the pumps.'
-      : lines.length >= 2 ? 'Works had already made tags for the men it expected to lose tonight.'
+      : lines.length >= 2 ? 'The city had already made tags for the men it expected to lose tonight.'
       : 'My brother’s name was on the hook. I’d just heard his voice on the telephone.');
     if (id === 'sixpence') add('Nell Ward’s account', lines.length >= 4
       ? 'Ten pounds in an envelope for Nell. Voss promised the balance on Monday.'
-      : lines.length >= 3 ? 'Voss offered ten pounds now and the rest on Monday.'
+      : lines.length >= 2 ? 'Voss offered ten pounds now and the rest on Monday.'
       : 'Nell has fed the staff every Friday for eight years to get her husband’s light back.');
     if (id === 'backhand') add('Forged receipt', lines.length >= 4
       ? 'Voss wrote “void” across the slip. The drawer was full of others just like it.'
       : lines.length >= 2 ? 'The last courier signed my name. Each light he couldn’t deliver came out of his wages.'
       : 'My name on a receipt from eight years ago. I never signed for Mum’s light.');
-    if (id === 'rent') add('Municipal vault', lines.length >= 5 && !flags.ledger
-      ? 'Ten thousand lights from Low Bell. Voss showed me the carbon copy of the order to open the gate.'
-      : 'Ten thousand lanterns. All from Low Bell, with the names I put on overdue notices.');
+    if (id === 'rent') add('Municipal vault', lines.length >= 2
+      ? 'Voss signed the order nine years ago, and she signed tonight’s.'
+      : 'Every lantern down there runs something. One row heats the maternity ward.');
     if (id === 'authority' && action) add('Authority key', flags.key
       ? 'Signed out to Mara Venn. The city will hold me to the orders I give.'
       : 'Left with Director Voss. I’ll have to ask people to listen.');
-    if (id === 'switch' && action) add('Live circuit', `I sent the remaining power to the ${action.label.toLowerCase()}.`);
+    if (id === 'switch' && action) add('Live circuit', `I sent the remaining power to ${action.label.replace(/^The/, 'the')}.`);
     if (entry.chapter >= 5 && action && (action.set || action.bond || action.timeout || entry.chapter === 6)) {
       add(entry.title, action.timeout ? 'Time ran out. ' + action.label + '.' : action.label);
     }

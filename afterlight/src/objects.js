@@ -3,7 +3,7 @@ import { icon } from './ui.js';
 const objects = [
   {
     id: 'pencil', x: 33, y: 53, name: 'Red pencil', title: 'The carpenter’s mark',
-    note: 'Oda shaved her pencils flat on one side so they wouldn’t roll off the pipes. There’s a book stitched into the lining beneath this one.',
+    note: 'Mum shaved her pencils flat on one side so they wouldn’t roll off the pipes. There’s a book stitched into the lining beneath this one.',
     action: 'Take the notebook', choice: 'seam',
   },
   {
@@ -12,8 +12,8 @@ const objects = [
   },
   {
     id: 'lamp', x: 69, y: 31, name: 'Lantern', title: 'Oda Venn',
-    note: 'Your mother’s name is pressed into the brass. The seal is intact. Lifting the light out will send the bag back down the chute.',
-    action: 'Take the light and return the bag', choice: 'brass',
+    note: 'Your mother’s name is pressed into the brass. Take her now and the bag goes back, lining and all.',
+    action: 'Take her. Send the bag back', choice: 'brass',
   },
   {
     id: 'letters', x: 67, y: 65, name: 'Letters', title: 'Past due',

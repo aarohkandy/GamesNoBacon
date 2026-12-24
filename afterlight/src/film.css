@@ -76,10 +76,15 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 #game[data-view=bell] .decision-timer {top:var(--edge);bottom:auto}
 #game[data-view=tuner] .decision-timer {left:30%}
 
-/* Where and when, then only a small pause mark. */
+/* The clock, always; where, as it changes; what she is trying to do, until the first move; a small pause mark. */
 #hud {justify-content:flex-end}
-.stamp {position:absolute;left:0;top:0;margin:0;display:flex;gap:14px;align-items:baseline;pointer-events:none;font:420 clamp(15px,1.2vw,22px)/1.4 var(--serif);font-variation-settings:"opsz" 24;letter-spacing:.02em;color:#f4ecda;font-variant-numeric:lining-nums;text-shadow:0 1px 8px #000,0 0 3px #000;opacity:0;animation:stamp 6.5s forwards}
-.stamp time {font-size:.85em;opacity:.7}
+.where {position:absolute;left:0;top:0;max-width:min(64vw,44em);pointer-events:none;text-shadow:0 1px 8px #000,0 0 3px #000;color:#f4ecda;font-variant-numeric:lining-nums}
+.stamp {margin:0;display:flex;gap:14px;align-items:baseline;font:420 clamp(15px,1.2vw,22px)/1.4 var(--serif);font-variation-settings:"opsz" 24;letter-spacing:.02em}
+.stamp time {opacity:.85}
+.stamp span {opacity:0;animation:stamp 6.5s forwards}
+.goal {margin:3px 0 0;font:400 clamp(15px,1.12vw,21px)/1.4 var(--serif);font-variation-settings:"opsz" 18;opacity:.86;transition:opacity .5s}
+.goal.new {animation:goal-new 2.6s backwards}
+.goal.gone {opacity:0;animation:none}
 .pause-mark {pointer-events:auto;display:flex;gap:4px;justify-content:center;align-items:center;width:40px;height:40px;opacity:.45;filter:drop-shadow(0 0 3px #000);transition:opacity .2s}
 .pause-mark i {width:2.5px;height:13px;background:#f4ecda}
 .pause-mark:is(:hover,:focus-visible) {opacity:1}
@@ -89,6 +94,7 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 
 /* Pause menu */
 .pause-line p {margin:0}
+.pause-line strong {display:block;margin-top:10px;font:420 clamp(16px,1.2vw,21px)/1.4 var(--serif);color:var(--gold)}
 .pause-line span {display:block;margin-top:6px;font:400 clamp(14px,1vw,17px)/1.4 var(--serif);font-variation-settings:"opsz" 14;font-variant-numeric:lining-nums;color:var(--muted)}
 #overlay .sheet:has(.pause-line) {padding-block:clamp(20px,5vh,80px)}
 #overlay .sheet:has(.pause-line) .menu-item {min-height:clamp(34px,5vh,58px);font-size:clamp(16px,1.25vw,24px)}
@@ -108,14 +114,15 @@ table.key-guide {width:100%;border-collapse:collapse;margin-top:3vh;font:400 14p
 
 @keyframes quiet-out {to {opacity:0;visibility:hidden}}
 @keyframes rest-in {to {opacity:.55;font-size:clamp(14px,1vw,18px)}}
-@keyframes stamp {0% {opacity:0} 8%,76% {opacity:.9} 100% {opacity:0;visibility:hidden}}
+@keyframes stamp {0% {opacity:0} 8%,76% {opacity:.72} 100% {opacity:0;visibility:hidden}}
+@keyframes goal-new {0% {opacity:0;color:var(--gold);translate:-8px 0} 14%,62% {opacity:1;color:var(--gold);translate:0} 100% {opacity:.86}}
 /* reduced motion keeps the timings, without the fades */
 #game.still .dialogue .subtitle {animation:quiet-out 1ms var(--over,8s) forwards!important}
 #game.still .dialogue .next.rest {animation:rest-in 1ms var(--over,8s) forwards!important}
-#game.still .stamp {animation:stamp 6.5s step-end forwards!important}
+#game.still .stamp span {animation:stamp 6.5s step-end forwards!important}
 @media(max-width:760px) {
   .dilemma .answer,.dilemma .answer.narrow {max-width:44vw;padding:8px 14px}
-  .stamp {font-size:13px}
+  .stamp,.goal {font-size:13px}
 }
 
 /* One verb beside the thing (hold.js): a ring that fills as it is done. */

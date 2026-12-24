@@ -1,6 +1,8 @@
 
 // The chart only reads recorded paths. Conditional choices that haven't been
 // taken stay sealed, including the labels of unavailable outcomes.
+import { Game } from './engine.js'
+
 const routes = ['pump', 'spire', 'ferry']
 const readableZoom = 1
 const controlSpace = 64
@@ -204,9 +206,43 @@ export function readEnding(node, nodes, completedDecisions, summaryForNode) {
 }
 
 /** Render the active save's branching record. Returns an idempotent disposer. */
+// The forks of a chapter just played: what was taken, what was offered beside it, and why to go back.
+export function chapterForks(nodes, history, chapter, known) {
+  const index = new Map(nodes.map((node) => [node.id,node]))
+  const reader = new Game(nodes)
+  const names = {sil:'Sil', teo:'Teo', ines:'Voss'}
+  // scenes of this chapter, not yet seen, that lie down one way
+  const unseen = (id, found = new Set()) => {
+    const node = index.get(id)
+    if (node.chapter !== chapter || found.has(id)) return found
+    if (!known(id)) found.add(id)
+    for (const choice of node.choices) unseen(choice.to,found)
+    return found
+  }
+  const forks = []
+  for (const {id, choice} of history) {
+    if (!choice) break
+    const node = index.get(id)
+    const offered = reader.choices.filter((c) => !c.timeout)
+    const took = node.choices.find((c) => c.id === choice)
+    const left = offered.filter((c) => c.id !== choice)
+    if (node.chapter === chapter && left.length) {
+      forks.push({id, title:node.title, took:took.timeout ? 'Time ran out' : took.label, left:left.map((c) => {
+        const count = unseen(c.to).size
+        const who = Object.keys(names).find((name) => (c.bond?.[name] || 0) !== (took.bond?.[name] || 0))
+        return {label:c.label, why:count ? `${count} ${count === 1 ? 'scene' : 'scenes'} you have not seen`
+          : who ? `${names[who]} would remember it differently` : 'Still there to take'}
+      })})
+    }
+    while (reader.line < reader.node.lines.length) reader.advance()
+    reader.choose(choice)
+  }
+  return forks
+}
+
 export function mountChart(container, {
   nodes, history, discoveries, chapters, onClose, onReturnToStory = onClose,
-  onReplay, sound, completedDecisions = {}, summaryForNode,
+  onReplay, sound, completedDecisions = {}, summaryForNode, finished = 0,
 }) {
   const index = new Map(nodes.map((node) => [node.id,node]))
   const passed = new Map(history.map(({id,choice}) => [id,choice]))
@@ -217,13 +253,15 @@ export function mountChart(container, {
   const taken = (id,choice) => discoveries[id]?.includes(choice) || passed.get(id) === choice
   const current = history.at(-1)?.id || 'returns'
   const validChapters = [...new Set(nodes.map((node) => node.chapter))].sort((a,b) => a-b)
-  const currentChapter = index.get(current).chapter
+  const currentChapter = finished || index.get(current).chapter
   const routeNames = {pump:'Pumps', spire:'Tower', ferry:'Ferry'}
   const existingRoutes = routes.filter((key) => nodes.some(({id}) => routeOf(id) === key))
   const previousFocus = document.activeElement
   const cue = (name) => sound?.cue(name)
   let chapter = currentChapter
   let route = routeOf(current) || existingRoutes.find((key) => known(key + '-entry')) || existingRoutes[0]
+  // at a chapter's end the panel opens on its forks; picking a scene on the map turns it back to that scene
+  let recapping = Boolean(finished)
   let selected = current
   let layout
   let frameId = 0
@@ -236,13 +274,14 @@ export function mountChart(container, {
   const host = element(container,'section','root')
   host.setAttribute('role','dialog')
   host.setAttribute('aria-modal','true')
-  host.setAttribute('aria-label','Story chart')
+  host.setAttribute('aria-label',finished ? `End of chapter ${finished}` : 'Story chart')
+  if (finished) host.classList.add('ac-finished')
   const head = element(host,'header','head')
   const hgroup = element(head,'div','hgroup')
   const kicker = element(hgroup,'div','kicker')
   const heading = element(hgroup,'h1','heading')
   const routeBar = element(head,'div','routes')
-  const done = button(head,'done','Close story chart',onClose,'close')
+  const done = button(head,'done',finished ? 'Continue' : 'Close story chart',onClose,finished ? 'next' : 'close')
   element(done,'span','esc','Esc')
   const viewport = element(host,'div','viewport')
   const field = element(viewport,'div','field')
@@ -348,6 +387,7 @@ export function mountChart(container, {
     const visible = known(id)
     detail.replaceChildren()
     detail.scrollTop = 0
+    if (recapping) { recap(); return }
     // an enamel plate, never a picture: the scene's name, hour and place
     const shot = element(detail,'div','shot')
     if (visible) {
@@ -405,14 +445,40 @@ export function mountChart(container, {
         : 'Follow another path to uncover this part of the story.')
     }
     const actions = element(detail,'div','actions')
+    if (finished) onward(actions)
     if (node.chapter !== chapter) {
       const view = button(actions,'goto','View chapter ' + num(node.chapter),() => visit(id),'next')
       element(view,'span','cta-label','View chapter ' + num(node.chapter))
     }
-    if (visible || isHere || (node.ending && Object.hasOwn(discoveries,id))) {
+    if (visible && !(finished && isHere) || isHere && !finished || (node.ending && Object.hasOwn(discoveries,id))) {
       const play = button(actions,'play', isHere ? 'Return to story' : 'Replay scene', isHere ? onReturnToStory : () => onReplay(id), isHere ? 'next' : 'replay')
       element(play,'span','cta-label',isHere ? 'Return to story' : 'Replay scene')
     }
+  }
+  function onward(actions) {
+    const go = button(actions,'play','Continue',onClose,'next')
+    go.classList.add('ac-onward')
+    element(go,'span','cta-label','Continue')
+  }
+  function recap() {
+    const shot = element(detail,'div','shot')
+    shot.classList.add('ac-plate')
+    element(shot,'h2','title',chapters[finished])
+    element(shot,'div','place',`End of chapter ${finished}`)
+    const info = element(detail,'div','info')
+    const forks = chapterForks(nodes,history,finished,known)
+    if (!forks.length) element(info,'p','note','Nothing in this chapter was yours to decide.')
+    for (const fork of forks) {
+      const group = element(info,'div','fork')
+      element(group,'h3','list-title',fork.title)
+      element(group,'p','took',fork.took)
+      for (const other of fork.left) {
+        const back = button(group,'left',`Go back to ${fork.title}. Not taken: ${other.label}. ${other.why}`,() => onReplay(fork.id),'replay')
+        const text = element(back,'span','choice-name',other.label)
+        element(text,'span','result',other.why)
+      }
+    }
+    onward(element(detail,'div','actions'))
   }
   function draw(preferred = '') {
     const returnFocus = document.activeElement
@@ -451,7 +517,7 @@ export function mountChart(container, {
       const p = layout.position.get(id)
       const seen = known(id)
       const label = seen ? node.title : node.ending ? 'Unknown ending' : 'Unknown scene'
-      const marker = button(stage,'node',label,() => select(id))
+      const marker = button(stage,'node',label,() => { recapping = false; select(id) })
       targets.set(id,marker)
       marker.tabIndex = -1
       marker.setAttribute('aria-pressed','false')
@@ -576,10 +642,11 @@ export function mountChart(container, {
     cancelAnimationFrame(frameId)
     frameId = requestAnimationFrame(() => center(fitRequested))
   })
-  draw(current)
+  // the chapter just ended, not the first scene of the next one
+  draw(finished ? [...history].reverse().find(({id}) => index.get(id).chapter === finished)?.id : current)
   observer.observe(field)
   window.addEventListener('keydown',onKey,true)
-  done.focus({preventScroll:true})
+  ;(detail.querySelector('.ac-onward') || done).focus({preventScroll:true})
   return () => {
     cancelAnimationFrame(frameId)
     observer.disconnect()

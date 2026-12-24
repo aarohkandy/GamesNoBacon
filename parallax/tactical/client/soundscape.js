@@ -1,4 +1,4 @@
-// Places, bodies and music for the story: kit/space.js and kit/score.js beside the synthesized sound.js.
+// Places, bodies and music for the story: kit/space.js and kit/score.js beside sound.js.
 // main.js wraps its createSound() in wrap() and calls update() once a frame. The files are in public/audio/.
 import { visible } from '../shared/physics.js'
 import { createSpace } from './kit/space.js'
@@ -95,7 +95,12 @@ export function createSoundscape() {
     levels()
     // The ship keeps sound.js's dry hull; the street gets the rain bed in place of sound.js's.
     if (ship) space.room('open')
-    else space.scene('blackout')
+    else {
+      space.scene('blackout')
+      // A quiet street: a little rain far off and the gutter, no wash of noise under everything.
+      space.bed('rain_open', .045)
+      space.bed('gutter', .022)
+    }
     space.load('blackout').catch(warn)
   }
 
@@ -186,6 +191,15 @@ export function createSoundscape() {
       event(event) {
         sound.event(event)
         react(event)
+      },
+      // The half beat before both fists: the street and the tune hold their breath too.
+      cut(seconds = .3) {
+        sound.cut(seconds)
+        if (!ctx) return
+        const t = ctx.currentTime
+        mix.gain.cancelScheduledValues(t)
+        mix.gain.setTargetAtTime(0, t, .012)
+        mix.gain.setTargetAtTime(level(), t + seconds, .006)
       },
       // At the great lamp the hands only play their notes.
       note: react,

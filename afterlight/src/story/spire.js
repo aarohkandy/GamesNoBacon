@@ -36,7 +36,7 @@ export const spire = [
     ['Voss', s => archiveBeat('spire-entry', s), s => archiveFrame('spire-entry', s)],
     ['Voss', 'Red wire goes to every kitchen. Green takes calls. Black runs to the gate crews.', 'channel'],
     ['Mara', 'How long have I got?', 'mara'],
-    ['Voss', 'Till two. Then we’re a room with a view.', 'spire-witness'],
+    ['Voss', 'Till two. Then the gate drops, and your street goes under.', 'spire-witness'],
   ], [
     wire('red', 'Tell the whole city about Mum', 'needle', { hint: 'Challenge the order on air.' }),
     wire('green', 'Answer the calls', 'jack', { hint: 'Let people on the water lead the way.' }),
@@ -142,7 +142,7 @@ export const spire = [
     '0 | insert:boat | sil: hold-wheel-phone-wedged, worry, >water',
     '1 | cu:mara | mara: write-on-window-in-grease-pencil, worry, >window',
     '2 | insert:market | porter: brace-shutter-with-back, fear, >water',
-    '3 | wide:stairs | patients crowd the stairs; sil: point-up, fear, >stairs',
+    '3 | wide:stairs | patients crowd the stairs ; sil: point-up, fear, >stairs',
   ] }),
 
   scene('orders', 'Who gives the order', '01:45', 'spire', 'machine', [
@@ -221,7 +221,7 @@ export const spire = [
 
   decision('bells', 'Bells in the dark', '01:52', 'ferry', 'rain', [
     ['Pilot station', 'The crossing’s full of little boats, going round by the sound of engines.'],
-    ['Mara', 'Put a boat at every turn. Ring your bells one after another.', 'spire-live'],
+    ['Mara', 'Could a boat at every turn ring them in?', 'spire-live'],
     ['Pilot station', s => s.flags.fleet ? 'Your volunteers kept steam up. I can see their lamps.' : 'No volunteers. It’s just our two boats out here.'],
     ['Pilot station', 'Or we drag the old harbour chain across for them to grab.', 'gate'],
   ], [
@@ -291,7 +291,7 @@ export const spire = [
     ['Teo', 'When power drops I need ninety seconds of voice. Three crews, in turn.', 'teo'],
     ['Mara', s => s.flags.light === 'sealed' ? 'Mum’s still sealed. That’s enough for the job. I’d never hear her.' : 'I’ve played her. She’s only a trickle now.'],
     ['Voss', 'Or set three hand clocks. If one runs slow, a crew’s caught between gates.', 'ines'],
-    ['Teo', 'I’m on the lower crew. Just so you know.', 'teo'],
+    ['Teo', 'I’m on the lower crew. And I’m an awful swimmer.', 'teo'],
   ], [
     ...split('burn', 'Put Mum’s light in the socket', s => s.flags.light === 'sealed', 'ninety', 'trickle', 'Only an unplayed light holds the line.'),
     wire('clock', 'Keep her light and set the clocks', 'seconds'),
@@ -324,7 +324,7 @@ export const spire = [
 
   // The night court
   end('injunction', 'A thumb in red ink', 'Night court', '06:20', 'dawn', 'dawn', [
-    ['Magistrate', 'She even copied the mistake in the date. Stay granted. Open the reservoir.'],
+    ['Magistrate', 'Same wrong date on both. Let the hill take it. Your street’s dry.'],
     ['Clerk', 'First witness against the city leaves a print. Red ink, miss.'],
     ['Mara', 'Put mine next to hers.', 'mara'],
   ], {
@@ -338,7 +338,7 @@ export const spire = [
 
   end('dismissed', 'Not admitted', 'South viaduct', '04:16', 'spire-refuge', 'grief', [
     ['Magistrate', 'A page you remember is not a page, Miss Venn.', 'spire'],
-    ['Old man', 'Our street’s gone to the fourth floor. Where do I say that?'],
+    ['Old man', 'Hill’s dry. Our street’s under to the fourth floor. Who do I tell?'],
     ['Mara', 'Tell me. I’ve got the backs of some envelopes.'],
   ], {
     writing: ['ENVELOPES covered in a hand-drawn map of the street, doors marked STICKS'],
@@ -351,13 +351,13 @@ export const spire = [
 
   end('correction', 'For the avoidance of doubt', 'Ferry stop', '07:40', 'ferry', 'grief', [
     ['Voss', 'Oda Venn acted on my express order. The finding against her is withdrawn.', 'channel'],
-    ['Teo', 'Good trousers. Shirt’s got my name in the collar. Put them on.', 'teo'],
+    ['Teo', 'Street’s under, hill’s dry. These have my name in. Put them on.', 'teo'],
   ], {
     writing: ['LAMPPOST SPEAKER; POSTER of Voss torn down'],
     stage: [
       'open | wide:stop | the crews open our street while she still speaks; dawn; power returns',
       '1 | two:teo:mara | teo: hold-out-dry-clothes, warm, >mara',
-      '1 | low:lamppost | the loudspeaker says it again; mara: stand-in-teo-shirt, grief, >speaker',
+      '1 | low:lamppost | the loudspeaker says it again ; mara: stand-in-teo-shirt, grief, >speaker',
     ],
   }),
 
@@ -377,7 +377,7 @@ export const spire = [
 
   end('window', 'The sound of a window', 'Engine house', '03:05', 'teo', 'grief', [
     ['Teo', 'You picked a hell of a night to stop taking the blame.'],
-    ['Teo', 'Nobody turned it. Street’s full. Everyone got out through that window.', 'pump'],
+    ['Teo', 'Nobody turned it. Street’s full, hill’s dry. We all got out that window.', 'pump'],
     ['Teo', 'Hold this end. He’s cut his hand.'],
   ], {
     writing: ['SHATTERED PANE; the handset through it'],
@@ -390,7 +390,7 @@ export const spire = [
 
   end('voice', 'The woman who gave the order', 'East holding room', '08:12', 'mara', 'hush', [
     ['Mara', 'My name is Mara Venn. Open the hill bypass. Say I told you to.', 'spire-live'],
-    ['Attendant', 'Your street’s dry and the trams run. You’re under arrest.'],
+    ['Attendant', 'Your street’s dry. The hill gardens are drowned. You’re under arrest.'],
     ['Attendant', 'You’re the second Venn we’ve had in this room.'],
     ['Mara', 'Get a pencil. I’ve got questions about the first.'],
   ], {
@@ -405,7 +405,7 @@ export const spire = [
 
   // The registry
   end('homecoming', 'The hundred and ninth name', 'Vault steps', '06:04', 'vault', 'warm', [
-    ['Clerk', 'Hundred and nine claims, all on disc. The pumps stalled. We slept on the hill.', 'spire-needle'],
+    ['Clerk', 'All hundred and nine claimed. Your street flooded. We slept up the hill.', 'spire-needle'],
     ['Old man', 'I’d forgotten how little my father weighed.', 'light'],
   ], {
     writing: ['DISC LABEL: 109, every name ticked'],
@@ -417,7 +417,7 @@ export const spire = [
   }),
 
   end('lost-names', 'The blank side', 'Returns office', '09:00', 'light', 'grief', [
-    ['Clerk', 'No copy. Power went. The disputed ones are in the pumps.'],
+    ['Clerk', 'No copy. The disputed ones ran the pumps. Street and hill stayed dry.'],
     ['Clerk', 'And here’s the first bill. Storage, one more year.', 'vault'],
     ['Mara', 'Then the printer’s going in the middle of the road.'],
   ], {
@@ -433,7 +433,7 @@ export const spire = [
     ['Mara', 'One unplayed light turns the pumps once. It won’t come back. Only your own.', 'spire-live'],
     ['Woman', 'Can I have the handle after?'],
     ['Old man', 'And I’ll have the little door.'],
-    ['Teo', 'Streets drained. The workshops by the wall are gone, three hundred jobs.', 'pump'],
+    ['Teo', 'Street and hill dry. The wall workshops are gone. Three hundred jobs.', 'pump'],
   ], {
     writing: ['TRAY of brass handles and little doors, each tied with a name'],
     stage: [
@@ -450,17 +450,20 @@ export const spire = [
       ? 'Got the nurse to the ward. You should see the knots she ties one-handed.'
       : pilotAboard(s) ? 'I’m going to pay that lad a proper wage.' : 'That awful cracked bell at the end? That’s us.', 'sil'],
     ['Teo', 'Every family off the water. Not one hull lost.', 'teo'],
+    ['Teo', 'Our street went under at two, empty. The hill’s dry.', 'teo'],
     ['Mara', 'There’s a kid on the quay teaching the others the tune.'],
   ], {
     writing: ['A SHIP’S BELL with a crack in it, hung on the quay'],
     stage: [
       'open | wide:harbour | one boat at every bend; bells ring one after another',
       '0 | two:sil:mara | sil: ring-cracked-bell, warm, >mara',
-      '2 | low:quay | children tap the tune on a railing',
+      '2 | cu:teo | teo: count-on-fingers, warm, >mara',
+      '3 | low:quay | children tap the tune on a railing',
     ],
   }),
 
   end('missing-bell', 'A space in the music', 'Mud flats', '05:17', 'storm', 'grief', [
+    ['Mara', 'Our street’s under now. The hill’s dry. Count the bells.'],
     ['Pilot station', 'Two bells. There should be three. They’re turning toward the last one.'],
     ['Sil', s => nurseAboard(s)
       ? 'Your nurse is out on the mud. I need every pair of hands.'
@@ -470,15 +473,16 @@ export const spire = [
     writing: ['ELEVEN HULLS numbered in chalk on the mud'],
     stage: [
       'open | wide:flats | little boats piled on the mud at dawn, two upside down',
-      '1 | medium:sil | sil: throw-rope, fear, >mud',
-      '2 | low:mud | mara: take-off-shoes-pull-hand, fear, >mud',
+      '0 | cu:mara | mara: count-on-fingers, worry, >water',
+      '2 | medium:sil | sil: throw-rope, fear, >mud',
+      '3 | low:mud | mara: take-off-shoes-pull-hand, fear, >mud',
     ],
   }),
 
   end('chain', 'Port closed until spring', 'Harbor mouth', '11:26', 'gate', 'warm', [
-    ['Old man', 'The chain caught every boat. No freight in till spring.', 'ferry'],
+    ['Old man', 'Our street’s under, but the chain caught every boat. No freight till spring.', 'ferry'],
     ['Woman', 'Twenty days of flour. Who gave the order?'],
-    ['Mara', 'I did. And I know where the hill keeps its winter wheat.', 'mara'],
+    ['Mara', 'I did. And the hill’s dry. I know where their wheat is.', 'mara'],
   ], {
     writing: ['PORT CLOSED board', 'BREAD COMMITTEE, chalked, chair: M. VENN'],
     stage: [
@@ -490,7 +494,7 @@ export const spire = [
 
   // The market
   end('salt', 'A white line on the tile', 'Night market', '07:10', 'market', 'dawn', [
-    ['Market porter', 'Sea went straight through and out on the pans. Twelve streets dry.'],
+    ['Market porter', 'Out on the pans it went. Twelve streets dry, and the hill.'],
     ['Market porter', 'Every awning gone. Here’s the front key. I’m off to bed.', 'dawn'],
     ['Sil', 'Start at the high end, love. Or you’ll be here forever.', 'sil'],
   ], {
@@ -503,7 +507,7 @@ export const spire = [
   }),
 
   end('aprons', 'Blue aprons', 'Old salt pans', '06:55', 'grief', 'grief', [
-    ['Trader', 'Twelve streets drained. The porter and seven of us went with the water.'],
+    ['Trader', 'Twelve streets drained, hill’s dry. The porter and seven of us went under.'],
     ['Trader', 'Two of those got out by the butcher’s stair. Cross them off.', 'market'],
     ['Trader', 'Now go and tell the other families. Then come back and do the rest with me.'],
     ['Mara', 'I’m going.'],
@@ -518,7 +522,7 @@ export const spire = [
   }),
 
   end('paper', 'Householders', 'Records hall', '08:25', 'vault', 'hush', [
-    ['Teo', 'The hill’s lawyers have the leases. Nobody’s got a single deed.', 'market'],
+    ['Teo', 'Our street drained. Now the hill’s lawyers hold every lease.', 'market'],
     ['Mara', 'Then start at the water and work up. Who lived at number one?', 'spire-refuge'],
     ['Old man', 'I did. And her, next door. I’ll swear for her if she swears for me.'],
   ], {
@@ -532,7 +536,7 @@ export const spire = [
 
   // The hospital steps
   end('orchard', 'An orchard on dry land', 'Hospital stairs', '05:22', 'ferry', 'warm', [
-    ['Sil', 'Get the trees off first. They’re in tubs. Anyone can lift one.', 'spire-stairs'],
+    ['Sil', 'Street’s under, hill’s dry. Get the trees off. Anyone can lift one.', 'spire-stairs'],
     ['Mara', 'I’ve got a spare room.', 'storm'],
     ['Sil', 'I know. I painted it.', 'sil'],
   ], {
@@ -546,6 +550,7 @@ export const spire = [
 
   end('eleven-yards', 'What the boat measures', 'High road', '06:40', 'sil', 'grief', [
     ['Sil', 'You remember how long my boat is. Do you remember where I sleep?'],
+    ['Porter', 'Your street’s under now. The hill’s dry.', 'storm'],
     ['Porter', 'Bottom flight went. Nine patients with it. She ferried all night.', 'storm'],
     ['Porter', 'She left this key for you. It’s for a locker on the quay.'],
   ], {
@@ -553,7 +558,8 @@ export const spire = [
     stage: [
       'open | insert:boat | the boat backs out; the barge comes too late',
       '0 | cu:sil | sil: back-away-from-rail, grief, >mara',
-      '2 | insert:key | porter: give-small-iron-key, grief, >mara',
+      '1 | medium:porter | porter: take-off-cap, grief, >mara',
+      '3 | insert:key | porter: give-small-iron-key, grief, >mara',
     ],
   }),
 
@@ -564,19 +570,21 @@ export const spire = [
     ['Nurse', s => nurseAboard(s)
       ? 'Every breathing machine got across. I stayed. I lost three toes.'
       : 'Twenty made the road. Four machines upstairs went quiet by morning.', 'storm'],
+    ['Sil', 'Your street went under at two. The hill never got wet.', 'sil'],
     ['Sil', 'You keep that list, Mara. Both sides of it.', 'sil'],
   ], {
     writing: ['TWO-SIDED LIST in the nurse’s writing'],
     stage: [
       'open | wide:ward | one crossing; the stairs go down as the boat pulls away',
       '0 | two:nurse:mara | nurse: write-names, tired, >list',
-      '2 | insert:list | sil: fold-list-into-maras-hand, grief, >mara',
+      '2 | cu:sil | sil: look-away-over-water, grief, >water',
+      '3 | insert:list | sil: fold-list-into-maras-hand, grief, >mara',
     ],
   }),
 
   // The hill
   end('lilies', 'Water lilies', 'Upper reservoir', '06:16', 'gate', 'dawn', [
-    ['Hill keeper', 'Three clean notes. Every lock on the hill, at once.'],
+    ['Hill keeper', 'Every lock on the hill opened. Your street’s barely ankle deep.'],
     ['Mara', 'I used to climb the wall just to see those lilies.', 'spire-crest'],
     ['Girl', 'You can have this one. I know where there’s hundreds.', 'market'],
   ], {
@@ -590,7 +598,7 @@ export const spire = [
 
   end('impostor', 'A poor copy', 'South gate', '03:38', 'spire', 'grief', [
     ['Hill keeper', 'Do it again. Slower.'],
-    ['Hill keeper', 'The real one rings at both ends, miss.'],
+    ['Hill keeper', 'The real one rings at both ends. The hill stays shut and dry.'],
     ['Mara', 'Every house in our street. I can hear them go.', 'storm'],
   ], {
     writing: ['A SPOON in a handkerchief on the inquiry table'],
@@ -603,7 +611,7 @@ export const spire = [
 
   end('pears', 'Winter stock', 'City orchard', '08:30', 'dawn', 'warm', [
     ['Old man', 'Thinnest just here. Put your spade in.'],
-    ['Sil', 'Six trees out of a thousand came up. The pickers’ wages went with them.', 'market'],
+    ['Sil', 'Street and hill dry. Six trees lived. The pickers aren’t paid.', 'market'],
     ['Sil', 'I saved cuttings. Your mother used to buy this one.', 'sil'],
     ['Mara', 'Seven years till I eat another.'],
   ], {
@@ -618,7 +626,7 @@ export const spire = [
   // The reserve circuit
   end('ninety', 'What ninety seconds buy', 'Lower gate', '05:00', 'light', 'hush', [
     ['Teo', 'Upper crew, hold. Middle, now. Lower, with me.', 'pump'],
-    ['Teo', 'All three, clean. You never heard a word of her, did you?', 'teo'],
+    ['Teo', 'All clean. Street and hill dry. You never heard her, did you?', 'teo'],
     ['Teo', 'Tell me one about her I haven’t heard.'],
   ], {
     writing: ['EMPTY LANTERN, the glass clear, on the step between them'],
@@ -631,7 +639,7 @@ export const spire = [
 
   end('trickle', 'The lower crew', 'Pump house', '06:30', 'pump', 'grief', [
     ['Teo', 'Upper crew... can you... I can’t hear the...'],
-    ['Clerk', 'His things, miss. There’s a red pencil in his good coat.', 'gate'],
+    ['Clerk', 'Street’s under, hill’s dry, miss. His things. A red pencil.', 'gate'],
     ['Clerk', 'Shall we put him in for a new light?', 'light'],
     ['Mara', 'No. Give him to me as he is.'],
   ], {
@@ -645,7 +653,7 @@ export const spire = [
 
   end('seconds', 'A slow watch', 'City infirmary', '07:02', 'teo', 'warm', [
     ['Teo', 'Middle watch was twelve seconds slow. Took me off at the knee.', 'pump'],
-    ['Teo', 'Saw the floor of the lower gallery. First time ever. Now they’ve sacked me.'],
+    ['Teo', 'Street and hill stayed dry. I saw the gallery floor. Then they sacked me.'],
     ['Teo', 'Turns out I’m an awful swimmer.'],
   ], {
     writing: ['LETTER: RELEASED FROM PUMP DUTY'],
@@ -659,7 +667,7 @@ export const spire = [
   // The chair
   end('caucus', 'A show of hands', 'Workers’ canteen', '09:15', 'ines', 'dawn', [
     ['Voss', 'Oda told me her children lived down there. I said I knew. I resign.', 'channel'],
-    ['Woman', 'Then I move nobody ever runs those gates alone again. Show of hands.', 'spire-crest'],
+    ['Woman', 'Street and hill stayed dry. Nobody runs those gates alone again. Hands.', 'spire-crest'],
     ['Voss', 'Am I allowed to vote?', 'dawn'],
   ], {
     writing: ['CANTEEN BOARD: CHAIR — nine names, none of them VOSS'],
@@ -673,8 +681,8 @@ export const spire = [
   end('office-hours', 'The director will see you now', 'City reception', '08:59', 'ines', 'grief', [
     ['Voss', 'This office stays open. All crews hold your posts.', 'channel'],
     ['Clerk', s => wasSigned(s)
-      ? 'She read your name out as witness. Then our street filled to the tram wires.'
-      : 'She fed the pumps from the vault. We carried them down in laundry baskets.', s => wasSigned(s) ? 'storm' : 'vault'],
+      ? 'She read your name out. Our street flooded. The hill didn’t.'
+      : 'She burned the vault to pump. Street and hill stayed dry.', s => wasSigned(s) ? 'storm' : 'vault'],
     ['Clerk', s => wasSigned(s)
       ? 'They’re coming up the hill with mud on their hands. Take a number.'
       : 'Three hundred families are asking for their lights. Take a number.', 'grief'],
@@ -688,16 +696,18 @@ export const spire = [
   }),
 
   end('successor', 'The next hand', 'Signal tower · one year later', '01:52', 'spire', 'hush', [
+    ['Mara', 'That night I drowned the ferry yard. Street and hill held.'],
     ['Mara', 'Enough for a sea wall or a fleet. Not both.', 'ferry'],
     ['Courier', 'My children live down there.', 'mara'],
     ['Mara', 'I know their names.'],
   ], {
     writing: ['DOOR: DIRECTOR, the word ACTING scraped off', 'FRAMED PHOTO: a sunken ferry yard', 'DESK: two budgets, SEA WALL / FLEET'],
     stage: [
-      'open | wide:tower | a year on; mara: stir-tea-at-the-desk, tired, >papers',
-      '0 | insert:papers | mara: hand-on-budgets, worry, >papers',
-      '1 | medium:door | courier: walk-in-without-knocking-in-a-wet-coat, anger, >mara',
-      '2 | cu:mara | mara: uncap-red-pencil, grief, >courier | the last line is the one Voss said to Mum',
+      'open | wide:tower | a year on ; mara: stir-tea-at-the-desk, tired, >papers',
+      '0 | cu:mara | mara: look-at-photograph, grief, >papers',
+      '1 | insert:papers | mara: hand-on-budgets, worry, >papers',
+      '2 | medium:door | courier: walk-in-without-knocking-in-a-wet-coat, anger, >mara',
+      '3 | cu:mara | mara: uncap-red-pencil, grief, >courier | the last line is the one Voss said to Mum',
     ],
   }),
 ];

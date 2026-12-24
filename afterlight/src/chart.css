@@ -538,3 +538,11 @@
   .ac-root .ac-synopsis { margin-top: 13px; font-size: calc(15px * var(--type-scale,1)); line-height: 1.42 }
   .ac-root .ac-synopsis + .ac-decisions { margin-top: 13px }
 }
+/* A chapter's end: what you took, and what is still there. */
+.ac-root .ac-fork { margin-top: 18px }
+.ac-root .ac-took { margin: 0 0 4px; color: var(--ac-gold); font: 500 16px/1.4 var(--ac-display) }
+.ac-root .ac-left { display: flex; justify-content: flex-start; gap: 11px; width: 100%; min-height: 40px; padding: 7px 0; border-bottom: var(--ac-hair); color: var(--ac-teal); font-size: 14px; text-align: left }
+.ac-root .ac-left svg { flex: none; width: 15px; height: 15px }
+.ac-root .ac-left:hover { color: var(--ac-paper) }
+.ac-root.ac-finished .ac-detail { overflow-y: auto }
+.ac-root.ac-finished .ac-onward { background: var(--ac-gold); color: #141a1a }

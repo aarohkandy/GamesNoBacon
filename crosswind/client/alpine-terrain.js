@@ -73,6 +73,8 @@ function boulders(scene, random, contact, stone) {
     const r = (40.2 + random() * 19) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)))
     const x = r * Math.cos(angle), z = r * Math.sin(angle)
     const y = ground(x, z), h = .7 + random() * 2.6
+    // Nothing stands between the lookout and the village.
+    if (x < -37 && Math.abs(z - 8) < 34) continue
     contact(x, z, 1.55 * h, h, .82)
     mesh.stone(x, y - h * .54, z, h * 1.7, h * 1.19, h * 1.07, 0x72808a, random() - .5, 1)
   }

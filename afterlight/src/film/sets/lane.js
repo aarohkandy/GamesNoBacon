@@ -7,6 +7,7 @@ import { createCity } from './city.js';
 import { addFronts } from './street.js';
 import { sign, mist } from './quay.js';
 import { makePaper } from './paper.js';
+import { at, courier, createWriting } from './signs.js';
 
 const { box, cyl, tube, rng } = L;
 const PI = Math.PI;
@@ -52,8 +53,8 @@ export default async function lane(kit) {
   // door surround, and the step he sits on
   for (const s of [-1, 1]) batch.add('stone', box(.2, 2.4, .2), { p: [s * .66, 1.34, END + .02] });
   batch.add('stone', box(1.62, .22, .24), { p: [0, 2.6, END + .02] });
-  batch.add('stone', box(1.7, .18, .62), { p: [0, .09, END + .3] });
-  batch.add('stone', box(1.4, .17, .3), { p: [0, .25, END + .05] });
+  batch.add('stone', box(1.7, .18, .9), { p: [0, .09, END + .44] });
+  batch.add('stone', box(1.4, .17, .62), { p: [0, .25, END + .24] });
   sign(kit, batch, '7', [.93, 1.9, END + .02], 0, .2, .16);
   // inside: a narrow hall, lamp-warm, so the open door shows a home
   kit.pbr('hall', 'plastered_wall_04', 2, { color: 0x8a7258, roughness: .95 });
@@ -88,6 +89,10 @@ export default async function lane(kit) {
 
   // the lamps: one over the door, one on a bracket half way, a third behind the camera
   const lampBatch = L.createBatch(kit);
+  // the light in the lit end window falls out onto the setts and the step
+  const spill = new T.PointLight(0xffa955, 2.6, 4.5, 2);
+  spill.position.set(HALF - .8, 1.7, END + .3);
+  group.add(spill);
   const over = L.lantern(kit, lampBatch, group, [-.95, 2.55, END + .42], { power: 9, distance: 7, size: .9 });
   lampBatch.add('iron', tube([[-.95, 2.95, END], [-.95, 2.95, END + .3], [-.95, 2.8, END + .42]], .016, 10));
   const mid = L.lantern(kit, lampBatch, group, [HALF - .55, 3.1, -4.6], { power: 14, distance: 10 });
@@ -145,15 +150,47 @@ export default async function lane(kit) {
   lantern.add(lamp, core, flame, tag);
   lantern.position.set(.34, .34, END + .42);
   group.add(lantern);
+  // what she reads here: the old woman's tag on the way in, her mother's after; the order and her
+  // red notebook on the step
+  const oldTag = await makePaper(kit, 'oldtag', 1.15);
+  oldTag.position.copy(tag.position);
+  oldTag.rotation.copy(tag.rotation);
+  lantern.add(oldTag);
+  tag.visible = false;
+  const writing = createWriting(group), worn = courier(kit, group);
+  const order = await makePaper(kit, 'order', 1.1);
+  const notebook = (await kit.models(['binder_notebook'])).binder_notebook.clone(true);
+  notebook.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = kit.own(o.material.clone());
+    o.material.color.set(0xb0231c);
+    o.castShadow = o.receiveShadow = true;
+  });
+  const bound = new T.Box3().setFromObject(notebook).getSize(new T.Vector3());
+  notebook.scale.multiplyScalar(.16 / Math.max(bound.x, bound.z));
+  // the camera of an insert stands to the left of her and a little past: the sheet leans to face it
+  const toLens = Math.atan2(-.72, -.3);
+  order.rotation.order = 'YXZ';
+  writing.add(/^ORDER: OPEN THE SEA GATE/, at(order, [-.16, .465, END + .46], [-.42, toLens, .03]), at(notebook, [.02, .338, END + .46], [0, toLens + .4, 0]));
+  const rest = new T.Vector3(.34, .34, END + .42), tagAt = new T.Vector3();
+  writing.on(/^TAG: ODA/, hit => {
+    tag.visible = hit;
+    oldTag.visible = !hit;
+    lantern.rotation.y = hit ? toLens : 0; // the photograph toward whoever is reading it
+    tagAt.copy(tag.position).applyEuler(lantern.rotation).add(rest);
+    anchors.tag.p = tagAt.toArray();
+  });
   // the town behind the end house
   createCity(kit, group, { waterY: -3, seed: 17, fog, time, ferries: [], smoke: [0, .2], arcs: [[0, -48, 70, 0, 2]] });
 
-  const moon = new T.DirectionalLight(0x8ea6c4, .9);
+  // hardly any sky down here: what shows is what a lamp reaches
+  const moon = new T.DirectionalLight(0x8ea6c4, .28);
   moon.position.set(1.5, 10, 3);
-  group.add(moon, new T.HemisphereLight(0x52647e, 0x16120e, 1.5));
-  const key = L.createSpotKey({ intensity: 34, distance: 12, angle: 1.1 });
-  key.position.set(1.5, 3.4, -5.2);
-  key.target.position.set(-.3, 0, -8.6);
+  group.add(moon, new T.HemisphereLight(0x52647e, 0x16120e, .14));
+  // the bracket lamp half way down, throwing its shadows toward the door
+  const key = L.createSpotKey({ intensity: 46, distance: 13, angle: 1.15 });
+  key.position.set(HALF - .6, 2.98, -4.78);
+  key.target.position.set(-.5, 0, -9.4);
   group.add(key, key.target);
 
   const lampSet = L.lampUniforms(practicals);
@@ -169,16 +206,36 @@ export default async function lane(kit) {
     inside.intensity = 4.5 * Math.min(1, k * 2);
   };
   swing(0);
+  const anchors = {
+    start: { p: [0, 0, -3.4], yaw: PI },
+    mara: { p: [.05, 0, -9.4], yaw: PI },
+    old_man: { p: [-.05, .34, -10.85], yaw: 0 },
+    step: { p: [0, .18, END + .32], yaw: 0 },
+    bag: { p: [-1.05, .56, END + 1.05], yaw: .35 },
+    door: { p: [0, 1.3, END], yaw: 0 },
+    lantern: { p: [.34, .52, END + .42], yaw: 0 },
+    tag: { p: [.37, .44, END + .54], yaw: 0 },
+    news: { p: [-1.42, 1.62, END + .03], yaw: 0 },
+    newspaper: { p: [-1.42, 1.62, END + .03], yaw: 0 },
+    poster: { p: [-1.42, 1.62, END + .05], yaw: 0 },
+    wall: { p: [-1.42, 1.62, END + .04], yaw: 0 },
+    order: { p: [-.16, .47, END + .46], yaw: toLens },
+    hands: { p: [-.02, 1.15, END + .55], yaw: 0 },
+    lane: { p: [0, 1.3, -9.4], yaw: 0 },
+  };
   return {
     group, fog, time, practicals,
     background: new T.Color(0x101a25),
     exposure: 1.2,
-    envIntensity: .8,
+    envIntensity: .28,
     envAt: [0, 1.7, -5],
     mirrors: [mirror],
     mirrorEvery: 2,
     hide: [rain, splashes, haze, ...group.children.filter(o => o.name === 'cobble')],
     door: swing,
+    write(list = []) { writing.write(list); worn.write(list); },
+    tick() { worn.update(); },
+    skyFloor: true,
     paste(on = true) { poster.visible = on; this.peel(0); },
     /** 0..1: the newer bill comes away from the top corner and falls */
     peel(k) {
@@ -198,18 +255,7 @@ export default async function lane(kit) {
     shine(k) { flame.intensity = 1.6 * k; core.visible = k > .05; },
     lantern,
     get opened() { return open; },
-    anchors: {
-      start: { p: [0, 0, -3.4], yaw: PI },
-      mara: { p: [.05, 0, -9.4], yaw: PI },
-      old_man: { p: [-.05, .34, -10.85], yaw: 0 },
-      step: { p: [0, .18, END + .32], yaw: 0 },
-      bag: { p: [-1.05, .56, END + 1.05], yaw: .35 },
-      door: { p: [0, 1.3, END], yaw: 0 },
-      lantern: { p: [.34, .52, END + .42], yaw: 0 },
-      tag: { p: [.37, .44, END + .54], yaw: 0 },
-      news: { p: [-1.42, 1.62, END + .03], yaw: 0 },
-      poster: { p: [-1.42, 1.62, END + .05], yaw: 0 },
-    },
+    anchors,
     walk: { floorY: 0, polygon: [[-1.6, 1], [1.6, 1], [1.6, -10], [-1.6, -10]], blocks: [{ x: -1.95, z: -3.5, r: .6 }] },
   };
 }

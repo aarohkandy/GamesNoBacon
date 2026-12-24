@@ -1,6 +1,8 @@
-// Your own hand in the picture: Mara's right hand and sleeve, cut from the shared person, reaching to
-// the thing from the lower right. Fingers close as `curl` goes to 1.
+// Your own hand in the picture: her right hand and sleeve, cut from the shared person, reaching to
+// the thing from the lower right. Fingers close as `curl` goes to 1. Mara's, or her mother's with the
+// red pencil in its fingers when the lantern puts you inside her.
 import * as T from 'three';
+import { grip, redPencil } from './signs.js';
 
 let ready = null;
 const people = () => ready ??= (async () => {
@@ -9,11 +11,11 @@ const people = () => ready ??= (async () => {
 })();
 const KEEP = /^Bip01 R (Forearm|Hand|Finger)/;
 
-export async function createHand(renderer) {
+export async function createHand(renderer, who = 'mara') {
   const kit = await people();
   kit.setRenderer(renderer);
-  await kit.preload(['mara'], {lod:'near'});
-  const person = kit.createPerson('mara', {lod:'near'});
+  await kit.preload([who], {lod:'near'});
+  const person = kit.createPerson(who, {lod:'near'});
   const root = person.root, owned = [];
   root.name = 'hand';
   for (const mesh of [...person.meshes]) {
@@ -63,6 +65,11 @@ export async function createHand(renderer) {
     if (!b) continue;
     const axis = across.clone().applyQuaternion(b.getWorldQuaternion(new T.Quaternion()).invert()).normalize();
     fingers.push({b, axis, amount, rest:b.quaternion.clone()});
+  }
+  if (who === 'oda') {
+    const short = {};
+    for (const [name, b] of Object.entries(person.bones)) if (name.startsWith('Bip01 R ')) short[name.slice(8)] = b;
+    grip(redPencil(o => (owned.push(o), o)), short);
   }
   const q = new T.Quaternion(), m = new T.Matrix4(), f = new T.Vector3(), u = new T.Vector3(), s = new T.Vector3(), v = new T.Vector3();
   root.visible = false;

@@ -14,12 +14,27 @@ Removed as fill: hemisphere, ambient, probes and probe grids, the environment ma
 (`--keep-dir` keeps them). `--strict` also removes lamps with no glowing thing within 0.8 m; `--drop RE` by name.
 `report.json`: brightness of both (0-255 dark/median/bright), every lamp with `source` (metres to the nearest glowing
 surface), what was removed, and `skipped`/`warnings`. READ THOSE before believing a difference: sprites, additive glows,
-flames, smoke and rain drawn by custom shaders are not in the truth, and no bloom or grade is applied.
+flames, smoke and rain drawn by custom shaders are not in the truth, and no bloom, grade or vignette is applied.
+Materials painted by a patched shader get the colour the game shows from that camera; their roughness stays the plain
+one, so puddles painted by a shader are missing and wet ground looks drier than in the game.
 
 ## Bake
-    python3 kit/bake/bake.py afterlight wheelhouse deck quay      # any number of sets, run in parallel
+    python3 kit/bake/bake.py afterlight wheelhouse deck quay      # any number of sets, three at a time, on a render box
+    python3 kit/bake/bake.py --m3 crosswind blackwater            # the same on the M3 Pro (Cycles on Metal)
+    python3 kit/bake/bake.py --m3 parallax ridge cape             # Parallax: a set is a map
+    python3 kit/bake/bake.py [--m3] --check afterlight quay deck  # no render: exit 1 if the maps no longer fit
 Output: `kit/bake/maps/<game>/<set>/{lamp.webp, sky.webp, ao.webp, uv.bin, bake.json}` (about 1 to 2 MB a set).
-Re-run after the set's geometry or lights change: a mesh whose vertex count or shape hash differs keeps its live light and warns.
+Re-run after the set's geometry or lights change. A mesh that changed or vanished is LOUD: the game prints
+`console.error` `STALE BAKE <game>/<set>: n/m meshes match ...` with the mesh names and sets `set.bakeStale`; `--check`
+says the same before you ship (it also lists meshes added since the bake). Copy `apply.js` again to get this in a game.
+Keep no more than two `--m3` sets going at once (bake.py runs up to three; five places are shared by everyone).
+Lamps in a bake are lights only: glowing windows and signs light nothing in a bake (they do in truth mode).
+
+## Hook up (Parallax: not done; baked maps exist only after you bake)
+`bake.py --m3 parallax ridge`, copy `maps/parallax/ridge` to `GamesNoBacon/parallax/public/light/ridge/`, copy
+`apply.js` to `tactical/client/baked.js`, and in render.js after `createScenery`:
+`await applyBake({ group: scene, practicals: [] }, '/light/ridge/', renderer)`. Then remove the hemisphere and
+environment fill in night.js. Not yet tried in the game.
 
 ## Hook up (Afterlight: already done, film.js calls applyBake for every set)
     cp kit/bake/apply.js GamesNoBacon/afterlight/src/film/baked.js

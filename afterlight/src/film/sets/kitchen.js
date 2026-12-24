@@ -133,8 +133,8 @@ export default async function kitchen(kit) {
   Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
   sun.shadow.bias = -.0004;
   sun.shadow.normalBias = .02;
-  group.add(sun, sun.target, new T.HemisphereLight(0xffe4bc, 0x4a2e1c, .55));
-  const fill = new T.PointLight(0xffc890, 3.5, 7, 2);
+  group.add(sun, sun.target, new T.HemisphereLight(0xffe4bc, 0x4a2e1c, .2));
+  const fill = new T.PointLight(0xffc890, 1.4, 7, 2);
   fill.position.set(.9, 1.9, 1.3);
   const bounce = new T.PointLight(0xffe0b0, 2.2, 4, 2);
   bounce.position.set(-.3, 1.5, -1.4);
@@ -152,7 +152,7 @@ export default async function kitchen(kit) {
     group, fog, time, practicals: [],
     background: new T.Color(0x6a5a48),
     exposure: 1.05,
-    envIntensity: .5,
+    envIntensity: .35,
     envAt: [0, 1.4, .6],
     mirrors: [],
     hide: [motes],
@@ -163,6 +163,8 @@ export default async function kitchen(kit) {
       oda: { p: [.1, 0, .6], yaw: PI },
       mara: { p: [.1, 0, .6], yaw: PI },
       table: { p: [-.3, top, -.6], yaw: 0 },
+      lantern: { p: [-.3, top + .16, -.6], yaw: 0 },
+      lane: { p: [-.35, 1.2, -1.3], yaw: 0 },
     },
     walk: { floorY: 0, polygon: [[-1.5, .2], [1.5, .2], [1.5, 2], [-1.5, 2]], blocks: [] },
   };

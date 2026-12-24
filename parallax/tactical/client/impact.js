@@ -1,16 +1,40 @@
 // What a throw of light does to the world (flash.js owns one and drives it):
-//   front(from, dir, cone, reach, power)  a ragged bright front leaving the hand, seen in the rain it crosses
-//   struck(x, z, from, big, palm)         hot rim on the person, water off the coat, embers that cling and drift home
+//   (the front itself is flash.js's spot; here is the rain it passes through: SHELL and shellUniforms)
+//   struck(x, z, from, big)               hot rim on the person, water off the coat, tape blazing
 //   glint(x, y, z)                        the flat of a raised tool catching a lamp, the warning before a blow
 //   ring(origin)                          the big one: every window edge lights as it passes
 //   caught(at)                            a thrown lamp's flame sliding into the fist
-//   guard(on) / blocked()                 the shield, a thin curved sheet of light off the palm, flaring where struck
-//   update(dt, camera, palm, shieldPalm)  the hand that threw and the hand that shields, in camera space
+//   guard(on) / blocked()                 the shield, a thin curved sheet unrolling off the palm, flaring where struck
+//   update(dt, camera, palm, shieldPalm, hang)  the hands in camera space; hang = the rain stands still
 // Everything exists from the start (lights at zero, meshes drawn once), so nothing compiles mid-play.
 import * as THREE from 'three'
 import { FRONT_SPEED } from './light-events.js'
+import { ember } from './flash.js'
 
-const STREAKS = 1400, WATER = 210, EMBERS = 60
+const WATER = 210, FLAME = 6, RAIN = 900
+
+// How strongly the passing front lights something `d` metres from the hand when it has run `front` metres:
+// a soft leading edge, about two metres of band, then an afterglow gone within half a second.
+export const SHELL = `
+float burstShell( const in float d, const in float front, const in float reach ) {
+	float passed = ( front - d ) / ${FRONT_SPEED.toFixed(1)};
+	float band = passed < 0.0 ? exp( - passed * passed / 0.00007 ) : exp( - passed / 0.03 ) + 0.2 * exp( - passed / 0.17 );
+	return band * ( 1.0 - smoothstep( reach * 0.7, reach, d ) ) * smoothstep( 0.3, 2.0, d ) / ( 1.0 + d * d / 160.0 );
+}
+`
+export const shellUniforms = {
+  shellAt: { value: new THREE.Vector3() }, shellDir: { value: new THREE.Vector3(0, 0, -1) },
+  shell: { value: new THREE.Vector4(0, 1, 0, 0) }, // front, reach, cos of half-angle, strength
+  handAt: { value: new THREE.Vector3() }, handK: { value: 0 }
+}
+const LIT = SHELL + `
+uniform vec3 shellAt, shellDir, handAt; uniform vec4 shell; uniform float handK;
+float flashed( const in vec3 p ) {
+	vec3 v = p - shellAt; float d = length( v ), h = distance( p, handAt );
+	float cone = smoothstep( shell.z - 0.06, shell.z + 0.04, dot( v / max( d, 0.01 ), shellDir ) );
+	return shell.w * burstShell( d, shell.x, shell.y ) * cone * 1.3 + handK * handK / ( 1.0 + h * h * 9.0 ) * ( 1.0 - smoothstep( 0.8, 1.6, h ) );
+}
+`
 
 // Additive drops and sparks share one tiny program: instanced quads stretched along their travel.
 function sparks(count, colour) {
@@ -48,6 +72,39 @@ function sparks(count, colour) {
   return { mesh, at, tail }
 }
 
+// Heavy rain close by that nothing shows until a flash or the fist finds it: a box of streaks round the eye.
+function nearRain(fallen) {
+  const geometry = new THREE.InstancedBufferGeometry()
+  const quad = new THREE.PlaneGeometry(1, 1)
+  geometry.setIndex(quad.index)
+  geometry.setAttribute('position', quad.getAttribute('position'))
+  let seed = 977
+  const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+  geometry.setAttribute('drop', new THREE.InstancedBufferAttribute(Float32Array.from({ length: RAIN * 4 }, rand), 4))
+  geometry.instanceCount = RAIN
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { ...shellUniforms, fallen }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: LIT + `attribute vec4 drop; uniform float fallen; varying float shine; varying vec2 q;
+      void main() {
+        vec3 box = vec3(16., 6., 16.);
+        vec3 p = drop.xyz * box + vec3(1.95, -9. - drop.w * 4., -.83) * fallen;
+        p = mod(p - cameraPosition + box * .5, box) - box * .5 + cameraPosition;
+        float dist = distance(p, cameraPosition);
+        shine = p.y < 0. ? 0. : flashed(p) * (.2 + 1.3 * drop.w * drop.w * drop.w) * smoothstep(.3, .9, dist);
+        vec3 along = vec3(1.95, -12., -.83) * (.009 + .006 * drop.w);
+        vec3 across = normalize(cross(along, cameraPosition - p)) * clamp(.0006 * dist, .0005, .006);
+        q = position.xy * 2.;
+        gl_Position = shine > .01 ? projectionMatrix * viewMatrix * vec4(p + across * q.x + along * position.y, 1.) : vec4(2., 2., 2., 1.);
+      }`,
+    fragmentShader: `varying float shine; varying vec2 q;
+      void main() { gl_FragColor = vec4(vec3(1., .82, .6) * min(shine, 1.4) * max(0., 1. - q.x * q.x) * (1. - q.y * q.y), 1.); }`
+  }))
+  mesh.name = 'Flashed rain'
+  mesh.frustumCulled = false
+  mesh.userData.skipDeckReflection = true
+  return mesh
+}
+
 // Upright window panes of the Rain District's merged glass (36 vertices a box).
 function paneFrames(glass) {
   const p = glass.geometry.attributes.position, box = new THREE.Box3(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Vector3()
@@ -71,20 +128,34 @@ function paneFrames(glass) {
 }
 
 export function createImpact(scene, overlay) {
-  const front = sparks(STREAKS, 0xffbd7a), water = sparks(WATER, 0xcfd8e8), embers = sparks(EMBERS, 0xff8a34), glints = sparks(3, 0xfff0d8)
-  front.mesh.name = 'Burst front'
-  scene.add(front.mesh, water.mesh, embers.mesh, glints.mesh)
+  const water = sparks(WATER, 0xcfd8e8), flame = sparks(FLAME, 0xffa044), glints = sparks(3, 0xfff0d8)
+  const fallen = { value: 0 }, rain = nearRain(fallen)
+  scene.add(rain, water.mesh, flame.mesh, glints.mesh)
   // The rim: one lamp that stands behind whoever the light has just reached.
   const rim = new THREE.PointLight(0xffd2a0, 0, 4.5, 1.4)
   const tick = new THREE.PointLight(0xffe4c0, 0, 2.5, 2)
   scene.add(rim, tick)
-  const rand = n => Array.from({ length: n }, () => Math.random())
-  const streak = Array.from({ length: STREAKS }, () => rand(4))
   const drops = Array.from({ length: WATER }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), t: 1, life: 1 }))
-  const motes = Array.from({ length: EMBERS }, () => ({ p: new THREE.Vector3(), home: new THREE.Vector3(), t: 9, hold: .5, seed: Math.random() }))
-  const from = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3(), up = new THREE.Vector3()
-  const v = new THREE.Vector3(), w = new THREE.Vector3(), hand = new THREE.Vector3(), Y = THREE.Object3D.DEFAULT_UP
-  let age = 9, cone = .5, reach = 20, power = 0, rimAge = 9, rimBig = 1, waterNext = 0, moteNext = 0, glintAge = 9, glintAt = 0
+  const taken = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3(), hand = new THREE.Vector3()
+  let rimAge = 9, rimBig = 1, waterNext = 0, glintAge = 9, glintAt = 0, flameAge = 9
+
+  // The city's own rain (citysky.js), taught to catch the flash: the drops already in the air, not new ones.
+  let city = null
+  function wetAir() {
+    const mesh = /** @type {any} */ (scene.getObjectByName('Rain District / windblown rain'))
+    if (!mesh || city?.mesh === mesh) return
+    const material = mesh.material, clock = material.uniforms.time
+    city = { mesh, clock, own: { value: clock.value }, lag: 0 }
+    Object.assign(material.uniforms, shellUniforms, { time: city.own })
+    material.vertexShader = LIT + 'varying float flare;\n' + material.vertexShader
+      .replace('vec3 velocity=', `flare=min(1.,flashed(p))*smoothstep(roof,roof+.33,y)*smoothstep(.3,1.,dist);
+        intensity=max(intensity,flare*(.45+2.*rainSeed.w*rainSeed.w));
+        vec3 velocity=`)
+      .replace('p+=side*width*position.x', 'p+=side*width*(1.+flare*.6)*position.x')
+    material.fragmentShader = 'varying float flare;\n' + material.fragmentShader
+      .replace('warmth),max(', 'warmth)+vec3(1.3,.95,.55)*flare,max(')
+    material.needsUpdate = true
+  }
 
   // ---- window edges ----
   let windows = null
@@ -102,7 +173,7 @@ export function createImpact(scene, overlay) {
     Object.assign(part.mesh.material.uniforms, { from: ringFrom, radius: ringR, gain: ringK })
     part.mesh.material.vertexShader = 'uniform vec3 from; uniform float radius, gain;\n' + part.mesh.material.vertexShader
       .replace('shine = at.w * smoothstep(.15, .6, -p.z);', `float d = distance(at.xyz, from) - radius;
-        shine = gain * (exp(-d * d * .35) * 1.6 + step(d, 0.) * .32 * exp(d * .03));`)
+        shine = gain * (exp(-d * d * .2) * 2.2 + step(d, 0.) * .42 * exp(d * .03));`)
       .replace('at.w > .001', 'shine > .004')
     part.mesh.name = 'Window edges'
     scene.add(part.mesh)
@@ -110,36 +181,53 @@ export function createImpact(scene, overlay) {
   }
   let ringAge = 9
 
-  // ---- the shield: a sheet curved round the palm, unrolling from the middle out ----
+  // ---- the shield: a thin sheet curved round the palm, unrolling upward off it ----
   const sheet = { open: { value: 0 }, time: { value: 0 }, flare: { value: new THREE.Vector3(.5, .5, 0) } }
-  const shield = new THREE.Mesh(new THREE.SphereGeometry(.24, 40, 24, Math.PI * 1.5 - .95, 1.9, Math.PI / 2 - .7, 1.4), new THREE.ShaderMaterial({
+  const shield = new THREE.Mesh(new THREE.PlaneGeometry(.4, .32, 32, 64), new THREE.ShaderMaterial({
     uniforms: sheet, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: `varying vec2 st; varying vec3 n, e;
-      void main() { st = uv; vec4 p = modelViewMatrix * vec4(position, 1.); e = -p.xyz; n = normalMatrix * normal; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `uniform float open, time; uniform vec3 flare; varying vec2 st; varying vec3 n, e;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    vertexShader: `uniform float open; varying vec2 st; varying float roll;
       void main() {
-        vec2 c = (st - .5) * vec2(1.25, 1.);
-        float r = length(c) * 2.;
-        float out_ = open * 1.15;
-        float inside = 1. - smoothstep(out_ - .16, out_, r);
-        if (inside <= 0.) discard;
-        float graze = 1. - abs(dot(normalize(n), normalize(e)));
-        // nearly nothing in the middle; the sheet shows along its upper edge, where the lamps graze it
-        float crown = smoothstep(-.05, .3, c.y);
-        float rag = .012 * sin(c.x * 11. + time * 2.) + .007 * sin(c.x * 29. - time * 3.);
-        float lip = smoothstep(.45 + rag, .88 + rag, r) * (1. - smoothstep(.88 + rag, .94 + rag, r)) * crown;
-        float edge = smoothstep(out_ - .08, out_ - .02, r) * step(open, .98);
-        // rain that lands on it stands a moment as a bead, then runs
-        vec2 g = vec2(st.x * 54., st.y * 38. + time * 1.6);
-        vec2 cell = floor(g);
-        float alive = step(.88, hash(cell + floor(time * .7 + hash(cell) * 3.)));
-        float bead = alive * smoothstep(.34, .06, length((fract(g) - .5) * vec2(1.4, .8)));
-        vec2 f = (st - flare.xy) * vec2(1.25, 1.);
-        float d = length(f);
-        float struck = flare.z * flare.z * (.4 * exp(-d * d * 140.) + .3 * exp(-pow((d - (1. - flare.z) * .55) * 22., 2.)));
-        float a = (.012 + .05 * graze * graze + .13 * lip + .12 * edge + .42 * bead * (1. - .7 * r) * (.4 + crown)) * inside + struck;
-        gl_FragColor = vec4(vec3(1., .6, .28) * a * (1. - smoothstep(.9, 1.05, r)), 1.);
+        st = uv;
+        vec3 p = position;
+        float lip = mix(-.16, .165, open);
+        // bowed round the hand, its head leaning away
+        p.z = p.x * p.x * 1.7 - max(p.y, 0.) * max(p.y, 0.) * 1.1;
+        roll = 0.;
+        if (p.y > lip) {
+          float a = (p.y - lip) / .016, r = .016 * (1. - .03 * a);
+          p.y = lip + sin(a) * r;
+          p.z -= (1. - cos(a)) * r;
+          roll = 1.;
+        }
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: `uniform float time; uniform vec3 flare; varying vec2 st; varying float roll;
+      float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+      void main() {
+        vec2 size = vec2(.4, .32), q = (st - .5) * size;
+        // a rounded square's border, in metres
+        vec2 c = abs(q) - size * .5 + .05;
+        float border = -(length(max(c, 0.)) + min(max(c.x, c.y), 0.) - .05);
+        if (border < 0.) discard;
+        float high = smoothstep(.15, 1., st.y);
+        float edge = exp(-border / .0022) * (.12 + .7 * high) + exp(-border / .014) * .05 * high;
+        // rain: it runs down the sheet in bright drops with a thin wet line behind, or stands as a bead
+        float column = floor(st.x * 34.), seed = hash(column), water = 0.;
+        float x = (fract(st.x * 34.) - .5 - (hash(column + 3.) - .5) * .5) * size.x / 34.;
+        for (int i = 0; i < 2; i++) {
+          float s = hash(column + float(i) * 17.);
+          float y = (st.y - 1. + fract(time * (.25 + .7 * s * s) + s)) * size.y;
+          water += step(.45, s) * (smoothstep(.0042, .0012, length(vec2(x, y * .75)))
+            + .25 * step(0., y) * exp(-y / .035) * smoothstep(.0016, .0004, abs(x)));
+        }
+        vec2 cell = floor(st * vec2(46., 36.));
+        water += smoothstep(.0036, .001, length((fract(st * vec2(46., 36.)) - .5) * size / vec2(46., 36.)))
+          * step(.9, hash(dot(cell, vec2(1., 57.)) + floor(time * .8 + seed)));
+        vec2 f = (st - flare.xy) * size;
+        float d = length(f), k = flare.z * flare.z;
+        float struck = k * (1.6 * exp(-d * d / .0009) + .8 * exp(-pow((d - (1. - flare.z) * .2) / .008, 2.)));
+        float a = .006 + edge * (1. + 3. * k) + water * (.3 + .3 * high) * (1. + 4. * k * exp(-d * d / .008)) + struck + roll * .08;
+        gl_FragColor = vec4(vec3(1., .74, .46) * a * smoothstep(0., .25, st.y), 1.);
       }`
   }))
   shield.name = 'Shield'
@@ -157,33 +245,17 @@ export function createImpact(scene, overlay) {
   }
 
   const api = {
-    front(origin, aim, angle, far, strength) {
-      from.copy(origin)
-      dir.copy(aim).normalize()
-      side.crossVectors(dir, Y).normalize()
-      up.crossVectors(side, dir)
-      cone = angle
-      reach = far
-      power = strength
-      age = 0
-    },
     struck(x, z, eye, big, big2 = big ? 1.4 : 1) {
       const dx = x - eye.x, dz = z - eye.z, far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far
-      // behind them and a little to one side, so its light runs round the edge of the coat
-      rim.position.set(x + ux * .7 - uz * .45, 1.9, z + uz * .7 + ux * .45)
+      // beside them and a shade toward the thrower: a hot edge down the side you can see
+      rim.position.set(x - ux * .25 - uz * .75, 1.75, z - uz * .25 + ux * .75)
       rimAge = 0
+      ember.tape = 1.6
       rimBig = big2
       for (let i = 0; i < 70; i++) {
         const a = Math.random() * Math.PI * 2, r = .1 + Math.random() * .2, s = .6 + Math.random() * 1.8
         emit(x + Math.cos(a) * r - ux * .15, .75 + Math.random() * .85, z + Math.sin(a) * r - uz * .15,
           Math.cos(a) * s + ux * 1.4, .4 + Math.random() * 2.2, Math.sin(a) * s + uz * 1.4, .25 + Math.random() * .35)
-      }
-      for (let i = 0; i < 16; i++) {
-        const m = motes[moteNext = (moteNext + 1) % EMBERS]
-        m.p.set(x - ux * .22 + (Math.random() - .5) * .42, .85 + Math.random() * .75, z - uz * .22 + (Math.random() - .5) * .42)
-        m.home.copy(m.p)
-        m.t = -Math.random() * .08
-        m.hold = .35 + Math.random() * .7
       }
     },
     glint(x, y, z) {
@@ -198,51 +270,26 @@ export function createImpact(scene, overlay) {
       ringAge = 0
     },
     caught(at) {
-      for (let i = 0; i < 16; i++) {
-        const m = motes[moteNext = (moteNext + 1) % EMBERS]
-        m.p.copy(at).add(v.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.16))
-        m.home.copy(m.p)
-        m.t = 0
-        m.hold = Math.random() * .05
-      }
+      taken.copy(at)
+      flameAge = 0
     },
     guard(on) { guarding = !!on },
     blocked(u = .3 + Math.random() * .4, t = .4 + Math.random() * .3) { sheet.flare.value.set(u, t, 1) },
-    /** Build what waits for the map (the window edges) while the loading screen is up. */
-    warm() { windows ??= edges() },
-    update(dt, camera, palm, held = palm) {
-      age += dt
+    /** Build what waits for the map (the window edges, the city's rain) while the loading screen is up. */
+    warm() { windows ??= edges(); wetAir() },
+    update(dt, camera, palm, held = palm, hang = false) {
+      // the big one's breath: the rain stands where it is
+      wetAir()
+      if (city) {
+        if (hang) city.lag += dt
+        city.own.value = city.clock.value - city.lag
+      }
+      if (!hang) fallen.value += dt
       rimAge += dt
       glintAge += dt
       ringAge += dt
       sheet.time.value += dt
       hand.copy(palm).applyMatrix4(camera.matrixWorld)
-
-      // The front: drops inside the cone light as the shell passes them, ragged, gone in a fifth of a second.
-      const run = age * FRONT_SPEED
-      const alive = age < .34 && power > 0
-      front.mesh.visible = alive
-      if (alive) {
-        const tan = Math.tan(Math.min(1.1, cone))
-        for (let i = 0; i < STREAKS; i++) {
-          const [a, b, c, d] = streak[i]
-          const r = Math.sqrt(a) * tan, th = b * Math.PI * 2
-          v.copy(dir).addScaledVector(side, Math.cos(th) * r).addScaledVector(up, Math.sin(th) * r).normalize()
-          // each a little ahead or behind, in clumps, so the edge tears
-          // most ride the very edge, a few trail: the eye reads a torn shell, not a cloud
-          const lag = c * c * c * 2.2 + .35 * Math.sin(th * 5 + d * 2) + .25 * Math.sin(th * 13)
-          const far = Math.min(reach, run - lag)
-          if (far < .5) { front.at.setW(i, 0); continue }
-          w.copy(from).addScaledVector(v, far)
-          const fade = Math.exp(-Math.max(0, age - .07) / .07) * (far >= reach ? .3 : 1)
-          // where it meets the street it lies along the stones
-          const low = w.y < .04
-          front.at.setXYZW(i, w.x, low ? .04 : w.y, w.z, power * fade * (.2 + 1.5 * d * d * d) * (low ? 1.6 : 1) / (1 + far * .05))
-          const long = .06 + Math.min(.6, run * .05) * d * Math.max(0, 1 - age / .16)
-          front.tail.setXYZW(i, -v.x * long, low ? 0 : -v.y * long - .08, -v.z * long, (.006 + .01 * d * d) * Math.min(1, .35 + far * .14))
-        }
-        front.at.needsUpdate = front.tail.needsUpdate = true
-      }
 
       // Rim: hot for a moment, then it lets go.
       const hit = rimAge < .09 ? 1 : Math.exp(-(rimAge - .09) / .16)
@@ -267,36 +314,35 @@ export function createImpact(scene, overlay) {
         wet = true
         d.v.y -= 9.8 * dt
         d.p.addScaledVector(d.v, dt)
-        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, 1. * (1 - d.t / d.life))
-        water.tail.setXYZW(i, d.v.x * .035, d.v.y * .035, d.v.z * .025, .011)
+        water.at.setXYZW(i, d.p.x, Math.max(.02, d.p.y), d.p.z, .8 * (1 - d.t / d.life))
+        water.tail.setXYZW(i, d.v.x * .03, d.v.y * .03, d.v.z * .02, .008)
       }
       water.mesh.visible = wet
       water.at.needsUpdate = water.tail.needsUpdate = true
 
-      // Embers cling to the wet coat, then come home to the hand that threw them.
-      let burning = false
-      for (let i = 0; i < EMBERS; i++) {
-        const m = motes[i]
-        m.t += dt
-        const go = Math.max(0, m.t - m.hold) / (.55 + m.seed * .45)
-        if (m.t < 0 || m.t > 9 || go >= 1) { embers.at.setW(i, 0); continue }
-        burning = true
-        const k = go * go * (3 - 2 * go)
-        w.copy(m.p)
-        v.lerpVectors(m.home, hand, k)
-        v.y += Math.sin(Math.PI * go) * (.25 + m.seed * .35) - (go ? 0 : m.t * .04)
-        v.x += Math.sin(go * 9 + i) * .08 * (1 - go)
-        m.p.copy(v)
-        embers.at.setXYZW(i, v.x, v.y, v.z, (go ? 1.5 : 1.8 - m.t) * (1 - k * k * .8))
-        embers.tail.setXYZW(i, (w.x - v.x) * 2.5, (w.y - v.y) * 2.5 + .012, (w.z - v.z) * 2.5, .011 * (1 - k * .7))
+      // A caught flame: it slides into the fist, lighting its own way, and the fist burns brighter for it.
+      const was = flameAge
+      flameAge += dt
+      flame.mesh.visible = flameAge < .32
+      if (flame.mesh.visible) {
+        const along = t => w.lerpVectors(taken, hand, THREE.MathUtils.clamp(t, 0, 1) ** 2)
+        for (let i = 0; i < FLAME; i++) {
+          v.copy(along((flameAge - i * .016) / .32))
+          along((flameAge - (i + 1) * .016) / .32)
+          const k = 1 - i / FLAME
+          flame.at.setXYZW(i, v.x, v.y, v.z, 1.8 * k)
+          flame.tail.setXYZW(i, w.x - v.x, w.y - v.y + .03 * k, w.z - v.z, .03 * (.3 + .7 * k))
+          if (!i) tick.position.copy(v)
+        }
+        flame.at.needsUpdate = flame.tail.needsUpdate = true
+        tick.intensity = 2.5
       }
-      embers.mesh.visible = burning
-      embers.at.needsUpdate = embers.tail.needsUpdate = true
+      if (was < .32 && flameAge >= .32) ember.boost = 1
 
       if (windows) {
         const on = ringAge < 2.6
         windows.visible = on
-        ringR.value = ringAge * 24
+        ringR.value = ringAge * 40
         ringK.value = on ? Math.min(1, ringAge * 12) * (1 - THREE.MathUtils.smoothstep(ringAge, 1.4, 2.6)) : 0
       }
 
@@ -307,15 +353,15 @@ export function createImpact(scene, overlay) {
       shield.position.set(held.x * .8, held.y + .03, held.z + .24 - .07)
     },
     reset() {
-      age = rimAge = glintAge = ringAge = 9
+      rimAge = glintAge = ringAge = flameAge = 9
       guarding = false
       sheet.open.value = 0
       for (const d of drops) d.t = d.life
-      for (const m of motes) m.t = 10
+      shellUniforms.shell.value.w = shellUniforms.handK.value = 0
       rim.intensity = tick.intensity = 0
       shield.visible = false
       if (windows) windows.visible = false
-      front.mesh.visible = water.mesh.visible = embers.mesh.visible = glints.mesh.visible = false
+      water.mesh.visible = flame.mesh.visible = glints.mesh.visible = false
     }
   }
   return api

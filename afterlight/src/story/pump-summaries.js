@@ -28,7 +28,9 @@ export const pumpSummaries = {
   'pump-mattresses': 'Mara let the bridge hit the houses, and the water escaped to the marsh. Nineteen homes lost their fronts and nobody died.',
 
   'pump-socks': 'Teo let go when his sister said to, and rode the water out to the beach. Mum’s old wheel drained the street without burning one light.',
-  'pump-blue': 'Teo held on until the wheel struck him. The street drained, and Mara brought his baby sandals to the inquest.',
+  'pump-blue': s => s.bonds.teo >= 1
+    ? 'Mara’s word came too late. The wheel struck Teo, and she brought his baby sandals to the inquest.'
+    : 'Teo did not trust her enough to let go. The wheel struck him, and she brought his baby sandals to the inquest.',
   'pump-brake': 'Mara broke the old wheel to get her brother out alive. The flood climbed two floors, and nine streets slept under one roof.',
 
   'pump-almanac': s => s.flags.light === 'sealed'

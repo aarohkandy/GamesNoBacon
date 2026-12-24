@@ -621,6 +621,8 @@ export function createFistDetector(options: FistOptions = {}) {
         if (d < far) { far = d; best = g }
       }
       if (!best) continue
+      // unarmed, only a fist is worth holding on to: anything else the net says there is a shape, not this hand
+      if (track.armedAt < 0 && !(best.fist >= cfg.netFist && best.fist > best.open)) continue
       best.used = true
       const o = best.fist >= cfg.netFist && best.fist > best.open ? th.closed - .25
         : best.open >= cfg.netOpen && best.open > best.fist ? th.open + .3 : (th.closed + th.open) / 2

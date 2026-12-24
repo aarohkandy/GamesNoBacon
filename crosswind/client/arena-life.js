@@ -103,7 +103,7 @@ export function capeLife(atlas) {
     const coat = new THREE.Shape()
     coat.moveTo(-.95, .68)
     coat.lineTo(.6, .68)
-    for (let i = 0; i <= 9; i++) coat.lineTo(.6 - i * .172, 2.05 + .42 * Math.sin(i * .5) * (i < 6) + (rand() - .5) * .16 - (i > 6 ? .5 : 0))
+    for (let i = 0; i <= 9; i++) coat.lineTo(.6 - i * .172, 2.05 + .42 * Math.sin(i * .5) * (i < 6 ? 1 : 0) + (rand() - .5) * .16 - (i > 6 ? .5 : 0))
     add('paint', new THREE.ShapeGeometry(coat), world, at(0, 0, .016), tint, { flat: 1 })
     for (const dx of [-.22, .22]) k.rod('wood', [.5 + dx, 0, -.46], [.5 + dx * .72, 2.75, -.05], .032, 0xc8aa7c)
     for (let i = 1; i < 10; i++) {

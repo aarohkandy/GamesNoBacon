@@ -603,7 +603,7 @@ export function manifoldView(aspect, index, orbit=0) {
 function overlay() {
   const root=document.createElement('section');
   root.className='mf-ui';
-  root.setAttribute('aria-label','South Sump manifold');
+  root.setAttribute('aria-label','Pump house valves');
   root.innerHTML=`<div class="mf-overview">
       <h2>Choose a valve</h2>
       <p><span class="mf-keys">Click a wheel or press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> to inspect its line.</span>

@@ -1,6 +1,6 @@
 # Afterlight · story and engine contract
 
-It is one in the morning on the last night of winter. The sea wall breaks at two. An **afterlight** is a brass lantern holding a dead person's last ninety seconds. You can see it once, or burn it for power: a boat, a pump. The city has quietly kept the lanterns of poor families and billed them storage.
+It is one in the morning on the last night of winter. The sea wall breaks at two. An **afterlight** is a brass lantern holding a dead person's last ninety seconds. You can see it once, or burn it for power: a boat, a pump. The city charges storage for every lantern. When the rent goes unpaid it keeps the lantern and quietly burns it for power.
 
 Mara Venn carries the lanterns home. The last one in her bag tonight is her mother's. Mum drowned nine years ago and the whole city says she opened the gate on her own street. Her ninety seconds show Director Voss ordering it, and Mum refusing until the two of them turned the wheel together. Tonight Voss has sent Mara's little brother Teo the same order.
 
@@ -22,6 +22,9 @@ What Mara wants, in order: find out what Mum did; keep Teo's hand off the wheel;
 6. Every choice is two physical things or two people, and its consequence is seen.
 7. Never more than 25 seconds without something for the player to do.
 8. Spoken lines stay under about 16 words.
+9. In the first four minutes, on every path, a new player hears: what an afterlight is, that the city burns unpaid ones, that Teo is her little brother, that Sil is her ex, and that the woman on the poster is Voss.
+10. Every ending says aloud what happened at two o’clock to our street and to the hill.
+11. Where two choices in a row look alike, each carries a hint that says what is at stake.
 
 ## Time
 01:00 the delivery. 01:30 Teo's deadline and the one switch. 02:00 the wall breaks. Endings run from 02:00 into the next day, and one a year later.

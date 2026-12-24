@@ -1,0 +1,87 @@
+Crosswind city sounds and period records: sources and licences.
+Cut, filtered and levelled for the game. Nobody has listened to them yet.
+
+score/record_bar_gramophone.m4a
+  Peter Wyper, melodeon solo, "When You and I Were Young" (march), Regal G 6967, 1915. Composition taken to be James Butterfield (d. 1891); not confirmed by ear.
+  source: https://archive.org/download/78_when-you-and-i-were-young_peter-wyper_gbia3036559a/WHEN%20YOU%20AND%20I%20WERE%20YOUNG.%20-%20PETER%20WYPER.flac
+  licence: Public domain: recording first published before 1923, so its US protection ended 31 Dec 2021 (17 U.S.C. 1401, https://www.copyright.gov/music-modernization/pre1972-soundrecordings/). archive.org (Great 78 transfer by George Blood) states no licence of its own.
+
+score/record_menu_wireless.m4a
+  Wingates Temperance Prize Band (Lancashire works band), "Punchinello" march by William Rimmer (d. 1936), Regal G 6898, 1915.
+  source: https://archive.org/download/78_punchinello-march_wingates-temperance-prize-band-w-rimmer_gbia3034040a/PUNCHINELLO%20MARCH.%20-%20WINGATES%20TEMPERANCE%20PRIZE%20BAND.flac
+  licence: Public domain: recording first published before 1923, so its US protection ended 31 Dec 2021 (17 U.S.C. 1401, https://www.copyright.gov/music-modernization/pre1972-soundrecordings/). archive.org (Great 78 transfer by George Blood) states no licence of its own.
+
+score/record_sunday_broadcast.m4a
+  John McCormack, "Keep the Home-Fires Burning" (Ivor Novello d. 1951, Lena Guilbert Ford d. 1918), Victrola 64696, 1917.
+  source: https://archive.org/download/78_keep-the-home-fires-burning-til-the-boys-come-home_john-mccormack-lena-guilbert_gbia0483431a/Keep%20the%20Home-Fires%20Burning%20%28%27Til%20the%20Boy%20-%20John%20McCormack.flac
+  licence: Public domain: recording first published before 1923, so its US protection ended 31 Dec 2021 (17 U.S.C. 1401, https://www.copyright.gov/music-modernization/pre1972-soundrecordings/). archive.org (Great 78 transfer by George Blood) states no licence of its own.
+
+sound/city_tram_bell.m4a
+  R04-39-Trolley Bell.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Bells_Horns_Whistles/R04-39-Trolley%20Bell.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_tram_bell_street.m4a
+  TRAM/TRNTram_Streetcar with bell and traffic_CS_USC.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/SSE_Library_TRAINS/TRAM/TRNTram_Streetcar%20with%20bell%20and%20traffic_CS_USC.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_tram_pass.m4a
+  G50-07-Trolley Passes By.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/GOLD_TAPE_50_Trolley/G50-07-Trolley%20Passes%20By.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_tram_motor.m4a
+  G50-05-Trolley Low Motor Rumbling 2.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/GOLD_TAPE_50_Trolley/G50-05-Trolley%20Low%20Motor%20Rumbling%202.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_tram_idle.m4a
+  G50-04-Trolley Low Motor Idling.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/GOLD_TAPE_50_Trolley/G50-04-Trolley%20Low%20Motor%20Idling.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_horn_ship.m4a
+  G37-08-Ship Horn.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/GOLD_TAPE_37_Horns/G37-08-Ship%20Horn.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_horn_far.m4a
+  AIR POWERED/HORNAir_Fog horn with echo_CS_USC.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/SSE_Library_HORNS/AIR%20POWERED/HORNAir_Fog%20horn%20with%20echo_CS_USC.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_horn_tug.m4a
+  R20-36-Boat Steam Whistle.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Bells_Horns_Whistles/R20-36-Boat%20Steam%20Whistle.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_gulls.m4a
+  R04-46-Seagulls at Beach.flac; R01-71-Close up Seagull.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Animals_Birds/R04-46-Seagulls%20at%20Beach.flac https://archive.org/download/Red_Library_Animals_Birds/R01-71-Close%20up%20Seagull.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_fire_close.m4a
+  R09-66-Close Up Burning Fire.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Fire/R09-66-Close%20Up%20Burning%20Fire.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_fire_far.m4a
+  R09-68-Slightly Muffled Fire.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Fire/R09-68-Slightly%20Muffled%20Fire.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_steam_hiss.m4a
+  R17-34-Close Steam.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Air_Industry/R17-34-Close%20Steam.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_steam_burst.m4a
+  R19-40-Steam Hiss.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/Red_Library_Air_Industry/R19-40-Steam%20Hiss.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt
+
+sound/city_hall_doors.m4a
+  G29-46-Men in Large Room Murmur.flac (USC School of Cinematic Arts / Sunset Editorial sound effects library)
+  source: https://archive.org/download/GOLD_TAPE_28_29_30_Crowds/G29-46-Men%20in%20Large%20Room%20Murmur.flac
+  licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as stated on the archive.org item; text in CC0-1.0.txt

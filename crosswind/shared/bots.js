@@ -698,7 +698,7 @@ function decide(game, p, b, radio, skill, elapsed) {
   if (site === b.called) acknowledge(game, p, b)
   if (!regroup && elapsed < 14 && game.remaining > 16) {
     const entry = entryRoute(b.role, site)
-    while (b.entry < entry.length && dist(p, entry[b.entry]) < 2.5) b.entry++
+    while (b.entry < entry.length && (dist(p, entry[b.entry]) < 2.5 || burning(entry[b.entry]))) b.entry++
     if (b.entry < entry.length) return entry[b.entry]
   }
   // Stage at the last waypoint so the push goes in together.
@@ -706,9 +706,9 @@ function decide(game, p, b, radio, skill, elapsed) {
   if (!regroup && !b.called && !radio.go && allies.length > 1 && elapsed < wait && game.remaining > 30) {
     const stage = entryRoute(b.role, site).at(-1)
     radio.staged ??= new Set()
-    if (dist(p, stage) < 3) radio.staged.add(p.id)
+    if (dist(p, stage) < 3 || burning(stage)) radio.staged.add(p.id)
     radio.go = elapsed > wait / 2 && allies.every(q => !q.bot || q === p || radio.staged.has(q.id))
-    if (!radio.go) return stage
+    if (!radio.go && !burning(stage)) return stage
   }
   if (regroup && radio.deploy.by !== p.id && dist(p, site) < 8 &&
       allies.some(q => q.id === radio.deploy.by && onObjective(game, q))) return holdPosition(site, b.slot, true)
@@ -797,9 +797,10 @@ function nextStep(b, p, now, goal) {
   }
   // A way planned before the fire, or from inside it, may run back through it.
   if (b.route.length && scorches(p, b.route[0])) b.route = []
-  if (!b.route.length || dist(b.route.at(-1), goal) > .85) {
+  if (!b.route.length || (dist(b.route.at(-1), goal) > .85 && !burning(goal))) {
     if (now < b.retryAt) return null
-    b.route = botRoute(p, goal)
+    // A place on fire is waited for from as near as the heat allows, not from wherever he stood.
+    b.route = botRoute(p, burning(goal) ? nearestTo(navigation().anchors.filter(n => !fires.some(f => inZone(f.wide, n))), goal) : goal)
     // A contact may be on a raised prop or otherwise unreachable. Avoid
     // re-running A* at tick rate while waiting for the next observation.
     if (!b.route.length) b.retryAt = now + .25

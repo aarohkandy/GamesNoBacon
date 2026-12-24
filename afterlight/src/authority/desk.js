@@ -241,7 +241,7 @@ function chart(c) {
   c.fillText('HYDROGRAPHIC OFFICE', 498, 61)
   c.fillText('Bellweather   /   Sheet VII', 30, 992)
   c.font = 'italic 30px Georgia, serif'
-  c.fillText('Low Bell', 319, 347)
+  c.fillText('Our street', 319, 347)
   c.fillText('West bank', 163, 458)
   c.save()
   c.translate(585, 779)

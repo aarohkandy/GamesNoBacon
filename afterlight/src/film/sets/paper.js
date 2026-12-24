@@ -112,7 +112,7 @@ const DESIGNS = {
     g.font = 'italic 62px "Snell Roundhand", "Bradley Hand", cursive'; g.fillStyle = '#1c2540';
     g.fillText('E. Voss', 210, 478); g.fillText('O. Venn', 170, 600);
     g.fillStyle = '#1f1a12'; g.fillRect(54, 496, 404, 3); g.fillRect(54, 618, 404, 3);
-    g.font = '24px "Courier New", monospace'; g.fillText('DIRECTOR', 54, 526); g.fillText('GATE DUTY', 54, 648);
+    g.font = '24px "Courier New", monospace'; g.fillText('DIRECTOR', 54, 526); g.fillText('COUNTERSIGNED, GATE DUTY', 54, 648);
     g.strokeStyle = 'rgba(150,40,30,.7)'; g.lineWidth = 8; g.beginPath(); g.arc(110, 450, 56, 0, 7); g.stroke();
     g.strokeStyle = 'rgba(80,60,30,.25)'; g.lineWidth = 6;
     for (const y of [236, 470]) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y + 6); g.stroke(); }
@@ -132,13 +132,28 @@ const DESIGNS = {
     g.fillText('THE GATE', 310, 298, 560);
     g.font = '900 92px Georgia, serif'; g.fillText('611 DROWNED', 310, 396, 560);
     print(g, face, 130, 424, 360, 400);
-    // someone has scratched her eyes out
-    g.strokeStyle = 'rgba(232,222,196,.95)'; g.lineWidth = 4;
-    for (const x of [278, 344]) for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo(x - 30 + Math.random() * 24, 560 + Math.random() * 40); g.lineTo(x + 6 + Math.random() * 28, 550 + Math.random() * 46); g.stroke(); }
+    // someone has scratched her eyes out, with a nail: thin torn lines, the paper's pale fibre showing
+    g.lineCap = 'round';
+    for (const [color, width, dy] of [['rgba(55,35,20,.8)', 3.2, 2], ['rgba(222,208,176,.9)', 1.5, 0]]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      for (const x of [279, 341]) for (let i = 0; i < 6; i++) {
+        g.beginPath(); g.moveTo(x - 24, 566 + i * 4 + dy + (i % 2) * 7); g.lineTo(x + 24, 582 - i * 4 + dy - (i % 3) * 5); g.stroke();
+      }
+      g.beginPath(); g.moveTo(232, 584 + dy); g.quadraticCurveTo(312, 560 + dy, 392, 571 + dy); g.stroke();
+    }
   }, w: 620, h: 840 },
+  // the old man's wife: the same kind of tag, another name
+  oldtag: { size: [.11, .15], paper: '#c2a362', draw: (g, face) => {
+    g.strokeStyle = '#4a3414'; g.lineWidth = 8; g.strokeRect(14, 14, 484, 672);
+    g.beginPath(); g.arc(256, 52, 18, 0, 7); g.fillStyle = '#1c140a'; g.fill();
+    print(g, face, 76, 100, 360, 390);
+    g.fillStyle = '#1c1408'; g.textAlign = 'center';
+    g.font = '700 78px Georgia, serif'; g.fillText('ANNIE ROWE', 256, 588, 440);
+    g.font = '40px Georgia, serif'; g.fillText('COOPER\u2019S LANE', 256, 650, 440);
+  }, w: 512, h: 700, metal: .7, rough: .45 },
 };
 
-const WHO = { order: [], tag: ['oda'], photo: ['oda', 'mara', 'teo'], poster: ['ines'], news: ['oda'] };
+const WHO = { order: [], tag: ['oda'], oldtag: ['townsfolk_2'], photo: ['oda', 'mara', 'teo'], poster: ['ines'], news: ['oda'] };
 
 /** A sheet of one kind as a mesh, facing +z, at its real size (times scale). */
 export async function makePaper(kit, kind, scale = 1) {
@@ -158,7 +173,7 @@ export async function makePaper(kit, kind, scale = 1) {
   }
   const material = kit.own(new T.MeshStandardMaterial({
     map, roughness: d.rough ?? .85, metalness: d.metal ?? 0, side: T.DoubleSide,
-    emissiveMap: map, emissive: 0xffffff, emissiveIntensity: kind === 'tag' || kind === 'photo' ? .12 : .05,
+    emissiveMap: map, emissive: 0xffffff, emissiveIntensity: /tag|photo/.test(kind) ? .12 : .05,
   }));
   const mesh = new T.Mesh(geometry, material);
   mesh.name = 'paper-' + kind;

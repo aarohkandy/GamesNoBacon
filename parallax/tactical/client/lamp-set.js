@@ -17,6 +17,9 @@ const ease = t => smoothstep(clamp(t, 0, 1), 0, 1)
 const POSE = {
   stand: {},
   lantern: { armR: [[-.22, -.95, .2], [-.05, .05, 1]], wR: 1 },
+  // Waiting a long while with a lamp: let hang by the leg, or held up to see by.
+  low: { armR: [[-.17, -.98, .08], [-.1, -.93, .36]], wR: 1 },
+  high: { armR: [[-.24, -.84, .48], [.12, .42, .9]], wR: 1 },
   cup: { armR: [[-.2, -.9, .45], [.55, .1, .85]], armL: [[.2, -.9, .45], [-.55, .1, .85]], wR: 1, wL: 1 },
 }
 export const PEOPLE = {
@@ -43,12 +46,14 @@ export function createPerson(stage, look, { x = 0, y = 0, z = 0, face = 0, pose 
   const shine = tin ? 1.7 : 5
   if (glow) { glow.intensity = shine; glow.color.setRGB(1, tin ? .52 : .29, tin ? .22 : .05) }
   const at = new THREE.Vector3()
+  stage.updateWorldMatrix(true, false)
   const state = { speed: 0, drop: 0, body: 0, ...POSE[pose] }
   function update(dt, speed = 0) {
     state.speed = speed
     body.apply(state, dt)
     if (!lamp) return
-    body.hand(at)
+    // The hand is found in the world; the lamp and its light are children of `stage`, which may sit far from it.
+    stage.worldToLocal(body.hand(at))
     if (tin) {
       const turn = body.group.rotation.y
       at.x += Math.cos(turn) * .08 + Math.sin(turn) * .06
@@ -269,16 +274,30 @@ export function createEnding(stage, { save, say }) {
   const ship = harbour.ship, houses = harbour.houses
   const earned = Math.max(1, earnedWindows(save.windows))
 
-  // Everyone you gave light to stands behind you, holding it.
-  const names = ['Pia', 'Aurel', 'Sena', 'Toma', 'Neri', 'Marek', 'Lio', ...(save.osei === 'give' ? ['Osei'] : [])]
-  const spots = [[-1.3, 12.6], [1.2, 12.2], [-2.6, 13.4], [2.7, 13.1], [.1, 14.3], [-1.8, 15], [1.9, 15.2], [-.6, 16]]
-  const lanterns = [0, 1, 2].map(() => new THREE.PointLight(0xff9440, 0, 8, 1.6))
-  set.add(...lanterns)
-  const crowd = names.map((name, i) => {
-    const [x, z] = spots[i]
-    return createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(2.1 - x, -4.2 - z), pose: name === 'Pia' ? 'cup' : 'lantern', glow: lanterns[i] })
+  // Everyone you gave light to has come down to meet the boat: in twos and threes behind you, each with their lamp,
+  // watching you, then the great lamp, then her. [name, x, z, how the lamp is held, what the body does meanwhile]
+  /** @type {[string, number, number, string, string][]} */
+  const waiting = [['Pia', -1.2, 12.3, 'cup', 'idle_look_1'], ['Aurel', 1.5, 11.9, 'high', 'idle_weight'], ['Sena', -1.9, 12.8, 'low', 'idle_1'],
+    ['Toma', 2.5, 13.3, 'low', 'idle_look_2'], ['Neri', .2, 13.6, 'high', 'idle_breathe'], ['Marek', -2.8, 15, 'high', 'idle_3'],
+    ['Lio', 1.2, 14.6, 'low', 'idle_2'], ...(save.osei === 'give' ? [/** @type {[string, number, number, string, string]} */ (['Osei', -.7, 15.6, 'low', 'idle_weight'])] : [])]
+  // Five real lamps among them; two throw shadows.
+  const lanterns = waiting.slice(0, 5).map((_, i) => {
+    const light = new THREE.PointLight(0xff9440, 0, 8, 1.6)
+    light.castShadow = i === 1 || i === 4
+    light.shadow.mapSize.set(256, 256)
+    light.shadow.bias = -.006
+    light.shadow.camera.near = .2
+    return light
   })
-
+  set.add(...lanterns)
+  const crowd = waiting.map(([name, x, z, pose, clip], i) => {
+    const person = createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (i % 2 ? .18 : -.22), pose, glow: lanterns[i] })
+    person.body.person?.play(clip, { fade: 0 })
+    return person
+  })
+  // What their eyes are on.
+  const watched = new THREE.Vector3()
+  crowd.forEach(person => { person.body.expression.look = watched })
   // Iri, her mother and the neighbours (close-up.js): loaded as the player arrives, needed forty seconds later.
   let deck = null, reunion = null, cast = null, gone = false
   const loading = typeof document === 'undefined' ? Promise.resolve() : loadDeckCast().then(kit => { if (!gone) cast = kit })
@@ -527,11 +546,16 @@ export function createEnding(stage, { save, say }) {
       harbour.lamp(level, spreadOut, choice === 'narrow' ? at : choice === 'wide' ? at * ease((coming - 9) / 4) : 0)
       harbour.fill(phase === 'join' ? held / 3 : phase === 'open' || phase === 'come' ? 1 : 0)
       harbour.shipLit(.3 + travel * .7)
-      houses.light(choice === 'wide' ? earned + ease(coming / 8) * houses.total : choice === 'narrow' ? earned * ease(coming / 3) : earned * level)
+      houses.light(choice === 'wide' ? earned + ease(coming / 8) * houses.total : earned)
       stage.fog.density = .0135 - level * .003
     }
     ember.update(dt)
     harbour.update(dt, pose)
+    if (!deck) {
+      if (phase === 'arrive' || phase === 'behind') watched.set(pose.x, pose.y, pose.z)
+      else if (phase === 'come') ship.getWorldPosition(watched).setY(3)
+      else watched.set(LAMP.x, LAMP.y, Z + LAMP.z)
+    }
     for (const person of crowd) person.update(dt)
     reunion?.update(since, dt, eye.set(pose.x, pose.y, pose.z))
     ask(light)
