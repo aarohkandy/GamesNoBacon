@@ -737,7 +737,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   for (let i = 0; i < 16; i++) for (const z of [-8.3, -14.9]) road.push({ at: [20.6 - i*.53, .14, z + (z > -11 ? -1 : 1)*i*.04], delay: .15 + i*.11, colour: i % 4 === 3 ? [4.4, 1, .4] : [4.6, 3.1, 1.3] })
   for (let i = 0; i <= 18; i++) for (const y of [3.14, 6.04]) road.push({ at: [12.75, y, -8.95 - i*.315], delay: 2 + Math.abs(i - 9)*.07, colour: [4.6, 3.1, 1.3] })
   for (let i = 1; i < 9; i++) for (const z of [-8.95, -14.62]) road.push({ at: [12.75, 3.14 + i*.32, z], delay: 2.6 + i*.06, colour: [4.6, 3.1, 1.3] })
-  const lamps_ = glints(T, 'road', road, { shape: new T.SphereGeometry(.09, 8, 6), glow: .75, halo: .22, over: .3 })
+  const lamps_ = glints(T, 'road', road, { shape: new T.SphereGeometry(.072, 8, 6), glow: .65, halo: .22, over: .3 })
   group.add(lamps_.group)
   group.add(sendoff.points)
 

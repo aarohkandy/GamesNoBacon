@@ -87,7 +87,7 @@ test('no moment without a real anchor in its set shows an arm', () => {
   const hand = () => ({root:Object.assign(new T.Group(), {visible:false}), pose() {}});
   const thing = () => { const holder = new T.Group(); return {holder, root:holder, handle:new T.Group(), at:[0, 0], grip:'grip', set() {}}; };
   for (const [key, list] of Object.entries(MOMENTS)) for (const want of list) {
-    if (want.world === 'together' || want.world === 'line' || want.prop === 'clasp') continue;
+    if (want.world === 'together' || want.world === 'line' || want.prop === 'clasp' || want.hands) continue; // `hands`: the next test
     const set = {name:'quay', data:{anchors:{radio:{p:new T.Vector3()}, microphone:{p:new T.Vector3()}}}, anchor:() => ({p:new T.Vector3(0, 1, -1)}), actors:{}, scene:new T.Scene(),
       hand:hand(), others:{sil:hand(), teo:hand(), ines:hand()}, things:{thing, swatch:new T.Group()}, flame:new T.PointLight(),
       papers:Object.fromEntries(['order', 'tag', 'photo'].map(k => [k, new T.Mesh(new T.PlaneGeometry(.2, .3), new T.MeshStandardMaterial())]))};
@@ -100,6 +100,28 @@ test('no moment without a real anchor in its set shows an arm', () => {
       assert.equal(set.hand.root.visible, false, key + ' shows an arm');
     }
     made.end();
+  }
+});
+
+// The one other arm: a moment marked `hands` asks for your own hand, and it is only ever on the thing itself.
+test('a `hands` moment puts your hand on the thing, and takes it away after', () => {
+  const marked = [...Object.values(MOMENTS).flat(), ...Object.values(LAST).map(l => l.want)].filter(m => m.hands);
+  assert.equal(marked.length, 3, 'the key Voss hands over, the wheel, the microphone: no more arms than those');
+  for (const want of marked) {
+    const camera = new T.PerspectiveCamera(), acts = createActs({camera, lens:{set() {}}, motion:() => false});
+    const posed = [], hand = {root:Object.assign(new T.Group(), {visible:false}), pose:(c, at) => posed.push(at.clone())};
+    const holder = new T.Group(), handle = new T.Group();
+    holder.add(handle);
+    handle.position.set(.03, .05, 0);
+    const scene = new T.Scene(), set = {name:'quay', data:{anchors:{}}, anchor:() => ({p:new T.Vector3(0, 1, -1)}), actors:{}, scene, hand,
+      things:{thing:() => ({holder, root:holder, handle, at:[0, 0], grip:'grip', set() {}}), swatch:new T.Group()}, flame:new T.PointLight()};
+    scene.add(hand.root);
+    const made = acts.start(set, want);
+    acts.update(set, .05, 0);
+    assert.equal(hand.root.visible, true, want.verb);
+    assert.ok(posed.at(-1).distanceTo(handle.getWorldPosition(new T.Vector3())) < .001, want.verb + ': the hand is off the thing');
+    made.end();
+    assert.equal(hand.root.visible, false, want.verb + ': the arm stayed');
   }
 });
 

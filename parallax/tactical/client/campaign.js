@@ -576,7 +576,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     // The payment: the street's lamps come back and the windows round it wake.
     setLampMask()
     // The last thing this place asks of your light: the whole place answers (places-art/finale.js).
-    if (stop === place.stops.length - 1) startFinale(place.id, sound)
+    if (stop === stopsOf(place).at(-1)) startFinale(place.id, sound)
     if (theatre()) lit3.push(...warmWindows({ x: body.x, y: EYE, z: body.z }, pose.yaw, 7, 1.1))
     flash.caught?.({ x: deed.x, y: deed.verb === 'far' ? FAR_HIGH : .7, z: deed.z })
     sound.wake?.()
@@ -689,6 +689,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     snapped = false
     // Nothing is won by standing and waiting.
     if (!acted && !intro) flags = { safe: false, kind: false, caught: false, lost: true }
+    // Every place ends alive, deed or no deed, unless its light was let die. (Already running: nothing happens.)
+    if (!flags.lost || flags.caught) startFinale(place.id, sound)
     const bits = (flags.safe ? 1 : 0) | (flags.kind ? 2 : 0) | (flags.caught ? 4 : 0)
     save.windows[index] |= bits
     // What you earned, lit in front of you.
@@ -1470,7 +1472,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     dispose() {
       dismiss()
       ending?.dispose()
-      if (candle) stage.remove(candle)
+      // Both of theatre()'s lamps: one left behind is one too many for the next night's shaders.
+      if (candle) stage.remove(candle, beacon)
     }
   }
   // Headless play on this machine reads the run through here.

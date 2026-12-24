@@ -4,7 +4,6 @@
 import { words } from '../hand-help.js'
 import { Mesh, PlaneGeometry } from 'three'
 import { LINES, PLACES } from '../places.js'
-import { startFinale } from '../places-art/finale.js'
 
 export const at = { place: 'north-quay', stop: 2, deed: false }
 
@@ -194,7 +193,6 @@ export function create(ctx) {
             ring()
             ctx.sound?.wake?.()
             ctx.setLampMask()
-            startFinale('north-quay', ctx.sound)
             ctx.windows(6)
             ctx.earn('Window earned. You answered him.')
             ctx.say(PLACES.find(p => p.id === 'north-quay').deed.answer)

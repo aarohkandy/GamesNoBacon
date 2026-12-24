@@ -11,6 +11,7 @@ import { alsoWait, scanMaps } from './materials.js'
 import { streetModel } from './wrecks-models.js'
 import { assets, whenLoaded } from './weapon-assets.js'
 import { standing } from './avatars.js'
+import { dressMaterial } from './dress-kit.js'
 import { LEFT } from '../shared/remembered.js'
 
 const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
@@ -199,7 +200,7 @@ const timber = once('timber', () => stuff({ scan: 'timber', colour: new THREE.Co
 const rust = once('rust', () => stuff({ scan: 'rust', colour: new THREE.Color(1.5, 1.45, 1.4), rough: .62, metal: .45 }))
 const iron = once('iron', () => stuff({ scan: 'rust', bump: .5, colour: new THREE.Color(.5, .55, .6), rough: .5, metal: .55 }))
 const brass = once('brass', () => stuff({ colour: 0xa8854a, rough: .36, metal: .75, lift: .04 }))
-const hemp = once('hemp', () => stuff({ normal: weaveNormal(), colour: 0x9a8660, rough: .95 }))
+const hemp = once('hemp', () => stuff({ normal: weaveNormal(), colour: 0x6e5d40, rough: .95 }))
 const flame = once('flame', () => new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.5, .6), vertexColors: true }))
 
 // ---- parts, merged by material ----------------------------------------------------------------------
@@ -513,7 +514,7 @@ const HUNG = {
     const n = 9
     for (let i = 0; i < n; i++) {
       const bh = H / n, y = bottom + bh * (i + .5), jut = (rand() - .5) * .07
-      const g = box(W + jut, bh - .018, .07, jut / 2 * (i % 2 ? 1 : -1), y, (rand() - .5) * .018, (rand() - .5) * .004).toNonIndexed()
+      const g = box(W + jut, bh - .018, .07, jut / 2 * (i % 2 ? 1 : -1), y, (rand() - .5) * .018, (rand() - .5) * .004)
       const p = g.getAttribute('position'), uv = g.getAttribute('uv')
       for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / W + .5, (p.getY(k) - bottom) / H)
       parts.add(face, g, { tint: new THREE.Color().setScalar(.85 + rand() * .25) })
@@ -652,6 +653,15 @@ function anchor(parts) {
   return parts.done()
 }
 
+// A filled sack slumps: full in the belly, gathered flat at the ends (as dress-cover.js fills them).
+function slump(g) {
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), end = smooth(.36, .5, Math.abs(x)), side = smooth(.22, .5, Math.abs(z))
+    p.setXYZ(i, x, .5 + (y - .5) * (1.12 - .36 * end - .22 * side) - .05 * end, z * (1 - .1 * end) + .025 * Math.sin(x * 11) * side)
+  }
+  g.computeVertexNormals()
+}
 // The barricade's scanned crates and sacks (public/dress/cover/cover.glb), stacked: merged by their own material.
 let freight
 const cases = () => freight ??= new GLTFLoader().loadAsync('/dress/cover/cover.glb')
@@ -664,6 +674,7 @@ function stack(group, list) {
       gltf.scene.getObjectByName(kind).traverse(part => {
         if (!(part instanceof THREE.Mesh)) return
         const g = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()
+        if (kind === 'bag') slump(g)
         g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(...size)))
         const colour = new THREE.Color(tint), p = g.getAttribute('position'), c = new Float32Array(p.count * 3)
         for (let i = 0; i < p.count; i++) {
@@ -679,7 +690,7 @@ function stack(group, list) {
     }
     for (const [key, geometries] of lists) {
       let material
-      if (key === 'bag') material = wool()
+      if (key === 'bag') material = dressMaterial('hessian_230', { gain: 1.15, roughness: .95, side: THREE.DoubleSide })
       else {
         material = key.clone()
         material.vertexColors = true
@@ -709,9 +720,9 @@ function cargo(parts) {
     p.beginPath(); p.ellipse(a / 2, b * .42, a * .2, a * .09, 0, 0, 7); p.stroke()
     p.beginPath(); p.arc(a / 2, b * .42, a * .05, 0, 7); p.fill()
     p.fillRect(a * .2, b * .8, a * .6, 16)
-  }), { repeat: false })
-  const ink = stuff({ map: stencil, cut: .3, lift: .12 })
-  for (const [x, y, z, s, yaw] of [[.33, .36, .42, .56, -.06], [-1.05, 1, .29, .5, -.08]]) {
+  }, .7), { repeat: false })
+  const ink = stuff({ map: stencil, cut: .3, lift: .06, colour: 0xb4ac9a })
+  for (const [x, y, z, s, yaw] of [[.33, .36, .42, .44, -.06], [-1.05, 1, .29, .4, -.08]]) {
     parts.add(ink, new THREE.PlaneGeometry(s, s).translate(0, 0, .012).rotateY(yaw).translate(x, y, z))
   }
   // Two ropes thrown over the stack and pegged to iron rings in the stones.
@@ -786,6 +797,8 @@ function bread(parts) {
     const man = standing('strikers', /** @type {any} */ (pose), { variant, rail: .94 })
     man.group.position.set(x, 0, .72)
     man.update(.05)
+    // No shadow of their own: the street's budget has none to spare.
+    man.group.traverse(o => { o.castShadow = false })
     group.add(man.group)
   }
   return group

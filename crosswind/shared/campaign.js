@@ -22,7 +22,7 @@ export const MATCHES = [
     lost: ['THE SQUARE IS THEIRS AND THE GALLERY WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
   },
   {
-    day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 4.5, wins: 3, broken: 'fusebox',
+    day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 4.65, wins: 3, broken: 'fusebox',
     lamps: true, rule: 'cable',
     before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THEY SENT A BALLOON UP WITH ONE RED LAMP. IT SITS ON THE AVENUE ROOFS', 'THE LAMPLIGHTERS PUT THE FUSES BACK, A FEW SECONDS AT A TIME', 'OLD ABEL WILL CALL BEFORE THE LAMPS COME UP', 'CROSS IN THE DARK. STAY OFF THE AVENUE WHILE IT IS LIT'],
     won: ['ABEL THE LAMPLIGHTER CAME TO THE HALL', 'HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS', 'HE SAID HE DID NOT MIND IT DARK ONCE'],
@@ -43,7 +43,7 @@ export const MATCHES = [
     lost: ['THE FUND STAYS BEHIND THEIR IRON DOOR', 'THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT', 'IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU']
   },
   {
-    day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 7.4, wins: 3, gear: ['pulse', 'prism'],
+    day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 7.2, wins: 3, gear: ['pulse', 'prism'],
     surrender: true, short: true, rule: 'boys',
     before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'THEIR TRAIN IS STOPPED ON THE VIADUCT WITH EVERY WINDOW LIT', 'RIFLES AND PISTOLS ONLY, AND NOT MANY CARTRIDGES', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU', 'IF ONE OF THEM ASKS TO GO, YOU WILL HAVE TO DECIDE'],
     won: ['THE TRAIN STOOD ON THE VIADUCT TILL MORNING', 'THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN', 'I HAD NOT PLANNED FOR THAT'],

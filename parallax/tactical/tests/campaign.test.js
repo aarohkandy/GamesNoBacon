@@ -307,6 +307,18 @@ test('nothing is won by standing and watching: each place\'s own job fails with 
   }
 })
 
+test('leaving the night takes both its lamps with it', () => {
+  const scene = new THREE.Scene(), crew = createCrew(scene)
+  const lamps = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++ }); return n }
+  const before = lamps()
+  // As main.js does it: no scene handed over, the campaign finds it through the crew.
+  const run = createCampaign({ places: PLACES, storage: store(), crew, flash: {}, source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }, say: () => {} })
+  run.update(.05, 50)
+  assert.equal(lamps(), before + 2)
+  run.dispose()
+  assert.equal(lamps(), before)
+})
+
 test('no two fights are alike', () => {
   const fights = PLACES.flatMap(p => p.stops.filter(s => !s.calm && s.waves.some(w => w[0] !== 'frightened')).map(s => s.waves.map(w => w[0]).sort().join()))
   assert.equal(new Set(fights).size, fights.length, fights.join(' | '))

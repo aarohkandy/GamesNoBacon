@@ -548,7 +548,7 @@ export function build({ T, add, rod, rand, group, card }) {
     group.add(part.group)
     // their light on the planks and on the deckhouse wall, so they read as lamps and not as dots in the black
     const washes = [
-      pool(T, { at: at(3.4, 0, .05), turn: [-Math.PI/2, 0, 0], size: [10, 10], colour: [.34, .17, .06], from: .4, over: 2.4 }),
+      pool(T, { at: at(3.4, 0, .05), turn: [-Math.PI/2, 0, 0], size: [10, 10], colour: [.13, .065, .024], from: .4, over: 2.4 }),
       pool(T, { at: at(5.9, -1.8, 2.6), turn: [0, Math.atan2(-ahead[0], -ahead[2]), 0], size: [10, 6], colour: [.26, .14, .06], from: 1, over: 2.2 }),
     ]
     for (const wash of washes) group.add(wash.mesh)

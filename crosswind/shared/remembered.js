@@ -5,10 +5,10 @@ export const LEFT = Object.freeze({
   // Wednesday: their lorry, burnt out on its side across the rails.
   wed_won: { at: [-1, 27], boxes: [[0, 0, 5.9, 2.4, 2.25]] },
   // Friday: the anchor on the quay, or their crates stacked there.
-  fri_won: { at: [-3, 22.9], boxes: [[0, 0, 2.7, 1.3, 1.1]] },
-  fri_lost: { at: [-3.1, 22.9], boxes: [[0, 0, 3.1, 1.3, 1.8]] },
+  fri_won: { at: [-2.6, 22], boxes: [[0, 0, 2.7, 1.3, 1.1]] },
+  fri_lost: { at: [-2.6, 22], boxes: [[0, 0, 3.1, 1.3, 1.8]] },
   // Saturday: the trestle table, and the two behind it.
-  sat_won: { at: [7.9, -25.6], boxes: [[0, 0, 2.4, .9, .9], [0, .75, 2.2, .5, 1.75]] },
+  sat_won: { at: [7.9, -26.3], boxes: [[0, 0, 2.4, .9, .9], [0, .75, 2.2, .5, 1.75]] },
   // Saturday lost: the iron door, shut, let into the trackside wall.
   sat_lost: { at: [2.4, -24], boxes: [[0, -.2, 2.4, .4, 2.6]] },
   // Sunday, along the foot of the south barricade: coats on a rail, candles at the wall, rifles stacked.

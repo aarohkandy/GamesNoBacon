@@ -300,8 +300,8 @@ export const coals = Array.from({ length: 6 }, () => new THREE.Vector4())
 // The cold lamp of whoever comes against you: blue-white glass in the same black cage. What it lights of its own
 // carrier is in `coldLights` (like the coals, only people's shaders carry it).
 export const coldLights = Array.from({ length: 4 }, () => new THREE.Vector4())
-const coldGlass = new THREE.MeshStandardMaterial({ color: 0x1b2633, emissive: 0x9fc6ff, emissiveIntensity: 2.6, roughness: .08, transparent: true, opacity: .85 })
-const coldWick = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 4.4, 7) })
+const coldGlass = new THREE.MeshStandardMaterial({ color: 0x1b2633, emissive: 0x4d8dff, emissiveIntensity: 2.4, roughness: .08, transparent: true, opacity: .85 })
+const coldWick = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 2.6, 7) })
 const deadGlass = coldGlass.clone()
 deadGlass.emissiveIntensity = 0
 const deadWick = new THREE.MeshBasicMaterial({ color: 0x06080a })

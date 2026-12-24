@@ -459,6 +459,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     for (const [x, z, k0, turn, when, c] of /** @type {[number, number, number, number, number, number[]][]} */ ([
       [-20, -61, 1.25, .2, .2, AMBER], [24, -63, 1.3, -.3, .65, GOLD], [-6, -67, 1.2, -.15, 1.1, RED], [13, -58, 1.15, .35, 1.55, AMBER],
       [-25, -48, 1.05, .5, 2, GOLD], [30, -47, 1.05, -.5, 2.4, GREEN], [1, -52, 1.2, .12, 2.8, GOLD], [-11, -43, 1, -.25, 3.3, AMBER], [21, -42, .95, .2, 3.8, RED],
+      [-1, -41.5, .85, .15, 1.3, GOLD], [9, -42, .8, -.3, 2.2, AMBER],
     ])) {
       const k = k0*SIZE, ax = Math.cos(turn), az = -Math.sin(turn)
       const p = (along, y) => [x + ax*along*k, y*k*1.15 + .9, z + az*along*k]
@@ -473,7 +474,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     const parts = [
       glints(T, 'fleet hulls', hulls, { shape: hull, over: .9 }),
       glints(T, 'fleet masts', masts, { shape: new T.BoxGeometry(.1, 4.2, .1).translate(0, 2.9, 0), over: .9 }),
-      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8), glow: 6, halo: .34 }),
+      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8), glow: 3.4, halo: .26 }),
       glints(T, 'fleet bulbs', bulbs, { shape: new T.SphereGeometry(.12, 8, 6), glow: 2, halo: .24, over: .25 }),
       glints(T, 'fleet shine', shine, { shape: new T.CircleGeometry(.6, 16).scale(.75, 4, 1) }),
     ]

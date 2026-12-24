@@ -370,7 +370,8 @@ export function createCheck({ profile = null } = {}) {
         : misplaced ?? (there.some(s => !hands[s].shape) ? (step === 'find' ? 'turned' : 'notclosed') : null)
       if (!good.length && dimmed) raw = 'dark'
       // input.lit: the picture is dim enough that the screen is lighting the player (camera-light.js)
-      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit ? 'dark' : 'nohands'
+      // the offer itself asks for a hand, so it stays up while there is none
+      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit ? 'dark' : offeredAt >= 0 ? null : 'nohands'
       else if (slowThrow) raw = 'slowopen'
       else if (wrong) raw = wrong
       else if (step === 'find' && good.length === 1) raw = 'onehand'

@@ -20,7 +20,7 @@ export const NIGHT = Object.freeze({
   // Fair play for the man in the seat: the least time from the first hit to his death and the
   // share of a bullet's harm he takes; how long nobody may be in sight before the night sends
   // a party, the least time between two, how many go and how long an order line stands.
-  grace: 1.2, skin: .65, dull: 4, again: 5, party: 3, order: 8,
+  grace: 1.2, skin: .68, dull: 4, again: 5, party: 3, order: 8,
   // How far from our start two of the company already are when a round opens.
   picket: 28,
   // A guard he has not lately had in view (this long together, within `recall`) gives himself away

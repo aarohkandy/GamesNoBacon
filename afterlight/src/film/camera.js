@@ -2,12 +2,14 @@
 // moves.js, an ending's own picture), where it stands, the light that goes with it and how it moves while it holds.
 import * as T from 'three';
 import { shotFor } from './shots.js';
-import { coverage, frameShot, inFrame, MOST, nearCover, overFace, through } from './framing.js';
+import { actionLost, coverage, frameShot, inFrame, MOST, nearCover, overFace, through } from './framing.js';
 import { about, moveFor, whomOf } from './moves.js';
 import { keepSil } from './sets/parts/silshots.js';
 import { framing } from './endings.js';
 import { makeProp } from './props.js';
 import { faceLight } from './facelight.js';
+import { beatsFor } from './acting/direct.js';
+import { ruleFor } from './acting/words.js';
 
 export const UP = T.Object3D.DEFAULT_UP;
 export const vec = p => new T.Vector3(...p);
@@ -34,6 +36,19 @@ const CLOSE = /^(cu|ots|tight|profile|choose)$/;
 const NEW_MOUTH = false;
 /** shown close, this one's mouth would be judged (the old man's holds up) */
 const talksBadly = who => !NEW_MOUTH && Boolean(who) && who !== 'old_man';
+/** Whose hands are at work as this line is said, so that the picture must show them: the speaker's, and Mara's as
+ *  she answers (when she is the one talking, whoever answers her). */
+function atWork(set, node, line, who, cast) {
+  if (!node.stage) return [];
+  const beats = beatsFor(node, line);
+  const acts = id => {
+    const beat = beats.get(id);
+    return Boolean(beat?.do) && (beat.at === line || beat.at === -1 && !line) && cast.includes(id) && set.actors[id]?.root.visible
+      && !/^(head|walk|still|sit)$/.test(ruleFor(beat.do)?.business ?? 'head');
+  };
+  const other = who === 'mara' ? cast.find(id => id !== who && acts(id)) : acts('mara') ? 'mara' : undefined;
+  return [acts(who) ? who : undefined, other].filter(Boolean);
+}
 /** fit(close) sets how many pixels the next shot is drawn with. */
 export function createCamera({camera, lens, canvas, fit}) {
   const ray = new T.Raycaster();
@@ -484,12 +499,31 @@ export function createCamera({camera, lens, canvas, fit}) {
       next.speaker = spec.choosing || spec.title || spec.pov || about[node.id]?.[spec.line]?.hold ? '' : speaker;
       api.shotKey = key;
     };
+    // the action and the face that speaks are both in the picture: one that loses either gives way to a waist-up one
+    const work = spoken && voice ? atWork(loaded, beat ? {...node, stage:node.stage?.slice(0, beat.i + 1)} : node, spec.line, voice, cast) : [];
+    const lost = look => work.length > 0 && !/^(wide|long|crane|dawn|underwater|insert)$/.test(look.kind)
+      && Boolean(actionLost(loaded, look.move ? ends(look.move)[1] : look, work, look.move ? look.move.hide : look.hide));
+    const waistUp = () => {
+      for (const who of cast) if (loaded.actors[who]) loaded.actors[who].root.visible = true;
+      const other = work.find(id => id !== voice);
+      for (const second of [other, work.includes(voice) ? null : undefined]) {
+        if (second === undefined) continue;
+        const next = frame({kind:'doing', on:voice, second, people:[]});
+        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, second ? work : [voice], next.hide)) return next;
+      }
+      return null;
+    };
     // the picture goes up; a face very close is given CLOSE_SECS and then left for one from further off
     const silent = spec.choosing || about[node.id]?.[spec.line]?.hold;
     const up = (next, put = show, key = undefined) => {
       if (spoken && !next.move && !/^(crane|dawn|underwater)$/.test(next.kind)) {
         const good = withSpeaker(loaded, next, frame, voice, cast);
         if (good !== next) { next = good; put = show; key = undefined; }
+      }
+      if (lost(next)) {
+        const hidden = cast.filter(who => loaded.actors[who] && !loaded.actors[who].root.visible);
+        const waist = waistUp();
+        if (waist) { next = waist; put = show; key = undefined; } else for (const who of hidden) loaded.actors[who].root.visible = false;
       }
       const sizeOf = shot => silent || shot.kind === 'choose' ? '' : bigFace(loaded, shot.move ? {...ends(shot.move)[1], hide:shot.move.hide} : shot);
       let close = sizeOf(next);
@@ -614,7 +648,7 @@ export function createCamera({camera, lens, canvas, fit}) {
     let want = note;
     if (!want) {
       // cut on an action or a look, not because a line ended
-      if (holds(loaded, scene, present(speaker) ? speaker : '') && !(spoken && (!shot.stage && !shot.move || fault(loaded, shot, voice, {hide:shot.hide})))) {
+      if (holds(loaded, scene, present(speaker) ? speaker : '') && !(spoken && (!shot.stage && !shot.move || fault(loaded, shot, voice, {hide:shot.hide}))) && !lost(shot)) {
         for (const who of shot.hide ?? []) if (loaded.actors[who]) loaded.actors[who].root.visible = false;
         return;
       }

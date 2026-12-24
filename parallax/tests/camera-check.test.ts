@@ -266,6 +266,8 @@ describe('camera check, the two ways past the throw', () => {
       expect(r.passed).toBe(Infinity)
       expect(r.view.actions).toContain('mouse')
       expect(r.ring).toBeLessThan(1)
+      // the offer stays on screen: it is what the player has to do
+      expect(r.view).toMatchObject({ title: 'Rest an open hand there.', art: 'rest' })
     })
   }
   it('does not carry over to a retry', () => {

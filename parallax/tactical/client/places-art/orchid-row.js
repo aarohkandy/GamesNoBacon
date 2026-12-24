@@ -486,7 +486,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
       sag(at(far + (n % 2)*.4, -wide, y + .6), at(far - (n % 2)*.4, wide, y + .6), 24, .7).forEach((p, i) => {
         const when = .2 + n*.4 + Math.abs(i - 12)*.04, count = i % 3 === 0 ? 7 : 3
         for (let j = 0; j < count; j++) flower(p[0] + (rand() - .5)*.3, p[1] - (count > 3 ? j*.12 : rand()*.16), p[2] + (rand() - .5)*.3, when + j*.07, n + (rand() < .7 ? 0 : 1 + j), .7 + rand()*.55 - (count > 3 ? j*.05 : 0))
-        if (i % 6 === 3) lanterns.push({ at: [p[0], p[1] - .4, p[2]], delay: when + .25, colour: [3.2, 1.35, 1] })
+        if (i % 6 === 3) lanterns.push({ at: [p[0], p[1] - .4, p[2]], delay: when + .25, colour: [1.5, .55, .4] })
         stems.push({ at: p, delay: when - .15, colour: [.03, .12, .05], yaw: Math.atan2(side[0], side[2]) })
       })
     }
@@ -515,7 +515,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
       glints(T, 'orchid vines', stems, { shape: new T.BoxGeometry(.035, .035, .34), over: .2 }),
       glints(T, 'orchid blooms', blooms, { shape: face, face: eye, over: .35 }),
       glints(T, 'orchid hearts', hearts, { shape: new T.SphereGeometry(.022, 6, 4), glow: .3, halo: .1 }),
-      glints(T, 'orchid lanterns', lanterns, { shape: new T.SphereGeometry(.17, 14, 10).scale(1, 1.15, 1), glow: 1.6, halo: .28 }),
+      glints(T, 'orchid lanterns', lanterns, { shape: new T.SphereGeometry(.17, 14, 10).scale(1, 1.15, 1), glow: 1.2, halo: .14 }),
     ]
     for (const part of parts_) group.add(part.group)
     return parts_

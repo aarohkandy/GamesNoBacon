@@ -672,6 +672,11 @@ export function createAudio(arena = 'cape') {
         return
       case 'win': return sting('won', opts.match)
       case 'loss': return sting('lost', opts.match)
+      // The officer's whistle on the night of the two boys: the ship's horn, far too high.
+      case 'whistle':
+        hear(file('city_horn_ship'), world, 0.45, { rate: 2.7 })
+        hear(file('city_horn_ship'), world, 0.45, { rate: 2.9, delay: 0.35 })
+        return
       case 'horn':
         // From the water, one long blast.
         hear(file('city_horn_ship'), world, 0.75, { pan: ear.set ? sideOf([-60, 0, 0]) * 0.6 : -0.3 })

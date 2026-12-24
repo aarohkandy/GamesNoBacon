@@ -368,6 +368,8 @@ function cue(e, view) {
     if (e.phase !== 'dark') audio.play(e.phase === 'warn' ? 'lastBell' : 'lamps', { lit: true, wall: 0 })
   } else if (e.type === 'cable') {
     audio.play('tramBell')
+  } else if (e.type === 'whistle') {
+    audio.play('whistle')
   } else if (e.type === 'clock') {
     audio.play('lastBell')
   } else if (e.type === 'crate') {

@@ -8,10 +8,11 @@ import * as T from 'three';
 import { precompile, prefilter } from './sets/lib.js';
 import { steady } from './stand-ins.js';
 
-// Which places wear their bake. false switches one off; {lamp, sky, people} are its strengths over the baked ones.
+// Which places wear their bake: only those a blind judge found better with it. false = no maps in assets/bake.
+// {lamp, sky, people} are strengths over the baked ones.
 export const BAKED = {
-  quay: {lamp: 1.9, sky: 1.7}, lane: true, kitchen: true, stairs: false, deck: true, wheelhouse: {lamp: 2.5, sky: 1.7}, memory: true,
-  sump: true, office: true, vault: true, ward: true, heights: true, tower: true, market: true,
+  quay: false, lane: {sky: .6}, kitchen: true, stairs: false, deck: false, wheelhouse: false, memory: false,
+  sump: true, office: false, vault: true, ward: {lamp: 1, sky: .5}, heights: false, tower: false, market: false,
 };
 
 const MARK = 2.001; // light.decay that tells the shader "my diffuse is already in the lightmap"

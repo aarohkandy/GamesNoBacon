@@ -666,7 +666,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
     // the case and the dark face are there all night
     const face = card({ at: round(0, 0, .02), size: [1.8, 1.8], colour: [.05, .047, .042], map: dialMap(T, rand), yaw })
     face.material.depthWrite = true
-    const frame = new T.Mesh(new T.TorusGeometry(.91, .07, 8, 48), new T.MeshBasicMaterial({ color: 0x1a150e }))
+    const frame = new T.Mesh(new T.TorusGeometry(.91, .07, 8, 48), new T.MeshBasicMaterial({ color: 0x4a3c22 }))
     frame.name = 'finale clock rim'
     frame.position.fromArray(hub)
     frame.rotation.y = yaw
@@ -679,7 +679,7 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
       group.add(hand)
       return hand
     })
-    for (const s of [-1, 1]) { const rod_ = new T.Mesh(new T.CylinderGeometry(.03, .03, 1.6, 5).translate(0, .8, 0), frame.material); rod_.name = 'finale clock chain'; rod_.position.fromArray(round(.75, s*.6, 0)); group.add(rod_) }
+    for (const s of [-1, 1]) { const rod_ = new T.Mesh(new T.CylinderGeometry(.03, .03, 1.6, 5).translate(0, .8, 0), new T.MeshBasicMaterial({ color: 0x6a5836 })); rod_.name = 'finale clock chain'; rod_.position.fromArray(round(.75, s*.6, 0)); group.add(rod_) }
     const marks = Array.from({ length: 60 }, (_, i) => ({ at: round(.91, i/60*Math.PI*2, .09), delay: .15 + i*.022, colour: [4.5, 2.9, 1.1], scale: i % 5 ? .6 : 1.25 }))
     const bulbs = []
     for (const [n, end] of [at(2.6, -2.2, 3.75), at(2.6, 2, 3.75), at(7, -5, 3.3), at(5.5, 2.8, 3.1), at(13, -4, 3.9), at(13, 3.5, 3.9)].entries()) {

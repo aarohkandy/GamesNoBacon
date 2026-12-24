@@ -512,7 +512,7 @@ export const opening = [
     interaction: 'authority', goal: 'One place gets power. Choose by 1:30.',
     writing: ['WALL MAP: three lines lit, PUMPS, TOWER, FERRIES', 'KEY TAG: a blank space for a name', 'CLOCK: 1:28'],
     stage: [
-      '0 | insert:map | voss: finger-along-map, worry, >map ; mara: arms-folded, worry, >voss',
+      '0 | medium:voss | voss: speak, worry, >mara ; mara: arms-folded, worry, >voss',
       '0 | medium:voss',
       '1 | medium:mara | mara: lean-on-desk, worry, >voss',
       '2 | ots:ines | voss: drop-flat-hand, grief, >mara ; mara: hold-coat-closed, grief, >voss',

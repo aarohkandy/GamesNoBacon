@@ -22,7 +22,6 @@ import { createLantern } from '../lantern-model.js';
 import { buildNightBag } from './bag.js';
 import { findDesk, warmPaper } from './read.js';
 import { loadTrack } from './kit/lips.js';
-import { applyBake } from './baked.js';
 import { slice, upload, budget } from './sets/lib.js';
 import { steady } from './stand-ins.js';
 import { createLookLight } from './kit/skin.js';
@@ -172,7 +171,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
     if (sets.has(name)) return sets.get(name);
     let made = (async () => {
       const data = await (await factory()).createSet(name, {renderer, quality});
-      if (/^(quay|deck)$/.test(name)) await applyBake(data, new URL('../../assets/bake/' + name + '/', import.meta.url).href, renderer); // only these have maps
       data.bake?.fill.set(0, 0, 0); // no flat fill: what is dark is dark
       const scene = new T.Scene();
       scene.background = data.background ?? new T.Color(0x04090c);

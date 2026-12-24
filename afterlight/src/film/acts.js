@@ -453,7 +453,7 @@ export function createActs({camera, lens, motion}) {
     const far = Math.max(box.y / .42, box.x / (.36 * camera.aspect), .3) / (2 * half);
     aim.copy(desk.p);
     aim.y += lie ? .01 : box.y * .45;
-    camera.position.copy(aim).addScaledVector(toEye(az, pitch), far * (1.12 - .12 * come));
+    camera.position.copy(aim).addScaledVector(toEye(az, pitch), far * (1.12 - .12 * come) * (act.hands ? .74 : 1));
     camera.lookAt(aim);
     camera.fov = wide;
     camera.updateProjectionMatrix();
@@ -473,8 +473,8 @@ export function createActs({camera, lens, motion}) {
     if (hand) hand.root.visible = Boolean(act.hands);
     if (hand && act.hands) { // your own hand on it, and it goes where the thing goes (moments.js)
       held.handle.getWorldPosition(tmp2);
-      const near = handPlace(0, camera.position.distanceTo(tmp2), camera.fov);
-      pose(hand, tmp2, {grip:held.grip, curl:.72 + .28 * act.grip, size:near.size});
+      // life size, in from the right and level with the table: from below, the table would hide the arm
+      pose(hand, tmp2, {grip:held.grip, curl:.72 + .28 * act.grip, size:.92}, [2.5, -.75]);
     }
     act.at.copy(aim);
   }

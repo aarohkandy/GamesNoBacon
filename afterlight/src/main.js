@@ -575,7 +575,7 @@ function decision(art) {
   screen.dataset.art = art;
   screen.innerHTML = `<section class="dilemma${node.patch ? ' patch' : ''}" aria-label="Decide">
     <p class="decision-line">${who ? nameTag(who) : ''}<span class="spoken">${node.prompt || textFor(last)}</span></p>
-    <p class="choice-how">${node.patch ? `One line. Who gets it? Drag the plug to them and hold, or hold ${choices.map((c,i) => i+1).join(' or ')}` : howToChoose(choices)}</p>
+    <p class="choice-how">${node.patch ? `One line. Who gets it? Drag the plug to them and hold, or hold ${choices.map((c,i) => i+1).join(', ').replace(/, (\d)$/,' or $1')}` : howToChoose(choices)}</p>
     ${node.patch ? patchBoard(choices, c => hintFor(node,c)) : `<div class="answers">${choices.map((c,i) => `<button class="answer" data-choice="${c.id}">
       <span class="number">${i+1}</span>
       <span class="option"><strong>${c.label}</strong>${hintFor(node,c) ? `<small>${hintFor(node,c)}</small>` : ''}</span></button>`).join('')}</div>`}</section>`;
@@ -586,7 +586,8 @@ function decision(art) {
       onPlug(c) {
         const [on, line] = c.caller.see;
         sound.cue('select');
-        changeScene(node.mood, {art:artFor(node.lines[line]), line, speaker:'', text:'', peek:[on, line]});
+        // shot as their own line is, so the camera keeps their face clear
+        changeScene(node.mood, {art:artFor(node.lines[line]), line, speaker:node.lines[line][0], text:'', peek:[on, line]});
       },
       onProgress(p, down) {
         held = down;

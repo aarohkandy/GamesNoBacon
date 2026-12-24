@@ -574,6 +574,72 @@ function about(ctx, who, from, lamp) {
     track:() => who.head(new T.Vector3())};
 }
 
+// ---- hands at work: the action and the face that speaks in one picture ----
+
+/** where their hands are: the ones at work, or both */
+function handsOf(actor) {
+  const bones = actor.person?.bones, on = actor.staged?.business?.busyHands;
+  const at = [['left', 'L'], ['right', 'R']].filter(([side]) => !on?.size || on.has(side))
+    .map(([, s]) => bones?.['Bip01 ' + s + ' Hand']?.getWorldPosition(new T.Vector3())).filter(Boolean);
+  return at.length ? at : [actor.hand(new T.Vector3())];
+}
+/** hidden by their own back, by somebody or by the set */
+const covered = (solid, pos, owner, hand, people) => through(owner, hand, pos, .1)
+  || people.some(other => other !== owner && through(other, hand, pos, .16)) || solid.ray(hand, pos, .2) < hand.distanceTo(pos) - .12;
+/** down to the hand, or to the waist if it hangs lower */
+const waistHigh = (hand, eye) => hand.clone().setY(Math.max(hand.y, eye.y - .7));
+
+/** Does this camera lose what one of `doers` is doing: their face, or their hands (under the frame, or behind
+ *  them)? -> who, or ''. */
+export function actionLost(set, cam, doers, hide = []) {
+  const there = Object.entries(set.actors).filter(([name, actor]) => actor.root.visible && !hide.includes(name)).map(([, a]) => a);
+  return doers.find(name => {
+    const actor = set.actors[name];
+    if (!actor?.root.visible || hide.includes(name)) return true;
+    const eye = actor.head(new T.Vector3()), out = (p, x, y) => { const s = inFrame(cam, p); return s.z <= 0 || Math.abs(s.x) > x || Math.abs(s.y) > y; };
+    if (out(eye, .95, .95) || forward(actor.root.rotation.y).dot(flat(cam.pos.clone().sub(eye))) < -.25) return true;
+    const hands = handsOf(actor);
+    return hands.some(hand => out(waistHigh(hand, eye), .97, .99)) || hands.every(hand => covered(set.solid ?? OPEN, cam.pos, actor, hand, there));
+  }) ?? '';
+}
+
+/** Waist up: the one speaking, whoever acts or answers with them, and all their hands. */
+function doing(ctx, people) {
+  const [who, other] = people;
+  const eyes = people.map(a => a.head(new T.Vector3()));
+  const hands = people.flatMap((a, i) => handsOf(a).map(hand => ({owner:a, hand, low:waistHigh(hand, eyes[i])})));
+  const points = [...eyes, ...hands.map(h => h.low)];
+  const box = new T.Box3().setFromPoints(points);
+  box.max.y += .2;
+  box.min.y -= .07;
+  const middle = box.getCenter(new T.Vector3());
+  const along = other ? flat(eyes[1].clone().sub(eyes[0])) : forward(who.root.rotation.y);
+  const side = other ? ctx.side.clone().addScaledVector(along, -ctx.side.dot(along)) : new T.Vector3().crossVectors(UP, along);
+  if (side.lengthSq() < .05) side.crossVectors(UP, along);
+  side.normalize();
+  const wide = Math.max(...points.map(p => Math.hypot(p.x - middle.x, p.z - middle.z))) * 2;
+  const high = Math.max(1.05, box.max.y - box.min.y, (wide + .5) / ASPECT);
+  const candidates = [];
+  for (const [crop, cost] of [[1, 0], [1.2, .6], [.92, 1], [1.5, 1.8]]) for (const sign of [1, -1]) for (const angle of other ? [0, .35, -.35, .65, -.65, .95, -.95, 1.2, -1.2] : [.75, .5, 1, 1.25, 1.45, .25, 1.75]) {
+    // two: round from side on. One: round from the front of them, either way
+    const dir = other ? side.clone().multiplyScalar(Math.cos(angle) * sign).addScaledVector(along, Math.sin(angle))
+      : along.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle) * sign);
+    const d = away(high * crop, 24);
+    const pos = middle.clone().addScaledVector(dir, d).addScaledVector(UP, .14);
+    const cam = {pos, target:middle.clone(), fov:24, cost:cost + (dir.dot(ctx.side) < 0 ? 3 : 0) + Math.abs(angle) * (other ? .8 : .3)};
+    if (points.some(p => { const s = inFrame(cam, p); return s.z <= 0 || Math.abs(s.x) > .9 || Math.abs(s.y) > .95; })) cam.cost += 10;
+    people.forEach((a, i) => {
+      const toward = forward(a.root.rotation.y).dot(flat(pos.clone().sub(eyes[i])));
+      if (toward < -.2) cam.cost += 20; else if (toward < .1) cam.cost += 1.5;
+      if (other && overFace(cam, a, people[1 - i]) > OVER_FACE) cam.cost += 15;
+    });
+    for (const {owner, hand} of hands) if (covered(ctx.solid, pos, owner, hand, ctx.people)) cam.cost += 4;
+    candidates.push(cam);
+  }
+  const cam = best(ctx, candidates, {points:eyes, own:people, limit:.55}, {all:true});
+  return {...cam, subject:eyes[0], points:eyes, keep:people, hide:cam.blockers.filter(a => !people.includes(a)), track:() => who.head(new T.Vector3())};
+}
+
 /**
  * The camera for one staging note.
  *   set: {data, actors, props, anchor, solid, lineSide}
@@ -609,6 +675,11 @@ export function frameShot(set, req) {
     const who = actor(on);
     const from = [second, 'mara'].map(actor).find(a => a && a !== who) ?? present.find(a => a !== who) ?? null;
     return done(about(ctx, who, from, set.props?.mark('lamp', new T.Vector3())), req.choosing ? 'choose' : 'profile');
+  }
+
+  if (kind === 'doing' && actor(on)) {
+    const both = [actor(on), actor(second)].filter(Boolean);
+    return done(doing(ctx, both), both.length > 1 ? 'two' : 'medium', on);
   }
 
   let person = isPerson(on) ? actor(on) : null;

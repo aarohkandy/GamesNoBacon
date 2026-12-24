@@ -134,7 +134,6 @@ export const about = {
   'spire-needle':{0:not('ines'), choice:'ines'},
   'spire-case':{1:not('ines')},
   'spire-pledge':{1:not('ines')},
-  signature:{0:not('ines')},
   'advance-tag':{4:not('ines')},
   little:{4:'teo'},
   'pump-breath':{1:not('teo'), 2:'teo', 3:not('teo'), choice:'teo'},

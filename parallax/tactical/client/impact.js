@@ -151,7 +151,7 @@ function tongue() {
         if (q.z > .5) {
           float r = length(q.xy), a = atan(q.y, q.x);
           float d = r * (1. + .22 * sin(a * 3. + clock * 37.) + .14 * sin(a * 5. - clock * 23.));
-          c = (vec3(1., .82, .52) * 5.5 * exp(-d * d * 11.) + vec3(1., .42, .1) * .8 * exp(-d * d * 3.6)) * max(0., 1. - r * r);
+          c = (vec3(1., .7, .32) * 5. * exp(-d * d * 11.) + vec3(1., .34, .05) * 1.1 * exp(-d * d * 3.6)) * max(0., 1. - r * r);
         } else {
           float k = q.y, flick = .78 + .22 * sin(k * 38. - clock * 55.) * sin(k * 17. - clock * 31.);
           c = mix(vec3(1., .25, .03), vec3(1., .66, .3), k * k) * 4.2 * k * sqrt(k) * exp(-q.x * q.x * 3.2) * max(0., 1. - q.x * q.x) * flick;
