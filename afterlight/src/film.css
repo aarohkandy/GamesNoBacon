@@ -14,12 +14,12 @@ canvas.film {position:absolute;left:0;top:0;width:100%;height:100%;display:block
 /* Walking the quay */
 .walk-ui {position:absolute;inset:0;cursor:grab;touch-action:none;text-shadow:0 1px 3px #000,0 2px 12px #000}
 .walk-ui:active {cursor:grabbing}
-.walk-goal {position:absolute;left:var(--pad);top:calc(var(--edge) + 64px);display:flex;flex-direction:column;gap:2px;font:400 clamp(17px,1.35vw,25px)/1.4 var(--serif);font-variation-settings:"opsz" 24;opacity:.85}
+.walk-goal {position:absolute;left:var(--pad);top:calc(var(--edge) + 64px);display:flex;flex-direction:column;gap:2px;font:400 clamp(20px,1.75vw,32px)/1.4 var(--serif);font-variation-settings:"opsz" 24;text-shadow:0 1px 3px #000,0 0 10px #000,0 0 26px #000}
 .walk-goal .eyebrow {display:none}
 /* the lane still loading: said above the keys, not across them */
 #screen .walk-ui ~ .world-loading {padding-bottom:calc(2.4vh + 2.6em)}
 #screen .walk-ui ~ .world-loading .eyebrow::after {content:" · loading the lane, one moment"}
-.walk-goal {max-width:min(30em,46vw);margin:0}
+.walk-goal {max-width:min(27em,44vw);margin:0}
 .walk-goal b {font-weight:500;font-size:1.2em;color:var(--gold)}
 .walk-goal strong {font-weight:600;margin-top:4px}
 .walk-said {position:absolute;left:50%;translate:-50% 0;bottom:calc(var(--bar) + 2.4vh);width:min(72vw,44em);text-align:center;font:420 calc(clamp(20px,1.6vw,32px) * var(--type-scale))/1.42 var(--serif);font-variation-settings:"opsz" 28;color:#f6efdf}

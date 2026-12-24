@@ -85,7 +85,7 @@ test('each vault document develops line by line and remains distinct from Oda’
     follow(game,choice);
     assert.equal(game.node.id,id);
     const first = notes(game);
-    assert.doesNotMatch(record(first,id),result);
+    if (game.node.lines.length > 1) assert.doesNotMatch(record(first,id),result); // one line says it all at once
     for (const [,other] of choices) if (other !== id) assert.equal(record(first,other),undefined);
     while (game.line < game.node.lines.length) game.advance();
     const last = notes(game);

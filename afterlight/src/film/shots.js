@@ -190,7 +190,7 @@ export function peekShot(node, [who, line]) {
 }
 
 // ---- what a caller's words are about, shown from where they are (sets/bay.js) ----
-const TELLS = {'spire-calls:0':'boat', 'spire-calls:3':'stairs', 'spire-jack:0':'boat', 'spire-jack:1':'water'};
+const TELLS = {'spire-calls:0':'boat', 'spire-calls:3':'stairs', 'spire-jack:0':'boat'};
 /** The thing, then their face with it still behind them, in place of the switchboard's own lamp for that line. */
 function told(key, shots) {
   const thing = TELLS[key], face = shots.find(shot => shot.set === 'bay' && shot.on === 'sil');

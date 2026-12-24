@@ -17,7 +17,7 @@
 
 const at = (x, z) => ({ x, z })
 export const PIA = Object.freeze(at(1.5, 22))
-const START = at(-2.6, 26), BESIDE = at(-.4, 24.6)
+const START = at(-2.6, 26), BESIDE = at(.2, 23.8)
 export const QUAY = at(-2, 14)
 const GHOST = 8, STUCK = 20
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -41,19 +41,26 @@ export const BEATS = Object.freeze([
   { id: 'only', line: iri("Those hands are the only light I've got for them."), min: 4 },
   { id: 'shelter', line: iri('Under the tram shelter. Someone small. Go gently.'), min: 4 },
   { id: 'pia', line: pia("I can't find our window. I only brought my tin."), min: 4, need: 'give',
-    spawn: [['frightened', PIA.x, PIA.z, 'Pia']] },
+    spawn: [['frightened', PIA.x, PIA.z, { look: 'child', act: 'tin' }]] },
   { id: 'warm', line: pia("It's warm. It stays if I don't breathe on it."), missed: pia("It's all right. I'll wait for the next one."), after: 'pia', min: 5 },
   { id: 'window', line: iri("Third floor. Look. That's the first one."), min: 5 },
   { id: 'ours', line: pia("That's ours. Mum will see it when she wakes."), missed: pia("That's ours. Is Mum awake?"), after: 'pia', min: 5 },
 ])
 
 export function createIntro({ crew, say, warm = false }) {
-  const spawnAll = beat => { for (const s of beat.spawn || []) crew.spawn(...s) }
+  // The man with the lamp stands 4.6 m in front of wherever you are, beside whoever already sits there.
+  const front = (pose, [type, x, z]) => {
+    const ux = QUAY.x - pose.x, uz = QUAY.z - pose.z, d = Math.hypot(ux, uz) || 1, others = crew.members?.() || []
+    const spot = [0, 1.3, -1.3].map(side => at(pose.x + (ux * 4.6 - uz * side) / d, pose.z + (uz * 4.6 + ux * side) / d))
+      .find(p => others.every(m => Math.hypot(m.x - p.x, m.z - p.z) > 1.1))
+    return [type, spot?.x ?? x, spot?.z ?? z]
+  }
+  const spawnAll = (beat, pose) => { for (const s of beat.spawn || []) crew.spawn(...beat.id === 'lamp' && pose ? front(pose, s) : s) }
   let i = -1, time, stuck, ready, alive, dim = 0, offerMouse = false, lit = false, told, spoke
   // What the player really did, so that no line says otherwise.
   const did = new Set()
 
-  function enter(next) {
+  function enter(next, pose) {
     i = next
     time = stuck = ready = spoke = 0
     alive = Infinity
@@ -62,7 +69,7 @@ export function createIntro({ crew, say, warm = false }) {
     if (!beat) return
     const line = beat.missed && !did.has(beat.after) ? beat.missed : warm && beat.mouse || beat.line
     if (line) say(line)
-    spawnAll(beat)
+    spawnAll(beat, pose)
     if (beat.id === 'warm') lit = true
   }
 
@@ -131,7 +138,7 @@ export function createIntro({ crew, say, warm = false }) {
         if (hit) spoke += dt
         if (hit && time >= beat.min && (!beat.need || spoke >= (beat.hold ?? .8))) {
           if (beat.id === 'prybars' || beat.id === 'lamp') (crew.calm || crew.reset).call(crew)
-          enter(i + 1)
+          enter(i + 1, ctx.pose)
           beat = BEATS[i]
           ghost = null
           done = false

@@ -29,7 +29,6 @@ const castOff = [
     ['Sil', 'Thought we’d get these in the ground this spring.', 'sil'],
     ['Sil', s => archiveBeat('ferry-entry', s), s => archiveFrame('ferry-entry', s)],
     ['Sil', 'Tip the trees for twenty more people. Or lash the tubs into a raft.'],
-    ['Mara', 'We’ve got one minute. Here comes the pull.', 'ferry-orchard'],
   ], [
     go('raft', 'Lash the tubs into a raft', 'promise', { set: { ferryLoad: 'raft' }, hint: 'Something that floats in the shallows.' }),
     go('seats', 'Tip the trees over the side', 'promise', { set: { ferryLoad: 'seats' }, hint: 'Twenty more places on deck.' }),
@@ -41,13 +40,12 @@ const castOff = [
       '0 | medium:sil | sil: touch-quince-fruit, warm, >tree',
       '1 | insert:quay | echo-ferry-receipt: the porter’s wrists are tied, a pink slip pinned to his coat. ; echo-ferry-living: the three fitters on the crane wear the tags Mara signed.',
       '2 | two:sil:mara | sil: hold-rope-and-look-at-the-rail, worry, >mara ; mara: hand-on-tub, grief, >sil | raft or places: two things for one deck',
-      '3 | wide:water | mara: brace-against-the-tubs, fear, >water ; sil: look-upstream, fear, >water | the undertow takes the deck',
+      'choice | wide:water | mara: brace-against-the-tubs, fear, >water ; sil: look-upstream, fear, >water | the undertow takes the deck',
       'choice | wide:water | the undertow rocks the deck',
     ],
   }),
 
   scene('promise', 5, 'Both hands', 'Sil’s boat · wheelhouse', '01:36', 'crossing', 'warm', [
-    ['Sil', s => hasRaft(s) ? 'Look at them. Eight little green heads bobbing behind us.' : hasSeats(s) ? 'Last fruit. Put it in your pocket. Don’t argue.' : 'Trees, rail and half the seats. You pulled me in by the belt.'],
     ['Sil', 'Water’ll be up to here. Once people are aboard, we don’t turn back.', 'sil'],
     ['Mara', 'You used to turn round if I lost a glove.', 'hands'],
     ['Sil', 'I still have it. Little red birds. I need you to say it, Mar.', 'hands'],
@@ -58,14 +56,13 @@ const castOff = [
     writing: ['GREASE-PENCIL LINE on the glass, level with the highest lamp'],
     stage: [
       '0 | cu:sil | sil: small-smile, warm, >mara',
-      '1 | insert:glass | sil: draw-line-on-window, worry, >glass',
-      '2 | cu:mara | mara: small-smile, warm, >sil',
-      '3 | two:sil:mara | sil: hold-out-both-hands-palm-up, grief, >mara | two promises in two hands',
+      '0 | insert:glass | sil: draw-line-on-window, worry, >glass',
+      '1 | cu:mara | mara: small-smile, warm, >sil',
+      '2 | two:sil:mara | sil: hold-out-both-hands-palm-up, grief, >mara | two promises in two hands',
     ],
   }),
 
   scene('landings', 5, 'Three calls', 'South channel', '01:39', 'ferry', 'tension', [
-    ['Sil', s => keepGoing(s) ? 'Good. Both hands on the wheel, then.' : 'That’s why I never let you steer at night.', 'sil'],
     ['Teo', 'Old baths calling. Footbridge is short of the hill. People are jumping.', 'teo'],
     ['Voss', 'The debt ship at Dock Nine is still full. Her tug’s gone.', 'spire'],
     ['Sil', s => s.flags.fleet ? 'Your little boats are behind the pier. They’ll follow our lamp.' : 'No one else out. Seventeen minutes, just us.', 'ferry'],
@@ -76,29 +73,25 @@ const castOff = [
   ], {
     writing: ['THREE BRASS TAGS rattle: BATHS, BRIDGE, DOCK 9'],
     stage: [
-      '1 | insert:radio | teo: speak-from-pump-house, fear, >radio',
-      '2 | insert:radio | voss: hold-microphone-in-tower, tired, >radio',
-      '3 | two:sil:mara | mara: hand-over-three-tags, nervous, >tags | one boat, three tags: she takes one',
+      '0 | insert:radio | teo: speak-from-pump-house, fear, >radio',
+      '1 | insert:radio | voss: hold-microphone-in-tower, tired, >radio',
+      '2 | two:sil:mara | mara: hand-over-three-tags, nervous, >tags | one boat, three tags: she takes one',
     ],
   }),
 
   scene('baths', 5, 'The floating ward', 'Old baths · infirmary', '01:45', 'ferry-baths', 'rain', [
-    ['Sil', 'Listen. Someone’s singing scales.', 'sil'],
     ['Porter', 'Twelve beds in the lift, halfway down the wall. Can you get under us?'],
     ['Teo', 'We laid Mum out on that ward. I remember the floor moving.', 'teo'],
-    ['Sil', 'Lift, roof or the floating ward. Which lot?', 'crossing'],
   ], [
     go('lift', 'Get under the stuck lift', 'lift', { hint: 'Twelve beds now. The roof and ward wait.' }),
     go('roof', 'Reach the people on the roof', 'roof', { hint: 'Children and patients. The lift waits.' }),
     go('ward', 'Tow the whole floating ward', 'ward', { hint: 'Everyone on it. The lift and roof wait.' }),
   ], { stage: [
-    '1 | medium:porter | porter: sing-scale-to-make-patients-laugh, warm, >patients',
-    '2 | cu:mara | mara: hold-radio-to-chest, grief, >ward',
-    '3 | wide:baths | roof patients wave white sheets; the ward barge tugs its chain',
+    '0 | medium:porter | porter: sing-scale-to-make-patients-laugh, warm, >patients',
+    '1 | cu:mara | mara: hold-radio-to-chest, grief, >ward',
   ] }),
 
   scene('bridge', 5, 'Six yards of water', 'The boat bridge', '01:45', 'ferry-thread', 'tension', [
-    ['Sil', 'Last two skiffs are gone. Four hundred people with nowhere to step.', 'sil'],
     ['Sil', 'We could put the boat in that hole. Walk them over to the hill.'],
     ['Mara', 'Or take them in at Customs. The parcel steps reach the water.'],
     ['Sil', s => s.flags.evacuated ? 'Or swing the whole bridge to the empty market.' : 'Or swing it to the market. Still full, mind.', 'market'],
@@ -108,16 +101,14 @@ const castOff = [
     go('arcade', 'Swing the bridge to the market', 'arcade'),
   ], { stage: [
     'open | wide:bridge | four hundred people crowd the chain of skiffs',
-    '1 | cu:sil | sil: mime-the-gap-with-both-hands, worry, >gap',
-    '2 | insert:steps | mara: point-at-grille-steps, think, >steps',
-    '3 | two:sil:mara | sil: squint-toward-market, worry, >market',
+    '0 | cu:sil | sil: mime-the-gap-with-both-hands, worry, >gap',
+    '1 | insert:steps | mara: point-at-grille-steps, think, >steps',
+    '2 | two:sil:mara | sil: squint-toward-market, worry, >market',
   ] }),
 
   scene('nine', 5, 'Room and board', 'Dock Nine · debt ship', '01:45', 'ferry-mercy', 'hush', [
-    ['Sil', 'My dad did two winters on her. Oranges through the laundry hatch.', 'sil'],
     ['Woman', 'A hundred and six of us, working off rent on our own family’s lights.', 'vault'],
     ['Keeper', 'Let them walk and their families get the debt. Plus interest.'],
-    ['Mara', 'Even if the ship goes down?', 'mara'],
     ['Keeper', 'In that case the account is closed.', 'ferry'],
   ], [
     go('account', 'Challenge the debts in person', 'account'),
@@ -127,9 +118,8 @@ const castOff = [
     writing: ['BOARD: DOCK NINE · PERSONS IN DEBT 106', 'WHITE GLOVES on every hand at the windows'],
     stage: [
       '0 | medium:sil | sil: hold-orange-shaped-hand, grief, >hatch',
-      '1 | insert:window | hands in white polishing gloves press the glass',
-      '2 | medium:keeper | keeper: tap-debt-book-with-pencil, neutral, >mara',
-      '3 | two:keeper:mara | mara: put-hand-on-book, anger, >keeper',
+      '0 | insert:window | hands in white polishing gloves press the glass',
+      '1 | medium:keeper | keeper: tap-debt-book-with-pencil, neutral, >mara',
     ],
   }),
 ];
@@ -137,7 +127,6 @@ const castOff = [
 const baths = [
   crisis('lift', 'The long note', 'Old baths · goods lift', '01:55', 'ferry-baths', 'machine', [
     ['Teo', 'I can lower the cage from here. It kills the lamps in my tunnel.', 'teo'],
-    ['Mara', 'Then you’d have to feel your way out. Twenty flights.', 'pump'],
     ['Teo', s => trustsTeo(s) ? 'Tell me where to put my feet. Stay on the line.' : 'You’ve left me in the dark once tonight. Not on your word.'],
     ['Sil', 'Or boost me through that hatch. The narrow beds come out first.', 'sil'],
   ], [
@@ -148,8 +137,7 @@ const baths = [
   ], { stage: [
     'open | wide:lift | the porter holds his top note; the cage hangs on the wall',
     '0 | insert:radio | teo: hand-on-cable-brake, worry, >radio',
-    '1 | cu:mara | mara: hold-radio, worry, >lift',
-    '3 | two:sil:mara | sil: hold-hands-up-to-be-lifted, warm, >mara',
+    '2 | two:sil:mara | sil: hold-hands-up-to-be-lifted, warm, >mara',
   ] }),
 
   end('count', 'Three hundred steps', 'Hill school · gymnasium', '05:11', 'dawn', 'warm', [
@@ -183,9 +171,6 @@ const baths = [
     ['Porter', s => keepGoing(s)
       ? 'Seven beds through. The eighth jammed. She stayed to turn it.'
       : 'You turned for her. She’s safe. The seventh bed went over.', 'ferry-baths'],
-    ['Porter', s => keepGoing(s)
-      ? 'She showed you both palms. You kept going. Here’s her coat.'
-      : 'She went back in the dinghy for it. Brought back an empty bed.', 'grief'],
     ['Mara', s => keepGoing(s) ? 'There’s a glove in the pocket. Little red birds.' : 'Come with me. We’ll tell the family together.'],
   ], {
     writing: ['SEVEN BEDS on the landing, the eighth place empty'],
@@ -193,8 +178,7 @@ const baths = [
       'open | insert:hatch | seven narrow beds come through; the eighth jams; Sil stays in the cage',
       '0 | medium:porter | porter: take-off-cap, grief, >mara',
       '1 | medium:porter | porter: count-beds, worry, >beds',
-      '2 | two:porter:mara | porter: hand-over-coat-or-point-at-dinghy, grief, >mara',
-      '3 | cu:mara | mara: find-glove-or-take-sils-hand, grief, >glove',
+      '2 | cu:mara | mara: find-glove-or-take-sils-hand, grief, >glove',
     ],
   }),
 
@@ -242,16 +226,14 @@ const baths = [
   }),
   end('roll', 'The names they answer to', 'Hill school · infant room', '07:30', 'dawn', 'hush', [
     ['Clerk', 'Your street’s under, the hill’s dry. Names, please. These labels are string.'],
-    ['Sil', 'That’s Pip. Both in blue are Cricket. Don’t you know anybody?', 'sil'],
     ['Mara', 'Forty on the other roof. I watched it fold up.', 'storm'],
     ['Clerk', 'Here. You keep the book, then.'],
   ], {
     writing: ['FLOUR-SACK LABELS on children’s feet', 'REGISTER BOOK passed to Sil'],
     stage: [
       'open | wide:room | children play in flour sacks, warm feet sticking out',
-      '1 | medium:sil | sil: point-at-children, warm, >children',
-      '2 | cu:mara | mara: look-out-at-the-bare-roof, grief, >window',
-      '3 | two:clerk:sil | clerk: give-book, tired, >sil',
+      '1 | cu:mara | mara: look-out-at-the-bare-roof, grief, >window',
+      '2 | two:clerk:sil | clerk: give-book, tired, >sil',
     ],
   }),
 
@@ -343,7 +325,6 @@ const bridge = [
     ],
   }),
   end('following', 'The turn', 'South channel · mudflats', '05:06', 'storm', 'grief', [
-    ['Mara', 'Our street’s under, and the hill’s dry. The hearing’s up there.'],
     ['Sil', 'No. You throw, I’ll hold. ... You missed, love.'],
     ['Mara', s => keepGoing(s) ? 'You made me promise. Then you turned round.' : 'I said I’d turn for you. You did it first.'],
     ['Sil', 'I know.', 'sil'],
@@ -351,9 +332,8 @@ const bridge = [
     writing: ['TWO FERRY PAPERS surrendered on the hearing table'],
     stage: [
       'open | wide:channel | under water the engine changes pitch; Sil is turning the boat; the bridge comes apart behind',
-      '0 | cu:mara | mara: hold-the-papers, grief, >sil',
-      '1 | cu:sil | sil: swing-the-wheel-hard, fear, >mara',
-      '2 | two:sil:mara | sil: carry-mara-on-her-back, grief, >courthouse ; mara: cling, grief, >sil',
+      '0 | cu:sil | sil: swing-the-wheel-hard, fear, >mara',
+      '1 | two:sil:mara | sil: carry-mara-on-her-back, grief, >courthouse ; mara: cling, grief, >sil',
     ],
   }),
   end('keel', 'A permanent address', 'The boat bridge · number one', '06:45', 'dawn', 'hush', [
@@ -501,7 +481,6 @@ const mercy = [
   }),
 
   end('margin', 'A line in red', 'Debt ship · gangway', '04:34', 'light', 'warm', [
-    ['Keeper', 'Countersigned by the city. That’s her mark. One line through the lot.'],
     ['Teo', 'Street’s gone, hill’s dry. Did you see what she wrote in the margin?', 'teo'],
     ['Mara', 'Our shoe sizes. One foot much bigger than the other.', 'ferry-mercy'],
     ['Teo', 'Make them print that bit too.'],
@@ -510,7 +489,7 @@ const mercy = [
     stage: [
       'open | wide:gangway | a hundred and six white gloves on the rail wave to families',
       '0 | insert:pencil | keeper: draw-red-line-through-column, neutral, >book',
-      '1 | two:teo:mara | teo: point-at-margin, grief, >notebook',
+      '0 | two:teo:mara | teo: point-at-margin, grief, >notebook',
     ],
   }),
   end('stay', 'Until morning', 'Dock Nine · pay window', '06:01', 'dawn', 'hush', [
@@ -527,7 +506,6 @@ const mercy = [
   }),
   end('deed', 'Sixty-three fares', 'Dock Nine · ferry berth', '05:55', 'grief', 'grief', [
     ['Woman', 'Your street’s under. The hill’s dry.', 'ferry-mercy'],
-    ['Woman', 'He was short by a stamp. There’s twenty of us on the keel.', 'ferry-mercy'],
     ['Sil', 'Put him ashore with the rest. Quick, before he misses his boat.', 'sil'],
     ['Mara', 'You stole your own boat.'],
     ['Sil', 'Under a new name, for good. Get on.'],
@@ -536,16 +514,13 @@ const mercy = [
     stage: [
       'open | wide:hull | the ship rolls against the quay; twenty reach the upturned keel',
       '0 | medium:woman | woman: point-at-the-street, grief, >mara',
-      '1 | medium:woman | woman: count-heads, fear, >water',
-      '2 | medium:sil | sil: throw-line-grinning, warm, >mara',
-      '3 | two:sil:mara | mara: catch-line, warm, >sil',
+      '1 | medium:sil | sil: throw-line-grinning, warm, >mara',
+      '2 | two:sil:mara | mara: catch-line, warm, >sil',
     ],
   }),
 
   crisis('order', 'All stations', 'Debt ship · radio room', '01:55', 'radio', 'tension', [
     ['Voss', 'The mooring order has my seal. Revoke it here and every ship goes.', 'ines'],
-    ['Mara', 'How many ships?'],
-    ['Voss', s => trustsInes(s) ? 'Eleven. I can live with that. You’ll answer for me after.' : 'Eleven. I can’t put eleven ships on your conscience.'],
     ['Sil', 'Or borrow her call sign. Free just this one. Your voice on tape.', 'sil'],
   ], [
     ...fork(trustsInes,
@@ -557,12 +532,11 @@ const mercy = [
     stage: [
       'open | insert:spoon | operator: wedge-switch-with-teaspoon, nervous, >mara',
       '0 | insert:radio | voss: hold-microphone, worry, >mara',
-      '3 | two:sil:mara | sil: offer-handset, worry, >mara',
+      '1 | two:sil:mara | sil: offer-handset, worry, >mara',
     ],
   }),
 
   end('eleven', 'The white fleet', 'Off the city', '07:16', 'dawn', 'dawn', [
-    ['Mara', 'Our street’s under. The hill’s dry. Listen to her now.'],
     ['Voss', 'I release you from your moorings. I release you from your debts.', 'ines'],
     ['Voss', 'I wish I’d known, the first time, how little breath it takes.'],
     ['Mara', 'They’re calling Mum’s name. Stand up with me.'],
@@ -571,8 +545,8 @@ const mercy = [
     stage: [
       'open | wide:harbour | ship after ship rings off; decks heavy with survivors',
       '0 | cu:mara | mara: listen, grief, >voss',
-      '1 | medium:voss | voss: speak-into-microphone, grief, >mara',
-      '3 | two:voss:mara | voss: stand, grief, >mara ; mara: stand, grief, >voss | at two tables, both rise',
+      '0 | medium:voss | voss: speak-into-microphone, grief, >mara',
+      '2 | two:voss:mara | voss: stand, grief, >mara ; mara: stand, grief, >voss | at two tables, both rise',
     ],
   }),
   end('spoon', 'Dead air', 'Debt ship · boat deck', '03:20', 'storm', 'grief', [

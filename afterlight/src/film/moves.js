@@ -55,7 +55,6 @@ const DEBT_HATCH = () => move(still([1.5, 1.35, -5.4], [3.0, 1.15, -7.85]), stil
 const DEBT_SIL = () => move(still([-1.05, 1.6, 2.35], [.6, 1.57, -.35]), still([-.9, 1.6, 2.4], [.6, 1.57, -.35]), 10, 9, {through:true});
 // The boat road, always over whoever speaks: their three-quarter face at the left, the chain of lamps curving away to the moon.
 const OVER_SIL = () => move(still([1.25, 1.68, 1.65], [.05, .72, -8]), still([1.15, 1.66, 1.45], [.05, .72, -8]), 24, 10, {hide:['mara', 'teo', 'ines'], turn:{sil:-.8}});
-const OVER_TEO = () => move(still([-.85, 1.7, 1.4], [.1, .72, -8]), still([-.9, 1.68, 1.2], [.1, .72, -8]), 24, 10, {hide:['mara', 'sil', 'ines'], turn:{teo:-.7}});
 const OVER_MARA = () => move(still([.05, 1.68, 1.8], [.3, .72, -8]), still([0, 1.66, 1.6], [.3, .72, -8]), 24, 10, {hide:['sil', 'teo', 'ines'], turn:{mara:-.7}});
 
 export const moves = {
@@ -66,15 +65,15 @@ export const moves = {
     open:ward(still([.5, 1.3, .8], [.14, .77, .22]), still([.44, 1.22, .72], [.14, .77, .22]), 15, {hide:WARD_CAST}),
     0:W_A(), 1:W_BACK(), 2:W_B()},
   'pump-first':{open:W_DOWN(), 0:W_CAGE(), 1:W_CAGE(), 2:W_HANDS()},
-  'spire-triage':{open:W_A(), 0:W_B(), 1:W_BACK(), 2:W_A(),
-    3:ward(still([.5, 1.3, .75], [.2, .75, .15]), still([.44, 1.22, .68], [.2, .75, .15]), 16, {hide:WARD_CAST})},
+  'spire-triage':{open:W_A(), 0:W_B(), 1:W_BACK(),
+    2:ward(still([.5, 1.3, .75], [.2, .75, .15]), still([.44, 1.22, .68], [.2, .75, .15]), 16, {hide:WARD_CAST})},
   'spire-seconds':{open:W_DOWN(), 0:W_A(), 1:W_B(),
     2:ward(still([.75, 1.15, .85], [.28, .86, .14]), still([.68, 1.12, .78], [.28, .86, .14]), 18, {hide:WARD_CAST})},
   'ferry-orchard':{0:W_A(), 1:W_BACK()},
   'ferry-count':{2:W_B()},
-  'pump-span':{0:OVER_SIL(), 2:OVER_SIL()}, 'pump-tow':{0:OVER_SIL(), 1:OVER_TEO(), 2:OVER_SIL()}, 'ferry-bridge':{open:OVER_SIL(), 2:OVER_MARA()},
+  'pump-span':{0:OVER_SIL()}, 'pump-tow':{0:OVER_SIL(), 1:OVER_SIL()}, 'ferry-bridge':{open:OVER_SIL(), 1:OVER_MARA()},
   // the signal tower: from above her shoulder, the red lamp and the mic, the whole port in streets below
-  'spire-bridge':{open:TOWER()}, 'spire-jack':{3:TOWER()},
+  'spire-bridge':{open:TOWER()},
   'spire-bells':{0:TOWER()},
   // down the aisle, dead centre
   archive:{open:move(still([-.2, 1.5, 1.7], [-.2, 1.5, -12]), still([-.2, 1.5, .9], [-.2, 1.5, -12]), 34, 9)},
@@ -88,13 +87,10 @@ export const moves = {
   uniform:{1:WH_ROOM(1)},
   answer:{0:WH_HELM(1)},
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},
-  'ferry-promise':{1:WH_OUT(), 2:WH_OUT(), 3:WH_OUT()},
+  'ferry-promise':{0:WH_OUT(), 1:WH_OUT(), 2:WH_OUT()},
   'ferry-nine':{0:DEBT_HULL()}, 'ferry-margin':{open:DEBT_HULL()}, 'ferry-deed':{open:DEBT_HULL()}, 'ferry-hatch':{open:DEBT_HATCH(), 0:DEBT_SIL()},
   // the night market (hill stairs cameras belong to the stairs builder: add lines inside these objects, not a second key)
-  stairs:{
-    // she and Sil come to the gate; seen from the stair side, the chain across in front of them
-    choice:move(still([.02, 1.3, -5.15], [0, 1.3, -2.85]), still([.02, 1.3, -4.95], [0, 1.32, -2.85]), 24, 9, {hold:true, hide:['watchman'], stand:{mara:[.36, -2.85, -1.25], sil:[-.36, -2.85, 1.25]}}),
-  },
+  stairs:{},
   // the girl, at a child's height; not bare: she speaks, so the face light stays on her
   rush:{
     // up the flight itself, from the open gate: backs and lanterns climbing into the flood
@@ -122,8 +118,7 @@ export const about = {
   recording:{3:{hold:true}, 4:{hold:true}},
   'spire-needle':{0:not('ines'), choice:'ines'},
   'spire-case':{1:not('ines')},
-  'spire-pledge':{1:not('ines')},
-  'advance-tag':{4:not('ines')},
+  'advance-tag':{2:not('ines')},
   little:{2:'teo'},
   'pump-breath':{1:not('teo'), 2:'teo', 3:not('teo'), choice:'teo'},
   'pump-blue':{0:'teo'},

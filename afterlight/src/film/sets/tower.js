@@ -321,7 +321,7 @@ export default async function tower(kit) {
     background: new T.Color(0x0d141c),
     exposure: 1.15,
     envIntensity: .18,
-    rig: { key: .05, rim: .3, look: .1 }, // the film's own warm lights stay low: the lamp is red
+    rig: { key: .05, rim: .3, look: .1, face: 1.45 }, // the film's own warm lights stay low: the lamp is red; the face's key is up
     envAt: [0, 1.6, .3],
     mirrors: [],
     hide: [water, rain, glazing],

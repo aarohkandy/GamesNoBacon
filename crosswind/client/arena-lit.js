@@ -20,8 +20,8 @@ export const doors = [
 // Lamp-washed wall: the foot of its middle on the face, the way out, width and height. The quay wall
 // is what the first look from the south start meets; the others carry on round the doors.
 export const walls = [
-  { x: -1.35, z: 8, nx: 0, nz: 1, w: 5.7, h: 2.72, lamps: [-.9, 1.1], times: 3 },
-  { x: -2.35, z: 9.2, nx: 0, nz: 1, w: 3.7, h: .68, times: 3 },
+  { x: -1.35, z: 8, nx: 0, nz: 1, w: 5.7, h: 2.72, lamps: [-.9, 1.1] },
+  { x: -2.35, z: 9.2, nx: 0, nz: 1, w: 3.7, h: .68 },
   { x: -.6, z: -21, nx: 0, nz: 1, w: 10, h: 2.95 },
   { x: -3.6, z: -10.9, nx: 1, nz: 0, w: 10.4, h: 3.6 }
 ]
@@ -152,8 +152,8 @@ export function litPlaces() {
   // level: 0 by day, 1 in a night row. Colours only, so nothing is compiled.
   const level = value => {
     inside.color.setScalar(.06 + value * 1.05)
-    floor.color.setRGB(value * 1, value * .55, value * .2)
-    stone.color.setRGB(value * 1, value * .6, value * .26)
+    floor.color.setRGB(value * .95, value * .58, value * .26)
+    stone.color.setRGB(value * .92, value * .64, value * .36)
   }
   level(0)
   group.userData = { level }

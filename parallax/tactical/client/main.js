@@ -177,7 +177,7 @@ async function startStory(opts) {
         update: (dt, now) => live.update(dt, now), fill: hand => live.fill?.(hand), join: on => live.join?.(on),
         get calibration() { return live.calibration }
       },
-      camera: opts.camera, say: ui.say, note: ui.note, talking: ui.talking,
+      camera: opts.camera, say: ui.say, hush: ui.hush, note: ui.note, talking: ui.talking,
       // Reduced motion (or reduced flashes): no kick, no hit-stop, no held breath.
       still: () => calmMotion.matches || !!ui.settings.reduceFlashes,
       onReload(place) {

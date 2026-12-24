@@ -54,9 +54,9 @@ function profiles(entries, state) {
     bio: reached('recording', 2)
       ? 'I heard her tell Voss her children were down there.'
       : reached('notebook', 2) ? 'She had orders to open the gate on our street. On the paper, her name is under the director’s.'
-      : reached('rent', 2) ? 'Voss says she signed Mum’s order herself, nine years ago.'
+      : reached('rent') ? 'Voss says she signed Mum’s order herself, nine years ago.'
         : 'Every light holds the last ninety seconds of a life. How long will it take to give her back?',
-    note: reached('backhand', 4) ? 'Voss voided a receipt I never signed. For eight years they said I’d already taken Mum home.'
+    note: reached('backhand') ? 'Voss voided a receipt I never signed. For eight years they said I’d already taken Mum home.'
       : flags.light === 'sealed' ? 'On Sil’s boat I kept my promise to Teo. I left her light sealed.'
       : flags.light === 'played' ? 'I broke the seal on Sil’s boat. That first play spent the charge.'
       : 'The city was allowed one year. It has been nine.',
@@ -67,7 +67,7 @@ function profiles(entries, state) {
       : 'He was eighteen when we lost Mum. We agreed we’d listen to her light together.',
     note: flags.teoCarries === true ? 'I put her light in his hands. He’s carried enough of the rest by himself.'
       : flags.teoCarries === false ? 'I kept her close. I’m still making decisions for both of us.'
-      : reached('advance-tag', 5) ? 'I signed the back of his tag. For once it was his choice whether to stay at the pumps.'
+      : reached('advance-tag', 3) ? 'I signed the back of his tag. For once it was his choice whether to stay at the pumps.'
       : reached('advance-tag') ? 'His name was on an intake hook. I’d just been speaking to him.'
       : reached('truth') ? 'It took me nine years to tell him I’d had my doubts about Mum.'
       : reached('silence') ? 'He wanted an answer. I gave him his shift back.'
@@ -75,17 +75,15 @@ function profiles(entries, state) {
   });
   if (reached('archive') || reached('rent')) cast.push({
     key: 'ines', name: 'Director Voss', role: 'Runs the city', caption: 'Her office',
-    bio: reached('number', 3) ? 'She can name the number we lost. Six hundred and eleven. She says the plaque is wrong.'
+    bio: reached('number', 2) ? 'She can name the number we lost. Six hundred and eleven. She says the plaque is wrong.'
       : reached('name', 3) ? 'Mum used to sleep on her sofa after a double shift. I never knew.'
-      : reached('rent', 2) ? 'She signed both orders, nine years ago and tonight.'
-      : reached('rent') ? 'She knows exactly what these lights are worth to the city.'
+      : reached('rent') ? 'She signed both orders, nine years ago and tonight.'
       : 'She saw me coming before I could see her.',
     note: flags.key === true ? 'I signed for her authority key. My name belongs beside hers now.'
       : flags.key === false ? 'I left the key with her. This time she can keep the responsibility, too.'
       : reached('sixpence', 2) ? 'She found ten pounds for Nell. It took eight years.'
-      : reached('backhand', 4) ? 'She voided my receipt. A whole drawer of pink slips was waiting behind it.'
-      : reached('advance-tag', 2) ? 'She had tags ready for the men she expected to lose tonight.'
-      : reached('rent') ? 'She looks at a row of lights and sees the maternity ward.'
+      : reached('backhand') ? 'She voided my receipt. A whole drawer of pink slips was waiting behind it.'
+      : reached('advance-tag') ? 'She had tags ready for the men she expected to lose tonight.'
       : 'She told me to come straight to her office.',
   });
   return cast;
@@ -129,21 +127,15 @@ function fieldRecord(entries, flags) {
       ? 'I went straight to the office. The shelf tags stayed where they were.'
       : lines.length >= 3 ? 'A few minutes among the shelves before I had to face the director.'
       : 'My post key opened the service door. The air inside smelled of hot pennies.');
-    if (id === 'advance-tag') add('Teo’s intake tag', lines.length >= 5
+    if (id === 'advance-tag') add('Teo’s intake tag', lines.length >= 3
       ? 'I signed all twelve tags. The fitters had permission to leave the pumps.'
-      : lines.length >= 2 ? 'The city had already made tags for the men it expected to lose tonight.'
-      : 'My brother’s name was on the hook. I’d just heard his voice on the telephone.');
-    if (id === 'sixpence') add('Nell Ward’s account', lines.length >= 4
+      : 'The city had already made tags for the men it expected to lose tonight.');
+    if (id === 'sixpence') add('Nell Ward’s account', lines.length >= 3
       ? 'Ten pounds in an envelope for Nell. Voss promised the balance on Monday.'
       : lines.length >= 2 ? 'Voss offered ten pounds now and the rest on Monday.'
       : 'Nell has fed the staff every Friday for eight years to get her husband’s light back.');
-    if (id === 'backhand') add('Forged receipt', lines.length >= 4
-      ? 'Voss wrote “void” across the slip. The drawer was full of others just like it.'
-      : lines.length >= 2 ? 'The last courier signed my name. Each light he couldn’t deliver came out of his wages.'
-      : 'My name on a receipt from eight years ago. I never signed for Mum’s light.');
-    if (id === 'rent') add('Municipal vault', lines.length >= 2
-      ? 'Voss signed the order nine years ago, and she signed tonight’s.'
-      : 'Every lantern down there runs something. One row heats the maternity ward.');
+    if (id === 'backhand') add('Forged receipt', 'The last courier signed my name, so the light would not come out of his pay. Voss wrote “void” across the slip.');
+    if (id === 'rent') add('Municipal vault', 'Voss signed the order nine years ago, and she signed tonight’s.');
     if (id === 'authority' && action) add('Authority key', flags.key
       ? 'Signed out to Mara Venn. The city will hold me to the orders I give.'
       : 'Left with Director Voss. I’ll have to ask people to listen.');

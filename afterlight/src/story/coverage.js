@@ -5,18 +5,16 @@ export const coverage = {
   little: {1:'mara-phone'},
   truth: {1:'mara-phone'},
   silence: {0:'teo-phone',1:'mara-phone'},
-  rent: {1:'ines-office'},
+  rent: {0:'ines-office'},
   name: {0:'ines-office',1:'mara-office'},
-  number: {2:'ines-office'},
-  authority: {2:'ines-office'},
-  refusal: {1:'ines-office'},
-  signature: {2:'mara-office'},
+  number: {1:'ines-office'},
+  signature: {1:'mara-office'},
   switch: {0:'teo-phone'},
   rush: {1:'sil-rescue'},
   line: {1:'sil-rescue'},
   cables: {1:'sil-helm'},
-  'spire-orders': {3:'teo-phone'},
-  'ferry-landings': {1:'teo-phone'},
+  'spire-orders': {1:'teo-phone'},
+  'ferry-landings': {0:'teo-phone'},
 };
 
 export function frameScene(scene) {

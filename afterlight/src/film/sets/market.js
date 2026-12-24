@@ -198,7 +198,7 @@ export default async function market(kit) {
   // Houses: the hill behind the stairs, the street wall on the left, a row behind the camera.
   wall(batch, r, [-.5, 0, -10.6], 0, 12, 8.2, 'plaster', 0xa9b0a8, .5);
   wall(batch, r, [-6.45, 0, -2.5], PI / 2, 15, 6.4, 'brick', 0xd8ccc4);
-  wall(batch, r, [-1, 0, 9.5], PI, 14, 6, 'brick', 0xb8aca4);
+  wall(batch, r, [-1, 0, 9.5], PI, 14, 6, 'brick', 0xb8aca4, .5);
 
   // The slip's fish hoist: post, jib over the water, pedal wheel, hook and net.
   const hx = EDGE - .5, hz = -2.9;
@@ -221,6 +221,10 @@ export default async function market(kit) {
   const HEAD = [.25, 4.05, -10.25];
   const lamps = [[-1.7, 3.1, 1.35], stallLamps[2], [1.25, 2.85, -2.75], HEAD, stallLamps[0], stallLamps[1], stallLamps[3], [EDGE - .5, 3.05, -2.75]];
   lamps.forEach((at, i) => { if (i === 0 || i === 2 || i === 7) lantern(batch, at, i < 4 ? .45 : .3, i === 0 ? .2 : .46); });
+  // The pictures of Mara and Sil look across at the street wall and the row opposite: a few lanterns burn along
+  // both, so a face has a lit wall behind it, not a black sheet (pools only: no light added).
+  const ALONG = [[-4.6, 2.5, 8.7], [-1.6, 2.9, 8.7], [1.4, 2.5, 8.7], [4.4, 2.9, 8.7], [-5.9, 2.6, -1.6], [-5.9, 2.6, 2.4]];
+  for (const at of ALONG) lantern(batch, at, .45, .3);
   for (const [from, to] of STRINGS) for (const [x, y, z] of /** @type {number[][]} */ ([from, to])) batch.add('timber', cyl(.022, .03, y, 6), { p: [x, y / 2, z] });
   rod(batch, 'iron', [1.25, 0, -2.75 - 1], [1.25, 3.2, -3.75], .03);
   rod(batch, 'iron', [1.25, 3.2, -3.75], [1.25, 3.2, -2.75], .022);
@@ -267,6 +271,7 @@ export default async function market(kit) {
   const pools = [
     ...[4, 5, 6].map(i => ({ p: lamps[i], power: 5.5, reach: 3.4 })),
     { p: lamps[7], power: 5, reach: 4 },
+    ...ALONG.map(p => ({ p, power: 6, reach: 4.2 })),
     ...bulbs.slice(0, 64).filter((_, i) => i % 3 === 1).map(([x, y, z]) => ({ p: [x, y, z], power: .55, reach: 2.6 })),
   ];
   const lampSet = L.lampUniforms(practicals);

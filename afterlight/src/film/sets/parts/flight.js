@@ -46,7 +46,7 @@ export function createFlight(kit, group, { head, aim, time }) {
     fragmentShader: `varying float vAcross, vAlong; varying vec3 vAt; uniform float time; uniform vec3 tone;
       void main(){
         float core = exp(-vAcross * vAcross * 5.);
-        float fade = pow(1. - vAlong, 1.5) * smoothstep(0., .05, vAlong);
+        float fade = pow(max(1. - vAlong, 0.), 1.5) * smoothstep(0., .05, vAlong); // MSAA can carry vAlong past 1: NaN, drawn black
         float drift = .8 + .2 * sin(vAt.x * 5. + vAt.y * 3. - time * .9) * sin(vAt.z * 4. + vAt.x * 2. + time * .6);
         gl_FragColor = vec4(tone * core * fade * drift * .17, 1.);
         #include <tonemapping_fragment>

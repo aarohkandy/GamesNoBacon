@@ -135,7 +135,9 @@ export function configureCapeLighting(scene, overlay, key, _hemi, renderer) {
       extra = night.lamps.length
       grid.fill([...lanterns, ...night.lamps])
     }
-    for (let i = 0; i < lanterns.length; i++) grid.level(i, level)
+    // The north arch's own lamp burns low at night: it lit the faces of the men under it to the
+    // brightness of the open doors behind them (arena-lit.js).
+    for (let i = 0; i < lanterns.length; i++) grid.level(i, Math.abs(lanterns[i].x + .25) < 1 && Math.abs(lanterns[i].z + 13.2) < 1 ? level * .2 : level)
     night.lamps.forEach((l, i) => grid.level(lanterns.length + i,
       l.night && l.night !== night.key ? 0 : night.levels[l.mark] ?? 1))
   }

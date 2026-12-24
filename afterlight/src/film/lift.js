@@ -1,4 +1,4 @@
-// The desk's own key (sets/office.js), taken by your own hand (moments.js 'authority:3'): one key, never a copy.
+// The desk's own key (sets/office.js), taken by your own hand (moments.js 'authority:1'): one key, never a copy.
 // The hand comes in, pinches the end of the shank and takes it up off the desk; let go and it goes back.
 import * as T from 'three';
 

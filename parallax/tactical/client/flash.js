@@ -282,7 +282,7 @@ export function createFlash(scene, overlay) {
   const dir = new THREE.Vector3(), from = new THREE.Vector3(), at = new THREE.Vector3(), aside = new THREE.Vector3()
   const mouth = new THREE.Vector3(), tone = new THREE.Color(), palm = new THREE.Vector3()
   let exposure = 0, dimmed = 0
-  let guarding = false, struckPalm = 0, drawn = 0, lockK = 0, lockHand = 1
+  let guarding = false, struckPalm = 0, slam = false, drawn = 0, lockK = 0, lockHand = 1
   let age = 9, level = 0, full = false, own = false, burn = 0, burnAt = -1, lastShadow = 0
   // Draw the invisible things once, so the first shot compiles nothing.
   let warm = 2
@@ -414,7 +414,7 @@ export function createFlash(scene, overlay) {
     // A lance is a flash first: everything in front for a tenth of a second, then the light draws into the beam.
     if (shape === KINDS.lance && alive) spot.angle = reduced ? .6 : THREE.MathUtils.lerp(.55, shape.angle, THREE.MathUtils.smoothstep(age, .13, .3))
     const lit = own && alive && !reduced ? street : 0
-    spot.intensity = alive ? shape.peak * gain * (1 - .55 * lit) : 0
+    spot.intensity = alive ? shape.peak * gain * (1 - .65 * lit) : 0
     if (alive && own && age > 0 && age < .3 && !reduced) {
       swing(camera)
       cookie.draw(.35 + .65 * THREE.MathUtils.smoothstep(age, 0, .24), hands, brightness)
@@ -423,7 +423,14 @@ export function createFlash(scene, overlay) {
     // The raised palm: the same lamp, burning steadily just beyond the hand. The fingers' shadows lie on whatever
     // stands in front, whoever comes throws a shadow away from you, and a lamp broken on it flares.
     ember.guard = THREE.MathUtils.clamp(ember.guard + dt / (guarding ? .14 : -.2), 0, 1)
-    struckPalm = Math.max(0, struckPalm - dt / .35)
+    struckPalm = Math.max(0, struckPalm - dt / .6)
+    if (slam) {
+      // the lamp breaks in front of the two palms, where it was going
+      slam = false
+      camera.getWorldDirection(at)
+      camera.getWorldPosition(eye).addScaledVector(at, .62).y -= .1
+      impact.blocked(eye, at)
+    }
     // Lock and go: what leaves the resting palm already finds the one it is about to strike, through the fingers,
     // and is brightest on them just before it goes.
     const locking = Math.max(ember.lock[0], ember.lock[1])
@@ -496,7 +503,7 @@ export function createFlash(scene, overlay) {
       spill.color.setRGB(1, .6, .27)
       spill.distance = shape.slow ? 12 : 10
       spill.decay = 1.6
-      const power = (since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / (shape.slow ? .3 : .14))) * (1 + (since < 0 && !shape.slow ? 1.2 : 0) * lit)
+      const power = (since < 0 ? (shape.slow ? 34 : 24) * Math.min(1, .3 + carrier.t / .15) : 34 * Math.exp(-since / (shape.slow ? .3 : .14))) * (1 + (since < 0 && !shape.slow ? 2.2 : 0) * lit)
       spill.intensity = Math.max(spill.intensity, power * (full ? 1 : .35) * (reduced ? .4 : 1))
     }
 
@@ -523,8 +530,10 @@ export function createFlash(scene, overlay) {
     core.visible = !bright && fist > .02 && (ember.charge > 0 || ember.hang > 0)
     if (!bright && ember.guard > fist) { // from the far side of the hand: its edges glow, its back stays dark
       glow.position.copy(ember.palm[0])
+      // struck, it sits between the two hands and both catch it
+      if (struckPalm > 0) glow.position.lerp(ember.palm[1], .5)
       glow.position.z -= .05
-      glow.intensity = ember.guard * (.012 + .05 * struckPalm)
+      glow.intensity = ember.guard * (.012 + .2 * struckPalm * struckPalm)
     }
 
     ember.flash = own ? level : 0
@@ -609,7 +618,7 @@ export function createFlash(scene, overlay) {
         const flicker = gutter * (.3 + .12 * Math.sin(gutter * 41) * Math.sin(gutter * 17))
         // (down in a sixteenth of a second as it leaves, back by the time it has died)
         const under = own && full && !reduced && !shape.slow ? street * THREE.MathUtils.smoothstep(age, 0, .06) * (1 - THREE.MathUtils.smoothstep(age, .55, 1.1)) : 0
-        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker) * (1 - .42 * under)
+        renderer.toneMappingExposure = dimmed = exposure * (1 - .4 * dark - flicker) * (1 - .45 * under)
       }
       // The sodium rim gives way as the hand fills with light, and the flash leaves the hands in silhouette.
       if (key) key.intensity = (2.2 - 1.4 * Math.max(gathered(charge), ember.boost)) * (1 - .3 * ember.flash)
@@ -622,7 +631,7 @@ export function createFlash(scene, overlay) {
     shield(on) { guarding = !!on },
     blocked() {
       struckPalm = 1
-      impact.blocked(eye.copy(from).addScaledVector(dir, .25), dir)
+      slam = true
     },
     caught(at) { impact.caught(eye.set(at.x, at.y, at.z)) },
     gutter(seconds = 1) { gutter = Math.min(1, Math.max(gutter, seconds)) },
@@ -638,7 +647,7 @@ export function createFlash(scene, overlay) {
       aimed = []
       carrier = null
       ember.charge = ember.flash = ember.hang = ember.still = ember.boost = ember.tape = ember.guard = struckPalm = 0
-      guarding = false
+      guarding = slam = false
       lockK = 0
       ember.lock.fill(0)
       ember.kick.fill(0)

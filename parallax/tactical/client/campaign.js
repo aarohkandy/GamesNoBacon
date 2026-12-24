@@ -5,7 +5,7 @@ import { makeLantern } from './lamps.js'
 import { activateMap, mapId } from '../shared/arena.js'
 import { botRoute } from '../shared/bots.js'
 import { clearPath } from '../shared/physics.js'
-import { createIntro, PIA, QUAY } from './intro.js'
+import { BEATS, createIntro, PIA, QUAY } from './intro.js'
 import { TIERS } from './light-events.js'
 import { actOf, createHelpLamp, createRings, GO_AT, HELP_AT, HELP_DARK, HELP_LIT, words } from './hand-help.js'
 import { personSeen } from './camera-light.js'
@@ -169,7 +169,7 @@ export function routeLegs(place) {
 export function createCampaign({ places, storage, source, crew, flash, camera = false, say = _line => {}, sound = /** @type {any} */ ({}), onReload = _place => {}, onDone = _closed => {},
   scene = /** @type {any} */ (null), still = () => false, photos = createPhotos(typeof document === 'undefined' ? storage : localStorage),
   // Score feedback has its own place on screen, never where people's words stand; `talking` is true while a line is up.
-  note = /** @type {(text: string) => void} */ (text => say({ who: '', text })), talking = () => false }) {
+  note = /** @type {(text: string) => void} */ (text => say({ who: '', text })), talking = () => false, hush = /** @type {(line: any) => void} */ (_line => {}) }) {
   const save = loadSave(storage)
   // A night already brought home starts again; the windows stay lit.
   const again = save.place > places.length
@@ -449,11 +449,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
 
   function lesson(dt, events, light) {
     const s = intro.update(dt, { events, light, pose, alive: count(crew.alive()) })
-    asked = s.ask
+    // The man with the lamp: you stop, turn to him, and nothing is asked until he is in front of you.
+    const by = s.beat === 'lamp' ? (crew.members?.() || []).find(m => m.kind === 'thrower' && m.state !== 'stopped') : null
     if (s.at !== goal) {
       goal = s.at
       path = botRoute(body, goal)
     }
+    if (by) path = []
     const near = s.beat === 'bike' && stoppedOne(fallen)
     // Afterwards walk back to where the lesson wants you.
     if (near) {
@@ -471,8 +473,18 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       say(iri('See that window? Somebody woke up because of you.'))
     }
     const up = windowAt && (s.beat === 'window' || s.beat === 'ours')
-    turn(dt, near || path[0] || (up ? windowAt : s.look))
-    const tilt = near ? down(near) : up ? Math.min(.42, Math.atan2(windowAt.y - EYE, Math.hypot(windowAt.x - body.x, windowAt.z - body.z))) * .8 : 0
+    // (walking back, your eyes stay on what you came for: never a turn onto an empty street)
+    turn(dt, by || near || (up ? windowAt : s.look), by ? TURN * 2 : TURN)
+    if (by && Math.abs(angle(heading(body, by) - pose.yaw)) > .2) s.ask = s.ghost = null
+    asked = s.ask
+    // What was said about the two you walked up to goes once they are out of your view.
+    if (s.beat === 'lamp' || s.beat !== 'bike' && !(crew.members?.() || []).some(m => m.state === 'stopped' && Math.abs(angle(heading(body, m) - pose.yaw)) < .8)) {
+      const about = BEATS.find(b => b.id === 'bike')
+      hush(about.line)
+      hush(about.missed)
+    }
+    // (she sits low and near: you look down to her)
+    const tilt = near ? down(near) : up ? Math.min(.42, Math.atan2(windowAt.y - EYE, Math.hypot(windowAt.x - body.x, windowAt.z - body.z))) * .8 : s.look === PIA ? -.27 : 0
     pose.pitch += (tilt - pose.pitch) * Math.min(1, dt * 1.6)
     step(dt, (camera ? 1.25 : 1) * s.slow)
     if (s.offerMouse && camera && !offered) {
@@ -1353,8 +1365,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (phase === 'lamp') return lampFrame(dt, events, light)
     tend(dt, now, light)
     const beside = camera && time - mouseAt < 10, mine = light
-    // (in the lesson only while something is asked: once it is done the minute goes on, hands or no hands)
-    const waiting = camera && !beside && !auto && !(phase === 'intro' && !asked) && light.lostMs > LOST_MS && (phase === 'play' ? !playing.restful : (phase === 'fight' || phase === 'intro') && count(crew.alive()) > 0)
+    // (in the lesson only while something is asked, and you have walked up to it: otherwise the minute goes on)
+    const waiting = camera && !beside && !auto && !(phase === 'intro' && (!asked || path.length)) && light.lostMs > LOST_MS && (phase === 'play' ? !playing.restful : (phase === 'fight' || phase === 'intro') && count(crew.alive()) > 0)
     // moving the mouse is showing yourself, where a lifted hand is asked for
     if (beside && asked === 'call') light = { ...light, right: { ...light.right, present: true } }
     let speed = 0, taught = null
@@ -1585,7 +1597,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       const lamp = deed.lamps.find(l => !l.lit)?.lamp
       p = deed.verb === 'relay' ? at(flying, .3) : lamp && at(lamp.position, .25)
     } else if (act === 'shield') p = at(flying, .3) || at(people()[0], .85)
-    else if (act === 'givePia' && intro) p = { x: PIA.x, y: 1.55, z: PIA.z }
+    else if (act === 'givePia' && intro) p = { x: PIA.x, y: 1.15, z: PIA.z }
     else if (act === 'join' || act === 'both') p = at(crew.members?.().find(m => m.kind === 'line' && m.state !== 'stopped'), 2.1)
     else p = (phase === 'play' && at(playing.targets?.()[0], .7)) || at(people().sort((a, b) => dist(a, pose) - dist(b, pose))[0], .85)
     return p ? { yaw: angle(seen.yaw - heading(seen, p)), pitch: Math.atan2(p.y - seen.y, dist(seen, p)) - seen.pitch } : null

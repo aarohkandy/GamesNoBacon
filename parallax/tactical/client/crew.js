@@ -110,6 +110,8 @@ const IDLE = {
   sack: { armR: [[-.2, -.86, .47], [.12, -.82, .56]], armL: [[.2, -.86, .47], [-.12, -.82, .56]], spine: [0, .66, .75], head: [0, .75, .66],
     drop: .3, legs: [[.2, -.8, .56], [.02, -.92, -.4]], prop: 'sack' }
 }
+// (not dealt: the lesson's child, who sits on the stones with her tin in both hands until she is given light)
+IDLE.tin = { armR: [[-.22, -.88, .42], [.4, .42, .81]], armL: [[.22, -.88, .42], [-.4, .42, .81]], spine: [0, .97, .24], head: [0, .99, .1], drop: .84, legs: POSES.sit.legs, way: 'sat' }
 const BUSY = ['hands', 'crate', 'mend', 'slip']
 // The same, moving.
 function busy(name, t, h) {
@@ -215,10 +217,11 @@ export function createCrew(scene, flash) {
     // Not the three under the sheet, and nobody a situation has placed to throw.
     if (type !== 'line' && type !== 'torch' && !m.aim && !m.tag) {
       const h = own(m)
-      m.act = type === 'frightened' ? BUSY[m.id % BUSY.length] : 'watch'
+      m.act = opts.act || (type === 'frightened' ? BUSY[m.id % BUSY.length] : 'watch')
       // They notice one after another, never together.
       m.notice = clock + Math.min(4.6, (type === 'stripped' ? .5 : 1.3) + members.filter(o => o.act).length + h * .7)
       m.yaw += (m.id % 2 ? 1 : -1) * (.9 + h * .7)
+      if (m.act === 'tin') m.yaw = heading(eye.x - x, eye.z - z) + .3, m.kneels = true
       // `stand`: the first one you meet stands close, turned to you, that much longer before he comes.
       if (opts.stand !== undefined) { m.notice += opts.stand; m.yaw = heading(eye.x - x, eye.z - z) + .25 }
     }
@@ -324,7 +327,8 @@ export function createCrew(scene, flash) {
     e.blink = 0
     e.brow = 0
     e.mouth = 0
-    if (m.act) {
+    if (m.act === 'tin') e.look = gazeAt.set(eye.x, eye.y, eye.z)
+    else if (m.act) {
       // Eyes on their own work.
       const turn = m.body.group.rotation.y
       e.look = (m.gaze ??= new THREE.Vector3()).set(m.x + Math.sin(turn) * .8, m.pose.drop > .6 ? .5 : 1, m.z + Math.cos(turn) * .8)
@@ -605,6 +609,7 @@ export function createCrew(scene, flash) {
     const lure = m.lure
     m.lure = null
     if (m.act) {
+      if (m.act === 'tin' && m.state === 'walk') return
       if (!(clock >= m.notice || far < 3.4 || m.jolt > 0 || lure || m.aim || m.tag || m.state !== 'walk')) return
       wake(m)
     }

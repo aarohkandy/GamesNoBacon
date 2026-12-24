@@ -141,7 +141,7 @@ export async function createFarewell(set, renderer, spot) {
   scene.traverse(o => { if (o.isLight) lights.push(o); });
   const carried = lights.find(o => o.isPointLight && !o.castShadow) ?? lights.find(o => o.isPointLight);
   const hidden = [];
-  let saved = null, shot = -1, since = 0;
+  let saved = null, shot = -1, t = 0, last = 0;
   const eye = new T.PerspectiveCamera(30, 2.39, .08, 600), point = v(0, 0, 0), down = v(0, 0, 0);
   const smooth = k => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
 
@@ -179,7 +179,10 @@ export async function createFarewell(set, renderer, spot) {
   const key = v(0, 0, 0);
   /** Each frame, after the set has had its say: the light, the hand, the boat. */
   function frame() {
-    const t = (performance.now() - since) / 1000, face = shot === 0;
+    // time of drawn frames only: a paused game draws none, and she must not let go unseen
+    const now = performance.now(), face = shot === 0;
+    t += Math.min(.1, (now - last) / 1000);
+    last = now;
     for (const [light, was] of saved.lights) {
       if (light === carried) continue;
       light.intensity = was.intensity * (face ? .22 : 0);
@@ -218,7 +221,8 @@ export async function createFarewell(set, renderer, spot) {
       rest();
       save();
       shot = i;
-      since = performance.now();
+      t = 0;
+      last = performance.now();
       if (i === 0) {
         const ahead = v(Math.sin(spot.yaw), 0, Math.cos(spot.yaw)), side = v(ahead.z, 0, -ahead.x);
         mara.staged?.clear?.();

@@ -344,6 +344,9 @@ function paneFrames(glass) {
 
 export function createImpact(scene) {
   const embers = sparks(EMBERS, 0xff8a34), flame = sparks(FLAME, 0xffa044), glints = sparks(3, 0xfff0d8)
+  // where a thrown lamp breaks on the raised palms: a hot core and a star of rays, a third of a second
+  const bang = sparks(11, 0xffd9a0), struckAt = new THREE.Vector3()
+  let bangAge = 9
   const fallen = { value: 0 }, stilled = { value: 0 }, surge = { value: 0 }, rain = nearRain(fallen, stilled, surge)
   const held = heldRain()
   scene.add(held.mesh)
@@ -363,7 +366,7 @@ export function createImpact(scene) {
     }).filter(l => l.score > .3).sort((a, b) => b.score - a.score).slice(0, 3).map(l => l.o)
   }
   const thrown = [tongue(), tongue(), tongue()]
-  scene.add(rain, embers.mesh, flame.mesh, glints.mesh, ...thrown.map(f => f.mesh))
+  scene.add(rain, embers.mesh, flame.mesh, glints.mesh, bang.mesh, ...thrown.map(f => f.mesh))
   const eyeAt = new THREE.Vector3(), tangent = new THREE.Vector3(), view = new THREE.Vector3(), across = new THREE.Vector3(), along = new THREE.Vector3(), p = new THREE.Vector3()
   // The rim: one lamp that stands behind whoever the light has just reached.
   const rim = new THREE.PointLight(0xffd2a0, 0, 4.5, 1.4)
@@ -533,6 +536,15 @@ export function createImpact(scene) {
         const a = Math.random() * Math.PI * 2, s = .8 + Math.random() * 1.8, side = Math.cos(a) * s
         emit(at.x, at.y, at.z, v.x * side + out.x * (.3 + Math.random()), Math.sin(a) * s * .7 + .6, v.z * side + out.z * (.3 + Math.random()), .2 + Math.random() * .4)
       }
+      struckAt.copy(at)
+      bangAge = 0
+      // its light on the palms, from just beyond them
+      tick.position.copy(at)
+      tick.distance = 2.5
+      tick.decay = 1.6
+      tick.color.setRGB(1, .7, .36)
+      rimBig = .14
+      bloomAge = 0
     },
     /** Build what waits for the map (the window edges, the city's rain) while the loading screen is up. */
     warm() {
@@ -540,7 +552,7 @@ export function createImpact(scene) {
       wetAir()
       // drawn once behind the loading screen, so their programs exist before the first throw
       for (const f of thrown) f.mesh.visible = true
-      embers.mesh.visible = held.mesh.visible = true
+      embers.mesh.visible = held.mesh.visible = bang.mesh.visible = true
     },
     update(dt, camera, palm, hang = 0, still = false) {
       // held by the hand: the drops are there at once; let go, they fall together and the rest pours after them
@@ -612,6 +624,20 @@ export function createImpact(scene) {
         glints.at.needsUpdate = glints.tail.needsUpdate = true
       }
 
+      bangAge += dt
+      const hot = Math.max(0, 1 - bangAge / .34)
+      bang.mesh.visible = hot > 0
+      if (hot > 0) {
+        for (let i = 0; i < 11; i++) {
+          // the first is the core; the rest fly outward across the view
+          const a = i * 2.4, out = i ? .03 + .14 * (1 - hot) : 0, long = i ? (.07 + .05 * (i % 3)) * hot : 0
+          v.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(Math.cos(a)).addScaledVector(w.setFromMatrixColumn(camera.matrixWorld, 1), Math.sin(a))
+          bang.at.setXYZW(i, struckAt.x + v.x * out, struckAt.y + v.y * out, struckAt.z + v.z * out, (i ? 2 : 2.6) * hot * hot)
+          bang.tail.setXYZW(i, v.x * long, v.y * long, v.z * long, i ? .014 : .1 + .14 * (1 - hot))
+        }
+        bang.at.needsUpdate = bang.tail.needsUpdate = true
+      }
+
       camera.getWorldPosition(eyeAt)
       for (const f of thrown) if (f.live) fly(f, dt)
       else f.mesh.visible = false
@@ -666,7 +692,8 @@ export function createImpact(scene) {
       shellUniforms.shell.value.w = shellUniforms.handK.value = 0
       rim.intensity = tick.intensity = 0
       if (windows) windows.visible = false
-      embers.mesh.visible = flame.mesh.visible = glints.mesh.visible = held.mesh.visible = false
+      embers.mesh.visible = flame.mesh.visible = glints.mesh.visible = bang.mesh.visible = held.mesh.visible = false
+      bangAge = 9
       stilled.value = surge.value = 0
       letGo = 9
       for (const f of thrown) { f.live = f.mesh.visible = false; f.t = 9 }

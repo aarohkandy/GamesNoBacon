@@ -15,7 +15,6 @@ const reveal = [
   '0 | cu:mara | mara: hold-tag, grief, >tag | cut: her breath stops; her own badge comes sharp behind',
   '1 | wide:wall | mara: look-up, grief, >newspaper | cut: her eyes lift to the wall; the player looks up, or after 6 s the camera does',
   '1 | cu:mara | mara: peel-newer-poster-over-newspaper, anger, >poster | cut: the paste flattens and Voss’s face is all that is left',
-  '2 | insert:poster | mara: stare-at-poster, anger, >poster | cut: the face on the poster fills the frame as she names it',
   'choice | medium:mara | mara: hold-lantern-to-coat, tired, >lantern | hold one button: she buttons the coat over it',
 ];
 
@@ -46,7 +45,6 @@ export const opening = [
   scene('notebook', 1, 'Her own name', 'South Quay', '01:02', 'light', 'hush', [
     ['Mara', '“Open the gate. By order of Director Voss.” Signed underneath. O. Venn.'],
     ['Mara', 'Mum.'],
-    ['Mara', 'That’s Voss on the poster. She still runs the city.'],
   ], step('look', 'Button her lantern inside your coat', 'wick'), {
     cue: 'door', goal: 'Find out what your mother did the night of the flood.',
     writing: ['ORDER: OPEN THE SEA GATE. Signed VOSS. Countersigned O. VENN.', TAG, BADGE, PAPER, POSTER],
@@ -55,7 +53,6 @@ export const opening = [
       ...reveal.slice(0, 3),
       '1 | insert:lantern | cut: the last lantern, lit, its ODA VENN tag beside the headline SHE OPENED THE GATE; both held before the paste',
       '1 | cu:mara | mara: hand-over-mouth@.2, grief, >poster | cut: the paste flattens and Voss’s face is all that is left',
-      '2 | insert:poster | mara: point-at-poster@.6, anger, >poster | cut: the face on the poster fills the frame as she names it',
       reveal.at(-1),
     ],
   }),
@@ -63,7 +60,6 @@ export const opening = [
   scene('postage', 1, 'Her own name', 'South Quay', '01:02', 'light', 'hush', [
     ['Mara', 'Mum.'],
     ['Mara', 'They said she opened the gate on her own.'],
-    ['Mara', 'That’s Voss on the poster. She still runs the city.'],
   ], step('turn', 'Button her lantern inside your coat', 'wick'), {
     cue: 'door', goal: 'Find out what your mother did the night of the flood.',
     writing: [TAG, BADGE, PAPER, POSTER],
@@ -376,9 +372,7 @@ export const opening = [
   }),
 
   scene('advance-tag', 3, 'Already on the list', 'Director Voss’s desk', '01:25', 'order', 'tension', [
-    ['Mara', 'My brother’s alive. Why is his name on a hook?'],
     ['Voss', 'Those are the ones we expect to lose tonight.'],
-    ['Mara', 'Unhook him. Now.', 'mara'],
     ['Voss', 'Sign the back. I’ll sign the other eleven.', 'order'],
     ['Mara', 'No. Give me the pen. I’ll sign all twelve.', 'mara'],
   ], step('register', 'Read the duty list', 'rent'), {
@@ -386,9 +380,8 @@ export const opening = [
     writing: ['TAGS: 12 names under DUTY TONIGHT', 'TAG BACK: RELEASED FROM DUTY. SIGNED ______'],
     stage: [
       '0 | insert:tags | mara: slam-tag-on-desk, anger, >voss',
-      '1 | cu:voss | voss: turn-the-tag-over, tired, >tag',
-      '2 | ots:mara | mara: lean-on-desk, anger, >voss',
-      '3 | insert:hands | voss: uncap-pen-and-sign, worry, >tag ; mara: sign-after-her, anger, >tag | on: the back of the tag under the pen: RELEASED FROM DUTY. SIGNED ______',
+      '0 | cu:voss | voss: turn-the-tag-over, tired, >tag',
+      '1 | insert:hands | voss: uncap-pen-and-sign, worry, >tag ; mara: sign-after-her, anger, >tag | on: the back of the tag under the pen: RELEASED FROM DUTY. SIGNED ______',
     ],
   }),
 
@@ -396,7 +389,6 @@ export const opening = [
     ['Mara', 'A woman fed your staff every Friday. Eight years. For one husband.'],
     ['Voss', 'Ten pounds. I’ll find the rest on Monday.', 'voss'],
     ['Mara', 'Give it here. I’ll take it to her myself.'],
-    ['Voss', 'Put her name on the envelope. Nell.', 'voss'],
   ], step('count', 'Look for the other bills', 'rent'), {
     goal: 'Make Director Voss tell you why.',
     writing: ['ENVELOPE: NELL. TEN POUNDS.'],
@@ -408,22 +400,17 @@ export const opening = [
   }),
 
   scene('backhand', 3, 'Your own signature', 'Director Voss’s desk', '01:25', 'order', 'tension', [
-    ['Mara', 'Someone signed my name. It says I got Mum back.'],
     ['Voss', 'The courier before you. Every lost lantern came out of his pay.', 'voss'],
-    ['Mara', 'So he passed the bill to me.', 'mara'],
-    ['Voss', 'There. Void. Every slip in this drawer is void.', 'order'],
   ], step('slips', 'Turn over the other slips', 'rent'), {
     goal: 'Make Director Voss tell you why.',
     writing: ['RECEIPT: VOID, in red across it', 'a drawer of identical pink slips'],
     stage: [
       '0 | insert:receipt | mara: hold-receipt-beside-own-badge, anger, >receipt',
-      '1 | cu:voss | voss: write-void-across-it, tired, >receipt',
-      '2 | ots:mara | mara: hold-out-hand-for-the-drawer, anger, >voss',
+      '0 | cu:voss | voss: write-void-across-it, tired, >receipt',
     ],
   }),
 
   scene('rent', 3, 'Storage rent', 'Director Voss’s desk', '01:26', 'vault', 'machine', [
-    ['Voss', 'Those are your dead, running the city. That row heats the maternity ward.'],
     ['Voss', s => s.flags.light === 'sealed' ? 'Your mother’s order, and tonight’s. I signed both. We turned that wheel together.'
       : s.flags.ledger ? 'Tonight’s order, and your mother’s. I signed them both.' : 'Nine years ago and tonight. I signed them both.', 'order'],
   ], [
@@ -434,23 +421,20 @@ export const opening = [
     writing: ['ORDER on her desk: tonight’s date, the same words, the same signature'],
     stage: [
       'open | wide:vault-from-window | mara: stand-at-office-window, grief, >lanterns',
-      '0 | two:voss:mara | voss: thumb-over-her-shoulder, tired, >mara ; mara: cover-mouth, grief, >lanterns',
-      '1 | insert:order | voss: turn-her-hand-over, worry, >order ; mara: hold-coat-closed, grief, >voss | two orders, nine years apart, side by side',
-      '1 | medium:voss',
+      '0 | insert:order | voss: turn-her-hand-over, worry, >order ; mara: hold-coat-closed, grief, >voss | two orders, nine years apart, side by side',
+      '0 | medium:voss',
     ],
   }),
 
   scene('number', 3, 'The arithmetic', 'Director Voss’s desk', '01:27', 'order', 'hush', [
     ['Voss', 'Fourteen thousand on the hill. The hospital. Two schools.'],
-    ['Mara', 'And how many of us did it cost?'],
     ['Voss', 'Six hundred and eleven. The plaque’s wrong. Two were born on the roof.', 'voss'],
   ], step('ask', 'Ask about tonight', 'authority'), {
     goal: 'Make Director Voss tell you why.',
     writing: ['PHOTO OF A PLAQUE: 609 LOST, the 9 scratched to 11 in pen'],
     stage: [
       '0 | medium:voss | voss: count-on-fingers, tired, >window ; mara: arms-folded, anger, >voss',
-      '1 | medium:mara | mara: lean-on-desk, anger, >voss ; voss: hands-behind, tired, >mara',
-      '2 | medium:voss | voss: hand-over-her-eyes, grief, >mara ; mara: hold-coat-closed, grief, >voss | cut: on her eyes reaching Mara',
+      '1 | medium:voss | voss: hand-over-her-eyes, grief, >mara ; mara: hold-coat-closed, grief, >voss | cut: on her eyes reaching Mara',
     ],
   }),
 
@@ -469,8 +453,6 @@ export const opening = [
 
   scene('authority', 4, 'The key', 'Director Voss’s desk', '01:28', 'gate', 'tension', [
     ['Voss', 'At two the sea clears the wall. We can power one place. Pumps, tower or ferries.'],
-    ['Mara', 'And if we do nothing?'],
-    ['Voss', 'The gate drops under its own weight. Your street goes first.', 'order'],
     ['Voss', 'Take this key and your orders are law. The hill will blame you.'],
   ], [
     go('sign', 'Take the key and sign for it', 'signature', { set: { key: true }, hint: 'Every order you give is yours to answer for.' }),
@@ -481,14 +463,11 @@ export const opening = [
     stage: [
       '0 | medium:voss | voss: speak, worry, >mara ; mara: arms-folded, worry, >voss',
       '0 | medium:voss',
-      '1 | medium:mara | mara: lean-on-desk, worry, >voss',
-      '2 | ots:ines | voss: drop-flat-hand, grief, >mara ; mara: hold-coat-closed, grief, >voss',
-      '3 | ots:ines | voss: lay-key-and-keep-hold, tired, >mara ; mara: reach-and-stop-at-tag@1.2, worry, >tag | key or desk: two places it can end up',
+      '1 | ots:ines | voss: lay-key-and-keep-hold, tired, >mara ; mara: reach-and-stop-at-tag@1.2, worry, >tag | key or desk: two places it can end up',
     ],
   }),
 
   scene('signature', 4, 'Your name on it', 'Director Voss’s desk', '01:29', 'order', 'hush', [
-    ['Mara', 'There. My name, on your key.'],
     ['Voss', s => s.bonds.ines > 0 ? 'Call me tonight. Even just to ask what I’d do.' : 'Give it back after. I’ll scratch your name off.'],
     ['Mara', s => s.bonds.ines > 0 ? 'I might. Keep your line open.' : 'No. Leave my name where it is.', 'mara'],
   ], step('board', 'Go to the switchboard', 'switch'), {
@@ -496,19 +475,18 @@ export const opening = [
     writing: ['KEY TAG: M. VENN'],
     stage: [
       '0 | insert:tag | mara: print-name-on-tag-off-the-wall, neutral, >tag ; voss: hands-behind, worry, >mara',
-      '1 | two:voss:mara | voss: offer-hand, worry, >mara ; mara: hold-key, worry, >voss',
-      '2 | two:voss:mara | mara: bring-key-to-coat, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
+      '0 | two:voss:mara | voss: offer-hand, worry, >mara ; mara: hold-key, worry, >voss',
+      '1 | two:voss:mara | mara: bring-key-to-coat, anger, >voss ; voss: let-offered-hand-fall, tired, >mara',
     ],
   }),
 
   scene('refusal', 4, 'A citizen', 'Director Voss’s desk', '01:29', 'order', 'machine', [
     ['Mara', 'Last time you gave a Venn a key, the city buried her with it.'],
-    ['Voss', s => s.bonds.ines > 0 ? 'You can still call on me. I mean it.' : 'Then make people listen the way the rest of us do.', 'order'],
   ], step('board', 'Go to the switchboard', 'switch'), {
     goal: 'One place gets power. Choose by 1:30.',
     stage: [
       '0 | two:voss:mara | mara: slide-key-back-across-desk, anger, >voss',
-      '1 | cu:voss | voss: clip-key-back-on-belt, tired, >mara',
+      '0 | cu:voss | voss: clip-key-back-on-belt, tired, >mara',
     ],
   }),
 
@@ -516,7 +494,6 @@ export const opening = [
     ['Teo', s => s.bonds.teo > 0 ? 'Pumps are ready, Mar. Bring your good boots.' : 'Pump room standing by.', 'teo'],
     ['Sil', s => s.flags.fleet ? 'The little boats are here. Give me the power and we’ll lead them in.' : 'I’ve still got a boat. Give me the power and I’ll get people out.', 'sil'],
     ['Voss', 'Or give it to the tower. Your voice in every kitchen.', 'channel'],
-    ['Mara', 'Half past, and that wheel never moved. One switch.', 'gate'],
   ], [
     go('engine', 'The pumps, with Teo', 'pump-entry', { hint: 'Turn the water back. Tower and boats go without.' }),
     go('air', 'The tower, with Voss', 'spire-entry', { hint: 'Speak to the whole city. Pumps and boats go without.' }),
@@ -528,7 +505,7 @@ export const opening = [
       '0 | medium:teo | teo: wipe-face-at-the-phone, worry, >window',
       '1 | insert:jack-ferries | mara: plug-at-ferries, nervous, >jack-ferries ; sil: idle-boat-engine, worry, >phone',
       '2 | insert:jack-tower | mara: plug-at-tower, nervous, >jack-tower ; voss: hold-microphone, tired, >mara',
-      '3 | medium:mara | mara: plug-over-jacks, nervous, >board | through the window the red wheel is untouched, the order still on its rail; player drags the plug: one of three people',
+      '2 | medium:mara | mara: plug-over-jacks, nervous, >board | through the window the red wheel is untouched, the order still on its rail; player drags the plug: one of three people',
       'choice | insert:jacks | on: the plug seats and the other two jack lamps go out',
     ],
   }),
