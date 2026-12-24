@@ -138,7 +138,9 @@ export const coatGlow = {value:.09};
 function lightCoat(root) {
   root.traverse(o => {
     const material = o.isMesh && o.material?.name === 'body' ? o.material : null;
-    if (!material) return;
+    // the kit's people share their materials: patched twice, the shader declares coatGlow twice and her coat is gone
+    if (!material || material.userData.coatLit) return;
+    material.userData.coatLit = true;
     const before = material.onBeforeCompile, key = material.customProgramCacheKey;
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);

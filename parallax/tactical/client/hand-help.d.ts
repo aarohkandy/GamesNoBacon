@@ -13,4 +13,4 @@ export const HELP_AT: number
 export const GO_AT: number
 export const HELP_DARK: string
 export const HELP_LIT: string
-export function createHelpLamp(doc?: Document): { show(on: boolean): void; mouse(on: boolean): void; dispose(): void }
+export function createHelpLamp(doc?: Document): { show(on: boolean): void; mouse(on: boolean): void; line(on: boolean): void; dispose(): void }

@@ -62,16 +62,18 @@ export const FRONTS = [
   [-1, 0, 8.5, 17, 23.8, 3],       // South Gate, the hotel corner
   [1, 0, -8.5, 32, 36, 3],         // South Gate, west side
   [0, -1, -21.7, -29, -8.5, 3],    // Clock Court, towards the Arcade
-  [0, 1, -32.45, 8.5, 20.35, 4]    // Clock Court, towards the Library
+  [0, -1, -20.8, 8.5, 15, 4],      // Clock Court, the chemist's on the east lane
+  [1, 0, -8.5, -21.7, -13.8, 3]    // Northbound, seen past the west end of the strike wall
 ]
-// Sets those ground-floor panes alight and returns one place for each front that has any.
+// Sets the panes of each front below 3.2 m alight and returns one place for each front that has any.
 export function lightFronts(geometry) {
   const { position, normal } = geometry.attributes, box = geometry.attributes.paneBox
   const found = FRONTS.map(() => [])
   for (let i = 0; i + 3 < position.count; i += 4) {
     const x = (position.getX(i) + position.getX(i + 2)) / 2, y = (position.getY(i) + position.getY(i + 2)) / 2
     const z = (position.getZ(i) + position.getZ(i + 2)) / 2
-    if (box.getY(i) < 2 || y > 2.6) continue
+    // shop glass, and on the Exchange (the Square's north side) its arched door lights and fanlights
+    if (y > 3.2) continue
     const k = FRONTS.findIndex(([nx, nz, at, from, to]) => Math.abs(normal.getX(i) - nx) < .1 && Math.abs(normal.getZ(i) - nz) < .1 &&
       Math.abs((nx ? x : z) - at) < .4 && (nx ? z : x) > from && (nx ? z : x) < to)
     if (k < 0) continue

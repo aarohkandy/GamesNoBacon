@@ -431,6 +431,9 @@ export function build(ctx) {
     man.group.visible = false
     gondola.add(man.group, lamp)
   }
+  // His legs are never to be seen, and stooped in so shallow a basket a knee stood out through the
+  // front of the wicker: each is drawn up into his hip once he is posed.
+  const legs = man ? ['L', 'R'].map(side => man.group.getObjectByName(`Bip01_${side}_Thigh`)) : []
 
   // Every rope in one batch: four mooring cables that sag and pull taut, and the basket's rigging.
   const moorings = [
@@ -599,10 +602,12 @@ export function build(ctx) {
       const held = cut != null && since > .6
       if (riding) {
         const two = twoAt == null || cut != null ? -1 : now - twoAt
+        for (const leg of legs) leg.scale.setScalar(1)
         man.update(step || .016, {
           stand: strands || cut != null ? 1 : 0, look: eye, grab: strands > 0 && cut == null,
           open: strands === 2 && cut == null && spared == null && two > 1.5, shake: spared == null ? two - .3 : -1, hold: held
         })
+        for (const leg of legs) leg.scale.setScalar(.001)
         gondola.updateMatrixWorld(true)
         if (held) gondola.worldToLocal(man.leftHand.getWorldPosition(hand)).y -= .17
         // It stays by his face through the snap, then goes to his hand, never down behind the rim.

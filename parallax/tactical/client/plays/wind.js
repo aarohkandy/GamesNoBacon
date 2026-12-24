@@ -72,6 +72,8 @@ export function create(ctx) {
       ctx.end(null)
     }
   }
+  // Whoever is asked about now, or null.
+  const guarded = () => came === 1 && t < foes[0].goes - FACE + SEE ? null : standing()
   const api = {
     restful: false,
     /** For the headless player. */
@@ -84,7 +86,8 @@ export function create(ctx) {
     // While the blade is still coming round a resting hand does not fire at it (at a snuffer it may).
     receiver: aim => since < SETTLE && !coming().some(o => ctx.towards(o.m, aim, 15)),
     // The blade: what every beat is thrown at.
-    targets: () => done < 0 && !over ? [BLADE] : [],
+    // (first in the list is what the mark stands over: him, while he is the line)
+    targets: () => { const m = guarded(); return done < 0 && !over ? m ? [{ x: m.x, y: 1.2, z: m.z }, BLADE] : [BLADE] : [] },
     filter(e) {
       if (e.type !== 'burst') return false
       // Light sent at one of them is his.
@@ -155,7 +158,7 @@ export function create(ctx) {
     },
     goal() {
       if (done >= 0 || over) return ''
-      return words(standing() && !(came === 1 && t < foes[0].goes - FACE + SEE) ? 'guard' : 'turbine', ctx.camera)
+      return words(guarded() ? 'guard' : 'turbine', ctx.camera)
     }
   }
   api.dispose = () => { if (ctx.beacon) ctx.beacon.intensity = 0 }

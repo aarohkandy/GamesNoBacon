@@ -1,4 +1,5 @@
 import { boxes } from '../shared/ridge.js'
+import { indoors } from './ridge-light.js'
 
 const iron = 0x263945, steel = 0x5e7279, red = 0x9a3422, brass = 0xc9a25e
 const warm = 0xffd69b, white = 0xffffff
@@ -69,9 +70,10 @@ export function dressStation(frame, loc, low, lights = [], caps) {
     f.top(0,foot-.006,.25,w+.2,.09,white,'plaster')
     f.solid(0,top+.08,.14,w+.34,.15,.31,oak,'timber')
     f.solid(0,top+.18,.15,w+.3,.06,.3,white,'plaster')
-    // What falls out of it onto the trodden snow.
+    // What falls out of it onto the trodden snow. Short in reach: every lamp costs each
+    // pixel near it. Under a roof the room's own lamps are all that light the floor.
     const [px,,pz]=f.p(0,0,.24), [ox,,oz]=f.p(0,0,1.24)
-    lights.push({kind:'window',x:px,y:(foot+top)/2,z:pz,nx:ox-px,nz:oz-pz,w,h:top-foot,power:11,range:7.5,back:1.6})
+    if (!indoors(ox,1,oz)) lights.push({kind:'window',x:px,y:(foot+top)/2,z:pz,nx:ox-px,nz:oz-pz,w,h:top-foot,power:11,range:4.6,back:1.6})
     if (lamps) for (const s of [-1,1]) fixture(f,s*(w/2+.55),lampY,lamps,5.5)
   }
   // Where the fighting is done from, measured with three hundred bot matches: a lit
@@ -110,7 +112,7 @@ export function dressStation(frame, loc, low, lights = [], caps) {
   bay(21.6,3.45,0,-1,4,2.1)
   // At the end of each street as it is first seen from a start.
   bay(8.5,20.4,-1,0,2.8,3.05)
-  bay(-18.4,32,0,-1,4.4,3.05)
+  bay(-15,34,1,0,2.8,3.05)
   bay(-19.4,-22.1,0,-1,3.8,3.05)
   bay(-15,-34,1,0,2.9,3.05)
 

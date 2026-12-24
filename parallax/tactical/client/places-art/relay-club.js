@@ -754,8 +754,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     dance.add(mirror)
   }
 
-  // Its spots: where rays from the ball land on the yard, worked out every frame. One draw. Only where the light
-  // lands: nothing is drawn in the air between the ball and the spot.
+  // Its spots: where rays from the ball land on the yard, worked out every frame. One draw. Only on the ground: the
+  // boxes below only stand in the way, they are not the walls themselves, and a spot drawn on one hung in the air.
   const DOTS = 340
   const solids = [
     // ground, the walls each side, the doorway and curtain, the deck overhead and its panels, the speakers
@@ -771,7 +771,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     // the far end of the yard, so spots that leave it still land somewhere
     [28, 0, 18.5, 37, 9, 19.5],
   ]
-  const spotMap = noise(64, 64, (u, v) => [255, 255*Math.min(1, Math.max(0, (1 - Math.hypot(u*2 - 1, v*2 - 1))*1.9))**1.3])
+  const spotMap = noise(64, 64, (u, v) => [255, 255*Math.max(0, 1 - Math.hypot(u*2 - 1, v*2 - 1))**1.5])
   spotMap.wrapS = spotMap.wrapT = T.ClampToEdgeWrapping
   spotMap.generateMipmaps = false
   spotMap.minFilter = T.LinearFilter
@@ -884,7 +884,7 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       const r = rays[i], dx = r.x*cos - r.z*sin, dz = r.x*sin + r.z*cos, dy = r.y
       // Asleep only a handful: the stage lamp on a few of its mirrors.
       const k = Math.max(bright*(.55 + .45*Math.sin(r.heat*40 + time*2.3)**2)*flare, r.heat < .12 ? .22 : 0)
-      if (!k || !cast(dx, dy, dz)) {
+      if (!k || !cast(dx, dy, dz) || centre.y + dy*hit.t > .02) {
         tint(i, 0, 0, 0)
         continue
       }
@@ -893,13 +893,13 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       up.set(Math.abs(n.y) > .9 ? 1 : 0, Math.abs(n.y) > .9 ? 0 : 1, 0)
       b.crossVectors(up, n).normalize()
       up.crossVectors(n, b)
-      const size = (.03 + .01*Math.min(10, hit.t))*r.size*(1 + .3*flash + 1.1*rise)
+      const size = (.05 + .017*Math.min(10, hit.t))*r.size*(1 + .3*flash + 1.1*rise)
       // Grazing light draws a spot out long.
       const graze = 1/Math.max(.35, Math.abs(n.x*dx + n.y*dy + n.z*dz))
       view.set(dx, dy, dz).addScaledVector(n, -(n.x*dx + n.y*dy + n.z*dz)).normalize()
       if (view.lengthSq() > .5) { b.copy(view); up.crossVectors(n, b) }
       quad(i, a, b.x*size*graze, b.y*size*graze, b.z*size*graze, up.x*size, up.y*size, up.z*size)
-      const gain = k*(1.7 - Math.min(.9, hit.t*.07))
+      const gain = k*(1.1 - Math.min(.6, hit.t*.045))
       // White-gold, a few turned amber or rose by their own mirror.
       if (rise > 0 && (i*7 + Math.floor(end*3)) % 8 < rise*8) {
         const [cr, cg, cb] = PARTY[i % 4], loud = gain*(1 + 1.6*rise)

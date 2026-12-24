@@ -84,6 +84,7 @@ export const moves = {
   // the wheelhouse; wick's first two lines are on the quay (above, merged)
   sealed:{0:WH_ENGINE(), 1:WHEEL_GLASS()},
   home:{0:WH_HANDS(1.5), 1:WHEEL_GLASS()},
+  quiet:{0:WH_ROOM(2)},
   uniform:{1:WH_ROOM(1)},
   answer:{0:WH_HELM(1)},
   passage:{0:WH_ROOM(2), 1:WH_HELM(2)},

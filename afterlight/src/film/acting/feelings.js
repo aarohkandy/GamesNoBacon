@@ -12,7 +12,7 @@ const TABLE = {
   quiet:'w4/g4', static:'f7/f6', passage:'w5/w5 w6/w5', mooring:'h5/h6',
   cables:'f8/f7 w6/f6', stairs:'w7/w6 w8/w6', rush:'w4/f6 a6/g5 w6/f5', line:'t4/h3 w5/w5 h6/h4',
   undertow:'f9/f7 w5/f6 f7/f6', little:'w7/f6 w7/g6 g6/g5', truth:'h3/g5 g6/g6',
-  silence:'t5/w4 w4/t4 g7/g6', archive:'w5/w6', 'advance-tag':'n3/f7 w4/a6 a6/w4',
+  silence:'t5/w4 g7/g6', archive:'w5/w6', 'advance-tag':'n3/f7 w4/a6 a6/w4',
   sixpence:'w5/w4 g4/w4 h4/g4', backhand:'w4/a6',
   rent:'g5/a5', number:'w5/w5 g7/g6', name:'g5/w5 a7/w5 g7/g5',
   authority:'w5/w5 w6/w6', signature:'g4/w4 h3/w5', refusal:'a6/g5',
@@ -60,7 +60,7 @@ const TABLE = {
   // ---- the ferries
   'ferry-entry':'g4/g4 w6/w5 w4/w5', 'ferry-promise':'w5/w5 h4/g4 g5/w5',
   'ferry-landings':'f6/w6 w7/w6 w5/w5', 'ferry-baths':'w7/w6 g5/g4',
-  'ferry-bridge':'w6/w6 w5/w5 w5/w5', 'ferry-nine':'t5/g5 w3/a5 n3/a6',
+  'ferry-bridge':'w6/w6 w5/w5 w5/w5', 'ferry-nine':'t5/g5 w3/a5 w5/w4 n3/a6',
   'ferry-lift':'w5/w5 w5/w5 a4/g5', 'ferry-count':'g4/h4 h5/h4 h5/h4', 'ferry-note':'w4/w5 g6/g5 g6/g6 g5/g6',
   'ferry-beds':'g4/g5 g7/g6 g6/g7', 'ferry-roof':'f7/f6 w6/w6 w6/w5', 'ferry-tea':'t4/h3 w4/h3 h4/h4 h4/w3',
   'ferry-empty':'g5/g5 g6/g6 g6/g5', 'ferry-roll':'w4/g4 g6/g5 g4/g4', 'ferry-ward':'w5/w5 g6/w4 w6/w5',

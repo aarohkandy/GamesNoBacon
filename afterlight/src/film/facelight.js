@@ -9,7 +9,7 @@ const WARM = new T.Color(0xffb066), WHITE = new T.Color(1, 1, 1);
 // the key stands 40 to 75 degrees off the line from face to lens (facetest/FRAMING.md): never frontal, never 80
 const SIDE = 55 * DEG, FAR = 72 * DEG;
 const CLOSE = /^(cu|ots|tight|profile|choose|medium|pov)$/;
-// rooms that are dark already: their own lamps stay up and the lens is not stopped down
+// rooms that are dark already: their own lamps stay up and the lens is not stopped down (nor in the pump house)
 const DIM_ROOM = /^(office|vault|ward|tower)$/;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const reach = (lamp, head) => lamp.cd / Math.max(.6, lamp.p.distanceTo(head)) ** 2;
@@ -188,7 +188,7 @@ export function faceLight(set, shot, clear) {
   // the picture goes down a step behind a face and the face does not (film.js exposes by `stop`)
   const room = DIM_ROOM.test(set.name), two = shot.kind === 'two';
   // (nine years ago is exposed by film.js alone)
-  const stop = set.name === 'memory' ? 1 : room || shot.kind === 'wide' ? (shot.look ? .9 : 1) : two && set.name === 'deck' ? .5 : .74;
+  const stop = set.name === 'memory' ? 1 : room || set.name === 'sump' || shot.kind === 'wide' ? (shot.look ? .9 : 1) : two && set.name === 'deck' ? .5 : .74;
   const strength = (shot.kind === 'choose' ? 1.3 : close ? 1 : shot.kind === 'wide' ? .55 : .95) * (set.data.rig?.face ?? 1) / exposure
     * (shot.look ? .9 : 1) / stop;
   const real = reach(lamp, head);

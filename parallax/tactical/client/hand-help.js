@@ -110,7 +110,7 @@ export const HELP_LIT = 'Lift your hand up, or use the mouse.'
 /** The page as a lamp on the player's face while a step is not working, and the pointer shown again while the
  *  mouse is being used beside the camera. Does nothing without a page (tests). */
 export function createHelpLamp(doc = globalThis.document) {
-  if (!doc) return { show() {}, mouse() {}, dispose() {} }
+  if (!doc) return { show() {}, mouse() {}, line() {}, dispose() {} }
   const sheet = doc.createElement('style')
   // under the night's words, which move in to sit inside it (as camera-light.js's softer frame does)
   sheet.textContent = `#help-lamp{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity 1s;box-shadow:inset 0 0 6vmin 15vmin #fff3e0,inset 0 0 12vmin 21vmin rgb(255 228 196 / .55)}
@@ -118,6 +118,7 @@ body.help-lamp #help-lamp{opacity:1}
 body.help-lamp :is(#goal,#score-note){margin:19vmin 0 0 19vmin;background:rgb(4 6 11 / .86);padding-top:.4em;padding-bottom:.4em;padding-right:.8em}
 body.help-lamp #captions{bottom:calc(19vmin + 2vh)}
 body.help-lamp #cam-mirror{margin:0 0 19vmin 19vmin}
+body.help-line #cam-mirror:not(.away) .why{display:none}
 body.mouse-beside #reticle[hidden]{display:block}`
   const frame = doc.createElement('div')
   frame.id = 'help-lamp'
@@ -127,8 +128,10 @@ body.mouse-beside #reticle[hidden]{display:block}`
   return {
     show(on) { doc.body.classList.toggle('help-lamp', on) },
     mouse(on) { doc.body.classList.toggle('mouse-beside', on) },
+    // (while the one help line stands, the corner picture says nothing of its own)
+    line(on) { doc.body.classList.toggle('help-line', on) },
     dispose() {
-      doc.body.classList.remove('help-lamp', 'mouse-beside')
+      doc.body.classList.remove('help-lamp', 'mouse-beside', 'help-line')
       frame.remove()
       sheet.remove()
     }

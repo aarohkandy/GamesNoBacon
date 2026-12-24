@@ -210,7 +210,7 @@ const STYLE = `
 #calibrate.cam .mouse{background:none;color:#a9b0bc;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#a9b0bc55;padding:13px 6px}
 #calibrate.cam .mouse:hover{color:#f4efe3;background:none}
 #calibrate.cam.help{background:radial-gradient(90% 75% at 50% 45%,#ffe9c9,#fff6e8 70%);color:#1a1206}
-#calibrate.cam.help .rain{display:none}
+#calibrate.cam.help :is(.rain,.cost){display:none}
 #calibrate.cam.help .view{width:64%}
 #calibrate.cam.help :is(.lede,h2,p,.private,.note,.cost,.fill){color:#1a1206;text-shadow:none}
 #calibrate.cam.help button{color:#f4efe3;background:#1c1710}
@@ -535,9 +535,9 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       const there = ['left', 'right'].filter(s => v.hands[s] !== 'unseen')
       if (there.length === 1) side = there[0]
       if (v.stage === 'trouble') return coach.hide()
-      coach.show(act, { now, side, helpNow: v.fault === 'dark' ? DARK : '',
+      coach.show(act, { now, side, helpNow: !v.help && v.fault === 'dark' ? DARK : '',
         // the check's own words for what is wrong, said once the step has waited
-        help: v.fault && !['slow', 'dark'].includes(v.fault) ? `${v.title} ${v.line}`.trim() : '',
+        help: !v.help && v.fault && !['slow', 'dark'].includes(v.fault) ? `${v.title} ${v.line}`.trim() : '',
         state: { seen: there.length > 0, both: there.length === 2, open: there.some(s => v.hands[s] === 'open'), dark: seen.luma < 45 } })
     }
 

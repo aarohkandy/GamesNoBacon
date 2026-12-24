@@ -169,7 +169,7 @@ export default async function tower(kit) {
   add('cordGreen', cyl(.035, .115, .1, 24, true), [lx - .16, y + .35, lz - .02]);
   add('brass', new T.TorusGeometry(.115, .004, 5, 28), [lx - .16, y + .3, lz - .02], [PI / 2, 0, 0]);
   add('bulb', new T.SphereGeometry(.028, 10, 8), [lx - .16, y + .31, lz - .02]);
-  const desk = new T.PointLight(L.WARM, 1.7, 1.8, 2); // shaded: it lies on the script and no further
+  const desk = new T.PointLight(L.WARM, 2.4, 2.8, 2); // shaded: the script, and a little up the wall beside it
   desk.position.set(x + lx - .16, y + .26, z + lz);
   group.add(desk);
 

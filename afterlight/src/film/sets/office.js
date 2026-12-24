@@ -70,7 +70,7 @@ export default async function office(kit, name = 'office') {
       batch.model(models.industrial_wall_lamp, { p: [-.2, 2.35, Z1 - .01], r: [0, PI, 0] });
       batch.model(models.industrial_wall_lamp, { p: [X0 + .01, 2.3, 1.9], r: [0, PI / 2, 0] });
       // (off the wall by half a metre, or the plaster beside the lamp outshines the faces)
-      for (const [x, y, z, cd] of [[X1 - .55, 2.05, -.1, 3.8], [-.2, 2.1, Z1 - .5, 4], [X0 + .5, 2.05, 1.9, 4]]) {
+      for (const [x, y, z, cd] of [[X1 - .55, 2.05, -.4, 3.8], [-.2, 2.1, Z1 - .5, 4], [X0 + .5, 2.05, 1.9, 5.5]]) {
         const light = new T.PointLight(0xffa860, cd, 5, 2);
         light.position.set(x, y, z);
         group.add(light);
@@ -439,7 +439,7 @@ function windowWall(kit, batch, group, time, fog) {
     glass,
     sky(when) {
       const [air, low, high, lit] = SKY[when] ?? SKY.night;
-      echoed.pane.emissiveIntensity = when === 'day' ? .1 : .8;
+      echoed.pane.emissiveIntensity = when === 'day' ? .1 : when === 'first' ? .8 : 2.4;
       echoed.shine.material.opacity = when === 'day' ? .06 : .32;
       fog.color.set(air);
       dome.material.uniforms.low.value.set(low);

@@ -109,6 +109,7 @@ const castOff = [
   scene('nine', 5, 'Room and board', 'Dock Nine · debt ship', '01:45', 'ferry-mercy', 'hush', [
     ['Woman', 'A hundred and six of us, working off rent on our own family’s lights.', 'vault'],
     ['Keeper', 'Let them walk and their families get the debt. Plus interest.'],
+    ['Mara', 'Even if the ship goes down?', 'mara'],
     ['Keeper', 'In that case the account is closed.', 'ferry'],
   ], [
     go('account', 'Challenge the debts in person', 'account'),

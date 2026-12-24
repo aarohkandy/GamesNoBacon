@@ -342,15 +342,13 @@ export const opening = [
 
   scene('silence', 3, 'Shift change', 'Pump house · sea gate', '01:23', 'teo', 'tension', [
     ['Teo', 'Right. I’ll see you at the end of my shift.'],
-    ['Mara', 'When’s that?', 'mara'],
     ['Teo', 'Nine years ago.', 'teo'],
   ], step('tunnel', 'Take the old service passage', 'archive'), {
     goal: 'Make Voss explain Teo’s order.',
     writing: ['SHIFT BOARD: O. VENN, ON, never signed off, dated nine years ago; T. VENN chalked under it'],
     stage: [
       '0 | cu:teo | teo: turn-back-to-wheel, anger, >wheel',
-      '1 | cu:mara | mara: grip-phone, grief, >phone',
-      '2 | insert:shiftboard | teo: walk-away-leaving-phone-off-hook, grief, >wheel | cut: the shift board as his words land; he whistles through his teeth; the line stays open',
+      '1 | insert:shiftboard | teo: walk-away-leaving-phone-off-hook, grief, >wheel | cut: the shift board as his words land; he whistles through his teeth; the line stays open',
     ],
   }),
 

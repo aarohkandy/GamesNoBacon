@@ -104,7 +104,7 @@ export const MOMENTS = {
   'ferry-promise:2':[hold('Take', 'glove')],
   'ferry-bridge:1':[shown(read('Look', 'FOOTBRIDGE', 'the hole', 'customs steps', 'market'))],
   'ferry-nine:0':[shown(read('Read', 'DOCK NINE', 'PERSONS IN DEBT', '106'))],
-  'ferry-nine:2':[{...hold('Shut', 'book', {shut:true}), kind:'let'}],
+  'ferry-nine:3':[{...hold('Shut', 'book', {shut:true}), kind:'let'}],
   'ferry-roof:2':[{...hold('Signal', 'lantern', {move:'raise', lit:.8}), kind:'let'}],
   'ferry-ward:1':[{...hold('Hold', 'lantern', {move:'set', to:.3}), kind:'let'}],
   'ferry-gap:1':[{...hold('Take', 'lever', {brass:true, part:.55}), kind:'let'}],

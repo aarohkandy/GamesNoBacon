@@ -1539,6 +1539,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const help = helping && time - seenAt > 2 ? (personSeen() ?? 0) < 100 ? HELP_DARK : HELP_LIT : ''
     // The first night's line stands while it waits for lost hands: it is the first thing they are told to do.
     const line = waiting && phase !== 'intro' ? '' : shown && help || shown
+    screen.line(!!help && line === help)
     return { teach, pose: seen, light, dim: Math.min(1, dim), card: fade > .2 ? card : '', waiting: waiting && !helping, speed, ghost: want && !learned.has(want) && !(teach && want === 'open') ? want : null, ask: taught?.ask || null, still: !!held, goal: line, mark, choice: phase === 'choice' ? choiceView() : null }
   }
 
@@ -1599,7 +1600,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     } else if (act === 'shield') p = at(flying, .3) || at(people()[0], .85)
     else if (act === 'givePia' && intro) p = { x: PIA.x, y: 1.15, z: PIA.z }
     else if (act === 'join' || act === 'both') p = at(crew.members?.().find(m => m.kind === 'line' && m.state !== 'stopped'), 2.1)
-    else p = (phase === 'play' && at(playing.targets?.()[0], .7)) || at(people().sort((a, b) => dist(a, pose) - dist(b, pose))[0], .85)
+    else p = (phase === 'play' && (playing.man ? at({ x: playing.man.x, y: 1.2, z: playing.man.z }, .85) : at(playing.targets?.()[0], .7))) || at(people().sort((a, b) => dist(a, pose) - dist(b, pose))[0], .85)
     return p ? { yaw: angle(seen.yaw - heading(seen, p)), pitch: Math.atan2(p.y - seen.y, dist(seen, p)) - seen.pitch } : null
   }
 
@@ -1622,7 +1623,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       return hiding ? words('give', camera) : ''
     }
     if (tarp()) return words(bigReady() ? 'both' : 'join', camera)
-    if (flying) return words('shield', camera)
+    // (asked only while the one who threw it is in front of you)
+    const seen = m => m.kind === 'thrower' && m.state !== 'stopped' && Math.abs(angle(heading(pose, m) - pose.yaw)) < .7
+    if (flying) return (crew.members?.() || []).some(seen) ? words('shield', camera) : ''
     if (short || glanced) return words('longer', camera)
     return words('atThem', camera)
   }
