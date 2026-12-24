@@ -220,9 +220,9 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
             float kind = h13(vec3(bay + 17., storey, vWho.x * 3.));
             vec2 pane = vec2(fract(u / 3. + fract(vWho.x * .29) * 4.), fract(vv / 3.));
             glassC *= .12 + 1.15 * h13(vec3(storey, bay, vWho.x + 9.));
-            if (kind < .13) glassC = vec3(.075, .048, .028) * light * (.45 + .8 * step(.16, fract(pane.y * 5. + .18 * pane.x))) * (.6 + vn(pane * vec2(3., 30.)));
-            else if (kind < .28) glassC = mix(glassC, vec3(.2, .18, .13) * light, step(.3 + .5 * h13(vec3(kind, bay, 2.)), pane.y));
-            else if (kind < .36) glassC = vec3(.004, .005, .007);
+            if (kind < .22) glassC = vec3(.075, .048, .028) * light * (.45 + .8 * step(.16, fract(pane.y * 5. + .18 * pane.x))) * (.6 + vn(pane * vec2(3., 30.)));
+            else if (kind < .4) glassC = mix(glassC, vec3(.2, .18, .13) * light, step(.3 + .5 * h13(vec3(kind, bay, 2.)), pane.y));
+            else if (kind < .55) glassC = vec3(.004, .005, .007);
             if (pick < vWho.z && night > .5) {
               // a room 3 m square and 3 m deep behind this bay
               vec3 t = vec3(cross(vec3(0., 1., 0.), n));
@@ -398,7 +398,7 @@ export function createCity(kit, group, { waterY, arcs, fog, time, seed = 5, smok
                 * exp(-max(rise * t - 3., 0.) / 7.);
             }
             float ripple = vnoise(vec2(dot(p, vec2(-dir.y, dir.x)) * .8, dot(p, dir) * .42 - wetTime * .5));
-            town *= .34 * mix(.12, 1.6, smoothstep(.34, .7, ripple));
+            town *= .52 * mix(.12, 1.6, smoothstep(.34, .7, ripple));
             color = mix(color, fogColor * 2.6, exp(-best / 9.) * .55);
           }
         }

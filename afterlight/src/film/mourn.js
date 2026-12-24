@@ -111,10 +111,12 @@ export async function dressLoss(set, who, saw = false) {
       {stand:v(wheel.x + .95, 0, wheel.z + .55), face:wheel, from:v(wheel.x - .1, 1.55, wheel.z + 1.6), to:v(wheel.x, 1.52, wheel.z + 1.45), look:v(wheel.x + .7, 1.35, wheel.z + .4), fov:38},
     ];
   }
-  const rest = thing?.position.clone();
+  const rest = thing?.position.clone(), exposure = data.exposure;
   return {
     show(i) {
       const shot = shots[i];
+      // Nell's empty stall read as a dark street: its picture alone is exposed up
+      if (who === 'nell') data.exposure = (exposure ?? 1) * (i ? 1 : 1.4);
       // not there in the empty place. The lane's lantern carries a lamp, so it is put out of sight, never hidden:
       // a lamp fewer and every material is built again behind the picture
       if (who === 'oldman') thing.position.y = i ? rest.y : -100;
@@ -129,6 +131,7 @@ export async function dressLoss(set, who, saw = false) {
     },
     undo() {
       data.vacate?.(false);
+      data.exposure = exposure;
       if (who === 'oldman') { thing.position.copy(rest); data.shine(1); }
       else if (thing) {
         thing.removeFromParent();

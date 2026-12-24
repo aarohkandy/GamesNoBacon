@@ -25,7 +25,7 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The young soldier in the basket (round2 WOW). BOY false in the rules builds none of him.
 const MAN = /** @type {any} */ (rules).BOY !== false
 // Where the basket swings to when the first strand parts: near enough to the winch to read his face.
-const LOW = v(3.9, 2.1, 7.4)
+const LOW = v(4.1, 2.0, 8.4)
 // The top of the cable, for the winch (night-things.js).
 const MOORED = v(2, 14.6, -4.5)
 // Where an eye at the winch is, until a frame has said.
@@ -179,6 +179,12 @@ function clouds() {
     here.add(sprite)
     return { sprite, x, speed: .25 + .09 * i }
   })
+  // The one that stands behind him at the last, brighter than the rest: the moon is in it.
+  const moonlit = new THREE.Sprite(new THREE.SpriteMaterial({ ...paint(rag, 0), color: 0xc8d2ff }))
+  moonlit.scale.set(34, 19, 1)
+  moonlit.renderOrder = 100
+  here.add(moonlit)
+  here.userData.moonlit = moonlit
   here.userData.tick = time => {
     deck.rotation.y = time * .004
     for (const { sprite, x, speed } of rags) sprite.position.x = x + 7 * Math.sin(time * speed / 7)
@@ -311,7 +317,7 @@ function openBasket() {
   const at = (i, y, out = 0) => {
     const turn = i / around * Math.PI * 2, c = Math.cos(turn), s = Math.sin(turn)
     const k = .86 + .14 * Math.sqrt(Math.max(0, (y - FOOT) / (TOP - FOOT)))
-    return v(Math.sign(c) * Math.sqrt(Math.abs(c)) * (.68 * k + out), y, Math.sign(s) * Math.sqrt(Math.abs(s)) * (.5 * k + out))
+    return v(Math.sign(c) * Math.sqrt(Math.abs(c)) * (.55 * k + out), y, Math.sign(s) * Math.sqrt(Math.abs(s)) * (.42 * k + out))
   }
   const position = [], uv = [], index = []
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
@@ -328,7 +334,7 @@ function openBasket() {
   walls.setIndex(index)
   walls.computeVertexNormals()
   const hoop = (y, radius, out) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: around / 2 }, (_, i) => at(i * 2, y, out)), true), 96, radius, 8, true)
-  const trim = [hoop(TOP, .058, .01), hoop(FOOT, .05, .01), hoop(-.1, .018, .02), new THREE.BoxGeometry(1.1, .06, .8).translate(0, FOOT, 0)]
+  const trim = [hoop(TOP, .058, .01), hoop(FOOT, .05, .01), hoop(-.1, .018, .02), new THREE.BoxGeometry(.9, .06, .66).translate(0, FOOT, 0)]
   for (let i = 0; i < around; i += 4) trim.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 1, 2, 3, 4].map(j => at(i + .5, FOOT + j / 4 * (TOP - FOOT), .016))), 8, .013, 5))
   return [walls, mergeGeometries(trim)]
 }
@@ -352,7 +358,7 @@ function handLamp(cord) {
   glow.frustumCulled = false
   glow.renderOrder = 102
   // The bloom of it in the wet air, when it is all there is of him.
-  const halo = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xff8a30, size: 230, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }))
+  const halo = new THREE.Points(spark, new THREE.PointsMaterial({ map: soft, color: 0xff8a30, size: 130, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }))
   halo.frustumCulled = false
   halo.renderOrder = 102
   lamp.add(halo, new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 1.7, .5), fog: false })), new THREE.Mesh(tin, cord), glow)
@@ -385,6 +391,7 @@ export function build(ctx) {
   const gondola = new THREE.Group()
   gondola.position.copy(BASKET)
   gondola.rotation.y = HEADING
+  gondola.rotation.order = 'YXZ'
   group.add(gondola)
   if (MAN) {
     const [walls, rim] = openBasket()
@@ -401,7 +408,7 @@ export function build(ctx) {
   const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
   // His lamp is a smaller one, and hangs closer under the floor.
   if (MAN) for (const g of iron) g.scale(.7, .7, .7).translate(0, -.1, 0)
-  const [wide, deep] = MAN ? [.57, .43] : [.95, .65]
+  const [wide, deep] = MAN ? [.47, .36] : [.95, .65]
   for (const x of [-wide, wide]) for (const z of [-deep, deep]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
   gondola.add(new THREE.Mesh(mergeGeometries(iron.splice(0)), cord))
   // Every flame of the night, the gondola's lens among them, is one mesh with its colour per vertex.
@@ -416,12 +423,12 @@ export function build(ctx) {
   gondola.add(new THREE.Mesh(lens, glass))
   const lights = []
   // Him, crouched under the rim until a strand parts, and his lamp on the post beside his head.
-  const man = MAN ? rider({ rim: .88, front: .33 }) : null
-  const hung = v(.52, .66, .53)
+  const man = MAN ? rider({ rim: .88, front: .26 }) : null
+  const hung = v(.43, .66, .45)
   const { lamp, glow, halo } = handLamp(cord)
   lamp.position.copy(hung)
   if (man) {
-    man.group.position.set(0, -.5, .17)
+    man.group.position.set(0, -.5, .13)
     man.group.visible = false
     gondola.add(man.group, lamp)
   }
@@ -466,7 +473,7 @@ export function build(ctx) {
     for (const r of rigging) {
       top.copy(r.skin).applyMatrix4(balloon.matrixWorld)
       a.copy(r.foot)
-      if (MAN) a.x *= .6, a.z *= .66, a.y = .95
+      if (MAN) a.x *= .5, a.z *= .56, a.y = .95
       span(n++, a.applyMatrix4(gondola.matrixWorld), top, .022)
     }
     ropes.count = n
@@ -477,6 +484,8 @@ export function build(ctx) {
   group.add(stars(eye))
   const veil = MAN ? blackout() : null, rack = MAN ? clouds() : null
   if (rack) group.add(rack, veil)
+  // Where she stands over him as they go up.
+  const moonlit = rack?.userData.moonlit, over = v(.6, 9.5, -2.5)
 
   // The lamplighter's ladder, flat against the post at (6.65, 4.9): two rails and eleven rungs.
   const rungs = []
@@ -531,7 +540,7 @@ export function build(ctx) {
     const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
     const low = drop * (1 - haul)
     const since = cut == null ? 0 : Math.max(0, now - cut)
-    const rise = cut == null ? 0 : riding ? Math.min(90, .25 * since ** 1.85) : Math.min(70, 2.2 * since ** 1.6)
+    const rise = cut == null ? 0 : riding ? Math.min(90, .17 * since ** 1.85) : Math.min(70, 2.2 * since ** 1.6)
     // Away from the man at the winch, so he stays in front of him all the way up.
     const driftX = riding ? -.05 : .18, driftZ = riding ? -.6 : -.3
     const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
@@ -544,6 +553,8 @@ export function build(ctx) {
     const turned = Math.atan2(Math.sin(facing - HEADING), Math.cos(facing - HEADING))
     gondola.rotation.y = HEADING + turned * drop + .05 * Math.sin(time * .7) * low
     gondola.rotation.z = .09 * swing + .018 * Math.sin(time * 1.3) * low
+    // Going up, the basket heels towards the street, so he is not lost behind its rim from below.
+    gondola.rotation.x = riding ? .5 * smooth((rise - 2) / 8) : 0
     gondola.updateMatrixWorld()
     cableTop.copy(MOORED)
     if (his) cableTop.lerp(at.set(0, -.58, 0).applyMatrix4(gondola.matrixWorld), drop)
@@ -553,9 +564,12 @@ export function build(ctx) {
     // It breathes and yaws three degrees over twenty seconds.
     const yaw = Math.sin(time * Math.PI / 10)
     // The envelope outruns him at the last, and leaves his lamp alone among the stars.
-    const away = riding ? 150 * smooth((since - 6) / 6) : 0
+    const away = riding ? 150 * smooth((since - 13) / 6) : 0
     ropes.visible = !away
-    balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + away + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
+    balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
+    // Going up, she comes to stand over him: one dark shape with his lamp under it.
+    if (riding && rise) balloon.position.lerp(at.copy(gondola.position).add(over), smooth(rise / 9))
+    balloon.position.y += away
     balloon.rotation.y = HEADING + .05 * yaw + .16 * low
     balloon.rotation.z = .012 * Math.sin(time * .31) + .05 * low + .05 * swing
     balloon.scale.setScalar(SCALE * (1 + .005 * Math.sin(time * 1.3)))
@@ -596,8 +610,11 @@ export function build(ctx) {
         lamp.rotation.z = -gondola.rotation.z + .08 * Math.sin(time * 2.1)
         lamp.updateMatrixWorld()
         // Far off it is one small warm light among the cold ones.
-        glow.material.size = 34 - 8 * smooth((rise - 10) / 40)
-        halo.material.opacity = .5 * smooth((rise - 4) / 24)
+        // Far off the lamp itself is drawn larger, a hard little flame, with little bloom round it.
+        const far = smooth((rise - 4) / 14)
+        lamp.scale.setScalar(1 + 1.6 * far)
+        glow.material.size = 34 - 18 * far
+        halo.material.opacity = .13 * far
         // And no floor of wicker puts it out.
         glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)
@@ -607,9 +624,19 @@ export function build(ctx) {
         // A little to the viewer's side of the glass, so his face takes it.
         point.position.lerp(eye, .025).y += .04
         point.color.setRGB(1, .6, .3)
-        point.distance = 4.5
-        point.intensity = 1.2 * (strands || cut != null ? drop : 0)
-      } else point.intensity = 0, skyward.on = false
+        // And it must still find him when he is small.
+        point.distance = 4.5 + 3 * far
+        point.intensity = 1.2 * (strands || cut != null ? drop : 0) * (1 + 3 * far)
+        // Behind him as seen from the street, a torn cloud with the moon in it.
+        if (moonlit) {
+          moonlit.material.opacity = .85 * smooth((rise - 5) / 10) * (1 - smooth((since - 14) / 5))
+          moonlit.visible = moonlit.material.opacity > 0
+          moonlit.position.copy(point.position).sub(eye).normalize().multiplyScalar(45).add(point.position)
+        }
+      } else {
+        point.intensity = 0, skyward.on = false
+        if (moonlit) moonlit.visible = false
+      }
     }
 
     if (rack) {
@@ -639,7 +666,7 @@ export function build(ctx) {
     const near = riding ? drop : 0, reach = at.distanceTo(aim)
     Object.assign(spot, { intensity: cut != null ? 0 : THREE.MathUtils.lerp(1500, Math.min(1500, 2.2 * reach * reach), near), distance: 55, decay: 2, angle: THREE.MathUtils.lerp(.12, .2, near), penumbra: .6 })
     spot.userData.beam = cut != null ? 0 : THREE.MathUtils.lerp(.8, .12, near)
-    glass.color.setScalar(cut != null ? .03 : 1 - .85 * near)
+    glass.color.setScalar(cut != null ? riding ? .002 : .03 : 1 - .85 * near)
   }
   const shown = on => { ctx.night.level('wednesday-doors', on ? 1 : 0); if (!on) skyward.on = false }
   return { group, update, shown }

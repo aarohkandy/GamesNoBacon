@@ -377,8 +377,6 @@ export default async function market(kit) {
       level();
       splashes.position.y = street.level;
       people?.sway(t, dt);
-      if (globalThis.__crowd) globalThis.__crowd.now = { cam: camera && [...camera.position.toArray(), ...camera.getWorldDirection(V(0, 0, 0)).toArray(), camera.fov].map(v => +v.toFixed(2)), water: +street.level.toFixed(3), // PROBE
-        people: [...people?.figures.map(f => [f.spec.id, f.root.position, f.root.visible]) ?? [], ...(group.parent?.children ?? []).filter(o => o.userData.headBone && o.visible).map(o => [o.name || 'cast', o.position, true])].filter(f => f[2]).map(f => [f[0], +f[1].x.toFixed(2), +f[1].z.toFixed(2)]) }; // PROBE
       stage.tick(dt, camera);
       air.tick(t, camera);
       const cast = group.parent?.children.find(o => o.name === 'watchman');

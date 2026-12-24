@@ -729,7 +729,7 @@ export function createWater(kit, { y, size = 900, time, lamps, mirror = undefine
             float side = ahead.x * aim.y - ahead.y * aim.x + slope.x * .05;
             float drop_ = fall + to.y / flat_ + slope.y * .22;
             float wide = .16 / flat_ + .0035, tall = .012 + .055 * wind + .2 / flat_;
-            color += glintCol[i] * glintOn * exp(-side * side / (wide * wide) - drop_ * drop_ / (tall * tall)) * (.12 + 1.6 * ripple) * .16;
+            color += glintCol[i] * glintOn * exp(-side * side / (wide * wide) - drop_ * drop_ / (tall * tall)) * (.12 + 1.6 * ripple) * .3;
           }
         #endif
         vec3 moon = normalize(vec3(-.45, .35, -1.));

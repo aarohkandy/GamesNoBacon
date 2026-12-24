@@ -28,6 +28,8 @@ import { createLookLight } from './kit/skin.js';
 import { faceLight, holdLamps, litEyes } from './facelight.js';
 import { inFrame } from './state.js';
 import { dressLoss, mournScene } from './mourn.js';
+import { LOSS_LINES } from './loss.js';
+import { dialogueId } from '../dialogue-id.js';
 import { redPencil } from './sets/signs.js';
 import { STREET } from './street-on.js';
 
@@ -98,6 +100,8 @@ const page = (width, height) => Object.assign(document.createElement('canvas'), 
 const delivery = (quality, textures, table, height) =>
   buildNightBag({makeCanvas:page, textures, lantern:createLantern({quality}), table, height});
 
+// the ending's mourning words are heard over the picture: nobody mouths them, and no face data was made for them
+const HEARD_ONLY = new Set(LOSS_LINES.map(([who, text]) => dialogueId(who, text)));
 export function createFilm(host, {quality = 'high'} = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'film';
@@ -1281,7 +1285,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
       const take = {audio, env:null};
       voice = take;
       voiceFor = key;
-      loadTrack(url.replace('/voices/', '/lips/').replace('.m4a', '.json')).then(t => { take.lips = t; }).catch(() => {});
+      if (!HEARD_ONLY.has(/[0-9a-f]{16}/.exec(url)?.[0])) loadTrack(url.replace('/voices/', '/lips/').replace('.m4a', '.json')).then(t => { take.lips = t; }).catch(() => {});
       envelope(url).then(env => { take.env = env; }).catch(error => console.warn('Afterlight lip sync', error));
     },
     setActive(value) {

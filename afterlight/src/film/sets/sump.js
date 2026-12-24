@@ -328,7 +328,18 @@ export default async function sump(kit) {
   const band = new T.ExtrudeGeometry(shroud, { depth: .05, curveSegments: 48, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 1 });
   for (const z of [-.4, .4]) {
     const out = Math.sign(z);
-    spin.add('girder', band, { p: [0, 0, z - .025], tint: 0xd8d0c4 });
+    const rim = band.clone(), at_ = rim.attributes.position;
+    for (let i = 0; i < at_.count; i++) {
+      const x = at_.getX(i), y = at_.getY(i), t = Math.atan2(y, x), k = 1 + (Math.sin(t * 23 + z * 9) * .5 + Math.sin(t * 57 + z) * .3 + Math.sin(t * 7) * .2) * .014;
+      at_.setXYZ(i, x * k, y * k, at_.getZ(i));
+    }
+    rim.computeVertexNormals();
+    spin.add('girder', rim, { p: [0, 0, z - .025], tint: 0xd8d0c4 });
+    for (let i = 0; i < 70; i++) {
+      // grown thickest on one side, where the wheel stood idle in the water
+      const t = r() * PI * 2, big = (.012 + r() * r() * .05) * (1 + .8 * Math.max(0, Math.cos(t - 4.2))), out = R + big * .25 - r() * r() * .2;
+      spin.add('weed', new T.IcosahedronGeometry(big, 0), { p: [Math.cos(t) * out, Math.sin(t) * out, z + (r() - .5) * .08], r: [r() * 3, r() * 3, t], s: [1.5, .7, 1] });
+    }
     spin.add('girder', new T.TorusGeometry(R * .62, .035, 8, 56), { p: [0, 0, z], tint: redLead });
     spin.add('girder', cyl(.34, .34, .1, 28), { p: [0, 0, z], r: [PI / 2, 0, 0] });
     for (let i = 0; i < 8; i++) {
@@ -366,10 +377,11 @@ export default async function sump(kit) {
     // the straps that hold the boards to the rims
     for (const side of [-.34, .34]) spin.add('girder', box(.3, .015, .05), { p: [c * (R - .12) - s * .055, s * (R - .12) + c * .055, side], r: [0, 0, a], tint: redLead });
     // weed caught on the lips
-    for (let k = 0, n = 2 + (r() * 5 | 0); k < n; k++) {
-      const at = (r() - .5) * .82, long = .07 + r() * r() * .34, out = R + .15, drift = (r() - .5) * .14;
+    const mass = i % 5 === 2 || i % 7 === 3;
+    for (let k = 0, n = mass ? 22 : 2 + (r() * 5 | 0); k < n; k++) {
+      const at = mass ? .18 + (r() - .5) * .3 : (r() - .5) * .82, long = .08 + r() * r() * (mass ? .6 : .34), out = R + .15, drift = (r() - .5) * .14;
       spin.add('weed', tube([[c * out, s * out, at], [c * (out + long * .25) + s * long * .5, s * (out + long * .25) - c * long * .5, at + drift * .5],
-        [c * (out + long * .15) + s * long, s * (out + long * .15) - c * long, at + drift]], .004 + r() * .007, 8, 4));
+        [c * (out + long * .15) + s * long, s * (out + long * .15) - c * long, at + drift]], .006 + r() * .012, 8, 4));
     }
   }
   spin.build(wheel);

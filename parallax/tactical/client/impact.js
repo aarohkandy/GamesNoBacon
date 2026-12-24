@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { ember } from './flash.js'
 
-const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8600, BIG = 48
+const EMBERS = 210, FLAME = 6, RAIN = 900, HELD = 8000, BIG = 48
 
 /** Metres a second a thrown light runs: slow enough that the eye follows it out of the hand. */
 export const THROW_SPEED = 18
@@ -178,7 +178,7 @@ function heldRain() {
         float d = distance(p, heart);
         float byHand = (4. + 2. * handK) / (1. + 20. * d * d) * (1. - smoothstep(.4, .68, d));
         if (large > .5) byHand = (1.1 + .4 * handK) * (1. - smoothstep(.24, .38, distance(p, mid)));
-        vec3 light = mix(vec3(1., .62, .27), vec3(1., .5, .2), smoothstep(.12, .55, d)) * byHand;
+        vec3 light = mix(vec3(1., .74, .46), vec3(1., .64, .36), smoothstep(.12, .55, d)) * byHand;
         for (int i = 0; i < 3; i++) {
           float far = distance(p, lampAt[i].xyz);
           light += lampTone[i] * lampAt[i].w / (1. + .6 * far * far) * (1. - smoothstep(1.2, 2.4, far));
@@ -207,7 +207,7 @@ function heldRain() {
         } else {
           float each = fract(w * 3.7);
           r = max(.0021 + .0046 * pow(fract(w * 7.31), 3.), eye * .0023);
-          fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * (1. - smoothstep(1.3, 2.6, eye) * (1. - step(.91, kind))) * step(.02, p.y);
+          fade = stilled * exp(-since * 2.2) * smoothstep(.45, .9, eye) * (1. - smoothstep(1., 1.9, eye) * (1. - step(.91, kind))) * step(.02, p.y);
           wet = fade * (.3 + .7 * each);
           light *= fade * (.35 + .95 * each * each);
           float roll = max(light.r, light.b) > 1. ? (1. + .3 * (1. - exp(1. - max(light.r, light.b)))) / max(light.r, light.b) : 1.;

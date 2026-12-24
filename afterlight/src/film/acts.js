@@ -349,7 +349,7 @@ export function createActs({camera, lens, motion}) {
   const RIM = {p:new T.Vector3(-1, .75, 2.5), at:new T.Vector3(1.88, .08, -3.8), fov:16.4};
   // And at the sill, from the middle of her window (set.anchor('street')): where the eye goes and stays, the window
   // most of the height of the picture with the water at its foot.
-  const HOME = {p:new T.Vector3(-1.1, .28, 7), at:new T.Vector3(0, -.12, 0), fov:23};
+  const HOME = {p:new T.Vector3(-1.1, .28, 7), at:new T.Vector3(0, -.12, 0), fov:19.5};
   // Over the street, per hand of set.wheelHands (hers 0 1, the other's 2 3): close, behind the wheel, and (hers only)
   // high on the rim with the arms straight down for the water to close over, each as [angle on the rim, elbow right of the hand, elbow height] in screen units. Hers come up from below, one each side,
   // so they read as the player's own; the other's one comes in from the left edge (height counted from the hand) and

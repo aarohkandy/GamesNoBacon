@@ -496,15 +496,16 @@ export function buildCover(scene, floorAt, low) {
   for (const list of gates) {
     const wall = buildBarricade(list, atlas)
     scans(wall.group, wall.scans, `Blackwater / barricade cover / ${wall.name} `)
-    // Where it rests on the street the setts lose the sky and the lamps.
-    const shade = footShade(wall.feet)
-    shade.name = `Blackwater / barricade cover / ${wall.name} foot shade`
-    wall.group.add(shade)
-    placeProps(wall.group, 'barricade ' + wall.name, wall.props, { shadow: true })
+    stacks.push(...wall.feet)
+    // Only the table is big and proud enough for its own shadow to be seen.
+    for (const shadow of [true, false]) placeProps(wall.group, 'barricade ' + wall.name, wall.props.filter(p => (p[0] === 'wooden_table_02') === shadow), { shadow })
     scene.add(wall.group)
   }
-  scene.add(footShade(stacks))
   strikeLitter(batch.frame, atlas, floorAt)
+  // Where anything rests on the street the setts lose the sky and the lamps.
+  const shade = footShade(stacks)
+  shade.name = 'Blackwater / cover / foot shade'
+  scene.add(shade)
   const timber = scannedMaterial('timber', { vertexColors: true, roughness: .95 })
   // The scan is a red-brown floor; freight is grey-gold softwood.
   timber.color.setRGB(2.1, 2.7, 3.3)

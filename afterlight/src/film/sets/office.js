@@ -62,12 +62,13 @@ export default async function office(kit, name = 'office') {
     // the drained bath they stand in: tile, deck, board, skylight, candle (baths.js)
     baths = await createBaths(kit, batch, group, { time, lamp });
   } else {
-    anchors = desk(kit, batch, group, r, lamp, office_);
+    anchors = desk(kit, batch, group, r, lamp, office_, vault);
     furniture(kit, batch, group, models, r, vault, ward);
     if (vault) {
       // the clerk's white lamp: it shapes their hands and the side of their face
       const clerk = clerkLamp([.76, DESK, -.08], kit.own);
       group.add(clerk.group);
+      clerk.light.intensity = .55;
       lamp({ p: clerk.p, light: clerk.light, power: .5, day: 0 });
       // Only two lamps in the aisle are real; they stand in for the glow of all the others.
       for (const z of [-5.5, -12]) {
@@ -296,23 +297,43 @@ function echo(kit, batch, group) {
   const map = kit.own(L.canvasTexture(512, 384, (g, w, h) => {
     const s = rng(77);
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-    const dot = (x, y, r, c, a) => {
-      const soft = g.createRadialGradient(x, y, 0, x, y, r * 3);
-      soft.addColorStop(0, `rgba(${c},${a})`); soft.addColorStop(.3, `rgba(${c},${a * .5})`); soft.addColorStop(1, `rgba(${c},0)`);
-      g.fillStyle = soft; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
-    };
-    // house windows in blocks, then the street lamps running away between them
-    for (let i = 0; i < 46; i++) {
-      const bx = s() * w, by = h * (.3 + s() * .6), tall = 2 + s() * 4 | 0;
-      g.fillStyle = 'rgba(30,48,60,.35)'; g.fillRect(bx - 6, by - 8, 34, tall * 11 + 10);
-      for (let c = 0; c < 4; c++) for (let row = 0; row < tall; row++) if (s() < .3) dot(bx + c * 7, by + row * 11, 1.6, '255,176,84', .5 + s() * .4);
+    const sky = g.createLinearGradient(0, 0, 0, h * .52);
+    sky.addColorStop(0, '#030507'); sky.addColorStop(.75, '#0b141c'); sky.addColorStop(1, '#1d1c1c');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h * .56);
+    // three ranks of roofs, the nearer the blacker, each house its own pitch; some with a floor of lit windows
+    [[.44, '#0c131a', 3, .34], [.55, '#080c11', 4.5, .26], [.69, '#040507', 6.5, .2]].forEach(([base, ink, pane, share]) => {
+      for (let x = -20; x < w;) {
+        const wide = pane * (6 + s() * 9), top = h * (base - s() * .09 - (s() < .08 ? .08 : 0)), kind = s();
+        g.fillStyle = ink;
+        g.beginPath(); g.moveTo(x, h); g.lineTo(x, top);
+        if (kind < .45) g.lineTo(x + wide * (.3 + s() * .4), top - pane * (2 + s() * 2.5));
+        g.lineTo(x + wide, top + (kind > .8 ? pane * 1.5 : 0)); g.lineTo(x + wide, h); g.fill();
+        if (s() < .5) g.fillRect(x + wide * s() * .8, top - pane * 2.6, pane * 1.1, pane * 3.6);
+        if (s() < share) {
+          const row = top + pane * (1.2 + (s() * 3 | 0) * 2.6);
+          for (let c = x + pane; c < x + wide - pane * 1.6; c += pane * 2) {
+            if (s() < .5) continue;
+            g.fillStyle = s() < .8 ? `rgba(222,150,72,${.3 + s() * .5})` : `rgba(170,190,205,${.2 + s() * .3})`;
+            g.fillRect(c, row, pane, pane * 1.5);
+            g.fillStyle = ink; g.fillRect(c + pane * .42, row, pane * .16, pane * 1.5);
+          }
+        }
+        x += wide + (s() < .12 ? pane * 5 : 0);
+      }
+    });
+    // the flood below, and the few lamps left, drawn down in it
+    g.fillStyle = 'rgba(14,26,34,.85)'; g.fillRect(0, h * .76, w, h * .24);
+    for (let i = 0; i < 11; i++) {
+      const x = s() * w, y = h * (.75 + s() * .06);
+      g.fillStyle = 'rgba(255,188,104,.95)'; g.fillRect(x - 1.5, y - 2, 3, 3);
+      for (let k = 1; k < 16; k++) {
+        g.fillStyle = `rgba(230,150,70,${.5 * (1 - k / 16) * (.4 + s())})`;
+        const half = 1 + s() * 4;
+        g.fillRect(x - half + (s() - .5) * 4, y + 4 + k * 4, half * 2, 1.4);
+      }
     }
-    for (let street = 0; street < 5; street++) {
-      const x0 = w * (.1 + .2 * street) + s() * 30, x1 = w / 2 + (s() - .5) * 90;
-      for (let i = 0; i < 16; i++) { const k = i / 16; dot(x0 + (x1 - x0) * k + s() * 4, h * (.95 - .55 * Math.sqrt(k)), 2.6 - 1.8 * k, '255,190,100', .9); }
-    }
-    for (let i = 0; i < 70; i++) { // beads on the pane
-      g.fillStyle = `rgba(150,180,200,${.04 + s() * s() * .3})`; g.beginPath(); g.ellipse(s() * w, s() * h, .5 + s() * s() * 2.2, .6 + s() * s() * 2.8, 0, 0, 7); g.fill();
+    for (let i = 0; i < 40; i++) { // a few long runs on the pane
+      g.fillStyle = `rgba(140,170,190,${.03 + s() * .07})`; g.fillRect(s() * w, s() * h, .8, 6 + s() * s() * 70);
     }
   }));
   const pane = kit.std('echoGlass', { color: 0x04070a, roughness: .08, metalness: .2, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .8 });
@@ -436,7 +457,7 @@ function deskKeyParts(metal, card, grip, ring) {
   return { root, tag, ring: eye, home: grip.clone() };
 }
 
-function desk(kit, batch, group, r, lamp, black) {
+function desk(kit, batch, group, r, lamp, black, racks = false) {
   if (black) kit.std('blackDesk', { color: 0x0b0b0e, roughness: .13, metalness: .25 });
   batch.add(black ? 'blackDesk' : 'walnut', round(1.72, .055, .84), { p: [0, DESK - .03, 0], tint: black ? 0xffffff : 0xe8d8c4 });
   if (!black) batch.add('leather', box(1.36, .004, .6), { p: [0, DESK - .001, .02] });
@@ -475,8 +496,10 @@ function desk(kit, batch, group, r, lamp, black) {
   const bounce = new T.PointLight(0xffd090, black ? .9 : 2, black ? 3 : 4.5, 2);
   // in her office it sits under the shade on her side, so one cheek and the chin are always drawn
   bounce.position.set(.../** @type {[number, number, number]} */ (black ? [lx + .12, DESK + .42, lz - .2] : [lx + .25, DESK + .6, lz + .45]));
+  // among the racks there is nothing on the lens side to light anyone: it is their glow, from behind and to one side
+  if (racks) { bounce.color.set(0xff9a48); bounce.intensity = 6; bounce.distance = 5; bounce.position.set(-2.5, 2.1, -.2); }
   group.add(bounce);
-  lamp({ p: [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
+  lamp({ p: racks ? bounce.position.toArray() : [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
 
   // The authority key, flat brass, its ring through a white card tag with an empty line.
   // It is its own object, not baked into the desk, so your own hand can take this one (lift.js).

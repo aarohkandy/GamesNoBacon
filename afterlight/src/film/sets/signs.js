@@ -304,12 +304,24 @@ export function worn(mesh, who, { front = 1, across = 0, up = 0 } = {}) {
     mesh.rotation.set(0, Math.atan2(way.x, way.z), 0);
     mesh.updateMatrixWorld(true);
     const at = mesh.geometry.attributes.position, back = way.clone().negate();
+    const deep = new Float32Array(at.count);
+    const trunk = ({object, face}) => {
+      const index = object.geometry.attributes.skinIndex, weight = object.geometry.attributes.skinWeight;
+      let best = 0;
+      for (let k = 1; k < 4; k++) if (weight.getComponent(face.a, k) > weight.getComponent(face.a, best)) best = k;
+      return /Spine|Pelvis|Clavicle|Neck/.test(nameOf(object.skeleton.bones[index.getComponent(face.a, best)]));
+    };
     for (let i = 0; i < at.count; i++) {
       p.set(flat[i * 3], flat[i * 3 + 1], 0).applyMatrix4(mesh.matrixWorld).addScaledVector(way, .5);
       ray.set(p, back);
-      const hit = ray.intersectObjects(skins, false)[0];
-      at.setZ(i, hit && hit.distance < .62 ? .5 - hit.distance + .006 : .13);
+      // the trunk only: an arm held across the chest must not drag the sheet out to the hand with it
+      const hit = ray.intersectObjects(skins, false).find(trunk);
+      deep[i] = hit && hit.distance < .62 ? .5 - hit.distance + .006 : NaN;
     }
+    // and it is card: it bends a finger's width with the coat, never more
+    const found = [...deep].filter(d => !Number.isNaN(d)).sort((a, b) => a - b);
+    const middle = found.length ? found[found.length >> 1] : .13;
+    for (let i = 0; i < at.count; i++) at.setZ(i, Number.isNaN(deep[i]) ? middle : Math.max(middle - .014, Math.min(middle + .014, deep[i])));
     at.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
     mesh.geometry.computeBoundingSphere();

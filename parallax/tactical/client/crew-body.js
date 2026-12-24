@@ -577,7 +577,7 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
     wear(mask, bone('Head'), 0, .085, .012)
   }
   // Without his constable's cap the crown is bare: a wool one.
-  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.108, 24, 10, 0, Math.PI * 2, 0, Math.PI * .52).scale(1, .9, 1.12), blankets[0]), bone('Head'), 0, .125, .008)
+  if (foe && who === 'company_4') wear(mesh(new THREE.SphereGeometry(.108, 24, 10, 0, Math.PI * 2, 0, Math.PI * .52).scale(1, .9, 1.12), hide), bone('Head'), 0, .118, .008)
   // The one Osei takes off.
   if (look.mask && story) {
     const hat = helmet(.092)

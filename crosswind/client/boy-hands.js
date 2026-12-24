@@ -9,7 +9,11 @@ import { boyHands, CABLE } from './boy-sound.js'
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The pivot in view space, how far the handles are tipped toward the eye, and where a hand takes one.
-const PIVOT = v(0, -.14, -.55), TIP = -.75, GRIP_X = .088, GRIP_Y = -.124, REST = .1
+// Small and low, on the cable where it leaves the drum: higher, they lay across the basket and the man.
+const SIZE = .72
+// The handles splay wider than the jaws, or the smaller tool brings his two fists into each other.
+const SPREAD = 1.45
+const PIVOT = v(0, -.215, -.55), TIP = -.75, GRIP_X = .088 * SPREAD * SIZE, GRIP_Y = -.124 * SIZE, REST = .1
 // The gun stays down this long after the last strand.
 const BEAT = .9
 
@@ -33,6 +37,7 @@ export function createCableWork() {
   const cutters = new THREE.Group()
   cutters.position.copy(PIVOT)
   cutters.rotation.x = TIP
+  cutters.scale.setScalar(SIZE)
   const halves = [1, -1].map(side => {
     const half = new THREE.Group()
     const jaw = new THREE.Shape()
@@ -42,8 +47,9 @@ export function createCableWork() {
     head.position.z = side * .0016 - .0045
     // The ground edge of the jaw, which catches what light there is.
     tube([v(-side * .002, .012, side * .002), v(-side * .0025, .036, side * .002), v(-side * .006, .061, side * .002)], .0024, steel, half, 8)
-    tube([v(0, 0, 0), v(side * .016, -.03, 0), v(side * .048, -.074, 0), v(side * .086, -.121, 0)], .0075, iron, half)
-    tube([v(side * .05, -.077, 0), v(side * .086, -.121, 0), v(side * .112, -.158, 0), v(side * .13, -.19, 0)], .0125, wrap, half, 16)
+    const out = side * SPREAD
+    tube([v(0, 0, 0), v(out * .016, -.03, 0), v(out * .048, -.074, 0), v(out * .086, -.121, 0)], .0075, iron, half)
+    tube([v(out * .05, -.077, 0), v(out * .086, -.121, 0), v(out * .112, -.158, 0), v(out * .13, -.19, 0)], .0125, wrap, half, 16)
     cutters.add(half)
     return { half, side }
   })
@@ -58,7 +64,7 @@ export function createCableWork() {
 
   /** Fists over the two handles, knuckles up: one for each arm of `arms`. */
   function poses(arms) {
-    const axis = v(.57, -.82, 0).applyEuler(cutters.rotation)
+    const axis = v(.72, -.7, 0).applyEuler(cutters.rotation)
     const hand = (arm, side) => {
       const along = v(axis.x * side, axis.y, axis.z)
       const flat = way => way.addScaledVector(along, -way.dot(along)).normalize()

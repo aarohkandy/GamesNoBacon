@@ -67,7 +67,7 @@ function dyed(T) {
 // One length hanging wet over its wire: held at two pegs, gathered into pleats by its own weight, one corner
 // dragged lower by the water in it, the hem uneven and here and there torn. u across, h down, both 0 to 1.
 function drape(T, width, height, key) {
-  const nx = Math.ceil(width*30), ny = Math.ceil(height*11)
+  const nx = Math.ceil(width*24), ny = Math.ceil(height*9)
   const g = new T.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position, uv = g.attributes.uv
   const hang = new Float32Array(p.count), shade = new Float32Array(p.count)
   const any = i => { const q = Math.sin(key*12.9898 + i*78.233)*43758.5453; return q - Math.floor(q) }
