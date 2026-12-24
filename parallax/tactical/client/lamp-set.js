@@ -284,9 +284,11 @@ export function createEnding(stage, { save, say }) {
   // Everyone you gave light to has come down to meet the boat: in twos and threes behind you, each with their lamp,
   // watching you, then the great lamp, then her. [name, x, z, how the lamp is held, what the body does meanwhile]
   /** @type {[string, number, number, string, string][]} */
-  const waiting = [['Pia', -1.2, 12.3, 'cup', 'idle_look_1'], ['Aurel', 1.5, 11.9, 'high', 'idle_weight'], ['Sena', -1.9, 12.8, 'low', 'idle_1'],
-    ['Toma', 2.5, 13.3, 'low', 'idle_look_2'], ['Neri', .2, 13.6, 'high', 'idle_breathe'], ['Marek', -2.8, 15, 'high', 'idle_3'],
-    ['Lio', 1.2, 14.6, 'low', 'idle_2'], ...(save.osei === 'give' ? [/** @type {[string, number, number, string, string]} */ (['Osei', -.7, 15.6, 'low', 'idle_weight'])] : [])]
+  const waiting = [['Pia', -1.45, 12.2, 'cup', 'idle_look_1'], ['Aurel', 1.15, 11.9, 'high', 'idle_weight'], ['Sena', -2.1, 12.4, 'low', 'idle_1'],
+    ['Toma', 1.9, 12.3, 'low', 'idle_look_2'], ['Neri', .05, 14.1, 'high', 'idle_breathe'], ['Marek', -2.7, 15.2, 'high', 'idle_3'],
+    ['Lio', .75, 14.4, 'low', 'idle_2'], ...(save.osei === 'give' ? [/** @type {[string, number, number, string, string]} */ (['Osei', -2, 15.45, 'low', 'idle_weight'])] : [])]
+  // Who turns toward whom: each stands half to their neighbour, as people waiting do (+ = toward -x).
+  const turned = { Pia: .5, Sena: -.55, Aurel: -.45, Toma: .6, Neri: -.5, Lio: .5, Marek: -.4, Osei: .45 }
   // Five real lamps among them; two throw shadows.
   const lanterns = waiting.slice(0, 5).map((_, i) => {
     const light = new THREE.PointLight(0xff9440, 0, 8, 1.6)
@@ -298,7 +300,7 @@ export function createEnding(stage, { save, say }) {
   })
   set.add(...lanterns)
   const crowd = waiting.map(([name, x, z, pose, clip], i) => {
-    const person = createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + (i % 2 ? .18 : -.22), pose, glow: lanterns[i] })
+    const person = createPerson(set, PEOPLE[name], { x, z, face: Math.atan2(LAMP.x - x, LAMP.z - z) + turned[name], pose, glow: lanterns[i] })
     person.body.person?.play(clip, { fade: 0 })
     if (lanterns[i]) lanterns[i].intensity *= .6
     return person

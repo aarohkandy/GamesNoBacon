@@ -80,6 +80,8 @@ export async function equip(set, {renderer, quality}) {
   }
 }
 
+const within = (object, root) => { for (let o = object; o; o = o.parent) if (o === root) return true; return false; };
+
 export function createActs({camera, canvas, lens, speaker, motion}) {
   const tmp = new T.Vector3(), tmp2 = new T.Vector3(), lookAt = new T.Vector3();
   let time = 0;
@@ -134,7 +136,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       }
       curl = .25 + .75 * close;
     } else {
-      const root = held.root;
+      const root = held.holder;
       root.visible = away < 1;
       inView(held.at[0], held.at[1] + .08 - (1 - come) * 1.1 - away * 1.5, NEAR, root.position);
       root.quaternion.copy(camera.quaternion);
@@ -144,6 +146,7 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       if (let_ && !held.loose) root.position.addScaledVector(up, -since * since * .7);
       held.set(held.loose ? let_ ? .15 + .85 * Math.min(1, since) : k * .15 : k, time);
       root.updateMatrixWorld(true);
+      for (const lamp of act.doubles) lamp.visible = false;
       if (let_) spot.copy(act.rest).applyMatrix4(camera.matrixWorld).addScaledVector(up, -away * .3);
       else {
         held.handle.getWorldPosition(spot);
@@ -288,7 +291,8 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
     const {set, fov} = act;
     if (act.world === 'together') for (const actor of Object.values(set.actors)) for (const limb of ['left', 'right']) actor.person?.reach(limb, null);
     if (act.held) {
-      act.held.root?.removeFromParent();
+      act.held.holder?.removeFromParent();
+      for (const lamp of act.doubles) lamp.visible = true;
       const other = act.held.clasp && set.others?.[act.held.who];
       if (other) other.root.removeFromParent();
       const me = set.actors[HANDS[set.name] ?? 'mara'];
@@ -316,9 +320,14 @@ export function createActs({camera, canvas, lens, speaker, motion}) {
       held = current.things?.thing(want.prop, want.opts);
       if (!held) return null;
       held.set(0, time);
-      current.scene.add(held.root);
+      current.scene.add(held.holder);
     }
-    const now = act = {...want, held, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, was:null, at:new T.Vector3(), rest:new T.Vector3()};
+    // there is only one of her lantern: while it is in your hand it is not also on the table
+    const doubles = [];
+    if (want.prop === 'lantern') current.scene.traverse(o => {
+      if (o.visible && o.name === 'Afterlight · Oda Venn' && !within(o, held.holder) && !within(o, current.things.swatch)) doubles.push(o);
+    });
+    const now = act = {...want, held, doubles, set:current, fov:camera.fov, p:0, shown:0, age:0, done:0, was:null, at:new T.Vector3(), rest:new T.Vector3()};
     if (!held) thing(current, want.target, now.at);
     return {
       at() {

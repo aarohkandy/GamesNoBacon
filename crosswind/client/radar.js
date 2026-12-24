@@ -10,7 +10,7 @@ const switchColor = '#d6c6ff'
 const colors = { a: '#ff864f', b: '#49d8d6' }
 // The second pair, for eyes that cannot tell the first apart.
 const PAIRS = { usual: { ...colors }, other: { a: '#ffd23f', b: '#b58cff' } }
-globalThis.addEventListener?.('crosswind:settings', e => Object.assign(colors, PAIRS[e.detail.colours] ?? PAIRS.usual))
+globalThis.addEventListener?.('crosswind:settings', (/** @type {CustomEvent} */ e) => Object.assign(colors, PAIRS[e.detail.colours] ?? PAIRS.usual))
 const size = 360
 const margin = 18
 const span = size - margin * 2
@@ -93,8 +93,8 @@ function paintMap(canvas) {
   }
   ctx.textAlign = 'center'
   ctx.fillStyle = bone
-  ctx.font = 'bold 15px sans-serif'
-  ctx.fillText('N', size / 2, 14)
+  ctx.font = '800 36px Barlow, sans-serif'
+  ctx.fillText('N', size / 2, margin + 30)
   return floor
 }
 
@@ -377,16 +377,16 @@ function drawSites(ctx, game, team) {
       ctx.globalAlpha = 1
       ctx.fillStyle = urgent ? colors.a : bone
       ctx.strokeStyle = ink
-      ctx.strokeRect(x - 13, y - 13, 26, 26)
-      ctx.fillRect(x - 13, y - 13, 26, 26)
+      ctx.strokeRect(x - 19, y - 19, 38, 38)
+      ctx.fillRect(x - 19, y - 19, 38, 38)
       ctx.fillStyle = ink
-      ctx.font = '900 22px sans-serif'
+      ctx.font = '800 36px Barlow, sans-serif'
     } else if (call?.site === site.id) {
       drawCall(ctx, x, y, site.r * scale, colors[team], time - call.at)
       ctx.fillStyle = ink
-      ctx.font = '900 26px sans-serif'
+      ctx.font = '800 38px Barlow, sans-serif'
     } else {
-      ctx.font = '900 26px sans-serif'
+      ctx.font = '800 38px Barlow, sans-serif'
       ctx.lineWidth = 5
       ctx.strokeStyle = ink
       ctx.strokeText(site.id, x, y + 1)

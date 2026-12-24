@@ -72,6 +72,23 @@ export function quayWriting(kit, parent, { water, tower, sack }) {
   const names = ['A. PIKE', 'J. MARSH', 'S. OSEI', 'H. COLE', 'L. QUAYLE', 'M. ORTA', 'N. DARBY'];
   const seven = group(table, ...names.map((name, i) => at(brassTag(kit, .1, .125, name.split(' ')), [-1.1 + i * .25, .94 + Math.abs(i - 3) * .016, PZ - .89], [0, 0, (r() - .5) * .14])));
   writing.add(/^SEVEN TAGS/, seven);
+  // seven small lamps behind the plates, each with its pool of light on the board
+  const pool = kit.own(new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, color: 0xffa64a,
+    map: kit.own(L.canvasTexture(64, 64, (g, W, H) => {
+      const fade = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
+      fade.addColorStop(0, '#6a6a6a'); fade.addColorStop(1, '#000000');
+      g.fillStyle = fade; g.fillRect(0, 0, W, H);
+    })) }));
+  const flame = kit.own(new T.MeshBasicMaterial({ color: new T.Color(3, 1.7, .6) }));
+  const glass = kit.own(new T.MeshStandardMaterial({ color: 0xffe2b0, transparent: true, opacity: .25, roughness: .1, depthWrite: false }));
+  const lamps = group(...Array.from({ length: 7 }, (_, i) => {
+    const x = -1.1 + i * .25, z = PZ - .86;
+    return group(mesh(kit, new T.CylinderGeometry(.028, .036, .022, 16), brass, [x, .557, z]),
+      mesh(kit, new T.CylinderGeometry(.024, .028, .075, 16, 1, true), glass, [x, .606, z]),
+      mesh(kit, new T.SphereGeometry(.009, 10, 8).scale(1, 2, 1), flame, [x, .595, z]),
+      mesh(kit, new T.CircleGeometry(.14, 24), pool, [x, .547, z + .08], [-PI / 2, 0, 0]));
+  }));
+  only(['pump-ledge'], lamps);
   // the eighth plate and its spoon
   only(['pump-seven'], table.clone(true), build(b => {
     b.add('whitePaint', new T.LatheGeometry([[0, 0], [.07, 0], [.105, .02], [.11, .022], [.075, .008], [0, .006]].map(([a, c]) => new T.Vector2(a, c)), 24), { p: [-.35, .546, PZ - .56] });
@@ -201,9 +218,9 @@ export function quayWriting(kit, parent, { water, tower, sack }) {
     basin: spot(4.55, water + .08, -18.6), reeds: spot(4.8, water + .4, -19.2), sack: spot(-.82, .3, PZ - .2), table: spot(-.35, .9, PZ - .8), lamps: spot(-.35, .7, PZ - .75),
     list: spot(.9, .78, PZ - .8), street: spot(-1.0, .9, PZ - .65), phone: spot(PX, .2, PZ), queue: spot(-.95, .82, PZ - .55), pail: spot(-.95, .2, PZ - .5),
     stop: spot(.6, 1.2, PZ - .9), lamppost: spot(.62, 1.4, PZ - .85), speaker: spot(.62, 1.4, PZ - .75), bell: spot(-.95, .85, PZ - .75), quay: spot(-.95, .85, PZ - .75),
-    flats: spot(-.3, .02, PZ - .6), mud: spot(-.3, .02, PZ - .6), crowd: spot(.3, 1.1, -22), market: spot(-.7, 1.02, PZ - 1.05), lock: spot(-5.0, 1.1, -7.4, PI / 2),
+    flats: spot(-.3, .02, PZ - .6), mud: spot(-.3, .02, PZ - .6), crowd: spot(-.1, .95, -24), market: spot(-.7, 1.02, PZ - 1.05), lock: spot(-5.0, 1.1, -7.4, PI / 2),
     wash: spot(1.5, .05, -22), dock: spot(-.97, .62, PZ - .58), beds: spot(9, water + .5, -12), beach: spot(3.5, 0, -18), groyne: spot(3.52, .2, -18), socks: spot(PX, .4, PZ),
-    register: spot(-.85, .92, PZ - .34), glass: spot(-5.0, 2.2, -14.6, PI / 2), pier: spot(2.9, .6, -22), kitchen: spot(-5.1, 1.5, .2, PI / 2), silk: spot(PX, .2, PZ), chain: spot(3.6, .1, -20), hands: spot(PX, .5, PZ), people: spot(.3, 1.1, -22),
+    register: spot(-.85, .92, PZ - .34), glass: spot(-5.0, 2.2, -14.6, PI / 2), pier: spot(2.9, .6, -22), kitchen: spot(-5.1, 1.5, .2, PI / 2), silk: spot(PX, .2, PZ), chain: spot(3.6, .1, -20), hands: spot(PX, .5, PZ), people: spot(-.1, .95, -24),
   };
 
   return {

@@ -921,7 +921,11 @@ export async function createThings({renderer, quality, scene}) {
     /** The thing for this action, built the first time it is asked for. */
     thing(kind, options = {}) {
       const key = kind + JSON.stringify(options);
-      if (!made.has(key)) made.set(key, make[kind](m, options, lib));
+      // the eye places `holder`; the thing moves its own root inside it
+      if (!made.has(key)) {
+        const thing = make[kind](m, options, lib);
+        made.set(key, {...thing, holder:group(thing.root)});
+      }
       return made.get(key);
     },
   };

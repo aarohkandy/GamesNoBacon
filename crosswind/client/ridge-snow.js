@@ -361,13 +361,13 @@ export function snowCaps() {
         const eu = Math.min(round[0] ? a : Infinity, round[1] ? lu - a : Infinity)
         const ev = Math.min(round[2] ? b : Infinity, round[3] ? lv - b : Infinity)
         const wave = lumps(p[0], p[2])
-        const h = thick * shoulder(eu) * shoulder(ev) * (1 + .3 * wave)
+        const h = thick * shoulder(eu) * shoulder(ev) * (1 + .55 * wave)
         const ou = (round[1] && lu - a < a ? hang(lu - a) : round[0] ? -hang(a) : 0) * thick * (.3 + .12 * wave)
         const ov = (round[3] && lv - b < b ? hang(lv - b) : round[2] ? -hang(b) : 0) * thick * (.3 + .12 * wave)
         const x = p[0] + du[0] * ou + dv[0] * ov, z = p[2] + du[1] * ou + dv[1] * ov
         positions.push(x, p[1] + h - Math.max(hang(eu), hang(ev)) * thick * .25 + .004, z)
         // Old snow is never one white: soot and grit lie in the hollows.
-        const dirt = 1 - .1 * Math.max(0, lumps(x * .31 + 9, z * .31)) - .05 * Math.max(0, -wave)
+        const dirt = 1 - .2 * Math.max(0, lumps(x * .31 + 9, z * .31)) - .1 * Math.max(0, -wave) - (p[1] < 2 ? .1 : 0)
         colours.push(tone.r * dirt, tone.g * dirt, tone.b * dirt)
         uvs.push(x * .25, -z * .25)
       }

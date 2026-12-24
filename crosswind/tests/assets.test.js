@@ -15,7 +15,8 @@ const place = (from, path) => path.startsWith('/')
   : resolve(dirname(from), path)
 
 function named(file) {
-  const text = readFileSync(file, 'utf8')
+  // Examples written in comments name nothing.
+  const text = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '')
   const pattern = file.endsWith('.js')
     ? /new URL\(\s*['"](\.{1,2}\/[^'"$]+)['"]\s*,\s*import\.meta\.url/g
     : /url\(\s*['"]?([^'")#]+)['"]?\s*\)/g

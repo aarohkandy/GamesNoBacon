@@ -224,9 +224,11 @@ export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
     for (let i = 0; i < 21; i++) {
       const col = i % 7, row = Math.floor(i/7)
       if (row === 2 && col === 5) continue
-      const pz = z - 1.86 + col*.62 + (rand() - .5)*.08, py = 2.95 - row*.5 + (rand() - .5)*.05, tilt = (rand() - .5)*.12
-      add('leaf', new T.BoxGeometry(.012, .45, .5).rotateX(tilt).translate(face - .07 - rand()*.01, py, pz), [0xe4dcc8, 0xd2cab4, 0xece6d6][i%3])
-      for (let k = 0; k < 6; k++) add('leaf', new T.BoxGeometry(.004, .016, .2 + rand()*.18).rotateX(tilt).translate(face - .085, py + .15 - k*.06, pz + (rand() - .5)*.05), 0x2a2620)
+      const pz = z - 1.86 + col*.62 + (rand() - .5)*.26, py = 2.95 - row*.5 + (rand() - .5)*.18, tilt = (rand() - .5)*.34
+      const high = .3 + rand()*.24, broad = .3 + rand()*.26, out = face - .068 - i*.0007
+      const on = (g, dy, dz) => g.translate(0, dy, dz).rotateX(tilt).translate(out, py, pz)
+      add('leaf', on(new T.BoxGeometry(.008, high, broad), 0, 0), [0xd8ceb6, 0xbcae92, 0xe2dccb, 0xa8a492][i%4])
+      for (let k = 0; k < high*14 - 1; k++) add('leaf', on(new T.BoxGeometry(.004, .014, broad*(.3 + rand()*.55)), high*.38 - k*.058, (rand() - .5)*broad*.15).translate(-.006, 0, 0), 0x3a342c)
     }
     for (let i = 0; i < 34; i++) {
       const cx = face - .14 - rand()*rand()*.75, cz = z + (rand() - .5)*4.3, h = .07 + rand()*.16
@@ -251,9 +253,13 @@ export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
     add('tarp', cloth.rotateY(-Math.PI/2).translate(front - .03, top - .58, -26.25), 0xd8d0c0)
     add('tarp', new T.PlaneGeometry(.9, 1.9).rotateX(-Math.PI/2).translate(front + .45, top + .012, -26.25), 0xd0c8b8)
     for (let i = 0; i < 11; i++) {
-      const y = i < 6 ? 1.13 : .74, pz = -27 + (i < 6 ? i*.3 : (i - 6)*.34 + .12), lean = (rand() - .5)*.2
-      add('leaf', new T.BoxGeometry(.012, .26, .2).rotateX(lean).translate(front - .075, y + (rand() - .5)*.05, pz), 0xe4ddd0)
-      add('leaf', new T.BoxGeometry(.008, .15, .14).rotateX(lean).translate(front - .083, y + .025, pz), [0x4a3c32, 0x39404a, 0x5a4638][i % 3])
+      const y = (i < 6 ? 1.13 : .74) + (rand() - .5)*.2, pz = -27 + (i < 6 ? i*.3 : (i - 6)*.34 + .12) + (rand() - .5)*.14, lean = (rand() - .5)*.55
+      const tall = .14 + rand()*.16, wide = tall*(rand() < .7 ? .74 : 1.35), out = front - .072 - i*.0012
+      const on = (g, dy, dz) => g.translate(0, dy, dz).rotateX(lean).translate(out, y, pz)
+      add('leaf', on(new T.BoxGeometry(.008, tall, wide), 0, 0), [0xd8d0bc, 0xbfb29a, 0xcfc8b8][i % 3])
+      add('leaf', on(new T.BoxGeometry(.004, tall*.82, wide*.84), tall*.03, 0), [0x6a5a46, 0x4c5560, 0x7a6650, 0x38332c][i % 4])
+      add('leaf', on(new T.CircleGeometry(tall*.13, 9).rotateY(-Math.PI/2), tall*.12, (rand() - .5)*wide*.2).translate(-.005, 0, 0), 0x9a7258)
+      add('leaf', on(new T.CircleGeometry(tall*.24, 8, 0, Math.PI).rotateY(-Math.PI/2), -tall*.27, 0).translate(-.005, 0, 0), [0x23262c, 0x4a2a24, 0x2c3428][i % 3])
     }
     for (let i = 0; i < 16; i++) {
       const cx = front + .06 + rand()*.55, cz = -27.05 + i*.108 + (rand() - .5)*.06, h = .05 + rand()*.15
@@ -395,16 +401,24 @@ export function buildDeckPlaces(scene) {
 
   // Flight deck: the landing ring and its H, worn but still there, and the windsock over the sleepers.
   {
-    const x = 2.6, z = -1.3, yellow = 0xd8a62c
-    for (let i = 0; i < 44; i++) if (i % 11 !== 6) add('paint', new T.RingGeometry(3.05, 3.4, 3, 1, i*Math.PI/22, Math.PI/22*(.96 - .3*rand()*rand()))
-      .rotateX(-Math.PI/2).translate(x, .012, z), yellow)
-    for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) add('paint', new T.PlaneGeometry(w, d).rotateX(-Math.PI/2).translate(x + dx, .013, z), 0xd8d4c4)
+    const x = 2.6, z = -1.3
+    const worn = hex => new T.Color(hex).multiplyScalar(.3 + .6*rand()*(.4 + rand()))
+    for (let i = 0; i < 44; i++) if (i % 11 !== 6) for (let k = 0; k < 12; k++) if (rand() > .22) add('paint', new T.RingGeometry(3.05 + .118*(k % 3), 3.05 + .118*(k % 3) + .1 + rand()*.02, 2, 1,
+      (i + .24*Math.floor(k/3))*Math.PI/22, Math.PI/22*(.18 + .08*rand())).rotateX(-Math.PI/2).translate(x, .012, z), worn(0xc49a30))
+    for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) {
+      const nx = Math.round(w/.11), nz = Math.round(d/.11)
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (rand() > .18) add('paint', new T.PlaneGeometry(w/nx*(.8 + rand()*.35), d/nz*(.8 + rand()*.35))
+        .rotateX(-Math.PI/2).translate(x + dx - w/2 + w/nx*(i + .5), .013, z - d/2 + d/nz*(j + .5)), worn(0xb8b4a4))
+    }
     const foot = [7.6, 0, -6.9], head = [7.6, 4.5, -6.9]
     rod('steel', foot, head, .06, 0xd8d4c4, 8)
     // The turbine walk's lamp hangs from something: a mast at the ship's side and its arm.
     rod('steel', [-35.7, 0, -3], [-35.7, 4.8, -3], .075, 0x77756e, 8)
     rod('steel', [-35.7, 4.78, -3], [-33.3, 4.78, -3], .045, 0x77756e, 8)
     rod('steel', [-35.7, 4.1, -3], [-35, 4.78, -3], .03, 0x77756e, 6)
+    // And the next one along: a stanchion on the deckhouse roof reaches out to it.
+    rod('steel', [-30.35, 4.4, 10.1], [-30.35, 5.1, 10.1], .05, 0x77756e, 8)
+    rod('steel', [-30.35, 5.05, 10.1], [-30.6, 5.05, 7.4], .035, 0x77756e, 8)
     // Five bands, filled by a light wind and drooping.
     for (let i = 0; i < 5; i++) {
       const r = .34 - i*.045, len = .34
@@ -461,7 +475,7 @@ export function buildDeckPlaces(scene) {
   // Steam off the plant and the deck vents.
   const ids = Object.keys(MOODS)
   const steam = driftingSteam(ids.filter(id => MOODS[id].map === 'cape').flatMap(id => MOODS[id].steam.map(([x, y, z, rise, spread, size, alpha, warm]) =>
-    ({ at: [x, y, z], rise, spread, size, alpha, warm, only: ids.indexOf(id) }))), 12)
+    ({ at: [x, y, z], rise, spread, size, alpha: alpha*.45, warm, only: ids.indexOf(id) }))), 12)
   root.add(steam.mesh)
   // Lifebuoys either side of the name.
   if (typeof document !== 'undefined' && document.createElementNS) new GLTFLoader().load('/props/lifebuoy.glb', gltf => {

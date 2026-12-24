@@ -174,6 +174,70 @@ export function capeLife(atlas) {
     }
   }
 
+  // Kilderkins waiting for the excise man, bellied staves and iron hoops, chocked on a pair of skids.
+  function casks(x, z, nx, nz, count, upper = 0) {
+    const { world, k } = wall(x, z, nx, nz, .02)
+    const profile = [[0, -.33], [.19, -.33], [.21, -.3], [.228, -.16], [.235, 0], [.228, .16], [.21, .3], [.19, .33], [0, .33]]
+      .map(([r, y]) => new THREE.Vector2(r, y))
+    const one = (u, y) => {
+      const spin = rand() * 6
+      add('wood', new THREE.LatheGeometry(profile, 14).rotateY(spin), world, at(u, y, .25, 0, 0, PI / 2), pick([0x9a7450, 0x846044, 0xa88460]))
+      for (const [off, r] of [[-.29, .216], [-.17, .231], [.17, .231], [.29, .216]]) {
+        add('iron', new THREE.CylinderGeometry(r, r, .034, 14, 1, true), world, at(u + off, y, .25, 0, 0, PI / 2), 0x5a524a)
+      }
+    }
+    const width = count * .7
+    for (const depth of [-.12, -.38]) k.board('wood', 0, .04, depth, width + .16, .08, .08, 0, 0x6a5038)
+    for (let i = 0; i < count; i++) one((i + .5) * .7 - width / 2, .31)
+    for (let i = 0; i < upper; i++) one((i + 1) * .7 - width / 2, .71)
+    for (const end of [-1, 1]) k.board('wood', end * (width / 2 + .02), .12, -.2, .09, .1, .3, end * .7, 0x8a6a48)
+  }
+
+  // Meal sacks slumped against each other, their necks tied off.
+  function sacks(x, z, nx, nz, count) {
+    const { world } = wall(x, z, nx, nz, .02)
+    const sack = (u, y, turn, lean) => {
+      const g = new THREE.BoxGeometry(.46, .58, .3, 5, 6, 4), pos = g.getAttribute('position'), v = new THREE.Vector3()
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i)
+        const h = v.y / .58 + .5
+        // Full and heavy at the foot, gathered to a neck at the head.
+        const girth = (1 - .55 * Math.max(0, h - .62) / .38) * (1 + .1 * Math.sin(h * 3))
+        const round = 1 - .16 * ((v.x / .23) ** 2 * (v.z / .15) ** 2)
+        v.x *= girth * round * (1 + .12 * (v.z / .15) ** 2 * (h < .5 ? 1 : 0))
+        v.z *= girth * round * (1 - .3 * (v.x / .23) ** 4)
+        v.y += .018 * Math.sin(v.x * 23 + u * 7) * Math.sin(v.z * 19)
+        pos.setXYZ(i, v.x, v.y, v.z)
+      }
+      g.computeVertexNormals()
+      const tint = pick([0xc8b898, 0xb4a284, 0xd4c4a0])
+      add('canvas', g, world, at(u, y, .24, -.1, turn, lean), tint)
+      add('canvas', new THREE.CylinderGeometry(.05, .035, .09, 7), world, at(u - lean * .33, y + .31, .21, -.2, 0, lean), tint)
+    }
+    for (let i = 0; i < count; i++) sack((i - (count - 1) / 2) * .46, .29, (rand() - .5) * .35, (rand() - .5) * .16)
+    for (let i = 0; i < count - 2; i++) sack((i - (count - 3) / 2) * .5, .8, (rand() - .5) * .5, (rand() - .5) * .3)
+  }
+
+  // Cellar flaps and coal plates let into the footway.
+  function hatch(x, z, nx, nz) {
+    const { k, world } = wall(x, z, nx, nz)
+    for (const u of [-.24, .24]) {
+      add('iron', new THREE.BoxGeometry(.46, .012, .62), world, at(u, .038, .44), 0x6a625a)
+      for (let i = -2; i <= 2; i++) add('iron', new THREE.BoxGeometry(.36, .008, .03), world, at(u, .047, .44 + i * .11), 0x8a8076)
+    }
+    add('iron', new THREE.TorusGeometry(.05, .01, 5, 12), world, at(-.06, .05, .44, PI / 2), 0x9a9088)
+    k.board('wood', .62, .05, -.44, .1, .03, .62, 0, 0x5a4634)
+  }
+
+  // Chain run off a lighter and left in a heap.
+  function chain(x, z, turns = 26) {
+    for (let i = 0; i < turns; i++) {
+      const a = i * 1.9, r = .08 + .26 * Math.abs(Math.sin(i * .61))
+      add('iron', new THREE.TorusGeometry(.055, .013, 5, 10), ground.world,
+        at(x + Math.cos(a) * r, .03 + .025 * (i % 3), z + Math.sin(a) * r, PI / 2 + (i % 2 ? .9 : .1), 0, a), 0x66564a)
+    }
+  }
+
   // Start and the quay.
   handcart(-10.1, 22, 0, 1, teal)
   bills(-6.3, 22, 0, 1, [[0, 1.62, 1, .02], [.64, 1.58, 5, -.03], [.3, 1.02, 2, .06]])
@@ -205,6 +269,26 @@ export function capeLife(atlas) {
   fishBoxes(32, 12.2, -1, 0, [3, 3, 1])
   net(26, 14.4, 1, 0, 1.7)
   bills(32, 5.6, -1, 0, [[0, 1.66, 4, .02], [.58, 1.6, 1, -.05]])
+
+  // Goods against the walls, clear of the doors.
+  casks(-10.6, 22, 0, 1, 3, 2)
+  sacks(7.1, 23.5, 0, 1, 3)
+  casks(-23, 31.4, 1, 0, 3, 2)
+  sacks(-23, 33.6, 1, 0, 4)
+  sacks(-3.6, -13.4, 1, 0, 4)
+  casks(3.1, -9.2, -1, 0, 4, 3)
+  casks(-13.8, -14.2, 1, 0, 2)
+  casks(-20.6, -18.5, 0, 1, 3)
+  sacks(20.25, 13.8, -1, 0, 3)
+  casks(14.5, -2, -1, 0, 3, 2)
+  sacks(19.2, -18, 1, 0, 4)
+  casks(28, 29.5, -1, 0, 4, 3)
+  sacks(-8, 8.9, 1, 0, 3)
+  for (const [x, z, nx, nz] of [[-8.4, 22, 0, 1], [9, 23.5, 0, 1], [-15, 25, 0, 1], [-15, 6, 1, 0], [6, -7, 0, 1], [-8.5, -10, -1, 0], [-18, -15, -1, 0], [22, -20, 0, 1], [32, 10, -1, 0]]) hatch(x, z, nx, nz)
+  chain(-31.6, 22.6)
+  chain(-25.3, 27.9, 18)
+  chain(-30.6, -2.4)
+  coil(-33.4, -6.2, .4)
 
   washing(-20, -32, -20, -23.9)
   washing(-13.8, -12.6, -8.5, -12.6)

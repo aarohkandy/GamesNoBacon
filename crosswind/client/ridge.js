@@ -13,7 +13,7 @@ import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
 const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
 const cargo = []
 
-const pearl = 0xebe7d7, rock = 0x87909a
+const pearl = 0x857d6c, rock = 0x87909a
 const iron = 0x41515f, steel = 0x62798a, trim = 0x4a5d6e, slate = 0x40545f
 const teak = 0xab876e, fir = 0x7d6a62
 const orange = 0xb4542c, teal = 0x2a6d80, amber = 0xc9a25e, oxide = 0x8a4632
@@ -239,7 +239,7 @@ export function buildRidge(scene, quality = 'high') {
     const {x,z,w,d,h}=b
     world.solid(x,h/2,z,w,h,d,b.kind==='spruce' ? 0x71695e : rock,'stone')
     world.solid(x,h-.105,z,w+.048,.11,d+.048,steel,'metal')
-    caps.top(world,x,h-.045,z,w+.05,d+.05,b.kind==='spruce' ? .32 : .17)
+    caps.top(world,x,h-.045,z,w+.05,d+.05,b.kind==='spruce' ? .24 : .1)
     const boundary=Math.max(w,d)>40
     faces(b,(f,span) => {
       if (span<1.2) return
@@ -260,7 +260,7 @@ export function buildRidge(scene, quality = 'high') {
     const top=boxes.some(o=>o.y>0 && Math.abs(x-o.x)<o.w/2 && Math.abs(z-o.z)<o.d/2)
     world.solid(x,h*.5,z,w,h,d,cases[tone],tone===2?'timber':'metal')
     for (const y of [.103,h-.103]) world.solid(x,y,z,w+.034,.155,d+.034,frameColor,'metal')
-    if (!top) caps.top(world,x,h,z,w+.02,d+.02,.099)
+    if (!top) caps.top(world,x,h,z,w+.02,d+.02,.07)
     faces(b,(f,span)=>{
       if (!exposed(f,0,h*.5,.16)) return
       for (const side of [-1,1]) {
@@ -318,7 +318,7 @@ export function buildRidge(scene, quality = 'high') {
     world.solid(x,h*.5,z,w,h,d,isHall ? 0xc19467 : colors[tone],'timber')
     world.solid(x,.185,z,w+.04,.37,d+.04,slate,'metal')
     world.solid(x,h-.104,z,w+.052,.2,d+.052,iron,'metal')
-    if (!isHall) caps.top(world,x,h,z,w+.06,d+.06,.17)
+    if (!isHall) caps.top(world,x,h,z,w+.06,d+.06,h<2 ? .09 : .2)
     faces(b,(f,span)=>{
       if (span<.95 || !exposed(f,0)) return
       const [px,,pz]=f.p(0,1,.3)

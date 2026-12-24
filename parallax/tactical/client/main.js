@@ -201,7 +201,7 @@ function keepLampCount() {
   scene.traverseVisible(o => { if (/** @type {any} */ (o).isPointLight) own++ })
   lampCount ||= own + spares.length
   if (own > lampCount) console.error(`Parallax: ${own} lamps, but the shaders were built for ${lampCount}. Add spares in main.js.`)
-  scene.add(...spares.slice(0, Math.max(0, lampCount - own)))
+  for (const lamp of spares.slice(0, Math.max(0, lampCount - own))) scene.add(lamp)
 }
 
 async function createNightCrew() {

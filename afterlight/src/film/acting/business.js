@@ -731,8 +731,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       place();
     },
     haul(args, words) {
-      if (/throw|hand-on|ring/.test(words) && !/pull/.test(words)) {
-        if (/ring/.test(words)) { B.work({mode:'shake', prop:'bell'}, words); return; }
+      if (/\b(throw|ring)\b|hand-on/.test(words) && !/pull/.test(words)) {
+        if (/\bring\b/.test(words)) { B.work({mode:'shake', prop:'bell'}, words); return; }
         if (/handset/.test(words)) { B.hold({kind:'phone'}, words); return; }
       }
       const found = anchorFor(words.includes('alarm') ? 'rope' : words, 3);
@@ -763,7 +763,7 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       self.busy = false;
     },
     work({mode, prop:kind}, words) {
-      const what = kind ?? propOf(words), found = anchorFor(words, 1.5);
+      const what = kind ?? propOf(words), found = anchorFor(words, /poster|wall|gauge|flywheel/.test(words) ? 3.2 : 1.5);
       if (found) {
         toward(found.p, .42, .55);
         stoop(found.p);

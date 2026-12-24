@@ -21,7 +21,7 @@ export function dressStation(frame, loc, low, lights = []) {
       const v = (i+.5-slats*.5)*d/slats
       f.solid((rand()-.5)*.06,.047,v,w-rand()*.07,.026,d/slats-.045,weathered[i%3],'timber')
     }
-    for (let i=0;i<(low?14:40);i++) {
+    for (let i=0;i<(low?7:16);i++) {
       const u = (rand()-.5)*w, v=i%3 ? (rand()-.5)*d : (d/2-.03)*(i%2?1:-1)
       f.top(u,.062,v,.05+rand()*.22,.03+rand()**2*.2,white,'plaster')
     }

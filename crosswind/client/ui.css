@@ -204,7 +204,7 @@ dialog.panel { overflow: auto }
 .settings-cols h3 { margin: 0; color: var(--brass) }
 .adjust input { margin-top: .15rem }
 [data-needs] { display: none }
-:root[data-fov] [data-needs=fov],:root[data-mix] [data-needs=mix] { display: block }
+:root[data-fov] [data-needs=fov],:root[data-music] [data-needs=music],:root[data-voice] [data-needs=voice] { display: block }
 .label span { text-transform: none; letter-spacing: 0; font-weight: 500 }
 #keys { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 14px }
 .key-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 27px; font-size: var(--small); font-weight: 500; text-align: left; border-bottom: 1px solid var(--line) }

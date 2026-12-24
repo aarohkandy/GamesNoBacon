@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { botInput, BOT_LEVELS, botRoute, loudGround, radioLine } from '../shared/bots.js'
+import { botInput, BOT_LEVELS, botRoute, loudGround, nextStep, radioLine } from '../shared/bots.js'
 import { CHANGES } from '../shared/changes.js'
 import { spawns, sites, nav, activateMap, mapId } from '../shared/arena.js'
 import { callSite, createGame, step, RULES } from '../shared/game.js'
@@ -739,3 +739,11 @@ test('a burning shopfront is a wall: routes go round it and a bot inside walks o
   }
   assert.ok(!inHeat(caught), `still burning at ${caught.x},${caught.z}`)
 }))
+
+test('a goal that shifts by less than the replan distance is still walked to', () => {
+  activateMap('ridge')
+  // Seen in a match: the route ended .71 m from the new goal, outside the .6 m that counts as there.
+  const end = { x: -25, z: -14 }, goal = { x: -24.5, z: -14.5 }
+  const mind = { route: [end], check: Infinity, retryAt: 0 }
+  assert.deepEqual(nextStep(mind, actor(1, 'a', end), 1, goal), goal)
+})

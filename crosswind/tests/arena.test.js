@@ -81,7 +81,8 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       // From either spawn, the Jetty paint points west and Atrium points east.
       for (const z of [25.64,-25.84]) for (const side of [-1,1]) {
         const origin = new THREE.Vector3(2.9 * side,1,z - .2 * side)
-        const [paint] = new THREE.Raycaster(origin,new THREE.Vector3(0,-1,0)).intersectObject(group)
+        // Straw and damp may lie over it; the chevron itself is in the setts.
+        const [paint] = new THREE.Raycaster(origin,new THREE.Vector3(0,-1,0)).intersectObject(paving)
         assert.equal(paint.object,paving)
         assert.ok(Math.abs(paint.point.y - .011) < .0001)
         const colors = paving.geometry.getAttribute('color')

@@ -499,6 +499,18 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const reaction = ({brow = 0, smile = 0, frown = 0, eyesDown = false}) =>
     smile > 0 ? ['warm', .55 + brow] : frown > 0 || eyesDown ? ['grief', .55 + frown] : brow < 0 ? ['anger', .55] : ['worry', .6];
 
+  /** Townsfolk never stand between a close shot and what it is on. */
+  const spot = new T.Vector3();
+  function clearTownsfolk(set, view) {
+    if (!view?.subject || !/^(cu|tight|choose|profile|medium|insert|ots|low)$/.test(view.kind)) return;
+    const {pos, subject} = view, dx = subject.x - pos.x, dz = subject.z - pos.z, length = dx * dx + dz * dz || 1e-6;
+    set.data.group.traverse(o => {
+      if (o.name !== 'crowd') return;
+      o.getWorldPosition(spot);
+      const t = T.MathUtils.clamp(((spot.x - pos.x) * dx + (spot.z - pos.z) * dz) / length, 0, .85);
+      if (Math.hypot(pos.x + dx * t - spot.x, pos.z + dz * t - spot.z) < .6) o.visible = false;
+    });
+  }
   const chin = new T.Vector3();
   function draw(now) {
     if (dead) return;
@@ -714,6 +726,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
           if (spec.pov && !spec.title) face = {...spec.face};
           rig.take(api, loaded, spec, {cast:here, name:set, last, row, speaker:who, beat:note, scene:node.id});
           unseen = spec.title || spec.pov || last ? [] : rig.unbehead(loaded, here, who);
+          clearTownsfolk(loaded, rig.shot);
           // nobody the camera left out keeps a sheet or a lantern hanging in the air
           for (const name of here) {
             const actor = loaded.actors[name];

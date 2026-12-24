@@ -116,7 +116,7 @@ export function inFrame(shot, point) {
 const GRID = [-.82, -.4, 0, .4, .82].flatMap(x => [-.62, 0, .62].map(y => [x, y]));
 
 /** How bad this camera is (0: nothing wrong). `own` people may stand near it or in front of it. */
-function judge(ctx, cam, {points, margin = .24, own = [], limit = .62}) {
+function judge(ctx, cam, {points, margin = .24, own = [], limit = .62, whole = false}) {
   const {solid, people} = ctx;
   const others = people.filter(actor => !own.includes(actor));
   const blockers = new Set();
@@ -136,6 +136,13 @@ function judge(ctx, cam, {points, margin = .24, own = [], limit = .62}) {
   }
   if (full > 2) bad += (full - 2) * 2;
   if (full >= 7) bad += 30;
+  // for a shot of one face: somebody else's body in the picture with no head on it
+  if (whole) for (const actor of others) {
+    const head = actor.head(new T.Vector3()), chest = head.clone().setY(head.y - .45);
+    const body = inFrame(cam, chest);
+    if (body.z > 0 && body.z < points[0].distanceTo(cam.pos) * 1.15 && Math.abs(body.x) < .85 && Math.abs(body.y) < 1
+      && inFrame(cam, head).y > 1.05) { bad += 10; blockers.add(actor); }
+  }
   // a back right in front of the lens
   for (const actor of others) {
     const root = actor.root.position;
@@ -194,7 +201,8 @@ function fixed(set, name) {
   for (const id of [name, ALSO[name]]) {
     if (!id || isPerson(id) || !set.data.anchors[id]) continue;
     const {p, yaw} = set.anchor(id);
-    return {at:p, yaw};
+    // view: where the set's maker says to look at it from
+    return {at:p, yaw, view:set.data.anchors[id].view};
   }
   return null;
 }
@@ -254,7 +262,7 @@ function face(ctx, who, partner, style) {
     const target = eye.clone().addScaledVector(right, Math.sign(toward.dot(right) || 1) * lead * high).addScaledVector(UP, -high / 6);
     candidates.push({pos, target, fov, cost:cost + (sign < 0 ? 6 : 0) + (dir.dot(facing) < .05 ? 25 : 0)});
   }
-  const cam = best(ctx, candidates, {points:[eye], own:[who]});
+  const cam = best(ctx, candidates, {points:[eye], own:[who], whole:true});
   return {...cam, subject:eye, points:[eye], track:() => who.head(new T.Vector3())};
 }
 
@@ -301,7 +309,10 @@ function group(ctx, people, extra = [], {high:least = 1.15, lens = 26} = {}) {
     if (points.some(p => Math.abs(inFrame(cam, p).x) > .88)) cam.cost += 10;
     candidates.push(cam);
   }
-  const cam = best(ctx, candidates, {points, own:people});
+  // a post or a door frame between the two of them is found and walked round
+  const between = [0, -.55, -1.1].map(dy => middle.clone().setY(middle.y + dy));
+  const clean = cam => -between.filter(p => ctx.solid.ray(cam.pos, p, .1) < cam.pos.distanceTo(p) - .35).length * 1.6;
+  const cam = best(ctx, candidates, {points, own:people}, {all:true, bonus:clean});
   return {...cam, subject:middle, points, keep:people,
     track:() => people.reduce((sum, a) => sum.add(a.head(new T.Vector3())), new T.Vector3()).divideScalar(people.length || 1)};
 }
@@ -349,6 +360,15 @@ function insert(ctx, thing, size, {high = T.MathUtils.clamp(size * 1.9, .24, 3.4
   const elevations = heights ?? (low ? [0, .12, .3] : owner ? [.4, .65, .15] : [.5, .85, .2]);
   const margin = Math.max(.16, size * .6);
   const candidates = [];
+  if (thing.view && !owner) {
+    const offset = new T.Vector3(...thing.view);
+    front = flat(offset.clone());
+    for (const [back, cost] of [[1, -1.5], [1.35, -1], [.75, -.8]]) {
+      const pos = at.clone().addScaledVector(offset, back);
+      const fov = T.MathUtils.clamp(2 * Math.atan(high / 2 / pos.distanceTo(at)) * 180 / Math.PI, 12, 45);
+      candidates.push({pos, target:at.clone(), fov, cost});
+    }
+  }
   for (const [wider, cost] of [[1, 0], [1.5, .5], [2.1, 1.5]]) for (const up of elevations) for (const angle of [0, .45, -.45, .9, -.9, 1.5, -1.5, 2.3, -2.3, Math.PI]) {
     const fov = lens * wider, d = away(high, fov);
     const dir = front.clone().applyAxisAngle(UP, angle).multiplyScalar(Math.cos(up)).addScaledVector(UP, Math.sin(up));
@@ -377,7 +397,8 @@ function eyes(ctx, viewer, at, {lens = 40} = {}) {
 
 /** Up from among them over the place. */
 function crane(ctx, centre, people, far) {
-  const start = wide(ctx, centre, people, {high:2.2, rise:1.35, lens:36});
+  const side = far ? flat(centre.clone().sub(far)) : ctx.side;
+  const start = wide({...ctx, side:side.lengthSq() > .1 ? side : ctx.side}, centre, people, {high:2.2, rise:1.35, lens:36});
   const from = start.pos.clone(), at = start.target.clone();
   const roof = from.clone().addScaledVector(UP, 3);
   const free = Math.min(3, ctx.solid.ray(from, roof, .1));
@@ -442,7 +463,7 @@ export function frameShot(set, req) {
   }
   if (kind === 'crane' || kind === 'dawn') {
     const look = people.map(p => p.look).find(name => name && !isPerson(castId(name)));
-    const seen = findThing(set, on, people) ?? (look && findThing(set, look, people));
+    const seen = (look && findThing(set, look, people)) ?? findThing(set, on, people);
     return done(crane(ctx, centre, present, seen?.at), kind);
   }
 

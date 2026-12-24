@@ -174,12 +174,40 @@ export default async function lane(kit) {
   writing.add(/^ORDER: OPEN THE SEA GATE/, at(order, [-.16, .465, END + .46], [-.42, toLens, .03]), at(notebook, [.02, .338, END + .46], [0, toLens + .4, 0]));
   const rest = new T.Vector3(.34, .34, END + .42), tagAt = new T.Vector3();
   writing.on(/^TAG: ODA/, hit => {
-    tag.visible = hit;
-    oldTag.visible = !hit;
     lantern.rotation.y = hit ? toLens : 0; // the photograph toward whoever is reading it
     tagAt.copy(tag.position).applyEuler(lantern.rotation).add(rest);
     anchors.tag.p = tagAt.toArray();
   });
+  // Whoever carries the lantern carries its tag too; the lantern on the step is then not there, and
+  // its light goes with the one in their hand.
+  const carried = [tag.clone(), oldTag.clone()];
+  let lit = 1, theirs = false; // theirs: the old woman's, not her mother's
+  const hand = new T.Vector3(), toward = new T.Vector3();
+  function hang(scene, camera) {
+    let held = null;
+    for (const who of ['mara', 'old_man']) {
+      const root = scene?.getObjectByName(who), prop = root?.userData.props?.lantern;
+      if (root?.visible && prop?.visible) { held = prop; break; }
+    }
+    lamp.visible = !held;
+    core.visible = !held && lit > .05;
+    const step = !held && !theirs;
+    tag.visible = step;
+    oldTag.visible = !held && theirs;
+    carried.forEach(t => { t.visible = false; });
+    if (!held) { flame.position.set(0, .15, 0); return; }
+    held.getWorldPosition(hand);
+    hand.y -= .17; // the ring is its origin: this is the middle of the glass
+    lantern.updateWorldMatrix(true, false);
+    lantern.worldToLocal(flame.position.copy(hand));
+    const mine = carried[theirs ? 1 : 0];
+    if (mine.parent !== held) held.add(mine);
+    mine.visible = true;
+    if (!camera) return;
+    toward.copy(camera.position).sub(hand).setY(0).normalize();
+    held.worldToLocal(mine.position.copy(hand).addScaledVector(toward, .1).setY(hand.y + .02));
+    mine.lookAt(camera.position);
+  }
   // the town behind the end house
   createCity(kit, group, { waterY: -3, seed: 17, fog, time, ferries: [], smoke: [0, .2], arcs: [[0, -48, 70, 0, 2]] });
 
@@ -233,8 +261,15 @@ export default async function lane(kit) {
     mirrorEvery: 2,
     hide: [rain, splashes, haze, ...group.children.filter(o => o.name === 'cobble')],
     door: swing,
-    write(list = []) { writing.write(list); worn.write(list); },
-    tick() { worn.update(); },
+    write(list = [], node) {
+      writing.write(list);
+      worn.write(list);
+      theirs = node?.id === 'returns';
+    },
+    tick(t, dt, camera) {
+      worn.update();
+      hang(group.parent, camera);
+    },
     skyFloor: true,
     paste(on = true) { poster.visible = on; this.peel(0); },
     /** 0..1: the newer bill comes away from the top corner and falls */
@@ -252,7 +287,7 @@ export default async function lane(kit) {
       if (k >= 1) poster.visible = false;
     },
     /** the light inside: 1 lit, 0 seen and used up */
-    shine(k) { flame.intensity = 1.6 * k; core.visible = k > .05; },
+    shine(k) { lit = k; flame.intensity = 1.6 * k; core.visible = k > .05; },
     lantern,
     get opened() { return open; },
     anchors,

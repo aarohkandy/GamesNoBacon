@@ -22,6 +22,9 @@ export const propOf = words => PROPS.find(([, re]) => re.test(words))?.[0] ?? nu
 /** @type {[RegExp, string, any?][]} */
 export const RULES = [
   // ---- the few that would be caught by a wider word below
+  [/^give-call-sign/, 'ear'],
+  [/^rest-wrist-on-order/, 'rest'],
+  [/^hold-(boat|gate-open|door-for|train-door)/, 'reachOut', {two:true}],
   [/^hand-over-mouth/, 'face', {at:'mouth'}],
   [/^hold-door-frame/, 'frame'],
   [/^(slam-tag)/, 'work', {mode:'slap', prop:'tag'}],

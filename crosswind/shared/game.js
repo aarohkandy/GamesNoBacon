@@ -140,7 +140,7 @@ function change(g, i, p) {
   // The strike fund is behind the bonded store's door: once open, every striker takes his share.
   if (g.fund && c.id === 'bond' && p.team === ours(g)) {
     for (const q of g.players) if (q.team === p.team) credit(g, q, g.fund)
-    event(g, { type: 'fund', id: p.id, team: p.team, amount: g.fund })
+    event(g, { type: 'fund', id: p.id, team: p.team, amount: g.fund, text: 'THAT IS THE FUND. BUY WHAT YOU NEED' })
   }
   activate(g)
 }

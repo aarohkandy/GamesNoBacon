@@ -66,6 +66,14 @@ export function buildArena(scene, quality = 'high') {
         f.quad('plaster', paint[tone], point(a,0,.012), point(r,0,.012), f.p(Math.sin(r)*w/2,y+.02,.012), f.p(Math.sin(a)*w/2,y+.02,.012))
       }
       f.solid(0, y + h - .105, .066, w, .09, .17, ivory, 'stone')
+      if (h > .9) {
+        // Damp has come through above the arch, and the soot of every lamp under it.
+        for (const side of [-1, 1]) {
+          mark(f, 'damp', side * w * .3, y + h * .5, .016 + side * .0005, Math.min(2.6, w * .4), h)
+          mark(f, 'streak', side * w * .38, y + h * .45, .019, .7, h)
+        }
+        mark(f, 'soot', 0, y + h - .45, .022, w - .1, .8)
+      }
       for (const side of [-1, 1]) f.solid(side * (w / 2 - .072), jamb / 2, .02, .159, jamb, .25, limestone, 'stone')
     }
     for (const side of [-1, 1]) {

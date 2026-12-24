@@ -211,3 +211,21 @@ test('returning the LAN group to the launcher invalidates the seat and disarms r
   assert.equal(sockets.length, 1)
   assert.deepEqual(errors, [])
 })
+
+test('a finished solo match waits for the player and is let go only for a rematch', t => {
+  const { connection, sockets } = fixture(t)
+  connection.join({ ...settings, mode: 'solo' })
+  sockets[0].open()
+  sockets[0].welcome()
+  const state = remaining => sockets[0].receive({ type: 'state', game: { phase: 'finished', remaining } })
+  const pauses = () => sockets[0].sent.filter(m => m.type === 'pause').map(m => m.value)
+  state(9)
+  assert.deepEqual(pauses(), [])
+  state(4.9)
+  assert.deepEqual(pauses(), [true])
+  connection.send({ type: 'rematch' })
+  assert.deepEqual(sockets[0].sent.slice(-2), [{ type: 'pause', value: false }, { type: 'rematch' }])
+  // The server's last words before the new match do not stop it again.
+  state(4.8)
+  assert.deepEqual(pauses(), [true, false])
+})

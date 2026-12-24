@@ -6,7 +6,7 @@ import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon, gearName, gearNote } from './ui-gear.js'
 import { arenaHref, launcherMode, storage } from './launcher-mode.js'
 import { openCampaign } from './campaign-ui.js'
-import { BINDINGS, bindable, codeName, crouchNote, keyName, setKeys } from './input.js'
+import { BINDINGS, bindable, crouchNote, keyName, setKeys } from './input.js'
 import { MATCHES, ledgerLine } from '../shared/campaign.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
@@ -520,7 +520,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       row.addEventListener('click', () => {
         binding = action
         renderKeys()
-        byId('keys').children[BINDINGS.findIndex(b => b[0] === action)].focus()
+        ;/** @type {HTMLElement} */ (byId('keys').children[BINDINGS.findIndex(b => b[0] === action)]).focus()
       })
       return row
     }))
@@ -966,7 +966,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const block = byId('map-block')
     // The map and street plate take the top left, the score and orders the top middle.
     const left = block.offsetLeft + block.offsetWidth, under = block.offsetTop + block.offsetHeight
-    const top = document.querySelector('.scorebug'), middle = top.offsetTop + top.offsetHeight + 96
+    const top = /** @type {HTMLElement} */ (document.querySelector('.scorebug')), middle = top.offsetTop + top.offsetHeight + 96
     const taken = []
     for (let i = pinned.length; i < points.length; i++) {
       const el = element('div', '')

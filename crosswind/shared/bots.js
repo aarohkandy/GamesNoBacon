@@ -827,7 +827,7 @@ function leaveFire(p, u) {
   return true
 }
 
-function nextStep(b, p, now, goal) {
+export function nextStep(b, p, now, goal) {
   if (!goal || dist(goal, p) < .6) return null
   if (now >= b.check) {
     const stuck = b.last && b.moving && dist(p, b.last) < .33
@@ -837,6 +837,14 @@ function nextStep(b, p, now, goal) {
   }
   // A way planned before the fire, or from inside it, may run back through it.
   if (b.route.length && scorches(p, b.route[0])) b.route = []
+  // The last leg goes to where he means to be now. A goal that has moved a little since the route was
+  // planned would sit just out of reach while he rocked on the old end of it.
+  if (b.route.length === 1 && dist(b.route[0], goal) > .01) {
+    if (burning(goal)) {
+      if (dist(p, b.route[0]) < .5) { b.waiting = true; return null }
+    } else if (free(p, goal)) b.route[0] = point(goal)
+    else if (dist(p, b.route[0]) < .3) b.route = []
+  }
   if (!b.route.length || (dist(b.route.at(-1), goal) > .85 && !burning(goal))) {
     if (now < b.retryAt) return null
     // A place on fire is waited for from as near as the heat allows, not from wherever he stood.

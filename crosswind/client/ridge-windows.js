@@ -182,9 +182,9 @@ export function lodgeGlass(atlas) {
         float rim = smoothstep(0.,.074,min(edge.x,edge.y));
         vec3 light=mix(interior*1.3,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
         // Frost climbs from the sill and the corners, and the rest is not quite clean.
-        float grain = frostGrain(local * 9. + lot.xy * 31.) * .6 + frostGrain(local * 31.) * .4;
-        float creep = (1. - smoothstep(0., .34, min(edge.x, edge.y * 1.4) + local.y * .22 - .05)) + (grain - .5) * .9;
-        light = mix(light, vec3(.16,.21,.3) + interior * .25, smoothstep(.35, .95, creep) * .8);
+        float grain = frostGrain(local * 34. + lot.xy * 31.) * .55 + frostGrain(local * 110.) * .45;
+        float creep = (1. - smoothstep(0., .2, min(edge.x, edge.y * 1.4) + local.y * .22 - .04)) + (grain - .5) * 1.1;
+        light = mix(light, vec3(.16,.21,.3) + interior * .25, smoothstep(.45, 1.1, creep) * .55);
         light *= .86 + .22 * frostGrain(local * vec2(3., 1.2) + lot.yz * 17.);
         gl_FragColor=vec4(light*(.65+.35*rim),1.);
         #include <tonemapping_fragment>

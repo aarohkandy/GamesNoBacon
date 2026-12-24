@@ -156,11 +156,12 @@ function boards(mesh, paint) {
 function weathered(paint, row) {
   paint.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 ageAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nageAt = position;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 ageAt;\nvarying float ageFlat;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nageAt = position;\nageFlat = abs(normal.y);')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 ageAt;
+        varying float ageFlat;
         float ageHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4371.7); }
         float ageNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -172,12 +173,13 @@ function weathered(paint, row) {
         float piece = ageHash(vec2(course, floor((along + ageHash(vec2(course, 3.)) * 7.) / 2.3)));
         float broad = ageNoise(vec2(along, ageAt.y) * .5);
         float streak = smoothstep(.55, .9, ageNoise(vec2(along * 6.5, ageAt.y * .5)));
-        float foot = 1. - smoothstep(.12, .75 + .6 * ageNoise(vec2(along * 1.7, 0.)), ageAt.y);
+        float upright = 1. - step(.5, ageFlat);
+        float foot = upright * (1. - smoothstep(.12, .75 + .6 * ageNoise(vec2(along * 1.7, 0.)), ageAt.y));
         diffuseColor.rgb *= mix(.66, 1.3, piece) * mix(.74, 1.16, broad) * (1. - .32 * streak);
         float silver = smoothstep(.48, .82, ageNoise(vec2(along * .32, ageAt.y * .8) + 9.));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))) * 1.08, silver * .55);
         diffuseColor.rgb *= mix(vec3(1.), vec3(.4, .38, .37), foot * .85);
-        float splash = smoothstep(.7, .9, ageNoise(vec2(along * 9., ageAt.y * 13.))) * (1. - smoothstep(.08, .5, ageAt.y));
+        float splash = smoothstep(.7, .9, ageNoise(vec2(along * 9., ageAt.y * 13.))) * (1. - smoothstep(.08, .5, ageAt.y)) * upright;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .32, .37), splash * .7);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .5, foot * .7);`)

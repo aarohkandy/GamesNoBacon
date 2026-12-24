@@ -54,13 +54,13 @@ export async function checkUI(page) {
   await visible('#guide-ready')
   await fits('#guide')
   assert.match(await el('#guide').innerText(), /cut it/i)
-  assert.match(await el('#guide').textContent(), /Q Quick buy/)
+  assert.match(await el('#guide').textContent(), /Q quick buy/)
   assert.equal(await el('#tram-guide').isVisible(), current === 'storm')
   if (current === 'storm') {
     assert.match(await el('#tram-guide').textContent(), /brass switch marks.*rail switch.*Tram 17 east/)
     assert.match(await el('#use-label').textContent(), /Rail switch/)
   }
-  assert.match(await el('#guide .controls').textContent(), /Call site A \/ B/)
+  assert.match(await el('#guide .controls').textContent(), /Tell your squad/)
   assert.deepEqual(await el('#site-keys kbd').allTextContents(), ['Z', 'X'])
   await page.keyboard.press('Escape')
   assert.equal(await el('#guide').isVisible(), false)
@@ -68,8 +68,8 @@ export async function checkUI(page) {
   await visible('#settings')
   await fits('#settings')
   await page.keyboard.press('Tab')
-  assert.equal(await el('#quality').evaluate(node => document.activeElement === node), true)
-  assert.equal(await el('#quality option').count(), 3)
+  assert.equal(await el('#quality input:checked').evaluate(node => document.activeElement === node), true)
+  assert.equal(await el('#quality input').count(), 3)
   for (const field of ['sensitivity', 'volume']) {
     const range = el('#' + field)
     const previous = await range.inputValue()
@@ -79,7 +79,7 @@ export async function checkUI(page) {
     await range.press(direction === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft')
     assert.equal(await range.inputValue(), previous)
   }
-  await click('#settings .primary')
+  await click('#settings .close')
   assert.equal(await el('#settings').isVisible(), false)
   await click('#mode-lan')
   await pressed('#mode-lan')

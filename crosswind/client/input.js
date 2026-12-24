@@ -41,7 +41,7 @@ const controls = new Set([...BINDINGS.map(b => b[2]), ...FIXED, 'ShiftRight', 'C
 const ctrlSafe = () => /mac/i.test(globalThis.navigator?.platform ?? '') || !!globalThis.document?.fullscreenElement
 export const crouchNote = () => ctrlSafe() ? 'or Ctrl' : ''
 
-export function createInput(canvas, ui, { pause, resume, spectate, pulse, begin, fastForward, kit, call, changeMatch, hasMatch }) {
+export function createInput(canvas, ui, { pause, resume: _resume, spectate, pulse, begin, fastForward, kit, call, changeMatch, hasMatch }) {
   let fire = false, aim = false, tap = false, jump = false, swap = 0, reload = false
   let sensitivity = 1, focusScale = 1, yaw = 0, pitch = 0, swayX = 0, swayY = 0, seq = 0
   let requested = false, warned = false
@@ -106,7 +106,8 @@ export function createInput(canvas, ui, { pause, resume, spectate, pulse, begin,
   })
   // Full screen holds the keys a browser keeps for itself.
   document.addEventListener('fullscreenchange', () => {
-    const board = globalThis.navigator?.keyboard
+    // Not in every browser, and not in the type library.
+    const board = /** @type {any} */ (globalThis.navigator)?.keyboard
     if (!document.fullscreenElement) return board?.unlock?.()
     board?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyR', 'KeyE', 'ControlLeft', 'ControlRight', 'Tab'])
       .catch(err => console.warn('Keyboard capture:', err))

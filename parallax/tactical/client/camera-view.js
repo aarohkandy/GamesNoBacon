@@ -365,8 +365,9 @@ export function showCheck(source, { profile = null, root = document.body } = {})
           b.addEventListener('click', () => act(name))
           return b
         }))
-        // the keyboard is offered the first way on, unless it is already somewhere
-        if (lost || document.activeElement === box) (/** @type {HTMLElement} */ (ways.firstElementChild) ?? box).focus()
+        // a way out of trouble is offered to the keyboard; Skip never is, so no stray Enter skips the learning
+        if (asked.includes('retry') && (lost || document.activeElement === box)) /** @type {HTMLElement} */ (ways.firstElementChild).focus()
+        else if (lost) box.focus()
       }
       const progress = v.stage === 'ready' ? 1 : clamp(v.progress)
       fill.style.transform = `scaleX(${progress})`

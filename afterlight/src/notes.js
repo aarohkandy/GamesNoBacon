@@ -118,7 +118,7 @@ function fieldRecord(entries, flags) {
     if (id === 'mooring') add('Fish pier', lines.length < 2 ? 'Through the markers cleanly. A boy caught our line.'
       : answered ? 'All six volunteer boats followed us safely through the markers.'
       : 'Sil’s boat came in alone. A boy caught our line on the first throw.');
-    if (id === 'cables') add('Wire in the channel', lines.length < 2 ? 'The keel hit a tram cable. The Quince stopped dead.'
+    if (id === 'cables') add('Wire in the channel', lines.length < 2 ? 'The keel hit a tram cable. Sil’s boat stopped dead.'
       : answered ? 'Sil turned the six boats back. Her boat was on her own.'
       : lines.length >= 3 ? 'Sil backed us off the cable. I could feel the rope in my palms all the way to the market.'
       : 'Sil told me to pull the line tight. There was wire under the keel.');

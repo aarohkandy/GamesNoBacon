@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { arenaHref, launcherMode } from '../client/launcher-mode.js'
+import { arenaHref, launcherMode, storage } from '../client/launcher-mode.js'
 
 const address = (host, query = '') => new URL('http://' + host + ':4781/' + query)
 
@@ -53,4 +53,21 @@ test('a map switch keeps the selected tab, even when session storage is blocked'
     }
   }
   assert.equal(reads, 0)
+})
+
+test('blocked site data is remembered for the visit instead of stopping the game', t => {
+  for (const name of ['localStorage', 'sessionStorage']) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, get() { throw new Error('blocked') } })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, name, old)
+      else delete globalThis[name]
+    })
+    const store = storage(name)
+    assert.equal(store.getItem('k'), null)
+    store.setItem('k', 7)
+    assert.equal(store.getItem('k'), '7')
+    store.removeItem('k')
+    assert.equal(store.getItem('k'), null)
+  }
 })

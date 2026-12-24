@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createInput } from '../client/input.js'
+import { canonical, createInput, keyName, setKeys } from '../client/input.js'
 import { queueInput, stepRoom } from '../server/host.js'
 import { buy, createGame } from '../shared/game.js'
 
@@ -105,4 +105,50 @@ test('automatic gear only repeats while the button remains down', t => {
   release()
   tick(15)
   assert.equal(player.ammo, held)
+})
+
+test('a moved key does the old job and the key it left does nothing', t => {
+  t.after(() => setKeys({}))
+  setKeys({ reload: 'KeyT' })
+  assert.equal(canonical('KeyT'), 'KeyR')
+  assert.equal(canonical('KeyR'), null)
+  assert.equal(canonical('KeyW'), 'KeyW')
+  assert.equal(keyName('reload'), 'T')
+})
+
+test('Ctrl is not crouch where Ctrl+W would close the tab, and looking away stops the match', t => {
+  const old = ['window', 'document', 'navigator'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)])
+  const canvas = new EventTarget()
+  const set = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+  set('window', new EventTarget())
+  set('document', Object.assign(new EventTarget(), { pointerLockElement: null, fullscreenElement: null }))
+  set('navigator', { platform: 'Win32' })
+  t.after(() => {
+    for (const [name, descriptor] of old) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete globalThis[name]
+    }
+  })
+  const calls = []
+  const ui = {
+    blocked: false, buyOpen: false, over: false, showScores() {}, notify: text => calls.push(text),
+    closeBuy() { calls.push('stores shut'); this.buyOpen = false; this.blocked = false }
+  }
+  const input = createInput(canvas, ui, { hasMatch: () => true, pulse() {}, pause: () => calls.push('paused') })
+  const press = (code, extra) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...extra })
+    document.dispatchEvent(event)
+    return event
+  }
+  press('ControlLeft', { ctrlKey: true })
+  assert.equal(input.sample().crouch, false)
+  assert.match(calls.pop(), /Crouch is C/)
+  press('KeyC')
+  assert.equal(input.sample().crouch, true)
+  ui.buyOpen = ui.blocked = true
+  window.dispatchEvent(new Event('blur'))
+  assert.deepEqual(calls, ['stores shut', 'paused'])
+  const leaving = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(leaving)
+  assert.equal(leaving.defaultPrevented, true)
 })
