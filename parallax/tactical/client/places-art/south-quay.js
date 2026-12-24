@@ -508,9 +508,15 @@ function harbourLamps({ T, card, group }) {
     // plinth, fluted base (the old stub stands inside it), shoulder, column, finial
     const top = yg - .34
     put(new T.LatheGeometry([[.001, 0], [.22, 0], [.22, .1], [.185, .14], [.175, .3], [.158, .36], [.138, 1.74], [.172, 1.77], [.172, 1.84], [.095, 1.9], [.07, 2.02],
-      [.05, top - .2], [.08, top - .16], [.048, top - .1], [.043, top], [.07, top + .04], [.001, top + .17]].map(([r, y]) => new T.Vector2(r, y)), 10))
+      [.05, top - .2], [.08, top - .16], [.048, top - .1], [.043, top], [.07, top + .04], [.001, top + .17]].map(([r, y]) => new T.Vector2(r, y)), 16))
+    // flutes up the base and two mouldings: cast iron, not a smooth tube
+    for (let k = 0; k < 8; k++) {
+      const sn = Math.sin(k*Math.PI/4), cs = Math.cos(k*Math.PI/4)
+      bar([sn*.165, .42, cs*.165], [sn*.145, 1.66, cs*.145], .017, undefined, 5)
+    }
+    for (const [y, r] of [[.4, .166], [1.68, .147]]) put(new T.TorusGeometry(r, .022, 5, 16).rotateX(Math.PI/2).translate(0, y, 0))
     // the collar the ropes are tied to
-    put(new T.TorusGeometry(.15, .022, 5, 14).rotateX(Math.PI/2).translate(0, h - .1, 0))
+    put(new T.TorusGeometry(.17, .024, 5, 16).rotateX(Math.PI/2).translate(0, h - .1, 0))
     const [ox, oz] = out[i], at = (r, y) => [ox*r, y, oz*r], reach = arm(i)
     // the swan neck, its brace and curl, and the ladder bar behind
     const sweep = (points, r, takes) => put(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(([d, y]) => new T.Vector3(...at(d, y)))), 14, r, 5), takes)
@@ -545,7 +551,7 @@ function harbourLamps({ T, card, group }) {
   iron.depthWrite = true
   iron.side = T.DoubleSide
   iron.color.set(0x06090b)
-  iron.roughness = .46
+  iron.roughness = .56
   iron.metalness = .35
   const roadLit = { value: new Float32Array(N) }
   const before = iron.onBeforeCompile, key = iron.customProgramCacheKey()
@@ -563,9 +569,9 @@ function harbourLamps({ T, card, group }) {
       }\n` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       // old paint: rain runs down it, rust shows low down and in soft patches
       float runs = ironNoise(vec2((vIron.x + vIron.z)*34., vIron.y*1.6));
-      float patchy = ironNoise(vec2((vIron.x - vIron.z)*13., vIron.y*6.)) * .65 + ironNoise(vec2(vIron.x*47. + vIron.z*31., vIron.y*23.)) * .35;
+      float patchy = ironNoise(vec2((vIron.x - vIron.z)*31., vIron.y*11.)) * .55 + ironNoise(vec2(vIron.x*83. + vIron.z*57., vIron.y*41.)) * .45;
       diffuseColor.rgb *= .7 + .6*runs;
-      diffuseColor.rgb += vec3(.014, .006, .002)*smoothstep(.56, .8, patchy)*(1. - .7*smoothstep(.1, 1.9, vIron.y));`).replace('#include <opaque_fragment>', `
+      diffuseColor.rgb += vec3(.007, .0035, .0018)*smoothstep(.56, .8, patchy)*(1. - .7*smoothstep(.1, 1.9, vIron.y));`).replace('#include <opaque_fragment>', `
       {
         // wet iron: a cold edge of sky so the dead road reads, and warm from its own lantern
         float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
@@ -615,7 +621,7 @@ function harbourLamps({ T, card, group }) {
   const haloShape = new T.BufferGeometry()
   haloShape.setAttribute('position', new T.Float32BufferAttribute(heart.flat(), 3))
   haloShape.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(N*3), 3))
-  haloShape.setAttribute('grow', new T.Float32BufferAttribute(heart.map((_, i) => 1 + .35*far(i)), 1))
+  haloShape.setAttribute('grow', new T.Float32BufferAttribute(heart.map((_, i) => 1 + .6*far(i)), 1))
   const haloLook = new T.PointsMaterial({ size: 1.25, map: soft, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })
   haloLook.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute float grow;\n' + shader.vertexShader
@@ -692,7 +698,7 @@ function harbourLamps({ T, card, group }) {
       const reach = Math.hypot(x - burst.at.x, y - burst.at.y, z - burst.at.z)
       const glint = burst.k*Math.max(0, 1 - Math.abs(reach - Math.min(burst.front, 12))/6)*(1 - k)
       glass.setColorAt(i, tint.setRGB(.016 + burn*3.6*haze + glint*.9, .026 + burn*1.65*haze*haze + glint*.55, .048 + burn*.45*haze*haze + glint*.25))
-      colours.setXYZ(i, burn*.55*haze, burn*.25*haze, burn*.065*haze)
+      colours.setXYZ(i, burn*.6*(1 - .25*far(i)), burn*.27*(1 - .3*far(i)), burn*.07)
       const pool = Math.min(1.25, burn)*(1 - .42*far(i))
       pools.setColorAt(i, tint.setRGB(pool*17, pool*6.8, pool*1.5))
       sheen.setColorAt(i, tint.setRGB(pool*.16, pool*.066, pool*.014))

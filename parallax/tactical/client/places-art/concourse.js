@@ -686,8 +686,8 @@ export function build({ T, add, box, rod, glow, rand, group, uniforms, card, loa
       sag([hub[0], hub[1] + .95, hub[2]], end, 22, .45).forEach((p, i) => bulbs.push({ at: p, delay: 1 + (n % 2)*.2 + Math.floor(n/2)*.35 + i*.055, colour: i % 6 === 3 ? [4, 1.1, .5] : [4.6, 3, 1.3] }))
     }
     const parts = [
-      glints(T, 'concourse dial', marks, { shape: new T.SphereGeometry(.04, 8, 6), glow: .55, halo: .2, over: .2 }),
-      glints(T, 'concourse lamps', bulbs, { shape: new T.SphereGeometry(.05, 8, 6), glow: .6, halo: .2, over: .3 }),
+      glints(T, 'concourse dial', marks, { shape: new T.SphereGeometry(.04, 8, 6), over: .2 }),
+      glints(T, 'concourse lamps', bulbs, { shape: new T.SphereGeometry(.05, 8, 6), over: .3 }),
     ]
     for (const part of parts) group.add(part.group)
     parts.push({ group: face, update(t) {

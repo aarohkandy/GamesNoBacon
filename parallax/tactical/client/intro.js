@@ -29,7 +29,8 @@ const pia = text => ({ who: 'Pia', text })
 export const BEATS = Object.freeze([
   { id: 'call', line: iri('If you can hear me, lift your hands.'), min: 0, need: 'raise', hold: 0 },
   { id: 'prybars', line: iri("Crowbars. Don't hurt them. Just make them look away."), min: 3, need: 'open',
-    spawn: [['prybar', -3.3, 18], ['prybar', -.6, 17.6]] },
+    // The first one stands 5 m off against the lit sheets, turned to you, until he would have got there anyway.
+    spawn: [['prybar', -3.4, 20.96, { stand: 2.7 }], ['prybar', -.6, 17.6]] },
   // The camera walks up to them here (campaign.js). `missed` = said when the hands never did the thing.
   { id: 'bike', line: iri('Look at them. The tall one mended my bike when I was nine.'), missed: iri('They have gone back in. For now.'), after: 'prybars', min: 6 },
   { id: 'look', line: iri('Forty windows on this quay. Somebody is behind every one.'), min: 4 },

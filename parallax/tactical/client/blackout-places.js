@@ -10,11 +10,12 @@ import { driftingSteam } from './blackout-rain.js'
 import { washing } from './blackout-props.js'
 import { lampLit, lampState } from './blackout-light.js'
 import { burstLight } from './flash.js'
+import { shellUniforms } from './impact.js'
 import { ART, MOODS, registry } from './places-art/index.js'
 
 const browser = () => typeof document !== 'undefined' && !!document.createElementNS
 /** Shared by every place: seconds, a slow gusting 0..1, and the player's thrown light (flash.js). */
-const uniforms = { time: { value: 0 }, wind: { value: .3 }, burst: burstLight.burst, burstAt: burstLight.burstAt }
+const uniforms = { time: { value: 0 }, wind: { value: .3 }, burst: burstLight.burst, burstAt: burstLight.burstAt, shell: shellUniforms.shell, shellAt: shellUniforms.shellAt, shellDir: shellUniforms.shellDir }
 
 // Each place draws from its own run of numbers, so one place's change never moves another's pieces.
 // The seeds are where the single shared run stood when each place began.

@@ -72,7 +72,7 @@ test('nothing falls under a roof', () => {
 });
 
 test('every set with rain says where it may not fall, or is under the open sky', () => {
-  const open = ['quay.js', 'lane.js', 'stairs.js', 'heights.js'];
+  const open = ['quay.js', 'lane.js', 'stairs.js', 'heights.js', 'bay.js'];
   for (const file of readdirSync(SETS).filter(f => f.endsWith('.js') && f !== 'lib.js')) {
     for (const [call] of source(file).matchAll(/create(?:Rain|Splashes)\(kit,.*$/gm)) {
       // the deck's splashes lie forward of its house

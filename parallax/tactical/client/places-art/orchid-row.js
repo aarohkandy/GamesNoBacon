@@ -195,8 +195,8 @@ float broken(vec2 p, float seed, float age, float px, out float line, out float 
   float count = 7. + floor(hash(vec2(seed, 3.))*5.);
   float a = turn + .034*sin(turn*12.566 + seed) + .022*sin(turn*25.13 + seed*2.3) + (noise(vec2(r*19., seed)) - .5)*.011/max(r, .12);
   float u = a*count, k = mod(floor(u), count), t = fract(u);
-  float r0 = .13 + .2*hash(vec2(k, seed)), r1 = .13 + .2*hash(vec2(mod(k + 1., count), seed));
-  float m = .25 + .5*hash(vec2(k, seed + 5.)), rm = (r0 + r1)*.5*(.35 + 1.1*hash(vec2(k, seed + 9.)));
+  float r0 = .27 + .27*hash(vec2(k, seed)), r1 = .27 + .27*hash(vec2(mod(k + 1., count), seed));
+  float m = .25 + .5*hash(vec2(k, seed + 5.)), rm = (r0 + r1)*.5*(.45 + .95*hash(vec2(k, seed + 9.)));
   float open = (t < m ? mix(r0, rm, t/m) : mix(rm, r1, (t - m)/(1. - m)))*min(1., age*9.);
   float ray = min(t, 1. - t)*6.2832*r/count;
   float chord = (max(r0, r1) + .04 + .14*hash(vec2(k, seed + 13.)))*cos(3.1416/count)/cos((t - .5)*6.2832/count);
@@ -206,9 +206,10 @@ float broken(vec2 p, float seed, float age, float px, out float line, out float 
   float zone = step(chord, r) + step(far, r);
   facet = hash(vec2(k + zone*13., seed + 31.));
   float glint = hash(vec2(k*3. + zone + floor(r*9.), seed + 37.));
-  line = (1. - smoothstep(px*.35, px*1.25, near_))*(.14 + 1.25*glint*glint*glint)*(1. - .55*smoothstep(.22, .62, r));
+  float thin = clamp(.014/px, .6, 1.);
+  line = (1. - smoothstep(px*.25, px*1.05, near_))*(.3 + .9*glint*glint)*(1. - .35*smoothstep(.35, .7, r))*thin;
   // the broken edge itself catches in places only: no line goes all the way round
-  line += (1. - smoothstep(px*.6, px*1.8, abs(r - open)))*smoothstep(.45, .8, noise(vec2(turn*26., seed)))*1.2;
+  line += (1. - smoothstep(px*.25, px*1.1, abs(r - open)))*smoothstep(.35, .75, noise(vec2(turn*26., seed)))*1.2;
   line *= step(r, age*4.);
   return 1. - smoothstep(open - px*.7, open + px*.7, r);
 }
@@ -315,10 +316,10 @@ void main(){
       if (s.w <= 0.) continue;
       float line, facet;
       float open = broken(p, id.x*7.13 + id.y*3.7, s.w, px, line, facet);
-      vec3 shard = colour*(.45 + 1.05*facet) + vec3(.09, .2, .16)*smoothstep(.72, 1., facet)*light;
-      vec3 inside = vec3(.0025, .007, .0055) + fire*.45;
+      vec3 shard = colour*(.2 + 1.3*facet*facet) + vec3(.07, .17, .14)*smoothstep(.75, 1., facet)*light;
+      vec3 inside = vec3(.0006, .0018, .0016) + fire*.1;
       colour = mix(shard, inside, open);
-      colour += vec3(.5, .95, .78)*line*(.3 + .55*min(light, 1.4))*(1. - .7*open);
+      colour += vec3(.55, 1., .85)*line*(.3 + .5*min(light, 1.4))*(1. - .8*open);
       colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line);
       solid = mix(solid, .96, max(open, min(line, 1.)));
     }
@@ -516,7 +517,7 @@ function orchids(T, rand) {
     grow(T, 'orchid vines', vine, new T.CylinderGeometry(.008, .008, 1, 4, 1, true).rotateX(Math.PI/2)),
     grow(T, 'orchid leaves', leaves, leaf),
     grow(T, 'orchid blooms', blooms, flower),
-    glints(T, 'orchid lanterns', lanterns.map(l => ({ at: l.at, scale: l.scale, delay: l.delay, colour: [1.2, .48, .13] })), { shape: paper, glow: 1.15, halo: .085 }),
+    glints(T, 'orchid lanterns', lanterns.map(l => ({ at: l.at, scale: l.scale, delay: l.delay, colour: [1.2, .48, .13] })), { shape: paper }),
   ]
   // and their light lying on the fronts, the bridge and the wet setts
   for (const [at, turn, size] of [
@@ -669,7 +670,6 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   for (const h of [.19, .215]) add('trim', new T.TorusGeometry(.074, .006, 4, 16).rotateX(Math.PI/2).translate(jx, bed + h, jz), 0x7a8a80)
   add('leaf', new T.CylinderGeometry(.03, .034, .09, 10).translate(jx + .16, bed + .045, jz - .08), 0xd8ceb6)
   const flame = card({ at: [jx + .16, bed + .125, jz - .08], size: [.045, .1], colour: [6, 3, .9], additive: true, face: true })
-  const halo = card({ at: [jx + .15, bed + .14, jz - .08], size: [.7, .7], colour: [.55, .2, .05], additive: true, face: true, alpha: .55 })
 
   // ---- far: black water tanks on their stilts, seen through the green air ----
   for (const [x, z, r, h, legs] of [[-52, 9, 3.6, 6, 9], [-60, 33, 4.4, 7, 11], [-72, 17, 3, 5, 15], [-49, 40, 2.6, 4, 7]]) {
@@ -700,7 +700,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   sleet.userData.skipDeckReflection = true
   group.add(sleet)
   const moth = card({ at: [-37, 2.2, 21.2], size: [.07, .045], colour: [.9, 1, .7], face: true })
-  moth.userData.skipDeckReflection = flame.userData.skipDeckReflection = halo.userData.skipDeckReflection = true
+  moth.userData.skipDeckReflection = flame.userData.skipDeckReflection = true
 
   // Her ending: "look at my orchids". They have taken the lane: flowering vine swagged from house to house and
   // under the bridge, climbing the tea house front and trailing from the lintels, paper lanterns in it. Every
@@ -723,7 +723,6 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
       moth.scale.x = .35 + .65*Math.abs(Math.sin(time*31))
       const k = 1 + .14*Math.sin(time*13)*Math.sin(time*5.1)
       flame.scale.set(1, k, 1)
-      halo.material.opacity = .5*k
       if (state.spot && state.spot.intensity > 0) state.spot.intensity = mood.spot.intensity*(1 + .05*Math.sin(time*11)*Math.sin(time*4.3))*(state.woken ? 1.5 : 1)
     },
   }

@@ -354,10 +354,9 @@ export async function marketCrowd(kit, group, models = {}, street = null) {
   }
 
   // the bundle that is hauled: rolled bedding, carried low across both arms
-  let bundle = null;
   const hauler = figures.find(f => f.spec.job === 'haul');
   if (hauler) {
-    bundle = wear(kit, 'roll', LOADS.roll, 0x77716a, {vertexColors:true});
+    const bundle = wear(kit, 'roll', LOADS.roll, 0x77716a, {vertexColors:true});
     bundle.scale.set(1.05, 1.3, 1.3);
     const chest = hauler.person.bones['Bip01 Spine2'];
     hauler.root.updateMatrixWorld(true);

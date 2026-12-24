@@ -37,17 +37,17 @@ function soft(T) {
 }
 
 /**
- * Many small lights that come on one after another: one draw for the things, one for their glow.
+ * Many small lights that come on one after another, one draw. Only the things themselves: no halo is painted round one.
  * items: { at: [x,y,z], delay, colour: [r,g,b] (above 1 blooms), scale?, yaw?, pitch?, roll? }.
  * shape: the geometry of one thing. dark: [r,g,b] to show the thing unlit beforehand; without it, nothing shows.
- * glow: metres across the halo (0 none). face: a point every thing turns toward.
+ * face: a point every thing turns toward.
  * @param {any} T
  * @param {string} name
  * @param {any[]} items
- * @param {{ shape: any, dark?: number[] | null, glow?: number, halo?: number, face?: number[] | null, over?: number }} how
+ * @param {{ shape: any, dark?: number[] | null, face?: number[] | null, over?: number }} how
  */
 export function glints(T, name, items, how) {
-  const { shape, dark = null, glow = 0, halo = .5, face = null, over = .45 } = how
+  const { shape, dark = null, face = null, over = .45 } = how
   const group = new T.Group()
   group.name = 'finale ' + name
   const body = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false, vertexColors: !!shape.attributes.color }), items.length)
@@ -65,17 +65,6 @@ export function glints(T, name, items, how) {
     return o.matrix.clone()
   })
   group.add(body)
-  let halos = null
-  if (glow) {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(items.flatMap(item => item.at), 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(items.length*3), 3))
-    halos = new T.Points(g, new T.PointsMaterial({ size: glow, map: soft(T), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }))
-    halos.name = 'finale ' + name + ' glow'
-    halos.frustumCulled = false
-    halos.userData.skipDeckReflection = true
-    group.add(halos)
-  }
   let last = 0
   function update(t) {
     if (!t && !last) return
@@ -87,11 +76,9 @@ export function glints(T, name, items, how) {
       body.setMatrixAt(i, k > 0 || dark ? whole[i] : none)
       if (k > 0) body.setColorAt(i, c.setRGB(r*shine, g*shine, b*shine))
       else body.setColorAt(i, c.setRGB(...(dark || [0, 0, 0])))
-      halos?.geometry.attributes.color.setXYZ(i, r*shine*halo, g*shine*halo, b*shine*halo)
     })
     body.instanceMatrix.needsUpdate = true
     body.instanceColor.needsUpdate = true
-    if (halos) halos.geometry.attributes.color.needsUpdate = true
   }
   return { group, update }
 }

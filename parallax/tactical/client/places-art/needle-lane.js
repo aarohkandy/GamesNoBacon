@@ -343,7 +343,7 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
       const k = [1, .8, .55, .4][row]
       panes.push({ at: [FACE, .75 + row*.86, z0 + (col + .5)*(z1 - z0)/3], yaw: Math.PI/2, delay: .25 + row*.45 + rand()*.35, colour: [2.3*k, .7*k*k + .07, .07*k*k] })
     }
-    const fire = glints(T, 'foundry panes', panes, { shape: new T.PlaneGeometry(.54, .74), glow: 1.7, halo: .11, over: .7 })
+    const fire = glints(T, 'foundry panes', panes, { shape: new T.PlaneGeometry(.54, .74), over: .7 })
     const sparks = flares(T, Array.from({ length: 12 }, (_, i) => ({ from: [-32.2, 4.6, -15 + (i*7 % 12)*.4], to: [-30.9 - (i % 3)*.4, 6.6 + (i % 4)*.9, -15 + (i*5 % 12)*.42], at: 1.4 + i*.27, colour: [3.6, 1.4, .25] })), { stars: 60, size: .12, spread: 1.8 })
     group.add(fire.group, sparks.points)
     return [fire, sparks]

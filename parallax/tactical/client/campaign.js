@@ -18,6 +18,7 @@ import { mouseTargets } from './mouse-light.js'
 import { endFinale, startFinale } from './places-art/finale.js'
 
 export const SAVE_KEY = 'parallax.blackout.v1'
+const DEAD = .05 // the ferry lamp's glass before it has any light
 const EYE = 1.55, SPEED = 2.4, TURN = 40 * Math.PI / 180, LEAN = .6, ROLL = 5 * Math.PI / 180
 const LOST_MS = 700, REEL = 1.4, HITS = 3, DWELL = 1.2, PATIENCE = 12
 // the freeze as the light lands, the held breath before the big one
@@ -330,6 +331,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     for (const p of played) p.dispose?.()
     for (const p of cast) p.dispose()
     lanterns.forEach(unlantern)
+    ferry?.lamps?.forEach(unlantern)
     if (playing) source.join?.(true)
     playing = ferry = null
     played = []; cast = []; lanterns = []; heard = []
@@ -543,17 +545,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const places = ferry ? [LAMP] : want.verb === 'carry' ? [-.55, .5, 0].map(turned => openSpot(here, [3, 2.4, 1.8], turned))
       // The far one hangs on a post, over everyone's heads.
       : [want.verb === 'far' ? openSpot(here, [10, 8.5, 7, 5.5, 4.5], 0, FAR_HIGH) : openSpot(here, want.verb === 'relay' ? [5, 4, 3, 2.6] : undefined)]
-    const lamps = places.map(at => {
-      const far = want.verb === 'far'
-      const { lamp, glass } = lantern(at.x, far ? FAR_HIGH + .3 : .34, at.z, far ? 2.2 : 1.6, far ? .9 : .2)
-      if (far) {
-        const post = new Mesh(new CylinderGeometry(.02, .03, FAR_HIGH + .3, 6).translate(0, -(FAR_HIGH + .3) / 2, 0), new MeshStandardMaterial({ color: 0x23221f, roughness: .6, metalness: .7 }))
-        post.name = 'post'
-        post.scale.setScalar(1 / 2.2)
-        lamp.add(post)
-      }
-      return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
-    })
+    const lamps = ferry?.lamps || places.map(at => deedLamp(at, want.verb === 'far'))
     const centre = places.at(-1)
     deed = { ...want, x: centre.x, z: centre.z, lamps, done: 0, after: 0, toss: 1.2, short: false, who: null, best: 0, still: 0, lost: 0, ferry }
     // Pia throws you hers.
@@ -562,6 +554,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     phase = 'deed'
     clock = 0
     if (want.line) say(want.line)
+  }
+  function deedLamp(at, far) {
+    const { lamp, glass } = lantern(at.x, far ? FAR_HIGH + .3 : .34, at.z, far ? 2.2 : 1.6, far ? .9 : .2)
+    if (far) {
+      const post = new Mesh(new CylinderGeometry(.02, .03, FAR_HIGH + .3, 6).translate(0, -(FAR_HIGH + .3) / 2, 0), new MeshStandardMaterial({ color: 0x23221f, roughness: .6, metalness: .7 }))
+      post.name = 'post'
+      post.scale.setScalar(1 / 2.2)
+      lamp.add(post)
+    }
+    return { x: at.x, z: at.z, lamp, glass, dwell: 0, lit: false }
   }
   function toFerry() {
     ferry = createFerry({
@@ -578,7 +580,12 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
       }
     })
     path = botRoute(body, STAND)
-    if (!path.length) path = [{ ...STAND }]
+    // the route stops at the nearest step of its grid: the last pace is to the spot the view was made from
+    if (!path.length || dist(path.at(-1), STAND) > .05) path.push({ ...STAND })
+    // it hangs there, dead, all the way down the road
+    const dead = deedLamp(LAMP, true)
+    if (dead.glass) dead.glass.emissiveIntensity = DEAD
+    ferry.lamps = [dead]
     // about seven seconds of walking from wherever the lesson left you, a brisk walk at most
     const far = path.reduce((n, to, i) => n + dist(to, i ? path[i - 1] : body), 0)
     ferry.pace = Math.min(1.4, Math.max(WALK, far / 7 / SPEED))
@@ -594,7 +601,8 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     const pia = cast.find(p => p.name === 'Pia')
     if (!pia) return
     const to = dist(body, STAND) > 2.6 ? ahead(2.6) : PIA_STAND
-    const x = to.x - pia.x, z = to.z - pia.z, d = Math.hypot(x, z), s = Math.min(d, SPEED * dt)
+    // quicker than you, or you walk into them
+    const x = to.x - pia.x, z = to.z - pia.z, d = Math.hypot(x, z), s = Math.min(d, SPEED * 1.7 * dt)
     if (d > .05) pia.x += x / d * s, pia.z += z / d * s
     pia.speed = d > .05 ? Math.min(1.4, s / Math.max(dt, .001)) : 0
     pia.move(pia.x, pia.z, d > .05 ? Math.atan2(x, z) : Math.atan2(body.x - pia.x, body.z - pia.z))
@@ -613,12 +621,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     clock += dt
     turn(dt, LOOK)
     pose.pitch += (.05 - pose.pitch) * Math.min(1, dt * 1.8)
+    leadOn(dt) // Pia finishes her walk to the side
     step(dt, 1)
     f.update(dt, light)
     if (phase !== 'deed' || f.flying) return
     // Dead, it stirs: warmer as your light gathers, a flicker asking between tries.
     const k = f.gathering, asking = Math.max(0, Math.sin(clock * 9) * Math.sin(clock * 2.3))
-    for (const l of lamps) if (l.glass) l.glass.emissiveIntensity = .9 + k * k * .8 + (k ? 0 : asking * 1.2)
+    for (const l of lamps) if (l.glass) l.glass.emissiveIntensity = DEAD + k * k * 1.6 + (k ? 0 : asking * .4)
     if (beacon) beacon.intensity = k * k * 2
   }
   function dropDeed() {
@@ -1125,6 +1134,10 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   }
 
 
+  // The first one you meet stands 5 m off, where his face shows against the light: [x, z, seconds he stands there,
+  // turned to you, about as long as the walk he was spared]. Not in places.js: lamps and walls are built from that.
+  const CLOSE = { 'south-quay:0': [-.57, 17.11, 4.4], 'needle-lane:0': [-5.1, 11.93, 1.9] }
+
   // Later places come out of the dark nearer to you. Lamp throwers and the sheet keep their ground.
   function closer(from, type, x, z) {
     const k = place.rush || 1
@@ -1143,7 +1156,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (wave && wave < due.length && !count(crew.alive())) clock = Math.max(clock, due[wave][3] - .6)
     while (wave < due.length && clock >= due[wave][3]) {
       const [type, x, z] = due[wave++]
-      crew.spawn(type, ...closer(here.at, type, x, z))
+      const near = wave === 1 && CLOSE[place.id + ':' + stop]
+      if (near) crew.spawn(type, near[0], near[1], { stand: near[2] })
+      else crew.spawn(type, ...closer(here.at, type, x, z))
     }
     // Each place comes a little quicker than the last; anyone stuck gets time back.
     const slow = (camera ? 1.25 : 1) * (restarts >= 2 ? 1.35 : 1) * (place.pace || 1)

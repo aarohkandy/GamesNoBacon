@@ -9,7 +9,6 @@ import { precompile, prefilter } from './sets/lib.js';
 import { steady } from './stand-ins.js';
 
 // Which places wear their bake: only those a blind judge found better with it. false = no maps in assets/bake.
-// {lamp, sky, people} are strengths over the baked ones.
 export const BAKED = {
   quay: false, lane: false, kitchen: true, stairs: false, deck: false, wheelhouse: false, memory: false,
   sump: true, office: false, vault: true, ward: false, heights: false, tower: false, market: false,
@@ -148,8 +147,7 @@ export async function loadBake(url) {
 }
 
 export async function applyBake(set, url, renderer, files) {
-  const place = BAKED[url.split('/').filter(Boolean).pop()];
-  if (!place || set.bake) return set.bake ?? null; // switched off, or createSet has dressed it already
+  if (!BAKED[url.split('/').filter(Boolean).pop()]) return null;
   const loaded = await (files ?? loadBake(url));
   if (!loaded) return null; // the set keeps its live lighting
   const { bake, packed, ao, lamp, sky } = loaded;
@@ -260,7 +258,7 @@ export async function applyBake(set, url, renderer, files) {
   const { min, max, res, sh } = bake.probes ?? { min: [0, 0, 0], max: [1, 1, 1], res: [2, 2, 2], sh: '' };
   const grid = new Float32Array(Uint8Array.from(atob(sh), c => c.charCodeAt(0)).buffer);
   // strength of each part, per set (sets.json "lamp"/"sky"/"people") and adjustable live: set.bake.gain.sky = 2
-  const gain = { lamp: bake.config.lamp ?? 1, sky: bake.config.sky ?? 1, people: bake.config.people ?? 1, ...(typeof place === 'object' ? place : null) };
+  const gain = { lamp: bake.config.lamp ?? 1, sky: bake.config.sky ?? 1, people: bake.config.people ?? 1 };
   const ahead = new T.Vector3();
   const cell = [0, 0, 0], frac = [0, 0, 0];
   function fill(point, lamp, skyLevel) {

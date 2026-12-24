@@ -235,8 +235,6 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
       add('concrete', new T.DodecahedronGeometry(s, 0).scale(1.2, .7, 1).rotateY(rand()*6).translate(x + Math.cos(a)*5.4, -4.6 + rand()*1.6, z + Math.sin(a)*5.4), 0x34383a)
     }
     raised(new T.Matrix4().makeTranslation(0, LIFT, 0))
-    // Its foot stands in spray that the flares turn red.
-    card({ at: [x - 4, 8.5, z + 2], size: [15, 11], colour: [.75, .055, .025], face: true, additive: true, alpha: .2 })
     // One cold reflection on the dead glass.
     const toward = Math.atan2(20 - x, -2 - z), on = (r, out = 0) => [x + Math.sin(toward + out)*r, 0, z + Math.cos(toward + out)*r]
     card({ at: [on(2, -.5)[0], 16.9 + LIFT, on(2, -.5)[2]], size: [.22, 1.3], colour: [.8, 1.1, 1.3], face: true, additive: true, alpha: .55 })
@@ -384,7 +382,6 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
     rod('steel', [x + .04, .34, z - .02], [x + .055, .39, z - .03], .03, 0x2a2a28, 8)
     const flame = [
       card({ at: [x + .06, .45, z - .03], size: [.34, .46], colour: [9, 2.6, 1.6], face: true, additive: true }),
-      card({ at: [x + .07, .48, z - .03], size: [1.3, 1.3], colour: [2.4, .16, .07], face: true, additive: true, alpha: .65 }),
       card({ at: [x, .012 + rand()*.004, z], size: [6, 6], colour: [1.3, .07, .03], pitch: -Math.PI/2, additive: true, alpha: .34 }),
     ]
     flames.push(flame)
@@ -487,10 +484,8 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
 
   // ---- the answer, far out ----
   const answer = [
-    card({ at: [92, 23, -30], size: [2.2, 2.2], colour: [6, 3.8, 1.5], face: true, additive: true }),
-    card({ at: [92, 23, -30], size: [9, .38], colour: [4, 2.4, .9], face: true, additive: true }),
-    card({ at: [92, 23, -30], size: [.38, 9], colour: [4, 2.4, .9], face: true, additive: true }),
-    card({ at: [92, 23, -30], size: [9, 9], colour: [1, .55, .2], face: true, additive: true, alpha: .3 }),
+    // one small far lamp: no cross of rays, no glow round it
+    card({ at: [92, 23, -30], size: [.9, 1.1], colour: [6, 3.8, 1.5], face: true, additive: true }),
   ]
   for (const c of answer) c.visible = false
   // None of these is worth drawing a second time for the wet deck's mirror.
@@ -737,7 +732,7 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
   for (let i = 0; i < 16; i++) for (const z of [-8.3, -14.9]) road.push({ at: [20.6 - i*.53, .14, z + (z > -11 ? -1 : 1)*i*.04], delay: .15 + i*.11, colour: i % 4 === 3 ? [4.4, 1, .4] : [4.6, 3.1, 1.3] })
   for (let i = 0; i <= 18; i++) for (const y of [3.14, 6.04]) road.push({ at: [12.75, y, -8.95 - i*.315], delay: 2 + Math.abs(i - 9)*.07, colour: [4.6, 3.1, 1.3] })
   for (let i = 1; i < 9; i++) for (const z of [-8.95, -14.62]) road.push({ at: [12.75, 3.14 + i*.32, z], delay: 2.6 + i*.06, colour: [4.6, 3.1, 1.3] })
-  const lamps_ = glints(T, 'road', road, { shape: new T.SphereGeometry(.072, 8, 6), glow: .65, halo: .22, over: .3 })
+  const lamps_ = glints(T, 'road', road, { shape: new T.SphereGeometry(.072, 8, 6), over: .3 })
   group.add(lamps_.group)
   group.add(sendoff.points)
 
@@ -785,10 +780,9 @@ export function build({ T, add, rod, since, rand, root, group, card, uniforms, m
         globalThis.window?.dispatchEvent(new CustomEvent('blackout-thunder'))
       }
       // The flares sputter, and what they light sputters with them.
-      for (const [i, [core, halo, pool]] of flames.entries()) {
+      for (const [i, [core, pool]] of flames.entries()) {
         const f = .82 + .12*Math.sin(time*31 + i*2) + .1*Math.sin(time*53 + i*5) + .06*Math.sin(time*11 + i)
         core.scale.set(.8 + f*.3, f*f*1.2, 1)
-        halo.scale.setScalar(f)
         pool.material.opacity = .34*f
         if (i === 0 && state.spot) state.spot.intensity = mood.spot.intensity*f
         if (i === 1) mood.key.power = 34*f

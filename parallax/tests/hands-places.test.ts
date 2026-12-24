@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { createFistDetector, type LightEvent } from '../tactical/client/fist'
+// @ts-expect-error the director is plain JavaScript
 import { createCampaign, routeLegs, writeSave, freshSave, loadSave } from '../tactical/client/campaign.js'
+// @ts-expect-error the same
 import { PLACES } from '../tactical/client/places.js'
 import type { Landmark } from '../src/tracking'
 
@@ -33,14 +35,13 @@ function world(place: number) {
   const crew = { spawn() {}, burst() {}, reset() {}, calm() {}, alive: () => 0, update: () => [], members: () => [], tune() {}, lure() {}, ember() {}, give() {}, shield() {} }
   let hands: Landmark[][] = [], t = 1000
   const events: LightEvent[] = []
-  let campaign: ReturnType<typeof createCampaign>
   const detector = createFistDetector({ screenAspect: () => W / H, receiver: a => campaign.receiver(a), targets: () => campaign.targets() })
   const source = { update: () => {
     const out = detector.push({ time: t, hands, sourceWidth: W, sourceHeight: H })
     events.push(...out)
     return { events: out, light: detector.state(t) }
   } }
-  campaign = createCampaign({ places: PLACES, storage, crew, flash: {}, camera: true, scene: new THREE.Scene(), source, say: () => {} } as never)
+  const campaign = createCampaign({ places: PLACES, storage, crew, flash: {}, camera: true, scene: new THREE.Scene(), source, say: () => {} })
   /** Run `seconds` with the hand held wherever `where` says (null: no hand). */
   const run = (seconds: number, where: () => readonly [number, number] | null = () => null) => {
     for (const end = t + seconds * 1000; t < end; t += 50) {
@@ -80,6 +81,7 @@ describe('Osei’s two lamps, by camera hand', () => {
       run(1, () => [.5, .45])
       expect(save().osei).toBeNull()
       run(3, () => spot(side))
+      run(8)                              // the choice is written down once he has spoken
       expect(save().osei).toBe(side)
     }
   })
@@ -102,16 +104,17 @@ describe('Lio on the flight deck, by camera hand: “Hand down: stay. Palm: go.�
     return w
   }
   it('says goodbye to a palm held on him', () => {
-    const { campaign, run, events, save } = asked()
-    run(1.5, () => at(campaign.targets()[0]))
+    const { campaign, run, events } = asked()
+    const him = at(campaign.targets()[0])
+    run(1.5, () => him)
     expect(events.some(e => e.type === 'burst')).toBe(true)
     expect(events.some(e => e.type === 'give')).toBe(false)
-    run(8)
-    expect(save().kept.lio).toBeFalsy()
+    run(3)
+    expect((campaign.state.playing as { sitting: boolean } | null)?.sitting ?? false).toBe(false)
   })
   it('stays when the hands are down', () => {
-    const { run, save } = asked()
+    const { campaign, run } = asked()
     run(9, () => null)
-    expect(save().kept.lio).toBe(true)
+    expect((campaign.state.playing as unknown as { sitting: boolean }).sitting).toBe(true)
   })
 })

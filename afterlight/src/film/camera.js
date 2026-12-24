@@ -515,7 +515,7 @@ export function createCamera({camera, lens, canvas, fit}) {
       const wants = [other && [other, work], other === 'mara' && [other, [other]], work.includes(voice) && [null, [voice]]];
       for (const [second, show] of wants.filter(Boolean)) {
         const next = frame({kind:'doing', on:voice, second, people:[], down});
-        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, show, next.hide, .86)) return next;
+        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, show, next.hide, .92)) return next;
       }
       return null;
     };

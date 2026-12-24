@@ -61,6 +61,7 @@ export const FIST = {
   // optional per-player calibration: closed = F + kClosed (O-F), open = F + kOpen (O-F)
   kClosed: .25, kOpen: .55, spread: .4, holdMs: 250,
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
+  netBlock: .35,               // two shapes the net is this sure of, before the face, are two hands: enough for the block
   netFist: .45, netOpen: .3,  // this sure, and it is a fist, or an open hand
   netBirth: .45,               // this sure of a fist (and twice as sure as of anything else) starts a hand MediaPipe never saw
   netSpeck: .075,              // MediaPipe hands smaller than this that the net sees nothing at are not hands
@@ -601,6 +602,11 @@ export function createFistDetector(options: FistOptions = {}) {
       }
     }
 
+    // Two blurs before the face that only the net sees (a dark room, hands on the move): the block asks no more.
+    const inZone = glimpses.filter(g => g.S >= cfg.armSize && Math.max(g.fist, g.open) >= cfg.netBlock &&
+      Math.abs(g.x / aspect - .5) <= cfg.blockX * 1.2 && g.y >= cfg.blockTop && g.y <= cfg.blockY)
+    const two = inZone.some(a => inZone.some(b => Math.hypot(a.x - b.x, a.y - b.y) > .8 * Math.max(a.S, b.S))) ? inZone : []
+
     // drop tracks that have been gone too long
     for (const side of ['left', 'right'] as const) {
       const track = tracks[side]
@@ -654,7 +660,7 @@ export function createFistDetector(options: FistOptions = {}) {
       if (!best) continue
       // unarmed, only a fist is worth holding on to: anything else the net says there is a shape, not this hand
       // (and an open one that is gathering its light)
-      if (track.armedAt < 0 && !(best.fist >= cfg.netFist && best.fist > best.open) &&
+      if (track.armedAt < 0 && !two.includes(best) && !(best.fist >= cfg.netFist && best.fist > best.open) &&
         !(track.upFrom >= 0 && best.open >= cfg.netOpen && best.open > best.fist)) continue
       best.used = true
       const o = best.fist >= cfg.netFist && best.fist > best.open ? th.closed - .25
@@ -696,13 +702,14 @@ export function createFistDetector(options: FistOptions = {}) {
     // and a fist MediaPipe never found at all (a dim room, knuckles first)
     for (const g of glimpses) {
       // only a raised one: resting hands in a lap read half closed, and must not take a side's name
-      if (g.used || g.y >= cfg.raisedY || g.fist < cfg.netBirth || g.fist <= 2 * g.open) continue
-      if ([...matched.values()].some(m => Math.hypot(m.palm.x - g.x, m.palm.y - g.y) < 1.5 * Math.max(m.S, g.S))) continue
+      if (g.used || !two.includes(g) && (g.y >= cfg.raisedY || g.fist < cfg.netBirth || g.fist <= 2 * g.open)) continue
+      // (hands held up to block are close together)
+      if ([...matched.values()].some(m => Math.hypot(m.palm.x - g.x, m.palm.y - g.y) < (two.includes(g) ? .8 : 1.5) * Math.max(m.S, g.S))) continue
       const home: Side = 1 - g.x / aspect < .5 ? 'left' : 'right', away: Side = home === 'left' ? 'right' : 'left'
       const side = !tracks[home] ? home : !tracks[away] ? away : null
       if (!side) continue
       tracks[side] = createTrack(side, cfg)
-      matched.set(side, guess(g.x, g.y, g.S, th.closed - .25))
+      matched.set(side, guess(g.x, g.y, g.S, g.open > g.fist ? th.open + .3 : th.closed - .25))
     }
 
     if (matched.size || all.length) lastHand = t

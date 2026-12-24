@@ -23,7 +23,7 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z)
 // The young soldier in the basket (round2 WOW). BOY false in the rules builds none of him.
 const MAN = /** @type {any} */ (rules).BOY !== false
 // Where the basket swings to when the first strand parts: near enough to the winch to read his face.
-const LOW = v(3.7, 3.55, 6.2)
+const LOW = v(3.85, 3.4, 6.5)
 // The top of the cable, for the winch (night-things.js).
 const MOORED = v(2, 14.6, -4.5)
 // Where an eye at the winch is, until a frame has said.
@@ -204,22 +204,23 @@ function wallLadder() {
   return mergeGeometries(parts)
 }
 
-// Wicker: stakes every few centimetres and the rods woven in and out of them.
+// Wicker: rods woven in and out of upright stakes, every one its own shade.
 function weave() {
   const n = 128, data = new Uint8Array(n * n * 4)
   let seed = 5
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
-  const rod = Array.from({ length: 16 }, () => .78 + .4 * rand())
+  const rod = Array.from({ length: 16 }, () => .75 + .45 * rand())
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const row = Math.floor(y / 8), over = (Math.floor(x / 16) + row) % 2
-    const round = Math.sin((y % 8 + .5) / 8 * Math.PI), bulge = Math.sin((x % 16 + .5) / 16 * Math.PI)
-    const c = rod[row] * (over ? .45 + .55 * round * (.55 + .45 * bulge) : .18 + .3 * round) * (.92 + .16 * rand())
-    data.set([Math.min(255, c * 190), Math.min(255, c * 132), Math.min(255, c * 72), 255], (y * n + x) * 4)
+    const row = Math.floor(y / 8), over = (Math.floor(x / 32) + row) % 2
+    const round = Math.sin((y % 8 + .5) / 8 * Math.PI), bulge = Math.sin((x % 32 + .5) / 32 * Math.PI)
+    const stake = !over && Math.abs(x % 32 - 16) < 4 ? .25 : 0
+    const c = rod[row] * (.28 + .62 * round * (over ? .6 + .4 * bulge : .62) + stake) * (.9 + .2 * rand())
+    data.set([Math.min(255, c * 186), Math.min(255, c * 134), Math.min(255, c * 76), 255], (y * n + x) * 4)
   }
   const map = new THREE.DataTexture(data, n, n)
   map.colorSpace = THREE.SRGBColorSpace
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(4, 2)
+  map.repeat.set(3, 1)
   map.magFilter = THREE.LinearFilter
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.generateMipmaps = true
@@ -228,17 +229,17 @@ function weave() {
   return map
 }
 
-// An open basket a man stands in: its floor .5 below the origin, the padded rim .56 above it.
+// An open basket a man stands in: its floor .5 below the origin, the padded rim .86 above that.
 function openBasket() {
   const walls = [
-    ...[-.55, .55].map(z => new THREE.BoxGeometry(1.6, 1, .05).translate(0, 0, z)),
-    ...[-.78, .78].map(x => new THREE.BoxGeometry(.05, 1, 1.1).translate(x, 0, 0)),
-    new THREE.BoxGeometry(1.62, .08, 1.15).translate(0, -.54, 0)
+    ...[-.48, .48].map(z => new THREE.BoxGeometry(1.34, .82, .05).translate(0, -.11, z)),
+    ...[-.66, .66].map(x => new THREE.BoxGeometry(.05, .82, .96).translate(x, -.11, 0)),
+    new THREE.BoxGeometry(1.36, .08, 1).translate(0, -.54, 0)
   ]
   const rim = []
-  for (const y of [.5, -.5]) {
-    for (const z of [-.56, .56]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.7, 10).rotateZ(Math.PI / 2).translate(0, y, z))
-    for (const x of [-.8, .8]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.18, 10).rotateX(Math.PI / 2).translate(x, y, 0))
+  for (const y of [.3, -.52]) {
+    for (const z of [-.49, .49]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.44, 10).rotateZ(Math.PI / 2).translate(0, y, z))
+    for (const x of [-.67, .67]) rim.push(new THREE.CylinderGeometry(.06, .06, 1.04, 10).rotateX(Math.PI / 2).translate(x, y, 0))
   }
   return [mergeGeometries(walls), mergeGeometries(rim)]
 }
@@ -304,7 +305,9 @@ export function build(ctx) {
     ]), wood))
   }
   const iron = [new THREE.CylinderGeometry(.34, .42, .4, 20, 1, true).translate(0, -.75, 0), new THREE.TorusGeometry(.43, .035, 5, 24).rotateX(Math.PI / 2).translate(0, -.96, 0)]
-  const [wide, deep] = MAN ? [.8, .56] : [.95, .65]
+  // His lamp is a smaller one, and hangs closer under the floor.
+  if (MAN) for (const g of iron) g.scale(.7, .7, .7).translate(0, -.1, 0)
+  const [wide, deep] = MAN ? [.67, .49] : [.95, .65]
   for (const x of [-wide, wide]) for (const z of [-deep, deep]) iron.push(new THREE.CylinderGeometry(.03, .03, 1.5, 6).translate(x, .2, z))
   gondola.add(new THREE.Mesh(mergeGeometries(iron.splice(0)), cord))
   // Every flame of the night, the gondola's lens among them, is one mesh with its colour per vertex.
@@ -314,17 +317,17 @@ export function build(ctx) {
     return flat.setAttribute('color', new THREE.BufferAttribute(colours, 3))
   }
   const white = new THREE.Color(0xdfe8ff).multiplyScalar(5)
-  const lens = painted(new THREE.CircleGeometry(.36, 24).rotateX(Math.PI / 2).translate(0, -.93, 0), white.r, white.g, white.b)
+  const lens = painted(new THREE.CircleGeometry(MAN ? .25 : .36, 24).rotateX(Math.PI / 2).translate(0, MAN ? -.75 : -.93, 0), white.r, white.g, white.b)
   const glass = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })
   gondola.add(new THREE.Mesh(lens, glass))
   const lights = []
   // Him, crouched under the rim until a strand parts, and his lamp on the post beside his head.
-  const man = MAN ? rider({ rim: 1.06, front: .44 }) : null
-  const hung = v(.6, .9, .63)
+  const man = MAN ? rider({ rim: .88, front: .33 }) : null
+  const hung = v(.52, .66, .53)
   const { lamp, glow } = handLamp(cord)
   lamp.position.copy(hung)
   if (man) {
-    man.group.position.set(0, -.5, .12)
+    man.group.position.set(0, -.5, .17)
     man.group.visible = false
     gondola.add(man.group, lamp)
   }
@@ -369,7 +372,7 @@ export function build(ctx) {
     for (const r of rigging) {
       top.copy(r.skin).applyMatrix4(balloon.matrixWorld)
       a.copy(r.foot)
-      if (MAN) a.x *= .84, a.z *= .86, a.y = .95
+      if (MAN) a.x *= .72, a.z *= .76, a.y = .95
       span(n++, a.applyMatrix4(gondola.matrixWorld), top, .022)
     }
     ropes.count = n
@@ -432,7 +435,7 @@ export function build(ctx) {
     const haul = spared == null ? 0 : smooth(((cut ?? now) - spared - .5) / 3.5)
     const low = drop * (1 - haul)
     const since = cut == null ? 0 : Math.max(0, now - cut)
-    const rise = cut == null ? 0 : Math.min(90, (riding ? 1.1 : 2.2) * since ** 1.6)
+    const rise = cut == null ? 0 : Math.min(90, riding ? .6 * since ** 1.7 : 2.2 * since ** 1.6)
     // Away from the man at the winch, so he stays in front of him all the way up.
     const driftX = riding ? -.05 : .18, driftZ = riding ? -1.05 : -.3
     const k = dropAt == null ? 9 : Math.max(0, now - dropAt), swing = Math.exp(-1.25 * k) * Math.sin(3.1 * k) * drop
@@ -453,7 +456,9 @@ export function build(ctx) {
     last = time
     // It breathes and yaws three degrees over twenty seconds.
     const yaw = Math.sin(time * Math.PI / 10)
-    balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
+    // The envelope outruns him at the last, and leaves his lamp alone among the stars.
+    const away = riding ? 70 * smooth((since - 6) / 6) : 0
+    balloon.position.set(HOME.x + driftX * rise + 1.1 * low, HOME.y + rise + away + .12 * Math.sin(time * .5) - 2.2 * low, HOME.z + driftZ * rise + 3.4 * low)
     balloon.rotation.y = HEADING + .05 * yaw + .16 * low
     balloon.rotation.z = .012 * Math.sin(time * .31) + .05 * low + .05 * swing
     balloon.scale.setScalar(SCALE * (1 + .005 * Math.sin(time * 1.3)))
@@ -494,13 +499,15 @@ export function build(ctx) {
         lamp.rotation.z = -gondola.rotation.z + .08 * Math.sin(time * 2.1)
         lamp.updateMatrixWorld()
         // Far off it is one small warm light among the cold ones.
-        glow.material.size = 34 - 22 * smooth((rise - 8) / 40)
+        glow.material.size = 34 - 20 * smooth((rise - 10) / 40)
+        // And no floor of wicker puts it out.
+        glow.material.depthTest = rise < 7
         lamp.getWorldPosition(point.position)
         // A little to the viewer's side of the glass, so his face takes it.
         point.position.lerp(eye, .025).y += .04
         point.color.setRGB(1, .6, .3)
         point.distance = 4.5
-        point.intensity = 1.5 * (strands || cut != null ? drop : 0)
+        point.intensity = 2.3 * (strands || cut != null ? drop : 0)
       } else point.intensity = 0
     }
 

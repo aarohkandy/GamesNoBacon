@@ -56,10 +56,6 @@ const bursts = (events: (LightEvent & { at: number })[]) =>
   events.filter(e => e.type === 'burst') as (Extract<LightEvent, { type: 'burst' }> & { at: number })[]
 const ramp = (t: number, from: number, to: number, a: number, b: number) =>
   from + (to - from) * Math.max(0, Math.min(1, (t - a) / (b - a)))
-/** open hand, close at 300, hold, snap open at `at` over `snap` ms */
-const snap = (at = 900, snapMs = 60, pose: Pose = {}, noise = .004): Script => t =>
-  [hand({ ...pose, o: t < 300 ? 1.8 : t < at ? 1.0 : ramp(t, 1.0, 1.85, at, at + snapMs) }, noise)]
-
 /** Ten minutes of things that are not a fist opening. */
 function idle(kind: string): Script {
   return t => {
@@ -144,6 +140,11 @@ describe('the squeeze', () => {
   it('is wider the longer it was held, and nothing for a blink of a fist', () => {
     expect(bursts(run(squeeze(2600), 3400, there()).events).find(e => !e.by)).toMatchObject({ tier: 'big' })
     expect(bursts(run(squeeze(1200), 2600, there()).events).filter(e => !e.by)).toEqual([])
+  })
+  it('sends the big one at once where anything may be given to, or the slow gift would answer first', () => {
+    const shots = bursts(run(squeeze(1700), 2000, { options: { receiver: () => true } }).events)
+    expect(shots[0]).toMatchObject({ tier: 'full' })
+    expect(shots[0].at).toBeLessThan(1900)
   })
   it('says close when the fist is made, and fizzle when it is lost', () => {
     const { events } = run(t => t < 800 ? [hand({ o: t < 300 ? 1.8 : 1.0 })] : [], 3000)

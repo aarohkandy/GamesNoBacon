@@ -600,7 +600,7 @@ export function actionLost(set, cam, doers, hide = [], inner = .95) {
     // (`inner`: a new picture leaves room for the push-in and for what has not moved yet)
     if (out(eye, inner, inner) || forward(actor.root.rotation.y).dot(flat(cam.pos.clone().sub(eye))) < -.25) return true;
     const hands = handsOf(actor);
-    return hands.some(hand => out(waistHigh(hand, eye), .97, .99)) || hands.every(hand => covered(set.solid ?? OPEN, cam.pos, actor, hand, there));
+    return hands.some(hand => out(waistHigh(hand, eye), inner + .02, inner + .04)) || hands.every(hand => covered(set.solid ?? OPEN, cam.pos, actor, hand, there));
   }) ?? '';
 }
 

@@ -110,7 +110,7 @@ export default async function office(kit, name = 'office') {
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
   const shade = kit.materials.greenGlass;
 
-  const { book, ...marks } = /** @type {Record<string, any>} */ (anchors);
+  const { book, deskKey, ...marks } = /** @type {Record<string, any>} */ (anchors);
   if (aisle) {
     marks.overdue = { p: aisle.overdue.toArray(), yaw: -PI / 2 };
     marks.gap = { p: aisle.gap.toArray(), yaw: PI / 2 };
@@ -127,6 +127,7 @@ export default async function office(kit, name = 'office') {
     mirrors: [],
     hide: view ? [view.glass] : baths?.hide ?? [],
     anchors: stage.merge(marks),
+    deskKey,
     write: stage.write,
     ...(staged.clock ? { clock: staged.clock } : {}),
     tick(t, dt = .016, camera = undefined) { stage.tick(dt, camera); baths?.tick(t, dt, camera); },
@@ -410,6 +411,23 @@ function windowWall(kit, batch, group, time, fog) {
 
 // Pale mint bath tile, 15 cm, with the dirt of years in its joints.
 // The engineer's desk and everything on it. Returns the anchors.
+/** The key and its card as two things that move: `root` turns about `grip`, `tag` about `ring` inside it. */
+function deskKeyParts(metal, card, grip, ring) {
+  const root = new T.Group(), body = new T.Group(), tag = new T.Group(), hung = new T.Group(), eye = new T.Object3D();
+  metal.build(body);
+  card.build(hung);
+  root.position.copy(grip);
+  body.position.copy(grip).negate();
+  tag.position.copy(ring);
+  hung.position.copy(ring).negate();
+  eye.position.copy(ring);
+  tag.add(hung);
+  body.add(tag, eye);
+  root.add(body);
+  root.name = 'desk key';
+  return { root, tag, ring: eye, home: grip.clone() };
+}
+
 function desk(kit, batch, group, r, lamp, black) {
   if (black) kit.std('blackDesk', { color: 0x0b0b0e, roughness: .13, metalness: .25 });
   batch.add(black ? 'blackDesk' : 'walnut', round(1.72, .055, .84), { p: [0, DESK - .03, 0], tint: black ? 0xffffff : 0xe8d8c4 });
@@ -453,8 +471,10 @@ function desk(kit, batch, group, r, lamp, black) {
   lamp({ p: [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
 
   // The authority key, flat brass, its ring through a white card tag with an empty line.
+  // It is its own object, not baked into the desk, so your own hand can take this one (lift.js).
+  const metal = L.createBatch(kit), card = L.createBatch(kit);
   const key = new T.Matrix4().makeRotationY(-.35).setPosition(.1, DESK + .008, .17);
-  const part = (g, x, z, tint, material = 'brass') => batch.add(material, g, { tint, matrix: key.clone().multiply(new T.Matrix4().makeTranslation(x, 0, z)) });
+  const part = (g, x, z, tint, material = 'brass') => metal.add(material, g, { tint, matrix: key.clone().multiply(new T.Matrix4().makeTranslation(x, 0, z)) });
   const bow = new T.Shape().absarc(0, 0, .036, 0, PI * 2);
   bow.holes.push(new T.Path().absarc(-.006, 0, .016, 0, PI * 2, true));
   part(new T.ExtrudeGeometry(bow, { depth: .007, bevelEnabled: true, bevelSize: .002, bevelThickness: .002, bevelSegments: 2, curveSegments: 20 }).rotateX(PI / 2), -.07, 0, 0xffe6b0);
@@ -469,9 +489,12 @@ function desk(kit, batch, group, r, lamp, black) {
     g.beginPath(); g.moveTo(98, 98); g.lineTo(236, 98); g.stroke();
   });
   const tag = new T.Shape([[-.052, -.024], [.038, -.024], [.055, 0], [.038, .024], [-.052, .024]].map(p => new T.Vector2(...p)));
-  batch.add('enamel', new T.ExtrudeGeometry(tag, { depth: .002, bevelEnabled: false }).rotateX(PI / 2), { p: [-.085, DESK + .004, .235], r: [0, .5, 0], tint: 0xf4f0e0 });
-  batch.add('tag', flat(.092, .046), { p: [-.086, DESK + .0047, .2355], r: [0, .5, 0] });
-  batch.add('rope', tube([[-.008, DESK + .012, .128], [-.045, DESK + .006, .17], [-.04, DESK + .006, .21]], .0022, 16, 4));
+  card.add('enamel', new T.ExtrudeGeometry(tag, { depth: .002, bevelEnabled: false }).rotateX(PI / 2), { p: [-.085, DESK + .004, .235], r: [0, .5, 0], tint: 0xf4f0e0 });
+  card.add('tag', flat(.092, .046), { p: [-.086, DESK + .0047, .2355], r: [0, .5, 0] });
+  card.add('rope', tube([[-.008, DESK + .012, .128], [-.045, DESK + .006, .17], [-.04, DESK + .006, .21]], .0022, 16, 4));
+  // Held by the end of the shank; the card swings from the ring.
+  const deskKey = deskKeyParts(metal, card, new T.Vector3(.05, 0, 0).applyMatrix4(key), new T.Vector3(-.008, DESK + .012, .128));
+  group.add(deskKey.root);
 
   // Work in progress: orders, a gate plan, ledgers, pencil, mug, stamp.
   sheet(kit, 'order', 256, 360, (g, w, h, s) => {
@@ -539,6 +562,7 @@ function desk(kit, batch, group, r, lamp, black) {
     key: { p: [.06, DESK + .01, .18], yaw: 0 },
     notebook: { p: [.38, DESK + .02, .23], yaw: 0 },
     book,
+    deskKey,
   };
 }
 

@@ -3,7 +3,7 @@
 import { mapId } from '../shared/arena.js'
 import {
   MATCHES, SAVE_KEY, VERDICTS, newSave, loadSave, storeSave, matchOptions, replayOptions, finishMatch, nightRecord,
-  letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo, didNothing
+  letter, briefing, verdict, changesIn, changeText, ledgerLine, ending, letGo, didNothing, bigLine
 } from '../shared/campaign.js'
 import { RULES } from '../shared/game.js'
 import { LANDMARKS } from '../shared/landmarks.js'
@@ -158,6 +158,29 @@ function telegram(lines) {
   return paper
 }
 
+// Between nights the telegram is one sentence and one picture, read at a glance.
+function wire(big, picture) {
+  const paper = element('div', 'telegram wire-big')
+  const view = element('div', 'wire-view')
+  view.append(picture, element('strong', '', big))
+  paper.append(element('small', '', 'Blackwater Telegraphs'), view)
+  return paper
+}
+
+// Everything in small type waits for a key.
+function folded(...parts) {
+  const more = element('button', 'more', 'T  \u00b7  read the whole telegram')
+  more.type = 'button'
+  const rest = element('div', 'small-type')
+  rest.hidden = true
+  rest.append(...parts)
+  more.addEventListener('click', () => {
+    rest.hidden = !rest.hidden
+    more.textContent = 'T  \u00b7  ' + (rest.hidden ? 'read the whole telegram' : 'put it away')
+  })
+  return [more, rest]
+}
+
 function damage(heading, rows) {
   const plate = element('div', 'damage-list')
   plate.append(element('h3', '', heading))
@@ -220,6 +243,7 @@ export function createCampaign({ start, leave }) {
     lesson = element('div', 'enamel night-lesson')
     sign.hidden = lesson.hidden = true
     document.body.append(dialog, sign, lesson)
+    dialog.addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) dialog.querySelector('button.more')?.click() })
   }
 
   function screen(parts, actions) {
@@ -281,21 +305,30 @@ export function createCampaign({ start, leave }) {
     }), true]
   }
 
-  // The telegram, what the night is about, and the way there.
+  // Tonight in one sentence and one picture, and the way there. The first night also gets the
+  // street and the keys; after that they wait with the small type.
   function sheet(parts, match, options, lines, actions, start, first = false) {
     const here = match.map === mapId
     const left = changesIn(match.map, options.mask).map(changeText)
+    // Monday shows the thing he carries; later nights the photograph from that night's paper.
+    let picture = first ? null : press.clipping(match.day, '')
+    if (!picture) {
+      picture = element('img')
+      picture.src = new URL('./wire-set.jpg', import.meta.url).href
+      picture.alt = 'A telegraph set on a crate, its mast raised and its wire run out'
+    }
+    // Only the street that is loaded can be drawn; the others are a tram ride away.
+    const plan = here && streetPlan(options.team, match.site)
+    const rest = [telegram(lines), wireCard(match)]
+    if (left.length) rest.push(damage('As it was left', left))
+    if (plan && !first) rest.push(plan)
     const words = element('div', 'briefing-words')
-    words.append(telegram(lines), wireCard(match))
-    if (left.length) words.append(damage('As it was left', left))
+    words.append(wire(match.big, picture), ...folded(...rest))
     const columns = element('div', 'briefing')
     columns.append(words)
-    // Only the street that is loaded can be drawn; the others are a tram ride away.
-    // On the first night the keys are listed under the plan, or under the words when there is none.
-    if (here) {
+    if (first && here) {
       const side = element('div', 'briefing-side')
-      side.append(streetPlan(options.team, match.site))
-      if (first) side.append(hands())
+      side.append(plan, hands())
       columns.append(side)
     } else if (first) words.append(hands())
     screen([...parts, columns], [[here ? 'Report for duty' : 'Take the night tram to ' + ARENAS[match.map], start], ...actions])
@@ -394,34 +427,32 @@ export function createCampaign({ start, leave }) {
     // A night he did nothing in is not called his.
     const idle = didNothing(deeds)
     const title = idle ? (won ? 'They held it without you' : 'Lost without you') : (won ? 'You held the night' : 'The night went to them')
-    // The photograph and his own part on the left, the telegram and the city on the right.
+    // The telegram on the left, his own part and the city on the right.
     const mine = element('div', 'debrief-side'), city = element('div', 'debrief-side')
     const columns = element('div', 'debrief')
-    columns.append(mine, city)
+    columns.append(city, mine)
     const parts = [heading(match.day + '  ·  ' + match.title, title, us + ' : ' + them), columns]
-    city.append(telegram(letter(index, night)))
-    // Any marks the night left. A plate with nothing on it is not shown: the city never answers 'nothing'.
-    const ledger = state.ledger || []
-    if (won || replay || stale) {
-      if (ledger.length) city.append(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
-    } else {
-      // A lost night is put right by morning, all but its last mark.
-      const mark = save.changes.at(-1)
-      if (mark?.match === index) city.append(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
-        [ledgerLine({ ...mark, change: mark.id })]))
-    }
-    const leaves = won && !replay && !stale && named(LANDMARKS.filter(l => l.from === index).map(l => l.id))
-    if (leaves) city.append(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
-    if (replay) city.append(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
-    if (stale) city.append(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
-    // The city's marks are already listed on the right.
+    city.append(wire(bigLine(index, night), press.clipping(match.day, '')), ...folded(telegram(letter(index, night))))
+    // What he did first; what the city did with it under that.
     const did = deedLines(deeds, false)
     if (did.length) mine.append(damage('What you did', did))
     // What this night has put in front of him next (remembers.js).
     const next = !replay && !stale && foretold(save, index)
     if (next) mine.append(damage(next[0], [next[1]]))
-    const cutting = press.clipping(match.day)
-    if (cutting) mine.append(cutting)
+    // Any marks the night left. A plate with nothing on it is not shown: the city never answers 'nothing'.
+    const ledger = state.ledger || []
+    if (won || replay || stale) {
+      if (ledger.length) mine.append(damage('What the night did to ' + ARENAS[match.map], ledger.map(ledgerLine)))
+    } else {
+      // A lost night is put right by morning, all but its last mark.
+      const mark = save.changes.at(-1)
+      if (mark?.match === index) mine.append(damage(ledger.length > 1 ? 'Only this stays. The rest is put right by morning.' : 'What stays in ' + ARENAS[match.map],
+        [ledgerLine({ ...mark, change: mark.id })]))
+    }
+    const leaves = won && !replay && !stale && named(LANDMARKS.filter(l => l.from === index).map(l => l.id))
+    if (leaves) mine.append(element('p', 'stands', 'From tomorrow the city keeps this: ' + leaves + '.'))
+    if (replay) mine.append(element('p', 'stale', 'A night walked again. The week stays as you wrote it.'))
+    if (stale) mine.append(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
     screen(parts, [
       [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
       ...(won || stale || replay ? [] : [giveUp(save)]),

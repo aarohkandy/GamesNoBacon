@@ -28,7 +28,7 @@ export function create(ctx) {
   const tone = beacon?.color.clone()
   ctx.setLampDark(ctx.here.look)
 
-  let t = 0, round = 1, since = 0, men = [], child = null, found = false, warned = -9
+  let t = 0, round = 1, since = 0, men = [], child = null, found = false
   let torch = null, torched = 0, seenFirst = false, told2 = false, leaving = 0, warmed = 0, sob = 0, last = -9
   let wave = 0, clear = 0, warmth = 0, blows = 0, gone = false, send = 0
   const bring = (/** @type {number[]} */ [x, z]) => men.push(ctx.spawn('stripped', x, z))
@@ -70,7 +70,7 @@ export function create(ctx) {
       blows++
       return false
     },
-    update(dt, { events, light, crewEvents }) {
+    update(dt, { light, crewEvents }) {
       t += dt
       since += dt
       if (t > .4 && t - dt <= .4) ctx.say(LINES.n1)

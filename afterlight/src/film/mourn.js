@@ -77,7 +77,7 @@ export async function dressLoss(set, who, saw = false) {
     shots = [
       {from:v(0, 1.5, end + 3), to:v(0, 1.42, end + 2.6), look:v(0, .62, end), fov:32},
       {from:v(.95, 1.05, end + 1.75), to:v(.72, .86, end + 1.35), look:v(.34, .46, end + .42), fov:28},
-      {stand:v(-.42, 0, end + 1.25), face:lamp, from:v(1.05, 1.25, end + .75), to:v(.9, 1.22, end + .72), look:v(-.18, 1.05, end + .95), fov:41},
+      {stand:v(-.42, 0, end + 1.25), face:lamp, from:v(1.05, 1.25, end + .75), to:v(.9, 1.22, end + .72), look:v(-.2, 1.3, end + 1.05), fov:40},
     ];
   } else if (who === 'watchman') {
     const booth = anchor('watchman'), bell = anchor('bell'), out = v(Math.sin(.32), 0, Math.cos(.32));

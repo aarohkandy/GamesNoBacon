@@ -7,8 +7,8 @@ import { LINES } from '../places.js'
 
 export const at = { place: 'relay-club', stop: 1, deed: false, choice: { give: LINES.r3, pass: LINES.r4 } }
 
-const HANDS = /** @type {const} */ (['left', 'right'])
-const FOES = /** @type {[string, number, number, number][]} */ ([['thrower', 11, 3.5, 1], ['thrower', 11.8, 1.8, 7], ['visor', 9.3, 1.8, 16], ['thrower', 11, 3.5, 24], ['thrower', 11.8, 1.8, 31]])
+// The first stands 5 m off, where you see their face; the others throw from down the lane.
+const FOES = /** @type {[string, number, number, number][]} */ ([['thrower', 15.7, 1.99, 1], ['thrower', 11.8, 1.8, 7], ['visor', 9.3, 1.8, 16], ['thrower', 11, 3.5, 24], ['thrower', 11.8, 1.8, 31]])
 // lamps it takes to fill the ball, and when it is over whatever you have
 const FILL = 3, LAST = 75
 const BALL = new Vector3(15.4, 3.05, 1.3), DOTS = 230

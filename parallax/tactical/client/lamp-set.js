@@ -282,7 +282,7 @@ function createHomeward(harbour) {
     const path = ashore && [[2.35, z], [2.6, BROW.z], local(DOCK.x - BROW.z, -6.95), local(ashore[0], ashore[1])]
     return { person, pose, ashore, path }
   })
-  const halos = glows(people.flatMap(() => [0, -9, 0]), .75, 0x8a4a18)
+  const halos = glows(people.flatMap(() => [0, -9, 0]), .15, 0xffb060)
   ship.add(halos)
   return {
     people,

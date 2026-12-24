@@ -170,7 +170,12 @@ test('a stopped neighbour staggers back, shuts their eyes, then looks up at you 
   assert.equal(m.body.expression.blink, 0)
 })
 
-test('three under one tarpaulin: only the big burst, and it reaches across the whole sheet', () => {
+test('three under one tarpaulin: the big burst at once, reaching across the whole sheet, or three good shots', () => {
+  const sheet = one('line', 22)
+  assert.equal(shoot(sheet, 'spark', -3, 22), 0)
+  assert.equal(shoot(sheet, 'lance', -3, 22), 0)
+  assert.equal(shoot(sheet, 'lance', -3, 22), 0)
+  assert.equal(shoot(sheet, 'lance', -3, 22), 1)
   const crew = one('line', 22)
   assert.equal(shoot(crew, 'spark', -3, 22), 0)
   assert.equal(shoot(crew, 'lance', -3, 22), 0)

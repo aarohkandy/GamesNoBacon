@@ -146,20 +146,22 @@ function heldRain() {
       uniform vec3 handAt, centre, headAt; uniform float handK, headK, stilled, since;
       varying float shine, far; varying vec2 q; varying vec3 toLight;
       void main() {
-        vec3 box = vec3(8., 4.4, 8.);
-        vec3 p = mod(drop.xyz * box - centre + box * .5, box) - box * .5 + centre;
+        // one in seven keeps close about the hand (round the knuckles), the rest fill the street ahead
+        bool close = fract(drop.x * 91.7 + drop.z * 47.3) < .14;
+        vec3 box = close ? vec3(2.2, 1.6, 2.2) : vec3(8., 4.4, 8.), mid = close ? handAt : centre;
+        vec3 p = mod(drop.xyz * box - mid + box * .5, box) - box * .5 + mid;
         // all of it falls at once, each a little after its own moment
         float t = max(0., since - drop.w * .09);
         p += vec3(.16, -1., -.07) * (5. * t + 9. * t * t);
         float d = distance(p, handAt), h = distance(p, headAt), eye = distance(p, cameraPosition);
-        float byHand = (.9 + 1.5 * handK) * (1. - smoothstep(2.2, 3.2, d)) / (1. + .8 * d * d);
-        float byHead = headK * 2.4 / (1. + 2.6 * h * h) * (1. - smoothstep(1.6, 2.6, h));
+        float byHand = (1.8 + 1.8 * handK) * (1. - smoothstep(2.3, 3.3, d)) / (1. + .65 * d * d);
+        float byHead = headK * 4. / (1. + 2.2 * h * h) * (1. - smoothstep(1.6, 2.6, h));
         float w = drop.w, big = w * w * w;
-        shine = p.y < .02 ? 0. : stilled * (byHand + byHead) * smoothstep(.28, .6, eye) * exp(-since * 2.2) * (.6 + .7 * fract(w * 13.7));
+        shine = p.y < .02 ? 0. : stilled * (byHand + byHead) * smoothstep(.3, .75, eye) * exp(-since * 2.2) * (.6 + .65 * fract(w * 13.7));
         far = smoothstep(.6, 2.4, min(d, h));
         // never under a few pixels, or nothing is there at a quarter of the size
-        float r = max(.0032 + .0062 * big, eye * .0018);
-        float tall = 1.7 + .9 * fract(w * 7.3) + 26. * min(t, .4);
+        float r = min(max(.0036 + .0058 * big, eye * .0025), eye * .0062);
+        float tall = 1.3 + 1.7 * fract(w * 7.3) + 26. * min(t, .4);
         vec3 up = normalize(vec3(-.16, 1., .07));
         vec3 face = normalize(cameraPosition - p), across = normalize(cross(up, face));
         vec3 along = cross(face, across);
@@ -173,16 +175,16 @@ function heldRain() {
     fragmentShader: `varying float shine, far; varying vec2 q; varying vec3 toLight;
       void main() {
         // drawn in toward the top, as a falling drop is
-        vec2 s = vec2(q.x / (1. - .5 * max(q.y, 0.)), q.y);
+        vec2 s = vec2(q.x / (1. - .34 * max(q.y, 0.)), q.y);
         float rr = dot(s, s);
         if (rr >= 1.) discard;
         vec3 n = vec3(s, sqrt(1. - rr)), l = normalize(toLight);
         vec2 away = -l.xy / max(length(l.xy), .25);
         float glint = pow(max(dot(n, normalize(l + vec3(0., 0., 1.4))), 0.), 34.);
         float gathered = smoothstep(.1, .8, dot(s, away)) * smoothstep(.15, .65, rr);
-        float c = (1.5 * gathered + .5 * rr * rr + .05) * smoothstep(1., .78, rr);
-        vec3 tone = mix(vec3(1., .62, .3), vec3(.86, .82, .76), far);
-        gl_FragColor = vec4((tone * c + vec3(1., .9, .76) * 1.8 * glint) * min(shine, 1.6), 1.);
+        float c = (.85 * gathered + .6 * rr * rr * rr + .07) * smoothstep(1., .82, rr);
+        vec3 tone = mix(vec3(1., .48, .15), vec3(.95, .7, .44), far);
+        gl_FragColor = vec4((tone * c + mix(vec3(1., .72, .38), vec3(1., .86, .66), far) * 1.5 * glint) * min(shine, 1.3), 1.);
       }`
   }))
   mesh.name = 'Held rain'

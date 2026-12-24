@@ -481,7 +481,7 @@ export function createSound({ context, base } = {}) {
     } else if (stage === 'rain') {
       release()
       // (two plain shots never held it: nothing comes back that had not stopped)
-      if (wasHeld) downpour(.15)
+      if (wasHeld) downpour(.19)
       wasHeld = false
     }
   }

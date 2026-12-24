@@ -195,8 +195,9 @@ const TELLS = {'spire-calls:0':'boat', 'spire-calls:3':'stairs', 'spire-jack:0':
 function told(key, shots) {
   const thing = TELLS[key], face = shots.find(shot => shot.set === 'bay' && shot.on === 'sil');
   if (!thing || !face) return shots;
-  return [...shots.filter(shot => shot.set !== 'bay' && !shot.auto && shot.on !== 'boat' && shot.on !== 'jetty'),
-    {...face, kind:'insert', on:thing}, {...face, behind:thing}];
+  // the lamps and plugs of the switchboard give way; the thing answers for the first such note (tests/shoot.test.mjs)
+  const gone = shots.filter(shot => shot !== face && !shot.auto);
+  return [{...face, kind:'insert', on:thing, i:gone[0]?.i ?? face.i, brief:true}, {...face, behind:thing}];
 }
 
 // ---- the speaker is in the picture ----

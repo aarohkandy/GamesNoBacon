@@ -32,7 +32,6 @@ const ALONE = 700, HOLD = 550, SLOW_HOLD = 1400
 const STUCK = 8000, SLOW_NOTE = 500
 const OPEN = 1.5, LOOSE = .12     // an open hand; how far a reading may drift back before it stops counting
 const SIDES = /** @type {const} */ (['left', 'right'])
-const median = values => [...values].sort((a, b) => a - b)[values.length >> 1]
 
 const WORDS = {
   asking: ['Turn on your camera.', 'Choose Allow when your browser asks.'],

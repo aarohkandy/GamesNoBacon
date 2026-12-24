@@ -222,7 +222,7 @@ export function createMorrow() {
   }
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({ fog: false }), string.length / 3)
   for (let i = 0; i < bulbs.count; i++) bulbs.setMatrixAt(i, new THREE.Matrix4().makeTranslation(string[i * 3], string[i * 3 + 1], string[i * 3 + 2]))
-  const halos = glows(string, .9, 0x6a3a14)
+  const halos = glows(string, .18, 0xffa850)
   // Her red and green, and the one light seen long before the ship is: it keeps its size however far off she is.
   for (const [x, colour] of [[-1.55, 0x1cff6a], [1.55, 0xff2a18]]) {
     const side = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(3), fog: false }))
@@ -232,7 +232,7 @@ export function createMorrow() {
   const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: /** @type {THREE.PointsMaterial} */ (glows([], 1).material).map,
     color: new THREE.Color(3, 2.1, 1.1), sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   flare.position.set(0, DECK + 8.3, 2.6)
-  flare.scale.setScalar(.065)
+  flare.scale.setScalar(.018)
   group.add(bulbs, halos, flare)
 
   const colour = new THREE.Color()

@@ -318,9 +318,8 @@ export function build({ T, add, rod, rand, group, card }) {
     group.add(flame)
     return {
       flame, at: [x, y + .22, z],
-      halo: card({ at: [x, y + .22, z], size: [.85, .85], colour: [1.2, .55, .13], alpha: 0, additive: true, face: true }),
       pool: card({ at: [x, .022, z], size: [1.7, 1.7], colour: [1, .4, .07], alpha: 0, additive: true, pitch: -Math.PI/2 }),
-      glint: card({ at: [x, y + .32, z], size: [.34, .025], colour: [1.6, 2, 3], alpha: 0, additive: true, face: true }),
+      glint: card({ at: [x, y + .32, z], size: [.045, .075], colour: [1.6, 2, 3], alpha: 0, additive: true, face: true }),
     }
   }
   const lanterns = BEDS.map(b => b.lamp ? lantern(b.lamp) : null)
@@ -544,7 +543,7 @@ export function build({ T, add, rod, rand, group, card }) {
         lanterns_.push({ at: p, delay: when, colour: [HONEY, HONEY, CREAM, ROSE][(i + n) % 4], scale: a[0] > 7 ? 1.5 : .8 })
       })
     }
-    const part = glints(T, 'deck lanterns', lanterns_, { shape: new T.SphereGeometry(.09, 12, 9).scale(1, 1.3, 1), glow: .85, halo: .24 })
+    const part = glints(T, 'deck lanterns', lanterns_, { shape: new T.SphereGeometry(.09, 12, 9).scale(1, 1.3, 1) })
     group.add(part.group)
     // their light on the planks and on the deckhouse wall, so they read as lamps and not as dots in the black
     const washes = [
@@ -585,7 +584,6 @@ export function build({ T, add, rod, rand, group, card }) {
         one.lit += ((deck.lit[n] ? 1 : 0) - one.lit)*Math.min(1, dt*(deck.lit[n] ? 2.5 : 9))
         const k = one.lit*flick
         lamp.flame.scale.setScalar(Math.max(.001, k))
-        lamp.halo.material.opacity = .72*k
         lamp.pool.material.opacity = .28*k
         lamp.glint.material.opacity = deck.glint === n && !deck.lit[n] ? Math.max(0, Math.sin(time*3.2))**6 : 0
         lamps.bedLamp.value[n].set(lamp.at[0], lamp.at[1] + .06, lamp.at[2], .3*k)
@@ -598,7 +596,6 @@ export function build({ T, add, rod, rand, group, card }) {
       // the lamp left burning, in the slot after the last bed with no lamp of its own
       lamps.bedLamp.value[BEDS.length - 1].set(LAMP[0], LAMP[1] + .2, LAMP[2], .1*flick)
       watch.flame.scale.setScalar(flick)
-      watch.halo.material.opacity = .45*flick
       watch.pool.material.opacity = .14*flick
       breath.forEach((puff, i) => {
         const one = beds[BREATHE[i]], t = (time*1.25 + i*1.9)/(Math.PI*2) % 1

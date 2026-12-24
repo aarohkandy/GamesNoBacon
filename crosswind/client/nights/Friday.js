@@ -23,7 +23,7 @@ const BOW = v(-.8, 0, .6), TILT = v(.6, 0, .8)
 const UP = v(0, Math.cos(rad(24)), 0).addScaledVector(TILT, Math.sin(rad(24)))
 // The dock crane outside the east wall, jib tip over the hook.
 const CRANE = { x: 48, z: 8, height: HOOK.y + 11.2, swing: Math.atan2(8 - HOOK.z, HOOK.x - 48), reach: Math.hypot(48 - HOOK.x, 8 - HOOK.z) }
-const ANCHOR_FOOT = 3.1
+const ANCHOR_FOOT = 10   // high enough that the guns are seen coming down under it, from the start arch and on the run
 const DOOR = v(-22.2, 3.5, 4.98) // on the upper floor: the plug below can burn away
 const hash = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 

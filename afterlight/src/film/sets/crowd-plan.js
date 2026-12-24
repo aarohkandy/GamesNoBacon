@@ -2,9 +2,10 @@
 // tests/crowd.test.mjs walks it. Coordinates are the market set's (camera side +Z, gates at z -3.75).
 // A person is a body (kit/people), a coat, something on the head and something carried; no two alike.
 
-export const COATS = {rust:0x8a3a24, slate:0x3f5670, cream:0xb9ab8a, bottle:0x2f5340, plum:0x63385a, charcoal:0x34363c,
-  brown:0x6a4a2c, bluegrey:0x7a8d9a, oxblood:0x66221e, olive:0x66622e, navy:0x222e52, tan:0x9a764c, stone:0x8c887c, teal:0x22545a};
-export const HOODS = {slate:0x2b3644, black:0x141619, red:0x7a2c22, plum:0x4c2842, teal:0x1f4a4c, stone:0x8a8272, brown:0x432f1c, green:0x2c4230};
+// wet working clothes: nothing brighter than sacking
+export const COATS = {rust:0x3d2e28, slate:0x2b3137, cream:0x565249, bottle:0x28312b, plum:0x332c31, charcoal:0x242527,
+  brown:0x352b21, bluegrey:0x3d454a, oxblood:0x352420, olive:0x34332b, navy:0x1f242f, tan:0x4b4032, stone:0x47453f, teal:0x253335};
+export const HOODS = {slate:0x1d2227, black:0x131417, red:0x2b1e1b, plum:0x241e23, teal:0x18292b, stone:0x3b3934, brown:0x271e15, green:0x1c251d};
 
 /** Scenes where the market is at work (or cleaning up after); everywhere else in this set the water is coming. */
 export const CALM = new Set(['mooring', 'pump-terraces', 'pump-scales', 'pump-ice', 'spire-salt', 'spire-aprons', 'ferry-carts']);

@@ -122,7 +122,7 @@ export function createFolk(list, name, seed = 7) {
   if (list.length) {
     mesh = new THREE.Mesh(mergeGeometries(parts, false), material)
     for (const g of parts) g.dispose()
-    lit = glows(lamps.flatMap(l => l.low.toArray()), .62, 0x8a4a18)
+    lit = glows(lamps.flatMap(l => l.low.toArray()), .15, 0xffb060)
     group.add(mesh, lit)
   }
   return {

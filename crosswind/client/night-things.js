@@ -86,10 +86,9 @@ function winch(map, ground) {
         to.addScaledVector(side, out)
         if (parted === 2 && cut == null) from.addScaledVector(side, .006 * Math.sin(time * 90))
         if (cut != null) {
-          // The end leaves the drum and lashes after what it held.
-          from.lerp(to, Math.min(.9, whip * 1.6))
-          from.x += Math.sin(whip * 31 + i * 2) * 1.3 * Math.sin(Math.min(1, whip / .55) * Math.PI)
-          from.z += Math.cos(whip * 23 + i) * .8 * Math.sin(Math.min(1, whip / .55) * Math.PI)
+          // What is left on the drum lashes round and drops.
+          const k = whip / .55, long = 3.2 * (1 - k) + .2
+          to.set(Math.sin(whip * 31 + i * 2) * .8, 1 - 1.4 * k, Math.cos(whip * 23 + i * 3) * .8).normalize().multiplyScalar(long).add(from)
         }
         along.copy(to).sub(from)
         const length = along.length()

@@ -14,6 +14,9 @@ const HARD = 76, IDLE = 5, SLIP = 2.5, LISTEN = 9, SETTLE = 1.4
 // ahead of the stop: the three lanterns she lights, Marek at the brake, and where the snuffers come from
 const LANTERNS = [[-28.7, -17], [-25, -18.4], [-27, -16]], MAREK = { x: -23.3, z: -17.4 }
 const FROM = [{ x: -29.4, z: -19.2 }, { x: -30.4, z: -17.6 }]
+// The first one stands 5 m off against the lit hull, turned to you, this long before he goes for his lantern
+// (about as far from it as the others start, so he is never early).
+const FIRST = { x: -27.98, z: -15.14 }, FACE = 2
 
 export function create(ctx) {
   /** @type {any} */
@@ -24,7 +27,7 @@ export function create(ctx) {
   const marek = ctx.meet('Marek', MAREK)
   let t = 0, beats = 0, still = 0, slip = 0, wobble = 0, since = 9
   let came = 0, done = -1, said = 0, photoed = false, out = 0, over = 0
-  /** @type {{ id: any, lantern: number, gone?: boolean }[]} */
+  /** @type {{ id: any, lantern: number, gone?: boolean, goes?: number }[]} */
   const foes = []
   const dead = lanterns.map(() => false)
 
@@ -38,8 +41,8 @@ export function create(ctx) {
   const coming = () => foes.filter(f => !f.gone).map(f => ({ f, m: member(f) })).filter(o => o.m && o.m.state !== 'stopped' && o.m.state !== 'lit')
   const standing = () => coming()[0]?.m || null
   function snuff() {
-    const n = came++
-    foes.push({ id: ctx.spawn('snuffer', FROM[n % 2].x, FROM[n % 2].z, { now: true }), lantern: n % 2 ? 2 : 0 })
+    const n = came++, from = n ? FROM[n % 2] : FIRST
+    foes.push({ id: ctx.spawn('snuffer', from.x, from.z, { now: true }), lantern: n % 2 ? 2 : 0, goes: n ? 0 : t + FACE })
   }
   const clang = () => ctx.sound?.crew?.([{ type: 'sound', name: 'ring', x: -27, z: -17 }])
 
@@ -104,7 +107,9 @@ export function create(ctx) {
       for (const { f, m } of coming()) {
         const [x, z] = LANTERNS[f.lantern]
         const gap = Math.hypot(m.x - x, m.z - z)
-        if (gap > .9) ctx.crew.lure?.(f.id, x, z, .62)
+        // (a centimetre a second towards you: that is how a lured man is kept standing, facing you)
+        if (t < (f.goes ?? 0)) ctx.crew.lure?.(f.id, ctx.pose.x, ctx.pose.z, .01)
+        else if (gap > .9) ctx.crew.lure?.(f.id, x, z, .62)
         else if (done < 0) {
           f.gone = true
           if (!dead[f.lantern]) {

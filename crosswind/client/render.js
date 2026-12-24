@@ -154,8 +154,6 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     if (district) district.resize(currentQuality, scale)
     else scaled.resize(scale)
   }
-  // The speed and picture probe compares sizes in one run; remove with it.
-  globalThis.__scale = s => { PLACE_SCALE[mapId] = s; resize() }
   function settings(newQuality) {
     const next = presets[newQuality]
     if (next === preset) return

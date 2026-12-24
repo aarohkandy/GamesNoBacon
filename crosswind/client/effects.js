@@ -100,7 +100,8 @@ function createBatch(root) {
           float rim = .52 + .09 * sin(angle * 6.) + .09 * cos(angle * 11.) + .045 * sin(angle * 17.);
           float drop = min(length(v - vec2(.63, -.43)), length(v + vec2(.51, .48)));
           c.a *= max(1. - smoothstep(rim - .12, rim + .06, d), 1. - smoothstep(.055, .1, drop));
-          c.rgb *= .67 + .33 * smoothstep(0., .47, d);
+          // The hole, and round it the face of the thing broken fresh (the colour given).
+          c.rgb *= .08 + .92 * smoothstep(.17, .36, d);
         }
         gl_FragColor = c;
         #include <colorspace_fragment>
@@ -240,10 +241,9 @@ function createTags(root) {
     const start = s.dest.clone().addScaledVector(normal, .014)
     if (normal.y > .5 && s.dest.y < .03) start.y += floorHeight(start.x, start.z)
     if (met.material !== 'water') {
-      const size = .024 + Math.random() * .012
-      if (stuff.rim) marks.push({ start, normal, color: stuff.rim, size: size * (met.material === 'wood' ? 2 : 2.5), age: 0 })
-      marks.push({ start: start.clone().addScaledVector(normal, .002), normal, color: stuff.core ?? HOLE, size: size * (met.material === 'snow' ? 2.4 : 1), age: 0 })
-      while (marks.length > 160) marks.shift()
+      const size = (.055 + Math.random() * .028) * (met.material === 'wood' ? .85 : 1)
+      marks.push({ start, normal, color: stuff.rim ?? stuff.core ?? HOLE, size, age: 0 })
+      if (marks.length > 120) marks.shift()
     }
     // The strike itself: one hard spot, gone at once.
     particles.push({ start: start.clone().addScaledVector(normal, .03), velocity: new THREE.Vector3(), flash: true,

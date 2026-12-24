@@ -4,7 +4,7 @@ import { castFor, daylight, setFor, shotFor, tide } from '../src/film/shots.js';
 import { canStand, slide } from '../src/film/walk.js';
 import { nodes } from '../src/story/index.js';
 
-const sets = ['quay','deck','wheelhouse','memory','sump','office','vault','ward','heights','tower','market'];
+const sets = ['quay','deck','wheelhouse','memory','sump','office','vault','ward','heights','tower','market','bay'];
 // An art that depends on the save (a found document) is tried with each thing it can be.
 const artsOf = (node, line) => {
   const art = line[2] || node.art;

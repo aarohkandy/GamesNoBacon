@@ -171,6 +171,8 @@ export default async function bay(kit) {
     stairs: view([.2, 1.5, 3.2], [.3, 1.55, 2.6], [.1, 2.1, Z], 30, { hide: ['sil'] }),
     // the chart under the water, beside the boat
     water: view([-1.6, 1.9, 3.7], [-1.5, 1.75, 3.45], [-.35, .1, .9], 30, { hide: ['sil'] }),
+    // the whole bay, as she says it
+    window: view([-3.4, 1.7, -6], [-3.1, 1.65, -5.5], [.4, .8, 0], 30, { turn: { sil: -2.3 } }),
     face: view([-.85, 1.42, -2.45], [-.78, 1.42, -2.25], [-.05, 1.34, 0], 34, { face: true, turn: { sil: -2.55 } }),
     faceStairs: view([-.45, 1.3, 2.5], [-.4, 1.31, 2.3], [.12, 1.5, 0], 36, { face: true, turn: { sil: .42 } }),
   };

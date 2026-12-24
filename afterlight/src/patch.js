@@ -40,6 +40,7 @@ export function mountPatch(root, choices, {node, film, reducedMotion = false, on
   const flat = () => root.classList.add('flat'); // no 3D: the jacks are plain buttons under the black picture
   async function showDesk() {
     if (gone) return;
+    shown = -1; // direct() takes the picture at once, whoever was on it
     try {
       const set = await film.direct('tower', [], {node});
       if (gone) return;
@@ -48,7 +49,6 @@ export function mountPatch(root, choices, {node, film, reducedMotion = false, on
       set.lamp = {p:AT.clone().add({x:-.16, y:.36, z:.27}), power:.4, distance:1.3};
       film.cam(EYE, LOOK, FOV);
       desk = true;
-      shown = -1;
       root.classList.add('desk', 'ready');
       aim();
     } catch (error) {

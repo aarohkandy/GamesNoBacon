@@ -6,6 +6,7 @@ import { createLantern } from '../lantern-model.js';
 import { createHand } from './hand.js';
 import { makePaper } from './sets/paper.js';
 import { createThings } from './things.js';
+import { takeKey } from './lift.js';
 import { findDesk, readPaper } from './read.js';
 
 // What is held up to be looked at in each place (moments.js).
@@ -342,13 +343,15 @@ export function createActs({camera, lens, motion}) {
     if (act.story) set.hand.root.visible = since(act.story) < .5;
   }
 
-  // The gate wheel's cameras, from the hub: the close one, and (`street`, moments.js) over the rim at the gate
-  // window: all four hands along the bottom, the three street lamps and her window behind them.
+  // The gate wheel's cameras, from the hub: the close one, and (`street`, moments.js) from behind and above it:
+  // the wheel and four hands large at the bottom of the frame (2.39 wide), the street in the window above them.
   const CLOSE = {p:new T.Vector3(.25, .22, 1.15), at:new T.Vector3(0, -.02, 0), fov:37};
-  const RIM = {p:new T.Vector3(.1, 1.35, 3.8), at:new T.Vector3(1.6, .53, -3.8), fov:26};
-  // Per hand of set.wheelHands, over the street: where on the rim, and its elbow from the hand (screen units).
-  // Hers (0, 1) and the other woman's across them (2, 3), turn about along the top.
-  const ON_RIM = [[.85, .45, -2.4], [1.9, .25, -2.4], [1.38, -.7, -2], [2.45, .9, -1.9]];
+  const RIM = {p:new T.Vector3(-.75, .95, 2.4), at:new T.Vector3(1.3, .33, -3.8), fov:22};
+  // Over the street, per hand of set.wheelHands (hers 0 1, the other woman's 2 3): [angle on the rim, elbow right
+  // of the hand, elbow height] in screen units, for the close camera and behind the wheel, where they take turns
+  // along the top. Every elbow is far enough out that the sleeve leaves the frame. null: the elbow the set gave it.
+  const ON_CLOSE = [[-.6, .6, -2], [-.05, .4, -2.4], [Math.PI - .3, null], [Math.PI + .34, -.9, -1.6]];
+  const ON_RIM = [[.75, .35, -2.4], [1.95, -.2, -2.4], [1.2, -.35, -2.2], [2.4, -.5, -2.1]];
   const near0 = new T.PerspectiveCamera(), goal = new T.Vector3(), elbow = [0, 0];
   /** The gate wheel, from her side: it goes while two pull, and then there is only one. */
   function gate(set) {
@@ -385,23 +388,29 @@ export function createActs({camera, lens, motion}) {
     set.progress = k;
     set.data.rise?.(k);
     // the hands ride the rim a little way and take hold again; when it sticks they only shake
-    const ride = ((q * 2.4) % .5) - .25, shake = act.lost && act.down ? Math.sin(act.age * 57) * .006 : 0;
+    const turn = q * 2.4 / .5 % 1;
+    // over the street they are large and watched, so they are carried back, not jumped
+    const ride = street ? (turn < .75 ? turn / .75 : 1 - smooth((turn - .75) / .25)) * .4 - .2 : ((q * 2.4) % .5) - .25;
+    const shake = act.lost && act.down ? Math.sin(act.age * 57) * .006 : 0;
     for (const [i, hand] of (set.wheelHands ?? []).entries()) {
       const slack = hand.far ? gone : 0;
       hand.root.visible = slack < 1;
       if (!hand.root.visible) continue;
-      const [rim, ex, ey] = ON_RIM[i];
+      const [close, cx, cy] = street ? ON_CLOSE[i] : [hand.at, null, 0], [rim, rx, ry] = ON_RIM[i];
       // over the street a hand that lets go drops out of the bottom of the picture, never up across the window
-      const a = T.MathUtils.lerp(hand.at, rim, over) - ride * .8 * (1 - .5 * over), r = .56 * (1 + slack * .45 * (1 - over));
+      const a = T.MathUtils.lerp(close, rim, over) - ride * .8, r = .56 * (1 + slack * .45 * (1 - over));
       mine.set(hub.x + Math.cos(a) * r + shake - slack * .2 * over, hub.y + Math.sin(a) * r - slack * T.MathUtils.lerp(.28, .6, over), hub.z + .05);
       let from = hand.from;
-      if (over) {
+      if (street) {
         ndc.copy(mine).project(cam);
-        elbow[0] = T.MathUtils.lerp(from[0], ndc.x + ex, over);
-        elbow[1] = T.MathUtils.lerp(from[1], ey, over);
+        const side = hand.glass ? -1 : 1; // poseLeft takes the elbow as seen in its mirror
+        elbow[0] = T.MathUtils.lerp(cx === null ? hand.from[0] : ndc.x + side * cx, ndc.x + side * rx, over);
+        elbow[1] = T.MathUtils.lerp(cx === null ? hand.from[1] : cy, ry, over);
         from = elbow;
+        // a left hand is measured through its mirror as that stands: it has to stand nowhere, or the hand goes astray
+        hand.glass?.matrix.identity();
       }
-      const opts = {grip:'grip', curl:1 - slack * .8, size:1};
+      const opts = {grip:'grip', curl:1 - slack * .8, size:1 + .2 * over}; // further off, a hand has to read
       if (hand.glass) poseLeft(hand, mine, opts, from, cam);
       else pose(hand, mine, opts, from, cam);
     }
@@ -437,6 +446,11 @@ export function createActs({camera, lens, motion}) {
     const jolt = Math.max(0, 1 - since(act.jolt) * 3) * (motion() ? 1 : 0);
     // your own body is not in your own view; nor is theirs while it is their hand you have
     for (const [who] of act.hidden) if (set.actors[who]) set.actors[who].root.visible = false;
+    if (held.own) {
+      focus({focus:held.own.frame(camera, hand, pose, k, come), aperture:.06});
+      act.at.copy(held.own.aim);
+      return;
+    }
     if (held.clasp) { // two hands, and each is the real thing the other holds
       focus({focus:NEAR, aperture:.09});
       inView(.14, .02 - (1 - come) * .5, NEAR, spot);
@@ -650,6 +664,7 @@ export function createActs({camera, lens, motion}) {
     }
     if (act.held) {
       act.held.holder?.removeFromParent();
+      act.held.own?.rest(); // back where it lay on the desk
       for (const lamp of act.doubles) lamp.visible = true;
       const other = act.held.clasp && set.others?.[act.held.who];
       if (other) other.root.removeFromParent();
@@ -685,6 +700,8 @@ export function createActs({camera, lens, motion}) {
       held = {clasp:true, who, from, grip:'cup', at:[.14, .02]};
       const other = current.others?.[who];
       if (other) current.scene.add(other.root);
+    } else if (want.hands && want.prop === 'key' && current.data.deskKey) {
+      held = {own:takeKey(current.data.deskKey)}; // the desk's own key, never a copy of it (lift.js)
     } else if (want.prop) {
       held = current.things?.thing(want.prop, want.opts);
       if (!held) return null;
@@ -692,7 +709,7 @@ export function createActs({camera, lens, motion}) {
       current.scene.add(held.holder);
     }
     let rest = null;
-    if (held && !held.clasp) {
+    if (held && !held.clasp && !held.own) {
       held.holder.removeFromParent();
       held.holder.position.set(0, 0, 0);
       held.holder.quaternion.identity();

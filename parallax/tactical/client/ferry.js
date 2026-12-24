@@ -57,6 +57,8 @@ export function createFerry({ miss, launch, land, answer, end, sound = _stage =>
 
   return {
     pace: WALK,
+    /** The dead lamp, hung by campaign.js when the walk starts. */
+    lamps: /** @type {any[]} */ ([]),
     get flying() { return flown >= 0 },
     get gathering() { return flown < 0 ? k : 0 },
     get since() { return flown },

@@ -18,7 +18,6 @@ const PAPERS = {
     two: 'Tonight the strikers must get their own story out. Stand the telegraph set at A or B and guard it until it has sent. If it goes through, the whole coast will hear it.',
     oneMore: 'Pickets carry pistols and two sorts of gun from the docks, and mean to use the dark while it lasts.',
     twoMore: 'If it does not, the tram goes through with all its lights on and the week begins with a beating.',
-    order: 'Set the wire at A or B. First to three rounds.',
     caption: 'The company’s lamp over Clock Avenue last evening.'
   },
   Tuesday: {
@@ -28,7 +27,6 @@ const PAPERS = {
     two: 'The water is ankle deep and carries every step. The company means to send its own wire and call in the army. Hold the Square and the Gallery until the night is out.',
     oneMore: 'People are asked to keep their children indoors and to walk softly in the Square.',
     twoMore: 'Davy Rue goes out with the pickets from tonight. His family ask that somebody look out for him.',
-    order: 'Keep their wire off A and B. First to three rounds.',
     caption: 'No. 9 at first light, nose down above the avenue.'
   },
   Wednesday: {
@@ -38,7 +36,6 @@ const PAPERS = {
     two: 'The lamplighters will put the fuses back a few seconds at a time, and old Abel will call first. Cross while it is dark, set the wire at A or B, and keep off the avenue when it is lit.',
     oneMore: 'Abel has lit that avenue for thirty one years. He was never before asked to leave it dark.',
     twoMore: 'A man caught by the lamps on the open road will be seen from one end of it to the other.',
-    order: 'Cross in the dark. Set the wire. First to three.',
     caption: 'The balloon above Clock Avenue, its cables fast to the roofs.'
   },
   Thursday: {
@@ -48,7 +45,6 @@ const PAPERS = {
     two: 'When her horn sounds they will all come at once. The jetty is their way ashore. Keep their wire off Site A and they go home without landing their strike breakers.',
     oneMore: 'She is coming in with every porthole lit and makes no secret of what she carries.',
     twoMore: 'Some of the men aboard were at school with our boys. The Committee asks nobody to be brave twice.',
-    order: 'Keep their wire off Site A. First to three rounds.',
     caption: 'Parachute flares over the town, seen from the lower streets.'
   },
   Friday: {
@@ -58,7 +54,6 @@ const PAPERS = {
     two: 'The seized strike fund, collected in pennies, lies behind the iron door of the bonded stores. Burn the door open by its tag. Until then nobody is paid again.',
     oneMore: 'Three hundred and twelve families are waiting on that money to eat this week.',
     twoMore: 'The Committee has found a little for kit tonight. There will be no more.',
-    order: 'Set the wire at A or B. First to three rounds.',
     caption: 'The launch aloft over Cape Solis yesterday evening.'
   },
   Saturday: {
@@ -68,7 +63,6 @@ const PAPERS = {
     two: 'The strikers have rifles, pistols and few cartridges. Hold the station. Some of those on the train are barely old enough to shave, and if one asks to go, somebody must decide.',
     oneMore: 'The signalman says the windows are full of faces, and that somebody aboard is making tea.',
     twoMore: 'If the train gets down into the valley, the soldiers will be in Blackwater by morning.',
-    order: 'Hold A and B. Rifles and pistols. First to four.',
     caption: 'The train standing on the viaduct after dark.'
   },
   Sunday: {
@@ -78,7 +72,6 @@ const PAPERS = {
     two: 'The wireless station can carry one voice tonight. Get the strikers on the air and every kitchen in Blackwater will hear it. Win or lose, the week ends here.',
     oneMore: 'Blackwater has not been mended since Monday, and the marks of the week are on every street.',
     twoMore: 'The clock stopped when the face came down. Nobody has tried to set it going.',
-    order: 'Get the wire up at A or B. First to five rounds.',
     caption: 'The fallen face above Clock Court.'
   },
   'quick-storm': {
@@ -255,9 +248,11 @@ let page = null
 function build(key, note) {
   dress()
   const paper = PAPERS[key]
+  // A week night's orders are the telegram's one sentence, so the two never say different things.
+  const orders = MATCHES.find(m => m.day === key)?.big ?? paper.order
   const root = make('div', 'fp'), sheet = make('div', 'fp-sheet')
   root.setAttribute('role', 'img')
-  root.setAttribute('aria-label', 'The Blackwater Herald. ' + paper.head + '. ' + [paper.one, paper.oneMore, paper.two, paper.twoMore, paper.order].join(' '))
+  root.setAttribute('aria-label', 'The Blackwater Herald. ' + paper.head + '. ' + [paper.one, paper.oneMore, paper.two, paper.twoMore, orders].join(' '))
   sheet.lang = 'en'
   const mast = make('div', 'fp-mast')
   mast.append(make('i', '', 'Strike\nedition'), make('b', '', 'The Blackwater Herald'), make('i', '', 'Price\nthree halfpence'))
@@ -273,7 +268,7 @@ function build(key, note) {
   }
   body.append(photo, column(paper.one, paper.oneMore), column(paper.two, paper.twoMore))
   const order = make('div', 'fp-order')
-  order.append(make('b', '', 'Your orders tonight'), make('span', '', paper.order))
+  order.append(make('b', '', 'Your orders tonight'), make('span', '', orders))
   body.append(order)
   const foot = make('div', 'fp-foot'), line = make('s'), fill = make('i')
   line.append(fill)

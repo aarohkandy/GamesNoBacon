@@ -781,6 +781,8 @@ export function createCrew(scene, flash) {
           events.push({ type: 'scared', id: m.id, kind: m.look, x: m.x, z: m.z })
           sound('cry', m)
         } else if (RANK[tier] >= RANK[CREW[m.kind].needs]) { stop(m, tier === 'big'); count++ }
+        // The sheet also gives way to the third good shot: the big one is a shortcut, never a requirement.
+        else if (m.kind === 'line' && RANK[tier] >= RANK.lance && (m.holed = (m.holed || 0) + 1) >= 3) { stop(m, false); count++ }
         else m.ding = throwAt(m)
       }
       return count

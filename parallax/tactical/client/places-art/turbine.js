@@ -136,33 +136,6 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-// Light standing in the steam: one soft shaft off each of seven gaps, running from the fire to you.
-const BEAM_VERTEX = `
-attribute vec4 aBeam; uniform float uRot; uniform vec3 uCentre, uLamp;
-varying vec2 vB; varying float vDown;
-void main(){
-  float a = aBeam.x + uRot;
-  vec3 from = uCentre + vec3(cos(a), sin(a), .02)*aBeam.y;
-  vec3 d = normalize(from - uLamp);
-  d.y -= .12; d = normalize(d);
-  vec3 p = from + d*aBeam.z*30.;
-  vec3 side = normalize(cross(d, cameraPosition - p));
-  p += side*aBeam.w*(.55 + aBeam.z*2.6);
-  vB = vec2(aBeam.z, aBeam.w);
-  vDown = smoothstep(.02, -.12, d.y);
-  gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
-}`
-const BEAM_FRAGMENT = NOISE + `
-uniform float uLevel, uTime;
-varying vec2 vB; varying float vDown;
-void main(){
-  float a = (1. - abs(vB.y)); a *= a*smoothstep(0., .08, vB.x)*(1. - vB.x);
-  a *= .55 + .9*tNoise(vec2(vB.y*3. + vB.x*2., vB.x*7. - uTime*.6));
-  gl_FragColor = vec4(vec3(1., .3, .06)*uLevel, a*vDown*.13);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`
-
 // Her light on the deck: each point of the plate looks back at the furnace's lamp through her blades, so the
 // long bars it draws turn exactly as she does. Multiplies what is there, so it is light and not paint.
 const BARS_FRAGMENT = NOISE + `
@@ -325,21 +298,6 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   fire.name = 'turbine furnace'
   fire.position.set(CENTRE[0], CENTRE[1], CENTRE[2] - 2.05)
 
-  const beams = new T.BufferGeometry(), aBeam = []
-  for (let i = 0; i < 7; i++) {
-    const a = (i*2 + .5)*BEAT, r = 6.5 + (i % 3)*2
-    const q = [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]
-    for (const [s, w] of q) aBeam.push(a, r, s, w)
-  }
-  beams.setAttribute('aBeam', new T.Float32BufferAttribute(aBeam, 4))
-  beams.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(aBeam.length/4*3), 3))
-  const shafts = new T.Mesh(beams, new T.ShaderMaterial({
-    uniforms: { uLevel: level, uTime: uniforms.time, uRot: rot, uCentre: centre, uLamp: { value: new T.Vector3(...LAMP) } },
-    vertexShader: BEAM_VERTEX, fragmentShader: BEAM_FRAGMENT, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
-  }))
-  shafts.name = 'turbine beams'
-  shafts.frustumCulled = false
-  shafts.renderOrder = 8
   const bars = new T.Mesh(new T.PlaneGeometry(14, 37).rotateX(-Math.PI/2), new T.ShaderMaterial({
     uniforms: { uLevel: level, uRot: rot, uCentre: centre, uLamp: { value: new T.Vector3(...LAMP) } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
@@ -349,8 +307,8 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   bars.position.set(-29, .012, .5)
   bars.renderOrder = 2
   // The wet deck mirrors her fire and blades; the rest is not worth drawing twice.
-  for (const m of [stator, shafts, bars]) m.userData.skipDeckReflection = true
-  group.add(fire, stator, rotor, shafts, bars)
+  for (const m of [stator, bars]) m.userData.skipDeckReflection = true
+  group.add(fire, stator, rotor, bars)
   // Her ending: the running lights round the shroud come on one after another, once round and then again inside,
   // while she climbs to speed and the furnace flares (finale.js).
   const bulbs = []
@@ -358,13 +316,13 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
     const a = i/n*Math.PI*2
     bulbs.push({ at: [CENTRE[0] + Math.sin(a)*r, CENTRE[1] + Math.cos(a)*r, CENTRE[2] + 1.9], delay: from + i*(2.2/n), colour: [6, 3.4, 1.3], scale })
   }
-  const running_lights = glints(T, 'turbine', bulbs, { shape: new T.SphereGeometry(.24, 10, 8), glow: 3.4, halo: .34 })
+  const running_lights = glints(T, 'turbine', bulbs, { shape: new T.SphereGeometry(.24, 10, 8) })
   group.add(running_lights.group)
   // First the deck's own lamps come on in a run toward her, along the left wall and then the roof edge.
   const deck_run = []
   for (let i = 0; i < 9; i++) deck_run.push({ at: [-30.85, 3.05, -9.4 - i*1.02], delay: .15 + i*.09, colour: [5, 2.6, .8], yaw: Math.PI/2 })
   for (let i = 0; i < 12; i++) deck_run.push({ at: [-27.2 + i*.72, 5.25, -17.95], delay: 1 + i*.08, colour: [5, 3.3, 1.5] })
-  const bulkheads = glints(T, 'deck run', deck_run, { shape: new T.BoxGeometry(.36, .15, .08), glow: 1.3, halo: .24 })
+  const bulkheads = glints(T, 'deck run', deck_run, { shape: new T.BoxGeometry(.36, .15, .08) })
   group.add(bulkheads.group)
 
   // Battery lamps on her casing, amber: every light has a reason.
@@ -372,7 +330,6 @@ export function build({ T, add, rod, box, group, card, uniforms, materials }) {
   for (const [a, r] of lampDots) {
     const at = [CENTRE[0] + Math.cos(a)*r, CENTRE[1] + Math.sin(a)*r, CENTRE[2] + .9]
     card({ at, size: [.55, .55], colour: [5, 2.2, .5], face: true })
-    card({ at, size: [3, 3], colour: [1, .4, .08], face: true, additive: true, alpha: .2 })
   }
 
   // ---- on the deck ----

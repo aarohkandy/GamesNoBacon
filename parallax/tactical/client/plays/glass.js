@@ -8,7 +8,8 @@ import { LINES } from '../places.js'
 
 export const at = { place: 'orchid-row', stop: 0, deed: false }
 
-const MEN = [[-35, 23.8], [-34.8, 19.3]]
+// The first stands 5 m off against the lit glasshouse, and looks at you between throws.
+const MEN = [[-32.05, 23.1], [-34.8, 19.3]]
 // The street wall of the glasshouse (places-art/orchid-row.js): panes .7333 wide from z 16, 1.1 tall from y 1.15.
 const WALL = -37.11, WIDE = 11 / 15, TALL = 1.1
 const pane = (column, row) => ({ z: 16 + (column + .5) * WIDE, y: 1.15 + (row + .5) * TALL })
@@ -32,7 +33,7 @@ export function create(ctx) {
     stage?.add(m)
     return { mesh: m, vx: 0, vy: 0, vz: 0 }
   })
-  const ids = MEN.map(([x, z], s) => ctx.spawn('thrower', x, z, { aim: [WALL - .05, PANES[s][0].y, PANES[s][0].z], tag: 'glass', untouchable: true }))
+  const ids = MEN.map(([x, z], s) => ctx.spawn('thrower', x, z, { aim: [WALL - .05, PANES[s][0].y, PANES[s][0].z], tag: 'glass', untouchable: true, face: true }))
   const find = id => crew.members().find(m => m.id === id)
   const up = m => m && m.state !== 'stopped' && m.state !== 'lit'
   // A man throws only on his turn (crew.js swings when `cool` runs out).

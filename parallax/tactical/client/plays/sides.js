@@ -64,7 +64,7 @@ export function create(ctx) {
     crew.tune(m.id, { aim: [l.x, .45, l.z] })
     m.cool = 0
     swing = { side, wound: false, both }
-    speak('lamp', camera ? 'Lamp coming. Hand flat, palm out. Hold it there.' : 'Lamp coming. Hold the right button. Keep it held.')
+    speak('lamp', camera ? words('shield', true) : 'Lamp coming. Hold the right button. Keep it held.')
   }
 
   const api = {

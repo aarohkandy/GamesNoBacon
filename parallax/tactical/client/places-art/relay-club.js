@@ -712,9 +712,9 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     dance.add(mirror)
   }
 
-  // Its spots: where rays from the ball land on the yard, worked out every frame, with a shaft of smoke
-  // light along some of them. One draw: left half of the map is the spot, right half the shaft.
-  const DOTS = 340, SHAFTS = 46
+  // Its spots: where rays from the ball land on the yard, worked out every frame. One draw. Only where the light
+  // lands: nothing is drawn in the air between the ball and the spot.
+  const DOTS = 340
   const solids = [
     // ground, the walls each side, the doorway and curtain, the deck overhead and its panels, the speakers
     [20, -1, -20, 40, 0, 22],
@@ -726,26 +726,18 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
     [36, 0, -37, 37, 1.25, 37], [14, 4.85, -18.25, 30, 5.5, .3],
     // the stair up the east side
     [33.9, 0, -2.9, 36, 2.9, 1.3],
-    // the far end of the yard, so shafts that leave it still land somewhere
+    // the far end of the yard, so spots that leave it still land somewhere
     [28, 0, 18.5, 37, 9, 19.5],
   ]
-  const spotMap = noise(128, 64, (u, v) => {
-    if (u < .5) {
-      const d = Math.hypot(u*4 - 1, v*2 - 1)
-      return [255, 255*Math.min(1, Math.max(0, (1 - d)*1.9))**1.3]
-    }
-    const along = (u - .5)*2
-    return [255, 255*Math.max(0, 1 - Math.abs(v - .5)*2)**1.6*Math.min(1, along*5)*(1 - along)**.6]
-  })
+  const spotMap = noise(64, 64, (u, v) => [255, 255*Math.min(1, Math.max(0, (1 - Math.hypot(u*2 - 1, v*2 - 1))*1.9))**1.3])
   spotMap.wrapS = spotMap.wrapT = T.ClampToEdgeWrapping
   spotMap.generateMipmaps = false
   spotMap.minFilter = T.LinearFilter
   const spots = card({ at: [0, 0, 0], colour: [1, 1, 1], map: spotMap, additive: true })
-  const quads = DOTS + SHAFTS
+  const quads = DOTS
   const sp = new Float32Array(quads*12), sc = new Float32Array(quads*12), su = new Float32Array(quads*8), index = []
   for (let i = 0; i < quads; i++) {
-    const shaft = i >= DOTS, u0 = shaft ? .5 : 0, u1 = shaft ? 1 : .5
-    su.set([u0, 0, u1, 0, u1, 1, u0, 1], i*8)
+    su.set([0, 0, 1, 0, 1, 1, 0, 1], i*8)
     const o = i*4
     index.push(o, o + 1, o + 2, o, o + 2, o + 3)
   }
@@ -850,10 +842,8 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
       const r = rays[i], dx = r.x*cos - r.z*sin, dz = r.x*sin + r.z*cos, dy = r.y
       // Asleep only a handful: the stage lamp on a few of its mirrors.
       const k = Math.max(bright*(.55 + .45*Math.sin(r.heat*40 + time*2.3)**2)*flare, r.heat < .12 ? .22 : 0)
-      const shaft = i % Math.floor(DOTS/SHAFTS) === 0 ? i/Math.floor(DOTS/SHAFTS) : -1
       if (!k || !cast(dx, dy, dz)) {
         tint(i, 0, 0, 0)
-        if (shaft >= 0 && shaft < SHAFTS) tint(DOTS + shaft, 0, 0, 0)
         continue
       }
       n.set(hit.nx, hit.ny, hit.nz).normalize()
@@ -873,22 +863,6 @@ export function build({ T, add, box, rod, glow, letters, rand, dress, group, roo
         const [cr, cg, cb] = PARTY[i % 4], loud = gain*(1 + 1.6*rise)
         tint(i, loud*cr, loud*cg, loud*cb)
       } else tint(i, gain*1.15, gain*(r.heat > .85 ? .45 : .72), gain*(r.heat > .93 ? .65 : .27))
-      if (shaft >= 0 && shaft < SHAFTS) {
-        // A shaft in the smoke from the ball to the spot, turned to face the eye.
-        b.set(centre.x + dx*(R + .03), centre.y + dy*(R + .03), centre.z + dz*(R + .03))
-        view.copy(b).add(a).multiplyScalar(.5)
-        if (eye) view.sub(eye); else view.set(0, 0, 1)
-        up.set(dx, dy, dz).cross(view).normalize()
-        const w0 = .01, w1 = .02 + size*1.1
-        const e = a
-        sp.set([
-          b.x - up.x*w0, b.y - up.y*w0, b.z - up.z*w0, e.x - up.x*w1, e.y - up.y*w1, e.z - up.z*w1,
-          e.x + up.x*w1, e.y + up.y*w1, e.z + up.z*w1, b.x + up.x*w0, b.y + up.y*w0, b.z + up.z*w0], (DOTS + shaft)*12)
-        // Never a bar across the eye: a shaft that passes close fades out.
-        const close = eye ? Math.max(0, Math.min(1, (e.distanceTo(eye) - 3)/3)) : 1
-        const s = (bright*.13 + flash*.1)*close*(1 + 2.2*rise), [cr, cg, cb] = rise > .3 ? PARTY[shaft % 4] : [1, .74, .45]
-        tint(DOTS + shaft, s*cr, s*cg, s*cb)
-      }
     }
     spots.geometry.attributes.position.needsUpdate = true
     spots.geometry.attributes.color.needsUpdate = true

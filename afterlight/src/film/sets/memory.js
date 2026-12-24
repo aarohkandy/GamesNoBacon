@@ -15,10 +15,10 @@ const PI = Math.PI;
 
 // The night street at recording:3 (STREET): the water outside goes from DEEP to the sill of the window with the
 // paper boat, as the wheel goes. Road, fronts and her window stand this far from where they used to.
-const DEEP = -2.2, SILL = .95, TOWN = [-2.7, 3.62, 6], ROAD = -6.4 + TOWN[1];
+const DEEP = -1.7, SILL = .95, TOWN = [-2.7, 3.62, 6], ROAD = -6.4 + TOWN[1];
 const streetAt = p => DEEP + (SILL - DEEP) * p; // the street water's height
 // its three lamps: x, z, and the height of the bulb, which is where the water puts it out (p .5, .67, .92)
-const LAMPS = [[8.5, -10.6, streetAt(.5)], [2.6, -8.3, streetAt(.67)], [6.3, -9.4, streetAt(.92)]];
+const LAMPS = [[7.6, -10.6, streetAt(.5)], [2.75, -8.3, streetAt(.67)], [5.9, -9.4, streetAt(.92)]];
 
 export default async function memory(kit) {
   L.commonMaterials(kit);
@@ -35,11 +35,12 @@ export default async function memory(kit) {
   kit.materials.wheelRed.userData.tile = .8;
   kit.std('black', { color: 0x020303, roughness: .9 });
 
-  batch.add('stone', box(14, .2, 14), { p: [0, -.45, -2], tint: 0x8a9698 });
+  // (STREET: it ends at the gate; past it there is only the street, seen from above)
+  batch.add('stone', box(14, .2, STREET ? 9.7 : 14), { p: [0, -.45, STREET ? .15 : -2], tint: 0x8a9698 });
   // The gate: riveted plates between girders.
   // a window to the street, right of the wheel: nothing of the gate stands in it
   // (STREET: taller and wider, so the eye at the wheel sees down into the street through it)
-  const WIN = STREET ? { x0: 1.05, x1: 4.95, y0: .45, y1: 3.9 } : { x0: 1.35, x1: 4.45, y0: .95, y1: 3.45 };
+  const WIN = STREET ? { x0: 1.05, x1: 4.95, y0: .2, y1: 3.9 } : { x0: 1.35, x1: 4.45, y0: .95, y1: 3.45 };
   const inWindow = (x, y) => x > WIN.x0 && x < WIN.x1 && y > WIN.y0 && y < WIN.y1;
   for (let x = -4.5; x <= 4.5; x += 1.5) {
     if (x > WIN.x0 && x < WIN.x1) {
@@ -58,7 +59,7 @@ export default async function memory(kit) {
     for (const y of [WIN.y0, WIN.y1]) batch.add('timber', box(w + .24, .12, .3), { p: [cx, y, -4.68] });
     for (const x of [WIN.x0, WIN.x1]) batch.add('timber', box(.12, h + .12, .3), { p: [x, cy, -4.68] });
     if (!STREET) batch.add('timber', box(.055, h, .07), { p: [cx, cy, -4.76] });
-    batch.add('timber', box(w, .055, .07), { p: [cx, WIN.y0 + h * .68, -4.76] });
+    batch.add('timber', box(w, .055, .07), { p: [cx, WIN.y0 + h * (STREET ? .9 : .68), -4.76] });
   }
   for (const y of [1.2, 2.75, 4.3]) {
     if (y > WIN.y0 && y < WIN.y1) {
@@ -153,14 +154,14 @@ export default async function memory(kit) {
     group.add(lamp);
   }
   // STREET: each lamp has a bulb and a light of its own, to be put out one at a time
-  const glow = new T.Color(9, 4.8, 2), posts = L.createBatch(kit);
+  const glow = new T.Color(2.6, 1.05, .28), posts = L.createBatch(kit);
   const lamps = !STREET ? [] : LAMPS.map(([x, z, y]) => {
     posts.add('iron', cyl(.05, .09, y - ROAD, 8), { p: [x, (y + ROAD) / 2 - .1, z] });
     posts.add('iron', new T.ConeGeometry(.3, .18, 12), { p: [x, y + .23, z] });
     for (const dx of [-.14, .14]) posts.add('iron', box(.025, .3, .025), { p: [x + dx, y + .02, z] });
     posts.add('iron', box(.34, .05, .1), { p: [x, y - .15, z] });
     const skin = kit.own(new T.MeshBasicMaterial({ color: glow.clone() }));
-    const bulb = new T.Mesh(kit.own(new T.SphereGeometry(.13, 14, 10)), skin);
+    const bulb = new T.Mesh(kit.own(new T.SphereGeometry(.16, 14, 10)), skin);
     bulb.position.set(x, y, z);
     const light = new T.PointLight(0xffb266, 17, 10, 2);
     light.position.set(x - .1, y + .1, z - .45);
@@ -170,7 +171,8 @@ export default async function memory(kit) {
   if (STREET) {
     wall.build(group, { shadows: false });
     posts.build(group, { shadows: false });
-    kit.materials.paneLit.color.multiplyScalar(.16); // nobody else is awake: only hers
+    kit.materials.paneLit.color.multiplyScalar(.045); // nobody else is awake: the only warm thing left is hers
+    Object.assign(kit.materials.glassDark, { roughness: .5, metalness: .1 }); // no bright points left in their dark panes
   }
   // the window with the paper boat: hers
   const home = new T.Group();
@@ -180,11 +182,12 @@ export default async function memory(kit) {
   const pane = new T.Mesh(kit.own(new T.PlaneGeometry(1.2, 1.5)), roomGlass);
   const paperBoat = L.createBatch(kit), folded = STREET ? 'shade' : 'paper';
   if (STREET) kit.std('shade', { color: 0x5a5244, roughness: .95, side: T.DoubleSide });
-  paperBoat.add(folded, new T.CylinderGeometry(.34, .2, .2, 4, 1).scale(1, 1, .35), { p: [0, -.45, .08] });
-  paperBoat.add(folded, new T.ConeGeometry(.17, .38, 4).scale(1, 1, .25), { p: [0, -.17, .08] });
+  const by = STREET ? -.57 : -.45; // STREET: it stands on the sill, and no glazing bar behind it
+  paperBoat.add(folded, new T.CylinderGeometry(...(STREET ? [.52, .24, .26] : [.34, .2, .2]), 4, 1).scale(1, 1, .35), { p: [0, by, .08] });
+  paperBoat.add(folded, new T.ConeGeometry(...(STREET ? [.21, .42] : [.17, .38]), 4).scale(1, 1, .25), { p: [0, by + (STREET ? .34 : .28), .08] });
   paperBoat.add('timber', box(1.34, .08, .1), { p: [0, -.78, .06] });
   paperBoat.add('timber', box(1.34, .08, .1), { p: [0, .78, .06] });
-  for (const x of [-.63, 0, .63]) paperBoat.add('timber', box(.05, 1.56, .06), { p: [x, 0, x ? .06 : -.01] });
+  for (const x of STREET ? [-.63, .63] : [-.63, 0, .63]) paperBoat.add('timber', box(.05, 1.56, .06), { p: [x, 0, x ? .06 : -.01] });
   if (STREET) { // a stone sill and lintel: a window of a house, not a lit card
     paperBoat.add('stone', box(1.56, .14, .24), { p: [0, -.86, .08], tint: 0x9aa09a });
     paperBoat.add('stone', box(1.5, .17, .18), { p: [0, .9, .05], tint: 0x7d827e });
@@ -246,7 +249,7 @@ export default async function memory(kit) {
   key.target.position.set(.15, .5, -.5);
   group.add(key, key.target);
   // Cold light pooled against the gate, so wheel and people read as shapes in front of it.
-  const gateLight = new T.PointLight(0x58a8c0, 7, 9, 2);
+  const gateLight = new T.PointLight(0x58a8c0, STREET ? 1.6 : 7, 9, 2);
   gateLight.position.set(-.4, 2.3, -3.6);
   group.add(gateLight);
   // The shaft down the ladder is the story: it pools on whoever stands under it, and the
@@ -261,7 +264,7 @@ export default async function memory(kit) {
   // Hard shafts: soft-edged cones of lit spray.
   const shaftMaterial = kit.own(new T.ShaderMaterial({
     name: 'shaft', transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
-    uniforms: { wetTime: time, tint: { value: new T.Color(0xffc084) }, strength: { value: .32 } },
+    uniforms: { wetTime: time, tint: { value: new T.Color(0xffc084) }, strength: { value: STREET ? .13 : .32 } },
     vertexShader: `varying vec2 vUv; varying vec3 n, view, wPos; void main(){ vUv = uv; wPos = (modelMatrix*vec4(position,1.)).xyz;
       n = normalize(mat3(modelMatrix)*normal); view = cameraPosition - wPos; gl_Position = projectionMatrix*viewMatrix*vec4(wPos,1.); }`,
     fragmentShader: `uniform float wetTime, strength; uniform vec3 tint; varying vec2 vUv; varying vec3 n, view, wPos;
@@ -289,13 +292,15 @@ export default async function memory(kit) {
 
   const mirror = L.createMirror(kit, .2, kit.quality === 'low' ? 480 : 640, kit.quality === 'low' ? 270 : 360);
   const lampSet = L.lampUniforms(practicals.map(x => ({ p: x.p, power: x.power * .35 })));
-  const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: [0x123440, 0x071820], rain: 0 });
+  const water = L.createWater(kit, { y: .02, size: 40, time, lamps: lampSet, mirror, fog, swell: 2.4, sky: STREET ? [0x0b1315, 0x030708] : [0x123440, 0x071820], rain: 0 });
   water.position.z = 15.4; // it stops at the gate: the street beyond is dry, so far
   // No rain under this roof: it falls past the window.
   const rain = L.createRain(kit, { time, lamps: rainLamps, count: 1700, area: 12, height: 11, floor: STREET ? DEEP : -6.4, dry: DRY.memory }); // the street, beyond the glass
   const splashes = L.createSplashes(kit, { time, lamps: lampSet, rect: [-3, 3, -4.3, 1.5, .1], count: 260, dry: DRY.memory });
   const haze = mist(kit, { time, lamps: lampSet, fog, y: .5, rects: [[-5, 5, -4.4, -1.6]], density: .24 });
-  group.add(water, rain, splashes, haze);
+  group.add(water, rain, splashes);
+  // (STREET: no mist: from over the rim its flat sheets end in a straight pale edge across the window)
+  if (!STREET) group.add(haze);
 
   // her red pencil is in her fingers all night
   const pencil = redPencil(kit.own);
@@ -306,9 +311,9 @@ export default async function memory(kit) {
   let turned = 0, woken = false; // STREET: how far the water has come, and whether the bell has been answered
   /** her window over the street: a night light, and full once the bell wakes it */
   const lightHome = on => {
-    const k = STREET ? Math.max(.18, on) : on;
+    const k = STREET ? Math.max(.08, on * 1.45) : on; // STREET: a weak night light, and then the whole room
     roomGlass.color.setRGB(.012 + 1.6 * k, .016 + .9 * k, .022 + .4 * k);
-    street?.material.uniforms.winCol.value.copy(roomGlass.color).multiplyScalar(k > .5 ? 1.1 : .8);
+    street?.material.uniforms.winCol.value.copy(roomGlass.color).multiplyScalar(k > .5 ? .9 : 1.1);
   };
   return {
     group, fog, time, practicals,
@@ -336,7 +341,7 @@ export default async function memory(kit) {
       if (!STREET) { flooded = .5 + .5 * p; return; }
       turned = Math.min(1, Math.max(0, p));
       // the room floods too, never below the street: that is what hides the street's water from underneath
-      flooded = Math.max(.25 + .2 * turned, streetAt(turned));
+      flooded = Math.max(.08 + .25 * turned, streetAt(turned));
     },
     hold: angle => { held = angle; }, // a close shot through the spokes stops them clear of the face
     hide: [water, rain, splashes, haze, ...shafts, ...(street ? [street] : [])],
@@ -432,21 +437,28 @@ function streetWater(kit, { time, fog, lamps, window }) {
         vec3 R = reflect(-view, N);
         float fres = .03 + .97 * pow(1. - clamp(dot(N, view), 0., 1.), 4.);
         vec3 color = vec3(.0005, .0007, .0008) + vec3(.007, .0075, .008) * fres;
-        // the ripples cut every reflection into bands
-        float broken = .18 + 1.5 * smoothstep(.34, .72, vnoise(vec2(p.x * 1.7, p.y * 8. - wetTime * 2.2)));
+        // the ripples tear every reflection: short uneven strokes, each moving on its own
+        float t = wetTime;
+        float sway = vnoise(vec2(p.x * 1.6 + t * .3, p.y * 2.7 - t * 1.4)) - .5, shiver = vnoise(vec2(p.x * 5.3 - t * .6, p.y * 7.9 - t * 2.7)) - .5;
+        float broken = .12 + 1.9 * smoothstep(.36, .74, vnoise(vec2(p.x * 2.6 + sway * 3., p.y * 6.3 + shiver * 2. - t * 2.)));
         for (int i = 0; i < 3; i++) {
           vec3 D = lampPos[i] - wPos;
           vec2 to = normalize(D.xz), ray = normalize(R.xz);
-          float side = ray.x * to.y - ray.y * to.x, up = R.y / length(R.xz) - D.y / length(D.xz);
-          float streak = exp(-side * side / .0009) * exp(-up * up / .045) * step(0., dot(ray, to));
+          float side = ray.x * to.y - ray.y * to.x + sway * .035 + shiver * .02, up = R.y / length(R.xz) - D.y / length(D.xz);
+          float streak = exp(-side * side / .0016) * exp(-up * up / .07) * step(0., dot(ray, to));
           float pool = exp(-side * side / .03) * exp(-up * up / .2) * step(0., dot(ray, to));
-          color += lampCol[i] * (streak * 1.5 + pool * .06) * broken;
+          color += lampCol[i] * (streak * 6. + pool * .16) * broken;
         }
         if (R.z < -.01) {
           vec3 at = wPos + R * ((winPos.z - wPos.z) / R.z);
-          vec2 off = abs(at.xy - winPos.xy) - winHalf;
-          float inside = smoothstep(.16, -.12, off.x) * smoothstep(1.1, -.3, off.y);
-          color += winCol * inside * broken * .75;
+          float across = smoothstep(.16, -.28, abs(at.x + sway * .95 + shiver * .5 - winPos.x) - winHalf.x * .78);
+          // up the window is down the picture: strongest under the sill, dying toward the gate
+          float high = (at.y - winPos.y + winHalf.y) / (2. * winHalf.y) + sway * .3;
+          float fade = smoothstep(-.3, .08, high) * exp(-max(high, 0.) * 1.5) * smoothstep(2., .9, high);
+          // narrow strands side by side, cut at uneven places
+          float strand = smoothstep(.3, .72, vnoise(vec2(p.x * 6.5 + sway * 4., p.y * 1.7 - t * .9)));
+          float cut = smoothstep(.22, .68, vnoise(vec2(p.x * 1.9 + shiver * 2., p.y * 9.5 + sway * 5. - t * 2.3)));
+          color += winCol * across * fade * (.08 + strand * cut * 2.6);
         }
         float f = 1. - exp(-pow(range * fogDensity * .8, 2.));
         gl_FragColor = vec4(mix(color, fogColor * .35, f), 1.);

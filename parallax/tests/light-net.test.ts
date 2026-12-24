@@ -29,6 +29,15 @@ describe('a hand only the light net sees', () => {
   })
 })
 
+describe('two blurs before the face', () => {
+  const at = (x: number, y: number): Glimpse => ({ x, y, size: .15, p: [.2, .1, .5] })
+  it('are two hands, enough for the block; one, or two held low, are not', () => {
+    expect(play([[900, [at(.43, .4), at(.57, .4)]]])).toEqual(['shield', 'shield'])
+    expect(play([[900, [at(.43, .4)]]])).toEqual([])
+    expect(play([[900, [at(.43, .75), at(.57, .75)]]])).toEqual([])
+  })
+})
+
 describe('the net itself', () => {
   it('loads its weights and finds no hand on a blank wall', () => {
     const net = createLightNet(Uint8Array.from(atob(LIGHT_NET), c => c.charCodeAt(0)).buffer)

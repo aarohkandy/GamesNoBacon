@@ -34,7 +34,7 @@ test('Thursday and Friday put the harbour back and add nothing', () => {
   scene.updateMatrixWorld(true)
   const lowest = name => new THREE.Box3().setFromObject(scene.getObjectByName(name)).min.y
   assert.ok(lowest('Night / launch plating') > 21, 'hull ' + lowest('Night / launch plating'))
-  assert.ok(Math.abs(lowest('Night / anchor and chain') - 3.1) < .3, 'anchor ' + lowest('Night / anchor and chain'))
+  assert.ok(Math.abs(lowest('Night / anchor and chain') - 10) < .3, 'anchor ' + lowest('Night / anchor and chain'))   // above the line to the crate of guns
   run('Thursday')
   run('quick')
   assert.deepEqual(state(), before)

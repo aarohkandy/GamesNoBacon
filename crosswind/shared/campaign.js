@@ -10,6 +10,7 @@ export const SAVE_KEY = 'crosswind.campaign'
 export const MATCHES = [
   {
     day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.4, wins: 3, gear: ['pulse', 'gust'], botWait: 3,
+    big: 'YOU CARRY THE WIRE. SET IT UP AT A OR B',
     escort: true, lastTram: true,
     before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'THEY HAVE PUT A LAMP UNDER THE CLOCK AND ARE LOOKING FOR YOU', 'WE HAVE OUR PISTOLS AND TWO SORTS OF GUN FROM THE DOCKS', 'YOU CARRY THE WIRE. GET IT UP AT A OR B, THEN COME HOME'],
     won: ['THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS', 'YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN', 'I TOLD HER YES'],
@@ -17,12 +18,14 @@ export const MATCHES = [
   },
   {
     day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 5.1, wins: 3, broken: 'hydrant', rule: 'wade',
+    big: 'THE STREET IS FLOODED. WALK, OR THEY HEAR YOU',
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'NO. 9 RAN OFF THE LINE AND CAME OUT THROUGH THE STATION WALL. IT IS STILL THERE', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD THE SQUARE AND THE GALLERY'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
     lost: ['THE SQUARE IS THEIRS AND THE GALLERY WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
   },
   {
     day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 4.65, wins: 3, broken: 'fusebox',
+    big: 'THEIR BALLOON LIGHTS YOU UP. CUT ITS CABLE',
     lamps: true, rule: 'cable',
     before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THEY SENT A BALLOON UP WITH ONE RED LAMP. IT SITS ON THE AVENUE ROOFS', 'THE LAMPLIGHTERS PUT THE FUSES BACK, A FEW SECONDS AT A TIME', 'OLD ABEL WILL CALL BEFORE THE LAMPS COME UP', 'CROSS IN THE DARK. STAY OFF THE AVENUE WHILE IT IS LIT'],
     won: ['ABEL THE LAMPLIGHTER CAME TO THE HALL', 'HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS', 'HE SAID HE DID NOT MIND IT DARK ONCE'],
@@ -30,6 +33,7 @@ export const MATCHES = [
   },
   {
     day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 5.35, wins: 3, live: 60,
+    big: 'WHEN A RED FLARE BURSTS, STAND STILL',
     site: 'A', horn: 20, rule: 'flare',
     before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN ABOARD', 'IT COMES IN WITH EVERY PORTHOLE LIT, UNDER A STRING OF RED FLARES', 'THE TIDE GIVES THEM ONLY A MINUTE AT A TIME', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],
@@ -37,6 +41,7 @@ export const MATCHES = [
   },
   {
     day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 3.9, wins: 3, money: 2400,
+    big: 'A CRANE IS LOWERING GUNS. GET TO THEM FIRST',
     fund: 1500, shut: 'bond', rule: 'crate',
     before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'OUR DOCKERS HAVE HOISTED THEIR BOAT OVER THE TOWN. IT IS STILL UP THERE', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'SHOOT THE TAG ON THE STORE DOOR TO BURN IT OPEN. THEN EVERY MAN CAN BUY AGAIN'],
     won: ['THREE HUNDRED AND TWELVE FAMILIES EAT THIS WEEK', 'MRS QUILL HAS HER RING BACK ON', 'SHE PAWNED IT LAST SUNDAY'],
@@ -44,6 +49,7 @@ export const MATCHES = [
   },
   {
     day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 7.2, wins: 3, gear: ['pulse', 'prism'],
+    big: 'TWO OF THEIR BOYS WILL NOT SHOOT. SEND THEM HOME',
     surrender: true, short: true, rule: 'boys',
     before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'THEIR TRAIN IS STOPPED ON THE VIADUCT WITH EVERY WINDOW LIT', 'RIFLES AND PISTOLS ONLY, AND NOT MANY CARTRIDGES', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU', 'IF ONE OF THEM ASKS TO GO, YOU WILL HAVE TO DECIDE'],
     won: ['THE TRAIN STOOD ON THE VIADUCT TILL MORNING', 'THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN', 'I HAD NOT PLANNED FOR THAT'],
@@ -51,6 +57,7 @@ export const MATCHES = [
   },
   {
     day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 5.45, wins: 3, rule: 'clock',
+    big: 'ONLY ONE SITE CAN SEND, AND THE CLOCK MOVES IT',
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'THE CLOCK FACE IS DOWN. IT HANGS ON ITS CHAINS AND IS STILL LIT', 'BLACKWATER HAS NOT BEEN MENDED SINCE YOU SAW IT', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
     lost: ['THE AIR WENT DEAD AT THE THIRD SENTENCE', 'PEOPLE HAVE LEFT THEIR SETS ON', 'THEY ARE STILL LISTENING. GO AGAIN']
@@ -257,6 +264,19 @@ export function letter(index, night) {
   lines.push(...mateLine(index, night))
   return lines
 }
+
+// The one big sentence over a night's telegram: what changed, readable at a glance. [held, lost].
+const BIG = [
+  [n => n.wire ? 'OUR STORY GOT OUT. THE COAST HEARD US' : 'WE HELD THE STREET BUT SENT NOTHING', n => n.tram ? 'THE COMPANY\u2019S TRAM GOT THROUGH' : 'THEY CLEARED US OFF THE STREET'],
+  [() => 'THE SQUARE IS STILL OURS', () => 'THEY TOOK THE SQUARE FROM US'],
+  [n => n.wire ? 'OUR WIRE GOT OUT FROM THE DARK AVENUE' : 'WE TOOK THE AVENUE BUT SENT NOTHING', () => 'WE LOST THE AVENUE'],
+  [() => 'THEIR BOAT OF HIRED MEN TURNED BACK', () => 'THEIR HIRED MEN ARE ASHORE'],
+  [() => 'THE STRIKE MONEY IS OURS AGAIN', () => 'THE STRIKE MONEY IS STILL THEIRS'],
+  [() => 'THE SOLDIERS\u2019 TRAIN IS STILL STUCK', () => 'THE SOLDIERS ARE COMING DOWN'],
+  [n => n.wire ? 'ALL OF BLACKWATER HEARD US' : 'THE STATION IS OURS BUT WE SENT NOTHING',
+    n => n.wire ? 'WE SPOKE ONCE, THEN LOST THE STATION' : n.air ? 'THEY CUT US OFF THE AIR' : 'OUR VOICE NEVER GOT OUT']
+]
+export const bigLine = (index, night) => BIG[index][night?.won ? 0 : 1](night ?? {})
 
 /** Tonight's briefing: after a defeat its first line is what happened last time. */
 export function briefing(save) {

@@ -32,10 +32,11 @@ float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
 
 // Iron and paint out on the water. They stand in less air than the town, so they stay shapes at 35 m.
 const SEA_V = `
-attribute vec3 color; varying vec3 tint, world, n;
+attribute vec3 color; varying vec3 tint, world, n, own;
 #include <fog_pars_vertex>
 void main(){
   tint = color;
+  own = position;
   vec4 w = modelMatrix*vec4(position, 1.);
   world = w.xyz; n = normalize(mat3(modelMatrix)*normal);
   vec4 mvPosition = viewMatrix*w;
@@ -43,28 +44,64 @@ void main(){
   #include <fog_vertex>
 }`
 const SEA_F = NOISE + `
-uniform float thin, gloss, pulse; uniform vec4 burst; uniform vec3 burstAt, lampAt;
-varying vec3 tint, world, n;
+uniform float thin, gloss, pulse, worn; uniform vec4 burst, shell; uniform vec3 burstAt, lampAt, shellAt, shellDir;
+varying vec3 tint, world, n, own;
 #include <fog_pars_fragment>
 void main(){
   vec3 nn = normalize(n)*(gl_FrontFacing ? 1. : -1.), view = normalize(cameraPosition - world);
-  // rust running down from every seam, weed and dark wet at the waterline
-  float run = noise(vec2((world.x + world.z)*7., world.y*.7)), blotch = noise((world.xz + world.y)*1.9), fine = noise((world.xz*1.3 + world.yy)*11.);
-  vec3 base = tint;
-  base = mix(base, vec3(.19, .065, .022), smoothstep(.5, .82, run*.55 + blotch*.55)*.8);
-  base *= .75 + .45*fine;
-  float wet = 1. - smoothstep(.1, 1.3, world.y + (blotch - .5)*.8);
-  base = mix(base, vec3(.012, .022, .014), wet);
+  // plates that have been knocked about: the light breaks on them
+  nn = normalize(nn + (vec3(noise(own.xy*5.), noise(own.yz*6. + 3.), noise(own.zx*5. + 7.)) - .5)*(.07 + .12*worn));
+  // drawn on the thing itself, so it rides with it: rust, chipped paint, runs
+  float blotch = noise((own.xz + own.y)*1.9), fine = noise((own.xz*1.3 + own.yy)*11.);
+  float streak = noise(own.xz*5.5 + 11.)*.6 + noise(own.xz*15.)*.4;
+  vec3 rust = mix(vec3(.05, .016, .008), vec3(.22, .075, .018), noise(own.xz*8. + own.y*7.));
+  // old paint, chalked and faded in clouds
+  vec3 base = mix(tint, vec3(dot(tint, vec3(.33)))*1.15 + .012, noise(own.xz*.8 + own.y*.7)*.55*worn);
+  base *= .72 + .4*fine + .25*(blotch - .5);
+  // rust bleeding down from each strake and row of rivets
+  float runs = 0.;
+  runs = max(runs, step(own.y, 2.33)*exp(-(2.33 - own.y)*1.3)*smoothstep(.45, .7, streak));
+  runs = max(runs, step(own.y, 2.08)*exp(-(2.08 - own.y)*2.2)*smoothstep(.42, .68, noise(own.xz*9. + 4.)));
+  runs = max(runs, step(own.y, 1.04)*exp(-(1.04 - own.y)*1.6)*smoothstep(.4, .66, noise(own.xz*7. + 9.)));
+  base = mix(base, rust, runs*worn*.92);
+  // paint gone to bare rusted plate, an orange edge round each place
+  float chip = noise(vec2(own.x*1.7 + own.y, own.z*1.7 - own.y*1.2) + 5.)*.72 + fine*.18 + streak*.1;
+  float bare = smoothstep(.64, .69, chip), edge = smoothstep(.57, .64, chip)*(1. - bare);
+  base = mix(base, vec3(.26, .1, .022), edge*(.35 + .55*worn));
+  base = mix(base, rust*.7, bare*(.4 + .55*worn));
+  // the seams between her plates
+  float seam = (1. - smoothstep(.006, .022, abs(fract(atan(own.z, own.x)*1.5915) - .5)))*step(own.y, 2.33)*worn;
+  base = mix(base, rust*.45, seam*.8);
+  // salt and gulls down from the shoulder
+  base = mix(base, vec3(.34, .36, .33), smoothstep(.64, .82, noise(own.xz*4.3 + 19.))*smoothstep(1.3, 2.6, own.y)*step(own.y, 3.)*(.35 + .65*fine)*.75*worn);
+  // weed and barnacles up to where she floats, ragged
+  float tide = own.y - .55 - (noise(own.xz*2.1) - .5)*.75 - (noise(own.xz*8.) - .5)*.28;
+  float weed = (1. - smoothstep(-.04, .05, tide))*worn;
+  base = mix(base, base*vec3(.42, .34, .22), (1. - smoothstep(0., .42, tide))*worn);
+  vec3 green = mix(vec3(.004, .009, .004), vec3(.05, .085, .014), noise(vec2(own.x + own.z, own.y*.35)*16.)*(.4 + .9*smoothstep(-.45, 0., tide)));
+  base = mix(base, green, weed);
+  base = mix(base, vec3(.2, .21, .17), smoothstep(.74, .84, noise(vec2(own.x - own.z, own.y*1.2)*21.))*(1. - smoothstep(0., .22, tide))*smoothstep(-.6, -.2, tide)*worn);
+  // dark and wet just over the sea
+  base = mix(base, base*.25, 1. - smoothstep(.0, .7, world.y + (blotch - .5)*.5));
+  // wet paint shines, rust does not
+  float shine = gloss*(1. - .75*max(bare, runs*worn))*(1. - .5*weed)*mix(1., .35 + 1.3*streak, worn);
   float up = nn.y*.5 + .5;
   vec3 colour = base*(vec3(.10, .17, .19) + vec3(.5, .66, .68)*up*up);
   // the white of the fog glancing off wet paint
   float fres = pow(1. - max(dot(nn, view), 0.), 4.);
-  colour += vec3(.28, .4, .42)*fres*gloss + vec3(.4, .5, .52)*pow(max(dot(reflect(-view, nn), normalize(vec3(.4, .8, .2))), 0.), 40.)*gloss*(.4 + fine);
+  colour += vec3(.28, .4, .42)*fres*shine*.8 + vec3(.4, .5, .52)*pow(max(dot(reflect(-view, nn), normalize(vec3(.4, .8, .2))), 0.), 40.)*shine*(.4 + fine);
   // its own lamp on itself
   vec3 to = lampAt - world; float far = length(to);
-  colour += tint*vec3(2.6, 2.1, 1.2)*pulse*max(dot(nn, to/far), 0.)/(1. + far*far*.6);
-  colour += base*burst.rgb*1.3*(1. - smoothstep(burst.w*.7, max(burst.w, .01), distance(burstAt, world)));
-  gl_FragColor = vec4(colour, 1.);
+  colour += base*vec3(3.2, 2.5, 1.4)*pulse*max(dot(nn, to/far), 0.)/(1. + far*far*.6);
+  colour += base*burst.rgb*1.3*(1. - smoothstep(burst.w*.7, max(burst.w, .01), distance(burstAt, world)))*(.25 + .75*max(dot(nn, normalize(burstAt - world)), 0.));
+  // your throw, where it lands (flash.js: from shellAt along shellDir, the front shell.x metres out): the paint
+  // there is lit and its wet catches it, and nothing hangs in the air
+  vec3 gone = world - shellAt;
+  float along = dot(gone, shellDir), off = length(gone - shellDir*along), since = (shell.x - along)/18.;
+  float wide = .9 + along*.1;
+  float land = step(0., along)*exp(-off*off/(wide*wide))*smoothstep(-.05, .1, since)*exp(-max(since, 0.)/.8);
+  vec3 lit = normalize(shellAt + shellDir*max(along - 5., 0.) + vec3(0., 2.2, 0.) - world);
+  colour += land*(base*vec3(3.4, 2.1, .95)*(.12 + max(dot(nn, lit), 0.)) + vec3(2.6, 1.7, .8)*shine*(pow(max(dot(nn, normalize(lit + view)), 0.), 60.)*(.5 + fine) + fres*.25));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #ifdef USE_FOG
@@ -122,28 +159,6 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-// Your throw, hanging in the fog: a broad glow with shafts in it. It sits where the light has got to,
-// so anyone between you and it stands black against it.
-const HALO_V = `
-varying vec2 uv2; varying float high; void main(){ uv2 = position.xy*2.;
-  vec4 mv = viewMatrix*vec4(modelMatrix[3].xyz, 1.); mv.xy += position.xy*modelMatrix[0].x;
-  high = modelMatrix[3].y + position.y*modelMatrix[0].x*viewMatrix[1][1];
-  gl_Position = projectionMatrix*mv; }`
-const HALO_F = NOISE + `
-uniform vec3 colour; uniform float power, seed, time; varying vec2 uv2; varying float high;
-void main(){
-  float r = length(uv2);
-  if (r > 1.) discard;
-  float a = atan(uv2.y, uv2.x);
-  float shaft = noise(vec2(a*9. + seed, time*.6))*.65 + noise(vec2(a*23. - seed, time*.9))*.35;
-  float curl = noise(uv2*3.5 + vec2(-time*.3, seed))*.6 + noise(uv2*9. + time*.2)*.4;
-  float soft = pow(1. - r, 2.);
-  float glow = soft*(.55 + .9*curl) + pow(1. - r, 1.2)*smoothstep(.45, .85, shaft)*.55 + exp(-r*r*60.)*.9;
-  gl_FragColor = vec4(colour*glow*power*smoothstep(.05, 1.7, high), 1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`
-
 export function build({ T, add, box, rod, glow, rand, group, card, load, uniforms }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
   const tube = (a, b, r, sides = 6, r2 = r) => {
@@ -171,7 +186,7 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
   }
   const lampAt = { value: new T.Vector3() }, pulse = { value: 1 }
   const sea = (thin, gloss, lamp = lampAt, beat = pulse) => new T.ShaderMaterial({
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), thin: { value: thin }, gloss: { value: gloss }, lampAt: lamp, pulse: beat, burst: uniforms.burst, burstAt: uniforms.burstAt },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), thin: { value: thin }, gloss: { value: gloss }, worn: { value: 0 }, lampAt: lamp, pulse: beat, burst: uniforms.burst, burstAt: uniforms.burstAt, shell: uniforms.shell, shellAt: uniforms.shellAt, shellDir: uniforms.shellDir },
     vertexShader: SEA_V, fragmentShader: SEA_F, fog: true, side: T.DoubleSide,
   })
 
@@ -248,8 +263,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
   {
     const parts = []
     const hull = [[0, -.9], [2.3, -.7], [3.15, .2], [3.45, 1.25], [3.45, 1.9], [3.15, 2.35], [1.5, 2.8], [0, 2.9]].map(([r, y]) => new T.Vector2(r, y))
-    parts.push([new T.LatheGeometry(hull, 32), 0xc8901a])
-    parts.push([new T.CylinderGeometry(3.52, 3.52, .5, 32, 1, true).translate(0, 1.55, 0), 0x9a3420])
+    parts.push([new T.LatheGeometry(hull, 48), 0x8c6a1e])
+    parts.push([new T.CylinderGeometry(3.52, 3.52, .5, 32, 1, true).translate(0, 1.55, 0), 0x6e2618])
     for (const y of [1.05, 2.1]) parts.push([new T.TorusGeometry(3.47, .07, 6, 40).rotateX(Math.PI/2).translate(0, y, 0), 0x2a2418])
     for (let i = 0; i < 40; i++) {
       const a = i*Math.PI/20
@@ -272,17 +287,28 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     for (let i = 0; i < 8; i++) { const a = i*Math.PI/4; parts.push([tube([Math.cos(a)*.8, 9.3, Math.sin(a)*.8], [Math.cos(a)*.8, 9.85, Math.sin(a)*.8], .03), 0x2a3236]) }
     for (let i = 0; i < 4; i++) { const a = i*Math.PI/2; parts.push([tube([Math.cos(a)*.42, 9.3, Math.sin(a)*.42], [Math.cos(a)*.1, 10.55, Math.sin(a)*.1], .03), 0x2a3236]) }
     parts.push([new T.ConeGeometry(.3, .3, 12).translate(0, 10.6, 0), 0x2a3236])
-    buoy.add(weld(parts, sea(.36, 1), 'Bell buoy'))
+    // weed hanging from where she floats
+    const odd = k => { const v = Math.sin(k*91.7)*43758.5453; return v - Math.floor(v) }
+    const skinAt = y => y < .2 ? 2.3 + (y + .7)*.944 : 3.15 + (y - .2)*.286
+    for (let i = 0; i < 150; i++) {
+      const a = i*2.39996, top = .25 + odd(i)*.45, long = .2 + odd(i + 300)*.7
+      const at = (y, side) => [Math.cos(a + side)*(skinAt(y) + .05), y, Math.sin(a + side)*(skinAt(y) + .05)]
+      const mid = at(top - long*.55, (odd(i + 7) - .5)*.05)
+      parts.push([tube(at(top, 0), mid, .03, 3, .018), 0x0e1a08], [tube(mid, at(top - long, (odd(i + 9) - .5)*.09), .018, 3, .004), 0x1a2a0c])
+    }
+    const paint = sea(.36, 1.5)
+    paint.uniforms.worn.value = 1
+    buoy.add(weld(parts, paint, 'Bell buoy'))
   }
   const bell = new T.Group()
   bell.position.y = 7.6
   {
     const shape = [[0, 0], [.34, -.04], [.58, -.34], [.68, -1.1], [.92, -1.52], [1.1, -1.62], [1.02, -1.68]].map(([r, y]) => new T.Vector2(r*1.15, y*1.15))
-    bell.add(weld([[new T.LatheGeometry(shape, 28), 0x6a5a30], [new T.TorusGeometry(.69, .045, 6, 28).rotateX(Math.PI/2).translate(0, -1.1, 0), 0x3a3018],
+    bell.add(weld([[new T.LatheGeometry(shape, 28), 0x44503a], [new T.TorusGeometry(.69, .045, 6, 28).rotateX(Math.PI/2).translate(0, -1.1, 0), 0x3a3018],
       [tube([0, .5, 0], [0, 0, 0], .09), 0x23201a], [ball(.17, 0, -1.72, 0, 1), 0x23201a], [tube([0, -.1, 0], [0, -1.7, 0], .035), 0x23201a]], sea(.36, 1.6), 'Buoy bell'))
     buoy.add(bell)
   }
-  const lamp = new T.Mesh(ball(.3, 0, 9.9, 0, 2), new T.MeshBasicMaterial({ color: new T.Color(9, 6.5, 2), fog: false }))
+  const lamp = new T.Mesh(ball(.3, 0, 9.9, 0, 2), new T.MeshBasicMaterial({ color: new T.Color(3.2, 2.2, .75), fog: false }))
   buoy.add(lamp)
 
   // ---- masts beyond the parapet, fading one behind the other ----
@@ -372,11 +398,9 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       boat.add(name)
     }
   }
-  const bowLamp = card({ at: [0, 0, 0], size: [.8, .95], colour: [14, 9, 3.6], additive: true, face: true })
-  const bowHalo = card({ at: [0, 0, 0], size: [8, 8], colour: [1.5, .9, .36], additive: true, face: true, alpha: .6 })
-  boat.add(weld([[tube([-2, 4.8, 0], [-2, 6.25, 0], .05), 0x161c1c], [new T.ConeGeometry(.24, .2, 8).translate(-2, 6.72, 0), 0x161c1c]], sea(.4, 1, lantern, beat), 'Boat lamp post'), bowLamp, bowHalo)
+  const bowLamp = card({ at: [0, 0, 0], size: [.34, .44], colour: [4.2, 2.7, 1.1], additive: true, face: true })
+  boat.add(weld([[tube([-2, 4.8, 0], [-2, 6.25, 0], .05), 0x161c1c], [new T.ConeGeometry(.24, .2, 8).translate(-2, 6.72, 0), 0x161c1c]], sea(.4, 1, lantern, beat), 'Boat lamp post'), bowLamp)
   bowLamp.position.set(-2, 6.45, 0)
-  bowHalo.position.copy(bowLamp.position)
 
   // From where you stand at the last stop, she comes down this line.
   const FROM = [4, -28], LINE = [-.16, -.987]
@@ -393,11 +417,9 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
   const come = d => { asked = d === null || d === undefined ? null : Math.max(12, Math.min(60, d)); if (asked !== null) place(asked, 0) }
   group.userData.boat = come
   // Somebody out there: a lantern that answers yours.
-  const answer = card({ at: [-1, 4, -62], size: [3.4, 3.4], colour: [1.6, 1.0, .42], additive: true, face: true, alpha: 0 })
-  answer.material.fog = false
   const spark = card({ at: [-1, 4, -62], size: [.5, .6], colour: [8, 5.5, 2.4], additive: true, face: true, alpha: 0 })
   spark.material.fog = false
-  answer.userData.skipDeckReflection = spark.userData.skipDeckReflection = true
+  spark.userData.skipDeckReflection = true
 
   // ---- the fog itself ----
   {
@@ -431,22 +453,6 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     banks.userData.skipDeckReflection = true
     group.add(banks)
   }
-  // The buoy lamp's own sphere of lit fog.
-  const ring = card({ at: [10, 13, -40.6], size: [10, 10], colour: [.95, .62, .2], additive: true, face: true, alpha: .5 })
-  ring.material.fog = false
-
-  // ---- your light, hanging in the white ----
-  const halos = [0, 1].map(i => {
-    const own = { colour: { value: new T.Color(1, .55, .25) }, power: { value: 0 }, seed: { value: i*7.3 }, time: uniforms.time }
-    const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ uniforms: own, vertexShader: HALO_V, fragmentShader: HALO_F, transparent: true, depthWrite: false, blending: T.AdditiveBlending }))
-    mesh.name = 'Light in fog'
-    mesh.frustumCulled = false
-    mesh.position.set(0, -20, 0)
-    mesh.userData.skipDeckReflection = true
-    group.add(mesh)
-    return { mesh, own }
-  })
-  const from = new T.Vector3(), way = new T.Vector3(1, 0, 0)
   let age = 9, was = 0, front = 0, woke = 0, seen = false
 
   // ---- Her ending: you called, and they were all out there. Boat after boat lights its lamps across the fog,
@@ -474,8 +480,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
     const parts = [
       glints(T, 'fleet hulls', hulls, { shape: hull, over: .9 }),
       glints(T, 'fleet masts', masts, { shape: new T.BoxGeometry(.1, 4.2, .1).translate(0, 2.9, 0), over: .9 }),
-      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8), glow: 3.4, halo: .26 }),
-      glints(T, 'fleet bulbs', bulbs, { shape: new T.SphereGeometry(.12, 8, 6), glow: 2, halo: .24, over: .25 }),
+      glints(T, 'fleet lamps', heads, { shape: new T.SphereGeometry(.17, 10, 8) }),
+      glints(T, 'fleet bulbs', bulbs, { shape: new T.SphereGeometry(.12, 8, 6), over: .25 }),
       glints(T, 'fleet shine', shine, { shape: new T.CircleGeometry(.6, 16).scale(.75, 4, 1) }),
     ]
     for (const part of parts) group.add(part.group)
@@ -494,37 +500,20 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       for (const part of fleet) part.update(end)
       const k = state.burst.k
       // a new throw: the light was out, or its front starts again from the hand
-      const fired = k > .02 && (was <= .02 || state.burst.front + .5 < front)
+      if (k > .02 && (was <= .02 || state.burst.front + .5 < front)) age = 0
       front = state.burst.front
-      if (fired && state.eye) {
-        from.copy(state.burst.at)
-        way.set(from.x - state.eye.x, 0, from.z - state.eye.z).normalize()
-        age = 0
-      }
       was = k
       age += dt
-      // two glows: one where the light has got to, a smaller one trailing it
-      halos.forEach((h, i) => {
-        const reach = (i ? 6 : 15)*(1 - Math.exp(-age*(i ? 3 : 2.4)))
-        h.mesh.position.set(from.x + way.x*reach, 1.55 + age*.12, from.z + way.z*reach)
-        h.mesh.scale.setScalar((i ? 3.4 : 7) + age*(i ? 1.6 : 4))
-        h.mesh.updateMatrixWorld()
-        h.own.power.value = age < 4 ? (i ? .12 : .23)*Math.min(1, age*9 + .35)*Math.exp(-age*1.15) : 0
-        // never hidden, so its shader is built with the rest; put away small and unlit instead
-        if (h.own.power.value <= .004) { h.mesh.scale.setScalar(.001); h.mesh.updateMatrixWorld() }
-      })
 
       // the buoy rolls on its mooring and its bell swings; the lamp beats every three seconds
       buoy.rotation.set(-.05 + Math.sin(time*.61)*.05, 0, .1 + Math.sin(time*.47 + 1)*.06)
       bell.rotation.z = Math.sin(time*1.9)*.14
       const flashAt = (time % 3)/3, p = .25 + .75*Math.exp(-flashAt*4)
       pulse.value = p
-      lamp.material.color.setRGB(9*p, 6.5*p, 2*p)
+      lamp.material.color.setRGB(3.2*p, 2.2*p, .75*p)
       buoy.updateMatrixWorld()
       lamp.geometry.boundingSphere || lamp.geometry.computeBoundingSphere()
       lampAt.value.copy(lamp.geometry.boundingSphere.center).applyMatrix4(buoy.matrixWorld)
-      ring.position.copy(lampAt.value)
-      ring.material.opacity = .12 + .42*p
 
       // when the deed is done she comes in on your mark; the story may also steer her itself
       if (state.woken && !seen) woke = 0
@@ -535,13 +524,11 @@ export function build({ T, add, box, rod, glow, rand, group, card, load, uniform
       const answered = age > .9 && age < 3.4 ? Math.max(0, Math.sin((age - .9)*Math.PI*2.4)) : 0
       beat.value = .8 + answered*1.6 + Math.sin(time*9)*.04
       bowLamp.scale.setScalar(.9 + answered*.8)
-      bowHalo.material.opacity = .35 + answered*.6
-      answer.material.opacity = boat.visible ? 0 : answered*.9
       spark.material.opacity = boat.visible ? 0 : answered
-      // the same shader as the buoy's ring, so hiding them builds nothing later
-      answer.visible = spark.visible = spark.material.opacity > 0
-      answer.position.set(FROM[0] + LINE[0]*34, 4.2, FROM[1] + LINE[1]*34)
-      spark.position.copy(answer.position)
+      // never hidden, so its shader is built with the rest; put away small instead
+      spark.position.set(FROM[0] + LINE[0]*34, 4.2, FROM[1] + LINE[1]*34)
+      spark.scale.setScalar(spark.material.opacity > 0 ? 1 : .001)
+      spark.updateMatrixWorld()
     },
   }
 }
