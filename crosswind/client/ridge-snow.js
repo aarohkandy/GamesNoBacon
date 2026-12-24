@@ -4,6 +4,7 @@
 // sledge runners.
 import * as THREE from 'three'
 import { boxes, nav, spawns } from '../shared/ridge.js'
+import { northern } from './scenery-mesh.js'
 
 const generator = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -319,4 +320,81 @@ export function layTracks(scene, paving, low) {
     mesh.receiveShadow = true
     scene.add(mesh)
   }
+}
+
+// Snow as it lies: a thick cushion with rounded shoulders, sagging past the edge it
+// rests on and lumpy from the wind. Flat slabs gave every roof and wall a ruled edge.
+export function snowCaps() {
+  const positions = [], colours = [], uvs = [], indices = []
+  const tone = northern(new THREE.Color(0xf7fbff))
+  const lumps = (x, z) => Math.sin(x * 2.3 + Math.sin(z * 1.7) * 1.9) * .55 +
+    Math.sin(z * 3.7 - x * 1.3 + Math.sin(x * 5.1)) * .3 + Math.sin(x * 9.7 + z * 8.3) * .15
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+  // Stations along one side, close together where the shoulder turns.
+  function stations(length, radius, from, to, step, fine) {
+    const turn = fine ? [0, .1, .42, 1] : [0, .35, 1]
+    const set = [0, length]
+    if (from) set.push(...turn.map(t => t * radius))
+    if (to) set.push(...turn.map(t => length - t * radius))
+    const lo = from ? radius : 0, hi = length - (to ? radius : 0)
+    const n = Math.ceil((hi - lo) / step)
+    for (let i = 1; i < n; i++) set.push(lo + (hi - lo) * i / n)
+    return set.sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > .004)
+  }
+  // Corners run round the patch: u goes p00 to p10, v goes p00 to p01. `round` says
+  // which of the edges u=0, u=1, v=0, v=1 are free to hang.
+  function add(p00, p10, p11, p01, thick, { round = [1, 1, 1, 1], step = 1.25 } = {}) {
+    const span = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    const lu = span(p00, p10), lv = span(p00, p01)
+    const radius = Math.min(thick * 1.5, lu * .45, lv * .45)
+    const fine = thick > .1
+    const as = stations(lu, radius, round[0], round[1], step, fine), bs = stations(lv, radius, round[2], round[3], step, fine)
+    const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l] }
+    const du = unit(p00, p10), dv = unit(p00, p01)
+    const shoulder = d => d >= radius ? 1 : Math.sqrt(Math.max(0, 1 - (1 - d / radius) ** 2))
+    // How far past the edge the lowest rows hang.
+    const hang = d => d < radius * .02 ? 1 : d < radius * .2 ? .7 : d < radius * .45 ? .2 : 0
+    const base = positions.length / 3
+    for (const b of bs) {
+      for (const a of as) {
+        const p = mix(mix(p00, p10, a / lu), mix(p01, p11, a / lu), b / lv)
+        const eu = Math.min(round[0] ? a : Infinity, round[1] ? lu - a : Infinity)
+        const ev = Math.min(round[2] ? b : Infinity, round[3] ? lv - b : Infinity)
+        const wave = lumps(p[0], p[2])
+        const h = thick * shoulder(eu) * shoulder(ev) * (1 + .3 * wave)
+        const ou = (round[1] && lu - a < a ? hang(lu - a) : round[0] ? -hang(a) : 0) * thick * (.3 + .12 * wave)
+        const ov = (round[3] && lv - b < b ? hang(lv - b) : round[2] ? -hang(b) : 0) * thick * (.3 + .12 * wave)
+        const x = p[0] + du[0] * ou + dv[0] * ov, z = p[2] + du[1] * ou + dv[1] * ov
+        positions.push(x, p[1] + h - Math.max(hang(eu), hang(ev)) * thick * .25 + .004, z)
+        // Old snow is never one white: soot and grit lie in the hollows.
+        const dirt = 1 - .1 * Math.max(0, lumps(x * .31 + 9, z * .31)) - .05 * Math.max(0, -wave)
+        colours.push(tone.r * dirt, tone.g * dirt, tone.b * dirt)
+        uvs.push(x * .25, -z * .25)
+      }
+    }
+    const up = (p10[2] - p00[2]) * (p01[0] - p00[0]) - (p10[0] - p00[0]) * (p01[2] - p00[2]) > 0
+    for (let j = 0; j + 1 < bs.length; j++) {
+      for (let i = 0; i + 1 < as.length; i++) {
+        const a = base + j * as.length + i, b = a + 1, c = b + as.length, d = a + as.length
+        if (up) indices.push(a, b, c, a, c, d)
+        else indices.push(a, c, b, a, d, c)
+      }
+    }
+  }
+  // A cushion on a level rectangle of the local frame `f`.
+  const top = (f, u, y, v, w, depth, thick, options) => add(f.p(u - w / 2, y, v - depth / 2), f.p(u + w / 2, y, v - depth / 2),
+    f.p(u + w / 2, y, v + depth / 2), f.p(u - w / 2, y, v + depth / 2), thick, options)
+  function mesh(material) {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    const out = new THREE.Mesh(geometry, material)
+    out.name = 'Frostline / snow cushions'
+    out.castShadow = out.receiveShadow = true
+    return out
+  }
+  return { add, top, mesh }
 }

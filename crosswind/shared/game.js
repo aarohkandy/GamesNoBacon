@@ -10,12 +10,28 @@ export const RULES = Object.freeze({
   signal: 35, fuse: Object.freeze({ storm: 25, ridge: 45 }), wins: 5, startMoney: 800, maxMoney: 12000, teamSize: 5,
   winPay: 2600, lossPay: 2600, lossStep: 300, lossCap: 3200, killPay: 300, linkPay: 400
 })
+// What a night of the campaign can change, all of it off in a quick match. `lean` pay makes a
+// lost round cost something and keeps a purse from outgrowing what there is to buy.
+export const LEAN = Object.freeze({
+  winPay: 2600, lossPay: 1600, lossStep: 400, lossCap: 2800, killPay: 200, linkPay: 300, maxMoney: 4500
+})
+export const NIGHT = Object.freeze({
+  dark: 24, lit: 6, warn: 2, tramAt: 20, leave: 20, leaveReach: 4,
+  // When each sentence of the broadcast starts, as a share of the signal.
+  sentences: [.04, .36, .68]
+})
 const names = ['Piper', 'Cove', 'Kite', 'Osei', 'Saffron', 'Juno', 'Ciro', 'Bay', 'Sora', 'Reef']
 const zero = { forward: 0, strafe: 0, yaw: 0, pitch: 0 }
 // Count only the balance actually credited. Purchases and money carried
 // from the previous round don't belong in the player's earnings.
-function award(p, amount) {
-  const credited = Math.min(amount, RULES.maxMoney - p.money)
+const pay = g => g.lean ? LEAN : RULES
+function award(g, p, amount) {
+  // Nobody is paid on a night with a fund to break open.
+  if (g.fund) return
+  credit(g, p, amount)
+}
+function credit(g, p, amount) {
+  const credited = Math.max(0, Math.min(amount, pay(g).maxMoney - p.money))
   p.money += credited
   p.roundStats.earned += credited
 }
@@ -52,9 +68,10 @@ function thrust(from, to) {
   return d ? { dx: dx / d, dz: dz / d } : { dx: 0, dz: 0 }
 }
 
-function supply(id) {
+// Short of ammunition: one spare magazine and no more.
+function supply(id, short) {
   const gear = GEAR[id]
-  return { ammo: gear.mag, reserve: gear.reserve, bloom: 0 }
+  return { ammo: gear.mag, reserve: short ? gear.mag : gear.reserve, bloom: 0 }
 }
 
 function select(p, id) {
@@ -84,8 +101,8 @@ function resetPlayer(g, p, fresh) {
     p.armor = 0
   }
   const gun = p.primary || 'pulse'
-  const inventory = { pulse: supply('pulse') }
-  if (p.primary) inventory[gun] = supply(gun)
+  const inventory = { pulse: supply('pulse', g.short) }
+  if (p.primary) inventory[gun] = supply(gun, g.short)
   Object.assign(p, spawns[p.team][p.index], {
     y: 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, jumpHeld: false, walk: false,
     crouch: false, aim: false, hp: 100, alive: true, gun, inventory,
@@ -120,6 +137,11 @@ function change(g, i, p) {
     g.city.due.push({ i, at: g.time + delay, by: p.id })
   }
   event(g, { type: 'change', id: c.id, by: p.id, team: p.team })
+  // The strike fund is behind the bonded store's door: once open, every striker takes his share.
+  if (g.fund && c.id === 'bond' && p.team === ours(g)) {
+    for (const q of g.players) if (q.team === p.team) credit(g, q, g.fund)
+    event(g, { type: 'fund', id: p.id, team: p.team, amount: g.fund })
+  }
   activate(g)
 }
 
@@ -130,7 +152,8 @@ function strike(g, p, result, damage) {
   const length = dx * dx + dy * dy + dz * dz || 1
   for (const [i, c] of CHANGES[g.map].entries()) {
     const t = c.trigger.shoot
-    if (!t || g.city.mask & (1 << i)) continue
+    // While the lamplighters work the avenue its fusebox is out of the fight.
+    if (!t || g.city.mask & (1 << i) || (g.lamps && c.kind === 'dark')) continue
     const u = Math.max(0, Math.min(1, ((t.x - x) * dx + (t.y - y) * dy + (t.z - z) * dz) / length))
     if (Math.hypot(x + dx * u - t.x, y + dy * u - t.y, z + dz * u - t.z) > t.r) continue
     if (spent(g, p.team)) { event(g, { type: 'refused', id: p.id }); continue }
@@ -175,6 +198,76 @@ function resolveCity(g, dt) {
   }
 }
 
+// The side the man in the seat plays on a campaign night, and the man himself.
+const ours = g => g.foeTeam === 'a' ? 'b' : 'a'
+export const leader = g => g.foeTeam
+  ? g.players.find(p => p.team !== g.foeTeam && (!p.bot || p.level != null)) : undefined
+
+const darkBit = g => {
+  const i = CHANGES[g.map].findIndex(c => c.kind === 'dark')
+  return i < 0 ? 0 : 1 << i
+}
+
+// Abel's round: the avenue is dark, then lit for a few seconds, and he calls before it comes up.
+function lamps(g) {
+  const bit = darkBit(g)
+  if (!g.lamps || !bit) return
+  const period = NIGHT.dark + NIGHT.lit
+  const t = (g.time - g.liveAt) % period, turn = Math.floor((g.time - g.liveAt) / period)
+  const lit = t >= NIGHT.dark, soon = lit || t >= NIGHT.dark - NIGHT.warn
+  if (soon && g.warned !== turn) {
+    g.warned = turn
+    event(g, { type: 'say', id: null, name: 'Abel', team: ours(g), line: 'lamp', text: 'Lamps coming up.' })
+  }
+  if (!!g.city.lamps?.lit !== lit) {
+    event(g, { type: 'lamps', lit })
+    g.city.mask = lit ? g.city.mask & ~bit : g.city.mask | bit
+  }
+  g.city.lamps = { lit, soon }
+}
+
+// Tram 17 pulls out by the clock: in the first round either side can win the night.
+function lastTram(g) {
+  if (!g.lastTram || !g.tram || g.tram.activatedBy != null || g.time - g.liveAt < NIGHT.tramAt ||
+      Math.max(g.score.a, g.score.b) < g.wins - 1) return
+  Object.assign(g.tram, { activatedBy: -1, moving: true, aboard: true })
+  event(g, { type: 'tram', id: null, scripted: true })
+}
+
+// The wireless carries the week in three sentences while the signal runs.
+function broadcast(g, all = false) {
+  if (!g.broadcast || !g.device) return
+  const { total, remaining } = g.device
+  while (g.aired < g.broadcast.length && (all || total - remaining >= total * NIGHT.sentences[g.aired])) {
+    const n = ++g.aired
+    // `n` is taken: it numbers every event.
+    event(g, { type: 'broadcast', part: n, text: g.broadcast[n - 1], seconds: total * .28 })
+    g.night.air = Math.max(g.night.air, n)
+  }
+}
+
+// Saturday: the last soldier against three or more asks to go home, and walks.
+function surrender(g) {
+  if (!g.surrender || !g.foeTeam || g.device || g.leaving) return
+  const left = g.players.filter(p => p.team === g.foeTeam && p.alive)
+  if (left.length !== 1 || !left[0].bot || g.players.filter(p => p.team === ours(g) && p.alive).length < 3) return
+  const man = left[0]
+  g.leaving = { id: man.id, until: g.time + NIGHT.leave }
+  man.interact = 0
+  // Sent to the listeners' radio, so the server passes it on to them.
+  event(g, { type: 'say', id: man.id, team: ours(g), line: 'leaving', text: "Don't shoot. I'm going." })
+}
+
+function gone(g) {
+  if (!g.leaving) return false
+  const man = g.players.find(p => p.id === g.leaving.id)
+  if (!man?.alive) return false
+  if (g.time < g.leaving.until && g.remaining > 1e-8 && distance(man, spawns[man.team][0]) > NIGHT.leaveReach) return false
+  g.night.home++
+  finish(g, ours(g), 'They went home')
+  return true
+}
+
 // Strike Night only (a match with a company side): the company answers the man in the seat
 // round by round, so even the first night, with nothing known about him, finds its level.
 function answer(g) {
@@ -198,9 +291,15 @@ function beginRound(g, fresh = false) {
   }
   // Whatever was still burning or falling has finished overnight.
   Object.assign(g.city, { pending: 0, due: [] })
+  if (g.lamps) {
+    g.city.mask |= darkBit(g)
+    g.city.lamps = { lit: false, soon: false }
+  }
+  Object.assign(g, { leaving: null, horned: false, aired: 0, warned: -1, liveAt: g.time })
   // A tram that was sent east stays east.
   if (g.tram?.activatedBy != null) {
     Object.assign(g.tram, { shift: TRAM_DISTANCE, transition: 1, moving: false })
+    if (g.tram.aboard) g.tram.aboard = false
   }
   activate(g)
   g.phase = 'buy'
@@ -210,6 +309,8 @@ function beginRound(g, fresh = false) {
   if (fresh) {
     g.score = { a: 0, b: 0 }
     g.foeLevel = g.foeBase
+    // What the night's letter needs to know, counted as it happens.
+    g.night = { wire: 0, cut: 0, cleared: 0, time: 0, home: 0, shot: 0, air: 0 }
   } else answer(g)
   g.winner = null
   g.reason = ''
@@ -220,10 +321,14 @@ function beginRound(g, fresh = false) {
 
 export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', mask = 0,
   tram = false, botWait = 0, wins = RULES.wins, money = RULES.startMoney, gear = Object.keys(GEAR), live = RULES.live,
-  foeTeam = null, foeLevel = level } = {}) {
+  foeTeam = null, foeLevel = level,
+  // Campaign nights. Every one is off unless the night asks for it.
+  lastTram = false, escort = false, mate = null, lamps = false, site = null, horn = 0,
+  fund = 0, surrender = false, short = false, lean = false, broadcast = null } = {}) {
   activateMap(map)
   const game = {
     startMask: mask, startTram: !!tram, botWait, wins, money, gear: [...new Set(['pulse', ...gear])], live,
+    lastTram, escort, lamps, site, horn, fund, surrender, short, lean, broadcast,
     mode, map, level: Math.max(1, Math.min(10, Math.round(Number(level) || 4))), foeTeam, foeLevel, foeBase: foeLevel,
     time: 0, phase: 'buy', awaitPartner: false, remaining: RULES.buy, round: 1, rematch: 0,
     score: { a: 0, b: 0 }, calls: {}, tram: null, winner: null, reason: '', device: null,
@@ -233,6 +338,8 @@ export function createGame({ level = 4, mode = 'solo', seed = 1, map = 'cape', m
     })),
     feed: [], events: [], eventId: 0, seed: seed >>> 0, rng: seed >>> 0, ticks: 0, nextId: 11
   }
+  // A named man from the letters stands second in our squad, so the player never takes his place.
+  if (mate) Object.assign(game.players.find(p => p.team === ours(game) && p.index === 1), { name: mate, mate: true })
   beginRound(game, true)
   return game
 }
@@ -252,7 +359,7 @@ export function joinGame(g, { team = 'auto', name = '' } = {}, reserved = []) {
   const a = open.filter(p => p.team === 'a')
   const b = open.filter(p => p.team === 'b')
   const available = team === 'a' ? a : team === 'b' ? b : a.length >= b.length ? a : b
-  const p = available.find(p => p.alive) || available[0]
+  const p = available.find(p => p.alive && !p.mate) || available.find(p => !p.mate) || available[0]
   if (!p) return null
   const base = String(name).replace(/[\p{Cc}<>]/gu, '').trim().slice(0, 18) || 'Rookie'
   let unique = base
@@ -298,14 +405,14 @@ export function leaveGame(g, id) {
   if (!p || p.bot) return
   event(g, { type: 'leave', id: p.id, name: p.name, team: p.team })
   const index = g.players.indexOf(p)
-  g.players[index] = { ...p, bot: true, name: names[index], id: index + 1, interact: 0, trigger: false }
+  g.players[index] = { ...p, bot: true, mate: false, name: names[index], id: index + 1, interact: 0, trigger: false }
 }
 
 // Site calls carry only the caller and a public objective label. The network
 // serializes the receiving team's order separately from shared match events.
 export function callSite(g, p, site) {
   if (!p?.alive || p.bot || p.waiting || !g.players.includes(p) || g.device ||
-      !['buy', 'live'].includes(g.phase) || !['A', 'B'].includes(site)) return false
+      !['buy', 'live'].includes(g.phase) || !['A', 'B'].includes(site) || (g.site && site !== g.site)) return false
   const last = g.calls[p.team]
   if (last && (last.site === site || (!g.awaitPartner && g.time - last.at < 2))) return false
   g.calls[p.team] = { site, by: p.name, at: g.time }
@@ -333,7 +440,7 @@ export function buy(g, p, id) {
   p.money -= gear.price
   if (p.primary) delete p.inventory[p.primary]
   p.primary = id
-  p.inventory[id] = supply(id)
+  p.inventory[id] = supply(id, g.short)
   select(p, id)
   return true
 }
@@ -364,11 +471,22 @@ function finish(g, winner, reason) {
   g.reason = reason
   g.phase = g.score[winner] >= g.wins ? 'finished' : 'end'
   g.remaining = RULES[g.phase]
+  if (g.foeTeam && winner === ours(g)) {
+    // How the night was won: with our wire up, by cutting theirs, or by clearing the street.
+    const key = reason === 'Signal unlinked' ? 'cut' : winner === 'a' && g.device ? 'wire'
+      : reason === 'Time expired' ? 'time' : reason === 'They went home' ? null : 'cleared'
+    if (key) g.night[key]++
+  }
+  // A wire that wins the round has had its say.
+  if (winner === 'a') broadcast(g, true)
+  // The night ends as it began: dark.
+  if (g.lamps) g.city.mask |= darkBit(g)
   const loser = winner === 'a' ? 'b' : 'a'
   g.streak[winner] = 0
-  const lossPay = Math.min(RULES.lossCap, RULES.lossPay + RULES.lossStep * g.streak[loser]++)
+  const rate = pay(g)
+  const lossPay = Math.min(rate.lossCap, rate.lossPay + rate.lossStep * g.streak[loser]++)
   for (const p of g.players) {
-    award(p, p.team === winner ? RULES.winPay : lossPay)
+    award(g, p, p.team === winner ? rate.winPay : lossPay)
     p.interact = 0
     p.action = ''
     p.vx = p.vz = 0
@@ -409,15 +527,16 @@ function down(g, target, p, cause, head = false) {
   target.interact = 0
   target.action = ''
   target.vx = target.vz = 0
+  if (g.leaving?.id === target.id) g.night.shot++
   if (p && p.team !== target.team) {
     p.kills++
     p.roundStats.tags++
-    award(p, RULES.killPay)
+    award(g, p, pay(g).killPay)
     for (const ally of g.players) {
       if (ally !== p && ally.team === p.team && g.time - target.attackers[ally.creditId] < 8) {
         ally.assists++
         ally.roundStats.assists++
-        award(ally, 100)
+        award(g, ally, 100)
       }
     }
   }
@@ -522,10 +641,12 @@ function equipment(g, p, input, dt) {
 }
 
 function objective(g, p, input, dt) {
-  const s = p.team === 'a' && p.y <= 0.02 && !g.device && sites.find(site => distance(p, site) <= site.r)
+  const s = p.team === 'a' && p.y <= 0.02 && !g.device &&
+    sites.find(site => (!g.site || site.id === g.site) && distance(p, site) <= site.r)
   const canUnlink = p.team === 'b' && g.device && distance(p, g.device) <= 2.5 &&
     visible(p.x, p.z, g.device.x, g.device.z, p.y + eyeHeight(p), 0.44)
-  const panel = g.tram && g.tram.activatedBy == null && tramControl(p)
+  // On the last-tram night the driver has the key.
+  const panel = g.tram && !g.lastTram && g.tram.activatedBy == null && tramControl(p)
   // A wheel or winch that changes the city when held.
   const i = !s && !canUnlink && !panel ? holdAt(g.map, g.city.mask, p) : -1
   const wheel = CHANGES[g.map][i]
@@ -564,9 +685,10 @@ function objective(g, p, input, dt) {
     return
   }
   if (wheel) return change(g, i, p)
-  award(p, RULES.linkPay)
+  award(g, p, pay(g).linkPay)
   if (s) {
     g.calls = {}
+    g.aired = 0
     const fuse = RULES.fuse[g.map] ?? RULES.signal
     g.device = { x: p.x, z: p.z, site: s.id, remaining: fuse, total: fuse }
     g.remaining = fuse
@@ -574,6 +696,8 @@ function objective(g, p, input, dt) {
     say(g, nearestMate(g, p) ?? p, 'set')
   } else {
     event(g, { type: 'unlink', id: p.id, site: g.device.site })
+    // Cut off in the middle of a sentence.
+    if (g.broadcast) event(g, { type: 'broadcast', cut: true, part: g.aired })
     g.device = null
     finish(g, 'b', 'Signal unlinked')
   }
@@ -585,6 +709,8 @@ function tickPlayer(g, p, input, dt) {
   if (g.phase === 'live') {
     movePlayer(p, input, dt)
     objective(g, p, input, dt)
+    // The man walking home has lowered his gun.
+    if (g.leaving?.id === p.id) p.action = 'Going home'
   } else {
     p.yaw = input.yaw ?? p.yaw
     p.pitch = input.pitch ?? p.pitch
@@ -641,13 +767,21 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
     buyForBots(g)
     g.phase = 'live'
     g.remaining = g.live
+    g.liveAt = g.time
     event(g, { type: 'start' })
   }
   if (g.phase === 'live') {
+    lamps(g)
+    lastTram(g)
     moveTram(g, dt)
     resolveCity(g, dt)
+    if (g.horn && !g.horned && !g.device && g.remaining <= g.horn) {
+      g.horned = true
+      event(g, { type: 'horn' })
+    }
   }
   if (g.device) g.device.remaining = Math.max(0, g.remaining)
+  if (g.phase === 'live') broadcast(g)
   // Rotate the first update so neither team consistently wins same-tick contacts.
   for (let i = 0; i < g.players.length; ++i) {
     const p = g.players[(i + g.ticks) % g.players.length]
@@ -661,6 +795,8 @@ export function step(g, inputs = new Map(), dt = 1 / 60) {
   }
   separate(g, dt)
   if (g.phase !== 'live') return
+  surrender(g)
+  if (gone(g)) return
   if (!g.players.some(p => p.team === 'b' && p.alive)) finish(g, 'a', 'Tide eliminated')
   else if (!g.device && !g.players.some(p => p.team === 'a' && p.alive)) finish(g, 'b', 'Ember eliminated')
   else if (g.remaining <= 1e-8) {

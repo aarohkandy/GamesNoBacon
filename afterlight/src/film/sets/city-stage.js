@@ -4,8 +4,8 @@
 //   stage.at('tag', [x, y, z], yaw)            yaw = the way its front faces; view:[dx,dy,dz] = a camera offset
 //   stage.card({ match:/^SIGN: /, ... })       a surface redrawn by stage.write(node.writing, node)
 //   stage.show(object, ['scene-id'])           only in those scenes
-// camera.js turns the pair of them round in some indoor scenes (by the scene's id), so a free-standing
-// card there takes `faces: true` and turns with it.
+// Where the close picture comes from depends on who is standing where (and camera.js turns some indoor
+// scenes round), so a card or prop with `turn: true` swings to face a lens that comes close.
 //   await stage.person('porter', 'townsfolk_3', { p, yaw, clip, ids, hold })
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -126,10 +126,9 @@ export const STYLES = {
 
 // ---------- the stage ----------
 
-export const turned = node => [...(node.id ?? '')].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 === 1;
-
 export function createStage(kit, group) {
-  const anchors = {}, cards = [], shows = [], people = [], moves = [], hooks = [], kept = new Map();
+  const anchors = {}, cards = [], shows = [], people = [], moves = [], hooks = [], kept = new Map(), turning = [];
+  const at = new T.Vector3();
   let was = null, serial = 1;
 
   const stage = {
@@ -153,7 +152,7 @@ export function createStage(kit, group) {
       return object;
     },
     /** A merged prop built with a batch, in its own group so it can come and go. */
-    prop(build, { p, r, ids, shadows = true } = {}) {
+    prop(build, { p, r, ids, shadows = true, turn = false } = {}) {
       const batch = L.createBatch(kit), own = new T.Group();
       own.name = 'prop';
       build(batch);
@@ -162,6 +161,7 @@ export function createStage(kit, group) {
       if (r) own.rotation.set(...r);
       group.add(own);
       if (ids) stage.show(own, ids);
+      if (turn) turning.push(own);
       return own;
     },
     /**
@@ -170,7 +170,7 @@ export function createStage(kit, group) {
      * `draw(g, W, H, text, ink)` replaces the plain lettering. `clear` = only the marks, on what is behind.
      */
     card({ match = null, always = null, text = null, w, h, p, r = [0, 0, 0], style = 'paper', draw = null, clear = false,
-      ids = null, faces = false, parent = group, px = 1100, font = undefined, color = undefined, glow = 0, geometry = null, name = 'card' }) {
+      ids = null, turn = false, parent = group, px = 1100, font = undefined, color = undefined, glow = 0, geometry = null, name = 'card' }) {
       const W = Math.min(1024, Math.round(w * px)), H = Math.min(1024, Math.round(h * px)), seed = serial++ * 13;
       const canvas = document.createElement('canvas');
       canvas.width = W;
@@ -190,6 +190,7 @@ export function createStage(kit, group) {
       mesh.raycast = () => {};
       mesh.name = name;
       parent.add(mesh);
+      if (turn) turning.push(mesh);
       let drawn = null;
       const paint = (value, entry) => {
         if (value === drawn) return;
@@ -215,7 +216,6 @@ export function createStage(kit, group) {
           mesh.visible = allowed && value !== null;
           if (mesh.visible) paint(value, entry ?? null);
           mesh.userData.entry = mesh.visible ? entry ?? null : null;
-          if (faces) mesh.rotation.y = r[1] + (turned(node) ? PI : 0);
         },
       };
       cards.push(card);
@@ -261,7 +261,15 @@ export function createStage(kit, group) {
       for (const { name, p, yaw, view, ids } of moves) if (ids.includes(node.id)) anchors[name] = { p: [...p], yaw, ...(view ? { view } : {}) };
       for (const run of hooks) run(node, entries);
     },
-    tick(dt) {
+    turning(object) { turning.push(object); return object; },
+    tick(dt, camera) {
+      // a written thing turns the right way up for a lens that has come close (only ever between cuts)
+      if (camera) for (const object of turning) {
+        if (!object.visible) continue;
+        object.getWorldPosition(at);
+        const dx = camera.position.x - at.x, dz = camera.position.z - at.z;
+        if (dx * dx + dz * dz < 2.2) object.rotation.y = Math.atan2(dx, dz) + (object.userData.yaw ?? 0);
+      }
       for (const actor of people) if (actor.root.visible) actor.update(Math.min(dt, .05), {});
     },
   };

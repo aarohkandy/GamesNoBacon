@@ -16,8 +16,20 @@ function token(value = undefined) {
 export function createConnection({ onWelcome, onState, onPurchase, onStatus, onEnd, onLobby }) {
   let socket, opts, resumeToken, retry, watchdog, interrupted, notice
   let joined = false, resumeAttempt
+  // A solo match that is over stays on the glass until the player chooses: the server's own
+  // countdown to a rematch is stopped near its middle, and let go again for the rematch.
+  let released = false
   function send(message) {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+    if (socket?.readyState !== WebSocket.OPEN) return
+    if (message.type === 'rematch' && opts?.mode === 'solo') {
+      released = true
+      socket.send(JSON.stringify({ type: 'pause', value: false }))
+    }
+    socket.send(JSON.stringify(message))
+  }
+  function hold(game) {
+    if (game?.phase !== 'finished') released = false
+    else if (opts.mode === 'solo' && !released && game.remaining < 5) send({ type: 'pause', value: true })
   }
   function retire() {
     clearTimeout(watchdog)
@@ -109,7 +121,7 @@ export function createConnection({ onWelcome, onState, onPurchase, onStatus, onE
           stop()
           onLobby(msg)
           break
-        case 'state': receivedState(); onState(msg.game); break
+        case 'state': receivedState(); onState(msg.game); hold(msg.game); break
         case 'purchase': onPurchase(msg); break
         case 'error':
           // Only a manual join may request a new seat. Automatic recovery must

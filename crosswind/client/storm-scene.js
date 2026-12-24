@@ -57,7 +57,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
     props?.(t)
     street(t, eye)
     controls(t, eye, tram)
-    lamps(t, eye)
+    lamps(t)
     fire(t, eye)
     // Lamp posts, windows and room lamps stand in the grid; a second light here would double them.
     interior.intensity = 0
@@ -196,7 +196,7 @@ export async function stageStorm(renderer, scene, camera, overlay, key, _hemisph
   progress(.28, 'bouncing the lamplight')
   await breathe()
   paneGlow.value = 0
-  gi = await bakeBlackwater(renderer, scene, lamps)
+  gi = await bakeBlackwater(renderer, scene)
   paneGlow.value = 1
   // The blackout's probe textures go up now, not on the frame the fusebox dies.
   for (const texture of gi.textures) if (!texture.isRenderTargetTexture) renderer.initTexture(texture)
@@ -342,7 +342,7 @@ function sources(bulbs, windows, lanterns) {
   return { list, switched, hung, carried }
 }
 
-function bakeBlackwater(renderer, scene, lamps) {
+function bakeBlackwater(renderer, scene) {
   // Dense or tiny dressing costs most of each probe render and barely changes the bounce. The small
   // glowing fittings stay out too: their light is in the lamp grid already.
   const skip = /cover \/|forged iron|Weathered transit|Vesper|terminus|rails|flanges|kerbs|rust|fittings|opaline|fixture/

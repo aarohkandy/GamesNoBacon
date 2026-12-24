@@ -10,7 +10,6 @@ import { hull } from './scenery-boats.js'
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 const tau = Math.PI * 2
 const tar = 0x23282b
-const canvasCloth = 0xa59b86
 const oak = 0x4a3b30
 const rust = 0x6a3a2c
 
@@ -147,6 +146,21 @@ function crane(mesh, x, z, height, swing, reach) {
   mesh.box(back.x, back.y - .4, back.z, 2.2, 1.5, 2.6, 0x2b3033, swing)
 }
 
+// A sail stowed on its yard: canvas gathered in slack bights between the gaskets, bulkiest at the bunt.
+function furled(mesh, random, half, y, z, size) {
+  const ties = 7, steps = 3
+  const at = i => {
+    const t = i / (ties * steps), slack = Math.sin((i % steps) / steps * Math.PI)
+    const bunt = 1 + .8 * Math.exp(-((t - .5) ** 2) * 60)
+    return { p: v((2 * t - 1) * half, y - size * (.07 * slack + .02) * bunt, z + size * .03 * slack), r: size * (.034 + .038 * slack) * bunt }
+  }
+  for (let i = 0; i < ties * steps; i++) {
+    const a = at(i), b = at(i + 1)
+    mesh.span(a.p, b.p, (a.r + b.r) / 2 * (.85 + random() * .3), random() < .3 ? 0x6e6554 : 0x857b66, 6)
+    if (i % steps === 0) mesh.box(a.p.x, a.p.y + size * .03, a.p.z, size * .035, size * .13, size * .11, tar)
+  }
+}
+
 // A square-rigged trader alongside: hull, three masts, furled sails and standing rigging.
 function tallShip(scene, random, x, z, size, yaw, name) {
   const ship = new District()
@@ -171,7 +185,7 @@ function tallShip(scene, random, x, z, size, yaw, name) {
     for (const [at, half] of [[.42, 3.1], [.64, 2.4], [.83, 1.6]]) {
       const y = size * mh * at
       ship.span(v(-half * size, y, mz * size + .15), v(half * size, y, mz * size + .15), size * .065, oak)
-      ship.span(v(-half * size * .86, y - size * .2, mz * size + .18), v(half * size * .86, y - size * .2, mz * size + .18), size * .17, canvasCloth, 7)
+      furled(ship, random, half * size * .92, y - size * .08, mz * size + .2, size)
       for (const s of [-1, 1]) ship.span(v(s * half * size, y, mz * size + .15), head, size * .012, tar, 3)
     }
     for (const s of [-1, 1]) for (const k of [-.8, -.3, .2]) {

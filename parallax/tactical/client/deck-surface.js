@@ -151,19 +151,32 @@ const wetLight = /* glsl */`
     vec2 smear=(ripple+wave)*vec2(.017,.051)*mix(1.6,.54,puddle);
     float spread=clamp(.09+roughnessFactor*2.92-puddle*.24,0.,3.6);
     vec3 reflection=textureLod(deckMirror,clamp(st+smear,vec2(.002),vec2(.998)),spread).rgb;
+    if(deckSoft>.5){
+      // Wet stone is never a mirror: the picture in it is soft, broken and drawn out towards the eye.
+      smear*=2.6;
+      float soft=spread+1.7+roughnessFactor*2.-puddle*.5;
+      reflection=vec3(0.);
+      for(int i=0;i<5;i++) reflection+=textureLod(deckMirror,clamp(st+smear+vec2(0.,float(i-2)*(.011+.02*(1.-puddle))),vec2(.002),vec2(.998)),soft).rgb;
+      reflection*=.2;
+    }
     float wet=(.06+soaked*.49+puddle*.43)*(1.-paint*.42);
     float factor=wet*border*fresnel*patina.r;
     factor=max(factor,puddle*(1.-deckCarrier)*border*(.14+.62*grazing*grazing)*patina.r); // standing water mirrors
+    factor*=1.-.3*deckSoft;
     outgoingLight=mix(outgoingLight,reflection,factor);
   }
 `
 
 // Lamps further down the street, set each frame by citysky.js: x, y, z, strength.
 export const deckGlints = { value: Array.from({length: 6}, () => new THREE.Vector4()) }
+export const deckTints = { value: Array.from({length: 6}, () => new THREE.Vector3(1, .5, .19)) }
+// 1: blurred, broken reflections. 0 where the Needle Lane view is being rebuilt elsewhere and stays as it was.
+export const deckSoft = { value: 1 }
 // Each lays a warm streak on the wet road, where its mirror image would be seen from the eye. No light is added.
 const glints = /* glsl */`
   {
     float glint=0.;
+    vec3 hue=vec3(0.);
     for(int i=0;i<6;i++){
       vec4 l=deckGlints[i];
       if(l.w<=0.) continue;
@@ -172,11 +185,13 @@ const glints = /* glsl */`
       way/=reach;
       vec2 rel=floorXZ-mix(cameraPosition.xz,l.xz,cameraPosition.y/(cameraPosition.y+l.y))+ripple*.3+settBump*.22;
       float along=dot(rel,way)/(.45+reach*.085), across=dot(rel,vec2(-way.y,way.x))/(.055+reach*.006);
-      glint+=l.w*exp(-along*along-across*across);
+      float lay=l.w*exp(-along*along-across*across);
+      glint+=lay;
+      hue+=lay*mix(vec3(1.,.5,.19),deckTints[i],deckSoft);
     }
     // The joints between the stones break it up.
     float stones=1.-.85*smoothstep(.12,.5,length(settBump))*(1.-puddle);
-    outgoingLight+=vec3(1.,.5,.19)*min(glint,1.)*.19*stones*(.12+.88*max(puddle,soaked*.55))*(.3+1.4*aggregate.a);
+    outgoingLight+=hue/max(glint,1e-4)*min(glint,1.)*.19*stones*(.12+.88*max(puddle,soaked*.55))*(.3+1.4*aggregate.a);
   }
 `
 
@@ -191,9 +206,11 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
     deckMirror:{ value:null }, deckProject:{ value:new THREE.Matrix4() },
     deckBlend:{ value:0 }, deckTime:{ value:0 }
   }
+  uniforms.deckSoft=deckSoft
   if(city){
     const scan=textured('cobble')
     uniforms.deckGlints=deckGlints
+    uniforms.deckTints=deckTints
     Object.assign(uniforms,{settColor:{value:scan.map},settNormal:{value:scan.normalMap},settRough:{value:scan.roughnessMap}})
   }
   material.onBeforeCompile = program => {
@@ -208,8 +225,8 @@ export function wetMaterial({atlas,stencil,center}, fields, city) {
       uniform sampler2D deckSurvey,deckMicro,deckMirror,deckStencil;
       uniform vec2 deckOrigin;
       uniform float deckCarrier;
-      uniform float deckBlend,deckTime;
-    `+(city?'uniform sampler2D settColor,settNormal,settRough;\nuniform vec4 deckGlints[6];\n':'')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
+      uniform float deckBlend,deckTime,deckSoft;
+    `+(city?'uniform sampler2D settColor,settNormal,settRough;\nuniform vec4 deckGlints[6];\nuniform vec3 deckTints[6];\n':'')+program.fragmentShader.replace('#include <roughnessmap_fragment>',
       '#include <roughnessmap_fragment>\n'+materialMask+(city?setts:''))
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>

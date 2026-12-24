@@ -8,6 +8,7 @@ import { loadHumans } from './avatars.js'
 import { createEffects } from './effects.js'
 import { buildMemory } from './memory.js'
 import { createCapSpin } from './hitfx.js'
+import { sideName } from './ui.js'
 import { createLightRig } from './light-rig.js'
 import { breathe, compileAll, drawInParts, uploadAll } from './loading.js'
 
@@ -291,6 +292,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
     rig.group.position.copy(GRIP).lerp(FALLEN_GRIP, down).sub(held.copy(GRIP).applyEuler(rig.group.rotation))
     rig.update({
       ...view, ...(fall ? { alive: true, reload: 0 } : null), mapId, speed, fireAge: age, reloadTime: GEAR[view.gun].reload,
+      // Whose coat is on the arm: the same rule that names the sides.
+      side: sideName(view.team, view.team),
       time: state.time, swayX: look.x, swayY: look.y
     }, dt)
   }
@@ -312,6 +315,8 @@ export async function createRenderer(canvas, quality, progress = (_done, _doing)
       group.rotation.y = p.yaw
       avatar.update({
         ...p, blow: shove, mapId, speed, fireAge: game.time - p.lastShot, reloadTime: GEAR[p.gun].reload,
+        // Clothes go by side, not spawn letter: on a hold night the strikers are team b.
+        side: sideName(p.team, view.team),
         // Through a scope a far player is a near one.
         range: camera.position.distanceTo(group.position) * camera.fov / baseFov,
         time: state.time, forward: -(Math.sin(p.yaw) * p.vx + Math.cos(p.yaw) * p.vz) / (speed || 1),

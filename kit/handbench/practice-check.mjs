@@ -25,6 +25,12 @@ try {
   page.setDefaultTimeout(600000)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  // a server has no graphics card: the hand model runs on the processor, and nothing is painted while it records
+  await page.addInitScript(() => {
+    const Real = window.Worker
+    window.Worker = class extends Real { constructor(url, o) { super(url, o?.name === 'hands-gpu' ? { ...o, name: 'hands' } : o) } }
+    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[name] = () => {}
+  })
   await page.goto(`http://127.0.0.1:${server.address().port}/hands.html?qa&quality=low`)
   await page.click('#camera')
   await page.waitForFunction(() => window.__HANDS__?.state.kind === 'camera')

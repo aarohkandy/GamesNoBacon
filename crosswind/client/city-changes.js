@@ -168,12 +168,12 @@ function makePuffs(scene, count = 48) {
     return { sprite, v: new THREE.Vector3(), age: 0, life: 0, size: 1, alpha: 1 }
   })
   let next = 0
-  function puff(x, y, z, n, color, size, spread, life = 2.4, alpha = .5) {
+  function puff(x, y, z, n, color, size, spread, life = 2.4, alpha = .5, rise = 0) {
     for (let i = 0; i < n; i++) {
       const p = puffs[next++ % count]
       const a = Math.random() * Math.PI * 2
       p.sprite.position.set(x + (Math.random() - .5) * spread, y + Math.random() * .3, z + (Math.random() - .5) * spread * .5)
-      p.v.set(Math.cos(a) * spread * .35, .15 + Math.random() * .35, Math.sin(a) * spread * .35)
+      p.v.set(Math.cos(a) * spread * .35, .15 + Math.random() * .35 + rise * (.7 + Math.random() * .6), Math.sin(a) * spread * .35)
       p.sprite.material.color.set(color)
       p.sprite.material.rotation = Math.random() * 6
       p.age = 0
@@ -481,16 +481,22 @@ function buildShop(scene, sparks, puffs, shop) {
     for (const [z, s] of [[z1, 1], [z0, -1]]) {
       for (const side of [-1, 1]) {
         frame.box(black, .2, 2.95, .22, cx + side * 1.13, 1.47, z + s * .15, 0, 0, side * .012)
-        for (let i = 0; i < 7; i++) {
-          const len = .16 + hash(i + side * 7 + s) * .34
-          frame.add(new THREE.ConeGeometry(.055, len, 4), black, cx + side * (1.04 - len / 2), .32 + i * .39 + hash(i) * .12, z + s * .17,
-            0, 0, side * (Math.PI / 2 + (hash(i + 3) - .5) * .9))
-        }
       }
       frame.box(black, 2.46, .26, .22, cx, 3, z + s * .15, 0, 0, .03)
-      for (let i = 0; i < 9; i++) {
-        const len = .15 + hash(i + 50 + s) * .45
-        frame.add(new THREE.ConeGeometry(.055, len, 4), black, cx - .9 + i * .22, 2.9 - len / 2, z + s * .16, Math.PI, 0, (hash(i + 9) - .5) * .5)
+      // What the fire left of the boards: a few stubs, no two alike, each split at the end.
+      for (let i = 0; i < 4; i++) {
+        const side = hash(i * 5 + s + 2) < .5 ? -1 : 1, len = .1 + hash(i + 17 + s) * .5, high = .06 + hash(i + 23) * .15
+        const y = .25 + i * .66 + hash(i * 3 + s) * .34, tilt = (hash(i + 3 + s) - .5) * .5
+        frame.box(black, len, high, .045, cx + side * (1.04 - len / 2), y, z + s * .17, 0, 0, tilt)
+        for (let k = 0; k < 2; k++) {
+          const sliver = .05 + hash(i * 7 + k + s) * .16
+          frame.box(black, sliver, high * (.18 + hash(i + k) * .2), .03, cx + side * (1.04 - len - sliver / 2 + .02),
+            y + (k - .5) * high * .66 - side * (len / 2) * Math.sin(tilt), z + s * .17, 0, 0, tilt + (hash(i + k + 31) - .5) * .5)
+        }
+      }
+      for (let i = 0; i < 5; i++) {
+        const len = .08 + hash(i + 50 + s) * .42, wide = .07 + hash(i + 61) * .13
+        frame.box(black, wide, len, .045, cx - .82 + i * .41 + (hash(i + s + 9) - .5) * .2, 2.9 - len / 2, z + s * .16, 0, 0, (hash(i + 9) - .5) * .4)
       }
     }
     const bent = () => {
@@ -558,7 +564,9 @@ function buildShop(scene, sparks, puffs, shop) {
       smokeAt -= dt
       if (smokeAt < 0) {
         smokeAt = .28
-        puffs.puff(cx, 2.6, z1 + .5, 1, 0x17130f, 2.2, 1.6, 3.4, .55)
+        // Thin brown-grey rags that climb and open out; stacked dark sprites read as a black ball.
+        puffs.puff(cx + (Math.random() - .5) * 1.4, 2.7 + Math.random() * 1.3, z1 + .45, 1, Math.random() < .4 ? 0x4a3d32 : 0x2c2723,
+          .7 + Math.random() * .8, .9, 3.8, .2, 2.4)
         sparks.burst(cx + (Math.random() - .5) * 2, 1 + Math.random(), z1 + .3, 4, 1.6, 2.2)
       }
     }

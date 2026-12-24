@@ -44,11 +44,10 @@ export function vantage(from, m, others, near = NEAR) {
 }
 
 // The windows of one place, in the order of the save's bits.
-const WINDOWS = [['Unhurt', 'Hit'], ['Gentle', 'Scared one'], ['Deft', 'No catch']]
-export const tally = bits => {
-  const n = WINDOWS.filter((_, i) => bits >> i & 1).length
-  return `${n} of 3 windows \u00b7 ` + WINDOWS.map((w, i) => w[bits >> i & 1 ? 0 : 1]).join(' \u00b7 ')
-}
+const WINDOWS = ['Unhurt', 'Gentle', 'Deft']
+export const tally = bits => `${WINDOWS.filter((_, i) => bits >> i & 1).length}/3 windows \u00b7 ` +
+  WINDOWS.map((w, i) => w + (bits >> i & 1 ? ' \u2713' : ' \u2717')).join(' \u00b7 ')
+
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const heading = (a, b) => Math.atan2(a.x - b.x, a.z - b.z)
 const count = list => Array.isArray(list) ? list.length : Number(list) || 0

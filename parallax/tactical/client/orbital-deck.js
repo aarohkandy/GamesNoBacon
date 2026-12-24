@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import * as cape from '../shared/cape.js'
 import * as ridge from '../shared/ridge.js'
 import { paintDeck } from './deck-paint.js'
-import { deckFields, wetMaterial } from './deck-surface.js'
+import { deckFields, wetMaterial, deckSoft } from './deck-surface.js'
+import { lampState } from './blackout-light.js'
 import { reflectionPass } from './deck-reflection.js'
 
 export function buildDeck(scene, quality='medium', mapId='cape') {
@@ -17,6 +18,7 @@ export function buildDeck(scene, quality='medium', mapId='cape') {
   const reflect=reflectionPass(scene,floor,uniforms)
   const update=(time,camera,renderer,currentQuality=quality)=>{
     uniforms.deckTime.value=time
+    deckSoft.value=lampState.place==='needle-lane'?0:1
     reflect(time,camera,renderer,currentQuality)
   }
   update.dispose=()=>{

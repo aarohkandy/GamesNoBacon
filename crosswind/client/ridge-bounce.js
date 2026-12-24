@@ -5,7 +5,8 @@ import { bakeGI } from './gi.js'
 import { alsoWait, materialsReady } from './materials.js'
 import { rooms } from './ridge-light.js'
 
-// scripts: m3 bake driver, see round2/leads/crosswind/frostline/bake.mjs
+// The saved probes are stale after any change to the lamps or the geometry. To bake
+// again, load the map with this file absent and save what window.__giSave() returns.
 const file = '/ridge/bounce.json'
 // The eye at dusk opens up to the sky; the probes are given the same allowance.
 const skyGain = 3

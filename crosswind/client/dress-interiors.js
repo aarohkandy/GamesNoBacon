@@ -1,8 +1,9 @@
 // The bar and the gallery as furnished rooms on the night of the tram strike.
 // Geometry goes into the city's material batches; scanned models are instanced.
 // Nothing here blocks movement: loose furniture stays against walls.
-import { rooms } from '../shared/storm.js'
+import * as THREE from 'three'
 import { turned, clockFace } from './city-fittings.js'
+import { ticketWindow } from './dress-station.js'
 import { placeProps } from './dress-kit.js'
 
 const brass = 0x8a7040, iron = 0x2b2a29, glassGreen = 0x2f5238, paleGlass = 0x93a89c
@@ -50,8 +51,8 @@ export function scars(f, art, w) {
   const side = rand() < .5 ? -1 : 1
   if (w > 1.5) {
     const u = side * (w / 2 - .44), y = 2.75 + rand() * .55
-    blot(f, u, y, .017, .3, .25, 0xd8cdb4, 'limewash', rand, 13)
-    blot(f, u - side * .02, y - .02, .019, .21, .17, 0x9a6650, 'masonry', rand, 13)
+    blot(f, u, y, .017, .27, .22, 0x9d937c, 'limewash', rand, 17)
+    blot(f, u - side * .02, y - .02, .019, .19, .15, 0x6c4a3b, 'masonry', rand, 17)
     let at = [u - side * .12, y + .1]
     for (let i = 0; i < 6; i++) {
       const next = [at[0] - side * (.05 + rand() * .11), Math.min(3.74, at[1] + (rand() - .25) * .2)]
@@ -62,7 +63,7 @@ export function scars(f, art, w) {
   const pu = -side * (w / 2 - .34), py = 1.25 + rand() * .7
   for (let i = 0; i < 7; i++) {
     const u = pu + (rand() - .5) * .42, y = py + (rand() - .5) * .34
-    blot(f, u, y, .019, .032, .03, 0xc9bda2, 'limewash', rand, 6)
+    blot(f, u, y, .019, .028, .026, 0x968c74, 'limewash', rand, 6)
     blot(f, u, y, .021, .015, .014, 0x17140f, 'iron', rand, 6)
   }
   if (w > 2.2) tornBill(f, art, side * (w / 2 - .4), 1.55, Math.floor(rand() * 6), rand)
@@ -186,7 +187,13 @@ export function photograph(f, art, u, y, tile, width = .62) {
   const pick = [6, 7, 14, 8, 9, 15, 10, 11][tile % 8]
   if (tile % 7 === 4) {
     // Taken down: clean limewash where it hung, and the nail.
-    f.plane(u, y, .016, width + .17, width * 1.5 + .17, 0xa9bba8, 'limewash')
+    // Only a shade cleaner than the wall round it, edged by the dust the frame held.
+    const w = width + .17, h = width * 1.5 + .17
+    f.plane(u, y, .016, w, h, 0x7b8d7c, 'limewash')
+    for (const s of [-1, 1]) {
+      f.plane(u, y + s * h / 2, .0165, w, .014, 0x48564a, 'limewash')
+      f.plane(u + s * w / 2, y, .0165, .01, h, 0x4f5e51, 'limewash')
+    }
     blot(f, u, y + width * .75 + .14, .02, .016, .016, 0x2b261f, 'iron', seeded(tile + 3), 6)
     return
   }
@@ -304,18 +311,31 @@ export function caseTop(f, b, art) {
   }
 }
 
-function floor(world, room, mat, size, tint, y) {
+// The bar's herringbone, dark toward the walls. rainstreet.js lays it in place of its own floor panel.
+export function barFloor(room, y, size = 2.6, tint = 0x8f7b69) {
   const nx = Math.ceil(room.w / .8), nz = Math.ceil(room.d / .8)
   const x0 = room.x - room.w / 2 + .02, z0 = room.z - room.d / 2 + .02
   const dx = (room.w - .04) / nx, dz = (room.d - .04) / nz
   const shade = (x, z) => (1 - .42 * (1 - smooth(Math.min(x - x0, x0 + room.w - x, z - z0, z0 + room.d - z), .3, 1.7)))
     * (1 + .11 * blotch(x * .7, z * .7))
+  const position = [], uv = [], colour = [], index = [], base = new THREE.Color(tint)
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    const a = x0 + i * dx, b = a + dx, c = z0 + j * dz, d = c + dz
-    world.quad(mat, tint, [a, y, d], [b, y, d], [b, y, c], [a, y, c],
-      [a / size, -d / size, b / size, -d / size, b / size, -c / size, a / size, -c / size],
-      [shade(a, d), shade(b, d), shade(b, c), shade(a, c)])
+    const a = x0 + i * dx, b = a + dx, c = z0 + j * dz, d = c + dz, at = position.length / 3
+    for (const [x, z] of [[a, d], [b, d], [b, c], [a, c]]) {
+      const k = shade(x, z)
+      position.push(x, y, z)
+      uv.push(x / size, -z / size)
+      colour.push(base.r * k, base.g * k, base.b * k)
+    }
+    index.push(at, at + 1, at + 2, at, at + 2, at + 3)
   }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3))
+  geometry.setIndex(index)
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 function plinth(f, h, size = .36) {
@@ -353,17 +373,33 @@ function strewn(world, art, x0, z0, x1, z1, y, n, seed) {
 // The station hall's tiling: odd tiles from later repairs, a few gone to the
 // mortar, grime up from the floor, and bills pasted over it for the strike.
 export function stationWall(f, art, w, clear) {
-  aged(f, w, .175, 2.645, .018, 0xc4dddb, 'tile')
+  // Glazed 15 cm tiling to 2.4 m (the colour bands are in the texture), then limewash gone brown.
+  f.plane(0, .39, .018, w, .18, 0xcfc8b8, 'glazed')
+  f.plane(0, 1.44, .018, w, 1.92, 0xffffff, 'glazed', null, [1, 1, .9, .9])
+  aged(f, w, 2.4, 3.72, .018, 0xb3a785, 'limewash')
+  f.relief(0, 1.043, .034, w, .03, .016, 0x4a2c1c, 'tile')
+  f.relief(0, 2.418, .038, w, .044, .02, 0x24422f, 'tile')
   const rand = seeded(Math.round(f.x * 23 + f.z * 41 + f.nx * 5))
-  for (let x = .2; x + .39 < w - .05; x += .39) for (let y = .22; y < 2.4; y += .19) {
-    const odd = rand(), u = x + .195 - w / 2
-    if (odd > .24) continue
-    if (odd > .018) f.plane(u, y + .095, .0205, .381, .181, [0xaebfba, 0xd6e3de, 0x9fb0a4, 0xc3c7b4][Math.floor(rand() * 4)], 'tile')
-    else blot(f, u + (rand() - .5) * .1, y + .095, .0285, .16, .09, 0x6d6354, 'concrete', rand, 9)
+  // Where tiles fell they were made good with cement; damp has run down from the ceiling.
+  for (let i = Math.floor(rand() * 2.6); i-- > 0;) {
+    blot(f, (rand() - .5) * (w - .5), .5 + rand() * 1.5, .0205 + i * .0006, .1 + rand() * .14, .08 + rand() * .12, 0x8b8576, 'concrete', rand, 9)
+  }
+  for (let i = 0, n = Math.max(1, Math.round(w / 1.8)); i < n; i++) {
+    const u = -w / 2 + (i + .5) * w / n
+    f.plane(u, 3.02, .0215, Math.min(w / n, 1.4), 1.36, 0xffffff, 'stain', art.grime.tiles[Math.floor(rand() * 7)])
+    f.plane(u, .62, .0216, w / n, .66, 0xffffff, 'stain', art.grime.tiles[8 + Math.floor(rand() * 4)])
+  }
+  // The booking window is let into the long stretch of the west wall.
+  if (f.nx === 1 && f.z < 9.5 && w > 3) {
+    ticketWindow(f)
+    tornBill(f, art, -w / 2 + .5, 1.5, 2, rand, .5)
+    return
   }
   if (!clear || w < 1.3) return
-  billWall(f, art, Math.min(w - .4, 2.4), (rand() - .5) * Math.max(0, w - 2.8), 1.62)
-  if (w > 2.6) tornBill(f, art, (rand() < .5 ? -1 : 1) * (w / 2 - .5), 1.45, Math.floor(rand() * 6), rand, .5)
+  const at = (rand() - .5) * Math.max(0, w - 2.8)
+  billWall(f, art, Math.min(w - .4, 2.4), at, 1.62)
+  // Newer sheets pasted over older ones, half torn away again.
+  for (let i = 0; i < 3; i++) tornBill(f, art, at + (rand() - .5) * Math.min(1.4, w - 1), 1.3 + rand() * .6, Math.floor(rand() * 6), rand, .38 + rand() * .16)
 }
 
 // A booking counter: brass window bars at one end, the day's papers still tied.
@@ -377,12 +413,14 @@ export function bookingCounter(f, b, art) {
     p.beam([u, y + (gap ? .2 : 0), 0], [u, y + .54, 0], i === 0 || i === 9 ? .02 : .007, brass, 'iron', 6)
   }
   for (const h of [.2, .42, .54]) p.beam([u0, y + h, 0], [u0 + .99, y + h, 0], h > .5 ? .022 : .01, brass, 'iron', 6)
-  // Bundles of the evening edition, still tied.
+  // Bundles of the evening edition, still tied: newsprint edges, a front page uppermost.
   let top = y
   for (let i = 0; i < 3; i++) {
-    p.relief(-len * .3 + (rand() - .5) * .04, top + .045, .16, .44, .085, .3, [0xb7ae98, 0xa89e86, 0xc1b8a3][i], 'tile', true)
-    p.beam([-len * .3, top + .091, -.142], [-len * .3, top + .091, .162], .006, 0x6a5232, 'cloth', 4)
-    top += .09
+    const q = p.child(-len * .3 + (rand() - .5) * .07, .02 + (rand() - .5) * .05, (rand() - .5) * .3)
+    for (let k = 0; k < 5; k++) q.relief((rand() - .5) * .016, top + .009 + k * .016, .15, .42, .0155, .29, [0x8b8371, 0x746d5e, 0x9a927f][(k + i) % 3], 'limewash', true)
+    q.horizontal(0, top + .0815, 0, .4, .28, 0xa9a28f, 'bill', true, art.dress.tiles[(i + 3) % 6])
+    for (const u of [-.09, .11]) q.beam([u, top + .085, -.146], [u, top + .085, .156], .004, 0x4a3b26, 'cloth', 4)
+    top += .082
   }
   for (let i = 0; i < 5; i++) paper(p, -len * .1 + rand() * .5, y + .002 + i * .0005, (rand() - .5) * .4, art, i % 5, rand() * 6.3)
   // A japanned cash box with its lid up, and the hand ticket punch.
@@ -420,13 +458,11 @@ export function stationFurnish(world, art) {
     world.child(cx, cz, rand() * 3.2).horizontal(0, .0892 + i * .00006, 0, .06, .032, [0xd9c58a, 0xc7a9a0, 0xd8d2bc][i % 3], 'tile')
   }
   placard(at(19.4, 16.42, Math.PI), art, 0, 13)
-  placard(at(9.08, 7.4, Math.PI / 2), art, .1, 12)
+  placard(at(9.08, 13.4, Math.PI / 2), art, .1, 12)
 }
 
 export function furnish(world, art, scene) {
-  const bar = rooms.find(r => r.id === 'bar')
   const at = (x, z, turn = 0) => world.child(x, z, turn)
-  floor(world, bar, 'parquet', 2.6, 0xb7a796, .0855)
 
   // Bar: two drinking tables under the coats, a stove, barrels behind the counter.
   for (const z of [19.25, 21.75]) tabletop(at(-9.46, z), art, .8)
@@ -535,6 +571,8 @@ export function furnish(world, art, scene) {
   placeProps(scene, 'metro', [
     ['painted_wooden_bench', 20.1, .085, 14.3, -Math.PI / 2],
     ['painted_wooden_bench', 10.1, .085, 5.9, 0],
+    ['painted_wooden_bench', 13.3, .085, 16.08, Math.PI],
+    ['painted_wooden_bench', 18.1, .085, 5.9, 0],
     ['vintage_suitcase', 20.2, .085, 15.6, Math.PI / 2 + .1],
     ['vintage_suitcase', 11.6, .085, 6.0, .2]
   ])

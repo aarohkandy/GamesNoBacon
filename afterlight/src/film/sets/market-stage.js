@@ -24,11 +24,14 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
   ])) stage.at(name, p, yaw, view);
   stage.at('line', [0, .05, -.9], 0, [.9, 1.1, 1.3], ['ferry-carts']);
 
+  stage.at('woman', [-.95, 1.5, -2.6]);
+  stage.at('train', [.95, 2.5, -3.72]);
+
   // ---------- the turnstiles: the sign, a chain and padlock ----------
-  card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 1.08, -3.3] });
+  card({ match: /^SIGN on the turnstiles:/, always: 'PULL BELL,\nGATES OPEN', text: () => 'PULL BELL,\nGATES OPEN', style: 'enamel', w: .62, h: .24, p: [.3, 2.08, -3.32] }); // above the heads of the queue
   stage.prop(b => {
-    b.add('iron', slab(.66, .28, .022), { p: [.3, 1.08, -3.315] });
-    for (const x of [.04, .56]) chain(b, [[x, 1.21, -3.32], [x, 1.32, -3.7]], .018);
+    b.add('iron', slab(.66, .28, .022), { p: [.3, 2.08, -3.335] });
+    for (const x of [.04, .56]) chain(b, [[x, 2.22, -3.34], [x, 2.5, -3.7]], .018);
     chain(b, [[-.82, .93, -3.42], [-.4, .74, -3.3], [.05, .84, -3.34], [.5, .7, -3.28], [.95, .82, -3.33], [1.34, .93, -3.44]], .036);
     b.add('brass', slab(.12, .11, .045, .02), { p: [.52, .63, -3.27] });
     b.add('iron', new T.TorusGeometry(.036, .011, 8, 20, PI), { p: [.52, .685, -3.27] });
@@ -264,10 +267,11 @@ export async function stageMarket(kit, group, stage, models, { hoistX }) {
     return mesh;
   };
   await Promise.all([
-    stage.person('girl', 'townsfolk_1', { p: [-1.62, 0, -2.62], yaw: .5, clip: 'crouch', size: .68, ids: ['rush'] }),
+    stage.person('girl', 'townsfolk_1', { p: [-1.62, -.38, -2.62], yaw: .5, clip: 'crouch', size: .68, ids: ['rush'] }), // the crouch stands on its toes .38 up
     stage.person('porter', 'townsfolk_3', { p: [.95, 0, -1.55], yaw: -.45, clip: 'docs_hold', ids: ['spire-salt'] }),
     stage.person('trader', 'townsfolk_2', { p: [-1.3, 0, -1.45], yaw: .55, clip: 'docs_hold', ids: ['spire-aprons'], holding: sheet(.19), grip: { pos: [.06, .03, 0], type: 'flat' } }),
   ]);
+  stage.at('girl', [-1.62, .62, -2.62], .5);
   // the porter's broom and Sil's sweeping need something to lean on
   stage.show(stage.prop(b => {
     rod(b, 'timber', [0, .25, 0], [.06, 1.45, -.2], .018);

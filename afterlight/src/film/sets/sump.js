@@ -396,11 +396,11 @@ export default async function sump(kit) {
     write: stage.write,
     choose: staged.choose,
     clock: staged.setClock,
-    tick(t, dt = .016) {
+    tick(t, dt = .016, camera) {
       wheel.rotation.z = -t * .24 - .015 * Math.sin(t * 2.3);
       needle.rotation.z = -.9 + .05 * Math.sin(t * 1.3) + .018 * Math.sin(t * 8.1);
       staged.tick(t, needle);
-      stage.tick(dt);
+      stage.tick(dt, camera);
     },
     anchors: stage.merge({
       mara: { p: [.65, 0, .15], yaw: -PI / 2 },

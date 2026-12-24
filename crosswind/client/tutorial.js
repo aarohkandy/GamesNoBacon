@@ -1,13 +1,17 @@
 // Match 1 teaches by doing: one enamel plate at a time, cleared by the act itself.
 // The step index lives in the campaign save, so each plate is shown once.
+import { RULES } from '../shared/game.js'
+import { keyName } from './input.js'
+
+const kbd = action => '<kbd>' + keyName(action) + '</kbd>'
 const STEPS = [
-  { id: 'buy', text: 'Press <kbd>B</kbd> and buy the armour waistcoat.' },
+  { id: 'buy', text: () => 'Press ' + kbd('stores') + ' and buy the armour waistcoat.' },
   { id: 'stop', text: 'Stop walking before you shoot.' },
   { id: 'head', text: 'Aim for the cap: a head hit does far more harm than the body.' },
   { id: 'pull', text: 'The gun climbs. Pull the mouse down as you fire.' },
-  { id: 'wire', text: 'The marked plates are the sites. Hold <kbd>E</kbd> on one to plant the strike wire.' },
-  { id: 'guard', text: 'It is in. Now hold the site: they need ten seconds to cut it.' },
-  { id: 'tram', text: 'Hold <kbd>E</kbd> at the tram box in the middle lane.' },
+  { id: 'wire', text: () => 'The brass plates marked A and B are the sites. Hold ' + kbd('use') + ' on one to set the strike wire.' },
+  { id: 'guard', text: 'It is in. Now hold the site: they need ' + RULES.unlink + ' seconds to cut it.' },
+  { id: 'tram', text: () => 'Hold ' + kbd('use') + ' at the tram box in the middle lane.' },
   { id: 'stay', text: 'It will stay there.' }
 ]
 
@@ -58,6 +62,6 @@ export function createTutorial() {
     const visible = current.id === 'buy' ? state.phase === 'buy'
       : current.id === 'guard' ? state.phase === 'live' && !!state.device && me.alive
       : current.id === 'stay' || (me.alive && state.phase === 'live')
-    return { step, text: visible ? current.text : null }
+    return { step, text: visible ? typeof current.text === 'function' ? current.text() : current.text : null }
   }
 }

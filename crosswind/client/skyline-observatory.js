@@ -47,19 +47,82 @@ function dome(f, low) {
   }
 }
 
+// Rock-faced stone to shoulder height: no two blocks the same size, tone or projection.
+function rustication(base) {
+  let seed = 31
+  const rand = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  for (let row = 0; row < 4; ++row) {
+    for (let u = -18.6; u < 18.55;) {
+      const w = Math.min(.9+rand()*.9, 18.6-u), tint = [0x8a8376,0x6f695e,0x948b7b,0x7a7265,0x615c54][Math.floor(rand()*5)]
+      // The doorway stays clear.
+      if (Math.abs(u+w/2) > 1.5) {
+        // Only the face and the weathered top of each block can be seen.
+        const l = u+.018, r = u+w-.018, foot = .02+row*.46, head = foot+.42, out = .2+rand()*.14
+        const shade = row < 1 ? 0x55514a : tint
+        base.quad('trim',shade,base.pt(l,foot,out),base.pt(r,foot,out),base.pt(r,head,out),base.pt(l,head,out))
+        base.quad('trim',shade,base.pt(l,head,out),base.pt(r,head,out),base.pt(r,head+.02,.02),base.pt(l,head+.02,.02))
+      }
+      u += w
+    }
+  }
+  base.relief(0,1.98,.4,37.3,.16,.42,0x9a9384,'trim')
+}
+
+// A plank door a person could walk through, under a stone arch, with a lamp on each side of it.
+function doorway(base) {
+  lancet(base,0,3.62,2.1,3.4,false,3,true)
+  base.plane(0,1.68,.06,2.2,3.36,0x1d1813,'trim')
+  for (let k = 0; k < 8; ++k) {
+    const u = -.875+k*.25
+    base.relief(u,1.62,.1+(k%3)*.008,.232,3.02,.07,[0x4a3626,0x3f2e21,0x55402d][(k*5)%3],'trim')
+  }
+  for (const y of [.62,1.9,2.9]) base.relief(0,y,.13,1.98,.09,.04,iron,'bronze')
+  for (const u of [-.09,.09]) base.relief(u,1.24,.17,.05,.22,.06,brass,'bronze')
+  for (const s of [-1,1]) {
+    base.relief(s*1.18,1.66,.42,.34,3.32,.44,0x8e8678,'trim')
+    base.relief(s*1.18,.3,.48,.44,.6,.5,0x6f695e,'trim')
+    base.beam([s*1.55,2.62,.2],[s*1.55,3.02,.62],.028,iron,'bronze')
+    base.relief(s*1.55,3.12,.74,.2,.27,.22,0xffb86a,'lit',true)
+    base.plane(s*1.55,3.3,.8,.3,.09,iron,'bronze')
+  }
+  base.relief(0,3.46,.52,2.9,.3,.56,0x9a9384,'trim')
+  for (let step = 0; step < 2; ++step) base.relief(0,.08+(1-step)*.15,.58+step*.3,2.5+step*.34,.16,.62+step*.3,0x716b60,'trim')
+}
+
 function conservatory(frame, low) {
   const f = frame(0,38.55,0,-1)
-  f.relief(0,3.98,-.61,37.18,7.96,14.7,0xc8bdad,'plaster',true)
+  f.relief(0,3.98,-.61,37.18,7.96,14.7,0x97806e,'brick',true)
   for (const y of [.82,3.23,7.71]) {
     f.relief(0,y,-.186,37.42,.31,15.23,flint,'trim',true)
     f.relief(0,y-.246,-.21,37.34,.16,15.18,iron,'bronze',true)
   }
   const base = f.child(0,-.6)
+  if (low) base.relief(0,1,.3,37.3,1.96,.34,0x7a7265,'trim')
+  else rustication(base)
   for (let i = -6; i <= 6; ++i) {
     const x = i*2.79
-    lancet(base,x,.96,2.02,6.37,i%4!==0,4,low)
-    base.relief(x+1.37,4.12,.335,.38,6.79,.38,flint,'trim')
-    base.relief(x+1.37,7.16,.418,.676,.46,.58,0x9e9a88,'trim')
+    if (i) {
+      // Three rooms have someone still in them; the rest are dark leaded glass.
+      const lit = i === -4 || i === -1 || i === 3
+      lancet(base,x,2.02,1.72,5.31,lit,3,low)
+      if (lit) {
+        base.plane(x,4.9+(i&1)*.5,.101,1.56,1.5-(i&1)*.7,0x4d3f2e,'trim')
+        base.plane(x+(i<0?.3:-.36),2.62,.103,.62,1.18,0x2c241c,'trim')
+      }
+    } else doorway(base)
+    // Stepped buttresses with weathered caps.
+    const at = x+1.4
+    base.relief(at,1.9,.74,.6,3.8,.76,0x8b8477,'trim')
+    base.relief(at,5.25,.48,.46,2.9,.5,0x7e786c,'trim')
+    for (const [y,v,w,h] of [[3.8,.78,.72,.2],[6.7,.54,.62,.18]]) {
+      base.quad('trim',0x676157,base.pt(at-w/2,y,v),base.pt(at+w/2,y,v),base.pt(at+w/2-.08,y+h*2.2,.06),base.pt(at-w/2+.08,y+h*2.2,.06))
+      base.plane(at,y-h/2,v+.02,w+.06,h,0x9a9384,'trim')
+    }
+    if (i%4 === 2) {
+      // Iron downpipe and its hopper head.
+      base.beam([at-.52,7.5,.14],[at-.52,.3,.14],.07,iron,'bronze')
+      base.relief(at-.52,7.56,.27,.36,.3,.27,iron,'bronze',true)
+    }
   }
   for (const s of [-1,1]) {
     const wing = f.child(s*12.32,0)

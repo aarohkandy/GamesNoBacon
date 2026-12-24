@@ -1,6 +1,6 @@
 import { mapId, activateMap } from '../shared/arena.js'
 import { GEAR } from '../shared/gear.js'
-import { eyeHeight, visible } from '../shared/physics.js'
+import { eyeHeight, visible, clearPath } from '../shared/physics.js'
 import { radioLine } from '../shared/bots.js'
 import { predictMotion } from './prediction.js'
 import { createUI, sideName, objectiveMarks, locationName, DOWNED } from './ui.js'
@@ -230,7 +230,30 @@ function listener(state) {
   if (!player.alive && since < FALL + DOWNED) return deathView(since)
   // Use the camera's current yaw even between look updates from the server.
   if (player.alive) return { ...player, yaw: input.sample().yaw }
-  return state.players.find(p => p.id === watched && p.alive && p.team === player.team) || player
+  const mate = state.players.find(p => p.id === watched && p.alive && p.team === player.team)
+  if (mate) return mate
+  // Nobody left to stand behind: the round is decided at the wire, so look at that.
+  const device = state.device ?? (state.phase === 'end' ? post?.device : null)
+  return device && !state.players.some(p => p.team === player.team && p.alive) ? wireWatch(device) : player
+}
+
+// Where the eye stands to watch a wire: raised, a few paces off, on the side he fell if it can be.
+let post = null
+function wireWatch(device) {
+  if (post?.device.x !== device.x || post.device.z !== device.z) {
+    const y = device.y ?? 0, from = Math.atan2(player.x - device.x, player.z - device.z)
+    const spot = [5, 3.5, 2.2].flatMap(far => [0, .8, -.8, 1.6, -1.6, 2.4, -2.4, Math.PI].map(turn =>
+      ({ x: device.x + Math.sin(from + turn) * far, z: device.z + Math.cos(from + turn) * far })))
+      .find(s => clearPath(s.x, s.z, s.x, s.z, .3) && visible(s.x, s.z, device.x, device.z, y + 2.3, y + .6))
+      ?? { x: device.x, z: device.z + 2.2 }
+    post = { device, eye: {
+      id: -1, alive: false, crouch: false, grounded: true, x: spot.x, y: y + .75, z: spot.z,
+      yaw: Math.atan2(spot.x - device.x, spot.z - device.z),
+      pitch: -Math.atan2(1.7, Math.hypot(spot.x - device.x, spot.z - device.z)),
+      vx: 0, vz: 0, aim: false, bloom: 0, burst: 0
+    } }
+  }
+  return { ...player, ...post.eye }
 }
 
 function pulse() {
@@ -263,7 +286,7 @@ function remember(e) {
     const victim = game.players.find(p => p.id === e.id), killer = who(e.by)
     if (e.id === myId) story.me = `${killer ? killer + ' shot you' : 'You were shot'} at ${locationName(player)}`
     else if (victim?.x != null) story.last = `${victim.name} fell${killer ? ' to ' + (killer === 'You' ? 'you' : killer) : ''} at ${locationName(victim)}`
-  } else if (e.type === 'result' && e.winner === 'a' && story.set && !story.end) story.end = 'The wire got through'
+  } else if (e.type === 'result' && e.reason === 'Uplink complete' && story.set) story.end = 'The wire got through'
   ui.recap([story.set, story.me ?? (story.set ? null : story.last), story.end].filter(Boolean))
 }
 
@@ -360,6 +383,7 @@ function snapshot(state) {
     ui.recap([])
     audio.duck(false)
     death = null
+    post = null
   }
   if (oldMe?.alive && !player.alive) {
     const { yaw, pitch } = input.sample()

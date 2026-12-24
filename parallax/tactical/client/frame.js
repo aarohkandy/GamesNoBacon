@@ -164,7 +164,7 @@ const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
 
 export function createFrame(renderer, options = {}) {
-  const opt = { scale: 'auto', target: 12, sharpness: .75, fx: true, bias: -.5, ...options }
+  const opt = /** @type {any} */ ({ scale: 'auto', target: 12, sharpness: .75, fx: true, bias: -.5, ...options })
   sharpTextures(opt.bias)
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))

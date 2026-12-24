@@ -47,7 +47,8 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       const scene = new THREE.Scene()
       const group = buildArena(scene, quality)
       assert.equal(group.parent, scene)
-      assert.equal(group.children.length, 12)
+      // One batch a surface and one for the glass: the draw calls stay flat however much is built.
+      assert.equal(group.children.length, 19)
       let triangles = 0
       for (const mesh of group.children) {
         const geo = mesh.geometry
@@ -98,7 +99,7 @@ test('Cape Solis meshes are finite, batched, and less dense on low quality', () 
       assert.ok(Math.abs(lettering.point.z - 11.162) < .01, 'the MERCADO sign must stay on the raised arch')
     }
     assert.ok(counts[0] < counts[1])
-    assert.ok(counts[1] < 100000)
+    assert.ok(counts[1] < 250000)
   } finally {
     if (previous === undefined) delete globalThis.document
     else globalThis.document = previous

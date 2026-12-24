@@ -112,12 +112,15 @@ export function lodgeGlass(atlas) {
     fog:true,
     vertexShader:`
       #include <fog_pars_vertex>
+      attribute vec3 color;
+      varying vec3 odds;
       varying vec2 pane;
       varying vec3 surface;
       varying vec3 toEye;
       void main(){
         vec4 mvPosition = modelViewMatrix * vec4(position,1.);
         pane = uv;
+        odds = color;
         surface = mat3(modelMatrix) * normal;
         toEye = cameraPosition - (modelMatrix * vec4(position,1.)).xyz;
         gl_Position = projectionMatrix * mvPosition;
@@ -129,6 +132,13 @@ export function lodgeGlass(atlas) {
       varying vec2 pane;
       varying vec3 surface;
       varying vec3 toEye;
+      varying vec3 odds;
+      float frostHash(vec2 q) { return fract(sin(dot(q, vec2(41.3, 289.1))) * 4371.7); }
+      float frostGrain(vec2 q) {
+        vec2 i = floor(q), f = fract(q);
+        f = f * f * (3. - 2. * f);
+        return mix(mix(frostHash(i), frostHash(i + vec2(1, 0)), f.x), mix(frostHash(i + vec2(0, 1)), frostHash(i + 1.), f.x), f.y);
+      }
       uniform sampler2D sheet;
       uniform vec3 sunPosition;
       void main(){
@@ -152,9 +162,30 @@ export function lodgeGlass(atlas) {
         ambient = mix(vec3(.22,.29,.4),ambient,smoothstep(-.31,-.08,ray.y));
         float gleam=pow(max(0.,dot(ray,normalize(sunPosition))),235.);
         float fresnel=.1+.62*pow(1.-facing,3.);
+        // Colours arrive linear and crowd towards dark: spread them out again.
+        vec3 lot = pow(odds, vec3(.45));
+        // A window looking out from inside the hall has no curtain across the dusk.
+        bool outlook = pane.x < .25 && pane.y > .125 && pane.y < .25;
+        if (!outlook) {
+          // Some rooms burn low; some have only a lamp at one side.
+          interior *= mix(.28, 1.12, smoothstep(.1, .85, lot.g)) * mix(1., .45 + .55 * smoothstep(1., .1, abs(local.x - lot.b)), step(.5, lot.r));
+          vec3 cloth = lot.b < .33 ? vec3(.2,.05,.035) : lot.b < .66 ? vec3(.09,.11,.06) : vec3(.34,.27,.17);
+          float fold = .72 + .28 * sin(local.x * 95. + sin(local.y * 6.) * 1.5);
+          float left = step(local.x, max(0., lot.r - .42) * .75 * (.75 + .25 * local.y));
+          float right = step(1. - local.x, max(0., lot.g - .5) * .8 * (.75 + .25 * local.y));
+          interior = mix(interior, cloth * fold * (.35 + interior.r), max(left, right));
+          // A linen blind pulled part of the way down.
+          float blind = step(1. - max(0., lot.b - .55) * 1.6, local.y);
+          interior = mix(interior, interior * vec3(.55,.42,.27) + vec3(.02), blind);
+        }
         vec2 edge=min(local,1.-local);
         float rim = smoothstep(0.,.074,min(edge.x,edge.y));
         vec3 light=mix(interior*1.3,ambient,fresnel)+vec3(1.,.69,.41)*gleam;
+        // Frost climbs from the sill and the corners, and the rest is not quite clean.
+        float grain = frostGrain(local * 9. + lot.xy * 31.) * .6 + frostGrain(local * 31.) * .4;
+        float creep = (1. - smoothstep(0., .34, min(edge.x, edge.y * 1.4) + local.y * .22 - .05)) + (grain - .5) * .9;
+        light = mix(light, vec3(.16,.21,.3) + interior * .25, smoothstep(.35, .95, creep) * .8);
+        light *= .86 + .22 * frostGrain(local * vec2(3., 1.2) + lot.yz * 17.);
         gl_FragColor=vec4(light*(.65+.35*rim),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

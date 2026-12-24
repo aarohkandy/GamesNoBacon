@@ -3,7 +3,7 @@
 import { bounds, boxes, nav, sites, spawns, tramShift } from './arena.js'
 import { clearPath, visible } from './physics.js'
 import { CHANGES, changed, inZone, holdAt } from './changes.js'
-import { RULES, say } from './game.js'
+import { RULES, leader, say } from './game.js'
 import { GEAR, recoil } from './gear.js'
 import { PANELS, TRAM_DISTANCE, tramControl } from './tram.js'
 
@@ -26,6 +26,8 @@ function tuned(game, key, fallback) {
   return v[i - 1] + (v[i] - v[i - 1]) * (level - at[i - 1]) / (at[i] - at[i - 1])
 }
 
+// A night can have one site only.
+const spots = game => game.site ? sites.filter(s => s.id === game.site) : sites
 const names = ['Rookie', 'Cadet', 'Patrol', 'Scout', 'Regular', 'Specialist', 'Veteran', 'Elite', 'Ace', 'Tempest']
 // Small changes to individual ability compound across a five-player side.
 // Levels 1-3 are slow and loose so a new player wins early; 7 and up are hard.
@@ -203,7 +205,7 @@ function squadFor(game, p) {
     plan = (plan + Math.imul(rematch, 0x9e3779b9)) >>> 0
     state = {
       round: game.round, rematch, start: game.time, nav, minds: new WeakMap(), plan,
-      a: { rotation: (plan >>> 2) % 5, main: sites[plan % sites.length], switchRoll: (plan >>> 13) % 100, changeRoll: (plan >>> 5) % 100 },
+      a: { rotation: (plan >>> 2) % 5, main: spots(game)[plan % spots(game).length], switchRoll: (plan >>> 13) % 100, changeRoll: (plan >>> 5) % 100 },
       b: { rotation: (plan >>> 8) % 5, switchRoll: (plan >>> 20) % 100, changeRoll: (plan >>> 25) % 100 },
     }
     matches.set(game, state)
@@ -279,7 +281,7 @@ function perceive(game, p, b, radio, skill) {
   let best = null, bestScore = Infinity
   const sourceY = eye(p)
   for (const foe of game.players) {
-    if (foe.team === p.team || !foe.alive) continue
+    if (foe.team === p.team || !foe.alive || foe.id === game.leaving?.id) continue
     const d = dist(p, foe)
     const previous = b.memory.get(foe.id)
     const recent = previous && now - previous.time < .55
@@ -447,7 +449,7 @@ function wantsTram(p, radio, skill) {
 // obstruct the Gallery approach. Leave human operators and allies on the
 // track alone, and abandon the diversion when contact or an uplink takes priority.
 function choosePanel(game, p, b, radio, skill, elapsed) {
-  if (!game.tram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
+  if (!game.tram || game.lastTram || game.tram.activatedBy != null || game.tram.moving || tramShift ||
       game.device || (b.called && !p.interact) || elapsed < 2.7 || elapsed > 14 || game.remaining < 24 ||
       b.focus || p.hp < 35 || !p.ammo || p.reload > 0 || game.time - p.lastHurt < 2 ||
       (b.contact && game.time - b.contact.time < 1.6) ||
@@ -487,6 +489,10 @@ function chooseChange(game, p, b, radio, skill, elapsed) {
       const under = [b.sound, radio.report].some(r => r && now - r.time < 1.5 && inZone(c.zone, r))
       if (under && !game.players.some(q => q.alive && q.team === p.team && inZone(c.zone, q)) && sees()) return c
     }
+    if (game.lamps && c.kind === 'dark') continue
+    // The fund is behind this door: whoever reaches it from round two on breaks it, whatever else is planned.
+    const prize = fetches(game, p, c)
+    if (prize && d <= 18 && !radio.claim && sees()) radio.claim = { id: c.id, by: p.id, until: now + 6 }
     if (radio.claim && now < radio.claim.until) {
       if (radio.claim.by === p.id && radio.claim.id === c.id && sees()) return c
       continue
@@ -520,6 +526,25 @@ function work(p, b, skill, change, u, dt, now) {
     b.pause = now + .42
   }
   return true
+}
+
+// The strike fund is still locked up and this side may break its door this round.
+const fetches = (game, p, c) => !!game.fund && c.id === 'bond' && !!game.foeTeam && p.team !== game.foeTeam &&
+  game.round > 1 && !changed(game.city?.mask ?? 0, game.map, c.id) && !spent(game, p.team)
+
+// Night one: the others stay with the man in the seat, cover him, and leave the wire to him.
+function following(game, p) {
+  const lead = game.escort ? leader(game) : null
+  return lead?.alive && lead !== p && lead.team === p.team ? lead : null
+}
+const STATIONS = [[-2.4, 1.4], [2.4, 1.4], [-3.4, -1.8], [3.4, -1.8], [0, 3.2]]
+function station(game, b, lead) {
+  const site = spots(game).find(s => dist(lead, s) < s.r + 5)
+  if (site) return holdPosition(site, b.slot, true)
+  if (b.goal && dist(b.goal, lead) < 6 && open(lead, b.goal)) return b.goal
+  const [dx, dz] = STATIONS[b.slot]
+  const at = nearestTo(navigation().nodes, { x: lead.x + dx, z: lead.z + dz })
+  return open(lead, at) ? at : point(lead)
 }
 
 // How far a bot is from its own start towards the enemy's, 0 to 1.
@@ -600,7 +625,8 @@ function refuge(p, device) {
 function deadlineTarget(game, p, called, saving) {
   const remaining = game.device?.remaining ?? game.remaining
   if ((p.team === 'b') !== !!game.device || remaining > 20) return null
-  const target = game.device || nearestTo(sites, p)
+  if (p.team === 'a' && following(game, p)) return null
+  const target = game.device || nearestTo(spots(game), p)
   if (p.team === 'b' && remaining < RULES.unlink * (1 - (p.interact || 0)) + Math.max(0, dist(p, target) - 2.3) / 5.8) return null
   if (p.team === 'b' && saving) return null
   // Budget for the hold, a run at slightly below top speed and time to brake.
@@ -624,9 +650,18 @@ function decide(game, p, b, radio, skill, elapsed) {
     if (r.save) return b.refuge ??= refuge(p, game.device)
     if (!r.go && r.rally) return r.rally
   }
+  const lead = !game.device && following(game, p)
+  if (lead) return station(game, b, lead)
+  // The boat's horn: everyone still on the street goes in at once.
+  if (game.horned && !game.device && p.team === 'a') return b.called || radio.main
+  const errand = game.fund && !game.device && elapsed < 40 && CHANGES[game.map].find(c => fetches(game, p, c))
+  if (errand && allies.find(q => q.bot && q !== leader(game)) === p) {
+    const t = errand.trigger.shoot
+    return nearAnchor(t.x - .8, t.z + 3)
+  }
   const helping = allies.find(q => !q.bot && onObjective(game, q))
   if (helping && !game.device) {
-    radio.deploy = { site: nearestTo(sites, helping), time: now, by: helping.id }
+    radio.deploy = { site: nearestTo(spots(game), helping), time: now, by: helping.id }
   }
   if (!b.focus && b.role === 'support' && !helping && game.remaining > 12) {
     const injured = allies.find(q => q !== p && now - q.lastHurt > skill.scan &&
@@ -664,11 +699,12 @@ function decide(game, p, b, radio, skill, elapsed) {
     return b.post
   }
   if (p.team === 'b') {
-    let assigned = sites[(b.slot + (game.round % 2)) % sites.length]
+    const places = spots(game)
+    let assigned = places[(b.slot + (game.round % 2)) % places.length]
     if (b.called) {
       const bots = allies.filter(q => q.bot)
       const spotter = bots.find(q => (q.index + radio.rotation) % 5 === 4) || bots.at(-1)
-      assigned = bots.length > 1 && spotter === p ? sites.find(s => s !== b.called) : b.called
+      assigned = bots.length > 1 && spotter === p ? places.find(s => s !== b.called) ?? b.called : b.called
     }
     const last = b.contact && now - b.contact.time < skill.memory ? b.contact : help ? report : null
     if (last && dist(p, last) > 4 && (b.slot >= tuned(game, 'hold', 2) || dist(last, assigned) < 15 || allies.length < 3)) return last
@@ -677,8 +713,9 @@ function decide(game, p, b, radio, skill, elapsed) {
       return holdPosition(assigned, b.slot, false, tuned(game, 'deep', 1))
     }
     if (b.role === 'scout' && elapsed < 17) return lane(.64)
-    if (allies.length === 1 && elapsed > 25) return holdPosition(sites[Math.floor(elapsed / 12) % 2], 0, false)
-    const post = holdPosition(assigned, Math.floor(b.slot / 2), false, tuned(game, 'deep', 1))
+    if (allies.length === 1 && elapsed > 25) return holdPosition(places[Math.floor(elapsed / 12) % places.length], 0, false)
+    // Two to a post across two sites; one each when there is only one.
+    const post = holdPosition(assigned, places.length > 1 ? Math.floor(b.slot / 2) : b.slot, false, tuned(game, 'deep', 1))
     return skill.accuracy > .25 ? coverPost(post, spawns.a[0]) : post
   }
 
@@ -686,7 +723,7 @@ function decide(game, p, b, radio, skill, elapsed) {
   radio.peak = Math.max(radio.peak ?? 0, allies.length)
   if (!radio.rotated && radio.peak >= 4 && allies.length <= 3 && elapsed > 18 && radio.switchRoll < skill.teamwork * 50) {
     radio.rotated = true
-    radio.main = sites.find(s => s !== radio.main)
+    radio.main = spots(game).find(s => s !== radio.main) ?? radio.main
   }
   const main = b.called || radio.main
   // The outer pair advances along the quay, two use the centre and one
@@ -694,7 +731,7 @@ function decide(game, p, b, radio, skill, elapsed) {
   const regroup = radio.deploy && now - radio.deploy.time < 6 &&
     (!b.called || radio.deploy.site === b.called || allies.some(q => q.id === radio.deploy.by && onObjective(game, q)))
   const site = regroup ? radio.deploy.site :
-    (b.role === 'scout' && allies.length > 2 && elapsed < tuned(game, 'lurk', 16) ? sites.find(s => s !== main) : main)
+    (b.role === 'scout' && allies.length > 2 && elapsed < tuned(game, 'lurk', 16) ? spots(game).find(s => s !== main) ?? main : main)
   if (site === b.called) acknowledge(game, p, b)
   if (!regroup && elapsed < 14 && game.remaining > 16) {
     const entry = entryRoute(b.role, site)
@@ -703,11 +740,13 @@ function decide(game, p, b, radio, skill, elapsed) {
   }
   // Stage at the last waypoint so the push goes in together.
   const wait = skill.push * tuned(game, 'push', 1)
-  if (!regroup && !b.called && !radio.go && allies.length > 1 && elapsed < wait && game.remaining > 30) {
+  // With a tide to wait for, the hired men hold at their last corner until the horn.
+  const early = game.horn ? !game.horned : !radio.go && allies.length > 1 && elapsed < wait && game.remaining > 30
+  if (!regroup && !b.called && early) {
     const stage = entryRoute(b.role, site).at(-1)
     radio.staged ??= new Set()
     if (dist(p, stage) < 3 || burning(stage)) radio.staged.add(p.id)
-    radio.go = elapsed > wait / 2 && allies.every(q => !q.bot || q === p || radio.staged.has(q.id))
+    radio.go = !game.horn && elapsed > wait / 2 && allies.every(q => !q.bot || q === p || radio.staged.has(q.id))
     if (!radio.go && !burning(stage)) return stage
   }
   if (regroup && radio.deploy.by !== p.id && dist(p, site) < 8 &&
@@ -717,8 +756,9 @@ function decide(game, p, b, radio, skill, elapsed) {
 }
 
 function operate(game, p, b, radio) {
+  if (p.team === 'a' && !game.device && following(game, p)) return false
   const site = p.team === 'a'
-    ? !game.device && sites.find(s => dist(p, s) < s.r - .25)
+    ? !game.device && spots(game).find(s => dist(p, s) < s.r - .25)
     : game.device && dist(p, game.device) < 2.28 &&
       visible(p.x, p.z, game.device.x, game.device.z, eye(p), .44) && game.device
   // Clear the guns off the wire before kneeling at it, while there is still time to.
@@ -952,9 +992,29 @@ export const botMoving = (game, p) => !!matches.get(game)?.minds.get(p)?.moving
 // Standing with no fight and short of where it means to be, or with nowhere to be.
 export function botIdle(game, p) {
   const b = matches.get(game)?.minds.get(p)
-  if (!b || b.focus) return null
+  if (!b || b.focus || b.waiting) return null
   return !b.goal ? 'nogoal' : dist(p, b.goal) > 1.2 ? 'short' : null
 }
+
+// Gun down, straight back the way he came.
+function walkHome(game, p, b, u, dt) {
+  const waypoint = nextStep(b, p, game.time, spawns[p.team][0])
+  b.goal = spawns[p.team][0]
+  b.focus = null
+  b.moving = !!waypoint
+  if (!waypoint) return u
+  const turn = BOT_LEVELS[4].turn * dt
+  u.yaw = p.yaw + clamp(angle(heading(p, waypoint) - p.yaw), -turn, turn)
+  u.pitch = p.pitch + clamp(-.3 - p.pitch, -turn, turn)
+  const d = Math.max(.01, dist(p, waypoint)), dx = (waypoint.x - p.x) / d, dz = (waypoint.z - p.z) / d
+  u.forward = -Math.sin(u.yaw) * dx - Math.cos(u.yaw) * dz
+  u.strafe = Math.cos(u.yaw) * dx - Math.sin(u.yaw) * dz
+  u.walk = true
+  return u
+}
+
+// The avenue while the lamps are up or about to be: nobody wants to be standing in it.
+const litGround = game => game.city?.lamps?.soon ? CHANGES[game.map].find(c => c.kind === 'dark')?.zone : null
 
 export function botInput(game, p, dt) {
   const u = {
@@ -979,6 +1039,17 @@ export function botInput(game, p, dt) {
     b.think = b.retryAt = 0
   }
   if (layout === 1 && leaveTrack(p, u)) return u
+  b.waiting = false
+  if (game.leaving) {
+    if (game.leaving.id === p.id) return walkHome(game, p, b, u, dt)
+    // Nobody shoots him for him: that is the player's to decide.
+    if (b.focus?.id === game.leaving.id) b.focus = null
+    if (b.contact?.id === game.leaving.id) b.contact = null
+  }
+  if (game.horned && !b.horned) {
+    b.horned = true
+    b.think = 0
+  }
   hearTrade(game, p, b, skill)
   if (now >= b.scan) perceive(game, p, b, radio, skill)
   if (p.team === 'a' && game.device && dist(p, game.device) < 45 &&
@@ -1045,11 +1116,25 @@ export function botInput(game, p, dt) {
   // The wire is being cut and this post cannot see it: go and look.
   if (b.cutAt && now - b.cutAt < .5 && !b.focus && game.device &&
       !visible(p.x, p.z, game.device.x, game.device.z, eye(p), .44)) b.goal = point(game.device)
-  const waypoint = nextStep(b, p, now, b.goal)
+  // Lamps: get off the avenue if caught on it, otherwise wait at its edge for the dark.
+  const lit = !urgent && !b.focus && !(game.device && p.team === 'b') && litGround(game)
+  if (lit && inZone(lit, p)) {
+    b.shelter ??= nearestTo(navigation().anchors.filter(n => !inZone(lit, n)), p)
+    b.goal = b.shelter
+  } else b.shelter = null
+  let waypoint = nextStep(b, p, now, b.goal)
+  if (lit && waypoint && !inZone(lit, p)) {
+    const step = Math.min(1, 1.5 / Math.max(.01, dist(p, waypoint)))
+    if (inZone(lit, { x: p.x + (waypoint.x - p.x) * step, z: p.z + (waypoint.z - p.z) * step })) {
+      waypoint = null
+      b.waiting = true
+    }
+  }
   aim(game, p, b, skill, waypoint, u, dt)
   steer(game, p, b, skill, waypoint, u, urgent)
   // Run out of the start, then creep once into contested ground. A radio call is urgent.
-  if (!urgent && !b.focus && !b.called && !game.device && elapsed < skill.creep && advanced(p) > CONTESTED) u.walk = true
+  if (!urgent && !b.focus && !b.called && !game.device && !game.horned && elapsed < skill.creep && advanced(p) > CONTESTED &&
+      !following(game, p)) u.walk = true
   if (burning(p)) b.moving = leaveFire(p, u)
   const backup = p.inventory?.pulse
   if (p.gun !== 'pulse' && !p.ammo && !p.reserve && (backup?.ammo || backup?.reserve)) u.slot = 2

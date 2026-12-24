@@ -43,7 +43,7 @@ function profiles(entries, state) {
     note: reached('ferry-promise') && flags.ferryPromise
       ? flags.ferryPromise === 'go' ? 'I told her to keep going, even for me.' : 'I told her I’d turn the boat around for her.'
       : reached('cables', 2) && reached('answer') ? 'When I caught the wire, Sil turned all six boats back. She wouldn’t risk their crews.'
-      : reached('cables', 3) ? 'I caught a tram cable. Sil walked the screw back until the Quince came free.'
+      : reached('cables', 3) ? 'I caught a tram cable. Sil walked the screw back until her boat came free.'
       : reached('mooring', 2) && reached('answer') ? 'Six lights in our wake. She counted them all the way to the pier.'
       : reached('home') ? 'I took her hand and let her choose the way.'
       : reached('uniform') ? 'I signed her boat over to the city. It put a desk between us.'
@@ -117,9 +117,9 @@ function fieldRecord(entries, flags) {
       : 'Sil gave me the wheel. Keep one amber light on each side.');
     if (id === 'mooring') add('Fish pier', lines.length < 2 ? 'Through the markers cleanly. A boy caught our line.'
       : answered ? 'All six volunteer boats followed us safely through the markers.'
-      : 'The Quince came in alone. A boy caught our line on the first throw.');
+      : 'Sil’s boat came in alone. A boy caught our line on the first throw.');
     if (id === 'cables') add('Wire in the channel', lines.length < 2 ? 'The keel hit a tram cable. The Quince stopped dead.'
-      : answered ? 'Sil turned the six boats back. The Quince was on her own.'
+      : answered ? 'Sil turned the six boats back. Her boat was on her own.'
       : lines.length >= 3 ? 'Sil backed us off the cable. I could feel the rope in my palms all the way to the market.'
       : 'Sil told me to pull the line tight. There was wire under the keel.');
     if (id === 'rush' && lines.length >= 3) add('Market cleared', 'The bell opened the turnstiles. Everyone made it to the stairs.');

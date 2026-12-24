@@ -32,7 +32,7 @@ const FRAGMENT = /* glsl */`
   }
 
   // What the eye sees past the pane: albedo, the surface normal and the hit point (room metres).
-  struct Hit { vec3 albedo; vec3 n; vec3 p; float ao; };
+  struct Hit { vec3 albedo; vec3 n; vec3 p; float ao; float cloth; };
   Hit room(vec3 o, vec3 d, vec4 r, vec2 dx, vec2 dy) {
     float w = r.x, h = r.y, sill = r.z, seed = r.w;
     float kind = floor(rh(vec2(abs(seed), 3.1))*4.);          // 0 chandler, 1 draper, 2 stores, 3 emptied
@@ -42,7 +42,7 @@ const FRAGMENT = /* glsl */`
     float ty = ((d.y > 0. ? hi : lo) - o.y) * inv.y;
     float tz = (D - o.z) * inv.z;
     float t = min(min(tx, ty), tz);
-    Hit hit; hit.p = o + d*t; hit.ao = 1.;
+    Hit hit; hit.p = o + d*t; hit.ao = 1.; hit.cloth = 0.;
     vec3 p = hit.p;
     vec3 wall = scan(roomPlaster, vec2(p.x + p.z, p.y)*.45 + seed, dx, dy);
     float tintPick = rh(vec2(seed, 7.7));
@@ -130,6 +130,25 @@ const FRAGMENT = /* glsl */`
         }
       }
     }
+    // Just behind the glass: a curtain tied back to one side, sometimes a blind left part way down.
+    // These, seen at an angle against what is behind, are what make a window a room.
+    float t0 = (.07 - o.z) * inv.z;
+    if (roomReal > .5 && t0 > 0.) {
+      vec3 c = o + d*t0; float fy = c.y/h;
+      float u = rh(vec2(seed, 17.)) > .5 ? c.x/w : 1. - c.x/w;
+      float hang = (.14 + .3*rh(vec2(seed, 13.))) * (.6 + 1.1*abs(fy - .38)) + .02*sin(fy*11. + seed);
+      float fold = sin((c.x + .035*sin(c.y*6. + seed))*58. + rn(c.xy*4.)*5.);
+      bool curtain = rh(vec2(seed, 23.)) > .24 && u > 1. - hang;
+      bool blind = rh(vec2(seed, 19.)) > .68 && fy > .8 - .34*rh(vec2(seed, 29.));
+      if (curtain || blind) {
+        float pick = rh(vec2(seed, 41.));
+        vec3 cloth = pick < .25 ? vec3(.24,.07,.05) : pick < .5 ? vec3(.3,.2,.08) : pick < .75 ? vec3(.34,.31,.25) : vec3(.09,.12,.15);
+        if (!curtain) { cloth = vec3(.27,.22,.15); fold = .25*sin(c.y*90.); }
+        hit.albedo = cloth * (.72 + .28*fold) * (.85 + .3*rn(c.xy*60.));
+        hit.n = normalize(vec3(curtain ? fold*.8 : 0., curtain ? 0. : fold, -1.));
+        hit.p = c; hit.ao = 1.; hit.cloth = 1.;
+      }
+    }
     return hit;
   }
 `
@@ -137,8 +156,9 @@ const FRAGMENT = /* glsl */`
 export function interiorMaterial() {
   bakedLight()
   const material = new T.MeshStandardMaterial({ color: 0x000000, roughness: .07, metalness: 0, envMapIntensity: .8 })
-  const uniforms = { roomPlaster: { value: textured('plaster').map }, roomPlanks: { value: textured('planks').map }, candleTime: { value: 0 } }
+  const uniforms = { roomPlaster: { value: textured('plaster').map }, roomPlanks: { value: textured('planks').map }, candleTime: { value: 0 }, roomReal: { value: 1 } }
   material.userData.time = uniforms.candleTime
+  material.userData.real = uniforms.roomReal
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms, bakeUniforms, retro)
     shader.vertexShader = 'attribute vec4 room;\nvarying vec4 vRoom;\nvarying vec2 vPane;\nvarying vec3 vRoomPos, vRoomN;\n' +
@@ -152,7 +172,7 @@ export function interiorMaterial() {
       uniform sampler2D roomPlaster, roomPlanks;
       uniform sampler3D bakeColor;
       uniform vec3 bakeOrigin, bakeSize, retroPos, retroDir;
-      uniform float retroPower, candleTime;
+      uniform float retroPower, candleTime, roomReal;
     ` + FRAGMENT + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       {
         vec3 N = normalize(vRoomN), R = vec3(N.z, 0., -N.x), V = normalize(vRoomPos - cameraPosition);
@@ -187,10 +207,15 @@ export function interiorMaterial() {
         totalEmissiveRadiance += seen*(1. - dirt*.7) + lit*lit*dirt*.09;
         if (vRoom.w < -500.) {
           // Somebody is up: a paraffin lantern on the counter fills the room.
-          vec3 wick = vec3(vRoom.x*.56, min(1.25 - vRoom.z, vRoom.y*.55), .85);
+          // Off to one side, burning low or high: no two windows alike.
+          float off = roomReal > .5 ? (rh(vec2(vRoom.w, 31.)) > .5 ? .8 : .2) : .56;
+          vec3 wick = vec3(vRoom.x*off, min(1.25 - vRoom.z, vRoom.y*.55), .85);
           vec3 F = wick - hit.p; float fd = length(F);
           float burn = .95 + .05*sin(candleTime*7.3 + vRoom.w)*sin(candleTime*17.1);
-          totalEmissiveRadiance += hit.albedo*hit.ao*vec3(1.,.6,.28)*(.3 + .7*max(dot(hit.n, F/fd), 0.))*burn*3.2/(1. + fd*fd*1.1);
+          float keep = mix(1., .3 + .9*rh(vec2(vRoom.w, 37.)), roomReal);
+          totalEmissiveRadiance += hit.albedo*hit.ao*vec3(1.,.6,.28)*(.3 + .7*max(dot(hit.n, F/fd), 0.))*burn*keep*mix(3.2, 4.4, roomReal)/(1. + fd*fd*mix(1.1, 4.5, roomReal));
+          // Cloth lets some of the lamp through.
+          totalEmissiveRadiance += hit.cloth*hit.albedo*vec3(1.,.55,.24)*burn*keep*.45;
           vec3 to = wick - o; float along = max(dot(to, dir)/dot(dir, dir), 0.);
           float miss = length((to - dir*along)*vec3(1.8, 1., 1.));
           totalEmissiveRadiance += (vec3(4., 2.4, 1.)*smoothstep(.07, .03, miss) + vec3(.09, .045, .015)*exp(-miss*miss*14.))*burn;
@@ -213,6 +238,6 @@ export function interiorMaterial() {
         }
       }`)
   }
-  material.customProgramCacheKey = () => 'blackout-interior'
+  material.customProgramCacheKey = () => 'blackout-interior-2'
   return material
 }

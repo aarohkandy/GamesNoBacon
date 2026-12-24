@@ -6,14 +6,14 @@ import { dressStation } from './ridge-details.js'
 import { furnishRooms } from './ridge-interior.js'
 import { indoors, lightRooms } from './ridge-light.js'
 import { bounceLight } from './ridge-bounce.js'
-import { layTracks, treadSnow } from './ridge-snow.js'
+import { layTracks, snowCaps, treadSnow } from './ridge-snow.js'
 import { bakeStationLight, finishRidgeMaterial } from './ridge-materials.js'
 import { stackFreight } from './dress-cover.js'
 import { ridgeOcclusion, ridgeSigns, ridgeSurfaces } from './ridge-surfaces.js'
 const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
 const cargo = []
 
-const snow = 0xf7fbff, pearl = 0xebe7d7, rock = 0x87909a
+const pearl = 0xebe7d7, rock = 0x87909a
 const iron = 0x41515f, steel = 0x62798a, trim = 0x4a5d6e, slate = 0x40545f
 const teak = 0xab876e, fir = 0x7d6a62
 const orange = 0xb4542c, teal = 0x2a6d80, amber = 0xc9a25e, oxide = 0x8a4632
@@ -63,6 +63,7 @@ export function buildRidge(scene, quality = 'high') {
   const {texture,loc} = ridgeSigns()
   const world = frame(0,0)
   const lights = []
+  const caps = snowCaps()
   let seed = 40888
   const rand = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296
   const exposed = (f,u,y=1.55,depth=.32) => {
@@ -97,7 +98,9 @@ export function buildRidge(scene, quality = 'high') {
     f.face(u,y,v,w+.14,h+.15,iron,'metal')
     const [x,,z]=f.p(u,y,v)
     const style=(warm?0:2)+(Math.round(x*17+z*11+y*9)&1)
-    f.face(u,y,v+.006,w,h,0xffffff,'glazing',loc[view || 'room'+style])
+    // The pane carries its own odds for curtains, blind and how brightly the room burns.
+    const odds=Math.floor(Math.abs(Math.sin(x*12.9898+z*78.233+y*37.719))*16777215)
+    f.face(u,y,v+.006,w,h,odds,'glazing',loc[view || 'room'+style])
     if (!low) {
       for (const side of [-1,1]) {
         f.solid(u+w*side*.49,y,v+.033,.052,h,.055,trim,'metal')
@@ -114,7 +117,7 @@ export function buildRidge(scene, quality = 'high') {
     f.face(u,y,v+.025,.055,h,trim)
     f.face(u,y+h*.095,v+.026,w,.05,trim)
     f.solid(u,y-h*.5-.09,v+.035,w+.26,.12,.17,slate,'metal')
-    if (!low) f.top(u,y-h*.5-.026,v+.045,w+.22,.155,snow,'plaster')
+    if (!low) f.top(u,y-h*.5-.026,v+.045,w+.22,.155,0xf7fbff,'plaster')
   }
   function hatch(f,u,color) {
     f.face(u,1.23,.05,1.49,2.46,iron)
@@ -125,7 +128,7 @@ export function buildRidge(scene, quality = 'high') {
       f.face(u+side*.583,1.15,.073,.035,2.29,iron)
     }
     f.solid(u,2.52,.112,1.78,.155,.28,steel,'metal')
-    f.solid(u,2.617,.112,1.81,.05,.28,snow,'plaster')
+    caps.top(f,u,2.6,.12,1.8,.3,.1,{step:2})
     f.solid(u+.473,1.13,.119,.21,.056,.068,amber,'metal')
     f.face(u,.25,.076,1.15,.34,steel,'metal')
     // A caged bulb under the lintel.
@@ -142,7 +145,7 @@ export function buildRidge(scene, quality = 'high') {
     const longX=b.w>b.d
     const f=frame(b.x,b.z,longX?1:0,longX?0:1)
     const half=(longX?b.d:b.w)*.5, depth=(longX?b.w:b.d)*.5
-    const span=half+.45, d=depth+.43
+    const span=half+.72, d=depth+.66
     const edge=b.h-.19, ridge=edge+Math.min(2.28,span*.46)
     for (const side of [-1,1]) {
       const end=frame(b.x+(longX?side*depth:0),b.z+(longX?0:side*depth),longX?side:0,longX?0:side)
@@ -159,24 +162,31 @@ export function buildRidge(scene, quality = 'high') {
       const yl=l?edge:ridge, yr=r?edge:ridge
       const a=f.p(l,yl,d), bb=f.p(r,yr,d), c=f.p(r,yr,-d), dd=f.p(l,yl,-d)
       const e=f.p(l,yl+.19,d), g=f.p(r,yr+.19,d), i=f.p(r,yr+.19,-d), j=f.p(l,yl+.19,-d)
-      f.quad('plaster',snow,e,g,i,j)
+      f.quad('timber',fir,e,g,i,j)
       f.quad('timber',fir,dd,c,bb,a)
-      f.quad('plaster',snow,a,bb,g,e)
-      f.quad('plaster',snow,c,dd,j,i)
+      f.quad('timber',teak,a,bb,g,e)
+      f.quad('timber',teak,c,dd,j,i)
       f.solid(side*span,edge+.025,0,.16,.31,2*d,iron,'metal')
-      f.solid(side*span,edge+.161,0,.24,.087,2*d+.05,snow,'plaster')
+      // The snow lies deep on the slope and curls over the eave.
+      caps.add(f.p(side*(span+.04),edge+.17,-d),f.p(0,ridge+.19,-d),f.p(0,ridge+.19,d),f.p(side*(span+.04),edge+.17,d),
+        .3+rand()*.08,{round:[1,0,1,1]})
+      // Struts carry the deep eaves back to the wall.
       if (!low) {
-        // Short built-up lips visually break the silhouette of the snowline.
-        for (let n=-d+.18;n<d-.2;n+=.6+rand()*.44) {
-          f.solid(side*(span+.08),edge+.117,n,.13,.09+rand()*.13,.31+rand()*.16,snow,'plaster')
+        const n=Math.max(2,Math.round(depth*2/2.3))
+        for (let k=0;k<n;k++) diagonal(f,side*half,edge-.74,side*(half+.6),edge-.01,(k/(n-1)-.5)*(depth*2-.3),.11,teak)
+        for (const end of [-1,1]) {
+          const u=side*(half-.13), near=end*(depth+.02), far=end*(depth+.58)
+          const at=(dy,v,du) => f.p(u+du,edge+dy,v)
+          f.quad('timber',teak,at(-.74,near,-.06),at(-.74,near,.06),at(-.01,far,.06),at(-.01,far,-.06))
+          f.quad('timber',teak,at(-.01,far,-.06),at(-.01,far,.06),at(-.74,near,.06),at(-.74,near,-.06))
         }
       }
     }
-    f.solid(0,ridge+.171,0,.25,.12,d*2+.16,snow,'plaster')
+    caps.add(f.p(-.38,ridge+.27,-d-.02),f.p(.38,ridge+.27,-d-.02),f.p(.38,ridge+.27,d+.02),f.p(-.38,ridge+.27,d+.02),.2)
     if (b.w+b.d>12) {
       f.solid(half*.42,ridge-.1,-depth*.54,.7,2.34,.81,rock,'stone')
       f.solid(half*.42,ridge+1.04,-depth*.54,.94,.2,1.03,iron,'metal')
-      f.solid(half*.42,ridge+1.17,-depth*.54,.95,.1,1.05,snow,'plaster')
+      caps.top(f,half*.42,ridge+1.13,-depth*.54,.92,1.02,.19)
     }
   }
 
@@ -229,7 +239,7 @@ export function buildRidge(scene, quality = 'high') {
     const {x,z,w,d,h}=b
     world.solid(x,h/2,z,w,h,d,b.kind==='spruce' ? 0x71695e : rock,'stone')
     world.solid(x,h-.105,z,w+.048,.11,d+.048,steel,'metal')
-    world.solid(x,h-.018,z,w+.06,.085,d+.06,snow,'plaster')
+    caps.top(world,x,h-.045,z,w+.05,d+.05,b.kind==='spruce' ? .32 : .17)
     const boundary=Math.max(w,d)>40
     faces(b,(f,span) => {
       if (span<1.2) return
@@ -250,7 +260,7 @@ export function buildRidge(scene, quality = 'high') {
     const top=boxes.some(o=>o.y>0 && Math.abs(x-o.x)<o.w/2 && Math.abs(z-o.z)<o.d/2)
     world.solid(x,h*.5,z,w,h,d,cases[tone],tone===2?'timber':'metal')
     for (const y of [.103,h-.103]) world.solid(x,y,z,w+.034,.155,d+.034,frameColor,'metal')
-    if (!top) world.solid(x,h+.014,z,w+.02,.04,d+.02,snow,'plaster')
+    if (!top) caps.top(world,x,h,z,w+.02,d+.02,.099)
     faces(b,(f,span)=>{
       if (!exposed(f,0,h*.5,.16)) return
       for (const side of [-1,1]) {
@@ -308,7 +318,7 @@ export function buildRidge(scene, quality = 'high') {
     world.solid(x,h*.5,z,w,h,d,isHall ? 0xc19467 : colors[tone],'timber')
     world.solid(x,.185,z,w+.04,.37,d+.04,slate,'metal')
     world.solid(x,h-.104,z,w+.052,.2,d+.052,iron,'metal')
-    if (!isHall) world.solid(x,h+.045,z,w+.06,.084,d+.06,snow,'plaster')
+    if (!isHall) caps.top(world,x,h,z,w+.06,d+.06,.17)
     faces(b,(f,span)=>{
       if (span<.95 || !exposed(f,0)) return
       const [px,,pz]=f.p(0,1,.3)
@@ -349,7 +359,7 @@ export function buildRidge(scene, quality = 'high') {
     const floor=frame(x,z)
     floor.solid(0,y+h*.5,0,w,h,d,colors[tone],h>1?'timber':'metal')
     floor.solid(0,y+h-.12,0,w+.47,.21,d+.47,iron,'metal')
-    floor.solid(0,y+h+.04,0,w+.5,.16,d+.5,snow,'plaster')
+    caps.top(floor,0,y+h-.02,0,w+.5,d+.5,.27)
     floor.solid(0,y+.064,0,w+.22,.15,d+.22,slate,'metal')
     // Ceiling rafters align with the structural ribs and pool lights over each bay.
     const count=Math.max(2,Math.round(d/3.2))
@@ -391,7 +401,7 @@ export function buildRidge(scene, quality = 'high') {
     // A summit clock sits over the centre span, visible from both arrival roads.
     south.solid(0,7.26,-1.42,3.95,5.4,3.92,colors[1],'timber')
     south.solid(0,9.96,-1.42,4.36,.21,4.32,iron,'metal')
-    south.solid(0,10.15,-1.42,4.39,.175,4.38,snow,'plaster')
+    caps.top(south,0,10.07,-1.42,4.39,4.38,.28)
     south.solid(0,10.67,-1.42,.104,1.12,.104,iron,'metal')
     south.solid(0,11.27,-1.42,.16,.18,.16,amber,'metal')
     for (const side of [-1,1]) {
@@ -481,6 +491,7 @@ export function buildRidge(scene, quality = 'high') {
     mesh.name='Frostline / '+kind
     if (mesh instanceof Mesh) finishRidgeMaterial(mesh,kind,surfaces.snow,texture)
   }
+  group.add(caps.mesh(/** @type {Mesh} */ (group.getObjectByName('Frostline / plaster')).material))
   // Soft pools on the snow under the lamp strings (ends as in ridge-details.js).
   for (const [x0,z0,x1,z1] of [[-10.94,22.62,8.44,22.19],[-11,18.95,-7.97,7.48],[-15.52,-17.85,-9.42,-19.8],
     [-4.05,-20.12,8.91,-17.86],[-27.26,-17,-31.52,-14.64],[28.8,8.62,33.16,6.3]]) {

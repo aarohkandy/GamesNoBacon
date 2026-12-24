@@ -6,6 +6,8 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './lib.js';
+import { createStage } from './city-stage.js';
+import { stageOffice } from './office-stage.js';
 
 const { box, cyl, tube, rod, rng, V } = L;
 const PI = Math.PI;
@@ -18,7 +20,8 @@ const lathe = (points, seg = 16) => new T.LatheGeometry(points.map(([x, y]) => n
 export default async function office(kit, name = 'office') {
   L.commonMaterials(kit);
   const ward = name === 'ward', vault = name === 'vault';
-  const models = await kit.models(['wooden_crate_02', 'wooden_bucket_01', 'industrial_wall_lamp', 'hanging_industrial_lamp']);
+  const models = await kit.models(['wooden_crate_02', 'wooden_bucket_01', 'industrial_wall_lamp', 'hanging_industrial_lamp',
+    'vintage_radio_transceiver', 'vintage_telephone_wall_clock', 'painted_wooden_chair_01']);
   const group = new T.Group();
   group.name = ward ? 'Fever ward' : vault ? 'Municipal vault' : 'Office of Works';
   const batch = L.createBatch(kit);
@@ -62,6 +65,9 @@ export default async function office(kit, name = 'office') {
     hung([-.2, .875, -2.35], 4.5, 5, .85);
     hung([2.3, 1.9, .95], 3.5, 6);
     batch.add('iron', box(.3, .03, .1), { p: [2.45, 2.08, .95] });
+    // one by the door and the cage, where the porter and the queue stand
+    hung([-1.9, 2.05, 1.7], 5, 6);
+    rod(batch, 'iron', [-1.9, 2.25, 1.7], [-1.9, H, 1.7], .008);
   } else {
     anchors = desk(kit, batch, group, r, lamp);
     furniture(kit, batch, group, models, r, vault);
@@ -79,6 +85,9 @@ export default async function office(kit, name = 'office') {
     }
   }
   batch.build(group);
+  // The story's papers, boards and walk-ons (office-stage.js).
+  const stage = createStage(kit, group);
+  const staged = await stageOffice(kit, group, stage, models, name);
 
   L.blockers(kit, group, [
     [.1, H, Z1 - Z0, X0 - .05, H / 2, (Z0 + Z1) / 2], [.1, H, Z1 - Z0, X1 + .05, H / 2, (Z0 + Z1) / 2],
@@ -86,7 +95,7 @@ export default async function office(kit, name = 'office') {
     ...(vault ? [[WIDE, .9, .1, CX, .45, Z0 - .05]] : [[WIDE, H, .1, CX, H / 2, Z0 - .05]]),
   ]);
 
-  const fill = new T.HemisphereLight(vault ? 0x8a8690 : 0x7890a8, vault ? 0x3c2e24 : 0x343438, 1.55);
+  const fill = new T.HemisphereLight(vault ? 0x8a8690 : 0x7890a8, vault ? 0x3c2e24 : 0x343438, .3);
   const daylight = new T.SpotLight(0x8fb4d0, 16, 10, 1.25, .9, 2);
   daylight.position.set(1.1, 2.35, -2.55);
   daylight.target.position.set(-.4, .5, .6);
@@ -98,10 +107,10 @@ export default async function office(kit, name = 'office') {
   group.add(fill, daylight, daylight.target);
 
   const sky = {
-    night: { pane: [.6, .8, 1.15], spill: 22, fill: 1.55, lamps: 1, exposure: 1.25 },
-    first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 2.6, lamps: 1, exposure: 1.2 },
+    night: { pane: [.6, .8, 1.15], spill: 22, fill: .3, lamps: 1, exposure: 1.25 },
+    first: { pane: [1.9, 1.7, 1.65], spill: 34, fill: 1, lamps: 1, exposure: 1.2 },
     // by day a soft window key, little fill so one side of a face stays in shade, and the desk lamp low
-    day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 6, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
+    day: { pane: [4.2, 4.5, 4.8], spill: 88, fill: 2.8, lamps: 0, exposure: .92, key: 0xc7c8c4, air: 0x8c95a1, floor: 0x443a33 },
   };
   const bulbs = [kit.materials.bulb, kit.materials.shadeLit].map(m => [m, m.color.clone()]);
   const shade = kit.materials.greenGlass;
@@ -112,11 +121,14 @@ export default async function office(kit, name = 'office') {
     group, fog, time, practicals,
     background: fog.color.clone(),
     exposure: 1.25,
-    envIntensity: .65,
+    envIntensity: .5,
     envAt: [-.9, 1.7, 1.2],
     mirrors: [],
     hide: view ? [view.glass] : [],
-    anchors: marks,
+    anchors: stage.merge(marks),
+    write: stage.write,
+    ...(staged.clock ? { clock: staged.clock } : {}),
+    tick(t, dt = .016, camera = undefined) { stage.tick(dt, camera); },
     walk: { floorY: 0, polygon: [[-4.2, .9], [2.2, .9], [2.2, 2.9], [-4.2, 2.9]], blocks: [] },
     light(when = 'night') {
       const s = sky[when] ?? sky.night;
@@ -132,7 +144,7 @@ export default async function office(kit, name = 'office') {
         fill.color.set(s.air ?? 0x7890a8);
         fill.groundColor.set(s.floor ?? 0x343438);
       }
-      fill.intensity = vault ? 1.9 : s.fill;
+      fill.intensity = vault ? .4 : s.fill;
       set.exposure = s.exposure;
     },
     ledger(on) { if (book) book.visible = !!on; },
@@ -364,7 +376,7 @@ function desk(kit, batch, group, r, lamp) {
   batch.add('linen', box(.09, .022, .07), { p: [.8, .012, .33], r: [0, .4, 0], tint: 0xd0c0a0 });
 
   // Green banker's lamp.
-  const lx = -.5, lz = -.12;
+  const lx = -.68, lz = -.24; // back left, out of the line of an insert
   batch.add('brass', lathe([[0, 0], [.11, 0], [.105, .014], [.05, .026], [.018, .05], [0, .05]], 24), { p: [lx, DESK, lz] });
   batch.add('brass', tube([[lx, DESK + .03, lz], [lx, DESK + .24, lz - .03], [lx, DESK + .35, lz - .01], [lx, DESK + .365, lz + .03]], .009, 20));
   const hood = new T.CylinderGeometry(.075, .075, .32, 24, 1, true, 0, PI);
@@ -378,7 +390,7 @@ function desk(kit, batch, group, r, lamp) {
   batch.add('brass', new T.SphereGeometry(.018, 10, 8), { p: [lx, DESK + .42, lz + .04], s: [1, .6, 1] });
   batch.add('shadeLit', cyl(.016, .016, .22, 10), { p: [lx, DESK + .355, lz + .04], r: [0, 0, PI / 2] });
   rod(batch, 'brass', [lx + .1, DESK + .33, lz + .08], [lx + .1, DESK + .25, lz + .09], .002);
-  const spot = L.createSpotKey({ color: 0xffc084, intensity: 8, distance: 5, angle: 1.35 });
+  const spot = L.createSpotKey({ color: 0xffc084, intensity: 4.5, distance: 5, angle: 1.35 });
   spot.position.set(lx, DESK + .345, lz + .05);
   spot.target.position.set(lx + .22, DESK - .3, lz + .2);
   spot.shadow.camera.near = .05;
@@ -387,7 +399,7 @@ function desk(kit, batch, group, r, lamp) {
   group.add(spot, spot.target);
   lamp({ p: [lx, DESK + .34, lz], light: spot, power: .6, day: .7 });
   // The same lamp off the blotter: warm light on whoever leans over the ledger.
-  const bounce = new T.PointLight(0xffc084, 3.2, 4.5, 2);
+  const bounce = new T.PointLight(0xffc084, 2, 4.5, 2);
   bounce.position.set(lx + .25, DESK + .6, lz + .35);
   group.add(bounce);
   lamp({ p: [lx + .25, DESK + .6, lz + .35], light: bounce, power: .3 });
@@ -548,13 +560,10 @@ function furniture(kit, batch, group, models, r, vault) {
   for (let i = 0; i < 26; i++) {
     batch.add('linen', box(.19, .006, .12), { p: [-2.45 + (r() - .5) * .25, .86 + i * .0065, .95 + (r() - .5) * .15], r: [0, (r() - .5) * .8, 0], tint: [0xd8c8a8, 0xc0b090, 0xe8d8b8][i % 3] });
   }
-  // Wall clock at a quarter to two.
+  // The wall clock: its hands are the story's (office-stage.js).
   const cy = 2.3, cz = -1.0;
   batch.add('walnut', cyl(.21, .21, .08, 32), { p: [X1 - .045, cy, cz], r: [0, 0, PI / 2] });
-  batch.add('enamel', new T.CircleGeometry(.17, 32), { p: [X1 - .087, cy, cz], r: [0, -PI / 2, 0] });
   batch.add('brass', new T.TorusGeometry(.176, .013, 8, 36), { p: [X1 - .087, cy, cz], r: [0, PI / 2, 0] });
-  for (let i = 0; i < 12; i++) batch.add('tar', box(.002, .024, .005), { p: [X1 - .09, cy + Math.cos(i * PI / 6) * .145, cz + Math.sin(i * PI / 6) * .145], r: [i * PI / 6, 0, 0] });
-  for (const [a, len] of [[PI * .29, .085], [PI * 1.5, .135]]) batch.add('tar', box(.003, len, .009), { p: [X1 - .092, cy + Math.cos(a) * len / 2, cz + Math.sin(a) * len / 2], r: [a, 0, 0] });
   // Pinned on the wall: the gate plan and old orders.
   const pin = (name, w, h, x, y, a) => {
     batch.add(name, new T.PlaneGeometry(w, h), { p: [x, y, Z0 + .008], r: [0, 0, a] });

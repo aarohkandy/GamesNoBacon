@@ -252,11 +252,11 @@ export function buildFacades(world, art, random, high) {
       const roofH = Math.min(1.94,Math.min(b.w,b.d)*.47)
       const e = Math.min(1.05,Math.min(b.w,b.d)*.21)
       dormers(f,art,w,top,roofH,e,tone)
-      f.quad('slate',0x858688,f.pt(-w/2,top,0),f.pt(w/2,top,0),f.pt(w/2-e,top+roofH,-e),f.pt(-w/2+e,top+roofH,-e))
+      f.quad('zinc',0x858688,f.pt(-w/2,top,0),f.pt(w/2,top,0),f.pt(w/2-e,top+roofH,-e),f.pt(-w/2+e,top+roofH,-e))
     })
     const h = top+Math.min(1.94,Math.min(b.w,b.d)*.47)
     const inset = Math.min(1.05,Math.min(b.w,b.d)*.21)
-    base.horizontal(b.x,h,b.z,b.w-2*inset,b.d-2*inset,0x919394,'slate')
+    base.horizontal(b.x,h,b.z,b.w-2*inset,b.d-2*inset,0x919394,'zinc')
     for (const dx of [-.24,.24]) {
       const x = b.x+b.w*dx, z=b.z+(random()-.5)*b.d*.4
       base.relief(x,h+.47,z+.28,.75,1.1,.57,0xbc9788,'brick',true)

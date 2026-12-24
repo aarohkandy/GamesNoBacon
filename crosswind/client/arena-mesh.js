@@ -13,7 +13,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       batch = { positions: [], normals: [], colours: [], indices: [], uvs: [] }
       batches.set(kind, batch)
     }
-    const lit = kind === 'graphics' || kind === 'glow' || kind === 'glazing' || kind === 'lightPool' || kind === 'weather'
+    const lit = kind === 'graphics' || kind === 'glow' || kind === 'lightPool' || kind === 'weather' || kind === 'grime' || kind === 'water'
     const key = colour + (lit ? 'k' : '')
     let tone = tones.get(key)
     if (!tone) {
@@ -74,7 +74,7 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
     }
     return { p, solid, face, top, quad }
   }
-  function build(atlas) {
+  function build(atlas, grime) {
     const group = new THREE.Group()
     group.name = 'Cape Solis / built environment'
     for (const [name, data] of batches) {
@@ -85,13 +85,13 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       set('uv', data.uvs, 2)
       set('color', data.colours, 3)
       geo.setIndex(data.indices)
-      const overlay = name === 'weather' || name === 'lightPool'
+      const overlay = name === 'weather' || name === 'lightPool' || name === 'grime' || name === 'water'
       const paint = new THREE.MeshStandardMaterial({
         vertexColors: true,
         // Dawn damp: the quay holds a film of water.
-        roughness: name === 'metal' ? .5 : name === 'paving' ? .5 : .9,
-        metalness: name === 'metal' ? .23 : 0,
-        map: name === 'graphics' || overlay ? atlas : maps[name] || null,
+        roughness: name === 'metal' ? .5 : name === 'paving' ? .5 : name === 'rail' ? .3 : name === 'water' ? .07 : .9,
+        metalness: name === 'metal' ? .23 : name === 'rail' ? .85 : 0,
+        map: name === 'grime' || name === 'water' ? grime : name === 'graphics' || overlay ? atlas : maps[name] || null,
         transparent: overlay,
         depthWrite: !overlay,
         alphaTest: name === 'graphics' ? .42 : 0
@@ -115,7 +115,8 @@ export function district(low, maps = makeSurfaces(low), occlusion = groundOcclus
       }
       const mesh = new THREE.Mesh(geo, paint)
       mesh.name = 'Solis / ' + name
-      mesh.castShadow = !overlay && name !== 'paving' && name !== 'graphics' && name !== 'glow'
+      mesh.castShadow = !overlay && !['paving', 'graphics', 'glow', 'flags', 'gutter', 'rail'].includes(name)
+      if (name === 'grime') mesh.renderOrder = -1
       mesh.receiveShadow = true
       group.add(mesh)
     }

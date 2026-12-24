@@ -17,7 +17,7 @@ const types = {
   '.woff': 'font/woff', '.webp': 'image/webp', '.ico': 'image/x-icon',
   '.json': 'application/json', '.ttf': 'font/ttf', '.m4a': 'audio/mp4',
   '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream',
-  '.wasm': 'application/wasm'
+  '.wasm': 'application/wasm', '.md': 'text/markdown; charset=utf-8'
 }
 const FIXED = 1 / 60
 const clamp = (n, min, max) => Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0

@@ -4,8 +4,10 @@ import { RULES } from '../shared/game.js'
 import { BOT_LEVELS } from '../shared/bots.js'
 import { GEAR, armorCost, recommendedKit } from '../shared/gear.js'
 import { gearIcon, gearName, gearNote } from './ui-gear.js'
-import { arenaHref, launcherMode } from './launcher-mode.js'
+import { arenaHref, launcherMode, storage } from './launcher-mode.js'
 import { openCampaign } from './campaign-ui.js'
+import { BINDINGS, bindable, codeName, crouchNote, keyName, setKeys } from './input.js'
+import { MATCHES, ledgerLine } from '../shared/campaign.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 const arenaOrder = Object.keys(ARENAS)
@@ -18,7 +20,13 @@ const TEAM = { a: 'Ember', b: 'Tide' }
 // Night you are a striker whichever spawn you start from. Colours stay with the spawn.
 export const sideName = (team, mine, campaign = globalThis.document?.body?.dataset.campaign) =>
   (campaign ? team === mine : team === 'a') ? 'Strikers' : 'Company'
-const defaults = { name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65 }
+const defaults = {
+  name: 'Rookie', level: 4, team: 'auto', quality: 'medium', sensitivity: 1, volume: .65,
+  music: 1, voice: 1, fov: 70, invert: false, raw: true, colours: 'usual', keys: {}
+}
+const yards = metres => Math.round(metres * 1.094)
+// Full text of the credits, printed on demand.
+const CREDITS = new URL('../ATTRIBUTION.md', import.meta.url).href
 const key = 'crosswind.preferences.v1'
 const number = new Intl.NumberFormat('en-US')
 export const pounds = value => '£' + number.format(value)
@@ -52,16 +60,25 @@ const clock = seconds => {
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 }
 function loadPreferences() {
-  const prefs = { ...defaults }
+  const prefs = { ...defaults, keys: {} }
   try {
-    const saved = JSON.parse(localStorage.getItem(key))
+    const saved = JSON.parse(storage().getItem(key))
     if (!saved) return prefs
     if (typeof saved.name === 'string') prefs.name = saved.name.slice(0, 16)
     if (['a', 'b', 'auto'].includes(saved.team)) prefs.team = saved.team
     if (['low', 'medium', 'high'].includes(saved.quality)) prefs.quality = saved.quality
     if (Number.isInteger(saved.level) && saved.level >= 1 && saved.level <= 10) prefs.level = saved.level
     if (Number.isFinite(saved.sensitivity) && saved.sensitivity >= .2 && saved.sensitivity <= 2.5) prefs.sensitivity = saved.sensitivity
-    if (Number.isFinite(saved.volume) && saved.volume >= 0 && saved.volume <= 1) prefs.volume = saved.volume
+    for (const id of ['volume', 'music', 'voice']) {
+      if (Number.isFinite(saved[id]) && saved[id] >= 0 && saved[id] <= 1) prefs[id] = saved[id]
+    }
+    if (Number.isFinite(saved.fov) && saved.fov >= 60 && saved.fov <= 90) prefs.fov = saved.fov
+    for (const id of ['invert', 'raw']) if (typeof saved[id] === 'boolean') prefs[id] = saved[id]
+    if (saved.colours === 'other') prefs.colours = saved.colours
+    for (const [action] of BINDINGS) {
+      const code = saved.keys?.[action]
+      if (typeof code === 'string' && /^[A-Za-z0-9]+$/.test(code) && bindable(code)) prefs.keys[action] = code
+    }
   } catch (err) {
     console.warn('Crosswind could not read preferences.', err)
   }
@@ -72,7 +89,7 @@ function renderLAN(id, server) {
   const host = byId(id)
   host.replaceChildren()
   if (!server.lan) {
-    host.innerHTML = 'Private LAN is off. Stop the solo server and run <code>npm run lan</code> in the game folder. Players on the same Wi-Fi can then join from their browsers.'
+    host.innerHTML = 'No line to the other hall. Whoever hosts must start Crosswind with its network line open (the read-me says how); friends on the same Wi-Fi can then join from their browsers.'
     return
   }
   if (server.map) {
@@ -198,15 +215,17 @@ export function objectiveMarks(game) {
   return sites.map(s => ({ x: s.x, y: 2.4, z: s.z, tag: s.id, label: 'Site ' + s.id, kind: 'site' }))
 }
 
-export function buyPrompt(me, inArena, mode = 'lan') {
-  const kit = inArena ? recommendedKit(me) : null
+export function buyPrompt(me, inArena, mode = 'lan', gear = undefined) {
+  const kit = inArena ? recommendedKit(me, gear) : null
   const label = kit && [kit.primary && gearName(kit.primary), kit.armor && (kit.primary ? 'waistcoat' : 'Waistcoat')].filter(Boolean).join(' + ')
   const hint = kit
-    ? `<span id="quick-kit"><kbd>Q</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
+    ? `<span id="quick-kit"><kbd>${keyName('quick')}</kbd> ${label} · ${pounds(kit.price)}</span><i></i>`
     : `<b class="${TEAM[me.team].toLowerCase()}">${sideName(me.team, me.team)}</b>`
-  const goal = me.team === 'a' ? 'Plant the strike wire at Site A or Site B' : 'Keep them off Site A and Site B'
+  const goal = me.team === 'a'
+    ? `Plant the strike wire at Site A or Site B: any of you, hold <kbd>${keyName('use')}</kbd>`
+    : 'Keep them off Site A and Site B'
   const ready = inArena && mode === 'solo' ? '<i></i><span id="solo-ready"><kbd>Enter</kbd> Ready</span>' : ''
-  return `<kbd>B</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
+  return `<kbd>${keyName('stores')}</kbd> Buy gear <i></i> ${hint} <span>${goal}</span>${ready}`
 }
 
 function makeShop(onBuy) {
@@ -214,11 +233,12 @@ function makeShop(onBuy) {
     ...Object.values(GEAR),
     { id: 'armor', name: 'Waistcoat', price: 0 }
   ]
-  return items.map(item => {
+  return items.map((item, shelf) => {
     const row = document.createElement('button')
+    row.type = 'button'
     row.dataset.buy = item.id
     row.className = 'shop-row'
-    row.innerHTML = gearIcon(item.id)
+    row.innerHTML = '<kbd class="shelf">' + (shelf + 1) + '</kbd>' + gearIcon(item.id)
     const info = document.createElement('div')
     const stats = element('span', '', 'gear-stats')
     if ('damage' in item) {
@@ -244,13 +264,16 @@ function paintShop(game, me, shop, pending) {
   for (const { row, item, price, stats, warning } of shop) {
     const owned = owns(me, item.id)
     const cost = item.id === 'armor' ? armorCost(me.armor) : item.price
-    const replace = me.primary && !owned && item.id !== 'armor' ? 'Replaces ' + gearName(me.primary) : ''
+    // Some nights the hall can only hand out what it has.
+    const issued = !game.gear || item.id === 'armor' || item.id === 'pulse' || game.gear.includes(item.id)
+    row.classList.toggle('withheld', !issued)
+    const replace = me.primary && issued && !owned && item.id !== 'armor' ? 'Replaces ' + gearName(me.primary) : ''
     if (warning.textContent !== replace) warning.textContent = replace
     if (item.id === 'armor') {
       const detail = 'Worn ' + me.armor + ' of 100'
       if (stats.textContent !== detail) stats.textContent = detail
     }
-    const disabled = !!pending || owned || me.money < cost
+    const disabled = !!pending || !issued || owned || me.money < cost
     if (row.disabled !== disabled) row.disabled = disabled
     row.classList.toggle('owned', owned)
     // Stamped the moment it changes hands, by the row or by the Q kit.
@@ -258,7 +281,7 @@ function paintShop(game, me, shop, pending) {
     else if (!owned) row.classList.remove('stamped')
     row.dataset.owned = owned ? 'yes' : 'no'
     const text = pending?.id === item.id ? 'Buying…' : owned
-      ? (item.id === 'pulse' ? 'Sidearm' : 'Carried') : pounds(cost)
+      ? (item.id === 'pulse' ? 'Sidearm' : 'Carried') : issued ? pounds(cost) : 'Not issued tonight'
     if (price.textContent !== text) price.textContent = text
   }
 }
@@ -296,7 +319,7 @@ export function deathCard(hit, by, from) {
   if (from && bearing != null) {
     const side = SIDES[((Math.round((from.yaw - bearing) / (Math.PI / 2)) % 4) + 4) % 4]
     const metres = seen ? Math.hypot(by.x - from.x, by.z - from.z) : by.distance
-    where = (metres < 2 ? ['At arm\u2019s length'] : ['From ' + side, Math.round(metres * 1.094) + ' yards']).concat(seen && locationName(by) || []).join(' · ')
+    where = (metres < 2 ? ['At arm\u2019s length'] : ['From ' + side, yards(metres) + ' yards']).concat(seen && locationName(by) || []).join(' · ')
   }
   return { ...card('Shot by', hit.killer), gun: gearName(hit.gun, GEAR[hit.gun]?.name), from: where, head: !!hit.head }
 }
@@ -331,6 +354,44 @@ const playLabels = {
   host: 'Host match', join: 'Join match'
 }
 
+// The credits file is plain Markdown: headings, paragraphs, tables and links.
+function inline(text) {
+  const parts = []
+  for (const [, label, href, plain] of text.matchAll(/\[([^\]]+)\]\(([^)]+)\)|([^[]+|\[)/g)) {
+    if (plain) parts.push(plain.replace(/\*\*|`/g, ''))
+    else if (/^https?:/.test(href)) {
+      const link = element('a', label)
+      link.href = href
+      link.target = '_blank'
+      link.rel = 'noopener'
+      parts.push(link)
+    } else parts.push(label)
+  }
+  return parts
+}
+export function handbill(markdown) {
+  const out = []
+  let table = null
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('|')) {
+      const cells = line.slice(1, -1).split('|').map(cell => cell.trim())
+      if (cells.every(cell => /^:?-+:?$/.test(cell))) continue
+      if (!table) out.push(table = element('table', ''))
+      const row = table.insertRow()
+      for (const cell of cells) row.insertCell().append(...inline(cell))
+      continue
+    }
+    table = null
+    const heading = /^(#+)\s+(.*)/.exec(line)
+    const text = heading ? heading[2] : line.replace(/^[-*]\s+/, '')
+    if (!text.trim()) continue
+    const node = element(heading ? 'h3' : 'p', '')
+    node.append(...inline(text))
+    out.push(node)
+  }
+  return out
+}
+
 export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapChange, onSetup }) {
   const settings = loadPreferences()
   let mode = launcherMode(window.location), screen = 'menu', connecting = false
@@ -356,6 +417,9 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     site: byId('call-site'), ack: byId('call-ack')
   }
   let pending
+  setKeys(settings.keys)
+  // The loading failed: nothing on the menu can work until the page is asked for again.
+  let broken = false
   const shop = makeShop(id => {
     if (pending || screen !== 'buy' || !me.alive || game.phase !== 'buy') return
     pending = { id, round: game.round, acknowledged: false }
@@ -375,8 +439,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     pips[team] = Array.from({ length: 5 }, () => byId('alive-' + team).appendChild(document.createElement('i')))
   }
   function save() {
-    try { localStorage.setItem(key, JSON.stringify(settings)) }
-    catch (err) { console.warn('Crosswind could not save preferences.', err) }
+    storage().setItem(key, JSON.stringify(settings))
   }
   function switchMap(target) {
     settings.name = input('name').value.trim() || defaults.name
@@ -430,7 +493,78 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   function settingsLabels() {
     setText('sensitivity-text', settings.sensitivity.toFixed(2) + '×')
-    setText('volume-text', Math.round(100 * settings.volume) + '%')
+    for (const id of ['volume', 'music', 'voice']) setText(id + '-text', Math.round(100 * settings[id]) + '%')
+    setText('fov-text', settings.fov + '°')
+  }
+  // Whatever draws or sounds the game may listen; the main loop is told as well.
+  function changed() {
+    save()
+    setKeys(settings.keys)
+    document.documentElement.dataset.colours = settings.colours
+    window.dispatchEvent(new CustomEvent('crosswind:settings', { detail: { ...settings } }))
+    onSettings({ ...settings })
+  }
+  // Every printed key follows the player's own choice.
+  function printKeys() {
+    children('[data-key]', el => setNodeText(el, keyName(el.dataset.key)))
+    children('[data-crouch-also]', el => setNodeText(el, crouchNote()))
+    byId('site-keys').innerHTML = `<span><kbd>${keyName('callA')}</kbd> squad to A</span><span><kbd>${keyName('callB')}</kbd> squad to B</span>`
+  }
+  let binding = null
+  function renderKeys() {
+    byId('keys').replaceChildren(...BINDINGS.map(([action, label]) => {
+      const row = element('button', '', 'key-row')
+      row.type = 'button'
+      row.append(element('span', label), element('kbd', binding === action ? 'press a key' : keyName(action)))
+      row.classList.toggle('binding', binding === action)
+      row.addEventListener('click', () => {
+        binding = action
+        renderKeys()
+        byId('keys').children[BINDINGS.findIndex(b => b[0] === action)].focus()
+      })
+      return row
+    }))
+    printKeys()
+  }
+  function bind(code) {
+    const action = binding
+    binding = null
+    if (code !== 'Escape' && bindable(code)) {
+      // A key does one job: whatever had it takes the old one in exchange.
+      const old = settings.keys[action] ?? BINDINGS.find(b => b[0] === action)[2]
+      for (const [other, , standard] of BINDINGS) {
+        if (other !== action && (settings.keys[other] ?? standard) === code) settings.keys[other] = old
+      }
+      settings.keys[action] = code
+      changed()
+    }
+    renderKeys()
+  }
+  // How a match is played to, printed from the rules themselves.
+  function printRules() {
+    const night = MATCHES[Number(document.body.dataset.campaign) - 1]
+    const rules = {
+      wins: game?.wins ?? night?.wins ?? RULES.wins, quick: RULES.wins,
+      link: RULES.link, unlink: RULES.unlink, buy: RULES.buy,
+      live: game?.wins && night?.live ? night.live : RULES.live,
+      send: RULES.fuse[mapId] ?? RULES.signal
+    }
+    children('[data-rule]', el => setNodeText(el, rules[el.dataset.rule]))
+    setText('guide-length', game ? 'This one is first to ' + rules.wins + ' rounds' : 'First to ' + rules.wins + ' rounds')
+  }
+  let credited = false
+  async function printCredits() {
+    if (credited) return
+    credited = true
+    try {
+      const response = await fetch(CREDITS)
+      if (!response.ok) throw new Error('HTTP ' + response.status)
+      byId('credits-text').replaceChildren(...handbill(await response.text()))
+    } catch (err) {
+      credited = false
+      console.warn('Credits unavailable.', err)
+      setText('credits-text', 'The credits sheet did not arrive. Close and open it again.')
+    }
   }
   function changeScreen(next) {
     screen = next
@@ -447,7 +581,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   // How far the loading has really got, and what it is busy with.
   function loadProgress(done, doing) {
     // The machine keeps a build's shaders after its first start, so only that one is slow.
-    if (done >= 1) localStorage.setItem('crosswind.loaded.' + mapId, import.meta.url)
+    if (done >= 1) storage().setItem('crosswind.loaded.' + mapId, import.meta.url)
     byId('load-fill').style.transform = 'scaleX(' + Math.min(1, done).toFixed(3) + ')'
     setText('load-label', 'Preparing ' + arenaName + ' \u00b7 ' + doing)
   }
@@ -456,18 +590,29 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('menu').inert = active
     if (!active) return
     setText('load-label', 'Preparing ' + arenaName)
-    setText('load-note', localStorage.getItem('crosswind.loaded.' + mapId) === import.meta.url ? '' : 'First start takes a little longer.')
+    setText('load-note', storage().getItem('crosswind.loaded.' + mapId) === import.meta.url ? '' : 'First start takes a little longer.')
   }
   function showMenu(error = '') {
+    // An error while the loading screen is still up is a failed load, not a failed match.
+    if (error && !byId('loading').hidden) {
+      broken = true
+      error = document.createElement('canvas').getContext('webgl2')
+        ? 'Something did not arrive, so the street could not be set.'
+        : 'This browser cannot draw the street: WebGL 2 is off. Turn on hardware acceleration and try again.'
+      show('match-form', false)
+      show('retry', true)
+    } else if (broken) error = ''
     loading(false)
-    for (const id of ['settings', 'guide', 'setup-confirm']) dialog(id).close()
+    for (const id of ['settings', 'guide', 'setup-confirm', 'ask']) dialog(id).close()
     clearTimeout(setupTimer)
     show('setup-note', false)
     game = me = pending = undefined
     connecting = false
     changeScreen('menu')
-    show('menu-error', !!error)
-    setText('menu-error', error)
+    if (!broken || error) {
+      show('menu-error', !!error)
+      setText('menu-error', error)
+    }
     show('toast', false)
     renderMode()
   }
@@ -502,12 +647,15 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     const next = [lan, game?.awaitPartner, game?.level, players, action].join('/')
     if (next === pauseKey) return
     pauseKey = next
-    setText('pause-mode', arenaName + '  ·  ' + (lan ? 'Private LAN' : 'Solo'))
+    const night = MATCHES[Number(document.body.dataset.campaign) - 1]
+    setText('pause-mode', arenaName + '  ·  ' + (night ? 'Strike Night, ' + night.day : lan ? 'Private LAN' : 'Solo'))
+    setText('leave', night ? 'Abandon ' + night.day : 'Leave match')
     const message = game?.awaitPartner
       ? 'Waiting for player 2. The countdown starts when they join.'
       : 'The match continues while this menu is open.'
     setText('pause-copy', lan ? message : 'Resume to return to the arena.')
-    show('change-match', action !== 'leave')
+    // A night of the week has no other arena or side to change to.
+    show('change-match', action !== 'leave' && !night)
     if (action === 'leave') dialog('setup-confirm').close()
     show('pause-lan', lan)
     if (lan && game) renderLAN('pause-lan', { ...server, map: mapId, level: game.level, players })
@@ -534,6 +682,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   }
   function closeBuy() {
     if (screen === 'buy') changeScreen('play')
+  }
+  function buyNumber(n) {
+    if (screen === 'buy') shop[n - 1]?.row.click()
+  }
+  function captureFailed() {
+    if (screen === 'pause') setText('pause-copy', 'Click Resume to take the mouse back.')
   }
   function toggleBuy() {
     if (screen === 'buy') { closeBuy(); onResume(); return }
@@ -567,16 +721,59 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   levelChanged()
   settingsLabels()
   setServer(server)
-  for (const id of ['quality', 'sensitivity', 'volume']) {
+  for (const id of ['sensitivity', 'volume', 'music', 'voice', 'fov']) {
     const el = input(id)
     el.value = String(settings[id])
     el.addEventListener('input', () => {
-      settings[id] = id === 'quality' ? el.value : el.valueAsNumber
+      settings[id] = el.valueAsNumber
       settingsLabels()
-      save()
-      onSettings({ ...settings })
+      changed()
     })
   }
+  for (const id of ['quality', 'colours']) {
+    children('input[name=' + id + ']', el => {
+      el.checked = el.value === settings[id]
+      el.addEventListener('change', () => { settings[id] = el.value; changed() })
+    })
+  }
+  for (const id of ['invert', 'raw']) {
+    const el = input(id)
+    el.checked = settings[id]
+    el.addEventListener('change', () => { settings[id] = el.checked; changed() })
+  }
+  input('fullscreen').addEventListener('change', () => {
+    const asked = input('fullscreen').checked ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.()
+    asked?.catch(err => console.warn('Full screen:', err))
+  })
+  document.addEventListener('fullscreenchange', () => {
+    input('fullscreen').checked = !!document.fullscreenElement
+    printKeys()
+  })
+  button('keys-reset').addEventListener('click', () => {
+    settings.keys = {}
+    binding = null
+    changed()
+    renderKeys()
+  })
+  document.addEventListener('keydown', e => {
+    if (!binding) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    bind(e.code)
+  }, true)
+  dialog('settings').addEventListener('close', () => { binding = null; renderKeys() })
+  renderKeys()
+  document.documentElement.dataset.colours = settings.colours
+  window.dispatchEvent(new CustomEvent('crosswind:settings', { detail: { ...settings } }))
+  // The name and side are kept as they are typed, so the week knows them too.
+  input('name').addEventListener('input', () => {
+    settings.name = input('name').value.trim() || defaults.name
+    save()
+  })
+  button('guide-button').addEventListener('click', printRules)
+  children('#pause [data-open=guide]', el => el.addEventListener('click', printRules))
+  button('credits-button').addEventListener('click', printCredits)
+  button('retry').addEventListener('click', () => location.reload())
   for (const type of ['solo', 'lan']) {
     byId('mode-' + type).addEventListener('click', () => {
       mode = type
@@ -590,13 +787,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   button('play').classList.replace('primary', 'secondary')
   button('play').before(button('campaign'))
   children('[data-team]', el => { if (el.dataset.team !== 'auto') el.textContent = sideName(el.dataset.team, '', '') })
-  byId('site-keys').innerHTML = 'Tell your squad <kbd>Z</kbd> go A <kbd>X</kbd> go B'
   button('take-over').addEventListener('click', () => {
     if (entry() !== 'wait') return
     waitingForHost = false
     renderMode()
   })
-  children('[data-team]', el => el.addEventListener('click', () => selectTeam(el.dataset.team)))
+  children('[data-team]', el => el.addEventListener('click', () => { selectTeam(el.dataset.team); save() }))
   input('level').addEventListener('input', levelChanged)
   children('[data-open]', el => el.addEventListener('click', () => dialog(el.dataset.open).showModal()))
   children('[data-close]', el => el.addEventListener('click', () => el.closest('dialog').close()))
@@ -626,7 +822,20 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     try { await onPlay({ ...settings, mode, level: input('level').valueAsNumber }) }
     catch (err) { showMenu(err instanceof Error ? err.message : String(err)) }
   })
-  byId('leave').addEventListener('click', () => { showMenu(); onLeave() })
+  const leave = () => { showMenu(); onLeave() }
+  byId('leave').addEventListener('click', () => {
+    const night = MATCHES[Number(document.body.dataset.campaign) - 1]
+    if (!night) return leave()
+    // A whole night's rounds are not thrown away on one click.
+    setText('ask-title', 'Abandon ' + night.day + '?')
+    setText('ask-text', 'The rounds played tonight are lost, and the night starts over.')
+    dialog('ask').showModal()
+  })
+  byId('ask-go').addEventListener('click', () => {
+    if (!dialog('ask').open) return
+    dialog('ask').close()
+    leave()
+  })
   byId('change-match').addEventListener('click', () => {
     if (screen !== 'pause' || !game) return
     const action = setupAction(game)
@@ -652,12 +861,33 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
   hud.prepend(pins)
   // The wire's own gauge: how far it has got, being raised, sending or being cut. Both sides read it.
   const wire = element('div', '', 'fx-wire'), gauge = element('i', ''), wireLine = element('span', '')
+  const chance = element('em', '')
   wire.append(wireLine, element('b', ''))
-  wire.lastElementChild.append(gauge)
+  wire.lastElementChild.append(gauge, chance)
   wire.setAttribute('role', 'status')
   wire.hidden = true
   const story = element('ul', '', 'fx-story')
-  byId('reason').before(story)
+  const tally = element('p', '', 'fx-tally')
+  const city = element('div', '', 'fx-city')
+  city.append(element('h3', ''), element('ul', ''))
+  byId('result').after(tally)
+  byId('reason').before(story, city)
+  // The whole match, when it is over: the score, and what the night left of the street.
+  function matchTally(match) {
+    setVisible(tally, match)
+    const left = match && !document.body.dataset.campaign ? game.ledger ?? [] : []
+    setVisible(city, left.length)
+    byId('banner').classList.toggle('final', match)
+    if (!match) return
+    const other = me.team === 'a' ? 'b' : 'a'
+    setNodeText(tally, sideName(me.team, me.team) + ' ' + game.score[me.team] + ' : ' + game.score[other] + ' ' + sideName(other, me.team))
+    if (!left.length) return
+    const key = left.map(ledgerLine).join('\n')
+    if (city.dataset.key === key) return
+    city.dataset.key = key
+    setNodeText(city.firstElementChild, 'What the night did to ' + arenaName)
+    city.lastElementChild.replaceChildren(...left.map(entry => element('li', ledgerLine(entry))))
+  }
   const spent = element('span', '', 'fx-spent')
   byId('wallet').after(spent)
   hud.append(goal, wire, radio)
@@ -695,9 +925,12 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       state = cutting ? 'fx-wire cut' : 'fx-wire set'
     } else {
       fill = 1 - device.remaining / device.total
-      line = 'Wire sending  ' + Math.floor(fill * 100) + '%'
+      line = (attacking ? 'Your wire gets through in ' : 'Their wire gets through in ') + Math.ceil(device.remaining) + ' s'
       state = 'fx-wire send'
     }
+    // The mark past which a cut no longer finishes in time.
+    setVisible(chance, !job && !!device)
+    if (device) chance.style.left = 100 * Math.max(0, 1 - RULES.unlink / device.total) + '%'
     if (wire.className !== state) wire.className = state
     setNodeText(wireLine, line)
     gauge.style.width = Math.max(0, Math.min(1, fill)) * 100 + '%'
@@ -730,6 +963,11 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     radioTimer = setTimeout(() => radio.classList.remove('on'), 2400)
   }
   function marks(points, project) {
+    const block = byId('map-block')
+    // The map and street plate take the top left, the score and orders the top middle.
+    const left = block.offsetLeft + block.offsetWidth, under = block.offsetTop + block.offsetHeight
+    const top = document.querySelector('.scorebug'), middle = top.offsetTop + top.offsetHeight + 96
+    const taken = []
     for (let i = pinned.length; i < points.length; i++) {
       const el = element('div', '')
       el.append(element('b', ''), element('span', ''), element('small', ''))
@@ -749,8 +987,19 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       el.className = point.kind
       setNodeText(el.children[0], point.tag)
       setNodeText(el.children[1], point.label)
-      setNodeText(el.children[2], Math.round(at.range) + ' m')
-      el.style.transform = `translate(-50%,-100%) translate(${(x * hud.clientWidth).toFixed(1)}px,${(y * hud.clientHeight).toFixed(1)}px)`
+      setNodeText(el.children[2], yards(at.range) + ' yd')
+      // A pin hangs above its point: move the point so the plate stands clear.
+      const width = hud.clientWidth, high = el.offsetHeight, half = el.offsetWidth / 2
+      let px = x * width, py = y * hud.clientHeight
+      if (px - half < left + 12 && py - high < under + 8) px = left + 12 + half
+      if (Math.abs(px - width / 2) < 170 + half && py - high < middle) py = middle + high
+      for (const other of taken) {
+        if (Math.abs(px - other.x) < half + other.half + 4 && Math.abs(py - other.y) < Math.max(high, other.high)) {
+          px = other.x + (px < other.x ? -1 : 1) * (half + other.half + 6)
+        }
+      }
+      taken.push({ x: px, y: py, half, high })
+      el.style.transform = `translate(-50%,-100%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`
       // Never a plate over the man you are aiming at.
       el.style.opacity = Math.hypot(x - .5, (y - .5) * .6) < .07 ? '.18' : '.9'
     }
@@ -802,7 +1051,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     setText('timer', clock(linked ? device.remaining : game.remaining))
     byId('timer').classList.toggle('urgent', !done && !buy && game.remaining <= 10)
     const phaseNote = done || (buy && !me.alive) ? '' : buy
-      ? buyPrompt(me, screen === 'play' && !pending, game.mode)
+      ? buyPrompt(me, screen === 'play' && !pending, game.mode, game.gear)
       : ''
     if (phaseNote !== lastPhaseNote) {
       byId('phase-note').innerHTML = phaseNote
@@ -829,12 +1078,16 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       setText('outcome', sideName(game.winner, me.team) + '  ·  ' + reason)
       setText('result', (match ? 'Match ' : 'Round ') + (won ? 'won' : 'lost'))
       if (personal) {
-        setText('personal-context', match ? 'This round' : 'You')
-        setText('personal-stats', personal)
+        setText('personal-context', match ? 'Your match' : 'You')
+        setText('personal-stats', match ? me.kills + ' down  ·  ' + me.assists + ' assisted  ·  ' + me.deaths + ' fallen' : personal)
       }
+      // A solo match waits for the player; a shared one cannot.
+      const waits = match && game.mode === 'solo'
+      show('reason', !waits)
       setText('reason', (match ? 'Automatic rematch' : 'Next round') + ' in ' + Math.ceil(game.remaining) + 's')
       if (match) setText('setup-label', setupAction(game) === 'leave' ? 'Return to setup alone' : 'Change arena, side and level')
       byId('banner').classList.toggle('lost', !won)
+      matchTally(match)
     }
     const feed = game.feed.filter(e => game.time - e.time < 5.5)
     const feedKey = feed.length + '/' + feed.at(-1)?.time
@@ -857,7 +1110,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     byId('vitals').classList.toggle('critical', view.hp <= 30)
     setText('ammo', view.ammo)
     setText('reserve', '/ ' + view.reserve)
-    setText('reload-label', view.reload > 0 ? 'Reloading' : !view.ammo && view.reserve ? '[R] Reload' : !view.ammo ? 'Empty' : '')
+    setText('reload-label', view.reload > 0 ? 'Reloading' : !view.ammo && view.reserve ? '[' + keyName('reload') + '] Reload' : !view.ammo ? 'Empty' : '')
     byId('ammo').classList.toggle('urgent', view.ammo <= Math.ceil(GEAR[view.gun].mag * .2))
     if (view.gun !== lastGun) {
       setText('gun-name', gearName(view.gun, GEAR[view.gun].name))
@@ -865,12 +1118,14 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
       lastGun = view.gun
     }
     show('crosshair', !done && view.alive && screen === 'play')
-    show('interaction', !done && me.alive && !!me.action)
+    // No "hold to cut" once the cut can no longer finish.
+    const tooLate = !!device && me.action?.startsWith('Unlink') && device.remaining < RULES.unlink * (1 - (me.interact || 0))
+    show('interaction', !done && me.alive && !!me.action && !tooLate)
     if (me.action && me.action !== lastPrompt) {
       const prompt = byId('prompt')
       // A refusal is a sentence, not something to hold E for.
       if (me.action.startsWith('The city')) prompt.replaceChildren(document.createTextNode(me.action))
-      else prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', 'E'), document.createTextNode('  ' + plain(me.action)))
+      else prompt.replaceChildren(document.createTextNode('Hold '), element('kbd', keyName('use')), document.createTextNode('  ' + plain(me.action)))
       lastPrompt = me.action
     }
     byId('progress').style.transform = 'scaleX(' + me.interact + ')'
@@ -881,10 +1136,13 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     show('spectator-switch', spectating && view.alive)
     show('spectator-fast', spectating && game.mode === 'solo')
     if (spectating) {
-      setText('spectator-name', view.alive ? view.name : 'Team out')
+      byId('spectating').classList.toggle('out', !view.alive)
+      setText('spectator-name', view.alive ? view.name : 'Your side is out')
       // The other man's numbers belong on his plate, never where yours were.
-      setText('spectator-state', view.alive ? 'Health ' + Math.ceil(view.hp) + '  ·  ' + gearName(view.gun, GEAR[view.gun].name) + ' ' + view.ammo + ' / ' + view.reserve : '')
-      setText('spectator-fast', game.fastForward ? '4× playback' : 'Hold F · 4× speed')
+      setText('spectator-state', view.alive
+        ? 'Health ' + Math.ceil(view.hp) + '  ·  ' + gearName(view.gun, GEAR[view.gun].name) + ' ' + view.ammo + ' / ' + view.reserve
+        : device ? 'The wire is still sending' : 'Waiting for the round to end')
+      setText('spectator-fast', game.fastForward ? '4× playback' : 'Hold ' + keyName('fast') + ' · 4× speed')
       byId('spectator-fast').classList.toggle('active', !!game.fastForward)
     }
     show('vitals', me.alive)
@@ -894,6 +1152,10 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     get settings() { return { ...settings } },
     get blocked() { return screen !== 'play' || !byId('loading').hidden },
     get buyOpen() { return screen === 'buy' },
+    get prefs() { return settings },
+    // Nothing left to lose by closing the page.
+    get over() { return !game || game.phase === 'finished' },
+    buyNumber, captureFailed,
     radio: say, marks,
     showMenu, setup, enterGame, pause, resume, toggleBuy, closeBuy, showScores, update, downed, notify, setServer, purchaseResult, loading, loadProgress, wireWork, recap
   }

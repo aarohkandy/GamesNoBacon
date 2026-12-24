@@ -117,9 +117,8 @@ export function buildMemory(scene, ground = () => 0) {
   caps.setColorAt(0, new THREE.Color())
   rings.name = 'Memory / chalk'
   const label = document.createElement('div')
-  label.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:4;pointer-events:none;' +
-    'padding:6px 16px;background:#13272bee;color:#f0e6c8;border:2px solid #c59a48;border-radius:3px;' +
-    'font:600 17px Georgia,serif;letter-spacing:.04em;white-space:nowrap;display:none'
+  label.className = 'memory-plate'
+  label.style.display = 'none'
   document.body.append(label)
 
   const memory = { dead: new Map(), round: 0, time: 0, map: '' }
@@ -163,7 +162,10 @@ export function buildMemory(scene, ground = () => 0) {
       if (caps.instanceColor) caps.instanceColor.needsUpdate = true
     }
     let near, best = 1
-    if (view.alive) {
+    // Not while there is a fight on: with an enemy this close the sights need the glass.
+    const contact = game.phase === 'live' && game.players.some(p => p.alive && p.team !== view.team && !p.hidden &&
+      Math.hypot(p.x - view.x, p.z - view.z) < 22)
+    if (view.alive && !contact) {
       for (const d of memory.dead.values()) {
         const gap = Math.hypot(d.x - view.x, d.z - view.z)
         // This round's dead are news already in the feed; older rings are memory.

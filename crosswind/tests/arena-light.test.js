@@ -16,8 +16,8 @@ test('Cape shares one daylight reflection probe across equipment and scenery', (
   assert.equal(scene.environment, overlay.environment)
   assert.equal(scene.environment.mapping, THREE.EquirectangularReflectionMapping)
   assert.ok(overlay.environmentIntensity > scene.environmentIntensity)
-  assert.ok(hemi.color.b > hemi.color.r && key.color.r > key.color.b)
-  assert.ok(ambient.color.b > ambient.color.r && fill.color.r > fill.color.b)
+  // A warm low sun; the blue comes from the sky the probes see.
+  assert.ok(key.color.r > key.color.b && fill.color.r > fill.color.b)
   assert.ok(key.position.y / key.position.length() < .76)
   const { data, width, height } = scene.environment.image
   assert.equal(width, 2 * height)

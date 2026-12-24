@@ -25,6 +25,10 @@ export function beatsFor(node, line, choosing = false) {
 /** For tools: the people and set of the last call. */
 export const debug = {actors:null, set:null};
 
+// how someone stands when the script gives them nothing to do, by what they feel: never two the same
+const RESTS = [['folded', {low:true}], ['behind', {}], ['pocket', {}], ['folded', {}]];
+const FIRST = {anger:3, worry:0, grief:0, fear:0, warm:1, calm:2, relief:1};
+
 const FAR = /sky|clocktower|window|hill|street|bell|door|lamps|water|bridge|tunnel|stairs|terraces/;
 
 export function direct(actors, node, line, {choosing = false, set = null} = {}) {
@@ -32,12 +36,15 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
   debug.set = set;
   const beats = beatsFor(node, line, choosing);
   const all = Object.entries(actors);
+  // the speaker's hands are left to the captured talking gestures
+  const speaker = castId(String(node.lines?.[line]?.[0] ?? '').toLowerCase());
   const keyOf = (id, actor) => {
-    const beat = actor.root.visible && beats.get(id);
-    return beat ? `${node.id}|${beat.at}|${beat.do}|${beat.look}` : actor.root.visible ? '-' : '';
+    if (!actor.root.visible) return '';
+    const beat = beats.get(id);
+    return beat?.do ? `${node.id}|${beat.at}|${beat.do}|${beat.look}` : `-${node.id}|${beat?.look}|${id === speaker}`;
   };
   // nothing has changed for anybody: hands stay where they are, a one-off movement does not start again
-  if (all.some(([, a]) => a.staged?.key && a.staged.key !== '-') && all.every(([id, a]) => (a.staged?.key ?? '') === keyOf(id, a))) {
+  if (all.some(([, a]) => a.staged?.key) && all.every(([id, a]) => (a.staged?.key ?? '') === keyOf(id, a))) {
     for (const [, actor] of all) actor.staged?.business.reapply();
     return;
   }
@@ -67,6 +74,14 @@ export function direct(actors, node, line, {choosing = false, set = null} = {}) 
     business.later = parts.slice(1);
   }
   shared.after?.();
+  const used = new Set();
+  for (const {id, beat, business} of staged) {
+    if (beat?.do || id === speaker || business.hands.size) continue;
+    let i = FIRST[beat?.feel] ?? id.length % RESTS.length;
+    while (used.has(i) && used.size < RESTS.length) i = (i + 1) % RESTS.length;
+    used.add(i);
+    business.run(...RESTS[i], '');
+  }
 
   let clock = performance.now();
   for (const entry of staged) {

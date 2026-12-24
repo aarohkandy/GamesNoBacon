@@ -32,7 +32,7 @@ export const MOODS = {
       [-37.9, 2.7, 19.2, 1.5, 6, PALE],
       [-37.9, 2.7, 23.6, 1.5, 6, PALE],
       // A bulkhead lamp on the works beside you.
-      [-30, 3, 20.4, .7, 8, PALE, { post: true }],
+      [-30, 3, 20.4, .25, 6, PALE, { post: true }],
       [-34.4, 3.0, 25, 1.3, 9, WARM, { wake: true }],
       [-34.4, 3.0, 19.6, 1, 8, WARM, { wake: true }],
     ],

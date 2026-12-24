@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { boxes } from '../shared/arena.js'
+import { roofHeight } from './arena-facades.js'
 import { buildCoast, seaLevel } from './scenery-coast.js'
 import { District } from './scenery-mesh.js'
 import { buildWeather } from './scenery-sky.js'
@@ -14,7 +15,8 @@ const houses = boxes.filter(b => b.kind === 'house' || b.kind === 'upper')
 function rooftop(x, z) {
   const roof = houses.find(h => Math.abs(h.x - x) <= h.w / 2 + 1e-5 && Math.abs(h.z - z) <= h.d / 2 + 1e-5)
   if (!roof) throw new Error(`No rooftop at ${x}, ${z}`)
-  return (roof.y || 0) + roof.h
+  // Up the slates from the eaves, so nothing on a roof is buried in it.
+  return (roof.y || 0) + roof.h + roofHeight(roof, x, z)
 }
 
 function seededRandom(seed) {
@@ -29,6 +31,7 @@ function chimney(mesh, x, z, w, d, h, pots, seed) {
   const floor = rooftop(x, z), rand = seededRandom(seed)
   const bricks = [0x9a5540, 0x8a4a38, 0xa8644a, 0x7c4636, 0x99604c]
   mesh.box(x, floor + h / 2, z, w - .03, h, d - .03, 0xaea08a)
+  mesh.box(x, floor - .5, z, w - .03, 1, d - .03, 0x8a4a38)
   const courses = Math.round(h / .09), ht = h / courses, n = Math.max(2, Math.round(w / .24))
   for (let c = 0; c < courses; c++) {
     let left = -w / 2

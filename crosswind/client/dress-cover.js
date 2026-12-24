@@ -18,7 +18,7 @@ const placed = {}
 function put(kind, f, u, y, v, size, tint, turn = 0) {
   (placed[kind] ??= []).push({ at: f.pt(u, y, v), yaw: Math.atan2(f.nx, f.nz) + turn, size, tint })
 }
-const sack = (f, u, y, v, len, ht, dep, tint) => put('bag', f, u, y - ht / 2, v, [len, ht, dep], tint)
+const sack = (f, u, y, v, len, ht, dep, tint, turn = 0) => put('bag', f, u, y - ht / 2, v, [len, ht, dep], tint, turn)
 
 // Filled with sand, tied, rained on: never two the same shade.
 const burlap = [0x9ea092, 0x7a7e70, 0xb0b0a2, 0x5e6256, 0x8a887a]
@@ -240,20 +240,37 @@ function barricade(b, frame, y, atlas, index) {
       block(f, 'timber', 0x9a8a74, [-p * len * .17, y + Math.sin(tip) * long / 2 + .05, p * (depth / 2 - .01)], [long, .21, .12], [0, 0, p * tip], lamp)
     }
   } else {
-    const rows = Math.round(h / .22), rh = h / rows
+    const rows = Math.round(h / .2), rh = h / rows
+    // Laid by tired men: no two bags the same length, the odd one end-on, necks tied any which way.
     for (let r = 0; r < rows; r++) {
-      const n = Math.max(2, Math.round(len / .66)), each = len / n
-      const offset = r % 2 ? each / 2 : 0
-      const count = r % 2 ? n - 1 : n
-      for (const p of [-1, 1]) for (let i = 0; i < count; i++) {
-        const u = -len / 2 + offset + (i + .5) * each + (rand() - .5) * .07
-        // The cart takes the front face of its stretch.
-        if (carted && p === front && Math.abs(u - cartAt) < .85 && r * rh < .9) continue
-        sack(f, u, y + (r + .5) * rh, p * depth * (.24 - rand() * .02),
-          each * (.96 + rand() * .1), rh * (1.14 + rand() * .14), depth * .52, burlap[Math.floor(rand() * 5)])
+      for (const p of [-1, 1]) {
+        let from = -len / 2
+        while (from < len / 2 - .05) {
+          const header = from > -len / 2 && rand() < .16
+          let long = header ? .28 + rand() * .06 : .4 + rand() * .46
+          if (len / 2 - from - long < .3) long = len / 2 - from
+          const u = from + long / 2
+          from += long
+          // The cart takes the front face of its stretch.
+          if (carted && p === front && Math.abs(u - cartAt) < .85 && r * rh < .9) continue
+          const yy = y + (r + .5) * rh - rand() * rand() * .035, tint = burlap[Math.floor(rand() * 5)]
+          const fat = rh * (1.08 + rand() * .42), v = p * depth * (.25 - rand() * rand() * .09)
+          if (header && long < .5) {
+            sack(f.child(u, p * depth * .2, Math.PI / 2), 0, yy, 0, depth * .56, fat, long * 1.14, tint, (rand() - .5) * .2)
+            continue
+          }
+          sack(f, u, yy, v, long * (1.02 + rand() * .12), fat, depth * (.46 + rand() * .1), tint, (rand() - .5) * .16)
+          if (rand() < .3) {
+            const end = rand() < .5 ? -1 : 1, x = u + end * long * .42
+            f.beam([x, yy, p * (depth / 2 - .03)], [x + end * .07, yy - .02 - rand() * .05, p * (depth / 2 + .012)], .018, 0x8d8266, 'canvas', 5)
+          }
+        }
       }
-      if (r % 2) for (const s of [-1, 1]) {
-        sack(f.child(s * (len / 2 - each / 4), 0, Math.PI / 2), 0, y + (r + .5) * rh, 0, depth * .98, rh * 1.2, each * .52, burlap[r % 5])
+      // Ends are closed by one or two bags across, never quite in line with the course below.
+      for (const s of [-1, 1]) {
+        const deep = .26 + rand() * .16
+        sack(f.child(s * (len / 2 - deep / 2 - rand() * .04), (rand() - .5) * .07, Math.PI / 2), 0, y + (r + .5) * rh, 0,
+          depth * (.84 + rand() * .14), rh * (1.1 + rand() * .3), deep, burlap[Math.floor(rand() * 5)], (rand() - .5) * .22)
       }
     }
   }

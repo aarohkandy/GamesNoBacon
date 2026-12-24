@@ -2,7 +2,8 @@ import * as T from 'three'
 import { boxes } from '../shared/ridge.js'
 import { buildHorizon } from './citysky-horizon.js'
 import { lamps } from './blackout-light.js'
-import { deckGlints } from './deck-surface.js'
+import { deckGlints, deckTints } from './deck-surface.js'
+import { lampColor } from './blackout-light.js'
 
 // One stationary, tileable noise field feeds the independently advected cloud
 // layers and the rain curtains. Data textures keep the entire scene offline.
@@ -216,6 +217,7 @@ function buildRain(scene,uniforms,quality,random) {
       camera.getWorldDirection(ahead)
       const far=near.filter(({d,l})=>d>49&&d<900&&(l.x-x)*ahead.x+(l.z-z)*ahead.z>Math.sqrt(d)*.5&&seen(x,z,l.x,l.z))
       deckGlints.value.forEach((v,i)=>{const e=far[i];if(e)v.set(e.l.x,e.l.y,e.l.z,e.l.power*Math.min(1,(Math.sqrt(e.d)-7)/4));else v.w=0})
+      far.slice(0,6).forEach(({l},i)=>{const c=lampColor(l),top=Math.max(c.r,c.g,c.b,1e-3);deckTints.value[i].set(c.r/top,c.g/top,c.b/top)})
     }
     // Each random seed already has a uniform distribution. Selecting a prefix
     // lets retained drops stay on their exact trajectories during a change.

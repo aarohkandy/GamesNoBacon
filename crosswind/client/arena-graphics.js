@@ -8,7 +8,7 @@ export function graphicAtlas() {
   const g = el.getContext('2d')
   const loc = {}
   let count = 0
-  const white = '#e6dcbe', blue = '#1f3a48', red = '#6e2a1e', ink = '#24332c'
+  const white = '#cabf9e', blue = '#233640', red = '#632b1f', ink = '#2a362e'
   function tile(key, draw) {
     if (count >= 32) throw new Error('Cape Solis sign atlas is full')
     const x = (count % 4) * 512, y = Math.floor(count / 4) * 256
@@ -31,6 +31,7 @@ export function graphicAtlas() {
   function plate(key, draw) {
     tile(key, () => {
       draw()
+      weather()
       const sheen = g.createLinearGradient(0,0,36,240)
       sheen.addColorStop(0,'rgba(255,255,240,.18)')
       sheen.addColorStop(.42,'rgba(255,255,245,.053)')
@@ -60,10 +61,65 @@ export function graphicAtlas() {
       }
     })
   }
+  // Signwriter's letters: each laid on by hand, none quite level or as heavy as its neighbour.
   function text(label, x, y, size, color, max = 465) {
     g.fillStyle = color
-    g.font = 'bold ' + size + 'px Georgia, "Times New Roman", serif'
-    g.fillText(label, x, y + size * .04, max)
+    g.font = 'bold ' + size + 'px "Times New Roman", Georgia, serif'
+    const widths = [...label].map(letter => g.measureText(letter).width)
+    const total = widths.reduce((sum, w) => sum + w, 0), squeeze = Math.min(1, max / total)
+    let at = x - total * squeeze / 2
+    for (const [i, letter] of [...label].entries()) {
+      const wobble = Math.sin((i + 1) * 12.9 + size)
+      g.save()
+      g.translate(at + widths[i] * squeeze / 2, y + size * .04 + wobble * size * .014)
+      g.rotate(wobble * .018)
+      g.scale(squeeze * (1 + wobble * .03), 1)
+      g.fillText(letter, 0, 0)
+      g.restore()
+      at += widths[i] * squeeze
+    }
+  }
+  // Twenty winters of salt: rust at the screws, soot run down the face, paint lifting at the edges.
+  function weather() {
+    let dirt = 977 + count * 131
+    const next = () => (dirt = Math.imul(dirt, 1664525) + 1013904223 >>> 0) / 4294967296
+    for (let i = 0; i < 2600; i++) {
+      const edge = i % 3 === 0
+      const x = edge ? (next() < .5 ? next() * next() * 70 : 496 - next() * next() * 70) : next() * 496
+      const y = edge ? next() * 240 : 240 - next() * next() * 240
+      g.fillStyle = i % 7 === 0 ? 'rgba(122,70,34,.55)' : 'rgba(38,32,24,' + (.1 + next() * .22).toFixed(2) + ')'
+      g.fillRect(x, y, 1 + next() * 5, 1 + next() * 3)
+    }
+    for (let i = 0; i < 34; i++) {
+      const x = next() * 496, len = 30 + next() * next() * 200
+      const run = g.createLinearGradient(0, 0, 0, len)
+      run.addColorStop(0, i % 4 ? 'rgba(30,24,18,.3)' : 'rgba(120,62,26,.42)')
+      run.addColorStop(1, 'rgba(30,24,18,0)')
+      g.fillStyle = run
+      g.fillRect(x, i % 3 ? 0 : 24, 2 + next() * 9, len)
+    }
+    const soot = g.createRadialGradient(248, 100, 60, 248, 120, 320)
+    soot.addColorStop(0, 'rgba(20,16,10,0)')
+    soot.addColorStop(1, 'rgba(20,16,10,.5)')
+    g.fillStyle = soot
+    g.fillRect(0, 0, 496, 240)
+    for (const x of [24, 472]) for (const y of [24, 216]) {
+      g.fillStyle = 'rgba(120,58,22,.6)'
+      g.beginPath()
+      g.arc(x, y + 4, 11 + next() * 6, 0, Math.PI * 2)
+      g.fill()
+    }
+  }
+  // Paint trodden off the stones by a season of boots.
+  function scuff() {
+    let dirt = 5501 + count * 77
+    const next = () => (dirt = Math.imul(dirt, 1664525) + 1013904223 >>> 0) / 4294967296
+    g.globalCompositeOperation = 'destination-out'
+    for (let i = 0; i < 1500; i++) {
+      g.fillStyle = 'rgba(0,0,0,' + (.5 + next() * .5).toFixed(2) + ')'
+      g.fillRect(next() * 496, next() * 240, 2 + next() * next() * 26, 2 + next() * 8)
+    }
+    g.globalCompositeOperation = 'source-over'
   }
   function bg(col) {
     g.fillStyle = col
@@ -100,6 +156,7 @@ export function graphicAtlas() {
     })
     tile('floor' + site, () => {
       text(site, 248, 125, 282, white)
+      scuff()
     })
   }
   for (const [label, sub, color, name] of [
@@ -152,6 +209,7 @@ export function graphicAtlas() {
     bg(blue)
     outline(white)
     text(String([7, 18, 24, 31, 42, 56][i]), 248, 119, 164, white)
+    weather()
   })
   // Salt-glazed brick dado, chipped at the arrises and patched once in a while.
   for (const [key, grout, glaze] of [['azulejo', '#8d877a', ['#2f4238', '#35493d', '#2a3b33']], ['sandTile', '#9a9080', ['#6a4a34', '#74513a', '#5e422f']]]) {

@@ -474,9 +474,8 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       let far = dist;
       while (far > .2 && !inside(c.copy(from).addScaledVector(f, far))) far -= .2;
       if (far <= .2) return;
-      const to = from.clone().addScaledVector(f, far);
-      self.walk = {from, to, far, speed:1.15 * speed, gone:0};
-      actor.play('walk');
+      // the feet plant: the kit's own walk, begun once the shot is on screen
+      self.walk = {to:from.clone().addScaledVector(f, far), speed:1.15 * speed, started:false};
       self.busy = true;
       void words;
     },
@@ -833,16 +832,15 @@ export function createBusiness(actor, {set = null, others = [], shared}) {
       t += dt;
       axes();
       const w = self.walk;
-      if (w && w.gone < w.far) {
-        w.gone = Math.min(w.far, w.gone + w.speed * dt);
-        root.position.lerpVectors(w.from, w.to, w.gone / w.far);
-        self.stand = {p:root.position.clone(), yaw:root.rotation.y};
-        if (w.gone >= w.far) actor.play('idle');
+      if (w) {
+        if (!w.started && t > 1.9) { w.started = true; person.walkTo(w.to, {speed:w.speed}); }
+        if (w.started) self.stand = {p:root.position.clone(), yaw:root.rotation.y};
       }
       for (const tick of ticks) tick();
     },
     get hands() { return held; },
     clear() {
+      if (self.walk?.started) person.stop?.();
       for (const side of held) { person.reach(side, null); person.hold(null, side); }
       for (const thing of things) put(root, thing);
       things.length = ticks.length = 0;

@@ -266,8 +266,9 @@ function header() {
   const goal = !game.ended && view !== 'walk' && view !== 'kept' && node.goal || '';
   if (goal && goal !== aim.text) aim = {text:goal, at:performance.now()};
   const age = seconds(stamped.at), fresh = seconds(aim.at);
-  hud.innerHTML = `<div class="where">
-      <p class="stamp">${age < 7 ? `<span style="animation-delay:-${age.toFixed(2)}s">${node.place}</span>` : ''}<time>${node.time}</time></p>
+  // the ending's own heading gives its place and hour
+  hud.innerHTML = `<div class="where"${view === 'end' ? ' hidden' : ''}>
+      <p class="stamp"><time>${node.time}</time>${age < 7 ? `<span style="animation-delay:-${age.toFixed(2)}s">${node.place}</span>` : ''}</p>
       ${goal && touched !== node.id ? `<p class="goal${fresh < 2.6 ? ' new' : ''}" style="animation-delay:-${fresh.toFixed(2)}s">${goal}</p>` : ''}
     </div>
     <button class="pause-mark" data-do="pause" title="Pause (Esc)" aria-label="Pause (Esc)"><i></i><i></i></button>`;

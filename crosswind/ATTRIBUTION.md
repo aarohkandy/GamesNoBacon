@@ -19,6 +19,10 @@ Poly Haven makes its texture assets available under [Creative Commons CC0 1.0](h
 
 The game bundles the 1024 × 1024 diffuse, OpenGL normal and combined ambient occlusion, roughness and metalness textures. Source JPEGs were checked against the MD5 values published by Poly Haven and recompressed as 4:4:4 JPEGs where smaller. Each packed map stores ambient occlusion in red, roughness in green and metalness in blue. All textures load from the local game server.
 
+## The screens
+
+`client/skin/` (printed paper, enamel glaze, brass, and the chipped rim with its screws) is composed from the Poly Haven CC0 scans listed in this file: Painted Plaster Wall (Amal Kumar), Hessian 230 (colormass, Rico Cilliers), Cracked Concrete 02 (Charlotte Baglioni) and Rusty Metal 04 (Amal Kumar). The loading screen's planks are Dark Wood (Dario Barresi, Dimitrios Savva, Rico Cilliers).
+
 ## Blackwater set dressing
 
 Poly Haven CC0 assets used in `public/dress`, fetched from the Poly Haven API with published MD5 values checked, then resized (512 px for props, 1024 px for surfaces and the bust).

@@ -1,4 +1,4 @@
-import { mapId, boxes, bounds, sites } from '../shared/arena.js'
+import { mapId, boxes, bounds, sites, spawns } from '../shared/arena.js'
 import { CHANGES } from '../shared/changes.js'
 import { eyeHeight, visible } from '../shared/physics.js'
 import { PANELS } from '../shared/tram.js'
@@ -8,6 +8,9 @@ const bone = '#f8f6e8'
 const accent = '#dfff45'
 const switchColor = '#d6c6ff'
 const colors = { a: '#ff864f', b: '#49d8d6' }
+// The second pair, for eyes that cannot tell the first apart.
+const PAIRS = { usual: { ...colors }, other: { a: '#ffd23f', b: '#b58cff' } }
+globalThis.addEventListener?.('crosswind:settings', e => Object.assign(colors, PAIRS[e.detail.colours] ?? PAIRS.usual))
 const size = 360
 const margin = 18
 const span = size - margin * 2
@@ -93,6 +96,71 @@ function paintMap(canvas) {
   ctx.font = 'bold 15px sans-serif'
   ctx.fillText('N', size / 2, 14)
   return floor
+}
+
+// The same street printed in two inks on a handbill: walls, the two sites and the start.
+export function paintPlan(canvas, side) {
+  canvas.width = canvas.height = size * 2
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const black = '#2a2118', red = '#8f2f1f'
+  ctx.scale(2, 2)
+  ctx.strokeStyle = black
+  ctx.lineWidth = 3
+  ctx.strokeRect(margin - 8, margin - 8, span + 16, span + 16)
+  ctx.lineWidth = 1
+  ctx.strokeRect(margin - 3, margin - 3, span + 6, span + 6)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(margin, margin, span, span)
+  ctx.clip()
+  for (const b of boxes) {
+    if (b.y > 1.55) continue
+    const x = mapX(b.x - b.w / 2), y = mapZ(b.z - b.d / 2), w = b.w * scale, h = b.d * scale
+    // Buildings print solid; carts, crates and low walls print pale.
+    ctx.fillStyle = b.h < 1.55 ? '#2a211855' : '#2a2118c4'
+    ctx.fillRect(x, y, w, h)
+  }
+  ctx.restore()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const site of sites) {
+    const x = mapX(site.x), y = mapZ(site.z)
+    circle(ctx, x, y, Math.max(19, site.r * scale))
+    ctx.fillStyle = '#efe2bdee'
+    ctx.fill()
+    ctx.strokeStyle = red
+    ctx.lineWidth = 4
+    ctx.stroke()
+    ctx.fillStyle = red
+    ctx.font = '900 27px Barlow, sans-serif'
+    ctx.fillText(site.id, x, y + 2)
+  }
+  const start = spawns[side][0]
+  const x = mapX(start.x), y = mapZ(start.z)
+  ctx.save()
+  ctx.translate(x, y)
+  // The arrow points from the start toward the middle of the street.
+  ctx.rotate(Math.atan2(size / 2 - x, y - size / 2))
+  ctx.beginPath()
+  ctx.moveTo(0, -20)
+  ctx.lineTo(13, 10)
+  ctx.lineTo(0, 3)
+  ctx.lineTo(-13, 10)
+  ctx.closePath()
+  ctx.lineWidth = 6
+  ctx.strokeStyle = '#efe2bd'
+  ctx.stroke()
+  ctx.fillStyle = red
+  ctx.fill()
+  ctx.restore()
+  ctx.font = '900 19px Barlow, sans-serif'
+  ctx.lineWidth = 5
+  ctx.strokeStyle = '#efe2bd'
+  ctx.fillStyle = black
+  const low = y > size / 2
+  ctx.strokeText('YOU', x, y + (low ? -30 : 30))
+  ctx.fillText('YOU', x, y + (low ? -30 : 30))
 }
 
 function eye(p) {

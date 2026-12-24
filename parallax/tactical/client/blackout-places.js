@@ -35,7 +35,7 @@ export function ridgePlaces({ add, box, rod, glow, washing, dress }) {
   // ---- South Quay: washing on two lines, and the ferry road ----
   dress('south-quay', () => {
     // Pale linen: it is what the eye finds first here.
-    const linen = [0xf4eee0, 0xc4dce4, 0xecc884, 0xe8e2d2]
+    const linen = [0xaaa393, 0x6f8894, 0x8f7248, 0x8c867a]
     washing(add, rod, [-7.4, 3.12, 11.5], [-2.5, 3.02, 11.5], linen, 1.25)
     washing(add, rod, [-2.5, 3.02, 11.5], [1.5, 3.16, 11.5], linen, 1.25)
     for (const [x, y, foot] of [[-7.4, 3.12, 0], [-2.5, 3.02, 0], [1.5, 3.16, 2.35]]) rod('planks', [x + .04, foot, 11.47], [x, y + .12, 11.5], .045, 0x6a5540, 6)
@@ -317,6 +317,16 @@ function sleeper(add, x, z, yaw, tint, bend) {
   add('wool', place(new T.SphereGeometry(1, 12, 8).scale(.2, .075, .27).translate(-.74, .05, 0)), 0xc4bcaa)
   add('skin', place(new T.SphereGeometry(.12, 14, 10).scale(1.08, .96, .94).translate(-.69, .19, .03)), 0xb07a5c)
   add('skin', place(new T.SphereGeometry(.128, 14, 10, 0, Math.PI*2, 0, Math.PI*.6).rotateX(-.6).rotateZ(.95).translate(-.705, .198, .02)), [0x1c120c, 0x3a2416, 0x6a6258][Math.floor(rand()*3)])
+  // The blanket turned back at the shoulders, and an arm left out on top of it: a person, not a heap.
+  const turn = new T.PlaneGeometry(.17, .72, 4, 16).rotateX(-Math.PI/2), q = turn.attributes.position
+  for (let i = 0; i < q.count; i++) {
+    const u = q.getX(i) - .43, across = Math.min(1, Math.abs(q.getZ(i))/.34)
+    q.setXYZ(i, u, .04 + lie(u)*Math.sqrt(1 - across*across)*(1 - .25*across) + .01*Math.sin(q.getZ(i)*31), q.getZ(i))
+  }
+  turn.computeVertexNormals()
+  add('wool', place(turn), 0xc4bcaa)
+  add('wool', place(new T.CapsuleGeometry(.05, .34, 4, 8).rotateZ(Math.PI/2 - .12).translate(-.22, lie(-.22) + .035, -.13)), tint)
+  add('skin', place(new T.SphereGeometry(.045, 8, 6).scale(1.5, .7, 1).translate(.04, lie(.04) + .045, -.13)), 0xb07a5c)
   // Boots, set down beside the blanket, one leaning on the other.
   const shaft = [[0, .02], [.055, .02], [.06, .1], [.078, .3], [.066, .3], [.052, .12]].map(([r, y]) => new T.Vector2(r, y))
   for (const side of [0, 1]) {
@@ -390,7 +400,11 @@ export function buildDeckPlaces(scene) {
       .rotateX(-Math.PI/2).translate(x, .012, z), yellow)
     for (const [dx, w, d] of [[-.85, .34, 2.5], [.85, .34, 2.5], [0, 1.36, .34]]) add('paint', new T.PlaneGeometry(w, d).rotateX(-Math.PI/2).translate(x + dx, .013, z), 0xd8d4c4)
     const foot = [7.6, 0, -6.9], head = [7.6, 4.5, -6.9]
-    rod('steel', foot, head, .06, 0x8a8478, 8)
+    rod('steel', foot, head, .06, 0xd8d4c4, 8)
+    // The turbine walk's lamp hangs from something: a mast at the ship's side and its arm.
+    rod('steel', [-35.7, 0, -3], [-35.7, 4.8, -3], .075, 0x77756e, 8)
+    rod('steel', [-35.7, 4.78, -3], [-33.3, 4.78, -3], .045, 0x77756e, 8)
+    rod('steel', [-35.7, 4.1, -3], [-35, 4.78, -3], .03, 0x77756e, 6)
     // Five bands, filled by a light wind and drooping.
     for (let i = 0; i < 5; i++) {
       const r = .34 - i*.045, len = .34

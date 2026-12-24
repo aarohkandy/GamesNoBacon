@@ -161,6 +161,8 @@ function sodiumLamps(scene, moon, hemi) {
   const calm = { sky: /** @type {any} */ (scene.background).getHex(), fog: scene.fog.color.getHex(), density: /** @type {any} */ (scene.fog).density, hemi: hemi.intensity, moon: moon.intensity }
   let mood = null, seen = -1, built = null
   const sky = skyDome(scene)
+  // frame.js draws rain and halos with no background, and this can run inside that pass.
+  const backdrop = /** @type {any} */ (scene.background)
   function air(deck) {
     seen = lampState.version
     built = deck
@@ -172,7 +174,7 @@ function sodiumLamps(scene, moon, hemi) {
     const tint = mood ? lit ? mood.litSky : mood.sky : calm.sky
     sky.dome.visible = !!mood
     sky.base.set(tint)
-    ;/** @type {any} */ (scene.background).set(tint)
+    backdrop.set(tint)
     scene.fog.color.set(mood ? tint : calm.fog).multiplyScalar(mood ? 1.7 : 1)
     ;/** @type {any} */ (scene.fog).density = mood?.density ?? calm.density
     hemi.intensity = mood ? lit ? mood.litHemi : mood.hemi : calm.hemi

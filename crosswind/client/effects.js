@@ -172,11 +172,15 @@ function createTags(root) {
     const now = performance.now()
     if (now - puffed < 70 && firstPerson) return
     puffed = now
+    // Thin, past the muzzle and clear of the line of it: mine sinks under the sight, another man's
+    // climbs over his head. Neither may sit on a man.
     for (let i = 0; i < 2; i++) {
+      const start = src.clone().addScaledVector(dir, firstPerson ? .5 + i * .35 : .3 + i * .25)
+      start.y += firstPerson ? -.14 : .12
       particles.push({
-        start: src.clone().addScaledVector(dir, firstPerson ? .5 + i * .35 : .1 + i * .2),
-        velocity: dir.clone().multiplyScalar(.5 - i * .15).setY(.12 + Math.random() * .1),
-        wisp: true, color: SMOKE, alpha: firstPerson ? .1 : .2, age: 0, life: 1.1 + Math.random() * .7, size: firstPerson ? .11 : .2
+        start, velocity: dir.clone().multiplyScalar(.5 - i * .15).setY((firstPerson ? .1 : .7) + Math.random() * .15),
+        wisp: true, color: SMOKE, alpha: firstPerson ? .08 : .085, age: 0,
+        life: (firstPerson ? .8 : .45) + Math.random() * .3, size: firstPerson ? .11 : .085
       })
     }
   }

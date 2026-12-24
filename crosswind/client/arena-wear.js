@@ -1,3 +1,5 @@
+import * as THREE from 'three'
+
 // Four small opacity masks share a single unused cell of the sign atlas.
 // These are rendered by the existing transparent weathering batch. They also
 // retain grounding when dynamic sun shadows are disabled on slower devices.
@@ -101,7 +103,7 @@ export function wearMasks(g,loc,tile) {
 export function contact(f,loc,u,span,front,reach) {
   // Atlas v increases towards the inner edge of a horizontal face. Keep
   // the strongest part of the shadow close to the bearing surface.
-  f.top(u,.021,front+reach*.5,span+Math.min(.39,span*.14),reach,0xffffff,'weather',loc.contact)
+  f.top(u,.037,front+reach*.5,span+Math.min(.39,span*.14),reach,0xffffff,'weather',loc.contact)
 }
 
 export function wallWear(f,loc,w,kind,low) {
@@ -116,5 +118,182 @@ export function wallWear(f,loc,w,kind,low) {
   const [x,,z]=f.p(0,0,0)
   const shift=Math.sin(x*1.37+z*.68)
   const mark=shift*w*.27
-  f.top(mark,.022,.29,Math.min(3.15,w*.63),.93,0xeddfc2,'weather',loc.wash)
+  f.top(mark,.038,.29,Math.min(3.15,w*.63),.93,0xeddfc2,'weather',loc.wash)
+}
+
+// Dirt, moss, soot, wet and painted lettering for the walls and the quay, on an atlas of their own.
+export function grimeAtlas() {
+  const el = document.createElement('canvas')
+  el.width = el.height = 1024
+  const g = el.getContext('2d')
+  const loc = {}
+  let seed = 90211
+  const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+  function tile(key, x, y, w, h, draw) {
+    g.save()
+    g.translate(x, y)
+    g.beginPath()
+    g.rect(2, 2, w - 4, h - 4)
+    g.clip()
+    draw(w, h)
+    g.restore()
+    const l = (x + 3) / 1024, r = (x + w - 3) / 1024, t = 1 - (y + 3) / 1024, b = 1 - (y + h - 3) / 1024
+    loc[key] = [l, b, r, b, r, t, l, t]
+  }
+  const dot = (color, x, y, rx, ry = rx, turn = 0) => {
+    g.fillStyle = color
+    g.beginPath()
+    g.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2)
+    g.fill()
+  }
+  const rgba = (r, gr, b, a) => 'rgba(' + r + ',' + gr + ',' + b + ',' + a.toFixed(3) + ')'
+  // Ragged left and right ends, so neighbouring strips do not show their seam.
+  const feather = (w, h) => {
+    const fade = g.createLinearGradient(0, 0, w, 0)
+    for (const [t, a] of [[0, 0], [.07, 1], [.93, 1], [1, 0]]) fade.addColorStop(t, rgba(0, 0, 0, a))
+    g.globalCompositeOperation = 'destination-in'
+    g.fillStyle = fade
+    g.fillRect(0, 0, w, h)
+    g.globalCompositeOperation = 'source-over'
+  }
+  tile('splash', 0, 0, 512, 256, (w, h) => {
+    const base = g.createLinearGradient(0, h, 0, 0)
+    for (const [t, a] of [[0, .8], [.14, .55], [.35, .2], [.7, .03], [1, 0]]) base.addColorStop(t, rgba(30, 26, 20, a))
+    g.fillStyle = base
+    g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 2600; i++) {
+      const y = h - Math.pow(rnd(), 2.6) * h
+      dot(i % 6 ? rgba(32, 27, 19, .5) : rgba(128, 112, 84, .35), rnd() * w, y, .7 + rnd() * 2.6, .7 + rnd() * 1.8)
+    }
+    feather(w, h)
+  })
+  tile('moss', 512, 0, 512, 256, (w, h) => {
+    for (let clump = 0; clump < 46; clump++) {
+      const cx = 30 + rnd() * (w - 60), cy = h - Math.pow(rnd(), 2) * h * .62, size = 8 + rnd() * 30
+      for (let i = 0; i < size * 7; i++) {
+        const a = rnd() * 6.283, r = Math.pow(rnd(), .7) * size
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * .55
+        dot(rgba(34 + rnd() * 34, 48 + rnd() * 40, 18 + rnd() * 14, .35 + rnd() * .45), x, y, .8 + rnd() * 2)
+      }
+    }
+    feather(w, h)
+  })
+  tile('soot', 0, 256, 256, 256, (w, h) => {
+    const top = g.createLinearGradient(0, 0, 0, h)
+    for (const [t, a] of [[0, .7], [.25, .42], [.65, .1], [1, 0]]) top.addColorStop(t, rgba(12, 12, 14, a))
+    g.fillStyle = top
+    g.fillRect(0, 0, w, h)
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * w, len = 20 + Math.pow(rnd(), 2) * 200
+      g.fillStyle = rgba(10, 10, 12, .05 + rnd() * .12)
+      g.fillRect(x, 0, 1 + rnd() * 6, len)
+    }
+    feather(w, h)
+  })
+  tile('streak', 256, 256, 256, 256, (w, h) => {
+    for (let i = 0; i < 120; i++) {
+      const x = w * (.5 + (rnd() - .5) * (rnd() + .2) * .75), len = 30 + Math.pow(rnd(), 2) * (h - 40)
+      const rusty = i % 4 === 0
+      for (let y = 0; y < len; y += 5) {
+        const fade = 1 - y / len
+        g.fillStyle = rusty ? rgba(96, 52, 24, .2 * fade) : rgba(24, 22, 18, .14 * fade)
+        g.fillRect(x + Math.sin(y * .05 + i) * 1.6, y, (1 + (i % 5)) * (1 - y / h * .5), 5)
+      }
+    }
+  })
+  tile('damp', 512, 256, 256, 256, (w, h) => {
+    for (let i = 0; i < 620; i++) {
+      const a = rnd() * 6.283, r = Math.sqrt(rnd()) * (.34 + .12 * Math.sin(a * 3) + .05 * Math.sin(a * 7)) * w
+      dot(rgba(22, 24, 20, .045), w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 5 + rnd() * 17)
+    }
+    for (let i = 0; i < 150; i++) {
+      const a = rnd() * 6.283, r = (.3 + rnd() * .15) * w
+      dot(rgba(196, 188, 164, .16), w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 1 + rnd() * 3)
+    }
+  })
+  // Standing water: a dark, soft-edged sheet with a paler meniscus here and there.
+  tile('puddle', 768, 256, 256, 256, (w, h) => {
+    for (let i = 0; i < 130; i++) {
+      const a = rnd() * 6.283, r = Math.pow(rnd(), .6) * (.3 + .1 * Math.sin(a * 2 + 1) + .05 * Math.sin(a * 5)) * w
+      dot(rgba(20, 24, 26, .2), w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 8 + rnd() * 26, 7 + rnd() * 22)
+    }
+  })
+  const lettering = (key, x, y, w, h, words, size, ground) => tile(key, x, y, w, h, () => {
+    if (ground) {
+      g.fillStyle = ground
+      g.fillRect(8, 8, w - 16, h - 16)
+    }
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = 'bold ' + size + 'px "Times New Roman", Georgia, serif'
+    // Painted letter by letter, none quite upright or the same weight.
+    words.forEach((word, row) => {
+      const total = g.measureText(word).width, scale = Math.min(1, (w - 40) / total)
+      let at = w / 2 - total * scale / 2
+      for (const letter of word) {
+        const step = g.measureText(letter).width * scale
+        g.save()
+        g.translate(at + step / 2, h * (row + 1) / (words.length + 1) + (rnd() - .5) * 4)
+        g.rotate((rnd() - .5) * .035)
+        g.scale(scale, 1)
+        g.fillStyle = rgba(214 + rnd() * 18, 204 + rnd() * 16, 178, .78 + rnd() * .2)
+        g.fillText(letter, 0, 0)
+        g.restore()
+        at += step
+      }
+    })
+    // Flaked away where the weather gets at it, along the courses of the brick.
+    g.globalCompositeOperation = 'destination-out'
+    for (let i = 0; i < w * h / 150; i++) dot(rgba(0, 0, 0, .35 + rnd() * .65), rnd() * w, rnd() * h, .6 + Math.pow(rnd(), 3) * 9, .6 + rnd() * 3)
+    for (let row = 6; row < h; row += 13) {
+      g.fillStyle = rgba(0, 0, 0, .45)
+      g.fillRect(0, row, w, 1.6)
+    }
+    g.globalCompositeOperation = 'source-over'
+  })
+  lettering('bonded', 0, 512, 1024, 192, ['H.M.  BONDED  WAREHOUSE  No. 3'], 82, 'rgba(34,32,28,.5)')
+  lettering('dock', 0, 704, 1024, 160, ['SOLIS  HARBOUR  BOARD'], 92, null)
+  tile('straw', 0, 864, 256, 160, (w, h) => {
+    for (let i = 0; i < 520; i++) {
+      const x = w / 2 + (rnd() - .5) * rnd() * w * 1.3, y = h / 2 + (rnd() - .5) * rnd() * h * 1.5, a = rnd() * 3.142, len = 5 + rnd() * 17
+      g.strokeStyle = rgba(150 + rnd() * 60, 124 + rnd() * 50, 66 + rnd() * 30, .5 + rnd() * .5)
+      g.lineWidth = .7 + rnd() * 1.2
+      g.beginPath()
+      g.moveTo(x, y)
+      g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len * .6)
+      g.stroke()
+    }
+  })
+  tile('dung', 256, 864, 256, 160, (w, h) => {
+    for (let i = 0; i < 46; i++) {
+      const x = w / 2 + (rnd() - .5) * rnd() * w, y = h / 2 + (rnd() - .5) * rnd() * h
+      dot(rgba(48 + rnd() * 30, 36 + rnd() * 22, 16, .9), x, y, 4 + rnd() * 11, 3 + rnd() * 8, rnd() * 3)
+    }
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = rgba(128, 104, 56, .55)
+      g.fillRect(w / 2 + (rnd() - .5) * w * .8, h / 2 + (rnd() - .5) * h * .8, 2 + rnd() * 8, 1.2)
+    }
+  })
+  tile('paper', 512, 864, 256, 160, (w, h) => {
+    for (let i = 0; i < 7; i++) {
+      g.save()
+      g.translate(30 + rnd() * (w - 60), 30 + rnd() * (h - 60))
+      g.rotate(rnd() * 6.283)
+      g.fillStyle = rgba(168 + rnd() * 30, 158 + rnd() * 28, 132, .95)
+      const s = 8 + rnd() * 16
+      g.beginPath()
+      g.moveTo(-s, -s * .6)
+      g.lineTo(s * .8, -s * .7)
+      g.lineTo(s, s * .4)
+      g.lineTo(-s * .7, s * .66)
+      g.fill()
+      g.fillStyle = rgba(40, 34, 28, .5)
+      for (let line = -s * .4; line < s * .4; line += 3.4) g.fillRect(-s * .6, line, s * (.7 + rnd() * .6), 1)
+      g.restore()
+    }
+  })
+  const texture = new THREE.CanvasTexture(el)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return { texture, loc }
 }

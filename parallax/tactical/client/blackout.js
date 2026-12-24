@@ -831,14 +831,15 @@ export function buildBlackout(group, quality = 'medium') {
       else at.array.fill(0, d.start*3, d.end*3)
       at.needsUpdate = true
     }
-    steam.show(moodIds.indexOf(lampState.place))
+    steam.show(moodIds.indexOf(lampState.place), lampState.place !== 'needle-lane')
   }
+  let backdrop
   // The place's own air: the sky's glow and the fog it lights.
   function air() {
     const mood = MOODS[lampState.place]
     if (mood?.map !== 'ridge' || !dark) return
     const tint = lampState.woken ? mood.litFog : mood.fog
-    dark.background?.set(tint)
+    backdrop?.set(tint)
     if (dark.fog) {
       dark.fog.color.set(tint)
       dark.fog.density = mood.density * (lampState.woken ? .8 : 1)
@@ -855,7 +856,9 @@ export function buildBlackout(group, quality = 'medium') {
       else if (light.isDirectionalLight) light.intensity = light.castShadow ? .5 : 0
     }
     scene.environmentIntensity = .07
-    scene.background?.set(0x04060a)
+    // Kept: frame.js takes the background away while it draws rain and halos.
+    backdrop ??= scene.background
+    backdrop?.set(0x04060a)
     scene.fog?.color.set(0x05080d)
     if (scene.fog) scene.fog.density = .019
     return scene
@@ -885,5 +888,6 @@ export function buildBlackout(group, quality = 'medium') {
     rain.time(time)
     steam.time(time)
     mats.room.userData.time.value = time
+    mats.room.userData.real.value = lampState.place === 'needle-lane' ? 0 : 1
   }
 }

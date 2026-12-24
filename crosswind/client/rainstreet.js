@@ -3,6 +3,9 @@ import { rooms } from '../shared/storm.js'
 import { SCAN_METRES, scannedMaterial } from './materials.js'
 import { District } from './scenery-mesh.js'
 import { grain, groundMap } from './rainstreet-maps.js'
+import { dressMaterial } from './dress-kit.js'
+import { barFloor } from './dress-interiors.js'
+import { stationFloor, stationSurfaces } from './dress-station.js'
 import { streetMirror, weatherSurface } from './rainstreet-reflection.js'
 import { blocks, pavement, roadEdge, roomHeight } from './rainstreet-height.js'
 export { streetHeight } from './rainstreet-height.js'
@@ -38,6 +41,23 @@ function paving(group, mirror, uniforms) {
     group.add(mesh)
     return material
   }
+  function barBoards(room) {
+    const source = dressMaterial('herringbone_parquet', { orm: true, gain: 1.1, roughness: .78 })
+    const mesh = new THREE.Mesh(barFloor(room, roomHeight), weatherSurface(source, uniforms, .084))
+    mesh.name = 'Blackwater / ' + room.id
+    mesh.renderOrder = -4
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  // York flags in the station hall, worn pale along the way through.
+  function stationFlags(room) {
+    const material = weatherSurface(stationSurfaces().flags.clone(), uniforms, .12)
+    const mesh = new THREE.Mesh(stationFloor(room, roomHeight), material)
+    mesh.name = 'Blackwater / ' + room.id
+    mesh.renderOrder = -4
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
   // Courses of setts run across the street, except the runs laid along each rail
   // and the two channel courses under the kerbs.
   const cuts = [-40,-roadEdge,-roadEdge+.44,-stripe-.31,-stripe+.31,stripe-.31,stripe+.31,roadEdge-.44,roadEdge,40]
@@ -49,9 +69,9 @@ function paving(group, mirror, uniforms) {
   panels('quays','stone',paving,.69,0xffffff,false,true).color.setRGB(1.7, 1.8, 1.95)
   for (const r of rooms) {
     const rect = [[r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2,roomHeight]]
-    if (r.id === 'bar') panels(r.id,'timber',rect,.084,0x9e7050)
+    if (r.id === 'bar') barBoards(r)
     else if (r.id === 'gallery') panels(r.id,'concrete',rect,.31,0xebe7d8,true)
-    else panels(r.id,'concrete',rect,.21,0x8493a7,true)
+    else stationFlags(r)
   }
 }
 

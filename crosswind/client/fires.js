@@ -157,7 +157,7 @@ export function buildFires(scene, quality = 'medium') {
   const clock = { value: 0 }
   const sources = fires.map((fire, i) => source(root, fire, i, profile, flow, clock))
   const lights = fires.slice(0, 3).map((fire, i) => {
-    const light = new THREE.PointLight(0xffa459, 0, 8.5 * fire.size, 2)
+    const light = new THREE.PointLight(0xffa459, 0, 11 * fire.size, 2)
     light.name = 'Fire / local bounce ' + (i + 1)
     root.add(light)
     return light
@@ -177,10 +177,11 @@ export function buildFires(scene, quality = 'medium') {
       const light = lights[i]
       if (!light) continue
       light.position.set(fire.x + fire.size * .19 * Math.sin(2.945 * t),
-        fire.y + fire.size * (1.12 + .18 * Math.sin(4.75 * t) + .18 * value),
+        // Just over the roof line: the car's own box must not hide it from the first-person rig.
+        fire.y + .98 + fire.size * (.1 * Math.sin(4.75 * t) + .1 * (value - 1)),
         fire.z + fire.size * .28 * Math.cos(3.16 * t))
-      light.intensity = 40 * fire.size * fire.size * value * value * value * (1 - fireOut[i])
-      light.color.setRGB(1, .38 + .12 * (value - 1), .1)
+      light.intensity = 78 * fire.size * fire.size * value * value * value * (1 - fireOut[i])
+      light.color.setRGB(1, .45 + .12 * (value - 1), .15)
     }
   }
   tick.setQuality = preset => {

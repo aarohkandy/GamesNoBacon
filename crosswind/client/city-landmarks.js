@@ -204,7 +204,7 @@ export function dormers(f,art,w,top,roofH,inset,tone) {
       for (const side of [-1,1]) {
         const a=side===1 ? 0 : -.681, b=side===1 ? .681 : 0
         const rise=x => x===0 ? .371 : .02
-        p.quad('slate',lead,q(a,rise(a),.117),q(b,rise(b),.117),q(b,rise(b),-.905),q(a,rise(a),-.905))
+        p.quad('zinc',lead,q(a,rise(a),.117),q(b,rise(b),.117),q(b,rise(b),-.905),q(a,rise(a),-.905))
         p.beam([side*.679,gable+.012,.12],[0,gable+.372,.12],.034,lead,'iron',5)
       }
     }

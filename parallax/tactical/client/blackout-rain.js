@@ -73,12 +73,12 @@ export function driftingSteam(sources, each) {
   geometry.setAttribute('only', new T.InstancedBufferAttribute(when, 1))
   geometry.instanceCount = count
   // Sources with `only` belong to one place and burn while show(place) names it.
-  const clock = { value: 0 }, shown = { value: -2 }
+  const clock = { value: 0 }, shown = { value: -2 }, soft = { value: 1 }
   const material = new T.ShaderMaterial({
-    uniforms: { clock, shown }, transparent: true, depthWrite: false,
+    uniforms: { clock, shown, soft }, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
       attribute vec4 home, shape; attribute vec2 phase; attribute float only; uniform float clock, shown;
-      varying vec2 puff; varying float fade, warm, seed;
+      varying vec2 puff; varying float fade, warm, seed, high, flat_;
       void main() {
         float age = fract(phase.x + clock*(shape.x > 1. ? .14 : .035));
         float a = phase.y;
@@ -88,20 +88,23 @@ export function driftingSteam(sources, each) {
         float size = shape.z*(.45 + .9*age);
         mv.xy += position.xy*vec2(size*(shape.x > 1. ? 1. : 1.6), size*(shape.x > 1. ? 1. : .45));
         puff = position.xy*2.; warm = home.w; seed = a;
+        high = p.y + position.y*size*(shape.x > 1. ? 1. : .45); flat_ = step(shape.x, 1.);
         fade = shape.w*sin(3.14159*age)*smoothstep(.6, 2.5, -mv.z);
         gl_Position = only < 0. || only == shown ? projectionMatrix*mv : vec4(2., 2., 2., 1.);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 puff; varying float fade, warm, seed;
+      uniform float soft; varying vec2 puff; varying float fade, warm, seed, high, flat_;
       void main() {
         float curl = sin(puff.x*4.1 + seed) * sin(puff.y*5.3 - seed*2.) + sin((puff.x + puff.y)*7. + seed*3.)*.5;
         float body = max(0., 1. - dot(puff, puff)*(1. + .35*curl));
-        gl_FragColor = vec4(mix(vec3(.13, .17, .25), vec3(.62, .48, .34), warm), min(.5, 2.4*fade*body*body));
+        // Fade out into the ground instead of being cut by it, and keep the creeping mist thin: no sheets with edges.
+        float thin = mix(1., smoothstep(0., .8, high) * (1. - .5*flat_), soft);
+        gl_FragColor = vec4(mix(vec3(.13, .17, .25), vec3(.62, .48, .34), warm), min(.5, 2.4*fade*body*body)*thin);
       }`
   })
   const mesh = new T.Mesh(geometry, material)
   mesh.name = 'Rain District / steam'
   mesh.frustumCulled = false
   mesh.userData.skipDeckReflection = true
-  return { mesh, time(t) { clock.value = t % 600 }, show(place) { shown.value = place } }
+  return { mesh, time(t) { clock.value = t % 600 }, show(place, softer = true) { shown.value = place; soft.value = softer ? 1 : 0 } }
 }

@@ -268,7 +268,7 @@ export default async function market(kit) {
     flood(m = 0) { flood = m; level(); },
     tick(t, dt, camera) {
       people?.sway(t, dt);
-      stage.tick(dt);
+      stage.tick(dt, camera);
       air.tick(t, camera);
       watchman?.update(dt, { look: camera.position, mood: 'tension' });
     },
@@ -458,8 +458,8 @@ async function crowd(kit, group, r, { foot, run, rise }) {
   const step = n => [rise * (n + 1), foot - run * n - run / 2];
 
   // at the gates: two talking, a mother and child, a porter with his load, the rest craning at the stairs
-  put(-.55, 0, -2.75, 1.25, 0, 'idle_heavy', { live: true });
-  put(.18, 0, -2.7, -1.2, 1, 'idle_look', { live: true });
+  put(-1.0, 0, -2.7, 1.25, 0, 'idle_heavy', { live: true });
+  put(-.45, 0, -2.45, -1.2, 1, 'idle_look', { live: true });
   put(1.35, 0, -3.25, PI - .15, 3, 'rail', {  });
   put(1.15, 0, -2.3, PI + .5, 1, 'idle_look', { live: true });
   put(1.55, 0, -2.2, PI + 1.3, 3, 'idle', { size: .66, live: true });

@@ -310,7 +310,7 @@ function town(beam) {
       const w = 6 + random() * 9, h = 4 + random() ** 2 * 11, d = 7
       const x = Math.sin(a) * range, z = -Math.cos(a) * range - 6, turn = -a + (random() - .5) * .3
       const base = rise(range), paint = random(), tint = new THREE.Color().setScalar(.07 + random() * .09)
-      if (paint < .22) tint.setRGB(.2, .072, .042) // brick red
+      if (paint < .22) tint.setRGB(.14, .072, .05) // brick red
       else if (paint < .42) tint.setRGB(.21, .14, .065) // ochre render
       stone.add(new THREE.BoxGeometry(w, h + 3, d), at(x, base + h / 2 - 1.5, z, turn), tint)
       // Slate roofs and chimneys, so no two skylines read as a row of boxes.
@@ -418,7 +418,7 @@ function town(beam) {
         vec3 bulb = vec3(sin(bearing)*${QUAY_RANGE}, ${QUAY_HIGH}, -cos(bearing)*${QUAY_RANGE} - 6.) - from;
         float away2 = dot(bulb, bulb);
         totalEmissiveRadiance += vec3(1.,.55,.2) * diffuseColor.rgb * (.15 + .85*max(0., dot(normalize(vOut), bulb*inversesqrt(away2))))
-          * 34./(5. + away2) * (.55 + .45*min(1., lampPower)) * (1. - .85*dawn);
+          * 19./(5. + away2) * (.55 + .45*min(1., lampPower)) * (1. - .85*dawn);
         totalEmissiveRadiance += vec3(1.,.62,.3) * lampOn(to) * (.12 + facing) * diffuseColor.rgb * 4.5;
       }`)
       // A thinner haze than the scene's, so the far shore keeps its shape. At dawn: three depths,
@@ -561,7 +561,7 @@ export function createHarbour(set) {
       const ship = morrow.group.position, dx = ship.x - LAMP.x, dz = ship.z - LAMP.z
       const on = Math.max(0, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz)) ** 40
       found.target.position.set(ship.x, SEA + 3, ship.z)
-      found.intensity = level * on * (1 - shared.dawn.value) * 90
+      found.intensity = level * on * (1 - shared.dawn.value) * 26
     },
     fill: great.fill,
     sunrise(k) {

@@ -4,13 +4,14 @@ import { walls } from './city-mesh.js'
 import { selectPane, signLamps, lampSpread } from './city-paint.js'
 import { turned, pendant, clockFace, gooseneck } from './city-fittings.js'
 import * as THREE from 'three'
+import { STATION_LAMPS, stationColumn, stationLamp } from './dress-station.js'
 import { interiorWall, billWall, photograph, coats, barRail, barTop, caseTop, furnish, scars, stationWall, bookingCounter, stationFurnish } from './dress-interiors.js'
 
 const cream=0xebdebf, brass=0xc4a167, walnut=0xc39161, black=0x21272a
 const script = { bar:0, gallery:2, metro:3 }
 const cafeExitZ = (14.2+17.7)/2 // East door jambs in shared/storm.js
 const enamel = { bar:0x513626, gallery:0x384b4d, metro:0x1d454b }
-const glow = { bar:0xffc98e, gallery:0xffdfb0, metro:0xc4b8a2 }
+const glow = { bar:0xffc98e, gallery:0xffdfb0, metro:0xffcf96 }
 
 function backBar(f,w,high,random) {
   const span = Math.min(w-.34,4)
@@ -41,8 +42,14 @@ function hanging(f,art,u,w,image) {
   f.relief(u,1.98,.088,w+.133,height+.133,.036,black,'timber')
   f.relief(u,1.98,.096,w+.061,height+.061,.027,colour,'iron')
   f.plane(u,1.98,.098,w,height,0xfff8ec,'print',art.signs.tiles[image])
-  f.relief(u,2.17+height/2,.164,w*.42,.051,.16,brass,'iron')
-  f.plane(u,2.127+height/2,.163,w*.36,.034,cream,'fixture')
+  if (image>=28) {
+    // Boards and notices have two enamel goosenecks; a lit strip above them read as a fluorescent tube.
+    for (const side of [-1,1]) gooseneck(f,u+side*w*.27,2.12+height/2+.16,.05,.26,true)
+  } else {
+    f.relief(u,2.17+height/2,.164,w*.42,.051,.16,brass,'iron')
+    // The bulb sits up inside the brass hood: seen from below, not as a glowing bar.
+    f.horizontal(u,2.142+height/2,.17,w*.36,.07,cream,'fixture',false)
+  }
   if (museum) {
     f.relief(u+w/2+.297,1.59,.053,.324,.165,.057,brass,'iron')
     f.plane(u+w/2+.297,1.59,.057,.29,.131,cream,'print',art.signs.tiles[35])
@@ -90,11 +97,18 @@ function exhibits(f,w,room,art,random,high) {
 function wallSection(f,w,b,room,art,random,high) {
   const id = room.id
   const ext = Math.abs(f.x-room.x)>=room.w/2-.014 || Math.abs(f.z-room.z)>=room.d/2-.014
+  const station = id==='metro' && !ext
+  // The station's piers and door jambs are riveted iron.
+  if (station && w<.91) {
+    f.plane(0,b.h*.5,0,w,b.h,0xffffff,'ironwork',null,[.8,.8,1,1])
+    stationColumn(f,w,b.h)
+    return
+  }
   const body = ext ? 'stone' : id==='gallery' ? 'plaster' : id==='bar' ? 'masonry' : 'concrete'
-  const colour = ext ? 0xefe9da : id==='metro' ? 0xb4c8c6 : cream
+  const colour = ext ? 0xefe9da : id==='metro' ? 0x8f8878 : cream
   f.plane(0,b.h*.5,0,w,b.h,colour,body,null,[.66,.66,.99,.99])
-  f.relief(0,.15,.051,w,.30,.079,0x7b6c60,'concrete')
-  f.relief(0,3.84,.097,w,.25,.135,cream,'concrete')
+  f.relief(0,.15,.051,w,.30,.079,station ? 0x3a271b : 0x7b6c60,station ? 'tile' : 'concrete')
+  f.relief(0,3.84,.097,w,.25,.135,station ? 0x9d9378 : cream,station ? 'limewash' : 'concrete')
   f.plane(0,3.68,.025,w,.082,0x403731,'iron')
   if (ext) {
     if (w<.9) return
@@ -125,26 +139,20 @@ function wallSection(f,w,b,room,art,random,high) {
     return
   }
   if (w<.91) {
-    if (id!=='metro') {
-      interiorWall(f,w,id)
-      return
-    }
-    f.relief(0,2.05,.026,w*.72,3.04,.04,enamel[id],'iron')
-    f.relief(0,3.26,.115,w,.241,.14,cream,'concrete')
-    f.plane(0,1.244,.037,w*.8,.085,brass,'iron')
+    interiorWall(f,w,id)
     return
   }
   if (id==='metro') {
     // exhibits() hangs something on the long north, south and west faces only.
     stationWall(f,art,w,!(f.nz && w>5) && !(f.nx===-1 && w>4))
-    f.plane(0,1.05,.022,w,.251,enamel[id],'iron')
-    f.plane(0,1.23,.024,w,.05,brass,'iron')
-    f.plane(0,2.524,.031,w,.171,enamel[id],'iron')
-    if (high) {
-      for (let y=.22;y<2.41;y+=.19) f.plane(0,y,.026,w,.009,0x464d4a,'iron')
-      for (let x=.2;x<w;x+=.39) f.plane(x-w*.5,1.29,.027,.011,2.28,0x454c47,'iron')
+  } else {
+    interiorWall(f,w,id)
+    // Tobacco, stove smoke and a leaking roof, run down from the cornice.
+    for (let i=0,n=Math.max(1,Math.round(w/1.9));i<n;i++) {
+      const tile=Math.abs(Math.round(f.x*3+f.z*5)+i*3)%7
+      f.plane((i+.5-n/2)*w/n,3.2,.0132,Math.min(w/n,1.5),1.5,0xffffff,'stain',art.grime.tiles[tile])
     }
-  } else interiorWall(f,w,id)
+  }
   if (id==='gallery') scars(f,art,w)
   exhibits(f,w,room,art,random,high)
 }
@@ -155,7 +163,7 @@ function roomSigns(room,world,art) {
   walls(room,world.frame,(f,w) => {
     f.relief(0,3.69,.03,w,.91,.37,enamel[id],'timber',true)
     f.relief(0,3.28,.173,w+.058,id==='metro'?.103:.05,.52,id==='metro'?brass:0x5c4a2c,'iron',true)
-    f.relief(0,4.006,.29,w+.18,.205,.61,cream,'concrete',true)
+    f.relief(0,4.006,.29,w+.18,.205,.61,id==='metro'?0xffffff:cream,id==='metro'?'ironwork':'concrete',true)
     f.plane(0,3.625,.042,Math.min(w-.43,6.12),.57,0xffffff,'sign',art.signs.tiles[shop])
     signLamps(shop).forEach((on,k) => gooseneck(f,(k?1:-1)*Math.min(w-.43,6.12)*(.5-lampSpread),4.06,.29,.22,on))
     if (w>8.3) {
@@ -180,9 +188,9 @@ function roomInterior(room,world,art,high) {
   const f = world.frame(room.x,room.z)
   const { w, d, id } = room
   const metal = id==='metro'
-  const timber = metal ? 'iron' : 'walnut'
-  const beam = metal ? 0x5a6666 : 0x9a8270
-  f.horizontal(0,4.142,0,w,d,id==='bar'?0x8d7c66:metal?cream:0x8f8a7d,metal?'concrete':'limewash',false)
+  const timber = metal ? 'ironwork' : 'walnut'
+  const beam = metal ? 0xd8d8d0 : 0x9a8270
+  f.horizontal(0,4.142,0,w,d,id==='bar'?0x8d7c66:metal?0x968c72:0x8f8a7d,'limewash',false)
   const span = Math.max(3,Math.floor(d/3))
   for (let i=0; i<span; ++i) {
     const v=(i+.5-span/2)*d/span
@@ -193,13 +201,18 @@ function roomInterior(room,world,art,high) {
       if (id==='bar' && side===1 && Math.abs(room.z+v-cafeExitZ)<.65) continue
       f.beam([side*(w/2-.3),3.029,v],[side*(w/2-1.48),3.857,v],.083,beam,timber,6)
     }
-    if (i%2===0 || id==='metro') for (const s of [-1,1]) {
+    if (!metal && i%2===0) for (const s of [-1,1]) {
       const x=s*w*.224
       f.beam([x,3.81,v],[x,3.24,v],.026,black,'iron',5)
       pendant(f,x,v,glow[id],id!=='bar')
     }
   }
   f.relief(0,3.96,d/2-.13,.22,.27,d-.26,beam,timber,true)
+  if (metal) for (const [i,[x,y,z]] of STATION_LAMPS.entries()) {
+    stationLamp(world,x,y,z)
+    // Soot on the ceiling above each lamp.
+    world.frame(x,z).horizontal(0,4.139,0,1.3,1.3,0xffffff,'stain',false,art.grime.tiles[8+i%4])
+  }
   if (id==='metro') {
     f.relief(0,3.237,.09,3.17,.81,.18,enamel[id],'iron',true)
     f.plane(0,3.237,.095,3.07,.73,cream,'sign',art.signs.tiles[3])
@@ -213,7 +226,7 @@ function counter(b,world,art) {
   const metro = b.room==='metro'
   const body = 'walnut'
   f.relief(0,b.h/2,b.d/2,b.w,b.h,b.d,metro?0x7f8a78:0xa18975,body,true)
-  f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,metro?0xd1cebd:0xd2b298,metro?'stone':'walnut',true)
+  f.relief(0,b.h-.016,b.d/2+.044,b.w+.09,.099,b.d+.088,metro?0xa9855c:0xd2b298,'walnut',true)
   walls(b,world.frame,(face,w) => {
     face.relief(0,b.h-.119,.014,w,.018,.029,metro?brass:0x6b5630,'iron')
     face.relief(0,.139,.015,w,.158,.052,black,'iron')

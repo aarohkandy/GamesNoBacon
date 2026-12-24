@@ -8,10 +8,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const outfits = {
-  striker_1: { cap: 0xc2b294, shirt: 0xded7c6, apron: 0xcbbb9a, bib: true, bag: 'kitbag', scarf: 0x7a2e1f },
-  striker_2: { cap: 0xa8a59a, shirt: 0xd2cfc4, apron: 0xc2baa6, bag: 'haversack' },
-  townsfolk_5: { cap: 0xb8a584, shirt: 0xe4dcc8, apron: 0xb4ab94, bib: true, bag: 'haversack', scarf: 0x7d6231 },
-  crew_2: { cap: 0xc4b79c, shirt: 0xd8ccb4, apron: 0xc6b490, bag: 'kitbag' },
+  striker_1: { cap: 0x9c8d72, shirt: 0xc6bea9, apron: 0x9d8c6c, bib: true, bag: 'kitbag', scarf: 0x7a2e1f },
+  striker_2: { cap: 0x858279, shirt: 0xb4b3aa, apron: 0x8f8875, bag: 'haversack' },
+  townsfolk_5: { cap: 0x937f62, shirt: 0xcdc3ab, apron: 0x80796a, bib: true, bag: 'haversack', scarf: 0x7d6231 },
+  crew_2: { cap: 0xa0937a, shirt: 0xbdae92, apron: 0x9a8660, bag: 'kitbag' },
 }
 
 // The pose the kit is built in here: feet at the origin, facing -z, his right hand towards +x.
@@ -320,47 +320,40 @@ function build(person, name, bones) {
     strap(1, canvas)
   }
   kit.push(piece(sleeves(person, bones), look.shirt, null))
-  // The apron, from the waist to the knee. It hangs from what stands out furthest above it.
-  const knee = where('R Calf'), waist = pelvis.y + 0.1, hem = knee.y - 0.02
+  // The apron, from the waist to the lower thigh, so the legs still show under it and his shape
+  // stays apart from a long coat. It hangs from what stands out furthest above it, in folds.
+  const knee = where('R Calf'), waist = pelvis.y + 0.1, hem = knee.y + 0.13
   const fall = y => THREE.MathUtils.clamp((waist - y) / (waist - hem), 0, 1)
-  const front = (top, bottom, rows, half) => {
+  const front = (top, bottom, rows, half, fold = 0) => {
     const list = []
     for (let r = 0; r <= rows; r++) {
-      const y = THREE.MathUtils.lerp(top, bottom, r / rows), wide = half(r / rows), row = []
-      for (let c = 0; c <= 8; c++) row.push(skin(middle + (c / 4 - 1) * wide, y, -1))
+      const t = r / rows, y = THREE.MathUtils.lerp(top, bottom, t), wide = half(t), row = []
+      for (let c = 0; c <= 14; c++) row.push(skin(middle + (c / 7 - 1) * wide, y, -1))
       const forward = Math.min(...row.map(p => p.z))
       row.forEach((p, c) => {
-        p.z = Math.min(p.z, forward + 0.035 * (c / 4 - 1) ** 2 + 0.004)
+        p.z = Math.min(p.z, forward + 0.05 * (c / 7 - 1) ** 2 + 0.004)
         if (r) p.z = Math.min(p.z, list[r - 1][c].z + 0.006)
+        p.z -= fold * t * (1 + Math.sin(c * 1.9 + t * 2.1))
+        // a torn and uneven hem
+        if (r === rows) p.y += fold * 1.5 * Math.sin(c * 2.7 + 1)
       })
       list.push(row)
     }
-    return sheet(list)
+    return list
   }
   const legBones = ['Pelvis', 'R Thigh', 'L Thigh'].map(n => bones.indexOf(person.bones['Bip01 ' + n]))
   const onLegs = p => {
-    const thigh = Math.min(0.94, fall(p.y) * 1.6), right = THREE.MathUtils.smoothstep(p.x - middle, -0.07, 0.07)
+    const thigh = Math.min(0.94, fall(p.y) * 1.5), right = THREE.MathUtils.smoothstep(p.x - middle, -0.07, 0.07)
     return { index: [...legBones, 0], weight: [1 - thigh, thigh * right, thigh * (1 - right), 0] }
   }
-  // Blacked by work down the front and along the hem.
-  const worked = p => 1 - 0.22 * fall(p.y) - 0.16 * Math.max(0, 1 - Math.abs(p.x - middle) / 0.09) * fall(p.y)
-  kit.push(piece(front(waist, hem, 11, t => THREE.MathUtils.lerp(0.15, 0.19, t)), look.apron, onLegs, worked))
-  const belt = []
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24 * Math.PI * 2, x = Math.sin(t), z = -Math.cos(t)
-    let r = 0.11
-    for (const { p } of body) {
-      if (Math.abs(p.y - waist) > 0.05) continue
-      const dx = p.x - middle, dz = p.z - pelvis.z, d = Math.hypot(dx, dz)
-      if (d < 0.24 && (dx * x + dz * z) / d > 0.95) r = Math.max(r, d)
-    }
-    belt.push(V(middle + x * (r + 0.018), waist, pelvis.z + z * (r + 0.018)))
-  }
-  const tape = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(belt.slice(0, 24), true), 48, 0.012, 5, true)
-  kit.push(piece(tape, look.apron, nearest, () => 0.7))
+  // Blacked by work down the middle, where hands are wiped, and along the hem.
+  const worked = p => (1 - 0.2 * fall(p.y) ** 3) * (1 - 0.3 * Math.max(0, 1 - Math.hypot(p.x - middle, (p.y - waist + 0.17) * 0.8) / 0.13))
+  const skirt = front(waist, hem, 12, t => THREE.MathUtils.lerp(0.135, 0.155, t), 0.009)
+  kit.push(piece(sheet(skirt), look.apron, onLegs, worked))
+  kit.push(piece(ribbon(skirt[0], 0.03, V(0, 0, -1)), look.apron, onLegs, () => 0.6))
   if (look.bib) {
     const top = spine.y + 0.06
-    kit.push(piece(front(top, waist, 7, t => THREE.MathUtils.lerp(0.09, 0.13, t)), look.apron, nearest, () => 0.92))
+    kit.push(piece(sheet(front(top, waist, 7, t => THREE.MathUtils.lerp(0.085, 0.115, t))), look.apron, nearest, worked))
     for (const side of [-1, 1]) {
       const path = []
       for (let i = 0; i <= 6; i++) {

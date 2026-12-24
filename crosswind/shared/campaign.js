@@ -4,46 +4,52 @@ import { CHANGES, TRAM_BIT } from './changes.js'
 
 export const SAVE_KEY = 'crosswind.campaign'
 
-// side: 'attack' plays team a, 'hold' plays team b. `broken` starts that change already done.
+// side: 'attack' plays team a, 'hold' plays team b. `broken` starts that change already done,
+// `shut` starts it undone. The rest of a night's rules are options of the match (game.js).
 export const MATCHES = [
   {
     day: 'Monday', title: 'Last Tram', map: 'storm', side: 'attack', level: 2, foe: 2.4, wins: 3, gear: ['pulse', 'gust'], botWait: 8,
-    before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'WE HAVE PISTOLS AND TWO GUNS FROM THE DOCKS', 'GET THE WIRE UP AT A OR B. THEN COME HOME'],
+    escort: true, lastTram: true, lean: true,
+    before: ['THE LAST TRAM RUNS AT NINE WITH COMPANY MEN ABOARD', 'WE HAVE PISTOLS AND TWO GUNS FROM THE DOCKS', 'THE OTHERS WILL COVER YOU. THE WIRE IS YOURS TO SET', 'GET IT UP AT A OR B. THEN COME HOME'],
     won: ['THE WIRE HELD. THEY HEARD US AS FAR AS THE GASWORKS', 'YOUR MOTHER ASKED AT THE HALL IF YOU HAD EATEN', 'I TOLD HER YES'],
     lost: ['THE TRAM WENT THROUGH WITH ALL ITS LIGHTS ON', 'NOBODY IS BLAMING YOU', 'WE GO AGAIN BEFORE THEY SWEEP THE GLASS']
   },
   {
-    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.2, wins: 3, broken: 'hydrant',
+    day: 'Tuesday', title: 'Standpipe', map: 'storm', side: 'hold', level: 3, foe: 2.2, wins: 3, broken: 'hydrant', lean: true,
     before: ['THEY HAVE OPENED THE STANDPIPE TO WASH US OFF THE STREET', 'THE WATER IS ANKLE DEEP AND IT CARRIES SOUND', 'WALK SOFT. HOLD BOTH CORNERS'],
     won: ['CHILDREN FLOATED PAPER BOATS IN IT THIS MORNING', 'ONE BOAT WAS FOLDED FROM OUR LEAFLET', 'IT GOT QUITE FAR'],
     lost: ['THE CORNER IS THEIRS AND THE COAL STORE WITH IT', 'DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS', 'TAKE THE STREET BACK']
   },
   {
     day: 'Wednesday', title: 'Lamplighters', map: 'storm', side: 'attack', level: 4, foe: 3.3, wins: 3, broken: 'fusebox',
-    before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THE LAMPLIGHTERS HAVE REFUSED TO PUT THEM BACK', 'GOOD MEN. DO NOT WASTE THEIR DARK'],
+    lamps: true, lean: true,
+    before: ['THE CORPORATION PULLED THE AVENUE FUSES', 'THE LAMPLIGHTERS PUT THEM BACK FOR A FEW SECONDS AT A TIME', 'ABEL WILL CALL BEFORE THE LAMPS COME UP', 'GOOD MEN. DO NOT WASTE THEIR DARK'],
     won: ['A LAMPLIGHTER CALLED ABEL CAME TO THE HALL', 'HE HAS LIT THAT AVENUE FOR THIRTY ONE YEARS', 'HE SAID HE DID NOT MIND IT DARK ONCE'],
     lost: ['THE DARK DID NOT TAKE SIDES', 'WE ARE COUNTING THE CHALK ON THE AVENUE', 'GO AGAIN WHEN YOU CAN SEE YOUR OWN HANDS']
   },
   {
-    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 3.3, wins: 3, live: 75,
-    before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN', 'THE TIDE GIVES THEM SEVENTY FIVE SECONDS A TRY', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
+    day: 'Thursday', title: 'Night Boat', map: 'cape', side: 'hold', level: 4, foe: 3.3, wins: 3, live: 60,
+    site: 'A', horn: 20, lean: true,
+    before: ['A BOAT REACHES THE CAPE BEFORE LIGHT WITH HIRED MEN', 'THE TIDE GIVES THEM ONE MINUTE A TRY', 'WHEN THEIR HORN SOUNDS THEY WILL ALL COME AT ONCE', 'HOLD THE JETTY. DO NOT BE BRAVE TWICE'],
     won: ['THE BOAT TURNED ROUND IN THE FOG', 'ONE MAN AT THE RAIL TOOK OFF HIS CAP', 'I DO NOT KNOW WHAT HE MEANT BY IT'],
     lost: ['THEY ARE ASHORE', 'SOME OF THEM WERE AT SCHOOL WITH OUR BOYS', 'THEY LOOKED AT THE GROUND AS THEY PASSED']
   },
   {
     day: 'Friday', title: 'Bonded Stores', map: 'cape', side: 'attack', level: 5, foe: 4.5, wins: 3, money: 2400,
-    before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'HERE IS A LITTLE FOR KIT. SPEND IT WELL', 'ALL OF IT WAS COLLECTED IN PENNIES'],
+    fund: 1500, shut: 'bond',
+    before: ['THE STRIKE FUND THEY SEIZED IS IN THE BONDED STORES', 'HERE IS A LITTLE FOR KIT. NOBODY IS PAID AGAIN TONIGHT', 'ALL OF IT WAS COLLECTED IN PENNIES', 'BURN THE STORE OPEN AND EVERY MAN CAN BUY AGAIN'],
     won: ['THREE HUNDRED AND TWELVE FAMILIES EAT THIS WEEK', 'MRS QUILL HAS HER RING BACK ON', 'SHE PAWNED IT ON SUNDAY'],
     lost: ['THE FUND STAYS BEHIND THEIR IRON DOOR', 'THE HALL KITCHEN WILL MAKE SOUP WITHOUT MEAT', 'IF ANYONE ASKS, IT IS NOT BECAUSE OF YOU']
   },
   {
     day: 'Saturday', title: 'Troop Train', map: 'ridge', side: 'hold', level: 4, foe: 3.2, wins: 4, gear: ['pulse', 'prism'],
-    before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'RIFLES AND PISTOLS ONLY. THERE ARE NOT MANY ROUNDS', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU'],
+    surrender: true, short: true, lean: true,
+    before: ['SOLDIERS ARE COMING DOWN BY THE MOUNTAIN LINE', 'RIFLES AND PISTOLS ONLY. THERE ARE NOT MANY ROUNDS', 'THEY ARE SOMEBODY\'S SONS. SO ARE YOU', 'IF ONE OF THEM ASKS TO GO, YOU WILL HAVE TO DECIDE'],
     won: ['THE TRAIN STOOD AT THE HALT TILL MORNING', 'THE SOLDIERS SHARED THEIR TEA WITH THE SIGNALMAN', 'I HAD NOT PLANNED FOR THAT'],
     lost: ['THE TRAIN IS DOWN IN THE VALLEY', 'THE SIGNAL BOX LAMP IS STILL BURNING', 'SOMEONE MUST GO UP AND PUT IT OUT']
   },
   {
-    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 4.6, wins: 5,
+    day: 'Sunday', title: 'The Broadcast', map: 'storm', side: 'attack', level: 5, foe: 4.6, wins: 5, lean: true,
     before: ['THE WIRELESS STATION CAN CARRY ONE VOICE TONIGHT', 'BLACKWATER IS AS YOU LEFT IT. SOME OF IT IS BROKEN', 'GET US ON THE AIR'],
     won: ['THIS IS BLACKWATER', 'THEY HEARD IT IN EVERY KITCHEN', 'COME HOME. THE KETTLE IS ON'],
     lost: ['THE AIR WENT DEAD AT THE THIRD SENTENCE', 'PEOPLE LEFT THEIR SETS ON AFTERWARDS', 'THEY ARE STILL LISTENING. GO AGAIN']
@@ -51,11 +57,20 @@ export const MATCHES = [
 ]
 
 export const FINAL = ['THE STRIKE IS OVER. THE CITY WILL BE MENDED BY SPRING', 'SOME OF IT YOU WILL STILL SEE', 'YOU NEED NOT LOOK AWAY']
+export const SETTLED = ['THEY OFFERED HALF THE RISE AND THE EIGHT HOURS. WE TOOK IT', 'SOME OF OUR MEN WILL NOT BE TAKEN BACK', 'I HAVE THEIR NAMES AND I WILL GO ON ASKING']
 const FINAL_LOST = ['THE MEN WENT BACK THIS MORNING AT THE OLD RATE', 'WE TOOK THE BANNERS DOWN WITHOUT SPEAKING', 'YOUR MOTHER KEPT YOUR SUPPER WARM. COME HOME']
+export const VERDICTS = {
+  won: { title: 'The strike is won', lines: FINAL },
+  settled: { title: 'A settlement', lines: SETTLED },
+  lost: { title: 'The old rate', lines: FINAL_LOST }
+}
 
-// The broadcast decides how the week is remembered.
+// The week counts: a point a night, two for the broadcast. Six of the eight win the strike.
+export const points = save => MATCHES.reduce((sum, m, i) => sum + (save.won[i] ? i === MATCHES.length - 1 ? 2 : 1 : 0), 0)
+export const verdict = save => points(save) >= 6 ? 'won' : points(save) >= 3 ? 'settled' : 'lost'
+// Whether the broadcast itself got out.
 export const weekWon = save => !!save.won[MATCHES.length - 1]
-export const ending = save => weekWon(save) ? FINAL : FINAL_LOST
+export const ending = save => VERDICTS[verdict(save)].lines
 
 // Giving up a lost night moves the week on; the city stays as that night began.
 export const letGo = save => ({ ...save, match: Math.min(MATCHES.length, save.match + 1) })
@@ -92,7 +107,7 @@ export const changesIn = (map, mask) => [
   ...(mask & TRAM_BIT ? ['tram'] : []), ...CHANGES[map].filter((c, i) => mask & (1 << i)).map(c => c.id)
 ]
 
-export const newSave = () => ({ match: 0, maskByMap: {}, won: [], changes: [], tutorial: 0 })
+export const newSave = () => ({ match: 0, maskByMap: {}, won: [], changes: [], nights: [], tutorial: 0 })
 
 export function loadSave(storage) {
   try {
@@ -100,7 +115,8 @@ export function loadSave(storage) {
     if (!s || !Number.isInteger(s.match) || s.match < 0 || s.match > MATCHES.length) return newSave()
     return {
       ...newSave(), ...s,
-      maskByMap: { ...s.maskByMap }, won: Array.isArray(s.won) ? s.won : [], changes: Array.isArray(s.changes) ? s.changes : []
+      maskByMap: { ...s.maskByMap }, won: Array.isArray(s.won) ? s.won : [], changes: Array.isArray(s.changes) ? s.changes : [],
+      nights: Array.isArray(s.nights) ? s.nights : []
     }
   } catch {
     return newSave()
@@ -135,8 +151,120 @@ function judged(save, state, start) {
   return Math.round((save.skill == null ? tonight : (save.skill + tonight) / 2) * 10) / 10
 }
 
-// The city the current match starts in. A lost match leaves the save alone,
-// so the replay starts from exactly this again.
+// Davy Rue fights beside us from Tuesday. Three falls in a night and Nan Rue takes his place for the next.
+const DAVY = 'Davy Rue', NAN = 'Nan Rue', HURT = 3
+const mateFor = (save, index) => {
+  if (!index) return null
+  const last = save.nights?.[index - 1]?.mate
+  return last?.name === DAVY && last.falls >= HURT ? NAN : DAVY
+}
+
+const COUNT = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN']
+const count = n => COUNT[n] ?? String(n)
+
+/** What a night's letter may say, from the finished match as the server snapshot reports it. */
+export function nightRecord(options, state) {
+  // Without the server's tally only the deciding round is known, and only that is reported.
+  const tally = state.night ?? { wire: +(state.reason === 'Uplink complete'), cut: +(state.reason === 'Signal unlinked') }
+  const man = options.mate && state.players?.find(p => p.name === options.mate)
+  return {
+    won: state.winner === options.team,
+    wire: tally.wire || 0, cut: tally.cut || 0, cleared: tally.cleared || 0, time: tally.time || 0,
+    home: tally.home || 0, shot: tally.shot || 0, air: tally.air || 0,
+    // The nine o'clock leaving, as against a man moving the tram by hand.
+    tram: !!(options.lastTram && !options.tram && state.tram?.activatedBy === -1),
+    burned: options.map === 'cape' && !!((state.city?.mask ?? 0) & bit('cape', 'bond')),
+    mate: man ? { name: man.name, falls: man.deaths || 0, tags: man.kills || 0 } : null
+  }
+}
+
+function mateLine(index, { mate }) {
+  if (!mate) return []
+  const first = mate.name.split(' ')[0].toUpperCase(), he = mate.name === NAN ? 'SHE' : 'HE'
+  if (mate.falls >= HURT) return [first + ' IS AT THE INFIRMARY. ' + he + ' ASKED AFTER YOU']
+  if (index === 1 && mate.tags) return ['DAVY RUE CAME IN CARRYING A CAP THAT WAS NOT HIS']
+  if (!mate.falls) return [first + ' CAME IN WITHOUT A SCRATCH AND ASKED FOR TEA']
+  return [first + ' CAME IN WITH A CUT ' + he + ' WILL NOT DISCUSS']
+}
+
+// Saturday's soldiers who asked to go: the ones who got there and the ones who did not.
+const soldierLines = ({ home, shot }) => [
+  ...(home === 1 ? ['ONE SOLDIER WENT HOME TO HIS MOTHER'] : home ? [count(home) + ' SOLDIERS WENT HOME TO THEIR MOTHERS'] : []),
+  ...(shot === 1 ? ['ONE ASKED TO GO AND WAS SHOT. SOMEONE MUST WRITE TO HIS MOTHER']
+    : shot ? [count(shot) + ' ASKED TO GO AND WERE SHOT. SOMEONE MUST WRITE TO THEIR MOTHERS'] : [])
+]
+
+// The first line of a won night says how it was won.
+function how(index, n) {
+  const hold = MATCHES[index].side === 'hold', byCut = n.cut > 0 && n.cut >= n.cleared + n.time
+  return [
+    n.wire ? MATCHES[0].won[0] : 'THE SET NEVER SENT. WE TOOK THE STREET INSTEAD',
+    byCut ? 'THEIR WIRE WENT UP AT THE CORNER AND WE BROUGHT IT DOWN' : 'THE CORNER AND THE COAL STORE ARE STILL OURS',
+    n.wire ? 'THE WIRE SENT FROM AN AVENUE HALF IN THE DARK' : 'WE TOOK THE AVENUE WITHOUT SENDING A WORD',
+    byCut ? 'THEY GOT THEIR WIRE UP ON THE JETTY AND WE PULLED IT DOWN' : 'THE JETTY IS STILL OURS',
+    n.burned ? 'WE BURNED THE BOND OPEN AND CARRIED THE FUND OUT'
+      : n.wire ? 'THE WIRE HELD. THE FUND IS OUT OF THE BOND' : 'WE CLEARED THE QUAY. THE FUND IS OUT OF THE BOND',
+    byCut && hold ? 'THEY WIRED THE STATION AND WE PULLED IT OUT' : 'THE SOLDIERS GOT NO FARTHER THAN THE STATION',
+    n.wire ? MATCHES[6].won[0] : 'THE STATION IS OURS. THE SET STAYED COLD'
+  ][index]
+}
+
+/** The telegram after a night, from its record: it reports only what happened. */
+export function letter(index, night) {
+  const m = MATCHES[index]
+  if (!night) return m.lost
+  const lines = night.won ? [...m.won] : [...m.lost]
+  if (night.won) {
+    // Monday and Sunday open on the line about the wire; the rest keep their story after it.
+    lines.splice(0, index === 0 || index === 6 ? 1 : 0, how(index, night))
+    if (index === 0 && night.tram) lines.splice(1, 0, 'TRAM 17 IS STILL AT THE EAST END. NOBODY WILL DRIVE IT BACK')
+    if (index === 1) lines[1] = 'CHILDREN FLOATED PAPER BOATS IN THE STREET THIS MORNING', lines[2] = 'ONE WAS FOLDED FROM OUR LEAFLET'
+    if (index === 5 && night.shot) lines.splice(2)
+    if (index === 6 && !night.wire) lines.splice(1, 1, 'PEOPLE WILL HAVE TO HEAR IT FROM US ON THEIR DOORSTEPS')
+  } else {
+    if (index === 0 && !night.tram) lines[0] = 'THEY CLEARED THE AVENUE BEFORE THE TRAM WAS DUE'
+    // The line about Davy's cap gives way to what did happen to him.
+    if (index === 1) lines.splice(1, 1)
+    if (index === 4 && night.burned) lines[0] = 'THE BOND DOOR IS BURNED OPEN AND THE FUND IS STILL THEIRS'
+    if (index === 6) lines[0] = night.wire ? 'IT WENT OUT ONCE. THEY HAD THE STATION BACK BEFORE MIDNIGHT'
+      : night.air ? 'THE AIR WENT DEAD AT THE ' + ['FIRST', 'SECOND', 'THIRD'][night.air - 1] + ' SENTENCE'
+        : 'THE SET NEVER WARMED'
+  }
+  if (index === 5) lines.push(...soldierLines(night))
+  lines.push(...mateLine(index, night))
+  return lines
+}
+
+/** Tonight's briefing: after a defeat its first line is what happened last time. */
+export function briefing(save) {
+  const i = save.match, m = MATCHES[i], mate = mateFor(save, i)
+  const lines = [...m.before]
+  if (i === 1) lines.push('DAVY RUE WALKS WITH YOU FROM TONIGHT. LOOK OUT FOR HIM')
+  if (mate === NAN) lines.push('DAVY CANNOT STAND YET. NAN RUE ASKED FOR HIS PLACE')
+  return save.won[i] === false ? [letter(i, save.nights?.[i])[0], ...lines.slice(1)] : lines
+}
+
+/** Sunday's three sentences, made of this player's own week. */
+export function broadcastFor(save) {
+  const six = MATCHES.length - 1, nights = save.nights ?? []
+  const held = save.won.slice(0, six).filter(Boolean).length
+  const first = held === six ? 'THIS IS BLACKWATER, AND WE HAVE HELD EVERY NIGHT THIS WEEK.'
+    : !held ? 'THIS IS BLACKWATER, AND WE HAVE LOST EVERY NIGHT AND WE ARE STILL HERE.'
+      : 'THIS IS BLACKWATER, AND WE HAVE HELD ' + count(held) + (held === 1 ? ' NIGHT' : ' NIGHTS') + ' OUT OF SIX.'
+  const home = nights[5]?.home
+  const davy = nights.slice(1, six).map(n => n?.mate).filter(Boolean)
+  const second = home ? count(home) + (home === 1 ? ' SOLDIER' : ' SOLDIERS') + ' WENT HOME FROM THE MOUNTAIN ALIVE, BECAUSE WE LET ' + (home === 1 ? 'HIM' : 'THEM') + ' GO.'
+    : davy.some(m => m.name === NAN) ? 'NAN RUE CAME OUT INTO THE STREET WHEN DAVY RUE COULD NOT.'
+      : davy.length > 2 && davy.every(m => m.falls < HURT) ? 'DAVY RUE WENT OUT WITH US AND HE HAS COME HOME EVERY NIGHT.'
+        : save.won[4] ? 'THREE HUNDRED AND TWELVE FAMILIES HAVE EATEN THIS WEEK ON THEIR OWN MONEY.'
+          : 'OUR MOTHERS HAVE WAITED UP FOR US EVERY NIGHT THIS WEEK.'
+  const mark = save.changes.findLast(c => c.map === 'storm') ?? save.changes.at(-1)
+  const seen = mark ? changeText(mark.id) : nights[0]?.tram ? PHRASES.tram : null
+  return [first, second, seen ? 'COME AND SEE: ' + seen.toUpperCase() : 'COME AND SEE WHAT WE ARE ASKING FOR.']
+}
+
+// The city the current match starts in. A retry starts from this again, with whatever
+// mark the lost night left (finishMatch).
 export function matchOptions(save) {
   const m = MATCHES[save.match]
   let mask = save.maskByMap[m.map] || 0
@@ -145,40 +273,71 @@ export function matchOptions(save) {
     const recent = [...new Set(save.changes.filter(c => c.map === m.map).map(c => c.id).reverse())].slice(0, 3)
     mask = recent.reduce((sum, id) => sum | bit(m.map, id), 0)
   }
+  // The nine o'clock stays where it went.
+  if (m.map === 'storm' && save.match > 0 && save.nights?.[0]?.tram) mask |= TRAM_BIT
   if (m.broken) mask |= bit(m.map, m.broken)
+  if (m.shut) mask &= ~bit(m.map, m.shut)
   // Each defeat on the same night takes one level off the company (not off your own people), three at most.
   const eased = save.lost?.match === save.match ? Math.min(3, save.lost.times) : 0
   const options = { map: m.map, team: m.side === 'attack' ? 'a' : 'b', level: m.level,
     foeTeam: m.side === 'attack' ? 'b' : 'a',
     foeLevel: Math.max(1, Math.min(10, Math.round((m.foe + along(ANSWER, save.skill ?? UNKNOWN) - eased) * 10) / 10)),
     wins: m.wins, mask, tram: !!(mask & TRAM_BIT) }
-  for (const key of ['money', 'gear', 'live', 'botWait']) if (m[key] !== undefined) options[key] = m[key]
+  for (const key of ['money', 'gear', 'live', 'botWait', 'lastTram', 'escort', 'lamps', 'site', 'horn', 'fund', 'surrender', 'short', 'lean']) {
+    if (m[key] !== undefined) options[key] = m[key]
+  }
+  const mate = mateFor(save, save.match)
+  if (mate) options.mate = mate
+  if (save.match === MATCHES.length - 1) options.broadcast = broadcastFor(save)
   return options
+}
+
+/** A finished night again, after Sunday, in the city as it stands. Pass its result to nothing that saves. */
+export function replayOptions(save, index) {
+  const m = MATCHES[index]
+  const options = matchOptions({ ...save, match: index, lost: undefined })
+  let mask = (save.maskByMap[m.map] || 0) | (m.broken ? bit(m.map, m.broken) : 0)
+  if (m.map === 'storm' && save.nights?.[0]?.tram) mask |= TRAM_BIT
+  if (m.shut) mask &= ~bit(m.map, m.shut)
+  return { ...options, mask, tram: !!(mask & TRAM_BIT) }
 }
 
 // state: the finished match as the server snapshot reports it.
 export function finishMatch(save, state) {
+  // A replay after Sunday leaves the week as it was.
+  if (save.match >= MATCHES.length) return save
   const m = MATCHES[save.match]
   const start = matchOptions(save)
-  const won = state.winner === start.team
-  const next = { ...save, maskByMap: { ...save.maskByMap }, won: [...save.won], changes: [...save.changes] }
-  next.won[save.match] = won
+  const night = nightRecord(start, state)
+  const next = { ...save, maskByMap: { ...save.maskByMap }, won: [...save.won], changes: [...save.changes], nights: [...(save.nights ?? [])] }
+  next.won[save.match] = night.won
+  next.nights[save.match] = night
   const skill = judged(save, state, start)
   if (skill != null) next.skill = skill
-  if (!won) {
-    next.lost = { match: save.match, times: (save.lost?.match === save.match ? save.lost.times : 0) + 1 }
-    return next
-  }
-  const mask = (state.city?.mask ?? start.mask) | (state.tram?.activatedBy != null ? TRAM_BIT : 0)
   const before = save.maskByMap[m.map] || 0
-  const ids = changesIn(m.map, mask & ~before)
+  // What the night's own story did to the city is not a mark anyone made.
+  const scripted = (m.broken ? bit(m.map, m.broken) : 0) | (night.tram ? TRAM_BIT : 0)
   const ledger = state.ledger || []
-  const order = id => ledger.findIndex(e => e.change === id)
-  ids.sort((a, b) => order(a) - order(b))
-  for (const id of ids) {
+  const mark = id => {
     const e = ledger.find(entry => entry.change === id)
     next.changes.push({ match: save.match, map: m.map, id, name: e?.name || '', round: e?.round || 1 })
   }
+  if (!night.won) {
+    next.lost = { match: save.match, times: (save.lost?.match === save.match ? save.lost.times : 0) + 1 }
+    // A lost night still leaves its last mark. The door Friday is about stays shut.
+    const kept = before | scripted | (m.shut ? bit(m.map, m.shut) : 0)
+    const last = ledger.findLast(e => bit(m.map, e.change) & ~kept)
+    if (last) {
+      next.maskByMap[m.map] = before | bit(m.map, last.change)
+      mark(last.change)
+    }
+    return next
+  }
+  const mask = (state.city?.mask ?? start.mask) | (state.tram?.activatedBy != null ? TRAM_BIT : 0)
+  const ids = changesIn(m.map, mask & ~before & ~scripted)
+  const order = id => ledger.findIndex(e => e.change === id)
+  ids.sort((a, b) => order(a) - order(b))
+  for (const id of ids) mark(id)
   // The last night starts from a trimmed city; keep what the week did before it.
   next.maskByMap[m.map] = mask | before
   next.match = save.match + 1

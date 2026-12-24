@@ -2,14 +2,20 @@
 // debrief. No DOM access at import time, so ui.js can import openCampaign freely.
 import { mapId } from '../shared/arena.js'
 import {
-  MATCHES, newSave, loadSave, storeSave, matchOptions, finishMatch, changesIn, changeText, ledgerLine,
+  MATCHES, SAVE_KEY, newSave, loadSave, storeSave, matchOptions, finishMatch, changesIn, changeText, ledgerLine,
   weekWon, ending, letGo
 } from '../shared/campaign.js'
-import { arenaHref } from './launcher-mode.js'
+import { RULES } from '../shared/game.js'
+import { keyName } from './input.js'
+import { arenaHref, storage } from './launcher-mode.js'
+import { paintPlan } from './radar.js'
 import { createTutorial } from './tutorial.js'
 
 const ARENAS = { storm: 'Blackwater', cape: 'Cape Solis', ridge: 'Frostline' }
 const REOPEN = 'crosswind.campaign.open'
+// Safe to use with site data blocked, where the plain names throw.
+const week = storage()
+const visit = storage('sessionStorage')
 let api
 
 /** Entry point for the menu's "Strike Night" button. */
@@ -46,11 +52,23 @@ function wireCard(attack) {
   picture.src = new URL('./wire-set.jpg', import.meta.url).href
   picture.alt = 'A telegraph set on a crate, its mast raised and its wire run out'
   const text = element('figcaption')
-  text.append(element('b', '', 'The wire'), element('span', '', attack
-    ? 'Our telegraph set. Any striker can set it: stand on A or B, hold E, then guard it until it has sent.'
-    : 'The strikers will set it at A or B. Keep them off. If it goes in, stand by it and hold E for ten seconds to cut it.'))
+  const use = keyName('use')
+  text.append(element('b', '', attack ? 'The wire: you raise it' : 'The wire: you stop it'), element('span', '', attack
+    ? `A telegraph set that gets our story out of the city. Every one of you carries one. Stand on A or B, hold ${use} for ${RULES.link} seconds, then guard it until it has sent.`
+    : `The Company has its own, to call in the army. Keep them off A and B. If theirs goes up, stand at it and hold ${use} for ${RULES.unlink} seconds to cut it.`))
   card.append(picture, text)
   return card
+}
+
+// The street on a printed handbill: the two sites and where you set out from.
+function streetPlan(side) {
+  const plan = element('figure', 'street-plan')
+  const sheet = element('canvas')
+  sheet.setAttribute('role', 'img')
+  sheet.setAttribute('aria-label', 'Street plan: site A, site B and where you start')
+  paintPlan(sheet, side)
+  plan.append(sheet, element('figcaption', '', 'You start at the arrow. A and B are where the wire goes up.'))
+  return plan
 }
 
 /** start(options) joins a solo match; leave() drops it and returns to the menu. */
@@ -96,50 +114,72 @@ export function createCampaign({ start, leave }) {
   function nameButton() {
     const label = document.getElementById('campaign')?.firstChild
     if (!label) return
-    const save = loadSave(localStorage)
+    const save = loadSave(week)
     label.textContent = save.match && save.match < MATCHES.length ? 'Continue ' + MATCHES[save.match].day + ' ' : 'Strike Night '
   }
 
-  function restart() {
-    storeSave(localStorage, newSave())
-    open()
+  // Anything that cannot be had back is asked once, with the safe answer under the hand.
+  function ask(title, detail, keep, spend, act) {
+    screen([heading('Strike Hall', title, detail)], [[keep, open], [spend, act, true]])
   }
 
-  const giveUp = save => [save.match === MATCHES.length - 1 ? 'Let the week end there' : 'Let that night go', () => {
-    storeSave(localStorage, letGo(loadSave(localStorage)))
-    open()
-  }, true]
+  const burn = () => ask('Burn the week?', 'Every night you have held, and every mark on the city, goes in the stove. Monday starts again.',
+    'Keep my week', 'Burn it, start Monday', () => {
+      storeSave(week, newSave())
+      open()
+    })
+
+  const giveUp = save => {
+    const last = save.match === MATCHES.length - 1
+    const label = last ? 'Let the week end there' : 'Let that night go'
+    return [label, () => ask(label + '?', 'It goes down as lost and there is no playing it again this week.', 'Not yet', label, () => {
+      // Another window may have moved the week on while we asked.
+      const now = loadSave(week)
+      if (now.match === save.match) storeSave(week, letGo(now))
+      open()
+    }), true]
+  }
 
   function open() {
-    const save = loadSave(localStorage)
+    const save = loadSave(week)
     if (save.match >= MATCHES.length) return finale(save)
     const match = MATCHES[save.match]
     const options = matchOptions(save)
-    const week = element('ol', 'week')
-    MATCHES.forEach((m, i) => week.append(element('li', i < save.match ? 'done' : i === save.match ? 'now' : '', m.day.slice(0, 3))))
+    const days = element('ol', 'week')
+    MATCHES.forEach((m, i) => days.append(element('li', i < save.match ? 'done' : i === save.match ? 'now' : '', m.day.slice(0, 3))))
     const goal = match.side === 'attack' ? 'Raise the wire' : 'Hold the street'
     const left = changesIn(match.map, options.mask).map(changeText)
     const here = match.map === mapId
-    const parts = [
-      week,
-      heading('Strike Night  ·  ' + match.day, match.title, ARENAS[match.map] + '  ·  ' + goal + '  ·  First to ' + match.wins),
+    const words = element('div', 'briefing-words')
+    words.append(
       telegram(save.won[save.match] === false ? [...match.lost.slice(0, 1), ...match.before.slice(1)] : match.before),
-      wireCard(match.side === 'attack')
+      wireCard(match.side === 'attack'))
+    if (left.length) words.append(damage('As you left it', left))
+    const briefing = element('div', 'briefing')
+    briefing.append(words)
+    // Only the street that is loaded can be drawn; the others are a tram ride away.
+    if (here) briefing.append(streetPlan(options.team))
+    const parts = [
+      days,
+      heading('Strike Night  ·  ' + match.day, match.title, ARENAS[match.map] + '  ·  ' + goal + '  ·  First to ' + match.wins),
+      briefing
     ]
-    if (left.length) parts.push(damage('As you left it', left))
     screen(parts, [
       [here ? 'Report for duty' : 'Take the night tram to ' + ARENAS[match.map], () => {
         if (!here) {
-          try { sessionStorage.setItem(REOPEN, '1') } catch (err) { console.warn('Campaign travel flag lost.', err) }
+          visit.setItem(REOPEN, '1')
           location.assign(arenaHref(window.location, match.map, 'solo'))
           return
         }
+        // This paper may be old: another window can have played the night since.
+        const now = loadSave(week)
+        if (now.match !== save.match) return open()
         close()
-        begin(save, options)
+        begin(now, matchOptions(now))
       }],
       ['Not yet', close, true],
       ...(save.won[save.match] === false ? [giveUp(save)] : []),
-      ...(save.match ? [['Start the week again', restart, true]] : [])
+      ...(save.match ? [['Start the week again', burn, true]] : [])
     ])
   }
 
@@ -164,22 +204,23 @@ export function createCampaign({ start, leave }) {
         'What the night did to Blackwater'),
       damage('Every mark you lived through', rows),
       telegram(ending(save))
-    ], [['Close', close], ['Begin again', restart, true]])
+    ], [['Close', close], ['Begin again', burn, true]])
   }
 
-  function debrief(state, index) {
-    const save = loadSave(localStorage)
+  function debrief(state, index, stale) {
+    const save = loadSave(week)
     const match = MATCHES[index]
-    const won = save.won[index]
+    const won = stale ? state.winner === stale : save.won[index]
     const parts = [
       heading(match.day + '  ·  ' + match.title, won ? 'You held the night' : 'The night went to them',
         (won ? Math.max : Math.min)(state.score.a, state.score.b) + ' : ' + (won ? Math.min : Math.max)(state.score.a, state.score.b)),
       telegram(won ? match.won : match.lost),
       damage('What the night did to ' + ARENAS[match.map], (state.ledger || []).map(ledgerLine))
     ]
+    if (stale) parts.push(element('p', 'stale', 'Another window has already written up the week, so this night is not counted.'))
     screen(parts, [
       [save.match >= MATCHES.length ? 'Read the last page' : won ? 'Next night' : 'Go again', open],
-      ...(won ? [] : [giveUp(save)]),
+      ...(won || stale ? [] : [giveUp(save)]),
       ['Back to the menu', close, true]
     ])
   }
@@ -198,16 +239,15 @@ export function createCampaign({ start, leave }) {
     if (state.phase === 'finished') {
       if (ended) return
       ended = true
-      lesson.hidden = true
-      if (!active) {
-        if (ledger.length) showSign('What the night did to ' + ARENAS[state.map], ledger.map(ledgerLine))
-        return
-      }
-      const index = active.index
-      const save = finishMatch(loadSave(localStorage), state)
-      storeSave(localStorage, save)
+      // The result is on the glass, with the city under it; nothing is laid over them.
+      lesson.hidden = sign.hidden = true
+      if (!active) return
+      const { index, team } = active
+      const before = loadSave(week)
+      const stale = before.match === index ? '' : team
+      if (!stale) storeSave(week, finishMatch(before, state))
       // Leave before the server's automatic rematch wipes the city.
-      debriefTimer = setTimeout(() => { leave(); debrief(state, index) }, 5000)
+      debriefTimer = setTimeout(() => { leave(); debrief(state, index, stale) }, 5000)
       return
     }
     ended = false
@@ -220,15 +260,15 @@ export function createCampaign({ start, leave }) {
       if (newest && ledger.length > seenLedger) showSign('The city remembers', [ledgerLine(newest)], 3)
       else if (round === 1 && carried.length) {
         // Newest first: tonight's own twist, else the last mark the week left.
-        const newest = active && (MATCHES[active.index].broken || loadSave(localStorage).changes.at(-1)?.id)
+        const newest = active && (MATCHES[active.index].broken || loadSave(week).changes.at(-1)?.id)
         showSign('As you left it', [changeText(carried.includes(newest) ? newest : carried.at(-1))], 4)
       }
       seenLedger = ledger.length
     }
     if (!tutorial) return
-    const save = loadSave(localStorage)
+    const save = loadSave(week)
     const next = tutorial(save.tutorial, state, me)
-    if (next.step !== save.tutorial) storeSave(localStorage, { ...save, tutorial: next.step })
+    if (next.step !== save.tutorial) storeSave(week, { ...save, tutorial: next.step })
     if (next.text !== plate) {
       plate = next.text
       lesson.innerHTML = plate || ''
@@ -252,14 +292,17 @@ export function createCampaign({ start, leave }) {
 
   // Changing arena reloads the page; come back to the same telegram.
   function resume() {
-    try {
-      if (!sessionStorage.getItem(REOPEN)) return
-      sessionStorage.removeItem(REOPEN)
-    } catch {
-      return
-    }
+    if (!visit.getItem(REOPEN)) return
+    visit.removeItem(REOPEN)
     open()
   }
+
+  // The week was written in another window: say what it says now.
+  globalThis.addEventListener?.('storage', e => {
+    if (e.key !== SAVE_KEY) return
+    nameButton()
+    if (dialog?.open && !active) open()
+  })
 
   api = { open }
   nameButton()

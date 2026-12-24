@@ -166,7 +166,8 @@ test('Frostline generates finite batched geometry, scaled details and contact sh
       }
     }
     assert.ok(counts[0] < counts[1])
-    assert.ok(counts[1] < 120000, 'Too many station triangles ' + counts[1])
+    // About 30,000 of them are the rounded snow on roofs, walls and cargo.
+    assert.ok(counts[1] < 150000, 'Too many station triangles ' + counts[1])
   } finally {
     if (previous === undefined) delete globalThis.document
     else globalThis.document = previous

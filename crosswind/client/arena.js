@@ -1,13 +1,15 @@
 import { boxes, sites } from '../shared/arena.js'
 import { district } from './arena-mesh.js'
+import { SCAN_METRES, scanMaps } from './materials.js'
 import { finishCapeMaterials } from './arena-light.js'
 import { graphicAtlas } from './arena-graphics.js'
 import { layStreets } from './arena-paving.js'
 import { addLandmarks } from './arena-landmarks.js'
-import { facadeDetails } from './arena-facades.js'
+import { architecture, clearance as clear, coping } from './arena-facades.js'
+import { glazing } from './arena-glass.js'
 import { stackFreight } from './dress-cover.js'
 import { placeProps } from './dress-kit.js'
-import { contact, wallWear } from './arena-wear.js'
+import { grimeAtlas, wallWear } from './arena-wear.js'
 import { buildCapeLife } from './arena-life.js'
 
 export { configureCapeLighting } from './arena-light.js'
@@ -23,10 +25,10 @@ export function buildArena(scene, quality = 'high') {
   const low = quality === 'low' || quality === 'performance'
   const { frame, build } = district(low)
   const { texture, loc } = graphicAtlas()
-  const details = facadeDetails(loc, low)
-  let seed = 15391
+  const grime = grimeAtlas()
+  const build3 = architecture({ frame, grime: grime.loc, low })
+  let seed = 4099
   const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
-  const pick = n => Math.floor(rnd() * n)
   function facades(b, cb) {
     for (const [nx, nz] of sides) {
       const [span, depth] = sizes(b, nx)
@@ -34,11 +36,6 @@ export function buildArena(scene, quality = 'high') {
       if (Math.abs(x) < 36.2 && Math.abs(z) < 36.2) cb(frame(x,z,nx,nz), span, nx, nz)
     }
   }
-  function clear(f, u, height = 1.6, reach = .38) {
-    const [x,,z] = f.p(u, height, reach)
-    return !boxes.some(b => Math.abs(b.x - x) <= b.w / 2 && Math.abs(b.z - z) <= b.d / 2 && b.y <= height && b.y + b.h > height)
-  }
-
   function sign(f, key, u, y, w, h, depth = .16) {
     if (!low && w > .7) {
       for (const side of [-1,1]) f.solid(u + side*w*.367,y,depth*.33,.082,h*.91,depth*.68,steel,'metal')
@@ -46,162 +43,6 @@ export function buildArena(scene, quality = 'high') {
     }
     f.solid(u, y, depth - .031, w + .054, h + .054, .06, dark, 'metal')
     f.face(u, y, depth + .002, w, h, 0xffffff, 'graphics', loc[key])
-  }
-
-  function shutter(f, u, y, w, h, color) {
-    f.solid(u, y, .075, w, h, .105, color, 'timber')
-    for (const dy of [-.4, .4]) f.face(u, y + dy * h, .131, w, .054, dark)
-    if (!low) {
-      const n = Math.ceil(h / .13)
-      for (let i = 1; i < n; i++) f.face(u, y - h / 2 + i * h / n, .13, w * .81, .018, dark)
-    }
-  }
-  function windowBay(f, u, y, color, style, balcony) {
-    const w = style === 3 ? 1.42 : 1.04, h = style === 0 ? 1.12 : 1.46
-    const sill = y - h / 2
-    f.face(u, y, .011, w + .32, h + .27, limestone, 'stone')
-    f.face(u, y, .017, w + .1, h + .1, dark)
-    f.face(u, y, .023, w - .04, h - .04, style === 2 ? 0x1c2a2e : 0x2b3c42, 'metal')
-    f.face(u, y - h * .26, .026, w - .04, h * .44, 0x18272c, 'metal')
-    // A few lamps are still burning from the night shift.
-    const [lx,,lz] = f.p(u, y, 0)
-    const lit = style !== 2 && Math.abs(Math.sin(lx * 7.3 + lz * 3.1 + y) * 437) % 1 < .14
-    if (lit) f.face(u, y - h * .06, .029, w - .08, h * .82, 0x6e4a26, 'glow')
-    if (!low && style !== 2 && !lit) {
-      // A cool strip of reflected sky sits behind the sash and lowered blinds.
-      const horizon = .17 + .071 * Math.sin(u * 2.4 + y)
-      const pane = (a, b) => f.p(u + a * (w - .065), y + b * h, .031)
-      f.quad('metal', 0x779ba7, pane(-.5,horizon), pane(.5,horizon + .085),
-        pane(.5,.44), pane(-.5,.44))
-    }
-    f.solid(u, y + h * .5 + .1, .076, w + .32, .13, .19, ivory, 'stone')
-    f.solid(u, sill - .064, .089, w + .36, .13, .215, ivory, 'stone')
-    f.face(u,y,.037,w-.038,h-.041,0xe9e6d8,'weather',loc.recess)
-    f.face(u, y, .041, .055, h, ivory)
-    f.face(u, y + h * .12, .042, w, .045, ivory)
-    if (style === 1 || style === 2) {
-      for (const side of [-1, 1]) shutter(f, u + side * (style === 1 ? w * .761 : w * .25), y, w * .482, h, color)
-    }
-    details.window(f,u,y,w,h,balcony)
-    if (balcony) {
-      const width = 2.16
-      f.solid(u, sill - .13, .37, width, .14, .84, limestone, 'stone')
-      for (const dy of [.15, .69]) f.solid(u, sill + dy, .762, width - .06, .044, .053, dark, 'metal')
-      for (const side of [-1, 1]) {
-        f.solid(u + side * .995, sill + .69, .38, .048, .05, .77, dark, 'metal')
-        f.solid(u + side * .995, sill + .31, .758, .055, .76, .055, dark, 'metal')
-      }
-      for (let i = -5; i <= 5; i++) f.face(u + i * .174, sill + .31, .762, .023, .74, dark)
-    }
-  }
-  // Drying nets and their cork floats, hung from pegs where a wall has no window.
-  function netting(f, u, pattern) {
-    const top = 2.55, cord = 0x6d6550
-    f.solid(u, top + .03, .07, 1.62, .06, .08, 0x4a3b30, 'timber')
-    const drop = x => 1.35 + .45 * Math.abs(Math.sin(x * 2.3 + pattern))
-    for (let i = -5; i <= 5; i++) {
-      const x = i * .145, sag = drop(x)
-      f.face(u + x, top - sag / 2, .085 + .02 * Math.cos(i * 1.7), .011, sag, cord)
-    }
-    for (let j = 1; j < 9; j++) {
-      for (let i = -5; i < 5; i++) {
-        const a = i * .145, b = a + .145, y = top - j * .19
-        if (top - y > drop(a)) continue
-        const sag = .025 * Math.sin((i + j) * 1.3)
-        f.quad('flat', cord, f.p(u + a, y - sag, .09), f.p(u + b, y + sag, .09), f.p(u + b, y + sag + .01, .09), f.p(u + a, y - sag + .01, .09))
-      }
-      if (j % 3 === 0) f.solid(u + ((j * 5) % 11 - 5) * .11, top - j * .17, .12, .09, .12, .09, 0x9a6a42, 'timber')
-    }
-  }
-  function awning(f, u, y, width, color) {
-    const n = 9, step = width / n
-    for (let i = 0; i < n; i++) {
-      const l = u - width / 2 + i * step, r = l + step
-      const a = f.p(l, y, .96), b = f.p(r, y, .96), c = f.p(r, y + .34, .015), d = f.p(l, y + .34, .015)
-      const col = color
-      f.quad('plaster', col, a, b, c, d)
-      f.quad('plaster', col, d, c, b, a)
-      f.face((l + r) * .5, y - .078, .96, step, .16, col, 'plaster')
-    }
-    f.solid(u, y - .018, .91, width + .06, .047, .055, dark)
-    for (const s of [-1,1]) {
-      const x = u + s * (width / 2 - .072)
-      f.solid(x,y-.014,.464,.036,.037,.899,dark,'metal')
-      const a = f.p(x,y-.264,.022), b = f.p(x,y-.042,.842)
-      const c = f.p(x,y-.008,.842), d = f.p(x,y-.229,.022)
-      f.quad('metal',dark,a,b,c,d)
-      f.quad('metal',dark,d,c,b,a)
-    }
-  }
-  function doorway(f, u, color, n) {
-    f.face(u, 1.32, .055, 1.73, 2.64, limestone, 'stone')
-    f.face(u, 1.245, .066, 1.38, 2.49, dark)
-    f.face(u, 1.14, .078, 1.29, 2.28, color, 'timber')
-    f.face(u, 2.37, .08, 1.23, .14, 0x668b91, 'metal')
-    f.face(u,1.236,.081,1.28,2.421,0xece5ce,'weather',loc.recess)
-    contact(f,loc,u,1.67,.207,.319)
-    if (!low) {
-      f.face(u,1.143,.083,1.221,2.171,0xfff1cd,'weather',loc.chipped)
-      f.top(u,.023,.569,1.77,1.12,0xddc79d,'weather',loc.wash)
-      f.face(u,.079,.22,1.58,.053,0xfff4da,'weather',loc.chipped)
-    }
-    f.solid(u, 2.62, .094, 1.84, .13, .23, ivory, 'stone')
-    f.solid(u, .055, .102, 1.62, .11, .23, limestone, 'stone')
-    for (const side of [-1,1]) {
-      f.solid(u + side * .77, 1.28, .085, .158, 2.56, .19, ivory, 'stone')
-      f.face(u + side * .59, 1.15, .085, .08, 2.23, dark)
-    }
-    for (const h of [.27, 1, 2.11]) f.solid(u,h,.093,1.23,.095,.042,color,'timber')
-    f.solid(u + .44, 1.07, .139, .086, .25, .04, 0xd4a96c, 'metal')
-    f.solid(u + .4, 1.09, .18, .16, .036, .05, 0xdeaa62, 'metal')
-    sign(f, 'number' + n, -.995 + u, 1.85, .265, .163, .092)
-  }
-  function house(b) {
-    const { x, z, w, d, h, tone } = b
-    const block = frame(x,z)
-    const skin = tone === 1 || tone === 4 ? 'brick' : tone === 3 ? 'rubble' : 'plaster'
-    const face = skin === 'plaster' ? paint[tone] : skin === 'brick' ? (tone === 4 ? 0xa59a92 : 0xd0c4bc) : 0xc2c4c2
-    block.solid(0,h / 2,0,w,h,d,face,skin)
-    block.solid(0,.31,0,w + .06,.62,d + .06,limestone,'stone')
-    block.solid(0,.64,0,w + .085,.055,d + .085,ivory,'stone')
-    block.solid(0,h - .25,0,w + .16,.12,d + .16,limestone,'stone')
-    block.solid(0,h - .103,0,w + .34,.16,d + .34,ivory,'stone')
-    details.roof(block,w,d,h,tone)
-    facades(b, (f, span) => {
-      f.solid(0, h + .11, -.08, span, .28, .21, face, skin)
-      f.solid(0, h + .28, -.08, span + .09, .08, .31, tone === 1 ? 0xc47a50 : ivory, 'stone')
-      const count = Math.max(1, Math.floor(span / 2.68))
-      const bay = span / count, door = pick(count + 1), style = pick(4)
-      const alt = pick(3), pattern = pick(6), stripe = rnd()
-      const floors = h > 5.85 ? 2 : 1
-      const color = [wood[tone], 0x3f5a4a, 0x2f4660, 0x5a3430, 0x4a4438, 0x2f4a46][pattern]
-      details.wall(f,span,h,pattern,clear)
-      for (let i = 0; i < count; i++) {
-        const u = (i + .5) * bay - span / 2
-        if (clear(f, u) && clear(f, u - .89) && clear(f,u + .89)) {
-          if (i === door) {
-            doorway(f, u, color, pattern)
-            const shaded = stripe < .39 && clear(f, u, 2.85, 1.12)
-            details.door(f,u,pattern,shaded)
-            if (shaded) awning(f, u, 2.72, Math.min(2.49,bay - .26), tone === 3 ? 0xce5a3e : color)
-          } else if ((i + pattern) % 5 !== 4) windowBay(f, u, 1.87, color, (i + pattern) % 4 === 3 ? (style + 1) % 4 : style, false)
-          else if (!low && pattern % 2) netting(f, u, pattern)
-        }
-        if (floors > 1 && clear(f,u,4.75) && clear(f,u - .92,4.75) && clear(f,u + .92,4.75)) {
-          windowBay(f, u, 4.59, color, (i + pattern) % 3 === 2 ? (alt + 1) % 3 : alt, i === door || ((i + pattern) % 4 === 0 && !low))
-        }
-        if (!low && h > 7.52 && clear(f, u, 6.5)) {
-          const v = h - .97
-          f.face(u, v, .014, 1.14, .42, ivory, 'stone')
-          f.face(u, v, .02, .96, .29, dark)
-          for (let k = -2; k <= 2; k++) f.face(u + k * .166, v, .024, .027, .29, steel)
-        }
-      }
-      if (span >= 4.5 && clear(f,span / 2 - .24) && !low) {
-        f.solid(span / 2 - .245, (h - .17) / 2, .085, .117, h - .17, .124, 0x80948a, 'metal')
-        for (let k = .92; k < h - .3; k += 2.15) f.solid(span / 2 - .245, k, .086, .16, .063, .164, dark, 'metal')
-      }
-    })
   }
 
   function causeway(b) {
@@ -289,46 +130,109 @@ export function buildArena(scene, quality = 'high') {
       for (const side of [-1,1]) s.solid(side * (span / 2 - .215),h - .145,.065,.106,.229,.075,0xc8c0a8,'metal')
     })
   }
+  // Grime along both faces of anything built of masonry that stands on the ground.
+  function weather(b) {
+    facades(b, (f, span) => {
+      const n = Math.max(1, Math.round(span / 3))
+      for (let i = 0; i < n; i++) {
+        const u = (i + .5) * span / n - span / 2
+        if (!clear(f, u, .6, .2)) continue
+        mark(f, 'splash', u, .36, .05 + i % 2 * .001, span / n + .02, .72)
+        if (rnd() < .6) mark(f, 'moss', u + rnd() - .5, .34, .052, span / n * .8, .6)
+        if (b.h > 1.6) mark(f, 'soot', u, b.h - .5, .012 + i % 2 * .001, span / n + .02, 1)
+        if (b.h > 1.6 && rnd() < .7) mark(f, 'damp', u, .6 + rnd() * (b.h - 1.1), .006, 1.2 + rnd() * 1.6, .9 + rnd())
+      }
+    })
+  }
+  function mark(f, tile, u, y, v, w, h) {
+    const [l, bottom, r, , , top] = grime.loc[tile]
+    f.face(u, y, v, w, h, 0xffffff, 'grime', rnd() < .5 ? [r, bottom, l, bottom, l, top, r, top] : [l, bottom, r, bottom, r, top, l, top])
+  }
   function partition(b) {
     const { x,z,w,d,h,tone } = b
     const plant = b.kind === 'planter'
     const f = frame(x,z)
-    f.solid(0,h / 2,0,w,h,d,plant ? 0xc39978 : paint[tone],plant || h < 1.5 ? 'stone' : 'plaster')
-    f.solid(0,h - .057,0,w + .089,.128,d + .089,ivory,'stone')
-    f.solid(0,.11,0,w + .045,.22,d + .045,limestone,'stone')
+    const tall = !plant && h >= 1.5
+    const skin = tall ? (tone === 2 ? 'plaster' : 'brick') : 'rubble'
+    const color = tall ? (tone === 2 ? paint[tone] : [0xc2a89c, 0xb09488, 0xcab4a4, 0xa89086, 0xb8a094][tone]) : 0xc2c4c2
+    // Two lifts, so the foot darkens over the same height as every other wall.
+    f.solid(0, h - .1, 0, w - .02, .12, d - .02, color, skin)
+    f.solid(0, Math.min(.84, h - .16) / 2, 0, w, Math.min(.84, h - .16), d, color, skin)
+    if (h - .16 > .84) f.solid(0, (.84 + h - .16) / 2, 0, w, h - .16 - .84, d, color, skin)
+    coping(frame, b, rnd)
+    weather(b)
+    facades(b, (s, span) => {
+      // A dressed footing, and on the long walls piers that take the thrust.
+      for (let u = -span / 2; u < span / 2 - .05;) {
+        let len = .6 + rnd() * .6
+        if (span / 2 - u - len < .3) len = span / 2 - u
+        s.solid(u + len / 2, .1, .016, len - .014, .2 + rnd() * .05, .05, [0xa89c88, 0x948a78, 0xc2b59e][Math.floor(rnd() * 3)], 'stone')
+        u += len
+      }
+      if (!tall || span < 3.4) return
+      const n = Math.floor(span / 3.2)
+      for (let i = 0; i <= n; i++) {
+        const u = (i / n - .5) * (span - .46)
+        s.solid(u, (h - .2) / 2, .032, .4, h - .2, .07, color, skin)
+        s.solid(u, h - .24, .05, .5, .1, .1, 0xc2b59e, 'stone')
+        s.solid(u, .2, .045, .5, .4, .09, 0xa89c88, 'stone')
+        if (i < n && h > 2.3 && !low) {
+          const mid = u + (span - .46) / n / 2
+          if (!clear(s, mid, 1.4) || (x === -.575 && z === -22.5) || Math.abs(z) < 9 && w > 4) continue
+          s.face(mid, 1.62, .004, .7, .62, 0x14181a, 'flat')
+          for (let k = -2; k <= 2; k++) s.solid(mid + k * .14, 1.62, .02, .024, .64, .024, 0x5e4132, 'metal')
+          s.solid(mid, 1.28, .03, .86, .09, .11, 0xc2b59e, 'stone')
+          s.solid(mid, 1.97, .02, .9, .14, .08, 0xc2b59e, 'stone')
+          mark(s, 'streak', mid, .9, .008, .8, .8)
+        }
+      }
+    })
     if (plant) {
       // A loading plinth: tarred timbers on the stone, a hawser coiled on top.
       const along = w > d, len = (along ? w : d) - .3
-      for (const k of [-.32, 0, .32]) f.solid(along ? 0 : k, h + .03, along ? k : 0, along ? len : .26, .06, along ? .26 : len, 0x4a3b30, 'timber')
+      for (const k of [-.32, 0, .32]) f.solid(along ? 0 : k, h + .04, along ? k : 0, along ? len : .26, .07, along ? .26 : len, 0x4a3b30, 'timber')
       for (let turn = 0; turn < 3; turn++) {
-        const r = .36 - turn * .045, y = h + .09 + turn * .065, c = along ? len * .24 : 0, e = along ? 0 : len * .24
+        const r = .36 - turn * .045, y = h + .11 + turn * .065, c = along ? len * .24 : 0, e = along ? 0 : len * .24
         for (let i = 0; i < 14; i++) {
-          const a = i * Math.PI / 7, b = (i + 1) * Math.PI / 7
+          const a = i * Math.PI / 7, to = (i + 1) * Math.PI / 7
           const p = (t, rr, yy) => f.p(c + Math.cos(t) * rr, yy, e + Math.sin(t) * rr)
-          f.quad('timber', 0x9a8a68, p(a, r, y + .03), p(b, r, y + .03), p(b, r - .075, y + .03), p(a, r - .075, y + .03))
-          f.quad('timber', 0x6f6048, p(a, r, y - .03), p(b, r, y - .03), p(b, r, y + .03), p(a, r, y + .03))
+          f.quad('timber', 0x9a8a68, p(a, r, y + .03), p(to, r, y + .03), p(to, r - .075, y + .03), p(a, r - .075, y + .03))
+          f.quad('timber', 0x6f6048, p(a, r, y - .03), p(to, r, y - .03), p(to, r, y + .03), p(a, r, y + .03))
         }
       }
     }
-    else if (h < 1.5) {
-      const along = w > d
-      const len = along ? w : d
-      for (let i = -len / 2 + .65; i < len / 2; i += 4.6) {
-        const x0 = along ? i : 0, z0 = along ? 0 : i
-        f.solid(x0, h / 2, z0, along ? .38 : w + .13, h + .16, along ? d + .13 : .38, limestone, 'stone')
-      }
+  }
+  // Lanterns and cable on the start arch and the observatory wall.
+  function gate() {
+    const arch = frame(0,21.5)
+    for (const x of [-1.825,1.825]) {
+      build3.lantern(arch,x,5.131)
+      arch.solid(x,5.506,.073,.034,.416,.043,0x3b4848,'metal')
     }
+    for (let i = -1; i <= 1; i++) mark(arch, 'soot', i*2.65, 5.5, .016, 2.65, 1)
+    const obs = frame(-.575,-24,0,-1)
+    for (const side of [-1,1]) {
+      build3.lantern(obs,side*1.68,2.494)
+      obs.solid(side*1.68,2.76,.057,.035,.267,.044,0x3b4848,'metal')
+    }
+    mark(obs, 'bonded', 0, .72, .02, 5.6, .62)
   }
   // The upper floor over the bonded store's passage.
   function upper({ x, z, w, d, h, y, tone }) {
     const f = frame(x,z)
-    f.solid(0,y + h / 2,0,w,h,d,paint[tone],'plaster')
-    f.solid(0,y + h - .25,0,w,.12,d + .16,limestone,'stone')
-    f.solid(0,y + h - .103,0,w,.16,d + .34,ivory,'stone')
+    f.solid(0,y + h / 2,0,w,h,d,[0xc2a89c, 0xb09488, 0xcab4a4, 0xa89086, 0xb8a094][tone],'brick')
+    f.solid(0,y + .1,0,w,.2,d + .1,limestone,'stone')
+    f.solid(0,y + h - .2,0,w,.085,d + .18,0xa4867a,'brick')
+    f.solid(0,y + h - .1,0,w,.085,d + .28,0xa4867a,'brick')
+    for (const nz of [-1, 1]) {
+      const face = frame(x, z + nz * d / 2, 0, nz)
+      mark(face, 'bonded', 0, y + 1.05, .02, w - .1, (w - .1) * .19)
+      mark(face, 'soot', 0, y + h - .6, .012, w, 1)
+    }
   }
-  layStreets(frame, loc)
+  layStreets(frame, loc, grime.loc, low)
   addLandmarks(frame, low)
-  details.gate(frame)
+  gate()
   const live = typeof window !== 'undefined' && typeof Image !== 'undefined'
   const cargo = []
   for (const b of boxes) {
@@ -338,7 +242,7 @@ export function buildArena(scene, quality = 'high') {
     // In a browser the cargo is stacked scanned cases, not a painted block.
     if (b.kind === 'cargo' && live) { cargo.push(b); continue }
     if (!b.y) facades(b,(f,w) => wallWear(f,loc,w,b.kind,low))
-    if (b.kind === 'house') house(b)
+    if (b.kind === 'house') build3.house(b, clear, sign)
     else if (b.kind === 'arch') causeway(b)
     else if (b.kind === 'cargo') crate(b)
     else partition(b)
@@ -374,13 +278,35 @@ export function buildArena(scene, quality = 'high') {
   placard(18.28,8,0,1,'BR',4.51,1.53,.82)
   placard(24.1,15.5,0,1,'VIVERO',3.35,2.34,.85)
   placard(-.25,-11.5,0,1,'LA BRISA',4.75,2.5,.93)
-  const group = build(texture)
+  const group = build(texture, grime.texture)
   finishCapeMaterials(group, low)
+  finishNewMaterials(group)
+  group.add(glazing(build3.panes))
+  // Where the lanterns hang, for whoever lights them.
+  group.userData.lamps = build3.lamps
   scene.add(group)
   stackFreight(scene, cargo, low)
   buildCapeLife(scene, low)
   if (live) placeProps(scene, 'quay', quayside(), { shadow: !low })
   return group
+}
+
+// The new batches take the same scans as the old, at their true size.
+function finishNewMaterials(group) {
+  const set = { slate: ['slate', [1.5, 1.6, 1.75], .55], flags: ['concrete', [5.2, 5.9, 6.6], .62], gutter: ['cobbles', [.55, .62, .72], .24] }
+  for (const [name, [id, gain, rough]] of /** @type {[string, [string, number[], number]][]} */ (Object.entries(set))) {
+    const mesh = group.getObjectByName('Solis / ' + name)
+    if (!mesh) continue
+    const material = /** @type {import('three').MeshStandardMaterial} */ (/** @type {import('three').Mesh} */ (mesh).material)
+    const scan = scanMaps(id)
+    Object.assign(material, { map: scan.map, normalMap: scan.normalMap, roughnessMap: scan.roughnessMap, roughness: rough })
+    material.color.setRGB(gain[0], gain[1], gain[2])
+    // Slates and gutter setts carry their own courses; flags are read off the ground in metres.
+    if (name === 'flags') {
+      const uv = /** @type {import('three').Mesh} */ (mesh).geometry.getAttribute('uv')
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4 / SCAN_METRES[id], uv.getY(i) * 4 / SCAN_METRES[id])
+    }
+  }
 }
 
 // What a working harbour leaves against its walls: casks, pails and a case someone never fetched.
@@ -394,9 +320,9 @@ function quayside() {
     if (inside(x, z) || Math.abs(x) > 35 || Math.abs(z) > 35 || sites.some(s => Math.hypot(x - s.x, z - s.z) < 2.5)) return
     const turn = rand() * 6.28
     const kind = rand()
-    if (kind < .5) list.push(['wine_barrel_01', x, 0, z, turn, .82 + rand() * .1])
-    else if (kind < .75) list.push(['wooden_bucket_01', x, 0, z, turn, 1])
-    else list.push(['vintage_suitcase', x, 0, z, turn, 1])
+    if (kind < .5) list.push(['wine_barrel_01', x, .025, z, turn, .82 + rand() * .1])
+    else if (kind < .75) list.push(['wooden_bucket_01', x, .025, z, turn, 1])
+    else list.push(['vintage_suitcase', x, .025, z, turn, 1])
   }
   for (const b of boxes) {
     if (b.kind !== 'house') continue

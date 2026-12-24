@@ -16,3 +16,20 @@ export function arenaHref(location, arena, mode) {
   if (launcherMode(url) !== mode) url.searchParams.set('mode', mode)
   return url.href
 }
+
+// Browsers with site data blocked throw at the very name of the store. The game then
+// remembers for the visit only, instead of never leaving the loading screen.
+const visit = new Map()
+export function storage(name = 'localStorage') {
+  return {
+    getItem(key) {
+      try { return globalThis[name].getItem(key) } catch { return visit.get(name + key) ?? null }
+    },
+    setItem(key, value) {
+      try { globalThis[name].setItem(key, value) } catch { visit.set(name + key, String(value)) }
+    },
+    removeItem(key) {
+      try { globalThis[name].removeItem(key) } catch { visit.delete(name + key) }
+    }
+  }
+}

@@ -268,6 +268,13 @@ export function createEnding(stage, { save, say }) {
   moon.position.set(-20, 30, -40)
   moon.target.position.set(0, 0, 0)
   set.add(sky, moon, moon.target)
+  // The lights in the picture stay the same in number from the pier to her deck (how many, and how many cast
+  // shadows, is part of every shader): the moon and one lantern cast, and on deck they are only moved about.
+  moon.castShadow = true
+  moon.shadow.mapSize.set(2048, 2048)
+  moon.shadow.bias = -.0005
+  moon.shadow.normalBias = .02
+  Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 16, bottom: -16, near: .5, far: 100 })
 
   // Pier, lamp, sea, town and the Morrow (meridian.js); this file stages the people.
   const harbour = createHarbour(set)
@@ -283,10 +290,10 @@ export function createEnding(stage, { save, say }) {
   // Five real lamps among them; two throw shadows.
   const lanterns = waiting.slice(0, 5).map((_, i) => {
     const light = new THREE.PointLight(0xff9440, 0, 8, 1.6)
-    light.castShadow = i === 1 || i === 4
-    light.shadow.mapSize.set(256, 256)
+    light.castShadow = i === 1
+    light.shadow.mapSize.set(512, 512)
     light.shadow.bias = -.006
-    light.shadow.camera.near = .2
+    light.shadow.camera.near = .12
     return light
   })
   set.add(...lanterns)
@@ -316,7 +323,9 @@ export function createEnding(stage, { save, say }) {
   function board() {
     for (const person of crowd) person.dispose()
     crowd.length = 0
-    set.children.filter(o => o !== harbour.group && o !== sky && o !== moon && o !== moon.target).forEach(o => set.remove(o))
+    const kept = [harbour.group, sky, moon, moon.target, ...lanterns]
+    set.children.filter(o => !kept.includes(o)).forEach(o => set.remove(o))
+    for (const light of lanterns) light.intensity = 0
     harbour.board()
     houses.group.visible = true
     houses.light(choice === 'wide' ? houses.total : earned)
@@ -356,21 +365,15 @@ export function createEnding(stage, { save, say }) {
     crate(LANTERN.x, LANTERN.z, -.2, 1.02, .6)
     const lantern = makeLantern()
     lantern.position.set(LANTERN.x, 1.35, LANTERN.z)
-    const flame = new THREE.PointLight(0xff9a48, 3.4, 6, 1.8)
+    const flame = lanterns[1]
+    flame.color.set(0xff9a48)
+    Object.assign(flame, { distance: 6, decay: 1.8, intensity: 3.4 })
     flame.position.set(LANTERN.x, 1.17, LANTERN.z)
-    flame.name = 'flame'
-    flame.castShadow = true
-    flame.shadow.mapSize.set(512, 512)
-    flame.shadow.bias = -.004
-    flame.shadow.camera.near = .12
-    deck.add(lantern, flame)
+    // Two dark spares stand for the ferry's saloon lamp and the thrown ember, neither in the picture from here.
+    deck.add(lantern, new THREE.PointLight(0, 0, 1), new THREE.PointLight(0, 0, 1))
     // The renderer only redraws shadows when it is told to (render.js); these people move.
     hull.onBeforeRender = renderer => { renderer.shadowMap.needsUpdate = true }
-    // Shadows are switched on while the screen is black; the light itself comes up where you can see it.
-    moon.castShadow = true
-    moon.shadow.mapSize.set(2048, 2048)
-    moon.shadow.bias = -.0005
-    moon.shadow.normalBias = .02
+    // The moon's shadow closes in on the deck while the screen is black; its light comes up where you can see it.
     Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: .5, far: 60 })
     moon.shadow.camera.updateProjectionMatrix()
     moon.target.position.set(0, .7, 0)
@@ -507,8 +510,7 @@ export function createEnding(stage, { save, say }) {
       // The windows go out one by one as the sun comes up.
       const lit = choice === 'wide' ? houses.total : earned
       houses.light(lit * (1 - .8 * ease((since - 4) / 17)))
-      const flame = deck.getObjectByName('flame')
-      if (flame) /** @type {THREE.PointLight} */ (flame).intensity = 3.4 + Math.sin(t * 9) * .15 + Math.sin(t * 23) * .1
+      lanterns[1].intensity = 3.4 + Math.sin(t * 9) * .15 + Math.sin(t * 23) * .1
       if (since > LINE_AT) once('after', ENDING.after)
       if (since > 15.6 && save.osei) once('osei', { who: '', text: OSEI.epilogue[save.osei] })
       if (since > 21) dim = ease((since - 21) / 1.8)

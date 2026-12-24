@@ -268,7 +268,7 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
     handLantern(b, [x + .07, y + .012, z - .02], .48, { lit: false });
     b.add('rope', new T.TorusGeometry(.03, .002, 6, 20), { p: [x - .02, y + .02, z], r: [PI / 2, 0, 0] });
   }, ['pump-pilot']);
-  card({ match: /^TAG: LOST PROPERTY/, text: () => 'LOST PROPERTY\nlaundry mark  ◇ T 7', w: .18, h: .095, p: [B.x - .42, .71, B.z + .576], r: [-.3, 0, .1], px: 2600 });
+  card({ match: /^TAG: LOST PROPERTY/, text: () => 'LOST PROPERTY\nlaundry mark  ◇ T 7', w: .18, h: .095, p: [B.x - .42, .71, B.z + .58], r: [0, 0, .1], px: 2600 });
   stage.at('drawer', [B.x - .34, .69, B.z + .44]); stage.at('tag', [B.x - .4, .71, B.z + .57]);
   // two little blue sandals, buckled
   prop(b => { sandal(b, on(-.08, .14), -.25); sandal(b, on(.02, .17), .18); }, ['pump-pit', 'pump-blue']);
@@ -432,7 +432,10 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   stage.show(prop(b => {
     const [x, y, z] = drum;
     b.add('girder', cyl(.17, .17, .42, 24), { p: [x, y, z], r: [PI / 2, 0, 0] });
-    for (const s of [-.24, .24]) b.add('plate', cyl(.27, .27, .035, 28), { p: [x, y, z + s], r: [PI / 2, 0, 0] });
+    for (const s of [-.24, .24]) { // spoked cheeks, so the rope shows
+      b.add('plate', new T.TorusGeometry(.26, .028, 8, 36), { p: [x, y, z + s] });
+      for (let i = 0; i < 3; i++) b.add('plate', cyl(.016, .016, .52, 8), { p: [x, y, z + s], r: [0, 0, i * PI / 3] });
+    }
     for (let i = -7; i <= 7; i++) b.add('rope', new T.TorusGeometry(.176, .011, 6, 30), { p: [x, y, z + i * .024] });
     for (const s of [-.3, .3]) rod(b, 'iron', [x, 0, z + s], [x, y, z + s], .03);
     rod(b, 'iron', [x, y, z - .34], [x, y, z + .34], .022);
@@ -514,6 +517,9 @@ export async function stageSump(kit, group, stage, models, { bench: B, gauge: G,
   stage.at('constable', [1.2, 1.6, -.5]); stage.at('baths', [1.2, -.6, -2.1]);
   stage.at('tunnel', [-4.6, 1.2, -3]); stage.at('wall', [-2, 1.3, -5.6]); stage.at('stairs', [-3.85, 2.2, -4.6]);
   stage.at('tower', [WIN.x, WIN.y, WIN.z]); stage.at('boat', [1.2, -.6, -2.1]); stage.at('city', [WIN.x, WIN.y, WIN.z]); stage.at('room', [0, 1.4, -2]);
+
+  // places the lines look toward
+  for (const [name, p] of /** @type {[string, number[]][]} */ ([['bench', [B.x, B.y, B.z]], ['coat', [-.55, 1.2, -.3]], ['pit', [W.x, -.4, -1.9]], ['spoke', [W.x + 1.2, 1.5, -2.6]], ['yard', [.2, 1.2, 2.6]], ['fitters', [1.6, 1.2, -2]], ['hand', [-.5, 1.1, -.2]], ['tags', on(.13, .24, .01)]])) stage.at(name, p);
 
   // ---------- walk-ons ----------
   const pinched = solid(new T.ConeGeometry(.007, .07, 8), 'brass');

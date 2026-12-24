@@ -120,7 +120,7 @@ export function createLightRig({ renderer, scene, overlay, storm, alpine }) {
       shadowAt = time + (quality === 'low' ? .095 : quality === 'medium' ? .045 : .018)
     },
     // The first-person rig, as the camera stands now.
-    update(camera, dt, flash) {
+    update(camera, dt, _flash) {
       const pos = camera.position
       const lit = visible(pos.x, pos.z, pos.x + key.position.x, pos.z + key.position.z, pos.y, pos.y + key.position.y)
       openSky = damp(openSky, lit ? 1 : alpine ? .22 : 0, 9, dt)

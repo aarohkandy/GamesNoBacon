@@ -457,6 +457,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 }
 
 /** The advice rules of hand-help.js, said in a few words. */
+/** @type {[RegExp, string][]} */
 const SHORT = [[/dark/, 'Put a lamp in front of you.'], [/slow/, 'Close other apps, or use the mouse.'], [/cannot see/, 'Lift your hands to your chest.'],
   [/palm/, 'Turn your palm to the camera.'], [/inside/, 'Bring your hand back into the picture.'], [/closer/, 'Come a little closer.'], [/back/, 'Move your hand back a little.']]
 

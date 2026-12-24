@@ -20,7 +20,7 @@ function body(id, x) {
       return out.set(root.position.x + Math.cos(root.rotation.y) * side * .2, root.position.y + (height[part] ?? 1), root.position.z - Math.sin(root.rotation.y) * side * .2);
     },
     reach(side, target) { if (target) hands.set(side, target); else hands.delete(side); },
-    hold() {}, look() {}, update() {},
+    hold() {}, look() {}, update() {}, walkTo() {}, stop() {},
   };
   return {root, name:id, person, hands, staged:null, play() {}, head:v => person.joint('Head', v)};
 }

@@ -39,12 +39,11 @@ function finishes(art) {
     brick:scanned('brick',1.18,.82), stone:scanned('stone',2.53,.76),
     walnut:dressMaterial('dark_wood',{ orm:true, gain:1.22, color:0xaedcf4, roughness:1.45, bump:1.5 }),
     limewash:dressMaterial('painted_plaster_wall',{ gain:1.05, roughness:.93, bump:.8 }),
-    parquet:dressMaterial('herringbone_parquet',{ orm:true, gain:1.1, roughness:.78 }),
     cloth:dressMaterial('hessian_230',{ gain:1.5, roughness:.97, side:THREE.DoubleSide }),
     bill:new THREE.MeshStandardMaterial({ vertexColors:true, map:art.dress.texture, roughness:.86,
       emissiveMap:art.dress.texture, emissive:0xffffff, emissiveIntensity:.07,
       polygonOffset:true, polygonOffsetFactor:-1 }),
-    zinc:scanned('rust',2.01,.67), slate:scanned('slate',1.18,.58),
+    zinc:scanned('rust',2.01,.67), 
     concrete:scanned('concrete',1.33,.82), timber:scanned('timber',2.95,.67),
     glass:glossy(.22,.39), tile, iron,
     pane:lit(art.windows,.83,.19), sign:lit(art.signs,.95,.34), print:lit(art.signs,.24,.78),
@@ -55,7 +54,7 @@ function finishes(art) {
 }
 
 export function buildCity(scene,quality='medium') {
-  const world=masonryBatch({ ...SCAN_METRES, cloth:.4 },true)
+  const world=masonryBatch({ ...SCAN_METRES, ...STATION_METRES, cloth:.4 },true)
   const art={ ...makeCityPaint(), dress:makeDressAtlas() }
   let seed=703239
   const random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

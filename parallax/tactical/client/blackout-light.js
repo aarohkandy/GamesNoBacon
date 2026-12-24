@@ -89,6 +89,9 @@ lamps.push({ x: 32.2, y: 2.2, z: 7.4, power: .9, range: 9, color: new T.Color(SO
 // On the ship there are no walls here to stop them: they only give the crew something to stand against.
 for (const [id, mood] of Object.entries(MOODS)) mood.lamps.forEach((/** @type {any[]} */ [x, y, z, power, range, color, how = {}], i) =>
   lamps.push({ x, y, z, power, range, color: new T.Color(color), fixture: !!how.post, stage: id, pole: !!how.post, lit: false, own: true, key: i === 0 && mood.map === 'ridge', wake: !!how.wake, open: mood.map === 'cape' }))
+// Lamps that sit hard against a wall in view and washed it out: turned down where they stand.
+for (const [id, x, z, k] of /** @type {[string, number, number, number][]} */ ([['concourse', 10.5, -18.4, .22], ['orchid-row', -29.6, 21.8, .28], ['north-quay', -16.6, -22.5, .55]]))
+  for (const l of lamps) if (l.stage === id && Math.hypot(l.x - x, l.z - z) < .3) l.power *= k
 const tints = Object.fromEntries(Object.entries(MOODS).filter(([, m]) => m.tint).map(([id, m]) => [id, new T.Color(m.tint)]))
 /** The colour a lamp burns now: a place can cool or pale every other lamp until its own is lit. */
 export const lampColor = l => !l.own && !lampState.woken && tints[lampState.place] || l.color
