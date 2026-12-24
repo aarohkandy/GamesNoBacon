@@ -10,6 +10,7 @@ import { words, HELP_DARK } from '../client/hand-help.js'
 import { idleHand } from '../client/light-events.js'
 import { keepsDeed, KINDS } from '../client/plays/index.js'
 import { GANGWAY } from '../client/places-art/port-meridian.js'
+import { SHEETS } from '../client/places-art/needle-lane.js'
 import { drivers, hands as holding } from './plays/drive.js'
 
 const store = () => {
@@ -271,8 +272,8 @@ for (const [name, skill] of Object.entries(SKILL)) {
     for (const view of result.payoffs) assert.ok(view.gap > .7, `${view.id}: ${view.gap.toFixed(2)} m from someone on the ground`)
     assert.ok(result.payoffs.length > 30)
     // Turning people away is the job in two places only; elsewhere the place's own idea is the job as you arrive.
-    assert.deepEqual([...result.turned].sort(), ['needle-lane', 'orchid-row'])
-    const first = { 'orchid-row': 'glass', 'north-quay': 'talk', concourse: 'lure', 'relay-club': 'empty', turbine: 'wind', 'flight-deck': 'sleepers', 'port-meridian': GANGWAY ? 'gangway' : 'sides' }
+    assert.deepEqual([...result.turned].sort(), SHEETS ? ['orchid-row'] : ['needle-lane', 'orchid-row'])
+    const first = { ...(SHEETS && { 'needle-lane': 'sheets' }), 'orchid-row': 'glass', 'north-quay': 'talk', concourse: 'lure', 'relay-club': 'empty', turbine: 'wind', 'flight-deck': 'sleepers', 'port-meridian': GANGWAY ? 'gangway' : 'sides' }
     for (const [id, kind] of Object.entries(first)) assert.equal(result.opened[id], kind, id)
     const all = Object.values(result.places)
     // A newcomer is never ground down, and is reached now and then. A good player may keep everything.
@@ -440,8 +441,8 @@ test('nothing finishes in silence: an ignored deed goes dark and says so', () =>
     return { lines, goals, ghosts, save: loadSave(storage) }
   }
   const needle = run('needle-lane', 260)
-  assert.ok(needle.goals.has(words('search', false)), [...needle.goals].join(' | '))
-  assert.ok(needle.ghosts.has('open'))
+  assert.ok(needle.goals.has(words(SHEETS ? 'sheet' : 'search', false)), [...needle.goals].join(' | '))
+  assert.ok(needle.ghosts.has(SHEETS ? 'palm' : 'open'))
   assert.ok(needle.lines.some(t => /pilot light died/.test(t)), needle.lines.join(' | '))
   assert.equal(needle.save.kept.toma, false)
 })

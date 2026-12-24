@@ -1,7 +1,7 @@
 // Needle Lane: what colour anything is. Dyed cloth hung high over the lane, black until light falls on it,
 // the dyers' hanks, vats and wringer, and the foundry mouth at the end with its last embers.
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
-import { flares, glints, since } from './finale.js'
+import { catching, drawHome, flares, since } from './finale.js'
 
 const WARM = 0xffc084, FIRE = 0xffa45c, FROST = 0xc4d6ff, PALE = 0xffd6a8
 const MADDER = 0x5c241f, INDIGO = 0x1d2640, SAFFRON = 0x7a571f, UNDYED = 0x777062
@@ -96,6 +96,146 @@ function drape(T, width, height, key) {
   g.setAttribute('shade', new T.BufferAttribute(shade, 1))
   g.computeVertexNormals()
   return g
+}
+
+// ---- the three wet sheets (plays/sheets.js): one hangs across the lane in front of where you stop, somebody behind
+// each, until a palm blows it aside. SHEETS false: the lane plays as it did before. ----
+export const SHEETS = true
+// DIST: metres from your eye to the cloth. `side`: which way it gathers (1 = to your right).
+const DIST = 2.55, SHEET_W = 3.2, SHEET_H = 2.75, TOP = 2.9
+export const WET = Object.freeze([
+  { eye: [-10, 10.5], to: [-.6, 13.9], side: 1 },
+  { eye: [-10, -4], to: [-11.7, -13.8], side: -1 },
+  { eye: [-23, -10], to: [-32.4, -13.4], side: -1 },
+].map(one => {
+  const dx = one.to[0] - one.eye[0], dz = one.to[1] - one.eye[1], d = Math.hypot(dx, dz), ux = dx/d, uz = dz/d
+  // a spot `far` metres ahead and `aside` metres to your right
+  const spot = (far, aside = 0) => ({ x: one.eye[0] + ux*far - uz*aside, z: one.eye[1] + uz*far + ux*aside })
+  return Object.freeze({ ...one, spot, middle: spot(DIST) })
+}))
+
+// Wet linen: pale where the water has run out of it, grey and heavy toward the foot, a faded stripe, the weave.
+function linen(T, key) {
+  const n = 256, data = new Uint8Array(n*n*4)
+  let seed = 31 + key*97
+  const r = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+  const grid = Float32Array.from({ length: 1024 }, r)
+  const noise = (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a*a*(3 - 2*a), v = b*b*(3 - 2*b)
+    const at = (p, q) => grid[((q & 31) << 5) + (p & 31)]
+    return (at(i, j)*(1 - u) + at(i + 1, j)*u)*(1 - v) + (at(i, j + 1)*(1 - u) + at(i + 1, j + 1)*u)*v
+  }
+  const stripe = [[.62, .24, .2], [.3, .38, .58], [.66, .5, .24]][key % 3]
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = x/(n - 1), v = y/(n - 1)   // v: 0 at the foot
+    let k = .8 + .22*(noise(u*4 + key*7, v*5) - .5) + .12*(noise(u*17, v*19) - .5) + (x % 2 ? -.025 : 0) + (y % 2 ? -.025 : 0) + (r() - .5)*.05
+    k *= 1 - .3*Math.max(0, noise(u*31 + key*3, v*1.6) - .55)/.45
+    const wet = .34 + .16*(noise(u*3 + key, 5.5) - .5) + .05*(noise(u*15, 2.2) - .5) - v
+    if (wet > 0) k *= .66 - .14*Math.min(1, wet/.2)
+    else if (wet > -.015) k *= 1.12
+    if (Math.abs(v - .045) < .006 || Math.abs(v - .965) < .006 || u < .012 || u > .988) k *= .7
+    const band = Math.abs(v - .17) < .035 || Math.abs(v - .235) < .008
+    const c = band ? stripe : [1, .965, .9]
+    data.set([0, 1, 2].map(i => Math.max(0, Math.min(255, k*c[i]*235))).concat(255), (y*n + x)*4)
+  }
+  const map = new T.DataTexture(data, n, n)
+  map.colorSpace = T.SRGBColorSpace
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+
+// What the lamp behind throws onto the cloth: red = how much of it somebody stands in the way of, green = lamps
+// that can be made out through it. Metres on the cloth: x from the middle, y from the ground.
+function shadows(T, figures, dots) {
+  const n = 128, data = new Uint8Array(n*n*4)
+  const capsule = (x, y, [ax, ay, bx, by, r, r2 = r]) => {
+    const px = x - ax, py = y - ay, vx = bx - ax, vy = by - ay, h = Math.max(0, Math.min(1, (px*vx + py*vy)/(vx*vx + vy*vy || 1)))
+    return Math.hypot(px - vx*h, py - vy*h) - (r + (r2 - r)*h)
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = ((i + .5)/n - .5)*SHEET_W, y = TOP - SHEET_H + (j + .5)/n*SHEET_H
+    let d = 9, lit = 0
+    for (const part of figures) d = Math.min(d, capsule(x, y, part))
+    for (const [ax, ay, r, k] of dots) lit = Math.max(lit, k*Math.exp(-((x - ax)**2 + (y - ay)**2)/(r*r)))
+    const dark = Math.max(0, Math.min(1, .5 - d/.14))
+    data.set([255*dark, 255*lit, 0, 255], (j*n + i)*4)
+  }
+  const map = new T.DataTexture(data, n, n)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+// somebody: feet at x, so tall. Head, shoulders, body, legs.
+const body = (x, tall) => {
+  const k = tall/1.75
+  return [[x, 1.6*k, x, 1.64*k, .13*k], [x, 1.36*k, x, .95*k, .23*k, .15*k], [x - .11*k, .92*k, x - .13*k, .05, .09*k, .06*k],
+    [x + .11*k, .92*k, x + .13*k, .05, .09*k, .06*k], [x - .24*k, 1.36*k, x - .3*k, .82*k, .065*k, .045*k]]
+}
+const SHADOWS = [
+  // one with a crowbar raised
+  [[...body(0, 1.8), [.24, 1.4, .48, 1.55, .07], [.48, 1.55, .5, 1.95, .055], [.56, 1.72, .26, 2.36, .03]], []],
+  // two grown and a child between them
+  [[...body(-.52, 1.82), ...body(.5, 1.7), ...body(0, 1.2), [-.3, 1.2, -.1, .85, .05], [.3, 1.12, .1, .85, .05]], []],
+  // nobody: the lamps of a street going away from you
+  [[], [[-.62, 1.95, .09, 1], [.66, 2.0, .09, 1], [-.38, 1.7, .065, .85], [.4, 1.73, .065, .85], [-.21, 1.54, .045, .7], [.22, 1.55, .045, .7], [0, 1.45, .035, .6]]],
+]
+
+// The cloth is all in the vertex shader, from uv: folds that deepen downward, the sag between the pegs, the wind
+// of your palm running through it, and then the whole length swept along its line to one post, foot first.
+const CLOTH = `
+uniform float uPart, uGust, uTime, uSide, uKey;
+varying vec2 vCloth;
+vec3 cloth(float u, float h) {
+  float x = (u - .5)*${SHEET_W.toFixed(2)};
+  float y = -h*${SHEET_H.toFixed(2)} - .11*sin(u*3.1416)*(1. - h)*(1. - h) - h*h*h*.05*sin(u*9. + uKey);
+  float phase = u*6.2832*3.4 + 1.3*sin(h*2.1 + u*3. + uKey);
+  float z = (.022 + .075*smoothstep(0., .55, h))*(sin(phase) + .35*sin(2.3*phase + 2.));
+  z += .025*h*sin(uTime*1.3 + u*4. + uKey);
+  z -= uGust*h*(.085*sin(u*9. - uTime*11. + h*3.) + .045*sin(u*17. - uTime*17. + h*5.) + .2*h);
+  float k = smoothstep(0., 1., uPart*1.4 - (1. - h)*.4);
+  float anchor = uSide*${(SHEET_W/2).toFixed(2)};
+  x = anchor + (x - anchor)*(1. - (.8 - .06*h)*k);
+  z += k*.11*sin(u*6.2832*8.5 + h*2.);
+  float air = sin(clamp(uPart, 0., 1.)*3.1416);
+  z -= air*.42*h*h*(1.2 - abs(u - .5));
+  y += h*h*(air*.45 + k*.1*(1. - u*uSide));
+  return vec3(x, y, z);
+}
+`
+function wetSheet(T, key) {
+  const [figures, dots] = SHADOWS[key]
+  const own = { uPart: { value: 0 }, uGust: { value: 0 }, uTime: { value: 0 }, uSide: { value: WET[key].side }, uKey: { value: key*2.1 },
+    uGlow: { value: 1 }, uShadow: { value: shadows(T, figures, dots) } }
+  const material = new T.MeshStandardMaterial({ map: linen(T, key), color: 0xb9b4aa, roughness: .62, side: T.DoubleSide })
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, own)
+    shader.vertexShader = CLOTH + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', `vCloth = vec2(uv.x, 1. - uv.y);
+        vec3 here = cloth(vCloth.x, vCloth.y);
+        vec3 objectNormal = normalize(cross(cloth(vCloth.x + .004, vCloth.y) - here, cloth(vCloth.x, vCloth.y - .004) - here));`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = here;')
+    shader.fragmentShader = 'uniform float uGlow, uPart, uTime; uniform sampler2D uShadow; varying vec2 vCloth;\n' + shader.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec4 behind = texture2D(uShadow, vec2(vCloth.x, 1. - vCloth.y));
+          vec2 from = (vCloth - vec2(.5, .5))*vec2(2.2, 1.7);
+          float lamp = exp(-dot(from, from)), thin = mix(1., .5, smoothstep(.5, .85, vCloth.y));
+          // the folds catch what there is of the sky, so it reads before any lamp is on it
+          float fold = .35 + .65*normal.z*normal.z;
+          float whole = 1. - smoothstep(0., .5, uPart);
+          totalEmissiveRadiance += diffuseColor.rgb*(.05*fold
+            + uGlow*thin*whole*(vec3(1., .5, .18)*lamp*(1. - .9*behind.r)*(.93 + .07*sin(uTime*7.) * sin(uTime*3.1))*.62 + vec3(1.6, .8, .3)*behind.g));
+        }`)
+  }
+  material.customProgramCacheKey = () => 'wet-sheet'
+  const mesh = new T.Mesh(new T.PlaneGeometry(1, 1, 96, 72), material)
+  mesh.name = 'wet sheet'
+  mesh.frustumCulled = false
+  return { mesh, own }
 }
 
 // What this place asks of the kit's cloth (blackout-places.js sheet()), changed on the way to the shader.
@@ -365,23 +505,110 @@ export function build({ T, add, box, rod, glow, rand, dress, group, sheet }) {
     for (const s of [0, 1, 2]) bar('iron', [-2.25 + s*.13, 0, face - .55 - s*.06], [-2.1 + s*.19, 2.5 + s*.2, face - .06], .022, 0x6a6258, 5)
   }
 
-  const m = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0)
-  // Her fire is back: behind the foundry's lattice (the lodge's east face, x -31.5) the panes take the furnace
-  // from the floor up, and its stacks throw sparks into the night.
-  const furnace = (() => {
-    const panes = [], FACE = -31.42
-    for (const [z0, z1] of [[-15.3, -13.4], [-12.6, -10.7]]) for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
-      const k = [1, .8, .55, .4][row]
-      panes.push({ at: [FACE, .75 + row*.86, z0 + (col + .5)*(z1 - z0)/3], yaw: Math.PI/2, delay: .25 + row*.45 + rand()*.35, colour: [2.3*k, .7*k*k + .07, .07*k*k] })
+  // ---- the wet sheets across the lane, each on its own line between two posts ----
+  const wet = []
+  let red = null, wood = null
+  if (SHEETS) {
+    const rope = new T.MeshStandardMaterial({ color: 0x8a7a5c, roughness: .9 })
+    wood = new T.MeshStandardMaterial({ color: 0x6a5238, roughness: .85 })
+    // red paint: the pegs, and the crowbar behind the first sheet, which has to read as one (built here, warm)
+    red = new T.MeshStandardMaterial({ color: 0x8c2e1c, roughness: .5, metalness: .35, emissive: 0x120403 })
+    const peg = new T.BoxGeometry(.035, .13, .06)
+    WET.forEach((one, i) => {
+      const holder = new T.Group()
+      holder.position.set(one.middle.x, TOP, one.middle.z)
+      holder.rotation.y = Math.atan2(one.eye[0] - one.to[0], one.eye[1] - one.to[1])
+      const { mesh, own } = wetSheet(T, i)
+      holder.add(mesh)
+      const line = new T.CatmullRomCurve3([-1.85, -.9, 0, .9, 1.85].map(x => new T.Vector3(x, .035 - .05*(1 - (x/1.85)**2) + .02*(x/1.85)**2, 0)))
+      holder.add(new T.Mesh(new T.TubeGeometry(line, 24, .012, 5), rope))
+      for (const x of [-1.85, 1.85]) {
+        const post = new T.Mesh(new T.CylinderGeometry(.045, .06, TOP + .14, 8), wood)
+        post.position.set(x, -TOP/2 + .07, 0)
+        holder.add(post)
+      }
+      const pegs = [.04, .27, .52, .76, .96].map(u => {
+        const one = new T.Mesh(peg, red)
+        holder.add(one)
+        return { u, one }
+      })
+      const sheet = { own, pegs, side: one.side, gust: 0 }
+      wet.push(sheet)
+      group.add(holder)
+    })
+  }
+  const hang = (sheet, part) => {
+    sheet.own.uPart.value = part
+    const k = Math.max(0, Math.min(1, part*1.4 - .4)), eased = k*k*(3 - 2*k), anchor = sheet.side*SHEET_W/2
+    for (const { u, one } of sheet.pegs) {
+      const x = (u - .5)*SHEET_W
+      one.position.set(anchor + (x - anchor)*(1 - .8*eased), -.11*Math.sin(u*Math.PI) + .02, .012)
     }
-    const fire = glints(T, 'foundry panes', panes, { shape: new T.PlaneGeometry(.54, .74), over: .7 })
+  }
+  for (const sheet of wet) hang(sheet, 0)
+  // (for plays/sheets.js: how far aside, how hard the wind is in it, how bright the lamp behind)
+  group.userData.sheets = { get red() { return red }, get wood() { return wood }, set(i, part, gust = 0, glow = 1) {
+    if (!wet[i]) return
+    hang(wet[i], part)
+    wet[i].own.uGust.value = gust
+    wet[i].own.uGlow.value = glow
+  } }
+
+  const m = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0)
+  // Her fire is back: the two shop windows of the lodge's east face (x -31.5, the face you look at from the
+  // pilot) light, behind their own frames, as the town's earned windows do (lamp-set.js): the curtains draw back
+  // and somebody is there; in the first one they wave. And its stacks throw sparks into the night.
+  const furnace = (() => {
+    // blackout.js's openings, 2.24 by 2.05 from y .55; the dark room pane stands at x -31.725.
+    const windows = [[-14.23, -1, .5, 8], [-11.57, 1, 1.2, 2.7]].map(([z, side, at, until]) => {
+      const w = 160, h = 144, data = new Uint8Array(w*h*4)
+      const map = new T.DataTexture(data, w, h)
+      map.colorSpace = T.SRGBColorSpace
+      map.magFilter = map.minFilter = T.LinearFilter
+      const mesh = new T.Mesh(new T.PlaneGeometry(2.24, 2.05), new T.MeshBasicMaterial({ map, color: new T.Color(2.1, 1.8, 1.4) }))
+      mesh.position.set(-31.7, 1.575, z)
+      mesh.rotation.y = Math.PI/2
+      mesh.scale.setScalar(0) // there from the start, so its shader is built with the town
+      group.add(mesh)
+      let drawn = -1
+      // A works, not a parlour: the light comes from the fire low on one side and dies toward the roof, on brick.
+      const fireAt = Float32Array.from({ length: w*h }, (_, i) => {
+        const u = (i % w + .5)/w, v = (Math.floor(i/w) + .5)/h, row = Math.floor(v*17)
+        const joint = (v*17 % 1) < .14 || ((u*8 + row*.5) % 1) < .06
+        const brick = .84 + .16*Math.abs(Math.sin(row*12.9 + Math.floor(u*8 + row*.5)*7.7))
+        // soot in soft patches, so the courses are not ruled lines
+        const soot = .82 + .18*Math.sin(u*13 + side*2 + Math.sin(v*9)*2)*Math.sin(v*11 - u*5)
+        return (.3 + .85*Math.exp(-((u - .5 + side*.24)**2*5 + (v - .12)**2*3.2)))*(joint ? .84 : brick)*soot
+      })
+      const tone = Float32Array.from({ length: w*h*3 }, (_, i) => fireAt[Math.floor(i/3)]**[1, 1.25, 1.5][i % 3])
+      const draw = t => {
+        t = t < 7 ? Math.floor(t*20)/20 : 2.7 // twenty drawings a second; then the hand comes down and it rests
+        if (t === drawn) return
+        drawHome(data, w, h, 2.24, 2.05, side, drawn = t, .56)
+        for (let i = 0; i < w*h; i++) {
+          data[i*4] = Math.max(38, data[i*4]*tone[i*3])
+          data[i*4 + 1] = Math.max(14, data[i*4 + 1]*tone[i*3 + 1])
+          data[i*4 + 2] = Math.max(7, data[i*4 + 2]*tone[i*3 + 2])
+        }
+        map.needsUpdate = true
+      }
+      draw(0)
+      return { mesh, at, until, draw }
+    })
+    const fire = { update: t => {
+      for (const { mesh, at, until, draw } of windows) {
+        mesh.scale.setScalar(catching(t, at, .7) > .3 ? 1 : 0)
+        draw(Math.max(0, Math.min(until, t - at)))
+      }
+    } }
     const sparks = flares(T, Array.from({ length: 12 }, (_, i) => ({ from: [-32.2, 4.6, -15 + (i*7 % 12)*.4], to: [-30.9 - (i % 3)*.4, 6.6 + (i % 4)*.9, -15 + (i*5 % 12)*.42], at: 1.4 + i*.27, colour: [3.6, 1.4, .25] })), { stars: 60, size: .12, spread: 1.8 })
-    group.add(fire.group, sparks.points)
+    group.add(sparks.points)
     return [fire, sparks]
   })()
 
   return {
     frame(dt, time, state) {
+      for (const sheet of wet) sheet.own.uTime.value = time % 600
       fall.forEach((d, i) => {
         const t = (time + d.phase) % d.every, down = Math.sqrt((d.from - d.y)/4.9)
         drops.setMatrixAt(i, t < down ? m.makeTranslation(d.x, d.from - 4.9*t*t, d.z) : none)

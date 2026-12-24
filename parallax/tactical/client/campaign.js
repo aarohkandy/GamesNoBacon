@@ -554,7 +554,7 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (!path.length) path = [{ x: standAt(place, i).x, z: standAt(place, i).z }], Object.assign(body, path[0])
     phase = 'walk'
     clock = idle = hits = restarts = wave = spent = 0
-    const line = place.stops[k ? i : place.way?.say ?? i].line
+    const line = place.quiet?.includes(i) ? null : place.stops[k ? i : place.way?.say ?? i].line
     if (line) say(line)
     // Pia walks ahead with what you gave her.
     if (line?.who === 'Pia') guide = meet('Pia', ahead(2.6))

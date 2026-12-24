@@ -14,6 +14,7 @@ import { loadDeckCast, createReunion, LINE_AT } from './close-up.js'
 import { visible } from '../shared/physics.js'
 import { ENDING, OSEI } from './places.js'
 import { words } from './hand-help.js'
+import { drawHome } from './places-art/finale.js'
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 const ease = t => smoothstep(clamp(t, 0, 1), 0, 1)
@@ -162,30 +163,6 @@ export function lightWindows(stage, eye, yaw, count = 1, spread = .5) {
     out.push(hang(stage, pane, normal, room))
   }
   return out
-}
-
-// The room behind the window you have just earned, `t` seconds after its lamp: the curtains draw back, somebody
-// comes to the glass and waves. Metres; row 0 is the sill. The real frame crosses the middle, so they stand beside it.
-function drawHome(data, w, h, wide, tall, side, t) {
-  const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
-  const open = .04 + .8 * ease((t - .5) / 1.3), k = Math.min(1, tall / 1.2)
-  const at = side * (wide * .5 + .25 - (wide * .5 + .02) * ease((t - 1.2) / 1.5))
-  const head = tall * .47, neck = head - .1 * k
-  const up = ease((t - 2.8) / .5), hx = at + side * (.2 + .07 * Math.sin(t * 7) * up) * k, hy = neck - .25 * k + .55 * k * up
-  const sx = at + side * .12 * k, sy = neck - .08 * k
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const X = ((x + .5) / w - .5) * wide, Y = (y + .5) / h * tall
-    let r = Math.max(.45, 1 - Math.hypot(X / wide, (Y / tall - .66) * .9)), g = r * .68, b = r * .34
-    const along = Math.max(0, Math.min(1, ((X - sx) * (hx - sx) + (Y - sy) * (hy - sy)) / ((hx - sx) ** 2 + (hy - sy) ** 2 || 1)))
-    if (Math.hypot(X - at, (Y - head) * .85) < .11 * k || Y < neck && Math.hypot((X - at) / (.21 * k), (Y - neck + .3 * k) / (.3 * k)) < 1 ||
-      Y < neck - .28 * k && Math.abs(X - at) < .2 * k || up && Math.hypot(X - sx - (hx - sx) * along, Y - sy - (hy - sy) * along) < .045 * k) r = g = b = .015
-    if (Math.abs(X) > open * wide * .5) {
-      const fold = .7 + .3 * Math.sin(X * 48)
-      r = .22 * fold, g = .07 * fold, b = .045 * fold
-    }
-    const i = (y * w + x) * 4
-    data[i] = 255 * r; data[i + 1] = 255 * g; data[i + 2] = 255 * b; data[i + 3] = 255
-  }
 }
 
 /** The one window a deed has earned: dark until now, near the middle of this view, with somebody behind it.

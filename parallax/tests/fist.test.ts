@@ -294,4 +294,42 @@ describe('the rest', () => {
     // and an open palm that is simply there
     expect(play(() => [hand({ x: .5, y: .36, size: .13 })], 1000).last.left.present || play(() => [hand({ x: .5, y: .36, size: .13 })], 1000).last.right.present).toBe(true)
   })
+  it('shows no second hand for a flicker, and a real one or a block within 0.15 s', () => {
+    const one = hand({ x: .75, y: .6 }, 0), other = hand({ x: .25, y: .6 }, 0)
+    /** The one hand from the start, the other on the frames `two` says: when were two first shown (ms)? */
+    const firstTwo = (fps: number, two: (frame: number) => boolean) => {
+      const detector = createFistDetector()
+      for (let n = 0; n < 60; n++) {
+        const t = 1000 + n * 1000 / fps
+        detector.push({ time: t, hands: two(n) ? [one, other] : [one], sourceWidth: 640, sourceHeight: 480 })
+        const s = detector.state(t)
+        if (s.left.present && s.right.present) return n * 1000 / fps
+      }
+      return null
+    }
+    for (const fps of [30, 15]) {
+      expect(firstTwo(fps, n => n % 10 === 5), `1 frame at ${fps}`).toBe(null)
+      expect(firstTwo(fps, n => n % 10 === 5 || n % 10 === 6), `2 frames at ${fps}`).toBe(null)
+      expect(firstTwo(fps, n => n >= 10)! - 10 * 1000 / fps, `real at ${fps}`).toBeLessThanOrEqual(150)
+    }
+    // on a camera of 6 frames a second: the second sighting, 167 ms after the first
+    expect(firstTwo(6, n => n % 10 === 5)).toBe(null)
+    expect(Math.round(firstTwo(6, n => n >= 10)! - 10 * 1000 / 6)).toBe(167)
+    // one that holds for five frames (0.17 s) is believed, but goes as soon as it goes: never 0.3 s on screen
+    let seen = 0
+    const detector = createFistDetector()
+    for (let n = 0; n < 60; n++) {
+      detector.push({ time: 1000 + n * 1000 / 30, hands: n >= 10 && n < 15 ? [one, other] : [one], sourceWidth: 640, sourceHeight: 480 })
+      const s = detector.state(1000 + n * 1000 / 30)
+      seen += +(s.left.present && s.right.present)
+    }
+    expect(seen).toBeGreaterThan(0)
+    expect(seen * 1000 / 30).toBeLessThan(300)
+    // the block: both hands before the face at once
+    for (const fps of [30, 15, 6]) {
+      const events = run(() => [hand({ x: .42, y: .4 }), hand({ x: .58, y: .4 })], 1200, { fps, jitter: 0 }).events
+      const up = events.find(e => e.type === 'shield' && e.on)!
+      expect(up.at, `block at ${fps}`).toBeLessThanOrEqual(createFistDetector().config.blockMs + 1000 / fps + 1)
+    }
+  })
 })

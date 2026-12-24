@@ -152,7 +152,15 @@ export default async function wheelhouse(kit) {
       for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(40 + k * 14, 0); g.bezierCurveTo(180 - k * 20, 150, 20 + k * 30, 300, 150 + k * 25, H); g.stroke(); }
       g.strokeStyle = '#8c3a2a'; g.setLineDash([9, 7]); g.beginPath(); g.moveTo(90, 460); g.quadraticCurveTo(250, 320, 300, 80); g.stroke();
       g.fillStyle = '#3a3326'; g.font = 'italic 24px Georgia'; g.fillText('Low Bell', 225, 62); g.fillText('South Channel', 165, 280);
-      for (let i = 0; i < 90; i++) { g.font = '13px Georgia'; g.fillText((Math.random() * 14 | 0) + 1, Math.random() * W, Math.random() * H); }
+      // soundings: one to a grid square at most, fixed, and none near a name (the chart fills the screen at ferry-promise)
+      const names = [['Low Bell', 225, 62], ['South Channel', 165, 280]].map(([t, x, y]) => [x, x + g.measureText(t).width, y - 6]);
+      g.font = '13px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let j = 0; j < 11; j++) for (let i = 0; i < 8; i++) {
+        const x = 24 + i * 48 + (i * 13 + j * 7) % 11 - 5, y = 24 + j * 48 + (i * 5 + j * 11) % 9 - 4;
+        const underSlip = x > 170 && x < 350 && y < 140; // the gate slip pinned there has its own lettering
+        if ((i * 7 + j * 5) % 4 === 0 || underSlip || names.some(([a, b, mid]) => x > a - 28 && x < b + 28 && Math.abs(y - mid) < 42)) continue;
+        g.fillText((i * 5 + j * 3 + i * j) % 14 + 1, x, y);
+      }
     })),
   });
   batch.add('chart', new T.PlaneGeometry(.52, .66).rotateX(-PI / 2), { p: [-HW + .33, .8615, .58], r: [0, .12, 0] });
@@ -175,7 +183,18 @@ export default async function wheelhouse(kit) {
     group.add(light);
   }
   // The shortwave dial is the light in here: green from below on whoever leans into it, amber from the chart behind.
-  kit.basic('dialGreen', { color: new T.Color(0x6dffb0).multiplyScalar(1.1) });
+  kit.basic('dialGreen', { color: new T.Color(1.1, 1.1, 1.1), map: kit.own(L.canvasTexture(400, 130, (g, W, H) => {
+    const lit = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * .55);
+    lit.addColorStop(0, '#8fe0ab'); lit.addColorStop(1, '#245c41');
+    g.fillStyle = '#14100a'; g.fillRect(0, 0, W, H);
+    g.fillStyle = lit; g.fillRect(12, 12, W - 24, H - 24);
+    g.fillStyle = '#082016'; g.font = 'bold 30px Georgia'; g.textAlign = 'center';
+    g.fillRect(28, 76, W - 56, 4);
+    for (let i = 0; i <= 30; i++) g.fillRect(34 + i * 11.07 - 2, i % 5 ? 66 : 54, i % 5 ? 3 : 5, i % 5 ? 14 : 26);
+    for (let i = 0; i <= 6; i++) g.fillText((6 + i / 10).toFixed(1), 34 + i * 55.33, 45);
+    g.font = '17px Georgia'; g.fillText('SHORTWAVE  MHz', W / 2, 105);
+    g.fillStyle = '#c2301c'; g.fillRect(34 + 1.2 * 55.33 - 3, 18, 6, H - 36); // where the dial stands as the call begins
+  })) });
   batch.add('dialGreen', new T.PlaneGeometry(.2, .065), { p: [HW - .347, 1.07, .1], r: [0, -PI / 2, 0] });
   // (2 cm off the baked spot, so its green reaches the walls live)
   const dial = new T.PointLight(0x6dffb0, .06, .35, 2) // a hand's width round the dial: the room never goes green;

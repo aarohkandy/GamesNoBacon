@@ -1,0 +1,198 @@
+{
+ "bearing": {
+  "file": "R04-58-Squeaky Metal Machine.flac",
+  "item": "Red_Library_Machines_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "62b9501b934758da77a7ccb27ffa04e99b315001",
+  "url": "https://archive.org/download/Red_Library_Machines_1/R04-58-Squeaky%20Metal%20Machine.flac"
+ },
+ "bottle": {
+  "file": "R28-32-Bottles Moving on Wood Surface.flac",
+  "item": "Red_Library_Foley_Props_5",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "6b9ea15ed8a12e3b9e009e9fb1b7c20d956759bc",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_5/R28-32-Bottles%20Moving%20on%20Wood%20Surface.flac"
+ },
+ "bottle2": {
+  "file": "R28-14-Glass Bottles Roll and Break.flac",
+  "item": "Red_Library_Crashes",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "33b76c165ff71004b6688efff05d656dd23d8a3e",
+  "url": "https://archive.org/download/Red_Library_Crashes/R28-14-Glass%20Bottles%20Roll%20and%20Break.flac"
+ },
+ "clock": {
+  "file": "R20-16-Mechanical Clock Tick-Tocks.flac",
+  "item": "Red_Library_Machines_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "daca86a4936de1c262eb6c626fc7d4266bc83c69",
+  "url": "https://archive.org/download/Red_Library_Machines_2/R20-16-Mechanical%20Clock%20Tick-Tocks.flac"
+ },
+ "clock2": {
+  "file": "R28-23-Clock Ticking.flac",
+  "item": "Red_Library_Machines_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "4bf0f86d7ca8e2835b3bcb4037b4a300c8369eda",
+  "url": "https://archive.org/download/Red_Library_Machines_2/R28-23-Clock%20Ticking.flac"
+ },
+ "engine": {
+  "file": "G22-10-Steady Slow Boat.flac",
+  "item": "GOLD_TAPE_22_Boats",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "80711f4ae7ba5accad98e1b3786173a4b353d4f2",
+  "url": "https://archive.org/download/GOLD_TAPE_22_Boats/G22-10-Steady%20Slow%20Boat.flac"
+ },
+ "flutter": {
+  "file": "R27-32-Heavy Cloth Fluttering or Torch.flac",
+  "item": "Red_Library_Foley_Props_5",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "544a7e7f360bff33fbd0dd2d64561f98f219f167",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_5/R27-32-Heavy%20Cloth%20Fluttering%20or%20Torch.flac"
+ },
+ "foghorn": {
+  "file": "G37-06-Fog Horn.flac",
+  "item": "GOLD_TAPE_37_Horns",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "a904ed15bf8903975dc0607f7dd7f67aead62547",
+  "url": "https://archive.org/download/GOLD_TAPE_37_Horns/G37-06-Fog%20Horn.flac"
+ },
+ "furnace": {
+  "file": "R09-60-Furnace Flame.flac",
+  "item": "Red_Library_Fire",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "8ad75da7947fe1a24b605bc400ae6db248fa8973",
+  "url": "https://archive.org/download/Red_Library_Fire/R09-60-Furnace%20Flame.flac"
+ },
+ "gull_far": {
+  "file": "G21-01-Seagull Chatter.flac",
+  "item": "GOLD_TAPE_21_Birds",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "2cd92e44748d61f9fc1913f2eb3dd43556fa311e",
+  "url": "https://archive.org/download/GOLD_TAPE_21_Birds/G21-01-Seagull%20Chatter.flac"
+ },
+ "gull_near": {
+  "file": "R01-71-Close up Seagull.flac",
+  "item": "Red_Library_Animals_Birds",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "d814690fcb3f58bfc1ca5deecd130f8878cf8bc3",
+  "url": "https://archive.org/download/Red_Library_Animals_Birds/R01-71-Close%20up%20Seagull.flac"
+ },
+ "lamphum": {
+  "file": "R21-41-Electric Light Hum.flac",
+  "item": "Red_Library_Sci-Fi",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "a0c26902580b7c1fa84c41bb020a4c8155c2295a",
+  "url": "https://archive.org/download/Red_Library_Sci-Fi/R21-41-Electric%20Light%20Hum.flac"
+ },
+ "motor": {
+  "file": "G40-09-Quiet Motor.flac",
+  "item": "GOLD_TAPE_40_Motors",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "ac20be14612ac9b4a891751d382e24ab323daf2d",
+  "url": "https://archive.org/download/GOLD_TAPE_40_Motors/G40-09-Quiet%20Motor.flac"
+ },
+ "paper": {
+  "file": "R17-42-Paper Rattling.flac",
+  "item": "Red_Library_Foley_Props_2",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "5fcf455ae7fc8cfcd47dd29b1d0699a5b0335aef",
+  "url": "https://archive.org/download/Red_Library_Foley_Props_2/R17-42-Paper%20Rattling.flac"
+ },
+ "rattle": {
+  "file": "R16-43-Metal Rattling and Dragging.flac",
+  "item": "Red_Library_Metal",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "40a56576fcd15d908241a0357559d727145a9ef1",
+  "url": "https://archive.org/download/Red_Library_Metal/R16-43-Metal%20Rattling%20and%20Dragging.flac"
+ },
+ "roll": {
+  "file": "G24-08-Rolls on Wooden or Dirt Floor.flac",
+  "item": "GOLD_TAPE_24_Body_Falls",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "59297d18389f2f4c2dfb246ee60804735c1a8fab",
+  "url": "https://archive.org/download/GOLD_TAPE_24_Body_Falls/G24-08-Rolls%20on%20Wooden%20or%20Dirt%20Floor.flac"
+ },
+ "shiphorn": {
+  "file": "G37-08-Ship Horn.flac",
+  "item": "GOLD_TAPE_37_Horns",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "71397f0601e0c30349e6e1efdbefe432a74cfa63",
+  "url": "https://archive.org/download/GOLD_TAPE_37_Horns/G37-08-Ship%20Horn.flac"
+ },
+ "sleeper": {
+  "file": "R15-52-Man Breathing In and Out.flac",
+  "item": "Red_Library_Voices_Men_1",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "eb351b20417063ba0927b6ff0fd3bb17cd7208b9",
+  "url": "https://archive.org/download/Red_Library_Voices_Men_1/R15-52-Man%20Breathing%20In%20and%20Out.flac"
+ },
+ "splosh": {
+  "file": "G54-01-Water Splash and Splosh.flac",
+  "item": "GOLD_TAPE_53_54_Water",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "7bf2300514bae23a7d99bac13863cd70e6a792d0",
+  "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G54-01-Water%20Splash%20and%20Splosh.flac"
+ },
+ "steam": {
+  "file": "G39-23-Steam Hiss.flac",
+  "item": "GOLD_TAPE_39_Miscellaneous",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "9f56fd625c1484916ca0f6b34c43f2fc820dd1c0",
+  "url": "https://archive.org/download/GOLD_TAPE_39_Miscellaneous/G39-23-Steam%20Hiss.flac"
+ },
+ "steam2": {
+  "file": "R17-34-Close Steam.flac",
+  "item": "Red_Library_Air_Industry",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "bf50b0ba218a872d85acfbc5db9a04c48fb6dd6b",
+  "url": "https://archive.org/download/Red_Library_Air_Industry/R17-34-Close%20Steam.flac"
+ },
+ "thunder_a": {
+  "file": "R30-28-Classic Thunder Clap.flac",
+  "item": "Red_Library_Nature_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "06f9706f0a517a713e9e0b21caa7c06ffe60447e",
+  "url": "https://archive.org/download/Red_Library_Nature_Rain/R30-28-Classic%20Thunder%20Clap.flac"
+ },
+ "thunder_b": {
+  "file": "R30-30-Classic Thunder Clap.flac",
+  "item": "Red_Library_Nature_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "44e939f2342d100e4793550b140b9172c2a788de",
+  "url": "https://archive.org/download/Red_Library_Nature_Rain/R30-30-Classic%20Thunder%20Clap.flac"
+ },
+ "thunder_c": {
+  "file": "G46-11-Rolling Thunder.flac",
+  "item": "GOLD_TAPE_46_Thunderstorm_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "7d752ba7eea586606e25ebd6982cf739415d3e3d",
+  "url": "https://archive.org/download/GOLD_TAPE_46_Thunderstorm_Rain/G46-11-Rolling%20Thunder.flac"
+ },
+ "thunder_d": {
+  "file": "THUNDER/THUN_Thunder; long distant rolling sound_CS_USC.flac",
+  "item": "SSE_Library_WEATHER",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "b974bd0179ae82f99e2b216193acad63ee59bc12",
+  "url": "https://archive.org/download/SSE_Library_WEATHER/THUNDER/THUN_Thunder%3B%20long%20distant%20rolling%20sound_CS_USC.flac"
+ },
+ "thunder_e": {
+  "file": "G46-10-Thunderclap and Roll.flac",
+  "item": "GOLD_TAPE_46_Thunderstorm_Rain",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "d4d90164197a1ce408dac135ca3aa9db31efe167",
+  "url": "https://archive.org/download/GOLD_TAPE_46_Thunderstorm_Rain/G46-10-Thunderclap%20and%20Roll.flac"
+ },
+ "torch": {
+  "file": "R27-33-Torch Pulled Back and Forth.flac",
+  "item": "Red_Library_Fire",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "0bb6f1998a7ed843f71d9ced618a894ffe569a9a",
+  "url": "https://archive.org/download/Red_Library_Fire/R27-33-Torch%20Pulled%20Back%20and%20Forth.flac"
+ },
+ "waves": {
+  "file": "G53-05-Heavy Wave Hits.flac",
+  "item": "GOLD_TAPE_53_54_Water",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sha1": "80fbd302087a484f7b163e9da518fa60aa8a1c1e",
+  "url": "https://archive.org/download/GOLD_TAPE_53_54_Water/G53-05-Heavy%20Wave%20Hits.flac"
+ }
+}

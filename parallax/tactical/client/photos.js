@@ -148,12 +148,13 @@ export function createPhotos(storage = globalThis.localStorage) {
 export const CREDITS = `Textures and models: Poly Haven (CC0). Textures include hessian by colormass and Rico Cilliers, shutter by Amal Kumar.
 Props by Jorge Camacho, James Ray Cock, Jurita Burger, Hank Kaamura, MP, Amal Kumar, Kirill Sannikov, Maximilian Schuster, Kuutti Siitonen.
 Movement: The 100STYLE Dataset, Ian Mason (CC BY 4.0), cut and retargeted.
-People: Microsoft Rocketbox avatar library and animations, copyright Microsoft Corporation (MIT). Some motion from mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Basis Universal transcoder, Binomial LLC (Apache 2.0), changed for this project.
+People: Microsoft Rocketbox avatar library and animations, copyright Microsoft Corporation (MIT). Some motion from mocap.cs.cmu.edu (database created with funding from NSF EIA-0196217; BVH conversion by B. Hahne, via github.com/una-dinosauria/cmu-mocap). Basis Universal transcoder, Binomial LLC (Apache 2.0), changed for this project.
 Ambience and footsteps: USC Cinema / Sunset Editorial effects library (CC0, archive.org). Gutter by aldor (Wikimedia Commons, public domain).
 Rain: Duane Null, Piotrek Zyla, maciej janasik (radio aporee, Public Domain Mark).
 Music: original score on VSCO 2 CE and VCSL (CC0) and University of Iowa MIS samples.
-Voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited.
-Hand tracking: MediaPipe (Apache 2.0), runs on this computer.`
+Sung notes: voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited.
+Spoken voices: synthetic and invented, no real person recorded or imitated. Made with Qwen3-TTS 1.7B VoiceDesign and Base (huggingface.co/Qwen, Apache 2.0).
+Hand tracking: MediaPipe (Apache 2.0), runs on this computer. Throws and open hands: trained on the IPN Hand dataset by Benitez-Garcia, Olivares-Mercado, Sanchez-Perez and Yanai (CC BY 4.0), and on our own rendered hands.`
 
 // The sheet as one canvas: what is shown is exactly what is saved.
 async function compose(photos) {
@@ -190,7 +191,7 @@ async function showSheet(photos) {
   const panel = document.createElement('div')
   panel.id = 'night-photos'
   panel.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:14px;padding:3vh 2vw;background:#060607;overflow:auto'
-  sheet.style.cssText = 'max-width:min(96vw,1100px);max-height:56vh;object-fit:contain'
+  sheet.style.cssText = 'max-width:min(96vw,1100px);max-height:52vh;object-fit:contain'
   sheet.setAttribute('role', 'img')
   sheet.setAttribute('aria-label', 'Photographs from your night: ' + photos.map(p => p.label).join(', '))
   const row = document.createElement('div')
@@ -207,7 +208,7 @@ async function showSheet(photos) {
   button('Save picture', () => sheet.toBlob(blob => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'blackout-my-night.jpg'
+    a.download = 'carry-it-home.jpg'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }, 'image/jpeg', .92))

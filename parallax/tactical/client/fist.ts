@@ -84,6 +84,10 @@ export const FIST = {
   holdLost: 400, returnDist: 2.5, sizeJump: .4, wristJump: 2, continuity: 110,
   // a charged fist survives motion blur this long, and may come back further off
   holdArmed: 1000, returnArmed: 3.5, holdProof: 150,  // only a fist held this long (ms) earns it
+  // A hand that turns up while the other is there is believed on its third sighting, or on its second if the third
+  // would come later than sureMs (a slow camera). Until then it is not shown, and one miss at most is forgiven; for
+  // youngMs after that it is not held through a loss. A flicker is so never a second hand.
+  sureSeen: 3, sureMs: 150, sureGap: 50, youngMs: 300,
   // things that are not the player's hand: their own face (below), a speck beside a real one, a shape that never moves
   // The head, from the body (frame.body): this far round the nose, in shoulder widths. Something there, no bigger
   // than headBig of that, without spread fingers, is a hand only if one walked there, in steps of headStep hand sizes.
@@ -287,6 +291,8 @@ function createTrack(side: Side, cfg: FistConfig) {
     shield: false,
     /** Seen somewhere a face could not be, or with its fingers spread: it may go in front of the face. */
     came: false,
+    /** Turned up while the other hand was there: when, how often seen since, and whether it is believed yet. */
+    second: false, first: 0, sightings: 0, sure: true,
   }
 }
 type Track = ReturnType<typeof createTrack>
@@ -602,6 +608,14 @@ export function createFistDetector(options: FistOptions = {}) {
     if (Math.abs(off) < cfg.leanStill) neutral += (x - neutral) * (1 - Math.exp(-dt / cfg.leanDrift))
   }
 
+  /** A track for a hand that just turned up. */
+  function born(side: Side) {
+    const track = createTrack(side, cfg)
+    track.second = !!tracks[side === 'left' ? 'right' : 'left']
+    track.sure = !track.second
+    return track
+  }
+
   /** Feed one camera frame. Returns the events it caused. */
   function push(frame: Frame): LightEvent[] {
     out = []
@@ -764,7 +778,7 @@ export function createFistDetector(options: FistOptions = {}) {
       const other: Side = home === 'left' ? 'right' : 'left'
       const side = free(home) ? home : free(other) ? other : null
       if (!side) return
-      tracks[side] = createTrack(side, cfg)
+      tracks[side] = born(side)
       matched.set(side, s)
     })
 
@@ -784,13 +798,18 @@ export function createFistDetector(options: FistOptions = {}) {
       const home: Side = 1 - g.x / aspect < .5 ? 'left' : 'right', away: Side = home === 'left' ? 'right' : 'left'
       const side = !tracks[home] ? home : !tracks[away] ? away : null
       if (!side) continue
-      tracks[side] = createTrack(side, cfg)
+      tracks[side] = born(side)
       matched.set(side, guess(g.x, g.y, g.S, g.open > g.fist ? th.open + .3 : th.closed - .25))
     }
 
     if (matched.size || all.length) lastHand = t
     for (const [side, s] of matched) {
       const track = tracks[side]!, a = track.anchor
+      if (!track.sure) {
+        const gap = track.sightings ? t - track.t : 0
+        if (!track.sightings++) track.first = t
+        track.sure = track.sightings >= cfg.sureSeen || track.sightings >= 2 && t - track.first + gap >= cfg.sureMs
+      }
       // small and motionless for a second (a shape on a chin, a picture on a wall) is not a hand
       if (a.t < 0 || s.S >= cfg.stillSize || Math.hypot(s.palm.x - a.x, s.palm.y - a.y) > cfg.stillMove) {
         track.anchor = { x: s.palm.x, y: s.palm.y, t }
@@ -802,14 +821,25 @@ export function createFistDetector(options: FistOptions = {}) {
         track.t = t
         continue
       }
-      lastSeen[side] = { t, wrist: s.wrist, S: s.S }
+      if (track.sure) lastSeen[side] = { t, wrist: s.wrist, S: s.S }
       if (face && plain(s.palm, s.S, s.o >= th.open)) track.came = true
       update(track, s, aspect, t)
     }
 
+    // a second hand that was only a flicker goes without ever having been one
+    for (const side of ['left', 'right'] as const) {
+      const track = tracks[side]
+      if (!track?.second || matched.has(side)) continue
+      if (!track.sure ? t - track.t > cfg.sureGap : track.t - track.first < cfg.youngMs && t - track.t > cfg.continuity) {
+        if (track.shield) out.push({ type: 'shield', hand: side, on: false, aim: blockAim, t })
+        fizzle(track, t)
+        tracks[side] = null
+      }
+    }
+
     // whatever they were called when they appeared, of two hands the one on the player's left is the left one
     const a = tracks.left, b = tracks.right
-    if (a?.seen && b?.seen && t - a.t <= cfg.lockGap && t - b.t <= cfg.lockGap && (b.seen.palm.x - a.seen.palm.x) / aspect > cfg.crossed) {
+    if (a?.seen && b?.seen && a.sure && b.sure && t - a.t <= cfg.lockGap && t - b.t <= cfg.lockGap && (b.seen.palm.x - a.seen.palm.x) / aspect > cfg.crossed) {
       a.side = 'right'
       b.side = 'left'
       tracks = { left: b, right: a }
@@ -825,7 +855,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const th = thresholds()
     const hand = (side: Side): Hand => {
       const track = tracks[side]
-      if (!track?.seen || track.still || now - track.t > holdFor(track)) return idleHand()
+      if (!track?.seen || !track.sure || track.still || now - track.t > holdFor(track)) return idleHand()
       // a shape only the net sees is not drawn as a hand until it has made a fist that counts
       if (track.seen.blind && track.armedAt < 0 && track.t - track.realAt > cfg.holdLost) return idleHand()
       // held through a gap: the hand stays where it last was rather than dropping away
@@ -852,7 +882,7 @@ export function createFistDetector(options: FistOptions = {}) {
     const gathering = (): Gathering | null => {
       let most: Gathering | null = null
       for (const track of [tracks.left, tracks.right]) {
-        if (!track || track.lockFrom < 0 || now - track.t > cfg.lockGap) continue
+        if (!track?.sure || track.lockFrom < 0 || now - track.t > cfg.lockGap) continue
         const k = clamp((now - track.lockFrom) / track.wait, 0, 1)
         if (k > 0 && (!most || k > most.k)) most = { hand: track.side, k, target: track.lockOn! }
       }

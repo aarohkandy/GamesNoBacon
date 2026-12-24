@@ -9,6 +9,7 @@ import { extensions } from '../shared/extensions.js'
 import { PLACES } from './places.js'
 import { MOODS } from './blackout-moods.js'
 import { ART, at as stopAt } from './places-art/index.js'
+import { tonesFor } from './tones.js'
 
 // Old sodium, not orange paint: linear green stays above .5 and blue above .2.
 const SODIUM = 0xffc084, DIM = 0xffbd7e
@@ -223,6 +224,7 @@ export function setLampMask(mask) {
     const next = mask?.stops ? mask.id : null
     if (next !== lampState.place) lampState.stop = stopAt.stop = 0
     lampState.place = next
+    tonesFor(next)
     lastMask = mask
   }
   lampState.dark = false

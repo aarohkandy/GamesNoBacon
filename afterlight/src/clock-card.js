@@ -6,6 +6,7 @@ const LEAST = 1200, IN = 300, OUT = 500, RADIO = 1500
 
 let up = 0
 const eaten = new Set() // keys that went down on a card: their repeats are the card's as well
+let skip = null // what Space, Enter or a press on the card does, where it does anything
 
 // Registered as the module loads, ahead of the game's own listeners: a press on a card does nothing,
 // now or later. Release events pass, so a key held from before the card is still let go.
@@ -17,6 +18,7 @@ function swallow(event) {
   } else if (!up) return
   event.preventDefault()
   event.stopImmediatePropagation()
+  if (event.type === 'keydown' ? /^(Space|Enter)$/.test(event.code) && !event.repeat : event.type === 'pointerdown' && !event.button) skip?.()
 }
 if (typeof window !== 'undefined') {
   for (const type of ['keydown', 'pointerdown', 'click']) window.addEventListener(type, swallow, true)
@@ -32,6 +34,9 @@ export function timeLeft(time, place = '') {
 
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
+/** The line over an ending's title: where and when that ending is, not where its route began. */
+export const endingEyebrow = node => `${node.place} &nbsp; \u00b7 &nbsp; ${node.time}`
+
 /**
  * Show the card for a change of place. It stands at least 1.2 s and then until `until` is done, however long,
  * since there is only black behind it; if `until` fails it goes and the console says why. The call returns when
@@ -41,11 +46,12 @@ const wait = ms => new Promise(done => setTimeout(done, ms))
  * If the place is not ready after 1.5 s the harbour radio speaks over the card (clock-radio.js), but only from the
  * scene 'recording' on in the story (`order`, the scene ids in story order; `scene`, this card's scene). Before
  * that the card is the time and the place only. The call does not wait for the radio, radioQuiet() does.
- * @param {{time:string, place:string, scene?:string, order?:string[], did?:string[], visited?:string[],
+ * With `most` (ms) it is off the screen by then, ready or not; `press` is what a press on it does, and it goes.
+ * @param {{most?:number, press?:() => void, time:string, place:string, scene?:string, order?:string[], did?:string[], visited?:string[],
  *   radio?:{context:AudioContext, level:number, onStart?:() => void, onEnd?:() => void},
  *   until?:Promise<unknown>|(() => unknown)}} options
  */
-export async function clockCard({time, place, scene, order = [], did = [], visited = [], radio, until}) {
+export async function clockCard({time, place, scene, order = [], did = [], visited = [], radio, until, most, press}) {
   const card = document.createElement('div')
   card.className = 'clock-card'
   card.setAttribute('role', 'status')
@@ -66,8 +72,14 @@ export async function clockCard({time, place, scene, order = [], did = [], visit
     words = under('cc-radio', line.words)
     words.prepend(Object.assign(document.createElement('b'), {textContent:`Harbour radio \u00b7 ${line.who}`}))
   }
+  // the fade at `most` is the stylesheet's too: a build can hold the page's timers past it
+  if (most) { card.classList.add('cc-most'); card.style.setProperty('--most', most - OUT + 'ms') }
   ;(document.querySelector('#game') || document.body).append(card)
   up += 1
+  let leave
+  const left = new Promise(done => { leave = done })
+  const mine = press && (() => { leave(); press() })
+  if (mine) skip = mine
   try {
     const begun = performance.now()
     // the take is fetched and set on the audio clock before the building starts, since that may stall the page
@@ -80,36 +92,77 @@ export async function clockCard({time, place, scene, order = [], did = [], visit
       if (performance.now() - begun < RADIO && sent?.cancel()) words.remove()
       else sent?.heard()
     })
-    await Promise.all([wait(LEAST), ready])
+    const stood = Promise.all([wait(LEAST), ready])
+    await Promise.race([stood, left, ...most ? [wait(most - OUT)] : []])
     card.classList.add('cc-out')
     await wait(OUT)
   } finally {
+    if (mine && skip === mine) skip = null
     card.remove()
     up -= 1
   }
 }
 
-// A new story opens on her face: who she is and what she carries, in one line. The picture is a still the game
-// rendered of her (fetched with the page, so it is there at once); the lane is built behind it.
-const FACE = new URL('../assets/art/mara-opening.jpg', import.meta.url).href, READ = 4500
-export const OPENING = 'Mara Venn, night courier, carries a dead woman\u2019s last ninety seconds to her husband.'
-if (typeof Image !== 'undefined') new Image().src = FACE
+// A new story opens as the start of the film: five stills the game rendered (South Quay, her lantern, what is in it,
+// the tower, then the first walk's own opening frame), one sentence each, over the harbour's rain. The stylesheet's
+// delays alone chain them, so they go on while the lane is built and the page stands still; no timer moves a picture.
+export const OPENING = [
+  ['harbour', 'One in the morning, in a harbour city where the water keeps rising.'],
+  ['lantern', 'This lantern holds a dead woman\u2019s last ninety seconds, for her husband.'],
+  ['kitchen', 'Inside is what she remembered: her own kitchen, on a bright day.'],
+  ['tower', 'The tower clock is counting down. At two, the sea wall breaks.'],
+  ['walk', 'You are Mara Venn, a night courier. Take the lantern to her husband.'],
+]
+const STEP = 5000, HOLD = 2900 // STEP is the stylesheet's too; a sentence comes .4 s in and then stands 2.5 s
+const STILL = name => new URL(`../assets/art/open-${name}.webp`, import.meta.url).href
+// fetched and decoded with the title, so that they are there while nothing else can be
+const PICTURES = typeof Image === 'undefined' ? [] : OPENING.map(([name]) => Object.assign(new Image(), {src:STILL(name)}))
+const frame = () => new Promise(done => requestAnimationFrame(done))
 
-/** Stands until the line can be read and `until()` is done; `until` is called once the screen is covered. */
+/** Stands until `until()` is done, its frame is drawn and the sentence up has stood 2.5 s. Space or a press goes on. */
 export async function openingCard(until) {
   const card = document.createElement('div')
   card.className = 'clock-card cc-face'
   card.setAttribute('role', 'status')
-  card.append(Object.assign(document.createElement('img'), {src:FACE, alt:''}),
-    Object.assign(document.createElement('p'), {textContent:OPENING}))
+  OPENING.forEach(([name, words], i) => {
+    const shot = card.appendChild(document.createElement('figure'))
+    shot.className = 'op-' + name
+    shot.style.setProperty('--i', i)
+    // the picture's own band: it is pushed and rained on inside it, never out over the black bars
+    const band = Object.assign(document.createElement('div'), {className:'cc-band'})
+    band.append(Object.assign(document.createElement('img'), {src:STILL(name), alt:''}))
+    shot.append(band, Object.assign(document.createElement('figcaption'), {textContent:words}))
+  })
   ;(document.querySelector('#game') || document.body).append(card)
   up += 1
+  // how far the film has run, by the clock its animations go by
+  const film = card.animate([], {duration:1e9})
+  const at = () => Number(film.currentTime ?? 0)
+  const shown = () => Math.min(OPENING.length - 1, Math.floor(at() / STEP))
+  let ready = false, gone = false, nudge = () => {}
+  skip = () => {
+    if (ready) gone = true // the next picture is the game
+    else if (shown() < OPENING.length - 1) {
+      const on = (shown() + 1) * STEP - at()
+      for (const run of card.getAnimations({subtree:true})) run.currentTime = Number(run.currentTime ?? 0) + on
+    }
+    nudge()
+  }
   try {
-    await wait(IN + 60)
-    await Promise.all([wait(READ), Promise.resolve(until()).catch(error => console.warn('Afterlight opening', error))])
+    // painted before the building starts, since that may stall the page
+    await Promise.all([wait(IN + 60), Promise.race([Promise.all(PICTURES.map(picture => picture.decode())), wait(1000)]).catch(() => {})])
+    try {
+      await until()
+      for (let i = 0; i < 3; i++) await Promise.race([frame(), wait(1000)]) // its first picture is drawn under the card
+    } catch (error) { console.warn('Afterlight opening', error) }
+    ready = true
+    for (let short; !gone && (short = HOLD - (at() - shown() * STEP)) > 0;) {
+      await Promise.race([wait(short), new Promise(done => { nudge = done })])
+    }
     card.classList.add('cc-out')
     await wait(OUT)
   } finally {
+    skip = null
     card.remove()
     up -= 1
   }

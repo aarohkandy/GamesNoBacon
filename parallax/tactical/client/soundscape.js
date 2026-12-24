@@ -14,6 +14,23 @@ const POWER = { spark: .25, lance: .6, full: 1 }
 const DISTRICT = { 'needle-lane': 'works', 'north-quay': 'works', concourse: 'ward', 'relay-club': 'ward', turbine: 'aphelion', 'flight-deck': 'sleep', 'port-meridian': 'port' }
 const CLOSE = 9 // metres: from here the fight layer joins
 const SURFACE = { stripped: 'water', visor: 'boot', line: 'boot' } // the bare wet slap is found by ear
+// What a place sounds like when the music pauses: recordings only, about -43 dBFS together, rain only where it rains.
+// HEARD is one sound at a time, far or near: [sprite, seconds apart at least, at most, how]. `lamp` is the great lamp.
+const STREET = { rain_open: .045, gutter: .022 }
+const BEDS = {
+  'needle-lane': { furnace: .07, wind_gust: .09, wind_howl: .13 },
+  concourse: { wind_howl: .2, water_lap: .13 },
+  turbine: { furnace: .08, motor: .025, wind_howl: .13 },
+  'port-meridian': { water_lap: .2, water_hull: .09, wind_howl: .12 },
+  lamp: { water_lap: .14 }
+}
+const HEARD = {
+  'needle-lane': [['flags', 7, 15, { gain: .4, distance: 6 }]],
+  turbine: [['steam', 8, 17, { gain: .35, distance: 10 }], ['shudder', 16, 30, { gain: .3, distance: 10 }]],
+  'port-meridian': [['creak', 4, 9, { gain: .8, distance: 5, rate: .85 }], // the mooring ropes
+    ['foghorn', 18, 30, { gain: 1.1, distance: 45 }], ['wave', 11, 20, { gain: .5, distance: 20 }]]
+}
+const BED_NAMES = new Set([STREET, ...Object.values(BEDS)].flatMap(Object.keys))
 const warn = error => console.warn('Parallax music or ambience unavailable.', error)
 const between = (a, b) => a + Math.random() * (b - a)
 
@@ -22,6 +39,7 @@ export function createSoundscape() {
   let people = new WeakMap(), fought = 0, threatened = 0, charging = false, gaveAt = 0, given = false, music = null
   const sliders = { ambience: 1, music: 1, voices: 1, effects: 1 }
   let hull = null, dripIn = 0, groanIn = 8 // the ship's own water and steel
+  let placed = null, far = null, due = [] // the place whose beds are on, its own stray sounds, and when each is next
   let speech = null, pause = null, under = null, banding = false, spokenUntil = 0, quietFrom = 0 // the ways the music gets out of the way
 
   const level = () => document.hidden ? 0 : volume
@@ -94,7 +112,7 @@ export function createSoundscape() {
     music?.gain.setTargetAtTime(musicLevel(), ctx.currentTime, .05)
     space?.level('ambience', .7 * sliders.ambience)
     space?.level('effects', sliders.effects)
-    hull?.gain.setTargetAtTime(.7 * sliders.ambience, ctx.currentTime, .05)
+    for (const bus of [hull, far]) bus?.gain.setTargetAtTime(.7 * sliders.ambience, ctx.currentTime, .05)
   }
   function setMix(next) {
     for (const key in sliders) if (Number.isFinite(next?.[key])) sliders[key] = Math.max(0, Math.min(1, next[key]))
@@ -105,7 +123,8 @@ export function createSoundscape() {
   function clear() {
     space?.dispose()
     hull?.disconnect() // cuts a groan still ringing
-    space = hull = null
+    far?.disconnect()
+    space = hull = far = placed = null
     groanIn = 8
     people = new WeakMap()
     fought = threatened = 0
@@ -124,15 +143,12 @@ export function createSoundscape() {
       walls: (from, to) => visible(from[0], from[2], to[0], to[2], from[1], 1.2) ? 0 : 1
     })
     if (ship && !hull) (hull = ctx.createGain()).connect(mix)
+    if (!far) (far = ctx.createGain()).connect(mix)
+    placed = null // update() sets this place's beds
     levels()
     // The ship keeps sound.js's dry hull; the street gets the rain bed in place of sound.js's.
     if (ship) space.room('open')
-    else {
-      space.scene('blackout')
-      // A quiet street: a little rain far off and the gutter, no wash of noise under everything.
-      space.bed('rain_open', .045)
-      space.bed('gutter', .022)
-    }
+    else space.scene('blackout')
     space.load('blackout').catch(warn)
   }
 
@@ -175,10 +191,25 @@ export function createSoundscape() {
     }
   }
 
+  function surround(id, dt) {
+    if (id !== placed) {
+      placed = id
+      const beds = BEDS[id] ?? (ship ? {} : STREET)
+      for (const name of BED_NAMES) space.bed(name, beds[name] ?? 0).catch(warn)
+      due = (HEARD[id] ?? []).map(([, least]) => between(2, least))
+    }
+    for (const [i, [name, least, most, how]] of (HEARD[id] ?? []).entries()) {
+      if ((due[i] -= dt) > 0) continue
+      due[i] = between(least, most)
+      space.play(name, { ...how, pan: between(-.6, .6), dest: far, reverb: 0 }).catch(warn)
+    }
+  }
+
   function update(camera, dt, crew, state, light) {
     if (!space) return
     space.listener(camera)
     if (ship) aboard(camera, dt)
+    surround(state.phase.startsWith('lamp') ? 'lamp' : state.id, dt)
     for (const m of crew.members?.() || []) {
       let body = people.get(m)
       if (!body) people.set(m, body = space.person({ surface: ship ? 'metal' : SURFACE[m.look] ?? 'stone', wet: ship ? 0 : .4 }))

@@ -118,7 +118,7 @@ const STYLE = `
 /* The card is about 2:3 and the words below it take about 250 px: a low window gets a smaller card, so nothing is cut. */
 #first-start.fs-cards { --fs-card-w: min(94vw, 110vh, (100vh - 250px) * 1.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; background: radial-gradient(ellipse at 50% 35%, #241a12, #080605 75%) }
 #first-start.fs-cards .fs-card { width: var(--fs-card-w); display: flex; justify-content: center; animation: fs-card .7s ease-out }
-#first-start.fs-cards .fs-words { position: static; width: var(--fs-card-w) }
+#first-start.fs-cards .fs-words { position: static; width: max(var(--fs-card-w), min(94vw, 660px)) }
 #first-start.fs-cards h1 { display: none }
 #first-start.fs-cards .fs-line { margin: 4px 0 10px; font-size: 14px }
 #first-start.fs-cards ol { grid-template-columns: repeat(5, 1fr); grid-auto-flow: row; margin: 8px 0 12px; font-size: 12px }

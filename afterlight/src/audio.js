@@ -186,6 +186,7 @@ export class Soundscape {
           this.space = createSpace(ctx, this.#rain);
           this.#spaceLevels();
           this.space.scene(this.#place);
+          this.#loadFloor();
         } catch (error) {
           console.warn('Afterlight could not start the ambience.', error);
         }
@@ -199,7 +200,6 @@ export class Soundscape {
         this.#echo.connect(shade).connect(wet).connect(this.#master);
         this.#loadField();
         this.#loadEffects();
-        this.#loadFloor();
         this.#changeScore();
         if (this.#speed !== null) this.#loadVoyage();
       }

@@ -6,8 +6,10 @@
 import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { setLampMask } from '../blackout-light.js'
+import { SHEETS } from '../places-art/needle-lane.js'
 
-export const at = { place: 'needle-lane', stop: 1 }
+// (the wet sheets, plays/sheets.js, stand here while they are on)
+export const at = SHEETS ? [] : { place: 'needle-lane', stop: 1 }
 
 const A = [-10, -14], B = [-12.7, -11.5], C = [-11.8, -13.8], CHILD = [-11, -12.4]
 // each wave comes a moment after the one before is down

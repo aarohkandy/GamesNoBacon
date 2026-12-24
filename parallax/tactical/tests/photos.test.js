@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPhotos, mostlyBlack, exposure } from '../client/photos.js'
+import { createPhotos, mostlyBlack, exposure, CREDITS } from '../client/photos.js'
 
 const picture = lit => Uint8ClampedArray.from({ length: 400 }, (_, i) => i < lit * 4 ? 200 : 3)
 
@@ -54,4 +54,8 @@ test('one picture for each place: the weightiest, and old doubles are thinned', 
   assert.equal(photos.wants(3, 'Quay'), false)
   assert.equal(photos.wants(10, 'Quay'), true)
   assert.equal(photos.wants(1, 'Square'), true)
+})
+
+test('the in-game credits name what ATTRIBUTION.md names with a licence', () => {
+  for (const name of ['IPN Hand', 'CC BY 4.0', 'Rocketbox', 'mocap.cs.cmu.edu', 'Qwen3-TTS', 'Apache 2.0']) assert.ok(CREDITS.includes(name), name)
 })

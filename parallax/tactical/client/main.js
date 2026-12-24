@@ -196,7 +196,7 @@ async function startStory(opts) {
       // The ending's set stays up, still, behind the photographs: the town coming back there would build
       // itself again for nobody to see. Then the page starts afresh at the title.
       onDone: closed => {
-        story.paused = true
+        story.paused = story.over = true // over: Escape and blur leave the credits alone
         Promise.resolve(closed).then(() => { story = null; goHome(true) })
       }
     })
@@ -289,7 +289,7 @@ async function cameraSource(onMouse) {
 }
 
 function pauseStory(paused, note = '') {
-  if (!story || story.paused === paused) return
+  if (!story || story.over || story.paused === paused) return
   story.paused = paused
   if (!paused) story.source.reset?.()
   sound.setVolume(paused ? 0 : ui.settings.volume)

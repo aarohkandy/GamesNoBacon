@@ -30,7 +30,7 @@
     <symbol id="i-ember" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1 2 18l10-6 10 6zM4 21l8-6 8 6h-5l-3-2-3 2z"/></symbol>
     <symbol id="i-tide" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 5h7l4 4 4-4h7L12 15zM2 13l10 5 10-5-10 10z"/></symbol>
   </svg>
-  <canvas id="game" aria-label="Parallax tactical arena"></canvas>
+  <canvas id="game" aria-label="Parallax"></canvas>
   <img id="title-still" src="/title.jpg" alt="">
   <main id="menu" class="surface">
     <section id="lobby">
@@ -247,7 +247,7 @@
     </div>
     <label for="quality" class="label">Graphics quality</label>
     <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-    <div class="adjust"><div class="row"><label for="sensitivity" class="label">Mouse sensitivity, five against five</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
+    <div class="adjust" id="sensitivity-row" hidden><div class="row"><label for="sensitivity" class="label">Mouse sensitivity</label><output for="sensitivity" id="sensitivity-text"></output></div><input id="sensitivity" type="range" min=".2" max="2.5" step=".05"></div>
     <p class="credit">Voices cut from VocalSet by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), edited. Motion: The 100STYLE Dataset by Ian Mason (CC BY 4.0), retargeted, trimmed and looped.</p>
     <button class="primary" data-close><span>Done</span></button>
   </dialog>

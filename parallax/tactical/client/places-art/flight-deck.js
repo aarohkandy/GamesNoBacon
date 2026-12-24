@@ -23,7 +23,7 @@ export const mood = {
 
 // The hammocks. at = the lowest point of the bed; head = the way the head lies; lamp = where theirs stands.
 // face = which side the head is turned to (+1/-1); arm = the hand left hanging (-1/+1); who = a body from the cast.
-/** @type {{ at: number[], head: number[], blanket: number, band: number, lamp?: number[], who?: string, face?: number, arm?: number, child?: boolean, cap?: boolean, boots?: boolean }[]} */
+/** @type {{ at: number[], head: number[], blanket: number, band: number, lamp?: number[], who?: string, face?: number, arm?: number, child?: boolean, cap?: boolean, boots?: boolean, front?: boolean }[]} */
 export const BEDS = [
   // the first stop: beside the deckhouse, the shadow above them
   { at: [4.66, .86, -3.0], head: [0, 1], lamp: [5.14, .56, -2.45], who: 'townsfolk_1', face: 1, blanket: 0x8a1f1c, band: 0xd0a040 },
@@ -39,6 +39,10 @@ export const BEDS = [
   ...[[1.15, 9.7, 0x8a1f1c, 1], [3.3, 8.3, 0x2f7060, -1], [3.55, 1.5, 0xc08a1c, 1], [5.55, .9, 0x2a4a78, -1], [-1.35, -13.6, 0x8a1f1c, -1], [.6, -15.5, 0xc08a1c, 1]]
     .map(([x, z, blanket, way]) => ({ at: [x, .84, z], head: [0, way], blanket, band: 0xd8c8a0, arm: x > 3 ? way : 0 })),
 ]
+// The two you walk up to have a real sleeper each: a head lolled out of the blanket and a hand over the side.
+// `front` also keeps the hair and arm painted for one turned away, so that the baked hammocks still match.
+Object.assign(BEDS[9], { who: 'oda', face: -1, front: true })
+Object.assign(BEDS[10], { who: 'company_3', face: 1, front: true })
 
 /** What the plays (plays/sleepers.js, plays/stay.js) set and this file shows.
  * lit: lamp burning, by bed. stir: seconds they are still stirring. glint: the unlit lamp that catches the eye.
@@ -356,7 +360,7 @@ export function build({ T, add, rod, rand, group, card }) {
     if (b.who) cover.userData.live = true // takes the sleeper's shape once they load: no bake can fit it
     // A rolled coat under the head.
     paint(laid(heaped(new T.SphereGeometry(1, 22, 16), n*3.7, .17, [.13, .07, .19]).rotateY((n % 3 - 1)*.18), .72, .066).rotateY(yaw).translate(x, y, z), [0x938c7c, 0x848478, 0x9a8c74][n % 3])
-    if (!b.who) {
+    if (!b.who || b.front) {
       // Turned away: only the hair over the edge of the blanket.
       paint(laid(heaped(new T.SphereGeometry(1, 30, 22), n*5.1, .14, [.127, .106, .115], 4), .56, .14).rotateY(yaw).translate(x, y, z), [0x241610, 0x4a3018, 0x6a625c, 0x14100e][n % 4])
       if (b.arm) paint(new T.CapsuleGeometry(.03, .24, 4, 8).rotateZ(.25).translate(.1, .12, (b.arm || 1)*(WIDE + .02)).rotateY(yaw).translate(x, y, z), 0xb08060)
@@ -601,7 +605,8 @@ export function build({ T, add, rod, rand, group, card }) {
     if (bone('Pelvis')) {
       const down = b.child ? .18 : .06
       bone('Pelvis').getWorldPosition(v)
-      root.position.add(w.set(x - b.head[0]*down, y + .15, z - b.head[1]*down).sub(v))
+      // the front two lie over to the side you come from, clear of the stanchion between you and their face
+      root.position.add(w.set(x - b.head[0]*down - (b.front ? .16 : 0), y + .15, z - b.head[1]*down).sub(v))
       root.updateMatrixWorld(true)
       // the blanket takes their real shape
       cradle.updateMatrixWorld(true)
@@ -629,7 +634,8 @@ export function build({ T, add, rod, rand, group, card }) {
         group.add(cap)
       }
     }
-    root.traverse(o => { if (/** @type {any} */ (o).isMesh) o.castShadow = false })
+    // named apart, so they do not move the numbers the bake knows the unnamed meshes by
+    root.traverse(o => { if (/** @type {any} */ (o).isMesh) { o.castShadow = false; if (b.front) o.name = 'front sleeper' } })
     root.updateMatrixWorld(true)
     root.traverse(freeze)
     one.person = { root, position: root.position.clone(), quaternion: root.quaternion.clone(), hips: new T.Vector3(x, y + .15, z), head }

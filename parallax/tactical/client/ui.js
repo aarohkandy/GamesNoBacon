@@ -291,6 +291,7 @@ export function createUI({ onPlay, onBuy, onResume, onLeave, onSettings, onMapCh
     }))
     show('match-form', versus)
     show('match-kicker', versus)
+    show('sensitivity-row', versus) // the story has no mouse look
     show('tagline', !versus)
     document.querySelector('.place').toggleAttribute('hidden', !versus)
     sheet('title-menu')

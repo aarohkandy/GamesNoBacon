@@ -13,7 +13,7 @@ export const ACTS = {
   // the night
   hello: ['Lift your hand so Iri can see you.', 'Move the mouse so Iri can see you.', 'open', 'move'],
   lock: ['Keep your hand still to send light.', 'Click to send your light.', 'rest', 'left click'],
-  atThem: ['Hold your open hand at them to stop them.', 'Click on them to stop them.', 'throw', 'left click'],
+  atThem: ['Hold your palm at scared neighbours to calm them.', 'Click on scared neighbours to calm them.', 'throw', 'left click'],
   protect: ['Show your hand to stop the crowbar.', 'Click the crowbar before it reaches them.', 'throw', 'left click'],
   guard: ['Show your hand to save the lanterns.', 'Click on them to save the lanterns.', 'throw', 'left click'],
   longer: ['Too weak: keep your hand there longer.', 'Too weak: hold the button longer.', 'rest', 'left'],
@@ -46,6 +46,9 @@ export const ACTS = {
   // Port Meridian's gangway, and the line when nobody has pushed for a while
   push: ['Push the gangway down with both palms.', 'Hold both buttons to push the gangway down.', 'push', 'left right'],
   pushHelp: ['Show both palms flat and push them forward.', 'Keep the left and right buttons held down.', 'push', 'left right'],
+  // Needle Lane's wet sheets (plays/sheets.js)
+  sheet: ['Hold your palm out. Blow the sheet aside.', 'Hold the button to blow the sheet aside.', 'palm', 'left'],
+  sheetHelp: ['Keep a flat palm toward the sheet.', 'Keep the left button held down.', 'palm', 'left'],
   catch: ['Reach for her lamp before it breaks.', 'Click her lamp before it breaks.', 'rest', 'left'],
   lamps: ['Hold your hand on each lamp in turn.', 'Hold the button on each lamp in turn.', 'rest', 'left']
 }

@@ -7,6 +7,7 @@ import { retroShader } from './flash.js'
 import { makeLantern } from './lamps.js'
 import { lampLit } from './blackout-light.js'
 import { mapId } from '../shared/arena.js'
+import { stand } from './tones.js'
 
 // Dark worn iron. The thin cold edge is the sky on it: what keeps a black bar readable against a black street.
 function rimmed(material) {
@@ -337,13 +338,14 @@ function street(material) {
     shader.uniforms.coldAt = { value: coldLights }
     shader.uniforms.crewFilm = film
     shader.uniforms.crewNight = nightLook
+    shader.uniforms.crewStand = stand
     // Only the shared cast's skin, hair and cloth shaders say which pixel is what.
     const has = (name, or) => shader.fragmentShader.includes('float ' + name) || shader.fragmentShader.includes(', ' + name + ' = ') ? name : or
     const skin = has('kitSkin', '0.'), hair = has('kitHair', '0.'), eye = has('kitEye', '0.')
     // Cloth over skin, where a mesh says so (`coat`, below): x coat, y scarf, z stockings and boots.
     // (no aDye on a mesh reads as black: Pia's navy coat and red scarf; a foe's coat has its own colour and dull wool)
     shader.vertexShader = 'attribute vec3 aCoat, aDye;\nvarying vec3 vCoat, vDye;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = aCoat; vDye = aDye;')
-    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight;\nvarying vec3 vCoat, vDye;\n' + shader.fragmentShader
+    shader.fragmentShader = 'uniform vec4 coalAt[6], coldAt[4];\nuniform float crewFilm, crewNight, crewStand;\nvarying vec3 vCoat, vDye;\n' + shader.fragmentShader
       .replace('#include <lights_physical_fragment>', `
       if (vCoat.x + vCoat.y + vCoat.z > .5) {
         float fold = .7 + .6 * sqrt(clamp(dot(diffuseColor.rgb, vec3(.3, .6, .1)), 0., 1.));
@@ -380,6 +382,16 @@ function street(material) {
         float rimEdge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
         outgoingLight += rimEdge * smoothstep(-.25, .75, dot(rimN, vec3(-.6, .7, .2))) * (1. - ${hair}) * (fogColor * 1.3 + vec3(.008, .014, .028));
         #endif
+        // In the dark places they stand in a light: a floor under what would be black, shaped by the side turned up
+        // and toward you, and a warm edge on the other side from the sky's. What a lamp already lights is left alone.
+        if (crewStand > 0.) {
+          float shown = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) * crewFilm;
+          float shape = clamp(dot(normal, normalize(vec3(.3, .55, .75))), 0., 1.);
+          float warmEdge = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.5) * smoothstep(-.3, .7, dot(normal, vec3(.8, .5, .1)));
+          vec3 floorLight = (min(diffuseColor.rgb, vec3(.06)) * .7 + vec3(.01, .0085, .0075)) // never more for pale cloth: not chalk
+             * (.3 + .7 * shape) * (1. - smoothstep(0., .2, shown));
+          outgoingLight += crewStand * (floorLight + warmEdge * vec3(.24, .15, .08)) / crewFilm;
+        }
       }
       #include <opaque_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

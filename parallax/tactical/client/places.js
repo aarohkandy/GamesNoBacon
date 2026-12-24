@@ -6,6 +6,7 @@
 // Optional extras the director may use: `card` (title card before the place loads),
 // `choice` (after the last stop: Osei, and light given or not),
 // `calm` on a stop (crew stops by itself after that many seconds and only watches).
+import { SHEETS } from './places-art/needle-lane.js'
 import { GANGWAY } from './places-art/port-meridian.js'
 
 const at = (x, z) => ({ x, z })
@@ -164,6 +165,8 @@ const WAYS = {
   ...(GANGWAY && { 'port-meridian': { stops: [0], stand: at(21.6, 4) } }),
 }
 for (const place of PLACES) place.way = WAYS[place.id]
+// Stops whose walking line is left unsaid: with the wet sheets up (plays/sheets.js) nobody has "pulled his tape off".
+if (SHEETS) PLACES.find(place => place.id === 'needle-lane').quiet = [1]
 
 // Relay Club: Osei takes his helmet off. Light his lamp (give) or the boat's (pass).
 export const OSEI = Object.freeze({

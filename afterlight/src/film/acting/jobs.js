@@ -18,7 +18,6 @@ export const POSES = {
   chest:(api, s, out, t) => set(out, api.at('Spine2', -s * .015, -.07 + Math.sin(t * 1.4) * .008, .168), api.dir(-s * .85, .5, -.1), api.dir(0, 0, -1), .2),
   neck:(api, s, out, t) => set(out, api.at('Neck', s * (.062 + Math.sin(t * 3.1) * .016), -.015 + Math.sin(t * 3.1) * .012, -.072), api.dir(-s * .75, .45, -.2), api.dir(0, -.2, 1), .35),
   eyes:(api, s, out, t) => set(out, api.at('Head', s * .018 + Math.sin(t * 2.4) * .015, .068, .118), api.dir(-s * .9, .42, -.05), api.dir(0, 0, -1), .35),
-  hair:(api, s, out, t, u) => { const k = smooth(u * .8); return set(out, api.at('Head', s * (.07 + .02 * k), .115 - .02 * k, .085 - .15 * k), api.dir(-s * .3, .5, -.8), api.dir(-s, -.5, 0), .25); },
   elbow:(api, s, out, t) => set(out, api.at(s > 0 ? 'L Forearm' : 'R Forearm', -s * .01, -.01 + Math.sin(t * 1.2) * .012, .045), api.dir(-s * .92, -.15, .35), api.dir(0, 0, -1), .6),
   forearm:(api, s, out, t) => { const p = api.at(s > 0 ? 'L Forearm' : 'R Forearm', 0, 0, .045), q = api.at(s > 0 ? 'L Hand' : 'R Hand', 0, .02, .045);
     return set(out, p.lerp(q, .3 * smooth(Math.sin(t * 2.6) * .5 + .5)), api.dir(-s * .9, .1, .4), api.dir(0, 0, -1), .55); },
@@ -45,17 +44,17 @@ export const JOBS = {
   mend:{prop:'linen', phases:[[4, 'stitch', 'cloth'], [3.4, 'stitch', 'cloth'], [2.2, 'eyes', 'cloth'], [3, 'stitch', 'cloth']], watch:true, lean:.09},
   notes:{prop:'book', phases:[[4, 'write', 'book'], [2.8, 'weigh', 'book'], [3.6, 'write', 'book']], watch:true},
   // the hands on themselves
-  collar:{phases:[[3.6, 'collar', null], [3, 'collar', 'pocket'], [2.8, 'hair', 'pocket'], [3.4, 'pocket', 'collar']]},
+  collar:{phases:[[3.6, 'collar', null], [3, 'collar', 'pocket'], [2.8, 'hip', 'pocket'], [3.4, 'pocket', 'collar']]},
   neck:{phases:[[3.2, 'neck', null], [3, 'pocket', 'hip'], [3, 'neck', 'pocket'], [2.8, null, 'hip']], side:-.04},
   hip:{phases:[[4, null, 'hip'], [3.2, 'neck', 'hip'], [3.6, 'hip', 'hip'], [3, 'hip', null]]},
-  pocket:{phases:[[4, 'pocket', 'pocket'], [3, 'hair', 'pocket'], [3.6, 'pocket', null], [3, 'chest', 'pocket']]},
+  pocket:{phases:[[4, 'pocket', 'pocket'], [3, 'hip', 'pocket'], [3.6, 'pocket', null], [3, 'chest', 'pocket']]},
   elbow:{phases:[[4, null, 'elbow'], [3.4, null, 'forearm'], [3, 'neck', 'pocket'], [3.6, null, 'elbow']], lean:.03},
   crossed:{phases:[[4.2, 'crossed', 'crossed'], [3, 'eyes', 'pocket'], [3.6, 'crossed', 'crossed'], [3, 'hip', 'pocket']]},
   chest:{phases:[[3.6, 'chest', null], [3, 'chest', 'pocket'], [3.2, null, 'pocket'], [2.8, 'neck', 'pocket']]},
   // the free hand while the other does the script's business
   off:{phases:[[3.6, 'hip', 'hip'], [3.2, 'pocket', 'pocket'], [3, null, null], [3.4, 'collar', 'collar']]},
   off2:{phases:[[3.2, 'pocket', 'pocket'], [3, 'neck', 'neck'], [3.6, null, null], [2.8, 'pocket', 'pocket']]},
-  off3:{phases:[[3, null, null], [3.4, 'collar', 'collar'], [3.2, 'hip', 'hip'], [3.4, 'hair', 'hair']]},
+  off3:{phases:[[3, null, null], [3.4, 'collar', 'collar'], [3.2, 'hip', 'hip'], [3.4, 'pocket', 'pocket']]},
   tired:{phases:[[3.2, 'eyes', 'hip'], [3.4, 'pocket', 'hip'], [3, 'neck', 'pocket'], [3.4, null, 'hip']]},
 };
 
@@ -257,7 +256,7 @@ export function createJob(api, name, seed = 0) {
   /** which hand may speak: one that is on nothing that matters */
   state.free = () => {
     const {i} = when(state.t), [, right, left] = phases[i];
-    const idle = pose => !pose || ['pocket', 'hip', 'collar', 'neck', 'elbow', 'chest', 'eyes', 'hair', 'crossed', 'forearm'].includes(pose);
+    const idle = pose => !pose || ['pocket', 'hip', 'collar', 'neck', 'elbow', 'chest', 'eyes', 'crossed', 'forearm'].includes(pose);
     return owned.right && idle(right) ? 'right' : owned.left && idle(left) ? 'left' : null;
   };
   return state;

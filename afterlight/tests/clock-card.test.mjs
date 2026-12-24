@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { timeLeft } from '../src/clock-card.js'
+import { readFileSync } from 'node:fs'
+import { endingEyebrow, timeLeft } from '../src/clock-card.js'
 import { pickRadio, radioLines, troubleReached } from '../src/clock-radio.js'
 import { dialogueId } from '../src/dialogue-id.js'
 import { voiceCatalog } from '../src/voice-catalog.js'
@@ -59,4 +60,13 @@ test('a line the story has already spoken is not sent again', () => {
     assert.ok(!/bathtub|our lamp/.test(line.words))
     heard.add(line.id)
   }
+})
+
+test('an ending is headed by its own place and hour, not by where its route began', () => {
+  const endings = nodes.filter(node => node.chapter === 7)
+  assert.ok(endings.length >= 27)
+  for (const node of endings) assert.equal(endingEyebrow(node), `${node.place} &nbsp; \u00b7 &nbsp; ${node.time}`, node.id)
+  assert.match(endingEyebrow(endings.find(node => node.id === 'ferry-surety')), /^Customs/)
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  assert.match(main, /<div class="eyebrow">\$\{endingEyebrow\(node\)\}<\/div>/, 'the ending menu uses it')
 })

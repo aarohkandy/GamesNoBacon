@@ -10,6 +10,7 @@
 // Warm-up renders of another view: set camera.userData.still = true. Force an effect after the resolve with
 // object.userData.frameFx = true (additive Sprite/Points/ShaderMaterial go there by themselves). frame.reset(), dispose().
 import * as THREE from 'three'
+import { midGamma } from './tones.js'
 
 const FX_LAYER = 30
 const LEVELS = [.6, .67, .75, .85, 1]
@@ -95,7 +96,7 @@ void main(){
 
 // contrast-adaptive sharpen (the RCAS filter of FSR1) in a squashed range, then depth and first-person layer
 const OUTPUT = TOOLS + `uniform sampler2D tMap, tDepth, tOver;
-uniform vec2 texel, jitter, inSize;
+uniform vec2 texel, jitter, inSize, mid; // mid: middle grey of the screen in this light, gamma below it
 uniform float sharpness, useOver;
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy);
@@ -106,6 +107,7 @@ void main(){
   vec3 low=min(mn,e)/(4.*mx+1e-4), high=(1.-max(mx,e))/(4.*mn-4.-1e-4);
   float lobe=max(-.1875,min(max3(max(-low,high)),0.))*sharpness;
   vec3 c=expand((lobe*(b+d+f+h)+e)/(4.*lobe+1.));
+  if(mid.y>1.){ float l=dot(c,vec3(.2126,.7152,.0722)); if(l<mid.x) c*=pow(max(l,1e-5)/mid.x,1./mid.y-1.); } // black stays black
   if(useOver>0.){ vec4 o=texture(tOver,vUv); c=c*(1.-clamp(o.a,0.,1.))+o.rgb; }
   gl_FragColor=vec4(c,1.);
   gl_FragDepth=texelFetch(tDepth,clamp(ivec2(vUv*inSize+jitter),ivec2(0),ivec2(inSize)-1),0).x;
@@ -186,7 +188,7 @@ export function createFrame(renderer, options = {}) {
   })
   const outputMat = shader(OUTPUT, {
     tMap: value(null), tDepth, tOver: value(null), texel: value(new THREE.Vector2()), jitter: value(jitter),
-    inSize: value(inSize), sharpness: value(opt.sharpness), useOver: value(0)
+    inSize: value(inSize), sharpness: value(opt.sharpness), useOver: value(0), mid: value(new THREE.Vector2(1, 1))
   }, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth })
 
   const half = { type: THREE.HalfFloatType, depthBuffer: false }
@@ -414,6 +416,7 @@ export function createFrame(renderer, options = {}) {
     o.tMap.value = history[1].texture
     o.tOver.value = over?.texture ?? null
     o.useOver.value = useOver
+    o.mid.value.set(.181 / renderer.toneMappingExposure, midGamma.value) // ACES shows .181 / exposure as middle grey
     o.texel.value.set(1 / outSize.x, 1 / outSize.y)
     pass(outputMat, out)
 

@@ -24,7 +24,7 @@ import { mountSwitchboard } from './switchboard.js';
 import { mountPatch, patchBoard } from './patch.js';
 import { mountNotes } from './notes.js';
 import { mountBell, mountSatchel } from './objects.js';
-import { clockCard, openingCard } from './clock-card.js';
+import { clockCard, endingEyebrow, openingCard } from './clock-card.js';
 import { firstStart } from './prepare.js';
 import { forgetRadio, radioQuiet } from './clock-radio.js';
 import { bindPad, choiceForKey, dynamic, icon, layoutChoices, lineSeconds, mark, num, offered, speakerColour,
@@ -124,11 +124,12 @@ film.card = until => {
   const history = game.history;
   if (!history.length) forgetRadio();
   const level = prefs.muted || !prefs.voices ? 0 : prefs.volume / 100 * prefs.voiceVolume / 100 * .5;
-  // at the end of the story nothing may hold the player behind a card: 20 s, then the ending's menu comes, picture or not
-  const wait = game.ended ? () => Promise.race([until(), new Promise(done => setTimeout(done, 20000))]) : until;
-  return clockCard({time:game.node.time, place:game.node.place, scene:game.node.id, order:nodes.map(node => node.id),
-    until:wait, visited:history.map(step => step.id),
-    radio:sound.context && {context:sound.context, level,
+  // at the end of the story nothing may hold the player behind a card: 2.5 s at most, a press goes on (what you kept
+  // is skipped), and the picture comes when it can
+  const short = game.ended && {most:2500, press:() => keeping?.()};
+  return clockCard({...short,time:game.node.time, place:game.node.place, scene:game.node.id, order:nodes.map(node => node.id),
+    until, visited:history.map(step => step.id),
+    radio:!short && sound.context && {context:sound.context, level,
       onStart:() => sound.setSpeaking(level > 0), onEnd:() => sound.setSpeaking(voice.speaking)},
     // what she has done, newest first, for a long wait
     did:history.reverse().flatMap(({id, choice}) => {
@@ -491,7 +492,8 @@ function startNew() {
   if (!film.ok) { render(true); return; }
   facing = true;
   behind = null;
-  openingCard(() => { render(true); return behind; }).finally(() => { facing = false; });
+  unlock().then(() => { if (facing) { sound.place('quay'); sound.hush(-1); } });
+  openingCard(() => { render(true); return behind; }).finally(() => { facing = false; sound.hush(0); });
 }
 function begin() {
   if (!hasStory && !invalidSave) { startNew(); return; }
@@ -734,11 +736,9 @@ function summary(firstEnding) {
   const {node} = game;
   const last = game.history.at(-2);
   const choice = byId.get(last.id).choices.find(c => c.id === last.choice);
-  const route = game.history.find(entry => entry.id.endsWith('-entry'));
-  const routeLabel = route ? byId.get(route.id).place : node.place;
   screen.innerHTML = `${firstEnding ? '<button class="reveal-ending" data-do="reveal" aria-label="Continue to ending controls"><span class="next">Continue ' + icon('chevron') + '</span></button>' : ''}
     <section class="finale${firstEnding ? ' first-light' : ''}">
-    <div class="eyebrow">${routeLabel} &nbsp; · &nbsp; ${node.time}</div>
+    <div class="eyebrow">${endingEyebrow(node)}</div>
     <h1>${node.title}</h1>
     <div class="rule"><i></i></div><p>${dynamic(summaries[node.id],game.state)}</p>
     <div class="ending-details" ${firstEnding ? 'hidden' : ''}>
@@ -798,13 +798,17 @@ function mourn(done, failed) {
   clearTimeout(keptTimer);
   voice.stop();
   film.black();
+  // a picture skipped while it was still being built leaves its black cover up: it must not stand over these
+  $('stage').querySelector(':scope > .world-loading.cover')?.remove();
   screenMode('kept');
   header();
   auto = false;
   sound.music(false);
-  screen.innerHTML = '';
+  // the pictures may still have to be built, under a card and then black: a press goes on to the end without them
+  screen.innerHTML = `<button class="kept" data-do="skip-kept" aria-label="Skip"><span class="next">Skip ${icon('chevron')}</span></button>`;
   app.dataset.film = 'set';
   const token = renderCount;
+  keeping = () => { keeping = null; $('stage').querySelector(':scope > .world-loading.cover')?.remove(); failed(); };
   film.mourn(who,game.state.flags.light === 'played',game.node.id).then(pictures => {
     if (token !== renderCount) { pictures.end(); return; }
     let i = -1;

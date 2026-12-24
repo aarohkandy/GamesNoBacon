@@ -6,17 +6,19 @@
 
 const LOOPS = {          // usable seconds in each bed file (each carries 0.5 s of wrap-around at both ends)
   rain_open: 26, rain_roof: 26, rain_window: 26, water_lap: 26, water_hull: 24, wind_gust: 26, wind_howl: 24, gutter: 20,
+  furnace: 11, motor: 9,
 };
 const OUTSIDE = new Set(['rain_open', 'water_lap', 'wind_gust', 'gutter']);   // muffled when you step indoors
 const BREATH = {         // how far a bed swells and falls: [low, high, lull]. Lulls last 5 to 10 s.
-  rain_open: [.45, 1.15, .14], rain_roof: [.5, 1.1, .2], rain_window: [.5, 1.1, .2], wind_gust: [.35, 1.2, .08],
-  wind_howl: [.3, 1.1, .05], water_lap: [.75, 1.1], water_hull: [.75, 1.1], gutter: [.8, 1.05],
+  rain_open: [.45, 1.15, .14], rain_roof: [.5, 1.1, .2], rain_window: [.5, 1.1, .2], wind_gust: [.7, 1.15],
+  wind_howl: [.8, 1.15], water_lap: [.75, 1.1], water_hull: [.75, 1.1], gutter: [.8, 1.05], furnace: [.85, 1.1], motor: [.85, 1.1],
 };
 const PAN = {gutter: -.55};
 const SPRITES = {        // [variations, slot seconds]
   step_stone: [10, .45], step_wood: [10, .5], step_metal: [10, .65], step_water: [10, .55],
   step_boot: [10, .45], step_gravel: [8, .48], cloth: [10, .65], breath: [6, 1.9], creak: [8, 2], drip: [10, .5],
   drop_tin: [12, .2], drop_glass: [12, .2], drop_stone: [12, .2], bell: [5, 3.1],
+  steam: [2, 3], shudder: [2, 2.6], foghorn: [1, 4.3], wave: [2, 9], flags: [4, 2.6],
 };
 const SURFACE = {stone: 'step_stone', cobble: 'step_stone', asphalt: 'step_stone', wood: 'step_wood',
   metal: 'step_metal', puddle: 'step_water', water: 'step_water', boot: 'step_boot', concrete: 'step_boot',
