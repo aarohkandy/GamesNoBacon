@@ -55,8 +55,8 @@ export function createScreenLight(root = document.body) {
   frame.setAttribute('aria-hidden', 'true')
   root.append(frame)
   const glare = createGlare()
-  let lit = false, shown = true
-  const paint = () => document.body.classList.toggle('cam-lit', lit && shown)
+  let lit = false, shown = true, held = false
+  const paint = () => document.body.classList.toggle('cam-lit', (lit || held) && shown)
   return {
     get lit() { return lit },
     tick(luma, t) {
@@ -66,6 +66,14 @@ export function createScreenLight(root = document.body) {
         paint()
       }
       return lit
+    },
+    /** While the hands are being learned the page is the lamp, however the picture reads. tick() still says
+     *  whether the picture is dim. */
+    hold(on) {
+      if (on !== held) {
+        held = on
+        paint()
+      }
     },
     /** Put out while there is no camera to light the hands for. */
     show(on) {

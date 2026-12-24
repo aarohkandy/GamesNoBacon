@@ -1,7 +1,7 @@
 // Orchid Row: Mrs Han's glasshouse, beyond the parapet. A cathedral of fogged glass that glows green
 // from one candle, with what is still alive standing as shadows on the panes (PLACES.md 2).
 // Imports nothing from the game: everything comes through kit (ART-KIT.md).
-import { sag, since, glints } from './finale.js'
+import { since, glints, pool } from './finale.js'
 
 const WARM = 0xffc084, PALE = 0xffd6a8, GREEN = 0xc8ffd8
 
@@ -28,6 +28,10 @@ const NEAR = -37.15, FAR = -41, Z0 = 16, Z1 = 27, SILL = 1.15, EAVE = 4.4, RIDGE
 // The curved roof in three facets on each side, from the street's eave over the ridge to the far one.
 const ARCH = [[NEAR, EAVE], [-37.55, 5.52], [-38.25, 6.3], [(NEAR + FAR)/2, RIDGE], [-39.9, 6.3], [-40.6, 5.52], [FAR, EAVE]]
 const CANDLE = [-39.3, 1.55, 21.4]
+
+// Her panes under the two men's lamps (plays/glass.js), eight of the near wall: column, row, how near a lamp
+// is to it (0 to 1, fades by itself) and seconds since it was lost (0 while whole).
+export const panes = new Float32Array(32)
 
 // What grows inside, painted once as shadows: r the far bed (soft), g what presses the glass (sharp),
 // b the orchids themselves. u runs along the house (z), v up from the sill to 5.6 m.
@@ -177,9 +181,37 @@ void main(){
 }`
 const GLASS_F = NOISE + `
 uniform sampler2D garden; uniform float time, woken, reveal; uniform vec4 burst; uniform vec3 burstAt, revealAt, candle;
+uniform vec4 panes[8];
 varying vec2 vFace; varying vec3 world, n;
 #include <fog_pars_fragment>
 vec2 onHouse(vec3 p){ return vec2((p.z - ${Z0.toFixed(1)})/${(Z1 - Z0).toFixed(1)}, (p.y - ${SILL})/4.5); }
+// A pane a stone has gone through: a ragged opening, cracks out from it to the frame, and shards between them that
+// each lean their own way and so catch the candle differently. px is a pixel in metres, so a crack never thins away.
+// Returns how open it is here; line is the light on the cracks, facet the lean of this shard.
+float broken(vec2 p, float seed, float age, float px, out float line, out float facet){
+  vec2 c = vec2(.37, .57) + (vec2(hash(vec2(seed, 1.)), hash(vec2(seed, 2.))) - .5)*vec2(.2, .34);
+  vec2 d = (p - c)*vec2(1.2, .92);
+  float r = length(d), turn = atan(d.y, d.x)/6.2832 + .5;
+  float count = 7. + floor(hash(vec2(seed, 3.))*5.);
+  float a = turn + .034*sin(turn*12.566 + seed) + .022*sin(turn*25.13 + seed*2.3) + (noise(vec2(r*19., seed)) - .5)*.011/max(r, .12);
+  float u = a*count, k = mod(floor(u), count), t = fract(u);
+  float r0 = .13 + .2*hash(vec2(k, seed)), r1 = .13 + .2*hash(vec2(mod(k + 1., count), seed));
+  float m = .25 + .5*hash(vec2(k, seed + 5.)), rm = (r0 + r1)*.5*(.35 + 1.1*hash(vec2(k, seed + 9.)));
+  float open = (t < m ? mix(r0, rm, t/m) : mix(rm, r1, (t - m)/(1. - m)))*min(1., age*9.);
+  float ray = min(t, 1. - t)*6.2832*r/count;
+  float chord = (max(r0, r1) + .04 + .14*hash(vec2(k, seed + 13.)))*cos(3.1416/count)/cos((t - .5)*6.2832/count);
+  float far = chord + .1 + .13*hash(vec2(k, seed + 17.));
+  float ringA = abs(r - chord) + step(hash(vec2(k, seed + 19.)), .3), ringB = abs(r - far) + step(hash(vec2(k, seed + 23.)), .6);
+  float near_ = min(ray + step(.9, r*(.6 + hash(vec2(k, seed + 29.)))), min(ringA, ringB));
+  float zone = step(chord, r) + step(far, r);
+  facet = hash(vec2(k + zone*13., seed + 31.));
+  float glint = hash(vec2(k*3. + zone + floor(r*9.), seed + 37.));
+  line = (1. - smoothstep(px*.35, px*1.25, near_))*(.14 + 1.25*glint*glint*glint)*(1. - .55*smoothstep(.22, .62, r));
+  // the broken edge itself catches in places only: no line goes all the way round
+  line += (1. - smoothstep(px*.6, px*1.8, abs(r - open)))*smoothstep(.45, .8, noise(vec2(turn*26., seed)))*1.2;
+  line *= step(r, age*4.);
+  return 1. - smoothstep(open - px*.7, open + px*.7, r);
+}
 // Where a line from the candle through this pane crosses a flat bed of leaves, or where the eye's own does.
 float limb(vec2 p, vec2 a, vec2 b, float r){ vec2 pa = p - a, ba = b - a; return length(pa - ba*clamp(dot(pa, ba)/dot(ba, ba), 0., 1.)) - r; }
 void main(){
@@ -237,7 +269,8 @@ void main(){
   // the candle itself: a flame, and the warm ball of mist round it that everything else is lit from
   float ray = length(cross(candle - cameraPosition, view));
   float flame = length(cross(candle - cameraPosition, view)*vec3(1., .5, 1.));
-  colour += (vec3(3.4, 2.1, .8)*exp(-flame*flame*160.) + vec3(.9, .5, .13)*exp(-ray*ray*3.) + vec3(.26, .22, .03)*exp(-ray*ray*.4))*flick*(1. - side)*mix(1., 1.6, woken)*(1. - .55*press);
+  vec3 fire = (vec3(3.4, 2.1, .8)*exp(-flame*flame*160.) + vec3(.9, .5, .13)*exp(-ray*ray*3.) + vec3(.26, .22, .03)*exp(-ray*ray*.4))*flick*(1. - side)*mix(1., 1.6, woken);
+  colour += fire*(1. - .55*press);
   // grime in the corners and lime along the foot
   vec2 pane = vec2(fract(f.x/.7333), fract(f.y/1.1));
   vec2 edge = min(pane, 1. - pane)*vec2(.7333, 1.1);
@@ -266,6 +299,30 @@ void main(){
   float graze = pow(1. - abs(dot(view, normalize(n))), 4.);
   colour += vec3(.03, .08, .07)*graze;
   float solid = clamp(.95 - .25*clear + rime + .5*press + .4*woman + lost, 0., 1.);
+  if (world.x > ${(NEAR - .2).toFixed(2)} && world.y < ${EAVE.toFixed(2)} && abs(n.x) > .9) {
+    vec2 id = floor(vec2(f.x/.7333, f.y/1.1)), p = f - id*vec2(.7333, 1.1);
+    float px = max(length(vec2(dFdx(f.x), dFdy(f.x))), .002);
+    for (int i = 0; i < 8; i++) {
+      vec4 s = panes[i];
+      if (s.x != id.x || s.y != id.y) continue;
+      // A lamp on its way: its flame swells in this pane and its bars turn orange.
+      float near_ = s.z*(.78 + .22*sin(time*10.));
+      vec3 warm = vec3(1., .4, .07);
+      vec2 g = (p - vec2(.37, .57))*vec2(1.5, 1.);
+      float edge = min(min(p.x, .7333 - p.x), min(p.y, 1.1 - p.y));
+      colour = mix(colour, warm*(.16 + .24*fogged), near_*.8);
+      colour += warm*near_*(1.5*exp(-dot(g, g)*14.) + .9*(1. - smoothstep(.015, .1, edge)) + (bead + dew)*.8);
+      if (s.w <= 0.) continue;
+      float line, facet;
+      float open = broken(p, id.x*7.13 + id.y*3.7, s.w, px, line, facet);
+      vec3 shard = colour*(.45 + 1.05*facet) + vec3(.09, .2, .16)*smoothstep(.72, 1., facet)*light;
+      vec3 inside = vec3(.0025, .007, .0055) + fire*.45;
+      colour = mix(shard, inside, open);
+      colour += vec3(.5, .95, .78)*line*(.3 + .55*min(light, 1.4))*(1. - .7*open);
+      colour += vec3(.9, 1., .95)*exp(-s.w*7.)*(.5 + line);
+      solid = mix(solid, .96, max(open, min(line, 1.)));
+    }
+  }
   gl_FragColor = vec4(colour, mix(solid, solid*.8, side));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -296,6 +353,182 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
+
+// Things that open one after another and then stay: one draw. items: { at, delay, colour, size: [x,y,z], quat }.
+function grow(T, name, items, shape) {
+  const mesh = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ vertexColors: !!shape.attributes.color, side: T.DoubleSide, fog: false }), items.length)
+  mesh.name = 'finale ' + name
+  mesh.frustumCulled = false
+  const m = new T.Matrix4(), at = new T.Vector3(), size = new T.Vector3(), c = new T.Color(), none = new T.Matrix4().makeScale(0, 0, 0)
+  items.forEach((item, i) => { mesh.setMatrixAt(i, none); mesh.setColorAt(i, c.setRGB(0, 0, 0)) })
+  const full = Math.max(...items.map(item => item.delay)) + .7
+  let last = 0
+  function update(t) {
+    if (t === last || t > full && last > full) return
+    last = t
+    items.forEach((item, i) => {
+      const k = Math.max(0, Math.min(1, (t - item.delay)/.6)), open = k*k*(3 - 2*k)
+      mesh.setMatrixAt(i, k ? m.compose(at.set(...item.at), item.quat, size.set(...item.size).multiplyScalar(.3 + .7*open)) : none)
+      mesh.setColorAt(i, c.setRGB(...item.colour).multiplyScalar(open))
+    })
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+  }
+  return { mesh, update }
+}
+
+// A flat-shaded shape from triangles of [x, y, z, r, g, b] corners.
+function shaded(T, triangles) {
+  const g = new T.BufferGeometry(), v = triangles.flat()
+  g.setAttribute('position', new T.Float32BufferAttribute(v.flatMap(p => p.slice(0, 3)), 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(v.flatMap(p => p.slice(3)), 3))
+  return g
+}
+
+function orchids(T, rand) {
+  const eye = new T.Vector3(-21.8, 1.55, 12), o = new T.Object3D()
+  const blooms = [], leaves = [], vine = [], lanterns = []
+  // paper lanterns first: everything else is lit by where they hang
+  const swags = [
+    // from, to, sag, lanterns along it, clumps
+    [[-16.55, 3.95, 10.85], [-19.9, 4.2, 17.55], .75, [.2, .52, .84], 24],
+    [[-16.5, 3.4, 11.1], [-17.3, 3.7, 17.55], .5, [.36, .7], 18],
+    [[-16.45, 5.2, 10.8], [-16.45, 4.9, 17.6], .7, [.28, .74], 17],
+    [[-14, 3.2, 11], [-14.4, 3.2, 17.5], .55, [.3, .62], 15],
+    [[-19.6, 4.7, 17.55], [-16.45, 5.7, 14.2], .4, [.45], 9],
+  ]
+  const along = ([a, b, drop], u) => [a[0] + (b[0] - a[0])*u, a[1] + (b[1] - a[1])*u - drop*4*u*(1 - u), a[2] + (b[2] - a[2])*u]
+  for (const s of swags) for (const u of s[3]) {
+    const p = along(s, u), long = .12 + rand()*.3
+    lanterns.push({ at: [p[0], p[1] - long - .2, p[2]], hang: p, scale: .72 + rand()*.42 })
+  }
+  const when = p => .2 + Math.max(0, eye.distanceTo(o.position.set(...p)) - 4.5)*.4 + rand()*.25
+  // candlelight from the nearest lanterns, and a little of the green night
+  const lit = (p, tone) => {
+    let warm = 0
+    for (const l of lanterns) warm += 1.25/(1 + ((p[0] - l.at[0])**2 + (p[1] - l.at[1])**2 + (p[2] - l.at[2])**2)/.3)
+    warm = Math.min(1, warm)
+    return [tone[0]*(.035 + warm), tone[1]*(.06 + warm*.72), tone[2]*(.075 + warm*.5)]
+  }
+  const turned = (p, spread, roll = rand()*6.3) => {
+    o.position.set(...p)
+    o.lookAt(eye)
+    o.rotateY((rand() - .5)*spread); o.rotateX((rand() - .5)*spread); o.rotateZ(roll)
+    return o.quaternion.clone()
+  }
+  const TONES = [[.95, .36, .55], [.92, .8, .7], [.5, .1, .42], [.9, .22, .36], [.95, .62, .66]]
+  // a spray: a few blooms of one kind close together, leaves through and behind them
+  const clump = (c, radius, count, delay, tone) => {
+    const near = (k, back = 0) => {
+      const a = rand()*6.3, b = Math.acos(2*rand() - 1), r = radius*Math.cbrt(rand())*k
+      return [c[0] + Math.sin(b)*Math.cos(a)*r + back, c[1] + Math.cos(b)*r*.75, c[2] + Math.sin(b)*Math.sin(a)*r]
+    }
+    for (let i = 0; i < count; i++) {
+      const p = near(1), own = .8 + rand()*.35, size = .7 + rand()*.6
+      blooms.push({ at: p, delay: delay + rand()*.35, colour: lit(p, TONES[tone]).map(v => v*own), size: [size, size, size], quat: turned(p, 1.7, rand()*1.2 - .6) })
+    }
+    for (let i = 0; i < count*1.3; i++) {
+      const p = near(1.5, .05), size = .65 + rand()*.75, green = rand()
+      leaves.push({ at: p, delay: delay - .1 + rand()*.2, colour: lit(p, [.07 + green*.07, .17 + green*.08, .06]), size: [size, size, size], quat: turned(p, 2.2, 1.6 + rand()*3.1) })
+    }
+  }
+  // a stem from a to b
+  const cord = (a, b, delay, tone = [.16, .13, .06], thick = 1) => {
+    const mid = [(a[0] + b[0])/2, (a[1] + b[1])/2, (a[2] + b[2])/2]
+    o.position.set(...mid)
+    o.lookAt(...b)
+    vine.push({ at: mid, delay, colour: lit(mid, tone), size: [thick, thick, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])*1.08], quat: o.quaternion.clone() })
+  }
+  // a run of vine through the points f(0..1): its stem, its sprays, and tendrils that drop from it
+  const run = (f, steps, clumps, { radius = .15, count = 7, trail = .3, long = .6 } = {}) => {
+    const wander = u => { const p = f(u); return [p[0] + Math.sin(u*37)*.03, p[1] + Math.sin(u*53)*.045, p[2] + Math.cos(u*29)*.03] }
+    for (let i = 0; i < steps; i++) {
+      const a = wander(i/steps), b = wander((i + 1)/steps)
+      cord(a, b, when(a) - .2)
+      cord(f(i/steps), f((i + 1)/steps), when(a) - .25, [.06, .05, .03], .5)
+    }
+    for (let i = 0; i < clumps; i++) {
+      const u = (i + .2 + rand()*.6)/clumps, p = f(u), delay = when(p), tone = [0, 0, 1, 1, 4, 2, 3][Math.floor(rand()*7)]
+      clump([p[0], p[1] - radius*.4*rand(), p[2]], radius*(.6 + rand()*.8), Math.round(count*(.35 + rand())), delay, tone)
+      if (rand() < trail) {
+        let q = [p[0], p[1], p[2]]
+        const length = long*(.35 + rand())
+        for (let d = 0; d < length; d += .14) {
+          const r = [q[0] + (rand() - .5)*.07, q[1] - .14, q[2] + (rand() - .5)*.07]
+          cord(q, r, delay + d*.5, [.13, .12, .06], .55)
+          clump(r, .055 + .03*(1 - d/length), rand() < .65 ? 2 : 1, delay + d*.5 + .1, tone)
+          q = r
+        }
+      }
+    }
+  }
+  for (const s of swags) run(u => along(s, u), 20, s[4], { trail: .32 })
+  // under the lintels: along the tea house front and along the foot of the bridge
+  run(u => [-20.35 + 3.7*u, 3.22 + .12*Math.sin(u*9), 17.55], 20, 24, { radius: .17, count: 8, trail: .3, long: .55 })
+  run(u => [-16.42, 3.32 + .08*Math.sin(u*14), 10.9 + 6.6*u], 24, 27, { radius: .15, trail: .4, long: .9 })
+  // climbers from the foot of the walls, thin below and heavy where they reach the lintel
+  for (const [x, z, top, lean] of [[-20.3, 17.56, 3.2, .1], [-16.85, 17.56, 3.3, -.25], [-16.45, 10.95, 3.3, .2]]) {
+    const f = u => [x + lean*u + .13*Math.sin(u*11 + x), .1 + (top - .1)*u, z + (z < 14 ? .12*Math.sin(u*7) : 0)]
+    run(f, 18, 7, { radius: .1, count: 4, trail: 0 })
+    run(u => f(.62 + .38*u), 6, 5, { radius: .2, count: 8, trail: .3, long: .5 })
+  }
+  for (const l of lanterns) {
+    l.delay = when(l.at) + .2
+    cord(l.hang, [l.at[0], l.at[1] + .23*l.scale, l.at[2]], l.delay - .2, [.05, .04, .03], .45)
+  }
+
+  // one five-petalled orchid, 9 cm across: cupped, darker to its throat, one side of each petal in its own shade
+  const petal = (angle, long, wide, lift, shade) => {
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const at = (x, y, z, k) => [x*c - y*s, x*s + y*c, z, ...shade.map(v => v*k)]
+    const base = at(0, 0, 0, .34), left = at(-wide, long*.58, lift*.6, 1), right = at(wide, long*.58, lift*.6, .66), vein = at(0, long*.55, lift*.25, .82), tip = at(0, long, lift, 1.06)
+    return [[base, right, vein], [base, vein, left], [vein, right, tip], [vein, tip, left]]
+  }
+  const flower = shaded(T, [
+    ...petal(0, .046, .013, .014, [.9, .9, .92]), ...petal(2.2, .044, .012, .008, [.86, .84, .88]), ...petal(-2.2, .044, .012, .008, [.95, .92, .95]),
+    ...petal(1.15, .045, .026, .012, [1, 1, 1]), ...petal(-1.15, .045, .026, .012, [1, .97, .98]),
+    ...petal(3.14, .028, .017, .02, [1.35, .62, .45]),
+    [[-.008, -.004, .014, 1.6, 1.3, .2], [.008, -.004, .014, 1.6, 1.3, .2], [0, .01, .016, 1.3, .9, .2]],
+  ])
+  const leaf = (() => {
+    const base = [0, 0, 0, .5, .55, .5], left = [-.029, .048, .011, 1.1, 1.1, 1], right = [.029, .048, .011, .55, .6, .55], mid = [0, .052, 0, .85, .95, .7], tip = [0, .12, -.014, 1, 1, .9]
+    return shaded(T, [[base, right, mid], [base, mid, left], [mid, right, tip], [mid, tip, left]])
+  })()
+  // a ribbed paper lantern: bright round its belly, black wooden rims, a red tassel
+  const paper = (() => {
+    const out = []
+    const part = (g, colour) => {
+      const flat = g.toNonIndexed(), p = flat.attributes.position
+      for (let i = 0; i < p.count; i += 3) out.push([0, 1, 2].map(k => {
+        const x = p.getX(i + k), y = p.getY(i + k), z = p.getZ(i + k)
+        return [x, y, z, ...colour(x, y, z)]
+      }))
+    }
+    part(new T.SphereGeometry(.15, 18, 16).scale(1, 1.25, 1), (x, y, z) => {
+      const h = y/.19, rib = Math.round(y/.023) % 2 ? .66 : 1, gore = .86 + .14*Math.abs(Math.sin(Math.atan2(z, x)*6))
+      const k = Math.max(.14, 1.2 - 1.05*h*h)*rib*gore
+      return [k, k*(1 - .3*h*h), k*(1 - .55*h*h)]
+    })
+    for (const y of [.19, -.19]) part(new T.CylinderGeometry(.068, .068, .034, 12).translate(0, y, 0), () => [.012, .008, .006])
+    part(new T.CylinderGeometry(.009, .022, .11, 6).translate(0, -.265, 0), () => [.28, .02, .015])
+    return shaded(T, out)
+  })()
+  const parts = [
+    grow(T, 'orchid vines', vine, new T.CylinderGeometry(.008, .008, 1, 4, 1, true).rotateX(Math.PI/2)),
+    grow(T, 'orchid leaves', leaves, leaf),
+    grow(T, 'orchid blooms', blooms, flower),
+    glints(T, 'orchid lanterns', lanterns.map(l => ({ at: l.at, scale: l.scale, delay: l.delay, colour: [1.2, .48, .13] })), { shape: paper, glow: 1.15, halo: .085 }),
+  ]
+  // and their light lying on the fronts, the bridge and the wet setts
+  for (const [at, turn, size] of [
+    [[-18.4, 2.7, 17.6], [0, Math.PI, 0], [5, 3.6]],
+    [[-16.43, 4, 14.2], [0, -Math.PI/2, 0], [7.5, 3.4]],
+    [[-18, .03, 14.2], [-Math.PI/2, 0, 0], [5, 7]],
+  ]) {
+    const wash = pool(T, { at, turn, size, colour: [.11, .05, .016], from: 1, over: 2.5 })
+    parts.push({ mesh: wash.mesh, update: wash.update })
+  }
+  return parts
+}
 
 export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   const ball = (r, x, y, z, detail = 0) => new T.IcosahedronGeometry(r, detail).translate(x, y, z)
@@ -371,7 +604,8 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   geometry.setAttribute('face', new T.Float32BufferAttribute(face, 2))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   const map = garden(T, rand)
-  const own = { woken: { value: 0 }, reveal: { value: 0 }, revealAt: { value: new T.Vector3() }, garden: { value: map }, candle: { value: new T.Vector3(...CANDLE) } }
+  panes.fill(0)
+  const own = { panes: { value: panes }, woken: { value: 0 }, reveal: { value: 0 }, revealAt: { value: new T.Vector3() }, garden: { value: map }, candle: { value: new T.Vector3(...CANDLE) } }
   const glass = new T.Mesh(geometry, new T.ShaderMaterial({
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...own, time: uniforms.time, burst: uniforms.burst, burstAt: uniforms.burstAt },
     vertexShader: GLASS_V, fragmentShader: GLASS_F, transparent: true, depthWrite: false, side: T.DoubleSide, fog: true,
@@ -468,62 +702,16 @@ export function build({ T, add, box, rod, glow, rand, group, card, uniforms }) {
   const moth = card({ at: [-37, 2.2, 21.2], size: [.07, .045], colour: [.9, 1, .7], face: true })
   moth.userData.skipDeckReflection = flame.userData.skipDeckReflection = halo.userData.skipDeckReflection = true
 
-  // Her ending: "look at my orchids". They have taken the whole lane: vines cross over your head, and they hang
-  // from the bridge and climb both house fronts, and every bloom opens, pink, white and plum, from your end
-  // outward, with paper lanterns between.
-  const bloom = (() => {
-    const blooms = [], hearts = [], lanterns = [], stems = []
-    const eye = [-21.8, 1.55, 12], ahead = [.867, 0, .498], side = [-.498, 0, .867]
-    const at = (far, across, y) => [eye[0] + ahead[0]*far + side[0]*across, y, eye[2] + ahead[2]*far + side[2]*across]
-    const TONES = [[1.25, .16, .5], [1.05, .82, .8], [.62, .07, .75], [1.35, .36, .5]]
-    const flower = (x, y, z, when, tone, scale) => {
-      const light = .45 + rand()*.75
-      blooms.push({ at: [x, y, z], delay: when, colour: TONES[tone % 4].map(v => v*light), scale: scale*.56, roll: rand()*.9 - .45 })
-      if (blooms.length % 3 === 0) hearts.push({ at: [x, y, z], delay: when, colour: [3, 2.1, .5] })
-    }
-    // overhead, in front of the bridge
-    for (const [n, [far, y, wide]] of [[3.2, 3.9, 3.6], [4.3, 3.6, 4], [5.4, 4.6, 4.6]].entries()) {
-      sag(at(far + (n % 2)*.4, -wide, y + .6), at(far - (n % 2)*.4, wide, y + .6), 24, .7).forEach((p, i) => {
-        const when = .2 + n*.4 + Math.abs(i - 12)*.04, count = i % 3 === 0 ? 7 : 3
-        for (let j = 0; j < count; j++) flower(p[0] + (rand() - .5)*.3, p[1] - (count > 3 ? j*.12 : rand()*.16), p[2] + (rand() - .5)*.3, when + j*.07, n + (rand() < .7 ? 0 : 1 + j), .7 + rand()*.55 - (count > 3 ? j*.05 : 0))
-        if (i % 6 === 3) lanterns.push({ at: [p[0], p[1] - .4, p[2]], delay: when + .25, colour: [1.5, .55, .4] })
-        stems.push({ at: p, delay: when - .15, colour: [.03, .12, .05], yaw: Math.atan2(side[0], side[2]) })
-      })
-    }
-    // long falls of blooms off the bridge (its face is x -16.4)
-    for (let n = 0; n < 17; n++) {
-      const z = 9.6 + n*.56 + (rand() - .5)*.25, long = 5 + ((n*5) % 7)*2
-      for (let j = 0; j < long; j++) flower(-16.25 + rand()*.1, 5.5 - j*.17 - rand()*.05, z + (rand() - .5)*.3, 1.3 + Math.abs(n - 8)*.07 + j*.05, n % 5 === 2 ? 1 : n, 1.25 - j*.04 + rand()*.3)
-    }
-    // climbing the house fronts, right (z 17.7) and left (z 10.5), from the ground up
-    for (const [z, out, x0, x1] of [[17.55, -1, -20.3, -16.7], [10.75, 1, -18.1, -16.5]]) {
-      for (let n = 0; n < 7; n++) {
-        let x = x0 + (n + .5)*(x1 - x0)/7
-        for (let j = 0; j < 17; j++) {
-          x += (rand() - .5)*.2
-          flower(x + (rand() - .5)*.2, .25 + j*.28, z + out*rand()*.08, 1.6 + n*.11 + j*.09, (n + (j > 11 ? 1 : 0)) % 4, .75 + rand()*.6)
-          if (rand() < .9) flower(x + (rand() - .5)*.5, .25 + j*.28 + rand()*.15, z + out*rand()*.08, 1.75 + n*.11 + j*.09, n + 1, .55 + rand()*.4)
-        }
-      }
-    }
-    // a five-petalled face: the two broad petals, three narrow, one lip
-    const petal = (angle, long, wide) => new T.CircleGeometry(1, 9).scale(wide, long, 1).translate(0, long*.85, 0).rotateZ(angle)
-    const parts = [petal(0, .11, .045), petal(1.35, .1, .075), petal(-1.35, .1, .075), petal(2.6, .1, .045), petal(-2.6, .1, .045)].map(g => g.toNonIndexed())
-    const face = new T.BufferGeometry()
-    face.setAttribute('position', new T.Float32BufferAttribute(parts.flatMap(g => [...g.attributes.position.array]), 3))
-    const parts_ = [
-      glints(T, 'orchid vines', stems, { shape: new T.BoxGeometry(.035, .035, .34), over: .2 }),
-      glints(T, 'orchid blooms', blooms, { shape: face, face: eye, over: .35 }),
-      glints(T, 'orchid hearts', hearts, { shape: new T.SphereGeometry(.022, 6, 4), glow: .3, halo: .1 }),
-      glints(T, 'orchid lanterns', lanterns, { shape: new T.SphereGeometry(.17, 14, 10).scale(1, 1.15, 1), glow: 1.2, halo: .14 }),
-    ]
-    for (const part of parts_) group.add(part.group)
-    return parts_
-  })()
+  // Her ending: "look at my orchids". They have taken the lane: flowering vine swagged from house to house and
+  // under the bridge, climbing the tea house front and trailing from the lintels, paper lanterns in it. Every
+  // bloom is painted by how near a lantern hangs, and nothing is nearer your eye than four metres.
+  const bloom = orchids(T, rand)
+  for (const part of bloom) group.add(part.group || part.mesh)
 
   return {
     frame(dt, time, state) {
       const end = since('orchid-row', dt)
+      for (let i = 0; i < 32; i += 4) { panes[i + 2] *= Math.exp(-dt*4); if (panes[i + 3] > 0) panes[i + 3] += dt }
       for (const part of bloom) part.update(end)
       // (the flash reuses burst.at once the throw is over, so keep where it was)
       const thrown = Math.min(1, state.burst.k*2.5)

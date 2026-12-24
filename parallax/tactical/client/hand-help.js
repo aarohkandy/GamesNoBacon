@@ -6,36 +6,36 @@
 // ui.js draws it beside the line. Camera lines never name a button or a key; mouse lines never name a hand.
 /** @type {Record<string, [string, string, string, string]>} act -> [camera, mouse, hand drawing, mouse drawing] */
 export const ACTS = {
-  raise: ['Raise your hands.', 'Move the mouse.', 'open', 'move'],
-  fist: ['Close your hand.', 'Hold the left button.', 'fist', 'left'],
-  keep: ['Keep your fist closed.', 'Keep the left button held.', 'fist', 'left'],
-  longer: ['Keep your fist closed longer.', 'Hold the left button longer.', 'fist', 'left'],
-  open: ['Throw it open.', 'Click.', 'throw', 'left click'],
-  loose: ['Throw it open.', 'Let go.', 'throw', 'click'],
-  atThem: ['Throw at them.', 'Click on them.', 'throw', 'left click'],
-  atIt: ['Throw at it.', 'Click on it.', 'throw', 'left click'],
-  thrice: ['Throw at it three times.', 'Click on it three times.', 'throw', 'left click'],
-  again: ['Throw again and again.', 'Click again and again.', 'throw', 'left click'],
-  long: ['Throw after a long hold.', 'Let go after holding long.', 'throw', 'left click'],
-  lamp: ['Throw at one lamp.', 'Click on one lamp.', 'throw', 'left click'],
-  shield: ['Raise a flat palm.', 'Hold the right button.', 'palm', 'right'],
-  catch: ['Close as it arrives.', 'Click as it arrives.', 'fist', 'left'],
-  give: ['Open your hand slowly.', 'Press E.', 'slow', 'E'],
-  join: ['Two fists, side by side.', 'Hold left button and Space.', 'two', 'left Space'],
-  both: ['Throw both open.', 'Let go.', 'two', 'click'],
-  rest: ['Rest an open hand there.', 'Click on it.', 'rest', 'left click'],
-  lamps: ['Hold your fist to each.', 'Hold left button on each.', 'fist', 'left'],
-  bring: ['Hold your fist to it.', 'Aim at the lamp.', 'fist', 'move'],
-  carry: ['Close your hand.', 'Hold Space.', 'fist', 'Space'],
-  drop: ['Open your hand.', 'Let go of Space.', 'open', 'Space'],
-  other: ['Throw with your other hand.', 'Click on them.', 'throw', 'left click'],
+  raise: ['Show your open hand.', 'Move the mouse.', 'open', 'move'],
+  fist: ['Reach to it.', 'Hold the left button.', 'rest', 'left'],
+  keep: ['Keep your hand there.', 'Keep the left button held.', 'rest', 'left'],
+  longer: ['Keep your hand there.', 'Hold the left button longer.', 'rest', 'left'],
+  open: ['Open your palm.', 'Click.', 'open', 'left click'],
+  loose: ['Open your palm.', 'Let go.', 'open', 'click'],
+  atThem: ['Open palm at them.', 'Click on them.', 'throw', 'left click'],
+  atIt: ['Open palm at it.', 'Click on it.', 'throw', 'left click'],
+  thrice: ['Palm at it. Hold.', 'Click on it three times.', 'throw', 'left click'],
+  again: ['Keep your palm there.', 'Click again and again.', 'throw', 'left click'],
+  long: ['Squeeze, then open.', 'Let go after holding long.', 'fist', 'left click'],
+  lamp: ['Palm at one lamp.', 'Click on one lamp.', 'throw', 'left click'],
+  shield: ['Both hands up. Block.', 'Hold the right button.', 'block', 'right'],
+  catch: ['Reach as it arrives.', 'Click as it arrives.', 'rest', 'left'],
+  give: ['Hold your hand out.', 'Press E.', 'rest', 'E'],
+  join: ['Squeeze a fist.', 'Hold left button and Space.', 'fist', 'left Space'],
+  both: ['Now open it.', 'Let go.', 'throw', 'click'],
+  rest: ['Hold your palm there.', 'Click on it.', 'rest', 'left click'],
+  lamps: ['Reach to each one.', 'Hold left button on each.', 'rest', 'left'],
+  bring: ['Reach to it.', 'Aim at the lamp.', 'rest', 'move'],
+  carry: ['Reach to it.', 'Hold Space.', 'rest', 'Space'],
+  drop: ['Lower your hand.', 'Let go of Space.', 'open', 'Space'],
+  other: ['Use your other hand.', 'Click on them.', 'throw', 'left click'],
   otherSpace: ['Throw with your other hand.', 'Press Space.', 'throw', 'Space'],
-  alternate: ['One hand, then the other.', 'Take turns: click, Space.', 'two', 'left Space'],
+  alternate: ['One hand, then other.', 'Take turns: click, Space.', 'two', 'left Space'],
   nowLeft: ['Now your left hand.', 'Press Space.', 'throw', 'Space'],
   nowRight: ['Now your right hand.', 'Click.', 'throw', 'left click'],
-  slowly: ['Move your fist slowly.', 'Move the mouse slowly.', 'fist', 'move'],
-  stay: ['Hands down stays. Throw goes.', 'Do nothing: stay. Click: go.', 'throw', 'left click'],
-  talk0: ['Quick throw. Quick throw.', 'Click. Click.', 'throw', 'left click'],
+  slowly: ['Move your hand slowly.', 'Move the mouse slowly.', 'open', 'move'],
+  stay: ['Hand down: stay. Palm: go.', 'Do nothing: stay. Click: go.', 'throw', 'left click'],
+  talk0: ['Quick palm. Quick palm.', 'Click. Click.', 'throw', 'left click'],
   talk1: ['Quick, then hold long.', 'Click, then hold long.', 'throw', 'left click'],
   talk2: ['Two quick, one long.', 'Two clicks, one long.', 'throw', 'left click'],
   talk3: ['Same hand as his lamp.', 'Left: Space. Right: click.', 'two', 'left Space'],
@@ -43,6 +43,18 @@ export const ACTS = {
 }
 /** The line for an act. */
 export const words = (act, camera) => ACTS[act][camera ? 0 : 1]
+/** What is missing, in one plain sentence, once a lesson step has waited too long (hand-show.js).
+ *  seen: a hand is in the picture now. both: two are. open: it reads open. dark: the picture is too dark. */
+export function missing(act, { seen = false, both = false, open = true, dark = false } = {}) {
+  if (dark) return DARK
+  if (act === 'shield') return !seen ? "I can't see your hands. Lift them up." : !both ? 'I need both hands up.' : 'Higher. In front of your face.'
+  if (!seen) return "I can't see your hand. Lift it up."
+  if (act === 'raise') return 'Hold it up and still.'
+  if (!open) return 'Open your fingers wide.'
+  if (act === 'give') return 'Hold it out toward her.'
+  return act === 'atThem' || act === 'open' ? 'Point your palm at him.' : 'Move your hand onto the lamp.'
+}
+export const DARK = "It's dark. Turn on a lamp near you."
 /** The act a line on screen belongs to, or '' when it is not a control instruction. */
 export const actOf = text => Object.keys(ACTS).find(act => ACTS[act][0] === text || ACTS[act][1] === text) || ''
 
@@ -53,12 +65,15 @@ const FIST = 'M8 40V24a4 4 0 0 1 8 0v8-12a4 4 0 0 1 8 0v12-13a4 4 0 0 1 8 0v13-1
 // a flat hand, fingers together, upright
 const PALM = 'M15 58c-3-6-4-10-8-18-2-4 2-6 5-3l3 4V12c0-4 6-4 6 0V8c0-4 6-4 6 0v2c0-4 6-4 6 0v6c0-4 6-4 6 0v30c0 7-3 9-5 12Z M21 12v20 M27 10v22 M33 16v17'
 const RAYS = 'M4 8l5 5M24 1v6M44 8l-5 5'
+// two flat hands, one each side of the face
+const BLOCK = `<path d="${PALM}"/><path d="${PALM}" transform="translate(90 0) scale(-1 1)"/><circle cx="45" cy="30" r="9" stroke-dasharray="3 4"/>`
 /** The small picture that goes beside an act's line: a drawn hand, or a drawn mouse. */
 export function picture(act, camera) {
   const [, , hand, mouse] = ACTS[act]
   const path = d => `<path d="${d}"/>`
   if (camera) {
     let inside = path(hand === 'fist' || hand === 'two' ? FIST : hand === 'palm' ? PALM : OPEN), box = '0 0 48 62'
+    if (hand === 'block') inside = BLOCK, box = '0 0 90 62'
     if (hand === 'two') inside += `<g transform="translate(90 0) scale(-1 1)">${path(FIST)}</g>`, box = '0 0 90 62'
     if (hand === 'throw') inside = `<g transform="translate(0 8)">${inside}</g>` + path(RAYS), box = '0 0 48 70'
     // slowly: the fingers coming apart, drawn as three small steps beside the hand
@@ -92,7 +107,7 @@ export function createAdvice() {
     let line = ''
     // where the hands are in the camera's picture (without the follow zoom that is where they are drawn too)
     const hands = light ? [light.left, light.right].filter(h => h.present && h.at).map(h => ({ ...h, at: h.cam ?? h.at })) : []
-    if (luma < 45) line = 'Come closer to the light. A lamp in front of you helps, and the mouse works too.'
+    if (luma < 45) line = DARK
     else if (slowSince >= 0 && t - slowSince > 3000) line = 'The camera is slow. A brighter room helps it, and the mouse works too.'
     else if (light && light.lostMs > 2500) line = span !== null && span < .17 ? 'Come a little closer to the camera.' : 'I cannot see your hands. Lift them to your chest, facing the camera.'
     else if (turned) line = 'Turn your palm to the camera, not sideways.'

@@ -45,10 +45,12 @@ export const CREW = {
 const FRIGHTENED = ['child', 'oldman', 'nurse']
 
 // Poses, body space: +x left, +z forward; the right arm is on -x.
+// A foe's cold lamp, held out at the chest where it is seen from across the street.
+const HELD = [[.42, -.78, .46], [0, .3, .95]]
 const WAYS = ['right', 'left', 'sat', 'right', 'sat', 'left']
 const POSES = {
   // Wind-ups put the weight on the back foot with the tool high behind: the shape says it before the glint does.
-  prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], armL: [[.34, -.9, .28], [.04, -.12, 1]], tool: [-.1, -.6, .8] },
+  prybar: { carry: { armR: [[-.24, -1, .05], [-.05, -.75, .66]], armL: HELD, tool: [-.1, -.6, .8] },
     windup: { armR: [[-.3, .85, -.3], [.2, .45, -.9]], armL: [[.3, .85, -.05], [-.55, .7, -.45]], tool: [.1, .8, -.6], spine: [0, .91, -.42], head: [0, .97, .2], drop: .1,
       legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
     strike: { armR: [[-.2, -.15, 1], [.15, -.55, .85]], armL: [[.2, -.15, 1], [-.35, -.55, .75]], tool: [0, -.45, .9], spine: [0, .8, .6], drop: .14,
@@ -60,12 +62,12 @@ const POSES = {
     strike: { armR: [[-.2, 0, 1], [.4, -.35, .85]], armL: [[.3, -.2, .9], [-.6, -.3, .75]], tool: [.45, -.3, .85], spine: [-.1, .85, .5], drop: .14,
       legs: [[.2, -.6, .8], [.03, -.95, -.3], [.12, -.85, -.5], [.05, -.8, -.6]] } },
   // A pole taller than he is, held upright in two hands with the cup over his head.
-  snuffer: { carry: { armR: [[-.56, -.78, .28], [-.14, -.1, .98]], armL: [[.34, -.9, .28], [.04, -.12, 1]], tool: [-.1, 1, .02] },
+  snuffer: { carry: { armR: [[-.56, -.78, .28], [-.14, -.1, .98]], armL: HELD, tool: [-.1, 1, .02] },
     windup: { armR: [[-.45, .55, -.5], [.1, 1, -.1]], armL: [[.25, .75, .4], [-.55, .8, -.1]], tool: [-.1, .75, -.65], spine: [0, .93, -.36], head: [0, .97, .2], drop: .1,
       legs: [[.14, -.82, .55], [.03, -1, -.05], [.1, -.93, -.36], [.04, -.9, -.43]] },
     strike: { armR: [[-.2, -.1, 1], [.2, -.3, .9]], armL: [[.25, -.1, 1], [-.45, -.3, .8]], tool: [0, .2, 1], spine: [0, .82, .57], drop: .14,
       legs: [[.14, -.6, .8], [.03, -.95, -.3], [.1, -.85, -.5], [.04, -.8, -.6]] } },
-  thrower: { carry: { armR: [[-.3, -1, .15], [-.15, -.35, .95]], armL: [[.3, -.95, .1], [.05, -.9, .4]], tool: [0, 1, 0] },
+  thrower: { carry: { armR: [[-.42, -.78, .46], [0, .3, .95]], tool: [0, 1, 0] },
     windup: { armR: [[-.45, .85, -.3], [.05, 1, .05]], armL: [[.2, .05, 1], [.05, .2, 1]], tool: [.25, .95, .2], spine: [-.1, 1, -.2], legs: null },
     strike: { armR: [[-.2, .1, 1], [0, -.3, 1]], armL: [[.6, -.8, 0], [.3, -.9, .2]], tool: [0, .6, .8], spine: [0, .85, .5] } },
   stripped: { carry: { armR: [[-.55, -.75, .3], [-.15, -.25, 1]], armL: [[.55, -.75, .3], [.15, -.2, 1]], tool: [-.55, .35, .75], hurried: [-.3, -.2, .93], spine: [0, .55, .84], head: [0, .9, .44], drop: .28, legs: [[.22, -.78, .58], [.05, -.82, -.57]] },
@@ -90,7 +92,8 @@ const POSES = {
   going: { armR: [[-.2, -.9, .38], [.2, -.05, .98]], spine: [0, .98, .18], head: [0, .97, .25] },
   standing: { armR: [[-.2, -.9, .42], [.55, .1, .83]], armL: [[.2, -.9, .42], [-.55, .1, .83]], spine: [0, 1, .06], head: [0, .98, .18] }
 }
-// Before they see you, each is busy with something of their own, half turned away.
+// Before they see you, friends are busy with something of their own, half turned away. Foes are already out with
+// their lamps up, looking for yours.
 const SITTING = { drop: .84, legs: [[.16, -.04, 1], [-.02, -1, .06]], way: 'crate' }
 const IDLE = {
   // Blowing into cold hands.
@@ -104,7 +107,7 @@ const IDLE = {
   sack: { armR: [[-.2, -.86, .47], [.12, -.82, .56]], armL: [[.2, -.86, .47], [-.12, -.82, .56]], spine: [0, .66, .75], head: [0, .75, .66],
     drop: .3, legs: [[.2, -.8, .56], [.02, -.92, -.4]], prop: 'sack' }
 }
-const BUSY = ['slip', 'crate', 'smoke', 'mend', 'sack', 'hands']
+const BUSY = ['hands', 'crate', 'mend', 'slip']
 // The same, moving.
 function busy(name, t, h) {
   const base = IDLE[name], swing = (v, x, y, z) => v.map((n, i) => n + [x, y, z][i])
@@ -206,7 +209,7 @@ export function createCrew(scene, flash) {
     // Not the three under the sheet, and nobody a situation has placed to throw.
     if (type !== 'line' && type !== 'torch' && !m.aim && !m.tag) {
       const h = own(m)
-      m.act = type === 'frightened' ? (m.id % 2 ? 'hands' : 'crate') : BUSY[m.id % BUSY.length]
+      m.act = type === 'frightened' ? BUSY[m.id % BUSY.length] : 'watch'
       // They notice one after another, never together.
       m.notice = clock + Math.min(4.6, (type === 'stripped' ? .5 : 1.3) + members.filter(o => o.act).length + h * .7)
       m.yaw += (m.id % 2 ? 1 : -1) * (.9 + h * .7)
@@ -379,17 +382,14 @@ export function createCrew(scene, flash) {
       if (m.kind === 'thrower') chill(m.cold, m.state === 'windup' ? null : 'cold')
       const body = m.body.group, yaw = body.rotation.y, sin = Math.sin(yaw), cos = Math.cos(yaw)
       if (m.mine) {
-        const size = body.scale.x
-        if (m.act) m.cold.position.set(body.position.x + cos * .55 + sin * .2, .33 * size, body.position.z - sin * .55 + cos * .2)
-        else {
-          m.body.off(m.cold.position)
-          // a little out and forward of the leg, so it is seen from the front
-          m.cold.position.x += cos * .06 + sin * .06
-          m.cold.position.z += -sin * .06 + cos * .06
-          m.cold.position.y = Math.max(.33 * size, m.cold.position.y)
-        }
+        const size = body.scale.x * 1.3
+        m.body.off(m.cold.position)
+        // a little out and forward of the hand, so it is seen from the front
+        m.cold.position.x += cos * .06 + sin * .08
+        m.cold.position.z += -sin * .06 + cos * .08
+        m.cold.position.y = Math.max(.33 * size, m.cold.position.y)
         m.cold.scale.setScalar(size)
-        m.cold.rotation.set(0, yaw, m.act ? 0 : Math.sin(clock * 2.3 + m.id) * .07)
+        m.cold.rotation.set(0, yaw, Math.sin(clock * 2.3 + m.id) * .07)
       }
       if (!(m.kind === 'thrower' && m.state === 'windup')) near.push(m)
     }
@@ -401,7 +401,7 @@ export function createCrew(scene, flash) {
         m.cold.getWorldPosition(flame).y -= .2 * m.body.group.scale.x
         const yaw = m.body.group.rotation.y
         // in front of the body, so it is the chest and the underside of the face that take it
-        if (i < coldLights.length) coldLights[i].set(flame.x + Math.sin(yaw) * .28, flame.y + .25, flame.z + Math.cos(yaw) * .28, .42)
+        if (i < coldLights.length) coldLights[i].set(flame.x + Math.sin(yaw) * .18, flame.y + .15, flame.z + Math.cos(yaw) * .18, .55)
         if (i < chilly.length) { chilly[i].position.set(flame.x + Math.sin(yaw) * .15, flame.y, flame.z + Math.cos(yaw) * .15); chilly[i].intensity = 2.4 }
       } else {
         if (i < coldLights.length) coldLights[i].w = 0
@@ -419,6 +419,12 @@ export function createCrew(scene, flash) {
     m.hold = null
     if (m.state === 'stopped' && m.t < 0) return m.body.apply(m.pose, 0)
     if (m.going) { want = m.speed > .1 ? POSES.going : POSES.standing; rate = 3.5 }
+    else if (m.act === 'watch') {
+      // The lamp up, the head going from side to side, whatever else they carry held as ever.
+      const carry = poses.carry, scan = Math.sin(clock * (.6 + h * .4) + h * 20)
+      want = { ...carry, armL: m.kind === 'thrower' ? [[.2, -.98, .06], [.1, -.85, .45]] : carry.armL, spine: [scan * .08, 1, .03], head: [scan * .55, .93, .22] }
+      rate = 6
+    }
     else if (m.act) { want = busy(m.act, clock, h); rate = 6; if (want.way) pose.way = want.way }
     else if (m.state === 'stopped') {
       // Nobody's knees give on the same beat.
@@ -484,7 +490,7 @@ export function createCrew(scene, flash) {
     const tool = m.body.tool
     holdTool(m.body, pose.toolDir, dt ? k : 1)
     // While busy the tool stands or lies beside them; on noticing it comes up into the hand.
-    const laid = m.act ? 1 : Math.max(0, 1 - (clock - (m.seen ?? -9)) / .5)
+    const laid = m.act === 'watch' ? 0 : m.act ? 1 : Math.max(0, 1 - (clock - (m.seen ?? -9)) / .5)
     if (tool && laid > 0) {
       const lamp = tool.name === 'Lantern'
       tool.position.lerp(beside.set(-.55, lamp ? .33 : .035, lamp ? .2 : -.2), laid)

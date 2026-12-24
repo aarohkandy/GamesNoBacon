@@ -319,7 +319,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   const software = /swiftshader|llvmpipe|software/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
   const warmed = new WeakSet(); // someone new in a place already drawn warms only themselves
   // behind a picture that is up, building gets a few ms of a frame; behind a curtain or the title, much more
-  const curtained = () => paused || !current || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
+  const curtained = () => paused || !current || curtain || Boolean(host.querySelector(':scope > .world-loading.cover:not(.held)'));
   budget(() => curtained() ? 100 : 6);
   paced(() => curtained() ? 100 : 8);
   // A pipeline is made for one kind of target only, and a set is drawn into two: the lens's own (multisampled, with
@@ -330,7 +330,9 @@ export function createFilm(host, {quality = 'high'} = {}) {
   async function warmDraw(set) {
     if (software) return;
     // the lens makes its own targets and passes at its first draw: an empty one, while there is no picture
-    if (!current) lens.render(set.scene, warmer, null, null, 0);
+    if (!current) { // the depth of field passes too, or the first close shot builds them
+      for (const dof of [{focus:3, aperture:.2}, null]) { lens.set({dof}); lens.render(set.scene, warmer, null, null, 0); }
+    }
     const drawn = [];
     set.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !warmed.has(o)) { warmed.add(o); drawn.push(o); } });
     const kinds = set.data.mirrors?.length ? [lensKind, mirrorKind] : [lensKind];
@@ -386,7 +388,7 @@ export function createFilm(host, {quality = 'high'} = {}) {
   // their first draws stop the page. Whatever a line, the walk or a night piece needs leaves this set and runs.
   let playing = false, curtain = false;
   let chapter = new Set(), listed = []; // the chapter's people and places
-  let charted = false, lastNode = null; // a chart asked for the next chapter; the scene of the last line
+  let lastNode = null; // the scene of the last line
   const stocked = new Set(); // 'place who' that has been built and drawn once
   let titled = false; // the last line shown was the title's
   // asked again every fifth of a second, so two builds can never end up waiting for each other
@@ -431,11 +433,24 @@ export function createFilm(host, {quality = 'high'} = {}) {
       fail(new Error('Afterlight: not there after 120 s'));
     }, 120000))]).finally(() => clearTimeout(timer));
   }
+  // Nothing of the chapter is built behind a running picture: what is not there yet is built before the next scene,
+  // or the walk, comes up, under the card. (A place whose build threw is asked for again only by a line that needs it.)
+  const broken = new Set();
+  const unready = needed => listed.filter(({place, people}) => !needed.has(place) && !given.has(place) && !broken.has(place) && !there(place, people));
+  /** `needed` ([place, people] each) for the picture that waits, and `others` with them; resolves with what was needed. */
+  function gather(needed, others) {
+    let got = null;
+    const mine = Promise.all(needed.map(([name, who]) => stage(name, who))).then(built => got = built);
+    // the rest of the chapter is a kindness: its failures are its own
+    const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
+    const all = [...needed, ...others.map(one => [one.place, one.people])];
+    return jumpQueue(all.map(([name]) => name), within(all, mine.then(() => extra)).then(() => got, error => got ?? Promise.reject(error)));
+  }
   const raising = new Map(); // place -> the people its running build is for
   function stage(name, cast) {
     const run = (building.get(name) ?? Promise.resolve())
       .then(() => { raising.set(name, cast); return build(name, cast).finally(() => raising.delete(name)); });
-    building.set(name, run.catch(() => {}));
+    building.set(name, run.then(() => { broken.delete(name); }, () => { broken.add(name); }));
     return run;
   }
   async function build(name, cast) {
@@ -856,8 +871,10 @@ export function createFilm(host, {quality = 'high'} = {}) {
       // every place this line cuts to, with everyone it shows there
       const needed = new Map(plan.length ? [] : [[set, cast]]);
       for (const shot of plan) needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
+      const inScene = !spec.title && !fromTitle && node.id === lastNode;
+      if (!spec.title) lastNode = node.id;
       // a scene's other places (a memory, the far end of a call) are built with its first line, not in the middle of it
-      if (plan.length && node.id !== swept && !fromTitle) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
+      if (!spec.title && !inScene) for (let l = spec.line + 1; l < node.lines.length; l++) for (const shot of planShots(node, l, {set, cast})) {
         needed.set(shot.set, [...new Set([...needed.get(shot.set) ?? [], ...shot.cast])]);
       }
       // the callers a plug can cut to (patch.js) are built with their scene, never under the player's hand
@@ -866,25 +883,12 @@ export function createFilm(host, {quality = 'high'} = {}) {
       }
       // everything this line cuts to is built before its picture moves: nothing is built behind a running one
       const unbuilt = [...needed].some(([name, who]) => !builtPlaces.has(name) || who.some(one => !stocked.has(name + ' ' + one)));
-      // a cut inside a scene is plain black and builds only its own place; a change of scene, or a chart left
-      // before its places were built, takes the clock card and builds the rest of the chapter with it
-      const inScene = !spec.title && node.id === lastNode, fromChart = charted && !spec.title;
-      if (!spec.title) { lastNode = node.id; charted = false; }
-      const rest = listed.filter(({place, people}) => !needed.has(place) && (!builtPlaces.has(place) || people.some(one => !stocked.has(place + ' ' + one))));
-      const midway = Boolean(!spec.title && current && !fromTitle && (unbuilt || fromChart && rest.length));
-      const others = midway && !inScene ? rest.filter(one => !given.has(one.place)) : [];
+      // a cut inside a scene is plain black and builds only its own place; a change of scene, and the first one after
+      // the title, takes the clock card until the rest of the chapter is built too
+      const others = spec.title || inScene ? [] : unready(needed);
+      const midway = Boolean(!spec.title && current && (unbuilt || others.length));
       let going = null, covered = null, staged = null;
-      const build = () => {
-        if (going) return going;
-        let got = null;
-        const mine = Promise.all([...needed].map(([name, who]) => stage(name, who))).then(built => got = built);
-        // the rest of the chapter is a kindness: its failures are its own
-        const extra = Promise.all(others.map(({place, people}) => stage(place, people))).catch(error => console.warn('Afterlight place ahead', error));
-        if (spec.title) return going = mine;
-        const all = [...needed, ...others.map(one => [one.place, one.people])];
-        return going = jumpQueue(all.map(([name]) => name),
-          within(all, mine.then(() => extra)).then(() => got, error => got ?? Promise.reject(error)));
-      };
+      const build = () => going ??= spec.title ? Promise.all([...needed].map(([name, who]) => stage(name, who))) : gather([...needed], others);
       curtain = midway;
       if (midway || !spec.title && unbuilt) {
         const cover = host.appendChild(Object.assign(document.createElement('div'), {className:'world-loading cover'}));
@@ -1200,7 +1204,6 @@ export function createFilm(host, {quality = 'high'} = {}) {
         .then(() => { if (!cast) built?.(i + 1); }), Promise.resolve()).catch(error => console.warn('Afterlight preload', names, error));
       if (whole) {
         listed = list.filter(entry => entry.people);
-        charted = paused; // main.js asks for the next chapter with the chart up
       }
       return all;
     },
@@ -1403,9 +1406,16 @@ export function createFilm(host, {quality = 'high'} = {}) {
       for (const actor of unseen) actor.root.visible = true; // on foot the camera is free, and they are still there
       walking = {update};
       // everything the opening cuts to is loaded now, never during play
-      const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading'}));
+      const street = ['lane', [...new Set(['mara', ...listed.find(entry => entry.place === 'lane')?.people ?? []])]];
+      const others = unready(new Map([street]));
+      const unbuilt = [street[0], ...others.map(one => one.place)].some(name => !builtPlaces.has(name));
+      const loading = container.appendChild(Object.assign(document.createElement('div'), {className:'world-loading' + (unbuilt || others.length ? ' cover' : '')}));
       loading.innerHTML = '<span class="eyebrow">Bellweather</span>';
-      jumpQueue(['lane'], within([['lane', ['mara']]], stage('lane', ['mara']))).then(set => {
+      curtain = true;
+      const build = () => gather([street], others);
+      const staged = unbuilt && api.card ? painted().then(build) : build();
+      const covered = unbuilt && api.card ? card(staged) : null;
+      staged.finally(() => covered).finally(() => { if (request === token) curtain = false; }).then(([set]) => {
         loading.remove();
         if (request !== token || dead) return;
         place(set, ['mara'], '');

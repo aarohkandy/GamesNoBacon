@@ -330,6 +330,13 @@ function chapterFrom(node) {
   }
   return list;
 }
+// A chapter is asked for as soon as one of its pictures is: what of it is not built comes under the card (film.js).
+let asked = 0;
+function askChapter(node) {
+  if (node.chapter === asked) return;
+  asked = node.chapter;
+  film.preload?.(film.places?.(chapterFrom(node)) ?? []);
+}
 // The night's branching so far, at the end of a chapter: what was taken, what was not, and a way back.
 function chapterEnd(finished) {
   clearView();
@@ -765,6 +772,7 @@ function render(cut = false,firstEnding = false,kept = false) {
     artFor(node.lines[Math.min(line,node.lines.length-1)]);
   screen.dataset.scene = node.id;
   screen.dataset.line = String(line);
+  askChapter(node);
   const at = !game.ended ? line : kept ? 'ending' : null;
   const piece = at === null ? null : night.due(at);
   if (piece) {

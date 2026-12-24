@@ -1,21 +1,12 @@
-// The empty hands: click as their lamp arrives, keep holding, turn to one of them and let go.
-let held = 0
+// The night market: put the hand on their lamp in the air and send light at it.
+let t = 0
 
 export function drive({ playing, pose, crew, dt }) {
   if (!playing) return null
-  const foes = crew.members().filter(m => m.kind !== 'frightened' && m.state !== 'stopped' && m.state !== 'lit')
-    .sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z))
-  const foe = foes[0] && { x: foes[0].x, y: 1.2, z: foes[0].z }
-  if (playing.loaded.right || playing.loaded.left) {
-    held = (held + dt) % 1.5
-    return { at: foe, fist: held < .7 }
-  }
-  if (playing.free) {
-    held = (held + dt) % 1.6
-    return { at: foe, fist: held < 1.1 }
-  }
-  held = 0
+  const near = crew.members().find(m => m.kind !== 'thrower' && m.kind !== 'frightened' && m.state !== 'stopped' && m.state !== 'lit' && Math.hypot(m.x - pose.x, m.z - pose.z) < 6)
   const lamp = crew.lamps.flying()[0]
-  if (!lamp) return { at: foe }
-  return { at: { x: lamp.group.position.x, y: lamp.group.position.y, z: lamp.group.position.z }, fist: lamp.seconds - lamp.t < .25 }
+  t = (t + dt) % .3
+  if (near) return { at: { x: near.x, y: 1.2, z: near.z }, fist: t > .15 }
+  if (!lamp) return null
+  return { at: { x: lamp.group.position.x, y: lamp.group.position.y, z: lamp.group.position.z }, fist: t > .15 }
 }

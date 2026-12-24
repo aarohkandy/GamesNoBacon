@@ -308,15 +308,18 @@ test('nothing is won by standing and watching: each place\'s own job fails with 
 })
 
 test('leaving the night takes both its lamps with it', () => {
-  const scene = new THREE.Scene(), crew = createCrew(scene)
-  const lamps = () => { let n = 0; scene.traverse(o => { if (o.isPointLight) n++ }); return n }
-  const before = lamps()
-  // As main.js does it: no scene handed over, the campaign finds it through the crew.
-  const run = createCampaign({ places: PLACES, storage: store(), crew, flash: {}, source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }, say: () => {} })
+  const scene = new THREE.Scene()
+  const lamps = () => scene.children.filter(o => o.isPointLight).length
+  // As main.js does it: no scene handed over, the campaign finds it through a body of the crew's.
+  const crew = { spawn() {}, burst() {}, reset() {}, alive: () => 0, update: () => [], members: () => [{ body: { group: { parent: { parent: scene } } } }], tune() {}, lure() {}, ember() {}, give() {}, shield() {} }
+  const storage = store()
+  writeSave(storage, { ...freshSave(), place: 1, seenIntro: true })
+  routeLegs(PLACES[1])
+  const run = createCampaign({ places: PLACES, storage, crew, flash: {}, source: { update: () => ({ events: [], light: { left: idleHand(), right: idleHand(), lean: 0, lostMs: 0 } }) }, say: () => {} })
   run.update(.05, 50)
-  assert.equal(lamps(), before + 2)
+  assert.equal(lamps(), 2)
   run.dispose()
-  assert.equal(lamps(), before)
+  assert.equal(lamps(), 0)
 })
 
 test('no two fights are alike', () => {
@@ -554,7 +557,7 @@ test('a task lamp is a target for a resting hand, only while a throw at it is as
   const [lamp, ...rest] = run.targets()
   assert.equal(rest.length, 0)
   assert.ok(Math.abs(lamp.yaw) < .05 && Math.abs(lamp.pitch) < .2, `lamp at ${lamp.yaw} ${lamp.pitch}`)
-  assert.equal(view.teach, 'Rest an open hand there.')
+  assert.equal(view.teach, 'Hold your palm there.')
   // a deed that is not a throw lists nothing
   for (const verb of ['shield', 'hold', 'big', 'relay', 'give', 'carry']) {
     run.state.deed.verb = verb

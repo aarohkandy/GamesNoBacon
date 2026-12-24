@@ -42,7 +42,7 @@ const nobody = () => Object.fromEntries(KEPT.map(name => [name, false]))
 // The gesture each of the lesson's asks is teaching.
 const ASKS = { call: 'raise', fist: 'fist', release: 'open', prybars: 'open', lamp: 'palm', pia: 'give' }
 // The gesture a deed asks of the hand (view.ghost).
-const SHOW = { far: 'fist', shield: 'palm', hold: 'fist', thrice: 'open', big: 'join', relay: 'fist', wind: 'open', give: 'give', carry: 'fist' }
+const SHOW = { far: 'open', shield: 'palm', hold: 'open', thrice: 'open', big: 'open', relay: 'fist', wind: 'open', give: 'open', carry: 'fist' }
 const iri = text => ({ who: 'Iri', text })
 // Each name FOR can give, as a whole line, so every one has a take (scripts/voice/lines.mjs reads literal text only).
 const NOT_COMING = {
@@ -60,7 +60,7 @@ const FAILED = {
   'needle-lane': iri('The pilot light died. The foundry stays cold.'),
   concourse: iri("The windows stayed dark. We couldn't read the names.")
 }
-const TAKES = { wind: 6, thrice: 3 }
+const TAKES = { wind: 6, thrice: 3, hold: 3, big: 3, give: 2 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // Distance from point p to the walk or sight line a..b.
 const beside = (p, a, b) => {
@@ -635,15 +635,13 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
     if (d.verb === 'big' && d.big) d.done = 1
     for (const e of events) {
       if (e.type === 'burst') {
-        if (d.verb === 'far' && on(e.aim, d, 14)) {
-          if (e.tier === 'spark') d.short = true
-          else d.done = 1
-        } else if (TAKES[d.verb] && on(e.aim)) { d.done += 1 / TAKES[d.verb] + 1e-9; sound.ting?.(d.done) }
-      } else if (d.verb === 'give' && e.type === 'give' && e.open >= .9 && on(e.aim)) d.done = 1
+        // Any light sent at it counts, however strong: nothing asks for a long hold.
+        if (d.verb === 'far' && on(e.aim, d, 14)) d.done = 1
+        else if (TAKES[d.verb] && on(e.aim)) { d.done += 1 / TAKES[d.verb] + 1e-9; sound.ting?.(d.done) }
+      }
     }
     for (const hand of [light.left, light.right]) {
       if (!hand) continue
-      if (d.verb === 'hold' && hand.charge > 0 && on(hand.aim)) { d.done += dt / 2.6; break }
       if (d.verb === 'shield' && hand.shield && on(hand.aim)) { d.done += dt / 3; break }
       if (d.verb === 'carry' && hand.charge > 0) {
         const next = d.lamps.find(l => !l.lit && on(hand.aim, l, 9))
@@ -790,13 +788,16 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
         if (l.glass) l.glass.emissiveIntensity = c.over === key ? 1.2 : .08 + .06 * Math.sin(clock * 3)
       }
       if (c.told && !talking()) c.waited += dt
+      c.armed ||= clock > READY && clock - (c.shot || 0) > .9
       if (c.waited > REMIND && !c.reminded) c.reminded = true, say(OSEI.wait)
       for (const event of events) {
-        // Only a hand closed after the lamps were shown: nothing still held from the fight answers for you.
+        // Only what was begun after the lamps were shown: a palm still held from before is a run of shots with no
+        // rest in it, and answers nothing until it has stopped for a moment.
         if (event.type === 'close') { c.armed ||= clock > READY; continue }
         // A resting hand's shot is not an answer: only a hand that moved says anything.
         if (event.by === 'lock' || event.type !== 'burst' && event.type !== 'give') continue
         if (event.type === 'burst') seenThrow(event)
+        if (!c.armed) c.shot = clock
         const pick = c.armed && (event.type === 'burst' || event.open >= .9) && answerAt(event.aim)
         if (pick) { c.chosen = pick; break }
       }
@@ -1358,12 +1359,9 @@ export function createCampaign({ places, storage, source, crew, flash, camera = 
   // Both fists together long enough: the big one only needs opening.
   const bigReady = () => !!hands?.left?.joined && Math.max(hands.left.charge || 0, hands.right.charge || 0) >= (camera ? 1.1 : TIERS.big.min)
   function deedAct() {
-    const held = Math.max(hands?.left?.charge || 0, hands?.right?.charge || 0), verb = deed.verb
-    if (deed.short && held < TIERS.lance.min) return 'longer'
-    if (verb === 'far') return held >= TIERS.lance.min ? camera || pressed ? 'loose' : 'open' : camera ? 'rest' : 'fist'
-    if (verb === 'hold') return held ? 'keep' : 'fist'
-    if (verb === 'big') return bigReady() ? 'both' : 'join'
-    return { shield: 'shield', thrice: 'thrice', relay: 'catch', wind: 'again', give: 'give', carry: 'lamps' }[verb]
+    const verb = deed.verb
+    if (verb === 'far' || verb === 'give') return 'atIt'
+    return { shield: 'shield', relay: 'catch', carry: 'lamps' }[verb] || 'thrice'
   }
   // The thing an act applies to, as the eye sees it (the same lens as choiceView), just above it.
   function markFor(act) {

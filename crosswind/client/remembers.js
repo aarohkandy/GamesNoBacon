@@ -21,7 +21,7 @@ const PLACE = {
   Tuesday: { x: 7.3, z: -32.5, yaw: 1.48, ahead: 9.5, right: -3, walls: { left: 24.3, right: 8.15, y: 7.9 } },
   Wednesday: { x: 0, z: 34, yaw: -.04, ahead: 11, right: 0, walls: { left: 8.7, right: 8.3, y: 7.8 } },
   // Abel's side of the Cape is open: the right end of each wire is on a post on the house roof there.
-  Thursday: { x: -5, z: -32, yaw: 2.85, ahead: 11, right: 0, lift: -.8, walls: { left: 11.6, right: 9.3, y: 8, post: 6.9, back: -1 } },
+  Thursday: { x: -5, z: -32, yaw: 2.85, ahead: 11, right: 0, lift: -.8, walls: { left: 11.6, right: 9.6, y: 8, post: 6.3, back: -1 } },
   Friday: { x: 0, z: 29, yaw: 0 },
   Saturday: { x: 9, z: -31, yaw: 3.07 },
   Sunday: { x: 0, z: 34, yaw: -.06, ahead: 11, right: 0, lift: -.8, walls: { left: 8.7, right: 8.3, y: 8.45 } }

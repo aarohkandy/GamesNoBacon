@@ -1,11 +1,11 @@
-// BLACKOUT fist detector (DESIGN item 1). Pure: no DOM, no camera, no clock of its own.
+// BLACKOUT hand detector (DESIGN item 1). Three acts: an open palm at somebody shoots, both hands up in front
+// of the face block, a squeezed fist opened again is the same shot, stronger. Pure: no DOM, no camera, no clock of its own.
 //   const d = createFistDetector({ receiver, targets })
 //   const events = d.push(frame)   // once per camera frame, frame.time = capture time (ms)
 //   const light  = d.state(nowMs)  // once per render frame
 // createCameraSource() in camera-source.ts wraps it around the webcam; it is re-exported here.
 // Contract: light-events.js. Landmarks are MediaPipe image coords (unmirrored); mirroring happens here.
 import { TIERS, idleHand, tierFor } from './light-events.js'
-import { throwFeatures, throwScore, type Glance } from './throw-gate.js'
 import type { Landmark } from '../../src/tracking'
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -15,35 +15,41 @@ export { createCameraSource } from './camera-source.ts'
 /** Every threshold. Tune here, or pass `config` (the practice page edits it live). */
 export const FIST = {
   // openness o = mean over four fingers of |tip-wrist| / |mcp-wrist|
-  closed: 1.34, open: 1.5, flat: 1.6, fullOpen: 1.85,
+  closed: 1.34, open: 1.5, fullOpen: 1.85,
   closedFinger: 1.65,   // any one finger this straight = not a fist (pointing, OK sign)
-  // clear intent: a hand is raised, then holds a fist, then throws it open
+  // a fist: a hand is raised, then holds it
   raisedY: .75, loweredY: .78, raisedMs: 100,  // palm height in picture heights; desk and lap hands do nothing
   fistMs: 150,          // the median of this long must be a fist, three fingers of four curled
-  sureFist: 1.2,        // this tight, and a throw lost to blur still counts
   shrunk: .75,          // an 'open' hand much smaller than the fist was is a fist half out of the picture
   // where a face is, mirrored picture coords: a fist found there has to be tracked a while before it counts
   faceX: .12, faceTop: .2, faceBottom: .65, faceMs: 300,
   sizeOfHand: .55,      // of the player's own open hand: anything smaller is not one of theirs
   armSize: .06,         // smaller than this (wrist to knuckle, picture heights) is a shape on a chin, not a fist
-  riseMs: 250, openFrames: 2,      // a slower throw: fist to open this fast, open for two frames
-  // a throw opens the hand, not a finger: three of the four must be out, and have come well out from the fist.
-  // (Measured on 88 minutes of real people pointing, clicking and swiping: this is what tells them apart.)
-  fingerOpen: 1.5, fingerRise: .4,
-  // and what the rules let through is put to the learned gate (throw-gate.ts). 0 turns it off.
-  gate: .5,
-  // A throw with something it can hit (options.targets) within throwReach hand sizes of where the fist was is put
-  // to the judge at `gate`; with nothing there it is asked to be surer. A missed throw costs more than a stray one.
-  throwReach: 2.5, farGate: .7,
-  // a throw is motion. One frame with the fist opening fast (or the hand rushing at the camera) lights the
-  // palm; the next frame confirms the shot, or takes it back.
-  windupRise: .22, windupStep: .18, windupGrow: 1.18,
-  // the light follows the hand's closing from the very first frame, whatever the rules say about firing
+  // the light follows the hand's closing from the very first frame
   glowFrom: .15, glowCharge: .09,
+  // The palm: an open hand resting on something it can hit (options.targets) sends its light there, and goes on
+  // sending it, one shot a beat, until the hand closes, drops or leaves. Lengths are the player's own hand sizes
+  // (wrist to knuckle), so it is the same near and far.
+  lockMs: 350, beatMs: 800, lockReach: .85, lockSpeed: .8,   // ms to gather · ms between shots · hand sizes · hand sizes a second still "resting"
+  lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
+  lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
+  lockY: .8,                                 // palm height it may rest at
+  lockFacing: 0,                             // 0..1: how squarely the palm (or back) must face the camera. 0 = not asked
+  // The squeeze: a fist held this long and opened again is the same shot, stronger; longer, wider.
+  squeezeMs: 450, bigMs: 1300, squeezeReach: 1.6,
+  // The reach: where a thing wants giving, an open hand resting on it gives: nothing for reachMs, then open
+  // climbs 0..1 over giveMs, and again after giveRest.
+  reachMs: 200, giveMs: 800, giveRest: 600,
+  // where anything at all may be given to (the director says so: a long answer, the lesson, the last lamp) a palm
+  // on a listed thing still sends, but only after this long: the reach has had its turn
+  longMs: 1200,
+  // The block: both hands up in front of the face, open or not, blurred or not.
+  blockX: .3, blockTop: .1, blockY: .64,     // within this far of the middle (picture widths) and between these heights
+  blockApart: 5.5,                           // no further apart than this many hand sizes
+  blockMs: 150, blockHold: 350,              // ms to raise it · ms it outlives a hand lost or strayed
   zWeight: 1,           // how much of MediaPipe's depth to use in distances. 0 = flat picture only
-  rise: .38,            // o must climb this far above the fist's median to fire
   minCharge: .15,       // s
-  limbo: 600,           // ms allowed between closed and open before the charge drains
+  limbo: 900,           // ms allowed between closed and open before the charge drains
   // optional per-player calibration: closed = F + kClosed (O-F), open = F + kOpen (O-F)
   kClosed: .25, kOpen: .55, spread: .4, holdMs: 250,
   // the light net (src/light-net.js), a second pair of eyes for hands MediaPipe loses: clenched, blurred, dim
@@ -64,28 +70,6 @@ export const FIST = {
   noise: .05, alpha: .3, jump: .25,
   cameraLag: 25, maxLead: 60,  // ms of prediction: camera delay plus data age, capped
   leadFrom: 1.0, leadFull: 3.5,  // hand sizes per second: below the first there is no lead, so a still hand is still
-  snapDeg: 9,
-  // give
-  giveDeg: 10, giveRise: .30, giveWindow: 170,
-  // both fists
-  // Side by side is enough: palms this far apart or closer, counted in the larger hand (knuckles to the camera a fist
-  // reads small, and two fists pushed into one another are seen worse than two with a finger of air between them).
-  joinDist: 3, joinGrace: 700, joinGap: 200,
-  // Talking hands come together too: held this long (ms), and two hands flying out of one fist are both wide open
-  // and much the same size (smallest over largest).
-  joinMs: 1100, bigOpen: 1.7, bigSame: .6,
-  // shield
-  // a shield is a flat upright palm held still in the upper two thirds, with no fist just before. Below the
-  // middle it must have been lifted there just now: a hand that has simply been resting is not a shield.
-  shieldDeg: 30, shieldY: .667, shieldHigh: .5, shieldRise: .1, riseWindow: 2000, shieldSpeed: .15, shieldMs: 160, shieldAfterBurstMs: 350, shieldAfterFist: 300,
-  shieldDrop: 1.4, shieldDropY: .72, shieldDropDeg: 55, speedWindow: 200,
-  // Lock and go: an open hand resting on something it can hit (options.targets) sends its light there by itself,
-  // with no fast movement for the camera to catch. Closing the hand holds fire. Lengths are the player's own hand
-  // sizes (wrist to knuckle), so it is the same near and far. lockMs 0 turns it off.
-  lockMs: 550, lockReach: .85, lockSpeed: .8,   // ms of rest · hand sizes from it · hand sizes a second still "resting"
-  lockGap: 250,                              // ms the hand may go unseen on the way (dim rooms)
-  lockOpen: 1.5, lockTilt: 35,               // fingers out and hand upright (degrees): a talking hand is seldom both
-  lockY: .8, lockLeave: .6,                  // palm height it may rest at · hand sizes it moves before it can fire again
   // lean, in shoulder widths
   leanOn: .28, leanOff: .18, leanStill: .15, leanDrift: 4, poseLost: 700,
 }
@@ -106,7 +90,7 @@ export type Hand = {
   ready?: boolean
   /** Camera only: 0 open .. 1 closed, from the very frame the fingers start to close. */
   closing?: number
-  /** Camera only: 1 while a throw has started and its shot is not yet confirmed (the palm flash). */
+  /** Camera only: 1 while a shot is starting (the palm flash). */
   flare?: number
   /** Camera only: resting on something: p 0..1 of the way until the light leaves by itself, aim = that thing. */
   lock?: { p: number; aim: Aim }
@@ -141,8 +125,6 @@ export type FistOptions = {
   config?: Partial<FistConfig>
   /** width / height of the screen the hands are drawn on */
   screenAspect?: () => number
-  /** The bench's ear on the gate: every throw the rules let through, as the gate sees it. */
-  judged?: (candidate: { t: number; hand: Side; features: number[] }) => void
 }
 
 const DEG = Math.PI / 180
@@ -175,6 +157,8 @@ type Seen = {
   joints: number[] | null
   /** Known only from the light net: no fingers, only fist, open or in between. */
   blind?: boolean
+  /** 0..1: 1 = palm or back square to the camera, 0 = edge on or flat. */
+  facing: number
 }
 
 /** x and z are multiplied by the aspect, so every distance is in frame heights. */
@@ -198,13 +182,20 @@ function measure(raw: Landmark[], aspect: number, zWeight: number, world?: Landm
   for (const i of PALM) { palm.x += p[i].x / 5; palm.y += p[i].y / 5; palm.z += p[i].z / 5 }
   const tilt = Math.abs(Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y)) / DEG
   const joints = world && world.length >= 21 ? jointOpenness(world) : null
-  return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt, ratios, joints }
+  let facing = 1
+  if (world && world.length >= 21) {
+    const v = (i: number) => [world[i].x - world[0].x, world[i].y - world[0].y, (world[i].z ?? 0) - (world[0].z ?? 0)]
+    const a = v(5), b = v(17)
+    const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    facing = Math.abs(n[2]) / (Math.hypot(n[0], n[1], n[2]) || 1)
+  }
+  return { raw, p, S, wrist: p[0], palm, o, maxFinger, curled, tilt, ratios, joints, facing }
 }
 
 /** A hand only the light net saw, as the rules see hands. `o` is the openness its verdict stands for. */
 function guess(x: number, y: number, S: number, o: number): Seen {
   const palm = { x, y, z: 0 }, ratios = [o, o, o, o]
-  return { raw: [], p: [], S, wrist: { x, y: y + .7 * S, z: 0 }, palm, o, maxFinger: o, curled: o < FIST.open ? 4 : 0, tilt: 0, ratios, joints: null, blind: true }
+  return { raw: [], p: [], S, wrist: { x, y: y + .7 * S, z: 0 }, palm, o, maxFinger: o, curled: o < FIST.open ? 4 : 0, tilt: 0, ratios, joints: null, blind: true, facing: 1 }
 }
 
 /** Constant velocity in two dimensions (units: picture heights). The noise is the hand's own size times
@@ -242,23 +233,24 @@ function createTrack(side: Side, cfg: FistConfig) {
   return {
     side, born: -1, realAt: -Infinity,  // when MediaPipe itself last saw it
     spot: createPredictor(cfg),
-    jumped: false, windup: -1, fistAim: null as Aim | null, closing: 0,
+    jumped: false, fistAim: null as Aim | null, closing: 0,
     anchor: { x: 0, y: 0, t: -1 }, still: false,
     seen: null as Seen | null, t: -Infinity, aspect: 4 / 3,
     aim: { yaw: 0, pitch: 0 } as Aim,
     spots: [] as { t: number; x: number; y: number }[],
-    lows: [] as { t: number; o: number }[],
-    raisedAt: -1, closedAt: -Infinity,
-    heights: [] as { t: number; y: number }[], liftedAt: -Infinity, steadyAt: 0,
+    raisedAt: -1, steadyAt: 0,
     recent: [] as { t: number; o: number; curled: number; max: number }[],  // the last fistMs of real frames
-    glances: [] as Glance[],                                               // the last half second, for the gate
-    fingers: [] as number[],                                               // each finger's openness in the fist
-    fist: [] as number[], fistX: 0, fistS: 0, fistSpot: { x: 0, y: 0, S: 1 }, fistAt: -1, openAt: -1, opened: 0, quick: false,  // the armed fist and its throw
-    prev: 9, armedAt: -1, low: 9, lowAt: 0, limboAt: -1, giving: false,
+    fist: [] as number[], fistS: 0, fistSpot: { x: 0, y: 0, S: 1 }, opened: 0,  // the armed fist and its opening
+    armedAt: -1, limboAt: -1,
+    // the palm: when it started gathering for the next shot, and on what
     lockFrom: -1, lockSeen: 0, lockMiss: 0, lockOn: null as Aim | null, speed: Infinity,
-    spent: null as { x: number; y: number } | null,                        // where this hand last fired from
-    shield: false, flatAt: -1, burstAt: -Infinity,
-    looseFrom: -1,                                                         // raised and not open since (both fists)
+    // open and raised: holding light, since when
+    upFrom: -1, shut: 0, wait: 1,
+    // reaching: since when, on what, and the long answer given
+    reachFrom: -1, reachSeen: 0, longAt: -1,
+    /** A place has taken this hand's light for itself (a flame carried): it does not shoot. */
+    held: false,
+    shield: false,
   }
 }
 type Track = ReturnType<typeof createTrack>
@@ -273,8 +265,9 @@ export function createFistDetector(options: FistOptions = {}) {
   let handSize = 0
   // where each side's real hand was last, so that something else cannot walk off with its name
   let lastSeen: Partial<Record<Side, { t: number; wrist: Point; S: number }>> = {}
-  // both fists
-  let joinedUntil = -1, joinStart = -1, bigReady = -Infinity
+  // the block: up, since when both hands have been there, when they last were, and where it stands
+  let blocking = false, blockFrom = -1, blockSeen = -1
+  let blockAim: Aim = { yaw: 0, pitch: 0 }
   // lean
   let lean: -1 | 0 | 1 = 0, neutral: number | null = null, poseAt = -Infinity
   let box: Frame['reach']
@@ -303,70 +296,13 @@ export function createFistDetector(options: FistOptions = {}) {
 
   function disarm(track: Track) {
     track.recent.length = track.fist.length = 0
-    track.fistAt = track.openAt = -1
     track.opened = 0
     track.armedAt = track.limboAt = -1
-    track.low = 9
-    track.giving = false
-    track.lows.length = 0
-    track.windup = -1
     track.fistAim = null
   }
   function fizzle(track: Track, t: number) {
     if (track.armedAt >= 0) out.push({ type: 'fizzle', hand: track.side, t })
     disarm(track)
-  }
-  function setShield(track: Track, on: boolean, t: number) {
-    if (track.shield === on) return
-    track.shield = on
-    out.push({ type: 'shield', hand: track.side, on, aim: track.aim, t })
-  }
-
-  /** Where the fist pointed the last time it was closed (a throw carries the hand off), snapped to a chest. */
-  function shotAim(track: Track): Aim {
-    const aim = track.fistAim ?? track.aim
-    let best = cfg.snapDeg * DEG
-    let snapped = aim
-    for (const target of options.targets?.() ?? []) {
-      const gap = Math.hypot(target.yaw - aim.yaw, target.pitch - aim.pitch)
-      if (gap < best) { best = gap; snapped = target }
-    }
-    return { yaw: snapped.yaw, pitch: snapped.pitch }
-  }
-
-  /** The last word on a throw. Only real tracker points (which come with 3D ones) can be judged. A big one has
-   *  its own proof, the two fists held together. */
-  function passes(track: Track, t: number) {
-    const { x, y, S } = track.fistSpot
-    const near = !options.targets || options.targets().some(target => reach(target, x, y, S, track.aspect) <= cfg.throwReach)
-    const least = near || bigArmed(t) ? cfg.gate : cfg.farGate
-    if (!least || !track.seen!.joints) return true
-    const features = throwFeatures(track.glances, (t - track.armedAt) / 1000)
-    options.judged?.({ t, hand: track.side, features })
-    return throwScore(features) >= least
-  }
-
-  function burst(track: Track, t: number) {
-    const charge = Math.max(cfg.minCharge, (t - track.armedAt) / 1000)
-    const aim = shotAim(track)
-    out.push({ type: 'burst', hand: track.side, tier: tierFor(charge) as Tier, charge, aim, t })
-    track.burstAt = t
-    track.spent = { x: track.spot.x, y: track.spot.y }
-    track.lockFrom = -1
-    disarm(track)
-  }
-
-  const bigArmed = (t: number) => joinStart >= 0 && t <= joinedUntil && t - joinStart >= cfg.joinMs && t >= bigReady
-  function big(t: number) {
-    const sides = [tracks.left, tracks.right].filter((x): x is Track => !!x)
-    const aims = sides.map(track => shotAim(track))
-    const aim = aims.length
-      ? { yaw: aims.reduce((a, b) => a + b.yaw, 0) / aims.length, pitch: aims.reduce((a, b) => a + b.pitch, 0) / aims.length }
-      : { yaw: 0, pitch: 0 }
-    out.push({ type: 'burst', hand: 'both', tier: 'big', charge: (t - joinStart) / 1000, aim, t })
-    for (const track of sides) { disarm(track); track.burstAt = t }
-    bigReady = t + TIERS.big.cooldown * 1000
-    joinStart = joinedUntil = -1
   }
 
   /** Hand sizes between a place in the picture (x and y in picture heights, mirrored) and the thing at this aim. */
@@ -375,37 +311,107 @@ export function createFistDetector(options: FistOptions = {}) {
     const sy = (1 - Math.tan(aim.pitch) / (Math.cos(aim.yaw) * TAN)) / 2
     return Math.hypot(sx * aspect - x, sy - y) / size
   }
-
-  /** Lock and go. A gap of lockGap is bridged with the last reading. One shot a thing: to shoot it again the hand
-   *  has to move on or close. A shield still goes up as it always did: a palm on somebody is both. */
-  function lock(track: Track, t: number) {
-    const seen = track.seen!
-    if (t - track.t > cfg.lockGap) { track.lockFrom = -1; return }
-    if (track.t === t) {
-      const x = track.spot.x, y = track.spot.y, S = seen.S
-      if (track.spent && (seen.o < thresholds().closed || Math.hypot(x - track.spent.x, y - track.spent.y) > cfg.lockLeave * S)) track.spent = null
-      let on: Aim | null = null, best = cfg.lockReach * (track.lockFrom >= 0 ? 1.3 : 1)
-      for (const target of options.targets?.() ?? []) {
-        const d = reach(target, x, y, S, track.aspect)
-        if (d <= best) { best = d; on = target }
-      }
-      const resting = track.speed === Infinity || track.speed * track.aspect / S <= cfg.lockSpeed
-      if (on && resting && !track.spent && track.armedAt < 0 && seen.o >= cfg.lockOpen && (seen.blind || seen.tilt <= cfg.lockTilt) &&
-          seen.palm.y < cfg.lockY && !options.receiver?.(track.aim)) {
-        if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = 0 }
-        track.lockSeen++
-        track.lockMiss = 0
-        track.lockOn = on
-      // one odd frame decides nothing, two do
-      } else if (track.lockFrom >= 0 && ++track.lockMiss >= 2) track.lockFrom = -1
+  /** The listed thing nearest under a hand, within `most` hand sizes. */
+  function under(x: number, y: number, size: number, aspect: number, most: number) {
+    let on: Aim | null = null, best = most
+    for (const target of options.targets?.() ?? []) {
+      const d = reach(target, x, y, size, aspect)
+      if (d <= best) { best = d; on = target }
     }
-    if (track.lockFrom < 0 || track.lockMiss || track.lockSeen < 3 || t - track.lockFrom < cfg.lockMs) return
-    const aim = track.lockOn!
-    out.push({ type: 'burst', hand: track.side, tier: 'lance', charge: TIERS.lance.min, aim: { yaw: aim.yaw, pitch: aim.pitch }, t, by: 'lock' })
-    track.burstAt = t
-    track.spent = { x: track.spot.x, y: track.spot.y }
-    track.lockFrom = -1
+    return on
+  }
+  // May anything at all be given to here? Then "give here" says nothing about where the hand is.
+  const anywhere = () => !!options.receiver?.({ yaw: 1.4, pitch: -1.2 })
+
+  function shoot(track: Track, tier: Tier, charge: number, aim: Aim, t: number, by?: 'lock') {
+    out.push({ type: 'burst', hand: track.side, tier, charge, aim: { yaw: aim.yaw, pitch: aim.pitch }, t, ...(by ? { by } : {}) })
+    // the palm gathers again for the next beat
+    track.lockFrom = t + cfg.beatMs - cfg.lockMs
+    track.lockSeen = 3
+    track.lockMiss = 0
+  }
+
+  /** The squeeze opened: the same shot, stronger, at what was under the fist or is under the palm now.
+   *  Nothing there, nothing sent. */
+  function release(track: Track, t: number) {
+    const held = (t - track.armedAt) / 1000, { x, y, S } = track.fistSpot
+    const on = under(x, y, S, track.aspect, cfg.squeezeReach) ?? under(track.spot.x, track.spot.y, track.seen!.S, track.aspect, cfg.squeezeReach)
     disarm(track)
+    if (held * 1000 < cfg.squeezeMs || !on || blocking) return
+    if (options.receiver?.(on) && !anywhere()) return  // here one gives
+    shoot(track, held * 1000 >= cfg.bigMs ? 'big' : 'full', held, on, t)
+    track.lockOn = on
+  }
+
+  /** The open palm. Raised and open it holds light; resting on somebody it shoots them, and again every beat;
+   *  resting on someone to be given light it gives. A gap of lockGap is bridged with the last reading. */
+  function palm(track: Track, t: number) {
+    const seen = track.seen!
+    if (t - track.t > cfg.lockGap) { track.lockFrom = track.upFrom = track.reachFrom = -1; return }
+    if (track.t !== t) return
+    const th = thresholds()
+    // open and raised: two frames of a closed hand end it, one odd frame does not
+    if (seen.o < th.closed || seen.palm.y > cfg.loweredY || track.armedAt >= 0) {
+      if (++track.shut >= 2 || track.armedAt >= 0) { track.upFrom = track.lockFrom = track.reachFrom = -1; return }
+    } else track.shut = 0
+    if (track.upFrom < 0) {
+      if (!(seen.o >= cfg.lockOpen && seen.palm.y < cfg.lockY)) return
+      track.upFrom = t
+    }
+    const x = track.spot.x, y = track.spot.y, S = seen.S
+    const resting = track.speed === Infinity || track.speed * track.aspect / S <= cfg.lockSpeed
+    const open = seen.o >= cfg.lockOpen && seen.palm.y < cfg.lockY && !blocking
+    const receiving = open && !!options.receiver?.(track.aim), everywhere = receiving && anywhere()
+
+    // the reach: a hand held to something that takes light. It catches what flies at it and gives what is asked.
+    if (receiving && resting) {
+      if (track.reachFrom < 0) {
+        track.reachFrom = track.longAt = t
+        track.reachSeen = 0
+      }
+      track.reachSeen++
+      const since = (t - track.reachFrom) % (cfg.reachMs + cfg.giveMs + cfg.giveRest) - cfg.reachMs
+      if (track.reachSeen >= 3 && since >= 0 && since < cfg.giveMs + 100)
+        out.push({ type: 'give', hand: track.side, open: Math.min(1, since / cfg.giveMs), aim: track.aim, t })
+    } else track.reachFrom = -1
+
+    const on = open && (!receiving || everywhere) ? under(x, y, S, track.aspect, cfg.lockReach * (track.lockFrom >= 0 ? 1.3 : 1)) : null
+    const upright = seen.blind || seen.tilt <= cfg.lockTilt
+    if (on && resting && upright && !track.held && seen.facing >= cfg.lockFacing) {
+      if (track.lockFrom < 0) { track.lockFrom = t; track.lockSeen = 0 }
+      track.lockSeen++
+      track.lockMiss = 0
+      track.lockOn = on
+    // one odd frame decides nothing, two do
+    } else if (track.lockFrom >= 0 && ++track.lockMiss >= 2) track.lockFrom = -1
+    const wait = track.wait = everywhere ? cfg.longMs : cfg.lockMs
+    if (track.lockFrom < 0 || track.lockMiss || track.lockSeen < 3 || t - track.lockFrom < wait) return
+    shoot(track, 'lance', everywhere ? TIERS.lance.min + .2 : TIERS.lance.min, track.lockOn!, t, 'lock')
+  }
+
+  /** Both hands up in front of the face. Where they are is all it asks, so two blurs will do. */
+  function block(t: number) {
+    const { left, right } = tracks
+    const there = (k: Track | null) => k?.seen && t - k.t <= cfg.lockGap && k.seen.S >= cfg.armSize &&
+      Math.abs(k.seen.palm.x / k.aspect - .5) <= cfg.blockX * (blocking ? 1.2 : 1) &&
+      k.seen.palm.y >= cfg.blockTop && k.seen.palm.y <= cfg.blockY + (blocking ? .06 : 0)
+    const both = there(left) && there(right) && Math.hypot(left!.seen!.palm.x - right!.seen!.palm.x, left!.seen!.palm.y - right!.seen!.palm.y)
+      <= cfg.blockApart * Math.max(left!.seen!.S, right!.seen!.S)
+    if (both) {
+      if (blockFrom < 0) blockFrom = t
+      blockSeen = t
+      // the shield stands between the hands
+      blockAim = screenAim((left!.spot.x / left!.aspect + right!.spot.x / right!.aspect) / 2, (left!.spot.y + right!.spot.y) / 2)
+    } else if (t - blockSeen > (blocking ? cfg.blockHold : 120)) blockFrom = -1
+    const on = blockFrom >= 0 && (blocking || !!both && t - blockFrom >= cfg.blockMs)
+    blocking = on
+    for (const side of ['left', 'right'] as const) {
+      const track = tracks[side]
+      if (!track || track.shield === on) continue
+      track.shield = on
+      if (on) track.lockFrom = track.reachFrom = -1
+      out.push({ type: 'shield', hand: side, on, aim: blockAim, t })
+    }
   }
 
   function calibrate(o: number, t: number) {
@@ -424,17 +430,12 @@ export function createFistDetector(options: FistOptions = {}) {
   }
 
   function update(track: Track, seen: Seen, aspect: number, t: number) {
-    const prev = track.seen?.o ?? seen.o
-    track.prev = prev
     const th = thresholds()
-    const before = track.t, fresh = t - before
+    const fresh = t - track.t
     if (track.born < 0) track.born = t
     track.seen = seen
     track.t = t
     if (!seen.blind) track.realAt = t
-    if (fresh > cfg.holdLost) track.glances.length = 0
-    track.glances.push({ t, o: seen.o, ratios: seen.ratios, joints: seen.joints, S: seen.S, x: seen.palm.x, y: seen.palm.y, tilt: seen.tilt })
-    while (t - track.glances[0].t > 600) track.glances.shift()
 
     // position (a single wild frame is ignored; two in a row are believed) and aim
     track.aspect = aspect
@@ -463,29 +464,12 @@ export function createFistDetector(options: FistOptions = {}) {
     track.closing = seen.palm.y < cfg.loweredY ? clamp((openRef - o) / (openRef - th.closed + .08), 0, 1) : 0
 
     const height = seen.palm.y
-    track.heights.push({ t, y: height })
-    while (track.heights.length > 1 && t - track.heights[0].t > cfg.riseWindow) track.heights.shift()
-    if (track.heights.some(h => h.y - height >= cfg.shieldRise)) track.liftedAt = t
     if (!seen.blind && o >= th.open && height < cfg.loweredY) handSize = handSize ? handSize + .1 * (seen.S - handSize) : seen.S
     const inFace = Math.abs(.5 - seen.palm.x / aspect) < cfg.faceX && height > cfg.faceTop && height < cfg.faceBottom
     // tracked without a break since when (a shape on a face comes and goes)
     if (fresh > cfg.continuity * 1.5) track.steadyAt = t
     if (height < cfg.raisedY) { if (track.raisedAt < 0) track.raisedAt = t }
     else if (height > cfg.loweredY) track.raisedAt = -1
-    if (o < th.closed) track.closedAt = t
-    // beside a fist, a hand that is merely not open counts as the other one
-    if (o < th.open && seen.maxFinger < cfg.closedFinger && track.raisedAt >= 0 && seen.S >= cfg.armSize) { if (track.looseFrom < 0) track.looseFrom = t }
-    else track.looseFrom = -1
-
-    if (track.shield) {
-      if (o < cfg.shieldDrop || seen.palm.y > cfg.shieldDropY || seen.tilt > cfg.shieldDropDeg) {
-        setShield(track, false, t)
-        track.flatAt = -1
-      } else {
-        track.lows.length = 0
-        return
-      }
-    }
 
     const fist = o < th.closed && seen.maxFinger < cfg.closedFinger
     if (track.armedAt < 0) {
@@ -498,91 +482,32 @@ export function createFistDetector(options: FistOptions = {}) {
           median(recent.map(s => s.o)) < th.closed && median(recent.map(s => s.curled)) >= 3 && median(recent.map(s => s.max)) < cfg.closedFinger) {
         track.armedAt = recent[0].t
         track.fist = recent.filter(s => s.o < th.closed).map(s => s.o)
-        track.fistAt = t
-        track.fistX = seen.palm.x
         track.fistS = seen.S
-        track.low = median(track.fist)
-        track.fingers = [...seen.ratios]
         track.fistAim = track.aim
         track.fistSpot = { x: track.spot.x, y: track.spot.y, S: seen.S }
-        track.lows.push({ t, o })
         out.push({ type: 'close', hand: track.side, aim: track.aim, t })
       }
-    } else {
-      // lowered to the desk or lap: the fist is given up
-      if (o < th.closed && track.raisedAt < 0) { fizzle(track, t); return }
-      track.low = Math.min(track.low, Math.max(o, track.prev))
-      track.lows.push({ t, o })
-      while (track.lows.length > 1 && t - track.lows[1].t >= cfg.giveWindow) track.lows.shift()
-      const climbed = o - Math.min(...track.lows.map(s => s.o))
-      if (o <= track.low + .12) track.lowAt = t
-      const opening = o > th.closed
-      // GIVE is context first: someone can receive, and the hand is opening slowly.
-      const gentle = opening && climbed < cfg.giveRise && !!options.receiver?.(track.aim)
-      const full = o >= th.open && o - track.low >= cfg.rise
-      // A throw goes from the fist to open quickly and stays there. A moving fist never gets there,
-      // and a spike that is gone on the next frame is not believed. Frames lost to blur do not count against it.
-      const level = median(track.fist)
-      if (o <= Math.min(level + .12, th.closed)) {
-        track.fistAt = t
-        track.fistAim = track.aim
-        track.fistSpot = { x: track.spot.x, y: track.spot.y, S: seen.S }
-        track.fingers = track.fingers.map((v, i) => v + .35 * (seen.ratios[i] - v))
-        track.fist.push(o)
-        if (track.fist.length > 30) track.fist.shift()
-      }
-      if (o >= th.open && (track.opened || o - level >= cfg.rise) && seen.S >= cfg.shrunk * track.fistS) {
-        if (!track.opened++) {
-          track.openAt = t
-          // the opening may be hidden by blur, but only an unmistakable fist is excused that
-          track.quick = t - track.fistAt <= cfg.riseMs || track.fistAt === before && level <= cfg.sureFist
-        }
-      } else track.opened = 0
-      // Motion: one frame of fast opening lights the palm, the next one confirms it or takes it back.
-      const rise = o - level
-      const second = (v: number[]) => [...v].sort((a, b) => a - b)[1]
-      const wholeHand = second(seen.ratios) >= Math.min(cfg.fingerOpen, th.open) && second(seen.ratios.map((v, i) => v - track.fingers[i])) >= cfg.fingerRise
-      let thrown = wholeHand && track.quick && track.opened >= cfg.openFrames
-      // a flash that is not confirmed within two frames was not a throw
-      if (track.windup >= 0 && (rise < cfg.windupRise || t - track.windup > 90)) track.windup = -1
-      if (track.windup >= 0) {
-        if (wholeHand && rise >= .8 * cfg.rise && o >= th.open - .05) thrown = true
-      } else if (!gentle && !track.giving && fresh < 110 && rise >= cfg.windupRise && track.prev < th.open && level < th.closed - .09 && seen.S >= cfg.shrunk * track.fistS &&
-          (o - track.prev >= cfg.windupStep || seen.S >= cfg.windupGrow * track.fistS)) {
-        track.windup = t
-      }
-      if (track.giving && !opening) { disarm(track); return }
-      if (gentle && full) track.giving = true
-      if (track.giving || (gentle && t - track.lowAt >= cfg.giveWindow)) {
-        const open = clamp((o - th.closed) / (th.full - th.closed), 0, 1)
-        out.push({ type: 'give', hand: track.side, open, aim: track.aim, t })
-        track.spent = { x: track.spot.x, y: track.spot.y }  // the hand that has just given does not then throw at whoever stands there
-        if (open >= 1) disarm(track)
-        return
-      }
-      if (thrown && passes(track, t)) {
-        if (bigArmed(t)) big(t)
-        else burst(track, t)
-        return
-      }
-      if (track.windup >= 0) return
-      if (opening) {
-        if (track.limboAt < 0) track.limboAt = t
-        else if (t - track.limboAt > cfg.limbo) fizzle(track, t)
-      } else track.limboAt = -1
       return
     }
-
-    // shield: a flat, upright, raised, still palm
-    const flat = !seen.blind && o >= Math.min(cfg.flat, th.full) && seen.tilt <= cfg.shieldDeg &&
-      seen.palm.y < cfg.shieldY && (seen.palm.y < cfg.shieldHigh || t - track.liftedAt < cfg.riseWindow) && speed < cfg.shieldSpeed &&
-      t - track.closedAt >= cfg.shieldAfterFist
-    if (!flat) track.flatAt = -1
-    else {
-      if (track.flatAt < 0) track.flatAt = t
-      const wait = t - track.burstAt < 1000 ? cfg.shieldAfterBurstMs : cfg.shieldMs
-      if (t - track.flatAt >= wait) setShield(track, true, t)
+    // lowered to the desk or lap: the fist is given up
+    if (o < th.closed && track.raisedAt < 0) { fizzle(track, t); return }
+    const level = median(track.fist)
+    if (o <= Math.min(level + .12, th.closed)) {
+      track.fistAim = track.aim
+      track.fistSpot = { x: track.spot.x, y: track.spot.y, S: seen.S }
+      track.fist.push(o)
+      if (track.fist.length > 30) track.fist.shift()
     }
+    // opened again, fast or slowly: two frames of an open hand
+    if (o >= th.open && seen.S >= cfg.shrunk * track.fistS) {
+      if (++track.opened >= 2) release(track, t)
+      return
+    }
+    track.opened = 0
+    if (o > th.closed) {
+      if (track.limboAt < 0) track.limboAt = t
+      else if (t - track.limboAt > cfg.limbo) fizzle(track, t)
+    } else track.limboAt = -1
   }
 
   function updateLean(pose: Landmark[], aspect: number, t: number) {
@@ -650,27 +575,9 @@ export function createFistDetector(options: FistOptions = {}) {
     for (const side of ['left', 'right'] as const) {
       const track = tracks[side]
       if (track && t - track.t > holdFor(track)) {
-        // a joined hand hidden behind its partner is not a loss
-        if (t > joinedUntil) fizzle(track, t)
-        setShield(track, false, t)
+        fizzle(track, t)
+        if (track.shield) out.push({ type: 'shield', hand: side, on: false, aim: blockAim, t })
         tracks[side] = null
-      }
-    }
-
-    // Fists pressed together are often seen as a single fist. Two open hands flying apart from it is the big one.
-    const armed = [tracks.left, tracks.right].filter((x): x is Track => !!x && x.armedAt >= 0)
-    const other = armed.length === 1 ? tracks[armed[0].side === 'left' ? 'right' : 'left'] : null
-    if (armed.length === 1 && !(other && t - other.t <= cfg.joinGap && t - other.born > cfg.joinGap) && all.length === 2 && all.every(s => s.o >= cfg.bigOpen) && Math.min(all[0].S, all[1].S) >= cfg.bigSame * Math.max(all[0].S, all[1].S) &&
-        t >= bigReady && t - armed[0].armedAt >= cfg.joinMs) {
-      const { fistX, seen: from } = armed[0], [a, b] = all
-      // one to each side of where the one fist was made
-      if (Math.abs(1 - fistX / aspect - .5) < .2 && (a.palm.x - fistX) * (b.palm.x - fistX) < 0 &&
-          Math.abs(a.palm.x - b.palm.x) > 2 * from!.S) {
-        out.push({ type: 'burst', hand: 'both', tier: 'big', charge: (t - armed[0].armedAt) / 1000, aim: shotAim(armed[0]), t })
-        bigReady = t + TIERS.big.cooldown * 1000
-        tracks = { left: null, right: null }
-        lastSeen = {}
-        joinStart = joinedUntil = -1
       }
     }
 
@@ -718,7 +625,7 @@ export function createFistDetector(options: FistOptions = {}) {
       // unarmed, only a fist is worth holding on to: anything else the net says there is a shape, not this hand
       // (and an open one that is gathering its light)
       if (track.armedAt < 0 && !(best.fist >= cfg.netFist && best.fist > best.open) &&
-        !(track.lockFrom >= 0 && best.open >= cfg.netOpen && best.open > best.fist)) continue
+        !(track.upFrom >= 0 && best.open >= cfg.netOpen && best.open > best.fist)) continue
       best.used = true
       const o = best.fist >= cfg.netFist && best.fist > best.open ? th.closed - .25
         : best.open >= cfg.netOpen && best.open > best.fist ? th.open + .3 : (th.closed + th.open) / 2
@@ -768,8 +675,6 @@ export function createFistDetector(options: FistOptions = {}) {
       matched.set(side, guess(g.x, g.y, g.S, th.closed - .25))
     }
 
-    if (joinStart >= 0 && t > joinedUntil) joinStart = joinedUntil = -1
-
     if (matched.size || all.length) lastHand = t
     for (const [side, s] of matched) {
       const track = tracks[side]!, a = track.anchor
@@ -779,7 +684,7 @@ export function createFistDetector(options: FistOptions = {}) {
         track.still = false
       } else if (t - a.t > cfg.stillMs) track.still = true
       if (track.still && track.armedAt < 0) {
-        setShield(track, false, t)
+        track.upFrom = track.lockFrom = track.reachFrom = -1
         track.seen = s
         track.t = t
         continue
@@ -790,38 +695,15 @@ export function createFistDetector(options: FistOptions = {}) {
 
     // whatever they were called when they appeared, of two hands the one on the player's left is the left one
     const a = tracks.left, b = tracks.right
-    if (a?.seen && b?.seen && t - a.t <= cfg.joinGap && t - b.t <= cfg.joinGap && (b.seen.palm.x - a.seen.palm.x) / aspect > cfg.crossed) {
-      setShield(a, false, t)
-      setShield(b, false, t)
+    if (a?.seen && b?.seen && t - a.t <= cfg.lockGap && t - b.t <= cfg.lockGap && (b.seen.palm.x - a.seen.palm.x) / aspect > cfg.crossed) {
       a.side = 'right'
       b.side = 'left'
       tracks = { left: b, right: a }
       lastSeen = {}
     }
 
-    for (const track of [tracks.left, tracks.right]) if (track?.seen && cfg.lockMs) lock(track, t)
-
-    // a throw that started and then blurred out of sight was still a throw
-    for (const track of [tracks.left, tracks.right]) {
-      if (track && track.windup >= 0 && track.t < t && t - track.windup < 100 && track.seen!.o >= th.open && passes(track, track.t)) {
-        if (bigArmed(t)) big(t)
-        else burst(track, t)
-      }
-    }
-
-    // both fists: close together, one armed and the other armed or at least not open (the tracker often reads one
-    // of the two as half closed); either one's throw then fires the big one
-    const { left: l, right: r } = tracks
-    if (l && r && t - l.t <= cfg.joinGap && t - r.t <= cfg.joinGap) {
-      const gap = Math.hypot(l.seen!.palm.x - r.seen!.palm.x, l.seen!.palm.y - r.seen!.palm.y) / Math.max(l.seen!.S, r.seen!.S)
-      const since = (a: Track, b: Track) => a.armedAt < 0 ? Infinity : b.armedAt >= 0 ? Math.max(a.armedAt, b.armedAt) : b.looseFrom < 0 ? Infinity : Math.max(a.armedAt, b.looseFrom)
-      const from = Math.min(since(l, r), since(r, l))
-      if (gap <= cfg.joinDist && from < Infinity) {
-        if (joinStart < 0) joinStart = from
-        joinedUntil = t + cfg.joinGrace
-      // fists plainly pulled apart again
-      } else if (gap > cfg.joinDist * 1.5 && l.seen!.o < th.open && r.seen!.o < th.open) joinStart = joinedUntil = -1
-    }
+    block(t)
+    for (const track of [tracks.left, tracks.right]) if (track?.seen) palm(track, t)
     return out
   }
 
@@ -834,19 +716,21 @@ export function createFistDetector(options: FistOptions = {}) {
       if (track.seen.blind && track.armedAt < 0 && track.t - track.realAt > cfg.holdLost) return idleHand()
       // held through a gap: the hand stays where it last was rather than dropping away
       const at = predict(track, now)
+      // an open palm held up holds light (what a carried flame or a torch asks), but never a full fist's worth
+      const holding = track.upFrom >= 0 ? clamp((now - track.upFrom) / 1000, .001, .85) : 0
       return {
         present: true, at,
         cam: box && (p => ({ x: 1 - box!.x - (1 - p.x / track.aspect) * box!.w, y: box!.y + p.y * box!.h, size: p.size * box!.h }))(track.spot.at(now - track.t)),
-        open: track.windup >= 0 ? 1 : clamp((track.seen.o - th.closed) / (th.full - th.closed), 0, 1),
+        open: clamp((track.seen.o - th.closed) / (th.full - th.closed), 0, 1),
         // armed: seconds held. Not yet: a faint start of it, from the first closing frame.
-        charge: track.armedAt >= 0 ? (now - track.armedAt) / 1000 : track.closing > cfg.glowFrom && !track.shield ? track.closing * cfg.glowCharge : 0,
+        charge: track.armedAt >= 0 ? (now - track.armedAt) / 1000 : holding || (track.closing > cfg.glowFrom && !track.shield ? track.closing * cfg.glowCharge : 0),
         closing: track.closing,
-        flare: track.windup >= 0 ? 1 : 0,
+        flare: 0,
         shield: track.shield,
-        lock: track.lockFrom >= 0 ? { p: clamp((now - track.lockFrom) / cfg.lockMs, 0, 1), aim: track.lockOn! } : undefined,
-        joined: joinStart >= 0 && now <= joinedUntil,
+        lock: track.lockFrom >= 0 ? { p: clamp((now - track.lockFrom) / track.wait, 0, 1), aim: track.lockOn! } : undefined,
+        joined: false,
         ready: track.raisedAt >= 0 && now - track.raisedAt >= cfg.raisedMs,
-        aim: screenAim(at.x, at.y),
+        aim: track.shield ? blockAim : screenAim(at.x, at.y),
         // none for a hand only the light net can see: drawers that want points must find none, not an empty list
         landmarks: track.seen.raw.length ? track.seen.raw : undefined,
       }
@@ -866,7 +750,8 @@ export function createFistDetector(options: FistOptions = {}) {
     out = []
     box = undefined
     tracks = { left: null, right: null }
-    joinStart = joinedUntil = -1
+    blocking = false
+    blockFrom = blockSeen = -1
     lean = 0
     neutral = null
     lastHand = started = -1
@@ -874,8 +759,11 @@ export function createFistDetector(options: FistOptions = {}) {
     handSize = 0
   }
 
+  /** A place has written over this hand's light (a flame carried): it holds what the place gave it, and does not shoot. */
+  function hold(side: Side, on: boolean) { const track = tracks[side]; if (track) track.held = on }
+
   return {
-    push, state, reset, fill, config: cfg,
+    push, state, reset, fill, hold, config: cfg,
     get profile() { return profile },
     set profile(value: Profile | null) { profile = value; F = 9; O = 0; fistSince = openSince = -1 },
     /** The last reading of each hand, for the bench. */

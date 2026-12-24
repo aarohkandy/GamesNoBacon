@@ -209,7 +209,10 @@ function startDeath(at, body, by, away) {
     side: away > .3 ? -1 : 1
   }
 }
-function deathView(t) {
+function deathView(t, state) {
+  // He is followed while he is on his feet: a man walks a long way in two seconds.
+  const man = state.players.find(p => p.id === death.by?.id)
+  if (man?.alive && man.x != null) death.turn = Math.atan2(Math.sin(bearingTo(death.body, man) - death.body.yaw), Math.cos(bearingTo(death.body, man) - death.body.yaw))
   const { body, low, side, turn, rest } = death
   const height = eyeHeight(body)
   const pose = fallPose(t, { height, low, side, turn, rest, pitch: body.pitch })
@@ -248,7 +251,7 @@ function fell(id, view) {
 
 function listener(state) {
   const since = death ? performance.now() - death.at : Infinity
-  if (!player.alive && since < FALL + DOWNED) return deathView(since)
+  if (!player.alive && since < FALL + DOWNED) return deathView(since, state)
   // Use the camera's current yaw even between look updates from the server.
   if (player.alive) return { ...player, yaw: input.sample().yaw }
   const mate = state.players.find(p => p.id === watched && p.alive && p.team === player.team)

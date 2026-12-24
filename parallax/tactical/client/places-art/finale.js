@@ -50,7 +50,7 @@ export function glints(T, name, items, how) {
   const { shape, dark = null, glow = 0, halo = .5, face = null, over = .45 } = how
   const group = new T.Group()
   group.name = 'finale ' + name
-  const body = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false }), items.length)
+  const body = new T.InstancedMesh(shape, new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false, vertexColors: !!shape.attributes.color }), items.length)
   body.name = 'finale ' + name + ' things'
   body.frustumCulled = false
   const o = new T.Object3D(), c = new T.Color(), none = new T.Matrix4().makeScale(0, 0, 0)

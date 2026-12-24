@@ -619,25 +619,37 @@ function doing(ctx, people) {
   side.normalize();
   const wide = Math.max(...points.map(p => Math.hypot(p.x - middle.x, p.z - middle.z))) * 2;
   const high = Math.max(1.05, box.max.y - box.min.y, (wide + .5) / ASPECT);
+  // where each head goes on round to (cast.js): the face has to be seen there too
+  const gazes = people.map((a, i) => {
+    const gaze = a.staged?.look?.(a), yaw = a.root.rotation.y;
+    const off = gaze ? Math.atan2(gaze.x - eyes[i].x, gaze.z - eyes[i].z) - yaw : 0;
+    return forward(yaw + T.MathUtils.clamp(Math.atan2(Math.sin(off), Math.cos(off)), -1.7, 1.7));
+  });
   const candidates = [];
-  for (const [crop, cost] of [[1, 0], [1.2, .6], [.92, 1], [1.5, 1.8]]) for (const sign of [1, -1]) for (const angle of other ? [0, .35, -.35, .65, -.65, .95, -.95, 1.2, -1.2] : [.75, .5, 1, 1.25, 1.45, .25, 1.75]) {
+  // a small room (the wheelhouse) has no 2.8 m to stand back: there the lens is wider
+  for (const [lens, extra] of [[24, 0], [34, 1], [46, 2.5]]) for (const [crop, cost] of [[1, 0], [1.2, .6], [.92, 1], [1.5, 1.8]]) for (const sign of [1, -1]) for (const angle of other ? [0, .35, -.35, .65, -.65, .95, -.95, 1.2, -1.2] : [.75, .5, 1, 1.25, 1.45, .25, 1.75]) {
     // two: round from side on. One: round from the front of them, either way
     const dir = other ? side.clone().multiplyScalar(Math.cos(angle) * sign).addScaledVector(along, Math.sin(angle))
       : along.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side, Math.sin(angle) * sign);
-    const d = away(high * crop, 24);
+    const d = away(high * crop, lens);
     const pos = middle.clone().addScaledVector(dir, d).addScaledVector(UP, .14);
-    const cam = {pos, target:middle.clone(), fov:24, cost:cost + (dir.dot(ctx.side) < 0 ? 3 : 0) + Math.abs(angle) * (other ? .8 : .3)};
+    const cam = {pos, target:middle.clone(), fov:lens, cost:extra + cost + (dir.dot(ctx.side) < 0 ? 3 : 0) + Math.abs(angle) * (other ? .8 : .3)};
     if (points.some(p => { const s = inFrame(cam, p); return s.z <= 0 || Math.abs(s.x) > .9 || Math.abs(s.y) > .95; })) cam.cost += 10;
     people.forEach((a, i) => {
       const toward = forward(a.root.rotation.y).dot(flat(pos.clone().sub(eyes[i])));
-      if (toward < -.2) cam.cost += 20; else if (toward < .1) cam.cost += 1.5;
+      if (toward < -.2 || gazes[i].dot(flat(pos.clone().sub(eyes[i]))) < -.15) cam.cost += 20; else if (toward < .1) cam.cost += 1.5;
       if (other && overFace(cam, a, people[1 - i]) > OVER_FACE) cam.cost += 15;
     });
-    for (const {owner, hand} of hands) if (covered(ctx.solid, pos, owner, hand, ctx.people)) cam.cost += 4;
+    for (const a of people) {
+      const theirs = hands.filter(h => h.owner === a), hidden = theirs.filter(h => covered(ctx.solid, pos, a, h.hand, ctx.people)).length;
+      cam.cost += hidden === theirs.length ? 14 : hidden * 2;
+    }
+    // nothing near the lens over a fifth of the frame (the same measure camera.js refuses a picture by)
+    if (nearCover(ctx.solid, cam, ctx.people.filter(a => a !== who), pos.distanceTo(eyes[0])) > MOST * 1.1) cam.cost += 20;
     candidates.push(cam);
   }
   const cam = best(ctx, candidates, {points:eyes, own:people, limit:.55}, {all:true});
-  return {...cam, subject:eyes[0], points:eyes, keep:people, hide:cam.blockers.filter(a => !people.includes(a)), track:() => who.head(new T.Vector3())};
+  return {...cam, doing:true, subject:eyes[0], points:eyes, keep:people, hide:cam.blockers.filter(a => !people.includes(a)), track:() => who.head(new T.Vector3())};
 }
 
 /**

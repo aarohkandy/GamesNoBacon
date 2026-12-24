@@ -1,6 +1,6 @@
-// Concourse, stop 3: three people who hid from every lamp walk to the one you hold still. A closed fist draws
-// whoever it is nearest; move it fast and they shy; throw and they bolt. A man with a crowbar walks in on one you
-// are not drawing, and later two at once: your other hand has to see them off, or that one runs and their jars go out.
+// Concourse, stop 3: three people who hid from every lamp walk to the light you keep on them. Your open hand on one
+// draws them; swing it while it has them and they shy. A man with a crowbar walks in on one you are not drawing,
+// and later two at once: send your light at him, or that one runs and their jars go out.
 import { words } from '../hand-help.js'
 import { LINES } from '../places.js'
 import { TIERS } from '../light-events.js'
@@ -16,6 +16,8 @@ export const LOST = [
 const WALK = .45, DRAW = 30 * Math.PI / 180, FAST = 40 * Math.PI / 180, SHY = 1.5
 // after PATIENT the hand may move as it likes; after ALONE they slip away: the jars go out and nobody was brought
 const PATIENT = 48, ALONE = 64, END = 72
+// how long one shot of light goes on drawing: a held palm sends them faster than this, so it draws without a break
+const DRAWS = 1.1
 // When they come and how many; where from (by whom he is after: all clear paths); how long he stands, how fast
 // he walks, first time and second.
 const WAVES = [[7, 1], [19, 2]], FROM = [[14.6, -10.6], [9.2, -5.2], [15.2, -10.6]], STANDS = .6, PACE = [1, 1.4]
@@ -23,8 +25,8 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function create(ctx) {
   const who = LOST.map(p => ({ ...p, id: ctx.spawn('frightened', p.x, p.z, { look: p.look }), home: false, drawn: false, lost: 0 }))
-  const hands = { left: { v: 0, aim: null, on: null, drew: false }, right: { v: 0, aim: null, on: null, drew: false } }
-  let t = 0, idle = 0, shy = 0, brought = 0, scared = 0, alone = false, over = 0, sent = 0, warned = false
+  const hands = { left: { v: 0, aim: null, on: null, until: 0 }, right: { v: 0, aim: null, on: null, until: 0 } }
+  let t = 0, idle = 0, shy = 0, brought = 0, alone = false, over = 0, sent = 0, warned = false
   /** @type {{ id: any, p: any, t: number, speed: number }[]} */
   let men = []
   // Candle jars set down beside the three ways in: they walk to you between them.
@@ -43,7 +45,6 @@ export function create(ctx) {
   ctx.join(false)
   // Neri has been reading the names; these are the ones she could not find.
   ctx.say(LINES.c1)
-  ctx.say(LINES.c4)
   const off = (m, aim) => Math.abs(wrap(ctx.pose.yaw - Math.atan2(ctx.pose.x - m.x, ctx.pose.z - m.z) - aim.yaw))
   const member = p => ctx.crew.members().find(m => m.id === p.id)
   // The men still on their feet.
@@ -71,14 +72,13 @@ export function create(ctx) {
   }
 
   const play = {
-    ghost: 'fist',
+    ghost: 'open',
     look: { x: 13, z: -8.6 },
     get waiting() { return who.filter(p => !p.home && !p.lost) },
     get man() { return coming()[0] || null },
     get brought() { return brought },
-    // A throw while a lamp is held, or the letting go of one, is not a throw at them.
+    // Light sent at one of them draws; it never reaches the crew, to whom it would be a fright.
     filter(event) {
-      if (event.type === 'give') return true
       if (event.type !== 'burst') return false
       // Aimed at the man, it is his, even with one of them behind him: they are not frightened by it.
       const m = coming().sort((a, b) => off(a, event.aim) - off(b, event.aim))[0]
@@ -87,16 +87,14 @@ export function create(ctx) {
         warned = true
         return false
       }
-      const hand = hands[event.hand]
-      const other = hands[event.hand === 'left' ? 'right' : 'left']
-      return !!(hand?.drew && event.charge >= .8) || !!other.on
+      for (const side of event.hand === 'both' ? ['left', 'right'] : [event.hand]) hands[side].until = t + DRAWS
+      ctx.flare(event)
+      return true
     },
     receiver: () => false,
-    update(dt, { light, crewEvents }) {
+    update(dt, { light }) {
       t += dt
       shy = Math.max(0, shy - dt)
-      for (const e of crewEvents) if (e.type === 'scared' && who.some(p => p.id === e.id)) scared = 2.5
-      scared = Math.max(0, scared - dt)
       // (the throw at the man is over: they can be frightened again)
       if (warned) { warned = false; for (const p of play.waiting) ctx.crew.tune(p.id, { untouchable: false }) }
       const up = play.waiting.map(p => [p, member(p)]).filter(([, m]) => m)
@@ -105,17 +103,13 @@ export function create(ctx) {
       let drawn = null
       for (const side of ['left', 'right']) {
         const h = light[side], s = hands[side]
-        const held = !!h && h.charge > 0 && h.present !== false
+        const held = !!h && h.present !== false && (t < s.until || h.charge > 0)
         if (!held) {
           s.aim = null
           s.v = 0
           s.on = null
-          // kept until the burst of letting go has been seen by filter()
-          if (s.idle) s.drew = false
-          s.idle = true
           continue
         }
-        s.idle = false
         // How fast the hand is really going, not how much it trembles: the speed of a smoothed aim.
         const was0 = s.aim || h.aim, k = Math.min(1, dt * 5)
         const next = { yaw: was0.yaw + wrap(h.aim.yaw - was0.yaw) * k, pitch: was0.pitch + (h.aim.pitch - was0.pitch) * k }
@@ -129,7 +123,6 @@ export function create(ctx) {
           if (m.state !== 'hidden' && m.state !== 'lit' && gap < best) { best = gap; s.on = p }
         }
         if (!s.on) continue
-        s.drew = true
         // Snatched about while it has someone: they flinch and stop.
         if (s.v > FAST && was === s.on && t < PATIENT && !shy) {
           shy = SHY
@@ -217,10 +210,8 @@ export function create(ctx) {
     },
     goal() {
       if (over || alone) return ''
-      // the fist that is drawing somebody is busy: the throw is for the other one (the mouse's left fist is Space)
-      const busy = hands.right.on ? 'right' : hands.left.on ? 'left' : ''
-      if (coming().length) return words(coming().length > 1 || !busy ? 'atThem' : busy === 'right' ? 'otherSpace' : 'other', ctx.camera)
-      return words(scared ? 'keep' : shy ? 'slowly' : busy ? 'keep' : 'fist', ctx.camera)
+      if (coming().length) return words('atThem', ctx.camera)
+      return words(shy ? 'slowly' : hands.right.on || hands.left.on ? 'keep' : 'rest', ctx.camera)
     },
   }
   return play

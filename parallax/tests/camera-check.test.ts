@@ -9,8 +9,9 @@ const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
 type H = { x?: number; y?: number; size?: number; o?: number } | null
 type Scene = Partial<Omit<CheckInput, 'light' | 'seen'>> & { left?: H; right?: H }
 const OPEN: H = { o: 1.85 }, FIST: H = { o: 1.0 }
+/** An open palm where the check draws the lamp. */
+const ON: H = { o: 1.85, x: TARGET.x, y: TARGET.y }
 const both = (h: H = {}): Scene => ({ left: { ...OPEN, ...h }, right: { ...OPEN, ...h } })
-const fists: Scene = { left: FIST, right: FIST }
 
 function input({ left = null, right = null, ...rest }: Scene): CheckInput {
   const hand = (h: H, x: number) => h
@@ -44,10 +45,9 @@ function good(hands = both(), late = 0) {
   return (s: number, view: CheckView | null): Scene => {
     if (s < late) return {}
     if (view && view.stage !== stage) { stage = view.stage; since = s }
-    const fist: Scene = { left: hands.left && FIST, right: hands.right && FIST }
-    if (stage === 'fists') return s - since > .5 ? fist : hands
-    if (stage === 'throw') return s - since > 1 ? { ...hands, burst: true } : fist
-    return hands
+    if (stage !== 'palm' || s - since < .5) return hands
+    const side = hands.right ? 'right' : 'left'
+    return { ...hands, [side]: { ...hands[side], x: TARGET.x, y: TARGET.y } }
   }
 }
 /** Longest run of title changes: the shortest time any words stayed up, ignoring changes to the plain instruction. */
@@ -64,28 +64,25 @@ function shortestCue(log: { s: number; view: CheckView }[]) {
 }
 
 describe('camera check, good runs', () => {
-  it('learns a new player and shows no wrong cue', () => {
+  it('shows the hand, then holds the palm on the lamp, and shows no wrong cue', () => {
     const r = run(good(), 8)
     expect(r.view.stage).toBe('ready')
     expect(r.faults).toEqual([])
-    expect(r.view.profile).toEqual({ F: 1, O: 1.85 })
-    expect(r.at('fists')).toBeLessThan(.8)
+    expect(r.view.profile).toBeNull()
+    expect(r.at('palm')).toBeLessThan(.8)
+    expect([...new Set(r.log.map(l => l.view.stage))]).toEqual(['find', 'palm', 'ready'])
   })
-  it('a saved profile goes from find to ready in about a second', () => {
-    const r = run(good(), 3, { profile: { F: 1, O: 1.9 } })
-    expect(r.at('ready')).toBeLessThan(1)
-    expect(r.at('fists')).toBe(Infinity)
+  it('keeps a saved profile', () => {
+    const r = run(good(), 4, { profile: { F: 1, O: 1.9 } })
+    expect(r.at('ready')).toBeLessThan(2.5)
     expect(r.view.profile).toEqual({ F: 1, O: 1.9 })
     expect(r.faults).toEqual([])
   })
-  it('a one-handed player gets through, new or saved', () => {
-    const one: Scene = { right: OPEN, left: null }
-    const fresh = run(good(one), 12)
-    expect(fresh.view.stage).toBe('ready')
-    expect(fresh.view.profile).not.toBeNull()
-    expect(fresh.faults).toEqual(['onehand'])
-    expect(fresh.at('ready') - fresh.at('fists')).toBeLessThan(3)
-    expect(run(good(one), 4, { profile: { F: 1, O: 1.9 } }).at('ready')).toBeLessThan(2.6)
+  it('one hand is enough', () => {
+    const r = run(good({ right: OPEN, left: null }), 6)
+    expect(r.view.stage).toBe('ready')
+    expect(r.faults).toEqual([])
+    expect(r.at('ready')).toBeLessThan(3.5)
   })
   it('a late player gets through after being offered a way out', () => {
     const r = run(good(both(), 14), 22)
@@ -124,9 +121,9 @@ describe('camera check, faults while finding', () => {
     })
   }
   it('says to come to the light while the screen is lighting a player it cannot see', () => {
-    expect(run(() => ({ lit: true, luma: 70 }), 3).view).toMatchObject({ fault: 'dark', title: 'Turn a lamp towards you.' })
-    expect(run(() => ({ ...both({ o: 1.2 }), lit: true }), 3).view).toMatchObject({ fault: 'turned', note: 'Turn a lamp towards you.' })
-    expect(run(() => ({ luma: 20 }), 3).view).toMatchObject({ fault: 'dark', title: 'Turn a lamp towards you.' })
+    const dark = { fault: 'dark', title: "It's dark.", line: 'Turn on a lamp near you.' }
+    expect(run(() => ({ lit: true, luma: 70 }), 3).view).toMatchObject(dark)
+    expect(run(() => ({ luma: 20 }), 3).view).toMatchObject(dark)
   })
   it('says slow within 2 s when the camera crawls, and still lets good hands through', () => {
     const r = run(good(), 10, { fps: 8 })
@@ -145,139 +142,65 @@ describe('camera check, faults while finding', () => {
     expect(run(() => ({ model: 'loading' }), 1).view).toMatchObject({ stage: 'waking', fault: null })
     expect(run(() => ({ model: 'loading', luma: 10 }), 2).view).toMatchObject({ stage: 'waking', fault: 'dark' })
   })
-  it('one hand off the edge is named, then the other is enough', () => {
+  it('one hand off the edge: the other is enough, and the lamp still has to be held', () => {
     const r = run(() => ({ left: OPEN, right: { x: .99 } }), 8, { profile: { F: 1, O: 1.9 } })
-    expect(r.first('edge')).toBeLessThanOrEqual(2)
-    expect(r.at('ready')).toBeGreaterThan(4)
+    expect(r.at('palm')).toBeLessThan(2)
+    expect(r.at('ready')).toBe(Infinity)
   })
 })
 
-describe('camera check, gestures', () => {
-  const upTo = (stage: 'fists' | 'throw') => {
+describe('camera check, the palm on the lamp', () => {
+  /** Walk to the palm step, then run `script` from the moment it starts. */
+  function held(script: (s: number) => Scene, seconds: number, fps = 30) {
     const check = createCheck()
     let now = 1000
     let view = check.push(input(both()), now)
-    while (view.stage !== stage) {
-      now += 33
-      view = check.push(input(view.stage === 'fists' ? fists : both()), now)
-    }
-    return { check, now }
-  }
-  function from(stage: 'fists' | 'throw', script: (s: number) => Scene, seconds: number) {
-    const { check, now } = upTo(stage)
-    const log: { s: number; view: CheckView }[] = []
-    for (let i = 1; i <= seconds * 30; i++) log.push({ s: i / 30, view: check.push(input(script(i / 30)), now + i * 1000 / 30) })
-    return { log, view: log.at(-1)!.view, first: (f: string) => log.find(l => l.view.fault === f)?.s ?? Infinity, faults: [...new Set(log.map(l => l.view.fault).filter(Boolean))] }
-  }
-  it('hands left open: says to close them and stays', () => {
-    const r = from('fists', () => both(), 20)
-    expect(r.first('notclosed')).toBeLessThanOrEqual(2)
-    expect(r.view).toMatchObject({ stage: 'fists', fault: 'notclosed', actions: ['retry', 'defaults', 'mouse'] })
-    expect(r.faults).toEqual(['notclosed'])
-  })
-  it('hands dropped in the fists step', () => {
-    expect(from('fists', () => ({}), 3).first('nohands')).toBeLessThanOrEqual(2)
-  })
-  it('a slow opening with no burst: says faster', () => {
-    const r = from('throw', s => s < 1 ? fists : both(), 3)
-    expect(r.first('nothrow')).toBeLessThanOrEqual(2)
-    expect(r.view.stage).toBe('throw')
-  })
-  it('a fist held and never thrown ends in nothrow, not ready', () => {
-    const r = from('throw', () => fists, 30)
-    expect(r.view).toMatchObject({ stage: 'throw', title: 'Rest an open hand there.', fault: null, actions: ['retry', 'defaults', 'mouse'] })
-  })
-  it('a throw that fires is not scolded', () => {
-    const r = from('throw', s => s < 1 ? fists : { ...both(), burst: s > 1.2 && s < 1.25 }, 3)
-    expect(r.view.stage).toBe('ready')
-    expect(r.faults).toEqual([])
-  })
-  it('skipping and retrying', () => {
-    const { check, now } = upTo('throw')
-    check.retry()
-    expect(check.push(input({}), now + 33)).toMatchObject({ stage: 'find', profile: null })
-    check.useDefaults()
-    expect(check.push(input({}), now + 66)).toMatchObject({ stage: 'ready', profile: null })
-  })
-})
-
-describe('camera check, the two ways past the throw', () => {
-  /** A hand resting on the lamp: where the check draws it. */
-  const ON: H = { o: 1.85, x: TARGET.x, y: TARGET.y }
-  /** Walk to the throw step, then run `script` from the moment it starts. */
-  function thrown(script: (s: number) => Scene, seconds: number, fps = 30) {
-    const check = createCheck()
-    let now = 1000
-    let view = check.push(input(both()), now)
-    while (view.stage !== 'throw') view = check.push(input(view.stage === 'fists' ? fists : both()), now += 1000 / fps)
+    while (view.stage !== 'palm') view = check.push(input(both()), now += 1000 / fps)
     const log = [{ s: 0, view }]
     for (let i = 1; i <= seconds * fps; i++) log.push({ s: i / fps, view: check.push(input({ fps, ...script(i / fps) }), now + i * 1000 / fps) })
-    return {
-      log, view: log.at(-1)!.view,
-      passed: log.find(l => l.view.stage === 'ready')?.s ?? Infinity,
-      offered: log.find(l => l.view.title === 'Rest an open hand there.')?.s ?? Infinity,
-      ring: Math.max(...log.map(l => l.view.restP))
-    }
+    return { check, log, view: log.at(-1)!.view, passed: log.find(l => l.view.stage === 'ready')?.s ?? Infinity, ring: Math.max(...log.map(l => l.view.restP)) }
   }
-  it('the throw: caught before anything else is offered', () => {
-    const r = thrown(s => ({ ...fists, burst: Math.abs(s - 2) < .02 }), 3)
-    expect(r.passed).toBeCloseTo(2, 1)
-    expect(r.offered).toBe(Infinity)
-    expect(r.view).toMatchObject({ rested: false, profile: { F: 1, O: 1.85 } })
-    expect(r.log[0].view).toMatchObject({ title: 'Close your hand.', line: 'Throw at it.', art: 'atIt' })
-  })
-  it('the resting hand: offered after a few seconds, one line and one drawing, and the ring closes on it', () => {
-    const r = thrown(() => ({ right: ON }), 10)
-    expect(r.offered).toBeGreaterThan(4.5)
-    expect(r.offered).toBeLessThan(5.5)
-    // it was on the lamp all along: nothing counts until the offer has been up long enough to read
-    expect(r.log.filter(l => l.s < r.offered + .55).every(l => l.view.restP === 0 && l.view.stage === 'throw')).toBe(true)
-    expect(r.log.find(l => l.s > r.offered + .1)!.view).toMatchObject({ line: '', art: 'rest' })
-    expect(r.passed - r.offered).toBeGreaterThan(1)
-    expect(r.passed - r.offered).toBeLessThan(1.5)
+  it('asks in four words, lets them be read, then the ring closes on the hand', () => {
+    const r = held(() => ({ right: ON }), 5)
+    expect(r.log[1].view).toMatchObject({ title: 'Hold your palm there.', line: '', art: 'rest', restP: 0 })
+    expect(r.log.filter(l => l.s < .55).every(l => l.view.restP === 0)).toBe(true)
+    expect(r.passed).toBeGreaterThan(.9)
+    expect(r.passed).toBeLessThan(1.8)
     const filling = r.log.filter(l => l.view.restP > 0).map(l => l.view)
-    expect(filling.length).toBeGreaterThan(10)
+    expect(filling.length).toBeGreaterThan(8)
     expect(filling.every(v => v.restHand === 'right')).toBe(true)
-    expect(filling.at(-1)!.restP).toBeGreaterThan(.9)
-    expect(r.view).toMatchObject({ stage: 'ready', rested: true, profile: { F: 1, O: 1.85 } })
-  })
-  it('a throw still counts after the offer', () => {
-    const r = thrown(s => ({ ...fists, burst: Math.abs(s - 7) < .02 }), 8)
-    expect(r.passed).toBeCloseTo(7, 1)
-    expect(r.view.rested).toBe(false)
   })
   it('a slow camera and a hand that drops a frame now and then still get there', () => {
-    expect(thrown(() => ({ left: ON }), 10, 9).view.rested).toBe(true)
+    expect(held(() => ({ left: ON }), 10, 9).view.stage).toBe('ready')
     let n = 0
-    expect(thrown(() => ++n % 9 ? { left: ON } : {}, 10).view.rested).toBe(true)
+    expect(held(() => ++n % 9 ? { left: ON } : {}, 10).view.stage).toBe('ready')
+  })
+  it('a throw at the lamp does not stand in for holding the palm there', () => {
+    expect(held(s => ({ left: FIST, right: FIST, burst: Math.abs(s - 2) < .02 }), 5).passed).toBe(Infinity)
   })
   const idle: [string, (s: number) => Scene][] = [
     ['no hands', () => ({})],
     ['open hands held away from the lamp', () => both()],
     ['fists on the lamp: a closed hand holds fire', () => ({ right: { ...ON!, o: 1 } })],
     ['a hand sweeping to and fro over the lamp', s => ({ right: { ...ON!, x: TARGET.x + .25 * Math.sin(s * 5) } })],
-    ['a hand on the lamp only before the offer', s => s < 5.3 ? { right: ON } : {}],
     ['a hand glimpsed there now and then', s => Math.round(s * 30) % 6 ? {} : { right: ON }],
-    ['a hand that leaves before the ring is closed', s => s % 1.5 < .4 ? { right: ON } : both()]
+    ['a hand that leaves before the ring is closed', s => s % 1.5 < .25 ? { right: ON } : both()]
   ]
   for (const [name, script] of idle) {
     it(`never passes: ${name}`, () => {
-      const r = thrown(script, 40)
+      const r = held(script, 40)
       expect(r.passed).toBe(Infinity)
+      expect(r.view.stage).toBe('palm')
       expect(r.view.actions).toContain('mouse')
       expect(r.ring).toBeLessThan(1)
-      // the offer stays on screen: it is what the player has to do
-      expect(r.view).toMatchObject({ title: 'Rest an open hand there.', art: 'rest' })
     })
   }
-  it('does not carry over to a retry', () => {
-    const check = createCheck()
-    let now = 1000
-    let view = check.push(input(both()), now)
-    while (view.stage !== 'throw') view = check.push(input(view.stage === 'fists' ? fists : both()), now += 33)
-    for (let i = 0; i < 200; i++) view = check.push(input({}), now += 33)
+  it('skipping and retrying', () => {
+    const { check } = held(() => ({}), 1)
     check.retry()
-    expect(check.push(input(both()), now += 33)).toMatchObject({ stage: 'find', art: '', restP: 0, rested: false })
+    expect(check.push(input({}), 90000)).toMatchObject({ stage: 'find', art: '', restP: 0 })
+    check.useDefaults()
+    expect(check.push(input({}), 90033)).toMatchObject({ stage: 'ready', profile: null })
   })
 })
 
@@ -328,22 +251,13 @@ describe('camera check, only what is true now', () => {
     for (const mean of [1.47, 1.49]) {
       seed = 7
       const r = run(() => both({ o: mean + (random() + random() + random() - 1.5) * .08 }), 4, { profile: { F: 1, O: 1.9 } })
-      expect(r.view.stage).toBe('ready')
+      expect(r.view.stage).toBe('palm')
       expect(new Set(r.log.filter(l => l.view.stage === 'find').map(l => l.view.title)).size).toBeLessThanOrEqual(2)
     }
   })
-  it('teaches the throw first, then offers the resting hand, and never says faster without a slow opening', () => {
-    const titles = new Set<string>()
-    const r = run((s, view) => {
-      if (view) titles.add(view.stage + ': ' + view.title)
-      return view?.stage === 'fists' ? fists : both()
-    }, 14)
-    expect(r.view).toMatchObject({ stage: 'throw', fault: null, title: 'Rest an open hand there.' })
-    expect([...titles].filter(t => t.startsWith('throw'))).toEqual(['throw: Close your hand.', 'throw: Rest an open hand there.'])
-  })
   it('a slow camera is a note under the instruction, and says nothing of the light', () => {
     const r = run(() => ({}), 1.4, { fps: 8 })
-    expect(r.view).toMatchObject({ title: 'Show me your hands.', fault: 'slow' })
+    expect(r.view).toMatchObject({ title: 'Show your open hand.', fault: 'slow' })
     expect(r.view.note).not.toMatch(/bright|light|lamp/i)
   })
   it('says which hand is seen and how', () => {
@@ -397,26 +311,15 @@ describe('camera check with the real detector', () => {
     }
     return [...stages]
   }
-  it('a fist that leaves the picture does not finish the fists step', () => {
-    for (const held of [200, 300, 400]) {
-      let from = -1
-      const stages = real((t, stage) => {
-        if (stage === 'fists' && from < 0) from = t + 300
-        return from < 0 || t < from ? 1.85 : t < from + held ? 1 : 0
-      }, 4000)
-      expect(stages).toEqual(['find', 'fists'])
-    }
-  })
-  it('two camera frames do not pass a saved player', () => {
+  it('two camera frames do not pass anybody', () => {
     expect(real(t => t < 1 || Math.abs(t - 400) < 17 ? 1.85 : 0, 2000, { F: 1, O: 1.9 })).toEqual(['find'])
   })
-  it('an open hand brought to the lamp gets past the throw, one that stays away does not', () => {
-    const script = (_: number, stage: string) => stage === 'fists' ? 1 : 1.85
-    expect(real(script, 12000, null, stage => stage === 'throw' ? [TARGET.x] : [.3, .7])).toEqual(['find', 'fists', 'throw', 'ready'])
-    expect(real(script, 12000)).toEqual(['find', 'fists', 'throw'])
+  it('an open hand brought to the lamp gets through, one that stays away does not', () => {
+    expect(real(() => 1.85, 6000, null, stage => stage === 'palm' ? [TARGET.x] : [.3, .7])).toEqual(['find', 'palm', 'ready'])
+    expect(real(() => 1.85, 12000)).toEqual(['find', 'palm'])
   })
-  it('hands held there do', () => {
-    expect(real(() => 1.85, 1500, { F: 1, O: 1.9 })).toEqual(['find', 'ready'])
+  it('a fist at the lamp does not', () => {
+    expect(real((_, stage) => stage === 'palm' ? 1 : 1.85, 6000, null, stage => stage === 'palm' ? [TARGET.x] : [.3, .7])).toEqual(['find', 'palm'])
   })
 })
 
@@ -425,7 +328,7 @@ describe('camera check, words', () => {
     const views: CheckView[] = []
     for (const [, scene] of failing) views.push(...run(() => scene, 9).log.map(l => l.view))
     for (const stream of ['asking', 'denied', 'missing', 'busy', 'frozen', 'on'] as const) views.push(...run(good({ left: OPEN, right: null }), 8, { check: createCheck() }).log.map(l => l.view), run(() => ({ stream }), 1).view)
-    views.push(...run((_, view) => view?.stage === 'fists' ? fists : both(), 9).log.map(l => l.view))
+    views.push(...run(good(), 9).log.map(l => l.view))
     for (const v of views) {
       expect(v.title.split(' ').length).toBeLessThanOrEqual(6)
       expect(v.line.split(' ').length).toBeLessThanOrEqual(12)
@@ -443,7 +346,7 @@ describe('camera check, words', () => {
     expect(says(LIMITS.near[0] - .001)).toBe('')
     expect(says(.13, LIMITS.side[0] - .001)).toContain('inside')
     expect(says(.13, LIMITS.side[0] + .001)).toBe('')
-    expect(says(.13, .5, LIMITS.dark[0] - 1)).toContain('to the light')
+    expect(says(.13, .5, LIMITS.dark[0] - 1)).toContain('dark')
     expect(says(.13, .5, 120, LIMITS.slow[0] - 1)).toContain('slow')
   })
 })

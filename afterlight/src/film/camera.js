@@ -174,7 +174,9 @@ export function createCamera({camera, lens, canvas, fit}) {
       o.getWorldPosition(spot);
       const root = {position:spot.clone()}, head = spot.clone().setY(spot.y + 1.55 * o.scale.y);
       const figure = {root, head:v => v.copy(head)};
-      if (coverage(cam, figure, far - .3) < .05 && !(head.distanceTo(cam.pos) < far - .3 && through(figure, face, cam.pos, .35))) return;
+      // one right at the lens is too near to be measured and fills it
+      if (Math.hypot(spot.x - cam.pos.x, spot.z - cam.pos.z) > .7 && coverage(cam, figure, far - .3) < .05
+        && !(head.distanceTo(cam.pos) < far - .3 && through(figure, face, cam.pos, .35))) return;
       if (o.name === 'crowd') o.visible = false;
       else for (const part of o.children) part.visible = false;
     });
@@ -341,7 +343,8 @@ export function createCamera({camera, lens, canvas, fit}) {
       const cam = next.move ? ends(next.move)[1] : next;
       if (who && cam.pos) {
         const eye = who.head(new T.Vector3());
-        clearNear(set, cam, eye);
+        // (a waist-up picture: nobody before any face of those who act)
+        for (const face of next.doing ? next.points : [eye]) clearNear(set, cam, face);
         next.sharp = who;
         next.focusOn = eye;
         next.focus = cam.pos.distanceTo(eye);
@@ -506,10 +509,11 @@ export function createCamera({camera, lens, canvas, fit}) {
     const waistUp = () => {
       for (const who of cast) if (loaded.actors[who]) loaded.actors[who].root.visible = true;
       const other = work.find(id => id !== voice);
-      for (const second of [other, work.includes(voice) ? null : undefined]) {
-        if (second === undefined) continue;
+      // both of them and all they do; then what she does in answer and only the face that speaks; then the speaker alone
+      const wants = [other && [other, work], other === 'mara' && [other, [other]], work.includes(voice) && [null, [voice]]];
+      for (const [second, show] of wants.filter(Boolean)) {
         const next = frame({kind:'doing', on:voice, second, people:[]});
-        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, second ? work : [voice], next.hide)) return next;
+        if (!fault(loaded, next, voice, {hide:next.hide}) && !actionLost(loaded, next, show, next.hide)) return next;
       }
       return null;
     };

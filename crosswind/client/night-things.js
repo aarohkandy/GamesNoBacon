@@ -94,17 +94,21 @@ function flare(map) {
 // A white rag on a stick beside each boy who waits to be sent home.
 function rags() {
   const here = new THREE.Group()
-  const cloth = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: .85, emissive: 0x77756c, side: THREE.DoubleSide })
+  const cloth = new THREE.MeshStandardMaterial({ color: 0xd8d3c4, roughness: .95, emissive: 0x3c3a34, side: THREE.DoubleSide })
   const wood = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: .9 })
   const all = [0, 1].map(() => {
     const one = new THREE.Group()
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.7, 6), wood)
     stick.position.y = 1.55
-    const rag = new THREE.Mesh(new THREE.PlaneGeometry(.95, .62, 8, 1), cloth)
+    const rag = new THREE.Mesh(new THREE.PlaneGeometry(.66, .44, 10, 3), cloth)
     const p = rag.geometry.getAttribute('position')
-    for (let i = 0; i < p.count; i++) p.setZ(i, .05 * Math.sin((p.getX(i) + .48) * 11))
+    // Folds that deepen away from the stick, and a free end that hangs.
+    for (let i = 0; i < p.count; i++) {
+      const out = (p.getX(i) + .33) / .66
+      p.setXYZ(i, p.getX(i), p.getY(i) - .17 * out * out, .1 * out * Math.sin(out * 9 + p.getY(i) * 5))
+    }
     rag.geometry.computeVertexNormals()
-    rag.position.set(.49, 2.15, 0)
+    rag.position.set(.35, 2.17, 0)
     one.add(stick, rag)
     here.add(one)
     return one
@@ -128,7 +132,7 @@ function rags() {
 // through walls, because sound goes round them.
 function rings(ground) {
   const here = new THREE.Group(), one = new THREE.Object3D()
-  const shape = new THREE.RingGeometry(.82, 1, 36).rotateX(-Math.PI / 2)
+  const shape = new THREE.RingGeometry(.76, 1, 36).rotateX(-Math.PI / 2)
   const make = (color, opacity, depthTest) => {
     const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, depthTest, fog: false }), 48)
     mesh.frustumCulled = false
@@ -137,7 +141,7 @@ function rings(ground) {
     here.add(mesh)
     return mesh
   }
-  const mine = make(0xbfd6e8, .45, true), theirs = make(0xff3a22, .85, false)
+  const mine = make(0xdcebff, .75, true), theirs = make(0xff3a22, .85, false)
   return {
     group: here,
     update(time, game) {
@@ -161,11 +165,12 @@ function rings(ground) {
 // The crate of guns on the crane's rope, lowering onto the Plaza with a lamp on it.
 function crate(map) {
   const here = new THREE.Group(), load = new THREE.Group()
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: .8, emissive: 0x2a1a08 })
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6438, roughness: .8, emissive: 0x4a2e10 })
   const band = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: .5, metalness: .6 })
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, .9, 1), wood)
   box.position.y = .45
   load.add(box)
+  load.scale.setScalar(1.4)
   for (const x of [-.52, .52]) {
     const strap = new THREE.Mesh(new THREE.BoxGeometry(.09, .94, 1.04), band)
     strap.position.set(x, .45, 0)
@@ -181,7 +186,7 @@ function crate(map) {
   load.add(lamp)
   // A column of light to run to, seen from either start.
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.45, .9, 30, 20, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
+    new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: .16, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   beam.position.y = 15
   here.add(load, beam)
   here.position.set(CRATE.x, 0, CRATE.z)
@@ -203,7 +208,7 @@ function crate(map) {
 function beacon(map, ground) {
   const here = new THREE.Group()
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.7, 1.6, 40, 24, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }))
+    new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
   beam.position.y = 20
   const pool = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: .7, depthWrite: false, fog: false }))
   pool.position.y = .1
@@ -218,7 +223,7 @@ function beacon(map, ground) {
       if (!site) return
       here.position.set(site.x, ground(site.x, site.z), site.z)
       // It flickers for the last seconds before the clock moves it.
-      beam.material.opacity = game.deed.left < 4 && time % .4 < .2 ? .06 : .22
+      beam.material.opacity = game.deed.left < 4 && time % .4 < .2 ? .05 : .2
     }
   }
 }

@@ -118,11 +118,11 @@ const DEEDS = {
   'orchid-row': deed('shield',
     iri("Mrs Han's lamp. It is drowning. Keep the rain off."), say('Mrs Han', 'There. Look at my orchids. Look at them.')),
   'needle-lane': deed('hold',
-    iri('The foundry pilot. Do not throw it. Just hold.'), say('Stoker', 'She has caught. I can feel it from here.')),
+    iri('The foundry pilot. Hold your hand on it.'), say('Stoker', 'She has caught. I can feel it from here.')),
   'north-quay': deed('thrice',
     iri('Somebody out there is steering by ear. Show them.'), say('Boatman', 'Seen you. Coming in on your mark.')),
   concourse: deed('big',
-    iri('Under the clock. All of it at once.'), say('Neri', 'Windows. All round the square. Read me the names again.')),
+    iri("Keep reading. We're here."), say('Neri', 'Windows. All round the square. Read me the names again.')),
   // Before Osei: Pia lobs you the lamps she saved.
   'relay-club': deed('relay',
     say('Pia', "Catch! Don't let them break."), say('Pia', 'You got all of them!'), 1),
@@ -158,8 +158,8 @@ for (const [n, place] of PLACES.entries()) {
 // stops = which are played, in turn. from = where you step in. say = whose walking line you hear on the way in.
 // fight = stop -> who is there instead of its waves.
 const WAYS = {
-  // Answer the light in the fog first; then the three under the tarp, for both fists.
-  'north-quay': { stops: [2, 1], from: at(-8, -23), fight: { 1: [['line', -2.2, -29.9, 0]] } },
+  // Answer the light in the fog.
+  'north-quay': { stops: [2], from: at(-8, -23) },
   // Bring the hidden in.
   concourse: { stops: [2], from: at(25.5, -17) },
   // Empty hands first; at the door there is nobody to fight, only Osei.
@@ -186,13 +186,10 @@ export const LINES = Object.freeze({
   b2: say('Boatman', 'Is that somebody? Do that again.'),
   b3: say('Boatman', "I've got you. One more, so I'm sure."),
   b4: say('Sena', "He'll bring them in. I'll come down for that."),
-  t2: iri('Little ones. One hand, then the other.'),
   t3: say('Marek', "Keep her moving. I'll hold the brake."),
   t4: say('Marek', "She doesn't need you now. I'll stay with her."),
   c1: say('Neri', "Abel. Ada. These are the ones we couldn't find."),
   c2: say('Neri', "Anton Neri. That's my dad."),
-  c3: iri("Keep reading. We're here."),
-  c4: iri("Don't throw. Just hold it where they can see."),
   c5: say('Neri', "I was reading their names. I couldn't see them."),
   c6: say('Neri', 'Three I can cross off. Thank you.'),
   f1: iri("You've got three to give. You choose."),
@@ -212,9 +209,9 @@ export const LINES = Object.freeze({
   r2: say('Pia', 'Here! My last one!'),
   r3: say('Pia', 'You can have mine too. For the sixty.'),
   r4: say('Pia', "Aren't we giving him any?"),
-  n1: iri("The lamps are out. Shut your hand. It'll show you."),
+  n1: iri("The lamps are out. Hold your hand up. It'll show you."),
   n2: iri('There. You saw him before you threw. Good.'),
-  n3: iri("Wait. She's small. Don't throw. Open your hand slowly."),
+  n3: iri("Wait. She's small, and she's cold. Hold your light on her."),
   n4: say('Toma', "That's my youngest. That's Bee."),
   n5: iri("She's gone home, I think. I hope so."),
   o1: say('Mrs Han', "Not the glass. Please. That's thirty years in there."),

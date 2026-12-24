@@ -1,5 +1,5 @@
-// Night Market, stop 2: your hands are empty. What they throw at you is the only light you have: close on a
-// lamp as it arrives, throw it back, and the mirror ball over the lane fills with it and fills the place.
+// Night Market, stop 2: your own light will not fill this lane. What they throw at you will: put your open hand on a
+// lamp as it flies (or block it) and its light goes up into the mirror ball over the lane, which fills the place.
 import { words } from '../hand-help.js'
 import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three'
 import { clearPath } from '../../shared/physics.js'
@@ -9,8 +9,8 @@ export const at = { place: 'relay-club', stop: 1, deed: false, choice: { give: L
 
 const HANDS = /** @type {const} */ (['left', 'right'])
 const FOES = /** @type {[string, number, number, number][]} */ ([['thrower', 11, 3.5, 1], ['thrower', 11.8, 1.8, 7], ['visor', 9.3, 1.8, 16], ['thrower', 11, 3.5, 24], ['thrower', 11.8, 1.8, 31]])
-// The hands gather by themselves again after this long, or after three blows; the whole thing ends at LAST.
-const GATHER = 55, LAST = 75
+// lamps it takes to fill the ball, and when it is over whatever you have
+const FILL = 3, LAST = 75
 const BALL = new Vector3(15.4, 3.05, 1.3), DOTS = 230
 
 // The club's ball and its spots, made again here from the same materials (no new shader): the art's own hang
@@ -114,108 +114,67 @@ export function create(ctx) {
   const pia = ctx.meet('Pia', where, { pose: 'cup' })
   // Dark but for the one far lamp: what you hold is what you see by.
   ctx.setLampDark(ctx.here.look)
-  ctx.join(false)
   ctx.say(LINES.r1)
-  const loaded = { left: false, right: false }, closing = { left: 0, right: 0 }
-  let t = 0, sent = 0, full = 0, returned = 0, blows = 0, free = false, done = 0, empty = 0, blocked = 0, lob = 5, mine = 0, holding = false
+  let t = 0, sent = 0, returned = 0, done = 0, lob = 5, mine = 0
   const reach = ctx.beacon?.distance ?? 9
   if (ctx.beacon) ctx.beacon.distance = 18
-  const at = new Vector3()
   let flare = 0
 
-  const flying = () => ctx.crew.lamps?.flying().length || 0
-  const take = hand => { if (!loaded[hand]) { loaded[hand] = true; closing[hand] = 0 } }
-  const sends = (event, h) => !ctx.camera || event.hand === h || event.hand === 'both'
-  // Your light given back: a great wash from your hand, and the ball takes it and throws it round the lane.
-  function send(event) {
-    // With the mouse any throw sends all you hold: a right-button catch puts the lamp in a hand no button is on.
-    for (const h of HANDS) if (sends(event, h)) loaded[h] = false
-    ctx.flare({ ...event, tier: 'big' })
-    const hit = ctx.crew.burst?.({ origin: { x: ctx.pose.x, y: ctx.pose.y, z: ctx.pose.z }, dir: ctx.aimDir(event.aim), cone: ctx.camera ? 9 : 6, range: 30, tier: 'full' })
+  const flying = () => ctx.crew.lamps?.flying() || []
+  // One of their lamps is yours: the ball takes its light and throws it round the lane.
+  function take() {
     returned++
-    full += hit ? .34 : .14
-    ball?.fill(full)
+    ball?.fill(returned / FILL)
     flare = 1
     ctx.windows(2)
+    ctx.sound.ting?.(Math.min(1, returned / FILL))
     ctx.sound.wake?.()
     ctx.photo(4)
+    if (returned === FILL) finish()
   }
   function finish() {
     done = .001
-    ctx.join(true)
     ctx.setLampMask()
     if (returned) {
       ctx.keep('pia')
-      full = Math.max(full, .8)
-      ctx.earn('Window earned. You gave it back.')
+      ctx.earn('Window earned. You lit the lane.')
       ctx.windows(7)
-      ball?.fill(full)
+      ball?.fill(Math.max(.8, returned / FILL))
       flare = 1
     } else ctx.say({ who: 'Iri', text: "It's gone out. We'll have to leave it dark." })
   }
 
   const play = {
-    ghost: 'fist',
+    ghost: 'open',
     look: { x: ctx.here.look.x, z: ctx.here.look.z, y: 2.1 },
-    loaded,
-    // The ball: where a caught lamp is thrown back to.
-    targets: () => !done && (free || loaded.left || loaded.right) ? [BALL] : [],
-    get free() { return free },
+    // What to aim at: their lamps in the air.
+    targets: () => done ? [] : flying().map(l => l.group.position),
     get returned() { return returned },
     filter(event) {
-      if (done || free) return false
-      if (event.type === 'close') {
-        for (const h of HANDS) if (event.hand === h || event.hand === 'both') closing[h] = flying()
-        return false
-      }
-      if (event.type === 'give') return true
-      if (event.type !== 'burst') return false
-      const hands = event.hand === 'both' ? HANDS : [event.hand]
-      // A click shorter than a frame: the lamp is gone from the air, so this hand has it.
-      for (const h of hands) if (closing[h] > flying()) take(h)
-      if (HANDS.some(h => loaded[h] && sends(event, h))) send(event)
-      else {
-        empty = 2.2
-        ctx.sound.fizzle?.()
-      }
+      if (done || event.type !== 'burst') return false
+      // Somebody close is yours to see off; anyone farther is only ever throwing, and that is what you need.
+      const near = (ctx.crew.members?.() || []).find(m => m.kind !== 'thrower' && m.kind !== 'frightened' && m.state !== 'stopped' && m.state !== 'lit' &&
+        Math.hypot(m.x - ctx.pose.x, m.z - ctx.pose.z) < 6 && ctx.towards(m, event.aim, 12))
+      const lamp = !near && ctx.crew.lamps?.catch({ x: ctx.pose.x, y: ctx.pose.y, z: ctx.pose.z }, ctx.aimDir(event.aim), 99)
+      if (near) return false
+      ctx.flare(event)
+      if (lamp) take()
       return true
     },
     hurt() {
       // Pia's own lamp, missed: it only breaks.
-      if (t < mine) return true
-      blows++
-      return false
+      return t < mine
     },
-    update(dt, { events, light, crewEvents }) {
+    update(dt, { crewEvents }) {
       t += dt
       while (sent < FOES.length && t >= FOES[sent][3]) {
         const [type, x, z] = FOES[sent++]
         if (!done) ctx.spawn(type, x, z)
       }
-      empty = Math.max(0, empty - dt)
-      blocked = Math.max(0, blocked - dt)
-      for (const e of crewEvents) {
-        if (e.type === 'blocked') blocked = 3
-        if (e.type !== 'catch') continue
-        const close = events.find(c => c.type === 'close')
-        take(close?.hand === 'left' ? 'left' : 'right')
-        ctx.sound.ting?.(.6)
-      }
-      if (!free && !done && (t >= GATHER || blows >= 3)) free = true, loaded.left = loaded.right = false
-      let held = null
-      holding = light.right?.charge > 0
-      for (const h of HANDS) {
-        const hand = light[h]
-        if (!hand) continue
-        if (loaded[h]) {
-          held = hand
-          hand.charge = Math.max(hand.charge, 1.6)
-          if (hand.open > .5) hand.open = 0
-        } else if (!free && !done) hand.charge = 0
-      }
+      for (const e of crewEvents) if (!done && (e.type === 'blocked' || e.type === 'catch')) take()
       const foes = (ctx.crew.members?.() || []).filter(m => m.kind !== 'frightened' && m.state !== 'stopped' && m.state !== 'lit')
       // Nobody left throwing: Pia has a few saved.
-      if (!done && !free && sent && !held && !flying() && !foes.some(m => m.kind === 'thrower') && foes.length && (lob -= dt) <= 0 && pia) {
+      if (!done && sent && !flying().length && !foes.some(m => m.kind === 'thrower') && foes.length && (lob -= dt) <= 0 && pia) {
         lob = 4
         mine = t + 1.9
         ctx.crew.lamps?.launch(new Vector3(pia.x, 1.3, pia.z), new Vector3(ctx.pose.x - Math.sin(ctx.pose.yaw) * .6, ctx.pose.y - .1, ctx.pose.z - Math.cos(ctx.pose.yaw) * .6), 1.8)
@@ -223,15 +182,10 @@ export function create(ctx) {
       }
       flare = Math.max(0, flare - dt / 2.2)
       if (ctx.beacon) {
-        // In the fist it lights the lane round you; thrown, it goes up into the ball and comes down everywhere.
-        if (held && !flare) {
-          const d = ctx.aimDir(held.aim)
-          at.set(ctx.pose.x + d.x * 1.2, ctx.pose.y - .3, ctx.pose.z + d.z * 1.2)
-        } else at.set(BALL.x + .8, BALL.y - .5, BALL.z)
-        ctx.beacon.position.copy(at)
-        ctx.beacon.intensity = Math.max(held ? 6 : 0, flare * 40, Math.min(1, full) * 9)
+        ctx.beacon.position.set(BALL.x + .8, BALL.y - .5, BALL.z)
+        ctx.beacon.intensity = Math.max(flare * 40, Math.min(1, returned / FILL) * 9)
       }
-      play.ghost = done || held ? null : 'fist'
+      play.ghost = done ? null : 'open'
       if (!done) {
         if (sent === FOES.length && !foes.length && !ctx.crew.alive()) finish()
         else if (t >= LAST) finish()
@@ -239,9 +193,7 @@ export function create(ctx) {
       return done > 4
     },
     goal() {
-      if (done) return ''
-      if (HANDS.some(h => loaded[h])) return words(!ctx.camera && loaded.right && holding ? 'loose' : 'atThem', ctx.camera)
-      return words(free ? 'open' : 'catch', ctx.camera)
+      return done ? '' : words('atIt', ctx.camera)
     },
     dispose() {
       ball?.dispose()

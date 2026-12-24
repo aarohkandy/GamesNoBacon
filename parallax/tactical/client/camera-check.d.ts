@@ -1,5 +1,5 @@
 import type { LightState, Profile } from './fist'
-export type CheckStage = 'asking' | 'waking' | 'find' | 'fists' | 'throw' | 'ready' | 'trouble'
+export type CheckStage = 'asking' | 'waking' | 'find' | 'palm' | 'ready' | 'trouble'
 export type CheckFault = 'denied' | 'missing' | 'busy' | 'frozen' | 'failed' | 'dark' | 'slow' | 'nohands' | 'onehand' | 'edge' | 'near' | 'far' | 'turned' | 'notclosed' | 'nothrow'
 export type CheckAction = 'retry' | 'defaults' | 'mouse' | 'skip'
 export type CheckInput = {
@@ -32,11 +32,10 @@ export type CheckView = {
   note: string
   hands: { left: HandState; right: HandState }
   /** the act (hand-help.js ACTS) whose drawing goes beside the line, or '' */
-  art: '' | 'atIt' | 'rest'
+  art: '' | 'rest'
   /** 0..1 of the resting hand on the lamp, for the closing ring, and whose hand */
   restP: number
   restHand: 'left' | 'right' | null
-  /** ready was reached by the resting hand, not by a throw */
   rested: boolean
 }
 export type HandState = 'unseen' | 'open' | 'closed' | 'half' | 'far' | 'near' | 'side' | 'top' | 'low'

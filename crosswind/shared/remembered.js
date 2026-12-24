@@ -6,7 +6,7 @@ export const LEFT = Object.freeze({
   wed_won: { at: [-1, 27], boxes: [[0, 0, 5.9, 2.4, 2.25]] },
   // Friday: the anchor on the quay, or their crates stacked there.
   fri_won: { at: [-2.6, 22], boxes: [[0, 0, 2.7, 1.3, 1.1]] },
-  fri_lost: { at: [-2.6, 22], boxes: [[0, 0, 3.1, 1.3, 1.8]] },
+  fri_lost: { at: [-2.4, 22], boxes: [[0, 0, 3.1, 1.3, 1.8]] },
   // Saturday: the trestle table, and the two behind it.
   sat_won: { at: [7.9, -26.3], boxes: [[0, 0, 2.4, .9, .9], [0, .75, 2.2, .5, 1.75]] },
   // Saturday lost: the iron door, shut, let into the trackside wall.

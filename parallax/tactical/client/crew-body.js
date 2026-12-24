@@ -757,13 +757,15 @@ export function createBody(kind, look = looks[kind] || looks.prybar, roam = fals
       // Both hands on the sledge: the grip stays and rides the step.
       if (look.tool === 'hammer') spin(upper, sideways, (.07 - .14 * Math.abs(step)) * h)
       // A pole or a lamp is carried steady, only nudged by the step.
-      else if (side === 'R' && (look.tool === 'snuffer' || look.tool === 'lantern')) spin(upper, sideways, -.2 * forward * h)
-      // Their cold lamp is held out before them, steady, where it can be seen.
-      else if (side === 'L' && foe) {
-        point(upper, fore, [.3, -.93, .2 + .08 * forward], h)
-        point(fore, bone('L Hand'), [.02, -.2, 1], h)
-        curl('L', .9 * h)
+      else if (side === 'R' && look.tool === 'snuffer') spin(upper, sideways, -.2 * forward * h)
+      // A foe's cold lamp is held out before them, steady, where it can be seen: in the left hand, or a thrower's
+      // own in the right.
+      else if (foe && side === (look.tool === 'lantern' ? 'R' : 'L')) {
+        point(upper, fore, [sign * .42, -.78, .46 + .08 * forward], h)
+        point(fore, bone(side + ' Hand'), [0, .3, .95], h)
+        curl(side, .9 * h)
       }
+      else if (side === 'R' && look.tool === 'lantern') spin(upper, sideways, -.2 * forward * h)
       else {
         const a = -.1 + .7 * forward, b = a + 1.4 + .3 * forward
         point(upper, fore, [sign * .25, -Math.cos(a), Math.sin(a)], h)

@@ -36,8 +36,7 @@ export const LOOKS = Object.freeze({
   'tram-9': { b: [1.48, .09, 3], first: { b: [1.48, .18, 3] } },
   balloon: { a: [-.04, .09] },
   flares: { b: [2.85, .09, 3] },
-  // Low enough on the first look that what lies on the quay is in view under the boat.
-  'boat-hung': { a: [0, .09], first: { a: [0, .25] } },
+  'boat-hung': { a: [0, .09], first: { a: [0, .42] } },
   'troop-train': { b: [3.07, .09, 4] },
   'fallen-face': { a: [-.06, .09] },
   'big-banner': { a: [.14, .09], b: [2.69, .09, 3] },

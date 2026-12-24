@@ -9,7 +9,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { alsoWait, scanMaps } from './materials.js'
 import { streetModel } from './wrecks-models.js'
-import { assets, whenLoaded } from './weapon-assets.js'
 import { standing } from './avatars.js'
 import { dressMaterial } from './dress-kit.js'
 import { LEFT } from '../shared/remembered.js'
@@ -160,17 +159,17 @@ const mast = (g, w, h, rand) => {
 }
 // The Company's mark: a white lamp that watches.
 const eye = (g, w, h) => {
-  g.fillStyle = '#d4d8d8'
+  g.fillStyle = '#9a9c95'
   g.beginPath(); g.arc(w / 2, h * .3, w * .3, 0, 7); g.fill()
   g.fillStyle = '#10131a'
   g.beginPath(); g.ellipse(w / 2, h * .3, w * .24, w * .11, 0, 0, 7); g.fill()
-  g.fillStyle = '#d4d8d8'
+  g.fillStyle = '#9a9c95'
   g.beginPath(); g.arc(w / 2, h * .3, w * .06, 0, 7); g.fill()
   g.fillRect(w * .14, h * .53, w * .72, h * .035)
   g.fillRect(w * .14, h * .6, w * .72, h * .035)
 }
 const star = (g, w, h) => {
-  g.fillStyle = '#cfc59c'
+  g.fillStyle = '#a89c72'
   g.beginPath()
   for (let i = 0; i < 10; i++) {
     const a = i * PI / 5 - PI / 2, r = i % 2 ? w * .11 : w * .27
@@ -189,7 +188,7 @@ function stuff({ map = null, normal = null, scan = null, bump = 1, colour = 0xff
     color: colour, roughness: rough, metalness: metal, alphaTest: cut, side
   })
   material.normalScale.setScalar(bump)
-  material.emissive.setScalar(lift)
+  material.emissive.setScalar(material.map ? lift : 0)
   material.emissiveMap = material.map
   return material
 }
@@ -284,12 +283,23 @@ function chain(parts, material, points, size = .075, tint = 0xffffff) {
 // ---- what hangs things up ---------------------------------------------------------------------------
 /** The wire strung across the street from wall to wall, an iron plate and ring at each end.
  *  Returns the height of the wire at x, for slings. */
-function span(parts, { left, right, y }, { z = 0, sag = .28, wall = true } = {}) {
-  const at = x => y - sag * 4 * ((x + left) / (left + right)) * (1 - (x + left) / (left + right))
-  parts.add(iron(), slung([-left, y, z], [right, y, z], sag, .032), { metres: 1 })
-  if (wall) for (const [x, s] of [[-left, 1], [right, -1]]) {
-    parts.add(iron(), box(.07, .42, .42, x + s * .03, y, z), { metres: 1 })
-    parts.add(iron(), new THREE.TorusGeometry(.1, .026, 6, 12).translate(x + s * .14, y, z), { metres: 1 })
+// Where one side has no wall at that height, the wire ends on a pole standing on the roof there:
+// `post` is that roof, `back` how far behind the wire's line it stands. at.back(x) is the wire's depth.
+function span(parts, { left, right, y, post, back = 0 }, { z = 0, sag = .28, wall = true } = {}) {
+  const run = x => (x + left) / (left + right), far = post === undefined ? 0 : back
+  const at = x => y - sag * 4 * run(x) * (1 - run(x))
+  at.back = x => z + far * run(x)
+  parts.add(iron(), slung([-left, y, z], [right, y, z + far], sag, .032), { metres: 1 })
+  if (wall) for (const [x, s, dz] of [[-left, 1, 0], [right, -1, far]]) {
+    if (s < 0 && post !== undefined) {
+      if (y < post + 1) continue
+      parts.add(timber(), rod([x, post - .5, z + dz], [x, y + .25, z + dz], .085, 8), { metres: 1.8 })
+      for (const side of [-1, 1]) parts.add(iron(), rod([x, y - .15, z + dz], [x + side * .7, post - .1, z + dz], .018, 5), { metres: 1 })
+      parts.add(iron(), new THREE.TorusGeometry(.1, .026, 6, 12).translate(x - .1, y, z + dz), { metres: 1 })
+      continue
+    }
+    parts.add(iron(), box(.07, .42, .42, x + s * .03, y, z + dz), { metres: 1 })
+    parts.add(iron(), new THREE.TorusGeometry(.1, .026, 6, 12).translate(x + s * .14, y, z + dz), { metres: 1 })
   }
   return at
 }
@@ -325,7 +335,7 @@ function drape(width, height, top, { x = 0, z = 0, deep = .2, folds = 5, ties = 
     if (hem) y += hem(u) * Math.pow(1 - v, 1.5)
     const d = fold(u, v)
     const slope = (fold(u + .012, v) - fold(u - .012, v)) / (.024 * width)
-    const k = Math.min(1.12, Math.max(.45, .9 + d * .8 - Math.abs(slope) * .16))
+    const k = Math.min(1.16, Math.max(.36, .88 + d * 1.5 - Math.abs(slope) * .24))
     colour.set([k, k, k], i * 3)
     p.setXYZ(i, p.getX(i) * (1 - .035 * (1 - v)) + .05 * Math.sin(fall2(v) + phase[5]) * (1 - v), y, d)
   }
@@ -368,13 +378,13 @@ function glares(group, points, size, colour) {
 function lampLine(parts, at, y, { z = 0, count = 8, half = 4, sag = .5, drop = .35 } = {}) {
   const wire = span(parts, at, { z, sag: 0, wall: true })
   const points = []
-  parts.add(iron(), slung([-at.left, at.y, z], [at.right, at.y, z], sag, .016, 4), { metres: 1 })
+  parts.add(iron(), slung([-at.left, at.y, wire.back(-at.left)], [at.right, at.y, wire.back(at.right)], sag, .016, 4), { metres: 1 })
   const on = x => wire(x) - sag * 4 * ((x + at.left) / (at.left + at.right)) * (1 - (x + at.left) / (at.left + at.right))
   for (let i = 0; i < count; i++) {
-    const x = ((i + .5) / count * 2 - 1) * half, top = on(x), hang = drop * (.7 + (i * 37 % 10) / 14)
-    parts.add(hemp(), rod([x, top, z], [x, top - hang, z], .01, 4), { metres: .5 })
-    lantern(parts, x, top - hang - .25, z)
-    points.push([x, top - hang - .23, z + .1])
+    const x = ((i + .5) / count * 2 - 1) * half, top = on(x), hang = drop * (.7 + (i * 37 % 10) / 14), zz = wire.back(x)
+    parts.add(hemp(), rod([x, top, zz], [x, top - hang, zz], .01, 4), { metres: .5 })
+    lantern(parts, x, top - hang - .25, zz)
+    points.push([x, top - hang - .23, zz + .1])
   }
   return points
 }
@@ -529,7 +539,7 @@ const HUNG = {
     parts.add(timber(), box(W + .35, .17, .2, 0, top + .08, -.02), { metres: 1.8, tint: 0xa08a70 })
     parts.add(timber(), box(W + .35, .12, .24, 0, bottom - .06, .03), { metres: 1.8, tint: 0xa08a70 })
     for (let i = 0; i < 4; i++) parts.add(wool(), rod([-1.8 + i * .5, bottom + .02, .11], [-1.63 + i * .5, bottom + .03, .12], .017), { tint: 0xd8d8cc, metres: .9 })
-    for (const s of [-1, 1]) chain(parts, iron(), [[s * (W / 2 - .15), top + .15, 0], [s * (W / 2 + .35), wire(s * (W / 2 + .35)), 0]], .085)
+    for (const s of [-1, 1]) chain(parts, iron(), [[s * (W / 2 - .15), top + .15, 0], [s * (W / 2 + .35), wire(s * (W / 2 + .35)), wire.back(s * (W / 2 + .35))]], .085)
     const flames = [-2.1, 2.1].map(x => {
       parts.add(iron(), tube([[x, top + .16, 0], [x, top + .5, .1], [x, top + .48, .45]], .02), { metres: 1 })
       lantern(parts, x, top + .24, .45, 1.6)
@@ -744,7 +754,7 @@ const crust = once('crust', () => stuff({ map: painted(256, 256, (g, w, h, rand)
 }), lift: .1, rough: .78 }))
 function loaf(parts, x, y, z, yaw, kind, rand) {
   const long = kind === 'long'
-  const g = new THREE.SphereGeometry(1, 16, 10)
+  const g = new THREE.SphereGeometry(1, 12, 7)
   const p = g.getAttribute('position'), shade = new Float32Array(p.count * 3)
   for (let i = 0; i < p.count; i++) {
     let px = p.getX(i), py = p.getY(i), pz = p.getZ(i)
@@ -845,84 +855,75 @@ function door(parts) {
   parts.add(brass(), box(.2, .18, .07, 0, .66, .18, 0, .025), { tint: 0xd8b868 })
   parts.add(iron(), new THREE.TorusGeometry(.06, .017, 6, 12, PI).translate(0, .75, .18), { metres: 1 })
   // A lantern over it, so that it is seen.
-  parts.add(iron(), tube([[0, 3.35, .05], [0, 3.5, .3], [0, 3.36, .5]], .022), { metres: 1 })
-  lantern(parts, 0, 3.12, .5, 1.6)
+  parts.add(iron(), tube([[1.02, 2.62, .2], [1.02, 2.76, .42], [1.02, 2.62, .6]], .022), { metres: 1 })
+  lantern(parts, 1.02, 2.38, .6, 1.5)
   const group = parts.done()
-  glares(group, [[0, 3.15, .6]], 1.1, 0xc98a32)
+  glares(group, [[1.02, 2.41, .7]], 1.1, 0xc98a32)
+  group.scale.setScalar(.85)   // lintel and all under the top of the wall it stands in
   return group
 }
 
 // A soldier's greatcoat hung over a rail by its shoulders: skirts in folds, sleeves dangling, buttons.
 function greatcoat(parts, x, rail, z, seed) {
-  const rand = dice(seed * 131 + 7), phase = rand() * 6, turn = (rand() - .5) * .22, lean = (rand() - .5) * .07
-  const khaki = new THREE.Color(0x5f5a39).multiplyScalar(.9 + rand() * .25)
-  const place = g => g.translate(0, -1.2, 0).rotateZ(lean).rotateY(turn).translate(x, rail - .06 + 0, z)
-  // Rings up the coat: [height, half width, half depth].
-  const rings = [[.12, .36, .13], [.3, .33, .12], [.5, .29, .11], [.68, .23, .095], [.75, .2, .09], [.84, .215, .1], [.98, .25, .115], [1.1, .28, .11], [1.18, .25, .085], [1.23, .13, .06], [1.26, .085, .055]]
-  const around = 40, position = [], colour = [], index = []
-  rings.forEach(([y, w, d], j) => {
-    for (let i = 0; i <= around; i++) {
-      const a = i / around * PI * 2, c = Math.cos(a), s = Math.sin(a)
-      const skirt = smooth(.75, .15, y), body = smooth(.72, .9, y)
-      const fold = Math.sin(a * 9 + phase + y * 2) * .034 * skirt + Math.sin(a * 5 + phase * 2 + y * 9) * .009 * (1 - skirt)
-      // The front closes over: a step where one side laps the other.
-      const lap = s > .3 && Math.abs(c + .14) < .09 ? .018 : 0
-      const hang = j === 0 ? Math.sin(a * 3 + phase) * .025 : 0
-      position.push(Math.sign(c) * Math.pow(Math.abs(c), .8) * (w + fold), y + hang, Math.sign(s) * Math.pow(Math.abs(s), .75) * (d + fold) + lap)
-      const k = .9 + fold * 6 * skirt - (s > 0 && Math.abs(c + .03) < .05 ? .4 : 0) - .2 * body * smooth(.55, 1, Math.abs(c)) * smooth(1.05, .85, y)
+  const rand = dice(seed * 131 + 7), phase = rand() * 6, turn = (rand() - .5) * .08
+  const khaki = new THREE.Color(0x58532f).multiplyScalar(.85 + rand() * .35)
+  const front = .48 + rand() * .2, back = .36 + rand() * .18   // how far each side hangs below the rail
+  const place = g => g.rotateY(turn).translate(x, rail, z)
+  // One length of heavy cloth: up from the front hem, over the rail, down behind.
+  const nx = 22, ny = 34, position = [], colour = [], index = []
+  for (let j = 0; j <= ny; j++) {
+    const t = j / ny * 2 - 1, side = t > 0 ? front : back, drop = Math.abs(t) * side
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx, hang = smooth(.03, .4, drop)
+      const fold = Math.sin(u * PI * 5 + phase + t * 1.3) * .045 * hang + Math.sin(u * PI * 11 + phase * 2) * .012 * hang
+      const wide = .46 + .2 * hang + .02 * Math.sin(t * 9 + phase)
+      const y = drop < .05 ? .035 - drop * drop * 14 : -drop + .035 * Math.sin(u * PI * 2 + phase) * hang
+      const zz = (t > 0 ? 1 : -1) * (Math.min(.042, drop * 1.1) + .05 * hang) + fold
+      position.push((u - .5) * wide + .025 * Math.sin(drop * 8 + phase) * hang, y, zz)
+      const k = .92 + fold * 5.5 - (i === 0 || i === nx ? .18 : 0)
       colour.push(k, k, k)
     }
-  })
-  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < around; i++) {
-    const a = j * (around + 1) + i, b = a + 1, c = a + around + 1
-    index.push(a, c, b, b, c, c + 1)
   }
-  const coat = new THREE.BufferGeometry()
-  coat.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  coat.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3))
-  coat.setIndex(index)
-  coat.computeVertexNormals()
-  parts.add(wool(), place(coat), { tint: khaki, metres: .5, under: .7 })
-  const add = (g, tint, material = wool(), metres = .5) => parts.add(material, place(g), { tint, metres, under: .7 })
-  // Sleeves from the shoulders, a bend at the elbow, the cuff turned back.
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1
+    index.push(a, b, c, b, c + 1, c)
+  }
+  const cloth = new THREE.BufferGeometry()
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  cloth.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3))
+  cloth.setIndex(index)
+  cloth.computeVertexNormals()
+  parts.add(wool(), place(cloth), { tint: khaki, metres: .5, under: .75 })
+  const add = (g, tint, material = wool(), metres = .5) => parts.add(material, place(g), { tint, metres, under: .75 })
+  // Both sleeves hanging loose, the cuffs turned back.
   for (const s of [-1, 1]) {
-    const bend = .02 + rand() * .06
-    const path = new THREE.CatmullRomCurve3([V(s * .23, 1.14, 0), V(s * .34, .98, .01), V(s * (.37 + bend), .74, .05), V(s * .36, .52, .09 + bend)])
-    const sleeve = new THREE.TubeGeometry(path, 16, .072, 10)
-    const p = sleeve.getAttribute('position')
-    for (let i = 0; i < p.count; i++) {
-      const t = Math.floor(i / 11) / 16, at = path.getPointAt(t), k = 1.08 - .26 * t + .09 * Math.sin(t * 25 + phase) * smooth(.3, .6, t) * smooth(.8, .55, t)
-      p.setXYZ(i, at.x + (p.getX(i) - at.x) * k, at.y + (p.getY(i) - at.y) * k, at.z + (p.getZ(i) - at.z) * k)
-    }
-    sleeve.computeVertexNormals()
-    add(sleeve, khaki)
+    const long = .56 + rand() * .2
+    const path = new THREE.CatmullRomCurve3([V(s * .17, .03, .04), V(s * .29, -.07, .14), V(s * (.3 + rand() * .06), -long * .6, .17), V(s * (.3 + rand() * .1), -long, .15)])
+    add(new THREE.TubeGeometry(path, 14, .062, 8), khaki.clone().multiplyScalar(1.08))
     const end = path.getPoint(1), way = path.getTangent(1)
-    add(rod([end.x - way.x * .1, end.y - way.y * .1, end.z - way.z * .1], [end.x, end.y, end.z], .066, 10, .064), khaki.clone().multiplyScalar(.8))
-    add(new THREE.CircleGeometry(.055, 10).rotateX(PI / 2).translate(end.x, end.y - .002, end.z), 0x14120c)
-    // Lapels and collar.
-    const lapel = new THREE.Shape([[0, 0], [.105, .2], [.15, .24], [.03, .31]].map(([a, b]) => new THREE.Vector2(a * s, b)))
-    const flap = new THREE.ExtrudeGeometry(lapel, { depth: .016, bevelEnabled: false })
-    add(flap.translate(s * .006, .92, .116), khaki.clone().multiplyScalar(1.15))
-    add(box(.13, .055, .02, s * .085, 1.245, .07, s * -.5), khaki.clone().multiplyScalar(1.1))
-    add(box(.14, .035, .075, s * .2, 1.195, .01, s * -.28), khaki.clone().multiplyScalar(.85))
+    add(rod([end.x - way.x * .1, end.y - way.y * .1, end.z - way.z * .1], [end.x, end.y, end.z], .07, 10), khaki.clone().multiplyScalar(.7))
   }
-  add(new THREE.CircleGeometry(.075, 12).rotateX(-PI / 2).scale(1, 1, .65).translate(0, 1.262, 0), 0x17140d)
-  // Belt, buckle, two rows of buttons, pocket flaps.
-  const belt = new THREE.CylinderGeometry(1, 1, .065, 28, 1, true).scale(.214, 1, .104).translate(0, .755, 0)
-  add(belt, 0x2c1f12)
-  add(box(.075, .058, .018, -.02, .755, .11), 0xffffff, brass(), 0)
-  for (const at of [.86, .97, 1.07]) for (const s of [-1, 1]) add(new THREE.SphereGeometry(.019, 8, 6).scale(1, 1, .5).translate(s * .08 - .02, at, .112 + (at > .9 ? .008 : 0)), 0xffffff, brass(), 0)
-  for (const s of [-1, 1]) add(box(.15, .045, .018, s * .17, .55, .1, s * .08), khaki.clone().multiplyScalar(.82))
+  // The collar lying over the top, two rows of brass buttons down the front, the belt hanging.
+  for (const s of [-1, 1]) add(box(.17, .05, .2, s * .09, .055, .02, s * .35), khaki.clone().multiplyScalar(1.2))
+  for (let j = 1; j < 4; j++) for (const s of [-1, 1]) add(new THREE.SphereGeometry(.022, 8, 6).translate(s * .07, -front * j / 4, .14), 0xffffff, brass(), 0)
+  add(tube([[-.24, -front * .45, .12], [-.06, -front * .62, .17], [.12, -front * .5, .15], [.17, -front * 1.05, .14]], .022, 5, 14), 0x2c1f12)
+  add(box(.06, .075, .025, .17, -front * 1.08, .145), 0xffffff, brass(), 0)
 }
 function coats(parts) {
-  const rail = 1.12, rand = dice(88)
+  const rail = 1.02, rand = dice(88)
   for (let i = 0; i < 4; i++) {
     const x = -2.25 + i * 1.5
     parts.add(iron(), rod([x, 0, -.06], [x, rail + .06, -.06], .03, 8), { metres: 1, ground: true })
     parts.add(iron(), new THREE.SphereGeometry(.05, 8, 6).translate(x, rail + .1, -.06), { metres: 1 })
   }
-  for (const y of [rail, .34]) parts.add(iron(), rod([-2.28, y, -.06], [2.28, y, -.06], .024, 8), { metres: 1 })
-  for (let i = 0; i < 5; i++) greatcoat(parts, -1.72 + i * .86 + (rand() - .5) * .08, rail + .1, .06, i + 1)
+  for (const y of [rail, .3]) parts.add(iron(), rod([-2.28, y, -.06], [2.28, y, -.06], .024, 8), { metres: 1 })
+  for (let i = 0; i < 5; i++) greatcoat(parts, -1.76 + i * .88 + (rand() - .5) * .08, rail, -.06, i + 1)
+  // Their caps hung on the posts.
+  for (const x of [-.75, .75, 2.25]) {
+    const cap = (g, tint) => parts.add(wool(), g.rotateZ((rand() - .5) * .5).translate(x, rail + .12, -.04), { tint, metres: .5, under: .8 })
+    cap(turned([[0, 0], [.11, 0], [.115, .045], [.15, .075], [.145, .105], [.08, .125], [0, .13]], 16), 0x66603c)
+    cap(new THREE.CylinderGeometry(.118, .118, .03, 16, 1, true).translate(0, .024, 0), 0x2a2014)
+  }
   // The white flag, tied to the end post.
   parts.add(timber(), rod([-2.3, 0, -.02], [-2.42, 2.35, -.02], .026, 6), { metres: 1.8 })
   const flag = drape(.8, .56, 0, { folds: 1.4, ties: 1, deep: .06, sag: .02, seed: 3, nx: 18, ny: 10 })
@@ -930,18 +931,10 @@ function coats(parts) {
   return parts.done()
 }
 
-// Black cloth on the barricade and candles on the stones at its foot, the soldiers' caps among them.
+// Candles on the stones at the foot of the wall, the dead men's caps among them.
 function candles(parts) {
   const rand = dice(31), wax = once('wax', () => stuff({ colour: 0xe6dcbc, lift: .02, rough: .55 }))()
   wax.emissive.set(0x4a3418)
-  const black = stuff({ normal: weaveNormal(), colour: 0x17161a, rough: .97, lift: 0, side: THREE.DoubleSide })
-  parts.add(timber(), rod([-2.3, 1.72, -.2], [2.3, 1.72, -.2], .045, 8), { metres: 1.8, tint: 0x6a5440 })
-  for (const [x, w, s] of /** @type {[number, number, number][]} */ ([[-1.5, 1.55, 5], [0, 1.5, 9], [1.5, 1.55, 13]])) {
-    const cloth = drape(w, 1.66, 1.7, { x, z: -.17, folds: 2.5, ties: 2, deep: .07, sag: .16, seed: s, nx: 36 })
-    const uv = cloth.getAttribute('uv')
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w * 4, uv.getY(i) * 6.6)
-    parts.add(black, cloth)
-  }
   const points = []
   const candle = (x, z, tall, r) => {
     parts.add(wax, turned([[r * 1.7, 0], [r * 1.25, .008], [r, .03], [r, tall - .01], [r * 1.15, tall], [r * .7, tall + .004], [0, tall - .008]], 8).translate(x, 0, z), { under: .8 })
@@ -973,41 +966,39 @@ function candles(parts) {
 }
 
 // Their rifles stacked as soldiers stack them: three by the muzzles, butts wide on the stones.
+function rifle(parts, butt, head, around) {
+  const way = head.clone().sub(butt).normalize()
+  const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way)
+  const pose = new THREE.Matrix4().compose(butt, q, V(1, 1, 1))
+  const add = (material, g, options) => parts.add(material, g.rotateY(-around).applyMatrix4(pose), options)
+  // The stock from the side: a deep butt, the narrow wrist, the fore-end.
+  const profile = new THREE.Shape([[-.085, 0], [.06, 0], [.045, .2], [.018, .33], [.04, .42], [.036, .9], [-.03, .9], [-.034, .46], [-.02, .34], [-.05, .24]].map(([a, b]) => new THREE.Vector2(a, b)))
+  add(timber(), new THREE.ExtrudeGeometry(profile, { depth: .046, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 1 }).translate(0, 0, -.023), { tint: 0x9a6438, metres: 1.2 })
+  add(iron(), rod([0, .86, 0], [0, 1.22, 0], .019, 8), { metres: 1 })
+  add(iron(), rod([.006, .93, 0], [.006, .96, 0], .032, 8), { metres: 1 })
+  add(iron(), box(.012, .05, .014, .03, 1.19, 0), { metres: 1 })
+  add(iron(), box(.05, .2, .055, .02, .46, 0), { metres: 1 })
+  add(iron(), rod([.03, .42, .02], [.035, .4, .085], .012, 6), { metres: 1 })
+  add(iron(), new THREE.SphereGeometry(.022, 8, 6).translate(.035, .4, .095), { metres: 1 })
+  add(iron(), box(.055, .1, .032, -.05, .47, 0), { metres: 1 })
+  add(wool(), tube([[-.07, .08, 0], [-.11, .35, .01], [-.085, .62, 0], [-.035, .84, 0]], .013, 5, 12), { tint: 0x8a7c50, metres: .5 })
+}
 function rifles(parts) {
-  const group = parts.group, rand = dice(19)
+  const rand = dice(19)
   const stacks = [[-2, 0], [0, .1], [2, 0]]
-  if (live) whenLoaded(() => {
-    const source = /** @type {THREE.Mesh} */ (assets.world.getObjectByName('prism_near'))
-    const list = []
-    for (const [sx, sz] of stacks) {
-      const spin = rand() * 2
-      for (let i = 0; i < 3; i++) {
-        const a = spin + i * PI * 2 / 3
-        const butt = V(sx + Math.cos(a) * .33, .035, sz + Math.sin(a) * .33)
-        const head = V(sx - Math.cos(a) * .03, 1.03, sz - Math.sin(a) * .03)
-        const way = head.sub(butt).normalize()
-        const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), way)
-        // The model's butt is at z .38 and a hand below the bore.
-        const at = butt.clone().sub(V(0, -.07, .37).applyQuaternion(q))
-        const g = source.geometry.index ? source.geometry.toNonIndexed() : source.geometry.clone()
-        list.push(g.applyMatrix4(new THREE.Matrix4().compose(at, q, V(1, 1, 1))))
-      }
-    }
-    const material = /** @type {THREE.MeshStandardMaterial} */ (source.material).clone()
-    material.emissive.setScalar(.09)
-    material.emissiveMap = material.map
-    const mesh = new THREE.Mesh(mergeGeometries(list), material)
-    mesh.receiveShadow = true
-    group.add(mesh)
-  })
   for (const [sx, sz] of stacks) {
-    // The webbing that ties each stack, and a steel helmet hung on top of it.
+    const spin = rand() * 2
+    for (let i = 0; i < 3; i++) {
+      const a = spin + i * PI * 2 / 3
+      rifle(parts, V(sx + Math.cos(a) * .36, .02, sz + Math.sin(a) * .36), V(sx - Math.cos(a) * .05, 1.15, sz - Math.sin(a) * .05), a)
+    }
+  }
+  for (const [sx, sz] of stacks) {
+    // The webbing that ties each stack.
     parts.add(wool(), new THREE.TorusGeometry(.055, .018, 5, 12).rotateX(PI / 2).translate(sx, .96, sz), { tint: 0x8a7c50, metres: .5 })
     parts.add(wool(), tube([[sx - .05, .96, sz + .05], [sx - .14, .8, sz + .12], [sx - .06, .66, sz + .16]], .012), { tint: 0x8a7c50, metres: .5 })
-    const helmet = turned([[.175, 0], [.15, .016], [.13, .03], [.12, .085], [.085, .125], [0, .14]], 18).scale(1, 1, 1.12)
-    parts.add(rust(), helmet.rotateZ((rand() - .5) * .4).translate(sx, 1.04, sz), { tint: new THREE.Color(.42, .62, .36), metres: 1, under: .5 })
   }
-  // And two helmets set down on the stones.
+  // Their helmets set down on the stones.
   for (const [x, z, a] of [[-1.05, .24, .2], [1.1, .3, -.3]]) {
     const helmet = turned([[.175, 0], [.15, .016], [.13, .03], [.12, .085], [.085, .125], [0, .14]], 18).scale(1, 1, 1.12)
     parts.add(rust(), helmet.rotateZ(a).translate(x, .045, z), { tint: new THREE.Color(.42, .62, .36), metres: 1 })

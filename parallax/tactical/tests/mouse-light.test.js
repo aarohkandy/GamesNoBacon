@@ -35,14 +35,47 @@ test('E opens both held fists, and letting go of the buttons afterwards throws n
   assert.equal(bursts(events).length, 0)
 })
 
-test('Shift and release still gives, a plain release still throws', () => {
+test('Shift and release still gives, a plain click still throws', () => {
   const { send, run } = rig()
   send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(.6)
   send('mouseup', { button: 0, shiftKey: true })
   assert.equal(gives(run(2)).at(-1).open, 1)
-  send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(.6)
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(.2)
   send('mouseup', { button: 0 })
-  assert.equal(bursts(run(.2)).length, 1)
+  assert.deepEqual(bursts(run(.2)).map(e => e.tier), ['spark'])
+})
+
+test('The held left button is the palm: a shot after .35 s, then a steady beat, and quiet when let go', () => {
+  const { send, run } = rig()
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  assert.equal(bursts(run(.3)).length, 0)
+  assert.deepEqual(bursts(run(.1)).map(e => [e.tier, e.by]), [['lance', 'lock']])
+  assert.equal(bursts(run(.8)).length, 1)
+  send('mouseup', { button: 0 })
+  assert.equal(bursts(run(2)).length, 0)
+})
+
+test('A long hold, let go, is the big one, and a longer one the widest', () => {
+  const { send, run } = rig()
+  for (const [seconds, tier] of [[1.7, 'full'], [2.7, 'big']]) {
+    send('mousedown', { button: 0, clientX: 500, clientY: 250 }); run(seconds)
+    send('mouseup', { button: 0 })
+    const out = bursts(run(.2))
+    assert.deepEqual(out.map(e => [e.tier, e.by]), [[tier, undefined]])
+  }
+})
+
+test('A place that takes the held light for its own stops the beat', () => {
+  const { send, source } = rig()
+  let t = 0
+  send('mousedown', { button: 0, clientX: 500, clientY: 250 })
+  const shots = []
+  for (let i = 0; i < 180; i++) {
+    const { events, light } = source.update(1 / 60, t += 1000 / 60)
+    shots.push(...bursts(events))
+    if (light.right.charge > .1) light.right.charge = .95   // road.js with the flame in hand
+  }
+  assert.equal(shots.length, 0)
 })
 
 test('A throw during the short gather is a throw', () => {
@@ -76,7 +109,7 @@ test('One flame held on Space: a click throws only the free hand, and the right 
   send('keydown', { code: 'Space' })
   run(3)
   send('mousedown', { button: 0, clientX: 500, clientY: 250 })
-  run(.5)
+  run(.2)
   send('mouseup', { button: 0 })
   assert.deepEqual(bursts(run(.1)).map(e => e.hand), ['right'])
   send('mousedown', { button: 2, clientX: 500, clientY: 250 })

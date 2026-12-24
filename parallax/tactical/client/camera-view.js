@@ -1,9 +1,10 @@
 // The camera check you see, and the small mirror in play. camera-check.js has the rules; this draws them:
-// your own picture, mirrored, a ring and a word on each hand the game sees, one title, one line, one bar,
-// and a lamp to throw at (or, if the camera misses the throw, to rest a hand over).
+// one sentence about the game, your own picture mirrored, a ring and a word on each hand the game sees, a lamp
+// to hold your palm on, and beside it the one thing to do, drawn moving (hand-show.js).
 // Nothing here records, saves or sends a picture.
 import { createCheck, createFresh, TARGET } from './camera-check.js'
-import { createAdvice, createRings, picture as drawing } from './hand-help.js'
+import { createAdvice, createRings, DARK } from './hand-help.js'
+import { createCoach } from './hand-show.js'
 import { createScreenLight } from './camera-light.js'
 
 const PALE = '255,232,200', GOLD = '255,212,150', AMBER = '255,192,116', NIGHT = '4,6,11'
@@ -193,8 +194,11 @@ const STYLE = `
 #calibrate.cam p{margin:0;color:#c3c9d1;font-size:clamp(16px,1.35vw,20px);line-height:1.4;max-width:36em;text-wrap:balance}
 #calibrate.cam .fill{display:grid;justify-items:center;gap:5px;color:rgb(${AMBER});font-size:14px;transition:opacity .2s}
 #calibrate.cam .bar{width:min(340px,70vw);height:9px;background:#f4efe324;border-radius:5px;overflow:hidden}
-#calibrate.cam .art{height:clamp(50px,7.5vh,68px)}
-#calibrate.cam .art svg{display:block;height:100%}
+#calibrate.cam .lede{position:relative;margin:0;color:#f4efe3;font-size:clamp(18px,1.9vw,27px);text-shadow:0 2px 18px #000}
+#calibrate.cam .coach{width:clamp(240px,22vw,340px);bottom:clamp(64px,10vh,100px)}
+#calibrate.cam.stepping :is(h2,.words p){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#calibrate.cam.stepping .words{min-height:clamp(30px,5vh,46px)}
+#calibrate.cam .hand{display:none}
 #calibrate.cam .bar b{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:rgb(${AMBER});box-shadow:0 0 10px rgb(${AMBER})}
 #calibrate.cam .note{color:#aab2bf;font-size:14px}
 #calibrate.cam .foot{position:relative;width:100%;display:grid;justify-items:center;gap:7px}
@@ -277,11 +281,11 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   box.setAttribute('aria-labelledby', 'cam-title')
   box.setAttribute('aria-describedby', 'cam-line')
   box.innerHTML = `<canvas class="rain" aria-hidden="true"></canvas>
+    <p class="lede">Your hands are the controller. You throw light at people to stop them.</p>
     <div class="view"><canvas class="picture" role="img" aria-label="Your camera picture, mirrored"></canvas></div>
     <div class="under"><span class="hand" data-side="left"><i></i><span></span></span><span class="private">The picture stays on this device.</span><span class="hand" data-side="right"><i></i><span></span></span></div>
     <div class="words"><div aria-live="polite" aria-atomic="true"><h2 id="cam-title"></h2><p id="cam-line"></p></div>
       <div class="fill"><span></span><div class="bar" role="progressbar" aria-labelledby="cam-title" aria-valuemin="0" aria-valuemax="100"><b></b></div></div>
-      <div class="art" hidden></div>
       <span class="note"></span></div>
     <span class="sr" role="status"></span>
     <div class="foot"><div class="ways"><span class="choices"></span><button type="button" class="mouse">Use the mouse instead</button></div><span class="cost"></span></div>`
@@ -291,7 +295,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   const chips = ['left', 'right'].map(side => { const chip = q(`[data-side="${side}"]`); return { side, chip, text: /** @type {HTMLElement} */ (chip.querySelector('span')) } })
   const view = q('.view'), canvas = /** @type {HTMLCanvasElement} */ (q('.picture')), pen = canvas.getContext('2d')
   const weather = rain(/** @type {HTMLCanvasElement} */ (q('.rain')))
-  const art = q('.art')
+  const coach = createCoach(box)
   const rings = createRings(box) // the game's own closing ring
 
   const before = /** @type {HTMLElement | null} */ (document.activeElement)
@@ -309,6 +313,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   if (config) config.farGate = config.gate
   const meter = lightMeter(video, 300)
   const lamp = source.lamp ??= createScreenLight(root) // the source takes it down
+  lamp.hold(true) // learning: the page is the lamp
   const fresh = createFresh()
   /** @type {'site' | 'mac' | 'windows' | 'system'} */
   let blocked = 'site'
@@ -329,13 +334,14 @@ export function showCheck(source, { profile = null, root = document.body } = {})
   })
 
   return new Promise(resolve => {
-    let timer = 0, shown = '', drawn = '', actions = '', readyAt = 0, moved = 0, movedAt = performance.now(), then = performance.now()
+    let timer = 0, shown = '', actions = '', readyAt = 0, moved = 0, movedAt = performance.now(), then = performance.now(), stage = '', side = 'right'
     const gathered = { left: 0, right: 0 }
 
     function finish(choice, learned) {
       if (box.classList.contains('gone')) return
       cancelAnimationFrame(timer)
       stop()
+      lamp.hold(false)
       removeEventListener('keydown', key, true)
       // skipping leaves a saved player their own hands
       detector.profile = choice === 'hands' ? learned : profile
@@ -424,16 +430,11 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       fill.style.transform = `scaleX(${progress})`
       gauge.style.opacity = FILLING[v.stage] && progress > .02 ? '1' : '0'
       if (FILLING[v.stage]) put(filling, FILLING[v.stage])
-      if (v.art !== drawn) {
-        drawn = v.art
-        art.innerHTML = drawn ? drawing(drawn, true) : ''
-        art.hidden = !drawn
-      }
-      gauge.style.display = drawn ? 'none' : ''
+      gauge.style.display = v.stage === 'palm' ? 'none' : ''
       line.hidden = !v.line
       bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)))
       put(note, v.note)
-      const watching = ['find', 'fists', 'throw'].includes(v.stage)
+      const watching = ['find', 'palm'].includes(v.stage)
       for (const { side, chip, text } of chips) {
         const state = v.hands[side]
         chip.style.visibility = watching ? '' : 'hidden'
@@ -495,7 +496,8 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       // light only where a hand is being seen right now
       for (const [i, side] of ['left', 'right'].entries()) {
         const hand = light[side], here = live && v.hands[side] !== 'unseen' && hand.at
-        const want = here ? held(hand) : 0
+        // light gathers in the palm that is on the lamp
+        const want = here ? Math.max(held(hand), side === v.restHand ? v.restP : 0) : 0
         gathered[side] = here ? gathered[side] + (want - gathered[side]) * (still() ? 1 : clamp(dt / 120)) : 0
         if (!here) continue
         const on = hand.cam ?? hand.at
@@ -518,6 +520,22 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       rings.show(/** @type {any} */ ({ left: lock('left'), right: lock('right') }))
     }
 
+    /** The one thing to do, drawn and said beside the picture. */
+    function lesson(v, seen, now) {
+      // the step before is answered first, then the next one comes
+      if (stage && v.stage !== stage && (v.stage === 'palm' || v.stage === 'ready') && !defaults) coach.yes(now)
+      stage = v.stage
+      const act = v.stage === 'find' ? 'raise' : v.stage === 'palm' ? 'rest' : ''
+      box.classList.toggle('stepping', !!act || coach.praising)
+      const there = ['left', 'right'].filter(s => v.hands[s] !== 'unseen')
+      if (there.length === 1) side = there[0]
+      if (v.stage === 'trouble') return coach.hide()
+      coach.show(act, { now, side, helpNow: v.fault === 'dark' ? DARK : '',
+        // the check's own words for what is wrong, said once the step has waited
+        help: v.fault && !['slow', 'dark'].includes(v.fault) ? `${v.title} ${v.line}`.trim() : '',
+        state: { seen: there.length > 0, both: there.length === 2, open: there.some(s => v.hands[s] === 'open'), dark: seen.luma < 45 } })
+    }
+
     function frame() {
       const now = performance.now(), dt = now - then
       then = now
@@ -526,14 +544,15 @@ export function showCheck(source, { profile = null, root = document.body } = {})
       if (v.profile && !defaults) detector.profile = v.profile // the throw is judged by the player's own hands
       weather(now)
       words(v)
+      lesson(v, seen, now)
       picture(v, seen.light, now, dt)
       closing(v)
       if (v.stage === 'ready') {
-        // the resting hand's light has gone to the lamp: show it arrive
-        if (!readyAt && v.rested) flashes.push({ side: 'right', t: now, ...TARGET })
+        // the palm's light has gone to the lamp: show it arrive
+        if (!readyAt && !defaults) flashes.push({ side: 'right', t: now, ...TARGET })
         readyAt ||= now
-        // long enough to read it and to see the last throw out
-        if (now - readyAt > 800) return finish(defaults || !v.profile ? 'defaults' : 'hands', v.profile)
+        // long enough to read it and to see the light out
+        if (now - readyAt > (defaults ? 500 : 1400)) return finish(defaults || !v.profile ? 'defaults' : 'hands', v.profile)
       } else readyAt = 0
       timer = requestAnimationFrame(frame)
     }
@@ -543,7 +562,7 @@ export function showCheck(source, { profile = null, root = document.body } = {})
 
 /** The advice rules of hand-help.js, said in a few words. */
 /** @type {[RegExp, string][]} */
-const SHORT = [[/to the light/, 'Come closer to the light.'], [/slow/, 'Camera is slow. The mouse works too.'], [/cannot see/, 'Hold your hands up to the camera.'],
+const SHORT = [[/slow/, 'Camera is slow. The mouse works too.'], [/cannot see/, "I can't see your hand. Lift it up."],
   [/palm/, 'Turn your palm to the camera.'], [/inside/, 'Bring your hand back into the picture.'], [/closer/, 'Come a little closer.'], [/back/, 'Move your hand back a little.']]
 
 /** A small mark for one hand: dashed with a question mark when unseen, pale when seen, a warm fist when closed, rays when thrown. */
@@ -651,7 +670,7 @@ export function createMirror(source, root = document.body) {
       else if (goneAt < 0) goneAt = t
       box.classList.toggle('away', goneAt >= 0)
       if (goneAt >= 0) lost = false
-      const words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || (lamp.lit ? 'Come closer to the light.' : 'Hold your hands up to the camera.') : line
+      const words = goneAt >= 0 ? 'Camera stopped. You have the mouse: hold the button, then let go.' : lost ? back > 0 ? 'Hold still. Finding you again.' : reason || (lamp.lit ? DARK : "I can't see your hand. Lift it up.") : line
       if (words) {
         if (text.textContent !== words) text.textContent = said.textContent = words
       } else if (said.textContent) said.textContent = ''

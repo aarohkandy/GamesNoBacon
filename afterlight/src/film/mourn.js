@@ -60,7 +60,7 @@ export async function dressLoss(set, who) {
     const step = anchor('step'), end = step.z - .32, lamp = anchor('lantern');
     thing = data.lantern;
     shots = [
-      {from:v(.35, 1.5, end + 3.9), to:v(.25, 1.4, end + 3.3), look:v(0, .95, end), fov:32},
+      {from:v(0, 1.5, end + 3), to:v(0, 1.42, end + 2.6), look:v(0, .62, end), fov:32},
       {from:v(.95, 1.05, end + 1.75), to:v(.72, .86, end + 1.35), look:v(.34, .46, end + .42), fov:28},
       {stand:v(-.42, 0, end + 1.25), face:lamp, from:v(1.05, 1.25, end + .75), to:v(.9, 1.22, end + .72), look:v(-.2, 1.22, end + 1.05), fov:36},
     ];
@@ -89,17 +89,19 @@ export async function dressLoss(set, who) {
     thing.position.copy(table).y += .012;
     set.scene.add(thing);
     shots = [
-      {from:v(wheel.x + 1.7, wheel.y + .45, wheel.z + 2), to:v(wheel.x + 1.35, wheel.y + .35, wheel.z + 1.6), look:wheel.clone(), fov:34},
+      {from:v(wheel.x - .1, wheel.y + .35, wheel.z + 2.45), to:v(wheel.x - .1, wheel.y + .3, wheel.z + 2.15), look:wheel.clone(), fov:34},
       {from:v(table.x + .15, table.y + .6, table.z + .5), to:v(table.x + .08, table.y + .44, table.z + .34), look:table.clone(), fov:30},
       {stand:v(wheel.x + .95, 0, wheel.z + .55), face:wheel, from:v(wheel.x - .1, 1.55, wheel.z + 1.6), to:v(wheel.x, 1.52, wheel.z + 1.45), look:v(wheel.x + .7, 1.35, wheel.z + .4), fov:38},
     ];
   }
-  const shown = thing?.visible;
+  const rest = thing?.position.clone();
   return {
     show(i) {
       const shot = shots[i];
-      // the lane's lantern is the thing itself, and it has gone out
-      if (thing) thing.visible = i > 0;
+      // not there in the empty place. The lane's lantern carries a lamp, so it is put out of sight, never hidden:
+      // a lamp fewer and every material is built again behind the picture
+      if (who === 'oldman') thing.position.y = i ? rest.y : -100;
+      else if (thing) thing.visible = i > 0;
       data.shine?.(0);
       mara.root.visible = Boolean(shot.stand);
       if (shot.stand) {
@@ -110,7 +112,7 @@ export async function dressLoss(set, who) {
     },
     undo() {
       data.vacate?.(false);
-      if (who === 'oldman') { thing.visible = shown; data.shine(1); }
+      if (who === 'oldman') { thing.position.copy(rest); data.shine(1); }
       else if (thing) {
         thing.removeFromParent();
         thing.geometry.dispose();

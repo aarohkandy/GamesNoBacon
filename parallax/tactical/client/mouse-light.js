@@ -1,14 +1,19 @@
 // The mouse mirror of the camera: the same events and LightState (light-events.js).
-// Position = aim. Hold left = right fist, release = burst. Right = shield with the free hand
-// (press as a lamp arrives = catch; the next left click throws it). Space = second fist; both for 300 ms = joined. E = open slowly, whatever is held; with
-// nothing held the hand gathers first. Shift+release does the same. A/D = lean.
+// Position = aim. Left button held = the open palm: a shot after .35 s and one every .8 s after it (a quick click
+// is one small shot). Held 1.5 s or more, letting go is the big one as well (2.5 s: the widest). Right button = block
+// (press as a lamp arrives = catch; the next left click throws it). A place that takes the held light for itself
+// (a flame carried) stops the beat. Space = a second held hand; both for 300 ms = joined. E = open slowly, whatever
+// is held; with nothing held the hand gathers first. Shift+release does the same. A/D = lean.
 import { TIERS, tierFor, idleHand } from './light-events.js'
 
 const HALF = Math.tan(36 * Math.PI / 180) // the walking camera's 72 degree vertical fov
 const JOIN = 300, GIVE = 1.2, GATHER = 350
+const BEAT_FIRST = 350, BEAT = 800, BIG = 1.5, WIDEST = 2.5
 
 export function createMouseSource({ target = window, size = () => ({ w: innerWidth, h: innerHeight }), now = () => performance.now() } = {}) {
   let events = [], aim = { yaw: 0, pitch: 0 }, shield = false, shift = false, joinedSince = null, bigReady = 0, gentleAt = null, joining = true, caught = null
+  // the left button, as a palm: which hand it holds, when the next shot leaves, whether one has
+  let press = null, last = null
   const since = { left: null, right: null }, giving = { left: null, right: null }, keys = new Set()
 
   function close(hand) {
@@ -21,6 +26,8 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
   function open(hand, give) {
     const from = since[hand]
     if (from === null) return
+    const beaten = press?.hand === hand && press.shot
+    if (press?.hand === hand) press = null
     if (hand === caught) caught = null
     const t = now(), other = hand === 'left' ? 'right' : 'left'
     const joined = joinedSince !== null && t - joinedSince >= JOIN
@@ -33,7 +40,8 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       bigReady = t + TIERS.big.cooldown * 1000
       since[other] = null
       events.push({ type: 'burst', hand: 'both', tier: 'big', charge: Math.max(charge, otherCharge), aim, t })
-    } else events.push({ type: 'burst', hand, tier: tierFor(charge), charge, aim, t })
+    // a hold the beat has spoken for ends quietly, unless it was long enough to be the big one
+    } else if (!beaten || charge >= BIG) events.push({ type: 'burst', hand, tier: charge >= WIDEST ? 'big' : tierFor(charge), charge, aim, t })
   }
 
   // E: every closed fist opens slowly. An empty hand gathers a moment of light first, so one key always gives.
@@ -66,7 +74,11 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
       if (e.target?.closest?.('button, a, input, dialog')) return
       listen.mousemove(e)
       shift = e.shiftKey
-      if (e.button === 0) close(caught ?? 'right')
+      if (e.button === 0) {
+        const hand = caught ?? 'right'
+        close(hand)
+        press ??= { hand, next: now() + BEAT_FIRST, shot: false }
+      }
       else if (e.button === 2) setShield(true)
     },
     mouseup(e) {
@@ -94,13 +106,17 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
   // Drop everything without firing.
   function reset() {
     events = []
-    since.left = since.right = giving.left = giving.right = joinedSince = gentleAt = null
+    since.left = since.right = giving.left = giving.right = joinedSince = gentleAt = press = last = null
     shield = shift = false
     caught = null
     keys.clear()
   }
 
   function update(dt, nowMs = now()) {
+    // a place wrote a small steady light over the hand we handed it (road.js, the carried flame): it holds that
+    // hand, so no shot leaves it
+    const held = press && last ? last.light[press.hand].charge : 0
+    const taken = !!press && !!last && held !== last.charge[press.hand] && held > 0 && held < 1.2
     if (gentleAt !== null && nowMs >= gentleAt) {
       gentleAt = null
       open('right', true)
@@ -124,10 +140,18 @@ export function createMouseSource({ target = window, size = () => ({ w: innerWid
         if (giving[hand] >= 1) giving[hand] = null
       }
     }
+    if (press && since[press.hand] !== null && nowMs >= press.next) {
+      press.next = nowMs + BEAT
+      if (!taken) {
+        press.shot = true
+        events.push({ type: 'burst', hand: press.hand, tier: 'lance', charge: TIERS.lance.min, aim, t: nowMs, by: 'lock' })
+      }
+    }
     light.left.shield = shield && since.left === null
     light.right.shield = shield && since.left !== null && since.right === null
     const out = events
     events = []
+    last = { light, charge: { left: light.left.charge, right: light.right.charge } }
     return { events: out, light }
   }
 

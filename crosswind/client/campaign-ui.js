@@ -107,13 +107,28 @@ export function deedLines(d, changes = true) {
   ].filter(Boolean)
 }
 
+// The same, cut to a line for a week on one screen.
+const brief = d => [
+  d.kills && 'dropped ' + d.kills,
+  d.assists && 'helped drop ' + d.assists,
+  !d.kills && !d.assists && d.hit.length && 'wounded ' + d.hit.length,
+  d.set.length && 'set the wire at ' + list(d.set),
+  d.cut.length && 'cut theirs at ' + list(d.cut),
+  d.covered.length && 'covered ' + list(d.covered),
+  d.home && 'sent ' + d.home + ' home',
+  d.cable && 'cut the balloon',
+  d.crate && 'opened the crate',
+  d.shot && 'shot a man asking to go',
+  d.marks.length && !d.kills && !d.set.length && !d.cut.length && changeText(d.marks[0]).replace(/\.$/, '')
+].filter(Boolean).join(', ')
+
 /** The last page: a line a night, from what was written down. */
 export const weekDeeds = save => MATCHES.map((m, i) => {
   const d = save.deeds?.[i], won = save.won[i]
   if (typeof won !== 'boolean') return m.day + '. Not fought.'
   if (didNothing(d)) return m.day + '. ' + (won ? 'Held' : 'Lost') + ' without you.'
   // No entry (an old save): who held it, and no claim either way.
-  return m.day + (won ? ', held.' : ', lost.') + (d ? ' ' + deedLines(d).join(' ') : '')
+  return m.day + (won ? ', held.' : ', lost.') + (d ? ' You ' + brief(d) + '.' : '')
 })
 
 let tonight = null
@@ -357,7 +372,7 @@ export function createCampaign({ start, leave }) {
       nights.append(button)
     })
     screen([
-      heading('Strike Night  ·  Monday again', VERDICTS[verdict(save)].title, 'What the night did to Blackwater'),
+      heading('Strike Night  ·  Monday again', VERDICTS[verdict(save)].title),
       telegram(ending(save)),
       damage('Your week', weekDeeds(save)),
       nights

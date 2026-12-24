@@ -174,8 +174,8 @@ export function createOptics(renderer) {
     if (hdr.samples !== samples && width === hdr.width && height === hdr.height) hdr.dispose()
     hdr.samples = samples
     hdr.setSize(width, height)
-    const scale = quality === 'low' ? 5 : 3
-    for (const rt of [a,b]) rt.setSize(Math.ceil(width / scale), Math.ceil(height / scale))
+    const shrink = quality === 'low' ? 5 : 3
+    for (const rt of [a,b]) rt.setSize(Math.ceil(width / shrink), Math.ceil(height / shrink))
     for (const rt of [c,d]) rt.setSize(Math.ceil(width / 10), Math.ceil(height / 10))
   }
   function glow(source, dest, x, y, threshold = 0) {

@@ -163,7 +163,7 @@ export function create(ctx) {
         if (left === 3) ctx.earn('Window earned. All three lit.')
       }
       const near = api.walkers.length
-      api.ghost = done ? undefined : flying.length && !met.stopped ? 'palm' : near && t < 12 || open && !near && !flying.length || idle > 10 ? 'fist' : undefined
+      api.ghost = done ? undefined : flying.length && !met.stopped ? 'palm' : near && t < 12 || open && !near && !flying.length || idle > 10 ? 'open' : undefined
       if (events.some(e => e.type === 'shield')) met.stopped = true
       return !!done && t - done > 3
     },

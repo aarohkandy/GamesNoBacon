@@ -78,6 +78,8 @@ STATE = os.path.join(HERE, "out")
 CONF = os.environ.get("FARM_SSH_CONF", os.path.join(GB, "downloads", "render-ssh.conf"))
 # three shared connections: sshd allows about ten sessions on each, and every waiting job holds one
 SSH = ["ssh", "-F", CONF, "-o", "ControlMaster=auto", "-o", f"ControlPath=~/.ssh/farm-%C-{os.getpid() % 3}", "-o", "ControlPersist=120"]
+# a broken shared connection fails every retry the same way, so retries go direct
+DIRECT = ["ssh", "-F", CONF, "-o", "ControlMaster=no", "-o", "ControlPath=none"]
 # Mesa llvmpipe through ANGLE: about 400 ms a frame at 1440x810, SwiftShader was 2600
 GL = os.environ.get("FARM_GL", "--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu")
 BLENDER = "$HOME/blender-5.3.1-linux-x64/blender"
@@ -176,7 +178,7 @@ def ssh(box, script, data=None, out=subprocess.PIPE, tries=4):
             kw = {"stdin": data}
         else:
             kw = {"input": data} if data is not None else {"stdin": subprocess.DEVNULL}
-        r = run(SSH + [box, "bash -c " + shlex.quote(script)], stdout=out, **kw)
+        r = run((DIRECT if n else SSH) + [box, "bash -c " + shlex.quote(script)], stdout=out, **kw)
         if r.returncode != 255 or n == tries - 1:
             return r
         time.sleep(3 * (n + 1))

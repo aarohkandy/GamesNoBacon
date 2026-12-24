@@ -1,20 +1,9 @@
-// North Quay's answering light: watch the call once, then the same hand for the same lamp, short or held.
-let down = 0, rest = 0, side = 'r'
+// North Quay's answering light: watch the call once, then one shot of light at each lamp in turn.
+let t = 0
 
 export function drive({ playing, dt }) {
-  const want = playing?.next
-  const at = { x: -3, y: 4, z: -60 }
-  if (!want && !down) return null
-  if (rest > 0) return rest -= dt, { at }
-  if (!down) {
-    if (!playing.shown) return { at }
-    side = want.length > 1 ? want[0] : 'r'
-  }
-  down += dt
-  if (down > (want?.endsWith('L') ? 1.2 : .15)) {
-    down = 0
-    rest = .5
-    return { at }
-  }
-  return { at, fist: side === 'r', space: side === 'l' }
+  const at = playing?.spot || { x: -3, y: 4, z: -60 }
+  if (!playing?.next || !playing.shown) return t = 0, { at }
+  t = (t + dt) % .8
+  return { at, fist: t > .4 && t < .6 }
 }

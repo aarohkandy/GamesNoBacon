@@ -1,18 +1,18 @@
 // The camera check, rules only: what to ask for next, what is wrong, and when a step has really happened.
 //   const check = createCheck({ profile })    // a saved {F, O}, or null
 //   const view = check.push(input, t)         // once a drawn frame; see camera-check.d.ts
+// Two steps, both done by the player: show an open hand, then hold the palm on the lamp until its light goes.
 // Nothing is passed by waiting. After a while without success it says the likeliest reason and offers a way out.
 // Words ask for what to do, and never claim to know what an unseen hand is doing.
-// The throw is taught first. A camera that misses it is not the player's fault: after a few seconds the hand
-// resting on the same lamp is offered, which in the game sends light by itself.
 import { FIST } from './fist.ts'
 import { words } from './hand-help.js'
 
-/** Where the lamp to throw at hangs in the mirrored picture, as fractions of it: below a face, at the chest. */
+/** Where the lamp to hold the palm on hangs in the mirrored picture, as fractions of it: below a face, at the chest. */
 export const TARGET = { x: .5, y: .62 }
-const REST_AFTER = 5000   // ms of the throw step without a caught throw before the resting hand is offered
-const REST_READ = 600     // ms the offer is up before the ring starts, so it is read before it is done
-const DARK = 'Turn a lamp towards you.'
+// the game's own palm rules (fist.ts), so what passes here passes there
+const HOLD_ON = FIST.lockMs ?? 450, REACH = FIST.lockReach ?? .85, STILL = FIST.lockSpeed ?? .8
+const LOCK_OPEN = FIST.lockOpen ?? 1.5, LOCK_GAP = FIST.lockGap ?? 250
+const READ = 600          // ms the step is up before the ring starts, so it is read before it is done
 
 /** [goes wrong beyond, is put right back at]. The gap between the two keeps a noisy reading from flickering.
  *  dark, fps, far, near and the side edges start where hand-help.js speaks (a test holds them to it).
@@ -24,12 +24,12 @@ export const LIMITS = {
   side: [.05, .075], top: [.06, .09], low: [.8, .77]  // low: below the chest a fist does not count (FIST.loweredY)
 }
 /** ms a fault must last before it is worth a word */
-const AFTER = { dark: 700, nohands: 1500, turned: 1100, far: 800, near: 800, edge: 700, onehand: 1000, notclosed: 1700, nothrow: 0 }
+const AFTER = { dark: 700, nohands: 1500, turned: 1100, far: 800, near: 800, edge: 700 }
 const STAYS = 700, BLINK = 250    // a cue stays this long; a fault gone for less than BLINK never went
 const CLEAR = 200                 // a hand good for this long takes the cue away at once
 const GAP = 220                   // a hold survives this long without a good frame
-const ALONE = 1400, LONE_FIST = 500, ALONE_TWO = 4000, HOLD = 550, SLOW_HOLD = 1400
-const STUCK = 8000, LATE_THROW = 450, STALE_THROW = 3500, SLOW_NOTE = 500
+const ALONE = 700, HOLD = 550, SLOW_HOLD = 1400
+const STUCK = 8000, SLOW_NOTE = 500
 const OPEN = 1.5, LOOSE = .12     // an open hand; how far a reading may drift back before it stops counting
 const SIDES = /** @type {const} */ (['left', 'right'])
 const median = values => [...values].sort((a, b) => a - b)[values.length >> 1]
@@ -38,14 +38,10 @@ const WORDS = {
   asking: ['Turn on your camera.', 'Choose Allow when your browser asks.'],
   waking: ['Finding you.', 'Stay where you are while tracking loads.'],
   loading: ['Still getting ready.', 'Tracking is slow to load. Wait, or use the mouse.'],
-  ready: ['You are set.', 'In the game, make a fist to gather light.'],
+  ready: ['Yes, that.', ''],
   skipped: ['Carry on.', 'Lift your hands whenever you are ready.'],
-  find: ['Show me your hands.', 'Open, facing the camera, about chest height.'],
-  fists: ['Make two fists.', 'Fold all four fingers in, then hold.'],
-  holding: ['Hold them there.', 'Keep still for a moment.'],
-  throw: [words('fist', true), words('atIt', true)],
-  armed: [words('open', true), 'All your fingers wide at once, toward the camera.'],
-  rest: [words('rest', true), ''],
+  find: [words('raise', true), ''],
+  palm: [words('rest', true), ''],
   denied: ['Allow the camera.', 'Click the camera icon in the address bar, then reload.'],
   mac: ['Let your browser see.', 'System Settings, Privacy & Security, Camera: switch your browser on.'],
   windows: ['Let your browser see.', 'Windows Settings, Privacy, Camera: switch your browser on.'],
@@ -54,21 +50,19 @@ const WORDS = {
   busy: ['Free up your camera.', 'Close other video apps.'],
   frozen: ['Wake your camera.', 'The picture stopped. Close other video apps.'],
   failed: ['Try that once more.', 'Hand tracking did not load. The mouse works.'],
-  dark: [DARK, 'Then the camera can see your hands.'],
-  nohands: ['Looking for your hands.', 'Hold them open and still, facing the camera.'],
-  onehand: ['Looking for your other hand.', 'Or just hold still. One is enough.'],
-  turned: ['Spread your fingers.', 'All four straight, palm to the camera.'],
-  near: ['Sit back a little.', 'Leave some room around both hands.'],
-  far: ['Come a little closer.', 'Your hands look very small from here.'],
-  side: ['Bring your hands in.', 'Keep each whole hand inside the picture.'],
-  top: ['Lower your hands a little.', 'Their tops are leaving the picture.'],
-  low: ['Raise your hands.', 'A little higher, up to your chest.'],
-  notclosed: ['Close your hands.', 'Fold all four fingers in, tight.'],
-  slowopen: ['Once more, much faster.', words('open', true)]
+  // what is missing, in one plain sentence
+  dark: ["It's dark.", 'Turn on a lamp near you.'],
+  nohands: ["I can't see your hand.", 'Lift it up.'],
+  turned: ['Open your fingers.', 'Show your flat palm.'],
+  near: ['Move back a little.', ''],
+  far: ['Come a little closer.', ''],
+  side: ['Move your hand inward.', ''],
+  top: ['Lower your hand a little.', ''],
+  low: ['Lift your hand higher.', '']
 }
 const SLOW_NOTICE = 'The camera is running slowly, so hold each pose longer.'
 /** The words a fault is shown with, and the code it is reported as. */
-const CODE = { side: 'edge', top: 'edge', low: 'edge', slowopen: 'nothrow' }
+const CODE = { side: 'edge', top: 'edge', low: 'edge' }
 
 /** The detector goes on reporting a hand it has lost for up to a second. A reading counts only while it is
  *  new: every camera frame makes a new reading, so one that has not changed for a few frames is a memory.
@@ -83,23 +77,17 @@ export function createFresh() {
 }
 
 export function createCheck({ profile = null } = {}) {
-  let step, learned, skipped, O, fists, palms, hold, holdStart, holdSeen, oneSince, oneSeen, alone,
-    stepStart, stuck, frames, seenIn, shown, words, shownAt, since, last, goodSince, hereSince, fist, opened, slowThrow,
+  let step, skipped, hold, holdStart, holdSeen, oneSince, oneSeen,
+    stepStart, stuck, frames, seenIn, shown, words, shownAt, since, last, goodSince, hereSince,
     flags, away, close, dimmed, slowed, slowSince, wasActive, wakeSince, found, goodLast, hereLast,
-    offeredAt, rest, trails, rested
+    rest, trails
 
   function retry() {
-    learned = profile
     skipped = false
-    O = 0
-    palms = []
-    fists = []
-    alone = false
     flags = { left: {}, right: {} }
     away = close = dimmed = slowed = wasActive = false
     slowSince = wakeSince = -1
     found = { left: false, right: false }
-    rested = false
     enter('find')
   }
 
@@ -107,12 +95,8 @@ export function createCheck({ profile = null } = {}) {
     step = next
     hold = false
     holdStart = holdSeen = oneSince = oneSeen = goodSince = hereSince = -1
-    fist = { left: -1, right: -1 }
-    opened = { left: -1, right: -1 }
-    slowThrow = false
     stepStart = -1
     stuck = false
-    offeredAt = -1
     rest = null
     trails = { left: [], right: [] }
     clear()
@@ -165,34 +149,24 @@ export function createCheck({ profile = null } = {}) {
 
   function view(stage, key, extra = {}) {
     const [title, line] = WORDS[key]
-    return { stage, title, line, progress: 0, fault: null, note: '', actions: ['mouse'], good: { left: false, right: false }, hands: { left: 'unseen', right: 'unseen' }, profile: learned, art: '', restP: 0, restHand: null, rested, ...extra }
+    return { stage, title, line, progress: 0, fault: null, note: '', actions: ['mouse'], good: { left: false, right: false }, hands: { left: 'unseen', right: 'unseen' }, profile, art: '', restP: 0, restHand: null, rested: false, ...extra }
   }
 
   function advance(t) {
-    if (step === 'find' && !profile) {
-      O = median(palms)
-      fists = []
-      enter('fists')
-    } else if (step === 'fists') {
-      const F = median(fists)
-      learned = O - F > .4 ? { F, O } : null
-      enter('throw')
-    } else enter('ready')
+    enter(step === 'find' ? 'palm' : 'ready')
     stepStart = t
   }
 
   function drop() {
     hold = false
     rest = null
-    if (step === 'find') palms = []
-    if (step === 'fists') fists = []
   }
 
-  /** The resting hand, by the game's own lock rules (fist.ts): open, on the lamp and still for lockMs.
+  /** The palm on the lamp: open, on it and still for as long as the game asks.
    *  Returns 0..1, and 1 only as it goes: never without a hand on the lamp in that very frame.
    *  ponytail: no palm tilt test, the check is not told it; there is nothing else here to hit by mistake. */
   function resting(light, hands, t, aspect, fps) {
-    const gap = Math.max(FIST.lockGap, 2500 / (fps || 30))
+    const gap = Math.max(LOCK_GAP, 2500 / (fps || 30))
     let on = null
     for (const side of SIDES) {
       if (!hands[side]) continue
@@ -201,9 +175,9 @@ export function createCheck({ profile = null } = {}) {
       trail.push({ t, x: at.x * aspect, y: at.y })
       while (trail.length > 2 && t - trail[1].t >= 200) trail.shift()
       const [from] = trail, to = trail.at(-1), ms = t - from.t
-      const still = ms < 120 || Math.hypot(to.x - from.x, to.y - from.y) / at.size / (ms / 1000) <= FIST.lockSpeed
+      const still = ms < 120 || Math.hypot(to.x - from.x, to.y - from.y) / at.size / (ms / 1000) <= STILL
       const away = Math.hypot((at.x - TARGET.x) * aspect, at.y - TARGET.y) / at.size
-      if (away <= FIST.lockReach * (rest?.side === side ? 1.3 : 1) && hands[side].o >= FIST.lockOpen && still && (!on || rest?.side === side)) on = side
+      if (away <= REACH * (rest?.side === side ? 1.3 : 1) && hands[side].o >= LOCK_OPEN && still && (!on || rest?.side === side)) on = side
     }
     if (rest && t - rest.last > gap) rest = null
     if (on) {
@@ -213,13 +187,13 @@ export function createCheck({ profile = null } = {}) {
     }
     if (!rest) return 0
     rest.frames++
-    const p = (t - rest.from) / FIST.lockMs
+    const p = (t - rest.from) / HOLD_ON
     // a hand glimpsed now and then is not a hand resting
     if (p >= 1 && rest.seen * 2 < rest.frames) { rest = null; return 0 }
     return Math.min(p, on ? 1 : .99)
   }
 
-  /** The hold of the find and fists steps. Returns 0..1. */
+  /** The hold of the find step: one open hand is enough. Returns 0..1. */
   function holding(hands, t, slow, fps) {
     const good = SIDES.filter(s => hands[s]?.good)
     // two missed frames, however slow the camera
@@ -229,9 +203,7 @@ export function createCheck({ profile = null } = {}) {
       oneSeen = t
     }
     if (hold && t - holdSeen > gap) drop()
-    // one hand is enough once the other is plainly not coming, and longer when it is there but wrong
-    // (a clenched hand is the one the tracker loses most, so a lone fist is believed sooner)
-    const wait = SIDES.every(s => hands[s]) ? ALONE_TWO : step === 'find' ? ALONE : alone ? 0 : LONE_FIST
+    const wait = ALONE
     const solo = good.length === 1 && t - oneSince >= wait
     const length = slow ? SLOW_HOLD : HOLD
     if (good.length === 2 || solo) {
@@ -242,7 +214,6 @@ export function createCheck({ profile = null } = {}) {
         frames = seenIn = 0
       }
       holdSeen = t
-      for (const s of good) (step === 'find' ? palms : fists).push(hands[s].o)
       seenIn++
     }
     if (hold) {
@@ -250,7 +221,6 @@ export function createCheck({ profile = null } = {}) {
       // a hand glimpsed now and then is not a hand held still
       if (t - holdStart >= length && seenIn < frames / 2) drop()
       else if (holdSeen === t && t - holdStart >= length) {
-        if (step === 'find') alone = good.length === 1
         for (const s of good) found[s] = true
         advance(t)
         return 0
@@ -303,7 +273,6 @@ export function createCheck({ profile = null } = {}) {
     if (!slowed) slowSince = -1
     else if (slowSince < 0) slowSince = t
 
-    const closed = Math.min(1.45, (O || 1.9) - .35)
     const hands = {}
     for (const side of SIDES) {
       const h = light?.[side], s = input.seen?.[side]
@@ -316,8 +285,8 @@ export function createCheck({ profile = null } = {}) {
       // a curled or flying hand measures short: distance was settled while finding
       if (where === 'far' && step !== 'find') where = ''
       const loose = flags[side].shape ? LOOSE : 0
-      const shape = step === 'find' ? s.o >= OPEN - loose : step === 'fists' ? s.o <= closed + loose : true
-      flags[side].shape = shape && step !== 'throw'
+      const shape = s.o >= OPEN - loose
+      flags[side].shape = shape
       hands[side] = { o: s.o, size: s.size, where, shape, good: !where && shape }
     }
     const there = SIDES.filter(s => hands[s])
@@ -328,35 +297,11 @@ export function createCheck({ profile = null } = {}) {
     if (there.length) { if (hereSince < 0) hereSince = t; hereLast = t } else if (gone(hereLast)) hereSince = -1
     if (good.length) { if (goodSince < 0) goodSince = t; goodLast = t } else if (gone(goodLast)) goodSince = -1
 
-    let progress = 0, armed = false, restP = 0
+    let progress = 0, restP = 0
     const stepBefore = step
-    if (step === 'throw') {
-      // once offered it stays offered, and a throw still counts
-      if (offeredAt < 0 && t - stepStart >= REST_AFTER) {
-        offeredAt = t
-        clear()
-      }
-      for (const side of SIDES) {
-        const h = hands[side]
-        if (h && h.o <= closed) {
-          fist[side] = t
-          opened[side] = -1
-          slowThrow = false
-        } else if (h && h.o >= OPEN && fist[side] >= 0) {
-          // only an opening that was watched is a slow throw: a fist that left and came back open is not one
-          if (t - fist[side] < STAYS) opened[side] = t
-          fist[side] = -1
-        }
-        // a fist, or one just opened and not yet judged
-        if (fist[side] >= 0 && t - fist[side] < STAYS || opened[side] >= 0 && t - opened[side] < LATE_THROW) armed = true
-      }
-      if (offeredAt >= 0 && t - offeredAt >= REST_READ) restP = resting(light, hands, t, input.aspect ?? 4 / 3, fps)
-      if (input.burst || restP >= 1) {
-        rested = !input.burst
-        advance(t)
-      }
-      // a slow throw is worth a word for a few seconds, not for ever; not over the resting hand's offer
-      else slowThrow = offeredAt < 0 && SIDES.some(s => opened[s] >= 0 && t - opened[s] >= LATE_THROW && t - opened[s] < STALE_THROW)
+    if (step === 'palm') {
+      if (t - stepStart >= READ) restP = resting(light, hands, t, input.aspect ?? 4 / 3, fps)
+      if (restP >= 1) advance(t)
     } else progress = holding(hands, t, slowed, fps)
     if (step === 'ready') return done()
     // the next step starts clean, on the next frame
@@ -365,32 +310,23 @@ export function createCheck({ profile = null } = {}) {
     let raw = null
     if (!moved) {
       const misplaced = ['far', 'near', 'side', 'low', 'top'].find(k => there.some(s => hands[s].where === k))
-      // a throw makes one hand blur and fly: one hand still in place is enough there
-      const wrong = step === 'throw' && good.length ? null
-        : misplaced ?? (there.some(s => !hands[s].shape) ? (step === 'find' ? 'turned' : 'notclosed') : null)
+      const wrong = step === 'palm' && good.length ? null : misplaced ?? (there.some(s => !hands[s].shape) ? 'turned' : null)
       if (!good.length && dimmed) raw = 'dark'
       // input.lit: the picture is dim enough that the screen is lighting the player (camera-light.js)
-      // the offer itself asks for a hand, so it stays up while there is none
-      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit ? 'dark' : offeredAt >= 0 ? null : 'nohands'
-      else if (slowThrow) raw = 'slowopen'
+      else if (!there.length) raw = away ? 'far' : close ? 'near' : input.lit ? 'dark' : 'nohands'
       else if (wrong) raw = wrong
-      else if (step === 'find' && good.length === 1) raw = 'onehand'
       cue(raw, t)
     }
     // no bar fills under hands that are not doing it
     if (!good.length) progress = 0
-    // once both are doing it, stop asking for it
-    const key = step === 'throw' ? offeredAt >= 0 ? 'rest' : armed ? 'armed' : 'throw' : good.length === 2 && progress > .3 && goodSince >= 0 && t - goodSince >= CLEAR && !shown ? 'holding' : step
-
     const slow = slowSince >= 0 && t - slowSince >= SLOW_NOTE
-    const state = h => !h ? 'unseen' : h.where || (h.o <= closed ? 'closed' : h.o >= OPEN - LOOSE ? 'open' : 'half')
-    return view(step, key, {
+    const state = h => !h ? 'unseen' : h.where || (h.o >= OPEN - LOOSE ? 'open' : h.o <= 1.2 ? 'closed' : 'half')
+    return view(step, step, {
       ...(shown ? { title: words[0], line: words[1] } : {}),
       // a slow camera is a side note: it never takes the place of what to do
       fault: shown ?? (slow ? 'slow' : null),
-      note: slow ? SLOW_NOTICE : (input.lit || dimmed) && shown !== 'dark' ? DARK : '',
-      // the drawing beside the line: the throw, then the resting hand
-      art: step === 'throw' && !shown ? offeredAt >= 0 ? 'rest' : 'atIt' : '',
+      note: slow ? SLOW_NOTICE : '',
+      art: step === 'palm' && !shown ? 'rest' : '',
       restP,
       restHand: restP > 0 ? rest.side : null,
       progress,
@@ -410,7 +346,6 @@ export function createCheck({ profile = null } = {}) {
     retry,
     /** Play without learning. The view resolves this as choice 'defaults', never 'hands'. */
     useDefaults() {
-      learned = null
       skipped = true
       step = 'ready'
     }

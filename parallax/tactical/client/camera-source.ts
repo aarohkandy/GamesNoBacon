@@ -173,6 +173,8 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
   const rings = createRings()
   let helpAt = 0, goneAt = -1
   const steady = createSteady()
+  // the light handed out last frame: a place may have taken a hand's light for itself
+  let given: { light: LightState; left: number; right: number } | null = null
 
   const source: any = { // eslint-disable-line @typescript-eslint/no-explicit-any
     video, detector, stats, feed, status, restart,
@@ -189,6 +191,12 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
     update(dt: number, now = performance.now()) {
       if (dt > 0) stats.drawMs += (dt * 1000 - stats.drawMs) * .05
       if (captured) stats.drawnAgeMs += (now - captured - stats.drawnAgeMs) * .05
+      // a place wrote a small steady light over a hand (road.js, the carried flame): that hand does not shoot
+      if (given) for (const side of ['left', 'right'] as const) {
+        const c = given.light[side].charge
+        detector.hold(side, c !== given[side] && c > 0 && c < 1.2)
+      }
+      given = null
       const events = queue
       queue = []
       const byMouse = mouse.update(dt, now)
@@ -204,6 +212,7 @@ export async function createCameraSource(options: FistOptions & { body?: boolean
       }
       const light = steady(detector.state(now), dt)
       if (events.some(e => e.type === 'fizzle')) help?.fizzled(now)
+      given = { light, left: light.left.charge, right: light.right.charge }
       rings.show(light)
       if (now - helpAt > 200) {
         helpAt = now

@@ -1,8 +1,9 @@
 // Orchid Row, stop 1: two men sling lit lamps at Mrs Han's glasshouse. Your palm, turned toward the man who
-// throws, stops his lamp; catching it does too. Every lamp that gets through leaves a black hole in her glass,
+// throws, stops his lamp; catching it does too. Every lamp that gets through breaks a pane of her glass,
 // for as long as you are in the street. When their tins are empty one throw sits each of them down.
 import { words } from '../hand-help.js'
-import { CircleGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
+import { CircleGeometry, Mesh, MeshBasicMaterial } from 'three'
+import { panes } from '../places-art/orchid-row.js'
 import { LINES } from '../places.js'
 
 export const at = { place: 'orchid-row', stop: 0, deed: false }
@@ -15,48 +16,18 @@ const PANES = [[pane(10, 1), pane(12, 0), pane(9, 0), pane(11, 2)], [pane(3, 1),
 // When each man starts his swing, and which man: apart at first, then both sides close together.
 const THROWS = [[2, 0], [6.5, 1], [11, 0], [15.5, 1], [20, 1], [21.8, 0], [26.5, 0], [28.3, 1], [33, 1], [34.4, 0], [38.5, 0], [39.5, 1]]
 
-// A pane with its middle gone: black, ringed with the broken edge, cracks running to the frame.
-function hole(seed) {
-  let n = seed * 48271
-  const r = () => (n = n * 16807 % 2147483647) / 2147483647
-  const group = new Group(), dark = new MeshBasicMaterial({ color: 0x010403 })
-  const edge = new MeshBasicMaterial({ color: 0x9fe8c4 }), crack = new MeshBasicMaterial({ color: 0x6fbf9c })
-  const points = 13
-  const ragged = (grow, material, depth) => {
-    const g = new CircleGeometry(1, points), p = g.attributes.position
-    let m = seed * 7919
-    const rr = () => (m = m * 16807 % 2147483647) / 2147483647
-    const reach = Array.from({ length: points }, (_, i) => (i % 2 ? .55 : .82) + rr() * .25)
-    for (let i = 1; i <= points + 1; i++) {
-      const k = reach[(i - 1) % points] + grow
-      p.setXY(i, p.getX(i) * k * WIDE * .46, p.getY(i) * k * TALL * .45)
-    }
-    const mesh = new Mesh(g, material)
-    mesh.position.z = depth
-    group.add(mesh)
-  }
-  ragged(.07, edge, 0)
-  ragged(0, dark, .004)
-  for (let i = 0; i < 5; i++) {
-    const g = new CircleGeometry(1, 3).scale(.34 + r() * .2, .008, 1).translate(.3, 0, 0).rotateZ(i * 1.26 + r())
-    group.add(new Mesh(g, crack))
-  }
-  group.rotation.y = Math.PI / 2
-  group.visible = false
-  return group
-}
-
 export function create(ctx) {
   const { crew, beacon, sound, flash, camera, stage } = ctx
   const tone = beacon?.color.clone()
-  const holes = PANES.flatMap((side, s) => side.map((p, i) => {
-    const h = hole(s * 4 + i + 3)
-    h.position.set(WALL, p.y, p.z)
-    stage?.add(h)
-    return { ...p, mesh: h, side: s }
-  }))
+  // The glass itself shows what happens to it (places-art/orchid-row.js `panes`).
+  const holes = PANES.flat().map((p, i) => {
+    panes.set([Math.floor((p.z - 16) / WIDE), Math.floor((p.y - 1.15) / TALL), 0, 0], i * 4)
+    return { ...p, at: i * 4, lost: false }
+  })
+  const warn = (p, level) => { const h = holes.find(x => x.z === p.z && x.y === p.y); if (h && !h.lost) panes[h.at + 2] = level }
   const shards = Array.from({ length: 14 }, (_, i) => {
-    const m = new Mesh(new CircleGeometry(.05 + (i % 4) * .025, 3), new MeshBasicMaterial({ color: 0xbfffe0 }))
+    // slivers, not tiles
+    const m = new Mesh(new CircleGeometry(.05 + (i % 4) * .025, 3).scale(1, .28, 1), new MeshBasicMaterial({ color: i % 4 ? 0x4f8a76 : 0xbfffe0 }))
     m.visible = false
     stage?.add(m)
     return { mesh: m, vx: 0, vy: 0, vz: 0 }
@@ -71,9 +42,11 @@ export function create(ctx) {
   let t = 0, next = 0, flying = [], swings = [null, null], used = [0, 0]
   let broken = 0, saved = 0, pleaded = false, told = false, emptied = 0, done = 0, hurtAt = -9, hurtZ = 0, firstSave = false
   const smash = z => {
-    const h = holes.filter(x => !x.mesh.visible).sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z))[0]
+    const h = holes.filter(x => !x.lost).sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z))[0]
     if (!h) return
-    h.mesh.visible = true
+    h.lost = true
+    panes[h.at + 2] = 0
+    panes[h.at + 3] = .001
     broken++
     hurtAt = t
     hurtZ = h.z
@@ -108,7 +81,9 @@ export function create(ctx) {
       if (next < THROWS.length && t >= THROWS[next][0]) {
         const s = THROWS[next++][1], m = find(ids[s])
         if (m) {
-          const p = PANES[s][used[s]++ % 4]
+          // a whole pane, while he has one left to aim at
+          const whole = PANES[s].filter(q => !holes.find(x => x.z === q.z && x.y === q.y).lost)
+          const p = (whole.length ? whole : PANES[s])[used[s]++ % (whole.length || 4)]
           crew.tune(m.id, { aim: [WALL - .05, p.y, p.z] })
           m.cool = 0
           swings[s] = { pane: p, wound: false }
@@ -128,6 +103,9 @@ export function create(ctx) {
           } else m.cool = 0
         } else if (m.state !== 'recover') wait(m)
       })
+      // The pane he means to break warms as he swings, and burns while his lamp is in the air.
+      swings.forEach(x => x?.wound && warn(x.pane, .6))
+      flying.forEach(f => warn(f, 1))
       for (const e of crewEvents) {
         const glass = e.type === 'glass', kept = (e.type === 'blocked' || e.type === 'catch') && e.tag === 'glass'
         if (!glass && !kept) continue
@@ -180,7 +158,7 @@ export function create(ctx) {
         if (s.mesh.position.y <= .04) s.mesh.rotation.x = -Math.PI / 2
       }
 
-      api.ghost = !emptied ? firstSave ? undefined : 'palm' : !done && t - emptied > 4 ? 'fist' : undefined
+      api.ghost = !emptied ? firstSave ? undefined : 'palm' : !done && t - emptied > 4 ? 'open' : undefined
       if (done && t - done > 4) { finish(); return true }
       // Sixteen seconds and they are still standing: they turn on you, and it is an ordinary fight.
       if (emptied && !done && t - emptied > 16 || t > 76) {
@@ -194,10 +172,11 @@ export function create(ctx) {
       if (done) return ''
       return words(emptied ? 'atThem' : 'shield', camera)
     },
-    // The holes stay until you leave the place.
+    // The broken panes stay until you leave the place.
     dispose() {
       finish()
-      for (const x of [...holes, ...shards]) {
+      panes.fill(0)
+      for (const x of shards) {
         x.mesh.removeFromParent()
         x.mesh.traverse(o => { const m = /** @type {any} */ (o); m.geometry?.dispose(); m.material?.dispose() })
       }

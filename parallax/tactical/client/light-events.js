@@ -7,7 +7,8 @@
 //   t    = performance.now() of the camera capture or mouse event that caused it
 // LightEvent:
 //   { type:'close',  hand, aim, t }                      fist just closed (CATCH is judged from this)
-//   { type:'burst',  hand, tier, charge, aim, t }        tier = key of TIERS; charge in seconds
+//   { type:'burst',  hand, tier, charge, aim, t, by? }   tier = key of TIERS; charge in seconds; by 'lock' = the
+//                                                        open palm's own shot, one a beat (mouse: left held)
 //   { type:'give',   hand, open, aim, t }                every frame while opening slowly; open 0..1
 //   { type:'shield', hand, on, aim, t }
 //   { type:'fizzle', hand, t }                           hand lost while charged
